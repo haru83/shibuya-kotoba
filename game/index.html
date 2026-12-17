@@ -7,16 +7,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#090b18">
-  <title>KOTOBA: SHIBUYA 3D</title>
+  <title>KOTOBA: SHIBUYA 3D × 왕왕일본어</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
   <script defer src="js/lib/three.min.js"></script>
   <script defer src="js/data.js"></script>
   <script defer src="js/audio.js"></script>
+  <script defer src="js/study-engine.js"></script>
   <script defer src="js/toon.js"></script>
   <script defer src="js/game.js"></script>
+  <script defer src="js/study-ui.js"></script>
 </head>
-<body class="furigana-on">
+<body class="furigana-on pitch-on">
   <div id="game-root">
     <!-- Full-bleed 3D WebGL Canvas -->
     <div id="webgl-mount"></div>
@@ -34,19 +36,31 @@
     <!-- TITLE SCREEN OVER LIVE 3D SHIBUYA -->
     <div id="title-screen">
       <div class="title-card">
-        <div class="title-badge">3D CEL-SHADED MOBILE ACTION RPG</div>
-        <h1 class="title-logo">KOTOBA<span class="accent">:</span>SHIBUYA</h1>
-        <p class="title-sub">言霊アクション × 渋谷オープンワールド</p>
-        <div class="title-features">
-          <span>3D 카툰렌더링</span>
-          <span>모바일 터치 액션</span>
-          <span>1인칭 복셀 파괴</span>
-          <span>보스 회화 패링</span>
+        <div class="title-top-row">
+          <div id="title-shiba-slot" class="title-shiba-slot"></div>
+          <div class="title-top-meta">
+            <div class="title-badge">3D ACTION RPG × 왕왕일본어</div>
+            <div id="title-profile-summary" class="title-profile-summary">LV.1 초보 왕왕이 · 🔥 1일 연속</div>
+          </div>
         </div>
-        <button id="btn-start-game" class="btn-primary-hero" type="button">
-          START SHIBUYA <span class="jp-sub">渋谷へ</span>
-        </button>
-        <p class="title-hint">좌측 스틱 이동 · 우측 드래그 3D 카메라 · 터치 전투</p>
+        <h1 class="title-logo">KOTOBA<span class="accent">:</span>SHIBUYA</h1>
+        <p class="title-sub">言霊アクション × 渋谷オープンワールド 日本語学習</p>
+        <div class="title-features">
+          <span>FSRS 복습 엔진</span>
+          <span>성우 경어 300</span>
+          <span>애니 명대사 32</span>
+          <span>단어 812 · 문법 100</span>
+          <span>시바견 코스튬 20</span>
+        </div>
+        <div class="title-actions">
+          <button id="btn-start-game" class="btn-primary-hero" type="button">
+            START SHIBUYA <span class="jp-sub">渋谷へ</span>
+          </button>
+          <button id="btn-title-leveltest" class="btn-secondary-hero" type="button">
+            ⚡ 1분 일본어 실전 레벨 테스트
+          </button>
+        </div>
+        <p class="title-hint">좌측 스틱 이동 · 우측 드래그 3D 카메라 · 📱 버튼으로 학습/복습/왕왕이 옷장</p>
       </div>
     </div>
 
@@ -54,12 +68,12 @@
     <div id="hud-layer" class="hidden">
       <!-- TOP BAR -->
       <div class="hud-top">
-        <!-- Top-Left: Player Status -->
+        <!-- Top-Left: Player Status + Shiba Partner -->
         <div class="hud-status-box">
-          <div class="avatar-hex">
-            <span class="avatar-kanji">言</span>
-            <span class="avatar-lv" id="hud-lv">LV.7</span>
-          </div>
+          <button id="hud-shiba-btn" class="avatar-shiba-btn" type="button" title="왕왕이 옷장 열기">
+            <div id="hud-avatar-slot" class="avatar-slot-inner"></div>
+            <span class="avatar-lv" id="hud-lv">LV.1</span>
+          </button>
           <div class="bars-stack">
             <div class="bar-row">
               <span class="bar-lbl">HP</span>
@@ -71,15 +85,24 @@
             </div>
             <div class="bar-row">
               <span class="bar-lbl">奥</span>
-              <div class="bar-track"><div id="bar-ougi" class="bar-fill ougi" style="width:35%"></div></div>
+              <div class="bar-track"><div id="bar-ougi" class="bar-fill ougi" style="width:45%"></div></div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-lbl">XP</span>
+              <div class="bar-track"><div id="bar-xp" class="bar-fill xp" style="width:0%"></div></div>
             </div>
           </div>
-          <div class="yen-pill" id="hud-yen">¥98,420</div>
+          <div class="currency-col">
+            <div class="yen-pill" id="hud-yen">¥12,000</div>
+            <div class="mini-stats-row">
+              <span class="streak-pill" id="hud-streak">🔥1일</span>
+              <span class="stamp-pill" id="hud-stamps">🐾6</span>
+            </div>
+          </div>
         </div>
 
         <!-- Top-Center: Dynamic Enemy / Boss / Purge Header -->
         <div class="hud-center-banner">
-          <!-- Target / Boss Bar -->
           <div id="boss-hud" class="boss-hud hidden">
             <div class="boss-name-row">
               <span class="boss-tag" id="boss-tag">BOSS</span>
@@ -90,7 +113,6 @@
             <div class="boss-stagger-track"><div id="boss-stagger-fill" class="boss-stagger-fill" style="width:0%"></div></div>
           </div>
 
-          <!-- 1P Purge Progress Bar -->
           <div id="purge-hud" class="purge-hud hidden">
             <div class="purge-top-row">
               <span class="purge-title">渋谷駅 封印浄化 [閉]</span>
@@ -104,14 +126,17 @@
         <!-- Top-Right: Quest, Combo, Utility Buttons -->
         <div class="hud-right-top">
           <div class="utility-row">
-            <button id="btn-furigana" class="util-btn active" type="button" title="후리가나">あ</button>
-            <button id="btn-audio" class="util-btn active" type="button" title="사운드">♪</button>
-            <button id="btn-phone" class="util-btn phone-btn" type="button" title="스마트폰 도감">📱</button>
+            <button id="btn-furigana" class="util-btn active" type="button" title="후리가나 토글">あ</button>
+            <button id="btn-pitch" class="util-btn active" type="button" title="피치 액센트 억양선 토글">抑</button>
+            <button id="btn-audio" class="util-btn active" type="button" title="사운드 토글">♪</button>
+            <button id="btn-phone" class="util-btn phone-btn" type="button" title="KOTOBA OS 학습 스마트폰">
+              📱<span id="phone-badge" class="phone-badge hidden">0</span>
+            </button>
             <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button">시부야 복귀</button>
           </div>
           <div class="quest-pill" id="hud-quest">
             <span class="q-dot"></span>
-            <span id="hud-quest-text">글리치 간판 해독 또는 모지바케 격파</span>
+            <span id="hud-quest-text">간판 해독 · 라멘/편의점/오피스 경어 · 109 애니</span>
           </div>
           <div id="combo-box" class="combo-box hidden">
             <span class="combo-num" id="combo-num">0</span>
@@ -121,11 +146,10 @@
       </div>
 
       <!-- TOAST NOTIFICATION -->
-      <div id="toast-banner" class="toast-banner hidden"></div>
+      <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
       <!-- BOTTOM MOBILE CONTROLS -->
       <div class="hud-bottom">
-        <!-- Bottom-Left: Mini-Radar + Virtual Thumbstick -->
         <div class="left-control-zone">
           <div id="minimap-wrap" class="minimap-wrap">
             <canvas id="minimap-canvas" width="116" height="116"></canvas>
@@ -140,14 +164,11 @@
           </div>
         </div>
 
-        <!-- Bottom-Center: Element / Purge Kotoba Dock -->
         <div class="center-dock-zone">
           <div id="kotoba-dock" class="kotoba-dock"></div>
         </div>
 
-        <!-- Bottom-Right: Mobile Action Buttons -->
         <div class="right-action-zone">
-          <!-- Context Action Button (Decode / Talk / Purge) -->
           <button id="btn-context" class="act-btn ctx-btn hidden" type="button">
             <span class="act-jp" id="ctx-jp">解読</span>
             <span class="act-sub" id="ctx-sub">INTERACT</span>
@@ -160,7 +181,7 @@
             </button>
             <button id="btn-ougi" class="act-btn sm-btn ougi-btn" type="button">
               <span class="act-jp">奥義</span>
-              <span class="act-sub" id="ougi-pct">35%</span>
+              <span class="act-sub" id="ougi-pct">45%</span>
             </button>
             <button id="btn-dash" class="act-btn md-btn dash-btn" type="button">
               <span class="act-jp">閃</span>
@@ -175,22 +196,39 @@
       </div>
     </div>
 
-    <!-- SENTENCE OUGI MODAL (文章奥義) -->
+    <!-- SENTENCE OUGI MODAL (文章奥義: 어순 조합 + 직접 작문 오의) -->
     <div id="ougi-modal" class="overlay-modal hidden">
       <div class="ougi-panel">
         <div class="panel-eyebrow">文章奥義 // SENTENCE OUGI</div>
-        <div class="ougi-meaning" id="ougi-meaning">뜻: 나는 검을 휘두른다</div>
-        <div class="ougi-slots" id="ougi-slots"></div>
-        <div class="ougi-choices" id="ougi-choices"></div>
+        <div class="ougi-mode-tabs">
+          <button type="button" class="ougi-mode-btn active" data-ougi-mode="chips">🧩 어순 조합</button>
+          <button type="button" class="ougi-mode-btn" data-ougi-mode="write">✍️ 직접 작문 오의</button>
+        </div>
+
+        <div id="ougi-pane-chips">
+          <div class="ougi-meaning" id="ougi-meaning">뜻: 나는 검을 휘두른다</div>
+          <div class="ougi-slots" id="ougi-slots"></div>
+          <div class="ougi-choices" id="ougi-choices"></div>
+        </div>
+
+        <div id="ougi-pane-write" class="hidden">
+          <form id="ougi-write-form" class="ougi-write-form">
+            <label for="ougi-write-input" class="ougi-write-label">일본어 한 문장을 직접 써서 언령 오의를 발동하세요! (점수 높을수록 공격력 UP)</label>
+            <input id="ougi-write-input" name="ougi_sentence" type="text" class="jp-input" placeholder="예: 渋谷でラーメンを食べました。" autocomplete="off" enterkeyhint="send" required>
+            <div id="ougi-write-feedback" class="ougi-write-feedback" aria-live="polite"></div>
+            <button type="submit" class="btn-primary-sm">⚡ 작문 채점 & 오의 발동</button>
+          </form>
+        </div>
+
         <button id="btn-ougi-cancel" class="btn-ghost-sm" type="button">닫기</button>
       </div>
     </div>
 
-    <!-- OTS DIALOGUE MODAL (Ramen Shop / Konbini / Billboard) -->
+    <!-- OTS DIALOGUE MODAL (Glitch Sign / Quick Quiz) -->
     <div id="dialogue-modal" class="dialogue-overlay hidden">
       <div class="dialogue-top-hint" id="dialogue-hint">
-        <span class="drone-badge">AI DRONE</span>
-        <span id="dialogue-hint-text">麺の硬さ = 면의 익힘 정도를 묻고 있습니다</span>
+        <span class="drone-badge">WANGWANG AI</span>
+        <span id="dialogue-hint-text">힌트</span>
       </div>
       <div class="dialogue-bottom-row">
         <div class="dialogue-sub-box">
@@ -218,32 +256,57 @@
             <circle class="parry-bg" cx="32" cy="32" r="28"></circle>
             <circle id="parry-ring" class="parry-fg" cx="32" cy="32" r="28"></circle>
           </svg>
-          <span id="parry-time-num" class="parry-time-num">4.0s</span>
+          <span id="parry-time-num" class="parry-time-num">7.5s</span>
         </div>
         <div id="parry-choices" class="parry-choices"></div>
       </div>
     </div>
 
-    <!-- IN-GAME SMARTPHONE OS (KOTOBA CODEX + FAST TRAVEL) -->
+    <!-- IN-GAME SMARTPHONE OS 4.0 (KOTOBA × WANGWANG STUDY HUB) -->
     <div id="phone-modal" class="phone-overlay hidden">
       <div class="phone-frame">
         <div class="phone-notch">
-          <span>KOTOBA OS 3.0</span>
-          <button id="btn-phone-close" class="phone-close" type="button">✕</button>
+          <span>KOTOBA OS 4.0 · 왕왕</span>
+          <button id="btn-phone-close" class="phone-close" type="button" aria-label="스마트폰 닫기">✕</button>
         </div>
-        <div class="phone-tabs">
-          <button class="p-tab active" data-tab="travel" type="button">시부야 맵</button>
-          <button class="p-tab" data-tab="words" type="button">단어장</button>
-          <button class="p-tab" data-tab="grammar" type="button">문법</button>
+        <div class="phone-tabs phone-tabs-6">
+          <button class="p-tab active" data-tab="home" type="button">🗺️ 홈</button>
+          <button class="p-tab" data-tab="review" type="button">🔁 복습</button>
+          <button class="p-tab" data-tab="learn" type="button">📚 학습</button>
+          <button class="p-tab" data-tab="write" type="button">✍️ 작문</button>
+          <button class="p-tab" data-tab="shiba" type="button">🐕 옷장</button>
+          <button class="p-tab" data-tab="test" type="button">⚡ 진단</button>
         </div>
         <div id="phone-body" class="phone-body"></div>
         <div class="phone-footer">
           <span>SHIBUYA PURIFICATION</span>
-          <div class="phone-prog"><div id="phone-prog-fill" style="width:42%"></div></div>
-          <span id="phone-prog-pct">42%</span>
+          <div class="phone-prog"><div id="phone-prog-fill" style="width:12%"></div></div>
+          <span id="phone-prog-pct">12%</span>
         </div>
       </div>
     </div>
+
+    <!-- NATIVE MODAL DIALOG: 1-MINUTE DIAGNOSTIC LEVEL TEST -->
+    <dialog id="level-test-dialog" class="study-dialog" closedby="any" aria-labelledby="level-test-title">
+      <div class="dialog-header">
+        <h1 id="level-test-title" class="dialog-title">⚡ 1분 일본어 실전 감각 테스트</h1>
+        <form method="dialog">
+          <button class="phone-close" value="cancel" aria-label="테스트 닫기">✕</button>
+        </form>
+      </div>
+      <div id="level-test-body" class="dialog-body"></div>
+    </dialog>
+
+    <!-- NATIVE MODAL DIALOG: KEIGO CONVERSATION / ANIME QUOTE / LEARNING DIARY ENCOUNTER -->
+    <dialog id="encounter-dialog" class="study-dialog encounter-dialog" closedby="any" aria-labelledby="encounter-title">
+      <div class="dialog-header">
+        <h1 id="encounter-title" class="dialog-title">시부야 실전 학습</h1>
+        <form method="dialog">
+          <button class="phone-close" value="cancel" aria-label="닫기">✕</button>
+        </form>
+      </div>
+      <div id="encounter-body" class="dialog-body"></div>
+    </dialog>
   </div>
 </body>
 </html>

@@ -16,35 +16,31 @@
     ],
 
     buildings: [
-      // SHIBUYA 109 Cylindrical Landmark (North-West)
-      { id: 'shibuya109', type: 'cylinder', x: -24, z: -22, r: 8.5, h: 30, color: 0x263159, accent: 0xff2a7a, sign: '109 言葉', sub: 'SHIBUYA FASHION' },
-      // QFRONT Giant Screen Building (North-East)
+      { id: 'shibuya109', type: 'cylinder', x: -24, z: -22, r: 8.5, h: 30, color: 0x263159, accent: 0xff2a7a, sign: '109 言葉', sub: 'ANIME RIVAL' },
       { id: 'qfront', type: 'box', x: 24, z: -22, w: 18, d: 14, h: 28, color: 0x1b2547, accent: 0x00f0ff, sign: '渋谷 言葉街', sub: 'KOTOBA VISION' },
-      // Shibuya Station South-East (Purge Gate)
       { id: 'station', type: 'box', x: 26, z: 22, w: 20, d: 14, h: 20, color: 0x22294a, accent: 0xff2a7a, sign: '渋谷駅 閉', sub: 'SUBWAY GATE' },
-      // Ramen Alley Building (South-West)
       { id: 'ramen_bldg', type: 'box', x: -25, z: 21, w: 16, d: 14, h: 18, color: 0x2a2344, accent: 0xffb703, sign: '一蘭 ラーメン', sub: 'RAMEN TAISHO' },
-      // Outer Skyline Towers
-      { id: 'tower_n', type: 'box', x: 0, z: -38, w: 22, d: 12, h: 36, color: 0x161f3d, accent: 0x38e8ff, sign: '電脳書道', sub: 'CYBER CALLIGRAPHY' },
+      { id: 'tower_n', type: 'box', x: 0, z: -38, w: 22, d: 12, h: 36, color: 0x161f3d, accent: 0x38e8ff, sign: '電脳書道', sub: 'BOSS ARENA' },
       { id: 'tower_w', type: 'box', x: -40, z: 0, w: 12, d: 22, h: 26, color: 0x1e2545, accent: 0xc084fc, sign: '言葉マート', sub: '24H KONBINI' },
-      { id: 'tower_e', type: 'box', x: 40, z: 0, w: 12, d: 22, h: 30, color: 0x1b2342, accent: 0x47ff9c, sign: '渋谷センター', sub: 'CENTER GAI' }
+      { id: 'tower_e', type: 'box', x: 40, z: 0, w: 12, d: 22, h: 30, color: 0x1b2342, accent: 0x47ff9c, sign: '渋谷センター', sub: 'BUSINESS KEIGO' }
     ],
 
     interactables: [
       {
         id: 'bb_shibuya',
         kind: 'billboard',
+        dynamicSign: true,
         x: 15, z: -13,
         jpLabel: '解読',
         subLabel: '간판 해독',
-        marker: '⚠ [渋谷] 글리치 간판',
-        speaker: 'AI DRONE // AR SCAN',
+        marker: '⚠ [渋谷] 글리치 간판 (무한 퀴즈)',
+        speaker: 'AI WANGWANG // AR SCAN',
         hint: '渋谷(しぶや)는 시부야를 뜻합니다. 올바른 읽기를 고르세요!',
         jpHtml: '汚染看板: <ruby>渋谷<rt>しぶや</rt></ruby>スクランブル<ruby>交差点<rt>こうさてん</rt></ruby>',
         tts: 'しぶやスクランブルこうさてん',
         kr: '오염된 간판: 시부야 스크램블 교차로',
         choices: [
-          { jp: 'しぶや (시부야)', kr: '정확한 읽기', correct: true, reply: '해독 완료! 시부야 교차로의 노이즈가 정화되었습니다. (+¥2,500)' },
+          { jp: 'しぶや (시부야)', kr: '정확한 읽기', correct: true, reply: '해독 완료! 시부야 교차로의 노이즈가 정화되었습니다.' },
           { jp: 'しんじゅく (신주쿠)', kr: '다른 지역 이름', correct: false, reply: '오답! 渋谷는 しぶや라고 읽습니다.' },
           { jp: 'あきはばら (아키하바라)', kr: '다른 지역 이름', correct: false, reply: '오답! 渋谷는 しぶや입니다.' }
         ]
@@ -52,10 +48,11 @@
       {
         id: 'npc_ramen',
         kind: 'npc',
+        venue: 'ramen',
         x: -15, z: 15,
         jpLabel: '会話',
-        subLabel: '라멘 주문',
-        marker: '🍜 大将 (라멘집 주문)',
+        subLabel: '접객 경어 회화',
+        marker: '🍜 一蘭 라멘·식당 (성우 경어)',
         speaker: '大将 | TAISHO',
         hint: '麺の硬さ(めんのかたさ) = 면의 익힘 정도! 단단하게(かため) 주문해 보세요.',
         jpHtml: 'いらっしゃい！<ruby>麺<rt>めん</rt></ruby>の<ruby>硬<rt>かた</rt></ruby>さはどうしますか？',
@@ -66,6 +63,35 @@
           { jp: 'お会計お願いします', kr: '계산 부탁합니다 (주문 전)', correct: false, reply: '아직 주문 전이잖아요! 면 익힘 정도를 골라주세요.' },
           { jp: '駅はどこですか', kr: '역은 어디인가요?', correct: false, reply: '라멘 주문부터 하시죠! かため / ふつう 중에 골라보세요.' }
         ]
+      },
+      {
+        id: 'npc_konbini',
+        kind: 'npc',
+        venue: 'konbini',
+        x: -29, z: 2,
+        jpLabel: '買物',
+        subLabel: '편의점·쇼핑 경어',
+        marker: '🏪 言葉マート (쇼핑·생활 경어)',
+        speaker: '言葉マート 점원'
+      },
+      {
+        id: 'npc_109',
+        kind: 'anime_npc',
+        x: -15, z: -14,
+        jpLabel: '名言',
+        subLabel: '애니 성우 명대사',
+        marker: '🎬 109 라이벌 (성우 연기 퀴즈)',
+        speaker: '109 RIVAL'
+      },
+      {
+        id: 'npc_office',
+        kind: 'npc',
+        venue: 'office',
+        x: 28, z: -1,
+        jpLabel: '敬語',
+        subLabel: '비즈니스 경어',
+        marker: '🏢 渋谷センター (비즈니스 경어)',
+        speaker: '곰 부장님'
       },
       {
         id: 'seal_subway',
@@ -95,16 +121,16 @@
     ],
 
     ougiSentences: [
-      {
-        meaning: '나는 검을 휘두른다',
-        tts: 'わたしはけんをふる',
-        tokens: ['私', 'は', '剣', 'を', '振る']
-      },
-      {
-        meaning: '빛이 어둠을 가른다',
-        tts: 'ひかりがやみをさく',
-        tokens: ['光', 'が', '闇', 'を', '裂く']
-      }
+      { meaning: '나는 검을 휘두른다', tts: 'わたしはけんをふる', tokens: ['私', 'は', '剣', 'を', '振る'] },
+      { meaning: '빛이 어둠을 가른다', tts: 'ひかりがやみをさく', tokens: ['光', 'が', '闇', 'を', '裂く'] },
+      { meaning: '시부야에서 친구를 만났다', tts: 'しぶやでともだちにあった', tokens: ['渋谷', 'で', '友達', 'に', '会った'] },
+      { meaning: '내일도 일본어를 공부한다', tts: 'あしたもにほんごをべんきょうする', tokens: ['明日', 'も', '日本語', 'を', '勉強する'] },
+      { meaning: '라멘을 단단하게 부탁합니다', tts: 'ラーメンをかためでおねがいします', tokens: ['ラーメン', 'を', 'かため', 'で', 'お願いします'] },
+      { meaning: '세계 최고의 모험가가 되겠다', tts: 'せかいいちのぼうけんしゃになる', tokens: ['世界一', 'の', '冒険者', 'に', 'なる'] },
+      { meaning: '말의 힘으로 거리를 지킨다', tts: 'ことばのちからでまちをまもる', tokens: ['言葉', 'の', '力で', '街', 'を', '守る'] },
+      { meaning: '감기에 걸리지 않도록 따뜻하게 잔다', tts: 'かぜをひかないようにあたたかくねる', tokens: ['風邪', 'を', '引かない', 'ように', '寝る'] },
+      { meaning: '전철을 타고 시부야역에 간다', tts: 'でんしゃにのってしぶやえきにいく', tokens: ['電車', 'に', '乗って', '渋谷駅', 'へ行く'] },
+      { meaning: '오늘도 잘 부탁드립니다', tts: 'きょうもよろしくおねがいいたします', tokens: ['今日', 'も', 'よろしく', 'お願い', 'いたします'] }
     ],
 
     bossParries: [

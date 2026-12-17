@@ -3,6 +3,7 @@
   const Data = window.KotobaData;
   const Sound = window.KotobaSound;
   const Toon = window.KotobaToon;
+  const Study = window.KotobaStudy;
 
   const mount = document.getElementById('webgl-mount');
   const fxLayer = document.getElementById('world-fx-layer');
@@ -231,6 +232,9 @@
       worldGroup.add(beam);
     }
     addGuideBeam(-15.5, 16.5, 0xffd53d);
+    addGuideBeam(-29, 2, 0xc084fc);
+    addGuideBeam(-15, -14, 0xff4da6);
+    addGuideBeam(28, -1, 0x47ff9c);
     addGuideBeam(15.5, 15.5, 0xff2a7a);
     addGuideBeam(0, -28, 0x00f0ff);
 
@@ -296,8 +300,8 @@
     sp: 100,
     maxSp: 100,
     ougi: 45,
-    yen: 98420,
-    purifiedPct: 42,
+    yen: Study ? Study.profile.yen : 12000,
+    purifiedPct: Study ? Study.profile.purifiedPct : 12,
     combo: 0,
     comboTimer: 0,
     focusActive: false,
@@ -433,7 +437,51 @@
     }
   }
 
+  const hudLvEl = document.getElementById('hud-lv');
+  const hudStreakEl = document.getElementById('hud-streak');
+  const hudStampsEl = document.getElementById('hud-stamps');
+  const hudAvatarSlot = document.getElementById('hud-avatar-slot');
+  const hudXpFill = document.getElementById('bar-xp');
+  const phoneBadge = document.getElementById('phone-badge');
+
+  function handleStudyReward(res, customMsg) {
+    if (!res) return;
+    if (Study) {
+      state.yen = Study.profile.yen;
+      state.purifiedPct = Study.profile.purifiedPct;
+    }
+    if (res.leveledUp) {
+      Sound.levelUp();
+      spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 10.0);
+      showToast(`🎉 LEVEL UP! LV.${res.newLevel} ${Study.getLevelTitle(res.newLevel)} 달성!`);
+    } else if (res.streakRepaired) {
+      Sound.levelUp();
+      showToast(`🔥 스트릭 복구 완료! 연속 ${Study.profile.streakDays}일 기록을 되찾았습니다!`);
+    } else if (res.streakInfo && res.streakInfo.freezeUsed) {
+      showToast(`❄️ 스트릭 보호권 사용! 연속 ${Study.profile.streakDays}일 유지!`);
+    } else if (customMsg) {
+      showToast(customMsg);
+    }
+    updateHudBars();
+  }
+
   function updateHudBars() {
+    if (Study) {
+      state.yen = Study.profile.yen;
+      state.purifiedPct = Study.profile.purifiedPct;
+      if (hudLvEl) hudLvEl.textContent = 'LV.' + Study.profile.level;
+      if (hudStreakEl) hudStreakEl.textContent = '🔥' + Study.profile.streakDays + '일';
+      if (hudStampsEl) hudStampsEl.textContent = '🐾' + Study.profile.stamps;
+      if (hudXpFill) hudXpFill.style.width = Study.xpProgress(Study.profile.xp, Study.profile.level) + '%';
+      if (hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
+      if (phoneBadge) {
+        const dueCount = Study.getDueReviews().length;
+        const claimable = Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;
+        const total = dueCount + claimable;
+        phoneBadge.textContent = total > 9 ? '9+' : String(total);
+        phoneBadge.classList.toggle('hidden', total === 0);
+      }
+    }
     barHp.style.width = Math.max(0, (state.hp / state.maxHp) * 100) + '%';
     barSp.style.width = Math.max(0, (state.sp / state.maxSp) * 100) + '%';
     barOugi.style.width = Math.min(100, state.ougi) + '%';
@@ -515,10 +563,15 @@
           if (e.hp <= 0) {
             worldGroup.remove(e.model.group);
             state.enemies.splice(i, 1);
-            state.yen += 1200;
-            state.purifiedPct = Math.min(100, state.purifiedPct + 5);
             spawnShockRing(ePos, 0xffd53d, 6.2);
-            showToast(`${e.name} 정화 완료! (+¥1,200)`);
+            if (Study) {
+              const r = Study.awardReward({ xp: 10, stamps: 0, yen: 1200, purified: 3 });
+              handleStudyReward(r, `${e.name} 정화 완료! (+10 XP, +¥1,200)`);
+            } else {
+              state.yen += 1200;
+              state.purifiedPct = Math.min(100, state.purifiedPct + 5);
+              showToast(`${e.name} 정화 완료! (+¥1,200)`);
+            }
           }
         }
       }
@@ -555,9 +608,14 @@
         updateBossHud();
         if (state.boss.hp <= 0) {
           Sound.parryOk();
-          state.yen += 15000;
-          state.purifiedPct = 100;
-          showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥15,000)');
+          if (Study) {
+            const r = Study.awardReward({ xp: 60, stamps: 4, yen: 15000, purified: 20, questType: 'LESSON' });
+            handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, +4🐾, +¥15,000)');
+          } else {
+            state.yen += 15000;
+            state.purifiedPct = 100;
+            showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥15,000)');
+          }
           setTimeout(() => returnToWorld(), 2400);
         }
       }
@@ -586,6 +644,44 @@
 
   let ougiTargetTokens = [];
   let ougiPicked = [];
+  let ougiTabMode = 'chips';
+
+  function unleashOugiAttack(damageScale, bannerText, ttsStr, audioUrl) {
+    ougiModal.classList.add('hidden');
+    state.ougi = 0;
+    Sound.kanjiBreak();
+    Sound.playVoice(audioUrl || null, ttsStr);
+    state.shake = 0.48;
+    spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 14.0);
+    const dmgWorld = Math.round(120 * damageScale);
+    const dmgBoss = Math.round(150 * damageScale);
+    if (Study) {
+      const r = Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 1500, purified: 4, questType: 'DIARY' });
+      handleStudyReward(r, bannerText);
+    } else {
+      showToast(bannerText);
+    }
+    if (state.mode === 'world') {
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        e.hp -= dmgWorld;
+        spawnFloatingText(new THREE.Vector3(e.x, 2.5, e.z), `奥義 -${dmgWorld}`, 'break');
+        if (e.hp <= 0) {
+          worldGroup.remove(e.model.group);
+          state.enemies.splice(i, 1);
+          if (Study) Study.awardReward({ xp: 8, yen: 1200 });
+          else state.yen += 1200;
+        }
+      }
+    } else if (state.mode === 'boss') {
+      state.boss.hp = Math.max(0, state.boss.hp - dmgBoss);
+      state.boss.stagger = Math.min(100, state.boss.stagger + Math.round(40 * damageScale));
+      spawnFloatingText(new THREE.Vector3(state.boss.x, 4.5, state.boss.z), `文章奥義 -${dmgBoss}!`, 'break');
+      updateBossHud();
+    }
+    updateHudBars();
+  }
+
   function openOugiModal() {
     if (state.ougi < 100) {
       showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다!');
@@ -596,8 +692,27 @@
     ougiPicked = [];
     ougiMeaning.textContent = '뜻: ' + s.meaning;
     renderOugiUi(s.tts);
+
+    // Sync writing mode panel
+    const writeFeedback = document.getElementById('ougi-write-feedback');
+    const writeInput = document.getElementById('ougi-write-input');
+    if (writeFeedback) writeFeedback.innerHTML = '';
+    if (writeInput) writeInput.value = '';
+    switchOugiTab(ougiTabMode);
+
     ougiModal.classList.remove('hidden');
     Sound.ui();
+  }
+
+  function switchOugiTab(mode) {
+    ougiTabMode = mode;
+    const chipPane = document.getElementById('ougi-pane-chips');
+    const writePane = document.getElementById('ougi-pane-write');
+    if (chipPane) chipPane.classList.toggle('hidden', mode !== 'chips');
+    if (writePane) writePane.classList.toggle('hidden', mode !== 'write');
+    document.querySelectorAll('.ougi-mode-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ougiMode === mode);
+    });
   }
 
   function renderOugiUi(ttsStr) {
@@ -610,31 +725,7 @@
     });
 
     if (ougiPicked.length === ougiTargetTokens.length) {
-      ougiModal.classList.add('hidden');
-      state.ougi = 0;
-      Sound.kanjiBreak();
-      Sound.speakJP(ttsStr);
-      state.shake = 0.48;
-      spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 14.0);
-      showToast(`文章奥義 발동! 「${ougiTargetTokens.join(' ')}」`);
-      if (state.mode === 'world') {
-        for (let i = state.enemies.length - 1; i >= 0; i--) {
-          const e = state.enemies[i];
-          e.hp -= 120;
-          spawnFloatingText(new THREE.Vector3(e.x, 2.5, e.z), '奥義 -120', 'break');
-          if (e.hp <= 0) {
-            worldGroup.remove(e.model.group);
-            state.enemies.splice(i, 1);
-            state.yen += 1200;
-          }
-        }
-      } else if (state.mode === 'boss') {
-        state.boss.hp = Math.max(0, state.boss.hp - 150);
-        state.boss.stagger = Math.min(100, state.boss.stagger + 40);
-        spawnFloatingText(new THREE.Vector3(state.boss.x, 4.5, state.boss.z), '文章奥義 -150!', 'break');
-        updateBossHud();
-      }
-      updateHudBars();
+      unleashOugiAttack(1.0, `文章奥義 발동! 「${ougiTargetTokens.join(' ')}」`, ttsStr);
       return;
     }
 
@@ -660,36 +751,90 @@
     });
   }
 
-  // --- OTS CINEMATIC DIALOGUE (Hides Combat HUD cleanly) ---
+  // --- OTS CINEMATIC DIALOGUE (Dynamic Signs + Keigo Venues + Anime Encounters) ---
   function openDialogue(item) {
+    if (item && item.venue && Study && Study.db.loaded && window.KotobaUI && window.KotobaUI.openKeigoModal) {
+      const lesson = Study.getVenueKeigoLesson(item.venue);
+      if (lesson) {
+        state.prevMode = state.mode;
+        state.mode = 'dialogue';
+        state.activeDlg = item;
+        hudLayer.classList.add('hidden');
+        Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+        window.KotobaUI.openKeigoModal(lesson, () => {
+          state.hp = state.maxHp;
+          state.mode = 'world';
+          hudLayer.classList.remove('hidden');
+          updateHudBars();
+        });
+        return;
+      }
+    }
+
+    if (item && item.kind === 'anime_npc' && Study && Study.db.loaded && window.KotobaUI && window.KotobaUI.openAnimeModal) {
+      const quotes = Study.db.animeQuotes;
+      if (quotes.length) {
+        const q = quotes[Math.floor(Math.random() * quotes.length)];
+        state.prevMode = state.mode;
+        state.mode = 'dialogue';
+        state.activeDlg = item;
+        hudLayer.classList.add('hidden');
+        Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+        window.KotobaUI.openAnimeModal(q, () => {
+          state.mode = 'world';
+          hudLayer.classList.remove('hidden');
+          updateHudBars();
+        });
+        return;
+      }
+    }
+
+    let payload = item;
+    if (item && item.dynamicSign && Study && Study.db.loaded) {
+      const dyn = Study.getSignQuiz();
+      if (dyn) {
+        payload = { ...item, ...dyn };
+      }
+    }
+
     state.prevMode = state.mode;
     state.mode = 'dialogue';
-    state.activeDlg = item;
+    state.activeDlg = payload;
     hudLayer.classList.add('hidden');
     toastBanner.classList.add('hidden');
     Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
 
-    dlgSpeaker.textContent = item.speaker;
-    dlgHintText.textContent = item.hint;
-    dlgJp.innerHTML = item.jpHtml;
-    dlgKr.textContent = item.kr;
+    dlgSpeaker.textContent = payload.speaker || 'AI WANGWANG';
+    dlgHintText.textContent = payload.hint || '정확한 일본어 표현을 선택하세요!';
+    dlgJp.innerHTML = payload.jpHtml || '';
+    dlgKr.textContent = payload.kr || '';
     dlgChoices.innerHTML = '';
-    item.choices.forEach((ch) => {
+    (payload.choices || []).forEach((ch) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'dlg-choice-btn';
-      b.innerHTML = `<span class="c-jp">${ch.jp}</span><span class="c-kr">${ch.kr}</span>`;
+      b.innerHTML = `<span class="c-jp">${Study ? Study.escapeHtml(ch.jp) : ch.jp}</span><span class="c-kr">${Study ? Study.escapeHtml(ch.kr) : ch.kr}</span>`;
       b.addEventListener('click', () => {
         if (ch.correct) {
           Sound.parryOk();
-          if (item.kind === 'npc') state.hp = state.maxHp;
-          else state.yen += 2500;
-          state.purifiedPct = Math.min(100, state.purifiedPct + 8);
-          dlgModal.classList.add('hidden');
-          hudLayer.classList.remove('hidden');
-          state.mode = 'world';
-          showToast(ch.reply);
-          updateHudBars();
+          if (payload.kind === 'npc') state.hp = state.maxHp;
+          if (Study) {
+            if (payload.srsWord) Study.registerWord(payload.srsWord);
+            Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
+            const r = Study.awardReward({ xp: 15, stamps: 1, yen: 2500, purified: 6, questType: 'QUIZ' });
+            dlgModal.classList.add('hidden');
+            hudLayer.classList.remove('hidden');
+            state.mode = 'world';
+            handleStudyReward(r, ch.reply);
+          } else {
+            state.yen += 2500;
+            state.purifiedPct = Math.min(100, state.purifiedPct + 8);
+            dlgModal.classList.add('hidden');
+            hudLayer.classList.remove('hidden');
+            state.mode = 'world';
+            showToast(ch.reply);
+            updateHudBars();
+          }
         } else {
           Sound.hit();
           showToast(ch.reply);
@@ -698,7 +843,7 @@
       dlgChoices.appendChild(b);
     });
     dlgModal.classList.remove('hidden');
-    Sound.speakJP(item.tts);
+    Sound.playVoice(payload.audio || null, payload.tts);
   }
 
   // --- 1ST-PERSON 3D VOXEL PHYSICS PURGE ---
@@ -851,9 +996,22 @@
 
       if (state.purge.destroyed >= state.purge.totalVoxels * 0.72) {
         Sound.parryOk();
-        state.yen += 5000;
-        state.purifiedPct = Math.min(100, state.purifiedPct + 25);
-        showToast('渋谷駅 [閉] 봉인 정화 완료! (+¥5,000)');
+        if (Study) {
+          const travelWords = Study.db.vocab.filter((w) => w.category === 'travel');
+          const picked = travelWords.length ? travelWords[Math.floor(Math.random() * travelWords.length)] : null;
+          if (picked) {
+            Study.registerWord({
+              word: picked.word, reading: picked.reading, meaning: picked.meaning,
+              exampleJa: picked.exampleJa, exampleKo: picked.exampleKo, source: '지하철 봉인 정화'
+            });
+          }
+          const r = Study.awardReward({ xp: 35, stamps: 2, yen: 5000, purified: 18, questType: 'QUIZ' });
+          handleStudyReward(r, `渋谷駅 [閉] 봉인 정화! (+35 XP, +2🐾${picked ? ` · 「${picked.word}」 도감 등록` : ''})`);
+        } else {
+          state.yen += 5000;
+          state.purifiedPct = Math.min(100, state.purifiedPct + 25);
+          showToast('渋谷駅 [閉] 봉인 정화 완료! (+¥5,000)');
+        }
         setTimeout(() => returnToWorld(), 1800);
       }
     }
@@ -952,10 +1110,12 @@
 
   function triggerBossParry() {
     if (state.mode !== 'boss' || state.boss.parryActive) return;
-    const pData = Data.bossParries[state.boss.parryIdx % Data.bossParries.length];
+    let pData = (Study && Study.db.loaded) ? Study.getBossParryChallenge() : null;
+    if (!pData) pData = Data.bossParries[state.boss.parryIdx % Data.bossParries.length];
     state.boss.parryIdx++;
     state.boss.parryActive = true;
-    state.boss.parryCountdown = 5.0;
+    state.boss.parryCountdown = 7.5;
+    state.boss.parryMaxCountdown = 7.5;
     state.boss.parryData = pData;
 
     hudLayer.classList.add('hidden');
@@ -966,15 +1126,16 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'parry-btn';
-      b.innerHTML = `<span class="p-tag">${ch.tag}</span><span class="p-jp">${ch.jp}</span>`;
+      b.innerHTML = `<span class="p-tag">${Study ? Study.escapeHtml(ch.tag) : ch.tag}</span><span class="p-jp">${Study ? Study.escapeHtml(ch.jp) : ch.jp}</span>`;
       b.addEventListener('click', () => resolveParry(ch.correct));
       parryChoices.appendChild(b);
     });
     parryModal.classList.remove('hidden');
-    Sound.speakJP(pData.tts);
+    Sound.playVoice(pData.audio || null, pData.tts);
   }
 
   function resolveParry(success) {
+    const pData = state.boss.parryData;
     state.boss.parryActive = false;
     parryModal.classList.add('hidden');
     hudLayer.classList.remove('hidden');
@@ -987,12 +1148,21 @@
       state.ougi = Math.min(100, state.ougi + 35);
       spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
       spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), 'PERFECT PARRY! STAGGER!', 'break');
-      showToast('PERFECT PARRY! 보스가 그로기 상태에 빠졌습니다!');
+      if (Study) {
+        if (pData && Array.isArray(pData.srsWords)) {
+          pData.srsWords.forEach((w) => Study.registerWord(w));
+        }
+        Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
+        const r = Study.awardReward({ xp: 20, stamps: 1, yen: 2000, purified: 5, questType: 'QUIZ' });
+        handleStudyReward(r, `PERFECT PARRY! (+20 XP, +1🐾)${pData && pData.explanation ? ' · ' + pData.explanation : ''}`);
+      } else {
+        showToast('PERFECT PARRY! 보스가 그로기 상태에 빠졌습니다!');
+      }
     } else {
       Sound.hit();
       state.hp = Math.max(10, state.hp - 22);
       state.shake = 0.35;
-      showToast('패링 실패! 언령파에 피격되었습니다.');
+      showToast('패링 실패!' + (pData && pData.explanation ? ' ' + pData.explanation : ' 언령파에 피격되었습니다.'));
     }
     updateBossHud();
     updateHudBars();
@@ -1036,7 +1206,11 @@
     state.mode = 'phone';
     phoneProgFill.style.width = state.purifiedPct + '%';
     phoneProgPct.textContent = state.purifiedPct + '%';
-    renderPhoneTab(tab || 'travel');
+    if (window.KotobaUI && window.KotobaUI.renderPhoneTab) {
+      window.KotobaUI.renderPhoneTab(tab || 'home');
+    } else {
+      renderPhoneTab(tab || 'travel');
+    }
     phoneModal.classList.remove('hidden');
     Sound.ui();
   }
@@ -1168,13 +1342,16 @@
   }
 
   window.addEventListener('keydown', (e) => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+    if (document.querySelector('dialog[open]')) return;
     state.keys[e.code] = true;
     if (state.mode === 'title' && e.code === 'Enter') startGame();
     if (e.code === 'Space') performDash();
     if (e.code === 'KeyJ') performSlash();
     if (e.code === 'KeyQ') openOugiModal();
     if (e.code === 'KeyE' && state.nearestInteract) triggerInteract(state.nearestInteract);
-    if (e.code === 'KeyP') openPhone('travel');
+    if (e.code === 'KeyP') openPhone('home');
   });
   window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
 
@@ -1201,21 +1378,76 @@
   btnContext.addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerInteract(state.nearestInteract); });
   btnExitMode.addEventListener('click', returnToWorld);
   document.getElementById('btn-ougi-cancel').addEventListener('click', () => ougiModal.classList.add('hidden'));
-  document.getElementById('btn-dlg-audio').addEventListener('click', () => { if (state.activeDlg) Sound.speakJP(state.activeDlg.tts); });
+  document.querySelectorAll('.ougi-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchOugiTab(btn.dataset.ougiMode));
+  });
+  const ougiWriteForm = document.getElementById('ougi-write-form');
+  const ougiWriteInput = document.getElementById('ougi-write-input');
+  const ougiWriteFeedback = document.getElementById('ougi-write-feedback');
+  if (ougiWriteInput && Study) {
+    ougiWriteInput.addEventListener('input', () => {
+      const cleaned = Study.filterRomajiInput(ougiWriteInput.value);
+      if (cleaned !== ougiWriteInput.value) ougiWriteInput.value = cleaned;
+    });
+    ougiWriteInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) {
+        e.preventDefault();
+        if (ougiWriteForm) ougiWriteForm.requestSubmit();
+      }
+    });
+  }
+  if (ougiWriteForm && Study) {
+    ougiWriteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = ougiWriteInput ? ougiWriteInput.value.trim() : '';
+      const res = Study.reviewJapaneseText('文章奥義', text);
+      if (!res.valid) {
+        if (ougiWriteFeedback) ougiWriteFeedback.innerHTML = `<div class="tutor-err">${Study.escapeHtml(res.overallComment)}</div>`;
+        Sound.hit();
+        return;
+      }
+      const mult = res.overallScore >= 85 ? 1.45 : res.overallScore >= 70 ? 1.15 : 0.85;
+      Study.saveWritingEntry('文章奥義 작문', text);
+      unleashOugiAttack(
+        mult,
+        `✍️ 작문 오의 발동! (${res.overallScore}점 · 배율 x${mult.toFixed(2)}) ${res.overallComment}`,
+        res.improvedText
+      );
+    });
+  }
+  document.getElementById('btn-dlg-audio').addEventListener('click', () => {
+    if (state.activeDlg) Sound.playVoice(state.activeDlg.audio || null, state.activeDlg.tts);
+  });
   document.getElementById('btn-furigana').addEventListener('click', (e) => {
     const on = document.body.classList.toggle('furigana-on');
     e.currentTarget.classList.toggle('active', on);
+    if (Study) { Study.profile.furiganaOn = on; Study.saveProfile(); }
   });
+  const btnPitch = document.getElementById('btn-pitch');
+  if (btnPitch) {
+    btnPitch.addEventListener('click', (e) => {
+      const on = document.body.classList.toggle('pitch-on');
+      e.currentTarget.classList.toggle('active', on);
+      if (Study) { Study.profile.pitchAccentOn = on; Study.saveProfile(); }
+      showToast(on ? '피치 액센트(억양선) ON' : '피치 액센트 OFF');
+    });
+  }
   document.getElementById('btn-audio').addEventListener('click', (e) => {
     const on = Sound.toggle();
     e.currentTarget.classList.toggle('active', on);
   });
-  document.getElementById('btn-phone').addEventListener('click', () => openPhone('travel'));
+  document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
   document.getElementById('btn-phone-close').addEventListener('click', () => {
+    Sound.stopVoice();
     phoneModal.classList.add('hidden');
     state.mode = state.prevMode === 'phone' ? 'world' : state.prevMode;
   });
-  document.querySelectorAll('.p-tab').forEach((t) => t.addEventListener('click', () => renderPhoneTab(t.dataset.tab)));
+  document.querySelectorAll('.p-tab').forEach((t) => t.addEventListener('click', () => {
+    if (window.KotobaUI && window.KotobaUI.renderPhoneTab) window.KotobaUI.renderPhoneTab(t.dataset.tab);
+    else renderPhoneTab(t.dataset.tab);
+  }));
+  window.addEventListener('kotoba:profile-updated', () => updateHudBars());
+  window.addEventListener('kotoba:study-ready', () => updateHudBars());
 
   function drawMinimap() {
     if (state.mode !== 'world') return;
@@ -1516,9 +1748,10 @@
     }
 
     if (b.parryActive) {
+      const maxT = b.parryMaxCountdown || 5.0;
       b.parryCountdown -= rawDt;
       parryTimeNum.textContent = Math.max(0, b.parryCountdown).toFixed(1) + 's';
-      parryRing.style.strokeDashoffset = String(176 * (1 - Math.max(0, b.parryCountdown) / 5.0));
+      parryRing.style.strokeDashoffset = String(176 * (1 - Math.max(0, b.parryCountdown) / maxT));
       if (b.parryCountdown <= 0) resolveParry(false);
     } else if (b.hp > 0 && b.staggeredTimer <= 0) {
       b.parryTimer -= rawDt;
@@ -1596,6 +1829,32 @@
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
+
+  window.KotobaGame = {
+    startGame,
+    returnToWorld,
+    enterPurgeMode,
+    enterBossMode,
+    openPhone,
+    closePhone: () => {
+      Sound.stopVoice();
+      phoneModal.classList.add('hidden');
+      state.mode = state.prevMode === 'phone' ? 'world' : state.prevMode;
+    },
+    travelToInteractable: (id) => {
+      const it = Data.interactables.find((x) => x.id === id);
+      if (!it) return;
+      returnToWorld();
+      state.player.x = it.x * 0.78;
+      state.player.z = it.z * 0.78;
+      openDialogue(it);
+    },
+    showToast,
+    handleStudyReward,
+    updateHudBars,
+    spawnWorldEnemies,
+    getState: () => state
+  };
 
   window.__KOTOBA_3D__ = {
     getState: () => ({

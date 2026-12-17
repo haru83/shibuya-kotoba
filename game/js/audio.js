@@ -1,6 +1,8 @@
 (function () {
   let ctx = null;
   let enabled = true;
+  let activeAudio = null;
+  let sequenceToken = 0;
 
   function ensureCtx() {
     if (!enabled) return null;
@@ -29,9 +31,151 @@
     osc.stop(now + dur);
   }
 
+  function stopVoice() {
+    sequenceToken++;
+    if (activeAudio) {
+      try {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+      } catch (e) {}
+      activeAudio = null;
+    }
+    if (window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+
+  function speakJP(text, onEnd) {
+    if (!enabled || !text) {
+      if (onEnd) onEnd();
+      return;
+    }
+    if (!window.speechSynthesis) {
+      if (onEnd) setTimeout(onEnd, 350);
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ja-JP';
+      u.rate = 1.02;
+      if (onEnd) {
+        u.onend = onEnd;
+        u.onerror = onEnd;
+      }
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      if (onEnd) onEnd();
+    }
+  }
+
+  function playVoice(audioUrl, fallbackText, onEnd) {
+    stopVoice();
+    if (!enabled) {
+      if (onEnd) onEnd();
+      return;
+    }
+    if (!audioUrl) {
+      speakJP(fallbackText, onEnd);
+      return;
+    }
+    try {
+      const a = new Audio(audioUrl);
+      activeAudio = a;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (activeAudio === a) activeAudio = null;
+        if (onEnd) onEnd();
+      };
+      a.onended = finish;
+      a.onerror = () => {
+        if (activeAudio === a) activeAudio = null;
+        if (!done) {
+          done = true;
+          speakJP(fallbackText, onEnd);
+        }
+      };
+      const p = a.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          if (activeAudio === a) activeAudio = null;
+          if (!done) {
+            done = true;
+            speakJP(fallbackText, onEnd);
+          }
+        });
+      }
+    } catch (e) {
+      speakJP(fallbackText, onEnd);
+    }
+  }
+
+  function playSequence(items, onStep, onDone) {
+    stopVoice();
+    if (!enabled || !Array.isArray(items) || !items.length) {
+      if (onDone) onDone();
+      return;
+    }
+    const myToken = ++sequenceToken;
+    let idx = 0;
+
+    function next() {
+      if (myToken !== sequenceToken) return;
+      if (idx >= items.length) {
+        if (onStep) onStep(-1);
+        if (onDone) onDone();
+        return;
+      }
+      const curIdx = idx++;
+      const item = items[curIdx];
+      if (onStep) onStep(curIdx);
+
+      const proceed = () => {
+        if (myToken !== sequenceToken) return;
+        setTimeout(next, 260);
+      };
+
+      if (item.audio) {
+        try {
+          const a = new Audio(item.audio);
+          activeAudio = a;
+          let handled = false;
+          a.onended = () => { if (!handled) { handled = true; proceed(); } };
+          a.onerror = () => {
+            if (!handled) {
+              handled = true;
+              speakJP(item.text, proceed);
+            }
+          };
+          const p = a.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              if (!handled) {
+                handled = true;
+                speakJP(item.text, proceed);
+              }
+            });
+          }
+        } catch (e) {
+          speakJP(item.text, proceed);
+        }
+      } else {
+        speakJP(item.text, proceed);
+      }
+    }
+
+    next();
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
-    toggle: () => { enabled = !enabled; return enabled; },
+    toggle: () => {
+      enabled = !enabled;
+      if (!enabled) stopVoice();
+      return enabled;
+    },
     slash: () => tone(520, 140, 0.11, 'sawtooth', 0.13),
     dash: () => tone(240, 820, 0.12, 'triangle', 0.11),
     kanjiBreak: () => {
@@ -46,17 +190,20 @@
       tone(660, 1320, 0.22, 'triangle', 0.18);
       setTimeout(() => tone(990, 1760, 0.25, 'sine', 0.14), 80);
     },
+    levelUp: () => {
+      [523, 659, 784, 1046].forEach((f, i) => {
+        setTimeout(() => tone(f, f * 1.04, 0.18, 'triangle', 0.14), i * 85);
+      });
+    },
+    reward: () => {
+      tone(740, 987, 0.12, 'sine', 0.11);
+      setTimeout(() => tone(987, 1480, 0.18, 'triangle', 0.12), 70);
+    },
     hit: () => tone(150, 65, 0.14, 'sawtooth', 0.15),
     ui: () => tone(680, 920, 0.06, 'sine', 0.08),
-    speakJP: (text) => {
-      if (!enabled || !text || !window.speechSynthesis) return;
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ja-JP';
-        u.rate = 1.05;
-        window.speechSynthesis.speak(u);
-      } catch (e) {}
-    }
+    speakJP,
+    playVoice,
+    playSequence,
+    stopVoice
   };
 })();

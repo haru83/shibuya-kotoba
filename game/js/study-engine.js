@@ -1,0 +1,1231 @@
+(function () {
+  const STORAGE_KEY = 'kotoba_shibuya_profile_v1';
+  const TIMEZONE = 'Asia/Seoul';
+
+  // --- XP & LEVEL SYSTEM (from 왕왕일본어 xp.ts) ---
+  const LEVEL_THRESHOLDS = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200];
+  const MAX_LEVEL = 10;
+  const LEVEL_TITLES = {
+    1: '초보 왕왕이',
+    2: '공부하는 왕왕이',
+    3: '경어 능력자',
+    4: '마스터 왕왕이',
+    5: '일본어 학자',
+    6: '전설의 대마왕',
+    7: '시부야 언령사',
+    8: '어휘 대가',
+    9: '경어 현자',
+    10: '신화의 만렙 왕왕이'
+  };
+
+  // --- FSRS-4.5 CONSTANTS (from 왕왕일본어 fsrs.ts) ---
+  const INITIAL_STABILITY = { 1: 0.4, 2: 1.2, 3: 2.5, 4: 5.5 };
+  const INITIAL_DIFFICULTY = { 1: 6.5, 2: 5.5, 3: 4.5, 4: 3.5 };
+  const RATING_MULTIPLIERS = { 2: 1.2, 3: 2.2, 4: 3.5 };
+
+  // --- QUEST TEMPLATES (from 왕왕일본어 quest-logic.ts, adapted to Shibuya Game) ---
+  const QUEST_TEMPLATES = [
+    { type: 'QUIZ', requirement: 2, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '시부야 해독 입문', description: '간판 해독·퀴즈 2회 정답', icon: '⚡' },
+    { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '실전 회화 첫걸음', description: 'NPC 경어 회화 또는 애니 퀴즈 1회 완료', icon: '💬' },
+    { type: 'REVIEW', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '기억의 언령', description: 'FSRS 단어 복습 3개 완료', icon: '🔁' },
+    { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '시부야 한 줄 일기', description: '일본어 작문·첨삭 1회 완료', icon: '✍️' },
+
+    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '네온 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: '🎯' },
+    { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 4500, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: '🏃' },
+    { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: '📚' },
+
+    { type: 'REVIEW', requirement: 10, rewardStamps: 5, xpReward: 50, yenReward: 7000, difficulty: 'HARD', title: '기억력 천재', description: 'FSRS 단어 복습 10개 완료', icon: '🧠' },
+    { type: 'LESSON', requirement: 3, rewardStamps: 5, xpReward: 55, yenReward: 8000, difficulty: 'HARD', title: '시부야 정화 마스터', description: '경어·일기·애니 레슨 3회 완료', icon: '👑' },
+    { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 7500, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: '🔥' }
+  ];
+
+  // --- UTILS ---
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function clamp(v, min, max) {
+    return Math.min(Math.max(v, min), max);
+  }
+
+  function toDateStr(date) {
+    try {
+      return (date || new Date()).toLocaleDateString('en-CA', { timeZone: TIMEZONE });
+    } catch (e) {
+      return (date || new Date()).toISOString().slice(0, 10);
+    }
+  }
+
+  function dateToSeed(date) {
+    return parseInt(toDateStr(date).replace(/-/g, ''), 10) || 20260101;
+  }
+
+  function createSeededRng(seed) {
+    let s = seed >>> 0;
+    return function () {
+      s = (1664525 * s + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  // --- RUBY & PITCH ACCENT PARSER (from 왕왕일본어 rubyParser.ts) ---
+  const KANJI_RE = /[一-龯㐀-䶿]/;
+  const ALPHA_RE = /[a-zA-Z]/;
+  const KATAKANA_RE = /[ァ-ヴー]/;
+
+  function isKanji(ch) {
+    return KANJI_RE.test(ch);
+  }
+
+  function parseMonoRubyHtml(input, showPitch) {
+    if (!input) return '';
+    const regex = /\[([^|\]]+)\|([^|\]\n]+)(?:\|(high|low))?\]|([^[\n]+)/g;
+    let out = '';
+    let match;
+    while ((match = regex.exec(input)) !== null) {
+      if (match[1]) {
+        const text = match[1];
+        const ruby = match[2];
+        const pitch = match[3] || 'high';
+        if (isKanji(text)) {
+          const cls = showPitch && pitch === 'high' ? ' class="pitch-high"' : '';
+          out += `<ruby${cls}>${escapeHtml(text)}<rt>${escapeHtml(ruby)}</rt></ruby>`;
+        } else {
+          out += escapeHtml(text);
+        }
+      } else if (match[4]) {
+        out += escapeHtml(match[4]);
+      }
+    }
+    return out;
+  }
+
+  function buildRubyHtml(text, pronunciation, showPitch) {
+    if (!text) return '';
+    if (!pronunciation || text === pronunciation) return escapeHtml(text);
+    const raw = [];
+    let ti = 0;
+    let pi = 0;
+
+    while (ti < text.length) {
+      const ch = text[ti];
+      if (isKanji(ch)) {
+        const ks = ti;
+        while (ti < text.length && isKanji(text[ti])) ti++;
+        const kanji = text.slice(ks, ti);
+        const rs = pi;
+        if (ti < text.length) {
+          const anchor = text[ti];
+          let found = -1;
+          for (let j = pi; j < pronunciation.length; j++) {
+            if (pronunciation[j] === anchor) {
+              found = j;
+              break;
+            }
+          }
+          if (found !== -1) {
+            raw.push({ text: kanji, ruby: pronunciation.slice(rs, found) || undefined });
+            pi = found;
+          } else {
+            raw.push({ text: kanji });
+          }
+        } else {
+          raw.push({ text: kanji, ruby: pronunciation.slice(rs) || undefined });
+          pi = pronunciation.length;
+        }
+      } else if (ALPHA_RE.test(ch)) {
+        const es = ti;
+        while (ti < text.length && ALPHA_RE.test(text[ti])) ti++;
+        raw.push({ text: text.slice(es, ti) });
+        if (ti < text.length) {
+          const nextChar = text[ti];
+          if (isKanji(nextChar)) {
+            let kIdx = ti;
+            while (kIdx < text.length && isKanji(text[kIdx])) kIdx++;
+            const ka = kIdx < text.length ? text[kIdx] : null;
+            if (ka) {
+              const ap = pronunciation.indexOf(ka, pi);
+              if (ap !== -1) {
+                let tp = pi;
+                while (tp < ap && KATAKANA_RE.test(pronunciation[tp])) tp++;
+                if (tp < ap) pi = tp;
+              }
+            }
+          } else {
+            const pos = pronunciation.indexOf(nextChar, pi);
+            if (pos !== -1) pi = pos;
+          }
+        } else {
+          pi = pronunciation.length;
+        }
+      } else {
+        if (pi < pronunciation.length && pronunciation[pi] === ch) pi++;
+        raw.push({ text: ch });
+        ti++;
+      }
+    }
+
+    let kanjiIndex = 0;
+    return raw.map((seg) => {
+      if (seg.ruby) {
+        const isHigh = showPitch && (kanjiIndex % 2 === 0);
+        kanjiIndex++;
+        const cls = isHigh ? ' class="pitch-high"' : '';
+        return `<ruby${cls}>${escapeHtml(seg.text)}<rt>${escapeHtml(seg.ruby)}</rt></ruby>`;
+      }
+      return escapeHtml(seg.text);
+    }).join('');
+  }
+
+  function renderRubySegmentsHtml(segments, showPitch) {
+    if (!Array.isArray(segments)) return '';
+    let idx = 0;
+    return segments.map((s) => {
+      if (s.ruby) {
+        const cls = showPitch && (idx++ % 2 === 0) ? ' class="pitch-high"' : '';
+        return `<ruby${cls}>${escapeHtml(s.text)}<rt>${escapeHtml(s.ruby)}</rt></ruby>`;
+      }
+      return escapeHtml(s.text);
+    }).join('');
+  }
+
+  // --- FSRS-4.5 CORE (from 왕왕일본어 fsrs.ts) ---
+  function calculateFSRS(currentState, rating, now) {
+    const tNow = now || new Date();
+    const isNew = !currentState || !currentState.reps;
+    if (isNew) {
+      const stability = INITIAL_STABILITY[rating] || 2.5;
+      const difficulty = INITIAL_DIFFICULTY[rating] || 4.5;
+      const lapses = rating === 1 ? 1 : 0;
+      const intervalDays = Math.max(1, Math.round(stability));
+      const nextReviewAt = new Date(tNow.getTime() + intervalDays * 86400000).toISOString();
+      return {
+        stability: Number(stability.toFixed(2)),
+        difficulty: Number(difficulty.toFixed(2)),
+        reps: 1,
+        lapses,
+        intervalDays,
+        lastReviewAt: tNow.toISOString(),
+        nextReviewAt
+      };
+    }
+
+    const prevS = currentState.stability || 1;
+    const prevD = currentState.difficulty || 5;
+    const prevReps = currentState.reps || 0;
+    const prevLapses = currentState.lapses || 0;
+    let elapsedDays = 1;
+    if (currentState.lastReviewAt) {
+      const diffMs = Math.max(0, tNow.getTime() - new Date(currentState.lastReviewAt).getTime());
+      elapsedDays = Math.max(0.1, diffMs / 86400000);
+    }
+
+    const retrievability = Math.exp((Math.log(0.9) * elapsedDays) / Math.max(0.1, prevS));
+    const newD = clamp(prevD - 0.8 * (rating - 3), 1.0, 10.0);
+    let newS = prevS;
+    let newLapses = prevLapses;
+
+    if (rating === 1) {
+      newLapses += 1;
+      newS = Math.max(0.4, Number((prevS * 0.25).toFixed(2)));
+    } else {
+      const ratingMod = RATING_MULTIPLIERS[rating] || 2.0;
+      const diffFactor = (11 - newD) / 10;
+      const recallBonus = 1 - retrievability + 0.1;
+      newS = Math.max(prevS + 0.1, Number((prevS * (1 + ratingMod * diffFactor * recallBonus)).toFixed(2)));
+    }
+
+    const intervalDays = Math.max(1, Math.round(newS));
+    return {
+      stability: Number(newS.toFixed(2)),
+      difficulty: Number(newD.toFixed(2)),
+      reps: prevReps + 1,
+      lapses: newLapses,
+      intervalDays,
+      lastReviewAt: tNow.toISOString(),
+      nextReviewAt: new Date(tNow.getTime() + intervalDays * 86400000).toISOString()
+    };
+  }
+
+  function getFSRSPreviewIntervals(currentState) {
+    const now = new Date();
+    return {
+      1: `${calculateFSRS(currentState, 1, now).intervalDays}일`,
+      2: `${calculateFSRS(currentState, 2, now).intervalDays}일`,
+      3: `${calculateFSRS(currentState, 3, now).intervalDays}일`,
+      4: `${calculateFSRS(currentState, 4, now).intervalDays}일`
+    };
+  }
+
+  // --- JAPANESE INPUT FILTER (from 왕왕일본어 japaneseInput.ts) ---
+  const JP_RANGES = [
+    [0x3000, 0x303f], [0x3040, 0x309f], [0x30a0, 0x30ff], [0x31f0, 0x31ff],
+    [0x3400, 0x4dbf], [0x4e00, 0x9fff], [0xff10, 0xff19], [0xff21, 0xff3a],
+    [0xff41, 0xff5a], [0xf900, 0xfaff]
+  ];
+
+  function isJapaneseChar(ch) {
+    const code = ch.codePointAt(0);
+    if (code === undefined) return false;
+    if (code === 0x20 || code === 0x3000 || code === 0x0a || code === 0x0d) return true;
+    return JP_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
+  }
+
+  function isRomajiInputAllowed(ch) {
+    const code = ch.codePointAt(0);
+    if (code === undefined) return false;
+    if (code === 0x20 || code === 0x3000 || code === 0x0a || code === 0x0d) return true;
+    if ((code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) return true;
+    if (code >= 0x30 && code <= 0x39) return true;
+    return JP_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
+  }
+
+  function filterRomajiInput(text) {
+    return Array.from(text || '').filter(isRomajiInputAllowed).join('');
+  }
+
+  function filterJapaneseOnly(text) {
+    return Array.from(text || '').filter(isJapaneseChar).join('');
+  }
+
+  // --- OFFLINE RULE-BASED JAPANESE TUTOR (from 왕왕일본어 diaryTutorLogic.ts, regex fixes applied) ---
+  function splitSentences(text) {
+    return String(text || '')
+      .split(/(?<=[。！？\n])/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  const TUTOR_RULES = [
+    {
+      id: 'duplicate-particles',
+      check(sentence) {
+        const issues = [];
+        let fixed = sentence;
+        if (/がは/.test(fixed)) {
+          issues.push('「がは」는 부자연스러운 조사 결합입니다. 문맥에 맞게 「は」 또는 「が」로 수정하세요.');
+          fixed = fixed.replace(/がは/g, 'は');
+        }
+        if (/はが/.test(fixed)) {
+          issues.push('「はが」는 부자연스러운 조사 결합입니다. 「は」로 수정하세요.');
+          fixed = fixed.replace(/はが/g, 'は');
+        }
+        if (/([にでをがはとからもへ])\1+/.test(fixed)) {
+          issues.push('같은 조사가 연속으로 중복 사용되었습니다.');
+          fixed = fixed.replace(/([にでをがはとからもへ])\1+/g, '$1');
+        }
+        return { issues, fixed };
+      }
+    },
+    {
+      id: 'i-adj-past',
+      check(sentence) {
+        const issues = [];
+        let fixed = sentence;
+        const patterns = [
+          [/いいでした|良いでした/g, 'よかったです'],
+          [/([ぁ-ん一-龥]+)いでした/g, '$1かったです']
+        ];
+        for (const [re, rep] of patterns) {
+          if (re.test(fixed)) {
+            issues.push("い형용사의 과거형은 '〜い'를 빼고 '〜かったです'를 붙입니다. (예: 美味しいでした ❌ → 美味しかったです ⭕)");
+            fixed = fixed.replace(re, rep);
+            break;
+          }
+        }
+        return { issues, fixed };
+      }
+    },
+    {
+      id: 'i-adj-neg',
+      check(sentence) {
+        const issues = [];
+        let fixed = sentence;
+        if (/いいくない|良いくない/.test(fixed)) {
+          issues.push('「いい」의 부정형은 「よくない」입니다.');
+          fixed = fixed.replace(/(?:いい|良い)くない/g, 'よくない');
+        } else if (/([ぁ-ん一-龥]+)い(くない|くありません|くなかった)/.test(fixed)) {
+          issues.push("い형용사의 부정형은 '〜い'를 떼고 '〜くない'를 연결합니다.");
+          fixed = fixed.replace(/([ぁ-ん一-龥]+)い(くない|くありません|くなかった)/g, '$1$2');
+        }
+        return { issues, fixed };
+      }
+    },
+    {
+      id: 'target-particles',
+      check(sentence) {
+        const issues = [];
+        let fixed = sentence;
+        const checks = [
+          [/([ぁ-んァ-ヶ一-龥]+)を((?:好|す)き)/g, '$1が$2', '좋아하는 대상(好き) 앞에는 조사 「を」 대신 「が」를 씁니다.'],
+          [/([ぁ-んァ-ヶ一-龥]+)を((?:嫌|きら)い)/g, '$1が$2', '싫어하는 대상(嫌い) 앞에는 조사 「を」 대신 「が」를 씁니다.'],
+          [/([ぁ-んァ-ヶ一-龥]+)を((?:上|じょう)手|(?:下|へ)手|得意|苦手)/g, '$1が$2', '능력/능숙 대상 앞에는 조사 「が」를 씁니다.'],
+          [/([ぁ-んァ-ヶ一-龥]+)を((?:分か|わか)(?:る|ります|った|りました))/g, '$1が$2', '이해의 대상(分かる) 앞에는 보통 조사 「が」를 씁니다.'],
+          [/([ぁ-んァ-ヶ一-龥]+)を((?:会|あ)(?:う|います|った|いました))/g, '$1に$2', '사람을 만날 때는 조사 「に」를 씁니다. (友達に会う)'],
+          [/([ぁ-んァ-ヶ一-龥]+)を((?:乗|の)(?:る|ります|った|りました))/g, '$1に$2', '교통수단을 탈 때는 조사 「に」를 씁니다. (電車に乗る)'],
+          [/([ぁ-んァ-ヶ一-龥]+)を((?:行|い)(?:く|きます|った|きました))/g, '$1に$2', '목적지로 이동할 때는 조사 「に」 또는 「へ」를 씁니다. (渋谷に行く)']
+        ];
+        for (const [re, rep, msg] of checks) {
+          if (re.test(fixed)) {
+            issues.push(msg);
+            fixed = fixed.replace(re, rep);
+          }
+        }
+        return { issues, fixed };
+      }
+    },
+    {
+      id: 'past-tense',
+      check(sentence, ctx) {
+        const issues = [];
+        let fixed = sentence;
+        const hasPast = /今日|昨日|きのう|先週|さっき|去年|先月/.test(sentence + ' ' + (ctx.title || ''));
+        if (hasPast) {
+          if (/ます([。！？]?)$/.test(fixed)) {
+            issues.push('이미 일어난 일을 기록할 때는 과거형(〜ました)이 자연스럽습니다.');
+            fixed = fixed.replace(/ます([。！？]?)$/, 'ました$1');
+          } else if (/(?:天気|雨|晴れ|休み|仕事|テスト|日)です([。！？]?)$/.test(fixed)) {
+            issues.push("과거 상태를 나타낼 때는 '〜でした'로 표현해보세요.");
+            fixed = fixed.replace(/です([。！？]?)$/, 'でした$1');
+          }
+        }
+        return { issues, fixed };
+      }
+    },
+    {
+      id: 'polite-consistency',
+      check(sentence, ctx) {
+        const issues = [];
+        let fixed = sentence;
+        if (/です|ます|ました|でした/.test(ctx.content)) {
+          if (/だ([。！？]?)$/.test(fixed) && !/んだ([。！？]?)$/.test(fixed)) {
+            issues.push("です/ます체 통일을 위해 '〜だ'를 '〜です'로 맞췄습니다.");
+            fixed = fixed.replace(/だ([。！？]?)$/, 'です$1');
+          } else if (/だった([。！？]?)$/.test(fixed)) {
+            issues.push("정중체 통일을 위해 '〜だった'를 '〜でした'로 맞췄습니다.");
+            fixed = fixed.replace(/だった([。！？]?)$/, 'でした$1');
+          } else if (/(楽しかった|美味しかった|よかった|嬉しかった)([。！？]?)$/.test(fixed)) {
+            issues.push("정중체 통일을 위해 뒤에 'です'를 붙였습니다.");
+            fixed = fixed.replace(/(楽しかった|美味しかった|よかった|嬉しかった)([。！？]?)$/, '$1です$2');
+          }
+        }
+        return { issues, fixed };
+      }
+    }
+  ];
+
+  function reviewJapaneseText(title, rawText) {
+    const cleaned = filterJapaneseOnly(rawText).trim();
+    const jpCharCount = (cleaned.match(/[ぁ-んァ-ヶ一-龥]/g) || []).length;
+    if (jpCharCount < 3) {
+      return {
+        valid: false,
+        overallScore: 0,
+        overallComment: '일본어(히라가나·가타카나·한자)로 3글자 이상 작성해 주세요!',
+        reviews: [],
+        improvedText: cleaned
+      };
+    }
+
+    const sentences = splitSentences(cleaned);
+    const reviews = [];
+    const improvedSentences = [];
+    const ctx = { title: title || '', content: cleaned };
+
+    for (const s of sentences) {
+      let cur = s;
+      const issues = [];
+      for (const rule of TUTOR_RULES) {
+        const res = rule.check(cur, ctx);
+        if (res.issues.length) {
+          issues.push(...res.issues);
+          cur = res.fixed;
+        }
+      }
+      if (issues.length) {
+        reviews.push({ original: s, issues: [...new Set(issues)], improved: cur });
+      }
+      improvedSentences.push(cur);
+    }
+
+    const base = jpCharCount < 8 ? 68 : jpCharCount < 18 ? 80 : jpCharCount < 35 ? 88 : 95;
+    const penalty = Math.min(30, reviews.length * 10);
+    const hasEnding = /[。！？]$/.test(cleaned) || /です|ます|ました|でした|たい|だ|よ|ね/.test(cleaned);
+    const score = clamp(base - penalty + (hasEnding ? 5 : 0), 40, 100);
+
+    let comment = '아주 자연스러운 일본어 문장입니다! 시부야 언령이 강하게 반응했어요 ✨';
+    if (reviews.length > 0) {
+      comment = `${reviews.length}개의 문법 포인트를 발견했어요. 아래 개선안을 적용해 익혀보세요!`;
+    } else if (jpCharCount < 10) {
+      comment = '좋은 시작이에요! 조사를 넣어 조금 더 길게 써보면 점수가 올라갑니다.';
+    }
+
+    return {
+      valid: true,
+      overallScore: score,
+      overallComment: comment,
+      reviews,
+      improvedText: improvedSentences.join(' ')
+    };
+  }
+
+  // --- PROFILE STATE ---
+  function defaultProfile() {
+    return {
+      xp: 0,
+      level: 1,
+      stamps: 6,
+      yen: 12000,
+      purifiedPct: 12,
+      streakDays: 1,
+      lastStudyDate: null,
+      streakFreezes: 1,
+      brokenStreak: null,
+      jlptLevel: 'N4',
+      furiganaOn: true,
+      pitchAccentOn: true,
+      fsrsDeck: {},
+      bookmarks: [],
+      completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
+      daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
+      wardrobe: { owned: [], equipped: {} },
+      writings: [],
+      levelTestResult: null
+    };
+  }
+
+  function calculateLevel(xp) {
+    let lv = 1;
+    for (let i = 1; i < LEVEL_THRESHOLDS.length; i++) {
+      if (xp >= LEVEL_THRESHOLDS[i]) lv = i + 1;
+      else break;
+    }
+    return Math.min(lv, MAX_LEVEL);
+  }
+
+  function xpProgress(xp, level) {
+    const cur = LEVEL_THRESHOLDS[level - 1] || 0;
+    const next = LEVEL_THRESHOLDS[level] || LEVEL_THRESHOLDS[MAX_LEVEL - 1];
+    if (next <= cur) return 100;
+    return clamp(Math.round(((xp - cur) / (next - cur)) * 100), 0, 100);
+  }
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultProfile();
+      const parsed = JSON.parse(raw);
+      const base = defaultProfile();
+      const merged = {
+        ...base,
+        ...parsed,
+        completed: { ...base.completed, ...(parsed.completed || {}) },
+        daily: {
+          ...base.daily,
+          ...(parsed.daily || {}),
+          progress: { ...base.daily.progress, ...((parsed.daily && parsed.daily.progress) || {}) },
+          claimed: { ...((parsed.daily && parsed.daily.claimed) || {}) }
+        },
+        wardrobe: {
+          owned: Array.isArray(parsed.wardrobe && parsed.wardrobe.owned) ? parsed.wardrobe.owned : [],
+          equipped: (parsed.wardrobe && parsed.wardrobe.equipped && !Array.isArray(parsed.wardrobe.equipped))
+            ? parsed.wardrobe.equipped : {}
+        }
+      };
+      merged.level = calculateLevel(merged.xp || 0);
+      return merged;
+    } catch (e) {
+      return defaultProfile();
+    }
+  }
+
+  const profile = loadProfile();
+
+  function saveProfile() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    } catch (e) {}
+    window.dispatchEvent(new CustomEvent('kotoba:profile-updated', { detail: profile }));
+  }
+
+  // Ensure daily quest container matches today (KST)
+  function ensureDailyReset() {
+    const today = toDateStr(new Date());
+    if (profile.daily.dateStr !== today) {
+      profile.daily = {
+        dateStr: today,
+        progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 },
+        claimed: {}
+      };
+      saveProfile();
+    }
+  }
+
+  function evaluateStreakOnActivity() {
+    const todayStr = toDateStr(new Date());
+    if (!profile.lastStudyDate) {
+      profile.lastStudyDate = todayStr;
+      profile.streakDays = 1;
+      return { changed: true, freezeUsed: false, broken: false };
+    }
+    if (profile.lastStudyDate === todayStr) {
+      return { changed: false, freezeUsed: false, broken: false };
+    }
+    const d1 = new Date(profile.lastStudyDate + 'T00:00:00Z');
+    const d2 = new Date(todayStr + 'T00:00:00Z');
+    const diffDays = Math.round((d2 - d1) / 86400000);
+    profile.lastStudyDate = todayStr;
+
+    if (diffDays <= 1) {
+      profile.streakDays += 1;
+      return { changed: true, freezeUsed: false, broken: false };
+    }
+    if (diffDays === 2 && profile.streakFreezes > 0) {
+      profile.streakFreezes -= 1;
+      profile.streakDays += 1;
+      return { changed: true, freezeUsed: true, broken: false };
+    }
+    const prev = profile.streakDays;
+    profile.streakDays = 1;
+    if (prev >= 3) {
+      profile.brokenStreak = { previousDays: prev, repairedCount: 0, needed: 5, brokenOn: todayStr };
+      return { changed: true, freezeUsed: false, broken: true, previousDays: prev };
+    }
+    return { changed: true, freezeUsed: false, broken: false };
+  }
+
+  function getTodayQuests() {
+    ensureDailyReset();
+    const seed = dateToSeed(new Date());
+    const rng = createSeededRng(seed);
+    const levels = ['EASY', 'MEDIUM', 'HARD'];
+    return levels.map((diff) => {
+      const pool = QUEST_TEMPLATES.filter((q) => q.difficulty === diff);
+      const tpl = pool[Math.floor(rng() * pool.length)];
+      const id = `q-${seed}-${diff}-${tpl.type}`;
+      const current = profile.daily.progress[tpl.type] || 0;
+      const done = current >= tpl.requirement;
+      const claimed = !!profile.daily.claimed[id];
+      return { ...tpl, id, current: Math.min(current, tpl.requirement), done, claimed };
+    });
+  }
+
+  function awardReward({ xp = 0, stamps = 0, yen = 0, purified = 0, questType = null }) {
+    ensureDailyReset();
+    const streakInfo = evaluateStreakOnActivity();
+    const oldLevel = profile.level;
+    profile.xp += xp;
+    profile.level = calculateLevel(profile.xp);
+    profile.stamps += stamps;
+    profile.yen += yen;
+    if (purified > 0) profile.purifiedPct = Math.min(100, profile.purifiedPct + purified);
+
+    if (questType && profile.daily.progress[questType] !== undefined) {
+      profile.daily.progress[questType] += 1;
+    }
+
+    // Streak repair quest progress on REVIEW
+    let streakRepaired = false;
+    if (questType === 'REVIEW' && profile.brokenStreak) {
+      profile.brokenStreak.repairedCount += 1;
+      if (profile.brokenStreak.repairedCount >= profile.brokenStreak.needed) {
+        profile.streakDays = profile.brokenStreak.previousDays + 1;
+        profile.brokenStreak = null;
+        streakRepaired = true;
+      }
+    }
+
+    const leveledUp = profile.level > oldLevel;
+    saveProfile();
+    return {
+      xp, stamps, yen,
+      newLevel: profile.level,
+      leveledUp,
+      streakInfo,
+      streakRepaired
+    };
+  }
+
+  function claimQuestReward(questId) {
+    const quests = getTodayQuests();
+    const q = quests.find((item) => item.id === questId);
+    if (!q || !q.done || q.claimed) return null;
+    profile.daily.claimed[questId] = true;
+    const res = awardReward({ xp: q.xpReward, stamps: q.rewardStamps, yen: q.yenReward, purified: 3 });
+    return { quest: q, ...res };
+  }
+
+  // --- SRS DECK MANAGEMENT ---
+  function registerWord(entry) {
+    if (!entry || !entry.word) return false;
+    const key = entry.word.trim();
+    if (!key) return false;
+    const existing = profile.fsrsDeck[key];
+    if (!existing) {
+      profile.fsrsDeck[key] = {
+        word: key,
+        reading: entry.reading || '',
+        meaning: entry.meaning || '',
+        exampleJa: entry.exampleJa || '',
+        exampleKo: entry.exampleKo || '',
+        source: entry.source || '시부야 탐험',
+        audio: entry.audio || null,
+        stability: 0,
+        difficulty: 5,
+        reps: 0,
+        lapses: 0,
+        lastReviewAt: null,
+        nextReviewAt: new Date().toISOString() // immediately reviewable!
+      };
+      saveProfile();
+      return true;
+    }
+    return false;
+  }
+
+  function getDueReviews() {
+    const nowMs = Date.now();
+    return Object.values(profile.fsrsDeck)
+      .filter((item) => !item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs)
+      .sort((a, b) => new Date(a.nextReviewAt || 0) - new Date(b.nextReviewAt || 0));
+  }
+
+  function getAllDeckWords() {
+    return Object.values(profile.fsrsDeck);
+  }
+
+  function submitReview(wordKey, rating) {
+    const item = profile.fsrsDeck[wordKey];
+    if (!item) return null;
+    const updated = calculateFSRS(item, rating, new Date());
+    profile.fsrsDeck[wordKey] = { ...item, ...updated };
+    const reward = awardReward({ xp: rating >= 3 ? 8 : 3, stamps: rating >= 3 ? 1 : 0, yen: 500, questType: 'REVIEW' });
+    return { item: profile.fsrsDeck[wordKey], reward };
+  }
+
+  // --- BOOKMARKS ---
+  function isBookmarked(type, id) {
+    return profile.bookmarks.some((b) => b.type === type && b.id === id);
+  }
+
+  function toggleBookmark(item) {
+    const idx = profile.bookmarks.findIndex((b) => b.type === item.type && b.id === item.id);
+    if (idx >= 0) {
+      profile.bookmarks.splice(idx, 1);
+      saveProfile();
+      return false;
+    }
+    profile.bookmarks.unshift({ ...item, savedAt: new Date().toISOString() });
+    saveProfile();
+    return true;
+  }
+
+  // --- DATABASE STORE (Loaded from game/data/*.json) ---
+  const db = {
+    loaded: false,
+    vocabCategories: [],
+    vocab: [],
+    grammarCategories: [],
+    grammar: [],
+    idiomCategories: [],
+    idioms: [],
+    animeCategories: [],
+    animeQuotes: [],
+    keigo: [],
+    diaries: [],
+    wardrobe: []
+  };
+
+  async function fetchJson(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return res.json();
+  }
+
+  let initPromise = null;
+  function init() {
+    if (initPromise) return initPromise;
+    initPromise = Promise.all([
+      fetchJson('data/vocab.json'),
+      fetchJson('data/grammar.json'),
+      fetchJson('data/idioms.json'),
+      fetchJson('data/anime_quotes.json'),
+      fetchJson('data/keigo.json'),
+      fetchJson('data/diaries.json'),
+      fetchJson('data/wardrobe.json')
+    ]).then(([vocab, grammar, idioms, anime, keigo, diaries, wardrobe]) => {
+      db.vocabCategories = vocab.categories || [];
+      db.vocab = vocab.words || [];
+      db.grammarCategories = grammar.categories || [];
+      db.grammar = grammar.items || [];
+      db.idiomCategories = idioms.categories || [];
+      db.idioms = idioms.items || [];
+      db.animeCategories = anime.categories || [];
+      db.animeQuotes = anime.items || [];
+      db.keigo = keigo || [];
+      db.diaries = diaries || [];
+      db.wardrobe = wardrobe || [];
+      db.loaded = true;
+
+      // Seed starter 4 Shibuya words into FSRS deck on very first run so Review tab is immediately playable
+      if (Object.keys(profile.fsrsDeck).length === 0 && db.vocab.length > 0) {
+        const starters = db.vocab.slice(0, 4);
+        starters.forEach((w) => registerWord({
+          word: w.word,
+          reading: w.reading,
+          meaning: w.meaning,
+          exampleJa: w.exampleJa,
+          exampleKo: w.exampleKo,
+          source: `초기 시부야 단어 (${w.categoryLabel})`
+        }));
+      }
+
+      window.dispatchEvent(new CustomEvent('kotoba:study-ready', { detail: db }));
+      return db;
+    }).catch((err) => {
+      console.warn('KotobaStudy JSON load warning:', err);
+      return db;
+    });
+    return initPromise;
+  }
+
+  // --- WORD OF THE DAY (from 왕왕일본어 wotd-logic.ts) ---
+  function getWordOfTheDay() {
+    if (!db.vocab.length) return null;
+    const seed = dateToSeed(new Date());
+    const rng = createSeededRng(seed);
+    const idx = Math.floor(rng() * db.vocab.length);
+    return db.vocab[idx];
+  }
+
+  // --- GUIDED RECOMMENDATION CTA (Hick's Law from 왕왕일본어) ---
+  function getGuidedRecommendation() {
+    const due = getDueReviews();
+    if (profile.brokenStreak) {
+      return {
+        badge: '🔥 스트릭 복구 긴급 퀘스트',
+        title: `단어 ${profile.brokenStreak.needed - profile.brokenStreak.repairedCount}개 복습하고 ${profile.brokenStreak.previousDays}일 스트릭 복구!`,
+        action: 'review'
+      };
+    }
+    if (due.length > 0) {
+      return {
+        badge: '🔁 FSRS 기억 유지율 최적 타이밍',
+        title: `지금 복습할 언령 단어 ${due.length}개 정화하기`,
+        action: 'review'
+      };
+    }
+    if (!profile.levelTestResult) {
+      return {
+        badge: '⚡ 1분 실전 감각 진단',
+        title: '내 일본어 레벨 측정하고 시부야 난이도 맞추기',
+        action: 'level-test'
+      };
+    }
+    const quests = getTodayQuests();
+    const claimable = quests.find((q) => q.done && !q.claimed);
+    if (claimable) {
+      return {
+        badge: '🎁 일일 퀘스트 보상 대기',
+        title: `「${claimable.title}」 보상 수령하기 (+${claimable.rewardStamps}🐾)`,
+        action: 'home'
+      };
+    }
+    return {
+      badge: '💬 시부야 실전 회화 추천',
+      title: '성우 음성 경어 레슨 1편으로 언령 레벨업!',
+      action: 'learn-keigo'
+    };
+  }
+
+  // --- DYNAMIC GAME QUIZ & SCENARIO GENERATORS ---
+  function pickRandom(arr) {
+    if (!arr || !arr.length) return null;
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function shuffle(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function getSignQuiz() {
+    if (!db.loaded) return null;
+    const roll = Math.random();
+    const showPitch = profile.pitchAccentOn;
+
+    // 45% Topic Vocab, 30% Confusing Grammar, 25% Idioms
+    if (roll < 0.45 && db.vocab.length >= 4) {
+      const target = pickRandom(db.vocab);
+      const distractors = shuffle(db.vocab.filter((w) => w.id !== target.id && w.meaning !== target.meaning)).slice(0, 3);
+      const choices = shuffle([
+        { jp: target.meaning, kr: `정답 · ${target.reading}`, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning} (복습 덱 등록!)` },
+        ...distractors.map((d) => ({ jp: d.meaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${target.word}」는 「${target.meaning}」입니다.` }))
+      ]);
+      return {
+        kind: 'billboard',
+        speaker: `AI WANGWANG // ${target.categoryLabel}`,
+        hint: `예문: ${target.exampleKo}`,
+        jpHtml: `${target.icon || '✨'} ${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
+        tts: target.exampleJa || target.reading || target.word,
+        kr: '오염된 시부야 간판의 정확한 한국어 뜻은?',
+        choices,
+        srsWord: {
+          word: target.word,
+          reading: target.reading,
+          meaning: target.meaning,
+          exampleJa: target.exampleJa,
+          exampleKo: target.exampleKo,
+          source: `간판 해독 (${target.categoryLabel})`
+        }
+      };
+    }
+
+    if (roll < 0.75 && db.grammar.length > 0) {
+      const levelFilter = db.grammar.filter((g) => g.level === profile.jlptLevel || g.level === '공통');
+      const g = pickRandom(levelFilter.length ? levelFilter : db.grammar);
+      const choices = g.quiz.options.map((opt, idx) => ({
+        jp: opt,
+        kr: idx === g.quiz.answerIndex ? '문법 포인트' : '선택지',
+        correct: idx === g.quiz.answerIndex,
+        reply: idx === g.quiz.answerIndex
+          ? `정확합니다! ${g.quiz.explanation}`
+          : `아쉬워요! ${g.quiz.explanation}`
+      }));
+      return {
+        kind: 'billboard',
+        speaker: `GRAMMAR SCAN // ${g.level} · ${g.title}`,
+        hint: g.tip || g.summary,
+        jpHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
+        tts: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleJa.replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '',
+        kr: g.summary,
+        choices: shuffle(choices),
+        srsWord: {
+          word: g.title,
+          reading: g.level,
+          meaning: g.summary,
+          exampleJa: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleJa.replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '',
+          exampleKo: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleKo : '',
+          source: '헷갈리는 문법'
+        }
+      };
+    }
+
+    if (db.idioms.length >= 4) {
+      const idm = pickRandom(db.idioms);
+      const distractors = shuffle(db.idioms.filter((x) => x.id !== idm.id)).slice(0, 3);
+      const choices = shuffle([
+        { jp: idm.actualMeaning, kr: `직역: ${idm.literalMeaning}`, correct: true, reply: `관용구 정화 완료! 「${idm.idiom}」 = ${idm.actualMeaning}` },
+        ...distractors.map((d) => ({ jp: d.actualMeaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${idm.idiom}」의 뜻은 "${idm.actualMeaning}"입니다.` }))
+      ]);
+      return {
+        kind: 'billboard',
+        speaker: `IDIOM DECODE // ${idm.categoryLabel}`,
+        hint: `직역 힌트: "${idm.literalMeaning}"`,
+        jpHtml: `${idm.icon || '👁️'} ${buildRubyHtml(idm.idiom, idm.reading, showPitch)}`,
+        tts: idm.idiom,
+        kr: '이 일본어 관용구의 실제 의미는?',
+        choices,
+        srsWord: {
+          word: idm.idiom,
+          reading: idm.reading,
+          meaning: idm.actualMeaning,
+          exampleJa: idm.exampleJa,
+          exampleKo: idm.exampleKo,
+          source: `관용구 (${idm.categoryLabel})`
+        }
+      };
+    }
+
+    return null;
+  }
+
+  function getVenueKeigoLesson(venue) {
+    if (!db.keigo.length) return null;
+    const pool = db.keigo.filter((l) => l.venue === venue);
+    const candidates = pool.length ? pool : db.keigo;
+    const uncompleted = candidates.filter((l) => !profile.completed.keigo.includes(l.id));
+    return pickRandom(uncompleted.length ? uncompleted : candidates);
+  }
+
+  function getBossParryChallenge() {
+    const showPitch = profile.pitchAccentOn;
+    if (db.animeQuotes.length > 0 && Math.random() < 0.65) {
+      const q = pickRandom(db.animeQuotes);
+      const opts = q.quiz.options.map((opt, idx) => ({
+        tag: idx === q.quiz.correctIndex ? '言霊 COUNTER' : '선택지',
+        jp: opt,
+        correct: idx === q.quiz.correctIndex
+      }));
+      return {
+        bossHtml: `<span style="font-size:11px;color:#ffd53d;display:block">[${escapeHtml(q.animeTitleKo)} · ${escapeHtml(q.characterJa)}]</span>${buildRubyHtml(q.quoteJa, q.quoteReading, showPitch)}`,
+        kr: `${q.quoteKo} — Q: ${q.quiz.question}`,
+        tts: q.quoteJa,
+        audio: q.audio,
+        explanation: q.quiz.explanation,
+        choices: shuffle(opts),
+        srsWords: (q.vocabulary || []).map((v) => ({
+          word: v.word, reading: v.reading, meaning: v.meaning,
+          exampleJa: q.quoteJa, exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
+        }))
+      };
+    }
+    if (db.keigo.length > 0) {
+      const voiced = db.keigo.filter((l) => l.audioFiles && l.audioFiles.length && l.quiz && l.quiz.length);
+      const lesson = pickRandom(voiced.length ? voiced : db.keigo.filter((l) => l.quiz && l.quiz.length));
+      if (lesson) {
+        const q = lesson.quiz[0];
+        const firstLine = lesson.dialogue && lesson.dialogue[0];
+        return {
+          bossHtml: `<span style="font-size:11px;color:#00f0ff;display:block">[경어 패링 · ${escapeHtml(lesson.title)}]</span>${firstLine ? buildRubyHtml(firstLine.text, firstLine.pronunciation, showPitch) : escapeHtml(q.question)}`,
+          kr: `${firstLine ? firstLine.translation + ' — ' : ''}${q.question}`,
+          tts: firstLine ? firstLine.text : q.answer,
+          audio: lesson.audioFiles ? lesson.audioFiles[0] : null,
+          explanation: lesson.grammarPoints && lesson.grammarPoints[0] ? `${lesson.grammarPoints[0].rule}: ${lesson.grammarPoints[0].explanation}` : `정답: ${q.answer}`,
+          choices: shuffle(q.options.map((opt) => ({
+            tag: '경어 응답',
+            jp: opt,
+            correct: opt === q.answer
+          }))),
+          srsWords: (lesson.vocab || []).map((v) => ({
+            word: v.word, reading: v.reading || '', meaning: v.meaning,
+            exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
+            source: `경어 (${lesson.title})`
+          }))
+        };
+      }
+    }
+    return null;
+  }
+
+  // --- 1-MINUTE DIAGNOSTIC LEVEL TEST (10 questions from all 4 domains) ---
+  function generateLevelTest() {
+    const questions = [];
+    const showPitch = profile.pitchAccentOn;
+
+    // 3 Keigo questions
+    const keigoPool = shuffle(db.keigo.filter((l) => l.quiz && l.quiz[0] && l.quiz[0].options.length >= 3)).slice(0, 3);
+    keigoPool.forEach((l) => {
+      const q = l.quiz[0];
+      questions.push({
+        category: '경어',
+        promptHtml: escapeHtml(q.question),
+        sub: l.title,
+        options: q.options,
+        answerIndex: q.options.indexOf(q.answer),
+        explanation: l.grammarPoints[0] ? `${l.grammarPoints[0].rule} — ${l.grammarPoints[0].explanation}` : `정답은 「${q.answer}」입니다.`
+      });
+    });
+
+    // 3 Confusing Grammar questions
+    const grammarPool = shuffle(db.grammar).slice(0, 3);
+    grammarPool.forEach((g) => {
+      questions.push({
+        category: `문법 (${g.level})`,
+        promptHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
+        sub: g.title,
+        options: g.quiz.options,
+        answerIndex: g.quiz.answerIndex,
+        explanation: g.quiz.explanation
+      });
+    });
+
+    // 2 Idiom questions
+    const idiomPool = shuffle(db.idioms).slice(0, 2);
+    idiomPool.forEach((idm) => {
+      const dist = shuffle(db.idioms.filter((x) => x.id !== idm.id)).slice(0, 3).map((x) => x.actualMeaning);
+      const opts = shuffle([idm.actualMeaning, ...dist]);
+      questions.push({
+        category: '관용구',
+        promptHtml: `「${buildRubyHtml(idm.idiom, idm.reading, showPitch)}」의 뜻은?`,
+        sub: `직역: ${idm.literalMeaning}`,
+        options: opts,
+        answerIndex: opts.indexOf(idm.actualMeaning),
+        explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning}`
+      });
+    });
+
+    // 2 Topic Vocab questions
+    const vocabPool = shuffle(db.vocab).slice(0, 2);
+    vocabPool.forEach((v) => {
+      const dist = shuffle(db.vocab.filter((x) => x.id !== v.id && x.meaning !== v.meaning)).slice(0, 3).map((x) => x.meaning);
+      const opts = shuffle([v.meaning, ...dist]);
+      questions.push({
+        category: `단어 (${v.categoryLabel})`,
+        promptHtml: `「${buildRubyHtml(v.word, v.reading, showPitch)}」의 뜻은?`,
+        sub: v.exampleKo,
+        options: opts,
+        answerIndex: opts.indexOf(v.meaning),
+        explanation: `${v.word}(${v.reading}) = ${v.meaning}`
+      });
+    });
+
+    return shuffle(questions).slice(0, 10);
+  }
+
+  function gradeLevelTest(score, total) {
+    const pct = total > 0 ? Math.round((score / total) * 100) : 0;
+    let jlpt = 'N5';
+    let rank = '🐶 입문 시바견 (JLPT N5 추천)';
+    let comment = '시부야 기초 간판 해독과 일상 회화부터 차근차근 정복해보세요!';
+    if (pct >= 90) {
+      jlpt = 'N2';
+      rank = '👑 시부야 전설의 왕왕이 (JLPT N2~N1급)';
+      comment = '실전 감각이 탁월합니다! 보스 경어 패링과 고급 문법에 도전하세요!';
+    } else if (pct >= 70) {
+      jlpt = 'N3';
+      rank = '🦊 날카로운 언령사 (JLPT N3급)';
+      comment = '탄탄한 실력이에요! 헷갈리는 문법과 관용구로 한 단계 더 올라가세요.';
+    } else if (pct >= 45) {
+      jlpt = 'N4';
+      rank = '🐕 성장하는 시부야 탐험가 (JLPT N4급)';
+      comment = '기초가 잡혀 있어요! 매일 FSRS 복습과 경어 회화로 실전력을 키워보세요.';
+    }
+    profile.jlptLevel = jlpt;
+    profile.levelTestResult = { score, total, pct, jlpt, rank, takenAt: new Date().toISOString() };
+    const reward = awardReward({ xp: 25 + score * 3, stamps: 3, yen: 3000, questType: 'QUIZ' });
+    return { score, total, pct, jlpt, rank, comment, reward };
+  }
+
+  // --- SHIBA WARDROBE & STREAK FREEZE SHOP ---
+  function buyWardrobeItem(itemId, currency) {
+    const item = db.wardrobe.find((i) => i.id === itemId);
+    if (!item) return { ok: false, msg: '아이템을 찾을 수 없습니다.' };
+    if (profile.wardrobe.owned.includes(itemId)) return { ok: false, msg: '이미 보유 중인 아이템입니다.' };
+    if (profile.level < item.requiredLevel) {
+      return { ok: false, msg: `LV.${item.requiredLevel} 이상부터 구매할 수 있습니다!` };
+    }
+    if (currency === 'yen') {
+      if (profile.yen < item.yenCost) return { ok: false, msg: `¥${item.yenCost.toLocaleString()}이 필요합니다.` };
+      profile.yen -= item.yenCost;
+    } else {
+      if (profile.stamps < item.stampCost) return { ok: false, msg: `스탬프 ${item.stampCost}🐾가 필요합니다.` };
+      profile.stamps -= item.stampCost;
+    }
+    profile.wardrobe.owned.push(itemId);
+    profile.wardrobe.equipped[item.slot] = itemId;
+    saveProfile();
+    return { ok: true, msg: `${item.icon} ${item.name} 구매 및 착용 완료!`, item };
+  }
+
+  function toggleEquipItem(itemId) {
+    const item = db.wardrobe.find((i) => i.id === itemId);
+    if (!item || !profile.wardrobe.owned.includes(itemId)) return false;
+    if (profile.wardrobe.equipped[item.slot] === itemId) {
+      delete profile.wardrobe.equipped[item.slot];
+    } else {
+      profile.wardrobe.equipped[item.slot] = itemId;
+    }
+    saveProfile();
+    return true;
+  }
+
+  function buyStreakFreeze() {
+    if (profile.stamps < 3) return { ok: false, msg: '스트릭 보호권은 스탬프 3🐾가 필요합니다.' };
+    profile.stamps -= 3;
+    profile.streakFreezes += 1;
+    saveProfile();
+    return { ok: true, msg: `❄️ 스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)` };
+  }
+
+  function renderShibaAvatarHtml(sizePx, extraClass) {
+    const sz = sizePx || 64;
+    const equippedIds = Object.values(profile.wardrobe.equipped || {}).filter(Boolean);
+    const layers = equippedIds
+      .map((id) => db.wardrobe.find((w) => w.id === id))
+      .filter(Boolean)
+      .sort((a, b) => a.zIndex - b.zIndex);
+
+    const overlays = layers.map((it) =>
+      `<img src="${it.overlay}" alt="" class="shiba-layer" style="z-index:${it.zIndex}" loading="lazy">`
+    ).join('');
+
+    return `
+      <div class="shiba-avatar ${extraClass || ''}" style="width:${sz}px;height:${sz}px">
+        <img src="assets/mascot/shiba-base.webp" alt="왕왕이" class="shiba-base">
+        ${overlays}
+      </div>
+    `;
+  }
+
+  // --- WRITING / DIARY SUBMISSION ---
+  function saveWritingEntry(promptTitle, rawText) {
+    const review = reviewJapaneseText(promptTitle, rawText);
+    if (!review.valid) return { review, reward: null };
+    profile.completed.writings = (profile.completed.writings || 0) + 1;
+    profile.writings.unshift({
+      id: 'w-' + Date.now(),
+      prompt: promptTitle,
+      original: filterJapaneseOnly(rawText).trim(),
+      improved: review.improvedText,
+      score: review.overallScore,
+      createdAt: new Date().toISOString()
+    });
+    if (profile.writings.length > 20) profile.writings.length = 20;
+    const bonus = review.overallScore >= 85 ? 10 : 0;
+    const reward = awardReward({ xp: 15 + bonus, stamps: 2, yen: 1800, purified: 4, questType: 'DIARY' });
+    return { review, reward };
+  }
+
+  function markCompleted(kind, id) {
+    if (!profile.completed[kind]) profile.completed[kind] = [];
+    if (!profile.completed[kind].includes(id)) {
+      profile.completed[kind].push(id);
+      saveProfile();
+      return true;
+    }
+    return false;
+  }
+
+  window.KotobaStudy = {
+    init,
+    db,
+    profile,
+    saveProfile,
+    LEVEL_THRESHOLDS,
+    LEVEL_TITLES,
+    calculateLevel,
+    xpProgress,
+    getLevelTitle: (lv) => LEVEL_TITLES[clamp(lv || 1, 1, MAX_LEVEL)] || LEVEL_TITLES[1],
+    escapeHtml,
+    parseMonoRubyHtml,
+    buildRubyHtml,
+    renderRubySegmentsHtml,
+    calculateFSRS,
+    getFSRSPreviewIntervals,
+    registerWord,
+    getDueReviews,
+    getAllDeckWords,
+    submitReview,
+    isBookmarked,
+    toggleBookmark,
+    getTodayQuests,
+    awardReward,
+    claimQuestReward,
+    getWordOfTheDay,
+    getGuidedRecommendation,
+    getSignQuiz,
+    getVenueKeigoLesson,
+    getBossParryChallenge,
+    generateLevelTest,
+    gradeLevelTest,
+    filterRomajiInput,
+    filterJapaneseOnly,
+    reviewJapaneseText,
+    saveWritingEntry,
+    buyWardrobeItem,
+    toggleEquipItem,
+    buyStreakFreeze,
+    renderShibaAvatarHtml,
+    markCompleted
+  };
+})();
