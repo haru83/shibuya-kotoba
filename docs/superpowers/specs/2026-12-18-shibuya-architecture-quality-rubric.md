@@ -1,0 +1,20 @@
+# Shibuya 3D Architecture, Storefront & Interior Quality Rubric
+
+## Goal
+Transform `shibuya-kotoba` from repetitive extruded boxes and template storefronts into a designer-crafted, unmistakably authentic 3D Shibuya featuring real architectural landmarks, 6 diverse Tokyo building archetypes, and 15 bespoke enterable shops (exterior + interior) powered by real Blender 5.2 `.glb` 3D assets.
+
+## 100-Point Quantitative Quality Rubric (Pass Bar: >= 90/100 overall, >= 85% in every category)
+
+| # | Category | Weight | Concrete Pass Criteria |
+|---|----------|--------|------------------------|
+| A | **Architectural Diversity & Shibuya Landmark Fidelity** | 20 pts | Iconic real Shibuya landmarks (SHIBUYA 109 cylindrical drum + `109` crown, QFRONT curved mega-LED screen, Hikarie stacked offset volumes, JR Shibuya Station lime-green canopy) + 6 distinct Tokyo building archetypes (`glass_tower`, `tokyo_pencil`, `brick_boutique`, `modern_terrace`, `traditional_machiya`, `department_grand`) with rooftop details (water tanks, AC units, penthouses, sloped tiled eaves). Zero monotone rows of identical boxes. |
+| B | **3-Second Shop Recognizability (All 15 Storefronts)** | 25 pts | Every shop has an unmistakable silhouette & thematic props readable WITHOUT Korean text: Bank (fluted Doric portico + ATM booths), Pharmacy (emerald cross + 3D pill capsule + outdoor display), Ramen (dark cedar + tiled eave + red noren + lanterns + giant ramen bowl), Salon (rotating barber pole + scissors sign + glass boutique), Cinema (glowing bulb marquee + clapperboard/reel + red carpet + poster frames), Cafe (steaming giant cup + chalkboard A-frame + terrace bistro), Ryokan (curved Japanese tiled roof + lattice sliding door + stone lantern + sakura), Station (JR Yamanote green band + departure board + IC ticket gate), Electronics/Bic (giant 3D DSLR camera + vertical retail banners), 109/Seibu (fashion mannequins + luxury window showcases), Hotel (porte-cochere canopy + golden luggage trolley), Clinic (sky-blue facade + medical heart-cross emblem), Dojo (manga display + wooden dojo plaque + lanterns). |
+| C | **Blender `.glb` Asset Craftsmanship & Placement** | 20 pts | 20 bespoke sculpted `.glb` models authored in Blender 5.2 with beveled edges, multi-material color blocking, proper grounding (`y=0`), clean normals, and zero floating/clipping/z-fighting artifacts. |
+| D | **Bespoke Interior Craft (15 Distinct Shops)** | 15 pts | Each shop interior features shop-specific Blender `.glb` hero furniture & thematic storytelling (vault door & ATM in Bank, medicine shelves & green cross in Pharmacy, espresso machine & pastry case in Cafe, styling chairs & vanity mirrors in Salon, popcorn machine & movie posters in Cinema, IC ticket gate & lost-and-found rack in Station, mannequins & racks in 109/Seibu, etc.). Zero wall/camera clipping. |
+| E | **Visual Cohesion, Lighting & Signage Readability** | 10 pts | Warm sunlit storybook Shibuya aesthetic (cohesive Day/Sunset/Night), balanced saturation, clean contrast between warm buildings and dark-outlined props, legible Japanese signage without clipping. |
+| F | **Performance & Engineering Integrity** | 10 pts | 0 page errors, 0 console errors, 0 HTTP 404s, lightweight total GLB bundle (~1–2 MB), smooth FPS, all 15 doors enterable & exitable cleanly. |
+
+## Agentic Quality Verification Loop Protocol
+1. **Capture**: Automated Playwright script captures Scramble Crossing overview, landmark hero shots, a 5×3 contact sheet + close-ups of all 15 storefronts, and interior shots across distinct shop types.
+2. **Blind Critique**: An independent Visual Critic subagent inspects ONLY the captured screenshots against this rubric, scoring each criterion (0–100) and listing concrete defects with file/location tags (`HIGH`, `MEDIUM`, `LOW`).
+3. **Iterate**: Address EVERY `HIGH` and `MEDIUM` defect (adjusting Blender geometry, materials, placement, facade diversity, or lighting), re-export `.glb` if needed, re-capture, and re-critique until overall score >= 90/100 with zero `HIGH` defects.

@@ -31,6 +31,19 @@
       g.strokeRect(264, 176, 240, 160);
       g.strokeRect(8, 344, 240, 160);
       g.strokeRect(264, 344, 240, 160);
+    } else if (theme === 'seibu_marble') {
+      // Upscale Warm Ivory & Champagne-Gold Luxury Marble Tiles for Seibu Department Store!
+      g.fillStyle = '#fcf8f0';
+      g.fillRect(0, 0, 512, 512);
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 4; col++) {
+          g.fillStyle = (r + col) % 2 === 0 ? '#fffdf7' : '#f3e7d3';
+          g.fillRect(col * 128 + 3, r * 128 + 3, 122, 122);
+          g.strokeStyle = '#d9b982';
+          g.lineWidth = 3;
+          g.strokeRect(col * 128 + 3, r * 128 + 3, 122, 122);
+        }
+      }
     } else if (theme === 'shop') {
       // Cute boutique pastel checkerboard tiles
       for (let r = 0; r < 8; r++) {
@@ -83,13 +96,14 @@
     g.lineWidth = 8;
     g.strokeRect(4, 4, 504, 132);
     g.fillStyle = '#2d2424';
-    g.font = '900 44px "Hiragino Sans", sans-serif';
+    const titleStr = `${shop.icon || ''} ${shop.nameJa}`;
+    g.font = titleStr.length > 10 ? '900 36px "Hiragino Sans", sans-serif' : '900 42px "Hiragino Sans", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(`${shop.icon || ''} ${shop.nameJa}`, 256, 60);
+    g.fillText(titleStr, 256, 60, 444);
     g.fillStyle = shop.accentHex || '#e63946';
     g.font = '800 20px sans-serif';
-    g.fillText(`いらっしゃいませ · ${shop.nameKo}`, 256, 102);
+    g.fillText(`いらっしゃいませ · ${shop.nameKo}`, 256, 102, 444);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -195,37 +209,573 @@
     return { root, bodyGroup, armR, ringMat, gem, gemMat, baseY: isSeated ? 0.88 : 1.04, isSeated };
   }
 
-  function populateThemeFurniture(group, shop) {
+  function makeWallTexture(shop) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const sid = (shop && shop.id) || '';
+    const theme = (shop && shop.theme) || 'shop';
+
+    if (sid === 'shop_bank') {
+      g.fillStyle = '#f6f2e9'; g.fillRect(0, 0, 512, 165);
+      g.fillStyle = '#1e3a8a'; g.fillRect(0, 165, 512, 91);
+      g.fillStyle = '#f59e0b'; g.fillRect(0, 160, 512, 8);
+      g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 3;
+      for (let x = 16; x < 512; x += 64) g.strokeRect(x, 178, 48, 64);
+    } else if (sid === 'shop_pharmacy') {
+      g.fillStyle = '#f8fffc'; g.fillRect(0, 0, 512, 256);
+      g.strokeStyle = '#d1fae5'; g.lineWidth = 2;
+      for (let x = 0; x <= 512; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
+      for (let y = 0; y <= 256; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+      g.fillStyle = '#16a34a'; g.fillRect(0, 170, 512, 12);
+    } else if (sid === 'shop_salon') {
+      for (let x = 0; x < 512; x += 32) {
+        g.fillStyle = (x / 32) % 2 === 0 ? '#fff5f8' : '#fce7f3';
+        g.fillRect(x, 0, 32, 170);
+      }
+      g.fillStyle = '#fbcfe8'; g.fillRect(0, 170, 512, 86);
+      g.fillStyle = '#ec4899'; g.fillRect(0, 166, 512, 7);
+    } else if (sid === 'shop_cinema') {
+      g.fillStyle = '#3b1024'; g.fillRect(0, 0, 512, 256);
+      g.fillStyle = 'rgba(255,209,102,0.18)';
+      for (let x = 16; x < 512; x += 48) g.fillRect(x, 0, 5, 256);
+      g.fillStyle = '#f59e0b'; g.fillRect(0, 176, 512, 8);
+      g.fillStyle = '#240915'; g.fillRect(0, 184, 512, 72);
+    } else if (sid === 'shop_hotel') {
+      g.fillStyle = '#4c1d3d'; g.fillRect(0, 0, 512, 256);
+      g.fillStyle = '#3b122e'; g.fillRect(0, 165, 512, 91);
+      g.fillStyle = '#fbbf24'; g.fillRect(0, 160, 512, 8);
+      g.strokeStyle = 'rgba(251,191,36,0.28)'; g.lineWidth = 3;
+      for (let x = 20; x < 512; x += 80) g.strokeRect(x, 28, 60, 118);
+    } else if (sid === 'shop_clinic') {
+      g.fillStyle = '#f8fcff'; g.fillRect(0, 0, 512, 165);
+      g.fillStyle = '#bae6fd'; g.fillRect(0, 165, 512, 91);
+      g.fillStyle = '#0284c7'; g.fillRect(0, 162, 512, 7);
+    } else if (sid === 'shop_station') {
+      g.fillStyle = '#f8fafc'; g.fillRect(0, 0, 512, 256);
+      g.strokeStyle = '#e2e8f0'; g.lineWidth = 2;
+      for (let x = 0; x <= 512; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
+      for (let y = 0; y <= 256; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+      g.fillStyle = '#84cc16'; g.fillRect(0, 148, 512, 16);
+      g.fillStyle = '#65a30d'; g.fillRect(0, 164, 512, 6);
+    } else if (sid === 'shop_markcity') {
+      g.fillStyle = '#fff7e8'; g.fillRect(0, 0, 512, 162);
+      g.fillStyle = '#b56547'; g.fillRect(0, 162, 512, 94);
+      g.strokeStyle = '#e6ccb2'; g.lineWidth = 2;
+      for (let r = 0; r < 5; r++) {
+        const y = 164 + r * 19;
+        g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke();
+        const off = (r % 2) * 20;
+        for (let x = off; x < 512; x += 40) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 19); g.stroke(); }
+      }
+      g.fillStyle = '#5c3a21'; g.fillRect(0, 156, 512, 8);
+    } else if (theme === 'ramen') {
+      g.fillStyle = '#fdf4e3'; g.fillRect(0, 0, 512, 152);
+      g.fillStyle = '#7f5539'; g.fillRect(0, 152, 512, 104);
+      g.fillStyle = '#5c3a21';
+      for (let x = 0; x < 512; x += 24) g.fillRect(x, 152, 4, 104);
+      g.fillRect(0, 148, 512, 8);
+    } else if (theme === 'ryokan') {
+      g.fillStyle = '#ede3cf'; g.fillRect(0, 0, 512, 256);
+      g.fillStyle = '#6f4e37';
+      for (let x = 0; x < 512; x += 128) g.fillRect(x, 0, 12, 256);
+      g.fillRect(0, 178, 512, 10);
+      g.fillRect(0, 240, 512, 16);
+    } else if (theme === 'office') {
+      g.fillStyle = '#eef6fc'; g.fillRect(0, 0, 512, 172);
+      g.fillStyle = '#cbd5e1'; g.fillRect(0, 172, 512, 84);
+      g.fillStyle = '#0284c7'; g.fillRect(0, 168, 512, 6);
+    } else if (theme === 'hideout') {
+      g.fillStyle = '#f5f0ff'; g.fillRect(0, 0, 512, 158);
+      g.fillStyle = '#4c1d95'; g.fillRect(0, 158, 512, 98);
+      g.fillStyle = '#f59e0b'; g.fillRect(0, 154, 512, 7);
+    } else {
+      g.fillStyle = sid === 'shop_109' ? '#fff0f6' : sid === 'shop_seibu' ? '#fdf6e7' : '#f8fafc';
+      g.fillRect(0, 0, 512, 172);
+      g.fillStyle = sid === 'shop_109' ? '#fbcfe8' : sid === 'shop_seibu' ? '#f3e1c0' : '#dbeafe';
+      g.fillRect(0, 172, 512, 84);
+      g.fillStyle = (shop && shop.accentHex) || '#ff5c8a';
+      g.fillRect(0, 168, 512, 7);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(2, 1);
+    return tex;
+  }
+
+  function makeBoardTexture(title, lines, bg, border, titleCol, bodyCol) {
+    const c = document.createElement('canvas');
+    c.width = 384;
+    c.height = 240;
+    const g = c.getContext('2d');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 384, 240);
+    g.strokeStyle = border;
+    g.lineWidth = 10;
+    g.strokeRect(5, 5, 374, 230);
+    g.fillStyle = titleCol;
+    g.font = '900 28px "Hiragino Sans", sans-serif';
+    g.textAlign = 'center';
+    g.fillText(title, 192, 48, 344);
+    g.fillStyle = border;
+    g.fillRect(28, 64, 328, 3);
+    g.fillStyle = bodyCol;
+    g.font = '800 22px "Hiragino Sans", sans-serif';
+    (lines || []).forEach((ln, i) => {
+      g.fillText(ln, 192, 102 + i * 38, 344);
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeYamanoteMapTex() {
+    const c = document.createElement('canvas');
+    c.width = 384;
+    c.height = 240;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 384, 240);
+    g.strokeStyle = '#65a30d'; g.lineWidth = 8; g.strokeRect(4, 4, 376, 232);
+    g.fillStyle = '#1e293b'; g.font = '900 22px "Hiragino Sans", sans-serif'; g.textAlign = 'center';
+    g.fillText('JR 山手線 路線図 · SHIBUYA', 192, 34);
+    // Iconic Yamanote lime-green loop!
+    g.strokeStyle = '#84cc16'; g.lineWidth = 12;
+    g.beginPath(); g.ellipse(192, 134, 128, 68, 0, 0, Math.PI * 2); g.stroke();
+    // Secondary Tokyo Metro lines
+    g.strokeStyle = '#f97316'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(42, 165); g.lineTo(342, 105); g.stroke();
+    g.strokeStyle = '#0ea5e9'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(110, 58); g.lineTo(295, 205); g.stroke();
+    // Station dots + Highlighted Shibuya
+    const pts = [[64, 134, '渋谷', true], [120, 74, '新宿', false], [264, 74, '上野', false], [320, 134, '東京', false], [192, 202, '品川', false]];
+    for (const [x, y, nm, hi] of pts) {
+      g.fillStyle = hi ? '#ef4444' : '#ffffff';
+      g.strokeStyle = '#1e293b'; g.lineWidth = 3;
+      g.beginPath(); g.arc(x, y, hi ? 10 : 7, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = hi ? '#dc2626' : '#1e293b';
+      g.font = hi ? '900 18px "Hiragino Sans", sans-serif' : '700 15px "Hiragino Sans", sans-serif';
+      g.fillText(nm, x, y + (y > 160 ? 22 : -13));
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeFujiScrollTex() {
+    const c = document.createElement('canvas');
+    c.width = 192;
+    c.height = 320;
+    const g = c.getContext('2d');
+    g.fillStyle = '#9f1239'; g.fillRect(0, 0, 192, 320);
+    g.fillStyle = '#fef9ef'; g.fillRect(16, 26, 160, 268);
+    // Warm rising sun
+    g.fillStyle = '#ef4444'; g.beginPath(); g.arc(128, 86, 24, 0, Math.PI * 2); g.fill();
+    // Mt. Fuji silhouette + snow cap
+    g.fillStyle = '#3b82f6';
+    g.beginPath(); g.moveTo(22, 245); g.lineTo(96, 128); g.lineTo(170, 245); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(74, 162); g.lineTo(96, 128); g.lineTo(118, 162); g.lineTo(106, 155); g.lineTo(96, 166); g.lineTo(86, 155); g.closePath(); g.fill();
+    // Sakura blossoms
+    g.fillStyle = '#ff8fab';
+    for (const [sx, sy] of [[42, 74], [58, 66], [48, 92], [148, 152], [156, 138]]) {
+      g.beginPath(); g.arc(sx, sy, 8, 0, Math.PI * 2); g.fill();
+    }
+    // Wood roller rods
+    g.fillStyle = '#5c3a21'; g.fillRect(4, 14, 184, 12); g.fillRect(4, 294, 184, 12);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeWallArtPanel(tex, w, h, x, y, z, rotY) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), new THREE.MeshBasicMaterial({ map: tex }));
+    Toon.addOutline(m, 1.03, 0x3b2f2f);
+    m.position.set(x, y, z);
+    if (rotY) m.rotation.y = rotY;
+    return m;
+  }
+
+  function buildWoodChair(x, z, rotY, colHex) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY || 0;
+    const seat = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.62, 0.09, 0.62), colHex || 0xd97706, {}, 1.06);
+    seat.position.y = 0.48;
+    const back = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.62, 0.54, 0.09), colHex || 0xd97706, {}, 1.06);
+    back.position.set(0, 0.78, -0.26);
+    const legMat = Toon.toonMat(0x5c3a21);
+    for (const lx of [-0.24, 0.24]) {
+      for (const lz of [-0.24, 0.24]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.48, 6), legMat);
+        leg.position.set(lx, 0.24, lz);
+        g.add(leg);
+      }
+    }
+    g.add(seat, back);
+    return g;
+  }
+
+  function populateThemeFurniture(group, shop, walls) {
+    const Assets = window.ShibuyaAssets;
+    const sid = shop.id || '';
     const theme = shop.theme || 'shop';
     const accent = new THREE.Color(shop.accentHex || '#ff8fab').getHex();
-    const woodMat = Toon.toonMat(0xb07d52);
     const woodDark = Toon.toonMat(0x7f5539);
     const whiteMat = Toon.toonMat(0xfffdf7);
     const accentMat = Toon.toonMat(accent);
+    const backW = (walls && walls.back) || group;
+    const leftW = (walls && walls.left) || group;
+    const rightW = (walls && walls.right) || group;
 
-    if (theme === 'ramen') {
-      // L-shaped wooden Ramen Counter + Stools + Steaming Bowls + Red Noren + Chochin Lanterns!
+    if (sid === 'shop_bank') {
+      // BANK INTERIOR: Marble Teller Counter + Monitors + FX Rate Board + Queue Stanchions + Vault + 2 ATMs!
+      const desk = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.6, 1.15, 1.25), 0xf4efe6, {}, 1.03);
+      desk.position.set(0, 0.58, -2.85);
+      const topTrim = new THREE.Mesh(new THREE.BoxGeometry(7.75, 0.14, 1.35), Toon.toonMat(0x1d4ed8));
+      topTrim.position.set(0, 1.18, -2.85);
+      group.add(desk, topTrim);
+      for (const [idx, gx] of [-2.4, 0, 2.4].entries()) {
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.95, 0.08), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.48 }));
+        glass.position.set(gx, 1.72, -2.55);
+        const mon = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.56, 0.42, 0.08), 0x1e293b, {}, 1.06);
+        mon.position.set(gx + 0.45, 1.44, -3.1);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.34), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        scr.position.set(gx + 0.45, 1.44, -3.05);
+        const num = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.26, 0.06), new THREE.MeshBasicMaterial({ color: 0x1d4ed8 }));
+        num.position.set(gx, 2.28, -2.55);
+        group.add(glass, mon, scr, num);
+      }
+      // Foreign Exchange Rate LED Board on back-right wall + Bank Wall Clock on left wall!
+      const fxTex = makeBoardTexture('💱 本日の為替レート', ['USD  150.20 円', 'KRW   10.85 円', 'EUR  162.40 円'], '#0f172a', '#f59e0b', '#fbbf24', '#4ade80');
+      backW.add(makeWallArtPanel(fxTex, 3.2, 1.95, 5.6, 3.1, -6.72, 0));
+      const bankRuleTex = makeBoardTexture('🏦 窓口ご案内', ['1番 · 口座開設', '2番 · お振込', '3番 · 外貨両替'], '#f8fafc', '#1d4ed8', '#1e3a8a', '#334155');
+      leftW.add(makeWallArtPanel(bankRuleTex, 2.8, 1.8, -8.72, 2.9, -1.6, Math.PI / 2));
+      // Velvet queue stanchions guiding to teller desk
+      for (const sx of [-2.2, 2.2]) {
+        const post = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.14, 0.92, 10), 0xf59e0b, {}, 1.06);
+        post.position.set(sx, 0.46, 0.2);
+        group.add(post);
+      }
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 4.4, 8), Toon.toonMat(0xbe123c));
+      rope.rotation.z = Math.PI / 2; rope.position.set(0, 0.72, 0.2);
+      group.add(rope);
+      if (Assets) {
+        Assets.mount('prop_bank_vault', group, { x: -6.4, y: 0, z: -6.35, scale: 1.08 });
+        Assets.mount('prop_bank_atm', group, { x: 6.4, y: 0, z: -2.2, rotY: -Math.PI / 2, scale: 1.08 });
+        Assets.mount('prop_bank_atm', group, { x: 6.4, y: 0, z: 0.2, rotY: -Math.PI / 2, scale: 1.08 });
+      }
+      const sofa = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.2, 0.72, 1.05), 0x1d4ed8, {}, 1.04);
+      sofa.position.set(-4.8, 0.36, 2.0);
+      group.add(sofa, buildPottedPlant(-7.5, 4.4, 1.2), buildPottedPlant(7.5, 4.4, 1.2));
+    } else if (sid === 'shop_pharmacy') {
+      // PHARMACY INTERIOR: Dispensing Counter + Prescriptions Board + 4 Blender Stocked Medicine Shelves + Green Cross!
+      const counter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.0, 1.08, 1.15), 0xffffff, {}, 1.03);
+      counter.position.set(0, 0.54, -2.9);
+      const mintTop = new THREE.Mesh(new THREE.BoxGeometry(7.15, 0.12, 1.25), Toon.toonMat(0x22c55e));
+      mintTop.position.set(0, 1.12, -2.9);
+      const shield = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.78, 0.06), new THREE.MeshBasicMaterial({ color: 0xd1fae5, transparent: true, opacity: 0.5 }));
+      shield.position.set(0, 1.56, -2.55);
+      group.add(counter, mintTop, shield);
+      // Colorful OTC medicine baskets on counter
+      for (const [bx, col] of [[-2.3, 0x22c55e], [2.3, 0x38bdf8]]) {
+        const basket = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.75, 0.34, 0.55), col, {}, 1.06);
+        basket.position.set(bx, 1.35, -2.85);
+        group.add(basket);
+      }
+      const rxTex = makeBoardTexture('💊 処方箋受付', ['風邪薬 · ビタミン', '胃腸薬 · 目薬', '薬剤師に相談OK'], '#f0fdf4', '#16a34a', '#15803d', '#1e293b');
+      backW.add(makeWallArtPanel(rxTex, 3.1, 1.85, -5.6, 3.35, -6.72, 0));
+      const saleTex = makeBoardTexture('✨ ドラッグ特売', ['ビタミンC  ¥680', 'のど飴     ¥220', 'マスク     ¥490'], '#ffffff', '#ef4444', '#dc2626', '#1e293b');
+      backW.add(makeWallArtPanel(saleTex, 3.1, 1.85, 5.6, 3.35, -6.72, 0));
+      if (Assets) {
+        Assets.mount('prop_pharmacy_shelf', group, { x: -5.8, y: 0, z: -5.85, scale: 1.06 });
+        Assets.mount('prop_pharmacy_shelf', group, { x: 5.8, y: 0, z: -5.85, scale: 1.06 });
+        Assets.mount('prop_pharmacy_shelf', group, { x: -7.5, y: 0, z: 0.8, rotY: Math.PI / 2, scale: 1.05 });
+        Assets.mount('prop_pharmacy_shelf', group, { x: 7.5, y: 0, z: 0.8, rotY: -Math.PI / 2, scale: 1.05 });
+        Assets.mount('prop_pharmacy_cross', group, { x: 0, y: 1.18, z: -2.9, scale: 0.45 });
+      }
+      group.add(buildPottedPlant(-7.2, 4.5, 1.1), buildPottedPlant(7.2, 4.5, 1.1));
+    } else if (sid === 'shop_salon') {
+      // HAIR SALON INTERIOR: Reception + Lookbook Posters + Product Shelf + 3 Hollywood Styling Chairs + Barber Pole!
+      const bar = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.0, 1.02, 1.05), 0xfff1f5, {}, 1.03);
+      bar.position.set(0, 0.51, -3.0);
+      const pinkTop = new THREE.Mesh(new THREE.BoxGeometry(6.15, 0.12, 1.15), Toon.toonMat(0xec4899));
+      pinkTop.position.set(0, 1.06, -3.0);
+      const vase = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.12, 0.36, 10), 0xfbbf24, {}, 1.06);
+      vase.position.set(2.1, 1.28, -3.0);
+      const flw = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(0.28, 1), 0xff5c8a, {}, 1.05);
+      flw.position.set(2.1, 1.62, -3.0);
+      group.add(bar, pinkTop, vase, flw);
+      const menuTex = makeBoardTexture('✂️ SALON MENU', ['カット      ¥4,500', 'カラー      ¥6,800', 'トリートメント ¥3,200'], '#fff5f8', '#ec4899', '#db2777', '#3b2f2f');
+      backW.add(makeWallArtPanel(menuTex, 3.0, 1.85, -5.6, 3.25, -6.72, 0));
+      const lookTex = makeBoardTexture('✨ SPRING STYLE', ['シブヤ ボブ', 'ナチュラル ウェーブ', 'メンズ カット'], '#fdf2f8', '#f59e0b', '#be185d', '#4c1d3d');
+      backW.add(makeWallArtPanel(lookTex, 3.0, 1.85, 5.6, 3.25, -6.72, 0));
+      // Shampoo & haircare display shelf on right side
+      const prodShelf = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.55, 2.1, 2.2), 0xfffdf7, {}, 1.04);
+      prodShelf.position.set(8.2, 1.05, 2.6);
+      group.add(prodShelf);
+      for (let i = 0; i < 4; i++) {
+        const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.34, 8), Toon.toonMat([0xff5c8a, 0x38bdf8, 0xfbbf24, 0xa855f7][i]));
+        bot.position.set(7.95, 1.55, 1.9 + i * 0.45);
+        group.add(bot);
+      }
+      if (Assets) {
+        Assets.mount('prop_salon_chair', group, { x: -5.8, y: 0, z: -0.4, rotY: Math.PI / 2, scale: 1.05 });
+        Assets.mount('prop_salon_chair', group, { x: 5.8, y: 0, z: -0.4, rotY: -Math.PI / 2, scale: 1.05 });
+        Assets.mount('prop_salon_chair', group, { x: -5.8, y: 0, z: 2.6, rotY: Math.PI / 2, scale: 1.05 });
+        Assets.mount('prop_salon_barberpole', group, { x: 7.2, y: 0, z: -5.4, scale: 1.05, spinY: 2.2 });
+      }
+      group.add(buildPottedPlant(-7.3, -5.4, 1.15), buildPottedPlant(7.3, 4.4, 1.15));
+    } else if (sid === 'shop_cinema') {
+      // CINEMA INTERIOR: Giant Movie Preview Screen + Framed Posters + Popcorn Cart + Red Velvet Seats!
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 12.6), new THREE.MeshBasicMaterial({ color: 0xbe123c, side: THREE.DoubleSide }));
+      carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.04, 0);
+      const booth = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 1.08, 1.15), 0x4c1d3d, {}, 1.03);
+      booth.position.set(0, 0.54, -2.9);
+      const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.14, 1.25), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      goldTrim.position.set(0, 1.12, -2.9);
+      // Giant Glowing Cinema Poster/Trailer Boards on back & side walls!
+      const mov1 = makeBoardTexture('🎬 NOW SHOWING', ['渋谷大冒険 THE MOVIE', 'SCREEN 1 · 14:30', 'IMAX 3D 公開中！'], '#1e1b4b', '#fbbf24', '#fde047', '#ffffff');
+      const mov2 = makeBoardTexture('⚔️ 言霊の剣', ['SCREEN 2 · 15:10', '日本語字幕つき', '大ヒット上映中！'], '#7f1d1d', '#fbbf24', '#fef08a', '#ffffff');
+      backW.add(makeWallArtPanel(mov1, 3.2, 2.0, -5.7, 3.15, -6.72, 0));
+      backW.add(makeWallArtPanel(mov2, 3.2, 2.0, 5.7, 3.15, -6.72, 0));
+      leftW.add(makeWallArtPanel(mov1, 2.6, 1.75, -8.72, 2.8, 1.2, Math.PI / 2));
+      rightW.add(makeWallArtPanel(mov2, 2.6, 1.75, 8.72, 2.8, 1.2, -Math.PI / 2));
+      // Popcorn buckets & soda cups on concession counter
+      for (const cx of [-2.4, 2.4]) {
+        const cup = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.12, 0.36, 10), 0xe11d48, {}, 1.06);
+        cup.position.set(cx, 1.36, -2.85);
+        group.add(cup);
+      }
+      group.add(carpet, booth, goldTrim);
+      if (Assets) {
+        Assets.mount('prop_popcorn_cart', group, { x: -6.8, y: 0, z: -2.6, rotY: 0.55, scale: 1.12 });
+        Assets.mount('prop_cinema_marquee', group, { x: 0, y: 1.2, z: -2.9, scale: 0.68 });
+      }
+      // Sculpted Crimson Plush Theater Seats (with tall curved backrests & dark armrests, clear of NPCs!)
+      for (const rz of [1.5, 3.2]) {
+        for (const rx of [3.8, 5.2, 6.6]) {
+          const base = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.92, 0.44, 0.78), 0xbe123c, {}, 1.04);
+          base.position.set(rx, 0.22, rz);
+          const back = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.92, 0.82, 0.22), 0x9f1239, {}, 1.04);
+          back.position.set(rx, 0.68, rz + 0.32);
+          const armL = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.12, 0.52, 0.72), 0x271822, {}, 1.05);
+          armL.position.set(rx - 0.46, 0.44, rz);
+          const armR = armL.clone(); armR.position.x = rx + 0.46;
+          group.add(base, back, armL, armR);
+        }
+      }
+    } else if (sid === 'shop_hotel') {
+      // HOTEL LOBBY INTERIOR: Concierge Desk + Brass Key Cubbies + World Clocks + Trolley + Plush Sofas!
+      const desk = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.4, 1.12, 1.25), 0x4c1d3d, {}, 1.03);
+      desk.position.set(0, 0.56, -2.85);
+      const goldTop = new THREE.Mesh(new THREE.BoxGeometry(7.55, 0.14, 1.35), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      goldTop.position.set(0, 1.16, -2.85);
+      const bell = Toon.makeOutlinedMesh(new THREE.SphereGeometry(0.14, 10, 8), 0xfbbf24, {}, 1.06);
+      bell.scale.set(1, 0.6, 1); bell.position.set(1.6, 1.28, -2.55);
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 11.5), new THREE.MeshBasicMaterial({ color: 0x881337, side: THREE.DoubleSide }));
+      carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.04, 0.5);
+      // Luxury Key Rack Board & World Time Clocks on back wall!
+      const keyTex = makeBoardTexture('🔑 ROOM KEYS', ['201  202  203  204', '301  302  303  304', '401  402  SUITE'], '#3b122e', '#fbbf24', '#fde047', '#fef3c7');
+      const clkTex = makeBoardTexture('🕰️ WORLD TIME', ['TOKYO   14:00', 'SEOUL   14:00', 'LONDON  05:00'], '#1e1b4b', '#fbbf24', '#fde047', '#e0f2fe');
+      backW.add(makeWallArtPanel(keyTex, 3.1, 1.85, -5.6, 3.25, -6.72, 0));
+      backW.add(makeWallArtPanel(clkTex, 3.1, 1.85, 5.6, 3.25, -6.72, 0));
+      group.add(desk, goldTop, bell, carpet);
+      if (Assets) {
+        Assets.mount('prop_hotel_trolley', group, { x: -5.8, y: 0, z: -4.4, rotY: 0.4, scale: 1.08 });
+      }
+      // Plush Velvet Lounge Sofas aligned precisely underneath seated NPCs (x: ±4.8, z: 1.2, facing +Z!)
+      for (const sx of [-4.8, 4.8]) {
+        const sofa = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.8, 0.46, 1.08), 0x7c3aed, {}, 1.04);
+        sofa.position.set(sx, 0.23, 1.08);
+        const back = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.8, 0.88, 0.26), 0x6d28d9, {}, 1.04);
+        back.position.set(sx, 0.66, 0.56);
+        const armL = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.24, 0.62, 1.08), 0x6d28d9, {}, 1.04);
+        armL.position.set(sx - 1.38, 0.34, 1.08);
+        const armR = armL.clone(); armR.position.x = sx + 1.38;
+        const cTbl = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.5, 0.42, 0.75), 0x5c3a21, {}, 1.04);
+        cTbl.position.set(sx, 0.21, 2.75);
+        group.add(sofa, back, armL, armR, cTbl);
+      }
+      group.add(buildPottedPlant(-7.4, 4.5, 1.25), buildPottedPlant(7.4, -5.2, 1.25));
+    } else if (sid === 'shop_clinic') {
+      // CLINIC INTERIOR: Sky-Blue Clinical Desk + Vision Chart + Schedule Board + Exam Bed + Waiting Bench!
+      const desk = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 1.1, 1.2), 0xffffff, {}, 1.03);
+      desk.position.set(0, 0.55, -2.85);
+      const skyTop = new THREE.Mesh(new THREE.BoxGeometry(6.95, 0.12, 1.3), Toon.toonMat(0x0284c7));
+      skyTop.position.set(0, 1.14, -2.85);
+      const mon = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.65, 0.48, 0.08), 0x1e293b, {}, 1.06);
+      mon.position.set(1.8, 1.44, -2.9);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.38), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      scr.position.set(1.8, 1.44, -2.85);
+      const eyeTex = makeBoardTexture('👁️ 視力検査表', ['C    Ɔ    ∩', 'C  ∪  Ɔ  ∩', 'c ɔ ∩ ∪ c ɔ'], '#ffffff', '#0284c7', '#0369a1', '#0f172a');
+      const hrsTex = makeBoardTexture('🏥 診療案内', ['受付 9:00 - 18:00', '内科 · 小児科', '保険証をご提示ください'], '#f0f9ff', '#0284c7', '#0369a1', '#1e293b');
+      const healthTex = makeBoardTexture('🩺 健康チェック', ['手洗い・うがい', '予防接種 受付中', 'お大事にどうぞ'], '#ffffff', '#38bdf8', '#0284c7', '#334155');
+      backW.add(makeWallArtPanel(eyeTex, 2.8, 1.9, -5.6, 3.2, -6.72, 0));
+      backW.add(makeWallArtPanel(hrsTex, 2.8, 1.9, 5.6, 3.2, -6.72, 0));
+      leftW.add(makeWallArtPanel(healthTex, 2.6, 1.75, -8.72, 2.85, -1.6, Math.PI / 2));
+      rightW.add(makeWallArtPanel(hrsTex, 2.6, 1.75, 8.72, 2.85, -1.6, -Math.PI / 2));
+      group.add(desk, skyTop, mon, scr);
+      if (Assets) {
+        Assets.mount('prop_clinic_emblem', group, { x: -2.6, y: 1.2, z: -2.85, scale: 0.45 });
+        Assets.mount('prop_pharmacy_shelf', group, { x: 6.4, y: 0, z: -5.8, scale: 1.0 });
+      }
+      const bed = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 0.72, 1.25), 0xbae6fd, {}, 1.04);
+      bed.position.set(-5.6, 0.36, 0.4);
+      const pillow = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.65, 0.22, 0.92), 0xffffff, {}, 1.06);
+      pillow.position.set(-6.45, 0.82, 0.4);
+      const bench = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.8, 0.65, 0.95), 0x0284c7, {}, 1.04);
+      bench.position.set(5.2, 0.33, 1.6);
+      group.add(bed, pillow, bench, buildPottedPlant(-7.4, 4.4, 1.1), buildPottedPlant(7.4, 4.4, 1.1));
+    } else if (sid === 'shop_station') {
+      // JR STATION OFFICE INTERIOR: Yamanote Route Map + LED Departure Board + Lost & Found Rack + 2 IC Ticket Gates!
+      const desk = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.2, 1.12, 1.25), 0xf8fafc, {}, 1.03);
+      desk.position.set(0, 0.56, -2.85);
+      const jrTop = new THREE.Mesh(new THREE.BoxGeometry(7.35, 0.16, 1.35), Toon.toonMat(0x65a30d));
+      jrTop.position.set(0, 1.18, -2.85);
+      const mon = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.75, 0.52, 0.08), 0x1e293b, {}, 1.06);
+      mon.position.set(2.1, 1.5, -2.9);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.42), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+      scr.position.set(2.1, 1.5, -2.85);
+      group.add(desk, jrTop, mon, scr);
+      // Giant Tokyo Yamanote Route Map + Glowing LED Departure Board on Back Wall!
+      backW.add(makeWallArtPanel(makeYamanoteMapTex(), 3.6, 2.2, -5.6, 3.25, -6.72, 0));
+      const ledTex = makeBoardTexture('🚉 渋谷駅 発車標', ['1番 山手線 内  2分', '2番 山手線 外  4分', '3番 湘南新宿  6分'], '#0f172a', '#84cc16', '#a3e635', '#4ade80');
+      backW.add(makeWallArtPanel(ledTex, 3.6, 2.2, 5.6, 3.25, -6.72, 0));
+      // Lost & Found Storage Rack (忘れ物保管棚) on left wall with colorful umbrellas & bags!
+      const lfRack = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.75, 2.2, 3.2), 0x64748b, {}, 1.03);
+      lfRack.position.set(-8.1, 1.1, -0.4);
+      group.add(lfRack);
+      const bagCols = [0xef4444, 0x38bdf8, 0xf59e0b, 0x22c55e, 0xa855f7];
+      for (let i = 0; i < 5; i++) {
+        const item = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.45, 0.42, 0.48), bagCols[i], {}, 1.06);
+        item.position.set(-7.9, 0.65 + (i % 2) * 0.85, -1.5 + i * 0.65);
+        group.add(item);
+      }
+      if (Assets) {
+        Assets.mount('prop_station_gate', group, { x: -4.2, y: 0, z: 2.4, scale: 1.12 });
+        Assets.mount('prop_station_gate', group, { x: 4.2, y: 0, z: 2.4, scale: 1.12 });
+      }
+      group.add(buildPottedPlant(-7.4, -5.2, 1.2), buildPottedPlant(7.4, -5.2, 1.2));
+    } else if (sid === 'shop_bic') {
+      // ELECTRONICS SUPERSTORE INTERIOR: Promo Banners + Giant Blender DSLR Camera + 4 TV Demo Tables!
+      const counter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 1.05, 1.15), 0xf8fafc, {}, 1.03);
+      counter.position.set(0, 0.52, -2.9);
+      const blueTop = new THREE.Mesh(new THREE.BoxGeometry(6.95, 0.14, 1.25), Toon.toonMat(0x0ea5e9));
+      blueTop.position.set(0, 1.08, -2.9);
+      group.add(counter, blueTop);
+      const b1 = makeBoardTexture('📸 カメラ大特価', ['一眼レフ 10%OFF', 'レンズ交換フェア', 'ポイント10%還元'], '#e11d48', '#fde047', '#fef08a', '#ffffff');
+      const b2 = makeBoardTexture('🔌 最新家電・免税', ['4K有機ELテレビ', 'ノートPC・ゲーム', 'TAX FREE 受付'], '#0284c7', '#fde047', '#fef08a', '#ffffff');
+      backW.add(makeWallArtPanel(b1, 3.2, 1.9, -5.6, 3.25, -6.72, 0));
+      backW.add(makeWallArtPanel(b2, 3.2, 1.9, 5.6, 3.25, -6.72, 0));
+      leftW.add(makeWallArtPanel(b1, 2.7, 1.75, -8.72, 2.9, 0.6, Math.PI / 2));
+      rightW.add(makeWallArtPanel(b2, 2.7, 1.75, 8.72, 2.9, 0.6, -Math.PI / 2));
+      if (Assets) {
+        Assets.mount('prop_bic_camera', group, { x: 0, y: 1.15, z: -2.9, scale: 0.68, spinY: 0.4 });
+      }
+      for (const [rx, rz] of [[-5.8, -1.0], [5.8, -1.0], [-5.8, 2.4], [5.8, 2.4]]) {
+        const tbl = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.5, 0.9, 1.0), 0xe2e8f0, {}, 1.04);
+        tbl.position.set(rx, 0.45, rz);
+        const tv = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.75, 1.05, 0.12), 0x1e293b, {}, 1.05);
+        tv.position.set(rx, 1.48, rz);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.85), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        scr.position.set(rx, 1.48, rz + 0.08);
+        group.add(tbl, tv, scr);
+      }
+    } else if (sid === 'shop_109') {
+      // SHIBUYA 109 TRENDY FASHION BOUTIQUE: Pastel Pink Boutique + Clothing Racks + 4 Mannequins!
+      const counter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 1.05, 1.15), 0xfff0f6, {}, 1.03);
+      counter.position.set(0, 0.52, -2.9);
+      const accentTop = new THREE.Mesh(new THREE.BoxGeometry(6.95, 0.12, 1.25), accentMat);
+      accentTop.position.set(0, 1.08, -2.9);
+      group.add(counter, accentTop);
+      const fTex1 = makeBoardTexture('🛍️ 109 SPRING', ['新作コレクション', '全品試着OK！', '限定ショッパー進呈'], '#fff0f6', '#ff2a7a', '#db2777', '#3b2f2f');
+      backW.add(makeWallArtPanel(fTex1, 3.2, 1.9, -5.6, 3.25, -6.72, 0));
+      backW.add(makeWallArtPanel(fTex1, 3.2, 1.9, 5.6, 3.25, -6.72, 0));
+      for (const rx of [-7.9, 7.9]) {
+        const bar = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), 0xff5c8a, {}, 1.05);
+        bar.rotation.x = Math.PI / 2; bar.position.set(rx, 1.9, 0.4);
+        group.add(bar);
+        [0xff5c8a, 0x38bdf8, 0xfbbf24, 0xa855f7].forEach((c, i) => {
+          const item = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.38, 1.05, 0.52), c, {}, 1.05);
+          item.position.set(rx, 1.28, -0.75 + i * 0.72);
+          group.add(item);
+        });
+      }
+      if (Assets) {
+        Assets.mount('prop_fashion_mannequin', group, { x: -5.2, y: 0, z: -1.4, rotY: 0.5, scale: 1.12 });
+        Assets.mount('prop_fashion_mannequin', group, { x: 5.2, y: 0, z: -1.4, rotY: -0.5, scale: 1.12 });
+        Assets.mount('prop_fashion_mannequin', group, { x: -5.0, y: 0, z: 2.4, rotY: 0.35, scale: 1.12 });
+        Assets.mount('prop_fashion_mannequin', group, { x: 5.0, y: 0, z: 2.4, rotY: -0.35, scale: 1.12 });
+      }
+      group.add(buildPottedPlant(-7.4, -5.4, 1.15), buildPottedPlant(7.4, -5.4, 1.15));
+    } else if (sid === 'shop_seibu') {
+      // SEIBU LUXURY DEPARTMENT STORE: Completely Bespoke Champagne & Gold Marble Hall + Glass Jewelry/Gift Showcases!
+      const counter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.2, 1.08, 1.2), 0x4c1d3d, {}, 1.03);
+      counter.position.set(0, 0.54, -2.9);
+      const goldTop = new THREE.Mesh(new THREE.BoxGeometry(7.35, 0.14, 1.3), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+      goldTop.position.set(0, 1.12, -2.9);
+      const runner = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 11.4), new THREE.MeshBasicMaterial({ color: 0xb45309, side: THREE.DoubleSide }));
+      runner.rotation.x = -Math.PI / 2; runner.position.set(0, 0.04, 0.6);
+      group.add(counter, goldTop, runner);
+      // Luxury Department Store Directory & Cosmetics Boards on Back & Side Walls!
+      const sTex1 = makeBoardTexture('🎁 SEIBU LUXURY', ['1F コスメ・時計', '2F ブランドバッグ', '免税・ギフト包装'], '#4c1d3d', '#fbbf24', '#fde047', '#fffbeb');
+      const sTex2 = makeBoardTexture('💎 JEWELRY & GIFT', ['限定フレグランス', 'プレミアムギフト', 'ラッピング無料'], '#fffbeb', '#d97706', '#b45309', '#4c1d3d');
+      backW.add(makeWallArtPanel(sTex1, 3.2, 1.9, -5.6, 3.25, -6.72, 0));
+      backW.add(makeWallArtPanel(sTex2, 3.2, 1.9, 5.6, 3.25, -6.72, 0));
+      leftW.add(makeWallArtPanel(sTex2, 2.7, 1.75, -8.72, 2.9, 0.4, Math.PI / 2));
+      rightW.add(makeWallArtPanel(sTex1, 2.7, 1.75, 8.72, 2.9, 0.4, -Math.PI / 2));
+      // Twin Illuminated Glass Jewelry & Luxury Cosmetics Display Showcases (flanking the gold carpet!)
+      for (const sx of [-5.8, 5.8]) {
+        const base = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 0.82, 1.25), 0xf3e7d3, {}, 1.03);
+        base.position.set(sx, 0.41, 2.1);
+        const glassCase = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 0.56, 1.15),
+          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.48 })
+        );
+        glassCase.position.set(sx, 1.10, 2.1);
+        const goldFrame = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.08, 1.28), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+        goldFrame.position.set(sx, 1.40, 2.1);
+        // Luxury gift boxes & golden perfume bottles inside glass showcase!
+        const box1 = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.45, 0.36, 0.45), 0xe11d48, {}, 1.06);
+        box1.position.set(sx - 0.65, 1.02, 2.1);
+        const box2 = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.38, 0.32, 0.38), 0xfbbf24, {}, 1.06);
+        box2.position.set(sx + 0.62, 1.00, 2.1);
+        const perf = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.34, 10), 0xfde68a, {}, 1.06);
+        perf.position.set(sx, 1.02, 2.1);
+        group.add(base, glassCase, goldFrame, box1, box2, perf);
+      }
+      if (Assets) {
+        // Giant Blender Luxury Gift Crown centerpiece atop concierge desk + 2 sculpted corner display mannequins!
+        Assets.mount('prop_seibu_crown', group, { x: 0, y: 1.18, z: -2.9, scale: 0.62 });
+        Assets.mount('prop_fashion_mannequin', group, { x: -7.1, y: 0, z: -4.4, rotY: 0.55, scale: 1.08 });
+        Assets.mount('prop_fashion_mannequin', group, { x: 7.1, y: 0, z: -4.4, rotY: -0.55, scale: 1.08 });
+      }
+      group.add(buildPottedPlant(-7.5, 4.6, 1.15), buildPottedPlant(7.5, 4.6, 1.15));
+    } else if (theme === 'ramen') {
+      // RAMEN SHOP INTERIOR: Wooden Menu Strips (木札) + Noren + Counter + 5 Red Stools + 3 Blender Ramen Bowls!
       const counter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(9.6, 1.05, 1.25), 0xb07d52, {}, 1.03);
       counter.position.set(0, 0.52, -2.55);
       group.add(counter);
-
-      // 5 Red Ramen Stools along front of counter
       for (const sx of [-3.4, -1.7, 0, 1.7, 3.4]) {
         const stool = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.28, 0.62, 10), 0xe63946, {}, 1.06);
         stool.position.set(sx, 0.31, -1.35);
         group.add(stool);
       }
-      // Ramen bowls on counter
-      for (const bx of [-3.2, -0.4, 3.0]) {
-        const bowl = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.14, 0.2, 10), 0xe63946, {}, 1.08);
-        bowl.position.set(bx, 1.15, -2.35);
-        group.add(bowl);
+      if (Assets) {
+        for (const bx of [-3.2, 0, 3.0]) {
+          Assets.mount('prop_ramen_bowl', group, { x: bx, y: 1.06, z: -2.35, scale: 0.42 });
+        }
       }
-      // Kitchen back shelf & pots
+      // Authentic Japanese Ramen Wooden Menu Boards (木札) on back wall!
+      const rMenu1 = makeBoardTexture('🍜 お品書き', ['豚骨ラーメン ¥980', '特製味噌     ¥950', 'チャーシュー ¥300'], '#fef3c7', '#7f5539', '#b91c1c', '#3b2314');
+      const rMenu2 = makeBoardTexture('🥟 トッピング', ['半熟味玉     ¥150', '替玉         ¥180', '焼き餃子     ¥450'], '#fef3c7', '#7f5539', '#b91c1c', '#3b2314');
+      backW.add(makeWallArtPanel(rMenu1, 3.2, 1.9, -5.6, 3.25, -6.72, 0));
+      backW.add(makeWallArtPanel(rMenu2, 3.2, 1.9, 5.6, 3.25, -6.72, 0));
       const shelf = Toon.makeOutlinedMesh(new THREE.BoxGeometry(8.2, 1.2, 0.9), 0x8d6346, {}, 1.03);
       shelf.position.set(0, 0.6, -6.1);
       group.add(shelf);
-      // Hanging noren & glowing lanterns
       for (const nx of [-2.4, -0.8, 0.8, 2.4]) {
         const noren = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 0.06), accentMat);
         noren.position.set(nx, 3.6, -2.55);
@@ -237,15 +787,22 @@
         lnt.position.set(lx, 3.6, -2.55);
         group.add(lnt);
       }
-      group.add(buildPottedPlant(-7.2, 4.6, 1.1), buildPottedPlant(7.2, 4.6, 1.1));
+      // Authentic Japanese Ramen Ticket Vending Machine (券売機) on front-left corner + Water Dispenser on right!
+      const kenTex = makeBoardTexture('🎫 食券機', ['豚骨 ¥980', '味噌 ¥950', '餃子 ¥450'], '#dc2626', '#fef08a', '#ffffff', '#fef9c3');
+      const kenBody = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.15, 2.05, 0.85), 0xb91c1c, {}, 1.04);
+      kenBody.position.set(-7.2, 1.02, 3.6);
+      const kenFace = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.05), new THREE.MeshBasicMaterial({ map: kenTex }));
+      kenFace.position.set(-7.2, 1.32, 4.04);
+      const waterDisp = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.85, 1.65, 0.72), 0xe2e8f0, {}, 1.04);
+      waterDisp.position.set(7.2, 0.82, 3.6);
+      const jug = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.52, 12), 0x38bdf8, {}, 1.05);
+      jug.position.set(7.2, 1.92, 3.6);
+      group.add(kenBody, kenFace, waterDisp, jug);
     } else if (theme === 'office') {
-      // Hikarie Modern Office: Back Executive Desk + 4 Work Desks + Central Meeting Table + Whiteboard!
+      // HIKARIE OFFICE INTERIOR: Kanban Board + Skyline Posters + Workstations + Conference Table + Espresso Bar!
       const deskCoords = [
-        [0, -3.5, 3.4, 1.1],
-        [-5.2, -1.6, 2.4, 1.0],
-        [5.2, -1.6, 2.4, 1.0],
-        [-4.8, 2.4, 2.4, 1.0],
-        [4.8, 2.4, 2.4, 1.0]
+        [0, -3.5, 3.4, 1.1], [-5.2, -1.6, 2.4, 1.0], [5.2, -1.6, 2.4, 1.0],
+        [-4.8, 2.4, 2.4, 1.0], [4.8, 2.4, 2.4, 1.0]
       ];
       deskCoords.forEach(([dx, dz, dw, dd]) => {
         const desk = Toon.makeOutlinedMesh(new THREE.BoxGeometry(dw, 0.85, dd), 0xf5efe6, {}, 1.03);
@@ -256,66 +813,114 @@
         screen.position.set(dx, 1.18, dz - 0.07);
         group.add(desk, mon, screen);
       });
-      // Central glass/wood conference table
+      const kanban = makeBoardTexture('📊 プロジェクト進捗', ['企画会議   ✓ 完了', 'デザイン   ▶ 進行中', '渋谷発表   ★ 明日'], '#ffffff', '#0284c7', '#0369a1', '#1e293b');
+      const kpi = makeBoardTexture('🏢 HIKARIE 20F', ['会議室 A · 利用中', '来客応接 · 15:00', '名刺交換マナー'], '#0f172a', '#38bdf8', '#7dd3fc', '#f8fafc');
+      backW.add(makeWallArtPanel(kanban, 3.2, 1.9, -5.6, 3.25, -6.72, 0));
+      backW.add(makeWallArtPanel(kpi, 3.2, 1.9, 5.6, 3.25, -6.72, 0));
       const conf = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.4, 0.8, 1.8), 0xd4a373, {}, 1.03);
       conf.position.set(0, 0.4, 1.55);
-      group.add(conf);
-      // Whiteboard on left wall
-      const wb = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.14, 1.7, 3.2), 0xffffff, {}, 1.04);
-      wb.position.set(-8.6, 2.4, -1.5);
-      group.add(wb);
-      group.add(buildPottedPlant(-7.4, -5.5, 1.25), buildPottedPlant(7.4, -5.5, 1.25));
+      group.add(conf, buildPottedPlant(-7.4, -5.5, 1.25), buildPottedPlant(7.4, -5.5, 1.25));
+      if (Assets) {
+        const coffeeCab = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.8, 0.9, 1.0), 0x7f5539, {}, 1.04);
+        coffeeCab.position.set(6.8, 0.45, 4.8);
+        group.add(coffeeCab);
+        Assets.mount('prop_espresso_machine', group, { x: 6.8, y: 0.92, z: 4.8, rotY: -Math.PI * 0.75, scale: 0.85 });
+      }
     } else if (theme === 'cafe') {
-      // Cozy Cafe / Salon: Espresso Bar Counter + 4 Round Wooden Cafe Tables with Chairs & Coffee Cups!
+      // MARK CITY CAFE INTERIOR: Chalkboard Menu + Pendant Lamps + Espresso Machine + 4 Tables with Twin Chairs & Tableware!
       const bar = Toon.makeOutlinedMesh(new THREE.BoxGeometry(8.0, 1.05, 1.2), 0x9c6644, {}, 1.03);
       bar.position.set(0, 0.52, -2.9);
-      const pastryCase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.72, 0.85), new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.75 }));
-      pastryCase.position.set(-2.2, 1.4, -2.9);
+      const pastryCase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.72, 0.85), new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.78 }));
+      pastryCase.position.set(-2.3, 1.4, -2.9);
       group.add(bar, pastryCase);
-
-      const tbls = [[-4.6, 0.2], [4.6, 0.2], [-4.2, 3.6], [4.2, 3.6]];
+      // Warm hanging pendant lamps above bar!
+      for (const lx of [-2.4, 0, 2.4]) {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), woodDark);
+        cord.position.set(lx, 4.4, -2.7);
+        const shade = Toon.makeOutlinedMesh(new THREE.ConeGeometry(0.32, 0.28, 12), 0xf59e0b, {}, 1.05);
+        shade.position.set(lx, 3.7, -2.7);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+        bulb.position.set(lx, 3.55, -2.7);
+        group.add(cord, shade, bulb);
+      }
+      // Handwritten Cafe Menu Chalkboards on back wall!
+      const cMenu1 = makeBoardTexture('☕ COFFEE MENU', ['ブレンド珈琲 ¥450', 'カフェラテ   ¥520', '抹茶ラテ     ¥560'], '#1e293b', '#b45309', '#fde047', '#fef3c7');
+      const cMenu2 = makeBoardTexture('🍰 SWEETS', ['チーズケーキ ¥580', 'パンケーキ   ¥780', 'モーニング   ¥650'], '#1e293b', '#b45309', '#fde047', '#fef3c7');
+      backW.add(makeWallArtPanel(cMenu1, 3.2, 1.9, -5.6, 3.25, -6.72, 0));
+      backW.add(makeWallArtPanel(cMenu2, 3.2, 1.9, 5.6, 3.25, -6.72, 0));
+      if (Assets) {
+        Assets.mount('prop_espresso_machine', group, { x: 2.2, y: 1.06, z: -2.9, scale: 1.05 });
+        Assets.mount('prop_cafe_cup', group, { x: 0.2, y: 1.06, z: -2.75, scale: 0.42 });
+      }
+      const tbls = [[-4.6, 0.2], [4.6, 0.2], [-4.2, 3.4], [4.2, 3.4]];
       tbls.forEach(([tx, tz]) => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.78, 8), woodDark);
         leg.position.set(tx, 0.39, tz);
         const top = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.85, 0.85, 0.1, 14), 0xfff8eb, {}, 1.04);
         top.position.set(tx, 0.8, tz);
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.18, 8), whiteMat);
-        cup.position.set(tx + 0.22, 0.94, tz - 0.12);
-        const ch = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.65, 0.55, 0.65), accent, {}, 1.05);
-        ch.position.set(tx, 0.28, tz - 1.05);
-        group.add(leg, top, cup, ch);
+        // Porcelain cup + cake plate on EVERY table!
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.18, 8), whiteMat);
+        cup.position.set(tx + 0.24, 0.94, tz - 0.14);
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.04, 12), Toon.toonMat(0xfde68a));
+        plate.position.set(tx - 0.22, 0.87, tz + 0.14);
+        // Two matching wooden chairs facing each table!
+        group.add(
+          leg, top, cup, plate,
+          buildWoodChair(tx - 1.15, tz, Math.PI / 2, 0xd97706),
+          buildWoodChair(tx + 1.15, tz, -Math.PI / 2, 0xd97706)
+        );
       });
       group.add(buildPottedPlant(-7.5, -5.4, 1.2), buildPottedPlant(7.5, -5.4, 1.2));
     } else if (theme === 'ryokan') {
-      // Traditional Japanese Sakura Ryokan: Flanking Shoji Screens (leaving center banner clear!) + Low Chabudai Tea Tables + Zabuton + Sakura Bonsai!
+      // RYOKAN INTERIOR: Shoji Screens + Mt. Fuji Hanging Scroll (掛け軸) + Tea Sets + Zabuton + Stone Lantern!
       for (const sx of [-5.8, 5.8]) {
-        const shoji = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.4, 2.5, 0.12), 0xfffdf2, {}, 1.02);
-        shoji.position.set(sx, 1.35, -6.58);
-        const barH = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.08, 0.16), woodDark);
-        barH.position.set(sx, 1.35, -6.54);
-        const barV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.52, 0.16), woodDark);
-        barV.position.set(sx, 1.35, -6.54);
-        group.add(shoji, barH, barV);
+        const shoji = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.4, 2.7, 0.12), 0xfffdf2, {}, 1.02);
+        shoji.position.set(sx, 1.45, -6.68);
+        backW.add(shoji);
+        for (let gy = 0.6; gy <= 2.4; gy += 0.6) {
+          const barH = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.06, 0.16), woodDark);
+          barH.position.set(sx, gy, -6.64);
+          backW.add(barH);
+        }
+        for (let gx = -1.2; gx <= 1.2; gx += 0.8) {
+          const barV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.72, 0.16), woodDark);
+          barV.position.set(sx + gx, 1.45, -6.64);
+          backW.add(barV);
+        }
       }
+      // Traditional Mt. Fuji & Sakura Hanging Scroll (掛け軸) on side walls!
+      const scrollTex = makeFujiScrollTex();
+      leftW.add(makeWallArtPanel(scrollTex, 1.45, 2.4, -8.72, 2.7, -1.2, Math.PI / 2));
+      rightW.add(makeWallArtPanel(scrollTex, 1.45, 2.4, 8.72, 2.7, -1.2, -Math.PI / 2));
       for (const tx of [-4.2, 0, 4.2]) {
-        const tbl = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.9, 0.38, 1.4), 0x7f5539, {}, 1.04);
-        tbl.position.set(tx, 0.19, tx === 0 ? -2.2 : 1.2);
-        const pot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), Toon.toonMat(0x52b788));
-        pot.position.set(tx, 0.5, tx === 0 ? -2.2 : 1.2);
-        const zabu = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.85, 0.1, 0.85), 0xbe185d, {}, 1.05);
-        zabu.position.set(tx, 0.05, (tx === 0 ? -2.2 : 1.2) - 1.0);
-        group.add(tbl, pot, zabu);
+        const tz = tx === 0 ? -2.2 : 1.2;
+        const tbl = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.95, 0.38, 1.4), 0x7f5539, {}, 1.04);
+        tbl.position.set(tx, 0.19, tz);
+        // Traditional ceramic teapot + 2 green tea cups on every table!
+        const pot = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 8), Toon.toonMat(0x2d6a4f));
+        pot.position.set(tx, 0.50, tz);
+        const cup1 = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.14, 8), whiteMat);
+        cup1.position.set(tx - 0.38, 0.46, tz + 0.22);
+        const cup2 = cup1.clone(); cup2.position.set(tx + 0.38, 0.46, tz - 0.22);
+        // Twin traditional red/indigo zabuton cushions!
+        const zabu1 = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.88, 0.12, 0.88), 0xbe185d, {}, 1.05);
+        zabu1.position.set(tx, 0.06, tz - 1.05);
+        const zabu2 = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.88, 0.12, 0.88), 0x1e3a8a, {}, 1.05);
+        zabu2.position.set(tx, 0.06, tz + 1.05);
+        group.add(tbl, pot, cup1, cup2, zabu1, zabu2);
       }
-      // Sakura Bonsai Tree in alcove
+      if (Assets) {
+        Assets.mount('prop_stone_lantern', group, { x: 7.0, y: 0, z: -4.8, scale: 0.95 });
+      }
       const bonsai = buildPottedPlant(-7.0, -5.2, 1.45);
       bonsai.children[2].material = Toon.toonMat(0xffb7c5);
       group.add(bonsai);
-    } else if (theme === 'hideout') {
-      // Manga Cafe & Dojo Hideout: Colorful Manga Bookshelves + Reading Tables + Lanterns!
-      const shelfCols = [0xff8fab, 0x38bdf8, 0xffd166, 0x74c69d, 0xc084fc];
+    } else {
+      // MANGA CAFE & DOJO HIDEOUT: Calligraphy Scrolls + 6 Colorful Bookshelves + Blender Manga Stack & Katana!
+      const shelfCols = [0xff5c8a, 0x38bdf8, 0xffd166, 0x74c69d, 0xc084fc];
       for (let i = 0; i < 4; i++) {
         const sx = -6.0 + i * 4.0;
-        const caseMesh = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 2.8, 0.65), 0x8d6346, {}, 1.03);
+        const caseMesh = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 2.8, 0.65), 0x6f4e37, {}, 1.03);
         caseMesh.position.set(sx, 1.4, -6.2);
         group.add(caseMesh);
         for (let r = 0; r < 3; r++) {
@@ -324,48 +929,18 @@
           group.add(books);
         }
       }
+      const dojoTex = makeBoardTexture('📚 言霊道場・漫画喫茶', ['名作マンガ 50,000冊', '名台詞マスター道場', 'フリードリンク付'], '#2e1065', '#fbbf24', '#fde047', '#f5f3ff');
+      leftW.add(makeWallArtPanel(dojoTex, 3.0, 1.85, -8.72, 2.9, 0.2, Math.PI / 2));
+      rightW.add(makeWallArtPanel(dojoTex, 3.0, 1.85, 8.72, 2.9, 0.2, -Math.PI / 2));
       for (const [tx, tz] of [[-5.2, -1.2], [5.2, -1.2], [0, 1.8]]) {
         const tbl = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.2, 0.55, 1.3), 0xb07d52, {}, 1.04);
         tbl.position.set(tx, 0.28, tz);
         group.add(tbl);
       }
-      group.add(buildPottedPlant(-7.4, 4.4, 1.15), buildPottedPlant(7.4, 4.4, 1.15));
-    } else if (theme === 'lobby') {
-      // Hotel / Clinic / Bank / Station Office Reception Desk + Waiting Sofas!
-      const desk = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.2, 1.12, 1.25), 0xf5efe6, {}, 1.03);
-      desk.position.set(0, 0.56, -2.85);
-      const topTrim = new THREE.Mesh(new THREE.BoxGeometry(7.35, 0.14, 1.35), accentMat);
-      topTrim.position.set(0, 1.16, -2.85);
-      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-      bell.position.set(1.4, 1.28, -2.45);
-      group.add(desk, topTrim, bell);
-
-      for (const sx of [-5.2, 5.2]) {
-        const sofa = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 0.75, 1.05), accent, {}, 1.04);
-        sofa.position.set(sx, 0.38, 1.6);
-        const back = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 0.75, 0.28), accent, {}, 1.04);
-        back.position.set(sx, 0.85, 1.15);
-        group.add(sofa, back);
+      if (Assets) {
+        Assets.mount('prop_dojo_books', group, { x: 0, y: 0.56, z: 1.8, scale: 0.85 });
       }
-      group.add(buildPottedPlant(-7.4, -5.2, 1.3), buildPottedPlant(7.4, -5.2, 1.3));
-    } else {
-      // Boutique / Department Store / Pharmacy / Electronics / Cinema Shop!
-      const counter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 1.05, 1.15), 0xfff8eb, {}, 1.03);
-      counter.position.set(0, 0.52, -2.9);
-      const reg = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.75, 0.52, 0.6), 0x334155, {}, 1.06);
-      reg.position.set(1.8, 1.3, -2.8);
-      group.add(counter, reg);
-
-      const rackCols = [accent, 0xffd166, 0x74c69d, 0x90e0ef];
-      const racks = [[-6.0, -1.2], [6.0, -1.2], [-6.0, 2.4], [6.0, 2.4]];
-      racks.forEach(([rx, rz], idx) => {
-        const rack = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.4, 1.35, 0.9), 0xfffdf7, {}, 1.04);
-        rack.position.set(rx, 0.68, rz);
-        const goods = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.9, 0.45, 0.6), rackCols[idx % rackCols.length], {}, 1.05);
-        goods.position.set(rx, 1.52, rz);
-        group.add(rack, goods);
-      });
-      group.add(buildPottedPlant(-7.4, -5.4, 1.15), buildPottedPlant(7.4, -5.4, 1.15));
+      group.add(buildPottedPlant(-7.4, 4.4, 1.15), buildPottedPlant(7.4, 4.4, 1.15));
     }
   }
 
@@ -378,17 +953,24 @@
     const D = 14;
     const H = 5.4;
 
-    // 1) Warm Floor
-    const floorTex = makeFloorTexture(shop.theme);
+    // 1) Warm Floor + Cozy Tabletop Diorama Outer Backdrop Apron (Seibu gets bespoke luxury marble floor!)
+    const floorTex = makeFloorTexture(shop.id === 'shop_seibu' ? 'seibu_marble' : shop.theme);
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(W, D),
       new THREE.MeshToonMaterial({ map: floorTex, gradientMap: Toon.getToonGradient() })
     );
     floor.rotation.x = -Math.PI / 2;
-    interiorGroup.add(floor);
+    const stageApron = new THREE.Mesh(
+      new THREE.PlaneGeometry(90, 90),
+      new THREE.MeshBasicMaterial({ color: 0x2a2433 })
+    );
+    stageApron.rotation.x = -Math.PI / 2;
+    stageApron.position.y = -0.06;
+    interiorGroup.add(stageApron, floor);
 
-    // 2) Smart Cutaway Cozy Walls (auto-hide whichever wall is between camera and room!)
-    const wallMat = Toon.toonMat(0xfff8eb);
+    // 2) Smart Cutaway Cozy Walls with Bespoke Per-Shop Wallpaper & Wainscoting!
+    const wallTex = makeWallTexture(shop);
+    const wallMat = new THREE.MeshToonMaterial({ map: wallTex, gradientMap: Toon.getToonGradient() });
     const trimMat = Toon.toonMat(new THREE.Color(shop.accentHex || '#ff8fab').getHex());
 
     const backWallGroup = new THREE.Group();
@@ -411,15 +993,7 @@
     // Shop interior welcome banner on back wall!
     const bannerTex = makeShopBannerTex(shop);
     const banner = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.75), new THREE.MeshBasicMaterial({ map: bannerTex }));
-    banner.position.set(0, 3.65, -D / 2 + 0.24);
-
-    // Sunlit side windows showing blue spring sky!
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xb8e8ff });
-    for (const wx of [-5.8, 5.8]) {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.8), winMat);
-      win.position.set(wx, 3.3, -D / 2 + 0.23);
-      backWallGroup.add(win);
-    }
+    banner.position.set(0, 3.85, -D / 2 + 0.24);
 
     backWallGroup.add(backWall, topTrimB, banner);
     leftWallGroup.add(leftWall, topTrimL);
@@ -427,12 +1001,12 @@
     wallGroups = { back: backWallGroup, left: leftWallGroup, right: rightWallGroup };
 
     // Warm indoor lights
-    const roomLight = new THREE.PointLight(0xfff3d6, 1.3, 28);
+    const roomLight = new THREE.PointLight(0xfff3d6, 1.35, 30);
     roomLight.position.set(0, 4.8, 0);
     interiorGroup.add(backWallGroup, leftWallGroup, rightWallGroup, roomLight);
 
-    // 3) Theme-specific handcrafted 3D furniture!
-    populateThemeFurniture(interiorGroup, shop);
+    // 3) Theme-specific handcrafted 3D furniture & wall storytelling!
+    populateThemeFurniture(interiorGroup, shop, wallGroups);
 
     // 4) Glowing Front Exit Mat (🚪 나가기)
     exitMatPos = { x: 0, z: 5.5 };

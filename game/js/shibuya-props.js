@@ -7,6 +7,81 @@
   let vehicles = [];
   let petalsPoints = null;
   let lampGlowMats = [];
+  let lampPoolMats = [];
+  let cachedVendTex = null;
+  let cachedLampPoolTex = null;
+  let cachedPetalTex = null;
+
+  function getLampPoolTexture() {
+    if (cachedLampPoolTex) return cachedLampPoolTex;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0.0, 'rgba(255, 232, 145, 0.92)');
+    grad.addColorStop(0.35, 'rgba(255, 214, 102, 0.48)');
+    grad.addColorStop(0.7, 'rgba(255, 196, 86, 0.14)');
+    grad.addColorStop(1.0, 'rgba(255, 196, 86, 0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    cachedLampPoolTex = new THREE.CanvasTexture(c);
+    cachedLampPoolTex.colorSpace = THREE.SRGBColorSpace;
+    return cachedLampPoolTex;
+  }
+
+  function getPetalSpriteTexture() {
+    if (cachedPetalTex) return cachedPetalTex;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 4, 32, 32, 26);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.65, 'rgba(255, 224, 236, 0.85)');
+    grad.addColorStop(1.0, 'rgba(255, 200, 220, 0.0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(32, 32, 22, 14, 0.4, 0, Math.PI * 2);
+    g.fill();
+    cachedPetalTex = new THREE.CanvasTexture(c);
+    cachedPetalTex.colorSpace = THREE.SRGBColorSpace;
+    return cachedPetalTex;
+  }
+
+  function getVendingTexture() {
+    if (cachedVendTex) return cachedVendTex;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 160;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f8fafc';
+    g.fillRect(0, 0, 128, 160);
+    // 3 shelves of colorful Japanese drinks (tea, coffee, soda, cola, water!)
+    const rowCols = [
+      ['#22c55e', '#22c55e', '#38bdf8', '#38bdf8', '#f59e0b', '#ef4444'],
+      ['#ef4444', '#f59e0b', '#fbbf24', '#38bdf8', '#0284c7', '#22c55e'],
+      ['#78350f', '#92400e', '#ec4899', '#a855f7', '#38bdf8', '#ef4444']
+    ];
+    for (let r = 0; r < 3; r++) {
+      const y = 12 + r * 48;
+      g.fillStyle = '#e2e8f0';
+      g.fillRect(6, y + 32, 116, 10);
+      for (let col = 0; col < 6; col++) {
+        g.fillStyle = rowCols[r][col];
+        g.fillRect(10 + col * 18, y + 4, 13, 27);
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.fillRect(12 + col * 18, y + 7, 4, 18);
+        // Price button (blue=cold, red=hot)
+        g.fillStyle = (r === 2 && col < 2) ? '#ef4444' : '#0284c7';
+        g.fillRect(11 + col * 18, y + 35, 11, 5);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    cachedVendTex = tex;
+    return tex;
+  }
 
   // Shared geometries for ultra-fast mobile rendering
   const GEO = {
@@ -113,7 +188,19 @@
     lampGlowMats.push(glowMat);
     const globe = new THREE.Mesh(GEO.lampGlobe, glowMat);
     globe.position.y = 4.45;
-    g.add(pole, globe);
+    // Soft radial-alpha glowing light pool on night pavement (feathers smoothly to 0 alpha at perimeter!)
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: getLampPoolTexture(),
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    lampPoolMats.push(poolMat);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.07;
+    g.add(pole, globe, pool);
     return g;
   }
 
@@ -125,7 +212,7 @@
     const body = new THREE.Mesh(GEO.vendBody, Toon.toonMat(colorHex || 0xff6b6b));
     Toon.addOutline(body, 1.05, 0x3b2f2f);
     body.position.y = 1.05;
-    const glass = new THREE.Mesh(GEO.vendGlass, new THREE.MeshBasicMaterial({ color: 0xfff8e7 }));
+    const glass = new THREE.Mesh(GEO.vendGlass, new THREE.MeshBasicMaterial({ map: getVendingTexture() }));
     glass.position.set(0, 1.32, 0.405);
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.28, 0.05), MAT.iron);
     slot.position.set(0, 0.42, 0.405);
@@ -222,9 +309,15 @@
     clouds = [];
     vehicles = [];
     lampGlowMats = [];
+    lampPoolMats = [];
 
     const mapApi = window.ShibuyaMap;
     const occupied = (npcs || []).map((n) => [n.x, n.z]);
+    // Reserve all 15 shopfront plazas so no street lamp / tree / vending machine blocks a shop sign or door!
+    const dbShops = (window.KotobaStudy && window.KotobaStudy.db && window.KotobaStudy.db.shops) || [];
+    for (const s of dbShops) {
+      occupied.push([s.wx, s.wz], [s.doorX, s.doorZ], [s.doorX + Math.sin(s.yaw) * 3.0, s.doorZ + Math.cos(s.yaw) * 3.0]);
+    }
     // Keep Scramble Crossing center (0, 0) open for pedestrians!
     occupied.push([0, 0], [0, 6], [18, 46], [38, 56], [0, -34]);
 
@@ -300,6 +393,17 @@
       propCount++;
     }
 
+    // 3.5) Dedicated Warm Shibuya Streetlamps encircling Scramble Crossing Plaza (glows cinematically at Night!)
+    const scrambleLamps = [
+      [-14.5, -13.5], [14.5, -13.5], [-16.5, 13.5], [16.5, 13.5], [-19.0, 0.5], [19.5, 0.5]
+    ];
+    for (const [lx, lz] of scrambleLamps) {
+      if (mapApi && mapApi.isPointClear(lx, lz, 1.2)) {
+        propGroup.add(makeStreetLamp(lx, lz));
+        occupied.push([lx, lz]);
+      }
+    }
+
     // 4) Fluffy 3D Drifting Clouds across the spring sky!
     for (let i = 0; i < 14; i++) {
       const cx = (i * 53 % 320) - 160;
@@ -320,7 +424,14 @@
       pPos[i * 3 + 2] = (Math.random() - 0.5) * 260;
     }
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0xffb7c5, size: 0.42, transparent: true, opacity: 0.85 });
+    const pMat = new THREE.PointsMaterial({
+      color: 0xffb7c5,
+      map: getPetalSpriteTexture(),
+      size: 0.34,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false
+    });
     petalsPoints = new THREE.Points(pGeo, pMat);
     propGroup.add(petalsPoints);
 
@@ -413,6 +524,20 @@
   function setTimeOfDay(mode) {
     const lampHex = mode === 'night' ? 0xffe066 : mode === 'sunset' ? 0xffcb77 : 0xfffdf2;
     for (const m of lampGlowMats) m.color.setHex(lampHex);
+    const poolOp = mode === 'night' ? 0.78 : mode === 'sunset' ? 0.30 : 0.0;
+    for (const pm of lampPoolMats) pm.opacity = poolOp;
+    if (MAT.cloud) {
+      if (mode === 'night') {
+        MAT.cloud.color.setHex(0x2d3263);
+        MAT.cloud.opacity = 0.58;
+      } else if (mode === 'sunset') {
+        MAT.cloud.color.setHex(0xffd6b0);
+        MAT.cloud.opacity = 0.85;
+      } else {
+        MAT.cloud.color.setHex(0xffffff);
+        MAT.cloud.opacity = 0.92;
+      }
+    }
     if (petalsPoints) {
       petalsPoints.material.color.setHex(mode === 'night' ? 0x90e0ef : 0xffb7c5);
     }

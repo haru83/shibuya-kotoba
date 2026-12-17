@@ -169,16 +169,22 @@
       grad.addColorStop(1.0, '#0b0f22');
       g.fillStyle = grad;
       g.fillRect(0, 0, 512, 512);
-      g.fillStyle = 'rgba(255,255,255,0.9)';
-      for (let i = 0; i < 70; i++) {
+      g.fillStyle = 'rgba(255,255,255,0.88)';
+      for (let i = 0; i < 90; i++) {
         g.beginPath();
-        g.arc((i * 83) % 512, (i * 47) % 210, i % 3 === 0 ? 1.8 : 1.0, 0, Math.PI * 2);
+        g.arc((i * 83) % 512, 24 + (i * 47) % 190, i % 3 === 0 ? 1.6 : 0.95, 0, Math.PI * 2);
         g.fill();
       }
+      // Clean crescent moon placed mid-sky (away from sphere pole distortion)
+      const moonGlow = g.createRadialGradient(360, 165, 8, 360, 165, 48);
+      moonGlow.addColorStop(0, 'rgba(255,245,204,0.45)');
+      moonGlow.addColorStop(1, 'rgba(255,245,204,0)');
+      g.fillStyle = moonGlow;
+      g.beginPath(); g.arc(360, 165, 48, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#fff5cc';
-      g.beginPath(); g.arc(380, 120, 24, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#161a47';
-      g.beginPath(); g.arc(390, 114, 20, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(360, 165, 16, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#181d4d';
+      g.beginPath(); g.arc(367, 161, 13, 0, Math.PI * 2); g.fill();
     } else if (mode === 'sunset') {
       grad.addColorStop(0.0, '#4a6fa5');
       grad.addColorStop(0.28, '#9b72aa');

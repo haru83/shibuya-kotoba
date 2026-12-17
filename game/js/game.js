@@ -143,15 +143,15 @@
     } else {
       scene.background.setHex(0x0b0f24);
       scene.fog.color.setHex(0x161738);
-      hemiLight.color.setHex(0xb8e1ff);
-      hemiLight.groundColor.setHex(0x321d54);
-      hemiLight.intensity = 1.0;
-      dirLight.color.setHex(0xd8e8ff);
-      dirLight.intensity = 1.15;
+      hemiLight.color.setHex(0x5b72bd);
+      hemiLight.groundColor.setHex(0x1b1535);
+      hemiLight.intensity = 0.56;
+      dirLight.color.setHex(0x9fb8ff);
+      dirLight.intensity = 0.52;
       rimLight.color.setHex(0xff4da6);
-      rimLight.intensity = 0.85;
-      cyanNeonLight.intensity = 2.4;
-      pinkNeonLight.intensity = 2.4;
+      rimLight.intensity = 0.72;
+      cyanNeonLight.intensity = 2.6;
+      pinkNeonLight.intensity = 2.6;
     }
     document.body.classList.toggle('theme-night', currentTimeMode === 'night');
     document.body.classList.toggle('theme-sunset', currentTimeMode === 'sunset');
@@ -1934,6 +1934,9 @@
     const timeScale = state.boss.parryActive ? 0.14 : (state.focusActive ? 0.35 : 1.0);
     const dt = rawDt * timeScale;
     state.time += dt;
+    if (window.ShibuyaAssets && window.ShibuyaAssets.update) {
+      window.ShibuyaAssets.update(dt, state.time);
+    }
 
     if (state.comboTimer > 0) {
       state.comboTimer -= rawDt;
@@ -2372,7 +2375,16 @@
     }
   }
 
+  let qaCameraOverride = null;
+
   function updateThirdPersonCamera(rawDt) {
+    if (qaCameraOverride) {
+      camera.fov = qaCameraOverride.fov || 50;
+      camera.updateProjectionMatrix();
+      camera.position.set(qaCameraOverride.pos[0], qaCameraOverride.pos[1], qaCameraOverride.pos[2]);
+      camera.lookAt(qaCameraOverride.lookAt[0], qaCameraOverride.lookAt[1], qaCameraOverride.lookAt[2]);
+      return;
+    }
     camera.fov += (state.cam.targetFov - camera.fov) * Math.min(1, rawDt * 8);
     camera.updateProjectionMatrix();
 
@@ -2563,6 +2575,10 @@
     triggerBossParry, resolveParry,
     openDialogue: (idx) => openDialogue(Data.interactables[idx || 1]),
     openPhone, returnToWorld, performSlash, performDash,
+    setTimeOfDay,
+    setQaCamera: (pos, lookAt, fov) => {
+      qaCameraOverride = pos && lookAt ? { pos, lookAt, fov: fov || 50 } : null;
+    },
     setJoy: (x, y) => { state.joy.x = x; state.joy.y = y; updateJoyVisual(x, y); },
     orbit: (dx, dy) => applyCameraDelta(dx, dy)
   };
