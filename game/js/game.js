@@ -382,6 +382,7 @@
       slashTimer: 0, slashCombo: 0, walkPhase: 0
     },
     cam: { yaw: 0.22, pitch: 0.64, dist: 21.0, targetFov: 54 },
+    interiorCam: { yaw: 0, pitch: 0.56, dist: 14.5 },
     joy: { x: 0, y: 0, active: false, touchId: null },
     camDrag: { active: false, touchId: null, lastX: 0, lastY: 0 },
     keys: {},
@@ -1366,9 +1367,18 @@
       shibaPet.root.position.set(petPos.x, 0, petPos.z);
       shibaPet.root.rotation.y = petPos.yaw;
 
-      // Snap camera cleanly to cozy open-front interior view
-      camera.position.set(state.player.x * 0.42, 10.6, 13.0);
-      camera.lookAt(state.player.x * 0.25, 1.2, -1.1);
+      // Reset & snap free-orbit interior camera cleanly around player!
+      state.interiorCam = { yaw: 0, pitch: 0.56, dist: 14.5 };
+      const ic = state.interiorCam;
+      const tX = state.player.x * 0.65;
+      const tZ = state.player.z * 0.65 - 0.6;
+      camera.position.set(
+        tX + Math.sin(ic.yaw) * Math.cos(ic.pitch) * ic.dist,
+        1.35 + Math.sin(ic.pitch) * ic.dist,
+        tZ + Math.cos(ic.yaw) * Math.cos(ic.pitch) * ic.dist
+      );
+      camera.lookAt(tX, 1.35, tZ);
+      if (window.ShibuyaInteriors.updateWallCutaway) window.ShibuyaInteriors.updateWallCutaway(camera.position);
 
       hudLayer.classList.remove('hidden');
       minimapWrap.classList.add('hidden');
@@ -1378,9 +1388,11 @@
       purgeCrosshair.classList.add('hidden');
       btnContext.classList.add('hidden');
       if (gpsBanner) gpsBanner.classList.add('hidden');
-      btnExitMode.textContent = '🚪 거리로 나가기';
+      btnExitMode.textContent = '🚪';
+      btnExitMode.title = '시부야 거리로 나가기';
+      btnExitMode.setAttribute('aria-label', '시부야 거리로 나가기');
       btnExitMode.classList.remove('hidden');
-      hudQuestText.textContent = `${shop.icon} ${shop.nameKo} 실내 · 사장님/손님에게 말을 걸어보세요!`;
+      hudQuestText.textContent = `${shop.icon} ${shop.nameKo} 실내 · 드래그로 360° 시점 회전`;
       updateHudBars();
       showToast(`🔔 딸랑~ ${shop.icon} ${shop.nameKo}에 입장했습니다!`);
 
@@ -1435,7 +1447,7 @@
 
       minimapWrap.classList.remove('hidden');
       btnExitMode.classList.add('hidden');
-      btnExitMode.textContent = '시부야 복귀';
+      btnExitMode.textContent = '🚪';
       updateNpcProgressHud();
       updateHudBars();
     });
@@ -1445,7 +1457,7 @@
     if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
     interiorGroup.visible = false;
     state.activeShop = null;
-    btnExitMode.textContent = '시부야 복귀';
+    btnExitMode.textContent = '🚪';
     state.mode = 'world';
     worldGroup.visible = true;
     purgeGroup.visible = false;
@@ -1619,6 +1631,9 @@
     if (state.mode === 'purge') {
       state.purge.yaw = Math.max(-0.62, Math.min(0.62, state.purge.yaw - dx * 0.0045));
       state.purge.pitch = Math.max(-0.28, Math.min(0.48, state.purge.pitch - dy * 0.004));
+    } else if (state.mode === 'interior') {
+      state.interiorCam.yaw -= dx * 0.0065;
+      state.interiorCam.pitch = Math.max(0.28, Math.min(1.28, state.interiorCam.pitch + dy * 0.0045));
     } else if (state.mode === 'world' || state.mode === 'boss') {
       state.cam.yaw -= dx * 0.006;
       state.cam.pitch = Math.max(0.42, Math.min(1.22, state.cam.pitch + dy * 0.0045));
@@ -1626,8 +1641,11 @@
   }
 
   renderer.domElement.addEventListener('wheel', (e) => {
-    if (state.mode !== 'world') return;
-    state.cam.dist = Math.max(14, Math.min(38, state.cam.dist + e.deltaY * 0.015));
+    if (state.mode === 'world') {
+      state.cam.dist = Math.max(14, Math.min(38, state.cam.dist + e.deltaY * 0.015));
+    } else if (state.mode === 'interior') {
+      state.interiorCam.dist = Math.max(7.5, Math.min(22, state.interiorCam.dist + e.deltaY * 0.012));
+    }
   }, { passive: true });
 
   window.addEventListener('keydown', (e) => {
@@ -1823,15 +1841,6 @@
     e.currentTarget.classList.toggle('active', on);
     if (Study) { Study.profile.furiganaOn = on; Study.saveProfile(); }
   });
-  const btnPitch = document.getElementById('btn-pitch');
-  if (btnPitch) {
-    btnPitch.addEventListener('click', (e) => {
-      const on = document.body.classList.toggle('pitch-on');
-      e.currentTarget.classList.toggle('active', on);
-      if (Study) { Study.profile.pitchAccentOn = on; Study.saveProfile(); }
-      showToast(on ? '피치 액센트(억양선) ON' : '피치 액센트 OFF');
-    });
-  }
   document.getElementById('btn-audio').addEventListener('click', (e) => {
     const on = Sound.toggle();
     e.currentTarget.classList.toggle('active', on);
@@ -1961,9 +1970,21 @@
     } else if (state.mode === 'interior') {
       updatePlayerMovement(dt);
       updateInteriorMode(dt);
-      const desiredCam = new THREE.Vector3(state.player.x * 0.42, 10.6, 13.0);
-      camera.position.lerp(desiredCam, Math.min(1, rawDt * 7));
-      camera.lookAt(state.player.x * 0.25, 1.2, -1.1);
+      const ic = state.interiorCam;
+      const targetX = state.player.x * 0.65;
+      const targetZ = state.player.z * 0.65 - 0.6;
+      const hDir = Math.cos(ic.pitch);
+      const vDir = Math.sin(ic.pitch);
+      const desiredCam = new THREE.Vector3(
+        targetX + Math.sin(ic.yaw) * hDir * ic.dist,
+        Math.max(2.6, 1.35 + vDir * ic.dist),
+        targetZ + Math.cos(ic.yaw) * hDir * ic.dist
+      );
+      camera.position.lerp(desiredCam, Math.min(1, rawDt * 8.5));
+      camera.lookAt(targetX, 1.35, targetZ);
+      if (window.ShibuyaInteriors && window.ShibuyaInteriors.updateWallCutaway) {
+        window.ShibuyaInteriors.updateWallCutaway(camera.position);
+      }
     } else if (state.mode === 'dialogue') {
       const it = state.activeDlg;
       if (it && it.kind === 'osm_npc') {
@@ -2009,15 +2030,10 @@
     else state.cam.targetFov = 54;
 
     if (mag > 0.08 || state.player.dashTimer > 0) {
-      let moveX, moveZ;
-      if (state.mode === 'interior') {
-        moveX = ix;
-        moveZ = iy;
-      } else {
-        const sinY = Math.sin(state.cam.yaw), cosY = Math.cos(state.cam.yaw);
-        moveX = ix * cosY + iy * sinY;
-        moveZ = -ix * sinY + iy * cosY;
-      }
+      const activeCamYaw = state.mode === 'interior' ? state.interiorCam.yaw : state.cam.yaw;
+      const sinY = Math.sin(activeCamYaw), cosY = Math.cos(activeCamYaw);
+      let moveX = ix * cosY + iy * sinY;
+      let moveZ = -ix * sinY + iy * cosY;
       if (mag <= 0.08) {
         moveX = Math.sin(state.player.yaw); moveZ = Math.cos(state.player.yaw);
       } else {

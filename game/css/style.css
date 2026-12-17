@@ -399,7 +399,20 @@ ruby rt {
 }
 .util-btn.active { border-color: var(--cyan); color: var(--cyan); }
 .util-btn.phone-btn { background: linear-gradient(135deg, #1b2852, #2b1d52); border-color: var(--pink); }
-.util-btn.exit-btn { background: var(--pink); color: #fff; font-size: 11px; }
+.util-btn.exit-btn {
+  background: var(--pink);
+  color: #fff;
+  font-size: 16px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+body:not(.theme-night) .util-btn.exit-btn {
+  background: #ffe5ec;
+  border-color: #d6336c;
+  color: #d6336c;
+}
 
 .quest-pill {
   display: flex;

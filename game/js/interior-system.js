@@ -6,6 +6,7 @@
   let indoorNpcs = [];
   let indoorLabelLayer = null;
   let exitMatPos = { x: 0, z: 5.5 };
+  let wallGroups = null;
 
   function makeFloorTexture(theme) {
     const c = document.createElement('canvas');
@@ -386,9 +387,13 @@
     floor.rotation.x = -Math.PI / 2;
     interiorGroup.add(floor);
 
-    // 2) Cutaway Cozy Walls (Back, Left, Right — front stays open for crystal-clear bird's-eye camera!)
+    // 2) Smart Cutaway Cozy Walls (auto-hide whichever wall is between camera and room!)
     const wallMat = Toon.toonMat(0xfff8eb);
     const trimMat = Toon.toonMat(new THREE.Color(shop.accentHex || '#ff8fab').getHex());
+
+    const backWallGroup = new THREE.Group();
+    const leftWallGroup = new THREE.Group();
+    const rightWallGroup = new THREE.Group();
 
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, H, 0.4), wallMat);
     backWall.position.set(0, H / 2, -D / 2);
@@ -413,13 +418,18 @@
     for (const wx of [-5.8, 5.8]) {
       const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.8), winMat);
       win.position.set(wx, 3.3, -D / 2 + 0.23);
-      interiorGroup.add(win);
+      backWallGroup.add(win);
     }
+
+    backWallGroup.add(backWall, topTrimB, banner);
+    leftWallGroup.add(leftWall, topTrimL);
+    rightWallGroup.add(rightWall, topTrimR);
+    wallGroups = { back: backWallGroup, left: leftWallGroup, right: rightWallGroup };
 
     // Warm indoor lights
     const roomLight = new THREE.PointLight(0xfff3d6, 1.3, 28);
     roomLight.position.set(0, 4.8, 0);
-    interiorGroup.add(backWall, leftWall, rightWall, topTrimB, topTrimL, topTrimR, banner, roomLight);
+    interiorGroup.add(backWallGroup, leftWallGroup, rightWallGroup, roomLight);
 
     // 3) Theme-specific handcrafted 3D furniture!
     populateThemeFurniture(interiorGroup, shop);
@@ -566,6 +576,13 @@
     indoorLabelLayer.style.display = 'block';
   }
 
+  function updateWallCutaway(camPos) {
+    if (!wallGroups || !camPos) return;
+    wallGroups.left.visible = camPos.x > -7.8;
+    wallGroups.right.visible = camPos.x < 7.8;
+    wallGroups.back.visible = camPos.z > -5.8;
+  }
+
   function clearInterior(interiorGroup) {
     while (interiorGroup.children.length > 0) interiorGroup.remove(interiorGroup.children[0]);
     if (indoorLabelLayer && indoorLabelLayer.parentNode) {
@@ -574,6 +591,7 @@
     }
     indoorNpcs = [];
     currentShop = null;
+    wallGroups = null;
   }
 
   window.ShibuyaInteriors = {
@@ -581,6 +599,7 @@
     resolveInteriorCollision,
     refreshIndoorCompletion,
     updateInterior,
+    updateWallCutaway,
     hideLabels,
     showLabels,
     clearInterior,
