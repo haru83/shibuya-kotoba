@@ -738,7 +738,9 @@
     animeQuotes: [],
     keigo: [],
     diaries: [],
-    wardrobe: []
+    wardrobe: [],
+    osm: null,
+    npcs: []
   };
 
   async function fetchJson(url) {
@@ -757,8 +759,10 @@
       fetchJson('data/anime_quotes.json'),
       fetchJson('data/keigo.json'),
       fetchJson('data/diaries.json'),
-      fetchJson('data/wardrobe.json')
-    ]).then(([vocab, grammar, idioms, anime, keigo, diaries, wardrobe]) => {
+      fetchJson('data/wardrobe.json'),
+      fetchJson('data/shibuya_osm.json').catch(() => null),
+      fetchJson('data/shibuya_npcs.json').catch(() => [])
+    ]).then(([vocab, grammar, idioms, anime, keigo, diaries, wardrobe, osm, npcs]) => {
       db.vocabCategories = vocab.categories || [];
       db.vocab = vocab.words || [];
       db.grammarCategories = grammar.categories || [];
@@ -770,6 +774,8 @@
       db.keigo = keigo || [];
       db.diaries = diaries || [];
       db.wardrobe = wardrobe || [];
+      db.osm = osm;
+      db.npcs = npcs || [];
       db.loaded = true;
 
       // Seed starter 4 Shibuya words into FSRS deck on very first run so Review tab is immediately playable

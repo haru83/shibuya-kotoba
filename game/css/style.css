@@ -1705,3 +1705,186 @@ dialog.study-dialog::backdrop {
 .lt-comment { font-size: 12px; color: #cbd5e1; line-height: 1.5; }
 .lt-reward-pill { font-size: 11px; font-weight: 900; padding: 5px 10px; border-radius: 999px; background: rgba(71, 255, 156, 0.16); color: var(--lime); }
 .lt-actions { width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+
+
+/* =========================================================================
+   REAL OSM SHIBUYA MAP · 55 VOICED NPCs · GTA GPS RADAR STYLES
+   ========================================================================= */
+
+button.minimap-wrap {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 0;
+  width: 98px;
+  height: 98px;
+  transition: transform 0.12s, border-color 0.12s;
+}
+button.minimap-wrap:active {
+  transform: scale(0.95);
+}
+
+/* Live GPS HUD Banner */
+.gps-banner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(10, 15, 34, 0.92);
+  border: 2px solid var(--gold);
+  box-shadow: 3px 3px 0 var(--ink);
+  border-radius: 999px;
+  padding: 3px 8px 3px 10px;
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--gold);
+  max-width: 240px;
+}
+.gps-banner span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gps-clear-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 42, 122, 0.85);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 55 Voiced NPC Floating LOD Speech Bubbles */
+.npc-bubble {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  max-width: 210px;
+  background: rgba(8, 12, 26, 0.9);
+  border: 2px solid var(--gold);
+}
+.npc-bubble.anime {
+  border-color: var(--pink);
+}
+.npc-bubble.done {
+  border-color: var(--lime);
+  opacity: 0.86;
+}
+.npc-bubble .nb-name {
+  font-weight: 900;
+  color: #fff;
+  white-space: nowrap;
+}
+.npc-bubble .nb-title {
+  font-size: 9px;
+  color: var(--cyan);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 110px;
+}
+
+/* Interactive Full Shibuya OSM Map Dialog */
+dialog.map-dialog {
+  width: min(560px, 95vw);
+}
+.map-canvas-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 44dvh;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2.5px solid var(--cyan);
+  box-shadow: 4px 4px 0 var(--ink);
+  background: #080c1c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#full-shibuya-map {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: crosshair;
+  display: block;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+.map-selected-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 213, 61, 0.12);
+  border: 1.5px solid var(--gold);
+  font-size: 12px;
+}
+.map-sel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.map-npc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-npc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+.map-npc-row.done {
+  border-color: rgba(71, 255, 156, 0.45);
+  background: rgba(71, 255, 156, 0.07);
+}
+.map-npc-info {
+  min-width: 0;
+}
+.map-npc-info strong {
+  display: block;
+  font-size: 12px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-npc-info strong small {
+  color: var(--gold);
+  font-weight: 700;
+}
+.map-npc-info span {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-npc-btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}

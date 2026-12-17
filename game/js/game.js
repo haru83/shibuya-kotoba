@@ -78,9 +78,9 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0f24);
-  scene.fog = new THREE.Fog(0x161738, 44, 122);
+  scene.fog = new THREE.Fog(0x161738, 85, 250);
 
-  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 260);
+  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 420);
   scene.add(camera);
 
   // High-Contrast Anime Cel-Shading Lighting Rig
@@ -335,22 +335,74 @@
     }
   };
 
+  const gpsBanner = document.getElementById('gps-banner');
+  const gpsBannerText = document.getElementById('gps-banner-text');
+  const btnGpsClear = document.getElementById('btn-gps-clear');
+
+  let useOsmWorld = false;
+  let specialWorldSpots = [];
+
   function spawnWorldEnemies() {
     state.enemies.forEach((e) => worldGroup.remove(e.model.group));
     state.enemies = [];
     Data.initialEnemies.forEach((cfg) => {
       const weakEl = Data.elements.find((el) => el.id === cfg.weak) || Data.elements[0];
       const model = Toon.buildMojibake3D(weakEl);
-      model.group.position.set(cfg.x, 0, cfg.z);
+      const safe = resolveWorldCollision(cfg.x, cfg.z);
+      model.group.position.set(safe.x, 0, safe.z);
       worldGroup.add(model.group);
       state.enemies.push({
         id: cfg.id, name: cfg.name, weak: cfg.weak, weakEl,
-        x: cfg.x, z: cfg.z, hp: cfg.hp, maxHp: cfg.hp,
+        x: safe.x, z: safe.z, hp: cfg.hp, maxHp: cfg.hp,
         hitFlash: 0, atkCd: 1.8 + Math.random() * 1.4, model
       });
     });
   }
-  spawnWorldEnemies();
+  // Peaceful Shibuya streets by default (GTA-style exploration + opt-in combat!)
+
+  function initOsmShibuyaWorld() {
+    if (!Study || !Study.db || !Study.db.osm || !window.ShibuyaMap || !window.ShibuyaNpcs) return;
+    if (useOsmWorld) return;
+    const spots = window.ShibuyaMap.buildWorldFromOsm(worldGroup, Study.db.osm);
+    useOsmWorld = true;
+
+    // Position the 3 special gates cleanly on the real OSM Shibuya map
+    const signPos = window.ShibuyaMap.resolveCollision(10, -10, 2.0);
+    specialWorldSpots = [
+      { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '⚠ 글리치 간판 (무한 퀴즈)', color: '#00f0ff' },
+      { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '⛔ 渋谷駅 [閉] 1P 파괴', color: '#ff2a7a' },
+      { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: '🔥 METRO OVERLORD (보스전)', color: '#ff2a7a' }
+    ];
+
+    // Rebuild markers strictly for the 3 special gates (55 NPCs have their own LOD markers)
+    Object.values(markerEls).forEach((el) => el.remove());
+    Object.keys(markerEls).forEach((k) => delete markerEls[k]);
+    specialWorldSpots.forEach((it) => {
+      const el = document.createElement('div');
+      el.className = 'world-marker ' + (it.kind === 'seal' || it.kind === 'boss_gate' ? 'seal' : '');
+      el.textContent = it.marker;
+      el.style.display = 'none';
+      fxLayer.appendChild(el);
+      markerEls[it.id] = el;
+    });
+
+    // Spawn all 55 individual voiced 3D NPCs on real Shibuya sidewalks!
+    window.ShibuyaNpcs.spawnNpcs(worldGroup, fxLayer, Study.db.npcs || [], Study);
+    updateNpcProgressHud();
+
+    // Ensure player starts clear at Scramble Crossing
+    const startPos = window.ShibuyaMap.resolveCollision(0, 6, 1.5);
+    state.player.x = startPos.x;
+    state.player.z = startPos.z;
+  }
+
+  function updateNpcProgressHud() {
+    if (!window.ShibuyaNpcs || !Study) return;
+    const stats = window.ShibuyaNpcs.refreshCompletionStates(Study);
+    if (state.mode === 'world' && stats.total > 0) {
+      hudQuestText.textContent = `🗣️ 시부야 대화 ${stats.done} / ${stats.total} · 미니맵 탭으로 GPS`;
+    }
+  }
 
   const markerEls = {};
   Data.interactables.forEach((it) => {
@@ -499,6 +551,9 @@
   }
 
   function resolveWorldCollision(nx, nz) {
+    if (useOsmWorld && window.ShibuyaMap) {
+      return window.ShibuyaMap.resolveCollision(nx, nz, 1.15);
+    }
     const bound = 42;
     let x = Math.max(-bound, Math.min(bound, nx));
     let z = Math.max(-bound, Math.min(bound, nz));
@@ -919,6 +974,7 @@
     hero.root.visible = false;
     purgeGroup.visible = true;
     gauntlet.group.visible = true;
+    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
     buildPurgeArena();
 
     hudLayer.classList.remove('hidden');
@@ -1076,6 +1132,7 @@
     gauntlet.group.visible = false;
     bossGroup.visible = true;
     hero.root.visible = true;
+    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
 
     buildBossArena();
     state.player.x = -1.2;
@@ -1190,10 +1247,16 @@
     btnExitMode.classList.add('hidden');
     attackJp.textContent = '斬';
     attackSub.textContent = 'SLASH';
-    hudQuestText.textContent = '시부야 간판 · 라멘집 · 1P 파괴 · 보스전';
-
-    state.player.x = 0;
-    state.player.z = 12;
+    if (useOsmWorld) {
+      const startPos = window.ShibuyaMap.resolveCollision(0, 6, 1.5);
+      state.player.x = startPos.x;
+      state.player.z = startPos.z;
+      updateNpcProgressHud();
+    } else {
+      hudQuestText.textContent = '시부야 간판 · 라멘집 · 1P 파괴 · 보스전';
+      state.player.x = 0;
+      state.player.z = 12;
+    }
     state.cam.yaw = 0;
     state.cam.pitch = 0.28;
     renderKotobaDock();
@@ -1362,8 +1425,49 @@
     Sound.ui();
   }
 
+  function interactWithNpc(npc) {
+    if (!npc || !Study || !Study.db.loaded || !window.KotobaUI) return;
+    Sound.ui();
+    state.prevMode = state.mode;
+    state.mode = 'dialogue';
+    state.activeDlg = { ...npc, kind: 'osm_npc' };
+    hudLayer.classList.add('hidden');
+    Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+
+    // Face player toward NPC
+    state.player.yaw = Math.atan2(npc.x - state.player.x, npc.z - state.player.z);
+
+    const onDone = () => {
+      state.hp = state.maxHp;
+      state.mode = 'world';
+      hudLayer.classList.remove('hidden');
+      updateNpcProgressHud();
+      updateHudBars();
+    };
+
+    if (npc.type === 'keigo') {
+      const lesson = Study.db.keigo.find((l) => l.id === npc.refId);
+      if (lesson) {
+        window.KotobaUI.openKeigoModal(lesson, onDone);
+        return;
+      }
+    } else if (npc.type === 'anime') {
+      const quote = Study.db.animeQuotes.find((q) => q.id === npc.refId);
+      if (quote) {
+        window.KotobaUI.openAnimeModal(quote, onDone);
+        return;
+      }
+    }
+    onDone();
+  }
+
   function triggerInteract(it) {
     if (!it) return;
+    if (it.refId && (it.type === 'keigo' || it.type === 'anime')) {
+      interactWithNpc(it);
+      return;
+    }
     Sound.ui();
     if (it.action === 'purge') enterPurgeMode();
     else if (it.action === 'boss') enterBossMode();
@@ -1446,11 +1550,41 @@
     if (window.KotobaUI && window.KotobaUI.renderPhoneTab) window.KotobaUI.renderPhoneTab(t.dataset.tab);
     else renderPhoneTab(t.dataset.tab);
   }));
-  window.addEventListener('kotoba:profile-updated', () => updateHudBars());
-  window.addEventListener('kotoba:study-ready', () => updateHudBars());
+  window.addEventListener('kotoba:profile-updated', () => {
+    updateHudBars();
+    updateNpcProgressHud();
+  });
+  window.addEventListener('kotoba:study-ready', () => {
+    initOsmShibuyaWorld();
+    updateHudBars();
+  });
+  if (Study && Study.db && Study.db.loaded) {
+    initOsmShibuyaWorld();
+  }
+  if (minimapWrap) {
+    minimapWrap.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (window.KotobaUI && window.KotobaUI.openFullMapModal) {
+        Sound.ui();
+        window.KotobaUI.openFullMapModal();
+      }
+    });
+  }
+  if (btnGpsClear) {
+    btnGpsClear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
+      if (gpsBanner) gpsBanner.classList.add('hidden');
+      Sound.ui();
+    });
+  }
 
   function drawMinimap() {
     if (state.mode !== 'world') return;
+    if (useOsmWorld && window.ShibuyaNpcs) {
+      window.ShibuyaNpcs.drawRadar(minimapCtx, minimapCanvas.width, minimapCanvas.height, state.player, state.cam.yaw, specialWorldSpots);
+      return;
+    }
     const w = minimapCanvas.width, h = minimapCanvas.height, c = minimapCtx;
     c.fillStyle = '#090e20';
     c.fillRect(0, 0, w, h);
@@ -1525,7 +1659,15 @@
       drawMinimap();
     } else if (state.mode === 'dialogue') {
       const it = state.activeDlg;
-      if (it && it.kind === 'npc') {
+      if (it && it.kind === 'osm_npc') {
+        const dx = state.player.x - it.x;
+        const dz = state.player.z - it.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const camX = it.x + (dx / len) * 3.4 - (dz / len) * 1.1;
+        const camZ = it.z + (dz / len) * 3.4 + (dx / len) * 1.1;
+        camera.position.lerp(new THREE.Vector3(camX, 2.05, camZ), 0.18);
+        camera.lookAt(it.x, 1.55, it.z);
+      } else if (it && it.kind === 'npc') {
         // True Cinematic Close-up OTS Framing on Ramen Taisho & Counter Bowls
         camera.position.lerp(new THREE.Vector3(-13.0, 2.15, 14.0), 0.2);
         camera.lookAt(-15.5, 1.95, 16.5);
@@ -1551,8 +1693,8 @@
     if (state.player.dashCd > 0) state.player.dashCd -= dt;
     if (state.player.invuln > 0) state.player.invuln -= dt;
 
-    let speed = 9.4;
-    if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = 23.0; }
+    let speed = useOsmWorld ? 13.8 : 9.4;
+    if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = useOsmWorld ? 29.0 : 23.0; }
     else state.cam.targetFov = 64;
 
     if (mag > 0.08 || state.player.dashTimer > 0) {
@@ -1651,22 +1793,49 @@
     }
 
     let nearest = null, bestD = 7.2;
-    Data.interactables.forEach((it) => {
+    const spotsList = useOsmWorld ? specialWorldSpots : Data.interactables;
+    spotsList.forEach((it) => {
       const d = Math.hypot(it.x - state.player.x, it.z - state.player.z);
       if (d < bestD) { bestD = d; nearest = it; }
       const el = markerEls[it.id];
-      if (d < 24) {
+      if (!el) return;
+      if (d < 30) {
         const p = projectToScreen(new THREE.Vector3(it.x, 3.6, it.z));
         if (p.visible) { el.style.display = 'block'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
         else el.style.display = 'none';
       } else el.style.display = 'none';
     });
 
+    if (useOsmWorld && window.ShibuyaNpcs) {
+      const npcRes = window.ShibuyaNpcs.update(dt, state.time, state.player, projectToScreen, false);
+      if (npcRes.nearest) {
+        const nd = Math.hypot(npcRes.nearest.x - state.player.x, npcRes.nearest.z - state.player.z);
+        if (nd < bestD) {
+          bestD = nd;
+          nearest = npcRes.nearest;
+        }
+      }
+      const wp = window.ShibuyaNpcs.getWaypoint();
+      if (gpsBanner) {
+        if (wp && npcRes.waypointDist !== null) {
+          gpsBanner.classList.remove('hidden');
+          if (gpsBannerText) gpsBannerText.textContent = `🧭 ${npcRes.waypointDist}m → ${wp.icon || '📍'} ${wp.name} (${wp.zone})`;
+        } else {
+          gpsBanner.classList.add('hidden');
+        }
+      }
+    }
+
     state.nearestInteract = nearest;
     if (nearest) {
       btnContext.classList.remove('hidden');
-      ctxJp.textContent = nearest.jpLabel;
-      ctxSub.textContent = nearest.subLabel;
+      if (nearest.refId) {
+        ctxJp.textContent = nearest.completed ? '再会話' : '会話';
+        ctxSub.textContent = `${nearest.name} · ${nearest.title.slice(0, 10)}`;
+      } else {
+        ctxJp.textContent = nearest.jpLabel;
+        ctxSub.textContent = nearest.subLabel;
+      }
     } else btnContext.classList.add('hidden');
   }
 
@@ -1842,13 +2011,39 @@
       state.mode = state.prevMode === 'phone' ? 'world' : state.prevMode;
     },
     travelToInteractable: (id) => {
-      const it = Data.interactables.find((x) => x.id === id);
+      const spots = useOsmWorld ? specialWorldSpots : Data.interactables;
+      const it = spots.find((x) => x.id === id);
       if (!it) return;
       returnToWorld();
-      state.player.x = it.x * 0.78;
-      state.player.z = it.z * 0.78;
+      const safe = resolveWorldCollision(it.x - 2.5, it.z + 2.5);
+      state.player.x = safe.x;
+      state.player.z = safe.z;
       openDialogue(it);
     },
+    teleportToNpc: (npc, startTalk) => {
+      if (!npc) return;
+      if (state.mode !== 'world') returnToWorld();
+      const safe = resolveWorldCollision(npc.x, npc.z + 3.2);
+      state.player.x = safe.x;
+      state.player.z = safe.z;
+      state.player.yaw = Math.atan2(npc.x - safe.x, npc.z - safe.z);
+      state.cam.yaw = state.player.yaw + Math.PI;
+      if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
+      if (startTalk) interactWithNpc(npc);
+      else showToast(`⚡ ${npc.zone} · ${npc.name} 앞으로 이동!`);
+    },
+    setGpsTarget: (npc) => {
+      if (!npc || !window.ShibuyaNpcs) return;
+      if (state.mode !== 'world') returnToWorld();
+      window.ShibuyaNpcs.setWaypoint(npc);
+      showToast(`🧭 GPS 설정: ${npc.zone} · ${npc.name}`);
+    },
+    startCombatArena: () => {
+      if (state.mode !== 'world') returnToWorld();
+      spawnWorldEnemies();
+      showToast('⚔️ 스크램블 교차로에 모지바케 4체 출현! 카타나로 정화하세요!');
+    },
+    interactWithNpc,
     showToast,
     handleStudyReward,
     updateHudBars,

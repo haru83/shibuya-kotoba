@@ -15,6 +15,8 @@
   <script defer src="js/audio.js"></script>
   <script defer src="js/study-engine.js"></script>
   <script defer src="js/toon.js"></script>
+  <script defer src="js/shibuya-map.js"></script>
+  <script defer src="js/npc-system.js"></script>
   <script defer src="js/game.js"></script>
   <script defer src="js/study-ui.js"></script>
 </head>
@@ -46,10 +48,10 @@
         <h1 class="title-logo">KOTOBA<span class="accent">:</span>SHIBUYA</h1>
         <p class="title-sub">言霊アクション × 渋谷オープンワールド 日本語学習</p>
         <div class="title-features">
-          <span>FSRS 복습 엔진</span>
-          <span>성우 경어 300</span>
-          <span>애니 명대사 32</span>
-          <span>단어 812 · 문법 100</span>
+          <span>실제 OSM 시부야 3D</span>
+          <span>개별 성우 NPC 55명</span>
+          <span>GTA식 GPS 길안내</span>
+          <span>FSRS 복습 · 첨삭</span>
           <span>시바견 코스튬 20</span>
         </div>
         <div class="title-actions">
@@ -136,7 +138,11 @@
           </div>
           <div class="quest-pill" id="hud-quest">
             <span class="q-dot"></span>
-            <span id="hud-quest-text">간판 해독 · 라멘/편의점/오피스 경어 · 109 애니</span>
+            <span id="hud-quest-text">🗣️ 시부야 대화 0 / 55 · 자유 탐험</span>
+          </div>
+          <div id="gps-banner" class="gps-banner hidden">
+            <span id="gps-banner-text">🧭 0m → 목적지</span>
+            <button id="btn-gps-clear" class="gps-clear-btn" type="button" aria-label="길안내 취소">✕</button>
           </div>
           <div id="combo-box" class="combo-box hidden">
             <span class="combo-num" id="combo-num">0</span>
@@ -151,10 +157,10 @@
       <!-- BOTTOM MOBILE CONTROLS -->
       <div class="hud-bottom">
         <div class="left-control-zone">
-          <div id="minimap-wrap" class="minimap-wrap">
-            <canvas id="minimap-canvas" width="116" height="116"></canvas>
-            <div class="minimap-label" id="minimap-label">SHIBUYA</div>
-          </div>
+          <button id="minimap-wrap" class="minimap-wrap" type="button" title="시부야 전체 지도 & 55명 NPC GPS 열기">
+            <canvas id="minimap-canvas" width="144" height="144"></canvas>
+            <div class="minimap-label" id="minimap-label">MAP · 55 NPC</div>
+          </button>
 
           <div id="joystick-zone" class="joystick-zone" aria-label="Move Stick">
             <div class="joy-base">
@@ -306,6 +312,17 @@
         </form>
       </div>
       <div id="encounter-body" class="dialog-body"></div>
+    </dialog>
+
+    <!-- NATIVE MODAL DIALOG: INTERACTIVE FULL SHIBUYA OSM MAP & 55-NPC GPS DIRECTORY -->
+    <dialog id="map-dialog" class="study-dialog map-dialog" closedby="any" aria-labelledby="map-dialog-title">
+      <div class="dialog-header">
+        <h1 id="map-dialog-title" class="dialog-title">🗺️ 시부야 실제 지도 · 55명 음성 NPC</h1>
+        <form method="dialog">
+          <button class="phone-close" value="cancel" aria-label="지도 닫기">✕</button>
+        </form>
+      </div>
+      <div id="map-dialog-body" class="dialog-body"></div>
     </dialog>
   </div>
 </body>

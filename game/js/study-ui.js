@@ -10,6 +10,8 @@
   const encounterDialog = document.getElementById('encounter-dialog');
   const encounterTitle = document.getElementById('encounter-title');
   const encounterBody = document.getElementById('encounter-body');
+  const mapDialog = document.getElementById('map-dialog');
+  const mapDialogBody = document.getElementById('map-dialog-body');
   const titleShibaSlot = document.getElementById('title-shiba-slot');
   const titleProfileSummary = document.getElementById('title-profile-summary');
 
@@ -80,6 +82,128 @@
       Sound.stopVoice();
       levelTestDialog.returnValue = '';
     });
+  }
+
+  if (mapDialog) {
+    mapDialog.addEventListener('close', () => {
+      mapDialog.returnValue = '';
+    });
+  }
+
+  // =========================================================================
+  // INTERACTIVE FULL SHIBUYA OSM MAP & 55-NPC GPS DIRECTORY (<dialog>)
+  // =========================================================================
+  function openFullMapModal() {
+    if (!mapDialog || !window.ShibuyaNpcs) return;
+    const npcsApi = window.ShibuyaNpcs;
+    let filter = 'all';
+    let selectedNpc = npcsApi.getWaypoint() || null;
+
+    function render() {
+      const player = window.KotobaGame ? window.KotobaGame.getState().player : { x: 0, z: 0 };
+      const allNpcs = npcsApi.getAll();
+      const stats = npcsApi.refreshCompletionStates(Study);
+      const filtered = allNpcs
+        .map((n) => ({ ...n, dist: Math.round(Math.hypot(n.x - player.x, n.z - player.z)) }))
+        .filter((n) => {
+          if (filter === 'todo') return !n.completed;
+          if (filter === 'keigo') return n.type === 'keigo';
+          if (filter === 'anime') return n.type === 'anime';
+          return true;
+        })
+        .sort((a, b) => a.dist - b.dist);
+
+      const selHtml = selectedNpc ? `
+        <div class="map-selected-card">
+          <div>
+            <strong>${selectedNpc.icon || '💬'} ${Study.escapeHtml(selectedNpc.name)} · ${Study.escapeHtml(selectedNpc.zone)}</strong>
+            <div class="card-kr">${Study.escapeHtml(selectedNpc.title)}</div>
+            <div class="card-ex">「${Study.escapeHtml(selectedNpc.greeting)}…」</div>
+          </div>
+          <div class="map-sel-actions">
+            <button type="button" id="btn-map-sel-gps" class="tool-pill-btn active">🧭 GPS 길안내</button>
+            <button type="button" id="btn-map-sel-go" class="btn-claim-quest">⚡ 이동 & 대화</button>
+          </div>
+        </div>
+      ` : `<div class="map-legend"><span>🟡 경어 NPC (24)</span><span>🩷 애니 NPC (31)</span><span>🟢 완료 (${stats.done}/${stats.total})</span><span>🔵 나</span></div>`;
+
+      const listHtml = filtered.map((n) => `
+        <div class="map-npc-row ${n.completed ? 'done' : ''}">
+          <div class="map-npc-info">
+            <strong>${n.icon || '💬'} ${n.completed ? '✓ ' : ''}${Study.escapeHtml(n.name)} <small>(${Study.escapeHtml(n.zone)} · ${n.dist}m)</small></strong>
+            <span>${Study.escapeHtml(n.title)}</span>
+          </div>
+          <div class="map-npc-btns">
+            <button type="button" class="mini-pill-btn btn-row-gps" data-nid="${n.id}" title="GPS 길안내">🧭</button>
+            <button type="button" class="mini-pill-btn btn-row-go" data-nid="${n.id}" title="즉시 이동 후 대화">⚡</button>
+          </div>
+        </div>
+      `).join('');
+
+      mapDialogBody.innerHTML = `
+        <div class="map-canvas-wrap">
+          <canvas id="full-shibuya-map" width="520" height="520"></canvas>
+        </div>
+        ${selHtml}
+        <div class="sub-pill-bar">
+          <button type="button" class="sub-pill map-flt ${filter === 'all' ? 'active' : ''}" data-f="all">전체 (${allNpcs.length})</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'todo' ? 'active' : ''}" data-f="todo">미완료 (${allNpcs.length - stats.done})</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'keigo' ? 'active' : ''}" data-f="keigo">🎙️ 경어 (24)</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'anime' ? 'active' : ''}" data-f="anime">🎬 애니 (31)</button>
+        </div>
+        <div class="map-npc-list">${listHtml}</div>
+      `;
+
+      const canvas = mapDialogBody.querySelector('#full-shibuya-map');
+      npcsApi.renderFullMapCanvas(canvas, player);
+      canvas.addEventListener('click', (e) => {
+        const hit = npcsApi.findNpcAtMapClick(canvas, e.clientX, e.clientY);
+        if (hit) {
+          selectedNpc = hit;
+          Sound.ui();
+          render();
+        }
+      });
+
+      if (selectedNpc) {
+        mapDialogBody.querySelector('#btn-map-sel-gps').addEventListener('click', () => {
+          window.KotobaGame.setGpsTarget(selectedNpc);
+          mapDialog.close();
+        });
+        mapDialogBody.querySelector('#btn-map-sel-go').addEventListener('click', () => {
+          const target = selectedNpc;
+          mapDialog.close();
+          window.KotobaGame.teleportToNpc(target, true);
+        });
+      }
+
+      mapDialogBody.querySelectorAll('.map-flt').forEach((b) => {
+        b.addEventListener('click', () => { filter = b.dataset.f; Sound.ui(); render(); });
+      });
+
+      mapDialogBody.querySelectorAll('.btn-row-gps').forEach((b) => {
+        b.addEventListener('click', () => {
+          const npc = allNpcs.find((x) => x.id === b.dataset.nid);
+          if (npc) {
+            window.KotobaGame.setGpsTarget(npc);
+            mapDialog.close();
+          }
+        });
+      });
+
+      mapDialogBody.querySelectorAll('.btn-row-go').forEach((b) => {
+        b.addEventListener('click', () => {
+          const npc = allNpcs.find((x) => x.id === b.dataset.nid);
+          if (npc) {
+            mapDialog.close();
+            window.KotobaGame.teleportToNpc(npc, true);
+          }
+        });
+      });
+    }
+
+    render();
+    if (!mapDialog.open) mapDialog.showModal();
   }
 
   // =========================================================================
@@ -586,15 +710,13 @@
       <div class="phone-section-label">📋 오늘의 일일 퀘스트</div>
       <div class="quest-list">${questsHtml}</div>
 
-      <div class="phone-section-label">🚀 시부야 패스트 트래블</div>
+      <div class="phone-section-label">🗺️ 실제 시부야 오픈월드 & 선택 전투</div>
       <div class="travel-grid">
-        <button type="button" class="travel-btn" data-travel="world"><strong>🏙️ 스크램블 교차로</strong><span>3P 오픈월드 · 간판 해독</span></button>
-        <button type="button" class="travel-btn" data-travel="npc_ramen"><strong>🍜 一蘭 라멘·식당</strong><span>접객 경어 (성우 음성)</span></button>
-        <button type="button" class="travel-btn" data-travel="npc_konbini"><strong>🏪 言葉マート 편의점</strong><span>쇼핑·생활 경어</span></button>
-        <button type="button" class="travel-btn" data-travel="npc_109"><strong>🎬 109 라이벌</strong><span>애니 명대사 성우 연기</span></button>
-        <button type="button" class="travel-btn" data-travel="npc_office"><strong>🏢 渋谷センター 오피스</strong><span>비즈니스 경어 레슨</span></button>
-        <button type="button" class="travel-btn" data-travel="purge"><strong>⛔ 渋谷駅 [閉] 봉인</strong><span>1P 3D 복셀 파괴</span></button>
-        <button type="button" class="travel-btn" data-travel="boss"><strong>🔥 METRO OVERLORD</strong><span>보스전 & 성우 패링</span></button>
+        <button type="button" class="travel-btn" data-travel="fullmap"><strong>🗺️ 시부야 실제 지도 · 55명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 & 길안내</span></button>
+        <button type="button" class="travel-btn" data-travel="world"><strong>🏙️ 스크램블 교차로 복귀</strong><span>자유 탐험 · 55명 개별 음성 NPC 대화</span></button>
+        <button type="button" class="travel-btn" data-travel="combat"><strong>⚔️ 모지바케 전투 소환 (선택)</strong><span>교차로에 속성 모지바케 소환해 카타나 액션 전투</span></button>
+        <button type="button" class="travel-btn" data-travel="purge"><strong>⛔ 渋谷駅 [閉] 봉인 (1P 파괴)</strong><span>1인칭 3D 복셀 물리 파괴</span></button>
+        <button type="button" class="travel-btn" data-travel="boss"><strong>🔥 METRO OVERLORD (보스전)</strong><span>탄막 회피 + 애니/경어 성우 패링 QTE</span></button>
       </div>
     `;
 
@@ -633,7 +755,9 @@
         const dest = btn.dataset.travel;
         Sound.ui();
         window.KotobaGame.closePhone();
-        if (dest === 'world') window.KotobaGame.returnToWorld();
+        if (dest === 'fullmap') openFullMapModal();
+        else if (dest === 'world') window.KotobaGame.returnToWorld();
+        else if (dest === 'combat') window.KotobaGame.startCombatArena();
         else if (dest === 'purge') window.KotobaGame.enterPurgeMode();
         else if (dest === 'boss') window.KotobaGame.enterBossMode();
         else window.KotobaGame.travelToInteractable(dest);
@@ -1178,7 +1302,8 @@
     openKeigoModal,
     openAnimeModal,
     openDiaryModal,
-    openLevelTest
+    openLevelTest,
+    openFullMapModal
   };
 
   // Boot async JSON data loader immediately
