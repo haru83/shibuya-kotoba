@@ -77,33 +77,92 @@
   mount.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0f24);
-  scene.fog = new THREE.Fog(0x161738, 85, 250);
+  scene.background = new THREE.Color(0xcceeff);
+  scene.fog = new THREE.Fog(0xdaf1ff, 95, 270);
 
-  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 420);
+  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 460);
   scene.add(camera);
 
-  // High-Contrast Anime Cel-Shading Lighting Rig
-  const hemiLight = new THREE.HemisphereLight(0xb8e1ff, 0x321d54, 1.05);
+  // Cozy Sunlit Spring Lighting Rig (dynamically switches between Day / Sunset / Night!)
+  const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0x9ec89e, 1.25);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.55);
-  dirLight.position.set(22, 38, 24);
+  const dirLight = new THREE.DirectionalLight(0xfff5dc, 1.55);
+  dirLight.position.set(36, 58, 32);
   scene.add(dirLight);
 
-  const rimLight = new THREE.DirectionalLight(0xff4da6, 0.85);
-  rimLight.position.set(-28, 18, -22);
+  const rimLight = new THREE.DirectionalLight(0xffd6e0, 0.55);
+  rimLight.position.set(-28, 22, -26);
   scene.add(rimLight);
 
-  const cyanNeonLight = new THREE.PointLight(0x00f0ff, 2.4, 52);
+  const cyanNeonLight = new THREE.PointLight(0x00f0ff, 0.0, 52);
   cyanNeonLight.position.set(14, 10, -14);
   scene.add(cyanNeonLight);
 
-  const pinkNeonLight = new THREE.PointLight(0xff2a7a, 2.4, 52);
+  const pinkNeonLight = new THREE.PointLight(0xff2a7a, 0.0, 52);
   pinkNeonLight.position.set(-14, 10, -14);
   scene.add(pinkNeonLight);
 
-  scene.add(Toon.createAnimeSkyDome());
+  const skyDome = Toon.createAnimeSkyDome();
+  scene.add(skyDome);
+
+  const TIME_MODES = ['day', 'sunset', 'night'];
+  const TIME_ICONS = { day: '☀️', sunset: '🌇', night: '🌙' };
+  let currentTimeMode = 'day';
+
+  function setTimeOfDay(mode) {
+    currentTimeMode = TIME_MODES.includes(mode) ? mode : 'day';
+    if (skyDome && skyDome.userData && skyDome.userData.setSkyMode) {
+      skyDome.userData.setSkyMode(currentTimeMode);
+    }
+    if (currentTimeMode === 'day') {
+      scene.background.setHex(0xcceeff);
+      scene.fog.color.setHex(0xdaf1ff);
+      hemiLight.color.setHex(0xfffdf5);
+      hemiLight.groundColor.setHex(0x9ec89e);
+      hemiLight.intensity = 1.25;
+      dirLight.color.setHex(0xfff5dc);
+      dirLight.intensity = 1.55;
+      rimLight.color.setHex(0xffd6e0);
+      rimLight.intensity = 0.55;
+      cyanNeonLight.intensity = 0.0;
+      pinkNeonLight.intensity = 0.0;
+    } else if (currentTimeMode === 'sunset') {
+      scene.background.setHex(0xffd6a5);
+      scene.fog.color.setHex(0xffcdb2);
+      hemiLight.color.setHex(0xffe5b4);
+      hemiLight.groundColor.setHex(0x8d6e63);
+      hemiLight.intensity = 1.15;
+      dirLight.color.setHex(0xffa66b);
+      dirLight.intensity = 1.65;
+      rimLight.color.setHex(0xf4978e);
+      rimLight.intensity = 0.75;
+      cyanNeonLight.intensity = 0.5;
+      pinkNeonLight.intensity = 0.8;
+    } else {
+      scene.background.setHex(0x0b0f24);
+      scene.fog.color.setHex(0x161738);
+      hemiLight.color.setHex(0xb8e1ff);
+      hemiLight.groundColor.setHex(0x321d54);
+      hemiLight.intensity = 1.0;
+      dirLight.color.setHex(0xd8e8ff);
+      dirLight.intensity = 1.15;
+      rimLight.color.setHex(0xff4da6);
+      rimLight.intensity = 0.85;
+      cyanNeonLight.intensity = 2.4;
+      pinkNeonLight.intensity = 2.4;
+    }
+    document.body.classList.toggle('theme-night', currentTimeMode === 'night');
+    document.body.classList.toggle('theme-sunset', currentTimeMode === 'sunset');
+    if (window.ShibuyaMap && window.ShibuyaMap.setTimeOfDayVisuals) {
+      window.ShibuyaMap.setTimeOfDayVisuals(currentTimeMode);
+    }
+    if (window.ShibuyaProps && window.ShibuyaProps.setTimeOfDay) {
+      window.ShibuyaProps.setTimeOfDay(currentTimeMode);
+    }
+    const btnT = document.getElementById('btn-time');
+    if (btnT) btnT.textContent = TIME_ICONS[currentTimeMode];
+  }
 
   const worldGroup = new THREE.Group();
   const purgeGroup = new THREE.Group();
@@ -284,6 +343,11 @@
   const hero = Toon.buildProtagonist3D();
   scene.add(hero.root);
 
+  // Adorable 3D Shiba Inu Companion ("왕왕이") trotting beside the player!
+  const shibaPet = Toon.buildShibaCompanion3D();
+  scene.add(shibaPet.root);
+  const petPos = { x: 1.4, z: 14.8, yaw: Math.PI, trotPhase: 0 };
+
   const gauntlet = Toon.buildGauntlet3D();
   gauntlet.group.position.set(0.42, -0.32, -0.76);
   gauntlet.group.visible = false;
@@ -388,12 +452,18 @@
 
     // Spawn all 55 individual voiced 3D NPCs on real Shibuya sidewalks!
     window.ShibuyaNpcs.spawnNpcs(worldGroup, fxLayer, Study.db.npcs || [], Study);
+    if (window.ShibuyaProps && window.ShibuyaProps.populate) {
+      window.ShibuyaProps.populate(worldGroup, Study.db.osm, Study.db.npcs || []);
+    }
+    setTimeOfDay(currentTimeMode);
     updateNpcProgressHud();
 
     // Ensure player starts clear at Scramble Crossing
     const startPos = window.ShibuyaMap.resolveCollision(0, 6, 1.5);
     state.player.x = startPos.x;
     state.player.z = startPos.z;
+    petPos.x = startPos.x + 1.3;
+    petPos.z = startPos.z + 0.8;
   }
 
   function updateNpcProgressHud() {
@@ -972,6 +1042,7 @@
     worldGroup.visible = false;
     bossGroup.visible = false;
     hero.root.visible = false;
+    shibaPet.root.visible = false;
     purgeGroup.visible = true;
     gauntlet.group.visible = true;
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
@@ -1132,6 +1203,7 @@
     gauntlet.group.visible = false;
     bossGroup.visible = true;
     hero.root.visible = true;
+    shibaPet.root.visible = true;
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
 
     buildBossArena();
@@ -1232,6 +1304,7 @@
     bossGroup.visible = false;
     gauntlet.group.visible = false;
     hero.root.visible = true;
+    shibaPet.root.visible = true;
 
     parryModal.classList.add('hidden');
     dlgModal.classList.add('hidden');
@@ -1522,6 +1595,16 @@
   document.getElementById('btn-dlg-audio').addEventListener('click', () => {
     if (state.activeDlg) Sound.playVoice(state.activeDlg.audio || null, state.activeDlg.tts);
   });
+  const btnTime = document.getElementById('btn-time');
+  if (btnTime) {
+    btnTime.addEventListener('click', () => {
+      const next = TIME_MODES[(TIME_MODES.indexOf(currentTimeMode) + 1) % TIME_MODES.length];
+      setTimeOfDay(next);
+      Sound.ui();
+      const labels = { day: '☀️ 봄날의 낮 (시부야 타운)', sunset: '🌇 노을 지는 시부야', night: '🌙 시부야 네온 야경' };
+      showToast(labels[next]);
+    });
+  }
   document.getElementById('btn-furigana').addEventListener('click', (e) => {
     const on = document.body.classList.toggle('furigana-on');
     e.currentTarget.classList.toggle('active', on);
@@ -1646,11 +1729,16 @@
     }
 
     if (state.mode === 'title') {
-      const ang = state.time * 0.22;
-      camera.position.set(Math.sin(ang) * 20, 10.5 + Math.sin(ang * 2) * 1.4, Math.cos(ang) * 20);
-      camera.lookAt(0, 4.5, -2);
+      const ang = state.time * 0.2;
+      camera.position.set(Math.sin(ang) * 22, 11.5 + Math.sin(ang * 2) * 1.2, Math.cos(ang) * 22);
+      camera.lookAt(0, 4.0, -2);
       hero.root.position.set(0, 0, 5);
       hero.root.rotation.y = Math.PI;
+      shibaPet.root.visible = true;
+      shibaPet.root.position.set(1.25, 0, 5.4);
+      shibaPet.root.rotation.y = Math.PI - 0.25;
+      shibaPet.tailGroup.rotation.z = Math.sin(state.time * 9) * 0.35;
+      if (window.ShibuyaProps) window.ShibuyaProps.update(dt, state.time, { x: 0, z: 5 });
     } else if (state.mode === 'world' || state.mode === 'boss') {
       updatePlayerMovement(dt);
       if (state.mode === 'world') updateWorldMode(dt);
@@ -1739,6 +1827,43 @@
     hero.drone.position.y = 2.05 + Math.sin(state.time * 3.2) * 0.16;
     hero.drone.rotation.y += dt * 1.8;
 
+    // 3D Shiba Companion ("왕왕이") smoothly trots beside the player!
+    if (shibaPet && shibaPet.root.visible) {
+      const sideX = state.player.x + Math.cos(state.player.yaw) * 1.35 - Math.sin(state.player.yaw) * 0.9;
+      const sideZ = state.player.z - Math.sin(state.player.yaw) * 1.35 - Math.cos(state.player.yaw) * 0.9;
+      const pdx = sideX - petPos.x;
+      const pdz = sideZ - petPos.z;
+      const pDist = Math.hypot(pdx, pdz);
+      if (pDist > 16) {
+        petPos.x = sideX;
+        petPos.z = sideZ;
+      } else if (pDist > 0.25) {
+        const moveStep = Math.min(pDist, Math.max(4.5, pDist * 4.2) * dt);
+        petPos.x += (pdx / pDist) * moveStep;
+        petPos.z += (pdz / pDist) * moveStep;
+        const targetYaw = Math.atan2(pdx, pdz);
+        let dYaw = targetYaw - petPos.yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        petPos.yaw += dYaw * Math.min(1, dt * 10);
+        petPos.trotPhase += dt * 16;
+      } else {
+        petPos.trotPhase *= 0.85;
+      }
+      shibaPet.root.position.set(petPos.x, 0, petPos.z);
+      shibaPet.root.rotation.y = petPos.yaw;
+      shibaPet.bodyGroup.position.y = 0.44 + Math.abs(Math.sin(petPos.trotPhase)) * 0.08;
+      shibaPet.tailGroup.rotation.z = Math.sin(state.time * 10) * 0.38;
+      shibaPet.headGroup.rotation.z = Math.sin(state.time * 2.8) * 0.08;
+      if (shibaPet.legs && shibaPet.legs.length === 4) {
+        const s = Math.sin(petPos.trotPhase) * 0.55;
+        shibaPet.legs[0].rotation.x = s;
+        shibaPet.legs[1].rotation.x = -s;
+        shibaPet.legs[2].rotation.x = -s;
+        shibaPet.legs[3].rotation.x = s;
+      }
+    }
+
     if (state.player.slashTimer > 0) {
       state.player.slashTimer -= dt;
       const p = 1 - state.player.slashTimer / 0.28;
@@ -1805,6 +1930,10 @@
         else el.style.display = 'none';
       } else el.style.display = 'none';
     });
+
+    if (useOsmWorld && window.ShibuyaProps) {
+      window.ShibuyaProps.update(dt, state.time, state.player);
+    }
 
     if (useOsmWorld && window.ShibuyaNpcs) {
       const npcRes = window.ShibuyaNpcs.update(dt, state.time, state.player, projectToScreen, false);

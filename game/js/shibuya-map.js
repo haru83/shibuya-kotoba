@@ -2,15 +2,16 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
+  // Warm Ghibli / Spring Japanese Town Palette per Real Shibuya District
   const DISTRICT_PALETTE = {
-    scramble:   { body: 0x1b2547, accent: 0x00f0ff, hex: '#00f0ff' },
-    shibuya109: { body: 0x262152, accent: 0xff2a7a, hex: '#ff2a7a' },
-    centergai:  { body: 0x1a2645, accent: 0x47ff9c, hex: '#47ff9c' },
-    dogenzaka:  { body: 0x281f47, accent: 0xc084fc, hex: '#c084fc' },
-    station:    { body: 0x22294a, accent: 0xff4d6d, hex: '#ff4d6d' },
-    hikarie:    { body: 0x17284a, accent: 0x38e8ff, hex: '#38e8ff' },
-    markcity:   { body: 0x1d294d, accent: 0xf59e0b, hex: '#f59e0b' },
-    seibu:      { body: 0x242347, accent: 0xff9f43, hex: '#ff9f43' }
+    scramble:   { wall: '#f6efe4', roof: 0xe6ccb2, accent: 0x38bdf8, accentHex: '#0ea5e9', win: '#8ecae6' },
+    shibuya109: { wall: '#ffe5ec', roof: 0xffb3c6, accent: 0xff5c8a, accentHex: '#ff5c8a', win: '#a2d2ff' },
+    centergai:  { wall: '#fff3d6', roof: 0xe9c46a, accent: 0x52b788, accentHex: '#40916c', win: '#90e0ef' },
+    dogenzaka:  { wall: '#f8e5d8', roof: 0xe09f7d, accent: 0xb5838d, accentHex: '#9d4edd', win: '#cdb4db' },
+    station:    { wall: '#f0e2d0', roof: 0xd4a373, accent: 0xe07a5f, accentHex: '#e07a5f', win: '#98c1d9' },
+    hikarie:    { wall: '#e8f4f8', roof: 0xa8dadc, accent: 0x457b9d, accentHex: '#0284c7', win: '#72b5d3' },
+    markcity:   { wall: '#f7ead9', roof: 0xddb892, accent: 0xf4a261, accentHex: '#e76f51', win: '#8ecae6' },
+    seibu:      { wall: '#faedcd', roof: 0xd4a373, accent: 0xe76f51, accentHex: '#f59e0b', win: '#a8dadc' }
   };
 
   const CELL_SIZE = 24;
@@ -19,10 +20,12 @@
   let halfSize = 175;
   let minimapBaseCanvas = null;
   let fullMapBaseCanvas = null;
+  let buildingMatPairs = {}; // { district: { dayMat, nightMat, meshes: [] } }
+  let groundMesh = null;
+  let groundTexDay = null;
+  let groundTexNight = null;
 
-  function cellKey(cx, cz) {
-    return `${cx},${cz}`;
-  }
+  function cellKey(cx, cz) { return `${cx},${cz}`; }
 
   function pointInPoly(px, pz, pts) {
     let inside = false;
@@ -79,33 +82,25 @@
       for (const b of candidates) {
         const [minX, minZ, maxX, maxZ] = b.bbox;
         if (x < minX - r || x > maxX + r || z < minZ - r || z > maxZ + r) continue;
-
         const pts = b.pts;
         const inside = pointInPoly(x, z, pts);
         let bestDist = Infinity;
         let bestPt = null;
-
         for (let i = 0; i < pts.length; i++) {
           const a = pts[i];
           const c = pts[(i + 1) % pts.length];
           const cp = closestPointOnSegment(x, z, a[0], a[1], c[0], c[1]);
           const d = Math.hypot(x - cp[0], z - cp[1]);
-          if (d < bestDist) {
-            bestDist = d;
-            bestPt = cp;
-          }
+          if (d < bestDist) { bestDist = d; bestPt = cp; }
         }
-
         if (bestPt) {
           if (inside) {
-            const dx = bestPt[0] - x;
-            const dz = bestPt[1] - z;
+            const dx = bestPt[0] - x, dz = bestPt[1] - z;
             const len = Math.hypot(dx, dz) || 1;
             x = bestPt[0] + (dx / len) * r;
             z = bestPt[1] + (dz / len) * r;
           } else if (bestDist < r) {
-            const dx = x - bestPt[0];
-            const dz = z - bestPt[1];
+            const dx = x - bestPt[0], dz = z - bestPt[1];
             const len = Math.hypot(dx, dz) || 1;
             x = bestPt[0] + (dx / len) * r;
             z = bestPt[1] + (dz / len) * r;
@@ -139,21 +134,43 @@
     const toPx = (v) => ((v + halfSize) / span) * sizePx;
     const scale = sizePx / span;
 
-    // Sidewalk / city base
-    g.fillStyle = mode === 'ground' ? '#242e52' : '#0b1126';
-    g.fillRect(0, 0, sizePx, sizePx);
+    const isNight = mode === 'ground_night';
+    const isGround = mode === 'ground_day' || isNight;
 
-    // Subtle city grid
-    if (mode === 'ground') {
-      g.strokeStyle = 'rgba(255,255,255,0.035)';
+    // 1) Lush warm grass / sunlit stone plaza base (A Day Out cozy feel!)
+    if (isGround) {
+      g.fillStyle = isNight ? '#1b243f' : '#d8dfc8'; // warm sage-cream sidewalk base
+      g.fillRect(0, 0, sizePx, sizePx);
+
+      // Cozy sunlit green grass & park patches around Hachiko Square, Station, Miyashita & plazas
+      const parkPatches = [
+        [18, 46, 26], [-32, -55, 22], [58, -58, 28], [-82, 46, 22], [95, 22, 24], [0, -82, 24], [-115, -24, 22]
+      ];
+      for (const [px, pz, pr] of parkPatches) {
+        const grad = g.createRadialGradient(toPx(px), toPx(pz), 2, toPx(px), toPx(pz), pr * scale);
+        grad.addColorStop(0, isNight ? 'rgba(34, 84, 61, 0.55)' : 'rgba(132, 204, 118, 0.85)');
+        grad.addColorStop(0.7, isNight ? 'rgba(34, 84, 61, 0.25)' : 'rgba(163, 220, 140, 0.45)');
+        grad.addColorStop(1, 'rgba(132, 204, 118, 0)');
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(toPx(px), toPx(pz), pr * scale, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Warm sandstone sidewalk tile texture lines
+      g.strokeStyle = isNight ? 'rgba(255,255,255,0.035)' : 'rgba(156, 137, 112, 0.16)';
       g.lineWidth = 1;
-      for (let i = 0; i <= sizePx; i += 64) {
+      for (let i = 0; i <= sizePx; i += 32) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, sizePx); g.stroke();
         g.beginPath(); g.moveTo(0, i); g.lineTo(sizePx, i); g.stroke();
       }
+    } else {
+      // Cozy storybook pastel map base (like A Day Out's circular top-right map!)
+      g.fillStyle = '#c9e6a8';
+      g.fillRect(0, 0, sizePx, sizePx);
     }
 
-    // Draw real OSM roads (curbs first, then asphalt)
+    // 2) Draw Real OSM Roads with warm sidewalks & crisp Japanese street markings
     g.lineCap = 'round';
     g.lineJoin = 'round';
     for (const r of osm.roads) {
@@ -162,47 +179,53 @@
       g.moveTo(toPx(r.pts[0][0]), toPx(r.pts[0][1]));
       for (let i = 1; i < r.pts.length; i++) g.lineTo(toPx(r.pts[i][0]), toPx(r.pts[i][1]));
 
-      if (mode === 'ground') {
-        g.strokeStyle = '#0d1328';
-        g.lineWidth = Math.max(2, (r.w + 1.8) * scale);
-        g.stroke();
-      }
-      g.strokeStyle = (r.t === 'primary' || r.t === 'secondary')
-        ? (mode === 'ground' ? '#161d34' : '#243463')
-        : (r.t === 'pedestrian' || r.t === 'footway')
-          ? (mode === 'ground' ? '#2c3761' : '#1d2b52')
-          : (mode === 'ground' ? '#1a223d' : '#1f2d56');
-      g.lineWidth = Math.max(1.5, r.w * scale);
-      g.stroke();
+      const isMajor = r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary';
+      const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
 
-      // Road centerlines on major avenues
-      if (mode === 'ground' && (r.t === 'primary' || r.t === 'secondary')) {
-        g.save();
-        g.setLineDash([12, 10]);
-        g.strokeStyle = 'rgba(255, 213, 61, 0.55)';
-        g.lineWidth = Math.max(1.5, 0.35 * scale);
+      if (isGround) {
+        // Warm cream sidewalk border curb
+        g.strokeStyle = isNight ? '#283457' : '#f3ead8';
+        g.lineWidth = Math.max(3, (r.w + 3.2) * scale);
         g.stroke();
-        g.restore();
+
+        // Asphalt / cobblestone surface
+        g.strokeStyle = isWalk
+          ? (isNight ? '#2e385c' : '#e9dcc6')
+          : (isNight ? '#151c33' : '#647082');
+        g.lineWidth = Math.max(1.8, r.w * scale);
+        g.stroke();
+
+        // Warm painted centerline on avenues
+        if (isMajor) {
+          g.save();
+          g.setLineDash([12, 10]);
+          g.strokeStyle = isNight ? 'rgba(255, 213, 61, 0.65)' : 'rgba(255, 232, 163, 0.9)';
+          g.lineWidth = Math.max(1.5, 0.36 * scale);
+          g.stroke();
+          g.restore();
+        }
+      } else {
+        // Storybook map paths
+        g.strokeStyle = isWalk ? '#fff7e6' : '#f2e8cf';
+        g.lineWidth = Math.max(2, r.w * scale);
+        g.stroke();
       }
     }
 
-    // Iconic Shibuya Scramble Crossing stripes right at (0, 0)!
+    // 3) Iconic Shibuya Scramble Crossing crosswalks right at (0, 0)
     const cx = toPx(0);
     const cz = toPx(0);
-    if (mode === 'ground') {
-      const glow = g.createRadialGradient(cx, cz, 4, cx, cz, 45 * scale);
-      glow.addColorStop(0, 'rgba(0, 240, 255, 0.22)');
-      glow.addColorStop(0.6, 'rgba(255, 42, 122, 0.14)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      g.fillStyle = glow;
-      g.beginPath();
-      g.arc(cx, cz, 45 * scale, 0, Math.PI * 2);
-      g.fill();
-
+    if (isGround) {
       g.save();
       g.translate(cx, cz);
-      g.fillStyle = '#e8f1ff';
-      const stripeW = 0.7 * scale;
+      // Warm plaza circle base
+      g.fillStyle = isNight ? '#1c2440' : '#586475';
+      g.beginPath();
+      g.arc(0, 0, 15 * scale, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#fffdf7';
+      const stripeW = 0.72 * scale;
       const stripeL = 3.2 * scale;
       const step = 1.55 * scale;
       for (const ang of [0.35, 1.92, 1.15, -0.42]) {
@@ -214,128 +237,180 @@
         g.restore();
       }
       g.restore();
+
+      // Stepping-stone plaza circle at Hachiko Square!
+      const hx = toPx(18), hz = toPx(46);
+      g.fillStyle = isNight ? '#2a3356' : '#f4e6cf';
+      g.beginPath(); g.arc(hx, hz, 12 * scale, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = isNight ? '#ffd53d' : '#e09f7d';
+      g.lineWidth = 3;
+      g.stroke();
     }
 
-    // Building footprint pads
+    // 4) Building footprints (soft ambient shadow on ground / pastel roofs on radar)
     for (const b of osm.buildings) {
       if (!b.pts || b.pts.length < 3) continue;
       g.beginPath();
       g.moveTo(toPx(b.pts[0][0]), toPx(b.pts[0][1]));
       for (let i = 1; i < b.pts.length; i++) g.lineTo(toPx(b.pts[i][0]), toPx(b.pts[i][1]));
       g.closePath();
-      if (mode === 'ground') {
-        g.fillStyle = '#0c1122';
+      if (isGround) {
+        g.fillStyle = isNight ? 'rgba(6, 10, 22, 0.7)' : 'rgba(62, 74, 86, 0.24)';
         g.fill();
-        g.strokeStyle = 'rgba(0, 240, 255, 0.25)';
-        g.lineWidth = 1.2;
-        g.stroke();
       } else {
         const pal = DISTRICT_PALETTE[b.district] || DISTRICT_PALETTE.scramble;
-        g.fillStyle = b.landmark ? 'rgba(255, 42, 122, 0.36)' : 'rgba(51, 68, 117, 0.72)';
+        g.fillStyle = b.landmark ? '#ff8fab' : '#f5d0a9';
         g.fill();
-        g.strokeStyle = b.landmark ? pal.hex : 'rgba(0, 240, 255, 0.28)';
-        g.lineWidth = b.landmark ? 1.5 : 0.7;
+        g.strokeStyle = b.landmark ? pal.accentHex : '#a47e5c';
+        g.lineWidth = b.landmark ? 1.8 : 0.9;
         g.stroke();
       }
     }
 
-    // District & landmark labels on radar/fullmap
+    // Scatter cute pink & yellow flower dots on storybook radar!
+    if (!isGround) {
+      const fCols = ['#ff8fab', '#ffd166', '#ffffff', '#cdb4db'];
+      for (let i = 0; i < 95; i++) {
+        const fx = ((i * 73 + 17) % sizePx);
+        const fy = ((i * 41 + 29) % sizePx);
+        g.fillStyle = fCols[i % fCols.length];
+        g.beginPath(); g.arc(fx, fy, 1.8, 0, Math.PI * 2); g.fill();
+      }
+    }
+
     if (mode === 'fullmap') {
       g.font = '900 11px sans-serif';
       g.textAlign = 'center';
       for (const lm of osm.landmarks || []) {
         const lx = toPx(lm.x);
         const lz = toPx(lm.z);
-        g.fillStyle = 'rgba(7,10,20,0.75)';
-        g.fillRect(lx - 42, lz - 9, 84, 16);
-        g.fillStyle = lm.color || '#00f0ff';
-        g.fillText(lm.name.slice(0, 10), lx, lz + 3);
+        g.fillStyle = 'rgba(255, 253, 245, 0.92)';
+        g.strokeStyle = '#4a3b32';
+        g.lineWidth = 1.5;
+        g.fillRect(lx - 44, lz - 10, 88, 17);
+        g.strokeRect(lx - 44, lz - 10, 88, 17);
+        g.fillStyle = '#3d2c2e';
+        g.fillText(lm.name.slice(0, 10), lx, lz + 2);
       }
     }
 
     return c;
   }
 
+  function makeCozySignTexture(title, sub, accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 220;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fffdf7';
+    g.fillRect(0, 0, 512, 220);
+    g.fillStyle = accentHex || '#ff6b8b';
+    g.fillRect(0, 0, 512, 28);
+    g.fillRect(0, 192, 512, 28);
+    g.strokeStyle = '#3b2f2f';
+    g.lineWidth = 10;
+    g.strokeRect(5, 5, 502, 210);
+    g.fillStyle = '#2d2424';
+    g.font = '900 64px "Hiragino Sans", "Noto Sans JP", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(title, 256, 102);
+    g.fillStyle = accentHex || '#ff6b8b';
+    g.font = '900 24px sans-serif';
+    g.fillText(sub || 'SHIBUYA TOWN', 256, 162);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   function buildWorldFromOsm(worldGroup, osm) {
     osmData = osm;
     halfSize = (osm.meta && osm.meta.halfSizeM) || 175;
     buildSpatialIndex(osm.buildings || []);
+    buildingMatPairs = {};
 
-    // Clear previous world geometry
     while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
 
-    // 1) Real OSM Ground Plane
-    const groundCanvas = renderMapCanvas(osm, 2048, 'ground');
-    const groundTex = new THREE.CanvasTexture(groundCanvas);
-    groundTex.colorSpace = THREE.SRGBColorSpace;
-    groundTex.anisotropy = 4;
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(halfSize * 2, halfSize * 2),
-      new THREE.MeshToonMaterial({ map: groundTex, gradientMap: Toon.getToonGradient() })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    worldGroup.add(ground);
+    // 1) Cozy Sunlit Spring Ground + Cached Night Ground
+    const groundDayCanvas = renderMapCanvas(osm, 2048, 'ground_day');
+    groundTexDay = new THREE.CanvasTexture(groundDayCanvas);
+    groundTexDay.colorSpace = THREE.SRGBColorSpace;
+    groundTexDay.anisotropy = 4;
 
-    // Cache radar & fullmap base canvases
+    const groundNightCanvas = renderMapCanvas(osm, 1024, 'ground_night');
+    groundTexNight = new THREE.CanvasTexture(groundNightCanvas);
+    groundTexNight.colorSpace = THREE.SRGBColorSpace;
+
+    groundMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(halfSize * 2, halfSize * 2),
+      new THREE.MeshToonMaterial({ map: groundTexDay, gradientMap: Toon.getToonGradient() })
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    worldGroup.add(groundMesh);
+
+    // Storybook radar & fullmap base canvases
     minimapBaseCanvas = renderMapCanvas(osm, 512, 'radar');
     fullMapBaseCanvas = renderMapCanvas(osm, 640, 'fullmap');
 
-    // 2) Extrude Real OSM Buildings with Shared District Materials & Crisp Ink Outlines
-    const matCache = {};
-    const accentMatCache = {};
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0x070a14 });
+    // 2) Extrude 163 Real OSM Buildings with Windowed Japanese Facade Textures + Warm Roofs!
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x4a3f3a, transparent: true, opacity: 0.42 });
+    const roofMatCache = {};
 
     for (const [k, pal] of Object.entries(DISTRICT_PALETTE)) {
-      matCache[k] = Toon.toonMat(pal.body);
-      accentMatCache[k] = new THREE.MeshBasicMaterial({ color: pal.accent });
+      const dayTex = Toon.createBuildingFacadeTexture(pal.wall, pal.accentHex, pal.win, false);
+      const nightTex = Toon.createBuildingFacadeTexture('#1e2747', pal.accentHex, '#131a33', true);
+      const dayMat = new THREE.MeshToonMaterial({ map: dayTex, gradientMap: Toon.getToonGradient() });
+      const nightMat = new THREE.MeshToonMaterial({ map: nightTex, gradientMap: Toon.getToonGradient() });
+      roofMatCache[k] = Toon.toonMat(pal.roof);
+      buildingMatPairs[k] = { dayMat, nightMat, roofMat: roofMatCache[k], meshes: [] };
     }
 
     let signCount = 0;
     for (const b of osm.buildings) {
       if (!b.pts || b.pts.length < 3) continue;
       const shape = new THREE.Shape();
-      // ExtrudeGeometry extrudes along +Z, then we rotate X by -PI/2, so shape (x, -z) maps to world (x, y, z)
       shape.moveTo(b.pts[0][0], -b.pts[0][1]);
       for (let i = 1; i < b.pts.length; i++) shape.lineTo(b.pts[i][0], -b.pts[i][1]);
       shape.closePath();
 
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: b.h, bevelEnabled: false });
+      // Keep Shibuya buildings cozy & open-sky friendly (scale tall towers slightly so warm sky & clouds stay visible!)
+      const h = Math.min(34, Math.max(7.5, b.h * 0.72));
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
 
       const dKey = DISTRICT_PALETTE[b.district] ? b.district : 'scramble';
-      const mesh = new THREE.Mesh(geo, matCache[dKey]);
+      const pair = buildingMatPairs[dKey];
+      // Multi-material: group 0 = top/bottom roof cap, group 1 = windowed side walls!
+      const mesh = new THREE.Mesh(geo, [pair.roofMat, pair.dayMat]);
       worldGroup.add(mesh);
+      pair.meshes.push(mesh);
 
-      // Ink cartoon outline edges (sharp & super cheap!)
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 32), edgeMat);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), edgeMat);
       worldGroup.add(edges);
 
-      // Neon rooftop trim ring on taller/landmark buildings
-      if (b.h >= 16 || b.landmark) {
-        const trimGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.45, bevelEnabled: false });
-        trimGeo.rotateX(-Math.PI / 2);
-        const trim = new THREE.Mesh(trimGeo, accentMatCache[dKey]);
-        trim.position.y = b.h - 0.35;
-        worldGroup.add(trim);
-      }
+      // Cute cozy parapet trim
+      const trimGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false });
+      trimGeo.rotateX(-Math.PI / 2);
+      const trim = new THREE.Mesh(trimGeo, Toon.toonMat(DISTRICT_PALETTE[dKey].accent));
+      trim.position.y = h - 0.1;
+      worldGroup.add(trim);
 
-      // Mount glowing Japanese neon signage on real named OSM landmarks!
-      if ((b.landmark || (b.name && b.h >= 20)) && signCount < 18) {
+      // Warm cozy Japanese storefront signage on famous landmarks!
+      if ((b.landmark || (b.name && h >= 14)) && signCount < 18) {
         signCount++;
         const pal = DISTRICT_PALETTE[dKey];
         const label = (b.name || '渋谷').slice(0, 10);
-        const signTex = Toon.makeBillboardTexture(label, dKey.toUpperCase(), pal.hex, '#0b1126');
-        const w = Math.min(16, Math.max(7, (b.bbox[2] - b.bbox[0]) * 0.55));
+        const signTex = makeCozySignTexture(label, dKey.toUpperCase(), pal.accentHex);
+        const w = Math.min(14, Math.max(6.5, (b.bbox[2] - b.bbox[0]) * 0.5));
         const signMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(w, w * 0.46),
+          new THREE.PlaneGeometry(w, w * 0.42),
           new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
         );
-        // Place facing toward Scramble Crossing (0, 0)
         const ang = Math.atan2(-b.cx, -b.cz);
-        const radius = Math.min(b.bbox[2] - b.bbox[0], b.bbox[3] - b.bbox[1]) * 0.52 + 0.6;
+        const radius = Math.max(b.bbox[2] - b.bbox[0], b.bbox[3] - b.bbox[1]) * 0.54 + 1.2;
         signMesh.position.set(
           b.cx + Math.sin(ang) * radius,
-          Math.min(b.h - 2.5, Math.max(7.5, b.h * 0.6)),
+          Math.min(h - 2.2, Math.max(6.2, h * 0.55)),
           b.cz + Math.cos(ang) * radius
         );
         signMesh.rotation.y = ang;
@@ -343,71 +418,94 @@
       }
     }
 
-    // 3) Iconic Hachiko Statue Pedestal (Hachiko Square!)
+    // 3) Iconic Cozy Hachiko Statue & Sakura Plaza (Hachiko Square!)
     const hachikoPos = resolveCollision(18, 46, 2.2);
     const hachiGroup = new THREE.Group();
     hachiGroup.position.set(hachikoPos.x, 0, hachikoPos.z);
-    const ped = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 1.4, 2.6), 0x334155, {}, 1.06);
-    ped.position.y = 0.7;
+    hachiGroup.add(Toon.makeContactShadow(2.8, 0.7));
+    const ped = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(1.7, 2.0, 1.2, 12), 0xe6ccb2, {}, 1.04);
+    ped.position.y = 0.6;
     hachiGroup.add(ped);
-    const dogBody = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.9, 1.05, 1.3), 0xd97706, { emissive: 0x78350f, emissiveIntensity: 0.3 }, 1.08);
-    dogBody.position.y = 1.95;
-    hachiGroup.add(dogBody);
-    const dogHead = Toon.makeOutlinedMesh(new THREE.SphereGeometry(0.42, 10, 8), 0xf59e0b, {}, 1.08);
-    dogHead.position.set(0, 2.65, 0.45);
-    hachiGroup.add(dogHead);
-    const hSignTex = Toon.makeBillboardTexture('ハチ公', 'HACHIKO STATUE', '#ffd53d', '#1b1429');
-    const hSign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.5), new THREE.MeshBasicMaterial({ map: hSignTex, side: THREE.DoubleSide }));
+    const bronzeDog = Toon.buildShibaCompanion3D();
+    bronzeDog.root.scale.setScalar(1.7);
+    bronzeDog.root.position.y = 1.2;
+    hachiGroup.add(bronzeDog.root);
+    const hSignTex = makeCozySignTexture('ハチ公広場', 'HACHIKO SQUARE', '#e07a5f');
+    const hSign = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.5), new THREE.MeshBasicMaterial({ map: hSignTex, side: THREE.DoubleSide }));
     hSign.position.set(0, 4.1, 0);
     hachiGroup.add(hSign);
     worldGroup.add(hachiGroup);
 
-    // 4) Optional Combat & Purge Gates (Peaceful by default — opt-in!)
+    // 4) Opt-In Challenge Gates (Subway Purge & Boss Arena — styled cleanly like Japanese torii/station signs!)
     const purgePos = resolveCollision(38, 56, 3.0);
     const sealGroup = new THREE.Group();
     sealGroup.position.set(purgePos.x, 0, purgePos.z);
-    const sealTex = Toon.makeBillboardTexture('閉 浄化', '1P VOXEL PURGE', '#ff2a7a', '#21091b');
-    const sealSlab = new THREE.Mesh(new THREE.BoxGeometry(4.2, 4.2, 0.5), new THREE.MeshBasicMaterial({ map: sealTex }));
-    Toon.addOutline(sealSlab, 1.06, 0x070a14);
-    sealSlab.position.y = 2.4;
-    sealGroup.add(sealSlab);
+    sealGroup.add(Toon.makeContactShadow(2.4, 0.7));
+    const sealTex = makeCozySignTexture('渋谷駅 浄化', '1P VOXEL CHALLENGE', '#ff5c8a');
+    const sealSlab = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.4), new THREE.MeshBasicMaterial({ map: sealTex }));
+    Toon.addOutline(sealSlab, 1.05, 0x3b2f2f);
+    sealSlab.position.y = 2.6;
+    const pPost1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.14, 0.14, 2.8, 8), 0xe07a5f, {}, 1.08);
+    pPost1.position.set(-1.6, 1.4, 0);
+    const pPost2 = pPost1.clone(); pPost2.position.x = 1.6;
+    sealGroup.add(pPost1, pPost2, sealSlab);
     worldGroup.add(sealGroup);
 
     const bossPos = resolveCollision(0, -34, 3.2);
     const bossGate = new THREE.Group();
     bossGate.position.set(bossPos.x, 0, bossPos.z);
-    const gateArch = Toon.makeOutlinedMesh(new THREE.TorusGeometry(3.2, 0.34, 10, 24, Math.PI), 0xff2a7a, { emissive: 0xff2a7a, emissiveIntensity: 0.75 }, 1.08);
-    gateArch.position.y = 0.2;
-    bossGate.add(gateArch);
-    const gateCore = new THREE.Mesh(
-      new THREE.CircleGeometry(2.8, 20),
-      new THREE.MeshBasicMaterial({ color: 0x4c1d95, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
-    );
-    gateCore.position.y = 1.8;
-    bossGate.add(gateCore);
+    bossGate.add(Toon.makeContactShadow(3.4, 0.7));
+    // Japanese Torii-inspired Challenge Arch!
+    const tL = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.28, 5.2, 10), 0xe63946, {}, 1.06);
+    tL.position.set(-2.6, 2.6, 0);
+    const tR = tL.clone(); tR.position.x = 2.6;
+    const tTop = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 0.55, 0.65), 0xe63946, {}, 1.05);
+    tTop.position.set(0, 5.1, 0);
+    const tSub = Toon.makeOutlinedMesh(new THREE.BoxGeometry(5.6, 0.32, 0.42), 0xd62828, {}, 1.05);
+    tSub.position.set(0, 4.15, 0);
+    const bSignTex = makeCozySignTexture('決戦ゲート', 'BOSS ARENA', '#e63946');
+    const bSign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), new THREE.MeshBasicMaterial({ map: bSignTex, side: THREE.DoubleSide }));
+    bSign.position.set(0, 3.1, 0);
+    bossGate.add(tL, tR, tTop, tSub, bSign);
     worldGroup.add(bossGate);
 
-    // 5) Floating Neon City Particles across Shibuya
-    const pCount = 160;
-    const pGeo = new THREE.BufferGeometry();
-    const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 280;
-      pPos[i * 3 + 1] = 2 + Math.random() * 28;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 280;
-    }
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    worldGroup.add(new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x00f0ff, size: 0.45, transparent: true, opacity: 0.6 })));
+    // 5) Cozy Japanese Wooden Bulletin Board (掲示板) for Scramble Sign Quizzes!
+    const signPos = resolveCollision(10, -10, 2.0);
+    const boardGroup = new THREE.Group();
+    boardGroup.position.set(signPos.x, 0, signPos.z);
+    boardGroup.add(Toon.makeContactShadow(1.4, 0.55));
+    const bp1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 7), 0x8d6346, {}, 1.08);
+    bp1.position.set(-1.1, 1.1, 0);
+    const bp2 = bp1.clone(); bp2.position.x = 1.1;
+    const bTex = makeCozySignTexture('渋谷 掲示板', 'DAILY QUIZ BOARD', '#0ea5e9');
+    const bPanel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.35, 0.16), new THREE.MeshBasicMaterial({ map: bTex }));
+    Toon.addOutline(bPanel, 1.05, 0x3b2f2f);
+    bPanel.position.y = 1.7;
+    const bRoof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.85, 0.18, 0.72), 0x7f5539, {}, 1.05);
+    bRoof.position.set(0, 2.48, 0);
+    boardGroup.add(bp1, bp2, bPanel, bRoof);
+    worldGroup.add(boardGroup);
 
-    return {
-      purgePos,
-      bossPos,
-      hachikoPos
-    };
+    return { purgePos, bossPos, hachikoPos, signPos };
+  }
+
+  function setTimeOfDayVisuals(mode) {
+    const isNight = mode === 'night';
+    if (groundMesh && groundTexDay && groundTexNight) {
+      groundMesh.material.map = isNight ? groundTexNight : groundTexDay;
+      groundMesh.material.needsUpdate = true;
+    }
+    for (const pair of Object.values(buildingMatPairs)) {
+      const sideMat = isNight ? pair.nightMat : pair.dayMat;
+      for (const m of pair.meshes) {
+        m.material = [pair.roofMat, sideMat];
+      }
+    }
   }
 
   window.ShibuyaMap = {
     buildWorldFromOsm,
+    setTimeOfDayVisuals,
     resolveCollision,
     isPointClear,
     getHalfSize: () => halfSize,

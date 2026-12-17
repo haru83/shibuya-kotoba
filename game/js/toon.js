@@ -5,9 +5,9 @@
   function getToonGradient() {
     if (cachedGradient) return cachedGradient;
     const data = new Uint8Array([
-      78, 78, 105, 255,
-      148, 148, 178, 255,
-      218, 218, 238, 255,
+      138, 134, 152, 255,
+      192, 190, 202, 255,
+      235, 234, 240, 255,
       255, 255, 255, 255
     ]);
     const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
@@ -16,6 +16,102 @@
     tex.generateMipmaps = false;
     tex.needsUpdate = true;
     cachedGradient = tex;
+    return tex;
+  }
+
+  let cachedShadowTex = null;
+  function getContactShadowTexture() {
+    if (cachedShadowTex) return cachedShadowTex;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(32, 44, 58, 0.42)');
+    grad.addColorStop(0.6, 'rgba(32, 44, 58, 0.22)');
+    grad.addColorStop(1, 'rgba(32, 44, 58, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    cachedShadowTex = new THREE.CanvasTexture(c);
+    return cachedShadowTex;
+  }
+
+  const sharedShadowGeo = new THREE.PlaneGeometry(1, 1);
+  function makeContactShadow(radius, opacity) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: getContactShadowTexture(),
+      transparent: true,
+      opacity: opacity !== undefined ? opacity : 0.85,
+      depthWrite: false
+    });
+    const m = new THREE.Mesh(sharedShadowGeo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.scale.set(radius * 2, radius * 2, 1);
+    m.position.y = 0.04;
+    return m;
+  }
+
+  function createBuildingFacadeTexture(wallHex, accentHex, winHex, isNight) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+
+    // Warm wall base
+    g.fillStyle = wallHex || '#f6efe4';
+    g.fillRect(0, 0, 256, 256);
+
+    // Subtle horizontal floor bands / Japanese tile lines
+    g.fillStyle = 'rgba(80, 68, 60, 0.07)';
+    for (let y = 0; y < 256; y += 32) {
+      g.fillRect(0, y, 256, 3);
+    }
+
+    // Accent architectural trim stripe
+    g.fillStyle = accentHex || '#ff8fab';
+    g.fillRect(0, 0, 256, 8);
+    g.fillRect(0, 128, 256, 5);
+
+    // Crisp cozy window grid (4 cols x 4 rows)
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        const wx = 14 + col * 60;
+        const wy = 18 + row * 60;
+        const ww = 38;
+        const wh = 34;
+
+        // Window frame
+        g.fillStyle = isNight ? '#1d2440' : '#ffffff';
+        g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+
+        // Window glass
+        const lit = isNight && ((row + col) % 3 !== 0);
+        g.fillStyle = lit ? '#ffe699' : (winHex || '#8ecae6');
+        g.fillRect(wx, wy, ww, wh);
+
+        // Diagonal sunlit reflection highlight
+        if (!isNight) {
+          g.fillStyle = 'rgba(255, 255, 255, 0.42)';
+          g.beginPath();
+          g.moveTo(wx, wy);
+          g.lineTo(wx + 18, wy);
+          g.lineTo(wx, wy + 22);
+          g.closePath();
+          g.fill();
+        }
+
+        // Window mullion + flower-box sill
+        g.fillStyle = isNight ? '#131930' : '#d6ccc2';
+        g.fillRect(wx + ww / 2 - 1, wy, 2, wh);
+        g.fillRect(wx - 4, wy + wh + 2, ww + 8, 4);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(0.085, 0.085);
     return tex;
   }
 
@@ -58,51 +154,91 @@
     return m;
   }
 
-  function createAnimeSkyDome() {
+  function createSkyTexture(mode) {
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.0, '#070a1e');
-    grad.addColorStop(0.30, '#161a47');
-    grad.addColorStop(0.52, '#341e66');
-    grad.addColorStop(0.68, '#7a2575');
-    grad.addColorStop(0.79, '#2e2259');
-    grad.addColorStop(1.0, '#0b0f22');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 512, 512);
 
-    g.fillStyle = 'rgba(255,255,255,0.9)';
-    for (let i = 0; i < 70; i++) {
-      const sx = (i * 83) % 512;
-      const sy = (i * 47) % 210;
-      const r = (i % 3 === 0) ? 1.8 : 1.0;
-      g.beginPath();
-      g.arc(sx, sy, r, 0, Math.PI * 2);
-      g.fill();
+    if (mode === 'night') {
+      grad.addColorStop(0.0, '#070a1e');
+      grad.addColorStop(0.32, '#161a47');
+      grad.addColorStop(0.55, '#341e66');
+      grad.addColorStop(0.72, '#7a2575');
+      grad.addColorStop(1.0, '#0b0f22');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+      g.fillStyle = 'rgba(255,255,255,0.9)';
+      for (let i = 0; i < 70; i++) {
+        g.beginPath();
+        g.arc((i * 83) % 512, (i * 47) % 210, i % 3 === 0 ? 1.8 : 1.0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#fff5cc';
+      g.beginPath(); g.arc(380, 120, 24, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#161a47';
+      g.beginPath(); g.arc(390, 114, 20, 0, Math.PI * 2); g.fill();
+    } else if (mode === 'sunset') {
+      grad.addColorStop(0.0, '#4a6fa5');
+      grad.addColorStop(0.28, '#9b72aa');
+      grad.addColorStop(0.48, '#f4978e');
+      grad.addColorStop(0.64, '#ffd6a5');
+      grad.addColorStop(0.78, '#fff1d0');
+      grad.addColorStop(1.0, '#e6b89c');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+      // Warm setting sun halo
+      const sun = g.createRadialGradient(360, 220, 12, 360, 220, 95);
+      sun.addColorStop(0, '#fff9db');
+      sun.addColorStop(0.35, 'rgba(255, 200, 120, 0.7)');
+      sun.addColorStop(1, 'rgba(255, 160, 120, 0)');
+      g.fillStyle = sun;
+      g.beginPath(); g.arc(360, 220, 95, 0, Math.PI * 2); g.fill();
+    } else {
+      // Default: Cozy Sunlit Spring Day (A Day Out Ghibli pastel sky!)
+      grad.addColorStop(0.0, '#58b4ff');
+      grad.addColorStop(0.32, '#8cd3ff');
+      grad.addColorStop(0.56, '#c7ecff');
+      grad.addColorStop(0.74, '#fff7e8');
+      grad.addColorStop(1.0, '#e9f5db');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+
+      // Soft warm sunlit glow
+      const sun = g.createRadialGradient(380, 140, 10, 380, 140, 95);
+      sun.addColorStop(0, '#ffffff');
+      sun.addColorStop(0.3, 'rgba(255, 248, 210, 0.78)');
+      sun.addColorStop(1, 'rgba(255, 248, 210, 0)');
+      g.fillStyle = sun;
+      g.beginPath(); g.arc(380, 140, 95, 0, Math.PI * 2); g.fill();
+
+      // Painted soft pastel horizon clouds
+      g.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      for (let i = 0; i < 9; i++) {
+        const cx = (i * 68 + 20) % 512;
+        const cy = 225 + (i % 3) * 18;
+        g.beginPath();
+        g.arc(cx, cy, 22, 0, Math.PI * 2);
+        g.arc(cx + 22, cy - 6, 26, 0, Math.PI * 2);
+        g.arc(cx + 44, cy, 20, 0, Math.PI * 2);
+        g.fill();
+      }
     }
-
-    g.fillStyle = '#fff5cc';
-    g.beginPath();
-    g.arc(380, 120, 26, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#161a47';
-    g.beginPath();
-    g.arc(390, 114, 22, 0, Math.PI * 2);
-    g.fill();
-
-    g.fillStyle = 'rgba(0, 240, 255, 0.2)';
-    g.fillRect(0, 320, 512, 16);
-    g.fillStyle = 'rgba(255, 42, 122, 0.25)';
-    g.fillRect(0, 336, 512, 24);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.Mesh(
-      new THREE.SphereGeometry(140, 24, 16),
-      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
-    );
+    return tex;
+  }
+
+  function createAnimeSkyDome() {
+    const mat = new THREE.MeshBasicMaterial({ map: createSkyTexture('day'), side: THREE.BackSide, fog: false });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 16), mat);
+    mesh.userData.setSkyMode = (mode) => {
+      mat.map = createSkyTexture(mode);
+      mat.needsUpdate = true;
+    };
+    return mesh;
   }
 
   function createScrambleGroundTexture() {
@@ -387,12 +523,103 @@
     const droneRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 6, 16), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
     droneRing.rotation.x = Math.PI / 2;
     drone.add(droneBody, droneEye, droneRing);
+    drone.visible = false; // Replaced by 3D Shiba Companion (WangWang!)
     root.add(drone);
+    root.add(makeContactShadow(0.75, 0.85));
 
     return {
       root, leftLeg, rightLeg, torsoGroup, weaponPivot,
       bladeMat, slashArc, slashArcMat, scarfSegs, drone
     };
+  }
+
+  // Adorable 3D Shiba Inu Companion ("왕왕이" / Hachiko) walking right beside the player!
+  function buildShibaCompanion3D() {
+    const root = new THREE.Group();
+    root.add(makeContactShadow(0.55, 0.8));
+
+    const bodyGroup = new THREE.Group();
+    bodyGroup.position.y = 0.44;
+    root.add(bodyGroup);
+
+    const shibaOrange = 0xf4a259;
+    const shibaCream = 0xfff3df;
+
+    // Torso + fluffy cream chest
+    const body = makeOutlinedMesh(new THREE.CapsuleGeometry(0.24, 0.36, 6, 10), shibaOrange, {}, 1.08);
+    body.rotation.x = Math.PI / 2;
+    bodyGroup.add(body);
+
+    const chest = makeOutlinedMesh(new THREE.SphereGeometry(0.23, 10, 8), shibaCream, {}, 1.05);
+    chest.position.set(0, -0.04, 0.16);
+    bodyGroup.add(chest);
+
+    // Cute red adventure bandana around neck
+    const bandana = makeOutlinedMesh(new THREE.TorusGeometry(0.21, 0.055, 6, 14), 0xff4d6d, {}, 1.1);
+    bandana.rotation.x = Math.PI / 2;
+    bandana.position.set(0, 0.08, 0.24);
+    bodyGroup.add(bandana);
+
+    // Tiny cozy traveler backpack on back
+    const pack = makeOutlinedMesh(new THREE.BoxGeometry(0.26, 0.18, 0.22), 0x4ea8de, {}, 1.09);
+    pack.position.set(0, 0.22, -0.02);
+    bodyGroup.add(pack);
+
+    // Round Shiba head + cream cheeks + snout
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.24, 0.34);
+    bodyGroup.add(headGroup);
+
+    const head = makeOutlinedMesh(new THREE.SphereGeometry(0.26, 12, 10), shibaOrange, {}, 1.07);
+    headGroup.add(head);
+
+    const muzzle = makeOutlinedMesh(new THREE.SphereGeometry(0.14, 10, 8), shibaCream, {}, 1.05);
+    muzzle.position.set(0, -0.06, 0.19);
+    muzzle.scale.set(1.15, 0.85, 1.0);
+    headGroup.add(muzzle);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1e1b18 }));
+    nose.position.set(0, -0.02, 0.31);
+    headGroup.add(nose);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e1b18 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), eyeMat);
+    eyeL.position.set(-0.1, 0.05, 0.22);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.1;
+    headGroup.add(eyeL, eyeR);
+
+    // Pointy Shiba ears
+    const earGeo = new THREE.ConeGeometry(0.09, 0.22, 6);
+    const earL = makeOutlinedMesh(earGeo, shibaOrange, {}, 1.1);
+    earL.position.set(-0.15, 0.25, 0.0);
+    earL.rotation.z = 0.28;
+    const earR = makeOutlinedMesh(earGeo, shibaOrange, {}, 1.1);
+    earR.position.set(0.15, 0.25, 0.0);
+    earR.rotation.z = -0.28;
+    headGroup.add(earL, earR);
+
+    // Curled Shiba tail!
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 0.16, -0.34);
+    const tail = makeOutlinedMesh(new THREE.TorusGeometry(0.11, 0.055, 6, 12, Math.PI * 1.45), shibaOrange, {}, 1.1);
+    tail.rotation.y = Math.PI / 2;
+    tail.position.y = 0.08;
+    tailGroup.add(tail);
+    bodyGroup.add(tailGroup);
+
+    // 4 cute trotting legs
+    const legGeo = new THREE.CapsuleGeometry(0.06, 0.18, 4, 8);
+    const legs = [];
+    const legCoords = [[-0.13, -0.24, 0.2], [0.13, -0.24, 0.2], [-0.13, -0.24, -0.2], [0.13, -0.24, -0.2]];
+    legCoords.forEach(([lx, ly, lz]) => {
+      const l = makeOutlinedMesh(legGeo, shibaCream, {}, 1.1);
+      l.position.set(lx, ly, lz);
+      bodyGroup.add(l);
+      legs.push(l);
+    });
+
+    return { root, bodyGroup, headGroup, tailGroup, legs };
   }
 
   function buildMojibake3D(weakEl) {
@@ -629,11 +856,15 @@
     toonMat,
     addOutline,
     makeOutlinedMesh,
+    makeContactShadow,
+    createBuildingFacadeTexture,
+    createSkyTexture,
     createAnimeSkyDome,
     createScrambleGroundTexture,
     makeBillboardTexture,
     makeKanjiBadgeSprite,
     buildProtagonist3D,
+    buildShibaCompanion3D,
     buildMojibake3D,
     buildBoss3D,
     buildRamenShop3D,
