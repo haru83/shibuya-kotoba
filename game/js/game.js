@@ -598,7 +598,8 @@
   }
 
   function updateHudBars() {
-    const isPeacefulExplore = (state.mode === 'world' && state.enemies.length === 0) || state.mode === 'interior';
+    const isCombatMode = state.mode === 'boss' || state.mode === 'purge' || state.enemies.length > 0;
+    const isPeacefulExplore = !isCombatMode;
     hudLayer.classList.toggle('explore-hud', isPeacefulExplore);
     if (hero && hero.katanaGroup) {
       hero.katanaGroup.visible = !isPeacefulExplore;
@@ -1078,6 +1079,7 @@
     hudQuestText.textContent = '드래그 조준 · 撃 버튼으로 3D [閉] 봉인 파괴!';
     renderKotobaDock();
     updatePurgeHud();
+    updateHudBars();
   }
 
   function updatePurgeHud() {
@@ -1252,6 +1254,7 @@
     hudQuestText.textContent = '탄막 회피 후 회화 패링(言霊波)으로 그로기 유발!';
     renderKotobaDock();
     updateBossHud();
+    updateHudBars();
   }
 
   function triggerBossParry() {
@@ -1665,7 +1668,6 @@
 
   function startGame() {
     titleScreen.classList.add('hidden');
-    hudLayer.classList.remove('hidden');
     returnToWorld();
     Sound.ui();
   }
