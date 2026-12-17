@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOTOBA: SHIBUYA — Interactive Game Screen & HUD Prototype</title>
+  <style>
+    :root {
+      --cyan: #00f0ff;
+      --pink: #ff4fd8;
+      --crimson: #ff2a55;
+      --violet: #9d5cff;
+      --gold: #ffb800;
+      --bg-dark: #070a12;
+      --panel: rgba(10, 15, 28, 0.82);
+      --border: rgba(0, 240, 255, 0.35);
+      --text: #eef4ff;
+      --muted: #98a9c8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Noto Sans JP", sans-serif;
+      background: #05070d;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 1280px;
+      background: rgba(13, 19, 34, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: linear-gradient(135deg, var(--cyan), var(--pink));
+      color: #05070d;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.06em;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.02em; }
+
+    .controls-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ctrl-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .pill-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .pill-btn.active {
+      background: rgba(0, 240, 255, 0.18);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+    }
+
+    .scenario-tabs {
+      width: 100%;
+      max-width: 1280px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 960px) { .scenario-tabs { grid-template-columns: repeat(3, 1fr); } }
+    .tab-btn {
+      background: rgba(15, 22, 40, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--muted);
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover { border-color: rgba(0, 240, 255, 0.5); color: var(--text); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(255, 79, 216, 0.14));
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.2);
+    }
+    .tab-num { font-size: 11px; font-weight: 700; color: var(--cyan); display: block; margin-bottom: 3px; }
+    .tab-title { font-size: 13px; font-weight: 700; display: block; }
+    .tab-sub { font-size: 11px; opacity: 0.78; display: block; margin-top: 2px; }
+
+    .viewport-wrap {
+      width: 100%;
+      max-width: 1280px;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      background: radial-gradient(circle at 50% 40%, #16223d, #05070d 75%);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      user-select: none;
+    }
+
+    .scene-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: opacity 0.3s ease, filter 0.3s ease;
+    }
+
+    .hud-layer {
+      position: absolute;
+      inset: 0;
+      padding: 22px 26px;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    .hud-layer.hidden-hud { opacity: 0.08; }
+    .hud-layer * { pointer-events: auto; }
+
+    ruby rt { font-size: 0.52em; color: var(--cyan); font-weight: 600; transition: opacity 0.2s; }
+    body.furi-none ruby rt { opacity: 0; }
+    body.furi-first ruby[data-mastered="true"] rt { opacity: 0; }
+
+    .status-bars {
+      position: absolute;
+      top: 22px;
+      left: 26px;
+      width: 240px;
+      background: rgba(8, 12, 24, 0.7);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 11px; font-weight: 700; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-label { width: 32px; color: var(--muted); }
+    .bar-track { flex: 1; height: 7px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
+    .fill-hp { background: linear-gradient(90deg, #ff3e8d, var(--pink)); }
+    .fill-stm { background: linear-gradient(90deg, #d5e6ff, #ffffff); }
+    .fill-fcs { background: linear-gradient(90deg, #7f4cff, var(--violet)); }
+    .fill-cyan { background: linear-gradient(90deg, #009dff, var(--cyan)); }
+    .fill-gold { background: linear-gradient(90deg, #ff8c00, var(--gold)); }
+    .fill-red { background: linear-gradient(90deg, #b80028, var(--crimson)); }
+
+    .toast-banner {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(7, 12, 26, 0.88);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 40;
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+    }
+    .toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(4px); }
+
+    .minimap-box {
+      position: absolute;
+      bottom: 22px;
+      left: 26px;
+      width: 245px;
+      background: rgba(8, 13, 28, 0.8);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .minimap-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+    .minimap-grid {
+      height: 86px;
+      border-radius: 8px;
+      background:
+        linear-gradient(90deg, rgba(0,240,255,0.12) 1px, transparent 1px) 0 0 / 22px 22px,
+        linear-gradient(rgba(0,240,255,0.12) 1px, transparent 1px) 0 0 / 22px 22px,
+        rgba(5, 9, 20, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--pink);
+      font-weight: 700;
+    }
+    .scan-card {
+      position: absolute;
+      top: 46%;
+      left: 52%;
+      transform: translate(-50%, -50%);
+      background: rgba(8, 16, 34, 0.86);
+      border: 1.5px solid var(--cyan);
+      border-radius: 12px;
+      padding: 14px 18px;
+      text-align: center;
+      box-shadow: 0 0 26px rgba(0, 240, 255, 0.32);
+      cursor: pointer;
+    }
+    .scan-kanji { font-size: 32px; font-weight: 800; letter-spacing: 0.08em; }
+    .scan-btn {
+      margin-top: 8px;
+      display: inline-block;
+      background: var(--cyan);
+      color: #05070d;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 6px;
+    }
+
+    .sentence-chain {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(8, 13, 28, 0.86);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 14px;
+    }
+    .chain-tile {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(0, 240, 255, 0.35);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .chain-tile:hover { transform: translateY(-2px); border-color: var(--cyan); }
+    .chain-tile.lit {
+      background: rgba(0, 240, 255, 0.25);
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.5);
+    }
+    .combo-badge {
+      position: absolute;
+      top: 22px;
+      right: 26px;
+      text-align: right;
+      background: rgba(12, 16, 30, 0.8);
+      border: 1px solid rgba(255, 184, 0, 0.5);
+      border-radius: 12px;
+      padding: 10px 16px;
+    }
+    .combo-num { font-size: 28px; font-weight: 900; color: var(--gold); line-height: 1; }
+
+    .purge-top {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 380px;
+      background: rgba(8, 12, 24, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      text-align: center;
+    }
+    .purge-target {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 136px;
+      height: 136px;
+      border-radius: 50%;
+      border: 2px dashed var(--crimson);
+      background: rgba(255, 42, 85, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: crosshair;
+      transition: transform 0.1s ease;
+    }
+    .purge-target:active { transform: translate(-50%, -50%) scale(0.92); }
+    .launcher-bar {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      background: rgba(8, 12, 24, 0.86);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+    .slot-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .slot-btn span { font-size: 10px; color: var(--muted); }
+    .slot-btn.active {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.22);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+    }
+
+    .subtitle-box {
+      position: absolute;
+      bottom: 24px;
+      left: 26px;
+      width: 56%;
+      background: rgba(8, 12, 24, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+    }
+    .speaker-tag {
+      display: inline-block;
+      background: rgba(0, 240, 255, 0.16);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .dialogue-text { font-size: 22px; font-weight: 700; line-height: 1.5; }
+    .dialogue-hint { font-size: 13px; color: var(--gold); margin-top: 8px; display: none; }
+    .dialogue-hint.show { display: block; }
+
+    .choice-stack {
+      position: absolute;
+      right: 26px;
+      bottom: 24px;
+      width: 310px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .choice-card {
+      background: rgba(10, 16, 32, 0.88);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 11px 14px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .choice-card:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.18);
+      transform: translateX(-4px);
+    }
+
+    .boss-bar {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 460px;
+      background: rgba(12, 10, 22, 0.88);
+      border: 1px solid rgba(255, 42, 85, 0.5);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    .parry-ring {
+      position: absolute;
+      right: 356px;
+      bottom: 60px;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 4px solid var(--crimson);
+      background: rgba(12, 10, 22, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 24px rgba(255, 42, 85, 0.45);
+    }
+
+    .phone-frame {
+      position: absolute;
+      right: 40px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 320px;
+      background: rgba(9, 14, 28, 0.94);
+      border: 2px solid rgba(0, 240, 255, 0.55);
+      border-radius: 26px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    .phone-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0 12px; }
+    .phone-tab {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 4px;
+      cursor: pointer;
+    }
+    .phone-tab.active { background: rgba(0,240,255,0.2); border-color: var(--cyan); color: var(--cyan); }
+    .codex-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .meta-footer {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+  </style>
+</head>
+<body class="furi-all">
+  <div class="toolbar">
+    <div class="brand">
+      <span class="brand-badge">PROTOTYPE</span>
+      <h1>KOTOBA: SHIBUYA — Interactive HUD &amp; Camera Simulator</h1>
+    </div>
+    <div class="controls-group">
+      <span class="ctrl-label">후리가나:</span>
+      <button class="pill-btn active" onclick="setFurigana('all', this)">전체 표시 (N5)</button>
+      <button class="pill-btn" onclick="setFurigana('first', this)">초회만 (N4)</button>
+      <button class="pill-btn" onclick="setFurigana('none', this)">숨김 (N3+)</button>
+      <button class="pill-btn" id="hudToggleBtn" onclick="toggleHud()">HUD 숨김 [H]</button>
+      <label class="ctrl-label" style="margin-left:6px;">
+        오버레이 투명도
+        <input type="range" min="15" max="100" value="95" oninput="setOverlayOpacity(this.value)" style="vertical-align:middle;width:72px;" />
+      </label>
+    </div>
+  </div>
+
+  <div class="scenario-tabs" id="scenarioTabs">
+    <button class="tab-btn active" onclick="switchScene(1)">
+      <span class="tab-num">SCENARIO 01 · [1]</span>
+      <span class="tab-title">시부야 탐색 &amp; 간판 해독</span>
+      <span class="tab-sub">3인칭 숄더뷰 · 3D 미니맵</span>
+    </button>
+    <button class="tab-btn" onclick="switchScene(2)">
+      <span class="tab-num">SCENARIO 02 · [2]</span>
+      <span class="tab-title">코토바 액션 전투</span>
+      <span class="tab-sub">동적 3인칭 · 문장 오의</span>
+    </button>
+    <button class="tab-btn" onclick="switchScene(3)">
+      <span class="tab-num">SCENARIO 03 · [3]</span>
+      <span class="tab-title">지하철 노이즈 정화</span>
+      <span class="tab-sub">1인칭 FPS · Aftershock식</span>
+    </button>
+    <button class="tab-btn" onclick="switchScene(4)">
+      <span class="tab-num">SCENARIO 04 · [4]</span>
+      <span class="tab-title">라멘집 실전 회화</span>
+      <span class="tab-sub">시네마틱 OTS · DDA 힌트</span>
+    </button>
+    <button class="tab-btn" onclick="switchScene(5)">
+      <span class="tab-num">SCENARIO 05 · [5]</span>
+      <span class="tab-title">보스전 회화 패링</span>
+      <span class="tab-sub">로우앵글 · QTE/STT 반격</span>
+    </button>
+    <button class="tab-btn" onclick="switchScene(6)">
+      <span class="tab-num">SCENARIO 06 · [6]</span>
+      <span class="tab-title">스마트폰 코토바 도감</span>
+      <span class="tab-sub">1인칭 오버레이 · 음성 재생</span>
+    </button>
+  </div>
+
+  <div class="viewport-wrap">
+    <img id="sceneBg" class="scene-bg" src="../images/01_exploration_shibuya_3p.png" alt="Scene Concept" />
+    <div id="toastBanner" class="toast-banner">알림</div>
+    <div id="hudLayer" class="hud-layer"></div>
+  </div>
+
+  <div class="meta-footer">
+    <span id="sceneMeta">현재 시점: 3인칭 숄더뷰 (FOV 68°) · 벤치마크: GTA 6 자동 숨김 HUD + 3D 위성 미니맵</span>
+    <span>단축키: [1]~[6] 시나리오 전환 · [H] HUD 토글</span>
+  </div>
+
+  <script>
+    const scenes = {
+      1: { img: "../images/01_exploration_shibuya_3p.png", meta: "현재 시점: 3인칭 숄더뷰 (FOV 68°) · 벤치마크: GTA 6 자동 숨김 HUD + 3D 위성 미니맵" },
+      2: { img: "../images/02_combat_kotodama_action_3p.png", meta: "현재 시점: 역동적 3인칭 액션뷰 (FOV 75°) · 한자 브레이크 슬로모션 + 문장 오의 체인" },
+      3: { img: "../images/03_purge_subway_1p_fps.png", meta: "현재 시점: 1인칭 FPS 정화뷰 (FOV 80°) · 벤치마크: Aftershock식 3D 복셀 파괴 + 5슬롯 런처" },
+      4: { img: "../images/04_dialogue_ramen_shop_ots.png", meta: "현재 시점: 시네마틱 대화 숄더뷰 (FOV 50°) · GTA 6식 우측 세로 선택지 + AI 드론 힌트(DDA)" },
+      5: { img: "../images/05_boss_conversation_parry.png", meta: "현재 시점: 로우앵글 대치 보스뷰 (FOV 62°) · 실시간 회화 패링 QTE + STT 음성 반격" },
+      6: { img: "../images/06_smartphone_kotoba_codex.png", meta: "현재 시점: 1인칭 스마트폰 오버레이 (FOV 55°) · KOTOBA CODEX 단어장·원어민 발음·구역 해방도" }
+    };
+
+    let currentScene = 1;
+    let minimapMode = 0;
+    let chainStep = 0;
+    let comboCount = 12;
+    let purgeScore = 148250;
+    let purgePct = 64;
+    let activeSlot = 2;
+    let bossStagger = 62;
+    let parryTimerId = null;
+    let codexTab = "words";
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function setFurigana(mode, btn) {
+      document.body.className = "furi-" + mode;
+      document.querySelectorAll(".toolbar .pill-btn").forEach((b, i) => { if (i < 3) b.classList.remove("active"); });
+      if (btn) btn.classList.add("active");
+      showToast("스마트 후리가나 모드: " + (mode === "all" ? "전체 표시 (N5)" : mode === "first" ? "초회만 표시 (N4)" : "숨김 (N3+)"));
+    }
+
+    function toggleHud() {
+      const hud = document.getElementById("hudLayer");
+      const btn = document.getElementById("hudToggleBtn");
+      hud.classList.toggle("hidden-hud");
+      btn.classList.toggle("active");
+    }
+
+    function setOverlayOpacity(val) {
+      const hud = document.getElementById("hudLayer");
+      if (!hud.classList.contains("hidden-hud")) hud.style.opacity = val / 100;
+    }
+
+    function speakJa(text) {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "ja-JP";
+        u.rate = 0.95;
+        window.speechSynthesis.speak(u);
+        showToast("일본어 음성 재생: " + text);
+      }
+    }
+
+    function statusBarsHTML(hp = 92, stm = 78, fcs = 100) {
+      return `
+        <div class="status-bars">
+          <div class="bar-row"><span class="bar-label">HP</span><div class="bar-track"><div class="bar-fill fill-hp" style="width:${hp}%"></div></div></div>
+          <div class="bar-row"><span class="bar-label">STM</span><div class="bar-track"><div class="bar-fill fill-stm" style="width:${stm}%"></div></div></div>
+          <div class="bar-row"><span class="bar-label">FCS</span><div class="bar-track"><div class="bar-fill fill-fcs" style="width:${fcs}%"></div></div></div>
+        </div>
+      `;
+    }
+
+    function renderScene(id) {
+      clearInterval(parryTimerId);
+      const hud = document.getElementById("hudLayer");
+      if (id === 1) {
+        const modes = ["3D SATELLITE", "2D FLAT MAP", "COMPASS MODE"];
+        hud.innerHTML = `
+          ${statusBarsHTML(95, 84, 100)}
+          <div class="scan-card" onclick="speakJa('しぶや'); showToast('간판 해독 완료! [渋谷 · しぶや] 코토바 도감에 등록됨')">
+            <div style="font-size:11px;color:var(--cyan);font-weight:700;margin-bottom:4px;">AI DRONE AR SCAN</div>
+            <div class="scan-kanji"><ruby data-mastered="false">渋<rt>しぶ</rt></ruby><ruby data-mastered="false">谷<rt>や</rt></ruby></div>
+            <div class="scan-btn">[E] 해독하기 / 발음 듣기</div>
+          </div>
+          <div class="minimap-box">
+            <div class="minimap-header">
+              <span>SHIBUYA CROSSING</span>
+              <button class="pill-btn" style="padding:2px 6px;font-size:10px;" onclick="minimapMode=(minimapMode+1)%3; renderScene(1);">${modes[minimapMode]}</button>
+            </div>
+            <div class="minimap-grid">${modes[minimapMode]} · 목적지 120m ↗</div>
+          </div>
+        `;
+      } else if (id === 2) {
+        const words = [
+          { jp: "<ruby data-mastered='true'>私<rt>わたし</rt></ruby>" },
+          { jp: "は" },
+          { jp: "<ruby data-mastered='false'>剣<rt>けん</rt></ruby>" },
+          { jp: "を" },
+          { jp: "<ruby data-mastered='false'>振<rt>ふ</rt></ruby>る" }
+        ];
+        hud.innerHTML = `
+          ${statusBarsHTML(88, 65, 90)}
+          <div class="combo-badge">
+            <div class="combo-num">${comboCount} HIT</div>
+            <div style="font-size:12px;font-weight:800;color:var(--cyan);">KANJI BREAK! (火 ← 水)</div>
+          </div>
+          <div class="sentence-chain">
+            <button class="pill-btn" onclick="speakJa('わたしはけんをふる')">🎤 STT</button>
+            ${words.map((w, i) => `<button class="chain-tile ${i < chainStep ? 'lit' : ''}" onclick="hitChain(${i})">${w.jp}</button>`).join('<span style="color:var(--cyan);font-weight:800;">+</span>')}
+          </div>
+        `;
+      } else if (id === 3) {
+        const slots = ["衝", "破", "解", "爆", "斬"];
+        hud.innerHTML = `
+          <div class="purge-top">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-bottom:6px;">
+              <span style="color:var(--cyan);">PURIFICATION ${purgePct}%</span>
+              <span>TIME 02:45</span>
+              <span style="color:var(--gold);">SCORE ${purgeScore.toLocaleString()}</span>
+            </div>
+            <div class="bar-track" style="height:10px;"><div class="bar-fill fill-cyan" style="width:${purgePct}%"></div></div>
+          </div>
+          <div class="purge-target" onclick="firePurge()">
+            <div style="font-size:38px;font-weight:900;color:#fff;text-shadow:0 0 14px var(--crimson);"><ruby data-mastered="false">閉<rt>へい</rt></ruby></div>
+            <div style="font-size:11px;font-weight:700;color:var(--cyan);">클릭하여 복셀 파쇄</div>
+          </div>
+          <div class="launcher-bar">
+            ${slots.map((s, idx) => `<button class="slot-btn ${activeSlot === idx + 1 ? 'active' : ''}" onclick="activeSlot=${idx+1}; renderScene(3); showToast('런처 슬롯 [${idx+1}] ${s} 장착');">${s}<span>${idx+1}</span></button>`).join("")}
+          </div>
+        `;
+      } else if (id === 4) {
+        hud.innerHTML = `
+          <button class="pill-btn" style="position:absolute;top:22px;right:26px;" onclick="document.getElementById('ramenHint').classList.toggle('show')">🤖 AI DRONE HINT [R1]</button>
+          <div class="subtitle-box">
+            <div class="speaker-tag">大将 | TAISHO</div>
+            <div class="dialogue-text">
+              <ruby data-mastered="false">麺<rt>めん</rt></ruby>の<ruby data-mastered="false">硬<rt>かた</rt></ruby>さはどうしますか？
+              <button class="pill-btn" style="margin-left:8px;vertical-align:middle;" onclick="speakJa('めんのかたさはどうしますか')">🔊</button>
+            </div>
+            <div id="ramenHint" class="dialogue-hint">💡 드론 힌트: "면의 익힘 정도(단단함)는 어떻게 하시겠습니까?" — かため(꼬들), ふつう(보통), やわらかめ(부드럽게)</div>
+          </div>
+          <div class="choice-stack">
+            <button class="choice-card" onclick="answerRamen('かため', '꼬들면으로 주문 완료! 도감 숙련도 +1')">[1] かため (단단하게)</button>
+            <button class="choice-card" onclick="answerRamen('ふつう', '보통 면으로 주문 완료! 도감 숙련도 +1')">[2] ふつう (보통)</button>
+            <button class="choice-card" onclick="answerRamen('やわらかめ', '부드러운 면으로 주문 완료! 도감 숙련도 +1')">[3] やわらかめ (부드럽게)</button>
+          </div>
+        `;
+      } else if (id === 5) {
+        let timeLeft = 2.5;
+        hud.innerHTML = `
+          ${statusBarsHTML(76, 52, 85)}
+          <div class="boss-bar">
+            <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;margin-bottom:5px;">
+              <span style="color:var(--crimson);">SHIBUYA SUBWAY ANOMALY</span>
+              <span style="color:var(--gold);">STAGGER ${bossStagger}%</span>
+            </div>
+            <div class="bar-track" style="height:8px;margin-bottom:5px;"><div class="bar-fill fill-red" style="width:68%"></div></div>
+            <div class="bar-track" style="height:6px;"><div class="bar-fill fill-gold" style="width:${bossStagger}%"></div></div>
+          </div>
+          <div class="subtitle-box" style="border-color:rgba(255,42,85,0.6);">
+            <div class="speaker-tag" style="border-color:var(--crimson);color:var(--crimson);background:rgba(255,42,85,0.16);">BOSS 言霊 ATTACK</div>
+            <div class="dialogue-text">
+              <ruby data-mastered="false">貴様<rt>きさま</rt></ruby>、<ruby data-mastered="false">何者<rt>なにもの</rt></ruby>だ！ここを<ruby data-mastered="false">通<rt>とお</rt></ruby>すわけにはいかん！
+            </div>
+          </div>
+          <div class="parry-ring">
+            <div style="font-size:10px;color:var(--muted);font-weight:700;">PARRY WINDOW</div>
+            <div id="parryClock" style="font-size:24px;font-weight:900;color:var(--cyan);">2.5s</div>
+          </div>
+          <div class="choice-stack">
+            <button class="choice-card" onclick="triggerParry(true, '失礼します、通してください')">[1] 失礼します、通してください (정중 반박)</button>
+            <button class="choice-card" style="border-color:var(--crimson);" onclick="triggerParry(true, 'お前を止める者だ')">[2] お前を止める者だ！(강경 패링)</button>
+            <button class="choice-card" onclick="triggerParry(false, '道を譲ってください')">[3] 道を譲ってください (단순 요청)</button>
+          </div>
+        `;
+        parryTimerId = setInterval(() => {
+          timeLeft = Math.max(0, +(timeLeft - 0.1).toFixed(1));
+          const clk = document.getElementById("parryClock");
+          if (clk) clk.textContent = timeLeft.toFixed(1) + "s";
+          if (timeLeft <= 0) {
+            clearInterval(parryTimerId);
+            showToast("패링 시간 초과 — 다시 선택하거나 시나리오 [5]를 재클릭하세요.");
+          }
+        }, 100);
+      } else if (id === 6) {
+        const bodyMap = {
+          words: `
+            <div class="codex-card">
+              <span style="background:var(--gold);color:#05070d;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;">JLPT N4</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+                <div>
+                  <div style="font-size:22px;font-weight:800;"><ruby data-mastered="false">硬<rt>かた</rt></ruby>さ</div>
+                  <div style="font-size:12px;color:var(--muted);">단단함 / 익힘 정도</div>
+                </div>
+                <button class="pill-btn active" onclick="speakJa('かたさ。めんのかたさはどうしますか？')">🔊 AUDIO</button>
+              </div>
+              <div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:13px;">
+                <div>麺の硬さはどうしますか？</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">면의 익힘 정도는 어떻게 하시겠습니까?</div>
+              </div>
+              <div style="margin-top:8px;color:var(--gold);font-size:13px;">MASTERY ★★★☆☆</div>
+            </div>
+          `,
+          grammar: `
+            <div class="codex-card">
+              <div style="font-size:13px;font-weight:800;color:var(--cyan);">[명사] は [목적어] を [동사]</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:6px;">전투 문장 오의 기본 어순: 주격 조사 は와 목적격 조사 を를 올바른 순서로 연결하면 광역 참격 발동.</div>
+            </div>
+          `,
+          map: `
+            <div class="codex-card">
+              <div style="font-size:12px;font-weight:700;margin-bottom:6px;">시부야 5개 구역 해방 현황</div>
+              <div style="font-size:12px;line-height:1.8;">
+                1. 하치코 광장 (N5) — <span style="color:var(--cyan);">100%</span><br/>
+                2. 센터가이 (N5~N4) — <span style="color:var(--cyan);">80%</span><br/>
+                3. 시부야 109 (N4) — <span style="color:var(--gold);">30%</span><br/>
+                4. 요요기 공원 (N4~N3) — 0%<br/>
+                5. 시부야역 지하 (N3+) — 잠금
+              </div>
+            </div>
+          `,
+          quest: `
+            <div class="codex-card">
+              <div style="font-size:12px;font-weight:800;color:var(--pink);">MAIN: 시부야역 노이즈 근원지 추적</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:6px;">SUB: 센터가이 라멘집 주문 완료 (보상: 코토바 3개)</div>
+            </div>
+          `
+        };
+        hud.innerHTML = `
+          <div class="phone-frame">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+              <span>23:42</span><span style="color:var(--cyan);font-weight:800;">KOTOBA CODEX</span><span>5G 92%</span>
+            </div>
+            <div class="phone-tabs">
+              <button class="phone-tab ${codexTab==='words'?'active':''}" onclick="codexTab='words';renderScene(6)">단어장</button>
+              <button class="phone-tab ${codexTab==='grammar'?'active':''}" onclick="codexTab='grammar';renderScene(6)">문법</button>
+              <button class="phone-tab ${codexTab==='map'?'active':''}" onclick="codexTab='map';renderScene(6)">시부야 맵</button>
+              <button class="phone-tab ${codexTab==='quest'?'active':''}" onclick="codexTab='quest';renderScene(6)">퀘스트</button>
+            </div>
+            ${bodyMap[codexTab]}
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">시부야 구역 해방도 · 42% CLEARED</div>
+            <div class="bar-track" style="height:8px;"><div class="bar-fill fill-cyan" style="width:42%"></div></div>
+          </div>
+        `;
+      }
+    }
+
+    function hitChain(idx) {
+      if (idx === chainStep) {
+        chainStep++;
+        comboCount++;
+        if (chainStep === 5) {
+          speakJa("わたしはけんをふる");
+          showToast("⚡ 문장 오의 발동! [私は剣を振る] — 광역 참격!");
+          chainStep = 0;
+        }
+        renderScene(2);
+      } else {
+        showToast("어순이 다릅니다! [私 → は → 剣 → を → 振る] 순서로 연결하세요.");
+      }
+    }
+
+    function firePurge() {
+      purgeScore += 4800;
+      purgePct = Math.min(100, purgePct + 12);
+      renderScene(3);
+      if (purgePct >= 100) {
+        showToast("✨ 시부야역 개찰구 봉인(閉) 정화 완료!");
+        purgePct = 20;
+      } else {
+        showToast("💥 복셀 블록 파쇄! +4,800 PTS");
+      }
+    }
+
+    function answerRamen(jp, msg) {
+      speakJa(jp + "でおねがいします");
+      showToast(msg);
+    }
+
+    function triggerParry(isPerfect, jp) {
+      clearInterval(parryTimerId);
+      speakJa(jp);
+      if (isPerfect) {
+        bossStagger = Math.min(100, bossStagger + 38);
+        renderScene(5);
+        showToast("⚡ PERFECT PARRY! 보스 그로기(STAGGER) 상태 돌입!");
+      } else {
+        showToast("가드 성공 — 강경 패링 또는 정중 반박 선택 시 그로기 누적!");
+      }
+    }
+
+    function switchScene(id) {
+      currentScene = id;
+      document.getElementById("sceneBg").src = scenes[id].img;
+      document.getElementById("sceneMeta").textContent = scenes[id].meta;
+      document.querySelectorAll(".tab-btn").forEach((b, i) => b.classList.toggle("active", i + 1 === id));
+      renderScene(id);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key >= "1" && e.key <= "6") switchScene(Number(e.key));
+      if (e.key.toLowerCase() === "h") toggleHud();
+    });
+
+    renderScene(1);
+  </script>
+</body>
+</html>

@@ -1,0 +1,1626 @@
+(function () {
+  const THREE = window.THREE;
+  const Data = window.KotobaData;
+  const Sound = window.KotobaSound;
+  const Toon = window.KotobaToon;
+
+  const mount = document.getElementById('webgl-mount');
+  const fxLayer = document.getElementById('world-fx-layer');
+  const titleScreen = document.getElementById('title-screen');
+  const hudLayer = document.getElementById('hud-layer');
+  const purgeCrosshair = document.getElementById('purge-crosshair');
+  const chLockLabel = document.getElementById('ch-lock-label');
+  const bossHud = document.getElementById('boss-hud');
+  const bossTagEl = document.getElementById('boss-tag');
+  const bossNameEl = document.getElementById('boss-name');
+  const bossWeakEl = document.getElementById('boss-weak');
+  const bossHpFill = document.getElementById('boss-hp-fill');
+  const bossStaggerFill = document.getElementById('boss-stagger-fill');
+  const purgeHud = document.getElementById('purge-hud');
+  const purgeScoreEl = document.getElementById('purge-score');
+  const purgeTimerEl = document.getElementById('purge-timer');
+  const purgeFill = document.getElementById('purge-fill');
+  const barHp = document.getElementById('bar-hp');
+  const barSp = document.getElementById('bar-sp');
+  const barOugi = document.getElementById('bar-ougi');
+  const hudYen = document.getElementById('hud-yen');
+  const hudQuestText = document.getElementById('hud-quest-text');
+  const comboBox = document.getElementById('combo-box');
+  const comboNum = document.getElementById('combo-num');
+  const comboLbl = document.getElementById('combo-lbl');
+  const toastBanner = document.getElementById('toast-banner');
+  const minimapWrap = document.getElementById('minimap-wrap');
+  const minimapCanvas = document.getElementById('minimap-canvas');
+  const minimapCtx = minimapCanvas.getContext('2d');
+  const joystickZone = document.getElementById('joystick-zone');
+  const joyKnob = document.getElementById('joy-knob');
+  const kotobaDock = document.getElementById('kotoba-dock');
+  const btnContext = document.getElementById('btn-context');
+  const ctxJp = document.getElementById('ctx-jp');
+  const ctxSub = document.getElementById('ctx-sub');
+  const btnAttack = document.getElementById('btn-attack');
+  const attackJp = document.getElementById('attack-jp');
+  const attackSub = document.getElementById('attack-sub');
+  const btnDash = document.getElementById('btn-dash');
+  const btnFocus = document.getElementById('btn-focus');
+  const btnOugi = document.getElementById('btn-ougi');
+  const ougiPct = document.getElementById('ougi-pct');
+  const btnExitMode = document.getElementById('btn-exit-mode');
+
+  const ougiModal = document.getElementById('ougi-modal');
+  const ougiMeaning = document.getElementById('ougi-meaning');
+  const ougiSlotsEl = document.getElementById('ougi-slots');
+  const ougiChoicesEl = document.getElementById('ougi-choices');
+  const dlgModal = document.getElementById('dialogue-modal');
+  const dlgHintText = document.getElementById('dialogue-hint-text');
+  const dlgSpeaker = document.getElementById('dlg-speaker');
+  const dlgJp = document.getElementById('dlg-jp');
+  const dlgKr = document.getElementById('dlg-kr');
+  const dlgChoices = document.getElementById('dlg-choices');
+  const parryModal = document.getElementById('parry-modal');
+  const parryBossLine = document.getElementById('parry-boss-line');
+  const parryBossKr = document.getElementById('parry-boss-kr');
+  const parryRing = document.getElementById('parry-ring');
+  const parryTimeNum = document.getElementById('parry-time-num');
+  const parryChoices = document.getElementById('parry-choices');
+  const phoneModal = document.getElementById('phone-modal');
+  const phoneBody = document.getElementById('phone-body');
+  const phoneProgFill = document.getElementById('phone-prog-fill');
+  const phoneProgPct = document.getElementById('phone-prog-pct');
+
+  // --- THREE.JS SETUP ---
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  mount.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0f24);
+  scene.fog = new THREE.Fog(0x161738, 44, 122);
+
+  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 260);
+  scene.add(camera);
+
+  // High-Contrast Anime Cel-Shading Lighting Rig
+  const hemiLight = new THREE.HemisphereLight(0xb8e1ff, 0x321d54, 1.05);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.55);
+  dirLight.position.set(22, 38, 24);
+  scene.add(dirLight);
+
+  const rimLight = new THREE.DirectionalLight(0xff4da6, 0.85);
+  rimLight.position.set(-28, 18, -22);
+  scene.add(rimLight);
+
+  const cyanNeonLight = new THREE.PointLight(0x00f0ff, 2.4, 52);
+  cyanNeonLight.position.set(14, 10, -14);
+  scene.add(cyanNeonLight);
+
+  const pinkNeonLight = new THREE.PointLight(0xff2a7a, 2.4, 52);
+  pinkNeonLight.position.set(-14, 10, -14);
+  scene.add(pinkNeonLight);
+
+  scene.add(Toon.createAnimeSkyDome());
+
+  const worldGroup = new THREE.Group();
+  const purgeGroup = new THREE.Group();
+  const bossGroup = new THREE.Group();
+  const fxGroup = new THREE.Group();
+  scene.add(worldGroup, purgeGroup, bossGroup, fxGroup);
+  purgeGroup.visible = false;
+  bossGroup.visible = false;
+
+  const colliders = [];
+
+  function buildShibuyaWorld() {
+    const groundTex = Toon.createScrambleGroundTexture();
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(110, 110),
+      new THREE.MeshToonMaterial({ map: groundTex, gradientMap: Toon.getToonGradient() })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    worldGroup.add(ground);
+
+    Data.buildings.forEach((b) => {
+      const accentHex = '#' + b.accent.toString(16).padStart(6, '0');
+      if (b.type === 'cylinder') {
+        const cyl = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(b.r, b.r * 1.04, b.h, 18), b.color, {}, 1.03);
+        cyl.position.set(b.x, b.h / 2, b.z);
+        worldGroup.add(cyl);
+
+        for (let y of [8, 15, 22, 28]) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(b.r + 0.25, 0.22, 8, 28),
+            new THREE.MeshBasicMaterial({ color: b.accent })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(b.x, y, b.z);
+          worldGroup.add(ring);
+        }
+
+        const signTex = Toon.makeBillboardTexture(b.sign, b.sub, accentHex, '#180d2c');
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(10.5, 5.2, 0.4), new THREE.MeshBasicMaterial({ map: signTex }));
+        Toon.addOutline(sign, 1.04, 0x070a14);
+        sign.position.set(b.x + 6.2, 11, b.z + 6.2);
+        sign.rotation.y = Math.PI / 4;
+        worldGroup.add(sign);
+
+        colliders.push({ type: 'circle', x: b.x, z: b.z, r: b.r + 1.0 });
+      } else {
+        const box = Toon.makeOutlinedMesh(new THREE.BoxGeometry(b.w, b.h, b.d), b.color, {}, 1.025);
+        box.position.set(b.x, b.h / 2, b.z);
+        worldGroup.add(box);
+
+        const roofTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(b.w + 0.4, 0.55, b.d + 0.4),
+          new THREE.MeshBasicMaterial({ color: b.accent })
+        );
+        roofTrim.position.set(b.x, b.h - 0.5, b.z);
+        worldGroup.add(roofTrim);
+
+        const winMat = new THREE.MeshBasicMaterial({ color: b.accent, transparent: true, opacity: 0.42 });
+        const winBand = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.12, 1.1, b.d + 0.12), winMat);
+        for (let wy = 5; wy < b.h - 3; wy += 4.2) {
+          const wb = winBand.clone();
+          wb.position.set(b.x, wy, b.z);
+          worldGroup.add(wb);
+        }
+
+        const signTex = Toon.makeBillboardTexture(b.sign, b.sub, accentHex, '#0c132a');
+        const signW = Math.min(b.w * 0.86, 13);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signW * 0.5), new THREE.MeshBasicMaterial({ map: signTex }));
+        const dx = -b.x;
+        const dz = -b.z;
+        const faceZ = Math.abs(dz) >= Math.abs(dx);
+        if (faceZ) {
+          sign.position.set(b.x, Math.min(11, b.h * 0.55), b.z + Math.sign(dz) * (b.d / 2 + 0.35));
+          sign.rotation.y = dz > 0 ? 0 : Math.PI;
+        } else {
+          sign.position.set(b.x + Math.sign(dx) * (b.w / 2 + 0.35), Math.min(11, b.h * 0.55), b.z);
+          sign.rotation.y = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        }
+        worldGroup.add(sign);
+
+        colliders.push({
+          type: 'box',
+          minX: b.x - b.w / 2 - 0.8,
+          maxX: b.x + b.w / 2 + 0.8,
+          minZ: b.z - b.d / 2 - 0.8,
+          maxZ: b.z + b.d / 2 + 0.8
+        });
+      }
+    });
+
+    // Street Lamps + Vending Machines at Scramble Corners
+    const lampCoords = [[-13, -13], [13, -13], [-13, 13], [13, 13]];
+    lampCoords.forEach(([lx, lz], i) => {
+      const pole = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.22, 7.5, 8), 0x334155, {}, 1.1);
+      pole.position.set(lx, 3.75, lz);
+      worldGroup.add(pole);
+
+      const lampGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.35, 0.6),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x00f0ff : 0xff2a7a })
+      );
+      lampGlow.position.set(lx - Math.sign(lx) * 0.7, 7.2, lz);
+      worldGroup.add(lampGlow);
+
+      if (i < 2) {
+        const vm = Toon.buildVendingMachine3D(i === 0 ? 0x00f0ff : 0xff4d4d);
+        vm.position.set(lx + Math.sign(lx) * 2.4, 0, lz);
+        vm.rotation.y = i === 0 ? Math.PI / 4 : -Math.PI / 4;
+        worldGroup.add(vm);
+      }
+    });
+
+    // Upgraded Ramen Stall + Taisho NPC
+    const ramenShop = Toon.buildRamenShop3D();
+    ramenShop.position.set(-15.5, 0, 16.5);
+    ramenShop.rotation.y = Math.PI * 0.75;
+    worldGroup.add(ramenShop);
+
+    // Glowing Guide Beacons for Key Landmarks
+    function addGuideBeam(x, z, colorHex) {
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.45, 22, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+      );
+      beam.position.set(x, 11, z);
+      worldGroup.add(beam);
+    }
+    addGuideBeam(-15.5, 16.5, 0xffd53d);
+    addGuideBeam(15.5, 15.5, 0xff2a7a);
+    addGuideBeam(0, -28, 0x00f0ff);
+
+    // Corrupted [閉] Subway Seal Portal
+    const sealGroup = new THREE.Group();
+    sealGroup.position.set(15.5, 0, 15.5);
+    sealGroup.rotation.y = -Math.PI * 0.75;
+    const sealTex = Toon.makeBillboardTexture('閉', 'PURGE GATE', '#ff2a7a', '#21091b');
+    const sealSlab = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.4, 0.55), new THREE.MeshBasicMaterial({ map: sealTex }));
+    Toon.addOutline(sealSlab, 1.06, 0x070a14);
+    sealSlab.position.y = 2.4;
+    sealGroup.add(sealSlab);
+    const sealRing = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.14, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff2a7a }));
+    sealRing.position.y = 2.4;
+    sealGroup.add(sealRing);
+    worldGroup.add(sealGroup);
+
+    // Boss Arena Portal
+    const bossGate = new THREE.Group();
+    bossGate.position.set(0, 0, -28);
+    const gateArch = Toon.makeOutlinedMesh(new THREE.TorusGeometry(3.4, 0.36, 10, 24, Math.PI), 0xff2a7a, { emissive: 0xff2a7a, emissiveIntensity: 0.75 }, 1.08);
+    gateArch.position.y = 0.2;
+    bossGate.add(gateArch);
+    const gateCore = new THREE.Mesh(
+      new THREE.CircleGeometry(3.0, 20),
+      new THREE.MeshBasicMaterial({ color: 0x4c1d95, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    gateCore.position.y = 1.8;
+    bossGate.add(gateCore);
+    worldGroup.add(bossGate);
+
+    const pCount = 90;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 70;
+      pPos[i * 3 + 1] = 1.5 + Math.random() * 20;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0x00f0ff, size: 0.35, transparent: true, opacity: 0.7 });
+    worldGroup.add(new THREE.Points(pGeo, pMat));
+  }
+
+  buildShibuyaWorld();
+
+  const hero = Toon.buildProtagonist3D();
+  scene.add(hero.root);
+
+  const gauntlet = Toon.buildGauntlet3D();
+  gauntlet.group.position.set(0.42, -0.32, -0.76);
+  gauntlet.group.visible = false;
+  camera.add(gauntlet.group);
+
+  const state = {
+    mode: 'title',
+    prevMode: 'world',
+    time: 0,
+    frames: 0,
+    fps: 60,
+    hp: 100,
+    maxHp: 100,
+    sp: 100,
+    maxSp: 100,
+    ougi: 45,
+    yen: 98420,
+    purifiedPct: 42,
+    combo: 0,
+    comboTimer: 0,
+    focusActive: false,
+    hitstop: 0,
+    shake: 0,
+    selectedElemIdx: 0,
+    selectedPurgeIdx: 0,
+    player: {
+      x: 0, z: 14, yaw: Math.PI,
+      dashTimer: 0, dashCd: 0, invuln: 0,
+      slashTimer: 0, slashCombo: 0, walkPhase: 0
+    },
+    cam: { yaw: 0, pitch: 0.28, dist: 6.4, targetFov: 64 },
+    joy: { x: 0, y: 0, active: false, touchId: null },
+    camDrag: { active: false, touchId: null, lastX: 0, lastY: 0 },
+    keys: {},
+    enemies: [],
+    projectiles: [],
+    fxRings: [],
+    nearestInteract: null,
+    activeDlg: null,
+    purge: {
+      voxels: [], debris: [], bolts: [],
+      totalVoxels: 0, destroyed: 0, score: 0,
+      timer: 120, yaw: 0, pitch: 0.08, recoil: 0
+    },
+    boss: {
+      model: null, hp: 600, maxHp: 600, stagger: 0, staggeredTimer: 0,
+      weakIdx: 0, x: 0, z: -4.5, attackTimer: 2.2, parryTimer: 7.5,
+      parryActive: false, parryCountdown: 0, parryData: null, parryIdx: 0, orbs: []
+    }
+  };
+
+  function spawnWorldEnemies() {
+    state.enemies.forEach((e) => worldGroup.remove(e.model.group));
+    state.enemies = [];
+    Data.initialEnemies.forEach((cfg) => {
+      const weakEl = Data.elements.find((el) => el.id === cfg.weak) || Data.elements[0];
+      const model = Toon.buildMojibake3D(weakEl);
+      model.group.position.set(cfg.x, 0, cfg.z);
+      worldGroup.add(model.group);
+      state.enemies.push({
+        id: cfg.id, name: cfg.name, weak: cfg.weak, weakEl,
+        x: cfg.x, z: cfg.z, hp: cfg.hp, maxHp: cfg.hp,
+        hitFlash: 0, atkCd: 1.8 + Math.random() * 1.4, model
+      });
+    });
+  }
+  spawnWorldEnemies();
+
+  const markerEls = {};
+  Data.interactables.forEach((it) => {
+    const el = document.createElement('div');
+    el.className = 'world-marker ' + (it.kind === 'seal' || it.kind === 'boss_gate' ? 'seal' : it.kind === 'npc' ? 'npc' : '');
+    el.textContent = it.marker;
+    el.style.display = 'none';
+    fxLayer.appendChild(el);
+    markerEls[it.id] = el;
+  });
+
+  let toastTimeout = null;
+  function showToast(msg) {
+    toastBanner.textContent = msg;
+    toastBanner.classList.remove('hidden');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toastBanner.classList.add('hidden'), 2200);
+  }
+
+  function projectToScreen(vec3) {
+    const v = vec3.clone().project(camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+      visible: v.z < 1
+    };
+  }
+
+  function spawnFloatingText(worldPos, text, cls) {
+    const p = projectToScreen(worldPos);
+    if (!p.visible) return;
+    const el = document.createElement('div');
+    el.className = 'float-dmg ' + (cls || 'normal');
+    el.textContent = text;
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    fxLayer.appendChild(el);
+    setTimeout(() => el.remove(), 920);
+  }
+
+  function spawnShockRing(pos, colorHex, maxScale) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.95, 24), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.copy(pos);
+    mesh.position.y = Math.max(0.25, pos.y);
+    fxGroup.add(mesh);
+    state.fxRings.push({ mesh, mat, life: 0.42, maxLife: 0.42, maxScale: maxScale || 4.5 });
+  }
+
+  function renderKotobaDock() {
+    kotobaDock.innerHTML = '';
+    if (state.mode === 'purge') {
+      Data.purgeSlots.forEach((slot, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'k-slot' + (state.selectedPurgeIdx === idx ? ' active' : '');
+        b.innerHTML = `<span class="k-kanji">${slot.kanji}</span><span class="k-sub">${slot.label}</span>`;
+        b.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          state.selectedPurgeIdx = idx;
+          Sound.ui();
+          renderKotobaDock();
+        });
+        kotobaDock.appendChild(b);
+      });
+    } else {
+      Data.elements.forEach((el, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'k-slot' + (state.selectedElemIdx === idx ? ' active' : '');
+        b.innerHTML = `<span class="k-kanji" style="color:${el.hex}">${el.kanji}</span><span class="k-sub">${el.label}</span>`;
+        b.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          state.selectedElemIdx = idx;
+          hero.bladeMat.color.setHex(el.color);
+          hero.bladeMat.emissive.setHex(el.color);
+          hero.slashArcMat.color.setHex(el.color);
+          Sound.ui();
+          renderKotobaDock();
+        });
+        kotobaDock.appendChild(b);
+      });
+    }
+  }
+
+  function updateHudBars() {
+    barHp.style.width = Math.max(0, (state.hp / state.maxHp) * 100) + '%';
+    barSp.style.width = Math.max(0, (state.sp / state.maxSp) * 100) + '%';
+    barOugi.style.width = Math.min(100, state.ougi) + '%';
+    hudYen.textContent = '¥' + state.yen.toLocaleString();
+    ougiPct.textContent = Math.floor(state.ougi) + '%';
+    btnOugi.classList.toggle('ready', state.ougi >= 100);
+
+    if (state.combo > 0) {
+      comboBox.classList.remove('hidden');
+      comboNum.textContent = state.combo;
+      comboLbl.textContent = state.combo >= 5 ? 'BREAK!' : 'HIT';
+    } else {
+      comboBox.classList.add('hidden');
+    }
+  }
+
+  function resolveWorldCollision(nx, nz) {
+    const bound = 42;
+    let x = Math.max(-bound, Math.min(bound, nx));
+    let z = Math.max(-bound, Math.min(bound, nz));
+    for (const c of colliders) {
+      if (c.type === 'circle') {
+        const dx = x - c.x, dz = z - c.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < c.r && dist > 0.001) {
+          x = c.x + (dx / dist) * c.r;
+          z = c.z + (dz / dist) * c.r;
+        }
+      } else if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) {
+        const dL = Math.abs(x - c.minX), dR = Math.abs(c.maxX - x);
+        const dT = Math.abs(z - c.minZ), dB = Math.abs(c.maxZ - z);
+        const m = Math.min(dL, dR, dT, dB);
+        if (m === dL) x = c.minX;
+        else if (m === dR) x = c.maxX;
+        else if (m === dT) z = c.minZ;
+        else z = c.maxZ;
+      }
+    }
+    return { x, z };
+  }
+
+  function performSlash() {
+    if (state.mode === 'purge') { firePurgeBolt(); return; }
+    if (state.mode !== 'world' && state.mode !== 'boss') return;
+    if (state.player.slashTimer > 0.14) return;
+
+    const el = Data.elements[state.selectedElemIdx];
+    state.player.slashTimer = 0.28;
+    state.player.slashCombo = (state.player.slashCombo + 1) % 3;
+    hero.slashArcMat.color.setHex(el.color);
+    hero.slashArcMat.opacity = 0.88;
+    hero.slashArc.rotation.z = (state.player.slashCombo % 2 === 0 ? 0.3 : -0.3);
+    Sound.slash();
+
+    if (state.mode === 'world') {
+      let hitAny = false;
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        const dist = Math.hypot(e.x - state.player.x, e.z - state.player.z);
+        if (dist < 4.8) {
+          hitAny = true;
+          const isBreak = el.beats === e.weak;
+          const dmg = isBreak ? 56 : 24;
+          e.hp -= dmg;
+          state.combo += 1;
+          state.comboTimer = 4.0;
+          state.ougi = Math.min(100, state.ougi + (isBreak ? 24 : 10));
+
+          const ePos = new THREE.Vector3(e.x, 2.3, e.z);
+          if (isBreak) {
+            Sound.kanjiBreak();
+            state.hitstop = 0.06;
+            state.shake = 0.28;
+            spawnShockRing(ePos, el.color, 5.2);
+            spawnFloatingText(ePos, `漢字BREAK! ${el.kanji} -${dmg}`, 'break');
+          } else {
+            spawnFloatingText(ePos, `-${dmg}`, 'normal');
+          }
+          if (e.hp <= 0) {
+            worldGroup.remove(e.model.group);
+            state.enemies.splice(i, 1);
+            state.yen += 1200;
+            state.purifiedPct = Math.min(100, state.purifiedPct + 5);
+            spawnShockRing(ePos, 0xffd53d, 6.2);
+            showToast(`${e.name} 정화 완료! (+¥1,200)`);
+          }
+        }
+      }
+      if (!hitAny) {
+        const res = resolveWorldCollision(
+          state.player.x + Math.sin(state.player.yaw) * 0.85,
+          state.player.z + Math.cos(state.player.yaw) * 0.85
+        );
+        state.player.x = res.x;
+        state.player.z = res.z;
+      }
+    } else if (state.mode === 'boss' && state.boss.hp > 0) {
+      const dist = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
+      if (dist < 10.5) {
+        const bossWeak = Data.elements[state.boss.weakIdx];
+        const isBreak = el.beats === bossWeak.id;
+        const mult = state.boss.staggeredTimer > 0 ? 1.8 : 1.0;
+        const dmg = Math.round((isBreak ? 46 : 22) * mult);
+        state.boss.hp = Math.max(0, state.boss.hp - dmg);
+        state.boss.stagger = Math.min(100, state.boss.stagger + (isBreak ? 16 : 6));
+        state.combo += 1;
+        state.comboTimer = 4.0;
+        state.ougi = Math.min(100, state.ougi + (isBreak ? 18 : 9));
+
+        const bPos = new THREE.Vector3(state.boss.x, 4.4, state.boss.z);
+        if (isBreak) {
+          Sound.kanjiBreak();
+          state.shake = 0.25;
+          spawnShockRing(bPos, el.color, 6.5);
+          spawnFloatingText(bPos, `WEAK BREAK! -${dmg}`, 'break');
+        } else {
+          spawnFloatingText(bPos, `-${dmg}`, 'crit');
+        }
+        updateBossHud();
+        if (state.boss.hp <= 0) {
+          Sound.parryOk();
+          state.yen += 15000;
+          state.purifiedPct = 100;
+          showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥15,000)');
+          setTimeout(() => returnToWorld(), 2400);
+        }
+      }
+    }
+    updateHudBars();
+  }
+
+  function performDash() {
+    if (state.mode !== 'world' && state.mode !== 'boss') return;
+    if (state.player.dashCd > 0 || state.sp < 18) return;
+    state.sp = Math.max(0, state.sp - 18);
+    state.player.dashTimer = 0.22;
+    state.player.dashCd = 0.55;
+    state.player.invuln = 0.38;
+    state.cam.targetFov = 74;
+    Sound.dash();
+    spawnShockRing(new THREE.Vector3(state.player.x, 0.3, state.player.z), 0x00f0ff, 3.2);
+    updateHudBars();
+  }
+
+  function toggleFocus() {
+    state.focusActive = !state.focusActive;
+    btnFocus.classList.toggle('active', state.focusActive);
+    Sound.ui();
+  }
+
+  let ougiTargetTokens = [];
+  let ougiPicked = [];
+  function openOugiModal() {
+    if (state.ougi < 100) {
+      showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다!');
+      return;
+    }
+    const s = Data.ougiSentences[Math.floor(Math.random() * Data.ougiSentences.length)];
+    ougiTargetTokens = s.tokens.slice();
+    ougiPicked = [];
+    ougiMeaning.textContent = '뜻: ' + s.meaning;
+    renderOugiUi(s.tts);
+    ougiModal.classList.remove('hidden');
+    Sound.ui();
+  }
+
+  function renderOugiUi(ttsStr) {
+    ougiSlotsEl.innerHTML = '';
+    ougiTargetTokens.forEach((tk, idx) => {
+      const sp = document.createElement('div');
+      sp.className = 'o-slot' + (ougiPicked[idx] ? ' filled' : '');
+      sp.textContent = ougiPicked[idx] || '?';
+      ougiSlotsEl.appendChild(sp);
+    });
+
+    if (ougiPicked.length === ougiTargetTokens.length) {
+      ougiModal.classList.add('hidden');
+      state.ougi = 0;
+      Sound.kanjiBreak();
+      Sound.speakJP(ttsStr);
+      state.shake = 0.48;
+      spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 14.0);
+      showToast(`文章奥義 발동! 「${ougiTargetTokens.join(' ')}」`);
+      if (state.mode === 'world') {
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          e.hp -= 120;
+          spawnFloatingText(new THREE.Vector3(e.x, 2.5, e.z), '奥義 -120', 'break');
+          if (e.hp <= 0) {
+            worldGroup.remove(e.model.group);
+            state.enemies.splice(i, 1);
+            state.yen += 1200;
+          }
+        }
+      } else if (state.mode === 'boss') {
+        state.boss.hp = Math.max(0, state.boss.hp - 150);
+        state.boss.stagger = Math.min(100, state.boss.stagger + 40);
+        spawnFloatingText(new THREE.Vector3(state.boss.x, 4.5, state.boss.z), '文章奥義 -150!', 'break');
+        updateBossHud();
+      }
+      updateHudBars();
+      return;
+    }
+
+    ougiChoicesEl.innerHTML = '';
+    const shuffled = ougiTargetTokens.slice().sort(() => Math.random() - 0.5);
+    shuffled.forEach((tk) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'o-chip';
+      btn.textContent = tk;
+      btn.disabled = ougiPicked.includes(tk);
+      btn.addEventListener('click', () => {
+        if (tk === ougiTargetTokens[ougiPicked.length]) {
+          ougiPicked.push(tk);
+          Sound.ui();
+          renderOugiUi(ttsStr);
+        } else {
+          Sound.hit();
+          showToast('어순이 다릅니다! 주어 → 목적어 → 동사 순으로 탭하세요.');
+        }
+      });
+      ougiChoicesEl.appendChild(btn);
+    });
+  }
+
+  // --- OTS CINEMATIC DIALOGUE (Hides Combat HUD cleanly) ---
+  function openDialogue(item) {
+    state.prevMode = state.mode;
+    state.mode = 'dialogue';
+    state.activeDlg = item;
+    hudLayer.classList.add('hidden');
+    toastBanner.classList.add('hidden');
+    Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+
+    dlgSpeaker.textContent = item.speaker;
+    dlgHintText.textContent = item.hint;
+    dlgJp.innerHTML = item.jpHtml;
+    dlgKr.textContent = item.kr;
+    dlgChoices.innerHTML = '';
+    item.choices.forEach((ch) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dlg-choice-btn';
+      b.innerHTML = `<span class="c-jp">${ch.jp}</span><span class="c-kr">${ch.kr}</span>`;
+      b.addEventListener('click', () => {
+        if (ch.correct) {
+          Sound.parryOk();
+          if (item.kind === 'npc') state.hp = state.maxHp;
+          else state.yen += 2500;
+          state.purifiedPct = Math.min(100, state.purifiedPct + 8);
+          dlgModal.classList.add('hidden');
+          hudLayer.classList.remove('hidden');
+          state.mode = 'world';
+          showToast(ch.reply);
+          updateHudBars();
+        } else {
+          Sound.hit();
+          showToast(ch.reply);
+        }
+      });
+      dlgChoices.appendChild(b);
+    });
+    dlgModal.classList.remove('hidden');
+    Sound.speakJP(item.tts);
+  }
+
+  // --- 1ST-PERSON 3D VOXEL PHYSICS PURGE ---
+  function buildPurgeArena() {
+    while (purgeGroup.children.length > 0) purgeGroup.remove(purgeGroup.children[0]);
+    state.purge.voxels = [];
+    state.purge.debris = [];
+    state.purge.bolts = [];
+    state.purge.destroyed = 0;
+    state.purge.score = 0;
+    state.purge.timer = 120;
+    state.purge.yaw = 0;
+    state.purge.pitch = 0.01;
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(42, 42), Toon.toonMat(0x161d36));
+    floor.rotation.x = -Math.PI / 2;
+    purgeGroup.add(floor);
+
+    const gridHelper = new THREE.GridHelper(36, 18, 0x00f0ff, 0x263259);
+    gridHelper.position.y = 0.02;
+    purgeGroup.add(gridHelper);
+
+    const pL = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.4, 9.5, 2.2), 0x222c4f, {}, 1.05);
+    pL.position.set(-6.4, 4.75, -10);
+    const pR = pL.clone();
+    pR.position.x = 6.4;
+    const lintel = Toon.makeOutlinedMesh(new THREE.BoxGeometry(14.5, 1.5, 2.4), 0x1a2240, { emissive: 0xff2a7a, emissiveIntensity: 0.35 }, 1.04);
+    lintel.position.set(0, 9.6, -10);
+    purgeGroup.add(pL, pR, lintel);
+
+    // Subway Station Overhead Sign
+    const subTex = Toon.makeBillboardTexture('渋谷駅 B1', 'PURGE SEAL [閉]', '#00f0ff', '#111630');
+    const subSign = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.7), new THREE.MeshBasicMaterial({ map: subTex }));
+    subSign.position.set(0, 8.95, -8.72);
+    purgeGroup.add(subSign);
+
+    const cols = 12;
+    const rows = 8;
+    const voxelGeo = new THREE.BoxGeometry(0.92, 0.92, 0.92);
+    const pattern = [
+      '001111111100',
+      '001001100100',
+      '001111111100',
+      '001000000100',
+      '001011110100',
+      '001001100100',
+      '001010100100',
+      '001000000100'
+    ];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const isCore = pattern[r][c] === '1';
+        const colHex = isCore ? 0xff2a7a : ((r + c) % 2 === 0 ? 0x2c3969 : 0x212c54);
+        const mesh = Toon.makeOutlinedMesh(
+          voxelGeo,
+          colHex,
+          { emissive: isCore ? 0xff2a7a : 0x000000, emissiveIntensity: isCore ? 0.6 : 0 },
+          1.07
+        );
+        mesh.position.set((c - (cols - 1) / 2) * 0.96, 0.65 + (rows - 1 - r) * 0.96, -10);
+        purgeGroup.add(mesh);
+        state.purge.voxels.push({ mesh, isCore, alive: true });
+      }
+    }
+    state.purge.totalVoxels = state.purge.voxels.length;
+  }
+
+  function enterPurgeMode() {
+    state.mode = 'purge';
+    worldGroup.visible = false;
+    bossGroup.visible = false;
+    hero.root.visible = false;
+    purgeGroup.visible = true;
+    gauntlet.group.visible = true;
+    buildPurgeArena();
+
+    hudLayer.classList.remove('hidden');
+    minimapWrap.classList.add('hidden');
+    joystickZone.classList.add('hidden');
+    bossHud.classList.add('hidden');
+    purgeHud.classList.remove('hidden');
+    purgeCrosshair.classList.remove('hidden');
+    btnContext.classList.add('hidden');
+    btnExitMode.classList.remove('hidden');
+    attackJp.textContent = '撃';
+    attackSub.textContent = 'FIRE';
+    hudQuestText.textContent = '드래그 조준 · 撃 버튼으로 3D [閉] 봉인 파괴!';
+    renderKotobaDock();
+    updatePurgeHud();
+  }
+
+  function updatePurgeHud() {
+    const pct = Math.round((state.purge.destroyed / Math.max(1, state.purge.totalVoxels)) * 100);
+    purgeFill.style.width = pct + '%';
+    purgeScoreEl.textContent = state.purge.score.toLocaleString() + ' PTS';
+    const m = Math.floor(state.purge.timer / 60);
+    const s = Math.floor(state.purge.timer % 60);
+    purgeTimerEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function firePurgeBolt() {
+    const slot = Data.purgeSlots[state.selectedPurgeIdx];
+    Sound.slash();
+    state.purge.recoil = 0.22;
+
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    const origin = camera.position.clone().add(new THREE.Vector3(0.32, -0.2, -0.4).applyQuaternion(camera.quaternion));
+    const bolt = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 10, 8),
+      new THREE.MeshBasicMaterial({ color: slot.color })
+    );
+    Toon.addOutline(bolt, 1.18, 0x070a14);
+    bolt.position.copy(origin);
+    purgeGroup.add(bolt);
+    state.purge.bolts.push({ mesh: bolt, dir, speed: 46, radius: slot.radius + 0.4, color: slot.color, life: 1.5 });
+  }
+
+  function shatterVoxelsAt(impactPos, radius, colorHex) {
+    let hitCount = 0;
+    const hiragana = ['あ', 'の', 'つ', 'り', '言', '解'];
+    state.purge.voxels.forEach((v) => {
+      if (!v.alive) return;
+      if (v.mesh.position.distanceTo(impactPos) <= radius) {
+        v.alive = false;
+        hitCount++;
+        state.purge.destroyed++;
+        state.purge.score += v.isCore ? 250 : 120;
+        const push = v.mesh.position.clone().sub(impactPos).normalize();
+        state.purge.debris.push({
+          mesh: v.mesh,
+          vx: push.x * (6 + Math.random() * 6) + (Math.random() - 0.5) * 4,
+          vy: 4.5 + Math.random() * 6,
+          vz: push.z * (4 + Math.random() * 6) + 3.2,
+          rx: (Math.random() - 0.5) * 11,
+          ry: (Math.random() - 0.5) * 11,
+          life: 2.4
+        });
+      }
+    });
+    if (hitCount > 0) {
+      Sound.shatter();
+      state.shake = 0.22;
+      state.combo += hitCount;
+      state.comboTimer = 3.5;
+      spawnShockRing(impactPos, colorHex, 4.2);
+      spawnFloatingText(impactPos, `${hiragana[Math.floor(Math.random() * hiragana.length)]} +${hitCount * 150}`, 'crit');
+      updatePurgeHud();
+      updateHudBars();
+
+      if (state.purge.destroyed >= state.purge.totalVoxels * 0.72) {
+        Sound.parryOk();
+        state.yen += 5000;
+        state.purifiedPct = Math.min(100, state.purifiedPct + 25);
+        showToast('渋谷駅 [閉] 봉인 정화 완료! (+¥5,000)');
+        setTimeout(() => returnToWorld(), 1800);
+      }
+    }
+  }
+
+  // --- 3D BOSS ARENA (METRO OVERLORD) ---
+  function buildBossArena() {
+    while (bossGroup.children.length > 0) bossGroup.remove(bossGroup.children[0]);
+    state.boss.orbs = [];
+
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(32, 36), Toon.toonMat(0x1a1536));
+    floor.rotation.x = -Math.PI / 2;
+    bossGroup.add(floor);
+
+    const grid = new THREE.GridHelper(48, 24, 0xff2a7a, 0x2d2159);
+    grid.position.y = 0.03;
+    bossGroup.add(grid);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(23.5, 24.8, 40),
+      new THREE.MeshBasicMaterial({ color: 0xff2a7a, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    bossGroup.add(ring);
+
+    // Dramatic Spotlight on Boss
+    const bossSpot = new THREE.PointLight(0xff4da6, 4.5, 36);
+    bossSpot.position.set(0, 10, 2);
+    bossGroup.add(bossSpot);
+
+    const bossFill = new THREE.PointLight(0x00f0ff, 3.0, 32);
+    bossFill.position.set(-8, 7, 4);
+    bossGroup.add(bossFill);
+
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const pil = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.0, 16, 2.0), 0x251d4a, { emissive: 0x450d42, emissiveIntensity: 0.45 }, 1.05);
+      pil.position.set(Math.cos(ang) * 25, 8, Math.sin(ang) * 25);
+      bossGroup.add(pil);
+    }
+
+    const bModel = Toon.buildBoss3D();
+    bModel.group.position.set(0, 0, -4.5);
+    bossGroup.add(bModel.group);
+    state.boss.model = bModel;
+  }
+
+  function updateBossHud() {
+    const weakEl = Data.elements[state.boss.weakIdx];
+    bossTagEl.textContent = state.boss.staggeredTimer > 0 ? 'STAGGER!' : 'BOSS';
+    bossNameEl.textContent = 'METRO OVERLORD';
+    bossWeakEl.textContent = `弱: ${weakEl.kanji} (${weakEl.label})`;
+    bossHpFill.style.width = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100) + '%';
+    bossStaggerFill.style.width = Math.min(100, state.boss.stagger) + '%';
+  }
+
+  function enterBossMode() {
+    state.mode = 'boss';
+    worldGroup.visible = false;
+    purgeGroup.visible = false;
+    gauntlet.group.visible = false;
+    bossGroup.visible = true;
+    hero.root.visible = true;
+
+    buildBossArena();
+    state.player.x = -1.2;
+    state.player.z = 7.2;
+    state.player.yaw = Math.PI;
+    state.cam.yaw = 0;
+    state.cam.pitch = 0.14;
+
+    state.boss.hp = state.boss.maxHp;
+    state.boss.stagger = 0;
+    state.boss.staggeredTimer = 0;
+    state.boss.x = 0;
+    state.boss.z = -4.5;
+    state.boss.attackTimer = 1.6;
+    state.boss.parryTimer = 6.5;
+    state.boss.parryActive = false;
+
+    hudLayer.classList.remove('hidden');
+    minimapWrap.classList.add('hidden');
+    joystickZone.classList.remove('hidden');
+    purgeHud.classList.add('hidden');
+    purgeCrosshair.classList.add('hidden');
+    btnContext.classList.add('hidden');
+    bossHud.classList.remove('hidden');
+    btnExitMode.classList.remove('hidden');
+    attackJp.textContent = '斬';
+    attackSub.textContent = 'SLASH';
+    hudQuestText.textContent = '탄막 회피 후 회화 패링(言霊波)으로 그로기 유발!';
+    renderKotobaDock();
+    updateBossHud();
+  }
+
+  function triggerBossParry() {
+    if (state.mode !== 'boss' || state.boss.parryActive) return;
+    const pData = Data.bossParries[state.boss.parryIdx % Data.bossParries.length];
+    state.boss.parryIdx++;
+    state.boss.parryActive = true;
+    state.boss.parryCountdown = 5.0;
+    state.boss.parryData = pData;
+
+    hudLayer.classList.add('hidden');
+    parryBossLine.innerHTML = pData.bossHtml;
+    parryBossKr.textContent = pData.kr;
+    parryChoices.innerHTML = '';
+    pData.choices.forEach((ch) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'parry-btn';
+      b.innerHTML = `<span class="p-tag">${ch.tag}</span><span class="p-jp">${ch.jp}</span>`;
+      b.addEventListener('click', () => resolveParry(ch.correct));
+      parryChoices.appendChild(b);
+    });
+    parryModal.classList.remove('hidden');
+    Sound.speakJP(pData.tts);
+  }
+
+  function resolveParry(success) {
+    state.boss.parryActive = false;
+    parryModal.classList.add('hidden');
+    hudLayer.classList.remove('hidden');
+    if (success) {
+      Sound.parryOk();
+      state.shake = 0.42;
+      state.boss.stagger = 100;
+      state.boss.staggeredTimer = 6.0;
+      state.boss.hp = Math.max(0, state.boss.hp - 95);
+      state.ougi = Math.min(100, state.ougi + 35);
+      spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
+      spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), 'PERFECT PARRY! STAGGER!', 'break');
+      showToast('PERFECT PARRY! 보스가 그로기 상태에 빠졌습니다!');
+    } else {
+      Sound.hit();
+      state.hp = Math.max(10, state.hp - 22);
+      state.shake = 0.35;
+      showToast('패링 실패! 언령파에 피격되었습니다.');
+    }
+    updateBossHud();
+    updateHudBars();
+  }
+
+  function returnToWorld() {
+    state.mode = 'world';
+    worldGroup.visible = true;
+    purgeGroup.visible = false;
+    bossGroup.visible = false;
+    gauntlet.group.visible = false;
+    hero.root.visible = true;
+
+    parryModal.classList.add('hidden');
+    dlgModal.classList.add('hidden');
+    ougiModal.classList.add('hidden');
+    phoneModal.classList.add('hidden');
+
+    hudLayer.classList.remove('hidden');
+    minimapWrap.classList.remove('hidden');
+    joystickZone.classList.remove('hidden');
+    bossHud.classList.add('hidden');
+    purgeHud.classList.add('hidden');
+    purgeCrosshair.classList.add('hidden');
+    btnExitMode.classList.add('hidden');
+    attackJp.textContent = '斬';
+    attackSub.textContent = 'SLASH';
+    hudQuestText.textContent = '시부야 간판 · 라멘집 · 1P 파괴 · 보스전';
+
+    state.player.x = 0;
+    state.player.z = 12;
+    state.cam.yaw = 0;
+    state.cam.pitch = 0.28;
+    renderKotobaDock();
+    updateHudBars();
+  }
+
+  function openPhone(tab) {
+    if (state.mode === 'title') return;
+    state.prevMode = state.mode === 'phone' ? state.prevMode : state.mode;
+    state.mode = 'phone';
+    phoneProgFill.style.width = state.purifiedPct + '%';
+    phoneProgPct.textContent = state.purifiedPct + '%';
+    renderPhoneTab(tab || 'travel');
+    phoneModal.classList.remove('hidden');
+    Sound.ui();
+  }
+
+  function renderPhoneTab(tab) {
+    document.querySelectorAll('.p-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
+    phoneBody.innerHTML = '';
+    if (tab === 'travel') {
+      const spots = [
+        { title: '시부야 스크램블 교차로 (3P 오픈월드)', sub: '탐색 · 모지바케 전투 · 간판 해독', fn: () => returnToWorld() },
+        { title: '一蘭 라멘집 거리 (실전 회화)', sub: '大将 NPC와 OTS 일본어 주문 대화', fn: () => { returnToWorld(); state.player.x = -12; state.player.z = 13; openDialogue(Data.interactables[1]); } },
+        { title: '渋谷駅 [閉] 봉인 (1P 3D 복셀 파괴)', sub: 'Aftershock 스타일 1인칭 물리 파괴', fn: () => { phoneModal.classList.add('hidden'); enterPurgeMode(); } },
+        { title: 'METRO OVERLORD (3D 보스전 & 패링)', sub: '탄막 회피 + 슬로우모션 회화 패링 QTE', fn: () => { phoneModal.classList.add('hidden'); enterBossMode(); } }
+      ];
+      spots.forEach((sp) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'travel-btn';
+        b.innerHTML = `<strong>${sp.title}</strong><span>${sp.sub}</span>`;
+        b.addEventListener('click', () => { Sound.ui(); phoneModal.classList.add('hidden'); sp.fn(); });
+        phoneBody.appendChild(b);
+      });
+    } else if (tab === 'words') {
+      Data.codexWords.forEach((w) => {
+        const d = document.createElement('div');
+        d.className = 'phone-card';
+        d.innerHTML = `<div class="phone-card-head"><span class="card-jp">${w.jp}</span><span class="jlpt-tag">JLPT ${w.jlpt}</span></div><div class="card-kr">${w.kr}</div><div class="card-ex">${w.ex}</div>`;
+        d.addEventListener('click', () => Sound.speakJP(w.ex));
+        phoneBody.appendChild(d);
+      });
+    } else {
+      Data.codexGrammar.forEach((gr) => {
+        const d = document.createElement('div');
+        d.className = 'phone-card';
+        d.innerHTML = `<div class="phone-card-head"><span class="card-jp">${gr.jp}</span><span class="jlpt-tag">JLPT ${gr.jlpt}</span></div><div class="card-kr">${gr.kr}</div><div class="card-ex">${gr.ex}</div>`;
+        phoneBody.appendChild(d);
+      });
+    }
+  }
+
+  // --- TOUCH & INPUT ---
+  function updateJoyVisual(nx, ny) {
+    joyKnob.style.transform = `translate(${nx * 34}px, ${ny * 34}px)`;
+  }
+  function handleJoyMove(clientX, clientY) {
+    const rect = joystickZone.getBoundingClientRect();
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
+    const maxR = 42;
+    const dist = Math.min(maxR, Math.hypot(dx, dy));
+    const ang = Math.atan2(dy, dx);
+    state.joy.x = (Math.cos(ang) * dist) / maxR;
+    state.joy.y = (Math.sin(ang) * dist) / maxR;
+    updateJoyVisual(state.joy.x, state.joy.y);
+  }
+
+  joystickZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    state.joy.active = true;
+    state.joy.touchId = t.identifier;
+    handleJoyMove(t.clientX, t.clientY);
+  }, { passive: false });
+  joystickZone.addEventListener('mousedown', (e) => { state.joy.active = true; handleJoyMove(e.clientX, e.clientY); });
+
+  renderer.domElement.addEventListener('touchstart', (e) => {
+    for (const t of e.changedTouches) {
+      if (!state.camDrag.active) {
+        state.camDrag.active = true;
+        state.camDrag.touchId = t.identifier;
+        state.camDrag.lastX = t.clientX;
+        state.camDrag.lastY = t.clientY;
+      }
+    }
+  }, { passive: true });
+  renderer.domElement.addEventListener('mousedown', (e) => {
+    state.camDrag.active = true;
+    state.camDrag.lastX = e.clientX;
+    state.camDrag.lastY = e.clientY;
+  });
+
+  window.addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) {
+      if (state.joy.active && t.identifier === state.joy.touchId) handleJoyMove(t.clientX, t.clientY);
+      else if (state.camDrag.active && t.identifier === state.camDrag.touchId) {
+        applyCameraDelta(t.clientX - state.camDrag.lastX, t.clientY - state.camDrag.lastY);
+        state.camDrag.lastX = t.clientX;
+        state.camDrag.lastY = t.clientY;
+      }
+    }
+  }, { passive: true });
+
+  window.addEventListener('mousemove', (e) => {
+    if (state.joy.active) handleJoyMove(e.clientX, e.clientY);
+    if (state.camDrag.active) {
+      applyCameraDelta(e.clientX - state.camDrag.lastX, e.clientY - state.camDrag.lastY);
+      state.camDrag.lastX = e.clientX;
+      state.camDrag.lastY = e.clientY;
+    }
+  });
+
+  function endInputs(e) {
+    if (e.changedTouches) {
+      for (const t of e.changedTouches) {
+        if (state.joy.active && t.identifier === state.joy.touchId) {
+          state.joy.active = false; state.joy.touchId = null; state.joy.x = 0; state.joy.y = 0; updateJoyVisual(0, 0);
+        }
+        if (state.camDrag.active && t.identifier === state.camDrag.touchId) {
+          state.camDrag.active = false; state.camDrag.touchId = null;
+        }
+      }
+    } else {
+      state.joy.active = false; state.joy.x = 0; state.joy.y = 0; updateJoyVisual(0, 0);
+      state.camDrag.active = false;
+    }
+  }
+  window.addEventListener('touchend', endInputs);
+  window.addEventListener('touchcancel', endInputs);
+  window.addEventListener('mouseup', endInputs);
+
+  function applyCameraDelta(dx, dy) {
+    if (state.mode === 'purge') {
+      state.purge.yaw = Math.max(-0.62, Math.min(0.62, state.purge.yaw - dx * 0.0045));
+      state.purge.pitch = Math.max(-0.28, Math.min(0.48, state.purge.pitch - dy * 0.004));
+    } else if (state.mode === 'world' || state.mode === 'boss') {
+      state.cam.yaw -= dx * 0.006;
+      state.cam.pitch = Math.max(0.08, Math.min(0.75, state.cam.pitch + dy * 0.0045));
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    state.keys[e.code] = true;
+    if (state.mode === 'title' && e.code === 'Enter') startGame();
+    if (e.code === 'Space') performDash();
+    if (e.code === 'KeyJ') performSlash();
+    if (e.code === 'KeyQ') openOugiModal();
+    if (e.code === 'KeyE' && state.nearestInteract) triggerInteract(state.nearestInteract);
+    if (e.code === 'KeyP') openPhone('travel');
+  });
+  window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
+
+  function startGame() {
+    titleScreen.classList.add('hidden');
+    hudLayer.classList.remove('hidden');
+    returnToWorld();
+    Sound.ui();
+  }
+
+  function triggerInteract(it) {
+    if (!it) return;
+    Sound.ui();
+    if (it.action === 'purge') enterPurgeMode();
+    else if (it.action === 'boss') enterBossMode();
+    else openDialogue(it);
+  }
+
+  document.getElementById('btn-start-game').addEventListener('click', startGame);
+  btnAttack.addEventListener('pointerdown', (e) => { e.stopPropagation(); performSlash(); });
+  btnDash.addEventListener('pointerdown', (e) => { e.stopPropagation(); performDash(); });
+  btnFocus.addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleFocus(); });
+  btnOugi.addEventListener('pointerdown', (e) => { e.stopPropagation(); openOugiModal(); });
+  btnContext.addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerInteract(state.nearestInteract); });
+  btnExitMode.addEventListener('click', returnToWorld);
+  document.getElementById('btn-ougi-cancel').addEventListener('click', () => ougiModal.classList.add('hidden'));
+  document.getElementById('btn-dlg-audio').addEventListener('click', () => { if (state.activeDlg) Sound.speakJP(state.activeDlg.tts); });
+  document.getElementById('btn-furigana').addEventListener('click', (e) => {
+    const on = document.body.classList.toggle('furigana-on');
+    e.currentTarget.classList.toggle('active', on);
+  });
+  document.getElementById('btn-audio').addEventListener('click', (e) => {
+    const on = Sound.toggle();
+    e.currentTarget.classList.toggle('active', on);
+  });
+  document.getElementById('btn-phone').addEventListener('click', () => openPhone('travel'));
+  document.getElementById('btn-phone-close').addEventListener('click', () => {
+    phoneModal.classList.add('hidden');
+    state.mode = state.prevMode === 'phone' ? 'world' : state.prevMode;
+  });
+  document.querySelectorAll('.p-tab').forEach((t) => t.addEventListener('click', () => renderPhoneTab(t.dataset.tab)));
+
+  function drawMinimap() {
+    if (state.mode !== 'world') return;
+    const w = minimapCanvas.width, h = minimapCanvas.height, c = minimapCtx;
+    c.fillStyle = '#090e20';
+    c.fillRect(0, 0, w, h);
+    const scale = w / 92, cx = w / 2, cy = h / 2;
+    c.fillStyle = '#1f2a4a';
+    c.fillRect(cx - 12, 0, 24, h);
+    c.fillRect(0, cy - 12, w, 24);
+    c.fillStyle = '#334475';
+    Data.buildings.forEach((b) => {
+      if (b.type === 'cylinder') {
+        c.beginPath(); c.arc(cx + b.x * scale, cy + b.z * scale, b.r * scale, 0, Math.PI * 2); c.fill();
+      } else {
+        c.fillRect(cx + (b.x - b.w / 2) * scale, cy + (b.z - b.d / 2) * scale, b.w * scale, b.d * scale);
+      }
+    });
+    Data.interactables.forEach((it) => {
+      c.fillStyle = it.kind === 'seal' || it.kind === 'boss_gate' ? '#ff2a7a' : '#ffd53d';
+      c.beginPath(); c.arc(cx + it.x * scale, cy + it.z * scale, 3.2, 0, Math.PI * 2); c.fill();
+    });
+    c.fillStyle = '#ff4d4d';
+    state.enemies.forEach((e) => { c.beginPath(); c.arc(cx + e.x * scale, cy + e.z * scale, 2.8, 0, Math.PI * 2); c.fill(); });
+    c.fillStyle = '#00f0ff';
+    c.beginPath(); c.arc(cx + state.player.x * scale, cy + state.player.z * scale, 4, 0, Math.PI * 2); c.fill();
+  }
+
+  let lastTime = performance.now();
+  let fpsAccum = 0, fpsFrames = 0;
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    state.frames++;
+    fpsAccum += rawDt; fpsFrames++;
+    if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
+
+    if (state.hitstop > 0) { state.hitstop -= rawDt; renderer.render(scene, camera); return; }
+
+    const timeScale = state.boss.parryActive ? 0.14 : (state.focusActive ? 0.35 : 1.0);
+    const dt = rawDt * timeScale;
+    state.time += dt;
+
+    if (state.comboTimer > 0) {
+      state.comboTimer -= rawDt;
+      if (state.comboTimer <= 0) { state.combo = 0; updateHudBars(); }
+    }
+    if (state.sp < state.maxSp) {
+      state.sp = Math.min(state.maxSp, state.sp + rawDt * 14);
+      barSp.style.width = (state.sp / state.maxSp) * 100 + '%';
+    }
+
+    for (let i = state.fxRings.length - 1; i >= 0; i--) {
+      const r = state.fxRings[i];
+      r.life -= rawDt;
+      const p = 1 - Math.max(0, r.life / r.maxLife);
+      r.mesh.scale.setScalar(1 + p * r.maxScale);
+      r.mat.opacity = (1 - p) * 0.9;
+      if (r.life <= 0) { fxGroup.remove(r.mesh); state.fxRings.splice(i, 1); }
+    }
+
+    if (state.mode === 'title') {
+      const ang = state.time * 0.22;
+      camera.position.set(Math.sin(ang) * 20, 10.5 + Math.sin(ang * 2) * 1.4, Math.cos(ang) * 20);
+      camera.lookAt(0, 4.5, -2);
+      hero.root.position.set(0, 0, 5);
+      hero.root.rotation.y = Math.PI;
+    } else if (state.mode === 'world' || state.mode === 'boss') {
+      updatePlayerMovement(dt);
+      if (state.mode === 'world') updateWorldMode(dt);
+      else updateBossMode(dt, rawDt);
+      updateThirdPersonCamera(rawDt);
+      drawMinimap();
+    } else if (state.mode === 'dialogue') {
+      const it = state.activeDlg;
+      if (it && it.kind === 'npc') {
+        // True Cinematic Close-up OTS Framing on Ramen Taisho & Counter Bowls
+        camera.position.lerp(new THREE.Vector3(-13.0, 2.15, 14.0), 0.2);
+        camera.lookAt(-15.5, 1.95, 16.5);
+      } else if (it) {
+        camera.position.lerp(new THREE.Vector3(it.x - 4, 3.2, it.z + 5), 0.14);
+        camera.lookAt(it.x, 4.0, it.z);
+      }
+    } else if (state.mode === 'purge') {
+      updatePurgeMode(dt, rawDt);
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  function updatePlayerMovement(dt) {
+    let ix = state.joy.x, iy = state.joy.y;
+    if (state.keys.KeyA || state.keys.ArrowLeft) ix -= 1;
+    if (state.keys.KeyD || state.keys.ArrowRight) ix += 1;
+    if (state.keys.KeyW || state.keys.ArrowUp) iy -= 1;
+    if (state.keys.KeyS || state.keys.ArrowDown) iy += 1;
+
+    const mag = Math.min(1, Math.hypot(ix, iy));
+    if (state.player.dashCd > 0) state.player.dashCd -= dt;
+    if (state.player.invuln > 0) state.player.invuln -= dt;
+
+    let speed = 9.4;
+    if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = 23.0; }
+    else state.cam.targetFov = 64;
+
+    if (mag > 0.08 || state.player.dashTimer > 0) {
+      const sinY = Math.sin(state.cam.yaw), cosY = Math.cos(state.cam.yaw);
+      let moveX = ix * cosY + iy * sinY;
+      let moveZ = -ix * sinY + iy * cosY;
+      if (mag <= 0.08) {
+        moveX = Math.sin(state.player.yaw); moveZ = Math.cos(state.player.yaw);
+      } else {
+        const n = Math.hypot(moveX, moveZ) || 1;
+        moveX /= n; moveZ /= n;
+        const targetYaw = Math.atan2(moveX, moveZ);
+        let diff = targetYaw - state.player.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        state.player.yaw += diff * Math.min(1, dt * 14);
+      }
+
+      const step = speed * dt * (state.player.dashTimer > 0 ? 1 : mag);
+      if (state.mode === 'world') {
+        const res = resolveWorldCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
+        state.player.x = res.x; state.player.z = res.z;
+      } else {
+        let nx = state.player.x + moveX * step, nz = state.player.z + moveZ * step;
+        const d = Math.hypot(nx, nz);
+        if (d > 21) { nx = (nx / d) * 21; nz = (nz / d) * 21; }
+        state.player.x = nx; state.player.z = nz;
+      }
+      state.player.walkPhase += dt * (state.player.dashTimer > 0 ? 18 : 11);
+    } else {
+      state.player.walkPhase *= 0.85;
+    }
+
+    hero.root.position.set(state.player.x, 0, state.player.z);
+    hero.root.rotation.y = state.player.yaw;
+    hero.leftLeg.rotation.x = Math.sin(state.player.walkPhase) * 0.65;
+    hero.rightLeg.rotation.x = -Math.sin(state.player.walkPhase) * 0.65;
+    hero.scarfSegs.forEach((seg, idx) => {
+      seg.rotation.y = Math.sin(state.time * 7 - idx * 0.9) * 0.25;
+      seg.rotation.x = 0.15 + Math.cos(state.time * 6 - idx) * 0.12;
+    });
+    hero.drone.position.y = 2.05 + Math.sin(state.time * 3.2) * 0.16;
+    hero.drone.rotation.y += dt * 1.8;
+
+    if (state.player.slashTimer > 0) {
+      state.player.slashTimer -= dt;
+      const p = 1 - state.player.slashTimer / 0.28;
+      hero.weaponPivot.rotation.y = -1.4 + p * 2.8;
+      hero.slashArcMat.opacity = Math.max(0, (1 - p) * 0.88);
+    } else {
+      hero.weaponPivot.rotation.y *= 0.82;
+      hero.slashArcMat.opacity = 0;
+    }
+  }
+
+  function updateWorldMode(dt) {
+    state.enemies.forEach((e) => {
+      e.model.body.rotation.y += dt * 1.5;
+      e.model.ring.rotation.z += dt * 2.4;
+      e.model.group.position.y = Math.sin(state.time * 3 + e.x) * 0.18;
+
+      const dx = state.player.x - e.x, dz = state.player.z - e.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 18 && dist > 2.6) {
+        e.x += (dx / dist) * 2.5 * dt;
+        e.z += (dz / dist) * 2.5 * dt;
+        e.model.group.position.x = e.x;
+        e.model.group.position.z = e.z;
+        e.model.group.lookAt(state.player.x, 0, state.player.z);
+      }
+
+      e.atkCd -= dt;
+      if (dist < 11 && e.atkCd <= 0) {
+        e.atkCd = 3.0;
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: e.weakEl.color }));
+        orb.position.set(e.x, 1.3, e.z);
+        worldGroup.add(orb);
+        state.projectiles.push({ mesh: orb, vx: (dx / Math.max(0.1, dist)) * 8.5, vz: (dz / Math.max(0.1, dist)) * 8.5, life: 2.4 });
+      }
+    });
+
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const pr = state.projectiles[i];
+      pr.mesh.position.x += pr.vx * dt;
+      pr.mesh.position.z += pr.vz * dt;
+      pr.life -= dt;
+      if (Math.hypot(pr.mesh.position.x - state.player.x, pr.mesh.position.z - state.player.z) < 1.0 && state.player.invuln <= 0) {
+        state.hp = Math.max(10, state.hp - 10);
+        state.player.invuln = 0.6;
+        Sound.hit();
+        spawnFloatingText(new THREE.Vector3(state.player.x, 2.0, state.player.z), '-10', 'player-hit');
+        updateHudBars();
+        pr.life = 0;
+      }
+      if (pr.life <= 0) { worldGroup.remove(pr.mesh); state.projectiles.splice(i, 1); }
+    }
+
+    let nearest = null, bestD = 7.2;
+    Data.interactables.forEach((it) => {
+      const d = Math.hypot(it.x - state.player.x, it.z - state.player.z);
+      if (d < bestD) { bestD = d; nearest = it; }
+      const el = markerEls[it.id];
+      if (d < 24) {
+        const p = projectToScreen(new THREE.Vector3(it.x, 3.6, it.z));
+        if (p.visible) { el.style.display = 'block'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+        else el.style.display = 'none';
+      } else el.style.display = 'none';
+    });
+
+    state.nearestInteract = nearest;
+    if (nearest) {
+      btnContext.classList.remove('hidden');
+      ctxJp.textContent = nearest.jpLabel;
+      ctxSub.textContent = nearest.subLabel;
+    } else btnContext.classList.add('hidden');
+  }
+
+  function updatePurgeMode(dt, rawDt) {
+    Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+    state.purge.timer = Math.max(0, state.purge.timer - rawDt);
+    updatePurgeHud();
+
+    camera.position.set(0, 3.4, 3.6);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = state.purge.yaw;
+    camera.rotation.x = state.purge.pitch;
+    camera.rotation.z = 0;
+
+    if (state.purge.recoil > 0) state.purge.recoil = Math.max(0, state.purge.recoil - rawDt * 1.4);
+    gauntlet.group.position.set(0.42, -0.32 + Math.sin(state.time * 3) * 0.012, -0.76 + state.purge.recoil);
+    gauntlet.ring.rotation.z += rawDt * 3.2;
+    const slot = Data.purgeSlots[state.selectedPurgeIdx];
+    gauntlet.core.material.color.setHex(slot.color);
+
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(0, 0.06), camera);
+    const aliveMeshes = state.purge.voxels.filter((v) => v.alive).map((v) => v.mesh);
+    const hits = ray.intersectObjects(aliveMeshes, false);
+    purgeCrosshair.classList.toggle('locked', hits.length > 0);
+    chLockLabel.textContent = hits.length > 0 ? `LOCK: 閉 [${slot.kanji}]` : `READY [${slot.kanji}]`;
+
+    for (let i = state.purge.bolts.length - 1; i >= 0; i--) {
+      const b = state.purge.bolts[i];
+      b.mesh.position.addScaledVector(b.dir, b.speed * rawDt);
+      b.life -= rawDt;
+      let hit = false;
+      for (const v of state.purge.voxels) {
+        if (v.alive && v.mesh.position.distanceTo(b.mesh.position) < 1.25) {
+          shatterVoxelsAt(b.mesh.position.clone(), b.radius, b.color);
+          hit = true;
+          break;
+        }
+      }
+      if (hit || b.life <= 0) { purgeGroup.remove(b.mesh); state.purge.bolts.splice(i, 1); }
+    }
+
+    for (let i = state.purge.debris.length - 1; i >= 0; i--) {
+      const d = state.purge.debris[i];
+      d.vy -= 18 * rawDt;
+      d.mesh.position.x += d.vx * rawDt;
+      d.mesh.position.y += d.vy * rawDt;
+      d.mesh.position.z += d.vz * rawDt;
+      d.mesh.rotation.x += d.rx * rawDt;
+      d.mesh.rotation.y += d.ry * rawDt;
+      if (d.mesh.position.y < 0.45) {
+        d.mesh.position.y = 0.45;
+        d.vy = Math.abs(d.vy) * 0.42;
+        d.vx *= 0.78; d.vz *= 0.78;
+      }
+      d.life -= rawDt;
+      if (d.life <= 0) { purgeGroup.remove(d.mesh); state.purge.debris.splice(i, 1); }
+    }
+  }
+
+  function updateBossMode(dt, rawDt) {
+    Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+    const b = state.boss;
+    if (!b.model) return;
+
+    b.model.orbitGroup.rotation.y += dt * 1.15;
+    b.model.heart.rotation.y += dt * 2.6;
+    b.model.halo.rotation.z -= dt * 0.9;
+    b.model.group.position.y = Math.sin(state.time * 2.2) * 0.4;
+    b.model.group.lookAt(state.player.x, 0, state.player.z);
+
+    if (b.staggeredTimer > 0) {
+      b.staggeredTimer -= rawDt;
+      if (b.staggeredTimer <= 0) {
+        b.stagger = 0;
+        b.weakIdx = (b.weakIdx + 1) % Data.elements.length;
+        updateBossHud();
+      }
+    }
+
+    if (b.parryActive) {
+      b.parryCountdown -= rawDt;
+      parryTimeNum.textContent = Math.max(0, b.parryCountdown).toFixed(1) + 's';
+      parryRing.style.strokeDashoffset = String(176 * (1 - Math.max(0, b.parryCountdown) / 5.0));
+      if (b.parryCountdown <= 0) resolveParry(false);
+    } else if (b.hp > 0 && b.staggeredTimer <= 0) {
+      b.parryTimer -= rawDt;
+      if (b.parryTimer <= 0) { b.parryTimer = 11.0; triggerBossParry(); }
+
+      b.attackTimer -= dt;
+      if (b.attackTimer <= 0) {
+        b.attackTimer = 2.4;
+        const count = 8;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + state.time;
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a7a }));
+          Toon.addOutline(orb, 1.16, 0x070a14);
+          orb.position.set(b.x, 1.5, b.z);
+          bossGroup.add(orb);
+          b.orbs.push({ mesh: orb, vx: Math.cos(ang) * 9.0, vz: Math.sin(ang) * 9.0, life: 3.4 });
+        }
+      }
+    }
+
+    for (let i = b.orbs.length - 1; i >= 0; i--) {
+      const o = b.orbs[i];
+      o.mesh.position.x += o.vx * dt;
+      o.mesh.position.z += o.vz * dt;
+      o.life -= dt;
+      if (Math.hypot(o.mesh.position.x - state.player.x, o.mesh.position.z - state.player.z) < 1.15 && state.player.invuln <= 0) {
+        state.hp = Math.max(10, state.hp - 12);
+        state.player.invuln = 0.7;
+        Sound.hit();
+        spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), '-12', 'player-hit');
+        updateHudBars();
+        o.life = 0;
+      }
+      if (o.life <= 0) { bossGroup.remove(o.mesh); b.orbs.splice(i, 1); }
+    }
+  }
+
+  function updateThirdPersonCamera(rawDt) {
+    camera.fov += (state.cam.targetFov - camera.fov) * Math.min(1, rawDt * 8);
+    camera.updateProjectionMatrix();
+
+    let shakeX = 0, shakeY = 0;
+    if (state.shake > 0) {
+      state.shake = Math.max(0, state.shake - rawDt * 1.6);
+      shakeX = (Math.random() - 0.5) * state.shake;
+      shakeY = (Math.random() - 0.5) * state.shake;
+    }
+
+    if (state.mode === 'boss') {
+      // Heroic Low-Angle Boss Camera: Protagonist on Left, Towering Boss Center-Right
+      const desired = new THREE.Vector3(state.player.x - 2.6, 2.75, state.player.z + 5.8);
+      camera.position.lerp(desired, Math.min(1, rawDt * 7));
+      camera.position.x += shakeX;
+      camera.position.y += shakeY;
+      camera.lookAt(state.boss.x + 0.6, 4.4, state.boss.z);
+      return;
+    }
+
+    const dist = state.cam.dist;
+    const hDist = Math.cos(state.cam.pitch) * dist;
+    const vDist = Math.sin(state.cam.pitch) * dist;
+    const shoulderOffset = 0.75;
+    const camX = state.player.x + Math.sin(state.cam.yaw) * hDist + Math.cos(state.cam.yaw) * shoulderOffset;
+    const camZ = state.player.z + Math.cos(state.cam.yaw) * hDist - Math.sin(state.cam.yaw) * shoulderOffset;
+    const camY = Math.max(1.6, 2.0 + vDist);
+
+    camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, rawDt * 10));
+    camera.position.x += shakeX;
+    camera.position.y += shakeY;
+    camera.lookAt(state.player.x, 1.85, state.player.z);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  window.__KOTOBA_3D__ = {
+    getState: () => ({
+      mode: state.mode,
+      frames: state.frames,
+      fps: state.fps,
+      player: { x: +state.player.x.toFixed(2), z: +state.player.z.toFixed(2) },
+      enemies: state.enemies.length,
+      purgeScore: state.purge.score,
+      purgeDestroyed: state.purge.destroyed,
+      purgeTotal: state.purge.totalVoxels,
+      bossHp: state.boss.hp,
+      bossStagger: state.boss.stagger,
+      parryActive: state.boss.parryActive,
+      combo: state.combo
+    }),
+    startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
+    triggerBossParry, resolveParry,
+    openDialogue: (idx) => openDialogue(Data.interactables[idx || 1]),
+    openPhone, returnToWorld, performSlash, performDash,
+    setJoy: (x, y) => { state.joy.x = x; state.joy.y = y; updateJoyVisual(x, y); },
+    orbit: (dx, dy) => applyCameraDelta(dx, dy)
+  };
+
+  renderKotobaDock();
+  updateHudBars();
+  requestAnimationFrame(tick);
+})();

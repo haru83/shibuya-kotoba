@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#090b18">
+  <title>KOTOBA: SHIBUYA 3D</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/lib/three.min.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/toon.js"></script>
+  <script defer src="js/game.js"></script>
+</head>
+<body class="furigana-on">
+  <div id="game-root">
+    <!-- Full-bleed 3D WebGL Canvas -->
+    <div id="webgl-mount"></div>
+
+    <!-- Floating 3D-to-2D World Damage / Kanji / Marker Overlay -->
+    <div id="world-fx-layer"></div>
+
+    <!-- 1P Purge Crosshair -->
+    <div id="purge-crosshair" class="hidden">
+      <div class="ch-ring"></div>
+      <div class="ch-dot"></div>
+      <div class="ch-lock" id="ch-lock-label">LOCK: 閉</div>
+    </div>
+
+    <!-- TITLE SCREEN OVER LIVE 3D SHIBUYA -->
+    <div id="title-screen">
+      <div class="title-card">
+        <div class="title-badge">3D CEL-SHADED MOBILE ACTION RPG</div>
+        <h1 class="title-logo">KOTOBA<span class="accent">:</span>SHIBUYA</h1>
+        <p class="title-sub">言霊アクション × 渋谷オープンワールド</p>
+        <div class="title-features">
+          <span>3D 카툰렌더링</span>
+          <span>모바일 터치 액션</span>
+          <span>1인칭 복셀 파괴</span>
+          <span>보스 회화 패링</span>
+        </div>
+        <button id="btn-start-game" class="btn-primary-hero" type="button">
+          START SHIBUYA <span class="jp-sub">渋谷へ</span>
+        </button>
+        <p class="title-hint">좌측 스틱 이동 · 우측 드래그 3D 카메라 · 터치 전투</p>
+      </div>
+    </div>
+
+    <!-- MAIN IN-GAME MOBILE HUD -->
+    <div id="hud-layer" class="hidden">
+      <!-- TOP BAR -->
+      <div class="hud-top">
+        <!-- Top-Left: Player Status -->
+        <div class="hud-status-box">
+          <div class="avatar-hex">
+            <span class="avatar-kanji">言</span>
+            <span class="avatar-lv" id="hud-lv">LV.7</span>
+          </div>
+          <div class="bars-stack">
+            <div class="bar-row">
+              <span class="bar-lbl">HP</span>
+              <div class="bar-track"><div id="bar-hp" class="bar-fill hp" style="width:100%"></div></div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-lbl">SP</span>
+              <div class="bar-track"><div id="bar-sp" class="bar-fill sp" style="width:100%"></div></div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-lbl">奥</span>
+              <div class="bar-track"><div id="bar-ougi" class="bar-fill ougi" style="width:35%"></div></div>
+            </div>
+          </div>
+          <div class="yen-pill" id="hud-yen">¥98,420</div>
+        </div>
+
+        <!-- Top-Center: Dynamic Enemy / Boss / Purge Header -->
+        <div class="hud-center-banner">
+          <!-- Target / Boss Bar -->
+          <div id="boss-hud" class="boss-hud hidden">
+            <div class="boss-name-row">
+              <span class="boss-tag" id="boss-tag">BOSS</span>
+              <span class="boss-name" id="boss-name">METRO OVERLORD</span>
+              <span class="boss-weak" id="boss-weak">弱: 火</span>
+            </div>
+            <div class="boss-hp-track"><div id="boss-hp-fill" class="boss-hp-fill" style="width:100%"></div></div>
+            <div class="boss-stagger-track"><div id="boss-stagger-fill" class="boss-stagger-fill" style="width:0%"></div></div>
+          </div>
+
+          <!-- 1P Purge Progress Bar -->
+          <div id="purge-hud" class="purge-hud hidden">
+            <div class="purge-top-row">
+              <span class="purge-title">渋谷駅 封印浄化 [閉]</span>
+              <span class="purge-score" id="purge-score">0 PTS</span>
+              <span class="purge-timer" id="purge-timer">02:00</span>
+            </div>
+            <div class="purge-track"><div id="purge-fill" class="purge-fill" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <!-- Top-Right: Quest, Combo, Utility Buttons -->
+        <div class="hud-right-top">
+          <div class="utility-row">
+            <button id="btn-furigana" class="util-btn active" type="button" title="후리가나">あ</button>
+            <button id="btn-audio" class="util-btn active" type="button" title="사운드">♪</button>
+            <button id="btn-phone" class="util-btn phone-btn" type="button" title="스마트폰 도감">📱</button>
+            <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button">시부야 복귀</button>
+          </div>
+          <div class="quest-pill" id="hud-quest">
+            <span class="q-dot"></span>
+            <span id="hud-quest-text">글리치 간판 해독 또는 모지바케 격파</span>
+          </div>
+          <div id="combo-box" class="combo-box hidden">
+            <span class="combo-num" id="combo-num">0</span>
+            <span class="combo-lbl" id="combo-lbl">HIT</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOAST NOTIFICATION -->
+      <div id="toast-banner" class="toast-banner hidden"></div>
+
+      <!-- BOTTOM MOBILE CONTROLS -->
+      <div class="hud-bottom">
+        <!-- Bottom-Left: Mini-Radar + Virtual Thumbstick -->
+        <div class="left-control-zone">
+          <div id="minimap-wrap" class="minimap-wrap">
+            <canvas id="minimap-canvas" width="116" height="116"></canvas>
+            <div class="minimap-label" id="minimap-label">SHIBUYA</div>
+          </div>
+
+          <div id="joystick-zone" class="joystick-zone" aria-label="Move Stick">
+            <div class="joy-base">
+              <div class="joy-ring"></div>
+              <div id="joy-knob" class="joy-knob"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-Center: Element / Purge Kotoba Dock -->
+        <div class="center-dock-zone">
+          <div id="kotoba-dock" class="kotoba-dock"></div>
+        </div>
+
+        <!-- Bottom-Right: Mobile Action Buttons -->
+        <div class="right-action-zone">
+          <!-- Context Action Button (Decode / Talk / Purge) -->
+          <button id="btn-context" class="act-btn ctx-btn hidden" type="button">
+            <span class="act-jp" id="ctx-jp">解読</span>
+            <span class="act-sub" id="ctx-sub">INTERACT</span>
+          </button>
+
+          <div class="action-cluster">
+            <button id="btn-focus" class="act-btn sm-btn focus-btn" type="button">
+              <span class="act-jp">集中</span>
+              <span class="act-sub">SLOW</span>
+            </button>
+            <button id="btn-ougi" class="act-btn sm-btn ougi-btn" type="button">
+              <span class="act-jp">奥義</span>
+              <span class="act-sub" id="ougi-pct">35%</span>
+            </button>
+            <button id="btn-dash" class="act-btn md-btn dash-btn" type="button">
+              <span class="act-jp">閃</span>
+              <span class="act-sub">DASH</span>
+            </button>
+            <button id="btn-attack" class="act-btn lg-btn attack-btn" type="button">
+              <span class="act-jp" id="attack-jp">斬</span>
+              <span class="act-sub" id="attack-sub">SLASH</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SENTENCE OUGI MODAL (文章奥義) -->
+    <div id="ougi-modal" class="overlay-modal hidden">
+      <div class="ougi-panel">
+        <div class="panel-eyebrow">文章奥義 // SENTENCE OUGI</div>
+        <div class="ougi-meaning" id="ougi-meaning">뜻: 나는 검을 휘두른다</div>
+        <div class="ougi-slots" id="ougi-slots"></div>
+        <div class="ougi-choices" id="ougi-choices"></div>
+        <button id="btn-ougi-cancel" class="btn-ghost-sm" type="button">닫기</button>
+      </div>
+    </div>
+
+    <!-- OTS DIALOGUE MODAL (Ramen Shop / Konbini / Billboard) -->
+    <div id="dialogue-modal" class="dialogue-overlay hidden">
+      <div class="dialogue-top-hint" id="dialogue-hint">
+        <span class="drone-badge">AI DRONE</span>
+        <span id="dialogue-hint-text">麺の硬さ = 면의 익힘 정도를 묻고 있습니다</span>
+      </div>
+      <div class="dialogue-bottom-row">
+        <div class="dialogue-sub-box">
+          <div class="speaker-row">
+            <span class="speaker-name" id="dlg-speaker">大将 | TAISHO</span>
+            <button id="btn-dlg-audio" class="mini-audio-btn" type="button">🔊 듣기</button>
+          </div>
+          <div class="dlg-jp" id="dlg-jp"></div>
+          <div class="dlg-kr" id="dlg-kr"></div>
+        </div>
+        <div class="dialogue-choices" id="dlg-choices"></div>
+      </div>
+    </div>
+
+    <!-- BOSS SPEECH-WAVE PARRY QTE MODAL -->
+    <div id="parry-modal" class="parry-overlay hidden">
+      <div class="parry-wave-box">
+        <div class="parry-eyebrow">言霊波 // SPEECH-WAVE PARRY</div>
+        <div class="parry-boss-line" id="parry-boss-line"></div>
+        <div class="parry-boss-kr" id="parry-boss-kr"></div>
+      </div>
+      <div class="parry-right-stack">
+        <div class="parry-timer-wrap">
+          <svg class="parry-svg" viewBox="0 0 64 64">
+            <circle class="parry-bg" cx="32" cy="32" r="28"></circle>
+            <circle id="parry-ring" class="parry-fg" cx="32" cy="32" r="28"></circle>
+          </svg>
+          <span id="parry-time-num" class="parry-time-num">4.0s</span>
+        </div>
+        <div id="parry-choices" class="parry-choices"></div>
+      </div>
+    </div>
+
+    <!-- IN-GAME SMARTPHONE OS (KOTOBA CODEX + FAST TRAVEL) -->
+    <div id="phone-modal" class="phone-overlay hidden">
+      <div class="phone-frame">
+        <div class="phone-notch">
+          <span>KOTOBA OS 3.0</span>
+          <button id="btn-phone-close" class="phone-close" type="button">✕</button>
+        </div>
+        <div class="phone-tabs">
+          <button class="p-tab active" data-tab="travel" type="button">시부야 맵</button>
+          <button class="p-tab" data-tab="words" type="button">단어장</button>
+          <button class="p-tab" data-tab="grammar" type="button">문법</button>
+        </div>
+        <div id="phone-body" class="phone-body"></div>
+        <div class="phone-footer">
+          <span>SHIBUYA PURIFICATION</span>
+          <div class="phone-prog"><div id="phone-prog-fill" style="width:42%"></div></div>
+          <span id="phone-prog-pct">42%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
