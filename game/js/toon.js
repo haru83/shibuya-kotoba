@@ -528,7 +528,7 @@
     root.add(makeContactShadow(0.75, 0.85));
 
     return {
-      root, leftLeg, rightLeg, torsoGroup, weaponPivot,
+      root, leftLeg, rightLeg, torsoGroup, weaponPivot, katanaGroup,
       bladeMat, slashArc, slashArcMat, scarfSegs, drone
     };
   }

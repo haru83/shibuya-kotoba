@@ -2071,3 +2071,85 @@ body:not(.theme-night) .k-slot.active {
   border-color: #4a3b32;
 }
 body:not(.theme-night) .k-slot .k-sub { color: #6d594d; }
+
+
+/* =========================================================================
+   SIMPLIFIED COZY EXPLORATION HUD (Hides Element Dock & Combat Clutter)
+   ========================================================================= */
+
+#hud-layer:not(.explore-hud) .cozy-item-bar {
+  display: none;
+}
+
+#hud-layer.explore-hud .center-dock-zone,
+#hud-layer.explore-hud #btn-attack,
+#hud-layer.explore-hud #btn-focus,
+#hud-layer.explore-hud #btn-ougi {
+  display: none !important;
+}
+
+#hud-layer.explore-hud .action-cluster {
+  width: 66px;
+  height: 66px;
+}
+
+#hud-layer.explore-hud #btn-dash {
+  left: auto;
+  right: 0;
+  bottom: 0;
+  width: 64px;
+  height: 64px;
+  background: radial-gradient(circle at 35% 30%, #ffe599, #ffb703 65%, #e76f51);
+  color: #3d2c2e;
+  border-color: #4a3b32;
+  box-shadow: 0 4px 0 #4a3b32, 0 6px 14px rgba(45, 36, 36, 0.25);
+}
+
+.cozy-item-bar {
+  display: flex;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.92);
+  border: 2px solid #4a3b32;
+  box-shadow: 0 4px 12px rgba(45, 36, 36, 0.2), 2px 2px 0 #4a3b32;
+}
+body.theme-night .cozy-item-bar {
+  background: rgba(11, 16, 34, 0.88);
+  border-color: var(--cyan);
+}
+
+.item-pill-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(74, 59, 50, 0.22);
+  background: #fff7e6;
+  color: #3d2c2e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.item-pill-btn:active { transform: scale(0.92); }
+.item-pill-btn .it-ico { font-size: 16px; line-height: 1; }
+.item-pill-btn .it-lbl { font-size: 8.5px; font-weight: 900; line-height: 1; }
+body.theme-night .item-pill-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+}
+
+/* Mobile Portrait Top Bar Breathing Room */
+@media (orientation: portrait) {
+  .hud-status-box { padding: 4px 6px; gap: 5px; }
+  .bars-stack { width: 56px; }
+  .utility-row { gap: 3px; }
+  .util-btn { min-width: 29px; height: 29px; padding: 0 5px; font-size: 11px; border-radius: 9px; }
+  .toast-banner { top: 92px; }
+  button.minimap-wrap { width: 84px; height: 84px; }
+}

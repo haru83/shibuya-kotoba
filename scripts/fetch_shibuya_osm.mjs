@@ -204,6 +204,10 @@ async function main() {
         pts: simp,
       });
     } else if (tags.highway) {
+      // Skip underground subway passages, stairs, indoor corridors, and private driveways
+      const layer = parseInt(tags.layer || "0", 10);
+      if (layer < 0 || tags.tunnel === "yes" || tags.indoor === "yes") continue;
+      if (["steps", "elevator", "escalator", "corridor", "service", "path", "cycleway", "bridleway", "construction"].includes(tags.highway)) continue;
       const pts = [];
       for (const nid of el.nodes) {
         const n = nodes.get(nid);
@@ -263,6 +267,68 @@ async function main() {
 
   console.log(`Processed: ${buildings.length} real OSM buildings, ${roads.length} roads, ${roadAnchors.length} walkable anchors, ${rawPois.length} POIs`);
 
+  // Stitch connected major avenue ways into long continuous drivable routes (>= 110m) so cars NEVER ping-pong!
+  function polyLength(pts) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    return total;
+  }
+
+  const majorWays = roads
+    .filter((r) => ["primary", "secondary", "tertiary"].includes(r.t) && r.pts.length >= 2)
+    .map((r) => ({ name: r.name || "", pts: r.pts.map((p) => [p[0], p[1]]), used: false }));
+
+  const stitchedRoutes = [];
+  for (const seed of majorWays) {
+    if (seed.used) continue;
+    seed.used = true;
+    let chain = seed.pts.slice();
+
+    let extended = true;
+    while (extended) {
+      extended = false;
+      const tail = chain[chain.length - 1];
+      const prev = chain[chain.length - 2];
+      const tdx = tail[0] - prev[0], tdz = tail[1] - prev[1];
+      const tLen = Math.hypot(tdx, tdz) || 1;
+
+      let bestIdx = -1, bestRev = false, bestScore = -1;
+      for (let i = 0; i < majorWays.length; i++) {
+        const cand = majorWays[i];
+        if (cand.used) continue;
+        if (seed.name && cand.name && seed.name !== cand.name) continue;
+        const first = cand.pts[0];
+        const last = cand.pts[cand.pts.length - 1];
+        const dStart = Math.hypot(first[0] - tail[0], first[1] - tail[1]);
+        const dEnd = Math.hypot(last[0] - tail[0], last[1] - tail[1]);
+        if (dStart < 4.5) {
+          const ndx = cand.pts[1][0] - first[0], ndz = cand.pts[1][1] - first[1];
+          const dot = (tdx * ndx + tdz * ndz) / (tLen * (Math.hypot(ndx, ndz) || 1));
+          if (dot > 0.35 && dot > bestScore) { bestScore = dot; bestIdx = i; bestRev = false; }
+        } else if (dEnd < 4.5) {
+          const prevC = cand.pts[cand.pts.length - 2];
+          const ndx = prevC[0] - last[0], ndz = prevC[1] - last[1];
+          const dot = (tdx * ndx + tdz * ndz) / (tLen * (Math.hypot(ndx, ndz) || 1));
+          if (dot > 0.35 && dot > bestScore) { bestScore = dot; bestIdx = i; bestRev = true; }
+        }
+      }
+      if (bestIdx >= 0) {
+        const next = majorWays[bestIdx];
+        next.used = true;
+        const addPts = bestRev ? next.pts.slice().reverse() : next.pts;
+        chain = chain.concat(addPts.slice(1));
+        extended = true;
+      }
+    }
+
+    const len = polyLength(chain);
+    if (len >= 110) {
+      stitchedRoutes.push({ name: seed.name || "渋谷大通り", len: Math.round(len), pts: chain });
+    }
+  }
+  stitchedRoutes.sort((a, b) => b.len - a.len);
+  console.log("Stitched long drivable avenues:", stitchedRoutes.map((r) => `${r.name}(${r.len}m)`).join(" | "));
+
   // Save compact shibuya_osm.json
   const outOsm = {
     meta: {
@@ -276,6 +342,7 @@ async function main() {
     landmarks,
     buildings,
     roads,
+    vehicleRoutes: stitchedRoutes.slice(0, 8),
   };
 
   const dataDir = path.resolve("game/data");

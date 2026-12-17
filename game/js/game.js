@@ -588,6 +588,12 @@
   }
 
   function updateHudBars() {
+    const isPeacefulExplore = state.mode === 'world' && state.enemies.length === 0;
+    hudLayer.classList.toggle('explore-hud', isPeacefulExplore);
+    if (hero && hero.katanaGroup) {
+      hero.katanaGroup.visible = !isPeacefulExplore;
+    }
+
     if (Study) {
       state.yen = Study.profile.yen;
       state.purifiedPct = Study.profile.purifiedPct;
@@ -1600,6 +1606,44 @@
   document.getElementById('btn-dlg-audio').addEventListener('click', () => {
     if (state.activeDlg) Sound.playVoice(state.activeDlg.audio || null, state.activeDlg.tts);
   });
+  const btnItemSnack = document.getElementById('btn-item-snack');
+  const btnItemPet = document.getElementById('btn-item-pet');
+  const btnItemMap = document.getElementById('btn-item-map');
+  let petJoyTimer = 0;
+
+  if (btnItemSnack) {
+    btnItemSnack.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      state.hp = state.maxHp;
+      state.sp = state.maxSp;
+      petJoyTimer = 1.1;
+      Sound.reward();
+      Sound.speakJP('おにぎり、おいしい！');
+      spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), '🍙 HP/SP FULL!', 'break');
+      showToast('🍙 시부야 주먹밥 냠냠! 체력과 기력이 회복되었습니다.');
+      updateHudBars();
+    });
+  }
+  if (btnItemPet) {
+    btnItemPet.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      petJoyTimer = 1.4;
+      Sound.parryOk();
+      Sound.speakJP('わんわん！がんばろう！');
+      spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), '🐾 ワンワン！ ♥', 'break');
+      showToast('🐕 왕왕이가 반갑게 꼬리를 흔듭니다! (좌측 상단 시바견 탭 → 옷장)');
+    });
+  }
+  if (btnItemMap) {
+    btnItemMap.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (window.KotobaUI && window.KotobaUI.openFullMapModal) {
+        Sound.ui();
+        window.KotobaUI.openFullMapModal();
+      }
+    });
+  }
+
   const btnTime = document.getElementById('btn-time');
   if (btnTime) {
     btnTime.addEventListener('click', () => {
@@ -1857,8 +1901,13 @@
       }
       shibaPet.root.position.set(petPos.x, 0, petPos.z);
       shibaPet.root.rotation.y = petPos.yaw;
-      shibaPet.bodyGroup.position.y = 0.44 + Math.abs(Math.sin(petPos.trotPhase)) * 0.08;
-      shibaPet.tailGroup.rotation.z = Math.sin(state.time * 10) * 0.38;
+      let joyHop = 0;
+      if (petJoyTimer > 0) {
+        petJoyTimer = Math.max(0, petJoyTimer - dt);
+        joyHop = Math.abs(Math.sin(petJoyTimer * 12)) * 0.45;
+      }
+      shibaPet.bodyGroup.position.y = 0.44 + Math.abs(Math.sin(petPos.trotPhase)) * 0.08 + joyHop;
+      shibaPet.tailGroup.rotation.z = Math.sin(state.time * (petJoyTimer > 0 ? 22 : 10)) * 0.42;
       shibaPet.headGroup.rotation.z = Math.sin(state.time * 2.8) * 0.08;
       if (shibaPet.legs && shibaPet.legs.length === 4) {
         const s = Math.sin(petPos.trotPhase) * 0.55;
@@ -2198,6 +2247,7 @@
     startCombatArena: () => {
       if (state.mode !== 'world') returnToWorld();
       spawnWorldEnemies();
+      updateHudBars();
       showToast('⚔️ 스크램블 교차로에 모지바케 4체 출현! 카타나로 정화하세요!');
     },
     interactWithNpc,

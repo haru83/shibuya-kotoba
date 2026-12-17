@@ -171,44 +171,69 @@
       g.fillRect(0, 0, sizePx, sizePx);
     }
 
-    // 2) Draw Real OSM Roads with warm sidewalks & crisp Japanese street markings
+    // 2) MULTI-PASS Real OSM Road Rendering (zero seam cuts at intersections!)
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    for (const r of osm.roads) {
-      if (!r.pts || r.pts.length < 2) continue;
+    const validRoads = (osm.roads || []).filter((r) => r.pts && r.pts.length >= 2);
+    const traceRoad = (r) => {
       g.beginPath();
       g.moveTo(toPx(r.pts[0][0]), toPx(r.pts[0][1]));
       for (let i = 1; i < r.pts.length; i++) g.lineTo(toPx(r.pts[i][0]), toPx(r.pts[i][1]));
+    };
 
-      const isMajor = r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary';
-      const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
-
-      if (isGround) {
-        // Warm cream sidewalk border curb
-        g.strokeStyle = isNight ? '#283457' : '#f3ead8';
-        g.lineWidth = Math.max(3, (r.w + 3.2) * scale);
+    if (isGround) {
+      // Pass 1: ALL warm cream sidewalk borders first (never overlaps asphalt!)
+      g.strokeStyle = isNight ? '#283457' : '#f3ead8';
+      for (const r of validRoads) {
+        traceRoad(r);
+        g.lineWidth = Math.max(3.5, (r.w + 3.4) * scale);
         g.stroke();
-
-        // Asphalt / cobblestone surface
-        g.strokeStyle = isWalk
-          ? (isNight ? '#2e385c' : '#e9dcc6')
-          : (isNight ? '#151c33' : '#647082');
-        g.lineWidth = Math.max(1.8, r.w * scale);
+      }
+      // Pass 2: ALL pedestrian / footway cobblestone walkways
+      g.strokeStyle = isNight ? '#2e385c' : '#e8dac2';
+      for (const r of validRoads) {
+        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
+        if (!isWalk) continue;
+        traceRoad(r);
+        g.lineWidth = Math.max(2.2, Math.max(r.w, 3.6) * scale);
         g.stroke();
-
-        // Warm painted centerline on avenues
-        if (isMajor) {
-          g.save();
-          g.setLineDash([12, 10]);
-          g.strokeStyle = isNight ? 'rgba(255, 213, 61, 0.65)' : 'rgba(255, 232, 163, 0.9)';
-          g.lineWidth = Math.max(1.5, 0.36 * scale);
-          g.stroke();
-          g.restore();
-        }
-      } else {
-        // Storybook map paths
-        g.strokeStyle = isWalk ? '#fff7e6' : '#f2e8cf';
+      }
+      // Pass 3: ALL main vehicular asphalt surfaces ON TOP (seamless T-junctions & intersections!)
+      g.strokeStyle = isNight ? '#151c33' : '#647082';
+      for (const r of validRoads) {
+        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
+        if (isWalk) continue;
+        traceRoad(r);
+        g.lineWidth = Math.max(3.0, Math.max(r.w, 6.2) * scale);
+        g.stroke();
+      }
+      // Pass 4: Dashed yellow centerlines on major avenues
+      g.save();
+      g.setLineDash([12, 10]);
+      g.strokeStyle = isNight ? 'rgba(255, 213, 61, 0.65)' : 'rgba(255, 232, 163, 0.9)';
+      for (const r of validRoads) {
+        if (r.t !== 'primary' && r.t !== 'secondary' && r.t !== 'tertiary') continue;
+        traceRoad(r);
+        g.lineWidth = Math.max(1.5, 0.36 * scale);
+        g.stroke();
+      }
+      g.restore();
+    } else {
+      // Storybook radar & fullmap multi-pass paths
+      for (const r of validRoads) {
+        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
+        if (!isWalk) continue;
+        traceRoad(r);
+        g.strokeStyle = '#fff7e6';
         g.lineWidth = Math.max(2, r.w * scale);
+        g.stroke();
+      }
+      for (const r of validRoads) {
+        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
+        if (isWalk) continue;
+        traceRoad(r);
+        g.strokeStyle = '#f2e8cf';
+        g.lineWidth = Math.max(2.6, r.w * scale);
         g.stroke();
       }
     }

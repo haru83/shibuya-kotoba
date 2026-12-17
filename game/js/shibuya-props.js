@@ -324,21 +324,28 @@
     petalsPoints = new THREE.Points(pGeo, pMat);
     propGroup.add(petalsPoints);
 
-    // 6) Moving Cute Mini Shibuya Vehicles cruising along real primary/secondary OSM roads!
-    const driveable = roadList.filter((r) => (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary') && r.pts && r.pts.length >= 3);
-    const styles = ['bus', 'taxi', 'van', 'pink', 'taxi', 'bus', 'van', 'taxi'];
-    for (let i = 0; i < Math.min(8, driveable.length); i++) {
-      const road = driveable[(i * 7) % driveable.length];
+    // 6) Moving Cute Mini Shibuya Vehicles ONLY along stitched long wide avenues (150m-340m, zero ping-ponging!)
+    const longRoutes = (osm.vehicleRoutes && osm.vehicleRoutes.length)
+      ? osm.vehicleRoutes
+      : roadList.filter((r) => (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary') && r.pts && r.pts.length >= 6);
+    const styles = ['bus', 'taxi', 'van', 'pink', 'taxi', 'bus'];
+    for (let i = 0; i < Math.min(6, longRoutes.length * 2); i++) {
+      const baseRoute = longRoutes[i % longRoutes.length];
+      if (!baseRoute || !baseRoute.pts || baseRoute.pts.length < 2) continue;
+      // Alternate forward & reverse directions on opposite lanes (Japan left-hand drive!)
+      const forward = i < longRoutes.length;
+      const pts = forward ? baseRoute.pts : baseRoute.pts.slice().reverse();
       const mesh = makeMiniVehicle(styles[i % styles.length]);
-      mesh.position.set(road.pts[0][0], 0, road.pts[0][1]);
+      const startSeg = Math.floor(((i * 3) % Math.max(1, pts.length - 1)));
+      mesh.position.set(pts[startSeg][0], 0, pts[startSeg][1]);
       propGroup.add(mesh);
       vehicles.push({
         mesh,
-        pts: road.pts,
-        seg: 0,
-        t: Math.random(),
-        dir: i % 2 === 0 ? 1 : -1,
-        speed: styles[i % styles.length] === 'bus' ? 5.2 : 7.2
+        pts,
+        seg: startSeg,
+        t: (i * 0.27) % 0.9,
+        speed: styles[i % styles.length] === 'bus' ? 5.6 : 7.4,
+        laneOffset: 2.0 // Japanese left-hand lane shift!
       });
     }
   }
@@ -366,16 +373,18 @@
       petalsPoints.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Gently cruise mini Shibuya buses & taxis along real OSM avenues (politely pausing near player!)
+    // Smooth one-way Japanese left-lane cruising along long wide avenues (wraps cleanly at map edge!)
     for (const v of vehicles) {
       const a = v.pts[v.seg];
-      const nextIdx = v.seg + v.dir;
-      if (nextIdx < 0 || nextIdx >= v.pts.length) {
-        v.dir *= -1;
+      const b = v.pts[v.seg + 1];
+      if (!a || !b) {
+        v.seg = 0;
+        v.t = 0;
         continue;
       }
-      const b = v.pts[nextIdx];
-      const segLen = Math.max(0.5, Math.hypot(b[0] - a[0], b[1] - a[1]));
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const segLen = Math.max(0.5, Math.hypot(dx, dz));
 
       // Politely yield if player is right in front!
       const distPlayer = player ? Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) : 99;
@@ -384,15 +393,20 @@
       v.t += (v.speed / segLen) * dt;
       if (v.t >= 1) {
         v.t = 0;
-        v.seg = nextIdx;
-        if (v.seg <= 0) v.dir = 1;
-        else if (v.seg >= v.pts.length - 1) v.dir = -1;
+        v.seg += 1;
+        if (v.seg >= v.pts.length - 1) {
+          // Smooth wrap back to avenue entrance (never ping-pong in reverse!)
+          v.seg = 0;
+        }
         continue;
       }
-      const x = a[0] + (b[0] - a[0]) * v.t;
-      const z = a[1] + (b[1] - a[1]) * v.t;
+      // Left-hand lane normal in XZ plane (heading (dx,dz) -> left is (dz, -dx))
+      const lx = (dz / segLen) * (v.laneOffset || 2.0);
+      const lz = (-dx / segLen) * (v.laneOffset || 2.0);
+      const x = a[0] + dx * v.t + lx;
+      const z = a[1] + dz * v.t + lz;
       v.mesh.position.set(x, 0, z);
-      v.mesh.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      v.mesh.rotation.y = Math.atan2(dx, dz);
     }
   }
 
