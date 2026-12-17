@@ -80,7 +80,7 @@
   scene.background = new THREE.Color(0xcceeff);
   scene.fog = new THREE.Fog(0xdaf1ff, 95, 270);
 
-  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 460);
+  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 460);
   scene.add(camera);
 
   // Cozy Sunlit Spring Lighting Rig (dynamically switches between Day / Sunset / Night!)
@@ -378,7 +378,7 @@
       dashTimer: 0, dashCd: 0, invuln: 0,
       slashTimer: 0, slashCombo: 0, walkPhase: 0
     },
-    cam: { yaw: 0, pitch: 0.28, dist: 6.4, targetFov: 64 },
+    cam: { yaw: 0.22, pitch: 0.64, dist: 21.0, targetFov: 54 },
     joy: { x: 0, y: 0, active: false, touchId: null },
     camDrag: { active: false, touchId: null, lastX: 0, lastY: 0 },
     keys: {},
@@ -755,7 +755,7 @@
     state.player.dashTimer = 0.22;
     state.player.dashCd = 0.55;
     state.player.invuln = 0.38;
-    state.cam.targetFov = 74;
+    state.cam.targetFov = 56;
     Sound.dash();
     spawnShockRing(new THREE.Vector3(state.player.x, 0.3, state.player.z), 0x00f0ff, 3.2);
     updateHudBars();
@@ -1330,8 +1330,8 @@
       state.player.x = 0;
       state.player.z = 12;
     }
-    state.cam.yaw = 0;
-    state.cam.pitch = 0.28;
+    state.cam.yaw = 0.22;
+    state.cam.pitch = 0.64;
     renderKotobaDock();
     updateHudBars();
   }
@@ -1473,9 +1473,14 @@
       state.purge.pitch = Math.max(-0.28, Math.min(0.48, state.purge.pitch - dy * 0.004));
     } else if (state.mode === 'world' || state.mode === 'boss') {
       state.cam.yaw -= dx * 0.006;
-      state.cam.pitch = Math.max(0.08, Math.min(0.75, state.cam.pitch + dy * 0.0045));
+      state.cam.pitch = Math.max(0.42, Math.min(1.22, state.cam.pitch + dy * 0.0045));
     }
   }
+
+  renderer.domElement.addEventListener('wheel', (e) => {
+    if (state.mode !== 'world') return;
+    state.cam.dist = Math.max(14, Math.min(38, state.cam.dist + e.deltaY * 0.015));
+  }, { passive: true });
 
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName;
@@ -1729,9 +1734,9 @@
     }
 
     if (state.mode === 'title') {
-      const ang = state.time * 0.2;
-      camera.position.set(Math.sin(ang) * 22, 11.5 + Math.sin(ang * 2) * 1.2, Math.cos(ang) * 22);
-      camera.lookAt(0, 4.0, -2);
+      const ang = state.time * 0.16;
+      camera.position.set(Math.sin(ang) * 30, 22 + Math.sin(ang * 2) * 1.4, Math.cos(ang) * 30);
+      camera.lookAt(0, 2.0, -2);
       hero.root.position.set(0, 0, 5);
       hero.root.rotation.y = Math.PI;
       shibaPet.root.visible = true;
@@ -1783,7 +1788,7 @@
 
     let speed = useOsmWorld ? 13.8 : 9.4;
     if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = useOsmWorld ? 29.0 : 23.0; }
-    else state.cam.targetFov = 64;
+    else state.cam.targetFov = 54;
 
     if (mag > 0.08 || state.player.dashTimer > 0) {
       const sinY = Math.sin(state.cam.yaw), cosY = Math.cos(state.cam.yaw);
@@ -2108,18 +2113,41 @@
       return;
     }
 
-    const dist = state.cam.dist;
-    const hDist = Math.cos(state.cam.pitch) * dist;
-    const vDist = Math.sin(state.cam.pitch) * dist;
-    const shoulderOffset = 0.75;
-    const camX = state.player.x + Math.sin(state.cam.yaw) * hDist + Math.cos(state.cam.yaw) * shoulderOffset;
-    const camZ = state.player.z + Math.cos(state.cam.yaw) * hDist - Math.sin(state.cam.yaw) * shoulderOffset;
-    const camY = Math.max(1.6, 2.0 + vDist);
+    const camRay = new THREE.Raycaster();
+    const targetOrigin = new THREE.Vector3(state.player.x, 1.8, state.player.z);
+    let dist = state.cam.dist;
+    const hDir = Math.cos(state.cam.pitch);
+    const vDir = Math.sin(state.cam.pitch);
+    const rayDir = new THREE.Vector3(
+      Math.sin(state.cam.yaw) * hDir,
+      vDir,
+      Math.cos(state.cam.yaw) * hDir
+    ).normalize();
 
-    camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, rawDt * 10));
+    if (useOsmWorld && window.ShibuyaMap && window.ShibuyaMap.getBuildingMeshes) {
+      const bMeshes = window.ShibuyaMap.getBuildingMeshes();
+      if (bMeshes && bMeshes.length) {
+        camRay.set(targetOrigin, rayDir);
+        camRay.far = dist;
+        const hits = camRay.intersectObjects(bMeshes, false);
+        if (hits.length > 0 && hits[0].distance < dist) {
+          dist = Math.max(7.5, hits[0].distance - 1.3);
+        }
+      }
+    }
+
+    const desiredPos = targetOrigin.clone().addScaledVector(rayDir, dist);
+    desiredPos.y = Math.max(5.5, desiredPos.y);
+
+    camera.position.lerp(desiredPos, Math.min(1, rawDt * 8.0));
     camera.position.x += shakeX;
     camera.position.y += shakeY;
-    camera.lookAt(state.player.x, 1.85, state.player.z);
+    // Look slightly ahead of player so distant town & skyline open up beautifully!
+    camera.lookAt(
+      state.player.x - Math.sin(state.cam.yaw) * 3.0,
+      1.6,
+      state.player.z - Math.cos(state.cam.yaw) * 3.0
+    );
   }
 
   window.addEventListener('resize', () => {

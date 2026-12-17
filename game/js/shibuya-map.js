@@ -21,6 +21,7 @@
   let minimapBaseCanvas = null;
   let fullMapBaseCanvas = null;
   let buildingMatPairs = {}; // { district: { dayMat, nightMat, meshes: [] } }
+  let allBuildingMeshes = [];
   let groundMesh = null;
   let groundTexDay = null;
   let groundTexNight = null;
@@ -328,6 +329,7 @@
     halfSize = (osm.meta && osm.meta.halfSizeM) || 175;
     buildSpatialIndex(osm.buildings || []);
     buildingMatPairs = {};
+    allBuildingMeshes = [];
 
     while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
 
@@ -373,8 +375,8 @@
       for (let i = 1; i < b.pts.length; i++) shape.lineTo(b.pts[i][0], -b.pts[i][1]);
       shape.closePath();
 
-      // Keep Shibuya buildings cozy & open-sky friendly (scale tall towers slightly so warm sky & clouds stay visible!)
-      const h = Math.min(34, Math.max(7.5, b.h * 0.72));
+      // Keep Shibuya buildings cozy & bird's-eye friendly so distant skyline & streets stay visible!
+      const h = Math.min(22, Math.max(6.5, b.h * 0.52));
       const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
 
@@ -384,6 +386,7 @@
       const mesh = new THREE.Mesh(geo, [pair.roofMat, pair.dayMat]);
       worldGroup.add(mesh);
       pair.meshes.push(mesh);
+      allBuildingMeshes.push(mesh);
 
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), edgeMat);
       worldGroup.add(edges);
@@ -510,6 +513,7 @@
     isPointClear,
     getHalfSize: () => halfSize,
     getOsm: () => osmData,
+    getBuildingMeshes: () => allBuildingMeshes,
     getMinimapBase: () => minimapBaseCanvas,
     getFullMapBase: () => fullMapBaseCanvas
   };
