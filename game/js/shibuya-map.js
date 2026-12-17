@@ -337,13 +337,13 @@
     g.lineWidth = 10;
     g.strokeRect(5, 5, 502, 210);
     g.fillStyle = '#2d2424';
-    g.font = '900 64px "Hiragino Sans", "Noto Sans JP", sans-serif';
+    g.font = '900 58px "Hiragino Sans", "Noto Sans JP", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(title, 256, 102);
+    g.fillText(title, 256, 102, 460);
     g.fillStyle = accentHex || '#ff6b8b';
     g.font = '900 24px sans-serif';
-    g.fillText(sub || 'SHIBUYA TOWN', 256, 162);
+    g.fillText(sub || 'SHIBUYA TOWN', 256, 162, 460);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -531,14 +531,167 @@
     }
   }
 
+  function makeStripedAwningTexture(accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = i % 2 === 0 ? (accentHex || '#ff5c8a') : '#fffdf7';
+      g.fillRect(i * 32, 0, 32, 64);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.12)';
+    g.fillRect(0, 54, 256, 10);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  let shopfrontEntries = [];
+
+  function buildShopfronts(worldGroup, shops) {
+    shopfrontEntries = [];
+    const woodFrameMat = Toon.toonMat(0x7f5539);
+    const doorMat = Toon.toonMat(0x9c6644);
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.92 });
+    const handleMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
+    for (const s of shops || []) {
+      const g = new THREE.Group();
+      g.position.set(s.wx, 0, s.wz);
+      g.rotation.y = s.yaw;
+
+      const w = Math.min(7.2, Math.max(5.2, s.wallWidth || 6.0));
+
+      // 1) Ground-floor wooden / cozy storefront backing frame flush against OSM building
+      const surround = Toon.makeOutlinedMesh(new THREE.BoxGeometry(w, 4.3, 0.55), 0xfff8eb, {}, 1.03);
+      surround.position.set(0, 2.15, 0.15);
+      g.add(surround);
+
+      // 2) Left & right warm glowing showcase display windows
+      const winW = (w - 2.3) * 0.44;
+      if (winW > 0.65) {
+        const wL = new THREE.Mesh(new THREE.BoxGeometry(winW, 2.1, 0.12), glassMat);
+        wL.position.set(-(1.15 + winW * 0.5), 1.75, 0.45);
+        const wR = wL.clone();
+        wR.position.x = 1.15 + winW * 0.5;
+        const sillL = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.16, 0.18, 0.34), woodFrameMat);
+        sillL.position.set(wL.position.x, 0.65, 0.52);
+        const sillR = sillL.clone(); sillR.position.x = wR.position.x;
+        g.add(wL, wR, sillL, sillR);
+      }
+
+      // 3) Center 3D Shop Entrance Door + Brass Handles + Glass Pane
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.95, 0.24), woodFrameMat);
+      doorFrame.position.set(0, 1.48, 0.42);
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.68, 2.72, 0.14), doorMat);
+      doorLeaf.position.set(0, 1.38, 0.52);
+      const doorGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.35), glassMat);
+      doorGlass.position.set(0, 1.85, 0.61);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.34, 6), handleMat);
+      handle.position.set(0.56, 1.28, 0.65);
+      g.add(doorFrame, doorLeaf, doorGlass, handle);
+
+      // 4) Striped 3D Protruding Awning (차양막) over the storefront!
+      const awningTex = makeStripedAwningTexture(s.accentHex);
+      const awning = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.4, 0.24, 1.85),
+        new THREE.MeshToonMaterial({ map: awningTex, gradientMap: Toon.getToonGradient() })
+      );
+      Toon.addOutline(awning, 1.03, 0x3b2f2f);
+      awning.position.set(0, 3.62, 1.15);
+      awning.rotation.x = 0.28;
+      g.add(awning);
+
+      // 5) Crisp Header Shop Signboard above awning + Projecting Vertical Sign (袖看板)
+      const signTex = makeCozySignTexture(s.nameJa, `OPEN · ${s.nameKo}`, s.accentHex);
+      const headerSign = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.88, 1.25, 0.22),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      Toon.addOutline(headerSign, 1.04, 0x3b2f2f);
+      headerSign.position.set(0, 4.72, 0.55);
+      g.add(headerSign);
+
+      // Projecting side signboard visible down the street!
+      const sideSign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 2.2, 1.15),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      Toon.addOutline(sideSign, 1.04, 0x3b2f2f);
+      sideSign.position.set(w * 0.5 + 0.1, 4.6, 1.0);
+      g.add(sideSign);
+
+      // 6) Cozy Lantern & Potted Shrub flanking the door
+      const pot = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.2, 0.38, 8), 0xd97757, {}, 1.06);
+      pot.position.set(-w * 0.42, 0.19, 0.92);
+      const bush = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(0.42, 1), 0x74c69d, {}, 1.06);
+      bush.position.set(-w * 0.42, 0.62, 0.92);
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      lantern.scale.set(0.85, 1.25, 0.85);
+      lantern.position.set(w * 0.42, 2.85, 0.85);
+      g.add(pot, bush, lantern);
+
+      // 7) Glowing Welcome Mat right at doorX, doorZ (tells player "Enter Here!")
+      const matColor = new THREE.Color(s.accentHex || '#ffb703');
+      const matMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.1, 1.35),
+        new THREE.MeshBasicMaterial({ color: matColor, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      );
+      matMesh.rotation.x = -Math.PI / 2;
+      matMesh.position.set(0, 0.07, 1.85);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.42, 24), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.09, 2.3);
+      g.add(matMesh, ring);
+
+      worldGroup.add(g);
+      shopfrontEntries.push({ shop: s, group: g, ring, ringMat });
+    }
+
+    // Add decorative ground-floor striped awnings to ~22 neighboring OSM buildings for rich Shibuya streetscape!
+    if (osmData && osmData.buildings) {
+      const decoColors = ['#ff8fab', '#74c69d', '#ffb703', '#38bdf8', '#c084fc', '#e07a5f'];
+      let decoCount = 0;
+      for (let bi = 0; bi < osmData.buildings.length && decoCount < 22; bi += 5) {
+        const b = osmData.buildings[bi];
+        if (!b.pts || b.pts.length < 3) continue;
+        const a = b.pts[0], c = b.pts[1];
+        const dx = c[0] - a[0], dz = c[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 6.5) continue;
+        const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
+        if ((shops || []).some((s) => Math.hypot(s.wx - mx, s.wz - mz) < 9)) continue;
+        let nx = -dz / len, nz = dx / len;
+        if (pointInPoly(mx + nx * 1.2, mz + nz * 1.2, b.pts)) { nx = -nx; nz = -nz; }
+        if (!isPointClear(mx + nx * 2.2, mz + nz * 2.2, 0.8)) continue;
+        const awTex = makeStripedAwningTexture(decoColors[decoCount % decoColors.length]);
+        const aw = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.min(len - 1.5, 6.2), 0.22, 1.45),
+          new THREE.MeshToonMaterial({ map: awTex, gradientMap: Toon.getToonGradient() })
+        );
+        aw.position.set(mx + nx * 0.85, 3.2, mz + nz * 0.85);
+        aw.rotation.y = Math.atan2(nx, nz);
+        aw.rotation.x = 0.24;
+        worldGroup.add(aw);
+        decoCount++;
+      }
+    }
+
+    return shopfrontEntries;
+  }
+
   window.ShibuyaMap = {
     buildWorldFromOsm,
+    buildShopfronts,
     setTimeOfDayVisuals,
     resolveCollision,
     isPointClear,
     getHalfSize: () => halfSize,
     getOsm: () => osmData,
     getBuildingMeshes: () => allBuildingMeshes,
+    getShopfronts: () => shopfrontEntries,
     getMinimapBase: () => minimapBaseCanvas,
     getFullMapBase: () => fullMapBaseCanvas
   };

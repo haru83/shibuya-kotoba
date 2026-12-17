@@ -1795,9 +1795,10 @@ dialog.map-dialog {
   width: min(560px, 95vw);
 }
 .map-canvas-wrap {
-  width: 100%;
+  width: min(300px, 100%);
+  height: min(300px, 38dvh);
   aspect-ratio: 1 / 1;
-  max-height: 44dvh;
+  flex-shrink: 0;
   margin: 0 auto;
   border-radius: 12px;
   overflow: hidden;
@@ -2153,3 +2154,56 @@ body.theme-night .item-pill-btn {
   .toast-banner { top: 92px; }
   button.minimap-wrap { width: 84px; height: 84px; }
 }
+
+/* GTA / Animal Crossing Door Fade Curtain & Shop Door Badges */
+.door-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: #231b18;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease-in-out;
+}
+.door-fade.active {
+  opacity: 1;
+}
+
+.shop-door-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 252, 240, 0.96);
+  border: 2px solid #d97706;
+  box-shadow: 0 3px 10px rgba(45, 36, 36, 0.28);
+  color: #3d2c2e;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.shop-door-badge .nb-name { color: #3d2c2e; font-weight: 900; }
+.shop-door-badge .nb-title {
+  background: #fef3c7;
+  color: #b45309;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.shop-door-badge.done {
+  border-color: #2f9e44;
+  background: rgba(235, 251, 238, 0.96);
+}
+.shop-door-badge.done .nb-title {
+  background: #d3f9d8;
+  color: #2b8a3e;
+}
+body.theme-night .shop-door-badge {
+  background: rgba(14, 19, 42, 0.94);
+  border-color: var(--gold);
+  color: #fff;
+}
+body.theme-night .shop-door-badge .nb-name { color: #fff; }
+body.theme-night .shop-door-badge .nb-title { background: rgba(255, 213, 61, 0.18); color: var(--gold); }

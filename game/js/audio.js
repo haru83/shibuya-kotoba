@@ -199,6 +199,10 @@
       tone(740, 987, 0.12, 'sine', 0.11);
       setTimeout(() => tone(987, 1480, 0.18, 'triangle', 0.12), 70);
     },
+    shopBell: () => {
+      tone(1318, 1340, 0.22, 'sine', 0.13);
+      setTimeout(() => tone(1760, 1780, 0.28, 'sine', 0.12), 110);
+    },
     hit: () => tone(150, 65, 0.14, 'sawtooth', 0.15),
     ui: () => tone(680, 920, 0.06, 'sine', 0.08),
     speakJP,

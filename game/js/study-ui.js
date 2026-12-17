@@ -91,54 +91,108 @@
   }
 
   // =========================================================================
-  // INTERACTIVE FULL SHIBUYA OSM MAP & 55-NPC GPS DIRECTORY (<dialog>)
+  // INTERACTIVE FULL SHIBUYA OSM MAP & 15-SHOP / 55-NPC GPS DIRECTORY (<dialog>)
   // =========================================================================
   function openFullMapModal() {
     if (!mapDialog || !window.ShibuyaNpcs) return;
     const npcsApi = window.ShibuyaNpcs;
-    let filter = 'all';
-    let selectedNpc = npcsApi.getWaypoint() || null;
+    let filter = 'shops';
+    let selectedNpc = null;
+    let selectedShop = null;
 
     function render() {
       const player = window.KotobaGame ? window.KotobaGame.getState().player : { x: 0, z: 0 };
       const allNpcs = npcsApi.getAll();
+      const allShops = npcsApi.getShops ? npcsApi.getShops() : [];
       const stats = npcsApi.refreshCompletionStates(Study);
-      const filtered = allNpcs
-        .map((n) => ({ ...n, dist: Math.round(Math.hypot(n.x - player.x, n.z - player.z)) }))
-        .filter((n) => {
-          if (filter === 'todo') return !n.completed;
-          if (filter === 'keigo') return n.type === 'keigo';
-          if (filter === 'anime') return n.type === 'anime';
-          return true;
-        })
-        .sort((a, b) => a.dist - b.dist);
 
-      const selHtml = selectedNpc ? `
-        <div class="map-selected-card">
-          <div>
-            <strong>${selectedNpc.icon || '💬'} ${Study.escapeHtml(selectedNpc.name)} · ${Study.escapeHtml(selectedNpc.zone)}</strong>
-            <div class="card-kr">${Study.escapeHtml(selectedNpc.title)}</div>
-            <div class="card-ex">「${Study.escapeHtml(selectedNpc.greeting)}…」</div>
+      let selHtml = `<div class="map-legend"><span>🏠 가게 입구 (${allShops.length})</span><span>🟡 경어 NPC</span><span>🩷 애니 NPC</span><span>🟢 완료 (${stats.done}/${stats.total})</span><span>🔵 나</span></div>`;
+      if (selectedShop) {
+        const members = allNpcs.filter((n) => n.shopId === selectedShop.id);
+        const doneInShop = members.filter((n) => n.completed).length;
+        selHtml = `
+          <div class="map-selected-card">
+            <div>
+              <strong>🚪 ${selectedShop.icon} ${Study.escapeHtml(selectedShop.nameKo)} · ${Study.escapeHtml(selectedShop.zone)}</strong>
+              <div class="card-kr">${Study.escapeHtml(selectedShop.nameJa)} · 실내 NPC ${members.length}명 (${doneInShop}/${members.length} 완료)</div>
+              <div class="card-ex">${members.slice(0, 3).map((m) => `${m.icon || '💬'} ${Study.escapeHtml(m.name)}`).join(' · ')}</div>
+            </div>
+            <div class="map-sel-actions">
+              <button type="button" id="btn-map-shop-gps" class="tool-pill-btn active">🧭 문 앞 GPS</button>
+              <button type="button" id="btn-map-shop-enter" class="btn-claim-quest">🚪 바로 입장</button>
+            </div>
           </div>
-          <div class="map-sel-actions">
-            <button type="button" id="btn-map-sel-gps" class="tool-pill-btn active">🧭 GPS 길안내</button>
-            <button type="button" id="btn-map-sel-go" class="btn-claim-quest">⚡ 이동 & 대화</button>
+        `;
+      } else if (selectedNpc) {
+        const locTxt = selectedNpc.shopName ? `🏠 ${selectedNpc.shopName}` : selectedNpc.zone;
+        selHtml = `
+          <div class="map-selected-card">
+            <div>
+              <strong>${selectedNpc.icon || '💬'} ${Study.escapeHtml(selectedNpc.name)} · ${Study.escapeHtml(locTxt)}</strong>
+              <div class="card-kr">${Study.escapeHtml(selectedNpc.title)}</div>
+              <div class="card-ex">「${Study.escapeHtml(selectedNpc.greeting)}…」</div>
+            </div>
+            <div class="map-sel-actions">
+              <button type="button" id="btn-map-sel-gps" class="tool-pill-btn active">🧭 GPS 길안내</button>
+              <button type="button" id="btn-map-sel-go" class="btn-claim-quest">${selectedNpc.shopId ? '🚪 입장 & 대화' : '⚡ 이동 & 대화'}</button>
+            </div>
           </div>
-        </div>
-      ` : `<div class="map-legend"><span>🟡 경어 NPC (24)</span><span>🩷 애니 NPC (31)</span><span>🟢 완료 (${stats.done}/${stats.total})</span><span>🔵 나</span></div>`;
+        `;
+      }
 
-      const listHtml = filtered.map((n) => `
-        <div class="map-npc-row ${n.completed ? 'done' : ''}">
-          <div class="map-npc-info">
-            <strong>${n.icon || '💬'} ${n.completed ? '✓ ' : ''}${Study.escapeHtml(n.name)} <small>(${Study.escapeHtml(n.zone)} · ${n.dist}m)</small></strong>
-            <span>${Study.escapeHtml(n.title)}</span>
+      let listHtml = '';
+      if (filter === 'shops' && allShops.length) {
+        const sortedShops = allShops
+          .map((s) => {
+            const members = allNpcs.filter((n) => n.shopId === s.id);
+            const doneCount = members.filter((n) => n.completed).length;
+            return {
+              ...s,
+              members,
+              doneCount,
+              allDone: members.length > 0 && doneCount === members.length,
+              dist: Math.round(Math.hypot(s.doorX - player.x, s.doorZ - player.z))
+            };
+          })
+          .sort((a, b) => a.dist - b.dist);
+
+        listHtml = sortedShops.map((s) => `
+          <div class="map-npc-row ${s.allDone ? 'done' : ''}">
+            <div class="map-npc-info">
+              <strong>${s.allDone ? '✅ ' : '🚪 '}${s.icon} ${Study.escapeHtml(s.nameKo)} <small>(${s.doneCount}/${s.members.length}명 · ${s.dist}m)</small></strong>
+              <span>${Study.escapeHtml(s.nameJa)} · ${s.members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</span>
+            </div>
+            <div class="map-npc-btns">
+              <button type="button" class="mini-pill-btn btn-shop-gps" data-sid="${s.id}" title="가게 문 앞 GPS">🧭</button>
+              <button type="button" class="mini-pill-btn btn-shop-door" data-sid="${s.id}" title="가게 문 앞으로 이동">🚶</button>
+              <button type="button" class="mini-pill-btn btn-shop-enter" data-sid="${s.id}" title="가게 안으로 바로 입장">🚪</button>
+            </div>
           </div>
-          <div class="map-npc-btns">
-            <button type="button" class="mini-pill-btn btn-row-gps" data-nid="${n.id}" title="GPS 길안내">🧭</button>
-            <button type="button" class="mini-pill-btn btn-row-go" data-nid="${n.id}" title="즉시 이동 후 대화">⚡</button>
+        `).join('');
+      } else {
+        const filtered = allNpcs
+          .map((n) => ({ ...n, dist: Math.round(Math.hypot(n.x - player.x, n.z - player.z)) }))
+          .filter((n) => {
+            if (filter === 'todo') return !n.completed;
+            if (filter === 'keigo') return n.type === 'keigo';
+            if (filter === 'anime') return n.type === 'anime';
+            return true;
+          })
+          .sort((a, b) => a.dist - b.dist);
+
+        listHtml = filtered.map((n) => `
+          <div class="map-npc-row ${n.completed ? 'done' : ''}">
+            <div class="map-npc-info">
+              <strong>${n.icon || '💬'} ${n.completed ? '✓ ' : ''}${Study.escapeHtml(n.name)} <small>(${n.shopName ? '🏠 ' + Study.escapeHtml(n.shopName) : Study.escapeHtml(n.zone)} · ${n.dist}m)</small></strong>
+              <span>${Study.escapeHtml(n.title)}</span>
+            </div>
+            <div class="map-npc-btns">
+              <button type="button" class="mini-pill-btn btn-row-gps" data-nid="${n.id}" title="GPS 길안내">🧭</button>
+              <button type="button" class="mini-pill-btn btn-row-go" data-nid="${n.id}" title="${n.shopId ? '가게 입장 & 대화' : '즉시 이동 후 대화'}">${n.shopId ? '🚪' : '⚡'}</button>
+            </div>
           </div>
-        </div>
-      `).join('');
+        `).join('');
+      }
 
       mapDialogBody.innerHTML = `
         <div class="map-canvas-wrap">
@@ -146,10 +200,11 @@
         </div>
         ${selHtml}
         <div class="sub-pill-bar">
-          <button type="button" class="sub-pill map-flt ${filter === 'all' ? 'active' : ''}" data-f="all">전체 (${allNpcs.length})</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'shops' ? 'active' : ''}" data-f="shops">🏠 가게 (${allShops.length})</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'all' ? 'active' : ''}" data-f="all">전체 NPC (${allNpcs.length})</button>
           <button type="button" class="sub-pill map-flt ${filter === 'todo' ? 'active' : ''}" data-f="todo">미완료 (${allNpcs.length - stats.done})</button>
-          <button type="button" class="sub-pill map-flt ${filter === 'keigo' ? 'active' : ''}" data-f="keigo">🎙️ 경어 (24)</button>
-          <button type="button" class="sub-pill map-flt ${filter === 'anime' ? 'active' : ''}" data-f="anime">🎬 애니 (31)</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'keigo' ? 'active' : ''}" data-f="keigo">🎙️ 경어</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'anime' ? 'active' : ''}" data-f="anime">🎬 애니</button>
         </div>
         <div class="map-npc-list">${listHtml}</div>
       `;
@@ -157,15 +212,34 @@
       const canvas = mapDialogBody.querySelector('#full-shibuya-map');
       npcsApi.renderFullMapCanvas(canvas, player);
       canvas.addEventListener('click', (e) => {
-        const hit = npcsApi.findNpcAtMapClick(canvas, e.clientX, e.clientY);
-        if (hit) {
-          selectedNpc = hit;
+        const hitShop = npcsApi.findShopAtMapClick ? npcsApi.findShopAtMapClick(canvas, e.clientX, e.clientY) : null;
+        if (hitShop) {
+          selectedShop = hitShop;
+          selectedNpc = null;
+          Sound.ui();
+          render();
+          return;
+        }
+        const hitNpc = npcsApi.findNpcAtMapClick(canvas, e.clientX, e.clientY);
+        if (hitNpc) {
+          selectedNpc = hitNpc;
+          selectedShop = null;
           Sound.ui();
           render();
         }
       });
 
-      if (selectedNpc) {
+      if (selectedShop) {
+        mapDialogBody.querySelector('#btn-map-shop-gps').addEventListener('click', () => {
+          window.KotobaGame.setGpsShop(selectedShop);
+          mapDialog.close();
+        });
+        mapDialogBody.querySelector('#btn-map-shop-enter').addEventListener('click', () => {
+          const target = selectedShop;
+          mapDialog.close();
+          window.KotobaGame.enterShop(target);
+        });
+      } else if (selectedNpc) {
         mapDialogBody.querySelector('#btn-map-sel-gps').addEventListener('click', () => {
           window.KotobaGame.setGpsTarget(selectedNpc);
           mapDialog.close();
@@ -179,6 +253,27 @@
 
       mapDialogBody.querySelectorAll('.map-flt').forEach((b) => {
         b.addEventListener('click', () => { filter = b.dataset.f; Sound.ui(); render(); });
+      });
+
+      mapDialogBody.querySelectorAll('.btn-shop-gps').forEach((b) => {
+        b.addEventListener('click', () => {
+          const s = allShops.find((x) => x.id === b.dataset.sid);
+          if (s) { window.KotobaGame.setGpsShop(s); mapDialog.close(); }
+        });
+      });
+
+      mapDialogBody.querySelectorAll('.btn-shop-door').forEach((b) => {
+        b.addEventListener('click', () => {
+          const s = allShops.find((x) => x.id === b.dataset.sid);
+          if (s) { mapDialog.close(); window.KotobaGame.teleportToShopDoor(s); }
+        });
+      });
+
+      mapDialogBody.querySelectorAll('.btn-shop-enter').forEach((b) => {
+        b.addEventListener('click', () => {
+          const s = allShops.find((x) => x.id === b.dataset.sid);
+          if (s) { mapDialog.close(); window.KotobaGame.enterShop(s); }
+        });
       });
 
       mapDialogBody.querySelectorAll('.btn-row-gps').forEach((b) => {

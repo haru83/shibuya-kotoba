@@ -47,6 +47,7 @@
   const btnOugi = document.getElementById('btn-ougi');
   const ougiPct = document.getElementById('ougi-pct');
   const btnExitMode = document.getElementById('btn-exit-mode');
+  const doorFade = document.getElementById('door-fade');
 
   const ougiModal = document.getElementById('ougi-modal');
   const ougiMeaning = document.getElementById('ougi-meaning');
@@ -165,10 +166,12 @@
   }
 
   const worldGroup = new THREE.Group();
+  const interiorGroup = new THREE.Group();
   const purgeGroup = new THREE.Group();
   const bossGroup = new THREE.Group();
   const fxGroup = new THREE.Group();
-  scene.add(worldGroup, purgeGroup, bossGroup, fxGroup);
+  scene.add(worldGroup, interiorGroup, purgeGroup, bossGroup, fxGroup);
+  interiorGroup.visible = false;
   purgeGroup.visible = false;
   bossGroup.visible = false;
 
@@ -387,6 +390,7 @@
     fxRings: [],
     nearestInteract: null,
     activeDlg: null,
+    activeShop: null,
     purge: {
       voxels: [], debris: [], bolts: [],
       totalVoxels: 0, destroyed: 0, score: 0,
@@ -450,8 +454,13 @@
       markerEls[it.id] = el;
     });
 
-    // Spawn all 55 individual voiced 3D NPCs on real Shibuya sidewalks!
-    window.ShibuyaNpcs.spawnNpcs(worldGroup, fxLayer, Study.db.npcs || [], Study);
+    // Build 15 detailed 3D Shibuya storefronts flush on real OSM buildings + awnings!
+    if (window.ShibuyaMap.buildShopfronts && Study.db.shops) {
+      window.ShibuyaMap.buildShopfronts(worldGroup, Study.db.shops);
+    }
+
+    // Spawn outdoor NPCs + floating door badges for all 15 enterable shops!
+    window.ShibuyaNpcs.spawnNpcs(worldGroup, fxLayer, Study.db.npcs || [], Study, Study.db.shops || []);
     if (window.ShibuyaProps && window.ShibuyaProps.populate) {
       window.ShibuyaProps.populate(worldGroup, Study.db.osm, Study.db.npcs || []);
     }
@@ -588,7 +597,7 @@
   }
 
   function updateHudBars() {
-    const isPeacefulExplore = state.mode === 'world' && state.enemies.length === 0;
+    const isPeacefulExplore = (state.mode === 'world' && state.enemies.length === 0) || state.mode === 'interior';
     hudLayer.classList.toggle('explore-hud', isPeacefulExplore);
     if (hero && hero.katanaGroup) {
       hero.katanaGroup.visible = !isPeacefulExplore;
@@ -755,7 +764,7 @@
   }
 
   function performDash() {
-    if (state.mode !== 'world' && state.mode !== 'boss') return;
+    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'interior') return;
     if (state.player.dashCd > 0 || state.sp < 18) return;
     state.sp = Math.max(0, state.sp - 18);
     state.player.dashTimer = 0.22;
@@ -1303,7 +1312,140 @@
     updateHudBars();
   }
 
+  let doorTransitioning = false;
+  function runDoorFade(midFn) {
+    if (doorTransitioning) return;
+    doorTransitioning = true;
+    if (doorFade) {
+      doorFade.classList.add('active');
+      setTimeout(() => {
+        midFn();
+        setTimeout(() => {
+          doorFade.classList.remove('active');
+          doorTransitioning = false;
+        }, 120);
+      }, 150);
+    } else {
+      midFn();
+      doorTransitioning = false;
+    }
+  }
+
+  function enterShop(shop, autoTalkNpc) {
+    if (!shop || !window.ShibuyaInteriors) return;
+    if (Sound.shopBell) Sound.shopBell();
+    else Sound.ui();
+
+    runDoorFade(() => {
+      worldGroup.visible = false;
+      purgeGroup.visible = false;
+      bossGroup.visible = false;
+      interiorGroup.visible = true;
+      gauntlet.group.visible = false;
+      hero.root.visible = true;
+      shibaPet.root.visible = true;
+
+      if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+      Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+
+      const built = window.ShibuyaInteriors.buildInterior(
+        interiorGroup, fxLayer, shop, (Study && Study.db && Study.db.npcs) || [], Study
+      );
+
+      state.mode = 'interior';
+      state.activeShop = shop;
+      state.nearestInteract = null;
+      state.player.x = built.spawnPos.x;
+      state.player.z = built.spawnPos.z;
+      state.player.yaw = Math.PI;
+      petPos.x = state.player.x + 1.25;
+      petPos.z = state.player.z + 0.45;
+      petPos.yaw = Math.PI;
+      hero.root.position.set(state.player.x, 0, state.player.z);
+      hero.root.rotation.y = state.player.yaw;
+      shibaPet.root.position.set(petPos.x, 0, petPos.z);
+      shibaPet.root.rotation.y = petPos.yaw;
+
+      // Snap camera cleanly to cozy open-front interior view
+      camera.position.set(state.player.x * 0.42, 10.6, 13.0);
+      camera.lookAt(state.player.x * 0.25, 1.2, -1.1);
+
+      hudLayer.classList.remove('hidden');
+      minimapWrap.classList.add('hidden');
+      joystickZone.classList.remove('hidden');
+      bossHud.classList.add('hidden');
+      purgeHud.classList.add('hidden');
+      purgeCrosshair.classList.add('hidden');
+      btnContext.classList.add('hidden');
+      if (gpsBanner) gpsBanner.classList.add('hidden');
+      btnExitMode.textContent = '🚪 거리로 나가기';
+      btnExitMode.classList.remove('hidden');
+      hudQuestText.textContent = `${shop.icon} ${shop.nameKo} 실내 · 사장님/손님에게 말을 걸어보세요!`;
+      updateHudBars();
+      showToast(`🔔 딸랑~ ${shop.icon} ${shop.nameKo}에 입장했습니다!`);
+
+      if (autoTalkNpc) {
+        const target = built.npcs.find((n) => n.id === autoTalkNpc.id);
+        if (target) {
+          state.player.x = Math.max(-7.0, Math.min(7.0, target.x));
+          state.player.z = Math.min(5.0, target.z + 2.1);
+          state.player.yaw = Math.atan2(target.x - state.player.x, target.z - state.player.z);
+          hero.root.position.set(state.player.x, 0, state.player.z);
+          hero.root.rotation.y = state.player.yaw;
+          setTimeout(() => interactWithNpc(target), 200);
+        }
+      }
+    });
+  }
+
+  function exitShop() {
+    if (state.mode !== 'interior') { returnToWorld(); return; }
+    const shop = state.activeShop;
+    if (Sound.shopBell) Sound.shopBell();
+    else Sound.ui();
+
+    runDoorFade(() => {
+      if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
+      interiorGroup.visible = false;
+      worldGroup.visible = true;
+      state.mode = 'world';
+      state.activeShop = null;
+      state.nearestInteract = null;
+
+      if (shop) {
+        const outX = shop.doorX + Math.sin(shop.yaw) * 1.4;
+        const outZ = shop.doorZ + Math.cos(shop.yaw) * 1.4;
+        const safe = resolveWorldCollision(outX, outZ);
+        state.player.x = safe.x;
+        state.player.z = safe.z;
+        state.player.yaw = shop.yaw;
+        petPos.x = safe.x + 1.1;
+        petPos.z = safe.z + 0.6;
+        hero.root.position.set(safe.x, 0, safe.z);
+        shibaPet.root.position.set(petPos.x, 0, petPos.z);
+
+        // Snap bird's-eye camera directly above the shop exit
+        const hDir = Math.cos(state.cam.pitch), vDir = Math.sin(state.cam.pitch);
+        camera.position.set(
+          safe.x + Math.sin(state.cam.yaw) * hDir * state.cam.dist,
+          Math.max(5.5, 1.8 + vDir * state.cam.dist),
+          safe.z + Math.cos(state.cam.yaw) * hDir * state.cam.dist
+        );
+      }
+
+      minimapWrap.classList.remove('hidden');
+      btnExitMode.classList.add('hidden');
+      btnExitMode.textContent = '시부야 복귀';
+      updateNpcProgressHud();
+      updateHudBars();
+    });
+  }
+
   function returnToWorld() {
+    if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
+    interiorGroup.visible = false;
+    state.activeShop = null;
+    btnExitMode.textContent = '시부야 복귀';
     state.mode = 'world';
     worldGroup.visible = true;
     purgeGroup.visible = false;
@@ -1512,21 +1654,32 @@
   function interactWithNpc(npc) {
     if (!npc || !Study || !Study.db.loaded || !window.KotobaUI) return;
     Sound.ui();
+    const cameFromInterior = state.mode === 'interior';
     state.prevMode = state.mode;
     state.mode = 'dialogue';
     state.activeDlg = { ...npc, kind: 'osm_npc' };
     hudLayer.classList.add('hidden');
     Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+    if (cameFromInterior && window.ShibuyaInteriors) window.ShibuyaInteriors.hideLabels();
 
     // Face player toward NPC
     state.player.yaw = Math.atan2(npc.x - state.player.x, npc.z - state.player.z);
 
     const onDone = () => {
       state.hp = state.maxHp;
-      state.mode = 'world';
+      if (cameFromInterior) {
+        state.mode = 'interior';
+        if (window.ShibuyaInteriors) {
+          window.ShibuyaInteriors.showLabels();
+          window.ShibuyaInteriors.refreshIndoorCompletion(Study);
+        }
+        if (window.ShibuyaNpcs) window.ShibuyaNpcs.refreshCompletionStates(Study);
+      } else {
+        state.mode = 'world';
+        updateNpcProgressHud();
+      }
       hudLayer.classList.remove('hidden');
-      updateNpcProgressHud();
       updateHudBars();
     };
 
@@ -1548,6 +1701,14 @@
 
   function triggerInteract(it) {
     if (!it) return;
+    if (it.kind === 'shop_door' && it.shop) {
+      enterShop(it.shop);
+      return;
+    }
+    if (it.kind === 'shop_exit') {
+      exitShop();
+      return;
+    }
     if (it.refId && (it.type === 'keigo' || it.type === 'anime')) {
       interactWithNpc(it);
       return;
@@ -1564,7 +1725,10 @@
   btnFocus.addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleFocus(); });
   btnOugi.addEventListener('pointerdown', (e) => { e.stopPropagation(); openOugiModal(); });
   btnContext.addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerInteract(state.nearestInteract); });
-  btnExitMode.addEventListener('click', returnToWorld);
+  btnExitMode.addEventListener('click', () => {
+    if (state.mode === 'interior') exitShop();
+    else returnToWorld();
+  });
   document.getElementById('btn-ougi-cancel').addEventListener('click', () => ougiModal.classList.add('hidden'));
   document.querySelectorAll('.ougi-mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchOugiTab(btn.dataset.ougiMode));
@@ -1794,14 +1958,24 @@
       else updateBossMode(dt, rawDt);
       updateThirdPersonCamera(rawDt);
       drawMinimap();
+    } else if (state.mode === 'interior') {
+      updatePlayerMovement(dt);
+      updateInteriorMode(dt);
+      const desiredCam = new THREE.Vector3(state.player.x * 0.42, 10.6, 13.0);
+      camera.position.lerp(desiredCam, Math.min(1, rawDt * 7));
+      camera.lookAt(state.player.x * 0.25, 1.2, -1.1);
     } else if (state.mode === 'dialogue') {
       const it = state.activeDlg;
       if (it && it.kind === 'osm_npc') {
         const dx = state.player.x - it.x;
         const dz = state.player.z - it.z;
         const len = Math.hypot(dx, dz) || 1;
-        const camX = it.x + (dx / len) * 3.4 - (dz / len) * 1.1;
-        const camZ = it.z + (dz / len) * 3.4 + (dx / len) * 1.1;
+        let camX = it.x + (dx / len) * 3.4 - (dz / len) * 1.1;
+        let camZ = it.z + (dz / len) * 3.4 + (dx / len) * 1.1;
+        if (state.prevMode === 'interior') {
+          camX = Math.max(-7.2, Math.min(7.2, camX));
+          camZ = Math.max(-4.5, Math.min(8.5, camZ));
+        }
         camera.position.lerp(new THREE.Vector3(camX, 2.05, camZ), 0.18);
         camera.lookAt(it.x, 1.55, it.z);
       } else if (it && it.kind === 'npc') {
@@ -1830,14 +2004,20 @@
     if (state.player.dashCd > 0) state.player.dashCd -= dt;
     if (state.player.invuln > 0) state.player.invuln -= dt;
 
-    let speed = useOsmWorld ? 13.8 : 9.4;
-    if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = useOsmWorld ? 29.0 : 23.0; }
+    let speed = state.mode === 'interior' ? 7.6 : (useOsmWorld ? 13.8 : 9.4);
+    if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = state.mode === 'interior' ? 14.5 : (useOsmWorld ? 29.0 : 23.0); }
     else state.cam.targetFov = 54;
 
     if (mag > 0.08 || state.player.dashTimer > 0) {
-      const sinY = Math.sin(state.cam.yaw), cosY = Math.cos(state.cam.yaw);
-      let moveX = ix * cosY + iy * sinY;
-      let moveZ = -ix * sinY + iy * cosY;
+      let moveX, moveZ;
+      if (state.mode === 'interior') {
+        moveX = ix;
+        moveZ = iy;
+      } else {
+        const sinY = Math.sin(state.cam.yaw), cosY = Math.cos(state.cam.yaw);
+        moveX = ix * cosY + iy * sinY;
+        moveZ = -ix * sinY + iy * cosY;
+      }
       if (mag <= 0.08) {
         moveX = Math.sin(state.player.yaw); moveZ = Math.cos(state.player.yaw);
       } else {
@@ -1851,7 +2031,10 @@
       }
 
       const step = speed * dt * (state.player.dashTimer > 0 ? 1 : mag);
-      if (state.mode === 'world') {
+      if (state.mode === 'interior' && window.ShibuyaInteriors) {
+        const res = window.ShibuyaInteriors.resolveInteriorCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
+        state.player.x = res.x; state.player.z = res.z;
+      } else if (state.mode === 'world') {
         const res = resolveWorldCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
         state.player.x = res.x; state.player.z = res.z;
       } else {
@@ -1998,6 +2181,13 @@
           nearest = npcRes.nearest;
         }
       }
+      if (npcRes.nearestShop) {
+        const sd = Math.hypot(npcRes.nearestShop.doorX - state.player.x, npcRes.nearestShop.doorZ - state.player.z);
+        if (sd < bestD) {
+          bestD = sd;
+          nearest = { kind: 'shop_door', shop: npcRes.nearestShop };
+        }
+      }
       const wp = window.ShibuyaNpcs.getWaypoint();
       if (gpsBanner) {
         if (wp && npcRes.waypointDist !== null) {
@@ -2012,7 +2202,10 @@
     state.nearestInteract = nearest;
     if (nearest) {
       btnContext.classList.remove('hidden');
-      if (nearest.refId) {
+      if (nearest.kind === 'shop_door' && nearest.shop) {
+        ctxJp.textContent = '🚪 입장';
+        ctxSub.textContent = `${nearest.shop.icon} ${nearest.shop.nameKo}`;
+      } else if (nearest.refId) {
         ctxJp.textContent = nearest.completed ? '再会話' : '会話';
         ctxSub.textContent = `${nearest.name} · ${nearest.title.slice(0, 10)}`;
       } else {
@@ -2020,6 +2213,25 @@
         ctxSub.textContent = nearest.subLabel;
       }
     } else btnContext.classList.add('hidden');
+  }
+
+  function updateInteriorMode(dt) {
+    if (!window.ShibuyaInteriors) return;
+    const res = window.ShibuyaInteriors.updateInterior(dt, state.time, state.player, projectToScreen, false);
+    if (res.nearestNpc) {
+      state.nearestInteract = res.nearestNpc;
+      btnContext.classList.remove('hidden');
+      ctxJp.textContent = res.nearestNpc.completed ? '再会話' : '会話';
+      ctxSub.textContent = `${res.nearestNpc.name} · ${res.nearestNpc.title.slice(0, 10)}`;
+    } else if (res.nearExit) {
+      state.nearestInteract = { kind: 'shop_exit' };
+      btnContext.classList.remove('hidden');
+      ctxJp.textContent = '🚪 나가기';
+      ctxSub.textContent = '시부야 거리로';
+    } else {
+      state.nearestInteract = null;
+      btnContext.classList.add('hidden');
+    }
   }
 
   function updatePurgeMode(dt, rawDt) {
@@ -2208,6 +2420,8 @@
   window.KotobaGame = {
     startGame,
     returnToWorld,
+    enterShop,
+    exitShop,
     enterPurgeMode,
     enterBossMode,
     openPhone,
@@ -2226,8 +2440,31 @@
       state.player.z = safe.z;
       openDialogue(it);
     },
+    teleportToShopDoor: (shop) => {
+      if (!shop) return;
+      if (state.mode !== 'world') returnToWorld();
+      const outX = shop.doorX + Math.sin(shop.yaw) * 2.2;
+      const outZ = shop.doorZ + Math.cos(shop.yaw) * 2.2;
+      const safe = resolveWorldCollision(outX, outZ);
+      state.player.x = safe.x;
+      state.player.z = safe.z;
+      state.player.yaw = shop.yaw + Math.PI;
+      state.cam.yaw = shop.yaw;
+      petPos.x = safe.x + 1.2;
+      petPos.z = safe.z + 0.6;
+      if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
+      showToast(`🚪 ${shop.icon} ${shop.nameKo} 문 앞 도착!`);
+    },
     teleportToNpc: (npc, startTalk) => {
       if (!npc) return;
+      if (npc.shopId && Study && Study.db && Study.db.shops) {
+        const shop = Study.db.shops.find((s) => s.id === npc.shopId);
+        if (shop) {
+          if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
+          enterShop(shop, startTalk ? npc : null);
+          return;
+        }
+      }
       if (state.mode !== 'world') returnToWorld();
       const safe = resolveWorldCollision(npc.x, npc.z + 3.2);
       state.player.x = safe.x;
@@ -2241,8 +2478,28 @@
     setGpsTarget: (npc) => {
       if (!npc || !window.ShibuyaNpcs) return;
       if (state.mode !== 'world') returnToWorld();
+      if (npc.shopId && Study && Study.db && Study.db.shops) {
+        const shop = Study.db.shops.find((s) => s.id === npc.shopId);
+        if (shop) {
+          window.ShibuyaNpcs.setWaypoint({
+            id: npc.id, x: shop.doorX, z: shop.doorZ,
+            name: `${shop.nameKo} 입구`, zone: npc.name, icon: shop.icon
+          });
+          showToast(`🧭 GPS 설정: ${shop.icon} ${shop.nameKo} 입구 (${npc.name})`);
+          return;
+        }
+      }
       window.ShibuyaNpcs.setWaypoint(npc);
       showToast(`🧭 GPS 설정: ${npc.zone} · ${npc.name}`);
+    },
+    setGpsShop: (shop) => {
+      if (!shop || !window.ShibuyaNpcs) return;
+      if (state.mode !== 'world') returnToWorld();
+      window.ShibuyaNpcs.setWaypoint({
+        id: shop.id, x: shop.doorX, z: shop.doorZ,
+        name: `${shop.nameKo} 입구`, zone: shop.zone, icon: shop.icon
+      });
+      showToast(`🧭 GPS 설정: ${shop.icon} ${shop.nameKo} 입구`);
     },
     startCombatArena: () => {
       if (state.mode !== 'world') returnToWorld();
@@ -2261,6 +2518,7 @@
   window.__KOTOBA_3D__ = {
     getState: () => ({
       mode: state.mode,
+      activeShop: state.activeShop ? state.activeShop.id : null,
       frames: state.frames,
       fps: state.fps,
       player: { x: +state.player.x.toFixed(2), z: +state.player.z.toFixed(2) },
@@ -2274,6 +2532,15 @@
       combo: state.combo
     }),
     startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
+    enterShop, exitShop,
+    teleportToShopDoor: (shopId) => {
+      const shop = (Study && Study.db && Study.db.shops || []).find((s) => s.id === shopId);
+      if (shop) window.KotobaGame.teleportToShopDoor(shop);
+    },
+    enterShopById: (shopId) => {
+      const shop = (Study && Study.db && Study.db.shops || []).find((s) => s.id === shopId);
+      if (shop) enterShop(shop);
+    },
     triggerBossParry, resolveParry,
     openDialogue: (idx) => openDialogue(Data.interactables[idx || 1]),
     openPhone, returnToWorld, performSlash, performDash,

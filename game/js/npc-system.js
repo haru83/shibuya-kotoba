@@ -3,6 +3,9 @@
   const Toon = window.KotobaToon;
 
   let npcs = [];
+  let outdoorNpcs = [];
+  let shopMarkers = [];
+  let shopsList = [];
   let npcGroup = null;
   let labelLayer = null;
   let waypoint = null;
@@ -355,7 +358,7 @@
     gpsBeacon = beacon;
   }
 
-  function spawnNpcs(worldGroup, fxLayer, npcList, study) {
+  function spawnNpcs(worldGroup, fxLayer, npcList, study, shops) {
     if (npcGroup && npcGroup.parent) npcGroup.parent.remove(npcGroup);
     if (labelLayer && labelLayer.parentNode) labelLayer.parentNode.removeChild(labelLayer);
 
@@ -369,14 +372,22 @@
     fxLayer.appendChild(labelLayer);
 
     const mapApi = window.ShibuyaMap;
+    shopsList = shops || [];
+    outdoorNpcs = [];
+
     npcs = (npcList || []).map((cfg, idx) => {
+      const completed = isNpcCompleted(cfg, study);
+      // Indoor NPCs live INSIDE their 3D shop — do NOT stand them out on the street!
+      if (cfg.shopId) {
+        return { ...cfg, completed, isIndoor: true };
+      }
+
       let x = cfg.x, z = cfg.z;
       if (mapApi && mapApi.resolveCollision) {
         const safe = mapApi.resolveCollision(x, z, 1.8);
         x = safe.x;
         z = safe.z;
       }
-      const completed = isNpcCompleted(cfg, study);
       const vignetteType = pickVignetteType(cfg, idx);
       const model = buildNpcMesh({ ...cfg, x, z }, completed, vignetteType);
       model.root.rotation.y = Math.atan2(-x, -z);
@@ -388,8 +399,20 @@
       labelEl.style.display = 'none';
       labelLayer.appendChild(labelEl);
 
-      return { ...cfg, x, z, vignetteType, phase: idx * 0.7, completed, model, labelEl };
+      const entry = { ...cfg, x, z, isIndoor: false, vignetteType, phase: idx * 0.7, completed, model, labelEl };
+      outdoorNpcs.push(entry);
+      return entry;
     });
+
+    // Create floating door badges for all 15 enterable Shibuya shops!
+    shopMarkers = shopsList.map((s) => {
+      const el = document.createElement('div');
+      el.className = 'world-marker shop-door-badge';
+      el.style.display = 'none';
+      labelLayer.appendChild(el);
+      return { shop: s, el };
+    });
+    refreshCompletionStates(study);
 
     return npcs;
   }
@@ -401,13 +424,25 @@
       if (done) doneCount++;
       if (done !== n.completed) {
         n.completed = done;
-        const col = done ? 0x40c057 : (n.type === 'anime' ? 0xff5c8a : 0xffb703);
-        n.model.ringMat.color.setHex(col);
-        n.model.gemMat.color.setHex(col);
-        n.labelEl.classList.toggle('done', done);
-        n.labelEl.innerHTML = `<span class="nb-ico">${n.icon || '💬'}</span><span class="nb-name">${done ? '✓ ' : '🎙️ '}${n.name}</span><span class="nb-title">${n.title}</span>`;
+        if (!n.isIndoor && n.model) {
+          const col = done ? 0x40c057 : (n.type === 'anime' ? 0xff5c8a : 0xffb703);
+          n.model.ringMat.color.setHex(col);
+          n.model.gemMat.color.setHex(col);
+          n.labelEl.classList.toggle('done', done);
+          n.labelEl.innerHTML = `<span class="nb-ico">${n.icon || '💬'}</span><span class="nb-name">${done ? '✓ ' : '🎙️ '}${n.name}</span><span class="nb-title">${n.title}</span>`;
+        }
       }
     }
+
+    // Update shop door progress badges (e.g. "🚪 🍜 시부야 라멘집 (1/3)")
+    for (const sm of shopMarkers) {
+      const members = npcs.filter((n) => n.shopId === sm.shop.id);
+      const doneInShop = members.filter((n) => n.completed).length;
+      const allDone = members.length > 0 && doneInShop === members.length;
+      sm.el.classList.toggle('done', allDone);
+      sm.el.innerHTML = `<span class="nb-ico">${allDone ? '✅' : '🚪'}</span><span class="nb-name">${sm.shop.icon} ${sm.shop.nameKo}</span><span class="nb-title">${doneInShop}/${members.length}명</span>`;
+    }
+
     return { done: doneCount, total: npcs.length };
   }
 
@@ -426,13 +461,13 @@
   }
 
   function update(dt, time, player, projectToScreen, hideLabels) {
-    if (!npcs.length) return { nearest: null, waypointDist: null };
-
     let nearest = null;
-    let bestD = 6.4;
+    let bestD = 6.2;
+    let nearestShop = null;
+    let bestShopD = 5.4;
     const visibleCandidates = [];
 
-    for (const n of npcs) {
+    for (const n of outdoorNpcs) {
       const dx = player.x - n.x;
       const dz = player.z - n.z;
       const dist = Math.hypot(dx, dz);
@@ -443,7 +478,6 @@
         n.model.gem.position.y = 2.68 + Math.sin(time * 3.0 + n.phase) * 0.1;
 
         if (!n.model.isSeated && dist < 13) {
-          // Friendly wave + turn character toward player (keeping stall/diorama grounded!)
           const localYaw = Math.atan2(dx, dz) - n.model.root.rotation.y;
           let diff = localYaw - n.model.charGroup.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -456,21 +490,36 @@
       }
 
       if (dist < bestD) { bestD = dist; nearest = n; }
-      if (!hideLabels && dist < 32) visibleCandidates.push({ n, dist });
+      if (!hideLabels && dist < 34) visibleCandidates.push({ el: n.labelEl, x: n.x, y: 3.15, z: n.z, dist });
       else n.labelEl.style.display = 'none';
+    }
+
+    // Check proximity to all 15 enterable shop doors!
+    for (const sm of shopMarkers) {
+      const s = sm.shop;
+      const dist = Math.hypot(player.x - s.doorX, player.z - s.doorZ);
+      if (dist < bestShopD) {
+        bestShopD = dist;
+        nearestShop = s;
+      }
+      if (!hideLabels && dist < 44) {
+        visibleCandidates.push({ el: sm.el, x: s.doorX, y: 4.9, z: s.doorZ, dist });
+      } else {
+        sm.el.style.display = 'none';
+      }
     }
 
     visibleCandidates.sort((a, b) => a.dist - b.dist);
     for (let i = 0; i < visibleCandidates.length; i++) {
-      const { n } = visibleCandidates[i];
-      if (i >= 6) { n.labelEl.style.display = 'none'; continue; }
-      const p = projectToScreen(new THREE.Vector3(n.x, 3.15, n.z));
+      const c = visibleCandidates[i];
+      if (i >= 7) { c.el.style.display = 'none'; continue; }
+      const p = projectToScreen(new THREE.Vector3(c.x, c.y, c.z));
       if (p.visible) {
-        n.labelEl.style.display = 'flex';
-        n.labelEl.style.left = p.x + 'px';
-        n.labelEl.style.top = p.y + 'px';
+        c.el.style.display = 'flex';
+        c.el.style.left = p.x + 'px';
+        c.el.style.top = p.y + 'px';
       } else {
-        n.labelEl.style.display = 'none';
+        c.el.style.display = 'none';
       }
     }
 
@@ -485,11 +534,12 @@
       if (waypointDist < 6) setWaypoint(null);
     }
 
-    return { nearest, waypointDist };
+    return { nearest, nearestShop, waypointDist };
   }
 
   function hideAllLabels() {
-    for (const n of npcs) n.labelEl.style.display = 'none';
+    for (const n of outdoorNpcs) n.labelEl.style.display = 'none';
+    for (const sm of shopMarkers) sm.el.style.display = 'none';
   }
 
   // Storybook Circular Radar (A Day Out aesthetic!)
@@ -530,7 +580,21 @@
       ctx.beginPath(); ctx.arc(wx, wy, 5.5, 0, Math.PI * 2); ctx.stroke();
     }
 
-    for (const n of npcs) {
+    // Draw 15 Enterable Shop Pins (warm cozy house squares) + 7 Outdoor NPC dots!
+    for (const s of shopsList) {
+      const rx = cx + (s.doorX - player.x) * scale;
+      const ry = cy + (s.doorZ - player.z) * scale;
+      if (rx < -6 || rx > w + 6 || ry < -6 || ry > h + 6) continue;
+      const members = npcs.filter((n) => n.shopId === s.id);
+      const allDone = members.length > 0 && members.every((n) => n.completed);
+      ctx.fillStyle = allDone ? '#2f9e44' : (s.accentHex || '#f59e0b');
+      ctx.strokeStyle = '#fffdf7';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(rx - 4, ry - 4, 8, 8);
+      ctx.strokeRect(rx - 4, ry - 4, 8, 8);
+    }
+
+    for (const n of outdoorNpcs) {
       const rx = cx + (n.x - player.x) * scale;
       const ry = cy + (n.z - player.z) * scale;
       if (rx < -4 || rx > w + 4 || ry < -4 || ry > h + 4) continue;
@@ -580,7 +644,18 @@
     ctx.fillRect(0, 0, w, h);
     if (base) ctx.drawImage(base, 0, 0, w, h);
 
-    for (const n of npcs) {
+    // Draw 15 Enterable Shop Pins + 7 Outdoor NPC pins on Full Map!
+    for (const s of shopsList) {
+      const x = toPx(s.doorX), y = toPx(s.doorZ);
+      const members = npcs.filter((n) => n.shopId === s.id);
+      const allDone = members.length > 0 && members.every((n) => n.completed);
+      ctx.fillStyle = allDone ? '#2f9e44' : (s.accentHex || '#f59e0b');
+      ctx.strokeStyle = '#fffdf7';
+      ctx.lineWidth = 2;
+      ctx.fillRect(x - 6, y - 6, 12, 12);
+      ctx.strokeRect(x - 6, y - 6, 12, 12);
+    }
+    for (const n of outdoorNpcs) {
       const x = toPx(n.x), y = toPx(n.z);
       ctx.fillStyle = n.completed ? '#2f9e44' : (n.type === 'anime' ? '#ff5c8a' : '#f59e0b');
       ctx.strokeStyle = '#fffdf7';
@@ -625,6 +700,21 @@
     return best;
   }
 
+  function findShopAtMapClick(canvas, clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const mapApi = window.ShibuyaMap;
+    const halfSize = (mapApi && mapApi.getHalfSize) ? mapApi.getHalfSize() : 175;
+    const span = halfSize * 2;
+    const mx = ((clientX - rect.left) / rect.width) * span - halfSize;
+    const mz = ((clientY - rect.top) / rect.height) * span - halfSize;
+    let best = null, bestD = 18;
+    for (const s of shopsList) {
+      const d = Math.hypot(s.doorX - mx, s.doorZ - mz);
+      if (d < bestD) { bestD = d; best = s; }
+    }
+    return best;
+  }
+
   window.ShibuyaNpcs = {
     spawnNpcs,
     refreshCompletionStates,
@@ -633,8 +723,10 @@
     setWaypoint,
     getWaypoint: () => waypoint,
     getAll: () => npcs,
+    getShops: () => shopsList,
     drawRadar,
     renderFullMapCanvas,
-    findNpcAtMapClick
+    findNpcAtMapClick,
+    findShopAtMapClick
   };
 })();
