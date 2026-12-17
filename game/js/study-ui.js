@@ -1260,20 +1260,20 @@
     });
   }
 
-  // --- TAB 5: WANGWANG SHIBA PARTNER & 20-ITEM COSTUME SHOP ---
+  // --- TAB 5: SHIBA PARTNER & 20-ITEM COSTUME SHOP ---
   function renderShibaTab() {
     const p = Study.profile;
-    const equippedIds = Object.values(p.wardrobe.equipped || {});
+    const activeId = p.wardrobe.activeItemId || Object.values(p.wardrobe.equipped || {}).find(Boolean) || null;
     const itemsHtml = Study.db.wardrobe.map((it) => {
       const owned = p.wardrobe.owned.includes(it.id);
-      const equipped = equippedIds.includes(it.id);
+      const equipped = activeId === it.id;
       const locked = p.level < it.requiredLevel && !owned;
       return `
         <div class="shop-item ${equipped ? 'equipped' : ''} ${it.isRare ? 'rare' : ''}">
           <div class="shop-item-top">
-            <span class="shop-icon">${it.icon}</span>
+            <img src="${it.mascot}" alt="${Study.escapeHtml(it.name)}" class="shop-thumb" style="width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.08);flex-shrink:0;">
             <div class="shop-meta">
-              <strong>${Study.escapeHtml(it.name)} ${it.isRare ? '★' : ''}</strong>
+              <strong>${it.icon} ${Study.escapeHtml(it.name)} ${it.isRare ? '★' : ''}</strong>
               <span>Lv.${it.requiredLevel} · ${it.slot}</span>
             </div>
           </div>

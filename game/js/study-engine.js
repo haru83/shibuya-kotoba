@@ -493,7 +493,7 @@
       bookmarks: [],
       completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
-      wardrobe: { owned: [], equipped: {} },
+      wardrobe: { owned: [], equipped: {}, activeItemId: null },
       writings: [],
       levelTestResult: null
     };
@@ -534,7 +534,9 @@
         wardrobe: {
           owned: Array.isArray(parsed.wardrobe && parsed.wardrobe.owned) ? parsed.wardrobe.owned : [],
           equipped: (parsed.wardrobe && parsed.wardrobe.equipped && !Array.isArray(parsed.wardrobe.equipped))
-            ? parsed.wardrobe.equipped : {}
+            ? parsed.wardrobe.equipped : {},
+          activeItemId: (parsed.wardrobe && parsed.wardrobe.activeItemId)
+            || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
         }
       };
       merged.level = calculateLevel(merged.xp || 0);
@@ -1121,7 +1123,8 @@
       profile.stamps -= item.stampCost;
     }
     profile.wardrobe.owned.push(itemId);
-    profile.wardrobe.equipped[item.slot] = itemId;
+    profile.wardrobe.equipped = { [item.slot]: itemId };
+    profile.wardrobe.activeItemId = itemId;
     saveProfile();
     return { ok: true, msg: `${item.icon} ${item.name} 구매 및 착용 완료!`, item };
   }
@@ -1129,10 +1132,12 @@
   function toggleEquipItem(itemId) {
     const item = db.wardrobe.find((i) => i.id === itemId);
     if (!item || !profile.wardrobe.owned.includes(itemId)) return false;
-    if (profile.wardrobe.equipped[item.slot] === itemId) {
-      delete profile.wardrobe.equipped[item.slot];
+    if (profile.wardrobe.activeItemId === itemId) {
+      profile.wardrobe.activeItemId = null;
+      profile.wardrobe.equipped = {};
     } else {
-      profile.wardrobe.equipped[item.slot] = itemId;
+      profile.wardrobe.activeItemId = itemId;
+      profile.wardrobe.equipped = { [item.slot]: itemId };
     }
     saveProfile();
     return true;
@@ -1148,20 +1153,13 @@
 
   function renderShibaAvatarHtml(sizePx, extraClass) {
     const sz = sizePx || 64;
-    const equippedIds = Object.values(profile.wardrobe.equipped || {}).filter(Boolean);
-    const layers = equippedIds
-      .map((id) => db.wardrobe.find((w) => w.id === id))
-      .filter(Boolean)
-      .sort((a, b) => a.zIndex - b.zIndex);
-
-    const overlays = layers.map((it) =>
-      `<img src="${it.overlay}" alt="" class="shiba-layer" style="z-index:${it.zIndex}" loading="lazy">`
-    ).join('');
+    const activeId = profile.wardrobe.activeItemId || Object.values(profile.wardrobe.equipped || {}).find(Boolean) || null;
+    const activeItem = activeId ? db.wardrobe.find((w) => w.id === activeId) : null;
+    const src = (activeItem && activeItem.mascot) ? activeItem.mascot : 'assets/mascot/shiba-base.webp';
 
     return `
       <div class="shiba-avatar ${extraClass || ''}" style="width:${sz}px;height:${sz}px">
-        <img src="assets/mascot/shiba-base.webp" alt="왕왕이" class="shiba-base">
-        ${overlays}
+        <img src="${src}" alt="시바 아바타" class="shiba-base">
       </div>
     `;
   }
