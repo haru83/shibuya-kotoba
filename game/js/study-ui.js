@@ -1260,18 +1260,33 @@
     });
   }
 
-  // --- TAB 5: SHIBA PARTNER & 20-ITEM COSTUME SHOP ---
+  // --- TAB 5: DOG MASCOT SELECTOR (4 BREEDS) & 20-ITEM COSTUME SHOP ---
   function renderShibaTab() {
     const p = Study.profile;
+    const activeChar = Study.getActiveCharacter ? Study.getActiveCharacter() : { id: 'shiba', name: '시바견' };
     const activeId = p.wardrobe.activeItemId || Object.values(p.wardrobe.equipped || {}).find(Boolean) || null;
+
+    const charCardsHtml = (Study.CHARACTERS || []).map((c) => {
+      const isSelected = activeChar.id === c.id;
+      return `
+        <button type="button" class="char-pick-card ${isSelected ? 'active' : ''}" data-cid="${c.id}">
+          ${isSelected ? '<span class="char-pick-badge">선택됨</span>' : ''}
+          <img src="${c.base}" alt="${Study.escapeHtml(c.name)}" class="char-pick-img">
+          <strong>${c.icon} ${Study.escapeHtml(c.name)}</strong>
+          <span>${Study.escapeHtml(c.description)}</span>
+        </button>
+      `;
+    }).join('');
+
     const itemsHtml = Study.db.wardrobe.map((it) => {
       const owned = p.wardrobe.owned.includes(it.id);
       const equipped = activeId === it.id;
       const locked = p.level < it.requiredLevel && !owned;
+      const thumbSrc = Study.getItemMascotSrc ? Study.getItemMascotSrc(it.id, activeChar.id) : it.mascot;
       return `
         <div class="shop-item ${equipped ? 'equipped' : ''} ${it.isRare ? 'rare' : ''}">
           <div class="shop-item-top">
-            <img src="${it.mascot}" alt="${Study.escapeHtml(it.name)}" class="shop-thumb" style="width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.08);flex-shrink:0;">
+            <img src="${thumbSrc}" alt="${Study.escapeHtml(it.name)}" class="shop-thumb" style="width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.08);flex-shrink:0;">
             <div class="shop-meta">
               <strong>${it.icon} ${Study.escapeHtml(it.name)} ${it.isRare ? '★' : ''}</strong>
               <span>Lv.${it.requiredLevel} · ${it.slot}</span>
@@ -1294,15 +1309,31 @@
       <div class="shiba-stage">
         <div id="shiba-preview-box">${Study.renderShibaAvatarHtml(112, 'bounce-in')}</div>
         <div class="shiba-stage-info">
-          <strong>LV.${p.level} ${Study.escapeHtml(Study.getLevelTitle(p.level))}</strong>
+          <strong>${activeChar.icon || '🐕'} ${Study.escapeHtml(activeChar.name)} · LV.${p.level}</strong>
+          <span>${Study.escapeHtml(Study.getLevelTitle(p.level))}</span>
           <span>보유: 🐾 ${p.stamps} · ¥${p.yen.toLocaleString()}</span>
           <span>❄️ 스트릭 보호권: ${p.streakFreezes}개</span>
           <button type="button" id="btn-buy-freeze" class="mini-pill-btn" style="margin-top:4px">❄️ 보호권 구매 (3🐾)</button>
         </div>
       </div>
-      <div class="phone-section-label">🛍️ 왕왕이 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
+      <div class="phone-section-label">🐾 마스코트 강아지 선택 (4종)</div>
+      <div class="char-pick-grid">${charCardsHtml}</div>
+      <div class="phone-section-label">🛍️ ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
       <div class="shop-grid">${itemsHtml}</div>
     `;
+
+    phoneBody.querySelectorAll('.char-pick-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = btn.dataset.cid;
+        if (cid === activeChar.id) return;
+        if (Study.setActiveCharacter && Study.setActiveCharacter(cid)) {
+          const picked = Study.getActiveCharacter();
+          Sound.reward();
+          toast(`${picked.icon} 마스코트가 ${picked.name}(으)로 변경되었습니다!`);
+          renderShibaTab();
+        }
+      });
+    });
 
     phoneBody.querySelector('#btn-buy-freeze').addEventListener('click', () => {
       const res = Study.buyStreakFreeze();

@@ -2,6 +2,13 @@
   const STORAGE_KEY = 'kotoba_shibuya_profile_v1';
   const TIMEZONE = 'Asia/Seoul';
 
+  const CHARACTERS = [
+    { id: 'shiba', name: '시바견', icon: '🐕', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
+    { id: 'poodle', name: '몽실이 푸들', icon: '🐩', description: '폭신폭신 사랑스러운 푸들', base: 'assets/mascot/poodle-base.webp' },
+    { id: 'beagle', name: '장난꾸러기 비글', icon: '🐶', description: '에너지 넘치는 유쾌한 비글', base: 'assets/mascot/beagle-base.webp' },
+    { id: 'pomeranian', name: '솜사탕 포메', icon: '🐾', description: '동글동글 귀여운 포메라니안', base: 'assets/mascot/pomeranian-base.webp' }
+  ];
+
   // --- XP & LEVEL SYSTEM (from 왕왕일본어 xp.ts) ---
   const LEVEL_THRESHOLDS = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200];
   const MAX_LEVEL = 10;
@@ -494,6 +501,7 @@
       completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
       wardrobe: { owned: [], equipped: {}, activeItemId: null },
+      activeCharacter: 'shiba',
       writings: [],
       levelTestResult: null
     };
@@ -540,6 +548,7 @@
         }
       };
       merged.level = calculateLevel(merged.xp || 0);
+      if (!CHARACTERS.some((c) => c.id === merged.activeCharacter)) merged.activeCharacter = 'shiba';
       return merged;
     } catch (e) {
       return defaultProfile();
@@ -1151,15 +1160,36 @@
     return { ok: true, msg: `❄️ 스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)` };
   }
 
+  function setActiveCharacter(charId) {
+    const found = CHARACTERS.find((c) => c.id === charId);
+    if (!found) return false;
+    profile.activeCharacter = found.id;
+    saveProfile();
+    return true;
+  }
+
+  function getActiveCharacter() {
+    return CHARACTERS.find((c) => c.id === profile.activeCharacter) || CHARACTERS[0];
+  }
+
+  function getItemMascotSrc(itemId, charId) {
+    const breed = CHARACTERS.some((c) => c.id === charId)
+      ? charId
+      : (profile.activeCharacter || 'shiba');
+    if (!itemId) return `assets/mascot/${breed}-base.webp`;
+    return `assets/mascot/${breed}-${itemId}.webp`;
+  }
+
   function renderShibaAvatarHtml(sizePx, extraClass) {
     const sz = sizePx || 64;
     const activeId = profile.wardrobe.activeItemId || Object.values(profile.wardrobe.equipped || {}).find(Boolean) || null;
     const activeItem = activeId ? db.wardrobe.find((w) => w.id === activeId) : null;
-    const src = (activeItem && activeItem.mascot) ? activeItem.mascot : 'assets/mascot/shiba-base.webp';
+    const src = getItemMascotSrc(activeItem ? activeItem.id : null, profile.activeCharacter);
+    const charMeta = getActiveCharacter();
 
     return `
       <div class="shiba-avatar ${extraClass || ''}" style="width:${sz}px;height:${sz}px">
-        <img src="${src}" alt="시바 아바타" class="shiba-base">
+        <img src="${src}" alt="${escapeHtml(charMeta.name)}" class="shiba-base">
       </div>
     `;
   }
@@ -1200,6 +1230,10 @@
     saveProfile,
     LEVEL_THRESHOLDS,
     LEVEL_TITLES,
+    CHARACTERS,
+    setActiveCharacter,
+    getActiveCharacter,
+    getItemMascotSrc,
     calculateLevel,
     xpProgress,
     getLevelTitle: (lv) => LEVEL_TITLES[clamp(lv || 1, 1, MAX_LEVEL)] || LEVEL_TITLES[1],

@@ -619,7 +619,40 @@
       legs.push(l);
     });
 
-    return { root, bodyGroup, headGroup, tailGroup, legs };
+    function setBreed(breedId) {
+      const palettes = {
+        shiba:      { body: 0xf4a259, head: 0xf4a259, ear: 0xf4a259, tail: 0xf4a259, cream: 0xfff3df, floppy: false, earScale: 1.0, bodyScale: 1.0 },
+        poodle:     { body: 0xe6b89c, head: 0xe6b89c, ear: 0xd49a73, tail: 0xe6b89c, cream: 0xfff5e4, floppy: true,  earScale: 1.15, bodyScale: 1.06 },
+        beagle:     { body: 0xfaf7f2, head: 0xc68642, ear: 0x6b3e26, tail: 0xfaf7f2, cream: 0xffffff, floppy: true,  earScale: 1.25, bodyScale: 1.0 },
+        pomeranian: { body: 0xfff8e7, head: 0xfff8e7, ear: 0xf3d5b5, tail: 0xfff8e7, cream: 0xffffff, floppy: false, earScale: 0.78, bodyScale: 0.94 }
+      };
+      const pal = palettes[breedId] || palettes.shiba;
+      body.material.color.setHex(pal.body);
+      head.material.color.setHex(pal.head);
+      earL.material.color.setHex(pal.ear);
+      earR.material.color.setHex(pal.ear);
+      tail.material.color.setHex(pal.tail);
+      chest.material.color.setHex(pal.cream);
+      muzzle.material.color.setHex(pal.cream);
+      legs.forEach((l) => l.material.color.setHex(pal.cream));
+
+      if (pal.floppy) {
+        earL.position.set(-0.22, 0.06, 0.02);
+        earL.rotation.z = 2.75;
+        earR.position.set(0.22, 0.06, 0.02);
+        earR.rotation.z = -2.75;
+      } else {
+        earL.position.set(-0.15, 0.25, 0.0);
+        earL.rotation.z = 0.28;
+        earR.position.set(0.15, 0.25, 0.0);
+        earR.rotation.z = -0.28;
+      }
+      earL.scale.setScalar(pal.earScale);
+      earR.scale.setScalar(pal.earScale);
+      bodyGroup.scale.setScalar(pal.bodyScale);
+    }
+
+    return { root, bodyGroup, headGroup, tailGroup, legs, setBreed };
   }
 
   function buildMojibake3D(weakEl) {

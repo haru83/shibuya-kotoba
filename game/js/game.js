@@ -612,6 +612,7 @@
       if (hudStampsEl) hudStampsEl.textContent = '🐾' + Study.profile.stamps;
       if (hudXpFill) hudXpFill.style.width = Study.xpProgress(Study.profile.xp, Study.profile.level) + '%';
       if (hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
+      if (shibaPet && shibaPet.setBreed) shibaPet.setBreed(Study.profile.activeCharacter || 'shiba');
       if (phoneBadge) {
         const dueCount = Study.getDueReviews().length;
         const claimable = Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;

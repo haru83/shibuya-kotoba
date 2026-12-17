@@ -2220,3 +2220,57 @@ body.theme-night .shop-door-badge {
 }
 body.theme-night .shop-door-badge .nb-name { color: #fff; }
 body.theme-night .shop-door-badge .nb-title { background: rgba(255, 213, 61, 0.18); color: var(--gold); }
+
+/* 4-Breed Dog Mascot Selector Grid */
+.char-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.char-pick-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 9px 7px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s;
+}
+.char-pick-card:active { transform: scale(0.96); }
+.char-pick-card.active {
+  border-color: var(--gold);
+  background: rgba(255, 213, 61, 0.14);
+  box-shadow: 0 0 0 1px var(--gold), 0 4px 12px rgba(255, 213, 61, 0.22);
+}
+.char-pick-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.char-pick-img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+.char-pick-card strong {
+  font-size: 12px;
+  font-weight: 900;
+}
+.char-pick-card span {
+  font-size: 9.5px;
+  color: var(--muted);
+  line-height: 1.25;
+}
