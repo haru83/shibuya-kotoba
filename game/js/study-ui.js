@@ -19,6 +19,8 @@
   const encounterBody = document.getElementById('encounter-body');
   const mapDialog = document.getElementById('map-dialog');
   const mapDialogBody = document.getElementById('map-dialog-body');
+  const rpgDialog = document.getElementById('rpg-dialog');
+  const rpgDialogBody = document.getElementById('rpg-dialog-body');
   const titleShibaSlot = document.getElementById('title-shiba-slot');
   const titleProfileSummary = document.getElementById('title-profile-summary');
 
@@ -442,6 +444,7 @@
                 source: `경어 (${lesson.title})`
               }));
               Study.markCompleted('keigo', lesson.id);
+              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
               const r = Study.awardReward({ xp: 20, stamps: 2, yen: 2500, purified: 6, questType: 'LESSON' });
               if (resEl) {
                 resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)</div>`;
@@ -546,6 +549,7 @@
             source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio
           }));
           Study.markCompleted('quotes', quote.id);
+          if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
           const r = Study.awardReward({ xp: 18, stamps: 1, yen: 2000, purified: 5, questType: 'LESSON' });
           resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${Study.escapeHtml(quote.quiz.explanation)} (+18 XP, 스탬프 +1)</div>`;
           applyRewardFeedback(r, `${quote.animeTitleKo} 명대사 정복! (+18 XP)`);
@@ -641,6 +645,7 @@
                 exampleJa: plainJp.slice(0, 48), exampleKo: diary.titleKo, source: `학습 일기 (${diary.titleKo})`
               }));
               Study.markCompleted('diaries', diary.id);
+              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
               const r = Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 1500, purified: 4, questType: 'LESSON' });
               applyRewardFeedback(r, `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`);
             }
@@ -812,13 +817,14 @@
       <div class="phone-section-label">${ico('list')} 오늘의 일일 퀘스트</div>
       <div class="quest-list">${questsHtml}</div>
 
-      <div class="phone-section-label">${ico('map')} 실제 시부야 오픈월드 & 선택 전투</div>
+      <div class="phone-section-label">${ico('sword')} 액션 RPG 모험 · 필드 & 20층 미궁</div>
       <div class="travel-grid">
-        <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('map')} 시부야 실제 지도 · 55명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
-        <button type="button" class="travel-btn" data-travel="world"><strong>${ico('city')} 스크램블 교차로 복귀</strong><span>자유 탐험 및 55명 개별 음성 NPC 대화</span></button>
-        <button type="button" class="travel-btn" data-travel="combat"><strong>${ico('sword')} 모지바케 전투 소환 (선택)</strong><span>교차로에 속성 모지바케 소환해 카타나 액션 전투</span></button>
+        <button type="button" class="travel-btn" data-travel="rpg-hub"><strong>${ico('sword')} 시부야 모험 길드 (퀘스트 · 가방 · 대장간)</strong><span>NPC 퀘스트 수주, 카타나 강화, 라멘 버프 & 포션 관리</span></button>
+        <button type="button" class="travel-btn" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span>약초·버섯·벚꽃잎 채집, 초급 몹 전투 & 신사 던전 입구</span></button>
+        <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·8종 몬스터 & 보스</span></button>
+        <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('compass')} 시부야 실제 지도 · 55명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
+        <button type="button" class="travel-btn" data-travel="world"><strong>${ico('city')} 시부야 시작의 마을 복귀</strong><span>15개 상점 · 하치코 퀘스트 게시판 · 자유 탐험</span></button>
         <button type="button" class="travel-btn" data-travel="purge"><strong>${ico('ban')} 渋谷駅 [閉] 봉인 (1P 파괴)</strong><span>1인칭 3D 복셀 물리 파괴</span></button>
-        <button type="button" class="travel-btn" data-travel="boss"><strong>${ico('flame')} METRO OVERLORD (보스전)</strong><span>탄막 회피 및 애니/경어 성우 패링 QTE</span></button>
       </div>
     `;
 
@@ -857,7 +863,10 @@
         const dest = btn.dataset.travel;
         Sound.ui();
         window.KotobaGame.closePhone();
-        if (dest === 'fullmap') openFullMapModal();
+        if (dest === 'rpg-hub') openRpgHubModal('quests');
+        else if (dest === 'outskirts') window.KotobaGame.enterOutskirts();
+        else if (dest === 'dungeon') openRpgHubModal('dungeon');
+        else if (dest === 'fullmap') openFullMapModal();
         else if (dest === 'world') window.KotobaGame.returnToWorld();
         else if (dest === 'combat') window.KotobaGame.startCombatArena();
         else if (dest === 'purge') window.KotobaGame.enterPurgeMode();
@@ -1415,6 +1424,391 @@
     });
   }
 
+  // =========================================================================
+  // 6. ACTION RPG HUB MODAL (QUEST BOARD · BAG · FORGE & SHOPS · 20F ELEVATOR)
+  // =========================================================================
+  function openRpgHubModal(initialTab) {
+    const Rpg = window.KotobaRpg;
+    const D = window.KotobaRpgData;
+    if (!rpgDialog || !Rpg || !D) return;
+    let tab = initialTab || 'quests';
+
+    function render() {
+      const st = Rpg.getComputedStats();
+      const activeQ = Rpg.getActiveQuests();
+      const availQ = Rpg.getAvailableQuests();
+      const inv = Rpg.getInventoryList();
+      const p = Study ? Study.profile : { yen: 0 };
+
+      const headerStats = `
+        <div class="rpg-stat-bar">
+          <div class="rpg-stat-chip"><span>공격력</span><strong>${st.atk}</strong></div>
+          <div class="rpg-stat-chip"><span>최대 HP</span><strong>${st.maxHp}</strong></div>
+          <div class="rpg-stat-chip"><span>보유 ¥</span><strong>¥${(p.yen || 0).toLocaleString()}</strong></div>
+          <div class="rpg-stat-chip"><span>최고 층</span><strong>${Rpg.state.maxFloorReached || 0}F</strong></div>
+        </div>
+        <div class="rpg-passive-banner">
+          <strong>${ico('dog')} 파트너 특성: ${Study.escapeHtml(st.dogPassive.name)}</strong> (${Study.escapeHtml(st.dogPassive.desc)})
+          ${st.costumeBonus ? `<br><span>${ico('star')} 착용 코스튬 보너스: ${Study.escapeHtml(st.costumeBonus.label)}</span>` : ''}
+          ${st.buff ? `<br><span>${ico('flame')} 활성 버프: ${Study.escapeHtml(st.buff.name)} (${st.buffRemainingSec}초 남음)</span>` : ''}
+        </div>
+        <div class="sub-pill-bar">
+          <button type="button" class="sub-pill rpg-tab ${tab === 'quests' ? 'active' : ''}" data-t="quests">${ico('list')} 퀘스트 (${activeQ.length})</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'bag' ? 'active' : ''}" data-t="bag">${ico('bag')} 가방 (${inv.reduce((s, x) => s + x.count, 0)})</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'forge' ? 'active' : ''}" data-t="forge">${ico('sword')} 대장간·상점</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'dungeon' ? 'active' : ''}" data-t="dungeon">${ico('flame')} 20층 미궁</button>
+        </div>
+      `;
+
+      let bodyHtml = '';
+      if (tab === 'quests') {
+        const typeLabel = { gather: '수집', deliver: '배달', find_npc: '인물찾기', decode: '해독', hunt: '토벌' };
+        const actHtml = activeQ.length ? activeQ.map((q) => `
+          <div class="rpg-card ${q.ready ? 'ready' : ''}">
+            <div class="rpg-card-head">
+              <strong>${Study.escapeHtml(q.title)}</strong>
+              <span class="mini-tag ${q.ready ? 'gold' : ''}">${typeLabel[q.type] || q.type} · ${q.ready ? '완료 가능' : '진행 중'}</span>
+            </div>
+            <div class="rpg-jp-quote">${Study.escapeHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
+            <div class="card-ex">${Study.escapeHtml(q.descKo)}</div>
+            <div class="rpg-obj-list">
+              ${q.progress.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}
+            </div>
+            <div class="rpg-btn-row">
+              <span class="card-ex">보상: +${q.rewards.xp} XP · +¥${(q.rewards.yen || 0).toLocaleString()} · 스탬프 +${q.rewards.stamps || 0}</span>
+              <div>
+                ${q.ready
+                  ? `<button type="button" class="btn-claim-quest btn-q-complete" data-qid="${q.id}">${ico('gift')} 완료 & 보상 수령</button>`
+                  : `<button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 추적/이동</button>`
+                }
+              </div>
+            </div>
+          </div>
+        `).join('') : '<div class="rpg-card"><span class="card-ex">진행 중인 퀘스트가 없습니다. 아래 게시판에서 새 퀘스트를 수주하세요!</span></div>';
+
+        const availHtml = availQ.map((q) => `
+          <div class="rpg-card">
+            <div class="rpg-card-head">
+              <strong>${Study.escapeHtml(q.title)}</strong>
+              <span class="mini-tag">${typeLabel[q.type] || q.type}</span>
+            </div>
+            <div class="card-ex">${Study.escapeHtml(q.giverName)} — ${Study.escapeHtml(q.descKo)}</div>
+            <div class="rpg-btn-row">
+              <span class="card-ex">보상: +${q.rewards.xp} XP · +¥${(q.rewards.yen || 0).toLocaleString()}</span>
+              <button type="button" class="tool-pill-btn active btn-q-accept" data-qid="${q.id}">수주하기</button>
+            </div>
+          </div>
+        `).join('');
+
+        bodyHtml = `
+          <div class="phone-section-label">${ico('target')} 진행 중인 퀘스트</div>
+          ${actHtml}
+          <div class="phone-section-label">${ico('list')} 수주 가능한 마을 퀘스트 (${availQ.length})</div>
+          ${availHtml || '<div class="rpg-card"><span class="card-ex">현재 모든 퀘스트를 수주하거나 완료했습니다!</span></div>'}
+        `;
+      } else if (tab === 'bag') {
+        const cons = inv.filter((x) => x.category === 'consumable');
+        const mats = inv.filter((x) => x.category === 'material');
+        const keys = inv.filter((x) => x.category === 'quest');
+
+        const renderRow = (it) => `
+          <div class="rpg-card">
+            <div class="rpg-card-head">
+              <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
+              <span class="mini-tag gold">×${it.count}</span>
+            </div>
+            <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+            <div class="rpg-btn-row">
+              <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(it.reading || it.nameJa)}">${ico('volume')} 발음</button>
+              <div>
+                ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}">사용하기</button>` : ''}
+                ${it.category === 'material' ? `<button type="button" class="mini-pill-btn btn-item-sell" data-iid="${it.id}">1개 판매 (+¥${it.price})</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+        bodyHtml = `
+          <div class="phone-section-label">${ico('snack')} 소비 아이템 (${cons.length})</div>
+          ${cons.length ? cons.map(renderRow).join('') : '<div class="rpg-card"><span class="card-ex">소비 아이템이 없습니다. 대장간·상점 탭에서 구매하세요!</span></div>'}
+          <div class="phone-section-label">${ico('star')} 채집 · 던전 재료 (${mats.length})</div>
+          ${mats.length ? mats.map(renderRow).join('') : '<div class="rpg-card"><span class="card-ex">요요기 숲길과 20층 미궁에서 재료를 모아보세요!</span></div>'}
+          ${keys.length ? `<div class="phone-section-label">${ico('gift')} 퀘스트 배달 물품</div>${keys.map(renderRow).join('')}` : ''}
+        `;
+      } else if (tab === 'forge') {
+        const ramen = D.SHOP_SERVICES.shop_ramen;
+        const wHtml = D.WEAPONS.map((w) => {
+          const owned = Rpg.state.ownedWeapons.includes(w.id);
+          const eq = Rpg.state.equippedWeapon === w.id;
+          const matsTxt = Object.entries(w.materials || {}).map(([id, n]) => {
+            const it = D.ITEMS[id];
+            const have = Rpg.getItemCount(id);
+            return `${it ? it.nameJa : id} ${have}/${n}`;
+          }).join(', ');
+          return `
+            <div class="rpg-card ${eq ? 'equipped' : ''}">
+              <div class="rpg-card-head">
+                <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
+                <span class="mini-tag gold">ATK ${w.atk}</span>
+              </div>
+              <div class="card-ex">${Study.escapeHtml(w.descKo)}</div>
+              <div class="rpg-btn-row">
+                <span class="card-ex">${owned ? '보유 중' : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
+                <button type="button" class="${eq ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${eq ? 'disabled' : ''}>
+                  ${eq ? '장착 중' : owned ? '장착하기' : '제련 & 장착'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const shopPotions = D.SHOP_SERVICES.shop_pharmacy.items.map((id) => {
+          const it = D.ITEMS[id];
+          return `
+            <div class="rpg-card">
+              <div class="rpg-card-head">
+                <strong>${Study.escapeHtml(it.nameJa)} (${Study.escapeHtml(it.nameKo)})</strong>
+                <span class="mini-tag">보유 ×${Rpg.getItemCount(id)}</span>
+              </div>
+              <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+              <div class="rpg-btn-row">
+                <span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
+                <button type="button" class="tool-pill-btn active btn-buy-pot" data-iid="${id}">구매 (¥${it.price.toLocaleString()})</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        bodyHtml = `
+          <div class="phone-section-label">${ico('flame')} 一蘭 라멘 버프 식사</div>
+          <div class="rpg-card">
+            <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
+            <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
+            <button type="button" id="btn-order-ramen" class="btn-primary-sm">라멘 먹고 버프 받기 (¥${ramen.price.toLocaleString()})</button>
+          </div>
+          <div class="phone-section-label">${ico('sword')} 코토바 도장 카타나 대장간 (5티어)</div>
+          ${wHtml}
+          <div class="phone-section-label">${ico('gift')} 시부야 약국 포션 상점</div>
+          ${shopPotions}
+        `;
+      } else if (tab === 'dungeon') {
+        const elevFloors = [1, 5, 10, 15, 20];
+        const unlocked = Rpg.state.unlockedElevators || [1];
+        bodyHtml = `
+          <div class="rpg-card">
+            <div class="rpg-card-head"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span class="mini-tag">권장 Lv.1+</span></div>
+            <div class="card-ex">薬草·きのこ·桜の葉·竹 채집 + 초급 몹 3종(슬라임·박쥐·너구리) 파밍 + 신사 던전 입구!</div>
+            <button type="button" id="btn-go-outskirts" class="btn-primary-sm">${ico('map')} 요요기 숲길로 출발</button>
+          </div>
+          <div class="phone-section-label">${ico('flame')} 시부야 지하 미궁 엘리베이터 (스타듀밸리식 20층)</div>
+          <div class="rpg-elev-grid">
+            ${elevFloors.map((f) => {
+              const ok = unlocked.includes(f);
+              const b = D.getBiomeForFloor(f);
+              return `<button type="button" class="rpg-elev-btn btn-go-floor" data-f="${f}" ${ok ? '' : 'disabled'}>${f}F<span>${ok ? b.nameKo.slice(0, 4) : '잠김'}</span></button>`;
+            }).join('')}
+          </div>
+          <div class="rpg-card">
+            <div class="card-ex">
+              <strong>1~5F</strong> 지하철 폐역 터널 (먹물 슬라임 · 가나 박쥐 · 요괴 너구리)<br>
+              <strong>6~10F</strong> 요요기 이끼 동굴 (이끼 버섯 · 붓 유령 · <strong>10F 보스 大天狗</strong>)<br>
+              <strong>11~15F</strong> 붉은 도리이 석굴 (한자 골렘 · 여우불 정령)<br>
+              <strong>16~20F</strong> 네온 서예 고서고 (적귀 오니 · <strong>20F 최종보스 言霊大魔王</strong>)
+            </div>
+          </div>
+        `;
+      }
+
+      rpgDialogBody.innerHTML = headerStats + bodyHtml;
+
+      rpgDialogBody.querySelectorAll('.rpg-tab').forEach((b) => {
+        b.addEventListener('click', () => { tab = b.dataset.t; Sound.ui(); render(); });
+      });
+      rpgDialogBody.querySelectorAll('.btn-q-tts, .btn-item-tts').forEach((b) => {
+        b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
+      });
+      rpgDialogBody.querySelectorAll('.btn-q-accept').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.acceptQuest(b.dataset.qid);
+          Sound.ui();
+          toast(res.msg);
+          render();
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-q-complete').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.completeQuest(b.dataset.qid);
+          if (res.ok) {
+            Sound.levelUp();
+            applyRewardFeedback(res.studyReward, res.msg + (res.nextMain ? ` · 다음 메인: ${res.nextMain.title}` : ''));
+            render();
+          } else {
+            Sound.hit();
+            toast(res.msg);
+          }
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-q-go').forEach((b) => {
+        b.addEventListener('click', () => {
+          const q = Rpg.getQuestDef(b.dataset.qid);
+          Rpg.setTrackedQuest(b.dataset.qid);
+          rpgDialog.close();
+          if (!q || !window.KotobaGame) return;
+          if (q.targetZone === 'outskirts') window.KotobaGame.enterOutskirts();
+          else if (q.targetZone === 'dungeon') window.KotobaGame.enterDungeon(Math.max(1, Rpg.state.unlockedElevators[Rpg.state.unlockedElevators.length - 1] || 1));
+          else if (q.targetShopId && Study && Study.db && Study.db.shops) {
+            const shop = Study.db.shops.find((s) => s.id === q.targetShopId);
+            if (shop) window.KotobaGame.setGpsShop(shop);
+            else toast(`추적 시작: ${q.hintKo || q.descKo}`);
+          } else {
+            toast(`추적 시작: ${q.hintKo || q.descKo}`);
+          }
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-item-use').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.useConsumable(b.dataset.iid);
+          if (res.ok) {
+            Sound.reward();
+            if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(res.healHp, res.healSp);
+            toast(res.msg);
+            render();
+          } else { Sound.hit(); toast(res.msg); }
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-item-sell').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.sellMaterial(b.dataset.iid, 1);
+          if (res.ok) { Sound.ui(); toast(res.msg); render(); }
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-forge-w').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
+          if (res.ok) { Sound.levelUp(); toast(res.msg); render(); }
+          else { Sound.hit(); toast(res.msg); }
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-buy-pot').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.buyShopItem(b.dataset.iid, 1);
+          if (res.ok) { Sound.reward(); toast(res.msg); render(); }
+          else { Sound.hit(); toast(res.msg); }
+        });
+      });
+      const ramenBtn = rpgDialogBody.querySelector('#btn-order-ramen');
+      if (ramenBtn) {
+        ramenBtn.addEventListener('click', () => {
+          const res = Rpg.buyRamenBuff();
+          if (res.ok) {
+            Sound.levelUp();
+            if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(999, 999);
+            toast(res.msg);
+            render();
+          } else { Sound.hit(); toast(res.msg); }
+        });
+      }
+      const goOut = rpgDialogBody.querySelector('#btn-go-outskirts');
+      if (goOut) {
+        goOut.addEventListener('click', () => {
+          rpgDialog.close();
+          if (window.KotobaGame) window.KotobaGame.enterOutskirts();
+        });
+      }
+      rpgDialogBody.querySelectorAll('.btn-go-floor').forEach((b) => {
+        b.addEventListener('click', () => {
+          const f = Number(b.dataset.f) || 1;
+          rpgDialog.close();
+          if (window.KotobaGame) window.KotobaGame.enterDungeon(f);
+        });
+      });
+    }
+
+    render();
+    if (!rpgDialog.open) rpgDialog.showModal();
+  }
+
+  // =========================================================================
+  // 7. DUNGEON CHEST / ELEVATOR SEAL / DELIVERY QUIZ MODAL
+  // =========================================================================
+  function openDungeonQuizModal(opts) {
+    if (!encounterDialog || !Study) return;
+    onEncounterCloseCb = opts && opts.onClose ? opts.onClose : null;
+    const count = Math.max(1, (opts && opts.count) || 1);
+    const customQ = opts && opts.customQuestion ? opts.customQuestion : null;
+    const questions = [];
+
+    if (customQ) {
+      questions.push(customQ);
+    } else if (Study.db && Study.db.loaded) {
+      const pool = Study.generateLevelTest ? Study.generateLevelTest() : [];
+      for (let i = 0; i < count && i < pool.length; i++) questions.push(pool[i]);
+    }
+    if (!questions.length) {
+      questions.push({
+        category: '시부야 기초',
+        promptHtml: '「<ruby>渋谷<rt>しぶや</rt></ruby>」의 올바른 뜻/읽기는?',
+        options: ['しぶや (시부야)', 'しんじゅく (신주쿠)', 'とうきょう (도쿄)'],
+        answerIndex: 0,
+        explanation: '渋谷는 しぶや(시부야)입니다!'
+      });
+    }
+
+    encounterTitle.innerHTML = `${ico(opts && opts.icon ? opts.icon : 'bolt')} ${Study.escapeHtml((opts && opts.title) || '언령 봉인 해제')}`;
+    let step = 0;
+    let passedCount = 0;
+
+    function renderStep() {
+      const q = questions[step];
+      encounterBody.innerHTML = `
+        <div class="lt-progress-row">
+          <span class="enc-badge">${Study.escapeHtml(q.category || '일본어 봉인')}</span>
+          <span class="lt-step-num">${step + 1} / ${questions.length}</span>
+        </div>
+        <div class="lt-prompt">${q.promptHtml || Study.escapeHtml(q.prompt || '')}</div>
+        <div class="enc-q-opts">
+          ${q.options.map((opt, idx) => `<button type="button" class="enc-opt-btn dq-opt" data-idx="${idx}">${Study.escapeHtml(opt)}</button>`).join('')}
+        </div>
+        <div id="dq-feedback" aria-live="polite"></div>
+      `;
+      let locked = false;
+      encounterBody.querySelectorAll('.dq-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (locked) return;
+          locked = true;
+          const ok = Number(btn.dataset.idx) === q.answerIndex;
+          const fb = encounterBody.querySelector('#dq-feedback');
+          if (ok) {
+            passedCount++;
+            btn.classList.add('correct');
+            Sound.parryOk();
+            fb.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${Study.escapeHtml(q.explanation || '')}</div>`;
+          } else {
+            btn.classList.add('wrong');
+            const corr = encounterBody.querySelector(`.dq-opt[data-idx="${q.answerIndex}"]`);
+            if (corr) corr.classList.add('correct');
+            Sound.hit();
+            fb.innerHTML = `<div class="res-bad">${ico('x')} 아쉽지만 다음 기회! ${Study.escapeHtml(q.explanation || '')}</div>`;
+          }
+          setTimeout(() => {
+            step++;
+            if (step < questions.length) {
+              renderStep();
+            } else {
+              const required = Math.ceil(questions.length * 0.66);
+              const success = passedCount >= required;
+              encounterDialog.close();
+              if (success && opts && opts.onSuccess) opts.onSuccess(passedCount, questions.length);
+              else if (!success && opts && opts.onFail) opts.onFail(passedCount, questions.length);
+            }
+          }, 750);
+        });
+      });
+    }
+
+    renderStep();
+    if (!encounterDialog.open) encounterDialog.showModal();
+  }
+
   // --- GLOBAL BINDINGS ---
   const btnTitleTest = document.getElementById('btn-title-leveltest');
   if (btnTitleTest) btnTitleTest.addEventListener('click', () => openLevelTest());
@@ -1422,6 +1816,19 @@
   const hudShibaBtn = document.getElementById('hud-shiba-btn');
   if (hudShibaBtn) hudShibaBtn.addEventListener('click', () => {
     if (window.KotobaGame) window.KotobaGame.openPhone('shiba');
+  });
+
+  const hudQuestBtn = document.getElementById('hud-quest');
+  if (hudQuestBtn) hudQuestBtn.addEventListener('click', () => {
+    Sound.ui();
+    openRpgHubModal('quests');
+  });
+
+  const btnItemRpg = document.getElementById('btn-item-rpg');
+  if (btnItemRpg) btnItemRpg.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    Sound.ui();
+    openRpgHubModal('quests');
   });
 
   window.addEventListener('kotoba:profile-updated', updateTitleProfileCard);
@@ -1436,7 +1843,9 @@
     openAnimeModal,
     openDiaryModal,
     openLevelTest,
-    openFullMapModal
+    openFullMapModal,
+    openRpgHubModal,
+    openDungeonQuizModal
   };
 
   // Boot async JSON data loader immediately

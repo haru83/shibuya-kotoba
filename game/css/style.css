@@ -2731,3 +2731,183 @@ body:not(.theme-night) .ui-ico.ico-accent { color: #1f7a63; }
     transition-property: border-color, background-color;
   }
 }
+
+/* =========================================================================
+   ACTION RPG HUB (QUEST BOARD · BAG · KATANA FORGE · 20F ELEVATOR)
+   ========================================================================= */
+
+.quest-pill-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: transform 0.12s, border-color 0.15s;
+}
+.quest-pill-btn:active { transform: scale(0.97); }
+
+dialog.rpg-dialog {
+  width: min(560px, 95vw);
+}
+.rpg-stat-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.rpg-stat-chip {
+  padding: 7px 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+.rpg-stat-chip span {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
+  font-weight: 800;
+}
+.rpg-stat-chip strong {
+  display: block;
+  font-size: 13px;
+  color: var(--cyan);
+  margin-top: 2px;
+}
+.rpg-card {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rpg-card.ready {
+  border-color: var(--lime);
+  background: rgba(71, 255, 156, 0.1);
+}
+.rpg-card.equipped {
+  border-color: var(--gold);
+  background: rgba(255, 213, 61, 0.1);
+}
+.rpg-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.rpg-card-head strong { font-size: 13px; }
+.rpg-jp-quote {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cyan);
+  background: rgba(0, 0, 0, 0.25);
+  padding: 6px 8px;
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.rpg-obj-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.rpg-obj-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.rpg-obj-pill.done {
+  border-color: var(--lime);
+  color: var(--lime);
+  background: rgba(71, 255, 156, 0.14);
+}
+.rpg-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.rpg-elev-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.rpg-elev-btn {
+  min-height: 54px;
+  border-radius: 10px;
+  border: 2px solid var(--cyan);
+  background: rgba(0, 240, 255, 0.14);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.rpg-elev-btn span { font-size: 9px; opacity: 0.85; font-weight: 700; }
+.rpg-elev-btn:disabled {
+  opacity: 0.42;
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: not-allowed;
+}
+.rpg-passive-banner {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 213, 61, 0.12);
+  border: 1.5px solid var(--gold);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+body:not(.theme-night) .rpg-stat-chip,
+body:not(.theme-night) .rpg-card {
+  background: #fff9ec;
+  border-color: rgba(74, 59, 50, 0.18);
+  color: #3d2c2e;
+}
+body:not(.theme-night) .rpg-stat-chip span { color: #6d594d; }
+body:not(.theme-night) .rpg-stat-chip strong { color: #1f7a63; }
+body:not(.theme-night) .rpg-card.ready {
+  background: #ebfbee;
+  border-color: #2f9e44;
+}
+body:not(.theme-night) .rpg-card.equipped {
+  background: #fff3d6;
+  border-color: #d97706;
+}
+body:not(.theme-night) .rpg-jp-quote {
+  background: #f6efe0;
+  color: #1f7a63;
+}
+body:not(.theme-night) .rpg-obj-pill {
+  background: #f6efe0;
+  border-color: rgba(74, 59, 50, 0.2);
+  color: #4a3b32;
+}
+body:not(.theme-night) .rpg-obj-pill.done {
+  background: #d3f9d8;
+  border-color: #2f9e44;
+  color: #1b4332;
+}
+body:not(.theme-night) .rpg-elev-btn {
+  background: #fff3d6;
+  border-color: #4a3b32;
+  color: #3d2c2e;
+}
+body:not(.theme-night) .rpg-elev-btn:disabled {
+  background: #f1ece0;
+  border-color: rgba(74, 59, 50, 0.22);
+  color: #7a685c;
+}
+body:not(.theme-night) .rpg-passive-banner {
+  background: #fff3d6;
+  border-color: #e09f3e;
+  color: #4a3b32;
+}

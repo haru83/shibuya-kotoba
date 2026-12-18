@@ -1,0 +1,585 @@
+(function () {
+  const STORAGE_KEY = 'kotoba_shibuya_rpg_v1';
+  const D = window.KotobaRpgData;
+
+  function defaultState() {
+    return {
+      inventory: {
+        onigiri: 3,
+        kaifuku_yaku: 1
+      },
+      ownedWeapons: ['bokuto'],
+      equippedWeapon: 'bokuto',
+      activeQuests: {
+        m1_yoyogi_herbs: { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() }
+      },
+      completedQuests: [],
+      trackedQuestId: 'm1_yoyogi_herbs',
+      maxFloorReached: 0,
+      unlockedElevators: [1],
+      activeBuff: null,
+      stats: { totalKills: 0, totalGathered: 0, floorsCleared: 0 }
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      const base = defaultState();
+      return {
+        ...base,
+        ...parsed,
+        inventory: { ...(parsed.inventory || base.inventory) },
+        ownedWeapons: Array.isArray(parsed.ownedWeapons) && parsed.ownedWeapons.length ? parsed.ownedWeapons : ['bokuto'],
+        equippedWeapon: parsed.equippedWeapon || 'bokuto',
+        activeQuests: parsed.activeQuests && typeof parsed.activeQuests === 'object' ? parsed.activeQuests : {},
+        completedQuests: Array.isArray(parsed.completedQuests) ? parsed.completedQuests : [],
+        unlockedElevators: Array.isArray(parsed.unlockedElevators) && parsed.unlockedElevators.length ? parsed.unlockedElevators : [1],
+        stats: { ...base.stats, ...(parsed.stats || {}) }
+      };
+    } catch (e) {
+      return defaultState();
+    }
+  }
+
+  const state = loadState();
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+    window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
+  }
+
+  // --- INVENTORY ---
+  function getItemCount(itemId) {
+    return Math.max(0, Number(state.inventory[itemId]) || 0);
+  }
+
+  function addItem(itemId, qty) {
+    const n = Math.max(1, Number(qty) || 1);
+    if (!D || !D.ITEMS[itemId]) return 0;
+    state.inventory[itemId] = getItemCount(itemId) + n;
+    save();
+    return state.inventory[itemId];
+  }
+
+  function removeItem(itemId, qty) {
+    const n = Math.max(1, Number(qty) || 1);
+    const cur = getItemCount(itemId);
+    if (cur < n) return false;
+    state.inventory[itemId] = cur - n;
+    if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
+    save();
+    return true;
+  }
+
+  function getInventoryList(categoryFilter) {
+    if (!D) return [];
+    return Object.keys(state.inventory)
+      .filter((id) => state.inventory[id] > 0 && D.ITEMS[id])
+      .map((id) => ({ ...D.ITEMS[id], count: state.inventory[id] }))
+      .filter((it) => !categoryFilter || it.category === categoryFilter);
+  }
+
+  function useConsumable(itemId) {
+    if (!D || !D.ITEMS[itemId]) return { ok: false, msg: '아이템을 찾을 수 없습니다.' };
+    const it = D.ITEMS[itemId];
+    if (it.category !== 'consumable') return { ok: false, msg: '소비 아이템이 아닙니다.' };
+    if (getItemCount(itemId) <= 0) return { ok: false, msg: `${it.nameKo}이(가) 부족합니다.` };
+    removeItem(itemId, 1);
+    if (it.buffAtkPct && it.buffDurationSec) {
+      state.activeBuff = {
+        name: it.nameKo,
+        atkPct: it.buffAtkPct,
+        dropPct: 0,
+        expiresAt: Date.now() + it.buffDurationSec * 1000
+      };
+      save();
+    }
+    return {
+      ok: true,
+      item: it,
+      healHp: it.healHp || 0,
+      healSp: it.healSp || 0,
+      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}`
+    };
+  }
+
+  function sellMaterial(itemId, qty) {
+    if (!D || !D.ITEMS[itemId]) return { ok: false, msg: '판매할 수 없는 아이템입니다.' };
+    const it = D.ITEMS[itemId];
+    if (it.category !== 'material' || !it.price) return { ok: false, msg: '재료 아이템만 판매할 수 있습니다.' };
+    const n = Math.min(getItemCount(itemId), Math.max(1, qty || 1));
+    if (n <= 0) return { ok: false, msg: '보유 수량이 부족합니다.' };
+    removeItem(itemId, n);
+    const totalYen = it.price * n;
+    if (window.KotobaStudy) {
+      window.KotobaStudy.profile.yen += totalYen;
+      window.KotobaStudy.saveProfile();
+    }
+    return { ok: true, yen: totalYen, msg: `${it.nameJa} ×${n} 판매 완료! (+¥${totalYen.toLocaleString()})` };
+  }
+
+  // --- SHOP SERVICES & WEAPON FORGE ---
+  function buyShopItem(itemId, qty) {
+    if (!D || !D.ITEMS[itemId] || !window.KotobaStudy) return { ok: false, msg: '구매 불가' };
+    const it = D.ITEMS[itemId];
+    const n = Math.max(1, qty || 1);
+    const cost = it.price * n;
+    if (window.KotobaStudy.profile.yen < cost) {
+      return { ok: false, msg: `¥${cost.toLocaleString()}이 필요합니다.` };
+    }
+    window.KotobaStudy.profile.yen -= cost;
+    window.KotobaStudy.saveProfile();
+    addItem(itemId, n);
+    return { ok: true, msg: `${it.nameJa}(${it.nameKo}) ×${n} 구매 완료!` };
+  }
+
+  function buyRamenBuff() {
+    if (!D || !window.KotobaStudy) return { ok: false, msg: '이용 불가' };
+    const svc = D.SHOP_SERVICES.shop_ramen;
+    if (window.KotobaStudy.profile.yen < svc.price) {
+      return { ok: false, msg: `라멘 한 그릇에 ¥${svc.price.toLocaleString()}이 필요합니다.` };
+    }
+    window.KotobaStudy.profile.yen -= svc.price;
+    window.KotobaStudy.saveProfile();
+    state.activeBuff = {
+      name: svc.buffName,
+      atkPct: svc.atkPct,
+      dropPct: svc.dropPct,
+      expiresAt: Date.now() + svc.durationSec * 1000
+    };
+    save();
+    return { ok: true, fullHeal: true, msg: `一蘭 라멘 완식! HP 100% 회복 + 5분간 공격 +${svc.atkPct}% · 드롭 +${svc.dropPct}%!` };
+  }
+
+  function getWeapon(weaponId) {
+    if (!D) return null;
+    return D.WEAPONS.find((w) => w.id === (weaponId || state.equippedWeapon)) || D.WEAPONS[0];
+  }
+
+  function canCraftWeapon(weaponId) {
+    const w = getWeapon(weaponId);
+    if (!w || !window.KotobaStudy) return false;
+    if (state.ownedWeapons.includes(w.id)) return true;
+    if (window.KotobaStudy.profile.yen < w.yenCost) return false;
+    for (const [matId, req] of Object.entries(w.materials || {})) {
+      if (getItemCount(matId) < req) return false;
+    }
+    return true;
+  }
+
+  function craftOrEquipWeapon(weaponId) {
+    const w = getWeapon(weaponId);
+    if (!w || !window.KotobaStudy) return { ok: false, msg: '무기를 찾을 수 없습니다.' };
+    if (state.ownedWeapons.includes(w.id)) {
+      state.equippedWeapon = w.id;
+      save();
+      return { ok: true, msg: `${w.nameJa}(${w.nameKo}) 장착 완료! (공격력 ${w.atk})` };
+    }
+    if (window.KotobaStudy.profile.yen < w.yenCost) {
+      return { ok: false, msg: `¥${w.yenCost.toLocaleString()}이 필요합니다.` };
+    }
+    for (const [matId, req] of Object.entries(w.materials || {})) {
+      if (getItemCount(matId) < req) {
+        const it = D.ITEMS[matId];
+        return { ok: false, msg: `${it ? it.nameJa + '(' + it.nameKo + ')' : matId} ${req}개가 필요합니다.` };
+      }
+    }
+    window.KotobaStudy.profile.yen -= w.yenCost;
+    window.KotobaStudy.saveProfile();
+    for (const [matId, req] of Object.entries(w.materials || {})) {
+      removeItem(matId, req);
+    }
+    state.ownedWeapons.push(w.id);
+    state.equippedWeapon = w.id;
+    save();
+    return { ok: true, forged: true, msg: `신규 카타나 제련 성공! ${w.nameJa}(${w.nameKo}) 장착 (ATK ${w.atk})` };
+  }
+
+  function grantWeaponDirectly(weaponId) {
+    const w = getWeapon(weaponId);
+    if (!w) return false;
+    const isNew = !state.ownedWeapons.includes(w.id);
+    if (isNew) {
+      state.ownedWeapons.push(w.id);
+      if (w.atk > (getWeapon().atk || 0)) state.equippedWeapon = w.id;
+      save();
+    }
+    return isNew;
+  }
+
+  // --- COMPUTED RPG STATS (Weapon + Level + Dog Passive + Costume Bonus + Buff) ---
+  function getActiveBuff() {
+    if (!state.activeBuff) return null;
+    if (Date.now() >= state.activeBuff.expiresAt) {
+      state.activeBuff = null;
+      save();
+      return null;
+    }
+    return state.activeBuff;
+  }
+
+  function getComputedStats() {
+    const Study = window.KotobaStudy;
+    const lv = Study ? (Study.profile.level || 1) : 1;
+    const breed = Study ? (Study.profile.activeCharacter || 'shiba') : 'shiba';
+    const w = Study && Study.profile && Study.profile.wardrobe ? Study.profile.wardrobe : {};
+    const activeCostumeId = w.activeItemId || Object.values(w.equipped || {}).find(Boolean) || null;
+
+    const weapon = getWeapon();
+    const dogPassive = (D && D.DOG_PASSIVES[breed]) || { name: '파트너', desc: '', atkPct: 0, dropPct: 0, radar: false, healPer15s: 0 };
+    const costumeBonus = (D && activeCostumeId && D.COSTUME_BONUSES[activeCostumeId]) || null;
+    const buff = getActiveBuff();
+
+    const atkPct = (dogPassive.atkPct || 0) + (costumeBonus && costumeBonus.atkPct ? costumeBonus.atkPct : 0) + (buff ? (buff.atkPct || 0) : 0);
+    const dropPct = (dogPassive.dropPct || 0) + (costumeBonus && costumeBonus.dropPct ? costumeBonus.dropPct : 0) + (buff ? (buff.dropPct || 0) : 0);
+    const yenPct = costumeBonus && costumeBonus.yenPct ? costumeBonus.yenPct : 0;
+    const critPct = Math.round(((weapon.critBonus || 0) * 100) + (costumeBonus && costumeBonus.critPct ? costumeBonus.critPct : 0));
+    const spRegenPct = costumeBonus && costumeBonus.spRegenPct ? costumeBonus.spRegenPct : 0;
+
+    const baseAtk = (weapon.atk || 18) + (lv - 1) * 3;
+    const atk = Math.round(baseAtk * (1 + atkPct / 100));
+    const maxHp = 100 + (lv - 1) * 10 + (costumeBonus && costumeBonus.maxHp ? costumeBonus.maxHp : 0);
+
+    return {
+      level: lv,
+      atk,
+      maxHp,
+      critChance: Math.min(0.65, 0.08 + critPct / 100),
+      dropMult: 1 + dropPct / 100,
+      yenMult: 1 + yenPct / 100,
+      spRegenMult: 1 + spRegenPct / 100,
+      radar: !!dogPassive.radar,
+      healPer15s: dogPassive.healPer15s || 0,
+      weapon,
+      dogPassive,
+      costumeBonus,
+      activeCostumeId,
+      buff,
+      buffRemainingSec: buff ? Math.max(0, Math.round((buff.expiresAt - Date.now()) / 1000)) : 0
+    };
+  }
+
+  // --- QUEST SYSTEM ---
+  function getQuestDef(qid) {
+    return D ? D.QUESTS.find((q) => q.id === qid) : null;
+  }
+
+  function getObjectiveProgress(qid, obj) {
+    const qState = state.activeQuests[qid];
+    if (!qState) return { cur: 0, req: obj.count || obj.floor || 1, done: false };
+    if (obj.kind === 'item') {
+      const cur = getItemCount(obj.itemId);
+      return { cur: Math.min(cur, obj.count), req: obj.count, done: cur >= obj.count };
+    }
+    if (obj.kind === 'kill') {
+      const cur = Number(qState.kills[obj.mobId]) || 0;
+      return { cur: Math.min(cur, obj.count), req: obj.count, done: cur >= obj.count };
+    }
+    if (obj.kind === 'floor') {
+      const cur = state.maxFloorReached || 0;
+      return { cur: Math.min(cur, obj.floor), req: obj.floor, done: cur >= obj.floor };
+    }
+    if (obj.kind === 'lesson') {
+      const cur = Number(qState.lessons) || 0;
+      return { cur: Math.min(cur, obj.count), req: obj.count, done: cur >= obj.count };
+    }
+    if (obj.kind === 'visit_shop') {
+      const cur = qState.visitedShops && qState.visitedShops[obj.targetShopId] ? 1 : 0;
+      return { cur, req: 1, done: cur >= 1 };
+    }
+    if (obj.kind === 'deliver') {
+      const cur = qState.delivered ? 1 : 0;
+      return { cur, req: 1, done: cur >= 1 };
+    }
+    return { cur: 0, req: 1, done: false };
+  }
+
+  function isQuestReadyToComplete(qid) {
+    const def = getQuestDef(qid);
+    if (!def || !state.activeQuests[qid]) return false;
+    return def.objectives.every((obj) => getObjectiveProgress(qid, obj).done);
+  }
+
+  function getAvailableQuests() {
+    if (!D) return [];
+    return D.QUESTS.filter((q) => {
+      if (state.activeQuests[q.id]) return false;
+      if (!q.repeatable && state.completedQuests.includes(q.id)) return false;
+      if (q.reqQuest && !state.completedQuests.includes(q.reqQuest)) return false;
+      return true;
+    });
+  }
+
+  function getActiveQuests() {
+    if (!D) return [];
+    return Object.keys(state.activeQuests)
+      .map((qid) => {
+        const def = getQuestDef(qid);
+        if (!def) return null;
+        const progress = def.objectives.map((o) => ({ ...o, ...getObjectiveProgress(qid, o) }));
+        const ready = progress.every((p) => p.done);
+        return { ...def, progress, ready };
+      })
+      .filter(Boolean);
+  }
+
+  function getTrackedQuest() {
+    const active = getActiveQuests();
+    if (!active.length) return null;
+    const found = active.find((q) => q.id === state.trackedQuestId);
+    return found || active[0];
+  }
+
+  function setTrackedQuest(qid) {
+    if (state.activeQuests[qid]) {
+      state.trackedQuestId = qid;
+      save();
+    }
+  }
+
+  function acceptQuest(qid) {
+    const def = getQuestDef(qid);
+    if (!def) return { ok: false, msg: '퀘스트를 찾을 수 없습니다.' };
+    if (state.activeQuests[qid]) return { ok: false, msg: '이미 진행 중인 퀘스트입니다.' };
+    if (!def.repeatable && state.completedQuests.includes(qid)) return { ok: false, msg: '이미 완료한 퀘스트입니다.' };
+    if (def.reqQuest && !state.completedQuests.includes(def.reqQuest)) return { ok: false, msg: '선행 퀘스트를 먼저 완료하세요.' };
+
+    state.activeQuests[qid] = { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() };
+    state.trackedQuestId = qid;
+    if (def.grantOnAccept) {
+      for (const [itemId, qty] of Object.entries(def.grantOnAccept)) {
+        state.inventory[itemId] = getItemCount(itemId) + qty;
+      }
+    }
+    save();
+    return { ok: true, quest: def, msg: `퀘스트 수주: ${def.title}` };
+  }
+
+  function completeQuest(qid) {
+    const def = getQuestDef(qid);
+    if (!def || !state.activeQuests[qid]) return { ok: false, msg: '진행 중인 퀘스트가 아닙니다.' };
+    if (!isQuestReadyToComplete(qid)) return { ok: false, msg: '퀘스트 목표를 아직 달성하지 못했습니다.' };
+
+    if (def.consumeItems) {
+      for (const obj of def.objectives) {
+        if (obj.kind === 'item') removeItem(obj.itemId, obj.count);
+      }
+    }
+    for (const obj of def.objectives) {
+      if (obj.kind === 'deliver' && obj.itemId) removeItem(obj.itemId, obj.count || 1);
+    }
+
+    delete state.activeQuests[qid];
+    if (!state.completedQuests.includes(qid)) state.completedQuests.push(qid);
+
+    const rew = def.rewards || {};
+    if (rew.items) {
+      for (const [itemId, qty] of Object.entries(rew.items)) {
+        state.inventory[itemId] = getItemCount(itemId) + qty;
+      }
+    }
+    let studyReward = null;
+    if (window.KotobaStudy) {
+      studyReward = window.KotobaStudy.awardReward({
+        xp: rew.xp || 30,
+        stamps: rew.stamps || 2,
+        yen: rew.yen || 2000,
+        purified: 5,
+        questType: 'LESSON'
+      });
+    }
+
+    // Auto-accept next Main Story quest in chain if available!
+    let nextMain = null;
+    if (def.chain === 'main') {
+      nextMain = D.QUESTS.find((q) => q.reqQuest === def.id && !state.activeQuests[q.id] && !state.completedQuests.includes(q.id));
+      if (nextMain) {
+        state.activeQuests[nextMain.id] = { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() };
+        state.trackedQuestId = nextMain.id;
+        if (nextMain.grantOnAccept) {
+          for (const [itemId, qty] of Object.entries(nextMain.grantOnAccept)) {
+            state.inventory[itemId] = getItemCount(itemId) + qty;
+          }
+        }
+      }
+    }
+    if (!state.activeQuests[state.trackedQuestId]) {
+      const rem = Object.keys(state.activeQuests);
+      state.trackedQuestId = rem[0] || null;
+    }
+    save();
+    return {
+      ok: true,
+      quest: def,
+      nextMain,
+      studyReward,
+      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${(rew.yen || 0).toLocaleString()}, 스탬프 +${rew.stamps || 0})`
+    };
+  }
+
+  // --- PROGRESS RECORDERS ---
+  function recordKill(mobId) {
+    state.stats.totalKills = (state.stats.totalKills || 0) + 1;
+    let updated = false;
+    for (const [qid, qState] of Object.entries(state.activeQuests)) {
+      const def = getQuestDef(qid);
+      if (!def) continue;
+      if (def.objectives.some((o) => o.kind === 'kill' && o.mobId === mobId)) {
+        qState.kills[mobId] = (Number(qState.kills[mobId]) || 0) + 1;
+        updated = true;
+      }
+    }
+    save();
+    return updated;
+  }
+
+  function recordGather(itemId, qty) {
+    state.stats.totalGathered = (state.stats.totalGathered || 0) + (qty || 1);
+    addItem(itemId, qty || 1);
+    // Also register the gathered item word into FSRS review deck for natural learning!
+    const it = D && D.ITEMS[itemId];
+    if (it && window.KotobaStudy && window.KotobaStudy.registerWord) {
+      window.KotobaStudy.registerWord({
+        word: it.nameJa,
+        reading: it.reading,
+        meaning: it.nameKo,
+        exampleJa: `${it.nameJa}を手に入れました。`,
+        exampleKo: `${it.nameKo}을(를) 손에 넣었습니다.`,
+        source: '시부야 RPG 채집/드롭'
+      });
+    }
+  }
+
+  function recordFloorReached(floor) {
+    const f = Math.max(1, Number(floor) || 1);
+    if (f > state.maxFloorReached) state.maxFloorReached = f;
+    state.stats.floorsCleared = Math.max(state.stats.floorsCleared || 0, f);
+    save();
+  }
+
+  function unlockElevator(floor) {
+    const f = Number(floor);
+    if (!state.unlockedElevators.includes(f)) {
+      state.unlockedElevators.push(f);
+      state.unlockedElevators.sort((a, b) => a - b);
+      save();
+      return true;
+    }
+    return false;
+  }
+
+  function recordLessonCompleted() {
+    let changed = false;
+    for (const [qid, qState] of Object.entries(state.activeQuests)) {
+      const def = getQuestDef(qid);
+      if (def && def.objectives.some((o) => o.kind === 'lesson')) {
+        qState.lessons = (Number(qState.lessons) || 0) + 1;
+        changed = true;
+      }
+    }
+    if (changed) save();
+  }
+
+  function recordShopVisit(shopId) {
+    let matchedQuest = null;
+    for (const [qid, qState] of Object.entries(state.activeQuests)) {
+      const def = getQuestDef(qid);
+      if (!def) continue;
+      if (def.objectives.some((o) => o.kind === 'visit_shop' && o.targetShopId === shopId)) {
+        if (!qState.visitedShops) qState.visitedShops = {};
+        if (!qState.visitedShops[shopId]) {
+          qState.visitedShops[shopId] = true;
+          matchedQuest = def;
+        }
+      }
+    }
+    if (matchedQuest) save();
+    return matchedQuest;
+  }
+
+  function getPendingDeliveryForShop(shopId) {
+    for (const [qid, qState] of Object.entries(state.activeQuests)) {
+      if (qState.delivered) continue;
+      const def = getQuestDef(qid);
+      if (def && def.type === 'deliver' && def.targetShopId === shopId) {
+        return def;
+      }
+    }
+    return null;
+  }
+
+  function markDelivered(qid) {
+    const qState = state.activeQuests[qid];
+    if (!qState) return false;
+    qState.delivered = true;
+    save();
+    return true;
+  }
+
+  function formatObjectiveText(obj) {
+    if (!D) return '';
+    if (obj.kind === 'item') {
+      const it = D.ITEMS[obj.itemId];
+      return `${it ? `${it.nameJa}(${it.nameKo})` : obj.itemId} ${obj.cur}/${obj.req}`;
+    }
+    if (obj.kind === 'kill') {
+      const m = D.MONSTERS[obj.mobId];
+      return `${m ? `${m.nameJa}(${m.nameKo})` : obj.mobId} 처치 ${obj.cur}/${obj.req}`;
+    }
+    if (obj.kind === 'floor') {
+      return `지하 미궁 ${obj.req}층 도달 (최고 ${obj.cur}층)`;
+    }
+    if (obj.kind === 'lesson') {
+      return `시부야 실전 회화 완료 ${obj.cur}/${obj.req}`;
+    }
+    if (obj.kind === 'visit_shop') {
+      return obj.done ? '단서 장소 방문 완료' : '단서 장소 찾아 방문하기 (0/1)';
+    }
+    if (obj.kind === 'deliver') {
+      const it = D.ITEMS[obj.itemId];
+      return obj.done ? `${it ? it.nameKo : '물건'} 배달 완료` : `${it ? it.nameKo : '물건'} 배달하기 (0/1)`;
+    }
+    return '';
+  }
+
+  window.KotobaRpg = {
+    state,
+    save,
+    getItemCount,
+    addItem,
+    removeItem,
+    getInventoryList,
+    useConsumable,
+    sellMaterial,
+    buyShopItem,
+    buyRamenBuff,
+    getWeapon,
+    canCraftWeapon,
+    craftOrEquipWeapon,
+    grantWeaponDirectly,
+    getActiveBuff,
+    getComputedStats,
+    getQuestDef,
+    getAvailableQuests,
+    getActiveQuests,
+    isQuestReadyToComplete,
+    getTrackedQuest,
+    setTrackedQuest,
+    acceptQuest,
+    completeQuest,
+    recordKill,
+    recordGather,
+    recordFloorReached,
+    unlockElevator,
+    recordLessonCompleted,
+    recordShopVisit,
+    getPendingDeliveryForShop,
+    markDelivered,
+    formatObjectiveText
+  };
+})();

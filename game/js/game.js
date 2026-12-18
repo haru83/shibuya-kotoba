@@ -173,11 +173,15 @@
 
   const worldGroup = new THREE.Group();
   const interiorGroup = new THREE.Group();
+  const outskirtsGroup = new THREE.Group();
+  const dungeonGroup = new THREE.Group();
   const purgeGroup = new THREE.Group();
   const bossGroup = new THREE.Group();
   const fxGroup = new THREE.Group();
-  scene.add(worldGroup, interiorGroup, purgeGroup, bossGroup, fxGroup);
+  scene.add(worldGroup, interiorGroup, outskirtsGroup, dungeonGroup, purgeGroup, bossGroup, fxGroup);
   interiorGroup.visible = false;
+  outskirtsGroup.visible = false;
+  dungeonGroup.visible = false;
   purgeGroup.visible = false;
   bossGroup.visible = false;
 
@@ -445,13 +449,20 @@
     const spots = window.ShibuyaMap.buildWorldFromOsm(worldGroup, Study.db.osm);
     useOsmWorld = true;
 
-    // Position the 3 special gates cleanly on the real OSM Shibuya map
+    // Position special gates + Shibuya RPG Quest Board & North Outskirts Gate!
     const signPos = window.ShibuyaMap.resolveCollision(10, -10, 2.0);
+    const boardPos = window.ShibuyaMap.resolveCollision(-7.5, 4.5, 2.0);
+    const northGatePos = window.ShibuyaMap.resolveCollision(0, -24, 2.2);
     specialWorldSpots = [
-      { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '⚠ 글리치 간판 (무한 퀴즈)', color: '#00f0ff' },
-      { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '⛔ 渋谷駅 [閉] 1P 파괴', color: '#ff2a7a' },
-      { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: '🔥 METRO OVERLORD (보스전)', color: '#ff2a7a' }
+      { id: 'quest_board', kind: 'quest_board', action: 'rpg_hub', x: boardPos.x, z: boardPos.z, jpLabel: '依頼', subLabel: '퀘스트 게시판', marker: 'クエスト掲示板 (RPG 퀘스트 · 대장간)', color: '#ffd166' },
+      { id: 'gate_outskirts', kind: 'outskirts_gate', action: 'outskirts', x: northGatePos.x, z: northGatePos.z, jpLabel: '森林', subLabel: '요요기 숲길 (외곽)', marker: '原宿・代々木公園 숲길 출구 (20층 미궁)', color: '#47ff9c' },
+      { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#00f0ff' },
+      { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#ff2a7a' },
+      { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: 'METRO OVERLORD (보스전)', color: '#ff2a7a' }
     ];
+    if (window.ShibuyaAssets) {
+      window.ShibuyaAssets.mount('dng_torii', worldGroup, { x: northGatePos.x, y: 0, z: northGatePos.z - 1.5, scale: 1.15 });
+    }
 
     // Rebuild markers strictly for the 3 special gates (55 NPCs have their own LOD markers)
     Object.values(markerEls).forEach((el) => el.remove());
@@ -487,10 +498,17 @@
   }
 
   function updateNpcProgressHud() {
-    if (!window.ShibuyaNpcs || !Study) return;
-    const stats = window.ShibuyaNpcs.refreshCompletionStates(Study);
-    if (state.mode === 'world' && stats.total > 0) {
-      hudQuestText.textContent = `시부야 대화 ${stats.done} / ${stats.total} · 미니맵 탭으로 GPS`;
+    if (!Study) return;
+    if (window.ShibuyaNpcs) window.ShibuyaNpcs.refreshCompletionStates(Study);
+    if (state.mode === 'world') {
+      const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
+      if (tracked) {
+        const readyTag = tracked.ready ? ' [완료 가능!]' : '';
+        hudQuestText.textContent = `${tracked.title}${readyTag}`;
+      } else if (window.ShibuyaNpcs) {
+        const stats = window.ShibuyaNpcs.refreshCompletionStates(Study);
+        if (stats.total > 0) hudQuestText.textContent = `시부야 대화 ${stats.done} / ${stats.total} · 퀘스트 열기`;
+      }
     }
   }
 
@@ -626,11 +644,20 @@
   }
 
   function updateHudBars() {
-    const isCombatMode = state.mode === 'boss' || state.mode === 'purge' || state.enemies.length > 0;
+    const isCombatMode = state.mode === 'boss' || state.mode === 'purge' || state.mode === 'outskirts' || state.mode === 'dungeon' || state.enemies.length > 0;
     const isPeacefulExplore = !isCombatMode;
     hudLayer.classList.toggle('explore-hud', isPeacefulExplore);
     if (hero && hero.katanaGroup) {
       hero.katanaGroup.visible = !isPeacefulExplore;
+    }
+
+    if (window.KotobaRpg) {
+      const st = window.KotobaRpg.getComputedStats();
+      state.maxHp = st.maxHp || 100;
+      if (state.hp > state.maxHp) state.hp = state.maxHp;
+      if (hero && hero.blade && hero.blade.material && st.weapon) {
+        hero.blade.material.color.setHex(st.weapon.color || 0x00f0ff);
+      }
     }
 
     if (Study) {
@@ -694,18 +721,119 @@
     return { x, z };
   }
 
+  function healPlayer(hpAmt, spAmt) {
+    state.hp = Math.min(state.maxHp, state.hp + (hpAmt || 0));
+    state.sp = Math.min(state.maxSp, state.sp + (spAmt || 0));
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), `HP +${hpAmt || 0}`, 'break');
+    updateHudBars();
+  }
+
+  function applyRpgDamage(amount, sourceName) {
+    if (state.player.invuln > 0) return;
+    const dmg = Math.max(1, Math.round(amount || 8));
+    state.hp = Math.max(0, state.hp - dmg);
+    state.player.invuln = 0.55;
+    state.shake = 0.25;
+    Sound.hit();
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `-${dmg}`, 'player-hit');
+    updateHudBars();
+    if (state.hp <= 0) {
+      if (Study && Study.profile.yen >= 500) {
+        Study.profile.yen -= 500;
+        Study.saveProfile();
+      }
+      state.hp = state.maxHp;
+      state.sp = state.maxSp;
+      returnToWorld();
+      showToast(`${sourceName || '몬스터'}에게 쓰러져 도겐자카 클리닉으로 안전 귀환했습니다. (아이템·경험치 유지, 치료비 ¥500)`);
+    }
+  }
+
   function performSlash() {
     if (state.mode === 'purge') { firePurgeBolt(); return; }
-    if (state.mode !== 'world' && state.mode !== 'boss') return;
+    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
     if (state.player.slashTimer > 0.14) return;
 
     const el = Data.elements[state.selectedElemIdx];
-    state.player.slashTimer = 0.28;
+    state.player.slashTimer = 0.26;
     state.player.slashCombo = (state.player.slashCombo + 1) % 3;
     hero.slashArcMat.color.setHex(el.color);
     hero.slashArcMat.opacity = 0.88;
     hero.slashArc.rotation.z = (state.player.slashCombo % 2 === 0 ? 0.3 : -0.3);
     Sound.slash();
+
+    if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
+      const st = window.KotobaRpg ? window.KotobaRpg.getComputedStats() : { atk: 20, critChance: 0.1 };
+      const fwd = { x: Math.sin(state.player.yaw), z: Math.cos(state.player.yaw) };
+      const res = window.ShibuyaOutskirts.playerAttack(
+        outskirtsGroup,
+        { x: state.player.x, z: state.player.z },
+        fwd, 4.4, st.atk, el.id, st.critChance,
+        {
+          onHit: (hx, hz, dmg, kind, label) => {
+            state.combo += 1; state.comboTimer = 4.0;
+            state.ougi = Math.min(100, state.ougi + (kind === 'break' ? 18 : 8));
+            if (kind === 'break') { Sound.kanjiBreak(); state.shake = 0.22; spawnShockRing(new THREE.Vector3(hx, 1.0, hz), el.color, 4.2); }
+            spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), label, kind);
+          },
+          onKill: (def, yenDrop) => {
+            if (Study) {
+              const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
+              handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 처치! (+${def.xp} XP, ¥${yenDrop} 드롭)`);
+            }
+          }
+        }
+      );
+      if (res.hitCount === 0) {
+        const safe = window.ShibuyaOutskirts.resolveCollision(state.player.x + fwd.x * 0.7, state.player.z + fwd.z * 0.7);
+        state.player.x = safe.x; state.player.z = safe.z;
+      }
+      updateHudBars();
+      return;
+    }
+
+    if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+      const st = window.KotobaRpg ? window.KotobaRpg.getComputedStats() : { atk: 20, critChance: 0.1 };
+      const fwd = { x: Math.sin(state.player.yaw), z: Math.cos(state.player.yaw) };
+      const res = window.ShibuyaDungeon.playerAttack(
+        { x: state.player.x, z: state.player.z },
+        fwd, 4.5, st.atk, el.id, st.critChance,
+        {
+          onHit: (hx, hz, dmg, kind, label) => {
+            state.combo += 1; state.comboTimer = 4.0;
+            state.ougi = Math.min(100, state.ougi + (kind === 'break' ? 18 : 8));
+            if (kind === 'break') { Sound.kanjiBreak(); state.shake = 0.24; spawnShockRing(new THREE.Vector3(hx, 1.0, hz), el.color, 4.5); }
+            spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), label, kind);
+          },
+          onKill: (def, yenDrop) => {
+            if (Study) {
+              const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
+              handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 격파! (+${def.xp} XP)`);
+            }
+          },
+          onLadderFound: (nextF) => {
+            Sound.reward();
+            showToast(nextF > 20 ? '20층 제패 출구가 열렸습니다!' : `${nextF}층으로 내려가는 계단을 발견했습니다!`);
+          },
+          onBossDefeated: (def, floor) => {
+            Sound.levelUp();
+            bossHud.classList.add('hidden');
+            if (floor === 10 && window.KotobaRpg) {
+              const gotNew = window.KotobaRpg.grantWeaponDirectly('kagura_silver');
+              showToast(`10층 수호자 ${def.nameJa} 격파!${gotNew ? ' [銀の神楽刀(은빛 카구라 도)] 획득!' : ''}`);
+            } else if (floor === 20) {
+              showToast('20층 언령대마왕 격파! 시부야 지하 미궁 완전 제패!');
+            }
+          }
+        }
+      );
+      if (res.hitCount === 0) {
+        const safe = window.ShibuyaDungeon.resolveCollision(state.player.x + fwd.x * 0.65, state.player.z + fwd.z * 0.65);
+        state.player.x = safe.x; state.player.z = safe.z;
+      }
+      updateHudBars();
+      return;
+    }
 
     if (state.mode === 'world') {
       let hitAny = false;
@@ -735,7 +863,12 @@
             worldGroup.remove(e.model.group);
             state.enemies.splice(i, 1);
             spawnShockRing(ePos, 0xffd53d, 6.2);
-            if (Study) {
+            if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+        window.ShibuyaDungeon.applyBossParryResult(true, {
+          onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
+        });
+      }
+      if (Study) {
               const r = Study.awardReward({ xp: 10, stamps: 0, yen: 1200, purified: 3 });
               handleStudyReward(r, `${e.name} 정화 완료! (+10 XP, +¥1,200)`);
             } else {
@@ -779,7 +912,12 @@
         updateBossHud();
         if (state.boss.hp <= 0) {
           Sound.parryOk();
-          if (Study) {
+          if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+        window.ShibuyaDungeon.applyBossParryResult(true, {
+          onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
+        });
+      }
+      if (Study) {
             const r = Study.awardReward({ xp: 60, stamps: 4, yen: 15000, purified: 20, questType: 'LESSON' });
             handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥15,000)');
           } else {
@@ -849,6 +987,18 @@
       state.boss.stagger = Math.min(100, state.boss.stagger + Math.round(40 * damageScale));
       spawnFloatingText(new THREE.Vector3(state.boss.x, 4.5, state.boss.z), `文章奥義 -${dmgBoss}!`, 'break');
       updateBossHud();
+    } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+      window.ShibuyaDungeon.applyOugiAoe(damageScale, {
+        onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), label, kind),
+        onKill: (def) => { if (Study) Study.awardReward({ xp: def.xp, yen: 0 }); },
+        onLadderFound: (nextF) => showToast(`${nextF}층 계단 출현!`),
+        onBossDefeated: (def) => { bossHud.classList.add('hidden'); showToast(`${def.nameJa} 격파!`); }
+      });
+    } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
+      window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, Data.elements[state.selectedElemIdx].id, 1.0, {
+        onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), `奥義 ${dmg}`, 'break'),
+        onKill: (def) => { if (Study) Study.awardReward({ xp: def.xp, yen: 0 }); }
+      });
     }
     updateHudBars();
   }
@@ -989,7 +1139,12 @@
         if (ch.correct) {
           Sound.parryOk();
           if (payload.kind === 'npc') state.hp = state.maxHp;
-          if (Study) {
+          if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+        window.ShibuyaDungeon.applyBossParryResult(true, {
+          onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
+        });
+      }
+      if (Study) {
             if (payload.srsWord) Study.registerWord(payload.srsWord);
             Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
             const r = Study.awardReward({ xp: 15, stamps: 1, yen: 2500, purified: 6, questType: 'QUIZ' });
@@ -1170,7 +1325,12 @@
 
       if (state.purge.destroyed >= state.purge.totalVoxels * 0.72) {
         Sound.parryOk();
-        if (Study) {
+        if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+        window.ShibuyaDungeon.applyBossParryResult(true, {
+          onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
+        });
+      }
+      if (Study) {
           const travelWords = Study.db.vocab.filter((w) => w.category === 'travel');
           const picked = travelWords.length ? travelWords[Math.floor(Math.random() * travelWords.length)] : null;
           if (picked) {
@@ -1286,7 +1446,7 @@
   }
 
   function triggerBossParry() {
-    if (state.mode !== 'boss' || state.boss.parryActive) return;
+    if ((state.mode !== 'boss' && state.mode !== 'dungeon') || state.boss.parryActive) return;
     let pData = (Study && Study.db.loaded) ? Study.getBossParryChallenge() : null;
     if (!pData) pData = Data.bossParries[state.boss.parryIdx % Data.bossParries.length];
     state.boss.parryIdx++;
@@ -1325,6 +1485,11 @@
       state.ougi = Math.min(100, state.ougi + 35);
       spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
       spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), 'PERFECT PARRY! STAGGER!', 'break');
+      if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+        window.ShibuyaDungeon.applyBossParryResult(true, {
+          onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
+        });
+      }
       if (Study) {
         if (pData && Array.isArray(pData.srsWords)) {
           pData.srsWords.forEach((w) => Study.registerWord(w));
@@ -1371,9 +1536,13 @@
 
     runDoorFade(() => {
       worldGroup.visible = false;
+      outskirtsGroup.visible = false;
+      dungeonGroup.visible = false;
       purgeGroup.visible = false;
       bossGroup.visible = false;
       interiorGroup.visible = true;
+      if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
+      if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
       gauntlet.group.visible = false;
       hero.root.visible = true;
       shibaPet.root.visible = true;
@@ -1427,6 +1596,43 @@
       hudQuestText.textContent = `${shop.nameKo} 실내 (드래그로 360° 시점 회전)`;
       updateHudBars();
       showToast(`${shop.nameKo}에 입장했습니다!`);
+
+      // RPG Quest Hooks: Find-NPC clue visits, Deliveries, and Shop RPG Services!
+      if (window.KotobaRpg) {
+        const foundQ = window.KotobaRpg.recordShopVisit(shop.id);
+        if (foundQ) {
+          Sound.levelUp();
+          showToast(`단서 발견! [${foundQ.title}] 목표 달성 — 모험 길드에서 보상을 받으세요!`);
+        }
+        const pendingDel = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
+        if (pendingDel && window.KotobaUI && window.KotobaUI.openDungeonQuizModal) {
+          setTimeout(() => {
+            window.KotobaUI.openDungeonQuizModal({
+              title: `배달 완료: ${pendingDel.title}`,
+              icon: 'gift',
+              count: 1,
+              customQuestion: pendingDel.deliveryQuiz ? {
+                category: '실전 배달 경어',
+                prompt: pendingDel.deliveryQuiz.prompt,
+                options: pendingDel.deliveryQuiz.options,
+                answerIndex: pendingDel.deliveryQuiz.answerIndex,
+                explanation: '정중한 일본어 인사로 무사히 배달을 마쳤습니다!'
+              } : null,
+              onSuccess: () => {
+                window.KotobaRpg.markDelivered(pendingDel.id);
+                Sound.levelUp();
+                showToast(`배달 성공! [${pendingDel.title}] 완료 가능 — 상단 퀘스트 바를 탭해 보상 수령!`);
+              },
+              onFail: () => showToast('다시 말을 걸어 정중하게 배달해 보세요!')
+            });
+          }, 420);
+        } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo') {
+          const svcHint = shop.id === 'shop_ramen' ? '상단 퀘스트 바 → 대장간·상점에서 一蘭 라멘 버프를 주문할 수 있습니다!'
+            : shop.id === 'shop_pharmacy' ? '상단 퀘스트 바 → 대장간·상점에서 회복약·주먹밥을 구매할 수 있습니다!'
+            : '상단 퀘스트 바 → 대장간·상점에서 카타나를 5티어까지 제련할 수 있습니다!';
+          setTimeout(() => showToast(svcHint), 1200);
+        }
+      }
 
       if (autoTalkNpc) {
         const target = built.npcs.find((n) => n.id === autoTalkNpc.id);
@@ -1485,13 +1691,133 @@
     });
   }
 
+  function enterOutskirts() {
+    runDoorFade(() => {
+      if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
+      if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
+      if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+      Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+
+      worldGroup.visible = false;
+      interiorGroup.visible = false;
+      dungeonGroup.visible = false;
+      purgeGroup.visible = false;
+      bossGroup.visible = false;
+      outskirtsGroup.visible = true;
+      if (skyDome) skyDome.visible = true;
+      gauntlet.group.visible = false;
+      hero.root.visible = true;
+      shibaPet.root.visible = true;
+
+      parryModal.classList.add('hidden');
+      dlgModal.classList.add('hidden');
+      ougiModal.classList.add('hidden');
+      phoneModal.classList.add('hidden');
+
+      const built = window.ShibuyaOutskirts.enter(outskirtsGroup, fxLayer);
+      state.mode = 'outskirts';
+      state.activeShop = null;
+      state.nearestInteract = null;
+      state.player.x = built.spawnPos.x;
+      state.player.z = built.spawnPos.z;
+      state.player.yaw = Math.PI;
+      petPos.x = state.player.x + 1.3;
+      petPos.z = state.player.z + 0.8;
+      state.cam.yaw = 0;
+      state.cam.pitch = 0.62;
+      state.cam.dist = 16.5;
+
+      hudLayer.classList.remove('hidden');
+      minimapWrap.classList.add('hidden');
+      joystickZone.classList.remove('hidden');
+      bossHud.classList.add('hidden');
+      purgeHud.classList.add('hidden');
+      purgeCrosshair.classList.add('hidden');
+      btnExitMode.innerHTML = ico('city');
+      btnExitMode.title = '시부야 마을로 복귀';
+      btnExitMode.classList.remove('hidden');
+      attackJp.textContent = '斬';
+      attackSub.textContent = 'SLASH';
+      hudQuestText.textContent = '요요기 공원 숲길 · 채집 & 초급 몹 전투 · 북쪽 신사 20층 미궁';
+      setTimeOfDay('day');
+      renderKotobaDock();
+      updateHudBars();
+      showToast('요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.');
+    });
+  }
+
+  function enterDungeon(floorNum) {
+    const f = Math.max(1, Math.min(20, Number(floorNum) || 1));
+    runDoorFade(() => {
+      if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
+      if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
+      if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+      Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+
+      worldGroup.visible = false;
+      interiorGroup.visible = false;
+      outskirtsGroup.visible = false;
+      purgeGroup.visible = false;
+      bossGroup.visible = false;
+      dungeonGroup.visible = true;
+      if (skyDome) skyDome.visible = false;
+      gauntlet.group.visible = false;
+      hero.root.visible = true;
+      shibaPet.root.visible = true;
+
+      parryModal.classList.add('hidden');
+      dlgModal.classList.add('hidden');
+      ougiModal.classList.add('hidden');
+      phoneModal.classList.add('hidden');
+
+      const info = window.ShibuyaDungeon.enterFloor(dungeonGroup, fxLayer, f);
+      state.mode = 'dungeon';
+      state.activeShop = null;
+      state.nearestInteract = null;
+      state.player.x = info.spawnPos.x;
+      state.player.z = info.spawnPos.z;
+      state.player.yaw = Math.PI;
+      petPos.x = state.player.x + 1.25;
+      petPos.z = state.player.z + 0.6;
+      state.cam.yaw = 0;
+      state.cam.pitch = 0.72;
+      state.cam.dist = 15.5;
+
+      scene.background.setHex(info.biome.fogColor);
+      scene.fog.color.setHex(info.biome.fogColor);
+      document.body.classList.add('theme-night');
+
+      hudLayer.classList.remove('hidden');
+      minimapWrap.classList.add('hidden');
+      joystickZone.classList.remove('hidden');
+      purgeHud.classList.add('hidden');
+      purgeCrosshair.classList.add('hidden');
+      bossHud.classList.toggle('hidden', !info.isBossFloor);
+      btnExitMode.innerHTML = ico('door');
+      btnExitMode.title = '던전 탈출 (시부야 마을)';
+      btnExitMode.classList.remove('hidden');
+      attackJp.textContent = '斬';
+      attackSub.textContent = 'SLASH';
+      hudQuestText.textContent = `지하 미궁 ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})`;
+      renderKotobaDock();
+      updateHudBars();
+      showToast(`시부야 지하 미궁 ${info.floor}층 [${info.biome.nameJa}] 진입!`);
+    });
+  }
+
   function returnToWorld() {
     if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
+    if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
+    if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
     interiorGroup.visible = false;
+    outskirtsGroup.visible = false;
+    dungeonGroup.visible = false;
     state.activeShop = null;
     btnExitMode.innerHTML = ico('door');
     state.mode = 'world';
     worldGroup.visible = true;
+    if (skyDome) skyDome.visible = true;
+    setTimeOfDay('day');
     purgeGroup.visible = false;
     bossGroup.visible = false;
     gauntlet.group.visible = false;
@@ -1666,7 +1992,7 @@
     } else if (state.mode === 'interior') {
       state.interiorCam.yaw -= dx * 0.0065;
       state.interiorCam.pitch = Math.max(0.28, Math.min(1.28, state.interiorCam.pitch + dy * 0.0045));
-    } else if (state.mode === 'world' || state.mode === 'boss') {
+    } else if (state.mode === 'world' || state.mode === 'boss' || state.mode === 'outskirts' || state.mode === 'dungeon') {
       state.cam.yaw -= dx * 0.006;
       state.cam.pitch = Math.max(0.42, Math.min(1.22, state.cam.pitch + dy * 0.0045));
     }
@@ -1758,12 +2084,95 @@
       exitShop();
       return;
     }
+    if (it.kind === 'gather_node' && it.node && window.ShibuyaOutskirts) {
+      window.ShibuyaOutskirts.gatherNode(it.node, {
+        onGather: (item, nx, nz) => {
+          spawnFloatingText(new THREE.Vector3(nx, 1.5, nz), `+1 ${item.nameJa}`, 'break');
+          showToast(`채집 완료! ${item.nameJa}(${item.reading}) = ${item.nameKo} (복습 덱 자동 등록)`);
+          updateHudBars();
+        }
+      });
+      return;
+    }
+    if (it.kind === 'outskirts_portal' && it.portal) {
+      Sound.ui();
+      if (it.portal.id === 'return_shibuya') returnToWorld();
+      else if (it.portal.id === 'enter_dungeon') {
+        if (window.KotobaUI && window.KotobaUI.openRpgHubModal) window.KotobaUI.openRpgHubModal('dungeon');
+        else enterDungeon(1);
+      } else if (it.portal.id === 'outskirts_camp') {
+        healPlayer(state.maxHp, state.maxSp);
+        Sound.reward();
+        showToast('요요기 모닥불에서 휴식해 HP/SP가 100% 회복되었습니다!');
+      }
+      return;
+    }
+    if (it.kind === 'dungeon_exit') {
+      Sound.ui();
+      enterOutskirts();
+      return;
+    }
+    if (it.kind === 'dungeon_ladder') {
+      Sound.ui();
+      if (it.nextFloor > 20) {
+        returnToWorld();
+        showToast('축하합니다! 시부야 지하 미궁 20층을 모두 제패했습니다!');
+      } else {
+        enterDungeon(it.nextFloor);
+      }
+      return;
+    }
+    if (it.kind === 'dungeon_chest' && window.KotobaUI && window.KotobaUI.openDungeonQuizModal) {
+      Sound.ui();
+      window.KotobaUI.openDungeonQuizModal({
+        title: it.special ? '보스 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
+        icon: 'gift',
+        count: 1,
+        onSuccess: () => {
+          if (window.ShibuyaDungeon) window.ShibuyaDungeon.markChestOpened();
+          const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
+          const yenBonus = (it.special ? 4500 : 1800) + floor * 250;
+          if (Study) Study.awardReward({ xp: 25, stamps: 1, yen: yenBonus });
+          if (window.KotobaRpg) {
+            window.KotobaRpg.recordGather('kotodama_stone', it.special ? 3 : 1);
+            window.KotobaRpg.addItem('kaifuku_yaku', 1);
+          }
+          Sound.levelUp();
+          showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · 言霊石 · 回復薬 획득!`);
+          updateHudBars();
+        },
+        onFail: () => showToast('상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요!')
+      });
+      return;
+    }
+    if (it.kind === 'dungeon_elevator') {
+      Sound.ui();
+      if (it.unlocked) {
+        if (window.KotobaUI && window.KotobaUI.openRpgHubModal) window.KotobaUI.openRpgHubModal('dungeon');
+      } else if (window.KotobaUI && window.KotobaUI.openDungeonQuizModal) {
+        window.KotobaUI.openDungeonQuizModal({
+          title: `${it.floor}층 엘리베이터 봉인 해제 (3문제)`,
+          icon: 'bolt',
+          count: 3,
+          onSuccess: () => {
+            if (window.KotobaRpg) window.KotobaRpg.unlockElevator(it.floor);
+            if (window.ShibuyaDungeon) window.ShibuyaDungeon.markElevatorUnlocked();
+            Sound.levelUp();
+            showToast(`${it.floor}층 엘리베이터 영구 해금 완료! 이제 언제든 ${it.floor}층으로 직통 이동할 수 있습니다!`);
+          },
+          onFail: () => showToast('3문제 중 2문제 이상 맞히면 엘리베이터 봉인이 풀립니다. 다시 도전해 보세요!')
+        });
+      }
+      return;
+    }
     if (it.refId && (it.type === 'keigo' || it.type === 'anime')) {
       interactWithNpc(it);
       return;
     }
     Sound.ui();
-    if (it.action === 'purge') enterPurgeMode();
+    if (it.action === 'rpg_hub' && window.KotobaUI && window.KotobaUI.openRpgHubModal) window.KotobaUI.openRpgHubModal('quests');
+    else if (it.action === 'outskirts') enterOutskirts();
+    else if (it.action === 'purge') enterPurgeMode();
     else if (it.action === 'boss') enterBossMode();
     else openDialogue(it);
   }
@@ -2000,6 +2409,79 @@
       else updateBossMode(dt, rawDt);
       updateThirdPersonCamera(rawDt);
       drawMinimap();
+    } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
+      updatePlayerMovement(dt);
+      const outRes = window.ShibuyaOutskirts.update(dt, state.time, state.player, petPos, projectToScreen, {
+        onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
+        onPickup: (yen, itemId) => {
+          Sound.reward();
+          if (yen && Study) { Study.profile.yen += yen; Study.saveProfile(); }
+          if (itemId && window.KotobaRpg) {
+            window.KotobaRpg.recordGather(itemId, 1);
+            const it = window.KotobaRpgData && window.KotobaRpgData.ITEMS[itemId];
+            if (it) showToast(`전리품 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+          }
+          updateHudBars();
+        }
+      });
+      state.nearestInteract = outRes.nearest;
+      if (outRes.nearest) {
+        btnContext.classList.remove('hidden');
+        ctxJp.textContent = outRes.nearest.jpLabel;
+        ctxSub.textContent = outRes.nearest.subLabel;
+      } else {
+        btnContext.classList.add('hidden');
+      }
+      updateThirdPersonCamera(rawDt);
+    } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+      updatePlayerMovement(dt);
+      if (state.boss.parryActive) {
+        const maxT = state.boss.parryMaxCountdown || 7.5;
+        state.boss.parryCountdown -= rawDt;
+        parryTimeNum.textContent = Math.max(0, state.boss.parryCountdown).toFixed(1) + 's';
+        parryRing.style.strokeDashoffset = String(176 * (1 - Math.max(0, state.boss.parryCountdown) / maxT));
+        if (state.boss.parryCountdown <= 0) resolveParry(false);
+      }
+      const dngRes = window.ShibuyaDungeon.update(dt, state.time, state.player, petPos, projectToScreen, {
+        onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
+        onDogHeal: (amt) => {
+          if (state.hp < state.maxHp) {
+            state.hp = Math.min(state.maxHp, state.hp + amt);
+            spawnFloatingText(new THREE.Vector3(petPos.x, 1.4, petPos.z), `포메 응원 +${amt} HP!`, 'break');
+            updateHudBars();
+          }
+        },
+        onTriggerBossParry: () => {
+          if (!state.boss.parryActive) triggerBossParry();
+        },
+        onPickup: (yen, itemId) => {
+          Sound.reward();
+          if (yen && Study) { Study.profile.yen += yen; Study.saveProfile(); }
+          if (itemId && window.KotobaRpg) {
+            window.KotobaRpg.recordGather(itemId, 1);
+            const it = window.KotobaRpgData && window.KotobaRpgData.ITEMS[itemId];
+            if (it) showToast(`드롭 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+          }
+          updateHudBars();
+        }
+      });
+      if (dngRes.boss) {
+        bossHud.classList.remove('hidden');
+        bossTagEl.textContent = dngRes.boss.staggeredTimer > 0 ? 'STAGGER!' : `BOSS ${dngRes.floor}F`;
+        bossNameEl.textContent = `${dngRes.boss.def.nameJa} (${dngRes.boss.def.nameKo})`;
+        bossWeakEl.textContent = `弱: ${dngRes.boss.weakEl.kanji}`;
+        setGauge(bossHpFill, (dngRes.boss.hp / dngRes.boss.maxHp) * 100);
+        setGauge(bossStaggerFill, dngRes.boss.stagger);
+      }
+      state.nearestInteract = dngRes.nearest;
+      if (dngRes.nearest) {
+        btnContext.classList.remove('hidden');
+        ctxJp.textContent = dngRes.nearest.jpLabel;
+        ctxSub.textContent = dngRes.nearest.subLabel;
+      } else {
+        btnContext.classList.add('hidden');
+      }
+      updateThirdPersonCamera(rawDt);
     } else if (state.mode === 'interior') {
       updatePlayerMovement(dt);
       updateInteriorMode(dt);
@@ -2082,6 +2564,12 @@
       const step = speed * dt * (state.player.dashTimer > 0 ? 1 : mag);
       if (state.mode === 'interior' && window.ShibuyaInteriors) {
         const res = window.ShibuyaInteriors.resolveInteriorCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
+        state.player.x = res.x; state.player.z = res.z;
+      } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
+        const res = window.ShibuyaOutskirts.resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
+        state.player.x = res.x; state.player.z = res.z;
+      } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+        const res = window.ShibuyaDungeon.resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
         state.player.x = res.x; state.player.z = res.z;
       } else if (state.mode === 'world') {
         const res = resolveWorldCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
@@ -2566,6 +3054,9 @@
       showToast('스크램블 교차로에 모지바케 4체 출현! 카타나로 정화하세요!');
     },
     interactWithNpc,
+    enterOutskirts,
+    enterDungeon,
+    healPlayer,
     showToast,
     handleStudyReward,
     updateHudBars,
@@ -2590,7 +3081,7 @@
       combo: state.combo
     }),
     startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
-    enterShop, exitShop,
+    enterShop, exitShop, enterOutskirts, enterDungeon, healPlayer,
     teleportToShopDoor: (shopId) => {
       const shop = (Study && Study.db && Study.db.shops || []).find((s) => s.id === shopId);
       if (shop) window.KotobaGame.teleportToShopDoor(shop);
@@ -2619,6 +3110,10 @@
   window.addEventListener('kotoba:profile-updated', () => {
     syncPetAppearance(true);
     if (Study && hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
+  });
+  window.addEventListener('kotoba:rpg-updated', () => {
+    updateNpcProgressHud();
+    updateHudBars();
   });
 
   renderKotobaDock();

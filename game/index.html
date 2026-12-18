@@ -15,12 +15,16 @@
   <script defer src="js/data.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/study-engine.js"></script>
+  <script defer src="js/rpg-data.js"></script>
+  <script defer src="js/quest-system.js"></script>
   <script defer src="js/toon.js"></script>
   <script defer src="js/asset-loader.js"></script>
   <script defer src="js/shibuya-map.js"></script>
   <script defer src="js/shibuya-props.js"></script>
   <script defer src="js/interior-system.js"></script>
   <script defer src="js/npc-system.js"></script>
+  <script defer src="js/outskirts-system.js"></script>
+  <script defer src="js/dungeon-system.js"></script>
   <script defer src="js/game.js"></script>
   <script defer src="js/study-ui.js"></script>
 </head>
@@ -189,10 +193,10 @@
             </button>
             <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button" title="시부야 거리로 나가기" aria-label="시부야 거리로 나가기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-door"></use></svg></button>
           </div>
-          <div class="quest-pill" id="hud-quest">
+          <button type="button" class="quest-pill quest-pill-btn" id="hud-quest" title="RPG 퀘스트 · 가방 · 대장간 열기">
             <span class="q-dot"></span>
             <span id="hud-quest-text">시부야 대화 0 / 55</span>
-          </div>
+          </button>
           <div id="gps-banner" class="gps-banner hidden">
             <span id="gps-banner-text">0m 목적지</span>
             <button id="btn-gps-clear" class="gps-clear-btn" type="button" aria-label="길안내 취소">✕</button>
@@ -236,6 +240,9 @@
           <div id="cozy-item-bar" class="cozy-item-bar">
             <button id="btn-item-snack" class="item-pill-btn" type="button" title="주먹밥 간식 (체력/기력 회복)">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-snack"></use></svg></span><span class="it-lbl">간식</span>
+            </button>
+            <button id="btn-item-rpg" class="item-pill-btn" type="button" title="RPG 퀘스트 · 가방 · 대장간">
+              <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sword"></use></svg></span><span class="it-lbl">모험</span>
             </button>
             <button id="btn-item-pet" class="item-pill-btn" type="button" title="왕왕이 부르기 / 쓰다듬기">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-dog"></use></svg></span><span class="it-lbl">왕왕이</span>
@@ -388,6 +395,17 @@
         </form>
       </div>
       <div id="map-dialog-body" class="dialog-body"></div>
+    </dialog>
+
+    <!-- NATIVE MODAL DIALOG: RPG QUEST BOARD, BAG, FORGE & DUNGEON ELEVATOR -->
+    <dialog id="rpg-dialog" class="study-dialog rpg-dialog" closedby="any" aria-labelledby="rpg-dialog-title">
+      <div class="dialog-header">
+        <h1 id="rpg-dialog-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sword"></use></svg> 시부야 모험 길드 · 퀘스트 & 장비</h1>
+        <form method="dialog">
+          <button class="phone-close" value="cancel" aria-label="모험 창 닫기">✕</button>
+        </form>
+      </div>
+      <div id="rpg-dialog-body" class="dialog-body"></div>
     </dialog>
   </div>
 </body>
