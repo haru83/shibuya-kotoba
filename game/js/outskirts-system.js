@@ -4,6 +4,9 @@
   const Assets = window.ShibuyaAssets;
   const RpgData = window.KotobaRpgData;
 
+  const WORLD_HALF = 76;     // 152m x 152m textured forest floor
+  const PLAY_BOUND = 57.5;   // 115m x 115m playable field (nearly 5x larger area!)
+
   let active = false;
   let labelLayer = null;
   let nodes = [];
@@ -11,42 +14,529 @@
   let lootOrbs = [];
   let portals = [];
   let colliders = [];
+  let flameMeshes = [];
+  let ambientPoints = null;
+  let minimapCanvas = null;
+
+  // Stream curve helper x(z) for cohesive water visuals, bridges, and collision
+  function streamCenterX(z) {
+    return 27 + Math.sin(z * 0.065) * 6.5;
+  }
+
+  function isOnBridge(x, z) {
+    // South Bridge around (28.5, 24) & North Bridge around (23.2, -14)
+    const b1 = Math.abs(x - streamCenterX(24)) < 6.8 && Math.abs(z - 24) < 3.4;
+    const b2 = Math.abs(x - streamCenterX(-14)) < 6.8 && Math.abs(z - (-14)) < 3.4;
+    return b1 || b2;
+  }
 
   function makeForestGroundTexture() {
+    const size = 1024;
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
+    c.width = size;
+    c.height = size;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#7ec879';
-    ctx.fillRect(0, 0, 512, 512);
-    // Soft sun-dappled meadow patches
-    for (let i = 0; i < 42; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(155, 224, 134, 0.45)' : 'rgba(92, 168, 96, 0.32)';
+    const span = WORLD_HALF * 2;
+    const toPx = (v) => ((v + WORLD_HALF) / span) * size;
+    const sc = size / span;
+
+    // 1. Lush warm Ghibli forest meadow base
+    ctx.fillStyle = '#79c572';
+    ctx.fillRect(0, 0, size, size);
+
+    // Soft sun-dappled meadow & moss glade variations
+    for (let i = 0; i < 95; i++) {
+      const gx = ((i * 157 + 43) % size);
+      const gz = ((i * 223 + 91) % size);
+      const rad = 28 + (i % 6) * 14;
+      const gr = ctx.createRadialGradient(gx, gz, 2, gx, gz, rad);
+      if (i % 3 === 0) {
+        gr.addColorStop(0, 'rgba(166, 230, 138, 0.50)');
+        gr.addColorStop(1, 'rgba(166, 230, 138, 0)');
+      } else if (i % 3 === 1) {
+        gr.addColorStop(0, 'rgba(84, 162, 88, 0.36)');
+        gr.addColorStop(1, 'rgba(84, 162, 88, 0)');
+      } else {
+        gr.addColorStop(0, 'rgba(122, 196, 108, 0.38)');
+        gr.addColorStop(1, 'rgba(122, 196, 108, 0)');
+      }
+      ctx.fillStyle = gr;
       ctx.beginPath();
-      ctx.arc((i * 89) % 512, (i * 137) % 512, 22 + (i % 5) * 10, 0, Math.PI * 2);
+      ctx.arc(gx, gz, rad, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Central stone shrine path (North-South)
-    ctx.fillStyle = '#e6dec8';
-    ctx.fillRect(222, 0, 68, 512);
-    ctx.fillStyle = '#cfc5ab';
-    for (let y = 8; y < 512; y += 26) {
-      ctx.fillRect(228, y, 25, 18);
-      ctx.fillRect(259, y + 8, 25, 18);
+
+    // Bamboo grove darker mossy floor (West)
+    const bamGrad = ctx.createRadialGradient(toPx(-34), toPx(4), 10, toPx(-34), toPx(4), 26 * sc);
+    bamGrad.addColorStop(0, 'rgba(56, 128, 74, 0.55)');
+    bamGrad.addColorStop(1, 'rgba(56, 128, 74, 0)');
+    ctx.fillStyle = bamGrad;
+    ctx.beginPath(); ctx.arc(toPx(-34), toPx(4), 26 * sc, 0, Math.PI * 2); ctx.fill();
+
+    // Northwest ancient mossy ruins stone floor
+    const ruinGrad = ctx.createRadialGradient(toPx(-34), toPx(-30), 8, toPx(-34), toPx(-30), 17 * sc);
+    ruinGrad.addColorStop(0, 'rgba(150, 158, 146, 0.72)');
+    ruinGrad.addColorStop(0.7, 'rgba(120, 148, 118, 0.35)');
+    ruinGrad.addColorStop(1, 'rgba(120, 148, 118, 0)');
+    ctx.fillStyle = ruinGrad;
+    ctx.beginPath(); ctx.arc(toPx(-34), toPx(-30), 17 * sc, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Winding Dirt & Woodland Side Trails
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const drawTrail = (pts, w, col) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w * sc;
+      ctx.beginPath();
+      ctx.moveTo(toPx(pts[0][0]), toPx(pts[0][1]));
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(toPx(pts[i][0]), toPx(pts[i][1]));
+      ctx.stroke();
+    };
+
+    const trails = [
+      // South plaza -> SW Campfire -> West Bamboo Grove -> NW Ruins -> North Sanctuary
+      [[0, 34], [-14, 34], [-22, 30], [-30, 16], [-34, 0], [-34, -28], [-18, -38], [0, -40]],
+      // Central Sacred Tree -> East Bridge 1 -> East Pond Meadow -> East Bridge 2 -> NE Pavilion -> North Sanctuary
+      [[0, 24], [18, 24], [38, 24], [44, 6], [42, -14], [24, -14], [34, -28], [16, -42], [0, -44]],
+      // Central East-West Connector
+      [[-32, 8], [-14, 8], [0, 8], [16, 8]]
+    ];
+    for (const tr of trails) {
+      drawTrail(tr, 5.2, '#d5c7a3');
+      drawTrail(tr, 3.8, '#e6dcc0');
     }
-    // East-West clearing path
-    ctx.fillStyle = '#e6dec8';
-    ctx.fillRect(80, 236, 352, 44);
+
+    // 3. Main North-South Stone Shrine Approach (参道)
+    ctx.fillStyle = '#ddd3b8';
+    ctx.fillRect(toPx(-4.8), toPx(-58), 9.6 * sc, 118 * sc);
+    ctx.fillStyle = '#ede5ce';
+    ctx.fillRect(toPx(-4.1), toPx(-58), 8.2 * sc, 118 * sc);
+    // Crisp Japanese stone paving slabs along the approach
+    ctx.fillStyle = '#d3c7aa';
+    for (let wz = -54; wz <= 56; wz += 3.2) {
+      ctx.fillRect(toPx(-3.4), toPx(wz), 3.0 * sc, 2.2 * sc);
+      ctx.fillRect(toPx(0.3), toPx(wz + 1.1), 3.0 * sc, 2.2 * sc);
+    }
+
+    // 4. Central Sacred Tree Stone Plaza (0, +8) & North Dungeon Forecourt (0, -48)
+    const drawStoneCircle = (wx, wz, r) => {
+      ctx.fillStyle = '#e7dec6';
+      ctx.beginPath(); ctx.arc(toPx(wx), toPx(wz), r * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#bfb396';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    };
+    drawStoneCircle(0, 8, 9.2);
+    drawStoneCircle(0, -48, 10.5);
+    drawStoneCircle(0, 52, 8.2);
+    drawStoneCircle(-22, 32, 6.5);
+
+    // 5. East Crystal Stream & Multi-Lobed Koi Pond sandy pebble banks
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let wz = -66; wz <= 66; wz += 4) {
+      const wx = streamCenterX(wz);
+      if (wz === -66) ctx.moveTo(toPx(wx), toPx(wz));
+      else ctx.lineTo(toPx(wx), toPx(wz));
+    }
+    ctx.strokeStyle = '#c9bf9c';
+    ctx.lineWidth = 9.4 * sc;
+    ctx.stroke();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 6.8 * sc;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+    ctx.lineWidth = 2.6 * sc;
+    ctx.stroke();
+
+    // Koi Pond bulge around (31, 6)
+    const pondLobes = [[31, 6, 8.8], [36, 12, 6.2], [28, -1, 5.8]];
+    ctx.fillStyle = '#c9bf9c';
+    for (const [px, pz, pr] of pondLobes) {
+      ctx.beginPath(); ctx.arc(toPx(px), toPx(pz), (pr + 1.4) * sc, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#38bdf8';
+    for (const [px, pz, pr] of pondLobes) {
+      ctx.beginPath(); ctx.arc(toPx(px), toPx(pz), pr * sc, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath(); ctx.arc(toPx(31), toPx(6), 4.6 * sc, 0, Math.PI * 2); ctx.fill();
+
+    // Soft flower & moss speckles on meadow
+    const fCols = ['#ff8fab', '#fde047', '#ffffff', '#c4b5fd'];
+    for (let i = 0; i < 160; i++) {
+      const fx = ((i * 83 + 19) % size);
+      const fz = ((i * 131 + 37) % size);
+      ctx.fillStyle = fCols[i % fCols.length];
+      ctx.beginPath(); ctx.arc(fx, fz, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    minimapCanvas = c;
     const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
     return tex;
+  }
+
+  // Reusable scenic builders for rich Ghibli/Zelda forest terrain features
+  function makeLushTree(x, z, kind, scale, grad) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const s = scale || 1.0;
+    g.scale.setScalar(s);
+    g.add(Toon.makeContactShadow(2.0, 0.58));
+
+    const trunkMat = new THREE.MeshToonMaterial({ color: kind === 'sakura' ? 0x6f4e37 : 0x5c3d28, gradientMap: grad });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.9, 7), trunkMat);
+    trunk.position.y = 1.45;
+    g.add(trunk);
+
+    if (kind === 'pine') {
+      const pMat1 = new THREE.MeshToonMaterial({ color: 0x2d6a4f, gradientMap: grad });
+      const pMat2 = new THREE.MeshToonMaterial({ color: 0x40916c, gradientMap: grad });
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.05, 2.9, 8), pMat1); c1.position.y = 3.1;
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.5, 8), pMat2); c2.position.y = 4.6;
+      const c3 = new THREE.Mesh(new THREE.ConeGeometry(1.0, 1.9, 8), pMat1); c3.position.y = 5.85;
+      g.add(c1, c2, c3);
+    } else {
+      const pal = kind === 'maple'
+        ? [0xf97316, 0xfb923c, 0xea580c]
+        : kind === 'sakura'
+          ? [0xffb7c5, 0xffd6e0, 0xff8fab]
+          : [0x52b788, 0x74c69d, 0x40916c];
+      const m1 = new THREE.MeshToonMaterial({ color: pal[0], gradientMap: grad });
+      const m2 = new THREE.MeshToonMaterial({ color: pal[1], gradientMap: grad });
+      const m3 = new THREE.MeshToonMaterial({ color: pal[2], gradientMap: grad });
+      const p1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.65, 1), m1); p1.position.set(0, 3.35, 0);
+      const p2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 1), m2); p2.position.set(1.05, 2.9, 0.55);
+      const p3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), m3); p3.position.set(-1.0, 2.95, -0.45);
+      const p4 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), m2); p4.position.set(0.15, 4.45, -0.15);
+      g.add(p1, p2, p3, p4);
+    }
+    return g;
+  }
+
+  function makeBoulderCluster(x, z, scale, grad, withMoss) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const s = scale || 1.0;
+    g.scale.setScalar(s);
+    g.add(Toon.makeContactShadow(2.2, 0.55));
+    const rockMat = new THREE.MeshToonMaterial({ color: 0x7c858e, gradientMap: grad });
+    const rockDark = new THREE.MeshToonMaterial({ color: 0x5c6670, gradientMap: grad });
+    const mossMat = new THREE.MeshToonMaterial({ color: 0x52b788, gradientMap: grad });
+
+    const r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), rockMat);
+    Toon.addOutline(r1, 1.04, 0x2d2424);
+    r1.scale.set(1.2, 0.85, 1.0);
+    r1.position.set(0, 0.85, 0);
+    r1.rotation.set(0.2, 0.7, 0.1);
+
+    const r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), rockDark);
+    Toon.addOutline(r2, 1.05, 0x2d2424);
+    r2.scale.set(1.1, 0.75, 1.0);
+    r2.position.set(1.15, 0.5, 0.55);
+
+    const r3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), rockMat);
+    r3.position.set(-1.05, 0.42, -0.4);
+    g.add(r1, r2, r3);
+
+    if (withMoss !== false) {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 1), mossMat);
+      m.scale.set(1.3, 0.35, 1.1);
+      m.position.set(0.1, 1.68, 0.05);
+      g.add(m);
+    }
+    return g;
+  }
+
+  function makeHillMound(x, z, rx, ry, rz, grad, withCliff) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const grassMat = new THREE.MeshToonMaterial({ color: 0x67b964, gradientMap: grad });
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), grassMat);
+    mound.scale.set(rx, ry, rz);
+    g.add(mound);
+    if (withCliff) {
+      const rockMat = new THREE.MeshToonMaterial({ color: 0x8a817c, gradientMap: grad });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(Math.min(rx, rz) * 0.32, 0), rockMat);
+        cr.position.set(Math.cos(a) * rx * 0.65, ry * 0.28, Math.sin(a) * rz * 0.65);
+        cr.scale.set(1.1, 0.72, 1.0);
+        g.add(cr);
+      }
+    }
+    return g;
+  }
+
+  function makeArchedBridge(x, z, yaw, grad) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = yaw || 0;
+    const redMat = new THREE.MeshToonMaterial({ color: 0xd62828, gradientMap: grad });
+    const woodMat = new THREE.MeshToonMaterial({ color: 0xb07d52, gradientMap: grad });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
+    // Gently arched wooden deck planks spanning 10.5m across stream!
+    const segs = 9;
+    for (let i = 0; i < segs; i++) {
+      const t = (i / (segs - 1)) - 0.5; // -0.5..+0.5
+      const px = t * 9.8;
+      const py = 0.14 + Math.cos(t * Math.PI) * 0.55;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 4.2), woodMat);
+      plank.position.set(px, py, 0);
+      plank.rotation.z = -Math.sin(t * Math.PI) * 0.16;
+      g.add(plank);
+    }
+    // Iconic vermilion bridge railings & golden giboshi finials on both sides!
+    for (const sz of [-2.05, 2.05]) {
+      for (let i = 0; i < 5; i++) {
+        const t = (i / 4) - 0.5;
+        const px = t * 9.4;
+        const py = 0.14 + Math.cos(t * Math.PI) * 0.55;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.25, 8), redMat);
+        post.position.set(px, py + 0.58, sz);
+        g.add(post);
+        if (i === 0 || i === 2 || i === 4) {
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), goldMat);
+          cap.position.set(px, py + 1.26, sz);
+          g.add(cap);
+        }
+      }
+      const railL = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.12, 0.12), redMat);
+      railL.position.set(-2.35, 1.48, sz);
+      railL.rotation.z = 0.11;
+      const railR = railL.clone();
+      railR.position.x = 2.35;
+      railR.rotation.z = -0.11;
+      g.add(railL, railR);
+    }
+    return g;
+  }
+
+  function makeBambooCluster(x, z, grad) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const bMat1 = new THREE.MeshToonMaterial({ color: 0x4ade80, gradientMap: grad });
+    const bMat2 = new THREE.MeshToonMaterial({ color: 0x22c55e, gradientMap: grad });
+    const leafMat = new THREE.MeshToonMaterial({ color: 0x16a34a, gradientMap: grad });
+    const offsets = [[-0.6, -0.4, 5.2], [0.5, -0.5, 6.0], [0.1, 0.6, 4.8], [-0.7, 0.5, 5.6], [0.75, 0.2, 4.4]];
+    offsets.forEach(([bx, bz, bh], idx) => {
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, bh, 7), idx % 2 === 0 ? bMat1 : bMat2);
+      stalk.position.set(bx, bh / 2, bz);
+      stalk.rotation.z = (idx - 2) * 0.035;
+      g.add(stalk);
+      const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), leafMat);
+      tuft.scale.set(1.2, 0.5, 1.2);
+      tuft.position.set(bx, bh - 0.35, bz);
+      g.add(tuft);
+    });
+    return g;
+  }
+
+  function makeSacredTree(x, z, grad) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.add(Toon.makeContactShadow(5.2, 0.6));
+
+    // Low circular stone curb surrounding sacred tree
+    const curb = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(3.5, 3.7, 0.45, 16), 0xcbc2b0, {}, 1.03);
+    curb.position.y = 0.22;
+    const mossBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.48, 16), new THREE.MeshToonMaterial({ color: 0x52b788, gradientMap: grad }));
+    mossBase.position.y = 0.24;
+    g.add(curb, mossBase);
+
+    // Thick gnarled sacred trunk
+    const trunkMat = new THREE.MeshToonMaterial({ color: 0x5c3a21, gradientMap: grad });
+    const trunk = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.95, 1.48, 4.8, 10), 0x5c3a21, {}, 1.03);
+    trunk.position.y = 2.5;
+    g.add(trunk);
+
+    // Traditional white shimenawa sacred rope + zigzag paper shide talismans!
+    const rope = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.16, 8, 20), Toon.toonMat(0xf5ebe0));
+    rope.rotation.x = Math.PI / 2;
+    rope.position.y = 2.05;
+    g.add(rope);
+    const shideMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.62), shideMat);
+      sh.position.set(Math.sin(a) * 1.32, 1.65, Math.cos(a) * 1.32);
+      sh.rotation.y = a;
+      g.add(sh);
+    }
+
+    // Lush grand pink-and-emerald sacred canopy
+    const cCols = [0xffb7c5, 0xffd6e0, 0xff8fab, 0xffc8dd];
+    const puffs = [
+      [0, 5.8, 0, 3.0], [2.2, 5.1, 1.2, 2.2], [-2.1, 5.2, 1.0, 2.2],
+      [1.4, 5.3, -2.0, 2.1], [-1.6, 5.0, -1.8, 2.0], [0.2, 7.2, 0.1, 1.9]
+    ];
+    puffs.forEach(([px, py, pz, pr], idx) => {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(pr, 1), new THREE.MeshToonMaterial({ color: cCols[idx % cCols.length], gradientMap: grad }));
+      m.position.set(px, py, pz);
+      g.add(m);
+    });
+    return g;
+  }
+
+  function makeShrinePavilion(x, z, grad) {
+    // Traditional Japanese wooden rest pavilion (東屋 / Azumaya)
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.add(Toon.makeContactShadow(3.6, 0.55));
+    const woodMat = new THREE.MeshToonMaterial({ color: 0x7f5539, gradientMap: grad });
+    const floor = Toon.makeOutlinedMesh(new THREE.BoxGeometry(5.2, 0.35, 5.2), 0xd4a373, {}, 1.03);
+    floor.position.y = 0.18;
+    g.add(floor);
+    for (const px of [-2.1, 2.1]) {
+      for (const pz of [-2.1, 2.1]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 8), woodMat);
+        p.position.set(px, 1.85, pz);
+        g.add(p);
+      }
+    }
+    const roof = Toon.makeOutlinedMesh(new THREE.ConeGeometry(4.3, 1.9, 4), 0x334155, {}, 1.03);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 4.25;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    finial.position.y = 5.25;
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.32, 0.9), woodMat);
+    bench.position.set(0, 0.55, -0.9);
+    g.add(roof, finial, bench);
+    return g;
+  }
+
+  function makeChozuyaBasin(x, z, grad) {
+    // Traditional Shinto stone water purification pavilion (手水舎)
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const woodMat = new THREE.MeshToonMaterial({ color: 0x7f5539, gradientMap: grad });
+    const basin = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.2, 0.95, 1.35), 0x94a3b8, {}, 1.04);
+    basin.position.y = 0.48;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.95), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.97;
+    g.add(basin, water);
+    for (const px of [-1.25, 1.25]) {
+      for (const pz of [-0.75, 0.75]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.6, 7), woodMat);
+        p.position.set(px, 1.3, pz);
+        g.add(p);
+      }
+    }
+    const roof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.2, 0.25, 2.2), 0x334155, {}, 1.04);
+    roof.position.y = 2.65;
+    g.add(roof);
+    return g;
+  }
+
+  function makeEmaRack(x, z, grad) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = -0.35;
+    const woodMat = new THREE.MeshToonMaterial({ color: 0x8d6346, gradientMap: grad });
+    for (const px of [-1.35, 1.35]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.3, 7), woodMat);
+      p.position.set(px, 1.15, 0);
+      g.add(p);
+    }
+    const roof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.2, 0.2, 0.72), 0x475569, {}, 1.04);
+    roof.position.y = 2.32;
+    g.add(roof);
+    const cols = [0xfef3c7, 0xffd6e0, 0xbae6fd, 0xd9f99d];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 5; col++) {
+        const ema = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.05), Toon.toonMat(cols[(row * 5 + col) % cols.length]));
+        ema.position.set(-0.96 + col * 0.48, 1.15 + row * 0.48, 0);
+        g.add(ema);
+      }
+    }
+    return g;
+  }
+
+  function makeRuinsSet(x, z, grad) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const stoneMat = new THREE.MeshToonMaterial({ color: 0x8f98a0, gradientMap: grad });
+    const mossMat = new THREE.MeshToonMaterial({ color: 0x52b788, gradientMap: grad });
+    // Broken stone pillars & mossy lintel arch
+    const pillars = [
+      [-4.2, -2.5, 3.6], [4.2, -2.5, 2.9], [-3.8, 3.2, 2.1], [3.6, 3.0, 1.6]
+    ];
+    pillars.forEach(([px, pz, ph]) => {
+      const pil = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.95, ph, 0.95), 0x8f98a0, {}, 1.04);
+      pil.position.set(px, ph / 2, pz);
+      g.add(pil);
+      const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), mossMat);
+      cap.scale.set(1.2, 0.4, 1.2);
+      cap.position.set(px, ph + 0.1, pz);
+      g.add(cap);
+    });
+    // Ancient mossy altar with glowing cyan crystal
+    const altar = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 0.85, 1.8), 0x7c858e, {}, 1.04);
+    altar.position.set(0, 0.42, -2.8);
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.55, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    crystal.scale.set(0.7, 1.5, 0.7);
+    crystal.position.set(0, 1.65, -2.8);
+    g.add(altar, crystal);
+    return g;
+  }
+
+  function makeCampSite(x, z, grad) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const trunkMat = new THREE.MeshToonMaterial({ color: 0x6f4e37, gradientMap: grad });
+    const stoneMat = new THREE.MeshToonMaterial({ color: 0x7c858e, gradientMap: grad });
+
+    // Stone firepit circle
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), stoneMat);
+      st.position.set(Math.cos(a) * 0.92, 0.18, Math.sin(a) * 0.92);
+      g.add(st);
+    }
+    // Crossed firewood logs
+    for (let i = 0; i < 3; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.35, 7), trunkMat);
+      log.rotation.z = Math.PI / 2;
+      log.rotation.y = (i * Math.PI) / 3;
+      log.position.y = 0.22;
+      g.add(log);
+    }
+    // Animated dual-layer flame
+    const fOuter = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.15, 8), new THREE.MeshBasicMaterial({ color: 0xff7b29 }));
+    fOuter.position.y = 0.75;
+    const fInner = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.72, 7), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+    fInner.position.y = 0.62;
+    g.add(fOuter, fInner);
+    flameMeshes.push(fOuter, fInner);
+
+    // Log bench seats beside fire
+    const seat1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.28, 2.2, 8), 0x8d6346, {}, 1.05);
+    seat1.rotation.z = Math.PI / 2;
+    seat1.position.set(0, 0.28, 2.35);
+    g.add(seat1);
+
+    // Cozy A-frame explorer canvas tent behind campfire!
+    const tent = Toon.makeOutlinedMesh(new THREE.ConeGeometry(2.3, 2.4, 4), 0xfef3c7, {}, 1.03);
+    tent.rotation.y = Math.PI / 4;
+    tent.position.set(-2.9, 1.2, -2.4);
+    const tentDoor = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.65, 3), new THREE.MeshToonMaterial({ color: 0x3b2f2f, gradientMap: grad }));
+    tentDoor.position.set(-1.95, 0.82, -1.45);
+    tentDoor.rotation.y = Math.PI * 0.25;
+    g.add(tent, tentDoor);
+    return g;
   }
 
   function makeMobVisual(mobDef) {
     const group = new THREE.Group();
     const grad = Toon.getToonGradient();
 
-    // Instant fallback silhouette while GLB resolves
     const fb = new THREE.Mesh(
       new THREE.SphereGeometry(0.45, 10, 8),
       new THREE.MeshToonMaterial({ color: mobDef.color || 0x475569, gradientMap: grad })
@@ -54,7 +544,6 @@
     fb.position.y = 0.55;
     group.add(fb);
 
-    // Shadow disc
     const sh = new THREE.Mesh(
       new THREE.CircleGeometry(mobDef.radius || 0.72, 14),
       new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.34, depthWrite: false })
@@ -63,7 +552,6 @@
     sh.position.y = 0.03;
     group.add(sh);
 
-    // Telegraph ring (red warning circle on floor during charge attacks)
     const teleMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
     const tele = new THREE.Mesh(new THREE.RingGeometry(0.45, 1.5, 24), teleMat);
     tele.rotation.x = -Math.PI / 2;
@@ -91,37 +579,38 @@
 
     // Soft golden highlight ring on ground
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.48, 0.68, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffd53d, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      new THREE.RingGeometry(0.5, 0.74, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffd53d, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
     holder.add(ring);
 
+    const itemBody = new THREE.Group();
+    holder.add(itemBody);
+
     if (itemId === 'yakusou' && Assets) {
-      Assets.mount('dng_herb', holder, { y: 0.02, scale: 1.25 });
+      Assets.mount('dng_herb', itemBody, { y: 0.02, scale: 1.3 });
     } else if (itemId === 'kinoko' && Assets) {
-      Assets.mount('dng_mushroom', holder, { y: 0.02, scale: 1.35 });
+      Assets.mount('dng_mushroom', itemBody, { y: 0.02, scale: 1.4 });
     } else if (itemId === 'take') {
-      // Sculpted bamboo cluster
       const bMat = new THREE.MeshToonMaterial({ color: 0x4ade80, gradientMap: grad });
       [[-0.18, 0], [0.16, 0.12], [0.02, -0.18]].forEach(([bx, bz], idx) => {
         const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.7 + idx * 0.35, 8), bMat);
         stalk.position.set(bx, 0.85 + idx * 0.17, bz);
-        holder.add(stalk);
+        itemBody.add(stalk);
       });
     } else {
-      // Glowing sakura petal pile
       const pMat = new THREE.MeshToonMaterial({ color: 0xff8fab, gradientMap: grad, emissive: 0xff5c8a, emissiveIntensity: 0.25 });
       for (let i = 0; i < 6; i++) {
         const a = (Math.PI * 2 * i) / 6;
-        const p = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), pMat);
-        p.scale.set(1.2, 0.4, 1.0);
-        p.position.set(Math.cos(a) * 0.24, 0.15 + (i % 2) * 0.12, Math.sin(a) * 0.24);
-        holder.add(p);
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), pMat);
+        p.scale.set(1.25, 0.42, 1.0);
+        p.position.set(Math.cos(a) * 0.26, 0.18 + (i % 2) * 0.12, Math.sin(a) * 0.26);
+        itemBody.add(p);
       }
     }
-    return holder;
+    return { holder, ring, itemBody };
   }
 
   function makeLabel(cls, html) {
@@ -143,6 +632,8 @@
     lootOrbs = [];
     portals = [];
     colliders = [];
+    flameMeshes = [];
+    ambientPoints = null;
   }
 
   function enter(group, fxLayer) {
@@ -156,78 +647,225 @@
     labelLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden;';
     fxLayer.appendChild(labelLayer);
 
-    // 1. Meadow Ground
+    // 1. Vast Outer Forest Horizon Skirt + Distant Rolling Wooded Hills (ZERO void edges!)
+    const outerSkirt = new THREE.Mesh(
+      new THREE.PlaneGeometry(520, 520),
+      new THREE.MeshToonMaterial({ color: 0x5ca85a, gradientMap: grad })
+    );
+    outerSkirt.rotation.x = -Math.PI / 2;
+    outerSkirt.position.y = -0.18;
+    group.add(outerSkirt);
+
+    // Distant scenic rolling green/blue-tinted forest hills ringing the horizon
+    const hillCols = [0x4c9a57, 0x3d8b52, 0x5aa662, 0x62af6a];
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const dist = 94 + (i % 3) * 22;
+      const hx = Math.cos(a) * dist;
+      const hz = Math.sin(a) * dist;
+      const hill = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshToonMaterial({ color: hillCols[i % hillCols.length], gradientMap: grad })
+      );
+      hill.scale.set(28 + (i % 4) * 10, 12 + (i % 5) * 4.5, 24 + (i % 3) * 9);
+      hill.position.set(hx, -0.3, hz);
+      group.add(hill);
+    }
+
+    // 2. Crisp 152m x 152m Forest Ground
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(70, 70),
+      new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2),
       new THREE.MeshToonMaterial({ map: makeForestGroundTexture(), gradientMap: grad })
     );
     ground.rotation.x = -Math.PI / 2;
     group.add(ground);
 
-    // 2. Scenic Meiji Shrine Pond (East clearing)
-    const pond = new THREE.Mesh(
-      new THREE.CircleGeometry(6.2, 24),
-      new THREE.MeshToonMaterial({ color: 0x38bdf8, gradientMap: grad, emissive: 0x0284c7, emissiveIntensity: 0.2 })
-    );
-    pond.rotation.x = -Math.PI / 2;
-    pond.position.set(15.5, 0.04, 4.0);
-    group.add(pond);
-    colliders.push({ x: 15.5, z: 4.0, r: 5.5 });
+    // 3. Scenic East Koi Pond Lily Pads, Pink Lotus Blooms & Two Walkable Vermilion Drum Bridges!
+    const lilyMat = new THREE.MeshToonMaterial({ color: 0x22c55e, gradientMap: grad });
+    const lotusMat = new THREE.MeshToonMaterial({ color: 0xff8fab, gradientMap: grad });
+    const reedMat = new THREE.MeshToonMaterial({ color: 0x4d7c0f, gradientMap: grad });
+    const lilies = [[30, 5], [33, 8], [28, 9], [35, 11], [29, -1], [32, 3], [26, 15], [36, 14]];
+    lilies.forEach(([lx, lz], idx) => {
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.62 + (idx % 3) * 0.14, 12, 0, Math.PI * 1.85), lilyMat);
+      pad.rotation.x = -Math.PI / 2;
+      pad.rotation.z = idx * 1.2;
+      pad.position.set(lx, 0.05, lz);
+      group.add(pad);
+      if (idx % 2 === 0) {
+        const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), lotusMat);
+        fl.scale.set(1.2, 0.65, 1.2);
+        fl.position.set(lx, 0.16, lz);
+        group.add(fl);
+      }
+    });
+    // Pond shoreline rocks & reeds + deep-water colliders
+    const pondRocks = [[22.5, 6, 1.1], [39.5, 6, 1.3], [36, 18.5, 1.0], [24, -4, 0.95], [40.5, 14, 1.15]];
+    pondRocks.forEach(([rx, rz, rs]) => {
+      group.add(makeBoulderCluster(rx, rz, rs, grad, true));
+      colliders.push({ x: rx, z: rz, r: 1.5 * rs });
+    });
+    // Pond water colliders (leaves bridges & banks completely walkable!)
+    colliders.push({ x: 31, z: 6, r: 7.5 }, { x: 36, z: 12, r: 5.0 }, { x: 28, z: -1, r: 4.5 });
+    // Shoreline cattail reeds
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const rx = 31 + Math.cos(a) * 9.5;
+      const rz = 6 + Math.sin(a) * 9.2;
+      const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.25, 5), reedMat);
+      reed.position.set(rx, 0.62, rz);
+      reed.rotation.z = Math.sin(i) * 0.12;
+      group.add(reed);
+    }
+    // Two Arched Vermilion Japanese Wooden Bridges spanning the Eastern Stream!
+    group.add(makeArchedBridge(streamCenterX(24), 24, 0.04, grad));
+    group.add(makeArchedBridge(streamCenterX(-14), -14, -0.08, grad));
 
-    // 3. Vermilion Torii Gates lining the North-South Shrine Path!
+    // 4. Grand Central Sacred Tree Plaza (ご神木広場 at 0, +8) + Chozuya & Ema Rack!
+    group.add(makeSacredTree(0, 8, grad));
+    colliders.push({ x: 0, z: 8, r: 3.6 });
+    group.add(makeChozuyaBasin(-10.5, 11.5, grad));
+    colliders.push({ x: -10.5, z: 11.5, r: 1.8 });
+    group.add(makeEmaRack(10.5, 11.5, grad));
+    colliders.push({ x: 10.5, z: 11.5, r: 1.6 });
+
+    // 5. Vermilion Torii Gates & Stone Lanterns framing the Grand North-South Shrine Approach!
     if (Assets) {
-      [-18, -6, 12].forEach((tz) => {
-        Assets.mount('dng_torii', group, { x: 0, y: 0, z: tz, scale: 1.25 });
+      [42, 26, -10, -26, -42].forEach((tz) => {
+        Assets.mount('dng_torii', group, { x: 0, y: 0, z: tz, scale: 1.32 });
       });
-      // Stone lanterns beside the path
-      [[-4.2, -15], [4.2, -15], [-4.2, 8], [4.2, 8], [-4.2, 21], [4.2, 21]].forEach(([lx, lz]) => {
-        Assets.mount('prop_stone_lantern', group, { x: lx, y: 0, z: lz, scale: 1.05 });
+      const lanternZ = [48, 34, 18, -4, -18, -34, -46];
+      lanternZ.forEach((lz) => {
+        Assets.mount('prop_stone_lantern', group, { x: -5.4, y: 0, z: lz, scale: 1.08 });
+        Assets.mount('prop_stone_lantern', group, { x: 5.4, y: 0, z: lz, scale: 1.08 });
       });
     }
 
-    // 4. Perimeter Sakura & Pine Forest Trees (forming natural bounds)
-    const trunkMat = new THREE.MeshToonMaterial({ color: 0x6f4e37, gradientMap: grad });
-    const sakuraMat = new THREE.MeshToonMaterial({ color: 0xffb3c6, gradientMap: grad });
-    const pineMat = new THREE.MeshToonMaterial({ color: 0x2d6a4f, gradientMap: grad });
-    for (let i = 0; i < 36; i++) {
-      const a = (Math.PI * 2 * i) / 36;
-      const dist = 28.5 + (i % 3) * 2.1;
-      const tx = Math.cos(a) * dist;
-      const tz = Math.sin(a) * dist;
-      if (Math.abs(tx) < 4.5 && (tz > 23 || tz < -23)) continue; // keep North/South gates open
-      const tree = new THREE.Group();
-      tree.position.set(tx, 0, tz);
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.8, 7), trunkMat);
-      tr.position.y = 1.4;
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(2.1 + (i % 3) * 0.35, 9, 7), i % 2 === 0 ? sakuraMat : pineMat);
-      leaf.position.y = 3.5;
-      tree.add(tr, leaf);
-      group.add(tree);
-    }
-
-    // Scenic inner grove trees
-    [[-14, -10], [-18, 8], [14, -14], [-12, 16], [18, 16]].forEach(([tx, tz], idx) => {
-      const tree = new THREE.Group();
-      tree.position.set(tx, 0, tz);
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 2.5, 7), trunkMat);
-      tr.position.y = 1.25;
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(2.0, 10, 8), idx % 2 === 0 ? sakuraMat : pineMat);
-      leaf.position.y = 3.3;
-      tree.add(tr, leaf);
-      group.add(tree);
-      colliders.push({ x: tx, z: tz, r: 1.2 });
+    // 6. Raised Sculpted Hillocks, Cliff Boulders, Ruins, Bamboo Grove & Sakura Rest Pavilion!
+    // Sculpted mossy hillocks (real 3D elevation & terrain silhouette!)
+    const hillocks = [
+      [-46, 28, 10, 3.6, 9, true],
+      [-48, -10, 11, 4.2, 10, true],
+      [48, 34, 10, 3.4, 9, true],
+      [49, -12, 10, 3.8, 10, true],
+      [-20, -48, 10, 3.5, 8, true],
+      [22, -48, 10, 3.5, 8, true],
+      [45, -42, 11, 2.8, 10, true] // Scenic NE backdrop knoll behind Rest Pavilion
+    ];
+    hillocks.forEach(([hx, hz, rx, ry, rz, cliff]) => {
+      group.add(makeHillMound(hx, hz, rx, ry, rz, grad, cliff));
+      if (cliff) colliders.push({ x: hx, z: hz, r: Math.min(rx, rz) * 0.72 });
     });
 
-    // 5. Glowing Portal Pads: South Return to Shibuya, North Dungeon Entrance, Camp Herbalist!
-    const makePad = (x, z, col) => {
+    // Northeast Wooden Rest Pavilion (東屋) cleanly grounded beside the scenic trail!
+    group.add(makeShrinePavilion(35, -30, grad));
+    colliders.push({ x: 35, z: -30, r: 2.6 });
+
+    // Northwest Ancient Mossy Shrine Ruins!
+    group.add(makeRuinsSet(-34, -30, grad));
+    colliders.push({ x: -34, z: -32.8, r: 2.2 });
+
+    // West Bamboo Grove Clusters
+    const bambooSpots = [
+      [-28, 14], [-36, 12], [-42, 6], [-26, 2], [-38, -2], [-30, -10], [-42, -16], [-24, -14], [-18, 2]
+    ];
+    bambooSpots.forEach(([bx, bz]) => {
+      group.add(makeBambooCluster(bx, bz, grad));
+      colliders.push({ x: bx, z: bz, r: 1.25 });
+    });
+
+    // Sculpted Mossy Boulder Formations & Tactical Cover Rocks across field!
+    const boulders = [
+      [-14, 22, 1.15], [14, 34, 1.2], [-18, -6, 1.25], [16, -24, 1.3],
+      [-16, -34, 1.15], [12, -38, 1.25], [-42, 20, 1.4], [44, 18, 1.35],
+      [-10, -52, 1.5], [10, -52, 1.5], [-28, -42, 1.3], [28, -40, 1.25]
+    ];
+    boulders.forEach(([bx, bz, bs]) => {
+      group.add(makeBoulderCluster(bx, bz, bs, grad, true));
+      colliders.push({ x: bx, z: bz, r: 1.55 * bs });
+    });
+
+    // Fallen mossy tree logs (scenic woodland details!)
+    const logMat = new THREE.MeshToonMaterial({ color: 0x6f4e37, gradientMap: grad });
+    [[-16, 18, 0.5], [18, -3, -0.4], [-26, -22, 0.8]].forEach(([lx, lz, yaw]) => {
+      const log = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.38, 3.6, 8), 0x6f4e37, {}, 1.05);
+      log.rotation.z = Math.PI / 2;
+      log.rotation.y = yaw;
+      log.position.set(lx, 0.34, lz);
+      group.add(log);
+      colliders.push({ x: lx, z: lz, r: 1.2 });
+    });
+
+    // 7. Dense Multi-Tiered Perimeter Forest + Scenic Inner Grove Trees (Sakura, Pine, Maple!)
+    const treeKinds = ['sakura', 'pine', 'green', 'sakura', 'maple', 'pine'];
+    for (let i = 0; i < 64; i++) {
+      const a = (Math.PI * 2 * i) / 64;
+      const dist = 61 + (i % 3) * 3.8;
+      const tx = Math.cos(a) * dist;
+      const tz = Math.sin(a) * dist;
+      if (Math.abs(tx) < 7.5 && (tz > 50 || tz < -50)) continue;
+      group.add(makeLushTree(tx, tz, treeKinds[i % treeKinds.length], 1.1 + (i % 4) * 0.16, grad));
+    }
+
+    const innerTrees = [
+      [-17, 46, 'sakura', 1.15], [14, 42, 'sakura', 1.1],
+      [-34, 38, 'pine', 1.2], [-14, 28, 'maple', 1.05],
+      [15, 16, 'sakura', 1.1], [44, 24, 'pine', 1.2],
+      [44, -2, 'maple', 1.1], [46, -26, 'sakura', 1.25],
+      [30, -38, 'sakura', 1.15], [24, -26, 'green', 1.05],
+      [-22, -22, 'pine', 1.15], [-44, -28, 'maple', 1.15],
+      [-14, -44, 'sakura', 1.1], [14, -44, 'sakura', 1.1],
+      [-38, 26, 'green', 1.1], [14, -12, 'maple', 1.0]
+    ];
+    innerTrees.forEach(([tx, tz, kind, sc]) => {
+      group.add(makeLushTree(tx, tz, kind, sc, grad));
+      colliders.push({ x: tx, z: tz, r: 1.15 * sc });
+    });
+
+    // Lush meadow wildflower tufts & shrubs
+    const shrubMat = new THREE.MeshToonMaterial({ color: 0x52b788, gradientMap: grad });
+    const flCols = [0xff8fab, 0xfde047, 0xffffff, 0xc4b5fd];
+    for (let i = 0; i < 42; i++) {
+      const ang = i * 2.39996;
+      const rad = 11 + Math.sqrt(i / 42) * 44;
+      const fx = Math.cos(ang) * rad;
+      const fz = Math.sin(ang) * rad;
+      if (Math.abs(fx) < 6.5) continue;
+      if (Math.hypot(fx - 31, fz - 6) < 11) continue;
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + (i % 3) * 0.12, 0), shrubMat);
+      bush.scale.set(1.3, 0.55, 1.2);
+      bush.position.set(fx, 0.22, fz);
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 5), Toon.toonMat(flCols[i % flCols.length]));
+      fl.position.set(fx + 0.22, 0.42, fz - 0.12);
+      group.add(bush, fl);
+    }
+
+    // 8. Drifting Sakura Petals & Golden Forest Fireflies!
+    const pCount = 180;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 124;
+      pPos[i * 3 + 1] = 0.8 + Math.random() * 14;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 124;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    ambientPoints = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ color: 0xffd6e0, size: 0.36, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    group.add(ambientPoints);
+
+    // 9. Glowing Portal Pads: South Return to Shibuya, North 20F Dungeon Sanctuary, SW Campfire Rest!
+    const makePad = (x, z, col, rad) => {
+      const r = rad || 2.3;
       const pad = new THREE.Mesh(
-        new THREE.CircleGeometry(2.1, 24),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+        new THREE.CircleGeometry(r, 24),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
       );
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(x, 0.06, z);
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(1.9, 2.25, 28),
+        new THREE.RingGeometry(r - 0.22, r + 0.18, 28),
         new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
       );
       ring.rotation.x = -Math.PI / 2;
@@ -235,73 +873,107 @@
       group.add(pad, ring);
     };
 
-    // North Dungeon Gate (z = -24)
-    makePad(0, -24, 0x00f0ff);
-    if (Assets) Assets.mount('dng_ladder', group, { x: 0, y: 0, z: -24.5, scale: 1.3 });
+    // North Dungeon Entrance Sanctuary (0, -50)
+    makePad(0, -50, 0x00f0ff, 2.8);
+    if (Assets) Assets.mount('dng_ladder', group, { x: 0, y: 0, z: -50.6, scale: 1.45 });
     portals.push({
-      id: 'enter_dungeon', x: 0, z: -24, r: 3.1,
+      id: 'enter_dungeon', x: 0, z: -50, r: 3.6,
       jpLabel: '迷宮', subLabel: '지하 미궁 20층',
       labelEl: makeLabel('world-marker shop-door-badge', `<span class="nb-ico">${ico('sword')}</span><span class="nb-name">言霊ダンジョン (20층 미궁)</span><span class="nb-title">입장 / 엘리베이터</span>`)
     });
 
-    // South Return Gate to Shibuya Town (z = +25)
-    makePad(0, 25, 0xffd166);
+    // South Return Gate to Shibuya Town (0, +53)
+    makePad(0, 53, 0xffd166, 2.6);
     portals.push({
-      id: 'return_shibuya', x: 0, z: 25, r: 3.1,
+      id: 'return_shibuya', x: 0, z: 53, r: 3.5,
       jpLabel: '渋谷', subLabel: '시부야 마을 복귀',
       labelEl: makeLabel('world-marker shop-door-badge', `<span class="nb-ico">${ico('city')}</span><span class="nb-name">渋谷タウン (시작의 마을)</span><span class="nb-title">돌아가기</span>`)
     });
 
-    // Yoyogi Campfire Rest & Potion Herbalist (x = -7.5, z = 14)
-    makePad(-7.5, 14, 0x47ff9c);
-    const campLog = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.4, 10), trunkMat);
-    campLog.position.set(-7.5, 0.2, 14);
-    const campFlame = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xff9f43 }));
-    campFlame.position.set(-7.5, 0.72, 14);
-    group.add(campLog, campFlame);
+    // SW Traveler's Campfire Rest Sanctuary (-22, +32)
+    makePad(-22, 32, 0x47ff9c, 2.4);
+    group.add(makeCampSite(-22, 32, grad));
     portals.push({
-      id: 'outskirts_camp', x: -7.5, z: 14, r: 2.8,
+      id: 'outskirts_camp', x: -22, z: 32, r: 3.3,
       jpLabel: '休憩', subLabel: '모닥불 휴식 & 회복',
       labelEl: makeLabel('world-marker shop-door-badge', `<span class="nb-ico">${ico('flame')}</span><span class="nb-name">요요기 모닥불 쉼터</span><span class="nb-title">HP/SP 회복</span>`)
     });
 
-    // 6. 10 Gathering Nodes across the woods (yakusou, kinoko, sakura_ha, take)
+    // 10. 18 Biome-Placed Gathering Nodes (auto-magnetize when player walks near!)
     const nodeSpecs = [
-      { itemId: 'yakusou', x: -10, z: 10 },
-      { itemId: 'yakusou', x: 9, z: 13 },
-      { itemId: 'yakusou', x: -15, z: -2 },
-      { itemId: 'kinoko', x: -12, z: -12 },
-      { itemId: 'kinoko', x: 11, z: -9 },
-      { itemId: 'kinoko', x: -19, z: 12 },
-      { itemId: 'sakura_ha', x: -8, z: -17 },
-      { itemId: 'sakura_ha', x: 10, z: -18 },
-      { itemId: 'take', x: 17, z: -5 },
-      { itemId: 'take', x: 19, z: 12 }
+      // Meadows & Stream Herbs (yakusou)
+      { itemId: 'yakusou', x: -12, z: 35 },
+      { itemId: 'yakusou', x: 12, z: 30 },
+      { itemId: 'yakusou', x: 18, z: 14 },
+      { itemId: 'yakusou', x: 40, z: 18 },
+      { itemId: 'yakusou', x: -14, z: 4 },
+      // Fallen Logs & NW Mossy Ruins Mushrooms (kinoko)
+      { itemId: 'kinoko', x: -18, z: 19 },
+      { itemId: 'kinoko', x: -28, z: -26 },
+      { itemId: 'kinoko', x: -38, z: -36 },
+      { itemId: 'kinoko', x: -18, z: -38 },
+      { itemId: 'kinoko', x: 16, z: -5 },
+      // Sacred Tree & NE Sakura Pavilion Blossoms (sakura_ha)
+      { itemId: 'sakura_ha', x: 9, z: 3 },
+      { itemId: 'sakura_ha', x: -9, z: 15 },
+      { itemId: 'sakura_ha', x: 32, z: -26 },
+      { itemId: 'sakura_ha', x: 42, z: -36 },
+      // West Bamboo Grove Shoots (take)
+      { itemId: 'take', x: -26, z: 12 },
+      { itemId: 'take', x: -34, z: 4 },
+      { itemId: 'take', x: -36, z: -8 },
+      { itemId: 'take', x: -24, z: -12 }
     ];
     nodes = nodeSpecs.map((spec, idx) => {
       const it = RpgData.ITEMS[spec.itemId];
-      const mesh = buildGatheringNodeVisual(spec.itemId);
-      mesh.position.set(spec.x, 0, spec.z);
-      group.add(mesh);
+      const vis = buildGatheringNodeVisual(spec.itemId);
+      vis.holder.position.set(spec.x, 0, spec.z);
+      group.add(vis.holder);
       const labelEl = makeLabel(
         'world-marker npc-bubble',
         `<span class="nb-name">${it.nameJa}</span><span class="nb-title">${it.reading} · ${it.nameKo}</span>`
       );
-      return { id: 'node_' + idx, ...spec, item: it, mesh, labelEl, respawnTimer: 0 };
+      return {
+        id: 'node_' + idx,
+        ...spec,
+        homeX: spec.x,
+        homeZ: spec.z,
+        curX: spec.x,
+        curY: 0,
+        curZ: spec.z,
+        pulling: false,
+        pullSpeed: 0,
+        item: it,
+        mesh: vis.holder,
+        ring: vis.ring,
+        itemBody: vis.itemBody,
+        labelEl,
+        respawnTimer: 0
+      };
     });
 
-    // 7. 6 Beginner Field Monsters patrolling clearings (Slime x2, Bat x2, Tanuki x2)
+    // 11. 11 Zone-Distributed Field Monsters (comfortable spacing & leash!)
     const mobSpecs = [
-      { mobId: 'slime', x: -11, z: 2 },
-      { mobId: 'slime', x: 8, z: 2 },
-      { mobId: 'bat', x: -14, z: -15 },
-      { mobId: 'bat', x: 13, z: -13 },
-      { mobId: 'tanuki', x: -17, z: 5 },
-      { mobId: 'tanuki', x: 12, z: -2 }
+      // South-Central Meadows
+      { mobId: 'slime', x: -12, z: 24 },
+      { mobId: 'slime', x: 14, z: 22 },
+      { mobId: 'slime', x: 40, z: 6 },
+      // West Bamboo Grove
+      { mobId: 'tanuki', x: -31, z: 8 },
+      { mobId: 'tanuki', x: -32, z: -10 },
+      // East Stream & Bridge Glade
+      { mobId: 'tanuki', x: 41, z: -16 },
+      { mobId: 'bat', x: 16, z: -16 },
+      // NW Ruins & NE Sakura Knoll
+      { mobId: 'bat', x: -34, z: -24 },
+      { mobId: 'bat', x: 28, z: -30 },
+      // Deep North Approach Guardians
+      { mobId: 'mushroom', x: -14, z: -36 },
+      { mobId: 'mushroom', x: 14, z: -36 }
     ];
     mobs = mobSpecs.map((ms, idx) => spawnFieldMob(group, ms.mobId, ms.x, ms.z, idx));
 
-    return { spawnPos: { x: 0, z: 21 } };
+    return { spawnPos: { x: 0, z: 48 } };
   }
 
   function spawnFieldMob(group, mobId, hx, hz, idx) {
@@ -338,8 +1010,18 @@
   }
 
   function resolveCollision(nx, nz) {
-    let x = Math.max(-26.5, Math.min(26.5, nx));
-    let z = Math.max(-26.5, Math.min(26.5, nz));
+    let x = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, nx));
+    let z = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, nz));
+
+    // Stream banks keep players on dry land except across the two arched wooden bridges!
+    if (!isOnBridge(x, z)) {
+      const sx = streamCenterX(z);
+      const dxS = x - sx;
+      if (Math.abs(dxS) < 3.4) {
+        x = sx + (dxS >= 0 ? 3.4 : -3.4);
+      }
+    }
+
     for (const c of colliders) {
       const dx = x - c.x;
       const dz = z - c.z;
@@ -352,12 +1034,63 @@
     return { x, z };
   }
 
+  function makeOrbVisual(isItem) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(isItem ? 0.30 : 0.22, 0),
+      new THREE.MeshBasicMaterial({ color: isItem ? 0x47ff9c : 0xffd53d })
+    );
+    g.add(core);
+    const halo = new THREE.Mesh(
+      new THREE.RingGeometry(isItem ? 0.34 : 0.24, isItem ? 0.48 : 0.34, 16),
+      new THREE.MeshBasicMaterial({
+        color: isItem ? 0x7df9ff : 0xfff3b0,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide
+      })
+    );
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = -0.22;
+    g.add(halo);
+    return { group: g, core, halo };
+  }
+
   function spawnLootOrb(group, x, z, yen, itemId) {
-    const mat = new THREE.MeshBasicMaterial({ color: itemId ? 0x47ff9c : 0xffd53d });
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mat);
-    mesh.position.set(x, 0.35, z);
-    group.add(mesh);
-    lootOrbs.push({ mesh, x, z, yen: yen || 0, itemId: itemId || null, life: 22 });
+    // Split ¥ coins and item gem into separate bouncy magnetic orbs for super satisfying vacuum pickup!
+    const orbsToMake = [];
+    if (yen > 0) {
+      const coinCount = yen >= 500 ? 2 : 1;
+      const perCoin = Math.round(yen / coinCount);
+      for (let c = 0; c < coinCount; c++) orbsToMake.push({ yen: perCoin, itemId: null });
+    }
+    if (itemId) {
+      orbsToMake.push({ yen: 0, itemId });
+    }
+    orbsToMake.forEach((spec, idx) => {
+      const vis = makeOrbVisual(!!spec.itemId);
+      const ang = Math.random() * Math.PI * 2 + idx * 2.1;
+      const popSpd = 2.4 + Math.random() * 1.8;
+      vis.group.position.set(x, 0.55, z);
+      group.add(vis.group);
+      lootOrbs.push({
+        mesh: vis.group,
+        core: vis.core,
+        halo: vis.halo,
+        x,
+        y: 0.55,
+        z,
+        vx: Math.cos(ang) * popSpd,
+        vy: 4.8 + Math.random() * 1.6,
+        vz: Math.sin(ang) * popSpd,
+        age: 0,
+        pulling: false,
+        pullSpeed: 0,
+        yen: spec.yen || 0,
+        itemId: spec.itemId || null,
+        life: 28
+      });
+    });
   }
 
   function playerAttack(group, origin, forward, range, baseDmg, elemId, critChance, callbacks) {
@@ -383,7 +1116,6 @@
       m.hitFlash = 0.18;
       if (isWeak) m.stunTimer = Math.max(m.stunTimer, 0.9);
 
-      // Knockback
       const kb = isWeak ? 1.2 : 0.65;
       const safe = resolveCollision(m.x + (dx / Math.max(0.1, dist)) * kb, m.z + (dz / Math.max(0.1, dist)) * kb);
       m.x = safe.x;
@@ -395,7 +1127,7 @@
 
       if (m.hp <= 0) {
         m.alive = false;
-        m.respawnTimer = 18;
+        m.respawnTimer = 22;
         m.vis.group.visible = false;
         m.labelEl.style.display = 'none';
         const yenDrop = Math.round(m.def.yen * stats.yenMult);
@@ -412,30 +1144,126 @@
 
   function gatherNode(node, callbacks) {
     if (!node || node.respawnTimer > 0) return false;
-    node.respawnTimer = 25;
+    node.respawnTimer = 28;
+    node.pulling = false;
+    node.pullSpeed = 0;
+    node.curX = node.homeX;
+    node.curY = 0;
+    node.curZ = node.homeZ;
+    node.mesh.position.set(node.homeX, 0, node.homeZ);
+    node.mesh.scale.setScalar(1);
     node.mesh.visible = false;
+    if (node.ring) node.ring.visible = true;
     node.labelEl.style.display = 'none';
     if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, 1);
     if (window.KotobaSound) {
       window.KotobaSound.reward();
       window.KotobaSound.speakJP(node.item.reading || node.item.nameJa);
     }
-    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.x, node.z);
+    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ);
     return true;
+  }
+
+  function drawMinimap(ctx, w, h, player, camYaw) {
+    if (!active) return;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2);
+    ctx.clip();
+
+    if (minimapCanvas) {
+      ctx.drawImage(minimapCanvas, 0, 0, w, h);
+    } else {
+      ctx.fillStyle = '#79c572';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    const span = WORLD_HALF * 2;
+    const toM = (v) => ((v + WORLD_HALF) / span) * w;
+
+    // Portals (Dungeon cyan, Camp green, Shibuya gold)
+    for (const p of portals) {
+      ctx.fillStyle = p.id === 'enter_dungeon' ? '#00f0ff' : p.id === 'outskirts_camp' ? '#47ff9c' : '#ffd166';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(toM(p.x), toM(p.z), 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Active gathering nodes (tiny gold dots)
+    ctx.fillStyle = '#fde047';
+    for (const n of nodes) {
+      if (n.respawnTimer > 0) continue;
+      ctx.beginPath();
+      ctx.arc(toM(n.curX), toM(n.curZ), 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Alive monsters (tiny coral dots)
+    ctx.fillStyle = '#fb7185';
+    for (const m of mobs) {
+      if (!m.alive) continue;
+      ctx.beginPath();
+      ctx.arc(toM(m.x), toM(m.z), 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Player arrow
+    const px = toM(player.x);
+    const pz = toM(player.z);
+    ctx.save();
+    ctx.translate(px, pz);
+    ctx.rotate(-camYaw);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4.5, 5);
+    ctx.lineTo(0, 2.5);
+    ctx.lineTo(-4.5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
   }
 
   function update(dt, time, player, petPos, projectToScreen, callbacks) {
     if (!active) return { nearest: null };
-    const group = portals.length ? null : null;
 
-    // 1. Update Gathering Nodes & Respawn
+    // Animate campfire flames & drifting sakura petals
+    for (let i = 0; i < flameMeshes.length; i++) {
+      const f = flameMeshes[i];
+      const sc = 0.88 + Math.sin(time * 13 + i * 2.4) * 0.16;
+      f.scale.set(sc, 0.9 + Math.cos(time * 16 + i) * 0.18, sc);
+    }
+    if (ambientPoints) {
+      const arr = ambientPoints.geometry.attributes.position.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i] += (Math.sin(time * 0.9 + i) * 0.4 + 0.45) * dt;
+        arr[i + 1] -= 0.48 * dt;
+        arr[i + 2] += Math.cos(time * 0.7 + i) * 0.35 * dt;
+        if (arr[i + 1] < 0.4) {
+          arr[i + 1] = 12 + Math.random() * 4;
+          arr[i] = player.x + (Math.random() - 0.5) * 90;
+          arr[i + 2] = player.z + (Math.random() - 0.5) * 90;
+        }
+      }
+      ambientPoints.geometry.attributes.position.needsUpdate = true;
+    }
+
     let nearest = null;
-    let bestD = 3.2;
+    let bestD = 3.6;
 
+    // 1. Portals
     for (const p of portals) {
       const d = Math.hypot(player.x - p.x, player.z - p.z);
-      const sp = projectToScreen(new THREE.Vector3(p.x, 2.0, p.z));
-      if (sp.visible && d < 32) {
+      const sp = projectToScreen(new THREE.Vector3(p.x, 2.2, p.z));
+      if (sp.visible && d < 38) {
         p.labelEl.style.display = 'flex';
         p.labelEl.style.left = sp.x + 'px';
         p.labelEl.style.top = sp.y + 'px';
@@ -448,32 +1276,78 @@
       }
     }
 
+    // 2. Gathering Nodes — Auto-Magnetize smoothly into Player when nearby!
+    const GATHER_MAGNET_RADIUS = 5.4;
     for (const n of nodes) {
       if (n.respawnTimer > 0) {
         n.respawnTimer -= dt;
         if (n.respawnTimer <= 0) {
           n.respawnTimer = 0;
+          n.curX = n.homeX;
+          n.curY = 0;
+          n.curZ = n.homeZ;
+          n.pulling = false;
+          n.pullSpeed = 0;
+          n.mesh.position.set(n.homeX, 0, n.homeZ);
+          n.mesh.scale.setScalar(1);
+          if (n.ring) n.ring.visible = true;
           n.mesh.visible = true;
         }
         continue;
       }
-      n.mesh.rotation.y = Math.sin(time * 1.4 + n.x) * 0.15;
-      const d = Math.hypot(player.x - n.x, player.z - n.z);
-      const sp = projectToScreen(new THREE.Vector3(n.x, 1.35, n.z));
-      if (sp.visible && d < 18) {
+
+      const dp = Math.hypot(player.x - n.curX, player.z - n.curZ);
+      const dDog = petPos ? Math.hypot(petPos.x - n.curX, petPos.z - n.curZ) : 99;
+      const minD = Math.min(dp, dDog);
+
+      if (!n.pulling && minD < GATHER_MAGNET_RADIUS) {
+        n.pulling = true;
+        n.pullSpeed = 7.5;
+        if (n.ring) n.ring.visible = false;
+      }
+
+      if (n.pulling) {
+        // Magnetic homing acceleration directly into player!
+        const tx = player.x;
+        const tz = player.z;
+        const dx = tx - n.curX;
+        const dz = tz - n.curZ;
+        const dist = Math.hypot(dx, dz);
+        n.pullSpeed = Math.min(28, n.pullSpeed + dt * 36);
+        const step = Math.min(dist, n.pullSpeed * dt);
+        if (dist > 0.001) {
+          n.curX += (dx / dist) * step;
+          n.curZ += (dz / dist) * step;
+        }
+        n.curY = Math.min(1.1, n.curY + dt * 3.8);
+        n.mesh.position.set(n.curX, n.curY, n.curZ);
+        n.mesh.rotation.y += dt * 9.0;
+        const shrink = Math.max(0.35, Math.min(1.0, dist / 2.6));
+        n.mesh.scale.setScalar(shrink);
+
+        if (dist < 1.05) {
+          gatherNode(n, callbacks);
+          continue;
+        }
+      } else {
+        n.mesh.rotation.y = Math.sin(time * 1.6 + n.homeX) * 0.2;
+      }
+
+      const sp = projectToScreen(new THREE.Vector3(n.curX, 1.4 + n.curY, n.curZ));
+      if (sp.visible && dp < 20 && !n.pulling) {
         n.labelEl.style.display = 'flex';
         n.labelEl.style.left = sp.x + 'px';
         n.labelEl.style.top = sp.y + 'px';
       } else {
         n.labelEl.style.display = 'none';
       }
-      if (d < 2.6 && d < bestD) {
-        bestD = d;
+      if (!n.pulling && dp < 2.8 && dp < bestD) {
+        bestD = dp;
         nearest = { kind: 'gather_node', node: n, jpLabel: '採集', subLabel: `${n.item.nameJa} (${n.item.nameKo})` };
       }
     }
 
-    // 2. Update Field Monsters (Hop / Swoop / Roll-Charge AI!)
+    // 3. Field Monsters (with home leash so they stay in their biome!)
     for (const m of mobs) {
       if (!m.alive) {
         m.respawnTimer -= dt;
@@ -498,24 +1372,24 @@
         const dx = player.x - m.x;
         const dz = player.z - m.z;
         const d = Math.hypot(dx, dz);
+        const homeDist = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
         m.atkCd -= dt;
 
-        if (d < 11.5 && d > 1.35) {
+        if (d < 12.0 && d > 1.35 && homeDist < 20.0) {
           const spd = m.def.speed * (m.chargeTimer > 0 ? 1.8 : 1.0);
           const safe = resolveCollision(m.x + (dx / d) * spd * dt, m.z + (dz / d) * spd * dt);
           m.x = safe.x;
           m.z = safe.z;
           m.vis.group.rotation.y = Math.atan2(dx, dz);
-        } else if (d >= 11.5) {
-          // Gentle patrol around home
-          const tx = m.homeX + Math.cos(time * 0.7 + m.phase) * 2.4;
-          const tz = m.homeZ + Math.sin(time * 0.6 + m.phase) * 2.4;
-          m.x += (tx - m.x) * Math.min(1, dt * 1.4);
-          m.z += (tz - m.z) * Math.min(1, dt * 1.4);
+        } else {
+          const tx = m.homeX + Math.cos(time * 0.65 + m.phase) * 3.0;
+          const tz = m.homeZ + Math.sin(time * 0.55 + m.phase) * 3.0;
+          const safe = resolveCollision(m.x + (tx - m.x) * Math.min(1, dt * 1.4), m.z + (tz - m.z) * Math.min(1, dt * 1.4));
+          m.x = safe.x;
+          m.z = safe.z;
           m.vis.group.rotation.y = Math.atan2(tx - m.x, tz - m.z);
         }
 
-        // Visual telegraph + melee hit
         if (d < 2.2 && m.atkCd <= 0.45 && m.atkCd > 0) {
           m.vis.teleMat.opacity = 0.55;
         } else {
@@ -527,7 +1401,6 @@
         }
       }
 
-      // Cute bounce animation
       const hopY = m.def.behavior === 'swoop'
         ? 0.35 + Math.sin(time * 5 + m.phase) * 0.18
         : Math.abs(Math.sin(time * 5.2 + m.phase)) * 0.16;
@@ -536,7 +1409,7 @@
 
       const sp = projectToScreen(new THREE.Vector3(m.x, 1.8, m.z));
       const d = Math.hypot(player.x - m.x, player.z - m.z);
-      if (sp.visible && d < 20) {
+      if (sp.visible && d < 24) {
         m.labelEl.style.display = 'flex';
         m.labelEl.style.left = sp.x + 'px';
         m.labelEl.style.top = sp.y + 'px';
@@ -545,27 +1418,61 @@
       }
     }
 
-    // 3. Loot Orbs (auto-collected by player OR companion dog!)
+    // 4. Magnetic Loot Orbs (bounce pop-out + wide 9.5m accelerating magnet pull into player or dog!)
+    const MAGNET_RADIUS = 9.5;
     for (let i = lootOrbs.length - 1; i >= 0; i--) {
       const o = lootOrbs[i];
       o.life -= dt;
-      o.mesh.rotation.y += dt * 3.5;
-      o.mesh.position.y = 0.35 + Math.sin(time * 5 + i) * 0.1;
+      o.age += dt;
+      o.core.rotation.y += dt * (o.pulling ? 9.0 : 3.8);
+
+      // Initial pop-out bounce physics
+      if (!o.pulling && (o.y > 0.36 || o.vy > 0)) {
+        o.vy -= 14.5 * dt;
+        o.x += o.vx * dt;
+        o.z += o.vz * dt;
+        o.y += o.vy * dt;
+        o.vx *= 0.92;
+        o.vz *= 0.92;
+        if (o.y <= 0.36) {
+          o.y = 0.36;
+          o.vy = Math.abs(o.vy) > 1.5 ? Math.abs(o.vy) * 0.32 : 0;
+        }
+      }
 
       const dp = Math.hypot(player.x - o.x, player.z - o.z);
       const dDog = petPos ? Math.hypot(petPos.x - o.x, petPos.z - o.z) : 99;
-      if (dp < 4.5 || dDog < 4.5) {
-        const tx = dDog < dp ? petPos.x : player.x;
-        const tz = dDog < dp ? petPos.z : player.z;
-        o.x += (tx - o.x) * Math.min(1, dt * 6.5);
-        o.z += (tz - o.z) * Math.min(1, dt * 6.5);
-        o.mesh.position.x = o.x;
-        o.mesh.position.z = o.z;
+      const minD = Math.min(dp, dDog);
+
+      if (o.age > 0.25 && minD < MAGNET_RADIUS) {
+        o.pulling = true;
       }
+
+      if (o.pulling) {
+        const toDog = dDog < dp && petPos;
+        const tx = toDog ? petPos.x : player.x;
+        const tz = toDog ? petPos.z : player.z;
+        const dx = tx - o.x;
+        const dz = tz - o.z;
+        const dist = Math.hypot(dx, dz);
+        o.pullSpeed = Math.min(30, (o.pullSpeed || 8.5) + dt * 42);
+        const step = Math.min(dist, o.pullSpeed * dt);
+        if (dist > 0.001) {
+          o.x += (dx / dist) * step;
+          o.z += (dz / dist) * step;
+        }
+        o.y += (0.85 - o.y) * Math.min(1, dt * 8);
+        const sc = Math.max(0.45, Math.min(1.15, dist / 2.2));
+        o.mesh.scale.setScalar(sc);
+        if (o.halo) o.halo.visible = false;
+      } else {
+        o.mesh.position.y = o.y + Math.sin(time * 5 + i) * 0.09;
+      }
+      o.mesh.position.set(o.x, o.pulling ? o.y : (o.y + Math.sin(time * 5 + i) * 0.09), o.z);
 
       if (dp < 1.15 || dDog < 1.15 || o.life <= 0) {
         if (o.life > 0 && callbacks && callbacks.onPickup) {
-          callbacks.onPickup(o.yen, o.itemId);
+          callbacks.onPickup(o.yen, o.itemId, o.x, o.z);
         }
         if (o.mesh.parent) o.mesh.parent.remove(o.mesh);
         lootOrbs.splice(i, 1);
@@ -579,9 +1486,12 @@
     enter,
     clear,
     update,
+    drawMinimap,
     resolveCollision,
     playerAttack,
     gatherNode,
-    isActive: () => active
+    spawnLootOrb,
+    isActive: () => active,
+    getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND })
   };
 })();

@@ -383,7 +383,11 @@
       }
 
       let x = cfg.x, z = cfg.z;
-      if (mapApi && mapApi.resolveCollision) {
+      if (mapApi && mapApi.findSidewalkPos) {
+        const safe = mapApi.findSidewalkPos(x, z, 18);
+        x = safe.x;
+        z = safe.z;
+      } else if (mapApi && mapApi.resolveCollision) {
         const safe = mapApi.resolveCollision(x, z, 1.8);
         x = safe.x;
         z = safe.z;

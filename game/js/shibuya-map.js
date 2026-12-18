@@ -25,6 +25,186 @@
   let groundMesh = null;
   let groundTexDay = null;
   let groundTexNight = null;
+  let cleanRoadsCache = null; // { vehRoads, walkRoads, plazaPolys, intersections }
+
+  function isWalkRoadType(t) {
+    return t === 'pedestrian' || t === 'footway' || t === 'living_street';
+  }
+
+  function distToSegment(px, pz, ax, az, bx, bz) {
+    const cp = closestPointOnSegment(px, pz, ax, az, bx, bz);
+    return { dist: Math.hypot(px - cp[0], pz - cp[1]), pt: cp };
+  }
+
+  function polyLength(pts) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    }
+    return total;
+  }
+
+  function cleanAndAnalyzeRoads(osm) {
+    const raw = (osm.roads || []).filter((r) => r.pts && r.pts.length >= 2);
+    const vehRoads = [];
+    const walkRaw = [];
+    const plazaPolys = [];
+
+    for (const r of raw) {
+      // Drop elevated overpass decks that look like floating disconnected ribbons on ground level
+      if (r.name && /デッキ/.test(r.name)) continue;
+      const pts = r.pts.map((p) => [p[0], p[1]]);
+      if (isWalkRoadType(r.t)) {
+        const p0 = pts[0], pLast = pts[pts.length - 1];
+        if (pts.length >= 4 && Math.hypot(p0[0] - pLast[0], p0[1] - pLast[1]) < 1.2) {
+          plazaPolys.push({ t: r.t, w: r.w, name: r.name, pts });
+        } else {
+          walkRaw.push({ t: r.t, w: r.w, name: r.name, pts });
+        }
+      } else {
+        // Center-gai entrance segment (unclassified) seamlessly joins pedestrian Center-gai
+        if (r.name === '渋谷センター街') {
+          walkRaw.push({ t: 'pedestrian', w: 6.8, name: r.name, pts });
+        } else {
+          vehRoads.push({ t: r.t, w: r.w, name: r.name, pts });
+        }
+      }
+    }
+
+    // Helper: nearest point on road list excluding index skipIdx
+    function nearestOnRoads(px, pz, list, skipIdx) {
+      let bestD = Infinity, bestPt = null;
+      for (let i = 0; i < list.length; i++) {
+        if (i === skipIdx) continue;
+        const pts = list[i].pts;
+        for (let j = 0; j < pts.length - 1; j++) {
+          const res = distToSegment(px, pz, pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1]);
+          if (res.dist < bestD) { bestD = res.dist; bestPt = res.pt; }
+        }
+      }
+      return { dist: bestD, pt: bestPt };
+    }
+
+    // 1) Stitch broken vehicular gaps (e.g. NW residential gap ~8.7m) cleanly without crossing buildings
+    for (let i = 0; i < vehRoads.length; i++) {
+      const r = vehRoads[i];
+      for (const isStart of [true, false]) {
+        const ep = isStart ? r.pts[0] : r.pts[r.pts.length - 1];
+        if (Math.abs(ep[0]) > halfSize - 8 || Math.abs(ep[1]) > halfSize - 8) continue;
+        const near = nearestOnRoads(ep[0], ep[1], vehRoads, i);
+        if (near.pt && near.dist > 1.0 && near.dist <= 15.0) {
+          const mx = (ep[0] + near.pt[0]) * 0.5;
+          const mz = (ep[1] + near.pt[1]) * 0.5;
+          if (isPointClear(mx, mz, 0.4)) {
+            if (isStart) r.pts.unshift([near.pt[0], near.pt[1]]);
+            else r.pts.push([near.pt[0], near.pt[1]]);
+          }
+        }
+      }
+    }
+
+    // 2) Heal near-miss footway gaps & drop isolated short floating stubs
+    const allForSnap = vehRoads.concat(walkRaw);
+    const walkRoads = [];
+    for (let i = 0; i < walkRaw.length; i++) {
+      const r = walkRaw[i];
+      const len = polyLength(r.pts);
+      let connectedEnds = 0;
+      const globalIdx = vehRoads.length + i;
+
+      for (const isStart of [true, false]) {
+        const ep = isStart ? r.pts[0] : r.pts[r.pts.length - 1];
+        if (Math.abs(ep[0]) > halfSize - 6 || Math.abs(ep[1]) > halfSize - 6) {
+          connectedEnds++;
+          continue;
+        }
+        const near = nearestOnRoads(ep[0], ep[1], allForSnap, globalIdx);
+        if (near.dist <= 1.8) {
+          connectedEnds++;
+        } else if (near.pt && near.dist <= 10.5) {
+          const mx = (ep[0] + near.pt[0]) * 0.5;
+          const mz = (ep[1] + near.pt[1]) * 0.5;
+          if (isPointClear(mx, mz, 0.3)) {
+            if (isStart) r.pts.unshift([near.pt[0], near.pt[1]]);
+            else r.pts.push([near.pt[0], near.pt[1]]);
+            connectedEnds++;
+          }
+        }
+      }
+      // Drop tiny floating stubs that don't connect cleanly at both ends
+      if (len < 13 && connectedEnds < 2) continue;
+      if (len < 22 && connectedEnds === 0) continue;
+      walkRoads.push(r);
+    }
+
+    // 3) Detect major vehicular intersections (for crisp crosswalks, stop bars, and 3D traffic signals!)
+    const intersections = [];
+    for (let i = 0; i < vehRoads.length; i++) {
+      for (let j = i + 1; j < vehRoads.length; j++) {
+        const r1 = vehRoads[i], r2 = vehRoads[j];
+        for (let a = 0; a < r1.pts.length; a++) {
+          const p1 = r1.pts[a];
+          if (Math.abs(p1[0]) > halfSize - 12 || Math.abs(p1[1]) > halfSize - 12) continue;
+          if (Math.hypot(p1[0], p1[1]) < 13.5) continue; // Scramble Crossing handled separately
+          for (let b = 0; b < r2.pts.length; b++) {
+            const p2 = r2.pts[b];
+            if (Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) < 1.5) {
+              // Compute segment angles to confirm a true crossing/T-junction (not colinear stitch)
+              const p1Other = a > 0 ? r1.pts[a - 1] : r1.pts[a + 1];
+              const p2Other = b > 0 ? r2.pts[b - 1] : r2.pts[b + 1];
+              const v1x = p1Other[0] - p1[0], v1z = p1Other[1] - p1[1];
+              const v2x = p2Other[0] - p2[0], v2z = p2Other[1] - p2[1];
+              const l1 = Math.hypot(v1x, v1z) || 1, l2 = Math.hypot(v2x, v2z) || 1;
+              const cosA = Math.abs((v1x * v2x + v1z * v2z) / (l1 * l2));
+              if (cosA < 0.72) {
+                if (!intersections.some((q) => Math.hypot(q.x - p1[0], q.z - p1[1]) < 14)) {
+                  const ang1 = Math.atan2(v1z, v1x);
+                  const ang2 = Math.atan2(v2z, v2x);
+                  const maxW = Math.max(r1.w, r2.w, 7.2);
+                  intersections.push({ x: p1[0], z: p1[1], ang1, ang2, w: maxW });
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    cleanRoadsCache = { vehRoads, walkRoads, plazaPolys, intersections };
+    return cleanRoadsCache;
+  }
+
+  function isOnVehicularRoad(x, z, extraPad) {
+    const pad = extraPad !== undefined ? extraPad : 0.9;
+    // Scramble Crossing plaza asphalt core
+    if (Math.hypot(x, z) < 15.2 + pad) return true;
+    if (!cleanRoadsCache) return false;
+    for (const r of cleanRoadsCache.vehRoads) {
+      const hw = Math.max(r.w, 6.4) * 0.5 + pad;
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const res = distToSegment(x, z, r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1]);
+        if (res.dist < hw) return true;
+      }
+    }
+    return false;
+  }
+
+  function findSidewalkPos(x, z, searchMaxR) {
+    const maxR = searchMaxR || 16;
+    if (!isOnVehicularRoad(x, z, 1.0) && isPointClear(x, z, 1.5)) return { x, z };
+    for (let rad = 2.5; rad <= maxR; rad += 2.0) {
+      for (let step = 0; step < 16; step++) {
+        const a = (step / 16) * Math.PI * 2;
+        const cx = x + Math.cos(a) * rad;
+        const cz = z + Math.sin(a) * rad;
+        if (Math.abs(cx) > halfSize - 10 || Math.abs(cz) > halfSize - 10) continue;
+        if (!isOnVehicularRoad(cx, cz, 1.1) && isPointClear(cx, cz, 1.6)) {
+          return { x: cx, z: cz };
+        }
+      }
+    }
+    return resolveCollision(x, z, 1.6);
+  }
 
   function cellKey(cx, cz) { return `${cx},${cz}`; }
 
@@ -139,18 +319,19 @@
     const isGround = mode === 'ground_day' || isNight;
 
     // 1) Lush warm grass / sunlit stone plaza base (A Day Out cozy feel!)
+    const roadData = cleanRoadsCache || cleanAndAnalyzeRoads(osm);
     if (isGround) {
-      g.fillStyle = isNight ? '#1b243f' : '#d8dfc8'; // warm sage-cream sidewalk base
+      g.fillStyle = isNight ? '#1b243f' : '#dfd7c5'; // warm sandstone-cream Shibuya sidewalk base
       g.fillRect(0, 0, sizePx, sizePx);
 
-      // Cozy sunlit green grass & park patches around Hachiko Square, Station, Miyashita & plazas
+      // Cozy sunlit green grass & park patches around Hachiko Square, Miyashita Park, & perimeter plazas
       const parkPatches = [
-        [18, 46, 26], [-32, -55, 22], [58, -58, 28], [-82, 46, 22], [95, 22, 24], [0, -82, 24], [-115, -24, 22]
+        [18, 46, 26], [-32, -55, 22], [72, -68, 38], [108, -92, 42], [-82, 46, 22], [115, 36, 30], [0, -82, 24], [-115, -24, 22]
       ];
       for (const [px, pz, pr] of parkPatches) {
         const grad = g.createRadialGradient(toPx(px), toPx(pz), 2, toPx(px), toPx(pz), pr * scale);
-        grad.addColorStop(0, isNight ? 'rgba(34, 84, 61, 0.55)' : 'rgba(132, 204, 118, 0.85)');
-        grad.addColorStop(0.7, isNight ? 'rgba(34, 84, 61, 0.25)' : 'rgba(163, 220, 140, 0.45)');
+        grad.addColorStop(0, isNight ? 'rgba(34, 84, 61, 0.58)' : 'rgba(132, 204, 118, 0.88)');
+        grad.addColorStop(0.68, isNight ? 'rgba(34, 84, 61, 0.28)' : 'rgba(163, 220, 140, 0.50)');
         grad.addColorStop(1, 'rgba(132, 204, 118, 0)');
         g.fillStyle = grad;
         g.beginPath();
@@ -158,10 +339,10 @@
         g.fill();
       }
 
-      // Warm sandstone sidewalk tile texture lines
-      g.strokeStyle = isNight ? 'rgba(255,255,255,0.035)' : 'rgba(156, 137, 112, 0.16)';
+      // Warm sandstone sidewalk tile texture lines (crisp urban paving grid)
+      g.strokeStyle = isNight ? 'rgba(255,255,255,0.04)' : 'rgba(148, 128, 102, 0.20)';
       g.lineWidth = 1;
-      for (let i = 0; i <= sizePx; i += 32) {
+      for (let i = 0; i <= sizePx; i += 24) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i, sizePx); g.stroke();
         g.beginPath(); g.moveTo(0, i); g.lineTo(sizePx, i); g.stroke();
       }
@@ -171,10 +352,11 @@
       g.fillRect(0, 0, sizePx, sizePx);
     }
 
-    // 2) MULTI-PASS Real OSM Road Rendering (zero seam cuts at intersections!)
+    // 2) MULTI-PASS Cleaned OSM Road Rendering (zero disconnected stubs, zero ugly overlaps!)
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    const validRoads = (osm.roads || []).filter((r) => r.pts && r.pts.length >= 2);
+    const { vehRoads, walkRoads, plazaPolys, intersections } = roadData;
+    const allCleanRoads = walkRoads.concat(vehRoads);
     const traceRoad = (r) => {
       g.beginPath();
       g.moveTo(toPx(r.pts[0][0]), toPx(r.pts[0][1]));
@@ -182,55 +364,134 @@
     };
 
     if (isGround) {
-      // Pass 1: ALL warm cream sidewalk borders first (never overlaps asphalt!)
-      g.strokeStyle = isNight ? '#283457' : '#f3ead8';
-      for (const r of validRoads) {
+      // Pass 0: Filled Pedestrian Plazas (closed OSM pedestrian rings rendered as stone plazas!)
+      for (const pl of plazaPolys) {
+        g.beginPath();
+        g.moveTo(toPx(pl.pts[0][0]), toPx(pl.pts[0][1]));
+        for (let i = 1; i < pl.pts.length; i++) g.lineTo(toPx(pl.pts[i][0]), toPx(pl.pts[i][1]));
+        g.closePath();
+        g.fillStyle = isNight ? '#2a3558' : '#efe3ce';
+        g.fill();
+        g.strokeStyle = isNight ? '#3d4c7a' : '#d2c2a8';
+        g.lineWidth = Math.max(2, 0.7 * scale);
+        g.stroke();
+      }
+
+      // Pass 1: Sidewalk curb border outer rim (gives crisp raised curb definition!)
+      g.strokeStyle = isNight ? '#34426b' : '#c7baa3';
+      for (const r of vehRoads) {
+        traceRoad(r);
+        g.lineWidth = Math.max(4.5, (Math.max(r.w, 6.4) + 4.4) * scale);
+        g.stroke();
+      }
+      // Warm cream sidewalk shoulder
+      g.strokeStyle = isNight ? '#283457' : '#f4ecdc';
+      for (const r of allCleanRoads) {
         traceRoad(r);
         g.lineWidth = Math.max(3.5, (r.w + 3.4) * scale);
         g.stroke();
       }
-      // Pass 2: ALL pedestrian / footway cobblestone walkways
-      g.strokeStyle = isNight ? '#2e385c' : '#e8dac2';
-      for (const r of validRoads) {
-        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
-        if (!isWalk) continue;
+      // Pass 2: Pedestrian / footway cobblestone walkways (Center-gai gets warm terracotta shopping street paving!)
+      for (const r of walkRoads) {
+        const isCenterGai = r.name === '渋谷センター街';
         traceRoad(r);
-        g.lineWidth = Math.max(2.2, Math.max(r.w, 3.6) * scale);
+        g.strokeStyle = isCenterGai
+          ? (isNight ? '#3a2d54' : '#e6cbb0')
+          : (isNight ? '#2e385c' : '#e8dac2');
+        g.lineWidth = Math.max(2.4, Math.max(r.w, isCenterGai ? 6.6 : 3.6) * scale);
         g.stroke();
+        if (isCenterGai) {
+          g.save();
+          g.setLineDash([4, 6]);
+          g.strokeStyle = isNight ? 'rgba(255,213,102,0.28)' : 'rgba(180,120,76,0.35)';
+          g.lineWidth = Math.max(2, 4.6 * scale);
+          g.stroke();
+          g.restore();
+        }
       }
       // Pass 3: ALL main vehicular asphalt surfaces ON TOP (seamless T-junctions & intersections!)
-      g.strokeStyle = isNight ? '#151c33' : '#647082';
-      for (const r of validRoads) {
-        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
-        if (isWalk) continue;
+      g.strokeStyle = isNight ? '#151c33' : '#586475';
+      for (const r of vehRoads) {
         traceRoad(r);
-        g.lineWidth = Math.max(3.0, Math.max(r.w, 6.2) * scale);
+        g.lineWidth = Math.max(3.2, Math.max(r.w, 6.6) * scale);
+        g.stroke();
+      }
+      // Subtle crisp white road-edge lane borders along major avenues
+      g.strokeStyle = isNight ? 'rgba(226, 232, 240, 0.25)' : 'rgba(255, 253, 247, 0.55)';
+      for (const r of vehRoads) {
+        if (r.t !== 'primary' && r.t !== 'secondary' && r.t !== 'tertiary') continue;
+        traceRoad(r);
+        g.lineWidth = Math.max(2.6, (Math.max(r.w, 6.6) - 0.8) * scale);
+        g.stroke();
+      }
+      // Re-fill inner asphalt so only the outer white curb lines remain!
+      g.strokeStyle = isNight ? '#151c33' : '#586475';
+      for (const r of vehRoads) {
+        if (r.t !== 'primary' && r.t !== 'secondary' && r.t !== 'tertiary') continue;
+        traceRoad(r);
+        g.lineWidth = Math.max(2.0, (Math.max(r.w, 6.6) - 1.35) * scale);
         g.stroke();
       }
       // Pass 4: Dashed yellow centerlines on major avenues
       g.save();
       g.setLineDash([12, 10]);
-      g.strokeStyle = isNight ? 'rgba(255, 213, 61, 0.65)' : 'rgba(255, 232, 163, 0.9)';
-      for (const r of validRoads) {
+      g.strokeStyle = isNight ? 'rgba(255, 213, 61, 0.65)' : 'rgba(255, 224, 122, 0.92)';
+      for (const r of vehRoads) {
         if (r.t !== 'primary' && r.t !== 'secondary' && r.t !== 'tertiary') continue;
         traceRoad(r);
-        g.lineWidth = Math.max(1.5, 0.36 * scale);
+        g.lineWidth = Math.max(1.5, 0.34 * scale);
         g.stroke();
       }
       g.restore();
+
+      // Pass 4.5: Clean Intersection Boxes + Crisp Zebra Crosswalks & White Stop Bars!
+      for (const ix of intersections) {
+        const px = toPx(ix.x), pz = toPx(ix.z);
+        const rad = Math.max(4.8, ix.w * 0.62) * scale;
+        g.save();
+        g.translate(px, pz);
+        // Clean asphalt junction clearing overlapping dashed yellow "+" lines
+        g.fillStyle = isNight ? '#151c33' : '#586475';
+        g.beginPath();
+        g.arc(0, 0, rad, 0, Math.PI * 2);
+        g.fill();
+        // Paint crisp zebra crosswalk strips along both intersecting approaches!
+        g.fillStyle = isNight ? 'rgba(241, 245, 249, 0.78)' : '#fffdf7';
+        for (const ang of [ix.ang1, ix.ang2]) {
+          g.save();
+          g.rotate(ang);
+          const cwOff = rad * 0.96;
+          const cwLen = 2.6 * scale;
+          const stripeW = 0.55 * scale;
+          const halfSpan = Math.min(3.4, ix.w * 0.36) * scale;
+          for (const side of [-1, 1]) {
+            for (let s = -halfSpan; s <= halfSpan; s += 1.15 * scale) {
+              g.fillRect(side * cwOff - cwLen * 0.5, s - stripeW * 0.5, cwLen, stripeW);
+            }
+            // Crisp white stop bar just outside crosswalk
+            g.fillRect(side * (cwOff + cwLen * 0.72), -halfSpan, 0.38 * scale, halfSpan * 2);
+          }
+          g.restore();
+        }
+        g.restore();
+      }
     } else {
-      // Storybook radar & fullmap multi-pass paths
-      for (const r of validRoads) {
-        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
-        if (!isWalk) continue;
+      // Storybook radar & fullmap multi-pass paths (clean plazas + connected roads!)
+      for (const pl of plazaPolys) {
+        g.beginPath();
+        g.moveTo(toPx(pl.pts[0][0]), toPx(pl.pts[0][1]));
+        for (let i = 1; i < pl.pts.length; i++) g.lineTo(toPx(pl.pts[i][0]), toPx(pl.pts[i][1]));
+        g.closePath();
+        g.fillStyle = '#fff5df';
+        g.fill();
+      }
+      for (const r of walkRoads) {
         traceRoad(r);
-        g.strokeStyle = '#fff7e6';
+        g.strokeStyle = r.name === '渋谷センター街' ? '#ffe5c4' : '#fff7e6';
         g.lineWidth = Math.max(2, r.w * scale);
         g.stroke();
       }
-      for (const r of validRoads) {
-        const isWalk = r.t === 'pedestrian' || r.t === 'footway' || r.t === 'living_street';
-        if (isWalk) continue;
+      for (const r of vehRoads) {
         traceRoad(r);
         g.strokeStyle = '#f2e8cf';
         g.lineWidth = Math.max(2.6, r.w * scale);
@@ -238,38 +499,66 @@
       }
     }
 
-    // 3) Iconic Shibuya Scramble Crossing crosswalks right at (0, 0)
+    // 3) Authentic Iconic Shibuya Scramble Crossing right at (0, 0)
     const cx = toPx(0);
     const cz = toPx(0);
     if (isGround) {
       g.save();
       g.translate(cx, cz);
-      // Warm plaza circle base
-      g.fillStyle = isNight ? '#1c2440' : '#586475';
+      // Seamless blended intersection asphalt apron (matches vehicular road color!)
+      g.fillStyle = isNight ? '#151c33' : '#586475';
       g.beginPath();
-      g.arc(0, 0, 15 * scale, 0, Math.PI * 2);
+      g.arc(0, 0, 14.8 * scale, 0, Math.PI * 2);
       g.fill();
 
-      g.fillStyle = '#fffdf7';
-      const stripeW = 0.72 * scale;
-      const stripeL = 3.2 * scale;
-      const step = 1.55 * scale;
-      for (const ang of [0.35, 1.92, 1.15, -0.42]) {
+      // Subtle darker center diamond accent
+      g.fillStyle = isNight ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
+      g.beginPath();
+      g.arc(0, 0, 8.2 * scale, 0, Math.PI * 2);
+      g.fill();
+
+      const paintZebra = (x1, y1, x2, y2, widthM) => {
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
         g.save();
+        g.translate(x1 * scale, y1 * scale);
         g.rotate(ang);
-        for (let s = -11 * scale; s <= 11 * scale; s += step) {
-          g.fillRect(s, -stripeL / 2, stripeW, stripeL);
+        g.fillStyle = isNight ? 'rgba(248, 250, 252, 0.88)' : '#fffdf7';
+        const stripeW = 0.62 * scale;
+        const stripeL = widthM * scale;
+        const step = 1.38 * scale;
+        for (let s = 0.6 * scale; s <= len * scale - 0.6 * scale; s += step) {
+          g.fillRect(s, -stripeL * 0.5, stripeW, stripeL);
         }
         g.restore();
+      };
+
+      // 4 Perimeter Scramble Crosswalks + 2 Famous Diagonal Crosswalks!
+      paintZebra(-9.5, -10.5, 9.5, -10.5, 3.6); // North (QFRONT)
+      paintZebra(-9.5, 10.5, 9.5, 10.5, 3.6);   // South (Station/Hachiko)
+      paintZebra(-10.8, -8.8, -10.8, 8.8, 3.4); // West (109/Dogenzaka)
+      paintZebra(10.8, -8.8, 10.8, 8.8, 3.4);   // East (Jingudori)
+      paintZebra(-9.2, -9.2, 9.2, 9.2, 2.8);    // Diagonal NW-SE
+      paintZebra(-9.2, 9.2, 9.2, -9.2, 2.8);    // Diagonal SW-NE
+
+      // Crisp yellow Japanese tactile paving blocks (点字ブロック) at the 4 pedestrian corners!
+      g.fillStyle = isNight ? 'rgba(250, 204, 21, 0.55)' : '#facc15';
+      for (const [bx, bz] of [[-13.4, -13.2], [13.4, -13.2], [-13.4, 13.2], [13.4, 13.2]]) {
+        g.fillRect((bx - 1.6) * scale, (bz - 0.55) * scale, 3.2 * scale, 1.1 * scale);
       }
       g.restore();
 
-      // Stepping-stone plaza circle at Hachiko Square!
+      // Stepping-stone mosaic plaza circle at Hachiko Square!
       const hx = toPx(18), hz = toPx(46);
       g.fillStyle = isNight ? '#2a3356' : '#f4e6cf';
-      g.beginPath(); g.arc(hx, hz, 12 * scale, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = isNight ? '#ffd53d' : '#e09f7d';
+      g.beginPath(); g.arc(hx, hz, 12.5 * scale, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = isNight ? '#ffd53d' : '#d4a373';
       g.lineWidth = 3;
+      g.stroke();
+      g.beginPath(); g.arc(hx, hz, 7.5 * scale, 0, Math.PI * 2);
+      g.strokeStyle = isNight ? 'rgba(255,213,61,0.35)' : 'rgba(212,163,115,0.5)';
+      g.lineWidth = 2;
       g.stroke();
     }
 
@@ -820,6 +1109,7 @@
     osmData = osm;
     halfSize = (osm.meta && osm.meta.halfSizeM) || 175;
     buildSpatialIndex(osm.buildings || []);
+    cleanAndAnalyzeRoads(osm);
     buildingMatPairs = {};
     allBuildingMeshes = [];
 
@@ -1092,9 +1382,10 @@
     worldGroup.add(bossGate);
 
     // 5) Cozy Japanese Wooden Bulletin Board (掲示板) for Scramble Sign Quizzes!
-    const signPos = resolveCollision(10, -10, 2.0);
+    const signPos = findSidewalkPos(13.5, -13.5, 8);
     const boardGroup = new THREE.Group();
     boardGroup.position.set(signPos.x, 0, signPos.z);
+    boardGroup.rotation.y = -Math.PI * 0.22;
     boardGroup.add(Toon.makeContactShadow(1.4, 0.55));
     const bp1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 7), 0x8d6346, {}, 1.08);
     bp1.position.set(-1.1, 1.1, 0);
@@ -1108,7 +1399,56 @@
     boardGroup.add(bp1, bp2, bPanel, bRoof);
     worldGroup.add(boardGroup);
 
-    return { purgePos, bossPos, hachikoPos, signPos };
+    // 6) Dedicated 3D RPG Quest Bulletin Board (クエスト掲示板) on Southwest Scramble Sidewalk Plaza!
+    const questBoardPos = findSidewalkPos(-15.5, 13.5, 8);
+    const qBoard = new THREE.Group();
+    qBoard.position.set(questBoardPos.x, 0, questBoardPos.z);
+    qBoard.rotation.y = Math.PI * 0.25;
+    qBoard.add(Toon.makeContactShadow(1.9, 0.6));
+    const qp1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.11, 0.13, 2.75, 8), 0x6f4528, {}, 1.07);
+    qp1.position.set(-1.35, 1.38, 0);
+    const qp2 = qp1.clone(); qp2.position.x = 1.35;
+    const qTex = makeCozySignTexture('クエスト掲示板', 'QUEST · FORGE · BAG', '#f59e0b');
+    const qPanel = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.62, 0.22), new THREE.MeshBasicMaterial({ map: qTex }));
+    Toon.addOutline(qPanel, 1.04, 0x3b2f2f);
+    qPanel.position.y = 1.9;
+    const qRoof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.35, 0.26, 0.96), 0x4a2c17, {}, 1.04);
+    qRoof.position.set(0, 2.86, 0);
+    // Decorative pinned quest scrolls & warm hanging lantern
+    const flyerCols = [0xfef3c7, 0xffe4e6, 0xdbeafe];
+    flyerCols.forEach((fc, idx) => {
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.04), Toon.toonMat(fc));
+      fl.position.set(-0.78 + idx * 0.78, 1.55, 0.14);
+      fl.rotation.z = (idx - 1) * 0.08;
+      qBoard.add(fl);
+    });
+    const qLant = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    qLant.scale.set(0.85, 1.25, 0.85);
+    qLant.position.set(1.52, 2.35, 0.2);
+    qBoard.add(qp1, qp2, qPanel, qRoof, qLant);
+    worldGroup.add(qBoard);
+
+    // 7) Framed North Yoyogi Outskirts Sanctuary Gate (stone apron + twin lanterns + guide sign)
+    const northGatePos = resolveCollision(0, -24, 2.2);
+    const nApron = new THREE.Mesh(
+      new THREE.CircleGeometry(3.8, 20),
+      new THREE.MeshBasicMaterial({ color: 0xe6dec8, side: THREE.DoubleSide })
+    );
+    nApron.rotation.x = -Math.PI / 2;
+    nApron.position.set(northGatePos.x, 0.05, northGatePos.z - 0.8);
+    const nGlow = new THREE.Mesh(
+      new THREE.RingGeometry(2.1, 2.45, 24),
+      new THREE.MeshBasicMaterial({ color: 0x47ff9c, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    );
+    nGlow.rotation.x = -Math.PI / 2;
+    nGlow.position.set(northGatePos.x, 0.07, northGatePos.z - 0.8);
+    worldGroup.add(nApron, nGlow);
+    if (Assets) {
+      Assets.mount('prop_stone_lantern', worldGroup, { x: northGatePos.x - 3.3, y: 0, z: northGatePos.z - 1.2, scale: 0.92 });
+      Assets.mount('prop_stone_lantern', worldGroup, { x: northGatePos.x + 3.3, y: 0, z: northGatePos.z - 1.2, scale: 0.92 });
+    }
+
+    return { purgePos, bossPos, hachikoPos, signPos, questBoardPos, northGatePos };
   }
 
   function setTimeOfDayVisuals(mode) {
@@ -1856,6 +2196,10 @@
     setTimeOfDayVisuals,
     resolveCollision,
     isPointClear,
+    isOnVehicularRoad,
+    findSidewalkPos,
+    getCleanRoads: () => cleanRoadsCache,
+    getVehicularIntersections: () => (cleanRoadsCache ? cleanRoadsCache.intersections : []),
     getHalfSize: () => halfSize,
     getOsm: () => osmData,
     getBuildingMeshes: () => allBuildingMeshes,

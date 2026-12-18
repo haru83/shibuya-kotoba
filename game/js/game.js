@@ -450,9 +450,9 @@
     useOsmWorld = true;
 
     // Position special gates + Shibuya RPG Quest Board & North Outskirts Gate!
-    const signPos = window.ShibuyaMap.resolveCollision(10, -10, 2.0);
-    const boardPos = window.ShibuyaMap.resolveCollision(-7.5, 4.5, 2.0);
-    const northGatePos = window.ShibuyaMap.resolveCollision(0, -24, 2.2);
+    const signPos = spots.signPos || window.ShibuyaMap.resolveCollision(13.5, -13.5, 2.0);
+    const boardPos = spots.questBoardPos || window.ShibuyaMap.resolveCollision(-15.5, 13.5, 2.0);
+    const northGatePos = spots.northGatePos || window.ShibuyaMap.resolveCollision(0, -24, 2.2);
     specialWorldSpots = [
       { id: 'quest_board', kind: 'quest_board', action: 'rpg_hub', x: boardPos.x, z: boardPos.z, jpLabel: '依頼', subLabel: '퀘스트 게시판', marker: 'クエスト掲示板 (RPG 퀘스트 · 대장간)', color: '#ffd166' },
       { id: 'gate_outskirts', kind: 'outskirts_gate', action: 'outskirts', x: northGatePos.x, z: northGatePos.z, jpLabel: '森林', subLabel: '요요기 숲길 (외곽)', marker: '原宿・代々木公園 숲길 출구 (20층 미궁)', color: '#47ff9c' },
@@ -1725,10 +1725,12 @@
       petPos.z = state.player.z + 0.8;
       state.cam.yaw = 0;
       state.cam.pitch = 0.62;
-      state.cam.dist = 16.5;
+      state.cam.dist = 18.5;
 
       hudLayer.classList.remove('hidden');
-      minimapWrap.classList.add('hidden');
+      minimapWrap.classList.remove('hidden');
+      const mmLbl = document.getElementById('minimap-label');
+      if (mmLbl) mmLbl.textContent = 'YOYOGI PARK';
       joystickZone.classList.remove('hidden');
       bossHud.classList.add('hidden');
       purgeHud.classList.add('hidden');
@@ -1831,6 +1833,8 @@
 
     hudLayer.classList.remove('hidden');
     minimapWrap.classList.remove('hidden');
+    const mmLblW = document.getElementById('minimap-label');
+    if (mmLblW) mmLblW.textContent = 'MAP · 55 NPC';
     joystickZone.classList.remove('hidden');
     bossHud.classList.add('hidden');
     purgeHud.classList.add('hidden');
@@ -2308,6 +2312,7 @@
   if (minimapWrap) {
     minimapWrap.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (state.mode !== 'world') return;
       if (window.KotobaUI && window.KotobaUI.openFullMapModal) {
         Sound.ui();
         window.KotobaUI.openFullMapModal();
@@ -2413,13 +2418,25 @@
       updatePlayerMovement(dt);
       const outRes = window.ShibuyaOutskirts.update(dt, state.time, state.player, petPos, projectToScreen, {
         onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
+        onGather: (item, nx, nz) => {
+          spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `+1 ${item.nameJa}`, 'break');
+          showToast(`자동 채집! ${item.nameJa}(${item.reading}) = ${item.nameKo}`);
+          updateHudBars();
+        },
         onPickup: (yen, itemId) => {
           Sound.reward();
-          if (yen && Study) { Study.profile.yen += yen; Study.saveProfile(); }
+          if (yen && Study) {
+            Study.profile.yen += yen;
+            Study.saveProfile();
+            spawnFloatingText(new THREE.Vector3(state.player.x, 2.1, state.player.z), `+¥${yen}`, 'crit');
+          }
           if (itemId && window.KotobaRpg) {
             window.KotobaRpg.recordGather(itemId, 1);
             const it = window.KotobaRpgData && window.KotobaRpgData.ITEMS[itemId];
-            if (it) showToast(`전리품 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+            if (it) {
+              spawnFloatingText(new THREE.Vector3(state.player.x, 2.5, state.player.z), `+1 ${it.nameJa}`, 'break');
+              showToast(`전리품 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+            }
           }
           updateHudBars();
         }
@@ -2433,6 +2450,9 @@
         btnContext.classList.add('hidden');
       }
       updateThirdPersonCamera(rawDt);
+      if (window.ShibuyaOutskirts.drawMinimap) {
+        window.ShibuyaOutskirts.drawMinimap(minimapCtx, minimapCanvas.width, minimapCanvas.height, state.player, state.cam.yaw);
+      }
     } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
       updatePlayerMovement(dt);
       if (state.boss.parryActive) {
@@ -2456,11 +2476,18 @@
         },
         onPickup: (yen, itemId) => {
           Sound.reward();
-          if (yen && Study) { Study.profile.yen += yen; Study.saveProfile(); }
+          if (yen && Study) {
+            Study.profile.yen += yen;
+            Study.saveProfile();
+            spawnFloatingText(new THREE.Vector3(state.player.x, 2.1, state.player.z), `+¥${yen}`, 'crit');
+          }
           if (itemId && window.KotobaRpg) {
             window.KotobaRpg.recordGather(itemId, 1);
             const it = window.KotobaRpgData && window.KotobaRpgData.ITEMS[itemId];
-            if (it) showToast(`드롭 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+            if (it) {
+              spawnFloatingText(new THREE.Vector3(state.player.x, 2.5, state.player.z), `+1 ${it.nameJa}`, 'break');
+              showToast(`드롭 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+            }
           }
           updateHudBars();
         }

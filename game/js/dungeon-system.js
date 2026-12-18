@@ -360,13 +360,62 @@
     };
   }
 
+  function makeOrbVisual(isItem) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(isItem ? 0.30 : 0.22, 0),
+      new THREE.MeshBasicMaterial({ color: isItem ? 0x47ff9c : 0xffd53d })
+    );
+    g.add(core);
+    const halo = new THREE.Mesh(
+      new THREE.RingGeometry(isItem ? 0.34 : 0.24, isItem ? 0.48 : 0.34, 16),
+      new THREE.MeshBasicMaterial({
+        color: isItem ? 0x7df9ff : 0xfff3b0,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide
+      })
+    );
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = -0.22;
+    g.add(halo);
+    return { group: g, core, halo };
+  }
+
   function spawnLootOrb(x, z, yen, itemId) {
     if (!roomGroup) return;
-    const mat = new THREE.MeshBasicMaterial({ color: itemId ? 0x47ff9c : 0xffd53d });
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mat);
-    mesh.position.set(x, 0.38, z);
-    roomGroup.add(mesh);
-    lootOrbs.push({ mesh, x, z, yen: yen || 0, itemId: itemId || null, life: 30 });
+    const orbsToMake = [];
+    if (yen > 0) {
+      const coinCount = yen >= 500 ? 2 : 1;
+      const perCoin = Math.round(yen / coinCount);
+      for (let c = 0; c < coinCount; c++) orbsToMake.push({ yen: perCoin, itemId: null });
+    }
+    if (itemId) orbsToMake.push({ yen: 0, itemId });
+
+    orbsToMake.forEach((spec, idx) => {
+      const vis = makeOrbVisual(!!spec.itemId);
+      const ang = Math.random() * Math.PI * 2 + idx * 2.1;
+      const popSpd = 2.2 + Math.random() * 1.6;
+      vis.group.position.set(x, 0.55, z);
+      roomGroup.add(vis.group);
+      lootOrbs.push({
+        mesh: vis.group,
+        core: vis.core,
+        halo: vis.halo,
+        x,
+        y: 0.55,
+        z,
+        vx: Math.cos(ang) * popSpd,
+        vy: 4.6 + Math.random() * 1.4,
+        vz: Math.sin(ang) * popSpd,
+        age: 0,
+        pulling: false,
+        pullSpeed: 0,
+        yen: spec.yen || 0,
+        itemId: spec.itemId || null,
+        life: 32
+      });
+    });
   }
 
   function spawnProjectile(x, z, vx, vz, dmg, color) {
@@ -745,25 +794,57 @@
       }
     }
 
-    // 4. Loot Orbs (auto-collected by player OR dog companion!)
+    // 4. Magnetic Loot Orbs (bounce pop-out + wide 9.5m accelerating magnet pull into player or dog!)
+    const MAGNET_RADIUS = 9.5;
     for (let i = lootOrbs.length - 1; i >= 0; i--) {
       const o = lootOrbs[i];
       o.life -= dt;
-      o.mesh.rotation.y += dt * 3.8;
-      o.mesh.position.y = 0.36 + Math.sin(time * 5 + i) * 0.1;
+      o.age += dt;
+      o.core.rotation.y += dt * (o.pulling ? 9.2 : 3.8);
+
+      if (!o.pulling && (o.y > 0.36 || o.vy > 0)) {
+        o.vy -= 14.5 * dt;
+        o.x = Math.max(-11.4, Math.min(11.4, o.x + o.vx * dt));
+        o.z = Math.max(-11.4, Math.min(11.4, o.z + o.vz * dt));
+        o.y += o.vy * dt;
+        o.vx *= 0.92;
+        o.vz *= 0.92;
+        if (o.y <= 0.36) {
+          o.y = 0.36;
+          o.vy = Math.abs(o.vy) > 1.5 ? Math.abs(o.vy) * 0.32 : 0;
+        }
+      }
 
       const dp = Math.hypot(player.x - o.x, player.z - o.z);
       const dDog = petPos ? Math.hypot(petPos.x - o.x, petPos.z - o.z) : 99;
-      if (dp < 5.0 || dDog < 5.5) {
-        const tx = dDog < dp ? petPos.x : player.x;
-        const tz = dDog < dp ? petPos.z : player.z;
-        o.x += (tx - o.x) * Math.min(1, dt * 7.5);
-        o.z += (tz - o.z) * Math.min(1, dt * 7.5);
-        o.mesh.position.x = o.x;
-        o.mesh.position.z = o.z;
+      const minD = Math.min(dp, dDog);
+
+      if (o.age > 0.24 && minD < MAGNET_RADIUS) {
+        o.pulling = true;
       }
+
+      if (o.pulling) {
+        const toDog = dDog < dp && petPos;
+        const tx = toDog ? petPos.x : player.x;
+        const tz = toDog ? petPos.z : player.z;
+        const dx = tx - o.x;
+        const dz = tz - o.z;
+        const dist = Math.hypot(dx, dz);
+        o.pullSpeed = Math.min(30, (o.pullSpeed || 9.0) + dt * 44);
+        const step = Math.min(dist, o.pullSpeed * dt);
+        if (dist > 0.001) {
+          o.x += (dx / dist) * step;
+          o.z += (dz / dist) * step;
+        }
+        o.y += (0.85 - o.y) * Math.min(1, dt * 8);
+        const sc = Math.max(0.45, Math.min(1.15, dist / 2.2));
+        o.mesh.scale.setScalar(sc);
+        if (o.halo) o.halo.visible = false;
+      }
+      o.mesh.position.set(o.x, o.pulling ? o.y : (o.y + Math.sin(time * 5 + i) * 0.09), o.z);
+
       if (dp < 1.15 || dDog < 1.15 || o.life <= 0) {
-        if (o.life > 0 && callbacks && callbacks.onPickup) callbacks.onPickup(o.yen, o.itemId);
+        if (o.life > 0 && callbacks && callbacks.onPickup) callbacks.onPickup(o.yen, o.itemId, o.x, o.z);
         if (o.mesh.parent) o.mesh.parent.remove(o.mesh);
         lootOrbs.splice(i, 1);
       }
