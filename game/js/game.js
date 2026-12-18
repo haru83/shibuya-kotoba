@@ -393,7 +393,8 @@
     player: {
       x: 0, z: 14, yaw: Math.PI,
       dashTimer: 0, dashCd: 0, invuln: 0,
-      slashTimer: 0, slashCombo: 0, walkPhase: 0
+      slashTimer: 0, slashCombo: 0, walkPhase: 0,
+      seated: null
     },
     cam: { yaw: 0.22, pitch: 0.64, dist: 21.0, targetFov: 54 },
     interiorCam: { yaw: 0, pitch: 0.56, dist: 14.5 },
@@ -496,7 +497,7 @@
     // Spawn outdoor NPCs + floating door badges for all 15 enterable shops!
     window.ShibuyaNpcs.spawnNpcs(worldGroup, fxLayer, Study.db.npcs || [], Study, Study.db.shops || []);
     if (window.ShibuyaProps && window.ShibuyaProps.populate) {
-      window.ShibuyaProps.populate(worldGroup, Study.db.osm, Study.db.npcs || []);
+      window.ShibuyaProps.populate(worldGroup, Study.db.osm, Study.db.npcs || [], fxLayer);
     }
     setTimeOfDay(currentTimeMode);
     updateNpcProgressHud();
@@ -1560,6 +1561,8 @@
       shibaPet.root.visible = true;
 
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+      if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+      standUpFromSeat();
       Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
 
       const built = window.ShibuyaInteriors.buildInterior(
@@ -1708,6 +1711,8 @@
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
       if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+      if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+      standUpFromSeat();
       Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
 
       worldGroup.visible = false;
@@ -1766,6 +1771,8 @@
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
       if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+      if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+      standUpFromSeat();
       Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
 
       worldGroup.visible = false;
@@ -2070,6 +2077,8 @@
     hudLayer.classList.add('hidden');
     Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+    if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+    standUpFromSeat();
     if (cameFromInterior && window.ShibuyaInteriors) window.ShibuyaInteriors.hideLabels();
 
     // Face player toward NPC
@@ -2108,8 +2117,43 @@
     onDone();
   }
 
+  function sitOnSeat(seat) {
+    if (!seat) return;
+    state.player.seated = seat;
+    state.player.x = seat.x;
+    state.player.z = seat.z;
+    state.player.yaw = seat.yaw || 0;
+    state.player.dashTimer = 0;
+    Sound.ui();
+    showToast(`${seat.label.replace('에 앉기', '')}에 앉아 쉬고 있어요… (이동 키 또는 Space로 일어나기)`);
+  }
+
+  function standUpFromSeat() {
+    if (!state.player.seated) return;
+    const seat = state.player.seated;
+    state.player.seated = null;
+    const yaw = seat.yaw || state.player.yaw || 0;
+    const safe = resolveWorldCollision(seat.x + Math.sin(yaw) * 0.95, seat.z + Math.cos(yaw) * 0.95);
+    state.player.x = safe.x;
+    state.player.z = safe.z;
+    hero.root.position.y = 0;
+    hero.leftLeg.position.set(-0.2, 0.52, 0);
+    hero.rightLeg.position.set(0.2, 0.52, 0);
+    hero.leftLeg.rotation.x = 0;
+    hero.rightLeg.rotation.x = 0;
+  }
+
   function triggerInteract(it) {
     if (!it) return;
+    if (it.kind === 'seat' && it.seat) {
+      sitOnSeat(it.seat);
+      return;
+    }
+    if (it.kind === 'stand_up') {
+      standUpFromSeat();
+      Sound.ui();
+      return;
+    }
     if (it.kind === 'shop_door' && it.shop) {
       enterShop(it.shop);
       return;
@@ -2601,6 +2645,42 @@
     if (state.player.dashCd > 0) state.player.dashCd -= dt;
     if (state.player.invuln > 0) state.player.invuln -= dt;
 
+    // Handle cozy bench/chair seated pose (movement or dash automatically stands up!)
+    if (state.player.seated) {
+      if (mag > 0.14 || state.player.dashTimer > 0) {
+        standUpFromSeat();
+      } else {
+        const seat = state.player.seated;
+        state.player.x = seat.x;
+        state.player.z = seat.z;
+        state.player.yaw = seat.yaw || 0;
+        if (state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt * 3);
+        if (state.sp < state.maxSp) state.sp = Math.min(state.maxSp, state.sp + dt * 8);
+        hero.root.position.set(seat.x, -0.14, seat.z);
+        hero.root.rotation.y = seat.yaw || 0;
+        hero.leftLeg.position.set(-0.2, 0.58, 0.28);
+        hero.rightLeg.position.set(0.2, 0.58, 0.28);
+        hero.leftLeg.rotation.x = -1.42;
+        hero.rightLeg.rotation.x = -1.42;
+        hero.scarfSegs.forEach((seg, idx) => {
+          seg.rotation.y = Math.sin(state.time * 4 - idx * 0.7) * 0.12;
+          seg.rotation.x = 0.08;
+        });
+        hero.drone.position.y = 2.05 + Math.sin(state.time * 3.2) * 0.14;
+        hero.drone.rotation.y += dt * 1.4;
+        if (shibaPet && shibaPet.root.visible) {
+          const sx = seat.x + Math.cos(seat.yaw || 0) * 1.25 + Math.sin(seat.yaw || 0) * 0.55;
+          const sz = seat.z - Math.sin(seat.yaw || 0) * 1.25 + Math.cos(seat.yaw || 0) * 0.55;
+          petPos.x += (sx - petPos.x) * Math.min(1, dt * 4.5);
+          petPos.z += (sz - petPos.z) * Math.min(1, dt * 4.5);
+          shibaPet.root.position.set(petPos.x, 0, petPos.z);
+          shibaPet.root.rotation.y = seat.yaw || 0;
+          shibaPet.tailGroup.rotation.z = Math.sin(state.time * 8) * 0.35;
+        }
+        return;
+      }
+    }
+
     let speed = state.mode === 'interior' ? 7.6 : (useOsmWorld ? 13.8 : 9.4);
     if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = state.mode === 'interior' ? 14.5 : (useOsmWorld ? 29.0 : 23.0); }
     else state.cam.targetFov = 54;
@@ -2767,7 +2847,7 @@
     });
 
     if (useOsmWorld && window.ShibuyaProps) {
-      window.ShibuyaProps.update(dt, state.time, state.player);
+      window.ShibuyaProps.update(dt, state.time, state.player, projectToScreen);
     }
 
     if (useOsmWorld && window.ShibuyaNpcs) {
@@ -2784,6 +2864,15 @@
         if (sd < bestD) {
           bestD = sd;
           nearest = { kind: 'shop_door', shop: npcRes.nearestShop };
+        }
+      }
+      if (state.player.seated) {
+        nearest = { kind: 'stand_up', jpLabel: '立つ', subLabel: '일어나기' };
+      } else if (window.ShibuyaProps && window.ShibuyaProps.findNearestSeat) {
+        const seatHit = window.ShibuyaProps.findNearestSeat(state.player.x, state.player.z, 3.0);
+        if (seatHit && seatHit.dist < bestD) {
+          bestD = seatHit.dist;
+          nearest = { kind: 'seat', seat: seatHit.seat, jpLabel: '座る', subLabel: seatHit.seat.label };
         }
       }
       const wp = window.ShibuyaNpcs.getWaypoint();

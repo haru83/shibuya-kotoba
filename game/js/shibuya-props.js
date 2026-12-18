@@ -6,6 +6,9 @@
   let clouds = [];
   let vehicles = [];
   let pedestrians = [];
+  let birds = [];
+  let cats = [];
+  let seats = [];
   let trafficSignals = [];
   let petalsPoints = null;
   let lampGlowMats = [];
@@ -15,6 +18,121 @@
   let cachedPetalTex = null;
   let cachedBusTex = null;
   let cachedArchTex = null;
+
+  // Speech bubble overlay layer & non-repeating shuffled decks
+  let bubbleLayer = null;
+  let activeBubbles = []; // { el, target, offsetY, timer, textKey }
+
+  const PED_BUMP_LINES = [
+    { jp: 'あっ、すみません！', ko: '앗, 죄송해요!' },
+    { jp: 'おっと、危ない！', ko: '어이쿠, 조심!' },
+    { jp: 'ごめんなさい、急いでて！', ko: '죄송해요, 급하게 가느라!' },
+    { jp: 'わっ、びっくりした〜！', ko: '와, 깜짝 놀랐어요~!' },
+    { jp: '失礼しました！', ko: '실례했습니다!' },
+    { jp: '大丈夫ですか？', ko: '괜찮으세요?' },
+    { jp: 'あ、ぶつかっちゃった！', ko: '어, 부딪혀 버렸네요!' },
+    { jp: 'すみません、通りますね！', ko: '잠시 지나갈게요!' }
+  ];
+
+  const PED_CHAT_LINES = [
+    { jp: 'かわいいワンちゃんですね！', ko: '강아지가 정말 귀엽네요!' },
+    { jp: '今日の渋谷、いい天気だね！', ko: '오늘 시부야 날씨 진짜 좋다!' },
+    { jp: '桜がきれいに咲いてるよ〜', ko: '벚꽃이 예쁘게 피었네~' },
+    { jp: 'ハチ公前で待ち合わせなんだ', ko: '하치코 앞에서 약속이 있어' },
+    { jp: '109で春服セールやってるって！', ko: '109에서 봄옷 세일 중이래!' },
+    { jp: 'お腹すいた…ラーメン食べようかな', ko: '배고파… 라멘 먹을까?' },
+    { jp: 'スクランブル交差点、やっぱり広いね', ko: '스크램블 교차로 역시 넓다' },
+    { jp: 'センター街のカフェ、新作出たよ！', ko: '센터가이 카페에 신메뉴 나왔대!' },
+    { jp: 'ヒカリエの展望台、景色いいよね', ko: '히카리에 전망대 경치 좋지' },
+    { jp: 'あ、スズメが飛んでる！', ko: '어, 참새가 날아가고 있어!' },
+    { jp: 'さっき路地で猫ちゃん見たよ♪', ko: '아까 골목에서 고양이 봤어♪' },
+    { jp: '日本語の勉強、がんばってね！', ko: '일본어 공부 파이팅이에요!' },
+    { jp: 'お散歩日和だね〜', ko: '산책하기 딱 좋은 날이네~' },
+    { jp: '道玄坂のほう、美味しそうなお店多いよ', ko: '도겐자카 쪽에 맛집이 많아' },
+    { jp: '自販機で冷たいお茶買おうっと', ko: '자판기에서 시원한 차 뽑아 마셔야지' },
+    { jp: '代々木公園のほう、緑がいっぱいだよ', ko: '요요기 공원 쪽은 숲이 우거져 있어' },
+    { jp: 'ベンチでちょっと休憩しようかな', ko: '벤치에서 잠깐 쉴까?' },
+    { jp: 'QFRONTの画面、大きいね！', ko: 'QFRONT 전광판 엄청 크다!' },
+    { jp: '映画館で新作アニメやってるよ！', ko: '영화관에서 신작 애니 상영 중이래!' },
+    { jp: '西武デパートでプレゼント探してるの', ko: '세이부 백화점에서 선물 찾는 중이야' },
+    { jp: '山手線、もうすぐ来るかな？', ko: '야마노테선 곧 오려나?' },
+    { jp: 'こんにちは！いい一日を！', ko: '안녕하세요! 좋은 하루 보내세요!' },
+    { jp: 'ワンちゃん、しっぽ振ってる〜！', ko: '강아지가 꼬리를 흔들고 있네~!' },
+    { jp: '抹茶ラテが飲みたくなってきた', ko: '말차 라떼가 마시고 싶어졌어' },
+    { jp: 'あのお店、いつも人気だよね', ko: '저 가게는 늘 인기가 많더라' },
+    { jp: '渋谷って歩いてるだけで楽しい！', ko: '시부야는 걷기만 해도 즐거워!' },
+    { jp: '今日はちょっと風が気持ちいいね', ko: '오늘은 바람이 참 기분 좋네' },
+    { jp: '漫画道場、すごい品揃えらしいよ', ko: '만화 도장에 책이 엄청 많다더라' },
+    { jp: 'ハトがのんびり歩いてるね', ko: '비둘기가 느긋하게 걷고 있네' },
+    { jp: '桜の花びら、ひらひら舞ってる〜', ko: '벚꽃잎이 팔랑팔랑 흩날리네~' },
+    { jp: '写真撮るなら交差点の角がいいよ！', ko: '사진 찍으려면 교차로 모퉁이가 좋아!' },
+    { jp: 'お疲れさまです！', ko: '수고 많으세요!' },
+    { jp: 'タピオカとクレープ、どっちにしよう', ko: '버블티랑 크레페 중 뭘 먹을까' },
+    { jp: '薬局でリップ買っていかなきゃ', ko: '약국에서 립밤 사 가야지' },
+    { jp: 'お買い物、たくさん歩いたな〜', ko: '쇼핑하느라 많이 걸었네~' },
+    { jp: '夜の渋谷もネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!' }
+  ];
+
+  const CAT_LINES = [
+    { jp: 'にゃ〜♪', ko: '야옹~♪' },
+    { jp: 'ごろごろ…', ko: '골골골…' },
+    { jp: 'みゃあ！', ko: '냐앙!' },
+    { jp: 'ふぁ〜あ…ねむいニャ', ko: '하암… 졸리다냥' },
+    { jp: 'にゃん？（なでて？）', ko: '냥? (쓰다듬어 줄래?)' },
+    { jp: 'しっぽゆらゆら〜', ko: '꼬리 살랑살랑~' },
+    { jp: 'ぽかぽか気持ちいいニャ', ko: '따끈따끈 기분 좋다냥' },
+    { jp: 'あ、ワンちゃん発見ニャ！', ko: '앗, 강아지 발견이다냥!' },
+    { jp: 'おやつ持ってるニャ？', ko: '간식 가지고 있냥?' },
+    { jp: 'くるん♪', ko: '데구르르♪' }
+  ];
+
+  function createUniqueDeck(source) {
+    let deck = [];
+    let lastKey = null;
+
+    function refill() {
+      deck = source.slice();
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = tmp;
+      }
+      // Avoid immediate back-to-back repeat across reshuffle boundary
+      if (deck.length > 1 && deck[deck.length - 1].jp === lastKey) {
+        const tmp = deck[0];
+        deck[0] = deck[deck.length - 1];
+        deck[deck.length - 1] = tmp;
+      }
+    }
+
+    return {
+      next(activeKeysSet) {
+        if (deck.length === 0) refill();
+        // Pick an entry not currently displayed in another active bubble
+        let pickIdx = deck.length - 1;
+        if (activeKeysSet && activeKeysSet.size > 0) {
+          for (let i = deck.length - 1; i >= 0; i--) {
+            if (!activeKeysSet.has(deck[i].jp)) {
+              pickIdx = i;
+              break;
+            }
+          }
+        }
+        const item = deck.splice(pickIdx, 1)[0];
+        lastKey = item.jp;
+        return item;
+      },
+      reset() {
+        deck = [];
+        lastKey = null;
+      }
+    };
+  }
+
+  const bumpDeck = createUniqueDeck(PED_BUMP_LINES);
+  const chatDeck = createUniqueDeck(PED_CHAT_LINES);
+  const catDeck = createUniqueDeck(CAT_LINES);
 
   function getLampPoolTexture() {
     if (cachedLampPoolTex) return cachedLampPoolTex;
@@ -164,13 +282,24 @@
     planterSoil: new THREE.BoxGeometry(2.1, 0.1, 0.76),
     guardPost: new THREE.CylinderGeometry(0.045, 0.045, 0.82, 6),
     guardRail: new THREE.BoxGeometry(3.2, 0.08, 0.08),
-    bollard: new THREE.CylinderGeometry(0.09, 0.1, 0.78, 8),
     // Strolling pedestrians
     pedLeg: new THREE.CylinderGeometry(0.11, 0.12, 0.62, 6),
     pedTorso: new THREE.CylinderGeometry(0.22, 0.26, 0.74, 8),
     pedHead: new THREE.SphereGeometry(0.24, 10, 8),
     pedHair: new THREE.SphereGeometry(0.26, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    pedBag: new THREE.BoxGeometry(0.26, 0.34, 0.12)
+    pedBag: new THREE.BoxGeometry(0.26, 0.34, 0.12),
+    // Sparrows & Pigeons
+    birdBody: new THREE.SphereGeometry(0.18, 8, 6),
+    birdHead: new THREE.SphereGeometry(0.12, 7, 6),
+    birdBeak: new THREE.ConeGeometry(0.045, 0.12, 5),
+    birdWing: new THREE.BoxGeometry(0.32, 0.035, 0.16),
+    birdTail: new THREE.BoxGeometry(0.12, 0.03, 0.18),
+    // Neighborhood Cats
+    catBody: new THREE.CapsuleGeometry(0.16, 0.34, 5, 8),
+    catHead: new THREE.SphereGeometry(0.17, 9, 7),
+    catEar: new THREE.ConeGeometry(0.06, 0.13, 4),
+    catLeg: new THREE.CylinderGeometry(0.042, 0.036, 0.22, 6),
+    catTail: new THREE.CylinderGeometry(0.028, 0.036, 0.36, 6)
   };
 
   const MAT = {
@@ -192,6 +321,14 @@
     skin: Toon.toonMat(0xffe1c6),
     pantsDark: Toon.toonMat(0x334155),
     pantsBlue: Toon.toonMat(0x3b5998),
+    beak: Toon.toonMat(0xf59e0b),
+    sparrowBack: Toon.toonMat(0x8d5b3c),
+    sparrowBelly: Toon.toonMat(0xf5ebe0),
+    pigeonGray: Toon.toonMat(0x94a3b8),
+    pigeonDark: Toon.toonMat(0x475569),
+    pigeonNeck: Toon.toonMat(0x14b8a6),
+    darkEye: Toon.toonMat(0x1e293b),
+    pinkNose: Toon.toonMat(0xf472b6),
     cloud: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 }),
     flowers: [0xff8fab, 0xffd166, 0xffffff, 0xc8b6ff, 0x90e0ef].map((c) => Toon.toonMat(c)),
     banners: [0xff5c8a, 0x38bdf8, 0xf59e0b, 0x52b788].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })),
@@ -206,7 +343,6 @@
     g.scale.setScalar(s);
     g.add(Toon.makeContactShadow(1.75, 0.65));
 
-    // Neat stone tree pit curb around sidewalk trees!
     const curb = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 1.15), MAT.brick);
     curb.position.y = 0.08;
     const dirt = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.92), MAT.soil);
@@ -306,7 +442,6 @@
     const globe = new THREE.Mesh(GEO.lampGlobe, glowMat);
     globe.position.set(0, 4.35, 0.85);
 
-    // Colorful Tokyo district street banner flag hanging cleanly from lamp post!
     if (bannerIdx !== undefined && bannerIdx >= 0) {
       const flag = new THREE.Mesh(GEO.lampFlag, MAT.banners[bannerIdx % MAT.banners.length]);
       flag.position.set(0, 3.45, 0.34);
@@ -350,7 +485,6 @@
     const lYel = new THREE.Mesh(lensGeo, yelMat); lYel.position.set(0.17, 5.05, 1.65);
     const lGrn = new THREE.Mesh(lensGeo, grnMat); lGrn.position.set(0.17, 5.05, 2.05);
 
-    // Pedestrian signal box lower on pole
     const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.68, 0.28), MAT.iron);
     pedBox.position.set(0, 3.05, 0.22);
     const pedLamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), grnMat);
@@ -390,7 +524,6 @@
     glass.position.set(0, 1.32, 0.405);
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.28, 0.05), MAT.iron);
     slot.position.set(0, 0.42, 0.405);
-    // Authentic Japanese PET-bottle/can recycling bin right beside the vending machine!
     const bin = new THREE.Mesh(GEO.binBody, MAT.white);
     Toon.addOutline(bin, 1.06, 0x3b2f2f);
     bin.position.set(0.88, 0.46, 0.05);
@@ -398,6 +531,16 @@
     binLid.position.set(0.88, 0.96, 0.05);
     g.add(body, glass, slot, bin, binLid);
     return g;
+  }
+
+  function registerSeat(x, z, yaw, label) {
+    seats.push({
+      id: 'seat_' + seats.length,
+      x,
+      z,
+      yaw: yaw || 0,
+      label: label || '벤치에 앉기'
+    });
   }
 
   function makeParkBench(x, z, yaw) {
@@ -413,6 +556,7 @@
     l1.position.set(-0.75, 0.24, 0);
     const l2 = l1.clone(); l2.position.x = 0.75;
     g.add(seat, back, l1, l2);
+    registerSeat(x, z, yaw, '벤치에 앉기');
     return g;
   }
 
@@ -433,6 +577,7 @@
       const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.46, 8), MAT.wood);
       ch.position.set(sx, 0.23, 0);
       g.add(ch);
+      registerSeat(x + sx, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2, '카페 의자에 앉기');
     }
     return g;
   }
@@ -456,7 +601,6 @@
     }
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.46), MAT.wood);
     bench.position.set(-0.2, 0.52, -0.25);
-    // Classic Japanese Bus Stop round blue sign pole
     const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.35, 8), MAT.white);
     signPole.position.set(2.15, 1.18, 0.25);
     const disk = new THREE.Mesh(
@@ -466,6 +610,9 @@
     disk.rotation.x = Math.PI / 2;
     disk.position.set(2.15, 2.25, 0.25);
     g.add(roof, backGlass, bench, signPole, disk);
+    // Register bus shelter bench as sittable!
+    const cosY = Math.cos(yaw || 0), sinY = Math.sin(yaw || 0);
+    registerSeat(x - 0.2 * cosY - 0.25 * sinY, z + 0.2 * sinY - 0.25 * cosY, yaw, '정류장 벤치에 앉기');
     return g;
   }
 
@@ -507,6 +654,130 @@
     sign.position.set(0, 5.4, 0);
     g.add(sign);
     return g;
+  }
+
+  function makeBirdMesh(species) {
+    const isPigeon = species === 'pigeon';
+    const g = new THREE.Group();
+    const scale = isPigeon ? 1.25 : 0.88;
+    g.scale.setScalar(scale);
+
+    const bodyMat = isPigeon ? MAT.pigeonGray : MAT.sparrowBack;
+    const wingMat = isPigeon ? MAT.pigeonDark : MAT.sparrowBack;
+    const headMat = isPigeon ? MAT.pigeonDark : MAT.sparrowBack;
+
+    const body = new THREE.Mesh(GEO.birdBody, bodyMat);
+    body.scale.set(0.85, 0.78, 1.35);
+    g.add(body);
+
+    if (!isPigeon) {
+      // Cute cream sparrow belly
+      const belly = new THREE.Mesh(GEO.birdBody, MAT.sparrowBelly);
+      belly.scale.set(0.75, 0.65, 1.15);
+      belly.position.y = -0.05;
+      g.add(belly);
+    } else {
+      // Iridescent teal pigeon neck band
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.08, 7), MAT.pigeonNeck);
+      neck.position.set(0, 0.07, 0.16);
+      g.add(neck);
+    }
+
+    const head = new THREE.Mesh(GEO.birdHead, headMat);
+    head.position.set(0, 0.13, 0.21);
+    const beak = new THREE.Mesh(GEO.birdBeak, MAT.beak);
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, 0.11, 0.35);
+    const tail = new THREE.Mesh(GEO.birdTail, wingMat);
+    tail.position.set(0, 0.04, -0.27);
+    tail.rotation.x = 0.22;
+    g.add(head, beak, tail);
+
+    // Articulated wing pivots
+    const wingL = new THREE.Group();
+    wingL.position.set(-0.12, 0.05, 0.02);
+    const wMeshL = new THREE.Mesh(GEO.birdWing, wingMat);
+    wMeshL.position.x = -0.15;
+    wingL.add(wMeshL);
+
+    const wingR = new THREE.Group();
+    wingR.position.set(0.12, 0.05, 0.02);
+    const wMeshR = new THREE.Mesh(GEO.birdWing, wingMat);
+    wMeshR.position.x = 0.15;
+    wingR.add(wMeshR);
+
+    g.add(wingL, wingR);
+    return { group: g, wingL, wingR };
+  }
+
+  function makeCatMesh(coat) {
+    // Coats: 'calico', 'tabby', 'tuxedo', 'black', 'white'
+    const g = new THREE.Group();
+    g.add(Toon.makeContactShadow(0.42, 0.52));
+
+    const palettes = {
+      calico: { body: 0xfff8f0, head: 0xfff8f0, patch1: 0xf59e0b, patch2: 0x2d2424, collar: 0xef4444 },
+      tabby:  { body: 0xf4a261, head: 0xf4a261, patch1: 0xe76f51, patch2: 0xfff3d6, collar: 0x38bdf8 },
+      tuxedo: { body: 0x1e293b, head: 0x1e293b, patch1: 0xfffdf7, patch2: 0xfffdf7, collar: 0xff5c8a },
+      black:  { body: 0x222636, head: 0x222636, patch1: 0x222636, patch2: 0x334155, collar: 0xfbbf24 },
+      white:  { body: 0xfffdf7, head: 0xfffdf7, patch1: 0xfde68a, patch2: 0xffb7c5, collar: 0x22c55e }
+    };
+    const pal = palettes[coat] || palettes.calico;
+    const bodyMat = Toon.toonMat(pal.body);
+    const headMat = Toon.toonMat(pal.head);
+    const p1Mat = Toon.toonMat(pal.patch1);
+
+    const body = new THREE.Mesh(GEO.catBody, bodyMat);
+    Toon.addOutline(body, 1.07, 0x2d2424);
+    body.rotation.x = Math.PI / 2;
+    body.position.set(0, 0.28, 0);
+    g.add(body);
+
+    if (coat === 'calico' || coat === 'tabby') {
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(0.13, 7, 6), p1Mat);
+      patch.scale.set(1.1, 0.7, 1.2);
+      patch.position.set(0.05, 0.34, -0.05);
+      g.add(patch);
+    }
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.44, 0.28);
+    const head = new THREE.Mesh(GEO.catHead, headMat);
+    Toon.addOutline(head, 1.08, 0x2d2424);
+    const earL = new THREE.Mesh(GEO.catEar, coat === 'calico' ? p1Mat : headMat);
+    earL.position.set(-0.1, 0.16, 0.02);
+    earL.rotation.z = 0.22;
+    const earR = new THREE.Mesh(GEO.catEar, headMat);
+    earR.position.set(0.1, 0.16, 0.02);
+    earR.rotation.z = -0.22;
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), coat === 'black' ? Toon.toonMat(0xfde047) : MAT.darkEye);
+    eyeL.position.set(-0.065, 0.03, 0.15);
+    const eyeR = eyeL.clone(); eyeR.position.x = 0.065;
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 5), MAT.pinkNose);
+    nose.position.set(0, -0.01, 0.165);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.024, 6, 12), Toon.toonMat(pal.collar));
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, -0.1, -0.04);
+    headGroup.add(head, earL, earR, eyeL, eyeR, nose, collar);
+    g.add(headGroup);
+
+    const legCoords = [[-0.09, 0.12, 0.16], [0.09, 0.12, 0.16], [-0.09, 0.12, -0.16], [0.09, 0.12, -0.16]];
+    const legs = legCoords.map(([lx, ly, lz]) => {
+      const lg = new THREE.Mesh(GEO.catLeg, coat === 'tuxedo' ? MAT.white : bodyMat);
+      lg.position.set(lx, ly, lz);
+      g.add(lg);
+      return lg;
+    });
+
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, 0.32, -0.26);
+    const tail = new THREE.Mesh(GEO.catTail, coat === 'calico' ? Toon.toonMat(pal.patch2) : bodyMat);
+    tail.position.set(0, 0.16, -0.06);
+    tail.rotation.x = -0.45;
+    tailPivot.add(tail);
+    g.add(tailPivot);
+
+    return { group: g, headGroup, legs, tailPivot };
   }
 
   function makeMiniVehicle(style) {
@@ -585,7 +856,7 @@
       bag.position.set(0.28, 0.72, 0.05);
       g.add(bag);
     }
-    return { group: g, legL, legR };
+    return { group: g, legL, legR, torso };
   }
 
   function makeCloud(x, y, z, scale) {
@@ -602,16 +873,57 @@
     return g;
   }
 
-  function populate(worldGroup, osm, npcs) {
+  function showSpeechBubble(targetObj, line, offsetY, isCat) {
+    if (!bubbleLayer || !line) return null;
+    // Cap concurrent bubbles at 3 so screen stays crisp & readable
+    while (activeBubbles.length >= 3) {
+      const old = activeBubbles.shift();
+      if (old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
+    }
+    const el = document.createElement('div');
+    el.className = 'ped-chat-bubble' + (isCat ? ' cat-bubble' : '');
+    el.innerHTML = `<span class="ped-chat-jp">${line.jp}</span><span class="ped-chat-ko">${line.ko}</span>`;
+    el.style.display = 'none';
+    bubbleLayer.appendChild(el);
+    const entry = { el, target: targetObj, offsetY: offsetY || 2.15, timer: 3.3, textKey: line.jp };
+    activeBubbles.push(entry);
+    return entry;
+  }
+
+  function hideChatBubbles() {
+    for (const b of activeBubbles) {
+      if (b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el);
+    }
+    activeBubbles = [];
+  }
+
+  function populate(worldGroup, osm, npcs, fxLayer) {
     if (propGroup && propGroup.parent) propGroup.parent.remove(propGroup);
+    if (bubbleLayer && bubbleLayer.parentNode) bubbleLayer.parentNode.removeChild(bubbleLayer);
     propGroup = new THREE.Group();
     worldGroup.add(propGroup);
+
+    const layerParent = fxLayer || document.getElementById('world-fx-layer');
+    if (layerParent) {
+      bubbleLayer = document.createElement('div');
+      bubbleLayer.id = 'ped-bubble-layer';
+      bubbleLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden;';
+      layerParent.appendChild(bubbleLayer);
+    }
+
     clouds = [];
     vehicles = [];
     pedestrians = [];
+    birds = [];
+    cats = [];
+    seats = [];
+    activeBubbles = [];
     trafficSignals = [];
     lampGlowMats = [];
     lampPoolMats = [];
+    bumpDeck.reset();
+    chatDeck.reset();
+    catDeck.reset();
 
     const mapApi = window.ShibuyaMap;
     const cleanData = mapApi && mapApi.getCleanRoads ? mapApi.getCleanRoads() : null;
@@ -625,7 +937,6 @@
     for (const s of dbShops) {
       occupied.push([s.wx, s.wz], [s.doorX, s.doorZ], [s.doorX + Math.sin(s.yaw) * 3.2, s.doorZ + Math.cos(s.yaw) * 3.2]);
     }
-    // Keep Scramble center, Hachiko, Quest Board, Quiz Board, North Gate clear
     occupied.push([0, 0], [0, 6], [18, 46], [38, 56], [28, 16], [0, -21], [0, -24], [0, -27], [13.5, -13.5], [-15.5, 13.5]);
 
     function canPlace(x, z, minClear, roadPad) {
@@ -638,7 +949,7 @@
       return true;
     }
 
-    // 1) Iconic Shibuya Scramble Crossing 4 Corner Traffic Lights + Arched Streetlamps!
+    // 1) Iconic Shibuya Scramble Crossing 4 Corner Traffic Lights
     const scrambleCorners = [
       { x: -16.2, z: -14.8, yaw: Math.PI * 0.25 },
       { x: 16.4, z: -15.2, yaw: -Math.PI * 0.25 },
@@ -652,7 +963,6 @@
       }
     });
 
-    // Traffic Lights at major vehicular intersections across Shibuya!
     let sigCount = 0;
     for (const ix of intersections) {
       if (sigCount >= 14) break;
@@ -673,7 +983,7 @@
       occupied.push([archPos.x, archPos.z]);
     }
 
-    // 3) Sidewalk Guardrails (ガードレール) & Arched Streetlamps with Shibuya Flags along Major Avenues!
+    // 3) Sidewalk Guardrails & Arched Streetlamps with Shibuya Flags along Major Avenues
     let railCount = 0;
     let lampCount = 0;
     for (let ri = 0; ri < vehRoads.length; ri++) {
@@ -690,7 +1000,6 @@
         const mz = (a[1] + b[1]) * 0.5;
 
         for (const side of [1, -1]) {
-          // Guardrail right along avenue curb
           if (railCount < 42 && len >= 9.0 && (pi + ri) % 2 === 0) {
             const gx = mx + nx * (hw + 1.15) * side;
             const gz = mz + nz * (hw + 1.15) * side;
@@ -700,7 +1009,6 @@
               railCount++;
             }
           }
-          // Arched streetlamp with banner facing the street
           if (lampCount < 46 && (pi + (side > 0 ? 0 : 1)) % 2 === 0) {
             const lx = a[0] + dx * 0.28 + nx * (hw + 1.7) * side;
             const lz = a[1] + dz * 0.28 + nz * (hw + 1.7) * side;
@@ -715,7 +1023,7 @@
       }
     }
 
-    // 4) Lush Sakura & Spring Green Street Trees along Sidewalks & Parks (strictly off asphalt!)
+    // 4) Lush Sakura & Spring Green Street Trees along Sidewalks & Parks
     let treeCount = 0;
     for (let ri = 0; ri < roadList.length && treeCount < 88; ri++) {
       const r = roadList[ri];
@@ -739,7 +1047,6 @@
       }
     }
 
-    // Fill Northeast Miyashita Park & East Plaza green voids with a cozy sakura park grove!
     const parkSpots = [
       [78, -68], [88, -82], [68, -84], [96, -60], [108, -85], [116, -104], [84, -106], [70, -48],
       [112, 42], [126, 28], [108, 60], [26, 54], [10, 52], [28, 38], [-22, 18], [-24, -14], [22, -16]
@@ -751,11 +1058,25 @@
       }
     });
 
-    // 5) Rich Tokyo Street Furniture (Planters, Vending+Bins, Benches, Postboxes, Bus Shelters, Bike Racks, Cafe Parasols!)
+    // 5) Rich Tokyo Street Furniture (Sittable Benches, Cafe Parasols, Bus Shelters, Planters, Vending+Bins, Bike Racks, Postboxes)
     let furnCount = 0;
     let busCount = 0;
     const vendColors = [0xff6b6b, 0x4ea8de, 0xfff3d6, 0x74c69d];
     const parasolCols = [0xff8fab, 0x38bdf8, 0xfbbf24, 0x74c69d];
+
+    // Guaranteed prominent sittable benches right near Scramble & Hachiko for immediate cozy discovery!
+    const heroBenches = [
+      [-22.5, 10.0, Math.PI * 0.42],
+      [17.5, -18.5, -Math.PI * 0.72],
+      [13.5, 43.0, Math.PI * 0.25],
+      [22.5, 43.0, -Math.PI * 0.25]
+    ];
+    for (const [bx, bz, byaw] of heroBenches) {
+      if (canPlace(bx, bz, 3.0, 0.8)) {
+        propGroup.add(makeParkBench(bx, bz, byaw));
+        occupied.push([bx, bz]);
+      }
+    }
 
     for (let ri = 0; ri < roadList.length && furnCount < 96; ri++) {
       const r = roadList[ri];
@@ -795,11 +1116,10 @@
       }
     }
 
-    // Cozy Cafe Parasols & Benches around Hachiko Square & Miyashita Park Plazas
     const plazaFurniture = [
-      [14, 42, 'parasol'], [22, 42, 'bench'], [15, 51, 'bench'], [23, 50, 'parasol'],
+      [14, 42, 'parasol'], [15, 51, 'bench'], [23, 50, 'parasol'],
       [76, -74, 'parasol'], [84, -76, 'bench'], [90, -68, 'parasol'],
-      [-20, 12, 'planter'], [-20, 18, 'bench'], [21, -12, 'planter'], [18, -19, 'bench']
+      [-20, 12, 'planter'], [-20, 18, 'bench'], [21, -12, 'planter']
     ];
     plazaFurniture.forEach(([fx, fz, kind], idx) => {
       if (!canPlace(fx, fz, 3.6, 0.8)) return;
@@ -809,7 +1129,7 @@
       occupied.push([fx, fz]);
     });
 
-    // 6) Wildflower Clusters & Bushes (strictly off vehicular roads!)
+    // 6) Wildflower Clusters & Bushes
     let flowerCount = 0;
     for (let i = 0; i < 280 && flowerCount < 75; i++) {
       const ang = i * 2.39996;
@@ -823,8 +1143,86 @@
       }
     }
 
-    // 7) 28 Animated Strolling Shibuya Pedestrians (Scramble Crossers + Sidewalk Walkers!)
-    // First 8 pedestrians actively stroll across Scramble Crossing diagonals & perimeter crosswalks!
+    // 7) Solo Flying & Plaza-Hopping Sparrows (참새) & Pigeons (비둘기)!
+    // 10 solo soaring birds on wide varied individual loops across Shibuya!
+    const skyBirdSpecs = [
+      { species: 'sparrow', cx: 0, cz: 0, rx: 32, rz: 24, alt: 6.2, speed: 0.42, phase: 0.0 },
+      { species: 'pigeon',  cx: 12, cz: -18, rx: 46, rz: 36, alt: 9.0, speed: -0.32, phase: 1.3 },
+      { species: 'sparrow', cx: -24, cz: -28, rx: 38, rz: 28, alt: 5.8, speed: 0.48, phase: 2.5 },
+      { species: 'pigeon',  cx: 22, cz: 38, rx: 42, rz: 34, alt: 8.2, speed: 0.34, phase: 3.7 },
+      { species: 'sparrow', cx: -45, cz: 18, rx: 40, rz: 32, alt: 7.4, speed: -0.44, phase: 4.8 },
+      { species: 'pigeon',  cx: 65, cz: -40, rx: 52, rz: 44, alt: 10.5, speed: 0.28, phase: 0.7 },
+      { species: 'sparrow', cx: -65, cz: -55, rx: 48, rz: 38, alt: 7.0, speed: 0.45, phase: 1.9 },
+      { species: 'pigeon',  cx: 35, cz: 15, rx: 58, rz: 42, alt: 11.8, speed: -0.30, phase: 3.1 },
+      { species: 'sparrow', cx: 8, cz: -60, rx: 44, rz: 30, alt: 6.6, speed: 0.46, phase: 5.4 },
+      { species: 'pigeon',  cx: -15, cz: 55, rx: 50, rz: 36, alt: 9.6, speed: 0.33, phase: 4.2 }
+    ];
+    for (const sp of skyBirdSpecs) {
+      const vis = makeBirdMesh(sp.species);
+      propGroup.add(vis.group);
+      birds.push({ ...vis, mode: 'fly', ...sp });
+    }
+
+    // 5 individual plaza birds (hopping/pecking on sidewalks & taking flight gracefully when approached!)
+    const groundBirdAnchors = [
+      [-12.5, -16.5, 'pigeon'],
+      [15.0, 44.5, 'pigeon'],
+      [-17.2, 11.2, 'sparrow'],
+      [14.5, -16.2, 'sparrow'],
+      [78.0, -72.0, 'pigeon']
+    ];
+    groundBirdAnchors.forEach(([bx, bz, species], idx) => {
+      const safe = mapApi && mapApi.findSidewalkPos ? mapApi.findSidewalkPos(bx, bz, 8) : { x: bx, z: bz };
+      const vis = makeBirdMesh(species);
+      vis.group.position.set(safe.x, 0.14, safe.z);
+      propGroup.add(vis.group);
+      birds.push({
+        ...vis,
+        species,
+        mode: 'ground',
+        homeX: safe.x,
+        homeZ: safe.z,
+        x: safe.x,
+        y: 0.14,
+        z: safe.z,
+        yaw: idx * 1.4,
+        scaredTimer: 0,
+        hopPhase: idx * 1.7
+      });
+    });
+
+    // 8) 8 Neighborhood Shibuya Cats (고양이) spotted occasionally along cozy sidewalks & plazas!
+    const catSpecs = [
+      { coat: 'calico', x: -20.8, z: 12.2, stroll: true },
+      { coat: 'tabby',  x: 15.2,  z: -16.8, stroll: false },
+      { coat: 'tuxedo', x: 20.5,  z: 44.2, stroll: true },
+      { coat: 'white',  x: -18.5, z: -26.0, stroll: true },
+      { coat: 'black',  x: -44.0, z: -48.0, stroll: false },
+      { coat: 'calico', x: 78.0,  z: -74.0, stroll: true },
+      { coat: 'tabby',  x: -64.0, z: 22.0, stroll: false },
+      { coat: 'tuxedo', x: 42.0,  z: 30.0, stroll: true }
+    ];
+    catSpecs.forEach((cs, idx) => {
+      const safe = mapApi && mapApi.findSidewalkPos ? mapApi.findSidewalkPos(cs.x, cs.z, 12) : { x: cs.x, z: cs.z };
+      const vis = makeCatMesh(cs.coat);
+      vis.group.position.set(safe.x, 0, safe.z);
+      vis.group.rotation.y = idx * 1.1;
+      propGroup.add(vis.group);
+      cats.push({
+        ...vis,
+        coat: cs.coat,
+        homeX: safe.x,
+        homeZ: safe.z,
+        x: safe.x,
+        z: safe.z,
+        yaw: idx * 1.1,
+        stroll: cs.stroll,
+        phase: idx * 1.5,
+        chatCd: 0
+      });
+    });
+
+    // 9) 28 Animated Strolling Shibuya Pedestrians (reacting with unique speech bubbles when player approaches/bumps!)
     const scramblePaths = [
       [[-14, -11], [14, -11]],
       [[14, 11], [-14, 11]],
@@ -846,11 +1244,12 @@
         dir: 1,
         t: (i * 0.19) % 0.9,
         speed: 1.85 + (i % 3) * 0.35,
-        phase: i * 1.1
+        phase: i * 1.1,
+        chatCd: 0,
+        reactTimer: 0
       });
     }
 
-    // Remaining 20 pedestrians stroll smoothly along real cleaned pedestrian walkways & Center-gai!
     const goodWalks = walkRoads.filter((r) => r.pts && r.pts.length >= 2 && Math.hypot(r.pts[0][0], r.pts[0][1]) < 140);
     for (let i = 0; i < 20 && goodWalks.length > 0; i++) {
       const r = goodWalks[(i * 3) % goodWalks.length];
@@ -863,11 +1262,13 @@
         dir: i % 2 === 0 ? 1 : -1,
         t: (i * 0.23) % 0.95,
         speed: 1.7 + (i % 4) * 0.3,
-        phase: i * 0.9
+        phase: i * 0.9,
+        chatCd: 0,
+        reactTimer: 0
       });
     }
 
-    // 8) Fluffy 3D Drifting Clouds across the spring sky!
+    // 10) Fluffy 3D Drifting Clouds across the spring sky
     for (let i = 0; i < 14; i++) {
       const cx = (i * 53 % 320) - 160;
       const cy = 48 + (i % 4) * 7;
@@ -877,7 +1278,7 @@
       clouds.push({ mesh: cl, speed: 1.2 + (i % 3) * 0.5 });
     }
 
-    // 9) Drifting Pink Sakura Petals (240 gentle particles!)
+    // 11) Drifting Pink Sakura Petals
     const pCount = 240;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
@@ -898,7 +1299,7 @@
     petalsPoints = new THREE.Points(pGeo, pMat);
     propGroup.add(petalsPoints);
 
-    // 10) Moving Cute Mini Shibuya Vehicles ONLY along stitched long wide avenues!
+    // 12) Moving Cute Mini Shibuya Vehicles
     const longRoutes = (osm.vehicleRoutes && osm.vehicleRoutes.length)
       ? osm.vehicleRoutes
       : vehRoads.filter((r) => (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary') && r.pts && r.pts.length >= 6);
@@ -923,14 +1324,27 @@
     }
   }
 
-  function update(dt, time, player) {
+  function findNearestSeat(px, pz, maxD) {
+    let best = null;
+    let bestDist = maxD || 2.8;
+    for (const s of seats) {
+      const d = Math.hypot(s.x - px, s.z - pz);
+      if (d < bestDist) {
+        bestDist = d;
+        best = s;
+      }
+    }
+    return best ? { seat: best, dist: bestDist } : null;
+  }
+
+  function update(dt, time, player, projectToScreen) {
     // Drift clouds gently
     for (const c of clouds) {
       c.mesh.position.x += c.speed * dt;
       if (c.mesh.position.x > 180) c.mesh.position.x = -180;
     }
 
-    // Cycle Tokyo Traffic Lights gently (12s cycle)
+    // Cycle Tokyo Traffic Lights
     const sigCycle = time % 12;
     for (const s of trafficSignals) {
       const localT = (sigCycle + s.phase * 6) % 12;
@@ -941,8 +1355,103 @@
       s.redMat.color.setHex(!isGreen && !isYellow ? 0xef4444 : 0x1e293b);
     }
 
-    // Animate 28 Strolling Shibuya Pedestrians
+    // Animate Solo Flying & Plaza-Hopping Sparrows / Pigeons!
+    for (const b of birds) {
+      if (b.mode === 'fly') {
+        const ang = time * b.speed + b.phase;
+        const nx = b.cx + Math.cos(ang) * b.rx;
+        const nz = b.cz + Math.sin(ang) * b.rz + Math.sin(ang * 2) * 5.0;
+        const ny = b.alt + Math.sin(time * 1.4 + b.phase) * 1.25;
+        const vx = -Math.sin(ang) * b.rx * b.speed;
+        const vz = (Math.cos(ang) * b.rz + Math.cos(ang * 2) * 10.0) * b.speed;
+        b.group.position.set(nx, ny, nz);
+        b.group.rotation.y = Math.atan2(vx, vz);
+        // Alternate brisk flaps & graceful glides
+        const glideWindow = Math.sin(time * 1.8 + b.phase);
+        const flap = glideWindow > -0.25 ? Math.sin(time * (b.species === 'sparrow' ? 22 : 14) + b.phase) * 0.72 : 0.12;
+        b.wingL.rotation.z = flap;
+        b.wingR.rotation.z = -flap;
+      } else {
+        // Ground-pecking plaza bird that flutters up & arcs away if player walks close!
+        const distP = player ? Math.hypot(b.x - player.x, b.z - player.z) : 99;
+        if (b.scaredTimer <= 0 && distP < 4.0) {
+          b.scaredTimer = 4.2;
+          b.escapeAng = Math.atan2(b.x - player.x, b.z - player.z);
+        }
+        if (b.scaredTimer > 0) {
+          b.scaredTimer -= dt;
+          const prog = 1 - b.scaredTimer / 4.2; // 0 -> 1
+          const arcY = Math.sin(prog * Math.PI) * 5.8 + 0.14;
+          const orbit = prog * Math.PI * 2;
+          b.x = b.homeX + Math.sin(b.escapeAng + orbit) * Math.sin(prog * Math.PI) * 7.5;
+          b.z = b.homeZ + Math.cos(b.escapeAng + orbit) * Math.sin(prog * Math.PI) * 7.5;
+          b.y = arcY;
+          b.group.position.set(b.x, b.y, b.z);
+          b.group.rotation.y = b.escapeAng + orbit + Math.PI * 0.5;
+          const flap = Math.sin(time * 24 + b.hopPhase) * 0.8;
+          b.wingL.rotation.z = flap;
+          b.wingR.rotation.z = -flap;
+        } else {
+          // Gentle hopping & pecking around home spot
+          const hopT = Math.abs(Math.sin(time * 3.8 + b.hopPhase));
+          const wanderA = time * 0.45 + b.hopPhase;
+          b.x = b.homeX + Math.cos(wanderA) * 1.25;
+          b.z = b.homeZ + Math.sin(wanderA * 0.8) * 1.25;
+          b.y = 0.14 + (hopT > 0.72 ? (hopT - 0.72) * 0.45 : 0);
+          b.group.position.set(b.x, b.y, b.z);
+          b.group.rotation.y = wanderA + Math.PI * 0.5;
+          b.wingL.rotation.z = 0.08;
+          b.wingR.rotation.z = -0.08;
+        }
+      }
+    }
+
+    // Active bubble keys set for duplicate prevention
+    const activeKeys = new Set(activeBubbles.map((ab) => ab.textKey));
+
+    // Animate Neighborhood Shibuya Cats!
+    for (const c of cats) {
+      if (c.chatCd > 0) c.chatCd -= dt;
+      c.tailPivot.rotation.z = Math.sin(time * 3.4 + c.phase) * 0.42;
+
+      const distP = player ? Math.hypot(c.x - player.x, c.z - player.z) : 99;
+      if (distP < 4.5 && player) {
+        // Cat pauses, turns head toward player, and meows uniquely!
+        const targetYaw = Math.atan2(player.x - c.x, player.z - c.z);
+        c.group.rotation.y += (targetYaw - c.group.rotation.y) * Math.min(1, dt * 6);
+        c.headGroup.rotation.x = -0.18 + Math.sin(time * 5 + c.phase) * 0.08;
+        c.legs.forEach((lg) => { lg.rotation.x *= 0.85; });
+        if (c.chatCd <= 0 && projectToScreen) {
+          c.chatCd = 14.0;
+          const line = catDeck.next(activeKeys);
+          activeKeys.add(line.jp);
+          showSpeechBubble(c.group, line, 1.05, true);
+        }
+      } else {
+        c.headGroup.rotation.x = Math.sin(time * 1.8 + c.phase) * 0.08;
+        if (c.stroll) {
+          const a = time * 0.35 + c.phase;
+          const nx = c.homeX + Math.cos(a) * 2.1;
+          const nz = c.homeZ + Math.sin(a * 0.7) * 2.1;
+          const dx = nx - c.x, dz = nz - c.z;
+          c.x = nx;
+          c.z = nz;
+          c.group.position.set(c.x, 0, c.z);
+          if (Math.hypot(dx, dz) > 0.001) c.group.rotation.y = Math.atan2(dx, dz);
+          const sw = Math.sin(time * 6.5 + c.phase) * 0.35;
+          c.legs[0].rotation.x = sw;
+          c.legs[3].rotation.x = sw;
+          c.legs[1].rotation.x = -sw;
+          c.legs[2].rotation.x = -sw;
+        }
+      }
+    }
+
+    // Animate 28 Strolling Shibuya Pedestrians + Unique Proximity/Bump Speech Bubbles!
     for (const p of pedestrians) {
+      if (p.chatCd > 0) p.chatCd -= dt;
+      if (p.reactTimer > 0) p.reactTimer -= dt;
+
       const a = p.pts[p.seg];
       const b = p.pts[p.seg + 1];
       if (!a || !b) {
@@ -953,9 +1462,21 @@
       const dx = b[0] - a[0];
       const dz = b[1] - a[1];
       const segLen = Math.max(0.5, Math.hypot(dx, dz));
-      const distPlayer = player ? Math.hypot(p.group.position.x - player.x, p.group.position.z - player.z) : 99;
+      const curX = a[0] + dx * p.t;
+      const curZ = a[1] + dz * p.t;
+      const distPlayer = player ? Math.hypot(curX - player.x, curZ - player.z) : 99;
 
-      if (distPlayer > 2.0) {
+      // Trigger non-repeating reaction speech bubble when player approaches or bumps!
+      if (player && projectToScreen && distPlayer < 3.9 && p.chatCd <= 0) {
+        const isBump = distPlayer < 2.1;
+        const line = isBump ? bumpDeck.next(activeKeys) : chatDeck.next(activeKeys);
+        activeKeys.add(line.jp);
+        showSpeechBubble(p.group, line, 2.25, false);
+        p.chatCd = 13.0;
+        p.reactTimer = isBump ? 1.4 : 0.9;
+      }
+
+      if (distPlayer > 2.2 && p.reactTimer <= 0) {
         p.t += p.dir * (p.speed / segLen) * dt;
         if (p.t >= 1) {
           if (p.seg < p.pts.length - 2) { p.seg++; p.t = 0; }
@@ -967,17 +1488,51 @@
         const walkSwing = Math.sin(time * 7.5 + p.phase) * 0.45;
         p.legL.rotation.x = walkSwing;
         p.legR.rotation.x = -walkSwing;
+        p.torso.position.y = 0.96;
+        const x = a[0] + dx * p.t;
+        const z = a[1] + dz * p.t;
+        p.group.position.set(x, 0, z);
+        p.group.rotation.y = Math.atan2(dx * p.dir, dz * p.dir);
       } else {
-        p.legL.rotation.x *= 0.85;
-        p.legR.rotation.x *= 0.85;
+        // Politely stop, turn toward player, and give a subtle greeting bounce!
+        p.legL.rotation.x *= 0.82;
+        p.legR.rotation.x *= 0.82;
+        p.torso.position.y = 0.96 + (p.reactTimer > 0 ? Math.abs(Math.sin(time * 12)) * 0.08 : 0);
+        p.group.position.set(curX, 0, curZ);
+        if (player) {
+          const faceYaw = Math.atan2(player.x - curX, player.z - curZ);
+          let diff = faceYaw - p.group.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          p.group.rotation.y += diff * Math.min(1, dt * 8);
+        }
       }
-      const x = a[0] + dx * p.t;
-      const z = a[1] + dz * p.t;
-      p.group.position.set(x, 0, z);
-      p.group.rotation.y = Math.atan2(dx * p.dir, dz * p.dir);
     }
 
-    // Swirl falling sakura petals gently in the breeze
+    // Update & project active speech bubbles cleanly
+    for (let i = activeBubbles.length - 1; i >= 0; i--) {
+      const ab = activeBubbles[i];
+      ab.timer -= dt;
+      if (ab.timer <= 0 || !ab.target || !ab.target.parent) {
+        if (ab.el && ab.el.parentNode) ab.el.parentNode.removeChild(ab.el);
+        activeBubbles.splice(i, 1);
+        continue;
+      }
+      if (projectToScreen) {
+        const pos = ab.target.position;
+        const sp = projectToScreen(new THREE.Vector3(pos.x, pos.y + ab.offsetY, pos.z));
+        if (sp.visible) {
+          ab.el.style.display = 'flex';
+          ab.el.style.left = sp.x + 'px';
+          ab.el.style.top = sp.y + 'px';
+          ab.el.style.opacity = ab.timer < 0.45 ? String(Math.max(0, ab.timer / 0.45)) : '1';
+        } else {
+          ab.el.style.display = 'none';
+        }
+      }
+    }
+
+    // Swirl falling sakura petals
     if (petalsPoints) {
       const arr = petalsPoints.geometry.attributes.position.array;
       for (let i = 0; i < arr.length; i += 3) {
@@ -1050,6 +1605,16 @@
   window.ShibuyaProps = {
     populate,
     update,
-    setTimeOfDay
+    setTimeOfDay,
+    hideChatBubbles,
+    getSeats: () => seats,
+    findNearestSeat,
+    getLivingStats: () => ({
+      birds: birds.length,
+      cats: cats.length,
+      seats: seats.length,
+      pedestrians: pedestrians.length,
+      activeBubbles: activeBubbles.map((b) => b.textKey)
+    })
   };
 })();
