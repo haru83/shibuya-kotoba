@@ -1030,9 +1030,10 @@
     indoorLabelLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden;';
     fxLayer.appendChild(indoorLabelLayer);
 
+    const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const exitLabel = document.createElement('div');
     exitLabel.className = 'world-marker';
-    exitLabel.textContent = '🚪 나가기 (시부야 거리)';
+    exitLabel.innerHTML = `${ico('door')} 나가기 (시부야 거리)`;
     indoorLabelLayer.appendChild(exitLabel);
 
     const shopNpcs = (allNpcs || []).filter((n) => n.shopId === shop.id);
@@ -1047,7 +1048,7 @@
 
       const labelEl = document.createElement('div');
       labelEl.className = `world-marker npc-bubble ${cfg.type === 'anime' ? 'anime' : 'keigo'}${done ? ' done' : ''}`;
-      labelEl.innerHTML = `<span class="nb-ico">${cfg.icon || '💬'}</span><span class="nb-name">${done ? '✓ ' : '🎙️ '}${cfg.name}</span><span class="nb-title">${cfg.title}</span>`;
+      labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>`;
       indoorLabelLayer.appendChild(labelEl);
 
       return { ...cfg, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, phase: idx * 0.8, model, labelEl };
@@ -1077,7 +1078,8 @@
         n.model.ringMat.color.setHex(col);
         n.model.gemMat.color.setHex(col);
         n.labelEl.classList.toggle('done', done);
-        n.labelEl.innerHTML = `<span class="nb-ico">${n.icon || '💬'}</span><span class="nb-name">${done ? '✓ ' : '🎙️ '}${n.name}</span><span class="nb-title">${n.title}</span>`;
+        const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
+        n.labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (n.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${n.name}</span><span class="nb-title">${n.title}</span>`;
       }
     }
   }

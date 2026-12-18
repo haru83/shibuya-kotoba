@@ -25,6 +25,53 @@
   <script defer src="js/study-ui.js"></script>
 </head>
 <body class="furigana-on pitch-on">
+  <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="k-ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></symbol>
+      <symbol id="k-ico-sunset" viewBox="0 0 24 24"><path d="M12 3v4m-7.07 3.93 1.41 1.41M2 17h20M5 21h14m-1.34-10.07-1.41 1.41M8 17a4 4 0 0 1 8 0"/></symbol>
+      <symbol id="k-ico-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+      <symbol id="k-ico-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></symbol>
+      <symbol id="k-ico-door" viewBox="0 0 24 24"><path d="M13 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-5z"/><path d="M13 4v16"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="k-ico-map" viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><path d="M9 3v15m6-12v15"/></symbol>
+      <symbol id="k-ico-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9"/></symbol>
+      <symbol id="k-ico-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></symbol>
+      <symbol id="k-ico-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/></symbol>
+      <symbol id="k-ico-city" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l6-3v17m2 0V10l6-2v13"/><path d="M8 10h.01M8 14h.01M16 13h.01M16 17h.01"/></symbol>
+      <symbol id="k-ico-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.2-6.5L14 17v4m-5-9 3-2.5 3 2.5 2.5 1"/></symbol>
+      <symbol id="k-ico-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+      <symbol id="k-ico-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5V20"/><path d="M8 7h8m-8 4h6"/></symbol>
+      <symbol id="k-ico-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="k-ico-paw" viewBox="0 0 24 24"><circle cx="7.5" cy="9" r="1.8"/><circle cx="12" cy="6.8" r="1.8"/><circle cx="16.5" cy="9" r="1.8"/><path d="M8.2 15.6c0-2 1.7-3.6 3.8-3.6s3.8 1.6 3.8 3.6c0 1.8-1.4 3.2-3.8 3.2s-3.8-1.4-3.8-3.2Z"/></symbol>
+      <symbol id="k-ico-bolt" viewBox="0 0 24 24"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10"/></symbol>
+      <symbol id="k-ico-flame" viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-3.2 7-7.2 0-3.5-2.3-6.6-4.7-9.1-.3 2.1-1.4 3.3-2.5 3.7C11.4 6 9.8 3.6 8.8 2 6.3 5.2 5 9 5 13.8 5 18.6 7.8 22 12 22Z"/></symbol>
+      <symbol id="k-ico-snowflake" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20m-17-7 14 14m0-14L5 19"/></symbol>
+      <symbol id="k-ico-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5.5a9.5 9.5 0 0 1 0 13"/></symbol>
+      <symbol id="k-ico-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5m-4 0h8"/></symbol>
+      <symbol id="k-ico-film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5m10 0h5M2 15h5m10 0h5"/></symbol>
+      <symbol id="k-ico-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/><path d="M8.5 11.5h7m-7 3h4.5"/></symbol>
+      <symbol id="k-ico-bookmark" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></symbol>
+      <symbol id="k-ico-puzzle" viewBox="0 0 24 24"><path d="M14 4a2 2 0 0 1 2 2v2h2a2 2 0 0 1 0 4h-2v6H6v-4a2 2 0 0 1 0-4V6h6a2 2 0 0 1 2-2Z"/></symbol>
+      <symbol id="k-ico-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="k-ico-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5m5 5V6m5 10v-8"/></symbol>
+      <symbol id="k-ico-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="k-ico-eye" viewBox="0 0 24 24"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      <symbol id="k-ico-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+      <symbol id="k-ico-sword" viewBox="0 0 24 24"><path d="m14.5 17.5-8-8V4h5.5l8 8"/><path d="m13 19 6-6m-3 3 4 4m-1 1 2-2"/></symbol>
+      <symbol id="k-ico-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/></symbol>
+      <symbol id="k-ico-snack" viewBox="0 0 24 24"><path d="M12 4 4.5 17.5A2.2 2.2 0 0 0 6.4 20.8h11.2a2.2 2.2 0 0 0 1.9-3.3Z"/><path d="M8.5 20.5v-4a3.5 3.5 0 0 1 7 0v4"/></symbol>
+      <symbol id="k-ico-dog" viewBox="0 0 24 24"><path d="M5 10 3.5 5 8 7h8l4.5-2L19 10v5a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6Z"/><circle cx="9.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="12" r="1" fill="currentColor" stroke="none"/><path d="M10.5 15.5c.8.8 2.2.8 3 0"/></symbol>
+      <symbol id="k-ico-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="k-ico-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="k-ico-bag" viewBox="0 0 24 24"><path d="M6 8h12l1 12H5Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+      <symbol id="k-ico-trophy" viewBox="0 0 24 24"><path d="M8 21h8m-4-4v4M6 4h12v5a6 6 0 0 1-12 0Z"/><path d="M6 6H3v2a3 3 0 0 0 3 3m12-5h3v2a3 3 0 0 1-3 3"/></symbol>
+      <symbol id="k-ico-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8m-7-4v12"/><path d="M12 8H8.5a2 2 0 1 1 0-4C11 4 12 8 12 8Zm0 0h3.5a2 2 0 1 0 0-4C13 4 12 8 12 8Z"/></symbol>
+      <symbol id="k-ico-star" viewBox="0 0 24 24"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9"/></symbol>
+      <symbol id="k-ico-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="k-ico-play" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="k-ico-note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="16.5" r="2.5"/></symbol>
+    </defs>
+  </svg>
   <div id="game-root">
     <!-- Full-bleed 3D WebGL Canvas -->
     <div id="webgl-mount"></div>
@@ -49,27 +96,26 @@
           <div id="title-shiba-slot" class="title-shiba-slot"></div>
           <div class="title-top-meta">
             <div class="title-badge">3D SHIBUYA OPEN WORLD</div>
-            <div id="title-profile-summary" class="title-profile-summary">LV.1 초보 왕왕이 · 🔥 1일 연속</div>
+            <div id="title-profile-summary" class="title-profile-summary">LV.1 초보 왕왕이</div>
           </div>
         </div>
         <h1 class="title-logo">KOTOBA<span class="accent">:</span>SHIBUYA</h1>
         <p class="title-sub">言霊アクション × 渋谷オープンワールド 日本語学習</p>
         <div class="title-features">
-          <span>실제 OSM 시부야 3D</span>
-          <span>개별 성우 NPC 55명</span>
-          <span>GTA식 GPS 길안내</span>
+          <span>OSM 시부야 3D</span>
+          <span>음성 NPC 55명</span>
           <span>FSRS 복습 · 첨삭</span>
-          <span>시바견 코스튬 20</span>
         </div>
         <div class="title-actions">
           <button id="btn-start-game" class="btn-primary-hero" type="button">
             START SHIBUYA <span class="jp-sub">渋谷へ</span>
           </button>
           <button id="btn-title-leveltest" class="btn-secondary-hero" type="button">
-            ⚡ 1분 일본어 실전 레벨 테스트
+            <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg>
+            <span>1분 일본어 실전 레벨 테스트</span>
           </button>
         </div>
-        <p class="title-hint">좌측 스틱 이동 · 우측 드래그 3D 카메라 · 📱 버튼으로 학습/복습/왕왕이 옷장</p>
+        <p class="title-hint">좌측 스틱 이동 / 우측 드래그 카메라 / 상단 스마트폰 버튼으로 학습</p>
       </div>
     </div>
 
@@ -86,26 +132,26 @@
           <div class="bars-stack">
             <div class="bar-row">
               <span class="bar-lbl">HP</span>
-              <div class="bar-track"><div id="bar-hp" class="bar-fill hp" style="width:100%"></div></div>
+              <div class="bar-track"><div id="bar-hp" class="bar-fill hp" style="--p:1"></div></div>
             </div>
             <div class="bar-row">
               <span class="bar-lbl">SP</span>
-              <div class="bar-track"><div id="bar-sp" class="bar-fill sp" style="width:100%"></div></div>
+              <div class="bar-track"><div id="bar-sp" class="bar-fill sp" style="--p:1"></div></div>
             </div>
             <div class="bar-row">
               <span class="bar-lbl">奥</span>
-              <div class="bar-track"><div id="bar-ougi" class="bar-fill ougi" style="width:45%"></div></div>
+              <div class="bar-track"><div id="bar-ougi" class="bar-fill ougi" style="--p:0.45"></div></div>
             </div>
             <div class="bar-row">
               <span class="bar-lbl">XP</span>
-              <div class="bar-track"><div id="bar-xp" class="bar-fill xp" style="width:0%"></div></div>
+              <div class="bar-track"><div id="bar-xp" class="bar-fill xp" style="--p:0"></div></div>
             </div>
           </div>
           <div class="currency-col">
             <div class="yen-pill" id="hud-yen">¥12,000</div>
             <div class="mini-stats-row">
-              <span class="streak-pill" id="hud-streak">🔥1일</span>
-              <span class="stamp-pill" id="hud-stamps">🐾6</span>
+              <span class="streak-pill" id="hud-streak"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-flame"></use></svg>1일</span>
+              <span class="stamp-pill" id="hud-stamps"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-paw"></use></svg>6</span>
             </div>
           </div>
         </div>
@@ -118,8 +164,8 @@
               <span class="boss-name" id="boss-name">METRO OVERLORD</span>
               <span class="boss-weak" id="boss-weak">弱: 火</span>
             </div>
-            <div class="boss-hp-track"><div id="boss-hp-fill" class="boss-hp-fill" style="width:100%"></div></div>
-            <div class="boss-stagger-track"><div id="boss-stagger-fill" class="boss-stagger-fill" style="width:0%"></div></div>
+            <div class="boss-hp-track"><div id="boss-hp-fill" class="boss-hp-fill" style="--p:1"></div></div>
+            <div class="boss-stagger-track"><div id="boss-stagger-fill" class="boss-stagger-fill" style="--p:0"></div></div>
           </div>
 
           <div id="purge-hud" class="purge-hud hidden">
@@ -128,27 +174,27 @@
               <span class="purge-score" id="purge-score">0 PTS</span>
               <span class="purge-timer" id="purge-timer">02:00</span>
             </div>
-            <div class="purge-track"><div id="purge-fill" class="purge-fill" style="width:0%"></div></div>
+            <div class="purge-track"><div id="purge-fill" class="purge-fill" style="--p:0"></div></div>
           </div>
         </div>
 
         <!-- Top-Right: Quest, Combo, Utility Buttons -->
         <div class="hud-right-top">
           <div class="utility-row">
-            <button id="btn-time" class="util-btn active" type="button" title="낮 / 노을 / 밤 시간대 전환">☀️</button>
-            <button id="btn-furigana" class="util-btn active" type="button" title="후리가나 토글">あ</button>
-            <button id="btn-audio" class="util-btn active" type="button" title="사운드 토글">♪</button>
-            <button id="btn-phone" class="util-btn phone-btn" type="button" title="KOTOBA OS 학습 스마트폰">
-              📱<span id="phone-badge" class="phone-badge hidden">0</span>
+            <button id="btn-time" class="util-btn active" type="button" title="낮 / 노을 / 밤 시간대 전환" aria-label="시간대 전환"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sun"></use></svg></button>
+            <button id="btn-furigana" class="util-btn active" type="button" title="후리가나 토글" aria-label="후리가나 토글">あ</button>
+            <button id="btn-audio" class="util-btn active" type="button" title="사운드 토글" aria-label="사운드 토글"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-note"></use></svg></button>
+            <button id="btn-phone" class="util-btn phone-btn" type="button" title="KOTOBA OS 학습 스마트폰" aria-label="학습 스마트폰 열기">
+              <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-phone"></use></svg><span id="phone-badge" class="phone-badge hidden">0</span>
             </button>
-            <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button" title="시부야 거리로 나가기" aria-label="시부야 거리로 나가기">🚪</button>
+            <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button" title="시부야 거리로 나가기" aria-label="시부야 거리로 나가기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-door"></use></svg></button>
           </div>
           <div class="quest-pill" id="hud-quest">
             <span class="q-dot"></span>
-            <span id="hud-quest-text">🗣️ 시부야 대화 0 / 55 · 자유 탐험</span>
+            <span id="hud-quest-text">시부야 대화 0 / 55</span>
           </div>
           <div id="gps-banner" class="gps-banner hidden">
-            <span id="gps-banner-text">🧭 0m → 목적지</span>
+            <span id="gps-banner-text">0m 목적지</span>
             <button id="btn-gps-clear" class="gps-clear-btn" type="button" aria-label="길안내 취소">✕</button>
           </div>
           <div id="combo-box" class="combo-box hidden">
@@ -189,13 +235,13 @@
 
           <div id="cozy-item-bar" class="cozy-item-bar">
             <button id="btn-item-snack" class="item-pill-btn" type="button" title="주먹밥 간식 (체력/기력 회복)">
-              <span class="it-ico">🍙</span><span class="it-lbl">간식</span>
+              <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-snack"></use></svg></span><span class="it-lbl">간식</span>
             </button>
             <button id="btn-item-pet" class="item-pill-btn" type="button" title="왕왕이 부르기 / 쓰다듬기">
-              <span class="it-ico">🐕</span><span class="it-lbl">왕왕이</span>
+              <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-dog"></use></svg></span><span class="it-lbl">왕왕이</span>
             </button>
             <button id="btn-item-map" class="item-pill-btn" type="button" title="시부야 55명 NPC 지도">
-              <span class="it-ico">🗺️</span><span class="it-lbl">지도</span>
+              <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-map"></use></svg></span><span class="it-lbl">지도</span>
             </button>
           </div>
 
@@ -206,7 +252,7 @@
             </button>
             <button id="btn-ougi" class="act-btn sm-btn ougi-btn" type="button">
               <span class="act-jp">奥義</span>
-              <span class="act-sub" id="ougi-pct">45%</span>
+              <span class="act-sub" id="ougi-pct">--</span>
             </button>
             <button id="btn-dash" class="act-btn md-btn dash-btn" type="button">
               <span class="act-jp">閃</span>
@@ -226,8 +272,8 @@
       <div class="ougi-panel">
         <div class="panel-eyebrow">文章奥義 // SENTENCE OUGI</div>
         <div class="ougi-mode-tabs">
-          <button type="button" class="ougi-mode-btn active" data-ougi-mode="chips">🧩 어순 조합</button>
-          <button type="button" class="ougi-mode-btn" data-ougi-mode="write">✍️ 직접 작문 오의</button>
+          <button type="button" class="ougi-mode-btn active" data-ougi-mode="chips"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-puzzle"></use></svg> 어순 조합</button>
+          <button type="button" class="ougi-mode-btn" data-ougi-mode="write"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-pen"></use></svg> 직접 작문 오의</button>
         </div>
 
         <div id="ougi-pane-chips">
@@ -241,7 +287,7 @@
             <label for="ougi-write-input" class="ougi-write-label">일본어 한 문장을 직접 써서 언령 오의를 발동하세요! (점수 높을수록 공격력 UP)</label>
             <input id="ougi-write-input" name="ougi_sentence" type="text" class="jp-input" placeholder="예: 渋谷でラーメンを食べました。" autocomplete="off" enterkeyhint="send" required>
             <div id="ougi-write-feedback" class="ougi-write-feedback" aria-live="polite"></div>
-            <button type="submit" class="btn-primary-sm">⚡ 작문 채점 & 오의 발동</button>
+            <button type="submit" class="btn-primary-sm"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg> 작문 채점 및 오의 발동</button>
           </form>
         </div>
 
@@ -259,7 +305,7 @@
         <div class="dialogue-sub-box">
           <div class="speaker-row">
             <span class="speaker-name" id="dlg-speaker">大将 | TAISHO</span>
-            <button id="btn-dlg-audio" class="mini-audio-btn" type="button">🔊 듣기</button>
+            <button id="btn-dlg-audio" class="mini-audio-btn" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-volume"></use></svg> 듣기</button>
           </div>
           <div class="dlg-jp" id="dlg-jp"></div>
           <div class="dlg-kr" id="dlg-kr"></div>
@@ -295,18 +341,18 @@
           <button id="btn-phone-close" class="phone-close" type="button" aria-label="스마트폰 닫기">✕</button>
         </div>
         <div class="phone-tabs phone-tabs-6">
-          <button class="p-tab active" data-tab="home" type="button">🗺️ 홈</button>
-          <button class="p-tab" data-tab="review" type="button">🔁 복습</button>
-          <button class="p-tab" data-tab="learn" type="button">📚 학습</button>
-          <button class="p-tab" data-tab="write" type="button">✍️ 작문</button>
-          <button class="p-tab" data-tab="shiba" type="button">🐕 옷장</button>
-          <button class="p-tab" data-tab="test" type="button">⚡ 진단</button>
+          <button class="p-tab active" data-tab="home" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-home"></use></svg><span>홈</span></button>
+          <button class="p-tab" data-tab="review" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-repeat"></use></svg><span>복습</span></button>
+          <button class="p-tab" data-tab="learn" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-book"></use></svg><span>학습</span></button>
+          <button class="p-tab" data-tab="write" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-pen"></use></svg><span>작문</span></button>
+          <button class="p-tab" data-tab="shiba" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-paw"></use></svg><span>옷장</span></button>
+          <button class="p-tab" data-tab="test" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg><span>진단</span></button>
         </div>
         <div id="phone-body" class="phone-body"></div>
         <div class="phone-footer">
           <span>SHIBUYA PURIFICATION</span>
-          <div class="phone-prog"><div id="phone-prog-fill" style="width:12%"></div></div>
-          <span id="phone-prog-pct">12%</span>
+          <div class="phone-prog"><div id="phone-prog-fill" style="--p:0"></div></div>
+          <span id="phone-prog-pct">--</span>
         </div>
       </div>
     </div>
@@ -314,7 +360,7 @@
     <!-- NATIVE MODAL DIALOG: 1-MINUTE DIAGNOSTIC LEVEL TEST -->
     <dialog id="level-test-dialog" class="study-dialog" closedby="any" aria-labelledby="level-test-title">
       <div class="dialog-header">
-        <h1 id="level-test-title" class="dialog-title">⚡ 1분 일본어 실전 감각 테스트</h1>
+        <h1 id="level-test-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg> 1분 일본어 실전 감각 테스트</h1>
         <form method="dialog">
           <button class="phone-close" value="cancel" aria-label="테스트 닫기">✕</button>
         </form>
@@ -336,7 +382,7 @@
     <!-- NATIVE MODAL DIALOG: INTERACTIVE FULL SHIBUYA OSM MAP & 55-NPC GPS DIRECTORY -->
     <dialog id="map-dialog" class="study-dialog map-dialog" closedby="any" aria-labelledby="map-dialog-title">
       <div class="dialog-header">
-        <h1 id="map-dialog-title" class="dialog-title">🗺️ 시부야 실제 지도 · 55명 음성 NPC</h1>
+        <h1 id="map-dialog-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-map"></use></svg> 시부야 실제 지도 · 55명 음성 NPC</h1>
         <form method="dialog">
           <button class="phone-close" value="cancel" aria-label="지도 닫기">✕</button>
         </form>

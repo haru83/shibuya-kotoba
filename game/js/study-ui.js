@@ -1,6 +1,13 @@
 (function () {
   const Study = window.KotobaStudy;
   const Sound = window.KotobaSound;
+  const ico = (name, cls) => (window.KotobaIcon ? window.KotobaIcon(name, cls) : '');
+
+  function setGaugeRatio(el, pct) {
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(1, (Number(pct) || 0) / 100));
+    el.style.setProperty('--p', clamped.toFixed(4));
+  }
 
   const phoneBody = document.getElementById('phone-body');
   const phoneProgFill = document.getElementById('phone-prog-fill');
@@ -54,7 +61,7 @@
     if (titleShibaSlot) titleShibaSlot.innerHTML = Study.renderShibaAvatarHtml(68, 'title-shiba');
     if (titleProfileSummary) {
       const due = Study.getDueReviews().length;
-      titleProfileSummary.textContent = `LV.${p.level} ${Study.getLevelTitle(p.level)} · 🔥 ${p.streakDays}일 · 🐾 ${p.stamps} · 복습 ${due}`;
+      titleProfileSummary.innerHTML = `<span>LV.${p.level} ${Study.escapeHtml(Study.getLevelTitle(p.level))}</span><span class="meta-sep"></span><span class="meta-chip">${ico('flame')} ${p.streakDays}일</span><span class="meta-chip">${ico('paw')} ${p.stamps}</span><span class="meta-chip">복습 ${due}</span>`;
     }
     document.body.classList.toggle('furigana-on', p.furiganaOn !== false);
     document.body.classList.toggle('pitch-on', p.pitchAccentOn !== false);
@@ -106,35 +113,35 @@
       const allShops = npcsApi.getShops ? npcsApi.getShops() : [];
       const stats = npcsApi.refreshCompletionStates(Study);
 
-      let selHtml = `<div class="map-legend"><span>🏠 가게 입구 (${allShops.length})</span><span>🟡 경어 NPC</span><span>🩷 애니 NPC</span><span>🟢 완료 (${stats.done}/${stats.total})</span><span>🔵 나</span></div>`;
+      let selHtml = `<div class="map-legend"><span>${ico('home')} 가게 입구 (${allShops.length})</span><span><i class="legend-swatch swatch-keigo"></i> 경어 NPC</span><span><i class="legend-swatch swatch-anime"></i> 애니 NPC</span><span><i class="legend-swatch swatch-done"></i> 완료 (${stats.done}/${stats.total})</span><span><i class="legend-swatch swatch-me"></i> 나</span></div>`;
       if (selectedShop) {
         const members = allNpcs.filter((n) => n.shopId === selectedShop.id);
         const doneInShop = members.filter((n) => n.completed).length;
         selHtml = `
           <div class="map-selected-card">
             <div>
-              <strong>🚪 ${selectedShop.icon} ${Study.escapeHtml(selectedShop.nameKo)} · ${Study.escapeHtml(selectedShop.zone)}</strong>
-              <div class="card-kr">${Study.escapeHtml(selectedShop.nameJa)} · 실내 NPC ${members.length}명 (${doneInShop}/${members.length} 완료)</div>
-              <div class="card-ex">${members.slice(0, 3).map((m) => `${m.icon || '💬'} ${Study.escapeHtml(m.name)}`).join(' · ')}</div>
+              <strong>${ico('door')} ${Study.escapeHtml(selectedShop.nameKo)} <small>${Study.escapeHtml(selectedShop.zone)}</small></strong>
+              <div class="card-kr">${Study.escapeHtml(selectedShop.nameJa)} (실내 NPC ${members.length}명, ${doneInShop}/${members.length} 완료)</div>
+              <div class="card-ex">${members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</div>
             </div>
             <div class="map-sel-actions">
-              <button type="button" id="btn-map-shop-gps" class="tool-pill-btn active">🧭 문 앞 GPS</button>
-              <button type="button" id="btn-map-shop-enter" class="btn-claim-quest">🚪 바로 입장</button>
+              <button type="button" id="btn-map-shop-gps" class="tool-pill-btn active">${ico('compass')} 문 앞 GPS</button>
+              <button type="button" id="btn-map-shop-enter" class="btn-claim-quest">${ico('door')} 바로 입장</button>
             </div>
           </div>
         `;
       } else if (selectedNpc) {
-        const locTxt = selectedNpc.shopName ? `🏠 ${selectedNpc.shopName}` : selectedNpc.zone;
+        const locTxt = selectedNpc.shopName ? `${ico('home')} ${Study.escapeHtml(selectedNpc.shopName)}` : Study.escapeHtml(selectedNpc.zone);
         selHtml = `
           <div class="map-selected-card">
             <div>
-              <strong>${selectedNpc.icon || '💬'} ${Study.escapeHtml(selectedNpc.name)} · ${Study.escapeHtml(locTxt)}</strong>
+              <strong>${ico(selectedNpc.type === 'anime' ? 'film' : 'chat')} ${Study.escapeHtml(selectedNpc.name)} <small>${locTxt}</small></strong>
               <div class="card-kr">${Study.escapeHtml(selectedNpc.title)}</div>
               <div class="card-ex">「${Study.escapeHtml(selectedNpc.greeting)}…」</div>
             </div>
             <div class="map-sel-actions">
-              <button type="button" id="btn-map-sel-gps" class="tool-pill-btn active">🧭 GPS 길안내</button>
-              <button type="button" id="btn-map-sel-go" class="btn-claim-quest">${selectedNpc.shopId ? '🚪 입장 & 대화' : '⚡ 이동 & 대화'}</button>
+              <button type="button" id="btn-map-sel-gps" class="tool-pill-btn active">${ico('compass')} GPS 길안내</button>
+              <button type="button" id="btn-map-sel-go" class="btn-claim-quest">${selectedNpc.shopId ? `${ico('door')} 입장 및 대화` : `${ico('bolt')} 이동 및 대화`}</button>
             </div>
           </div>
         `;
@@ -159,13 +166,13 @@
         listHtml = sortedShops.map((s) => `
           <div class="map-npc-row ${s.allDone ? 'done' : ''}">
             <div class="map-npc-info">
-              <strong>${s.allDone ? '✅ ' : '🚪 '}${s.icon} ${Study.escapeHtml(s.nameKo)} <small>(${s.doneCount}/${s.members.length}명 · ${s.dist}m)</small></strong>
-              <span>${Study.escapeHtml(s.nameJa)} · ${s.members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</span>
+              <strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)} <small>(${s.doneCount}/${s.members.length}명, ${s.dist}m)</small></strong>
+              <span>${Study.escapeHtml(s.nameJa)} — ${s.members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</span>
             </div>
             <div class="map-npc-btns">
-              <button type="button" class="mini-pill-btn btn-shop-gps" data-sid="${s.id}" title="가게 문 앞 GPS">🧭</button>
-              <button type="button" class="mini-pill-btn btn-shop-door" data-sid="${s.id}" title="가게 문 앞으로 이동">🚶</button>
-              <button type="button" class="mini-pill-btn btn-shop-enter" data-sid="${s.id}" title="가게 안으로 바로 입장">🚪</button>
+              <button type="button" class="mini-pill-btn btn-shop-gps" data-sid="${s.id}" title="가게 문 앞 GPS" aria-label="가게 문 앞 GPS">${ico('compass')}</button>
+              <button type="button" class="mini-pill-btn btn-shop-door" data-sid="${s.id}" title="가게 문 앞으로 이동" aria-label="가게 문 앞으로 이동">${ico('walk')}</button>
+              <button type="button" class="mini-pill-btn btn-shop-enter" data-sid="${s.id}" title="가게 안으로 바로 입장" aria-label="가게 안으로 바로 입장">${ico('door')}</button>
             </div>
           </div>
         `).join('');
@@ -183,12 +190,12 @@
         listHtml = filtered.map((n) => `
           <div class="map-npc-row ${n.completed ? 'done' : ''}">
             <div class="map-npc-info">
-              <strong>${n.icon || '💬'} ${n.completed ? '✓ ' : ''}${Study.escapeHtml(n.name)} <small>(${n.shopName ? '🏠 ' + Study.escapeHtml(n.shopName) : Study.escapeHtml(n.zone)} · ${n.dist}m)</small></strong>
+              <strong>${n.completed ? ico('check', 'ico-ok') : ico(n.type === 'anime' ? 'film' : 'chat')} ${Study.escapeHtml(n.name)} <small>(${n.shopName ? Study.escapeHtml(n.shopName) : Study.escapeHtml(n.zone)}, ${n.dist}m)</small></strong>
               <span>${Study.escapeHtml(n.title)}</span>
             </div>
             <div class="map-npc-btns">
-              <button type="button" class="mini-pill-btn btn-row-gps" data-nid="${n.id}" title="GPS 길안내">🧭</button>
-              <button type="button" class="mini-pill-btn btn-row-go" data-nid="${n.id}" title="${n.shopId ? '가게 입장 & 대화' : '즉시 이동 후 대화'}">${n.shopId ? '🚪' : '⚡'}</button>
+              <button type="button" class="mini-pill-btn btn-row-gps" data-nid="${n.id}" title="GPS 길안내" aria-label="GPS 길안내">${ico('compass')}</button>
+              <button type="button" class="mini-pill-btn btn-row-go" data-nid="${n.id}" title="${n.shopId ? '가게 입장 및 대화' : '즉시 이동 후 대화'}" aria-label="${n.shopId ? '가게 입장 및 대화' : '즉시 이동 후 대화'}">${n.shopId ? ico('door') : ico('bolt')}</button>
             </div>
           </div>
         `).join('');
@@ -200,11 +207,11 @@
         </div>
         ${selHtml}
         <div class="sub-pill-bar">
-          <button type="button" class="sub-pill map-flt ${filter === 'shops' ? 'active' : ''}" data-f="shops">🏠 가게 (${allShops.length})</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'shops' ? 'active' : ''}" data-f="shops">${ico('home')} 가게 (${allShops.length})</button>
           <button type="button" class="sub-pill map-flt ${filter === 'all' ? 'active' : ''}" data-f="all">전체 NPC (${allNpcs.length})</button>
           <button type="button" class="sub-pill map-flt ${filter === 'todo' ? 'active' : ''}" data-f="todo">미완료 (${allNpcs.length - stats.done})</button>
-          <button type="button" class="sub-pill map-flt ${filter === 'keigo' ? 'active' : ''}" data-f="keigo">🎙️ 경어</button>
-          <button type="button" class="sub-pill map-flt ${filter === 'anime' ? 'active' : ''}" data-f="anime">🎬 애니</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'keigo' ? 'active' : ''}" data-f="keigo">${ico('mic')} 경어</button>
+          <button type="button" class="sub-pill map-flt ${filter === 'anime' ? 'active' : ''}" data-f="anime">${ico('film')} 애니</button>
         </div>
         <div class="map-npc-list">${listHtml}</div>
       `;
@@ -307,7 +314,7 @@
   function openKeigoModal(lesson, onClose) {
     if (!lesson || !encounterDialog) return;
     onEncounterCloseCb = onClose || null;
-    encounterTitle.textContent = `${lesson.thumbnail || '💬'} ${lesson.title}`;
+    encounterTitle.innerHTML = `${ico('chat')} ${Study.escapeHtml(lesson.title)}`;
 
     const showPitch = Study.profile.pitchAccentOn;
     let showKr = false;
@@ -327,8 +334,8 @@
         return `
           <div class="keigo-line ${isFirst ? 'left' : 'right'}${activeCls}" data-line-idx="${i}">
             <div class="k-line-head">
-              <span class="k-speaker">${isFirst ? '🐰' : '🐻'} ${Study.escapeHtml(line.speaker)}</span>
-              <button type="button" class="mini-pill-btn btn-play-line" data-idx="${i}">🔊</button>
+              <span class="k-speaker"><span class="speaker-tag ${isFirst ? 'a' : 'b'}">${isFirst ? 'A' : 'B'}</span> ${Study.escapeHtml(line.speaker)}</span>
+              <button type="button" class="mini-pill-btn btn-play-line" data-idx="${i}" aria-label="대사 듣기">${ico('volume')}</button>
             </div>
             <div class="k-jp">${Study.buildRubyHtml(line.text, line.pronunciation, showPitch)}</div>
             ${showKr ? `<div class="k-kr">${Study.escapeHtml(line.translation)}</div>` : ''}
@@ -353,7 +360,7 @@
       const q = lesson.quiz && lesson.quiz[0];
       const quizHtml = q ? `
         <section class="enc-section">
-          <h2 class="enc-sec-title">🎯 실전 확인 퀴즈</h2>
+          <h2 class="enc-sec-title">${ico('target')} 실전 확인 퀴즈</h2>
           <p class="enc-q-prompt">${Study.escapeHtml(q.question)}</p>
           <div class="enc-q-opts">
             ${q.options.map((opt, idx) => `
@@ -366,13 +373,13 @@
 
       encounterBody.innerHTML = `
         <div class="enc-toolbar">
-          <span class="enc-badge">${hasFishAudio ? '🎙️ Fish Audio 성우 음성' : '🔊 TTS 음성'}</span>
-          <button type="button" id="btn-keigo-playall" class="tool-pill-btn">▶ 전체 듣기</button>
+          <span class="enc-badge">${hasFishAudio ? `${ico('mic')} Fish Audio 성우 음성` : `${ico('volume')} TTS 음성`}</span>
+          <button type="button" id="btn-keigo-playall" class="tool-pill-btn">${ico('play')} 전체 듣기</button>
           <button type="button" id="btn-keigo-kr" class="tool-pill-btn ${showKr ? 'active' : ''}">한국어</button>
         </div>
         <div class="keigo-chat">${dialogueHtml}</div>
         <section class="enc-section">
-          <h2 class="enc-sec-title">📘 핵심 문법 & 어휘</h2>
+          <h2 class="enc-sec-title">${ico('book')} 핵심 문법 & 어휘</h2>
           ${grammarHtml}
           <div class="enc-vocab-list">${vocabHtml}</div>
         </section>
@@ -437,14 +444,14 @@
               Study.markCompleted('keigo', lesson.id);
               const r = Study.awardReward({ xp: 20, stamps: 2, yen: 2500, purified: 6, questType: 'LESSON' });
               if (resEl) {
-                resEl.innerHTML = `<div class="res-ok">⭕ 정답입니다! (+20 XP · +2🐾 · 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 자동 등록!)</div>`;
+                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)</div>`;
               }
-              applyRewardFeedback(r, `경어 「${lesson.title}」 완료! (+20 XP, +2🐾)`);
+              applyRewardFeedback(r, `경어 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`);
               encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => { b.disabled = true; });
             } else {
               btn.classList.add('wrong');
               Sound.hit();
-              if (resEl) resEl.innerHTML = `<div class="res-bad">❌ 아쉬워요! 대화를 다시 확인하고 골라보세요.</div>`;
+              if (resEl) resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! 대화를 다시 확인하고 골라보세요.</div>`;
             }
           });
         });
@@ -465,7 +472,7 @@
   function openAnimeModal(quote, onClose) {
     if (!quote || !encounterDialog) return;
     onEncounterCloseCb = onClose || null;
-    encounterTitle.textContent = `🎬 ${quote.animeTitleKo} · ${quote.characterKo}`;
+    encounterTitle.innerHTML = `${ico('film')} ${Study.escapeHtml(quote.animeTitleKo)} <small>(${Study.escapeHtml(quote.characterKo)})</small>`;
 
     const showPitch = Study.profile.pitchAccentOn;
     let answered = false;
@@ -485,24 +492,24 @@
 
     encounterBody.innerHTML = `
       <div class="anime-quote-hero">
-        <div class="anime-persona-tag">${Study.escapeHtml(quote.animeTitleJa)} · ${Study.escapeHtml(quote.tag)}</div>
+        <div class="anime-persona-tag">${Study.escapeHtml(quote.animeTitleJa)} / ${Study.escapeHtml(quote.tag)}</div>
         <div class="anime-line-jp">${Study.buildRubyHtml(quote.quoteJa, quote.quoteReading, showPitch)}</div>
         <div class="anime-line-kr">${Study.escapeHtml(quote.quoteKo)}</div>
         <p class="anime-context">${Study.escapeHtml(quote.sceneContext)}</p>
         <div class="enc-toolbar">
-          <button type="button" id="btn-anime-voice" class="btn-primary-sm">🎙️ 성우 연기 듣기</button>
-          <button type="button" id="btn-anime-bm" class="tool-pill-btn ${Study.isBookmarked('quote', quote.id) ? 'active' : ''}">📌 북마크</button>
+          <button type="button" id="btn-anime-voice" class="btn-primary-sm">${ico('mic')} 성우 연기 듣기</button>
+          <button type="button" id="btn-anime-bm" class="tool-pill-btn ${Study.isBookmarked('quote', quote.id) ? 'active' : ''}">${ico('bookmark')} 북마크</button>
         </div>
       </div>
 
       <section class="enc-section">
-        <h2 class="enc-sec-title">📘 핵심 어휘 & 문법</h2>
+        <h2 class="enc-sec-title">${ico('book')} 핵심 어휘 & 문법</h2>
         <div class="enc-vocab-list">${vocabHtml}</div>
         ${grammarHtml}
       </section>
 
       <section class="enc-section">
-        <h2 class="enc-sec-title">⚡ 명대사 확인 퀴즈</h2>
+        <h2 class="enc-sec-title">${ico('bolt')} 명대사 확인 퀴즈</h2>
         <p class="enc-q-prompt">${Study.escapeHtml(quote.quiz.question)}</p>
         <div class="enc-q-opts">
           ${quote.quiz.options.map((opt, idx) => `<button type="button" class="enc-opt-btn" data-idx="${idx}">${Study.escapeHtml(opt)}</button>`).join('')}
@@ -540,13 +547,13 @@
           }));
           Study.markCompleted('quotes', quote.id);
           const r = Study.awardReward({ xp: 18, stamps: 1, yen: 2000, purified: 5, questType: 'LESSON' });
-          resEl.innerHTML = `<div class="res-ok">⭕ 정답! ${Study.escapeHtml(quote.quiz.explanation)} (+18 XP, +1🐾)</div>`;
-          applyRewardFeedback(r, `🎬 ${quote.animeTitleKo} 명대사 정복! (+18 XP)`);
+          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${Study.escapeHtml(quote.quiz.explanation)} (+18 XP, 스탬프 +1)</div>`;
+          applyRewardFeedback(r, `${quote.animeTitleKo} 명대사 정복! (+18 XP)`);
           encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => { b.disabled = true; });
         } else {
           btn.classList.add('wrong');
           Sound.hit();
-          resEl.innerHTML = `<div class="res-bad">❌ 오답! 다시 한번 도전해 보세요.</div>`;
+          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 다시 한번 도전해 보세요.</div>`;
         }
       });
     });
@@ -561,7 +568,7 @@
   function openDiaryModal(diary) {
     if (!diary || !encounterDialog) return;
     onEncounterCloseCb = null;
-    encounterTitle.textContent = `${diary.thumbnail || '📖'} ${diary.title} (${diary.titleKo})`;
+    encounterTitle.innerHTML = `${ico('book')} ${Study.escapeHtml(diary.title)} <small>(${Study.escapeHtml(diary.titleKo)})</small>`;
 
     const showPitch = Study.profile.pitchAccentOn;
     let showKr = false;
@@ -583,8 +590,8 @@
 
       encounterBody.innerHTML = `
         <div class="enc-toolbar">
-          <span class="enc-badge">${Study.escapeHtml(diary.category)} · ${Study.escapeHtml(diary.level)}</span>
-          <button type="button" id="btn-diary-tts" class="tool-pill-btn">🔊 듣기</button>
+          <span class="enc-badge">${Study.escapeHtml(diary.category)} / ${Study.escapeHtml(diary.level)}</span>
+          <button type="button" id="btn-diary-tts" class="tool-pill-btn">${ico('volume')} 듣기</button>
           <button type="button" id="btn-diary-kr" class="tool-pill-btn ${showKr ? 'active' : ''}">한국어</button>
         </div>
         <article class="diary-article">
@@ -592,13 +599,13 @@
           ${showKr ? `<div class="diary-kr">${Study.escapeHtml(diary.contentKo)}</div>` : ''}
         </article>
         <section class="enc-section">
-          <h2 class="enc-sec-title">📘 어휘 (${(diary.vocabulary || []).length})</h2>
+          <h2 class="enc-sec-title">${ico('book')} 어휘 (${(diary.vocabulary || []).length})</h2>
           <div class="enc-vocab-list">
             ${(diary.vocabulary || []).map((v) => `<div class="enc-vocab-chip"><span><strong>${Study.escapeHtml(v.word)}</strong> (${Study.escapeHtml(v.reading || '')}) — ${Study.escapeHtml(v.meaning)}</span></div>`).join('')}
           </div>
         </section>
         <section class="enc-section">
-          <h2 class="enc-sec-title">🎯 독해 확인 퀴즈</h2>
+          <h2 class="enc-sec-title">${ico('target')} 독해 확인 퀴즈</h2>
           ${quizHtml}
         </section>
       `;
@@ -618,11 +625,11 @@
             score++;
             btn.classList.add('correct');
             Sound.parryOk();
-            resEl.innerHTML = `<div class="res-ok">⭕ 정답! ${Study.escapeHtml(q.explanation || '')}</div>`;
+            resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${Study.escapeHtml(q.explanation || '')}</div>`;
           } else {
             btn.classList.add('wrong');
             Sound.hit();
-            resEl.innerHTML = `<div class="res-bad">❌ 정답: ${Study.escapeHtml(q.answer)} — ${Study.escapeHtml(q.explanation || '')}</div>`;
+            resEl.innerHTML = `<div class="res-bad">${ico('x')} 정답: ${Study.escapeHtml(q.answer)} — ${Study.escapeHtml(q.explanation || '')}</div>`;
           }
           encounterBody.querySelectorAll(`.diary-opt[data-qi="${qi}"]`).forEach((b) => { b.disabled = true; });
 
@@ -635,7 +642,7 @@
               }));
               Study.markCompleted('diaries', diary.id);
               const r = Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 1500, purified: 4, questType: 'LESSON' });
-              applyRewardFeedback(r, `📖 일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`);
+              applyRewardFeedback(r, `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`);
             }
           }
         });
@@ -664,16 +671,16 @@
       if (idx >= questions.length) {
         const res = Study.gradeLevelTest(score, questions.length);
         Sound.levelUp();
-        applyRewardFeedback(res.reward, `⚡ 레벨 테스트 완료! 추천 난이도: ${res.jlpt}`);
+        applyRewardFeedback(res.reward, `레벨 테스트 완료! 추천 난이도: ${res.jlpt}`);
         levelTestBody.innerHTML = `
           <div class="lt-result-card">
             <div class="lt-avatar">${Study.renderShibaAvatarHtml(96)}</div>
-            <div class="lt-rank">${Study.escapeHtml(res.rank)}</div>
+            <div class="lt-rank">${ico('trophy')} ${Study.escapeHtml(res.rank)}</div>
             <div class="lt-score">${res.score} / ${res.total} (${res.pct}%)</div>
             <p class="lt-comment">${Study.escapeHtml(res.comment)}</p>
-            <div class="lt-reward-pill">보상: +${res.reward.xp} XP · +${res.reward.stamps}🐾 · +¥${res.reward.yen.toLocaleString()}</div>
+            <div class="lt-reward-pill">보상: +${res.reward.xp} XP, ${ico('paw')} +${res.reward.stamps}, +¥${res.reward.yen.toLocaleString()}</div>
             <div class="lt-actions">
-              <button type="button" id="btn-lt-play" class="btn-primary-sm">🏙️ 시부야로 출격하기</button>
+              <button type="button" id="btn-lt-play" class="btn-primary-sm">${ico('city')} 시부야로 출격하기</button>
               <button type="button" id="btn-lt-retry" class="tool-pill-btn">다시 테스트</button>
             </div>
           </div>
@@ -695,7 +702,7 @@
           <span class="enc-badge">${Study.escapeHtml(q.category)}</span>
           <span class="lt-step-num">${idx + 1} / ${questions.length}</span>
         </div>
-        <div class="lt-bar-track"><div class="lt-bar-fill" style="width:${((idx + 1) / questions.length) * 100}%"></div></div>
+        <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${((idx + 1) / questions.length).toFixed(4)}"></div></div>
         <div class="lt-prompt">${q.promptHtml}</div>
         ${q.sub ? `<div class="lt-sub">${Study.escapeHtml(q.sub)}</div>` : ''}
         <div class="enc-q-opts">
@@ -719,8 +726,8 @@
           }
           const expEl = levelTestBody.querySelector('#lt-exp');
           expEl.innerHTML = `
-            <div class="${ok ? 'res-ok' : 'res-bad'}">${ok ? '⭕ 정답!' : '❌ 오답!'} ${Study.escapeHtml(q.explanation)}</div>
-            <button type="button" id="btn-lt-next" class="btn-primary-sm" style="margin-top:8px">${idx + 1 < questions.length ? '다음 문제 →' : '결과 보기 🏆'}</button>
+            <div class="${ok ? 'res-ok' : 'res-bad'}">${ok ? `${ico('check')} 정답!` : `${ico('x')} 오답!`} ${Study.escapeHtml(q.explanation)}</div>
+            <button type="button" id="btn-lt-next" class="btn-primary-sm" style="margin-top:8px">${idx + 1 < questions.length ? `다음 문제 ${ico('chevron')}` : `${ico('trophy')} 결과 보기`}</button>
           `;
           expEl.querySelector('#btn-lt-next').addEventListener('click', () => {
             idx++;
@@ -740,7 +747,7 @@
   function renderPhoneTab(tab) {
     activePhoneTab = tab || 'home';
     document.querySelectorAll('.p-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === activePhoneTab));
-    if (phoneProgFill) phoneProgFill.style.width = Study.profile.purifiedPct + '%';
+    setGaugeRatio(phoneProgFill, Study.profile.purifiedPct);
     if (phoneProgPct) phoneProgPct.textContent = Study.profile.purifiedPct + '%';
     phoneBody.innerHTML = '';
 
@@ -762,8 +769,8 @@
     const wotdHtml = wotd ? `
       <div class="phone-card wotd-card">
         <div class="phone-card-head">
-          <span class="mini-tag gold">🌟 오늘의 단어 (WOTD)</span>
-          <button type="button" class="mini-pill-btn" id="btn-wotd-speak">🔊</button>
+          <span class="mini-tag gold">${ico('star')} 오늘의 단어</span>
+          <button type="button" class="mini-pill-btn" id="btn-wotd-speak" aria-label="발음 듣기">${ico('volume')}</button>
         </div>
         <div class="card-jp" style="margin-top:4px">${Study.buildRubyHtml(wotd.word, wotd.reading, p.pitchAccentOn)}</div>
         <div class="card-kr">${Study.escapeHtml(wotd.meaning)}</div>
@@ -775,43 +782,43 @@
     const questsHtml = quests.map((q) => `
       <div class="quest-row ${q.done ? 'done' : ''}">
         <div class="quest-info">
-          <div class="quest-title">${q.icon} ${Study.escapeHtml(q.title)} <span class="quest-diff ${q.difficulty.toLowerCase()}">${q.difficulty}</span></div>
+          <div class="quest-title">${ico(q.icon || 'target')} ${Study.escapeHtml(q.title)} <span class="quest-diff ${q.difficulty.toLowerCase()}">${q.difficulty}</span></div>
           <div class="quest-desc">${Study.escapeHtml(q.description)} (${q.current}/${q.requirement})</div>
         </div>
         ${q.claimed
-          ? '<span class="quest-claimed">완료 ✓</span>'
+          ? `<span class="quest-claimed">완료 ${ico('check')}</span>`
           : q.done
-            ? `<button type="button" class="btn-claim-quest" data-qid="${q.id}">+${q.rewardStamps}🐾 수령</button>`
-            : `<span class="quest-rew">+${q.rewardStamps}🐾</span>`
+            ? `<button type="button" class="btn-claim-quest" data-qid="${q.id}">${ico('paw')} +${q.rewardStamps} 수령</button>`
+            : `<span class="quest-rew">${ico('paw')} +${q.rewardStamps}</span>`
         }
       </div>
     `).join('');
 
     phoneBody.innerHTML = `
       <button type="button" id="btn-guided-cta" class="guided-hero-btn">
-        <span class="guided-badge">${Study.escapeHtml(rec.badge)}</span>
-        <strong>${Study.escapeHtml(rec.title)} →</strong>
+        <span class="guided-badge">${ico(rec.icon || 'bolt')} ${Study.escapeHtml(rec.badge)}</span>
+        <strong class="guided-cta-row"><span>${Study.escapeHtml(rec.title)}</span>${ico('chevron')}</strong>
       </button>
 
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">
-          <strong>🔥 ${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트!</strong>
+          <strong>${ico('flame')} ${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트</strong>
           <p>오늘 단어 복습 ${p.brokenStreak.needed}개 완료 시 복구 (${p.brokenStreak.repairedCount}/${p.brokenStreak.needed})</p>
         </div>
       ` : ''}
 
       ${wotdHtml}
 
-      <div class="phone-section-label">📋 오늘의 일일 퀘스트</div>
+      <div class="phone-section-label">${ico('list')} 오늘의 일일 퀘스트</div>
       <div class="quest-list">${questsHtml}</div>
 
-      <div class="phone-section-label">🗺️ 실제 시부야 오픈월드 & 선택 전투</div>
+      <div class="phone-section-label">${ico('map')} 실제 시부야 오픈월드 & 선택 전투</div>
       <div class="travel-grid">
-        <button type="button" class="travel-btn" data-travel="fullmap"><strong>🗺️ 시부야 실제 지도 · 55명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 & 길안내</span></button>
-        <button type="button" class="travel-btn" data-travel="world"><strong>🏙️ 스크램블 교차로 복귀</strong><span>자유 탐험 · 55명 개별 음성 NPC 대화</span></button>
-        <button type="button" class="travel-btn" data-travel="combat"><strong>⚔️ 모지바케 전투 소환 (선택)</strong><span>교차로에 속성 모지바케 소환해 카타나 액션 전투</span></button>
-        <button type="button" class="travel-btn" data-travel="purge"><strong>⛔ 渋谷駅 [閉] 봉인 (1P 파괴)</strong><span>1인칭 3D 복셀 물리 파괴</span></button>
-        <button type="button" class="travel-btn" data-travel="boss"><strong>🔥 METRO OVERLORD (보스전)</strong><span>탄막 회피 + 애니/경어 성우 패링 QTE</span></button>
+        <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('map')} 시부야 실제 지도 · 55명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
+        <button type="button" class="travel-btn" data-travel="world"><strong>${ico('city')} 스크램블 교차로 복귀</strong><span>자유 탐험 및 55명 개별 음성 NPC 대화</span></button>
+        <button type="button" class="travel-btn" data-travel="combat"><strong>${ico('sword')} 모지바케 전투 소환 (선택)</strong><span>교차로에 속성 모지바케 소환해 카타나 액션 전투</span></button>
+        <button type="button" class="travel-btn" data-travel="purge"><strong>${ico('ban')} 渋谷駅 [閉] 봉인 (1P 파괴)</strong><span>1인칭 3D 복셀 물리 파괴</span></button>
+        <button type="button" class="travel-btn" data-travel="boss"><strong>${ico('flame')} METRO OVERLORD (보스전)</strong><span>탄막 회피 및 애니/경어 성우 패링 QTE</span></button>
       </div>
     `;
 
@@ -839,7 +846,7 @@
         const res = Study.claimQuestReward(btn.dataset.qid);
         if (res) {
           Sound.reward();
-          applyRewardFeedback(res, `🎁 퀘스트 보상 수령! (+${res.xp} XP, +${res.stamps}🐾)`);
+          applyRewardFeedback(res, `퀘스트 보상 수령! (+${res.xp} XP, 스탬프 +${res.stamps})`);
           renderHomeTab();
         }
       });
@@ -868,7 +875,7 @@
     if (due.length === 0) {
       phoneBody.innerHTML = `
         <div class="phone-card empty-state">
-          <div style="font-size:32px">✨</div>
+          <div class="empty-ico">${ico('check')}</div>
           <strong>오늘 예정된 FSRS 복습 완료!</strong>
           <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다. 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
           <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">+ 추천 단어 5개 복습 덱에 추가</button>
@@ -904,9 +911,9 @@
       </div>
 
       <div class="fsrs-card">
-        <div class="fsrs-src">${Study.escapeHtml(card.source || '시부야')} · S=${card.stability || 0}d · D=${card.difficulty || 5}</div>
+        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
         <div class="fsrs-word">${Study.buildRubyHtml(card.word, card.reading, p.pitchAccentOn)}</div>
-        <button type="button" id="btn-fsrs-audio" class="mini-pill-btn">🔊 발음 듣기</button>
+        <button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} 발음 듣기</button>
 
         ${reviewFlipped ? `
           <div class="fsrs-answer">
@@ -915,13 +922,13 @@
             ${card.exampleJa ? `<div class="fsrs-ex">${Study.escapeHtml(card.exampleJa)}<br><span>${Study.escapeHtml(card.exampleKo || '')}</span></div>` : ''}
           </div>
           <div class="fsrs-rating-grid">
-            <button type="button" class="fsrs-rate r1" data-r="1">다시 🔴<span>${previews[1]}</span></button>
-            <button type="button" class="fsrs-rate r2" data-r="2">어려움 🟠<span>${previews[2]}</span></button>
-            <button type="button" class="fsrs-rate r3" data-r="3">알맞음 🟢<span>${previews[3]}</span></button>
-            <button type="button" class="fsrs-rate r4" data-r="4">쉬움 🔵<span>${previews[4]}</span></button>
+            <button type="button" class="fsrs-rate r1" data-r="1">다시<span>${previews[1]}</span></button>
+            <button type="button" class="fsrs-rate r2" data-r="2">어려움<span>${previews[2]}</span></button>
+            <button type="button" class="fsrs-rate r3" data-r="3">알맞음<span>${previews[3]}</span></button>
+            <button type="button" class="fsrs-rate r4" data-r="4">쉬움<span>${previews[4]}</span></button>
           </div>
         ` : `
-          <button type="button" id="btn-fsrs-flip" class="btn-primary-sm" style="margin-top:14px">👀 뜻 & 예문 확인하기</button>
+          <button type="button" id="btn-fsrs-flip" class="btn-primary-sm" style="margin-top:14px">${ico('eye')} 뜻 & 예문 확인하기</button>
         `}
       </div>
     `;
@@ -966,7 +973,7 @@
       { id: 'keigo', label: `경어(${Study.db.keigo.length})` },
       { id: 'anime', label: `애니(${Study.db.animeQuotes.length})` },
       { id: 'diaries', label: `일기(${Study.db.diaries.length})` },
-      { id: 'bookmarks', label: `📌(${Study.profile.bookmarks.length})` }
+      { id: 'bookmarks', label: `${ico('bookmark')} (${Study.profile.bookmarks.length})` }
     ];
 
     const subBar = `<div class="sub-pill-bar">${subs.map((s) => `<button type="button" class="sub-pill ${activeLearnSub === s.id ? 'active' : ''}" data-sub="${s.id}">${s.label}</button>`).join('')}</div>`;
@@ -985,7 +992,7 @@
     let totalMatched = 0;
 
     if (activeLearnSub === 'vocab') {
-      const catBar = `<div class="cat-chip-bar">${Study.db.vocabCategories.map((c) => `<button type="button" class="cat-chip ${learnFilterCat === c.id ? 'active' : ''}" data-cat="${c.id}">${c.icon} ${c.label}</button>`).join('')}</div>`;
+      const catBar = `<div class="cat-chip-bar">${Study.db.vocabCategories.map((c) => `<button type="button" class="cat-chip ${learnFilterCat === c.id ? 'active' : ''}" data-cat="${c.id}">${Study.escapeHtml(c.label)}</button>`).join('')}</div>`;
       const filtered = Study.db.vocab.filter((w) => {
         if (learnFilterCat !== 'all' && w.category !== learnFilterCat) return false;
         if (qLower && !(w.word.toLowerCase().includes(qLower) || w.reading.toLowerCase().includes(qLower) || w.meaning.toLowerCase().includes(qLower))) return false;
@@ -997,14 +1004,14 @@
         return `
           <div class="phone-card">
             <div class="phone-card-head">
-              <span class="card-jp">${w.icon || ''} ${Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn)}</span>
+              <span class="card-jp">${Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn)}</span>
               <div class="card-actions">
-                <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(w.exampleJa || w.word)}">🔊</button>
+                <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(w.exampleJa || w.word)}" aria-label="발음 듣기">${ico('volume')}</button>
                 <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
-                <button type="button" class="mini-pill-btn btn-bm ${bm ? 'active' : ''}" data-type="vocab" data-id="${w.id}" data-title="${Study.escapeHtml(w.word)}" data-sub="${Study.escapeHtml(w.meaning)}" data-ex="${Study.escapeHtml(w.exampleJa)}">📌</button>
+                <button type="button" class="mini-pill-btn btn-bm ${bm ? 'active' : ''}" data-type="vocab" data-id="${w.id}" data-title="${Study.escapeHtml(w.word)}" data-sub="${Study.escapeHtml(w.meaning)}" data-ex="${Study.escapeHtml(w.exampleJa)}" aria-label="북마크 토글">${ico('bookmark')}</button>
               </div>
             </div>
-            <div class="card-kr">${Study.escapeHtml(w.meaning)} · <small>${Study.escapeHtml(w.categoryLabel)}</small></div>
+            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small></div>
             <div class="card-ex">${Study.escapeHtml(w.exampleJa)}<br>${Study.escapeHtml(w.exampleKo)}</div>
           </div>
         `;
@@ -1015,12 +1022,12 @@
       listHtml = filtered.slice(0, learnLimit).map((g) => `
         <div class="phone-card">
           <div class="phone-card-head">
-            <span class="card-jp">${g.icon || '✨'} ${Study.escapeHtml(g.title)}</span>
+            <span class="card-jp">${Study.escapeHtml(g.title)}</span>
             <span class="jlpt-tag">${g.level}</span>
           </div>
           <div class="card-kr">${Study.escapeHtml(g.summary)}</div>
           <div class="card-ex">${Study.escapeHtml(g.coreDifference)}</div>
-          ${g.comparisonPoints && g.comparisonPoints[0] ? `<div class="card-ex" style="color:#e2e8f0;margin-top:4px">${Study.parseMonoRubyHtml(g.comparisonPoints[0].exampleJa, p.pitchAccentOn)}</div>` : ''}
+          ${g.comparisonPoints && g.comparisonPoints[0] ? `<div class="card-ex card-ex-strong">${Study.parseMonoRubyHtml(g.comparisonPoints[0].exampleJa, p.pitchAccentOn)}</div>` : ''}
         </div>
       `).join('');
     } else if (activeLearnSub === 'idioms') {
@@ -1029,10 +1036,10 @@
       listHtml = filtered.slice(0, learnLimit).map((i) => `
         <div class="phone-card">
           <div class="phone-card-head">
-            <span class="card-jp">${i.icon || '👁️'} ${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)}</span>
-            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(i.exampleJa || i.idiom)}">🔊</button>
+            <span class="card-jp">${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)}</span>
+            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(i.exampleJa || i.idiom)}" aria-label="발음 듣기">${ico('volume')}</button>
           </div>
-          <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small style="color:#94a3b8">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
+          <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small class="card-muted-note">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
           <div class="card-ex">${Study.escapeHtml(i.exampleJa)} — ${Study.escapeHtml(i.exampleKo)}</div>
         </div>
       `).join('');
@@ -1043,8 +1050,8 @@
         const done = p.completed.keigo.includes(l.id);
         return `
           <button type="button" class="travel-btn btn-open-keigo" data-kid="${l.id}">
-            <strong>${l.thumbnail || '💬'} ${Study.escapeHtml(l.title)} ${l.audioFiles ? '🎙️' : ''} ${done ? '✅' : ''}</strong>
-            <span>Lv.${l.level} · ${l.category} · 대화 ${(l.dialogue || []).length}문장</span>
+            <strong>${ico('chat')} ${Study.escapeHtml(l.title)} ${l.audioFiles ? ico('mic', 'ico-accent') : ''} ${done ? ico('check', 'ico-ok') : ''}</strong>
+            <span>Lv.${l.level} / ${l.category} / 대화 ${(l.dialogue || []).length}문장</span>
           </button>
         `;
       }).join('');
@@ -1055,8 +1062,8 @@
         const done = p.completed.quotes.includes(a.id);
         return `
           <button type="button" class="travel-btn btn-open-anime" data-aid="${a.id}">
-            <strong>🎬 [${Study.escapeHtml(a.animeTitleKo)}] ${Study.escapeHtml(a.quoteJa)} ${done ? '✅' : ''}</strong>
-            <span>${Study.escapeHtml(a.quoteKo)} · 🎙️ 성우 연기</span>
+            <strong>${ico('film')} [${Study.escapeHtml(a.animeTitleKo)}] ${Study.escapeHtml(a.quoteJa)} ${done ? ico('check', 'ico-ok') : ''}</strong>
+            <span>${Study.escapeHtml(a.quoteKo)} (${ico('mic')} 성우 연기)</span>
           </button>
         `;
       }).join('');
@@ -1067,8 +1074,8 @@
         const done = p.completed.diaries.includes(d.id);
         return `
           <button type="button" class="travel-btn btn-open-diary" data-did="${d.id}">
-            <strong>${d.thumbnail || '📖'} ${Study.escapeHtml(d.title)} (${Study.escapeHtml(d.titleKo)}) ${done ? '✅' : ''}</strong>
-            <span>${Study.escapeHtml(d.category)} · ${Study.escapeHtml(d.level)} · 퀴즈 ${(d.quiz || []).length}문제</span>
+            <strong>${ico('book')} ${Study.escapeHtml(d.title)} (${Study.escapeHtml(d.titleKo)}) ${done ? ico('check', 'ico-ok') : ''}</strong>
+            <span>${Study.escapeHtml(d.category)} / ${Study.escapeHtml(d.level)} / 퀴즈 ${(d.quiz || []).length}문제</span>
           </button>
         `;
       }).join('');
@@ -1078,12 +1085,12 @@
         <div class="phone-card">
           <div class="phone-card-head">
             <span class="card-jp">${Study.escapeHtml(b.title)}</span>
-            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(b.exampleJa || b.title)}" data-audio="${Study.escapeHtml(b.audio || '')}">🔊</button>
+            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(b.exampleJa || b.title)}" data-audio="${Study.escapeHtml(b.audio || '')}" aria-label="발음 듣기">${ico('volume')}</button>
           </div>
           <div class="card-kr">${Study.escapeHtml(b.sub)}</div>
           ${b.exampleJa ? `<div class="card-ex">${Study.escapeHtml(b.exampleJa)}</div>` : ''}
         </div>
-      `).join('') : '<div class="phone-card">📌 북마크한 항목이 아직 없습니다. 단어·애니 명대사에서 📌 버튼을 눌러 저장해 보세요!</div>';
+      `).join('') : `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어와 애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`;
     }
 
     const moreBtn = totalMatched > learnLimit ? `<button type="button" id="btn-learn-more" class="tool-pill-btn" style="width:100%">더 보기 (${learnLimit} / ${totalMatched})</button>` : '';
@@ -1201,17 +1208,17 @@
 
     phoneBody.innerHTML = `
       <div class="phone-card">
-        <div class="mini-tag" style="margin-bottom:6px">✍️ 일본어 한 줄 일기 & 오프라인 문법 첨삭</div>
-        <p style="font-size:11px;color:#cbd5e1;margin-bottom:8px">주제: ${Study.escapeHtml(todayPrompt)}</p>
+        <div class="mini-tag" style="margin-bottom:6px">${ico('pen')} 일본어 한 줄 일기 & 오프라인 문법 첨삭</div>
+        <p class="write-prompt-txt">주제: ${Study.escapeHtml(todayPrompt)}</p>
         <form id="diary-write-form" class="write-form">
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
           <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" enterkeyhint="done" required></textarea>
           <div class="write-hint">한글 입력은 자동 차단되며, 로마지/일본어 입력을 지원합니다.</div>
-          <button type="submit" class="btn-primary-sm">🔍 문법 첨삭 & 보상 받기 (+15 XP, +2🐾)</button>
+          <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 (+15 XP, 스탬프 +2)</button>
         </form>
         <div id="diary-review-out" aria-live="polite" style="margin-top:10px"></div>
       </div>
-      ${historyHtml ? `<div class="phone-section-label">📔 최근 작문 기록</div>${historyHtml}` : ''}
+      ${historyHtml ? `<div class="phone-section-label">${ico('book')} 최근 작문 기록</div>${historyHtml}` : ''}
     `;
 
     const area = phoneBody.querySelector('#diary-write-area');
@@ -1232,7 +1239,7 @@
         return;
       }
       Sound.parryOk();
-      applyRewardFeedback(reward, `✍️ 일본어 작문 ${review.overallScore}점! (+${reward.xp} XP, +${reward.stamps}🐾)`);
+      applyRewardFeedback(reward, `일본어 작문 ${review.overallScore}점! (+${reward.xp} XP, 스탬프 +${reward.stamps})`);
       const issuesHtml = review.reviews.map((r) => `
         <div class="tutor-diff">
           <div class="diff-orig">원문: ${Study.escapeHtml(r.original)}</div>
@@ -1246,7 +1253,7 @@
           <strong>종합 점수: ${review.overallScore}점</strong> — ${Study.escapeHtml(review.overallComment)}
         </div>
         ${issuesHtml}
-        ${review.reviews.length ? `<button type="button" id="btn-apply-imp" class="tool-pill-btn" style="margin-top:6px">✨ 개선안 적용 & 듣기</button>` : `<button type="button" id="btn-read-imp" class="tool-pill-btn" style="margin-top:6px">🔊 내 문장 듣기</button>`}
+        ${review.reviews.length ? `<button type="button" id="btn-apply-imp" class="tool-pill-btn" style="margin-top:6px">${ico('check')} 개선안 적용 및 듣기</button>` : `<button type="button" id="btn-read-imp" class="tool-pill-btn" style="margin-top:6px">${ico('volume')} 내 문장 듣기</button>`}
       `;
       const applyBtn = out.querySelector('#btn-apply-imp');
       if (applyBtn) {
@@ -1272,7 +1279,7 @@
         <button type="button" class="char-pick-card ${isSelected ? 'active' : ''}" data-cid="${c.id}">
           ${isSelected ? '<span class="char-pick-badge">선택됨</span>' : ''}
           <img src="${c.base}" alt="${Study.escapeHtml(c.name)}" class="char-pick-img">
-          <strong>${c.icon} ${Study.escapeHtml(c.name)}</strong>
+          <strong>${Study.escapeHtml(c.name)}</strong>
           <span>${Study.escapeHtml(c.description)}</span>
         </button>
       `;
@@ -1288,16 +1295,16 @@
           <div class="shop-item-top">
             <img src="${thumbSrc}" alt="${Study.escapeHtml(it.name)}" class="shop-thumb" style="width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.08);flex-shrink:0;">
             <div class="shop-meta">
-              <strong>${it.icon} ${Study.escapeHtml(it.name)} ${it.isRare ? '★' : ''}</strong>
-              <span>Lv.${it.requiredLevel} · ${it.slot}</span>
+              <strong>${Study.escapeHtml(it.name)} ${it.isRare ? ico('star', 'ico-gold') : ''}</strong>
+              <span>Lv.${it.requiredLevel} / ${it.slot}</span>
             </div>
           </div>
           ${owned
-            ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-action="equip" data-id="${it.id}">${equipped ? '착용 중 ✓' : '착용하기'}</button>`
+            ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-action="equip" data-id="${it.id}">${equipped ? `착용 중 ${ico('check')}` : '착용하기'}</button>`
             : locked
               ? `<button type="button" class="shop-btn locked" disabled>LV.${it.requiredLevel} 해금</button>`
               : `<div class="shop-buy-row">
-                  <button type="button" class="shop-btn buy" data-action="buy-stamp" data-id="${it.id}">🐾 ${it.stampCost}</button>
+                  <button type="button" class="shop-btn buy" data-action="buy-stamp" data-id="${it.id}">${ico('paw')} ${it.stampCost}</button>
                   <button type="button" class="shop-btn buy-yen" data-action="buy-yen" data-id="${it.id}">¥${(it.yenCost / 1000)}k</button>
                 </div>`
           }
@@ -1309,16 +1316,16 @@
       <div class="shiba-stage">
         <div id="shiba-preview-box">${Study.renderShibaAvatarHtml(112, 'bounce-in')}</div>
         <div class="shiba-stage-info">
-          <strong>${activeChar.icon || '🐕'} ${Study.escapeHtml(activeChar.name)} · LV.${p.level}</strong>
+          <strong>${ico('dog')} ${Study.escapeHtml(activeChar.name)} (LV.${p.level})</strong>
           <span>${Study.escapeHtml(Study.getLevelTitle(p.level))}</span>
-          <span>보유: 🐾 ${p.stamps} · ¥${p.yen.toLocaleString()}</span>
-          <span>❄️ 스트릭 보호권: ${p.streakFreezes}개</span>
-          <button type="button" id="btn-buy-freeze" class="mini-pill-btn" style="margin-top:4px">❄️ 보호권 구매 (3🐾)</button>
+          <span>보유: ${ico('paw')} ${p.stamps} / ¥${p.yen.toLocaleString()}</span>
+          <span>${ico('snowflake')} 스트릭 보호권: ${p.streakFreezes}개</span>
+          <button type="button" id="btn-buy-freeze" class="mini-pill-btn" style="margin-top:4px">${ico('snowflake')} 보호권 구매 (${ico('paw')} 3)</button>
         </div>
       </div>
-      <div class="phone-section-label">🐾 마스코트 강아지 선택 (4종)</div>
+      <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
       <div class="char-pick-grid">${charCardsHtml}</div>
-      <div class="phone-section-label">🛍️ ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
+      <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
       <div class="shop-grid">${itemsHtml}</div>
     `;
 
@@ -1329,7 +1336,7 @@
         if (Study.setActiveCharacter && Study.setActiveCharacter(cid)) {
           const picked = Study.getActiveCharacter();
           Sound.reward();
-          toast(`${picked.icon} 마스코트가 ${picked.name}(으)로 변경되었습니다!`);
+          toast(`마스코트가 ${picked.name}(으)로 변경되었습니다!`);
           renderShibaTab();
         }
       });
@@ -1366,24 +1373,24 @@
     const lt = p.levelTestResult;
     phoneBody.innerHTML = `
       <div class="phone-card">
-        <strong>⚡ 1분 일본어 실전 감각 테스트</strong>
+        <strong>${ico('bolt')} 1분 일본어 실전 감각 테스트</strong>
         <p class="card-ex" style="margin:6px 0 10px">경어·헷갈리는 문법·관용구·주제 단어 10문제로 내 실력을 진단하고 시부야 난이도를 맞춤 설정합니다.</p>
         ${lt ? `<div class="lt-saved-badge">최근 결과: ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})</div>` : ''}
-        <button type="button" id="btn-phone-leveltest" class="btn-primary-sm" style="margin-top:8px">⚡ 지금 테스트 시작</button>
+        <button type="button" id="btn-phone-leveltest" class="btn-primary-sm" style="margin-top:8px">${ico('bolt')} 지금 테스트 시작</button>
       </div>
 
       <div class="phone-card">
-        <strong>🎯 목표 JLPT 난이도</strong>
+        <strong>${ico('target')} 목표 JLPT 난이도</strong>
         <div class="jlpt-select-row">
           ${['N5', 'N4', 'N3', 'N2'].map((lv) => `<button type="button" class="tool-pill-btn jlpt-opt ${p.jlptLevel === lv ? 'active' : ''}" data-lv="${lv}">${lv}</button>`).join('')}
         </div>
       </div>
 
       <div class="phone-card">
-        <strong>📊 내 시부야 학습 통계</strong>
+        <strong>${ico('chart')} 내 시부야 학습 통계</strong>
         <div class="stats-grid">
           <div><span>누적 XP</span><strong>${p.xp}</strong></div>
-          <div><span>연속 학습</span><strong>🔥 ${p.streakDays}일</strong></div>
+          <div><span>연속 학습</span><strong>${ico('flame')} ${p.streakDays}일</strong></div>
           <div><span>복습 덱</span><strong>${Study.getAllDeckWords().length}단어</strong></div>
           <div><span>완료 경어</span><strong>${p.completed.keigo.length} / 300</strong></div>
           <div><span>완료 일기</span><strong>${p.completed.diaries.length} / 300</strong></div>

@@ -108,7 +108,13 @@
   scene.add(skyDome);
 
   const TIME_MODES = ['day', 'sunset', 'night'];
-  const TIME_ICONS = { day: '☀️', sunset: '🌇', night: '🌙' };
+  const TIME_ICON_NAMES = { day: 'sun', sunset: 'sunset', night: 'moon' };
+  const ico = (name, cls) => (window.KotobaIcon ? window.KotobaIcon(name, cls) : '');
+  function setGauge(el, pct) {
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(1, (Number(pct) || 0) / 100));
+    el.style.setProperty('--p', clamped.toFixed(4));
+  }
   let currentTimeMode = 'day';
 
   function setTimeOfDay(mode) {
@@ -162,7 +168,7 @@
       window.ShibuyaProps.setTimeOfDay(currentTimeMode);
     }
     const btnT = document.getElementById('btn-time');
-    if (btnT) btnT.textContent = TIME_ICONS[currentTimeMode];
+    if (btnT) btnT.innerHTML = ico(TIME_ICON_NAMES[currentTimeMode] || 'sun');
   }
 
   const worldGroup = new THREE.Group();
@@ -480,7 +486,7 @@
     if (!window.ShibuyaNpcs || !Study) return;
     const stats = window.ShibuyaNpcs.refreshCompletionStates(Study);
     if (state.mode === 'world' && stats.total > 0) {
-      hudQuestText.textContent = `🗣️ 시부야 대화 ${stats.done} / ${stats.total} · 미니맵 탭으로 GPS`;
+      hudQuestText.textContent = `시부야 대화 ${stats.done} / ${stats.total} · 미니맵 탭으로 GPS`;
     }
   }
 
@@ -585,12 +591,12 @@
     if (res.leveledUp) {
       Sound.levelUp();
       spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 10.0);
-      showToast(`🎉 LEVEL UP! LV.${res.newLevel} ${Study.getLevelTitle(res.newLevel)} 달성!`);
+      showToast(`LEVEL UP! LV.${res.newLevel} ${Study.getLevelTitle(res.newLevel)} 달성!`);
     } else if (res.streakRepaired) {
       Sound.levelUp();
-      showToast(`🔥 스트릭 복구 완료! 연속 ${Study.profile.streakDays}일 기록을 되찾았습니다!`);
+      showToast(`스트릭 복구 완료! 연속 ${Study.profile.streakDays}일 기록을 되찾았습니다.`);
     } else if (res.streakInfo && res.streakInfo.freezeUsed) {
-      showToast(`❄️ 스트릭 보호권 사용! 연속 ${Study.profile.streakDays}일 유지!`);
+      showToast(`스트릭 보호권 사용! 연속 ${Study.profile.streakDays}일 유지`);
     } else if (customMsg) {
       showToast(customMsg);
     }
@@ -609,9 +615,9 @@
       state.yen = Study.profile.yen;
       state.purifiedPct = Study.profile.purifiedPct;
       if (hudLvEl) hudLvEl.textContent = 'LV.' + Study.profile.level;
-      if (hudStreakEl) hudStreakEl.textContent = '🔥' + Study.profile.streakDays + '일';
-      if (hudStampsEl) hudStampsEl.textContent = '🐾' + Study.profile.stamps;
-      if (hudXpFill) hudXpFill.style.width = Study.xpProgress(Study.profile.xp, Study.profile.level) + '%';
+      if (hudStreakEl) hudStreakEl.innerHTML = `${ico('flame')}${Study.profile.streakDays}일`;
+      if (hudStampsEl) hudStampsEl.innerHTML = `${ico('paw')}${Study.profile.stamps}`;
+      setGauge(hudXpFill, Study.xpProgress(Study.profile.xp, Study.profile.level));
       if (hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
       if (shibaPet && shibaPet.setBreed) shibaPet.setBreed(Study.profile.activeCharacter || 'shiba');
       if (phoneBadge) {
@@ -622,9 +628,9 @@
         phoneBadge.classList.toggle('hidden', total === 0);
       }
     }
-    barHp.style.width = Math.max(0, (state.hp / state.maxHp) * 100) + '%';
-    barSp.style.width = Math.max(0, (state.sp / state.maxSp) * 100) + '%';
-    barOugi.style.width = Math.min(100, state.ougi) + '%';
+    setGauge(barHp, (state.hp / state.maxHp) * 100);
+    setGauge(barSp, (state.sp / state.maxSp) * 100);
+    setGauge(barOugi, state.ougi);
     hudYen.textContent = '¥' + state.yen.toLocaleString();
     ougiPct.textContent = Math.floor(state.ougi) + '%';
     btnOugi.classList.toggle('ready', state.ougi >= 100);
@@ -753,7 +759,7 @@
           Sound.parryOk();
           if (Study) {
             const r = Study.awardReward({ xp: 60, stamps: 4, yen: 15000, purified: 20, questType: 'LESSON' });
-            handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, +4🐾, +¥15,000)');
+            handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥15,000)');
           } else {
             state.yen += 15000;
             state.purifiedPct = 100;
@@ -1084,7 +1090,7 @@
 
   function updatePurgeHud() {
     const pct = Math.round((state.purge.destroyed / Math.max(1, state.purge.totalVoxels)) * 100);
-    purgeFill.style.width = pct + '%';
+    setGauge(purgeFill, pct);
     purgeScoreEl.textContent = state.purge.score.toLocaleString() + ' PTS';
     const m = Math.floor(state.purge.timer / 60);
     const s = Math.floor(state.purge.timer % 60);
@@ -1152,7 +1158,7 @@
             });
           }
           const r = Study.awardReward({ xp: 35, stamps: 2, yen: 5000, purified: 18, questType: 'QUIZ' });
-          handleStudyReward(r, `渋谷駅 [閉] 봉인 정화! (+35 XP, +2🐾${picked ? ` · 「${picked.word}」 도감 등록` : ''})`);
+          handleStudyReward(r, `渋谷駅 [閉] 봉인 정화! (+35 XP, 스탬프 +2${picked ? `, 「${picked.word}」 도감 등록` : ''})`);
         } else {
           state.yen += 5000;
           state.purifiedPct = Math.min(100, state.purifiedPct + 25);
@@ -1211,8 +1217,8 @@
     bossTagEl.textContent = state.boss.staggeredTimer > 0 ? 'STAGGER!' : 'BOSS';
     bossNameEl.textContent = 'METRO OVERLORD';
     bossWeakEl.textContent = `弱: ${weakEl.kanji} (${weakEl.label})`;
-    bossHpFill.style.width = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100) + '%';
-    bossStaggerFill.style.width = Math.min(100, state.boss.stagger) + '%';
+    setGauge(bossHpFill, (state.boss.hp / state.boss.maxHp) * 100);
+    setGauge(bossStaggerFill, state.boss.stagger);
   }
 
   function enterBossMode() {
@@ -1303,7 +1309,7 @@
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
         const r = Study.awardReward({ xp: 20, stamps: 1, yen: 2000, purified: 5, questType: 'QUIZ' });
-        handleStudyReward(r, `PERFECT PARRY! (+20 XP, +1🐾)${pData && pData.explanation ? ' · ' + pData.explanation : ''}`);
+        handleStudyReward(r, `PERFECT PARRY! (+20 XP, 스탬프 +1)${pData && pData.explanation ? ' — ' + pData.explanation : ''}`);
       } else {
         showToast('PERFECT PARRY! 보스가 그로기 상태에 빠졌습니다!');
       }
@@ -1392,13 +1398,13 @@
       purgeCrosshair.classList.add('hidden');
       btnContext.classList.add('hidden');
       if (gpsBanner) gpsBanner.classList.add('hidden');
-      btnExitMode.textContent = '🚪';
+      btnExitMode.innerHTML = ico('door');
       btnExitMode.title = '시부야 거리로 나가기';
       btnExitMode.setAttribute('aria-label', '시부야 거리로 나가기');
       btnExitMode.classList.remove('hidden');
-      hudQuestText.textContent = `${shop.icon} ${shop.nameKo} 실내 · 드래그로 360° 시점 회전`;
+      hudQuestText.textContent = `${shop.nameKo} 실내 (드래그로 360° 시점 회전)`;
       updateHudBars();
-      showToast(`🔔 딸랑~ ${shop.icon} ${shop.nameKo}에 입장했습니다!`);
+      showToast(`${shop.nameKo}에 입장했습니다!`);
 
       if (autoTalkNpc) {
         const target = built.npcs.find((n) => n.id === autoTalkNpc.id);
@@ -1451,7 +1457,7 @@
 
       minimapWrap.classList.remove('hidden');
       btnExitMode.classList.add('hidden');
-      btnExitMode.textContent = '🚪';
+      btnExitMode.innerHTML = ico('door');
       updateNpcProgressHud();
       updateHudBars();
     });
@@ -1461,7 +1467,7 @@
     if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
     interiorGroup.visible = false;
     state.activeShop = null;
-    btnExitMode.textContent = '🚪';
+    btnExitMode.innerHTML = ico('door');
     state.mode = 'world';
     worldGroup.visible = true;
     purgeGroup.visible = false;
@@ -1504,7 +1510,7 @@
     if (state.mode === 'title') return;
     state.prevMode = state.mode === 'phone' ? state.prevMode : state.mode;
     state.mode = 'phone';
-    phoneProgFill.style.width = state.purifiedPct + '%';
+    setGauge(phoneProgFill, state.purifiedPct);
     phoneProgPct.textContent = state.purifiedPct + '%';
     if (window.KotobaUI && window.KotobaUI.renderPhoneTab) {
       window.KotobaUI.renderPhoneTab(tab || 'home');
@@ -1783,7 +1789,7 @@
       Study.saveWritingEntry('文章奥義 작문', text);
       unleashOugiAttack(
         mult,
-        `✍️ 작문 오의 발동! (${res.overallScore}점 · 배율 x${mult.toFixed(2)}) ${res.overallComment}`,
+        `작문 오의 발동! (${res.overallScore}점, 배율 x${mult.toFixed(2)}) ${res.overallComment}`,
         res.improvedText
       );
     });
@@ -1804,8 +1810,8 @@
       petJoyTimer = 1.1;
       Sound.reward();
       Sound.speakJP('おにぎり、おいしい！');
-      spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), '🍙 HP/SP FULL!', 'break');
-      showToast('🍙 시부야 주먹밥 냠냠! 체력과 기력이 회복되었습니다.');
+      spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), 'HP/SP FULL!', 'break');
+      showToast('시부야 주먹밥으로 체력과 기력이 회복되었습니다.');
       updateHudBars();
     });
   }
@@ -1815,8 +1821,8 @@
       petJoyTimer = 1.4;
       Sound.parryOk();
       Sound.speakJP('わんわん！がんばろう！');
-      spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), '🐾 ワンワン！ ♥', 'break');
-      showToast('🐕 왕왕이가 반갑게 꼬리를 흔듭니다! (좌측 상단 시바견 탭 → 옷장)');
+      spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), 'ワンワン！', 'break');
+      showToast('왕왕이가 반갑게 꼬리를 흔듭니다! 좌측 상단 시바견을 탭해 옷장을 열어보세요.');
     });
   }
   if (btnItemMap) {
@@ -1835,7 +1841,7 @@
       const next = TIME_MODES[(TIME_MODES.indexOf(currentTimeMode) + 1) % TIME_MODES.length];
       setTimeOfDay(next);
       Sound.ui();
-      const labels = { day: '☀️ 봄날의 낮 (시부야 타운)', sunset: '🌇 노을 지는 시부야', night: '🌙 시부야 네온 야경' };
+      const labels = { day: '봄날의 낮 (시부야 타운)', sunset: '노을 지는 시부야', night: '시부야 네온 야경' };
       showToast(labels[next]);
     });
   }
@@ -1944,7 +1950,7 @@
     }
     if (state.sp < state.maxSp) {
       state.sp = Math.min(state.maxSp, state.sp + rawDt * 14);
-      barSp.style.width = (state.sp / state.maxSp) * 100 + '%';
+      setGauge(barSp, (state.sp / state.maxSp) * 100);
     }
 
     for (let i = state.fxRings.length - 1; i >= 0; i--) {
@@ -2214,7 +2220,7 @@
       if (gpsBanner) {
         if (wp && npcRes.waypointDist !== null) {
           gpsBanner.classList.remove('hidden');
-          if (gpsBannerText) gpsBannerText.textContent = `🧭 ${npcRes.waypointDist}m → ${wp.icon || '📍'} ${wp.name} (${wp.zone})`;
+          if (gpsBannerText) gpsBannerText.innerHTML = `${ico('compass')} ${npcRes.waypointDist}m ${ico('chevron')} ${Study ? Study.escapeHtml(wp.name) : wp.name} (${Study ? Study.escapeHtml(wp.zone) : wp.zone})`;
         } else {
           gpsBanner.classList.add('hidden');
         }
@@ -2225,11 +2231,11 @@
     if (nearest) {
       btnContext.classList.remove('hidden');
       if (nearest.kind === 'shop_door' && nearest.shop) {
-        ctxJp.textContent = '🚪 입장';
-        ctxSub.textContent = `${nearest.shop.icon} ${nearest.shop.nameKo}`;
+        ctxJp.innerHTML = `${ico('door')} 입장`;
+        ctxSub.textContent = nearest.shop.nameKo;
       } else if (nearest.refId) {
         ctxJp.textContent = nearest.completed ? '再会話' : '会話';
-        ctxSub.textContent = `${nearest.name} · ${nearest.title.slice(0, 10)}`;
+        ctxSub.textContent = `${nearest.name} (${nearest.title.slice(0, 10)})`;
       } else {
         ctxJp.textContent = nearest.jpLabel;
         ctxSub.textContent = nearest.subLabel;
@@ -2244,11 +2250,11 @@
       state.nearestInteract = res.nearestNpc;
       btnContext.classList.remove('hidden');
       ctxJp.textContent = res.nearestNpc.completed ? '再会話' : '会話';
-      ctxSub.textContent = `${res.nearestNpc.name} · ${res.nearestNpc.title.slice(0, 10)}`;
+      ctxSub.textContent = `${res.nearestNpc.name} (${res.nearestNpc.title.slice(0, 10)})`;
     } else if (res.nearExit) {
       state.nearestInteract = { kind: 'shop_exit' };
       btnContext.classList.remove('hidden');
-      ctxJp.textContent = '🚪 나가기';
+      ctxJp.innerHTML = `${ico('door')} 나가기`;
       ctxSub.textContent = '시부야 거리로';
     } else {
       state.nearestInteract = null;
@@ -2484,7 +2490,7 @@
       petPos.x = safe.x + 1.2;
       petPos.z = safe.z + 0.6;
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
-      showToast(`🚪 ${shop.icon} ${shop.nameKo} 문 앞 도착!`);
+      showToast(`${shop.nameKo} 문 앞 도착!`);
     },
     teleportToNpc: (npc, startTalk) => {
       if (!npc) return;
@@ -2504,7 +2510,7 @@
       state.cam.yaw = state.player.yaw + Math.PI;
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
       if (startTalk) interactWithNpc(npc);
-      else showToast(`⚡ ${npc.zone} · ${npc.name} 앞으로 이동!`);
+      else showToast(`${npc.zone} — ${npc.name} 앞으로 이동!`);
     },
     setGpsTarget: (npc) => {
       if (!npc || !window.ShibuyaNpcs) return;
@@ -2516,12 +2522,12 @@
             id: npc.id, x: shop.doorX, z: shop.doorZ,
             name: `${shop.nameKo} 입구`, zone: npc.name, icon: shop.icon
           });
-          showToast(`🧭 GPS 설정: ${shop.icon} ${shop.nameKo} 입구 (${npc.name})`);
+          showToast(`GPS 설정: ${shop.nameKo} 입구 (${npc.name})`);
           return;
         }
       }
       window.ShibuyaNpcs.setWaypoint(npc);
-      showToast(`🧭 GPS 설정: ${npc.zone} · ${npc.name}`);
+      showToast(`GPS 설정: ${npc.zone} (${npc.name})`);
     },
     setGpsShop: (shop) => {
       if (!shop || !window.ShibuyaNpcs) return;
@@ -2530,13 +2536,13 @@
         id: shop.id, x: shop.doorX, z: shop.doorZ,
         name: `${shop.nameKo} 입구`, zone: shop.zone, icon: shop.icon
       });
-      showToast(`🧭 GPS 설정: ${shop.icon} ${shop.nameKo} 입구`);
+      showToast(`GPS 설정: ${shop.nameKo} 입구`);
     },
     startCombatArena: () => {
       if (state.mode !== 'world') returnToWorld();
       spawnWorldEnemies();
       updateHudBars();
-      showToast('⚔️ 스크램블 교차로에 모지바케 4체 출현! 카타나로 정화하세요!');
+      showToast('스크램블 교차로에 모지바케 4체 출현! 카타나로 정화하세요!');
     },
     interactWithNpc,
     showToast,

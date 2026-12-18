@@ -393,9 +393,10 @@
       model.root.rotation.y = Math.atan2(-x, -z);
       npcGroup.add(model.root);
 
+      const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
       const labelEl = document.createElement('div');
       labelEl.className = `world-marker npc-bubble ${cfg.type === 'anime' ? 'anime' : 'keigo'}${completed ? ' done' : ''}`;
-      labelEl.innerHTML = `<span class="nb-ico">${cfg.icon || '💬'}</span><span class="nb-name">${completed ? '✓ ' : '🎙️ '}${cfg.name}</span><span class="nb-title">${cfg.title}</span>`;
+      labelEl.innerHTML = `<span class="nb-ico">${ico(completed ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>`;
       labelEl.style.display = 'none';
       labelLayer.appendChild(labelEl);
 
@@ -429,7 +430,8 @@
           n.model.ringMat.color.setHex(col);
           n.model.gemMat.color.setHex(col);
           n.labelEl.classList.toggle('done', done);
-          n.labelEl.innerHTML = `<span class="nb-ico">${n.icon || '💬'}</span><span class="nb-name">${done ? '✓ ' : '🎙️ '}${n.name}</span><span class="nb-title">${n.title}</span>`;
+          const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
+          n.labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (n.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${n.name}</span><span class="nb-title">${n.title}</span>`;
         }
       }
     }
@@ -440,7 +442,8 @@
       const doneInShop = members.filter((n) => n.completed).length;
       const allDone = members.length > 0 && doneInShop === members.length;
       sm.el.classList.toggle('done', allDone);
-      sm.el.innerHTML = `<span class="nb-ico">${allDone ? '✅' : '🚪'}</span><span class="nb-name">${sm.shop.icon} ${sm.shop.nameKo}</span><span class="nb-title">${doneInShop}/${members.length}명</span>`;
+      const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
+      sm.el.innerHTML = `<span class="nb-ico">${ico(allDone ? 'check' : 'door')}</span><span class="nb-name">${sm.shop.nameKo}</span><span class="nb-title">${doneInShop}/${members.length}명</span>`;
     }
 
     return { done: doneCount, total: npcs.length };

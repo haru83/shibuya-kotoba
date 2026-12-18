@@ -3,10 +3,10 @@
   const TIMEZONE = 'Asia/Seoul';
 
   const CHARACTERS = [
-    { id: 'shiba', name: '시바견', icon: '🐕', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
-    { id: 'poodle', name: '몽실이 푸들', icon: '🐩', description: '폭신폭신 사랑스러운 푸들', base: 'assets/mascot/poodle-base.webp' },
-    { id: 'beagle', name: '장난꾸러기 비글', icon: '🐶', description: '에너지 넘치는 유쾌한 비글', base: 'assets/mascot/beagle-base.webp' },
-    { id: 'pomeranian', name: '솜사탕 포메', icon: '🐾', description: '동글동글 귀여운 포메라니안', base: 'assets/mascot/pomeranian-base.webp' }
+    { id: 'shiba', name: '시바견', icon: 'dog', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
+    { id: 'poodle', name: '몽실이 푸들', icon: 'dog', description: '폭신폭신 사랑스러운 푸들', base: 'assets/mascot/poodle-base.webp' },
+    { id: 'beagle', name: '장난꾸러기 비글', icon: 'dog', description: '에너지 넘치는 유쾌한 비글', base: 'assets/mascot/beagle-base.webp' },
+    { id: 'pomeranian', name: '솜사탕 포메', icon: 'paw', description: '동글동글 귀여운 포메라니안', base: 'assets/mascot/pomeranian-base.webp' }
   ];
 
   // --- XP & LEVEL SYSTEM (from 왕왕일본어 xp.ts) ---
@@ -32,19 +32,26 @@
 
   // --- QUEST TEMPLATES (from 왕왕일본어 quest-logic.ts, adapted to Shibuya Game) ---
   const QUEST_TEMPLATES = [
-    { type: 'QUIZ', requirement: 2, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '시부야 해독 입문', description: '간판 해독·퀴즈 2회 정답', icon: '⚡' },
-    { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '실전 회화 첫걸음', description: 'NPC 경어 회화 또는 애니 퀴즈 1회 완료', icon: '💬' },
-    { type: 'REVIEW', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '기억의 언령', description: 'FSRS 단어 복습 3개 완료', icon: '🔁' },
-    { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '시부야 한 줄 일기', description: '일본어 작문·첨삭 1회 완료', icon: '✍️' },
+    { type: 'QUIZ', requirement: 2, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '시부야 해독 입문', description: '간판 해독·퀴즈 2회 정답', icon: 'bolt' },
+    { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '실전 회화 첫걸음', description: 'NPC 경어 회화 또는 애니 퀴즈 1회 완료', icon: 'chat' },
+    { type: 'REVIEW', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '기억의 언령', description: 'FSRS 단어 복습 3개 완료', icon: 'repeat' },
+    { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '시부야 한 줄 일기', description: '일본어 작문·첨삭 1회 완료', icon: 'pen' },
 
-    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '네온 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: '🎯' },
-    { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 4500, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: '🏃' },
-    { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: '📚' },
+    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '네온 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: 'target' },
+    { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 4500, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: 'walk' },
+    { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: 'book' },
 
-    { type: 'REVIEW', requirement: 10, rewardStamps: 5, xpReward: 50, yenReward: 7000, difficulty: 'HARD', title: '기억력 천재', description: 'FSRS 단어 복습 10개 완료', icon: '🧠' },
-    { type: 'LESSON', requirement: 3, rewardStamps: 5, xpReward: 55, yenReward: 8000, difficulty: 'HARD', title: '시부야 정화 마스터', description: '경어·일기·애니 레슨 3회 완료', icon: '👑' },
-    { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 7500, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: '🔥' }
+    { type: 'REVIEW', requirement: 10, rewardStamps: 5, xpReward: 50, yenReward: 7000, difficulty: 'HARD', title: '기억력 천재', description: 'FSRS 단어 복습 10개 완료', icon: 'star' },
+    { type: 'LESSON', requirement: 3, rewardStamps: 5, xpReward: 55, yenReward: 8000, difficulty: 'HARD', title: '시부야 정화 마스터', description: '경어·일기·애니 레슨 3회 완료', icon: 'trophy' },
+    { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 7500, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: 'flame' }
   ];
+
+  // --- SVG ICON HELPER (References inline #k-ico-* sprite in index.html) ---
+  function iconHtml(name, extraClass) {
+    const cls = extraClass ? `ui-ico ${extraClass}` : 'ui-ico';
+    return `<svg class="${cls}" aria-hidden="true"><use href="#k-ico-${name}"></use></svg>`;
+  }
+  window.KotobaIcon = iconHtml;
 
   // --- UTILS ---
   function escapeHtml(str) {
@@ -340,7 +347,7 @@
         ];
         for (const [re, rep] of patterns) {
           if (re.test(fixed)) {
-            issues.push("い형용사의 과거형은 '〜い'를 빼고 '〜かったです'를 붙입니다. (예: 美味しいでした ❌ → 美味しかったです ⭕)");
+            issues.push("い형용사의 과거형은 '〜い'를 빼고 '〜かったです'를 붙입니다. (예: 美味しいでした → 美味しかったです)");
             fixed = fixed.replace(re, rep);
             break;
           }
@@ -465,7 +472,7 @@
     const hasEnding = /[。！？]$/.test(cleaned) || /です|ます|ました|でした|たい|だ|よ|ね/.test(cleaned);
     const score = clamp(base - penalty + (hasEnding ? 5 : 0), 40, 100);
 
-    let comment = '아주 자연스러운 일본어 문장입니다! 시부야 언령이 강하게 반응했어요 ✨';
+    let comment = '아주 자연스러운 일본어 문장입니다! 시부야 언령이 강하게 반응했어요.';
     if (reviews.length > 0) {
       comment = `${reviews.length}개의 문법 포인트를 발견했어요. 아래 개선안을 적용해 익혀보세요!`;
     } else if (jpCharCount < 10) {
@@ -828,21 +835,24 @@
     const due = getDueReviews();
     if (profile.brokenStreak) {
       return {
-        badge: '🔥 스트릭 복구 긴급 퀘스트',
-        title: `단어 ${profile.brokenStreak.needed - profile.brokenStreak.repairedCount}개 복습하고 ${profile.brokenStreak.previousDays}일 스트릭 복구!`,
+        icon: 'flame',
+        badge: '스트릭 복구 긴급 퀘스트',
+        title: `단어 ${profile.brokenStreak.needed - profile.brokenStreak.repairedCount}개 복습하고 ${profile.brokenStreak.previousDays}일 스트릭 복구`,
         action: 'review'
       };
     }
     if (due.length > 0) {
       return {
-        badge: '🔁 FSRS 기억 유지율 최적 타이밍',
+        icon: 'repeat',
+        badge: 'FSRS 기억 유지율 최적 타이밍',
         title: `지금 복습할 언령 단어 ${due.length}개 정화하기`,
         action: 'review'
       };
     }
     if (!profile.levelTestResult) {
       return {
-        badge: '⚡ 1분 실전 감각 진단',
+        icon: 'bolt',
+        badge: '1분 실전 감각 진단',
         title: '내 일본어 레벨 측정하고 시부야 난이도 맞추기',
         action: 'level-test'
       };
@@ -851,14 +861,16 @@
     const claimable = quests.find((q) => q.done && !q.claimed);
     if (claimable) {
       return {
-        badge: '🎁 일일 퀘스트 보상 대기',
-        title: `「${claimable.title}」 보상 수령하기 (+${claimable.rewardStamps}🐾)`,
+        icon: 'gift',
+        badge: '일일 퀘스트 보상 대기',
+        title: `「${claimable.title}」 보상 수령하기 (+${claimable.rewardStamps} 스탬프)`,
         action: 'home'
       };
     }
     return {
-      badge: '💬 시부야 실전 회화 추천',
-      title: '성우 음성 경어 레슨 1편으로 언령 레벨업!',
+      icon: 'chat',
+      badge: '시부야 실전 회화 추천',
+      title: '성우 음성 경어 레슨 1편으로 언령 레벨업',
       action: 'learn-keigo'
     };
   }
@@ -895,7 +907,7 @@
         kind: 'billboard',
         speaker: `AI WANGWANG // ${target.categoryLabel}`,
         hint: `예문: ${target.exampleKo}`,
-        jpHtml: `${target.icon || '✨'} ${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
+        jpHtml: `${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
         tts: target.exampleJa || target.reading || target.word,
         kr: '오염된 시부야 간판의 정확한 한국어 뜻은?',
         choices,
@@ -951,7 +963,7 @@
         kind: 'billboard',
         speaker: `IDIOM DECODE // ${idm.categoryLabel}`,
         hint: `직역 힌트: "${idm.literalMeaning}"`,
-        jpHtml: `${idm.icon || '👁️'} ${buildRubyHtml(idm.idiom, idm.reading, showPitch)}`,
+        jpHtml: `${buildRubyHtml(idm.idiom, idm.reading, showPitch)}`,
         tts: idm.idiom,
         kr: '이 일본어 관용구의 실제 의미는?',
         choices,
@@ -1095,19 +1107,19 @@
   function gradeLevelTest(score, total) {
     const pct = total > 0 ? Math.round((score / total) * 100) : 0;
     let jlpt = 'N5';
-    let rank = '🐶 입문 시바견 (JLPT N5 추천)';
+    let rank = '입문 시바견 (JLPT N5 추천)';
     let comment = '시부야 기초 간판 해독과 일상 회화부터 차근차근 정복해보세요!';
     if (pct >= 90) {
       jlpt = 'N2';
-      rank = '👑 시부야 전설의 왕왕이 (JLPT N2~N1급)';
+      rank = '시부야 전설의 왕왕이 (JLPT N2~N1급)';
       comment = '실전 감각이 탁월합니다! 보스 경어 패링과 고급 문법에 도전하세요!';
     } else if (pct >= 70) {
       jlpt = 'N3';
-      rank = '🦊 날카로운 언령사 (JLPT N3급)';
+      rank = '날카로운 언령사 (JLPT N3급)';
       comment = '탄탄한 실력이에요! 헷갈리는 문법과 관용구로 한 단계 더 올라가세요.';
     } else if (pct >= 45) {
       jlpt = 'N4';
-      rank = '🐕 성장하는 시부야 탐험가 (JLPT N4급)';
+      rank = '성장하는 시부야 탐험가 (JLPT N4급)';
       comment = '기초가 잡혀 있어요! 매일 FSRS 복습과 경어 회화로 실전력을 키워보세요.';
     }
     profile.jlptLevel = jlpt;
@@ -1128,14 +1140,14 @@
       if (profile.yen < item.yenCost) return { ok: false, msg: `¥${item.yenCost.toLocaleString()}이 필요합니다.` };
       profile.yen -= item.yenCost;
     } else {
-      if (profile.stamps < item.stampCost) return { ok: false, msg: `스탬프 ${item.stampCost}🐾가 필요합니다.` };
+      if (profile.stamps < item.stampCost) return { ok: false, msg: `스탬프 ${item.stampCost}개가 필요합니다.` };
       profile.stamps -= item.stampCost;
     }
     profile.wardrobe.owned.push(itemId);
     profile.wardrobe.equipped = { [item.slot]: itemId };
     profile.wardrobe.activeItemId = itemId;
     saveProfile();
-    return { ok: true, msg: `${item.icon} ${item.name} 구매 및 착용 완료!`, item };
+    return { ok: true, msg: `${item.name} 구매 및 착용 완료!`, item };
   }
 
   function toggleEquipItem(itemId) {
@@ -1153,11 +1165,11 @@
   }
 
   function buyStreakFreeze() {
-    if (profile.stamps < 3) return { ok: false, msg: '스트릭 보호권은 스탬프 3🐾가 필요합니다.' };
+    if (profile.stamps < 3) return { ok: false, msg: '스트릭 보호권은 스탬프 3개가 필요합니다.' };
     profile.stamps -= 3;
     profile.streakFreezes += 1;
     saveProfile();
-    return { ok: true, msg: `❄️ 스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)` };
+    return { ok: true, msg: `스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)` };
   }
 
   function setActiveCharacter(charId) {
@@ -1238,6 +1250,7 @@
     xpProgress,
     getLevelTitle: (lv) => LEVEL_TITLES[clamp(lv || 1, 1, MAX_LEVEL)] || LEVEL_TITLES[1],
     escapeHtml,
+    iconHtml,
     parseMonoRubyHtml,
     buildRubyHtml,
     renderRubySegmentsHtml,
