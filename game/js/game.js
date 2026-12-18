@@ -352,10 +352,14 @@
   const hero = Toon.buildProtagonist3D();
   scene.add(hero.root);
 
-  // Adorable 3D Shiba Inu Companion ("왕왕이") trotting beside the player!
+  // Adorable 3D Dog Companion ("왕왕이") trotting beside the player!
   const shibaPet = Toon.buildShibaCompanion3D();
   scene.add(shibaPet.root);
   const petPos = { x: 1.4, z: 14.8, yaw: Math.PI, trotPhase: 0 };
+  let petJoyTimer = 0;
+  if (window.ShibuyaAssets && window.ShibuyaAssets.preloadAll) {
+    window.ShibuyaAssets.preloadAll(['dog_shiba', 'dog_poodle', 'dog_beagle', 'dog_pomeranian']);
+  }
 
   const gauntlet = Toon.buildGauntlet3D();
   gauntlet.group.position.set(0.42, -0.32, -0.76);
@@ -603,6 +607,24 @@
     updateHudBars();
   }
 
+  function getActiveWardrobeItemId() {
+    if (!Study || !Study.profile || !Study.profile.wardrobe) return null;
+    const w = Study.profile.wardrobe;
+    return w.activeItemId || Object.values(w.equipped || {}).find(Boolean) || null;
+  }
+
+  function syncPetAppearance(playJoy) {
+    if (!Study || !shibaPet) return;
+    const breed = Study.profile.activeCharacter || 'shiba';
+    const itemId = getActiveWardrobeItemId();
+    const changed = shibaPet.setAppearance
+      ? shibaPet.setAppearance(breed, itemId)
+      : (shibaPet.setBreed && shibaPet.setBreed(breed));
+    if (changed && playJoy && typeof petJoyTimer === 'number') {
+      petJoyTimer = 1.0;
+    }
+  }
+
   function updateHudBars() {
     const isCombatMode = state.mode === 'boss' || state.mode === 'purge' || state.enemies.length > 0;
     const isPeacefulExplore = !isCombatMode;
@@ -619,7 +641,7 @@
       if (hudStampsEl) hudStampsEl.innerHTML = `${ico('paw')}${Study.profile.stamps}`;
       setGauge(hudXpFill, Study.xpProgress(Study.profile.xp, Study.profile.level));
       if (hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
-      if (shibaPet && shibaPet.setBreed) shibaPet.setBreed(Study.profile.activeCharacter || 'shiba');
+      syncPetAppearance(false);
       if (phoneBadge) {
         const dueCount = Study.getDueReviews().length;
         const claimable = Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;
@@ -1800,7 +1822,6 @@
   const btnItemSnack = document.getElementById('btn-item-snack');
   const btnItemPet = document.getElementById('btn-item-pet');
   const btnItemMap = document.getElementById('btn-item-map');
-  let petJoyTimer = 0;
 
   if (btnItemSnack) {
     btnItemSnack.addEventListener('pointerdown', (e) => {
@@ -2586,8 +2607,19 @@
       qaCameraOverride = pos && lookAt ? { pos, lookAt, fov: fov || 50 } : null;
     },
     setJoy: (x, y) => { state.joy.x = x; state.joy.y = y; updateJoyVisual(x, y); },
-    orbit: (dx, dy) => applyCameraDelta(dx, dy)
+    orbit: (dx, dy) => applyCameraDelta(dx, dy),
+    getPetInfo: () => ({
+      breed: shibaPet.getBreed ? shibaPet.getBreed() : 'shiba',
+      accessory: shibaPet.getAccessory ? shibaPet.getAccessory() : null,
+      pos: { x: +shibaPet.root.position.x.toFixed(2), z: +shibaPet.root.position.z.toFixed(2) }
+    }),
+    setPetAppearance: (breed, itemId) => shibaPet.setAppearance && shibaPet.setAppearance(breed, itemId)
   };
+
+  window.addEventListener('kotoba:profile-updated', () => {
+    syncPetAppearance(true);
+    if (Study && hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
+  });
 
   renderKotobaDock();
   updateHudBars();

@@ -539,126 +539,254 @@
     };
   }
 
-  // Adorable 3D Shiba Inu Companion ("왕왕이" / Hachiko) walking right beside the player!
+  // Adorable 3D Dog Companion (4 distinct Blender-sculpted breeds + 20 live-equippable 3D accessories!)
   function buildShibaCompanion3D() {
     const root = new THREE.Group();
-    root.add(makeContactShadow(0.55, 0.8));
+    root.add(makeContactShadow(0.62, 0.85));
 
     const bodyGroup = new THREE.Group();
     bodyGroup.position.y = 0.44;
     root.add(bodyGroup);
 
+    // Lightweight instant fallback (hidden automatically once Blender GLB loads)
+    const fallbackGroup = new THREE.Group();
+    bodyGroup.add(fallbackGroup);
+
     const shibaOrange = 0xf4a259;
     const shibaCream = 0xfff3df;
+    const fbBody = makeOutlinedMesh(new THREE.CapsuleGeometry(0.24, 0.36, 6, 10), shibaOrange, {}, 1.08);
+    fbBody.rotation.x = Math.PI / 2;
+    fallbackGroup.add(fbBody);
 
-    // Torso + fluffy cream chest
-    const body = makeOutlinedMesh(new THREE.CapsuleGeometry(0.24, 0.36, 6, 10), shibaOrange, {}, 1.08);
-    body.rotation.x = Math.PI / 2;
-    bodyGroup.add(body);
+    const fbChest = makeOutlinedMesh(new THREE.SphereGeometry(0.23, 10, 8), shibaCream, {}, 1.05);
+    fbChest.position.set(0, -0.04, 0.16);
+    fallbackGroup.add(fbChest);
 
-    const chest = makeOutlinedMesh(new THREE.SphereGeometry(0.23, 10, 8), shibaCream, {}, 1.05);
-    chest.position.set(0, -0.04, 0.16);
-    bodyGroup.add(chest);
+    const fbHeadGroup = new THREE.Group();
+    fbHeadGroup.position.set(0, 0.24, 0.34);
+    fallbackGroup.add(fbHeadGroup);
 
-    // Cute red adventure bandana around neck
-    const bandana = makeOutlinedMesh(new THREE.TorusGeometry(0.21, 0.055, 6, 14), 0xff4d6d, {}, 1.1);
-    bandana.rotation.x = Math.PI / 2;
-    bandana.position.set(0, 0.08, 0.24);
-    bodyGroup.add(bandana);
-
-    // Tiny cozy traveler backpack on back
-    const pack = makeOutlinedMesh(new THREE.BoxGeometry(0.26, 0.18, 0.22), 0x4ea8de, {}, 1.09);
-    pack.position.set(0, 0.22, -0.02);
-    bodyGroup.add(pack);
-
-    // Round Shiba head + cream cheeks + snout
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.24, 0.34);
-    bodyGroup.add(headGroup);
-
-    const head = makeOutlinedMesh(new THREE.SphereGeometry(0.26, 12, 10), shibaOrange, {}, 1.07);
-    headGroup.add(head);
-
-    const muzzle = makeOutlinedMesh(new THREE.SphereGeometry(0.14, 10, 8), shibaCream, {}, 1.05);
-    muzzle.position.set(0, -0.06, 0.19);
-    muzzle.scale.set(1.15, 0.85, 1.0);
-    headGroup.add(muzzle);
-
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1e1b18 }));
-    nose.position.set(0, -0.02, 0.31);
-    headGroup.add(nose);
-
+    const fbHead = makeOutlinedMesh(new THREE.SphereGeometry(0.26, 12, 10), shibaOrange, {}, 1.07);
+    fbHeadGroup.add(fbHead);
+    const fbMuzzle = makeOutlinedMesh(new THREE.SphereGeometry(0.14, 10, 8), shibaCream, {}, 1.05);
+    fbMuzzle.position.set(0, -0.06, 0.19);
+    fbMuzzle.scale.set(1.15, 0.85, 1.0);
+    fbHeadGroup.add(fbMuzzle);
+    const fbNose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1e1b18 }));
+    fbNose.position.set(0, -0.02, 0.31);
+    fbHeadGroup.add(fbNose);
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e1b18 });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), eyeMat);
-    eyeL.position.set(-0.1, 0.05, 0.22);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.1;
-    headGroup.add(eyeL, eyeR);
-
-    // Pointy Shiba ears
+    const fbEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), eyeMat);
+    fbEyeL.position.set(-0.1, 0.05, 0.22);
+    const fbEyeR = fbEyeL.clone();
+    fbEyeR.position.x = 0.1;
+    fbHeadGroup.add(fbEyeL, fbEyeR);
     const earGeo = new THREE.ConeGeometry(0.09, 0.22, 6);
-    const earL = makeOutlinedMesh(earGeo, shibaOrange, {}, 1.1);
-    earL.position.set(-0.15, 0.25, 0.0);
-    earL.rotation.z = 0.28;
-    const earR = makeOutlinedMesh(earGeo, shibaOrange, {}, 1.1);
-    earR.position.set(0.15, 0.25, 0.0);
-    earR.rotation.z = -0.28;
-    headGroup.add(earL, earR);
+    const fbEarL = makeOutlinedMesh(earGeo, shibaOrange, {}, 1.1);
+    fbEarL.position.set(-0.15, 0.25, 0.0);
+    fbEarL.rotation.z = 0.28;
+    const fbEarR = makeOutlinedMesh(earGeo, shibaOrange, {}, 1.1);
+    fbEarR.position.set(0.15, 0.25, 0.0);
+    fbEarR.rotation.z = -0.28;
+    fbHeadGroup.add(fbEarL, fbEarR);
 
-    // Curled Shiba tail!
-    const tailGroup = new THREE.Group();
-    tailGroup.position.set(0, 0.16, -0.34);
-    const tail = makeOutlinedMesh(new THREE.TorusGeometry(0.11, 0.055, 6, 12, Math.PI * 1.45), shibaOrange, {}, 1.1);
-    tail.rotation.y = Math.PI / 2;
-    tail.position.y = 0.08;
-    tailGroup.add(tail);
-    bodyGroup.add(tailGroup);
+    const fbTailGroup = new THREE.Group();
+    fbTailGroup.position.set(0, 0.16, -0.34);
+    const fbTail = makeOutlinedMesh(new THREE.TorusGeometry(0.11, 0.055, 6, 12, Math.PI * 1.45), shibaOrange, {}, 1.1);
+    fbTail.rotation.y = Math.PI / 2;
+    fbTail.position.y = 0.08;
+    fbTailGroup.add(fbTail);
+    fallbackGroup.add(fbTailGroup);
 
-    // 4 cute trotting legs
     const legGeo = new THREE.CapsuleGeometry(0.06, 0.18, 4, 8);
-    const legs = [];
-    const legCoords = [[-0.13, -0.24, 0.2], [0.13, -0.24, 0.2], [-0.13, -0.24, -0.2], [0.13, -0.24, -0.2]];
-    legCoords.forEach(([lx, ly, lz]) => {
+    const fbLegs = [];
+    [[-0.13, -0.24, 0.2], [0.13, -0.24, 0.2], [-0.13, -0.24, -0.2], [0.13, -0.24, -0.2]].forEach(([lx, ly, lz]) => {
       const l = makeOutlinedMesh(legGeo, shibaCream, {}, 1.1);
       l.position.set(lx, ly, lz);
-      bodyGroup.add(l);
-      legs.push(l);
+      fallbackGroup.add(l);
+      fbLegs.push(l);
     });
 
-    function setBreed(breedId) {
-      const palettes = {
-        shiba:      { body: 0xf4a259, head: 0xf4a259, ear: 0xf4a259, tail: 0xf4a259, cream: 0xfff3df, floppy: false, earScale: 1.0, bodyScale: 1.0 },
-        poodle:     { body: 0xe6b89c, head: 0xe6b89c, ear: 0xd49a73, tail: 0xe6b89c, cream: 0xfff5e4, floppy: true,  earScale: 1.15, bodyScale: 1.06 },
-        beagle:     { body: 0xfaf7f2, head: 0xc68642, ear: 0x6b3e26, tail: 0xfaf7f2, cream: 0xffffff, floppy: true,  earScale: 1.25, bodyScale: 1.0 },
-        pomeranian: { body: 0xfff8e7, head: 0xfff8e7, ear: 0xf3d5b5, tail: 0xfff8e7, cream: 0xffffff, floppy: false, earScale: 0.78, bodyScale: 0.94 }
-      };
-      const pal = palettes[breedId] || palettes.shiba;
-      body.material.color.setHex(pal.body);
-      head.material.color.setHex(pal.head);
-      earL.material.color.setHex(pal.ear);
-      earR.material.color.setHex(pal.ear);
-      tail.material.color.setHex(pal.tail);
-      chest.material.color.setHex(pal.cream);
-      muzzle.material.color.setHex(pal.cream);
-      legs.forEach((l) => l.material.color.setHex(pal.cream));
+    // Holder for the real Blender-sculpted breed GLB (offset by -0.44 so paws rest cleanly on y=0!)
+    const glbMount = new THREE.Group();
+    glbMount.position.y = -0.44;
+    glbMount.scale.setScalar(1.15);
+    bodyGroup.add(glbMount);
 
-      if (pal.floppy) {
-        earL.position.set(-0.22, 0.06, 0.02);
-        earL.rotation.z = 2.75;
-        earR.position.set(0.22, 0.06, 0.02);
-        earR.rotation.z = -2.75;
-      } else {
-        earL.position.set(-0.15, 0.25, 0.0);
-        earL.rotation.z = 0.28;
-        earR.position.set(0.15, 0.25, 0.0);
-        earR.rotation.z = -0.28;
-      }
-      earL.scale.setScalar(pal.earScale);
-      earR.scale.setScalar(pal.earScale);
-      bodyGroup.scale.setScalar(pal.bodyScale);
+    const BREED_MODELS = {
+      shiba: 'dog_shiba',
+      poodle: 'dog_poodle',
+      beagle: 'dog_beagle',
+      pomeranian: 'dog_pomeranian'
+    };
+
+    const ACCESSORY_SLOTS = {
+      'bandana': 'SocketHead',
+      'hat-cap': 'SocketHead',
+      'hachimaki': 'SocketHead',
+      'hat-santa': 'SocketHead',
+      'horns': 'SocketHead',
+      'flower-crown': 'SocketHead',
+      'halo': 'SocketHead',
+      'crown': 'SocketHead',
+      'bow-tie': 'SocketNeck',
+      'scarf': 'SocketNeck',
+      'muffler': 'SocketNeck',
+      'necklace-pearl': 'SocketNeck',
+      'glasses': 'SocketFace',
+      'mask-fox': 'SocketFace',
+      'mask-oni': 'SocketFace',
+      'earring-gold': 'EARS',
+      'stud-ear': 'EARS',
+      'cape': 'SocketBody',
+      'hakama': 'SocketBody',
+      'armor-samurai': 'SocketBody'
+    };
+
+    let currentBreed = null;
+    let currentItemId = null;
+    let breedToken = 0;
+    let accToken = 0;
+    let activeSockets = null;
+    let mountedAccessories = [];
+
+    const pet = {
+      root,
+      bodyGroup,
+      headGroup: fbHeadGroup,
+      tailGroup: fbTailGroup,
+      legs: fbLegs,
+      getBreed: () => currentBreed || 'shiba',
+      getAccessory: () => currentItemId,
+      setBreed,
+      setAccessory,
+      setAppearance
+    };
+
+    function clearMountedAccessories() {
+      mountedAccessories.forEach((obj) => {
+        if (obj.parent) obj.parent.remove(obj);
+      });
+      mountedAccessories = [];
     }
 
-    return { root, bodyGroup, headGroup, tailGroup, legs, setBreed };
+    function applyAccessoryToSockets(itemId) {
+      clearMountedAccessories();
+      if (!itemId || !activeSockets || !window.ShibuyaAssets) return;
+      const slotKey = ACCESSORY_SLOTS[itemId];
+      if (!slotKey) return;
+
+      const myToken = ++accToken;
+      window.ShibuyaAssets.loadAsset('acc_' + itemId).then((template) => {
+        if (myToken !== accToken || !template || !activeSockets) return;
+        clearMountedAccessories();
+        if (slotKey === 'EARS') {
+          if (activeSockets.SocketEarL) {
+            const leftClone = template.clone(true);
+            activeSockets.SocketEarL.add(leftClone);
+            mountedAccessories.push(leftClone);
+          }
+          if (activeSockets.SocketEarR) {
+            const rightClone = template.clone(true);
+            rightClone.scale.x = -1;
+            activeSockets.SocketEarR.add(rightClone);
+            mountedAccessories.push(rightClone);
+          }
+        } else {
+          const targetSocket = activeSockets[slotKey];
+          if (targetSocket) {
+            const accClone = template.clone(true);
+            targetSocket.add(accClone);
+            mountedAccessories.push(accClone);
+          }
+        }
+      });
+    }
+
+    function setBreed(breedId) {
+      const normalized = BREED_MODELS[breedId] ? breedId : 'shiba';
+      if (currentBreed === normalized) return false;
+      currentBreed = normalized;
+
+      // Update fallback colors immediately in case GLB is still loading or offline
+      const palettes = {
+        shiba:      { body: 0xf4a259, head: 0xf4a259, ear: 0xf4a259, cream: 0xfff3df },
+        poodle:     { body: 0xeb9c5c, head: 0xeb9c5c, ear: 0xeb9c5c, cream: 0xfff4e0 },
+        beagle:     { body: 0xfdfcf9, head: 0xb86f34, ear: 0x2c2927, cream: 0xffffff },
+        pomeranian: { body: 0xfffdf8, head: 0xfffdf8, ear: 0xfffdf8, cream: 0xf2f4f8 }
+      };
+      const pal = palettes[normalized];
+      fbBody.material.color.setHex(pal.body);
+      fbHead.material.color.setHex(pal.head);
+      fbEarL.material.color.setHex(pal.ear);
+      fbEarR.material.color.setHex(pal.ear);
+      fbTail.material.color.setHex(pal.body);
+      fbChest.material.color.setHex(pal.cream);
+      fbMuzzle.material.color.setHex(pal.cream);
+      fbLegs.forEach((l) => l.material.color.setHex(pal.cream));
+
+      if (!window.ShibuyaAssets) return true;
+      const myToken = ++breedToken;
+      window.ShibuyaAssets.loadAsset(BREED_MODELS[normalized]).then((template) => {
+        if (myToken !== breedToken || !template) return;
+        while (glbMount.children.length) glbMount.remove(glbMount.children[0]);
+        const clone = template.clone(true);
+        glbMount.add(clone);
+        fallbackGroup.visible = false;
+
+        // Discover animated rig parts and per-breed accessory sockets exported from Blender!
+        const findNode = (prefix) => {
+          let found = null;
+          clone.traverse((c) => {
+            if (!found && c.name && (c.name === prefix || c.name.startsWith(prefix + '.'))) found = c;
+          });
+          return found;
+        };
+
+        const glbHead = findNode('DogHead');
+        const glbTail = findNode('DogTail');
+        const legFL = findNode('DogLegFL');
+        const legFR = findNode('DogLegFR');
+        const legBL = findNode('DogLegBL');
+        const legBR = findNode('DogLegBR');
+
+        pet.headGroup = glbHead || fbHeadGroup;
+        pet.tailGroup = glbTail || fbTailGroup;
+        pet.legs = (legFL && legFR && legBL && legBR) ? [legFL, legFR, legBL, legBR] : fbLegs;
+
+        activeSockets = {
+          SocketHead: findNode('SocketHead'),
+          SocketFace: findNode('SocketFace'),
+          SocketNeck: findNode('SocketNeck'),
+          SocketEarL: findNode('SocketEarL'),
+          SocketEarR: findNode('SocketEarR'),
+          SocketBody: findNode('SocketBody')
+        };
+
+        // Re-apply currently equipped shop accessory onto the new breed's sockets!
+        applyAccessoryToSockets(currentItemId);
+      });
+      return true;
+    }
+
+    function setAccessory(itemId) {
+      const normalized = itemId || null;
+      if (currentItemId === normalized) return false;
+      currentItemId = normalized;
+      applyAccessoryToSockets(currentItemId);
+      return true;
+    }
+
+    function setAppearance(breedId, itemId) {
+      const bChanged = setBreed(breedId);
+      const aChanged = setAccessory(itemId);
+      return bChanged || aChanged;
+    }
+
+    // Boot default breed immediately
+    setBreed('shiba');
+
+    return pet;
   }
 
   function buildMojibake3D(weakEl) {
