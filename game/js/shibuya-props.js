@@ -24,53 +24,53 @@
   let activeBubbles = []; // { el, target, offsetY, timer, textKey }
 
   const PED_BUMP_LINES = [
-    { jp: 'あっ、すみません！', ko: '앗, 죄송해요!' },
-    { jp: 'おっと、危ない！', ko: '어이쿠, 조심!' },
-    { jp: 'ごめんなさい、急いでて！', ko: '죄송해요, 급하게 가느라!' },
-    { jp: 'わっ、びっくりした〜！', ko: '와, 깜짝 놀랐어요~!' },
-    { jp: '失礼しました！', ko: '실례했습니다!' },
-    { jp: '大丈夫ですか？', ko: '괜찮으세요?' },
-    { jp: 'あ、ぶつかっちゃった！', ko: '어, 부딪혀 버렸네요!' },
-    { jp: 'すみません、通りますね！', ko: '잠시 지나갈게요!' }
+    { id: 'bump_01', jp: 'あっ、すみません！', ko: '앗, 죄송해요!', audio: 'assets/audio/ped/bump_01.mp3' },
+    { id: 'bump_02', jp: 'おっと、危ない！', ko: '어이쿠, 조심!', audio: 'assets/audio/ped/bump_02.mp3' },
+    { id: 'bump_03', jp: 'ごめんなさい、急いでて！', ko: '죄송해요, 급하게 가느라!', audio: 'assets/audio/ped/bump_03.mp3' },
+    { id: 'bump_04', jp: 'わっ、びっくりした〜！', ko: '와, 깜짝 놀랐어요~!', audio: 'assets/audio/ped/bump_04.mp3' },
+    { id: 'bump_05', jp: '失礼しました！', ko: '실례했습니다!', audio: 'assets/audio/ped/bump_05.mp3' },
+    { id: 'bump_06', jp: '大丈夫ですか？', ko: '괜찮으세요?', audio: 'assets/audio/ped/bump_06.mp3' },
+    { id: 'bump_07', jp: 'あ、ぶつかっちゃった！', ko: '어, 부딪혀 버렸네요!', audio: 'assets/audio/ped/bump_07.mp3' },
+    { id: 'bump_08', jp: 'すみません、通りますね！', ko: '잠시 지나갈게요!', audio: 'assets/audio/ped/bump_08.mp3' }
   ];
 
   const PED_CHAT_LINES = [
-    { jp: 'かわいいワンちゃんですね！', ko: '강아지가 정말 귀엽네요!' },
-    { jp: '今日の渋谷、いい天気だね！', ko: '오늘 시부야 날씨 진짜 좋다!' },
-    { jp: '桜がきれいに咲いてるよ〜', ko: '벚꽃이 예쁘게 피었네~' },
-    { jp: 'ハチ公前で待ち合わせなんだ', ko: '하치코 앞에서 약속이 있어' },
-    { jp: '109で春服セールやってるって！', ko: '109에서 봄옷 세일 중이래!' },
-    { jp: 'お腹すいた…ラーメン食べようかな', ko: '배고파… 라멘 먹을까?' },
-    { jp: 'スクランブル交差点、やっぱり広いね', ko: '스크램블 교차로 역시 넓다' },
-    { jp: 'センター街のカフェ、新作出たよ！', ko: '센터가이 카페에 신메뉴 나왔대!' },
-    { jp: 'ヒカリエの展望台、景色いいよね', ko: '히카리에 전망대 경치 좋지' },
-    { jp: 'あ、スズメが飛んでる！', ko: '어, 참새가 날아가고 있어!' },
-    { jp: 'さっき路地で猫ちゃん見たよ♪', ko: '아까 골목에서 고양이 봤어♪' },
-    { jp: '日本語の勉強、がんばってね！', ko: '일본어 공부 파이팅이에요!' },
-    { jp: 'お散歩日和だね〜', ko: '산책하기 딱 좋은 날이네~' },
-    { jp: '道玄坂のほう、美味しそうなお店多いよ', ko: '도겐자카 쪽에 맛집이 많아' },
-    { jp: '自販機で冷たいお茶買おうっと', ko: '자판기에서 시원한 차 뽑아 마셔야지' },
-    { jp: '代々木公園のほう、緑がいっぱいだよ', ko: '요요기 공원 쪽은 숲이 우거져 있어' },
-    { jp: 'ベンチでちょっと休憩しようかな', ko: '벤치에서 잠깐 쉴까?' },
-    { jp: 'QFRONTの画面、大きいね！', ko: 'QFRONT 전광판 엄청 크다!' },
-    { jp: '映画館で新作アニメやってるよ！', ko: '영화관에서 신작 애니 상영 중이래!' },
-    { jp: '西武デパートでプレゼント探してるの', ko: '세이부 백화점에서 선물 찾는 중이야' },
-    { jp: '山手線、もうすぐ来るかな？', ko: '야마노테선 곧 오려나?' },
-    { jp: 'こんにちは！いい一日を！', ko: '안녕하세요! 좋은 하루 보내세요!' },
-    { jp: 'ワンちゃん、しっぽ振ってる〜！', ko: '강아지가 꼬리를 흔들고 있네~!' },
-    { jp: '抹茶ラテが飲みたくなってきた', ko: '말차 라떼가 마시고 싶어졌어' },
-    { jp: 'あのお店、いつも人気だよね', ko: '저 가게는 늘 인기가 많더라' },
-    { jp: '渋谷って歩いてるだけで楽しい！', ko: '시부야는 걷기만 해도 즐거워!' },
-    { jp: '今日はちょっと風が気持ちいいね', ko: '오늘은 바람이 참 기분 좋네' },
-    { jp: '漫画道場、すごい品揃えらしいよ', ko: '만화 도장에 책이 엄청 많다더라' },
-    { jp: 'ハトがのんびり歩いてるね', ko: '비둘기가 느긋하게 걷고 있네' },
-    { jp: '桜の花びら、ひらひら舞ってる〜', ko: '벚꽃잎이 팔랑팔랑 흩날리네~' },
-    { jp: '写真撮るなら交差点の角がいいよ！', ko: '사진 찍으려면 교차로 모퉁이가 좋아!' },
-    { jp: 'お疲れさまです！', ko: '수고 많으세요!' },
-    { jp: 'タピオカとクレープ、どっちにしよう', ko: '버블티랑 크레페 중 뭘 먹을까' },
-    { jp: '薬局でリップ買っていかなきゃ', ko: '약국에서 립밤 사 가야지' },
-    { jp: 'お買い物、たくさん歩いたな〜', ko: '쇼핑하느라 많이 걸었네~' },
-    { jp: '夜の渋谷もネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!' }
+    { id: 'chat_01', jp: 'かわいいワンちゃんですね！', ko: '강아지가 정말 귀엽네요!', audio: 'assets/audio/ped/chat_01.mp3' },
+    { id: 'chat_02', jp: '今日の渋谷、いい天気だね！', ko: '오늘 시부야 날씨 진짜 좋다!', audio: 'assets/audio/ped/chat_02.mp3' },
+    { id: 'chat_03', jp: '桜がきれいに咲いてるよ〜', ko: '벚꽃이 예쁘게 피었네~', audio: 'assets/audio/ped/chat_03.mp3' },
+    { id: 'chat_04', jp: 'ハチ公前で待ち合わせなんだ', ko: '하치코 앞에서 약속이 있어', audio: 'assets/audio/ped/chat_04.mp3' },
+    { id: 'chat_05', jp: '109で春服セールやってるって！', ko: '109에서 봄옷 세일 중이래!', audio: 'assets/audio/ped/chat_05.mp3' },
+    { id: 'chat_06', jp: 'お腹すいた…ラーメン食べようかな', ko: '배고파… 라멘 먹을까?', audio: 'assets/audio/ped/chat_06.mp3' },
+    { id: 'chat_07', jp: 'スクランブル交差点、やっぱり広いね', ko: '스크램블 교차로 역시 넓다', audio: 'assets/audio/ped/chat_07.mp3' },
+    { id: 'chat_08', jp: 'センター街のカフェ、新作出たよ！', ko: '센터가이 카페에 신메뉴 나왔대!', audio: 'assets/audio/ped/chat_08.mp3' },
+    { id: 'chat_09', jp: 'ヒカリエの展望台、景色いいよね', ko: '히카리에 전망대 경치 좋지', audio: 'assets/audio/ped/chat_09.mp3' },
+    { id: 'chat_10', jp: 'あ、スズメが飛んでる！', ko: '어, 참새가 날아가고 있어!', audio: 'assets/audio/ped/chat_10.mp3' },
+    { id: 'chat_11', jp: 'さっき路地で猫ちゃん見たよ♪', ko: '아까 골목에서 고양이 봤어♪', audio: 'assets/audio/ped/chat_11.mp3' },
+    { id: 'chat_12', jp: '日本語の勉強、がんばってね！', ko: '일본어 공부 파이팅이에요!', audio: 'assets/audio/ped/chat_12.mp3' },
+    { id: 'chat_13', jp: 'お散歩日和だね〜', ko: '산책하기 딱 좋은 날이네~', audio: 'assets/audio/ped/chat_13.mp3' },
+    { id: 'chat_14', jp: '道玄坂のほう、美味しそうなお店多いよ', ko: '도겐자카 쪽에 맛집이 많아', audio: 'assets/audio/ped/chat_14.mp3' },
+    { id: 'chat_15', jp: '自販機で冷たいお茶買おうっと', ko: '자판기에서 시원한 차 뽑아 마셔야지', audio: 'assets/audio/ped/chat_15.mp3' },
+    { id: 'chat_16', jp: '代々木公園のほう、緑がいっぱいだよ', ko: '요요기 공원 쪽은 숲이 우거져 있어', audio: 'assets/audio/ped/chat_16.mp3' },
+    { id: 'chat_17', jp: 'ベンチでちょっと休憩しようかな', ko: '벤치에서 잠깐 쉴까?', audio: 'assets/audio/ped/chat_17.mp3' },
+    { id: 'chat_18', jp: 'QFRONTの画面、大きいね！', ko: 'QFRONT 전광판 엄청 크다!', audio: 'assets/audio/ped/chat_18.mp3' },
+    { id: 'chat_19', jp: '映画館で新作アニメやってるよ！', ko: '영화관에서 신작 애니 상영 중이래!', audio: 'assets/audio/ped/chat_19.mp3' },
+    { id: 'chat_20', jp: '西武デパートでプレゼント探してるの', ko: '세이부 백화점에서 선물 찾는 중이야', audio: 'assets/audio/ped/chat_20.mp3' },
+    { id: 'chat_21', jp: '山手線、もうすぐ来るかな？', ko: '야마노테선 곧 오려나?', audio: 'assets/audio/ped/chat_21.mp3' },
+    { id: 'chat_22', jp: 'こんにちは！いい一日を！', ko: '안녕하세요! 좋은 하루 보내세요!', audio: 'assets/audio/ped/chat_22.mp3' },
+    { id: 'chat_23', jp: 'ワンちゃん、しっぽ振ってる〜！', ko: '강아지가 꼬리를 흔들고 있네~!', audio: 'assets/audio/ped/chat_23.mp3' },
+    { id: 'chat_24', jp: '抹茶ラテが飲みたくなってきた', ko: '말차 라떼가 마시고 싶어졌어', audio: 'assets/audio/ped/chat_24.mp3' },
+    { id: 'chat_25', jp: 'あのお店、いつも人気だよね', ko: '저 가게는 늘 인기가 많더라', audio: 'assets/audio/ped/chat_25.mp3' },
+    { id: 'chat_26', jp: '渋谷って歩いてるだけで楽しい！', ko: '시부야는 걷기만 해도 즐거워!', audio: 'assets/audio/ped/chat_26.mp3' },
+    { id: 'chat_27', jp: '今日はちょっと風が気持ちいいね', ko: '오늘은 바람이 참 기분 좋네', audio: 'assets/audio/ped/chat_27.mp3' },
+    { id: 'chat_28', jp: '漫画道場、すごい品揃えらしいよ', ko: '만화 도장에 책이 엄청 많다더라', audio: 'assets/audio/ped/chat_28.mp3' },
+    { id: 'chat_29', jp: 'ハトがのんびり歩いてるね', ko: '비둘기가 느긋하게 걷고 있네', audio: 'assets/audio/ped/chat_29.mp3' },
+    { id: 'chat_30', jp: '桜の花びら、ひらひら舞ってる〜', ko: '벚꽃잎이 팔랑팔랑 흩날리네~', audio: 'assets/audio/ped/chat_30.mp3' },
+    { id: 'chat_31', jp: '写真撮るなら交差点の角がいいよ！', ko: '사진 찍으려면 교차로 모퉁이가 좋아!', audio: 'assets/audio/ped/chat_31.mp3' },
+    { id: 'chat_32', jp: 'お疲れさまです！', ko: '수고 많으세요!', audio: 'assets/audio/ped/chat_32.mp3' },
+    { id: 'chat_33', jp: 'タピオカとクレープ、どっちにしよう', ko: '버블티랑 크레페 중 뭘 먹을까', audio: 'assets/audio/ped/chat_33.mp3' },
+    { id: 'chat_34', jp: '薬局でリップ買っていかなきゃ', ko: '약국에서 립밤 사 가야지', audio: 'assets/audio/ped/chat_34.mp3' },
+    { id: 'chat_35', jp: 'お買い物、たくさん歩いたな〜', ko: '쇼핑하느라 많이 걸었네~', audio: 'assets/audio/ped/chat_35.mp3' },
+    { id: 'chat_36', jp: '夜の渋谷もネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!', audio: 'assets/audio/ped/chat_36.mp3' }
   ];
 
   const CAT_LINES = [
@@ -875,17 +875,45 @@
 
   function showSpeechBubble(targetObj, line, offsetY, isCat) {
     if (!bubbleLayer || !line) return null;
-    // Cap concurrent bubbles at 3 so screen stays crisp & readable
     while (activeBubbles.length >= 3) {
       const old = activeBubbles.shift();
       if (old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
     }
     const el = document.createElement('div');
-    el.className = 'ped-chat-bubble' + (isCat ? ' cat-bubble' : '');
-    el.innerHTML = `<span class="ped-chat-jp">${line.jp}</span><span class="ped-chat-ko">${line.ko}</span>`;
+    const hasAudio = !isCat && !!line.audio;
+    el.className = 'ped-chat-bubble' + (isCat ? ' cat-bubble' : ' has-listen');
+    const spkIco = window.KotobaIcon ? window.KotobaIcon('volume') : '🔊';
+    if (hasAudio) {
+      el.innerHTML = `
+        <div class="ped-bubble-row">
+          <div class="ped-bubble-texts">
+            <span class="ped-chat-jp">${line.jp}</span>
+            <span class="ped-chat-ko">${line.ko}</span>
+          </div>
+          <button type="button" class="ped-listen-btn" aria-label="성우 음성 듣기" title="성우 음성 듣기">${spkIco}</button>
+        </div>
+      `;
+    } else {
+      el.innerHTML = `<span class="ped-chat-jp">${line.jp}</span><span class="ped-chat-ko">${line.ko}</span>`;
+    }
     el.style.display = 'none';
     bubbleLayer.appendChild(el);
-    const entry = { el, target: targetObj, offsetY: offsetY || 2.15, timer: 3.3, textKey: line.jp };
+    const entry = { el, target: targetObj, offsetY: offsetY || 2.15, timer: hasAudio ? 4.8 : 3.3, textKey: line.jp, audio: line.audio || null };
+    if (hasAudio) {
+      const playHandler = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        entry.timer = Math.max(entry.timer, 4.8);
+        const btn = el.querySelector('.ped-listen-btn');
+        if (btn) btn.classList.add('playing');
+        if (window.KotobaSound) {
+          window.KotobaSound.playVoice(line.audio, line.jp, () => {
+            if (btn) btn.classList.remove('playing');
+          });
+        }
+      };
+      el.addEventListener('pointerdown', playHandler);
+    }
     activeBubbles.push(entry);
     return entry;
   }

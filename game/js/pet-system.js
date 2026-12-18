@@ -100,29 +100,59 @@
     return BREED_SKILLS[getActiveBreed()] || BREED_SKILLS.shiba;
   }
 
+  function getBreedAudioUrl(line) {
+    if (!line || !line.id) return null;
+    const breed = getActiveBreed();
+    const valid = ['shiba', 'poodle', 'beagle', 'pomeranian'].includes(breed) ? breed : 'shiba';
+    return `assets/audio/pet/${valid}/${line.id}.mp3`;
+  }
+
   function speakLine(category, opts) {
     const deck = decks[category] || decks.study;
     const line = deck ? deck.next() : null;
     if (!line) return null;
 
-    const showDuration = (opts && opts.duration) || (category === 'study' ? 5.2 : 3.8);
+    const audioUrl = getBreedAudioUrl(line);
+    const showDuration = (opts && opts.duration) || (category === 'study' ? 5.6 : 4.2);
     if (bubbleEl) {
       const tipHtml = line.tip ? `<span class="psb-tip">${line.tip}</span>` : '';
+      const spkIco = window.KotobaIcon ? window.KotobaIcon('volume') : '🔊';
       bubbleEl.innerHTML = `
-        <span class="psb-jp">${line.ja}</span>
+        <div class="psb-top-row">
+          <span class="psb-jp">${line.ja}</span>
+          <button type="button" class="pet-listen-btn" aria-label="성우 음성 다시 듣기" title="다시 듣기">${spkIco}</button>
+        </div>
         <span class="psb-read">${line.reading || ''}</span>
         <span class="psb-ko">${line.ko}</span>
         ${tipHtml}
       `;
+      const replayBtn = bubbleEl.querySelector('.pet-listen-btn');
+      if (replayBtn) {
+        replayBtn.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          bubbleTimer = Math.max(bubbleTimer, 4.6);
+          replayBtn.classList.add('playing');
+          if (window.KotobaSound) {
+            window.KotobaSound.playVoice(audioUrl, line.ja, () => {
+              replayBtn.classList.remove('playing');
+            });
+          }
+        });
+      }
       bubbleEl.classList.remove('hidden');
       bubbleEl.style.opacity = '1';
       bubbleTimer = showDuration;
     }
 
     if (window.KotobaSound && (!opts || opts.playAudio !== false)) {
-      window.KotobaSound.playVoice(line.audio, line.ja);
+      const replayBtn = bubbleEl ? bubbleEl.querySelector('.pet-listen-btn') : null;
+      if (replayBtn) replayBtn.classList.add('playing');
+      window.KotobaSound.playVoice(audioUrl, line.ja, () => {
+        if (replayBtn) replayBtn.classList.remove('playing');
+      });
     }
-    return line;
+    return { ...line, audio: audioUrl };
   }
 
   function hideBubble() {

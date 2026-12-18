@@ -1,5 +1,5 @@
 {
-  "voiceEngine": "Microsoft Neural Japanese Voice (ja-JP-NanamiNeural) / Fish Audio API compatible",
+  "voiceEngine": "Google AI Studio Gemini 2.5 Flash TTS (4-breed: shiba/Puck, poodle/Aoede, beagle/Kore, pomeranian/Leda)",
   "lines": [
     {
       "id": "study_01",
