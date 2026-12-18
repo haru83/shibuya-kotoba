@@ -469,9 +469,21 @@
     Object.keys(markerEls).forEach((k) => delete markerEls[k]);
     specialWorldSpots.forEach((it) => {
       const el = document.createElement('div');
-      el.className = 'world-marker ' + (it.kind === 'seal' || it.kind === 'boss_gate' ? 'seal' : '');
+      el.className = 'world-marker interactive-marker ' + (it.kind === 'seal' || it.kind === 'boss_gate' ? 'seal' : '');
       el.textContent = it.marker;
       el.style.display = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (state.mode !== 'world') return;
+        const d = Math.hypot(it.x - state.player.x, it.z - state.player.z);
+        if (d <= 22 || it.action === 'rpg_hub') {
+          triggerInteract(it);
+        } else if (window.ShibuyaNpcs) {
+          window.ShibuyaNpcs.setWaypoint({ id: it.id, x: it.x, z: it.z, name: it.subLabel || it.marker, zone: '시부야' });
+          showToast(`GPS 설정: ${it.subLabel || it.marker} (${Math.round(d)}m)`);
+        }
+      });
       fxLayer.appendChild(el);
       markerEls[it.id] = el;
     });
@@ -2014,12 +2026,30 @@
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     if (document.querySelector('dialog[open]')) return;
+    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || !parryModal.classList.contains('hidden');
+    if (e.code === 'Escape' && modalOpen) {
+      if (!phoneModal.classList.contains('hidden')) { phoneModal.classList.add('hidden'); Sound.ui(); }
+      if (!ougiModal.classList.contains('hidden')) { ougiModal.classList.add('hidden'); Sound.ui(); }
+      return;
+    }
+    if (modalOpen) return;
+
     state.keys[e.code] = true;
-    if (state.mode === 'title' && e.code === 'Enter') startGame();
-    if (e.code === 'Space') performDash();
+    if (state.mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
+      e.preventDefault();
+      if (!e.repeat) startGame();
+      return;
+    }
+    // Single light press of Space / E / F / Enter immediately opens nearby Quest / NPC / Shop / Portal popup!
+    const isInteractKey = e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter' || e.code === 'Space';
+    if (isInteractKey && state.nearestInteract) {
+      e.preventDefault();
+      if (!e.repeat) triggerInteract(state.nearestInteract);
+      return;
+    }
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) performDash(); }
     if (e.code === 'KeyJ') performSlash();
     if (e.code === 'KeyQ') openOugiModal();
-    if (e.code === 'KeyE' && state.nearestInteract) triggerInteract(state.nearestInteract);
     if (e.code === 'KeyP') openPhone('home');
   });
   window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
@@ -2186,7 +2216,11 @@
   btnDash.addEventListener('pointerdown', (e) => { e.stopPropagation(); performDash(); });
   btnFocus.addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleFocus(); });
   btnOugi.addEventListener('pointerdown', (e) => { e.stopPropagation(); openOugiModal(); });
-  btnContext.addEventListener('pointerdown', (e) => { e.stopPropagation(); triggerInteract(state.nearestInteract); });
+  btnContext.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (state.nearestInteract) triggerInteract(state.nearestInteract);
+  });
   btnExitMode.addEventListener('click', () => {
     if (state.mode === 'interior') exitShop();
     else returnToWorld();
@@ -3081,6 +3115,7 @@
       showToast('스크램블 교차로에 모지바케 4체 출현! 카타나로 정화하세요!');
     },
     interactWithNpc,
+    triggerInteract,
     enterOutskirts,
     enterDungeon,
     healPlayer,

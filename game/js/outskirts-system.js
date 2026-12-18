@@ -876,28 +876,49 @@
     // North Dungeon Entrance Sanctuary (0, -50)
     makePad(0, -50, 0x00f0ff, 2.8);
     if (Assets) Assets.mount('dng_ladder', group, { x: 0, y: 0, z: -50.6, scale: 1.45 });
-    portals.push({
-      id: 'enter_dungeon', x: 0, z: -50, r: 3.6,
+    const pDungeon = {
+      id: 'enter_dungeon', x: 0, z: -50, r: 4.2,
       jpLabel: '迷宮', subLabel: '지하 미궁 20층',
-      labelEl: makeLabel('world-marker shop-door-badge', `<span class="nb-ico">${ico('sword')}</span><span class="nb-name">言霊ダンジョン (20층 미궁)</span><span class="nb-title">입장 / 엘리베이터</span>`)
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('sword')}</span><span class="nb-name">言霊ダンジョン (20층 미궁)</span><span class="nb-title">입장 / 엘리베이터</span>`)
+    };
+    pDungeon.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'outskirts_portal', portal: pDungeon });
+      }
     });
+    portals.push(pDungeon);
 
     // South Return Gate to Shibuya Town (0, +53)
     makePad(0, 53, 0xffd166, 2.6);
-    portals.push({
-      id: 'return_shibuya', x: 0, z: 53, r: 3.5,
+    const pShibuya = {
+      id: 'return_shibuya', x: 0, z: 53, r: 4.2,
       jpLabel: '渋谷', subLabel: '시부야 마을 복귀',
-      labelEl: makeLabel('world-marker shop-door-badge', `<span class="nb-ico">${ico('city')}</span><span class="nb-name">渋谷タウン (시작의 마을)</span><span class="nb-title">돌아가기</span>`)
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('city')}</span><span class="nb-name">渋谷タウン (시작의 마을)</span><span class="nb-title">돌아가기</span>`)
+    };
+    pShibuya.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'outskirts_portal', portal: pShibuya });
+      }
     });
+    portals.push(pShibuya);
 
     // SW Traveler's Campfire Rest Sanctuary (-22, +32)
     makePad(-22, 32, 0x47ff9c, 2.4);
     group.add(makeCampSite(-22, 32, grad));
-    portals.push({
-      id: 'outskirts_camp', x: -22, z: 32, r: 3.3,
+    const pCamp = {
+      id: 'outskirts_camp', x: -22, z: 32, r: 4.0,
       jpLabel: '休憩', subLabel: '모닥불 휴식 & 회복',
-      labelEl: makeLabel('world-marker shop-door-badge', `<span class="nb-ico">${ico('flame')}</span><span class="nb-name">요요기 모닥불 쉼터</span><span class="nb-title">HP/SP 회복</span>`)
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('flame')}</span><span class="nb-name">요요기 모닥불 쉼터</span><span class="nb-title">HP/SP 회복</span>`)
+    };
+    pCamp.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'outskirts_portal', portal: pCamp });
+      }
     });
+    portals.push(pCamp);
 
     // 10. 18 Biome-Placed Gathering Nodes (auto-magnetize when player walks near!)
     const nodeSpecs = [
@@ -1257,7 +1278,7 @@
     }
 
     let nearest = null;
-    let bestD = 3.6;
+    let bestD = 4.5;
 
     // 1. Portals
     for (const p of portals) {

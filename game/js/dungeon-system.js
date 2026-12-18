@@ -124,9 +124,15 @@
     roomGroup.add(holder);
     const nextFloor = currentFloor + 1;
     const labelEl = makeLabel(
-      'world-marker shop-door-badge done',
+      'world-marker interactive-marker shop-door-badge done',
       `<span class="nb-ico">${ico('chevron')}</span><span class="nb-name">${currentFloor >= 20 ? '미궁 제패 출구' : `${nextFloor}층 계단 발견!`}</span>`
     );
+    labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_ladder', nextFloor });
+      }
+    });
     ladder = { x, z, holder, labelEl };
   }
 
@@ -144,9 +150,15 @@
     }
     roomGroup.add(holder);
     const labelEl = makeLabel(
-      'world-marker shop-door-badge',
+      'world-marker interactive-marker shop-door-badge',
       `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">${special ? '보스 보물상자' : '잠긴 보물상자'}</span><span class="nb-title">퀴즈 해금</span>`
     );
+    labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (chest && !chest.opened && window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_chest', special: chest.special });
+      }
+    });
     chest = { x, z, holder, labelEl, opened: false, special: !!special };
   }
 
@@ -215,8 +227,14 @@
     group.add(exitRing);
     exitPad = {
       x: 0, z: 10.6,
-      labelEl: makeLabel('world-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">지상 귀환 출구</span>`)
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">지상 귀환 출구</span>`)
     };
+    exitPad.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_exit' });
+      }
+    });
 
     // 3. Elevator Console on every 5th floor (5F, 10F, 15F, 20F)
     if (isElevatorFloor) {
@@ -230,10 +248,16 @@
       elevatorPad = {
         x: -8.5, z: 8.5, floor: currentFloor, unlocked,
         labelEl: makeLabel(
-          'world-marker shop-door-badge' + (unlocked ? ' done' : ''),
+          'world-marker interactive-marker shop-door-badge' + (unlocked ? ' done' : ''),
           `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">${currentFloor}층 엘리베이터</span><span class="nb-title">${unlocked ? '해금 완료' : '봉인 해제 (3문제)'}</span>`
         )
       };
+      elevatorPad.labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        if (elevatorPad && window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'dungeon_elevator', floor: elevatorPad.floor, unlocked: elevatorPad.unlocked });
+        }
+      });
     }
 
     // 4. Spawn Breakable Glitch Ores & Shrine Pots (Stardew Mines loop!)
@@ -614,7 +638,7 @@
     }
 
     let nearest = null;
-    let bestD = 3.0;
+    let bestD = 3.8;
 
     // 1. Exit pad, Elevator, Chest, Ladder prompts
     if (exitPad) {
@@ -622,7 +646,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 2.4 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', jpLabel: '帰還', subLabel: '지상으로 귀환' }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', jpLabel: '帰還', subLabel: '지상으로 귀환' }; }
     }
 
     if (elevatorPad) {
@@ -630,7 +654,7 @@
       const sp = projectToScreen(new THREE.Vector3(elevatorPad.x, 1.7, elevatorPad.z));
       elevatorPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { elevatorPad.labelEl.style.left = sp.x + 'px'; elevatorPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 2.6 && d < bestD) {
+      if (d < 3.4 && d < bestD) {
         bestD = d;
         nearest = {
           kind: 'dungeon_elevator',
@@ -647,7 +671,7 @@
       const sp = projectToScreen(new THREE.Vector3(chest.x, 1.4, chest.z));
       chest.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { chest.labelEl.style.left = sp.x + 'px'; chest.labelEl.style.top = sp.y + 'px'; }
-      if (d < 2.5 && d < bestD) {
+      if (d < 3.4 && d < bestD) {
         bestD = d;
         nearest = { kind: 'dungeon_chest', special: chest.special, jpLabel: '開錠', subLabel: '보물상자 퀴즈' };
       }
@@ -658,7 +682,7 @@
       const sp = projectToScreen(new THREE.Vector3(ladder.x, 1.5, ladder.z));
       ladder.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { ladder.labelEl.style.left = sp.x + 'px'; ladder.labelEl.style.top = sp.y + 'px'; }
-      if (d < 2.5 && d < bestD) {
+      if (d < 3.4 && d < bestD) {
         bestD = d;
         nearest = {
           kind: 'dungeon_ladder',

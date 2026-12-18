@@ -1032,8 +1032,14 @@
 
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const exitLabel = document.createElement('div');
-    exitLabel.className = 'world-marker';
+    exitLabel.className = 'world-marker interactive-marker';
     exitLabel.innerHTML = `${ico('door')} 나가기 (시부야 거리)`;
+    exitLabel.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'shop_exit' });
+      }
+    });
     indoorLabelLayer.appendChild(exitLabel);
 
     const shopNpcs = (allNpcs || []).filter((n) => n.shopId === shop.id);
@@ -1047,11 +1053,18 @@
       interiorGroup.add(model.root);
 
       const labelEl = document.createElement('div');
-      labelEl.className = `world-marker npc-bubble ${cfg.type === 'anime' ? 'anime' : 'keigo'}${done ? ' done' : ''}`;
+      labelEl.className = `world-marker interactive-marker npc-bubble ${cfg.type === 'anime' ? 'anime' : 'keigo'}${done ? ' done' : ''}`;
       labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>`;
       indoorLabelLayer.appendChild(labelEl);
 
-      return { ...cfg, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, phase: idx * 0.8, model, labelEl };
+      const entry = { ...cfg, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, phase: idx * 0.8, model, labelEl };
+      labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract(entry);
+        }
+      });
+      return entry;
     });
 
     indoorLabelLayer._exitLabel = exitLabel;

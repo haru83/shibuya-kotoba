@@ -399,12 +399,19 @@
 
       const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
       const labelEl = document.createElement('div');
-      labelEl.className = `world-marker npc-bubble ${cfg.type === 'anime' ? 'anime' : 'keigo'}${completed ? ' done' : ''}`;
+      labelEl.className = `world-marker interactive-marker npc-bubble ${cfg.type === 'anime' ? 'anime' : 'keigo'}${completed ? ' done' : ''}`;
       labelEl.innerHTML = `<span class="nb-ico">${ico(completed ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>`;
       labelEl.style.display = 'none';
       labelLayer.appendChild(labelEl);
 
       const entry = { ...cfg, x, z, isIndoor: false, vignetteType, phase: idx * 0.7, completed, model, labelEl };
+      labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract(entry);
+        }
+      });
       outdoorNpcs.push(entry);
       return entry;
     });
@@ -412,8 +419,15 @@
     // Create floating door badges for all 15 enterable Shibuya shops!
     shopMarkers = shopsList.map((s) => {
       const el = document.createElement('div');
-      el.className = 'world-marker shop-door-badge';
+      el.className = 'world-marker interactive-marker shop-door-badge';
       el.style.display = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'shop_door', shop: s });
+        }
+      });
       labelLayer.appendChild(el);
       return { shop: s, el };
     });
