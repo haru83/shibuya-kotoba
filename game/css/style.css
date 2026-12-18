@@ -768,31 +768,20 @@ body:not(.theme-night) .util-btn.exit-btn {
 }
 .attack-btn .act-jp { font-size: 28px; }
 
-.dash-btn {
+.jump-btn {
   position: absolute;
-  left: 16px;
+  left: 12px;
   bottom: 4px;
-  width: 58px;
-  height: 58px;
-  background: radial-gradient(circle at 30% 30%, #7df9ff, var(--cyan) 60%, #007ea7);
+  width: 62px;
+  height: 62px;
+  background: radial-gradient(circle at 30% 30%, #7df9ff, var(--cyan) 60%, #0284c7);
   color: var(--ink);
 }
-.dash-btn .act-jp { font-size: 21px; }
-
-.focus-btn {
-  position: absolute;
-  left: 0;
-  top: 6px;
-  width: 50px;
-  height: 50px;
-  background: linear-gradient(135deg, #6d28d9, #4c1d95);
-}
-.focus-btn .act-jp { font-size: 13px; }
-.focus-btn.active { border-color: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
+.jump-btn .act-jp { font-size: 22px; }
 
 .ougi-btn {
   position: absolute;
-  right: 42px;
+  right: 28px;
   top: 0;
   width: 54px;
   height: 54px;
@@ -2386,7 +2375,6 @@ body:not(.theme-night) .k-slot .k-sub { color: #6d594d; }
 
 #hud-layer.explore-hud .center-dock-zone,
 #hud-layer.explore-hud #btn-attack,
-#hud-layer.explore-hud #btn-focus,
 #hud-layer.explore-hud #btn-ougi {
   display: none !important;
 }
@@ -2396,7 +2384,7 @@ body:not(.theme-night) .k-slot .k-sub { color: #6d594d; }
   height: 66px;
 }
 
-#hud-layer.explore-hud #btn-dash {
+#hud-layer.explore-hud #btn-jump {
   left: auto;
   right: 0;
   bottom: 0;

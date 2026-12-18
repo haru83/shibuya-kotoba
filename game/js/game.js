@@ -42,8 +42,7 @@
   const btnAttack = document.getElementById('btn-attack');
   const attackJp = document.getElementById('attack-jp');
   const attackSub = document.getElementById('attack-sub');
-  const btnDash = document.getElementById('btn-dash');
-  const btnFocus = document.getElementById('btn-focus');
+  const btnJump = document.getElementById('btn-jump');
   const btnOugi = document.getElementById('btn-ougi');
   const ougiPct = document.getElementById('ougi-pct');
   const btnExitMode = document.getElementById('btn-exit-mode');
@@ -359,7 +358,7 @@
   // Adorable 3D Dog Companion ("왕왕이") trotting beside the player!
   const shibaPet = Toon.buildShibaCompanion3D();
   scene.add(shibaPet.root);
-  const petPos = { x: 1.4, z: 14.8, yaw: Math.PI, trotPhase: 0 };
+  const petPos = { x: 1.4, z: 14.8, y: 0, vy: 0, yaw: Math.PI, trotPhase: 0 };
   let petJoyTimer = 0;
   if (window.ShibuyaAssets && window.ShibuyaAssets.preloadAll) {
     window.ShibuyaAssets.preloadAll(['dog_shiba', 'dog_poodle', 'dog_beagle', 'dog_pomeranian']);
@@ -391,7 +390,7 @@
     selectedElemIdx: 0,
     selectedPurgeIdx: 0,
     player: {
-      x: 0, z: 14, yaw: Math.PI,
+      x: 0, y: 0, z: 14, vy: 0, grounded: true, yaw: Math.PI,
       dashTimer: 0, dashCd: 0, invuln: 0,
       slashTimer: 0, slashCombo: 0, walkPhase: 0,
       seated: null
@@ -945,23 +944,16 @@
     updateHudBars();
   }
 
-  function performDash() {
-    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'interior') return;
-    if (state.player.dashCd > 0 || state.sp < 18) return;
-    state.sp = Math.max(0, state.sp - 18);
-    state.player.dashTimer = 0.22;
-    state.player.dashCd = 0.55;
-    state.player.invuln = 0.38;
-    state.cam.targetFov = 56;
+  function performJump() {
+    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'interior' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
+    if (state.player.seated) standUpFromSeat();
+    if (!state.player.grounded && state.player.y > 0.14) return;
+    state.player.vy = 9.4;
+    state.player.grounded = false;
+    state.player.invuln = Math.max(state.player.invuln, 0.24);
+    if (petPos.y <= 0.05) petPos.vy = 6.2;
     Sound.dash();
-    spawnShockRing(new THREE.Vector3(state.player.x, 0.3, state.player.z), 0x00f0ff, 3.2);
-    updateHudBars();
-  }
-
-  function toggleFocus() {
-    state.focusActive = !state.focusActive;
-    btnFocus.classList.toggle('active', state.focusActive);
-    Sound.ui();
+    spawnShockRing(new THREE.Vector3(state.player.x, 0.18, state.player.z), 0x7df9ff, 2.2);
   }
 
   let ougiTargetTokens = [];
@@ -1580,7 +1572,7 @@
       petPos.yaw = Math.PI;
       hero.root.position.set(state.player.x, 0, state.player.z);
       hero.root.rotation.y = state.player.yaw;
-      shibaPet.root.position.set(petPos.x, 0, petPos.z);
+      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
       shibaPet.root.rotation.y = petPos.yaw;
 
       // Reset & snap free-orbit interior camera cleanly around player!
@@ -1687,7 +1679,7 @@
         petPos.x = safe.x + 1.1;
         petPos.z = safe.z + 0.6;
         hero.root.position.set(safe.x, 0, safe.z);
-        shibaPet.root.position.set(petPos.x, 0, petPos.z);
+        shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
 
         // Snap bird's-eye camera directly above the shop exit
         const hDir = Math.cos(state.cam.pitch), vDir = Math.sin(state.cam.pitch);
@@ -2054,7 +2046,7 @@
       if (!e.repeat) triggerInteract(state.nearestInteract);
       return;
     }
-    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) performDash(); }
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) performJump(); }
     if (e.code === 'KeyJ') performSlash();
     if (e.code === 'KeyQ') openOugiModal();
     if (e.code === 'KeyP') openPhone('home');
@@ -2257,8 +2249,7 @@
 
   document.getElementById('btn-start-game').addEventListener('click', startGame);
   btnAttack.addEventListener('pointerdown', (e) => { e.stopPropagation(); performSlash(); });
-  btnDash.addEventListener('pointerdown', (e) => { e.stopPropagation(); performDash(); });
-  btnFocus.addEventListener('pointerdown', (e) => { e.stopPropagation(); toggleFocus(); });
+  if (btnJump) btnJump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performJump(); });
   btnOugi.addEventListener('pointerdown', (e) => { e.stopPropagation(); openOugiModal(); });
   btnContext.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
@@ -2673,7 +2664,7 @@
           const sz = seat.z - Math.sin(seat.yaw || 0) * 1.25 + Math.cos(seat.yaw || 0) * 0.55;
           petPos.x += (sx - petPos.x) * Math.min(1, dt * 4.5);
           petPos.z += (sz - petPos.z) * Math.min(1, dt * 4.5);
-          shibaPet.root.position.set(petPos.x, 0, petPos.z);
+          shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
           shibaPet.root.rotation.y = seat.yaw || 0;
           shibaPet.tailGroup.rotation.z = Math.sin(state.time * 8) * 0.35;
         }
@@ -2726,10 +2717,32 @@
       state.player.walkPhase *= 0.85;
     }
 
-    hero.root.position.set(state.player.x, 0, state.player.z);
+    // Vertical jump gravity physics for player & synchronized mini-hop for dog companion!
+    if (!state.player.grounded || state.player.y > 0 || state.player.vy > 0) {
+      state.player.vy -= 23.0 * dt;
+      state.player.y += state.player.vy * dt;
+      if (state.player.y <= 0) {
+        state.player.y = 0;
+        state.player.vy = 0;
+        state.player.grounded = true;
+        spawnShockRing(new THREE.Vector3(state.player.x, 0.1, state.player.z), 0xffffff, 1.6);
+      }
+    }
+    if (petPos.y > 0 || petPos.vy > 0) {
+      petPos.vy -= 20.0 * dt;
+      petPos.y += petPos.vy * dt;
+      if (petPos.y <= 0) { petPos.y = 0; petPos.vy = 0; }
+    }
+
+    hero.root.position.set(state.player.x, state.player.y, state.player.z);
     hero.root.rotation.y = state.player.yaw;
-    hero.leftLeg.rotation.x = Math.sin(state.player.walkPhase) * 0.65;
-    hero.rightLeg.rotation.x = -Math.sin(state.player.walkPhase) * 0.65;
+    if (state.player.y > 0.05) {
+      hero.leftLeg.rotation.x = 0.48;
+      hero.rightLeg.rotation.x = -0.38;
+    } else {
+      hero.leftLeg.rotation.x = Math.sin(state.player.walkPhase) * 0.65;
+      hero.rightLeg.rotation.x = -Math.sin(state.player.walkPhase) * 0.65;
+    }
     hero.scarfSegs.forEach((seg, idx) => {
       seg.rotation.y = Math.sin(state.time * 7 - idx * 0.9) * 0.25;
       seg.rotation.x = 0.15 + Math.cos(state.time * 6 - idx) * 0.12;
@@ -2760,7 +2773,7 @@
       } else {
         petPos.trotPhase *= 0.85;
       }
-      shibaPet.root.position.set(petPos.x, 0, petPos.z);
+      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
       shibaPet.root.rotation.y = petPos.yaw;
       let joyHop = 0;
       if (petJoyTimer > 0) {
@@ -3243,7 +3256,7 @@
     },
     triggerBossParry, resolveParry,
     openDialogue: (idx) => openDialogue(Data.interactables[idx || 1]),
-    openPhone, returnToWorld, performSlash, performDash,
+    openPhone, returnToWorld, performSlash, performJump, performDash: performJump,
     setTimeOfDay,
     setQaCamera: (pos, lookAt, fov) => {
       qaCameraOverride = pos && lookAt ? { pos, lookAt, fov: fov || 50 } : null;
