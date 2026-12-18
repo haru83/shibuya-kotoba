@@ -887,12 +887,69 @@
     };
   }
 
+  function findNearestMob(x, z, maxRange) {
+    if (!active) return null;
+    let best = null;
+    let bestD = maxRange || 18;
+    for (const m of mobs) {
+      if (!m.alive) continue;
+      const d = Math.hypot(m.x - x, m.z - z);
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    return best;
+  }
+
+  function applyPetDamage(targetMob, dmg, stunSec, callbacks) {
+    if (!active || !targetMob || !targetMob.alive) return false;
+    const Rpg = window.KotobaRpg;
+    const stats = Rpg ? Rpg.getComputedStats() : { dropMult: 1, yenMult: 1 };
+    const finalDmg = Math.max(5, Math.round(dmg || 16));
+    targetMob.hp = Math.max(0, targetMob.hp - finalDmg);
+    if (stunSec > 0) targetMob.stunTimer = Math.max(targetMob.stunTimer, targetMob.def.isBoss ? stunSec * 0.45 : stunSec);
+    if (targetMob.def.isBoss) {
+      targetMob.stagger = Math.min(100, targetMob.stagger + 10);
+      if (targetMob.stagger >= 100) {
+        targetMob.stagger = 0;
+        targetMob.staggeredTimer = 5.0;
+      }
+    }
+    if (callbacks && callbacks.onHit) {
+      callbacks.onHit(targetMob.x, targetMob.z, finalDmg, 'crit', `🐾 ${finalDmg}`);
+    }
+    if (targetMob.hp <= 0) {
+      targetMob.alive = false;
+      targetMob.vis.group.visible = false;
+      targetMob.labelEl.style.display = 'none';
+      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult);
+      const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
+      spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
+      if (Rpg) Rpg.recordKill(targetMob.mobId);
+      if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop);
+      if (targetMob.def.isBoss) {
+        spawnChestAt(0, -6.5, true);
+        spawnLadderAt(0, -2.5);
+        if (callbacks && callbacks.onBossDefeated) callbacks.onBossDefeated(targetMob.def, currentFloor);
+      } else {
+        const remMobs = mobs.filter((x) => x.alive).length;
+        if (!ladder && remMobs === 0) {
+          spawnLadderAt(targetMob.x, targetMob.z);
+          if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
+        }
+      }
+    } else {
+      targetMob.labelEl.innerHTML = `<span class="nb-name">${targetMob.def.nameJa}</span><span class="nb-title">弱:${targetMob.weakEl.kanji} · HP ${targetMob.hp}</span>`;
+    }
+    return true;
+  }
+
   window.ShibuyaDungeon = {
     enterFloor,
     clear,
     update,
     resolveCollision,
     playerAttack,
+    findNearestMob,
+    applyPetDamage,
     applyOugiAoe,
     applyBossParryResult,
     markChestOpened,

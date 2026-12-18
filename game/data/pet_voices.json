@@ -1,0 +1,293 @@
+{
+  "voiceEngine": "Microsoft Neural Japanese Voice (ja-JP-NanamiNeural) / Fish Audio API compatible",
+  "lines": [
+    {
+      "id": "study_01",
+      "category": "study",
+      "ja": "すみません、これはいくらですか？",
+      "reading": "すみません、これは いくらですか？",
+      "ko": "실례합니다, 이건 얼마인가요?",
+      "tip": "쇼핑 필수! いくら(얼마) + ですか(인가요)",
+      "audio": "assets/audio/pet/study_01.mp3"
+    },
+    {
+      "id": "study_02",
+      "category": "study",
+      "ja": "おすすめはどれですか？って聞くと店員さんが喜ぶよ！",
+      "reading": "おすすめは どれですか？",
+      "ko": "추천 메뉴는 어느 건가요?라고 물으면 점원이 기뻐해!",
+      "tip": "おすすめ = 추천 / どれ = 어느 것",
+      "audio": "assets/audio/pet/study_02.mp3"
+    },
+    {
+      "id": "study_03",
+      "category": "study",
+      "ja": "お会計をお願いします、はお店を出る前の魔法の言葉だよ！",
+      "reading": "おかいけいを おねがいします",
+      "ko": "계산 부탁드립니다는 가게 나가기 전 마법의 표현이야!",
+      "tip": "お会計(おかいけい) = 계산",
+      "audio": "assets/audio/pet/study_03.mp3"
+    },
+    {
+      "id": "study_04",
+      "category": "study",
+      "ja": "渋谷駅はどこですか？迷ったらいつでも聞いてみよう！",
+      "reading": "しぶやえきは どこですか？",
+      "ko": "시부야역은 어디인가요? 길 잃으면 언제든 물어보자!",
+      "tip": "どこですか = 어디인가요?",
+      "audio": "assets/audio/pet/study_04.mp3"
+    },
+    {
+      "id": "study_05",
+      "category": "study",
+      "ja": "もう一度ゆっくり言ってください、って言えば安心だよ！",
+      "reading": "もういちど ゆっくり いってください",
+      "ko": "한 번 더 천천히 말씀해 주세요라고 하면 안심이야!",
+      "tip": "もう一度(もういちど) = 한 번 더 / ゆっくり = 천천히",
+      "audio": "assets/audio/pet/study_05.mp3"
+    },
+    {
+      "id": "study_06",
+      "category": "study",
+      "ja": "写真を撮ってもいいですか？旅行ですぐ使える表現だね！",
+      "reading": "しゃしんを とっても いいですか？",
+      "ko": "사진을 찍어도 될까요? 여행에서 바로 쓰는 표현이야!",
+      "tip": "〜てもいいですか = ~해도 될까요?",
+      "audio": "assets/audio/pet/study_06.mp3"
+    },
+    {
+      "id": "study_07",
+      "category": "study",
+      "ja": "ありがとうございます、は気持ちを込めて言うとすごく伝わるよ！",
+      "reading": "ありがとうございます",
+      "ko": "감사합니다는 마음을 담아 말하면 정말 잘 전해져!",
+      "tip": "정중한 감사 표현 (반말: ありがとう)",
+      "audio": "assets/audio/pet/study_07.mp3"
+    },
+    {
+      "id": "study_08",
+      "category": "study",
+      "ja": "ちょっと待ってください、は会話で一番よく使う便利フレーズだよ！",
+      "reading": "ちょっと まってください",
+      "ko": "잠시만 기다려 주세요는 회화에서 가장 자주 쓰는 표현이야!",
+      "tip": "待つ(まつ, 기다리다) → 待ってください",
+      "audio": "assets/audio/pet/study_08.mp3"
+    },
+    {
+      "id": "study_09",
+      "category": "study",
+      "ja": "火、氷、雷、風！敵の弱点の漢字を見分けると大ダメージだよ！",
+      "reading": "ひ・こおり・かみなり・かぜ",
+      "ko": "불·얼음·번개·바람! 적의 약점 한자를 맞히면 대미지 UP!",
+      "tip": "火(ひ) / 氷(こおり) / 雷(かみなり) / 風(かぜ)",
+      "audio": "assets/audio/pet/study_09.mp3"
+    },
+    {
+      "id": "study_10",
+      "category": "study",
+      "ja": "お水を一杯いただけますか？カフェやラーメン屋さんで使おう！",
+      "reading": "おみずを いっぱい いただけますか？",
+      "ko": "물 한 잔 주실 수 있을까요? 카페나 라멘집에서 써보자!",
+      "tip": "いただけますか = 주실 수 있나요? (정중 요청)",
+      "audio": "assets/audio/pet/study_10.mp3"
+    },
+    {
+      "id": "study_11",
+      "category": "study",
+      "ja": "大丈夫です、は断るときも安心させるときも使える万能語だよ！",
+      "reading": "だいじょうぶです",
+      "ko": "괜찮습니다는 거절할 때도 안심시킬 때도 쓰는 만능 표현이야!",
+      "tip": "大丈夫(だいじょうぶ) = 괜찮음 / 문제없음",
+      "audio": "assets/audio/pet/study_11.mp3"
+    },
+    {
+      "id": "study_12",
+      "category": "study",
+      "ja": "お疲れさまです！日本の職場や友達との挨拶にぴったりだよ！",
+      "reading": "おつかれさまです",
+      "ko": "수고하셨습니다! 일본 직장·친구 인사에 딱 맞아!",
+      "tip": "お疲れさま(おつかれさま) = 수고하셨어요",
+      "audio": "assets/audio/pet/study_12.mp3"
+    },
+    {
+      "id": "study_13",
+      "category": "study",
+      "ja": "これをください、と指をさせばどんなお店でも注文できるよ！",
+      "reading": "これを ください",
+      "ko": "이것 주세요라고 가리키면 어떤 가게에서도 주문할 수 있어!",
+      "tip": "これ(이것) + をください(주세요)",
+      "audio": "assets/audio/pet/study_13.mp3"
+    },
+    {
+      "id": "study_14",
+      "category": "study",
+      "ja": "カードで払えますか？キャッシュレス時代に必須のフレーズだね！",
+      "reading": "カードで はらえますか？",
+      "ko": "카드로 결제할 수 있나요? 필수 실전 회화야!",
+      "tip": "払う(はらう, 지불하다) → 払えますか(가능형)",
+      "audio": "assets/audio/pet/study_14.mp3"
+    },
+    {
+      "id": "study_15",
+      "category": "study",
+      "ja": "とても美味しかったです！シェフに伝えると笑顔になるよ！",
+      "reading": "とても おいしかったです！",
+      "ko": "정말 맛있었습니다! 셰프에게 전하면 환하게 웃으실 거야!",
+      "tip": "おいしい(맛있다) → おいしかったです(과거 정중)",
+      "audio": "assets/audio/pet/study_15.mp3"
+    },
+    {
+      "id": "study_16",
+      "category": "study",
+      "ja": "日本語を勉強しています、と自己紹介すると話が弾むよ！",
+      "reading": "にほんごを べんきょうしています",
+      "ko": "일본어를 공부하고 있어요라고 소개하면 대화가 잘 풀려!",
+      "tip": "〜しています = ~하고 있습니다 (진행형)",
+      "audio": "assets/audio/pet/study_16.mp3"
+    },
+    {
+      "id": "attack_01",
+      "category": "attack",
+      "ja": "いくよ！弱点を狙ってアタック！",
+      "reading": "いくよ！じゃくてんを ねらって アタック！",
+      "ko": "간다! 약점을 노려 어택!",
+      "tip": "弱点(じゃくてん) = 약점 / 狙う(ねらう) = 노리다",
+      "audio": "assets/audio/pet/attack_01.mp3"
+    },
+    {
+      "id": "attack_02",
+      "category": "attack",
+      "ja": "ぼくに任せて！必殺パートナーアタック！",
+      "reading": "ぼくに まかせて！ひっさつ パートナーアタック！",
+      "ko": "나한테 맡겨! 필살 파트너 어택!",
+      "tip": "任せて(まかせて) = 맡겨줘!",
+      "audio": "assets/audio/pet/attack_02.mp3"
+    },
+    {
+      "id": "attack_03",
+      "category": "attack",
+      "ja": "今がチャンス！思いっきり斬ろう！",
+      "reading": "いまが チャンス！おもいっきり きろう！",
+      "ko": "지금이 찬스! 힘껏 베어 버리자!",
+      "tip": "思いっきり(おもいっきり) = 마음껏, 힘껏",
+      "audio": "assets/audio/pet/attack_03.mp3"
+    },
+    {
+      "id": "attack_04",
+      "category": "attack",
+      "ja": "言霊パワー全開！えいっ！",
+      "reading": "ことだま パワー ぜんかい！えいっ！",
+      "ko": "언령 파워 전개! 에잇!",
+      "tip": "全開(ぜんかい) = 풀파워, 완전 개방",
+      "audio": "assets/audio/pet/attack_04.mp3"
+    },
+    {
+      "id": "attack_05",
+      "category": "attack",
+      "ja": "一緒に戦えば、どんな強敵も怖くないよ！",
+      "reading": "いっしょに たたかえば、こわくないよ！",
+      "ko": "함께 싸우면 어떤 강적도 무섭지 않아!",
+      "tip": "戦う(たたかう, 싸우다) / 怖い(こわい, 무섭다)",
+      "audio": "assets/audio/pet/attack_05.mp3"
+    },
+    {
+      "id": "attack_06",
+      "category": "attack",
+      "ja": "ナイス連携！このまま押し切ろう！",
+      "reading": "ナイス れんけい！このまま おしきろう！",
+      "ko": "나이스 연계! 이대로 밀어붙이자!",
+      "tip": "連携(れんけい) = 협동, 콤비 플레이",
+      "audio": "assets/audio/pet/attack_06.mp3"
+    },
+    {
+      "id": "feed_01",
+      "category": "feed",
+      "ja": "いただきます！おいしいおやつ、ありがとう！",
+      "reading": "いただきます！おいしい おやつ、ありがとう！",
+      "ko": "잘 먹겠습니다! 맛있는 간식 고마워!",
+      "tip": "いただきます = 먹기 전 감사 인사",
+      "audio": "assets/audio/pet/feed_01.mp3"
+    },
+    {
+      "id": "feed_02",
+      "category": "feed",
+      "ja": "ごちそうさま！元気百倍になったよ！",
+      "reading": "ごちそうさま！げんき ひゃくばいに なったよ！",
+      "ko": "잘 먹었습니다! 기운이 백 배 솟았어!",
+      "tip": "ごちそうさま = 다 먹은 뒤 인사",
+      "audio": "assets/audio/pet/feed_02.mp3"
+    },
+    {
+      "id": "feed_03",
+      "category": "feed",
+      "ja": "わぁ、ほっぺが落ちそうなくらい美味しいよ！",
+      "reading": "ほっぺが おちそうなくらい おいしいよ！",
+      "ko": "와, 볼이 떨어질 정도로 맛있어!",
+      "tip": "ほっぺが落ちる = 둘이 먹다 하나 죽어도 모를 맛",
+      "audio": "assets/audio/pet/feed_03.mp3"
+    },
+    {
+      "id": "feed_04",
+      "category": "feed",
+      "ja": "もぐもぐ…パワーが湧いてきたよ！次もがんばろう！",
+      "reading": "もぐもぐ…パワーが わいてきたよ！",
+      "ko": "오물오물… 힘이 솟아나! 다음도 힘내자!",
+      "tip": "もぐもぐ = 오물오물(의태어)",
+      "audio": "assets/audio/pet/feed_04.mp3"
+    },
+    {
+      "id": "feed_05",
+      "category": "feed",
+      "ja": "お腹いっぱい！きみのこと、全力で守るね！",
+      "reading": "おなか いっぱい！ぜんりょくで まもるね！",
+      "ko": "배부르다! 너를 전력으로 지켜줄게!",
+      "tip": "お腹いっぱい = 배부름 / 守る(まもる) = 지키다",
+      "audio": "assets/audio/pet/feed_05.mp3"
+    },
+    {
+      "id": "cheer_01",
+      "category": "cheer",
+      "ja": "毎日少しずつ続ければ、きっとペラペラになるよ！",
+      "reading": "まいにち すこしずつ つづければ、ペラペラに なるよ！",
+      "ko": "매일 조금씩 계속하면 분명 술술 말하게 될 거야!",
+      "tip": "ペラペラ = 외국어를 유창하게 하는 모양",
+      "audio": "assets/audio/pet/cheer_01.mp3"
+    },
+    {
+      "id": "cheer_02",
+      "category": "cheer",
+      "ja": "渋谷の看板、読める言葉がどんどん増えてきたね！",
+      "reading": "しぶやの かんばん、よめる ことばが ふえてきたね！",
+      "ko": "시부야 간판에 읽을 수 있는 단어가 점점 늘었네!",
+      "tip": "増える(ふえる) = 늘어나다",
+      "audio": "assets/audio/pet/cheer_02.mp3"
+    },
+    {
+      "id": "cheer_03",
+      "category": "cheer",
+      "ja": "たまにはベンチに座って、のんびり休憩しようね！",
+      "reading": "たまには ベンチに すわって、きゅうけいしようね！",
+      "ko": "가끔은 벤치에 앉아 느긋하게 쉬어가자!",
+      "tip": "たまには = 가끔은 / 休憩(きゅうけい) = 휴식",
+      "audio": "assets/audio/pet/cheer_03.mp3"
+    },
+    {
+      "id": "cheer_04",
+      "category": "cheer",
+      "ja": "やったね！今のすごくかっこよかったよ！",
+      "reading": "やったね！いまの すごく かっこよかったよ！",
+      "ko": "해냈다! 방금 정말 멋졌어!",
+      "tip": "かっこいい = 멋지다 (과거: かっこよかった)",
+      "audio": "assets/audio/pet/cheer_04.mp3"
+    },
+    {
+      "id": "cheer_05",
+      "category": "cheer",
+      "ja": "いっしょに渋谷と迷宮を大冒険しようね！",
+      "reading": "いっしょに しぶやと めいきゅうを だいぼうけんしようね！",
+      "ko": "함께 시부야와 미궁을 대모험하자!",
+      "tip": "一緒に(いっしょに) = 함께 / 冒険(ぼうけん) = 모험",
+      "audio": "assets/audio/pet/cheer_05.mp3"
+    }
+  ]
+}

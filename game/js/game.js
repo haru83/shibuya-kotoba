@@ -43,6 +43,9 @@
   const attackJp = document.getElementById('attack-jp');
   const attackSub = document.getElementById('attack-sub');
   const btnJump = document.getElementById('btn-jump');
+  const btnPetAtk = document.getElementById('btn-pet-atk');
+  const petAtkSub = document.getElementById('pet-atk-sub');
+  const petQuickMenu = document.getElementById('pet-quick-menu');
   const btnOugi = document.getElementById('btn-ougi');
   const ougiPct = document.getElementById('ougi-pct');
   const btnExitMode = document.getElementById('btn-exit-mode');
@@ -360,6 +363,9 @@
   scene.add(shibaPet.root);
   const petPos = { x: 1.4, z: 14.8, y: 0, vy: 0, yaw: Math.PI, trotPhase: 0 };
   let petJoyTimer = 0;
+  if (window.ShibuyaPet && window.ShibuyaPet.init) {
+    window.ShibuyaPet.init(fxLayer);
+  }
   if (window.ShibuyaAssets && window.ShibuyaAssets.preloadAll) {
     window.ShibuyaAssets.preloadAll(['dog_shiba', 'dog_poodle', 'dog_beagle', 'dog_pomeranian']);
   }
@@ -2048,6 +2054,7 @@
     }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) performJump(); }
     if (e.code === 'KeyJ') performSlash();
+    if (e.code === 'KeyR' && !e.repeat) triggerPetCommandAttack();
     if (e.code === 'KeyQ') openOugiModal();
     if (e.code === 'KeyP') openPhone('home');
   });
@@ -2067,9 +2074,11 @@
     state.mode = 'dialogue';
     state.activeDlg = { ...npc, kind: 'osm_npc' };
     hudLayer.classList.add('hidden');
+    if (petQuickMenu) petQuickMenu.classList.add('hidden');
     Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
     if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+    if (window.ShibuyaPet && window.ShibuyaPet.hideBubble) window.ShibuyaPet.hideBubble();
     standUpFromSeat();
     if (cameFromInterior && window.ShibuyaInteriors) window.ShibuyaInteriors.hideLabels();
 
@@ -2250,6 +2259,7 @@
   document.getElementById('btn-start-game').addEventListener('click', startGame);
   btnAttack.addEventListener('pointerdown', (e) => { e.stopPropagation(); performSlash(); });
   if (btnJump) btnJump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performJump(); });
+  if (btnPetAtk) btnPetAtk.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); triggerPetCommandAttack(); });
   btnOugi.addEventListener('pointerdown', (e) => { e.stopPropagation(); openOugiModal(); });
   btnContext.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
@@ -2318,16 +2328,212 @@
       updateHudBars();
     });
   }
+  // --- COMPANION PET COMBAT, FEED & RECORDED STUDY VOICE SYSTEM ---
+  function getPetCombatHooks() {
+    return {
+      findTarget: (maxRange) => {
+        if (state.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.findNearestMob) {
+          const m = window.ShibuyaOutskirts.findNearestMob(petPos.x, petPos.z, maxRange);
+          return m ? { mode: 'outskirts', mob: m, x: m.x, z: m.z } : null;
+        }
+        if (state.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.findNearestMob) {
+          const m = window.ShibuyaDungeon.findNearestMob(petPos.x, petPos.z, maxRange);
+          return m ? { mode: 'dungeon', mob: m, x: m.x, z: m.z } : null;
+        }
+        if (state.mode === 'boss' && state.boss.hp > 0) {
+          const d = Math.hypot(state.boss.x - petPos.x, state.boss.z - petPos.z);
+          return d <= maxRange + 8 ? { mode: 'boss', x: state.boss.x, z: state.boss.z } : null;
+        }
+        if (state.mode === 'world' && state.enemies.length > 0) {
+          let best = null, bestD = maxRange;
+          for (const e of state.enemies) {
+            const d = Math.hypot(e.x - petPos.x, e.z - petPos.z);
+            if (d < bestD) { bestD = d; best = e; }
+          }
+          return best ? { mode: 'world', enemy: best, x: best.x, z: best.z } : null;
+        }
+        return null;
+      },
+      onHitTarget: (target, dmg, skill, isSpecial) => {
+        Sound.slash();
+        spawnShockRing(new THREE.Vector3(target.x, 0.85, target.z), skill.color, isSpecial ? 4.4 : 2.8);
+        state.combo += 1;
+        state.comboTimer = 4.0;
+        state.ougi = Math.min(100, state.ougi + (isSpecial ? 14 : 6));
+        if (skill.healHp > 0 && isSpecial && state.hp < state.maxHp) {
+          healPlayer(skill.healHp, 10);
+        }
+        if (skill.bonusYen > 0 && isSpecial && Study) {
+          Study.profile.yen += skill.bonusYen;
+          Study.saveProfile();
+          spawnFloatingText(new THREE.Vector3(petPos.x, 1.8, petPos.z), `+¥${skill.bonusYen}`, 'crit');
+        }
+
+        if (target.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.applyPetDamage) {
+          window.ShibuyaOutskirts.applyPetDamage(outskirtsGroup, target.mob, dmg, isSpecial ? skill.stunSec : 0, {
+            onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), lbl, kind),
+            onKill: (def, yenDrop) => {
+              if (Study) {
+                const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
+                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${def.xp} XP, ¥${yenDrop} 드롭)`);
+              }
+            }
+          });
+        } else if (target.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.applyPetDamage) {
+          window.ShibuyaDungeon.applyPetDamage(target.mob, dmg, isSpecial ? skill.stunSec : 0, {
+            onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.1, hz), lbl, kind),
+            onKill: (def, yenDrop) => {
+              if (Study) {
+                const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
+                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${def.xp} XP, ¥${yenDrop} 드롭)`);
+              }
+            },
+            onLadderFound: (nextF) => {
+              Sound.levelUp();
+              showToast(`다음 ${nextF}층으로 내려가는 계단을 발견했습니다!`);
+            },
+            onBossDefeated: (def, fl) => {
+              Sound.levelUp();
+              bossHud.classList.add('hidden');
+              if (Study) {
+                const r = Study.awardReward({ xp: def.xp, stamps: 3, yen: def.yen, purified: 10 });
+                handleStudyReward(r, `${fl}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!`);
+              }
+            }
+          });
+        } else if (target.mode === 'boss') {
+          state.boss.hp = Math.max(0, state.boss.hp - dmg);
+          state.boss.stagger = Math.min(100, state.boss.stagger + (isSpecial ? 14 : 6));
+          spawnFloatingText(new THREE.Vector3(state.boss.x, 3.0, state.boss.z), `🐾 ${dmg}`, 'crit');
+          if (state.boss.hp <= 0) handleBossVictory();
+        } else if (target.mode === 'world' && target.enemy) {
+          target.enemy.hp -= dmg;
+          target.enemy.hitFlash = 0.2;
+          spawnFloatingText(new THREE.Vector3(target.enemy.x, 2.2, target.enemy.z), `🐾 ${dmg}`, 'crit');
+          if (target.enemy.hp <= 0) {
+            worldGroup.remove(target.enemy.model.group);
+            state.enemies = state.enemies.filter((x) => x !== target.enemy);
+            if (Study) {
+              const r = Study.awardReward({ xp: 25, stamps: 1, yen: 600, purified: 4 });
+              handleStudyReward(r, `파트너가 ${target.enemy.name} 정화! (+¥600)`);
+            }
+          }
+        }
+        updateHudBars();
+      },
+      onPlayfulBurst: (fx, fz, skill) => {
+        Sound.parryOk();
+        spawnShockRing(new THREE.Vector3(fx, 0.5, fz), skill.color, 3.4);
+        spawnFloatingText(new THREE.Vector3(fx, 1.5, fz), `${skill.nameJa}!`, 'break');
+      }
+    };
+  }
+
+  function closePetQuickMenu() {
+    if (petQuickMenu) petQuickMenu.classList.add('hidden');
+  }
+
+  function togglePetQuickMenu() {
+    if (!petQuickMenu) return;
+    petQuickMenu.classList.toggle('hidden');
+    if (!petQuickMenu.classList.contains('hidden')) {
+      petJoyTimer = Math.max(petJoyTimer, 0.7);
+      Sound.ui();
+    }
+  }
+
+  function triggerPetCommandAttack() {
+    closePetQuickMenu();
+    if (!window.ShibuyaPet) return;
+    const res = window.ShibuyaPet.commandAttack(petPos, state.player, getPetCombatHooks());
+    if (!res.ok) {
+      showToast(`펫 스킬 쿨타임 중 (${Math.ceil(res.cooldown)}초)`);
+      return;
+    }
+    petJoyTimer = 1.0;
+    if (res.hasTarget) {
+      showToast(`왕왕이 [${res.skill.nameKo}] 발동! (${res.dmg} DMG)`);
+    } else {
+      showToast(`왕왕이가 [${res.skill.nameKo}] 연습 대시를 선보입니다!`);
+    }
+  }
+
+  function triggerPetFeed() {
+    closePetQuickMenu();
+    if (!window.ShibuyaPet) return;
+    petJoyTimer = 1.6;
+    if (petPos.y <= 0.05) petPos.vy = 6.5;
+    window.ShibuyaPet.feedPet({
+      onFeed: (line) => {
+        Sound.reward();
+        healPlayer(20, 30);
+        spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xffd53d, 3.2);
+        spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), 'ATK +30% · ♥', 'break');
+        showToast(`간식 급여 완료! 90초간 펫 공격력 +30% · HP/SP 회복${line ? ` (${line.ko})` : ''}`);
+      }
+    });
+    updateHudBars();
+  }
+
+  function triggerPetStudyTalk() {
+    closePetQuickMenu();
+    if (!window.ShibuyaPet) return;
+    petJoyTimer = 1.1;
+    const res = window.ShibuyaPet.talkStudy();
+    if (res && res.line) {
+      spawnShockRing(new THREE.Vector3(petPos.x, 0.35, petPos.z), 0x38bdf8, 2.4);
+    }
+  }
+
+  // Direct tap/click on 3D pet opens the 1-tap pet action bar!
+  const petRaycaster = new THREE.Raycaster();
+  const petTapStart = { x: 0, y: 0, t: 0 };
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    petTapStart.x = e.clientX;
+    petTapStart.y = e.clientY;
+    petTapStart.t = performance.now();
+  });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!shibaPet || !shibaPet.root.visible) return;
+    if (state.mode === 'title' || state.mode === 'dialogue' || state.mode === 'purge') return;
+    const moveD = Math.hypot(e.clientX - petTapStart.x, e.clientY - petTapStart.y);
+    if (moveD > 10 || performance.now() - petTapStart.t > 360) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    petRaycaster.setFromCamera(ndc, camera);
+    const hits = petRaycaster.intersectObject(shibaPet.root, true);
+    if (hits.length > 0) {
+      togglePetQuickMenu();
+    } else if (petQuickMenu && !petQuickMenu.classList.contains('hidden')) {
+      closePetQuickMenu();
+    }
+  });
+
   if (btnItemPet) {
     btnItemPet.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      petJoyTimer = 1.4;
-      Sound.parryOk();
-      Sound.speakJP('わんわん！がんばろう！');
-      spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), 'ワンワン！', 'break');
-      showToast('왕왕이가 반갑게 꼬리를 흔듭니다! 좌측 상단 시바견을 탭해 옷장을 열어보세요.');
+      e.preventDefault();
+      togglePetQuickMenu();
     });
   }
+  const btnPetCmdAtk = document.getElementById('btn-pet-cmd-atk');
+  const btnPetCmdFeed = document.getElementById('btn-pet-cmd-feed');
+  const btnPetCmdTalk = document.getElementById('btn-pet-cmd-talk');
+  const btnPetCmdWardrobe = document.getElementById('btn-pet-cmd-wardrobe');
+  if (btnPetCmdAtk) btnPetCmdAtk.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); triggerPetCommandAttack(); });
+  if (btnPetCmdFeed) btnPetCmdFeed.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); triggerPetFeed(); });
+  if (btnPetCmdTalk) btnPetCmdTalk.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); triggerPetStudyTalk(); });
+  if (btnPetCmdWardrobe) btnPetCmdWardrobe.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); e.preventDefault();
+    closePetQuickMenu();
+    if (window.KotobaUI && window.KotobaUI.openWardrobeModal) {
+      Sound.ui();
+      window.KotobaUI.openWardrobeModal();
+    }
+  });
   if (btnItemMap) {
     btnItemMap.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -2750,31 +2956,50 @@
     hero.drone.position.y = 2.05 + Math.sin(state.time * 3.2) * 0.16;
     hero.drone.rotation.y += dt * 1.8;
 
-    // 3D Shiba Companion ("왕왕이") smoothly trots beside the player!
+    // 3D Shiba Companion ("왕왕이") smoothly trots beside the player — or lunges in combat!
     if (shibaPet && shibaPet.root.visible) {
-      const sideX = state.player.x + Math.cos(state.player.yaw) * 1.35 - Math.sin(state.player.yaw) * 0.9;
-      const sideZ = state.player.z - Math.sin(state.player.yaw) * 1.35 - Math.cos(state.player.yaw) * 0.9;
-      const pdx = sideX - petPos.x;
-      const pdz = sideZ - petPos.z;
-      const pDist = Math.hypot(pdx, pdz);
-      if (pDist > 16) {
-        petPos.x = sideX;
-        petPos.z = sideZ;
-      } else if (pDist > 0.25) {
-        const moveStep = Math.min(pDist, Math.max(4.5, pDist * 4.2) * dt);
-        petPos.x += (pdx / pDist) * moveStep;
-        petPos.z += (pdz / pDist) * moveStep;
-        const targetYaw = Math.atan2(pdx, pdz);
-        let dYaw = targetYaw - petPos.yaw;
-        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-        petPos.yaw += dYaw * Math.min(1, dt * 10);
-        petPos.trotPhase += dt * 16;
-      } else {
-        petPos.trotPhase *= 0.85;
+      const isCombatActive = state.mode === 'outskirts' || state.mode === 'dungeon' || state.mode === 'boss' || (state.mode === 'world' && state.enemies.length > 0);
+      const petRes = window.ShibuyaPet
+        ? window.ShibuyaPet.update(dt, state.time, petPos, shibaPet, projectToScreen, isCombatActive, getPetCombatHooks())
+        : { overridingPos: false, commandCd: 0 };
+
+      if (btnPetAtk && petAtkSub) {
+        if (petRes.commandCd > 0.05) {
+          btnPetAtk.classList.add('cooling');
+          petAtkSub.textContent = Math.ceil(petRes.commandCd) + 's';
+        } else {
+          btnPetAtk.classList.remove('cooling');
+          petAtkSub.textContent = 'PET';
+        }
       }
-      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
-      shibaPet.root.rotation.y = petPos.yaw;
+
+      if (!petRes.overridingPos) {
+        const sideX = state.player.x + Math.cos(state.player.yaw) * 1.35 - Math.sin(state.player.yaw) * 0.9;
+        const sideZ = state.player.z - Math.sin(state.player.yaw) * 1.35 - Math.cos(state.player.yaw) * 0.9;
+        const pdx = sideX - petPos.x;
+        const pdz = sideZ - petPos.z;
+        const pDist = Math.hypot(pdx, pdz);
+        if (pDist > 16) {
+          petPos.x = sideX;
+          petPos.z = sideZ;
+        } else if (pDist > 0.25) {
+          const moveStep = Math.min(pDist, Math.max(4.5, pDist * 4.2) * dt);
+          petPos.x += (pdx / pDist) * moveStep;
+          petPos.z += (pdz / pDist) * moveStep;
+          const targetYaw = Math.atan2(pdx, pdz);
+          let dYaw = targetYaw - petPos.yaw;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          petPos.yaw += dYaw * Math.min(1, dt * 10);
+          petPos.trotPhase += dt * 16;
+        } else {
+          petPos.trotPhase *= 0.85;
+        }
+        shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
+        shibaPet.root.rotation.y = petPos.yaw;
+      } else {
+        petPos.trotPhase += dt * 26;
+      }
       let joyHop = 0;
       if (petJoyTimer > 0) {
         petJoyTimer = Math.max(0, petJoyTimer - dt);
@@ -3257,6 +3482,7 @@
     triggerBossParry, resolveParry,
     openDialogue: (idx) => openDialogue(Data.interactables[idx || 1]),
     openPhone, returnToWorld, performSlash, performJump, performDash: performJump,
+    triggerPetCommandAttack, triggerPetFeed, triggerPetStudyTalk, togglePetQuickMenu,
     setTimeOfDay,
     setQaCamera: (pos, lookAt, fov) => {
       qaCameraOverride = pos && lookAt ? { pos, lookAt, fov: fov || 50 } : null;

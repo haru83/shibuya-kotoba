@@ -1,0 +1,304 @@
+(function () {
+  const THREE = window.THREE;
+
+  const BREED_SKILLS = {
+    shiba: {
+      nameJa: '言霊突進', nameKo: '언령 돌진',
+      dmgMult: 1.4, color: 0x00f0ff, stunSec: 0.6, healHp: 0, bonusYen: 0
+    },
+    poodle: {
+      nameJa: 'ラッキースター', nameKo: '럭키 스타 볼트',
+      dmgMult: 1.25, color: 0xffd53d, stunSec: 0.4, healHp: 0, bonusYen: 120
+    },
+    beagle: {
+      nameJa: '追跡ブレイク', nameKo: '추적 브레이크',
+      dmgMult: 1.3, color: 0x47ff9c, stunSec: 1.5, healHp: 0, bonusYen: 0
+    },
+    pomeranian: {
+      nameJa: 'ふわふわヒール', nameKo: '솜사탕 힐 버스트',
+      dmgMult: 1.15, color: 0xff8fab, stunSec: 0.5, healHp: 18, bonusYen: 0
+    }
+  };
+
+  let voiceLines = [];
+  let decks = {};
+  let bubbleEl = null;
+  let bubbleTimer = 0;
+
+  let autoAtkCd = 2.8;
+  let commandCd = 0;
+  let feedBuffTimer = 0;
+  let lunge = null; // { startX, startZ, targetX, targetZ, t, dur, hitApplied, isSpecial, onImpact }
+
+  function createShuffledDeck(items) {
+    let pool = [];
+    let lastId = null;
+    function refill() {
+      pool = items.slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      if (pool.length > 1 && pool[pool.length - 1].id === lastId) {
+        const tmp = pool[0]; pool[0] = pool[pool.length - 1]; pool[pool.length - 1] = tmp;
+      }
+    }
+    return {
+      next() {
+        if (!items.length) return null;
+        if (!pool.length) refill();
+        const picked = pool.pop();
+        lastId = picked.id;
+        return picked;
+      }
+    };
+  }
+
+  function rebuildDecks() {
+    const byCat = { study: [], attack: [], feed: [], cheer: [] };
+    for (const l of voiceLines) {
+      if (byCat[l.category]) byCat[l.category].push(l);
+    }
+    // Study talk mixes study + cheer phrases for rich non-repeating learning!
+    decks = {
+      study: createShuffledDeck(byCat.study.concat(byCat.cheer)),
+      attack: createShuffledDeck(byCat.attack),
+      feed: createShuffledDeck(byCat.feed),
+      cheer: createShuffledDeck(byCat.cheer)
+    };
+  }
+
+  function loadVoices() {
+    return fetch('data/pet_voices.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.lines) && json.lines.length) {
+          voiceLines = json.lines;
+          rebuildDecks();
+        }
+      })
+      .catch(() => {});
+  }
+
+  function init(fxLayer) {
+    loadVoices();
+    if (bubbleEl && bubbleEl.parentNode) bubbleEl.parentNode.removeChild(bubbleEl);
+    if (fxLayer) {
+      bubbleEl = document.createElement('div');
+      bubbleEl.id = 'pet-study-bubble';
+      bubbleEl.className = 'pet-study-bubble hidden';
+      fxLayer.appendChild(bubbleEl);
+    }
+  }
+
+  function getActiveBreed() {
+    const Study = window.KotobaStudy;
+    return (Study && Study.profile && Study.profile.activeCharacter) || 'shiba';
+  }
+
+  function getSkill() {
+    return BREED_SKILLS[getActiveBreed()] || BREED_SKILLS.shiba;
+  }
+
+  function speakLine(category, opts) {
+    const deck = decks[category] || decks.study;
+    const line = deck ? deck.next() : null;
+    if (!line) return null;
+
+    const showDuration = (opts && opts.duration) || (category === 'study' ? 5.2 : 3.8);
+    if (bubbleEl) {
+      const tipHtml = line.tip ? `<span class="psb-tip">${line.tip}</span>` : '';
+      bubbleEl.innerHTML = `
+        <span class="psb-jp">${line.ja}</span>
+        <span class="psb-read">${line.reading || ''}</span>
+        <span class="psb-ko">${line.ko}</span>
+        ${tipHtml}
+      `;
+      bubbleEl.classList.remove('hidden');
+      bubbleEl.style.opacity = '1';
+      bubbleTimer = showDuration;
+    }
+
+    if (window.KotobaSound && (!opts || opts.playAudio !== false)) {
+      window.KotobaSound.playVoice(line.audio, line.ja);
+    }
+    return line;
+  }
+
+  function hideBubble() {
+    bubbleTimer = 0;
+    if (bubbleEl) bubbleEl.classList.add('hidden');
+  }
+
+  function computePetDamage(isSpecial) {
+    const Rpg = window.KotobaRpg;
+    const stats = Rpg ? Rpg.getComputedStats() : { atk: 20 };
+    const skill = getSkill();
+    const buffMult = feedBuffTimer > 0 ? 1.3 : 1.0;
+    const base = Math.max(10, stats.atk * (isSpecial ? 1.15 : 0.62));
+    return Math.round(base * skill.dmgMult * buffMult);
+  }
+
+  function startLunge(petPos, tx, tz, isSpecial, onImpact) {
+    lunge = {
+      startX: petPos.x,
+      startZ: petPos.z,
+      targetX: tx,
+      targetZ: tz,
+      t: 0,
+      dur: isSpecial ? 0.52 : 0.44,
+      hitApplied: false,
+      isSpecial: !!isSpecial,
+      onImpact
+    };
+  }
+
+  function commandAttack(petPos, player, hooks) {
+    if (commandCd > 0) {
+      return { ok: false, cooldown: commandCd };
+    }
+    const skill = getSkill();
+    const target = hooks && hooks.findTarget ? hooks.findTarget(19.0) : null;
+    commandCd = 4.2;
+
+    const line = speakLine('attack', { duration: 3.6 });
+
+    if (target) {
+      const dmg = computePetDamage(true);
+      startLunge(petPos, target.x, target.z, true, () => {
+        if (hooks && hooks.onHitTarget) {
+          hooks.onHitTarget(target, dmg, skill, true);
+        }
+      });
+      return { ok: true, hasTarget: true, skill, dmg, line };
+    } else {
+      // Playful practice spin-dash forward in peaceful town!
+      const fx = player.x + Math.sin(player.yaw) * 4.5;
+      const fz = player.z + Math.cos(player.yaw) * 4.5;
+      startLunge(petPos, fx, fz, true, () => {
+        if (hooks && hooks.onPlayfulBurst) hooks.onPlayfulBurst(fx, fz, skill);
+      });
+      return { ok: true, hasTarget: false, skill, dmg: 0, line };
+    }
+  }
+
+  function feedPet(hooks) {
+    feedBuffTimer = 90.0;
+    const line = speakLine('feed', { duration: 4.5 });
+    if (hooks && hooks.onFeed) hooks.onFeed(line);
+    return { ok: true, line, buffSec: 90 };
+  }
+
+  function talkStudy() {
+    const line = speakLine('study', { duration: 5.5 });
+    return { ok: !!line, line };
+  }
+
+  function update(dt, time, petPos, shibaPet, projectToScreen, isCombat, hooks) {
+    if (commandCd > 0) commandCd = Math.max(0, commandCd - dt);
+    if (feedBuffTimer > 0) feedBuffTimer = Math.max(0, feedBuffTimer - dt);
+
+    // 1. Autonomous periodic pet attack in combat modes!
+    if (isCombat && !lunge) {
+      autoAtkCd -= dt;
+      if (autoAtkCd <= 0) {
+        const target = hooks && hooks.findTarget ? hooks.findTarget(13.5) : null;
+        if (target) {
+          autoAtkCd = feedBuffTimer > 0 ? 3.0 : 3.9;
+          const skill = getSkill();
+          const dmg = computePetDamage(false);
+          startLunge(petPos, target.x, target.z, false, () => {
+            if (hooks && hooks.onHitTarget) {
+              hooks.onHitTarget(target, dmg, skill, false);
+            }
+          });
+          // Occasionally cheer with a recorded voice line (30% chance if no bubble active)
+          if (bubbleTimer <= 0 && Math.random() < 0.32) {
+            speakLine('attack', { duration: 3.0 });
+          }
+        } else {
+          autoAtkCd = 0.8;
+        }
+      }
+    }
+
+    // 2. Animate lunge dash arc if active
+    let overridingPos = false;
+    if (lunge) {
+      overridingPos = true;
+      lunge.t += dt;
+      const p = Math.min(1, lunge.t / lunge.dur);
+      // Outbound 0 -> 0.52, Return 0.52 -> 1.0
+      if (p < 0.52) {
+        const k = p / 0.52;
+        const ease = 1 - Math.pow(1 - k, 2);
+        petPos.x = lunge.startX + (lunge.targetX - lunge.startX) * ease;
+        petPos.z = lunge.startZ + (lunge.targetZ - lunge.startZ) * ease;
+        petPos.y = Math.sin(k * Math.PI) * (lunge.isSpecial ? 1.55 : 0.95);
+        petPos.yaw = Math.atan2(lunge.targetX - lunge.startX, lunge.targetZ - lunge.startZ);
+      } else {
+        if (!lunge.hitApplied) {
+          lunge.hitApplied = true;
+          if (lunge.onImpact) lunge.onImpact();
+        }
+        const k = (p - 0.52) / 0.48;
+        petPos.x = lunge.targetX + (lunge.startX - lunge.targetX) * k;
+        petPos.z = lunge.targetZ + (lunge.startZ - lunge.targetZ) * k;
+        petPos.y = Math.sin(k * Math.PI) * 0.65;
+        petPos.yaw = Math.atan2(lunge.startX - lunge.targetX, lunge.startZ - lunge.targetZ);
+      }
+      if (shibaPet && shibaPet.root) {
+        shibaPet.root.position.set(petPos.x, petPos.y, petPos.z);
+        shibaPet.root.rotation.y = petPos.yaw;
+      }
+      if (p >= 1) {
+        petPos.y = 0;
+        lunge = null;
+      }
+    }
+
+    // 3. Position & fade floating Pet Study Speech Bubble cleanly above the 3D pet!
+    if (bubbleEl && bubbleTimer > 0) {
+      bubbleTimer -= dt;
+      if (bubbleTimer <= 0) {
+        bubbleEl.classList.add('hidden');
+      } else if (projectToScreen) {
+        const sp = projectToScreen(new THREE.Vector3(petPos.x, (petPos.y || 0) + 1.65, petPos.z));
+        if (sp.visible) {
+          bubbleEl.style.display = 'flex';
+          bubbleEl.style.left = Math.max(110, Math.min(window.innerWidth - 110, sp.x)) + 'px';
+          bubbleEl.style.top = Math.max(96, Math.min(window.innerHeight - 130, sp.y)) + 'px';
+          bubbleEl.style.opacity = bubbleTimer < 0.5 ? String(Math.max(0, bubbleTimer / 0.5)) : '1';
+        } else {
+          bubbleEl.style.display = 'none';
+        }
+      }
+    }
+
+    return {
+      overridingPos,
+      commandCd,
+      feedBuffActive: feedBuffTimer > 0,
+      feedBuffRemaining: Math.ceil(feedBuffTimer)
+    };
+  }
+
+  window.ShibuyaPet = {
+    init,
+    update,
+    commandAttack,
+    feedPet,
+    talkStudy,
+    speakLine,
+    hideBubble,
+    getSkill,
+    getVoiceCount: () => voiceLines.length,
+    getState: () => ({
+      commandCd: +commandCd.toFixed(2),
+      feedBuffTimer: +feedBuffTimer.toFixed(1),
+      lunging: !!lunge,
+      voiceCount: voiceLines.length,
+      bubbleVisible: !!(bubbleEl && !bubbleEl.classList.contains('hidden'))
+    })
+  };
+})();

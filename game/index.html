@@ -25,6 +25,7 @@
   <script defer src="js/npc-system.js"></script>
   <script defer src="js/outskirts-system.js"></script>
   <script defer src="js/dungeon-system.js"></script>
+  <script defer src="js/pet-system.js"></script>
   <script defer src="js/game.js"></script>
   <script defer src="js/study-ui.js"></script>
 </head>
@@ -238,6 +239,25 @@
             <span class="act-sub" id="ctx-sub">INTERACT</span>
           </button>
 
+          <div id="pet-quick-menu" class="pet-quick-menu hidden" role="menu" aria-label="펫 행동 메뉴">
+            <button id="btn-pet-cmd-atk" class="pet-q-btn pet-q-atk" type="button">
+              <span class="pq-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sword"></use></svg></span>
+              <span class="pq-lbl">공격</span>
+            </button>
+            <button id="btn-pet-cmd-feed" class="pet-q-btn pet-q-feed" type="button">
+              <span class="pq-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-snack"></use></svg></span>
+              <span class="pq-lbl">먹이</span>
+            </button>
+            <button id="btn-pet-cmd-talk" class="pet-q-btn pet-q-talk" type="button">
+              <span class="pq-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-chat"></use></svg></span>
+              <span class="pq-lbl">학습 한마디</span>
+            </button>
+            <button id="btn-pet-cmd-wardrobe" class="pet-q-btn pet-q-wardrobe" type="button">
+              <span class="pq-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-dog"></use></svg></span>
+              <span class="pq-lbl">옷장</span>
+            </button>
+          </div>
+
           <div id="cozy-item-bar" class="cozy-item-bar">
             <button id="btn-item-snack" class="item-pill-btn" type="button" title="주먹밥 간식 (체력/기력 회복)">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-snack"></use></svg></span><span class="it-lbl">간식</span>
@@ -254,6 +274,10 @@
           </div>
 
           <div class="action-cluster">
+            <button id="btn-pet-atk" class="act-btn sm-btn pet-atk-btn" type="button" title="펫 공격 명령 (R)">
+              <span class="act-jp">犬</span>
+              <span class="act-sub" id="pet-atk-sub">PET</span>
+            </button>
             <button id="btn-ougi" class="act-btn sm-btn ougi-btn" type="button">
               <span class="act-jp">奥義</span>
               <span class="act-sub" id="ougi-pct">--</span>
