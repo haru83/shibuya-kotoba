@@ -2492,19 +2492,55 @@
   }
 
   // --- TOUCH & INPUT ---
+  // Floating joystick (cycle 11): the base spawns where the thumb lands
+  // inside the (now larger) zone instead of demanding a fixed 112px
+  // target, with a deadzone + response curve for fine control. The base
+  // glides home on release.
+  const joyBase = joystickZone.querySelector('.joy-base');
+  const JOY_MAX_R = 42;
+  const JOY_DEADZONE = 0.14;
+  let joyOrigin = null; // {x, y} client coords of the floating base center
   function updateJoyVisual(nx, ny) {
     joyKnob.style.transform = `translate(${nx * 34}px, ${ny * 34}px)`;
   }
-  function handleJoyMove(clientX, clientY) {
+  function joyHomeCenter() {
     const rect = joystickZone.getBoundingClientRect();
-    const dx = clientX - (rect.left + rect.width / 2);
-    const dy = clientY - (rect.top + rect.height / 2);
-    const maxR = 42;
-    const dist = Math.min(maxR, Math.hypot(dx, dy));
+    return { x: rect.left + 56, y: rect.bottom - 56 };
+  }
+  function placeJoyBase(clientX, clientY, animate) {
+    const rect = joystickZone.getBoundingClientRect();
+    const cx = Math.max(rect.left + 50, Math.min(rect.right - 50, clientX));
+    const cy = Math.max(rect.top + 50, Math.min(rect.bottom - 50, clientY));
+    joyOrigin = { x: cx, y: cy };
+    if (joyBase) {
+      joyBase.style.transition = animate ? 'left 0.18s ease, top 0.18s ease' : 'none';
+      joyBase.style.left = `${cx - rect.left - 48}px`;
+      joyBase.style.top = `${cy - rect.top - 48}px`;
+    }
+  }
+  function joyCurve(rawMag) {
+    if (rawMag <= JOY_DEADZONE) return 0;
+    const t = (rawMag - JOY_DEADZONE) / (1 - JOY_DEADZONE);
+    return Math.pow(t, 1.25); // finer low-end, full tilt still = full speed
+  }
+  function handleJoyMove(clientX, clientY) {
+    if (!joyOrigin) joyOrigin = joyHomeCenter();
+    const dx = clientX - joyOrigin.x;
+    const dy = clientY - joyOrigin.y;
+    const rawDist = Math.hypot(dx, dy);
+    const dist = Math.min(JOY_MAX_R, rawDist);
     const ang = Math.atan2(dy, dx);
-    state.joy.x = (Math.cos(ang) * dist) / maxR;
-    state.joy.y = (Math.sin(ang) * dist) / maxR;
-    updateJoyVisual(state.joy.x, state.joy.y);
+    const mag = joyCurve(dist / JOY_MAX_R);
+    state.joy.x = Math.cos(ang) * mag;
+    state.joy.y = Math.sin(ang) * mag;
+    updateJoyVisual((Math.cos(ang) * dist) / JOY_MAX_R, (Math.sin(ang) * dist) / JOY_MAX_R);
+  }
+  function resetJoy() {
+    state.joy.active = false; state.joy.touchId = null; state.joy.x = 0; state.joy.y = 0;
+    updateJoyVisual(0, 0);
+    const home = joyHomeCenter();
+    placeJoyBase(home.x, home.y, true);
+    joyOrigin = null;
   }
 
   joystickZone.addEventListener('touchstart', (e) => {
@@ -2512,13 +2548,19 @@
     const t = e.changedTouches[0];
     state.joy.active = true;
     state.joy.touchId = t.identifier;
+    placeJoyBase(t.clientX, t.clientY, false);
     handleJoyMove(t.clientX, t.clientY);
   }, { passive: false });
-  joystickZone.addEventListener('mousedown', (e) => { state.joy.active = true; handleJoyMove(e.clientX, e.clientY); });
+  joystickZone.addEventListener('mousedown', (e) => {
+    state.joy.active = true;
+    placeJoyBase(e.clientX, e.clientY, false);
+    handleJoyMove(e.clientX, e.clientY);
+  });
 
   renderer.domElement.addEventListener('touchstart', (e) => {
     for (const t of e.changedTouches) {
-      if (!state.camDrag.active) {
+      // Left 42% is movement-thumb territory; camera drag starts right.
+      if (!state.camDrag.active && t.clientX > window.innerWidth * 0.42) {
         state.camDrag.active = true;
         state.camDrag.touchId = t.identifier;
         state.camDrag.lastX = t.clientX;
@@ -2555,15 +2597,13 @@
   function endInputs(e) {
     if (e.changedTouches) {
       for (const t of e.changedTouches) {
-        if (state.joy.active && t.identifier === state.joy.touchId) {
-          state.joy.active = false; state.joy.touchId = null; state.joy.x = 0; state.joy.y = 0; updateJoyVisual(0, 0);
-        }
+        if (state.joy.active && t.identifier === state.joy.touchId) resetJoy();
         if (state.camDrag.active && t.identifier === state.camDrag.touchId) {
           state.camDrag.active = false; state.camDrag.touchId = null;
         }
       }
     } else {
-      state.joy.active = false; state.joy.x = 0; state.joy.y = 0; updateJoyVisual(0, 0);
+      if (state.joy.active) resetJoy();
       state.camDrag.active = false;
     }
   }
@@ -2639,6 +2679,7 @@
     titleScreen.classList.add('hidden');
     returnToWorld();
     Sound.ui();
+    if (Sound.startMusic) Sound.startMusic(); // user gesture: BGM may start
     // First-minute guidance (once): name the first goal and point at GPS.
     try {
       if (!localStorage.getItem('kotoba_first_guide_shown')) {
@@ -3172,7 +3213,11 @@
     e.currentTarget.classList.toggle('active', on);
     if (Study) { Study.profile.furiganaOn = on; Study.saveProfile(); }
   });
-  document.getElementById('btn-audio').addEventListener('click', (e) => {
+  const btnAudio = document.getElementById('btn-audio');
+  if (btnAudio && Sound.isEnabled) btnAudio.classList.toggle('active', Sound.isEnabled());
+  // First gesture anywhere (e.g. today's-words quiz on title) unlocks BGM.
+  window.addEventListener('pointerdown', () => { if (Sound.startMusic) Sound.startMusic(); }, { once: true });
+  btnAudio.addEventListener('click', (e) => {
     const on = Sound.toggle();
     e.currentTarget.classList.toggle('active', on);
   });
@@ -3255,6 +3300,11 @@
     const rawDt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     state.frames++;
+    // Adaptive BGM mood follows mode (cycle 11), checked ~2x/sec.
+    if (state.frames % 30 === 0 && Sound.setMood) {
+      Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
+        : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');
+    }
     fpsAccum += rawDt; fpsFrames++;
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 

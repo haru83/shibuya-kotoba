@@ -4,7 +4,7 @@
 // during idle time after the title is up.
 (function () {
   'use strict';
-  var VERSION = 'c11';
+  var VERSION = 'c12';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },

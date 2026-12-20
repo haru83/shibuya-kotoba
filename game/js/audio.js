@@ -1,6 +1,11 @@
 (function () {
   let ctx = null;
+  // Sound on/off persists across visits (cycle 11); default on.
   let enabled = true;
+  try { enabled = localStorage.getItem('kotoba_sound_on') !== '0'; } catch (e) {}
+  let sfxGain = null;
+  let musicGain = null;   // BGM bus (ducked under voices)
+  let musicFilter = null;
   let activeAudio = null;
   let sequenceToken = 0;
 
@@ -8,7 +13,14 @@
     if (!enabled) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) ctx = new AC();
+      if (AC) {
+        ctx = new AC();
+        sfxGain = ctx.createGain(); sfxGain.gain.value = 1; sfxGain.connect(ctx.destination);
+        musicFilter = ctx.createBiquadFilter();
+        musicFilter.type = 'lowpass'; musicFilter.frequency.value = 2400; musicFilter.Q.value = 0.4;
+        musicGain = ctx.createGain(); musicGain.gain.value = 0;
+        musicFilter.connect(musicGain); musicGain.connect(ctx.destination);
+      }
     }
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
@@ -26,13 +38,14 @@
     gain.gain.setValueAtTime(vol || 0.12, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(sfxGain || c.destination);
     osc.start(now);
     osc.stop(now + dur);
   }
 
   function stopVoice() {
     sequenceToken++;
+    resetDuck();
     if (activeAudio) {
       try {
         activeAudio.pause();
@@ -50,6 +63,9 @@
       if (onEnd) onEnd();
       return;
     }
+    duckMusic(true);
+    const _onEnd = onEnd;
+    onEnd = () => { duckMusic(false); if (_onEnd) _onEnd(); };
     if (!window.speechSynthesis) {
       if (onEnd) setTimeout(onEnd, 350);
       return;
@@ -75,6 +91,10 @@
       if (onEnd) onEnd();
       return;
     }
+    duckMusic(true);
+    const _onEnd = onEnd;
+    let _duckReleased = false;
+    onEnd = () => { if (!_duckReleased) { _duckReleased = true; duckMusic(false); } if (_onEnd) _onEnd(); };
     if (!audioUrl) {
       speakJP(fallbackText, onEnd);
       return;
@@ -118,6 +138,10 @@
       if (onDone) onDone();
       return;
     }
+    duckMusic(true);
+    const _onDone = onDone;
+    let _seqReleased = false;
+    onDone = () => { if (!_seqReleased) { _seqReleased = true; duckMusic(false); } if (_onDone) _onDone(); };
     const myToken = ++sequenceToken;
     let idx = 0;
 
@@ -181,13 +205,182 @@
     playVoice(`assets/audio/item/${itemId}_${kind || 'pickup'}.mp3`, fallbackText || null);
   }
 
+  // ------------------------------------------------------------------
+  // Adaptive procedural BGM (cycle 11). The game had SFX + voices but no
+  // music at all, so exploration/dungeon/boss all sounded identical:
+  // silence between effects. A tiny lookahead scheduler plays chord-pad
+  // + bass + sparse pentatonic plucks generated in WebAudio (no audio
+  // files, no copyright, ~0 bytes). Mood follows game mode and switches
+  // at bar boundaries; voices duck the music bus so Japanese listening
+  // stays clear. Volume is deliberately low — this is a study game.
+  // ------------------------------------------------------------------
+  const MOODS = {
+    // City-pop lo-fi for Shibuya streets / title / interior.
+    explore: {
+      bpm: 76, padVol: 0.030, bassVol: 0.050, pluckVol: 0.045, pluckChance: 0.42,
+      filter: 2600, bassPattern: [0, -1, 7, -1, 0, -1, 7, 4],
+      chords: [ // Cmaj7 Am7 Fmaj7 G6 (midi)
+        { root: 36, notes: [60, 64, 67, 71] },
+        { root: 33, notes: [57, 60, 64, 67] },
+        { root: 41, notes: [53, 57, 60, 64] },
+        { root: 43, notes: [55, 59, 62, 64] }
+      ],
+      scale: [72, 74, 76, 79, 81, 84]
+    },
+    // Darker, sparser dungeon / outskirts.
+    dungeon: {
+      bpm: 92, padVol: 0.026, bassVol: 0.055, pluckVol: 0.038, pluckChance: 0.30,
+      filter: 1700, bassPattern: [0, -1, -1, 0, -1, -1, 10, -1],
+      chords: [ // Am F C E
+        { root: 33, notes: [57, 60, 64] },
+        { root: 29, notes: [53, 57, 60] },
+        { root: 36, notes: [55, 60, 64] },
+        { root: 40, notes: [56, 59, 64] }
+      ],
+      scale: [69, 72, 74, 76, 79, 81]
+    },
+    // Driving boss / purge.
+    boss: {
+      bpm: 132, padVol: 0.020, bassVol: 0.065, pluckVol: 0.040, pluckChance: 0.55,
+      filter: 3200, bassPattern: [0, 0, 12, 0, 0, 0, 10, 12], drums: true,
+      chords: [ // Am Am F E
+        { root: 33, notes: [57, 60, 64] },
+        { root: 33, notes: [57, 60, 64] },
+        { root: 29, notes: [53, 57, 60] },
+        { root: 40, notes: [56, 59, 64] }
+      ],
+      scale: [69, 72, 76, 79, 81, 84]
+    }
+  };
+  const MUSIC_LEVEL = 0.85;
+  let musicOn = false;
+  let mood = 'explore';
+  let pendingMood = null;
+  let schedTimer = null;
+  let nextBarAt = 0;
+  let barIndex = 0;
+  let duckDepth = 0;
+  let melodyIdx = 2;
+
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  function applyMusicLevel(fadeSec) {
+    if (!ctx || !musicGain) return;
+    const target = (enabled && musicOn) ? MUSIC_LEVEL * (duckDepth > 0 ? 0.32 : 1) : 0;
+    const now = ctx.currentTime;
+    musicGain.gain.cancelScheduledValues(now);
+    musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+    musicGain.gain.linearRampToValueAtTime(target, now + (fadeSec || 0.4));
+  }
+  function duckMusic(on) {
+    duckDepth = Math.max(0, duckDepth + (on ? 1 : -1));
+    applyMusicLevel(on ? 0.15 : 0.5);
+  }
+  function resetDuck() {
+    if (duckDepth !== 0) { duckDepth = 0; applyMusicLevel(0.5); }
+  }
+
+  function musicNote(midi, at, dur, type, vol, attack) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = mtof(midi);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + (attack || 0.02));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    osc.connect(g); g.connect(musicFilter);
+    osc.start(at); osc.stop(at + dur + 0.05);
+  }
+  function taiko(at, vol) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, at);
+    osc.frequency.exponentialRampToValueAtTime(52, at + 0.16);
+    g.gain.setValueAtTime(vol, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+    osc.connect(g); g.connect(musicFilter);
+    osc.start(at); osc.stop(at + 0.25);
+  }
+
+  function scheduleBar(at) {
+    const m = MOODS[mood];
+    const beat = 60 / m.bpm;
+    const barDur = beat * 4;
+    const chord = m.chords[barIndex % m.chords.length];
+    if (musicFilter) musicFilter.frequency.setTargetAtTime(m.filter, at, 0.4);
+    // Pad: whole-bar chord, slow attack, two detuned triangles per note.
+    chord.notes.forEach((n) => {
+      musicNote(n, at, barDur + 0.3, 'triangle', m.padVol, 0.5);
+      musicNote(n + 0.04, at, barDur + 0.3, 'sine', m.padVol * 0.6, 0.6);
+    });
+    // Bass: 8th-note pattern (offset -1 = rest).
+    m.bassPattern.forEach((off, i) => {
+      if (off < 0) return;
+      musicNote(chord.root + 12 + off, at + i * beat / 2, beat * 0.55, 'sine', m.bassVol, 0.01);
+    });
+    // Sparse pentatonic pluck melody (random walk, rests built in).
+    for (let i = 0; i < 8; i++) {
+      if (Math.random() > m.pluckChance) continue;
+      melodyIdx = Math.max(0, Math.min(m.scale.length - 1, melodyIdx + (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.25 ? 2 : 1)));
+      musicNote(m.scale[melodyIdx], at + i * beat / 2, beat * 0.9, 'triangle', m.pluckVol, 0.005);
+    }
+    if (m.drums) {
+      taiko(at, 0.16); taiko(at + beat * 2, 0.13); taiko(at + beat * 3.5, 0.09);
+    }
+    barIndex++;
+    return barDur;
+  }
+
+  function schedulerTick() {
+    if (!ctx || !musicOn || !enabled) return;
+    while (nextBarAt < ctx.currentTime + 0.35) {
+      if (pendingMood && pendingMood !== mood) { mood = pendingMood; pendingMood = null; barIndex = 0; }
+      nextBarAt += scheduleBar(Math.max(nextBarAt, ctx.currentTime + 0.03));
+    }
+  }
+
+  function startMusic() {
+    const c = ensureCtx();
+    if (!c || !enabled) return;
+    if (musicOn) { applyMusicLevel(0.4); return; }
+    musicOn = true;
+    barIndex = 0;
+    nextBarAt = c.currentTime + 0.06;
+    schedulerTick();
+    if (schedTimer) clearInterval(schedTimer);
+    schedTimer = setInterval(schedulerTick, 120);
+    applyMusicLevel(1.2);
+  }
+  function setMood(next) {
+    if (!MOODS[next] || next === mood) { if (next === mood) pendingMood = null; return; }
+    pendingMood = next; // takes effect at the next bar boundary
+    if (!musicOn) mood = next;
+  }
+
+  // Battery: suspend the whole context while the tab is hidden.
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.hidden) ctx.suspend().catch(() => {});
+      else if (enabled) ctx.resume().catch(() => {});
+    });
+  }
+
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     toggle: () => {
       enabled = !enabled;
-      if (!enabled) stopVoice();
+      try { localStorage.setItem('kotoba_sound_on', enabled ? '1' : '0'); } catch (e) {}
+      if (!enabled) { stopVoice(); applyMusicLevel(0.2); }
+      else { ensureCtx(); if (musicOn) { nextBarAt = Math.max(nextBarAt, ctx.currentTime + 0.06); schedulerTick(); } applyMusicLevel(0.4); }
       return enabled;
     },
+    startMusic,
+    setMood,
+    getMood: () => pendingMood || mood,
+    isMusicOn: () => musicOn,
     slash: (step) => tone(500 + (step || 0) * 110, 140 + (step || 0) * 60, 0.11, 'sawtooth', 0.12),
     // General hit thud; pitch climbs with combo step so a 3-hit string
     // sounds like a rising phrase. Small random jitter avoids fatigue.

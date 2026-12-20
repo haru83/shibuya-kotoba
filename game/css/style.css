@@ -862,16 +862,17 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .joystick-zone {
   pointer-events: auto;
-  width: 112px;
-  height: 112px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  /* Floating stick (cycle 11): generous thumb target, base spawns at touch. */
+  position: relative;
+  width: 168px;
+  height: 168px;
   touch-action: none;
 }
 
 .joy-base {
-  position: relative;
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
   width: 96px;
   height: 96px;
   border-radius: 50%;
@@ -1410,6 +1411,7 @@ body:not(.theme-night) .util-btn.exit-btn {
   .yen-pill { display: none; }
   .quest-pill { max-width: 190px; font-size: 9px; }
   .minimap-wrap { width: 72px; height: 72px; }
+  .joystick-zone { width: 148px; height: 148px; }
   .hud-bottom { flex-wrap: wrap; }
   .center-dock-zone { order: -1; width: 100%; display: flex; justify-content: center; margin-bottom: 6px; }
   .dialogue-bottom-row { flex-direction: column; align-items: stretch; }
