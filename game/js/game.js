@@ -1153,24 +1153,9 @@
         } else {
           spawnFloatingText(bPos, `-${dmg}`, 'crit');
         }
+        checkBossStagger();
         updateBossHud();
-        if (state.boss.hp <= 0) {
-          Sound.parryOk();
-          if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
-        window.ShibuyaDungeon.applyBossParryResult(true, {
-          onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
-        });
-      }
-      if (Study) {
-            const r = Study.awardReward({ xp: 60, stamps: 4, yen: 15000, purified: 20, questType: 'LESSON' });
-            handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥15,000)');
-          } else {
-            state.yen += 15000;
-            state.purifiedPct = 100;
-            showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥15,000)');
-          }
-          setTimeout(() => returnToWorld(), 2400);
-        }
+        if (state.boss.hp <= 0) handleBossVictory();
       }
     }
     updateHudBars();
@@ -1753,6 +1738,38 @@
     setGauge(bossStaggerFill, state.boss.stagger);
   }
 
+  // Boss victory + stagger trigger shared by slash / ougi / pet / parry
+  // (cycle 6 bugfix: pet killing blow called an undefined function, and
+  // stagger reaching 100 never started the groggy window).
+  let bossVictoryDone = false;
+  function handleBossVictory() {
+    if (bossVictoryDone) return;
+    bossVictoryDone = true;
+    Sound.parryOk();
+    state.boss.spiralLeft = 0;
+    if (Study) {
+      const r = Study.awardReward({ xp: 60, stamps: 4, yen: 15000, purified: 20, questType: 'LESSON' });
+      handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥15,000)');
+    } else {
+      state.yen += 15000;
+      state.purifiedPct = 100;
+      showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥15,000)');
+    }
+    setTimeout(() => returnToWorld(), 2400);
+  }
+  function checkBossStagger() {
+    const b = state.boss;
+    if (b.hp > 0 && b.stagger >= 100 && b.staggeredTimer <= 0) {
+      b.staggeredTimer = 4.5;
+      b.spiralLeft = 0;
+      state.shake = Math.max(state.shake, 0.35);
+      spawnShockRing(new THREE.Vector3(b.x, 2.0, b.z), 0x00f0ff, 11.0);
+      spawnFloatingText(new THREE.Vector3(b.x, 5.4, b.z), 'STAGGER BREAK!', 'break');
+      Sound.kanjiBreak();
+      updateBossHud();
+    }
+  }
+
   function enterBossMode() {
     state.mode = 'boss';
     worldGroup.visible = false;
@@ -1778,6 +1795,7 @@
     state.boss.attackTimer = 1.6;
     state.boss.parryTimer = 6.5;
     state.boss.parryActive = false;
+    bossVictoryDone = false;
     state.boss.phase = 1;
     state.boss.patternIdx = 0;
     state.boss.spiralLeft = 0;
@@ -1834,16 +1852,20 @@
     if (success) {
       Sound.parryOk();
       state.shake = perfect ? 0.42 : 0.3;
-      state.boss.stagger = 100;
-      state.boss.staggeredTimer = perfect ? 6.0 : 3.5;
-      state.boss.hp = Math.max(0, state.boss.hp - (perfect ? 95 : 55));
       state.ougi = Math.min(100, state.ougi + (perfect ? 35 : 20));
-      spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
-      spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), perfect ? 'PERFECT PARRY! STAGGER!' : 'GOOD PARRY!', 'break');
-      if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
+      if (state.mode === 'boss') {
+        // World boss only: dungeon parry must not touch this state.
+        state.boss.stagger = 100;
+        state.boss.staggeredTimer = perfect ? 6.0 : 3.5;
+        state.boss.hp = Math.max(0, state.boss.hp - (perfect ? 95 : 55));
+        spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
+        spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), perfect ? 'PERFECT PARRY! STAGGER!' : 'GOOD PARRY!', 'break');
+        if (state.boss.hp <= 0) handleBossVictory();
+      } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         window.ShibuyaDungeon.applyBossParryResult(true, {
           onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
-        });
+        }, { perfect });
+        spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z), perfect ? 'PERFECT PARRY!' : 'GOOD PARRY!', 'break');
       }
       if (Study) {
         if (pData && Array.isArray(pData.srsWords)) {
@@ -2375,7 +2397,11 @@
     } else if (state.mode === 'interior') {
       state.interiorCam.yaw -= dx * 0.0065;
       state.interiorCam.pitch = Math.max(0.28, Math.min(1.28, state.interiorCam.pitch + dy * 0.0045));
-    } else if (state.mode === 'world' || state.mode === 'boss' || state.mode === 'outskirts' || state.mode === 'dungeon') {
+    } else if (state.mode === 'boss') {
+      // Fixed cinematic boss camera: drag is a no-op here. Rotating
+      // cam.yaw would rotate the movement axis while the camera stays
+      // put (cycle 6 diagnosis B6 camera bug).
+    } else if (state.mode === 'world' || state.mode === 'outskirts' || state.mode === 'dungeon') {
       state.cam.yaw -= dx * 0.006;
       state.cam.pitch = Math.max(0.42, Math.min(1.22, state.cam.pitch + dy * 0.0045));
     }
@@ -2802,6 +2828,8 @@
           state.boss.hp = Math.max(0, state.boss.hp - dmg);
           state.boss.stagger = Math.min(100, state.boss.stagger + (isSpecial ? 14 : 6));
           spawnFloatingText(new THREE.Vector3(state.boss.x, 3.0, state.boss.z), `🐾 ${dmg}`, 'crit');
+          checkBossStagger();
+          updateBossHud();
           if (state.boss.hp <= 0) handleBossVictory();
         } else if (target.mode === 'world' && target.enemy) {
           target.enemy.hp -= dmg;

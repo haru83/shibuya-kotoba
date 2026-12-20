@@ -1127,12 +1127,15 @@
     }
   }
 
-  function applyBossParryResult(ok, callbacks) {
+  function applyBossParryResult(ok, callbacks, opts) {
     if (!bossRef || !bossRef.alive) return;
     if (ok) {
-      bossRef.staggeredTimer = 6.0;
+      const perfect = !opts || opts.perfect !== false;
+      bossRef.staggeredTimer = perfect ? 6.0 : 3.5;
       bossRef.stagger = 0;
-      const dmg = Math.round(bossRef.maxHp * 0.16);
+      bossRef.windup = null;
+      bossRef.chargeTimer = 0;
+      const dmg = Math.round(bossRef.maxHp * (perfect ? 0.16 : 0.10));
       bossRef.hp = Math.max(1, bossRef.hp - dmg);
       if (callbacks && callbacks.onHit) callbacks.onHit(bossRef.x, bossRef.z, dmg, 'break', `PARRY ${dmg}!`);
     }
