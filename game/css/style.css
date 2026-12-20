@@ -3201,6 +3201,8 @@ body:not(.theme-night) .rpg-passive-banner {
 .daily-feedback{min-height:20px;margin:8px 0 0;color:#ffd166}
 .daily-done{margin:6px 0 10px}
 .daily-share-btn{width:100%;padding:12px;border:0;border-radius:12px;background:#ff2a7a;color:#fff;font-weight:800;font-size:16px;cursor:pointer}
+.daily-invite-btn{margin-top:10px;background:rgba(0,240,255,.16);border:1px solid rgba(0,240,255,.55);color:#dffbff}
+.daily-invite-btn:hover{background:rgba(0,240,255,.28)}
 .daily-codex{margin-top:10px;font-size:13px;opacity:.92}
 .daily-codex summary{cursor:pointer}
 @media (max-width:560px){.daily-choices{grid-template-columns:1fr}}

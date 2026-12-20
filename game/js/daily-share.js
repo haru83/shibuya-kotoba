@@ -77,7 +77,7 @@
   function buildShareText(state, vocab) {
     var d = state.date.split('-');
     var grid = state.results.map(function (r) { return r === 2 ? '🟩' : r === 1 ? '🟨' : '⬜'; }).join('');
-    while (grid.length < WORD_COUNT * 2) grid += '⬜'; // 이모지 surrogate pair 보정
+    for (var gi = state.results.length; gi < WORD_COUNT; gi++) grid += '⬜';
     var score = state.results.filter(function (r) { return r > 0; }).length;
     var streak = 1;
     try { streak = window.KotobaStudy.profile.streakDays || 1; } catch (e) {}
@@ -90,7 +90,29 @@
     ];
     return lines.join('\n');
   }
-  function shareText(text, btn) {
+  // 초대 공유 텍스트: 구경만 한 방문자도 공유 가능 (진행 그리드는 있으면 포함, 정답 비노출)
+  function buildInviteText(state, vocab) {
+    var lines = ['3D 시부야를 돌아다니며 일본어 단어를 모으는 게임, 시부야 코토바 🗼'];
+    if (state && state.results && state.results.length) {
+      var d = state.date.split('-');
+      var grid = state.results.map(function (r) { return r === 2 ? '🟩' : r === 1 ? '🟨' : '⬜'; }).join('');
+      for (var gi = state.results.length; gi < WORD_COUNT; gi++) grid += '⬜';
+      var score = state.results.filter(function (r) { return r > 0; }).length;
+      lines.push(Number(d[1]) + '/' + Number(d[2]) + ' 오늘의 단어 ' + grid + ' ' + score + '/' + WORD_COUNT);
+    } else {
+      lines.push('매일 전원 같은 「오늘의 단어 5개」가 열려요. 가입·설치 없이 바로 플레이!');
+    }
+    var codex = codexStats(vocab || []);
+    if (codex.total) lines.push('단어 도감 ' + codex.owned + '/' + codex.total + ' 수집 중');
+    lines.push(GAME_URL);
+    return lines.join('\n');
+  }
+  function trackShare(kind) {
+    // 분석 도구(F1) 도입 시 연결할 훅 자리: 이벤트만 발행하고 도구는 아직 없음
+    try { window.dispatchEvent(new CustomEvent('kotoba:share-click', { detail: { kind: kind } })); } catch (e) {}
+  }
+  function shareText(text, btn, kind) {
+    trackShare(kind || 'result');
     function toast(msg) {
       if (!btn) return;
       var old = btn.textContent;
@@ -150,11 +172,17 @@
     }
     html += '<details class="daily-codex"><summary>단어 도감 ' + codex.owned + '/' + codex.total +
       ' (카테고리별)</summary><p>' + catLine + '</p></details>';
+    // 상시 공유 버튼: 일일 완료 전/후, 구경만 한 방문자도 항상 공유 가능
+    html += '<button type="button" class="daily-share-btn daily-invite-btn" id="daily-invite-share">🔗 게임 공유하기</button>';
     host.innerHTML = html;
 
     var shareBtn = document.getElementById('daily-share');
     if (shareBtn) shareBtn.addEventListener('click', function () {
-      shareText(buildShareText(loadDaily(), vocabCache), shareBtn);
+      shareText(buildShareText(loadDaily(), vocabCache), shareBtn, 'result');
+    });
+    var inviteBtn = document.getElementById('daily-invite-share');
+    if (inviteBtn) inviteBtn.addEventListener('click', function () {
+      shareText(buildInviteText(loadDaily(), vocabCache), inviteBtn, 'invite');
     });
     var attempted = false;
     host.querySelectorAll('.daily-choice').forEach(function (btn) {
@@ -219,7 +247,7 @@
   // 테스트/검증용 공개 API
   window.KotobaDaily = {
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
-    buildShareText: buildShareText, codexStats: codexStats,
+    buildShareText: buildShareText, buildInviteText: buildInviteText, codexStats: codexStats,
     todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL
   };
 })();
