@@ -9,6 +9,7 @@
   let birds = [];
   let cats = [];
   let seats = [];
+  let streetProps = []; // cycle 13: interactable street furniture
   let trafficSignals = [];
   let petalsPoints = null;
   let lampGlowMats = [];
@@ -396,6 +397,7 @@
     const soil = new THREE.Mesh(GEO.planterSoil, MAT.soil);
     soil.position.y = 0.56;
     g.add(box, soil);
+    registerStreetProp('planter', x, z, yaw);
     for (let i = -1; i <= 1; i++) {
       const b = new THREE.Mesh(GEO.bush, (seed + i) % 2 === 0 ? MAT.leaf1 : MAT.leaf2);
       b.scale.set(0.82, 0.68, 0.72);
@@ -421,6 +423,7 @@
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.04), MAT.white);
     slot.position.set(0, 1.15, 0.24);
     g.add(body, cap, slot);
+    registerStreetProp('postbox', x, z, yaw);
     return g;
   }
 
@@ -530,7 +533,26 @@
     const binLid = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.14, 0.50), Toon.toonMat(0x0ea5e9));
     binLid.position.set(0.88, 0.96, 0.05);
     g.add(body, glass, slot, bin, binLid);
+    registerStreetProp('vending', x, z, yaw);
     return g;
+  }
+
+  // Cycle 13: street furniture that answers back. kind drives the
+  // interaction in game.js (vending/postbox/bike/bus/planter).
+  const STREET_PROP_LABELS = {
+    vending: { jpLabel: '自販機', subLabel: '자동판매기에서 음료 사기' },
+    postbox: { jpLabel: '郵便', subLabel: '우체통 편지 확인' },
+    bike: { jpLabel: '自転車', subLabel: '자전거 벨 울리기' },
+    bus: { jpLabel: 'バス停', subLabel: '버스 시간표 · 명소 안내' },
+    planter: { jpLabel: '花', subLabel: '꽃 향기 맡기' }
+  };
+  function registerStreetProp(kind, x, z, yaw) {
+    const meta = STREET_PROP_LABELS[kind] || { jpLabel: '調べる', subLabel: '살펴보기' };
+    streetProps.push({
+      id: 'prop_' + kind + '_' + streetProps.length,
+      kind, x, z, yaw: yaw || 0,
+      jpLabel: meta.jpLabel, subLabel: meta.subLabel
+    });
   }
 
   function registerSeat(x, z, yaw, label) {
@@ -613,6 +635,7 @@
     // Register bus shelter bench as sittable!
     const cosY = Math.cos(yaw || 0), sinY = Math.sin(yaw || 0);
     registerSeat(x - 0.2 * cosY - 0.25 * sinY, z + 0.2 * sinY - 0.25 * cosY, yaw, '정류장 벤치에 앉기');
+    registerStreetProp('bus', x + 2.15 * cosY + 0.25 * sinY, z - 2.15 * sinY + 0.25 * cosY, yaw);
     return g;
   }
 
@@ -634,6 +657,7 @@
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.06), MAT.iron); bar.position.set(bx, 0.92, 0.35);
       g.add(w1, w2, frame, bar);
     }
+    registerStreetProp('bike', x, z, yaw);
     return g;
   }
 
@@ -945,6 +969,7 @@
     birds = [];
     cats = [];
     seats = [];
+    streetProps = [];
     activeBubbles = [];
     trafficSignals = [];
     lampGlowMats = [];
@@ -1104,6 +1129,20 @@
         propGroup.add(makeParkBench(bx, bz, byaw));
         occupied.push([bx, bz]);
       }
+    }
+
+    // Cycle 13: guaranteed interactable furniture near the scramble /
+    // Hachiko start so the first minute already has something to touch.
+    const heroProps = [
+      ['vending', -20.5, -13.0, Math.PI * 0.75],
+      ['vending', 21.5, 13.0, -Math.PI * 0.75],
+      ['postbox', -19.0, 16.5, Math.PI * 0.5]
+    ];
+    for (const [kind, hx, hz, hyaw] of heroProps) {
+      if (!canPlace(hx, hz, 3.0, 0.8)) continue;
+      if (kind === 'vending') propGroup.add(makeCozyVendingMachine(hx, hz, hyaw, 0xff6b6b));
+      else propGroup.add(makePostbox(hx, hz, hyaw));
+      occupied.push([hx, hz]);
     }
 
     for (let ri = 0; ri < roadList.length && furnCount < 96; ri++) {
@@ -1363,6 +1402,19 @@
       }
     }
     return best ? { seat: best, dist: bestDist } : null;
+  }
+
+  function findNearestStreetProp(px, pz, maxD) {
+    let best = null;
+    let bestDist = maxD || 3.2;
+    for (const p of streetProps) {
+      const d = Math.hypot(p.x - px, p.z - pz);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    return best ? { prop: best, dist: bestDist } : null;
   }
 
   function update(dt, time, player, projectToScreen) {
@@ -1637,10 +1689,13 @@
     hideChatBubbles,
     getSeats: () => seats,
     findNearestSeat,
+    getStreetProps: () => streetProps,
+    findNearestStreetProp,
     getLivingStats: () => ({
       birds: birds.length,
       cats: cats.length,
       seats: seats.length,
+      streetProps: streetProps.length,
       pedestrians: pedestrians.length,
       activeBubbles: activeBubbles.map((b) => b.textKey)
     })

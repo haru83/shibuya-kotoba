@@ -437,6 +437,23 @@
 
   let useOsmWorld = false;
   let specialWorldSpots = [];
+  let planterHealAt = 0; // cycle 13 planter scent cooldown (ms epoch)
+  function cityStampSpots() {
+    return ((window.KotobaRpgData && window.KotobaRpgData.STAMP_SPOTS) || [])
+      .filter((sp) => sp.zone === 'city');
+  }
+  function refreshStampMarkers() {
+    for (const spot of cityStampSpots()) {
+      const el = markerEls['stamp_' + spot.id];
+      if (!el) continue;
+      const done = window.KotobaRpg && window.KotobaRpg.isStamped && window.KotobaRpg.isStamped(spot.id);
+      el.innerHTML = `<span class="nb-ico">${ico('pin')}</span><span class="nb-name">${spot.nameJa}${done ? ' ✓' : ''}</span><span class="nb-title">${spot.nameKo} · 명소 도장</span>`;
+      el.classList.toggle('done', !!done);
+    }
+    if (window.ShibuyaOutskirts && window.ShibuyaOutskirts.refreshLandmarkLabels) {
+      window.ShibuyaOutskirts.refreshLandmarkLabels();
+    }
+  }
 
   // --- Cycle 12 onboarding: first-minute script -------------------------
   // Goal line -> glowing word orb (collect + pronunciation + codex) ->
@@ -814,6 +831,29 @@
       fxLayer.appendChild(el);
       markerEls[it.id] = el;
     });
+
+    // Cycle 13: landmark stamp-rally markers (photo spots). Click far =
+    // GPS waypoint, click near = collect the stamp.
+    for (const spot of cityStampSpots()) {
+      const el = document.createElement('div');
+      el.className = 'world-marker interactive-marker shop-door-badge';
+      el.style.display = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (state.mode !== 'world') return;
+        const d = Math.hypot(spot.x - state.player.x, spot.z - state.player.z);
+        if (d <= 9) {
+          triggerInteract({ kind: 'stamp_spot', spot });
+        } else if (window.ShibuyaNpcs) {
+          window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + spot.id, x: spot.x, z: spot.z, name: `${spot.nameJa} 명소 도장`, zone: '시부야 관광' });
+          showToast(`GPS 설정: ${spot.nameJa} (${spot.nameKo}) 명소 도장 (${Math.round(d)}m)`);
+        }
+      });
+      fxLayer.appendChild(el);
+      markerEls['stamp_' + spot.id] = el;
+    }
+    refreshStampMarkers();
 
     // Build 15 detailed 3D Shibuya storefronts flush on real OSM buildings + awnings!
     if (window.ShibuyaMap.buildShopfronts && Study.db.shops) {
@@ -3122,6 +3162,75 @@
       Sound.ui();
       return;
     }
+    if (it.kind === 'street_prop' && it.prop) {
+      const prop = it.prop;
+      const Rpg = window.KotobaRpg;
+      if (prop.kind === 'vending') {
+        Sound.ui();
+        withUI((ui) => ui.openVendingModal());
+      } else if (prop.kind === 'postbox') {
+        const res = Rpg && Rpg.openPostboxLetter ? Rpg.openPostboxLetter() : null;
+        if (res && !res.alreadyToday) { Sound.reward(); spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '手紙', 'break'); }
+        else Sound.ui();
+        showToast(res ? res.msg : '우체통이다. (郵便ポスト)', 4200);
+        updateHudBars();
+      } else if (prop.kind === 'bus') {
+        Sound.ui();
+        if (Rpg && Rpg.touchStreetProp) Rpg.touchStreetProp('bus');
+        const next = Rpg && Rpg.nextUnstampedSpot ? Rpg.nextUnstampedSpot('city') : null;
+        if (next && window.ShibuyaNpcs) {
+          window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + next.id, x: next.x, z: next.z, name: `${next.nameJa} 명소 도장`, zone: '시부야 관광' });
+          const d = Math.round(Math.hypot(next.x - state.player.x, next.z - state.player.z));
+          showToast(`버스 시간표: 다음 명소 도장은 ${next.nameJa} (${next.nameKo}) — GPS 설정 (${d}m) · 도장 ${Rpg.getStampCount()}/15`, 4600);
+        } else {
+          showToast('버스 시간표: 시부야 명소 도장을 전부 모았어요! 외곽 명소는 요요기 숲길에 있어요.', 4200);
+        }
+      } else if (prop.kind === 'bike') {
+        Sound.ui();
+        if (Rpg && Rpg.touchStreetProp) Rpg.touchStreetProp('bike');
+        petJoyTimer = 1.1;
+        spawnFloatingText(new THREE.Vector3(prop.x, 1.6, prop.z), 'リンリン♪', 'break');
+        showToast('자전거 벨을 울렸다! リンリン♪ (自転車 = 자전거)');
+      } else if (prop.kind === 'planter') {
+        Sound.ui();
+        if (Rpg && Rpg.touchStreetProp) Rpg.touchStreetProp('planter');
+        if (Date.now() >= planterHealAt && state.hp < state.maxHp) {
+          planterHealAt = Date.now() + 60000;
+          healPlayer(5, 0);
+          showToast('꽃 향기를 맡으니 기분이 좋아졌다. HP +5 (花 = 꽃)');
+        } else {
+          showToast('꽃이 예쁘게 피어 있다. (花 = 꽃)');
+        }
+        updateHudBars();
+      }
+      return;
+    }
+    if (it.kind === 'stamp_spot' && it.spot) {
+      const spot = it.spot;
+      const Rpg = window.KotobaRpg;
+      const res = Rpg && Rpg.collectStamp ? Rpg.collectStamp(spot) : null;
+      if (res && res.first) {
+        Sound.levelUp();
+        spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0xffd166, 6.0);
+        spawnHitParticles(spot.x, 1.6, spot.z, 0xff5c8a, 22, 3.6);
+        spawnFloatingText(new THREE.Vector3(spot.x, 3.0, spot.z), `写真 ${res.count}/${res.total}`, 'break');
+        if (Sound.speakJP) Sound.speakJP(spot.nameJa, null, 2);
+        // Outskirts landmark side effects (first visit only).
+        if (spot.effect === 'heal') healPlayer(Math.round(state.maxHp * 0.4), state.maxSp);
+        else if (spot.effect === 'sp') healPlayer(0, state.maxSp);
+        else if (spot.effect === 'omamori' && Rpg.addItem) Rpg.addItem('omamori', 1);
+        else if (spot.effect === 'stone' && Rpg.recordGather) Rpg.recordGather('kotodama_stone', 1);
+      } else if (res && res.repeat && !res.alreadyToday) {
+        Sound.reward();
+        spawnFloatingText(new THREE.Vector3(spot.x, 3.0, spot.z), '写真 +¥30', 'break');
+      } else {
+        Sound.ui();
+      }
+      showToast(res ? res.msg : `${spot.nameJa} (${spot.nameKo})`, 4600);
+      refreshStampMarkers();
+      updateHudBars();
+      return;
+    }
     if (it.kind === 'shop_door' && it.shop) {
       enterShop(it.shop);
       return;
@@ -4177,6 +4286,32 @@
         if (seatHit && seatHit.dist < bestD) {
           bestD = seatHit.dist;
           nearest = { kind: 'seat', seat: seatHit.seat, jpLabel: '座る', subLabel: seatHit.seat.label };
+        }
+      }
+      // Cycle 13: street furniture + landmark stamp spots join the
+      // nearest-interact competition (seated state still wins outright).
+      if (!state.player.seated && window.ShibuyaProps && window.ShibuyaProps.findNearestStreetProp) {
+        const propHit = window.ShibuyaProps.findNearestStreetProp(state.player.x, state.player.z, 3.4);
+        if (propHit && propHit.dist < bestD) {
+          bestD = propHit.dist;
+          nearest = { kind: 'street_prop', prop: propHit.prop, jpLabel: propHit.prop.jpLabel, subLabel: propHit.prop.subLabel };
+        }
+      }
+      if (!state.player.seated) {
+        for (const spot of cityStampSpots()) {
+          const d = Math.hypot(spot.x - state.player.x, spot.z - state.player.z);
+          const el = markerEls['stamp_' + spot.id];
+          if (el) {
+            if (d < 46) {
+              const p = projectToScreen(new THREE.Vector3(spot.x, 4.2, spot.z));
+              if (p.visible) { el.style.display = 'flex'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+              else el.style.display = 'none';
+            } else el.style.display = 'none';
+          }
+          if (d < 7.0 && d < bestD) {
+            bestD = d;
+            nearest = { kind: 'stamp_spot', spot, jpLabel: '写真', subLabel: `${spot.nameJa} 도장 찍기` };
+          }
         }
       }
       const wp = window.ShibuyaNpcs.getWaypoint();

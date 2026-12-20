@@ -18,6 +18,10 @@
       maxFloorReached: 0,
       unlockedElevators: [1],
       activeBuff: null,
+      // Cycle 13: landmark stamp rally + street furniture daily state.
+      // stamps: spotId -> { first: ms, lastDay: 'YYYY-MM-DD' }
+      stamps: {},
+      street: { postboxDay: '', vendingBuys: 0 },
       stats: { totalKills: 0, totalGathered: 0, floorsCleared: 0 }
     };
   }
@@ -37,6 +41,16 @@
         activeQuests: parsed.activeQuests && typeof parsed.activeQuests === 'object' ? parsed.activeQuests : {},
         completedQuests: Array.isArray(parsed.completedQuests) ? parsed.completedQuests : [],
         unlockedElevators: Array.isArray(parsed.unlockedElevators) && parsed.unlockedElevators.length ? parsed.unlockedElevators : [1],
+        // Cycle 13 migration: pre-cycle-13 saves have no stamps/street;
+        // corrupt values reset to empty instead of breaking the rally.
+        stamps: (parsed.stamps && typeof parsed.stamps === 'object' && !Array.isArray(parsed.stamps))
+          ? { ...parsed.stamps } : {},
+        street: (parsed.street && typeof parsed.street === 'object' && !Array.isArray(parsed.street))
+          ? {
+              postboxDay: typeof parsed.street.postboxDay === 'string' ? parsed.street.postboxDay : '',
+              vendingBuys: Math.max(0, Number(parsed.street.vendingBuys) || 0)
+            }
+          : { postboxDay: '', vendingBuys: 0 },
         stats: { ...base.stats, ...(parsed.stats || {}) }
       };
     } catch (e) {
@@ -633,9 +647,155 @@
     return '';
   }
 
+  // --- CYCLE 13: LANDMARK STAMP RALLY + STREET FURNITURE ---
+  function stampSpots() {
+    return (D && D.STAMP_SPOTS) || [];
+  }
+  function getStampCount() {
+    if (!state.stamps || typeof state.stamps !== 'object') state.stamps = {};
+    return stampSpots().filter((s) => state.stamps[s.id]).length;
+  }
+  function isStamped(spotId) {
+    return !!(state.stamps && state.stamps[spotId]);
+  }
+  function nextUnstampedSpot(zone) {
+    return stampSpots().find((s) => (!zone || s.zone === zone) && !isStamped(s.id)) || null;
+  }
+  // First visit: XP/yen + spot word into the FSRS deck + milestone check.
+  // Repeat visit: small yen once per day per spot (anti-farm cap).
+  function collectStamp(spot) {
+    if (!spot || !spot.id) return { ok: false, msg: '명소를 찾을 수 없습니다.' };
+    if (!state.stamps || typeof state.stamps !== 'object') state.stamps = {};
+    const today = farmTodayStr();
+    const prev = state.stamps[spot.id];
+    const Study = window.KotobaStudy;
+    if (prev) {
+      if (prev.lastDay === today) {
+        return { ok: true, repeat: true, alreadyToday: true, count: getStampCount(), total: stampSpots().length,
+          msg: `${spot.nameJa} (${spot.nameKo}) — 오늘 사진은 이미 찍었어요. 도장 ${getStampCount()}/${stampSpots().length}` };
+      }
+      prev.lastDay = today;
+      save();
+      if (Study && Study.awardReward) Study.awardReward({ xp: 3, yen: 30 });
+      return { ok: true, repeat: true, count: getStampCount(), total: stampSpots().length,
+        msg: `${spot.nameJa} 재방문 사진! +¥30 · 도장 ${getStampCount()}/${stampSpots().length}` };
+    }
+    state.stamps[spot.id] = { first: Date.now(), lastDay: today };
+    save();
+    const count = getStampCount();
+    const total = stampSpots().length;
+    let milestone = null;
+    const ms = ((D && D.STAMP_MILESTONES) || []).find((m) => m.count === count);
+    if (Study && Study.registerWord && spot.word) {
+      Study.registerWord({
+        word: spot.word, reading: spot.wordReading || '', meaning: spot.wordMeaning || '',
+        exampleJa: spot.exampleJa || '', exampleKo: spot.exampleKo || '',
+        source: '명소 도장 랠리'
+      });
+    }
+    if (Study && Study.awardReward) {
+      Study.awardReward({ xp: 15, stamps: 1, yen: 200 });
+      if (ms) {
+        milestone = ms;
+        Study.awardReward({ xp: ms.xp, stamps: 2, yen: ms.yen });
+      }
+    }
+    return { ok: true, first: true, count, total, milestone,
+      msg: `명소 도장 수집! ${spot.nameJa} (${spot.nameKo}) ${count}/${total} · +¥200${milestone ? ` · ${milestone.label} +¥${milestone.yen.toLocaleString()}` : ''}` };
+  }
+
+  // Vending drink: paid from yen, consumed on the spot (buff applied
+  // here, heal amounts returned for the caller to apply to HP/SP).
+  function buyVendingDrink(itemId) {
+    const menu = (D && D.VENDING) || [];
+    const entry = menu.find((v) => v.itemId === itemId);
+    const it = D && D.ITEMS[itemId];
+    const Study = window.KotobaStudy;
+    if (!entry || !it || !Study) return { ok: false, msg: '구매 불가' };
+    if (Study.profile.yen < entry.price) {
+      return { ok: false, msg: `¥${entry.price.toLocaleString()}이 필요합니다. (보유 ¥${Study.profile.yen.toLocaleString()})` };
+    }
+    Study.profile.yen -= entry.price;
+    Study.saveProfile();
+    if ((it.buffAtkPct || it.buffDropPct) && it.buffDurationSec) {
+      state.activeBuff = {
+        name: it.nameKo,
+        atkPct: it.buffAtkPct || 0,
+        dropPct: it.buffDropPct || 0,
+        expiresAt: Date.now() + it.buffDurationSec * 1000
+      };
+    }
+    if (!state.street || typeof state.street !== 'object') state.street = { postboxDay: '', vendingBuys: 0 };
+    state.street.vendingBuys = (Number(state.street.vendingBuys) || 0) + 1;
+    save();
+    // Word discovery: the machine itself + the drink.
+    if (Study.registerWord) {
+      Study.registerWord({
+        word: '自動販売機', reading: 'じどうはんばいき', meaning: '자동판매기',
+        exampleJa: '自動販売機でお茶を買いました。', exampleKo: '자판기에서 차를 샀습니다.',
+        source: '시부야 거리 자판기'
+      });
+      Study.registerWord({
+        word: it.nameJa, reading: it.reading, meaning: it.nameKo,
+        exampleJa: `${it.nameJa}を飲みました。`, exampleKo: `${it.nameKo}을(를) 마셨습니다.`,
+        source: '시부야 거리 자판기'
+      });
+    }
+    return { ok: true, item: it, price: entry.price, healHp: it.healHp || 0, healSp: it.healSp || 0,
+      msg: `자동판매기에서 ${it.nameJa}(${it.nameKo}) 한 잔! -¥${entry.price.toLocaleString()} · HP +${it.healHp || 0} · SP +${it.healSp || 0}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}% 버프` : ''}` };
+  }
+
+  // Postbox: one letter per day — an uncollected word becomes "seen"
+  // (codex middle stage) plus a small yen enclosure.
+  function openPostboxLetter() {
+    if (!state.street || typeof state.street !== 'object') state.street = { postboxDay: '', vendingBuys: 0 };
+    const today = farmTodayStr();
+    if (state.street.postboxDay === today) {
+      return { ok: true, alreadyToday: true, msg: '오늘 편지는 이미 확인했어요. 내일 또 와보세요! (郵便ポスト)' };
+    }
+    state.street.postboxDay = today;
+    save();
+    const Study = window.KotobaStudy;
+    let word = null;
+    if (Study && Study.pickUncollectedWord) word = Study.pickUncollectedWord();
+    if (word && Study.markSeenWords) Study.markSeenWords(word.word);
+    if (Study && Study.registerWord) {
+      Study.registerWord({
+        word: '郵便ポスト', reading: 'ゆうびんポスト', meaning: '우체통',
+        exampleJa: '郵便ポストに手紙を入れました。', exampleKo: '우체통에 편지를 넣었습니다.',
+        source: '시부야 거리 우체통'
+      });
+    }
+    if (Study && Study.awardReward) Study.awardReward({ xp: 5, yen: 50 });
+    return { ok: true, word,
+      msg: word
+        ? `편지 도착! 새 단어 발견: ${word.word}(${word.reading}) — 도감에서 확인하세요. +¥50`
+        : '편지 도착! 응원의 메시지 +¥50' };
+  }
+
+  // First-touch word registration for bike rack / bus stop / planter.
+  const STREET_WORDS = {
+    bike: { word: '自転車', reading: 'じてんしゃ', meaning: '자전거', exampleJa: '自転車のベルを鳴らしました。', exampleKo: '자전거 벨을 울렸습니다.' },
+    bus: { word: 'バス停', reading: 'バスてい', meaning: '버스 정류장', exampleJa: '一番近いバス停はどこですか？', exampleKo: '가장 가까운 버스 정류장은 어디인가요?' },
+    planter: { word: '花', reading: 'はな', meaning: '꽃', exampleJa: '花の香りがします。', exampleKo: '꽃 향기가 납니다.' }
+  };
+  function touchStreetProp(kind) {
+    const w = STREET_WORDS[kind];
+    const Study = window.KotobaStudy;
+    if (!w || !Study || !Study.registerWord) return false;
+    return Study.registerWord({ ...w, source: '시부야 거리 가구' });
+  }
+
   window.KotobaRpg = {
     state,
     save,
+    getStampCount,
+    isStamped,
+    nextUnstampedSpot,
+    collectStamp,
+    buyVendingDrink,
+    openPostboxLetter,
+    touchStreetProp,
     getItemCount,
     addItem,
     removeItem,

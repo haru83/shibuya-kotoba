@@ -1823,6 +1823,55 @@
   }
 
   // =========================================================================
+  // 6b. CYCLE 13: STREET VENDING MACHINE (自動販売機)
+  // Drinks are consumed on the spot at street prices (~40% of pharmacy).
+  // =========================================================================
+  function openVendingModal() {
+    const Rpg = window.KotobaRpg;
+    const D = window.KotobaRpgData;
+    if (!rpgDialog || !Rpg || !D || !D.VENDING) return;
+    function render() {
+      const p = Study ? Study.profile : { yen: 0 };
+      const rows = D.VENDING.map((v) => {
+        const it = D.ITEMS[v.itemId];
+        if (!it) return '';
+        const afford = (p.yen || 0) >= v.price;
+        return `
+          <div class="rpg-card">
+            <div class="rpg-card-head">
+              <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
+              <span class="mini-tag gold">¥${v.price.toLocaleString()}</span>
+            </div>
+            <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+            <div class="rpg-btn-row">
+              <span class="card-ex">그 자리에서 바로 마시기 · 약국 정가 ¥${it.price.toLocaleString()}</span>
+              <button type="button" class="btn-claim-quest btn-vending-buy" data-iid="${it.id}" ${afford ? '' : 'disabled'}>사서 마시기 (¥${v.price.toLocaleString()})</button>
+            </div>
+          </div>`;
+      }).join('');
+      rpgDialogBody.innerHTML = `
+        <div class="phone-section-label">${ico('snack')} 自動販売機 (자동판매기) · 보유 ¥${(p.yen || 0).toLocaleString()}</div>
+        <div class="rpg-card"><span class="card-ex">시부야 거리 자판기 특가! 음료는 그 자리에서 바로 마셔요. 단어 自動販売機(じどうはんばいき)도 도감에 등록됩니다.</span></div>
+        ${rows}`;
+      rpgDialogBody.querySelectorAll('.btn-vending-buy').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.buyVendingDrink(b.dataset.iid);
+          if (res.ok) {
+            Sound.reward();
+            if (Sound.playItemVoice) Sound.playItemVoice(b.dataset.iid, 'use', res.item ? res.item.reading : null);
+            if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(res.healHp, res.healSp);
+            if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+            toast(res.msg);
+            render();
+          } else { Sound.hit(); toast(res.msg); }
+        });
+      });
+    }
+    render();
+    if (!rpgDialog.open) rpgDialog.showModal();
+  }
+
+  // =========================================================================
   // 7. DUNGEON CHEST / ELEVATOR SEAL / DELIVERY QUIZ MODAL
   // =========================================================================
   function openDungeonQuizModal(opts) {
@@ -1948,6 +1997,7 @@
     openLevelTest,
     openFullMapModal,
     openRpgHubModal,
+    openVendingModal,
     openDungeonQuizModal
   };
 

@@ -13,6 +13,7 @@
   let mobs = [];
   let lootOrbs = [];
   let portals = [];
+  let landmarks = []; // cycle 13: stamp-rally destination landmarks
   let colliders = [];
   let flameMeshes = [];
   let ambientPoints = null;
@@ -697,6 +698,7 @@
     mobs = [];
     lootOrbs = [];
     portals = [];
+    landmarks = [];
     colliders = [];
     flameMeshes = [];
     ambientPoints = null;
@@ -986,6 +988,37 @@
       }
     });
     portals.push(pCamp);
+
+    // 9b. Cycle 13: landmark destinations (stamp rally). The visuals
+    // already existed as decoration; now each is a place to go, with a
+    // label, a small effect (handled in game.js) and a word to collect.
+    const landmarkSpots = ((window.KotobaRpgData && window.KotobaRpgData.STAMP_SPOTS) || [])
+      .filter((sp) => sp.zone === 'outskirts');
+    landmarks = landmarkSpots.map((spot) => {
+      const done = window.KotobaRpg && window.KotobaRpg.isStamped && window.KotobaRpg.isStamped(spot.id);
+      const lm = {
+        spot, x: spot.x, z: spot.z, r: 4.6,
+        jpLabel: '写真', subLabel: `${spot.nameJa} 도장 찍기`,
+        labelEl: makeLabel('world-marker interactive-marker shop-door-badge',
+          `<span class="nb-ico">${ico('pin')}</span><span class="nb-name">${spot.nameJa}${done ? ' ✓' : ''}</span><span class="nb-title">${spot.nameKo} · 명소 도장</span>`)
+      };
+      lm.labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'stamp_spot', spot });
+        }
+      });
+      // Soft ground ring so the destination reads from a distance.
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.5, 1.85, 28),
+        new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(spot.x, 0.09, spot.z);
+      group.add(ring);
+      lm.ring = ring;
+      return lm;
+    });
 
     // 10. 28 Biome-Placed Gathering Nodes (auto-magnetize when player walks near!)
     const nodeSpecs = [
@@ -1369,6 +1402,18 @@
       ctx.fill();
     }
 
+    // Cycle 13 landmark stamps (pink = unvisited, dim = collected)
+    for (const lm of landmarks) {
+      const done = window.KotobaRpg && window.KotobaRpg.isStamped && window.KotobaRpg.isStamped(lm.spot.id);
+      ctx.fillStyle = done ? 'rgba(255,209,102,0.45)' : '#ff5c8a';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(toM(lm.x), toM(lm.z), 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     // Player arrow
     const px = toM(player.x);
     const pz = toM(player.z);
@@ -1455,6 +1500,27 @@
       if (d < p.r && d < bestD) {
         bestD = d;
         nearest = { kind: 'outskirts_portal', portal: p, jpLabel: p.jpLabel, subLabel: p.subLabel };
+      }
+    }
+
+    // 1b. Cycle 13 landmark destinations
+    for (const lm of landmarks) {
+      const d = Math.hypot(player.x - lm.x, player.z - lm.z);
+      const sp = projectToScreen(new THREE.Vector3(lm.x, 2.6, lm.z));
+      if (sp.visible && d < 46) {
+        lm.labelEl.style.display = 'flex';
+        lm.labelEl.style.left = sp.x + 'px';
+        lm.labelEl.style.top = sp.y + 'px';
+      } else {
+        lm.labelEl.style.display = 'none';
+      }
+      if (lm.ring) {
+        const pulse = 1 + Math.sin(time * 3.2) * 0.12;
+        lm.ring.scale.setScalar(pulse);
+      }
+      if (d < lm.r && d < bestD) {
+        bestD = d;
+        nearest = { kind: 'stamp_spot', spot: lm.spot, jpLabel: lm.jpLabel, subLabel: lm.subLabel };
       }
     }
 
@@ -1846,6 +1912,12 @@
     gatherNode,
     setQuestHighlight: (itemIds) => { questHighlightIds = new Set(itemIds || []); },
     spawnLootOrb,
+    refreshLandmarkLabels: () => {
+      for (const lm of landmarks) {
+        const done = window.KotobaRpg && window.KotobaRpg.isStamped && window.KotobaRpg.isStamped(lm.spot.id);
+        lm.labelEl.innerHTML = `<span class="nb-ico">${window.KotobaIcon ? window.KotobaIcon('pin') : ''}</span><span class="nb-name">${lm.spot.nameJa}${done ? ' ✓' : ''}</span><span class="nb-title">${lm.spot.nameKo} · 명소 도장</span>`;
+      }
+    },
     isActive: () => active,
     getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND })
   };

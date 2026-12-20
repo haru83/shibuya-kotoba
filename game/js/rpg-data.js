@@ -721,6 +721,43 @@
     REPEAT_FARM_MULT: 0.4
   };
 
+  // Cycle 13: street vending machines. Drinks are consumed on the spot
+  // (never stocked into the bag), so the street price can sit at ~40% of
+  // the pharmacy list without breaking the cycle-12 heal economy.
+  const VENDING = [
+    { itemId: 'ocha', price: 280 },
+    { itemId: 'ramune', price: 300 },
+    { itemId: 'matcha_elixir', price: 880 },
+    { itemId: 'genki_drink', price: 960 }
+  ];
+
+  // Cycle 13: landmark stamp rally (photo spots). City spots mirror
+  // shibuya_osm.json landmarks; outskirts spots sit on the visual
+  // landmarks that already exist in outskirts-system.js. First visit
+  // registers the spot word into the FSRS deck; milestones at 5/10/15.
+  const STAMP_SPOTS = [
+    { id: 'lm_scramble', zone: 'city', x: 0, z: 0, nameJa: '渋谷スクランブル交差点', reading: 'しぶやスクランブルこうさてん', nameKo: '시부야 스크램블 교차로', word: '交差点', wordReading: 'こうさてん', wordMeaning: '교차로, 사거리', exampleJa: 'スクランブル交差点を渡ります。', exampleKo: '스크램블 교차로를 건넙니다.' },
+    { id: 'lm_hachiko', zone: 'city', x: 18, z: 46, nameJa: 'ハチ公前広場', reading: 'ハチこうまえひろば', nameKo: '하치코 앞 광장', word: '広場', wordReading: 'ひろば', wordMeaning: '광장', exampleJa: 'ハチ公前広場で待ち合わせをします。', exampleKo: '하치코 앞 광장에서 약속을 잡습니다.' },
+    { id: 'lm_109', zone: 'city', x: -78, z: -2, nameJa: 'SHIBUYA 109', reading: 'シブヤいちまるきゅう', nameKo: '시부야 109 패션 타워', word: '買い物', wordReading: 'かいもの', wordMeaning: '쇼핑', exampleJa: '109で買い物をしました。', exampleKo: '109에서 쇼핑을 했습니다.' },
+    { id: 'lm_qfront', zone: 'city', x: -6, z: -42, nameJa: 'QFRONT', reading: 'キューフロント', nameKo: 'QFRONT 대형 전광판', word: '画面', wordReading: 'がめん', wordMeaning: '화면', exampleJa: '大きな画面に映像が映っています。', exampleKo: '큰 화면에 영상이 나오고 있습니다.' },
+    { id: 'lm_centergai', zone: 'city', x: -46, z: -68, nameJa: '渋谷センター街', reading: 'しぶやセンターがい', nameKo: '시부야 센터가이', word: '商店街', wordReading: 'しょうてんがい', wordMeaning: '상점가', exampleJa: 'センター街はにぎやかな商店街です。', exampleKo: '센터가이는 활기찬 상점가입니다.' },
+    { id: 'lm_dogenzaka', zone: 'city', x: -95, z: 48, nameJa: '道玄坂', reading: 'どうげんざか', nameKo: '도겐자카 언덕', word: '坂', wordReading: 'さか', wordMeaning: '언덕, 비탈', exampleJa: '道玄坂を上ります。', exampleKo: '도겐자카 언덕을 오릅니다.' },
+    { id: 'lm_station', zone: 'city', x: 54, z: 54, nameJa: '渋谷駅', reading: 'しぶやえき', nameKo: '시부야역', word: '駅', wordReading: 'えき', wordMeaning: '역', exampleJa: '渋谷駅で電車に乗ります。', exampleKo: '시부야역에서 전철을 탑니다.' },
+    { id: 'lm_hikarie', zone: 'city', x: 118, z: 18, nameJa: '渋谷ヒカリエ', reading: 'しぶやヒカリエ', nameKo: '시부야 히카리에', word: '展望台', wordReading: 'てんぼうだい', wordMeaning: '전망대', exampleJa: '展望台から渋谷が見えます。', exampleKo: '전망대에서 시부야가 보입니다.' },
+    { id: 'lm_seibu', zone: 'city', x: 32, z: -78, nameJa: '西武渋谷', reading: 'せいぶしぶや', nameKo: '세이부 시부야 백화점', word: '百貨店', wordReading: 'ひゃっかてん', wordMeaning: '백화점', exampleJa: '百貨店でプレゼントを探します。', exampleKo: '백화점에서 선물을 찾습니다.' },
+    { id: 'out_sacred_tree', zone: 'outskirts', x: 0, z: 13.5, nameJa: 'ご神木', reading: 'ごしんぼく', nameKo: '신목 광장', word: 'ご神木', wordReading: 'ごしんぼく', wordMeaning: '신성한 나무', exampleJa: 'ご神木の下で休みました。', exampleKo: '신목 아래에서 쉬었습니다.', effect: 'heal' },
+    { id: 'out_chozuya', zone: 'outskirts', x: -10.5, z: 14.5, nameJa: '手水舎', reading: 'ちょうずや', nameKo: '테미즈야 (손 씻는 곳)', word: '手水舎', wordReading: 'ちょうずや', wordMeaning: '테미즈야 (참배 전 손과 입을 씻는 곳)', exampleJa: '手水舎で手と口を清めます。', exampleKo: '테미즈야에서 손과 입을 정갈히 씻습니다.', effect: 'sp' },
+    { id: 'out_ema', zone: 'outskirts', x: 10.5, z: 14.5, nameJa: '絵馬掛け', reading: 'えまかけ', nameKo: '에마 걸이 (소원 명패)', word: '絵馬', wordReading: 'えま', wordMeaning: '에마 (소원을 적는 나무 명패)', exampleJa: '絵馬に願い事を書きました。', exampleKo: '에마에 소원을 적었습니다.', effect: 'omamori' },
+    { id: 'out_pavilion', zone: 'outskirts', x: 35, z: -26.5, nameJa: '東屋', reading: 'あずまや', nameKo: '동쪽 정자 (아즈마야)', word: '東屋', wordReading: 'あずまや', wordMeaning: '정자, 휴게소', exampleJa: '東屋で景色を眺めました。', exampleKo: '정자에서 경치를 바라봤습니다.', effect: 'heal' },
+    { id: 'out_ruins', zone: 'outskirts', x: -34, z: -25.5, nameJa: '古代遺跡', reading: 'こだいいせき', nameKo: '고대 유적', word: '遺跡', wordReading: 'いせき', wordMeaning: '유적', exampleJa: '森の奥に遺跡がありました。', exampleKo: '숲 속에 유적이 있었습니다.', effect: 'stone' },
+    { id: 'out_pond', zone: 'outskirts', x: 22.5, z: 12, nameJa: '鯉の池', reading: 'こいのいけ', nameKo: '잉어 연못', word: '池', wordReading: 'いけ', wordMeaning: '연못', exampleJa: '池に鯉が泳いでいます。', exampleKo: '연못에 잉어가 헤엄치고 있습니다.', effect: 'sp' }
+  ];
+  const STAMP_MILESTONES = [
+    { count: 5, xp: 40, yen: 800, label: '명소 도장 5곳 달성!' },
+    { count: 10, xp: 80, yen: 1600, label: '명소 도장 10곳 달성!' },
+    { count: 15, xp: 150, yen: 3200, label: '명소 도장 15곳 전부 수집! 시부야 관광 마스터!' }
+  ];
+
   window.KotobaRpgData = {
     ITEMS,
     WEAPONS,
@@ -731,6 +768,9 @@
     QUESTS,
     SHOP_SERVICES,
     BALANCE,
+    VENDING,
+    STAMP_SPOTS,
+    STAMP_MILESTONES,
     getBiomeForFloor
   };
 })();
