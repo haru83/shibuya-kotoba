@@ -2559,8 +2559,8 @@
 
   renderer.domElement.addEventListener('touchstart', (e) => {
     for (const t of e.changedTouches) {
-      // Left 42% is movement-thumb territory; camera drag starts right.
-      if (!state.camDrag.active && t.clientX > window.innerWidth * 0.42) {
+      // Bottom-left is movement-thumb territory; camera drag starts right or upper area.
+      if (!state.camDrag.active && (t.clientX > window.innerWidth * 0.42 || t.clientY < window.innerHeight * 0.55)) {
         state.camDrag.active = true;
         state.camDrag.touchId = t.identifier;
         state.camDrag.lastX = t.clientX;

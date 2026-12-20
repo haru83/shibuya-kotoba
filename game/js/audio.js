@@ -374,7 +374,7 @@
       enabled = !enabled;
       try { localStorage.setItem('kotoba_sound_on', enabled ? '1' : '0'); } catch (e) {}
       if (!enabled) { stopVoice(); applyMusicLevel(0.2); }
-      else { ensureCtx(); if (musicOn) { nextBarAt = Math.max(nextBarAt, ctx.currentTime + 0.06); schedulerTick(); } applyMusicLevel(0.4); }
+      else { ensureCtx(); startMusic(); } // startMusic also covers musicOn=false (muted at first gesture)
       return enabled;
     },
     startMusic,

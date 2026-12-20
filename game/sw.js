@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c12';
+var VERSION = 'c13';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 var RUNTIME_CACHE = 'kotoba-runtime-' + VERSION;
 var RUNTIME_MAX_ENTRIES = 220;

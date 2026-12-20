@@ -782,10 +782,10 @@ body:not(.theme-night) .util-btn.exit-btn {
   font-weight: 800;
   color: #fff;
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.45;
   max-width: 84vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
   z-index: 22;
 }
@@ -952,7 +952,7 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .action-cluster {
   position: relative;
-  width: 190px;
+  width: 196px;
   height: 150px;
 }
 
@@ -977,8 +977,8 @@ body:not(.theme-night) .util-btn.exit-btn {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 78px;
-  height: 78px;
+  width: 76px;
+  height: 76px;
   background: radial-gradient(circle at 30% 30%, #ff6b9e, var(--pink) 60%, #a80d4a);
   box-shadow: 4px 4px 0 var(--ink), 0 0 18px rgba(255, 42, 122, 0.45);
 }
@@ -986,8 +986,8 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .dash-btn {
   position: absolute;
-  left: 2px;
-  bottom: 10px;
+  left: 0;
+  bottom: 14px;
   width: 52px;
   height: 52px;
   background: radial-gradient(circle at 30% 30%, #c4b5fd, #8b5cf6 60%, #5b21b6);
@@ -998,10 +998,10 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .jump-btn {
   position: absolute;
-  left: 56px;
-  bottom: 4px;
-  width: 62px;
-  height: 62px;
+  left: 58px;
+  bottom: 2px;
+  width: 60px;
+  height: 60px;
   background: radial-gradient(circle at 30% 30%, #7df9ff, var(--cyan) 60%, #0284c7);
   color: var(--ink);
 }
