@@ -667,6 +667,12 @@
       toast('학습 데이터를 불러오는 중입니다. 잠시 후 다시 시도하세요!');
       return;
     }
+    // Level test draws from grammar/idioms/keigo too (deferred datasets).
+    if (Study.ensureData && !Study.db.allLoaded) {
+      toast('테스트 문제를 불러오는 중…');
+      Study.ensureData('grammar', 'idioms', 'keigo').then(() => openLevelTest());
+      return;
+    }
     const questions = Study.generateLevelTest();
     let idx = 0;
     let score = 0;
@@ -758,7 +764,17 @@
 
     if (activePhoneTab === 'home') renderHomeTab();
     else if (activePhoneTab === 'review') renderReviewTab();
-    else if (activePhoneTab === 'learn') renderLearnTab();
+    else if (activePhoneTab === 'learn') {
+      // Learn tab lists every dataset; deferred ones may still be loading.
+      if (Study.ensureData && !Study.db.allLoaded) {
+        phoneBody.innerHTML = '<div class="phone-card" style="text-align:center;padding:28px 12px">학습 자료를 불러오는 중…</div>';
+        Study.ensureData('grammar', 'idioms', 'anime', 'keigo', 'diaries').then(() => {
+          if (activePhoneTab === 'learn') renderPhoneTab('learn');
+        });
+      } else {
+        renderLearnTab();
+      }
+    }
     else if (activePhoneTab === 'write') renderWriteTab();
     else if (activePhoneTab === 'shiba') renderShibaTab();
     else if (activePhoneTab === 'test') renderTestSettingsTab();
@@ -1733,6 +1749,14 @@
   // =========================================================================
   function openDungeonQuizModal(opts) {
     if (!encounterDialog || !Study) return;
+    // Quiz pool uses deferred datasets; wait for them once instead of
+    // silently falling back to the single built-in question.
+    if (!(opts && opts.customQuestion) && Study.ensureData && !Study.db.allLoaded && !(opts && opts._dataReady)) {
+      Study.ensureData('grammar', 'idioms', 'keigo').then(() => {
+        openDungeonQuizModal({ ...(opts || {}), _dataReady: true });
+      });
+      return;
+    }
     onEncounterCloseCb = opts && opts.onClose ? opts.onClose : null;
     const count = Math.max(1, (opts && opts.count) || 1);
     const customQ = opts && opts.customQuestion ? opts.customQuestion : null;

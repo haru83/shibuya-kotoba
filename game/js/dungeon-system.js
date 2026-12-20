@@ -181,6 +181,7 @@
 
   function clear(group) {
     active = false;
+    if (Toon && Toon.disposeTree) Toon.disposeTree(group);
     while (group.children.length) group.remove(group.children[0]);
     for (const d of disposables) { try { d.dispose(); } catch (e) { /* already gone */ } }
     disposables = [];

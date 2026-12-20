@@ -945,6 +945,7 @@
   }
 
   function buildInterior(interiorGroup, fxLayer, shop, allNpcs, study) {
+    if (Toon && Toon.disposeTree) Toon.disposeTree(interiorGroup);
     while (interiorGroup.children.length > 0) interiorGroup.remove(interiorGroup.children[0]);
     if (indoorLabelLayer && indoorLabelLayer.parentNode) indoorLabelLayer.parentNode.removeChild(indoorLabelLayer);
 
@@ -1173,6 +1174,7 @@
   }
 
   function clearInterior(interiorGroup) {
+    if (Toon && Toon.disposeTree) Toon.disposeTree(interiorGroup);
     while (interiorGroup.children.length > 0) interiorGroup.remove(interiorGroup.children[0]);
     if (indoorLabelLayer && indoorLabelLayer.parentNode) {
       indoorLabelLayer.parentNode.removeChild(indoorLabelLayer);

@@ -687,6 +687,7 @@
 
   function clear(group) {
     active = false;
+    if (Toon && Toon.disposeTree) Toon.disposeTree(group);
     while (group.children.length) group.remove(group.children[0]);
     if (labelLayer && labelLayer.parentNode) labelLayer.parentNode.removeChild(labelLayer);
     labelLayer = null;

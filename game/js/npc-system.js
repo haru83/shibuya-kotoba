@@ -596,9 +596,33 @@
       ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(wx, wy); ctx.stroke();
       ctx.restore();
-      ctx.strokeStyle = '#e76f51';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(wx, wy, 5.5, 0, Math.PI * 2); ctx.stroke();
+      const onMap = wx >= 8 && wx <= w - 8 && wy >= 8 && wy <= h - 8;
+      if (onMap) {
+        ctx.strokeStyle = '#e76f51';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(wx, wy, 5.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#e76f51';
+        ctx.beginPath(); ctx.arc(wx, wy, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Off-map destination: clamp a diamond "!" pin to the radar edge
+        // so direction stays readable instead of the ring being clipped.
+        const px = Math.max(10, Math.min(w - 10, wx));
+        const py = Math.max(10, Math.min(h - 10, wy));
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#e76f51';
+        ctx.strokeStyle = '#fffdf7';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-6, -6, 12, 12);
+        ctx.strokeRect(-6, -6, 12, 12);
+        ctx.restore();
+        ctx.fillStyle = '#fffdf7';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('!', px, py + 0.5);
+      }
     }
 
     // Draw 15 Enterable Shop Pins (warm cozy house squares) + 7 Outdoor NPC dots!

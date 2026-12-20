@@ -26,6 +26,7 @@
   const barOugi = document.getElementById('bar-ougi');
   const hudYen = document.getElementById('hud-yen');
   const hudQuestText = document.getElementById('hud-quest-text');
+  const hudQuestSub = document.getElementById('hud-quest-sub');
   const comboBox = document.getElementById('combo-box');
   const comboNum = document.getElementById('combo-num');
   const comboLbl = document.getElementById('combo-lbl');
@@ -571,6 +572,36 @@
     }
   }
 
+  // Two-line quest pill (cycle 7): title on line 1, objective progress +
+  // destination distance on line 2, refreshed on a 0.5s throttle in tick.
+  let questPillAt = 0;
+  function updateQuestPill(tracked) {
+    if (!hudQuestSub) return;
+    if (state.mode !== 'world' || !tracked) {
+      hudQuestSub.classList.add('hidden');
+      return;
+    }
+    const readyTag = tracked.ready ? ' [완료 가능!]' : '';
+    hudQuestText.textContent = `${tracked.title}${readyTag}`;
+    const parts = [];
+    if (tracked.ready) {
+      parts.push('의뢰인에게 보고');
+    } else if (Array.isArray(tracked.progress) && tracked.progress.length) {
+      parts.push(tracked.progress.map((p) => `${p.cur}/${p.req}`).join(' · '));
+    }
+    const dest = resolveQuestWaypoint(tracked);
+    if (dest) {
+      const dist = Math.round(Math.hypot(dest.x - state.player.x, dest.z - state.player.z));
+      parts.push(`${dest.name} ${dist}m`);
+    }
+    if (parts.length) {
+      hudQuestSub.textContent = parts.join(' · ');
+      hudQuestSub.classList.remove('hidden');
+    } else {
+      hudQuestSub.classList.add('hidden');
+    }
+  }
+
   function updateNpcProgressHud() {
     if (!Study) return;
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.refreshCompletionStates(Study);
@@ -578,9 +609,9 @@
       const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
       syncQuestWaypoint(tracked);
       if (tracked) {
-        const readyTag = tracked.ready ? ' [완료 가능!]' : '';
-        hudQuestText.textContent = `${tracked.title}${readyTag}`;
+        updateQuestPill(tracked);
       } else if (window.ShibuyaNpcs) {
+        if (hudQuestSub) hudQuestSub.classList.add('hidden');
         const stats = window.ShibuyaNpcs.refreshCompletionStates(Study);
         if (stats.total > 0) hudQuestText.textContent = `시부야 대화 ${stats.done} / ${stats.total} · 퀘스트 열기`;
       }
@@ -1408,7 +1439,19 @@
   }
 
   // --- OTS CINEMATIC DIALOGUE (Dynamic Signs + Keigo Venues + Anime Encounters) ---
-  function openDialogue(item) {
+  function openDialogue(item, dataReady) {
+    // Keigo/anime/grammar/idioms are deferred datasets (cycle 7): make
+    // sure the one this dialogue needs is in before looking anything up.
+    if (!dataReady && Study && Study.ensureData && item) {
+      const need = item.venue ? 'keigo'
+        : item.kind === 'anime_npc' ? 'anime'
+        : item.dynamicSign ? ['grammar', 'idioms'] : null;
+      if (need && !(Array.isArray(need) ? need : [need]).every((n) => Study.isDataLoaded(n))) {
+        showToast('회화 자료를 불러오는 중…');
+        Study.ensureData(need).then(() => openDialogue(item, true));
+        return;
+      }
+    }
     if (item && item.venue && Study && Study.db.loaded && window.KotobaUI && window.KotobaUI.openKeigoModal) {
       const lesson = Study.getVenueKeigoLesson(item.venue);
       if (lesson) {
@@ -1771,6 +1814,9 @@
   }
 
   function enterBossMode() {
+    // Parry challenges draw from deferred anime/keigo data; fetch in the
+    // background now so the first parry is not the built-in fallback.
+    if (Study && Study.ensureData) Study.ensureData('anime', 'keigo');
     state.mode = 'boss';
     worldGroup.visible = false;
     purgeGroup.visible = false;
@@ -2506,20 +2552,31 @@
       updateHudBars();
     };
 
-    if (npc.type === 'keigo') {
-      const lesson = Study.db.keigo.find((l) => l.id === npc.refId);
-      if (lesson) {
-        window.KotobaUI.openKeigoModal(lesson, onDone);
-        return;
+    const openLesson = () => {
+      if (npc.type === 'keigo') {
+        const lesson = Study.db.keigo.find((l) => l.id === npc.refId);
+        if (lesson) {
+          window.KotobaUI.openKeigoModal(lesson, onDone);
+          return;
+        }
+      } else if (npc.type === 'anime') {
+        const quote = Study.db.animeQuotes.find((q) => q.id === npc.refId);
+        if (quote) {
+          window.KotobaUI.openAnimeModal(quote, onDone);
+          return;
+        }
       }
-    } else if (npc.type === 'anime') {
-      const quote = Study.db.animeQuotes.find((q) => q.id === npc.refId);
-      if (quote) {
-        window.KotobaUI.openAnimeModal(quote, onDone);
-        return;
-      }
+      onDone();
+    };
+    // Lesson datasets are deferred (cycle 7); wait for the needed one
+    // instead of silently ending the conversation.
+    const need = npc.type === 'keigo' ? 'keigo' : npc.type === 'anime' ? 'anime' : null;
+    if (need && Study.ensureData && !Study.isDataLoaded(need)) {
+      showToast('회화 자료를 불러오는 중…');
+      Study.ensureData(need).then(openLesson);
+    } else {
+      openLesson();
     }
-    onDone();
   }
 
   function sitOnSeat(seat) {
@@ -3133,6 +3190,12 @@
       else updateBossMode(dt, rawDt);
       updateThirdPersonCamera(rawDt);
       drawMinimap();
+      // Keep quest pill progress/distance fresh while walking (0.5s).
+      if (state.mode === 'world' && state.time - questPillAt > 0.5) {
+        questPillAt = state.time;
+        const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
+        if (tracked) updateQuestPill(tracked);
+      }
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       updatePlayerMovement(dt);
       const outRes = window.ShibuyaOutskirts.update(dt, state.time, state.player, petPos, projectToScreen, {

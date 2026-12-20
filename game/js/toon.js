@@ -1018,8 +1018,37 @@
     return g;
   }
 
+  // --- GPU resource cleanup (cycle 7) ---
+  // Dispose geometries/materials/textures under a subtree, skipping the
+  // shared gradient texture and outline-material cache. Three.js dispose
+  // only releases GPU allocations, so shared GLTF clone resources simply
+  // re-upload if rendered again.
+  function disposeTree(root) {
+    if (!root || !root.traverse) return;
+    const seen = new Set();
+    const sharedMats = new Set(Object.values(outlineMatCache));
+    const kill = (res) => {
+      if (!res || seen.has(res) || typeof res.dispose !== 'function') return;
+      seen.add(res);
+      try { res.dispose(); } catch (e) { /* already gone */ }
+    };
+    root.traverse((obj) => {
+      if (obj.geometry) kill(obj.geometry);
+      const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+      mats.forEach((mat) => {
+        if (sharedMats.has(mat)) return;
+        Object.values(mat).forEach((v) => {
+          if (v && v.isTexture && v !== cachedGradient) kill(v);
+        });
+        kill(mat);
+      });
+      if (obj.isInstancedMesh && obj.dispose) kill(obj);
+    });
+  }
+
   window.KotobaToon = {
     getToonGradient,
+    disposeTree,
     toonMat,
     addOutline,
     makeOutlinedMesh,

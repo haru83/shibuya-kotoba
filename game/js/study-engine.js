@@ -751,6 +751,7 @@
   // --- DATABASE STORE (Loaded from game/data/*.json) ---
   const db = {
     loaded: false,
+    allLoaded: false,
     vocabCategories: [],
     vocab: [],
     grammarCategories: [],
@@ -773,35 +774,78 @@
     return res.json();
   }
 
+  // --- LAZY DATA (cycle 7) ---
+  // Boot JSON was 2.7MB raw / 664KB gzip, all blocking first paint via
+  // Promise.all. Core (vocab/osm/npcs/shops/wardrobe, ~481KB raw) is all
+  // the title screen, daily words and world build need. The rest
+  // (keigo/diaries/grammar/idioms/anime, ~2.2MB raw) loads on idle after
+  // core, or on demand via ensureData() at its entry points.
+  const DATA_SOURCES = {
+    vocab: { url: 'data/vocab.json', apply: (d) => { db.vocabCategories = d.categories || []; db.vocab = d.words || []; } },
+    grammar: { url: 'data/grammar.json', apply: (d) => { db.grammarCategories = d.categories || []; db.grammar = d.items || []; } },
+    idioms: { url: 'data/idioms.json', apply: (d) => { db.idiomCategories = d.categories || []; db.idioms = d.items || []; } },
+    anime: { url: 'data/anime_quotes.json', apply: (d) => { db.animeCategories = d.categories || []; db.animeQuotes = d.items || []; } },
+    keigo: { url: 'data/keigo.json', apply: (d) => { db.keigo = d || []; } },
+    diaries: { url: 'data/diaries.json', apply: (d) => { db.diaries = d || []; } },
+    wardrobe: { url: 'data/wardrobe.json', apply: (d) => { db.wardrobe = d || []; } },
+    osm: { url: 'data/shibuya_osm.json', fallback: null, apply: (d) => { db.osm = d; } },
+    npcs: { url: 'data/shibuya_npcs.json', fallback: [], apply: (d) => { db.npcs = d || []; } },
+    shops: { url: 'data/shibuya_shops.json', fallback: [], apply: (d) => { db.shops = d || []; } }
+  };
+  const CORE_DATA = ['vocab', 'wardrobe', 'osm', 'npcs', 'shops'];
+  // Gameplay-relevant first, biggest last.
+  const DEFERRED_DATA = ['anime', 'idioms', 'grammar', 'keigo', 'diaries'];
+  const dataPromises = {};
+  const dataLoaded = {};
+
+  function loadData(name) {
+    if (dataLoaded[name]) return Promise.resolve(db);
+    if (dataPromises[name]) return dataPromises[name];
+    const src = DATA_SOURCES[name];
+    if (!src) return Promise.resolve(db);
+    dataPromises[name] = fetchJson(src.url)
+      .catch((err) => {
+        if ('fallback' in src) return src.fallback;
+        console.warn(`KotobaStudy ${name} load warning:`, err);
+        return null;
+      })
+      .then((data) => {
+        if (data !== null && data !== undefined) src.apply(data);
+        dataLoaded[name] = true;
+        db.allLoaded = DEFERRED_DATA.every((n) => dataLoaded[n]);
+        window.dispatchEvent(new CustomEvent('kotoba:study-data-loaded', { detail: { name, db } }));
+        return db;
+      });
+    return dataPromises[name];
+  }
+
+  // Await specific datasets before using them (learn tab, NPC lesson, ...).
+  function ensureData() {
+    const names = Array.prototype.slice.call(arguments).flat();
+    return Promise.all(names.map(loadData)).then(() => db);
+  }
+
+  function isDataLoaded(name) {
+    return !!dataLoaded[name];
+  }
+
+  function scheduleDeferredPrefetch() {
+    let i = 0;
+    const step = () => {
+      if (i >= DEFERRED_DATA.length) return;
+      loadData(DEFERRED_DATA[i++]).then(() => {
+        if (window.requestIdleCallback) window.requestIdleCallback(step, { timeout: 4000 });
+        else setTimeout(step, 600);
+      });
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(step, { timeout: 4000 });
+    else setTimeout(step, 1500);
+  }
+
   let initPromise = null;
   function init() {
     if (initPromise) return initPromise;
-    initPromise = Promise.all([
-      fetchJson('data/vocab.json'),
-      fetchJson('data/grammar.json'),
-      fetchJson('data/idioms.json'),
-      fetchJson('data/anime_quotes.json'),
-      fetchJson('data/keigo.json'),
-      fetchJson('data/diaries.json'),
-      fetchJson('data/wardrobe.json'),
-      fetchJson('data/shibuya_osm.json').catch(() => null),
-      fetchJson('data/shibuya_npcs.json').catch(() => []),
-      fetchJson('data/shibuya_shops.json').catch(() => [])
-    ]).then(([vocab, grammar, idioms, anime, keigo, diaries, wardrobe, osm, npcs, shops]) => {
-      db.vocabCategories = vocab.categories || [];
-      db.vocab = vocab.words || [];
-      db.grammarCategories = grammar.categories || [];
-      db.grammar = grammar.items || [];
-      db.idiomCategories = idioms.categories || [];
-      db.idioms = idioms.items || [];
-      db.animeCategories = anime.categories || [];
-      db.animeQuotes = anime.items || [];
-      db.keigo = keigo || [];
-      db.diaries = diaries || [];
-      db.wardrobe = wardrobe || [];
-      db.osm = osm;
-      db.npcs = npcs || [];
-      db.shops = shops || [];
+    initPromise = Promise.all(CORE_DATA.map(loadData)).then(() => {
       db.loaded = true;
 
       // Seed starter 4 Shibuya words into FSRS deck on very first run so Review tab is immediately playable
@@ -818,6 +862,7 @@
       }
 
       window.dispatchEvent(new CustomEvent('kotoba:study-ready', { detail: db }));
+      scheduleDeferredPrefetch();
       return db;
     }).catch((err) => {
       console.warn('KotobaStudy JSON load warning:', err);
@@ -1242,6 +1287,8 @@
 
   window.KotobaStudy = {
     init,
+    ensureData,
+    isDataLoaded,
     db,
     profile,
     saveProfile,
