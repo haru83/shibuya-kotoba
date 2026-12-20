@@ -207,6 +207,11 @@
     golden: () => {
       [880, 1175, 1568, 2093].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.16, 'triangle', 0.12), i * 70));
     },
+    // Kotodama wisp (cycle 9): airy descending-then-rising sine shimmer,
+    // distinct from the golden mob's bright ascending arpeggio.
+    wisp: () => {
+      [1568, 1318, 1760, 2349].forEach((f, i) => setTimeout(() => tone(f, f * 1.06, 0.22, 'sine', 0.11), i * 90));
+    },
     dash: () => tone(240, 820, 0.12, 'triangle', 0.11),
     kanjiBreak: () => {
       tone(587, 880, 0.14, 'triangle', 0.16);

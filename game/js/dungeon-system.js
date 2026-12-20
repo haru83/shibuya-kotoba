@@ -98,21 +98,125 @@
     m.vis.tele.position.set(0, 0.06, 0);
     m.vis.teleDisc.position.set(0, 0.045, 0);
     m.vis.teleLaneMat.opacity = 0;
+    m.vis.teleLane.scale.set(1, 1, 1);
+    if (m.vis.teleFanMat) {
+      m.vis.teleFanMat.opacity = 0;
+      m.vis.teleFanFillMat.opacity = 0;
+      m.vis.teleFanFill.scale.setScalar(0.001);
+    }
   }
-  function lockLane(m, dirX, dirZ, progress) {
-    // Lane extends from the boss along the locked charge direction.
+  function lockLane(m, dirX, dirZ, progress, len, width) {
+    // Lane extends from the mob along the locked charge/dash direction.
+    // len/width default to the boss-charge lane (10 x 2.4).
+    const laneLen = len || 10;
     const rot = m.vis.group.rotation.y;
     const laneAngle = Math.atan2(dirX, dirZ) - rot;
     m.vis.teleLane.rotation.z = laneAngle;
-    m.vis.teleLane.position.set(Math.sin(laneAngle) * 5, 0.05, Math.cos(laneAngle) * 5);
+    m.vis.teleLane.scale.set((width || 2.4) / 2.4, laneLen / 10, 1);
+    m.vis.teleLane.position.set(Math.sin(laneAngle) * (laneLen / 2), 0.05, Math.cos(laneAngle) * (laneLen / 2));
     m.vis.teleLaneMat.opacity = 0.10 + 0.30 * Math.min(1, progress);
+  }
+  // Cycle 9 fan telegraph: sector mesh whose arc is rebuilt each frame in
+  // mob-local space so the *world* direction stays at the wind-up-start
+  // snapshot even though the mob group keeps facing the player. The fill
+  // copy scales 0->full radius over the wind-up (same read as the disc).
+  // halfAngle may approach PI (boss ring: danger arc = full circle minus
+  // the safe gap), so the arc is a custom BufferGeometry, not CircleGeometry.
+  const FAN_SEGMENTS = 36;
+  function makeFanGeometry() {
+    const verts = FAN_SEGMENTS + 2; // center + arc points
+    const positions = new Float32Array(verts * 3);
+    const index = [];
+    for (let i = 0; i < FAN_SEGMENTS; i++) index.push(0, i + 1, i + 2);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setIndex(index);
+    return geo;
+  }
+  function setFanArc(geo, centerAngle, halfAngle, radius) {
+    const pos = geo.attributes.position;
+    pos.setXYZ(0, 0, 0, 0);
+    for (let i = 0; i <= FAN_SEGMENTS; i++) {
+      const a = centerAngle - halfAngle + (i / FAN_SEGMENTS) * halfAngle * 2;
+      pos.setXYZ(i + 1, Math.cos(a) * radius, 0, Math.sin(a) * radius);
+    }
+    pos.needsUpdate = true;
+    geo.computeBoundingSphere();
+  }
+  function lockFan(m, dirX, dirZ, radius, halfAngle, progress, color) {
+    const rot = m.vis.group.rotation.y;
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    // World dir -> mob-local dir: inverse of rotation.y (see lockTelegraph).
+    const lx = dirX * cos - dirZ * sin;
+    const lz = dirX * sin + dirZ * cos;
+    setFanArc(m.vis.teleFanGeo, Math.atan2(lz, lx), halfAngle, radius);
+    const p = Math.max(0, Math.min(1, progress));
+    m.vis.teleFanMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleFanMat.opacity = 0.16 + 0.14 * p;
+    m.vis.teleFanFillMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleFanFillMat.opacity = 0.36;
+    m.vis.teleFanFill.scale.setScalar(Math.max(0.001, p));
   }
   function startDeath(m, color) {
     m.alive = false;
     m.dyingTimer = 0.35;
+    m.windup = null;
+    m.fanWindup = null;
+    hideTelegraph(m);
     m.labelEl.style.display = 'none';
     fxBurst(m.x, 1.0, m.z, color || 0xffd53d, m.def.isBoss ? 42 : 20, 5.2);
     if (window.KotobaFx) window.KotobaFx.ring(m.x, 0.4, m.z, color || 0xffd53d, m.def.isBoss ? 7 : 3.6);
+  }
+
+  // --- Cycle 9 rare events: golden mob (10%) / kotodama wisp (6%) ---
+  // Both reuse the golden flee/despawn machinery (m.golden); the wisp adds
+  // m.wisp + a teal tint and guarantees one uncollected word on kill.
+  function rareColor(m) { return m && m.wisp ? 0x2dd4bf : 0xffd53d; }
+  // Coarse 8-way direction from the player spawn (0, 9.2); north is -z.
+  // Deliberately no exact position ping — the dungeon has no minimap.
+  function rareDirectionLabel(x, z) {
+    const dx = x - 0, dz = z - 9.2;
+    if (Math.hypot(dx, dz) < 3.5) return '바로 근처';
+    const dirs = ['북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽'];
+    const idx = Math.round(Math.atan2(dx, -dz) / (Math.PI / 4));
+    return dirs[((idx % 8) + 8) % 8];
+  }
+  function announceRare(mob, kind, baseNameJa) {
+    if (!mob) return;
+    const dir = rareDirectionLabel(mob.x, mob.z);
+    const msg = kind === 'wisp'
+      ? `★言霊ウィスプ 출현! ${dir}에서 청록빛이 흔들려요 — 잡으면 새 단어 확정 등록! (18초)`
+      : `★ 황금 ${baseNameJa} 출현! ${dir}에서 반짝임이 보여요 — 도망가기 전에 잡으세요! (18초)`;
+    // enterFloor's caller shows the floor toast right after we return, so
+    // delay past it; the flee timer still has ~17s left at that point.
+    setTimeout(() => {
+      if (!active || goldenRef !== mob || !mob.alive) return;
+      if (window.KotobaGame && window.KotobaGame.showToast) window.KotobaGame.showToast(msg, 3600);
+      const S = window.KotobaSound;
+      if (S) { if (kind === 'wisp' && S.wisp) S.wisp(); else if (S.golden) S.golden(); }
+    }, 1200);
+  }
+  // Wisp kill reward: register one uncollected word into the FSRS deck.
+  // registerWord fires kotoba:new-word, which game.js turns into the
+  // new-word collect card. Re-picks if the spawn-time candidate was
+  // collected through another path in the meantime.
+  function grantWispWord(mob) {
+    const Study = window.KotobaStudy;
+    if (!mob || !mob.wisp || mob.wispGranted || !Study || !Study.registerWord) return false;
+    let entry = mob.wispWord || null;
+    if (entry && Study.profile && Study.profile.fsrsDeck[entry.word]) entry = null;
+    if (!entry && Study.pickUncollectedWord) entry = Study.pickUncollectedWord();
+    if (!entry) return false;
+    const added = Study.registerWord({
+      word: entry.word, reading: entry.reading, meaning: entry.meaning,
+      exampleJa: entry.exampleJa, exampleKo: entry.exampleKo,
+      source: '言霊ウィスプ (언령 위습)'
+    });
+    if (added) {
+      mob.wispGranted = true;
+      if (window.KotobaSound && window.KotobaSound.wisp) window.KotobaSound.wisp();
+    }
+    return added;
   }
 
   function makeFloorTexture(biome) {
@@ -206,6 +310,22 @@
     teleLane.rotation.x = -Math.PI / 2;
     teleLane.position.y = 0.05;
     group.add(teleLane);
+    // Cycle 9: fan sector (boss fan/ring, blink_shot) sharing one arc
+    // geometry between the full-radius outline and the progress fill.
+    const teleFanGeo = makeFanGeometry();
+    const teleFanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleFan = new THREE.Mesh(teleFanGeo, teleFanMat);
+    teleFan.position.y = 0.05;
+    teleFan.renderOrder = 2;
+    teleFan.frustumCulled = false;
+    group.add(teleFan);
+    const teleFanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleFanFill = new THREE.Mesh(teleFanGeo, teleFanFillMat);
+    teleFanFill.position.y = 0.062;
+    teleFanFill.renderOrder = 3;
+    teleFanFill.frustumCulled = false;
+    teleFanFill.scale.setScalar(0.001);
+    group.add(teleFanFill);
 
     const modelHolder = new THREE.Group();
     modelHolder.scale.setScalar(def.scale || 1.0);
@@ -224,7 +344,7 @@
       });
     }
 
-    return { group, modelHolder, tele, teleMat, teleDisc, teleDiscMat, teleLane, teleLaneMat, teleRadius, flashMats };
+    return { group, modelHolder, tele, teleMat, teleDisc, teleDiscMat, teleLane, teleLaneMat, teleFan, teleFanMat, teleFanFill, teleFanFillMat, teleFanGeo, teleRadius, flashMats };
   }
 
   function clear(group) {
@@ -357,6 +477,9 @@
       kbVx: 0, kbVz: 0,
       dyingTimer: 0,
       golden: !!o.golden,
+      wisp: !!o.wisp,
+      wispWord: o.wispWord || null,
+      wispGranted: false,
       fleeTimer: o.golden ? 18 : 0,
       vis,
       labelEl
@@ -868,20 +991,40 @@
         placed.push({ x: spot.x, z: spot.z, r: 1.0 });
         spawnDungeonMob(mobId, spot.x, spot.z);
       }
-      // Rare golden mob (F-3, cycle 8 species variety): any mob from this
-      // floor's pool can turn golden — flees, despawns in 18s, big payout.
-      if (Math.random() < 0.16) { // per-visit roll, layout stays seeded
+      // Rare events (cycle 8 golden, cycle 9 split): one per-visit roll —
+      // golden mob 10% (big payout) + kotodama wisp 6% (guaranteed new
+      // word). Both flee and despawn in 18s. If no uncollected word is
+      // left, the wisp slot falls back to a golden mob.
+      const rareRoll = Math.random(); // per-visit roll, layout stays seeded
+      if (rareRoll < 0.16) {
         const spot = sampleSpot(rng, placed, 1.7, true);
         if (spot) {
-          const goldenId = pool[Math.floor(Math.random() * pool.length)] || 'slime';
-          const base = RpgData.MONSTERS[goldenId] || RpgData.MONSTERS.slime;
-          const goldenDef = Object.assign({}, base, {
-            nameJa: '金' + base.nameJa, nameKo: '황금 ' + base.nameKo,
-            hp: Math.round(base.hp * 0.75), xp: base.xp * 3, yen: base.yen * 6,
-            dropId: 'kotodama_stone', dropChance: 1.0, tint: 0xffd53d, isGolden: true
-          });
-          goldenRef = spawnDungeonMob(goldenId, spot.x, spot.z, { golden: true, defOverride: goldenDef });
-          if (goldenRef) goldenRef.labelEl.innerHTML = `<span class="nb-name">★金${base.nameJa}</span><span class="nb-title">도망가기 전에 잡아라!</span>`;
+          const rareId = pool[Math.floor(Math.random() * pool.length)] || 'slime';
+          const base = RpgData.MONSTERS[rareId] || RpgData.MONSTERS.slime;
+          const Study = window.KotobaStudy;
+          const wispWord = rareRoll >= 0.10 && Study && Study.pickUncollectedWord
+            ? Study.pickUncollectedWord() : null;
+          if (wispWord) {
+            const wispDef = Object.assign({}, base, {
+              nameJa: '言霊ウィスプ', nameKo: '언령 위습',
+              hp: Math.round(base.hp * 0.6), xp: base.xp * 2, yen: base.yen * 2,
+              dropId: 'kotodama_stone', dropChance: 0.5, tint: 0x2dd4bf, isWisp: true
+            });
+            goldenRef = spawnDungeonMob(rareId, spot.x, spot.z, {
+              golden: true, wisp: true, wispWord, defOverride: wispDef
+            });
+            if (goldenRef) goldenRef.labelEl.innerHTML = `<span class="nb-name">★言霊ウィスプ</span><span class="nb-title">잡으면 새 단어 확정!</span>`;
+            announceRare(goldenRef, 'wisp', base.nameJa);
+          } else {
+            const goldenDef = Object.assign({}, base, {
+              nameJa: '金' + base.nameJa, nameKo: '황금 ' + base.nameKo,
+              hp: Math.round(base.hp * 0.75), xp: base.xp * 3, yen: base.yen * 6,
+              dropId: 'kotodama_stone', dropChance: 1.0, tint: 0xffd53d, isGolden: true
+            });
+            goldenRef = spawnDungeonMob(rareId, spot.x, spot.z, { golden: true, defOverride: goldenDef });
+            if (goldenRef) goldenRef.labelEl.innerHTML = `<span class="nb-name">★金${base.nameJa}</span><span class="nb-title">도망가기 전에 잡아라!</span>`;
+            announceRare(goldenRef, 'golden', base.nameJa);
+          }
         }
       }
       // Cycle 8 rare floor event: kotodama storm — yen drops double.
@@ -895,6 +1038,10 @@
       floorType,
       floorTypeLabel: FLOOR_TYPE_LABEL[floorType],
       floorEvent,
+      // Cycle 9: coarse rare-event hint (kind + direction only, no coords).
+      rareHint: goldenRef && goldenRef.alive
+        ? { kind: goldenRef.wisp ? 'wisp' : 'golden', direction: rareDirectionLabel(goldenRef.x, goldenRef.z) }
+        : null,
       templateId,
       objective: getObjectiveText(),
       spawnPos: { x: 0, z: 9.2 }
@@ -1126,12 +1273,13 @@
       }
 
       if (m.hp <= 0) {
-        startDeath(m, m.golden ? 0xffd53d : 0xff8fab);
+        startDeath(m, m.golden ? rareColor(m) : 0xff8fab);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
         const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
         if (Rpg) Rpg.recordKill(m.mobId);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop);
+        grantWispWord(m); // cycle 9: no-op unless this was the wisp
 
         if (m.def.isBoss) {
           spawnChestAt(0, -6.5, true);
@@ -1164,11 +1312,12 @@
       m.stunTimer = 1.6;
       if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, dmg, 'break', `奥義 ${dmg}!`);
       if (m.hp <= 0) {
-        startDeath(m, 0xffd53d);
+        startDeath(m, m.golden ? rareColor(m) : 0xffd53d);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
         if (Rpg) Rpg.recordKill(m.mobId);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop);
+        grantWispWord(m);
         if (m.def.isBoss) {
           spawnChestAt(0, -6.5, true);
           spawnLadderAt(0, -2.5);
@@ -1190,6 +1339,7 @@
       bossRef.stagger = 0;
       bossRef.windup = null;
       bossRef.chargeTimer = 0;
+      hideTelegraph(bossRef);
       const dmg = Math.round(bossRef.maxHp * (perfect ? 0.16 : 0.10));
       bossRef.hp = Math.max(1, bossRef.hp - dmg);
       if (callbacks && callbacks.onHit) callbacks.onHit(bossRef.x, bossRef.z, dmg, 'break', `PARRY ${dmg}!`);
@@ -1433,14 +1583,14 @@
         if (!m.alive) {
           // exploded this frame; skip movement/attacks
         } else if (m.golden) {
-          // Golden mob flees the player and escapes after its timer.
+          // Rare mob (golden/wisp) flees the player, escapes after timer.
           m.fleeTimer -= dt;
-          m.vis.teleMat.color.setHex(0xffd53d);
+          m.vis.teleMat.color.setHex(rareColor(m));
           m.vis.teleMat.opacity = 0.35 + Math.sin(time * 10) * 0.2;
           if (d < 7.5) moveToward(m.x - ux * 6, m.z - uz * 6, 3.7);
           else moveToward(m.homeX, m.homeZ, 1.6);
           if (m.fleeTimer <= 0) {
-            startDeath(m, 0xffd53d);
+            startDeath(m, rareColor(m));
             if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'weak', '逃げた…');
             if (!ladder && !bossRef && mobs.every((x) => !x.alive || x.golden)) {
               spawnLadderAt(m.x, m.z);
@@ -1455,6 +1605,19 @@
           m.vis.teleMat.opacity = 0;
         } else if (teleHandled) {
           // Planted during the wind-up: the locked disc is the promise.
+        } else if (m.fanWindup) {
+          // Cycle 9 generic fan wind-up (blink_shot): planted, sector fills
+          // along the snapshot direction, then the stored volley fires
+          // exactly inside that sector.
+          const fw = m.fanWindup;
+          fw.timer -= dt;
+          const fwProgress = 1 - Math.max(0, fw.timer) / fw.total;
+          lockFan(m, fw.dirX, fw.dirZ, fw.radius, fw.halfAngle, fwProgress, fw.color);
+          if (fw.timer <= 0) {
+            m.fanWindup = null;
+            hideTelegraph(m);
+            fw.fire();
+          }
         } else if (m.def.isBoss) {
           // --- Dedicated boss pattern rotation (cycle 6) ---
           // Phase 2 at 50% HP: faster cadence, summon pattern unlocked,
@@ -1535,17 +1698,26 @@
               m.patternCd = Math.max(m.patternCd, phase2 ? 1.8 : 2.2);
             }
           } else if (m.windup) {
-            // Telegraph (cycle 8): locked disc fills, charge shows its
-            // lane, dive/zones lock onto the player's position *now*.
+            // Telegraph (cycle 8/9): locked disc fills, charge shows its
+            // lane, dive/zones lock onto the player's position *now*, fan
+            // shows its sector and ring shows the danger arc minus the safe
+            // gap — all from the wind-up-start snapshot (dirX/dirZ/lockX/Z),
+            // and firing below uses that same snapshot, never a re-aim.
             m.windup.timer -= dt;
             const wProgress = 1 - Math.max(0, m.windup.timer) / m.windup.total;
             if (m.windup.kind === 'charge') {
               lockTelegraph(m, m.x, m.z, wProgress, 0xff2a7a);
-              lockLane(m, m.windup.dirX, m.windup.dirZ, wProgress);
+              lockLane(m, m.windup.dirX, m.windup.dirZ, wProgress, 6.8);
               m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.74;
             } else if (m.windup.kind === 'dive' || m.windup.kind === 'zones') {
               lockTelegraph(m, m.windup.lockX, m.windup.lockZ, wProgress, m.windup.kind === 'dive' ? 0xffca28 : 0xff2a7a);
               if (m.windup.kind === 'dive') m.airY = 0.3 + wProgress * 1.6;
+            } else if (m.windup.kind === 'fan') {
+              lockFan(m, m.windup.dirX, m.windup.dirZ, 9.5, ((m.windup.fanShots - 1) / 2) * 0.22 + 0.09, wProgress, bossColor);
+            } else if (m.windup.kind === 'ring') {
+              // Danger arc centered on the snapshot direction to the player;
+              // the unshaded wedge behind the boss is the safe gap.
+              lockFan(m, m.windup.dirX, m.windup.dirZ, 7.5, Math.PI - 0.42, wProgress, bossColor);
             } else {
               lockTelegraph(m, m.x, m.z, wProgress, 0xff2a7a);
             }
@@ -1556,17 +1728,20 @@
               hideTelegraph(m);
               m.vis.modelHolder.scale.y = m.def.scale || 1;
               if (kind === 'fan') {
-                const shots = phase2 ? 7 : 5;
-                const baseA = Math.atan2(dz, dx);
+                // Cycle 9: fire along the wind-up-start snapshot, matching
+                // the telegraphed sector — stepping out of it is always safe.
+                const shots = wLock.fanShots;
+                const baseA = Math.atan2(wLock.dirZ, wLock.dirX);
                 for (let si = 0; si < shots; si++) {
                   const a = baseA + (si - (shots - 1) / 2) * 0.22;
                   spawnProjectile(m.x, m.z, Math.cos(a) * (phase2 ? 9.4 : 8.6), Math.sin(a) * (phase2 ? 9.4 : 8.6), m.def.atk * 0.8, bossColor);
                 }
               } else if (kind === 'ring') {
                 // Radial ring with a safe gap behind the boss (away from
-                // the player) so there is always a readable escape lane.
+                // where the player stood at wind-up start, matching the
+                // telegraphed danger arc) so there is always an escape lane.
                 const count = phase2 ? 16 : 12;
-                const gapA = Math.atan2(m.z - player.z, m.x - player.x);
+                const gapA = Math.atan2(-wLock.dirZ, -wLock.dirX);
                 for (let si = 0; si < count; si++) {
                   const a = (si / count) * Math.PI * 2 + m.phase;
                   let da = Math.abs(a - gapA) % (Math.PI * 2);
@@ -1595,7 +1770,7 @@
               } else if (kind === 'spiral') {
                 m.spiralTimer = phase2 ? 2.6 : 2.1;
                 m.spiralEmit = 0;
-                m.spiralAngle = Math.atan2(dz, dx);
+                m.spiralAngle = Math.atan2(wLock.dirZ, wLock.dirX);
                 if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '言霊螺旋!');
               } else if (kind === 'summon') {
                 const adds = mobs.filter((x) => x.alive && x.ownerId === m.id).length;
@@ -1636,7 +1811,10 @@
               const wTotal = kind === 'charge' || kind === 'dive' ? 0.7 : 0.55;
               m.windup = {
                 kind, timer: wTotal, total: wTotal,
-                lockX: player.x, lockZ: player.z, dirX: ux, dirZ: uz
+                lockX: player.x, lockZ: player.z, dirX: ux, dirZ: uz,
+                // Snapshot fan width too: a phase flip mid-wind-up must not
+                // widen the volley beyond the telegraphed sector.
+                fanShots: phase2 ? 7 : 5
               };
               m.patternCd = phase2 ? 3.1 : 4.0;
             }
@@ -1653,14 +1831,19 @@
             }
             if (m.aiTimer <= 0) { m.aiState = 'chase'; m.aiTimer = 1.6 + Math.random(); m.airY = null; }
           } else if (m.aiState === 'windup') {
+            // Cycle 9: lane along the wind-up-start snapshot; the dash
+            // follows that lane, not a re-aim at the player's new position.
+            const wTotal = beh === 'pounce' ? 0.55 : 0.42;
+            const wProgress = 1 - Math.max(0, m.aiTimer) / wTotal;
+            const dashSpd = beh === 'pounce' ? 10.5 : 9.0;
+            lockLane(m, m.dashDirX, m.dashDirZ, wProgress, dashSpd * 0.42 + 0.9, 2.9);
             m.vis.teleMat.opacity = 0.55;
             m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.72;
             if (m.aiTimer <= 0) {
-              m.vis.teleMat.opacity = 0;
+              hideTelegraph(m);
               m.vis.modelHolder.scale.y = m.def.scale || 1;
-              const spd = beh === 'pounce' ? 10.5 : 9.0;
-              m.dashVx = ux * spd;
-              m.dashVz = uz * spd;
+              m.dashVx = m.dashDirX * dashSpd;
+              m.dashVz = m.dashDirZ * dashSpd;
               m.aiState = 'dash';
               m.aiTimer = 0.42;
             }
@@ -1672,6 +1855,8 @@
             if (m.aiTimer <= 0 && d > 2.0 && d < triggerRange) {
               m.aiState = 'windup';
               m.aiTimer = beh === 'pounce' ? 0.55 : 0.42;
+              m.dashDirX = ux;
+              m.dashDirZ = uz;
             }
           }
         } else if (beh === 'dive_bomb') {
@@ -1679,11 +1864,14 @@
           if (m.aiState === 'dive') {
             moveToward(m.targetX, m.targetZ, 11.5);
             m.airY = Math.max(0.15, (m.airY || 1.6) - dt * 4.2);
+            // Cycle 9: disc locked to the dive target (snapshot at dive
+            // start), filling as the dive closes in — not following the mob.
+            lockTelegraph(m, m.targetX, m.targetZ, 1 - Math.max(0, m.aiTimer) / 0.85, 0xff2a7a);
             if (Math.hypot(m.targetX - m.x, m.targetZ - m.z) < 0.55 || m.aiTimer <= 0) {
               if (d < 1.8 && callbacks && callbacks.onPlayerDamage) {
                 callbacks.onPlayerDamage(Math.round(m.def.atk * 1.15), m.def.nameJa);
               }
-              m.vis.teleMat.opacity = 0;
+              hideTelegraph(m);
               m.aiState = 'climb';
               m.aiTimer = 0.8;
             }
@@ -1761,16 +1949,29 @@
               if (callbacks && callbacks.onPlayerDamage) callbacks.onPlayerDamage(Math.round(m.def.atk * 1.2), m.def.nameJa);
             }
             if (m.aiTimer <= 0) { m.aiState = 'chase'; m.aiTimer = 2.0 + Math.random(); }
+          } else if (beh === 'roll_charge' && m.aiState === 'roll_windup') {
+            // Cycle 9: planted wind-up, lane along the snapshot direction,
+            // then roll down that lane (was an instant dash).
+            lockLane(m, m.dashDirX, m.dashDirZ, 1 - Math.max(0, m.aiTimer) / 0.45, 8.2 * 0.5 + 0.9, 2.9);
+            m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.76;
+            if (m.aiTimer <= 0) {
+              hideTelegraph(m);
+              m.vis.modelHolder.scale.y = m.def.scale || 1;
+              m.dashVx = m.dashDirX * 8.2;
+              m.dashVz = m.dashDirZ * 8.2;
+              m.aiState = 'dash';
+              m.aiTimer = 0.5;
+            }
           } else if (d > preferredDist) {
             moveToward(player.x, player.z, m.def.speed);
           } else if (rangedBeh && d < 4.2) {
             moveToward(m.x - ux * 6, m.z - uz * 6, 1.7);
           }
-          if (beh === 'roll_charge' && m.aiState !== 'dash' && m.aiTimer <= 0 && d > 2.4 && d < 7.5) {
-            m.dashVx = ux * 8.2;
-            m.dashVz = uz * 8.2;
-            m.aiState = 'dash';
-            m.aiTimer = 0.5;
+          if (beh === 'roll_charge' && m.aiState === 'chase' && m.aiTimer <= 0 && d > 2.4 && d < 7.5) {
+            m.dashDirX = ux;
+            m.dashDirZ = uz;
+            m.aiState = 'roll_windup';
+            m.aiTimer = 0.45;
           }
 
           if (beh === 'ranged' && m.atkCd <= 0 && d < 14) {
@@ -1818,16 +2019,26 @@
               spawnProjectile(m.x, m.z, ux * 7.4, uz * 7.4, m.def.atk * 0.85, 0x7dd3fc);
             }
           } else if (beh === 'blink_shot' && m.specialCd <= 0) {
+            // Cycle 9: blink, then a 0.5s fan telegraph along the snapshot
+            // direction before the 3-shot volley (was instant on teleport).
             m.specialCd = 4.2;
             const ang = Math.atan2(dz, dx) + (Math.random() > 0.5 ? 1.1 : -1.1);
             const safe = resolveCollision(player.x + Math.cos(ang) * 6.0, player.z + Math.sin(ang) * 6.0);
             m.x = safe.x; m.z = safe.z;
             const ndx = player.x - m.x, ndz = player.z - m.z;
+            const nd = Math.max(0.001, Math.hypot(ndx, ndz));
             const baseA = Math.atan2(ndz, ndx);
-            [-0.22, 0, 0.22].forEach((spread) => {
-              const ba = baseA + spread;
-              spawnProjectile(m.x, m.z, Math.cos(ba) * 7.5, Math.sin(ba) * 7.5, m.def.atk * 0.85, 0xff6b00);
-            });
+            m.fanWindup = {
+              timer: 0.5, total: 0.5,
+              dirX: ndx / nd, dirZ: ndz / nd,
+              radius: 8.5, halfAngle: 0.22 + 0.09, color: 0xff6b00,
+              fire: () => {
+                [-0.22, 0, 0.22].forEach((spread) => {
+                  const ba = baseA + spread;
+                  spawnProjectile(m.x, m.z, Math.cos(ba) * 7.5, Math.sin(ba) * 7.5, m.def.atk * 0.85, 0xff6b00);
+                });
+              }
+            };
           } else if ((beh === 'spore_aoe' || beh === 'heavy_slam' || beh === 'shield_slam' || m.def.isBoss) && m.specialCd <= 0 && d < 4.5) {
             if (m.teleTimer <= 0) m.teleTimer = 0.85;
           }
@@ -1841,7 +2052,7 @@
                 const a = baseA + (sIdx - (shots - 1) / 2) * 0.24;
                 spawnProjectile(m.x, m.z, Math.cos(a) * 8.2, Math.sin(a) * 8.2, m.def.atk * 0.8, currentFloor >= 20 ? 0xff2a7a : 0xffca28);
               }
-            } else if (!rangedBeh) {
+            } else if (!rangedBeh && m.aiState !== 'roll_windup') {
               meleeHit((m.def.radius || 0.8) + 1.15, 1.7);
             }
             if (beh !== 'healer') {
@@ -2041,12 +2252,13 @@
       callbacks.onHit(targetMob.x, targetMob.z, finalDmg, 'crit', `🐾 ${finalDmg}`);
     }
     if (targetMob.hp <= 0) {
-      startDeath(targetMob, 0xffd53d);
+      startDeath(targetMob, targetMob.golden ? rareColor(targetMob) : 0xffd53d);
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
       if (Rpg) Rpg.recordKill(targetMob.mobId);
       if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop);
+      grantWispWord(targetMob);
       if (targetMob.def.isBoss) {
         spawnChestAt(0, -6.5, true);
         spawnLadderAt(0, -2.5);
@@ -2088,6 +2300,10 @@
       templateId, floorType
     }),
     getFloor: () => currentFloor,
+    // Cycle 9: kind + coarse direction only (no exact coords / minimap ping).
+    getRareHint: () => (goldenRef && goldenRef.alive
+      ? { kind: goldenRef.wisp ? 'wisp' : 'golden', direction: rareDirectionLabel(goldenRef.x, goldenRef.z), fleeTimer: Math.max(0, goldenRef.fleeTimer) }
+      : null),
     isActive: () => active
   };
 })();

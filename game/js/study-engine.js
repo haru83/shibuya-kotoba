@@ -504,6 +504,10 @@
       furiganaOn: true,
       pitchAccentOn: true,
       fsrsDeck: {},
+      // Cycle 9 codex middle stage: words the player has met (dialogue /
+      // quiz / word-of-the-day) but not yet collected into the FSRS deck.
+      // Map word -> first-seen timestamp (ms).
+      seenWords: {},
       bookmarks: [],
       completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
@@ -539,6 +543,11 @@
       const merged = {
         ...base,
         ...parsed,
+        // Pre-cycle-9 saves have no seenWords; a corrupt (non-object) value
+        // resets to empty instead of breaking the codex. Existing entries
+        // are kept verbatim.
+        seenWords: (parsed.seenWords && typeof parsed.seenWords === 'object' && !Array.isArray(parsed.seenWords))
+          ? { ...parsed.seenWords } : {},
         completed: { ...base.completed, ...(parsed.completed || {}) },
         daily: {
           ...base.daily,
@@ -678,6 +687,67 @@
     return { quest: q, ...res };
   }
 
+  // --- CODEX DISCOVERY (cycle 9: unseen -> seen -> collected) ---
+  // "Seen" = met in game (dialogue vocab, quiz prompt, word of the day)
+  // without collecting. The codex shows word+reading for seen words but
+  // keeps meaning/example/TTS locked until collected into the FSRS deck.
+  function markSeenWords(entries) {
+    if (!entries) return 0;
+    const list = Array.isArray(entries) ? entries : [entries];
+    if (!profile.seenWords || typeof profile.seenWords !== 'object') profile.seenWords = {};
+    let added = 0;
+    for (const e of list) {
+      const word = (typeof e === 'string' ? e : e && e.word) || '';
+      const key = String(word).trim();
+      if (!key || profile.seenWords[key]) continue;
+      profile.seenWords[key] = Date.now();
+      added++;
+    }
+    if (added) saveProfile();
+    return added;
+  }
+
+  function isSeenWord(word) {
+    return !!(word && profile.seenWords && profile.seenWords[String(word).trim()]);
+  }
+
+  function codexState(word) {
+    const key = String(word || '').trim();
+    if (key && profile.fsrsDeck[key]) return 'collected';
+    if (key && isSeenWord(key)) return 'seen';
+    return 'unseen';
+  }
+
+  // Codex search must not become an answer oracle: matching by meaning
+  // only counts for collected words (or the explicit study reveal mode).
+  // Word/reading matches are fine at any stage — the player typed them —
+  // and the card still renders at its own stage (silhouette/seen).
+  function matchesCodexSearch(entry, query, revealAll) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    if (!entry) return false;
+    if ((entry.word || '').toLowerCase().includes(q)) return true;
+    if ((entry.reading || '').toLowerCase().includes(q)) return true;
+    if ((entry.meaning || '').toLowerCase().includes(q)) {
+      return !!revealAll || codexState(entry.word) === 'collected';
+    }
+    return false;
+  }
+
+  // One uncollected vocab entry for guaranteed-word rewards (kotodama
+  // wisp). Prefers seen-but-uncollected words so discovery converts into
+  // collection; falls back to any uncollected word. Null when the deck
+  // already covers the whole vocab (or vocab data is not loaded yet).
+  function pickUncollectedWord(rng) {
+    const vocab = db.vocab || []; // db is declared below; only called post-init
+    const uncollected = vocab.filter((w) => w && w.word && !profile.fsrsDeck[w.word]);
+    if (!uncollected.length) return null;
+    const seenPool = uncollected.filter((w) => isSeenWord(w.word));
+    const pool = seenPool.length ? seenPool : uncollected;
+    const roll = typeof rng === 'function' ? rng() : Math.random();
+    return pool[Math.min(pool.length - 1, Math.floor(roll * pool.length))];
+  }
+
   // --- SRS DECK MANAGEMENT ---
   function registerWord(entry) {
     if (!entry || !entry.word) return false;
@@ -685,6 +755,9 @@
     if (!key) return false;
     const existing = profile.fsrsDeck[key];
     if (!existing) {
+      // Collecting implies seen; record it in the same save.
+      if (!profile.seenWords || typeof profile.seenWords !== 'object') profile.seenWords = {};
+      if (!profile.seenWords[key]) profile.seenWords[key] = Date.now();
       profile.fsrsDeck[key] = {
         word: key,
         reading: entry.reading || '',
@@ -708,6 +781,8 @@
       } catch (e) { /* card is cosmetic; never break registration */ }
       return true;
     }
+    // Already collected before cycle 9: backfill the seen mark once.
+    markSeenWords(key);
     return false;
   }
 
@@ -1143,6 +1218,7 @@
       const opts = shuffle([v.meaning, ...dist]);
       questions.push({
         category: `단어 (${v.categoryLabel})`,
+        word: v.word, // cycle 9: showing the prompt marks the word as seen
         promptHtml: `「${buildRubyHtml(v.word, v.reading, showPitch)}」의 뜻은?`,
         sub: v.exampleKo,
         options: opts,
@@ -1309,6 +1385,11 @@
     calculateFSRS,
     getFSRSPreviewIntervals,
     registerWord,
+    markSeenWords,
+    isSeenWord,
+    codexState,
+    matchesCodexSearch,
+    pickUncollectedWord,
     getDueReviews,
     getAllDeckWords,
     submitReview,

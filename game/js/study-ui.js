@@ -316,6 +316,9 @@
   // =========================================================================
   function openKeigoModal(lesson, onClose) {
     if (!lesson || !encounterDialog) return;
+    // Cycle 9 codex: lesson vocab is on screen -> "seen" (discovered),
+    // even before the quiz collects it into the FSRS deck.
+    if (Study.markSeenWords) Study.markSeenWords(lesson.vocab || []);
     onEncounterCloseCb = onClose || null;
     encounterTitle.innerHTML = `${ico('chat')} ${Study.escapeHtml(lesson.title)}`;
 
@@ -475,6 +478,7 @@
   // =========================================================================
   function openAnimeModal(quote, onClose) {
     if (!quote || !encounterDialog) return;
+    if (Study.markSeenWords) Study.markSeenWords(quote.vocabulary || []);
     onEncounterCloseCb = onClose || null;
     encounterTitle.innerHTML = `${ico('film')} ${Study.escapeHtml(quote.animeTitleKo)} <small>(${Study.escapeHtml(quote.characterKo)})</small>`;
 
@@ -572,6 +576,7 @@
   // =========================================================================
   function openDiaryModal(diary) {
     if (!diary || !encounterDialog) return;
+    if (Study.markSeenWords) Study.markSeenWords(diary.vocabulary || []);
     onEncounterCloseCb = null;
     encounterTitle.innerHTML = `${ico('book')} ${Study.escapeHtml(diary.title)} <small>(${Study.escapeHtml(diary.titleKo)})</small>`;
 
@@ -709,6 +714,8 @@
 
       const q = questions[idx];
       locked = false;
+      // Cycle 9 codex: a vocab quiz prompt counts as meeting the word.
+      if (q.word && Study.markSeenWords) Study.markSeenWords(q.word);
       levelTestBody.innerHTML = `
         <div class="lt-progress-row">
           <span class="enc-badge">${Study.escapeHtml(q.category)}</span>
@@ -786,6 +793,8 @@
     const p = Study.profile;
     const rec = Study.getGuidedRecommendation();
     const wotd = Study.getWordOfTheDay();
+    // Cycle 9 codex: word of the day is displayed here -> seen.
+    if (wotd && Study.markSeenWords) Study.markSeenWords(wotd.word);
     const quests = Study.getTodayQuests();
 
     const wotdHtml = wotd ? `
@@ -1018,28 +1027,59 @@
     let totalMatched = 0;
 
     if (activeLearnSub === 'vocab') {
-      const catBar = `<div class="cat-chip-bar">${Study.db.vocabCategories.map((c) => `<button type="button" class="cat-chip ${learnFilterCat === c.id ? 'active' : ''}" data-cat="${c.id}">${Study.escapeHtml(c.label)}</button>`).join('')}</div>`;
+      // Cycle 9 three-stage codex: unseen (silhouette) -> seen (word +
+      // reading only, meaning/example/TTS locked) -> collected (full card).
+      // Only the explicit study toggle reveals everything; search no longer
+      // does, and meaning search cannot confirm an uncollected word
+      // (Study.matchesCodexSearch).
+      const deck = p.fsrsDeck || {};
+      const reveal = codexRevealAll;
+      const catCounts = {};
+      let ownedTotal = 0;
+      let seenTotal = 0; // seen-or-collected, for the discovery bar
+      for (const w of Study.db.vocab) {
+        const st = Study.codexState ? Study.codexState(w.word) : (deck[w.word] ? 'collected' : 'unseen');
+        const c = catCounts[w.category] || (catCounts[w.category] = { owned: 0, total: 0 });
+        c.total++;
+        if (st === 'collected') { c.owned++; ownedTotal++; }
+        if (st !== 'unseen') seenTotal++;
+      }
+      const catBar = `<div class="cat-chip-bar">${Study.db.vocabCategories.map((c) => {
+        const n = c.id === 'all' ? { owned: ownedTotal, total: Study.db.vocab.length } : (catCounts[c.id] || { owned: 0, total: 0 });
+        return `<button type="button" class="cat-chip ${learnFilterCat === c.id ? 'active' : ''}" data-cat="${c.id}">${Study.escapeHtml(c.label)} ${n.owned}/${n.total}</button>`;
+      }).join('')}</div>`;
       const filtered = Study.db.vocab.filter((w) => {
         if (learnFilterCat !== 'all' && w.category !== learnFilterCat) return false;
-        if (qLower && !(w.word.toLowerCase().includes(qLower) || w.reading.toLowerCase().includes(qLower) || w.meaning.toLowerCase().includes(qLower))) return false;
-        return true;
+        return Study.matchesCodexSearch ? Study.matchesCodexSearch(w, qLower, reveal) : true;
       });
       totalMatched = filtered.length;
-      // Cycle 8 silhouette codex: uncollected words show as silhouettes
-      // (first kana + category hint) so the denominator pulls collection.
-      // Search and the reveal toggle keep it a usable study list.
-      const deck = p.fsrsDeck || {};
-      const ownedTotal = Study.db.vocab.filter((w) => deck[w.word]).length;
-      const reveal = codexRevealAll || !!qLower;
+      const pct = (n) => Math.round(n / Math.max(1, Study.db.vocab.length) * 100);
       const codexHead = `<div class="phone-card codex-head">
-          <div class="phone-card-head"><strong>단어 도감 ${ownedTotal} / ${Study.db.vocab.length}</strong>
-          <button type="button" class="mini-pill-btn" id="btn-codex-reveal">${codexRevealAll ? '실루엣 보기' : '전체 보기(학습)'}</button></div>
-          <div class="codex-bar"><span style="width:${Math.round(ownedTotal / Math.max(1, Study.db.vocab.length) * 100)}%"></span></div>
-          <small class="card-muted-note">${reveal ? '학습 모드: 전체 단어가 보입니다.' : '아직 못 모은 단어는 실루엣으로 보여요. 게임에서 만나면 도감이 열립니다.'}</small>
+          <div class="phone-card-head"><strong>단어 도감 수집 ${ownedTotal} / ${Study.db.vocab.length} · 발견 ${seenTotal}</strong>
+          <button type="button" class="mini-pill-btn" id="btn-codex-reveal">${codexRevealAll ? '도감 보기' : '전체 보기(학습)'}</button></div>
+          <div class="codex-bar"><span class="codex-bar-seen" style="width:${pct(seenTotal)}%"></span><span style="width:${pct(ownedTotal)}%"></span></div>
+          <small class="card-muted-note">${reveal ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</small>
         </div>`;
       listHtml = codexHead + catBar + filtered.slice(0, learnLimit).map((w) => {
         const bm = Study.isBookmarked('vocab', w.id);
         const owned = !!deck[w.word];
+        const seen = !owned && Study.isSeenWord && Study.isSeenWord(w.word);
+        if (seen && !reveal) {
+          // Seen stage: word + reading only. No meaning/example/TTS and no
+          // bookmark button (its data attributes would leak the meaning).
+          return `
+          <div class="phone-card codex-seen" aria-label="발견한 단어">
+            <div class="phone-card-head">
+              <span class="card-jp">${Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn)}</span>
+              <div class="card-actions">
+                <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
+              </div>
+            </div>
+            <div class="card-kr codex-hint">발견한 단어 · <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small></div>
+            <div class="card-ex codex-hint">뜻과 예문은 수집하면 열려요. +복습으로 복습 덱에 넣으세요.</div>
+          </div>
+        `;
+        }
         if (!owned && !reveal) {
           const hint = (w.reading || '').slice(0, 1);
           return `
@@ -1065,7 +1105,7 @@
                 <button type="button" class="mini-pill-btn btn-bm ${bm ? 'active' : ''}" data-type="vocab" data-id="${w.id}" data-title="${Study.escapeHtml(w.word)}" data-sub="${Study.escapeHtml(w.meaning)}" data-ex="${Study.escapeHtml(w.exampleJa)}" aria-label="북마크 토글">${ico('bookmark')}</button>
               </div>
             </div>
-            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${owned ? '' : ' <small class="card-muted-note">미수집</small>'}</div>
+            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${owned ? '' : ` <small class="card-muted-note">${seen ? '발견 · 미수집' : '미수집'}</small>`}</div>
             <div class="card-ex">${Study.escapeHtml(w.exampleJa)}<br>${Study.escapeHtml(w.exampleKo)}</div>
           </div>
         `;
@@ -1202,9 +1242,11 @@
           word: w.word, reading: w.reading, meaning: w.meaning,
           exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel
         });
-        btn.textContent = added ? '✓' : '있음';
-        btn.disabled = true;
         Sound.ui();
+        // Collecting unlocks the card (seen -> collected): re-render so
+        // meaning/example appear immediately instead of a bare checkmark.
+        if (added) renderLearnTab();
+        else { btn.textContent = '있음'; btn.disabled = true; }
       });
     });
 

@@ -1741,6 +1741,77 @@
   }
 
   // --- 3D BOSS ARENA (METRO OVERLORD) ---
+  // Cycle 9 telegraph contract (same as dungeon): every pattern snapshots
+  // its direction/gap at wind-up start, shows a floor sector/disc whose
+  // fill grows as the timer runs out, and fires from that snapshot —
+  // stepping out of the shown shape is always safe. Fan arc geometry is
+  // rebuilt per frame in world XZ (boss never moves, group never rotates).
+  const BOSS_FAN_SEGMENTS = 36;
+  function makeBossFanGeometry() {
+    const positions = new Float32Array((BOSS_FAN_SEGMENTS + 2) * 3);
+    const index = [];
+    for (let i = 0; i < BOSS_FAN_SEGMENTS; i++) index.push(0, i + 1, i + 2);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setIndex(index);
+    return geo;
+  }
+  function setBossFanArc(geo, centerAngle, halfAngle, radius) {
+    const pos = geo.attributes.position;
+    pos.setXYZ(0, 0, 0, 0);
+    for (let i = 0; i <= BOSS_FAN_SEGMENTS; i++) {
+      const a = centerAngle - halfAngle + (i / BOSS_FAN_SEGMENTS) * halfAngle * 2;
+      pos.setXYZ(i + 1, Math.cos(a) * radius, 0, Math.sin(a) * radius);
+    }
+    pos.needsUpdate = true;
+    geo.computeBoundingSphere();
+  }
+  function hideBossTelegraph() {
+    const t = state.boss.tele;
+    if (!t) return;
+    t.fanMat.opacity = 0;
+    t.fanFillMat.opacity = 0;
+    t.fanFill.scale.setScalar(0.001);
+    t.discMat.opacity = 0;
+    t.ringMat.opacity = 0;
+  }
+  function cancelBossWindup() {
+    state.boss.windup = null;
+    hideBossTelegraph();
+  }
+  function showBossTelegraph(w, progress) {
+    const b = state.boss;
+    const t = b.tele;
+    if (!t) return;
+    const p = Math.max(0, Math.min(1, progress));
+    if (w.kind === 'aimed' || w.kind === 'radial') {
+      const centerA = w.kind === 'aimed' ? w.baseA : w.gapA + Math.PI;
+      const halfAngle = w.kind === 'aimed' ? ((w.shots - 1) / 2) * 0.2 + 0.09 : Math.PI - 0.4;
+      const radius = w.kind === 'aimed' ? 12.5 : 8.0;
+      const color = w.kind === 'aimed' ? 0xffca28 : 0xff2a7a;
+      setBossFanArc(t.fanGeo, centerA, halfAngle, radius);
+      t.fan.position.set(b.x, 0.06, b.z);
+      t.fanFill.position.set(b.x, 0.075, b.z);
+      t.fanMat.color.setHex(color);
+      t.fanMat.opacity = 0.16 + 0.14 * p;
+      t.fanFillMat.color.setHex(color);
+      t.fanFillMat.opacity = 0.36;
+      t.fanFill.scale.setScalar(Math.max(0.001, p));
+    } else {
+      // Spiral: rotating twin streams have no fixed direction to promise;
+      // the filling disc promises *when* the barrage starts.
+      const radius = 5.5;
+      t.disc.position.set(b.x, 0.06, b.z);
+      t.ring.position.set(b.x, 0.075, b.z);
+      t.discMat.color.setHex(0x00f0ff);
+      t.discMat.opacity = 0.34;
+      t.disc.scale.set(Math.max(0.001, radius * p), Math.max(0.001, radius * p), 1);
+      t.ringMat.color.setHex(0x00f0ff);
+      t.ringMat.opacity = 0.85;
+      t.ring.scale.set(radius, radius, 1);
+    }
+  }
+
   function buildBossArena() {
     while (bossGroup.children.length > 0) bossGroup.remove(bossGroup.children[0]);
     state.boss.orbs = [];
@@ -1781,6 +1852,33 @@
     bModel.group.position.set(0, 0, -4.5);
     bossGroup.add(bModel.group);
     state.boss.model = bModel;
+
+    // Cycle 9 telegraph meshes (fan sector + fill, disc + ring), hidden
+    // until a pattern wind-up starts. Rebuilt with the arena each entry.
+    const fanGeo = makeBossFanGeometry();
+    const fanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const fan = new THREE.Mesh(fanGeo, fanMat);
+    fan.renderOrder = 2;
+    fan.frustumCulled = false;
+    bossGroup.add(fan);
+    const fanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const fanFill = new THREE.Mesh(fanGeo, fanFillMat);
+    fanFill.renderOrder = 3;
+    fanFill.frustumCulled = false;
+    fanFill.scale.setScalar(0.001);
+    bossGroup.add(fanFill);
+    const discMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 36), discMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.renderOrder = 2;
+    bossGroup.add(disc);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const teleRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 36), ringMat);
+    teleRing.rotation.x = -Math.PI / 2;
+    teleRing.renderOrder = 3;
+    bossGroup.add(teleRing);
+    state.boss.tele = { fan, fanMat, fanFill, fanFillMat, fanGeo, disc, discMat, ring: teleRing, ringMat };
+    state.boss.windup = null;
   }
 
   function updateBossHud() {
@@ -1801,6 +1899,7 @@
     bossVictoryDone = true;
     Sound.parryOk();
     state.boss.spiralLeft = 0;
+    cancelBossWindup();
     if (Study) {
       const r = Study.awardReward({ xp: 60, stamps: 4, yen: 15000, purified: 20, questType: 'LESSON' });
       handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥15,000)');
@@ -1816,6 +1915,7 @@
     if (b.hp > 0 && b.stagger >= 100 && b.staggeredTimer <= 0) {
       b.staggeredTimer = 4.5;
       b.spiralLeft = 0;
+      cancelBossWindup();
       state.shake = Math.max(state.shake, 0.35);
       spawnShockRing(new THREE.Vector3(b.x, 2.0, b.z), 0x00f0ff, 11.0);
       spawnFloatingText(new THREE.Vector3(b.x, 5.4, b.z), 'STAGGER BREAK!', 'break');
@@ -1858,6 +1958,7 @@
     state.boss.spiralLeft = 0;
     state.boss.spiralTimer = 0;
     state.boss.spiralAngle = 0;
+    state.boss.windup = null;
 
     hudLayer.classList.remove('hidden');
     minimapWrap.classList.add('hidden');
@@ -1914,6 +2015,7 @@
         // World boss only: dungeon parry must not touch this state.
         state.boss.stagger = 100;
         state.boss.staggeredTimer = perfect ? 6.0 : 3.5;
+        cancelBossWindup();
         state.boss.hp = Math.max(0, state.boss.hp - (perfect ? 95 : 55));
         spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
         spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), perfect ? 'PERFECT PARRY! STAGGER!' : 'GOOD PARRY!', 'break');
@@ -3808,7 +3910,8 @@
       b.parryTimer -= rawDt;
       if (b.parryTimer <= 0) { b.parryTimer = b.phase === 2 ? 8.5 : 11.0; triggerBossParry(); }
 
-      // Pattern rotation (cycle 6): radial ring -> aimed fan -> spiral.
+      // Pattern rotation (cycle 6/9): radial ring -> aimed fan -> spiral,
+      // each with a snapshot telegraph wind-up before it fires.
       // Each pattern asks for a different dodge (gap / sidestep / keep moving).
       const spawnBossOrb = (ang, speed, color) => {
         const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshBasicMaterial({ color: color || 0xff2a7a }));
@@ -3828,36 +3931,67 @@
         }
       }
       b.attackTimer -= dt;
-      if (b.attackTimer <= 0 && b.spiralLeft <= 0) {
+      if (b.windup) {
+        // Cycle 9: telegraph fills along the snapshot; fire from it.
+        const w = b.windup;
+        w.timer -= dt;
+        showBossTelegraph(w, 1 - Math.max(0, w.timer) / w.total);
+        if (w.timer <= 0) {
+          b.windup = null;
+          hideBossTelegraph();
+          if (w.kind === 'radial') {
+            for (let i = 0; i < w.count; i++) {
+              const ang = (i / w.count) * Math.PI * 2 + w.offsetA;
+              let da = Math.abs(ang - w.gapA) % (Math.PI * 2);
+              if (da > Math.PI) da = Math.PI * 2 - da;
+              if (da < 0.4) continue;
+              spawnBossOrb(ang, w.speed);
+            }
+          } else if (w.kind === 'aimed') {
+            for (let i = 0; i < w.shots; i++) {
+              spawnBossOrb(w.baseA + (i - (w.shots - 1) / 2) * 0.2, 11.0, 0xffca28);
+            }
+            spawnFloatingText(new THREE.Vector3(b.x, 5.2, b.z), '照準!', 'break');
+          } else {
+            b.spiralLeft = w.count;
+            b.spiralTimer = 0;
+            b.spiralAngle = w.startAngle;
+            spawnFloatingText(new THREE.Vector3(b.x, 5.2, b.z), '螺旋言霊!', 'break');
+          }
+        }
+      } else if (b.attackTimer <= 0 && b.spiralLeft <= 0) {
+        // Start the wind-up: snapshot everything the telegraph promises.
+        // attackTimer keeps its old cadence value, now counted from
+        // wind-up start, so the pattern rhythm is unchanged.
         const rotation = ['radial', 'aimed', 'spiral'];
         const kind = rotation[(b.patternIdx || 0) % rotation.length];
         b.patternIdx = (b.patternIdx || 0) + 1;
         if (kind === 'radial') {
           b.attackTimer = b.phase === 2 ? 1.9 : 2.6;
-          const count = b.phase === 2 ? 14 : 10;
-          // Safe gap facing away from the player: always a readable lane.
-          const gapA = Math.atan2(b.z - state.player.z, b.x - state.player.x);
-          for (let i = 0; i < count; i++) {
-            const ang = (i / count) * Math.PI * 2 + state.time;
-            let da = Math.abs(ang - gapA) % (Math.PI * 2);
-            if (da > Math.PI) da = Math.PI * 2 - da;
-            if (da < 0.4) continue;
-            spawnBossOrb(ang, b.phase === 2 ? 10.5 : 9.0);
-          }
+          b.windup = {
+            kind, timer: 0.7, total: 0.7,
+            count: b.phase === 2 ? 14 : 10,
+            speed: b.phase === 2 ? 10.5 : 9.0,
+            // Safe gap facing away from the player: always a readable lane.
+            gapA: Math.atan2(b.z - state.player.z, b.x - state.player.x),
+            offsetA: state.time
+          };
         } else if (kind === 'aimed') {
           b.attackTimer = b.phase === 2 ? 1.7 : 2.3;
-          const shots = b.phase === 2 ? 7 : 5;
-          const baseA = Math.atan2(state.player.z - b.z, state.player.x - b.x);
-          for (let i = 0; i < shots; i++) {
-            spawnBossOrb(baseA + (i - (shots - 1) / 2) * 0.2, 11.0, 0xffca28);
-          }
-          spawnFloatingText(new THREE.Vector3(b.x, 5.2, b.z), '照準!', 'break');
+          b.windup = {
+            kind, timer: 0.65, total: 0.65,
+            shots: b.phase === 2 ? 7 : 5,
+            baseA: Math.atan2(state.player.z - b.z, state.player.x - b.x)
+          };
         } else {
           b.attackTimer = b.phase === 2 ? 2.2 : 3.0;
-          b.spiralLeft = b.phase === 2 ? 14 : 10;
-          b.spiralTimer = 0;
-          spawnFloatingText(new THREE.Vector3(b.x, 5.2, b.z), '螺旋言霊!', 'break');
+          b.windup = {
+            kind, timer: 0.6, total: 0.6,
+            count: b.phase === 2 ? 14 : 10,
+            startAngle: b.spiralAngle || 0
+          };
         }
+        showBossTelegraph(b.windup, 0);
       }
     }
 
