@@ -1463,6 +1463,10 @@
         return;
       }
     }
+    if (item && (item.venue || item.kind === 'anime_npc') && Study && Study.db.loaded && !window.KotobaUI) {
+      withUI(() => openDialogue(item, true));
+      return;
+    }
     if (item && item.venue && Study && Study.db.loaded && window.KotobaUI && window.KotobaUI.openKeigoModal) {
       const lesson = Study.getVenueKeigoLesson(item.venue);
       if (lesson) {
@@ -2065,8 +2069,23 @@
     }
   }
 
+  // Cycle 10: lazy-module gates. First intent loads the system, then re-enters.
+  function lazyGate(name, globalName, retry) {
+    if (window[globalName]) return false;
+    if (window.KotobaLazy) {
+      showToast('불러오는 중…');
+      window.KotobaLazy.load(name).then(retry).catch(() => showToast('로딩에 실패했어요. 다시 시도해 주세요.'));
+    }
+    return true;
+  }
+  function withUI(fn) {
+    if (window.KotobaUI) { fn(window.KotobaUI); return; }
+    if (window.KotobaLazy) window.KotobaLazy.load('study-ui').then(fn).catch(() => showToast('로딩에 실패했어요. 다시 시도해 주세요.'));
+  }
+
   function enterShop(shop, autoTalkNpc) {
-    if (!shop || !window.ShibuyaInteriors) return;
+    if (!shop) return;
+    if (lazyGate('interior', 'ShibuyaInteriors', () => enterShop(shop, autoTalkNpc))) return;
     if (Sound.shopBell) Sound.shopBell();
     else Sound.ui();
 
@@ -2143,9 +2162,9 @@
           showToast(`단서 발견! [${foundQ.title}] 목표 달성 — 모험 길드에서 보상을 받으세요!`);
         }
         const pendingDel = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
-        if (pendingDel && window.KotobaUI && window.KotobaUI.openDungeonQuizModal) {
+        if (pendingDel) {
           setTimeout(() => {
-            window.KotobaUI.openDungeonQuizModal({
+            withUI((ui) => ui.openDungeonQuizModal({
               title: `배달 완료: ${pendingDel.title}`,
               icon: 'gift',
               count: 1,
@@ -2162,7 +2181,7 @@
                 showToast(`배달 성공! [${pendingDel.title}] 완료 가능 — 상단 퀘스트 바를 탭해 보상 수령!`);
               },
               onFail: () => showToast('다시 말을 걸어 정중하게 배달해 보세요!')
-            });
+            }));
           }, 420);
         } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo') {
           const svcHint = shop.id === 'shop_ramen' ? '상단 퀘스트 바 → 대장간·상점에서 一蘭 라멘 버프를 주문할 수 있습니다!'
@@ -2230,6 +2249,7 @@
   }
 
   function enterOutskirts() {
+    if (lazyGate('outskirts', 'ShibuyaOutskirts', () => enterOutskirts())) return;
     runDoorFade(() => {
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
       if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
@@ -2289,6 +2309,7 @@
   }
 
   function enterDungeon(floorNum) {
+    if (lazyGate('dungeon', 'ShibuyaDungeon', () => enterDungeon(floorNum))) return;
     const f = Math.max(1, Math.min(20, Number(floorNum) || 1));
     runDoorFade(() => {
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
@@ -2428,6 +2449,7 @@
       window.KotobaUI.renderPhoneTab(tab || 'home');
     } else {
       renderPhoneTab(tab || 'travel');
+      withUI((ui) => { if (state.mode === 'phone') ui.renderPhoneTab(tab || 'home'); });
     }
     phoneModal.classList.remove('hidden');
     Sound.ui();
@@ -2630,7 +2652,8 @@
   }
 
   function interactWithNpc(npc) {
-    if (!npc || !Study || !Study.db.loaded || !window.KotobaUI) return;
+    if (!npc || !Study || !Study.db.loaded) return;
+    if (!window.KotobaUI) { withUI(() => interactWithNpc(npc)); return; }
     Sound.ui();
     const cameFromInterior = state.mode === 'interior';
     state.prevMode = state.mode;
@@ -2751,8 +2774,7 @@
       Sound.ui();
       if (it.portal.id === 'return_shibuya') returnToWorld();
       else if (it.portal.id === 'enter_dungeon') {
-        if (window.KotobaUI && window.KotobaUI.openRpgHubModal) window.KotobaUI.openRpgHubModal('dungeon');
-        else enterDungeon(1);
+        withUI((ui) => ui.openRpgHubModal('dungeon'));
       } else if (it.portal.id === 'outskirts_camp') {
         healPlayer(state.maxHp, state.maxSp);
         Sound.reward();
@@ -2784,9 +2806,9 @@
       }
       return;
     }
-    if (it.kind === 'dungeon_chest' && window.KotobaUI && window.KotobaUI.openDungeonQuizModal) {
+    if (it.kind === 'dungeon_chest') {
       Sound.ui();
-      window.KotobaUI.openDungeonQuizModal({
+      withUI((ui) => ui.openDungeonQuizModal({
         title: it.special ? '보스 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
         icon: 'gift',
         count: 1,
@@ -2804,15 +2826,15 @@
           updateHudBars();
         },
         onFail: () => showToast('상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요!')
-      });
+      }));
       return;
     }
     if (it.kind === 'dungeon_elevator') {
       Sound.ui();
       if (it.unlocked) {
-        if (window.KotobaUI && window.KotobaUI.openRpgHubModal) window.KotobaUI.openRpgHubModal('dungeon');
-      } else if (window.KotobaUI && window.KotobaUI.openDungeonQuizModal) {
-        window.KotobaUI.openDungeonQuizModal({
+        withUI((ui) => ui.openRpgHubModal('dungeon'));
+      } else {
+        withUI((ui) => ui.openDungeonQuizModal({
           title: `${it.floor}층 엘리베이터 봉인 해제 (3문제)`,
           icon: 'bolt',
           count: 3,
@@ -2823,7 +2845,7 @@
             showToast(`${it.floor}층 엘리베이터 영구 해금 완료! 이제 언제든 ${it.floor}층으로 직통 이동할 수 있습니다!`);
           },
           onFail: () => showToast('3문제 중 2문제 이상 맞히면 엘리베이터 봉인이 풀립니다. 다시 도전해 보세요!')
-        });
+        }));
       }
       return;
     }
@@ -2832,7 +2854,7 @@
       return;
     }
     Sound.ui();
-    if (it.action === 'rpg_hub' && window.KotobaUI && window.KotobaUI.openRpgHubModal) window.KotobaUI.openRpgHubModal('quests');
+    if (it.action === 'rpg_hub') withUI((ui) => ui.openRpgHubModal('quests'));
     else if (it.action === 'outskirts') enterOutskirts();
     else if (it.action === 'purge') enterPurgeMode();
     else if (it.action === 'boss') enterBossMode();
@@ -3124,18 +3146,14 @@
   if (btnPetCmdWardrobe) btnPetCmdWardrobe.addEventListener('pointerdown', (e) => {
     e.stopPropagation(); e.preventDefault();
     closePetQuickMenu();
-    if (window.KotobaUI && window.KotobaUI.openWardrobeModal) {
-      Sound.ui();
-      window.KotobaUI.openWardrobeModal();
-    }
+    Sound.ui();
+    openPhone('shiba'); // wardrobe lives in the shiba phone tab (was a dead openWardrobeModal call)
   });
   if (btnItemMap) {
     btnItemMap.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      if (window.KotobaUI && window.KotobaUI.openFullMapModal) {
-        Sound.ui();
-        window.KotobaUI.openFullMapModal();
-      }
+      Sound.ui();
+      withUI((ui) => ui.openFullMapModal());
     });
   }
 
@@ -3166,7 +3184,7 @@
   });
   document.querySelectorAll('.p-tab').forEach((t) => t.addEventListener('click', () => {
     if (window.KotobaUI && window.KotobaUI.renderPhoneTab) window.KotobaUI.renderPhoneTab(t.dataset.tab);
-    else renderPhoneTab(t.dataset.tab);
+    else { renderPhoneTab(t.dataset.tab); withUI((ui) => { if (state.mode === 'phone') ui.renderPhoneTab(t.dataset.tab); }); }
   }));
   window.addEventListener('kotoba:profile-updated', () => {
     updateHudBars();
@@ -3183,10 +3201,8 @@
     minimapWrap.addEventListener('click', (e) => {
       e.stopPropagation();
       if (state.mode !== 'world') return;
-      if (window.KotobaUI && window.KotobaUI.openFullMapModal) {
-        Sound.ui();
-        window.KotobaUI.openFullMapModal();
-      }
+      Sound.ui();
+      withUI((ui) => ui.openFullMapModal());
     });
   }
   if (btnGpsClear) {

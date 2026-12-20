@@ -1,0 +1,167 @@
+// Cycle 10: lazy module loader + study boot + SW registration + debug overlay.
+// Heavy mode systems (interior/outskirts/dungeon/study-ui, ~88KB gzip) are
+// no longer parsed at boot; they load on first intent and are prefetched
+// during idle time after the title is up.
+(function () {
+  'use strict';
+  var VERSION = 'c10';
+  var MODULES = {
+    'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
+    interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
+    outskirts: { src: 'js/outskirts-system.js', global: 'ShibuyaOutskirts' },
+    dungeon: { src: 'js/dungeon-system.js', global: 'ShibuyaDungeon' }
+  };
+  var pending = {};
+  var loaded = {};
+
+  function load(name) {
+    var mod = MODULES[name];
+    if (!mod) return Promise.reject(new Error('unknown module ' + name));
+    if (window[mod.global]) { loaded[name] = true; return Promise.resolve(window[mod.global]); }
+    if (pending[name]) return pending[name];
+    pending[name] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = mod.src + '?v=' + VERSION;
+      s.async = true;
+      s.onload = function () {
+        if (window[mod.global]) { loaded[name] = true; resolve(window[mod.global]); }
+        else { delete pending[name]; reject(new Error(name + ' loaded but ' + mod.global + ' missing')); }
+      };
+      s.onerror = function () { delete pending[name]; reject(new Error('failed to load ' + name)); };
+      document.head.appendChild(s);
+    });
+    return pending[name];
+  }
+
+  // Idle prefetch: warm HTTP/SW cache without parsing. Skipped on
+  // data-saver / very slow connections so first paint stays cheap.
+  function prefetchIdle() {
+    var conn = navigator.connection;
+    if (conn && (conn.saveData || /2g/.test(conn.effectiveType || ''))) return;
+    var queue = ['interior', 'study-ui', 'outskirts', 'dungeon'];
+    var step = function () {
+      var name = queue.shift();
+      if (!name) return;
+      if (!window[MODULES[name].global]) {
+        var link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.as = 'script';
+        link.href = MODULES[name].src + '?v=' + VERSION;
+        document.head.appendChild(link);
+      }
+      schedule();
+    };
+    var schedule = function () {
+      if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 4000 });
+      else setTimeout(step, 1500);
+    };
+    schedule();
+  }
+
+  window.KotobaLazy = {
+    version: VERSION,
+    load: load,
+    isLoaded: function (name) { return !!loaded[name] || !!(MODULES[name] && window[MODULES[name].global]); },
+    loadedNames: function () { return Object.keys(MODULES).filter(function (n) { return window.KotobaLazy.isLoaded(n); }); }
+  };
+
+  // --- Study boot (moved from study-ui.js tail, cycle 10) ---
+  // study-ui used to be the only Study.init() caller; without this the
+  // title world, daily panel and profile card would never come up.
+  var Study = window.KotobaStudy;
+  function ico(name, cls) { return window.KotobaIcon ? window.KotobaIcon(name, cls) : ''; }
+  function updateTitleProfileCard() {
+    if (!Study) return;
+    var p = Study.profile;
+    var slot = document.getElementById('title-shiba-slot');
+    var summary = document.getElementById('title-profile-summary');
+    if (slot) slot.innerHTML = Study.renderShibaAvatarHtml(68, 'title-shiba');
+    if (summary) {
+      var due = Study.getDueReviews().length;
+      summary.innerHTML = '<span>LV.' + p.level + ' ' + Study.escapeHtml(Study.getLevelTitle(p.level)) + '</span>' +
+        '<span class="meta-sep"></span><span class="meta-chip">' + ico('flame') + ' ' + p.streakDays + '일</span>' +
+        '<span class="meta-chip">' + ico('paw') + ' ' + p.stamps + '</span>' +
+        '<span class="meta-chip">복습 ' + due + '</span>';
+    }
+    document.body.classList.toggle('furigana-on', p.furiganaOn !== false);
+    document.body.classList.toggle('pitch-on', p.pitchAccentOn !== false);
+    var btnF = document.getElementById('btn-furigana');
+    var btnP = document.getElementById('btn-pitch');
+    if (btnF) btnF.classList.toggle('active', p.furiganaOn !== false);
+    if (btnP) btnP.classList.toggle('active', p.pitchAccentOn !== false);
+  }
+  if (Study) {
+    updateTitleProfileCard();
+    window.addEventListener('kotoba:profile-updated', updateTitleProfileCard);
+    window.addEventListener('kotoba:study-ready', updateTitleProfileCard);
+    Study.init();
+  }
+
+  // --- Title/HUD bindings that used to live in study-ui ---
+  // Each stub no-ops once study-ui is loaded, because study-ui registers
+  // its own handler for the same button (avoids double-fire).
+  function bindLazy(id, event, fn) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener(event, function (e) {
+      if (window.KotobaUI) return; // study-ui's own handler will run
+      e.stopPropagation();
+      load('study-ui').then(function (ui) { fn(ui); }).catch(function () {});
+    });
+  }
+  bindLazy('btn-title-leveltest', 'click', function (ui) { ui.openLevelTest(); });
+  bindLazy('hud-quest', 'click', function (ui) { ui.openRpgHubModal('quests'); });
+  bindLazy('btn-item-rpg', 'pointerdown', function (ui) { ui.openRpgHubModal('quests'); });
+  var shibaBtn = document.getElementById('hud-shiba-btn');
+  if (shibaBtn) shibaBtn.addEventListener('click', function () {
+    if (window.KotobaUI) return;
+    if (window.KotobaGame) window.KotobaGame.openPhone('shiba');
+  });
+
+  // --- Service Worker ---
+  // HTML is network-first and every asset URL carries ?v=VERSION, so a new
+  // deploy can never strand players on a stale mix. Update is announced,
+  // never forced mid-play.
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        reg.addEventListener('updatefound', function () {
+          var worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', function () {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              if (window.KotobaGame && window.KotobaGame.showToast) {
+                window.KotobaGame.showToast('새 버전이 준비됐어요. 다음에 새로고침하면 적용됩니다.', 4200);
+              }
+            }
+          });
+        });
+      }).catch(function () { /* SW is an enhancement; game runs without it */ });
+    });
+  }
+
+  // --- Debug overlay (?debug=1 only; invisible to normal players) ---
+  if (/[?&]debug=1/.test(location.search)) {
+    var errors = 0;
+    window.addEventListener('error', function () { errors++; });
+    window.addEventListener('unhandledrejection', function () { errors++; });
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:rgba(0,0,0,.72);color:#7CFC98;font:12px/1.5 monospace;padding:6px 9px;border-radius:8px;pointer-events:none;white-space:pre';
+    document.body.appendChild(box);
+    var frames = 0, last = performance.now(), fps = 0;
+    (function tick(now) {
+      frames++;
+      if (now - last >= 1000) { fps = frames; frames = 0; last = now; }
+      requestAnimationFrame(tick);
+    })(performance.now());
+    setInterval(function () {
+      box.textContent = 'fps ' + fps + '  errors ' + errors + '\n' +
+        'lazy: ' + (window.KotobaLazy.loadedNames().join(',') || '-') + '\n' +
+        'sw: ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'active' : 'none') +
+        '  v=' + VERSION;
+    }, 500);
+  }
+
+  if (document.readyState === 'complete') prefetchIdle();
+  else window.addEventListener('load', prefetchIdle);
+})();
