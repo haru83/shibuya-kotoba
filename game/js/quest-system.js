@@ -90,11 +90,11 @@
     if (it.category !== 'consumable') return { ok: false, msg: '소비 아이템이 아닙니다.' };
     if (getItemCount(itemId) <= 0) return { ok: false, msg: `${it.nameKo}이(가) 부족합니다.` };
     removeItem(itemId, 1);
-    if (it.buffAtkPct && it.buffDurationSec) {
+    if ((it.buffAtkPct || it.buffDropPct) && it.buffDurationSec) {
       state.activeBuff = {
         name: it.nameKo,
-        atkPct: it.buffAtkPct,
-        dropPct: 0,
+        atkPct: it.buffAtkPct || 0,
+        dropPct: it.buffDropPct || 0,
         expiresAt: Date.now() + it.buffDurationSec * 1000
       };
       save();
@@ -104,7 +104,7 @@
       item: it,
       healHp: it.healHp || 0,
       healSp: it.healSp || 0,
-      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}`
+      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}`
     };
   }
 
@@ -433,6 +433,18 @@
         qState.kills[mobId] = (Number(qState.kills[mobId]) || 0) + 1;
         updated = true;
       }
+    }
+    // Register the defeated monster's name word into the FSRS deck (like recordGather).
+    const mob = D && D.MONSTERS[mobId];
+    if (mob && window.KotobaStudy && window.KotobaStudy.registerWord) {
+      window.KotobaStudy.registerWord({
+        word: mob.nameJa,
+        reading: mob.reading,
+        meaning: mob.nameKo,
+        exampleJa: `${mob.nameJa}を倒しました。`,
+        exampleKo: `${mob.nameKo}을(를) 처치했습니다.`,
+        source: '시부야 RPG 토벌'
+      });
     }
     save();
     return updated;

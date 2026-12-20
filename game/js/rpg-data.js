@@ -84,6 +84,132 @@
       descKo: 'HP +55, SP 완충 + 3분간 공격력 +15% 버프!'
     },
 
+
+    // --- Cycle 2: Forest Gathering (donguri / momiji) ---
+    donguri: {
+      id: 'donguri', nameJa: 'どんぐり', reading: 'どんぐり', nameKo: '도토리',
+      category: 'material', price: 400, icon: 'leaf',
+      descKo: '요요기 숲 참나무 아래에서 주운 반짝이는 도토리. 숲 요괴들이 좋아합니다.'
+    },
+    momiji: {
+      id: 'momiji', nameJa: '紅葉', reading: 'もみじ', nameKo: '단풍잎',
+      category: 'material', price: 700, icon: 'star',
+      descKo: '붉게 물든 단풍잎. 료칸 장식과 언령 제련에 쓰이는 가을의 재료.'
+    },
+
+    // --- Cycle 2: Snacks, Drinks & Buff Consumables ---
+    ichigo: {
+      id: 'ichigo', nameJa: 'いちご', reading: 'いちご', nameKo: '딸기',
+      category: 'consumable', price: 500, icon: 'snack',
+      healHp: 25, healSp: 20,
+      descKo: 'HP +25, SP +20 회복. 숲 가장자리에서 딴 달콤한 딸기.'
+    },
+    kuri: {
+      id: 'kuri', nameJa: '栗', reading: 'くり', nameKo: '밤',
+      category: 'consumable', price: 550, icon: 'snack',
+      healHp: 35, healSp: 15,
+      descKo: 'HP +35, SP +15 회복. 고소하게 구운 가을 밤.'
+    },
+    hachimitsu: {
+      id: 'hachimitsu', nameJa: '蜂蜜', reading: 'はちみつ', nameKo: '꿀',
+      category: 'consumable', price: 900, icon: 'gift',
+      healHp: 50, healSp: 40,
+      descKo: 'HP +50, SP +40 회복. 요요기 숲 벌집에서 모은 진한 꿀.'
+    },
+    taiyaki: {
+      id: 'taiyaki', nameJa: 'たい焼き', reading: 'たいやき', nameKo: '붕어빵',
+      category: 'consumable', price: 950, icon: 'snack',
+      healHp: 65, healSp: 35,
+      descKo: 'HP +65, SP +35 회복. 팥소가 가득한 따끈한 붕어빵.'
+    },
+    dango: {
+      id: 'dango', nameJa: '団子', reading: 'だんご', nameKo: '당고',
+      category: 'consumable', price: 850, icon: 'snack',
+      healHp: 50, healSp: 55,
+      descKo: 'HP +50, SP +55 회복. 쫀득한 삼색 당고 꼬치.'
+    },
+    ramune: {
+      id: 'ramune', nameJa: 'ラムネ', reading: 'らむね', nameKo: '라무네',
+      category: 'consumable', price: 750, icon: 'bolt',
+      healHp: 20, healSp: 70,
+      descKo: 'HP +20, SP +70 회복. 구슬이 딸깍거리는 청량한 라무네.'
+    },
+    ocha: {
+      id: 'ocha', nameJa: 'お茶', reading: 'おちゃ', nameKo: '차',
+      category: 'consumable', price: 700, icon: 'leaf',
+      healHp: 30, healSp: 80,
+      descKo: 'HP +30, SP +80 회복. 마음을 가라앉히는 따뜻한 차 한 잔.'
+    },
+    genki_drink: {
+      id: 'genki_drink', nameJa: '元気ドリンク', reading: 'げんきドリンク', nameKo: '원기 드링크',
+      category: 'consumable', price: 2400, icon: 'bolt',
+      healHp: 40, healSp: 60, buffAtkPct: 20, buffDropPct: 10, buffDurationSec: 180,
+      descKo: 'HP +40, SP +60 회복 + 3분간 공격력 +20% · 드롭률 +10% 버프!'
+    },
+    omamori: {
+      id: 'omamori', nameJa: 'お守り', reading: 'おまもり', nameKo: '부적',
+      category: 'consumable', price: 2600, icon: 'star',
+      healHp: 80, healSp: 50, buffDropPct: 20, buffDurationSec: 240,
+      descKo: 'HP +80, SP +50 회복 + 4분간 드롭률 +20% 행운 버프!'
+    },
+
+    // --- Cycle 2: Yokai Drop Materials ---
+    kappa_no_sara: {
+      id: 'kappa_no_sara', nameJa: '河童の皿', reading: 'かっぱのさら', nameKo: '갓파 접시',
+      category: 'material', price: 950, icon: 'star',
+      descKo: '갓파 머리 위 물 접시 조각. 마르면 갓파의 힘이 빠진다는 그 접시.'
+    },
+    karasu_hane: {
+      id: 'karasu_hane', nameJa: '烏の羽', reading: 'からすのはね', nameKo: '까마귀 깃털',
+      category: 'material', price: 800, icon: 'book',
+      descKo: '윤기 나는 검은 깃털. 바람 언령을 담기 좋은 가벼운 재료.'
+    },
+    kodama_no_eda: {
+      id: 'kodama_no_eda', nameJa: '木霊の枝', reading: 'こだまのえだ', nameKo: '고다마 가지',
+      category: 'material', price: 1100, icon: 'leaf',
+      descKo: '숲의 정령 고다마가 지키던 가지. 희미하게 치유의 기운이 돕니다.'
+    },
+    koori_kakera: {
+      id: 'koori_kakera', nameJa: '氷の欠片', reading: 'こおりのかけら', nameKo: '얼음 조각',
+      category: 'material', price: 1350, icon: 'star',
+      descKo: '유키온나의 냉기가 응결된 얼음 조각. 손에 쥐면 서늘합니다.'
+    },
+    kaminari_ishi: {
+      id: 'kaminari_ishi', nameJa: '雷石', reading: 'かみなりいし', nameKo: '번개석',
+      category: 'material', price: 1500, icon: 'bolt',
+      descKo: '라이주가 떨어뜨린 번개를 머금은 돌. 가끔 파직거립니다.'
+    },
+    hi_no_tane: {
+      id: 'hi_no_tane', nameJa: '火の種', reading: 'ひのたね', nameKo: '불씨',
+      category: 'material', price: 1200, icon: 'flame',
+      descKo: '바케초친의 등불에서 남은 꺼지지 않는 불씨.'
+    },
+    washi: {
+      id: 'washi', nameJa: '和紙', reading: 'わし', nameKo: '화지',
+      category: 'material', price: 850, icon: 'book',
+      descKo: '요괴들이 몸에 두르던 질긴 일본 전통 종이. 부적 제작 재료.'
+    },
+    suzu: {
+      id: 'suzu', nameJa: '鈴', reading: 'すず', nameKo: '방울',
+      category: 'material', price: 1050, icon: 'star',
+      descKo: '맑은 소리가 나는 작은 방울. 액운을 쫓는다고 전해집니다.'
+    },
+    kumo_no_ito: {
+      id: 'kumo_no_ito', nameJa: '蜘蛛の糸', reading: 'くものいと', nameKo: '거미줄 실',
+      category: 'material', price: 1650, icon: 'book',
+      descKo: '조로구모가 뽑은 강철처럼 질긴 거미줄 실.'
+    },
+    gin_no_suna: {
+      id: 'gin_no_suna', nameJa: '銀の砂', reading: 'ぎんのすな', nameKo: '은모래',
+      category: 'material', price: 1000, icon: 'star',
+      descKo: '던전 광석과 항아리에서 가끔 나오는 반짝이는 은빛 모래.'
+    },
+    hoshi_no_kakera: {
+      id: 'hoshi_no_kakera', nameJa: '星の欠片', reading: 'ほしのかけら', nameKo: '별 조각',
+      category: 'material', price: 2200, icon: 'trophy',
+      descKo: '시키가미가 소환의 대가로 남긴 별빛 조각. 최상급 재료.'
+    },
+
     // --- Quest Delivery Key Items ---
     delivery_latte: {
       id: 'delivery_latte', nameJa: '温かい抹茶ラテ', reading: 'あたたかいまっちゃラテ', nameKo: '따뜻한 말차 라떼',
@@ -136,7 +262,7 @@
     }
   ];
 
-  // 8 Distinct Monsters + 2 Bosses (Blender GLB + Distinct AI Patterns)
+  // 20 Distinct Monsters + 2 Bosses (Blender GLB + Distinct AI Patterns)
   const MONSTERS = {
     slime: {
       id: 'slime', nameJa: '墨スライム', reading: 'すみスライム', nameKo: '먹물 슬라임',
@@ -194,6 +320,93 @@
       behavior: 'heavy_slam', scale: 1.32, radius: 1.02, color: 0xdc2626,
       floors: [16, 20]
     },
+
+    // --- Cycle 2: 12 New Yokai (reused GLB + tint/scale distinction) ---
+    kappa: {
+      id: 'kappa', nameJa: '河童', reading: 'かっぱ', nameKo: '갓파',
+      model: 'mob_slime', weak: 'thunder', hp: 82, atk: 11, speed: 2.6,
+      xp: 19, yen: 560, dropId: 'kappa_no_sara', dropChance: 0.68,
+      behavior: 'splash_dash', scale: 0.98, radius: 0.72, color: 0x14b8a6, tint: 0x14b8a6,
+      outskirts: true
+    },
+    karasu: {
+      id: 'karasu', nameJa: '烏', reading: 'からす', nameKo: '까마귀',
+      model: 'mob_bat', weak: 'wind', hp: 55, atk: 11, speed: 3.5,
+      xp: 16, yen: 480, dropId: 'karasu_hane', dropChance: 0.65,
+      behavior: 'dive_bomb', scale: 0.92, radius: 0.66, color: 0x111827, tint: 0x1f2937,
+      floors: [1, 10], outskirts: true
+    },
+    kodama: {
+      id: 'kodama', nameJa: '木霊', reading: 'こだま', nameKo: '고다마',
+      model: 'mob_mushroom', weak: 'fire', hp: 72, atk: 8, speed: 2.8,
+      xp: 24, yen: 700, dropId: 'kodama_no_eda', dropChance: 0.7,
+      behavior: 'healer', scale: 0.82, radius: 0.62, color: 0xd9f99d, tint: 0xa3e635,
+      floors: [6, 15], outskirts: true
+    },
+    yuki_onna: {
+      id: 'yuki_onna', nameJa: '雪女', reading: 'ゆきおんな', nameKo: '유키온나',
+      model: 'mob_fude', weak: 'fire', hp: 150, atk: 19, speed: 2.3,
+      xp: 38, yen: 1220, dropId: 'koori_kakera', dropChance: 0.72,
+      behavior: 'frost_zone', scale: 1.18, radius: 0.8, color: 0xbae6fd, tint: 0x7dd3fc,
+      floors: [11, 20]
+    },
+    raiju: {
+      id: 'raiju', nameJa: '雷獣', reading: 'らいじゅう', nameKo: '라이주',
+      model: 'mob_tanuki', weak: 'wind', hp: 132, atk: 18, speed: 3.2,
+      xp: 37, yen: 1180, dropId: 'kaminari_ishi', dropChance: 0.72,
+      behavior: 'chain_lightning', scale: 1.0, radius: 0.74, color: 0xfacc15, tint: 0xfacc15,
+      floors: [11, 20]
+    },
+    bake_chochin: {
+      id: 'bake_chochin', nameJa: '化け提灯', reading: 'ばけちょうちん', nameKo: '바케초친',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 78, atk: 21, speed: 3.4,
+      xp: 27, yen: 820, dropId: 'hi_no_tane', dropChance: 0.7,
+      behavior: 'explode', scale: 1.02, radius: 0.72, color: 0xf97316, tint: 0xfb923c,
+      floors: [6, 15]
+    },
+    nopperabo: {
+      id: 'nopperabo', nameJa: 'のっぺらぼう', reading: 'のっぺらぼう', nameKo: '놋페라보',
+      model: 'mob_fude', weak: 'thunder', hp: 235, atk: 18, speed: 3.0,
+      xp: 42, yen: 1350, dropId: 'washi', dropChance: 0.7,
+      behavior: 'mimic', scale: 1.16, radius: 0.84, color: 0xf5f0e6, tint: 0xe7e5e4,
+      floors: [11, 20]
+    },
+    rokurokubi: {
+      id: 'rokurokubi', nameJa: 'ろくろ首', reading: 'ろくろくび', nameKo: '로쿠로쿠비',
+      model: 'mob_fude', weak: 'ice', hp: 185, atk: 22, speed: 2.4,
+      xp: 44, yen: 1420, dropId: 'suzu', dropChance: 0.72,
+      behavior: 'long_reach', scale: 1.24, radius: 0.8, color: 0xfda4af, tint: 0xf472b6,
+      floors: [16, 20]
+    },
+    jorogumo: {
+      id: 'jorogumo', nameJa: '絡新婦', reading: 'じょろうぐも', nameKo: '조로구모',
+      model: 'mob_golem', weak: 'fire', hp: 205, atk: 21, speed: 2.2,
+      xp: 46, yen: 1500, dropId: 'kumo_no_ito', dropChance: 0.74,
+      behavior: 'web_slow', scale: 1.08, radius: 0.92, color: 0x581c87, tint: 0x7e22ce,
+      floors: [16, 20]
+    },
+    bake_neko: {
+      id: 'bake_neko', nameJa: '化け猫', reading: 'ばけねこ', nameKo: '바케네코',
+      model: 'mob_tanuki', weak: 'wind', hp: 70, atk: 12, speed: 3.3,
+      xp: 20, yen: 600, dropId: 'suzu', dropChance: 0.62,
+      behavior: 'pounce', scale: 0.88, radius: 0.66, color: 0x312e81, tint: 0x6366f1,
+      floors: [3, 10], outskirts: true
+    },
+    karakasa: {
+      id: 'karakasa', nameJa: '唐傘お化け', reading: 'からかさおばけ', nameKo: '카라카사',
+      model: 'mob_mushroom', weak: 'thunder', hp: 68, atk: 11, speed: 2.5,
+      xp: 17, yen: 520, dropId: 'washi', dropChance: 0.64,
+      behavior: 'umbrella_hop', scale: 1.08, radius: 0.74, color: 0xdc2626, tint: 0xef4444,
+      floors: [1, 10]
+    },
+    shikigami: {
+      id: 'shikigami', nameJa: '式神', reading: 'しきがみ', nameKo: '시키가미',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 175, atk: 20, speed: 2.6,
+      xp: 48, yen: 1580, dropId: 'hoshi_no_kakera', dropChance: 0.74,
+      behavior: 'summoner', scale: 1.05, radius: 0.76, color: 0xe0f2fe, tint: 0x38bdf8,
+      floors: [16, 20]
+    },
+
     tengu: {
       id: 'tengu', nameJa: '大天狗', reading: 'だいてんぐ', nameKo: '10층 수호자 다이텐구',
       model: 'mob_tengu', weak: 'ice', hp: 460, atk: 22, speed: 2.8,
@@ -217,7 +430,7 @@
       nameJa: '廃駅トンネル', reading: 'はいえきトンネル', nameKo: '지하철 폐역 터널',
       floorColor: 0x334155, wallColor: 0x1e293b, accentColor: 0x38bdf8, fogColor: 0x0f172a,
       oreColor: 0x64748b, oreCrystal: 0x38bdf8,
-      mobs: ['slime', 'bat', 'tanuki'],
+      mobs: ['slime', 'bat', 'tanuki', 'karasu', 'karakasa', 'bake_neko'],
       jlptHint: 'N5'
     },
     {
@@ -225,7 +438,7 @@
       nameJa: '苔むす代々木洞窟', reading: 'こけむすよよぎどうくつ', nameKo: '요요기 이끼 동굴',
       floorColor: 0x2d4a3e, wallColor: 0x1b3329, accentColor: 0x47ff9c, fogColor: 0x0d2219,
       oreColor: 0x4b5563, oreCrystal: 0x47ff9c,
-      mobs: ['tanuki', 'mushroom', 'fude', 'bat'],
+      mobs: ['tanuki', 'mushroom', 'fude', 'bat', 'karasu', 'kodama', 'bake_chochin', 'bake_neko', 'karakasa'],
       jlptHint: 'N5~N4'
     },
     {
@@ -233,7 +446,7 @@
       nameJa: '紅鳥居の石窟', reading: 'べにとりいのせっくつ', nameKo: '붉은 도리이 석굴',
       floorColor: 0x3f2328, wallColor: 0x281418, accentColor: 0xff5c8a, fogColor: 0x1c0b10,
       oreColor: 0x57534e, oreCrystal: 0xffd166,
-      mobs: ['fude', 'golem', 'kitsunebi'],
+      mobs: ['fude', 'golem', 'kitsunebi', 'kodama', 'yuki_onna', 'raiju', 'bake_chochin', 'nopperabo'],
       jlptHint: 'N4~N3'
     },
     {
@@ -241,7 +454,7 @@
       nameJa: '電脳書道・深淵書庫', reading: 'でんのうしょどう・しんえんしょこ', nameKo: '네온 서예 심연 고서고',
       floorColor: 0x1c1b36, wallColor: 0x111026, accentColor: 0x00f0ff, fogColor: 0x090818,
       oreColor: 0x334155, oreCrystal: 0xff2a7a,
-      mobs: ['golem', 'kitsunebi', 'oni'],
+      mobs: ['golem', 'kitsunebi', 'oni', 'rokurokubi', 'jorogumo', 'shikigami', 'yuki_onna', 'raiju', 'nopperabo'],
       jlptHint: 'N3~N2'
     }
   ];
@@ -320,7 +533,7 @@
       title: '[메인 2] 검을 들어라! 먹물 슬라임 정화',
       jpPrompt: '墨スライム(すみスライム)を3体倒して、剣術(けんじゅつ)の腕を見せてみろ！',
       descKo: '요요기 숲길 또는 던전 1층에서 墨スライム(먹물 슬라임) 3마리를 검으로 처치하세요. (약점: 火)',
-      hintKo: '하단 속성에서 火(불)를 선택하고 斬 버튼으로 베면 2배 약점 브레이크!',
+      hintKo: '약점 속성(火)은 자동으로 선택됩니다. 斬 버튼으로 베면 약점 브레이크!',
       targetZone: 'outskirts',
       objectives: [{ kind: 'kill', mobId: 'slime', count: 3 }],
       rewards: { xp: 55, yen: 3500, stamps: 3, items: { take: 3 } }
@@ -370,7 +583,7 @@
       title: '[메인 6] 이끼 동굴의 빛나는 버섯 채집',
       jpPrompt: '6階〜10階の苔洞窟(こけどうくつ)で「光るきのこ」を3個集めてきてください！',
       descKo: '5층 엘리베이터를 타고 6~10층으로 내려가 苔キノコ를 처치하고 光るきのこ 3개를 모아오세요.',
-      hintKo: '苔キノコ(이끼 버섯)는 火(불) 속성에 약합니다. 포자 폭발 예고원을 대시로 피하세요!',
+      hintKo: '苔キノコ(이끼 버섯) 약점 火(불)는 자동 선택됩니다. 포자 폭발 예고원을 대시로 피하세요!',
       targetZone: 'dungeon',
       objectives: [{ kind: 'item', itemId: 'hikaru_kinoko', count: 3 }],
       consumeItems: true,
@@ -435,7 +648,7 @@
       title: '[토벌] 가나 박쥐 & 요괴 너구리 소탕',
       jpPrompt: '仮名コウモリ3体と化け狸2体を浄化して、修行の成果を見せよ！',
       descKo: '요요기 숲길이나 1~10층 던전에서 가나 박쥐 3마리, 요괴 너구리 2마리를 처치하세요.',
-      hintKo: '박쥐는 風(바람), 너구리는 雷(번개) 속성에 약합니다!',
+      hintKo: '박쥐는 風(바람), 너구리는 雷(번개)가 약점이며 속성은 자동 선택됩니다!',
       targetZone: 'dungeon',
       objectives: [{ kind: 'kill', mobId: 'bat', count: 3 }, { kind: 'kill', mobId: 'tanuki', count: 2 }],
       rewards: { xp: 60, yen: 4000, stamps: 3 }
@@ -467,7 +680,7 @@
       title: '[토벌] 심층 한자 골렘 & 언령석 채굴',
       jpPrompt: '11階以降の「漢字ゴーレム」を2体倒し、「言霊石(ことだまいし)」を3個集めてください！',
       descKo: '11층 이후 석굴에서 한자 골렘 2마리를 처치하고 언령석 3개를 확보하세요.',
-      hintKo: '한자 골렘은 雷(번개) 속성 약점이거나 대시로 등 뒤를 치면 큰 대미지가 들어갑니다!',
+      hintKo: '한자 골렘 약점 雷(번개)는 자동 선택됩니다. 대시로 등 뒤를 치면 큰 대미지가 들어갑니다!',
       targetZone: 'dungeon',
       objectives: [{ kind: 'kill', mobId: 'golem', count: 2 }, { kind: 'item', itemId: 'kotodama_stone', count: 3 }],
       consumeItems: false,
@@ -488,7 +701,7 @@
     },
     shop_pharmacy: {
       title: '시부야 약국 포션 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
     }
   };
 

@@ -397,7 +397,7 @@
     selectedPurgeIdx: 0,
     player: {
       x: 0, y: 0, z: 14, vy: 0, grounded: true, yaw: Math.PI,
-      dashTimer: 0, dashCd: 0, invuln: 0,
+      dashTimer: 0, dashCd: 0, invuln: 0, slowPct: 0, slowTimer: 0,
       slashTimer: 0, slashCombo: 0, walkPhase: 0,
       seated: null
     },
@@ -579,9 +579,46 @@
     state.fxRings.push({ mesh, mat, life: 0.42, maxLife: 0.42, maxScale: maxScale || 4.5 });
   }
 
+  // Element (fire/ice/thunder/wind) is auto-selected from the nearest
+  // enemy's weakness at attack time — no manual element buttons in the HUD.
+  // Weakness rules differ by mode: world/boss break when el.beats === weak,
+  // dungeon/outskirts hit weakness when el.id === def.weak.
+  function autoSelectElement() {
+    let wantIdx = -1;
+    if (state.mode === 'boss' && state.boss.hp > 0) {
+      const weakId = Data.elements[state.boss.weakIdx].id;
+      wantIdx = Data.elements.findIndex((el) => el.beats === weakId);
+    } else if (state.mode === 'world' && state.enemies.length > 0) {
+      let best = null, bestD = 7.0;
+      for (const e of state.enemies) {
+        const d = Math.hypot(e.x - state.player.x, e.z - state.player.z);
+        if (d < bestD) { bestD = d; best = e; }
+      }
+      if (best) wantIdx = Data.elements.findIndex((el) => el.beats === best.weak);
+    } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.findNearestMob) {
+      const m = window.ShibuyaOutskirts.findNearestMob(state.player.x, state.player.z, 7.0);
+      if (m) wantIdx = Data.elements.findIndex((el) => el.id === m.def.weak);
+    } else if (state.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.findNearestMob) {
+      const m = window.ShibuyaDungeon.findNearestMob(state.player.x, state.player.z, 7.0);
+      if (m) wantIdx = Data.elements.findIndex((el) => el.id === m.def.weak);
+    }
+    if (wantIdx >= 0 && wantIdx !== state.selectedElemIdx) {
+      state.selectedElemIdx = wantIdx;
+      const el = Data.elements[wantIdx];
+      if (hero && hero.bladeMat) {
+        hero.bladeMat.color.setHex(el.color);
+        hero.bladeMat.emissive.setHex(el.color);
+      }
+      if (hero && hero.slashArcMat) hero.slashArcMat.color.setHex(el.color);
+      spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z), `${el.kanji} ${el.label} 자동 선택`, 'break');
+    }
+    return Data.elements[state.selectedElemIdx];
+  }
+
   function renderKotobaDock() {
     kotobaDock.innerHTML = '';
     if (state.mode === 'purge') {
+      kotobaDock.style.display = '';
       Data.purgeSlots.forEach((slot, idx) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -596,22 +633,8 @@
         kotobaDock.appendChild(b);
       });
     } else {
-      Data.elements.forEach((el, idx) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'k-slot' + (state.selectedElemIdx === idx ? ' active' : '');
-        b.innerHTML = `<span class="k-kanji" style="color:${el.hex}">${el.kanji}</span><span class="k-sub">${el.label}</span>`;
-        b.addEventListener('pointerdown', (e) => {
-          e.stopPropagation();
-          state.selectedElemIdx = idx;
-          hero.bladeMat.color.setHex(el.color);
-          hero.bladeMat.emissive.setHex(el.color);
-          hero.slashArcMat.color.setHex(el.color);
-          Sound.ui();
-          renderKotobaDock();
-        });
-        kotobaDock.appendChild(b);
-      });
+      // No element buttons: element auto-selects from enemy weakness.
+      kotobaDock.style.display = 'none';
     }
   }
 
@@ -772,7 +795,7 @@
     if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
     if (state.player.slashTimer > 0.14) return;
 
-    const el = Data.elements[state.selectedElemIdx];
+    const el = autoSelectElement();
     state.player.slashTimer = 0.26;
     state.player.slashCombo = (state.player.slashCombo + 1) % 3;
     hero.slashArcMat.color.setHex(el.color);
@@ -1006,7 +1029,7 @@
         onBossDefeated: (def) => { bossHud.classList.add('hidden'); showToast(`${def.nameJa} 격파!`); }
       });
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
-      window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, Data.elements[state.selectedElemIdx].id, 1.0, {
+      window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), `奥義 ${dmg}`, 'break'),
         onKill: (def) => { if (Study) Study.awardReward({ xp: def.xp, yen: 0 }); }
       });
@@ -2322,7 +2345,7 @@
       state.sp = state.maxSp;
       petJoyTimer = 1.1;
       Sound.reward();
-      Sound.speakJP('おにぎり、おいしい！');
+      Sound.playItemVoice('onigiri', 'use', 'おにぎり、おいしい！');
       spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), 'HP/SP FULL!', 'break');
       showToast('시부야 주먹밥으로 체력과 기력이 회복되었습니다.');
       updateHudBars();
@@ -2708,6 +2731,7 @@
           if (itemId && window.KotobaRpg) {
             window.KotobaRpg.recordGather(itemId, 1);
             const it = window.KotobaRpgData && window.KotobaRpgData.ITEMS[itemId];
+            if (it) Sound.playItemVoice(itemId, 'pickup', it.reading || it.nameJa);
             if (it) {
               spawnFloatingText(new THREE.Vector3(state.player.x, 2.5, state.player.z), `+1 ${it.nameJa}`, 'break');
               showToast(`전리품 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
@@ -2739,6 +2763,11 @@
       }
       const dngRes = window.ShibuyaDungeon.update(dt, state.time, state.player, petPos, projectToScreen, {
         onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
+        onPlayerSlow: (slowPct, slowSec) => {
+          // Strongest slow wins; refresh duration. Applied in updatePlayerMovement.
+          if (slowPct >= state.player.slowPct || state.player.slowTimer <= 0) state.player.slowPct = slowPct;
+          state.player.slowTimer = Math.max(state.player.slowTimer, slowSec);
+        },
         onDogHeal: (amt) => {
           if (state.hp < state.maxHp) {
             state.hp = Math.min(state.maxHp, state.hp + amt);
@@ -2759,6 +2788,7 @@
           if (itemId && window.KotobaRpg) {
             window.KotobaRpg.recordGather(itemId, 1);
             const it = window.KotobaRpgData && window.KotobaRpgData.ITEMS[itemId];
+            if (it) Sound.playItemVoice(itemId, 'pickup', it.reading || it.nameJa);
             if (it) {
               spawnFloatingText(new THREE.Vector3(state.player.x, 2.5, state.player.z), `+1 ${it.nameJa}`, 'break');
               showToast(`드롭 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
@@ -2880,6 +2910,11 @@
 
     let speed = state.mode === 'interior' ? 7.6 : (useOsmWorld ? 13.8 : 9.4);
     if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = state.mode === 'interior' ? 14.5 : (useOsmWorld ? 29.0 : 23.0); }
+    if (state.player.slowTimer > 0) {
+      state.player.slowTimer -= dt;
+      speed *= Math.max(0.2, 1 - state.player.slowPct / 100);
+      if (state.player.slowTimer <= 0) state.player.slowPct = 0;
+    }
     else state.cam.targetFov = 54;
 
     if (mag > 0.08 || state.player.dashTimer > 0) {

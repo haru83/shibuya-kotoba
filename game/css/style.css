@@ -868,6 +868,7 @@ body:not(.theme-night) .util-btn.exit-btn {
   margin-bottom: 4px;
 }
 
+.kotoba-dock:empty { display: none !important; }
 .kotoba-dock {
   display: flex;
   gap: 6px;

@@ -12,6 +12,9 @@
   let breakables = [];
   let projectiles = [];
   let lootOrbs = [];
+  let frostZones = [];
+  let mobSeq = 0;
+  let lastPlayerPos = null;
   let ladder = null;
   let chest = null;
   let elevatorPad = null;
@@ -51,6 +54,22 @@
     return el;
   }
 
+  function applyTint(root, tint) {
+    if (!root || !tint) return;
+    const tintColor = new THREE.Color(tint);
+    root.traverse((node) => {
+      if (!node.isMesh || !node.material) return;
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      const cloned = mats.map((mat) => {
+        const c = mat.clone();
+        if (c.color) c.color.lerp(tintColor, 0.55);
+        if (c.emissive) c.emissive.lerp(tintColor, 0.18);
+        return c;
+      });
+      node.material = Array.isArray(node.material) ? cloned : cloned[0];
+    });
+  }
+
   function makeMobVisual(def) {
     const group = new THREE.Group();
     const grad = Toon.getToonGradient();
@@ -71,7 +90,7 @@
     group.add(shadow);
 
     const teleMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
-    const teleRadius = def.isBoss ? 3.2 : (def.behavior === 'spore_aoe' || def.behavior === 'heavy_slam' ? 2.6 : 1.5);
+    const teleRadius = def.isBoss ? 3.2 : (['spore_aoe', 'heavy_slam', 'explode', 'frost_zone'].includes(def.behavior) ? 2.6 : def.behavior === 'long_reach' ? 3.4 : 1.5);
     const tele = new THREE.Mesh(new THREE.RingGeometry(0.4, teleRadius, 28), teleMat);
     tele.rotation.x = -Math.PI / 2;
     tele.position.y = 0.06;
@@ -85,7 +104,9 @@
       Assets.loadAsset(def.model).then((tpl) => {
         if (!tpl || !group.parent) return;
         fb.visible = false;
-        modelHolder.add(tpl.clone(true));
+        const clone = tpl.clone(true);
+        applyTint(clone, def.tint);
+        modelHolder.add(clone);
       });
     }
 
@@ -102,6 +123,8 @@
     breakables = [];
     projectiles = [];
     lootOrbs = [];
+    frostZones = [];
+    lastPlayerPos = null;
     ladder = null;
     chest = null;
     elevatorPad = null;
@@ -160,6 +183,57 @@
       }
     });
     chest = { x, z, holder, labelEl, opened: false, special: !!special };
+  }
+
+
+  function refreshMobLabel(m) {
+    if (!m.labelEl) return;
+    m.labelEl.innerHTML = `<span class="nb-name">${m.def.nameJa}</span><span class="nb-title">弱:${m.weakEl.kanji} · HP ${Math.max(0, Math.ceil(m.hp))}</span>`;
+  }
+
+  function spawnDungeonMob(mobId, mx, mz, opts) {
+    const o = opts || {};
+    const def = RpgData.MONSTERS[mobId];
+    if (!def || !roomGroup) return null;
+    const scaleMult = o.scaleMult != null ? o.scaleMult : 1 + (currentFloor - 1) * 0.055;
+    const maxHp = Math.max(1, Math.round(def.hp * scaleMult * (o.hpMult || 1)));
+    const vis = makeMobVisual(def);
+    vis.group.position.set(mx, 0, mz);
+    roomGroup.add(vis.group);
+    const weakEl = window.KotobaData.elements.find((e) => e.id === def.weak) || window.KotobaData.elements[0];
+    const labelEl = makeLabel(
+      'world-marker npc-bubble anime',
+      `<span class="nb-name">${def.nameJa}</span><span class="nb-title">弱:${weakEl.kanji} · HP ${maxHp}</span>`
+    );
+    const mob = {
+      id: 'dmob_' + (mobSeq++),
+      mobId,
+      def,
+      weakEl,
+      x: mx, z: mz,
+      hp: maxHp,
+      maxHp,
+      alive: true,
+      atkCd: 1.4 + Math.random() * 1.2,
+      specialCd: 2.4 + Math.random() * 2.0,
+      teleTimer: 0,
+      stunTimer: 0,
+      staggeredTimer: 0,
+      stagger: 0,
+      phase: Math.random() * Math.PI * 2,
+      aiState: 'chase',
+      aiTimer: 1.2 + Math.random() * 1.6,
+      dashVx: 0, dashVz: 0,
+      targetX: mx, targetZ: mz,
+      burstLeft: 0, burstTimer: 0,
+      healCd: 2.2, summonCd: 4.5,
+      ownerId: o.ownerId || null,
+      airY: null,
+      vis,
+      labelEl
+    };
+    mobs.push(mob);
+    return mob;
   }
 
   function enterFloor(group, fxLayer, floorNum) {
@@ -326,46 +400,34 @@
         alive: true,
         atkCd: 2.2,
         specialCd: 4.5,
+        teleTimer: 0,
         stunTimer: 0,
         phase: 0,
+        aiState: 'chase', aiTimer: 2, dashVx: 0, dashVz: 0,
+        targetX: 0, targetZ: -5.5, burstLeft: 0, burstTimer: 0,
+        healCd: 0, summonCd: 0, ownerId: null, airY: null,
         vis,
         labelEl
       };
       mobs.push(bossRef);
     } else {
-      const mobCount = Math.min(7, 3 + Math.floor(currentFloor / 4));
+      const mobCount = Math.min(8, 4 + Math.floor((currentFloor - 1) / 3));
+      // Floor-filter the biome pool (each def carries its floor range), then
+      // shuffle so the widened pool actually rotates through spawns.
+      const eligible = biome.mobs.filter((id) => {
+        const d = RpgData.MONSTERS[id];
+        return d && (!d.floors || (currentFloor >= d.floors[0] && currentFloor <= d.floors[1]));
+      });
+      const pool = (eligible.length ? eligible : biome.mobs).slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
       for (let i = 0; i < mobCount; i++) {
-        const mobId = biome.mobs[i % biome.mobs.length];
-        const def = RpgData.MONSTERS[mobId];
-        const scaleMult = 1 + (currentFloor - 1) * 0.055;
-        const maxHp = Math.round(def.hp * scaleMult);
+        const mobId = pool[i % pool.length];
         const mx = (Math.random() - 0.5) * 18;
         const mz = -9 + Math.random() * 12;
-        const vis = makeMobVisual(def);
-        vis.group.position.set(mx, 0, mz);
-        group.add(vis.group);
-        const weakEl = window.KotobaData.elements.find((e) => e.id === def.weak) || window.KotobaData.elements[0];
-        const labelEl = makeLabel(
-          'world-marker npc-bubble anime',
-          `<span class="nb-name">${def.nameJa}</span><span class="nb-title">弱:${weakEl.kanji} · HP ${maxHp}</span>`
-        );
-        mobs.push({
-          id: 'dmob_' + i,
-          mobId,
-          def,
-          weakEl,
-          x: mx, z: mz,
-          hp: maxHp,
-          maxHp,
-          alive: true,
-          atkCd: 1.4 + Math.random() * 1.2,
-          specialCd: 3.0 + Math.random() * 2.0,
-          teleTimer: 0,
-          stunTimer: 0,
-          phase: Math.random() * Math.PI * 2,
-          vis,
-          labelEl
-        });
+        spawnDungeonMob(mobId, mx, mz);
       }
     }
 
@@ -442,15 +504,29 @@
     });
   }
 
-  function spawnProjectile(x, z, vx, vz, dmg, color) {
+  function spawnProjectile(x, z, vx, vz, dmg, color, opts) {
     if (!roomGroup) return;
+    const o = opts || {};
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 8, 6),
+      new THREE.SphereGeometry(o.radius || 0.24, 8, 6),
       new THREE.MeshBasicMaterial({ color: color || 0xff2a7a })
     );
+    if (o.kind === 'web') mesh.scale.set(1.5, 0.55, 1.5);
     mesh.position.set(x, 0.9, z);
     roomGroup.add(mesh);
-    projectiles.push({ mesh, x, z, vx, vz, dmg, life: 4.5 });
+    projectiles.push({ mesh, x, z, vx, vz, dmg, life: 4.5, kind: o.kind || null, slowPct: o.slowPct || 0, slowSec: o.slowSec || 0, srcName: o.srcName || null });
+  }
+
+  function spawnFrostZone(x, z, dmg, srcName) {
+    if (!roomGroup) return;
+    const mesh = new THREE.Mesh(
+      new THREE.CircleGeometry(2.6, 28),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.07, z);
+    roomGroup.add(mesh);
+    frostZones.push({ mesh, x, z, r: 2.6, dmg, srcName, phase: 'warn', timer: 0.95, tick: 0 });
   }
 
   function playerAttack(origin, forward, range, baseDmg, elemId, critChance, callbacks) {
@@ -478,9 +554,13 @@
         const yenDrop = Math.round((180 + currentFloor * 45) * stats.yenMult);
         let itemDrop = null;
         if (b.isPot) {
-          if (Math.random() < 0.42) itemDrop = 'onigiri';
+          const roll = Math.random();
+          if (roll < 0.38) itemDrop = 'onigiri';
+          else if (roll < 0.62) itemDrop = 'gin_no_suna';
         } else {
-          if (Math.random() < Math.min(0.85, 0.45 * stats.dropMult)) itemDrop = 'kotodama_stone';
+          const roll = Math.random();
+          if (roll < Math.min(0.7, 0.42 * stats.dropMult)) itemDrop = 'kotodama_stone';
+          else if (roll < 0.72) itemDrop = 'gin_no_suna';
         }
         spawnLootOrb(b.x, b.z, yenDrop, itemDrop);
 
@@ -514,6 +594,7 @@
         const facingPlayer = (mobFwdX * (-dx) + mobFwdZ * (-dz)) / Math.max(0.001, dist);
         if (facingPlayer > 0.35) shieldMult = 0.5;
       }
+      if (m.def.behavior === 'mimic' && !isWeak) shieldMult = Math.min(shieldMult, 0.75);
       const staggerMult = m.staggeredTimer > 0 ? 1.65 : 1.0;
       const dmg = Math.max(4, Math.round(baseDmg * (isWeak ? 1.85 : 1.0) * (isCrit ? 1.45 : 1.0) * shieldMult * staggerMult));
       m.hp = Math.max(0, m.hp - dmg);
@@ -693,7 +774,14 @@
       }
     }
 
-    // 2. Monster & Boss AI Updates (8 distinct patterns!)
+    // Player speed estimate (mimic matches it).
+    let playerSpeedEst = 3.2;
+    if (lastPlayerPos && dt > 0) {
+      playerSpeedEst = Math.min(7, Math.hypot(player.x - lastPlayerPos.x, player.z - lastPlayerPos.z) / dt);
+    }
+    lastPlayerPos = { x: player.x, z: player.z };
+
+    // 2. Monster & Boss AI Updates (20 distinct patterns!)
     for (const m of mobs) {
       if (!m.alive) continue;
       if (m.staggeredTimer > 0) m.staggeredTimer -= dt;
@@ -708,75 +796,286 @@
         m.vis.modelHolder.rotation.z = 0;
         const dx = player.x - m.x;
         const dz = player.z - m.z;
-        const d = Math.hypot(dx, dz);
+        const d = Math.max(0.001, Math.hypot(dx, dz));
+        const ux = dx / d;
+        const uz = dz / d;
         m.atkCd -= dt;
         m.specialCd -= dt;
+        m.aiTimer -= dt;
+        if (m.healCd > 0) m.healCd -= dt;
+        if (m.summonCd > 0) m.summonCd -= dt;
         m.vis.group.rotation.y = Math.atan2(dx, dz);
 
         const beh = m.def.behavior;
-        const preferredDist = (beh === 'ranged' || beh === 'blink_shot') ? 6.5 : 1.5;
-
-        if (d > preferredDist) {
-          const spd = m.def.speed * (beh === 'roll_charge' && m.teleTimer > 0 ? 2.1 : 1.0);
-          const safe = resolveCollision(m.x + (dx / Math.max(0.1, d)) * spd * dt, m.z + (dz / Math.max(0.1, d)) * spd * dt);
+        const rangedBeh = ['ranged', 'blink_shot', 'frost_zone', 'chain_lightning', 'web_slow', 'summoner'].includes(beh);
+        const moveToward = (tx, tz, spd) => {
+          const vx = tx - m.x;
+          const vz = tz - m.z;
+          const vd = Math.hypot(vx, vz);
+          if (vd < 0.001) return;
+          const safe = resolveCollision(m.x + (vx / vd) * spd * dt, m.z + (vz / vd) * spd * dt);
           m.x = safe.x;
           m.z = safe.z;
-        } else if (beh === 'ranged' && d < 4.2) {
-          // Ghost floats slightly back to maintain ranged spacing
-          const safe = resolveCollision(m.x - (dx / Math.max(0.1, d)) * 1.5 * dt, m.z - (dz / Math.max(0.1, d)) * 1.5 * dt);
-          m.x = safe.x;
-          m.z = safe.z;
-        }
-
-        // Special pattern triggers
-        if (beh === 'ranged' && m.atkCd <= 0 && d < 14) {
-          m.atkCd = 2.4;
-          spawnProjectile(m.x, m.z, (dx / d) * 7.2, (dz / d) * 7.2, m.def.atk, 0x38bdf8);
-        } else if (beh === 'blink_shot' && m.specialCd <= 0) {
-          m.specialCd = 4.2;
-          const ang = Math.atan2(dz, dx) + (Math.random() > 0.5 ? 1.1 : -1.1);
-          const safe = resolveCollision(player.x + Math.cos(ang) * 6.0, player.z + Math.sin(ang) * 6.0);
-          m.x = safe.x; m.z = safe.z;
-          const ndx = player.x - m.x, ndz = player.z - m.z, nd = Math.max(0.1, Math.hypot(ndx, ndz));
-          [-0.22, 0, 0.22].forEach((spread) => {
-            const ba = Math.atan2(ndz, ndx) + spread;
-            spawnProjectile(m.x, m.z, Math.cos(ba) * 7.5, Math.sin(ba) * 7.5, m.def.atk * 0.85, 0xff6b00);
-          });
-        } else if ((beh === 'spore_aoe' || beh === 'heavy_slam' || m.def.isBoss) && m.specialCd <= 0 && d < 4.5) {
-          if (m.teleTimer <= 0) {
-            m.teleTimer = 0.85; // 0.85s red warning telegraph!
+        };
+        const meleeHit = (range, cd, mult) => {
+          if (d < range && m.atkCd <= 0) {
+            m.atkCd = cd || 1.7;
+            if (callbacks && callbacks.onPlayerDamage) callbacks.onPlayerDamage(Math.round(m.def.atk * (mult || 1)), m.def.nameJa);
+            return true;
           }
-        }
+          return false;
+        };
 
+        // --- Telegraph resolution shared by AoE / fuse / long-reach strikes ---
+        let teleHandled = false;
         if (m.teleTimer > 0) {
+          teleHandled = true;
           m.teleTimer -= dt;
-          m.vis.teleMat.opacity = 0.65;
+          m.vis.teleMat.opacity = beh === 'explode' ? (Math.sin(time * 26) > 0 ? 0.8 : 0.3) : 0.65;
+          if (beh === 'long_reach') m.vis.modelHolder.scale.y = (m.def.scale || 1) * 1.22;
           if (m.teleTimer <= 0) {
             m.vis.teleMat.opacity = 0;
-            m.specialCd = m.def.isBoss ? 3.8 : 4.2;
-            if (d < m.vis.teleRadius + 0.45 && callbacks && callbacks.onPlayerDamage) {
-              callbacks.onPlayerDamage(Math.round(m.def.atk * 1.25), m.def.nameJa);
+            m.vis.modelHolder.scale.y = m.def.scale || 1;
+            if (beh === 'explode') {
+              // Self-destruct: no loot / no kill credit, but counts toward clearing.
+              if (d < 2.75 && callbacks && callbacks.onPlayerDamage) {
+                callbacks.onPlayerDamage(Math.round(m.def.atk * 1.5), m.def.nameJa);
+              }
+              if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '爆発!');
+              m.alive = false;
+              m.vis.group.visible = false;
+              m.labelEl.style.display = 'none';
+              if (!ladder && !bossRef && mobs.every((x) => !x.alive)) {
+                spawnLadderAt(m.x, m.z);
+                if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
+              }
+            } else if (beh === 'long_reach') {
+              m.atkCd = 2.1;
+              if (d < 3.9 && callbacks && callbacks.onPlayerDamage) {
+                callbacks.onPlayerDamage(Math.round(m.def.atk * 1.1), m.def.nameJa);
+              }
+            } else {
+              m.specialCd = m.def.isBoss ? 3.8 : 4.2;
+              if (d < m.vis.teleRadius + 0.45 && callbacks && callbacks.onPlayerDamage) {
+                callbacks.onPlayerDamage(Math.round(m.def.atk * 1.25), m.def.nameJa);
+              }
             }
           }
+        }
+
+        if (!m.alive) {
+          // exploded this frame; skip movement/attacks
+        } else if (beh === 'splash_dash' || beh === 'pounce') {
+          // Wind-up (crouch / splash telegraph) -> locked dash/leap -> recover.
+          if (m.aiState === 'dash') {
+            const safe = resolveCollision(m.x + m.dashVx * dt, m.z + m.dashVz * dt);
+            m.x = safe.x; m.z = safe.z;
+            m.airY = beh === 'pounce' ? Math.sin(Math.max(0, m.aiTimer) / 0.42 * Math.PI) * 1.15 : 0.12;
+            if (d < 1.55 && m.atkCd <= 0) {
+              m.atkCd = 1.6;
+              if (callbacks && callbacks.onPlayerDamage) callbacks.onPlayerDamage(m.def.atk, m.def.nameJa);
+            }
+            if (m.aiTimer <= 0) { m.aiState = 'chase'; m.aiTimer = 1.6 + Math.random(); m.airY = null; }
+          } else if (m.aiState === 'windup') {
+            m.vis.teleMat.opacity = 0.55;
+            m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.72;
+            if (m.aiTimer <= 0) {
+              m.vis.teleMat.opacity = 0;
+              m.vis.modelHolder.scale.y = m.def.scale || 1;
+              const spd = beh === 'pounce' ? 10.5 : 9.0;
+              m.dashVx = ux * spd;
+              m.dashVz = uz * spd;
+              m.aiState = 'dash';
+              m.aiTimer = 0.42;
+            }
+          } else {
+            m.airY = null;
+            if (d > 1.5) moveToward(player.x, player.z, m.def.speed);
+            else meleeHit(1.95, 1.7);
+            const triggerRange = beh === 'pounce' ? 5.2 : 6.0;
+            if (m.aiTimer <= 0 && d > 2.0 && d < triggerRange) {
+              m.aiState = 'windup';
+              m.aiTimer = beh === 'pounce' ? 0.55 : 0.42;
+            }
+          }
+        } else if (beh === 'dive_bomb') {
+          // Circle high, lock on, dive at the player's position, climb again.
+          if (m.aiState === 'dive') {
+            moveToward(m.targetX, m.targetZ, 11.5);
+            m.airY = Math.max(0.15, (m.airY || 1.6) - dt * 4.2);
+            if (Math.hypot(m.targetX - m.x, m.targetZ - m.z) < 0.55 || m.aiTimer <= 0) {
+              if (d < 1.8 && callbacks && callbacks.onPlayerDamage) {
+                callbacks.onPlayerDamage(Math.round(m.def.atk * 1.15), m.def.nameJa);
+              }
+              m.vis.teleMat.opacity = 0;
+              m.aiState = 'climb';
+              m.aiTimer = 0.8;
+            }
+          } else if (m.aiState === 'climb') {
+            m.airY = Math.min(1.7, (m.airY || 0.2) + dt * 2.6);
+            moveToward(player.x, player.z, m.def.speed * 0.7);
+            if (m.aiTimer <= 0) { m.aiState = 'chase'; m.aiTimer = 1.5 + Math.random() * 1.2; }
+          } else {
+            m.airY = 1.55 + Math.sin(time * 4.2 + m.phase) * 0.22;
+            // Orbit at mid range instead of hugging the player.
+            const orbitA = Math.atan2(m.z - player.z, m.x - player.x) + dt * 0.85;
+            const orbitR = d > 6.5 ? d - dt * 2.4 : Math.max(4.2, d);
+            const safe = resolveCollision(player.x + Math.cos(orbitA) * orbitR, player.z + Math.sin(orbitA) * orbitR);
+            m.x = safe.x; m.z = safe.z;
+            if (m.aiTimer <= 0.45 && d < 13) m.vis.teleMat.opacity = 0.5;
+            if (m.aiTimer <= 0 && d < 13) {
+              m.targetX = player.x;
+              m.targetZ = player.z;
+              m.aiState = 'dive';
+              m.aiTimer = 0.85;
+            }
+          }
+        } else if (beh === 'healer') {
+          // Keep distance (flee when crowded) and periodically heal nearby allies.
+          if (d < 4.6) moveToward(m.x - ux * 6, m.z - uz * 6, m.def.speed * 1.15);
+          else if (d > 7.5) moveToward(player.x, player.z, m.def.speed);
+          if (m.healCd <= 0) {
+            m.healCd = 3.2;
+            let healedAny = false;
+            for (const ally of mobs) {
+              if (!ally.alive || ally === m || ally.hp >= ally.maxHp) continue;
+              if (Math.hypot(ally.x - m.x, ally.z - m.z) > 6.5) continue;
+              const amt = Math.max(6, Math.round(ally.maxHp * 0.12));
+              ally.hp = Math.min(ally.maxHp, ally.hp + amt);
+              refreshMobLabel(ally);
+              healedAny = true;
+              if (callbacks && callbacks.onHit) callbacks.onHit(ally.x, ally.z, amt, 'normal', `回復 +${amt}`);
+            }
+            m.vis.teleMat.color.setHex(healedAny ? 0x47ff9c : 0xff2a7a);
+            m.vis.teleMat.opacity = healedAny ? 0.55 : 0;
+            if (healedAny) setTimeout(() => { if (m.vis) m.vis.teleMat.opacity = 0; }, 350);
+          }
+        } else if (beh === 'explode') {
+          // Rush the player; light the fuse at close range (telegraph above).
+          if (!teleHandled) {
+            if (d > 1.1) moveToward(player.x, player.z, m.def.speed * 1.12);
+            if (d < 2.05 && m.teleTimer <= 0) m.teleTimer = 0.82;
+          }
+        } else if (beh === 'mimic') {
+          // Matches the player's own speed (estimated), tanky, relentless.
+          const spd = Math.max(2.2, Math.min(5.4, playerSpeedEst + 0.35));
+          if (d > 1.45) moveToward(player.x, player.z, spd);
+          else meleeHit(1.95, 1.55, 1.05);
+        } else if (beh === 'long_reach') {
+          // Strikes from well outside normal melee range with its long neck.
+          if (!teleHandled) {
+            if (d > 3.1) moveToward(player.x, player.z, m.def.speed);
+            else if (d < 2.0) moveToward(m.x - ux * 5, m.z - uz * 5, m.def.speed * 0.8);
+            if (d < 3.65 && m.atkCd <= 0 && m.teleTimer <= 0) m.teleTimer = 0.5;
+          }
+        } else if (beh === 'umbrella_hop') {
+          // One-legged hops: only moves mid-hop, umbrella spins up close.
+          const hopPhase = Math.sin(time * 5.4 + m.phase);
+          if (d > 1.5 && hopPhase > 0.05) moveToward(player.x, player.z, m.def.speed * 1.65);
+          m.vis.modelHolder.rotation.y += dt * (d < 2.6 ? 9.5 : 2.2);
+          meleeHit(2.15, 1.6);
         } else {
-          // Standard melee / boss projectile burst
-          if (m.def.isBoss && m.atkCd <= 0) {
-            m.atkCd = 2.3;
-            const shots = currentFloor >= 20 ? 5 : 3;
-            const baseA = Math.atan2(dz, dx);
-            for (let s = 0; s < shots; s++) {
-              const a = baseA + (s - (shots - 1) / 2) * 0.24;
-              spawnProjectile(m.x, m.z, Math.cos(a) * 8.2, Math.sin(a) * 8.2, m.def.atk * 0.8, currentFloor >= 20 ? 0xff2a7a : 0xffca28);
+          // --- Existing patterns + ranged newcomers share positioning ---
+          const preferredDist = rangedBeh ? 6.5 : 1.5;
+          if (beh === 'roll_charge' && m.aiState === 'dash') {
+            const safe = resolveCollision(m.x + m.dashVx * dt, m.z + m.dashVz * dt);
+            m.x = safe.x; m.z = safe.z;
+            if (d < 1.7 && m.atkCd <= 0) {
+              m.atkCd = 1.7;
+              if (callbacks && callbacks.onPlayerDamage) callbacks.onPlayerDamage(Math.round(m.def.atk * 1.2), m.def.nameJa);
             }
-          } else if (d < (m.def.radius || 0.8) + 1.15 && m.atkCd <= 0) {
-            m.atkCd = 1.7;
-            if (callbacks && callbacks.onPlayerDamage) callbacks.onPlayerDamage(m.def.atk, m.def.nameJa);
+            if (m.aiTimer <= 0) { m.aiState = 'chase'; m.aiTimer = 2.0 + Math.random(); }
+          } else if (d > preferredDist) {
+            moveToward(player.x, player.z, m.def.speed);
+          } else if (rangedBeh && d < 4.2) {
+            moveToward(m.x - ux * 6, m.z - uz * 6, 1.7);
           }
-          m.vis.teleMat.opacity = (d < 2.2 && m.atkCd > 0 && m.atkCd < 0.4) ? 0.5 : 0;
+          if (beh === 'roll_charge' && m.aiState !== 'dash' && m.aiTimer <= 0 && d > 2.4 && d < 7.5) {
+            m.dashVx = ux * 8.2;
+            m.dashVz = uz * 8.2;
+            m.aiState = 'dash';
+            m.aiTimer = 0.5;
+          }
+
+          if (beh === 'ranged' && m.atkCd <= 0 && d < 14) {
+            m.atkCd = 2.4;
+            spawnProjectile(m.x, m.z, ux * 7.2, uz * 7.2, m.def.atk, 0x38bdf8);
+          } else if (beh === 'chain_lightning') {
+            // 3-round burst of lightning bolts.
+            if (m.burstLeft > 0) {
+              m.burstTimer -= dt;
+              if (m.burstTimer <= 0) {
+                m.burstTimer = 0.22;
+                m.burstLeft--;
+                const spread = (Math.random() - 0.5) * 0.14;
+                const ba = Math.atan2(dz, dx) + spread;
+                spawnProjectile(m.x, m.z, Math.cos(ba) * 9.0, Math.sin(ba) * 9.0, m.def.atk * 0.8, 0xfacc15, { radius: 0.2 });
+              }
+            } else if (m.atkCd <= 0 && d < 13) {
+              m.atkCd = 3.3;
+              m.burstLeft = 3;
+              m.burstTimer = 0;
+            }
+          } else if (beh === 'frost_zone' && m.specialCd <= 0 && d < 13) {
+            m.specialCd = 4.4;
+            spawnFrostZone(player.x, player.z, Math.round(m.def.atk * 0.75), m.def.nameJa);
+          } else if (beh === 'web_slow' && m.atkCd <= 0 && d < 13) {
+            m.atkCd = 2.9;
+            spawnProjectile(m.x, m.z, ux * 7.6, uz * 7.6, m.def.atk * 0.85, 0xe9d5ff,
+              { kind: 'web', radius: 0.3, slowPct: 45, slowSec: 2.0, srcName: m.def.nameJa });
+          } else if (beh === 'summoner') {
+            if (m.summonCd <= 0) {
+              m.summonCd = 6.0;
+              const mine = mobs.filter((x) => x.alive && x.ownerId === m.id).length;
+              const totalAlive = mobs.filter((x) => x.alive).length;
+              if (mine < 2 && totalAlive < 10 && d < 14) {
+                const a = Math.random() * Math.PI * 2;
+                const sp = resolveCollision(m.x + Math.cos(a) * 1.9, m.z + Math.sin(a) * 1.9);
+                const summoned = spawnDungeonMob('slime', sp.x, sp.z, { ownerId: m.id, hpMult: 0.75 });
+                if (summoned && callbacks && callbacks.onHit) {
+                  callbacks.onHit(summoned.x, summoned.z, 0, 'normal', '召喚!');
+                }
+              }
+            }
+            if (m.atkCd <= 0 && d < 12) {
+              m.atkCd = 2.8;
+              spawnProjectile(m.x, m.z, ux * 7.4, uz * 7.4, m.def.atk * 0.85, 0x7dd3fc);
+            }
+          } else if (beh === 'blink_shot' && m.specialCd <= 0) {
+            m.specialCd = 4.2;
+            const ang = Math.atan2(dz, dx) + (Math.random() > 0.5 ? 1.1 : -1.1);
+            const safe = resolveCollision(player.x + Math.cos(ang) * 6.0, player.z + Math.sin(ang) * 6.0);
+            m.x = safe.x; m.z = safe.z;
+            const ndx = player.x - m.x, ndz = player.z - m.z;
+            const baseA = Math.atan2(ndz, ndx);
+            [-0.22, 0, 0.22].forEach((spread) => {
+              const ba = baseA + spread;
+              spawnProjectile(m.x, m.z, Math.cos(ba) * 7.5, Math.sin(ba) * 7.5, m.def.atk * 0.85, 0xff6b00);
+            });
+          } else if ((beh === 'spore_aoe' || beh === 'heavy_slam' || beh === 'shield_slam' || m.def.isBoss) && m.specialCd <= 0 && d < 4.5) {
+            if (m.teleTimer <= 0) m.teleTimer = 0.85;
+          }
+
+          if (!teleHandled) {
+            if (m.def.isBoss && m.atkCd <= 0) {
+              m.atkCd = 2.3;
+              const shots = currentFloor >= 20 ? 5 : 3;
+              const baseA = Math.atan2(dz, dx);
+              for (let sIdx = 0; sIdx < shots; sIdx++) {
+                const a = baseA + (sIdx - (shots - 1) / 2) * 0.24;
+                spawnProjectile(m.x, m.z, Math.cos(a) * 8.2, Math.sin(a) * 8.2, m.def.atk * 0.8, currentFloor >= 20 ? 0xff2a7a : 0xffca28);
+              }
+            } else if (!rangedBeh) {
+              meleeHit((m.def.radius || 0.8) + 1.15, 1.7);
+            }
+            if (beh !== 'healer') {
+              m.vis.teleMat.opacity = (d < 2.2 && m.atkCd > 0 && m.atkCd < 0.4 && !rangedBeh) ? 0.5 : m.vis.teleMat.opacity * 0.8;
+            }
+          }
         }
 
         // Boss conversation parry trigger!
-        if (m.def.isBoss) {
+        if (m.def.isBoss && m.alive) {
           parryTimer -= dt;
           if (parryTimer <= 0 && callbacks && callbacks.onTriggerBossParry) {
             parryTimer = 15;
@@ -785,9 +1084,15 @@
         }
       }
 
-      const hover = (m.def.behavior === 'swoop' || m.def.behavior === 'ranged' || m.def.behavior === 'blink_shot' || m.def.isBoss)
-        ? 0.28 + Math.sin(time * 4.5 + m.phase) * 0.16
-        : Math.abs(Math.sin(time * 5.0 + m.phase)) * 0.14;
+
+      if (!m.alive) { m.labelEl.style.display = 'none'; continue; }
+      const hover = m.airY != null
+        ? m.airY
+        : m.def.behavior === 'umbrella_hop'
+          ? Math.abs(Math.sin(time * 5.4 + m.phase)) * 0.55
+          : (['swoop', 'dive_bomb', 'ranged', 'blink_shot', 'frost_zone', 'summoner'].includes(m.def.behavior) || m.def.isBoss)
+            ? 0.28 + Math.sin(time * 4.5 + m.phase) * 0.16
+            : Math.abs(Math.sin(time * 5.0 + m.phase)) * 0.14;
       m.vis.group.position.set(m.x, 0, m.z);
       m.vis.modelHolder.position.y = hover;
 
@@ -810,11 +1115,39 @@
       p.mesh.position.set(p.x, 0.9, p.z);
       const hitPlayer = Math.hypot(player.x - p.x, player.z - p.z) < 0.95;
       if (hitPlayer && callbacks && callbacks.onPlayerDamage) {
-        callbacks.onPlayerDamage(Math.round(p.dmg), '언령탄');
+        callbacks.onPlayerDamage(Math.round(p.dmg), p.srcName || '언령탄');
+      }
+      if (hitPlayer && p.slowPct > 0) {
+        if (callbacks && callbacks.onPlayerSlow) callbacks.onPlayerSlow(p.slowPct, p.slowSec);
+        window.dispatchEvent(new CustomEvent('kotoba:player-slow', { detail: { slowPct: p.slowPct, slowSec: p.slowSec, source: p.srcName } }));
       }
       if (hitPlayer || p.life <= 0 || Math.abs(p.x) > 12.5 || Math.abs(p.z) > 12.5) {
         if (p.mesh.parent) p.mesh.parent.remove(p.mesh);
         projectiles.splice(i, 1);
+      }
+    }
+
+    // 3b. Frost zones (yuki_onna): telegraph, then ticking cold damage + slow.
+    for (let i = frostZones.length - 1; i >= 0; i--) {
+      const fz = frostZones[i];
+      fz.timer -= dt;
+      const inside = Math.hypot(player.x - fz.x, player.z - fz.z) < fz.r;
+      if (fz.phase === 'warn') {
+        fz.mesh.material.opacity = Math.sin(time * 18) > 0 ? 0.42 : 0.18;
+        if (fz.timer <= 0) { fz.phase = 'active'; fz.timer = 2.6; fz.tick = 0; }
+      } else {
+        fz.mesh.material.opacity = 0.5;
+        fz.tick -= dt;
+        if (inside && fz.tick <= 0) {
+          fz.tick = 0.85;
+          if (callbacks && callbacks.onPlayerDamage) callbacks.onPlayerDamage(fz.dmg, fz.srcName);
+          if (callbacks && callbacks.onPlayerSlow) callbacks.onPlayerSlow(35, 1.2);
+          window.dispatchEvent(new CustomEvent('kotoba:player-slow', { detail: { slowPct: 35, slowSec: 1.2, source: fz.srcName } }));
+        }
+      }
+      if (fz.timer <= 0 && fz.phase === 'active') {
+        if (fz.mesh.parent) fz.mesh.parent.remove(fz.mesh);
+        frostZones.splice(i, 1);
       }
     }
 

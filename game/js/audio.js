@@ -169,6 +169,18 @@
     next();
   }
 
+  // Item pickup/use voices: studio-recorded MP3s (Gemini TTS, Kore voice)
+  // at assets/audio/item/{itemId}_{pickup|use}.mp3 — replaces the awkward
+  // browser speechSynthesis reading on item pickup.
+  let lastItemVoiceAt = 0;
+  function playItemVoice(itemId, kind, fallbackText) {
+    if (!enabled || !itemId) return;
+    const now = Date.now();
+    if (kind !== 'use' && now - lastItemVoiceAt < 900) return; // avoid spam on magnet loot
+    lastItemVoiceAt = now;
+    playVoice(`assets/audio/item/${itemId}_${kind || 'pickup'}.mp3`, fallbackText || null);
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     toggle: () => {
@@ -207,6 +219,7 @@
     ui: () => tone(680, 920, 0.06, 'sine', 0.08),
     speakJP,
     playVoice,
+    playItemVoice,
     playSequence,
     stopVoice
   };

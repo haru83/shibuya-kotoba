@@ -1669,6 +1669,7 @@
           const res = Rpg.useConsumable(b.dataset.iid);
           if (res.ok) {
             Sound.reward();
+            if (Sound.playItemVoice) Sound.playItemVoice(b.dataset.iid, 'use', res.item ? res.item.reading : null);
             if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(res.healHp, res.healSp);
             toast(res.msg);
             render();

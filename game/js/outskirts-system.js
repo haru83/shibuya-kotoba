@@ -533,6 +533,22 @@
     return g;
   }
 
+  function applyTint(root, tint) {
+    if (!root || !tint) return;
+    const tintColor = new THREE.Color(tint);
+    root.traverse((node) => {
+      if (!node.isMesh || !node.material) return;
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      const cloned = mats.map((mat) => {
+        const c = mat.clone();
+        if (c.color) c.color.lerp(tintColor, 0.55);
+        if (c.emissive) c.emissive.lerp(tintColor, 0.18);
+        return c;
+      });
+      node.material = Array.isArray(node.material) ? cloned : cloned[0];
+    });
+  }
+
   function makeMobVisual(mobDef) {
     const group = new THREE.Group();
     const grad = Toon.getToonGradient();
@@ -566,7 +582,9 @@
       Assets.loadAsset(mobDef.model).then((tpl) => {
         if (!tpl || !group.parent) return;
         fb.visible = false;
-        modelHolder.add(tpl.clone(true));
+        const clone = tpl.clone(true);
+        applyTint(clone, mobDef.tint);
+        modelHolder.add(clone);
       });
     }
 
@@ -600,6 +618,39 @@
         stalk.position.set(bx, 0.85 + idx * 0.17, bz);
         itemBody.add(stalk);
       });
+    } else if (['donguri', 'momiji', 'ichigo', 'kuri', 'hachimitsu'].includes(itemId)) {
+      const conf = {
+        donguri: { body: 0xb07d52, cap: 0x5c3d28 },
+        momiji: { body: 0xdc2626, cap: 0xf97316 },
+        ichigo: { body: 0xe11d48, cap: 0x22c55e },
+        kuri: { body: 0x92400e, cap: 0xfde68a },
+        hachimitsu: { body: 0xf59e0b, cap: 0xfbbf24 }
+      }[itemId];
+      const bodyMat = new THREE.MeshToonMaterial({ color: conf.body, gradientMap: grad, emissive: conf.body, emissiveIntensity: 0.18 });
+      const capMat = new THREE.MeshToonMaterial({ color: conf.cap, gradientMap: grad });
+      for (let i = 0; i < 5; i++) {
+        const a = (Math.PI * 2 * i) / 5;
+        const px = Math.cos(a) * 0.3;
+        const pz = Math.sin(a) * 0.3;
+        let body;
+        if (itemId === 'momiji') {
+          body = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.1, 5), bodyMat);
+          body.rotation.x = Math.PI;
+        } else if (itemId === 'hachimitsu') {
+          body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.34, 6), bodyMat);
+        } else if (itemId === 'ichigo') {
+          body = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 9), bodyMat);
+          body.rotation.x = Math.PI;
+        } else {
+          body = new THREE.Mesh(new THREE.SphereGeometry(0.21, 9, 7), bodyMat);
+          body.scale.y = 1.18;
+        }
+        body.position.set(px, 0.28 + (i % 2) * 0.14, pz);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), capMat);
+        cap.scale.set(1.15, 0.5, 1.15);
+        cap.position.set(px, 0.52 + (i % 2) * 0.14, pz);
+        itemBody.add(body, cap);
+      }
     } else {
       const pMat = new THREE.MeshToonMaterial({ color: 0xff8fab, gradientMap: grad, emissive: 0xff5c8a, emissiveIntensity: 0.25 });
       for (let i = 0; i < 6; i++) {
@@ -920,7 +971,7 @@
     });
     portals.push(pCamp);
 
-    // 10. 18 Biome-Placed Gathering Nodes (auto-magnetize when player walks near!)
+    // 10. 28 Biome-Placed Gathering Nodes (auto-magnetize when player walks near!)
     const nodeSpecs = [
       // Meadows & Stream Herbs (yakusou)
       { itemId: 'yakusou', x: -12, z: 35 },
@@ -943,7 +994,18 @@
       { itemId: 'take', x: -26, z: 12 },
       { itemId: 'take', x: -34, z: 4 },
       { itemId: 'take', x: -36, z: -8 },
-      { itemId: 'take', x: -24, z: -12 }
+      { itemId: 'take', x: -24, z: -12 },
+      // Cycle 2: acorns under oaks, maple leaves, strawberries, chestnuts, honey
+      { itemId: 'donguri', x: -35, z: 23 },
+      { itemId: 'donguri', x: 17, z: -9 },
+      { itemId: 'momiji', x: -11, z: 25 },
+      { itemId: 'momiji', x: -41, z: -25 },
+      { itemId: 'ichigo', x: -18, z: 42 },
+      { itemId: 'ichigo', x: 40, z: 32 },
+      { itemId: 'kuri', x: -30, z: 36 },
+      { itemId: 'kuri', x: 47, z: 21 },
+      { itemId: 'hachimitsu', x: -12, z: -2 },
+      { itemId: 'hachimitsu', x: 18, z: -20 }
     ];
     nodes = nodeSpecs.map((spec, idx) => {
       const it = RpgData.ITEMS[spec.itemId];
@@ -973,7 +1035,7 @@
       };
     });
 
-    // 11. 11 Zone-Distributed Field Monsters (comfortable spacing & leash!)
+    // 11. 19 Zone-Distributed Field Monsters (comfortable spacing & leash!)
     const mobSpecs = [
       // South-Central Meadows
       { mobId: 'slime', x: -12, z: 24 },
@@ -990,7 +1052,17 @@
       { mobId: 'bat', x: 28, z: -30 },
       // Deep North Approach Guardians
       { mobId: 'mushroom', x: -14, z: -36 },
-      { mobId: 'mushroom', x: 14, z: -36 }
+      { mobId: 'mushroom', x: 14, z: -36 },
+      // Cycle 2: kappa on the stream banks, karasu in the canopy, kodama in
+      // the deep forest, bake_neko prowling the meadows
+      { mobId: 'kappa', x: 28.5, z: 34 },
+      { mobId: 'kappa', x: 24.5, z: -24 },
+      { mobId: 'karasu', x: -20, z: 38 },
+      { mobId: 'karasu', x: 38, z: -34 },
+      { mobId: 'kodama', x: -24, z: -18 },
+      { mobId: 'kodama', x: 20, z: -32 },
+      { mobId: 'bake_neko', x: -16, z: 14 },
+      { mobId: 'bake_neko', x: 42, z: 12 }
     ];
     mobs = mobSpecs.map((ms, idx) => spawnFieldMob(group, ms.mobId, ms.x, ms.z, idx));
 
@@ -1024,6 +1096,12 @@
       stunTimer: 0,
       hitFlash: 0,
       chargeTimer: 0,
+      aiState: 'chase',
+      aiTimer: 1.4 + Math.random() * 1.6,
+      dashVx: 0, dashVz: 0,
+      targetX: hx, targetZ: hz,
+      healCd: 2.4,
+      airY: null,
       phase: Math.random() * Math.PI * 2,
       vis,
       labelEl
@@ -1179,7 +1257,8 @@
     if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, 1);
     if (window.KotobaSound) {
       window.KotobaSound.reward();
-      window.KotobaSound.speakJP(node.item.reading || node.item.nameJa);
+      if (window.KotobaSound.playItemVoice) window.KotobaSound.playItemVoice(node.itemId, 'pickup', node.item.reading || node.item.nameJa);
+      else window.KotobaSound.speakJP(node.item.reading || node.item.nameJa);
     }
     if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ);
     return true;
@@ -1375,6 +1454,9 @@
         if (m.respawnTimer <= 0) {
           m.alive = true;
           m.hp = m.maxHp;
+          m.aiState = 'chase';
+          m.airY = null;
+          m.vis.modelHolder.scale.y = m.def.scale || 1;
           m.x = m.homeX;
           m.z = m.homeZ;
           m.vis.group.position.set(m.x, 0, m.z);
@@ -1392,39 +1474,141 @@
         m.vis.modelHolder.rotation.z = 0;
         const dx = player.x - m.x;
         const dz = player.z - m.z;
-        const d = Math.hypot(dx, dz);
+        const d = Math.max(0.001, Math.hypot(dx, dz));
+        const ux = dx / d;
+        const uz = dz / d;
         const homeDist = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
         m.atkCd -= dt;
-
-        if (d < 12.0 && d > 1.35 && homeDist < 20.0) {
-          const spd = m.def.speed * (m.chargeTimer > 0 ? 1.8 : 1.0);
-          const safe = resolveCollision(m.x + (dx / d) * spd * dt, m.z + (dz / d) * spd * dt);
+        m.aiTimer -= dt;
+        if (m.healCd > 0) m.healCd -= dt;
+        const beh = m.def.behavior;
+        const aggro = d < 12.5 && homeDist < 22;
+        const moveToward = (tx, tz, spd) => {
+          const vx = tx - m.x;
+          const vz = tz - m.z;
+          const vd = Math.hypot(vx, vz);
+          if (vd < 0.001) return;
+          const safe = resolveCollision(m.x + (vx / vd) * spd * dt, m.z + (vz / vd) * spd * dt);
           m.x = safe.x;
           m.z = safe.z;
-          m.vis.group.rotation.y = Math.atan2(dx, dz);
-        } else {
+          m.vis.group.rotation.y = Math.atan2(vx, vz);
+        };
+        const contactHit = (range, mult) => {
+          if (d < range && m.atkCd <= 0) {
+            m.atkCd = 1.8;
+            if (callbacks && callbacks.onPlayerDamage) {
+              callbacks.onPlayerDamage(Math.round(m.def.atk * (mult || 1)), m.def.nameJa);
+            }
+          }
+        };
+
+        if (!aggro && m.aiState === 'chase') {
+          // Wander around home (leash).
+          m.airY = beh === 'dive_bomb' ? 1.6 + Math.sin(time * 4 + m.phase) * 0.2 : null;
           const tx = m.homeX + Math.cos(time * 0.65 + m.phase) * 3.0;
           const tz = m.homeZ + Math.sin(time * 0.55 + m.phase) * 3.0;
           const safe = resolveCollision(m.x + (tx - m.x) * Math.min(1, dt * 1.4), m.z + (tz - m.z) * Math.min(1, dt * 1.4));
           m.x = safe.x;
           m.z = safe.z;
           m.vis.group.rotation.y = Math.atan2(tx - m.x, tz - m.z);
-        }
-
-        if (d < 2.2 && m.atkCd <= 0.45 && m.atkCd > 0) {
-          m.vis.teleMat.opacity = 0.55;
-        } else {
           m.vis.teleMat.opacity = 0;
-        }
-        if (d < 1.85 && m.atkCd <= 0) {
-          m.atkCd = 1.9;
-          if (callbacks && callbacks.onPlayerDamage) callbacks.onPlayerDamage(m.def.atk, m.def.nameJa);
+        } else if (beh === 'splash_dash' || beh === 'pounce' || beh === 'roll_charge') {
+          // Wind-up telegraph -> locked dash/leap -> recover.
+          if (m.aiState === 'dash') {
+            const safe = resolveCollision(m.x + m.dashVx * dt, m.z + m.dashVz * dt);
+            m.x = safe.x; m.z = safe.z;
+            m.vis.group.rotation.y = Math.atan2(m.dashVx, m.dashVz);
+            m.airY = beh === 'pounce' ? Math.sin(Math.max(0, m.aiTimer) / 0.42 * Math.PI) * 1.1 : 0.1;
+            contactHit(1.6, beh === 'roll_charge' ? 1.2 : 1.0);
+            if (m.aiTimer <= 0) { m.aiState = 'chase'; m.aiTimer = 1.7 + Math.random(); m.airY = null; }
+          } else if (m.aiState === 'windup') {
+            m.vis.group.rotation.y = Math.atan2(dx, dz);
+            m.vis.teleMat.opacity = 0.55;
+            m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.72;
+            if (m.aiTimer <= 0) {
+              m.vis.teleMat.opacity = 0;
+              m.vis.modelHolder.scale.y = m.def.scale || 1;
+              const spd = beh === 'pounce' ? 10.5 : beh === 'splash_dash' ? 9.0 : 8.2;
+              m.dashVx = ux * spd;
+              m.dashVz = uz * spd;
+              m.aiState = 'dash';
+              m.aiTimer = beh === 'roll_charge' ? 0.5 : 0.42;
+            }
+          } else {
+            m.airY = null;
+            if (d > 1.45) moveToward(player.x, player.z, m.def.speed);
+            else contactHit(1.9, 1.0);
+            if (aggro && m.aiTimer <= 0 && d > 2.0 && d < 6.0) {
+              m.aiState = 'windup';
+              m.aiTimer = beh === 'pounce' ? 0.55 : 0.42;
+            }
+          }
+        } else if (beh === 'dive_bomb') {
+          if (m.aiState === 'dive') {
+            moveToward(m.targetX, m.targetZ, 11.5);
+            m.airY = Math.max(0.15, (m.airY || 1.6) - dt * 4.2);
+            if (Math.hypot(m.targetX - m.x, m.targetZ - m.z) < 0.55 || m.aiTimer <= 0) {
+              if (d < 1.8 && callbacks && callbacks.onPlayerDamage) {
+                callbacks.onPlayerDamage(Math.round(m.def.atk * 1.15), m.def.nameJa);
+              }
+              m.vis.teleMat.opacity = 0;
+              m.aiState = 'climb';
+              m.aiTimer = 0.8;
+            }
+          } else if (m.aiState === 'climb') {
+            m.airY = Math.min(1.7, (m.airY || 0.2) + dt * 2.6);
+            moveToward(player.x, player.z, m.def.speed * 0.7);
+            if (m.aiTimer <= 0) { m.aiState = 'chase'; m.aiTimer = 1.6 + Math.random() * 1.2; }
+          } else {
+            m.airY = 1.55 + Math.sin(time * 4.2 + m.phase) * 0.22;
+            const orbitA = Math.atan2(m.z - player.z, m.x - player.x) + dt * 0.85;
+            const orbitR = d > 6.5 ? d - dt * 2.4 : Math.max(4.2, d);
+            const safe = resolveCollision(player.x + Math.cos(orbitA) * orbitR, player.z + Math.sin(orbitA) * orbitR);
+            m.x = safe.x; m.z = safe.z;
+            m.vis.group.rotation.y = Math.atan2(dx, dz);
+            m.vis.teleMat.opacity = m.aiTimer <= 0.45 ? 0.5 : 0;
+            if (aggro && m.aiTimer <= 0) {
+              m.targetX = player.x;
+              m.targetZ = player.z;
+              m.aiState = 'dive';
+              m.aiTimer = 0.85;
+            }
+          }
+        } else if (beh === 'healer') {
+          // Flees the player, keeps mid range, heals wounded field allies.
+          if (d < 4.6) moveToward(m.x - ux * 6, m.z - uz * 6, m.def.speed * 1.15);
+          else if (d > 8) moveToward(player.x, player.z, m.def.speed);
+          else m.vis.group.rotation.y = Math.atan2(dx, dz);
+          if (m.healCd <= 0) {
+            m.healCd = 3.4;
+            let healedAny = false;
+            for (const ally of mobs) {
+              if (!ally.alive || ally === m || ally.hp >= ally.maxHp) continue;
+              if (Math.hypot(ally.x - m.x, ally.z - m.z) > 7) continue;
+              const amt = Math.max(6, Math.round(ally.maxHp * 0.12));
+              ally.hp = Math.min(ally.maxHp, ally.hp + amt);
+              ally.labelEl.innerHTML = `<span class="nb-name">${ally.def.nameJa}</span><span class="nb-title">弱:${ally.weakEl.kanji} · HP ${Math.ceil(ally.hp)}</span>`;
+              healedAny = true;
+              if (callbacks && callbacks.onHit) callbacks.onHit(ally.x, ally.z, amt, 'normal', `回復 +${amt}`);
+            }
+            m.vis.teleMat.color.setHex(healedAny ? 0x47ff9c : 0xff2a7a);
+            m.vis.teleMat.opacity = healedAny ? 0.55 : 0;
+            if (healedAny) setTimeout(() => { if (m.vis) m.vis.teleMat.opacity = 0; }, 350);
+          }
+        } else {
+          // hop / swoop / spore_aoe field basics
+          if (d > 1.35) moveToward(player.x, player.z, m.def.speed);
+          m.vis.teleMat.opacity = (d < 2.2 && m.atkCd > 0 && m.atkCd < 0.45) ? 0.55 : 0;
+          contactHit(1.85, 1.0);
         }
       }
 
-      const hopY = m.def.behavior === 'swoop'
-        ? 0.35 + Math.sin(time * 5 + m.phase) * 0.18
-        : Math.abs(Math.sin(time * 5.2 + m.phase)) * 0.16;
+
+      const hopY = m.airY != null
+        ? m.airY
+        : (m.def.behavior === 'swoop' || m.def.behavior === 'dive_bomb')
+          ? 0.35 + Math.sin(time * 5 + m.phase) * 0.18
+          : Math.abs(Math.sin(time * 5.2 + m.phase)) * 0.16;
       m.vis.group.position.set(m.x, 0, m.z);
       m.vis.modelHolder.position.y = hopY;
 
