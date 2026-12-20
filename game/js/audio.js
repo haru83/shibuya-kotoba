@@ -188,7 +188,25 @@
       if (!enabled) stopVoice();
       return enabled;
     },
-    slash: () => tone(520, 140, 0.11, 'sawtooth', 0.13),
+    slash: (step) => tone(500 + (step || 0) * 110, 140 + (step || 0) * 60, 0.11, 'sawtooth', 0.12),
+    // General hit thud; pitch climbs with combo step so a 3-hit string
+    // sounds like a rising phrase. Small random jitter avoids fatigue.
+    hitImpact: (step, heavy) => {
+      const j = 0.94 + Math.random() * 0.12;
+      const base = (heavy ? 150 : 185) + (step || 0) * 42;
+      tone(base * j, 58, heavy ? 0.15 : 0.1, 'square', heavy ? 0.17 : 0.13);
+      tone((660 + (step || 0) * 170) * j, 320, 0.07, 'triangle', 0.07);
+    },
+    // Word-collect pentatonic ladder: consecutive pickups climb the scale.
+    collect: (n) => {
+      const scale = [523, 587, 659, 784, 880, 1046, 1175, 1318];
+      const f = scale[Math.min(scale.length - 1, Math.max(0, n || 0))];
+      tone(f, f * 1.01, 0.16, 'sine', 0.13);
+      setTimeout(() => tone(f * 1.5, f * 1.52, 0.14, 'triangle', 0.08), 55);
+    },
+    golden: () => {
+      [880, 1175, 1568, 2093].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.16, 'triangle', 0.12), i * 70));
+    },
     dash: () => tone(240, 820, 0.12, 'triangle', 0.11),
     kanjiBreak: () => {
       tone(587, 880, 0.14, 'triangle', 0.16);

@@ -273,7 +273,7 @@
     },
     bat: {
       id: 'bat', nameJa: '仮名コウモリ', reading: 'かなコウモリ', nameKo: '가나 박쥐',
-      model: 'mob_bat', weak: 'wind', hp: 52, atk: 10, speed: 3.3,
+      model: 'mob_bat', weak: 'wind', hp: 58, atk: 10, speed: 3.3,
       xp: 14, yen: 440, dropId: 'kami_hane', dropChance: 0.6,
       behavior: 'swoop', scale: 1.0, radius: 0.7, color: 0x6d28d9,
       floors: [1, 10], outskirts: true
@@ -331,7 +331,7 @@
     },
     karasu: {
       id: 'karasu', nameJa: '烏', reading: 'からす', nameKo: '까마귀',
-      model: 'mob_bat', weak: 'wind', hp: 55, atk: 11, speed: 3.5,
+      model: 'mob_bat', weak: 'wind', hp: 58, atk: 11, speed: 3.5,
       xp: 16, yen: 480, dropId: 'karasu_hane', dropChance: 0.65,
       behavior: 'dive_bomb', scale: 0.92, radius: 0.66, color: 0x111827, tint: 0x1f2937,
       floors: [1, 10], outskirts: true

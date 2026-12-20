@@ -22,6 +22,65 @@
   let bossRef = null;
   let parryTimer = 11;
   let pomHealTimer = 0;
+  // Cycle 4: room templates / colliders / floor types / props.
+  let colliders = [];
+  let disposables = [];
+  let floorType = 'combat'; // combat | treasure | rest | boss
+  let templateId = 0;
+  let healPad = null;
+  let goldenRef = null;
+  let propCount = 0;
+
+  const FLOOR_TYPE_LABEL = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
+  function floorTypeFor(f) {
+    if (f === 10 || f === 20) return 'boss';
+    if (f % 5 === 4) return 'rest';      // 4, 9, 14, 19 — breather before elevator/boss
+    if (f % 5 === 3) return 'treasure';  // 3, 8, 13, 18
+    return 'combat';
+  }
+  // Deterministic per-floor RNG so a floor keeps its layout between visits.
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function track(obj) { if (obj) disposables.push(obj); return obj; }
+  function fxBurst(x, y, z, color, count, speed) {
+    if (window.KotobaFx) window.KotobaFx.burst(x, y, z, color, count, speed);
+  }
+  // Per-mob cloned materials so hit-flash never flashes the whole species.
+  function collectFlashMats(root, out) {
+    root.traverse((node) => {
+      if (!node.isMesh || !node.material) return;
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      const cloned = mats.map((mat) => {
+        const c = mat.clone();
+        if (c.emissive) out.push({ mat: c, hex: c.emissive.getHex(), inten: c.emissiveIntensity == null ? 1 : c.emissiveIntensity });
+        return c;
+      });
+      node.material = Array.isArray(node.material) ? cloned : cloned[0];
+    });
+  }
+  function applyHitFlash(m, dt) {
+    if (!m.vis.flashMats) return;
+    if (m.hitFlash > 0) {
+      m.hitFlash -= dt;
+      const k = Math.max(0, m.hitFlash / 0.12);
+      for (const f of m.vis.flashMats) { f.mat.emissive.setHex(0xffffff); f.mat.emissiveIntensity = k * 0.85; }
+      if (m.hitFlash <= 0) for (const f of m.vis.flashMats) { f.mat.emissive.setHex(f.hex); f.mat.emissiveIntensity = f.inten; }
+    }
+  }
+  function startDeath(m, color) {
+    m.alive = false;
+    m.dyingTimer = 0.35;
+    m.labelEl.style.display = 'none';
+    fxBurst(m.x, 1.0, m.z, color || 0xffd53d, m.def.isBoss ? 42 : 20, 5.2);
+    if (window.KotobaFx) window.KotobaFx.ring(m.x, 0.4, m.z, color || 0xffd53d, m.def.isBoss ? 7 : 3.6);
+  }
 
   function makeFloorTexture(biome) {
     const c = document.createElement('canvas');
@@ -36,11 +95,15 @@
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
     }
-    ctx.strokeStyle = '#' + biome.accentColor.toString(16).padStart(6, '0');
-    ctx.globalAlpha = 0.22;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(20, 20, 472, 472);
+    ctx.fillStyle = '#' + biome.accentColor.toString(16).padStart(6, '0');
+    ctx.globalAlpha = 0.16;
+    const rng = mulberry32(biome.minFloor * 7919 + 17);
+    for (let i = 0; i < 90; i++) ctx.fillRect(rng() * 512, rng() * 512, 5, 5);
+    ctx.globalAlpha = 1;
     const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
     tex.anisotropy = 4;
     return tex;
   }
@@ -100,22 +163,30 @@
     modelHolder.scale.setScalar(def.scale || 1.0);
     group.add(modelHolder);
 
+    const flashMats = [];
+    if (fb.material.emissive) flashMats.push({ mat: fb.material, hex: fb.material.emissive.getHex(), inten: 1 });
     if (Assets && def.model) {
       Assets.loadAsset(def.model).then((tpl) => {
         if (!tpl || !group.parent) return;
         fb.visible = false;
         const clone = tpl.clone(true);
         applyTint(clone, def.tint);
+        collectFlashMats(clone, flashMats);
         modelHolder.add(clone);
       });
     }
 
-    return { group, modelHolder, tele, teleMat, teleRadius };
+    return { group, modelHolder, tele, teleMat, teleRadius, flashMats };
   }
 
   function clear(group) {
     active = false;
     while (group.children.length) group.remove(group.children[0]);
+    for (const d of disposables) { try { d.dispose(); } catch (e) { /* already gone */ } }
+    disposables = [];
+    colliders = [];
+    healPad = null;
+    goldenRef = null;
     if (labelLayer && labelLayer.parentNode) labelLayer.parentNode.removeChild(labelLayer);
     labelLayer = null;
     roomGroup = null;
@@ -193,7 +264,7 @@
 
   function spawnDungeonMob(mobId, mx, mz, opts) {
     const o = opts || {};
-    const def = RpgData.MONSTERS[mobId];
+    const def = o.defOverride || RpgData.MONSTERS[mobId];
     if (!def || !roomGroup) return null;
     const scaleMult = o.scaleMult != null ? o.scaleMult : 1 + (currentFloor - 1) * 0.055;
     const maxHp = Math.max(1, Math.round(def.hp * scaleMult * (o.hpMult || 1)));
@@ -229,11 +300,259 @@
       healCd: 2.2, summonCd: 4.5,
       ownerId: o.ownerId || null,
       airY: null,
+      homeX: mx, homeZ: mz,
+      aggro: false,
+      spawnTimer: o.instant ? 0 : 0.6,
+      hitFlash: 0,
+      breakGauge: 0,
+      kbVx: 0, kbVz: 0,
+      dyingTimer: 0,
+      golden: !!o.golden,
+      fleeTimer: o.golden ? 18 : 0,
       vis,
       labelEl
     };
     mobs.push(mob);
     return mob;
+  }
+
+
+  // --- Cycle 4 room dressing: 3 templates + biome prop sets (instanced) ---
+  const PROP_SETS = {
+    subway: [
+      { geo: 'crate', colors: [0x8a6a42, 0x6b543a, 0x9c7a4d] },
+      { geo: 'barrel', colors: [0x7a4a2b, 0x54677a, 0x8c5a33] },
+      { geo: 'cone', colors: [0xe86a17, 0xd9550d] },
+      { geo: 'sign', colors: [0x1f6f8b, 0x27567a, 0x3a7ca5] },
+      { geo: 'pipe', colors: [0x5b6b7a, 0x475569] }
+    ],
+    moss: [
+      { geo: 'shroom', colors: [0x3fae6a, 0x57c785, 0x2e8b57] },
+      { geo: 'rock', colors: [0x5a6b5e, 0x47584c, 0x6b7f6e] },
+      { geo: 'fern', colors: [0x2f9e5f, 0x47b873] },
+      { geo: 'orb', colors: [0xa7f3c9, 0x7de8a8] },
+      { geo: 'log', colors: [0x6b4a2f, 0x7d5a3a] }
+    ],
+    shrine: [
+      { geo: 'lanternBox', colors: [0x8d8d99, 0x7a7a88] },
+      { geo: 'post', colors: [0xb91c2e, 0x9f1239] },
+      { geo: 'rock', colors: [0x6e6259, 0x5c524a] },
+      { geo: 'charm', colors: [0xf5f0e6, 0xfbcfe8] },
+      { geo: 'crate', colors: [0x7c5a36, 0x8a6a42] }
+    ],
+    archive: [
+      { geo: 'shelf', colors: [0x3b2f5e, 0x2e2450, 0x463a6e] },
+      { geo: 'books', colors: [0x7c3aed, 0xdb2777, 0x0891b2, 0xd97706] },
+      { geo: 'scroll', colors: [0xf5f0e6, 0xe7e0cf] },
+      { geo: 'orb', colors: [0x9be7ff, 0xc4b5fd] },
+      { geo: 'crate', colors: [0x4a3b63, 0x3b2f52] }
+    ]
+  };
+  function propGeometry(kind) {
+    switch (kind) {
+      case 'crate': return track(new THREE.BoxGeometry(0.72, 0.72, 0.72));
+      case 'barrel': return track(new THREE.CylinderGeometry(0.34, 0.38, 0.85, 9));
+      case 'cone': return track(new THREE.ConeGeometry(0.34, 0.8, 9));
+      case 'sign': return track(new THREE.BoxGeometry(0.9, 1.15, 0.14));
+      case 'pipe': return track(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 8));
+      case 'shroom': return track(new THREE.ConeGeometry(0.55, 0.85, 9));
+      case 'rock': return track(new THREE.DodecahedronGeometry(0.48, 0));
+      case 'fern': return track(new THREE.ConeGeometry(0.5, 1.05, 7));
+      case 'orb': return track(new THREE.SphereGeometry(0.3, 9, 7));
+      case 'log': return track(new THREE.CylinderGeometry(0.26, 0.3, 1.6, 8));
+      case 'lanternBox': return track(new THREE.BoxGeometry(0.55, 1.05, 0.55));
+      case 'post': return track(new THREE.CylinderGeometry(0.17, 0.2, 1.7, 8));
+      case 'charm': return track(new THREE.BoxGeometry(0.5, 0.85, 0.1));
+      case 'shelf': return track(new THREE.BoxGeometry(1.15, 1.7, 0.5));
+      case 'books': return track(new THREE.BoxGeometry(0.62, 0.5, 0.45));
+      case 'scroll': return track(new THREE.CylinderGeometry(0.17, 0.17, 1.15, 8));
+      default: return track(new THREE.BoxGeometry(0.6, 0.6, 0.6));
+    }
+  }
+  const PROP_Y = { crate: 0.36, barrel: 0.43, cone: 0.4, sign: 0.58, pipe: 0.22, shroom: 0.43, rock: 0.34, fern: 0.53, orb: 0.34, log: 0.28, lanternBox: 0.53, post: 0.85, charm: 0.45, shelf: 0.85, books: 0.25, scroll: 0.2 };
+  const PROP_LYING = { pipe: true, log: true, scroll: true };
+
+  function sampleSpot(rng, placed, minGap, avoidPlayer) {
+    for (let t = 0; t < 90; t++) {
+      const x = (rng() - 0.5) * 21.4;
+      const z = -10.6 + rng() * 20.4;
+      if (avoidPlayer && Math.hypot(x, z - 9.2) < 4.6) continue;
+      let ok = true;
+      for (const q of placed) {
+        if (Math.hypot(x - q.x, z - q.z) < minGap + (q.r || 0)) { ok = false; break; }
+      }
+      if (ok) return { x, z };
+    }
+    return null;
+  }
+
+  function buildTemplate(group, biome, grad, wallMat, accentMat, placed) {
+    if (templateId === 0) {
+      // Pillar forest: 6 inner pillars break sightlines and movement.
+      const pilGeo = track(new THREE.CylinderGeometry(0.62, 0.78, 3.9, 9));
+      const ringGeo = track(new THREE.TorusGeometry(0.72, 0.07, 6, 16));
+      [[-5.6, -5.6], [5.6, -5.6], [-5.6, 0.4], [5.6, 0.4], [-5.6, 6.2], [5.6, 6.2]].forEach(([px, pz]) => {
+        const pil = new THREE.Mesh(pilGeo, wallMat);
+        pil.position.set(px, 1.95, pz);
+        const ring = new THREE.Mesh(ringGeo, accentMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(px, 2.9, pz);
+        group.add(pil, ring);
+        colliders.push({ x: px, z: pz, r: 0.85 });
+        placed.push({ x: px, z: pz, r: 1.1 });
+      });
+    } else if (templateId === 1) {
+      // Central altar with floating crystal + braziers.
+      const base = new THREE.Mesh(track(new THREE.CylinderGeometry(2.55, 2.85, 0.55, 18)), wallMat);
+      base.position.y = 0.28;
+      const top = new THREE.Mesh(track(new THREE.CylinderGeometry(1.65, 1.95, 0.4, 14)), wallMat);
+      top.position.y = 0.72;
+      const crystalMat = track(new THREE.MeshBasicMaterial({ color: biome.accentColor }));
+      const crystal = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.62, 0)), crystalMat);
+      crystal.position.y = 2.25;
+      crystal.name = 'altar-crystal';
+      const trim = new THREE.Mesh(track(new THREE.TorusGeometry(2.6, 0.06, 6, 36)), accentMat);
+      trim.rotation.x = Math.PI / 2;
+      trim.position.y = 0.58;
+      group.add(base, top, crystal, trim);
+      colliders.push({ x: 0, z: 0, r: 2.6 });
+      placed.push({ x: 0, z: 0, r: 3.2 });
+      const brazGeo = track(new THREE.CylinderGeometry(0.34, 0.24, 0.8, 8));
+      const flameGeo = track(new THREE.ConeGeometry(0.26, 0.62, 8));
+      const flameMat = track(new THREE.MeshBasicMaterial({ color: 0xffb36b }));
+      [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]].forEach(([px, pz]) => {
+        const b = new THREE.Mesh(brazGeo, wallMat);
+        b.position.set(px, 0.4, pz);
+        const f = new THREE.Mesh(flameGeo, flameMat);
+        f.position.set(px, 1.1, pz);
+        group.add(b, f);
+        colliders.push({ x: px, z: pz, r: 0.5 });
+        placed.push({ x: px, z: pz, r: 0.8 });
+      });
+    } else {
+      // Cross walls: two staggered partitions with a central gap.
+      const segs = [[-6.6, -3.6], [6.6, -3.6], [-6.6, 3.6], [6.6, 3.6]];
+      const segGeo = track(new THREE.BoxGeometry(7.2, 2.3, 0.72));
+      const trimGeo = track(new THREE.BoxGeometry(7.2, 0.14, 0.86));
+      segs.forEach(([px, pz]) => {
+        const w = new THREE.Mesh(segGeo, wallMat);
+        w.position.set(px, 1.15, pz);
+        const t = new THREE.Mesh(trimGeo, accentMat);
+        t.position.set(px, 2.36, pz);
+        group.add(w, t);
+        for (let k = -1; k <= 1; k++) colliders.push({ x: px + k * 2.4, z: pz, r: 0.78 });
+        placed.push({ x: px - 2.4, z: pz, r: 1.0 }, { x: px, z: pz, r: 1.0 }, { x: px + 2.4, z: pz, r: 1.0 });
+      });
+    }
+  }
+
+  function buildProps(group, biome, grad, rng, placed) {
+    // Hero props (individual, collidable): lantern / bench / shelf / shrine box.
+    const heroKinds = ['lantern', 'bench', 'shelf', 'lantern', 'bench', 'shrine', 'shelf', 'lantern'];
+    const postMat = track(new THREE.MeshToonMaterial({ color: biome.wallColor, gradientMap: grad }));
+    const glowMat = track(new THREE.MeshBasicMaterial({ color: biome.accentColor }));
+    const woodMat = track(new THREE.MeshToonMaterial({ color: 0x8a6a42, gradientMap: grad }));
+    heroKinds.forEach((kind) => {
+      const spot = sampleSpot(rng, placed, 1.7, true);
+      if (!spot) return;
+      const g = new THREE.Group();
+      g.position.set(spot.x, 0, spot.z);
+      g.rotation.y = rng() * Math.PI * 2;
+      if (kind === 'lantern') {
+        const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.13, 0.17, 1.5, 7)), postMat);
+        post.position.y = 0.75;
+        const lamp = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 0.55, 0.5)), glowMat);
+        lamp.position.y = 1.75;
+        const cap = new THREE.Mesh(track(new THREE.ConeGeometry(0.48, 0.35, 4)), postMat);
+        cap.position.y = 2.18;
+        cap.rotation.y = Math.PI / 4;
+        g.add(post, lamp, cap);
+      } else if (kind === 'bench') {
+        const seat = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 0.14, 0.55)), woodMat);
+        seat.position.y = 0.52;
+        const back = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 0.55, 0.12)), woodMat);
+        back.position.set(0, 0.92, -0.24);
+        g.add(seat, back);
+        [-0.7, 0.7].forEach((lx) => {
+          const leg = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.52, 0.5)), postMat);
+          leg.position.set(lx, 0.26, 0);
+          g.add(leg);
+        });
+      } else if (kind === 'shelf') {
+        const body = new THREE.Mesh(track(new THREE.BoxGeometry(1.25, 1.8, 0.48)), postMat);
+        body.position.y = 0.9;
+        g.add(body);
+        for (let r = 0; r < 3; r++) {
+          const row = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 0.34, 0.1)), track(new THREE.MeshBasicMaterial({ color: [0xdb2777, 0x0891b2, 0xd97706][r] })));
+          row.position.set(0, 0.45 + r * 0.52, 0.27);
+          g.add(row);
+        }
+      } else {
+        const box = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.8, 0.7)), woodMat);
+        box.position.y = 0.4;
+        const roof = new THREE.Mesh(track(new THREE.ConeGeometry(0.85, 0.45, 4)), track(new THREE.MeshToonMaterial({ color: 0xb91c2e, gradientMap: grad })));
+        roof.position.y = 1.02;
+        roof.rotation.y = Math.PI / 4;
+        const glow = new THREE.Mesh(track(new THREE.BoxGeometry(0.4, 0.4, 0.08)), glowMat);
+        glow.position.set(0, 0.45, 0.38);
+        g.add(box, roof, glow);
+      }
+      group.add(g);
+      colliders.push({ x: spot.x, z: spot.z, r: 0.62 });
+      placed.push({ x: spot.x, z: spot.z, r: 1.0 });
+    });
+
+    // Instanced filler props: ~52 in 5 draw calls. Every 4th is destructible.
+    const set = PROP_SETS[biome.id] || PROP_SETS.subway;
+    const placements = [];
+    const target = floorType === 'boss' ? 44 : 52;
+    for (let i = 0; i < target; i++) {
+      const spot = sampleSpot(rng, placed, 1.05, false) || sampleSpot(rng, placed, 0.72, false);
+      if (!spot) continue;
+      placed.push({ x: spot.x, z: spot.z, r: 0.42 });
+      placements.push({ x: spot.x, z: spot.z, typeIdx: i % set.length, rot: rng() * Math.PI * 2, scale: 0.8 + rng() * 0.55, destructible: i % 4 === 1 });
+    }
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    set.forEach((type, typeIdx) => {
+      const list = placements.filter((pl) => pl.typeIdx === typeIdx);
+      if (!list.length) return;
+      const mat = track(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }));
+      const inst = new THREE.InstancedMesh(propGeometry(type.geo), mat, list.length);
+      list.forEach((pl, idx) => {
+        dummy.position.set(pl.x, (PROP_Y[type.geo] || 0.4) * pl.scale, pl.z);
+        dummy.rotation.set(PROP_LYING[type.geo] ? Math.PI / 2 : 0, pl.rot, 0);
+        dummy.scale.setScalar(pl.scale);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+        col.setHex(type.colors[Math.floor(rng() * type.colors.length)]);
+        inst.setColorAt(idx, col);
+        if (pl.destructible) {
+          const brk = {
+            id: 'prop_' + typeIdx + '_' + idx, isProp: true, isPot: false,
+            x: pl.x, z: pl.z, hp: 18, alive: true, hasLadder: false,
+            holder: null, inst: { mesh: inst, idx }
+          };
+          breakables.push(brk);
+          colliders.push({ x: pl.x, z: pl.z, r: 0.45, ref: brk });
+        }
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      group.add(inst);
+    });
+    return placements.length;
+  }
+
+  function getObjectiveText() {
+    const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
+    const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
+    const head = `미궁 ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]`;
+    if (floorType === 'rest') return `${head} · 샘에서 회복하고 계단으로`;
+    if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : `${head} · 계단으로 내려가라`;
+    if (ladder) return `${head} · 계단 발견! 내려가라`;
+    if (floorType === 'treasure') return `${head} · 보물상자와 광석 ${aliveOre}개 · 수호 몹 ${aliveMobs}`;
+    return `${head} · 남은 몹 ${aliveMobs} · 광석 ${aliveOre}개 중 계단 1개`;
   }
 
   function enterFloor(group, fxLayer, floorNum) {
@@ -251,6 +570,20 @@
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const isBossFloor = currentFloor === 10 || currentFloor === 20;
     const isElevatorFloor = currentFloor % 5 === 0;
+    floorType = floorTypeFor(currentFloor);
+    templateId = isBossFloor ? 1 : (currentFloor - 1) % 3;
+    const rng = mulberry32(currentFloor * 2654435761 % 4294967296);
+    // Reserved spots props/mobs must not overlap.
+    const placed = [
+      { x: 0, z: 9.2, r: 2.4 },   // player spawn
+      { x: 0, z: 10.6, r: 1.8 }   // exit pad
+    ];
+    if (isElevatorFloor) placed.push({ x: -8.5, z: 8.5, r: 1.9 });
+    const chestCorners = [[8.2, -8.2], [-8.2, -8.2], [8.2, 6.8], [-8.2, 6.8]]
+      .filter(([cx, cz]) => !(isElevatorFloor && cx < 0 && cz > 0));
+    const chestPos = chestCorners[Math.floor(rng() * chestCorners.length)];
+    placed.push({ x: chestPos[0], z: chestPos[1], r: 1.6 });
+    if (floorType === 'rest') placed.push({ x: 0, z: -6.2, r: 2.0 }, { x: 0, z: -9.4, r: 1.8 });
 
     labelLayer = document.createElement('div');
     labelLayer.id = 'dungeon-label-layer';
@@ -258,24 +591,33 @@
     fxLayer.appendChild(labelLayer);
 
     // 1. Compact Stardew-style 26m x 26m Stone Room + Themed Perimeter Walls
+    const floorTex = track(makeFloorTexture(biome));
     const floorMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(26, 26),
-      new THREE.MeshToonMaterial({ map: makeFloorTexture(biome), gradientMap: grad })
+      track(new THREE.PlaneGeometry(26, 26)),
+      track(new THREE.MeshToonMaterial({ map: floorTex, gradientMap: grad }))
     );
     floorMesh.rotation.x = -Math.PI / 2;
     group.add(floorMesh);
 
-    const wallMat = new THREE.MeshToonMaterial({ color: biome.wallColor, gradientMap: grad });
-    const accentMat = new THREE.MeshBasicMaterial({ color: biome.accentColor });
+    const wallMat = track(new THREE.MeshToonMaterial({ color: biome.wallColor, gradientMap: grad }));
+    const accentMat = track(new THREE.MeshBasicMaterial({ color: biome.accentColor }));
     [
       [0, 2.2, -13.2, 27.2, 4.4, 0.8],
       [0, 0.55, 13.2, 27.2, 1.1, 0.8],
       [-13.2, 2.2, 0, 0.8, 4.4, 27.2],
       [13.2, 2.2, 0, 0.8, 4.4, 27.2]
     ].forEach(([wx, wy, wz, w, h, d]) => {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      const wall = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), wallMat);
       wall.position.set(wx, wy, wz);
       group.add(wall);
+    });
+    // Accent trim lines so walls read as built space, not flat color.
+    [[0, -12.75, 25.6, 0.14], [-12.75, 0, 0.14, 25.6], [12.75, 0, 0.14, 25.6]].forEach(([tx, tz, tw, td]) => {
+      [0.32, 3.9].forEach((ty) => {
+        const trim = new THREE.Mesh(track(new THREE.BoxGeometry(tw, 0.13, td)), accentMat);
+        trim.position.set(tx, ty, tz);
+        group.add(trim);
+      });
     });
 
     // Corner glowing pillars + theme props
@@ -286,10 +628,24 @@
       ring.rotation.x = Math.PI / 2;
       ring.position.set(px, 3.3, pz);
       group.add(pil, ring);
+      colliders.push({ x: px, z: pz, r: 0.85 });
+      placed.push({ x: px, z: pz, r: 1.1 });
     });
     if (biome.id === 'shrine' && Assets) {
       Assets.mount('dng_torii', group, { x: 0, y: 0, z: -11.2, scale: 1.0 });
     }
+
+    // 1b. Room template + biome props + dungeon point lights (D-1/D-3/D-6).
+    buildTemplate(group, biome, grad, wallMat, accentMat, placed);
+    propCount = buildProps(group, biome, grad, rng, placed);
+    [[-7, -6, biome.accentColor, 42], [7, 2, 0xffb36b, 30]].forEach(([lx, lz, lc, li]) => {
+      const pl = new THREE.PointLight(lc, li, 24, 1.8);
+      pl.position.set(lx, 3.4, lz);
+      group.add(pl);
+      const orb = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 8, 6)), track(new THREE.MeshBasicMaterial({ color: lc })));
+      orb.position.copy(pl.position);
+      group.add(orb);
+    });
 
     // 2. South Escape Pad (return to Outskirts / Shibuya anytime!)
     const exitRing = new THREE.Mesh(
@@ -335,15 +691,12 @@
     }
 
     // 4. Spawn Breakable Glitch Ores & Shrine Pots (Stardew Mines loop!)
-    const breakCount = isBossFloor ? 4 : 8 + (currentFloor % 3);
-    const ladderHolderIdx = Math.floor(Math.random() * breakCount);
+    const breakCount = isBossFloor ? 4 : floorType === 'treasure' ? 14 : floorType === 'rest' ? 6 : 9 + (currentFloor % 3);
+    const ladderHolderIdx = Math.floor(rng() * breakCount);
     for (let i = 0; i < breakCount; i++) {
-      let rx = 0, rz = 0;
-      for (let tries = 0; tries < 15; tries++) {
-        rx = (Math.random() - 0.5) * 20;
-        rz = -9 + Math.random() * 16;
-        if (Math.hypot(rx, rz - 9) > 4.2 && Math.hypot(rx, rz) > 2.2) break;
-      }
+      const spot = sampleSpot(rng, placed, 1.35, true) || { x: (rng() - 0.5) * 16, z: -6 + rng() * 8 };
+      const rx = spot.x, rz = spot.z;
+      placed.push({ x: rx, z: rz, r: 0.85 });
       const isPot = i % 3 === 0;
       const holder = new THREE.Group();
       holder.position.set(rx, 0, rz);
@@ -358,21 +711,52 @@
         holder.add(rock);
       }
       group.add(holder);
-      breakables.push({
+      const brk = {
         id: 'brk_' + i,
         isPot,
+        isProp: false,
         x: rx,
         z: rz,
         hp: isPot ? 22 : 34 + currentFloor * 2,
         alive: true,
-        hasLadder: !isBossFloor && i === ladderHolderIdx,
+        hasLadder: !isBossFloor && floorType !== 'rest' && i === ladderHolderIdx,
         holder
-      });
+      };
+      breakables.push(brk);
+      colliders.push({ x: rx, z: rz, r: 0.55, ref: brk });
     }
 
-    // 5. Locked Japanese Quiz Treasure Chest on odd floors >= 3 or 5F/15F!
-    if (!isBossFloor && (currentFloor === 5 || currentFloor === 15 || currentFloor % 2 === 1)) {
-      spawnChestAt(8.2, -8.2, currentFloor === 5 || currentFloor === 15);
+    // 5. Treasure chest: guaranteed on treasure/rest floors, seeded corner.
+    if (!isBossFloor && (floorType === 'treasure' || floorType === 'rest' || currentFloor === 5 || currentFloor === 15 || currentFloor % 2 === 1)) {
+      spawnChestAt(chestPos[0], chestPos[1], floorType === 'treasure' || currentFloor === 5 || currentFloor === 15);
+      if (chest) colliders.push({ x: chestPos[0], z: chestPos[1], r: 0.7 });
+    }
+
+    // 5b. Rest floor: healing spring + ladder already revealed, no mobs.
+    if (floorType === 'rest') {
+      const springRing = new THREE.Mesh(
+        track(new THREE.RingGeometry(1.15, 1.55, 24)),
+        track(new THREE.MeshBasicMaterial({ color: 0x47ff9c, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }))
+      );
+      springRing.rotation.x = -Math.PI / 2;
+      springRing.position.set(0, 0.07, -6.2);
+      const springCore = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.85, 1.05, 0.35, 14)),
+        track(new THREE.MeshBasicMaterial({ color: 0x1d7a4d }))
+      );
+      springCore.position.set(0, 0.18, -6.2);
+      group.add(springRing, springCore);
+      healPad = {
+        x: 0, z: -6.2, used: false, ring: springRing,
+        labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">휴식의 샘</span><span class="nb-title">HP 50% 회복</span>`)
+      };
+      healPad.labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        if (healPad && !healPad.used && window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'dungeon_heal' });
+        }
+      });
+      spawnLadderAt(0, -9.4);
     }
 
     // 6. Spawn Floor Monsters (or 10F/20F Boss!)
@@ -406,12 +790,15 @@
         aiState: 'chase', aiTimer: 2, dashVx: 0, dashVz: 0,
         targetX: 0, targetZ: -5.5, burstLeft: 0, burstTimer: 0,
         healCd: 0, summonCd: 0, ownerId: null, airY: null,
+        homeX: 0, homeZ: -5.5, aggro: true, spawnTimer: 0.8,
+        hitFlash: 0, breakGauge: 0, kbVx: 0, kbVz: 0, dyingTimer: 0,
+        golden: false, fleeTimer: 0,
         vis,
         labelEl
       };
       mobs.push(bossRef);
-    } else {
-      const mobCount = Math.min(8, 4 + Math.floor((currentFloor - 1) / 3));
+    } else if (floorType !== 'rest') {
+      const mobCount = floorType === 'treasure' ? 2 : Math.min(8, 4 + Math.floor((currentFloor - 1) / 3));
       // Floor-filter the biome pool (each def carries its floor range), then
       // shuffle so the widened pool actually rotates through spawns.
       const eligible = biome.mobs.filter((id) => {
@@ -425,9 +812,23 @@
       }
       for (let i = 0; i < mobCount; i++) {
         const mobId = pool[i % pool.length];
-        const mx = (Math.random() - 0.5) * 18;
-        const mz = -9 + Math.random() * 12;
-        spawnDungeonMob(mobId, mx, mz);
+        const spot = sampleSpot(rng, placed, 1.7, true) || { x: (rng() - 0.5) * 16, z: -7 + rng() * 8 };
+        placed.push({ x: spot.x, z: spot.z, r: 1.0 });
+        spawnDungeonMob(mobId, spot.x, spot.z);
+      }
+      // Rare golden mob (F-3): flees, despawns in 18s, big payout.
+      if (rng() < 0.16) {
+        const spot = sampleSpot(rng, placed, 1.7, true);
+        if (spot) {
+          const base = RpgData.MONSTERS.slime;
+          const goldenDef = Object.assign({}, base, {
+            nameJa: '金スライム', reading: 'きんスライム', nameKo: '황금 슬라임',
+            hp: Math.round(base.hp * 0.75), xp: base.xp * 3, yen: base.yen * 6,
+            dropId: 'kotodama_stone', dropChance: 1.0, tint: 0xffd53d, isGolden: true
+          });
+          goldenRef = spawnDungeonMob('slime', spot.x, spot.z, { golden: true, defOverride: goldenDef });
+          if (goldenRef) goldenRef.labelEl.innerHTML = `<span class="nb-name">★金スライム</span><span class="nb-title">도망가기 전에 잡아라!</span>`;
+        }
       }
     }
 
@@ -435,15 +836,41 @@
       floor: currentFloor,
       biome,
       isBossFloor,
+      floorType,
+      floorTypeLabel: FLOOR_TYPE_LABEL[floorType],
+      templateId,
+      objective: getObjectiveText(),
       spawnPos: { x: 0, z: 9.2 }
     };
   }
 
-  function resolveCollision(nx, nz) {
+  function resolveCollision(nx, nz, radius) {
+    let x = Math.max(-11.8, Math.min(11.8, nx));
+    let z = Math.max(-11.8, Math.min(11.8, nz));
+    const pr = radius == null ? 0.55 : radius;
+    for (const c of colliders) {
+      if (c.ref && !c.ref.alive) continue;
+      const dx = x - c.x, dz = z - c.z;
+      const minD = c.r + pr;
+      const d = Math.hypot(dx, dz);
+      if (d < minD) {
+        if (d < 0.001) { x = c.x + minD; continue; }
+        x = c.x + (dx / d) * minD;
+        z = c.z + (dz / d) * minD;
+      }
+    }
     return {
-      x: Math.max(-11.8, Math.min(11.8, nx)),
-      z: Math.max(-11.8, Math.min(11.8, nz))
+      x: Math.max(-11.8, Math.min(11.8, x)),
+      z: Math.max(-11.8, Math.min(11.8, z))
     };
+  }
+
+  function markHealUsed() {
+    if (!healPad) return;
+    healPad.used = true;
+    if (healPad.ring) healPad.ring.material.opacity = 0.25;
+    healPad.labelEl.classList.add('done');
+    healPad.labelEl.innerHTML = '<span class="nb-name">휴식의 샘</span><span class="nb-title">회복 완료</span>';
   }
 
   function makeOrbVisual(isItem) {
@@ -529,13 +956,14 @@
     frostZones.push({ mesh, x, z, r: 2.6, dmg, srcName, phase: 'warn', timer: 0.95, tick: 0 });
   }
 
-  function playerAttack(origin, forward, range, baseDmg, elemId, critChance, callbacks) {
+  function playerAttack(origin, forward, range, baseDmg, elemId, critChance, callbacks, opts) {
+    const atkOpts = opts || {};
     if (!active) return { hitCount: 0 };
     const Rpg = window.KotobaRpg;
     const stats = Rpg ? Rpg.getComputedStats() : { dropMult: 1, yenMult: 1 };
     let hitCount = 0;
 
-    // 1. Hit Breakable Ores & Pots (Stardew Mining!)
+    // 1. Hit Breakable Ores, Pots & destructible props (Stardew Mining!)
     for (const b of breakables) {
       if (!b.alive) continue;
       const dx = b.x - origin.x;
@@ -547,13 +975,24 @@
 
       hitCount++;
       b.hp -= baseDmg;
-      if (callbacks && callbacks.onHit) callbacks.onHit(b.x, b.z, baseDmg, 'normal', b.isPot ? '割!' : '鉱!');
+      fxBurst(b.x, 0.8, b.z, b.isProp ? 0xd6c39a : 0x9be7ff, 8, 3.4);
+      if (callbacks && callbacks.onHit) callbacks.onHit(b.x, b.z, Math.round(baseDmg), 'normal', b.isProp ? '破!' : b.isPot ? '割!' : '鉱!');
       if (b.hp <= 0) {
         b.alive = false;
-        b.holder.visible = false;
-        const yenDrop = Math.round((180 + currentFloor * 45) * stats.yenMult);
+        if (b.inst) {
+          const dummy = new THREE.Object3D();
+          dummy.position.set(b.x, -5, b.z);
+          dummy.scale.setScalar(0.001);
+          dummy.updateMatrix();
+          b.inst.mesh.setMatrixAt(b.inst.idx, dummy.matrix);
+          b.inst.mesh.instanceMatrix.needsUpdate = true;
+        } else if (b.holder) b.holder.visible = false;
+        fxBurst(b.x, 0.8, b.z, 0xffd53d, 16, 4.6);
+        const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult);
         let itemDrop = null;
-        if (b.isPot) {
+        if (b.isProp) {
+          if (Math.random() < 0.12) itemDrop = 'gin_no_suna';
+        } else if (b.isPot) {
           const roll = Math.random();
           if (roll < 0.38) itemDrop = 'onigiri';
           else if (roll < 0.62) itemDrop = 'gin_no_suna';
@@ -564,8 +1003,8 @@
         }
         spawnLootOrb(b.x, b.z, yenDrop, itemDrop);
 
-        // Reveal hidden ladder!
-        const remBreak = breakables.filter((x) => x.alive).length;
+        // Reveal hidden ladder! (props don't count toward the ore hunt)
+        const remBreak = breakables.filter((x) => x.alive && !x.isProp).length;
         if (b.hasLadder || (!ladder && remBreak === 0 && !bossRef)) {
           spawnLadderAt(b.x, b.z);
           if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
@@ -575,7 +1014,7 @@
 
     // 2. Hit Monsters & Bosses
     for (const m of mobs) {
-      if (!m.alive) continue;
+      if (!m.alive || m.spawnTimer > 0) continue;
       const dx = m.x - origin.x;
       const dz = m.z - origin.z;
       const dist = Math.hypot(dx, dz);
@@ -596,31 +1035,41 @@
       }
       if (m.def.behavior === 'mimic' && !isWeak) shieldMult = Math.min(shieldMult, 0.75);
       const staggerMult = m.staggeredTimer > 0 ? 1.65 : 1.0;
-      const dmg = Math.max(4, Math.round(baseDmg * (isWeak ? 1.85 : 1.0) * (isCrit ? 1.45 : 1.0) * shieldMult * staggerMult));
+      const dmg = Math.max(4, Math.round(baseDmg * (isWeak ? 1.5 : 1.0) * (isCrit ? 1.45 : 1.0) * shieldMult * staggerMult));
       m.hp = Math.max(0, m.hp - dmg);
-      if (isWeak) m.stunTimer = Math.max(m.stunTimer, m.def.isBoss ? 0.5 : 0.95);
+      m.aggro = true;
+      m.hitFlash = 0.12;
+      // Break gauge: weak hits build it; only a full gauge stuns, so mobs
+      // get to act between hits instead of being stun-locked (A-1).
+      let broke = false;
       if (m.def.isBoss) {
-        m.stagger = Math.min(100, m.stagger + (isWeak ? 22 : 9));
+        m.stagger = Math.min(100, m.stagger + (isWeak ? 22 : 9) + (atkOpts.finisher ? 8 : 0));
         if (m.stagger >= 100) {
           m.stagger = 0;
           m.staggeredTimer = 5.0;
+          broke = true;
         }
       } else {
-        const kb = isWeak ? 1.2 : 0.65;
-        const safe = resolveCollision(m.x + (dx / Math.max(0.1, dist)) * kb, m.z + (dz / Math.max(0.1, dist)) * kb);
-        m.x = safe.x;
-        m.z = safe.z;
+        m.breakGauge = (m.breakGauge || 0) + (isWeak ? 45 : 15) + (atkOpts.finisher ? 25 : 0);
+        if (m.breakGauge >= 100) {
+          m.breakGauge = 0;
+          m.stunTimer = Math.max(m.stunTimer, 0.95);
+          broke = true;
+        }
+        // Knockback as velocity with decay (integrated in update).
+        const kbSpd = (isWeak ? 5.2 : 3.4) * (atkOpts.knockMult || 1);
+        m.kbVx = (dx / Math.max(0.1, dist)) * kbSpd;
+        m.kbVz = (dz / Math.max(0.1, dist)) * kbSpd;
       }
 
       if (callbacks && callbacks.onHit) {
-        const txt = shieldMult < 1 ? `堅 ${dmg}` : isWeak ? `弱点! ${dmg}` : String(dmg);
-        callbacks.onHit(m.x, m.z, dmg, isWeak ? 'break' : isCrit ? 'crit' : 'normal', txt);
+        const kind = broke ? 'break' : isWeak ? 'weak' : isCrit ? 'crit' : 'normal';
+        const txt = shieldMult < 1 ? `堅 ${dmg}` : broke ? `BREAK! ${dmg}` : isWeak ? `弱点! ${dmg}` : String(dmg);
+        callbacks.onHit(m.x, m.z, dmg, kind, txt);
       }
 
       if (m.hp <= 0) {
-        m.alive = false;
-        m.vis.group.visible = false;
-        m.labelEl.style.display = 'none';
+        startDeath(m, m.golden ? 0xffd53d : 0xff8fab);
         const yenDrop = Math.round(m.def.yen * stats.yenMult);
         const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
@@ -633,7 +1082,7 @@
           if (callbacks && callbacks.onBossDefeated) callbacks.onBossDefeated(m.def, currentFloor);
         } else {
           // If all monsters cleared and ladder not yet revealed, reveal ladder!
-          const remMobs = mobs.filter((x) => x.alive).length;
+          const remMobs = mobs.filter((x) => x.alive && !x.golden).length;
           if (!ladder && remMobs === 0) {
             spawnLadderAt(m.x, m.z);
             if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
@@ -658,9 +1107,7 @@
       m.stunTimer = 1.6;
       if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, dmg, 'break', `奥義 ${dmg}!`);
       if (m.hp <= 0) {
-        m.alive = false;
-        m.vis.group.visible = false;
-        m.labelEl.style.display = 'none';
+        startDeath(m, 0xffd53d);
         const yenDrop = Math.round(m.def.yen * stats.yenMult);
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
         if (Rpg) Rpg.recordKill(m.mobId);
@@ -672,7 +1119,7 @@
         }
       }
     }
-    if (!ladder && !bossRef && mobs.every((x) => !x.alive)) {
+    if (!ladder && !bossRef && mobs.every((x) => !x.alive || x.golden)) {
       spawnLadderAt(0, 0);
       if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
     }
@@ -774,6 +1221,21 @@
       }
     }
 
+    if (healPad && !healPad.used) {
+      const d = Math.hypot(player.x - healPad.x, player.z - healPad.z);
+      const sp = projectToScreen(new THREE.Vector3(healPad.x, 1.5, healPad.z));
+      healPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
+      if (sp.visible) { healPad.labelEl.style.left = sp.x + 'px'; healPad.labelEl.style.top = sp.y + 'px'; }
+      if (d < 3.4 && d < bestD) {
+        bestD = d;
+        nearest = { kind: 'dungeon_heal', jpLabel: '休', subLabel: '휴식의 샘 · HP 회복' };
+      }
+    } else if (healPad) {
+      const sp = projectToScreen(new THREE.Vector3(healPad.x, 1.5, healPad.z));
+      healPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
+      if (sp.visible) { healPad.labelEl.style.left = sp.x + 'px'; healPad.labelEl.style.top = sp.y + 'px'; }
+    }
+
     // Player speed estimate (mimic matches it).
     let playerSpeedEst = 3.2;
     if (lastPlayerPos && dt > 0) {
@@ -783,7 +1245,40 @@
 
     // 2. Monster & Boss AI Updates (20 distinct patterns!)
     for (const m of mobs) {
-      if (!m.alive) continue;
+      if (!m.alive) {
+        // Death animation: shrink + spin + sink, then hide.
+        if (m.dyingTimer > 0) {
+          m.dyingTimer -= dt;
+          const k = Math.max(0.001, m.dyingTimer / 0.35);
+          m.vis.modelHolder.scale.setScalar((m.def.scale || 1) * k);
+          m.vis.modelHolder.rotation.y += dt * 14;
+          m.vis.group.position.set(m.x, -(1 - k) * 0.5, m.z);
+          if (m.dyingTimer <= 0) m.vis.group.visible = false;
+        }
+        continue;
+      }
+      applyHitFlash(m, dt);
+      // Knockback velocity integration with decay.
+      if (Math.abs(m.kbVx) > 0.05 || Math.abs(m.kbVz) > 0.05) {
+        const safeKb = resolveCollision(m.x + m.kbVx * dt, m.z + m.kbVz * dt, m.def.radius || 0.7);
+        m.x = safeKb.x; m.z = safeKb.z;
+        const decay = Math.exp(-7 * dt);
+        m.kbVx *= decay; m.kbVz *= decay;
+      }
+      // Spawn-in: ring telegraph, rise from floor over 0.6s, no AI yet.
+      if (m.spawnTimer > 0) {
+        m.spawnTimer -= dt;
+        const k = 1 - Math.max(0, m.spawnTimer) / (m.def.isBoss ? 0.8 : 0.6);
+        m.vis.teleMat.color.setHex(m.golden ? 0xffd53d : 0xff2a7a);
+        m.vis.teleMat.opacity = 0.75 * (1 - k) + 0.15;
+        m.vis.modelHolder.position.y = -1.15 * (1 - k);
+        m.vis.group.position.set(m.x, 0, m.z);
+        const sp0 = projectToScreen(new THREE.Vector3(m.x, 1.9, m.z));
+        m.labelEl.style.display = sp0.visible ? 'flex' : 'none';
+        if (sp0.visible) { m.labelEl.style.left = sp0.x + 'px'; m.labelEl.style.top = sp0.y + 'px'; }
+        if (m.spawnTimer <= 0) { m.vis.teleMat.opacity = 0; m.vis.modelHolder.position.y = 0; }
+        continue;
+      }
       if (m.staggeredTimer > 0) m.staggeredTimer -= dt;
       if (m.stunTimer > 0) {
         m.stunTimer -= dt;
@@ -813,7 +1308,7 @@
           const vz = tz - m.z;
           const vd = Math.hypot(vx, vz);
           if (vd < 0.001) return;
-          const safe = resolveCollision(m.x + (vx / vd) * spd * dt, m.z + (vz / vd) * spd * dt);
+          const safe = resolveCollision(m.x + (vx / vd) * spd * dt, m.z + (vz / vd) * spd * dt, m.def.radius || 0.7);
           m.x = safe.x;
           m.z = safe.z;
         };
@@ -842,10 +1337,8 @@
                 callbacks.onPlayerDamage(Math.round(m.def.atk * 1.5), m.def.nameJa);
               }
               if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '爆発!');
-              m.alive = false;
-              m.vis.group.visible = false;
-              m.labelEl.style.display = 'none';
-              if (!ladder && !bossRef && mobs.every((x) => !x.alive)) {
+              startDeath(m, 0xff6b00);
+              if (!ladder && !bossRef && mobs.every((x) => !x.alive || x.golden)) {
                 spawnLadderAt(m.x, m.z);
                 if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
               }
@@ -863,8 +1356,30 @@
           }
         }
 
+        if (!m.aggro && (d < 10.5 || m.def.isBoss)) m.aggro = true;
         if (!m.alive) {
           // exploded this frame; skip movement/attacks
+        } else if (m.golden) {
+          // Golden mob flees the player and escapes after its timer.
+          m.fleeTimer -= dt;
+          m.vis.teleMat.color.setHex(0xffd53d);
+          m.vis.teleMat.opacity = 0.35 + Math.sin(time * 10) * 0.2;
+          if (d < 7.5) moveToward(m.x - ux * 6, m.z - uz * 6, 3.7);
+          else moveToward(m.homeX, m.homeZ, 1.6);
+          if (m.fleeTimer <= 0) {
+            startDeath(m, 0xffd53d);
+            if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'weak', '逃げた…');
+            if (!ladder && !bossRef && mobs.every((x) => !x.alive || x.golden)) {
+              spawnLadderAt(m.x, m.z);
+              if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
+            }
+          }
+        } else if (!m.aggro) {
+          // Idle: drift around home until the player comes within 10.5m.
+          const tx = m.homeX + Math.cos(time * 0.6 + m.phase) * 1.6;
+          const tz = m.homeZ + Math.sin(time * 0.5 + m.phase) * 1.6;
+          moveToward(tx, tz, 0.9);
+          m.vis.teleMat.opacity = 0;
         } else if (beh === 'splash_dash' || beh === 'pounce') {
           // Wind-up (crouch / splash telegraph) -> locked dash/leap -> recover.
           if (m.aiState === 'dash') {
@@ -1086,6 +1601,18 @@
 
 
       if (!m.alive) { m.labelEl.style.display = 'none'; continue; }
+      // Separation: mobs push apart instead of stacking into one blob.
+      for (const other of mobs) {
+        if (other === m || !other.alive || other.spawnTimer > 0) continue;
+        const sx = m.x - other.x, sz = m.z - other.z;
+        const sd = Math.hypot(sx, sz);
+        const minD = (m.def.radius || 0.7) + (other.def.radius || 0.7) + 0.25;
+        if (sd > 0.001 && sd < minD) {
+          const push = (minD - sd) * 0.5 * Math.min(1, dt * 6);
+          const safeSep = resolveCollision(m.x + (sx / sd) * push, m.z + (sz / sd) * push, m.def.radius || 0.7);
+          m.x = safeSep.x; m.z = safeSep.z;
+        }
+      }
       const hover = m.airY != null
         ? m.airY
         : m.def.behavior === 'umbrella_hop'
@@ -1216,7 +1743,8 @@
     return {
       nearest,
       boss: bossRef && bossRef.alive ? bossRef : null,
-      floor: currentFloor
+      floor: currentFloor,
+      objective: getObjectiveText()
     };
   }
 
@@ -1238,6 +1766,8 @@
     const stats = Rpg ? Rpg.getComputedStats() : { dropMult: 1, yenMult: 1 };
     const finalDmg = Math.max(5, Math.round(dmg || 16));
     targetMob.hp = Math.max(0, targetMob.hp - finalDmg);
+    targetMob.aggro = true;
+    targetMob.hitFlash = 0.12;
     if (stunSec > 0) targetMob.stunTimer = Math.max(targetMob.stunTimer, targetMob.def.isBoss ? stunSec * 0.45 : stunSec);
     if (targetMob.def.isBoss) {
       targetMob.stagger = Math.min(100, targetMob.stagger + 10);
@@ -1250,9 +1780,7 @@
       callbacks.onHit(targetMob.x, targetMob.z, finalDmg, 'crit', `🐾 ${finalDmg}`);
     }
     if (targetMob.hp <= 0) {
-      targetMob.alive = false;
-      targetMob.vis.group.visible = false;
-      targetMob.labelEl.style.display = 'none';
+      startDeath(targetMob, 0xffd53d);
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult);
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
@@ -1263,7 +1791,7 @@
         spawnLadderAt(0, -2.5);
         if (callbacks && callbacks.onBossDefeated) callbacks.onBossDefeated(targetMob.def, currentFloor);
       } else {
-        const remMobs = mobs.filter((x) => x.alive).length;
+        const remMobs = mobs.filter((x) => x.alive && !x.golden).length;
         if (!ladder && remMobs === 0) {
           spawnLadderAt(targetMob.x, targetMob.z);
           if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
@@ -1287,6 +1815,17 @@
     applyBossParryResult,
     markChestOpened,
     markElevatorUnlocked,
+    markHealUsed,
+    getObjectiveText,
+    getFloorType: () => floorType,
+    getCounts: () => ({
+      mobs: mobs.filter((m) => m.alive).length,
+      breakables: breakables.filter((b) => b.alive).length,
+      ore: breakables.filter((b) => b.alive && !b.isProp).length,
+      props: propCount,
+      colliders: colliders.length,
+      templateId, floorType
+    }),
     getFloor: () => currentFloor,
     isActive: () => active
   };

@@ -43,6 +43,7 @@
   const attackJp = document.getElementById('attack-jp');
   const attackSub = document.getElementById('attack-sub');
   const btnJump = document.getElementById('btn-jump');
+  const btnDash = document.getElementById('btn-dash');
   const btnPetAtk = document.getElementById('btn-pet-atk');
   const petAtkSub = document.getElementById('pet-atk-sub');
   const petQuickMenu = document.getElementById('pet-quick-menu');
@@ -161,6 +162,10 @@
       cyanNeonLight.intensity = 2.6;
       pinkNeonLight.intensity = 2.6;
     }
+    scene.fog.near = 95;
+    scene.fog.far = 270;
+    cyanNeonLight.distance = 52;
+    pinkNeonLight.distance = 52;
     document.body.classList.toggle('theme-night', currentTimeMode === 'night');
     document.body.classList.toggle('theme-sunset', currentTimeMode === 'sunset');
     if (window.ShibuyaMap && window.ShibuyaMap.setTimeOfDayVisuals) {
@@ -397,8 +402,8 @@
     selectedPurgeIdx: 0,
     player: {
       x: 0, y: 0, z: 14, vy: 0, grounded: true, yaw: Math.PI,
-      dashTimer: 0, dashCd: 0, invuln: 0, slowPct: 0, slowTimer: 0,
-      slashTimer: 0, slashCombo: 0, walkPhase: 0,
+      dashTimer: 0, dashCd: 0, dashDirX: 0, dashDirZ: 1, invuln: 0, slowPct: 0, slowTimer: 0,
+      slashTimer: 0, slashAnimDur: 0.32, slashCombo: 0, slashComboWindow: 0, walkPhase: 0,
       seated: null
     },
     cam: { yaw: 0.22, pitch: 0.64, dist: 21.0, targetFov: 54 },
@@ -417,6 +422,7 @@
       totalVoxels: 0, destroyed: 0, score: 0,
       timer: 120, yaw: 0, pitch: 0.08, recoil: 0
     },
+    inputBuffer: { attack: 0, dash: 0 },
     boss: {
       model: null, hp: 600, maxHp: 600, stagger: 0, staggeredTimer: 0,
       weakIdx: 0, x: 0, z: -4.5, attackTimer: 2.2, parryTimer: 7.5,
@@ -541,12 +547,52 @@
   });
 
   let toastTimeout = null;
-  function showToast(msg) {
+  function showToast(msg, durMs) {
     toastBanner.textContent = msg;
     toastBanner.classList.remove('hidden');
     clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => toastBanner.classList.add('hidden'), 2200);
+    toastTimeout = setTimeout(() => toastBanner.classList.add('hidden'), durMs || 2200);
   }
+
+  function haptic(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* unsupported device */ }
+  }
+
+  // --- New-word collect card (F-2): queued, 1.4s each, pentatonic pitch
+  // ladder for consecutive pickups within a 3s window. ---
+  const wordCardEl = document.getElementById('word-card');
+  const wordCardQueue = [];
+  let wordCardShowing = false;
+  let collectStreak = 0;
+  let collectStreakAt = 0;
+  function pumpWordCard() {
+    if (wordCardShowing || !wordCardEl) return;
+    const item = wordCardQueue.shift();
+    if (!item) return;
+    wordCardShowing = true;
+    document.getElementById('word-card-word').textContent = item.word;
+    document.getElementById('word-card-reading').textContent = item.reading || '';
+    document.getElementById('word-card-meaning').textContent = item.meaning || '';
+    wordCardEl.classList.remove('hidden');
+    wordCardEl.style.animation = 'none';
+    void wordCardEl.offsetWidth;
+    wordCardEl.style.animation = '';
+    const nowMs = performance.now();
+    collectStreak = (nowMs - collectStreakAt < 3000) ? collectStreak + 1 : 0;
+    collectStreakAt = nowMs;
+    if (Sound.collect) Sound.collect(collectStreak);
+    haptic(15);
+    setTimeout(() => {
+      wordCardEl.classList.add('hidden');
+      wordCardShowing = false;
+      pumpWordCard();
+    }, 1400);
+  }
+  window.addEventListener('kotoba:new-word', (e) => {
+    if (!e.detail || state.mode === 'title') return;
+    if (wordCardQueue.length < 4) wordCardQueue.push(e.detail);
+    pumpWordCard();
+  });
 
   function projectToScreen(vec3) {
     const v = vec3.clone().project(camera);
@@ -578,6 +624,75 @@
     fxGroup.add(mesh);
     state.fxRings.push({ mesh, mat, life: 0.42, maxLife: 0.42, maxScale: maxScale || 4.5 });
   }
+
+  // --- Shared hit-particle pool (A-3): one THREE.Points, fixed 600 slots,
+  // ring-buffer reuse so combat never allocates per hit. ---
+  const PARTICLE_MAX = 600;
+  const pPos = new Float32Array(PARTICLE_MAX * 3);
+  const pCol = new Float32Array(PARTICLE_MAX * 3);
+  const pVel = new Float32Array(PARTICLE_MAX * 3);
+  const pLife = new Float32Array(PARTICLE_MAX);
+  const pMaxLife = new Float32Array(PARTICLE_MAX);
+  const pBaseCol = new Float32Array(PARTICLE_MAX * 3);
+  let pCursor = 0;
+  for (let i = 0; i < PARTICLE_MAX; i++) pPos[i * 3 + 1] = -50;
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  const particlePoints = new THREE.Points(pGeo, new THREE.PointsMaterial({
+    size: 0.17, vertexColors: true, transparent: true, opacity: 0.95,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+  }));
+  particlePoints.frustumCulled = false;
+  fxGroup.add(particlePoints);
+  const _pColor = new THREE.Color();
+  function spawnHitParticles(x, y, z, colorHex, count, speed) {
+    _pColor.setHex(colorHex == null ? 0xffffff : colorHex);
+    const n = count || 10;
+    const spd = speed || 4.2;
+    for (let k = 0; k < n; k++) {
+      const i = pCursor;
+      pCursor = (pCursor + 1) % PARTICLE_MAX;
+      const a = Math.random() * Math.PI * 2;
+      const up = 0.6 + Math.random() * 2.6;
+      const radial = spd * (0.35 + Math.random() * 0.75);
+      pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
+      pVel[i * 3] = Math.cos(a) * radial;
+      pVel[i * 3 + 1] = up;
+      pVel[i * 3 + 2] = Math.sin(a) * radial;
+      const mixW = Math.random() * 0.55;
+      pBaseCol[i * 3] = _pColor.r + (1 - _pColor.r) * mixW;
+      pBaseCol[i * 3 + 1] = _pColor.g + (1 - _pColor.g) * mixW;
+      pBaseCol[i * 3 + 2] = _pColor.b + (1 - _pColor.b) * mixW;
+      pMaxLife[i] = pLife[i] = 0.32 + Math.random() * 0.3;
+    }
+  }
+  function updateHitParticles(dt) {
+    let any = false;
+    for (let i = 0; i < PARTICLE_MAX; i++) {
+      if (pLife[i] <= 0) continue;
+      any = true;
+      pLife[i] -= dt;
+      if (pLife[i] <= 0) { pPos[i * 3 + 1] = -50; pCol[i * 3] = pCol[i * 3 + 1] = pCol[i * 3 + 2] = 0; continue; }
+      pVel[i * 3 + 1] -= 9.5 * dt;
+      pPos[i * 3] += pVel[i * 3] * dt;
+      pPos[i * 3 + 1] = Math.max(0.06, pPos[i * 3 + 1] + pVel[i * 3 + 1] * dt);
+      pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+      const f = pLife[i] / pMaxLife[i];
+      pCol[i * 3] = pBaseCol[i * 3] * f;
+      pCol[i * 3 + 1] = pBaseCol[i * 3 + 1] * f;
+      pCol[i * 3 + 2] = pBaseCol[i * 3 + 2] * f;
+    }
+    if (any) {
+      pGeo.attributes.position.needsUpdate = true;
+      pGeo.attributes.color.needsUpdate = true;
+    }
+  }
+  // Dungeon/outskirts death & break bursts reuse this pool.
+  window.KotobaFx = {
+    burst: spawnHitParticles,
+    ring: (x, y, z, color, scale) => spawnShockRing(new THREE.Vector3(x, y, z), color, scale)
+  };
 
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
@@ -727,6 +842,11 @@
 
     if (state.combo > 0) {
       comboBox.classList.remove('hidden');
+      if (comboNum.textContent !== String(state.combo)) {
+        comboBox.classList.remove('pop');
+        void comboBox.offsetWidth;
+        comboBox.classList.add('pop');
+      }
       comboNum.textContent = state.combo;
       comboLbl.textContent = state.combo >= 5 ? 'BREAK!' : 'HIT';
     } else {
@@ -790,18 +910,51 @@
     }
   }
 
-  function performSlash() {
+  // Shared onHit feedback for dungeon/outskirts slashes (A-3 juice stack).
+  function makeSlashOnHit(el, step, finisher) {
+    let soundPlayed = false;
+    return (hx, hz, dmg, kind, label) => {
+      state.combo += 1; state.comboTimer = 4.0;
+      state.ougi = Math.min(100, state.ougi + (kind === 'break' ? 18 : kind === 'weak' ? 12 : 7));
+      spawnHitParticles(hx, 1.1, hz, el.color, finisher ? 16 : kind === 'break' ? 14 : 9, finisher ? 5.6 : 4.2);
+      if (!soundPlayed && Sound.hitImpact) Sound.hitImpact(step, finisher || kind === 'break');
+      if (kind === 'break') {
+        if (!soundPlayed) Sound.kanjiBreak();
+        state.shake = Math.max(state.shake, 0.24);
+        state.hitstop = Math.max(state.hitstop, 0.05); haptic(28);
+        spawnShockRing(new THREE.Vector3(hx, 1.0, hz), el.color, 4.5);
+      } else if (kind === 'weak' || kind === 'crit' || finisher) {
+        state.hitstop = Math.max(state.hitstop, 0.03); haptic(12);
+      }
+      soundPlayed = true;
+      spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), label, kind);
+    };
+  }
+
+  function performSlash(fromBuffer) {
     if (state.mode === 'purge') { firePurgeBolt(); return; }
     if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
-    if (state.player.slashTimer > 0.14) return;
+    if (state.player.slashTimer > 0) {
+      // 100ms input buffer: a press just before recovery still counts.
+      if (!fromBuffer) state.inputBuffer.attack = 0.1;
+      return;
+    }
+    if (state.player.slashComboWindow <= 0) state.player.slashCombo = 0;
+    const step = state.player.slashCombo;
+    const finisher = step === 2;
+    state.player.slashCombo = (step + 1) % 3;
+    state.player.slashComboWindow = 1.15;
+    // Re-attack interval 0.32s (was ~0.12s); finisher has longer recovery.
+    state.player.slashAnimDur = finisher ? 0.46 : 0.32;
+    state.player.slashTimer = state.player.slashAnimDur;
+    const dmgMult = finisher ? 1.45 : 1.0;
 
     const el = autoSelectElement();
-    state.player.slashTimer = 0.26;
-    state.player.slashCombo = (state.player.slashCombo + 1) % 3;
     hero.slashArcMat.color.setHex(el.color);
     hero.slashArcMat.opacity = 0.88;
-    hero.slashArc.rotation.z = (state.player.slashCombo % 2 === 0 ? 0.3 : -0.3);
-    Sound.slash();
+    hero.slashArc.rotation.z = [-0.3, 0.3, 0][step];
+    hero.slashArc.scale.setScalar(finisher ? 1.4 : 1.0);
+    Sound.slash(step);
 
     if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       const st = window.KotobaRpg ? window.KotobaRpg.getComputedStats() : { atk: 20, critChance: 0.1 };
@@ -809,24 +962,20 @@
       const res = window.ShibuyaOutskirts.playerAttack(
         outskirtsGroup,
         { x: state.player.x, z: state.player.z },
-        fwd, 4.4, st.atk, el.id, st.critChance,
+        fwd, finisher ? 5.5 : 4.4, st.atk * dmgMult, el.id, st.critChance,
         {
-          onHit: (hx, hz, dmg, kind, label) => {
-            state.combo += 1; state.comboTimer = 4.0;
-            state.ougi = Math.min(100, state.ougi + (kind === 'break' ? 18 : 8));
-            if (kind === 'break') { Sound.kanjiBreak(); state.shake = 0.22; spawnShockRing(new THREE.Vector3(hx, 1.0, hz), el.color, 4.2); }
-            spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), label, kind);
-          },
+          onHit: makeSlashOnHit(el, step, finisher),
           onKill: (def, yenDrop) => {
             if (Study) {
               const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
               handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 처치! (+${def.xp} XP, ¥${yenDrop} 드롭)`);
             }
           }
-        }
+        },
+        { finisher, knockMult: finisher ? 2.0 : 1.0 }
       );
       if (res.hitCount === 0) {
-        const safe = window.ShibuyaOutskirts.resolveCollision(state.player.x + fwd.x * 0.7, state.player.z + fwd.z * 0.7);
+        const safe = window.ShibuyaOutskirts.resolveCollision(state.player.x + fwd.x * 0.35, state.player.z + fwd.z * 0.35);
         state.player.x = safe.x; state.player.z = safe.z;
       }
       updateHudBars();
@@ -838,18 +987,16 @@
       const fwd = { x: Math.sin(state.player.yaw), z: Math.cos(state.player.yaw) };
       const res = window.ShibuyaDungeon.playerAttack(
         { x: state.player.x, z: state.player.z },
-        fwd, 4.5, st.atk, el.id, st.critChance,
+        fwd, finisher ? 5.6 : 4.5, st.atk * dmgMult, el.id, st.critChance,
         {
-          onHit: (hx, hz, dmg, kind, label) => {
-            state.combo += 1; state.comboTimer = 4.0;
-            state.ougi = Math.min(100, state.ougi + (kind === 'break' ? 18 : 8));
-            if (kind === 'break') { Sound.kanjiBreak(); state.shake = 0.24; spawnShockRing(new THREE.Vector3(hx, 1.0, hz), el.color, 4.5); }
-            spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), label, kind);
-          },
+          onHit: makeSlashOnHit(el, step, finisher),
           onKill: (def, yenDrop) => {
+            if (def.isGolden && Sound.golden) Sound.golden();
             if (Study) {
               const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
-              handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 격파! (+${def.xp} XP)`);
+              handleStudyReward(r, def.isGolden
+                ? `★ 황금 슬라임 격파! (+${def.xp} XP, ¥${yenDrop} 대량 드롭!)`
+                : `${def.nameJa}(${def.nameKo}) 격파! (+${def.xp} XP)`);
             }
           },
           onLadderFound: (nextF) => {
@@ -866,10 +1013,11 @@
               showToast('20층 언령대마왕 격파! 시부야 지하 미궁 완전 제패!');
             }
           }
-        }
+        },
+        { finisher, knockMult: finisher ? 2.0 : 1.0 }
       );
       if (res.hitCount === 0) {
-        const safe = window.ShibuyaDungeon.resolveCollision(state.player.x + fwd.x * 0.65, state.player.z + fwd.z * 0.65);
+        const safe = window.ShibuyaDungeon.resolveCollision(state.player.x + fwd.x * 0.35, state.player.z + fwd.z * 0.35);
         state.player.x = safe.x; state.player.z = safe.z;
       }
       updateHudBars();
@@ -884,16 +1032,18 @@
         if (dist < 4.8) {
           hitAny = true;
           const isBreak = el.beats === e.weak;
-          const dmg = isBreak ? 56 : 24;
+          const dmg = Math.round((isBreak ? 38 : 24) * dmgMult);
           e.hp -= dmg;
           state.combo += 1;
           state.comboTimer = 4.0;
           state.ougi = Math.min(100, state.ougi + (isBreak ? 24 : 10));
 
           const ePos = new THREE.Vector3(e.x, 2.3, e.z);
+          spawnHitParticles(e.x, 1.4, e.z, el.color, finisher ? 16 : 10, 4.6);
+          if (Sound.hitImpact) Sound.hitImpact(step, finisher);
           if (isBreak) {
             Sound.kanjiBreak();
-            state.hitstop = 0.06;
+            state.hitstop = 0.05;
             state.shake = 0.28;
             spawnShockRing(ePos, el.color, 5.2);
             spawnFloatingText(ePos, `漢字BREAK! ${el.kanji} -${dmg}`, 'break');
@@ -922,8 +1072,8 @@
       }
       if (!hitAny) {
         const res = resolveWorldCollision(
-          state.player.x + Math.sin(state.player.yaw) * 0.85,
-          state.player.z + Math.cos(state.player.yaw) * 0.85
+          state.player.x + Math.sin(state.player.yaw) * 0.4,
+          state.player.z + Math.cos(state.player.yaw) * 0.4
         );
         state.player.x = res.x;
         state.player.z = res.z;
@@ -934,7 +1084,7 @@
         const bossWeak = Data.elements[state.boss.weakIdx];
         const isBreak = el.beats === bossWeak.id;
         const mult = state.boss.staggeredTimer > 0 ? 1.8 : 1.0;
-        const dmg = Math.round((isBreak ? 46 : 22) * mult);
+        const dmg = Math.round((isBreak ? 36 : 22) * mult * dmgMult);
         state.boss.hp = Math.max(0, state.boss.hp - dmg);
         state.boss.stagger = Math.min(100, state.boss.stagger + (isBreak ? 16 : 6));
         state.combo += 1;
@@ -942,6 +1092,8 @@
         state.ougi = Math.min(100, state.ougi + (isBreak ? 18 : 9));
 
         const bPos = new THREE.Vector3(state.boss.x, 4.4, state.boss.z);
+        spawnHitParticles(state.boss.x, 3.2, state.boss.z, el.color, finisher ? 18 : 11, 5.0);
+        if (Sound.hitImpact) Sound.hitImpact(step, finisher);
         if (isBreak) {
           Sound.kanjiBreak();
           state.shake = 0.25;
@@ -983,6 +1135,47 @@
     if (petPos.y <= 0.05) petPos.vy = 6.2;
     Sound.dash();
     spawnShockRing(new THREE.Vector3(state.player.x, 0.18, state.player.z), 0x7df9ff, 2.2);
+  }
+
+  // Dash (A-2): revives the dead dashTimer branch. i-frames 0.25s,
+  // cooldown 0.9s, costs 20 SP (reviving the dead SP resource).
+  const DASH_SP_COST = 20;
+  function performDash(fromBuffer) {
+    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'interior' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
+    if (state.player.dashCd > 0 || state.sp < DASH_SP_COST) {
+      if (!fromBuffer) state.inputBuffer.dash = 0.1;
+      return;
+    }
+    if (state.player.seated) standUpFromSeat();
+    // Direction: current move input if any, else facing.
+    let ix = state.joy.x, iy = state.joy.y;
+    if (state.keys.KeyA || state.keys.ArrowLeft) ix -= 1;
+    if (state.keys.KeyD || state.keys.ArrowRight) ix += 1;
+    if (state.keys.KeyW || state.keys.ArrowUp) iy -= 1;
+    if (state.keys.KeyS || state.keys.ArrowDown) iy += 1;
+    if (Math.hypot(ix, iy) > 0.08) {
+      const camYaw = state.mode === 'interior' ? state.interiorCam.yaw : state.cam.yaw;
+      const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+      let mx = ix * cosY + iy * sinY;
+      let mz = -ix * sinY + iy * cosY;
+      const n = Math.hypot(mx, mz) || 1;
+      state.player.dashDirX = mx / n;
+      state.player.dashDirZ = mz / n;
+      state.player.yaw = Math.atan2(state.player.dashDirX, state.player.dashDirZ);
+    } else {
+      state.player.dashDirX = Math.sin(state.player.yaw);
+      state.player.dashDirZ = Math.cos(state.player.yaw);
+    }
+    state.sp -= DASH_SP_COST;
+    state.player.dashTimer = 0.22;
+    state.player.dashCd = 0.9;
+    state.player.invuln = Math.max(state.player.invuln, 0.25);
+    state.cam.targetFov = 60;
+    Sound.dash();
+    haptic(10);
+    spawnShockRing(new THREE.Vector3(state.player.x, 0.2, state.player.z), 0xa78bfa, 2.6);
+    spawnHitParticles(state.player.x, 0.8, state.player.z, 0xa78bfa, 10, 2.6);
+    updateHudBars();
   }
 
   let ougiTargetTokens = [];
@@ -1822,11 +2015,24 @@
       petPos.x = state.player.x + 1.25;
       petPos.z = state.player.z + 0.6;
       state.cam.yaw = 0;
-      state.cam.pitch = 0.72;
-      state.cam.dist = 15.5;
+      state.cam.pitch = 0.66;
+      state.cam.dist = 12.2;
 
       scene.background.setHex(info.biome.fogColor);
       scene.fog.color.setHex(info.biome.fogColor);
+      scene.fog.near = 16;
+      scene.fog.far = 46;
+      // Dungeon lighting: dim the daylight rig; biome point lights inside
+      // the room (dungeon-system) carry the mood.
+      hemiLight.intensity = 0.62;
+      dirLight.intensity = 0.55;
+      rimLight.intensity = 0.4;
+      cyanNeonLight.color.setHex(info.biome.accentColor);
+      cyanNeonLight.intensity = 26;
+      cyanNeonLight.distance = 30;
+      pinkNeonLight.color.setHex(0xffb36b);
+      pinkNeonLight.intensity = 18;
+      pinkNeonLight.distance = 30;
       document.body.classList.add('theme-night');
 
       hudLayer.classList.remove('hidden');
@@ -1840,10 +2046,11 @@
       btnExitMode.classList.remove('hidden');
       attackJp.textContent = '斬';
       attackSub.textContent = 'SLASH';
-      hudQuestText.textContent = `지하 미궁 ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})`;
+      hudQuestText.textContent = info.objective || `지하 미궁 ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})`;
+      dungeonObjectiveShown = hudQuestText.textContent;
       renderKotobaDock();
       updateHudBars();
-      showToast(`시부야 지하 미궁 ${info.floor}층 [${info.biome.nameJa}] 진입!`);
+      showToast(`지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`, 3200);
     });
   }
 
@@ -2077,6 +2284,7 @@
     }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) performJump(); }
     if (e.code === 'KeyJ') performSlash();
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') && !e.repeat) performDash();
     if (e.code === 'KeyR' && !e.repeat) triggerPetCommandAttack();
     if (e.code === 'KeyQ') openOugiModal();
     if (e.code === 'KeyP') openPhone('home');
@@ -2209,6 +2417,15 @@
       }
       return;
     }
+    if (it.kind === 'dungeon_heal') {
+      Sound.reward();
+      healPlayer(Math.round(state.maxHp * 0.5), state.maxSp);
+      if (window.ShibuyaDungeon && window.ShibuyaDungeon.markHealUsed) window.ShibuyaDungeon.markHealUsed();
+      spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0x47ff9c, 4.0);
+      spawnHitParticles(state.player.x, 1.0, state.player.z, 0x47ff9c, 18, 3.2);
+      showToast('휴식의 샘에서 HP 50% · SP 전량 회복!');
+      return;
+    }
     if (it.kind === 'dungeon_exit') {
       Sound.ui();
       enterOutskirts();
@@ -2282,6 +2499,7 @@
   document.getElementById('btn-start-game').addEventListener('click', startGame);
   btnAttack.addEventListener('pointerdown', (e) => { e.stopPropagation(); performSlash(); });
   if (btnJump) btnJump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performJump(); });
+  if (btnDash) btnDash.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performDash(); });
   if (btnPetAtk) btnPetAtk.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); triggerPetCommandAttack(); });
   btnOugi.addEventListener('pointerdown', (e) => { e.stopPropagation(); openOugiModal(); });
   btnContext.addEventListener('pointerdown', (e) => {
@@ -2657,6 +2875,7 @@
     c.beginPath(); c.arc(cx + state.player.x * scale, cy + state.player.z * scale, 4, 0, Math.PI * 2); c.fill();
   }
 
+  let dungeonObjectiveShown = '';
   let lastTime = performance.now();
   let fpsAccum = 0, fpsFrames = 0;
 
@@ -2668,7 +2887,23 @@
     fpsAccum += rawDt; fpsFrames++;
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 
+    updateHitParticles(rawDt);
     if (state.hitstop > 0) { state.hitstop -= rawDt; renderer.render(scene, camera); return; }
+
+    // 100ms input buffer consumption + combo-string window.
+    if (state.player.slashComboWindow > 0) {
+      state.player.slashComboWindow -= rawDt;
+      if (state.player.slashComboWindow <= 0) state.player.slashCombo = 0;
+    }
+    if (state.inputBuffer.attack > 0) {
+      state.inputBuffer.attack -= rawDt;
+      if (state.player.slashTimer <= 0) { state.inputBuffer.attack = 0; performSlash(true); }
+    }
+    if (state.inputBuffer.dash > 0) {
+      state.inputBuffer.dash -= rawDt;
+      if (state.player.dashCd <= 0 && state.sp >= DASH_SP_COST) { state.inputBuffer.dash = 0; performDash(true); }
+    }
+    if (btnDash) btnDash.classList.toggle('cooling', state.player.dashCd > 0 || state.sp < DASH_SP_COST);
 
     const timeScale = state.boss.parryActive ? 0.14 : (state.focusActive ? 0.35 : 1.0);
     const dt = rawDt * timeScale;
@@ -2805,6 +3040,10 @@
         setGauge(bossHpFill, (dngRes.boss.hp / dngRes.boss.maxHp) * 100);
         setGauge(bossStaggerFill, dngRes.boss.stagger);
       }
+      if (dngRes.objective && dngRes.objective !== dungeonObjectiveShown) {
+        dungeonObjectiveShown = dngRes.objective;
+        hudQuestText.textContent = dngRes.objective;
+      }
       state.nearestInteract = dngRes.nearest;
       if (dngRes.nearest) {
         btnContext.classList.remove('hidden');
@@ -2909,20 +3148,27 @@
     }
 
     let speed = state.mode === 'interior' ? 7.6 : (useOsmWorld ? 13.8 : 9.4);
-    if (state.player.dashTimer > 0) { state.player.dashTimer -= dt; speed = state.mode === 'interior' ? 14.5 : (useOsmWorld ? 29.0 : 23.0); }
+    const dashing = state.player.dashTimer > 0;
+    if (dashing) {
+      state.player.dashTimer -= dt;
+      speed = state.mode === 'interior' ? 13.0 : (state.mode === 'dungeon' || state.mode === 'outskirts') ? 19.0 : 21.0;
+      if (state.frames % 3 === 0) spawnHitParticles(state.player.x, 0.7, state.player.z, 0xa78bfa, 3, 1.2);
+    }
+    state.cam.targetFov = dashing ? 60 : 54;
     if (state.player.slowTimer > 0) {
       state.player.slowTimer -= dt;
-      speed *= Math.max(0.2, 1 - state.player.slowPct / 100);
+      if (!dashing) speed *= Math.max(0.2, 1 - state.player.slowPct / 100);
       if (state.player.slowTimer <= 0) state.player.slowPct = 0;
     }
-    else state.cam.targetFov = 54;
 
     if (mag > 0.08 || state.player.dashTimer > 0) {
       const activeCamYaw = state.mode === 'interior' ? state.interiorCam.yaw : state.cam.yaw;
       const sinY = Math.sin(activeCamYaw), cosY = Math.cos(activeCamYaw);
       let moveX = ix * cosY + iy * sinY;
       let moveZ = -ix * sinY + iy * cosY;
-      if (mag <= 0.08) {
+      if (dashing) {
+        moveX = state.player.dashDirX; moveZ = state.player.dashDirZ;
+      } else if (mag <= 0.08) {
         moveX = Math.sin(state.player.yaw); moveZ = Math.cos(state.player.yaw);
       } else {
         const n = Math.hypot(moveX, moveZ) || 1;
@@ -3054,7 +3300,7 @@
 
     if (state.player.slashTimer > 0) {
       state.player.slashTimer -= dt;
-      const p = 1 - state.player.slashTimer / 0.28;
+      const p = Math.min(1, 1 - state.player.slashTimer / (state.player.slashAnimDur || 0.32));
       hero.weaponPivot.rotation.y = -1.4 + p * 2.8;
       hero.slashArcMat.opacity = Math.max(0, (1 - p) * 0.88);
     } else {
@@ -3516,7 +3762,7 @@
     },
     triggerBossParry, resolveParry,
     openDialogue: (idx) => openDialogue(Data.interactables[idx || 1]),
-    openPhone, returnToWorld, performSlash, performJump, performDash: performJump,
+    openPhone, returnToWorld, performSlash, performJump, performDash,
     triggerPetCommandAttack, triggerPetFeed, triggerPetStudyTalk, togglePetQuickMenu,
     setTimeOfDay,
     setQaCamera: (pos, lookAt, fov) => {

@@ -701,6 +701,11 @@
         nextReviewAt: new Date().toISOString() // immediately reviewable!
       };
       saveProfile();
+      try {
+        window.dispatchEvent(new CustomEvent('kotoba:new-word', {
+          detail: { word: key, reading: entry.reading || '', meaning: entry.meaning || '', source: entry.source || '' }
+        }));
+      } catch (e) { /* card is cosmetic; never break registration */ }
       return true;
     }
     return false;

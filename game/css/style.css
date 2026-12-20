@@ -110,6 +110,7 @@ ruby rt {
 }
 
 .float-dmg.break { font-size: 24px; color: var(--gold); }
+.float-dmg.weak { font-size: 19px; color: #fde68a; }
 .float-dmg.crit { font-size: 20px; color: var(--cyan); }
 .float-dmg.normal { font-size: 16px; color: #ffffff; }
 .float-dmg.player-hit { font-size: 18px; color: var(--pink); }
@@ -786,6 +787,39 @@ body:not(.theme-night) .util-btn.exit-btn {
   z-index: 22;
 }
 
+/* NEW WORD COLLECT CARD */
+.word-card {
+  position: absolute;
+  left: 50%;
+  bottom: 168px;
+  transform: translateX(-50%);
+  min-width: 210px;
+  max-width: 82vw;
+  padding: 10px 18px 12px;
+  text-align: center;
+  background: linear-gradient(160deg, rgba(30, 27, 75, 0.94), rgba(8, 12, 28, 0.94));
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--ink), 0 0 22px rgba(255, 213, 61, 0.35);
+  pointer-events: none;
+  z-index: 23;
+  animation: wordCardIn 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.word-card-tag { font-size: 9px; font-weight: 900; letter-spacing: 0.14em; color: var(--gold); }
+.word-card-main { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 2px; }
+#word-card-word { font-size: 26px; font-weight: 900; color: #fff; line-height: 1.15; }
+#word-card-reading { font-size: 13px; font-weight: 800; color: var(--cyan); }
+.word-card-meaning { font-size: 12px; font-weight: 700; color: #e2e8f0; margin-top: 1px; }
+@keyframes wordCardIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(16px) scale(0.9); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+.combo-box.pop { animation: comboPop 0.18s ease-out; }
+@keyframes comboPop {
+  0% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
 /* BOTTOM MOBILE CONTROLS */
 .hud-bottom {
   display: flex;
@@ -914,8 +948,8 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .action-cluster {
   position: relative;
-  width: 162px;
-  height: 132px;
+  width: 190px;
+  height: 150px;
 }
 
 .act-btn {
@@ -946,9 +980,21 @@ body:not(.theme-night) .util-btn.exit-btn {
 }
 .attack-btn .act-jp { font-size: 28px; }
 
+.dash-btn {
+  position: absolute;
+  left: 2px;
+  bottom: 10px;
+  width: 52px;
+  height: 52px;
+  background: radial-gradient(circle at 30% 30%, #c4b5fd, #8b5cf6 60%, #5b21b6);
+  box-shadow: 3px 3px 0 var(--ink), 0 0 14px rgba(139, 92, 246, 0.5);
+}
+.dash-btn .act-jp { font-size: 20px; }
+.dash-btn.cooling { opacity: 0.55; filter: grayscale(0.45); }
+
 .jump-btn {
   position: absolute;
-  left: 12px;
+  left: 56px;
   bottom: 4px;
   width: 62px;
   height: 62px;
@@ -959,8 +1005,8 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .pet-atk-btn {
   position: absolute;
-  left: 4px;
-  top: 4px;
+  left: 2px;
+  top: 28px;
   width: 54px;
   height: 54px;
   background: radial-gradient(circle at 30% 30%, #fde68a, #f59e0b 65%, #d97706);
@@ -971,7 +1017,7 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .ougi-btn {
   position: absolute;
-  right: 28px;
+  right: 72px;
   top: 0;
   width: 54px;
   height: 54px;

@@ -134,7 +134,7 @@
             <span>1분 일본어 실전 레벨 테스트</span>
           </button>
         </div>
-        <p class="title-hint">좌측 스틱 이동 / 우측 드래그 카메라 / 상단 스마트폰 버튼으로 학습</p>
+        <p class="title-hint">좌측 스틱 이동 / 우측 드래그 카메라 / 疾 버튼·Shift 대시 회피 / 斬 3연격 콤보</p>
       </div>
     </div>
 
@@ -226,6 +226,13 @@
       <!-- TOAST NOTIFICATION -->
       <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
+      <!-- NEW WORD COLLECT CARD -->
+      <div id="word-card" class="word-card hidden" role="status" aria-live="polite">
+        <div class="word-card-tag">NEW WORD · 도감 등록</div>
+        <div class="word-card-main"><span id="word-card-word"></span><span id="word-card-reading"></span></div>
+        <div class="word-card-meaning" id="word-card-meaning"></div>
+      </div>
+
       <!-- BOTTOM MOBILE CONTROLS -->
       <div class="hud-bottom">
         <div class="left-control-zone">
@@ -295,6 +302,10 @@
             <button id="btn-ougi" class="act-btn sm-btn ougi-btn" type="button">
               <span class="act-jp">奥義</span>
               <span class="act-sub" id="ougi-pct">--</span>
+            </button>
+            <button id="btn-dash" class="act-btn sm-btn dash-btn" type="button" title="대시 회피 (Shift) · SP 20">
+              <span class="act-jp">疾</span>
+              <span class="act-sub">DASH</span>
             </button>
             <button id="btn-jump" class="act-btn md-btn jump-btn" type="button">
               <span class="act-jp">跳</span>

@@ -578,17 +578,29 @@
     modelHolder.scale.setScalar(mobDef.scale || 1.0);
     group.add(modelHolder);
 
+    const flashMats = [];
+    if (fb.material.emissive) flashMats.push({ mat: fb.material, hex: fb.material.emissive.getHex(), inten: 1 });
     if (Assets && mobDef.model) {
       Assets.loadAsset(mobDef.model).then((tpl) => {
         if (!tpl || !group.parent) return;
         fb.visible = false;
         const clone = tpl.clone(true);
         applyTint(clone, mobDef.tint);
+        clone.traverse((node) => {
+          if (!node.isMesh || !node.material) return;
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          const cloned = mats.map((mat) => {
+            const c = mat.clone();
+            if (c.emissive) flashMats.push({ mat: c, hex: c.emissive.getHex(), inten: c.emissiveIntensity == null ? 1 : c.emissiveIntensity });
+            return c;
+          });
+          node.material = Array.isArray(node.material) ? cloned : cloned[0];
+        });
         modelHolder.add(clone);
       });
     }
 
-    return { group, modelHolder, tele, teleMat };
+    return { group, modelHolder, tele, teleMat, flashMats };
   }
 
   function buildGatheringNodeVisual(itemId) {
@@ -1095,6 +1107,9 @@
       atkCd: 1.5 + Math.random(),
       stunTimer: 0,
       hitFlash: 0,
+      breakGauge: 0,
+      kbVx: 0, kbVz: 0,
+      dyingTimer: 0,
       chargeTimer: 0,
       aiState: 'chase',
       aiTimer: 1.4 + Math.random() * 1.6,
@@ -1192,7 +1207,8 @@
     });
   }
 
-  function playerAttack(group, origin, forward, range, baseDmg, elemId, critChance, callbacks) {
+  function playerAttack(group, origin, forward, range, baseDmg, elemId, critChance, callbacks, opts) {
+    const atkOpts = opts || {};
     if (!active) return { hitCount: 0 };
     const Rpg = window.KotobaRpg;
     const stats = Rpg ? Rpg.getComputedStats() : { dropMult: 1, yenMult: 1 };
@@ -1210,25 +1226,35 @@
       hitCount++;
       const isWeak = m.def.weak === elemId;
       const isCrit = Math.random() < (critChance || 0.1);
-      const dmg = Math.round(baseDmg * (isWeak ? 1.85 : 1.0) * (isCrit ? 1.45 : 1.0));
+      const dmg = Math.round(baseDmg * (isWeak ? 1.5 : 1.0) * (isCrit ? 1.45 : 1.0));
       m.hp = Math.max(0, m.hp - dmg);
-      m.hitFlash = 0.18;
-      if (isWeak) m.stunTimer = Math.max(m.stunTimer, 0.9);
-
-      const kb = isWeak ? 1.2 : 0.65;
-      const safe = resolveCollision(m.x + (dx / Math.max(0.1, dist)) * kb, m.z + (dz / Math.max(0.1, dist)) * kb);
-      m.x = safe.x;
-      m.z = safe.z;
+      m.hitFlash = 0.12;
+      // Break gauge instead of per-hit stun-lock (A-1).
+      m.breakGauge = (m.breakGauge || 0) + (isWeak ? 45 : 15) + (atkOpts.finisher ? 25 : 0);
+      let broke = false;
+      if (m.breakGauge >= 100) {
+        m.breakGauge = 0;
+        m.stunTimer = Math.max(m.stunTimer, 0.95);
+        broke = true;
+      }
+      const kbSpd = (isWeak ? 5.2 : 3.4) * (atkOpts.knockMult || 1);
+      m.kbVx = (dx / Math.max(0.1, dist)) * kbSpd;
+      m.kbVz = (dz / Math.max(0.1, dist)) * kbSpd;
 
       if (callbacks && callbacks.onHit) {
-        callbacks.onHit(m.x, m.z, dmg, isWeak ? 'break' : isCrit ? 'crit' : 'normal', isWeak ? `弱点! ${dmg}` : String(dmg));
+        const kind = broke ? 'break' : isWeak ? 'weak' : isCrit ? 'crit' : 'normal';
+        callbacks.onHit(m.x, m.z, dmg, kind, broke ? `BREAK! ${dmg}` : isWeak ? `弱点! ${dmg}` : String(dmg));
       }
 
       if (m.hp <= 0) {
         m.alive = false;
         m.respawnTimer = 22;
-        m.vis.group.visible = false;
+        m.dyingTimer = 0.35;
         m.labelEl.style.display = 'none';
+        if (window.KotobaFx) {
+          window.KotobaFx.burst(m.x, 1.0, m.z, 0xff8fab, 20, 5.2);
+          window.KotobaFx.ring(m.x, 0.4, m.z, 0xffd53d, 3.6);
+        }
         const yenDrop = Math.round(m.def.yen * stats.yenMult);
         const dropped = Math.random() < Math.min(0.95, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(group, m.x, m.z, yenDrop, dropped);
@@ -1450,13 +1476,25 @@
     // 3. Field Monsters (with home leash so they stay in their biome!)
     for (const m of mobs) {
       if (!m.alive) {
+        if (m.dyingTimer > 0) {
+          m.dyingTimer -= dt;
+          const k = Math.max(0.001, m.dyingTimer / 0.35);
+          m.vis.modelHolder.scale.setScalar((m.def.scale || 1) * k);
+          m.vis.modelHolder.rotation.y += dt * 14;
+          m.vis.group.position.set(m.x, -(1 - k) * 0.5, m.z);
+          if (m.dyingTimer <= 0) m.vis.group.visible = false;
+          continue;
+        }
         m.respawnTimer -= dt;
         if (m.respawnTimer <= 0) {
           m.alive = true;
           m.hp = m.maxHp;
+          m.breakGauge = 0;
           m.aiState = 'chase';
           m.airY = null;
-          m.vis.modelHolder.scale.y = m.def.scale || 1;
+          m.vis.modelHolder.scale.setScalar(m.def.scale || 1);
+          m.vis.modelHolder.rotation.y = 0;
+          m.vis.group.position.y = 0;
           m.x = m.homeX;
           m.z = m.homeZ;
           m.vis.group.position.set(m.x, 0, m.z);
@@ -1466,7 +1504,20 @@
         continue;
       }
 
-      if (m.hitFlash > 0) m.hitFlash -= dt;
+      if (m.vis.flashMats) {
+        if (m.hitFlash > 0) {
+          m.hitFlash -= dt;
+          const k = Math.max(0, m.hitFlash / 0.12);
+          for (const f of m.vis.flashMats) { f.mat.emissive.setHex(0xffffff); f.mat.emissiveIntensity = k * 0.85; }
+          if (m.hitFlash <= 0) for (const f of m.vis.flashMats) { f.mat.emissive.setHex(f.hex); f.mat.emissiveIntensity = f.inten; }
+        }
+      } else if (m.hitFlash > 0) m.hitFlash -= dt;
+      if (Math.abs(m.kbVx) > 0.05 || Math.abs(m.kbVz) > 0.05) {
+        const safeKb = resolveCollision(m.x + m.kbVx * dt, m.z + m.kbVz * dt);
+        m.x = safeKb.x; m.z = safeKb.z;
+        const decay = Math.exp(-7 * dt);
+        m.kbVx *= decay; m.kbVz *= decay;
+      }
       if (m.stunTimer > 0) {
         m.stunTimer -= dt;
         m.vis.modelHolder.rotation.z = Math.sin(time * 32) * 0.18;
@@ -1705,7 +1756,7 @@
     const stats = Rpg ? Rpg.getComputedStats() : { dropMult: 1, yenMult: 1 };
     const finalDmg = Math.max(4, Math.round(dmg || 14));
     targetMob.hp = Math.max(0, targetMob.hp - finalDmg);
-    targetMob.hitFlash = 0.2;
+    targetMob.hitFlash = 0.12;
     if (stunSec > 0) targetMob.stunTimer = Math.max(targetMob.stunTimer, stunSec);
     if (callbacks && callbacks.onHit) {
       callbacks.onHit(targetMob.x, targetMob.z, finalDmg, 'crit', `🐾 ${finalDmg}`);
@@ -1713,8 +1764,9 @@
     if (targetMob.hp <= 0) {
       targetMob.alive = false;
       targetMob.respawnTimer = 22;
-      targetMob.vis.group.visible = false;
+      targetMob.dyingTimer = 0.35;
       targetMob.labelEl.style.display = 'none';
+      if (window.KotobaFx) window.KotobaFx.burst(targetMob.x, 1.0, targetMob.z, 0xffd53d, 20, 5.2);
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult);
       const dropped = Math.random() < Math.min(0.95, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(group, targetMob.x, targetMob.z, yenDrop, dropped);
