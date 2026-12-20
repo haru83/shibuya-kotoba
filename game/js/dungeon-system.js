@@ -793,6 +793,8 @@
         homeX: 0, homeZ: -5.5, aggro: true, spawnTimer: 0.8,
         hitFlash: 0, breakGauge: 0, kbVx: 0, kbVz: 0, dyingTimer: 0,
         golden: false, fleeTimer: 0,
+        bossPhase: 1, patternCd: 3.2, patternIdx: 0, windup: null,
+        chargeTimer: 0, chargeHitDone: false,
         vis,
         labelEl
       };
@@ -1380,6 +1382,121 @@
           const tz = m.homeZ + Math.sin(time * 0.5 + m.phase) * 1.6;
           moveToward(tx, tz, 0.9);
           m.vis.teleMat.opacity = 0;
+        } else if (m.def.isBoss) {
+          // --- Dedicated boss pattern rotation (cycle 6) ---
+          // Phase 2 at 50% HP: faster cadence, summon pattern unlocked,
+          // parry window comes more often. Every heavy pattern has a
+          // visible wind-up telegraph so dash i-frames have something to read.
+          if (m.bossPhase === 1 && m.hp > 0 && m.hp <= m.maxHp * 0.5) {
+            m.bossPhase = 2;
+            m.patternCd = Math.min(m.patternCd, 1.2);
+            parryTimer = Math.min(parryTimer, 6);
+            m.vis.teleMat.color.setHex(0xff2a7a);
+            m.vis.teleMat.opacity = 0.85;
+            if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', 'PHASE 2 — 言霊暴走!');
+            if (callbacks && callbacks.onBossPhase) callbacks.onBossPhase(m.def, 2);
+          }
+          const phase2 = m.bossPhase === 2;
+          const bossColor = currentFloor >= 20 ? 0xff2a7a : 0xffca28;
+          if (m.chargeTimer > 0) {
+            // Locked charge dash: contact damage once, wall stops it.
+            m.chargeTimer -= dt;
+            const beforeX = m.x, beforeZ = m.z;
+            const safeCh = resolveCollision(m.x + m.dashVx * dt, m.z + m.dashVz * dt, m.def.radius || 1.2);
+            m.x = safeCh.x; m.z = safeCh.z;
+            m.airY = 0.35;
+            if (!m.chargeHitDone && d < (m.def.radius || 1.2) + 1.15) {
+              m.chargeHitDone = true;
+              if (callbacks && callbacks.onPlayerDamage) {
+                callbacks.onPlayerDamage(Math.round(m.def.atk * 1.35), m.def.nameJa);
+              }
+            }
+            const moved = Math.hypot(m.x - beforeX, m.z - beforeZ);
+            if (m.chargeTimer <= 0 || moved < 0.01) {
+              m.chargeTimer = 0; m.airY = null;
+              m.patternCd = Math.max(m.patternCd, phase2 ? 1.6 : 2.0);
+            }
+          } else if (m.windup) {
+            // Telegraph: boss plants itself, ring pulses, crouch for charge.
+            m.windup.timer -= dt;
+            m.vis.teleMat.color.setHex(0xff2a7a);
+            m.vis.teleMat.opacity = 0.45 + Math.sin(time * 22) * 0.3;
+            if (m.windup.kind === 'charge') {
+              m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.74;
+            }
+            if (m.windup.timer <= 0) {
+              const kind = m.windup.kind;
+              m.windup = null;
+              m.vis.teleMat.opacity = 0;
+              m.vis.modelHolder.scale.y = m.def.scale || 1;
+              if (kind === 'fan') {
+                const shots = phase2 ? 7 : 5;
+                const baseA = Math.atan2(dz, dx);
+                for (let si = 0; si < shots; si++) {
+                  const a = baseA + (si - (shots - 1) / 2) * 0.22;
+                  spawnProjectile(m.x, m.z, Math.cos(a) * (phase2 ? 9.4 : 8.6), Math.sin(a) * (phase2 ? 9.4 : 8.6), m.def.atk * 0.8, bossColor);
+                }
+              } else if (kind === 'ring') {
+                // Radial ring with a safe gap behind the boss (away from
+                // the player) so there is always a readable escape lane.
+                const count = phase2 ? 16 : 12;
+                const gapA = Math.atan2(m.z - player.z, m.x - player.x);
+                for (let si = 0; si < count; si++) {
+                  const a = (si / count) * Math.PI * 2 + m.phase;
+                  let da = Math.abs(a - gapA) % (Math.PI * 2);
+                  if (da > Math.PI) da = Math.PI * 2 - da;
+                  if (da < 0.42) continue;
+                  spawnProjectile(m.x, m.z, Math.cos(a) * 7.6, Math.sin(a) * 7.6, m.def.atk * 0.75, bossColor);
+                }
+                if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '言霊円陣!');
+              } else if (kind === 'charge') {
+                m.dashVx = ux * 11.5;
+                m.dashVz = uz * 11.5;
+                m.chargeTimer = 0.55;
+                m.chargeHitDone = false;
+                if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '突進!');
+              } else if (kind === 'zones') {
+                // Ground zones on/around the player: keep moving or eat ticks.
+                spawnFrostZone(player.x, player.z, Math.round(m.def.atk * 0.7), m.def.nameJa);
+                const za = Math.random() * Math.PI * 2;
+                spawnFrostZone(player.x + Math.cos(za) * 3.4, player.z + Math.sin(za) * 3.4, Math.round(m.def.atk * 0.7), m.def.nameJa);
+                if (phase2) spawnFrostZone(player.x - Math.cos(za) * 3.4, player.z - Math.sin(za) * 3.4, Math.round(m.def.atk * 0.7), m.def.nameJa);
+                if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '言霊陣!');
+              } else if (kind === 'summon') {
+                const adds = mobs.filter((x) => x.alive && x.ownerId === m.id).length;
+                if (adds < 3) {
+                  for (let si = 0; si < 2; si++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const sp = resolveCollision(m.x + Math.cos(a) * 2.4, m.z + Math.sin(a) * 2.4);
+                    const summoned = spawnDungeonMob(si === 0 ? 'bat' : 'slime', sp.x, sp.z, { ownerId: m.id, hpMult: 0.8 });
+                    if (summoned && callbacks && callbacks.onHit) callbacks.onHit(summoned.x, summoned.z, 0, 'normal', '召喚!');
+                  }
+                }
+              }
+            }
+          } else {
+            // Positioning: hold mid range, strafe, punish point-blank.
+            if (d > 5.4) moveToward(player.x, player.z, m.def.speed * (phase2 ? 1.18 : 1.0));
+            else if (d < 2.7) {
+              meleeHit((m.def.radius || 1.2) + 1.35, phase2 ? 1.45 : 1.7, 1.1);
+              moveToward(m.x - ux * 4, m.z - uz * 4, m.def.speed * 0.55);
+            } else {
+              const strafeDir = Math.sin(time * 0.7 + m.phase) > 0 ? 1 : -1;
+              moveToward(m.x - uz * strafeDir * 4, m.z + ux * strafeDir * 4, m.def.speed * 0.62);
+            }
+            m.patternCd -= dt;
+            if (m.patternCd <= 0) {
+              const rotation = phase2
+                ? ['fan', 'ring', 'charge', 'summon', 'zones']
+                : ['fan', 'charge', 'ring', 'zones'];
+              let kind = rotation[m.patternIdx % rotation.length];
+              m.patternIdx++;
+              if (kind === 'charge' && d < 3.2) kind = 'fan';
+              if (kind === 'zones' && d < 3.0) kind = 'ring';
+              m.windup = { kind, timer: kind === 'charge' ? 0.65 : 0.55 };
+              m.patternCd = phase2 ? 3.1 : 4.0;
+            }
+          }
         } else if (beh === 'splash_dash' || beh === 'pounce') {
           // Wind-up (crouch / splash telegraph) -> locked dash/leap -> recover.
           if (m.aiState === 'dash') {
@@ -1593,7 +1710,7 @@
         if (m.def.isBoss && m.alive) {
           parryTimer -= dt;
           if (parryTimer <= 0 && callbacks && callbacks.onTriggerBossParry) {
-            parryTimer = 15;
+            parryTimer = bossRef && bossRef.bossPhase === 2 ? 9 : 15;
             callbacks.onTriggerBossParry(m.def);
           }
         }

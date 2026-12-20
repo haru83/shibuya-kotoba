@@ -521,11 +521,62 @@
     petPos.z = startPos.z + 0.8;
   }
 
+  // --- Quest -> GPS waypoint link (cycle 6, first-minute flow) ---
+  // The tracked quest always has a destination on the GPS beacon/arrow/
+  // banner, so a new player never has to guess where to go. A manual GPS
+  // target (map/NPC) is never overridden; clearing GPS suppresses the
+  // quest waypoint until the quest or its destination changes.
+  let questWpKey = null;
+  let questWpSuppressedKey = null;
+  function resolveQuestWaypoint(tracked) {
+    if (!tracked) return null;
+    const shopDoor = (shopId, label) => {
+      const shop = Study && Study.db && Study.db.shops
+        ? Study.db.shops.find((sh) => sh.id === shopId) : null;
+      return shop ? { x: shop.doorX, z: shop.doorZ, name: label || `${shop.nameKo} 입구`, zone: '퀘스트' } : null;
+    };
+    const spot = (id) => specialWorldSpots.find((sp) => sp.id === id) || null;
+    if (tracked.ready) {
+      // Turn-in: back to the giver, else the quest board.
+      return (tracked.giverShopId && shopDoor(tracked.giverShopId, `${tracked.giverName || '의뢰인'}에게 보고`))
+        || (() => { const b = spot('quest_board'); return b ? { x: b.x, z: b.z, name: '퀘스트 게시판에 보고', zone: '퀘스트' } : null; })();
+    }
+    if (tracked.targetShopId) return shopDoor(tracked.targetShopId);
+    if (tracked.targetZone === 'outskirts' || tracked.targetZone === 'dungeon') {
+      const g = spot('gate_outskirts');
+      return g ? { x: g.x, z: g.z, name: tracked.targetZone === 'dungeon' ? '요요기 숲길 → 지하 미궁' : '요요기 숲길 출구', zone: '퀘스트' } : null;
+    }
+    const b = spot('quest_board');
+    return b ? { x: b.x, z: b.z, name: '퀘스트 게시판', zone: '퀘스트' } : null;
+  }
+  function syncQuestWaypoint(tracked) {
+    if (!window.ShibuyaNpcs || state.mode !== 'world') return;
+    const dest = resolveQuestWaypoint(tracked);
+    const key = tracked && dest ? `${tracked.id}:${tracked.ready ? 'turnin' : 'go'}:${Math.round(dest.x)},${Math.round(dest.z)}` : null;
+    const current = window.ShibuyaNpcs.getWaypoint();
+    if (current && !String(current.id || '').startsWith('quest:')) return; // manual GPS wins
+    if (!key) {
+      if (current) window.ShibuyaNpcs.setWaypoint(null);
+      questWpKey = null;
+      return;
+    }
+    if (questWpSuppressedKey === key) return;
+    if (questWpKey === key && !current) {
+      // Waypoint auto-cleared on arrival (<6m): do not re-add the same one.
+      if (Math.hypot(dest.x - state.player.x, dest.z - state.player.z) < 9) return;
+    }
+    if (!current || questWpKey !== key) {
+      window.ShibuyaNpcs.setWaypoint({ id: `quest:${tracked.id}`, x: dest.x, z: dest.z, name: dest.name, zone: dest.zone });
+      questWpKey = key;
+    }
+  }
+
   function updateNpcProgressHud() {
     if (!Study) return;
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.refreshCompletionStates(Study);
     if (state.mode === 'world') {
       const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
+      syncQuestWaypoint(tracked);
       if (tracked) {
         const readyTag = tracked.ready ? ' [완료 가능!]' : '';
         hudQuestText.textContent = `${tracked.title}${readyTag}`;
@@ -1728,6 +1779,10 @@
     state.boss.parryTimer = 6.5;
     state.boss.parryActive = false;
     state.boss.phase = 1;
+    state.boss.patternIdx = 0;
+    state.boss.spiralLeft = 0;
+    state.boss.spiralTimer = 0;
+    state.boss.spiralAngle = 0;
 
     hudLayer.classList.remove('hidden');
     minimapWrap.classList.add('hidden');
@@ -2088,8 +2143,12 @@
       petPos.x = state.player.x + 1.25;
       petPos.z = state.player.z + 0.6;
       state.cam.yaw = 0;
-      state.cam.pitch = 0.66;
-      state.cam.dist = 12.2;
+      // Boss floor camera (cycle 6): pull back and lower the pitch so the
+      // boss, its telegraphs and the escape lane fit in one frame.
+      state.dungeonBossFloor = !!info.isBossFloor;
+      state.dungeonBossPos = null;
+      state.cam.pitch = info.isBossFloor ? 0.57 : 0.66;
+      state.cam.dist = info.isBossFloor ? 15.8 : 12.2;
 
       scene.background.setHex(info.biome.fogColor);
       scene.fog.color.setHex(info.biome.fogColor);
@@ -2373,6 +2432,16 @@
     titleScreen.classList.add('hidden');
     returnToWorld();
     Sound.ui();
+    // First-minute guidance (once): name the first goal and point at GPS.
+    try {
+      if (!localStorage.getItem('kotoba_first_guide_shown')) {
+        localStorage.setItem('kotoba_first_guide_shown', '1');
+        const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
+        if (tracked) {
+          showToast(`첫 목표: ${tracked.title} — 머리 위 GPS 화살표와 빛기둥을 따라가세요!`, 5200);
+        }
+      }
+    } catch (e) { /* storage unavailable */ }
   }
 
   function interactWithNpc(npc) {
@@ -2925,6 +2994,7 @@
   if (btnGpsClear) {
     btnGpsClear.addEventListener('click', (e) => {
       e.stopPropagation();
+      questWpSuppressedKey = questWpKey;
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
       if (gpsBanner) gpsBanner.classList.add('hidden');
       Sound.ui();
@@ -3101,6 +3171,11 @@
         onTriggerBossParry: () => {
           if (!state.boss.parryActive) triggerBossParry();
         },
+        onBossPhase: (def) => {
+          state.shake = 0.55;
+          Sound.kanjiBreak();
+          showToast(`${def.nameJa} 페이즈 2! 패턴이 거세지고 부하를 부른다!`, 3600);
+        },
         onPickup: (yen, itemId) => {
           Sound.reward();
           if (yen && Study) {
@@ -3121,8 +3196,10 @@
         }
       });
       if (dngRes.boss) {
+        state.dungeonBossPos = { x: dngRes.boss.x, z: dngRes.boss.z };
         bossHud.classList.remove('hidden');
-        bossTagEl.textContent = dngRes.boss.staggeredTimer > 0 ? 'STAGGER!' : `BOSS ${dngRes.floor}F`;
+        bossTagEl.textContent = dngRes.boss.staggeredTimer > 0 ? 'STAGGER!'
+          : dngRes.boss.bossPhase === 2 ? `BOSS ${dngRes.floor}F · PHASE 2` : `BOSS ${dngRes.floor}F`;
         bossNameEl.textContent = `${dngRes.boss.def.nameJa} (${dngRes.boss.def.nameKo})`;
         bossWeakEl.textContent = `弱: ${dngRes.boss.weakEl.kanji}`;
         setGauge(bossHpFill, (dngRes.boss.hp / dngRes.boss.maxHp) * 100);
@@ -3623,17 +3700,55 @@
       b.parryTimer -= rawDt;
       if (b.parryTimer <= 0) { b.parryTimer = b.phase === 2 ? 8.5 : 11.0; triggerBossParry(); }
 
+      // Pattern rotation (cycle 6): radial ring -> aimed fan -> spiral.
+      // Each pattern asks for a different dodge (gap / sidestep / keep moving).
+      const spawnBossOrb = (ang, speed, color) => {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshBasicMaterial({ color: color || 0xff2a7a }));
+        Toon.addOutline(orb, 1.16, 0x070a14);
+        orb.position.set(b.x, 1.5, b.z);
+        bossGroup.add(orb);
+        b.orbs.push({ mesh: orb, vx: Math.cos(ang) * speed, vz: Math.sin(ang) * speed, life: 3.4 });
+      };
+      if (b.spiralLeft > 0) {
+        b.spiralTimer -= dt;
+        if (b.spiralTimer <= 0) {
+          b.spiralTimer = 0.16;
+          b.spiralLeft--;
+          b.spiralAngle = (b.spiralAngle || 0) + 0.55;
+          spawnBossOrb(b.spiralAngle, 8.6, 0x00f0ff);
+          spawnBossOrb(b.spiralAngle + Math.PI, 8.6, 0x00f0ff);
+        }
+      }
       b.attackTimer -= dt;
-      if (b.attackTimer <= 0) {
-        b.attackTimer = b.phase === 2 ? 1.7 : 2.4;
-        const count = b.phase === 2 ? 12 : 8;
-        for (let i = 0; i < count; i++) {
-          const ang = (i / count) * Math.PI * 2 + state.time;
-          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a7a }));
-          Toon.addOutline(orb, 1.16, 0x070a14);
-          orb.position.set(b.x, 1.5, b.z);
-          bossGroup.add(orb);
-          b.orbs.push({ mesh: orb, vx: Math.cos(ang) * (b.phase === 2 ? 10.5 : 9.0), vz: Math.sin(ang) * (b.phase === 2 ? 10.5 : 9.0), life: 3.4 });
+      if (b.attackTimer <= 0 && b.spiralLeft <= 0) {
+        const rotation = ['radial', 'aimed', 'spiral'];
+        const kind = rotation[(b.patternIdx || 0) % rotation.length];
+        b.patternIdx = (b.patternIdx || 0) + 1;
+        if (kind === 'radial') {
+          b.attackTimer = b.phase === 2 ? 1.9 : 2.6;
+          const count = b.phase === 2 ? 14 : 10;
+          // Safe gap facing away from the player: always a readable lane.
+          const gapA = Math.atan2(b.z - state.player.z, b.x - state.player.x);
+          for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2 + state.time;
+            let da = Math.abs(ang - gapA) % (Math.PI * 2);
+            if (da > Math.PI) da = Math.PI * 2 - da;
+            if (da < 0.4) continue;
+            spawnBossOrb(ang, b.phase === 2 ? 10.5 : 9.0);
+          }
+        } else if (kind === 'aimed') {
+          b.attackTimer = b.phase === 2 ? 1.7 : 2.3;
+          const shots = b.phase === 2 ? 7 : 5;
+          const baseA = Math.atan2(state.player.z - b.z, state.player.x - b.x);
+          for (let i = 0; i < shots; i++) {
+            spawnBossOrb(baseA + (i - (shots - 1) / 2) * 0.2, 11.0, 0xffca28);
+          }
+          spawnFloatingText(new THREE.Vector3(b.x, 5.2, b.z), '照準!', 'break');
+        } else {
+          b.attackTimer = b.phase === 2 ? 2.2 : 3.0;
+          b.spiralLeft = b.phase === 2 ? 14 : 10;
+          b.spiralTimer = 0;
+          spawnFloatingText(new THREE.Vector3(b.x, 5.2, b.z), '螺旋言霊!', 'break');
         }
       }
     }
@@ -3714,6 +3829,15 @@
     camera.position.lerp(desiredPos, Math.min(1, rawDt * 8.0));
     camera.position.x += shakeX;
     camera.position.y += shakeY;
+    if (state.mode === 'dungeon' && state.dungeonBossFloor && state.dungeonBossPos) {
+      // Frame player + boss together (35% toward the boss).
+      camera.lookAt(
+        state.player.x * 0.65 + state.dungeonBossPos.x * 0.35,
+        1.9,
+        state.player.z * 0.65 + state.dungeonBossPos.z * 0.35
+      );
+      return;
+    }
     // Look slightly ahead of player so distant town & skyline open up beautifully!
     camera.lookAt(
       state.player.x - Math.sin(state.cam.yaw) * 3.0,
