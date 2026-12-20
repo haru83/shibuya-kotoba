@@ -43,9 +43,30 @@
     osc.stop(now + dur);
   }
 
-  function stopVoice() {
+  // --- Cycle 12 voice priority channel ---------------------------------
+  // One voice at a time. Priorities (lower = stronger):
+  //   P0 learning sequence / explicit playback (speakJP, playSequence)
+  //   P1 NPC / pet dialogue (playVoice default)
+  //   P2 item use, P3 item pickup / gather (playItemVoice)
+  // A stronger (or equal, except P3) request preempts; a weaker one is
+  // dropped without touching the current voice — item pickup chatter can
+  // no longer cut off an NPC line. Every accepted/dropped request gets
+  // its onEnd called exactly once, and BGM ducking is owned by the
+  // channel so preemption cannot leak the duck counter.
+  let voiceChan = null; // { prio, done, onEnd }
+
+  function finishVoice(chan) {
+    if (!chan || chan.done) return;
+    chan.done = true;
+    if (voiceChan === chan) {
+      voiceChan = null;
+      duckMusic(false);
+    }
+    if (chan.onEnd) chan.onEnd();
+  }
+
+  function haltVoiceOutput() {
     sequenceToken++;
-    resetDuck();
     if (activeAudio) {
       try {
         activeAudio.pause();
@@ -58,151 +79,145 @@
     }
   }
 
-  function speakJP(text, onEnd) {
-    if (!enabled || !text) {
+  function stopVoice() {
+    const chan = voiceChan;
+    haltVoiceOutput();
+    if (chan) finishVoice(chan);
+    resetDuck();
+  }
+
+  // Returns the channel for this request, or null if dropped (onEnd has
+  // already been called exactly once in that case).
+  function acquireVoice(prio, onEnd) {
+    if (!enabled) {
       if (onEnd) onEnd();
-      return;
+      return null;
     }
+    const cur = voiceChan;
+    if (cur && !cur.done && (prio > cur.prio || prio === 3)) {
+      if (onEnd) onEnd();
+      return null;
+    }
+    if (cur && !cur.done) {
+      haltVoiceOutput();
+      finishVoice(cur); // preempted: notify exactly once, duck released
+    }
+    const chan = { prio, done: false, onEnd: onEnd || null };
+    voiceChan = chan;
     duckMusic(true);
-    const _onEnd = onEnd;
-    onEnd = () => { duckMusic(false); if (_onEnd) _onEnd(); };
-    if (!window.speechSynthesis) {
-      if (onEnd) setTimeout(onEnd, 350);
+    return chan;
+  }
+
+  // Speak on an already-acquired channel; onStep fires only if the
+  // channel is still the live one (preemption already notified onEnd).
+  function speakOnChannel(text, chan, onStep) {
+    const step = () => { if (!chan.done && voiceChan === chan && onStep) onStep(); };
+    if (!text || !window.speechSynthesis) {
+      setTimeout(step, text ? 350 : 0);
       return;
     }
     try {
-      window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'ja-JP';
       u.rate = 1.02;
-      if (onEnd) {
-        u.onend = onEnd;
-        u.onerror = onEnd;
-      }
+      u.onend = step;
+      u.onerror = step;
       window.speechSynthesis.speak(u);
     } catch (e) {
-      if (onEnd) onEnd();
+      step();
     }
   }
 
-  function playVoice(audioUrl, fallbackText, onEnd) {
-    stopVoice();
-    if (!enabled) {
-      if (onEnd) onEnd();
-      return;
-    }
-    duckMusic(true);
-    const _onEnd = onEnd;
-    let _duckReleased = false;
-    onEnd = () => { if (!_duckReleased) { _duckReleased = true; duckMusic(false); } if (_onEnd) _onEnd(); };
+  function playOnChannel(audioUrl, fallbackText, chan, onStep) {
+    const step = () => { if (!chan.done && voiceChan === chan && onStep) onStep(); };
     if (!audioUrl) {
-      speakJP(fallbackText, onEnd);
+      speakOnChannel(fallbackText, chan, onStep);
       return;
     }
     try {
       const a = new Audio(audioUrl);
       activeAudio = a;
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
+      let handled = false;
+      const toFallback = () => {
+        if (handled) return;
+        handled = true;
         if (activeAudio === a) activeAudio = null;
-        if (onEnd) onEnd();
+        if (!chan.done && voiceChan === chan) speakOnChannel(fallbackText, chan, onStep);
       };
-      a.onended = finish;
-      a.onerror = () => {
+      a.onended = () => {
+        if (handled) return;
+        handled = true;
         if (activeAudio === a) activeAudio = null;
-        if (!done) {
-          done = true;
-          speakJP(fallbackText, onEnd);
-        }
+        step();
       };
-      const p = a.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          if (activeAudio === a) activeAudio = null;
-          if (!done) {
-            done = true;
-            speakJP(fallbackText, onEnd);
-          }
-        });
-      }
+      a.onerror = toFallback;
+      const pr = a.play();
+      if (pr && typeof pr.catch === 'function') pr.catch(toFallback);
     } catch (e) {
-      speakJP(fallbackText, onEnd);
+      speakOnChannel(fallbackText, chan, onStep);
     }
   }
 
+  // Explicit playback (word/card/TTS buttons): P0 by default. Callers
+  // that are ambient (gather fallback) pass a weaker priority.
+  function speakJP(text, onEnd, prio) {
+    if (!text) {
+      if (onEnd) onEnd();
+      return;
+    }
+    const chan = acquireVoice(prio == null ? 0 : prio, onEnd);
+    if (!chan) return;
+    speakOnChannel(text, chan, () => finishVoice(chan));
+  }
+
+  // NPC / pet dialogue by default (P1); study screens pass P0.
+  function playVoice(audioUrl, fallbackText, onEnd, prio) {
+    const chan = acquireVoice(prio == null ? 1 : prio, onEnd);
+    if (!chan) return;
+    playOnChannel(audioUrl, fallbackText, chan, () => finishVoice(chan));
+  }
+
+  // Learning sequence: P0, steps share one channel so nothing weaker
+  // can interrupt mid-lesson; preemption notifies onDone exactly once.
   function playSequence(items, onStep, onDone) {
-    stopVoice();
-    if (!enabled || !Array.isArray(items) || !items.length) {
+    if (!Array.isArray(items) || !items.length) {
       if (onDone) onDone();
       return;
     }
-    duckMusic(true);
-    const _onDone = onDone;
-    let _seqReleased = false;
-    onDone = () => { if (!_seqReleased) { _seqReleased = true; duckMusic(false); } if (_onDone) _onDone(); };
+    const chan = acquireVoice(0, onDone);
+    if (!chan) return;
     const myToken = ++sequenceToken;
     let idx = 0;
-
     function next() {
-      if (myToken !== sequenceToken) return;
+      if (chan.done || voiceChan !== chan || myToken !== sequenceToken) return;
       if (idx >= items.length) {
         if (onStep) onStep(-1);
-        if (onDone) onDone();
+        finishVoice(chan);
         return;
       }
       const curIdx = idx++;
       const item = items[curIdx];
       if (onStep) onStep(curIdx);
-
       const proceed = () => {
-        if (myToken !== sequenceToken) return;
+        if (chan.done || voiceChan !== chan) return;
         setTimeout(next, 260);
       };
-
-      if (item.audio) {
-        try {
-          const a = new Audio(item.audio);
-          activeAudio = a;
-          let handled = false;
-          a.onended = () => { if (!handled) { handled = true; proceed(); } };
-          a.onerror = () => {
-            if (!handled) {
-              handled = true;
-              speakJP(item.text, proceed);
-            }
-          };
-          const p = a.play();
-          if (p && typeof p.catch === 'function') {
-            p.catch(() => {
-              if (!handled) {
-                handled = true;
-                speakJP(item.text, proceed);
-              }
-            });
-          }
-        } catch (e) {
-          speakJP(item.text, proceed);
-        }
-      } else {
-        speakJP(item.text, proceed);
-      }
+      playOnChannel(item.audio || null, item.text, chan, proceed);
     }
-
     next();
   }
 
   // Item pickup/use voices: studio-recorded MP3s (Gemini TTS, Kore voice)
   // at assets/audio/item/{itemId}_{pickup|use}.mp3 — replaces the awkward
   // browser speechSynthesis reading on item pickup.
+  // Use = P2, pickup/gather = P3 (dropped while anything else speaks).
   let lastItemVoiceAt = 0;
   function playItemVoice(itemId, kind, fallbackText) {
     if (!enabled || !itemId) return;
     const now = Date.now();
     if (kind !== 'use' && now - lastItemVoiceAt < 900) return; // avoid spam on magnet loot
     lastItemVoiceAt = now;
-    playVoice(`assets/audio/item/${itemId}_${kind || 'pickup'}.mp3`, fallbackText || null);
+    playVoice(`assets/audio/item/${itemId}_${kind || 'pickup'}.mp3`, fallbackText || null, null, kind === 'use' ? 2 : 3);
   }
 
   // ------------------------------------------------------------------
@@ -437,6 +452,7 @@
     playVoice,
     playItemVoice,
     playSequence,
-    stopVoice
+    stopVoice,
+    _voicePrio: () => (voiceChan && !voiceChan.done ? voiceChan.prio : null)
   };
 })();

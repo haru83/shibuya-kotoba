@@ -236,28 +236,28 @@
       id: 'take_katana', tier: 2,
       nameJa: '竹の言霊刀', reading: 'たけのことだまとう', nameKo: '대나무 언령도',
       atk: 28, critBonus: 0.05, color: 0x47ff9c, glowColor: 0x47ff9c,
-      yenCost: 3000, materials: { take: 3, sumi_drop: 3 },
+      yenCost: 2500, materials: { take: 3, sumi_drop: 3 },
       descKo: '요요기 대나무와 먹물로 제련한 경쾌한 초급 언령도.'
     },
     {
       id: 'sakura_blade', tier: 3,
       nameJa: '桜吹雪', reading: 'さくらふぶき', nameKo: '벚꽃눈보라 도',
       atk: 42, critBonus: 0.1, color: 0xff5c8a, glowColor: 0xff8fab,
-      yenCost: 7500, materials: { sakura_ha: 4, hikaru_kinoko: 3, kotodama_stone: 2 },
+      yenCost: 12000, materials: { sakura_ha: 4, hikaru_kinoko: 3, kotodama_stone: 2 },
       descKo: '베는 순간 벚꽃빛 잔상이 퍼지는 중급 명검.'
     },
     {
       id: 'kagura_silver', tier: 4,
       nameJa: '銀の神楽刀', reading: 'ぎんのかぐらとう', nameKo: '은빛 카구라 도',
       atk: 58, critBonus: 0.15, color: 0x00f0ff, glowColor: 0x7df9ff,
-      yenCost: 14000, materials: { kotodama_stone: 5, koshi_scroll: 4, tengu_feather: 1 },
-      descKo: '10층 다이텐구의 힘을 담은 신성한 은빛 카타나.'
+      yenCost: 0, grantOnly: true, materials: { kotodama_stone: 5, koshi_scroll: 4, tengu_feather: 1 },
+      descKo: '10F 수호자 격파 보상. 다이텐구의 힘을 담은 신성한 은빛 카타나.'
     },
     {
       id: 'shibuya_legend', tier: 5,
       nameJa: '渋谷・言霊真打', reading: 'しぶや・ことだましんうち', nameKo: '시부야 언령진타',
       atk: 82, critBonus: 0.22, color: 0xffd53d, glowColor: 0xffe066,
-      yenCost: 25000, materials: { kitsunebi_orb: 4, oni_horn: 4, kotodama_stone: 6 },
+      yenCost: 60000, materials: { kitsunebi_orb: 4, oni_horn: 4, kotodama_stone: 6 },
       descKo: '시부야의 모든 언령이 깃든 전설의 최종 카타나.'
     }
   ];
@@ -409,14 +409,14 @@
 
     tengu: {
       id: 'tengu', nameJa: '大天狗', reading: 'だいてんぐ', nameKo: '10층 수호자 다이텐구',
-      model: 'mob_tengu', weak: 'ice', hp: 460, atk: 22, speed: 2.8,
+      model: 'mob_tengu', weak: 'ice', hp: 1840, atk: 22, speed: 2.8,
       xp: 120, yen: 5500, dropId: 'tengu_feather', dropChance: 1.0,
       behavior: 'boss_tengu', scale: 1.55, radius: 1.25, color: 0xb91c1c,
       isBoss: true, bossFloor: 10
     },
     overlord: {
       id: 'overlord', nameJa: '言霊大魔王', reading: 'ことだまだいまおう', nameKo: '20층 심연 보스 언령대마왕',
-      model: 'mob_tengu', weak: 'fire', hp: 780, atk: 28, speed: 2.9,
+      model: 'mob_tengu', weak: 'fire', hp: 3900, atk: 28, speed: 2.9,
       xp: 250, yen: 15000, dropId: 'kotodama_stone', dropChance: 1.0,
       behavior: 'boss_overlord', scale: 1.75, radius: 1.4, color: 0x4c1d95,
       isBoss: true, bossFloor: 20
@@ -525,7 +525,7 @@
       targetZone: 'outskirts',
       objectives: [{ kind: 'item', itemId: 'kinoko', count: 2 }, { kind: 'item', itemId: 'yakusou', count: 2 }],
       consumeItems: true,
-      rewards: { xp: 40, yen: 2500, stamps: 2, items: { onigiri: 2 } }
+      rewards: { xp: 40, yen: 1000, stamps: 2, items: { onigiri: 2 } }
     },
     {
       id: 'm2_slime_hunt', chain: 'main', order: 2, type: 'hunt', reqQuest: 'm1_yoyogi_herbs',
@@ -536,7 +536,7 @@
       hintKo: '약점 속성(火)은 자동으로 선택됩니다. 斬 버튼으로 베면 약점 브레이크!',
       targetZone: 'outskirts',
       objectives: [{ kind: 'kill', mobId: 'slime', count: 3 }],
-      rewards: { xp: 55, yen: 3500, stamps: 3, items: { take: 3 } }
+      rewards: { xp: 55, yen: 1400, stamps: 3, items: { take: 3 } }
     },
     {
       id: 'm3_cafe_delivery', chain: 'main', order: 3, type: 'deliver', reqQuest: 'm2_slime_hunt',
@@ -553,7 +553,7 @@
         answerIndex: 0
       },
       objectives: [{ kind: 'deliver', targetShopId: 'shop_station', itemId: 'delivery_latte', count: 1 }],
-      rewards: { xp: 50, yen: 3000, stamps: 2, items: { kaifuku_yaku: 2 } }
+      rewards: { xp: 50, yen: 1200, stamps: 2, items: { kaifuku_yaku: 2 } }
     },
     {
       id: 'm4_dungeon_elevator5', chain: 'main', order: 4, type: 'hunt', reqQuest: 'm3_cafe_delivery',
@@ -564,7 +564,7 @@
       hintKo: '요요기 숲 북쪽 신사 뒤편 또는 스마트폰 빠른 이동으로 던전에 들어갈 수 있습니다.',
       targetZone: 'dungeon',
       objectives: [{ kind: 'floor', floor: 5 }],
-      rewards: { xp: 80, yen: 5000, stamps: 3, items: { kotodama_stone: 2 } }
+      rewards: { xp: 80, yen: 2000, stamps: 3, items: { kotodama_stone: 2 } }
     },
     {
       id: 'm5_find_movie_guest', chain: 'main', order: 5, type: 'find_npc', reqQuest: 'm4_dungeon_elevator5',
@@ -575,7 +575,7 @@
       hintKo: '映画(えいが) = 영화! 시부야에서 영화와 팝콘이 있는 곳은 어디일까요?',
       targetShopId: 'shop_cinema',
       objectives: [{ kind: 'visit_shop', targetShopId: 'shop_cinema', count: 1 }],
-      rewards: { xp: 65, yen: 4200, stamps: 3, items: { matcha_elixir: 2 } }
+      rewards: { xp: 65, yen: 1680, stamps: 3, items: { matcha_elixir: 2 } }
     },
     {
       id: 'm6_moss_cavern_hunt', chain: 'main', order: 6, type: 'gather', reqQuest: 'm5_find_movie_guest',
@@ -587,7 +587,7 @@
       targetZone: 'dungeon',
       objectives: [{ kind: 'item', itemId: 'hikaru_kinoko', count: 3 }],
       consumeItems: true,
-      rewards: { xp: 95, yen: 6500, stamps: 4, items: { kaifuku_yaku: 3 } }
+      rewards: { xp: 95, yen: 2600, stamps: 4, items: { kaifuku_yaku: 3 } }
     },
     {
       id: 'm7_defeat_tengu', chain: 'main', order: 7, type: 'hunt', reqQuest: 'm6_moss_cavern_hunt',
@@ -598,7 +598,7 @@
       hintKo: '도장에서 桜吹雪(벚꽃눈보라 도)로 강화하고 라멘 버프를 먹고 가면 훨씬 수월합니다!',
       targetZone: 'dungeon',
       objectives: [{ kind: 'kill', mobId: 'tengu', count: 1 }],
-      rewards: { xp: 160, yen: 10000, stamps: 5, items: { kotodama_stone: 3 } }
+      rewards: { xp: 160, yen: 4000, stamps: 5, items: { kotodama_stone: 3 } }
     },
     {
       id: 'm8_final_overlord', chain: 'main', order: 8, type: 'hunt', reqQuest: 'm7_defeat_tengu',
@@ -609,7 +609,7 @@
       hintKo: '15층 엘리베이터 해금 후, 20층 보스전에서는 회화 패링으로 그로기를 노리세요!',
       targetZone: 'dungeon',
       objectives: [{ kind: 'kill', mobId: 'overlord', count: 1 }],
-      rewards: { xp: 350, yen: 25000, stamps: 10, items: { kotodama_stone: 5 } }
+      rewards: { xp: 350, yen: 10000, stamps: 10, items: { kotodama_stone: 5 } }
     },
 
     // --- SIDE & REPEATABLE QUESTS (All 5 Types!) ---
@@ -628,7 +628,7 @@
         answerIndex: 0
       },
       objectives: [{ kind: 'deliver', targetShopId: 'shop_clinic', itemId: 'delivery_prescription', count: 1 }],
-      rewards: { xp: 35, yen: 2400, stamps: 2, items: { kaifuku_yaku: 1 } }
+      rewards: { xp: 35, yen: 960, stamps: 2, items: { kaifuku_yaku: 1 } }
     },
     {
       id: 's2_sakura_gather', chain: 'side', repeatable: true, type: 'gather',
@@ -640,7 +640,7 @@
       targetZone: 'outskirts',
       objectives: [{ kind: 'item', itemId: 'sakura_ha', count: 3 }, { kind: 'item', itemId: 'take', count: 2 }],
       consumeItems: true,
-      rewards: { xp: 45, yen: 3200, stamps: 2, items: { onigiri: 2 } }
+      rewards: { xp: 45, yen: 1280, stamps: 2, items: { onigiri: 2 } }
     },
     {
       id: 's3_bat_hunt', chain: 'side', repeatable: true, type: 'hunt',
@@ -651,7 +651,7 @@
       hintKo: '박쥐는 風(바람), 너구리는 雷(번개)가 약점이며 속성은 자동 선택됩니다!',
       targetZone: 'dungeon',
       objectives: [{ kind: 'kill', mobId: 'bat', count: 3 }, { kind: 'kill', mobId: 'tanuki', count: 2 }],
-      rewards: { xp: 60, yen: 4000, stamps: 3 }
+      rewards: { xp: 60, yen: 1600, stamps: 3 }
     },
     {
       id: 's4_decode_keigo', chain: 'side', repeatable: true, type: 'decode',
@@ -661,7 +661,7 @@
       descKo: '시부야 마을의 아무 NPC와 경어/애니 회화 퀴즈를 2회 완료하세요.',
       hintKo: '시부야 상점 안의 NPC들에게 말을 걸고 퀴즈를 맞히면 자동 카운트됩니다!',
       objectives: [{ kind: 'lesson', count: 2 }],
-      rewards: { xp: 55, yen: 3800, stamps: 3, items: { kotodama_stone: 1 } }
+      rewards: { xp: 55, yen: 1520, stamps: 3, items: { kotodama_stone: 1 } }
     },
     {
       id: 's5_find_fashion', chain: 'side', repeatable: false, type: 'find_npc',
@@ -672,7 +672,7 @@
       hintKo: 'ファッション(패션) + 109 = 시부야 109 패션몰!',
       targetShopId: 'shop_109',
       objectives: [{ kind: 'visit_shop', targetShopId: 'shop_109', count: 1 }],
-      rewards: { xp: 45, yen: 3200, stamps: 2, items: { matcha_elixir: 1 } }
+      rewards: { xp: 45, yen: 1280, stamps: 2, items: { matcha_elixir: 1 } }
     },
     {
       id: 's6_deep_golem_hunt', chain: 'side', repeatable: true, type: 'hunt',
@@ -684,7 +684,7 @@
       targetZone: 'dungeon',
       objectives: [{ kind: 'kill', mobId: 'golem', count: 2 }, { kind: 'item', itemId: 'kotodama_stone', count: 3 }],
       consumeItems: false,
-      rewards: { xp: 110, yen: 8500, stamps: 4 }
+      rewards: { xp: 110, yen: 3400, stamps: 4 }
     }
   ];
 
@@ -693,7 +693,7 @@
     shop_ramen: {
       title: '一蘭 라멘 버프 식사',
       sub: '먹으면 HP 100% 회복 + 5분간 던전 공격력 +20% & 드롭률 +15%!',
-      price: 1200,
+      price: 2500,
       buffName: '一蘭 라멘 파워',
       atkPct: 20,
       dropPct: 15,
@@ -705,6 +705,22 @@
     }
   };
 
+  // Cycle 12 balance constants (simulation-backed; see diagnosis-cycle12.md).
+  // Mob/breakable/chest yen and quest/study rewards were scaled x0.4 and
+  // material sell price to 35% of list so 1-20F income (~¥241k) no longer
+  // dwarfs the sinks. Normal-mob HP x1.9 restores ~3-hit TTK; enemy ATK
+  // scales per floor so late floors actually threaten the player.
+  const BALANCE = {
+    MOB_YEN_MULT: 0.4,
+    BREAK_YEN_MULT: 0.4,
+    CHEST_YEN_MULT: 0.4,
+    SELL_RATIO: 0.35,
+    NORMAL_HP_MULT: 1.9,
+    ATK_SCALE_PER_FLOOR: 0.03,
+    BOSS_ATK_SCALE_PER_FLOOR: 0.02,
+    REPEAT_FARM_MULT: 0.4
+  };
+
   window.KotobaRpgData = {
     ITEMS,
     WEAPONS,
@@ -714,6 +730,7 @@
     COSTUME_BONUSES,
     QUESTS,
     SHOP_SERVICES,
+    BALANCE,
     getBiomeForFloor
   };
 })();

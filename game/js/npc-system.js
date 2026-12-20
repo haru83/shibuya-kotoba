@@ -768,6 +768,7 @@
     setWaypoint,
     getWaypoint: () => waypoint,
     getAll: () => npcs,
+    getNpcById: (id) => npcs.find((n) => n.id === id) || null,
     getShops: () => shopsList,
     drawRadar,
     renderFullMapCanvas,

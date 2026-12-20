@@ -8,7 +8,7 @@
     },
     poodle: {
       nameJa: 'ラッキースター', nameKo: '럭키 스타 볼트',
-      dmgMult: 1.25, color: 0xffd53d, stunSec: 0.4, healHp: 0, bonusYen: 120
+      dmgMult: 1.25, color: 0xffd53d, stunSec: 0.4, healHp: 0, bonusYen: 48
     },
     beagle: {
       nameJa: '追跡ブレイク', nameKo: '추적 브레이크',

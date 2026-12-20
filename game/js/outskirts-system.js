@@ -1104,13 +1104,16 @@
 
   function spawnFieldMob(group, mobId, hx, hz, idx) {
     const def = RpgData.MONSTERS[mobId];
+    // Cycle 12: normal-mob HP x1.9 also in the outskirts (~3-hit TTK).
+    const hpMult = (RpgData.BALANCE && RpgData.BALANCE.NORMAL_HP_MULT) || 1.9;
+    const maxHp = Math.round(def.hp * hpMult);
     const vis = makeMobVisual(def);
     vis.group.position.set(hx, 0, hz);
     group.add(vis.group);
     const weakEl = window.KotobaData.elements.find((e) => e.id === def.weak) || window.KotobaData.elements[0];
     const labelEl = makeLabel(
       'world-marker npc-bubble anime',
-      `<span class="nb-name">${def.nameJa}</span><span class="nb-title">弱:${weakEl.kanji} · HP ${def.hp}</span>`
+      `<span class="nb-name">${def.nameJa}</span><span class="nb-title">弱:${weakEl.kanji} · HP ${maxHp}</span>`
     );
     return {
       id: 'fmob_' + idx,
@@ -1121,8 +1124,8 @@
       homeZ: hz,
       x: hx,
       z: hz,
-      hp: def.hp,
-      maxHp: def.hp,
+      hp: maxHp,
+      maxHp,
       alive: true,
       respawnTimer: 0,
       atkCd: 1.5 + Math.random(),
@@ -1276,7 +1279,7 @@
           window.KotobaFx.burst(m.x, 1.0, m.z, 0xff8fab, 20, 5.2);
           window.KotobaFx.ring(m.x, 0.4, m.z, 0xffd53d, 3.6);
         }
-        const yenDrop = Math.round(m.def.yen * stats.yenMult);
+        const yenDrop = Math.round(m.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4));
         const dropped = Math.random() < Math.min(0.95, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(group, m.x, m.z, yenDrop, dropped);
         if (Rpg) Rpg.recordKill(m.mobId);
@@ -1306,7 +1309,7 @@
     if (window.KotobaSound) {
       window.KotobaSound.reward();
       if (window.KotobaSound.playItemVoice) window.KotobaSound.playItemVoice(node.itemId, 'pickup', node.item.reading || node.item.nameJa);
-      else window.KotobaSound.speakJP(node.item.reading || node.item.nameJa);
+      else window.KotobaSound.speakJP(node.item.reading || node.item.nameJa, null, 3);
     }
     if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ, wasGolden ? 3 : 1);
     return true;
@@ -1820,7 +1823,7 @@
       targetMob.dyingTimer = 0.35;
       targetMob.labelEl.style.display = 'none';
       if (window.KotobaFx) window.KotobaFx.burst(targetMob.x, 1.0, targetMob.z, 0xffd53d, 20, 5.2);
-      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult);
+      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4));
       const dropped = Math.random() < Math.min(0.95, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(group, targetMob.x, targetMob.z, yenDrop, dropped);
       if (Rpg) Rpg.recordKill(targetMob.mobId);

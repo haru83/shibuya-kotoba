@@ -30,6 +30,9 @@
   let healPad = null;
   let goldenRef = null;
   let floorEvent = null; // cycle 8: 'storm' = yen drops x2 this floor
+  // Cycle 12 balance: yen multipliers + repeat-farm decay for this visit.
+  const BAL = (RpgData && RpgData.BALANCE) || {};
+  let farmMult = 1; // 0.4 from today's 2nd visit to the same floor
   let propCount = 0;
 
   const FLOOR_TYPE_LABEL = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
@@ -401,6 +404,9 @@
 
   function spawnChestAt(x, z, special) {
     if (chest || !roomGroup) return;
+    // Cycle 12: chest pays out once per floor per day.
+    if (window.KotobaRpg && window.KotobaRpg.isChestClaimedToday
+      && window.KotobaRpg.isChestClaimedToday(currentFloor)) return;
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const holder = new THREE.Group();
     holder.position.set(x, 0, z);
@@ -433,10 +439,14 @@
 
   function spawnDungeonMob(mobId, mx, mz, opts) {
     const o = opts || {};
-    const def = o.defOverride || RpgData.MONSTERS[mobId];
-    if (!def || !roomGroup) return null;
+    const baseDef = o.defOverride || RpgData.MONSTERS[mobId];
+    if (!baseDef || !roomGroup) return null;
+    // Clone before scaling ATK: MONSTERS defs are shared, so writing atk
+    // back would compound on every re-entry.
+    const atkScale = 1 + (currentFloor - 1) * (BAL.ATK_SCALE_PER_FLOOR || 0.03);
+    const def = Object.assign({}, baseDef, { atk: Math.round(baseDef.atk * atkScale) });
     const scaleMult = o.scaleMult != null ? o.scaleMult : 1 + (currentFloor - 1) * 0.055;
-    const maxHp = Math.max(1, Math.round(def.hp * scaleMult * (o.hpMult || 1)));
+    const maxHp = Math.max(1, Math.round(def.hp * scaleMult * (BAL.NORMAL_HP_MULT || 1.9) * (o.hpMult || 1)));
     const vis = makeMobVisual(def);
     vis.group.position.set(mx, 0, mz);
     roomGroup.add(vis.group);
@@ -736,6 +746,10 @@
     pomHealTimer = 0;
 
     if (window.KotobaRpg) window.KotobaRpg.recordFloorReached(currentFloor);
+    farmMult = 1;
+    if (window.KotobaRpg && window.KotobaRpg.noteFloorVisit) {
+      farmMult = window.KotobaRpg.farmMultForVisits(window.KotobaRpg.noteFloorVisit(currentFloor));
+    }
 
     const biome = RpgData.getBiomeForFloor(currentFloor);
     const grad = Toon.getToonGradient();
@@ -935,7 +949,10 @@
     // 6. Spawn Floor Monsters (or 10F/20F Boss!)
     if (isBossFloor) {
       const bId = currentFloor === 10 ? 'tengu' : 'overlord';
-      const bDef = RpgData.MONSTERS[bId];
+      // Clone: boss ATK scales +2%/floor without mutating shared data.
+      const bDef = Object.assign({}, RpgData.MONSTERS[bId], {
+        atk: Math.round(RpgData.MONSTERS[bId].atk * (1 + (currentFloor - 1) * (BAL.BOSS_ATK_SCALE_PER_FLOOR || 0.02)))
+      });
       const vis = makeMobVisual(bDef);
       vis.group.position.set(0, 0, -5.5);
       group.add(vis.group);
@@ -1192,14 +1209,14 @@
           b.inst.mesh.instanceMatrix.needsUpdate = true;
         } else if (b.holder) b.holder.visible = false;
         fxBurst(b.x, 0.8, b.z, 0xffd53d, 16, 4.6);
-        const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
+        const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult * (BAL.BREAK_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         let itemDrop = null;
         if (b.isProp) {
           if (Math.random() < 0.12) itemDrop = 'gin_no_suna';
         } else if (b.isPot) {
           const roll = Math.random();
-          if (roll < 0.38) itemDrop = 'onigiri';
-          else if (roll < 0.62) itemDrop = 'gin_no_suna';
+          if (roll < 0.20) itemDrop = 'onigiri';
+          else if (roll < 0.44) itemDrop = 'gin_no_suna';
         } else {
           const roll = Math.random();
           if (roll < Math.min(0.7, 0.42 * stats.dropMult)) itemDrop = 'kotodama_stone';
@@ -1274,7 +1291,7 @@
 
       if (m.hp <= 0) {
         startDeath(m, m.golden ? rareColor(m) : 0xff8fab);
-        const yenDrop = Math.round(m.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
+        const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
         if (Rpg) Rpg.recordKill(m.mobId);
@@ -1313,7 +1330,7 @@
       if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, dmg, 'break', `奥義 ${dmg}!`);
       if (m.hp <= 0) {
         startDeath(m, m.golden ? rareColor(m) : 0xffd53d);
-        const yenDrop = Math.round(m.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
+        const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
         if (Rpg) Rpg.recordKill(m.mobId);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop);
@@ -2253,7 +2270,7 @@
     }
     if (targetMob.hp <= 0) {
       startDeath(targetMob, targetMob.golden ? rareColor(targetMob) : 0xffd53d);
-      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
+      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
       if (Rpg) Rpg.recordKill(targetMob.mobId);
@@ -2300,6 +2317,7 @@
       templateId, floorType
     }),
     getFloor: () => currentFloor,
+    getFarmMult: () => farmMult,
     // Cycle 9: kind + coarse direction only (no exact coords / minimap ping).
     getRareHint: () => (goldenRef && goldenRef.alive
       ? { kind: goldenRef.wisp ? 'wisp' : 'golden', direction: rareDirectionLabel(goldenRef.x, goldenRef.z), fleeTimer: Math.max(0, goldenRef.fleeTimer) }

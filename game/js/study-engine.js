@@ -32,18 +32,18 @@
 
   // --- QUEST TEMPLATES (from 왕왕일본어 quest-logic.ts, adapted to Shibuya Game) ---
   const QUEST_TEMPLATES = [
-    { type: 'QUIZ', requirement: 2, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '시부야 해독 입문', description: '간판 해독·퀴즈 2회 정답', icon: 'bolt' },
-    { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '실전 회화 첫걸음', description: 'NPC 경어 회화 또는 애니 퀴즈 1회 완료', icon: 'chat' },
-    { type: 'REVIEW', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 2000, difficulty: 'EASY', title: '기억의 언령', description: 'FSRS 단어 복습 3개 완료', icon: 'repeat' },
-    { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 2500, difficulty: 'EASY', title: '시부야 한 줄 일기', description: '일본어 작문·첨삭 1회 완료', icon: 'pen' },
+    { type: 'QUIZ', requirement: 2, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '시부야 해독 입문', description: '간판 해독·퀴즈 2회 정답', icon: 'bolt' },
+    { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '실전 회화 첫걸음', description: 'NPC 경어 회화 또는 애니 퀴즈 1회 완료', icon: 'chat' },
+    { type: 'REVIEW', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '기억의 언령', description: 'FSRS 단어 복습 3개 완료', icon: 'repeat' },
+    { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '시부야 한 줄 일기', description: '일본어 작문·첨삭 1회 완료', icon: 'pen' },
 
-    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '네온 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: 'target' },
-    { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 4500, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: 'walk' },
-    { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 4000, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: 'book' },
+    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '네온 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: 'target' },
+    { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: 'walk' },
+    { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: 'book' },
 
-    { type: 'REVIEW', requirement: 10, rewardStamps: 5, xpReward: 50, yenReward: 7000, difficulty: 'HARD', title: '기억력 천재', description: 'FSRS 단어 복습 10개 완료', icon: 'star' },
-    { type: 'LESSON', requirement: 3, rewardStamps: 5, xpReward: 55, yenReward: 8000, difficulty: 'HARD', title: '시부야 정화 마스터', description: '경어·일기·애니 레슨 3회 완료', icon: 'trophy' },
-    { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 7500, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: 'flame' }
+    { type: 'REVIEW', requirement: 10, rewardStamps: 5, xpReward: 50, yenReward: 2800, difficulty: 'HARD', title: '기억력 천재', description: 'FSRS 단어 복습 10개 완료', icon: 'star' },
+    { type: 'LESSON', requirement: 3, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '시부야 정화 마스터', description: '경어·일기·애니 레슨 3회 완료', icon: 'trophy' },
+    { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: 'flame' }
   ];
 
   // --- SVG ICON HELPER (References inline #k-ico-* sprite in index.html) ---
@@ -494,7 +494,7 @@
       xp: 0,
       level: 1,
       stamps: 6,
-      yen: 12000,
+      yen: 2000,
       purifiedPct: 12,
       streakDays: 1,
       lastStudyDate: null,
@@ -508,6 +508,8 @@
       // quiz / word-of-the-day) but not yet collected into the FSRS deck.
       // Map word -> first-seen timestamp (ms).
       seenWords: {},
+      // Cycle 12 repeat-farm decay log (date-scoped; reset on date change).
+      farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {} },
       bookmarks: [],
       completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
@@ -548,6 +550,14 @@
         // are kept verbatim.
         seenWords: (parsed.seenWords && typeof parsed.seenWords === 'object' && !Array.isArray(parsed.seenWords))
           ? { ...parsed.seenWords } : {},
+        farmLog: (parsed.farmLog && typeof parsed.farmLog === 'object' && !Array.isArray(parsed.farmLog))
+          ? {
+              dateStr: typeof parsed.farmLog.dateStr === 'string' ? parsed.farmLog.dateStr : '',
+              floors: (parsed.farmLog.floors && typeof parsed.farmLog.floors === 'object') ? { ...parsed.farmLog.floors } : {},
+              chests: (parsed.farmLog.chests && typeof parsed.farmLog.chests === 'object') ? { ...parsed.farmLog.chests } : {},
+              sideQuests: (parsed.farmLog.sideQuests && typeof parsed.farmLog.sideQuests === 'object') ? { ...parsed.farmLog.sideQuests } : {}
+            }
+          : { dateStr: '', floors: {}, chests: {}, sideQuests: {} },
         completed: { ...base.completed, ...(parsed.completed || {}) },
         daily: {
           ...base.daily,
@@ -802,7 +812,7 @@
     if (!item) return null;
     const updated = calculateFSRS(item, rating, new Date());
     profile.fsrsDeck[wordKey] = { ...item, ...updated };
-    const reward = awardReward({ xp: rating >= 3 ? 8 : 3, stamps: rating >= 3 ? 1 : 0, yen: 500, questType: 'REVIEW' });
+    const reward = awardReward({ xp: rating >= 3 ? 8 : 3, stamps: rating >= 3 ? 1 : 0, yen: 200, questType: 'REVIEW' });
     return { item: profile.fsrsDeck[wordKey], reward };
   }
 
@@ -1250,7 +1260,7 @@
     }
     profile.jlptLevel = jlpt;
     profile.levelTestResult = { score, total, pct, jlpt, rank, takenAt: new Date().toISOString() };
-    const reward = awardReward({ xp: 25 + score * 3, stamps: 3, yen: 3000, questType: 'QUIZ' });
+    const reward = awardReward({ xp: 25 + score * 3, stamps: 3, yen: 1200, questType: 'QUIZ' });
     return { score, total, pct, jlpt, rank, comment, reward };
   }
 
@@ -1347,7 +1357,7 @@
     });
     if (profile.writings.length > 20) profile.writings.length = 20;
     const bonus = review.overallScore >= 85 ? 10 : 0;
-    const reward = awardReward({ xp: 15 + bonus, stamps: 2, yen: 1800, purified: 4, questType: 'DIARY' });
+    const reward = awardReward({ xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' });
     return { review, reward };
   }
 

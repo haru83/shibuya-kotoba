@@ -53,6 +53,66 @@
     window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
   }
 
+  // --- CYCLE 12 REPEAT-FARM DECAY (profile.farmLog, date-scoped) ---
+  // Same floor revisited today: mob/breakable/chest yen x0.4. Chest pays
+  // out once per floor per day. Repeat side quests decay the same way.
+  // The log lives on the study profile so it survives with the save;
+  // a missing/corrupt log is rebuilt empty (migration-safe).
+  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {} };
+  function farmTodayStr() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${day}`;
+  }
+  function farmLog() {
+    const Study = window.KotobaStudy;
+    let log = Study && Study.profile ? Study.profile.farmLog : farmFallback;
+    if (!log || typeof log !== 'object' || Array.isArray(log)) {
+      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {} };
+      if (Study && Study.profile) Study.profile.farmLog = log; else farmFallback = log;
+    }
+    ['floors', 'chests', 'sideQuests'].forEach((k) => {
+      if (!log[k] || typeof log[k] !== 'object' || Array.isArray(log[k])) log[k] = {};
+    });
+    const today = farmTodayStr();
+    if (log.dateStr !== today) {
+      log.dateStr = today;
+      log.floors = {}; log.chests = {}; log.sideQuests = {};
+      if (Study && Study.saveProfile) Study.saveProfile();
+    }
+    return log;
+  }
+  // Call once per dungeon floor entry; returns today's visit count (1-based).
+  function noteFloorVisit(floor) {
+    const log = farmLog();
+    const key = String(Math.max(1, Number(floor) || 1));
+    log.floors[key] = (Number(log.floors[key]) || 0) + 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return log.floors[key];
+  }
+  function farmMultForVisits(visits) {
+    const mult = (D && D.BALANCE && D.BALANCE.REPEAT_FARM_MULT) || 0.4;
+    return visits >= 2 ? mult : 1;
+  }
+  function isChestClaimedToday(floor) {
+    return !!farmLog().chests[String(Math.max(1, Number(floor) || 1))];
+  }
+  function noteChestOpened(floor) {
+    const log = farmLog();
+    log.chests[String(Math.max(1, Number(floor) || 1))] = 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+  }
+  // Returns the yen multiplier for completing this quest now and records it.
+  function sideQuestYenMult(def) {
+    if (!def || def.chain !== 'side') return 1;
+    const log = farmLog();
+    const done = Number(log.sideQuests[def.id]) || 0;
+    log.sideQuests[def.id] = done + 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return farmMultForVisits(done + 1);
+  }
+
   // --- INVENTORY ---
   function getItemCount(itemId) {
     return Math.max(0, Number(state.inventory[itemId]) || 0);
@@ -115,12 +175,20 @@
     const n = Math.min(getItemCount(itemId), Math.max(1, qty || 1));
     if (n <= 0) return { ok: false, msg: '보유 수량이 부족합니다.' };
     removeItem(itemId, n);
-    const totalYen = it.price * n;
+    const sellRatio = (D.BALANCE && D.BALANCE.SELL_RATIO) || 0.35;
+    const totalYen = Math.round(it.price * sellRatio) * n;
     if (window.KotobaStudy) {
       window.KotobaStudy.profile.yen += totalYen;
       window.KotobaStudy.saveProfile();
     }
     return { ok: true, yen: totalYen, msg: `${it.nameJa} ×${n} 판매 완료! (+¥${totalYen.toLocaleString()})` };
+  }
+
+  function getSellPrice(itemId) {
+    const it = D && D.ITEMS[itemId];
+    if (!it || !it.price) return 0;
+    const sellRatio = (D.BALANCE && D.BALANCE.SELL_RATIO) || 0.35;
+    return Math.round(it.price * sellRatio);
   }
 
   // --- SHOP SERVICES & WEAPON FORGE ---
@@ -165,6 +233,7 @@
     const w = getWeapon(weaponId);
     if (!w || !window.KotobaStudy) return false;
     if (state.ownedWeapons.includes(w.id)) return true;
+    if (w.grantOnly) return false;
     if (window.KotobaStudy.profile.yen < w.yenCost) return false;
     for (const [matId, req] of Object.entries(w.materials || {})) {
       if (getItemCount(matId) < req) return false;
@@ -179,6 +248,9 @@
       state.equippedWeapon = w.id;
       save();
       return { ok: true, msg: `${w.nameJa}(${w.nameKo}) 장착 완료! (공격력 ${w.atk})` };
+    }
+    if (w.grantOnly) {
+      return { ok: false, msg: '10F 수호자 격파 보상으로만 얻을 수 있습니다.' };
     }
     if (window.KotobaStudy.profile.yen < w.yenCost) {
       return { ok: false, msg: `¥${w.yenCost.toLocaleString()}이 필요합니다.` };
@@ -383,12 +455,14 @@
         state.inventory[itemId] = getItemCount(itemId) + qty;
       }
     }
+    const questYenMult = sideQuestYenMult(def);
+    const questYen = Math.round((rew.yen || 800) * questYenMult);
     let studyReward = null;
     if (window.KotobaStudy) {
       studyReward = window.KotobaStudy.awardReward({
         xp: rew.xp || 30,
         stamps: rew.stamps || 2,
-        yen: rew.yen || 2000,
+        yen: questYen,
         purified: 5,
         questType: 'LESSON'
       });
@@ -418,7 +492,7 @@
       quest: def,
       nextMain,
       studyReward,
-      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${(rew.yen || 0).toLocaleString()}, 스탬프 +${rew.stamps || 0})`
+      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${questYen.toLocaleString()}${questYenMult < 1 ? ' · 반복 감쇠' : ''}, 스탬프 +${rew.stamps || 0})`
     };
   }
 
@@ -568,6 +642,11 @@
     getInventoryList,
     useConsumable,
     sellMaterial,
+    getSellPrice,
+    noteFloorVisit,
+    farmMultForVisits,
+    isChestClaimedToday,
+    noteChestOpened,
     buyShopItem,
     buyRamenBuff,
     getWeapon,

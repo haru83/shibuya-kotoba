@@ -392,7 +392,7 @@
     sp: 100,
     maxSp: 100,
     ougi: 45,
-    yen: Study ? Study.profile.yen : 12000,
+    yen: Study ? Study.profile.yen : 2000,
     purifiedPct: Study ? Study.profile.purifiedPct : 12,
     combo: 0,
     comboTimer: 0,
@@ -438,9 +438,323 @@
   let useOsmWorld = false;
   let specialWorldSpots = [];
 
+  // --- Cycle 12 onboarding: first-minute script -------------------------
+  // Goal line -> glowing word orb (collect + pronunciation + codex) ->
+  // one NPC line -> one weak mojibake. Returning players skip via a
+  // migration check; progress is saved per step so a mid-script exit
+  // resumes where it left off. Nothing blocks free play: walking off to
+  // Yoyogi ends the script quietly, and manual GPS is never overridden.
+  /*ONBOARDING-CORE-START*/
+  function onboardingDecide(saved, signals) {
+    const s = signals || {};
+    if (saved && saved.done) return { action: 'done', step: 'done', migrate: false };
+    if (saved && (saved.step === 'word' || saved.step === 'npc' || saved.step === 'mob')) {
+      return { action: 'resume', step: saved.step, migrate: false };
+    }
+    if (s.firstGuide || (s.xp || 0) > 0 || (s.completed || 0) > 0
+      || (s.kills || 0) > 0 || (s.gathered || 0) > 0) {
+      return { action: 'done', step: 'done', migrate: true };
+    }
+    return { action: 'start', step: 'word', migrate: false };
+  }
+  function onboardingNext(step, event) {
+    if (event === 'zone') return 'done';
+    if (step === 'word' && event === 'collect') return 'npc';
+    if (step === 'npc' && event === 'talk') return 'mob';
+    if (step === 'mob' && event === 'kill') return 'done';
+    return step;
+  }
+  /*ONBOARDING-CORE-END*/
+
+  const ONBOARDING_KEY = 'kotoba_onboarding_v1';
+  const onboarding = {
+    active: false, step: null, group: null, orb: null, orbPos: null,
+    labelEl: null, npcPos: null, mob: null, gpsMuted: false,
+    idleSince: 0, idleWarned: false, lastX: 0, lastZ: 0
+  };
+  function onboardingActive() { return onboarding.active; }
+  function saveOnboarding(step, done) {
+    try {
+      localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ step, done: !!done, at: Date.now() }));
+    } catch (e) { /* storage unavailable */ }
+  }
+  function onboardingPill() {
+    if (onboarding.step === 'word') return ['온보딩 1/3 · 빛나는 단어 모으기', '交差点(こうさてん) 오브에 다가가세요'];
+    if (onboarding.step === 'npc') return ['온보딩 2/3 · 통근객에게 말 걸기', 'GPS를 따라가 한마디 해보세요'];
+    return ['온보딩 3/3 · 모지바케 베기', '斬 버튼으로 베어보세요!'];
+  }
+  function onboardingWaypoint(id, x, z, name) {
+    if (onboarding.gpsMuted || !window.ShibuyaNpcs) return;
+    const cur = window.ShibuyaNpcs.getWaypoint();
+    if (cur && !String(cur.id || '').startsWith('onboarding:')) return; // manual GPS wins
+    if (!cur || cur.id !== id) window.ShibuyaNpcs.setWaypoint({ id, x, z, name, zone: '온보딩' });
+  }
+  function cleanupOnboardingProps() {
+    if (onboarding.group && onboarding.group.parent) onboarding.group.parent.remove(onboarding.group);
+    onboarding.group = null;
+    onboarding.orb = null;
+    onboarding.orbPos = null;
+    if (onboarding.labelEl) { onboarding.labelEl.remove(); onboarding.labelEl = null; }
+    if (onboarding.mob) {
+      state.enemies = state.enemies.filter((e) => e !== onboarding.mob);
+      onboarding.mob = null;
+    }
+  }
+  function onboardingGroup() {
+    if (!onboarding.group) {
+      onboarding.group = new THREE.Group();
+      worldGroup.add(onboarding.group);
+    }
+    return onboarding.group;
+  }
+  function spawnOnboardingOrb() {
+    const yaw = state.player.yaw;
+    const raw = {
+      x: state.player.x + Math.sin(yaw) * 7,
+      z: state.player.z + Math.cos(yaw) * 7
+    };
+    const pos = resolveWorldCollision(raw.x, raw.z);
+    onboarding.orbPos = pos;
+    const g = onboardingGroup();
+    const orb = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 18, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffd53d })
+    );
+    core.position.y = 1.35;
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 18, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.28 })
+    );
+    halo.position.y = 1.35;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.85, 1.05, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd53d, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    const tex = Toon.makeBillboardTexture('交差点', 'こうさてん', '#ffd53d', '#241a04');
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 1.15),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+    );
+    sign.position.y = 2.55;
+    orb.add(core, halo, ring, sign);
+    orb.position.set(pos.x, 0, pos.z);
+    g.add(orb);
+    onboarding.orb = orb;
+    const el = document.createElement('div');
+    el.className = 'world-marker interactive-marker shop-door-badge';
+    el.innerHTML = '<span class="nb-name">交差点</span><span class="nb-title">빛나는 단어 · 다가가면 수집</span>';
+    el.style.display = 'none';
+    fxLayer.appendChild(el);
+    onboarding.labelEl = el;
+  }
+  function spawnOnboardingMob() {
+    const yaw = state.player.yaw;
+    const pos = resolveWorldCollision(
+      state.player.x + Math.sin(yaw) * 6,
+      state.player.z + Math.cos(yaw) * 6
+    );
+    const weakEl = Data.elements[0];
+    const model = Toon.buildMojibake3D(weakEl);
+    model.group.position.set(pos.x, 0, pos.z);
+    onboardingGroup().add(model.group);
+    const mob = {
+      id: 'onboarding_mojibake', name: '弱いモジバケ', weak: weakEl.id, weakEl,
+      x: pos.x, z: pos.z, hp: 40, maxHp: 40,
+      hitFlash: 0, atkCd: 999, model, onboarding: true
+    };
+    onboarding.mob = mob;
+    state.enemies.push(mob);
+  }
+  function setupOnboardingStep(step, announce) {
+    onboarding.step = step;
+    onboarding.idleSince = performance.now();
+    onboarding.idleWarned = false;
+    onboarding.lastX = state.player.x;
+    onboarding.lastZ = state.player.z;
+    saveOnboarding(step, false);
+    if (step === 'word') {
+      if (!onboarding.orb) spawnOnboardingOrb();
+      onboardingWaypoint('onboarding:word', onboarding.orbPos.x, onboarding.orbPos.z, '빛나는 단어 交差点');
+      if (announce) showToast('목표: 빛나는 단어를 모아 도감에 등록하세요! GPS 화살표를 따라가세요.', 5200);
+    } else if (step === 'npc') {
+      const npc = window.ShibuyaNpcs && window.ShibuyaNpcs.getNpcById
+        ? window.ShibuyaNpcs.getNpcById('npc_keigo_excuse-me-pass') : null;
+      onboarding.npcPos = npc ? { x: npc.x, z: npc.z } : { x: -5.9, z: 15.8 };
+      onboardingWaypoint('onboarding:npc', onboarding.npcPos.x, onboarding.npcPos.z, '통근객에게 말 걸기');
+      if (announce) showToast('좋아요! 이제 GPS를 따라 통근객에게 한마디 해보세요.', 4600);
+    } else if (step === 'mob') {
+      if (!onboarding.mob) spawnOnboardingMob();
+      onboardingWaypoint('onboarding:mob', onboarding.mob.x, onboarding.mob.z, '약한 모지바케');
+      if (announce) showToast('모지바케가 나타났어요! 斬 버튼으로 베어보세요!', 4600);
+    }
+    const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
+      ? window.KotobaRpg.getTrackedQuest() : null;
+    if (tracked) updateQuestPill(tracked);
+  }
+  function showFirstGuideToast() {
+    try {
+      if (localStorage.getItem('kotoba_first_guide_shown')) return;
+      localStorage.setItem('kotoba_first_guide_shown', '1');
+      const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
+        ? window.KotobaRpg.getTrackedQuest() : null;
+      if (tracked) {
+        showToast(`첫 목표: ${tracked.title} — 머리 위 GPS 화살표와 빛기둥을 따라가세요!`, 5200);
+      }
+    } catch (e) { /* storage unavailable */ }
+  }
+  function initOnboarding() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(ONBOARDING_KEY) || 'null'); } catch (e) { saved = null; }
+    const rpgState = window.KotobaRpg ? window.KotobaRpg.state : null;
+    let firstGuide = false;
+    try { firstGuide = !!localStorage.getItem('kotoba_first_guide_shown'); } catch (e) { firstGuide = false; }
+    const decision = onboardingDecide(saved, {
+      firstGuide,
+      xp: Study && Study.profile ? Study.profile.xp : 0,
+      completed: rpgState && Array.isArray(rpgState.completedQuests) ? rpgState.completedQuests.length : 0,
+      kills: rpgState && rpgState.stats ? rpgState.stats.totalKills : 0,
+      gathered: rpgState && rpgState.stats ? rpgState.stats.totalGathered : 0
+    });
+    if (decision.action === 'done') {
+      if (decision.migrate) saveOnboarding('done', true);
+      showFirstGuideToast();
+      return;
+    }
+    onboarding.active = true;
+    onboarding.gpsMuted = false;
+    setupOnboardingStep(decision.step, true);
+  }
+  function finishOnboarding(quiet) {
+    if (!onboarding.active) return;
+    onboarding.active = false;
+    onboarding.step = 'done';
+    saveOnboarding('done', true);
+    cleanupOnboardingProps();
+    if (window.ShibuyaNpcs) {
+      const cur = window.ShibuyaNpcs.getWaypoint();
+      if (cur && String(cur.id || '').startsWith('onboarding:')) window.ShibuyaNpcs.setWaypoint(null);
+    }
+    if (!quiet) {
+      showToast('온보딩 완료! 단어 수집·대화·전투를 익혔어요. 이제 첫 퀘스트로!', 4600);
+      const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
+        ? window.KotobaRpg.getTrackedQuest() : null;
+      questWpKey = null;
+      syncQuestWaypoint(tracked);
+      if (tracked) updateQuestPill(tracked);
+      // The old first-goal toast was deferred until onboarding finished.
+      setTimeout(showFirstGuideToast, 4800);
+    }
+  }
+  function advanceOnboarding(event) {
+    if (!onboarding.active) return;
+    const next = onboardingNext(onboarding.step, event);
+    if (next === onboarding.step) return;
+    if (next === 'done') { finishOnboarding(event === 'zone'); return; }
+    setupOnboardingStep(next, true);
+  }
+  function collectOnboardingWord() {
+    if (Study && Study.registerWord) {
+      Study.registerWord({
+        word: '交差点', reading: 'こうさてん', meaning: '교차로, 사거리',
+        exampleJa: '次の交差点を右に曲がってください。',
+        exampleKo: '다음 교차로에서 우회전해 주세요.',
+        source: '온보딩 첫 단어'
+      });
+    }
+    Sound.speakJP('こうさてん');
+    spawnShockRing(new THREE.Vector3(onboarding.orbPos.x, 1.2, onboarding.orbPos.z), 0xffd53d, 5.0);
+    spawnHitParticles(onboarding.orbPos.x, 1.35, onboarding.orbPos.z, 0xffd53d, 22, 4.6);
+    showToast('도감에 등록! 交差点(こうさてん) = 교차로, 사거리', 3600);
+    if (onboarding.orb && onboarding.orb.parent) onboarding.orb.parent.remove(onboarding.orb);
+    onboarding.orb = null;
+    if (onboarding.labelEl) { onboarding.labelEl.remove(); onboarding.labelEl = null; }
+    advanceOnboarding('collect');
+  }
+  function openOnboardingNpcDialogue() {
+    openDialogue({
+      kind: 'npc',
+      onboardingNpc: true,
+      x: onboarding.npcPos ? onboarding.npcPos.x : state.player.x,
+      z: onboarding.npcPos ? onboarding.npcPos.z : state.player.z,
+      speaker: '통근객',
+      hint: '정중하게 한마디 해보세요!',
+      jpHtml: '恐れ入りますが、少し通していただけますか？',
+      kr: '죄송하지만, 조금 지나가도 될까요?',
+      tts: '恐れ入りますが、少し通していただけますか？',
+      choices: [
+        {
+          jp: 'どうぞ、お先にどうぞ。', kr: '네, 먼저 지나가세요.', correct: true,
+          reply: 'ありがとうございます！ (고맙습니다!)'
+        },
+        {
+          jp: 'だめです。', kr: '안 돼요.', correct: false,
+          reply: '조금 더 정중하게 말해볼까요?'
+        }
+      ],
+      srsWord: {
+        word: '恐れ入ります', reading: 'おそれいります', meaning: '죄송합니다만 (정중한 서두)',
+        exampleJa: '恐れ入りますが、少し通していただけますか？',
+        exampleKo: '죄송하지만, 조금 지나가도 될까요?',
+        source: '온보딩 NPC 대화'
+      }
+    }, true);
+  }
+  function updateOnboarding(dt) {
+    if (!onboarding.active || state.mode !== 'world') return;
+    const now = performance.now();
+    if (Math.hypot(state.player.x - onboarding.lastX, state.player.z - onboarding.lastZ) > 1.2) {
+      onboarding.lastX = state.player.x;
+      onboarding.lastZ = state.player.z;
+      onboarding.idleSince = now;
+    } else if (!onboarding.idleWarned && now - onboarding.idleSince > 20000) {
+      onboarding.idleWarned = true;
+      const hints = {
+        word: '빛나는 交差点 오브 쪽으로 걸어가면 단어를 수집할 수 있어요.',
+        npc: 'GPS 화살표가 가리키는 통근객에게 다가가 회화 버튼을 눌러보세요.',
+        mob: '모지바케 가까이에서 斬 버튼을 눌러 베어보세요!'
+      };
+      showToast(hints[onboarding.step] || '', 4600);
+    }
+    if (onboarding.step === 'word' && onboarding.orb && onboarding.orbPos) {
+      onboarding.orb.position.y = Math.sin(state.time * 2.6) * 0.16;
+      onboarding.orb.rotation.y += dt * 1.4;
+      onboardingWaypoint('onboarding:word', onboarding.orbPos.x, onboarding.orbPos.z, '빛나는 단어 交差点');
+      if (onboarding.labelEl) {
+        const p = projectToScreen(new THREE.Vector3(onboarding.orbPos.x, 3.4, onboarding.orbPos.z));
+        if (p.visible) {
+          onboarding.labelEl.style.display = 'block';
+          onboarding.labelEl.style.left = p.x + 'px';
+          onboarding.labelEl.style.top = p.y + 'px';
+        } else onboarding.labelEl.style.display = 'none';
+      }
+      if (Math.hypot(onboarding.orbPos.x - state.player.x, onboarding.orbPos.z - state.player.z) < 2.5) {
+        collectOnboardingWord();
+      }
+    } else if (onboarding.step === 'npc' && onboarding.npcPos) {
+      // Refresh from the live NPC entry (sidewalk-adjusted spawn coords).
+      const liveNpc = window.ShibuyaNpcs && window.ShibuyaNpcs.getNpcById
+        ? window.ShibuyaNpcs.getNpcById('npc_keigo_excuse-me-pass') : null;
+      if (liveNpc) onboarding.npcPos = { x: liveNpc.x, z: liveNpc.z };
+      onboardingWaypoint('onboarding:npc', onboarding.npcPos.x, onboarding.npcPos.z, '통근객에게 말 걸기');
+      const d = Math.hypot(onboarding.npcPos.x - state.player.x, onboarding.npcPos.z - state.player.z);
+      if (d < 4.5) {
+        state.nearestInteract = { kind: 'onboarding_npc', jpLabel: '会話', subLabel: '통근객에게 말 걸기' };
+        btnContext.classList.remove('hidden');
+        ctxJp.textContent = '会話';
+        ctxSub.textContent = '통근객에게 말 걸기';
+      }
+    } else if (onboarding.step === 'mob' && onboarding.mob) {
+      onboardingWaypoint('onboarding:mob', onboarding.mob.x, onboarding.mob.z, '약한 모지바케');
+    }
+  }
+
+
   function spawnWorldEnemies() {
-    state.enemies.forEach((e) => worldGroup.remove(e.model.group));
-    state.enemies = [];
+    state.enemies.forEach((e) => { if (!e.onboarding && e.model.group.parent) e.model.group.parent.remove(e.model.group); });
+    state.enemies = state.enemies.filter((e) => e.onboarding);
     Data.initialEnemies.forEach((cfg) => {
       const weakEl = Data.elements.find((el) => el.id === cfg.weak) || Data.elements[0];
       const model = Toon.buildMojibake3D(weakEl);
@@ -551,6 +865,7 @@
     return b ? { x: b.x, z: b.z, name: '퀘스트 게시판', zone: '퀘스트' } : null;
   }
   function syncQuestWaypoint(tracked) {
+    if (onboardingActive()) return; // onboarding owns the GPS until done
     if (!window.ShibuyaNpcs || state.mode !== 'world') return;
     const dest = resolveQuestWaypoint(tracked);
     const key = tracked && dest ? `${tracked.id}:${tracked.ready ? 'turnin' : 'go'}:${Math.round(dest.x)},${Math.round(dest.z)}` : null;
@@ -577,6 +892,13 @@
   let questPillAt = 0;
   function updateQuestPill(tracked) {
     if (!hudQuestSub) return;
+    if (onboardingActive() && state.mode === 'world') {
+      const pill = onboardingPill();
+      hudQuestText.textContent = pill[0];
+      hudQuestSub.textContent = pill[1];
+      hudQuestSub.classList.remove('hidden');
+      return;
+    }
     if ((state.mode !== 'world' && state.mode !== 'outskirts') || !tracked) {
       hudQuestSub.classList.add('hidden');
       return;
@@ -992,14 +1314,19 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `-${dmg}`, 'player-hit');
     updateHudBars();
     if (state.hp <= 0) {
-      if (Study && Study.profile.yen >= 500) {
-        Study.profile.yen -= 500;
+      // Cycle 12 death penalty: ¥300 + 5% of balance, capped at ¥3,000
+      // (was a flat ¥500 that stopped mattering after the first floor).
+      let deathFee = 0;
+      if (Study) {
+        deathFee = Math.min(Study.profile.yen, Math.min(3000, 300 + Math.round(Study.profile.yen * 0.05)));
+        Study.profile.yen -= deathFee;
         Study.saveProfile();
+        state.yen = Study.profile.yen;
       }
       state.hp = state.maxHp;
       state.sp = state.maxSp;
       returnToWorld();
-      showToast(`${sourceName || '몬스터'}에게 쓰러져 도겐자카 클리닉으로 안전 귀환했습니다. (아이템·경험치 유지, 치료비 ¥500)`);
+      showToast(`${sourceName || '몬스터'}에게 쓰러져 도겐자카 클리닉으로 안전 귀환했습니다. (아이템·경험치 유지, 치료비 ¥${deathFee.toLocaleString()})`);
     }
   }
 
@@ -1144,21 +1471,22 @@
             spawnFloatingText(ePos, `-${dmg}`, 'normal');
           }
           if (e.hp <= 0) {
-            worldGroup.remove(e.model.group);
+            if (e.model.group.parent) e.model.group.parent.remove(e.model.group);
             state.enemies.splice(i, 1);
             spawnShockRing(ePos, 0xffd53d, 6.2);
+            if (e.onboarding) { advanceOnboarding('kill'); continue; }
             if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         window.ShibuyaDungeon.applyBossParryResult(true, {
           onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
         });
       }
       if (Study) {
-              const r = Study.awardReward({ xp: 10, stamps: 0, yen: 1200, purified: 3 });
-              handleStudyReward(r, `${e.name} 정화 완료! (+10 XP, +¥1,200)`);
+              const r = Study.awardReward({ xp: 10, stamps: 0, yen: 480, purified: 3 });
+              handleStudyReward(r, `${e.name} 정화 완료! (+10 XP, +¥480)`);
             } else {
-              state.yen += 1200;
+              state.yen += 480;
               state.purifiedPct = Math.min(100, state.purifiedPct + 5);
-              showToast(`${e.name} 정화 완료! (+¥1,200)`);
+              showToast(`${e.name} 정화 완료! (+¥480)`);
             }
           }
         }
@@ -1265,13 +1593,13 @@
     ougiModal.classList.add('hidden');
     state.ougi = 0;
     Sound.kanjiBreak();
-    Sound.playVoice(audioUrl || null, ttsStr);
+    Sound.playVoice(audioUrl || null, ttsStr, null, 0);
     state.shake = 0.48;
     spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 14.0);
     const dmgWorld = Math.round(120 * damageScale);
     const dmgBoss = Math.round(150 * damageScale);
     if (Study && withReward) {
-      const r = Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 1500, purified: 4, questType: 'DIARY' });
+      const r = Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 600, purified: 4, questType: 'DIARY' });
       handleStudyReward(r, bannerText);
     } else {
       showToast(bannerText);
@@ -1282,10 +1610,11 @@
         e.hp -= dmgWorld;
         spawnFloatingText(new THREE.Vector3(e.x, 2.5, e.z), `奥義 -${dmgWorld}`, 'break');
         if (e.hp <= 0) {
-          worldGroup.remove(e.model.group);
+          if (e.model.group.parent) e.model.group.parent.remove(e.model.group);
           state.enemies.splice(i, 1);
-          if (Study) Study.awardReward({ xp: 8, yen: 1200 });
-          else state.yen += 1200;
+          if (e.onboarding) { advanceOnboarding('kill'); continue; }
+          if (Study) Study.awardReward({ xp: 8, yen: 480 });
+          else state.yen += 480;
         }
       }
     } else if (state.mode === 'boss') {
@@ -1325,7 +1654,7 @@
     if (chantStrip) chantStrip.classList.add('hidden');
     if (completed) {
       unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
-      if (Study) { const r = Study.awardReward({ xp: 10, stamps: 1, yen: 800, purified: 2, questType: 'DIARY' }); handleStudyReward(r, '영창 완성 보너스! (+10 XP)'); }
+      if (Study) { const r = Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2, questType: 'DIARY' }); handleStudyReward(r, '영창 완성 보너스! (+10 XP)'); }
     }
   }
   function renderChant() {
@@ -1476,7 +1805,7 @@
         hudLayer.classList.add('hidden');
         Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
         window.KotobaUI.openKeigoModal(lesson, () => {
-          state.hp = state.maxHp;
+          state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
           state.mode = 'world';
           hudLayer.classList.remove('hidden');
           updateHudBars();
@@ -1531,7 +1860,7 @@
       b.addEventListener('click', () => {
         if (ch.correct) {
           Sound.parryOk();
-          if (payload.kind === 'npc') state.hp = state.maxHp;
+          if (payload.kind === 'npc') state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
           if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         window.ShibuyaDungeon.applyBossParryResult(true, {
           onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
@@ -1540,13 +1869,14 @@
       if (Study) {
             if (payload.srsWord) Study.registerWord(payload.srsWord);
             Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
-            const r = Study.awardReward({ xp: 15, stamps: 1, yen: 2500, purified: 6, questType: 'QUIZ' });
+            const r = Study.awardReward({ xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' });
             dlgModal.classList.add('hidden');
             hudLayer.classList.remove('hidden');
             state.mode = 'world';
             handleStudyReward(r, ch.reply);
+            if (payload.onboardingNpc) advanceOnboarding('talk');
           } else {
-            state.yen += 2500;
+            state.yen += 1000;
             state.purifiedPct = Math.min(100, state.purifiedPct + 8);
             dlgModal.classList.add('hidden');
             hudLayer.classList.remove('hidden');
@@ -1732,12 +2062,12 @@
               exampleJa: picked.exampleJa, exampleKo: picked.exampleKo, source: '지하철 봉인 정화'
             });
           }
-          const r = Study.awardReward({ xp: 35, stamps: 2, yen: 5000, purified: 18, questType: 'QUIZ' });
+          const r = Study.awardReward({ xp: 35, stamps: 2, yen: 2000, purified: 18, questType: 'QUIZ' });
           handleStudyReward(r, `渋谷駅 [閉] 봉인 정화! (+35 XP, 스탬프 +2${picked ? `, 「${picked.word}」 도감 등록` : ''})`);
         } else {
-          state.yen += 5000;
+          state.yen += 2000;
           state.purifiedPct = Math.min(100, state.purifiedPct + 25);
-          showToast('渋谷駅 [閉] 봉인 정화 완료! (+¥5,000)');
+          showToast('渋谷駅 [閉] 봉인 정화 완료! (+¥2,000)');
         }
         setTimeout(() => returnToWorld(), 1800);
       }
@@ -1905,12 +2235,12 @@
     state.boss.spiralLeft = 0;
     cancelBossWindup();
     if (Study) {
-      const r = Study.awardReward({ xp: 60, stamps: 4, yen: 15000, purified: 20, questType: 'LESSON' });
-      handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥15,000)');
+      const r = Study.awardReward({ xp: 60, stamps: 4, yen: 6000, purified: 20, questType: 'LESSON' });
+      handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥6,000)');
     } else {
-      state.yen += 15000;
+      state.yen += 6000;
       state.purifiedPct = 100;
-      showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥15,000)');
+      showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥6,000)');
     }
     setTimeout(() => returnToWorld(), 2400);
   }
@@ -2035,7 +2365,7 @@
           pData.srsWords.forEach((w) => Study.registerWord(w));
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
-        const r = Study.awardReward({ xp: 20, stamps: 1, yen: 2000, purified: 5, questType: 'QUIZ' });
+        const r = Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
         handleStudyReward(r, `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (+20 XP, 스탬프 +1)${pData && pData.explanation ? ' — ' + pData.explanation : ''}`);
       } else {
         showToast((perfect ? 'PERFECT' : 'GOOD') + ' PARRY! 보스가 그로기 상태에 빠졌습니다!');
@@ -2250,6 +2580,7 @@
 
   function enterOutskirts() {
     if (lazyGate('outskirts', 'ShibuyaOutskirts', () => enterOutskirts())) return;
+    advanceOnboarding('zone'); // leaving for Yoyogi ends the script quietly
     runDoorFade(() => {
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
       if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
@@ -2680,16 +3011,9 @@
     returnToWorld();
     Sound.ui();
     if (Sound.startMusic) Sound.startMusic(); // user gesture: BGM may start
-    // First-minute guidance (once): name the first goal and point at GPS.
-    try {
-      if (!localStorage.getItem('kotoba_first_guide_shown')) {
-        localStorage.setItem('kotoba_first_guide_shown', '1');
-        const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
-        if (tracked) {
-          showToast(`첫 목표: ${tracked.title} — 머리 위 GPS 화살표와 빛기둥을 따라가세요!`, 5200);
-        }
-      }
-    } catch (e) { /* storage unavailable */ }
+    // Cycle 12: first-minute onboarding script for new players;
+    // returning players skip and get the old first-goal toast.
+    initOnboarding();
   }
 
   function interactWithNpc(npc) {
@@ -2713,7 +3037,7 @@
     state.player.yaw = Math.atan2(npc.x - state.player.x, npc.z - state.player.z);
 
     const onDone = () => {
-      state.hp = state.maxHp;
+      state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
       if (cameFromInterior) {
         state.mode = 'interior';
         if (window.ShibuyaInteriors) {
@@ -2784,6 +3108,11 @@
 
   function triggerInteract(it) {
     if (!it) return;
+    if (it.kind === 'onboarding_npc') {
+      Sound.ui();
+      openOnboardingNpcDialogue();
+      return;
+    }
     if (it.kind === 'seat' && it.seat) {
       sitOnSeat(it.seat);
       return;
@@ -2856,14 +3185,19 @@
         onSuccess: () => {
           if (window.ShibuyaDungeon) window.ShibuyaDungeon.markChestOpened();
           const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
-          const yenBonus = (it.special ? 4500 : 1800) + floor * 250;
+          const chestMult = ((window.KotobaRpgData && window.KotobaRpgData.BALANCE
+            && window.KotobaRpgData.BALANCE.CHEST_YEN_MULT) || 0.4)
+            * (window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult ? window.ShibuyaDungeon.getFarmMult() : 1);
+          const yenBonus = Math.round(((it.special ? 4500 : 1800) + floor * 250) * chestMult);
           if (Study) Study.awardReward({ xp: 25, stamps: 1, yen: yenBonus });
           if (window.KotobaRpg) {
             window.KotobaRpg.recordGather('kotodama_stone', it.special ? 3 : 1);
-            window.KotobaRpg.addItem('kaifuku_yaku', 1);
+            // Cycle 12: recovery potion only from special (boss/treasure) chests.
+            if (it.special) window.KotobaRpg.addItem('kaifuku_yaku', 1);
+            if (window.KotobaRpg.noteChestOpened) window.KotobaRpg.noteChestOpened(floor);
           }
           Sound.levelUp();
-          showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · 言霊石 · 回復薬 획득!`);
+          showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · 言霊石${it.special ? ' · 回復薬' : ''} 획득!`);
           updateHudBars();
         },
         onFail: () => showToast('상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요!')
@@ -2965,7 +3299,7 @@
     });
   }
   document.getElementById('btn-dlg-audio').addEventListener('click', () => {
-    if (state.activeDlg) Sound.playVoice(state.activeDlg.audio || null, state.activeDlg.tts);
+    if (state.activeDlg) Sound.playVoice(state.activeDlg.audio || null, state.activeDlg.tts, null, 0);
   });
   const btnItemSnack = document.getElementById('btn-item-snack');
   const btnItemPet = document.getElementById('btn-item-pet');
@@ -2974,13 +3308,20 @@
   if (btnItemSnack) {
     btnItemSnack.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      state.hp = state.maxHp;
-      state.sp = state.maxSp;
+      // Cycle 12: the HUD onigiri consumes a real inventory onigiri
+      // (HP +45 / SP +60) instead of a free full heal.
+      const Rpg = window.KotobaRpg;
+      if (!Rpg || !Rpg.removeItem || !Rpg.removeItem('onigiri', 1)) {
+        Sound.hit();
+        showToast('주먹밥이 없습니다! 약국 상점에서 구매하거나 항아리에서 얻으세요.');
+        return;
+      }
+      healPlayer(45, 60);
       petJoyTimer = 1.1;
       Sound.reward();
       Sound.playItemVoice('onigiri', 'use', 'おにぎり、おいしい！');
-      spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), 'HP/SP FULL!', 'break');
-      showToast('시부야 주먹밥으로 체력과 기력이 회복되었습니다.');
+      const left = Rpg.getItemCount ? Rpg.getItemCount('onigiri') : 0;
+      showToast(`주먹밥을 먹었습니다. HP +45 · SP +60 (남은 주먹밥 ${left}개)`);
       updateHudBars();
     });
   }
@@ -3052,7 +3393,7 @@
               Sound.levelUp();
               bossHud.classList.add('hidden');
               if (Study) {
-                const r = Study.awardReward({ xp: def.xp, stamps: 3, yen: def.yen, purified: 10 });
+                const r = Study.awardReward({ xp: def.xp, stamps: 3, yen: Math.round(def.yen * ((window.KotobaRpgData && window.KotobaRpgData.BALANCE && window.KotobaRpgData.BALANCE.MOB_YEN_MULT) || 0.4)), purified: 10 });
                 handleStudyReward(r, `${fl}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!`);
               }
             }
@@ -3069,11 +3410,12 @@
           target.enemy.hitFlash = 0.2;
           spawnFloatingText(new THREE.Vector3(target.enemy.x, 2.2, target.enemy.z), `🐾 ${dmg}`, 'crit');
           if (target.enemy.hp <= 0) {
-            worldGroup.remove(target.enemy.model.group);
+            if (target.enemy.model.group.parent) target.enemy.model.group.parent.remove(target.enemy.model.group);
             state.enemies = state.enemies.filter((x) => x !== target.enemy);
+            if (target.enemy.onboarding) { advanceOnboarding('kill'); updateHudBars(); return; }
             if (Study) {
-              const r = Study.awardReward({ xp: 25, stamps: 1, yen: 600, purified: 4 });
-              handleStudyReward(r, `파트너가 ${target.enemy.name} 정화! (+¥600)`);
+              const r = Study.awardReward({ xp: 25, stamps: 1, yen: 240, purified: 4 });
+              handleStudyReward(r, `파트너가 ${target.enemy.name} 정화! (+¥240)`);
             }
           }
         }
@@ -3124,10 +3466,10 @@
     window.ShibuyaPet.feedPet({
       onFeed: (line) => {
         Sound.reward();
-        healPlayer(20, 30);
+        // Cycle 12: pet feeding keeps the ATK buff but no longer heals.
         spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xffd53d, 3.2);
         spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), 'ATK +30% · ♥', 'break');
-        showToast(`간식 급여 완료! 90초간 펫 공격력 +30% · HP/SP 회복${line ? ` (${line.ko})` : ''}`);
+        showToast(`간식 급여 완료! 90초간 펫 공격력 +30%${line ? ` (${line.ko})` : ''}`);
       }
     });
     updateHudBars();
@@ -3254,6 +3596,7 @@
     btnGpsClear.addEventListener('click', (e) => {
       e.stopPropagation();
       questWpSuppressedKey = questWpKey;
+      onboarding.gpsMuted = true;
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.setWaypoint(null);
       if (gpsBanner) gpsBanner.classList.add('hidden');
       Sound.ui();
@@ -3309,6 +3652,7 @@
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 
     updateHitParticles(rawDt);
+    if (onboarding.labelEl && state.mode !== 'world') onboarding.labelEl.style.display = 'none';
     if (state.hitstop > 0) { state.hitstop -= rawDt; renderer.render(scene, camera); return; }
 
     // 100ms input buffer consumption + combo-string window.
@@ -3365,7 +3709,7 @@
       if (window.ShibuyaProps) window.ShibuyaProps.update(dt, state.time, { x: 0, z: 5 });
     } else if (state.mode === 'world' || state.mode === 'boss') {
       updatePlayerMovement(dt);
-      if (state.mode === 'world') updateWorldMode(dt);
+      if (state.mode === 'world') { updateWorldMode(dt); updateOnboarding(dt); }
       else updateBossMode(dt, rawDt);
       updateThirdPersonCamera(rawDt);
       drawMinimap();
@@ -3526,7 +3870,7 @@
         }
         camera.position.lerp(new THREE.Vector3(camX, 2.05, camZ), 0.18);
         camera.lookAt(it.x, 1.55, it.z);
-      } else if (it && it.kind === 'npc') {
+      } else if (it && it.kind === 'npc' && !it.onboardingNpc) {
         // True Cinematic Close-up OTS Framing on Ramen Taisho & Counter Bowls
         camera.position.lerp(new THREE.Vector3(-13.0, 2.15, 14.0), 0.2);
         camera.lookAt(-15.5, 1.95, 16.5);

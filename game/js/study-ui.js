@@ -410,7 +410,7 @@
         btn.addEventListener('click', () => {
           const i = Number(btn.dataset.idx);
           const item = seqItems[i];
-          if (item) Sound.playVoice(item.audio, item.text);
+          if (item) Sound.playVoice(item.audio, item.text, null, 0);
         });
       });
 
@@ -449,7 +449,7 @@
               }));
               Study.markCompleted('keigo', lesson.id);
               if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
-              const r = Study.awardReward({ xp: 20, stamps: 2, yen: 2500, purified: 6, questType: 'LESSON' });
+              const r = Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' });
               if (resEl) {
                 resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)</div>`;
               }
@@ -469,7 +469,7 @@
     if (!encounterDialog.open) encounterDialog.showModal();
     // Play first line automatically with real Fish Audio MP3
     if (lesson.dialogue && lesson.dialogue[0]) {
-      Sound.playVoice(lesson.audioFiles ? lesson.audioFiles[0] : null, lesson.dialogue[0].text);
+      Sound.playVoice(lesson.audioFiles ? lesson.audioFiles[0] : null, lesson.dialogue[0].text, null, 0);
     }
   }
 
@@ -527,7 +527,7 @@
     `;
 
     encounterBody.querySelector('#btn-anime-voice').addEventListener('click', () => {
-      Sound.playVoice(quote.audio, quote.quoteJa);
+      Sound.playVoice(quote.audio, quote.quoteJa, null, 0);
     });
 
     encounterBody.querySelector('#btn-anime-bm').addEventListener('click', (e) => {
@@ -555,7 +555,7 @@
           }));
           Study.markCompleted('quotes', quote.id);
           if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
-          const r = Study.awardReward({ xp: 18, stamps: 1, yen: 2000, purified: 5, questType: 'LESSON' });
+          const r = Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' });
           resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${Study.escapeHtml(quote.quiz.explanation)} (+18 XP, 스탬프 +1)</div>`;
           applyRewardFeedback(r, `${quote.animeTitleKo} 명대사 정복! (+18 XP)`);
           encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => { b.disabled = true; });
@@ -568,7 +568,7 @@
     });
 
     if (!encounterDialog.open) encounterDialog.showModal();
-    Sound.playVoice(quote.audio, quote.quoteJa);
+    Sound.playVoice(quote.audio, quote.quoteJa, null, 0);
   }
 
   // =========================================================================
@@ -652,7 +652,7 @@
               }));
               Study.markCompleted('diaries', diary.id);
               if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
-              const r = Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 1500, purified: 4, questType: 'LESSON' });
+              const r = Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 600, purified: 4, questType: 'LESSON' });
               applyRewardFeedback(r, `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`);
             }
           }
@@ -969,7 +969,7 @@
     `;
 
     phoneBody.querySelector('#btn-fsrs-audio').addEventListener('click', () => {
-      Sound.playVoice(card.audio || null, card.exampleJa || card.reading || card.word);
+      Sound.playVoice(card.audio || null, card.exampleJa || card.reading || card.word, null, 0);
     });
 
     if (!reviewFlipped) {
@@ -1231,7 +1231,7 @@
     }
 
     phoneBody.querySelectorAll('.btn-say').forEach((btn) => {
-      btn.addEventListener('click', () => Sound.playVoice(btn.dataset.audio || null, btn.dataset.text));
+      btn.addEventListener('click', () => Sound.playVoice(btn.dataset.audio || null, btn.dataset.text, null, 0));
     });
 
     phoneBody.querySelectorAll('.btn-srs-quick').forEach((btn) => {
@@ -1612,7 +1612,7 @@
               <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(it.reading || it.nameJa)}">${ico('volume')} 발음</button>
               <div>
                 ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}">사용하기</button>` : ''}
-                ${it.category === 'material' ? `<button type="button" class="mini-pill-btn btn-item-sell" data-iid="${it.id}">1개 판매 (+¥${it.price})</button>` : ''}
+                ${it.category === 'material' ? `<button type="button" class="mini-pill-btn btn-item-sell" data-iid="${it.id}">1개 판매 (+¥${Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : it.price})</button>` : ''}
               </div>
             </div>
           </div>
@@ -1642,9 +1642,9 @@
               </div>
               <div class="card-ex">${Study.escapeHtml(w.descKo)}</div>
               <div class="rpg-btn-row">
-                <span class="card-ex">${owned ? '보유 중' : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
+                <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
                 <button type="button" class="${eq ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${eq ? 'disabled' : ''}>
-                  ${eq ? '장착 중' : owned ? '장착하기' : '제련 & 장착'}
+                  ${eq ? '장착 중' : owned ? '장착하기' : w.grantOnly ? '격파 보상' : '제련 & 장착'}
                 </button>
               </div>
             </div>
