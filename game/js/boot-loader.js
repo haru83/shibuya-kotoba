@@ -4,7 +4,7 @@
 // during idle time after the title is up.
 (function () {
   'use strict';
-  var VERSION = 'c10';
+  var VERSION = 'c11';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -122,9 +122,13 @@
   // HTML is network-first and every asset URL carries ?v=VERSION, so a new
   // deploy can never strand players on a stale mix. Update is announced,
   // never forced mid-play.
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  if (/[?&]nosw=1/.test(location.search) && 'serviceWorker' in navigator) {
+    // Kill switch: ?nosw=1 unregisters SW and clears caches (escape hatch).
+    navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+    if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
+  } else if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').then(function (reg) {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
         reg.addEventListener('updatefound', function () {
           var worker = reg.installing;
           if (!worker) return;

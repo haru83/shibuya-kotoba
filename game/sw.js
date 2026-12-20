@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c10';
+var VERSION = 'c11';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 var RUNTIME_CACHE = 'kotoba-runtime-' + VERSION;
 var RUNTIME_MAX_ENTRIES = 220;
@@ -59,7 +59,7 @@ self.addEventListener('install', function (event) {
     caches.open(CORE_CACHE).then(function (cache) {
       // Individual adds: one missing file must not fail the whole install.
       return Promise.all(CORE_ASSETS.map(function (url) {
-        return cache.add(url).catch(function () { /* filled at runtime */ });
+        return cache.add(new Request(url, { cache: 'reload' })).catch(function () { /* filled at runtime */ });
       }));
     }).then(function () { return self.skipWaiting(); })
   );
@@ -91,6 +91,7 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.headers.has('range')) return; // audio/video seeking: straight to network
+  if (url.pathname.indexOf('/assets/audio/') !== -1) return; // 115MiB audio: HTTP cache + TTS fallback, never SW cache
 
   // Navigations: network-first (fresh HTML wins), cache fallback offline.
   if (req.mode === 'navigate') {
