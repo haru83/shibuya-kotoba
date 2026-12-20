@@ -299,7 +299,7 @@
               <span class="act-jp">犬</span>
               <span class="act-sub" id="pet-atk-sub">PET</span>
             </button>
-            <button id="btn-ougi" class="act-btn sm-btn ougi-btn" type="button">
+            <button id="btn-ougi" class="act-btn sm-btn ougi-btn" type="button" title="탭: 즉시 발동+영창 추가타 · 길게: 작문 오의">
               <span class="act-jp">奥義</span>
               <span class="act-sub" id="ougi-pct">--</span>
             </button>
@@ -318,6 +318,14 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- OUGI CHANT STRIP (in-game, non-modal) -->
+    <div id="chant-strip" class="chant-strip hidden">
+      <div class="chant-head"><span class="chant-eyebrow">言霊詠唱</span><span id="chant-meaning"></span><span id="chant-timer"></span></div>
+      <div id="chant-slots" class="chant-slots"></div>
+      <div id="chant-choices" class="chant-choices"></div>
+      <div class="chant-bar"><div id="chant-bar-fill"></div></div>
     </div>
 
     <!-- SENTENCE OUGI MODAL (文章奥義: 어순 조합 + 직접 작문 오의) -->
@@ -380,7 +388,7 @@
             <circle class="parry-bg" cx="32" cy="32" r="28"></circle>
             <circle id="parry-ring" class="parry-fg" cx="32" cy="32" r="28"></circle>
           </svg>
-          <span id="parry-time-num" class="parry-time-num">7.5s</span>
+          <span id="parry-time-num" class="parry-time-num">5.0s</span>
         </div>
         <div id="parry-choices" class="parry-choices"></div>
       </div>

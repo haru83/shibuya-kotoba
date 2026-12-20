@@ -3252,3 +3252,29 @@ body:not(.theme-night) .rpg-passive-banner {
 .daily-codex{margin-top:10px;font-size:13px;opacity:.92}
 .daily-codex summary{cursor:pointer}
 @media (max-width:560px){.daily-choices{grid-template-columns:1fr}}
+
+/* cycle5: in-game parry strip (no full overlay, HUD stays) */
+.parry-overlay { inset: auto 0 0 0; background: none; pointer-events: none; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 10px 118px; gap: 8px; }
+.parry-wave-box { pointer-events: none; max-width: min(560px, 94vw); text-align: center; background: rgba(11,16,36,.88); border: 2px solid #ff2a7a; border-radius: 12px; padding: 8px 14px; }
+.parry-right-stack { pointer-events: auto; width: min(640px, 96vw); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.parry-choices { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: 100%; }
+.parry-btn { flex: 1 1 180px; }
+@media (max-width: 640px) { .parry-overlay { padding-bottom: 150px; } .parry-btn { flex-basis: 100%; } }
+/* cycle5: ougi chant strip */
+.chant-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 37; width: min(640px, 96vw); background: rgba(11,16,36,.9); border: 2px solid var(--gold); border-radius: 12px; padding: 8px 12px; text-align: center; }
+.chant-strip.hidden { display: none; }
+.chant-head { display: flex; gap: 10px; justify-content: center; align-items: baseline; color: #fff; font-weight: 800; font-size: 13px; flex-wrap: wrap; }
+.chant-eyebrow { color: var(--gold); letter-spacing: .12em; font-size: 11px; }
+#chant-timer { color: var(--gold); font-variant-numeric: tabular-nums; }
+.chant-slots { display: flex; gap: 6px; justify-content: center; margin: 6px 0; flex-wrap: wrap; }
+.chant-slot { min-width: 34px; padding: 4px 8px; border: 2px dashed rgba(255,255,255,.35); border-radius: 8px; color: rgba(255,255,255,.5); font-weight: 900; }
+.chant-slot.filled { border-style: solid; border-color: var(--gold); color: #fff; background: rgba(255,213,61,.15); }
+.chant-slot.next { border-color: #fff; color: #fff; }
+.chant-choices { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.chant-chip { padding: 10px 16px; border-radius: 10px; border: 2px solid #fff; background: rgba(255,255,255,.08); color: #fff; font-weight: 900; font-size: 16px; cursor: pointer; }
+.chant-chip:disabled { opacity: .25; }
+.chant-chip.wrong { border-color: #ff2a7a; animation: chant-shake .3s; }
+@keyframes chant-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.chant-bar { height: 5px; background: rgba(255,255,255,.15); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+#chant-bar-fill { height: 100%; background: var(--gold); width: 100%; }
+@media (max-width: 640px) { .chant-strip { bottom: 150px; } }

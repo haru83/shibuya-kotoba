@@ -915,7 +915,7 @@
     let soundPlayed = false;
     return (hx, hz, dmg, kind, label) => {
       state.combo += 1; state.comboTimer = 4.0;
-      state.ougi = Math.min(100, state.ougi + (kind === 'break' ? 18 : kind === 'weak' ? 12 : 7));
+      state.ougi = Math.min(100, state.ougi + (kind === 'break' ? 10 : kind === 'weak' ? 7 : 4));
       spawnHitParticles(hx, 1.1, hz, el.color, finisher ? 16 : kind === 'break' ? 14 : 9, finisher ? 5.6 : 4.2);
       if (!soundPlayed && Sound.hitImpact) Sound.hitImpact(step, finisher || kind === 'break');
       if (kind === 'break') {
@@ -1036,7 +1036,7 @@
           e.hp -= dmg;
           state.combo += 1;
           state.comboTimer = 4.0;
-          state.ougi = Math.min(100, state.ougi + (isBreak ? 24 : 10));
+          state.ougi = Math.min(100, state.ougi + (isBreak ? 14 : 6));
 
           const ePos = new THREE.Vector3(e.x, 2.3, e.z);
           spawnHitParticles(e.x, 1.4, e.z, el.color, finisher ? 16 : 10, 4.6);
@@ -1089,7 +1089,7 @@
         state.boss.stagger = Math.min(100, state.boss.stagger + (isBreak ? 16 : 6));
         state.combo += 1;
         state.comboTimer = 4.0;
-        state.ougi = Math.min(100, state.ougi + (isBreak ? 18 : 9));
+        state.ougi = Math.min(100, state.ougi + (isBreak ? 10 : 5));
 
         const bPos = new THREE.Vector3(state.boss.x, 4.4, state.boss.z);
         spawnHitParticles(state.boss.x, 3.2, state.boss.z, el.color, finisher ? 18 : 11, 5.0);
@@ -1182,7 +1182,8 @@
   let ougiPicked = [];
   let ougiTabMode = 'chips';
 
-  function unleashOugiAttack(damageScale, bannerText, ttsStr, audioUrl) {
+  function unleashOugiAttack(damageScale, bannerText, ttsStr, audioUrl, opts) {
+    const withReward = !opts || opts.reward !== false;
     ougiModal.classList.add('hidden');
     state.ougi = 0;
     Sound.kanjiBreak();
@@ -1191,7 +1192,7 @@
     spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 14.0);
     const dmgWorld = Math.round(120 * damageScale);
     const dmgBoss = Math.round(150 * damageScale);
-    if (Study) {
+    if (Study && withReward) {
       const r = Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 1500, purified: 4, questType: 'DIARY' });
       handleStudyReward(r, bannerText);
     } else {
@@ -1228,6 +1229,77 @@
       });
     }
     updateHudBars();
+  }
+
+
+  // --- OUGI CHANT (cycle5: fire first, quiz = bonus hit, no modal) ---
+  const chantStrip = document.getElementById('chant-strip');
+  const chantMeaning = document.getElementById('chant-meaning');
+  const chantSlots = document.getElementById('chant-slots');
+  const chantChoices = document.getElementById('chant-choices');
+  const chantTimerEl = document.getElementById('chant-timer');
+  const chantBarFill = document.getElementById('chant-bar-fill');
+  const chant = { active: false, tokens: [], picked: 0, tts: '', timeLeft: 0, maxTime: 6.0, order: [] };
+  state.chantActive = false;
+
+  function endChant(completed) {
+    chant.active = false; state.chantActive = false;
+    if (chantStrip) chantStrip.classList.add('hidden');
+    if (completed) {
+      unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
+      if (Study) { const r = Study.awardReward({ xp: 10, stamps: 1, yen: 800, purified: 2, questType: 'DIARY' }); handleStudyReward(r, '영창 완성 보너스! (+10 XP)'); }
+    }
+  }
+  function renderChant() {
+    chantSlots.innerHTML = '';
+    chant.tokens.forEach((tk, i) => {
+      const sp = document.createElement('span');
+      sp.className = 'chant-slot' + (i < chant.picked ? ' filled' : i === chant.picked ? ' next' : '');
+      sp.textContent = i < chant.picked ? tk : '?';
+      chantSlots.appendChild(sp);
+    });
+    chantChoices.innerHTML = '';
+    chant.order.forEach((tk, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'chant-chip'; btn.textContent = tk;
+      btn.disabled = chant.tokens.slice(0, chant.picked).includes(tk) && tk !== chant.tokens[chant.picked];
+      btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); pickChantChip(tk, btn); });
+      chantChoices.appendChild(btn);
+    });
+  }
+  function pickChantChip(tk, btn) {
+    if (!chant.active) return;
+    if (tk === chant.tokens[chant.picked]) {
+      chant.picked++;
+      Sound.ui(); haptic(8);
+      spawnShockRing(new THREE.Vector3(state.player.x, 0.6, state.player.z), 0xffd53d, 3.5 + chant.picked);
+      spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z), tk, 'break');
+      if (chant.picked >= chant.tokens.length) { endChant(true); return; }
+      renderChant();
+    } else {
+      Sound.hit(); chant.timeLeft = Math.max(0.1, chant.timeLeft - 1.0);
+      if (btn) { btn.classList.add('wrong'); setTimeout(() => btn.classList.remove('wrong'), 300); }
+    }
+  }
+  function startOugiChant() {
+    if (chant.active) return;
+    if (state.ougi < 100) { showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다! (길게 누르면 작문 오의)'); return; }
+    const s = Data.ougiSentences[Math.floor(Math.random() * Data.ougiSentences.length)];
+    // Fire first (0.65x): the quiz is a bonus, never a gate on the action.
+    unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null);
+    chant.tokens = s.tokens.slice(); chant.picked = 0; chant.tts = s.tts;
+    chant.order = s.tokens.slice().sort(() => Math.random() - 0.5);
+    chant.timeLeft = chant.maxTime; chant.active = true; state.chantActive = true;
+    chantMeaning.textContent = '뜻: ' + s.meaning + ' — 어순대로 탭!';
+    chantStrip.classList.remove('hidden');
+    renderChant();
+  }
+  function updateChant(rawDt) {
+    if (!chant.active) return;
+    chant.timeLeft -= rawDt;
+    chantTimerEl.textContent = Math.max(0, chant.timeLeft).toFixed(1) + 's';
+    chantBarFill.style.width = Math.max(0, (chant.timeLeft / chant.maxTime) * 100) + '%';
+    if (chant.timeLeft <= 0) { showToast('영창 시간 초과 — 추가타는 다음 기회에'); endChant(false); }
   }
 
   function openOugiModal() {
@@ -1655,6 +1727,7 @@
     state.boss.attackTimer = 1.6;
     state.boss.parryTimer = 6.5;
     state.boss.parryActive = false;
+    state.boss.phase = 1;
 
     hudLayer.classList.remove('hidden');
     minimapWrap.classList.add('hidden');
@@ -1678,11 +1751,11 @@
     if (!pData) pData = Data.bossParries[state.boss.parryIdx % Data.bossParries.length];
     state.boss.parryIdx++;
     state.boss.parryActive = true;
-    state.boss.parryCountdown = 7.5;
-    state.boss.parryMaxCountdown = 7.5;
+    state.boss.parryCountdown = 5.0;
+    state.boss.parryMaxCountdown = 5.0;
+    state.boss.parryElapsed = 0;
     state.boss.parryData = pData;
 
-    hudLayer.classList.add('hidden');
     parryBossLine.innerHTML = pData.bossHtml;
     parryBossKr.textContent = pData.kr;
     parryChoices.innerHTML = '';
@@ -1700,18 +1773,18 @@
 
   function resolveParry(success) {
     const pData = state.boss.parryData;
+    const perfect = success && (state.boss.parryElapsed || 0) <= 2.0;
     state.boss.parryActive = false;
     parryModal.classList.add('hidden');
-    hudLayer.classList.remove('hidden');
     if (success) {
       Sound.parryOk();
-      state.shake = 0.42;
+      state.shake = perfect ? 0.42 : 0.3;
       state.boss.stagger = 100;
-      state.boss.staggeredTimer = 6.0;
-      state.boss.hp = Math.max(0, state.boss.hp - 95);
-      state.ougi = Math.min(100, state.ougi + 35);
+      state.boss.staggeredTimer = perfect ? 6.0 : 3.5;
+      state.boss.hp = Math.max(0, state.boss.hp - (perfect ? 95 : 55));
+      state.ougi = Math.min(100, state.ougi + (perfect ? 35 : 20));
       spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
-      spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), 'PERFECT PARRY! STAGGER!', 'break');
+      spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), perfect ? 'PERFECT PARRY! STAGGER!' : 'GOOD PARRY!', 'break');
       if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         window.ShibuyaDungeon.applyBossParryResult(true, {
           onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
@@ -1723,9 +1796,9 @@
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
         const r = Study.awardReward({ xp: 20, stamps: 1, yen: 2000, purified: 5, questType: 'QUIZ' });
-        handleStudyReward(r, `PERFECT PARRY! (+20 XP, 스탬프 +1)${pData && pData.explanation ? ' — ' + pData.explanation : ''}`);
+        handleStudyReward(r, `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (+20 XP, 스탬프 +1)${pData && pData.explanation ? ' — ' + pData.explanation : ''}`);
       } else {
-        showToast('PERFECT PARRY! 보스가 그로기 상태에 빠졌습니다!');
+        showToast((perfect ? 'PERFECT' : 'GOOD') + ' PARRY! 보스가 그로기 상태에 빠졌습니다!');
       }
     } else {
       Sound.hit();
@@ -2261,7 +2334,7 @@
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     if (document.querySelector('dialog[open]')) return;
-    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || !parryModal.classList.contains('hidden');
+    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden');
     if (e.code === 'Escape' && modalOpen) {
       if (!phoneModal.classList.contains('hidden')) { phoneModal.classList.add('hidden'); Sound.ui(); }
       if (!ougiModal.classList.contains('hidden')) { ougiModal.classList.add('hidden'); Sound.ui(); }
@@ -2286,7 +2359,12 @@
     if (e.code === 'KeyJ') performSlash();
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') && !e.repeat) performDash();
     if (e.code === 'KeyR' && !e.repeat) triggerPetCommandAttack();
-    if (e.code === 'KeyQ') openOugiModal();
+    if (e.code === 'KeyQ' && !e.repeat) { if (e.shiftKey) openOugiModal(); else startOugiChant(); }
+    if (/^Digit[1-9]$/.test(e.code) && !e.repeat) {
+      const n = Number(e.code.slice(5)) - 1;
+      if (state.boss.parryActive) { const btns = parryChoices.querySelectorAll('button'); if (btns[n]) btns[n].click(); }
+      else if (chant.active) { const btns = chantChoices.querySelectorAll('button'); if (btns[n] && !btns[n].disabled) btns[n].dispatchEvent(new PointerEvent('pointerdown')); }
+    }
     if (e.code === 'KeyP') openPhone('home');
   });
   window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
@@ -2501,7 +2579,16 @@
   if (btnJump) btnJump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performJump(); });
   if (btnDash) btnDash.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performDash(); });
   if (btnPetAtk) btnPetAtk.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); triggerPetCommandAttack(); });
-  btnOugi.addEventListener('pointerdown', (e) => { e.stopPropagation(); openOugiModal(); });
+  let ougiPressTimer = null, ougiLongPressed = false;
+  btnOugi.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); ougiLongPressed = false;
+    ougiPressTimer = setTimeout(() => { ougiLongPressed = true; openOugiModal(); }, 550);
+  });
+  btnOugi.addEventListener('pointerup', (e) => {
+    e.stopPropagation(); clearTimeout(ougiPressTimer);
+    if (!ougiLongPressed) startOugiChant();
+  });
+  btnOugi.addEventListener('pointercancel', () => clearTimeout(ougiPressTimer));
   btnContext.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     e.preventDefault();
@@ -2905,7 +2992,8 @@
     }
     if (btnDash) btnDash.classList.toggle('cooling', state.player.dashCd > 0 || state.sp < DASH_SP_COST);
 
-    const timeScale = state.boss.parryActive ? 0.14 : (state.focusActive ? 0.35 : 1.0);
+    const timeScale = state.boss.parryActive ? 0.30 : (state.chantActive ? 0.35 : (state.focusActive ? 0.35 : 1.0));
+    updateChant(rawDt);
     const dt = rawDt * timeScale;
     state.time += dt;
     if (window.ShibuyaAssets && window.ShibuyaAssets.update) {
@@ -2990,8 +3078,8 @@
     } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
       updatePlayerMovement(dt);
       if (state.boss.parryActive) {
-        const maxT = state.boss.parryMaxCountdown || 7.5;
-        state.boss.parryCountdown -= rawDt;
+        const maxT = state.boss.parryMaxCountdown || 5.0;
+        state.boss.parryCountdown -= rawDt; state.boss.parryElapsed = (state.boss.parryElapsed || 0) + rawDt;
         parryTimeNum.textContent = Math.max(0, state.boss.parryCountdown).toFixed(1) + 's';
         parryRing.style.strokeDashoffset = String(176 * (1 - Math.max(0, state.boss.parryCountdown) / maxT));
         if (state.boss.parryCountdown <= 0) resolveParry(false);
@@ -3517,27 +3605,35 @@
       }
     }
 
+    if (b.phase === 1 && b.hp > 0 && b.hp <= b.maxHp * 0.5) {
+      b.phase = 2;
+      state.shake = 0.5;
+      spawnShockRing(new THREE.Vector3(b.x, 2.0, b.z), 0xff2a7a, 14.0);
+      spawnFloatingText(new THREE.Vector3(b.x, 5.6, b.z), 'PHASE 2 — 言霊暴走!', 'break');
+      showToast('보스 페이즈 2! 탄막이 거세지고 패링 주기가 짧아진다!');
+      Sound.kanjiBreak();
+    }
     if (b.parryActive) {
       const maxT = b.parryMaxCountdown || 5.0;
-      b.parryCountdown -= rawDt;
+      b.parryCountdown -= rawDt; b.parryElapsed = (b.parryElapsed || 0) + rawDt;
       parryTimeNum.textContent = Math.max(0, b.parryCountdown).toFixed(1) + 's';
       parryRing.style.strokeDashoffset = String(176 * (1 - Math.max(0, b.parryCountdown) / maxT));
       if (b.parryCountdown <= 0) resolveParry(false);
     } else if (b.hp > 0 && b.staggeredTimer <= 0) {
       b.parryTimer -= rawDt;
-      if (b.parryTimer <= 0) { b.parryTimer = 11.0; triggerBossParry(); }
+      if (b.parryTimer <= 0) { b.parryTimer = b.phase === 2 ? 8.5 : 11.0; triggerBossParry(); }
 
       b.attackTimer -= dt;
       if (b.attackTimer <= 0) {
-        b.attackTimer = 2.4;
-        const count = 8;
+        b.attackTimer = b.phase === 2 ? 1.7 : 2.4;
+        const count = b.phase === 2 ? 12 : 8;
         for (let i = 0; i < count; i++) {
           const ang = (i / count) * Math.PI * 2 + state.time;
           const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a7a }));
           Toon.addOutline(orb, 1.16, 0x070a14);
           orb.position.set(b.x, 1.5, b.z);
           bossGroup.add(orb);
-          b.orbs.push({ mesh: orb, vx: Math.cos(ang) * 9.0, vz: Math.sin(ang) * 9.0, life: 3.4 });
+          b.orbs.push({ mesh: orb, vx: Math.cos(ang) * (b.phase === 2 ? 10.5 : 9.0), vz: Math.sin(ang) * (b.phase === 2 ? 10.5 : 9.0), life: 3.4 });
         }
       }
     }
@@ -3760,7 +3856,7 @@
       const shop = (Study && Study.db && Study.db.shops || []).find((s) => s.id === shopId);
       if (shop) enterShop(shop);
     },
-    triggerBossParry, resolveParry,
+    triggerBossParry, resolveParry, startOugiChant,
     openDialogue: (idx) => openDialogue(Data.interactables[idx || 1]),
     openPhone, returnToWorld, performSlash, performJump, performDash,
     triggerPetCommandAttack, triggerPetFeed, triggerPetStudyTalk, togglePetQuickMenu,
