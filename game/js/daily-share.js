@@ -1,0 +1,225 @@
+/* KOTOBA:SHIBUYA — P0 바이럴 루프: 오늘의 단어 5개(날짜 시드) + 공유 카드 + 도감 분모
+   기존 게임플레이를 건드리지 않는 독립 모듈. 타이틀 화면에 패널을 주입한다. */
+(function () {
+  'use strict';
+  var GAME_URL = 'https://haru83.github.io/shibuya-kotoba/';
+  var DAILY_KEY = 'kotoba_daily_words_v1';
+  var WORD_COUNT = 5;
+
+  function todayStr(d) {
+    try { return (d || new Date()).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }); }
+    catch (e) { return (d || new Date()).toISOString().slice(0, 10); }
+  }
+  function seedFromDate(dateStr) {
+    // FNV-1a 해시 → 결정적 시드 (전원 동일)
+    var h = 2166136261;
+    var s = 'kotoba-daily-' + dateStr;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function rng(seed) {
+    var s = seed >>> 0;
+    return function () { s = (1664525 * s + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  // 날짜 시드로 단어 풀에서 중복 없이 5개 선택 (순수 함수 — 테스트 가능)
+  function pickDailyWords(vocab, dateStr, count) {
+    var rand = rng(seedFromDate(dateStr));
+    var idx = vocab.map(function (_, i) { return i; });
+    for (var i = idx.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+    }
+    return idx.slice(0, count || WORD_COUNT).map(function (i) { return vocab[i]; });
+  }
+  // 오답 보기 3개도 같은 시드로 결정 (전원 동일 화면)
+  function pickChoices(vocab, word, dateStr, pos) {
+    var rand = rng(seedFromDate(dateStr + '-' + pos));
+    var pool = vocab.filter(function (w) { return w.id !== word.id && w.meaning !== word.meaning; });
+    var picks = [];
+    while (picks.length < 3 && pool.length) {
+      var k = Math.floor(rand() * pool.length);
+      picks.push(pool.splice(k, 1)[0]);
+    }
+    var choices = picks.concat([word]);
+    for (var i = choices.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = choices[i]; choices[i] = choices[j]; choices[j] = t;
+    }
+    return choices;
+  }
+  function loadDaily() {
+    try {
+      var raw = localStorage.getItem(DAILY_KEY);
+      if (raw) { var p = JSON.parse(raw); if (p && p.date === todayStr()) return p; }
+    } catch (e) {}
+    return { date: todayStr(), results: [], startedAt: null, finishedSec: null };
+  }
+  function saveDaily(state) {
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function codexStats(vocab) {
+    var deck = {};
+    try { deck = (window.KotobaStudy && window.KotobaStudy.profile.fsrsDeck) || {}; } catch (e) {}
+    var total = vocab.length, owned = 0, byCat = {};
+    vocab.forEach(function (w) {
+      var c = w.categoryLabel || w.category || '기타';
+      if (!byCat[c]) byCat[c] = { owned: 0, total: 0 };
+      byCat[c].total++;
+      if (deck[w.word]) { owned++; byCat[c].owned++; }
+    });
+    return { owned: owned, total: total, byCat: byCat };
+  }
+  function fmtTime(sec) {
+    if (sec == null) return '';
+    return Math.floor(sec / 60) + '분 ' + String(sec % 60).padStart(2, '0') + '초';
+  }
+  // 공유 카드 텍스트 (정답 비노출: 그리드만)
+  function buildShareText(state, vocab) {
+    var d = state.date.split('-');
+    var grid = state.results.map(function (r) { return r === 2 ? '🟩' : r === 1 ? '🟨' : '⬜'; }).join('');
+    while (grid.length < WORD_COUNT * 2) grid += '⬜'; // 이모지 surrogate pair 보정
+    var score = state.results.filter(function (r) { return r > 0; }).length;
+    var streak = 1;
+    try { streak = window.KotobaStudy.profile.streakDays || 1; } catch (e) {}
+    var codex = codexStats(vocab || []);
+    var lines = [
+      '시부야 코토바 ' + Number(d[1]) + '/' + Number(d[2]) + ' 오늘의 단어',
+      grid + ' ' + score + '/' + WORD_COUNT + (state.finishedSec != null ? ' · ' + fmtTime(state.finishedSec) : ''),
+      '🔥 연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total,
+      GAME_URL
+    ];
+    return lines.join('\n');
+  }
+  function shareText(text, btn) {
+    function toast(msg) {
+      if (!btn) return;
+      var old = btn.textContent;
+      btn.textContent = msg;
+      setTimeout(function () { btn.textContent = old; }, 1800);
+    }
+    if (navigator.share) {
+      return navigator.share({ title: '시부야 코토바', text: text }).then(function () { toast('공유 완료!'); })
+        .catch(function () { /* 사용자가 취소 */ });
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { toast('복사됐어요! 붙여넣어 공유하세요'); });
+    }
+    toast('공유를 지원하지 않는 브라우저예요');
+    return Promise.resolve();
+  }
+
+  // ---------- UI ----------
+  var vocabCache = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function renderPanel() {
+    var host = document.getElementById('daily-panel');
+    if (!host || !vocabCache || !vocabCache.length) return;
+    var state = loadDaily();
+    var words = pickDailyWords(vocabCache, state.date);
+    var codex = codexStats(vocabCache);
+    var streak = 1;
+    try { streak = window.KotobaStudy.profile.streakDays || 1; } catch (e) {}
+    var pos = state.results.length;
+    var done = pos >= WORD_COUNT;
+    var catLine = Object.keys(codex.byCat).map(function (c) {
+      var v = codex.byCat[c];
+      return esc(c) + ' ' + v.owned + '/' + v.total;
+    }).join(' · ');
+
+    var html = '<div class="daily-head"><span>📅 오늘의 단어 5개</span>' +
+      '<span class="daily-meta">🔥 연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total + '</span></div>';
+    html += '<div class="daily-grid">' + words.map(function (_, i) {
+      var r = state.results[i];
+      return '<span class="daily-cell">' + (r === 2 ? '🟩' : r === 1 ? '🟨' : i === pos && !done ? '🟦' : '⬜') + '</span>';
+    }).join('') + '</div>';
+
+    if (done) {
+      html += '<p class="daily-done">오늘의 단어 완성! ' + fmtTime(state.finishedSec) +
+        ' · 내일 자정(KST)에 새 단어가 와요.</p>' +
+        '<button type="button" class="daily-share-btn" id="daily-share">결과 공유하기</button>';
+    } else {
+      var w = words[pos];
+      var choices = pickChoices(vocabCache, w, state.date, pos);
+      html += '<p class="daily-q"><b>' + esc(w.word) + '</b> <span class="daily-reading">' + esc(w.reading) +
+        '</span> — 뜻은?</p><div class="daily-choices">' +
+        choices.map(function (c) {
+          return '<button type="button" class="daily-choice" data-id="' + esc(c.id) + '">' + esc(c.meaning) + '</button>';
+        }).join('') + '</div><p class="daily-feedback" id="daily-feedback"></p>';
+    }
+    html += '<details class="daily-codex"><summary>단어 도감 ' + codex.owned + '/' + codex.total +
+      ' (카테고리별)</summary><p>' + catLine + '</p></details>';
+    host.innerHTML = html;
+
+    var shareBtn = document.getElementById('daily-share');
+    if (shareBtn) shareBtn.addEventListener('click', function () {
+      shareText(buildShareText(loadDaily(), vocabCache), shareBtn);
+    });
+    var attempted = false;
+    host.querySelectorAll('.daily-choice').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var st = loadDaily();
+        if (!st.startedAt) { st.startedAt = Date.now(); saveDaily(st); }
+        var cur = pickDailyWords(vocabCache, st.date)[st.results.length];
+        if (!cur) return;
+        var fb = document.getElementById('daily-feedback');
+        if (btn.getAttribute('data-id') === cur.id) {
+          st.results.push(attempted ? 1 : 2);
+          if (st.results.length >= WORD_COUNT && st.startedAt) {
+            st.finishedSec = Math.max(1, Math.round((Date.now() - st.startedAt) / 1000));
+          }
+          saveDaily(st);
+          // FSRS 복습 큐 등록 + 스트릭/보상 연결 (기존 엔진 재사용)
+          try {
+            window.KotobaStudy.registerWord({ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+              exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' });
+            if (st.results.length >= WORD_COUNT) {
+              window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });
+            }
+          } catch (e) {}
+          renderPanel();
+        } else {
+          attempted = true;
+          btn.disabled = true;
+          btn.classList.add('wrong');
+          if (fb) fb.textContent = '아쉬워요. 한 번 더 골라보세요.';
+        }
+      });
+    });
+  }
+
+  function mount() {
+    var card = document.querySelector('.title-card');
+    if (!card || document.getElementById('daily-panel')) return;
+    var panel = document.createElement('section');
+    panel.id = 'daily-panel';
+    panel.className = 'daily-panel';
+    panel.setAttribute('aria-label', '오늘의 단어와 도감');
+    var hint = card.querySelector('.title-hint');
+    if (hint) card.insertBefore(panel, hint); else card.appendChild(panel);
+    renderPanel();
+  }
+  function tryVocab() {
+    try {
+      var v = window.KotobaStudy && window.KotobaStudy.db && window.KotobaStudy.db.vocab;
+      if (v && v.length) { vocabCache = v; mount(); renderPanel(); return true; }
+    } catch (e) {}
+    return false;
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!tryVocab()) {
+      var n = 0;
+      var timer = setInterval(function () { if (tryVocab() || ++n > 40) clearInterval(timer); }, 500);
+      window.addEventListener('kotoba:study-ready', tryVocab);
+    }
+    window.addEventListener('kotoba:profile-updated', function () { renderPanel(); });
+  });
+
+  // 테스트/검증용 공개 API
+  window.KotobaDaily = {
+    pickDailyWords: pickDailyWords, pickChoices: pickChoices,
+    buildShareText: buildShareText, codexStats: codexStats,
+    todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL
+  };
+})();

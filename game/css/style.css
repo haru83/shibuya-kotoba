@@ -3185,3 +3185,21 @@ body:not(.theme-night) .rpg-passive-banner {
   border-color: #e09f3e;
   color: #4a3b32;
 }
+
+/* P0 바이럴 루프: 오늘의 단어 패널 */
+.daily-panel{margin:14px auto 4px;max-width:520px;background:rgba(10,14,34,.72);border:1px solid rgba(0,240,255,.35);border-radius:16px;padding:14px 16px;color:#eef2ff;text-align:left}
+.daily-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700}
+.daily-meta{font-weight:500;opacity:.9}
+.daily-grid{display:flex;gap:6px;margin:10px 0;font-size:22px}
+.daily-q{margin:6px 0 10px;font-size:20px}
+.daily-reading{opacity:.75;font-size:15px}
+.daily-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.daily-choice{padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer;font-size:14px}
+.daily-choice:hover:not(:disabled){background:rgba(0,240,255,.18)}
+.daily-choice.wrong{opacity:.4;text-decoration:line-through}
+.daily-feedback{min-height:20px;margin:8px 0 0;color:#ffd166}
+.daily-done{margin:6px 0 10px}
+.daily-share-btn{width:100%;padding:12px;border:0;border-radius:12px;background:#ff2a7a;color:#fff;font-weight:800;font-size:16px;cursor:pointer}
+.daily-codex{margin-top:10px;font-size:13px;opacity:.92}
+.daily-codex summary{cursor:pointer}
+@media (max-width:560px){.daily-choices{grid-template-columns:1fr}}
