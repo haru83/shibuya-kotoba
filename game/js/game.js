@@ -577,7 +577,7 @@
   let questPillAt = 0;
   function updateQuestPill(tracked) {
     if (!hudQuestSub) return;
-    if (state.mode !== 'world' || !tracked) {
+    if ((state.mode !== 'world' && state.mode !== 'outskirts') || !tracked) {
       hudQuestSub.classList.add('hidden');
       return;
     }
@@ -589,7 +589,7 @@
     } else if (Array.isArray(tracked.progress) && tracked.progress.length) {
       parts.push(tracked.progress.map((p) => `${p.cur}/${p.req}`).join(' · '));
     }
-    const dest = resolveQuestWaypoint(tracked);
+    const dest = state.mode === 'world' ? resolveQuestWaypoint(tracked) : null;
     if (dest) {
       const dist = Math.round(Math.hypot(dest.x - state.player.x, dest.z - state.player.z));
       parts.push(`${dest.name} ${dist}m`);
@@ -600,6 +600,17 @@
     } else {
       hudQuestSub.classList.add('hidden');
     }
+  }
+
+  // Cycle 8: tracked-quest gather items glow in the outskirts.
+  let questHlAt = 0;
+  function syncOutskirtsQuestHighlight() {
+    if (!window.ShibuyaOutskirts || !window.ShibuyaOutskirts.setQuestHighlight) return;
+    const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
+    const ids = tracked && !tracked.ready && Array.isArray(tracked.objectives)
+      ? tracked.objectives.filter((o) => o.kind === 'item').map((o) => o.itemId)
+      : [];
+    window.ShibuyaOutskirts.setQuestHighlight(ids);
   }
 
   function updateNpcProgressHud() {
@@ -1077,7 +1088,7 @@
             if (Study) {
               const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
               handleStudyReward(r, def.isGolden
-                ? `★ 황금 슬라임 격파! (+${def.xp} XP, ¥${yenDrop} 대량 드롭!)`
+                ? `★ ${def.nameKo} 격파! (+${def.xp} XP, ¥${yenDrop} 대량 드롭!)`
                 : `${def.nameJa}(${def.nameKo}) 격파! (+${def.xp} XP)`);
             }
           },
@@ -2250,7 +2261,7 @@
       dungeonObjectiveShown = hudQuestText.textContent;
       renderKotobaDock();
       updateHudBars();
-      showToast(`지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`, 3200);
+      showToast(info.floorEvent === 'storm' ? `⚡ 언령 폭풍! 이 층은 ¥ 드롭 2배 — ${info.objective || ''}` : `지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`, 3600);
     });
   }
 
@@ -2626,9 +2637,9 @@
     }
     if (it.kind === 'gather_node' && it.node && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.gatherNode(it.node, {
-        onGather: (item, nx, nz) => {
-          spawnFloatingText(new THREE.Vector3(nx, 1.5, nz), `+1 ${item.nameJa}`, 'break');
-          showToast(`채집 완료! ${item.nameJa}(${item.reading}) = ${item.nameKo} (복습 덱 자동 등록)`);
+        onGather: (item, nx, nz, qty) => {
+          spawnFloatingText(new THREE.Vector3(nx, 1.5, nz), `+${qty || 1} ${item.nameJa}`, 'break');
+          showToast(`${qty > 1 ? '★ 황금 채집! ' : '채집 완료! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1} (복습 덱 자동 등록)`);
           updateHudBars();
         }
       });
@@ -3197,12 +3208,18 @@
         if (tracked) updateQuestPill(tracked);
       }
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
+      if (state.time - questHlAt > 1.0) {
+        questHlAt = state.time;
+        syncOutskirtsQuestHighlight();
+        const trackedQ = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
+        if (trackedQ) updateQuestPill(trackedQ);
+      }
       updatePlayerMovement(dt);
       const outRes = window.ShibuyaOutskirts.update(dt, state.time, state.player, petPos, projectToScreen, {
         onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
-        onGather: (item, nx, nz) => {
-          spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `+1 ${item.nameJa}`, 'break');
-          showToast(`자동 채집! ${item.nameJa}(${item.reading}) = ${item.nameKo}`);
+        onGather: (item, nx, nz, qty) => {
+          spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `+${qty || 1} ${item.nameJa}`, 'break');
+          showToast(`${qty > 1 ? '★ 황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1}`);
           updateHudBars();
         },
         onPickup: (yen, itemId) => {
@@ -4026,6 +4043,17 @@
         name: `${shop.nameKo} 입구`, zone: shop.zone, icon: shop.icon
       });
       showToast(`GPS 설정: ${shop.nameKo} 입구`);
+    },
+    setGpsGate: (zone) => {
+      if (!window.ShibuyaNpcs) return;
+      if (state.mode !== 'world') returnToWorld();
+      const g = specialWorldSpots.find((sp) => sp.id === 'gate_outskirts');
+      if (!g) return;
+      window.ShibuyaNpcs.setWaypoint({
+        id: 'gate_outskirts', x: g.x, z: g.z,
+        name: zone === 'dungeon' ? '요요기 숲길 → 지하 미궁' : '요요기 숲길 출구', zone: '퀘스트'
+      });
+      showToast('GPS 설정: 북쪽 출구(原宿・代々木公園)를 따라가세요. 숲에 들어가면 목표 채집 포인트가 빛납니다!');
     },
     startCombatArena: () => {
       if (state.mode !== 'world') returnToWorld();

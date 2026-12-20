@@ -1352,6 +1352,13 @@ body:not(.theme-night) .util-btn.exit-btn {
 .card-jp { font-size: 15px; font-weight: 900; }
 .card-kr { font-size: 11px; color: var(--cyan); margin-top: 3px; }
 .card-ex { font-size: 11px; color: var(--muted); margin-top: 4px; }
+/* Cycle 8 silhouette codex */
+.codex-head { border-color: rgba(255, 213, 61, 0.55); }
+.codex-bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 6px 0 4px; }
+.codex-bar span { display: block; height: 100%; background: linear-gradient(90deg, #ffd53d, #ff8fab); border-radius: 99px; }
+.codex-silhouette { opacity: 0.72; border-style: dashed; }
+.codex-q { letter-spacing: 4px; color: var(--muted); filter: blur(0.6px); }
+.codex-hint { color: var(--muted); }
 
 .travel-btn {
   width: 100%;

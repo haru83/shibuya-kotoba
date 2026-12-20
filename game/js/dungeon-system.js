@@ -29,6 +29,7 @@
   let templateId = 0;
   let healPad = null;
   let goldenRef = null;
+  let floorEvent = null; // cycle 8: 'storm' = yen drops x2 this floor
   let propCount = 0;
 
   const FLOOR_TYPE_LABEL = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
@@ -73,6 +74,38 @@
       for (const f of m.vis.flashMats) { f.mat.emissive.setHex(0xffffff); f.mat.emissiveIntensity = k * 0.85; }
       if (m.hitFlash <= 0) for (const f of m.vis.flashMats) { f.mat.emissive.setHex(f.hex); f.mat.emissiveIntensity = f.inten; }
     }
+  }
+  // Cycle 8 telegraph helpers: lock ring+disc to a world position while
+  // the mob keeps moving. Local offset = R_y(-groupRot) * (lock - mob).
+  function lockTelegraph(m, lockX, lockZ, progress, color) {
+    const rot = m.vis.group.rotation.y;
+    const wx = lockX - m.x, wz = lockZ - m.z;
+    const cos = Math.cos(-rot), sin = Math.sin(-rot);
+    const lx = wx * cos + wz * sin;
+    const lz = -wx * sin + wz * cos;
+    m.vis.tele.position.set(lx, 0.06, lz);
+    m.vis.teleDisc.position.set(lx, 0.045, lz);
+    m.vis.teleMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleMat.opacity = 0.85;
+    m.vis.teleDiscMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleDiscMat.opacity = 0.34;
+    m.vis.teleDisc.scale.setScalar(Math.max(0.001, Math.min(1, progress)));
+  }
+  function hideTelegraph(m) {
+    m.vis.teleMat.opacity = 0;
+    m.vis.teleDiscMat.opacity = 0;
+    m.vis.teleDisc.scale.setScalar(0.001);
+    m.vis.tele.position.set(0, 0.06, 0);
+    m.vis.teleDisc.position.set(0, 0.045, 0);
+    m.vis.teleLaneMat.opacity = 0;
+  }
+  function lockLane(m, dirX, dirZ, progress) {
+    // Lane extends from the boss along the locked charge direction.
+    const rot = m.vis.group.rotation.y;
+    const laneAngle = Math.atan2(dirX, dirZ) - rot;
+    m.vis.teleLane.rotation.z = laneAngle;
+    m.vis.teleLane.position.set(Math.sin(laneAngle) * 5, 0.05, Math.cos(laneAngle) * 5);
+    m.vis.teleLaneMat.opacity = 0.10 + 0.30 * Math.min(1, progress);
   }
   function startDeath(m, color) {
     m.alive = false;
@@ -158,6 +191,21 @@
     tele.rotation.x = -Math.PI / 2;
     tele.position.y = 0.06;
     group.add(tele);
+    // Cycle 8: fill disc grows 0->full over the wind-up so the player can
+    // read *when* it fires; counter-translated each frame to stay locked
+    // to the world position captured at wind-up start (telegraph contract).
+    const teleDiscMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleDisc = new THREE.Mesh(new THREE.CircleGeometry(teleRadius, 28), teleDiscMat);
+    teleDisc.rotation.x = -Math.PI / 2;
+    teleDisc.position.y = 0.045;
+    teleDisc.scale.setScalar(0.001);
+    group.add(teleDisc);
+    // Charge lane: locked direction rectangle (boss charge / tengu dive path).
+    const teleLaneMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleLane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 10), teleLaneMat);
+    teleLane.rotation.x = -Math.PI / 2;
+    teleLane.position.y = 0.05;
+    group.add(teleLane);
 
     const modelHolder = new THREE.Group();
     modelHolder.scale.setScalar(def.scale || 1.0);
@@ -176,7 +224,7 @@
       });
     }
 
-    return { group, modelHolder, tele, teleMat, teleRadius, flashMats };
+    return { group, modelHolder, tele, teleMat, teleDisc, teleDiscMat, teleLane, teleLaneMat, teleRadius, flashMats };
   }
 
   function clear(group) {
@@ -548,7 +596,7 @@
   function getObjectiveText() {
     const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
     const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
-    const head = `미궁 ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]`;
+    const head = `미궁 ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]${floorEvent === 'storm' ? ' ⚡언령 폭풍 ¥×2' : ''}`;
     if (floorType === 'rest') return `${head} · 샘에서 회복하고 계단으로`;
     if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : `${head} · 계단으로 내려가라`;
     if (ladder) return `${head} · 계단 발견! 내려가라`;
@@ -572,6 +620,7 @@
     const isBossFloor = currentFloor === 10 || currentFloor === 20;
     const isElevatorFloor = currentFloor % 5 === 0;
     floorType = floorTypeFor(currentFloor);
+    floorEvent = null;
     templateId = isBossFloor ? 1 : (currentFloor - 1) % 3;
     const rng = mulberry32(currentFloor * 2654435761 % 4294967296);
     // Reserved spots props/mobs must not overlap.
@@ -819,20 +868,24 @@
         placed.push({ x: spot.x, z: spot.z, r: 1.0 });
         spawnDungeonMob(mobId, spot.x, spot.z);
       }
-      // Rare golden mob (F-3): flees, despawns in 18s, big payout.
-      if (rng() < 0.16) {
+      // Rare golden mob (F-3, cycle 8 species variety): any mob from this
+      // floor's pool can turn golden — flees, despawns in 18s, big payout.
+      if (Math.random() < 0.16) { // per-visit roll, layout stays seeded
         const spot = sampleSpot(rng, placed, 1.7, true);
         if (spot) {
-          const base = RpgData.MONSTERS.slime;
+          const goldenId = pool[Math.floor(Math.random() * pool.length)] || 'slime';
+          const base = RpgData.MONSTERS[goldenId] || RpgData.MONSTERS.slime;
           const goldenDef = Object.assign({}, base, {
-            nameJa: '金スライム', reading: 'きんスライム', nameKo: '황금 슬라임',
+            nameJa: '金' + base.nameJa, nameKo: '황금 ' + base.nameKo,
             hp: Math.round(base.hp * 0.75), xp: base.xp * 3, yen: base.yen * 6,
             dropId: 'kotodama_stone', dropChance: 1.0, tint: 0xffd53d, isGolden: true
           });
-          goldenRef = spawnDungeonMob('slime', spot.x, spot.z, { golden: true, defOverride: goldenDef });
-          if (goldenRef) goldenRef.labelEl.innerHTML = `<span class="nb-name">★金スライム</span><span class="nb-title">도망가기 전에 잡아라!</span>`;
+          goldenRef = spawnDungeonMob(goldenId, spot.x, spot.z, { golden: true, defOverride: goldenDef });
+          if (goldenRef) goldenRef.labelEl.innerHTML = `<span class="nb-name">★金${base.nameJa}</span><span class="nb-title">도망가기 전에 잡아라!</span>`;
         }
       }
+      // Cycle 8 rare floor event: kotodama storm — yen drops double.
+      floorEvent = (floorType === 'combat' || floorType === 'treasure') && Math.random() < 0.12 ? 'storm' : null;
     }
 
     return {
@@ -841,6 +894,7 @@
       isBossFloor,
       floorType,
       floorTypeLabel: FLOOR_TYPE_LABEL[floorType],
+      floorEvent,
       templateId,
       objective: getObjectiveText(),
       spawnPos: { x: 0, z: 9.2 }
@@ -991,7 +1045,7 @@
           b.inst.mesh.instanceMatrix.needsUpdate = true;
         } else if (b.holder) b.holder.visible = false;
         fxBurst(b.x, 0.8, b.z, 0xffd53d, 16, 4.6);
-        const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult);
+        const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
         let itemDrop = null;
         if (b.isProp) {
           if (Math.random() < 0.12) itemDrop = 'gin_no_suna';
@@ -1073,7 +1127,7 @@
 
       if (m.hp <= 0) {
         startDeath(m, m.golden ? 0xffd53d : 0xff8fab);
-        const yenDrop = Math.round(m.def.yen * stats.yenMult);
+        const yenDrop = Math.round(m.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
         const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
         if (Rpg) Rpg.recordKill(m.mobId);
@@ -1111,7 +1165,7 @@
       if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, dmg, 'break', `奥義 ${dmg}!`);
       if (m.hp <= 0) {
         startDeath(m, 0xffd53d);
-        const yenDrop = Math.round(m.def.yen * stats.yenMult);
+        const yenDrop = Math.round(m.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
         if (Rpg) Rpg.recordKill(m.mobId);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop);
@@ -1328,18 +1382,27 @@
         };
 
         // --- Telegraph resolution shared by AoE / fuse / long-reach strikes ---
+        // Cycle 8 contract: the ring+fill disc lock to the world position
+        // captured when the wind-up starts, the disc fills as the timer
+        // runs out, the mob plants itself, and the hit test measures the
+        // player against the locked disc — stepping out always works.
         let teleHandled = false;
         if (m.teleTimer > 0) {
           teleHandled = true;
+          if (!m.teleLock) m.teleLock = { x: m.x, z: m.z, total: m.teleTimer };
           m.teleTimer -= dt;
-          m.vis.teleMat.opacity = beh === 'explode' ? (Math.sin(time * 26) > 0 ? 0.8 : 0.3) : 0.65;
+          const teleProgress = 1 - Math.max(0, m.teleTimer) / m.teleLock.total;
+          lockTelegraph(m, m.teleLock.x, m.teleLock.z, teleProgress, beh === 'explode' ? 0xff6b00 : 0xff2a7a);
+          if (beh === 'explode') m.vis.teleMat.opacity = Math.sin(time * 26) > 0 ? 0.95 : 0.45;
           if (beh === 'long_reach') m.vis.modelHolder.scale.y = (m.def.scale || 1) * 1.22;
           if (m.teleTimer <= 0) {
-            m.vis.teleMat.opacity = 0;
+            const lockD = Math.hypot(player.x - m.teleLock.x, player.z - m.teleLock.z);
+            m.teleLock = null;
+            hideTelegraph(m);
             m.vis.modelHolder.scale.y = m.def.scale || 1;
             if (beh === 'explode') {
               // Self-destruct: no loot / no kill credit, but counts toward clearing.
-              if (d < 2.75 && callbacks && callbacks.onPlayerDamage) {
+              if (lockD < 2.75 && callbacks && callbacks.onPlayerDamage) {
                 callbacks.onPlayerDamage(Math.round(m.def.atk * 1.5), m.def.nameJa);
               }
               if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '爆発!');
@@ -1350,16 +1413,20 @@
               }
             } else if (beh === 'long_reach') {
               m.atkCd = 2.1;
-              if (d < 3.9 && callbacks && callbacks.onPlayerDamage) {
+              if (lockD < 3.9 && callbacks && callbacks.onPlayerDamage) {
                 callbacks.onPlayerDamage(Math.round(m.def.atk * 1.1), m.def.nameJa);
               }
             } else {
               m.specialCd = m.def.isBoss ? 3.8 : 4.2;
-              if (d < m.vis.teleRadius + 0.45 && callbacks && callbacks.onPlayerDamage) {
+              if (lockD < m.vis.teleRadius + 0.45 && callbacks && callbacks.onPlayerDamage) {
                 callbacks.onPlayerDamage(Math.round(m.def.atk * 1.25), m.def.nameJa);
               }
+              if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '衝撃波!');
             }
           }
+        } else if (m.teleLock) {
+          m.teleLock = null;
+          hideTelegraph(m);
         }
 
         if (!m.aggro && (d < 10.5 || m.def.isBoss)) m.aggro = true;
@@ -1386,6 +1453,8 @@
           const tz = m.homeZ + Math.sin(time * 0.5 + m.phase) * 1.6;
           moveToward(tx, tz, 0.9);
           m.vis.teleMat.opacity = 0;
+        } else if (teleHandled) {
+          // Planted during the wind-up: the locked disc is the promise.
         } else if (m.def.isBoss) {
           // --- Dedicated boss pattern rotation (cycle 6) ---
           // Phase 2 at 50% HP: faster cadence, summon pattern unlocked,
@@ -1420,18 +1489,71 @@
               m.chargeTimer = 0; m.airY = null;
               m.patternCd = Math.max(m.patternCd, phase2 ? 1.6 : 2.0);
             }
+          } else if (m.diveTimer > 0) {
+            // Tengu sky-dive (cycle 8): rise, hover over the locked disc,
+            // then slam into it. The disc never moves after the lock.
+            m.diveTimer -= dt;
+            const diveTotal = 1.15;
+            const dk = 1 - Math.max(0, m.diveTimer) / diveTotal;
+            lockTelegraph(m, m.diveX, m.diveZ, dk, 0xffca28);
+            if (dk < 0.45) {
+              m.airY = 0.3 + (dk / 0.45) * 3.4;
+              moveToward(m.diveX, m.diveZ, 7.5);
+            } else if (dk < 0.72) {
+              m.airY = 3.7;
+              m.x = m.diveX; m.z = m.diveZ;
+            } else {
+              m.airY = 3.7 * (1 - (dk - 0.72) / 0.28);
+            }
+            if (m.diveTimer <= 0) {
+              m.airY = null;
+              hideTelegraph(m);
+              fxBurst(m.diveX, 0.6, m.diveZ, 0xffca28, 30, 6);
+              if (window.KotobaFx) window.KotobaFx.ring(m.diveX, 0.4, m.diveZ, 0xffca28, 6.5);
+              if (Math.hypot(player.x - m.diveX, player.z - m.diveZ) < 3.1 && callbacks && callbacks.onPlayerDamage) {
+                callbacks.onPlayerDamage(Math.round(m.def.atk * 1.4), m.def.nameJa);
+              }
+              if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '天狗落とし!');
+              m.patternCd = Math.max(m.patternCd, phase2 ? 1.8 : 2.2);
+            }
+          } else if (m.spiralTimer > 0) {
+            // Overlord spiral barrage (cycle 8): rotating twin streams,
+            // weave between arms instead of out-running a ring.
+            m.spiralTimer -= dt;
+            m.spiralEmit -= dt;
+            m.airY = 1.1 + Math.sin(time * 6) * 0.2;
+            if (m.spiralEmit <= 0) {
+              m.spiralEmit = phase2 ? 0.16 : 0.2;
+              m.spiralAngle += 0.62;
+              for (const off of [0, Math.PI]) {
+                const a = m.spiralAngle + off;
+                spawnProjectile(m.x, m.z, Math.cos(a) * 6.4, Math.sin(a) * 6.4, m.def.atk * 0.65, bossColor);
+              }
+            }
+            if (m.spiralTimer <= 0) {
+              m.airY = null;
+              m.patternCd = Math.max(m.patternCd, phase2 ? 1.8 : 2.2);
+            }
           } else if (m.windup) {
-            // Telegraph: boss plants itself, ring pulses, crouch for charge.
+            // Telegraph (cycle 8): locked disc fills, charge shows its
+            // lane, dive/zones lock onto the player's position *now*.
             m.windup.timer -= dt;
-            m.vis.teleMat.color.setHex(0xff2a7a);
-            m.vis.teleMat.opacity = 0.45 + Math.sin(time * 22) * 0.3;
+            const wProgress = 1 - Math.max(0, m.windup.timer) / m.windup.total;
             if (m.windup.kind === 'charge') {
+              lockTelegraph(m, m.x, m.z, wProgress, 0xff2a7a);
+              lockLane(m, m.windup.dirX, m.windup.dirZ, wProgress);
               m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.74;
+            } else if (m.windup.kind === 'dive' || m.windup.kind === 'zones') {
+              lockTelegraph(m, m.windup.lockX, m.windup.lockZ, wProgress, m.windup.kind === 'dive' ? 0xffca28 : 0xff2a7a);
+              if (m.windup.kind === 'dive') m.airY = 0.3 + wProgress * 1.6;
+            } else {
+              lockTelegraph(m, m.x, m.z, wProgress, 0xff2a7a);
             }
             if (m.windup.timer <= 0) {
               const kind = m.windup.kind;
+              const wLock = m.windup;
               m.windup = null;
-              m.vis.teleMat.opacity = 0;
+              hideTelegraph(m);
               m.vis.modelHolder.scale.y = m.def.scale || 1;
               if (kind === 'fan') {
                 const shots = phase2 ? 7 : 5;
@@ -1454,18 +1576,27 @@
                 }
                 if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '言霊円陣!');
               } else if (kind === 'charge') {
-                m.dashVx = ux * 11.5;
-                m.dashVz = uz * 11.5;
+                m.dashVx = wLock.dirX * 11.5;
+                m.dashVz = wLock.dirZ * 11.5;
                 m.chargeTimer = 0.55;
                 m.chargeHitDone = false;
                 if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '突進!');
               } else if (kind === 'zones') {
-                // Ground zones on/around the player: keep moving or eat ticks.
-                spawnFrostZone(player.x, player.z, Math.round(m.def.atk * 0.7), m.def.nameJa);
+                // Zones land where the disc locked, not where you stand now.
+                spawnFrostZone(wLock.lockX, wLock.lockZ, Math.round(m.def.atk * 0.7), m.def.nameJa);
                 const za = Math.random() * Math.PI * 2;
-                spawnFrostZone(player.x + Math.cos(za) * 3.4, player.z + Math.sin(za) * 3.4, Math.round(m.def.atk * 0.7), m.def.nameJa);
-                if (phase2) spawnFrostZone(player.x - Math.cos(za) * 3.4, player.z - Math.sin(za) * 3.4, Math.round(m.def.atk * 0.7), m.def.nameJa);
+                spawnFrostZone(wLock.lockX + Math.cos(za) * 3.4, wLock.lockZ + Math.sin(za) * 3.4, Math.round(m.def.atk * 0.7), m.def.nameJa);
+                if (phase2) spawnFrostZone(wLock.lockX - Math.cos(za) * 3.4, wLock.lockZ - Math.sin(za) * 3.4, Math.round(m.def.atk * 0.7), m.def.nameJa);
                 if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '言霊陣!');
+              } else if (kind === 'dive') {
+                m.diveX = wLock.lockX; m.diveZ = wLock.lockZ;
+                m.diveTimer = 1.15;
+                if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '急降下!');
+              } else if (kind === 'spiral') {
+                m.spiralTimer = phase2 ? 2.6 : 2.1;
+                m.spiralEmit = 0;
+                m.spiralAngle = Math.atan2(dz, dx);
+                if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '言霊螺旋!');
               } else if (kind === 'summon') {
                 const adds = mobs.filter((x) => x.alive && x.ownerId === m.id).length;
                 if (adds < 3) {
@@ -1490,14 +1621,23 @@
             }
             m.patternCd -= dt;
             if (m.patternCd <= 0) {
-              const rotation = phase2
-                ? ['fan', 'ring', 'charge', 'summon', 'zones']
-                : ['fan', 'charge', 'ring', 'zones'];
+              // Cycle 8: bosses fight differently. Tengu (10F) is a mobile
+              // duelist — sky-dive + charge; Overlord (20F) is a bullet
+              // sovereign — spiral + ring + summon. Shared: fan/zones.
+              const isTengu = currentFloor < 20;
+              const rotation = isTengu
+                ? (phase2 ? ['dive', 'fan', 'charge', 'dive', 'zones'] : ['fan', 'dive', 'charge', 'zones'])
+                : (phase2 ? ['spiral', 'ring', 'summon', 'zones', 'fan'] : ['ring', 'fan', 'spiral', 'zones']);
               let kind = rotation[m.patternIdx % rotation.length];
               m.patternIdx++;
               if (kind === 'charge' && d < 3.2) kind = 'fan';
-              if (kind === 'zones' && d < 3.0) kind = 'ring';
-              m.windup = { kind, timer: kind === 'charge' ? 0.65 : 0.55 };
+              if (kind === 'zones' && d < 3.0) kind = isTengu ? 'fan' : 'ring';
+              if (kind === 'dive' && d < 2.6) kind = 'charge';
+              const wTotal = kind === 'charge' || kind === 'dive' ? 0.7 : 0.55;
+              m.windup = {
+                kind, timer: wTotal, total: wTotal,
+                lockX: player.x, lockZ: player.z, dirX: ux, dirZ: uz
+              };
               m.patternCd = phase2 ? 3.1 : 4.0;
             }
           }
@@ -1902,7 +2042,7 @@
     }
     if (targetMob.hp <= 0) {
       startDeath(targetMob, 0xffd53d);
-      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult);
+      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (floorEvent === 'storm' ? 2 : 1));
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
       if (Rpg) Rpg.recordKill(targetMob.mobId);

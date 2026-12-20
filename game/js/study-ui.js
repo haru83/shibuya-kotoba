@@ -29,6 +29,7 @@
   let learnFilterCat = 'all';
   let learnQuery = '';
   let learnLimit = 25;
+  let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
   let onEncounterCloseCb = null;
 
@@ -1024,8 +1025,36 @@
         return true;
       });
       totalMatched = filtered.length;
-      listHtml = catBar + filtered.slice(0, learnLimit).map((w) => {
+      // Cycle 8 silhouette codex: uncollected words show as silhouettes
+      // (first kana + category hint) so the denominator pulls collection.
+      // Search and the reveal toggle keep it a usable study list.
+      const deck = p.fsrsDeck || {};
+      const ownedTotal = Study.db.vocab.filter((w) => deck[w.word]).length;
+      const reveal = codexRevealAll || !!qLower;
+      const codexHead = `<div class="phone-card codex-head">
+          <div class="phone-card-head"><strong>단어 도감 ${ownedTotal} / ${Study.db.vocab.length}</strong>
+          <button type="button" class="mini-pill-btn" id="btn-codex-reveal">${codexRevealAll ? '실루엣 보기' : '전체 보기(학습)'}</button></div>
+          <div class="codex-bar"><span style="width:${Math.round(ownedTotal / Math.max(1, Study.db.vocab.length) * 100)}%"></span></div>
+          <small class="card-muted-note">${reveal ? '학습 모드: 전체 단어가 보입니다.' : '아직 못 모은 단어는 실루엣으로 보여요. 게임에서 만나면 도감이 열립니다.'}</small>
+        </div>`;
+      listHtml = codexHead + catBar + filtered.slice(0, learnLimit).map((w) => {
         const bm = Study.isBookmarked('vocab', w.id);
+        const owned = !!deck[w.word];
+        if (!owned && !reveal) {
+          const hint = (w.reading || '').slice(0, 1);
+          return `
+          <div class="phone-card codex-silhouette" aria-label="미수집 단어">
+            <div class="phone-card-head">
+              <span class="card-jp codex-q">？？？</span>
+              <div class="card-actions">
+                <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
+              </div>
+            </div>
+            <div class="card-kr codex-hint">「${Study.escapeHtml(hint)}…」로 시작 · <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small></div>
+            <div class="card-ex codex-hint">아직 만나지 못한 단어예요.</div>
+          </div>
+        `;
+        }
         return `
           <div class="phone-card">
             <div class="phone-card-head">
@@ -1036,7 +1065,7 @@
                 <button type="button" class="mini-pill-btn btn-bm ${bm ? 'active' : ''}" data-type="vocab" data-id="${w.id}" data-title="${Study.escapeHtml(w.word)}" data-sub="${Study.escapeHtml(w.meaning)}" data-ex="${Study.escapeHtml(w.exampleJa)}" aria-label="북마크 토글">${ico('bookmark')}</button>
               </div>
             </div>
-            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small></div>
+            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${owned ? '' : ' <small class="card-muted-note">미수집</small>'}</div>
             <div class="card-ex">${Study.escapeHtml(w.exampleJa)}<br>${Study.escapeHtml(w.exampleKo)}</div>
           </div>
         `;
@@ -1131,6 +1160,9 @@
         renderLearnTab();
       });
     });
+
+    const revealBtn = phoneBody.querySelector('#btn-codex-reveal');
+    if (revealBtn) revealBtn.addEventListener('click', () => { codexRevealAll = !codexRevealAll; Sound.ui(); renderLearnTab(); });
 
     phoneBody.querySelectorAll('.cat-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1669,8 +1701,12 @@
           Rpg.setTrackedQuest(b.dataset.qid);
           rpgDialog.close();
           if (!q || !window.KotobaGame) return;
-          if (q.targetZone === 'outskirts') window.KotobaGame.enterOutskirts();
-          else if (q.targetZone === 'dungeon') window.KotobaGame.enterDungeon(Math.max(1, Rpg.state.unlockedElevators[Rpg.state.unlockedElevators.length - 1] || 1));
+          // Cycle 8: no more teleport — set GPS to the north gate and let
+          // the walk be the content. Fast travel stays in the phone map.
+          if (q.targetZone === 'outskirts' || q.targetZone === 'dungeon') {
+            if (window.KotobaGame.setGpsGate) window.KotobaGame.setGpsGate(q.targetZone);
+            else toast(`추적 시작: ${q.hintKo || q.descKo}`);
+          }
           else if (q.targetShopId && Study && Study.db && Study.db.shops) {
             const shop = Study.db.shops.find((s) => s.id === q.targetShopId);
             if (shop) window.KotobaGame.setGpsShop(shop);

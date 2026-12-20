@@ -17,6 +17,8 @@
   let flameMeshes = [];
   let ambientPoints = null;
   let minimapCanvas = null;
+  let questHighlightIds = new Set(); // cycle 8: tracked-quest gather targets
+  let questBeacon = null;
 
   // Stream curve helper x(z) for cohesive water visuals, bridges, and collision
   function streamCenterX(z) {
@@ -698,6 +700,7 @@
     colliders = [];
     flameMeshes = [];
     ambientPoints = null;
+    questBeacon = null;
   }
 
   function enter(group, fxLayer) {
@@ -1048,6 +1051,23 @@
       };
     });
 
+    // Cycle 8 rare event: one golden gathering node per visit (30%),
+    // sparkles with a tall beacon, yields x3.
+    if (Math.random() < 0.3 && nodes.length) {
+      const gn = nodes[Math.floor(Math.random() * nodes.length)];
+      gn.golden = true;
+      gn.labelEl.innerHTML = `<span class="nb-name">★金${gn.item.nameJa}</span><span class="nb-title">황금 채집 ×3!</span>`;
+      if (gn.ring) { gn.ring.material = gn.ring.material.clone(); gn.ring.material.color.setHex(0xffe45e); gn.ring.scale.setScalar(1.9); }
+    }
+    // Quest beacon: light pillar over the nearest highlighted node.
+    questBeacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.9, 26, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    questBeacon.position.y = 13;
+    questBeacon.visible = false;
+    group.add(questBeacon);
+
     // 11. 19 Zone-Distributed Field Monsters (comfortable spacing & leash!)
     const mobSpecs = [
       // South-Central Meadows
@@ -1281,13 +1301,14 @@
     node.mesh.visible = false;
     if (node.ring) node.ring.visible = true;
     node.labelEl.style.display = 'none';
-    if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, 1);
+    const wasGolden = !!node.golden; node.golden = false;
+    if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, wasGolden ? 3 : 1);
     if (window.KotobaSound) {
       window.KotobaSound.reward();
       if (window.KotobaSound.playItemVoice) window.KotobaSound.playItemVoice(node.itemId, 'pickup', node.item.reading || node.item.nameJa);
       else window.KotobaSound.speakJP(node.item.reading || node.item.nameJa);
     }
-    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ);
+    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ, wasGolden ? 3 : 1);
     return true;
   }
 
@@ -1320,13 +1341,20 @@
       ctx.stroke();
     }
 
-    // Active gathering nodes (tiny gold dots)
-    ctx.fillStyle = '#fde047';
+    // Active gathering nodes (tiny gold dots; quest targets magenta,
+    // golden node bright star-yellow — cycle 8)
     for (const n of nodes) {
       if (n.respawnTimer > 0) continue;
+      const hl = questHighlightIds.has(n.itemId);
+      ctx.fillStyle = hl ? '#ff2a7a' : n.golden ? '#ffe45e' : '#fde047';
       ctx.beginPath();
-      ctx.arc(toM(n.curX), toM(n.curZ), 2.1, 0, Math.PI * 2);
+      ctx.arc(toM(n.curX), toM(n.curZ), hl || n.golden ? 3.6 : 2.1, 0, Math.PI * 2);
       ctx.fill();
+      if (hl) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
     }
 
     // Alive monsters (tiny coral dots)
@@ -1385,6 +1413,30 @@
 
     let nearest = null;
     let bestD = 4.5;
+
+    // Cycle 8: quest-highlight pulse + beacon on nearest target node.
+    let beaconNode = null, beaconD = 1e9;
+    for (const n of nodes) {
+      const hl = questHighlightIds.has(n.itemId) && n.respawnTimer <= 0;
+      n.questHl = hl;
+      if (hl && n.ring) {
+        const pulse = 1.5 + Math.sin(time * 5) * 0.45;
+        n.ring.scale.setScalar(pulse);
+        n.ring.material.opacity = 0.95;
+        const bd = Math.hypot(player.x - n.homeX, player.z - n.homeZ);
+        if (bd < beaconD) { beaconD = bd; beaconNode = n; }
+      } else if (n.ring && !n.golden) {
+        n.ring.scale.setScalar(1);
+      }
+    }
+    if (questBeacon) {
+      questBeacon.visible = !!beaconNode;
+      if (beaconNode) {
+        questBeacon.position.x = beaconNode.homeX;
+        questBeacon.position.z = beaconNode.homeZ;
+        questBeacon.material.opacity = 0.26 + Math.sin(time * 4) * 0.1;
+      }
+    }
 
     // 1. Portals
     for (const p of portals) {
@@ -1461,7 +1513,7 @@
       }
 
       const sp = projectToScreen(new THREE.Vector3(n.curX, 1.4 + n.curY, n.curZ));
-      if (sp.visible && dp < 20 && !n.pulling) {
+      if (sp.visible && dp < (n.questHl || n.golden ? 70 : 20) && !n.pulling) {
         n.labelEl.style.display = 'flex';
         n.labelEl.style.left = sp.x + 'px';
         n.labelEl.style.top = sp.y + 'px';
@@ -1789,6 +1841,7 @@
     findNearestMob,
     applyPetDamage,
     gatherNode,
+    setQuestHighlight: (itemIds) => { questHighlightIds = new Set(itemIds || []); },
     spawnLootOrb,
     isActive: () => active,
     getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND })
