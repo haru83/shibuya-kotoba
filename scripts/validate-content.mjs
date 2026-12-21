@@ -3945,6 +3945,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 180 ped chat checked (${rows.length} lines, min eligible per context ${minEligible})`);
 }
 
+// Cycle 181 (user feedback): quiz options must not look pre-selected
+// on touch (sticky :hover gated to fine pointers, dialog focus
+// instead of close-button autofocus), and a correct NPC-lesson
+// answer must celebrate visibly with a reduced-motion path.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const line of css.split('\n')) {
+    if (line.includes(':hover') && !line.includes('@media (hover: hover) and (pointer: fine)')) {
+      fatal.push(`style.css: cycle 181 ungated :hover rule (sticky touch hover looks pre-selected): ${line.trim().slice(0, 90)}`);
+    }
+  }
+  for (const lit of ['.quiz-celebration-badge', '.quiz-confetti-piece', '@keyframes quizBadgePop',
+    'body.reduce-motion .quiz-confetti-piece', '@media (prefers-reduced-motion: reduce) { .quiz-confetti-piece']) {
+    if (!css.includes(lit)) fatal.push(`style.css: cycle 181 celebration CSS missing: ${lit}`);
+  }
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const lit of ['function celebrateQuizCorrect()', 'function focusEncounterDialog()',
+    'function blurEncounterFocus()', 'blurEncounterFocus();']) {
+    if (!ui.includes(lit)) fatal.push(`study-ui.js: cycle 181 wiring missing: ${lit}`);
+  }
+  const celebrateCalls = (ui.match(/celebrateQuizCorrect\(\);/g) || []).length;
+  if (celebrateCalls < 2) {
+    fatal.push(`study-ui.js: cycle 181 celebrateQuizCorrect called ${celebrateCalls}x, want keigo+anime (2)`);
+  }
+  if (ui.includes('if (!encounterDialog.open) encounterDialog.showModal();\n    // Full listen')) {
+    fatal.push('study-ui.js: cycle 181 keigo open bypasses focusEncounterDialog');
+  }
+  console.log('cycle 181 quiz pre-select + celebration checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -166,10 +166,7 @@ ruby rt {
   cursor: pointer;
   transition: transform 0.14s ease, filter 0.14s ease;
 }
-.world-marker.interactive-marker:hover {
-  transform: translate(-50%, -106%) scale(1.06);
-  filter: brightness(1.06);
-}
+@media (hover: hover) and (pointer: fine) { .world-marker.interactive-marker:hover { transform: translate(-50%, -106%) scale(1.06); filter: brightness(1.06); } }
 .world-marker.interactive-marker:active {
   transform: translate(-50%, -98%) scale(0.96);
 }
@@ -233,10 +230,7 @@ ruby rt {
   width: 14px;
   height: 14px;
 }
-.ped-listen-btn:hover,
-.pet-listen-btn:hover {
-  transform: scale(1.1);
-}
+@media (hover: hover) and (pointer: fine) { .ped-listen-btn:hover, .pet-listen-btn:hover { transform: scale(1.1); } }
 .ped-listen-btn:active,
 .pet-listen-btn:active {
   transform: scale(0.92);
@@ -3021,7 +3015,7 @@ body .daily-choice {
   box-shadow: 0 3px 0 rgba(146, 116, 72, 0.18);
   font-weight: 800;
 }
-body .daily-choice:hover:not(:disabled) { background: #eef5f1; }
+@media (hover: hover) and (pointer: fine) { body .daily-choice:hover:not(:disabled) { background: #eef5f1; } }
 body .daily-choice.wrong {
   color: var(--ink-soft);
   background: var(--paper-2);
@@ -3045,7 +3039,7 @@ body .daily-invite-btn {
   border: 1px solid var(--paper-edge);
   box-shadow: none;
 }
-body .daily-invite-btn:hover { background: #f1dfc2; }
+@media (hover: hover) and (pointer: fine) { body .daily-invite-btn:hover { background: #f1dfc2; } }
 body .today-plan-bar,
 body .weekly-bar { background: rgba(102, 91, 80, 0.16); }
 body .today-plan-bar > span,
@@ -3059,7 +3053,7 @@ body .plan-row {
   border-radius: 0;
 }
 body .plan-row.done { border-color: rgba(95, 158, 110, 0.5); }
-body .plan-row-btn:hover { background: #eef5f1; }
+@media (hover: hover) and (pointer: fine) { body .plan-row-btn:hover { background: #eef5f1; } }
 body .plan-mark { color: var(--matcha-deep); }
 body .plan-claim-btn {
   color: #fffdf7;
@@ -3157,7 +3151,7 @@ body .util-btn {
   font-size: 14px;
   font-weight: 800;
 }
-body .util-btn:hover { background: rgba(247, 234, 210, 0.85); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { body .util-btn:hover { background: rgba(247, 234, 210, 0.85); color: var(--ink); } }
 body .util-btn.active {
   color: var(--matcha-deep);
   background: #e7f0e8;
@@ -3174,7 +3168,7 @@ body .util-btn.phone-btn {
   background: var(--matcha-strong);
   border: 0;
 }
-body .util-btn.phone-btn:hover { color: #fffdf7; background: #2f5f3e; }
+@media (hover: hover) and (pointer: fine) { body .util-btn.phone-btn:hover { color: #fffdf7; background: #2f5f3e; } }
 body .phone-badge {
   top: -4px;
   right: -4px;
@@ -3404,7 +3398,7 @@ body .item-pill-btn {
   border: 0;
   border-radius: var(--r-chip);
 }
-body .item-pill-btn:hover { background: rgba(247, 234, 210, 0.9); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { body .item-pill-btn:hover { background: rgba(247, 234, 210, 0.9); color: var(--ink); } }
 body .item-pill-btn .it-lbl { font-weight: 800; }
 body .potion-pill-btn.low-hp {
   color: #9c4238;
@@ -3833,7 +3827,7 @@ body .phone-close {
   border-radius: 50%;
   font-weight: 800;
 }
-body .phone-close:hover { color: var(--ink); background: #f1dfc2; }
+@media (hover: hover) and (pointer: fine) { body .phone-close:hover { color: var(--ink); background: #f1dfc2; } }
 body .phone-tabs-6 {
   order: 3;
   gap: 2px;
@@ -4153,8 +4147,7 @@ body .enc-opt-btn {
   font-weight: 800;
   line-height: 1.5;
 }
-body .review-choice:hover,
-body .enc-opt-btn:hover { background: #eef5f1; }
+@media (hover: hover) and (pointer: fine) { body .review-choice:hover, body .enc-opt-btn:hover { background: #eef5f1; } }
 body .enc-opt-btn.correct {
   color: #285c3a;
   background: #e2f0e5;
@@ -4630,7 +4623,7 @@ body.theme-night .yen-pill { color: #fff7e8; }
 body.theme-night .streak-pill { color: #f4cf7a; }
 body.theme-night .stamp-pill { color: #f0b7c2; }
 body.theme-night .util-btn { color: rgba(255, 247, 232, 0.92); }
-body.theme-night .util-btn:hover { color: #fff7e8; background: rgba(255, 247, 232, 0.12); }
+@media (hover: hover) and (pointer: fine) { body.theme-night .util-btn:hover { color: #fff7e8; background: rgba(255, 247, 232, 0.12); } }
 body.theme-night .util-btn.active { color: #bfe0c7; background: rgba(95, 158, 110, 0.28); }
 body.theme-night .quest-pill,
 body.theme-night .gps-banner { color: #fff7e8; }
@@ -4659,7 +4652,7 @@ body.theme-night .k-slot.active {
 body.theme-night .k-slot .k-sub,
 body.theme-night .k-slot.active .k-sub { color: rgba(255, 247, 232, 0.88); }
 body.theme-night .item-pill-btn { color: rgba(255, 247, 232, 0.92); }
-body.theme-night .item-pill-btn:hover { color: #fff7e8; background: rgba(255, 247, 232, 0.12); }
+@media (hover: hover) and (pointer: fine) { body.theme-night .item-pill-btn:hover { color: #fff7e8; background: rgba(255, 247, 232, 0.12); } }
 body.theme-night .buff-chip { color: #f4cf7a; }
 body.theme-night .buff-chip.drop { color: #bfe0c7; }
 body.theme-night .buff-chip.pet { color: #f0b7c2; }
@@ -4801,17 +4794,11 @@ body #hud-layer.hud-chrome-quiet.hud-utility-pinned .utility-row {
   filter: none;
   box-shadow: var(--shadow-hud);
 }
-body #hud-layer.hud-chrome-quiet .utility-row:hover,
 body #hud-layer.hud-chrome-quiet .utility-row:focus-within,
-body #hud-layer.hud-chrome-quiet #hud-quest:hover,
 body #hud-layer.hud-chrome-quiet #hud-quest:focus-visible,
-body #hud-layer.hud-chrome-quiet #minimap-wrap:hover,
 body #hud-layer.hud-chrome-quiet #minimap-wrap:focus-visible,
-body #hud-layer.hud-chrome-quiet #kotoba-dock:hover,
 body #hud-layer.hud-chrome-quiet #kotoba-dock:focus-within,
-body #hud-layer.hud-chrome-quiet #cozy-item-bar:hover,
 body #hud-layer.hud-chrome-quiet #cozy-item-bar:focus-within,
-body #hud-layer.hud-status-quiet .hud-status-box:hover,
 body #hud-layer.hud-status-quiet .hud-status-box:focus-within {
   opacity: 1;
   filter: none;
@@ -4997,3 +4984,13 @@ body .codex-state-empty { color: var(--ink-soft); line-height: 1.55; }
 body .mobdex-filter-bar { margin-top: 2px; } body .mobdex-guide { margin: 2px 2px 8px; color: var(--ink-soft); line-height: 1.5; } body .mobdex-actions { justify-content: flex-start; margin-top: 8px; }
 body .item-use-line { margin-top: 4px; color: var(--ink-soft); line-height: 1.5; } body .forge-highlight { outline: 2px solid var(--matcha-strong); outline-offset: 2px; } body .forge-missing-line { margin-top: 4px; color: var(--ink-soft); line-height: 1.5; } body .forge-missing-line .btn-forge-travel { margin-left: 6px; } body .quest-preview-line { margin-top: 4px; color: var(--ink-soft); line-height: 1.5; } body .dungeon-guide-line { color: var(--ink-soft); line-height: 1.5; } body .dungeon-floor-row { display: flex; flex-direction: column; gap: 1px; padding: 7px 0; border-bottom: 1px solid var(--line-soft, rgba(0,0,0,0.08)); line-height: 1.45; } body .dungeon-floor-row:last-child { border-bottom: 0; } body .dungeon-floor-row.unreached { opacity: 0.62; } body .dungeon-floor-row span { color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale)); } body .dungeon-floor-badges { font-weight: 700; }
  body .outskirts-guide-summary { margin-top: 4px; } body .writing-guide-summary { margin-top: 6px; color: var(--ink-soft); line-height: 1.5; } body .writing-history-prompt { margin-top: 4px; color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale)); } body .writing-history-orig { margin-top: 2px; color: var(--ink-soft); text-decoration: line-through; } body .writing-history-actions { display: flex; gap: 6px; margin-top: 6px; } body .lt-guide-summary { margin-top: 6px; color: var(--ink-soft); line-height: 1.5; } body .lt-domain-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale)); } body .lt-domain-bar { flex: 1; display: block; } body .lt-domain-bar .lt-bar-fill { display: block; } body .lt-guide-weak { margin-top: 6px; color: var(--ink-soft); line-height: 1.5; } body .lt-history-row { display: flex; gap: 8px; margin-top: 4px; color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale)); } body .lt-history-rank { flex: 1; } body .lt-guide-reward { margin-top: 6px; color: var(--ink-soft); } body .bond-guide-summary, body .pur-guide-summary, body .streak-guide-summary, body .level-guide-summary, body .pet-skill-summary, body .stamp-guide-summary, body .yen-guide-summary, body .affinity-guide-summary, body .xp-guide-summary, body .costume-guide-summary { margin-top: 6px; color: var(--ink-soft); line-height: 1.5; } body .bond-gain-row, body .bond-benefit-row, body .pur-gain-row, body .streak-rule-row, body .level-guide-row, body .pet-skill-row, body .stamp-earn-row, body .stamp-spend-row, body .yen-earn-row, body .yen-spend-row, body .affinity-earn-row, body .xp-earn-row, body .affinity-level-row, body .costume-slot-row { display: flex; gap: 8px; margin-top: 4px; color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale)); line-height: 1.5; } body .bond-row-main { flex: 1; } body .bond-benefit-row.locked { opacity: 0.62; } body .pet-skill-row.active { color: var(--ink); } body .daily-reward-guide { margin-top: 8px; } body .daily-reward-summary { display: flex; flex-direction: column; gap: 2px; line-height: 1.45; } body .daily-reward-summary span, body .daily-reward-detail { color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale)); line-height: 1.5; } body .daily-reward-row { padding: 8px 0; border-top: 1px solid var(--line-soft, rgba(0,0,0,0.08)); } body .daily-reward-row.exhausted { opacity: 0.62; } body .daily-reward-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } body .daily-reward-head span { flex: none; color: var(--matcha-strong); font-weight: 800; font-size: calc(12px * var(--ui-font-scale)); } body .daily-reward-row.exhausted .daily-reward-head span { color: var(--ink-soft); } body .home-guide { margin-top: 6px; } body .home-guide-summary { cursor: pointer; list-style: none; min-height: 44px; padding: 8px 2px; } body .home-guide-summary::-webkit-details-marker { display: none; } body .home-guide-summary .phone-section-label::after { content: '펼치기 ▾'; margin-left: auto; color: var(--ink-soft); font-size: calc(11px * var(--ui-font-scale)); font-weight: 700; } body .home-guide[open] .phone-section-label::after { content: '접기 ▴'; } body .home-guide-summary .daily-reward-summary { margin-top: 4px; }
+
+/* Cycle 181 (user feedback): correct-answer celebration in NPC lesson quizzes — confetti burst + big badge, pointer-transparent, quiet fade under reduced motion. */
+.quiz-celebration { position: fixed; inset: 0; z-index: 999; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.quiz-celebration-badge { display: flex; align-items: center; gap: 10px; padding: 16px 30px; border-radius: 999px; background: var(--matcha-strong, #4c7a57); color: #fffdf7; font-size: 30px; font-weight: 900; box-shadow: 0 12px 32px rgba(40,70,45,.4), inset 0 -4px 0 rgba(0,0,0,.18); animation: quizBadgePop 1.6s cubic-bezier(.2,1.4,.4,1) forwards; }
+.quiz-celebration-badge .ui-ico { width: 34px; height: 34px; } .quiz-confetti-piece { position: absolute; left: 50%; top: 46%; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: quizConfetti 1.35s ease-out forwards; }
+@keyframes quizBadgePop { 0% { transform: scale(.3) rotate(-6deg); opacity: 0; } 18% { transform: scale(1.12) rotate(2deg); opacity: 1; } 30%,82% { transform: scale(1); opacity: 1; } 100% { transform: scale(.92) translateY(-14px); opacity: 0; } }
+@keyframes quizConfetti { 0% { transform: translate(-50%,-50%) rotate(0deg); opacity: 1; } 100% { transform: translate(calc(-50% + var(--cx)), calc(-50% + var(--cy))) rotate(var(--cr)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .quiz-confetti-piece { display: none; } .quiz-celebration-badge { animation: quizBadgeFade 1.6s ease-out forwards; } }
+body.reduce-motion .quiz-confetti-piece { display: none; } body.reduce-motion .quiz-celebration-badge { animation: quizBadgeFade 1.6s ease-out forwards; }
+@keyframes quizBadgeFade { 0%,82% { opacity: 1; } 100% { opacity: 0; } }

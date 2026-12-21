@@ -1121,6 +1121,63 @@
   }
 
   // =========================================================================
+
+  // Cycle 181 (user feedback): a correct NPC-lesson quiz answer used
+  // to be only a pale-green button + small result line. Celebrate
+  // unmistakably: confetti burst + big badge pop (clap), removed
+  // after the animation; reduced motion gets a quiet badge fade
+  // (CSS) and no confetti pieces at all.
+  function celebrateQuizCorrect() {
+    document.querySelectorAll('.quiz-celebration').forEach((el) => el.remove());
+    const reduced = document.body.classList.contains('reduce-motion')
+      || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const wrap = document.createElement('div');
+    wrap.className = 'quiz-celebration';
+    wrap.setAttribute('aria-hidden', 'true');
+    if (!reduced) {
+      const colors = ['#e8a2b4', '#f4cf7a', '#8fc79b', '#7fb3c8', '#f2a49a', '#b7a6e8'];
+      for (let i = 0; i < 36; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'quiz-confetti-piece';
+        const angle = (i / 36) * Math.PI * 2 + (i % 5) * 0.13;
+        const dist = 110 + (i % 7) * 26;
+        piece.style.setProperty('--cx', `${Math.round(Math.cos(angle) * dist)}px`);
+        piece.style.setProperty('--cy', `${Math.round(Math.sin(angle) * dist * 0.82 + 90)}px`);
+        piece.style.setProperty('--cr', `${(i * 67) % 540 - 270}deg`);
+        piece.style.background = colors[i % colors.length];
+        piece.style.animationDelay = `${(i % 6) * 24}ms`;
+        if (i % 3 === 0) piece.style.borderRadius = '50%';
+        wrap.appendChild(piece);
+      }
+    }
+    const badge = document.createElement('div');
+    badge.className = 'quiz-celebration-badge';
+    badge.innerHTML = `${ico('trophy')} 👏 정답!`;
+    wrap.appendChild(badge);
+    // A modal <dialog> lives in the top layer: a body-level overlay
+    // renders UNDER it, so host the celebration inside the dialog.
+    (encounterDialog && encounterDialog.open ? encounterDialog : document.body).appendChild(wrap);
+    setTimeout(() => wrap.remove(), 1750);
+  }
+
+  // Cycle 181 (user feedback): a quiz option looked pre-selected.
+  // Nothing sets a selected class before answering; the culprits
+  // are sticky touch :hover (now gated to fine pointers in CSS)
+  // and focus residue — showModal autofocuses the close button
+  // (orange focus ring), and re-renders can leave focus on a
+  // removed/tapped control. Focus the dialog itself on open and
+  // blur any in-dialog focus before re-rendering quiz options.
+  function focusEncounterDialog() {
+    if (!encounterDialog) return;
+    if (!encounterDialog.open) encounterDialog.showModal();
+    encounterDialog.setAttribute('tabindex', '-1');
+    encounterDialog.focus({ preventScroll: true });
+  }
+  function blurEncounterFocus() {
+    const ae = document.activeElement;
+    if (ae && encounterBody && encounterBody.contains(ae) && ae.blur) ae.blur();
+  }
+
   // 1. MULTI-TURN KEIGO CONVERSATION MODAL (Gemini TTS voices)
   // =========================================================================
   function openKeigoModal(lesson, onClose) {
@@ -1231,6 +1288,7 @@
         </section>
       ` : '';
 
+      blurEncounterFocus();
       encounterBody.innerHTML = `
         <div class="enc-toolbar">
           <span class="enc-badge">${hasStudioAudio ? `${ico('mic')} AI 성우 음성` : `${ico('volume')} TTS 음성`}</span>
@@ -1305,6 +1363,7 @@
             if (ok) {
               btn.classList.add('correct');
               Sound.parryOk();
+              celebrateQuizCorrect();
               // Auto-register lesson vocab into FSRS deck!
               vocabEntries.forEach((v) => Study.registerWord(v));
               // Cycle 30: full reward only for a first completion on
@@ -1338,7 +1397,7 @@
     }
 
     render();
-    if (!encounterDialog.open) encounterDialog.showModal();
+    focusEncounterDialog();
     // Full listen by default: every turn plays in order on open
     // (recorded Gemini TTS MP3s, TTS fallback per line). Closing the
     // dialog stops the sequence via the encounter close handler.
@@ -1448,6 +1507,7 @@
           answered = true;
           btn.classList.add('correct');
           Sound.parryOk();
+          celebrateQuizCorrect();
           (quote.vocabulary || []).forEach((v) => Study.registerWord({
             word: v.word, reading: v.reading, meaning: v.meaning, senseKey: v.senseKey,
             exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
@@ -1481,7 +1541,7 @@
       });
     });
 
-    if (!encounterDialog.open) encounterDialog.showModal();
+    focusEncounterDialog();
     Sound.playVoice(quote.audio, quote.quoteJa, null, 0);
   }
 
@@ -1652,7 +1712,7 @@
     }
 
     render();
-    if (!encounterDialog.open) encounterDialog.showModal();
+    focusEncounterDialog();
   }
 
   // =========================================================================
@@ -5619,7 +5679,7 @@
     }
 
     renderStep();
-    if (!encounterDialog.open) encounterDialog.showModal();
+    focusEncounterDialog();
   }
 
   // --- GLOBAL BINDINGS ---
