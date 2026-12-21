@@ -3586,8 +3586,31 @@
           ${shopPotions}
         `;
       } else if (tab === 'dungeon') {
+        // Cycle 124: floor guide from the read model — type, actual
+        // spawn pool, chest/decay state today and next elevator
+        // distance were invisible behind one static biome paragraph.
+        const guide = Rpg.getDungeonFloorGuide ? Rpg.getDungeonFloorGuide() : null;
         const elevFloors = [1, 5, 10, 15, 20];
-        const unlocked = Rpg.state.unlockedElevators || [1];
+        const unlocked = guide ? guide.unlockedElevators : (Rpg.state.unlockedElevators || [1]);
+        const typeLabel = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
+        const floorRow = (x) => {
+          const badges = [
+            x.isMaxFloor ? '최고 도달' : x.reached ? '도달' : '',
+            x.elevator ? (x.elevatorUnlocked ? '엘리베이터 해금' : '엘리베이터 잠김') : '',
+            x.hasChest ? (x.chestOpenedToday ? '오늘 상자 완료'
+              : x.richChest ? '풍성한 상자' : '상자') : '',
+            x.decayedNext ? `오늘 ${x.visitsToday}회 방문 · 다음 보상 ×0.4` : '',
+            x.rareClaimedToday ? '오늘 희귀 등장 소진' : ''
+          ].filter(Boolean).join(' · ');
+          const mobText = x.type === 'rest' ? '몬스터 없음 · 휴식의 샘'
+            : x.mobs.map((m) => `${m.nameJa}(${m.nameKo})`).join(' · ');
+          return `<div class="dungeon-floor-row${x.reached ? '' : ' unreached'}">
+            <strong>${x.floor}F ${typeLabel[x.type]}</strong>
+            <span>${Study.escapeHtml(x.biomeKo)} · ${Study.escapeHtml(x.jlptHint || '')}</span>
+            <span>${Study.escapeHtml(mobText)}</span>
+            ${badges ? `<span class="dungeon-floor-badges">${Study.escapeHtml(badges)}</span>` : ''}
+          </div>`;
+        };
         bodyHtml = `
           <div class="rpg-card">
             <div class="rpg-card-head"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span class="mini-tag">권장 Lv.1+</span></div>
@@ -3602,14 +3625,14 @@
               return `<button type="button" class="rpg-elev-btn btn-go-floor" data-f="${f}" ${ok ? '' : 'disabled'}>${f}F<span>${ok ? b.nameKo.slice(0, 4) : '잠김'}</span></button>`;
             }).join('')}
           </div>
-          <div class="rpg-card">
-            <div class="card-ex">
-              <strong>1~5F</strong> 지하철 폐역 터널 (먹물 슬라임 · 가나 박쥐 · 요괴 너구리)<br>
-              <strong>6~10F</strong> 요요기 이끼 동굴 (이끼 버섯 · 붓 유령 · <strong>10F 보스 大天狗</strong>)<br>
-              <strong>11~15F</strong> 붉은 도리이 석굴 (한자 골렘 · 여우불 정령)<br>
-              <strong>16~20F</strong> 먹빛 서예 고서고 (적귀 오니 · <strong>20F 최종보스 言霊大魔王</strong>)
-            </div>
+          ${guide ? `<div class="rpg-card">
+            <div class="dungeon-guide-line">최고 도달 ${guide.maxFloor}F · 해금 엘리베이터 ${guide.unlockedElevators.map((f) => `${f}F`).join(' · ') || '없음'}${guide.nextElevator
+              ? ` · 다음 해금 ${guide.nextElevator}F까지 ${guide.floorsToNextElevator}층`
+              : ' · 엘리베이터 전부 해금'}</div>
+            <div class="dungeon-guide-line">오늘 도달한 층 중 남은 상자 ${guide.chestsLeftToday}개 · 반복 감쇠 중인 층 ${guide.decayedFloorsToday}개</div>
           </div>
+          <div class="phone-section-label">${ico('list')} 층별 안내 (타입 · 등장 몬스터 · 오늘 상태)</div>
+          <div class="rpg-card">${guide.floors.map(floorRow).join('')}</div>` : ''}
         `;
       } else if (tab === 'mobdex') {
         // Cycle 23 monster codex: ecology/combat info (habitat, weak

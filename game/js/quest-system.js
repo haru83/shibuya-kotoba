@@ -1164,6 +1164,70 @@
     };
   }
 
+  // Cycle 124: dungeon tab floor guide. The tab showed five elevator
+  // buttons and one static biome paragraph — floor type
+  // (combat/treasure/rest/boss), which mobs actually spawn on a floor,
+  // whether its chest exists or was already opened today, same-day
+  // repeat decay, and how far the next elevator unlock is were all
+  // invisible until the player descended. One read model mirrors
+  // dungeon-system's floorTypeFor, chest spawn rule and biome mob
+  // pool filter so the guide never promises a chest or mob the floor
+  // cannot produce. farmLog is read without its date reset: a stale
+  // log means nothing happened today.
+  function getDungeonFloorGuide() {
+    if (!D) return null;
+    const maxFloor = Math.max(0, Math.min(20, state.maxFloorReached || 0));
+    const unlocked = [...new Set((state.unlockedElevators || [1])
+      .map((f) => Math.floor(Number(f)) || 0).filter((f) => f >= 1 && f <= 20))]
+      .sort((a, b) => a - b);
+    const profile = window.KotobaStudy && window.KotobaStudy.profile;
+    const log = profile && profile.farmLog;
+    const fresh = log && log.dateStr === farmTodayStr() ? log : null;
+    const todayCount = (table, f) => (fresh && fresh[table]
+      ? (Number(fresh[table][String(f)]) || 0) : 0);
+    const typeFor = (f) => (f === 10 || f === 20 ? 'boss'
+      : f % 5 === 4 ? 'rest' : f % 5 === 3 ? 'treasure' : 'combat');
+    const floors = [];
+    for (let f = 1; f <= 20; f++) {
+      const type = typeFor(f);
+      const biome = D.getBiomeForFloor(f);
+      const boss = type === 'boss'
+        ? Object.values(D.MONSTERS).find((m) => m.isBoss && m.bossFloor === f) : null;
+      const mobs = type === 'rest' ? []
+        : boss ? [boss]
+        : biome.mobs.map((id) => D.MONSTERS[id])
+          .filter((m) => m && (!m.floors || (f >= m.floors[0] && f <= m.floors[1])));
+      const visitsToday = todayCount('floors', f);
+      floors.push({
+        floor: f, type,
+        biomeKo: biome.nameKo, biomeJa: biome.nameJa, jlptHint: biome.jlptHint,
+        mobs: mobs.map((m) => ({ id: m.id, nameJa: m.nameJa, nameKo: m.nameKo })),
+        boss: boss ? { id: boss.id, nameJa: boss.nameJa, nameKo: boss.nameKo } : null,
+        // dungeon-system chest rule: never on boss floors.
+        hasChest: type !== 'boss'
+          && (type === 'treasure' || type === 'rest' || f === 5 || f === 15 || f % 2 === 1),
+        richChest: type === 'treasure' || f === 5 || f === 15,
+        elevator: f % 5 === 0 || f === 1,
+        elevatorUnlocked: unlocked.includes(f),
+        reached: f <= maxFloor,
+        isMaxFloor: f === maxFloor && maxFloor > 0,
+        visitsToday,
+        decayedNext: farmMultForVisits(visitsToday + 1) < 1,
+        chestOpenedToday: todayCount('chests', f) > 0,
+        rareClaimedToday: todayCount('rareFloors', f) > 0
+      });
+    }
+    const nextElevator = [1, 5, 10, 15, 20].find((f) => !unlocked.includes(f)) || null;
+    return {
+      floors, maxFloor, unlockedElevators: unlocked,
+      nextElevator,
+      floorsToNextElevator: nextElevator ? Math.max(0, nextElevator - maxFloor) : 0,
+      decayedFloorsToday: floors.filter((x) => x.decayedNext).length,
+      chestsLeftToday: floors.filter((x) => x.hasChest && x.reached
+        && !x.chestOpenedToday).length
+    };
+  }
+
   function getActiveQuests() {
     if (!D) return [];
     return Object.keys(state.activeQuests)
@@ -1858,6 +1922,7 @@
     getQuestDef,
     getAvailableQuests,
     getQuestPreview,
+    getDungeonFloorGuide,
     getActiveQuests,
     isQuestReadyToComplete,
     getTrackedQuest,

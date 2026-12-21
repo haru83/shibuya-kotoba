@@ -2246,6 +2246,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 123 quest preview checked');
 }
 
+// Cycle 124: dungeon tab must show per-floor type, spawn pool,
+// chest/decay state today and next elevator distance from the read
+// model, not one static biome paragraph.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function getDungeonFloorGuide()', 'getDungeonFloorGuide,',
+    'nextElevator', 'chestsLeftToday', 'decayedFloorsToday', 'chestOpenedToday']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 124 dungeon floor guide model missing: ${token}`);
+  }
+  for (const token of ['Rpg.getDungeonFloorGuide()', 'dungeon-floor-row',
+    'dungeon-guide-line', '층별 안내', '다음 해금']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 124 dungeon floor guide wiring missing: ${token}`);
+  }
+  if (!css.includes('body .dungeon-floor-row {')) {
+    fatal.push('style.css: cycle 124 dungeon floor row styles missing');
+  }
+  console.log('cycle 124 dungeon floor guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
