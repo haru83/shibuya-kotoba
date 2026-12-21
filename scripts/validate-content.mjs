@@ -1946,6 +1946,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 111 nested grammar +review checked');
 }
 
+// Cycle 112: bookmarks cover grammar (100), idioms (100), keigo
+// lessons (300) and diaries (300), not just vocab + anime quotes.
+// Every surface must render the shared button, and the bookmark
+// tab must reopen lesson saves and remove saves in place.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const token of ['function bookmarkBtnHtml(item, cls)',
+    'function bindBookmarkButtons(scope)',
+    "bookmarkBtnHtml({ type: 'grammar'", "bookmarkBtnHtml({ type: 'idiom'",
+    "bookmarkBtnHtml({ type: 'keigo'", "bookmarkBtnHtml({ type: 'diary'",
+    "bookmarkBtnHtml({ type: 'vocab'", 'btn-bm-open', 'btn-bm-remove',
+    'BOOKMARK_TYPE_LABELS']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 112 bookmark wiring missing: ${token}`);
+  }
+  const binds = (ui.match(/bindBookmarkButtons\(/g) || []).length;
+  if (binds < 4) fatal.push(`study-ui.js: cycle 112 expected >=4 bookmark binds (definition + keigo + diary + learn), got ${binds}`);
+  if (ui.includes('단어와 애니 명대사에서 북마크 버튼을 눌러')) {
+    fatal.push('study-ui.js: cycle 112 vocab/anime-only bookmark copy returned');
+  }
+  console.log('cycle 112 bookmark expansion checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

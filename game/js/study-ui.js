@@ -45,6 +45,42 @@
     });
   }
 
+  // Cycle 112: bookmarks used to exist only for vocab cards and the
+  // anime modal — grammar (100), idioms (100), keigo lessons (300)
+  // and diaries (300) had no save path at all. One shared button
+  // shape (data attributes carry the snapshot, like the vocab card)
+  // so every surface toggles through the same engine call, and the
+  // bookmark tab can reopen lesson-type saves.
+  const BOOKMARK_TYPE_LABELS = {
+    vocab: '단어', grammar: '문법', idiom: '관용구',
+    keigo: '경어', diary: '일기', quote: '애니 명대사'
+  };
+  function bookmarkBtnHtml(item, cls) {
+    const saved = Study.isBookmarked(item.type, item.id);
+    return `<button type="button"${item.btnId ? ` id="${Study.escapeHtml(item.btnId)}"` : ''} class="${cls || 'mini-pill-btn'} btn-bm ${saved ? 'active' : ''}" data-type="${Study.escapeHtml(item.type)}" data-id="${Study.escapeHtml(item.id)}" data-title="${Study.escapeHtml(item.title || '')}" data-reading="${Study.escapeHtml(item.reading || '')}" data-sub="${Study.escapeHtml(item.sub || '')}" data-ex="${Study.escapeHtml(item.exampleJa || '')}" aria-label="북마크 토글" aria-pressed="${saved}">${ico('bookmark')}${cls && cls.includes('tool-pill') ? ' 북마크' : ''}</button>`;
+  }
+  function bindBookmarkButtons(scope) {
+    const roots = Array.isArray(scope) ? scope : [scope];
+    const buttons = [];
+    for (const root of roots) {
+      if (!root) continue;
+      if (root.matches && root.matches('.btn-bm')) buttons.push(root);
+      if (root.querySelectorAll) root.querySelectorAll('.btn-bm').forEach((el) => buttons.push(el));
+    }
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const saved = Study.toggleBookmark({
+          type: btn.dataset.type, id: btn.dataset.id, title: btn.dataset.title,
+          reading: btn.dataset.reading || '', sub: btn.dataset.sub,
+          exampleJa: btn.dataset.ex
+        });
+        btn.classList.toggle('active', saved);
+        btn.setAttribute('aria-pressed', String(saved));
+        Sound.ui();
+      });
+    });
+  }
+
   // Speaker identity for dialogue lines: slot by first appearance of
   // line.speaker, never by turn parity — most keigo lessons run
   // ABBAB, so i % 2 flipped the A/B tag, side and colour against
@@ -783,6 +819,10 @@
           <span class="enc-badge">${hasStudioAudio ? `${ico('mic')} AI 성우 음성` : `${ico('volume')} TTS 음성`}</span>
           <button type="button" id="btn-keigo-playall" class="tool-pill-btn">${ico('play')} 전체 듣기</button>
           <button type="button" id="btn-keigo-kr" class="tool-pill-btn ${showKr ? 'active' : ''}">한국어</button>
+          ${bookmarkBtnHtml({ type: 'keigo', id: lesson.id, btnId: 'btn-keigo-bm',
+            title: lesson.title,
+            sub: `Lv.${lesson.level} / ${lesson.category} / 대화 ${(lesson.dialogue || []).length}문장`,
+            exampleJa: seqItems.length ? seqItems[0].text : '' }, 'tool-pill-btn')}
         </div>
         <div class="keigo-chat">${dialogueHtml}</div>
         <section class="enc-section">
@@ -794,6 +834,7 @@
       `;
 
       encounterBody.querySelector('#btn-keigo-playall').addEventListener('click', playAll);
+      bindBookmarkButtons(encounterBody);
 
       encounterBody.querySelector('#btn-keigo-kr').addEventListener('click', () => {
         showKr = !showKr;
@@ -1093,6 +1134,10 @@
           <span class="enc-badge">${Study.escapeHtml(diary.category)} / ${Study.escapeHtml(diary.level)}</span>
           <button type="button" id="btn-diary-tts" class="tool-pill-btn">${ico('volume')} 듣기</button>
           <button type="button" id="btn-diary-kr" class="tool-pill-btn ${showKr ? 'active' : ''}">한국어</button>
+          ${bookmarkBtnHtml({ type: 'diary', id: diary.id, btnId: 'btn-diary-bm',
+            title: diary.title,
+            sub: `${diary.titleKo} / ${diary.category} / ${diary.level}`,
+            exampleJa: diary.contentJp && diary.contentJp[0] ? diary.contentJp[0].text : '' }, 'tool-pill-btn')}
         </div>
         <article class="diary-article">
           <div class="diary-jp">${bodyHtml}</div>
@@ -1120,6 +1165,7 @@
         btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
       });
       encounterBody.querySelector('#btn-diary-kr').addEventListener('click', () => { showKr = !showKr; render(); });
+      bindBookmarkButtons(encounterBody);
       bindNestedGrammar(nestedGrammar.entries);
 
       encounterBody.querySelectorAll('.diary-opt').forEach((btn) => {
@@ -1968,7 +2014,6 @@
       listHeadHtml = codexHead + beginnerCard + catBar;
       learnItems = filtered;
       learnItemHtml = (w) => {
-        const bm = Study.isBookmarked('vocab', w.id);
         const codexSt = stateById.get(w.id);
         const owned = codexSt === 'collected';
         const seen = codexSt === 'seen';
@@ -2010,7 +2055,8 @@
               <div class="card-actions">
                 <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(w.word, w.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
                 <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
-                <button type="button" class="mini-pill-btn btn-bm ${bm ? 'active' : ''}" data-type="vocab" data-id="${w.id}" data-title="${Study.escapeHtml(w.word)}" data-reading="${Study.escapeHtml(w.reading || '')}" data-sub="${Study.escapeHtml(w.meaning)}" data-ex="${Study.escapeHtml(w.exampleJa)}" aria-label="북마크 토글">${ico('bookmark')}</button>
+                ${bookmarkBtnHtml({ type: 'vocab', id: w.id, title: w.word,
+                  reading: w.reading || '', sub: w.meaning, exampleJa: w.exampleJa || '' })}
               </div>
             </div>
             <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${owned ? '' : ` <small class="card-muted-note">${seen ? '발견 · 미수집' : '미수집'}</small>`}</div>
@@ -2055,6 +2101,10 @@
               <span class="jlpt-tag">${g.level}</span>
               <button type="button" class="mini-pill-btn btn-grammar-srs" data-gid="${g.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
               <button type="button" class="mini-pill-btn btn-codex-quiz" data-kind="grammar" data-qid="${g.id}">${done ? '퀴즈 다시' : '퀴즈'}</button>
+              ${bookmarkBtnHtml({ type: 'grammar', id: g.id, title: g.title,
+                reading: g.level, sub: g.summary,
+                exampleJa: (g.comparisonPoints || [])[0]
+                  ? String(g.comparisonPoints[0].exampleJa || '').replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '' })}
             </div>
           </div>
           <div class="card-kr">${Study.escapeHtml(g.summary)} <small class="card-cat-tag">${Study.escapeHtml(g.categoryLabel || '')}</small></div>
@@ -2088,6 +2138,8 @@
               <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(i.idiom, i.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
               <button type="button" class="mini-pill-btn btn-idiom-srs" data-iid="${i.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
               <button type="button" class="mini-pill-btn btn-codex-quiz" data-kind="idioms" data-qid="${i.id}">${done ? '퀴즈 다시' : '퀴즈'}</button>
+              ${bookmarkBtnHtml({ type: 'idiom', id: i.id, title: i.idiom,
+                reading: i.reading || '', sub: i.actualMeaning, exampleJa: i.exampleJa || '' })}
             </div>
           </div>
           <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small class="card-muted-note">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
@@ -2147,17 +2199,24 @@
       // all bookmarks rendered at once while 더 보기 still appeared
       // past 25 and clicking it re-rendered the identical list.
       learnItems = p.bookmarks;
-      listHeadHtml = p.bookmarks.length ? '' : `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어와 애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`;
-      learnItemHtml = (b) => `
-        <div class="phone-card">
+      listHeadHtml = p.bookmarks.length ? '' : `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어·문법·관용구 카드와 경어·일기·애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`;
+      learnItemHtml = (b) => {
+        const canOpen = b.type === 'keigo' || b.type === 'diary' || b.type === 'quote';
+        return `
+        <div class="phone-card bookmark-card">
           <div class="phone-card-head">
-            <span class="card-jp">${Study.escapeHtml(b.title)}</span>
-            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(b.type === 'vocab' ? wordTtsText(b.title, b.reading) : (b.exampleJa || b.title))}" data-audio="${Study.escapeHtml(b.type === 'vocab' ? '' : (b.audio || ''))}" aria-label="발음 듣기">${ico('volume')}</button>
+            <span class="card-jp">${Study.escapeHtml(b.title)} <small class="card-cat-tag">${Study.escapeHtml(BOOKMARK_TYPE_LABELS[b.type] || b.type)}</small></span>
+            <div class="card-actions">
+              <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml((b.type === 'vocab' || b.type === 'idiom') ? wordTtsText(b.title, b.reading) : (b.exampleJa || b.title))}" data-audio="${Study.escapeHtml(b.type === 'quote' ? (b.audio || '') : '')}" aria-label="발음 듣기">${ico('volume')}</button>
+              ${canOpen ? `<button type="button" class="mini-pill-btn btn-bm-open" data-type="${Study.escapeHtml(b.type)}" data-id="${Study.escapeHtml(b.id)}">열기</button>` : ''}
+              <button type="button" class="mini-pill-btn btn-bm-remove" data-type="${Study.escapeHtml(b.type)}" data-id="${Study.escapeHtml(b.id)}" aria-label="북마크 삭제">${ico('x')}</button>
+            </div>
           </div>
           <div class="card-kr">${Study.escapeHtml(b.sub)}</div>
           ${b.exampleJa ? `<div class="card-ex">${Study.escapeHtml(b.exampleJa)}</div>` : ''}
         </div>
       `;
+      };
     }
 
     const totalMatched = learnItems.length;
@@ -2343,13 +2402,30 @@
       });
     });
 
-    learnQueryAll(scope, '.btn-bm').forEach((btn) => {
+    bindBookmarkButtons(scope);
+
+    // Cycle 112: bookmark tab cards can reopen lesson saves and
+    // remove any save in place (before, the tab was a read-only
+    // snapshot list with no way back to the lesson or to unsave).
+    learnQueryAll(scope, '.btn-bm-open').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const saved = Study.toggleBookmark({
-          type: btn.dataset.type, id: btn.dataset.id, title: btn.dataset.title,
-          reading: btn.dataset.reading || '', sub: btn.dataset.sub, exampleJa: btn.dataset.ex
-        });
-        btn.classList.toggle('active', saved);
+        const { type, id } = btn.dataset;
+        if (type === 'keigo') {
+          const lesson = Study.db.keigo.find((x) => x.id === id);
+          if (lesson) openKeigoModal(lesson);
+        } else if (type === 'diary') {
+          const diary = Study.db.diaries.find((x) => x.id === id);
+          if (diary) openDiaryModal(diary);
+        } else if (type === 'quote') {
+          const quote = Study.db.animeQuotes.find((x) => x.id === id);
+          if (quote) openAnimeModal(quote);
+        }
+      });
+    });
+    learnQueryAll(scope, '.btn-bm-remove').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const saved = Study.toggleBookmark({ type: btn.dataset.type, id: btn.dataset.id });
+        if (!saved) renderLearnTab();
         Sound.ui();
       });
     });
