@@ -2671,6 +2671,40 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 141 weather guide checked');
 }
 
+// Cycle 142: rare-event guide must stay wired and the mirrored
+// chances/payouts must not drift from dungeon/outskirts code.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const dungeon = readFileSync(new URL('../game/js/dungeon-system.js', import.meta.url), 'utf8');
+  const outskirts = readFileSync(new URL('../game/js/outskirts-system.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getRareEventGuide(') || !engine.includes('getRareEventGuide,')) {
+    fatal.push('study-engine.js: cycle 142 getRareEventGuide missing or not exported');
+  }
+  if (!studyUi.includes('rareGuideHtml()') || !studyUi.includes('rare-guide-summary')
+    || !studyUi.includes('rare-row') || !studyUi.includes('Study.getRareEventGuide')) {
+    fatal.push('study-ui.js: cycle 142 rare-event guide missing from phone home');
+  }
+  for (const lit of ['rareRoll >= 0.16', 'rareRoll < 0.16', 'rareRoll >= 0.10',
+    'fleeTimer: o.golden ? 18 : 0',
+    'hp: Math.round(base.hp * 0.6), xp: base.xp * 2, yen: base.yen * 2',
+    "dropId: 'kotodama_stone', dropChance: 0.5",
+    'hp: Math.round(base.hp * 0.75), xp: base.xp * 3, yen: base.yen * 6',
+    "dropId: 'kotodama_stone', dropChance: 1.0",
+    ")() < 0.12 ? 'storm'"]) {
+    if (!dungeon.includes(lit)) {
+      fatal.push(`dungeon-system.js: cycle 142 rare-event constant drifted (${lit})`);
+    }
+  }
+  for (const lit of ['if (Math.random() < 0.3 && nodes.length)',
+    'const gatherQty = wasGolden && gatherMult >= 1 ? 3 : 1']) {
+    if (!outskirts.includes(lit)) {
+      fatal.push(`outskirts-system.js: cycle 142 golden-node constant drifted (${lit})`);
+    }
+  }
+  console.log('cycle 142 rare-event guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

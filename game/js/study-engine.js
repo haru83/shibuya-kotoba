@@ -6534,6 +6534,46 @@
     };
   }
 
+  // Cycle 142: rare-event guide. The golden mob (10%), kotodama
+  // wisp (6%), kotodama storm (12%) and golden gathering node (30%)
+  // chances, their payouts, the 18s flee timer, the date+floor KST
+  // seed and the once-per-floor-per-day claim all lived in
+  // dungeon-system/outskirts-system, so a rare spawn looked like
+  // pure luck with no way to plan around it. This read model
+  // mirrors those constants (validate-content drift guard) and
+  // reads today's claimed rare floors without claiming or
+  // mutating the profile; a stale farmLog date reads as fresh.
+  function getRareEventGuide(now) {
+    const today = toDateStr(now || new Date());
+    const log = profile && profile.farmLog;
+    const fresh = log && log.dateStr === today ? log : null;
+    const typeFor = (f) => (f === 10 || f === 20 ? 'boss'
+      : f % 5 === 4 ? 'rest' : f % 5 === 3 ? 'treasure' : 'combat');
+    const eligibleFloors = [];
+    for (let f = 1; f <= 20; f++) {
+      const t = typeFor(f);
+      if (t === 'combat' || t === 'treasure') eligibleFloors.push(f);
+    }
+    const claimedFloors = fresh && fresh.rareFloors
+      ? Object.keys(fresh.rareFloors)
+        .map((k) => Math.floor(Number(k)))
+        .filter((f) => eligibleFloors.includes(f) && Number(fresh.rareFloors[String(f)]) > 0)
+        .sort((a, b) => a - b)
+      : [];
+    return {
+      dateStr: today,
+      eligibleFloors,
+      claimedFloors,
+      claimedCount: claimedFloors.length,
+      unclaimedCount: eligibleFloors.length - claimedFloors.length,
+      golden: { chancePct: 10, hpMult: 0.75, xpMult: 3, yenMult: 6, stoneChancePct: 100 },
+      wisp: { chancePct: 6, hpMult: 0.6, xpMult: 2, yenMult: 2, stoneChancePct: 50 },
+      storm: { chancePct: 12, yenMult: 2 },
+      goldenNode: { chancePct: 30, qtyMult: 3 },
+      fleeSec: 18,
+    };
+  }
+
   const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
   const LEVEL_TEST_DOMAIN_TIPS = {
     keigo: 'NPC 경어 회화로 실전 표현을 익혀보세요.',
@@ -7071,6 +7111,7 @@
     rewardSlotCount,
     getDailyRewardGuide,
     getWeatherGuide,
+    getRareEventGuide,
     SIGN_FULL_REWARD_PER_DAY,
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,

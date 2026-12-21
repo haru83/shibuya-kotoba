@@ -439,6 +439,34 @@
         ${rows}
       </div>`;
   }
+  // Cycle 142: rare-event chances. Golden/wisp/storm/golden-node
+  // odds and payouts lived in dungeon/outskirts code only.
+  function rareGuideHtml() {
+    if (!Study.getRareEventGuide) return '';
+    const g = Study.getRareEventGuide();
+    const rows = [
+      { head: `황금 몬스터 ${g.golden.chancePct}%`,
+        detail: `미궁 전투·보물층 입장 시 굴려요 · 체력 ×${g.golden.hpMult} · XP ×${g.golden.xpMult} · ¥ ×${g.golden.yenMult} · 언령석 확정 드롭 · ${g.fleeSec}초 안에 잡지 않으면 도망가요 (방향 힌트+소리로 알려줘요)` },
+      { head: `언령 위습 言霊ウィスプ ${g.wisp.chancePct}%`,
+        detail: `같은 굴림의 다음 구간이에요 · 잡으면 아직 수집 안 한 단어 1개 확정 등록 · 체력 ×${g.wisp.hpMult} · XP·¥ ×${g.wisp.xpMult} · 언령석 ${g.wisp.stoneChancePct}% · 수집할 단어가 없으면 황금 몬스터로 바뀌어요 · ${g.fleeSec}초 제한` },
+      { head: `언령 폭풍 ${g.storm.chancePct}%`,
+        detail: `미궁 전투·보물층에서 따로 굴려요 · 그 층의 ¥ 드롭 ×${g.storm.yenMult} · 황금/위습과 겹칠 수 있어요` },
+      { head: `황금 채집 ${g.goldenNode.chancePct}%`,
+        detail: `요요기 숲길 입장마다 채집 노드 1개가 황금으로 빛나요 · 전액 보상 구간이면 수확 ×${g.goldenNode.qtyMult}개, 같은 아이템 반복 감쇠 중이면 ×1개예요` },
+      { head: '굴림 규칙',
+        detail: '미궁 굴림은 날짜(KST)+층으로 고정돼요 · 나갔다 들어와도 다시 굴리지 않고, 황금/위습 기회는 층마다 하루 1번만 써요 · 보스층·휴식층에는 나오지 않아요' },
+    ].map((row) => `
+      <div class="daily-reward-row rare-row">
+        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
+        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
+      </div>`).join('');
+    return `
+      <div class="phone-section-label">${ico('star')} 희귀 이벤트</div>
+      <div class="phone-card daily-reward-guide rare-guide">
+        <div class="daily-reward-summary rare-guide-summary"><strong>오늘 미궁 희귀 기회 ${g.unclaimedCount}/${g.eligibleFloors.length}층 남음</strong><span>${g.claimedCount ? `사용한 층: ${g.claimedFloors.map((f) => f + 'F').join(' · ')}` : '아직 사용한 층이 없어요'} · KST 자정 초기화</span></div>
+        ${rows}
+      </div>`;
+  }
   function bindTodayPlan(rerender) {
     phoneBody.querySelectorAll('[data-plan-kind]').forEach((row) => {
       row.addEventListener('click', () => {
@@ -1637,6 +1665,8 @@
       ${dailyRewardGuideHtml()}
 
       ${weatherGuideHtml()}
+
+      ${rareGuideHtml()}
 
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">
