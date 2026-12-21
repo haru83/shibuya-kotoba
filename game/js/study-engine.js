@@ -29,7 +29,13 @@
   // cliff — 4 active days + 30 reviews, one reward claim per week.
   const WEEKLY_ACTIVE_TARGET = 4;
   const WEEKLY_REVIEW_TARGET = 30;
-  const WEEKLY_REWARD = { stamps: 3, yen: 1000 };
+  // Cycle 33: weekly goal gains a combat leg (kills/gathers/distinct
+  // dungeon floors) so the action half of the game feeds the same
+  // Mon-Sun promise as reviews, instead of only the study half.
+  const WEEKLY_COMBAT_TARGET = 20;
+  const WEEKLY_REWARD = { stamps: 4, yen: 1500 };
+  const LEARNING_QUEST_TYPES = ['QUIZ', 'LESSON', 'REVIEW', 'DIARY'];
+  const COMBAT_QUEST_TYPES = ['HUNT', 'DUNGEON', 'GATHER'];
   // Cycle 28: stratified level test + repeat-reward cooldowns. Band
   // weights make easy-only correct answers cap out below the top
   // ranks; full rewards for the level test (1/day) and diary writing
@@ -79,14 +85,21 @@
     { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '실전 회화 첫걸음', description: 'NPC 경어 회화 또는 애니 퀴즈 1회 완료', icon: 'chat' },
     { type: 'REVIEW', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '기억의 언령', description: 'FSRS 단어 복습 3개 완료', icon: 'repeat' },
     { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '시부야 한 줄 일기', description: '일본어 작문·첨삭 1회 완료', icon: 'pen' },
+    { type: 'HUNT', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '요요기 순찰', description: '몬스터 3마리 처치 (이름 단어가 복습 덱에 등록돼요)', icon: 'sword' },
+    { type: 'GATHER', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '숲길 채집', description: '재료 3회 채집 (재료 단어가 복습 덱에 등록돼요)', icon: 'bag' },
 
     { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '네온 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: 'target' },
     { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: 'walk' },
     { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: 'book' },
+    { type: 'HUNT', requirement: 8, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '언령 토벌대', description: '몬스터 8마리 처치', icon: 'sword' },
+    { type: 'DUNGEON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '미궁 탐사', description: '던전 서로 다른 층 2곳 진입', icon: 'flame' },
+    { type: 'GATHER', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '재료 비축', description: '재료 6회 채집', icon: 'bag' },
 
     { type: 'REVIEW', requirement: 10, rewardStamps: 5, xpReward: 50, yenReward: 2800, difficulty: 'HARD', title: '기억력 천재', description: 'FSRS 단어 복습 10개 완료', icon: 'star' },
     { type: 'LESSON', requirement: 3, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '시부야 정화 마스터', description: '경어·일기·애니 레슨 3회 완료', icon: 'trophy' },
-    { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: 'flame' }
+    { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: 'flame' },
+    { type: 'HUNT', requirement: 15, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '시부야 수호자', description: '몬스터 15마리 처치', icon: 'trophy' },
+    { type: 'DUNGEON', requirement: 4, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '심층 공략', description: '던전 서로 다른 층 4곳 진입', icon: 'flame' }
   ];
 
   // --- SVG ICON HELPER (References inline #k-ico-* sprite in index.html) ---
@@ -596,7 +609,7 @@
       newCardPromotion: { dateStr: '', count: 0 },
       bookmarks: [],
       completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
-      daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
+      daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0, HUNT: 0, DUNGEON: 0, GATHER: 0 }, floors: [], claimed: {} },
       wardrobe: { owned: [], equipped: {}, activeItemId: null },
       activeCharacter: 'shiba',
       // Cycle 16 pet bond: per-breed growth so switching breeds never
@@ -624,7 +637,7 @@
       // Cycle 27 weekly goal state for the current Mon-Sun week.
       // weekStart '' = not yet initialized; ensureWeeklyGoal derives
       // progress from reviewLog so pre-cycle-27 activity still counts.
-      weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, claimed: false },
+      weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, combat: 0, claimed: false },
       // Cycle 28 repeat-reward cooldown counters (KST date-scoped);
       // cycle 31 adds sign/purge/boss counters (additive).
       rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0 }
@@ -745,7 +758,7 @@
   }
   // Cycle 27: weeklyGoal is additive; corrupt fields reset per-field.
   function sanitizeWeeklyGoal(raw) {
-    const out = { weekStart: '', activeDays: [], reviews: 0, claimed: false };
+    const out = { weekStart: '', activeDays: [], reviews: 0, combat: 0, claimed: false };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.weekStart === 'string' && parseDateStr(raw.weekStart)) {
       out.weekStart = raw.weekStart;
@@ -756,6 +769,9 @@
     }
     if (typeof raw.reviews === 'number' && Number.isFinite(raw.reviews) && raw.reviews > 0) {
       out.reviews = Math.floor(raw.reviews);
+    }
+    if (typeof raw.combat === 'number' && Number.isFinite(raw.combat) && raw.combat > 0) {
+      out.combat = Math.floor(raw.combat);
     }
     out.claimed = raw.claimed === true;
     return out;
@@ -916,14 +932,29 @@
   // Ensure daily quest container matches today (KST)
   function ensureDailyReset() {
     const today = toDateStr(new Date());
-    if (profile.daily.dateStr !== today) {
+    if (!isPlainObject(profile.daily) || profile.daily.dateStr !== today) {
       profile.daily = {
         dateStr: today,
-        progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 },
+        progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0, HUNT: 0, DUNGEON: 0, GATHER: 0 },
+        floors: [],
         claimed: {}
       };
       saveProfile();
+      return;
     }
+    // Cycle 33: same-day saves from before combat quest types existed
+    // get the new counters backfilled instead of reading undefined.
+    if (!isPlainObject(profile.daily.progress)) profile.daily.progress = {};
+    for (const t of [...LEARNING_QUEST_TYPES, ...COMBAT_QUEST_TYPES]) {
+      const v = profile.daily.progress[t];
+      profile.daily.progress[t] = (typeof v === 'number' && Number.isFinite(v) && v > 0)
+        ? Math.floor(v) : 0;
+    }
+    if (!Array.isArray(profile.daily.floors)) profile.daily.floors = [];
+    profile.daily.floors = [...new Set(profile.daily.floors
+      .map((f) => Math.floor(Number(f)))
+      .filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))];
+    if (!isPlainObject(profile.daily.claimed)) profile.daily.claimed = {};
   }
 
   // --- WEEKLY GOAL + RETURN SUMMARY (cycle 27) ---
@@ -938,7 +969,7 @@
     const weekEnd = addDaysToDateStr(weekStart, 6);
     let state = sanitizeWeeklyGoal(profile.weeklyGoal);
     if (state.weekStart !== weekStart) {
-      state = { weekStart, activeDays: [], reviews: 0, claimed: false };
+      state = { weekStart, activeDays: [], reviews: 0, combat: 0, claimed: false };
     }
     const derivedDays = new Set(state.activeDays);
     let derivedReviews = 0;
@@ -960,7 +991,8 @@
     const state = ensureWeeklyGoal(now);
     const activeCount = state.activeDays.length;
     const complete = activeCount >= WEEKLY_ACTIVE_TARGET
-      && state.reviews >= WEEKLY_REVIEW_TARGET;
+      && state.reviews >= WEEKLY_REVIEW_TARGET
+      && (state.combat || 0) >= WEEKLY_COMBAT_TARGET;
     return {
       weekStart: state.weekStart,
       weekEnd: addDaysToDateStr(state.weekStart, 6),
@@ -969,6 +1001,8 @@
       activeTarget: WEEKLY_ACTIVE_TARGET,
       reviews: state.reviews,
       reviewTarget: WEEKLY_REVIEW_TARGET,
+      combat: state.combat || 0,
+      combatTarget: WEEKLY_COMBAT_TARGET,
       complete,
       claimed: state.claimed,
       claimable: complete && !state.claimed,
@@ -989,6 +1023,29 @@
     const state = markWeeklyActivity(now);
     state.reviews += 1;
     return state;
+  }
+  // Cycle 33: combat progress funnel. Kills/gathers/distinct dungeon
+  // floors advance today's combat quest and the weekly combat leg and
+  // mark an active day — but never the learning streak: only study
+  // activity (LEARNING_QUEST_TYPES) may keep a streak alive.
+  // DUNGEON counts distinct floors per day so re-entering one floor
+  // cannot farm it. Returns the amount actually credited.
+  function recordCombatProgress(type, amount, opts) {
+    if (!COMBAT_QUEST_TYPES.includes(type)) return 0;
+    ensureDailyReset();
+    let credit = Math.max(0, Math.floor(Number(amount) || 0));
+    if (type === 'DUNGEON') {
+      const floor = Math.floor(Number(opts && opts.floor) || 0);
+      if (floor < 1 || floor > 20 || profile.daily.floors.includes(floor)) return 0;
+      profile.daily.floors.push(floor);
+      credit = 1;
+    }
+    if (credit <= 0) return 0;
+    profile.daily.progress[type] += credit;
+    const state = markWeeklyActivity();
+    state.combat = (state.combat || 0) + credit;
+    saveProfile();
+    return credit;
   }
   function claimWeeklyGoalReward() {
     const goal = getWeeklyGoal();
@@ -1083,7 +1140,13 @@
     const rng = createSeededRng(seed);
     const levels = ['EASY', 'MEDIUM', 'HARD'];
     return levels.map((diff) => {
-      const pool = QUEST_TEMPLATES.filter((q) => q.difficulty === diff);
+      // Cycle 33: guarantee the daily set mixes both halves of the
+      // game — EASY is study, MEDIUM is combat, HARD is either — so
+      // combat always has a daily goal and study always keeps one.
+      const pool = QUEST_TEMPLATES.filter((q) => q.difficulty === diff
+        && (diff === 'EASY' ? LEARNING_QUEST_TYPES.includes(q.type)
+          : diff === 'MEDIUM' ? COMBAT_QUEST_TYPES.includes(q.type)
+          : true));
       const tpl = pool[Math.floor(rng() * pool.length)];
       const id = `q-${seed}-${diff}-${tpl.type}`;
       const current = profile.daily.progress[tpl.type] || 0;
@@ -1096,7 +1159,12 @@
   function awardReward({ xp = 0, stamps = 0, yen = 0, purified = 0, questType = null }) {
     ensureDailyReset();
     markWeeklyActivity();
-    const streakInfo = evaluateStreakOnActivity();
+    // Cycle 33: the streak is a learning streak. Combat/claim rewards
+    // used to evaluate it too, so a day of only fighting kept the
+    // streak alive with zero study. Only learning quest types move it.
+    const streakInfo = LEARNING_QUEST_TYPES.includes(questType)
+      ? evaluateStreakOnActivity()
+      : { changed: false, freezeUsed: false, broken: false };
     const oldLevel = profile.level;
     profile.xp += xp;
     profile.level = calculateLevel(profile.xp);
@@ -1104,7 +1172,12 @@
     profile.yen += yen;
     if (purified > 0) profile.purifiedPct = Math.min(100, profile.purifiedPct + purified);
 
-    if (questType && profile.daily.progress[questType] !== undefined) {
+    if (COMBAT_QUEST_TYPES.includes(questType)) {
+      // Route through the combat funnel (weekly leg + active day).
+      // recordCombatProgress saves; the saveProfile below re-saves
+      // with the reward fields applied, so nothing is lost.
+      recordCombatProgress(questType, 1);
+    } else if (questType && profile.daily.progress[questType] !== undefined) {
       profile.daily.progress[questType] += 1;
     }
 
@@ -2816,6 +2889,8 @@
     getReturnSummary,
     WEEKLY_ACTIVE_TARGET,
     WEEKLY_REVIEW_TARGET,
+    WEEKLY_COMBAT_TARGET,
+    recordCombatProgress,
     buildReviewChoices,
     checkTypedAnswer,
     clozeExample,

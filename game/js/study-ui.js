@@ -103,10 +103,12 @@
     const dots = Array.from({ length: w.activeTarget }, (_, i) =>
       `<span class="weekly-dot${i < w.activeCount ? ' on' : ''}"></span>`).join('');
     const pct = Math.min(100, Math.round((w.reviews / w.reviewTarget) * 100));
+    const combatPct = Math.min(100, Math.round(((w.combat || 0) / (w.combatTarget || 20)) * 100));
     return `<div class="weekly-goal-box">
       <div class="weekly-goal-head"><strong>이번 주 목표</strong><span>${w.weekStart.slice(5)} ~ ${w.weekEnd.slice(5)} · ${w.daysLeft}일 남음</span></div>
       <div class="weekly-goal-row"><span>활동일 ${w.activeCount}/${w.activeTarget}일</span><span class="weekly-dots">${dots}</span></div>
       <div class="weekly-goal-row"><span>복습 ${w.reviews}/${w.reviewTarget}개</span><span class="weekly-bar"><span style="width:${pct}%"></span></span></div>
+      <div class="weekly-goal-row"><span>전투·탐험 ${w.combat || 0}/${w.combatTarget || 20}회</span><span class="weekly-bar"><span style="width:${combatPct}%"></span></span></div>
       ${w.claimable
         ? `<button type="button" id="btn-weekly-claim" class="btn-primary-sm" style="margin-top:8px">주간 보상 받기 (스탬프 ${w.reward.stamps} · ¥${w.reward.yen.toLocaleString()})</button>`
         : w.claimed ? '<div class="weak-tip">이번 주 보상 수령 완료. 다음 주에 또 만나요!</div>' : ''}

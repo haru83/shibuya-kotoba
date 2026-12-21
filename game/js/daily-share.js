@@ -205,6 +205,10 @@
     lines.push('<div class="weekly-goal-row"><span>복습 ' + w.reviews + '/' + w.reviewTarget
       + '개 · ' + w.daysLeft + '일 남음</span><span class="weekly-bar"><span style="width:'
       + pct + '%"></span></span></div>');
+    var combatPct = Math.min(100, Math.round(((w.combat || 0) / (w.combatTarget || 20)) * 100));
+    lines.push('<div class="weekly-goal-row"><span>전투·탐험 ' + (w.combat || 0) + '/' + (w.combatTarget || 20)
+      + '회</span><span class="weekly-bar"><span style="width:'
+      + combatPct + '%"></span></span></div>');
     if (w.claimable) {
       lines.push('<button type="button" class="daily-share-btn weekly-claim-btn" id="weekly-claim-title">주간 보상 받기 (스탬프 '
         + w.reward.stamps + ' · ¥' + w.reward.yen.toLocaleString() + ')</button>');

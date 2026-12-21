@@ -733,6 +733,10 @@
   // --- PROGRESS RECORDERS ---
   function recordKill(mobId) {
     state.stats.totalKills = (state.stats.totalKills || 0) + 1;
+    // Cycle 33: kills feed the daily HUNT quest + weekly combat leg.
+    if (window.KotobaStudy && window.KotobaStudy.recordCombatProgress) {
+      window.KotobaStudy.recordCombatProgress('HUNT', 1);
+    }
     // Cycle 23: single choke point for the monster codex (all five
     // call sites — dungeon normal/ougi/pet, outskirts normal/pet —
     // funnel through here).
@@ -783,6 +787,11 @@
 
   function recordGather(itemId, qty) {
     state.stats.totalGathered = (state.stats.totalGathered || 0) + (qty || 1);
+    // Cycle 33: one credit per gather event (golden x3 qty must not
+    // triple-count the daily GATHER quest).
+    if (window.KotobaStudy && window.KotobaStudy.recordCombatProgress) {
+      window.KotobaStudy.recordCombatProgress('GATHER', 1);
+    }
     addItem(itemId, qty || 1);
     // Also register the gathered item word into FSRS review deck for natural learning!
     const it = D && D.ITEMS[itemId];
@@ -800,6 +809,10 @@
 
   function recordFloorReached(floor) {
     const f = Math.max(1, Number(floor) || 1);
+    // Cycle 33: distinct floors per day feed the DUNGEON quest.
+    if (window.KotobaStudy && window.KotobaStudy.recordCombatProgress) {
+      window.KotobaStudy.recordCombatProgress('DUNGEON', 1, { floor: f });
+    }
     if (f > state.maxFloorReached) state.maxFloorReached = f;
     state.stats.floorsCleared = Math.max(state.stats.floorsCleared || 0, f);
     save();

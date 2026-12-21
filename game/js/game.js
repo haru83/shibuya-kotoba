@@ -2855,7 +2855,7 @@
             });
           }
           const r = purgeFull
-            ? Study.awardReward({ xp: 35, stamps: 2, yen: 2000, purified: 18, questType: 'QUIZ' })
+            ? Study.awardReward({ xp: 35, stamps: 2, yen: 2000, purified: 18, questType: 'HUNT' })
             : Study.awardReward({ xp: 5 });
           handleStudyReward(r, purgeFull
             ? `渋谷駅 [閉] 봉인 정화! (+35 XP, 스탬프 +2${picked ? `, 「${picked.word}」 도감 등록` : ''})`
@@ -3045,7 +3045,7 @@
       const bossFull = !Study.claimRewardSlot
         || Study.claimRewardSlot('boss', Study.BOSS_FULL_REWARD_PER_DAY || 1);
       const r = bossFull
-        ? Study.awardReward({ xp: 60, stamps: 4, yen: 6000, purified: 20, questType: 'LESSON' })
+        ? Study.awardReward({ xp: 60, stamps: 4, yen: 6000, purified: 20, questType: 'HUNT' })
         : Study.awardReward({ xp: 24, yen: 2400, purified: 8 });
       handleStudyReward(r, bossFull
         ? 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥6,000)'
