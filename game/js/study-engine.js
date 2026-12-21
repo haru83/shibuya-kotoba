@@ -3784,7 +3784,7 @@
       speaker: `AI WANGWANG // ${target.categoryLabel}`,
       hint: `주제 힌트: ${target.topicLabel || target.categoryLabel}`,
       hintAfterWrong: `예문 힌트: ${target.exampleKo}`,
-      jpHtml: `${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
+      jpHtml: `${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:calc(12px * var(--ui-font-scale, 1));color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
       tts: target.reading || target.word,
       kr: '오염된 시부야 간판의 정확한 한국어 뜻은?',
       choices,
@@ -3919,7 +3919,7 @@
         correct: idx === q.quiz.correctIndex
       }));
       return {
-        bossHtml: `<span style="font-size:11px;color:#ffd53d;display:block">[${escapeHtml(q.animeTitleKo)} · ${escapeHtml(q.characterJa)}]</span>${buildRubyHtml(q.quoteJa, q.quoteReading, showPitch)}`,
+        bossHtml: `<span style="font-size:calc(11px * var(--ui-font-scale, 1));color:#ffd53d;display:block">[${escapeHtml(q.animeTitleKo)} · ${escapeHtml(q.characterJa)}]</span>${buildRubyHtml(q.quoteJa, q.quoteReading, showPitch)}`,
         kr: `${q.quoteKo} — Q: ${q.quiz.question}`,
         tts: q.quoteJa,
         audio: q.audio,
@@ -3947,7 +3947,7 @@
         const q = pickRandom(lesson.quiz);
         const firstLine = lesson.dialogue && lesson.dialogue[0];
         return {
-          bossHtml: `<span style="font-size:11px;color:#00f0ff;display:block">[경어 패링 · ${escapeHtml(lesson.title)}]</span>${firstLine ? buildRubyHtml(firstLine.text, firstLine.pronunciation, showPitch) : escapeHtml(q.question)}`,
+          bossHtml: `<span style="font-size:calc(11px * var(--ui-font-scale, 1));color:#00f0ff;display:block">[경어 패링 · ${escapeHtml(lesson.title)}]</span>${firstLine ? buildRubyHtml(firstLine.text, firstLine.pronunciation, showPitch) : escapeHtml(q.question)}`,
           kr: `${firstLine ? firstLine.translation + ' — ' : ''}${q.question}`,
           tts: firstLine ? firstLine.text : q.answer,
           audio: lesson.audioFiles ? lesson.audioFiles[0] : null,

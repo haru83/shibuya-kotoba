@@ -27,7 +27,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Hiragino Sans", sans-serif;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
 body:not(.furigana-on) rt {
@@ -3820,3 +3820,164 @@ body:not(.theme-night) .plan-row.done{border-color:rgba(22,163,74,.5)}
 .beginner-track-card{border-color:rgba(71,255,156,.55);background:rgba(71,255,156,.07)}
 .beginner-track-card .codex-bar span{background:linear-gradient(90deg,#47ff9c,#2dd4bf)}
 body:not(.theme-night) .beginner-track-card{background:rgba(22,163,74,.07);border-color:rgba(22,163,74,.4)}
+
+/* Cycle 51: font scale reaches every phone/study reading surface
+   (cycle 19 covered only 14 selectors; FSRS review, keigo/anime/diary
+   lessons, codex, quests, today-plan and daily words stayed fixed px),
+   and pinch zoom is allowed on reading surfaces. Gameplay surfaces
+   (canvas camera pinch, joystick, action buttons) keep touch-action:
+   none so browser zoom never fights the controls. */
+:where(.phone-body, dialog.study-dialog, .daily-panel) { font-size: calc(14px * var(--ui-font-scale)); }
+:where(.phone-body, dialog.study-dialog) :where(button) { font-size: calc(13px * var(--ui-font-scale)); }
+:where(.phone-body, dialog.study-dialog) :where(input, textarea, select) { font-size: calc(16px * var(--ui-font-scale)); }
+.quest-diff { font-size: calc(8px * var(--ui-font-scale)); }
+.word-card-tag,
+.parry-btn .p-tag,
+.jlpt-tag,
+.phone-badge,
+.mini-tag,
+.fsrs-rate span,
+.shop-meta span,
+.stats-grid span,
+.rpg-stat-chip span,
+.rpg-elev-btn span { font-size: calc(9px * var(--ui-font-scale)); }
+.guided-badge,
+.shop-door-badge .nb-title { font-size: calc(9.5px * var(--ui-font-scale)); }
+.quest-pill,
+.parry-eyebrow,
+.phone-footer,
+.phone-tabs-6 .p-tab,
+.quest-desc,
+.quest-claimed,
+.btn-claim-quest,
+.fsrs-src,
+.fsrs-rate,
+.write-hint,
+.shop-meta,
+.shop-btn,
+.enc-badge,
+.speaker-tag,
+.anime-persona-tag,
+.fsrs-mode-badge,
+.review-calib-note,
+.weak-chip { font-size: calc(10px * var(--ui-font-scale)); }
+.rpg-obj-pill { font-size: calc(10.5px * var(--ui-font-scale)); }
+.mini-audio-btn,
+.p-tab,
+.card-kr,
+.card-ex,
+.travel-btn span,
+.phone-section-label,
+.repair-banner,
+.mini-pill-btn,
+.quest-rew,
+.review-meta-row,
+.fsrs-ex span,
+.write-prompt-txt,
+.sub-pill,
+.cat-chip,
+.tool-pill-btn,
+.tutor-diff,
+.shiba-stage-info,
+.shop-meta strong,
+.lt-saved-badge,
+.k-speaker,
+.anime-context,
+.lt-reward-pill,
+.lt-breakdown-chip,
+.lt-tip,
+.shop-door-badge,
+.chant-eyebrow,
+.weakness-box,
+.weekly-goal-box,
+.review-focus-note,
+.plan-detail { font-size: calc(11px * var(--ui-font-scale)); }
+.rpg-passive-banner { font-size: calc(11.5px * var(--ui-font-scale)); }
+.word-card-meaning,
+.speaker-name,
+.parry-boss-kr,
+.phone-notch,
+.quest-title,
+.fsrs-reading,
+.fsrs-ex,
+.empty-state,
+.res-ok,
+.res-bad,
+.tutor-err,
+.dialog-title small,
+.k-kr,
+.enc-mini-card,
+.enc-vocab-chip,
+.diary-kr,
+.lt-step-num,
+.lt-sub,
+.lt-comment,
+.rpg-jp-quote,
+.story-title,
+.story-speaker,
+.story-progress,
+.story-choice-read,
+.fsrs-prompt,
+.plan-claim-btn { font-size: calc(12px * var(--ui-font-scale)); }
+.plan-label { font-size: calc(12.5px * var(--ui-font-scale)); }
+#word-card-reading,
+.parry-time-num,
+.parry-btn .p-jp,
+.travel-btn strong,
+.guided-hero-btn strong,
+.shiba-stage-info strong,
+.stats-grid strong,
+.enc-sec-title,
+.enc-opt-btn,
+.anime-line-kr,
+.rpg-stat-chip strong,
+.rpg-card-head strong,
+.rpg-elev-btn,
+.daily-codex,
+.chant-head,
+.story-read,
+.story-choice-ko,
+.death-source,
+.death-quiz-result,
+.death-fee,
+.review-choice,
+.review-feedback,
+.return-card,
+.today-plan-head { font-size: calc(13px * var(--ui-font-scale)); }
+.enc-q-prompt,
+.daily-choice,
+.story-ko,
+.death-choice,
+.return-title { font-size: calc(14px * var(--ui-font-scale)); }
+.card-jp,
+.dialog-title,
+.k-jp,
+.daily-reading,
+.death-quiz-q,
+.plan-mark { font-size: calc(15px * var(--ui-font-scale)); }
+.fsrs-meaning,
+.diary-jp,
+.lt-rank,
+.daily-share-btn,
+.chant-chip,
+.story-prompt { font-size: calc(16px * var(--ui-font-scale)); }
+.lt-prompt,
+.story-choice-jp,
+.fsrs-cloze { font-size: calc(17px * var(--ui-font-scale)); }
+.parry-boss-line,
+.anime-line-jp { font-size: calc(18px * var(--ui-font-scale)); }
+.shop-icon,
+.daily-q,
+.story-jp,
+.fsrs-meaning.big { font-size: calc(20px * var(--ui-font-scale)); }
+.empty-state .empty-ico,
+.daily-grid { font-size: calc(22px * var(--ui-font-scale)); }
+#word-card-word,
+.death-title { font-size: calc(26px * var(--ui-font-scale)); }
+.fsrs-word,
+.lt-score { font-size: calc(28px * var(--ui-font-scale)); }
+.phone-overlay, dialog.study-dialog, .daily-panel { touch-action: pan-x pan-y pinch-zoom; }
+.phone-body, .dialog-body { touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
+#webgl-mount, #webgl-mount canvas { touch-action: none; }
+.review-choice, .enc-opt-btn, .daily-choice, .death-choice { overflow-wrap: anywhere; }
+.p-tab { overflow-wrap: anywhere; }

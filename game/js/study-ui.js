@@ -1919,7 +1919,7 @@
           <span class="mini-tag gold">${w.score}점</span>
           <small style="color:#94a3b8">${new Date(w.createdAt).toLocaleDateString('ko-KR')}</small>
         </div>
-        <div class="card-jp" style="font-size:13px;margin-top:4px">${Study.escapeHtml(w.improved || w.original)}</div>
+        <div class="card-jp" style="font-size:calc(13px * var(--ui-font-scale, 1));margin-top:4px">${Study.escapeHtml(w.improved || w.original)}</div>
       </div>
     `).join('');
 
