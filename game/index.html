@@ -26,23 +26,23 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c81">
-  <script defer src="js/lib/three.min.js?v=c81"></script>
-  <script defer src="js/data.js?v=c81"></script>
-  <script defer src="js/voice-manifest.js?v=c81"></script>
-  <script defer src="js/audio.js?v=c81"></script>
-  <script defer src="js/save-sync.js?v=c81"></script>
-  <script defer src="js/study-engine.js?v=c81"></script>
+  <link rel="stylesheet" href="css/style.css?v=c82">
+  <script defer src="js/lib/three.min.js?v=c82"></script>
+  <script defer src="js/data.js?v=c82"></script>
+  <script defer src="js/voice-manifest.js?v=c82"></script>
+  <script defer src="js/audio.js?v=c82"></script>
+  <script defer src="js/save-sync.js?v=c82"></script>
+  <script defer src="js/study-engine.js?v=c82"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c81"></script>
-  <script defer src="js/asset-loader.js?v=c81"></script>
-  <script defer src="js/shibuya-map.js?v=c81"></script>
-  <script defer src="js/shibuya-props.js?v=c81"></script>
-  <script defer src="js/npc-system.js?v=c81"></script>
-  <script defer src="js/game.js?v=c81"></script>
-  <script defer src="js/boot-loader.js?v=c81"></script>
-  <script defer src="js/pwa-install.js?v=c81"></script>
-  <script defer src="js/daily-share.js?v=c81"></script>
+  <script defer src="js/toon.js?v=c82"></script>
+  <script defer src="js/asset-loader.js?v=c82"></script>
+  <script defer src="js/shibuya-map.js?v=c82"></script>
+  <script defer src="js/shibuya-props.js?v=c82"></script>
+  <script defer src="js/npc-system.js?v=c82"></script>
+  <script defer src="js/game.js?v=c82"></script>
+  <script defer src="js/boot-loader.js?v=c82"></script>
+  <script defer src="js/pwa-install.js?v=c82"></script>
+  <script defer src="js/daily-share.js?v=c82"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -241,6 +241,8 @@
             <button id="btn-haptics" class="controls-toggle active" type="button" aria-pressed="true">진동 켜짐</button>
             <button id="btn-combat-assist" class="controls-toggle" type="button" aria-pressed="false">전투 어시스트: 표준 (받는 피해 100% · 패링 5초)</button>
             <div class="controls-hint">어시스트는 받는 피해와 패링·영창 제한시간만 완화해요. 보상·업적·학습 기록은 줄지 않아요.</div>
+            <button id="btn-hud-mode" class="controls-toggle active" type="button" aria-pressed="true">화면 표시: 자동 숨김</button>
+            <div class="controls-hint">자동 숨김은 평화롭게 걸을 때 보조 화면을 옅게 해요. 전투·위험·상호작용·알림이 있으면 다시 또렷해져요.</div>
             <label class="controls-row" for="bgm-vol">
               <span>BGM 볼륨 <strong id="bgm-vol-val">100%</strong></span>
               <input id="bgm-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="BGM 볼륨">

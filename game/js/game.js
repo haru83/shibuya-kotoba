@@ -885,7 +885,10 @@
       reduceMotion: r.reduceMotion === true ? true : (r.reduceMotion === false ? false : null),
       haptics: r.haptics !== false,
       // Cycle 55 combat assist: 0 standard, 1 assist, 2 strong assist.
-      combatAssist: [0, 1, 2].includes(r.combatAssist) ? r.combatAssist : 0
+      combatAssist: [0, 1, 2].includes(r.combatAssist) ? r.combatAssist : 0,
+      // Cycle 71 contextual HUD: 0 auto-quiet while peacefully
+      // exploring, 1 always visible, 2 minimal until pinned/woken.
+      hudMode: [0, 1, 2].includes(r.hudMode) ? r.hudMode : 0
     };
   }
   // Effective reduced-motion: explicit choice wins, otherwise the OS.
@@ -915,6 +918,22 @@
   function assistedDamage(amount, level) {
     const base = Number.isFinite(Number(amount)) ? Number(amount) : 8;
     return Math.max(1, Math.round(base * combatAssistProfile(level).damageMult));
+  }
+  // Cycle 71 contextual HUD visibility. Pinned information (combat,
+  // danger, interaction, notifications, menus) always wins. Auto
+  // mode quiets secondary chrome after a calm interval; minimal
+  // mode quiets it immediately. Always mode never fades.
+  function hudChromeVisible(mode, idleMs, pinned, delayMs) {
+    if (pinned) return true;
+    if (mode === 1) return true;
+    if (mode === 2) return false;
+    const idle = Number.isFinite(Number(idleMs)) ? Math.max(0, Number(idleMs)) : 0;
+    const delay = Number.isFinite(Number(delayMs)) ? Math.max(0, Number(delayMs)) : 6000;
+    return idle < delay;
+  }
+  function hudWakeTapShouldSuppress(chromeQuiet, statusQuiet, targetKind) {
+    return (targetKind === 'chrome' && !!chromeQuiet)
+      || (targetKind === 'status' && !!statusQuiet);
   }
   // Sprint hysteresis: enter at near-full tilt, exit well below it, so
   // hovering near one threshold cannot flicker speed/FOV on and off.
@@ -1162,6 +1181,107 @@
     idleSince: 0, idleWarned: false, lastX: 0, lastZ: 0
   };
   function onboardingActive() { return onboarding.active; }
+
+  // --- Cycle 71 contextual HUD -------------------------------------
+  // Zelda-like restraint for exploration: the town stays the picture,
+  // while status/utility/quest/map/item chrome recedes when nothing
+  // needs attention. It is a visual quieting, not removal: hover,
+  // keyboard focus, any deliberate input, combat, danger, an
+  // interaction prompt, a menu, or an unread phone badge wakes it.
+  // The first touch on faded chrome only wakes it, so a player does
+  // not accidentally open the phone/map/quest from a ghost button.
+  const HUD_SECONDARY_SELECTOR = '.utility-row, #hud-quest, #minimap-wrap, #kotoba-dock, #cozy-item-bar';
+  let hudLastWakeAt = performance.now();
+  let hudChromeQuiet = false;
+  let hudStatusQuiet = false;
+  let hudWasHidden = true;
+  let hudWakeSuppressUntil = 0;
+  let hudWakeSuppressTarget = null;
+  function wakeHudChrome(now) {
+    hudLastWakeAt = Number.isFinite(now) ? now : performance.now();
+    if (hudChromeQuiet || hudStatusQuiet) {
+      hudChromeQuiet = false;
+      hudStatusQuiet = false;
+      hudLayer.classList.remove('hud-chrome-quiet', 'hud-status-quiet', 'hud-utility-pinned');
+    }
+  }
+  function hudTargetKind(target) {
+    if (!target || !target.closest || !hudLayer.contains(target)) return null;
+    if (target.closest('.hud-status-box')) return 'status';
+    if (target.closest(HUD_SECONDARY_SELECTOR)) return 'chrome';
+    return null;
+  }
+  function hudElementVisible(el) {
+    return !!(el && !el.classList.contains('hidden'));
+  }
+  function updateHudChrome(now) {
+    const at = Number.isFinite(now) ? now : performance.now();
+    const hudHidden = hudLayer.classList.contains('hidden')
+      || state.mode === 'title' || state.dead;
+    if (hudHidden) {
+      hudWasHidden = true;
+      hudChromeQuiet = false;
+      hudStatusQuiet = false;
+      hudLayer.classList.remove('hud-chrome-quiet', 'hud-status-quiet', 'hud-utility-pinned');
+      return;
+    }
+    if (hudWasHidden) {
+      hudWasHidden = false;
+      wakeHudChrome(at);
+    }
+    const combat = state.mode === 'boss' || state.mode === 'purge'
+      || state.mode === 'dungeon' || state.mode === 'outskirts'
+      || state.enemies.length > 0 || !!(state.arena && state.arena.active);
+    const lowHp = state.maxHp > 0 && state.hp / state.maxHp <= 0.3;
+    const menuOpen = state.mode === 'phone' || state.mode === 'dialogue'
+      || (typeof isUiPauseOpen === 'function' && isUiPauseOpen());
+    const badge = document.getElementById('phone-badge');
+    const buffs = document.getElementById('hud-buffs');
+    const utilityPinned = hudElementVisible(badge) || hudElementVisible(btnExitMode);
+    const pinnedChrome = combat || lowHp || menuOpen || onboarding.active
+      || hudElementVisible(btnContext) || hudElementVisible(petQuickMenu);
+    const pinnedStatus = combat || lowHp || menuOpen || onboarding.active
+      || state.combo > 0 || hudElementVisible(bossHud)
+      || hudElementVisible(purgeHud) || hudElementVisible(buffs);
+    const idleMs = Math.max(0, at - hudLastWakeAt);
+    hudChromeQuiet = !hudChromeVisible(
+      controlsSettings.hudMode, idleMs, pinnedChrome, 6000);
+    hudStatusQuiet = !hudChromeVisible(
+      controlsSettings.hudMode, idleMs, pinnedStatus, 9000);
+    hudLayer.classList.toggle('hud-chrome-quiet', hudChromeQuiet);
+    hudLayer.classList.toggle('hud-status-quiet', hudStatusQuiet);
+    hudLayer.classList.toggle('hud-utility-pinned', utilityPinned);
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const kind = hudTargetKind(e.target);
+    if (hudWakeTapShouldSuppress(hudChromeQuiet, hudStatusQuiet, kind)) {
+      e.preventDefault();
+      e.stopPropagation();
+      hudWakeSuppressUntil = performance.now() + 700;
+      hudWakeSuppressTarget = e.target.closest('button') || e.target;
+      wakeHudChrome();
+      return;
+    }
+    wakeHudChrome();
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (performance.now() > hudWakeSuppressUntil || !hudWakeSuppressTarget) return;
+    const button = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (button === hudWakeSuppressTarget || hudWakeSuppressTarget.contains(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      hudWakeSuppressUntil = 0;
+      hudWakeSuppressTarget = null;
+    }
+  }, true);
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'mouse' && hudTargetKind(e.target)) wakeHudChrome();
+  }, true);
+  document.addEventListener('focusin', (e) => {
+    if (hudTargetKind(e.target)) wakeHudChrome();
+  }, true);
+  window.addEventListener('keydown', () => wakeHudChrome(), true);
+  window.addEventListener('wheel', () => wakeHudChrome(), { capture: true, passive: true });
   function saveOnboarding(step, done) {
     try {
       localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ step, done: !!done, at: Date.now() }));
@@ -6189,12 +6309,14 @@
   const btnReduceMotion = document.getElementById('btn-reduce-motion');
   const btnHaptics = document.getElementById('btn-haptics');
   const btnCombatAssist = document.getElementById('btn-combat-assist');
+  const btnHudMode = document.getElementById('btn-hud-mode');
   const bgmVolInput = document.getElementById('bgm-vol');
   const bgmVolVal = document.getElementById('bgm-vol-val');
   const sfxVolInput = document.getElementById('sfx-vol');
   const sfxVolVal = document.getElementById('sfx-vol-val');
   const FONT_STEP_LABELS = ['보통', '크게', '아주 크게'];
   const COMBAT_ASSIST_LABELS = ['표준', '어시스트', '강한 어시스트'];
+  const HUD_MODE_LABELS = ['자동 숨김', '항상 표시', '최소 표시'];
   function renderControlsSettings() {
     if (camSensInput) camSensInput.value = String(controlsSettings.camSens);
     if (camSensVal) camSensVal.textContent = controlsSettings.camSens.toFixed(1) + '×';
@@ -6236,6 +6358,11 @@
         + ' (받는 피해 ' + Math.round(profile.damageMult * 100) + '% · 패링 ' + profile.parryTime.toFixed(0) + '초)';
       btnCombatAssist.classList.toggle('active', level > 0);
       btnCombatAssist.setAttribute('aria-pressed', String(level > 0));
+    }
+    if (btnHudMode) {
+      btnHudMode.textContent = '화면 표시: ' + HUD_MODE_LABELS[controlsSettings.hudMode];
+      btnHudMode.classList.toggle('active', controlsSettings.hudMode !== 1);
+      btnHudMode.setAttribute('aria-pressed', String(controlsSettings.hudMode !== 1));
     }
     if (Sound.getVolumes) {
       const v = Sound.getVolumes();
@@ -6339,6 +6466,21 @@
         : '전투 어시스트: ' + COMBAT_ASSIST_LABELS[level] + ' — 보상·업적은 그대로예요');
     });
   }
+  if (btnHudMode) {
+    btnHudMode.addEventListener('click', () => {
+      controlsSettings.hudMode = (controlsSettings.hudMode + 1) % 3;
+      wakeHudChrome();
+      updateHudChrome();
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      showToast(controlsSettings.hudMode === 0
+        ? '화면 표시: 자동 숨김 — 평화롭게 걸을 때 보조 화면이 옅어져요'
+        : controlsSettings.hudMode === 1
+          ? '화면 표시: 항상 표시'
+          : '화면 표시: 최소 표시 — 필요할 때만 또렷해져요');
+    });
+  }
   if (bgmVolInput) {
     bgmVolInput.addEventListener('input', () => {
       if (Sound.setVolumes) Sound.setVolumes(parseFloat(bgmVolInput.value), undefined);
@@ -6365,6 +6507,9 @@
       controlsSettings.reduceMotion = def.reduceMotion;
       controlsSettings.haptics = def.haptics;
       controlsSettings.combatAssist = def.combatAssist;
+      controlsSettings.hudMode = def.hudMode;
+      wakeHudChrome();
+      updateHudChrome();
       if (Sound.setVolumes) Sound.setVolumes(1, 1);
       if (state.mode === 'world') state.cam.dist = def.camDist;
       applyAccessibilitySettings();
@@ -6825,6 +6970,7 @@
       Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
         : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');
     }
+    updateHudChrome(now);
     const uiPaused = isUiPauseOpen();
     syncUiPause(uiPaused);
     if (uiPaused) { renderScene(); return; }

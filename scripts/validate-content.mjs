@@ -860,6 +860,43 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('design system + lighting palette checked');
 }
 
+// Cycle 71: contextual HUD. Peaceful exploration quiets secondary
+// chrome and status; pinned combat/danger/interaction/menu/badge
+// states and the player's always/minimal choice must stay wired.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['hudMode: [0, 1, 2].includes(r.hudMode) ? r.hudMode : 0',
+    'function hudChromeVisible(mode, idleMs, pinned, delayMs)',
+    'function hudWakeTapShouldSuppress(chromeQuiet, statusQuiet, targetKind)',
+    "const HUD_SECONDARY_SELECTOR = '.utility-row, #hud-quest, #minimap-wrap, #kotoba-dock, #cozy-item-bar'",
+    'const utilityPinned = hudElementVisible(badge) || hudElementVisible(btnExitMode);',
+    'const pinnedChrome = combat || lowHp || menuOpen || onboarding.active',
+    'const pinnedStatus = combat || lowHp || menuOpen || onboarding.active',
+    'controlsSettings.hudMode, idleMs, pinnedChrome, 6000',
+    'controlsSettings.hudMode, idleMs, pinnedStatus, 9000',
+    'updateHudChrome(now);',
+    "const HUD_MODE_LABELS = ['자동 숨김', '항상 표시', '최소 표시']",
+    'controlsSettings.hudMode = (controlsSettings.hudMode + 1) % 3;',
+    'controlsSettings.hudMode = def.hudMode;']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 71 HUD wiring missing: ${token}`);
+  }
+  for (const token of ['id="btn-hud-mode"', '화면 표시: 자동 숨김',
+    '전투·위험·상호작용·알림이 있으면 다시 또렷해져요']) {
+    if (!html.includes(token)) fatal.push(`index.html: cycle 71 HUD setting missing: ${token}`);
+  }
+  for (const token of ['Cycle 71 contextual HUD',
+    'body #hud-layer.hud-chrome-quiet .utility-row',
+    'body #hud-layer.hud-chrome-quiet #cozy-item-bar',
+    'body #hud-layer.hud-status-quiet .hud-status-box',
+    'body #hud-layer.hud-chrome-quiet.hud-utility-pinned .utility-row',
+    'body.reduce-motion #hud-layer .hud-status-box']) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 71 HUD rule missing: ${token}`);
+  }
+  console.log('contextual HUD checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

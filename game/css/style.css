@@ -6076,6 +6076,73 @@ body.reduce-motion .quest-claim-highlight {
   animation: none;
 }
 
+/* Cycle 71 contextual HUD: exploration chrome recedes instead of
+   framing every edge of the town. Only opacity/saturation change;
+   layout, hit areas, joystick, action buttons, context prompts,
+   boss/purge banners, GPS, combo, and toasts stay put. */
+body #hud-layer .hud-status-box,
+body #hud-layer .utility-row,
+body #hud-layer #hud-quest,
+body #hud-layer #minimap-wrap,
+body #hud-layer #kotoba-dock,
+body #hud-layer #cozy-item-bar {
+  transition: opacity 0.65s ease, filter 0.65s ease, box-shadow 0.65s ease;
+}
+body #hud-layer.hud-chrome-quiet .utility-row,
+body #hud-layer.hud-chrome-quiet #hud-quest,
+body #hud-layer.hud-chrome-quiet #minimap-wrap,
+body #hud-layer.hud-chrome-quiet #kotoba-dock,
+body #hud-layer.hud-chrome-quiet #cozy-item-bar {
+  opacity: 0.16;
+  filter: saturate(0.72);
+  box-shadow: none;
+}
+body #hud-layer.hud-status-quiet .hud-status-box {
+  opacity: 0.2;
+  filter: saturate(0.76);
+  box-shadow: none;
+}
+/* An unread badge or the way out is a meaningful anchor: keep that
+   one tray legible while quest/map/item chrome still recedes. */
+body #hud-layer.hud-chrome-quiet.hud-utility-pinned .utility-row {
+  opacity: 1;
+  filter: none;
+  box-shadow: var(--shadow-hud);
+}
+body #hud-layer.hud-chrome-quiet .utility-row:hover,
+body #hud-layer.hud-chrome-quiet .utility-row:focus-within,
+body #hud-layer.hud-chrome-quiet #hud-quest:hover,
+body #hud-layer.hud-chrome-quiet #hud-quest:focus-visible,
+body #hud-layer.hud-chrome-quiet #minimap-wrap:hover,
+body #hud-layer.hud-chrome-quiet #minimap-wrap:focus-visible,
+body #hud-layer.hud-chrome-quiet #kotoba-dock:hover,
+body #hud-layer.hud-chrome-quiet #kotoba-dock:focus-within,
+body #hud-layer.hud-chrome-quiet #cozy-item-bar:hover,
+body #hud-layer.hud-chrome-quiet #cozy-item-bar:focus-within,
+body #hud-layer.hud-status-quiet .hud-status-box:hover,
+body #hud-layer.hud-status-quiet .hud-status-box:focus-within {
+  opacity: 1;
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body #hud-layer .hud-status-box,
+  body #hud-layer .utility-row,
+  body #hud-layer #hud-quest,
+  body #hud-layer #minimap-wrap,
+  body #hud-layer #kotoba-dock,
+  body #hud-layer #cozy-item-bar {
+    transition: none;
+  }
+}
+body.reduce-motion #hud-layer .hud-status-box,
+body.reduce-motion #hud-layer .utility-row,
+body.reduce-motion #hud-layer #hud-quest,
+body.reduce-motion #hud-layer #minimap-wrap,
+body.reduce-motion #hud-layer #kotoba-dock,
+body.reduce-motion #hud-layer #cozy-item-bar {
+  transition: none;
+}
+
 body .daily-cell.is-clean { color: #fffdf7; background: var(--matcha); }
 body .daily-cell.is-assisted { color: #7c5510; background: #f4cf7a; }
 body .daily-cell.is-current { color: var(--matcha-deep); background: #e2f0e5; box-shadow: inset 0 0 0 1.5px var(--matcha); }
