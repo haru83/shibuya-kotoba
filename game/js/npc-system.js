@@ -871,7 +871,7 @@
     ctx.restore();
   }
 
-  function renderFullMapCanvas(canvas, player) {
+  function renderFullMapCanvas(canvas, player, stampSpots) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const w = canvas.width, h = canvas.height;
@@ -905,6 +905,37 @@
       ctx.arc(x, y, waypoint && waypoint.id === n.id ? 7 : 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    }
+
+    // Cycle 116: city stamp spots as diamonds (shops are squares,
+    // NPCs are circles). Amber = missing, matcha = revisit reward
+    // available today, muted green = already visited today.
+    for (const spot of (stampSpots || [])) {
+      if (!spot || spot.zone !== 'city') continue;
+      const x = toPx(spot.x), y = toPx(spot.z);
+      const selected = waypoint && waypoint.id === 'stamp_' + spot.id;
+      const r = selected ? 8 : 6;
+      ctx.fillStyle = spot.status === 'revisit' ? '#4c956c'
+        : spot.status === 'today' ? '#9db8a4' : '#e9a13b';
+      ctx.strokeStyle = '#fffdf7';
+      ctx.lineWidth = selected ? 2.6 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      if (spot.status === 'today') {
+        ctx.strokeStyle = '#fffdf7';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x - 2.6, y);
+        ctx.lineTo(x - 0.8, y + 2.2);
+        ctx.lineTo(x + 3, y - 2.4);
+        ctx.stroke();
+      }
     }
 
     if (waypoint) {

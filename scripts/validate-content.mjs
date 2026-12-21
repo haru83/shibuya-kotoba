@@ -2045,6 +2045,44 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 115 completed revisit checked');
 }
 
+// Cycle 116: stamp-rally revisit guidance — the 19 spots had no
+// list surface, repeat-photo availability was invisible, and the
+// bus guide used data order with a hardcoded /15 denominator.
+{
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const npc = readFileSync(new URL('../game/js/npc-system.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function getStampRally(player)',
+    "status = !collected ? 'missing' : (lastDay === today ? 'today' : 'revisit')",
+    'nearestUncollected: nearestCity', 'nearestRevisit: nearestCity',
+    'nextMilestone:', 'getStampRally,']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 116 stamp rally wiring missing: ${token}`);
+  }
+  for (const token of ['data-f="stamps"', 'stamp-rally-summary',
+    'stamp-rally-row', 'btn-stamp-gps', 'btn-stamp-forest',
+    '오늘 재방문 가능 · 사진 +¥30', 'renderFullMapCanvas(canvas, player, stampRally']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 116 stamp guide wiring missing: ${token}`);
+  }
+  for (const token of ['setGpsStamp:', "id: 'stamp_' + spot.id",
+    '가장 가까운 미수집 명소', 'rally.city.collected}/${rally.city.total']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 116 stamp GPS wiring missing: ${token}`);
+  }
+  if (game.includes("도장 ${Rpg.getStampCount()}/15")) {
+    fatal.push('game.js: cycle 116 hardcoded stamp denominator /15 returned');
+  }
+  if (!npc.includes('function renderFullMapCanvas(canvas, player, stampSpots)')
+    || !npc.includes("spot.status === 'revisit'")) {
+    fatal.push('npc-system.js: cycle 116 stamp map pins missing');
+  }
+  if (!css.includes('body .stamp-rally-summary {')
+    || !css.includes('body .legend-swatch.swatch-stamp')) {
+    fatal.push('style.css: cycle 116 stamp rally styles missing');
+  }
+  console.log('cycle 116 stamp rally guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

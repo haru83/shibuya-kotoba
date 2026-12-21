@@ -4326,6 +4326,11 @@ body .legend-swatch { border-color: rgba(102, 91, 80, 0.35); }
 body .legend-swatch.swatch-keigo { background: var(--amber); }
 body .legend-swatch.swatch-anime { background: #d96c75; }
 body .legend-swatch.swatch-done { background: var(--matcha-strong); }
+body .legend-swatch.swatch-stamp {
+  background: #e9a13b;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
 body .legend-swatch.swatch-me { background: #6fa8bd; }
 body .map-selected-card {
   padding: 12px 13px;
@@ -4333,6 +4338,35 @@ body .map-selected-card {
   border: 1px solid rgba(217, 154, 53, 0.42);
   border-radius: 17px;
 }
+/* Cycle 116: stamp-rally guide on the full map. */
+body .stamp-rally-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 13px;
+  color: var(--ink);
+  background: #eef5f1;
+  border: 1px solid rgba(95, 158, 110, 0.42);
+  border-radius: 17px;
+  line-height: 1.55;
+}
+body .stamp-rally-summary strong { color: var(--matcha-deep); }
+body .stamp-rally-summary span {
+  color: var(--ink-soft);
+  font-size: calc(11.5px * var(--ui-font-scale, 1));
+  font-weight: 700;
+}
+body .stamp-rally-row .map-npc-info span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+body .stamp-rally-row[data-status="revisit"] {
+  background: #eef5f1;
+  border-color: rgba(95, 158, 110, 0.48);
+}
+body .stamp-rally-row .btn-stamp-gps,
+body .stamp-rally-row .btn-stamp-forest { white-space: nowrap; }
 body .rpg-stat-chip span { color: var(--ink-soft); font-weight: 800; }
 body .rpg-stat-chip strong {
   color: var(--matcha-deep);

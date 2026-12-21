@@ -5854,13 +5854,22 @@
       } else if (prop.kind === 'bus') {
         Sound.ui();
         if (Rpg && Rpg.touchStreetProp) Rpg.touchStreetProp('bus');
-        const next = Rpg && Rpg.nextUnstampedSpot ? Rpg.nextUnstampedSpot('city') : null;
+        const rally = Rpg && Rpg.getStampRally ? Rpg.getStampRally(state.player) : null;
+        const next = rally ? rally.nearestUncollected
+          : (Rpg && Rpg.nextUnstampedSpot ? Rpg.nextUnstampedSpot('city', state.player) : null);
         if (next && window.ShibuyaNpcs) {
           window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + next.id, x: next.x, z: next.z, name: `${next.nameJa} 명소 도장`, zone: '시부야 관광' });
           const d = Math.round(Math.hypot(next.x - state.player.x, next.z - state.player.z));
-          showToast(`버스 시간표: 다음 명소 도장은 ${next.nameJa} (${next.nameKo}) — GPS 설정 (${d}m) · 도장 ${Rpg.getStampCount()}/15`, 4600);
+          const cityCount = rally ? `${rally.city.collected}/${rally.city.total}` : `${Rpg.getStampCount()}`;
+          showToast(`버스 시간표: 가장 가까운 미수집 명소는 ${next.nameJa} (${next.nameKo}) — GPS 설정 (${d}m) · 시부야 도장 ${cityCount}`, 4600);
+        } else if (rally && rally.nearestRevisit && window.ShibuyaNpcs) {
+          const revisit = rally.nearestRevisit;
+          window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + revisit.id, x: revisit.x, z: revisit.z, name: `${revisit.nameJa} 명소 도장`, zone: '시부야 관광' });
+          showToast(`버스 시간표: 시부야 명소는 전부 수집했어요. 오늘 재방문 가능한 ${revisit.nameJa}로 GPS 설정 (${revisit.dist}m) · 재방문 사진 +¥30`, 4600);
+        } else if (rally && (rally.outskirts.missing || rally.outskirts.revisitAvailable)) {
+          showToast(`버스 시간표: 시부야 명소 도장은 전부 모았어요! 요요기 숲길 명소 미수집 ${rally.outskirts.missing}곳 · 오늘 재방문 가능 ${rally.outskirts.revisitAvailable}곳`, 4600);
         } else {
-          showToast('버스 시간표: 시부야 명소 도장을 전부 모았어요! 외곽 명소는 요요기 숲길에 있어요.', 4200);
+          showToast('버스 시간표: 명소 도장을 전부 모았어요! 오늘 재방문 사진은 내일 다시 찍을 수 있어요.', 4200);
         }
       } else if (prop.kind === 'bike') {
         Sound.ui();
@@ -8213,6 +8222,42 @@
         name: zone === 'dungeon' ? '요요기 숲길 → 지하 미궁' : '요요기 숲길 출구', zone: '퀘스트'
       });
       showToast('GPS 설정: 북쪽 출구(原宿・代々木公園)를 따라가세요. 숲에 들어가면 목표 채집 포인트가 빛납니다!');
+    },
+    // Cycle 116: map stamp-rally rows route through here. City spots
+    // get a direct waypoint; outskirts spots live in another local
+    // coordinate space, so guidance goes to the Yoyogi gate instead
+    // of planting a city pin at forest coordinates.
+    setGpsStamp: (spotOrId) => {
+      const spots = (window.KotobaRpgData && window.KotobaRpgData.STAMP_SPOTS) || [];
+      const spot = spots.find((s) => s.id === (spotOrId && spotOrId.id ? spotOrId.id : spotOrId));
+      if (!spot || !window.ShibuyaNpcs) return false;
+      const rally = window.KotobaRpg && window.KotobaRpg.getStampRally
+        ? window.KotobaRpg.getStampRally(state.player) : null;
+      const row = rally ? rally.spots.find((s) => s.id === spot.id) : null;
+      const statusText = row && row.status === 'revisit'
+        ? '오늘 재방문 사진 +¥30'
+        : row && row.status === 'today'
+          ? '오늘 방문 완료 · 내일 재방문 보상'
+          : '미수집 · 첫 방문 단어 등록';
+      if (spot.zone === 'outskirts') {
+        if (state.mode !== 'world') returnToWorld();
+        const g = specialWorldSpots.find((sp) => sp.id === 'gate_outskirts');
+        if (!g) return false;
+        window.ShibuyaNpcs.setWaypoint({
+          id: 'gate_outskirts', x: g.x, z: g.z,
+          name: `요요기 숲길 → ${spot.nameJa}`, zone: '명소 도장'
+        });
+        showToast(`GPS 설정: 요요기 숲길 출구 → ${spot.nameJa} (${spot.nameKo}) · ${statusText}`, 4600);
+        return true;
+      }
+      if (state.mode !== 'world') returnToWorld();
+      window.ShibuyaNpcs.setWaypoint({
+        id: 'stamp_' + spot.id, x: spot.x, z: spot.z,
+        name: `${spot.nameJa} 명소 도장`, zone: '명소 도장'
+      });
+      const d = Math.round(Math.hypot(spot.x - state.player.x, spot.z - state.player.z));
+      showToast(`GPS 설정: ${spot.nameJa} (${spot.nameKo}, ${d}m) · ${statusText}`, 4600);
+      return true;
     },
     startCombatArena,
     interactWithNpc,

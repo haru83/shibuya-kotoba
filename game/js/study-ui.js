@@ -502,8 +502,19 @@
   // =========================================================================
   // INTERACTIVE FULL SHIBUYA OSM MAP & 15-SHOP / 55-NPC GPS DIRECTORY (<dialog>)
   // =========================================================================
-  function openFullMapModal() {
+  function openFullMapModal(allowMissingRpg) {
     if (!mapDialog || !window.ShibuyaNpcs) return;
+    // Cycle 116: the stamp-rally tab needs rpg data/state. Load it
+    // on demand like the RPG hub; if loading fails, still open the
+    // shop/NPC map instead of dead-ending the minimap button.
+    if (!allowMissingRpg && (!window.KotobaRpg || !window.KotobaRpgData)
+      && window.KotobaLazy) {
+      toast('불러오는 중…');
+      window.KotobaLazy.load('rpg')
+        .then(() => openFullMapModal())
+        .catch(() => openFullMapModal(true));
+      return;
+    }
     const npcsApi = window.ShibuyaNpcs;
     let filter = 'shops';
     let selectedNpc = null;
@@ -514,8 +525,10 @@
       const allNpcs = npcsApi.getAll();
       const allShops = npcsApi.getShops ? npcsApi.getShops() : [];
       const stats = npcsApi.refreshCompletionStates(Study);
+      const stampRally = window.KotobaRpg && window.KotobaRpg.getStampRally
+        ? window.KotobaRpg.getStampRally(player) : null;
 
-      let selHtml = `<div class="map-legend"><span>${ico('home')} 가게 입구 (${allShops.length})</span><span><i class="legend-swatch swatch-keigo"></i> 경어 NPC</span><span><i class="legend-swatch swatch-anime"></i> 애니 NPC</span><span><i class="legend-swatch swatch-done"></i> 완료 (${stats.done}/${stats.total})</span><span><i class="legend-swatch swatch-me"></i> 나</span></div>`;
+      let selHtml = `<div class="map-legend"><span>${ico('home')} 가게 입구 (${allShops.length})</span><span><i class="legend-swatch swatch-keigo"></i> 경어 NPC</span><span><i class="legend-swatch swatch-anime"></i> 애니 NPC</span><span><i class="legend-swatch swatch-done"></i> 완료 (${stats.done}/${stats.total})</span>${stampRally ? `<span><i class="legend-swatch swatch-stamp"></i> 명소 도장 (${stampRally.collected}/${stampRally.total})</span>` : ''}<span><i class="legend-swatch swatch-me"></i> 나</span></div>`;
       if (selectedShop) {
         const members = allNpcs.filter((n) => n.shopId === selectedShop.id);
         const doneInShop = members.filter((n) => n.completed).length;
@@ -550,7 +563,46 @@
       }
 
       let listHtml = '';
-      if (filter === 'shops' && allShops.length) {
+      if (filter === 'stamps' && stampRally) {
+        // Cycle 116: stamp spots had no list surface — missing spots,
+        // today's repeat-photo spots, and visited-today spots were
+        // indistinguishable without walking to each world label.
+        // Sort actionable first (missing, then revisit-available),
+        // city by distance inside each status, forest spots after
+        // city spots of the same status.
+        const statusOrder = { missing: 0, revisit: 1, today: 2 };
+        const statusLabel = {
+          missing: '미수집 · 첫 방문 단어 등록',
+          revisit: '오늘 재방문 가능 · 사진 +¥30',
+          today: '오늘 방문 완료 · 내일 재방문 보상'
+        };
+        const sortedStamps = stampRally.spots.slice().sort((a, b) =>
+          statusOrder[a.status] - statusOrder[b.status]
+          || (a.zone === b.zone ? 0 : a.zone === 'city' ? -1 : 1)
+          || (a.dist === null ? Infinity : a.dist) - (b.dist === null ? Infinity : b.dist)
+          || a.nameJa.localeCompare(b.nameJa));
+        const milestoneText = stampRally.nextMilestone
+          ? `다음 마일스톤 ${stampRally.nextMilestone.count}곳까지 ${stampRally.nextMilestone.remaining}곳`
+          : '모든 마일스톤 달성';
+        listHtml = `
+          <div class="stamp-rally-summary">
+            <strong>${ico('pin')} 명소 도장 ${stampRally.collected}/${stampRally.total}</strong>
+            <span>시부야 ${stampRally.city.collected}/${stampRally.city.total} · 요요기 숲길 ${stampRally.outskirts.collected}/${stampRally.outskirts.total}</span>
+            <span>미수집 ${stampRally.missing}곳 · 오늘 재방문 가능 ${stampRally.revisitAvailable}곳 · ${milestoneText}</span>
+          </div>
+          ${sortedStamps.map((s) => `
+          <div class="map-npc-row stamp-rally-row ${s.status === 'today' ? 'done' : ''}" data-status="${s.status}" data-zone="${s.zone}">
+            <div class="map-npc-info">
+              <strong>${s.status === 'today' ? ico('check', 'ico-ok') : ico('pin')} ${Study.escapeHtml(s.nameJa)} <small>(${Study.escapeHtml(s.nameKo)}${s.dist !== null ? `, ${s.dist}m` : ', 요요기 숲길'})</small></strong>
+              <span>${statusLabel[s.status]} · 단어 ${Study.escapeHtml(s.word)} (${Study.escapeHtml(s.wordMeaning)})</span>
+            </div>
+            <div class="map-npc-btns">
+              ${s.zone === 'city'
+                ? `<button type="button" class="mini-pill-btn btn-stamp-gps" data-sid="${s.id}" title="명소 GPS 길안내" aria-label="${Study.escapeHtml(s.nameKo)} GPS 길안내">${ico('compass')} GPS</button>`
+                : `<button type="button" class="mini-pill-btn btn-stamp-forest" data-sid="${s.id}" title="요요기 숲길 출구 GPS" aria-label="${Study.escapeHtml(s.nameKo)} 요요기 숲길 출구 GPS">${ico('compass')} 숲길 GPS</button>`}
+            </div>
+          </div>`).join('')}`;
+      } else if (filter === 'shops' && allShops.length) {
         const sortedShops = allShops
           .map((s) => {
             const members = allNpcs.filter((n) => n.shopId === s.id);
@@ -610,6 +662,7 @@
         ${selHtml}
         <div class="sub-pill-bar">
           <button type="button" class="sub-pill map-flt ${filter === 'shops' ? 'active' : ''}" data-f="shops">${ico('home')} 가게 (${allShops.length})</button>
+          ${stampRally ? `<button type="button" class="sub-pill map-flt ${filter === 'stamps' ? 'active' : ''}" data-f="stamps">${ico('pin')} 명소 도장 (${stampRally.collected}/${stampRally.total})</button>` : ''}
           <button type="button" class="sub-pill map-flt ${filter === 'all' ? 'active' : ''}" data-f="all">전체 NPC (${allNpcs.length})</button>
           <button type="button" class="sub-pill map-flt ${filter === 'todo' ? 'active' : ''}" data-f="todo">미완료 (${allNpcs.length - stats.done})</button>
           <button type="button" class="sub-pill map-flt ${filter === 'keigo' ? 'active' : ''}" data-f="keigo">${ico('mic')} 경어</button>
@@ -619,7 +672,7 @@
       `;
 
       const canvas = mapDialogBody.querySelector('#full-shibuya-map');
-      npcsApi.renderFullMapCanvas(canvas, player);
+      npcsApi.renderFullMapCanvas(canvas, player, stampRally ? stampRally.spots : []);
       canvas.addEventListener('click', (e) => {
         const hitShop = npcsApi.findShopAtMapClick ? npcsApi.findShopAtMapClick(canvas, e.clientX, e.clientY) : null;
         if (hitShop) {
@@ -662,6 +715,15 @@
 
       mapDialogBody.querySelectorAll('.map-flt').forEach((b) => {
         b.addEventListener('click', () => { filter = b.dataset.f; Sound.ui(); render(); });
+      });
+
+      mapDialogBody.querySelectorAll('.btn-stamp-gps, .btn-stamp-forest').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (window.KotobaGame && window.KotobaGame.setGpsStamp
+            && window.KotobaGame.setGpsStamp(b.dataset.sid)) {
+            mapDialog.close();
+          }
+        });
       });
 
       mapDialogBody.querySelectorAll('.btn-shop-gps').forEach((b) => {

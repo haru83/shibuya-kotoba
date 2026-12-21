@@ -1414,8 +1414,78 @@
   function isStamped(spotId) {
     return !!(state.stamps && state.stamps[spotId]);
   }
-  function nextUnstampedSpot(zone) {
-    return stampSpots().find((s) => (!zone || s.zone === zone) && !isStamped(s.id)) || null;
+  function nextUnstampedSpot(zone, player) {
+    const candidates = stampSpots()
+      .filter((s) => (!zone || s.zone === zone) && !isStamped(s.id));
+    if (!candidates.length) return null;
+    // Cycle 116: the bus-stop guide used data order, so it could send
+    // the player across the map past a nearer missing stamp. When a
+    // player position is available, guide to the nearest candidate in
+    // that zone (city/outskirts coordinates are not comparable).
+    if (player && Number.isFinite(player.x) && Number.isFinite(player.z)) {
+      return candidates.slice().sort((a, b) =>
+        Math.hypot(a.x - player.x, a.z - player.z)
+        - Math.hypot(b.x - player.x, b.z - player.z))[0];
+    }
+    return candidates[0];
+  }
+  // Cycle 116: one read model for the map's stamp-rally guide. The
+  // rally previously had no list surface at all: 19 spots were only
+  // discoverable from nearby world labels, the bus stop named one
+  // city spot, and the ending showed a bare count. Status separates
+  // first collection, today's repeat-photo reward, and already
+  // visited today so revisit guidance is honest.
+  function getStampRally(player) {
+    const today = farmTodayStr();
+    const hasPlayer = !!(player && Number.isFinite(player.x) && Number.isFinite(player.z));
+    const spots = stampSpots().map((spot) => {
+      const rec = state.stamps && state.stamps[spot.id];
+      const collected = !!rec;
+      const lastDay = collected && typeof rec.lastDay === 'string' ? rec.lastDay : '';
+      const status = !collected ? 'missing' : (lastDay === today ? 'today' : 'revisit');
+      return {
+        ...spot,
+        collected,
+        status,
+        first: collected ? (Number(rec.first) || null) : null,
+        lastDay,
+        revisitAvailable: status === 'revisit',
+        dist: spot.zone === 'city' && hasPlayer
+          ? Math.round(Math.hypot(spot.x - player.x, spot.z - player.z))
+          : null
+      };
+    });
+    const zoneStats = (zone) => {
+      const rows = spots.filter((s) => s.zone === zone);
+      return {
+        total: rows.length,
+        collected: rows.filter((s) => s.collected).length,
+        missing: rows.filter((s) => s.status === 'missing').length,
+        revisitAvailable: rows.filter((s) => s.revisitAvailable).length
+      };
+    };
+    const collected = spots.filter((s) => s.collected).length;
+    const milestone = ((D && D.STAMP_MILESTONES) || [])
+      .find((m) => m.count > collected) || null;
+    const nearestCity = (status) => spots
+      .filter((s) => s.zone === 'city' && s.status === status)
+      .sort((a, b) => (a.dist === null ? Infinity : a.dist)
+        - (b.dist === null ? Infinity : b.dist))[0] || null;
+    return {
+      spots,
+      total: spots.length,
+      collected,
+      missing: spots.filter((s) => s.status === 'missing').length,
+      revisitAvailable: spots.filter((s) => s.revisitAvailable).length,
+      visitedToday: spots.filter((s) => s.status === 'today').length,
+      city: zoneStats('city'),
+      outskirts: zoneStats('outskirts'),
+      nextMilestone: milestone
+        ? { ...milestone, remaining: milestone.count - collected }
+        : null,
+      nearestUncollected: nearestCity('missing'),
+      nearestRevisit: nearestCity('revisit')
+    };
   }
   // First visit: XP/yen + spot word into the FSRS deck + milestone check.
   // Repeat visit: small yen once per day per spot (anti-farm cap).
@@ -1588,6 +1658,7 @@
     getStampCount,
     isStamped,
     nextUnstampedSpot,
+    getStampRally,
     collectStamp,
     buyVendingDrink,
     openPostboxLetter,
