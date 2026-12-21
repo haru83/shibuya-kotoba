@@ -2523,7 +2523,8 @@
       }
       const chip = (key, label, done, total) => `<button type="button" class="cat-chip learn-level-chip ${learnLevelFilter === key ? 'active' : ''}" data-level="${Study.escapeHtml(key)}" aria-pressed="${learnLevelFilter === key}">${Study.escapeHtml(label)} ${done}/${total}</button>`;
       const allDone = [...cohorts.values()].reduce((s, c) => s + c.done, 0);
-      const order = { '초급': 1, '중급': 2, '고급': 3 };
+      // Cycle 163: JLPT cohorts sort easiest-first (N5 -> N1).
+      const order = { '초급': 1, '중급': 2, '고급': 3, N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
       const entries = [...cohorts.entries()].sort((a, b) =>
         ((Number(a[0]) || order[a[0]] || 99) - (Number(b[0]) || order[b[0]] || 99)));
       return `<div class="cat-chip-bar learn-level-bar" aria-label="레벨 필터">${chip('all', '전체 레벨', allDone, items.length)}${entries.map(([key, c]) => chip(key, labelOf(key), c.done, c.total)).join('')}</div>`;
@@ -2735,7 +2736,15 @@
       // +review path existed in data/engine but were unreachable
       // from the codex. Render every point; register with the same
       // identity the sign quiz uses so the two paths dedupe.
-      const filtered = Study.db.grammar.filter((g) => (!bmOnly || bmIds.has(g.id)) && (!doneOnly || doneIds.has(g.id)) && (learnCodexCatFilter === 'all' || g.category === learnCodexCatFilter) && (!qLower
+      // Cycle 163: every grammar item carries a JLPT level
+      // (N5 1 / N4 18 / N3 30 / N2 44 / N1 7) shown only as a card
+      // tag, while keigo/diary got level chips in cycle 159 and the
+      // profile already stores a target JLPT level that narrows the
+      // sign quiz. Level chips reuse learnLevelFilter and combine
+      // with category/search/북마크만/완료만; the target level chip
+      // is marked 목표.
+      const filtered = Study.db.grammar.filter((g) => (!bmOnly || bmIds.has(g.id)) && (!doneOnly || doneIds.has(g.id)) && (learnLevelFilter === 'all' || g.level === learnLevelFilter) && (learnCodexCatFilter === 'all' || g.category === learnCodexCatFilter) && (!qLower
+        || (g.level || '').toLowerCase().includes(qLower)
         || g.title.toLowerCase().includes(qLower)
         || g.summary.toLowerCase().includes(qLower)
         || (g.categoryLabel || '').includes(qLower)
@@ -2743,8 +2752,9 @@
         || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
           || (c.meaning || '').toLowerCase().includes(qLower))));
       learnItems = filtered;
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리 칩으로 한 분류만 모아 볼 수 있어요.</small></div>`
-        + codexCatChipBar(Study.db.grammarCategories, Study.db.grammar, (g) => g.category, doneIds);
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리·JLPT 레벨 칩으로 한 분류만 모아 볼 수 있어요.</small></div>`
+        + codexCatChipBar(Study.db.grammarCategories, Study.db.grammar, (g) => g.category, doneIds)
+        + levelChipBar(Study.db.grammar, (g) => g.level, doneIds, (key) => (key === p.jlptLevel ? `${key} 목표` : key));
       learnItemHtml = (g) => {
         const done = (p.completed.grammar || []).includes(g.id);
         const owned = !!cardForLearnEntry({

@@ -3373,6 +3373,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 162 keigo/diary category filter checked');
 }
 
+// Cycle 163: grammar JLPT level chips must stay wired, and every
+// grammar item needs a known JLPT level with no empty level chip
+// (an unknown level would vanish under every chip).
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'g.level === learnLevelFilter',
+    'levelChipBar(Study.db.grammar',
+    'N5: 1, N4: 2, N3: 3, N2: 4, N1: 5'
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 163 grammar level filter missing: ${lit}`);
+  }
+  const levels = new Set(['N5', 'N4', 'N3', 'N2', 'N1']);
+  const used = new Set();
+  for (const g of load('grammar.json').items) {
+    if (!levels.has(g.level)) fatal.push(`grammar.json: cycle 163 item ${g.id} unknown level "${g.level}"`);
+    used.add(g.level);
+  }
+  for (const lv of levels) {
+    if (!used.has(lv)) fatal.push(`grammar.json: cycle 163 level "${lv}" has no items (empty chip)`);
+  }
+  console.log('cycle 163 grammar JLPT level filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
