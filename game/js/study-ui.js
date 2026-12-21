@@ -13,8 +13,15 @@
   // Speaker identity for dialogue lines: slot by first appearance of
   // line.speaker, never by turn parity — most keigo lessons run
   // ABBAB, so i % 2 flipped the A/B tag, side and colour against
-  // the printed name. Tag shows 토/곰 when the name carries
-  // 토끼/곰, otherwise the slot letter (A, B, C…).
+  // the printed name.
+  //
+  // Display names are the scene's characters, not the voice mascots
+  // (user feedback 2026-12-21): a pharmacy lesson shows 약사/손님,
+  // not 약사 곰/토끼. Most data names already carry the role
+  // (약사 곰, 곰 부장님, 토끼 사원) so stripping the animal token
+  // recovers it; bare 토끼/곰 (97/300 lessons) derives the role
+  // from the other speaker, then title/venue/category. Voice
+  // casting (rabbit/bear fixed voices) is unchanged.
   function speakerSlots(dialogue) {
     const slots = new Map();
     for (const line of dialogue || []) {
@@ -23,10 +30,89 @@
     }
     return slots;
   }
-  function speakerTag(name, slot) {
-    if (name.includes('토끼')) return '토';
-    if (name.includes('곰')) return '곰';
-    return String.fromCharCode(65 + slot);
+  function cleanSpeakerRole(name) {
+    let s = String(name || '').trim();
+    const paren = s.match(/^(?:토끼|곰)\s*\((.+)\)$/);
+    if (paren) return paren[1].trim();
+    s = s.replace(/\s*\((?:토끼|곰)\)\s*$/, '');
+    s = s.replace(/^(?:토끼|곰)\s+/, '').replace(/\s+(?:토끼|곰)$/, '');
+    s = s.trim();
+    return (s === '토끼' || s === '곰') ? '' : s;
+  }
+  // [title pattern, learner-side role, counterpart role]
+  const SPEAKER_SCENES = [
+    [/약국|약사/, '손님', '약사'],
+    [/병원|진료|의사|치과/, '환자', '의사'],
+    [/호텔|료칸|숙박|체크인|체크아웃|콘시어지|프론트/, '투숙객', '호텔 직원'],
+    [/영화|극장|공연|티켓|매표/, '관람객', '매표원'],
+    [/미용|헤어|네일/, '손님', '미용사'],
+    [/사진관|사진/, '손님', '사진사'],
+    [/도서관|사서/, '이용객', '사서'],
+    [/면접/, '지원자', '면접관'],
+    [/학교|수업|선생|교수|강의|학원/, '학생', '선생님'],
+    [/식당|라멘|카페|레스토랑|주문|메뉴/, '손님', '점원'],
+    [/편의점|마트|상점|가게|쇼핑|계산|백화점/, '손님', '점원'],
+    [/택시|버스|기사/, '승객', '기사'],
+    [/역|전철|기차|길 안내|방향|환승/, '승객', '역무원'],
+    [/은행|계좌|송금/, '고객', '은행원'],
+    [/우체국|택배|배송|소포/, '고객', '직원'],
+    [/렌터카|렌트|자동차/, '고객', '직원'],
+    [/스파|온천|마사지|사우나/, '손님', '직원'],
+    [/결혼|신랑|신부|하객/, '하객', '신랑'],
+    [/공항|항공|비행|승무원/, '승객', '객실 승무원'],
+    [/부동산|집|이사|계약.*방|방.*계약/, '고객', '부동산 직원']
+  ];
+  const SPEAKER_VENUES = {
+    office: ['사원', '상사'],
+    konbini: ['손님', '점원'],
+    station: ['승객', '역무원'],
+    ramen: ['손님', '점원']
+  };
+  function counterpartRole(otherRole) {
+    if (!otherRole) return '';
+    if (/면접관/.test(otherRole)) return '지원자';
+    if (/선생|교수|강사/.test(otherRole)) return '학생';
+    if (/부장|임원|선배|동료|담당|상사|사장|이사|회장|팀장|과장|차장|대리|사원|신입/.test(otherRole)) return '사원';
+    if (/고객|투숙객|관람객|승객|손님|환자|학생|지원자|학부모/.test(otherRole)) return '직원';
+    if (/직원|점원|약사|미용사|기사|접수|매표원|사진사|사서|콘시어지|지배인|점장|나카이|승무원|역무원|은행원|경리|안내/.test(otherRole)) return '손님';
+    if (/이웃/.test(otherRole)) return '이웃';
+    if (/할아버지|할머니/.test(otherRole)) return '손님';
+    return '';
+  }
+  // Map raw speaker name -> scene character label for one lesson.
+  function displaySpeakers(lesson) {
+    const dialogue = (lesson && lesson.dialogue) || [];
+    const names = [...speakerSlots(dialogue).keys()];
+    const labels = new Map();
+    for (const name of names) {
+      const role = cleanSpeakerRole(name);
+      if (role) labels.set(name, role);
+    }
+    for (const name of names) {
+      if (labels.has(name)) continue;
+      const isLearner = name.includes('토끼');
+      const other = names.find((n) => n !== name && labels.has(n));
+      const title = String((lesson && lesson.title) || '');
+      const scene = SPEAKER_SCENES.find(([re]) => re.test(title));
+      const pair = scene ? [scene[1], scene[2]]
+        : SPEAKER_VENUES[lesson && lesson.venue]
+        || (lesson && lesson.category === 'business' ? ['사원', '상사']
+          : lesson && lesson.category === 'hospitality' ? ['손님', '직원']
+          : ['나', '상대방']);
+      // Scene title wins (병원 -> 환자, not generic 손님); the other
+      // speaker's role breaks ties the title cannot (부장님 -> 사원).
+      let label = scene ? (isLearner ? pair[0] : pair[1])
+        : other ? counterpartRole(labels.get(other)) : '';
+      if (!label || (other && label === labels.get(other))) {
+        label = isLearner ? pair[0] : pair[1];
+      }
+      labels.set(name, label);
+    }
+    return labels;
+  }
+  function speakerTag(label, slot) {
+    const first = String(label || '').trim().charAt(0);
+    return first || String.fromCharCode(65 + slot);
   }
 
   function setGaugeRatio(el, pct) {
@@ -575,15 +661,17 @@
       const hasStudioAudio = seqItems.some((x) => !!x.audio);
 
       const slots = speakerSlots(lesson.dialogue);
+      const speakerLabels = displaySpeakers(lesson);
       const dialogueHtml = (lesson.dialogue || []).map((line, i) => {
         const slot = slots.get(line.speaker || '') || 0;
         const sideCls = slot % 2 === 0 ? 'left' : 'right';
         const tagCls = String.fromCharCode(97 + slot);
         const activeCls = playingLine === i ? ' speaking' : '';
+        const speakerLabel = speakerLabels.get(line.speaker || '') || line.speaker || '';
         return `
           <div class="keigo-line ${sideCls}${activeCls}" data-line-idx="${i}">
             <div class="k-line-head">
-              <span class="k-speaker"><span class="speaker-tag ${tagCls}">${speakerTag(line.speaker || '', slot)}</span> ${Study.escapeHtml(line.speaker)}</span>
+              <span class="k-speaker"><span class="speaker-tag ${tagCls}">${Study.escapeHtml(speakerTag(speakerLabel, slot))}</span> ${Study.escapeHtml(speakerLabel)}</span>
               <button type="button" class="mini-pill-btn btn-play-line" data-idx="${i}" aria-label="대사 듣기">${ico('volume')}</button>
             </div>
             <div class="k-jp">${Study.buildRubyHtml(line.text, line.pronunciation, showPitch)}</div>
@@ -3241,6 +3329,7 @@
   window.KotobaUI = {
     renderPhoneTab,
     openKeigoModal,
+    displaySpeakers,
     openAnimeModal,
     openDiaryModal,
     openLevelTest,

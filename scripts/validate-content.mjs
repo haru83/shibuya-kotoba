@@ -998,6 +998,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('legacy css prune checked');
 }
 
+// Cycle 76: keigo dialogue speakers display as scene characters
+// (약사/손님), not the voice mascots (약사 곰/토끼). displaySpeakers
+// strips animal tokens and derives bare 토끼/곰 roles from the
+// lesson title/venue/category and the other speaker.
+{
+  const studyUi = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['displaySpeakers', 'cleanSpeakerRole', 'SPEAKER_SCENES']) {
+    if (!studyUi.includes(token)) fatal.push(`study-ui.js: cycle 76 speaker wiring missing: ${token}`);
+  }
+  if (studyUi.includes("return '토'") || studyUi.includes("return '곰'")) {
+    fatal.push('study-ui.js: cycle 76 mascot speaker tag returned');
+  }
+  console.log('scene speaker labels checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
