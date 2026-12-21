@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c46';
+var VERSION = 'c47';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 var RUNTIME_CACHE = 'kotoba-runtime-' + VERSION;
 var RUNTIME_MAX_ENTRIES = 220;
@@ -41,7 +41,10 @@ var CORE_ASSETS = [
   'js/pet-system.js?v=' + VERSION,
   'js/game.js?v=' + VERSION,
   'js/boot-loader.js?v=' + VERSION,
+  'js/pwa-install.js?v=' + VERSION,
   'js/daily-share.js?v=' + VERSION,
+  'icon-192.png',
+  'icon-512.png',
   // Lazy modules: precached so first entry is instant even offline,
   // but not parsed until first intent (boot-loader).
   'js/study-ui.js?v=' + VERSION,

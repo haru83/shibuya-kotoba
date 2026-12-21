@@ -1,12 +1,19 @@
 {
-  "name": "KOTOBA: SHIBUYA 3D",
-  "short_name": "KOTOBA 3D",
-  "description": "Cel-shaded 3D Mobile Open-World Japanese Action RPG set in Shibuya",
+  "id": "./",
+  "name": "시부야 코토바 | KOTOBA: SHIBUYA 3D",
+  "short_name": "시부야 코토바",
+  "description": "가입 없이 바로 플레이하는 3D 시부야 일본어 단어 수집 게임. 오늘의 단어 5개, 음성 NPC 회화, 잊기 전 복습을 홈 화면에서 한 번에 이어가세요.",
+  "lang": "ko",
+  "dir": "ltr",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#090b18",
   "theme_color": "#090b18",
+  "categories": ["games", "education"],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "icon-192.png",
@@ -18,7 +25,22 @@
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "og-image.jpg",
+      "sizes": "1200x630",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "3D 시부야 거리에서 일본어 단어를 수집하는 게임 화면"
     }
   ]
 }

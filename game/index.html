@@ -24,21 +24,22 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c46">
-  <script defer src="js/lib/three.min.js?v=c46"></script>
-  <script defer src="js/lib/GLTFLoader.js?v=c46"></script>
-  <script defer src="js/data.js?v=c46"></script>
-  <script defer src="js/audio.js?v=c46"></script>
-  <script defer src="js/study-engine.js?v=c46"></script>
+  <link rel="stylesheet" href="css/style.css?v=c47">
+  <script defer src="js/lib/three.min.js?v=c47"></script>
+  <script defer src="js/lib/GLTFLoader.js?v=c47"></script>
+  <script defer src="js/data.js?v=c47"></script>
+  <script defer src="js/audio.js?v=c47"></script>
+  <script defer src="js/study-engine.js?v=c47"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c46"></script>
-  <script defer src="js/asset-loader.js?v=c46"></script>
-  <script defer src="js/shibuya-map.js?v=c46"></script>
-  <script defer src="js/shibuya-props.js?v=c46"></script>
-  <script defer src="js/npc-system.js?v=c46"></script>
-  <script defer src="js/game.js?v=c46"></script>
-  <script defer src="js/boot-loader.js?v=c46"></script>
-  <script defer src="js/daily-share.js?v=c46"></script>
+  <script defer src="js/toon.js?v=c47"></script>
+  <script defer src="js/asset-loader.js?v=c47"></script>
+  <script defer src="js/shibuya-map.js?v=c47"></script>
+  <script defer src="js/shibuya-props.js?v=c47"></script>
+  <script defer src="js/npc-system.js?v=c47"></script>
+  <script defer src="js/game.js?v=c47"></script>
+  <script defer src="js/boot-loader.js?v=c47"></script>
+  <script defer src="js/pwa-install.js?v=c47"></script>
+  <script defer src="js/daily-share.js?v=c47"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -132,6 +133,12 @@
             <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg>
             <span>1분 일본어 실전 레벨 테스트</span>
           </button>
+        </div>
+        <div id="pwa-install-card" class="pwa-install-card hidden" role="status" aria-live="polite">
+          <span class="pwa-install-icon" aria-hidden="true">⌂</span>
+          <span id="pwa-install-text" class="pwa-install-text"></span>
+          <button id="btn-pwa-install" class="btn-pwa-install hidden" type="button">홈 화면에 추가</button>
+          <button id="btn-pwa-install-dismiss" class="btn-pwa-install-dismiss" type="button" aria-label="설치 안내 닫기">×</button>
         </div>
         <div id="title-boot-status" class="title-boot-status" role="status" aria-live="polite">
           <span id="title-boot-status-text">게임 자료를 불러오는 중이에요…</span>
