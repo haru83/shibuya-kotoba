@@ -213,6 +213,7 @@
   let learnLimit = 25;
   let learnBookmarkOnly = false; // cycle 113: 북마크만 filter per learn sub-tab
   let learnDoneOnly = false; // cycle 115: 완료만 filter (completed revisit)
+  let codexStateFilter = 'all'; // cycle 117: all/collected/seen/unseen
   let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
@@ -2210,8 +2211,22 @@
         const n = c.id === 'all' ? { owned: ownedTotal, total: Study.db.vocab.length } : (catCounts[c.id] || { owned: 0, total: 0 });
         return `<button type="button" class="cat-chip ${learnFilterCat === c.id ? 'active' : ''}" data-cat="${c.id}">${Study.escapeHtml(c.label)} ${n.owned}/${n.total}</button>`;
       }).join('')}</div>`;
+      // Cycle 117: collected words were indistinguishable from the
+      // 852-card stream, and seen-only words (the actionable next
+      // collection queue) had no surface at all. State chips use the
+      // exact three-stage counts already computed for the codex head
+      // and combine with category, bookmark and search filters.
+      const stateCounts = {
+        all: Study.db.vocab.length,
+        collected: ownedTotal,
+        seen: seenTotal - ownedTotal,
+        unseen: Study.db.vocab.length - seenTotal,
+      };
+      const stateChip = (id, label) => `<button type="button" class="cat-chip codex-state-chip ${codexStateFilter === id ? 'active' : ''}" data-codex-state="${id}" aria-pressed="${codexStateFilter === id}">${label} (${stateCounts[id]})</button>`;
+      const stateBar = `<div class="cat-chip-bar codex-state-bar" aria-label="단어 도감 상태 필터">${stateChip('all', '전체 상태')}${stateChip('collected', '수집만')}${stateChip('seen', '발견만')}${stateChip('unseen', '미발견만')}</div>`;
       const filtered = Study.db.vocab.filter((w) => {
         if (bmOnly && !bmIds.has(w.id)) return false;
+        if (codexStateFilter !== 'all' && stateById.get(w.id) !== codexStateFilter) return false;
         if (learnFilterCat !== 'all' && w.category !== learnFilterCat) return false;
         return Study.matchesCodexSearch ? Study.matchesCodexSearch(w, qLower, reveal) : true;
       });
@@ -2235,7 +2250,17 @@
             : `다음은 <strong>${Study.escapeHtml(beginner.nextTopicLabel)}</strong> · ${beginner.nextWords.map((w) => Study.escapeHtml(w.word)).join(' · ')}`}</div>
           ${beginner.complete ? '' : `<button type="button" id="btn-beginner-add" class="btn-primary-sm" style="margin-top:8px">다음 기초 단어 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가</button>`}
         </div>` : '';
-      listHeadHtml = codexHead + beginnerCard + catBar;
+      const hasOtherFilter = !!qLower || learnFilterCat !== 'all' || bmOnly;
+      const stateEmpty = !filtered.length ? `<div class="phone-card codex-state-empty">${hasOtherFilter
+        ? '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'
+        : codexStateFilter === 'collected'
+        ? '아직 수집한 단어가 없어요. 발견한 단어의 +복습을 누르면 여기에 모여요.'
+        : codexStateFilter === 'seen'
+          ? '발견만 한 단어가 없어요. 게임에서 새 단어를 만나면 여기에 모여요.'
+          : codexStateFilter === 'unseen'
+            ? '아직 만나지 못한 단어가 없어요. 도감을 전부 발견했어요.'
+            : '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'}</div>` : '';
+      listHeadHtml = codexHead + beginnerCard + stateBar + catBar + stateEmpty;
       learnItems = filtered;
       learnItemHtml = (w) => {
         const codexSt = stateById.get(w.id);
@@ -2487,6 +2512,7 @@
         learnFilterCat = 'all';
         learnBookmarkOnly = false;
         learnDoneOnly = false;
+        codexStateFilter = 'all';
         bookmarkTypeFilter = 'all';
         learnLimit = 25;
         Sound.ui();
@@ -2517,6 +2543,15 @@
       });
     });
 
+    phoneBody.querySelectorAll('.codex-state-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        codexStateFilter = btn.dataset.codexState || 'all';
+        learnLimit = 25;
+        Sound.ui();
+        renderLearnTab();
+      });
+    });
+
     const revealBtn = phoneBody.querySelector('#btn-codex-reveal');
     if (revealBtn) revealBtn.addEventListener('click', () => { codexRevealAll = !codexRevealAll; Sound.ui(); renderLearnTab(); });
 
@@ -2533,7 +2568,10 @@
       });
     }
 
-    phoneBody.querySelectorAll('.cat-chip').forEach((btn) => {
+    // Only category chips carry data-cat. The broader .cat-chip
+    // selector also caught bookmark/done/state chips and overwrote
+    // the category with undefined after their own handlers ran.
+    phoneBody.querySelectorAll('.cat-chip[data-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         learnFilterCat = btn.dataset.cat;
         learnLimit = 25;

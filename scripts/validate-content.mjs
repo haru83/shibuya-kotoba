@@ -2083,6 +2083,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 116 stamp rally guide checked');
 }
 
+// Cycle 117: word-codex state filter — collected and seen-only
+// words were buried in the full 852-card stream with no state
+// surface. Chips must keep exact counts and combine with the
+// existing category/bookmark/search filters.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ["let codexStateFilter = 'all'", 'codex-state-chip',
+    'data-codex-state=', 'seen: seenTotal - ownedTotal',
+    'unseen: Study.db.vocab.length - seenTotal',
+    'stateById.get(w.id) !== codexStateFilter',
+    "codexStateFilter = 'all';", 'codex-state-empty',
+    "querySelectorAll('.cat-chip[data-cat]')"]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 117 codex state filter wiring missing: ${token}`);
+  }
+  if (ui.includes("querySelectorAll('.cat-chip').forEach")) {
+    fatal.push('study-ui.js: cycle 117 broad cat-chip handler returned');
+  }
+  if (!css.includes('body .codex-state-bar {')) {
+    fatal.push('style.css: cycle 117 codex state filter styles missing');
+  }
+  console.log('cycle 117 codex state filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

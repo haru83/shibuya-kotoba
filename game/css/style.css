@@ -4973,3 +4973,7 @@ body .deck-empty {
   margin: 10px 0 2px; color: var(--ink-soft); line-height: 1.55;
   font-size: calc(12px * var(--ui-font-scale, 1));
 }
+
+/* Cycle 117: word-codex state filter. */
+body .codex-state-bar { margin-top: 2px; }
+body .codex-state-empty { color: var(--ink-soft); line-height: 1.55; }
