@@ -1660,10 +1660,11 @@
     }
   }
 
-  function setTimeOfDay(mode) {
+  function setTimeOfDay(mode, weather) {
     const lampHex = mode === 'night' ? 0xffe066 : mode === 'sunset' ? 0xffcb77 : 0xfffdf2;
     for (const m of lampGlowMats) m.color.setHex(lampHex);
-    const poolOp = mode === 'night' ? 0.78 : mode === 'sunset' ? 0.30 : 0.0;
+    let poolOp = mode === 'night' ? 0.78 : mode === 'sunset' ? 0.30 : 0.0;
+    if (weather === 'rain') poolOp = Math.max(poolOp, 0.38); // wet-street lamp reflections
     for (const pm of lampPoolMats) pm.opacity = poolOp;
     if (MAT.cloud) {
       if (mode === 'night') {
@@ -1679,6 +1680,7 @@
     }
     if (petalsPoints) {
       petalsPoints.material.color.setHex(mode === 'night' ? 0x90e0ef : 0xffb7c5);
+      petalsPoints.visible = weather !== 'rain'; // petals don't fall in rain
     }
   }
 

@@ -131,17 +131,39 @@
     return 'night';
   }
   function normalizeTimeChoice(raw) {
-    return ['day', 'sunset', 'night'].includes(raw) ? raw : null;
+    return ['auto', 'day', 'sunset', 'night'].includes(raw) ? raw : null;
+  }
+  // Cycle 18: accelerated auto cycle. Durations are short enough that
+  // a normal session sees at least one transition, long enough that
+  // sunset still feels like an event.
+  const TIME_DURATIONS = { day: 360, sunset: 180, night: 360 };
+  const RAIN_CHANCE = { day: 0.28, sunset: 0.22, night: 0.18 };
+  function nextTimeMode(mode) {
+    const i = TIME_MODES.indexOf(mode);
+    return TIME_MODES[(i + 1) % TIME_MODES.length];
+  }
+  function rollWeather(mode, rand) {
+    return (rand == null ? Math.random() : rand) < (RAIN_CHANCE[mode] || 0.2) ? 'rain' : 'clear';
   }
   /*TIME-CORE-END*/
   const TIME_KEY = 'kotoba_time_v1';
+  // Cycle 18: 'auto' (default for new players) advances on a timer;
+  // an explicit day/sunset/night choice from cycle 17 stays locked
+  // until the player cycles the button back to auto.
+  let timeChoice = 'auto';
   let currentTimeMode = (() => {
     try {
       const saved = normalizeTimeChoice(localStorage.getItem(TIME_KEY));
-      if (saved) return saved;
+      if (saved) {
+        timeChoice = saved;
+        if (saved !== 'auto') return saved;
+      }
     } catch (e) { /* storage unavailable: fall through to local clock */ }
     return initialTimeMode(new Date().getHours());
   })();
+  let timeElapsedInMode = 0;
+  let currentWeather = rollWeather(currentTimeMode);
+  let rainWordAnnounced = false;
   function saveTimeChoice(mode) {
     try { localStorage.setItem(TIME_KEY, mode); } catch (e) { /* storage unavailable */ }
   }
@@ -188,8 +210,17 @@
       cyanNeonLight.intensity = 2.6;
       pinkNeonLight.intensity = 2.6;
     }
-    scene.fog.near = 95;
-    scene.fog.far = 270;
+    // Cycle 18: rain pulls the fog in and dims the key lights; the
+    // neon/lamp glow carries more of the scene (wet-street look).
+    if (currentWeather === 'rain') {
+      scene.fog.near = 48;
+      scene.fog.far = 165;
+      hemiLight.intensity *= 0.85;
+      dirLight.intensity *= 0.72;
+    } else {
+      scene.fog.near = 95;
+      scene.fog.far = 270;
+    }
     cyanNeonLight.distance = 52;
     pinkNeonLight.distance = 52;
     document.body.classList.toggle('theme-night', currentTimeMode === 'night');
@@ -198,10 +229,147 @@
       window.ShibuyaMap.setTimeOfDayVisuals(currentTimeMode);
     }
     if (window.ShibuyaProps && window.ShibuyaProps.setTimeOfDay) {
-      window.ShibuyaProps.setTimeOfDay(currentTimeMode);
+      window.ShibuyaProps.setTimeOfDay(currentTimeMode, currentWeather);
     }
     const btnT = document.getElementById('btn-time');
-    if (btnT) btnT.innerHTML = ico(TIME_ICON_NAMES[currentTimeMode] || 'sun');
+    if (btnT) {
+      btnT.innerHTML = ico(TIME_ICON_NAMES[currentTimeMode] || 'sun');
+      btnT.classList.toggle('time-auto', timeChoice === 'auto');
+      btnT.title = timeChoice === 'auto'
+        ? '시간 자동 순환 중 (낮→노을→밤) · 눌러서 고정'
+        : '시간대 고정 중 · 눌러서 전환 (자동 순환 포함)';
+    }
+    if (Sound.setRain) {
+      Sound.setRain(currentWeather === 'rain'
+        && ['world', 'outskirts', 'boss'].includes(state.mode));
+    }
+  }
+
+  // Cycle 18: time/weather words are not in the 812-word codex, so
+  // they register as custom deck entries (same path as indoor board
+  // words). registerWord is idempotent; the toast only fires on the
+  // first registration.
+  const TIME_WORDS = {
+    day: { word: '朝', reading: 'あさ', meaning: '아침', exampleJa: '朝になりました。', exampleKo: '아침이 되었습니다.' },
+    sunset: { word: '夕方', reading: 'ゆうがた', meaning: '저녁 무렵, 해 질 녘', exampleJa: '夕方の空がきれいです。', exampleKo: '저녁 하늘(노을)이 예뻐요.' },
+    night: { word: '夜', reading: 'よる', meaning: '밤', exampleJa: '夜の渋谷は明るいです。', exampleKo: '밤의 시부야는 밝아요.' },
+    rain: { word: '雨', reading: 'あめ', meaning: '비', exampleJa: '雨が降っています。傘を持ちましたか。', exampleKo: '비가 내리고 있어요. 우산 챙겼어요?' }
+  };
+  function registerTimeWord(key) {
+    const w = TIME_WORDS[key];
+    if (!w || !Study || !Study.registerWord) return false;
+    return Study.registerWord({ ...w, source: key === 'rain' ? '날씨' : '시간대' });
+  }
+
+  let timeFadeEl = null;
+  function flashTimeFade() {
+    if (!timeFadeEl) {
+      timeFadeEl = document.createElement('div');
+      timeFadeEl.id = 'time-fade';
+      timeFadeEl.style.cssText = 'position:absolute;inset:0;background:#14102a;opacity:0;pointer-events:none;z-index:40;transition:opacity .45s ease;';
+      document.body.appendChild(timeFadeEl);
+    }
+    timeFadeEl.style.opacity = '0.55';
+    setTimeout(() => { if (timeFadeEl) timeFadeEl.style.opacity = '0'; }, 480);
+  }
+
+  function advanceTimeMode() {
+    currentTimeMode = nextTimeMode(currentTimeMode);
+    timeElapsedInMode = 0;
+    const prevWeather = currentWeather;
+    currentWeather = rollWeather(currentTimeMode);
+    flashTimeFade();
+    setTimeOfDay(currentTimeMode);
+    const labels = {
+      day: '朝になりました — 아침이 밝았어요',
+      sunset: '夕方です — 노을이 지고 있어요',
+      night: '夜になりました — 네온이 켜졌어요'
+    };
+    let msg = labels[currentTimeMode];
+    if (registerTimeWord(currentTimeMode)) {
+      const w = TIME_WORDS[currentTimeMode];
+      msg += ` · 새 단어 ${w.word}(${w.reading}) 등록!`;
+    }
+    if (currentWeather === 'rain' && prevWeather !== 'rain') {
+      msg += ' · 雨が降ってきました — 비가 오기 시작해요';
+      if (registerTimeWord('rain')) msg += ' · 새 단어 雨(あめ) 등록!';
+      rainWordAnnounced = true;
+    } else if (currentWeather !== 'rain' && prevWeather === 'rain') {
+      msg += ' · 雨が上がりました — 비가 그쳤어요';
+    }
+    showToast(msg, 5200);
+    if (Sound.speakJP) Sound.speakJP(TIME_WORDS[currentTimeMode].exampleJa, null, 3);
+  }
+
+  // Pause rules: the clock never advances during quizzes, combat,
+  // dialogue, modals, or in the dungeon/title. Sitting down runs it
+  // 20x so a bench is a deliberate "wait until evening" verb.
+  let modalCheckAt = 0;
+  let modalOpenCached = false;
+  function updateTimeCycle(rawDt) {
+    if (timeChoice !== 'auto') return;
+    const mode = state.mode;
+    if (mode !== 'world' && mode !== 'outskirts' && mode !== 'interior') return;
+    if (state.enemies.length > 0 || state.chantActive || state.focusActive
+      || (state.boss && state.boss.parryActive)) return;
+    if (state.time - modalCheckAt > 0.5) {
+      modalCheckAt = state.time;
+      modalOpenCached = !!document.querySelector(
+        '.overlay-modal:not(.hidden), .phone-overlay:not(.hidden),'
+        + ' .dialogue-overlay:not(.hidden), .parry-overlay:not(.hidden)');
+    }
+    if (modalOpenCached) return;
+    const speed = state.player.seated ? 20 : 1;
+    timeElapsedInMode += rawDt * speed;
+    if (timeElapsedInMode >= (TIME_DURATIONS[currentTimeMode] || 360)) {
+      advanceTimeMode();
+    }
+  }
+
+  // Cycle 18 rain: one pooled Points cloud that follows the player.
+  // 900 drops in a 56x28x56 box, local wrap, no per-frame allocation.
+  const RAIN_COUNT = 900;
+  const rainGeo = new THREE.BufferGeometry();
+  const rainPos = new Float32Array(RAIN_COUNT * 3);
+  const rainVel = new Float32Array(RAIN_COUNT);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    rainPos[i * 3] = (Math.random() - 0.5) * 56;
+    rainPos[i * 3 + 1] = Math.random() * 28;
+    rainPos[i * 3 + 2] = (Math.random() - 0.5) * 56;
+    rainVel[i] = 17 + Math.random() * 9;
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({
+    color: 0xa8c8e8, size: 0.14, transparent: true, opacity: 0.55, depthWrite: false
+  }));
+  rainPoints.visible = false;
+  rainPoints.frustumCulled = false;
+  scene.add(rainPoints);
+  function updateRain(rawDt) {
+    const show = currentWeather === 'rain'
+      && ['world', 'outskirts', 'boss', 'title'].includes(state.mode);
+    rainPoints.visible = show;
+    if (!show) return;
+    const cx = state.mode === 'title' ? 0 : state.player.x;
+    const cz = state.mode === 'title' ? 0 : state.player.z;
+    rainPoints.position.set(cx, 0, cz);
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      let y = rainPos[i * 3 + 1] - rainVel[i] * rawDt;
+      let x = rainPos[i * 3] - 2.6 * rawDt;
+      if (y < 0) { y = 26 + Math.random() * 2; x = (Math.random() - 0.5) * 56; }
+      if (x < -28) x += 56;
+      rainPos[i * 3] = x;
+      rainPos[i * 3 + 1] = y;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+    // First rain of the session teaches 雨 once the player is
+    // actually out in it (initial roll included).
+    if (!rainWordAnnounced && (state.mode === 'world' || state.mode === 'outskirts')) {
+      rainWordAnnounced = true;
+      if (registerTimeWord('rain')) {
+        showToast('雨が降っています — 비가 내리고 있어요 · 새 단어 雨(あめ) 등록!', 5200);
+      }
+    }
   }
 
   const worldGroup = new THREE.Group();
@@ -2755,7 +2923,15 @@
       btnExitMode.classList.remove('hidden');
       hudQuestText.textContent = `${shop.nameKo} 실내 (드래그로 360° 시점 회전)`;
       updateHudBars();
-      showToast(`${shop.nameKo}에 입장했습니다!`);
+      // Cycle 18: owner greeting swaps with time of day / weather.
+      const greet = currentWeather === 'rain'
+        ? 'いらっしゃいませ。雨の中、ありがとうございます！ (비 오는데 와주셔서 감사해요)'
+        : currentTimeMode === 'night'
+          ? 'いらっしゃいませ。夜も営業中です！ (밤에도 영업 중이에요)'
+          : currentTimeMode === 'sunset'
+            ? 'いらっしゃいませ。夕方はゆっくりどうぞ。 (저녁엔 천천히 쉬세요)'
+            : 'いらっしゃいませ！ (어서 오세요)';
+      showToast(`${shop.nameKo}에 입장했습니다! ${greet}`, 4600);
 
       // RPG Quest Hooks: Find-NPC clue visits, Deliveries, and Shop RPG Services!
       if (window.KotobaRpg) {
@@ -3468,7 +3644,7 @@
     state.player.yaw = seat.yaw || 0;
     state.player.dashTimer = 0;
     Sound.ui();
-    showToast(`${seat.label.replace('에 앉기', '')}에 앉아 쉬고 있어요… (이동 키 또는 Space로 일어나기)`);
+    showToast(`${seat.label.replace('에 앉기', '')}에 앉아 쉬고 있어요… (이동 키 또는 Space로 일어나기)${timeChoice === 'auto' ? ' · 앉아 있으면 시간이 빨리 흘러요' : ''}`);
   }
 
   function standUpFromSeat() {
@@ -3585,6 +3761,15 @@
         showToast(added
           ? `새 단어 등록! ${w.word}(${w.reading}) = ${w.meaning} — ${w.exampleJa}`
           : `${w.word}(${w.reading}) = ${w.meaning} · ${w.exampleJa} (${w.exampleKo})`, 4600);
+        updateHudBars();
+      } else if (prop.kind === 'display' && currentTimeMode === 'night') {
+        // Cycle 18: the display becomes the night menu after dark.
+        const w = TIME_WORDS.night;
+        const added = registerTimeWord('night');
+        if (added) Sound.reward(); else Sound.ui();
+        spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '夜', 'break');
+        if (Sound.speakJP) Sound.speakJP('夜のおすすめです。', null, 2);
+        showToast(`夜のおすすめ — 밤의 추천 메뉴예요. ${w.word}(${w.reading}) = ${w.meaning}${added ? ' · 새 단어 등록!' : ''}`, 4600);
         updateHudBars();
       } else if (prop.kind === 'display') {
         const wotd = Study && Study.getWordOfTheDay ? Study.getWordOfTheDay() : null;
@@ -4082,12 +4267,22 @@
   const btnTime = document.getElementById('btn-time');
   if (btnTime) {
     btnTime.addEventListener('click', () => {
-      const next = TIME_MODES[(TIME_MODES.indexOf(currentTimeMode) + 1) % TIME_MODES.length];
-      setTimeOfDay(next);
-      saveTimeChoice(next); // cycle 17: manual choice persists
+      // Cycle 18: auto -> day -> sunset -> night -> auto.
+      const order = ['auto', 'day', 'sunset', 'night'];
+      const next = order[(order.indexOf(timeChoice) + 1) % order.length];
+      timeChoice = next;
+      saveTimeChoice(next);
+      timeElapsedInMode = 0;
+      if (next !== 'auto') currentTimeMode = next;
+      setTimeOfDay(currentTimeMode);
       Sound.ui();
-      const labels = { day: '봄날의 낮 (시부야 타운)', sunset: '노을 지는 시부야', night: '시부야 네온 야경' };
-      showToast(labels[next]);
+      const labels = {
+        auto: '시간 자동 순환: 낮 6분 → 노을 3분 → 밤 6분 (퀴즈·전투 중엔 멈춰요)',
+        day: '봄날의 낮으로 고정 (시부야 타운)',
+        sunset: '노을 지는 시부야로 고정',
+        night: '시부야 네온 야경으로 고정'
+      };
+      showToast(labels[next], 4200);
     });
   }
   document.getElementById('btn-furigana').addEventListener('click', (e) => {
@@ -4246,6 +4441,8 @@
       Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
         : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');
     }
+    updateTimeCycle(rawDt);
+    updateRain(rawDt);
     fpsAccum += rawDt; fpsFrames++;
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 
@@ -5343,6 +5540,8 @@
     triggerPetCommandAttack, triggerPetFeed, triggerPetStudyTalk, togglePetQuickMenu,
     setTimeOfDay,
     getTimeMode: () => currentTimeMode,
+    getTimeChoice: () => timeChoice,
+    getWeather: () => currentWeather,
     setQaCamera: (pos, lookAt, fov) => {
       qaCameraOverride = pos && lookAt ? { pos, lookAt, fov: fov || 50 } : null;
     },

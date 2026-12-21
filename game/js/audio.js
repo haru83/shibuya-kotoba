@@ -383,16 +383,60 @@
   }
 
 
+  // Cycle 18: procedural rain — looped filtered noise, gain-ramped.
+  // Starts only after a user gesture created the context; the mute
+  // toggle silences it with everything else.
+  let rainNodes = null;
+  let rainWanted = false;
+  function setRain(on) {
+    rainWanted = !!on;
+    if (!rainWanted) {
+      if (rainNodes && ctx) {
+        const g = rainNodes.gain;
+        g.gain.cancelScheduledValues(ctx.currentTime);
+        g.gain.setValueAtTime(g.gain.value, ctx.currentTime);
+        g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8);
+      }
+      return;
+    }
+    const c = ensureCtx();
+    if (!c) return;
+    if (!rainNodes) {
+      const len = c.sampleRate * 2;
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.02 * white) / 1.02; // pinkish
+        data[i] = last * 3.2;
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const filt = c.createBiquadFilter();
+      filt.type = 'lowpass'; filt.frequency.value = 1100;
+      const gain = c.createGain(); gain.gain.value = 0;
+      src.connect(filt); filt.connect(gain); gain.connect(sfxGain || c.destination);
+      src.start();
+      rainNodes = { src, gain };
+    }
+    const g = rainNodes.gain;
+    g.gain.cancelScheduledValues(c.currentTime);
+    g.gain.setValueAtTime(g.gain.value, c.currentTime);
+    g.gain.linearRampToValueAtTime(0.045, c.currentTime + 1.2);
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     toggle: () => {
       enabled = !enabled;
       try { localStorage.setItem('kotoba_sound_on', enabled ? '1' : '0'); } catch (e) {}
-      if (!enabled) { stopVoice(); applyMusicLevel(0.2); }
-      else { ensureCtx(); startMusic(); } // startMusic also covers musicOn=false (muted at first gesture)
+      if (!enabled) { stopVoice(); applyMusicLevel(0.2); const rw = rainWanted; setRain(false); rainWanted = rw; }
+      else { ensureCtx(); startMusic(); if (rainWanted) setRain(true); } // startMusic also covers musicOn=false (muted at first gesture)
       return enabled;
     },
     startMusic,
+    setRain,
     setMood,
     getMood: () => pendingMood || mood,
     isMusicOn: () => musicOn,

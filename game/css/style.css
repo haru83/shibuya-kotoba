@@ -718,6 +718,13 @@ body.theme-night .pet-quick-menu {
   cursor: pointer;
 }
 .util-btn.active { border-color: var(--cyan); color: var(--cyan); }
+/* Cycle 18: dot badge while the clock auto-cycles. */
+#btn-time { position: relative; }
+#btn-time.time-auto::after {
+  content: ''; position: absolute; top: 3px; right: 3px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--cyan); box-shadow: 0 0 5px var(--cyan);
+}
 .util-btn.phone-btn { background: linear-gradient(135deg, #1b2852, #2b1d52); border-color: var(--pink); }
 .util-btn.exit-btn {
   background: var(--pink);
