@@ -215,7 +215,7 @@
   let learnDoneOnly = false; // cycle 115: 완료만 filter (completed revisit)
   let codexStateFilter = 'all'; // cycle 117: all/collected/seen/unseen
   let learnLevelFilter = 'all'; // cycle 159: keigo Lv / diary difficulty cohort
-  let learnCodexCatFilter = 'all'; // cycle 160: grammar/idiom/anime category
+  let learnCodexCatFilter = 'all'; // cycle 160/162: grammar/idiom/anime + keigo/diary category
   let learnTopicFilter = 'all'; // cycle 161: vocab topic drill-down within a category
   let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
@@ -2815,14 +2815,29 @@
         </div>`;
       };
     } else if (activeLearnSub === 'keigo') {
-      const filtered = Study.db.keigo.filter((l) => (!bmOnly || bmIds.has(l.id)) && (!doneOnly || doneIds.has(l.id)) && (learnLevelFilter === 'all' || String(l.level) === learnLevelFilter) && (!qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower)));
+      // Cycle 162: keigo lessons also carry a category (business 115 /
+      // hospitality 101 / social 84) and diaries ten topic categories
+      // of 30, but cycle 159 only added level chips, so one scene
+      // family could only be found by scrolling or exact search and
+      // per-category progress was invisible. Category chips reuse
+      // learnCodexCatFilter (reset on sub-tab switch) and combine
+      // with level/search/북마크만/완료만.
+      const KEIGO_CATEGORIES = [
+        { id: 'all', label: '전체 카테고리' },
+        { id: 'business', label: '비즈니스' },
+        { id: 'hospitality', label: '접객' },
+        { id: 'social', label: '사회' },
+      ];
+      const keigoCatLabel = (id) => (KEIGO_CATEGORIES.find((c) => c.id === id) || {}).label || id;
+      const filtered = Study.db.keigo.filter((l) => (!bmOnly || bmIds.has(l.id)) && (!doneOnly || doneIds.has(l.id)) && (learnLevelFilter === 'all' || String(l.level) === learnLevelFilter) && (learnCodexCatFilter === 'all' || l.category === learnCodexCatFilter) && (!qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower) || keigoCatLabel(l.category).includes(qLower)));
       // Cycle 109: completion head + incomplete first (by level),
       // like the grammar/idiom codex heads from cycle 106.
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.keigo.includes(a.id) ? 1 : 0) - (p.completed.keigo.includes(b.id) ? 1 : 0))
         || ((a.level || 0) - (b.level || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><small class="card-muted-note">미완료 레슨이 레벨 순으로 먼저 보여요. 레벨 칩으로 한 단계만 모아 볼 수 있어요.</small></div>`
-        + levelChipBar(Study.db.keigo, (l) => l.level, doneIds, (key) => `Lv.${key}`);
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><small class="card-muted-note">미완료 레슨이 레벨 순으로 먼저 보여요. 레벨·카테고리 칩으로 한 단계나 한 장면만 모아 볼 수 있어요.</small></div>`
+        + levelChipBar(Study.db.keigo, (l) => l.level, doneIds, (key) => `Lv.${key}`)
+        + codexCatChipBar(KEIGO_CATEGORIES, Study.db.keigo, (l) => l.category, doneIds);
       learnItemHtml = (l) => {
         const done = p.completed.keigo.includes(l.id);
         // Cycle 113: the row itself carries the bookmark toggle
@@ -2833,10 +2848,10 @@
           <div class="travel-row">
             <button type="button" class="travel-btn btn-open-keigo" data-kid="${l.id}">
               <strong>${ico('chat')} ${Study.escapeHtml(l.title)} ${l.audioFiles ? ico('mic', 'ico-accent') : ''} ${done ? ico('check', 'ico-ok') : ''}</strong>
-              <span>Lv.${l.level} / ${l.category} / 대화 ${(l.dialogue || []).length}문장</span>
+              <span>Lv.${l.level} / ${keigoCatLabel(l.category)} / 대화 ${(l.dialogue || []).length}문장</span>
             </button>
             ${bookmarkBtnHtml({ type: 'keigo', id: l.id, title: l.title,
-              sub: `Lv.${l.level} / ${l.category} / 대화 ${(l.dialogue || []).length}문장`,
+              sub: `Lv.${l.level} / ${keigoCatLabel(l.category)} / 대화 ${(l.dialogue || []).length}문장`,
               exampleJa: ((l.dialogue || []).find(Boolean) || {}).text || '' }, 'mini-pill-btn travel-bm')}
           </div>
         `;
@@ -2861,12 +2876,17 @@
         `;
       };
     } else if (activeLearnSub === 'diaries') {
-      const filtered = Study.db.diaries.filter((d) => (!bmOnly || bmIds.has(d.id)) && (!doneOnly || doneIds.has(d.id)) && (learnLevelFilter === 'all' || d.level === learnLevelFilter) && (!qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower)));
+      // Cycle 162: diary topic categories (일상/음식/여행/... 10 x 30)
+      // in data order, same chip bar as keigo above.
+      const diaryCategories = [{ id: 'all', label: '전체 카테고리' },
+        ...[...new Set(Study.db.diaries.map((d) => d.category))].map((id) => ({ id, label: id }))];
+      const filtered = Study.db.diaries.filter((d) => (!bmOnly || bmIds.has(d.id)) && (!doneOnly || doneIds.has(d.id)) && (learnLevelFilter === 'all' || d.level === learnLevelFilter) && (learnCodexCatFilter === 'all' || d.category === learnCodexCatFilter) && (!qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.diaries.includes(a.id) ? 1 : 0) - (p.completed.diaries.includes(b.id) ? 1 : 0))
         || ((a.numLevel || 0) - (b.numLevel || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><small class="card-muted-note">미완료 일기가 먼저 보여요. 난이도 칩으로 초급·중급·고급만 모아 볼 수 있어요.</small></div>`
-        + levelChipBar(Study.db.diaries, (d) => d.level, doneIds, (key) => key);
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><small class="card-muted-note">미완료 일기가 먼저 보여요. 난이도·카테고리 칩으로 한 단계나 한 주제만 모아 볼 수 있어요.</small></div>`
+        + levelChipBar(Study.db.diaries, (d) => d.level, doneIds, (key) => key)
+        + codexCatChipBar(diaryCategories, Study.db.diaries, (d) => d.category, doneIds);
       learnItemHtml = (d) => {
         const done = p.completed.diaries.includes(d.id);
         return `
@@ -2914,7 +2934,7 @@
     }
 
     if (doneOnly && !learnItems.length) {
-      listHeadHtml += `<div class="phone-card">${ico('check')} ${learnLevelFilter !== 'all' ? '이 레벨에서 완료한 항목이 아직 없어요. 전체 레벨로 바꾸면 다른 완료 항목을 볼 수 있어요.' : learnCodexCatFilter !== 'all' ? '이 카테고리에서 완료한 항목이 아직 없어요. 전체 카테고리로 바꾸면 다른 완료 항목을 볼 수 있어요.' : '완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.'}</div>`;
+      listHeadHtml += `<div class="phone-card">${ico('check')} ${learnLevelFilter !== 'all' || learnCodexCatFilter !== 'all' ? '이 범위에서 완료한 항목이 아직 없어요. 전체 범위로 바꾸면 다른 완료 항목을 볼 수 있어요.' : '완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.'}</div>`;
     }
     if (bmOnly && !learnItems.length) {
       listHeadHtml += `<div class="phone-card">${ico('bookmark')} ${learnCodexCatFilter !== 'all' || learnLevelFilter !== 'all' ? '이 범위에서 북마크한 항목이 없어요. 전체 범위로 바꾸면 다른 북마크를 볼 수 있어요.' : '북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.'}</div>`;

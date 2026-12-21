@@ -3342,6 +3342,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 161 topic filter checked');
 }
 
+// Cycle 162: keigo/diary category chips must stay wired, every keigo
+// category must be one of the three labelled families (an unknown
+// category would vanish under every chip and show a raw English id),
+// and every diary needs a category with no empty diary chip.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'KEIGO_CATEGORIES', 'keigoCatLabel', 'diaryCategories',
+    'l.category === learnCodexCatFilter', 'd.category === learnCodexCatFilter',
+    "codexCatChipBar(KEIGO_CATEGORIES", 'codexCatChipBar(diaryCategories'
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 162 category filter missing: ${lit}`);
+  }
+  const keigoCats = new Set(['business', 'hospitality', 'social']);
+  const keigoUsed = new Set();
+  for (const l of load('keigo.json')) {
+    if (!keigoCats.has(l.category)) fatal.push(`keigo.json: cycle 162 lesson ${l.id} unknown category "${l.category}"`);
+    keigoUsed.add(l.category);
+  }
+  for (const c of keigoCats) {
+    if (!keigoUsed.has(c)) fatal.push(`keigo.json: cycle 162 category "${c}" has no lessons (empty chip)`);
+  }
+  const diaryUsed = new Map();
+  for (const d of load('diaries.json')) {
+    if (!d.category) fatal.push(`diaries.json: cycle 162 diary ${d.id} missing category`);
+    diaryUsed.set(d.category, (diaryUsed.get(d.category) || 0) + 1);
+  }
+  if (diaryUsed.size !== 10) fatal.push(`diaries.json: cycle 162 expected 10 categories, got ${diaryUsed.size}`);
+  console.log('cycle 162 keigo/diary category filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
