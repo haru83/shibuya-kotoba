@@ -2614,6 +2614,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 139 daily reward guide checked');
 }
 
+// Cycle 140: pet breed skill guide must stay wired, and the mirrored
+// skill/damage/cadence constants must not drift from pet-system.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const pet = readFileSync(new URL('../game/js/pet-system.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getPetSkillGuide(') || !engine.includes('getPetSkillGuide,')) {
+    fatal.push('study-engine.js: cycle 140 getPetSkillGuide missing or not exported');
+  }
+  for (const breed of ['shiba', 'poodle', 'beagle', 'pomeranian']) {
+    if (!engine.includes(`${breed}: { nameJa:`)) {
+      fatal.push(`study-engine.js: cycle 140 pet skill guide missing ${breed}`);
+    }
+  }
+  if (!studyUi.includes('pet-skill-summary') || !studyUi.includes('pet-skill-row')
+    || !studyUi.includes('Study.getPetSkillGuide')) {
+    fatal.push('study-ui.js: cycle 140 pet skill guide missing from mascot tab');
+  }
+  for (const lit of ['dmgMult: 1.4', 'dmgMult: 1.25', 'dmgMult: 1.3', 'dmgMult: 1.15',
+    'stunSec: 1.5', 'healHp: 18', 'bonusYen: 48',
+    'stats.atk * (isSpecial ? 1.15 : 0.62)', 'commandCd = 4.2',
+    'findTarget(19.0)', 'findTarget(13.5)',
+    'bonded ? 2.6 : 3.0', 'bonded ? 3.4 : 3.9']) {
+    if (!pet.includes(lit)) {
+      fatal.push(`pet-system.js: cycle 140 pet skill constant drifted (${lit})`);
+    }
+  }
+  console.log('cycle 140 pet skill guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

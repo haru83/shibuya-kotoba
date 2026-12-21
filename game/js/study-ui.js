@@ -3105,6 +3105,10 @@
       <p class="card-ex bond-guide-summary">유대 Lv.${g.level} · ${g.pts}pt${g.nextAt ? ` · 다음 레벨(${g.nextAt}pt)까지 ${g.toNext}pt` : ' · MAX'} · 급여 ${g.feeds}회 · 학습 대화 ${g.talks}회<br>품종마다 유대가 따로 쌓여요 · 오늘 학습 대화 유대 ${g.talkLeft}/${g.talkMax}pt 남음</p>
       ${g.gains.map((x) => `<div class="bond-gain-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>+${x.pts}pt</strong></div>`).join('')}
       ${g.benefits.map((x) => `<div class="bond-benefit-row${x.active ? '' : ' locked'}"><span class="bond-row-main">Lv.${x.level} ${Study.escapeHtml(x.label)}</span><span>${x.active ? '적용 중' : `${g.thresholds[x.level - 1]}pt 필요`}</span></div>`).join('')}`; })()}
+      ${(() => { const g = Study.getPetSkillGuide ? Study.getPetSkillGuide() : null; if (!g) return ''; return `
+      <div class="phone-section-label">${ico('paw')} 품종 스킬 안내</div>
+      <p class="card-ex pet-skill-summary">현재 공격력 ${g.atk} 기준 예상 피해 · 명령 공격(R 키·펫 버튼) 쿨다운 ${g.commandCdSec}초 · 사거리 ${g.commandRange}m · 자동 공격 사거리 ${g.autoRange}m<br>간식 버프 중 피해 +${g.feedBuffPct}% · 유대 Lv.4부터 기절·회복·¥ 효과 +50% · Lv.6 ★ 스킬</p>
+      ${g.rows.map((x) => `<div class="pet-skill-row${x.active ? ' active' : ''}"><span class="bond-row-main">${Study.escapeHtml(x.name)} ${Study.escapeHtml(x.skillKo)}(${Study.escapeHtml(x.skillJa)}) · 유대 Lv.${x.bondLevel} <span>(피해 ×${x.dmgMult} · 자동 약 ${x.autoDmg} · 명령 약 ${x.commandDmg} · 기절 ${x.stunSec}초${x.healHp ? ` · 회복 ${x.healHp}` : ''}${x.bonusYen ? ` · ¥+${x.bonusYen}` : ''} · 자동 주기 ${x.autoIntervalSec}초)</span></span><strong>${x.active ? '선택 중' : ''}</strong></div>`).join('')}`; })()}
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
       <div class="char-pick-grid">${charCardsHtml}</div>
       <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>

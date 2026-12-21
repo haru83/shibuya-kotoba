@@ -2936,6 +2936,59 @@
       ],
     };
   }
+  // Cycle 140: pet breed skill guide read model. Breed cards showed
+  // only a cosmetic description and bond level, while each breed's
+  // skill (damage multiplier, stun, heal, bonus yen), the damage
+  // formula, auto-attack cadence/range and the command cooldown all
+  // lived in pet-system. Mirrors BREED_SKILLS/computePetDamage/update
+  // there (validate-content drift guard); estimates use the current
+  // computed ATK when the RPG module is loaded and exclude the feed
+  // buff. Read-only: never mutates the profile.
+  const PET_BREED_SKILLS = {
+    shiba: { nameJa: '言霊突進', nameKo: '언령 돌진', dmgMult: 1.4, stunSec: 0.6, healHp: 0, bonusYen: 0 },
+    poodle: { nameJa: 'ラッキースター', nameKo: '럭키 스타 볼트', dmgMult: 1.25, stunSec: 0.4, healHp: 0, bonusYen: 48 },
+    beagle: { nameJa: '追跡ブレイク', nameKo: '추적 브레이크', dmgMult: 1.3, stunSec: 1.5, healHp: 0, bonusYen: 0 },
+    pomeranian: { nameJa: 'ふわふわヒール', nameKo: '솜사탕 힐 버스트', dmgMult: 1.15, stunSec: 0.5, healHp: 18, bonusYen: 0 },
+  };
+  function getPetSkillGuide(opts) {
+    let atk = Number(opts && opts.atk);
+    if (!(atk > 0)) {
+      try {
+        const stats = window.KotobaRpg && window.KotobaRpg.getComputedStats
+          ? window.KotobaRpg.getComputedStats() : null;
+        atk = stats && Number(stats.atk) > 0 ? Number(stats.atk) : 20;
+      } catch (e) { atk = 20; }
+    }
+    const activeBreed = PET_BREED_IDS.includes(profile.activeCharacter)
+      ? profile.activeCharacter : 'shiba';
+    const rows = CHARACTERS.map((c) => {
+      const skill = PET_BREED_SKILLS[c.id];
+      const bond = getPetBond(c.id);
+      const lv = bond.level;
+      const fx = lv >= 4 ? 1.5 : 1;
+      const bondMult = 1 + (lv - 1) * 0.08;
+      const dmg = (isSpecial) => Math.round(
+        Math.max(10, atk * (isSpecial ? 1.15 : 0.62)) * skill.dmgMult * bondMult);
+      return {
+        breed: c.id, name: c.name, active: c.id === activeBreed,
+        bondLevel: lv, bondPts: bond.pts,
+        skillJa: (lv >= 6 ? '★' : '') + skill.nameJa,
+        skillKo: (lv >= 6 ? '★' : '') + skill.nameKo,
+        dmgMult: skill.dmgMult,
+        autoDmg: dmg(false), commandDmg: dmg(true),
+        stunSec: +(skill.stunSec * fx).toFixed(2),
+        healHp: Math.round(skill.healHp * fx),
+        bonusYen: Math.round(skill.bonusYen * fx),
+        autoIntervalSec: lv >= 3 ? 3.4 : 3.9,
+        feedIntervalSec: lv >= 3 ? 2.6 : 3.0,
+      };
+    });
+    return {
+      atk, activeBreed, rows,
+      commandCdSec: 4.2, commandRange: 19, autoRange: 13.5,
+      feedBuffPct: 30, feedBuffSec: 90,
+    };
+  }
   // Single entry point for every bond gain so caps live in one place:
   // study-talk is capped per day; feed/quest/stamp/review/combat gains
   // are bounded by their own costs (snack item, one-time quest, first
@@ -6928,6 +6981,7 @@
     petBondLevel,
     getPetBond,
     getPetBondGuide,
+    getPetSkillGuide,
     addPetBond,
     PET_BOND_THRESHOLDS,
     PET_BOND_TALK_DAILY_MAX,
