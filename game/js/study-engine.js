@@ -2112,34 +2112,41 @@
   // --- CYCLE 46 REVIEW WORKLOAD GOVERNOR ---
   // Scheduled counts by KST day offset (0 = today incl. overdue).
   // Waiting cards are excluded: they are not workload until promoted.
-  function scheduledDueCounts(now, excludeWord, horizonDays) {
+  // Cycle 128: this runs on every review-card render (preview) and
+  // every submitted answer, and used to scan the whole deck twice —
+  // fsrsMaxIntervalDays for the cap, then scheduledDueCounts with
+  // 366 pre-filled buckets. One pass now computes both, and the
+  // counts are sparse: loadBalancedIntervalDays reads missing days
+  // as 0, and it only ever looks inside the fuzz window (<= cap).
+  function schedulingOptionsFor(wordKey, now) {
     const at = now || new Date();
     const today = parseDateStr(toDateStr(at));
     // KST is UTC+9 with no DST: KST midnight = UTC midnight - 9h.
     // Epoch arithmetic avoids a toLocaleDateString per card, which
     // measured ~240ms on a full 2,872-card deck (preview path).
     const kstMidnightMs = today ? today.getTime() - 9 * 3600000 : at.getTime();
-    const horizon = Math.max(1, Math.floor(Number(horizonDays) || 7));
-    const counts = {};
-    for (let i = 0; i < horizon; i++) counts[i] = 0;
+    const horizon = FSRS_MAX_INTERVAL_CEILING_DAYS + 1;
+    const dueCounts = {};
+    let reviewCards = 0;
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (!item || item.suspended || item.queueState === 'waiting') continue;
-      if (excludeWord && (cardKeyOf(item) === excludeWord || item.word === excludeWord)) continue;
+      if (item.state === 'review' || item.state === 'relearning'
+        || Number(item.reps) > 0) reviewCards++;
+      if (wordKey && (cardKeyOf(item) === wordKey || item.word === wordKey)) continue;
       const nextMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
       let offset = Number.isFinite(nextMs)
         ? Math.floor((nextMs - kstMidnightMs) / 86400000) : 0;
       if (offset < 0) offset = 0;
-      if (offset < horizon) counts[offset]++;
+      if (offset < horizon) dueCounts[offset] = (dueCounts[offset] || 0) + 1;
     }
-    return counts;
-  }
-  function schedulingOptionsFor(wordKey, now) {
     return {
       wordKey: wordKey || '',
-      maxIntervalDays: fsrsMaxIntervalDays(profile.fsrsDeck),
-      // A year of buckets covers every fuzz window up to the cap.
-      dueCounts: scheduledDueCounts(now || new Date(), wordKey,
-        FSRS_MAX_INTERVAL_CEILING_DAYS + 1)
+      // Same formula as fsrsMaxIntervalDays (kept for save sanitize,
+      // which runs before the profile singleton exists).
+      maxIntervalDays: clamp(
+        Math.ceil(reviewCards / FSRS_MATURE_REVIEWS_PER_DAY),
+        FSRS_MAX_INTERVAL_DAYS, FSRS_MAX_INTERVAL_CEILING_DAYS),
+      dueCounts
     };
   }
   // Forecast-aware promotion quota. The old rule only looked at

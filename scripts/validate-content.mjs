@@ -2365,6 +2365,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 127 KST daily date checked');
 }
 
+// Cycle 128: schedulingOptionsFor is on the per-render preview path
+// and per-answer submit path; it must stay a single deck pass with
+// sparse due counts, not regress to the double scan (cap scan +
+// 366-bucket pre-fill) it replaced.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  if (engine.includes('function scheduledDueCounts')) {
+    fatal.push('study-engine.js: cycle 128 scheduledDueCounts double scan returned');
+  }
+  const m = engine.match(/function schedulingOptionsFor\(wordKey, now\) \{([\s\S]*?)\n  \}/);
+  if (!m || !m[1].includes('dueCounts[offset] = (dueCounts[offset] || 0) + 1')
+    || m[1].includes('fsrsMaxIntervalDays(')) {
+    fatal.push('study-engine.js: cycle 128 schedulingOptionsFor must be single-pass sparse');
+  }
+  console.log('cycle 128 scheduling options single-pass checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
