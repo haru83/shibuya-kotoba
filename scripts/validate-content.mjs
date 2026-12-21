@@ -749,6 +749,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('boss/parry integrity checked');
 }
 
+// Cycle 68: keigo quiz fallback card quality. Vocab matching must use
+// surface candidates (〜 patterns / conjugated stems), the fallback
+// entry must derive reading/example/meaning from the containing
+// dialogue line + grammar explanation (never the lesson title +
+// first line), canonical fallback entries must feed contentIndex so
+// existing cards refresh, and merge must replace title-meanings.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const token of ['function matchKeigoVocab(lesson, answer)',
+    'function keigoQuizFallbackEntry(lesson, quiz)',
+    'for (const q of lesson.quiz || []) add(keigoQuizFallbackEntry(lesson, q));',
+    'candidate.clearExample && target.exampleJa',
+    'target.source.includes(`(${target.meaning})`)']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 68 wiring missing: ${token}`);
+  }
+  if (engine.includes("meaning: lesson.title || '경어 표현',\n      exampleJa: firstLine")) {
+    fatal.push('study-engine.js: keigo fallback regressed to title+first-line card');
+  }
+  console.log('keigo fallback card quality checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

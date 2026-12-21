@@ -3026,6 +3026,21 @@
     }
     if (candidate.meaning && !target.meaning) {
       target.meaning = candidate.meaning; changed = true;
+    } else if (candidate.meaning && candidate.cardType === 'keigo'
+      && target.cardType === 'keigo' && candidate.meaning !== target.meaning
+      && target.source && target.source.includes(`(${target.meaning})`)) {
+      // Cycle 68: pre-cycle-68 keigo fallback cards stored the lesson
+      // title as the meaning; the canonical entry now carries the
+      // grammar explanation / line translation, so replace the title.
+      target.meaning = candidate.meaning; changed = true;
+    }
+    if (candidate.clearExample && target.exampleJa
+      && exampleQuality(target) <= 1) {
+      // Cycle 68: the old fallback example was the lesson's first
+      // line whether or not it contained the expression; an empty
+      // example beats an unrelated sentence on a recognition card.
+      target.exampleJa = ''; target.exampleKo = ''; target.audio = null;
+      changed = true;
     }
     const candQ = exampleQuality({ ...candidate, reading: candidate.reading || target.reading });
     const targetQ = exampleQuality(target);
@@ -3082,6 +3097,10 @@
     }
     for (const lesson of db.keigo || []) {
       for (const v of lesson.vocab || []) add(keigoVocabEntry(lesson, v));
+      // Cycle 68: canonical fallback entry per quiz so existing
+      // keigo-expression cards refresh (reading/example/meaning)
+      // even when the quiz now matches a vocab entry instead.
+      for (const q of lesson.quiz || []) add(keigoQuizFallbackEntry(lesson, q));
     }
     for (const diary of db.diaries || []) {
       for (const v of diary.vocabulary || []) add(diaryVocabEntry(diary, v));
@@ -3997,15 +4016,79 @@
   }
   // Cycle 32: the single tested item of a keigo quiz — the vocab entry
   // the answer matches, else the answer expression itself.
+  // Cycle 68: the old exact/includes match missed 〜-prefixed patterns
+  // (〜と申します vs スズキと申します) and conjugated surfaces
+  // (お待ちいただく vs 少々お待ちいただけますでしょうか), so 474/700
+  // quizzes fell back to a card with no reading, the lesson title as
+  // its meaning, and the lesson's first line as its example (only
+  // 60/474 contained the answer). Match on surface candidates
+  // (stripped pattern / dictionary stem, longest wins), and build the
+  // fallback from the dialogue line that actually contains the
+  // answer: aligned reading, containing example + its audio, and the
+  // grammar explanation (else the line translation) as the meaning.
+  function matchKeigoVocab(lesson, answer) {
+    const ans = stripWordPrefix(answer);
+    let best = null;
+    for (const v of lesson.vocab || []) {
+      if (!v || !v.word) continue;
+      for (const cand of wordSurfaceCandidates(v)) {
+        const surface = cand.surface;
+        if (!surface || (surface.length < 2 && !/[一-龯]/.test(surface))) continue;
+        let score = 0;
+        if (ans === surface) score = 1000 + surface.length;
+        else if (ans.includes(surface)) score = surface.length;
+        else if (surface.includes(ans) && ans.length >= 2) score = ans.length;
+        if (score && (!best || score > best.score)) best = { vocab: v, score };
+      }
+    }
+    return best ? best.vocab : null;
+  }
+  function keigoQuizFallbackEntry(lesson, quiz) {
+    if (!lesson || !quiz || !quiz.answer) return null;
+    let answer = String(quiz.answer).trim();
+    let gloss = '';
+    if (!/[ぁ-んァ-ヶ一-龯]/.test(answer)) {
+      // A Korean-gloss answer (拝見する의 뜻은? -> 보다/검토하다) is
+      // not a Japanese headword; card the quoted term instead, with
+      // the answer as its gloss. No quoted term -> no card at all.
+      const quoted = [...String(quiz.question || '')
+        .matchAll(/['「『]([^'」』]+)['」』]/g)]
+        .map((m) => m[1].trim())
+        .find((t) => /[ぁ-んァ-ヶ一-龯]/.test(t));
+      if (!quoted) return null;
+      gloss = answer;
+      answer = quoted;
+    }
+    const rows = (lesson.dialogue || []).map((line, i) => ({
+      ja: line.text, ko: line.translation,
+      audio: lesson.audioFiles ? lesson.audioFiles[i] : null
+    }));
+    const ex = pickExampleSentence({ word: answer }, rows);
+    let reading = '';
+    if (/^[ぁ-んァ-ヶー]+$/.test(answer.replace(/[、。！？\s]/g, ''))) {
+      reading = answer.replace(/[、。！？\s]/g, '');
+    } else {
+      reading = deriveKeigoReading(lesson, { word: answer });
+    }
+    let meaning = gloss;
+    if (!meaning) {
+      const ans = stripWordPrefix(answer);
+      const rule = (lesson.grammarPoints || []).find((g) => {
+        const r = stripWordPrefix(g && g.rule);
+        return r && r.length >= 2 && (ans === r || ans.includes(r) || r.includes(ans));
+      });
+      meaning = (rule && rule.explanation) || (ex && ex.ko) || lesson.title || '경어 표현';
+    }
+    return { word: answer, reading, meaning,
+      exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : '',
+      audio: ex ? ex.audio : null, clearExample: !ex,
+      source: `경어 (${lesson.title})`, cardType: 'keigo' };
+  }
   function keigoQuizSrsWord(lesson, quiz) {
     if (!lesson || !quiz || !quiz.answer) return null;
-    const answer = String(quiz.answer);
-    const firstLine = lesson.dialogue && lesson.dialogue[0];
-    const vocab = (lesson.vocab || []).find((v) => v.word && (v.word === answer || answer.includes(v.word)));
+    const vocab = matchKeigoVocab(lesson, String(quiz.answer));
     if (vocab) return keigoVocabEntry(lesson, vocab);
-    return { word: answer, reading: '', meaning: lesson.title || '경어 표현',
-      exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
-      source: `경어 (${lesson.title})`, cardType: 'keigo' };
+    return keigoQuizFallbackEntry(lesson, quiz);
   }
 
   // Cycle 37: one quiz question = one schedule signal. Pick the vocab
