@@ -2399,6 +2399,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 129 ruby additive DP checked');
 }
 
+// Cycle 130: writing tab must show the full stored history with the
+// guide read model, and the submit button must not promise the full
+// reward after today's diary cap is consumed.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getWritingGuide()')
+    || !engine.includes("rewardSlotCount('diary')")
+    || !engine.includes('function deleteWritingEntry(id)')) {
+    fatal.push('study-engine.js: cycle 130 writing guide read model missing');
+  }
+  if (ui.includes('profile.writings || []).slice(0, 6)')
+    || !ui.includes('writing-guide-summary')
+    || !ui.includes('data-writing-delete')
+    || !ui.includes('감쇠 보상 +5 XP')) {
+    fatal.push('study-ui.js: cycle 130 writing history must use getWritingGuide with decayed-reward label');
+  }
+  console.log('cycle 130 writing guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

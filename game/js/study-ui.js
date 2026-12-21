@@ -2890,15 +2890,27 @@
     ];
     // Cycle 127: rotate on the KST date like every other daily.
     const todayPrompt = prompts[Number((Study.toDateStr ? Study.toDateStr(new Date()) : '').slice(8, 10)) % prompts.length] || prompts[0];
-    const historyHtml = (Study.profile.writings || []).slice(0, 6).map((w) => `
-      <div class="phone-card">
+    // Cycle 130: full stored history (cap 20) with prompt, original vs
+    // improved, listen/delete, plus stats and today's full-reward
+    // remainder so the submit button never promises a reward the cap
+    // already consumed.
+    const wg = Study.getWritingGuide ? Study.getWritingGuide() : null;
+    const historyHtml = wg ? wg.entries.map((w) => `
+      <div class="phone-card writing-history-card">
         <div class="phone-card-head">
           <span class="mini-tag gold">${w.score}점</span>
           <small style="color:#94a3b8">${new Date(w.createdAt).toLocaleDateString('ko-KR')}</small>
         </div>
+        ${w.prompt ? `<div class="writing-history-prompt">주제: ${Study.escapeHtml(w.prompt)}</div>` : ''}
+        ${w.changed ? `<div class="card-jp writing-history-orig" style="font-size:calc(13px * var(--ui-font-scale, 1))">${Study.escapeHtml(w.original)}</div>` : ''}
         <div class="card-jp" style="font-size:calc(13px * var(--ui-font-scale, 1));margin-top:4px">${Study.escapeHtml(w.improved || w.original)}</div>
+        <div class="writing-history-actions">
+          <button type="button" class="tool-pill-btn" data-writing-listen="${Study.escapeHtml(w.id)}">${ico('volume')} 듣기</button>
+          <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">삭제</button>
+        </div>
       </div>
-    `).join('');
+    `).join('') : '';
+    const summaryHtml = wg ? `<div class="writing-guide-summary">누적 작문 ${wg.total}회 · 보관 ${wg.stored}개${wg.avgScore !== null ? ` · 평균 ${wg.avgScore}점 · 최고 ${wg.bestScore}점` : ''} · 오늘 ${wg.todayCount}회<br>오늘 전액 보상 ${wg.fullLeft}/${wg.fullCap}회 남음${wg.fullLeft === 0 ? ' (이후 감쇠 보상 +5 XP)' : ''}</div>` : '';
 
     phoneBody.innerHTML = `
       <div class="phone-card">
@@ -2908,8 +2920,9 @@
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
           <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" enterkeyhint="done" required></textarea>
           <div class="write-hint">한글 입력은 자동 차단되며, 로마지/일본어 입력을 지원합니다.</div>
-          <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 (+15 XP, 스탬프 +2)</button>
+          <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 ${wg && wg.fullLeft === 0 ? '(감쇠 보상 +5 XP)' : '(+15 XP, 스탬프 +2)'}</button>
         </form>
+        ${summaryHtml}
         <div id="diary-review-out" aria-live="polite" style="margin-top:10px"></div>
       </div>
       ${historyHtml ? `<div class="phone-section-label">${ico('book')} 최근 작문 기록</div>${historyHtml}` : ''}
@@ -2918,6 +2931,18 @@
     const area = phoneBody.querySelector('#diary-write-area');
     const form = phoneBody.querySelector('#diary-write-form');
     const out = phoneBody.querySelector('#diary-review-out');
+
+    phoneBody.querySelectorAll('[data-writing-listen]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entry = wg && wg.entries.find((w) => w.id === btn.dataset.writingListen);
+        if (entry) Sound.speakJP(entry.improved || entry.original);
+      });
+    });
+    phoneBody.querySelectorAll('[data-writing-delete]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (Study.deleteWritingEntry && Study.deleteWritingEntry(btn.dataset.writingDelete)) renderWriteTab();
+      });
+    });
 
     area.addEventListener('input', () => {
       const filtered = Study.filterRomajiInput(area.value);
@@ -2933,6 +2958,13 @@
         return;
       }
       Sound.parryOk();
+      // Cycle 130: refresh the reward promise in place so a second
+      // submit in the same view cannot re-promise a consumed cap.
+      const wgAfter = Study.getWritingGuide ? Study.getWritingGuide() : null;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (wgAfter && submitBtn && wgAfter.fullLeft === 0) {
+        submitBtn.innerHTML = `${ico('search')} 문법 첨삭 및 보상 받기 (감쇠 보상 +5 XP)`;
+      }
       applyRewardFeedback(reward, `일본어 작문 ${review.overallScore}점! (+${reward.xp} XP, 스탬프 +${reward.stamps})`);
       const issuesHtml = review.reviews.map((r) => `
         <div class="tutor-diff">

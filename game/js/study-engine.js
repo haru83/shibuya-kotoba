@@ -6391,6 +6391,45 @@
     return { review, reward, rewardNote };
   }
 
+  // Cycle 130: writing history guide. Stored entries cap at 20 but the
+  // write tab showed only the newest 6 improved lines — no prompt, no
+  // original, no listen/delete, no stats — and the submit button kept
+  // promising the full reward (+15 XP, stamps +2) after today's
+  // DIARY_FULL_REWARD_PER_DAY full rewards were already claimed, when
+  // saveWritingEntry actually pays the decayed reward. Read model
+  // mirrors the cap via rewardSlotCount without claiming a slot.
+  function getWritingGuide() {
+    const entries = Array.isArray(profile.writings) ? profile.writings : [];
+    const today = toDateStr(new Date());
+    const used = rewardSlotCount('diary');
+    const scores = entries.map((w) => Number(w.score) || 0);
+    return {
+      total: (profile.completed && profile.completed.writings) || 0,
+      stored: entries.length,
+      todayCount: entries.filter((w) => toDateStr(new Date(w.createdAt)) === today).length,
+      avgScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+      bestScore: scores.length ? Math.max(...scores) : null,
+      fullCap: DIARY_FULL_REWARD_PER_DAY,
+      fullUsed: used,
+      fullLeft: Math.max(0, DIARY_FULL_REWARD_PER_DAY - used),
+      entries: entries.map((w) => ({
+        id: w.id, prompt: w.prompt || '', original: w.original || '',
+        improved: w.improved || '', score: Number(w.score) || 0,
+        createdAt: w.createdAt, changed: !!w.original && !!w.improved && w.original !== w.improved,
+      })),
+    };
+  }
+  // Deleting a stored entry never touches completed.writings (the
+  // lifetime count achievements read) or rewards already paid.
+  function deleteWritingEntry(id) {
+    if (!Array.isArray(profile.writings)) return false;
+    const before = profile.writings.length;
+    profile.writings = profile.writings.filter((w) => w.id !== id);
+    if (profile.writings.length === before) return false;
+    saveProfile();
+    return true;
+  }
+
 
   // Cycle 106: grammar (100) and idioms (100) were the only study
   // content with no deterministic quiz or completion loop — grammar
@@ -6630,6 +6669,8 @@
     filterJapaneseOnly,
     reviewJapaneseText,
     saveWritingEntry,
+    getWritingGuide,
+    deleteWritingEntry,
     buyWardrobeItem,
     toggleEquipItem,
     getEquippedCostumeIds,
