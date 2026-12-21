@@ -273,7 +273,7 @@
       lines.push('<div class="return-title">' + s.daysAway + '일 만이에요. 천천히 다시 시작해요.</div>');
     }
     if (s.streakState === 'freeze-cover') {
-      lines.push('<div>연속 기록 ' + s.streakDays + '일 · 보호권이 빈 하루를 커버해요 (남은 보호권 '
+      lines.push('<div>연속 기록 ' + s.streakDays + '일 · 스트릭 보호권이 빈 하루를 커버해요 (남은 스트릭 보호권 '
         + s.streakFreezes + '개). 오늘 활동하면 그대로 이어져요.</div>');
     } else if (s.streakState === 'repair' && s.brokenStreak) {
       lines.push('<div>연속 기록 복구 중 · 복습 ' + s.brokenStreak.repairedCount + '/'

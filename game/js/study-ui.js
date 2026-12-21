@@ -2335,15 +2335,16 @@
           <div class="shiba-stat-chips">
             <span>${ico('paw')} ${p.stamps}</span>
             <span>¥${p.yen.toLocaleString()}</span>
-            <span>${ico('snowflake')} 보호권 ${p.streakFreezes}</span>
+            <span>${ico('snowflake')} 스트릭 보호권 ${p.streakFreezes}개</span>
             ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<span>♥ 유대 Lv.${b.level}${b.nextAt ? ` · 다음까지 ${b.toNext}pt` : ' · MAX'}</span>` : ''; })()}
             ${(() => { const pur = Study.getPurification ? Study.getPurification() : null; return pur ? `<span>${ico('star')} 정화 ${pur.tier > 0 ? pur.tier + '단계' : pur.pct + '%'}</span>` : ''; })()}
           </div>
           <div class="shiba-stage-actions">
-            <button type="button" id="btn-buy-freeze" class="mini-pill-btn">${ico('snowflake')} 보호권 (${ico('paw')} 3)</button>
+            <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개">${ico('snowflake')} 스트릭 보호권 (${ico('paw')} 3)</button>
             <button type="button" id="btn-offering-stamp" class="mini-pill-btn">공물 (${ico('paw')} 20)</button>
             <button type="button" id="btn-offering-yen" class="mini-pill-btn">공물 (¥20,000)</button>
           </div>
+          <span class="shiba-stage-note">스트릭 보호권은 하루 쉬어도 연속 기록을 지켜줘요 · 자동 사용</span>
           <span class="shiba-stage-note">언령 공물은 정화 +10으로 교환돼요</span>
         </div>
       </div>
