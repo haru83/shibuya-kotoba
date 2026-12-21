@@ -1868,6 +1868,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 109 next-lesson discovery checked');
 }
 
+// Cycle 110: costumes stack per slot (head/neck/ear/face/body) with
+// summed bonuses, and the hat-cap SP regen must actually be consumed
+// by both SP regen sites. Single-item equip replacement must not return.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const toon = readFileSync(new URL('../game/js/toon.js', import.meta.url), 'utf8');
+  for (const token of ['function normalizeWardrobeEquipped()', 'function getEquippedCostumeIds()',
+    'profile.wardrobe.equipped[item.slot] = itemId']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 110 costume stack wiring missing: ${token}`);
+  }
+  if (engine.includes('profile.wardrobe.equipped = { [item.slot]: itemId }')) {
+    fatal.push('study-engine.js: cycle 110 single-item equip replacement returned');
+  }
+  for (const token of ['equippedCostumeIds', 'SP회복 +${sum.spRegenPct}%']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 110 costume bonus wiring missing: ${token}`);
+  }
+  const regenUses = (game.match(/state\.spRegenMult/g) || []).length;
+  if (regenUses < 3) fatal.push(`game.js: cycle 110 spRegenMult consumed ${regenUses} times, expected >= 3`);
+  if (!toon.includes('getAccessories')) fatal.push('toon.js: cycle 110 multi-accessory wiring missing');
+  console.log('cycle 110 costume slot stack checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

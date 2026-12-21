@@ -893,10 +893,31 @@
     const breed = Study ? (Study.profile.activeCharacter || 'shiba') : 'shiba';
     const w = Study && Study.profile && Study.profile.wardrobe ? Study.profile.wardrobe : {};
     const activeCostumeId = w.activeItemId || Object.values(w.equipped || {}).find(Boolean) || null;
+    // Cycle 110: bonuses stack across equipped slots. Only owned,
+    // slot-valid items count, so an imported save cannot invent stats.
+    const equippedCostumeIds = (Study && Study.getEquippedCostumeIds)
+      ? Study.getEquippedCostumeIds()
+      : (activeCostumeId ? [activeCostumeId] : []);
 
     const weapon = getWeapon();
     const dogPassive = (D && D.DOG_PASSIVES[breed]) || { name: '파트너', desc: '', atkPct: 0, dropPct: 0, radar: false, healPer15s: 0 };
-    const costumeBonus = (D && activeCostumeId && D.COSTUME_BONUSES[activeCostumeId]) || null;
+    let costumeBonus = null;
+    if (D && equippedCostumeIds.length) {
+      const sum = { atkPct: 0, dropPct: 0, yenPct: 0, critPct: 0, spRegenPct: 0, maxHp: 0 };
+      for (const id of equippedCostumeIds) {
+        const b = D.COSTUME_BONUSES[id];
+        if (!b) continue;
+        for (const k of Object.keys(sum)) sum[k] += b[k] || 0;
+      }
+      const parts = [];
+      if (sum.atkPct) parts.push(`ATK +${sum.atkPct}%`);
+      if (sum.maxHp) parts.push(`HP +${sum.maxHp}`);
+      if (sum.yenPct) parts.push(`¥ 획득 +${sum.yenPct}%`);
+      if (sum.dropPct) parts.push(`드롭률 +${sum.dropPct}%`);
+      if (sum.critPct) parts.push(`치명타 +${sum.critPct}%`);
+      if (sum.spRegenPct) parts.push(`SP회복 +${sum.spRegenPct}%`);
+      if (parts.length) costumeBonus = { ...sum, label: parts.join(' · ') };
+    }
     const buff = getActiveBuff();
 
     const atkPct = (dogPassive.atkPct || 0) + (costumeBonus && costumeBonus.atkPct ? costumeBonus.atkPct : 0) + (buff ? (buff.atkPct || 0) : 0);
@@ -927,6 +948,7 @@
       dogPassive,
       costumeBonus,
       activeCostumeId,
+      equippedCostumeIds,
       buff,
       buffAtkRemainingSec: buff && buff.atkPct ? Math.max(0, Math.ceil((buff.atkExpiresAt - buffStatNow(buff.atkExpiresAt)) / 1000)) : 0,
       buffDropRemainingSec: buff && buff.dropPct ? Math.max(0, Math.ceil((buff.dropExpiresAt - buffStatNow(buff.dropExpiresAt)) / 1000)) : 0,

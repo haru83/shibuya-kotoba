@@ -644,7 +644,7 @@
     };
 
     let currentBreed = null;
-    let currentItemId = null;
+    let currentItemIds = [];
     let breedToken = 0;
     let accToken = 0;
     let activeSockets = null;
@@ -657,7 +657,8 @@
       tailGroup: fbTailGroup,
       legs: fbLegs,
       getBreed: () => currentBreed || 'shiba',
-      getAccessory: () => currentItemId,
+      getAccessory: () => currentItemIds[0] || null,
+      getAccessories: () => currentItemIds.slice(),
       setBreed,
       setAccessory,
       setAppearance
@@ -670,37 +671,38 @@
       mountedAccessories = [];
     }
 
-    function applyAccessoryToSockets(itemId) {
+    function applyAccessoryToSockets(itemIds) {
       clearMountedAccessories();
-      if (!itemId || !activeSockets || !window.ShibuyaAssets) return;
-      const slotKey = ACCESSORY_SLOTS[itemId];
-      if (!slotKey) return;
-
+      const ids = (Array.isArray(itemIds) ? itemIds : [itemIds]).filter(Boolean);
+      if (!ids.length || !activeSockets || !window.ShibuyaAssets) return;
       const myToken = ++accToken;
-      window.ShibuyaAssets.loadAsset('acc_' + itemId).then((template) => {
-        if (myToken !== accToken || !template || !activeSockets) return;
-        clearMountedAccessories();
-        if (slotKey === 'EARS') {
-          if (activeSockets.SocketEarL) {
-            const leftClone = template.clone(true);
-            activeSockets.SocketEarL.add(leftClone);
-            mountedAccessories.push(leftClone);
+      for (const itemId of ids) {
+        const slotKey = ACCESSORY_SLOTS[itemId];
+        if (!slotKey) continue;
+        window.ShibuyaAssets.loadAsset('acc_' + itemId).then((template) => {
+          if (myToken !== accToken || !template || !activeSockets) return;
+          if (slotKey === 'EARS') {
+            if (activeSockets.SocketEarL) {
+              const leftClone = template.clone(true);
+              activeSockets.SocketEarL.add(leftClone);
+              mountedAccessories.push(leftClone);
+            }
+            if (activeSockets.SocketEarR) {
+              const rightClone = template.clone(true);
+              rightClone.scale.x = -1;
+              activeSockets.SocketEarR.add(rightClone);
+              mountedAccessories.push(rightClone);
+            }
+          } else {
+            const targetSocket = activeSockets[slotKey];
+            if (targetSocket) {
+              const accClone = template.clone(true);
+              targetSocket.add(accClone);
+              mountedAccessories.push(accClone);
+            }
           }
-          if (activeSockets.SocketEarR) {
-            const rightClone = template.clone(true);
-            rightClone.scale.x = -1;
-            activeSockets.SocketEarR.add(rightClone);
-            mountedAccessories.push(rightClone);
-          }
-        } else {
-          const targetSocket = activeSockets[slotKey];
-          if (targetSocket) {
-            const accClone = template.clone(true);
-            targetSocket.add(accClone);
-            mountedAccessories.push(accClone);
-          }
-        }
-      });
+        });
+      }
     }
 
     function setBreed(breedId) {
@@ -764,16 +766,17 @@
         };
 
         // Re-apply currently equipped shop accessory onto the new breed's sockets!
-        applyAccessoryToSockets(currentItemId);
+        applyAccessoryToSockets(currentItemIds);
       });
       return true;
     }
 
-    function setAccessory(itemId) {
-      const normalized = itemId || null;
-      if (currentItemId === normalized) return false;
-      currentItemId = normalized;
-      applyAccessoryToSockets(currentItemId);
+    function setAccessory(itemIds) {
+      const normalized = (Array.isArray(itemIds) ? itemIds : [itemIds]).filter(Boolean);
+      if (normalized.length === currentItemIds.length
+        && normalized.every((id, i) => id === currentItemIds[i])) return false;
+      currentItemIds = normalized;
+      applyAccessoryToSockets(currentItemIds);
       return true;
     }
 

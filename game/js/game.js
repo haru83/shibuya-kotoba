@@ -2865,13 +2865,18 @@
     const w = Study.profile.wardrobe;
     return w.activeItemId || Object.values(w.equipped || {}).find(Boolean) || null;
   }
+  function getEquippedWardrobeItemIds() {
+    if (Study && Study.getEquippedCostumeIds) return Study.getEquippedCostumeIds();
+    const id = getActiveWardrobeItemId();
+    return id ? [id] : [];
+  }
 
   function syncPetAppearance(playJoy) {
     if (!Study || !shibaPet) return;
     const breed = Study.profile.activeCharacter || 'shiba';
-    const itemId = getActiveWardrobeItemId();
+    const itemIds = getEquippedWardrobeItemIds();
     const changed = shibaPet.setAppearance
-      ? shibaPet.setAppearance(breed, itemId)
+      ? shibaPet.setAppearance(breed, itemIds)
       : (shibaPet.setBreed && shibaPet.setBreed(breed));
     if (changed && playJoy && typeof petJoyTimer === 'number') {
       petJoyTimer = 1.0;
@@ -2930,6 +2935,7 @@
     if (window.KotobaRpg) {
       const st = window.KotobaRpg.getComputedStats();
       state.maxHp = st.maxHp || 100;
+      state.spRegenMult = st.spRegenMult || 1;
       if (state.hp > state.maxHp) state.hp = state.maxHp;
       if (hero && hero.blade && hero.blade.material && st.weapon) {
         hero.blade.material.color.setHex(st.weapon.color || 0x8fb4c2);
@@ -7148,7 +7154,7 @@
       if (state.comboTimer <= 0) { state.combo = 0; updateHudBars(); }
     }
     if (state.sp < state.maxSp) {
-      state.sp = Math.min(state.maxSp, state.sp + rawDt * 14);
+      state.sp = Math.min(state.maxSp, state.sp + rawDt * 14 * (state.spRegenMult || 1));
       setGauge(barSp, (state.sp / state.maxSp) * 100);
     }
 
@@ -7378,7 +7384,7 @@
         const rested = seatedHealStep(state.hp, state.maxHp, state.seatHealBudget || 0, dt);
         state.hp = rested.hp;
         state.seatHealBudget = rested.budget;
-        if (state.sp < state.maxSp) state.sp = Math.min(state.maxSp, state.sp + dt * 8);
+        if (state.sp < state.maxSp) state.sp = Math.min(state.maxSp, state.sp + dt * 8 * (state.spRegenMult || 1));
         hero.root.position.set(seat.x, -0.14, seat.z);
         hero.root.rotation.y = seat.yaw || 0;
         hero.root.rotation.x = 0;

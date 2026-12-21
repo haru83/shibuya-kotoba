@@ -5966,6 +5966,29 @@
   }
 
   // --- SHIBA WARDROBE & STREAK FREEZE SHOP ---
+  // Cycle 110: costumes stack per slot (head/neck/ear/face/body).
+  // equipped is the slot map; activeItemId only picks which single
+  // mascot image the avatar preview shows (most recently equipped).
+  function normalizeWardrobeEquipped() {
+    const w = profile.wardrobe;
+    if (!isPlainObject(w.equipped)) w.equipped = {};
+    // Legacy saves may carry only activeItemId.
+    if (!Object.keys(w.equipped).length && w.activeItemId) {
+      const legacy = db.wardrobe.find((i) => i.id === w.activeItemId);
+      if (legacy && w.owned.includes(legacy.id)) w.equipped[legacy.slot] = legacy.id;
+    }
+    for (const [slot, id] of Object.entries(w.equipped)) {
+      const item = db.wardrobe.find((i) => i.id === id);
+      if (!item || item.slot !== slot || !w.owned.includes(id)) delete w.equipped[slot];
+    }
+    if (!w.activeItemId || !Object.values(w.equipped).includes(w.activeItemId)) {
+      w.activeItemId = Object.values(w.equipped).find(Boolean) || null;
+    }
+    return w.equipped;
+  }
+  function getEquippedCostumeIds() {
+    return Object.values(normalizeWardrobeEquipped()).filter(Boolean);
+  }
   function buyWardrobeItem(itemId, currency) {
     const item = db.wardrobe.find((i) => i.id === itemId);
     if (!item) return { ok: false, msg: '아이템을 찾을 수 없습니다.' };
@@ -5981,7 +6004,8 @@
       profile.stamps -= item.stampCost;
     }
     profile.wardrobe.owned.push(itemId);
-    profile.wardrobe.equipped = { [item.slot]: itemId };
+    normalizeWardrobeEquipped();
+    profile.wardrobe.equipped[item.slot] = itemId;
     profile.wardrobe.activeItemId = itemId;
     saveProfile();
     return { ok: true, msg: `${item.name} 구매 및 착용 완료!`, item };
@@ -5990,12 +6014,16 @@
   function toggleEquipItem(itemId) {
     const item = db.wardrobe.find((i) => i.id === itemId);
     if (!item || !profile.wardrobe.owned.includes(itemId)) return false;
-    if (profile.wardrobe.activeItemId === itemId) {
-      profile.wardrobe.activeItemId = null;
-      profile.wardrobe.equipped = {};
+    normalizeWardrobeEquipped();
+    if (profile.wardrobe.equipped[item.slot] === itemId) {
+      delete profile.wardrobe.equipped[item.slot];
+      if (profile.wardrobe.activeItemId === itemId) {
+        profile.wardrobe.activeItemId =
+          Object.values(profile.wardrobe.equipped).find(Boolean) || null;
+      }
     } else {
+      profile.wardrobe.equipped[item.slot] = itemId;
       profile.wardrobe.activeItemId = itemId;
-      profile.wardrobe.equipped = { [item.slot]: itemId };
     }
     saveProfile();
     return true;
@@ -6332,6 +6360,7 @@
     saveWritingEntry,
     buyWardrobeItem,
     toggleEquipItem,
+    getEquippedCostumeIds,
     buyStreakFreeze,
     buyPurificationOffering,
     OFFERING,

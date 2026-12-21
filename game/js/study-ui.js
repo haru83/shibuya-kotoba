@@ -2453,7 +2453,10 @@
   function renderShibaTab() {
     const p = Study.profile;
     const activeChar = Study.getActiveCharacter ? Study.getActiveCharacter() : { id: 'shiba', name: '시바견' };
-    const activeId = p.wardrobe.activeItemId || Object.values(p.wardrobe.equipped || {}).find(Boolean) || null;
+    const equippedIds = Study.getEquippedCostumeIds
+      ? Study.getEquippedCostumeIds()
+      : Object.values(p.wardrobe.equipped || {}).filter(Boolean);
+    const SLOT_LABELS = { head: '머리', neck: '목', ear: '귀', face: '얼굴', body: '몸통' };
 
     const charCardsHtml = (Study.CHARACTERS || []).map((c) => {
       const isSelected = activeChar.id === c.id;
@@ -2470,7 +2473,7 @@
 
     const itemsHtml = Study.db.wardrobe.map((it) => {
       const owned = p.wardrobe.owned.includes(it.id);
-      const equipped = activeId === it.id;
+      const equipped = equippedIds.includes(it.id);
       const locked = p.level < it.requiredLevel && !owned;
       const thumbSrc = Study.getItemMascotSrc ? Study.getItemMascotSrc(it.id, activeChar.id) : it.mascot;
       return `
@@ -2479,7 +2482,7 @@
             <img src="${thumbSrc}" alt="${Study.escapeHtml(it.name)}" class="shop-thumb" style="width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.08);flex-shrink:0;">
             <div class="shop-meta">
               <strong>${Study.escapeHtml(it.name)} ${it.isRare ? ico('star', 'ico-gold') : ''}</strong>
-              <span>Lv.${it.requiredLevel} / ${it.slot}</span>
+              <span>Lv.${it.requiredLevel} / ${SLOT_LABELS[it.slot] || it.slot} 슬롯</span>
             </div>
           </div>
           ${owned
@@ -2519,6 +2522,7 @@
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
       <div class="char-pick-grid">${charCardsHtml}</div>
       <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
+      <span class="shiba-stage-note">슬롯(머리·목·귀·얼굴·몸통)마다 하나씩 착용할 수 있고 보너스는 합산돼요 · 착용 중 ${equippedIds.length}/5</span>
       <div class="shop-grid">${itemsHtml}</div>
     `;
 
