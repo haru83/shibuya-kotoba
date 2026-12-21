@@ -1355,6 +1355,47 @@
     };
   }
 
+  // Cycle 156: element weakness guide. The four elements, their
+  // kanji/kana, which of the 22 species are weak to each, and the
+  // world-boss weakness rotation lived only in data.js / rpg-data /
+  // game.js, so the combat tab could say "attack the weakness"
+  // without ever listing what the weaknesses are. Read model only:
+  // species derive from rpg-data, registration from state.mobDex
+  // read directly (no seeding, no mutation).
+  const ELEMENT_GUIDE = [
+    { id: 'fire', kanji: '火', kana: 'ひ', label: '불' },
+    { id: 'ice', kanji: '氷', kana: 'こおり', label: '얼음' },
+    { id: 'thunder', kanji: '雷', kana: 'かみなり', label: '번개' },
+    { id: 'wind', kanji: '風', kana: 'かぜ', label: '바람' }
+  ];
+  function getElementGuide() {
+    const monsters = D && D.MONSTERS ? Object.values(D.MONSTERS) : [];
+    const entries = isPlainObject(state.mobDex) ? state.mobDex : {};
+    const elements = ELEMENT_GUIDE.map((el) => {
+      const species = monsters.filter((m) => m.weak === el.id);
+      return {
+        id: el.id, kanji: el.kanji, kana: el.kana, label: el.label,
+        total: species.length,
+        registered: species.filter((m) => !!entries[m.id]).length,
+        species: species.map((m) => ({
+          id: m.id, nameJa: m.nameJa, nameKo: m.nameKo,
+          isBoss: !!m.isBoss, bossFloor: m.bossFloor || null,
+          registered: !!entries[m.id]
+        }))
+      };
+    });
+    return {
+      elements,
+      totalSpecies: monsters.length,
+      registeredSpecies: monsters.filter((m) => !!entries[m.id]).length,
+      weakMult: COMBAT_GUIDE.weakMult,
+      // World boss starts at weakIdx 2 (thunder) and advances one
+      // element each time a stagger ends (game.js updateBossMode).
+      bossStartWeak: 'thunder',
+      bossRotation: ELEMENT_GUIDE.map((el) => el.kanji)
+    };
+  }
+
   // Cycle 138: buff sources and merge rules lived only in item
   // descriptions and mergeBuff, so players could not tell where a
   // buff comes from, whether a weaker drink wastes the ramen buff,
@@ -2146,6 +2187,7 @@
     getDungeonFloorGuide,
     getOutskirtsGuide,
     getCombatGuide,
+    getElementGuide,
     getBuffGuide,
     getRecoveryGuide,
     getActiveQuests,

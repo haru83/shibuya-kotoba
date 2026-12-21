@@ -3152,6 +3152,43 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 155 costume bonus guide checked');
 }
 
+// Cycle 156: element weakness guide must stay wired in the combat
+// tab, its element mirror must match data.js, and every monster's
+// weakness must be one of the four elements so no species can
+// silently drop out of the guide.
+{
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const data = readFileSync(new URL('../game/js/data.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  if (!quest.includes('function getElementGuide(') || !quest.includes('getElementGuide,')) {
+    fatal.push('quest-system.js: cycle 156 getElementGuide missing or not exported');
+  }
+  for (const el of [
+    "{ id: 'fire', kanji: '火', kana: 'ひ', label: '불' }",
+    "{ id: 'ice', kanji: '氷', kana: 'こおり', label: '얼음' }",
+    "{ id: 'thunder', kanji: '雷', kana: 'かみなり', label: '번개' }",
+    "{ id: 'wind', kanji: '風', kana: 'かぜ', label: '바람' }"
+  ]) {
+    if (!quest.includes(el) || !data.includes(el.slice(0, -2))) {
+      fatal.push(`cycle 156 element mirror drifted: ${el}`);
+    }
+  }
+  if (!game.includes('weakIdx: 2') || !game.includes('b.weakIdx = (b.weakIdx + 1) % Data.elements.length;')) {
+    fatal.push('game.js: cycle 156 boss weakness start/rotation drifted');
+  }
+  const weakIds = [...rpgData.matchAll(/weak: '([a-z]+)'/g)].map((m) => m[1]);
+  if (weakIds.length !== 22 || weakIds.some((w) => !['fire', 'ice', 'thunder', 'wind'].includes(w))) {
+    fatal.push(`rpg-data.js: cycle 156 monster weaknesses ${weakIds.length} (expected 22 known elements)`);
+  }
+  if (!studyUi.includes('element-guide-summary') || !studyUi.includes('element-guide-row')
+    || !studyUi.includes('Rpg.getElementGuide')) {
+    fatal.push('study-ui.js: cycle 156 element guide missing from combat tab');
+  }
+  console.log('cycle 156 element weakness guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
