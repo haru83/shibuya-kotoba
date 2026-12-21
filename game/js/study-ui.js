@@ -1836,8 +1836,14 @@
 
     const p = Study.profile;
     const qLower = learnQuery.trim().toLowerCase();
-    let listHtml = '';
-    let totalMatched = 0;
+    // Cycle 91: branches only describe the list (head html + items +
+    // per-item html). The full render slices [0, learnLimit); the
+    // 더 보기 button appends the next slice to the existing DOM
+    // instead of rebuilding every card and rebinding every listener
+    // (click cost grew with the list: ~89ms headless at 145 cards).
+    let listHeadHtml = '';
+    let learnItems = [];
+    let learnItemHtml = () => '';
 
     if (activeLearnSub === 'vocab') {
       // Cycle 9 three-stage codex: unseen (silhouette) -> seen (word +
@@ -1865,7 +1871,6 @@
         if (learnFilterCat !== 'all' && w.category !== learnFilterCat) return false;
         return Study.matchesCodexSearch ? Study.matchesCodexSearch(w, qLower, reveal) : true;
       });
-      totalMatched = filtered.length;
       const pct = (n) => Math.round(n / Math.max(1, Study.db.vocab.length) * 100);
       const codexHead = `<div class="phone-card codex-head">
           <div class="phone-card-head"><strong>단어 도감 수집 ${ownedTotal} / ${Study.db.vocab.length} · 발견 ${seenTotal}</strong>
@@ -1886,7 +1891,9 @@
             : `다음은 <strong>${Study.escapeHtml(beginner.nextTopicLabel)}</strong> · ${beginner.nextWords.map((w) => Study.escapeHtml(w.word)).join(' · ')}`}</div>
           ${beginner.complete ? '' : `<button type="button" id="btn-beginner-add" class="btn-primary-sm" style="margin-top:8px">다음 기초 단어 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가</button>`}
         </div>` : '';
-      listHtml = codexHead + beginnerCard + catBar + filtered.slice(0, learnLimit).map((w) => {
+      listHeadHtml = codexHead + beginnerCard + catBar;
+      learnItems = filtered;
+      learnItemHtml = (w) => {
         const bm = Study.isBookmarked('vocab', w.id);
         const owned = Study.cardForEntry ? !!Study.cardForEntry(w) : !!deck[w.word];
         const seen = !owned && Study.isSeenWord && Study.isSeenWord(w);
@@ -1935,7 +1942,7 @@
             <div class="card-ex">${Study.escapeHtml(w.exampleJa)}<br>${Study.escapeHtml(w.exampleKo)}</div>
           </div>
         `;
-      }).join('');
+      };
     } else if (activeLearnSub === 'grammar') {
       // Cycle 81: the card rendered only summary/coreDifference and
       // the FIRST comparison example. The 212 comparison points
@@ -1950,8 +1957,8 @@
         || (g.tip || '').toLowerCase().includes(qLower)
         || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
           || (c.meaning || '').toLowerCase().includes(qLower)));
-      totalMatched = filtered.length;
-      listHtml = filtered.slice(0, learnLimit).map((g) => {
+      learnItems = filtered;
+      learnItemHtml = (g) => {
         const owned = Study.cardForEntry ? !!Study.cardForEntry({
           word: g.title, reading: g.level, meaning: g.summary, cardType: 'grammar'
         }) : false;
@@ -1977,7 +1984,7 @@
           ${compareHtml}
           ${g.tip ? `<div class="grammar-tip">${Study.escapeHtml(String(g.tip).replace(/^💡\s*/, ''))}</div>` : ''}
         </div>`;
-      }).join('');
+      };
     } else if (activeLearnSub === 'idioms') {
       // Cycle 81: originOrTip (63/100) was never rendered and there
       // was no +review path; register with the sign-quiz identity.
@@ -1987,8 +1994,8 @@
         || (i.literalMeaning || '').toLowerCase().includes(qLower)
         || (i.originOrTip || '').toLowerCase().includes(qLower)
         || (i.categoryLabel || '').includes(qLower));
-      totalMatched = filtered.length;
-      listHtml = filtered.slice(0, learnLimit).map((i) => {
+      learnItems = filtered;
+      learnItemHtml = (i) => {
         const owned = Study.cardForEntry ? !!Study.cardForEntry({
           word: i.idiom, reading: i.reading, meaning: i.actualMeaning, cardType: 'idiom'
         }) : false;
@@ -2005,11 +2012,11 @@
           ${i.originOrTip ? `<div class="idiom-origin">${Study.escapeHtml(i.originOrTip)}</div>` : ''}
           <div class="card-ex">${Study.escapeHtml(i.exampleJa)} — ${Study.escapeHtml(i.exampleKo)}</div>
         </div>`;
-      }).join('');
+      };
     } else if (activeLearnSub === 'keigo') {
       const filtered = Study.db.keigo.filter((l) => !qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower));
-      totalMatched = filtered.length;
-      listHtml = filtered.slice(0, learnLimit).map((l) => {
+      learnItems = filtered;
+      learnItemHtml = (l) => {
         const done = p.completed.keigo.includes(l.id);
         return `
           <button type="button" class="travel-btn btn-open-keigo" data-kid="${l.id}">
@@ -2017,11 +2024,11 @@
             <span>Lv.${l.level} / ${l.category} / 대화 ${(l.dialogue || []).length}문장</span>
           </button>
         `;
-      }).join('');
+      };
     } else if (activeLearnSub === 'anime') {
       const filtered = Study.db.animeQuotes.filter((a) => !qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower));
-      totalMatched = filtered.length;
-      listHtml = filtered.slice(0, learnLimit).map((a) => {
+      learnItems = filtered;
+      learnItemHtml = (a) => {
         const done = p.completed.quotes.includes(a.id);
         return `
           <button type="button" class="travel-btn btn-open-anime" data-aid="${a.id}">
@@ -2029,11 +2036,11 @@
             <span>${Study.escapeHtml(a.quoteKo)} (${ico('mic')} 성우 연기)</span>
           </button>
         `;
-      }).join('');
+      };
     } else if (activeLearnSub === 'diaries') {
       const filtered = Study.db.diaries.filter((d) => !qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower));
-      totalMatched = filtered.length;
-      listHtml = filtered.slice(0, learnLimit).map((d) => {
+      learnItems = filtered;
+      learnItemHtml = (d) => {
         const done = p.completed.diaries.includes(d.id);
         return `
           <button type="button" class="travel-btn btn-open-diary" data-did="${d.id}">
@@ -2041,10 +2048,14 @@
             <span>${Study.escapeHtml(d.category)} / ${Study.escapeHtml(d.level)} / 퀴즈 ${(d.quiz || []).length}문제</span>
           </button>
         `;
-      }).join('');
+      };
     } else if (activeLearnSub === 'bookmarks') {
-      totalMatched = p.bookmarks.length;
-      listHtml = p.bookmarks.length ? p.bookmarks.map((b) => `
+      // Cycle 91: bookmarks paginate like every other sub-tab. Before,
+      // all bookmarks rendered at once while 더 보기 still appeared
+      // past 25 and clicking it re-rendered the identical list.
+      learnItems = p.bookmarks;
+      listHeadHtml = p.bookmarks.length ? '' : `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어와 애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`;
+      learnItemHtml = (b) => `
         <div class="phone-card">
           <div class="phone-card-head">
             <span class="card-jp">${Study.escapeHtml(b.title)}</span>
@@ -2053,8 +2064,11 @@
           <div class="card-kr">${Study.escapeHtml(b.sub)}</div>
           ${b.exampleJa ? `<div class="card-ex">${Study.escapeHtml(b.exampleJa)}</div>` : ''}
         </div>
-      `).join('') : `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어와 애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`;
+      `;
     }
+
+    const totalMatched = learnItems.length;
+    const listHtml = listHeadHtml + learnItems.slice(0, learnLimit).map(learnItemHtml).join('');
 
     const moreBtn = totalMatched > learnLimit ? `<button type="button" id="btn-learn-more" class="tool-pill-btn" style="width:100%">더 보기 (${learnLimit} / ${totalMatched})</button>` : '';
 
@@ -2112,11 +2126,23 @@
       });
     }
 
-    phoneBody.querySelectorAll('.btn-say').forEach((btn) => {
+    // Item buttons bind per scope: the full render binds phoneBody,
+    // 더 보기 binds only the appended nodes (top-level buttons like
+    // keigo/anime/diary rows match themselves, hence the matches()).
+    function learnQueryAll(scope, sel) {
+      const out = [];
+      for (const root of (Array.isArray(scope) ? scope : [scope])) {
+        if (root.matches && root.matches(sel)) out.push(root);
+        root.querySelectorAll(sel).forEach((el) => out.push(el));
+      }
+      return out;
+    }
+    function bindLearnItems(scope) {
+    learnQueryAll(scope, '.btn-say').forEach((btn) => {
       btn.addEventListener('click', () => Sound.playVoice(btn.dataset.audio || null, btn.dataset.text, null, 0));
     });
 
-    phoneBody.querySelectorAll('.btn-srs-quick').forEach((btn) => {
+    learnQueryAll(scope, '.btn-srs-quick').forEach((btn) => {
       btn.addEventListener('click', () => {
         const w = Study.db.vocab.find((x) => x.id === btn.dataset.wid);
         if (!w) return;
@@ -2136,7 +2162,7 @@
     // Cycle 81: grammar/idiom +review from the codex. Entry shape
     // mirrors the sign-quiz srsWord so collecting here and meeting
     // the same item on a billboard land on one card.
-    phoneBody.querySelectorAll('.btn-grammar-srs').forEach((btn) => {
+    learnQueryAll(scope, '.btn-grammar-srs').forEach((btn) => {
       btn.addEventListener('click', () => {
         const g = Study.db.grammar.find((x) => x.id === btn.dataset.gid);
         if (!g) return;
@@ -2155,7 +2181,7 @@
       });
     });
 
-    phoneBody.querySelectorAll('.btn-idiom-srs').forEach((btn) => {
+    learnQueryAll(scope, '.btn-idiom-srs').forEach((btn) => {
       btn.addEventListener('click', () => {
         const i = Study.db.idioms.find((x) => x.id === btn.dataset.iid);
         if (!i) return;
@@ -2172,7 +2198,7 @@
       });
     });
 
-    phoneBody.querySelectorAll('.btn-bm').forEach((btn) => {
+    learnQueryAll(scope, '.btn-bm').forEach((btn) => {
       btn.addEventListener('click', () => {
         const saved = Study.toggleBookmark({
           type: btn.dataset.type, id: btn.dataset.id, title: btn.dataset.title,
@@ -2183,29 +2209,49 @@
       });
     });
 
-    phoneBody.querySelectorAll('.btn-open-keigo').forEach((btn) => {
+    learnQueryAll(scope, '.btn-open-keigo').forEach((btn) => {
       btn.addEventListener('click', () => {
         const lesson = Study.db.keigo.find((x) => x.id === btn.dataset.kid);
         if (lesson) openKeigoModal(lesson);
       });
     });
 
-    phoneBody.querySelectorAll('.btn-open-anime').forEach((btn) => {
+    learnQueryAll(scope, '.btn-open-anime').forEach((btn) => {
       btn.addEventListener('click', () => {
         const q = Study.db.animeQuotes.find((x) => x.id === btn.dataset.aid);
         if (q) openAnimeModal(q);
       });
     });
 
-    phoneBody.querySelectorAll('.btn-open-diary').forEach((btn) => {
+    learnQueryAll(scope, '.btn-open-diary').forEach((btn) => {
       btn.addEventListener('click', () => {
         const d = Study.db.diaries.find((x) => x.id === btn.dataset.did);
         if (d) openDiaryModal(d);
       });
     });
 
+    }
+    bindLearnItems(phoneBody);
+
     const moreEl = phoneBody.querySelector('#btn-learn-more');
-    if (moreEl) moreEl.addEventListener('click', () => { learnLimit += 30; renderLearnTab(); });
+    if (moreEl) moreEl.addEventListener('click', () => {
+      // Append-only: existing cards, listeners, scroll anchor and
+      // search focus survive; only the next 30 cards are built.
+      const from = learnLimit;
+      learnLimit += 30;
+      const prev = moreEl.previousElementSibling;
+      moreEl.insertAdjacentHTML('beforebegin',
+        learnItems.slice(from, learnLimit).map(learnItemHtml).join(''));
+      const added = [];
+      let node = prev ? prev.nextElementSibling : phoneBody.firstElementChild;
+      while (node && node !== moreEl) { added.push(node); node = node.nextElementSibling; }
+      bindLearnItems(added);
+      if (learnItems.length > learnLimit) {
+        moreEl.textContent = `더 보기 (${learnLimit} / ${learnItems.length})`;
+      } else {
+        moreEl.remove();
+      }
+    });
   }
 
   // --- TAB 4: OFFLINE JAPANESE WRITING & GRAMMAR TUTOR ---

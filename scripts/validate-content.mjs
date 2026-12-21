@@ -1315,6 +1315,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('skyline backdrop playable-square exclusion checked');
 }
 
+// Learn-tab 더 보기 must append, not rebuild: the old handler
+// re-rendered every card and rebound every listener per click, so
+// click cost grew with the list (28 clicks to exhaust 852 vocab:
+// ~1,718ms handler time headless). Bookmarks also rendered all at
+// once while 더 보기 appeared past 25 and did nothing (cycle 91).
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['let learnItems = [];',
+    'let learnItemHtml = () => \'\';',
+    'learnItems.slice(0, learnLimit).map(learnItemHtml).join(\'\')',
+    "moreEl.insertAdjacentHTML('beforebegin',",
+    'learnItems.slice(from, learnLimit).map(learnItemHtml).join(\'\')',
+    'bindLearnItems(added);',
+    'bindLearnItems(phoneBody);',
+    'learnItems = p.bookmarks;']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 91 append wiring missing: ${token}`);
+  }
+  if (ui.includes("learnLimit += 30; renderLearnTab();")) {
+    fatal.push('study-ui.js: 더 보기 rebuilds the whole learn list again (cycle 91 regression)');
+  }
+  console.log('learn-tab append-only 더 보기 checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
