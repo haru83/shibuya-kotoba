@@ -3416,6 +3416,7 @@
           <button type="button" class="sub-pill rpg-tab ${tab === 'dungeon' ? 'active' : ''}" data-t="dungeon">${ico('flame')} 20층 미궁</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'mobdex' ? 'active' : ''}" data-t="mobdex">${ico('book')} 몬스터 도감 (${Rpg.getMobDex ? Rpg.getMobDex().found : 0}/${Rpg.getMobDex ? Rpg.getMobDex().total : 22})</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'achievements' ? 'active' : ''}" data-t="achievements">${ico('trophy')} 업적 (${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierSum : 0}/${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierTotal : 99})</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'combat' ? 'active' : ''}" data-t="combat">${ico('sword')} 전투 안내</button>
         </div>
       `;
 
@@ -3914,6 +3915,25 @@
             ${sum.equippedTitle ? `<div class="rpg-card"><strong>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(sum.equippedTitle)}」</strong><div class="card-ex">길드 헤더에 표시돼요. 금 업적 카드에서 바꿀 수 있어요.</div></div>` : '<div class="rpg-card"><span class="card-ex">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</span></div>'}
             ${nearHtml}
             ${cards}
+          `;
+        }
+      } else if (tab === 'combat') {
+        // Cycle 136: combat mechanics were only in game.js constants
+        // and button title attributes, invisible on touch. The guide
+        // model mirrors them and reflects the current assist level.
+        const cg = Rpg.getCombatGuide ? Rpg.getCombatGuide() : null;
+        if (cg) {
+          const row = (title, desc) => `<div class="rpg-card combat-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`;
+          bodyHtml = `
+            <div class="phone-section-label">${ico('sword')} 전투 안내</div>
+            <div class="rpg-card combat-guide-summary"><strong>공격력 ${cg.atk} · 베기 기본 ${cg.slashBase} · 치명타 ${cg.critPct}%</strong><div class="card-ex">전투 어시스트: ${Study.escapeHtml(cg.assistLabel)} (받는 피해 ${Math.round(cg.assistDamageMult * 100)}% · 피격 무적 ${cg.assistInvuln}초) — 조작 설정에서 바꿀 수 있고 보상·업적·학습 기록은 줄지 않아요.</div></div>
+            ${row('약점 속성 · 자동 선택', `적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고, 약점 공격은 피해 ×${cg.weakMult}예요.`)}
+            ${row('3연격 콤보 · 치명타', `베기를 이어가면 3번째 피니셔가 피해 ×${cg.finisherMult}예요. 치명타(${cg.critPct}%)는 피해 ×${cg.critMult}예요.`)}
+            ${row('보스 그로기 (STAGGER)', `보스를 때리면 그로기 게이지가 차요 (약점 +${cg.staggerBreakGain} · 일반 +${cg.staggerHitGain}, ${cg.staggerMax}에서 발동). 그로기 ${cg.staggerSec}초 동안 피해 ×${cg.staggerMult}예요.`)}
+            ${row('대시 회피', `SP ${cg.dashSpCost}를 쓰고 ${cg.dashIframesSec}초 무적이에요 (쿨다운 ${cg.dashCooldownSec}초). SP는 최대 ${cg.maxSp}, 초당 ${cg.spRegenPerSec}씩 회복돼요${cg.spRegenMult > 1 ? ` (코스튬 보너스로 ×${cg.spRegenMult.toFixed(2)})` : ''}. 앉아서 쉬면 초당 ${cg.spRegenSeatedPerSec}씩 회복돼요.`)}
+            ${row('오의 게이지', `공격이 맞을 때마다 게이지가 차요 (약점 +${cg.ougiBreakGain} · 일반 +${cg.ougiHitGain}, ${cg.ougiMax}에서 준비 완료). 오의 버튼을 탭하면 즉시 발동하고 영창으로 추가타를 넣을 수 있어요. 길게 누르면 작문 오의예요.`)}
+            ${row('경어 패링', `보스가 경어 문제를 내면 ${cg.parryTime}초 안에 답하세요. 처음 ${cg.parryPerfectWindow}초 안에 맞히면 PERFECT로 ${cg.parryPerfectStaggerSec}초, 그 뒤에 맞히면 GOOD으로 ${cg.parryGoodStaggerSec}초 그로기예요.`)}
+            ${row('영창', `오의 영창은 ${cg.chantTime}초 제한이에요. 틀리면 시간이 ${cg.chantPenalty}초 줄어요. 복습 예정 단어가 영창에 나와 전투 회상으로 기록돼요.`)}
           `;
         }
       }

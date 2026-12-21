@@ -2518,6 +2518,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 135 level guide checked');
 }
 
+// Cycle 136: combat mechanics (weakness/crit/finisher multipliers,
+// stagger, dash SP/i-frames, ougi gauge, assist-scaled parry/chant
+// windows) must stay visible in the guild hub combat tab via
+// getCombatGuide, and its mirrored constants must match game.js.
+{
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  if (!quest.includes('function getCombatGuide(')
+    || !quest.includes('weakMult: 1.5, critMult: 1.45, finisherMult: 1.45')
+    || !quest.includes('dashSpCost: 20, dashIframesSec: 0.25, dashCooldownSec: 0.9')
+    || !quest.includes("localStorage.getItem('kotoba_controls_v1')")
+    || !game.includes('* (isWeak ? 1.5 : 1.0) * (isCrit ? 1.45 : 1.0)')
+    || !game.includes('const dmgMult = finisher ? 1.45 : 1.0;')
+    || !game.includes('const DASH_SP_COST = 20;')
+    || !game.includes('state.player.dashCd = 0.9;')
+    || !game.includes('state.player.invuln = Math.max(state.player.invuln, 0.25);')
+    || !game.includes('{ damageMult: 0.7, invuln: 0.8, parryTime: 7.0, perfectWindow: 2.8, chantTime: 8.0, chantPenalty: 0.7 }')) {
+    fatal.push('quest-system.js: cycle 136 combat guide missing or constants drifted from game.js');
+  }
+  if (!ui.includes('combat-guide-summary') || !ui.includes('combat-guide-row')
+    || !ui.includes(`data-t="combat"`)) {
+    fatal.push('study-ui.js: cycle 136 guild hub must show combat guide tab');
+  }
+  console.log('cycle 136 combat guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

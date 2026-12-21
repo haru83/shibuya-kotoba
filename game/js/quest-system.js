@@ -1289,6 +1289,72 @@
     };
   }
 
+  // Cycle 136: combat guide read model. Combat mechanics lived only
+  // in game.js constants and button title attributes (invisible on
+  // touch): weakness/crit/finisher multipliers, boss stagger, dash
+  // SP cost and i-frames, ougi gauge, and the assist-scaled parry /
+  // chant windows. Mirror those constants here (validate-content
+  // drift-guards them against game.js) and read the assist level
+  // from the same controls storage game.js writes, without touching
+  // profile or state.
+  const COMBAT_GUIDE = {
+    weakMult: 1.5, critMult: 1.45, finisherMult: 1.45,
+    staggerMult: 1.8, staggerBreakGain: 16, staggerHitGain: 6,
+    staggerMax: 100, staggerSec: 4.5,
+    dashSpCost: 20, dashIframesSec: 0.25, dashCooldownSec: 0.9,
+    maxSp: 100, spRegenPerSec: 14, spRegenSeatedPerSec: 8,
+    ougiMax: 100, ougiBreakGain: 10, ougiHitGain: 5,
+    parryPerfectStaggerSec: 6.0, parryGoodStaggerSec: 3.5,
+    assistProfiles: [
+      { label: '표준', damageMult: 1.0, invuln: 0.55, parryTime: 5.0, perfectWindow: 2.0, chantTime: 6.0, chantPenalty: 1.0 },
+      { label: '어시스트', damageMult: 0.7, invuln: 0.8, parryTime: 7.0, perfectWindow: 2.8, chantTime: 8.0, chantPenalty: 0.7 },
+      { label: '강한 어시스트', damageMult: 0.45, invuln: 1.1, parryTime: 9.0, perfectWindow: 3.6, chantTime: 10.0, chantPenalty: 0.4 }
+    ]
+  };
+  function getCombatGuide() {
+    const st = getComputedStats();
+    let assistLevel = 0;
+    try {
+      const raw = JSON.parse(localStorage.getItem('kotoba_controls_v1') || 'null');
+      if (raw && [0, 1, 2].includes(raw.combatAssist)) assistLevel = raw.combatAssist;
+    } catch (e) { /* storage unavailable: standard profile */ }
+    const assist = COMBAT_GUIDE.assistProfiles[assistLevel];
+    return {
+      atk: st.atk,
+      slashBase: st.slashBase,
+      critChance: st.critChance,
+      critPct: Math.round(st.critChance * 100),
+      weakMult: COMBAT_GUIDE.weakMult,
+      critMult: COMBAT_GUIDE.critMult,
+      finisherMult: COMBAT_GUIDE.finisherMult,
+      staggerMult: COMBAT_GUIDE.staggerMult,
+      staggerBreakGain: COMBAT_GUIDE.staggerBreakGain,
+      staggerHitGain: COMBAT_GUIDE.staggerHitGain,
+      staggerMax: COMBAT_GUIDE.staggerMax,
+      staggerSec: COMBAT_GUIDE.staggerSec,
+      dashSpCost: COMBAT_GUIDE.dashSpCost,
+      dashIframesSec: COMBAT_GUIDE.dashIframesSec,
+      dashCooldownSec: COMBAT_GUIDE.dashCooldownSec,
+      maxSp: COMBAT_GUIDE.maxSp,
+      spRegenPerSec: COMBAT_GUIDE.spRegenPerSec,
+      spRegenSeatedPerSec: COMBAT_GUIDE.spRegenSeatedPerSec,
+      spRegenMult: st.spRegenMult,
+      ougiMax: COMBAT_GUIDE.ougiMax,
+      ougiBreakGain: COMBAT_GUIDE.ougiBreakGain,
+      ougiHitGain: COMBAT_GUIDE.ougiHitGain,
+      parryPerfectStaggerSec: COMBAT_GUIDE.parryPerfectStaggerSec,
+      parryGoodStaggerSec: COMBAT_GUIDE.parryGoodStaggerSec,
+      assistLevel,
+      assistLabel: assist.label,
+      assistDamageMult: assist.damageMult,
+      assistInvuln: assist.invuln,
+      parryTime: assist.parryTime,
+      parryPerfectWindow: assist.perfectWindow,
+      chantTime: assist.chantTime,
+      chantPenalty: assist.chantPenalty
+    };
+  }
+
   function getActiveQuests() {
     if (!D) return [];
     return Object.keys(state.activeQuests)
@@ -1985,6 +2051,7 @@
     getQuestPreview,
     getDungeonFloorGuide,
     getOutskirtsGuide,
+    getCombatGuide,
     getActiveQuests,
     isQuestReadyToComplete,
     getTrackedQuest,
