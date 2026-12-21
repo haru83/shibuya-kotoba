@@ -241,6 +241,9 @@
   let forestStateFilter = 'all'; // cycle 172: all/full/decayed forest quota state
   let forgeKindFilter = 'all'; // cycle 173: all/ramen/weapon/craft/pharmacy forge chips
   let forgeStateFilter = 'all'; // cycle 173: all/ready/owned/blocked forge state
+  let questQuery = ''; // cycle 174: quest board search text
+  let questChainFilter = 'all'; // cycle 174: all/main/side quest chips
+  let questStateFilter = 'all'; // cycle 174: all/ready/active/available/done quest state
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4055,8 +4058,17 @@
           const items = pv.rewards.items.map((i) => `${i.nameJa}(${i.nameKo}) ×${i.qty}`).join(', ');
           return `보상: +${pv.rewards.xp} XP · +¥${pv.rewards.yen.toLocaleString()} · 스탬프 +${pv.rewards.stamps}${items ? ` · ${items}` : ''}`;
         };
-        const actHtml = activeQ.length ? activeQ.map((q) => `
-          <div class="rpg-card ${q.ready ? 'ready' : ''}">
+        // Cycle 174: quest board search + chain/state chips. Active,
+        // available and completed quests were three stacked sections
+        // with no way to narrow to actionable quests, main/side, or a
+        // named quest/giver. Entries keep their section; state is
+        // mutually exclusive so chip counts sum to the board total:
+        // ready = active ready or available ready-on-accept.
+        const questChainLabel = { main: '메인', side: '서브' };
+        const questStateLabel = { ready: '지금 가능', active: '진행 중', available: '수주 가능', done: '완료 기록' };
+        const activeEntries = activeQ.map((q) => ({ q, section: 'active',
+          state: q.ready ? 'ready' : 'active', html: `
+          <div class="rpg-card quest-filter-card ${q.ready ? 'ready' : ''}" data-quest-chain-card="${q.chain}" data-quest-state-card="${q.ready ? 'ready' : 'active'}">
             <div class="rpg-card-head">
               <strong>${Study.escapeHtml(q.title)}</strong>
               <span class="mini-tag ${q.ready ? 'gold' : ''}">${typeLabel[q.type] || q.type} · ${q.ready ? '완료 가능' : '진행 중'}</span>
@@ -4079,13 +4091,13 @@
               </div>
             </div>
           </div>
-        `).join('') : '<div class="rpg-card"><span class="card-ex">진행 중인 퀘스트가 없습니다. 아래 게시판에서 새 퀘스트를 수주하세요!</span></div>';
+        ` }));
 
         // Cycle 123: available cards preview objectives (with what
         // the bag/floor record already covers), the Japanese request
         // line, hint, grant/consume terms, repeat decay and habitat
         // depth before the player commits to accepting.
-        const availHtml = availQ.map((q) => {
+        const availEntries = availQ.map((q) => {
           const pv = Rpg.getQuestPreview ? Rpg.getQuestPreview(q.id) : null;
           const notes = [];
           if (pv && pv.readyOnAccept) notes.push(`${ico('check')} 이미 목표를 갖춰 수주 즉시 완료할 수 있어요.`);
@@ -4096,8 +4108,9 @@
           }
           if (pv && pv.decayedNext) notes.push(`오늘 이미 완료한 반복 퀘스트예요. 다음 완료 보상은 ×${pv.nextMult} 감쇠되고 스탬프·아이템은 없어요.`);
           else if (pv && pv.repeatable) notes.push('반복 수주 가능 (같은 날 반복 완료 시 보상 감쇠).');
-          return `
-          <div class="rpg-card ${pv && pv.readyOnAccept ? 'ready' : ''}">
+          const state = pv && pv.readyOnAccept ? 'ready' : 'available';
+          return { q, section: 'available', state, html: `
+          <div class="rpg-card quest-filter-card ${pv && pv.readyOnAccept ? 'ready' : ''}" data-quest-chain-card="${q.chain}" data-quest-state-card="${state}">
             <div class="rpg-card-head">
               <strong>${Study.escapeHtml(q.title)}</strong>
               <span class="mini-tag ${pv && pv.readyOnAccept ? 'gold' : ''}">${typeLabel[q.type] || q.type}${pv && pv.readyOnAccept ? ' · 즉시 완료 가능' : ''}</span>
@@ -4111,8 +4124,8 @@
               <span class="card-ex">${Study.escapeHtml(rewardText(q))}</span>
               <button type="button" class="tool-pill-btn active btn-q-accept" data-qid="${q.id}">수주하기</button>
             </div>
-          </div>`;
-        }).join('');
+          </div>` };
+        });
 
         // Cycle 115: completed quests showed only a count in the
         // record card — no list, and main-story scenes could not be
@@ -4120,8 +4133,8 @@
         // record with 이야기 다시 보기 for story quests.
         const doneQ = (Rpg.state.completedQuests || [])
           .map((id) => D.QUESTS.find((q) => q.id === id)).filter(Boolean);
-        const doneHtml = doneQ.length ? doneQ.map((q) => `
-          <div class="rpg-card quest-done-card">
+        const doneEntries = doneQ.map((q) => ({ q, section: 'done', state: 'done', html: `
+          <div class="rpg-card quest-filter-card quest-done-card" data-quest-chain-card="${q.chain}" data-quest-state-card="done">
             <div class="rpg-card-head">
               <strong>${Study.escapeHtml(q.title)}</strong>
               <span class="mini-tag">${ico('check')} 완료</span>
@@ -4129,7 +4142,7 @@
             <div class="card-ex">${Study.escapeHtml(q.giverName || '')}${q.giverName ? ' — ' : ''}${Study.escapeHtml(q.descKo || '')}</div>
             ${q.story ? `<div class="rpg-btn-row"><span class="card-ex">이야기 장면을 다시 볼 수 있어요. (보상 재지급 없음)</span><button type="button" class="mini-pill-btn btn-q-story" data-qid="${q.id}">${ico('chat')} 이야기 다시 보기</button></div>` : ''}
           </div>
-        `).join('') : '';
+        ` }));
         const endingQuest = D.QUESTS.find((q) => q.story && q.story.ending);
         const endingDone = endingQuest && (Rpg.state.completedQuests || []).includes(endingQuest.id);
         // Cycle 157: main-story arc guide — chain order, expression
@@ -4147,14 +4160,59 @@
           ${mrow('엔딩 · 다음 회차 (NG+)', msg.endingDone
             ? `엔딩을 봤어요. 아래 카드에서 엔딩을 다시 보거나 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`
             : `마지막 메인(20층 언령대마왕)을 완료하면 엔딩 장면이 열리고, 이후 NG+로 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`)}`) : '';
+        const questEntries = [...activeEntries, ...availEntries, ...doneEntries];
+        const questNeedle = questQuery.trim().toLowerCase();
+        const questMatches = (e) => {
+          const q = e.q;
+          const objectives = (q.progress || q.objectives || [])
+            .map((o) => Rpg.formatObjectiveText(o)).join(' ');
+          const hay = [q.title, q.giverName, q.descKo, q.hintKo, q.jpPrompt,
+            typeLabel[q.type] || q.type, questChainLabel[q.chain] || q.chain,
+            questStateLabel[e.state], objectives, rewardText(q),
+            q.repeatable ? '반복 수주 가능' : ''].join(' ').toLowerCase();
+          return (!questNeedle || hay.includes(questNeedle))
+            && (questChainFilter === 'all' || q.chain === questChainFilter)
+            && (questStateFilter === 'all' || e.state === questStateFilter);
+        };
+        const shownQuestEntries = questEntries.filter(questMatches);
+        const questFiltering = !!questNeedle || questChainFilter !== 'all' || questStateFilter !== 'all';
+        const questChainCounts = { all: questEntries.length, main: 0, side: 0 };
+        const questStateCounts = { all: questEntries.length, ready: 0, active: 0, available: 0, done: 0 };
+        for (const e of questEntries) {
+          if (questChainCounts[e.q.chain] != null) questChainCounts[e.q.chain]++;
+          if (questStateCounts[e.state] != null) questStateCounts[e.state]++;
+        }
+        const questChainChip = (key, label) => `<button type="button" class="tool-pill-btn quest-chain-chip ${questChainFilter === key ? 'active' : ''}" data-quest-chain="${key}" aria-pressed="${questChainFilter === key}">${label} ${questChainCounts[key]}</button>`;
+        const questStateChip = (key, label) => `<button type="button" class="tool-pill-btn quest-state-chip ${questStateFilter === key ? 'active' : ''}" data-quest-state="${key}" aria-pressed="${questStateFilter === key}">${label} ${questStateCounts[key]}</button>`;
+        const questSectionHtml = (section, icon, label, emptyHtml) => {
+          const shown = shownQuestEntries.filter((e) => e.section === section);
+          const total = questEntries.filter((e) => e.section === section).length;
+          if (questFiltering && !shown.length) return '';
+          if (!total && !emptyHtml) return '';
+          return `<div class="phone-section-label">${ico(icon)} ${label} (${questFiltering ? `${shown.length}/${total}` : total})</div>
+            ${shown.length ? shown.map((e) => e.html).join('') : emptyHtml}`;
+        };
         bodyHtml = `
-          ${mainStoryHtml}
-          <div class="phone-section-label">${ico('target')} 진행 중인 퀘스트</div>
-          ${actHtml}
-          <div class="phone-section-label">${ico('list')} 수주 가능한 마을 퀘스트 (${availQ.length})</div>
-          ${availHtml || '<div class="rpg-card"><span class="card-ex">현재 모든 퀘스트를 수주하거나 완료했습니다!</span></div>'}
-          ${doneQ.length ? `<div class="phone-section-label">${ico('check')} 완료한 퀘스트 기록 (${doneQ.length})</div>${doneHtml}` : ''}
-          ${endingDone ? `
+          <div class="map-search-form quest-search-form">
+            <label class="map-search-label" for="quest-search-input">${ico('search')} 퀘스트 찾기</label>
+            <input id="quest-search-input" class="map-search-input quest-search-input" type="search" inputmode="search" autocomplete="off" placeholder="제목·의뢰인·목표·보상 검색" value="${Study.escapeHtml(questQuery)}">
+          </div>
+          <div class="phone-filter-row" role="group" aria-label="퀘스트 종류 필터">
+            ${questChainChip('all', '전체')}${questChainChip('main', '메인')}${questChainChip('side', '서브')}
+          </div>
+          <div class="phone-filter-row" role="group" aria-label="퀘스트 상태 필터">
+            ${questStateChip('all', '전체 상태')}${questStateChip('ready', '지금 가능')}${questStateChip('active', '진행 중')}${questStateChip('available', '수주 가능')}${questStateChip('done', '완료 기록')}
+          </div>
+          <div class="card-ex quest-filter-result">${questFiltering
+            ? `조건에 맞는 퀘스트 ${shownQuestEntries.length}개 / 전체 ${questEntries.length}개`
+            : `퀘스트 ${questEntries.length}개 · 지금 가능 ${questStateCounts.ready}개 · 진행 중 ${questStateCounts.active}개 · 수주 가능 ${questStateCounts.available}개 · 완료 기록 ${questStateCounts.done}개`}</div>
+          ${questFiltering && !shownQuestEntries.length
+            ? '<div class="rpg-card quest-filter-empty"><span class="card-ex">조건에 맞는 퀘스트가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</span></div>' : ''}
+          ${questFiltering ? '' : mainStoryHtml}
+          ${questSectionHtml('active', 'target', '진행 중인 퀘스트', '<div class="rpg-card"><span class="card-ex">진행 중인 퀘스트가 없습니다. 아래 게시판에서 새 퀘스트를 수주하세요!</span></div>')}
+          ${questSectionHtml('available', 'list', '수주 가능한 마을 퀘스트', '<div class="rpg-card"><span class="card-ex">현재 모든 퀘스트를 수주하거나 완료했습니다!</span></div>')}
+          ${questSectionHtml('done', 'check', '완료한 퀘스트 기록', '')}
+          ${!questFiltering && endingDone ? `
             <div class="rpg-card">
               <div class="rpg-card-head"><strong>${ico('trophy')} 시부야 해방 엔딩</strong></div>
               <div class="card-ex">언령대마왕을 쓰러뜨린 그날의 장면과 기록을 다시 볼 수 있어요. (보상 재지급 없음)${Rpg.getNgPlus && Rpg.getNgPlus().cycle ? ` · 현재 ${Rpg.getNgPlus().runLabel} (${Rpg.getNgPlus().title})` : ''}</div>
@@ -4758,6 +4816,13 @@
       rpgDialogBody.querySelectorAll('.forge-state-chip').forEach((b) => {
         b.addEventListener('click', () => { forgeStateFilter = b.dataset.forgeState || 'all'; Sound.ui(); render(); });
       });
+      // Cycle 174: quest chain/state filter chips.
+      rpgDialogBody.querySelectorAll('.quest-chain-chip').forEach((b) => {
+        b.addEventListener('click', () => { questChainFilter = b.dataset.questChain || 'all'; Sound.ui(); render(); });
+      });
+      rpgDialogBody.querySelectorAll('.quest-state-chip').forEach((b) => {
+        b.addEventListener('click', () => { questStateFilter = b.dataset.questState || 'all'; Sound.ui(); render(); });
+      });
       const bagSearchInput = rpgDialogBody.querySelector('#bag-search-input');
       const bagSearchForm = rpgDialogBody.querySelector('#bag-search-form');
       if (bagSearchForm) bagSearchForm.addEventListener('submit', (e) => {
@@ -4773,6 +4838,24 @@
             bagQuery = bagSearchInput.value;
             render();
             const nextEl = rpgDialogBody.querySelector('#bag-search-input');
+            if (nextEl) {
+              nextEl.focus();
+              const end = nextEl.value.length;
+              try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
+            }
+          }, 220);
+        });
+      }
+      // Cycle 174: quest search, debounced with focus restore.
+      const questSearchInput = rpgDialogBody.querySelector('#quest-search-input');
+      if (questSearchInput) {
+        let questSearchTimer = null;
+        questSearchInput.addEventListener('input', () => {
+          clearTimeout(questSearchTimer);
+          questSearchTimer = setTimeout(() => {
+            questQuery = questSearchInput.value;
+            render();
+            const nextEl = rpgDialogBody.querySelector('#quest-search-input');
             if (nextEl) {
               nextEl.focus();
               const end = nextEl.value.length;

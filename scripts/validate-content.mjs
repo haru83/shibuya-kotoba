@@ -3623,6 +3623,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 173 forge filter checked');
 }
 
+// Cycle 174: quest chain/state/search filters must stay wired, and
+// the quest table behind the chips must keep 8 main + 6 side quests.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of ['questQuery', 'questChainFilter', 'questStateFilter',
+    'quest-search-input', 'quest-chain-chip', 'quest-state-chip',
+    'data-quest-chain', 'data-quest-state', 'quest-filter-empty',
+    '지금 가능', '완료 기록']) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 174 quest filter missing: ${lit}`);
+  }
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const mainQuests = (rpgData.match(/chain: 'main'/g) || []).length;
+  const sideQuests = (rpgData.match(/chain: 'side'/g) || []).length;
+  if (mainQuests !== 8) fatal.push(`rpg-data.js: cycle 174 expected 8 main quests, got ${mainQuests}`);
+  if (sideQuests !== 6) fatal.push(`rpg-data.js: cycle 174 expected 6 side quests, got ${sideQuests}`);
+  console.log('cycle 174 quest filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
