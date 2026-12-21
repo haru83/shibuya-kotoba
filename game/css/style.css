@@ -5777,3 +5777,25 @@ body .toast-banner {
   text-align: center;
 }
 body .phone-body > .phone-card:has(> .write-form) { margin-block: auto; flex: none; }
+
+/* Cycle 74 capture pass: wardrobe stage reads as name + stat chips +
+   one action row instead of nine stacked lines on a yellow card;
+   the test tab centres its stack like the other sparse tabs. */
+body .shiba-stage { background: var(--paper-2); border-color: var(--paper-edge); align-items: flex-start; }
+body .shiba-stage-info { gap: 7px; font-size: calc(12px * var(--ui-font-scale)); }
+body .shiba-stage-info strong { font-size: calc(15px * var(--ui-font-scale)); color: var(--ink); }
+body .shiba-stage-lv { color: var(--ink-soft); font-weight: 700; font-size: calc(12px * var(--ui-font-scale)); }
+body .shiba-stat-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+body .shiba-stat-chips > span {
+  padding: 3px 9px; border-radius: var(--r-chip);
+  background: var(--paper); border: 1px solid var(--paper-edge);
+  font-weight: 700; font-variant-numeric: tabular-nums;
+}
+body .shiba-stage-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+body .shiba-stage-note { color: var(--ink-soft); font-size: calc(11px * var(--ui-font-scale)); }
+body .phone-body > .test-stack { margin-block: auto; display: flex; flex-direction: column; gap: 12px; }
+body .shiba-stage-actions .mini-pill-btn {
+  padding: 6px 12px; border-radius: var(--r-chip);
+  background: var(--paper); border: 1px solid var(--paper-edge);
+  color: var(--ink); font-weight: 800; cursor: pointer;
+}

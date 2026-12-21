@@ -1072,7 +1072,7 @@
         g.arc(0, 0, rad, 0, Math.PI * 2);
         g.fill();
         // Paint crisp zebra crosswalk strips along both intersecting approaches!
-        g.fillStyle = isNight ? 'rgba(241, 245, 249, 0.78)' : '#fffdf7';
+        g.fillStyle = isNight ? 'rgba(241, 245, 249, 0.66)' : 'rgba(255, 253, 247, 0.86)';
         for (const ang of [ix.ang1, ix.ang2]) {
           g.save();
           g.rotate(ang);
@@ -1140,10 +1140,14 @@
         g.save();
         g.translate(x1 * scale, y1 * scale);
         g.rotate(ang);
-        g.fillStyle = isNight ? 'rgba(248, 250, 252, 0.88)' : '#fffdf7';
-        const stripeW = 0.62 * scale;
+        // Cycle 74: capture showed the scramble stripes as the
+        // loudest shape on screen. Narrower, sparser, slightly
+        // translucent paint keeps the crossing readable without
+        // shouting over the characters.
+        g.fillStyle = isNight ? 'rgba(248, 250, 252, 0.72)' : 'rgba(255, 253, 247, 0.88)';
+        const stripeW = 0.5 * scale;
         const stripeL = widthM * scale;
-        const step = 1.38 * scale;
+        const step = 1.55 * scale;
         for (let s = 0.6 * scale; s <= len * scale - 0.6 * scale; s += step) {
           g.fillRect(s, -stripeL * 0.5, stripeW, stripeL);
         }
@@ -1151,12 +1155,12 @@
       };
 
       // 4 Perimeter Scramble Crosswalks + 2 Famous Diagonal Crosswalks!
-      paintZebra(-9.5, -10.5, 9.5, -10.5, 3.6); // North (QFRONT)
-      paintZebra(-9.5, 10.5, 9.5, 10.5, 3.6);   // South (Station/Hachiko)
-      paintZebra(-10.8, -8.8, -10.8, 8.8, 3.4); // West (109/Dogenzaka)
-      paintZebra(10.8, -8.8, 10.8, 8.8, 3.4);   // East (Jingudori)
-      paintZebra(-9.2, -9.2, 9.2, 9.2, 2.8);    // Diagonal NW-SE
-      paintZebra(-9.2, 9.2, 9.2, -9.2, 2.8);    // Diagonal SW-NE
+      paintZebra(-9.5, -10.5, 9.5, -10.5, 3.1); // North (QFRONT)
+      paintZebra(-9.5, 10.5, 9.5, 10.5, 3.1);   // South (Station/Hachiko)
+      paintZebra(-10.8, -8.8, -10.8, 8.8, 2.9); // West (109/Dogenzaka)
+      paintZebra(10.8, -8.8, 10.8, 8.8, 2.9);   // East (Jingudori)
+      paintZebra(-9.2, -9.2, 9.2, 9.2, 2.3);    // Diagonal NW-SE
+      paintZebra(-9.2, 9.2, 9.2, -9.2, 2.3);    // Diagonal SW-NE
 
       // Crisp yellow Japanese tactile paving blocks (点字ブロック) at the 4 pedestrian corners!
       g.fillStyle = isNight ? 'rgba(233, 180, 76, 0.52)' : '#e9b44c';

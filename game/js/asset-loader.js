@@ -23,17 +23,34 @@
         col.offsetHSL(0, -0.03, 0.04);
       }
 
-      if (emInt >= 0.85) {
+      // Cycle 74: glTF materials without an emissive factor still
+      // report emissiveIntensity 1 (the three.js default) with a
+      // black emissive colour, so the intensity alone misread every
+      // authored model as self-lit and repainted it paper-grey
+      // (the grey pet silhouette). Only a genuinely glowing emissive
+      // colour counts as self-lit now.
+      const emGlow = em.r + em.g + em.b;
+      if (emInt >= 0.85 && emGlow > 0.35) {
         // Lanterns and sign bulbs stay self-lit, softened toward paper.
         child.material = new THREE.MeshBasicMaterial({
-          color: em.clone().lerp(new THREE.Color(0xfff7e8), 0.25)
+          color: em.clone().lerp(new THREE.Color(0xfff7e8), 0.25),
+          map: src.map || null,
+          transparent: !!src.transparent,
+          opacity: typeof src.opacity === 'number' ? src.opacity : 1,
+          side: src.side
         });
       } else {
         child.material = new THREE.MeshToonMaterial({
           color: col,
+          map: src.map || null,
+          vertexColors: !!src.vertexColors,
           gradientMap: grad,
           emissive: em,
-          emissiveIntensity: emInt * 0.5
+          emissiveIntensity: emGlow > 0.02 ? emInt * 0.5 : 0,
+          transparent: !!src.transparent,
+          opacity: typeof src.opacity === 'number' ? src.opacity : 1,
+          alphaTest: src.alphaTest || 0,
+          side: src.side
         });
       }
       child.castShadow = false;

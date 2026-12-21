@@ -2082,17 +2082,20 @@
       <div class="shiba-stage">
         <div id="shiba-preview-box">${Study.renderShibaAvatarHtml(112, 'bounce-in')}</div>
         <div class="shiba-stage-info">
-          <strong>${ico('dog')} ${Study.escapeHtml(activeChar.name)} (LV.${p.level})</strong>
-          <span>${Study.escapeHtml(Study.getLevelTitle(p.level))}</span>
-          <span>보유: ${ico('paw')} ${p.stamps} / ¥${p.yen.toLocaleString()}</span>
-          <span>${ico('snowflake')} 스트릭 보호권: ${p.streakFreezes}개</span>
-          ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<span>♥ 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'} · 먹이 ${b.feeds}회 · 대화 ${b.talks}회)</span>` : ''; })()}
-          <button type="button" id="btn-buy-freeze" class="mini-pill-btn" style="margin-top:4px">${ico('snowflake')} 보호권 구매 (${ico('paw')} 3)</button>
-          ${(() => { const pur = Study.getPurification ? Study.getPurification() : null; return pur ? `<span>${ico('star')} 정화 ${pur.tier > 0 ? pur.tier + '단계' : pur.pct + '%'} · 다음 단계까지 ${pur.nextIn}</span>` : ''; })()}
-          <span>
-            <button type="button" id="btn-offering-stamp" class="mini-pill-btn" style="margin-top:4px">언령 공물 (${ico('paw')} 20 → 정화 +10)</button>
-            <button type="button" id="btn-offering-yen" class="mini-pill-btn" style="margin-top:4px">언령 공물 (¥20,000 → 정화 +10)</button>
-          </span>
+          <strong>${ico('dog')} ${Study.escapeHtml(activeChar.name)} <span class="shiba-stage-lv">LV.${p.level} · ${Study.escapeHtml(Study.getLevelTitle(p.level))}</span></strong>
+          <div class="shiba-stat-chips">
+            <span>${ico('paw')} ${p.stamps}</span>
+            <span>¥${p.yen.toLocaleString()}</span>
+            <span>${ico('snowflake')} 보호권 ${p.streakFreezes}</span>
+            ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<span>♥ 유대 Lv.${b.level}${b.nextAt ? ` · 다음까지 ${b.toNext}pt` : ' · MAX'}</span>` : ''; })()}
+            ${(() => { const pur = Study.getPurification ? Study.getPurification() : null; return pur ? `<span>${ico('star')} 정화 ${pur.tier > 0 ? pur.tier + '단계' : pur.pct + '%'}</span>` : ''; })()}
+          </div>
+          <div class="shiba-stage-actions">
+            <button type="button" id="btn-buy-freeze" class="mini-pill-btn">${ico('snowflake')} 보호권 (${ico('paw')} 3)</button>
+            <button type="button" id="btn-offering-stamp" class="mini-pill-btn">공물 (${ico('paw')} 20)</button>
+            <button type="button" id="btn-offering-yen" class="mini-pill-btn">공물 (¥20,000)</button>
+          </div>
+          <span class="shiba-stage-note">언령 공물은 정화 +10으로 교환돼요</span>
         </div>
       </div>
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
@@ -2156,6 +2159,7 @@
     const p = Study.profile;
     const lt = p.levelTestResult;
     phoneBody.innerHTML = `
+     <div class="test-stack">
       <div class="phone-card">
         <strong>${ico('bolt')} 1분 일본어 실전 감각 테스트</strong>
         <p class="card-ex" style="margin:6px 0 10px">경어·헷갈리는 문법·관용구·주제 단어 10문제로 내 실력을 진단하고 시부야 난이도를 맞춤 설정합니다.</p>
@@ -2181,6 +2185,7 @@
           <div><span>완료 애니</span><strong>${p.completed.quotes.length} / 32</strong></div>
         </div>
       </div>
+     </div>
     `;
 
     phoneBody.querySelector('#btn-phone-leveltest').addEventListener('click', () => {

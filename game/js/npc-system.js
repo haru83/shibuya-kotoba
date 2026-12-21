@@ -357,7 +357,7 @@
       chef.position.y = 0.4;
       headGroup.add(chef);
     } else if (cfg.hat === 'beret') {
-      const beret = new THREE.Mesh(GEO.cap, Toon.toonMat(0xff5c8a));
+      const beret = new THREE.Mesh(GEO.cap, Toon.toonMat(0xd98aa0));
       beret.position.set(0.05, 0.3, 0);
       beret.rotation.z = -0.2;
       headGroup.add(beret);
@@ -370,7 +370,7 @@
     const prop = buildOutdoorProp(activity.kind);
     if (prop) bodyGroup.add(prop);
 
-    const ringColor = completed ? 0x40c057 : (cfg.type === 'anime' ? 0xff5c8a : 0xffb703);
+    const ringColor = completed ? 0x5f9e6e : (cfg.type === 'anime' ? 0xd98aa0 : 0xe9b44c);
     const ringMat = new THREE.MeshBasicMaterial({ color: ringColor, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
     const ring = new THREE.Mesh(GEO.ring, ringMat);
     ring.rotation.x = -Math.PI / 2;
@@ -533,13 +533,17 @@
 
   function buildGpsVisuals(parentGroup) {
     const arrowGroup = new THREE.Group();
+    // Cycle 74: the old solid cone read as a yellow party hat on the
+    // protagonist in captures. A smaller, flattened amber chevron
+    // floating higher reads as a direction cue, not headwear.
     const cone = Toon.makeOutlinedMesh(
-      new THREE.ConeGeometry(0.32, 0.95, 6),
-      0xffb703,
-      { emissive: 0xff9f1c, emissiveIntensity: 0.45 },
-      1.12
+      new THREE.ConeGeometry(0.2, 0.62, 4),
+      0xe9b44c,
+      { emissive: 0xd99a35, emissiveIntensity: 0.18 },
+      1.08
     );
     cone.rotation.x = Math.PI / 2;
+    cone.scale.set(1, 1, 0.45);
     arrowGroup.add(cone);
     arrowGroup.visible = false;
     parentGroup.add(arrowGroup);
@@ -547,7 +551,7 @@
 
     const beacon = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.95, 42, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xe9b44c, transparent: true, opacity: 0.15, side: THREE.DoubleSide })
     );
     beacon.visible = false;
     parentGroup.add(beacon);
@@ -646,7 +650,7 @@
       if (done !== n.completed) {
         n.completed = done;
         if (!n.isIndoor && n.model) {
-          const col = done ? 0x40c057 : (n.type === 'anime' ? 0xff5c8a : 0xffb703);
+          const col = done ? 0x5f9e6e : (n.type === 'anime' ? 0xd98aa0 : 0xe9b44c);
           n.model.ringMat.color.setHex(col);
           n.model.gemMat.color.setHex(col);
           n.labelEl.classList.toggle('done', done);
@@ -741,7 +745,7 @@
       const wdx = waypoint.x - player.x;
       const wdz = waypoint.z - player.z;
       waypointDist = Math.round(Math.hypot(wdx, wdz));
-      gpsArrow.position.set(player.x, 2.95 + Math.sin(time * 5) * 0.1, player.z);
+      gpsArrow.position.set(player.x, 3.25 + Math.sin(time * 3.5) * 0.06, player.z);
       gpsArrow.rotation.y = Math.atan2(wdx, wdz);
       gpsArrow.visible = !hideLabels;
       if (waypointDist < 6) setWaypoint(null);

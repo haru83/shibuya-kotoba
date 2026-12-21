@@ -957,6 +957,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('phone surface + label declutter checked');
 }
 
+// Cycle 74: GLB emissive gate (black emissive + default intensity
+// must not repaint models paper-grey), flattened GPS chevron,
+// softer scramble paint, wardrobe stat chips, centred test stack.
+{
+  const assets = readFileSync(join(root, 'game', 'js', 'asset-loader.js'), 'utf8');
+  const npc = readFileSync(join(root, 'game', 'js', 'npc-system.js'), 'utf8');
+  const map = readFileSync(join(root, 'game', 'js', 'shibuya-map.js'), 'utf8');
+  const studyUi = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  if (!assets.includes('emGlow > 0.35')) fatal.push('asset-loader.js: cycle 74 emissive gate missing');
+  if (assets.includes('if (emInt >= 0.85) {')) fatal.push('asset-loader.js: cycle 74 grey-model gate returned');
+  if (!npc.includes('cone.scale.set(1, 1, 0.45)')) fatal.push('npc-system.js: cycle 74 GPS chevron missing');
+  if (npc.includes('0xffb703')) fatal.push('npc-system.js: cycle 74 GPS neon amber returned');
+  if (!map.includes('const stripeW = 0.5 * scale;')) fatal.push('shibuya-map.js: cycle 74 scramble paint missing');
+  for (const token of ['shiba-stat-chips', 'test-stack']) {
+    if (!studyUi.includes(token)) fatal.push(`study-ui.js: cycle 74 token missing: ${token}`);
+    if (!css.includes(token)) fatal.push(`style.css: cycle 74 rule missing: ${token}`);
+  }
+  console.log('glb colour + gps chevron + scramble paint checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
