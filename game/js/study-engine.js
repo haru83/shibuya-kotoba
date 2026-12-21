@@ -2413,6 +2413,65 @@
     return count ? { count, stamps, xp, yen } : null;
   }
 
+  // --- NEXT LESSON (cycle 109) ---
+  // Modal lessons (keigo 300 / diaries 300 / anime 32) had no
+  // discovery loop: the guided CTA fallback always sent players to
+  // the keigo list (even at 300/300), the today plan had no lesson
+  // leg, and diaries were reachable only from the learn-tab list.
+  // Pick the lesson type with the lowest completion ratio (diary
+  // first on ties — it has no world entry point), then its first
+  // incomplete item by level. Returns null until data is loaded or
+  // when every modal lesson is complete.
+  function getNextLesson() {
+    const types = [
+      { kind: 'diary', label: '일기', items: db.diaries || [],
+        doneIds: (profile.completed && profile.completed.diaries) || [],
+        levelOf: (d) => Number(d.numLevel) || 0,
+        titleOf: (d) => `${d.title} (${d.titleKo})` },
+      { kind: 'keigo', label: '경어 레슨', items: db.keigo || [],
+        doneIds: (profile.completed && profile.completed.keigo) || [],
+        levelOf: (l) => Number(l.level) || 0,
+        titleOf: (l) => l.title },
+      { kind: 'anime', label: '애니 명대사', items: db.animeQuotes || [],
+        doneIds: (profile.completed && profile.completed.quotes) || [],
+        levelOf: () => 0,
+        titleOf: (a) => a.quoteJa }
+    ];
+    let best = null;
+    for (const t of types) {
+      if (!t.items.length) continue;
+      const doneSet = new Set(t.doneIds);
+      const done = t.items.filter((i) => doneSet.has(i.id)).length;
+      const open = t.items
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => !doneSet.has(item.id))
+        .sort((a, b) => (t.levelOf(a.item) - t.levelOf(b.item)) || (a.idx - b.idx));
+      if (!open.length) continue;
+      const ratio = done / t.items.length;
+      if (!best || ratio < best.ratio) {
+        best = {
+          kind: t.kind, label: t.label, id: open[0].item.id,
+          title: t.titleOf(open[0].item),
+          done, total: t.items.length, ratio
+        };
+      }
+    }
+    return best;
+  }
+  function lessonProgress() {
+    const total = (db.diaries || []).length + (db.keigo || []).length
+      + (db.animeQuotes || []).length;
+    if (!total) return null;
+    const doneOf = (items, ids) => {
+      const set = new Set(ids || []);
+      return (items || []).filter((i) => set.has(i.id)).length;
+    };
+    const c = profile.completed || {};
+    const done = doneOf(db.diaries, c.diaries) + doneOf(db.keigo, c.keigo)
+      + doneOf(db.animeQuotes, c.quotes);
+    return { done, total };
+  }
+
   // --- TODAY PLAN (cycle 36) ---
   // One checklist for "what do I do today", shared by the title
   // panel, the phone home tab and the phone badge. Before this the
@@ -2526,6 +2585,24 @@
         progress: beginner.collected, target: beginner.total
       });
     }
+    // Cycle 109: modal lessons join the checklist as a non-daily
+    // leg (like beginner/weekly) so the next specific lesson is one
+    // tap away instead of list-only discovery.
+    const nextLesson = getNextLesson();
+    const lessons = lessonProgress();
+    if (lessons) {
+      items.push({
+        kind: 'lesson', icon: 'book', action: 'next-lesson', daily: false,
+        label: nextLesson
+          ? `다음 레슨 · ${nextLesson.label} ${nextLesson.done}/${nextLesson.total}`
+          : `레슨 전체 완료 ${lessons.done}/${lessons.total}`,
+        detail: nextLesson ? nextLesson.title : '경어·일기·애니 레슨을 모두 마쳤어요',
+        state: nextLesson ? 'todo' : 'done',
+        progress: lessons.done, target: lessons.total,
+        lessonKind: nextLesson ? nextLesson.kind : null,
+        lessonId: nextLesson ? nextLesson.id : null
+      });
+    }
     const weeklyLegs = [
       { label: '활동일', cur: weekly.activeCount, target: weekly.activeTarget, unit: '일' },
       { label: '복습', cur: weekly.reviews, target: weekly.reviewTarget, unit: '개' },
@@ -2587,6 +2664,8 @@
         label: open ? `일일 퀘스트 · ${open.title}` : byKind('quests').label,
         detail: open ? `${open.description} (${open.current}/${open.requirement})` : byKind('quests').detail
       };
+    } else if (byKind('lesson') && byKind('lesson').state === 'todo') {
+      next = { kind: 'lesson', action: 'next-lesson', label: byKind('lesson').label, detail: byKind('lesson').detail };
     } else if (byKind('weekly').state === 'todo') {
       next = { kind: 'weekly', action: 'explore', label: '시부야 탐험으로 주간 목표 채우기', detail: byKind('weekly').detail };
     } else {
@@ -2598,6 +2677,7 @@
       allDone: doneCount >= dailyItems.length,
       claimableCount, claimableQuests, weekly, quests, dailyWords, beginner,
       dueCount: summary.dueCount, sessionCount: summary.sessionCount,
+      nextLesson,
       estMinutes, next, summary
     };
   }
@@ -5073,10 +5153,25 @@
         action: 'daily-words'
       };
     }
+    // Cycle 109: recommend the specific next lesson (lowest
+    // completion type, first incomplete by level) and open its
+    // modal directly, instead of always dumping the player on the
+    // keigo list — diaries had no other entry point at all.
+    const nextLesson = getNextLesson();
+    if (nextLesson) {
+      return {
+        icon: 'book',
+        badge: `다음 레슨 · ${nextLesson.label} ${nextLesson.done}/${nextLesson.total} 완료`,
+        title: nextLesson.title,
+        action: 'next-lesson',
+        lessonKind: nextLesson.kind,
+        lessonId: nextLesson.id
+      };
+    }
     return {
       icon: 'chat',
-      badge: '시부야 실전 회화 추천',
-      title: '성우 음성 경어 레슨 1편으로 언령 레벨업',
+      badge: '레슨 전체 완료',
+      title: '경어·일기·애니 레슨을 모두 마쳤어요. 시부야를 자유롭게 탐험해요',
       action: 'learn-keigo'
     };
   }
@@ -6222,6 +6317,8 @@
     PARRY_FULL_REWARD_PER_DAY,
     getWordOfTheDay,
     getGuidedRecommendation,
+    getNextLesson,
+    lessonProgress,
     getSignQuiz,
     shuffledOptions,
     keigoQuizExplanation,

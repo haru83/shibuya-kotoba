@@ -227,6 +227,25 @@
   // title shows — review session, daily words, daily quests, weekly
   // goal — with tap-to-go rows and one-tap reward claims, so home
   // answers "what do I do today" without hunting through tabs.
+  // Cycle 109: open the specific next modal lesson the engine
+  // picked (guided CTA / today-plan leg), not just its list tab.
+  function openNextLesson(kind, id) {
+    const next = (kind && id) ? { kind, id }
+      : (Study.getNextLesson ? Study.getNextLesson() : null);
+    if (!next) return false;
+    if (next.kind === 'diary') {
+      const d = (Study.db.diaries || []).find((x) => x.id === next.id);
+      if (d) { openDiaryModal(d); return true; }
+    } else if (next.kind === 'keigo') {
+      const l = (Study.db.keigo || []).find((x) => x.id === next.id);
+      if (l) { openKeigoModal(l); return true; }
+    } else if (next.kind === 'anime') {
+      const a = (Study.db.animeQuotes || []).find((x) => x.id === next.id);
+      if (a) { openAnimeModal(a); return true; }
+    }
+    return false;
+  }
+
   function todayPlanHtml(planInput) {
     if (!planInput && !Study.getTodayPlan) return '';
     const plan = planInput || Study.getTodayPlan();
@@ -246,7 +265,7 @@
           : '';
       // Cycle 58: daily-words row opens the daily panel in-game; it
       // used to be display-only and the panel lived on the title.
-      const tappable = (['review', 'repair', 'level-test', 'quests', 'beginner'].includes(item.kind)
+      const tappable = (['review', 'repair', 'level-test', 'quests', 'beginner', 'lesson'].includes(item.kind)
         && item.state !== 'done') || item.kind === 'daily-words';
       const inner = `<span class="plan-mark">${mark}</span>
         <span class="plan-text"><span class="plan-label">${Study.escapeHtml(item.label)}</span>
@@ -275,6 +294,7 @@
           learnLimit = 25;
           renderPhoneTab('learn');
         }
+        else if (kind === 'lesson') { openNextLesson(); }
         else if (kind === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }
         else if (kind === 'daily-words') {
           window.KotobaGame.closePhone();
@@ -1380,6 +1400,7 @@
         window.KotobaGame.closePhone();
         if (window.KotobaDaily && window.KotobaDaily.openDaily) window.KotobaDaily.openDaily();
       }
+      else if (rec.action === 'next-lesson') { openNextLesson(rec.lessonKind, rec.lessonId); }
       else if (rec.action === 'learn-keigo') { activeLearnSub = 'keigo'; renderPhoneTab('learn'); }
       else if (rec.action === 'home') {
         // Cycle 34: the claimable-quest CTA used to do nothing.
@@ -2046,7 +2067,12 @@
       };
     } else if (activeLearnSub === 'keigo') {
       const filtered = Study.db.keigo.filter((l) => !qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower));
-      learnItems = filtered;
+      // Cycle 109: completion head + incomplete first (by level),
+      // like the grammar/idiom codex heads from cycle 106.
+      learnItems = filtered.slice().sort((a, b) =>
+        ((p.completed.keigo.includes(a.id) ? 1 : 0) - (p.completed.keigo.includes(b.id) ? 1 : 0))
+        || ((a.level || 0) - (b.level || 0)));
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><small class="card-muted-note">미완료 레슨이 레벨 순으로 먼저 보여요.</small></div>`;
       learnItemHtml = (l) => {
         const done = p.completed.keigo.includes(l.id);
         return `
@@ -2058,7 +2084,9 @@
       };
     } else if (activeLearnSub === 'anime') {
       const filtered = Study.db.animeQuotes.filter((a) => !qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower));
-      learnItems = filtered;
+      learnItems = filtered.slice().sort((a, b) =>
+        (p.completed.quotes.includes(a.id) ? 1 : 0) - (p.completed.quotes.includes(b.id) ? 1 : 0));
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><small class="card-muted-note">미완료 명대사가 먼저 보여요.</small></div>`;
       learnItemHtml = (a) => {
         const done = p.completed.quotes.includes(a.id);
         return `
@@ -2070,7 +2098,10 @@
       };
     } else if (activeLearnSub === 'diaries') {
       const filtered = Study.db.diaries.filter((d) => !qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower));
-      learnItems = filtered;
+      learnItems = filtered.slice().sort((a, b) =>
+        ((p.completed.diaries.includes(a.id) ? 1 : 0) - (p.completed.diaries.includes(b.id) ? 1 : 0))
+        || ((a.numLevel || 0) - (b.numLevel || 0)));
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><small class="card-muted-note">미완료 일기가 레벨 순으로 먼저 보여요.</small></div>`;
       learnItemHtml = (d) => {
         const done = p.completed.diaries.includes(d.id);
         return `

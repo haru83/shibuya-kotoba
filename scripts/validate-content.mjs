@@ -1843,6 +1843,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 108 keigo explanation coverage checked');
 }
 
+
+// Cycle 109: modal lessons (keigo 300 / diaries 300 / anime 32)
+// must stay discoverable — engine picks the specific next lesson
+// (lowest completion type, first incomplete by level), the guided
+// CTA and today-plan leg open its modal directly, and the three
+// learn lists carry completion heads with incomplete-first order.
+// The old generic keigo-list fallback must not return.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const token of ['function getNextLesson()', "action: 'next-lesson'", "kind: 'lesson'"]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 109 next-lesson wiring missing: ${token}`);
+  }
+  if (engine.includes('성우 음성 경어 레슨 1편으로 언령 레벨업')) {
+    fatal.push('study-engine.js: cycle 109 generic keigo fallback returned');
+  }
+  for (const token of ['openNextLesson(rec.lessonKind, rec.lessonId)',
+    '일기 완료 ${p.completed.diaries.length}',
+    '경어 레슨 완료 ${p.completed.keigo.length}',
+    '애니 명대사 완료 ${p.completed.quotes.length}']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 109 next-lesson wiring missing: ${token}`);
+  }
+  console.log('cycle 109 next-lesson discovery checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
