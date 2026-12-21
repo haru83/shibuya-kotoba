@@ -142,6 +142,33 @@
     return voiceFileSet.has(key) ? `assets/audio/voice/${key}.mp3` : null;
   }
 
+  // Cycle 64: can the player actually hear a spoken line right now?
+  // Listening review cards are graded on what was heard, so a muted
+  // game, zero SFX volume (voice follows SFX), or a device with no
+  // Japanese TTS voice and no recorded MP3 for this exact text must
+  // not be graded as a listening miss. An empty voice list means the
+  // browser has not loaded voices yet (Chrome loads them async) —
+  // treat that as available rather than disabling listening for
+  // everyone on first paint; a loaded list with no ja voice is a
+  // real "cannot hear Japanese" signal.
+  function japaneseTtsAvailable() {
+    if (!window.speechSynthesis || typeof window.speechSynthesis.getVoices !== 'function') return false;
+    let voices = [];
+    try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { return false; }
+    if (!voices.length) return true;
+    return voices.some((v) => /^ja([-_]|$)/i.test(String(v.lang || '')));
+  }
+  function voiceGate(text) {
+    if (!enabled) return { audible: false, reason: 'sound-off' };
+    if (!(sfxVol > 0.01)) return { audible: false, reason: 'sfx-zero' };
+    if (recordedVoiceUrl(text) || japaneseTtsAvailable()) return { audible: true, reason: 'ok' };
+    return { audible: false, reason: 'no-voice' };
+  }
+  if (window.speechSynthesis && 'onvoiceschanged' in window.speechSynthesis) {
+    // Warm the voice list so the gate sees real voices by review time.
+    try { window.speechSynthesis.getVoices(); } catch (e) {}
+  }
+
   // Speak on an already-acquired channel; onStep fires only if the
   // channel is still the live one (preemption already notified onEnd).
   function speakOnChannel(text, chan, onStep) {
@@ -545,6 +572,8 @@
     playSequence,
     stopVoice,
     _voicePrio: () => (voiceChan && !voiceChan.done ? voiceChan.prio : null),
-    _recordedVoiceUrl: recordedVoiceUrl
+    _recordedVoiceUrl: recordedVoiceUrl,
+    voiceGate,
+    _japaneseTtsAvailable: japaneseTtsAvailable
   };
 })();

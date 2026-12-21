@@ -63,9 +63,28 @@
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
+  // Cycle 64: a listening card the player cannot hear (sound off,
+  // SFX volume zero, or no Japanese voice and no recorded MP3 for
+  // this word) would be graded on a guess. Swap it to recognition
+  // with no penalty and say why; once swapped it stays swapped for
+  // this card even if sound comes back mid-card.
+  function applyListeningGate(card, st) {
+    if (!st || st.mode !== 'listening' || st.answered) return st;
+    const gate = Sound.voiceGate ? Sound.voiceGate(wordTtsText(card.word, card.reading)) : null;
+    if (gate && !gate.audible) {
+      st.mode = 'recognition';
+      st.choices = [];
+      st.answer = '';
+      st.played = false;
+      st.gateReason = gate.reason;
+    }
+    return st;
+  }
   function ensureReviewCardState(card) {
     if (reviewCardState && reviewCardState.word === card.word
-      && reviewCardState.reps === (card.reps || 0)) return reviewCardState;
+      && reviewCardState.reps === (card.reps || 0)) {
+      return applyListeningGate(card, reviewCardState);
+    }
     const planned = reviewSession && reviewSession.modesByWord
       ? reviewSession.modesByWord[card.word] : null;
     const mode = planned
@@ -78,9 +97,9 @@
       word: card.word, reps: card.reps || 0, mode,
       choices: built.choices, answer: built.answer,
       startedAt: Date.now(), answered: false, correct: false,
-      hintUsed: false, picked: '', played: false
+      hintUsed: false, picked: '', played: false, gateReason: ''
     };
-    return reviewCardState;
+    return applyListeningGate(card, reviewCardState);
   }
   function weaknessHtml() {
     if (!Study.getReviewWeakness) return '';
@@ -1434,6 +1453,7 @@
         ${showWord ? `<div class="fsrs-word">${Study.buildRubyHtml(card.word, revealed ? card.reading : '', p.pitchAccentOn)}</div>` : ''}
         ${!revealed && st.mode !== 'listening' && st.mode !== 'recognition' ? '' : `<button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} ${st.mode === 'listening' ? '다시 듣기' : '발음 듣기'}</button>`}
         ${revealed && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}
+        ${st.gateReason ? `<div class="review-calib-note">${st.gateReason === 'sound-off' ? '소리가 꺼져 있어 듣기 대신 단어 보기로 바꿨어요. 벌점은 없어요.' : st.gateReason === 'sfx-zero' ? '효과음 볼륨이 0이라 듣기 대신 단어 보기로 바꿨어요. 벌점은 없어요.' : '일본어 음성을 재생할 수 없어 듣기 대신 단어 보기로 바꿨어요. 벌점은 없어요.'}</div>` : ''}
         ${promptHtml}
         ${feedbackHtml}
         ${revealed ? `

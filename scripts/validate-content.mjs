@@ -560,6 +560,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('purge exit timer guard checked');
 }
 
+// Cycle 64: listening review cards must stay gated on audibility.
+// Sound off / SFX zero / no Japanese voice (and no recorded MP3)
+// swaps the card to recognition with no penalty instead of grading
+// a guess as a listening miss.
+{
+  const audio = readFileSync(join(root, 'game', 'js', 'audio.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function voiceGate(text)', "reason: 'sound-off'", "reason: 'sfx-zero'", "reason: 'no-voice'", 'function japaneseTtsAvailable()']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: listening gate missing: ${token}`);
+  }
+  for (const token of ['function applyListeningGate(card, st)', 'Sound.voiceGate(wordTtsText(card.word, card.reading))', "st.mode = 'recognition'", 'st.gateReason = gate.reason']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: listening gate swap missing: ${token}`);
+  }
+  console.log('listening audibility gate checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
