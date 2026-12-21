@@ -2920,6 +2920,41 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 148 yen guide checked');
 }
 
+// Cycle 149: shop relationship guide must stay wired and the
+// affinity/regular constants it explains must not drift.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getAffinityGuide(') || !engine.includes('getAffinityGuide,')) {
+    fatal.push('study-engine.js: cycle 149 getAffinityGuide missing or not exported');
+  }
+  if (!studyUi.includes('affinity-guide-summary') || !studyUi.includes('affinity-earn-row')
+    || !studyUi.includes('affinity-level-row') || !studyUi.includes('Study.getAffinityGuide')) {
+    fatal.push('study-ui.js: cycle 149 relationship guide missing from map shops tab');
+  }
+  for (const lit of ['const AFFINITY_THRESHOLDS = [5, 15, 30, 50];',
+    'const REGULAR_THRESHOLDS = [3, 6, 10];',
+    'rewardYen = [0, 200, 400, 700, 1000][lv] || 0;',
+    'healPct: level >= 3 ? 0.5 : 0.3,',
+    'questYenPct: level >= 4 ? 10 : (level >= 2 ? 5 : 0)',
+    'addNpcAffinity(shopId, 1);',
+    'addNpcAffinity(shopId, 5);',
+    'rewardYen = lv * 300;']) {
+    if (!engine.includes(lit)) {
+      fatal.push(`study-engine.js: cycle 149 affinity constant drifted (${lit})`);
+    }
+  }
+  if (!game.includes('Study.addNpcAffinity(key, npc.shopId ? 2 : 0, { dailyTalk: true })')) {
+    fatal.push('game.js: cycle 149 talk affinity +2 drifted');
+  }
+  if (!quest.includes("(def.chain === 'main' ? 10 : 5) + (storyTone === 'best' ? 3 : 0)")) {
+    fatal.push('quest-system.js: cycle 149 quest affinity drifted');
+  }
+  console.log('cycle 149 affinity guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

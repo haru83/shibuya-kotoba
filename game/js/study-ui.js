@@ -849,7 +849,20 @@
             <span>메뉴 완성 ${guide.summary.menusComplete}곳${guide.summary.menuRewardsClaimable ? ` · 보상 수령 가능 ${guide.summary.menuRewardsClaimable}곳` : ''} · 단골 최고 ${guide.summary.regularMaxed}곳 · 호감도 최고 ${guide.summary.affinityMaxed}곳</span>
             <span>오늘 할 일 있는 가게 ${guide.summary.actionableToday}곳 · 보상 수령 가능 → 오늘 할 일 순, 가까운 거리순</span>
           </div>` : '';
-        listHtml = summaryHtml + sortedShops.map((s) => `
+        // Cycle 149: rows show affinity/regular levels but not how
+        // either axis is earned or what levels pay. Relationship
+        // guide under the summary: today's remaining talk/heal/prop
+        // chances, earn paths, and per-level rewards/benefits.
+        const rel = Study.getAffinityGuide ? Study.getAffinityGuide(allShops.map((s) => s.id)) : null;
+        const relHtml = rel ? `
+          <div class="stamp-rally-summary affinity-guide-summary">
+            <strong>♥ 가게 관계 안내 · 호감도 합계 ${rel.summary.totalPts}pt · 대화 ${rel.summary.totalTalks}회</strong>
+            <span>Lv.2 이상 ${rel.summary.level2Plus}곳 · 최고 ${rel.summary.maxed}곳 · 단골 최고 ${rel.summary.regularMaxed}곳${rel.summary.closest ? ` · 다음 레벨까지 가장 가까운 가게 ${rel.summary.closest.nextRemaining}pt` : ''}</span>
+            <span>오늘 대화 가능 ${rel.summary.talkAvailableToday}곳 · 대화 회복 가능 ${rel.summary.healAvailableToday}곳 · 단골 소품 가능 ${rel.summary.kindsAvailableToday}회 (종류마다 하루 1회, 단골 레벨 ${rel.regularThresholds.join('/')}회)</span>
+          </div>
+          ${rel.earn.map((x) => `<div class="affinity-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}
+          ${rel.levels.map((x) => `<div class="affinity-level-row"><span class="bond-row-main">호감도 Lv.${x.level} ${Study.escapeHtml(x.title)} (${x.at}pt · 달성 ${x.shopsReached}곳) <span>(${Study.escapeHtml(x.benefit)})</span></span><strong>¥${x.rewardYen.toLocaleString()}</strong></div>`).join('')}` : '';
+        listHtml = summaryHtml + relHtml + sortedShops.map((s) => `
           <div class="map-npc-row shop-guide-row ${s.allDone ? 'done' : ''}" data-shop="${s.id}">
             <div class="map-npc-info">
               <strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)} <small>(${s.doneCount}/${s.members.length}명, ${s.dist}m)</small></strong>

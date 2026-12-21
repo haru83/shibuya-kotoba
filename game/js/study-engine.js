@@ -3421,6 +3421,87 @@
     };
   }
 
+  // --- SHOP RELATIONSHIP GUIDE READ MODEL (cycle 149) ---
+  // The map shop rows (cycle 125) show each shop's affinity level
+  // and regular-stamp level, but nothing explained how either axis
+  // is earned or what it pays: affinity comes from talk (+2, once
+  // per KST day per shop, game.js), regular prop use (+1 per kind
+  // per day), menu completion (+5 once) and quest completion
+  // (main +10 / side +5, best expression +3, decayed repeats pay
+  // nothing, quest-system); levels at 5/15/30/50 pay one-time yen
+  // and unlock heal strength / quest-yen bonus / SP refill.
+  // Regular stamps level at 3/6/10 counted uses and pay yen.
+  // Read-only: profile entries are never created or mutated.
+  // ids: shop ids to aggregate (the 15 map shops).
+  const AFFINITY_LEVEL_REWARDS = [0, 200, 400, 700, 1000];
+  function getAffinityGuide(ids) {
+    const today = toDateStr(new Date());
+    const kinds = ['board', 'display', 'seat'];
+    const shops = (Array.isArray(ids) ? ids : []).map((id) => {
+      const aff = getNpcAffinity(id) || { pts: 0, talks: 0, level: 0, title: AFFINITY_TITLES[0], nextAt: AFFINITY_THRESHOLDS[0], healPct: 0.3, questYenPct: 0, lastTalkDay: '', healDay: '' };
+      const reg = isPlainObject(profile.shopRegular) && isPlainObject(profile.shopRegular[id])
+        ? profile.shopRegular[id] : {};
+      const regTotal = kinds.reduce((sum, k) => sum + (Number(reg[k]) || 0), 0);
+      const regLevel = regularLevel(regTotal);
+      const lastDay = isPlainObject(reg.lastDay) ? reg.lastDay : {};
+      return {
+        id,
+        pts: Number(aff.pts) || 0,
+        talks: Number(aff.talks) || 0,
+        level: aff.level,
+        title: aff.title,
+        nextAt: aff.nextAt,
+        nextRemaining: aff.nextAt === null ? null : aff.nextAt - (Number(aff.pts) || 0),
+        healPct: aff.healPct,
+        questYenPct: aff.questYenPct,
+        talkAvailableToday: aff.lastTalkDay !== today,
+        healAvailableToday: aff.healDay !== today,
+        regularLevel: regLevel,
+        regularTotal: regTotal,
+        regularNextAt: REGULAR_THRESHOLDS[regLevel] || null,
+        kindsAvailableToday: kinds.filter((k) => lastDay[k] !== today)
+      };
+    });
+    const closest = shops
+      .filter((s) => s.nextRemaining !== null && s.nextRemaining > 0)
+      .sort((a, b) => a.nextRemaining - b.nextRemaining)[0] || null;
+    const earn = [
+      { kind: 'talk', label: '가게 NPC와 대화', note: '대표 호감도 +2 · 가게마다 하루 1회 · 대화 회복도 가게마다 하루 1회', amount: '+2pt' },
+      { kind: 'prop', label: '안내판 · 진열대 · 좌석 사용', note: '종류마다 하루 1회 단골 도장 +1, 대표 호감도도 +1씩', amount: '+1pt×3' },
+      { kind: 'menu', label: '메뉴 단어 5개 완성 보상 수령', note: '가게마다 한 번만 · 보상 ¥500과 함께 대표 호감도 +5', amount: '+5pt' },
+      { kind: 'quest', label: '의뢰(퀘스트) 완료', note: '메인 +10 · 서브 +5 · 표현 선택 최고 평가면 +3 추가 · 같은 날 반복 감쇠면 없음', amount: '+5~13pt' },
+    ];
+    const levels = AFFINITY_THRESHOLDS.map((at, i) => {
+      const lv = i + 1;
+      const benefit = lv === 2 ? '의뢰 보상 ¥+5%'
+        : lv === 3 ? '대화 회복 HP 30% → 50%'
+        : lv === 4 ? '의뢰 보상 ¥+10% · 대화 시 SP 전량 회복'
+        : '대표 인사말이 친근해져요';
+      return {
+        level: lv, at, title: AFFINITY_TITLES[lv],
+        rewardYen: AFFINITY_LEVEL_REWARDS[lv], rewardXp: lv * 5, benefit,
+        shopsReached: shops.filter((s) => s.level >= lv).length
+      };
+    });
+    return {
+      shops, earn, levels,
+      thresholds: AFFINITY_THRESHOLDS.slice(),
+      regularThresholds: REGULAR_THRESHOLDS.slice(),
+      summary: {
+        total: shops.length,
+        totalPts: shops.reduce((sum, s) => sum + s.pts, 0),
+        totalTalks: shops.reduce((sum, s) => sum + s.talks, 0),
+        level2Plus: shops.filter((s) => s.level >= 2).length,
+        maxed: shops.filter((s) => s.nextAt === null).length,
+        talkAvailableToday: shops.filter((s) => s.talkAvailableToday).length,
+        healAvailableToday: shops.filter((s) => s.healAvailableToday).length,
+        regularMaxed: shops.filter((s) => s.regularNextAt === null).length,
+        kindsAvailableToday: shops.reduce((sum, s) => sum + s.kindsAvailableToday.length, 0),
+        closest: closest ? { id: closest.id, level: closest.level, nextRemaining: closest.nextRemaining } : null
+      }
+    };
+  }
+
   // --- BEGINNER TRACK (cycle 39) ---
   // Curriculum order is data order: greetings/requests, people and
   // questions, places/time, core verbs, essentials/descriptors.
@@ -7345,6 +7426,7 @@
     getNpcAffinity,
     addNpcAffinity,
     getShopGuide,
+    getAffinityGuide,
     AFFINITY_THRESHOLDS,
     AFFINITY_TITLES,
     markSeenWords,
