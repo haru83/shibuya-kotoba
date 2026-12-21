@@ -3253,6 +3253,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 158 word-collection guide checked');
 }
 
+// Cycle 159: keigo/diary level cohort chips must stay wired, with
+// done/total per cohort and reset on sub-tab switch.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'learn-level-chip', 'learnLevelFilter', 'levelChipBar(Study.db.keigo',
+    'levelChipBar(Study.db.diaries', "String(l.level) === learnLevelFilter",
+    'd.level === learnLevelFilter', "learnLevelFilter = 'all';"
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 159 level filter missing: ${lit}`);
+  }
+  console.log('cycle 159 level filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

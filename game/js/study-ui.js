@@ -214,6 +214,7 @@
   let learnBookmarkOnly = false; // cycle 113: 북마크만 filter per learn sub-tab
   let learnDoneOnly = false; // cycle 115: 완료만 filter (completed revisit)
   let codexStateFilter = 'all'; // cycle 117: all/collected/seen/unseen
+  let learnLevelFilter = 'all'; // cycle 159: keigo Lv / diary difficulty cohort
   let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
@@ -2503,6 +2504,28 @@
     const cardForLearnEntry = (entry) => (deckIndex && Study.cardForEntryWithDeckIndex
       ? Study.cardForEntryWithDeckIndex(entry, deckIndex)
       : (Study.cardForEntry ? Study.cardForEntry(entry) : null));
+    // Cycle 159: keigo (Lv.1-10 x 30) and diaries (초급/중급/고급)
+    // sorted incomplete-first, so one level cohort — including its
+    // completed lessons, which sink below every incomplete lesson —
+    // could only be found by scrolling the 300-row stream. Level
+    // chips show done/total per cohort and combine with search,
+    // 북마크만 and 완료만.
+    const levelChipBar = (items, levelOf, doneSet, labelOf) => {
+      const cohorts = new Map();
+      for (const item of items) {
+        const key = String(levelOf(item));
+        const c = cohorts.get(key) || { total: 0, done: 0 };
+        c.total++;
+        if (doneSet.has(item.id)) c.done++;
+        cohorts.set(key, c);
+      }
+      const chip = (key, label, done, total) => `<button type="button" class="cat-chip learn-level-chip ${learnLevelFilter === key ? 'active' : ''}" data-level="${Study.escapeHtml(key)}" aria-pressed="${learnLevelFilter === key}">${Study.escapeHtml(label)} ${done}/${total}</button>`;
+      const allDone = [...cohorts.values()].reduce((s, c) => s + c.done, 0);
+      const order = { '초급': 1, '중급': 2, '고급': 3 };
+      const entries = [...cohorts.entries()].sort((a, b) =>
+        ((Number(a[0]) || order[a[0]] || 99) - (Number(b[0]) || order[b[0]] || 99)));
+      return `<div class="cat-chip-bar learn-level-bar" aria-label="레벨 필터">${chip('all', '전체 레벨', allDone, items.length)}${entries.map(([key, c]) => chip(key, labelOf(key), c.done, c.total)).join('')}</div>`;
+    };
 
     if (activeLearnSub === 'vocab') {
       // Cycle 9 three-stage codex: unseen (silhouette) -> seen (word +
@@ -2737,13 +2760,14 @@
         </div>`;
       };
     } else if (activeLearnSub === 'keigo') {
-      const filtered = Study.db.keigo.filter((l) => (!bmOnly || bmIds.has(l.id)) && (!doneOnly || doneIds.has(l.id)) && (!qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower)));
+      const filtered = Study.db.keigo.filter((l) => (!bmOnly || bmIds.has(l.id)) && (!doneOnly || doneIds.has(l.id)) && (learnLevelFilter === 'all' || String(l.level) === learnLevelFilter) && (!qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower)));
       // Cycle 109: completion head + incomplete first (by level),
       // like the grammar/idiom codex heads from cycle 106.
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.keigo.includes(a.id) ? 1 : 0) - (p.completed.keigo.includes(b.id) ? 1 : 0))
         || ((a.level || 0) - (b.level || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><small class="card-muted-note">미완료 레슨이 레벨 순으로 먼저 보여요.</small></div>`;
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><small class="card-muted-note">미완료 레슨이 레벨 순으로 먼저 보여요. 레벨 칩으로 한 단계만 모아 볼 수 있어요.</small></div>`
+        + levelChipBar(Study.db.keigo, (l) => l.level, doneIds, (key) => `Lv.${key}`);
       learnItemHtml = (l) => {
         const done = p.completed.keigo.includes(l.id);
         // Cycle 113: the row itself carries the bookmark toggle
@@ -2781,11 +2805,12 @@
         `;
       };
     } else if (activeLearnSub === 'diaries') {
-      const filtered = Study.db.diaries.filter((d) => (!bmOnly || bmIds.has(d.id)) && (!doneOnly || doneIds.has(d.id)) && (!qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower)));
+      const filtered = Study.db.diaries.filter((d) => (!bmOnly || bmIds.has(d.id)) && (!doneOnly || doneIds.has(d.id)) && (learnLevelFilter === 'all' || d.level === learnLevelFilter) && (!qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.diaries.includes(a.id) ? 1 : 0) - (p.completed.diaries.includes(b.id) ? 1 : 0))
         || ((a.numLevel || 0) - (b.numLevel || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><small class="card-muted-note">미완료 일기가 레벨 순으로 먼저 보여요.</small></div>`;
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><small class="card-muted-note">미완료 일기가 먼저 보여요. 난이도 칩으로 초급·중급·고급만 모아 볼 수 있어요.</small></div>`
+        + levelChipBar(Study.db.diaries, (d) => d.level, doneIds, (key) => key);
       learnItemHtml = (d) => {
         const done = p.completed.diaries.includes(d.id);
         return `
@@ -2833,7 +2858,7 @@
     }
 
     if (doneOnly && !learnItems.length) {
-      listHeadHtml += `<div class="phone-card">${ico('check')} 완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.</div>`;
+      listHeadHtml += `<div class="phone-card">${ico('check')} ${learnLevelFilter !== 'all' ? '이 레벨에서 완료한 항목이 아직 없어요. 전체 레벨로 바꾸면 다른 완료 항목을 볼 수 있어요.' : '완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.'}</div>`;
     }
     if (bmOnly && !learnItems.length) {
       listHeadHtml += `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.</div>`;
@@ -2852,6 +2877,7 @@
         learnBookmarkOnly = false;
         learnDoneOnly = false;
         codexStateFilter = 'all';
+        learnLevelFilter = 'all';
         bookmarkTypeFilter = 'all';
         learnLimit = 25;
         Sound.ui();
@@ -2885,6 +2911,15 @@
     phoneBody.querySelectorAll('.codex-state-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         codexStateFilter = btn.dataset.codexState || 'all';
+        learnLimit = 25;
+        Sound.ui();
+        renderLearnTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.learn-level-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        learnLevelFilter = btn.dataset.level || 'all';
         learnLimit = 25;
         Sound.ui();
         renderLearnTab();
