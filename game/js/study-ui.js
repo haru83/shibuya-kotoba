@@ -384,6 +384,28 @@
       ${rows}
     </div>`;
   }
+  // Cycle 139: today's remaining full-reward slots. The caps used
+  // to reveal themselves only in the payoff toast after the player
+  // had already spent the attempt; home now shows what is left and
+  // what the decayed payoff will be before choosing an activity.
+  function dailyRewardGuideHtml() {
+    if (!Study.getDailyRewardGuide) return '';
+    const guide = Study.getDailyRewardGuide();
+    const rows = guide.rows.map((row) => `
+      <div class="daily-reward-row${row.exhausted ? ' exhausted' : ''}">
+        <div class="daily-reward-head">
+          <strong>${Study.escapeHtml(row.group)} · ${Study.escapeHtml(row.label)}</strong>
+          <span>${row.exhausted ? '전액 소진' : `전액 ${row.left}/${row.cap}회 남음`}</span>
+        </div>
+        <div class="daily-reward-detail">전액 ${Study.escapeHtml(row.fullReward)} · 이후 ${Study.escapeHtml(row.decayedReward)}${row.note ? `<br>${Study.escapeHtml(row.note)}` : ''}</div>
+      </div>`).join('');
+    return `
+      <div class="phone-section-label">${ico('gift')} 오늘 전액 보상</div>
+      <div class="phone-card daily-reward-guide">
+        <div class="daily-reward-summary"><strong>전액 보상 ${guide.totalLeft}/${guide.totalCap}회 남음</strong><span>활동 ${guide.availableCount}종 가능 · ${guide.exhaustedCount}종 소진 · KST 자정 초기화</span></div>
+        ${rows}
+      </div>`;
+  }
   function bindTodayPlan(rerender) {
     phoneBody.querySelectorAll('[data-plan-kind]').forEach((row) => {
       row.addEventListener('click', () => {
@@ -1578,6 +1600,8 @@
       </button>
 
       ${todayPlanHtml(plan)}
+
+      ${dailyRewardGuideHtml()}
 
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">

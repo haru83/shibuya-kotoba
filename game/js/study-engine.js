@@ -74,6 +74,9 @@
   // parry reward 5/day (same cap as sign/chant), then the existing
   // x0.4 decay. World and dungeon share the counter.
   const PARRY_FULL_REWARD_PER_DAY = 5;
+  // Cycle 106: first-completion grammar/idiom codex quizzes pay full
+  // rewards five times per KST day; repeats pay nothing.
+  const CODEX_QUIZ_FULL_REWARD_PER_DAY = 5;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -1190,8 +1193,9 @@
       // progress from reviewLog so pre-cycle-27 activity still counts.
       weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, combat: 0, claimed: false },
       // Cycle 28 repeat-reward cooldown counters (KST date-scoped);
-      // cycle 31 adds sign/purge/boss counters (additive).
-      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0 }
+      // later cycles add sign/purge/boss/chant/arena/parry/codexQuiz
+      // counters additively.
+      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 }
     };
   }
 
@@ -6354,6 +6358,56 @@
     if (rc.dateStr !== toDateStr(new Date())) return 0;
     return rc[kind] || 0;
   }
+  // Cycle 139: daily full-reward guide. Nine repeatable activities
+  // share the rewardCooldowns counters, but their remaining full
+  // rewards were visible only after the payoff toast said the cap
+  // was already used. This read model mirrors every cap and the
+  // full/decayed payoff without claiming a slot or mutating the
+  // profile; stale dates read as a fresh KST day and over-cap
+  // counters clamp to the cap for display.
+  function getDailyRewardGuide(now) {
+    const today = toDateStr(now || new Date());
+    const rc = sanitizeRewardCooldowns(profile.rewardCooldowns);
+    const defs = [
+      { kind: 'levelTest', group: '학습', label: '레벨 테스트', cap: LEVEL_TEST_FULL_REWARD_PER_DAY,
+        fullReward: 'XP 25+점수×3 · 스탬프 3 · ¥1,200', decayedReward: '+5 XP' },
+      { kind: 'diary', group: '학습', label: '작문 제출', cap: DIARY_FULL_REWARD_PER_DAY,
+        fullReward: 'XP 15~25 · 스탬프 2 · ¥720 · 정화 +4', decayedReward: '+5 XP · ¥180 · 정화 +1' },
+      { kind: 'codexQuiz', group: '학습', label: '문법·관용구 도감 퀴즈', cap: CODEX_QUIZ_FULL_REWARD_PER_DAY,
+        fullReward: '+10 XP · 스탬프 1 · ¥300 · 정화 +1', decayedReward: '+5 XP',
+        note: '첫 완료만 보상 · 반복 완료는 보상 없음' },
+      { kind: 'sign', group: '학습', label: '간판 퀴즈', cap: SIGN_FULL_REWARD_PER_DAY,
+        fullReward: '+15 XP · 스탬프 1 · ¥1,000 · 정화 +6', decayedReward: '+5 XP' },
+      { kind: 'chant', group: '전투', label: '오의·영창', cap: CHANT_FULL_REWARD_PER_DAY,
+        fullReward: '스탬프 1 · ¥320~600 · 정화 +2~4', decayedReward: '+5 XP',
+        note: '작문 오의와 영창 스트립이 같은 횟수를 써요' },
+      { kind: 'parry', group: '전투', label: '경어 패링', cap: PARRY_FULL_REWARD_PER_DAY,
+        fullReward: '+20 XP · 스탬프 1 · ¥800 · 정화 +5', decayedReward: '+8 XP · ¥320 · 정화 +2',
+        note: '월드 보스 재격파일의 패링은 처음부터 감쇠 보상' },
+      { kind: 'arena', group: '전투', label: '전투 아레나', cap: ARENA_FULL_REWARD_PER_DAY,
+        fullReward: '1체당 +12 XP · ¥192 · 정화 +2', decayedReward: '1체당 +3 XP' },
+      { kind: 'purge', group: '전투', label: '지하철 봉인 정화', cap: PURGE_FULL_REWARD_PER_DAY,
+        fullReward: '+35 XP · 스탬프 2 · ¥2,000 · 정화 +18', decayedReward: '+5 XP',
+        note: '시간 종료 부분 보상도 같은 횟수를 써요' },
+      { kind: 'boss', group: '전투', label: '월드 보스 격파', cap: BOSS_FULL_REWARD_PER_DAY,
+        fullReward: '+60 XP · 스탬프 4 · ¥6,000 · 정화 +20', decayedReward: '+24 XP · ¥2,400 · 정화 +8' },
+    ];
+    const rows = defs.map((def) => {
+      const usedRaw = rc.dateStr === today ? (rc[def.kind] || 0) : 0;
+      const used = Math.min(def.cap, Math.max(0, usedRaw));
+      const left = Math.max(0, def.cap - used);
+      return { ...def, usedRaw, used, left, exhausted: left === 0 };
+    });
+    return {
+      dateStr: today,
+      rows,
+      totalCap: rows.reduce((sum, row) => sum + row.cap, 0),
+      totalUsed: rows.reduce((sum, row) => sum + row.used, 0),
+      totalLeft: rows.reduce((sum, row) => sum + row.left, 0),
+      availableCount: rows.filter((row) => !row.exhausted).length,
+      exhaustedCount: rows.filter((row) => row.exhausted).length,
+    };
+  }
 
   const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
   const LEVEL_TEST_DOMAIN_TIPS = {
@@ -6681,7 +6735,6 @@
   // Card content is visible above the quiz, so the FSRS signal is
   // assisted, never clean. First completion pays (daily-capped);
   // repeats pay nothing, so the loop cannot be farmed.
-  const CODEX_QUIZ_FULL_REWARD_PER_DAY = 5;
   function grammarSrsWord(g) {
     const first = (g.comparisonPoints || [])[0];
     return {
@@ -6890,6 +6943,7 @@
     claimQuestReward,
     claimRewardSlot,
     rewardSlotCount,
+    getDailyRewardGuide,
     SIGN_FULL_REWARD_PER_DAY,
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,

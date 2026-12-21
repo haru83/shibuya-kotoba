@@ -2591,6 +2591,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 138 buff guide checked');
 }
 
+// Cycle 139: daily full-reward guide must stay wired and cover every
+// rewardCooldowns kind. The guide is a read model only: rendering it
+// must never claim a slot.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getDailyRewardGuide(now)') || !engine.includes('getDailyRewardGuide,')) {
+    fatal.push('study-engine.js: cycle 139 getDailyRewardGuide missing or not exported');
+  }
+  for (const kind of ['levelTest', 'diary', 'codexQuiz', 'sign', 'chant', 'parry', 'arena', 'purge', 'boss']) {
+    if (!engine.includes(`kind: '${kind}'`)) {
+      fatal.push(`study-engine.js: cycle 139 daily reward guide missing ${kind}`);
+    }
+  }
+  if (!studyUi.includes('dailyRewardGuideHtml()')
+    || !studyUi.includes('daily-reward-summary')
+    || !studyUi.includes('daily-reward-row')
+    || !studyUi.includes('Study.getDailyRewardGuide')) {
+    fatal.push('study-ui.js: cycle 139 daily reward guide missing from phone home');
+  }
+  console.log('cycle 139 daily reward guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
