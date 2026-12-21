@@ -3314,6 +3314,59 @@
       source: `학습 일기 (${diary.titleKo})`, cardType: 'vocab'
     };
   }
+  // Cycle 111: nested grammar points (keigo 503 + diary 702 + anime
+  // 46 = 1,251) rendered as read-only mini cards with no path into
+  // the FSRS deck — the largest content class that could not be
+  // collected. One entry builder for all three modals: the pattern
+  // is the card front, the explanation the back (grammar cards are
+  // recognition-only, cycle 35), and the example is a sentence from
+  // the parent lesson that actually contains the pattern core
+  // (pickExampleSentence returns null rather than a wrong example).
+  // Identity is word-only (no reading/sense), so the same pattern
+  // met in 17 lessons (〜ようになる) is one card, not 17.
+  function nestedGrammarEntry(kind, parent, point) {
+    if (!parent || !point) return null;
+    const word = String(point.rule || point.pattern || '').trim();
+    if (!word) return null;
+    let meaning = '';
+    let source = '';
+    let rows = [];
+    if (kind === 'keigo') {
+      meaning = point.explanation || '';
+      source = `문법 포인트 (경어: ${parent.title || ''})`;
+      rows = (parent.dialogue || []).map((line, i) => ({
+        ja: line.text, ko: line.translation, reading: line.pronunciation || '',
+        audio: parent.audioFiles ? parent.audioFiles[i] : null
+      }));
+    } else if (kind === 'diary') {
+      meaning = point.explanation || '';
+      source = `문법 포인트 (학습 일기: ${parent.titleKo || ''})`;
+      const plain = (parent.contentJp || []).map((t) => t.text || '').join('');
+      const plainReading = (parent.contentJp || [])
+        .map((t) => t.ruby || t.text || '').join('');
+      rows = [{ ja: plain, ko: parent.contentKo, reading: plainReading }];
+    } else if (kind === 'anime') {
+      meaning = [point.meaning, point.explanation].filter(Boolean).join(' — ');
+      source = `문법 포인트 (애니 명대사: ${parent.animeTitleKo || ''})`;
+      rows = [{ ja: parent.quoteJa, ko: parent.quoteKo,
+        reading: parent.quoteReading || '', audio: parent.audio || null }];
+    } else {
+      return null;
+    }
+    if (!meaning) return null;
+    const ex = pickExampleSentence({ word }, rows);
+    return {
+      word, reading: '', meaning,
+      exampleJa: ex ? ex.ja : '', exampleReading: ex ? ex.reading : '',
+      exampleKo: ex ? ex.ko : '',
+      audio: ex ? ex.audio : null,
+      source, cardType: 'grammar', categoryLabel: '문법 포인트',
+      // Canonical for deck-content refresh, but grammar cards are
+      // recognition flips — 1,089 pattern entries must not bloat
+      // every vocab review's distractor pool scan.
+      choicePool: false
+    };
+  }
   // Merge candidate content into a card/entry: fill blanks, replace
   // a non-containing example with a containing one, never downgrade
   // and never touch schedule fields. Returns true when changed.
@@ -3420,6 +3473,26 @@
     for (const diary of db.diaries || []) {
       for (const v of diary.vocabulary || []) add(diaryVocabEntry(diary, v));
     }
+    // Cycle 111: nested grammar points join the canonical index so
+    // collected pattern cards refresh like every other card. The
+    // same pattern recurs across lessons (162 repeats); keep one
+    // candidate per pattern — shortest explanation among those
+    // whose example actually contains the pattern core.
+    const nestedByWord = new Map();
+    const collectNested = (kind, parent) => {
+      for (const point of parent.grammarPoints || []) {
+        const entry = nestedGrammarEntry(kind, parent, point);
+        if (!entry) continue;
+        const prev = nestedByWord.get(entry.word);
+        if (!prev) { nestedByWord.set(entry.word, entry); continue; }
+        const score = (e) => (e.exampleJa ? 0 : 10000) + e.meaning.length;
+        if (score(entry) < score(prev)) nestedByWord.set(entry.word, entry);
+      }
+    };
+    for (const lesson of db.keigo || []) collectNested('keigo', lesson);
+    for (const diary of db.diaries || []) collectNested('diary', diary);
+    for (const quote of db.animeQuotes || []) collectNested('anime', quote);
+    for (const entry of nestedByWord.values()) add(entry);
     contentIndexCache = index;
     return index;
   }
@@ -4221,6 +4294,10 @@
       for (const list of Object.values(index)) {
         for (const entry of list) {
           if (!entry || !entry.word || !entry.meaning) continue;
+          // Cycle 111: canonical-only entries (nested grammar
+          // patterns) refresh deck cards but stay out of the
+          // distractor pool — recognition flips need no choices.
+          if (entry.choicePool === false) continue;
           const key = [inferCardType(entry), entry.word,
             normalizedReading(entry.reading), senseKeyOf(entry) || '',
             entry.meaning].join('|');
@@ -6267,6 +6344,7 @@
     normalizedReading,
     keigoVocabEntry,
     diaryVocabEntry,
+    nestedGrammarEntry,
     refreshDeckContent,
     exampleQuality,
     getShopRegular,

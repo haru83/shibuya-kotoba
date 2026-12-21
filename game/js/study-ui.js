@@ -10,6 +10,41 @@
     return (reading && /[ぁ-んァ-ヶー]/.test(reading)) ? reading : (word || reading || '');
   }
 
+  // Cycle 111: nested grammar points (keigo/diary/anime modals) get
+  // the same +review path vocab chips already had. The engine
+  // builder owns the card shape; owned patterns (same pattern met
+  // in another lesson) render disabled as 복습 중.
+  function nestedGrammarHtml(kind, parent, titleHtml, rowClass) {
+    const entries = (parent.grammarPoints || [])
+      .map((point) => Study.nestedGrammarEntry
+        ? Study.nestedGrammarEntry(kind, parent, point) : null);
+    const html = entries.map((entry, gi) => {
+      if (!entry) return '';
+      const owned = !!(Study.cardForEntry && Study.cardForEntry(entry));
+      return `
+        <div class="enc-mini-card${rowClass ? ` ${rowClass}` : ''}">
+          <div class="enc-mini-head">
+            <strong>${titleHtml(entry, parent.grammarPoints[gi])}</strong>
+            <button type="button" class="mini-pill-btn btn-nested-grammar-srs" data-gi="${gi}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
+          </div>
+          <p>${Study.escapeHtml(parent.grammarPoints[gi].explanation || '')}</p>
+        </div>`;
+    }).join('');
+    return { html, entries };
+  }
+  function bindNestedGrammar(entries) {
+    encounterBody.querySelectorAll('.btn-nested-grammar-srs').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entry = entries[Number(btn.dataset.gi)];
+        if (!entry) return;
+        const added = Study.registerWord(entry);
+        btn.textContent = added ? '✓ 등록됨' : '복습 중';
+        btn.disabled = true;
+        Sound.ui();
+      });
+    });
+  }
+
   // Speaker identity for dialogue lines: slot by first appearance of
   // line.speaker, never by turn parity — most keigo lessons run
   // ABBAB, so i % 2 flipped the A/B tag, side and colour against
@@ -713,12 +748,9 @@
         `;
       }).join('');
 
-      const grammarHtml = (lesson.grammarPoints || []).map((g) => `
-        <div class="enc-mini-card">
-          <strong>${Study.escapeHtml(g.rule)}</strong>
-          <p>${Study.escapeHtml(g.explanation)}</p>
-        </div>
-      `).join('');
+      const nestedGrammar = nestedGrammarHtml('keigo', lesson,
+        (entry) => Study.escapeHtml(entry.word));
+      const grammarHtml = nestedGrammar.html;
 
       // Cycle 47: derived readings/examples come from the engine so
       // the chip, TTS and the registered card all agree.
@@ -788,6 +820,7 @@
           Sound.ui();
         });
       });
+      bindNestedGrammar(nestedGrammar.entries);
 
       if (q) {
         encounterBody.querySelectorAll('.enc-opt-btn').forEach((btn) => {
@@ -877,12 +910,9 @@
       </div>
     `).join('');
 
-    const grammarHtml = (quote.grammarPoints || []).map((g) => `
-      <div class="enc-mini-card">
-        <strong>${Study.escapeHtml(g.pattern)}</strong> — ${Study.escapeHtml(g.meaning)}
-        <p>${Study.escapeHtml(g.explanation)}</p>
-      </div>
-    `).join('');
+    const nestedGrammar = nestedGrammarHtml('anime', quote,
+      (entry, g) => `${Study.escapeHtml(g.pattern)} — ${Study.escapeHtml(g.meaning)}`);
+    const grammarHtml = nestedGrammar.html;
 
     encounterBody.innerHTML = `
       <div class="anime-quote-hero">
@@ -919,6 +949,8 @@
     encounterBody.querySelectorAll('.btn-say-word').forEach((btn) => {
       btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
     });
+
+    bindNestedGrammar(nestedGrammar.entries);
 
     encounterBody.querySelector('#btn-anime-bm').addEventListener('click', (e) => {
       const saved = Study.toggleBookmark({
@@ -1044,6 +1076,8 @@
 
     function render() {
       const bodyHtml = Study.renderRubySegmentsHtml(diary.contentJp, showPitch);
+      const nestedGrammar = nestedGrammarHtml('diary', diary,
+        (entry) => Study.escapeHtml(entry.word), 'diary-grammar-row');
       const quizHtml = (diary.quiz || []).map((q, qi) => `
         <div class="diary-q-block">
           <p class="enc-q-prompt">Q${qi + 1}. ${Study.escapeHtml(q.question)}</p>
@@ -1073,11 +1107,7 @@
         ${(diary.grammarPoints || []).length ? `
         <section class="enc-section diary-grammar-section">
           <h2 class="enc-sec-title">${ico('book')} 문법 포인트 (${diary.grammarPoints.length})</h2>
-          ${diary.grammarPoints.map((g) => `
-          <div class="enc-mini-card diary-grammar-row">
-            <strong>${Study.escapeHtml(g.rule)}</strong>
-            <p>${Study.escapeHtml(g.explanation)}</p>
-          </div>`).join('')}
+          ${nestedGrammar.html}
         </section>` : ''}
         <section class="enc-section">
           <h2 class="enc-sec-title">${ico('target')} 독해 확인 퀴즈</h2>
@@ -1090,6 +1120,7 @@
         btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
       });
       encounterBody.querySelector('#btn-diary-kr').addEventListener('click', () => { showKr = !showKr; render(); });
+      bindNestedGrammar(nestedGrammar.entries);
 
       encounterBody.querySelectorAll('.diary-opt').forEach((btn) => {
         btn.addEventListener('click', () => {

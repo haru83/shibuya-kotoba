@@ -1892,6 +1892,60 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 110 costume slot stack checked');
 }
 
+// Cycle 111: nested grammar points (keigo 503 + diary 702 + anime
+// 46 = 1,251) must all build a collectable grammar card through the
+// engine builder, and all three modals must render + bind the
+// +review button. Canonical entries stay out of the choice pool.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const token of ['function nestedGrammarEntry(kind, parent, point)',
+    'choicePool: false', 'entry.choicePool === false', 'nestedGrammarEntry,']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 111 nested grammar wiring missing: ${token}`);
+  }
+  for (const token of ["nestedGrammarHtml('keigo', lesson", "nestedGrammarHtml('diary', diary",
+    "nestedGrammarHtml('anime', quote", 'btn-nested-grammar-srs']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 111 nested grammar wiring missing: ${token}`);
+  }
+  const binds = (ui.match(/bindNestedGrammar\(nestedGrammar\.entries\)/g) || []).length;
+  if (binds !== 3) fatal.push(`study-ui.js: cycle 111 expected 3 nested grammar binds, got ${binds}`);
+  const store = new Map();
+  const localStorageStub = {
+    get length() { return store.size; },
+    key: (i) => [...store.keys()][i] ?? null,
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const sandbox = { window: { dispatchEvent() {}, addEventListener() {} } };
+  new Function('window', 'localStorage', 'CustomEvent', engine)(
+    sandbox.window, localStorageStub,
+    class { constructor(t, o) { this.type = t; this.detail = o?.detail; } });
+  const S = sandbox.window.KotobaStudy;
+  const load = (name) => JSON.parse(readFileSync(new URL(`../game/data/${name}`, import.meta.url), 'utf8'));
+  const sets = [['keigo', load('keigo.json')], ['diary', load('diaries.json')],
+    ['anime', load('anime_quotes.json').items]];
+  let total = 0;
+  const patterns = new Set();
+  for (const [kind, parents] of sets) {
+    for (const parent of parents) {
+      for (const point of parent.grammarPoints || []) {
+        total++;
+        const entry = S.nestedGrammarEntry(kind, parent, point);
+        if (!entry || !entry.word || !entry.meaning || entry.cardType !== 'grammar'
+          || entry.choicePool !== false) {
+          fatal.push(`cycle 111 nested grammar entry invalid: ${kind} ${parent.id} ${JSON.stringify(point).slice(0, 80)}`);
+          continue;
+        }
+        patterns.add(entry.word);
+      }
+    }
+  }
+  if (total !== 1251) fatal.push(`cycle 111 expected 1251 nested grammar points, got ${total}`);
+  if (patterns.size < 1000) fatal.push(`cycle 111 expected >=1000 unique patterns, got ${patterns.size}`);
+  console.log('cycle 111 nested grammar +review checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

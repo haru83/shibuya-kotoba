@@ -1597,6 +1597,17 @@ dialog.study-dialog::backdrop {
   padding: 8px 10px;
 }
 .enc-mini-card p { margin-top: 3px; }
+.enc-mini-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.enc-mini-head .mini-pill-btn,
+.enc-vocab-chip .mini-pill-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .enc-vocab-list { display: flex; flex-direction: column; gap: 5px; }
 .enc-vocab-chip {
   display: flex;
