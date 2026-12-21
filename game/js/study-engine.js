@@ -540,7 +540,10 @@
       // Cycle 19 regular-customer stamps: per-shop prop use counts.
       // shopId -> { board, display, seat, lastDay: {kind: dateStr},
       // rewardedLevel, menuRewarded }
-      shopRegular: {}
+      shopRegular: {},
+      // Cycle 20 NPC affinity: per-shop representative relationship.
+      // shopId -> { pts, talks, lastTalkDay, healDay, rewardedLevel }
+      npcAffinity: {}
     };
   }
 
@@ -620,6 +623,22 @@
     }
     return out;
   }
+  // Cycle 20: npcAffinity is additive; corrupt entries reset per-shop.
+  function sanitizeNpcAffinity(raw) {
+    const cleanNum = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    for (const [shopId, v] of Object.entries(raw)) {
+      if (!isPlainObject(v)) continue;
+      out[shopId] = {
+        pts: cleanNum(v.pts), talks: cleanNum(v.talks),
+        lastTalkDay: typeof v.lastTalkDay === 'string' ? v.lastTalkDay : '',
+        healDay: typeof v.healDay === 'string' ? v.healDay : '',
+        rewardedLevel: Math.min(4, cleanNum(v.rewardedLevel))
+      };
+    }
+    return out;
+  }
   function sanitizeProfile(parsed) {
     const base = defaultProfile();
     const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
@@ -685,6 +704,7 @@
       }
     };
     merged.shopRegular = sanitizeShopRegular(parsed.shopRegular);
+    merged.npcAffinity = sanitizeNpcAffinity(parsed.npcAffinity);
     merged.level = calculateLevel(merged.xp || 0);
     if (!CHARACTERS.some((c) => c.id === merged.activeCharacter)) merged.activeCharacter = 'shiba';
     merged.petBond = sanitizePetBond(parsed.petBond);
@@ -1022,6 +1042,9 @@
       }
       saveProfile();
       if (rewardYen) awardReward({ yen: rewardYen, xp: lv * 5 });
+      // Cycle 20: regular-stamp use also feeds the representative's
+      // affinity (same once-per-kind-per-day cap, so no new farming).
+      addNpcAffinity(shopId, 1);
     }
     return { ...getShopRegular(shopId), counted, leveledUp, rewardYen };
   }
@@ -1037,7 +1060,71 @@
     r.menuRewarded = true;
     saveProfile();
     awardReward({ yen: 500, xp: 10 });
+    addNpcAffinity(shopId, 5); // cycle 20: menu mastery impresses the rep
     return true;
+  }
+
+  // --- NPC AFFINITY (cycle 20) ---
+  // One representative per shop; talk (once/day/shop), regular-stamp
+  // prop use, menu completion and quest completion all feed the same
+  // pts axis. Levels pay a one-time yen/xp reward; benefits (talk heal
+  // strength, quest yen bonus) are read by game/quest code.
+  const AFFINITY_THRESHOLDS = [5, 15, 30, 50];
+  const AFFINITY_TITLES = ['처음 보는 사이', '아는 사이', '단골 친구', '믿음직한 동료', '시부야 가족'];
+  function affinityLevel(pts) {
+    let lv = 0;
+    for (const t of AFFINITY_THRESHOLDS) if (pts >= t) lv++;
+    return lv;
+  }
+  function affinityEntry(shopId) {
+    if (!isPlainObject(profile.npcAffinity)) profile.npcAffinity = {};
+    if (!isPlainObject(profile.npcAffinity[shopId])) {
+      profile.npcAffinity[shopId] = { pts: 0, talks: 0, lastTalkDay: '', healDay: '', rewardedLevel: 0 };
+    }
+    return profile.npcAffinity[shopId];
+  }
+  function getNpcAffinity(shopId) {
+    if (!shopId) return null;
+    const e = isPlainObject(profile.npcAffinity) && isPlainObject(profile.npcAffinity[shopId])
+      ? profile.npcAffinity[shopId]
+      : { pts: 0, talks: 0, lastTalkDay: '', healDay: '', rewardedLevel: 0 };
+    const level = affinityLevel(e.pts || 0);
+    return {
+      ...e, level, title: AFFINITY_TITLES[level],
+      thresholds: AFFINITY_THRESHOLDS.slice(),
+      nextAt: AFFINITY_THRESHOLDS[level] || null,
+      healPct: level >= 3 ? 0.5 : 0.3,
+      questYenPct: level >= 4 ? 10 : (level >= 2 ? 5 : 0)
+    };
+  }
+  // opts: { dailyTalk: true } counts talk pts once per KST day per shop
+  // and reports whether today's talk heal is still available.
+  function addNpcAffinity(shopId, pts, opts) {
+    if (!shopId || !(pts >= 0)) return null;
+    const e = affinityEntry(shopId);
+    const today = toDateStr(new Date());
+    let counted = true;
+    let healAvailable = null;
+    if (opts && opts.dailyTalk) {
+      counted = e.lastTalkDay !== today;
+      healAvailable = e.healDay !== today;
+      if (counted) { e.lastTalkDay = today; e.talks = (e.talks || 0) + 1; }
+      if (healAvailable) e.healDay = today;
+    }
+    let leveledUp = false;
+    let rewardYen = 0;
+    if (counted) {
+      e.pts = (e.pts || 0) + pts;
+      const lv = affinityLevel(e.pts);
+      if (lv > (e.rewardedLevel || 0)) {
+        e.rewardedLevel = lv;
+        leveledUp = true;
+        rewardYen = [0, 200, 400, 700, 1000][lv] || 0;
+      }
+    }
+    saveProfile();
+    if (rewardYen) awardReward({ yen: rewardYen, xp: affinityLevel(e.pts || 0) * 5 });
+    return { ...getNpcAffinity(shopId), counted, healAvailable, leveledUp, rewardYen, gained: counted ? pts : 0 };
   }
 
   // One uncollected vocab entry for guaranteed-word rewards (kotodama
@@ -1831,6 +1918,10 @@
     getShopRegular,
     touchShopProp,
     claimMenuCompletion,
+    getNpcAffinity,
+    addNpcAffinity,
+    AFFINITY_THRESHOLDS,
+    AFFINITY_TITLES,
     markSeenWords,
     isSeenWord,
     codexState,

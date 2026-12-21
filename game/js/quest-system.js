@@ -27,6 +27,9 @@
       // ('best' | 'rude' | 'plain') + one-time ending flag.
       storyFlags: {},
       endingSeen: false,
+      // Cycle 20 NG+: cycle count (0 = first run). Main chain only
+      // resets; study assets, gear, elevators, affinity all persist.
+      ngPlus: { cycle: 0, startedAt: 0 },
       stats: { totalKills: 0, totalGathered: 0, floorsCleared: 0 }
     };
   }
@@ -86,6 +89,9 @@
         return out;
       })(),
       endingSeen: parsed.endingSeen === true,
+      ngPlus: isPlainObject(parsed.ngPlus)
+        ? { cycle: Math.max(0, Math.floor(num(parsed.ngPlus.cycle, 0))), startedAt: Math.max(0, num(parsed.ngPlus.startedAt, 0)) }
+        : { cycle: 0, startedAt: 0 },
       stats: {
         totalKills: Math.max(0, num(parsed.stats && parsed.stats.totalKills, 0)),
         totalGathered: Math.max(0, num(parsed.stats && parsed.stats.totalGathered, 0)),
@@ -589,11 +595,19 @@
     // changes the giver's reaction, never blocks progress.
     const storyTone = (state.storyFlags && state.storyFlags[qid]) || 'plain';
     const storyBonusYen = storyTone === 'best' ? Math.round((rew.yen || 800) * questYenMult * 0.1) : 0;
-    const questYen = Math.round((rew.yen || 800) * questYenMult) + storyBonusYen;
+    // Cycle 20: representative affinity pays a small quest yen bonus
+    // (Lv.2+ 5%, Lv.4 10%); NG+ main quests pay +25% per cycle.
+    const affinityBefore = (def.giverShopId && window.KotobaStudy && window.KotobaStudy.getNpcAffinity)
+      ? window.KotobaStudy.getNpcAffinity(def.giverShopId) : null;
+    const affinityBonusYen = affinityBefore && affinityBefore.questYenPct
+      ? Math.round((rew.yen || 800) * questYenMult * affinityBefore.questYenPct / 100) : 0;
+    const ngCycle = (state.ngPlus && state.ngPlus.cycle) || 0;
+    const ngMult = def.chain === 'main' ? 1 + 0.25 * ngCycle : 1;
+    const questYen = Math.round(((rew.yen || 800) * questYenMult + storyBonusYen + affinityBonusYen) * ngMult);
     let studyReward = null;
     if (window.KotobaStudy) {
       studyReward = window.KotobaStudy.awardReward({
-        xp: rew.xp || 30,
+        xp: Math.round((rew.xp || 30) * ngMult),
         stamps: rew.stamps || 2,
         yen: questYen,
         purified: 5,
@@ -606,6 +620,13 @@
     let petBond = null;
     if (window.KotobaStudy && window.KotobaStudy.addPetBond && questYenMult >= 1) {
       petBond = window.KotobaStudy.addPetBond(def.chain === 'main' ? 10 : 5, { kind: 'quest' });
+    }
+    // Cycle 20 affinity: giver representative gains pts (same decay
+    // guard as pet bond); a 'best' expression adds +3.
+    let affinity = null;
+    if (def.giverShopId && window.KotobaStudy && window.KotobaStudy.addNpcAffinity && questYenMult >= 1) {
+      affinity = window.KotobaStudy.addNpcAffinity(
+        def.giverShopId, (def.chain === 'main' ? 10 : 5) + (storyTone === 'best' ? 3 : 0));
     }
     if (def.story && def.story.ending) state.endingSeen = true;
 
@@ -635,8 +656,11 @@
       studyReward,
       storyTone,
       storyBonusYen,
+      affinityBonusYen,
+      affinity,
+      ngCycle,
       petBond,
-      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${questYenMult < 1 ? ' · 반복 감쇠' : ''}, 스탬프 +${rew.stamps || 0})`
+      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questYenMult < 1 ? ' · 반복 감쇠' : ''}, 스탬프 +${rew.stamps || 0})`
     };
   }
 
@@ -918,6 +942,42 @@
     return Study.registerWord({ ...w, source: '시부야 거리 가구' });
   }
 
+  // --- NG+ (cycle 20) ---
+  function getNgPlus() {
+    const cycle = (state.ngPlus && state.ngPlus.cycle) || 0;
+    return {
+      cycle,
+      runLabel: cycle > 0 ? `${cycle + 1}회차` : '1회차',
+      title: cycle > 0 ? `${cycle + 1}회차 言霊使い` : '言霊使い',
+      mainRewardMult: 1 + 0.25 * cycle,
+      canStart: !!(state.endingSeen
+        || (D && D.QUESTS.some((q) => q.story && q.story.ending && state.completedQuests.includes(q.id))))
+    };
+  }
+  // Resets ONLY the main chain (completed/active/storyFlags/ending).
+  // Inventory, weapons, elevators, stamps and every study asset
+  // (deck, affinity, regular stamps, pet bond) persist untouched.
+  function startNgPlus() {
+    if (!getNgPlus().canStart || !D) return { ok: false, msg: '엔딩을 본 뒤에 회차를 시작할 수 있어요.' };
+    const mainIds = D.QUESTS.filter((q) => q.chain === 'main').map((q) => q.id);
+    state.completedQuests = state.completedQuests.filter((id) => !mainIds.includes(id));
+    for (const id of mainIds) {
+      delete state.activeQuests[id];
+      if (state.storyFlags) delete state.storyFlags[id];
+    }
+    state.endingSeen = false;
+    if (!isPlainObject(state.ngPlus)) state.ngPlus = { cycle: 0, startedAt: 0 };
+    state.ngPlus.cycle = (state.ngPlus.cycle || 0) + 1;
+    state.ngPlus.startedAt = Date.now();
+    const first = D.QUESTS.find((q) => q.chain === 'main' && !q.reqQuest);
+    if (first) {
+      state.activeQuests[first.id] = { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() };
+      state.trackedQuestId = first.id;
+    }
+    save();
+    return { ok: true, cycle: state.ngPlus.cycle, msg: `${state.ngPlus.cycle + 1}회차 시작! 메인 퀘스트 보상 +${state.ngPlus.cycle * 25}% · 도감·장비·호감도는 그대로예요.` };
+  }
+
   window.KotobaRpg = {
     state,
     save,
@@ -966,6 +1026,8 @@
     recordShopVisit,
     getPendingDeliveryForShop,
     markDelivered,
-    formatObjectiveText
+    formatObjectiveText,
+    getNgPlus,
+    startNgPlus
   };
 })();

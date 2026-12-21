@@ -540,7 +540,7 @@
     },
     {
       id: 'm3_cafe_delivery', chain: 'main', order: 3, type: 'deliver', reqQuest: 'm2_slime_hunt',
-      giverName: '마크시티 바리스타', giverShopId: 'shop_cafe',
+      giverName: '마크시티 바리스타', giverShopId: 'shop_markcity',
       title: '[메인 3] 시부야역 역무원에게 말차 배달',
       jpPrompt: 'この「温かい抹茶ラテ」を渋谷駅(しぶやえき)の駅員(えきいん)さんに届けてください！',
       descKo: '따뜻한 말차 라떼를 받아 [시부야역 역무실·분실물]의 역무원에게 전달하세요.',
@@ -655,7 +655,7 @@
     },
     {
       id: 's4_decode_keigo', chain: 'side', repeatable: true, type: 'decode',
-      giverName: '히카리에 오피스 부장님', giverShopId: 'shop_office',
+      giverName: '히카리에 오피스 부장님', giverShopId: 'shop_hikarie',
       title: '[해독] 시부야 실전 회화 2회 완수',
       jpPrompt: '渋谷の街で2人のNPCと実戦会話(じっせんかいわ)を完了してください！',
       descKo: '시부야 마을의 아무 NPC와 경어/애니 회화 퀴즈를 2회 완료하세요.',
@@ -922,6 +922,27 @@
     { count: 15, xp: 150, yen: 3200, label: '명소 도장 15곳 전부 수집! 시부야 관광 마스터!' }
   ];
 
+  // Cycle 20: one representative person per shop (15). Quest givers
+  // match these names; affinity (study-engine npcAffinity) is keyed by
+  // shopId. lines[level] is the greeting shown at affinity Lv.0..4.
+  const SHOP_REPS = {
+    shop_ramen: { name: '라멘집 대장', titleJa: '大将', reading: 'たいしょう', lines: ['いらっしゃい！何にする？', 'おう、また来たか。', '常連さんだな、味玉サービスだ！', 'お前はもう家族同然だ。', '渋谷の味はお前が守ってくれたな。'] },
+    shop_109: { name: '109 스타일리스트', titleJa: '店員', reading: 'てんいん', lines: ['いらっしゃいませ！', 'あ、こんにちは！', 'いつもありがとうございます！', '新作、先に見せますね。', 'あなたは109の顔ですよ！'] },
+    shop_seibu: { name: '세이부 백화점 감정사', titleJa: '鑑定士', reading: 'かんていし', lines: ['いらっしゃいませ。', 'またお会いしましたね。', '目利きが良くなりましたね。', '特別な品をお見せしましょう。', 'あなたの審美眼は本物です。'] },
+    shop_bic: { name: '빅카메라 점원', titleJa: '店員', reading: 'てんいん', lines: ['いらっしゃいませ！', 'ポイントカードはお持ちですか？', '常連様ですね！', '新製品の情報、教えますよ。', 'いつも本当にありがとうございます！'] },
+    shop_pharmacy: { name: '시부야 약국 약사', titleJa: '薬剤師', reading: 'やくざいし', lines: ['いらっしゃいませ。お大事に。', '体調はどうですか？', '無理しないでくださいね。', 'あなた専用の薬、取っておきます。', '健康でいてくれるのが一番です。'] },
+    shop_bank: { name: '은행 창구 직원', titleJa: '行員', reading: 'こういん', lines: ['いらっしゃいませ。', '本日はどのようなご用件ですか？', 'いつもご利用ありがとうございます。', '優先窓口へどうぞ。', 'あなたは大切なお客様です。'] },
+    shop_cinema: { name: 'TOHO 시네마 스태프', titleJa: 'スタッフ', reading: 'スタッフ', lines: ['いらっしゃいませ！', '今日は何を観ますか？', '映画好きですね！', 'おすすめの席、空けておきます。', 'あなたの映画愛、尊敬します。'] },
+    shop_salon: { name: '스페인자카 헤어 디자이너', titleJa: '美容師', reading: 'びようし', lines: ['いらっしゃいませ！', '今日はどうしますか？', '髪、きれいになってきましたね。', '特別なトリートメントをどうぞ。', 'あなたはうちの看板モデルです！'] },
+    shop_hotel: { name: '도겐자카 호텔 프런트', titleJa: 'フロント', reading: 'フロント', lines: ['いらっしゃいませ。', 'お帰りなさいませ。', 'いつもありがとうございます。', '良いお部屋をご用意しました。', 'あなたは当ホテルの大切なお客様です。'] },
+    shop_ryokan: { name: '사쿠라 전통 료칸 여주인', titleJa: '女将', reading: 'おかみ', lines: ['いらっしゃいませ。', 'また来てくれたんですね。', 'ゆっくりしていってくださいね。', 'あなたのために温泉を沸かしました。', 'ここはあなたの第二の家ですよ。'] },
+    shop_clinic: { name: '도겐자카 클리닉 의사', titleJa: '先生', reading: 'せんせい', lines: ['どうしましたか？', '体調はどうですか？', '無理は禁物ですよ。', 'あなたの健康は私が守ります。', '元気な顔が見られて嬉しいです。'] },
+    shop_hikarie: { name: '히카리에 오피스 부장님', titleJa: '部長', reading: 'ぶちょう', lines: ['おはようございます。', '今日もよろしく。', '仕事が早くなったね。', '君は頼りになるよ。', '君は我が社の宝だ。'] },
+    shop_markcity: { name: '마크시티 바리스타', titleJa: 'バリスタ', reading: 'バリスタ', lines: ['いらっしゃいませ！', 'いつものでいいですか？', '常連さんですね！', '新作ラテ、試してみますか？', 'あなたの笑顔が店の宝物です。'] },
+    shop_station: { name: '시부야역 역무원', titleJa: '駅員', reading: 'えきいん', lines: ['お困りですか？', 'また会いましたね。', 'いつもありがとうございます。', '忘れ物、気をつけてくださいね。', '渋谷駅はあなたを応援しています。'] },
+    shop_dojo: { name: '코토바 도장 사범', titleJa: '師範', reading: 'しはん', lines: ['来たか。修行を始めるぞ。', '腕が上がってきたな。', '良い目をするようになった。', 'お前は立派な剣士だ。', 'お前こそ言霊の継承者だ。'] }
+  };
+
   window.KotobaRpgData = {
     ITEMS,
     WEAPONS,
@@ -935,6 +956,7 @@
     VENDING,
     STAMP_SPOTS,
     STAMP_MILESTONES,
+    SHOP_REPS,
     getBiomeForFloor
   };
 })();

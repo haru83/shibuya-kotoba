@@ -3648,7 +3648,29 @@
     state.player.yaw = Math.atan2(npc.x - state.player.x, npc.z - state.player.z);
 
     const onDone = () => {
-      state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
+      // Cycle 20: talk heal is once per day per shop (street NPCs per
+      // person), closing the free full-heal loop; affinity Lv.3+
+      // raises it to 50% and Lv.4 also refills SP. Talking to a shop
+      // NPC also feeds the representative's affinity (+2, daily cap).
+      let healMsg = '';
+      if (Study && Study.addNpcAffinity) {
+        const key = npc.shopId || ('street:' + npc.id);
+        const aff = Study.addNpcAffinity(key, npc.shopId ? 2 : 0, { dailyTalk: true });
+        if (aff && aff.healAvailable) {
+          state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * aff.healPct));
+          if (aff.level >= 4) state.sp = state.maxSp;
+          healMsg = ` · 대화 회복 HP ${Math.round(aff.healPct * 100)}%`;
+        }
+        if (aff && npc.shopId && aff.counted) {
+          const rep = window.KotobaRpgData && window.KotobaRpgData.SHOP_REPS
+            ? window.KotobaRpgData.SHOP_REPS[npc.shopId] : null;
+          healMsg += ` · ${rep ? rep.name : '대표'} 호감도 +2 (Lv.${aff.level} ${aff.title}${aff.leveledUp ? ' 달성!' : ''})`;
+          if (aff.leveledUp) Sound.levelUp();
+        }
+      } else {
+        state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
+      }
+      if (healMsg) setTimeout(() => showToast(healMsg.replace(/^ · /, ''), 4200), 350);
       if (cameFromInterior) {
         state.mode = 'interior';
         if (window.ShibuyaInteriors) {

@@ -1866,8 +1866,9 @@
           ${endingDone ? `
             <div class="rpg-card">
               <div class="rpg-card-head"><strong>${ico('trophy')} 시부야 해방 엔딩</strong></div>
-              <div class="card-ex">언령대마왕을 쓰러뜨린 그날의 장면과 기록을 다시 볼 수 있어요. (보상 재지급 없음)</div>
-              <div class="rpg-btn-row"><span></span><button type="button" class="mini-pill-btn" id="btn-ending-replay">엔딩 다시 보기</button></div>
+              <div class="card-ex">언령대마왕을 쓰러뜨린 그날의 장면과 기록을 다시 볼 수 있어요. (보상 재지급 없음)${Rpg.getNgPlus && Rpg.getNgPlus().cycle ? ` · 현재 ${Rpg.getNgPlus().runLabel} (${Rpg.getNgPlus().title})` : ''}</div>
+              <div class="rpg-btn-row"><button type="button" class="mini-pill-btn" id="btn-ngplus">${Rpg.getNgPlus ? (Rpg.getNgPlus().cycle + 2) : 2}회차 시작 (NG+)</button><button type="button" class="mini-pill-btn" id="btn-ending-replay">엔딩 다시 보기</button></div>
+              <div class="card-ex" id="ngplus-note">NG+는 메인 퀘스트만 처음부터 다시 시작해요. 도감·복습·장비·엘리베이터·호감도·단골 도장은 그대로 유지되고, 메인 보상만 회차마다 +25%예요.</div>
             </div>` : ''}
         `;
       } else if (tab === 'bag') {
@@ -2020,6 +2021,22 @@
           if (q && q.story) playIntroThen(q, render);
         });
       });
+      const ngBtn = rpgDialogBody.querySelector('#btn-ngplus');
+      if (ngBtn) {
+        let armed = false;
+        ngBtn.addEventListener('click', () => {
+          if (!armed) {
+            armed = true;
+            ngBtn.textContent = '정말 시작할까요? 메인 퀘스트가 초기화돼요';
+            Sound.ui();
+            return;
+          }
+          const res = Rpg.startNgPlus ? Rpg.startNgPlus() : null;
+          if (res && res.ok) { Sound.levelUp(); toast(res.msg); }
+          else { Sound.hit(); toast(res ? res.msg : 'NG+를 시작할 수 없어요.'); }
+          render();
+        });
+      }
       const endingReplayBtn = rpgDialogBody.querySelector('#btn-ending-replay');
       if (endingReplayBtn) {
         endingReplayBtn.addEventListener('click', () => {
@@ -2227,6 +2244,21 @@
     return `<div class="rpg-card"><span class="card-ex">단골 도장 ${stars} Lv.${r.level} · 소품 사용 ${r.total}회`
       + `${next ? ` (다음 단계까지 ${next - r.total}회 · 종류별 하루 1회)` : ' · 최고 단골!'}</span></div>`;
   }
+  // Cycle 20: representative affinity line (hearts + level + greeting).
+  function affinityLine(shopId) {
+    if (!Study || !Study.getNpcAffinity) return '';
+    const rep = window.KotobaRpgData && window.KotobaRpgData.SHOP_REPS
+      ? window.KotobaRpgData.SHOP_REPS[shopId] : null;
+    if (!rep) return '';
+    const a = Study.getNpcAffinity(shopId);
+    const hearts = '♥'.repeat(a.level) + '♡'.repeat(4 - a.level);
+    const line = rep.lines[Math.min(a.level, rep.lines.length - 1)];
+    return `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(rep.name)} <small>(${Study.escapeHtml(rep.titleJa)} ${Study.escapeHtml(rep.reading)})</small></strong>`
+      + `<span class="mini-tag gold">${hearts} Lv.${a.level} ${Study.escapeHtml(a.title)}</span></div>`
+      + `<div class="card-ex">「${Study.escapeHtml(line)}」</div>`
+      + `<span class="card-ex">호감도 ${a.pts}pt${a.nextAt ? ` · 다음 단계까지 ${a.nextAt - a.pts}pt` : ' · 최고 단계!'}`
+      + ` · 대화 회복 하루 1회 ${Math.round(a.healPct * 100)}%${a.questYenPct ? ` · 의뢰 보상 ¥+${a.questYenPct}%` : ''}</span></div>`;
+  }
   function openShopBoardModal(shop) {
     if (!rpgDialog || !shop || !Study) return;
     const layout = window.ShibuyaInteriors ? window.ShibuyaInteriors.getIndoorLayout(shop.id) : null;
@@ -2253,6 +2285,7 @@
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('book')} ${Study.escapeHtml(layout.board[2])} (${Study.escapeHtml(layout.board[3])}) · ${Study.escapeHtml(shop.nameKo)} 메뉴 완성도 ${done}/${items.length}</div>
         ${regularLine(shop.id)}
+        ${affinityLine(shop.id)}
         ${rows}`;
       rpgDialogBody.querySelectorAll('.btn-menu-item').forEach((b) => {
         b.addEventListener('click', () => {
@@ -2328,6 +2361,7 @@
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('sparkle')} 本日のおすすめ 진열대 · ${Study.escapeHtml(shop.nameKo)}</div>
         ${regularLine(shop.id)}
+        ${affinityLine(shop.id)}
         ${slot1}${slot2}${slot3}`;
       const btnNight = document.getElementById('btn-slot-night');
       if (btnNight) btnNight.addEventListener('click', () => {
