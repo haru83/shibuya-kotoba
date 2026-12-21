@@ -1981,7 +1981,9 @@
         || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
           || (c.meaning || '').toLowerCase().includes(qLower)));
       learnItems = filtered;
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액.</small></div>`;
       learnItemHtml = (g) => {
+        const done = (p.completed.grammar || []).includes(g.id);
         const owned = !!cardForLearnEntry({
           word: g.title, reading: g.level, meaning: g.summary, cardType: 'grammar'
         });
@@ -1996,16 +1998,18 @@
         return `
         <div class="phone-card">
           <div class="phone-card-head">
-            <span class="card-jp">${Study.escapeHtml(g.title)}</span>
+            <span class="card-jp">${Study.escapeHtml(g.title)} ${done ? `<span class="codex-done-mark">${ico('check', 'ico-ok')}</span>` : ''}</span>
             <div class="card-actions">
               <span class="jlpt-tag">${g.level}</span>
               <button type="button" class="mini-pill-btn btn-grammar-srs" data-gid="${g.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
+              <button type="button" class="mini-pill-btn btn-codex-quiz" data-kind="grammar" data-qid="${g.id}">${done ? '퀴즈 다시' : '퀴즈'}</button>
             </div>
           </div>
           <div class="card-kr">${Study.escapeHtml(g.summary)} <small class="card-cat-tag">${Study.escapeHtml(g.categoryLabel || '')}</small></div>
           <div class="card-ex">${Study.escapeHtml(g.coreDifference)}</div>
           ${compareHtml}
           ${g.tip ? `<div class="grammar-tip">${Study.escapeHtml(String(g.tip).replace(/^💡\s*/, ''))}</div>` : ''}
+          <div class="codex-quiz-slot" data-kind="grammar" data-qid="${g.id}"></div>
         </div>`;
       };
     } else if (activeLearnSub === 'idioms') {
@@ -2018,22 +2022,26 @@
         || (i.originOrTip || '').toLowerCase().includes(qLower)
         || (i.categoryLabel || '').includes(qLower));
       learnItems = filtered;
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>관용구 퀴즈 완료 ${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.idioms || []).length / Math.max(1, Study.db.idioms.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액.</small></div>`;
       learnItemHtml = (i) => {
+        const done = (p.completed.idioms || []).includes(i.id);
         const owned = !!cardForLearnEntry({
           word: i.idiom, reading: i.reading, meaning: i.actualMeaning, cardType: 'idiom'
         });
         return `
         <div class="phone-card">
           <div class="phone-card-head">
-            <span class="card-jp">${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)}</span>
+            <span class="card-jp">${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)} ${done ? `<span class="codex-done-mark">${ico('check', 'ico-ok')}</span>` : ''}</span>
             <div class="card-actions">
               <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(i.idiom, i.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
               <button type="button" class="mini-pill-btn btn-idiom-srs" data-iid="${i.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
+              <button type="button" class="mini-pill-btn btn-codex-quiz" data-kind="idioms" data-qid="${i.id}">${done ? '퀴즈 다시' : '퀴즈'}</button>
             </div>
           </div>
           <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small class="card-muted-note">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
           ${i.originOrTip ? `<div class="idiom-origin">${Study.escapeHtml(i.originOrTip)}</div>` : ''}
           <div class="card-ex">${Study.escapeHtml(i.exampleJa)} — ${Study.escapeHtml(i.exampleKo)}</div>
+          <div class="codex-quiz-slot" data-kind="idioms" data-qid="${i.id}"></div>
         </div>`;
       };
     } else if (activeLearnSub === 'keigo') {
@@ -2218,6 +2226,58 @@
         Sound.ui();
         btn.textContent = added ? '✓ 등록됨' : '복습 중';
         btn.disabled = true;
+      });
+    });
+
+
+    // Cycle 106: codex quiz loop for grammar/idioms. Wrong picks
+    // show the hint and disable only that option; the correct pick
+    // records completion + assisted FSRS signal via the engine.
+    learnQueryAll(scope, '.btn-codex-quiz').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const card = btn.closest('.phone-card');
+        const slot = card && card.querySelector('.codex-quiz-slot');
+        if (!slot || !Study.getCodexQuiz) return;
+        if (slot.dataset.open === '1') { slot.innerHTML = ''; slot.dataset.open = ''; return; }
+        const quiz = Study.getCodexQuiz(btn.dataset.kind, btn.dataset.qid);
+        if (!quiz) return;
+        slot.dataset.open = '1';
+        slot.innerHTML = `<div class="codex-quiz-box">
+          <div class="codex-quiz-q">${quiz.questionHtml}</div>
+          <div class="codex-quiz-opts">${quiz.options.map((opt, idx) =>
+            `<button type="button" class="dlg-choice-btn codex-quiz-opt" data-idx="${idx}"><span class="c-jp">${Study.escapeHtml(opt)}</span></button>`).join('')}</div>
+          <div class="codex-quiz-feedback" role="status" aria-live="polite"></div>
+        </div>`;
+        Sound.ui();
+        // Grammar cards are tall: bring the opened quiz into view.
+        slot.scrollIntoView({ block: 'nearest' });
+        slot.querySelectorAll('.codex-quiz-opt').forEach((optBtn) => {
+          optBtn.addEventListener('click', () => {
+            const idx = Number(optBtn.dataset.idx);
+            const correct = idx === quiz.answerIndex;
+            const fb = slot.querySelector('.codex-quiz-feedback');
+            const res = Study.answerCodexQuiz(quiz.kind, quiz.id, correct);
+            if (!correct) {
+              optBtn.disabled = true;
+              optBtn.classList.add('codex-quiz-wrong');
+              Sound.ui();
+              if (fb) fb.textContent = `오답이에요. 힌트: ${quiz.hint}`;
+              return;
+            }
+            slot.querySelectorAll('.codex-quiz-opt').forEach((b) => { b.disabled = true; });
+            optBtn.classList.add('codex-quiz-right');
+            Sound.reward();
+            const rewardTxt = res && res.first && res.reward
+              ? ` 완료! +${res.reward.xp} XP${res.reward.stamps ? ` · 스탬프 +${res.reward.stamps}` : ''}${res.reward.yen ? ` · ¥${res.reward.yen}` : ''} (${res.completedCount}개 완료)`
+              : ' 이미 완료한 항목이에요.';
+            if (fb) fb.textContent = `정답! ${quiz.explanation}${rewardTxt}`;
+            btn.textContent = '퀴즈 다시';
+            const head = card.querySelector('.card-jp');
+            if (head && !head.querySelector('.codex-done-mark')) {
+              head.insertAdjacentHTML('beforeend', ` <span class="codex-done-mark">${ico('check', 'ico-ok')}</span>`);
+            }
+          });
+        });
       });
     });
 
@@ -2510,6 +2570,8 @@
           <div><span>완료 경어</span><strong>${p.completed.keigo.length} / 300</strong></div>
           <div><span>완료 일기</span><strong>${p.completed.diaries.length} / 300</strong></div>
           <div><span>완료 애니</span><strong>${p.completed.quotes.length} / 32</strong></div>
+          <div><span>완료 문법</span><strong>${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div>
+          <div><span>완료 관용구</span><strong>${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div>
         </div>
       </div>
      </div>
@@ -2735,7 +2797,7 @@
           <button type="button" class="sub-pill rpg-tab ${tab === 'forge' ? 'active' : ''}" data-t="forge">${ico('sword')} 대장간·상점</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'dungeon' ? 'active' : ''}" data-t="dungeon">${ico('flame')} 20층 미궁</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'mobdex' ? 'active' : ''}" data-t="mobdex">${ico('book')} 몬스터 도감 (${Rpg.getMobDex ? Rpg.getMobDex().found : 0}/${Rpg.getMobDex ? Rpg.getMobDex().total : 22})</button>
-          <button type="button" class="sub-pill rpg-tab ${tab === 'achievements' ? 'active' : ''}" data-t="achievements">${ico('trophy')} 업적 (${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierSum : 0}/90)</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'achievements' ? 'active' : ''}" data-t="achievements">${ico('trophy')} 업적 (${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierSum : 0}/${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierTotal : 99})</button>
         </div>
       `;
 

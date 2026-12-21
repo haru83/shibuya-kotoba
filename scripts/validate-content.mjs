@@ -1720,6 +1720,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 105 night contrast checked');
 }
 
+
+// Cycle 106: grammar/idiom codex quiz loop wiring. Both kinds must
+// stay deterministically reachable from their codex cards with a
+// completed list, stats denominator, and achievement metric.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const ach = readFileSync(new URL('../game/js/achievements.js', import.meta.url), 'utf8');
+  for (const token of ['grammar: [], idioms: []',
+    'grammar: sanitizeIdList(parsed.completed && parsed.completed.grammar, 1000)',
+    'idioms: sanitizeIdList(parsed.completed && parsed.completed.idioms, 1000)',
+    'function getCodexQuiz(kind, id)', 'function answerCodexQuiz(kind, id, correct)',
+    "recordQuizOutcome([quiz.srsWord], !!correct, 'codex', { exposure: 'assisted' })",
+    'CODEX_QUIZ_FULL_REWARD_PER_DAY']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 106 codex quiz wiring missing: ${token}`);
+  }
+  for (const token of ['btn-codex-quiz', 'codex-quiz-slot', '문법 퀴즈 완료', '관용구 퀴즈 완료',
+    '완료 문법', '완료 관용구']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 106 codex quiz wiring missing: ${token}`);
+  }
+  for (const token of ["id: 'grammar'", "id: 'idioms'",
+    'grammar: Array.isArray(completed.grammar)', 'idioms: Array.isArray(completed.idioms)']) {
+    if (!ach.includes(token)) fatal.push(`achievements.js: cycle 106 codex quiz wiring missing: ${token}`);
+  }
+  console.log('cycle 106 codex quiz loop checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

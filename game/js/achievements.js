@@ -1,4 +1,5 @@
-// Cycle 24: achievements — 31 kinds x 3 tiers (cycle 38 added purification) (동/은/금), title-only
+// Cycle 24: achievements — 33 kinds x 3 tiers (cycle 38 purification,
+// cycle 106 grammar/idiom codex quizzes) (동/은/금), title-only
 // rewards (no ¥/XP, economy protection per cycle 23 benchmarking).
 // Every metric is derived from records that already exist (study
 // profile + RPG state), so existing players unlock retroactively.
@@ -16,7 +17,7 @@
   // thresholds on the metric. title: granted at 금, equippable as the
   // representative title shown in the guild header.
   var DEFS = [
-    // --- 학습 (8) ---
+    // --- 학습 (10) ---
     { id: 'words', cat: '학습', name: '단어 수집가', unit: '개', tiers: [10, 100, 400], title: '언령 수집가', desc: '도감에 단어를 수집하기' },
     { id: 'seen', cat: '학습', name: '첫 만남', unit: '개', tiers: [25, 200, 600], title: '시부야 관찰자', desc: '새 단어를 발견(도감 중간 단계)하기' },
     { id: 'reviews', cat: '학습', name: '기억의 언령', unit: '회', tiers: [10, 100, 500], title: '기억의 수호자', desc: 'FSRS 복습 누적 완료' },
@@ -25,6 +26,8 @@
     { id: 'diaries', cat: '학습', name: '시부야 일기', unit: '편', tiers: [3, 20, 60], title: '일기장의 주인', desc: '일기 퀴즈 완료' },
     { id: 'quotes', cat: '학습', name: '명대사 수집', unit: '개', tiers: [3, 12, 24], title: '명대사 수집가', desc: '애니 명대사 퀴즈 완료' },
     { id: 'writings', cat: '학습', name: '한 줄 작문', unit: '회', tiers: [1, 10, 30], title: '한 줄 작가', desc: '일본어 작문·첨삭 완료' },
+    { id: 'grammar', cat: '학습', name: '문법의 차이', unit: '개', tiers: [5, 30, 80], title: '문법 탐정', desc: '문법 도감 퀴즈 완료' },
+    { id: 'idioms', cat: '학습', name: '관용구 수집', unit: '개', tiers: [5, 30, 80], title: '관용구 박사', desc: '관용구 도감 퀴즈 완료' },
     // --- 전투·탐험 (10) ---
     { id: 'kills', cat: '전투·탐험', name: '모지바케 토벌', unit: '회', tiers: [10, 100, 500], title: '언령 사냥꾼', desc: '몬스터 처치 누적' },
     { id: 'mobdex', cat: '전투·탐험', name: '생태 조사', unit: '종', tiers: [5, 12, 22], title: '시부야 생태학자', desc: '몬스터 도감 등록' },
@@ -111,6 +114,8 @@
       keigo: Array.isArray(completed.keigo) ? completed.keigo.length : 0,
       diaries: Array.isArray(completed.diaries) ? completed.diaries.length : 0,
       quotes: Array.isArray(completed.quotes) ? completed.quotes.length : 0,
+      grammar: Array.isArray(completed.grammar) ? completed.grammar.length : 0,
+      idioms: Array.isArray(completed.idioms) ? completed.idioms.length : 0,
       writings: num(completed.writings),
       kills: num(stats.totalKills),
       mobdex: countKeys(s.mobDex),

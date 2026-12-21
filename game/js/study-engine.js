@@ -24,7 +24,7 @@
   const QUIZ_SOURCE_LABELS = {
     sign: '간판 퀴즈', parry: '패링', keigo: '경어 퀴즈', anime: '애니 퀴즈',
     diary: '일기 퀴즈', leveltest: '레벨 테스트', daily: '오늘의 단어',
-    death: '사망 퀴즈', combat: '전투 회상', chant: '영창', dungeon: '던전 퀴즈'
+    death: '사망 퀴즈', combat: '전투 회상', chant: '영창', dungeon: '던전 퀴즈', codex: '도감 퀴즈'
   };
   const QUIZ_SIGNAL_COOLDOWN_MS = 5 * 60 * 1000;
   // Cycle 79: one miss signal per card per window. A wrong answer
@@ -1136,7 +1136,7 @@
       // due today (KST date-scoped, cap NEW_CARD_DAILY_LIMIT).
       newCardPromotion: { dateStr: '', count: 0 },
       bookmarks: [],
-      completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
+      completed: { keigo: [], diaries: [], quotes: [], grammar: [], idioms: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0, HUNT: 0, DUNGEON: 0, GATHER: 0 }, floors: [], claimed: {} },
       wardrobe: { owned: [], equipped: {}, activeItemId: null },
       activeCharacter: 'shiba',
@@ -1378,10 +1378,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry']) {
+    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -1724,6 +1724,8 @@
         keigo: sanitizeIdList(parsed.completed && parsed.completed.keigo, 1000),
         diaries: sanitizeIdList(parsed.completed && parsed.completed.diaries, 1000),
         quotes: sanitizeIdList(parsed.completed && parsed.completed.quotes, 1000),
+        grammar: sanitizeIdList(parsed.completed && parsed.completed.grammar, 1000),
+        idioms: sanitizeIdList(parsed.completed && parsed.completed.idioms, 1000),
         signs: cleanSaveCount(parsed.completed && parsed.completed.signs, 1000000),
         parries: cleanSaveCount(parsed.completed && parsed.completed.parries, 1000000),
         writings: cleanSaveCount(parsed.completed && parsed.completed.writings, 1000000)
@@ -5955,6 +5957,87 @@
     return { review, reward, rewardNote };
   }
 
+
+  // Cycle 106: grammar (100) and idioms (100) were the only study
+  // content with no deterministic quiz or completion loop — grammar
+  // quizzes existed in data but were reachable only as a random
+  // sign-quiz roll (level-filtered down to 1-18 items), idioms had
+  // no authored quiz at all, and neither kind had a completed list,
+  // stats denominator, or achievement. The codex card now opens its
+  // own quiz: authored grammar question, generated idiom meaning
+  // question (same length-matched distractors as the sign quiz).
+  // Card content is visible above the quiz, so the FSRS signal is
+  // assisted, never clean. First completion pays (daily-capped);
+  // repeats pay nothing, so the loop cannot be farmed.
+  const CODEX_QUIZ_FULL_REWARD_PER_DAY = 5;
+  function grammarSrsWord(g) {
+    const first = (g.comparisonPoints || [])[0];
+    return {
+      word: g.title, reading: g.level, meaning: g.summary,
+      exampleJa: first ? first.exampleJa.replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '',
+      exampleReading: first ? first.exampleJa.replace(/\[([^|]+)\|([^\]]+)\]/g, '$2') : '',
+      exampleKo: first ? first.exampleKo : '',
+      source: '헷갈리는 문법', cardType: 'grammar',
+      categoryLabel: g.categoryLabel || ''
+    };
+  }
+  function idiomSrsWord(i) {
+    return {
+      word: i.idiom, reading: i.reading, meaning: i.actualMeaning,
+      exampleJa: i.exampleJa, exampleReading: i.exampleReading || '',
+      exampleKo: i.exampleKo,
+      source: `관용구 (${i.categoryLabel})`, cardType: 'idiom',
+      categoryLabel: i.categoryLabel || ''
+    };
+  }
+  function getCodexQuiz(kind, id) {
+    if (!db.loaded) return null;
+    if (kind === 'grammar') {
+      const g = db.grammar.find((x) => x.id === id);
+      if (!g || !g.quiz || !Array.isArray(g.quiz.options)) return null;
+      const mixed = shuffledOptions(g.quiz.options, g.quiz.answerIndex);
+      return { kind, id: g.id, title: g.title,
+        questionHtml: parseMonoRubyHtml(g.quiz.question, profile.pitchAccentOn),
+        options: mixed.options, answerIndex: mixed.answerIndex,
+        hint: g.tip ? String(g.tip).replace(/^💡\s*/, '') : g.summary,
+        explanation: g.quiz.explanation || g.coreDifference || '',
+        done: (profile.completed.grammar || []).includes(g.id),
+        srsWord: grammarSrsWord(g) };
+    }
+    if (kind === 'idioms') {
+      const i = db.idioms.find((x) => x.id === id);
+      if (!i) return null;
+      const distractors = pickIdiomDistractors(i, 3);
+      if (distractors.length < 3) return null;
+      const mixed = shuffledOptions(
+        [i.actualMeaning, ...distractors.map((d) => d.actualMeaning)], 0);
+      return { kind, id: i.id, title: i.idiom,
+        questionHtml: `${buildRubyHtml(i.idiom, i.reading, profile.pitchAccentOn)}의 실제 의미는?`,
+        options: mixed.options, answerIndex: mixed.answerIndex,
+        hint: `직역 힌트: "${i.literalMeaning}"`,
+        explanation: `「${i.idiom}」 = ${i.actualMeaning}${i.originOrTip ? ` — ${i.originOrTip}` : ''}`,
+        done: (profile.completed.idioms || []).includes(i.id),
+        srsWord: idiomSrsWord(i) };
+    }
+    return null;
+  }
+  function answerCodexQuiz(kind, id, correct) {
+    const quiz = getCodexQuiz(kind, id);
+    if (!quiz) return null;
+    recordQuizOutcome([quiz.srsWord], !!correct, 'codex', { exposure: 'assisted' });
+    if (!correct) return { correct: false, first: false, reward: null,
+      completedCount: (profile.completed[kind] || []).length };
+    const first = markCompleted(kind, id);
+    let reward = null;
+    if (first) {
+      reward = claimRewardSlot('codexQuiz', CODEX_QUIZ_FULL_REWARD_PER_DAY)
+        ? awardReward({ xp: 10, stamps: 1, yen: 300, purified: 1, questType: 'QUIZ' })
+        : awardReward({ xp: 5, questType: 'QUIZ' });
+    }
+    return { correct: true, first, reward,
+      completedCount: (profile.completed[kind] || []).length };
+  }
+
   function markCompleted(kind, id) {
     if (!profile.completed[kind]) profile.completed[kind] = [];
     if (!profile.completed[kind].includes(id)) {
@@ -6115,6 +6198,9 @@
     purificationTierOf,
     MAX_LEVEL,
     renderShibaAvatarHtml,
-    markCompleted
+    markCompleted,
+    getCodexQuiz,
+    answerCodexQuiz,
+    CODEX_QUIZ_FULL_REWARD_PER_DAY
   };
 })();
