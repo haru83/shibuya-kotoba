@@ -3788,11 +3788,19 @@
   // 乗り継ぎ/乗換 that share one sense, so the shared sense could appear
   // as a distractor and also be correct. Parenthetical examples and
   // qualifiers are not senses; compare the remaining sense tokens.
+  // Cycle 89: the same sense also appears in noun/verb/nominalised
+  // dress ("개선" vs "개선하기", "조각" vs "조각하다", "정리 정돈" vs
+  // "정리정돈") — 68 such groups across the datasets, and a synonym
+  // distractor actually landed in 30/1690 sampled listening builds.
+  // Normalise spacing, leading ~, and 하다/되다/이다/하기/함 endings
+  // before comparing. Over-exclusion (감사 audit vs 감사함) only
+  // shrinks a huge pool slightly; under-exclusion makes two answers.
   function glossSenses(meaning) {
     return String(meaning || '')
       .replace(/\([^)]*\)/g, ' ')
       .split(/[,/·;|／、]/)
-      .map((sense) => sense.trim().replace(/\s+/g, ' ').replace(/[。.]$/, ''))
+      .map((sense) => sense.trim().replace(/\s+/g, '').replace(/[。.]$/, '')
+        .replace(/^(~|〜)/, '').replace(/(하다|되다|이다|하기|함)$/, ''))
       .filter(Boolean);
   }
   function glossesOverlap(a, b) {

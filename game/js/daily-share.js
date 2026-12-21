@@ -33,12 +33,15 @@
   }
   // Cycle 70: glosses can list several senses; sharing even one
   // sense with the answer makes a distractor also correct.
+  // Cycle 89: normalise noun/verb dress too (개선 vs 개선하기,
+  // 정리 정돈 vs 정리정돈) — same rule as study-engine.
   function glossSenses(meaning) {
     return String(meaning || '')
       .replace(/\([^)]*\)/g, ' ')
       .split(/[,/·;|／、]/)
       .map(function (sense) {
-        return sense.trim().replace(/\s+/g, ' ').replace(/[。.]$/, '');
+        return sense.trim().replace(/\s+/g, '').replace(/[。.]$/, '')
+          .replace(/^(~|〜)/, '').replace(/(하다|되다|이다|하기|함)$/, '');
       })
       .filter(Boolean);
   }

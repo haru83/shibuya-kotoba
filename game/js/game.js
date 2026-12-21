@@ -3149,7 +3149,10 @@
       const dueWords = vocab.filter((w) => due.some((d) => d.word === w.word));
       const pool = dueWords.length ? dueWords : vocab;
       const target = pool[Math.floor(Math.random() * pool.length)];
-      const others = vocab.filter((w) => w.word !== target.word && w.meaning !== target.meaning)
+      // Cycle 89: exact-meaning exclusion let synonym glosses
+      // (개선 vs 개선하기) in as a second correct answer.
+      const others = vocab.filter((w) => w.word !== target.word && w.meaning !== target.meaning
+        && !(Study.glossesOverlap && Study.glossesOverlap(target.meaning, w.meaning)))
         .sort(() => Math.random() - 0.5).slice(0, 3);
       const choices = [target, ...others].sort(() => Math.random() - 0.5)
         .map((w) => ({ label: w.meaning, correct: w.word === target.word }));

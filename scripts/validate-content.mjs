@@ -1043,6 +1043,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('learning-step graduation + gloss overlap checked');
 }
 
+// Cycle 89: near-synonym gloss dress (개선 vs 개선하기, 조각 vs
+// 조각하다, 정리 정돈 vs 정리정돈) escaped the exact sense-token
+// comparison — 68 groups, synonym distractor in 30/1690 sampled
+// listening builds. glossSenses must normalise spacing/~/verb
+// endings in both copies, and the death quiz must use the overlap
+// check instead of exact-meaning exclusion.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const norm = ".replace(/(하다|되다|이다|하기|함)$/, '')";
+  if (!engine.includes(norm)) fatal.push('study-engine.js: cycle 89 gloss normalisation missing');
+  if (!daily.includes(norm)) fatal.push('daily-share.js: cycle 89 gloss normalisation missing');
+  if (!game.includes('Study.glossesOverlap(target.meaning, w.meaning)')) {
+    fatal.push('game.js: cycle 89 death-quiz gloss overlap exclusion missing');
+  }
+  console.log('near-synonym gloss normalisation checked');
+}
+
 // Cycle 78: title content must not permanently skip onboarding.
 // Daily words / level test / today-plan claims award XP before START,
 // so XP and the first-guide flag are not world-entry evidence. Only
