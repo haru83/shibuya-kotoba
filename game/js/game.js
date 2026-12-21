@@ -2818,6 +2818,108 @@
       return null;
     }
   }
+
+  // Cycle 60: session restore. Position/zone/vitals lived only in
+  // runtime state, so any reload (PWA eviction, SW update, accidental
+  // refresh) teleported the player to spawn at full HP and erased a
+  // dungeon run's floor. A device-local snapshot (not exported with
+  // the save) is written throttled + on hide, and consumed once at
+  // START. Death is excluded: pending-death settlement owns that path.
+  /*SESSION-CORE-START*/
+  const SESSION_KEY = 'kotoba_session_v1';
+  const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+  const SESSION_ZONES = ['world', 'outskirts', 'dungeon', 'interior'];
+  function sessionZoneForMode(mode, prevMode) {
+    if (SESSION_ZONES.includes(mode)) return mode;
+    if ((mode === 'phone' || mode === 'dialogue') && SESSION_ZONES.includes(prevMode)) return prevMode;
+    return 'world';
+  }
+  function sanitizeSession(v, now) {
+    if (!v || typeof v !== 'object' || !SESSION_ZONES.includes(v.zone)) return null;
+    const bound = (v.zone === 'world' || v.zone === 'outskirts') ? 175 : 40;
+    if (!Number.isFinite(v.x) || !Number.isFinite(v.z)
+      || Math.abs(v.x) > bound || Math.abs(v.z) > bound) return null;
+    if (!Number.isFinite(v.hp) || v.hp <= 0) return null;
+    if (!Number.isFinite(v.savedAt) || v.savedAt > now + 5 * 60 * 1000
+      || now - v.savedAt > SESSION_MAX_AGE_MS) return null;
+    const clamp = (n, lo, hi, dflt) => Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
+    return {
+      zone: v.zone,
+      x: v.x, z: v.z,
+      yaw: clamp(v.yaw, -Math.PI * 2, Math.PI * 2, Math.PI),
+      hp: clamp(v.hp, 1, 9999, 100),
+      sp: clamp(v.sp, 0, 9999, 100),
+      ougi: clamp(v.ougi, 0, 100, 45),
+      floor: Math.max(1, Math.min(20, Math.floor(v.floor) || 1)),
+      shopId: (v.zone === 'interior' && typeof v.shopId === 'string' && v.shopId)
+        ? v.shopId.slice(0, 60) : null,
+      savedAt: v.savedAt
+    };
+  }
+  function buildSessionSnapshot(s, now) {
+    if (!s || s.mode === 'title' || s.dead || !(s.hp > 0)) return null;
+    const zone = sessionZoneForMode(s.mode, s.prevMode);
+    // Boss/purge arenas have their own coordinate frames; restore to
+    // the world spawn instead of dropping the player at arena coords.
+    const arena = zone === 'world' && s.mode !== 'world'
+      && s.mode !== 'phone' && s.mode !== 'dialogue';
+    return sanitizeSession({
+      zone,
+      x: arena ? 0 : s.player.x,
+      z: arena ? 6 : s.player.z,
+      yaw: s.player.yaw,
+      hp: s.hp, sp: s.sp, ougi: s.ougi,
+      floor: s.dungeonFloor || 1,
+      shopId: zone === 'interior' && s.activeShop ? s.activeShop.id : null,
+      savedAt: now
+    }, now);
+  }
+  /*SESSION-CORE-END*/
+  let pendingSessionRestore = null;
+  let lastSessionJson = '';
+  function saveSessionSnapshot() {
+    if (deathCtx) return;
+    const snap = buildSessionSnapshot(state, Date.now());
+    if (!snap) return;
+    const json = JSON.stringify(snap);
+    // savedAt changes every call; compare without it to avoid writes.
+    const body = json.replace(/"savedAt":\d+/, '');
+    if (body === lastSessionJson) return;
+    lastSessionJson = body;
+    try { localStorage.setItem(SESSION_KEY, json); } catch (e) { /* quota: session is best-effort */ }
+  }
+  function loadSessionSnapshot() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const snap = sanitizeSession(JSON.parse(raw), Date.now());
+      if (!snap) { localStorage.removeItem(SESSION_KEY); return null; }
+      if (snap.zone === 'interior' && !snap.shopId) return null;
+      return snap;
+    } catch (e) {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e2) { /* ignore */ }
+      return null;
+    }
+  }
+  // Called inside zone-entry fades after the spawn assignment, so a
+  // restored position wins over the zone entrance exactly once.
+  function consumeSessionRestore(zone) {
+    const snap = pendingSessionRestore;
+    if (!snap || snap.zone !== zone) return false;
+    pendingSessionRestore = null;
+    state.player.x = snap.x;
+    state.player.z = snap.z;
+    state.player.yaw = snap.yaw;
+    petPos.x = snap.x + 1.25;
+    petPos.z = snap.z + 0.6;
+    return true;
+  }
+  setInterval(saveSessionSnapshot, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveSessionSnapshot();
+  });
+  window.addEventListener('pagehide', saveSessionSnapshot);
+
   function deathFeeFor(yen) {
     return Math.min(Math.max(0, yen || 0), Math.min(3000, 300 + Math.round((yen || 0) * 0.05)));
   }
@@ -4311,6 +4413,7 @@
       state.player.x = built.spawnPos.x;
       state.player.z = built.spawnPos.z;
       state.player.yaw = Math.PI;
+      consumeSessionRestore('interior');
       petPos.x = state.player.x + 1.25;
       petPos.z = state.player.z + 0.45;
       petPos.yaw = Math.PI;
@@ -4513,6 +4616,7 @@
       state.player.x = built.spawnPos.x;
       state.player.z = built.spawnPos.z;
       state.player.yaw = Math.PI;
+      consumeSessionRestore('outskirts');
       petPos.x = state.player.x + 1.3;
       petPos.z = state.player.z + 0.8;
       state.cam.yaw = 0;
@@ -4578,6 +4682,7 @@
       state.player.x = info.spawnPos.x;
       state.player.z = info.spawnPos.z;
       state.player.yaw = Math.PI;
+      consumeSessionRestore('dungeon');
       petPos.x = state.player.x + 1.25;
       petPos.z = state.player.z + 0.6;
       state.cam.yaw = 0;
@@ -5042,7 +5147,37 @@
     }
     hideBootStatus();
     titleScreen.classList.add('hidden');
-    returnToWorld();
+    // Cycle 60: restore the last session (zone/position/vitals) when
+    // one exists; a pending death settlement takes precedence and
+    // keeps the old spawn + modal path.
+    const sessionSnap = loadPendingDeath() ? null : loadSessionSnapshot();
+    if (sessionSnap) {
+      state.hp = sessionSnap.hp;
+      state.sp = sessionSnap.sp;
+      state.ougi = sessionSnap.ougi;
+      pendingSessionRestore = sessionSnap;
+      if (sessionSnap.zone === 'outskirts') { returnToWorld(); enterOutskirts(); }
+      else if (sessionSnap.zone === 'dungeon') { returnToWorld(); enterDungeon(sessionSnap.floor); }
+      else if (sessionSnap.zone === 'interior') {
+        const shop = Study && Study.db && Study.db.shops
+          ? Study.db.shops.find((sh) => sh.id === sessionSnap.shopId) : null;
+        returnToWorld();
+        if (shop) enterShop(shop);
+        else pendingSessionRestore = null;
+      } else {
+        returnToWorld();
+        if (consumeSessionRestore('world') && useOsmWorld && window.ShibuyaMap) {
+          const fixed = window.ShibuyaMap.resolveCollision(state.player.x, state.player.z, 1.5);
+          state.player.x = fixed.x;
+          state.player.z = fixed.z;
+        }
+      }
+      updateHudBars();
+      if (state.hp > state.maxHp) state.hp = state.maxHp;
+      showToast('이전 위치에서 이어서 시작합니다.', 2600);
+    } else {
+      returnToWorld();
+    }
     Sound.ui();
     if (Sound.startMusic) Sound.startMusic(); // user gesture: BGM may start
     // Cycle 12: first-minute onboarding script for new players;

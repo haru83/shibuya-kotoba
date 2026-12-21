@@ -452,6 +452,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('label tap distance gate checked');
 }
 
+// Cycle 60: session restore. The snapshot writer, the START consumer
+// and every zone-entry hook must stay wired, or a reload silently
+// teleports the player back to spawn again.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of [
+    "const SESSION_KEY = 'kotoba_session_v1'",
+    'function buildSessionSnapshot(s, now)',
+    'function sanitizeSession(v, now)',
+    'setInterval(saveSessionSnapshot, 5000)',
+    "window.addEventListener('pagehide', saveSessionSnapshot)",
+    'const sessionSnap = loadPendingDeath() ? null : loadSessionSnapshot()',
+    "consumeSessionRestore('world')",
+    "consumeSessionRestore('outskirts')",
+    "consumeSessionRestore('dungeon')",
+    "consumeSessionRestore('interior')"
+  ]) {
+    if (!game.includes(token)) {
+      fatal.push(`game.js: session restore wiring missing: ${token}`);
+    }
+  }
+  console.log('session restore wiring checked');
+}
+
 // Cycle 48: three.min.js is a tree-shaken bundle of scripts/three-entry.js.
 // Every THREE.* symbol game code references must be in the entry list, or
 // it will be undefined at runtime. THREE.JS is a comment false positive.
