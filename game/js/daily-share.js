@@ -300,8 +300,16 @@
           saveDaily(st);
           // FSRS 복습 큐 등록 + 스트릭/보상 연결 (기존 엔진 재사용)
           try {
-            window.KotobaStudy.registerWord({ word: cur.word, reading: cur.reading, meaning: cur.meaning,
-              exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' });
+            // Cycle 32: daily answer feeds FSRS + weakness log
+            // (first-try vs after-hint both count as correct here;
+            // the miss was already recorded on the wrong pick).
+            if (window.KotobaStudy.recordQuizOutcome) {
+              window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+                exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' }], true, 'daily');
+            } else {
+              window.KotobaStudy.registerWord({ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+                exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' });
+            }
             if (st.results.length >= WORD_COUNT) {
               window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });
             }
@@ -309,6 +317,10 @@
           pendingFeedback = cur;
           renderPanel();
         } else {
+          if (!attempted && window.KotobaStudy && window.KotobaStudy.recordQuizOutcome) {
+            window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+              exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' }], false, 'daily');
+          }
           attempted = true;
           btn.disabled = true;
           btn.classList.add('wrong');

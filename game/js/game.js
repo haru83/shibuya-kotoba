@@ -1997,7 +1997,11 @@
             if (quiz.choices[i].correct) btn.classList.add('correct');
             else if (btn === b) btn.classList.add('wrong');
           });
-          if (Study && Study.registerWord) {
+          // Cycle 32: death-quiz answer is a recall signal too
+          // (missed word registers + activates for today's review).
+          if (Study && Study.recordQuizOutcome) {
+            try { Study.recordQuizOutcome([quiz.word], !!ch.correct, 'death'); } catch (e) { /* word shape guard */ }
+          } else if (Study && Study.registerWord) {
             try { Study.registerWord(quiz.word); } catch (e) { /* word shape guard */ }
           }
           if (resultEl) {
@@ -2630,7 +2634,7 @@
       if (Study) {
             // Cycle 15: sign-quiz answer = recall event (due cards move
             // their FSRS schedule, reward-free; new words register).
-            if (payload.srsWord && Study.submitCombatRecall) Study.submitCombatRecall(payload.srsWord, true);
+            if (payload.srsWord && Study.submitCombatRecall) Study.submitCombatRecall(payload.srsWord, true, 'sign');
             else if (payload.srsWord) Study.registerWord(payload.srsWord);
             Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
             // Cycle 31: sign-quiz full reward capped per day; beyond
@@ -2657,10 +2661,12 @@
           }
         } else {
           Sound.hit();
-          // Wrong answer on a due card is a lapse (rating 1); the
-          // onlyIfDue guard inside makes repeat clicks harmless.
-          if (Study && payload.srsWord && Study.submitCombatRecall) {
-            Study.submitCombatRecall(payload.srsWord, false);
+          // Cycle 32: first wrong pick is the signal (lapse / register
+          // + activate / weakness log); repeat wrong clicks in the
+          // same dialogue do not re-record.
+          if (Study && payload.srsWord && Study.submitCombatRecall && !payload._wrongRecorded) {
+            payload._wrongRecorded = true;
+            Study.submitCombatRecall(payload.srsWord, false, 'sign');
           }
           // Cycle 23 staged hint: example translation only after a
           // wrong pick (it often contains the answer meaning).
@@ -3157,6 +3163,8 @@
 
   function resolveParry(success) {
     const pData = state.boss.parryData;
+    // Cycle 32: 2.5s explanation dwell after every parry resolution.
+    state.boss.explainDwell = 2.5;
     const perfect = success && (state.boss.parryElapsed || 0) <= 2.0;
     state.boss.parryActive = false;
     parryModal.classList.add('hidden');
@@ -3181,12 +3189,10 @@
       }
       if (Study) {
         if (pData && Array.isArray(pData.srsWords)) {
-          // Cycle 15: parry success = recall (due -> rating 3 light,
-          // new words register as before).
-          pData.srsWords.forEach((w) => {
-            if (Study.submitCombatRecall) Study.submitCombatRecall(w, true);
-            else Study.registerWord(w);
-          });
+          // Cycle 15/32: parry success = recall (due -> rating 3,
+          // new words register, outcome logged by source).
+          if (Study.recordQuizOutcome) Study.recordQuizOutcome(pData.srsWords, true, 'parry');
+          else pData.srsWords.forEach((w) => Study.registerWord(w));
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
         // Cycle 31: world-boss parries decay on a repeat day (yen
@@ -3196,19 +3202,29 @@
         const r = parryDecayed
           ? Study.awardReward({ xp: 8, yen: 320, purified: 2 })
           : Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
-        handleStudyReward(r, `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryDecayed ? '+8 XP, 반복 감쇠' : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`);
+        const parryMsg = `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryDecayed ? '+8 XP, 반복 감쇠' : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`;
+        handleStudyReward(r, parryMsg);
+        if (pData && pData.explanation) showToast(parryMsg, 6500);
       } else {
         showToast((perfect ? 'PERFECT' : 'GOOD') + ' PARRY! 보스가 그로기 상태에 빠졌습니다!');
       }
     } else {
       Sound.hit();
-      if (Study && pData && Array.isArray(pData.srsWords) && Study.submitCombatRecall) {
-        pData.srsWords.forEach((w) => Study.submitCombatRecall(w, false));
+      if (Study && pData && Array.isArray(pData.srsWords) && Study.recordQuizOutcome) {
+        // Multi-vocab signal: lapse/log existing deck cards only —
+        // registering the whole lesson on one miss would flood the deck.
+        Study.recordQuizOutcome(pData.srsWords, false, 'parry',
+          { registerMissing: false, lapseNotDue: false, activateWaiting: false });
       }
       state.shake = 0.35;
-      showToast('패링 실패!' + (pData && pData.explanation ? ' ' + pData.explanation : ' 언령파에 피격되었습니다.'));
+      // Cycle 32: explanation dwell — toast stays 6.5s and combat
+      // slows with brief invulnerability so it can actually be read.
+      showToast('패링 실패!' + (pData && pData.explanation ? ' ' + pData.explanation : ' 언령파에 피격되었습니다.'), 6500);
       applyRpgDamage(22, state.mode === 'dungeon' ? '던전 수호자' : 'METRO OVERLORD');
     }
+    // Dwell invulnerability starts after the fail damage lands, so
+    // reading the explanation cannot chain into another hit.
+    if (!state.dead) state.player.invuln = Math.max(state.player.invuln || 0, 2.5);
     updateBossHud();
     updateHudBars();
   }
@@ -5131,7 +5147,8 @@
     }
     if (btnDash) btnDash.classList.toggle('cooling', state.player.dashCd > 0 || state.sp < DASH_SP_COST);
 
-    const timeScale = state.boss.parryActive ? 0.30 : (state.chantActive ? 0.35 : (state.focusActive ? 0.35 : 1.0));
+    if (state.boss.explainDwell > 0) state.boss.explainDwell = Math.max(0, state.boss.explainDwell - rawDt);
+    const timeScale = (state.boss.parryActive || state.boss.explainDwell > 0) ? 0.30 : (state.chantActive ? 0.35 : (state.focusActive ? 0.35 : 1.0));
     updateChant(rawDt);
     const dt = rawDt * timeScale;
     state.time += dt;

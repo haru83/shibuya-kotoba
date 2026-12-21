@@ -585,6 +585,11 @@
               b.disabled = true;
               if (lessonQuizOpts[Number(b.dataset.optIdx)] === q.answer) b.classList.add('correct');
             });
+            // Cycle 32: quiz outcome feeds FSRS + weakness log.
+            if (Study.recordQuizOutcome && Study.keigoQuizSrsWord) {
+              const sig = Study.keigoQuizSrsWord(lesson, q);
+              if (sig) Study.recordQuizOutcome([sig], ok, 'keigo');
+            }
             if (ok) {
               btn.classList.add('correct');
               Sound.parryOk();
@@ -713,6 +718,14 @@
         if (answered) return;
         const idx = Number(btn.dataset.idx);
         const resEl = encounterBody.querySelector('#anime-quiz-res');
+        // Cycle 32: outcome signal on the core vocab item.
+        if (Study.recordQuizOutcome && quote.vocabulary && quote.vocabulary[0]) {
+          const v0 = quote.vocabulary[0];
+          Study.recordQuizOutcome([{ word: v0.word, reading: v0.reading, meaning: v0.meaning,
+            exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
+            source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio }],
+            idx === animeQuiz.answerIndex, 'anime');
+        }
         if (idx === animeQuiz.answerIndex) {
           answered = true;
           btn.classList.add('correct');
@@ -861,6 +874,22 @@
 
           if (answeredSet.size === diary.quiz.length) {
             const passed = score >= Math.ceil(diary.quiz.length * 0.6);
+            // Cycle 32: diary outcome signal. A failed diary used to
+            // leave its vocab out of the deck entirely; now it
+            // registers (waiting queue, no activation flood) and the
+            // first 3 words log as misses for weakness focus.
+            if (Study.recordQuizOutcome) {
+              const sigWords = (diary.vocabulary || []).map((v) => ({
+                word: v.word, reading: v.reading || '', meaning: v.meaning,
+                exampleJa: plainJp.slice(0, 48), exampleKo: diary.titleKo,
+                source: `학습 일기 (${diary.titleKo})`
+              }));
+              Study.recordQuizOutcome(sigWords.slice(0, 3), passed, 'diary',
+                { activateWaiting: false, lapseNotDue: false });
+              if (!passed) {
+                sigWords.slice(3).forEach((w) => Study.registerWord(w));
+              }
+            }
             if (passed) {
               (diary.vocabulary || []).forEach((v) => Study.registerWord({
                 word: v.word, reading: v.reading || '', meaning: v.meaning,
@@ -963,6 +992,10 @@
           const oi = Number(btn.dataset.oi);
           const ok = oi === q.answerIndex;
           detail.push({ domain: q.domain, band: q.band, correct: ok });
+          // Cycle 32: each test answer is a recall signal.
+          if (q.srsWord && Study.recordQuizOutcome) {
+            Study.recordQuizOutcome([q.srsWord], ok, 'leveltest');
+          }
           if (ok) { score++; btn.classList.add('correct'); Sound.parryOk(); }
           else {
             btn.classList.add('wrong');

@@ -16,6 +16,15 @@
     typing: '읽기 타이핑', reverse: '뜻 보고 고르기'
   };
   const REVIEW_LOG_LIMIT = 300;
+  // Cycle 32: quiz outcomes outside the review session (sign, parry,
+  // lesson modals, level test, daily words, death quiz) also feed the
+  // answer log, tagged by source so weakness stats cover all play.
+  const QUIZ_SOURCE_LABELS = {
+    sign: '간판 퀴즈', parry: '패링', keigo: '경어 퀴즈', anime: '애니 퀴즈',
+    diary: '일기 퀴즈', leveltest: '레벨 테스트', daily: '오늘의 단어',
+    death: '사망 퀴즈', combat: '전투 회상'
+  };
+  const QUIZ_SIGNAL_COOLDOWN_MS = 5 * 60 * 1000;
   // Cycle 27 weekly goal: a Mon-Sun (KST) promise instead of a daily
   // cliff — 4 active days + 30 reviews, one reward claim per week.
   const WEEKLY_ACTIVE_TARGET = 4;
@@ -728,6 +737,7 @@
         rating: Math.min(4, Math.max(1, Math.floor(Number(e.rating) || 1))),
         elapsedMs: Math.max(0, Math.floor(Number(e.elapsedMs) || 0)),
         hintUsed: e.hintUsed === true,
+        source: QUIZ_SOURCE_LABELS[e.source] ? e.source : '',
         at: typeof e.at === 'string' ? e.at : ''
       });
     }
@@ -1518,8 +1528,12 @@
     const byMode = {};
     const byWord = {};
     for (const e of log) {
-      const m = byMode[e.mode] || (byMode[e.mode] = { mode: e.mode, seen: 0, correct: 0 });
-      m.seen++; if (e.correct) m.correct++;
+      // Cycle 32: quiz-source entries count toward weak words but not
+      // toward the focus mode — that stays a review-session mode.
+      if (!e.source) {
+        const m = byMode[e.mode] || (byMode[e.mode] = { mode: e.mode, seen: 0, correct: 0 });
+        m.seen++; if (e.correct) m.correct++;
+      }
       const w = byWord[e.word] || (byWord[e.word] = {
         word: e.word, seen: 0, correct: 0, misses: 0, lastMode: '', lastCorrect: true
       });
@@ -1733,6 +1747,7 @@
       rating: Math.min(4, Math.max(1, Math.floor(Number(entry.rating) || 1))),
       elapsedMs: Math.max(0, Math.floor(Number(entry.elapsedMs) || 0)),
       hintUsed: entry.hintUsed === true,
+      source: QUIZ_SOURCE_LABELS[entry.source] ? entry.source : '',
       at: new Date().toISOString()
     };
     profile.reviewLog.push(rec);
@@ -1749,14 +1764,15 @@
     const byMode = {};
     const byWord = {};
     for (const e of log) {
-      const m = byMode[e.mode] || (byMode[e.mode] = { mode: e.mode, seen: 0, correct: 0 });
+      const key = e.source || e.mode;
+      const m = byMode[key] || (byMode[key] = { mode: key, seen: 0, correct: 0 });
       m.seen++; if (e.correct) m.correct++;
       const w = byWord[e.word] || (byWord[e.word] = { word: e.word, seen: 0, correct: 0, lastAt: '' });
       w.seen++; if (e.correct) w.correct++;
       if (e.at > w.lastAt) w.lastAt = e.at;
     }
     const modes = Object.values(byMode).map((m) => ({
-      ...m, label: REVIEW_MODE_LABELS[m.mode] || m.mode,
+      ...m, label: QUIZ_SOURCE_LABELS[m.mode] || REVIEW_MODE_LABELS[m.mode] || m.mode,
       accuracy: m.seen ? Math.round((m.correct / m.seen) * 100) : null
     })).sort((a, b) => (a.accuracy - b.accuracy) || (b.seen - a.seen));
     const weakWords = Object.values(byWord)
@@ -1799,7 +1815,7 @@
       recordReviewAnswer({ word: wordKey, mode: opts.mode,
         correct: opts.correct === true
           || (opts.correct === undefined && effectiveRating >= 3),
-        rating: effectiveRating,
+        rating: effectiveRating, source: opts.source,
         elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed });
     }
     const updated = calculateFSRS(item, effectiveRating, new Date());
@@ -1812,30 +1828,103 @@
     return { item: profile.fsrsDeck[wordKey], reward, rating: effectiveRating };
   }
 
-  // Cycle 15 combat recall: a sign-quiz / parry answer is a real recall
-  // event. Collected + due -> light submitReview (3 correct / 1 wrong).
-  // Collected but not due -> schedule untouched. New word + correct ->
-  // register as before; new word + wrong -> seen only.
-  function submitCombatRecall(entry, correct) {
-    const key = String((typeof entry === 'string' ? entry : entry && entry.word) || '').trim();
-    if (!key) return null;
-    if (profile.fsrsDeck[key]) {
-      if (isDueWord(key)) {
-        const res = submitReview(key, correct ? 3 : 1, { reward: false, onlyIfDue: true });
-        // Cycle 16: a due-card recall hit also grows the pet bond.
-        // Due-only, so farming a known word cannot inflate it.
-        const bond = correct ? addPetBond(1, { kind: 'combat' }) : null;
-        return { action: 'reviewed', item: res && res.item, bond };
+  // Cycle 15 combat recall + cycle 32 quiz-signal unification.
+  // Every quiz answer in play is a recall event:
+  //  - due card: rating 3 (correct) / 1 (wrong), reward-free.
+  //  - active but not due: a wrong answer is an early-forgetting
+  //    lapse (rating 1 pulls the interval in); a correct answer only
+  //    logs, so repeat-farming a known word cannot inflate intervals.
+  //  - waiting card / uncollected word missed: register if needed and
+  //    activate immediately, so today's review session includes it
+  //    while the explanation is fresh (opts can limit this for
+  //    multi-vocab signals like parry/diary to avoid deck flooding).
+  //  - every outcome lands in the answer log tagged by source, so
+  //    weak-word focus (cycle 27) sees misses from all of play.
+  // Same word+source within 5 minutes is one signal (sign-quiz wrong
+  // mashing, level-test retakes), not several.
+  function recordQuizOutcome(words, correct, source, opts) {
+    const o = opts || {};
+    const src = QUIZ_SOURCE_LABELS[source] ? source : 'combat';
+    const list = (Array.isArray(words) ? words : [words]).filter(Boolean);
+    const seenKeys = new Set();
+    const results = [];
+    const nowMs = Date.now();
+    const log = Array.isArray(profile.reviewLog) ? profile.reviewLog : [];
+    for (const entry of list) {
+      const key = String((typeof entry === 'string' ? entry : entry.word) || '').trim();
+      if (!key || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      const recent = log.some((e) => e.word === key && e.source === src
+        && e.at && nowMs - new Date(e.at).getTime() < QUIZ_SIGNAL_COOLDOWN_MS);
+      if (recent) { results.push({ word: key, action: 'cooldown' }); continue; }
+      let item = profile.fsrsDeck[key];
+      if (!item && typeof entry === 'object' && entry.meaning && o.registerMissing !== false) {
+        registerWord(entry);
+        item = profile.fsrsDeck[key];
       }
-      markSeenWords(key);
-      return { action: 'skipped', item: profile.fsrsDeck[key] };
+      if (!item) {
+        markSeenWords(key);
+        if (o.log !== false) {
+          recordReviewAnswer({ word: key, mode: 'recognition', correct: !!correct,
+            rating: correct ? 3 : 1, source: src });
+          saveProfile();
+        }
+        results.push({ word: key, action: 'seen' });
+        continue;
+      }
+      // A just-registered missed word may auto-promote on register;
+      // either way a reps-0 miss activates for today instead of
+      // taking an FSRS lapse that would push it to tomorrow.
+      if (item.queueState === 'waiting' || (!correct && !item.reps)) {
+        if (!correct && o.activateWaiting !== false) {
+          item.queueState = 'active';
+          item.promotedAt = new Date().toISOString();
+          item.nextReviewAt = item.promotedAt;
+        }
+        if (o.log !== false) {
+          recordReviewAnswer({ word: key, mode: 'recognition', correct: !!correct,
+            rating: correct ? 3 : 1, source: src });
+        }
+        saveProfile();
+        results.push({ word: key, action: correct ? 'waiting-logged' : 'activated' });
+        continue;
+      }
+      const due = isDueWord(key);
+      if (due || (!correct && o.lapseNotDue !== false)) {
+        const res = submitReview(key, correct ? 3 : 1,
+          { reward: false, mode: 'recognition', correct: !!correct, source: src });
+        const bond = (correct && due) ? addPetBond(1, { kind: 'combat' }) : null;
+        results.push({ word: key, action: 'reviewed', item: res && res.item, bond });
+      } else {
+        if (o.log !== false) {
+          recordReviewAnswer({ word: key, mode: 'recognition', correct: !!correct,
+            rating: correct ? 3 : 1, source: src });
+          saveProfile();
+        }
+        results.push({ word: key, action: 'logged' });
+      }
     }
-    if (correct && entry && typeof entry === 'object') {
-      registerWord(entry);
-      return { action: 'registered', item: profile.fsrsDeck[key] || null };
+    return results;
+  }
+  function submitCombatRecall(entry, correct, source) {
+    const results = recordQuizOutcome([entry], correct, source || 'combat');
+    return results[0] || null;
+  }
+  // Cycle 32: the single tested item of a keigo quiz — the vocab entry
+  // the answer matches, else the answer expression itself.
+  function keigoQuizSrsWord(lesson, quiz) {
+    if (!lesson || !quiz || !quiz.answer) return null;
+    const answer = String(quiz.answer);
+    const firstLine = lesson.dialogue && lesson.dialogue[0];
+    const vocab = (lesson.vocab || []).find((v) => v.word && (v.word === answer || answer.includes(v.word)));
+    if (vocab) {
+      return { word: vocab.word, reading: vocab.reading || '', meaning: vocab.meaning,
+        exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
+        source: `경어 (${lesson.title})` };
     }
-    markSeenWords(key);
-    return { action: 'seen', item: null };
+    return { word: answer, reading: '', meaning: lesson.title || '경어 표현',
+      exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
+      source: `경어 (${lesson.title})` };
   }
 
   // --- BOOKMARKS ---
@@ -2402,7 +2491,8 @@
         sub: l.title,
         options: mixed.options,
         answerIndex: mixed.answerIndex,
-        explanation: keigoQuizExplanation(l, q)
+        explanation: keigoQuizExplanation(l, q),
+        srsWord: keigoQuizSrsWord(l, q)
       });
     }
 
@@ -2423,7 +2513,8 @@
         sub: g.title,
         options: mixed.options,
         answerIndex: mixed.answerIndex,
-        explanation: g.quiz.explanation
+        explanation: g.quiz.explanation,
+        srsWord: { word: g.title, reading: g.level, meaning: g.summary, source: '헷갈리는 문법' }
       });
     }
 
@@ -2440,7 +2531,9 @@
         sub: `직역: ${idm.literalMeaning}`,
         options: opts,
         answerIndex: opts.indexOf(idm.actualMeaning),
-        explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning}`
+        explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning}`,
+        srsWord: { word: idm.idiom, reading: idm.reading, meaning: idm.actualMeaning,
+          exampleJa: idm.exampleJa, exampleKo: idm.exampleKo, source: `관용구 (${idm.categoryLabel})` }
       });
     }
 
@@ -2459,7 +2552,9 @@
         sub: v.topicLabel || v.categoryLabel,
         options: opts,
         answerIndex: opts.indexOf(v.meaning),
-        explanation: `${v.word}(${v.reading}) = ${v.meaning}`
+        explanation: `${v.word}(${v.reading}) = ${v.meaning}`,
+        srsWord: { word: v.word, reading: v.reading, meaning: v.meaning,
+          exampleJa: v.exampleJa, exampleKo: v.exampleKo, source: `단어 (${v.categoryLabel})` }
       });
     }
 
@@ -2709,6 +2804,9 @@
     isDueWord,
     submitReview,
     submitCombatRecall,
+    recordQuizOutcome,
+    keigoQuizSrsWord,
+    QUIZ_SOURCE_LABELS,
     REVIEW_MODES,
     REVIEW_MODE_LABELS,
     chooseReviewMode,
