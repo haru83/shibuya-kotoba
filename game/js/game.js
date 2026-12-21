@@ -1152,18 +1152,31 @@
   // migration check; progress is saved per step so a mid-script exit
   // resumes where it left off. Nothing blocks free play: walking off to
   // Yoyogi ends the script quietly, and manual GPS is never overridden.
+  // Cycle 78: XP is not world-entry evidence. Title daily words, the
+  // level test and today-plan claims all award XP before START, so the
+  // old xp>0 migration permanently skipped onboarding for exactly the
+  // new players who tried title content first. Only actual world
+  // progress migrates. A legacy done record with no reason and no
+  // world progress was probably written by that bug, so offer the
+  // script once more; the repaired save carries a reason afterwards.
   /*ONBOARDING-CORE-START*/
   function onboardingDecide(saved, signals) {
     const s = signals || {};
-    if (saved && saved.done) return { action: 'done', step: 'done', migrate: false };
-    if (saved && (saved.step === 'word' || saved.step === 'npc' || saved.step === 'mob')) {
-      return { action: 'resume', step: saved.step, migrate: false };
+    const worldProgress = !!(s.worldProgress || (s.completed || 0) > 0
+      || (s.kills || 0) > 0 || (s.gathered || 0) > 0);
+    if (saved && (saved.step === 'word' || saved.step === 'npc' || saved.step === 'mob')
+      && !saved.done) {
+      return { action: 'resume', step: saved.step, migrate: false, repair: !!saved.repair };
     }
-    if (s.firstGuide || (s.xp || 0) > 0 || (s.completed || 0) > 0
-      || (s.kills || 0) > 0 || (s.gathered || 0) > 0) {
+    if (saved && saved.done) {
+      if (saved.reason) return { action: 'done', step: 'done', migrate: false };
+      if (worldProgress) return { action: 'done', step: 'done', migrate: true };
+      return { action: 'start', step: 'word', migrate: false, repair: true };
+    }
+    if (worldProgress) {
       return { action: 'done', step: 'done', migrate: true };
     }
-    return { action: 'start', step: 'word', migrate: false };
+    return { action: 'start', step: 'word', migrate: false, repair: false };
   }
   function onboardingNext(step, event) {
     if (event === 'zone') return 'done';
@@ -1177,7 +1190,7 @@
   const ONBOARDING_KEY = 'kotoba_onboarding_v1';
   const onboarding = {
     active: false, step: null, group: null, orb: null, orbPos: null,
-    labelEl: null, npcPos: null, mob: null, gpsMuted: false,
+    labelEl: null, npcPos: null, mob: null, gpsMuted: false, repair: false,
     idleSince: 0, idleWarned: false, lastX: 0, lastZ: 0
   };
   function onboardingActive() { return onboarding.active; }
@@ -1282,9 +1295,12 @@
   }, true);
   window.addEventListener('keydown', () => wakeHudChrome(), true);
   window.addEventListener('wheel', () => wakeHudChrome(), { capture: true, passive: true });
-  function saveOnboarding(step, done) {
+  function saveOnboarding(step, done, reason) {
     try {
-      localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ step, done: !!done, at: Date.now() }));
+      const payload = { step, done: !!done, at: Date.now() };
+      if (reason) payload.reason = reason;
+      if (onboarding.repair) payload.repair = true;
+      localStorage.setItem(ONBOARDING_KEY, JSON.stringify(payload));
     } catch (e) { /* storage unavailable */ }
   }
   function onboardingPill() {
@@ -1295,7 +1311,11 @@
   function onboardingWaypoint(id, x, z, name) {
     if (onboarding.gpsMuted || !window.ShibuyaNpcs) return;
     const cur = window.ShibuyaNpcs.getWaypoint();
-    if (cur && !String(cur.id || '').startsWith('onboarding:')) return; // manual GPS wins
+    const curId = String((cur && cur.id) || '');
+    // Manual GPS wins, but the auto tracked-quest waypoint (quest:*)
+    // is set during world entry before initOnboarding runs; onboarding
+    // owns GPS until done, so replace that one (cycle 78 capture).
+    if (cur && !curId.startsWith('onboarding:') && !curId.startsWith('quest:')) return;
     if (!cur || cur.id !== id) window.ShibuyaNpcs.setWaypoint({ id, x, z, name, zone: '온보딩' });
   }
   function cleanupOnboardingProps() {
@@ -1415,21 +1435,35 @@
       }
     } catch (e) { /* storage unavailable */ }
   }
+  function onboardingWorldProgress(rpgState) {
+    const profile = Study && Study.profile ? Study.profile : null;
+    const deck = profile && profile.fsrsDeck ? Object.values(profile.fsrsDeck) : [];
+    const completed = profile && profile.completed ? profile.completed : {};
+    const daily = profile && profile.daily ? profile.daily : {};
+    return !!(
+      (rpgState && Array.isArray(rpgState.completedQuests) && rpgState.completedQuests.length)
+      || (rpgState && rpgState.stats && (rpgState.stats.totalKills > 0 || rpgState.stats.totalGathered > 0))
+      || deck.some((card) => card && String(card.source || '').startsWith('온보딩'))
+      || (completed.signs || 0) > 0
+      || (completed.parries || 0) > 0
+      || (Array.isArray(daily.floors) && daily.floors.length)
+      || (profile && profile.shopRegular && Object.keys(profile.shopRegular).length)
+      || (profile && profile.npcAffinity && Object.keys(profile.npcAffinity).length)
+    );
+  }
   function initOnboarding() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(ONBOARDING_KEY) || 'null'); } catch (e) { saved = null; }
     const rpgState = window.KotobaRpg ? window.KotobaRpg.state : null;
-    let firstGuide = false;
-    try { firstGuide = !!localStorage.getItem('kotoba_first_guide_shown'); } catch (e) { firstGuide = false; }
     const decision = onboardingDecide(saved, {
-      firstGuide,
-      xp: Study && Study.profile ? Study.profile.xp : 0,
+      worldProgress: onboardingWorldProgress(rpgState),
       completed: rpgState && Array.isArray(rpgState.completedQuests) ? rpgState.completedQuests.length : 0,
       kills: rpgState && rpgState.stats ? rpgState.stats.totalKills : 0,
       gathered: rpgState && rpgState.stats ? rpgState.stats.totalGathered : 0
     });
+    onboarding.repair = !!decision.repair;
     if (decision.action === 'done') {
-      if (decision.migrate) saveOnboarding('done', true);
+      if (decision.migrate) saveOnboarding('done', true, 'world-progress');
       showFirstGuideToast();
       return;
     }
@@ -1441,7 +1475,7 @@
     if (!onboarding.active) return;
     onboarding.active = false;
     onboarding.step = 'done';
-    saveOnboarding('done', true);
+    saveOnboarding('done', true, quiet ? 'zone-skip' : 'completed');
     cleanupOnboardingProps();
     if (window.ShibuyaNpcs) {
       const cur = window.ShibuyaNpcs.getWaypoint();

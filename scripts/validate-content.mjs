@@ -1043,6 +1043,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('learning-step graduation + gloss overlap checked');
 }
 
+// Cycle 78: title content must not permanently skip onboarding.
+// Daily words / level test / today-plan claims award XP before START,
+// so XP and the first-guide flag are not world-entry evidence. Only
+// actual world progress migrates a returning player, and a legacy
+// reasonless done record without world progress is repaired once.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const core = (game.match(/\/\*ONBOARDING-CORE-START\*\/([\s\S]*?)\/\*ONBOARDING-CORE-END\*\//) || [])[1] || '';
+  if (!core) fatal.push('game.js: cycle 78 onboarding core missing');
+  if (core.includes('s.xp') || core.includes('firstGuide')) {
+    fatal.push('game.js: cycle 78 title-XP onboarding skip returned');
+  }
+  for (const token of ['function onboardingWorldProgress(rpgState)',
+    'worldProgress: onboardingWorldProgress(rpgState)',
+    "saveOnboarding('done', true, 'world-progress')",
+    "quiet ? 'zone-skip' : 'completed'",
+    'onboarding.repair = !!decision.repair',
+    "!curId.startsWith('quest:')",
+    'repair: true']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 78 onboarding wiring missing: ${token}`);
+  }
+  console.log('title-first onboarding checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
