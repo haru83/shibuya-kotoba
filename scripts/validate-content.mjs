@@ -3128,6 +3128,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 154 completion guide checked');
 }
 
+// Cycle 155: costume bonus guide must stay wired, and every
+// wardrobe item must carry a bonus entry in rpg-data so no shop
+// card can silently lose its bonus label.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const wardrobe = JSON.parse(readFileSync(new URL('../game/data/wardrobe.json', import.meta.url), 'utf8'));
+  if (!engine.includes('function getCostumeGuide(') || !engine.includes('getCostumeGuide,')) {
+    fatal.push('study-engine.js: cycle 155 getCostumeGuide missing or not exported');
+  }
+  if (!studyUi.includes('costume-guide-summary') || !studyUi.includes('costume-slot-row')
+    || !studyUi.includes('shop-item-bonus') || !studyUi.includes('Study.getCostumeGuide')) {
+    fatal.push('study-ui.js: cycle 155 costume guide missing from mascot tab');
+  }
+  const bonusBlock = rpgData.slice(rpgData.indexOf('const COSTUME_BONUSES'), rpgData.indexOf('const QUESTS'));
+  for (const it of wardrobe) {
+    if (!bonusBlock.includes(`'${it.id}':`)) {
+      fatal.push(`rpg-data.js: cycle 155 costume bonus missing for ${it.id}`);
+    }
+  }
+  console.log('cycle 155 costume bonus guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -7431,6 +7431,81 @@
     };
   }
 
+  // Cycle 155: costume bonus guide. Shop cards showed name, level,
+  // slot and price only, while each costume's stat bonus lived in
+  // rpg-data COSTUME_BONUSES and only the equipped sum surfaced in
+  // the guild hub — so nothing could be compared before buying.
+  // Bonuses arrive as opts (rpg-data lazy-loads); equipped state is
+  // read without normalizeWardrobeEquipped so nothing mutates.
+  function getCostumeGuide(opts) {
+    const o = opts || {};
+    const bonuses = isPlainObject(o.bonuses) ? o.bonuses : {};
+    const wardrobe = Array.isArray(db.wardrobe) ? db.wardrobe : [];
+    const w = isPlainObject(profile.wardrobe) ? profile.wardrobe : {};
+    const owned = new Set(Array.isArray(w.owned) ? w.owned : []);
+    const equippedMap = isPlainObject(w.equipped) ? w.equipped : {};
+    const level = Math.max(1, Math.floor(Number(profile.level) || 1));
+    const SLOT_LABELS = { head: '머리', neck: '목', ear: '귀', face: '얼굴', body: '몸통' };
+    const items = wardrobe.map((it) => {
+      const b = isPlainObject(bonuses[it.id]) ? bonuses[it.id] : null;
+      return {
+        id: it.id, name: it.name, slot: it.slot,
+        slotLabel: SLOT_LABELS[it.slot] || it.slot,
+        requiredLevel: it.requiredLevel || 1,
+        stampCost: it.stampCost || 0, yenCost: it.yenCost || 0,
+        isRare: !!it.isRare,
+        owned: owned.has(it.id),
+        equipped: owned.has(it.id) && equippedMap[it.slot] === it.id,
+        locked: !owned.has(it.id) && level < (it.requiredLevel || 1),
+        bonusLabel: b && b.label ? String(b.label) : '',
+        bonus: b ? {
+          atkPct: b.atkPct || 0, dropPct: b.dropPct || 0, yenPct: b.yenPct || 0,
+          critPct: b.critPct || 0, spRegenPct: b.spRegenPct || 0, maxHp: b.maxHp || 0,
+        } : null,
+      };
+    });
+    const equipped = items.filter((i) => i.equipped);
+    const sum = { atkPct: 0, dropPct: 0, yenPct: 0, critPct: 0, spRegenPct: 0, maxHp: 0 };
+    for (const i of equipped) {
+      if (!i.bonus) continue;
+      for (const k of Object.keys(sum)) sum[k] += i.bonus[k] || 0;
+    }
+    const parts = [];
+    if (sum.atkPct) parts.push(`ATK +${sum.atkPct}%`);
+    if (sum.maxHp) parts.push(`HP +${sum.maxHp}`);
+    if (sum.yenPct) parts.push(`¥ 획득 +${sum.yenPct}%`);
+    if (sum.dropPct) parts.push(`드롭률 +${sum.dropPct}%`);
+    if (sum.critPct) parts.push(`치명타 +${sum.critPct}%`);
+    if (sum.spRegenPct) parts.push(`SP회복 +${sum.spRegenPct}%`);
+    const slots = Object.keys(SLOT_LABELS).map((slot) => {
+      const inSlot = items.filter((i) => i.slot === slot);
+      const eq = inSlot.find((i) => i.equipped) || null;
+      return {
+        slot, label: SLOT_LABELS[slot],
+        owned: inSlot.filter((i) => i.owned).length, total: inSlot.length,
+        equippedId: eq ? eq.id : null, equippedName: eq ? eq.name : '',
+        equippedBonusLabel: eq ? eq.bonusLabel : '',
+      };
+    });
+    const buyable = items.filter((i) => !i.owned && !i.locked);
+    const cheapest = buyable.length
+      ? [...buyable].sort((a, b) => (a.stampCost - b.stampCost) || (a.requiredLevel - b.requiredLevel))[0]
+      : null;
+    const lockedItems = items.filter((i) => i.locked);
+    const nextUnlock = lockedItems.length
+      ? [...lockedItems].sort((a, b) => (a.requiredLevel - b.requiredLevel) || (a.stampCost - b.stampCost))[0]
+      : null;
+    return {
+      items, slots,
+      owned: items.filter((i) => i.owned).length, total: items.length,
+      equippedCount: equipped.length, slotCount: slots.length,
+      equippedBonus: sum, equippedLabel: parts.join(' · '),
+      cheapest, nextUnlock, level,
+      stamps: Math.max(0, Math.floor(Number(profile.stamps) || 0)),
+      yen: Math.max(0, Math.floor(Number(profile.yen) || 0)),
+    };
+  }
+
   // Cycle 106: grammar (100) and idioms (100) were the only study
   // content with no deterministic quiz or completion loop — grammar
   // quizzes existed in data but were reachable only as a random
@@ -7686,6 +7761,7 @@
     saveWritingEntry,
     getWritingGuide,
     getCompletionGuide,
+    getCostumeGuide,
     deleteWritingEntry,
     buyWardrobeItem,
     toggleEquipItem,

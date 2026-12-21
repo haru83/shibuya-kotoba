@@ -3267,6 +3267,19 @@
       `;
     }).join('');
 
+    // Cycle 155: per-item bonus labels (rpg-data lazy-loads; load
+    // once then rerender so cards can be compared before buying).
+    const costumeBonuses = (window.KotobaRpgData && window.KotobaRpgData.COSTUME_BONUSES) || null;
+    if (!costumeBonuses && window.KotobaLazy && !renderShibaTab._costumeBonusLoading) {
+      renderShibaTab._costumeBonusLoading = true;
+      window.KotobaLazy.load('rpg')
+        .then(() => { renderShibaTab._costumeBonusLoading = false; renderShibaTab(); })
+        .catch(() => { renderShibaTab._costumeBonusLoading = false; });
+    }
+    const costumeGuide = Study.getCostumeGuide
+      ? Study.getCostumeGuide({ bonuses: costumeBonuses || {} }) : null;
+    const bonusById = {};
+    if (costumeGuide) for (const i of costumeGuide.items) bonusById[i.id] = i.bonusLabel;
     const itemsHtml = Study.db.wardrobe.map((it) => {
       const owned = p.wardrobe.owned.includes(it.id);
       const equipped = equippedIds.includes(it.id);
@@ -3279,6 +3292,7 @@
             <div class="shop-meta">
               <strong>${Study.escapeHtml(it.name)} ${it.isRare ? ico('star', 'ico-gold') : ''}</strong>
               <span>Lv.${it.requiredLevel} / ${SLOT_LABELS[it.slot] || it.slot} 슬롯</span>
+              ${bonusById[it.id] ? `<span class="shop-item-bonus">${Study.escapeHtml(bonusById[it.id])}</span>` : ''}
             </div>
           </div>
           ${owned
@@ -3354,6 +3368,9 @@
       <div class="char-pick-grid">${charCardsHtml}</div>
       <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
       <span class="shiba-stage-note">슬롯(머리·목·귀·얼굴·몸통)마다 하나씩 착용할 수 있고 보너스는 합산돼요 · 착용 중 ${equippedIds.length}/5</span>
+      ${costumeGuide ? `
+      <p class="card-ex costume-guide-summary">보유 ${costumeGuide.owned}/${costumeGuide.total} · 착용 ${costumeGuide.equippedCount}/${costumeGuide.slotCount}슬롯${costumeGuide.equippedLabel ? ` · 착용 보너스 ${Study.escapeHtml(costumeGuide.equippedLabel)}` : ' · 착용 보너스 없음'}<br>${costumeGuide.cheapest ? `지금 살 수 있는 가장 싼 코스튬 ${Study.escapeHtml(costumeGuide.cheapest.name)} (스탬프 ${costumeGuide.cheapest.stampCost} · ¥${costumeGuide.cheapest.yenCost.toLocaleString()}${costumeGuide.cheapest.bonusLabel ? ` · ${Study.escapeHtml(costumeGuide.cheapest.bonusLabel)}` : ''})` : '지금 살 수 있는 코스튬이 없어요'}${costumeGuide.nextUnlock ? ` · 다음 해금 Lv.${costumeGuide.nextUnlock.requiredLevel} ${Study.escapeHtml(costumeGuide.nextUnlock.name)}` : ''}</p>
+      ${costumeGuide.slots.map((s) => `<div class="costume-slot-row"><span class="bond-row-main">${Study.escapeHtml(s.label)} 슬롯 <span>(${s.equippedName ? `${Study.escapeHtml(s.equippedName)} 착용 중${s.equippedBonusLabel ? ` · ${Study.escapeHtml(s.equippedBonusLabel)}` : ''}` : '빈 슬롯'})</span></span><strong>${s.owned}/${s.total} 보유</strong></div>`).join('')}` : ''}
       <div class="shop-grid">${itemsHtml}</div>
     `;
 
