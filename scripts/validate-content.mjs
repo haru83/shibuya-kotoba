@@ -1633,6 +1633,41 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 103 touch targets checked');
 }
 
+// Cycle 104: text contrast (WCAG AA). The capture audit (390x844)
+// measured white text on --matcha at 3.13:1 on every primary CTA and
+// active pill, dash white-on-sky 2.58, phone badge 3.67, category
+// tag 2.95 (opacity), badge labels 4.38, char-pick badge 2.71
+// (specificity). Filled surfaces now use --matcha-strong /
+// --signal-strong / deep sky, all >= 4.5:1 with white text.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  const lum = (hex) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const [fg, bg] of [['#fffdf7', '#356b46'], ['#fffdf7', '#b83f33'], ['#fffdf7', '#35607a'],
+                          ['#fffdf7', '#8a5f18'], ['#356b46', '#e7f0e8'], ['#356b46', '#f7ead2'],
+                          ['#2f2a25', '#d99a35']]) {
+    if (ratio(fg, bg) < 4.5) fatal.push(`style.css: cycle 104 contrast ${fg} on ${bg} below 4.5:1`);
+  }
+  for (const token of [
+    '--matcha-strong: #356b46;',
+    '--signal-strong: #b83f33;',
+    'body .dash-btn { background: #35607a;',
+    'body .act-sub { font-weight: 800; letter-spacing: 0.05em; opacity: 0.92; }',
+    '.card-cat-tag { color: var(--matcha-strong);',
+    'body .char-pick-card span:not(.char-pick-badge),',
+  ]) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 104 contrast wiring missing: ${token}`);
+  }
+  if (css.includes('background: var(--matcha);')) {
+    fatal.push('style.css: cycle 104 filled surface back on --matcha (white text 3.13:1)');
+  }
+  console.log('cycle 104 text contrast checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
