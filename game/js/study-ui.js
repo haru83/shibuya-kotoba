@@ -467,6 +467,49 @@
         ${rows}
       </div>`;
   }
+  // Cycle 144: special-mode rules. Boss/purge/arena demands and
+  // payoffs lived in game code only; home now explains them and
+  // shows today's remaining full-reward slots before entry.
+  function specialGuideHtml() {
+    if (!Study.getSpecialModeGuide) return '';
+    let ngCycle = 0;
+    try {
+      const scale = window.KotobaRpg && window.KotobaRpg.getEnemyScale
+        ? window.KotobaRpg.getEnemyScale() : null;
+      if (scale) ngCycle = scale.cycle || 0;
+    } catch (e) { ngCycle = 0; }
+    const g = Study.getSpecialModeGuide({ ngCycle });
+    const todayText = (t) => t.exhausted
+      ? '오늘 전액 보상 소진 · 감쇠 보상'
+      : `오늘 전액 ${t.left}/${t.cap}회 남음`;
+    const rows = [
+      { head: `월드 보스 ${g.boss.name} · 체력 ${g.boss.hp.toLocaleString()}`,
+        detail: `스크램블 북쪽 결전 게이트/빠른 이동으로 입장 · 약점은 ${g.boss.startWeak}부터 시작해 그로기가 끝날 때마다 바뀌어요 · 패턴은 ${g.boss.patterns.map((p) => `${p.label} ${p.shots[0]}발`).join(' → ')} 순환 · 체력 ${g.boss.phase2AtPct}% 이하 페이즈 2 (탄막 ${g.boss.patterns[0].shots[1]}발·주기 단축)${g.boss.ngCycle ? ` · ${g.boss.ngCycle + 1}회차라 체력 +${g.boss.ngHpPctPerCycle * g.boss.ngCycle}%` : ` · 회차가 오르면 체력 +${g.boss.ngHpPctPerCycle}%/회차`}` },
+      { head: '보스 경어 패링',
+        detail: `입장 ${g.boss.parryFirstSec}초 뒤 첫 패링, 이후 ${g.boss.parryIntervalSec[0]}초마다 (페이즈 2는 ${g.boss.parryIntervalSec[1]}초) · 정답이면 최대 체력의 ${g.boss.parryDamagePct.perfect}%(PERFECT)/${g.boss.parryDamagePct.good}%(GOOD) 피해 + 그로기 ${g.boss.parryStaggerSec.perfect}초/${g.boss.parryStaggerSec.good}초 · 그로기 중 피해 ×1.8` },
+      { head: `월드 보스 보상 · ${todayText(g.boss.today)}`,
+        detail: `전액 ${g.boss.fullReward} · 같은 날 재격파는 ${g.boss.decayedReward}이고 패링 보상도 처음부터 감쇠돼요` },
+      { head: `지하철 봉인 정화 · ${g.purge.timerSec}초 안에 ${g.purge.clearPct}% 파괴`,
+        detail: `시부야역 봉인 입구/빠른 이동으로 입장 · 복셀 ${g.purge.totalVoxels}개 중 ${g.purge.clearVoxels}개를 부수면 완료 · 코어 ${g.purge.coreScore}점/일반 ${g.purge.normalScore}점 · 무기 슬롯 ${g.purge.slots.map((s) => `${s.kanji} ${s.label} 반경 ${s.radius}`).join(' · ')}` },
+      { head: `봉인 정화 보상 · ${todayText(g.purge.today)}`,
+        detail: `전액 ${g.purge.fullReward} · 이후 ${g.purge.decayedReward} · ${g.purge.partialNote}` },
+      { head: `스크램블 전투 아레나 · 모지바케 ${g.arena.enemies}체`,
+        detail: `빠른 이동으로 시작 · 체력 ${g.arena.enemyHp.join('/')} · 약점 속성으로 BREAK를 노려요 · ${g.arena.resumeNote} · ${g.arena.blockNote}` },
+      { head: `아레나 보상 · ${todayText(g.arena.today)}`,
+        detail: `전액 1체당 ${g.arena.fullPerKill} (하루 ${g.arena.today.cap}체 = 한 판 분량) · 이후 1체당 ${g.arena.decayedPerKill} · 반복 연습도 일일 퀘스트 사냥 진행은 올라요` },
+    ].map((row) => `
+      <div class="daily-reward-row special-row">
+        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
+        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
+      </div>`).join('');
+    const leftModes = [g.boss, g.purge, g.arena].filter((m) => !m.today.exhausted).length;
+    return `
+      <div class="phone-section-label">${ico('sword')} 특수 모드</div>
+      <div class="phone-card daily-reward-guide special-guide">
+        <div class="daily-reward-summary special-guide-summary"><strong>오늘 전액 보상 남은 모드 ${leftModes}/3종</strong><span>보스 ${g.boss.today.left}/${g.boss.today.cap} · 봉인 ${g.purge.today.left}/${g.purge.today.cap} · 아레나 ${g.arena.today.left}/${g.arena.today.cap}체 · KST 자정 초기화</span></div>
+        ${rows}
+      </div>`;
+  }
   function bindTodayPlan(rerender) {
     phoneBody.querySelectorAll('[data-plan-kind]').forEach((row) => {
       row.addEventListener('click', () => {
@@ -1667,6 +1710,8 @@
       ${weatherGuideHtml()}
 
       ${rareGuideHtml()}
+
+      ${specialGuideHtml()}
 
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">

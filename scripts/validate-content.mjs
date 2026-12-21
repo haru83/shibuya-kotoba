@@ -2736,6 +2736,46 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 143 recovery guide checked');
 }
 
+// Cycle 144: special-mode guide must stay wired and the mirrored
+// boss/purge/arena constants must not drift from game/data code.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const data = readFileSync(new URL('../game/js/data.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getSpecialModeGuide(') || !engine.includes('getSpecialModeGuide,')) {
+    fatal.push('study-engine.js: cycle 144 getSpecialModeGuide missing or not exported');
+  }
+  if (!studyUi.includes('specialGuideHtml()') || !studyUi.includes('special-guide-summary')
+    || !studyUi.includes('special-row') || !studyUi.includes('Study.getSpecialModeGuide')) {
+    fatal.push('study-ui.js: cycle 144 special-mode guide missing from phone home');
+  }
+  for (const lit of ['state.boss.maxHp = Math.round(600 * enemyScale().hpMult)',
+    'weakIdx: 2', 'state.boss.parryTimer = 6.5',
+    'b.parryTimer = b.phase === 2 ? 8.5 : 11.0',
+    'b.hp <= b.maxHp * 0.5',
+    "const rotation = ['radial', 'aimed', 'spiral']",
+    'count: b.phase === 2 ? 14 : 10',
+    'speed: b.phase === 2 ? 10.5 : 9.0',
+    'shots: b.phase === 2 ? 7 : 5',
+    'state.purge.timer = 120',
+    'state.purge.destroyed >= state.purge.totalVoxels * 0.72',
+    'state.purge.score += v.isCore ? 250 : 120',
+    'xp: 12, stamps: 0, yen: 192, purified: 2',
+    'xp: 3, stamps: 0, yen: 0, purified: 0']) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 144 special-mode constant drifted (${lit})`);
+    }
+  }
+  for (const lit of ["{ id: 'baku', kanji: '爆', label: '폭발', power: 2.0, radius: 2.9",
+    "{ id: 'e3', name: '雷のモジバケ', element: 'thunder', weak: 'wind', x: -10, z: 6, hp: 130 }"]) {
+    if (!data.includes(lit)) {
+      fatal.push(`data.js: cycle 144 special-mode constant drifted (${lit})`);
+    }
+  }
+  console.log('cycle 144 special-mode guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

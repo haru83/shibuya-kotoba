@@ -6574,6 +6574,75 @@
     };
   }
 
+  // Cycle 144: special-mode guide. The world boss, subway purge
+  // and scramble arena rules — boss HP/patterns/phase 2/parry
+  // cadence, purge 120s/72% clear/partial payoff, arena one-bout
+  // full rewards and resume — lived in game.js/data.js only, so
+  // the phone quick actions could not say what a mode demands or
+  // pays before entry. This read model mirrors those constants
+  // (validate-content drift guard vs game.js/data.js) and reads
+  // today's remaining full-reward slots without claiming any.
+  function getSpecialModeGuide(opts) {
+    const o = opts || {};
+    const ngCycle = Math.max(0, Math.floor(Number(o.ngCycle) || 0));
+    const slot = (kind, cap) => {
+      const used = Math.min(cap, Math.max(0, rewardSlotCount(kind)));
+      return { cap, used, left: cap - used, exhausted: used >= cap };
+    };
+    return {
+      boss: {
+        name: 'METRO OVERLORD',
+        baseHp: 600,
+        hp: Math.round(600 * (1 + 0.18 * ngCycle)),
+        ngCycle,
+        ngHpPctPerCycle: 18,
+        startWeak: '雷 번개',
+        weakRotatesAfterStagger: true,
+        patterns: [
+          { kind: 'radial', label: '방사 링', shots: [10, 14], speed: [9, 10.5], intervalSec: [2.6, 1.9] },
+          { kind: 'aimed', label: '조준 부채꼴', shots: [5, 7], speed: [11, 11], intervalSec: [2.3, 1.7] },
+          { kind: 'spiral', label: '나선 탄막', shots: [10, 14], speed: [8.6, 8.6], intervalSec: [3.0, 2.2] },
+        ],
+        phase2AtPct: 50,
+        parryFirstSec: 6.5,
+        parryIntervalSec: [11, 8.5],
+        parryDamagePct: { perfect: 16, good: 10 },
+        parryStaggerSec: { perfect: 6, good: 3.5 },
+        fullReward: '+60 XP · 스탬프 4 · ¥6,000 · 정화 +20',
+        decayedReward: '+24 XP · ¥2,400 · 정화 +8',
+        today: slot('boss', BOSS_FULL_REWARD_PER_DAY),
+      },
+      purge: {
+        timerSec: 120,
+        totalVoxels: 96,
+        clearPct: 72,
+        clearVoxels: Math.ceil(96 * 0.72),
+        coreScore: 250,
+        normalScore: 120,
+        slots: [
+          { kanji: '衝', label: '충격', radius: 1.5 },
+          { kanji: '破', label: '파쇄', radius: 2.0 },
+          { kanji: '解', label: '해독', radius: 2.3 },
+          { kanji: '爆', label: '폭발', radius: 2.9 },
+          { kanji: '斬', label: '참격', radius: 1.8 },
+        ],
+        fullReward: '+35 XP · 스탬프 2 · ¥2,000 · 정화 +18 · 여행 단어 1개 등록',
+        decayedReward: '+5 XP',
+        partialNote: '시간이 끝나면 파괴 비율만큼 부분 보상 (전액 횟수도 함께 써요)',
+        today: slot('purge', PURGE_FULL_REWARD_PER_DAY),
+      },
+      arena: {
+        enemies: 4,
+        enemyHp: [120, 120, 130, 130],
+        fullPerKill: '+12 XP · ¥192 · 정화 +2',
+        decayedPerKill: '+3 XP',
+        resumeNote: '중간에 나가도 남은 모지바케와 정화 수가 유지돼요',
+        blockNote: '쓰러진 상태·타이틀·첫 안내 중에는 시작할 수 없어요',
+        today: slot('arena', ARENA_FULL_REWARD_PER_DAY),
+      },
+    };
+  }
+
   const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
   const LEVEL_TEST_DOMAIN_TIPS = {
     keigo: 'NPC 경어 회화로 실전 표현을 익혀보세요.',
@@ -7112,6 +7181,7 @@
     getDailyRewardGuide,
     getWeatherGuide,
     getRareEventGuide,
+    getSpecialModeGuide,
     SIGN_FULL_REWARD_PER_DAY,
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,
