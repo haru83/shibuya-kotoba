@@ -129,21 +129,52 @@
   function makeFanGeometry() {
     const verts = FAN_SEGMENTS + 2; // center + arc points
     const positions = new Float32Array(verts * 3);
+    // Cycle 19: uv so the stripe alphaMap (telegraph pattern) can map.
+    const uvs = new Float32Array(verts * 2);
     const index = [];
     for (let i = 0; i < FAN_SEGMENTS; i++) index.push(0, i + 1, i + 2);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(index);
     return geo;
   }
+  // Cycle 19 accessibility: diagonal-stripe alphaMap so telegraphs read
+  // by shape as well as color. Shared texture, created once.
+  let teleStripeTex = null;
+  function telegraphStripeTexture() {
+    if (teleStripeTex) return teleStripeTex;
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64);
+    g.strokeStyle = '#fff'; g.lineWidth = 13;
+    for (let i = -2; i < 5; i++) {
+      g.beginPath(); g.moveTo(i * 24 - 16, 72); g.lineTo(i * 24 + 40, -8); g.stroke();
+    }
+    teleStripeTex = new THREE.CanvasTexture(c);
+    teleStripeTex.wrapS = THREE.RepeatWrapping;
+    teleStripeTex.wrapT = THREE.RepeatWrapping;
+    teleStripeTex.repeat.set(3, 3);
+    return teleStripeTex;
+  }
+  function teleAlphaMap() {
+    return window.KotobaTelePattern ? telegraphStripeTexture() : null;
+  }
   function setFanArc(geo, centerAngle, halfAngle, radius) {
     const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
     pos.setXYZ(0, 0, 0, 0);
+    if (uv) uv.setXY(0, 0.5, 0.5);
     for (let i = 0; i <= FAN_SEGMENTS; i++) {
       const a = centerAngle - halfAngle + (i / FAN_SEGMENTS) * halfAngle * 2;
-      pos.setXYZ(i + 1, Math.cos(a) * radius, 0, Math.sin(a) * radius);
+      const x = Math.cos(a) * radius;
+      const z = Math.sin(a) * radius;
+      pos.setXYZ(i + 1, x, 0, z);
+      if (uv) uv.setXY(i + 1, 0.5 + x / (radius * 2), 0.5 + z / (radius * 2));
     }
     pos.needsUpdate = true;
+    if (uv) uv.needsUpdate = true;
     geo.computeBoundingSphere();
   }
   function lockFan(m, dirX, dirZ, radius, halfAngle, progress, color) {
@@ -301,14 +332,14 @@
     // Cycle 8: fill disc grows 0->full over the wind-up so the player can
     // read *when* it fires; counter-translated each frame to stay locked
     // to the world position captured at wind-up start (telegraph contract).
-    const teleDiscMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleDiscMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleDisc = new THREE.Mesh(new THREE.CircleGeometry(teleRadius, 28), teleDiscMat);
     teleDisc.rotation.x = -Math.PI / 2;
     teleDisc.position.y = 0.045;
     teleDisc.scale.setScalar(0.001);
     group.add(teleDisc);
     // Charge lane: locked direction rectangle (boss charge / tengu dive path).
-    const teleLaneMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleLaneMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleLane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 10), teleLaneMat);
     teleLane.rotation.x = -Math.PI / 2;
     teleLane.position.y = 0.05;
@@ -316,13 +347,13 @@
     // Cycle 9: fan sector (boss fan/ring, blink_shot) sharing one arc
     // geometry between the full-radius outline and the progress fill.
     const teleFanGeo = makeFanGeometry();
-    const teleFanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleFanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleFan = new THREE.Mesh(teleFanGeo, teleFanMat);
     teleFan.position.y = 0.05;
     teleFan.renderOrder = 2;
     teleFan.frustumCulled = false;
     group.add(teleFan);
-    const teleFanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleFanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleFanFill = new THREE.Mesh(teleFanGeo, teleFanFillMat);
     teleFanFill.position.y = 0.062;
     teleFanFill.renderOrder = 3;

@@ -3,6 +3,20 @@
   // Sound on/off persists across visits (cycle 11); default on.
   let enabled = true;
   try { enabled = localStorage.getItem('kotoba_sound_on') !== '0'; } catch (e) {}
+  // Cycle 19: separate BGM / SFX volumes (voice follows SFX so study
+  // listening survives turning the music down). Persisted 0..1.
+  let bgmVol = 1;
+  let sfxVol = 1;
+  try {
+    const v = JSON.parse(localStorage.getItem('kotoba_volumes_v1') || 'null');
+    if (v && typeof v === 'object') {
+      if (Number.isFinite(v.bgm)) bgmVol = Math.max(0, Math.min(1, v.bgm));
+      if (Number.isFinite(v.sfx)) sfxVol = Math.max(0, Math.min(1, v.sfx));
+    }
+  } catch (e) {}
+  function saveVolumes() {
+    try { localStorage.setItem('kotoba_volumes_v1', JSON.stringify({ bgm: bgmVol, sfx: sfxVol })); } catch (e) {}
+  }
   let sfxGain = null;
   let musicGain = null;   // BGM bus (ducked under voices)
   let musicFilter = null;
@@ -15,7 +29,7 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
         ctx = new AC();
-        sfxGain = ctx.createGain(); sfxGain.gain.value = 1; sfxGain.connect(ctx.destination);
+        sfxGain = ctx.createGain(); sfxGain.gain.value = sfxVol; sfxGain.connect(ctx.destination);
         musicFilter = ctx.createBiquadFilter();
         musicFilter.type = 'lowpass'; musicFilter.frequency.value = 2400; musicFilter.Q.value = 0.4;
         musicGain = ctx.createGain(); musicGain.gain.value = 0;
@@ -120,6 +134,7 @@
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'ja-JP';
       u.rate = 1.02;
+      u.volume = sfxVol;
       u.onend = step;
       u.onerror = step;
       window.speechSynthesis.speak(u);
@@ -136,6 +151,7 @@
     }
     try {
       const a = new Audio(audioUrl);
+      a.volume = sfxVol;
       activeAudio = a;
       let handled = false;
       const toFallback = () => {
@@ -281,7 +297,7 @@
 
   function applyMusicLevel(fadeSec) {
     if (!ctx || !musicGain) return;
-    const target = (enabled && musicOn) ? MUSIC_LEVEL * (duckDepth > 0 ? 0.32 : 1) : 0;
+    const target = (enabled && musicOn) ? MUSIC_LEVEL * bgmVol * (duckDepth > 0 ? 0.32 : 1) : 0;
     const now = ctx.currentTime;
     musicGain.gain.cancelScheduledValues(now);
     musicGain.gain.setValueAtTime(musicGain.gain.value, now);
@@ -423,11 +439,20 @@
     const g = rainNodes.gain;
     g.gain.cancelScheduledValues(c.currentTime);
     g.gain.setValueAtTime(g.gain.value, c.currentTime);
-    g.gain.linearRampToValueAtTime(0.045, c.currentTime + 1.2);
+    g.gain.linearRampToValueAtTime(0.045 * sfxVol, c.currentTime + 1.2);
   }
 
   window.KotobaSound = {
     isEnabled: () => enabled,
+    getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
+    setVolumes: (bgm, sfx) => {
+      if (Number.isFinite(bgm)) bgmVol = Math.max(0, Math.min(1, bgm));
+      if (Number.isFinite(sfx)) sfxVol = Math.max(0, Math.min(1, sfx));
+      saveVolumes();
+      if (sfxGain) sfxGain.gain.value = sfxVol;
+      applyMusicLevel(0.25);
+      return { bgm: bgmVol, sfx: sfxVol };
+    },
     toggle: () => {
       enabled = !enabled;
       try { localStorage.setItem('kotoba_sound_on', enabled ? '1' : '0'); } catch (e) {}

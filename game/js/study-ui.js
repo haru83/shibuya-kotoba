@@ -2214,6 +2214,168 @@
   }
 
   // =========================================================================
+  // 6c. CYCLE 19: SHOP BOARD MENU COMPLETION + DISPLAY 3 SLOTS
+  // Board = menu list (tap an item to register its word; 5 slots incl.
+  // the board word). Display = today's word / due word / silhouette.
+  // Regular-customer stamp status rides along in both modals.
+  // =========================================================================
+  function regularLine(shopId) {
+    if (!Study || !Study.getShopRegular) return '';
+    const r = Study.getShopRegular(shopId);
+    const next = r.thresholds[r.level];
+    const stars = '★'.repeat(r.level) + '☆'.repeat(3 - r.level);
+    return `<div class="rpg-card"><span class="card-ex">단골 도장 ${stars} Lv.${r.level} · 소품 사용 ${r.total}회`
+      + `${next ? ` (다음 단계까지 ${next - r.total}회 · 종류별 하루 1회)` : ' · 최고 단골!'}</span></div>`;
+  }
+  function openShopBoardModal(shop) {
+    if (!rpgDialog || !shop || !Study) return;
+    const layout = window.ShibuyaInteriors ? window.ShibuyaInteriors.getIndoorLayout(shop.id) : null;
+    const menu = window.ShibuyaInteriors ? window.ShibuyaInteriors.getShopMenu(shop.id) : [];
+    if (!layout) return;
+    const items = [{ ...layout.word, price: 0, boardWord: true }]
+      .concat(menu.map(([word, reading, meaning, price]) => ({ word, reading, meaning, price })));
+    function render() {
+      const done = items.filter((it) => Study.codexState(it.word) === 'collected').length;
+      const rows = items.map((it, i) => {
+        const collected = Study.codexState(it.word) === 'collected';
+        return `
+          <div class="rpg-card">
+            <div class="rpg-card-head">
+              <strong>${collected ? '✓' : '・'} ${Study.escapeHtml(it.word)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.meaning)}</small></strong>
+              <span class="mini-tag gold">${it.price ? '¥' + it.price.toLocaleString() : (it.boardWord ? '안내판' : '—')}</span>
+            </div>
+            <div class="rpg-btn-row">
+              <span class="card-ex">${collected ? '도감 등록 완료' : '탭하면 발음과 함께 도감에 등록돼요'}</span>
+              <button type="button" class="btn-claim-quest btn-menu-item" data-i="${i}">${collected ? '발음 듣기' : '읽고 등록'}</button>
+            </div>
+          </div>`;
+      }).join('');
+      rpgDialogBody.innerHTML = `
+        <div class="phone-section-label">${ico('book')} ${Study.escapeHtml(layout.board[2])} (${Study.escapeHtml(layout.board[3])}) · ${Study.escapeHtml(shop.nameKo)} 메뉴 완성도 ${done}/${items.length}</div>
+        ${regularLine(shop.id)}
+        ${rows}`;
+      rpgDialogBody.querySelectorAll('.btn-menu-item').forEach((b) => {
+        b.addEventListener('click', () => {
+          const it = items[Number(b.dataset.i)];
+          if (!it) return;
+          const added = Study.registerWord({
+            word: it.word, reading: it.reading, meaning: it.meaning,
+            exampleJa: it.exampleJa || `「${it.word}」と書いてあります。`,
+            exampleKo: it.exampleKo || `「${it.meaning}」이라고 적혀 있어요.`,
+            source: `실내 메뉴 · ${shop.nameKo}`
+          });
+          if (added) Sound.reward(); else Sound.ui();
+          if (Sound.speakJP) Sound.speakJP(it.exampleJa || it.word, null, 2);
+          const doneNow = items.filter((x) => Study.codexState(x.word) === 'collected').length;
+          if (doneNow === items.length && Study.claimMenuCompletion && Study.claimMenuCompletion(shop.id)) {
+            Sound.levelUp();
+            toast(`${shop.nameKo} 메뉴 완성! +¥500 · XP +10`);
+          } else if (added) {
+            toast(`새 단어 등록! ${it.word}(${it.reading}) = ${it.meaning} · 메뉴 ${doneNow}/${items.length}`);
+          }
+          if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+          render();
+        });
+      });
+    }
+    render();
+    if (!rpgDialog.open) rpgDialog.showModal();
+  }
+
+  function openShopDisplayModal(shop, opts) {
+    if (!rpgDialog || !shop || !Study) return;
+    const night = !!(opts && opts.night);
+    // Silhouette slot is fixed per shop per KST day (seeded pick), so
+    // re-opening the display never rerolls the mystery word.
+    function silhouetteWord() {
+      if (!Study.pickUncollectedWord) return null;
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
+      let h = 2166136261;
+      const s = day + ':' + shop.id;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+      const rng = () => { h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h >>> 0) % 100000) / 100000; };
+      return Study.pickUncollectedWord(rng);
+    }
+    function render() {
+      const wotd = Study.getWordOfTheDay ? Study.getWordOfTheDay() : null;
+      const due = Study.getDueReviews ? Study.getDueReviews() : [];
+      const sil = silhouetteWord();
+      const slot1 = night
+        ? `<div class="rpg-card"><div class="rpg-card-head"><strong>夜のおすすめ <small>(よるのおすすめ) — 밤의 추천</small></strong><span class="mini-tag gold">밤 슬롯</span></div>
+           <div class="card-ex">밤에만 보이는 추천 메뉴예요. 夜(よる) = 밤</div>
+           <div class="rpg-btn-row"><span class="card-ex">탭하면 발음과 함께 등록돼요</span>
+           <button type="button" class="btn-claim-quest" id="btn-slot-night">읽고 등록</button></div></div>`
+        : (wotd
+          ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(wotd.word)} <small>(${Study.escapeHtml(wotd.reading)}) — ${Study.escapeHtml(wotd.meaning)}</small></strong><span class="mini-tag gold">오늘의 단어</span></div>
+             <div class="card-ex">${Study.escapeHtml(wotd.exampleJa || '')}</div>
+             <div class="rpg-btn-row"><span class="card-ex">${Study.codexState(wotd.word) === 'collected' ? '도감 등록 완료' : '오늘의 추천 단어예요'}</span>
+             <button type="button" class="btn-claim-quest" id="btn-slot-wotd">${Study.codexState(wotd.word) === 'collected' ? '발음 듣기' : '읽고 등록'}</button></div></div>`
+          : `<div class="rpg-card"><span class="card-ex">本日のおすすめ — 오늘의 단어를 불러오는 중이에요…</span></div>`);
+      const slot2 = due.length
+        ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(due[0].word)} <small>(${Study.escapeHtml(due[0].reading || '')}) — ${Study.escapeHtml(due[0].meaning || '')}</small></strong><span class="mini-tag gold">복습 기한 ${due.length}개</span></div>
+           <div class="card-ex">복습할 때가 된 단어가 진열돼 있어요.</div>
+           <div class="rpg-btn-row"><span class="card-ex">지금 복습하면 기억이 오래가요</span>
+           <button type="button" class="btn-claim-quest" id="btn-slot-due">복습하러 가기</button></div></div>`
+        : `<div class="rpg-card"><div class="rpg-card-head"><strong>復習 <small>(ふくしゅう) — 복습</small></strong><span class="mini-tag gold">복습 슬롯</span></div>
+           <div class="card-ex">지금은 복습 기한이 된 단어가 없어요. 새 단어를 모아보세요.</div></div>`;
+      const silSeen = sil && Study.codexState(sil.word) === 'seen';
+      const slot3 = sil
+        ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${silSeen ? Study.escapeHtml(sil.word) + ' <small>(' + Study.escapeHtml(sil.reading || '') + ')</small>' : '？？？ <small>첫 소리 「' + Study.escapeHtml((sil.reading || '?').charAt(0)) + '」</small>'}</strong><span class="mini-tag gold">실루엣 슬롯</span></div>
+           <div class="card-ex">${silSeen ? '발견한 단어예요. 뜻은 도감에서 수집하면 열려요.' : '아직 모르는 단어가 진열돼 있어요. 카테고리: ' + Study.escapeHtml(sil.categoryLabel || sil.category || '일본어')}</div>
+           <div class="rpg-btn-row"><span class="card-ex">${silSeen ? '도감에서 수집해 보세요' : '탭하면 발견 단계가 돼요 (뜻은 아직 비밀)'}</span>
+           <button type="button" class="btn-claim-quest" id="btn-slot-sil">${silSeen ? '발음 듣기' : '살펴보기'}</button></div></div>`
+        : `<div class="rpg-card"><span class="card-ex">실루엣 슬롯이 비어 있어요. 도감을 전부 모았네요!</span></div>`;
+      rpgDialogBody.innerHTML = `
+        <div class="phone-section-label">${ico('sparkle')} 本日のおすすめ 진열대 · ${Study.escapeHtml(shop.nameKo)}</div>
+        ${regularLine(shop.id)}
+        ${slot1}${slot2}${slot3}`;
+      const btnNight = document.getElementById('btn-slot-night');
+      if (btnNight) btnNight.addEventListener('click', () => {
+        const added = Study.registerWord({
+          word: '夜', reading: 'よる', meaning: '밤',
+          exampleJa: '夜のおすすめです。', exampleKo: '밤의 추천 메뉴예요.', source: '밤 진열대'
+        });
+        if (added) Sound.reward(); else Sound.ui();
+        if (Sound.speakJP) Sound.speakJP('夜のおすすめです。', null, 2);
+        toast(added ? '새 단어 등록! 夜(よる) = 밤' : '夜(よる) = 밤');
+        render();
+      });
+      const btnWotd = document.getElementById('btn-slot-wotd');
+      if (btnWotd && wotd) btnWotd.addEventListener('click', () => {
+        if (Study.markSeenWords) Study.markSeenWords(wotd.word);
+        const added = Study.registerWord({
+          word: wotd.word, reading: wotd.reading, meaning: wotd.meaning,
+          exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어'
+        });
+        if (added) Sound.reward(); else Sound.ui();
+        if (Sound.speakJP) Sound.speakJP(wotd.exampleJa || wotd.word, null, 2);
+        toast(added ? `새 단어 등록! ${wotd.word}(${wotd.reading}) = ${wotd.meaning}` : `${wotd.word}(${wotd.reading}) = ${wotd.meaning}`);
+        if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+        render();
+      });
+      const btnDue = document.getElementById('btn-slot-due');
+      if (btnDue) btnDue.addEventListener('click', () => {
+        rpgDialog.close();
+        if (window.KotobaGame && window.KotobaGame.openPhone) window.KotobaGame.openPhone('review');
+      });
+      const btnSil = document.getElementById('btn-slot-sil');
+      if (btnSil && sil) btnSil.addEventListener('click', () => {
+        if (Study.codexState(sil.word) === 'seen') {
+          Sound.ui();
+          if (Sound.speakJP) Sound.speakJP(sil.word, null, 2);
+        } else {
+          if (Study.markSeenWords) Study.markSeenWords(sil.word);
+          Sound.reward();
+          toast(`발견! ${sil.word}(${sil.reading}) — 뜻은 도감에서 수집하면 열려요`);
+        }
+        render();
+      });
+    }
+    render();
+    if (!rpgDialog.open) rpgDialog.showModal();
+  }
+
+  // =========================================================================
   // 7. DUNGEON CHEST / ELEVATOR SEAL / DELIVERY QUIZ MODAL
   // =========================================================================
   function openDungeonQuizModal(opts) {
@@ -2340,6 +2502,8 @@
     openFullMapModal,
     openRpgHubModal,
     openVendingModal,
+    openShopBoardModal,
+    openShopDisplayModal,
     openDungeonQuizModal
   };
 

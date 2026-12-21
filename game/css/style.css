@@ -3483,3 +3483,32 @@ body.theme-night .pet-bond-label {
 }
 .ending-stats span { font-size: 11px; font-weight: 800; color: #78716c; }
 .ending-stats strong { font-size: 17px; font-weight: 900; color: #2d2424; }
+
+/* Cycle 19 accessibility: font scale on reading surfaces only (combat
+   HUD geometry untouched), left-handed control layout mirror. */
+:root { --ui-font-scale: 1; }
+.toast-banner { font-size: calc(11px * var(--ui-font-scale)); }
+.quest-pill { font-size: calc(10px * var(--ui-font-scale)); }
+.q-sub { font-size: calc(9px * var(--ui-font-scale)); }
+.dlg-jp { font-size: calc(17px * var(--ui-font-scale)); }
+.dlg-kr { font-size: calc(12px * var(--ui-font-scale)); }
+.dlg-choice-btn .c-jp { font-size: calc(14px * var(--ui-font-scale)); }
+.dlg-choice-btn .c-kr { font-size: calc(10px * var(--ui-font-scale)); }
+.word-card-meaning { font-size: calc(12px * var(--ui-font-scale)); }
+#word-card-reading { font-size: calc(13px * var(--ui-font-scale)); }
+.card-ex { font-size: calc(11px * var(--ui-font-scale)); }
+.controls-row, .controls-toggle, .controls-reset { font-size: calc(12px * var(--ui-font-scale)); }
+.controls-hint { font-size: calc(10px * var(--ui-font-scale)); }
+.story-choice-jp { font-size: calc(17px * var(--ui-font-scale)); }
+.story-choice-ko { font-size: calc(13px * var(--ui-font-scale)); }
+
+body.lefty .hud-bottom { flex-direction: row-reverse; }
+body.lefty .left-control-zone { align-items: flex-end; }
+body.lefty .right-action-zone { align-items: flex-start; }
+body.lefty .joy-base { left: auto; right: 8px; }
+body.lefty .attack-btn { right: auto; left: 0; }
+body.lefty .dash-btn { left: auto; right: 0; }
+body.lefty .jump-btn { left: auto; right: 58px; }
+body.lefty .pet-atk-btn { left: auto; right: 2px; }
+body.lefty .ougi-btn { right: auto; left: 72px; }
+body.lefty .pet-bond-label { right: auto; left: 10px; }

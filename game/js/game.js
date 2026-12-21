@@ -592,7 +592,12 @@
     return {
       camSens: clampNum(r.camSens, 0.5, 2.0, 1.0),
       autoAlign: r.autoAlign !== false,
-      camDist: clampNum(r.camDist, 14, 38, 21.0)
+      camDist: clampNum(r.camDist, 14, 38, 21.0),
+      // Cycle 19 accessibility: font size step 0/1/2, left-handed
+      // layout, telegraph stripe pattern alongside color.
+      fontStep: [0, 1, 2].includes(r.fontStep) ? r.fontStep : 0,
+      lefty: r.lefty === true,
+      telePattern: r.telePattern === true
     };
   }
   // Sprint hysteresis: enter at near-full tilt, exit well below it, so
@@ -649,6 +654,40 @@
   })();
   function saveControlsSettings() {
     try { localStorage.setItem(CONTROLS_KEY, JSON.stringify(controlsSettings)); } catch (e) { /* storage unavailable */ }
+  }
+  // Cycle 19 accessibility application: font scale var for reading
+  // surfaces, lefty class for the control layout, and the telegraph
+  // pattern flag the dungeon/boss telegraph builders read.
+  const FONT_SCALES = [1, 1.18, 1.36];
+  function applyAccessibilitySettings() {
+    const scale = FONT_SCALES[controlsSettings.fontStep] || 1;
+    document.documentElement.style.setProperty('--ui-font-scale', String(scale));
+    document.body.classList.toggle('lefty', !!controlsSettings.lefty);
+    window.KotobaTelePattern = !!controlsSettings.telePattern;
+    const t = state && state.boss && state.boss.tele;
+    if (t) {
+      const tex = controlsSettings.telePattern ? telegraphStripeTexture() : null;
+      for (const m of [t.fanMat, t.fanFillMat, t.discMat]) {
+        if (m) { m.alphaMap = tex; m.needsUpdate = true; }
+      }
+    }
+  }
+  let teleStripeTex = null;
+  function telegraphStripeTexture() {
+    if (teleStripeTex) return teleStripeTex;
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64);
+    g.strokeStyle = '#fff'; g.lineWidth = 13;
+    for (let i = -2; i < 5; i++) {
+      g.beginPath(); g.moveTo(i * 24 - 16, 72); g.lineTo(i * 24 + 40, -8); g.stroke();
+    }
+    teleStripeTex = new THREE.CanvasTexture(c);
+    teleStripeTex.wrapS = THREE.RepeatWrapping;
+    teleStripeTex.wrapT = THREE.RepeatWrapping;
+    teleStripeTex.repeat.set(3, 3);
+    return teleStripeTex;
   }
   let lastCamDragAt = 0;
   let alignHoldTime = 0;
@@ -1259,7 +1298,12 @@
 
   function updateNpcProgressHud() {
     if (!Study) return;
-    if (window.ShibuyaNpcs) window.ShibuyaNpcs.refreshCompletionStates(Study);
+    if (window.ShibuyaNpcs) {
+      const stats0 = window.ShibuyaNpcs.refreshCompletionStates(Study);
+      // Cycle 19: minimap label shows the real NPC total, not a stale 55.
+      const mmLbl = document.getElementById('minimap-label');
+      if (mmLbl && stats0 && stats0.total > 0) mmLbl.textContent = `MAP · ${stats0.total} NPC`;
+    }
     if (state.mode === 'world') {
       const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
       syncQuestWaypoint(tracked);
@@ -2488,21 +2532,30 @@
   const BOSS_FAN_SEGMENTS = 36;
   function makeBossFanGeometry() {
     const positions = new Float32Array((BOSS_FAN_SEGMENTS + 2) * 3);
+    // Cycle 19: uv so the stripe alphaMap (telegraph pattern) can map.
+    const uvs = new Float32Array((BOSS_FAN_SEGMENTS + 2) * 2);
     const index = [];
     for (let i = 0; i < BOSS_FAN_SEGMENTS; i++) index.push(0, i + 1, i + 2);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(index);
     return geo;
   }
   function setBossFanArc(geo, centerAngle, halfAngle, radius) {
     const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
     pos.setXYZ(0, 0, 0, 0);
+    if (uv) uv.setXY(0, 0.5, 0.5);
     for (let i = 0; i <= BOSS_FAN_SEGMENTS; i++) {
       const a = centerAngle - halfAngle + (i / BOSS_FAN_SEGMENTS) * halfAngle * 2;
-      pos.setXYZ(i + 1, Math.cos(a) * radius, 0, Math.sin(a) * radius);
+      const x = Math.cos(a) * radius;
+      const z = Math.sin(a) * radius;
+      pos.setXYZ(i + 1, x, 0, z);
+      if (uv) uv.setXY(i + 1, 0.5 + x / (radius * 2), 0.5 + z / (radius * 2));
     }
     pos.needsUpdate = true;
+    if (uv) uv.needsUpdate = true;
     geo.computeBoundingSphere();
   }
   function hideBossTelegraph() {
@@ -2595,18 +2648,18 @@
     // Cycle 9 telegraph meshes (fan sector + fill, disc + ring), hidden
     // until a pattern wind-up starts. Rebuilt with the arena each entry.
     const fanGeo = makeBossFanGeometry();
-    const fanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const fanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
     const fan = new THREE.Mesh(fanGeo, fanMat);
     fan.renderOrder = 2;
     fan.frustumCulled = false;
     bossGroup.add(fan);
-    const fanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const fanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
     const fanFill = new THREE.Mesh(fanGeo, fanFillMat);
     fanFill.renderOrder = 3;
     fanFill.frustumCulled = false;
     fanFill.scale.setScalar(0.001);
     bossGroup.add(fanFill);
-    const discMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const discMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 36), discMat);
     disc.rotation.x = -Math.PI / 2;
     disc.renderOrder = 2;
@@ -3218,8 +3271,6 @@
 
     hudLayer.classList.remove('hidden');
     minimapWrap.classList.remove('hidden');
-    const mmLblW = document.getElementById('minimap-label');
-    if (mmLblW) mmLblW.textContent = 'MAP · 55 NPC';
     joystickZone.classList.remove('hidden');
     bossHud.classList.add('hidden');
     purgeHud.classList.add('hidden');
@@ -3410,8 +3461,12 @@
         lastCamDragAt = performance.now();
         continue;
       }
-      // Bottom-left is movement-thumb territory; camera drag starts right or upper area.
-      if (!state.camDrag.active && (t.clientX > window.innerWidth * 0.42 || t.clientY < window.innerHeight * 0.55)) {
+      // Movement-thumb territory is bottom-left (bottom-right in lefty
+      // mode); camera drag starts on the opposite side or upper area.
+      const camSide = controlsSettings.lefty
+        ? t.clientX < window.innerWidth * 0.58
+        : t.clientX > window.innerWidth * 0.42;
+      if (!state.camDrag.active && (camSide || t.clientY < window.innerHeight * 0.55)) {
         state.camDrag.active = true;
         state.camDrag.touchId = t.identifier;
         state.camDrag.lastX = t.clientX;
@@ -3644,7 +3699,16 @@
     state.player.yaw = seat.yaw || 0;
     state.player.dashTimer = 0;
     Sound.ui();
-    showToast(`${seat.label.replace('에 앉기', '')}에 앉아 쉬고 있어요… (이동 키 또는 Space로 일어나기)${timeChoice === 'auto' ? ' · 앉아 있으면 시간이 빨리 흘러요' : ''}`);
+    // Cycle 19: indoor seats count toward the regular stamp too.
+    let regMsg = '';
+    if (seat.indoor && state.activeShop && Study && Study.touchShopProp) {
+      const reg = Study.touchShopProp(state.activeShop.id, 'seat');
+      if (reg && reg.leveledUp) {
+        Sound.levelUp();
+        regMsg = ` · ${state.activeShop.nameKo} 단골 Lv.${reg.level} 달성! +¥${reg.rewardYen.toLocaleString()}`;
+      }
+    }
+    showToast(`${seat.label.replace('에 앉기', '')}에 앉아 쉬고 있어요… (이동 키 또는 Space로 일어나기)${timeChoice === 'auto' ? ' · 앉아 있으면 시간이 빨리 흘러요' : ''}${regMsg}`);
   }
 
   function standUpFromSeat() {
@@ -3743,52 +3807,27 @@
       return;
     }
     if (it.kind === 'indoor_prop' && it.prop) {
-      // Cycle 17: board = read the shop's word into the deck
-      // (registerWord is idempotent — re-reading only replays the
-      // meaning/example/pronunciation); display = today's single
-      // word-of-the-day (study-engine), seen + registered. No new
-      // save fields either way.
+      // Cycle 19: board opens the menu-completion list, display opens
+      // the 3-slot shelf (today / due / silhouette). Both count toward
+      // the shop's regular-customer stamp (once per kind per day).
       const prop = it.prop;
-      if (prop.kind === 'board' && prop.word) {
-        const w = prop.word;
-        const shopKo = state.activeShop ? state.activeShop.nameKo : '상점';
-        const added = Study && Study.registerWord
-          ? Study.registerWord({ ...w, source: `실내 안내판 · ${shopKo}` })
-          : false;
-        if (added) Sound.reward(); else Sound.ui();
-        spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '読む', 'break');
-        if (Sound.speakJP) Sound.speakJP(w.exampleJa || w.word, null, 2);
-        showToast(added
-          ? `새 단어 등록! ${w.word}(${w.reading}) = ${w.meaning} — ${w.exampleJa}`
-          : `${w.word}(${w.reading}) = ${w.meaning} · ${w.exampleJa} (${w.exampleKo})`, 4600);
-        updateHudBars();
-      } else if (prop.kind === 'display' && currentTimeMode === 'night') {
-        // Cycle 18: the display becomes the night menu after dark.
-        const w = TIME_WORDS.night;
-        const added = registerTimeWord('night');
-        if (added) Sound.reward(); else Sound.ui();
-        spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '夜', 'break');
-        if (Sound.speakJP) Sound.speakJP('夜のおすすめです。', null, 2);
-        showToast(`夜のおすすめ — 밤의 추천 메뉴예요. ${w.word}(${w.reading}) = ${w.meaning}${added ? ' · 새 단어 등록!' : ''}`, 4600);
-        updateHudBars();
-      } else if (prop.kind === 'display') {
-        const wotd = Study && Study.getWordOfTheDay ? Study.getWordOfTheDay() : null;
-        if (!wotd) {
-          Sound.ui();
-          showToast('本日のおすすめ — 오늘의 단어를 불러오는 중이에요…');
-        } else {
-          if (Study.markSeenWords) Study.markSeenWords(wotd.word);
-          const added = Study.registerWord({
-            word: wotd.word, reading: wotd.reading, meaning: wotd.meaning,
-            exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어'
-          });
-          if (added) Sound.reward(); else Sound.ui();
-          spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '見る', 'break');
-          if (Sound.speakJP) Sound.speakJP(wotd.exampleJa || wotd.word, null, 2);
-          showToast(`오늘의 단어 ${wotd.word}(${wotd.reading}) = ${wotd.meaning} — ${wotd.exampleJa}${added ? ' (복습 덱 등록!)' : ''}`, 4600);
-          updateHudBars();
-        }
+      const shop = state.activeShop;
+      if (!shop) return;
+      const reg = Study && Study.touchShopProp ? Study.touchShopProp(shop.id, prop.kind) : null;
+      if (reg && reg.leveledUp) {
+        Sound.levelUp();
+        showToast(`${shop.nameKo} 단골 Lv.${reg.level} 달성! +¥${reg.rewardYen.toLocaleString()}`, 4600);
+      } else {
+        Sound.ui();
       }
+      spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), prop.kind === 'board' ? '読む' : '見る', 'break');
+      if (prop.kind === 'board') {
+        withUI((ui) => { if (ui.openShopBoardModal) ui.openShopBoardModal(shop); });
+      } else if (prop.kind === 'display') {
+        const night = currentTimeMode === 'night';
+        withUI((ui) => { if (ui.openShopDisplayModal) ui.openShopDisplayModal(shop, { night }); });
+      }
+      updateHudBars();
       return;
     }
     if (it.kind === 'stamp_spot' && it.spot) {
@@ -4304,6 +4343,15 @@
   const camSensInput = document.getElementById('cam-sens');
   const camSensVal = document.getElementById('cam-sens-val');
   const btnAutoAlign = document.getElementById('btn-auto-align');
+  // Cycle 19 accessibility controls.
+  const btnFontStep = document.getElementById('btn-font-step');
+  const btnLefty = document.getElementById('btn-lefty');
+  const btnTelePattern = document.getElementById('btn-tele-pattern');
+  const bgmVolInput = document.getElementById('bgm-vol');
+  const bgmVolVal = document.getElementById('bgm-vol-val');
+  const sfxVolInput = document.getElementById('sfx-vol');
+  const sfxVolVal = document.getElementById('sfx-vol-val');
+  const FONT_STEP_LABELS = ['보통', '크게', '아주 크게'];
   function renderControlsSettings() {
     if (camSensInput) camSensInput.value = String(controlsSettings.camSens);
     if (camSensVal) camSensVal.textContent = controlsSettings.camSens.toFixed(1) + '×';
@@ -4312,8 +4360,30 @@
       btnAutoAlign.textContent = '카메라 자동 정렬 ' + (controlsSettings.autoAlign ? '켜짐' : '꺼짐');
       btnAutoAlign.setAttribute('aria-pressed', String(controlsSettings.autoAlign));
     }
+    if (btnFontStep) {
+      btnFontStep.textContent = '글자 크기: ' + FONT_STEP_LABELS[controlsSettings.fontStep];
+      btnFontStep.classList.toggle('active', controlsSettings.fontStep > 0);
+    }
+    if (btnLefty) {
+      btnLefty.textContent = '왼손 모드 ' + (controlsSettings.lefty ? '켜짐' : '꺼짐');
+      btnLefty.classList.toggle('active', !!controlsSettings.lefty);
+      btnLefty.setAttribute('aria-pressed', String(!!controlsSettings.lefty));
+    }
+    if (btnTelePattern) {
+      btnTelePattern.textContent = '위험 예고 줄무늬 ' + (controlsSettings.telePattern ? '켜짐' : '꺼짐');
+      btnTelePattern.classList.toggle('active', !!controlsSettings.telePattern);
+      btnTelePattern.setAttribute('aria-pressed', String(!!controlsSettings.telePattern));
+    }
+    if (Sound.getVolumes) {
+      const v = Sound.getVolumes();
+      if (bgmVolInput) bgmVolInput.value = String(v.bgm);
+      if (bgmVolVal) bgmVolVal.textContent = Math.round(v.bgm * 100) + '%';
+      if (sfxVolInput) sfxVolInput.value = String(v.sfx);
+      if (sfxVolVal) sfxVolVal.textContent = Math.round(v.sfx * 100) + '%';
+    }
   }
   renderControlsSettings();
+  applyAccessibilitySettings();
   if (btnControls && controlsPanel) {
     btnControls.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -4342,6 +4412,49 @@
       Sound.ui();
     });
   }
+  if (btnFontStep) {
+    btnFontStep.addEventListener('click', () => {
+      controlsSettings.fontStep = (controlsSettings.fontStep + 1) % 3;
+      applyAccessibilitySettings();
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      showToast('글자 크기: ' + FONT_STEP_LABELS[controlsSettings.fontStep]);
+    });
+  }
+  if (btnLefty) {
+    btnLefty.addEventListener('click', () => {
+      controlsSettings.lefty = !controlsSettings.lefty;
+      applyAccessibilitySettings();
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      showToast(controlsSettings.lefty ? '왼손 모드: 조이스틱이 오른쪽으로 이동했어요' : '왼손 모드 꺼짐');
+    });
+  }
+  if (btnTelePattern) {
+    btnTelePattern.addEventListener('click', () => {
+      controlsSettings.telePattern = !controlsSettings.telePattern;
+      applyAccessibilitySettings();
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      showToast(controlsSettings.telePattern ? '위험 예고에 줄무늬 패턴을 함께 표시해요' : '위험 예고 줄무늬 꺼짐');
+    });
+  }
+  if (bgmVolInput) {
+    bgmVolInput.addEventListener('input', () => {
+      if (Sound.setVolumes) Sound.setVolumes(parseFloat(bgmVolInput.value), undefined);
+      if (bgmVolVal) bgmVolVal.textContent = Math.round(parseFloat(bgmVolInput.value) * 100) + '%';
+    });
+  }
+  if (sfxVolInput) {
+    sfxVolInput.addEventListener('input', () => {
+      if (Sound.setVolumes) Sound.setVolumes(undefined, parseFloat(sfxVolInput.value));
+      if (sfxVolVal) sfxVolVal.textContent = Math.round(parseFloat(sfxVolInput.value) * 100) + '%';
+    });
+    sfxVolInput.addEventListener('change', () => Sound.ui());
+  }
   const btnControlsReset = document.getElementById('btn-controls-reset');
   if (btnControlsReset) {
     btnControlsReset.addEventListener('click', () => {
@@ -4349,7 +4462,12 @@
       controlsSettings.camSens = def.camSens;
       controlsSettings.autoAlign = def.autoAlign;
       controlsSettings.camDist = def.camDist;
+      controlsSettings.fontStep = def.fontStep;
+      controlsSettings.lefty = def.lefty;
+      controlsSettings.telePattern = def.telePattern;
+      if (Sound.setVolumes) Sound.setVolumes(1, 1);
       if (state.mode === 'world') state.cam.dist = def.camDist;
+      applyAccessibilitySettings();
       renderControlsSettings();
       saveControlsSettings();
       Sound.ui();

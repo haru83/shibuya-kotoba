@@ -24,21 +24,21 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c20">
-  <script defer src="js/lib/three.min.js?v=c20"></script>
-  <script defer src="js/lib/GLTFLoader.js?v=c20"></script>
-  <script defer src="js/data.js?v=c20"></script>
-  <script defer src="js/audio.js?v=c20"></script>
-  <script defer src="js/study-engine.js?v=c20"></script>
+  <link rel="stylesheet" href="css/style.css?v=c21">
+  <script defer src="js/lib/three.min.js?v=c21"></script>
+  <script defer src="js/lib/GLTFLoader.js?v=c21"></script>
+  <script defer src="js/data.js?v=c21"></script>
+  <script defer src="js/audio.js?v=c21"></script>
+  <script defer src="js/study-engine.js?v=c21"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c20"></script>
-  <script defer src="js/asset-loader.js?v=c20"></script>
-  <script defer src="js/shibuya-map.js?v=c20"></script>
-  <script defer src="js/shibuya-props.js?v=c20"></script>
-  <script defer src="js/npc-system.js?v=c20"></script>
-  <script defer src="js/game.js?v=c20"></script>
-  <script defer src="js/boot-loader.js?v=c20"></script>
-  <script defer src="js/daily-share.js?v=c20"></script>
+  <script defer src="js/toon.js?v=c21"></script>
+  <script defer src="js/asset-loader.js?v=c21"></script>
+  <script defer src="js/shibuya-map.js?v=c21"></script>
+  <script defer src="js/shibuya-props.js?v=c21"></script>
+  <script defer src="js/npc-system.js?v=c21"></script>
+  <script defer src="js/game.js?v=c21"></script>
+  <script defer src="js/boot-loader.js?v=c21"></script>
+  <script defer src="js/daily-share.js?v=c21"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -213,6 +213,17 @@
               <input id="cam-sens" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="카메라 감도">
             </label>
             <button id="btn-auto-align" class="controls-toggle active" type="button" aria-pressed="true">카메라 자동 정렬 켜짐</button>
+            <button id="btn-font-step" class="controls-toggle" type="button">글자 크기: 보통</button>
+            <button id="btn-lefty" class="controls-toggle" type="button" aria-pressed="false">왼손 모드 꺼짐</button>
+            <button id="btn-tele-pattern" class="controls-toggle" type="button" aria-pressed="false">위험 예고 줄무늬 꺼짐</button>
+            <label class="controls-row" for="bgm-vol">
+              <span>BGM 볼륨 <strong id="bgm-vol-val">100%</strong></span>
+              <input id="bgm-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="BGM 볼륨">
+            </label>
+            <label class="controls-row" for="sfx-vol">
+              <span>효과음·음성 볼륨 <strong id="sfx-vol-val">100%</strong></span>
+              <input id="sfx-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="효과음·음성 볼륨">
+            </label>
             <div class="controls-hint">조이스틱 끝까지 밀면 스프린트 · 두 손가락 핀치로 카메라 거리 조절</div>
             <button id="btn-controls-reset" class="controls-reset" type="button">기본값으로</button>
           </div>

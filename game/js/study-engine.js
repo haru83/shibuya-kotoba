@@ -536,7 +536,11 @@
         daily: { dateStr: '', talkPts: 0 }
       },
       writings: [],
-      levelTestResult: null
+      levelTestResult: null,
+      // Cycle 19 regular-customer stamps: per-shop prop use counts.
+      // shopId -> { board, display, seat, lastDay: {kind: dateStr},
+      // rewardedLevel, menuRewarded }
+      shopRegular: {}
     };
   }
 
@@ -591,6 +595,27 @@
       out.daily = {
         dateStr: typeof raw.daily.dateStr === 'string' ? raw.daily.dateStr : '',
         talkPts: cleanNum(raw.daily.talkPts)
+      };
+    }
+    return out;
+  }
+  // Cycle 19: shopRegular is additive; corrupt entries reset per-shop.
+  function sanitizeShopRegular(raw) {
+    const cleanNum = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    for (const [shopId, v] of Object.entries(raw)) {
+      if (!isPlainObject(v)) continue;
+      const lastDay = {};
+      if (isPlainObject(v.lastDay)) {
+        for (const k of ['board', 'display', 'seat']) {
+          if (typeof v.lastDay[k] === 'string') lastDay[k] = v.lastDay[k];
+        }
+      }
+      out[shopId] = {
+        board: cleanNum(v.board), display: cleanNum(v.display), seat: cleanNum(v.seat),
+        lastDay, rewardedLevel: Math.min(3, cleanNum(v.rewardedLevel)),
+        menuRewarded: v.menuRewarded === true
       };
     }
     return out;
@@ -659,6 +684,7 @@
           || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
       }
     };
+    merged.shopRegular = sanitizeShopRegular(parsed.shopRegular);
     merged.level = calculateLevel(merged.xp || 0);
     if (!CHARACTERS.some((c) => c.id === merged.activeCharacter)) merged.activeCharacter = 'shiba';
     merged.petBond = sanitizePetBond(parsed.petBond);
@@ -951,6 +977,67 @@
       return !!revealAll || codexState(entry.word) === 'collected';
     }
     return false;
+  }
+
+  // --- REGULAR-CUSTOMER STAMPS (cycle 19) ---
+  // Using a shop's board/display/seat counts once per kind per KST day,
+  // so variety across visits — not tap farming — builds the stamp card.
+  // Levels at 3/6/10 counted uses; level-up pays a small one-time yen
+  // reward via awardReward (defined below, hoisted function).
+  const REGULAR_THRESHOLDS = [3, 6, 10];
+  function regularLevel(total) {
+    let lv = 0;
+    for (const t of REGULAR_THRESHOLDS) if (total >= t) lv++;
+    return lv;
+  }
+  function getShopRegular(shopId) {
+    if (!isPlainObject(profile.shopRegular)) profile.shopRegular = {};
+    const r = isPlainObject(profile.shopRegular[shopId])
+      ? profile.shopRegular[shopId]
+      : { board: 0, display: 0, seat: 0, lastDay: {}, rewardedLevel: 0, menuRewarded: false };
+    const total = (r.board || 0) + (r.display || 0) + (r.seat || 0);
+    return { ...r, total, level: regularLevel(total), thresholds: REGULAR_THRESHOLDS.slice() };
+  }
+  function touchShopProp(shopId, kind) {
+    if (!shopId || !['board', 'display', 'seat'].includes(kind)) return null;
+    if (!isPlainObject(profile.shopRegular)) profile.shopRegular = {};
+    if (!isPlainObject(profile.shopRegular[shopId])) {
+      profile.shopRegular[shopId] = { board: 0, display: 0, seat: 0, lastDay: {}, rewardedLevel: 0, menuRewarded: false };
+    }
+    const r = profile.shopRegular[shopId];
+    if (!isPlainObject(r.lastDay)) r.lastDay = {};
+    const today = toDateStr(new Date());
+    const counted = r.lastDay[kind] !== today;
+    let leveledUp = false;
+    let rewardYen = 0;
+    if (counted) {
+      r.lastDay[kind] = today;
+      r[kind] = (r[kind] || 0) + 1;
+      const total = (r.board || 0) + (r.display || 0) + (r.seat || 0);
+      const lv = regularLevel(total);
+      if (lv > (r.rewardedLevel || 0)) {
+        r.rewardedLevel = lv;
+        leveledUp = true;
+        rewardYen = lv * 300;
+      }
+      saveProfile();
+      if (rewardYen) awardReward({ yen: rewardYen, xp: lv * 5 });
+    }
+    return { ...getShopRegular(shopId), counted, leveledUp, rewardYen };
+  }
+  // Menu completion reward: once per shop, when all 5 slots collected.
+  function claimMenuCompletion(shopId) {
+    if (!shopId) return false;
+    if (!isPlainObject(profile.shopRegular)) profile.shopRegular = {};
+    if (!isPlainObject(profile.shopRegular[shopId])) {
+      profile.shopRegular[shopId] = { board: 0, display: 0, seat: 0, lastDay: {}, rewardedLevel: 0, menuRewarded: false };
+    }
+    const r = profile.shopRegular[shopId];
+    if (r.menuRewarded) return false;
+    r.menuRewarded = true;
+    saveProfile();
+    awardReward({ yen: 500, xp: 10 });
+    return true;
   }
 
   // One uncollected vocab entry for guaranteed-word rewards (kotodama
@@ -1741,6 +1828,9 @@
     calculateFSRS,
     getFSRSPreviewIntervals,
     registerWord,
+    getShopRegular,
+    touchShopProp,
+    claimMenuCompletion,
     markSeenWords,
     isSeenWord,
     codexState,
