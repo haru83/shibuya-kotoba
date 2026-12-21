@@ -3656,6 +3656,105 @@
     return pool[Math.min(pool.length - 1, Math.floor(roll * pool.length))];
   }
 
+  // --- WORD COLLECTION GUIDE (cycle 158) ---
+  // The codex showed three-stage counts and filters, but not which
+  // seen words should be converted next or where new discoveries come
+  // from. This read model is pure: it never marks, registers, promotes
+  // or saves. Seen words queue oldest-first (legacy headword marks use
+  // their stored timestamp too), so a long-ignored discovery does not
+  // stay buried behind newer lesson vocabulary.
+  const SEEN_WORD_BATCH_SIZE = 5;
+  function seenWordTimestamp(entry) {
+    const seen = profile.seenWords || {};
+    const exact = Number(seen[deckKeyForEntry(entry)]);
+    if (Number.isFinite(exact) && exact > 0) return exact;
+    const legacy = Number(seen[String((entry && entry.word) || '').trim()]);
+    return Number.isFinite(legacy) && legacy > 0 ? legacy : Number.MAX_SAFE_INTEGER;
+  }
+  function seenWordQueue() {
+    const vocab = db.vocab || [];
+    const byWord = lazyDeckIndex();
+    return vocab
+      .map((w, index) => ({ w, index, state: codexStateWithDeckIndex(w, byWord) }))
+      .filter((x) => x.state === 'seen')
+      .sort((a, b) => (seenWordTimestamp(a.w) - seenWordTimestamp(b.w)) || (a.index - b.index))
+      .map((x) => x.w);
+  }
+  function getWordCollectionGuide() {
+    const vocab = db.vocab || [];
+    const byWord = lazyDeckIndex();
+    const categories = new Map();
+    let collected = 0;
+    let seenOnly = 0;
+    for (const w of vocab) {
+      const state = codexStateWithDeckIndex(w, byWord);
+      if (state === 'collected') collected++;
+      else if (state === 'seen') seenOnly++;
+      const id = String(w.category || 'other');
+      const cat = categories.get(id) || {
+        id, label: w.categoryLabel || id, total: 0, collected: 0, seenOnly: 0
+      };
+      cat.total++;
+      if (state === 'collected') cat.collected++;
+      else if (state === 'seen') cat.seenOnly++;
+      categories.set(id, cat);
+    }
+    const categoryRows = [...categories.values()].map((c) => ({
+      ...c,
+      remaining: c.total - c.collected,
+      percent: c.total ? Math.round((c.collected / c.total) * 100) : 0
+    })).sort((a, b) => (a.remaining - b.remaining)
+      || (b.percent - a.percent) || (a.total - b.total)
+      || a.label.localeCompare(b.label));
+    const nearestCategory = categoryRows.find((c) => c.remaining > 0) || null;
+    const queue = seenWordQueue();
+    const nextSeen = queue.slice(0, SEEN_WORD_BATCH_SIZE).map((w) => ({
+      id: w.id, word: w.word, reading: w.reading || '',
+      categoryLabel: w.categoryLabel || ''
+    }));
+    return {
+      total: vocab.length,
+      collected,
+      seenOnly,
+      discovered: collected + seenOnly,
+      unseen: Math.max(0, vocab.length - collected - seenOnly),
+      batchSize: SEEN_WORD_BATCH_SIZE,
+      nextSeen,
+      nearestCategory,
+      categories: categoryRows,
+      rows: [
+        { head: '발견한 단어부터 수집', detail: seenOnly
+          ? `오래전에 발견한 순서로 다음 ${Math.min(SEEN_WORD_BATCH_SIZE, seenOnly)}개를 한 번에 복습 덱에 넣을 수 있어요. 새 카드는 대기열에 들어가고 하루 승격 한도 안에서 오늘 복습으로 올라와요.`
+          : '발견만 한 단어가 없어요. 아래 경로에서 새 단어를 만나면 여기에 수집 대기열이 생겨요.' },
+        { head: '오늘의 단어 · 간판 · 레슨', detail: '오늘의 단어와 간판 퀴즈에서 만난 단어가 기록되고, 경어·애니·일기 어휘는 레슨을 열 때 발견 단계가 돼요. 퀴즈 정답이나 +복습으로 수집할 수 있어요.' },
+        { head: '가게 메뉴 · 진열대', detail: '가게 안내판 메뉴 단어를 하나씩 눌러 등록하고, 진열대 실루엣을 누르면 미수집 단어가 발견 단계로 열려요.' },
+        { head: '우체통 편지 · 언령 위습', detail: '우체통은 하루 1회 미수집 단어 1개를 발견 상태로 만들고, 미궁의 언령 위습을 잡으면 미수집 단어 1개가 바로 복습 덱에 등록돼요.' },
+        { head: '몬스터 · 명소 · 거리 가구', detail: '몬스터 이름 단어, 명소 도장 단어, 자판기·우체통 같은 거리 가구 단어는 처음 만날 때 복습 덱에 등록돼요.' }
+      ]
+    };
+  }
+  function addSeenWords(count) {
+    const wanted = clamp(Math.floor(Number(count) || SEEN_WORD_BATCH_SIZE), 1, 10);
+    const batch = seenWordQueue().slice(0, wanted);
+    const addedWords = [];
+    for (const w of batch) {
+      if (registerWord({
+        word: w.word, reading: w.reading, meaning: w.meaning, senseKey: w.senseKey,
+        exampleJa: w.exampleJa, exampleReading: w.exampleReading || '',
+        exampleKo: w.exampleKo, source: '단어 도감 발견 수집',
+        categoryLabel: w.categoryLabel, topicLabel: w.topicLabel,
+        silent: true
+      })) addedWords.push(w);
+    }
+    return {
+      added: addedWords.length,
+      words: addedWords,
+      dueCount: getDueReviewCount(),
+      waitingCount: getWaitingCount(),
+      guide: getWordCollectionGuide()
+    };
+  }
+
   // --- SRS DECK MANAGEMENT ---
   // Cycle 46 promotion priority (P1-6). The waiting queue used to be
   // pure FIFO, so a bulk lesson-vocab dump could sit in front of the
@@ -7669,6 +7768,8 @@
     BEGINNER_BATCH_SIZE,
     getBeginnerTrack,
     addBeginnerWords,
+    getWordCollectionGuide,
+    addSeenWords,
     pickUncollectedWord,
     getDueReviews,
     getDueReviewCount,

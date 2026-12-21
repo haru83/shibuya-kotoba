@@ -2574,6 +2574,21 @@
             : `다음은 <strong>${Study.escapeHtml(beginner.nextTopicLabel)}</strong> · ${beginner.nextWords.map((w) => Study.escapeHtml(w.word)).join(' · ')}`}</div>
           ${beginner.complete ? '' : `<button type="button" id="btn-beginner-add" class="btn-primary-sm" style="margin-top:8px">다음 기초 단어 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가</button>`}
         </div>` : '';
+      // Cycle 158: state counts alone did not say which seen words to
+      // convert next, which category is closest to complete, or where
+      // discoveries come from. The guide queues seen words oldest-first
+      // and offers one silent batch registration (promotion limits in
+      // the engine still govern how many become due today).
+      const collectionGuide = Study.getWordCollectionGuide ? Study.getWordCollectionGuide() : null;
+      const collectionGuideHtml = collectionGuide && collectionGuide.total ? `
+        <div class="phone-card word-collection-guide-summary">
+          <div class="phone-card-head"><strong>단어 수집 안내</strong><span class="mini-tag gold">${collectionGuide.collected}/${collectionGuide.total}</span></div>
+          <div class="card-ex">수집 ${collectionGuide.collected}개 · 발견만 ${collectionGuide.seenOnly}개 · 미발견 ${collectionGuide.unseen}개예요.${collectionGuide.nearestCategory ? ` 완성에 가장 가까운 카테고리는 <strong>${Study.escapeHtml(collectionGuide.nearestCategory.label)}</strong> ${collectionGuide.nearestCategory.collected}/${collectionGuide.nearestCategory.total}개로 ${collectionGuide.nearestCategory.remaining}개 남았어요.` : ' 모든 카테고리를 완성했어요.'}</div>
+          ${collectionGuide.nextSeen.length ? `<div class="card-ex">다음 수집 대기: ${collectionGuide.nextSeen.map((w) => `${Study.escapeHtml(w.word)}(${Study.escapeHtml(w.reading)})`).join(' · ')}</div>
+          <button type="button" id="btn-seen-words-add" class="btn-primary-sm" style="margin-top:8px">발견한 단어 다음 ${collectionGuide.nextSeen.length}개 복습 덱에 추가</button>` : ''}
+        </div>
+        <details class="phone-card word-collection-guide-details"><summary><strong>단어 발견 경로 ${collectionGuide.rows.length}가지</strong></summary>
+        ${collectionGuide.rows.map((r) => `<div class="word-collection-guide-row" style="margin-top:10px"><strong>${Study.escapeHtml(r.head)}</strong><div class="card-ex">${Study.escapeHtml(r.detail)}</div></div>`).join('')}</details>` : '';
       const hasOtherFilter = !!qLower || learnFilterCat !== 'all' || bmOnly;
       const stateEmpty = !filtered.length ? `<div class="phone-card codex-state-empty">${hasOtherFilter
         ? '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'
@@ -2584,7 +2599,7 @@
           : codexStateFilter === 'unseen'
             ? '아직 만나지 못한 단어가 없어요. 도감을 전부 발견했어요.'
             : '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'}</div>` : '';
-      listHeadHtml = codexHead + beginnerCard + stateBar + catBar + stateEmpty;
+      listHeadHtml = codexHead + beginnerCard + collectionGuideHtml + stateBar + catBar + stateEmpty;
       learnItems = filtered;
       learnItemHtml = (w) => {
         const codexSt = stateById.get(w.id);
@@ -2888,6 +2903,18 @@
           ? `입문 기초 ${res.added}개 등록! ${res.track.collected}/${res.track.total}개 · 오늘 복습 ${res.dueCount}개${res.waitingCount ? ` · 대기 ${res.waitingCount}개` : ''}`
           : '입문 기초 단어를 모두 수집했어요.');
         learnFilterCat = 'basics';
+        renderLearnTab();
+      });
+    }
+
+    const seenWordsBtn = phoneBody.querySelector('#btn-seen-words-add');
+    if (seenWordsBtn && Study.addSeenWords) {
+      seenWordsBtn.addEventListener('click', () => {
+        const res = Study.addSeenWords(5);
+        Sound.reward();
+        toast(res.added
+          ? `발견한 단어 ${res.added}개 등록! 수집 ${res.guide.collected}/${res.guide.total}개 · 오늘 복습 ${res.dueCount}개${res.waitingCount ? ` · 대기 ${res.waitingCount}개` : ''}`
+          : '발견만 한 단어가 없어요.');
         renderLearnTab();
       });
     }

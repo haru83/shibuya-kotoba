@@ -3220,6 +3220,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 157 main-story guide checked');
 }
 
+// Cycle 158: word-collection guide must stay wired in the vocab codex,
+// and its discovery routes (postbox seen mark, wisp registration,
+// lesson seen marks, shop silhouette seen mark) must still exist.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const dungeon = readFileSync(new URL('../game/js/dungeon-system.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getWordCollectionGuide(')
+    || !engine.includes('function addSeenWords(')
+    || !engine.includes('getWordCollectionGuide,')
+    || !engine.includes('addSeenWords,')) {
+    fatal.push('study-engine.js: cycle 158 word-collection guide missing or not exported');
+  }
+  if (!studyUi.includes('word-collection-guide-summary')
+    || !studyUi.includes('word-collection-guide-row')
+    || !studyUi.includes('btn-seen-words-add')
+    || !studyUi.includes('Study.getWordCollectionGuide')
+    || !studyUi.includes('Study.addSeenWords')) {
+    fatal.push('study-ui.js: cycle 158 word-collection guide missing from vocab codex');
+  }
+  for (const [name, text, lit] of [
+    ['quest-system.js', quest, 'Study.markSeenWords(word)'],
+    ['dungeon-system.js', dungeon, 'Study.pickUncollectedWord()'],
+    ['study-ui.js', studyUi, 'Study.markSeenWords(lesson.vocab || [])'],
+    ['study-ui.js', studyUi, 'Study.markSeenWords(sil)'],
+    ['study-engine.js', engine, "source: '단어 도감 발견 수집'"]
+  ]) {
+    if (!text.includes(lit)) fatal.push(`${name}: cycle 158 collection route drifted: ${lit}`);
+  }
+  console.log('cycle 158 word-collection guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
