@@ -31,6 +31,21 @@
   let learnLimit = 25;
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
+  // Cycle 15 review session: a bounded set (goal 10) instead of the raw
+  // due avalanche. rating-1 cards requeue at the session tail (max 2
+  // requeues); their FSRS lapse is submitted once, re-answers only
+  // graduate the card inside the session.
+  let reviewSession = null;
+  function startReviewSession() {
+    const goal = (Study && Study.REVIEW_SESSION_GOAL) || 10;
+    const queue = Study.getDueReviews().slice(0, goal).map((c) => c.word);
+    reviewSession = {
+      queue, goal: queue.length, done: 0,
+      submitted: {}, requeues: {}, complete: false
+    };
+    reviewFlipped = false;
+    return reviewSession;
+  }
   let onEncounterCloseCb = null;
 
   // --- Safari fallback for <dialog closedby="any"> (Modern Web Guidance) ---
@@ -64,7 +79,7 @@
     if (titleShibaSlot) titleShibaSlot.innerHTML = Study.renderShibaAvatarHtml(68, 'title-shiba');
     if (titleProfileSummary) {
       const due = Study.getDueReviews().length;
-      titleProfileSummary.innerHTML = `<span>LV.${p.level} ${Study.escapeHtml(Study.getLevelTitle(p.level))}</span><span class="meta-sep"></span><span class="meta-chip">${ico('flame')} ${p.streakDays}일</span><span class="meta-chip">${ico('paw')} ${p.stamps}</span><span class="meta-chip">복습 ${due}</span>`;
+      titleProfileSummary.innerHTML = `<span>LV.${p.level} ${Study.escapeHtml(Study.getLevelTitle(p.level))}</span><span class="meta-sep"></span><span class="meta-chip">${ico('flame')} ${p.streakDays}일</span><span class="meta-chip">${ico('paw')} ${p.stamps}</span><span class="meta-chip">${due > 0 ? `오늘 복습 ${Math.min(10, due)}` : '복습 완료'}</span>`;
     }
     document.body.classList.toggle('furigana-on', p.furiganaOn !== false);
     document.body.classList.toggle('pitch-on', p.pitchAccentOn !== false);
@@ -771,7 +786,7 @@
     phoneBody.innerHTML = '';
 
     if (activePhoneTab === 'home') renderHomeTab();
-    else if (activePhoneTab === 'review') renderReviewTab();
+    else if (activePhoneTab === 'review') { startReviewSession(); renderReviewTab(); }
     else if (activePhoneTab === 'learn') {
       // Learn tab lists every dataset; deferred ones may still be loading.
       if (Study.ensureData && !Study.db.allLoaded) {
@@ -902,17 +917,50 @@
     });
   }
 
-  // --- TAB 2: FSRS-4.5 REVIEW QUEUE ---
+  // --- TAB 2: FSRS-4.5 REVIEW SESSION (cycle 15: bounded session) ---
   function renderReviewTab() {
-    const due = Study.getDueReviews();
+    if (!reviewSession) startReviewSession();
     const allCount = Study.getAllDeckWords().length;
+    const waiting = Study.getWaitingCount ? Study.getWaitingCount() : 0;
 
-    if (due.length === 0) {
+    if (reviewSession.complete) {
+      const moreDue = Study.getDueReviews().length;
+      phoneBody.innerHTML = `
+        <div class="phone-card empty-state">
+          <div class="empty-ico">${ico('trophy')}</div>
+          <strong>오늘의 복습 세션 완료! (${reviewSession.done}/${reviewSession.goal})</strong>
+          <p>${moreDue > 0
+            ? '아직 복습이 남아 있지만, 오늘 세션은 여기까지 해도 충분해요. 내일 또 만나요!'
+            : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 하루 10개씩 복습으로 승격됩니다.` : ''}</p>
+          <button type="button" id="btn-review-done" class="btn-primary-sm" style="margin-top:10px">오늘은 여기까지</button>
+          ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : ''}
+        </div>
+      `;
+      phoneBody.querySelector('#btn-review-done').addEventListener('click', () => {
+        Sound.ui();
+        if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
+        else renderPhoneTab('home');
+      });
+      const moreBtn = phoneBody.querySelector('#btn-review-more');
+      if (moreBtn) moreBtn.addEventListener('click', () => {
+        Sound.ui();
+        startReviewSession();
+        renderReviewTab();
+      });
+      return;
+    }
+
+    if (!reviewSession.queue.length) {
+      if (reviewSession.goal > 0) {
+        reviewSession.complete = true;
+        renderReviewTab();
+        return;
+      }
       phoneBody.innerHTML = `
         <div class="phone-card empty-state">
           <div class="empty-ico">${ico('check')}</div>
           <strong>오늘 예정된 FSRS 복습 완료!</strong>
-          <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다. 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
+          <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다.${waiting > 0 ? ` 새 단어 ${waiting}개가 대기 중이며 하루 10개씩 복습으로 승격됩니다.` : ''} 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
           <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">+ 추천 단어 5개 복습 덱에 추가</button>
         </div>
       `;
@@ -929,21 +977,32 @@
           }
         }
         Sound.reward();
-        toast(`새 단어 ${added}개가 FSRS 복습 덱에 추가되었습니다!`);
+        const dueNow = Study.getDueReviews().length;
+        const waitingNow = Study.getWaitingCount ? Study.getWaitingCount() : 0;
+        toast(`새 단어 ${added}개 등록! 오늘 복습 ${dueNow}개${waitingNow > 0 ? ` · 대기 ${waitingNow}개 (하루 10개씩 승격)` : ''}`);
+        startReviewSession();
         renderReviewTab();
       });
       return;
     }
 
-    const card = due[0];
+    const card = Study.profile.fsrsDeck[reviewSession.queue[0]];
+    if (!card) {
+      reviewSession.queue.shift();
+      renderReviewTab();
+      return;
+    }
     const previews = Study.getFSRSPreviewIntervals(card);
     const p = Study.profile;
+    const pct = reviewSession.goal > 0
+      ? Math.round((reviewSession.done / reviewSession.goal) * 100) : 0;
 
     phoneBody.innerHTML = `
       <div class="review-meta-row">
-        <span class="enc-badge">FSRS-4.5 기억 엔진</span>
-        <span class="review-count">남은 복습: <strong>${due.length}</strong> / 전체 ${allCount}</span>
+        <span class="enc-badge">오늘의 복습 세션</span>
+        <span class="review-count">진행: <strong>${reviewSession.done} / ${reviewSession.goal}</strong> · 세션 남은 카드 ${reviewSession.queue.length}</span>
       </div>
+      <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
 
       <div class="fsrs-card">
         <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
@@ -982,11 +1041,38 @@
       phoneBody.querySelectorAll('.fsrs-rate').forEach((btn) => {
         btn.addEventListener('click', () => {
           const rating = Number(btn.dataset.r);
-          const res = Study.submitReview(card.word, rating);
+          const word = card.word;
+          // FSRS is submitted once per card per session; a requeued
+          // card's re-answer graduates it without double-scheduling.
+          let res = null;
+          if (!reviewSession.submitted[word]) {
+            res = Study.submitReview(word, rating);
+            reviewSession.submitted[word] = true;
+          }
+          reviewSession.queue.shift();
+          let requeued = false;
+          if (rating === 1 && (reviewSession.requeues[word] || 0) < 2) {
+            reviewSession.requeues[word] = (reviewSession.requeues[word] || 0) + 1;
+            reviewSession.queue.push(word);
+            requeued = true;
+          } else {
+            reviewSession.done++;
+          }
           reviewFlipped = false;
-          if (res) {
-            if (rating >= 3) Sound.parryOk(); else Sound.ui();
-            applyRewardFeedback(res.reward, `복습 완료! 다음 복습: ${res.item.intervalDays}일 후 (+${res.reward.xp} XP)`);
+          if (!reviewSession.queue.length) {
+            reviewSession.complete = true;
+            Sound.levelUp();
+          } else if (rating >= 3) {
+            Sound.parryOk();
+          } else {
+            Sound.ui();
+          }
+          if (res && res.reward) {
+            applyRewardFeedback(res.reward, requeued
+              ? '다시 — 이 세션 뒤에서 한 번 더 만나요.'
+              : `복습 완료! 다음 복습: ${res.item.intervalDays}일 후 (+${res.reward.xp} XP)`);
+          } else if (requeued) {
+            toast('다시 — 이 세션 뒤에서 한 번 더 만나요.');
           }
           renderReviewTab();
         });
@@ -1520,7 +1606,17 @@
   function openRpgHubModal(initialTab) {
     const Rpg = window.KotobaRpg;
     const D = window.KotobaRpgData;
-    if (!rpgDialog || !Rpg || !D) return;
+    if (!rpgDialog) return;
+    if (!Rpg || !D) {
+      // Cycle 15: rpg is lazy; load then reopen instead of dead-ending.
+      if (window.KotobaLazy) {
+        toast('불러오는 중…');
+        window.KotobaLazy.load('rpg')
+          .then(() => openRpgHubModal(initialTab))
+          .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
+      }
+      return;
+    }
     let tab = initialTab || 'quests';
 
     function render() {
@@ -1829,7 +1925,16 @@
   function openVendingModal() {
     const Rpg = window.KotobaRpg;
     const D = window.KotobaRpgData;
-    if (!rpgDialog || !Rpg || !D || !D.VENDING) return;
+    if (!rpgDialog) return;
+    if (!Rpg || !D || !D.VENDING) {
+      if (window.KotobaLazy) {
+        toast('불러오는 중…');
+        window.KotobaLazy.load('rpg')
+          .then(() => openVendingModal())
+          .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
+      }
+      return;
+    }
     function render() {
       const p = Study ? Study.profile : { yen: 0 };
       const rows = D.VENDING.map((v) => {

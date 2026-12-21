@@ -2,39 +2,75 @@
 // Heavy mode systems (interior/outskirts/dungeon/study-ui, ~88KB gzip) are
 // no longer parsed at boot; they load on first intent and are prefetched
 // during idle time after the title is up.
+// Cycle 15: rpg (rpg-data -> quest-system chain) + pet-system join the
+// lazy set (~27.5KB gzip off boot). They real-load on idle right after
+// the title is up (before the old prefetch queue), and every entry point
+// that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c16';
+  var VERSION = 'c17';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
     outskirts: { src: 'js/outskirts-system.js', global: 'ShibuyaOutskirts' },
-    dungeon: { src: 'js/dungeon-system.js', global: 'ShibuyaDungeon' }
+    dungeon: { src: 'js/dungeon-system.js', global: 'ShibuyaDungeon' },
+    // quest-system captures window.KotobaRpgData at top level, so the
+    // chain must run rpg-data first, sequentially.
+    rpg: { srcs: ['js/rpg-data.js', 'js/quest-system.js'], global: 'KotobaRpg' },
+    pet: { src: 'js/pet-system.js', global: 'ShibuyaPet' }
   };
   var pending = {};
   var loaded = {};
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src + '?v=' + VERSION;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('failed to load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
 
   function load(name) {
     var mod = MODULES[name];
     if (!mod) return Promise.reject(new Error('unknown module ' + name));
     if (window[mod.global]) { loaded[name] = true; return Promise.resolve(window[mod.global]); }
     if (pending[name]) return pending[name];
-    pending[name] = new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = mod.src + '?v=' + VERSION;
-      s.async = true;
-      s.onload = function () {
-        if (window[mod.global]) { loaded[name] = true; resolve(window[mod.global]); }
-        else { delete pending[name]; reject(new Error(name + ' loaded but ' + mod.global + ' missing')); }
-      };
-      s.onerror = function () { delete pending[name]; reject(new Error('failed to load ' + name)); };
-      document.head.appendChild(s);
+    var srcs = mod.srcs || [mod.src];
+    pending[name] = srcs.reduce(function (chain, src) {
+      return chain.then(function () { return loadScript(src); });
+    }, Promise.resolve()).then(function () {
+      if (!window[mod.global]) {
+        delete pending[name];
+        throw new Error(name + ' loaded but ' + mod.global + ' missing');
+      }
+      loaded[name] = true;
+      // Load-completion hooks: game.js listens for stamp-marker rebuild
+      // (rpg) and ShibuyaPet.init (pet). rpg also re-fires the existing
+      // kotoba:rpg-updated contract so HUD/quest pill refresh at once.
+      try {
+        window.dispatchEvent(new CustomEvent('kotoba:lazy-loaded', { detail: { name: name } }));
+        if (name === 'rpg') {
+          window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', {
+            detail: window.KotobaRpg ? window.KotobaRpg.state : null
+          }));
+        }
+      } catch (e) { /* hooks are cosmetic; load itself succeeded */ }
+      return window[mod.global];
+    }).catch(function (err) {
+      delete pending[name];
+      throw err;
     });
     return pending[name];
   }
 
-  // Idle prefetch: warm HTTP/SW cache without parsing. Skipped on
-  // data-saver / very slow connections so first paint stays cheap.
+  // Idle work after the title is up: real-load rpg -> pet first (they
+  // back the quest pill, stamp markers and pet commands, so parsing them
+  // beats merely warming cache), then prefetch the mode systems.
+  // Skipped entirely on data-saver / very slow connections; entry-point
+  // gates still load on demand in that case.
   function prefetchIdle() {
     var conn = navigator.connection;
     if (conn && (conn.saveData || /2g/.test(conn.effectiveType || ''))) return;
@@ -55,7 +91,13 @@
       if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 4000 });
       else setTimeout(step, 1500);
     };
-    schedule();
+    var startIdle = function () {
+      load('rpg').catch(function () {}).then(function () {
+        return load('pet').catch(function () {});
+      }).then(schedule);
+    };
+    if (window.requestIdleCallback) requestIdleCallback(startIdle, { timeout: 4000 });
+    else setTimeout(startIdle, 800);
   }
 
   window.KotobaLazy = {
@@ -81,7 +123,7 @@
       summary.innerHTML = '<span>LV.' + p.level + ' ' + Study.escapeHtml(Study.getLevelTitle(p.level)) + '</span>' +
         '<span class="meta-sep"></span><span class="meta-chip">' + ico('flame') + ' ' + p.streakDays + '일</span>' +
         '<span class="meta-chip">' + ico('paw') + ' ' + p.stamps + '</span>' +
-        '<span class="meta-chip">복습 ' + due + '</span>';
+        '<span class="meta-chip">' + (due > 0 ? '오늘 복습 ' + Math.min(10, due) : '복습 완료') + '</span>';
     }
     document.body.classList.toggle('furigana-on', p.furiganaOn !== false);
     document.body.classList.toggle('pitch-on', p.pitchAccentOn !== false);
@@ -95,23 +137,41 @@
     window.addEventListener('kotoba:profile-updated', updateTitleProfileCard);
     window.addEventListener('kotoba:study-ready', updateTitleProfileCard);
     Study.init();
+    var notice = Study.consumeStorageNotice ? Study.consumeStorageNotice() : null;
+    if (notice) {
+      setTimeout(function () {
+        if (window.KotobaGame && window.KotobaGame.showToast) window.KotobaGame.showToast(notice, 5200);
+      }, 900);
+    }
   }
+  window.addEventListener('kotoba:storage-recovered', function (e) {
+    var msg = e && e.detail && e.detail.message;
+    if (msg && window.KotobaGame && window.KotobaGame.showToast) {
+      window.KotobaGame.showToast(msg, 5200);
+    }
+  });
 
   // --- Title/HUD bindings that used to live in study-ui ---
   // Each stub no-ops once study-ui is loaded, because study-ui registers
   // its own handler for the same button (avoids double-fire).
-  function bindLazy(id, event, fn) {
+  function bindLazy(id, event, fn, extraModules) {
     var el = document.getElementById(id);
     if (!el) return;
     el.addEventListener(event, function (e) {
       if (window.KotobaUI) return; // study-ui's own handler will run
       e.stopPropagation();
-      load('study-ui').then(function (ui) { fn(ui); }).catch(function () {});
+      var jobs = [load('study-ui')].concat((extraModules || []).map(function (n) {
+        return load(n).catch(function () { return null; });
+      }));
+      Promise.all(jobs).then(function (res) { fn(res[0]); }).catch(function () {});
     });
   }
   bindLazy('btn-title-leveltest', 'click', function (ui) { ui.openLevelTest(); });
-  bindLazy('hud-quest', 'click', function (ui) { ui.openRpgHubModal('quests'); });
-  bindLazy('btn-item-rpg', 'pointerdown', function (ui) { ui.openRpgHubModal('quests'); });
+  // RPG hub needs study-ui AND rpg (cycle 15); load both in parallel.
+  // If study-ui is already up, its own handler runs and openRpgHubModal
+  // gates on rpg itself.
+  bindLazy('hud-quest', 'click', function (ui) { ui.openRpgHubModal('quests'); }, ['rpg']);
+  bindLazy('btn-item-rpg', 'pointerdown', function (ui) { ui.openRpgHubModal('quests'); }, ['rpg']);
   var shibaBtn = document.getElementById('hud-shiba-btn');
   if (shibaBtn) shibaBtn.addEventListener('click', function () {
     if (window.KotobaUI) return;

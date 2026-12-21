@@ -369,9 +369,15 @@
   scene.add(shibaPet.root);
   const petPos = { x: 1.4, z: 14.8, y: 0, vy: 0, yaw: Math.PI, trotPhase: 0 };
   let petJoyTimer = 0;
-  if (window.ShibuyaPet && window.ShibuyaPet.init) {
+  let petInitialized = false;
+  // Cycle 15: pet-system is lazy; init exactly once whenever it arrives
+  // (idle load, command gate, or already present at boot).
+  function ensurePetInit() {
+    if (petInitialized || !window.ShibuyaPet || !window.ShibuyaPet.init) return;
+    petInitialized = true;
     window.ShibuyaPet.init(fxLayer);
   }
+  ensurePetInit();
   if (window.ShibuyaAssets && window.ShibuyaAssets.preloadAll) {
     window.ShibuyaAssets.preloadAll(['dog_shiba', 'dog_poodle', 'dog_beagle', 'dog_pomeranian']);
   }
@@ -516,6 +522,32 @@
   function cityStampSpots() {
     return ((window.KotobaRpgData && window.KotobaRpgData.STAMP_SPOTS) || [])
       .filter((sp) => sp.zone === 'city');
+  }
+  // Cycle 15: rpg-data is lazy, so the OSM world may build before stamp
+  // spots exist. Marker creation is idempotent and re-runs on rpg load.
+  function createStampMarkers() {
+    if (!useOsmWorld) return;
+    for (const spot of cityStampSpots()) {
+      if (markerEls['stamp_' + spot.id]) continue;
+      const el = document.createElement('div');
+      el.className = 'world-marker interactive-marker shop-door-badge';
+      el.style.display = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (state.mode !== 'world') return;
+        const d = Math.hypot(spot.x - state.player.x, spot.z - state.player.z);
+        if (d <= 9) {
+          triggerInteract({ kind: 'stamp_spot', spot });
+        } else if (window.ShibuyaNpcs) {
+          window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + spot.id, x: spot.x, z: spot.z, name: `${spot.nameJa} 명소 도장`, zone: '시부야 관광' });
+          showToast(`GPS 설정: ${spot.nameJa} (${spot.nameKo}) 명소 도장 (${Math.round(d)}m)`);
+        }
+      });
+      fxLayer.appendChild(el);
+      markerEls['stamp_' + spot.id] = el;
+    }
+    refreshStampMarkers();
   }
   function refreshStampMarkers() {
     for (const spot of cityStampSpots()) {
@@ -908,27 +940,9 @@
     });
 
     // Cycle 13: landmark stamp-rally markers (photo spots). Click far =
-    // GPS waypoint, click near = collect the stamp.
-    for (const spot of cityStampSpots()) {
-      const el = document.createElement('div');
-      el.className = 'world-marker interactive-marker shop-door-badge';
-      el.style.display = 'none';
-      el.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        if (state.mode !== 'world') return;
-        const d = Math.hypot(spot.x - state.player.x, spot.z - state.player.z);
-        if (d <= 9) {
-          triggerInteract({ kind: 'stamp_spot', spot });
-        } else if (window.ShibuyaNpcs) {
-          window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + spot.id, x: spot.x, z: spot.z, name: `${spot.nameJa} 명소 도장`, zone: '시부야 관광' });
-          showToast(`GPS 설정: ${spot.nameJa} (${spot.nameKo}) 명소 도장 (${Math.round(d)}m)`);
-        }
-      });
-      fxLayer.appendChild(el);
-      markerEls['stamp_' + spot.id] = el;
-    }
-    refreshStampMarkers();
+    // GPS waypoint, click near = collect the stamp. Cycle 15: created via
+    // the idempotent helper because rpg-data may load after the world.
+    createStampMarkers();
 
     // Build 15 detailed 3D Shibuya storefronts flush on real OSM buildings + awnings!
     if (window.ShibuyaMap.buildShopfronts && Study.db.shops) {
@@ -1794,10 +1808,24 @@
   const chant = { active: false, tokens: [], picked: 0, tts: '', timeLeft: 0, maxTime: 6.0, order: [] };
   state.chantActive = false;
 
+  // Cycle 15 ougi recall: chant tokens are sentence pieces, not vocab
+  // entries, so only tokens that exactly match a collected deck word
+  // count as recall (due -> rating 3). Timeout is not a lapse: the
+  // sentence was never fully recalled, but no single word was missed.
+  function applyOugiRecall(tokens) {
+    if (!Study || !Study.submitCombatRecall || !Study.profile) return;
+    const seen = new Set();
+    (tokens || []).forEach((tk) => {
+      if (seen.has(tk) || !Study.profile.fsrsDeck[tk]) return;
+      seen.add(tk);
+      Study.submitCombatRecall(tk, true);
+    });
+  }
   function endChant(completed) {
     chant.active = false; state.chantActive = false;
     if (chantStrip) chantStrip.classList.add('hidden');
     if (completed) {
+      applyOugiRecall(chant.tokens);
       unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
       if (Study) { const r = Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2, questType: 'DIARY' }); handleStudyReward(r, '영창 완성 보너스! (+10 XP)'); }
     }
@@ -1897,6 +1925,7 @@
     });
 
     if (ougiPicked.length === ougiTargetTokens.length) {
+      applyOugiRecall(ougiTargetTokens);
       unleashOugiAttack(1.0, `文章奥義 발동! 「${ougiTargetTokens.join(' ')}」`, ttsStr);
       return;
     }
@@ -2012,7 +2041,10 @@
         });
       }
       if (Study) {
-            if (payload.srsWord) Study.registerWord(payload.srsWord);
+            // Cycle 15: sign-quiz answer = recall event (due cards move
+            // their FSRS schedule, reward-free; new words register).
+            if (payload.srsWord && Study.submitCombatRecall) Study.submitCombatRecall(payload.srsWord, true);
+            else if (payload.srsWord) Study.registerWord(payload.srsWord);
             Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
             const r = Study.awardReward({ xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' });
             dlgModal.classList.add('hidden');
@@ -2031,6 +2063,11 @@
           }
         } else {
           Sound.hit();
+          // Wrong answer on a due card is a lapse (rating 1); the
+          // onlyIfDue guard inside makes repeat clicks harmless.
+          if (Study && payload.srsWord && Study.submitCombatRecall) {
+            Study.submitCombatRecall(payload.srsWord, false);
+          }
           showToast(ch.reply);
         }
       });
@@ -2507,7 +2544,12 @@
       }
       if (Study) {
         if (pData && Array.isArray(pData.srsWords)) {
-          pData.srsWords.forEach((w) => Study.registerWord(w));
+          // Cycle 15: parry success = recall (due -> rating 3 light,
+          // new words register as before).
+          pData.srsWords.forEach((w) => {
+            if (Study.submitCombatRecall) Study.submitCombatRecall(w, true);
+            else Study.registerWord(w);
+          });
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
         const r = Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
@@ -2517,6 +2559,9 @@
       }
     } else {
       Sound.hit();
+      if (Study && pData && Array.isArray(pData.srsWords) && Study.submitCombatRecall) {
+        pData.srsWords.forEach((w) => Study.submitCombatRecall(w, false));
+      }
       state.hp = Math.max(10, state.hp - 22);
       state.shake = 0.35;
       showToast('패링 실패!' + (pData && pData.explanation ? ' ' + pData.explanation : ' 언령파에 피격되었습니다.'));
@@ -2557,9 +2602,37 @@
     if (window.KotobaUI) { fn(window.KotobaUI); return; }
     if (window.KotobaLazy) window.KotobaLazy.load('study-ui').then(fn).catch(() => showToast('로딩에 실패했어요. 다시 시도해 주세요.'));
   }
+  // Cycle 15 gates: rpg (rpg-data+quest) and pet are lazy. required=true
+  // blocks entry on load failure (dungeon/outskirts capture KotobaRpgData
+  // at module top level, so entering without it would crash); otherwise
+  // the action proceeds degraded, as it did before the split.
+  function ensureRpgThen(retry, required) {
+    if (window.KotobaRpg && window.KotobaRpgData) return false;
+    if (window.KotobaLazy) {
+      showToast('불러오는 중…');
+      window.KotobaLazy.load('rpg').then(retry).catch(() => {
+        if (required) showToast('로딩에 실패했어요. 다시 시도해 주세요.');
+        else retry();
+      });
+      return true;
+    }
+    if (required) { showToast('로딩에 실패했어요. 다시 시도해 주세요.'); return true; }
+    return false;
+  }
+  function ensurePetThen(retry) {
+    if (window.ShibuyaPet) { ensurePetInit(); return false; }
+    if (window.KotobaLazy) {
+      showToast('왕왕이를 불러오는 중…');
+      window.KotobaLazy.load('pet').then(() => { ensurePetInit(); retry(); })
+        .catch(() => showToast('로딩에 실패했어요. 다시 시도해 주세요.'));
+      return true;
+    }
+    return false;
+  }
 
   function enterShop(shop, autoTalkNpc) {
     if (!shop) return;
+    if (ensureRpgThen(() => enterShop(shop, autoTalkNpc))) return;
     if (lazyGate('interior', 'ShibuyaInteriors', () => enterShop(shop, autoTalkNpc))) return;
     if (Sound.shopBell) Sound.shopBell();
     else Sound.ui();
@@ -2724,6 +2797,9 @@
   }
 
   function enterOutskirts() {
+    // rpg-data must exist before outskirts-system evaluates (top-level
+    // capture), so the rpg gate runs before the module gate.
+    if (ensureRpgThen(() => enterOutskirts(), true)) return;
     if (lazyGate('outskirts', 'ShibuyaOutskirts', () => enterOutskirts())) return;
     advanceOnboarding('zone'); // leaving for Yoyogi ends the script quietly
     runDoorFade(() => {
@@ -2785,6 +2861,7 @@
   }
 
   function enterDungeon(floorNum) {
+    if (ensureRpgThen(() => enterDungeon(floorNum), true)) return;
     if (lazyGate('dungeon', 'ShibuyaDungeon', () => enterDungeon(floorNum))) return;
     const f = Math.max(1, Math.min(20, Number(floorNum) || 1));
     runDoorFade(() => {
@@ -3217,7 +3294,24 @@
   });
   window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
 
+  let startGamePending = false;
+  let startGameRpgAttempted = false;
   function startGame() {
+    // Cycle 15: onboarding skip decision reads RPG state (kills/quests);
+    // wait for the lazy rpg module so returning players are not sent
+    // back through the first-minute script. Pet loads alongside. One
+    // attempt only: on load failure the game still starts (degraded).
+    if (!window.KotobaRpg && window.KotobaLazy && !startGameRpgAttempted) {
+      if (startGamePending) return;
+      startGamePending = true;
+      startGameRpgAttempted = true;
+      showToast('불러오는 중…');
+      window.KotobaLazy.load('pet').then(ensurePetInit).catch(() => {});
+      window.KotobaLazy.load('rpg')
+        .then(() => { startGamePending = false; startGame(); })
+        .catch(() => { startGamePending = false; startGame(); });
+      return;
+    }
     titleScreen.classList.add('hidden');
     returnToWorld();
     Sound.ui();
@@ -3334,6 +3428,7 @@
       return;
     }
     if (it.kind === 'street_prop' && it.prop) {
+      if (ensureRpgThen(() => triggerInteract(it))) return;
       const prop = it.prop;
       const Rpg = window.KotobaRpg;
       if (prop.kind === 'vending') {
@@ -3377,6 +3472,7 @@
       return;
     }
     if (it.kind === 'stamp_spot' && it.spot) {
+      if (ensureRpgThen(() => triggerInteract(it))) return;
       const spot = it.spot;
       const Rpg = window.KotobaRpg;
       const res = Rpg && Rpg.collectStamp ? Rpg.collectStamp(spot) : null;
@@ -3585,24 +3681,30 @@
   const btnItemPet = document.getElementById('btn-item-pet');
   const btnItemMap = document.getElementById('btn-item-map');
 
+  function eatSnack() {
+    // Cycle 12: the HUD onigiri consumes a real inventory onigiri
+    // (HP +45 / SP +60) instead of a free full heal.
+    // Cycle 15: inventory lives in lazy rpg; not-loaded retries after
+    // load instead of falsely reporting "no onigiri".
+    if (ensureRpgThen(eatSnack)) return;
+    const Rpg = window.KotobaRpg;
+    if (!Rpg || !Rpg.removeItem || !Rpg.removeItem('onigiri', 1)) {
+      Sound.hit();
+      showToast('주먹밥이 없습니다! 약국 상점에서 구매하거나 항아리에서 얻으세요.');
+      return;
+    }
+    healPlayer(45, 60);
+    petJoyTimer = 1.1;
+    Sound.reward();
+    Sound.playItemVoice('onigiri', 'use', 'おにぎり、おいしい！');
+    const left = Rpg.getItemCount ? Rpg.getItemCount('onigiri') : 0;
+    showToast(`주먹밥을 먹었습니다. HP +45 · SP +60 (남은 주먹밥 ${left}개)`);
+    updateHudBars();
+  }
   if (btnItemSnack) {
     btnItemSnack.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      // Cycle 12: the HUD onigiri consumes a real inventory onigiri
-      // (HP +45 / SP +60) instead of a free full heal.
-      const Rpg = window.KotobaRpg;
-      if (!Rpg || !Rpg.removeItem || !Rpg.removeItem('onigiri', 1)) {
-        Sound.hit();
-        showToast('주먹밥이 없습니다! 약국 상점에서 구매하거나 항아리에서 얻으세요.');
-        return;
-      }
-      healPlayer(45, 60);
-      petJoyTimer = 1.1;
-      Sound.reward();
-      Sound.playItemVoice('onigiri', 'use', 'おにぎり、おいしい！');
-      const left = Rpg.getItemCount ? Rpg.getItemCount('onigiri') : 0;
-      showToast(`주먹밥을 먹었습니다. HP +45 · SP +60 (남은 주먹밥 ${left}개)`);
-      updateHudBars();
+      eatSnack();
     });
   }
   // --- COMPANION PET COMBAT, FEED & RECORDED STUDY VOICE SYSTEM ---
@@ -3724,6 +3826,7 @@
 
   function triggerPetCommandAttack() {
     closePetQuickMenu();
+    if (ensurePetThen(triggerPetCommandAttack)) return;
     if (!window.ShibuyaPet) return;
     const res = window.ShibuyaPet.commandAttack(petPos, state.player, getPetCombatHooks());
     if (!res.ok) {
@@ -3740,6 +3843,7 @@
 
   function triggerPetFeed() {
     closePetQuickMenu();
+    if (ensurePetThen(triggerPetFeed)) return;
     if (!window.ShibuyaPet) return;
     petJoyTimer = 1.6;
     if (petPos.y <= 0.05) petPos.vy = 6.5;
@@ -3757,6 +3861,7 @@
 
   function triggerPetStudyTalk() {
     closePetQuickMenu();
+    if (ensurePetThen(triggerPetStudyTalk)) return;
     if (!window.ShibuyaPet) return;
     petJoyTimer = 1.1;
     const res = window.ShibuyaPet.talkStudy();
@@ -5074,8 +5179,16 @@
     if (Study && hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
   });
   window.addEventListener('kotoba:rpg-updated', () => {
+    // Cycle 15: stamp markers may not exist yet if the world built
+    // before rpg-data arrived; creation is idempotent.
+    createStampMarkers();
     updateNpcProgressHud();
     updateHudBars();
+  });
+  window.addEventListener('kotoba:lazy-loaded', (e) => {
+    const name = e && e.detail && e.detail.name;
+    if (name === 'pet') ensurePetInit();
+    if (name === 'rpg') { createStampMarkers(); updateNpcProgressHud(); updateHudBars(); }
   });
 
   renderKotobaDock();

@@ -1,6 +1,12 @@
 (function () {
   const STORAGE_KEY = 'kotoba_shibuya_profile_v1';
   const TIMEZONE = 'Asia/Seoul';
+  // Cycle 15: save-format version + review-session / new-card pacing.
+  // Existing saves have no version field; they migrate in place (fields
+  // below are additive, due cards are never touched by the migration).
+  const PROFILE_VERSION = 2;
+  const REVIEW_SESSION_GOAL = 10;
+  const NEW_CARD_DAILY_LIMIT = 10;
 
   const CHARACTERS = [
     { id: 'shiba', name: '시바견', icon: 'dog', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
@@ -491,6 +497,7 @@
   // --- PROFILE STATE ---
   function defaultProfile() {
     return {
+      version: PROFILE_VERSION,
       xp: 0,
       level: 1,
       stamps: 6,
@@ -510,6 +517,9 @@
       seenWords: {},
       // Cycle 12 repeat-farm decay log (date-scoped; reset on date change).
       farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {} },
+      // Cycle 15 new-card pacing: how many waiting cards were promoted to
+      // due today (KST date-scoped, cap NEW_CARD_DAILY_LIMIT).
+      newCardPromotion: { dateStr: '', count: 0 },
       bookmarks: [],
       completed: { keigo: [], diaries: [], quotes: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
@@ -536,56 +546,157 @@
     return clamp(Math.round(((xp - cur) / (next - cur)) * 100), 0, 100);
   }
 
-  function loadProfile() {
+  // --- SAVE INTEGRITY (cycle 15) ---
+  // A corrupt main save used to parse-fail into a fresh default profile,
+  // and the first saveProfile() then overwrote the corrupt original, so
+  // recovery was impossible. Now: every save keeps the previous valid
+  // value under *_bak; load falls back main -> bak -> quarantine the
+  // corrupt raw under *_corrupt_<timestamp> and only then start fresh.
+  let storageNotice = null;
+  function isPlainObject(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+  function parseStoredObject(raw) {
+    const parsed = JSON.parse(raw);
+    if (!isPlainObject(parsed)) throw new Error('stored value is not an object');
+    return parsed;
+  }
+  function quarantineCorrupt(raw) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultProfile();
-      const parsed = JSON.parse(raw);
-      const base = defaultProfile();
-      const merged = {
-        ...base,
-        ...parsed,
-        // Pre-cycle-9 saves have no seenWords; a corrupt (non-object) value
-        // resets to empty instead of breaking the codex. Existing entries
-        // are kept verbatim.
-        seenWords: (parsed.seenWords && typeof parsed.seenWords === 'object' && !Array.isArray(parsed.seenWords))
-          ? { ...parsed.seenWords } : {},
-        farmLog: (parsed.farmLog && typeof parsed.farmLog === 'object' && !Array.isArray(parsed.farmLog))
-          ? {
-              dateStr: typeof parsed.farmLog.dateStr === 'string' ? parsed.farmLog.dateStr : '',
-              floors: (parsed.farmLog.floors && typeof parsed.farmLog.floors === 'object') ? { ...parsed.farmLog.floors } : {},
-              chests: (parsed.farmLog.chests && typeof parsed.farmLog.chests === 'object') ? { ...parsed.farmLog.chests } : {},
-              sideQuests: (parsed.farmLog.sideQuests && typeof parsed.farmLog.sideQuests === 'object') ? { ...parsed.farmLog.sideQuests } : {}
-            }
-          : { dateStr: '', floors: {}, chests: {}, sideQuests: {} },
-        completed: { ...base.completed, ...(parsed.completed || {}) },
-        daily: {
-          ...base.daily,
-          ...(parsed.daily || {}),
-          progress: { ...base.daily.progress, ...((parsed.daily && parsed.daily.progress) || {}) },
-          claimed: { ...((parsed.daily && parsed.daily.claimed) || {}) }
-        },
-        wardrobe: {
-          owned: Array.isArray(parsed.wardrobe && parsed.wardrobe.owned) ? parsed.wardrobe.owned : [],
-          equipped: (parsed.wardrobe && parsed.wardrobe.equipped && !Array.isArray(parsed.wardrobe.equipped))
-            ? parsed.wardrobe.equipped : {},
-          activeItemId: (parsed.wardrobe && parsed.wardrobe.activeItemId)
-            || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
-        }
-      };
-      merged.level = calculateLevel(merged.xp || 0);
-      if (!CHARACTERS.some((c) => c.id === merged.activeCharacter)) merged.activeCharacter = 'shiba';
-      return merged;
-    } catch (e) {
-      return defaultProfile();
+      localStorage.setItem(STORAGE_KEY + '_corrupt_' + Date.now(), raw);
+    } catch (e) { /* storage unavailable; nothing more we can do */ }
+  }
+  function sanitizeProfile(parsed) {
+    const base = defaultProfile();
+    const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
+    const deck = {};
+    if (isPlainObject(parsed.fsrsDeck)) {
+      for (const [k, v] of Object.entries(parsed.fsrsDeck)) {
+        if (isPlainObject(v)) deck[k] = v;
+      }
     }
+    const merged = {
+      ...base,
+      ...parsed,
+      version: PROFILE_VERSION,
+      xp: Math.max(0, num(parsed.xp, 0)),
+      stamps: num(parsed.stamps, base.stamps),
+      yen: num(parsed.yen, base.yen),
+      purifiedPct: num(parsed.purifiedPct, base.purifiedPct),
+      streakDays: Math.max(1, num(parsed.streakDays, 1)),
+      streakFreezes: Math.max(0, num(parsed.streakFreezes, base.streakFreezes)),
+      fsrsDeck: deck,
+      bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
+      writings: Array.isArray(parsed.writings) ? parsed.writings : [],
+      // Pre-cycle-9 saves have no seenWords; a corrupt (non-object) value
+      // resets to empty instead of breaking the codex. Existing entries
+      // are kept verbatim.
+      seenWords: isPlainObject(parsed.seenWords) ? { ...parsed.seenWords } : {},
+      farmLog: isPlainObject(parsed.farmLog)
+        ? {
+            dateStr: typeof parsed.farmLog.dateStr === 'string' ? parsed.farmLog.dateStr : '',
+            floors: isPlainObject(parsed.farmLog.floors) ? { ...parsed.farmLog.floors } : {},
+            chests: isPlainObject(parsed.farmLog.chests) ? { ...parsed.farmLog.chests } : {},
+            sideQuests: isPlainObject(parsed.farmLog.sideQuests) ? { ...parsed.farmLog.sideQuests } : {}
+          }
+        : { dateStr: '', floors: {}, chests: {}, sideQuests: {} },
+      newCardPromotion: isPlainObject(parsed.newCardPromotion)
+        ? {
+            dateStr: typeof parsed.newCardPromotion.dateStr === 'string' ? parsed.newCardPromotion.dateStr : '',
+            count: Math.max(0, num(parsed.newCardPromotion.count, 0))
+          }
+        : { dateStr: '', count: 0 },
+      completed: {
+        ...base.completed,
+        ...(isPlainObject(parsed.completed) ? parsed.completed : {}),
+        keigo: Array.isArray(parsed.completed && parsed.completed.keigo) ? parsed.completed.keigo : [],
+        diaries: Array.isArray(parsed.completed && parsed.completed.diaries) ? parsed.completed.diaries : [],
+        quotes: Array.isArray(parsed.completed && parsed.completed.quotes) ? parsed.completed.quotes : [],
+        signs: num(parsed.completed && parsed.completed.signs, 0),
+        parries: num(parsed.completed && parsed.completed.parries, 0),
+        writings: num(parsed.completed && parsed.completed.writings, 0)
+      },
+      daily: {
+        ...base.daily,
+        ...(isPlainObject(parsed.daily) ? parsed.daily : {}),
+        progress: { ...base.daily.progress, ...((parsed.daily && parsed.daily.progress) || {}) },
+        claimed: { ...((parsed.daily && parsed.daily.claimed) || {}) }
+      },
+      wardrobe: {
+        owned: Array.isArray(parsed.wardrobe && parsed.wardrobe.owned) ? parsed.wardrobe.owned : [],
+        equipped: isPlainObject(parsed.wardrobe && parsed.wardrobe.equipped)
+          ? parsed.wardrobe.equipped : {},
+        activeItemId: (parsed.wardrobe && parsed.wardrobe.activeItemId)
+          || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
+      }
+    };
+    merged.level = calculateLevel(merged.xp || 0);
+    if (!CHARACTERS.some((c) => c.id === merged.activeCharacter)) merged.activeCharacter = 'shiba';
+    return merged;
+  }
+
+  function loadProfile() {
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+    if (raw) {
+      try {
+        return sanitizeProfile(parseStoredObject(raw));
+      } catch (e) {
+        console.warn('KotobaStudy profile parse failed, trying backup:', e);
+        try {
+          const bak = localStorage.getItem(STORAGE_KEY + '_bak');
+          if (bak) {
+            const recovered = sanitizeProfile(parseStoredObject(bak));
+            storageNotice = '저장 데이터가 손상돼 백업으로 복구했어요.';
+            return recovered;
+          }
+        } catch (e2) { /* backup unusable too; quarantine below */ }
+        quarantineCorrupt(raw);
+        storageNotice = '저장 데이터를 읽지 못해 원본을 보관하고 새로 시작했어요.';
+        return defaultProfile();
+      }
+    }
+    // Main key missing (e.g. partial clear): a surviving backup still wins
+    // over a fresh start.
+    try {
+      const bak = localStorage.getItem(STORAGE_KEY + '_bak');
+      if (bak) {
+        const recovered = sanitizeProfile(parseStoredObject(bak));
+        storageNotice = '저장 데이터가 손상돼 백업으로 복구했어요.';
+        return recovered;
+      }
+    } catch (e) { /* no usable backup; first run */ }
+    return defaultProfile();
   }
 
   const profile = loadProfile();
+  // Ask the browser not to evict our save under storage pressure.
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) { /* best effort only */ }
+
+  function consumeStorageNotice() {
+    const notice = storageNotice;
+    storageNotice = null;
+    return notice;
+  }
 
   function saveProfile() {
+    profile.version = PROFILE_VERSION;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      const raw = JSON.stringify(profile);
+      const prev = localStorage.getItem(STORAGE_KEY);
+      if (prev && prev !== raw) {
+        // Keep the previous *valid* value as the backup buffer; never
+        // overwrite a good backup with a corrupt main value.
+        try {
+          parseStoredObject(prev);
+          localStorage.setItem(STORAGE_KEY + '_bak', prev);
+        } catch (e) { /* prev corrupt: keep older backup untouched */ }
+      }
+      localStorage.setItem(STORAGE_KEY, raw);
     } catch (e) {}
     window.dispatchEvent(new CustomEvent('kotoba:profile-updated', { detail: profile }));
   }
@@ -781,7 +892,13 @@
         reps: 0,
         lapses: 0,
         lastReviewAt: null,
-        nextReviewAt: new Date().toISOString() // immediately reviewable!
+        // Cycle 15: new cards wait instead of flooding the due queue.
+        // promoteQueuedWords() flips up to NEW_CARD_DAILY_LIMIT per day
+        // to active/due; pre-cycle-15 cards have no queueState and stay
+        // active exactly as before.
+        queueState: 'waiting',
+        queuedAt: new Date().toISOString(),
+        nextReviewAt: null
       };
       saveProfile();
       try {
@@ -789,6 +906,7 @@
           detail: { word: key, reading: entry.reading || '', meaning: entry.meaning || '', source: entry.source || '' }
         }));
       } catch (e) { /* card is cosmetic; never break registration */ }
+      promoteQueuedWords();
       return true;
     }
     // Already collected before cycle 9: backfill the seen mark once.
@@ -796,10 +914,53 @@
     return false;
   }
 
+  // Cycle 15: promote waiting new cards to due, capped per KST day so a
+  // big collection session cannot avalanche tomorrow's queue. Cards that
+  // were already due (including every pre-cycle-15 card) are untouched.
+  function promoteQueuedWords() {
+    const today = toDateStr(new Date());
+    if (!isPlainObject(profile.newCardPromotion) || profile.newCardPromotion.dateStr !== today) {
+      profile.newCardPromotion = { dateStr: today, count: 0 };
+    }
+    let quota = NEW_CARD_DAILY_LIMIT - (profile.newCardPromotion.count || 0);
+    if (quota <= 0) return 0;
+    const waiting = Object.values(profile.fsrsDeck)
+      .filter((item) => item.queueState === 'waiting')
+      .sort((a, b) => String(a.queuedAt || '').localeCompare(String(b.queuedAt || '')));
+    if (!waiting.length) return 0;
+    const nowIso = new Date().toISOString();
+    let promoted = 0;
+    for (const item of waiting) {
+      if (promoted >= quota) break;
+      item.queueState = 'active';
+      item.promotedAt = nowIso;
+      item.nextReviewAt = nowIso;
+      promoted++;
+    }
+    if (promoted > 0) {
+      profile.newCardPromotion.count += promoted;
+      saveProfile();
+    }
+    return promoted;
+  }
+
+  function getWaitingCount() {
+    return Object.values(profile.fsrsDeck)
+      .filter((item) => item.queueState === 'waiting').length;
+  }
+
+  function isDueWord(wordKey) {
+    const item = profile.fsrsDeck[String(wordKey || '').trim()];
+    if (!item || item.queueState === 'waiting') return false;
+    return !item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= Date.now();
+  }
+
   function getDueReviews() {
+    promoteQueuedWords();
     const nowMs = Date.now();
     return Object.values(profile.fsrsDeck)
-      .filter((item) => !item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs)
+      .filter((item) => item.queueState !== 'waiting'
+        && (!item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs))
       .sort((a, b) => new Date(a.nextReviewAt || 0) - new Date(b.nextReviewAt || 0));
   }
 
@@ -807,13 +968,47 @@
     return Object.values(profile.fsrsDeck);
   }
 
-  function submitReview(wordKey, rating) {
+  // opts: { reward: false } = schedule-only light path for combat recall
+  // (the fight already paid its own reward; no double ¥/XP/stamp).
+  // opts: { onlyIfDue: true } = never touch the schedule of a card that
+  // is not due, so repeat-farming a known word cannot inflate intervals.
+  function submitReview(wordKey, rating, opts) {
     const item = profile.fsrsDeck[wordKey];
     if (!item) return null;
+    if (opts && opts.onlyIfDue && !isDueWord(wordKey)) {
+      return { item, reward: null, skipped: true };
+    }
     const updated = calculateFSRS(item, rating, new Date());
     profile.fsrsDeck[wordKey] = { ...item, ...updated };
+    if (opts && opts.reward === false) {
+      saveProfile();
+      return { item: profile.fsrsDeck[wordKey], reward: null };
+    }
     const reward = awardReward({ xp: rating >= 3 ? 8 : 3, stamps: rating >= 3 ? 1 : 0, yen: 200, questType: 'REVIEW' });
     return { item: profile.fsrsDeck[wordKey], reward };
+  }
+
+  // Cycle 15 combat recall: a sign-quiz / parry answer is a real recall
+  // event. Collected + due -> light submitReview (3 correct / 1 wrong).
+  // Collected but not due -> schedule untouched. New word + correct ->
+  // register as before; new word + wrong -> seen only.
+  function submitCombatRecall(entry, correct) {
+    const key = String((typeof entry === 'string' ? entry : entry && entry.word) || '').trim();
+    if (!key) return null;
+    if (profile.fsrsDeck[key]) {
+      if (isDueWord(key)) {
+        const res = submitReview(key, correct ? 3 : 1, { reward: false, onlyIfDue: true });
+        return { action: 'reviewed', item: res && res.item };
+      }
+      markSeenWords(key);
+      return { action: 'skipped', item: profile.fsrsDeck[key] };
+    }
+    if (correct && entry && typeof entry === 'object') {
+      registerWord(entry);
+      return { action: 'registered', item: profile.fsrsDeck[key] || null };
+    }
+    markSeenWords(key);
+    return { action: 'seen', item: null };
   }
 
   // --- BOOKMARKS ---
@@ -946,6 +1141,7 @@
         }));
       }
 
+      promoteQueuedWords();
       window.dispatchEvent(new CustomEvent('kotoba:study-ready', { detail: db }));
       scheduleDeferredPrefetch();
       return db;
@@ -979,8 +1175,8 @@
     if (due.length > 0) {
       return {
         icon: 'repeat',
-        badge: 'FSRS 기억 유지율 최적 타이밍',
-        title: `지금 복습할 언령 단어 ${due.length}개 정화하기`,
+        badge: '오늘의 복습 세션 · FSRS 최적 타이밍',
+        title: `오늘의 복습 ${Math.min(REVIEW_SESSION_GOAL, due.length)}개 시작하기`,
         action: 'review'
       };
     }
@@ -1025,36 +1221,55 @@
     return copy;
   }
 
+  // Cycle 15 due-weighted prompts: half of sign-quiz / parry prompts are
+  // drawn from due cards first (seen/collected when nothing is due), so
+  // review actually happens inside play instead of by coincidence. The
+  // other half keeps the old random mix for new-word discovery.
+  function pickWeightedVocabTarget() {
+    if (Math.random() >= 0.5 || db.vocab.length < 4) return null;
+    const dueKeys = new Set(getDueReviews().map((i) => i.word));
+    const duePool = db.vocab.filter((w) => dueKeys.has(w.word));
+    if (duePool.length) return pickRandom(duePool);
+    const seenPool = db.vocab.filter((w) => profile.fsrsDeck[w.word] || isSeenWord(w.word));
+    return seenPool.length ? pickRandom(seenPool) : null;
+  }
+
+  function makeVocabSignQuiz(target, showPitch) {
+    const distractors = shuffle(db.vocab.filter((w) => w.id !== target.id && w.meaning !== target.meaning)).slice(0, 3);
+    const choices = shuffle([
+      { jp: target.meaning, kr: `정답 · ${target.reading}`, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning} (복습 덱 등록!)` },
+      ...distractors.map((d) => ({ jp: d.meaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${target.word}」는 「${target.meaning}」입니다.` }))
+    ]);
+    return {
+      kind: 'billboard',
+      speaker: `AI WANGWANG // ${target.categoryLabel}`,
+      hint: `예문: ${target.exampleKo}`,
+      jpHtml: `${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
+      tts: target.exampleJa || target.reading || target.word,
+      kr: '오염된 시부야 간판의 정확한 한국어 뜻은?',
+      choices,
+      srsWord: {
+        word: target.word,
+        reading: target.reading,
+        meaning: target.meaning,
+        exampleJa: target.exampleJa,
+        exampleKo: target.exampleKo,
+        source: `간판 해독 (${target.categoryLabel})`
+      }
+    };
+  }
+
   function getSignQuiz() {
     if (!db.loaded) return null;
-    const roll = Math.random();
     const showPitch = profile.pitchAccentOn;
 
+    const weighted = pickWeightedVocabTarget();
+    if (weighted) return makeVocabSignQuiz(weighted, showPitch);
+
+    const roll = Math.random();
     // 45% Topic Vocab, 30% Confusing Grammar, 25% Idioms
     if (roll < 0.45 && db.vocab.length >= 4) {
-      const target = pickRandom(db.vocab);
-      const distractors = shuffle(db.vocab.filter((w) => w.id !== target.id && w.meaning !== target.meaning)).slice(0, 3);
-      const choices = shuffle([
-        { jp: target.meaning, kr: `정답 · ${target.reading}`, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning} (복습 덱 등록!)` },
-        ...distractors.map((d) => ({ jp: d.meaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${target.word}」는 「${target.meaning}」입니다.` }))
-      ]);
-      return {
-        kind: 'billboard',
-        speaker: `AI WANGWANG // ${target.categoryLabel}`,
-        hint: `예문: ${target.exampleKo}`,
-        jpHtml: `${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
-        tts: target.exampleJa || target.reading || target.word,
-        kr: '오염된 시부야 간판의 정확한 한국어 뜻은?',
-        choices,
-        srsWord: {
-          word: target.word,
-          reading: target.reading,
-          meaning: target.meaning,
-          exampleJa: target.exampleJa,
-          exampleKo: target.exampleKo,
-          source: `간판 해독 (${target.categoryLabel})`
-        }
-      };
+      return makeVocabSignQuiz(pickRandom(db.vocab), showPitch);
     }
 
     if (roll < 0.75 && db.grammar.length > 0) {
@@ -1126,8 +1341,36 @@
 
   function getBossParryChallenge() {
     const showPitch = profile.pitchAccentOn;
-    if (db.animeQuotes.length > 0 && Math.random() < 0.65) {
-      const q = pickRandom(db.animeQuotes);
+    // Cycle 15: with 50% probability force a source (anime quote / keigo
+    // lesson) that contains a due word, else a seen/collected word.
+    let forced = null;
+    if (Math.random() < 0.5) {
+      const dueKeys = new Set(getDueReviews().map((i) => i.word));
+      const hasWord = (words, pred) => (words || []).some((v) => pred(v.word));
+      const animePool = db.animeQuotes || [];
+      const keigoPool = (db.keigo || []).filter((l) => l.quiz && l.quiz.length);
+      const dueSources = [
+        ...animePool.filter((q) => hasWord(q.vocabulary, (w) => dueKeys.has(w)))
+          .map((q) => ({ type: 'anime', item: q })),
+        ...keigoPool.filter((l) => hasWord(l.vocab, (w) => dueKeys.has(w)))
+          .map((l) => ({ type: 'keigo', item: l }))
+      ];
+      if (dueSources.length) {
+        forced = pickRandom(dueSources);
+      } else {
+        const seenPred = (w) => !!(profile.fsrsDeck[w] || isSeenWord(w));
+        const seenSources = [
+          ...animePool.filter((q) => hasWord(q.vocabulary, seenPred))
+            .map((q) => ({ type: 'anime', item: q })),
+          ...keigoPool.filter((l) => hasWord(l.vocab, seenPred))
+            .map((l) => ({ type: 'keigo', item: l }))
+        ];
+        if (seenSources.length) forced = pickRandom(seenSources);
+      }
+    }
+    if ((forced && forced.type === 'anime')
+      || (!forced && db.animeQuotes.length > 0 && Math.random() < 0.65)) {
+      const q = forced ? forced.item : pickRandom(db.animeQuotes);
       const opts = q.quiz.options.map((opt, idx) => ({
         tag: idx === q.quiz.correctIndex ? '言霊 COUNTER' : '선택지',
         jp: opt,
@@ -1148,7 +1391,9 @@
     }
     if (db.keigo.length > 0) {
       const voiced = db.keigo.filter((l) => l.audioFiles && l.audioFiles.length && l.quiz && l.quiz.length);
-      const lesson = pickRandom(voiced.length ? voiced : db.keigo.filter((l) => l.quiz && l.quiz.length));
+      const lesson = (forced && forced.type === 'keigo')
+        ? forced.item
+        : pickRandom(voiced.length ? voiced : db.keigo.filter((l) => l.quiz && l.quiz.length));
       if (lesson) {
         const q = lesson.quiz[0];
         const firstLine = lesson.dialogue && lesson.dialogue[0];
@@ -1402,7 +1647,14 @@
     pickUncollectedWord,
     getDueReviews,
     getAllDeckWords,
+    getWaitingCount,
+    promoteQueuedWords,
+    isDueWord,
     submitReview,
+    submitCombatRecall,
+    consumeStorageNotice,
+    REVIEW_SESSION_GOAL,
+    NEW_CARD_DAILY_LIMIT,
     isBookmarked,
     toggleBookmark,
     getTodayQuests,

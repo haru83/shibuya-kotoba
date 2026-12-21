@@ -4,6 +4,7 @@
 
   function defaultState() {
     return {
+      version: 2,
       inventory: {
         onigiri: 3,
         kaifuku_yaku: 1
@@ -26,43 +27,108 @@
     };
   }
 
-  function loadState() {
+  // --- SAVE INTEGRITY (cycle 15, same contract as study-engine) ---
+  // Backup buffer *_bak on every save; load falls back main -> bak ->
+  // quarantine corrupt raw under *_corrupt_<timestamp> -> fresh state.
+  function isPlainObject(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+  function parseStoredObject(raw) {
+    const parsed = JSON.parse(raw);
+    if (!isPlainObject(parsed)) throw new Error('stored value is not an object');
+    return parsed;
+  }
+  function notifyStorageRecovered(message) {
+    console.warn('KotobaRpg save recovery:', message);
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
-      const base = defaultState();
-      return {
-        ...base,
-        ...parsed,
-        inventory: { ...(parsed.inventory || base.inventory) },
-        ownedWeapons: Array.isArray(parsed.ownedWeapons) && parsed.ownedWeapons.length ? parsed.ownedWeapons : ['bokuto'],
-        equippedWeapon: parsed.equippedWeapon || 'bokuto',
-        activeQuests: parsed.activeQuests && typeof parsed.activeQuests === 'object' ? parsed.activeQuests : {},
-        completedQuests: Array.isArray(parsed.completedQuests) ? parsed.completedQuests : [],
-        unlockedElevators: Array.isArray(parsed.unlockedElevators) && parsed.unlockedElevators.length ? parsed.unlockedElevators : [1],
-        // Cycle 13 migration: pre-cycle-13 saves have no stamps/street;
-        // corrupt values reset to empty instead of breaking the rally.
-        stamps: (parsed.stamps && typeof parsed.stamps === 'object' && !Array.isArray(parsed.stamps))
-          ? { ...parsed.stamps } : {},
-        street: (parsed.street && typeof parsed.street === 'object' && !Array.isArray(parsed.street))
-          ? {
-              postboxDay: typeof parsed.street.postboxDay === 'string' ? parsed.street.postboxDay : '',
-              vendingBuys: Math.max(0, Number(parsed.street.vendingBuys) || 0)
-            }
-          : { postboxDay: '', vendingBuys: 0 },
-        stats: { ...base.stats, ...(parsed.stats || {}) }
-      };
-    } catch (e) {
-      return defaultState();
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('kotoba:storage-recovered', { detail: { message } }));
+      }, 0);
+    } catch (e) { /* toast is cosmetic */ }
+  }
+  function sanitizeState(parsed) {
+    const base = defaultState();
+    const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
+    return {
+      ...base,
+      ...parsed,
+      version: 2,
+      inventory: isPlainObject(parsed.inventory) ? { ...parsed.inventory } : { ...base.inventory },
+      ownedWeapons: Array.isArray(parsed.ownedWeapons) && parsed.ownedWeapons.length ? parsed.ownedWeapons : ['bokuto'],
+      equippedWeapon: typeof parsed.equippedWeapon === 'string' && parsed.equippedWeapon ? parsed.equippedWeapon : 'bokuto',
+      activeQuests: isPlainObject(parsed.activeQuests) ? parsed.activeQuests : {},
+      completedQuests: Array.isArray(parsed.completedQuests) ? parsed.completedQuests : [],
+      trackedQuestId: typeof parsed.trackedQuestId === 'string' ? parsed.trackedQuestId : base.trackedQuestId,
+      maxFloorReached: Math.max(0, num(parsed.maxFloorReached, 0)),
+      unlockedElevators: Array.isArray(parsed.unlockedElevators) && parsed.unlockedElevators.length ? parsed.unlockedElevators : [1],
+      // Cycle 13 migration: pre-cycle-13 saves have no stamps/street;
+      // corrupt values reset to empty instead of breaking the rally.
+      stamps: isPlainObject(parsed.stamps) ? { ...parsed.stamps } : {},
+      street: isPlainObject(parsed.street)
+        ? {
+            postboxDay: typeof parsed.street.postboxDay === 'string' ? parsed.street.postboxDay : '',
+            vendingBuys: Math.max(0, Number(parsed.street.vendingBuys) || 0)
+          }
+        : { postboxDay: '', vendingBuys: 0 },
+      stats: {
+        totalKills: Math.max(0, num(parsed.stats && parsed.stats.totalKills, 0)),
+        totalGathered: Math.max(0, num(parsed.stats && parsed.stats.totalGathered, 0)),
+        floorsCleared: Math.max(0, num(parsed.stats && parsed.stats.floorsCleared, 0))
+      }
+    };
+  }
+  function loadState() {
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+    if (raw) {
+      try {
+        return sanitizeState(parseStoredObject(raw));
+      } catch (e) {
+        try {
+          const bak = localStorage.getItem(STORAGE_KEY + '_bak');
+          if (bak) {
+            const recovered = sanitizeState(parseStoredObject(bak));
+            notifyStorageRecovered('모험 저장 데이터가 손상돼 백업으로 복구했어요.');
+            return recovered;
+          }
+        } catch (e2) { /* backup unusable too; quarantine below */ }
+        try {
+          localStorage.setItem(STORAGE_KEY + '_corrupt_' + Date.now(), raw);
+        } catch (e3) { /* storage unavailable */ }
+        notifyStorageRecovered('모험 저장 데이터를 읽지 못해 원본을 보관하고 새로 시작했어요.');
+        return defaultState();
+      }
     }
+    try {
+      const bak = localStorage.getItem(STORAGE_KEY + '_bak');
+      if (bak) {
+        const recovered = sanitizeState(parseStoredObject(bak));
+        notifyStorageRecovered('모험 저장 데이터가 손상돼 백업으로 복구했어요.');
+        return recovered;
+      }
+    } catch (e) { /* no usable backup; first run */ }
+    return defaultState();
   }
 
   const state = loadState();
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) { /* best effort only */ }
 
   function save() {
+    state.version = 2;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const raw = JSON.stringify(state);
+      const prev = localStorage.getItem(STORAGE_KEY);
+      if (prev && prev !== raw) {
+        try {
+          parseStoredObject(prev);
+          localStorage.setItem(STORAGE_KEY + '_bak', prev);
+        } catch (e) { /* prev corrupt: keep older backup untouched */ }
+      }
+      localStorage.setItem(STORAGE_KEY, raw);
     } catch (e) {}
     window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
   }
