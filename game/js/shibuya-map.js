@@ -1818,14 +1818,39 @@
       const isSubwayKiosk = minDim < 5.5 && Math.max(bw, bd) < 10.5 && Math.hypot(b.cx, b.cz) < 34;
       if (isSubwayKiosk) {
         const kH = 2.45;
+        // Align the visual box to the footprint's long axis instead of
+        // the world axes: these OSM polygons sit 5-9° off-axis, so the
+        // old axis-aligned glass box stuck out past the collision
+        // polygon at the corners (26-34% of its area was walk-through,
+        // user feedback 2026-12-21) while polygon corners were
+        // invisible walls. Project the footprint onto its long axis
+        // and register a collider for the exact visual box as well.
+        let longAng = 0, longLen = -1;
+        for (let i = 0; i < b.pts.length; i++) {
+          const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
+          const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+          if (L > longLen) { longLen = L; longAng = Math.atan2(c[1] - a[1], c[0] - a[0]); }
+        }
+        const ux = Math.cos(longAng), uz = Math.sin(longAng);
+        const vx = -uz, vz = ux;
+        let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+        for (const p of b.pts) {
+          const du = (p[0] - b.cx) * ux + (p[1] - b.cz) * uz;
+          const dv = (p[0] - b.cx) * vx + (p[1] - b.cz) * vz;
+          uMin = Math.min(uMin, du); uMax = Math.max(uMax, du);
+          vMin = Math.min(vMin, dv); vMax = Math.max(vMax, dv);
+        }
+        const kw = (uMax - uMin) * 0.98;
+        const kd = (vMax - vMin) * 0.98;
+        const kcx = b.cx + ux * (uMin + uMax) / 2 + vx * (vMin + vMax) / 2;
+        const kcz = b.cz + uz * (uMin + uMax) / 2 + vz * (vMin + vMax) / 2;
+        // THREE rotation.y: local +x maps to world (cos, -sin), so the
+        // long axis (angle longAng in xz) needs yaw = -longAng.
+        const yaw = -longAng;
         const subGroup = new THREE.Group();
-        subGroup.position.set(b.cx, 0, b.cz);
-        const yaw = bw >= bd ? 0 : Math.PI / 2;
+        subGroup.position.set(kcx, 0, kcz);
         subGroup.rotation.y = yaw;
-        // Match the collision footprint (was 0.86/0.82 shrunk, leaving
-        // invisible wall corners around the glass box).
-        const kw = Math.max(bw, bd) * 0.98;
-        const kd = Math.min(bw, bd) * 0.98;
+        addStaticCollider({ type: 'box', x: kcx, z: kcz, w: kw, d: kd, yaw, label: 'subway kiosk' });
         // Dark recessed stairwell opening + glazed side walls + steel corner posts
         const darkCore = new THREE.Mesh(new THREE.BoxGeometry(kw - 0.35, kH - 0.35, kd - 0.35), Toon.toonMat(0x1e293b));
         darkCore.position.y = (kH - 0.35) / 2;

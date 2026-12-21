@@ -513,6 +513,29 @@
     // until correct taught nothing; a retry draws a fresh question
     // and completes for reduced reward.
     let quizWrongCount = 0;
+    // Full-listen is the default (user feedback 2026-12-21): opening the
+    // conversation plays every turn in order, not just the first line.
+    // seqItems/playAll live outside render() so the play-all button and
+    // the opening autoplay share one path, and re-renders (Korean toggle,
+    // quiz retry) never retrigger playback.
+    const seqItems = (lesson.dialogue || []).map((line, i) => ({
+      text: line.text,
+      audio: lesson.audioFiles ? lesson.audioFiles[i] : null
+    }));
+    function playAll() {
+      Sound.playSequence(seqItems, (step) => {
+        playingLine = step;
+        encounterBody.querySelectorAll('.keigo-line').forEach((el) => {
+          el.classList.toggle('speaking', Number(el.dataset.lineIdx) === step);
+        });
+      }, () => {
+        // Preemption (per-line tap, quiz answer, close) skips onStep(-1),
+        // so clear the highlight here too.
+        playingLine = -1;
+        encounterBody.querySelectorAll('.keigo-line.speaking')
+          .forEach((el) => el.classList.remove('speaking'));
+      });
+    }
     function redrawQuiz() {
       quizAnswered = false;
       lessonQuiz = lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)];
@@ -523,10 +546,6 @@
     }
 
     function render() {
-      const seqItems = (lesson.dialogue || []).map((line, i) => ({
-        text: line.text,
-        audio: lesson.audioFiles ? lesson.audioFiles[i] : null
-      }));
       const hasStudioAudio = seqItems.some((x) => !!x.audio);
 
       const slots = speakerSlots(lesson.dialogue);
@@ -591,14 +610,7 @@
         ${quizHtml}
       `;
 
-      encounterBody.querySelector('#btn-keigo-playall').addEventListener('click', () => {
-        Sound.playSequence(seqItems, (step) => {
-          playingLine = step;
-          encounterBody.querySelectorAll('.keigo-line').forEach((el) => {
-            el.classList.toggle('speaking', Number(el.dataset.lineIdx) === step);
-          });
-        });
-      });
+      encounterBody.querySelector('#btn-keigo-playall').addEventListener('click', playAll);
 
       encounterBody.querySelector('#btn-keigo-kr').addEventListener('click', () => {
         showKr = !showKr;
@@ -638,6 +650,9 @@
         encounterBody.querySelectorAll('.enc-opt-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             if (quizAnswered) return;
+            // Answering means skipping the rest of the full-listen
+            // autoplay; don't let dialogue run over the result.
+            Sound.stopVoice();
             const chosen = lessonQuizOpts[Number(btn.dataset.optIdx)];
             const ok = chosen === q.answer;
             const resEl = encounterBody.querySelector('#keigo-quiz-result');
@@ -696,10 +711,10 @@
 
     render();
     if (!encounterDialog.open) encounterDialog.showModal();
-    // Play first line automatically with the recorded Gemini TTS MP3
-    if (lesson.dialogue && lesson.dialogue[0]) {
-      Sound.playVoice(lesson.audioFiles ? lesson.audioFiles[0] : null, lesson.dialogue[0].text, null, 0);
-    }
+    // Full listen by default: every turn plays in order on open
+    // (recorded Gemini TTS MP3s, TTS fallback per line). Closing the
+    // dialog stops the sequence via the encounter close handler.
+    playAll();
   }
 
   // =========================================================================
