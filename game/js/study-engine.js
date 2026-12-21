@@ -337,7 +337,7 @@
     return (c >= 0x30A1 && c <= 0x30F6) ? String.fromCodePoint(c - 0x60) : ch;
   }
   function rubyNormStr(str) { return [...str].map(rubyNormChar).join(''); }
-  function alignRubySegments(text, pronunciation) {
+  function alignRubySegmentsCompute(text, pronunciation) {
     const segs = [];
     let i = 0;
     while (i < text.length) {
@@ -395,6 +395,22 @@
       return res;
     }
     return solve(0, 0);
+  }
+  // Cycle 96: alignment is a pure function of (text, pronunciation)
+  // but the DP costs ~0.39ms for a typical keigo dialogue line and
+  // up to ~3.6ms for long ones (headless) — paid again on every
+  // parry prompt and every re-render of the same line. Cache the
+  // segment list by exact input pair; callers only read it.
+  const rubyAlignCache = new Map();
+  function alignRubySegments(text, pronunciation) {
+    const key = `${text}\u0000${pronunciation}`;
+    let out = rubyAlignCache.get(key);
+    if (out === undefined) {
+      out = alignRubySegmentsCompute(text, pronunciation);
+      if (rubyAlignCache.size > 6000) rubyAlignCache.clear();
+      rubyAlignCache.set(key, out);
+    }
+    return out;
   }
   function buildRubyHtml(text, pronunciation, showPitch) {
     if (!text) return '';
@@ -527,13 +543,41 @@
     if (!entry || typeof entry !== 'object') return '';
     return String(entry.senseKey || entry.senseId || '').trim();
   }
+  // Cycle 96: identity keys for dataset entries (keigo/anime/vocab
+  // objects are stable for the session) were recomputed on every
+  // batch scan — cardForEntryWithDeckIndex + isSeenWord over the
+  // 1,008 parry-source vocab entries cost ~10.4ms of deckKeyForEntry
+  // alone per full scan (headless), which made a fresh profile's
+  // parry the most expensive case (~5.8ms/call). Cache by entry
+  // identity, validated against every field the key derives from
+  // (word/reading/sense/cardType, plus source/meaning which feed
+  // inferCardType), so an in-place mutation can never serve a
+  // stale key.
+  const deckKeyCache = new WeakMap();
   function deckKeyForEntry(entry) {
     if (!entry || typeof entry !== 'object') return '';
+    const cached = deckKeyCache.get(entry);
+    if (cached
+      && cached.word === entry.word
+      && cached.reading === entry.reading
+      && cached.senseKey === entry.senseKey
+      && cached.senseId === entry.senseId
+      && cached.cardType === entry.cardType
+      && cached.source === entry.source
+      && cached.meaning === entry.meaning) {
+      return cached.key;
+    }
     const word = String(entry.word || '').trim();
-    if (!word) return '';
-    return ['v1', inferCardType(entry), word,
+    const key = !word ? '' : ['v1', inferCardType(entry), word,
       normalizedReading(entry.reading), senseKeyOf(entry)]
       .map((part) => encodeURIComponent(part)).join('|');
+    deckKeyCache.set(entry, {
+      word: entry.word, reading: entry.reading,
+      senseKey: entry.senseKey, senseId: entry.senseId,
+      cardType: entry.cardType, source: entry.source,
+      meaning: entry.meaning, key
+    });
+    return key;
   }
   // The identity key a deck card lives under. Cards carry cardKey
   // (stamped at registration/migration); fall back to deriving it
@@ -637,7 +681,10 @@
     const deck = profile.fsrsDeck || {};
     const exact = deck[deckKeyForEntry(entry)];
     if (exact) return exact;
-    const candidates = (byWord && byWord.get(String(entry.word).trim())) || [];
+    // Cycle 96: byWord may be a lazy getter so callers whose entries
+    // all resolve by exact key never pay the deck-index rebuild.
+    const index = typeof byWord === 'function' ? byWord() : byWord;
+    const candidates = (index && index.get(String(entry.word).trim())) || [];
     const compatible = candidates.filter((c) => cardMatchesEntry(c, entry));
     return resolveCompatibleCard(entry, compatible);
   }
@@ -3500,6 +3547,14 @@
     if (!isPlainObject(profile.newCardPromotion) || profile.newCardPromotion.dateStr !== today) {
       profile.newCardPromotion = { dateStr: today, count: 0 };
     }
+    // Cycle 96: getDueReviews() calls this on every parry/sign-quiz
+    // generation, and the quota check alone scanned the deck three
+    // times (forecast + waiting/active counts + interval cap) even
+    // when nothing was waiting. One waiting scan first; the quota
+    // path below is unchanged when waiting cards exist.
+    const waitingItems = Object.values(profile.fsrsDeck || {})
+      .filter((item) => item && item.queueState === 'waiting');
+    if (!waitingItems.length) return 0;
     const quota = getReviewWorkload().promotionQuota;
     if (quota <= 0) return 0;
     const nowMs = Date.now();
@@ -3510,8 +3565,7 @@
         missCounts[k] = (missCounts[k] || 0) + 1;
       }
     }
-    const waiting = Object.values(profile.fsrsDeck)
-      .filter((item) => item.queueState === 'waiting')
+    const waiting = waitingItems
       .map((item) => ({
         item,
         score: queuePriorityOf(item, nowMs, missCounts[cardKeyOf(item)] || missCounts[item.word] || 0)
@@ -5215,36 +5269,187 @@
     return pickRandom(uncompleted.length ? uncompleted : candidates);
   }
 
+  // Cycle 96: keigo quiz/voiced pools are pure functions of the
+  // loaded dataset; filtering all 300 lessons twice per parry
+  // generation was pure waste. Cache by dataset array identity
+  // (a reload replaces the array; length/endpoints validated too,
+  // same pattern as the cycle-92 difficulty bands).
+  let keigoPoolCache = null;
+  function keigoPools() {
+    const all = db.keigo || [];
+    if (!keigoPoolCache || keigoPoolCache.all !== all
+      || keigoPoolCache.length !== all.length
+      || keigoPoolCache.first !== all[0]
+      || keigoPoolCache.last !== all[all.length - 1]) {
+      keigoPoolCache = {
+        all,
+        length: all.length,
+        first: all[0],
+        last: all[all.length - 1],
+        quiz: all.filter((l) => l.quiz && l.quiz.length),
+        voiced: all.filter((l) => l.audioFiles && l.audioFiles.length && l.quiz && l.quiz.length)
+      };
+    }
+    return keigoPoolCache;
+  }
+
+  // Cycle 96: word -> parry sources index. A source can only match
+  // the due/seen predicates if one of its vocab entries shares a
+  // headword with a due/collected/seen word (card resolution and
+  // seen marks are both headword-keyed), so the forced scan only
+  // needs to run its exact original predicate over candidate
+  // sources. Candidates are returned in pool order, so the matched
+  // set — and the uniform pick over it — is identical to the full
+  // scan; sources with no overlapping headword are never touched.
+  // Headword segment of an identity key, without parseCardKey's
+  // full five-segment decode (candidate building touches every
+  // deck/seen key, so the cheap extraction matters).
+  function cardKeyWord(key) {
+    const parts = String(key || '').split('|');
+    if (parts.length !== 5 || parts[0] !== 'v1') return '';
+    try { return decodeURIComponent(parts[2]); } catch (e) { return ''; }
+  }
+  // Seen-fallback candidate headwords: every deck card word (plus
+  // identity-key words for hand-built decks) and every seen mark's
+  // word. Card words never mutate after registration and seen marks
+  // only accumulate, so the set is cached against deck/seen object
+  // identity + sizes + endpoint keys; any registration, mark, or
+  // profile replacement rebuilds it.
+  let seenCandidateCache = null;
+  function seenCandidateWords() {
+    const deck = profile.fsrsDeck || {};
+    const seen = profile.seenWords || {};
+    const deckKeys = Object.keys(deck);
+    const seenKeys = Object.keys(seen);
+    const cache = seenCandidateCache;
+    if (cache && cache.deck === deck && cache.seen === seen
+      && cache.deckSize === deckKeys.length
+      && cache.seenSize === seenKeys.length
+      && cache.deckFirst === deckKeys[0]
+      && cache.deckLast === deckKeys[deckKeys.length - 1]
+      && cache.seenFirst === seenKeys[0]
+      && cache.seenLast === seenKeys[seenKeys.length - 1]) {
+      return cache.words;
+    }
+    const words = new Set();
+    for (const key of deckKeys) {
+      const card = deck[key];
+      const word = String((card && card.word) || '').trim();
+      if (word) words.add(word);
+      const keyWord = cardKeyWord(key);
+      if (keyWord) words.add(keyWord);
+    }
+    for (const key of seenKeys) {
+      words.add(cardKeyWord(key) || key);
+    }
+    seenCandidateCache = {
+      deck, seen,
+      deckSize: deckKeys.length, seenSize: seenKeys.length,
+      deckFirst: deckKeys[0], deckLast: deckKeys[deckKeys.length - 1],
+      seenFirst: seenKeys[0], seenLast: seenKeys[seenKeys.length - 1],
+      words
+    };
+    return words;
+  }
+  let parrySourceIndexCache = null;
+  function parryCandidateSources(candidateWords) {
+    const animePool = db.animeQuotes || [];
+    const keigoPool = keigoPools().quiz;
+    let cache = parrySourceIndexCache;
+    if (!cache || cache.animePool !== animePool || cache.keigoPool !== keigoPool
+      || cache.animeLength !== animePool.length
+      || cache.keigoLength !== keigoPool.length
+      || cache.animeFirst !== animePool[0]
+      || cache.keigoFirst !== keigoPool[0]) {
+      const byWord = new Map();
+      const add = (words, kind, idx) => {
+        for (const v of words || []) {
+          const word = String((v && v.word) || '').trim();
+          if (!word) continue;
+          let slot = byWord.get(word);
+          if (!slot) { slot = { anime: new Set(), keigo: new Set() }; byWord.set(word, slot); }
+          slot[kind].add(idx);
+        }
+      };
+      animePool.forEach((q, i) => add(q.vocabulary, 'anime', i));
+      keigoPool.forEach((l, i) => add(l.vocab, 'keigo', i));
+      cache = {
+        animePool, keigoPool,
+        animeLength: animePool.length, keigoLength: keigoPool.length,
+        animeFirst: animePool[0], keigoFirst: keigoPool[0],
+        byWord
+      };
+      parrySourceIndexCache = cache;
+    }
+    const animeIdx = new Set();
+    const keigoIdx = new Set();
+    for (const word of candidateWords) {
+      const slot = cache.byWord.get(word);
+      if (!slot) continue;
+      for (const i of slot.anime) animeIdx.add(i);
+      for (const i of slot.keigo) keigoIdx.add(i);
+    }
+    return {
+      anime: [...animeIdx].sort((a, b) => a - b).map((i) => animePool[i]),
+      keigo: [...keigoIdx].sort((a, b) => a - b).map((i) => keigoPool[i])
+    };
+  }
+
   function getBossParryChallenge() {
     const showPitch = profile.pitchAccentOn;
     // Cycle 15: with 50% probability force a source (anime quote / keigo
     // lesson) that contains a due word, else a seen/collected word.
     let forced = null;
-    if (Math.random() < 0.5) {
+    // Cycle 96: with an empty deck and no seen marks the forced scan
+    // cannot match anything, yet it was the most expensive parry
+    // case (~5.8ms/call headless: due scan + seen scan over all
+    // 332 sources). Skip it; the random branch below is unchanged.
+    const hasDeckOrSeen = Object.keys(profile.fsrsDeck || {}).length > 0
+      || Object.keys(profile.seenWords || {}).length > 0;
+    if (hasDeckOrSeen && Math.random() < 0.5) {
       const dueCards = getDueReviews();
       const dueKeys = new Set(dueCards.map((i) => cardKeyOf(i)));
       const dueWords = new Set(dueCards.map((i) => i.word));
       const hasWord = (words, pred) => (words || []).some((v) => pred(v));
-      const animePool = db.animeQuotes || [];
-      const keigoPool = (db.keigo || []).filter((l) => l.quiz && l.quiz.length);
-      const byWord = deckCardsByWord();
+      // Lazy deck index + per-call entry memo: the due scan and the
+      // seen fallback resolve the same anime entries twice.
+      let byWord = null;
+      const lazyByWord = () => (byWord || (byWord = deckCardsByWord()));
+      const cardMemo = new Map();
+      const cardFor = (v) => {
+        let c = cardMemo.get(v);
+        if (c === undefined) {
+          c = cardForEntryWithDeckIndex(v, lazyByWord);
+          cardMemo.set(v, c);
+        }
+        return c;
+      };
+      const dueCandidateWords = new Set();
+      for (const card of dueCards) {
+        const word = String((card && card.word) || '').trim();
+        if (word) dueCandidateWords.add(word);
+        const keyWord = cardKeyWord(cardKeyOf(card));
+        if (keyWord) dueCandidateWords.add(keyWord);
+      }
+      const dueCandidates = parryCandidateSources(dueCandidateWords);
       const dueSources = [
-        ...animePool.filter((q) => hasWord(q.vocabulary, (v) => {
-            const c = cardForEntryWithDeckIndex(v, byWord);
+        ...dueCandidates.anime.filter((q) => hasWord(q.vocabulary, (v) => {
+            const c = cardFor(v);
             return c && dueKeys.has(cardKeyOf(c));
           }))
           .map((q) => ({ type: 'anime', item: q })),
-        ...keigoPool.filter((l) => hasWord(l.vocab, (v) => dueWords.has(v.word)))
+        ...dueCandidates.keigo.filter((l) => hasWord(l.vocab, (v) => dueWords.has(v.word)))
           .map((l) => ({ type: 'keigo', item: l }))
       ];
       if (dueSources.length) {
         forced = pickRandom(dueSources);
       } else {
-        const seenPred = (v) => !!(cardForEntryWithDeckIndex(v, byWord) || isSeenWord(v));
+        const seenPred = (v) => !!(cardFor(v) || isSeenWord(v));
+        const seenCandidates = parryCandidateSources(seenCandidateWords());
         const seenSources = [
-          ...animePool.filter((q) => hasWord(q.vocabulary, seenPred))
+          ...seenCandidates.anime.filter((q) => hasWord(q.vocabulary, seenPred))
             .map((q) => ({ type: 'anime', item: q })),
-          ...keigoPool.filter((l) => hasWord(l.vocab, seenPred))
+          ...seenCandidates.keigo.filter((l) => hasWord(l.vocab, seenPred))
             .map((l) => ({ type: 'keigo', item: l }))
         ];
         if (seenSources.length) forced = pickRandom(seenSources);
@@ -5284,10 +5489,10 @@
       };
     }
     if (db.keigo.length > 0) {
-      const voiced = db.keigo.filter((l) => l.audioFiles && l.audioFiles.length && l.quiz && l.quiz.length);
+      const pools = keigoPools();
       const lesson = (forced && forced.type === 'keigo')
         ? forced.item
-        : pickRandom(voiced.length ? voiced : db.keigo.filter((l) => l.quiz && l.quiz.length));
+        : pickRandom(pools.voiced.length ? pools.voiced : pools.quiz);
       if (lesson) {
         // Cycle 23: draw any of the lesson's quizzes (400 of 700 were
         // unreachable behind quiz[0]).

@@ -1488,6 +1488,40 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 95 idle-prefetch queue checked');
 }
 
+// Cycle 96: parry generation residual cost. A fresh profile was the
+// most expensive parry case (~5.8ms/call headless): the due/seen
+// forced-source scan resolved all 1,008 anime+keigo vocab entries
+// through cardForEntryWithDeckIndex + isSeenWord, each recomputing
+// deckKeyForEntry (encodeURIComponent x5 + type inference), the
+// keigo pools were re-filtered from 300 lessons twice per call,
+// promoteQueuedWords scanned the deck three times for its quota
+// even with nothing waiting, and ruby alignment DP (~0.39ms per
+// keigo line, up to ~3.6ms) reran for every prompt/re-render.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const token of ['const deckKeyCache = new WeakMap();',
+    'cached.meaning === entry.meaning',
+    'const rubyAlignCache = new Map();',
+    'function alignRubySegmentsCompute(text, pronunciation)',
+    'let keigoPoolCache = null;',
+    'function keigoPools()',
+    'const hasDeckOrSeen =',
+    'if (hasDeckOrSeen && Math.random() < 0.5)',
+    'const cardMemo = new Map();',
+    'function parryCandidateSources(candidateWords)',
+    'const dueCandidates = parryCandidateSources(dueCandidateWords);',
+    'const seenCandidates = parryCandidateSources(seenCandidateWords());',
+    'const lazyByWord =',
+    "const waitingItems = Object.values(profile.fsrsDeck || {})",
+    'if (!waitingItems.length) return 0;']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 96 wiring missing: ${token}`);
+  }
+  if (engine.includes("db.keigo.filter((l) => l.audioFiles")) {
+    fatal.push('study-engine.js: keigo voiced pool re-filtered per parry call (cycle 96)');
+  }
+  console.log('cycle 96 parry generation cost checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
