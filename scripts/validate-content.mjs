@@ -3498,6 +3498,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 167 bag search/category filter checked');
 }
 
+// Cycle 168: the six home reference guides must stay collapsed
+// <details> (38 rows buried WOTD/quests/travel ~4,500px down);
+// every guide renders through homeGuideHtml so none can drift
+// back to an always-expanded section.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'function homeGuideHtml', 'details class="home-guide"',
+    'home-guide-summary'
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 168 home guide missing: ${lit}`);
+  }
+  const calls = (studyUi.match(/return homeGuideHtml\(/g) || []).length;
+  if (calls !== 6) fatal.push(`study-ui.js: cycle 168 expected 6 homeGuideHtml guides, got ${calls}`);
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  if (!css.includes('.home-guide-summary')) {
+    fatal.push('style.css: cycle 168 home guide summary style missing');
+  }
+  console.log('cycle 168 home guide collapse checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

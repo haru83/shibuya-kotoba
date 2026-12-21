@@ -393,6 +393,21 @@
       ${rows}
     </div>`;
   }
+  // Cycle 168: home reference guides collapse. Six guides (38
+  // rows) sat between the today plan and WOTD/quests/travel,
+  // burying actionable content ~4,500px down a 5,369px home.
+  // Each guide is now a <details> whose summary keeps the label
+  // and the live summary numbers visible; rows expand on tap.
+  function homeGuideHtml(icon, label, summaryCls, summaryHtml, cardCls, rows) {
+    return `
+      <details class="home-guide">
+        <summary class="home-guide-summary">
+          <span class="phone-section-label">${ico(icon)} ${label}</span>
+          <span class="daily-reward-summary ${summaryCls}">${summaryHtml}</span>
+        </summary>
+        <div class="phone-card daily-reward-guide ${cardCls}">${rows}</div>
+      </details>`;
+  }
   // Cycle 139: today's remaining full-reward slots. The caps used
   // to reveal themselves only in the payoff toast after the player
   // had already spent the attempt; home now shows what is left and
@@ -408,12 +423,9 @@
         </div>
         <div class="daily-reward-detail">전액 ${Study.escapeHtml(row.fullReward)} · 이후 ${Study.escapeHtml(row.decayedReward)}${row.note ? `<br>${Study.escapeHtml(row.note)}` : ''}</div>
       </div>`).join('');
-    return `
-      <div class="phone-section-label">${ico('gift')} 오늘 전액 보상</div>
-      <div class="phone-card daily-reward-guide">
-        <div class="daily-reward-summary"><strong>전액 보상 ${guide.totalLeft}/${guide.totalCap}회 남음</strong><span>활동 ${guide.availableCount}종 가능 · ${guide.exhaustedCount}종 소진 · KST 자정 초기화</span></div>
-        ${rows}
-      </div>`;
+    return homeGuideHtml('gift', '오늘 전액 보상', '',
+      `<strong>전액 보상 ${guide.totalLeft}/${guide.totalCap}회 남음</strong><span>활동 ${guide.availableCount}종 가능 · ${guide.exhaustedCount}종 소진 · KST 자정 초기화</span>`,
+      '', rows);
   }
   // Cycle 141: weather/time/season rules. Durations, pause rules,
   // precipitation chances and snow share lived in game.js only.
@@ -441,12 +453,9 @@
         <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
         <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
       </div>`).join('');
-    return `
-      <div class="phone-section-label">${ico('sun')} 날씨·시간·계절</div>
-      <div class="phone-card daily-reward-guide weather-guide">
-        <div class="daily-reward-summary weather-guide-summary"><strong>지금 ${modeLabel[g.mode]} · ${weatherLabel[g.weather]} · ${seasonLabel[g.season]}${g.christmasWeek ? ' · 크리스마스 주간' : ''}</strong><span>${g.auto ? `자동 순환 중 · 다음은 ${modeLabel[g.nextMode]}` : '시간대 고정 중 · 시간 버튼으로 자동 순환 복귀'}</span></div>
-        ${rows}
-      </div>`;
+    return homeGuideHtml('sun', '날씨·시간·계절', 'weather-guide-summary',
+      `<strong>지금 ${modeLabel[g.mode]} · ${weatherLabel[g.weather]} · ${seasonLabel[g.season]}${g.christmasWeek ? ' · 크리스마스 주간' : ''}</strong><span>${g.auto ? `자동 순환 중 · 다음은 ${modeLabel[g.nextMode]}` : '시간대 고정 중 · 시간 버튼으로 자동 순환 복귀'}</span>`,
+      'weather-guide', rows);
   }
   // Cycle 142: rare-event chances. Golden/wisp/storm/golden-node
   // odds and payouts lived in dungeon/outskirts code only.
@@ -469,12 +478,9 @@
         <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
         <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
       </div>`).join('');
-    return `
-      <div class="phone-section-label">${ico('star')} 희귀 이벤트</div>
-      <div class="phone-card daily-reward-guide rare-guide">
-        <div class="daily-reward-summary rare-guide-summary"><strong>오늘 미궁 희귀 기회 ${g.unclaimedCount}/${g.eligibleFloors.length}층 남음</strong><span>${g.claimedCount ? `사용한 층: ${g.claimedFloors.map((f) => f + 'F').join(' · ')}` : '아직 사용한 층이 없어요'} · KST 자정 초기화</span></div>
-        ${rows}
-      </div>`;
+    return homeGuideHtml('star', '희귀 이벤트', 'rare-guide-summary',
+      `<strong>오늘 미궁 희귀 기회 ${g.unclaimedCount}/${g.eligibleFloors.length}층 남음</strong><span>${g.claimedCount ? `사용한 층: ${g.claimedFloors.map((f) => f + 'F').join(' · ')}` : '아직 사용한 층이 없어요'} · KST 자정 초기화</span>`,
+      'rare-guide', rows);
   }
   // Cycle 144: special-mode rules. Boss/purge/arena demands and
   // payoffs lived in game code only; home now explains them and
@@ -512,12 +518,9 @@
         <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
       </div>`).join('');
     const leftModes = [g.boss, g.purge, g.arena].filter((m) => !m.today.exhausted).length;
-    return `
-      <div class="phone-section-label">${ico('sword')} 특수 모드</div>
-      <div class="phone-card daily-reward-guide special-guide">
-        <div class="daily-reward-summary special-guide-summary"><strong>오늘 전액 보상 남은 모드 ${leftModes}/3종</strong><span>보스 ${g.boss.today.left}/${g.boss.today.cap} · 봉인 ${g.purge.today.left}/${g.purge.today.cap} · 아레나 ${g.arena.today.left}/${g.arena.today.cap}체 · KST 자정 초기화</span></div>
-        ${rows}
-      </div>`;
+    return homeGuideHtml('sword', '특수 모드', 'special-guide-summary',
+      `<strong>오늘 전액 보상 남은 모드 ${leftModes}/3종</strong><span>보스 ${g.boss.today.left}/${g.boss.today.cap} · 봉인 ${g.purge.today.left}/${g.purge.today.cap} · 아레나 ${g.arena.today.left}/${g.arena.today.cap}체 · KST 자정 초기화</span>`,
+      'special-guide', rows);
   }
   // Cycle 153: street-furniture rules. Vending 40% pricing, the
   // once-a-day postbox letter, bus-stop landmark GPS, planter
@@ -540,12 +543,9 @@
         <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
         <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
       </div>`).join('');
-    return `
-      <div class="phone-section-label">${ico('city')} 거리 가구 안내</div>
-      <div class="phone-card daily-reward-guide street-guide">
-        <div class="daily-reward-summary street-guide-summary"><strong>${g.postbox.doneToday ? '오늘 우체통 편지 확인 완료' : '오늘 우체통 편지 확인 가능'}</strong><span>자판기 누적 ${g.vending.buys}회 · 편지는 KST 자정 초기화</span></div>
-        ${rows}
-      </div>`;
+    return homeGuideHtml('city', '거리 가구 안내', 'street-guide-summary',
+      `<strong>${g.postbox.doneToday ? '오늘 우체통 편지 확인 완료' : '오늘 우체통 편지 확인 가능'}</strong><span>자판기 누적 ${g.vending.buys}회 · 편지는 KST 자정 초기화</span>`,
+      'street-guide', rows);
   }
   // Cycle 145: daily-quest + weekly-goal rules. Composition,
   // shared per-type progress, claim expiry and the weekly legs
@@ -575,12 +575,9 @@
         <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
         <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
       </div>`).join('');
-    return `
-      <div class="phone-section-label">${ico('list')} 일일 퀘스트 · 주간 목표 안내</div>
-      <div class="phone-card daily-reward-guide daily-quest-guide">
-        <div class="daily-reward-summary daily-quest-guide-summary"><strong>오늘 퀘스트 완료 ${g.doneCount}/${g.total} · 수령 가능 ${g.claimableCount}개</strong><span>수령 완료 ${g.claimedCount}개 · 주간 목표 ${w.legsDone}/3 달성 · KST 자정/월요일 초기화</span></div>
-        ${rows}
-      </div>`;
+    return homeGuideHtml('list', '일일 퀘스트 · 주간 목표 안내', 'daily-quest-guide-summary',
+      `<strong>오늘 퀘스트 완료 ${g.doneCount}/${g.total} · 수령 가능 ${g.claimableCount}개</strong><span>수령 완료 ${g.claimedCount}개 · 주간 목표 ${w.legsDone}/3 달성 · KST 자정/월요일 초기화</span>`,
+      'daily-quest-guide', rows);
   }
   function bindTodayPlan(rerender) {
     phoneBody.querySelectorAll('[data-plan-kind]').forEach((row) => {
