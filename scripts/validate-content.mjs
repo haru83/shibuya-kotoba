@@ -1164,11 +1164,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // clause-length idiom gloss was the strictly longest choice 82% of
 // the time (reverse 47%). The pool must span every dataset via the
 // canonical content index, and distractor tiers must be ordered by
-// length distance to the answer. Authored quizzes keep a longest-
-// choice tell of their own (keigo Lv.1-3 strict-longest 78.9% —
-// the polite form is inherently longer); ceilings below are the
-// measured baselines plus margin, so data edits cannot make the
-// tell worse while the rewrite backlog is pending.
+// length distance to the answer. Cycle 84 rewrote the authored
+// keigo Lv.1-3 distractors (equally polite, wrong scene/function):
+// strict-longest fell 78.9% -> 18.9%, deliberately not zero so the
+// longest choice does not become a reverse tell. Ceilings below
+// lock that in; diary/grammar remain at measured baselines.
 {
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
   const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
@@ -1200,8 +1200,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const diaries = load('diaries.json');
   const grammar = load('grammar.json');
   const ceilings = [
-    ['keigo Lv.1-3', strictLongest(keigo.filter((l) => l.level <= 3).flatMap((l) => l.quiz || [])), 82],
-    ['keigo all', strictLongest(keigo.flatMap((l) => l.quiz || [])), 28],
+    ['keigo Lv.1-3', strictLongest(keigo.filter((l) => l.level <= 3).flatMap((l) => l.quiz || [])), 24],
+    ['keigo all', strictLongest(keigo.flatMap((l) => l.quiz || [])), 20],
     ['diary all', strictLongest(diaries.flatMap((l) => l.quiz || [])), 42],
     ['grammar', strictLongest((grammar.items || []).map((i) => i.quiz).filter(Boolean)), 32]
   ];
