@@ -557,9 +557,40 @@
   }
 
   // --- COMPUTED RPG STATS (Weapon + Level + Dog Passive + Costume Bonus + Buff) ---
+  // Cycle 49: menu/dialog pause freezes the game tick, so the
+  // wall-clock buff must freeze too. Only the buff that existed at
+  // pause start is shifted on resume; a buff created inside the
+  // menu keeps its normal expiry.
+  let buffPauseStartedAt = 0;
+  let buffPauseExpiresAt = null;
+  function setBuffClockPaused(paused, nowMs) {
+    const now = Number(nowMs) || Date.now();
+    if (paused) {
+      if (buffPauseStartedAt) return false;
+      buffPauseStartedAt = now;
+      buffPauseExpiresAt = state.activeBuff ? state.activeBuff.expiresAt : null;
+      return true;
+    }
+    if (!buffPauseStartedAt) return false;
+    const durationMs = Math.max(0, now - buffPauseStartedAt);
+    const expectedExpiresAt = buffPauseExpiresAt;
+    buffPauseStartedAt = 0;
+    buffPauseExpiresAt = null;
+    if (durationMs > 0 && state.activeBuff && state.activeBuff.expiresAt === expectedExpiresAt) {
+      state.activeBuff.expiresAt += durationMs;
+      save();
+      return true;
+    }
+    return false;
+  }
+  function buffNow(buff) {
+    return buffPauseStartedAt && buff && buff.expiresAt === buffPauseExpiresAt
+      ? buffPauseStartedAt
+      : Date.now();
+  }
   function getActiveBuff() {
     if (!state.activeBuff) return null;
-    if (Date.now() >= state.activeBuff.expiresAt) {
+    if (buffNow(state.activeBuff) >= state.activeBuff.expiresAt) {
       state.activeBuff = null;
       save();
       return null;
@@ -608,7 +639,7 @@
       costumeBonus,
       activeCostumeId,
       buff,
-      buffRemainingSec: buff ? Math.max(0, Math.round((buff.expiresAt - Date.now()) / 1000)) : 0
+      buffRemainingSec: buff ? Math.max(0, Math.round((buff.expiresAt - buffNow(buff)) / 1000)) : 0
     };
   }
 
@@ -1274,6 +1305,7 @@
     craftOrEquipWeapon,
     grantWeaponDirectly,
     getActiveBuff,
+    setBuffClockPaused,
     getComputedStats,
     getQuestDef,
     getAvailableQuests,

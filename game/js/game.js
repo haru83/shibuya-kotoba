@@ -1606,12 +1606,101 @@
     markerEls[it.id] = el;
   });
 
-  let toastTimeout = null;
-  function showToast(msg, durMs) {
-    toastBanner.textContent = msg;
-    toastBanner.classList.remove('hidden');
-    clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => toastBanner.classList.add('hidden'), durMs || 2200);
+  // Cycle 49: toasts used to share one slot, so a gather/pickup
+  // message could erase a parry explanation, reward, or storage
+  // warning instantly. Important toasts now keep a minimum dwell
+  // and queue FIFO; ordinary feedback can replace ordinary feedback
+  // after a short read window, and only the latest ordinary toast
+  // waits behind important ones so bursts cannot build a stale line.
+  function toastPriority(msg, durMs, opts) {
+    if (opts && opts.priority === 'high') return 1;
+    if (opts && opts.priority === 'normal') return 0;
+    if ((Number(durMs) || 0) >= 3400) return 1;
+    return /(레벨업|업적|퀘스트 완료|보상 .*수령|주간 목표 달성|목표 달성|단골 Lv\..*달성|정화 \d+단계 달성|스트릭 복구|격파!|제패|영구 해금|저장|실패했어요|새 버전|해설|온보딩 완료|첫 목표:|목표: 빛나는)/.test(String(msg || '')) ? 1 : 0;
+  }
+  function createToastQueue(hooks) {
+    const show = hooks.show;
+    const hide = hooks.hide;
+    const setTimer = hooks.setTimer || setTimeout;
+    const clearTimer = hooks.clearTimer || clearTimeout;
+    const now = hooks.now || (() => performance.now());
+    let current = null;
+    let queue = [];
+    let timer = null;
+    function schedule(delayMs) {
+      if (timer !== null) clearTimer(timer);
+      timer = setTimer(advance, Math.max(0, delayMs));
+    }
+    function display(item) {
+      current = { ...item, shownAt: now() };
+      show(item.msg);
+      schedule(item.dur);
+    }
+    function advance() {
+      timer = null;
+      const next = queue.shift();
+      if (next) display(next);
+      else { current = null; hide(); }
+    }
+    function enqueue(msg, durMs, priority) {
+      const text = String(msg || '');
+      if (!text) return false;
+      const high = priority ? 1 : 0;
+      const item = {
+        msg: text,
+        dur: high ? Math.max(3200, Number(durMs) || 3200) : (Number(durMs) || 2200),
+        priority: high
+      };
+      if ((current && current.msg === text) || queue.some((q) => q.msg === text)) return false;
+      if (!current) { display(item); return true; }
+      const elapsed = now() - current.shownAt;
+      if (item.priority) {
+        if (!current.priority) {
+          queue = queue.filter((q) => q.priority);
+          queue.push(item);
+          if (elapsed >= 900) advance();
+          else schedule(900 - elapsed);
+          return true;
+        }
+        const highQueued = queue.filter((q) => q.priority);
+        if (highQueued.length >= 4) {
+          const oldest = queue.findIndex((q) => q.priority);
+          if (oldest >= 0) queue.splice(oldest, 1);
+        }
+        const normalIdx = queue.findIndex((q) => !q.priority);
+        if (normalIdx >= 0) queue.splice(normalIdx, 0, item);
+        else queue.push(item);
+        return true;
+      }
+      // Ordinary toast: never interrupt an important one. Keep only
+      // the latest ordinary message behind the important queue.
+      if (current.priority || queue.some((q) => q.priority)) {
+        queue = queue.filter((q) => q.priority);
+        queue.push(item);
+        return true;
+      }
+      if (elapsed >= 1100) { display(item); return true; }
+      queue = [item];
+      schedule(1100 - elapsed);
+      return true;
+    }
+    return {
+      enqueue,
+      snapshot: () => ({
+        current: current ? { msg: current.msg, dur: current.dur, priority: current.priority } : null,
+        queue: queue.map((q) => ({ msg: q.msg, dur: q.dur, priority: q.priority }))
+      })
+    };
+  }
+  const toastQueue = createToastQueue({
+    show: (msg) => {
+      toastBanner.textContent = msg;
+      toastBanner.classList.remove('hidden');
+    },
+    hide: () => toastBanner.classList.add('hidden')
+  });
+  function showToast(msg, durMs, opts) {
+    return toastQueue.enqueue(msg, durMs, toastPriority(msg, durMs, opts));
   }
 
   function haptic(ms) {
@@ -5486,6 +5575,49 @@
   let lastTime = performance.now();
   let fpsAccum = 0, fpsFrames = 0;
 
+  // Cycle 49: reading/selection UI pauses the game. Native dialogs
+  // (RPG hub, map, encounter, level test), the controls panel, and
+  // the phone used to leave enemy AI, projectiles, parry/chant
+  // timers, combo/SP, time, and weather running behind the menu.
+  const pauseDialogEls = Array.from(document.querySelectorAll('dialog'));
+  const controlsPanelEl = document.getElementById('controls-panel');
+  let uiPauseActive = false;
+  let uiPauseStartedAt = 0;
+  let uiPausePlanterHealAt = 0;
+  function isUiPauseOpen() {
+    return pauseDialogEls.some((d) => d.open)
+      || !!(controlsPanelEl && !controlsPanelEl.classList.contains('hidden'))
+      || !!(phoneModal && !phoneModal.classList.contains('hidden'));
+  }
+  function syncUiPause(paused) {
+    if (paused === uiPauseActive) return;
+    uiPauseActive = paused;
+    const nowMs = Date.now();
+    if (paused) {
+      uiPauseStartedAt = nowMs;
+      uiPausePlanterHealAt = planterHealAt > nowMs ? planterHealAt : 0;
+      Object.keys(state.keys).forEach((code) => { state.keys[code] = false; });
+      state.inputBuffer.attack = 0;
+      state.inputBuffer.dash = 0;
+      state.camDrag.active = false;
+      state.camDrag.touchId = null;
+      resetJoy();
+      if (window.KotobaRpg && window.KotobaRpg.setBuffClockPaused) {
+        window.KotobaRpg.setBuffClockPaused(true, nowMs);
+      }
+    } else {
+      const durationMs = Math.max(0, nowMs - uiPauseStartedAt);
+      if (uiPausePlanterHealAt && planterHealAt === uiPausePlanterHealAt) {
+        planterHealAt += durationMs;
+      }
+      uiPauseStartedAt = 0;
+      uiPausePlanterHealAt = 0;
+      if (window.KotobaRpg && window.KotobaRpg.setBuffClockPaused) {
+        window.KotobaRpg.setBuffClockPaused(false, nowMs);
+      }
+    }
+  }
+
   function tick(now) {
     requestAnimationFrame(tick);
     const frameMs = now - lastTime;
@@ -5498,6 +5630,9 @@
       Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
         : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');
     }
+    const uiPaused = isUiPauseOpen();
+    syncUiPause(uiPaused);
+    if (uiPaused) { renderer.render(scene, camera); return; }
     updateTimeCycle(rawDt);
     updateRain(rawDt);
     fpsAccum += rawDt; fpsFrames++;
@@ -6607,9 +6742,14 @@
       bossStagger: state.boss.stagger,
       parryActive: state.boss.parryActive,
       combo: state.combo,
+      uiPaused: uiPauseActive,
       quality: getQuality()
     }),
     _qualityNextIndex: qualityNextIndex,
+    _toastPriority: toastPriority,
+    _createToastQueue: createToastQueue,
+    _toastSnapshot: () => toastQueue.snapshot(),
+    _isUiPauseOpen: isUiPauseOpen,
     _seatedHealStep: seatedHealStep,
     _slashDamage: slashDamage,
     _enemyScale: enemyScale,
