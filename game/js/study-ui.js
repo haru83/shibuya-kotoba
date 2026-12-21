@@ -3125,13 +3125,34 @@
   function renderTestSettingsTab() {
     const p = Study.profile;
     const lt = p.levelTestResult;
+    // Cycle 131: history guide — trend, per-domain totals, weakest
+    // domain, and honest reward label (full reward once a day).
+    const guide = Study.getLevelTestGuide ? Study.getLevelTestGuide() : null;
+    const fmtDay = (iso) => {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
+    };
+    const deltaText = guide && guide.delta !== null
+      ? ` · 지난 진단 대비 ${guide.delta >= 0 ? '+' : ''}${guide.delta}%p` : '';
+    const guideHtml = guide && guide.attempts ? `
+        <p class="card-ex lt-guide-summary">진단 ${guide.attempts}회 · 최고 가중 ${guide.bestWeightedPct}% · 최근 ${guide.latest.weightedPct}% (${fmtDay(guide.latest.takenAt)})${deltaText}</p>
+        ${Object.values(guide.domains).filter((d) => d.total).map((d) => `
+        <div class="lt-domain-row"><span>${d.label}</span><span class="lt-bar-track lt-domain-bar"><span class="lt-bar-fill" style="--p:${(d.rate || 0).toFixed(4)}"></span></span><span>${d.correct}/${d.total}</span></div>`).join('')}
+        ${guide.weakest ? `<p class="card-ex lt-guide-weak">가장 약한 영역은 ${guide.weakest.label}예요. ${guide.weakest.tip}</p>` : ''}
+        ${guide.history.map((h) => `<div class="lt-history-row"><span>${fmtDay(h.takenAt)}</span><span class="lt-history-rank">${Study.escapeHtml(h.rank)}</span><span>${h.score}/${h.total} · ${h.weightedPct}%</span></div>`).join('')}
+    ` : '';
+    const rewardNote = guide && guide.fullLeft <= 0
+      ? '오늘 전액 보상은 이미 받았어요. 재응시는 감쇠 보상 +5 XP예요.'
+      : '오늘 첫 진단은 전액 보상(XP·스탬프·¥)을 받아요.';
     phoneBody.innerHTML = `
      <div class="test-stack">
       <div class="phone-card">
         <strong>${ico('bolt')} 1분 일본어 실전 감각 테스트</strong>
         <p class="card-ex" style="margin:6px 0 10px">경어·헷갈리는 문법·관용구·주제 단어 10문제로 내 실력을 진단하고 시부야 난이도를 맞춤 설정합니다.</p>
         ${lt ? `<div class="lt-saved-badge">최근 결과: ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})</div>` : ''}
-        <button type="button" id="btn-phone-leveltest" class="btn-primary-sm" style="margin-top:8px">${ico('bolt')} 지금 테스트 시작</button>
+        ${guideHtml}
+        <p class="card-ex lt-guide-reward">${rewardNote}</p>
+        <button type="button" id="btn-phone-leveltest" class="btn-primary-sm" style="margin-top:8px">${ico('bolt')} 지금 테스트 시작${guide && guide.fullLeft <= 0 ? ' (감쇠 보상 +5 XP)' : ''}</button>
       </div>
 
       <div class="phone-card">

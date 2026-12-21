@@ -1171,6 +1171,10 @@
       },
       writings: [],
       levelTestResult: null,
+      // Cycle 131: every diagnosis kept (newest last, cap 30) so the
+      // test tab can show trend + per-domain totals; levelTestResult
+      // stays as the latest entry for older readers.
+      levelTestHistory: [],
       // Cycle 19 regular-customer stamps: per-shop prop use counts.
       // shopId -> { board, display, seat, lastDay: {kind: dateStr},
       // rewardedLevel, menuRewarded }
@@ -1670,6 +1674,18 @@
         ? raw.brokenOn : ''
     };
   }
+  function sanitizeLevelTestBreakdown(raw) {
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    for (const dom of ['keigo', 'grammar', 'idiom', 'vocab']) {
+      const b = raw[dom];
+      if (!isPlainObject(b)) continue;
+      const total = cleanSaveCount(b.total, 100);
+      if (!total) continue;
+      out[dom] = { correct: Math.min(cleanSaveCount(b.correct, 100), total), total };
+    }
+    return out;
+  }
   function sanitizeLevelTestResult(raw) {
     if (!isPlainObject(raw)) return null;
     const jlpt = ['N1', 'N2', 'N3', 'N4', 'N5'].includes(raw.jlpt) ? raw.jlpt : 'N4';
@@ -1680,8 +1696,18 @@
       weightedPct: clamp(Math.floor(Number(raw.weightedPct) || 0), 0, 100),
       jlpt,
       rank: cleanSaveText(raw.rank, 60),
-      takenAt: cleanSaveDate(raw.takenAt, 1) || new Date().toISOString()
+      takenAt: cleanSaveDate(raw.takenAt, 1) || new Date().toISOString(),
+      breakdown: sanitizeLevelTestBreakdown(raw.breakdown)
     };
+  }
+  function sanitizeLevelTestHistory(raw, latest) {
+    const rows = Array.isArray(raw)
+      ? raw.map(sanitizeLevelTestResult).filter(Boolean).slice(-30)
+      : [];
+    // Pre-cycle-131 saves kept only the latest result; seed the
+    // history with it so the trend starts from real data.
+    if (!rows.length && latest) rows.push(latest);
+    return rows;
   }
   function sanitizeProfile(parsed) {
     const base = defaultProfile();
@@ -1773,8 +1799,10 @@
       activeCharacter: CHARACTERS.some((c) => c.id === parsed.activeCharacter)
         ? parsed.activeCharacter : 'shiba',
       writings: sanitizeWritings(parsed.writings),
-      levelTestResult: sanitizeLevelTestResult(parsed.levelTestResult)
+      levelTestResult: sanitizeLevelTestResult(parsed.levelTestResult),
+      levelTestHistory: []
     };
+    merged.levelTestHistory = sanitizeLevelTestHistory(parsed.levelTestHistory, merged.levelTestResult);
     merged._rev = Sync ? Sync.revOf(parsed) : 0;
     if (typeof parsed._writer === 'string') merged._writer = cleanSaveText(parsed._writer, 120);
     if (typeof parsed._savedAt === 'number' && Number.isFinite(parsed._savedAt)) {
@@ -6221,7 +6249,13 @@
       comment = '기초가 잡혀 있어요! 매일 FSRS 복습과 경어 회화로 실전력을 키워보세요.';
     }
     profile.jlptLevel = jlpt;
-    profile.levelTestResult = { score, total, pct, weightedPct, jlpt, rank, takenAt: new Date().toISOString() };
+    const entry = { score, total, pct, weightedPct, jlpt, rank, takenAt: new Date().toISOString(), breakdown };
+    profile.levelTestResult = entry;
+    if (!Array.isArray(profile.levelTestHistory)) profile.levelTestHistory = [];
+    profile.levelTestHistory.push(entry);
+    if (profile.levelTestHistory.length > 30) {
+      profile.levelTestHistory = profile.levelTestHistory.slice(-30);
+    }
     // Full reward once per day; repeats still update the diagnosis
     // but pay only a token XP and do not farm daily-quest progress.
     const fullReward = claimRewardSlot('levelTest', LEVEL_TEST_FULL_REWARD_PER_DAY);
@@ -6230,6 +6264,53 @@
       : awardReward({ xp: 5 });
     const rewardNote = fullReward ? '' : '오늘 전액 보상은 이미 받았어요. 재응시 보상은 내일 다시 전액으로 돌아와요.';
     return { score, total, pct, weightedPct, jlpt, rank, comment, tip, breakdown, reward, rewardNote };
+  }
+
+  // Cycle 131: level-test history guide. Retakes used to overwrite
+  // levelTestResult and the per-domain breakdown was computed then
+  // thrown away, so the test tab showed only the latest rank/score —
+  // no date, no trend, no weak domain — and the start button never
+  // said today's full reward (once a day) was already claimed, when
+  // a retake pays only the decayed +5 XP. Read model mirrors the cap
+  // via rewardSlotCount without claiming a slot.
+  function getLevelTestGuide() {
+    const history = Array.isArray(profile.levelTestHistory)
+      ? profile.levelTestHistory : [];
+    const latest = history.length ? history[history.length - 1] : null;
+    const prev = history.length > 1 ? history[history.length - 2] : null;
+    const domains = {};
+    for (const dom of Object.keys(LEVEL_TEST_DOMAIN_LABELS)) {
+      domains[dom] = { label: LEVEL_TEST_DOMAIN_LABELS[dom], correct: 0, total: 0, rate: null };
+    }
+    for (const h of history) {
+      for (const [dom, b] of Object.entries(h.breakdown || {})) {
+        if (!domains[dom] || !b) continue;
+        domains[dom].correct += Number(b.correct) || 0;
+        domains[dom].total += Number(b.total) || 0;
+      }
+    }
+    let weakest = null;
+    for (const [dom, d] of Object.entries(domains)) {
+      d.rate = d.total ? d.correct / d.total : null;
+      if (d.rate !== null && (!weakest || d.rate < weakest.rate)) {
+        weakest = { domain: dom, label: d.label, rate: d.rate, tip: LEVEL_TEST_DOMAIN_TIPS[dom] };
+      }
+    }
+    const used = rewardSlotCount('levelTest');
+    return {
+      attempts: history.length,
+      latest,
+      prevWeightedPct: prev ? prev.weightedPct : null,
+      delta: latest && prev ? latest.weightedPct - prev.weightedPct : null,
+      bestWeightedPct: history.length
+        ? Math.max(...history.map((h) => h.weightedPct || 0)) : null,
+      domains,
+      weakest: weakest && weakest.rate < 1 ? weakest : null,
+      fullCap: LEVEL_TEST_FULL_REWARD_PER_DAY,
+      fullUsed: used,
+      fullLeft: Math.max(0, LEVEL_TEST_FULL_REWARD_PER_DAY - used),
+      history: [...history].reverse(),
+    };
   }
 
   // --- SHIBA WARDROBE & STREAK FREEZE SHOP ---
@@ -6665,6 +6746,7 @@
     getBossParryChallenge,
     generateLevelTest,
     gradeLevelTest,
+    getLevelTestGuide,
     filterRomajiInput,
     filterJapaneseOnly,
     reviewJapaneseText,

@@ -2419,6 +2419,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 130 writing guide checked');
 }
 
+// Cycle 131: level-test retakes must keep history + per-domain
+// breakdown, and the test tab must show trend/weakest domain with an
+// honest decayed-reward label after today's full reward is claimed.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getLevelTestGuide()')
+    || !engine.includes('levelTestHistory')
+    || !engine.includes("rewardSlotCount('levelTest')")
+    || !engine.includes('sanitizeLevelTestHistory')) {
+    fatal.push('study-engine.js: cycle 131 level-test history guide missing');
+  }
+  if (!ui.includes('lt-guide-summary')
+    || !ui.includes('lt-domain-row')
+    || !ui.includes('lt-history-row')
+    || !ui.includes('감쇠 보상 +5 XP')) {
+    fatal.push('study-ui.js: cycle 131 test tab must show history guide with decayed-reward label');
+  }
+  console.log('cycle 131 level-test history guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
