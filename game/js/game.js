@@ -1869,9 +1869,11 @@
     }
   }
 
-  function resolveWorldCollision(nx, nz) {
+  function resolveWorldCollision(nx, nz, prev) {
     if (useOsmWorld && window.ShibuyaMap) {
-      return window.ShibuyaMap.resolveCollision(nx, nz, 1.15);
+      // Radius 0.62 (was 1.15): the old disc blocked alleys/sidewalks
+      // that visually fit and left a 0.73m cushion in front of facades.
+      return window.ShibuyaMap.resolveCollision(nx, nz, 0.62, prev);
     }
     const bound = 42;
     let x = Math.max(-bound, Math.min(bound, nx));
@@ -5418,8 +5420,17 @@
         const res = window.ShibuyaDungeon.resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
         state.player.x = res.x; state.player.z = res.z;
       } else if (state.mode === 'world') {
-        const res = resolveWorldCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
-        state.player.x = res.x; state.player.z = res.z;
+        // Substep (<=0.4m, so dash cannot tunnel thin shopfronts/props)
+        // with axis separation for wall sliding.
+        const subSteps = Math.max(1, Math.ceil(step / 0.4));
+        for (let si = 0; si < subSteps; si++) {
+          const px = state.player.x, pz = state.player.z;
+          const resX = resolveWorldCollision(px + (moveX * step) / subSteps, pz, { x: px, z: pz });
+          state.player.x = resX.x;
+          const resZ = resolveWorldCollision(state.player.x, pz + (moveZ * step) / subSteps,
+            { x: state.player.x, z: pz });
+          state.player.z = resZ.z;
+        }
       } else {
         let nx = state.player.x + moveX * step, nz = state.player.z + moveZ * step;
         const d = Math.hypot(nx, nz);

@@ -930,6 +930,10 @@
     { id: 'lm_dogenzaka', zone: 'city', x: -95, z: 48, nameJa: '道玄坂', reading: 'どうげんざか', nameKo: '도겐자카 언덕', word: '坂', wordReading: 'さか', wordMeaning: '언덕, 비탈', exampleJa: '道玄坂を上ります。', exampleKo: '도겐자카 언덕을 오릅니다.' },
     { id: 'lm_station', zone: 'city', x: 54, z: 54, nameJa: '渋谷駅', reading: 'しぶやえき', nameKo: '시부야역', word: '駅', wordReading: 'えき', wordMeaning: '역', exampleJa: '渋谷駅で電車に乗ります。', exampleKo: '시부야역에서 전철을 탑니다.' },
     { id: 'lm_hikarie', zone: 'city', x: 118, z: 18, nameJa: '渋谷ヒカリエ', reading: 'しぶやヒカリエ', nameKo: '시부야 히카리에', word: '展望台', wordReading: 'てんぼうだい', wordMeaning: '전망대', exampleJa: '展望台から渋谷が見えます。', exampleKo: '전망대에서 시부야가 보입니다.' },
+    { id: 'lm_edge_nw', zone: 'city', x: -128, z: -128, nameJa: '奥渋谷の路地', reading: 'おくしぶやのろじ', nameKo: '오쿠시부야 골목', word: '路地', wordReading: 'ろじ', wordMeaning: '골목', exampleJa: '静かな路地に小さな店があります。', exampleKo: '조용한 골목에 작은 가게가 있습니다.' },
+    { id: 'lm_edge_sw', zone: 'city', x: -128, z: 82, nameJa: '神泉の坂道', reading: 'しんせんのさかみち', nameKo: '신센 언덕길', word: '泉', wordReading: 'いずみ', wordMeaning: '샘', exampleJa: '神泉の坂道を下ります。', exampleKo: '신센 언덕길을 내려갑니다.' },
+    { id: 'lm_edge_ne', zone: 'city', x: 138, z: -138, nameJa: '宮益坂の丘', reading: 'みやますざかのおか', nameKo: '미야마스자카 언덕', word: '丘', wordReading: 'おか', wordMeaning: '언덕', exampleJa: '丘の上から街が見えます。', exampleKo: '언덕 위에서 거리가 보입니다.' },
+    { id: 'lm_edge_se', zone: 'city', x: 110, z: 120, nameJa: '恵比寿への道', reading: 'えびすへのみち', nameKo: '에비스로 가는 길', word: '橋', wordReading: 'はし', wordMeaning: '다리', exampleJa: '橋を渡って恵比寿へ行きます。', exampleKo: '다리를 건너 에비스로 갑니다.' },
     { id: 'lm_seibu', zone: 'city', x: 32, z: -78, nameJa: '西武渋谷', reading: 'せいぶしぶや', nameKo: '세이부 시부야 백화점', word: '百貨店', wordReading: 'ひゃっかてん', wordMeaning: '백화점', exampleJa: '百貨店でプレゼントを探します。', exampleKo: '백화점에서 선물을 찾습니다.' },
     { id: 'out_sacred_tree', zone: 'outskirts', x: 0, z: 13.5, nameJa: 'ご神木', reading: 'ごしんぼく', nameKo: '신목 광장', word: 'ご神木', wordReading: 'ごしんぼく', wordMeaning: '신성한 나무', exampleJa: 'ご神木の下で休みました。', exampleKo: '신목 아래에서 쉬었습니다.', effect: 'heal' },
     { id: 'out_chozuya', zone: 'outskirts', x: -10.5, z: 14.5, nameJa: '手水舎', reading: 'ちょうずや', nameKo: '테미즈야 (손 씻는 곳)', word: '手水舎', wordReading: 'ちょうずや', wordMeaning: '테미즈야 (참배 전 손과 입을 씻는 곳)', exampleJa: '手水舎で手と口を清めます。', exampleKo: '테미즈야에서 손과 입을 정갈히 씻습니다.', effect: 'sp' },
@@ -941,7 +945,8 @@
   const STAMP_MILESTONES = [
     { count: 5, xp: 40, yen: 800, label: '명소 도장 5곳 달성!' },
     { count: 10, xp: 80, yen: 1600, label: '명소 도장 10곳 달성!' },
-    { count: 15, xp: 150, yen: 3200, label: '명소 도장 15곳 전부 수집! 시부야 관광 마스터!' }
+    { count: 15, xp: 120, yen: 2400, label: '명소 도장 15곳 수집!' },
+    { count: 19, xp: 180, yen: 3600, label: '명소 도장 19곳 전부 수집! 시부야 관광 마스터!' }
   ];
 
   // Cycle 20: one representative person per shop (15). Quest givers

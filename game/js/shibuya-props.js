@@ -12,6 +12,9 @@
   let streetProps = []; // cycle 13: interactable street furniture
   let trafficSignals = [];
   let petalsPoints = null;
+  let cullChunks = new Map(); // "cx,cz" -> { x, z, objs: [] } small-prop chunks
+  let populateStats = null;
+  let cullTimer = 0;
   let lampGlowMats = [];
   let lampPoolMats = [];
   let cachedVendTex = null;
@@ -370,6 +373,8 @@
     const p4 = new THREE.Mesh(GEO.puffSm, m2);
     p4.position.set(0.1, 3.85, -0.2);
     g.add(p1, p2, p3, p4);
+    g.userData.propKind = 'tree';
+    addPropCollider({ type: 'circle', x, z, r: 0.55 * s, label: 'tree' });
     return g;
   }
 
@@ -386,6 +391,7 @@
       fl.position.set(Math.cos(ang) * 0.45, 0.42 + (i % 2) * 0.08, Math.sin(ang) * 0.45);
       g.add(fl);
     }
+    g.userData.propKind = 'flower';
     return g;
   }
 
@@ -410,6 +416,8 @@
       fl.position.set(i * 0.68 + 0.14, 1.05, 0.12);
       g.add(fl);
     }
+    g.userData.propKind = 'planter';
+    addPropCollider({ type: 'box', x, z, w: 2.3, d: 0.95, yaw: yaw || 0, label: 'planter' });
     return g;
   }
 
@@ -427,6 +435,8 @@
     slot.position.set(0, 1.15, 0.24);
     g.add(body, cap, slot);
     registerStreetProp('postbox', x, z, yaw);
+    g.userData.propKind = 'postbox';
+    addPropCollider({ type: 'circle', x, z, r: 0.36, label: 'postbox' });
     return g;
   }
 
@@ -467,6 +477,8 @@
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(0, 0.07, 0.5);
     g.add(base, pole, arm, shade, globe, pool);
+    g.userData.propKind = 'lamp';
+    addPropCollider({ type: 'circle', x, z, r: 0.3, label: 'street lamp' });
     return g;
   }
 
@@ -498,6 +510,8 @@
 
     g.add(pole, arm, box, lRed, lYel, lGrn, pedBox, pedLamp);
     trafficSignals.push({ redMat, yelMat, grnMat, phase: phaseOffset || 0 });
+    g.userData.propKind = 'traffic';
+    addPropCollider({ type: 'circle', x, z, r: 0.3, label: 'traffic light' });
     return g;
   }
 
@@ -515,6 +529,8 @@
       g.add(p);
     }
     g.add(topRail, midRail);
+    g.userData.propKind = 'guardrail';
+    addPropCollider({ type: 'box', x, z, w: 3.2, d: 0.22, yaw: yaw || 0, label: 'guardrail' });
     return g;
   }
 
@@ -537,6 +553,9 @@
     binLid.position.set(0.88, 0.96, 0.05);
     g.add(body, glass, slot, bin, binLid);
     registerStreetProp('vending', x, z, yaw);
+    g.userData.propKind = 'vending';
+    const [vx, vz] = localOffset(x, z, yaw, 0.3, 0);
+    addPropCollider({ type: 'box', x: vx, z: vz, w: 1.95, d: 0.85, yaw: yaw || 0, label: 'vending machine' });
     return g;
   }
 
@@ -549,6 +568,19 @@
     bus: { jpLabel: 'バス停', subLabel: '버스 시간표 · 명소 안내' },
     planter: { jpLabel: '花', subLabel: '꽃 향기 맡기' }
   };
+  // Street props are solid (cycle 29): makers register a prop-scope
+  // collider so the player cannot walk through vending machines, trees,
+  // benches etc. Prop scope never blocks vehicles or pedestrian routes.
+  function addPropCollider(spec) {
+    if (window.ShibuyaMap && window.ShibuyaMap.addStaticCollider) {
+      window.ShibuyaMap.addStaticCollider(Object.assign({}, spec, { group: 'props', scope: 'prop' }));
+    }
+  }
+  function localOffset(x, z, yaw, lx, lz) {
+    const cos = Math.cos(yaw || 0), sin = Math.sin(yaw || 0);
+    return [x + lx * cos + lz * sin, z - lx * sin + lz * cos];
+  }
+
   function registerStreetProp(kind, x, z, yaw) {
     const meta = STREET_PROP_LABELS[kind] || { jpLabel: '調べる', subLabel: '살펴보기' };
     streetProps.push({
@@ -582,6 +614,8 @@
     const l2 = l1.clone(); l2.position.x = 0.75;
     g.add(seat, back, l1, l2);
     registerSeat(x, z, yaw, '벤치에 앉기');
+    g.userData.propKind = 'bench';
+    addPropCollider({ type: 'box', x, z, w: 1.9, d: 0.6, yaw: yaw || 0, label: 'bench' });
     return g;
   }
 
@@ -603,7 +637,10 @@
       ch.position.set(sx, 0.23, 0);
       g.add(ch);
       registerSeat(x + sx, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2, '카페 의자에 앉기');
+      addPropCollider({ type: 'circle', x: x + sx, z, r: 0.3, label: 'cafe chair' });
     }
+    g.userData.propKind = 'parasol';
+    addPropCollider({ type: 'circle', x, z, r: 0.72, label: 'cafe table' });
     return g;
   }
 
@@ -639,6 +676,13 @@
     const cosY = Math.cos(yaw || 0), sinY = Math.sin(yaw || 0);
     registerSeat(x - 0.2 * cosY - 0.25 * sinY, z + 0.2 * sinY - 0.25 * cosY, yaw, '정류장 벤치에 앉기');
     registerStreetProp('bus', x + 2.15 * cosY + 0.25 * sinY, z - 2.15 * sinY + 0.25 * cosY, yaw);
+    g.userData.propKind = 'bus';
+    const [bgx, bgz] = localOffset(x, z, yaw, 0, -0.64);
+    addPropCollider({ type: 'box', x: bgx, z: bgz, w: 3.5, d: 0.22, yaw: yaw || 0, label: 'bus shelter glass' });
+    const [bbx, bbz] = localOffset(x, z, yaw, -0.2, -0.25);
+    addPropCollider({ type: 'box', x: bbx, z: bbz, w: 2.4, d: 0.46, yaw: yaw || 0, label: 'bus shelter bench' });
+    const [bpx, bpz] = localOffset(x, z, yaw, 2.15, 0.25);
+    addPropCollider({ type: 'circle', x: bpx, z: bpz, r: 0.22, label: 'bus sign pole' });
     return g;
   }
 
@@ -661,6 +705,8 @@
       g.add(w1, w2, frame, bar);
     }
     registerStreetProp('bike', x, z, yaw);
+    g.userData.propKind = 'bike';
+    addPropCollider({ type: 'box', x, z, w: 2.5, d: 0.95, yaw: yaw || 0, label: 'bike rack' });
     return g;
   }
 
@@ -680,6 +726,11 @@
     Toon.addOutline(sign, 1.03, 0x1e293b);
     sign.position.set(0, 5.4, 0);
     g.add(sign);
+    g.userData.propKind = 'arch';
+    for (const sx of [-3.6, 3.6]) {
+      const [ax, az] = localOffset(x, z, yaw, sx, 0);
+      addPropCollider({ type: 'circle', x: ax, z: az, r: 0.36, label: 'centergai arch pillar' });
+    }
     return g;
   }
 
@@ -1004,6 +1055,8 @@
     catDeck.reset();
 
     const mapApi = window.ShibuyaMap;
+    if (mapApi && mapApi.clearStaticColliders) mapApi.clearStaticColliders('props');
+    cullChunks = new Map();
     const cleanData = mapApi && mapApi.getCleanRoads ? mapApi.getCleanRoads() : null;
     const vehRoads = cleanData ? cleanData.vehRoads : [];
     const walkRoads = cleanData ? cleanData.walkRoads : [];
@@ -1018,8 +1071,11 @@
     occupied.push([0, 0], [0, 6], [18, 46], [38, 56], [28, 16], [0, -21], [0, -24], [0, -27], [13.5, -13.5], [-15.5, 13.5]);
 
     function canPlace(x, z, minClear, roadPad, clearMargin) {
-      if (Math.abs(x) > 158 || Math.abs(z) > 158) return false;
-      if (mapApi && !mapApi.isPointClear(x, z, clearMargin !== undefined ? clearMargin : 1.25)) return false;
+      if (Math.abs(x) > 166 || Math.abs(z) > 166) return false;
+      // Building-scope clearance: prop colliders are handled by the
+      // occupied-spacing check below (checking them here would also make
+      // every placed prop block its neighbours twice).
+      if (mapApi && !mapApi.isPointClear(x, z, clearMargin !== undefined ? clearMargin : 1.25, 'building')) return false;
       if (mapApi && mapApi.isOnVehicularRoad && mapApi.isOnVehicularRoad(x, z, roadPad !== undefined ? roadPad : 0.75)) return false;
       for (const [ox, oz] of occupied) {
         if (Math.hypot(x - ox, z - oz) < minClear) return false;
@@ -1042,6 +1098,55 @@
       }
       segs.sort((p, q) => p.distSpawn - q.distSpawn);
       return segs;
+    }
+
+    // Cycle 29 edge vitality: quotas are split by distance band and
+    // candidates retry several positions along both sides of a segment.
+    // The old nearest-first, one-candidate-per-segment pass filled every
+    // quota near spawn and silently dropped most edge candidates.
+    function bandOf(x, z) {
+      const d = Math.hypot(x, z - 6);
+      return d < 50 ? 0 : d < 100 ? 1 : d < 150 ? 2 : 3;
+    }
+    function segmentBands(roads) {
+      const bands = [[], [], [], []];
+      for (const seg of sortedSegments(roads)) bands[bandOf(seg.mx, seg.mz)].push(seg);
+      return bands;
+    }
+    // placeOne(seg) -> true when it placed something for that segment.
+    function runStratified(bands, quotas, placeOne) {
+      const counts = [0, 0, 0, 0];
+      const ptr = [0, 0, 0, 0];
+      let progress = true;
+      while (progress) {
+        progress = false;
+        for (let band = 0; band < 4; band++) {
+          if (counts[band] >= quotas[band]) continue;
+          while (ptr[band] < bands[band].length) {
+            const seg = bands[band][ptr[band]++];
+            if (placeOne(seg)) { counts[band]++; progress = true; break; }
+          }
+        }
+      }
+      return counts;
+    }
+    // Candidate points along a segment at a lateral offset, both sides.
+    function segmentCandidates(seg, offset, preferSide) {
+      const a = seg.a, b = seg.b;
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      const out = [];
+      for (const side of [preferSide, -preferSide]) {
+        for (const t of [0.5, 0.25, 0.75, 0.12, 0.88]) {
+          out.push({
+            x: a[0] + dx * t + nx * offset * side,
+            z: a[1] + dz * t + nz * offset * side,
+            side, nx, nz, len
+          });
+        }
+      }
+      return out;
     }
 
     // 1) Iconic Shibuya Scramble Crossing 4 Corner Traffic Lights
@@ -1088,7 +1193,9 @@
     function tryPlace(make, x, z, minClear, roadPad, clearMargin) {
       const offsets = [[0, 0], [1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7],
         [2.9, 1.3], [-2.9, 1.3], [2.9, -1.3], [-2.9, -1.3], [1.3, 2.9], [-1.3, 2.9], [1.3, -2.9], [-1.3, -2.9],
-        [4.2, 0], [-4.2, 0], [0, 4.2], [0, -4.2]];
+        [4.2, 0], [-4.2, 0], [0, 4.2], [0, -4.2],
+        [5.6, 2.6], [-5.6, 2.6], [5.6, -2.6], [-5.6, -2.6], [2.6, 5.6], [-2.6, 5.6], [2.6, -5.6], [-2.6, -5.6],
+        [7.4, 0], [-7.4, 0], [0, 7.4], [0, -7.4]];
       for (const [ox, oz] of offsets) {
         const px = x + ox, pz = z + oz;
         if (canPlace(px, pz, minClear, roadPad, clearMargin)) {
@@ -1121,63 +1228,58 @@
         sx * 18.4, sz * 22.6, 2.8, 0.3, 0.8);
     });
 
-    // 3) Sidewalk Guardrails & Arched Streetlamps with Shibuya Flags along Major Avenues
-    // (segments nearest spawn first; occupied-spacing keeps density sane)
+    // 3) Sidewalk Guardrails & Arched Streetlamps with Shibuya Flags
+    // along Major Avenues (band quotas + candidate retry, cycle 29)
     let railCount = 0;
     let lampCount = clusterLampCount;
-    for (const seg of sortedSegments(vehRoads)) {
-      if (railCount >= 42 && lampCount >= 46) break;
-      const r = seg.r, a = seg.a, b = seg.b;
+    runStratified(segmentBands(vehRoads), [10, 16, 18, 14], (seg) => {
+      const r = seg.r;
       const hw = Math.max(r.w, 6.6) * 0.5;
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const len = Math.hypot(dx, dz);
-      if (len < 6.5) continue;
-      const nx = -dz / len, nz = dx / len;
-      const segYaw = Math.atan2(dx, dz);
-      for (const side of [1, -1]) {
-        if (railCount < 42 && len >= 9.0) {
-          const gx = seg.mx + nx * (hw + 1.15) * side;
-          const gz = seg.mz + nz * (hw + 1.15) * side;
-          if (canPlace(gx, gz, 6.5, 0.2, 0.9)) {
-            propGroup.add(makeGuardrail(gx, gz, segYaw + Math.PI / 2));
-            occupied.push([gx, gz]);
+      const segYaw = Math.atan2(seg.b[0] - seg.a[0], seg.b[1] - seg.a[1]);
+      let placed = false;
+      if (railCount < 58) {
+        for (const c of segmentCandidates(seg, hw + 1.15, 1)) {
+          if (c.len < 9.0) break;
+          if (canPlace(c.x, c.z, 6.5, 0.2, 0.9)) {
+            propGroup.add(makeGuardrail(c.x, c.z, segYaw + Math.PI / 2));
+            occupied.push([c.x, c.z]);
             railCount++;
-          }
-        }
-        if (lampCount < 46) {
-          const lx = a[0] + dx * 0.28 + nx * (hw + 1.7) * side;
-          const lz = a[1] + dz * 0.28 + nz * (hw + 1.7) * side;
-          if (canPlace(lx, lz, 10.0, 0.5, 0.9)) {
-            const faceRoadYaw = Math.atan2(-nx * side, -nz * side);
-            propGroup.add(makeStreetLamp(lx, lz, faceRoadYaw, lampCount));
-            occupied.push([lx, lz]);
-            lampCount++;
+            placed = true;
+            break;
           }
         }
       }
-    }
+      if (lampCount < 62) {
+        for (const c of segmentCandidates(seg, hw + 1.7, -1)) {
+          if (canPlace(c.x, c.z, 10.0, 0.5, 0.9)) {
+            const faceRoadYaw = Math.atan2(-c.nx * c.side, -c.nz * c.side);
+            propGroup.add(makeStreetLamp(c.x, c.z, faceRoadYaw, lampCount));
+            occupied.push([c.x, c.z]);
+            lampCount++;
+            placed = true;
+            break;
+          }
+        }
+      }
+      return placed;
+    });
 
     // 4) Lush Sakura & Spring Green Street Trees along Sidewalks & Parks
     let treeCount = 0;
-    const treeSegs = sortedSegments(roadList);
-    for (let si = 0; si < treeSegs.length && treeCount < 88; si++) {
-      const seg = treeSegs[si];
-      const r = seg.r, a = seg.a, b = seg.b;
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const len = Math.hypot(dx, dz);
-      if (len < 4) continue;
-      const nx = -dz / len, nz = dx / len;
-      const side = si % 2 === 0 ? 1 : -1;
-      const offset = Math.max(r.w, 6.4) * 0.5 + 2.7;
-      const tx = seg.mx + nx * offset * side;
-      const tz = seg.mz + nz * offset * side;
-      if (canPlace(tx, tz, 8.8, 1.3, 1.35)) {
-        const isSakura = (treeCount % 3 !== 0);
-        propGroup.add(makeTree(tx, tz, isSakura, 0.92 + (treeCount % 4) * 0.14));
-        occupied.push([tx, tz]);
-        treeCount++;
+    runStratified(segmentBands(roadList), [16, 30, 36, 28], (seg) => {
+      const offset = Math.max(seg.r.w, 6.4) * 0.5 + 2.7;
+      for (const c of segmentCandidates(seg, offset, treeCount % 2 === 0 ? 1 : -1)) {
+        if (c.len < 4) return false;
+        if (canPlace(c.x, c.z, 8.8, 1.3, 1.35)) {
+          const isSakura = (treeCount % 3 !== 0);
+          propGroup.add(makeTree(c.x, c.z, isSakura, 0.92 + (treeCount % 4) * 0.14));
+          occupied.push([c.x, c.z]);
+          treeCount++;
+          return true;
+        }
       }
-    }
+      return false;
+    });
 
     const parkSpots = [
       [78, -68], [88, -82], [68, -84], [96, -60], [108, -85], [116, -104], [84, -106], [70, -48],
@@ -1224,42 +1326,38 @@
       occupied.push([hx, hz]);
     }
 
-    // Furniture quota fills nearest-to-spawn segments first.
-    const furnSegs = sortedSegments(roadList);
-    for (let si = 0; si < furnSegs.length && furnCount < 96; si++) {
-      const seg = furnSegs[si];
-      const r = seg.r, a = seg.a, b = seg.b;
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const len = Math.hypot(dx, dz);
-      if (len < 4.5) continue;
-      const nx = -dz / len, nz = dx / len;
-      const side = si % 2 === 0 ? 1 : -1;
+    // Furniture quota is band-stratified with candidate retry: the old
+    // pass placed 26 of 96 and almost none past 100m.
+    runStratified(segmentBands(roadList), [30, 42, 46, 32], (seg) => {
+      const r = seg.r;
       const offset = Math.max(r.w, 6.2) * 0.5 + 2.05;
-      const px = seg.mx + nx * offset * side;
-      const pz = seg.mz + nz * offset * side;
-      if (!canPlace(px, pz, 5.6, 0.9)) continue;
-
-      const faceRoadYaw = Math.atan2(-nx * side, -nz * side);
-      const kind = furnCount % 7;
-      if (kind === 0 || kind === 3) {
-        propGroup.add(makePlanterBox(px, pz, faceRoadYaw, furnCount));
-      } else if (kind === 1) {
-        propGroup.add(makeCozyVendingMachine(px, pz, faceRoadYaw, vendColors[furnCount % vendColors.length]));
-      } else if (kind === 2) {
-        propGroup.add(makeParkBench(px, pz, faceRoadYaw));
-      } else if (kind === 4) {
-        propGroup.add(makeBikeRack(px, pz, faceRoadYaw));
-      } else if (kind === 5 && busCount < 6 && (r.t === 'tertiary' || r.t === 'secondary')) {
-        propGroup.add(makeBusShelter(px, pz, faceRoadYaw));
-        busCount++;
-      } else if (kind === 6) {
-        propGroup.add(makePostbox(px, pz, faceRoadYaw));
-      } else {
-        propGroup.add(makeCafeParasol(px, pz, parasolCols[furnCount % parasolCols.length]));
+      for (const c of segmentCandidates(seg, offset, furnCount % 2 === 0 ? 1 : -1)) {
+        if (c.len < 4.5) return false;
+        if (!canPlace(c.x, c.z, 5.6, 0.9)) continue;
+        const faceRoadYaw = Math.atan2(-c.nx * c.side, -c.nz * c.side);
+        const kind = furnCount % 7;
+        if (kind === 0 || kind === 3) {
+          propGroup.add(makePlanterBox(c.x, c.z, faceRoadYaw, furnCount));
+        } else if (kind === 1) {
+          propGroup.add(makeCozyVendingMachine(c.x, c.z, faceRoadYaw, vendColors[furnCount % vendColors.length]));
+        } else if (kind === 2) {
+          propGroup.add(makeParkBench(c.x, c.z, faceRoadYaw));
+        } else if (kind === 4) {
+          propGroup.add(makeBikeRack(c.x, c.z, faceRoadYaw));
+        } else if (kind === 5 && busCount < 8 && (r.t === 'tertiary' || r.t === 'secondary')) {
+          propGroup.add(makeBusShelter(c.x, c.z, faceRoadYaw));
+          busCount++;
+        } else if (kind === 6) {
+          propGroup.add(makePostbox(c.x, c.z, faceRoadYaw));
+        } else {
+          propGroup.add(makeCafeParasol(c.x, c.z, parasolCols[furnCount % parasolCols.length]));
+        }
+        occupied.push([c.x, c.z]);
+        furnCount++;
+        return true;
       }
-      occupied.push([px, pz]);
-      furnCount++;
-    }
+      return false;
+    });
 
     const plazaFurniture = [
       [14, 42, 'parasol'], [15, 51, 'bench'], [23, 50, 'parasol'],
@@ -1274,13 +1372,35 @@
       occupied.push([fx, fz]);
     });
 
+    // 5.5) Edge anchor clusters (cycle 29): the scramble-corner recipe
+    // repeated at the emptiest outer cells, so every quadrant edge has a
+    // lit, sittable, interactable destination (near the new edge stamps).
+    const edgeAnchors = [
+      [-130, 84], [-130, -130], [-84, -140], [140, -140],
+      [112, 122], [0, 140], [28, -140], [-150, -28]
+    ];
+    edgeAnchors.forEach(([ax, az], ci) => {
+      const faceCenter = (x, z) => Math.atan2(-x, -(z - 6));
+      tryPlace((x, z) => makePlanterBox(x, z, faceCenter(x, z), ci * 3 + 2), ax, az, 3.4, 0.35, 1.0);
+      tryPlace((x, z) => makeParkBench(x, z, faceCenter(x, z)), ax + 3.2, az + 2.4, 3.4, 0.35, 1.0);
+      if (ci % 2 === 0) {
+        tryPlace((x, z) => makeCozyVendingMachine(x, z, faceCenter(x, z), clusterVendCols[ci % 4]),
+          ax - 3.4, az + 2.2, 3.6, 0.35, 1.05);
+      } else {
+        tryPlace((x, z) => makePostbox(x, z, faceCenter(x, z)), ax - 3.4, az + 2.2, 3.6, 0.35, 1.0);
+      }
+      tryPlace((x, z) => makeStreetLamp(x, z, faceCenter(x, z), ci + 4), ax + 2.6, az - 3.0, 4.2, 0.3, 0.9);
+      tryPlace((x, z) => makeTree(x, z, ci % 2 === 0, 1.0), ax - 3.0, az - 3.2, 4.6, 0.8, 1.35);
+      tryPlace((x, z) => makeFlowerCluster(x, z, ci * 11 + 3), ax + 0.6, az + 4.4, 2.8, 0.3, 0.8);
+    });
+
     // 6) Wildflower Clusters & Bushes
     let flowerCount = 0;
-    for (let i = 0; i < 340 && flowerCount < 85; i++) {
+    for (let i = 0; i < 560 && flowerCount < 115; i++) {
       const ang = i * 2.39996;
-      // Power curve concentrates clusters near the start instead of
-      // spreading them evenly out to the map edge.
-      const rad = 16.5 + Math.pow(i / 340, 1.55) * 138;
+      // Flatter curve than before (was pow 1.55, centre-concentrated):
+      // edge alleys get flower clusters too.
+      const rad = 16.5 + Math.pow(i / 560, 0.82) * 152;
       const fx = Math.cos(ang) * rad;
       const fz = 6 + Math.sin(ang) * rad;
       if (canPlace(fx, fz, 4.2, 1.1, 0.9)) {
@@ -1316,7 +1436,10 @@
       [15.0, 44.5, 'pigeon'],
       [-17.2, 11.2, 'sparrow'],
       [14.5, -16.2, 'sparrow'],
-      [78.0, -72.0, 'pigeon']
+      [78.0, -72.0, 'pigeon'],
+      [-128.0, -126.0, 'sparrow'],
+      [114.0, 124.0, 'pigeon'],
+      [-128.0, 86.0, 'sparrow']
     ];
     groundBirdAnchors.forEach(([bx, bz, species], idx) => {
       const safe = mapApi && mapApi.findSidewalkPos ? mapApi.findSidewalkPos(bx, bz, 8) : { x: bx, z: bz };
@@ -1347,7 +1470,11 @@
       { coat: 'black',  x: -44.0, z: -48.0, stroll: false },
       { coat: 'calico', x: 78.0,  z: -74.0, stroll: true },
       { coat: 'tabby',  x: -64.0, z: 22.0, stroll: false },
-      { coat: 'tuxedo', x: 42.0,  z: 30.0, stroll: true }
+      { coat: 'tuxedo', x: 42.0,  z: 30.0, stroll: true },
+      { coat: 'calico', x: -126.0, z: -126.0, stroll: true },
+      { coat: 'tabby',  x: 136.0,  z: -136.0, stroll: false },
+      { coat: 'white',  x: -126.0, z: 80.0,   stroll: true },
+      { coat: 'black',  x: 108.0,  z: 118.0,  stroll: false }
     ];
     catSpecs.forEach((cs, idx) => {
       const safe = mapApi && mapApi.findSidewalkPos ? mapApi.findSidewalkPos(cs.x, cs.z, 12) : { x: cs.x, z: cs.z };
@@ -1387,7 +1514,7 @@
       [[-18, 15], [-18, -13]],
       [[-13, -14], [-14.5, -25]],
       [[15, 15], [17, 32], [17, 43]],
-      [[6, -14], [3, -22]]
+      [[6, -14], [4.5, -19.5]]
     ];
     for (let i = 0; i < scramblePaths.length; i++) {
       const ped = makeStrollingPedestrian(i);
@@ -1406,21 +1533,21 @@
       });
     }
 
-    const goodWalks = walkRoads
-      .filter((r) => r.pts && r.pts.length >= 2 && Math.hypot(r.pts[0][0], r.pts[0][1]) < 140)
-      .sort((p, q) => {
-        const mid = (r) => r.pts[Math.floor(r.pts.length / 2)];
-        const pm = mid(p), qm = mid(q);
-        return Math.hypot(pm[0], pm[1] - 6) - Math.hypot(qm[0], qm[1] - 6);
-      });
-    for (let i = 0; i < 20 && goodWalks.length > 0; i++) {
-      const r = goodWalks[(i * 2) % goodWalks.length];
+    // Band-stratified footway + sidewalk routes (cycle 29): the old
+    // nearest-to-spawn pick kept all 20 walkers within 60m and let two
+    // routes cross buildings. planPedestrianRoutes returns only
+    // building-clear runs, quota'd 5/7/8/8 across distance bands.
+    const pedPlan = (mapApi && mapApi.planPedestrianRoutes)
+      ? mapApi.planPedestrianRoutes(walkRoads, vehRoads) : [];
+    pedPlan.forEach((route, i) => {
       const ped = makeStrollingPedestrian(i + 8);
       propGroup.add(ped.group);
       pedestrians.push({
         ...ped,
-        pts: r.pts,
-        seg: i % Math.max(1, r.pts.length - 1),
+        pts: route.pts,
+        band: route.band,
+        source: route.source,
+        seg: i % Math.max(1, route.pts.length - 1),
         dir: i % 2 === 0 ? 1 : -1,
         t: (i * 0.23) % 0.95,
         speed: 1.7 + (i % 4) * 0.3,
@@ -1428,7 +1555,7 @@
         chatCd: 0,
         reactTimer: 0
       });
-    }
+    });
 
     // 10) Fluffy 3D Drifting Clouds across the spring sky
     for (let i = 0; i < 14; i++) {
@@ -1472,7 +1599,7 @@
       ? osm.vehicleRoutes
       : vehRoads.filter((r) => (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary') && r.pts && r.pts.length >= 6);
     const styles = ['bus', 'taxi', 'van', 'pink', 'taxi', 'bus'];
-    const routeLimit = (mapApi && mapApi.getHalfSize ? mapApi.getHalfSize() : 175) - 3;
+    const routeLimit = (mapApi && mapApi.getHalfSize ? mapApi.getHalfSize() : 175) - 6.5; // fade before the boundary hedge
 
     function clipChainToBox(pts, lim) {
       const chains = [];
@@ -1537,7 +1664,7 @@
         for (let sIdx = k === 0 ? 0 : 1; sIdx <= steps; sIdx++) {
           const t = sIdx / steps;
           const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-          const clear = !mapApi || mapApi.isPointClear(x, z, 1.0);
+          const clear = !mapApi || mapApi.isPointClear(x, z, 0.9, 'building');
           if (clear) cur.push([x, z]);
           else flush();
         }
@@ -1615,6 +1742,41 @@
         sampleRoute
       });
     }
+
+    // 13) Chunk culling + populate stats (cycle 29). Small props are
+    // grouped into 56m chunks hidden beyond 95m from the player; trees,
+    // lamps, traffic lights and the arch stay as far silhouettes. This
+    // offsets the mesh growth from the higher edge quotas.
+    const keepFar = new Set(['tree', 'lamp', 'traffic', 'arch']);
+    const bandCounts = {};
+    let meshCount = 0;
+    propGroup.traverse((o) => { if (o.isMesh) meshCount++; });
+    for (const child of propGroup.children) {
+      const kind = child.userData && child.userData.propKind;
+      if (!kind) continue;
+      const band = bandOf(child.position.x, child.position.z);
+      if (!bandCounts[kind]) bandCounts[kind] = [0, 0, 0, 0];
+      bandCounts[kind][band]++;
+      const cx = Math.floor(child.position.x / 56), cz = Math.floor(child.position.z / 56);
+      const key = cx + ',' + cz;
+      if (!cullChunks.has(key)) {
+        cullChunks.set(key, { x: cx * 56 + 28, z: cz * 56 + 28, small: [], far: [] });
+      }
+      // Trees/lamps/traffic lights are far silhouettes (culled later);
+      // small furniture/flowers/guardrails hide sooner (fog starts 95m).
+      cullChunks.get(key)[keepFar.has(kind) ? 'far' : 'small'].push(child);
+    }
+    populateStats = {
+      meshes: meshCount,
+      bandCounts,
+      pedestriansByBand: [0, 0, 0, 0].map((_, b) =>
+        pedestrians.filter((pd) => pd.band === b).length),
+      pedestrianSources: pedestrians.reduce((acc, pd) => {
+        if (pd.source) acc[pd.source] = (acc[pd.source] || 0) + 1;
+        return acc;
+      }, {}),
+      vehicles: vehicles.map((v) => Math.round(v.route.total))
+    };
   }
 
   function findNearestSeat(px, pz, maxD) {
@@ -1644,6 +1806,22 @@
   }
 
   function update(dt, time, player, projectToScreen) {
+    // Small-prop chunk culling (checked a few times a second).
+    cullTimer -= dt;
+    if (cullTimer <= 0 && player) {
+      cullTimer = 0.3;
+      for (const chunk of cullChunks.values()) {
+        const dist = Math.hypot(chunk.x - player.x, chunk.z - player.z);
+        const smallVisible = dist < 118;
+        const farVisible = dist < 175;
+        for (const obj of chunk.small) {
+          if (obj.visible !== smallVisible) obj.visible = smallVisible;
+        }
+        for (const obj of chunk.far) {
+          if (obj.visible !== farVisible) obj.visible = farVisible;
+        }
+      }
+    }
     // Drift clouds gently
     for (const c of clouds) {
       c.mesh.position.x += c.speed * dt;
@@ -1988,6 +2166,7 @@
       x: Math.round(v.mesh.position.x),
       z: Math.round(v.mesh.position.z)
     })),
+    getPopulateStats: () => populateStats,
     getLivingStats: () => ({
       birds: birds.length,
       cats: cats.length,

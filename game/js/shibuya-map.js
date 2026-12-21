@@ -28,6 +28,16 @@
   let cleanRoadsCache = null; // { vehRoads, walkRoads, plazaPolys, intersections }
   let activeBuildings = []; // sanitized runtime building list (dedupe / infra / hero hosts removed)
   let buildingSanitizeStats = null;
+  // Static collider registry (cycle 29): every solid visual that is not an
+  // OSM building — hero landmarks, shopfront shells, gates, street props —
+  // registers here so collision and visuals share one source of truth.
+  // Entries are { pts, bbox } polygons or { circle:{x,z,r}, bbox }, tagged
+  // with group ('world'|'shop'|'props') for rebuild clearing and scope
+  // ('building' blocks vehicles/pedestrian routes too, 'prop' only the
+  // player, so guardrails never cut a vehicle route).
+  let staticColliders = [];
+  let plazaFootprints = []; // dropped host/deck outlines kept as ground paving
+  let roadClipStats = null;
 
   function isWalkRoadType(t) {
     return t === 'pedestrian' || t === 'footway' || t === 'living_street';
@@ -135,7 +145,23 @@
       walkRoads.push(r);
     }
 
-    // 3) Detect major vehicular intersections (for crisp crosswalks, stop bars, and 3D traffic signals!)
+    // 3) Clip every road to building-clear runs (cycle 29). OSM footways
+    // include indoor/station concourse passages and vehicular centrelines
+    // pass under station blocks; painting those verbatim made roads end
+    // at walls the player could not pass. The clipped lists are shared by
+    // ground painting, prop placement and pedestrian routes, so a painted
+    // road is always a walkable road. (No-op before the spatial index
+    // exists, e.g. a bare renderMapCanvas call.)
+    const clippedVeh = clipRoadsToBuildings(vehRoads, 0.25, 8);
+    const clippedWalk = clipRoadsToBuildings(walkRoads, 0.35, 5);
+    vehRoads.length = 0; vehRoads.push(...clippedVeh.roads);
+    walkRoads.length = 0; walkRoads.push(...clippedWalk.roads);
+    roadClipStats = {
+      vehCutM: Math.round(clippedVeh.cutM), walkCutM: Math.round(clippedWalk.cutM),
+      vehKeptM: Math.round(clippedVeh.keptM), walkKeptM: Math.round(clippedWalk.keptM)
+    };
+
+    // 4) Detect major vehicular intersections (for crisp crosswalks, stop bars, and 3D traffic signals!)
     const intersections = [];
     for (let i = 0; i < vehRoads.length; i++) {
       for (let j = i + 1; j < vehRoads.length; j++) {
@@ -248,6 +274,290 @@
     return best;
   }
 
+  // --- Static collider registry -------------------------------------------
+  function colliderBbox(pts) {
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const [x, z] of pts) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    return [minX, minZ, maxX, maxZ];
+  }
+
+  function indexEntry(entry) {
+    const [minX, minZ, maxX, maxZ] = entry.bbox;
+    const x0 = Math.floor((minX - 6) / CELL_SIZE);
+    const x1 = Math.floor((maxX + 6) / CELL_SIZE);
+    const z0 = Math.floor((minZ - 6) / CELL_SIZE);
+    const z1 = Math.floor((maxZ + 6) / CELL_SIZE);
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gz = z0; gz <= z1; gz++) {
+        const k = cellKey(gx, gz);
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(entry);
+      }
+    }
+  }
+
+  // spec: { type:'circle', x, z, r } | { type:'box', x, z, w, d, yaw }
+  //     | { type:'poly', pts }   (box yaw follows THREE rotation.y)
+  function addStaticCollider(spec) {
+    if (!spec) return null;
+    const entry = {
+      _collider: true,
+      group: spec.group || 'world',
+      scope: spec.scope || 'building',
+      label: spec.label || ''
+    };
+    if (spec.type === 'circle') {
+      entry.circle = { x: spec.x, z: spec.z, r: spec.r };
+      entry.bbox = [spec.x - spec.r, spec.z - spec.r, spec.x + spec.r, spec.z + spec.r];
+    } else if (spec.type === 'box') {
+      const yaw = spec.yaw || 0;
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
+      const hw = spec.w / 2, hd = spec.d / 2;
+      entry.pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([lx, lz]) => [
+        spec.x + lx * cos + lz * sin,
+        spec.z - lx * sin + lz * cos
+      ]);
+      entry.bbox = colliderBbox(entry.pts);
+    } else if (spec.type === 'poly' && spec.pts && spec.pts.length >= 3) {
+      entry.pts = spec.pts;
+      entry.bbox = colliderBbox(spec.pts);
+    } else {
+      return null;
+    }
+    staticColliders.push(entry);
+    indexEntry(entry);
+    return entry;
+  }
+
+  function clearStaticColliders(group) {
+    if (!group) {
+      staticColliders = [];
+      return;
+    }
+    staticColliders = staticColliders.filter((e) => e.group !== group);
+    // Rebuild the grid from buildings + remaining colliders.
+    buildSpatialIndex(activeBuildings);
+  }
+
+  // Collider specs for the hero landmarks (kept pure so the audit script
+  // measures exactly what the game registers).
+  function heroColliderSpecs() {
+    return [
+      { type: 'circle', x: -79.5, z: -24.5, r: 5.55, label: '109 turret' },
+      { type: 'box', x: 96, z: 24, w: 18.7, d: 16.7, yaw: 0, label: 'Hikarie base' }
+    ];
+  }
+
+  // Shopfront shell + ground-contact protrusions for one shop. The door
+  // apron (local z > 1.1, |x| < 1.2) stays open for interaction.
+  function shopColliderSpecs(s, w) {
+    const yaw = s.yaw || 0;
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const at = (lx, lz) => [s.wx + lx * cos + lz * sin, s.wz - lx * sin + lz * cos];
+    const specs = [];
+    const [sx, sz] = at(0, 0.14);
+    specs.push({ type: 'box', x: sx, z: sz, w: w + 0.12, d: 0.72, yaw, group: 'shop', label: s.id + ' surround' });
+    // Display racks / ATM / banners / stands sit at |x| ~ 0.33-0.44w, z 1.2-1.9.
+    for (const side of [-1, 1]) {
+      const [px, pz] = at(side * w * 0.37, 1.5);
+      specs.push({ type: 'box', x: px, z: pz, w: 1.15, d: 0.85, yaw, group: 'shop', label: s.id + ' front prop' });
+    }
+    if (s.id === 'shop_hotel' || s.id === 'shop_seibu') {
+      for (const side of [-1, 1]) {
+        const [px, pz] = at(side * w * 0.46, 2.52);
+        specs.push({ type: 'circle', x: px, z: pz, r: 0.22, group: 'shop', label: s.id + ' portico column' });
+      }
+    }
+    return specs;
+  }
+
+  // Split a polyline into runs whose 1m samples keep `margin` from every
+  // building-scope collider and stay inside the map box. Shared by road
+  // clipping, vehicle routes and pedestrian routes.
+  function clearRuns(pts, margin, scope) {
+    const runs = [];
+    let cur = [];
+    const flush = () => { if (cur.length >= 2) runs.push(cur); cur = []; };
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, az] = pts[k], [bx, bz] = pts[k + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const steps = Math.max(1, Math.ceil(len / 0.5));
+      for (let sIdx = k === 0 ? 0 : 1; sIdx <= steps; sIdx++) {
+        const t = sIdx / steps;
+        const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        const clear = Math.abs(x) <= halfSize && Math.abs(z) <= halfSize &&
+          isPointClear(x, z, margin, scope);
+        if (clear) cur.push([x, z]);
+        else flush();
+      }
+    }
+    flush();
+    return runs;
+  }
+
+  // Decimate a sampled run, but only accept a chord when the chord
+  // itself stays building-clear — plain angle decimation cut corners
+  // through concave building edges.
+  function simplifyRun(pts) {
+    if (pts.length <= 2) return pts;
+    const chordClear = (a, b) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const steps = Math.max(1, Math.ceil(len / 0.5));
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        if (!isPointClear(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0.05, 'building')) return false;
+      }
+      return true;
+    };
+    const out = [pts[0]];
+    let anchor = 0;
+    for (let i = 2; i < pts.length; i++) {
+      const a = pts[anchor], prev = pts[i - 1], cur = pts[i];
+      const tooLong = Math.hypot(cur[0] - a[0], cur[1] - a[1]) > 12;
+      // Deviation cap: chords must hug the original path, not shortcut
+      // across open ground away from the painted route.
+      let deviates = false;
+      for (let j = anchor + 1; j < i && !deviates; j++) {
+        if (distToSegment(pts[j][0], pts[j][1], a[0], a[1], cur[0], cur[1]).dist > 1.2) deviates = true;
+      }
+      if (tooLong || deviates || !chordClear(a, cur)) {
+        out.push(prev);
+        anchor = i - 1;
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+
+  function clipRoadsToBuildings(roads, margin, minLen) {
+    if (!grid.size) {
+      return { roads, cutM: 0, keptM: roads.reduce((s, r) => s + polyLength(r.pts), 0) };
+    }
+    const out = [];
+    let cutM = 0, keptM = 0;
+    for (const r of roads) {
+      const total = polyLength(r.pts);
+      let kept = 0;
+      for (const run of clearRuns(r.pts, margin, 'building')) {
+        const len = polyLength(run);
+        if (len < minLen) continue;
+        kept += len;
+        out.push({ t: r.t, w: r.w, name: r.name, pts: simplifyRun(run) });
+      }
+      keptM += kept;
+      cutM += Math.max(0, total - kept);
+    }
+    return { roads: out, cutM, keptM };
+  }
+
+  function distBand(x, z) {
+    const d = Math.hypot(x, z - 6);
+    return d < 50 ? 0 : d < 100 ? 1 : d < 150 ? 2 : 3;
+  }
+
+  // Stratified pedestrian route plan (cycle 29): footway routes plus
+  // sidewalk routes offset from vehicular roads, quota'd per distance
+  // band so the map edge has people too. Every route is a building-clear
+  // run, so pedestrians never walk through walls.
+  function planPedestrianRoutes(walkRoads, vehRoads) {
+    const quotas = [5, 7, 8, 8];
+    const candidates = [[], [], [], []];
+    const consider = (pts, source) => {
+      for (const run of clearRuns(pts, 0.45, 'building')) {
+        const len = polyLength(run);
+        if (len < 14) continue;
+        const mid = run[Math.floor(run.length / 2)];
+        if (Math.abs(mid[0]) > 166 || Math.abs(mid[1]) > 166) continue;
+        candidates[distBand(mid[0], mid[1])].push({
+          pts: simplifyRun(run), len, source, mx: mid[0], mz: mid[1]
+        });
+      }
+    };
+    for (const r of walkRoads || []) consider(r.pts, 'footway');
+    for (const r of vehRoads || []) {
+      // Sidewalk line just outside the painted curb, both sides.
+      const off = Math.max(r.w, 6.6) * 0.5 + 1.5;
+      for (const side of [1, -1]) {
+        const pts = r.pts.map((p, i) => {
+          const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)];
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          const len = Math.hypot(dx, dz) || 1;
+          return [p[0] + (-dz / len) * off * side, p[1] + (dx / len) * off * side];
+        });
+        consider(pts, 'sidewalk');
+      }
+    }
+    const plan = [];
+    for (let band = 0; band < 4; band++) {
+      // Prefer a footway/sidewalk mix, longer routes, spread by quadrant.
+      const pool = candidates[band].sort((p, q) => q.len - p.len);
+      const picked = [];
+      const quadrants = new Set();
+      for (const pass of [0, 1]) {
+        for (const c of pool) {
+          if (picked.length >= quotas[band]) break;
+          if (picked.includes(c)) continue;
+          const quad = (c.mx >= 0 ? 1 : 0) + (c.mz >= 6 ? 2 : 0);
+          if (pass === 0 && quadrants.has(quad) && picked.length >= 2) continue;
+          if (picked.some((p) => Math.hypot(p.mx - c.mx, p.mz - c.mz) < 16)) continue;
+          picked.push(c);
+          quadrants.add(quad);
+        }
+      }
+      for (const c of picked) plan.push({ pts: c.pts, len: c.len, source: c.source, band });
+    }
+    return plan;
+  }
+
+  // Facade decoration plan (awnings + vertical signs), quota'd per
+  // distance band with no 135m cap, so edge streets get lit storefronts.
+  function facadeDecorPlan(buildings, shops) {
+    const spawnX = 0, spawnZ = 6;
+    const candidates = [];
+    for (const b of buildings || []) {
+      if (!b.pts || b.pts.length < 3 || b._podiumH) continue;
+      const bw = b.bbox[2] - b.bbox[0], bd = b.bbox[3] - b.bbox[1];
+      if (Math.max(bw, bd) < 6) continue;
+      for (let i = 0; i < b.pts.length; i++) {
+        const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
+        const dx = c[0] - a[0], dz = c[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 5.5) continue;
+        const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
+        if (Math.abs(mx) > 168 || Math.abs(mz) > 168) continue;
+        const distSpawn = Math.hypot(mx - spawnX, mz - spawnZ);
+        let nx = -dz / len, nz = dx / len;
+        if (pointInPoly(mx + nx * 1.0, mz + nz * 1.0, b.pts)) { nx = -nx; nz = -nz; }
+        const facing = (nx * (spawnX - mx) + nz * (spawnZ - mz)) / Math.max(distSpawn, 1);
+        if (facing < -0.2) continue;
+        const score = distSpawn - (mx > 0 ? 14 : 0) - (mz > spawnZ ? 6 : 0) - facing * 10;
+        candidates.push({ b, mx, mz, nx, nz, len, distSpawn, score, band: distBand(mx, mz) });
+      }
+    }
+    candidates.sort((p, q) => p.score - q.score);
+    const shopDist = (x, z) => Math.min(...(shops || []).map((s) => Math.hypot(s.wx - x, s.wz - z)), 999);
+    const select = (quotas, minShopDist, spacing, clearOff, clearMargin) => {
+      const counts = [0, 0, 0, 0];
+      const placed = [];
+      for (const cd of candidates) {
+        if (counts[cd.band] >= quotas[cd.band]) continue;
+        if (shopDist(cd.mx, cd.mz) < minShopDist) continue;
+        if (placed.some((p) => Math.hypot(p.mx - cd.mx, p.mz - cd.mz) < spacing)) continue;
+        if (!isPointClear(cd.mx + cd.nx * clearOff, cd.mz + cd.nz * clearOff, clearMargin, 'building')) continue;
+        placed.push(cd);
+        counts[cd.band]++;
+      }
+      return placed;
+    };
+    return {
+      awnings: select([8, 10, 14, 10], 9, 8, 2.0, 0.55),
+      signs: select([6, 8, 12, 10], 12.5, 9, 1.6, 0.45)
+    };
+  }
+
   // True when every sample along the segment keeps `margin` from all walls
   // (stitching used to test only the midpoint and could cut through corners).
   function segmentClear(ax, az, bx, bz, margin) {
@@ -255,7 +565,7 @@
     const steps = Math.max(1, Math.ceil(len / 1.5));
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
-      if (!isPointClear(ax + (bx - ax) * t, az + (bz - az) * t, margin)) return false;
+      if (!isPointClear(ax + (bx - ax) * t, az + (bz - az) * t, margin, 'building')) return false;
     }
     return true;
   }
@@ -276,17 +586,37 @@
     return (hit * step * step) / minArea;
   }
 
+  // Sutherland–Hodgman clip against one axis-aligned half-plane.
+  function clipPolyHalfPlane(pts, axis, value, keepLess) {
+    const out = [];
+    const inside = (p) => (keepLess ? p[axis] <= value : p[axis] >= value);
+    for (let i = 0; i < pts.length; i++) {
+      const cur = pts[i], prev = pts[(i + pts.length - 1) % pts.length];
+      const curIn = inside(cur), prevIn = inside(prev);
+      if (curIn !== prevIn) {
+        const t = (value - prev[axis]) / ((cur[axis] - prev[axis]) || 1e-9);
+        out.push([prev[0] + (cur[0] - prev[0]) * t, prev[1] + (cur[1] - prev[1]) * t]);
+      }
+      if (curIn) out.push(cur);
+    }
+    return out;
+  }
+
   // Runtime cleanup of raw OSM footprints (data file is left untouched):
-  // - hero-landmark host buildings that swallow the 109 turret / Hikarie
-  //   hero volumes are dropped so the heroes stand free;
-  // - deck polygons and the giant station outline (渋谷 95x187m solid block
-  //   that buried Hikarie + its shopfront) are dropped;
+  // - the 109 host becomes a low podium the turret rises from (dropping it
+  //   left a 562m² void with the turret and shopfront floating);
+  // - the giant station outline (渋谷 95x187m) and the deck become plaza
+  //   ground paving instead of vanishing, so Hikarie stands on a station
+  //   plaza rather than an unmarked empty lot;
+  // - the unnamed block south of the scramble (355250634) gets a 神宮通り
+  //   arcade corridor cut through it, so the avenue painted on the ground
+  //   is actually passable by player and vehicles alike;
   // - concourse / unnamed mega-complex outlines become low podiums;
   // - near-identical duplicate footprints keep only the best one
   //   (landmark > named > taller), ending triple-stacked extrusions.
   function sanitizeBuildings(buildings) {
-    const heroAnchors = [[-79.5, -24.5], [96, 24]]; // 109 turret, Hikarie hero
-    const stats = { input: (buildings || []).length, kept: 0, excludedHero: [], excludedInfra: [], podium: [], duplicates: [] };
+    const stats = { input: (buildings || []).length, kept: 0, excludedHero: [], excludedInfra: [], podium: [], duplicates: [], corridor: [] };
+    plazaFootprints = [];
     const kept = [];
     for (const raw of buildings || []) {
       if (!raw.pts || raw.pts.length < 3 || !raw.bbox) continue;
@@ -294,17 +624,43 @@
       b._area = polyArea(b.pts);
       const bw = b.bbox[2] - b.bbox[0], bd = b.bbox[3] - b.bbox[1];
       const name = b.name || '';
-      if (heroAnchors.some(([hx, hz]) => pointInPoly(hx, hz, b.pts))) {
-        stats.excludedHero.push(b.id);
+      if (pointInPoly(-79.5, -24.5, b.pts)) {
+        // 109 host: podium base for the turret + shop_109 facade.
+        b._podiumH = 2.6;
+        b._heroPodium = true;
+        stats.podium.push(b.id);
+        kept.push(b);
         continue;
       }
-      if (/デッキ|deck/i.test(name) || (b._area > 6000 && !b.landmark)) {
+      if (pointInPoly(96, 24, b.pts) || /デッキ|deck/i.test(name) || (b._area > 6000 && !b.landmark)) {
         stats.excludedInfra.push(b.id);
+        plazaFootprints.push(b);
         continue;
       }
       if (/Central Paid Area/i.test(name)) b._podiumH = 2.2;
       else if (!b.landmark && b._area > 2000 && Math.max(bw, bd) > 100) b._podiumH = 3.2;
       if (b._podiumH) stats.podium.push(b.id);
+      if (b.id === 355250634) {
+        // 神宮通り corridor: avenue centreline runs x≈0..3 through this
+        // block (z 66..97); cut an 11m arcade gap x∈[-4.5, 6.5].
+        const parts = [
+          clipPolyHalfPlane(b.pts, 0, -4.5, true),
+          clipPolyHalfPlane(b.pts, 0, 6.5, false)
+        ];
+        let made = 0;
+        for (const pts of parts) {
+          if (pts.length < 3 || polyArea(pts) < 40) continue;
+          const part = Object.assign({}, b, { pts });
+          part.bbox = colliderBbox(pts);
+          part._area = polyArea(pts);
+          part.cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+          part.cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+          part._corridorPart = true;
+          kept.push(part);
+          made++;
+        }
+        if (made) { stats.corridor.push(b.id); continue; }
+      }
       kept.push(b);
     }
     const preference = (b) => (b.landmark ? 100 : 0) + (b.name ? 10 : 0) +
@@ -376,81 +732,154 @@
 
   function buildSpatialIndex(buildings) {
     grid = new Map();
-    for (const b of buildings) {
-      const [minX, minZ, maxX, maxZ] = b.bbox;
-      // Pad covers the largest clearance margin callers use, so a point's
-      // own cell always lists every building within margin distance.
-      const x0 = Math.floor((minX - 6) / CELL_SIZE);
-      const x1 = Math.floor((maxX + 6) / CELL_SIZE);
-      const z0 = Math.floor((minZ - 6) / CELL_SIZE);
-      const z1 = Math.floor((maxZ + 6) / CELL_SIZE);
-      for (let gx = x0; gx <= x1; gx++) {
-        for (let gz = z0; gz <= z1; gz++) {
-          const k = cellKey(gx, gz);
-          if (!grid.has(k)) grid.set(k, []);
-          grid.get(k).push(b);
+    // Pad covers the largest clearance margin callers use, so a point's
+    // own cell always lists every entry within margin distance.
+    for (const b of buildings) indexEntry(b);
+    for (const e of staticColliders) indexEntry(e);
+  }
+
+  function candidatesAround(x, z) {
+    const gx = Math.floor(x / CELL_SIZE);
+    const gz = Math.floor(z / CELL_SIZE);
+    const seen = new Set();
+    const out = [];
+    for (let cx = gx - 1; cx <= gx + 1; cx++) {
+      for (let cz = gz - 1; cz <= gz + 1; cz++) {
+        const cell = grid.get(cellKey(cx, cz));
+        if (!cell) continue;
+        for (const e of cell) {
+          if (seen.has(e)) continue;
+          seen.add(e);
+          out.push(e);
         }
       }
     }
+    return out;
   }
 
-  function resolveCollision(nx, nz, radius) {
+  // Penetration depth of a disc (x,z,r) into one entry; <=0 when clear.
+  // Also returns the push-out target point when penetrating.
+  function entryPenetration(e, x, z, r) {
+    const [minX, minZ, maxX, maxZ] = e.bbox;
+    if (x < minX - r || x > maxX + r || z < minZ - r || z > maxZ + r) return null;
+    if (e.circle) {
+      const dx = x - e.circle.x, dz = z - e.circle.z;
+      const dist = Math.hypot(dx, dz);
+      const depth = e.circle.r + r - dist;
+      if (depth <= 0) return null;
+      const len = dist || 1;
+      const ux = dist > 0.001 ? dx / len : 1, uz = dist > 0.001 ? dz / len : 0;
+      return { depth, tx: e.circle.x + ux * (e.circle.r + r), tz: e.circle.z + uz * (e.circle.r + r) };
+    }
+    const pts = e.pts;
+    const inside = pointInPoly(x, z, pts);
+    let bestDist = Infinity;
+    let bestPt = null;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const c = pts[(i + 1) % pts.length];
+      const cp = closestPointOnSegment(x, z, a[0], a[1], c[0], c[1]);
+      const d = Math.hypot(x - cp[0], z - cp[1]);
+      if (d < bestDist) { bestDist = d; bestPt = cp; }
+    }
+    if (!bestPt) return null;
+    if (inside) {
+      const dx = bestPt[0] - x, dz = bestPt[1] - z;
+      const len = Math.hypot(dx, dz) || 1;
+      return { depth: r + bestDist, tx: bestPt[0] + (dx / len) * r, tz: bestPt[1] + (dz / len) * r };
+    }
+    if (bestDist < r) {
+      const dx = x - bestPt[0], dz = z - bestPt[1];
+      const len = Math.hypot(dx, dz) || 1;
+      return { depth: r - bestDist, tx: bestPt[0] + (dx / len) * r, tz: bestPt[1] + (dz / len) * r };
+    }
+    return null;
+  }
+
+  function maxPenetration(x, z, r) {
+    let worst = 0;
+    for (const e of candidatesAround(x, z)) {
+      const pen = entryPenetration(e, x, z, r);
+      if (pen && pen.depth > worst) worst = pen.depth;
+    }
+    return worst;
+  }
+
+  // Multi-pass push-out with candidate re-collection each pass (the old
+  // 2-pass, start-cell-only version left the player inside walls in
+  // narrow alleys ~23% of the time). When the target is in a gap narrower
+  // than the disc and `prev` is given, fall back to the previous / axis-
+  // separated position instead of ending inside a building.
+  function resolveCollision(nx, nz, radius, prev) {
     const r = radius || 1.1;
     const bound = halfSize - 6;
     let x = Math.max(-bound, Math.min(bound, nx));
     let z = Math.max(-bound, Math.min(bound, nz));
 
-    const gx = Math.floor(x / CELL_SIZE);
-    const gz = Math.floor(z / CELL_SIZE);
-    const candidates = grid.get(cellKey(gx, gz));
-    if (!candidates || !candidates.length) return { x, z };
+    for (let pass = 0; pass < 6; pass++) {
+      let moved = 0;
+      for (const e of candidatesAround(x, z)) {
+        const pen = entryPenetration(e, x, z, r);
+        if (!pen) continue;
+        moved = Math.max(moved, Math.hypot(pen.tx - x, pen.tz - z));
+        x = Math.max(-bound, Math.min(bound, pen.tx));
+        z = Math.max(-bound, Math.min(bound, pen.tz));
+      }
+      if (moved < 0.001) break;
+    }
 
-    for (let pass = 0; pass < 2; pass++) {
-      for (const b of candidates) {
-        const [minX, minZ, maxX, maxZ] = b.bbox;
-        if (x < minX - r || x > maxX + r || z < minZ - r || z > maxZ + r) continue;
-        const pts = b.pts;
-        const inside = pointInPoly(x, z, pts);
-        let bestDist = Infinity;
-        let bestPt = null;
-        for (let i = 0; i < pts.length; i++) {
-          const a = pts[i];
-          const c = pts[(i + 1) % pts.length];
-          const cp = closestPointOnSegment(x, z, a[0], a[1], c[0], c[1]);
-          const d = Math.hypot(x - cp[0], z - cp[1]);
-          if (d < bestDist) { bestDist = d; bestPt = cp; }
+    if (maxPenetration(x, z, r) > 0.02) {
+      // Narrow-gap oscillation: search nearby for a genuinely clear spot
+      // (prev-based candidates first when moving, so the player slides
+      // or stays instead of ending inside a wall; ring search otherwise
+      // for placement/teleport callers).
+      const candidates = [];
+      if (prev) {
+        candidates.push([x, prev.z], [prev.x, z],
+          [(x + prev.x) / 2, (z + prev.z) / 2], [prev.x, prev.z]);
+      }
+      for (const ring of [0.4, 0.8, 1.2, 1.8, 2.6, 3.6]) {
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          candidates.push([x + Math.cos(a) * ring, z + Math.sin(a) * ring]);
         }
-        if (bestPt) {
-          if (inside) {
-            const dx = bestPt[0] - x, dz = bestPt[1] - z;
-            const len = Math.hypot(dx, dz) || 1;
-            x = bestPt[0] + (dx / len) * r;
-            z = bestPt[1] + (dz / len) * r;
-          } else if (bestDist < r) {
-            const dx = x - bestPt[0], dz = z - bestPt[1];
-            const len = Math.hypot(dx, dz) || 1;
-            x = bestPt[0] + (dx / len) * r;
-            z = bestPt[1] + (dz / len) * r;
-          }
-        }
+      }
+      let best = null, bestScore = Infinity;
+      for (const [fx, fz] of candidates) {
+        if (Math.abs(fx) > bound || Math.abs(fz) > bound) continue;
+        if (prev && Math.hypot(fx - prev.x, fz - prev.z) > 1.6) continue;
+        const pen = maxPenetration(fx, fz, r);
+        const score = pen * 1000 + Math.hypot(fx - nx, fz - nz);
+        if (score < bestScore) { bestScore = score; best = [fx, fz]; }
+        if (pen <= 0.02 && bestScore < 2) break;
+      }
+      if (best && maxPenetration(best[0], best[1], r) < maxPenetration(x, z, r)) {
+        x = best[0]; z = best[1];
       }
     }
     return { x, z };
   }
 
-  function isPointClear(x, z, margin) {
+  // scope 'building' ignores prop-scope colliders (vehicles, routes,
+  // placement); default checks everything solid.
+  function isPointClear(x, z, margin, scope) {
     const m = margin !== undefined ? margin : 1.2;
     const gx = Math.floor(x / CELL_SIZE);
     const gz = Math.floor(z / CELL_SIZE);
     const candidates = grid.get(cellKey(gx, gz));
     if (!candidates) return true;
-    for (const b of candidates) {
-      const [minX, minZ, maxX, maxZ] = b.bbox;
+    for (const e of candidates) {
+      if (scope === 'building' && e.scope === 'prop') continue;
+      const [minX, minZ, maxX, maxZ] = e.bbox;
       if (x < minX - m || x > maxX + m || z < minZ - m || z > maxZ + m) continue;
-      if (pointInPoly(x, z, b.pts)) return false;
+      if (e.circle) {
+        if (Math.hypot(x - e.circle.x, z - e.circle.z) < e.circle.r + m) return false;
+        continue;
+      }
+      if (pointInPoly(x, z, e.pts)) return false;
       // Margin is a real distance to the nearest wall, not just a bbox
       // filter — props used to end up half-buried in facades.
-      if (m > 0 && distToPolyEdge(x, z, b.pts) < m) return false;
+      if (m > 0 && distToPolyEdge(x, z, e.pts) < m) return false;
     }
     return true;
   }
@@ -475,7 +904,10 @@
 
       // Cozy sunlit green grass & park patches around Hachiko Square, Miyashita Park, & perimeter plazas
       const parkPatches = [
-        [18, 46, 26], [-32, -55, 22], [72, -68, 38], [108, -92, 42], [-82, 46, 22], [115, 36, 30], [0, -82, 24], [-115, -24, 22]
+        [18, 46, 26], [-32, -55, 22], [72, -68, 38], [108, -92, 42], [-82, 46, 22], [115, 36, 30], [0, -82, 24], [-115, -24, 22],
+        // Edge/corner green so the outer blocks are not bare cream paving
+        [-140, -140, 34], [142, -142, 36], [-142, 96, 32], [140, 96, 34],
+        [-150, -30, 26], [152, -40, 26], [-40, 152, 28], [60, -152, 28]
       ];
       for (const [px, pz, pr] of parkPatches) {
         const grad = g.createRadialGradient(toPx(px), toPx(pz), 2, toPx(px), toPx(pz), pr * scale);
@@ -499,6 +931,30 @@
       // Cozy storybook pastel map base (like A Day Out's circular top-right map!)
       g.fillStyle = '#c9e6a8';
       g.fillRect(0, 0, sizePx, sizePx);
+    }
+
+    // 1.5) Plaza footprints: station/deck outlines that are not solid
+    // buildings are painted as station-plaza paving (roads draw over
+    // them), so heroes/shopfronts there stand on a marked plaza.
+    if (isGround) {
+      for (const b of plazaFootprints) {
+        if (!b.pts || b.pts.length < 3) continue;
+        g.beginPath();
+        g.moveTo(toPx(b.pts[0][0]), toPx(b.pts[0][1]));
+        for (let i = 1; i < b.pts.length; i++) g.lineTo(toPx(b.pts[i][0]), toPx(b.pts[i][1]));
+        g.closePath();
+        g.fillStyle = isNight ? '#232c4e' : '#e9dcc0';
+        g.fill();
+        g.strokeStyle = isNight ? 'rgba(125,211,252,0.35)' : 'rgba(160,120,70,0.55)';
+        g.lineWidth = Math.max(1.5, 0.55 * scale);
+        g.stroke();
+      }
+      // Hedge line at the player boundary (±169) matching the 3D hedge
+      // ring, so the map edge reads as a planted border, not a void.
+      const bound = halfSize - 6;
+      g.strokeStyle = isNight ? 'rgba(34,84,61,0.9)' : 'rgba(82,160,90,0.85)';
+      g.lineWidth = Math.max(2, 1.1 * scale);
+      g.strokeRect(toPx(-bound), toPx(-bound), bound * 2 * scale, bound * 2 * scale);
     }
 
     // 2) MULTI-PASS Cleaned OSM Road Rendering (zero disconnected stubs, zero ugly overlaps!)
@@ -1103,6 +1559,9 @@
   }
 
   function buildHeroLandmarks(worldGroup) {
+    // Solid heroes register colliders (109 turret, Hikarie base) — they
+    // used to be walk-through because their host buildings were dropped.
+    for (const spec of heroColliderSpecs()) addStaticCollider(spec);
     // 1) QFRONT Iconic Curved Mega LED Screen — Pure Flush Curved Cylindrical Shell Hugging Real QFRONT Wall (z=-29)!
     // ZERO flat-box corners poking through the screen, ZERO protruding dark planks at street level!
     const qfrontGroup = new THREE.Group();
@@ -1232,10 +1691,12 @@
     worldGroup.add(jrGroup);
 
     // 5) Distant Low-Poly Tokyo Skyline Horizon Ring (gives Hikarie & Scramble vistas rich urban depth!)
-    const skyColors = [0xdbeafe, 0xe2e8f0, 0xf1f5f9, 0xfae8d8, 0xe0f2fe];
+    // Muted blue-grey and pushed out so it reads as unreachable backdrop
+    // beyond the hedge boundary, not as white walk-through buildings.
+    const skyColors = [0xb9c9dd, 0xc3cfdd, 0xb4c4d6, 0xcdbfae, 0xaec6d8];
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * Math.PI * 2 + 0.14;
-      const dist = 192 + (i % 3) * 14;
+      const dist = 208 + (i % 3) * 16;
       const bw = 18 + (i % 4) * 7;
       const bh = 16 + (i % 5) * 6;
       const bd = 14 + (i % 3) * 6;
@@ -1263,6 +1724,7 @@
   function buildWorldFromOsm(worldGroup, osm) {
     osmData = osm;
     halfSize = (osm.meta && osm.meta.halfSizeM) || 175;
+    clearStaticColliders();
     activeBuildings = sanitizeBuildings(osm.buildings || []);
     buildSpatialIndex(activeBuildings);
     cleanAndAnalyzeRoads(osm);
@@ -1356,8 +1818,10 @@
         subGroup.position.set(b.cx, 0, b.cz);
         const yaw = bw >= bd ? 0 : Math.PI / 2;
         subGroup.rotation.y = yaw;
-        const kw = Math.max(bw, bd) * 0.86;
-        const kd = Math.min(bw, bd) * 0.82;
+        // Match the collision footprint (was 0.86/0.82 shrunk, leaving
+        // invisible wall corners around the glass box).
+        const kw = Math.max(bw, bd) * 0.98;
+        const kd = Math.min(bw, bd) * 0.98;
         // Dark recessed stairwell opening + glazed side walls + steel corner posts
         const darkCore = new THREE.Mesh(new THREE.BoxGeometry(kw - 0.35, kH - 0.35, kd - 0.35), Toon.toonMat(0x1e293b));
         darkCore.position.y = (kH - 0.35) / 2;
@@ -1414,6 +1878,19 @@
         trim.scale.set(lipX, 1, lipZ);
         trim.position.set(b.cx * (1 - lipX), h - 0.06, b.cz * (1 - lipZ));
         worldGroup.add(trim);
+      } else {
+        // Podiums are solid low blocks: a hedge rail along the top edge
+        // makes "low wall you cannot climb" read intentionally.
+        const hedgeMat = Toon.toonMat(0x40916c);
+        for (let i = 0; i < b.pts.length; i++) {
+          const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
+          const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+          if (len < 1.2) continue;
+          const hedge = new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.5), hedgeMat);
+          hedge.position.set((a[0] + c[0]) / 2, h + 0.27, (a[1] + c[1]) / 2);
+          hedge.rotation.y = Math.atan2(-(c[1] - a[1]), c[0] - a[0]);
+          worldGroup.add(hedge);
+        }
       }
 
       // Rooftop Architectural Silhouettes (skip JR Station building 155538676 so JR rooftop crown never clips!)
@@ -1509,6 +1986,73 @@
     // 2.5) Mount Iconic Real Shibuya Architectural Hero Landmarks (QFRONT, 109, Hikarie, JR Station)!
     buildHeroLandmarks(worldGroup);
 
+    // 2.6) 神宮通り arcade over the corridor cut through block 355250634:
+    // a bridge slab + sign spanning the gap so the avenue reads as a
+    // covered arcade, with columns (colliders) at the gap corners.
+    {
+      const bridge = Toon.makeOutlinedMesh(new THREE.BoxGeometry(11.6, 4.6, 30.5), 0xf3e5cf, {}, 1.01);
+      bridge.position.set(1.0, 7.6, 81.5);
+      const arcadeSignTex = makeCozySignTexture('神宮通り', 'JINGU-DORI ARCADE', '#e07a5f');
+      const arcadeSign = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.7, 0.35),
+        new THREE.MeshBasicMaterial({ map: arcadeSignTex }));
+      Toon.addOutline(arcadeSign, 1.03, 0x3b2f2f);
+      arcadeSign.position.set(1.0, 5.1, 66.1);
+      const arcadeSign2 = arcadeSign.clone();
+      arcadeSign2.position.z = 96.9;
+      arcadeSign2.rotation.y = Math.PI;
+      worldGroup.add(bridge, arcadeSign, arcadeSign2);
+      for (const [px, pz] of [[-4.2, 67.2], [6.2, 67.2], [-4.2, 95.8], [6.2, 95.8]]) {
+        const col = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.34, 0.4, 5.4, 10), 0xe07a5f, {}, 1.05);
+        col.position.set(px, 2.7, pz);
+        worldGroup.add(col);
+        addStaticCollider({ type: 'circle', x: px, z: pz, r: 0.32, label: 'arcade column' });
+      }
+    }
+
+    // 2.7) Hikarie plaza slab + hedges on the restored station footprint.
+    {
+      const slab = Toon.makeOutlinedMesh(new THREE.BoxGeometry(24, 0.45, 22), 0xe9dcc0, {}, 1.01);
+      slab.position.set(96, 0.22, 24);
+      worldGroup.add(slab);
+      for (const hx of [88.5, 103.5]) {
+        const hedge = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.5, 0.9, 0.8), 0x40916c, {}, 1.03);
+        hedge.position.set(hx, 0.9, 34.6);
+        worldGroup.add(hedge);
+        addStaticCollider({ type: 'box', x: hx, z: 34.6, w: 6.5, d: 0.8, yaw: 0, label: 'hikarie hedge' });
+      }
+    }
+
+    // 2.8) Boundary hedge ring at the player limit (±169): the map edge
+    // is a planted border with posts, not an invisible wall in front of
+    // painted roads and white skyline boxes.
+    {
+      const bound = halfSize - 6 + 0.65;
+      const hedgeMat = Toon.toonMat(0x2f7d4f);
+      const postMat = Toon.toonMat(0x8d6346);
+      for (const [x, z, w, d] of [
+        [0, -bound, bound * 2 + 1.4, 0.9], [0, bound, bound * 2 + 1.4, 0.9],
+        [-bound, 0, 0.9, bound * 2 + 1.4], [bound, 0, 0.9, bound * 2 + 1.4]
+      ]) {
+        const hedge = new THREE.Mesh(new THREE.BoxGeometry(w, 1.15, d), hedgeMat);
+        hedge.position.set(x, 0.57, z);
+        worldGroup.add(hedge);
+      }
+      const postGeo = new THREE.CylinderGeometry(0.14, 0.17, 1.7, 7);
+      const perSide = 25;
+      const posts = new THREE.InstancedMesh(postGeo, postMat, perSide * 4);
+      const m4 = new THREE.Matrix4();
+      let pi = 0;
+      for (let i = 0; i < perSide; i++) {
+        const t = -bound + (i / (perSide - 1)) * bound * 2;
+        for (const [x, z] of [[t, -bound], [t, bound], [-bound, t], [bound, t]]) {
+          m4.makeTranslation(x, 0.85, z);
+          posts.setMatrixAt(pi++, m4);
+        }
+      }
+      posts.instanceMatrix.needsUpdate = true;
+      worldGroup.add(posts);
+    }
+
     // 3) Iconic Cozy Hachiko Statue & Sakura Plaza (Hachiko Square!)
     const hachikoPos = resolveCollision(18, 46, 2.2);
     const hachiGroup = new THREE.Group();
@@ -1526,6 +2070,7 @@
     hSign.position.set(0, 4.1, 0);
     hachiGroup.add(hSign);
     worldGroup.add(hachiGroup);
+    addStaticCollider({ type: 'circle', x: hachikoPos.x, z: hachikoPos.z, r: 2.0, label: 'hachiko pedestal' });
 
     // 4) Opt-In Challenge Gates (Subway Purge & Boss Arena — styled cleanly like Japanese torii/station signs!)
     const purgePos = resolveCollision(38, 56, 3.0);
@@ -1541,6 +2086,9 @@
     const pPost2 = pPost1.clone(); pPost2.position.x = 1.6;
     sealGroup.add(pPost1, pPost2, sealSlab);
     worldGroup.add(sealGroup);
+    for (const px of [-1.6, 1.6]) {
+      addStaticCollider({ type: 'circle', x: purgePos.x + px, z: purgePos.z, r: 0.24, label: 'seal gate post' });
+    }
 
     const bossPos = resolveCollision(28, 16, 3.2);
     const bossGate = new THREE.Group();
@@ -1559,6 +2107,9 @@
     bSign.position.set(0, 3.1, 0);
     bossGate.add(tL, tR, tTop, tSub, bSign);
     worldGroup.add(bossGate);
+    for (const px of [-2.6, 2.6]) {
+      addStaticCollider({ type: 'circle', x: bossPos.x + px, z: bossPos.z, r: 0.36, label: 'boss gate post' });
+    }
 
     // 5) Cozy Japanese Wooden Bulletin Board (掲示板) for Scramble Sign Quizzes!
     const signPos = findSidewalkPos(13.5, -13.5, 8);
@@ -1577,6 +2128,7 @@
     bRoof.position.set(0, 2.48, 0);
     boardGroup.add(bp1, bp2, bPanel, bRoof);
     worldGroup.add(boardGroup);
+    addStaticCollider({ type: 'box', x: signPos.x, z: signPos.z, w: 2.6, d: 0.4, yaw: -Math.PI * 0.22, label: 'bulletin board' });
 
     // 6) Dedicated 3D RPG Quest Bulletin Board (クエスト掲示板) on Southwest Scramble Sidewalk Plaza!
     const questBoardPos = findSidewalkPos(-15.5, 13.5, 8);
@@ -1606,6 +2158,7 @@
     qLant.position.set(1.52, 2.35, 0.2);
     qBoard.add(qp1, qp2, qPanel, qRoof, qLant);
     worldGroup.add(qBoard);
+    addStaticCollider({ type: 'box', x: questBoardPos.x, z: questBoardPos.z, w: 3.0, d: 0.45, yaw: Math.PI * 0.25, label: 'quest board' });
 
     // 7) Framed North Yoyogi Outskirts Sanctuary Gate (stone apron + twin lanterns + guide sign)
     const northGatePos = resolveCollision(0, -24, 2.2);
@@ -1625,6 +2178,9 @@
     if (Assets) {
       Assets.mount('prop_stone_lantern', worldGroup, { x: northGatePos.x - 3.3, y: 0, z: northGatePos.z - 1.2, scale: 0.92 });
       Assets.mount('prop_stone_lantern', worldGroup, { x: northGatePos.x + 3.3, y: 0, z: northGatePos.z - 1.2, scale: 0.92 });
+    }
+    for (const px of [-3.3, 3.3]) {
+      addStaticCollider({ type: 'circle', x: northGatePos.x + px, z: northGatePos.z - 1.2, r: 0.42, label: 'north gate lantern' });
     }
 
     return { purgePos, bossPos, hachikoPos, signPos, questBoardPos, northGatePos };
@@ -1876,6 +2432,7 @@
 
   function buildShopfronts(worldGroup, shops) {
     shopfrontEntries = [];
+    clearStaticColliders('shop');
     const Assets = window.ShibuyaAssets;
     const glassWarm = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.92 });
     const glassCool = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.9 });
@@ -1915,6 +2472,9 @@
       g.rotation.y = s.yaw;
 
       const w = Math.min(7.6, Math.max(5.8, s.wallWidth || 6.4));
+      // Shell + front props are solid (door apron stays open). This is
+      // what stops shop_109 / shop_hikarie facades being walk-through.
+      for (const spec of shopColliderSpecs(s, w)) addStaticCollider(spec);
       const frameMat = Toon.toonMat(cfg.frame);
       const doorMat = Toon.toonMat(cfg.door);
 
@@ -2304,10 +2864,9 @@
     }
 
     // Decorative facades (striped awnings + lit storefronts + projecting
-    // vertical signs 袖看板). Candidates are every spawn-facing building
-    // edge, scored by distance to spawn with an east / south-east bonus —
-    // the old first-edge, data-order pass spent its whole quota on the
-    // west side and left the spawn-facing east facades bare.
+    // vertical signs 袖看板). Selection is band-quota'd with no distance
+    // cap (facadeDecorPlan), so 100m+ streets get lit fake storefronts
+    // too; textures are cached per colour/word.
     {
       const vertWords = ['渋谷', '喫茶', '書店', '音楽', '居酒屋', '花屋', '時計', '定食', '写真', '洋菓子'];
       const vertCols = [
@@ -2316,90 +2875,54 @@
       ];
       const decoColors = ['#ff8fab', '#74c69d', '#ffb703', '#38bdf8', '#c084fc', '#e07a5f'];
       const glowCols = [0xffe8a3, 0xffd6e0, 0xd6f0ff, 0xfff3c4];
-      const spawnX = 0, spawnZ = 6;
-      const candidates = [];
-      for (const b of (activeBuildings.length ? activeBuildings : (osmData ? osmData.buildings : []))) {
-        if (!b.pts || b.pts.length < 3 || b._podiumH) continue;
-        const bw = b.bbox[2] - b.bbox[0], bd = b.bbox[3] - b.bbox[1];
-        if (Math.max(bw, bd) < 6) continue;
-        for (let i = 0; i < b.pts.length; i++) {
-          const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
-          const dx = c[0] - a[0], dz = c[1] - a[1];
-          const len = Math.hypot(dx, dz);
-          if (len < 5.5) continue;
-          const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
-          const distSpawn = Math.hypot(mx - spawnX, mz - spawnZ);
-          if (distSpawn > 135) continue;
-          let nx = -dz / len, nz = dx / len;
-          if (pointInPoly(mx + nx * 1.0, mz + nz * 1.0, b.pts)) { nx = -nx; nz = -nz; }
-          const facing = (nx * (spawnX - mx) + nz * (spawnZ - mz)) / Math.max(distSpawn, 1);
-          if (facing < 0.05) continue;
-          const score = distSpawn - (mx > 0 ? 14 : 0) - (mz > spawnZ ? 6 : 0) - facing * 10;
-          candidates.push({ b, mx, mz, nx, nz, len, distSpawn, score });
-        }
-      }
-      candidates.sort((p, q) => p.score - q.score);
-      const shopDist = (x, z) => Math.min(...(shops || []).map((s) => Math.hypot(s.wx - x, s.wz - z)), 999);
+      const awningTexCache = new Map();
+      const vertTexCache = new Map();
+      const plan = facadeDecorPlan(
+        activeBuildings.length ? activeBuildings : (osmData ? osmData.buildings : []), shops);
 
-      // Awnings + lit ground-floor storefronts, nearest-to-spawn first.
-      const placedAwning = [];
-      let decoCount = 0;
-      for (const cd of candidates) {
-        if (decoCount >= 26) break;
-        if (shopDist(cd.mx, cd.mz) < 9) continue;
-        if (placedAwning.some(([px, pz]) => Math.hypot(px - cd.mx, pz - cd.mz) < 8)) continue;
-        if (!isPointClear(cd.mx + cd.nx * 2.0, cd.mz + cd.nz * 2.0, 0.55)) continue;
+      plan.awnings.forEach((cd, decoCount) => {
         const yaw = Math.atan2(cd.nx, cd.nz);
         const awW = Math.min(cd.len - 1.2, 7.0);
-        const awTex = makeStripedAwningTexture(decoColors[decoCount % decoColors.length]);
+        const col = decoColors[decoCount % decoColors.length];
+        if (!awningTexCache.has(col)) awningTexCache.set(col, makeStripedAwningTexture(col));
         const aw = new THREE.Mesh(
           new THREE.BoxGeometry(awW, 0.22, 1.45),
-          new THREE.MeshToonMaterial({ map: awTex, gradientMap: Toon.getToonGradient() })
+          new THREE.MeshToonMaterial({ map: awningTexCache.get(col), gradientMap: Toon.getToonGradient() })
         );
         aw.position.set(cd.mx + cd.nx * 0.85, 3.2, cd.mz + cd.nz * 0.85);
         aw.rotation.y = yaw;
         aw.rotation.x = 0.24;
-        worldGroup.add(aw);
-        if (cd.distSpawn < 82) {
-          const frame = new THREE.Mesh(
-            new THREE.BoxGeometry(awW * 0.92, 2.6, 0.1),
-            Toon.toonMat(0x4a3b32)
-          );
-          frame.position.set(cd.mx + cd.nx * 0.12, 1.5, cd.mz + cd.nz * 0.12);
-          frame.rotation.y = yaw;
-          const glow = new THREE.Mesh(
-            new THREE.PlaneGeometry(awW * 0.84, 2.3),
-            new THREE.MeshBasicMaterial({ color: glowCols[decoCount % glowCols.length] })
-          );
-          glow.position.set(cd.mx + cd.nx * 0.19, 1.5, cd.mz + cd.nz * 0.19);
-          glow.rotation.y = yaw;
-          worldGroup.add(frame, glow);
-        }
-        placedAwning.push([cd.mx, cd.mz]);
-        decoCount++;
-      }
+        // Lit storefront frame+glow at every distance (was <82m only,
+        // which left edge streets dark at night).
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(awW * 0.92, 2.6, 0.1),
+          Toon.toonMat(0x4a3b32)
+        );
+        frame.position.set(cd.mx + cd.nx * 0.12, 1.5, cd.mz + cd.nz * 0.12);
+        frame.rotation.y = yaw;
+        const glow = new THREE.Mesh(
+          new THREE.PlaneGeometry(awW * 0.84, 2.3),
+          new THREE.MeshBasicMaterial({ color: glowCols[decoCount % glowCols.length] })
+        );
+        glow.position.set(cd.mx + cd.nx * 0.19, 1.5, cd.mz + cd.nz * 0.19);
+        glow.rotation.y = yaw;
+        worldGroup.add(aw, frame, glow);
+      });
 
-      // Projecting vertical signs, same priority order, clear of shopfronts.
-      const placedVert = [];
-      let vertSignCount = 0;
-      for (const cd of candidates) {
-        if (vertSignCount >= 24) break;
+      plan.signs.forEach((cd, vertSignCount) => {
         const rh = Math.min(23, Math.max(6.2, (cd.b.h || 10) * 0.52));
-        if (rh < 5) continue;
-        if (shopDist(cd.mx, cd.mz) < 12.5) continue;
-        if (placedVert.some(([px, pz]) => Math.hypot(px - cd.mx, pz - cd.mz) < 9)) continue;
-        if (!isPointClear(cd.mx + cd.nx * 1.6, cd.mz + cd.nz * 1.6, 0.45)) continue;
         const [bg, fg] = vertCols[vertSignCount % vertCols.length];
-        const vTex = makeVerticalSignTexture(vertWords[vertSignCount % vertWords.length], bg, fg);
+        const word = vertWords[vertSignCount % vertWords.length];
+        const key = word + bg + fg;
+        if (!vertTexCache.has(key)) vertTexCache.set(key, makeVerticalSignTexture(word, bg, fg));
         const signH = Math.min(4.2, rh * 0.62);
-        const vSign = new THREE.Mesh(new THREE.BoxGeometry(0.22, signH, 1.3), new THREE.MeshBasicMaterial({ map: vTex }));
+        const vSign = new THREE.Mesh(new THREE.BoxGeometry(0.22, signH, 1.3),
+          new THREE.MeshBasicMaterial({ map: vertTexCache.get(key) }));
         Toon.addOutline(vSign, 1.04, 0x3b2f2f);
         vSign.position.set(cd.mx + cd.nx * 0.85, Math.min(6.8, rh - signH * 0.5 - 0.3), cd.mz + cd.nz * 0.85);
         vSign.rotation.y = Math.atan2(cd.nx, cd.nz);
         worldGroup.add(vSign);
-        placedVert.push([cd.mx, cd.mz]);
-        vertSignCount++;
-      }
+      });
     }
 
     return shopfrontEntries;
@@ -2413,6 +2936,16 @@
     isPointClear,
     isOnVehicularRoad,
     findSidewalkPos,
+    addStaticCollider,
+    clearStaticColliders,
+    clearRuns,
+    planPedestrianRoutes,
+    getRoadClipStats: () => roadClipStats,
+    getColliderStats: () => ({
+      total: staticColliders.length,
+      byGroup: staticColliders.reduce((acc, e) => { acc[e.group] = (acc[e.group] || 0) + 1; return acc; }, {})
+    }),
+    getPlazaFootprints: () => plazaFootprints,
     getCleanRoads: () => cleanRoadsCache,
     getVehicularIntersections: () => (cleanRoadsCache ? cleanRoadsCache.intersections : []),
     getHalfSize: () => halfSize,
