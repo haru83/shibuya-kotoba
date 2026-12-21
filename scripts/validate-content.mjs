@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /* Cycle 23 content validator.
    Fatal (exit 1): simplified-Chinese chars in reading fields, kanji
-   left in reading fields, duplicate/missing-answer quiz options.
+   left in reading fields, duplicate/missing-answer quiz options,
+   keigo speaker/tag inconsistency (turn-parity speaker identity in
+   study-ui, colliding speaker tags, NPC greeting quoted from the
+   wrong speaker).
    Warnings (report only): stored answer-position bias (runtime
    shuffles every path since cycle 23), duplicate headwords/meanings
    (runtime distractor picker excludes both). */
@@ -71,9 +74,11 @@ const idioms = load('idioms.json');
 const keigo = load('keigo.json');
 const anime = load('anime_quotes.json');
 const diaries = load('diaries.json');
+const npcs = load('shibuya_npcs.json');
 
 for (const [name, data] of [['vocab', vocab], ['grammar', grammar], ['idioms', idioms],
-  ['keigo', keigo], ['anime_quotes', anime], ['diaries', diaries]]) {
+  ['keigo', keigo], ['anime_quotes', anime], ['diaries', diaries],
+  ['shibuya_npcs', npcs]]) {
   walk(data, '', name);
 }
 
@@ -130,6 +135,85 @@ for (const d of diaries) {
   });
 }
 positionReport(`diaries (${dTotal} quizzes)`, dPos);
+
+// --- Speaker identity (keigo dialogue + NPC greetings) ---
+// The modal derives tag/side/colour from the speaker's slot by first
+// appearance, never from turn parity: most lessons run ABBAB, so
+// i % 2 put the A/B tag on the wrong name. Guard both sides — the
+// data must keep tags unambiguous, and the renderer must not go
+// back to deriving identity from the turn index.
+function speakerTag(name, slot) {
+  if (name.includes('토끼')) return '🐰';
+  if (name.includes('곰')) return '🐻';
+  return String.fromCharCode(65 + slot);
+}
+let keigoTurns = 0;
+let nonAlternating = 0;
+for (const l of keigo) {
+  const dialogue = l.dialogue || [];
+  if (!dialogue.length) { fatal.push(`keigo ${l.id}: empty dialogue`); continue; }
+  const slots = new Map();
+  for (const [i, line] of dialogue.entries()) {
+    if (!line.speaker || typeof line.speaker !== 'string') {
+      fatal.push(`keigo ${l.id} turn ${i}: missing speaker`);
+      continue;
+    }
+    if (!line.text) fatal.push(`keigo ${l.id} turn ${i}: missing text`);
+    if (!slots.has(line.speaker)) slots.set(line.speaker, slots.size);
+  }
+  keigoTurns += dialogue.length;
+  if (slots.size > 3) {
+    fatal.push(`keigo ${l.id}: ${slots.size} speakers (${[...slots.keys()].join(', ')}) — tag/side scheme covers at most 3`);
+  }
+  const tags = [...slots.entries()].map(([name, slot]) => speakerTag(name, slot));
+  if (new Set(tags).size !== tags.length) {
+    fatal.push(`keigo ${l.id}: speaker tags collide (${[...slots.keys()].map((n, s) => `${n}=${tags[s]}`).join(', ')})`);
+  }
+  const pattern = dialogue.map((line) => slots.get(line.speaker));
+  if (pattern.some((slot, i) => slot !== i % 2)) nonAlternating++;
+}
+console.log(`keigo: ${keigo.length} lessons, ${keigoTurns} turns, ${nonAlternating} lessons where turn parity != speaker`);
+
+// NPC greeting is quoted under the NPC's own name in the map card,
+// so it must be the NPC's own first line (22-char preview, the same
+// convention as anime NPCs), not the lesson's first line — the
+// learner rabbit opens most lessons. The NPC is the one non-rabbit
+// speaker in its lesson.
+const keigoById = new Map(keigo.map((l) => [l.id, l]));
+let greetingsChecked = 0;
+for (const n of npcs) {
+  if (n.type !== 'keigo') continue;
+  const lesson = keigoById.get(n.refId);
+  if (!lesson) { fatal.push(`npc ${n.id}: no keigo lesson "${n.refId}"`); continue; }
+  const speakers = [...new Set((lesson.dialogue || []).map((d) => d.speaker))];
+  const own = speakers.filter((s) => !s.includes('토끼'));
+  if (own.length !== 1) {
+    fatal.push(`npc ${n.id}: expected exactly one non-rabbit speaker in ${n.refId}, got ${JSON.stringify(speakers)}`);
+    continue;
+  }
+  const firstOwn = lesson.dialogue.find((d) => d.speaker === own[0]);
+  const expected = firstOwn.text.slice(0, 22);
+  if (n.greeting !== expected) {
+    fatal.push(`npc ${n.id} (${n.name}): greeting "${n.greeting}" is not ${own[0]}'s first line preview "${expected}"`);
+  }
+  greetingsChecked++;
+}
+console.log(`npc greetings: ${greetingsChecked} keigo NPCs checked against own first line`);
+
+// Renderer regression guard: no turn-index parity inside the keigo
+// modal (slot % 2 for side/colour is fine — that is identity-based).
+const studyUi = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+const modalStart = studyUi.indexOf('function openKeigoModal');
+const modalEnd = studyUi.indexOf('function openAnimeModal');
+if (modalStart < 0 || modalEnd < modalStart) {
+  fatal.push('study-ui.js: openKeigoModal/openAnimeModal not found for speaker-parity check');
+} else {
+  const modalSrc = studyUi.slice(modalStart, modalEnd);
+  const parity = modalSrc.match(/\b(i|idx|index)\s*(%\s*2|&\s*1)\b/);
+  if (parity) {
+    fatal.push(`study-ui.js openKeigoModal: turn-parity speaker identity "${parity[0]}" — derive tag/side/colour from line.speaker slot instead`);
+  }
+}
 
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);

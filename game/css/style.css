@@ -2182,6 +2182,10 @@ dialog.study-dialog::backdrop {
   background: var(--cyan);
   color: var(--ink);
 }
+.speaker-tag.c {
+  background: #ff8fb3;
+  color: var(--ink);
+}
 .keigo-chat { display: flex; flex-direction: column; gap: 8px; }
 .keigo-line {
   padding: 10px 12px;

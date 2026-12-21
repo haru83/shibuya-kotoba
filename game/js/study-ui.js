@@ -10,6 +10,25 @@
     return (reading && /[ぁ-んァ-ヶー]/.test(reading)) ? reading : (word || reading || '');
   }
 
+  // Speaker identity for dialogue lines: slot by first appearance of
+  // line.speaker, never by turn parity — most keigo lessons run
+  // ABBAB, so i % 2 flipped the A/B tag, side and colour against
+  // the printed name. Tag shows 🐰/🐻 when the name carries
+  // 토끼/곰, otherwise the slot letter (A, B, C…).
+  function speakerSlots(dialogue) {
+    const slots = new Map();
+    for (const line of dialogue || []) {
+      const name = (line && line.speaker) || '';
+      if (!slots.has(name)) slots.set(name, slots.size);
+    }
+    return slots;
+  }
+  function speakerTag(name, slot) {
+    if (name.includes('토끼')) return '🐰';
+    if (name.includes('곰')) return '🐻';
+    return String.fromCharCode(65 + slot);
+  }
+
   function setGaugeRatio(el, pct) {
     if (!el) return;
     const clamped = Math.max(0, Math.min(1, (Number(pct) || 0) / 100));
@@ -363,13 +382,16 @@
       }));
       const hasFishAudio = seqItems.some((x) => !!x.audio);
 
+      const slots = speakerSlots(lesson.dialogue);
       const dialogueHtml = (lesson.dialogue || []).map((line, i) => {
-        const isFirst = i % 2 === 0;
+        const slot = slots.get(line.speaker || '') || 0;
+        const sideCls = slot % 2 === 0 ? 'left' : 'right';
+        const tagCls = String.fromCharCode(97 + slot);
         const activeCls = playingLine === i ? ' speaking' : '';
         return `
-          <div class="keigo-line ${isFirst ? 'left' : 'right'}${activeCls}" data-line-idx="${i}">
+          <div class="keigo-line ${sideCls}${activeCls}" data-line-idx="${i}">
             <div class="k-line-head">
-              <span class="k-speaker"><span class="speaker-tag ${isFirst ? 'a' : 'b'}">${isFirst ? 'A' : 'B'}</span> ${Study.escapeHtml(line.speaker)}</span>
+              <span class="k-speaker"><span class="speaker-tag ${tagCls}">${speakerTag(line.speaker || '', slot)}</span> ${Study.escapeHtml(line.speaker)}</span>
               <button type="button" class="mini-pill-btn btn-play-line" data-idx="${i}" aria-label="대사 듣기">${ico('volume')}</button>
             </div>
             <div class="k-jp">${Study.buildRubyHtml(line.text, line.pronunciation, showPitch)}</div>

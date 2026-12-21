@@ -26,6 +26,8 @@
   let groundTexDay = null;
   let groundTexNight = null;
   let cleanRoadsCache = null; // { vehRoads, walkRoads, plazaPolys, intersections }
+  let activeBuildings = []; // sanitized runtime building list (dedupe / infra / hero hosts removed)
+  let buildingSanitizeStats = null;
 
   function isWalkRoadType(t) {
     return t === 'pedestrian' || t === 'footway' || t === 'living_street';
@@ -93,9 +95,7 @@
         if (Math.abs(ep[0]) > halfSize - 8 || Math.abs(ep[1]) > halfSize - 8) continue;
         const near = nearestOnRoads(ep[0], ep[1], vehRoads, i);
         if (near.pt && near.dist > 1.0 && near.dist <= 15.0) {
-          const mx = (ep[0] + near.pt[0]) * 0.5;
-          const mz = (ep[1] + near.pt[1]) * 0.5;
-          if (isPointClear(mx, mz, 0.4)) {
+          if (segmentClear(ep[0], ep[1], near.pt[0], near.pt[1], 0.35)) {
             if (isStart) r.pts.unshift([near.pt[0], near.pt[1]]);
             else r.pts.push([near.pt[0], near.pt[1]]);
           }
@@ -122,9 +122,7 @@
         if (near.dist <= 1.8) {
           connectedEnds++;
         } else if (near.pt && near.dist <= 10.5) {
-          const mx = (ep[0] + near.pt[0]) * 0.5;
-          const mz = (ep[1] + near.pt[1]) * 0.5;
-          if (isPointClear(mx, mz, 0.3)) {
+          if (segmentClear(ep[0], ep[1], near.pt[0], near.pt[1], 0.3)) {
             if (isStart) r.pts.unshift([near.pt[0], near.pt[1]]);
             else r.pts.push([near.pt[0], near.pt[1]]);
             connectedEnds++;
@@ -230,14 +228,162 @@
     return [ax + t * dx, az + t * dz];
   }
 
+  function polyArea(pts) {
+    let a = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return Math.abs(a * 0.5);
+  }
+
+  function distToPolyEdge(px, pz, pts) {
+    let best = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], c = pts[(i + 1) % pts.length];
+      const cp = closestPointOnSegment(px, pz, a[0], a[1], c[0], c[1]);
+      const d = Math.hypot(px - cp[0], pz - cp[1]);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  // True when every sample along the segment keeps `margin` from all walls
+  // (stitching used to test only the midpoint and could cut through corners).
+  function segmentClear(ax, az, bx, bz, margin) {
+    const len = Math.hypot(bx - ax, bz - az);
+    const steps = Math.max(1, Math.ceil(len / 1.5));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (!isPointClear(ax + (bx - ax) * t, az + (bz - az) * t, margin)) return false;
+    }
+    return true;
+  }
+
+  function overlapRatioOfSmaller(a, b) {
+    const ix0 = Math.max(a.bbox[0], b.bbox[0]), iz0 = Math.max(a.bbox[1], b.bbox[1]);
+    const ix1 = Math.min(a.bbox[2], b.bbox[2]), iz1 = Math.min(a.bbox[3], b.bbox[3]);
+    if (ix1 <= ix0 || iz1 <= iz0) return 0;
+    const minArea = Math.min(a._area, b._area);
+    if (minArea <= 0) return 0;
+    const step = Math.max(0.7, Math.sqrt(((ix1 - ix0) * (iz1 - iz0)) / 2500));
+    let hit = 0;
+    for (let x = ix0 + step * 0.5; x < ix1; x += step) {
+      for (let z = iz0 + step * 0.5; z < iz1; z += step) {
+        if (pointInPoly(x, z, a.pts) && pointInPoly(x, z, b.pts)) hit++;
+      }
+    }
+    return (hit * step * step) / minArea;
+  }
+
+  // Runtime cleanup of raw OSM footprints (data file is left untouched):
+  // - hero-landmark host buildings that swallow the 109 turret / Hikarie
+  //   hero volumes are dropped so the heroes stand free;
+  // - deck polygons and the giant station outline (渋谷 95x187m solid block
+  //   that buried Hikarie + its shopfront) are dropped;
+  // - concourse / unnamed mega-complex outlines become low podiums;
+  // - near-identical duplicate footprints keep only the best one
+  //   (landmark > named > taller), ending triple-stacked extrusions.
+  function sanitizeBuildings(buildings) {
+    const heroAnchors = [[-79.5, -24.5], [96, 24]]; // 109 turret, Hikarie hero
+    const stats = { input: (buildings || []).length, kept: 0, excludedHero: [], excludedInfra: [], podium: [], duplicates: [] };
+    const kept = [];
+    for (const raw of buildings || []) {
+      if (!raw.pts || raw.pts.length < 3 || !raw.bbox) continue;
+      const b = Object.assign({}, raw);
+      b._area = polyArea(b.pts);
+      const bw = b.bbox[2] - b.bbox[0], bd = b.bbox[3] - b.bbox[1];
+      const name = b.name || '';
+      if (heroAnchors.some(([hx, hz]) => pointInPoly(hx, hz, b.pts))) {
+        stats.excludedHero.push(b.id);
+        continue;
+      }
+      if (/デッキ|deck/i.test(name) || (b._area > 6000 && !b.landmark)) {
+        stats.excludedInfra.push(b.id);
+        continue;
+      }
+      if (/Central Paid Area/i.test(name)) b._podiumH = 2.2;
+      else if (!b.landmark && b._area > 2000 && Math.max(bw, bd) > 100) b._podiumH = 3.2;
+      if (b._podiumH) stats.podium.push(b.id);
+      kept.push(b);
+    }
+    const preference = (b) => (b.landmark ? 100 : 0) + (b.name ? 10 : 0) +
+      Math.min(b.h || 0, 50) * 0.1 + Math.min(b._area, 2000) / 2000;
+    const dropped = new Set();
+    for (let i = 0; i < kept.length; i++) {
+      if (dropped.has(i)) continue;
+      for (let j = i + 1; j < kept.length; j++) {
+        if (dropped.has(j)) continue;
+        const a = kept[i], c = kept[j];
+        const ix = Math.min(a.bbox[2], c.bbox[2]) - Math.max(a.bbox[0], c.bbox[0]);
+        const iz = Math.min(a.bbox[3], c.bbox[3]) - Math.max(a.bbox[1], c.bbox[1]);
+        if (ix <= 0 || iz <= 0 || ix * iz < 0.55 * Math.min(a._area, c._area)) continue;
+        if (overlapRatioOfSmaller(a, c) <= 0.72) continue;
+        const dropIdx = preference(a) >= preference(c) ? j : i;
+        dropped.add(dropIdx);
+        stats.duplicates.push(kept[dropIdx].id);
+        if (dropIdx === i) break;
+      }
+    }
+    const result = kept.filter((_, idx) => !dropped.has(idx));
+    stats.kept = result.length;
+    buildingSanitizeStats = stats;
+    return result;
+  }
+
+  // Interior point farthest from every wall (approx. pole of inaccessibility)
+  // so rooftop boxes sit on the roof even for concave footprints whose
+  // centroid falls outside the polygon.
+  function roofAnchor(b) {
+    if (b._roofAnchor) return b._roofAnchor;
+    const [minX, minZ, maxX, maxZ] = b.bbox;
+    let best = null, bestScore = -1;
+    const consider = (x, z) => {
+      if (!pointInPoly(x, z, b.pts)) return;
+      const s = distToPolyEdge(x, z, b.pts);
+      if (s > bestScore) { bestScore = s; best = [x, z, s]; }
+    };
+    consider(b.cx, b.cz);
+    const nx = 16, nz = 16;
+    for (let i = 0; i <= nx; i++) {
+      for (let j = 0; j <= nz; j++) {
+        consider(minX + ((maxX - minX) * i) / nx, minZ + ((maxZ - minZ) * j) / nz);
+      }
+    }
+    if (!best) best = [b.cx, b.cz, 0];
+    b._roofAnchor = best;
+    return best;
+  }
+
+  function roofBoxFits(b, cx, cz, w, d, rotY) {
+    const cos = Math.cos(rotY || 0), sin = Math.sin(rotY || 0);
+    const local = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2],
+      [0, -d / 2], [0, d / 2], [-w / 2, 0], [w / 2, 0]];
+    for (const [lx, lz] of local) {
+      const x = cx + lx * cos + lz * sin;
+      const z = cz - lx * sin + lz * cos;
+      if (!pointInPoly(x, z, b.pts) || distToPolyEdge(x, z, b.pts) < 0.18) return false;
+    }
+    return true;
+  }
+
+  function fitRoofBox(b, cx, cz, w, d, rotY) {
+    for (const s of [1, 0.82, 0.66, 0.52, 0.4]) {
+      if (roofBoxFits(b, cx, cz, w * s, d * s, rotY)) return [w * s, d * s];
+    }
+    return null;
+  }
+
   function buildSpatialIndex(buildings) {
     grid = new Map();
     for (const b of buildings) {
       const [minX, minZ, maxX, maxZ] = b.bbox;
-      const x0 = Math.floor((minX - 2) / CELL_SIZE);
-      const x1 = Math.floor((maxX + 2) / CELL_SIZE);
-      const z0 = Math.floor((minZ - 2) / CELL_SIZE);
-      const z1 = Math.floor((maxZ + 2) / CELL_SIZE);
+      // Pad covers the largest clearance margin callers use, so a point's
+      // own cell always lists every building within margin distance.
+      const x0 = Math.floor((minX - 6) / CELL_SIZE);
+      const x1 = Math.floor((maxX + 6) / CELL_SIZE);
+      const z0 = Math.floor((minZ - 6) / CELL_SIZE);
+      const z1 = Math.floor((maxZ + 6) / CELL_SIZE);
       for (let gx = x0; gx <= x1; gx++) {
         for (let gz = z0; gz <= z1; gz++) {
           const k = cellKey(gx, gz);
@@ -293,7 +439,7 @@
   }
 
   function isPointClear(x, z, margin) {
-    const m = margin || 1.2;
+    const m = margin !== undefined ? margin : 1.2;
     const gx = Math.floor(x / CELL_SIZE);
     const gz = Math.floor(z / CELL_SIZE);
     const candidates = grid.get(cellKey(gx, gz));
@@ -302,6 +448,9 @@
       const [minX, minZ, maxX, maxZ] = b.bbox;
       if (x < minX - m || x > maxX + m || z < minZ - m || z > maxZ + m) continue;
       if (pointInPoly(x, z, b.pts)) return false;
+      // Margin is a real distance to the nearest wall, not just a bbox
+      // filter — props used to end up half-buried in facades.
+      if (m > 0 && distToPolyEdge(x, z, b.pts) < m) return false;
     }
     return true;
   }
@@ -378,17 +527,19 @@
       }
 
       // Pass 1: Sidewalk curb border outer rim (gives crisp raised curb definition!)
+      // Widths kept tight (+2.2 / +1.2): the old +4.4 / +3.4 exaggeration
+      // painted asphalt under 86 building footprints.
       g.strokeStyle = isNight ? '#34426b' : '#c7baa3';
       for (const r of vehRoads) {
         traceRoad(r);
-        g.lineWidth = Math.max(4.5, (Math.max(r.w, 6.4) + 4.4) * scale);
+        g.lineWidth = Math.max(4.5, (Math.max(r.w, 6.4) + 2.2) * scale);
         g.stroke();
       }
       // Warm cream sidewalk shoulder
       g.strokeStyle = isNight ? '#283457' : '#f4ecdc';
       for (const r of allCleanRoads) {
         traceRoad(r);
-        g.lineWidth = Math.max(3.5, (r.w + 3.4) * scale);
+        g.lineWidth = Math.max(3.5, (r.w + 1.2) * scale);
         g.stroke();
       }
       // Pass 2: Pedestrian / footway cobblestone walkways (Center-gai gets warm terracotta shopping street paving!)
@@ -562,16 +713,20 @@
       g.stroke();
     }
 
-    // 4) Building footprints (soft ambient shadow on ground / pastel roofs on radar)
-    for (const b of osm.buildings) {
+    // 4) Building footprints (opaque fill on ground so road paint never
+    // shows through under a building / pastel roofs on radar)
+    for (const b of (activeBuildings.length ? activeBuildings : osm.buildings)) {
       if (!b.pts || b.pts.length < 3) continue;
       g.beginPath();
       g.moveTo(toPx(b.pts[0][0]), toPx(b.pts[0][1]));
       for (let i = 1; i < b.pts.length; i++) g.lineTo(toPx(b.pts[i][0]), toPx(b.pts[i][1]));
       g.closePath();
       if (isGround) {
-        g.fillStyle = isNight ? 'rgba(6, 10, 22, 0.7)' : 'rgba(62, 74, 86, 0.24)';
+        g.fillStyle = isNight ? '#252e4d' : '#e7dbc2';
         g.fill();
+        g.strokeStyle = isNight ? 'rgba(6, 10, 22, 0.55)' : 'rgba(120, 100, 76, 0.35)';
+        g.lineWidth = Math.max(1, 0.35 * scale);
+        g.stroke();
       } else {
         const pal = DISTRICT_PALETTE[b.district] || DISTRICT_PALETTE.scramble;
         g.fillStyle = b.landmark ? '#ff8fab' : '#f5d0a9';
@@ -1108,7 +1263,8 @@
   function buildWorldFromOsm(worldGroup, osm) {
     osmData = osm;
     halfSize = (osm.meta && osm.meta.halfSizeM) || 175;
-    buildSpatialIndex(osm.buildings || []);
+    activeBuildings = sanitizeBuildings(osm.buildings || []);
+    buildSpatialIndex(activeBuildings);
     cleanAndAnalyzeRoads(osm);
     buildingMatPairs = {};
     allBuildingMeshes = [];
@@ -1177,8 +1333,8 @@
     let acUnitCount = 0;
     let vertSignCount = 0;
 
-    for (let bi = 0; bi < osm.buildings.length; bi++) {
-      const b = osm.buildings[bi];
+    for (let bi = 0; bi < activeBuildings.length; bi++) {
+      const b = activeBuildings[bi];
       if (!b.pts || b.pts.length < 3) continue;
       const shape = new THREE.Shape();
       shape.moveTo(b.pts[0][0], -b.pts[0][1]);
@@ -1229,8 +1385,9 @@
       }
 
       // Varied building heights per archetype so skyline has rich natural rhythm!
+      // Infra / concourse outlines render as low podiums instead of blocks.
       const hBoost = arch === 'glass_tower' ? 3.5 : arch === 'traditional_machiya' ? -2.0 : 0;
-      const h = Math.min(23, Math.max(6.2, b.h * 0.52 + hBoost));
+      const h = b._podiumH || Math.min(23, Math.max(6.2, b.h * 0.52 + hBoost));
       const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
 
@@ -1242,88 +1399,110 @@
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), edgeMat);
       worldGroup.add(edges);
 
-      // Architectural Parapet / Cornice Trim
-      const trimGeo = new THREE.ExtrudeGeometry(shape, { depth: arch === 'traditional_machiya' ? 0.7 : 0.48, bevelEnabled: false });
-      trimGeo.rotateX(-Math.PI / 2);
-      const trimColor = arch === 'traditional_machiya' ? 0x1e293b
-        : arch === 'department_grand' ? 0xe9c46a
-        : DISTRICT_PALETTE[dKey].accent;
-      const trim = new THREE.Mesh(trimGeo, Toon.toonMat(trimColor));
-      trim.position.y = h - 0.1;
-      worldGroup.add(trim);
+      // Architectural Parapet / Cornice Trim. Scaled out by a 0.16m lip
+      // about the centroid so its walls are never coplanar with the facade
+      // below (the old same-footprint extrusion z-fought along every wall).
+      if (!b._podiumH) {
+        const trimGeo = new THREE.ExtrudeGeometry(shape, { depth: arch === 'traditional_machiya' ? 0.7 : 0.48, bevelEnabled: false });
+        trimGeo.rotateX(-Math.PI / 2);
+        const trimColor = arch === 'traditional_machiya' ? 0x1e293b
+          : arch === 'department_grand' ? 0xe9c46a
+          : DISTRICT_PALETTE[dKey].accent;
+        const trim = new THREE.Mesh(trimGeo, Toon.toonMat(trimColor));
+        const lipX = 1 + 0.32 / Math.max(bw, 1);
+        const lipZ = 1 + 0.32 / Math.max(bd, 1);
+        trim.scale.set(lipX, 1, lipZ);
+        trim.position.set(b.cx * (1 - lipX), h - 0.06, b.cz * (1 - lipZ));
+        worldGroup.add(trim);
+      }
 
       // Rooftop Architectural Silhouettes (skip JR Station building 155538676 so JR rooftop crown never clips!)
-      if (minDim > 5.5 && b.id !== 155538676) {
+      // Every rooftop box is corner-checked against the real footprint at an
+      // interior anchor point, shrunk until it fits, or skipped — concave
+      // footprints used to leave box corners hanging over the street.
+      if (minDim > 5.5 && b.id !== 155538676 && !b._podiumH) {
+        const [ax, az, anchorClear] = roofAnchor(b);
         if (arch === 'traditional_machiya') {
-          // Clean stepped dark-slate Japanese roof ridge crown strictly INSIDE the exact footprint!
-          const ridgeW = Math.min(bw * 0.56, 9.0);
-          const ridgeD = Math.min(bd * 0.56, 9.0);
-          const ridge = Toon.makeOutlinedMesh(new THREE.BoxGeometry(ridgeW, 1.15, ridgeD), 0x1e293b, {}, 1.03);
-          ridge.position.set(b.cx, h + 0.58, b.cz);
-          const capBeam = Toon.makeOutlinedMesh(new THREE.BoxGeometry(ridgeW * 0.85, 0.32, 0.45), 0x475569, {}, 1.04);
-          capBeam.position.set(b.cx, h + 1.28, b.cz);
-          worldGroup.add(ridge, capBeam);
+          const fit = fitRoofBox(b, ax, az, Math.min(bw * 0.56, 9.0), Math.min(bd * 0.56, 9.0));
+          if (fit) {
+            const ridge = Toon.makeOutlinedMesh(new THREE.BoxGeometry(fit[0], 1.15, fit[1]), 0x1e293b, {}, 1.03);
+            ridge.position.set(ax, h + 0.58, az);
+            worldGroup.add(ridge);
+            if (roofBoxFits(b, ax, az, fit[0] * 0.85, 0.45)) {
+              const capBeam = Toon.makeOutlinedMesh(new THREE.BoxGeometry(fit[0] * 0.85, 0.32, 0.45), 0x475569, {}, 1.04);
+              capBeam.position.set(ax, h + 1.28, az);
+              worldGroup.add(capBeam);
+            }
+          }
         } else if ((arch === 'glass_tower' || arch === 'department_grand') && minDim > 11.0) {
           // Compact louvered mechanical penthouse (textured with architectural facade, never a blank beige box!)
-          const pw = Math.min(bw * 0.34, 6.4);
-          const pd = Math.min(bd * 0.34, 6.4);
-          const ph = 1.85;
-          const pent = new THREE.Mesh(
-            new THREE.BoxGeometry(pw, ph, pd),
-            [pair.dayMat, pair.dayMat, pair.roofMat, pair.roofMat, pair.dayMat, pair.dayMat]
-          );
-          Toon.addOutline(pent, 1.02, 0x3b2f2f);
-          pent.position.set(b.cx, h + ph / 2, b.cz);
-          worldGroup.add(pent);
-          if (Assets && acUnitCount < 42 && bi % 2 === 0) {
-            acUnitCount++;
-            Assets.mount('prop_ac_unit', worldGroup, { x: b.cx + pw * 0.18, y: h + ph, z: b.cz, rotY: (bi % 4) * 1.57, scale: 0.95 });
+          const fit = fitRoofBox(b, ax, az, Math.min(bw * 0.34, 6.4), Math.min(bd * 0.34, 6.4));
+          if (fit) {
+            const ph = 1.85;
+            const pent = new THREE.Mesh(
+              new THREE.BoxGeometry(fit[0], ph, fit[1]),
+              [pair.dayMat, pair.dayMat, pair.roofMat, pair.roofMat, pair.dayMat, pair.dayMat]
+            );
+            Toon.addOutline(pent, 1.02, 0x3b2f2f);
+            pent.position.set(ax, h + ph / 2, az);
+            worldGroup.add(pent);
+            if (Assets && acUnitCount < 42 && bi % 2 === 0 && roofBoxFits(b, ax + fit[0] * 0.18, az, 1.6, 1.6)) {
+              acUnitCount++;
+              Assets.mount('prop_ac_unit', worldGroup, { x: ax + fit[0] * 0.18, y: h + ph, z: az, rotY: (bi % 4) * 1.57, scale: 0.95 });
+            }
           }
         } else if (arch === 'modern_terrace') {
-          const planter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(Math.min(bw * 0.42, 6.2), 0.65, Math.min(bd * 0.42, 6.2)), 0xb08968, {}, 1.04);
-          planter.position.set(b.cx, h + 0.33, b.cz);
-          const hedge = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(1.2, 1), bi % 2 === 0 ? 0x74c69d : 0xffb7c5, {}, 1.04);
-          hedge.position.set(b.cx, h + 1.35, b.cz);
-          worldGroup.add(planter, hedge);
-        } else if (Assets && waterTankCount < 38 && (bi % 2 === 0)) {
+          const fit = fitRoofBox(b, ax, az, Math.min(bw * 0.42, 6.2), Math.min(bd * 0.42, 6.2));
+          if (fit && anchorClear >= 0.8) {
+            const planter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(fit[0], 0.65, fit[1]), 0xb08968, {}, 1.04);
+            planter.position.set(ax, h + 0.33, az);
+            const hedge = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(1.2, 1), bi % 2 === 0 ? 0x74c69d : 0xffb7c5, {}, 1.04);
+            hedge.position.set(ax, h + 1.35, az);
+            worldGroup.add(planter, hedge);
+          }
+        } else if (Assets && waterTankCount < 38 && (bi % 2 === 0) && anchorClear >= 1.15) {
           waterTankCount++;
           Assets.mount('prop_water_tank', worldGroup, {
-            x: b.cx + (bi % 3 - 1) * 0.9, y: h, z: b.cz,
+            x: ax, y: h, z: az,
             rotY: (bi % 4) * (Math.PI / 2), scale: 1.02
           });
-        } else if (Assets && acUnitCount < 44) {
+        } else if (Assets && acUnitCount < 44 && anchorClear >= 1.0) {
           acUnitCount++;
           Assets.mount('prop_ac_unit', worldGroup, {
-            x: b.cx, y: h, z: b.cz,
+            x: ax, y: h, z: az,
             rotY: (bi % 4) * (Math.PI / 2), scale: 1.12
           });
         }
       }
 
-      // Grounded Rooftop Building Signs (skip 109 block 114755219, QFRONT & SHIBUYA 109 so ZERO crown collisions!)
-      if ((b.landmark || (b.name && h >= 14)) && signCount < 8 && minDim > 8.5 && b.id !== 114755219 && b.name !== 'QFRONT' && b.name !== 'SHIBUYA 109') {
-        signCount++;
-        const pal = DISTRICT_PALETTE[dKey];
-        const rawLabel = (b.name || '渋谷').replace(/SHIBUYA/i, '109').trim();
-        const label = rawLabel.length > 9 ? rawLabel.slice(0, 9) : rawLabel;
-        const signTex = makeCozySignTexture(label, dKey.toUpperCase(), pal.accentHex);
-        const w = Math.min(minDim * 0.78, 8.8);
-        const sh = w * 0.36;
-        const roofSign = new THREE.Mesh(
-          new THREE.BoxGeometry(w, sh, 0.32),
-          new THREE.MeshBasicMaterial({ map: signTex })
-        );
-        Toon.addOutline(roofSign, 1.03, 0x2d2424);
-        const ang = Math.atan2(-b.cx, -b.cz);
-        const baseY = h + (minDim > 11.0 && (arch === 'glass_tower' || arch === 'department_grand') ? 2.1 : 0.4);
-        roofSign.position.set(b.cx, baseY + sh * 0.5 + 0.5, b.cz);
-        roofSign.rotation.y = ang;
-        for (const sx of [-w * 0.34, w * 0.34]) {
-          const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.1, 8), Toon.toonMat(0x475569));
-          strut.position.set(b.cx + Math.cos(ang) * sx, baseY + 0.35, b.cz - Math.sin(ang) * sx);
-          worldGroup.add(strut);
+      // Grounded Rooftop Building Signs (skip QFRONT & SHIBUYA 109 so ZERO crown collisions!)
+      if ((b.landmark || (b.name && h >= 14)) && signCount < 8 && minDim > 8.5 && !b._podiumH && b.name !== 'QFRONT' && b.name !== 'SHIBUYA 109') {
+        const [ax, az] = roofAnchor(b);
+        const ang = Math.atan2(-ax, -az);
+        let w = Math.min(minDim * 0.78, 8.8);
+        if (!roofBoxFits(b, ax, az, w, 0.9, ang)) w *= 0.72;
+        if (roofBoxFits(b, ax, az, w, 0.9, ang)) {
+          signCount++;
+          const pal = DISTRICT_PALETTE[dKey];
+          const rawLabel = (b.name || '渋谷').replace(/SHIBUYA/i, '109').trim();
+          const label = rawLabel.length > 9 ? rawLabel.slice(0, 9) : rawLabel;
+          const signTex = makeCozySignTexture(label, dKey.toUpperCase(), pal.accentHex);
+          const sh = w * 0.36;
+          const roofSign = new THREE.Mesh(
+            new THREE.BoxGeometry(w, sh, 0.32),
+            new THREE.MeshBasicMaterial({ map: signTex })
+          );
+          Toon.addOutline(roofSign, 1.03, 0x2d2424);
+          const baseY = h + (minDim > 11.0 && (arch === 'glass_tower' || arch === 'department_grand') ? 2.1 : 0.4);
+          roofSign.position.set(ax, baseY + sh * 0.5 + 0.5, az);
+          roofSign.rotation.y = ang;
+          for (const sx of [-w * 0.34, w * 0.34]) {
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.1, 8), Toon.toonMat(0x475569));
+            strut.position.set(ax + Math.cos(ang) * sx, baseY + 0.35, az - Math.sin(ang) * sx);
+            worldGroup.add(strut);
+          }
+          worldGroup.add(roofSign);
         }
-        worldGroup.add(roofSign);
       }
     }
 
@@ -2124,66 +2303,102 @@
       shopfrontEntries.push({ shop: s, group: g, ring, ringMat });
     }
 
-    // Add projecting Tokyo vertical alley signs (袖看板) ONLY on buildings well clear of all 15 shopfronts!
-    if (osmData && osmData.buildings) {
+    // Decorative facades (striped awnings + lit storefronts + projecting
+    // vertical signs 袖看板). Candidates are every spawn-facing building
+    // edge, scored by distance to spawn with an east / south-east bonus —
+    // the old first-edge, data-order pass spent its whole quota on the
+    // west side and left the spawn-facing east facades bare.
+    {
       const vertWords = ['渋谷', '喫茶', '書店', '音楽', '居酒屋', '花屋', '時計', '定食', '写真', '洋菓子'];
       const vertCols = [
         ['#fffdf7', '#e63946'], ['#fef3c7', '#b45309'], ['#e0f2fe', '#0284c7'],
         ['#fce7f3', '#db2777'], ['#dcfce7', '#15803d'], ['#ede9fe', '#6d28d9']
       ];
-      let vertSignCount = 0;
-      for (let bi = 0; bi < osmData.buildings.length && vertSignCount < 22; bi++) {
-        const b = osmData.buildings[bi];
-        if (!b.pts || b.pts.length < 3) continue;
-        const bw = b.bbox[2] - b.bbox[0], bd = b.bbox[3] - b.bbox[1];
-        if (Math.min(bw, bd) < 5.5 || Math.hypot(b.cx, b.cz) > 125) continue;
-        const a = b.pts[0], c = b.pts[1];
-        const dx = c[0] - a[0], dz = c[1] - a[1];
-        const len = Math.hypot(dx, dz);
-        if (len < 5.0) continue;
-        const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
-        // CRITICAL: Never mount a decorative alley sign within 12m of ANY shopfront!
-        if ((shops || []).some((s) => Math.hypot(s.wx - mx, s.wz - mz) < 12.5)) continue;
-        let nx = -dz / len, nz = dx / len;
-        if (pointInPoly(mx + nx * 1.0, mz + nz * 1.0, b.pts)) { nx = -nx; nz = -nz; }
-        if (!isPointClear(mx + nx * 1.6, mz + nz * 1.6, 0.5)) continue;
-        const [bg, fg] = vertCols[vertSignCount % vertCols.length];
-        const vTex = makeVerticalSignTexture(vertWords[vertSignCount % vertWords.length], bg, fg);
-        const vSign = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.2, 1.3), new THREE.MeshBasicMaterial({ map: vTex }));
-        Toon.addOutline(vSign, 1.04, 0x3b2f2f);
-        vSign.position.set(mx + nx * 0.85, 6.8, mz + nz * 0.85);
-        vSign.rotation.y = Math.atan2(nx, nz);
-        worldGroup.add(vSign);
-        vertSignCount++;
-      }
-    }
-
-    // Add decorative ground-floor striped awnings to ~22 neighboring OSM buildings for rich Shibuya streetscape!
-    if (osmData && osmData.buildings) {
       const decoColors = ['#ff8fab', '#74c69d', '#ffb703', '#38bdf8', '#c084fc', '#e07a5f'];
+      const glowCols = [0xffe8a3, 0xffd6e0, 0xd6f0ff, 0xfff3c4];
+      const spawnX = 0, spawnZ = 6;
+      const candidates = [];
+      for (const b of (activeBuildings.length ? activeBuildings : (osmData ? osmData.buildings : []))) {
+        if (!b.pts || b.pts.length < 3 || b._podiumH) continue;
+        const bw = b.bbox[2] - b.bbox[0], bd = b.bbox[3] - b.bbox[1];
+        if (Math.max(bw, bd) < 6) continue;
+        for (let i = 0; i < b.pts.length; i++) {
+          const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
+          const dx = c[0] - a[0], dz = c[1] - a[1];
+          const len = Math.hypot(dx, dz);
+          if (len < 5.5) continue;
+          const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
+          const distSpawn = Math.hypot(mx - spawnX, mz - spawnZ);
+          if (distSpawn > 135) continue;
+          let nx = -dz / len, nz = dx / len;
+          if (pointInPoly(mx + nx * 1.0, mz + nz * 1.0, b.pts)) { nx = -nx; nz = -nz; }
+          const facing = (nx * (spawnX - mx) + nz * (spawnZ - mz)) / Math.max(distSpawn, 1);
+          if (facing < 0.05) continue;
+          const score = distSpawn - (mx > 0 ? 14 : 0) - (mz > spawnZ ? 6 : 0) - facing * 10;
+          candidates.push({ b, mx, mz, nx, nz, len, distSpawn, score });
+        }
+      }
+      candidates.sort((p, q) => p.score - q.score);
+      const shopDist = (x, z) => Math.min(...(shops || []).map((s) => Math.hypot(s.wx - x, s.wz - z)), 999);
+
+      // Awnings + lit ground-floor storefronts, nearest-to-spawn first.
+      const placedAwning = [];
       let decoCount = 0;
-      for (let bi = 0; bi < osmData.buildings.length && decoCount < 22; bi += 5) {
-        const b = osmData.buildings[bi];
-        if (!b.pts || b.pts.length < 3) continue;
-        const a = b.pts[0], c = b.pts[1];
-        const dx = c[0] - a[0], dz = c[1] - a[1];
-        const len = Math.hypot(dx, dz);
-        if (len < 6.5) continue;
-        const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
-        if ((shops || []).some((s) => Math.hypot(s.wx - mx, s.wz - mz) < 9)) continue;
-        let nx = -dz / len, nz = dx / len;
-        if (pointInPoly(mx + nx * 1.2, mz + nz * 1.2, b.pts)) { nx = -nx; nz = -nz; }
-        if (!isPointClear(mx + nx * 2.2, mz + nz * 2.2, 0.8)) continue;
+      for (const cd of candidates) {
+        if (decoCount >= 26) break;
+        if (shopDist(cd.mx, cd.mz) < 9) continue;
+        if (placedAwning.some(([px, pz]) => Math.hypot(px - cd.mx, pz - cd.mz) < 8)) continue;
+        if (!isPointClear(cd.mx + cd.nx * 2.0, cd.mz + cd.nz * 2.0, 0.55)) continue;
+        const yaw = Math.atan2(cd.nx, cd.nz);
+        const awW = Math.min(cd.len - 1.2, 7.0);
         const awTex = makeStripedAwningTexture(decoColors[decoCount % decoColors.length]);
         const aw = new THREE.Mesh(
-          new THREE.BoxGeometry(Math.min(len - 1.5, 6.2), 0.22, 1.45),
+          new THREE.BoxGeometry(awW, 0.22, 1.45),
           new THREE.MeshToonMaterial({ map: awTex, gradientMap: Toon.getToonGradient() })
         );
-        aw.position.set(mx + nx * 0.85, 3.2, mz + nz * 0.85);
-        aw.rotation.y = Math.atan2(nx, nz);
+        aw.position.set(cd.mx + cd.nx * 0.85, 3.2, cd.mz + cd.nz * 0.85);
+        aw.rotation.y = yaw;
         aw.rotation.x = 0.24;
         worldGroup.add(aw);
+        if (cd.distSpawn < 82) {
+          const frame = new THREE.Mesh(
+            new THREE.BoxGeometry(awW * 0.92, 2.6, 0.1),
+            Toon.toonMat(0x4a3b32)
+          );
+          frame.position.set(cd.mx + cd.nx * 0.12, 1.5, cd.mz + cd.nz * 0.12);
+          frame.rotation.y = yaw;
+          const glow = new THREE.Mesh(
+            new THREE.PlaneGeometry(awW * 0.84, 2.3),
+            new THREE.MeshBasicMaterial({ color: glowCols[decoCount % glowCols.length] })
+          );
+          glow.position.set(cd.mx + cd.nx * 0.19, 1.5, cd.mz + cd.nz * 0.19);
+          glow.rotation.y = yaw;
+          worldGroup.add(frame, glow);
+        }
+        placedAwning.push([cd.mx, cd.mz]);
         decoCount++;
+      }
+
+      // Projecting vertical signs, same priority order, clear of shopfronts.
+      const placedVert = [];
+      let vertSignCount = 0;
+      for (const cd of candidates) {
+        if (vertSignCount >= 24) break;
+        const rh = Math.min(23, Math.max(6.2, (cd.b.h || 10) * 0.52));
+        if (rh < 5) continue;
+        if (shopDist(cd.mx, cd.mz) < 12.5) continue;
+        if (placedVert.some(([px, pz]) => Math.hypot(px - cd.mx, pz - cd.mz) < 9)) continue;
+        if (!isPointClear(cd.mx + cd.nx * 1.6, cd.mz + cd.nz * 1.6, 0.45)) continue;
+        const [bg, fg] = vertCols[vertSignCount % vertCols.length];
+        const vTex = makeVerticalSignTexture(vertWords[vertSignCount % vertWords.length], bg, fg);
+        const signH = Math.min(4.2, rh * 0.62);
+        const vSign = new THREE.Mesh(new THREE.BoxGeometry(0.22, signH, 1.3), new THREE.MeshBasicMaterial({ map: vTex }));
+        Toon.addOutline(vSign, 1.04, 0x3b2f2f);
+        vSign.position.set(cd.mx + cd.nx * 0.85, Math.min(6.8, rh - signH * 0.5 - 0.3), cd.mz + cd.nz * 0.85);
+        vSign.rotation.y = Math.atan2(cd.nx, cd.nz);
+        worldGroup.add(vSign);
+        placedVert.push([cd.mx, cd.mz]);
+        vertSignCount++;
       }
     }
 
@@ -2203,6 +2418,8 @@
     getHalfSize: () => halfSize,
     getOsm: () => osmData,
     getBuildingMeshes: () => allBuildingMeshes,
+    getActiveBuildings: () => activeBuildings,
+    getBuildingStats: () => buildingSanitizeStats,
     getShopfronts: () => shopfrontEntries,
     getMinimapBase: () => minimapBaseCanvas,
     getFullMapBase: () => fullMapBaseCanvas
