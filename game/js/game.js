@@ -1066,7 +1066,7 @@
     inputBuffer: { attack: 0, dash: 0 },
     boss: {
       model: null, hp: 600, maxHp: 600, stagger: 0, staggeredTimer: 0,
-      weakIdx: 0, x: 0, z: -4.5, attackTimer: 2.2, parryTimer: 7.5,
+      weakIdx: 2, x: 0, z: -4.5, attackTimer: 2.2, parryTimer: 7.5,
       parryActive: false, parryCountdown: 0, parryData: null, parryIdx: 0, orbs: []
     }
   };
@@ -1236,12 +1236,13 @@
       state.player.x + Math.sin(yaw) * 6,
       state.player.z + Math.cos(yaw) * 6
     );
-    const weakEl = Data.elements[0];
-    const model = Toon.buildMojibake3D(weakEl);
+    const elementEl = Data.elements[0];
+    const weakEl = Data.elements.find((el) => el.id === 'thunder') || elementEl;
+    const model = Toon.buildMojibake3D({ color: elementEl.color, hex: weakEl.hex, kanji: weakEl.kanji });
     model.group.position.set(pos.x, 0, pos.z);
     onboardingGroup().add(model.group);
     const mob = {
-      id: 'onboarding_mojibake', name: '弱いモジバケ', weak: weakEl.id, weakEl,
+      id: 'onboarding_mojibake', name: '弱いモジバケ', weak: weakEl.id, weakEl, elementEl,
       x: pos.x, z: pos.z, hp: 40, maxHp: 40,
       hitFlash: 0, atkCd: 999, model, onboarding: true
     };
@@ -1480,12 +1481,14 @@
     let spawned = 0;
     Data.initialEnemies.forEach((cfg) => {
       const weakEl = Data.elements.find((el) => el.id === cfg.weak) || Data.elements[0];
-      const model = Toon.buildMojibake3D(weakEl);
+      const elementEl = Data.elements.find((el) => el.id === cfg.element) || weakEl;
+      // Body color = own element; badge kanji = weakness to attack with.
+      const model = Toon.buildMojibake3D({ color: elementEl.color, hex: weakEl.hex, kanji: weakEl.kanji });
       const safe = resolveWorldCollision(cfg.x, cfg.z);
       model.group.position.set(safe.x, 0, safe.z);
       worldGroup.add(model.group);
       state.enemies.push({
-        id: cfg.id, name: cfg.name, weak: cfg.weak, weakEl,
+        id: cfg.id, name: cfg.name, weak: cfg.weak, weakEl, elementEl,
         arena, arenaId: arena ? cfg.id : null,
         x: safe.x, z: safe.z,
         hp: Math.round(cfg.hp * enemyScale().hpMult),
@@ -2466,20 +2469,20 @@
 
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
-  // Weakness rules differ by mode: world/boss break when el.beats === weak,
-  // dungeon/outskirts hit weakness when el.id === def.weak.
+  // Cycle 62: `weak` is the element to attack with in EVERY mode, so
+  // auto-select, the 弱 label/badge, blade color and BREAK all agree.
   function autoSelectElement() {
     let wantIdx = -1;
     if (state.mode === 'boss' && state.boss.hp > 0) {
       const weakId = Data.elements[state.boss.weakIdx].id;
-      wantIdx = Data.elements.findIndex((el) => el.beats === weakId);
+      wantIdx = Data.elements.findIndex((el) => el.id === weakId);
     } else if (state.mode === 'world' && state.enemies.length > 0) {
       let best = null, bestD = 7.0;
       for (const e of state.enemies) {
         const d = Math.hypot(e.x - state.player.x, e.z - state.player.z);
         if (d < bestD) { bestD = d; best = e; }
       }
-      if (best) wantIdx = Data.elements.findIndex((el) => el.beats === best.weak);
+      if (best) wantIdx = Data.elements.findIndex((el) => el.id === best.weak);
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.findNearestMob) {
       const m = window.ShibuyaOutskirts.findNearestMob(state.player.x, state.player.z, 7.0);
       if (m) wantIdx = Data.elements.findIndex((el) => el.id === m.def.weak);
@@ -3254,7 +3257,7 @@
         const dist = Math.hypot(dx, dz);
         if (dist < 4.8 && slashFacingOk(dx, dz, dist)) {
           hitAny = true;
-          const isBreak = el.beats === e.weak;
+          const isBreak = el.id === e.weak;
           const isCrit = Math.random() < (stats.critChance || 0.08);
           const dmg = slashDamage(stats, isBreak, isCrit, dmgMult, 1.0);
           e.hp -= dmg;
@@ -3296,7 +3299,7 @@
       const dist = Math.hypot(dx, dz);
       if (dist < (finisher ? 8.0 : 7.2) && slashFacingOk(dx, dz, dist)) {
         const bossWeak = Data.elements[state.boss.weakIdx];
-        const isBreak = el.beats === bossWeak.id;
+        const isBreak = el.id === bossWeak.id;
         const isCrit = Math.random() < (stats.critChance || 0.08);
         const mult = state.boss.staggeredTimer > 0 ? 1.8 : 1.0;
         const dmg = slashDamage(stats, isBreak, isCrit, dmgMult, mult);
@@ -7235,7 +7238,7 @@
       e.atkCd -= dt;
       if (dist < 11 && e.atkCd <= 0) {
         e.atkCd = 3.0;
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: e.weakEl.color }));
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: (e.elementEl || e.weakEl).color }));
         orb.position.set(e.x, 1.3, e.z);
         worldGroup.add(orb);
         state.projectiles.push({ mesh: orb, vx: (dx / Math.max(0.1, dist)) * 8.5, vz: (dz / Math.max(0.1, dist)) * 8.5, life: 2.4 });

@@ -1,10 +1,14 @@
 (function () {
   window.KotobaData = {
+    // Cycle 62: `weak` means the element to ATTACK WITH in every mode
+    // (world/boss/dungeon/outskirts). There is no beats-table anymore:
+    // world/boss used to store the enemy's own element and break with
+    // the element that beats it, the exact opposite of dungeon labels.
     elements: [
-      { id: 'fire', kanji: '火', kana: 'ひ', label: '불', beats: 'ice', color: 0xff4d4d, hex: '#ff4d4d' },
-      { id: 'ice', kanji: '氷', kana: 'こおり', label: '얼음', beats: 'wind', color: 0x38e8ff, hex: '#38e8ff' },
-      { id: 'thunder', kanji: '雷', kana: 'かみなり', label: '번개', beats: 'fire', color: 0xffd53d, hex: '#ffd53d' },
-      { id: 'wind', kanji: '風', kana: 'かぜ', label: '바람', beats: 'thunder', color: 0x47ff9c, hex: '#47ff9c' }
+      { id: 'fire', kanji: '火', kana: 'ひ', label: '불', color: 0xff4d4d, hex: '#ff4d4d' },
+      { id: 'ice', kanji: '氷', kana: 'こおり', label: '얼음', color: 0x38e8ff, hex: '#38e8ff' },
+      { id: 'thunder', kanji: '雷', kana: 'かみなり', label: '번개', color: 0xffd53d, hex: '#ffd53d' },
+      { id: 'wind', kanji: '風', kana: 'かぜ', label: '바람', color: 0x47ff9c, hex: '#47ff9c' }
     ],
 
     purgeSlots: [
@@ -113,11 +117,14 @@
       }
     ],
 
+    // element = the enemy's own element (body/projectile color);
+    // weak = element to attack with (badge kanji + auto-select + BREAK).
+    // Weak values preserve the pre-cycle-62 break element per enemy.
     initialEnemies: [
-      { id: 'e1', name: '氷のモジバケ', weak: 'ice', x: -7, z: -8, hp: 120 },
-      { id: 'e2', name: '火のモジバケ', weak: 'fire', x: 9, z: -4, hp: 120 },
-      { id: 'e3', name: '雷のモジバケ', weak: 'thunder', x: -10, z: 6, hp: 130 },
-      { id: 'e4', name: '風のモジバケ', weak: 'wind', x: 6, z: 10, hp: 130 }
+      { id: 'e1', name: '氷のモジバケ', element: 'ice', weak: 'fire', x: -7, z: -8, hp: 120 },
+      { id: 'e2', name: '火のモジバケ', element: 'fire', weak: 'thunder', x: 9, z: -4, hp: 120 },
+      { id: 'e3', name: '雷のモジバケ', element: 'thunder', weak: 'wind', x: -10, z: 6, hp: 130 },
+      { id: 'e4', name: '風のモジバケ', element: 'wind', weak: 'ice', x: 6, z: 10, hp: 130 }
     ],
 
     ougiSentences: [

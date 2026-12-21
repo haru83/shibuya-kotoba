@@ -521,6 +521,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
 }
 
+// Cycle 62: `weak` = element to attack with in every mode. World/boss
+// used to store the enemy's own element and break via a beats-table,
+// opposite to dungeon/outskirts labels. Guard against re-divergence.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const data = readFileSync(join(root, 'game', 'js', 'data.js'), 'utf8');
+  if (/\.beats\b/.test(game) || /beats:/.test(data)) {
+    fatal.push('weakness semantics: beats-table reintroduced (weak must be the attack element everywhere)');
+  }
+  for (const token of ['el.id === e.weak', 'el.id === bossWeak.id', 'el.id === best.weak', 'el.id === weakId']) {
+    if (!game.includes(token)) fatal.push(`game.js: unified weakness check missing: ${token}`);
+  }
+  // World enemies: own element (body color) must differ from weak, and
+  // weak must be the pre-cycle-62 break element for that enemy.
+  const expected = { ice: 'fire', fire: 'thunder', thunder: 'wind', wind: 'ice' };
+  for (const m of data.matchAll(/element: '(\w+)', weak: '(\w+)'/g)) {
+    if (expected[m[1]] !== m[2]) {
+      fatal.push(`data.js: initialEnemy element=${m[1]} weak=${m[2]}, expected weak=${expected[m[1]]}`);
+    }
+  }
+  console.log('weakness semantics unified checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
