@@ -734,6 +734,44 @@
       msg: `${out.nameJa}(${out.nameKo}) ×${r.outputQty || 1} 제작 완료! 가방에서 사용할 수 있어요.` };
   }
 
+  // --- ITEM USES (cycle 121) ---
+  // Bag material rows showed only a description and a sell button,
+  // while the actual sinks live in the forge tab (weapon tiers,
+  // workshop recipes) and in active quest objectives. Selling a
+  // material you still need was one tap away with no warning.
+  // getItemUses is the single read model for "where is this used":
+  // unowned weapon tiers, workshop recipes, and active quests.
+  function getItemUses(itemId) {
+    if (!D || !D.ITEMS[itemId]) return [];
+    const have = getItemCount(itemId);
+    const uses = [];
+    for (const q of getActiveQuests()) {
+      for (const obj of q.progress || []) {
+        if ((obj.kind === 'item' || obj.kind === 'deliver') && obj.itemId === itemId) {
+          uses.push({ kind: 'quest', id: q.id, title: q.title,
+            need: obj.req || obj.count || 1, have, done: !!obj.done });
+        }
+      }
+    }
+    for (const w of D.WEAPONS || []) {
+      const need = (w.materials || {})[itemId];
+      if (!need) continue;
+      if (state.ownedWeapons.includes(w.id)) continue;
+      uses.push({ kind: 'weapon', id: w.id, nameJa: w.nameJa, nameKo: w.nameKo,
+        tier: w.tier, need, have, grantOnly: !!w.grantOnly,
+        ready: have >= need });
+    }
+    for (const r of getCraftRecipes()) {
+      const m = r.mats.find((x) => x.id === itemId);
+      if (!m || !r.outputItem) continue;
+      uses.push({ kind: 'recipe', id: r.id,
+        nameJa: r.outputItem.nameJa, nameKo: r.outputItem.nameKo,
+        outputQty: r.outputQty || 1, need: m.need, have,
+        canCraft: !!r.canCraft, ready: have >= m.need });
+    }
+    return uses;
+  }
+
   function grantWeaponDirectly(weaponId) {
     const w = getWeapon(weaponId);
     if (!w) return false;
@@ -1690,6 +1728,7 @@
     getCraftRecipes,
     canCraftRecipe,
     craftRecipe,
+    getItemUses,
     grantWeaponDirectly,
     getActiveBuff,
     getBuffHudState,

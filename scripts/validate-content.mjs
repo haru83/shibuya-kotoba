@@ -2168,6 +2168,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 120 monster codex actions checked');
 }
 
+// Cycle 121: bag materials must name their sinks — active quest,
+// unowned weapon tier, workshop recipe — with a forge jump, so a
+// still-needed material is not sold blind.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function getItemUses(itemId)', 'getItemUses,',
+    "kind: 'quest'", "kind: 'weapon'", "kind: 'recipe'",
+    'state.ownedWeapons.includes(w.id)) continue']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 121 item-uses model missing: ${token}`);
+  }
+  for (const token of ['Rpg.getItemUses(it.id)', 'item-use-line',
+    'btn-item-forge', 'data-forge-key="weapon:${w.id}"',
+    'data-forge-key="recipe:${r.id}"', 'forge-highlight',
+    '지금은 퀘스트·제련·제작 사용처가 없어요']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 121 bag usage wiring missing: ${token}`);
+  }
+  if (!css.includes('body .item-use-line {') || !css.includes('body .forge-highlight {')) {
+    fatal.push('style.css: cycle 121 item usage styles missing');
+  }
+  console.log('cycle 121 bag material uses checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

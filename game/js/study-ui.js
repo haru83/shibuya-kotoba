@@ -3381,22 +3381,42 @@
         const mats = inv.filter((x) => x.category === 'material');
         const keys = inv.filter((x) => x.category === 'quest');
 
-        const renderRow = (it) => `
+        // Cycle 121: material rows name their sinks (active quest,
+        // unowned weapon tier, workshop recipe) with have/need, so
+        // selling a still-needed material is an informed choice.
+        const useLine = (u) => {
+          if (u.kind === 'quest') {
+            return `<div class="card-ex item-use-line">${ico('target')} 진행 중 퀘스트 「${Study.escapeHtml(u.title)}」 ${Math.min(u.have, u.need)}/${u.need}${u.done ? ' · 달성' : ''}</div>`;
+          }
+          if (u.kind === 'weapon') {
+            return `<div class="card-ex item-use-line">${ico('sword')} [T${u.tier}] ${Study.escapeHtml(u.nameJa)} (${Study.escapeHtml(u.nameKo)}) 제련 재료 ${u.have}/${u.need}${u.grantOnly ? ' · 10F 격파 보상 무기' : u.ready ? ' · 재료 충족' : ''}</div>`;
+          }
+          return `<div class="card-ex item-use-line">${ico('star')} 재료 공방 ${Study.escapeHtml(u.nameJa)} (${Study.escapeHtml(u.nameKo)}) ×${u.outputQty} 제작 재료 ${u.have}/${u.need}${u.canCraft ? ' · 지금 제작 가능' : ''}</div>`;
+        };
+        const renderRow = (it) => {
+          const uses = it.category === 'material' && Rpg.getItemUses
+            ? Rpg.getItemUses(it.id) : [];
+          const forgeUse = uses.find((u) => u.kind === 'weapon' || u.kind === 'recipe');
+          return `
           <div class="rpg-card">
             <div class="rpg-card-head">
               <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
               <span class="mini-tag gold">×${it.count}</span>
             </div>
             <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+            ${uses.length ? uses.map(useLine).join('')
+              : it.category === 'material' ? '<div class="card-ex item-use-line">지금은 퀘스트·제련·제작 사용처가 없어요. 판매해도 괜찮아요.</div>' : ''}
             <div class="rpg-btn-row">
               <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(it.reading || it.nameJa)}">${ico('volume')} 발음</button>
               <div>
+                ${forgeUse ? `<button type="button" class="mini-pill-btn btn-item-forge" data-forge-kind="${forgeUse.kind}" data-forge-id="${forgeUse.id}">${ico('sword')} 대장간에서 보기</button>` : ''}
                 ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}">사용하기</button>` : ''}
                 ${it.category === 'material' ? `<button type="button" class="mini-pill-btn btn-item-sell" data-iid="${it.id}">1개 판매 (+¥${Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : it.price})</button>` : ''}
               </div>
             </div>
           </div>
         `;
+        };
         bodyHtml = `
           <div class="phone-section-label">${ico('snack')} 소비 아이템 (${cons.length})</div>
           ${cons.length ? cons.map(renderRow).join('') : '<div class="rpg-card"><span class="card-ex">소비 아이템이 없습니다. 대장간·상점 탭에서 구매하세요!</span></div>'}
@@ -3418,7 +3438,7 @@
             return `${it ? it.nameJa : id} ${have}/${n}`;
           }).join(', ');
           return `
-            <div class="rpg-card ${eq ? 'equipped' : ''}">
+            <div class="rpg-card ${eq ? 'equipped' : ''}" data-forge-key="weapon:${w.id}">
               <div class="rpg-card-head">
                 <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
                 <span class="mini-tag gold">ATK ${w.atk}</span>
@@ -3459,7 +3479,7 @@
           const matsTxt = r.mats.map((m) =>
             `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}`).join(', ');
           return `
-            <div class="rpg-card">
+            <div class="rpg-card" data-forge-key="recipe:${r.id}">
               <div class="rpg-card-head">
                 <strong>${Study.escapeHtml(out.nameJa)} (${Study.escapeHtml(out.nameKo)}) ×${r.outputQty || 1}</strong>
                 <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
@@ -3816,6 +3836,20 @@
             toast(res.msg);
             render();
           } else { Sound.hit(); toast(res.msg); }
+        });
+      });
+      // Cycle 121: bag material -> forge card jump with highlight.
+      rpgDialogBody.querySelectorAll('.btn-item-forge').forEach((b) => {
+        b.addEventListener('click', () => {
+          tab = 'forge';
+          Sound.ui();
+          render();
+          const card = rpgDialogBody.querySelector(
+            `[data-forge-key="${b.dataset.forgeKind}:${b.dataset.forgeId}"]`);
+          if (card) {
+            card.classList.add('forge-highlight');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
         });
       });
       rpgDialogBody.querySelectorAll('.btn-item-sell').forEach((b) => {
