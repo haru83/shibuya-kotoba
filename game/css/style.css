@@ -1000,6 +1000,10 @@ body:not(.theme-night) .title-season-badge {
   cursor: pointer;
 }
 .travel-btn strong { display: block; }
+/* Cycle 113: lesson list rows carry a sibling bookmark toggle. */
+.travel-row { display: flex; gap: 8px; align-items: stretch; }
+.travel-row .travel-btn { flex: 1; min-width: 0; width: auto; }
+.travel-row .travel-bm { flex: none; align-self: center; }
 
 
 .phone-footer {

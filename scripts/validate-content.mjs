@@ -1395,7 +1395,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'learnItems.slice(from, learnLimit).map(learnItemHtml).join(\'\')',
     'bindLearnItems(added);',
     'bindLearnItems(phoneBody);',
-    'learnItems = p.bookmarks;']) {
+    'learnItems = p.bookmarks.filter(']) {
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 91 append wiring missing: ${token}`);
   }
   if (ui.includes("learnLimit += 30; renderLearnTab();")) {
@@ -1966,6 +1966,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('study-ui.js: cycle 112 vocab/anime-only bookmark copy returned');
   }
   console.log('cycle 112 bookmark expansion checked');
+}
+
+
+// Cycle 113: bookmark findability — keigo/diary/anime list rows
+// carry the toggle (632 rows previously showed no saved state and
+// saving required opening the modal), every content sub-tab has a
+// 북마크만 filter, and the bookmarks tab has search + type chips
+// (it was the only learn surface without search).
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['let learnBookmarkOnly = false',
+    'let bookmarkTypeFilter = \'all\'',
+    "const BM_TYPE_BY_SUB = { vocab: 'vocab', grammar: 'grammar', idioms: 'idiom', keigo: 'keigo', anime: 'quote', diaries: 'diary' }",
+    'id="btn-bm-only"', '북마크만 (<span id="bm-only-count">${bmIds.size}</span>)',
+    'class="cat-chip bm-type-chip', 'data-btype=',
+    '북마크 검색...', '조건에 맞는 북마크가 없어요',
+    "bookmarkBtnHtml({ type: 'quote'", 'travel-row', 'travel-bm',
+    'data-audio=']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 113 bookmark findability wiring missing: ${token}`);
+  }
+  const rows = (ui.match(/class="travel-row"/g) || []).length;
+  if (rows !== 3) fatal.push(`study-ui.js: cycle 113 expected 3 travel-row list surfaces (keigo/anime/diary), got ${rows}`);
+  if (ui.includes("activeLearnSub !== 'bookmarks' ? `")) {
+    fatal.push('study-ui.js: cycle 113 bookmarks tab lost its search bar again');
+  }
+  if (!css.includes('.travel-row { display: flex;')) {
+    fatal.push('style.css: cycle 113 .travel-row layout missing');
+  }
+  console.log('cycle 113 bookmark findability checked');
 }
 
 if (warn.length) {

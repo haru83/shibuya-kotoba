@@ -57,7 +57,7 @@
   };
   function bookmarkBtnHtml(item, cls) {
     const saved = Study.isBookmarked(item.type, item.id);
-    return `<button type="button"${item.btnId ? ` id="${Study.escapeHtml(item.btnId)}"` : ''} class="${cls || 'mini-pill-btn'} btn-bm ${saved ? 'active' : ''}" data-type="${Study.escapeHtml(item.type)}" data-id="${Study.escapeHtml(item.id)}" data-title="${Study.escapeHtml(item.title || '')}" data-reading="${Study.escapeHtml(item.reading || '')}" data-sub="${Study.escapeHtml(item.sub || '')}" data-ex="${Study.escapeHtml(item.exampleJa || '')}" aria-label="북마크 토글" aria-pressed="${saved}">${ico('bookmark')}${cls && cls.includes('tool-pill') ? ' 북마크' : ''}</button>`;
+    return `<button type="button"${item.btnId ? ` id="${Study.escapeHtml(item.btnId)}"` : ''} class="${cls || 'mini-pill-btn'} btn-bm ${saved ? 'active' : ''}" data-type="${Study.escapeHtml(item.type)}" data-id="${Study.escapeHtml(item.id)}" data-title="${Study.escapeHtml(item.title || '')}" data-reading="${Study.escapeHtml(item.reading || '')}" data-sub="${Study.escapeHtml(item.sub || '')}" data-ex="${Study.escapeHtml(item.exampleJa || '')}" data-audio="${Study.escapeHtml(item.audio || '')}" aria-label="북마크 토글" aria-pressed="${saved}">${ico('bookmark')}${cls && cls.includes('tool-pill') ? ' 북마크' : ''}</button>`;
   }
   function bindBookmarkButtons(scope) {
     const roots = Array.isArray(scope) ? scope : [scope];
@@ -72,7 +72,8 @@
         const saved = Study.toggleBookmark({
           type: btn.dataset.type, id: btn.dataset.id, title: btn.dataset.title,
           reading: btn.dataset.reading || '', sub: btn.dataset.sub,
-          exampleJa: btn.dataset.ex
+          exampleJa: btn.dataset.ex,
+          ...(btn.dataset.audio ? { audio: btn.dataset.audio } : {})
         });
         btn.classList.toggle('active', saved);
         btn.setAttribute('aria-pressed', String(saved));
@@ -210,6 +211,8 @@
   let learnFilterCat = 'all';
   let learnQuery = '';
   let learnLimit = 25;
+  let learnBookmarkOnly = false; // cycle 113: 북마크만 filter per learn sub-tab
+  let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
   // Cycle 15 review session: a bounded set (goal 10) instead of the raw
@@ -1932,14 +1935,35 @@
     ];
 
     const subBar = `<div class="sub-pill-bar">${subs.map((s) => `<button type="button" class="sub-pill ${activeLearnSub === s.id ? 'active' : ''}" data-sub="${s.id}">${s.label}</button>`).join('')}</div>`;
-    const searchBar = activeLearnSub !== 'bookmarks' ? `
+    // Cycle 113: the bookmarks tab was the only learn surface with
+    // no search at all, and no sub-tab could show bookmarked items
+    // only — with six bookmark types (cycle 112) a saved item was
+    // findable only by scrolling. Search now covers bookmarks too;
+    // every content sub-tab gets a 북마크만 chip with its count, and
+    // the bookmarks tab gets type chips.
+    const searchBar = `
       <search>
         <form class="learn-search-form" id="learn-search-form">
           <label for="learn-search-input" class="visually-hidden">학습 항목 검색</label>
-          <input id="learn-search-input" name="q" type="search" class="jp-input sm" placeholder="일본어/한국어 검색..." value="${Study.escapeHtml(learnQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <input id="learn-search-input" name="q" type="search" class="jp-input sm" placeholder="${activeLearnSub === 'bookmarks' ? '북마크 검색...' : '일본어/한국어 검색...'}" value="${Study.escapeHtml(learnQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
         </form>
       </search>
-    ` : '';
+    `;
+    const BM_TYPE_BY_SUB = { vocab: 'vocab', grammar: 'grammar', idioms: 'idiom', keigo: 'keigo', anime: 'quote', diaries: 'diary' };
+    const bmType = BM_TYPE_BY_SUB[activeLearnSub] || null;
+    const bmIds = new Set(bmType
+      ? Study.profile.bookmarks.filter((b) => b.type === bmType).map((b) => b.id)
+      : []);
+    const bmOnly = !!(bmType && learnBookmarkOnly);
+    let filterBar = '';
+    if (bmType) {
+      filterBar = `<div class="cat-chip-bar"><button type="button" id="btn-bm-only" class="cat-chip ${bmOnly ? 'active' : ''}" data-btype="${bmType}" aria-pressed="${bmOnly}">${ico('bookmark')} 북마크만 (<span id="bm-only-count">${bmIds.size}</span>)</button></div>`;
+    } else if (activeLearnSub === 'bookmarks' && Study.profile.bookmarks.length) {
+      const typeCounts = {};
+      for (const b of Study.profile.bookmarks) typeCounts[b.type] = (typeCounts[b.type] || 0) + 1;
+      const chip = (id, label, n) => `<button type="button" class="cat-chip bm-type-chip ${bookmarkTypeFilter === id ? 'active' : ''}" data-btype="${id}" aria-pressed="${bookmarkTypeFilter === id}">${label} (${n})</button>`;
+      filterBar = `<div class="cat-chip-bar">${chip('all', '전체', Study.profile.bookmarks.length)}${Object.keys(BOOKMARK_TYPE_LABELS).filter((t) => typeCounts[t]).map((t) => chip(t, BOOKMARK_TYPE_LABELS[t], typeCounts[t])).join('')}</div>`;
+    }
 
     const p = Study.profile;
     const qLower = learnQuery.trim().toLowerCase();
@@ -1966,7 +1990,10 @@
       // does, and meaning search cannot confirm an uncollected word
       // (Study.matchesCodexSearch).
       const deck = p.fsrsDeck || {};
-      const reveal = codexRevealAll;
+      // A bookmarked word's meaning already shows in the bookmarks
+      // tab, so 북마크만 renders its full card (with the toggle to
+      // unsave) instead of a silhouette with no bookmark button.
+      const reveal = codexRevealAll || bmOnly;
       const catCounts = {};
       const stateById = new Map();
       let ownedTotal = 0;
@@ -1988,6 +2015,7 @@
         return `<button type="button" class="cat-chip ${learnFilterCat === c.id ? 'active' : ''}" data-cat="${c.id}">${Study.escapeHtml(c.label)} ${n.owned}/${n.total}</button>`;
       }).join('')}</div>`;
       const filtered = Study.db.vocab.filter((w) => {
+        if (bmOnly && !bmIds.has(w.id)) return false;
         if (learnFilterCat !== 'all' && w.category !== learnFilterCat) return false;
         return Study.matchesCodexSearch ? Study.matchesCodexSearch(w, qLower, reveal) : true;
       });
@@ -1996,7 +2024,7 @@
           <div class="phone-card-head"><strong>단어 도감 수집 ${ownedTotal} / ${Study.db.vocab.length} · 발견 ${seenTotal}</strong>
           <button type="button" class="mini-pill-btn" id="btn-codex-reveal">${codexRevealAll ? '도감 보기' : '전체 보기(학습)'}</button></div>
           <div class="codex-bar"><span class="codex-bar-seen" style="width:${pct(seenTotal)}%"></span><span style="width:${pct(ownedTotal)}%"></span></div>
-          <small class="card-muted-note">${reveal ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</small>
+          <small class="card-muted-note">${codexRevealAll ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</small>
         </div>`;
       const beginner = Study.getBeginnerTrack ? Study.getBeginnerTrack() : null;
       const beginnerCard = beginner && beginner.total > 0 ? `
@@ -2071,13 +2099,13 @@
       // +review path existed in data/engine but were unreachable
       // from the codex. Render every point; register with the same
       // identity the sign quiz uses so the two paths dedupe.
-      const filtered = Study.db.grammar.filter((g) => !qLower
+      const filtered = Study.db.grammar.filter((g) => (!bmOnly || bmIds.has(g.id)) && (!qLower
         || g.title.toLowerCase().includes(qLower)
         || g.summary.toLowerCase().includes(qLower)
         || (g.categoryLabel || '').includes(qLower)
         || (g.tip || '').toLowerCase().includes(qLower)
         || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
-          || (c.meaning || '').toLowerCase().includes(qLower)));
+          || (c.meaning || '').toLowerCase().includes(qLower))));
       learnItems = filtered;
       listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액.</small></div>`;
       learnItemHtml = (g) => {
@@ -2117,12 +2145,12 @@
     } else if (activeLearnSub === 'idioms') {
       // Cycle 81/102: originOrTip (100/100) renders on every card,
       // with a +review path using the sign-quiz identity.
-      const filtered = Study.db.idioms.filter((i) => !qLower
+      const filtered = Study.db.idioms.filter((i) => (!bmOnly || bmIds.has(i.id)) && (!qLower
         || i.idiom.includes(qLower)
         || i.actualMeaning.toLowerCase().includes(qLower)
         || (i.literalMeaning || '').toLowerCase().includes(qLower)
         || (i.originOrTip || '').toLowerCase().includes(qLower)
-        || (i.categoryLabel || '').includes(qLower));
+        || (i.categoryLabel || '').includes(qLower)));
       learnItems = filtered;
       listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>관용구 퀴즈 완료 ${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.idioms || []).length / Math.max(1, Study.db.idioms.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액.</small></div>`;
       learnItemHtml = (i) => {
@@ -2149,7 +2177,7 @@
         </div>`;
       };
     } else if (activeLearnSub === 'keigo') {
-      const filtered = Study.db.keigo.filter((l) => !qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower));
+      const filtered = Study.db.keigo.filter((l) => (!bmOnly || bmIds.has(l.id)) && (!qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower)));
       // Cycle 109: completion head + incomplete first (by level),
       // like the grammar/idiom codex heads from cycle 106.
       learnItems = filtered.slice().sort((a, b) =>
@@ -2158,29 +2186,42 @@
       listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><small class="card-muted-note">미완료 레슨이 레벨 순으로 먼저 보여요.</small></div>`;
       learnItemHtml = (l) => {
         const done = p.completed.keigo.includes(l.id);
+        // Cycle 113: the row itself carries the bookmark toggle
+        // (sibling button — nested buttons are invalid), so saving
+        // no longer requires opening the modal first and saved
+        // state is visible while scanning the list.
         return `
-          <button type="button" class="travel-btn btn-open-keigo" data-kid="${l.id}">
-            <strong>${ico('chat')} ${Study.escapeHtml(l.title)} ${l.audioFiles ? ico('mic', 'ico-accent') : ''} ${done ? ico('check', 'ico-ok') : ''}</strong>
-            <span>Lv.${l.level} / ${l.category} / 대화 ${(l.dialogue || []).length}문장</span>
-          </button>
+          <div class="travel-row">
+            <button type="button" class="travel-btn btn-open-keigo" data-kid="${l.id}">
+              <strong>${ico('chat')} ${Study.escapeHtml(l.title)} ${l.audioFiles ? ico('mic', 'ico-accent') : ''} ${done ? ico('check', 'ico-ok') : ''}</strong>
+              <span>Lv.${l.level} / ${l.category} / 대화 ${(l.dialogue || []).length}문장</span>
+            </button>
+            ${bookmarkBtnHtml({ type: 'keigo', id: l.id, title: l.title,
+              sub: `Lv.${l.level} / ${l.category} / 대화 ${(l.dialogue || []).length}문장`,
+              exampleJa: ((l.dialogue || []).find(Boolean) || {}).text || '' }, 'mini-pill-btn travel-bm')}
+          </div>
         `;
       };
     } else if (activeLearnSub === 'anime') {
-      const filtered = Study.db.animeQuotes.filter((a) => !qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower));
+      const filtered = Study.db.animeQuotes.filter((a) => (!bmOnly || bmIds.has(a.id)) && (!qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         (p.completed.quotes.includes(a.id) ? 1 : 0) - (p.completed.quotes.includes(b.id) ? 1 : 0));
       listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><small class="card-muted-note">미완료 명대사가 먼저 보여요.</small></div>`;
       learnItemHtml = (a) => {
         const done = p.completed.quotes.includes(a.id);
         return `
-          <button type="button" class="travel-btn btn-open-anime" data-aid="${a.id}">
-            <strong>${ico('film')} [${Study.escapeHtml(a.animeTitleKo)}] ${Study.escapeHtml(a.quoteJa)} ${done ? ico('check', 'ico-ok') : ''}</strong>
-            <span>${Study.escapeHtml(a.quoteKo)} (${ico('mic')} 성우 연기)</span>
-          </button>
+          <div class="travel-row">
+            <button type="button" class="travel-btn btn-open-anime" data-aid="${a.id}">
+              <strong>${ico('film')} [${Study.escapeHtml(a.animeTitleKo)}] ${Study.escapeHtml(a.quoteJa)} ${done ? ico('check', 'ico-ok') : ''}</strong>
+              <span>${Study.escapeHtml(a.quoteKo)} (${ico('mic')} 성우 연기)</span>
+            </button>
+            ${bookmarkBtnHtml({ type: 'quote', id: a.id, title: a.quoteJa,
+              reading: a.quoteReading || '', sub: a.quoteKo, exampleJa: a.quoteJa, audio: a.audio || '' }, 'mini-pill-btn travel-bm')}
+          </div>
         `;
       };
     } else if (activeLearnSub === 'diaries') {
-      const filtered = Study.db.diaries.filter((d) => !qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower));
+      const filtered = Study.db.diaries.filter((d) => (!bmOnly || bmIds.has(d.id)) && (!qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.diaries.includes(a.id) ? 1 : 0) - (p.completed.diaries.includes(b.id) ? 1 : 0))
         || ((a.numLevel || 0) - (b.numLevel || 0)));
@@ -2188,18 +2229,30 @@
       learnItemHtml = (d) => {
         const done = p.completed.diaries.includes(d.id);
         return `
-          <button type="button" class="travel-btn btn-open-diary" data-did="${d.id}">
-            <strong>${ico('book')} ${Study.escapeHtml(d.title)} (${Study.escapeHtml(d.titleKo)}) ${done ? ico('check', 'ico-ok') : ''}</strong>
-            <span>${Study.escapeHtml(d.category)} / ${Study.escapeHtml(d.level)} / 퀴즈 ${(d.quiz || []).length}문제</span>
-          </button>
+          <div class="travel-row">
+            <button type="button" class="travel-btn btn-open-diary" data-did="${d.id}">
+              <strong>${ico('book')} ${Study.escapeHtml(d.title)} (${Study.escapeHtml(d.titleKo)}) ${done ? ico('check', 'ico-ok') : ''}</strong>
+              <span>${Study.escapeHtml(d.category)} / ${Study.escapeHtml(d.level)} / 퀴즈 ${(d.quiz || []).length}문제</span>
+            </button>
+            ${bookmarkBtnHtml({ type: 'diary', id: d.id, title: d.title,
+              sub: `${d.titleKo} / ${d.category} / ${d.level}`,
+              exampleJa: d.contentJp && d.contentJp[0] ? d.contentJp[0].text : '' }, 'mini-pill-btn travel-bm')}
+          </div>
         `;
       };
     } else if (activeLearnSub === 'bookmarks') {
       // Cycle 91: bookmarks paginate like every other sub-tab. Before,
       // all bookmarks rendered at once while 더 보기 still appeared
       // past 25 and clicking it re-rendered the identical list.
-      learnItems = p.bookmarks;
-      listHeadHtml = p.bookmarks.length ? '' : `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어·문법·관용구 카드와 경어·일기·애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`;
+      learnItems = p.bookmarks.filter((b) =>
+        (bookmarkTypeFilter === 'all' || b.type === bookmarkTypeFilter)
+        && (!qLower || [b.title, b.sub, b.exampleJa, b.reading, BOOKMARK_TYPE_LABELS[b.type] || b.type]
+          .some((v) => String(v || '').toLowerCase().includes(qLower))));
+      listHeadHtml = !p.bookmarks.length
+        ? `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어·문법·관용구 카드와 경어·일기·애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`
+        : (!learnItems.length
+          ? `<div class="phone-card">${ico('bookmark')} 조건에 맞는 북마크가 없어요. 검색어나 종류 필터를 바꿔 보세요.</div>`
+          : '');
       learnItemHtml = (b) => {
         const canOpen = b.type === 'keigo' || b.type === 'diary' || b.type === 'quote';
         return `
@@ -2219,17 +2272,38 @@
       };
     }
 
+    if (bmOnly && !learnItems.length) {
+      listHeadHtml += `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.</div>`;
+    }
     const totalMatched = learnItems.length;
     const listHtml = listHeadHtml + learnItems.slice(0, learnLimit).map(learnItemHtml).join('');
 
     const moreBtn = totalMatched > learnLimit ? `<button type="button" id="btn-learn-more" class="tool-pill-btn" style="width:100%">더 보기 (${learnLimit} / ${totalMatched})</button>` : '';
 
-    phoneBody.innerHTML = subBar + searchBar + listHtml + moreBtn;
+    phoneBody.innerHTML = subBar + searchBar + filterBar + listHtml + moreBtn;
 
     phoneBody.querySelectorAll('.sub-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeLearnSub = btn.dataset.sub;
         learnFilterCat = 'all';
+        learnBookmarkOnly = false;
+        bookmarkTypeFilter = 'all';
+        learnLimit = 25;
+        Sound.ui();
+        renderLearnTab();
+      });
+    });
+
+    const bmOnlyBtn = phoneBody.querySelector('#btn-bm-only');
+    if (bmOnlyBtn) bmOnlyBtn.addEventListener('click', () => {
+      learnBookmarkOnly = !learnBookmarkOnly;
+      learnLimit = 25;
+      Sound.ui();
+      renderLearnTab();
+    });
+    phoneBody.querySelectorAll('.bm-type-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        bookmarkTypeFilter = btn.dataset.btype;
         learnLimit = 25;
         Sound.ui();
         renderLearnTab();
@@ -2403,6 +2477,19 @@
     });
 
     bindBookmarkButtons(scope);
+    // Cycle 113: keep the 북마크만 count honest after a row toggle,
+    // and drop the row at once when unsaving inside the filter.
+    learnQueryAll(scope, '.btn-bm').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chip = phoneBody.querySelector('#btn-bm-only');
+        const count = phoneBody.querySelector('#bm-only-count');
+        if (chip && count && chip.dataset.btype === btn.dataset.type) {
+          count.textContent = String(Study.profile.bookmarks
+            .filter((b) => b.type === btn.dataset.type).length);
+        }
+        if (learnBookmarkOnly) renderLearnTab();
+      });
+    });
 
     // Cycle 112: bookmark tab cards can reopen lesson saves and
     // remove any save in place (before, the tab was a read-only
