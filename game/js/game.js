@@ -1061,7 +1061,7 @@
       voxels: [], debris: [], bolts: [],
       totalVoxels: 0, destroyed: 0, score: 0,
       timer: 120, yaw: 0, pitch: 0.08, recoil: 0,
-      rewarded: false
+      rewarded: false, runId: 0
     },
     inputBuffer: { attack: 0, dash: 0 },
     boss: {
@@ -3791,6 +3791,10 @@
     state.purge.score = 0;
     state.purge.timer = 120;
     state.purge.rewarded = false;
+    // Cycle 63: each run gets a fresh token so a previous run's
+    // delayed exit timer can never yank the player out of this run
+    // (or out of whatever mode they moved on to).
+    state.purge.runId = (state.purge.runId || 0) + 1;
     state.purge.yaw = 0;
     state.purge.pitch = 0.01;
 
@@ -3846,6 +3850,26 @@
       }
     }
     state.purge.totalVoxels = state.purge.voxels.length;
+  }
+
+  // Cycle 63: purge exit is delayed 1.8s so the reward toast can be
+  // read, but the old bare setTimeout fired unconditionally — leaving
+  // manually and entering another mode (or re-entering purge) inside
+  // the window got the player teleported back to the world mid-mode.
+  // Capture the run token and only return if this exact run is still
+  // the active purge; while a pause menu is open, defer like the boss
+  // victory return instead of closing the menu under the player.
+  function schedulePurgeReturn() {
+    const runId = state.purge.runId;
+    const attempt = () => {
+      if (state.mode !== 'purge' || state.purge.runId !== runId) return;
+      if (typeof isUiPauseOpen === 'function' && isUiPauseOpen()) {
+        setTimeout(attempt, 700);
+        return;
+      }
+      returnToWorld();
+    };
+    setTimeout(attempt, 1800);
   }
 
   function enterPurgeMode() {
@@ -3966,7 +3990,7 @@
           state.purifiedPct = Math.min(100, state.purifiedPct + 25);
           showToast('渋谷駅 [閉] 봉인 정화 완료! (+¥2,000)');
         }
-        setTimeout(() => returnToWorld(), 1800);
+        schedulePurgeReturn();
       }
     }
   }
@@ -4775,6 +4799,9 @@
   }
 
   function returnToWorld() {
+    // Cycle 63: leaving by any path invalidates a pending purge
+    // exit timer from the run being left.
+    if (state.purge) state.purge.runId = (state.purge.runId || 0) + 1;
     // Teleport home: drop any seated state instead of snapping back
     // to a seat in another zone on the next movement tick.
     state.player.seated = null;
@@ -7420,7 +7447,7 @@
       } else {
         showToast('시간 종료! 봉인을 파괴하지 못했어요.');
       }
-      setTimeout(() => returnToWorld(), 1800);
+      schedulePurgeReturn();
     }
 
     camera.position.set(0, 3.4, 3.6);

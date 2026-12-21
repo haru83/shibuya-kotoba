@@ -544,6 +544,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('weakness semantics unified checked');
 }
 
+// Cycle 63: purge delayed exit must stay mode/run guarded. A bare
+// setTimeout(returnToWorld) after clear/timeout teleported the player
+// out of whatever mode they had already moved on to.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if (/setTimeout\(\(\) => returnToWorld\(\), 1800\)/.test(game)) {
+    fatal.push('purge exit: unguarded delayed returnToWorld reintroduced (use schedulePurgeReturn)');
+  }
+  for (const token of ['function schedulePurgeReturn()', "state.mode !== 'purge' || state.purge.runId !== runId", 'state.purge.runId = (state.purge.runId || 0) + 1']) {
+    if (!game.includes(token)) fatal.push(`game.js: purge exit guard missing: ${token}`);
+  }
+  const calls = (game.match(/schedulePurgeReturn\(\);/g) || []).length;
+  if (calls !== 2) fatal.push(`game.js: schedulePurgeReturn call sites = ${calls}, expected 2 (clear + timeout)`);
+  console.log('purge exit timer guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
