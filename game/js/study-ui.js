@@ -510,6 +510,34 @@
         ${rows}
       </div>`;
   }
+  // Cycle 153: street-furniture rules. Vending 40% pricing, the
+  // once-a-day postbox letter, bus-stop landmark GPS, planter
+  // heal cooldown and first-touch words lived in game/quest code.
+  function streetGuideHtml() {
+    if (!Study.getStreetGuide) return '';
+    let street = {};
+    try {
+      if (window.KotobaRpg && window.KotobaRpg.state && window.KotobaRpg.state.street) {
+        street = window.KotobaRpg.state.street;
+      } else {
+        const raw = localStorage.getItem('kotoba_shibuya_rpg_v1');
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && parsed.street) street = parsed.street;
+      }
+    } catch (e) { street = {}; }
+    const g = Study.getStreetGuide(street);
+    const rows = g.rows.map((row) => `
+      <div class="daily-reward-row street-row">
+        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
+        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
+      </div>`).join('');
+    return `
+      <div class="phone-section-label">${ico('city')} 거리 가구 안내</div>
+      <div class="phone-card daily-reward-guide street-guide">
+        <div class="daily-reward-summary street-guide-summary"><strong>${g.postbox.doneToday ? '오늘 우체통 편지 확인 완료' : '오늘 우체통 편지 확인 가능'}</strong><span>자판기 누적 ${g.vending.buys}회 · 편지는 KST 자정 초기화</span></div>
+        ${rows}
+      </div>`;
+  }
   // Cycle 145: daily-quest + weekly-goal rules. Composition,
   // shared per-type progress, claim expiry and the weekly legs
   // lived in engine code; home now explains them above the list.
@@ -1760,6 +1788,8 @@
       ${rareGuideHtml()}
 
       ${specialGuideHtml()}
+
+      ${streetGuideHtml()}
 
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">

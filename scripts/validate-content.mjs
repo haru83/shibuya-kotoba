@@ -3061,6 +3061,41 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 152 save-data guide checked');
 }
 
+// Cycle 153: street-furniture guide must stay wired and the
+// mirrored vending/postbox/planter constants must not drift.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getStreetGuide(') || !engine.includes('getStreetGuide,')) {
+    fatal.push('study-engine.js: cycle 153 getStreetGuide missing or not exported');
+  }
+  if (!studyUi.includes('streetGuideHtml()') || !studyUi.includes('street-guide-summary')
+    || !studyUi.includes('street-row') || !studyUi.includes('Study.getStreetGuide')) {
+    fatal.push('study-ui.js: cycle 153 street-furniture guide missing from phone home');
+  }
+  for (const lit of ["{ itemId: 'ocha', price: 280 }", "{ itemId: 'ramune', price: 300 }",
+    "{ itemId: 'matcha_elixir', price: 880 }", "{ itemId: 'genki_drink', price: 960 }"]) {
+    if (!rpgData.includes(lit)) {
+      fatal.push(`rpg-data.js: cycle 153 vending price drifted (${lit})`);
+    }
+  }
+  for (const lit of ['if (state.street.postboxDay === today)',
+    'Study.awardReward({ xp: 5, yen: 50 })']) {
+    if (!quest.includes(lit)) {
+      fatal.push(`quest-system.js: cycle 153 postbox rule drifted (${lit})`);
+    }
+  }
+  for (const lit of ['planterHealAt = Date.now() + 60000', 'healPlayer(5, 0)']) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 153 planter rule drifted (${lit})`);
+    }
+  }
+  console.log('cycle 153 street-furniture guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

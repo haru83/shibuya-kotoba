@@ -6803,6 +6803,55 @@
     };
   }
 
+  // Cycle 153: street-furniture guide. The five street props each
+  // hide a rule in game/quest code: vending drinks sell at 40% of
+  // pharmacy list and are drunk on the spot (never stocked), the
+  // postbox letter is once per KST day (an uncollected word becomes
+  // "seen" plus XP 5 / yen 50), the bus stop GPS-points at the
+  // nearest unstamped landmark (or today's revisit spot), the
+  // planter heals HP +5 on a 60s cooldown, and first touches
+  // register the prop word. Nothing on the phone home said any of
+  // it, so the daily letter habit was invisible. This read model
+  // mirrors those constants (validate-content drift guard vs
+  // rpg-data/quest-system/game) and takes the street state as opts
+  // (the RPG module lazy-loads after phone home can render), never
+  // mutating anything.
+  function getStreetGuide(opts) {
+    const o = opts || {};
+    const today = toDateStr(o.now || new Date());
+    const postboxDay = typeof o.postboxDay === 'string' ? o.postboxDay : '';
+    const buys = Math.max(0, Math.floor(Number(o.vendingBuys) || 0));
+    const drinks = [
+      { id: 'ocha', nameJa: 'お茶', nameKo: '차', price: 280, pharmacyPrice: 700, healHp: 30, healSp: 80, atkPct: 0, dropPct: 0, durationSec: 0 },
+      { id: 'ramune', nameJa: 'ラムネ', nameKo: '라무네', price: 300, pharmacyPrice: 750, healHp: 20, healSp: 70, atkPct: 0, dropPct: 0, durationSec: 0 },
+      { id: 'matcha_elixir', nameJa: '特製抹茶', nameKo: '특제 말차', price: 880, pharmacyPrice: 2200, healHp: 55, healSp: 100, atkPct: 15, dropPct: 0, durationSec: 180 },
+      { id: 'genki_drink', nameJa: '元気ドリンク', nameKo: '원기 드링크', price: 960, pharmacyPrice: 2400, healHp: 40, healSp: 60, atkPct: 20, dropPct: 10, durationSec: 180 },
+    ].map((d) => ({ ...d, discountPct: Math.round((1 - d.price / d.pharmacyPrice) * 100) }));
+    const postbox = { doneToday: postboxDay === today, xp: 5, yen: 50 };
+    const drinkText = drinks.map((d) => `${d.nameJa}(${d.nameKo}) ¥${d.price.toLocaleString()}`
+      + ` HP +${d.healHp}·SP +${d.healSp}`
+      + (d.atkPct ? ` · 공격 +${d.atkPct}%${d.dropPct ? `·드롭 +${d.dropPct}%` : ''} ${Math.round(d.durationSec / 60)}분` : '')
+    ).join(' / ');
+    return {
+      dateStr: today,
+      vending: { buys, drinks },
+      postbox,
+      planter: { healHp: 5, cooldownSec: 60 },
+      rows: [
+        { head: '자판기 自動販売機 · 약국 정가의 40%',
+          detail: `${drinkText} — 그 자리에서 마셔서 가방에 들어가지 않아요 · 버프는 능력치별 가장 강한 것만 유지돼요 · 마실 때마다 自動販売機와 음료 단어가 복습 덱에 등록돼요` },
+        { head: postbox.doneToday ? '우체통 郵便ポスト · 오늘 편지 확인 완료' : '우체통 郵便ポスト · 오늘 편지 확인 가능',
+          detail: `하루 1회(KST 자정 초기화) 편지가 와요 · 아직 수집 안 한 단어 1개가 도감에 발견 상태로 표시되고 +${postbox.xp} XP · ¥${postbox.yen}를 받아요 · 郵便ポスト 단어도 등록돼요` },
+        { head: '버스 정류장 バス停 · 명소 GPS',
+          detail: '가장 가까운 미수집 명소 도장으로 GPS를 설정해요 · 시부야 명소를 다 모았으면 오늘 재방문 사진(+¥30)이 가능한 명소를 가리켜요 · バス停 단어가 등록돼요' },
+        { head: '화단 花 · HP +5',
+          detail: '꽃 향기를 맡으면 HP +5 (60초 쿨다운, 체력이 가득하면 쿨다운을 쓰지 않아요) · 花 단어가 등록돼요' },
+        { head: '자전거 自転車 · 벨 울리기',
+          detail: '벨을 울리면 펫이 기뻐해요 · 처음 만질 때 自転車 단어가 복습 덱에 등록돼요' },
+      ],
+    };
+  }
+
   // Cycle 144: special-mode guide. The world boss, subway purge
   // and scramble arena rules — boss HP/patterns/phase 2/parry
   // cadence, purge 120s/72% clear/partial payoff, arena one-bout
@@ -7545,6 +7594,7 @@
     getDailyRewardGuide,
     getWeatherGuide,
     getRareEventGuide,
+    getStreetGuide,
     getSpecialModeGuide,
     getDailyQuestGuide,
     getReviewScheduleGuide,
