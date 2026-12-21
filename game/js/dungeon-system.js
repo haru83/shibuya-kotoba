@@ -475,9 +475,12 @@
     // Clone before scaling ATK: MONSTERS defs are shared, so writing atk
     // back would compound on every re-entry.
     const atkScale = 1 + (currentFloor - 1) * (BAL.ATK_SCALE_PER_FLOOR || 0.03);
-    const def = Object.assign({}, baseDef, { atk: Math.round(baseDef.atk * atkScale) });
+    // Cycle 44: NG+ enemy strengthening multiplies floor scaling.
+    const ng = window.KotobaRpg && window.KotobaRpg.getEnemyScale
+      ? window.KotobaRpg.getEnemyScale() : { hpMult: 1, atkMult: 1 };
+    const def = Object.assign({}, baseDef, { atk: Math.round(baseDef.atk * atkScale * ng.atkMult) });
     const scaleMult = o.scaleMult != null ? o.scaleMult : 1 + (currentFloor - 1) * 0.055;
-    const maxHp = Math.max(1, Math.round(def.hp * scaleMult * (BAL.NORMAL_HP_MULT || 1.9) * (o.hpMult || 1)));
+    const maxHp = Math.max(1, Math.round(def.hp * scaleMult * (BAL.NORMAL_HP_MULT || 1.9) * (o.hpMult || 1) * ng.hpMult));
     const vis = makeMobVisual(def);
     vis.group.position.set(mx, 0, mz);
     roomGroup.add(vis.group);
@@ -981,8 +984,13 @@
     if (isBossFloor) {
       const bId = currentFloor === 10 ? 'tengu' : 'overlord';
       // Clone: boss ATK scales +2%/floor without mutating shared data.
+      // Cycle 44: NG+ multiplies boss HP/ATK too (parry % damage and
+      // ougi scale with it, so the fight length grows, not just risk).
+      const ngBoss = window.KotobaRpg && window.KotobaRpg.getEnemyScale
+        ? window.KotobaRpg.getEnemyScale() : { hpMult: 1, atkMult: 1 };
       const bDef = Object.assign({}, RpgData.MONSTERS[bId], {
-        atk: Math.round(RpgData.MONSTERS[bId].atk * (1 + (currentFloor - 1) * (BAL.BOSS_ATK_SCALE_PER_FLOOR || 0.02)))
+        atk: Math.round(RpgData.MONSTERS[bId].atk * (1 + (currentFloor - 1) * (BAL.BOSS_ATK_SCALE_PER_FLOOR || 0.02)) * ngBoss.atkMult),
+        hp: Math.round(RpgData.MONSTERS[bId].hp * ngBoss.hpMult)
       });
       const vis = makeMobVisual(bDef);
       vis.group.position.set(0, 0, -5.5);
@@ -1230,7 +1238,7 @@
       const dist = Math.hypot(dx, dz);
       if (dist > range + 0.75) continue;
       const dot = (dx * forward.x + dz * forward.z) / Math.max(0.001, dist);
-      if (dist > 1.3 && dot < 0.05) continue;
+      if (dist > 1.5 && dot < 0.12) continue;
 
       hitCount++;
       b.hp -= baseDmg;
@@ -1279,7 +1287,7 @@
       const dist = Math.hypot(dx, dz);
       if (dist > range + (m.def.radius || 0.8)) continue;
       const dot = (dx * forward.x + dz * forward.z) / Math.max(0.001, dist);
-      if (dist > 1.5 && dot < 0.05) continue;
+      if (dist > 1.5 && dot < 0.12) continue;
 
       hitCount++;
       const isWeak = m.def.weak === elemId;
@@ -1359,8 +1367,8 @@
   function applyOugiAoe(mult, callbacks) {
     if (!active) return;
     const Rpg = window.KotobaRpg;
-    const stats = Rpg ? Rpg.getComputedStats() : { atk: 24, dropMult: 1, yenMult: 1 };
-    const dmg = Math.round(stats.atk * 3.8 * (mult || 1.2));
+    const stats = Rpg ? Rpg.getComputedStats() : { atk: 24, slashBase: 30, dropMult: 1, yenMult: 1 };
+    const dmg = Math.round((stats.slashBase || stats.atk + 6) * 3.8 * (mult || 1.2));
     for (const m of mobs) {
       if (!m.alive) continue;
       m.hp = Math.max(0, m.hp - dmg);

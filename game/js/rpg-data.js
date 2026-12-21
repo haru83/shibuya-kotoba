@@ -233,14 +233,14 @@
       descKo: '코토바 도장에서 지급하는 기본 목도.'
     },
     {
-      id: 'take_katana', tier: 2,
+      id: 'take_katana', tier: 2, requiresWeaponId: 'bokuto',
       nameJa: '竹の言霊刀', reading: 'たけのことだまとう', nameKo: '대나무 언령도',
       atk: 28, critBonus: 0.05, color: 0x47ff9c, glowColor: 0x47ff9c,
       yenCost: 2500, materials: { take: 3, sumi_drop: 3 },
       descKo: '요요기 대나무와 먹물로 제련한 경쾌한 초급 언령도.'
     },
     {
-      id: 'sakura_blade', tier: 3,
+      id: 'sakura_blade', tier: 3, requiresWeaponId: 'take_katana',
       nameJa: '桜吹雪', reading: 'さくらふぶき', nameKo: '벚꽃눈보라 도',
       atk: 42, critBonus: 0.1, color: 0xff5c8a, glowColor: 0xff8fab,
       yenCost: 12000, materials: { sakura_ha: 4, hikaru_kinoko: 3, kotodama_stone: 2 },
@@ -254,7 +254,7 @@
       descKo: '10F 수호자 격파 보상. 다이텐구의 힘을 담은 신성한 은빛 카타나.'
     },
     {
-      id: 'shibuya_legend', tier: 5,
+      id: 'shibuya_legend', tier: 5, requiresWeaponId: 'kagura_silver',
       nameJa: '渋谷・言霊真打', reading: 'しぶや・ことだましんうち', nameKo: '시부야 언령진타',
       atk: 82, critBonus: 0.22, color: 0xffd53d, glowColor: 0xffe066,
       yenCost: 60000, materials: { kitsunebi_orb: 4, oni_horn: 4, kotodama_stone: 6 },

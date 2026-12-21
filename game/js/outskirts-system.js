@@ -1136,10 +1136,15 @@
   }
 
   function spawnFieldMob(group, mobId, hx, hz, idx) {
-    const def = RpgData.MONSTERS[mobId];
+    // Cycle 44: clone before NG+ ATK scaling (shared defs must not
+    // compound across re-entries, same guard as the dungeon).
+    const ng = window.KotobaRpg && window.KotobaRpg.getEnemyScale
+      ? window.KotobaRpg.getEnemyScale() : { hpMult: 1, atkMult: 1 };
+    const baseDef = RpgData.MONSTERS[mobId];
+    const def = Object.assign({}, baseDef, { atk: Math.round(baseDef.atk * ng.atkMult) });
     // Cycle 12: normal-mob HP x1.9 also in the outskirts (~3-hit TTK).
     const hpMult = (RpgData.BALANCE && RpgData.BALANCE.NORMAL_HP_MULT) || 1.9;
-    const maxHp = Math.round(def.hp * hpMult);
+    const maxHp = Math.round(def.hp * hpMult * ng.hpMult);
     const vis = makeMobVisual(def);
     vis.group.position.set(hx, 0, hz);
     group.add(vis.group);
@@ -1277,12 +1282,14 @@
       const dz = m.z - origin.z;
       const dist = Math.hypot(dx, dz);
       if (dist > range + (m.def.radius || 0.7)) continue;
+      // Cycle 44: ougi is a true AoE (no facing, no weak/crit double
+      // multiplication — baseDmg already is the unified ougi value).
       const dot = (dx * forward.x + dz * forward.z) / Math.max(0.001, dist);
-      if (dist > 1.4 && dot < 0.12) continue;
+      if (!atkOpts.aoe && dist > 1.5 && dot < 0.12) continue;
 
       hitCount++;
-      const isWeak = m.def.weak === elemId;
-      const isCrit = Math.random() < (critChance || 0.1);
+      const isWeak = !atkOpts.aoe && m.def.weak === elemId;
+      const isCrit = !atkOpts.aoe && Math.random() < (critChance || 0.1);
       const dmg = Math.round(baseDmg * (isWeak ? 1.5 : 1.0) * (isCrit ? 1.45 : 1.0));
       m.hp = Math.max(0, m.hp - dmg);
       m.hitFlash = 0.12;

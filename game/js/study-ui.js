@@ -2415,7 +2415,7 @@
               <div class="rpg-card-head"><strong>${ico('trophy')} 시부야 해방 엔딩</strong></div>
               <div class="card-ex">언령대마왕을 쓰러뜨린 그날의 장면과 기록을 다시 볼 수 있어요. (보상 재지급 없음)${Rpg.getNgPlus && Rpg.getNgPlus().cycle ? ` · 현재 ${Rpg.getNgPlus().runLabel} (${Rpg.getNgPlus().title})` : ''}</div>
               <div class="rpg-btn-row"><button type="button" class="mini-pill-btn" id="btn-ngplus">${Rpg.getNgPlus ? (Rpg.getNgPlus().cycle + 2) : 2}회차 시작 (NG+)</button><button type="button" class="mini-pill-btn" id="btn-ending-replay">엔딩 다시 보기</button></div>
-              <div class="card-ex" id="ngplus-note">NG+는 메인 퀘스트만 처음부터 다시 시작해요. 도감·복습·장비·엘리베이터·호감도·단골 도장은 그대로 유지되고, 메인 보상만 회차마다 +25%예요.</div>
+              <div class="card-ex" id="ngplus-note">NG+는 메인 퀘스트만 처음부터 다시 시작해요. 도감·복습·장비·엘리베이터·호감도·단골 도장은 그대로 유지되고, 메인 보상은 회차마다 +25%, 적은 회차마다 HP +18%·공격 +12% 강해져요.</div>
             </div>` : ''}
         `;
       } else if (tab === 'bag') {
@@ -2451,6 +2451,9 @@
         const wHtml = D.WEAPONS.map((w) => {
           const owned = Rpg.state.ownedWeapons.includes(w.id);
           const eq = Rpg.state.equippedWeapon === w.id;
+          // Cycle 44: tier prerequisite (T2<-T1, T3<-T2, T5<-T4).
+          const pre = Rpg.weaponPrerequisite ? Rpg.weaponPrerequisite(w.id) : null;
+          const preMissing = !owned && pre && !pre.owned;
           const matsTxt = Object.entries(w.materials || {}).map(([id, n]) => {
             const it = D.ITEMS[id];
             const have = Rpg.getItemCount(id);
@@ -2464,9 +2467,9 @@
               </div>
               <div class="card-ex">${Study.escapeHtml(w.descKo)}</div>
               <div class="rpg-btn-row">
-                <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
-                <button type="button" class="${eq ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${eq ? 'disabled' : ''}>
-                  ${eq ? '장착 중' : owned ? '장착하기' : w.grantOnly ? '격파 보상' : '제련 & 장착'}
+                <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${pre.weapon ? pre.weapon.nameJa + '(' + pre.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
+                <button type="button" class="${eq ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${eq || preMissing ? 'disabled' : ''}>
+                  ${eq ? '장착 중' : owned ? '장착하기' : w.grantOnly ? '격파 보상' : preMissing ? '이전 티어 필요' : '제련 & 장착'}
                 </button>
               </div>
             </div>

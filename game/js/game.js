@@ -1396,7 +1396,9 @@
       worldGroup.add(model.group);
       state.enemies.push({
         id: cfg.id, name: cfg.name, weak: cfg.weak, weakEl,
-        x: safe.x, z: safe.z, hp: cfg.hp, maxHp: cfg.hp,
+        x: safe.x, z: safe.z,
+        hp: Math.round(cfg.hp * enemyScale().hpMult),
+        maxHp: Math.round(cfg.hp * enemyScale().hpMult),
         hitFlash: 0, atkCd: 1.8 + Math.random() * 1.4, model
       });
     });
@@ -2050,6 +2052,40 @@
     updateHudBars();
   }
 
+  // --- GROWTH / COMBAT CONTRACT (cycle 44) ---
+  // One slash base (quest-system slashBase = ATK + 6), one facing rule
+  // (dot >= 0.12, point-blank 1.5m ignores facing), NG+ enemy scale
+  // from quest-system. Dungeon/outskirts apply the same numbers in
+  // their playerAttack; world/boss use them here.
+  function enemyScale() {
+    return window.KotobaRpg && window.KotobaRpg.getEnemyScale
+      ? window.KotobaRpg.getEnemyScale() : { cycle: 0, hpMult: 1, atkMult: 1 };
+  }
+  function combatStats() {
+    return window.KotobaRpg && window.KotobaRpg.getComputedStats
+      ? window.KotobaRpg.getComputedStats()
+      : { atk: 18, slashBase: 24, critChance: 0.08 };
+  }
+  function slashFacingOk(dx, dz, dist) {
+    if (dist <= 1.5) return true;
+    const fx = Math.sin(state.player.yaw), fz = Math.cos(state.player.yaw);
+    return (dx * fx + dz * fz) / Math.max(0.001, dist) >= 0.12;
+  }
+  function slashDamage(stats, isWeak, isCrit, finisherMult, staggerMult) {
+    return Math.max(4, Math.round((stats.slashBase || stats.atk + 6)
+      * (isWeak ? 1.5 : 1.0) * (isCrit ? 1.45 : 1.0)
+      * (finisherMult || 1.0) * (staggerMult || 1.0)));
+  }
+  // Seated rest (cycle 44): one sit restores at most 25% of max HP and
+  // never past 50% — benches are time-passing + first aid, full heals
+  // stay on food/ramen/NPC/pad economy paths. Pure for stub tests.
+  function seatedHealStep(hp, maxHp, budget, dt) {
+    const cap = maxHp * 0.5;
+    if (hp >= cap || budget <= 0) return { hp, budget };
+    const heal = Math.min(dt * 3, budget, cap - hp);
+    return { hp: hp + heal, budget: budget - heal };
+  }
+
   // Cycle 25: unified death loop. Every damage path (world / boss /
   // parry fail / dungeon / outskirts) funnels here, so the player can
   // actually die in every mode (world/boss/parry used to floor HP at 10).
@@ -2057,6 +2093,41 @@
   // about the killer (correct = fee halved + word registered), then
   // retry in place or return to town. Fee is charged on choice.
   let deathCtx = null;
+  // Cycle 44: pending death settlement persists across refresh —
+  // reloading the modal used to erase the fee and restore full HP.
+  // Corrupt values fail open (discard + normal start), never lock play.
+  const PENDING_DEATH_KEY = 'kotoba_pending_death_v1';
+  function savePendingDeath() {
+    try {
+      if (deathCtx) localStorage.setItem(PENDING_DEATH_KEY, JSON.stringify(deathCtx));
+      else localStorage.removeItem(PENDING_DEATH_KEY);
+    } catch (e) { /* storage unavailable: in-memory ctx still works */ }
+  }
+  function loadPendingDeath() {
+    try {
+      const raw = localStorage.getItem(PENDING_DEATH_KEY);
+      if (!raw) return null;
+      const v = JSON.parse(raw);
+      const modes = ['world', 'boss', 'dungeon', 'outskirts'];
+      if (!v || typeof v !== 'object' || !modes.includes(v.mode)
+        || typeof v.source !== 'string' || !v.source
+        || !Number.isFinite(v.fee) || v.fee < 0) {
+        localStorage.removeItem(PENDING_DEATH_KEY);
+        return null;
+      }
+      return {
+        mode: v.mode,
+        floor: Math.max(1, Math.min(20, Math.floor(v.floor) || 1)),
+        source: v.source.slice(0, 60),
+        fee: Math.floor(v.fee),
+        quizDone: !!v.quizDone,
+        quizCorrect: !!v.quizCorrect
+      };
+    } catch (e) {
+      try { localStorage.removeItem(PENDING_DEATH_KEY); } catch (e2) { /* ignore */ }
+      return null;
+    }
+  }
   function deathFeeFor(yen) {
     return Math.min(Math.max(0, yen || 0), Math.min(3000, 300 + Math.round((yen || 0) * 0.05)));
   }
@@ -2095,9 +2166,9 @@
     }
     return null;
   }
-  function openDeathModal(sourceName) {
-    const mode = state.mode;
-    deathCtx = {
+  function openDeathModal(sourceName, restored) {
+    const mode = restored ? restored.mode : state.mode;
+    deathCtx = restored || {
       mode,
       floor: state.dungeonFloor || 1,
       source: sourceName || '몬스터',
@@ -2105,6 +2176,7 @@
       quizDone: false,
       quizCorrect: false
     };
+    savePendingDeath();
     state.dead = true;
     state.boss.parryActive = false;
     if (parryModal) parryModal.classList.add('hidden');
@@ -2122,7 +2194,12 @@
       feeEl.innerHTML = `치료비 <strong>¥${fee.toLocaleString()}</strong>${deathCtx.quizCorrect ? ' (퀴즈 정답으로 절반!)' : ''}<br>아이템·경험치·도감은 그대로 유지돼요.`;
     };
     renderFee();
-    const quiz = buildDeathQuiz(deathCtx.source);
+    const quiz = deathCtx.quizDone ? null : buildDeathQuiz(deathCtx.source);
+    if (deathCtx.quizDone && resultEl) {
+      resultEl.textContent = deathCtx.quizCorrect
+        ? '퀴즈 정답으로 치료비가 절반이 됐어요.'
+        : '퀴즈는 이미 풀었어요.';
+    }
     if (qEl && choicesEl && quiz) {
       qEl.textContent = quiz.question;
       choicesEl.innerHTML = '';
@@ -2135,6 +2212,7 @@
           if (!deathCtx || deathCtx.quizDone) return;
           deathCtx.quizDone = true;
           deathCtx.quizCorrect = !!ch.correct;
+          savePendingDeath();
           choicesEl.querySelectorAll('button').forEach((btn, i) => {
             btn.disabled = true;
             if (quiz.choices[i].correct) btn.classList.add('correct');
@@ -2183,6 +2261,7 @@
       Study.saveProfile();
       state.yen = Study.profile.yen;
     }
+    savePendingDeath(); // deathCtx already null: clears the stored settlement
     state.hp = state.maxHp;
     state.sp = state.maxSp;
     state.player.invuln = 1.2;
@@ -2268,7 +2347,7 @@
       const res = window.ShibuyaOutskirts.playerAttack(
         outskirtsGroup,
         { x: state.player.x, z: state.player.z },
-        fwd, finisher ? 5.5 : 4.4, st.atk * dmgMult, el.id, st.critChance,
+        fwd, finisher ? 5.5 : 4.4, (st.slashBase || st.atk + 6) * dmgMult, el.id, st.critChance,
         {
           onHit: makeSlashOnHit(el, step, finisher),
           onKill: (def, yenDrop, farmMult) => {
@@ -2293,7 +2372,7 @@
       const fwd = { x: Math.sin(state.player.yaw), z: Math.cos(state.player.yaw) };
       const res = window.ShibuyaDungeon.playerAttack(
         { x: state.player.x, z: state.player.z },
-        fwd, finisher ? 5.6 : 4.5, st.atk * dmgMult, el.id, st.critChance,
+        fwd, finisher ? 5.6 : 4.5, (st.slashBase || st.atk + 6) * dmgMult, el.id, st.critChance,
         {
           onHit: makeSlashOnHit(el, step, finisher),
           onKill: (def, yenDrop, farmMult) => {
@@ -2331,14 +2410,17 @@
     }
 
     if (state.mode === 'world') {
+      const stats = combatStats();
       let hitAny = false;
       for (let i = state.enemies.length - 1; i >= 0; i--) {
         const e = state.enemies[i];
-        const dist = Math.hypot(e.x - state.player.x, e.z - state.player.z);
-        if (dist < 4.8) {
+        const dx = e.x - state.player.x, dz = e.z - state.player.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 4.8 && slashFacingOk(dx, dz, dist)) {
           hitAny = true;
           const isBreak = el.beats === e.weak;
-          const dmg = Math.round((isBreak ? 38 : 24) * dmgMult);
+          const isCrit = Math.random() < (stats.critChance || 0.08);
+          const dmg = slashDamage(stats, isBreak, isCrit, dmgMult, 1.0);
           e.hp -= dmg;
           state.combo += 1;
           state.comboTimer = 4.0;
@@ -2354,7 +2436,7 @@
             spawnShockRing(ePos, el.color, 5.2);
             spawnFloatingText(ePos, `漢字BREAK! ${el.kanji} -${dmg}`, 'break');
           } else {
-            spawnFloatingText(ePos, `-${dmg}`, 'normal');
+            spawnFloatingText(ePos, isCrit ? `CRIT -${dmg}` : `-${dmg}`, isCrit ? 'crit' : 'normal');
           }
           if (e.hp <= 0) {
             if (e.model.group.parent) e.model.group.parent.remove(e.model.group);
@@ -2386,12 +2468,15 @@
         state.player.z = res.z;
       }
     } else if (state.mode === 'boss' && state.boss.hp > 0) {
-      const dist = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
-      if (dist < 10.5) {
+      const stats = combatStats();
+      const dx = state.boss.x - state.player.x, dz = state.boss.z - state.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < (finisher ? 8.0 : 7.2) && slashFacingOk(dx, dz, dist)) {
         const bossWeak = Data.elements[state.boss.weakIdx];
         const isBreak = el.beats === bossWeak.id;
+        const isCrit = Math.random() < (stats.critChance || 0.08);
         const mult = state.boss.staggeredTimer > 0 ? 1.8 : 1.0;
-        const dmg = Math.round((isBreak ? 36 : 22) * mult * dmgMult);
+        const dmg = slashDamage(stats, isBreak, isCrit, dmgMult, mult);
         state.boss.hp = Math.max(0, state.boss.hp - dmg);
         state.boss.stagger = Math.min(100, state.boss.stagger + (isBreak ? 16 : 6));
         state.combo += 1;
@@ -2407,7 +2492,7 @@
           spawnShockRing(bPos, el.color, 6.5);
           spawnFloatingText(bPos, `WEAK BREAK! -${dmg}`, 'break');
         } else {
-          spawnFloatingText(bPos, `-${dmg}`, 'crit');
+          spawnFloatingText(bPos, isCrit ? `CRIT -${dmg}` : `-${dmg}`, 'crit');
         }
         checkBossStagger();
         updateBossHud();
@@ -2482,8 +2567,10 @@
     Sound.playVoice(audioUrl || null, ttsStr, null, 0);
     state.shake = 0.48;
     spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 14.0);
-    const dmgWorld = Math.round(120 * damageScale);
-    const dmgBoss = Math.round(150 * damageScale);
+    const stats = combatStats();
+    const slashBase = stats.slashBase || stats.atk + 6;
+    const dmgWorld = Math.round((90 + slashBase * 0.9) * damageScale);
+    const dmgBoss = Math.round((105 + slashBase * 0.75) * damageScale);
     if (Study && withReward) {
       const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5);
       const r = chantFull
@@ -2522,7 +2609,7 @@
       window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), `奥義 ${dmg}`, 'break'),
         onKill: (def, yenDrop, farmMult) => { if (Study) Study.awardReward({ xp: Math.max(1, Math.round(def.xp * (farmMult || 1))), yen: 0 }); }
-      });
+      }, { aoe: true });
     }
     updateHudBars();
   }
@@ -3276,6 +3363,7 @@
     state.cam.yaw = 0;
     state.cam.pitch = 0.14;
 
+    state.boss.maxHp = Math.round(600 * enemyScale().hpMult);
     state.boss.hp = state.boss.maxHp;
     state.boss.stagger = 0;
     state.boss.staggeredTimer = 0;
@@ -3362,7 +3450,7 @@
         state.boss.stagger = 100;
         state.boss.staggeredTimer = perfect ? 6.0 : 3.5;
         cancelBossWindup();
-        state.boss.hp = Math.max(0, state.boss.hp - (perfect ? 95 : 55));
+        state.boss.hp = Math.max(0, state.boss.hp - Math.round(state.boss.maxHp * (perfect ? 0.16 : 0.10)));
         spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
         spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), perfect ? 'PERFECT PARRY! STAGGER!' : 'GOOD PARRY!', 'break');
         if (state.boss.hp <= 0) handleBossVictory();
@@ -3418,7 +3506,7 @@
       // Cycle 32: explanation dwell — toast stays 6.5s and combat
       // slows with brief invulnerability so it can actually be read.
       showToast('패링 실패!' + (pData && pData.explanation ? ' ' + pData.explanation : ' 언령파에 피격되었습니다.'), 6500);
-      applyRpgDamage(22, state.mode === 'dungeon' ? '던전 수호자' : 'METRO OVERLORD');
+      applyRpgDamage(22 * enemyScale().atkMult, state.mode === 'dungeon' ? '던전 수호자' : 'METRO OVERLORD');
     }
     // Dwell invulnerability starts after the fail damage lands, so
     // reading the explanation cannot chain into another hit.
@@ -4246,6 +4334,14 @@
     // Cycle 12: first-minute onboarding script for new players;
     // returning players skip and get the old first-goal toast.
     initOnboarding();
+    // Cycle 44: a death settlement left open across refresh reopens
+    // here instead of being erased by the reload.
+    const pendingDeath = loadPendingDeath();
+    if (pendingDeath && !deathCtx) {
+      state.hp = 0;
+      openDeathModal(pendingDeath.source, pendingDeath);
+      updateHudBars();
+    }
     // Cycle 21: Christmas-week greeting on first entry (delayed so
     // it does not clobber the onboarding/first-goal toast).
     setTimeout(maybeAnnounceChristmas, 1800);
@@ -4340,6 +4436,7 @@
   function sitOnSeat(seat) {
     if (!seat) return;
     state.player.seated = seat;
+    state.seatHealBudget = state.maxHp * 0.25;
     state.player.x = seat.x;
     state.player.z = seat.z;
     state.player.yaw = seat.yaw || 0;
@@ -5663,7 +5760,9 @@
         state.player.x = seat.x;
         state.player.z = seat.z;
         state.player.yaw = seat.yaw || 0;
-        if (state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt * 3);
+        const rested = seatedHealStep(state.hp, state.maxHp, state.seatHealBudget || 0, dt);
+        state.hp = rested.hp;
+        state.seatHealBudget = rested.budget;
         if (state.sp < state.maxSp) state.sp = Math.min(state.maxSp, state.sp + dt * 8);
         hero.root.position.set(seat.x, -0.14, seat.z);
         hero.root.rotation.y = seat.yaw || 0;
@@ -5916,7 +6015,7 @@
       pr.mesh.position.z += pr.vz * dt;
       pr.life -= dt;
       if (Math.hypot(pr.mesh.position.x - state.player.x, pr.mesh.position.z - state.player.z) < 1.0 && state.player.invuln <= 0) {
-        applyRpgDamage(10, 'モジバケ');
+        applyRpgDamage(10 * enemyScale().atkMult, 'モジバケ');
         pr.life = 0;
       }
       if (pr.life <= 0) { worldGroup.remove(pr.mesh); state.projectiles.splice(i, 1); }
@@ -6269,7 +6368,7 @@
       o.mesh.position.z += o.vz * dt;
       o.life -= dt;
       if (Math.hypot(o.mesh.position.x - state.player.x, o.mesh.position.z - state.player.z) < 1.15 && state.player.invuln <= 0) {
-        applyRpgDamage(12, 'METRO OVERLORD');
+        applyRpgDamage(12 * enemyScale().atkMult, 'METRO OVERLORD');
         o.life = 0;
       }
       if (o.life <= 0) { bossGroup.remove(o.mesh); b.orbs.splice(i, 1); }
@@ -6511,6 +6610,9 @@
       quality: getQuality()
     }),
     _qualityNextIndex: qualityNextIndex,
+    _seatedHealStep: seatedHealStep,
+    _slashDamage: slashDamage,
+    _enemyScale: enemyScale,
     startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
     enterShop, exitShop, enterOutskirts, enterDungeon, healPlayer,
     teleportToShopDoor: (shopId) => {

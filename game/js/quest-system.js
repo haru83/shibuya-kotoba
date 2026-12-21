@@ -454,11 +454,53 @@
     return D.WEAPONS.find((w) => w.id === (weaponId || state.equippedWeapon)) || D.WEAPONS[0];
   }
 
+  // --- GROWTH FORMULA (cycle 44, single source) ---
+  // Level bonuses are capped so weapon tiers (+64 ATK across T1..T5)
+  // always outweigh level (+24 max); prestige levels pay titles and
+  // stamps, not runaway combat stats. slashBase is the one base every
+  // mode's slash/ougi derives from (weak x1.5, crit x1.45, finisher
+  // x1.45 applied by the combat systems).
+  const GROWTH = {
+    levelAtkPer: 2, levelAtkCap: 24,
+    levelHpPer: 5, levelHpCap: 80,
+    slashBaseBonus: 6,
+    ngHpPerCycle: 0.18, ngAtkPerCycle: 0.12
+  };
+  function levelGrowth(level) {
+    const lv = Math.max(1, Math.floor(Number(level) || 1));
+    return {
+      level: lv,
+      atkBonus: Math.min(GROWTH.levelAtkCap, (lv - 1) * GROWTH.levelAtkPer),
+      hpBonus: Math.min(GROWTH.levelHpCap, (lv - 1) * GROWTH.levelHpPer)
+    };
+  }
+  // NG+ enemy strengthening (cycle 44): linear per cycle so the curve
+  // stays readable (cycle 1: HP x1.18 / ATK x1.12; cycle 3: x1.54/x1.36).
+  function enemyScaleForCycle(cycle) {
+    const c = Math.max(0, Math.floor(Number(cycle) || 0));
+    return {
+      cycle: c,
+      hpMult: 1 + GROWTH.ngHpPerCycle * c,
+      atkMult: 1 + GROWTH.ngAtkPerCycle * c
+    };
+  }
+  function getEnemyScale() {
+    return enemyScaleForCycle(state.ngPlus && state.ngPlus.cycle);
+  }
+  function weaponPrerequisite(weaponId) {
+    const w = getWeapon(weaponId);
+    if (!w || !w.requiresWeaponId) return null;
+    const req = getWeapon(w.requiresWeaponId);
+    return { weapon: req, owned: state.ownedWeapons.includes(w.requiresWeaponId) };
+  }
+
   function canCraftWeapon(weaponId) {
     const w = getWeapon(weaponId);
     if (!w || !window.KotobaStudy) return false;
     if (state.ownedWeapons.includes(w.id)) return true;
     if (w.grantOnly) return false;
+    const pre = weaponPrerequisite(w.id);
+    if (pre && !pre.owned) return false;
     if (window.KotobaStudy.profile.yen < w.yenCost) return false;
     for (const [matId, req] of Object.entries(w.materials || {})) {
       if (getItemCount(matId) < req) return false;
@@ -476,6 +518,11 @@
     }
     if (w.grantOnly) {
       return { ok: false, msg: '10F 수호자 격파 보상으로만 얻을 수 있습니다.' };
+    }
+    const pre = weaponPrerequisite(w.id);
+    if (pre && !pre.owned) {
+      const req = pre.weapon;
+      return { ok: false, msg: `이전 티어 ${req ? req.nameJa + '(' + req.nameKo + ')' : ''}를 먼저 보유해야 제련할 수 있습니다.` };
     }
     if (window.KotobaStudy.profile.yen < w.yenCost) {
       return { ok: false, msg: `¥${w.yenCost.toLocaleString()}이 필요합니다.` };
@@ -538,13 +585,17 @@
     const critPct = Math.round(((weapon.critBonus || 0) * 100) + (costumeBonus && costumeBonus.critPct ? costumeBonus.critPct : 0));
     const spRegenPct = costumeBonus && costumeBonus.spRegenPct ? costumeBonus.spRegenPct : 0;
 
-    const baseAtk = (weapon.atk || 18) + (lv - 1) * 3;
+    const growth = levelGrowth(lv);
+    const baseAtk = (weapon.atk || 18) + growth.atkBonus;
     const atk = Math.round(baseAtk * (1 + atkPct / 100));
-    const maxHp = 100 + (lv - 1) * 10 + (costumeBonus && costumeBonus.maxHp ? costumeBonus.maxHp : 0);
+    const maxHp = 100 + growth.hpBonus + (costumeBonus && costumeBonus.maxHp ? costumeBonus.maxHp : 0);
 
     return {
       level: lv,
       atk,
+      slashBase: atk + GROWTH.slashBaseBonus,
+      levelAtkBonus: growth.atkBonus,
+      levelHpBonus: growth.hpBonus,
       maxHp,
       critChance: Math.min(0.65, 0.08 + critPct / 100),
       dropMult: 1 + dropPct / 100,
@@ -1154,6 +1205,8 @@
       runLabel: cycle > 0 ? `${cycle + 1}회차` : '1회차',
       title: cycle > 0 ? `${cycle + 1}회차 言霊使い` : '言霊使い',
       mainRewardMult: 1 + 0.25 * cycle,
+      enemyHpMult: enemyScaleForCycle(cycle).hpMult,
+      enemyAtkMult: enemyScaleForCycle(cycle).atkMult,
       canStart: !!(state.endingSeen
         || (D && D.QUESTS.some((q) => q.story && q.story.ending && state.completedQuests.includes(q.id))))
     };
@@ -1179,7 +1232,8 @@
       state.trackedQuestId = first.id;
     }
     save();
-    return { ok: true, cycle: state.ngPlus.cycle, msg: `${state.ngPlus.cycle + 1}회차 시작! 메인 퀘스트 보상 +${state.ngPlus.cycle * 25}% · 도감·장비·호감도는 그대로예요.` };
+    const scale = getEnemyScale();
+    return { ok: true, cycle: state.ngPlus.cycle, msg: `${state.ngPlus.cycle + 1}회차 시작! 메인 퀘스트 보상 +${state.ngPlus.cycle * 25}% · 적 HP +${Math.round((scale.hpMult - 1) * 100)}% / 공격 +${Math.round((scale.atkMult - 1) * 100)}% · 도감·장비·호감도는 그대로예요.` };
   }
 
   window.KotobaRpg = {
@@ -1211,6 +1265,11 @@
     buyShopItem,
     buyRamenBuff,
     getWeapon,
+    weaponPrerequisite,
+    levelGrowth,
+    enemyScaleForCycle,
+    getEnemyScale,
+    GROWTH,
     canCraftWeapon,
     craftOrEquipWeapon,
     grantWeaponDirectly,
