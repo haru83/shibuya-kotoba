@@ -1725,11 +1725,17 @@
       mesh.position.set(startPos.x, 0, startPos.z);
       mesh.rotation.y = startPos.heading;
       propGroup.add(mesh);
+      // Record each material's base opacity/transparent: the contact
+      // shadow is a transparent radial-alpha plane (opacity 0.65), and
+      // overwriting those during the respawn fade turned it into an
+      // opaque square plate on the road once the fade completed.
       const mats = [];
       mesh.traverse((o) => {
         if (!o.material) return;
         for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
-          if (!mats.includes(m)) mats.push(m);
+          if (!mats.some((entry) => entry.m === m)) {
+            mats.push({ m, baseOpacity: m.opacity, baseTransparent: !!m.transparent });
+          }
         }
       });
       vehicles.push({
@@ -2073,9 +2079,12 @@
     for (const v of vehicles) {
       const setFade = (opacity) => {
         v.fade = opacity;
-        for (const m of v.mats) {
-          m.transparent = opacity < 1;
-          m.opacity = opacity;
+        for (const entry of v.mats) {
+          // Multiply the base opacity and keep base transparency, so
+          // the contact shadow stays a soft translucent ellipse that
+          // blends into the road instead of an opaque square.
+          entry.m.transparent = entry.baseTransparent || opacity < 1;
+          entry.m.opacity = entry.baseOpacity * opacity;
         }
       };
       if (v.state === 'wait') {

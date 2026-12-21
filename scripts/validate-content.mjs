@@ -1229,6 +1229,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('distractor pool integrity (canonical pool, length-matched tiers, authored longest ceilings) checked');
 }
 
+// Vehicle fade must preserve base opacity/transparent: overwriting them
+// turned the transparent contact-shadow plane into an opaque square
+// plate on the road after a respawn fade completed (user feedback).
+{
+  const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  for (const token of ['baseOpacity: m.opacity', 'baseTransparent: !!m.transparent',
+    'entry.m.transparent = entry.baseTransparent || opacity < 1',
+    'entry.m.opacity = entry.baseOpacity * opacity']) {
+    if (!props.includes(token)) fatal.push(`shibuya-props.js: vehicle fade base-material wiring missing: ${token}`);
+  }
+  if (/m\.transparent = opacity < 1;\s*\n\s*m\.opacity = opacity;/.test(props)) {
+    fatal.push('shibuya-props.js: vehicle fade overwrites base opacity/transparent (opaque shadow square)');
+  }
+  console.log('vehicle fade base-material preservation checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
