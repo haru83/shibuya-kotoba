@@ -1546,13 +1546,22 @@
           if (reviewSession.modesByWord) delete reviewSession.modesByWord[word];
           reviewSession.queue.shift();
           let requeued = false;
+          let deferredStep = false;
           const inSteps = res && res.item
             && (res.item.state === 'learning' || res.item.state === 'relearning');
-          if (inSteps && (reviewSession.requeues[word] || 0) < 3) {
+          // Cycle 41: a learning step only requeues inside the session
+          // when at least 3 other cards separate the repeats. With a
+          // short queue the card would return seconds later and
+          // graduate on a just-revealed answer; defer it to its
+          // nextReviewAt (1/10 min) instead — today-plan and the
+          // phone badge surface it again when due.
+          if (inSteps && (reviewSession.requeues[word] || 0) < 3
+            && reviewSession.queue.length >= 3) {
             reviewSession.requeues[word] = (reviewSession.requeues[word] || 0) + 1;
             reviewSession.queue.push(word);
             requeued = true;
           } else {
+            if (inSteps) deferredStep = true;
             reviewSession.done++;
           }
           reviewFlipped = false;
@@ -1574,7 +1583,9 @@
           if (res && res.reward) {
             applyRewardFeedback(res.reward, requeued
               ? '학습 단계 — 이 세션 뒤에서 한 번 더 만나요.'
-              : `복습 완료! 다음 복습: ${Study.formatNextReview ? Study.formatNextReview(res.item) : res.item.intervalDays + '일 후'} (+${res.reward.xp} XP)`);
+              : deferredStep
+                ? `학습 단계 — ${Study.formatNextReview ? Study.formatNextReview(res.item) : '잠시 후'}에 다시 만나요. (+${res.reward.xp} XP)`
+                : `복습 완료! 다음 복습: ${Study.formatNextReview ? Study.formatNextReview(res.item) : res.item.intervalDays + '일 후'} (+${res.reward.xp} XP)`);
           } else if (requeued) {
             toast('학습 단계 — 이 세션 뒤에서 한 번 더 만나요.');
           } else if (res && res.item && Study.formatNextReview) {

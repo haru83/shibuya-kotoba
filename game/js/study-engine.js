@@ -241,8 +241,6 @@
 
   // --- RUBY & PITCH ACCENT PARSER (from 왕왕일본어 rubyParser.ts) ---
   const KANJI_RE = /[一-龯㐀-䶿]/;
-  const ALPHA_RE = /[a-zA-Z]/;
-  const KATAKANA_RE = /[ァ-ヴー]/;
 
   function isKanji(ch) {
     return KANJI_RE.test(ch);
@@ -271,71 +269,102 @@
     return out;
   }
 
+  // Cycle 41: furigana alignment by DP instead of first-anchor search.
+  // The old greedy anchor (first occurrence of the kana after a kanji
+  // run) broke whenever the kanji reading itself started with that
+  // kana (韓国から -> 来 got 「んこくからき」): 20% of vocab examples
+  // and 41% of keigo turns displayed a wrong reading. Segments are
+  // consuming runs (kanji/digits/letters, incl. ヶ), kana literals
+  // that must match the pronunciation in order, and punctuation that
+  // may or may not appear in the pronunciation. If no alignment
+  // exists (text/pronunciation data mismatch), fall back per clause,
+  // then to plain text — no furigana beats wrong furigana.
+  const RUBY_CONSUME_RE = /[一-龯㐀-䶿々ヶ0-9０-９a-zA-Z％%]/;
+  const RUBY_KANA_RE = /[ぁ-んァ-ヶー]/;
+  function rubyNormChar(ch) {
+    const c = ch.codePointAt(0);
+    return (c >= 0x30A1 && c <= 0x30F6) ? String.fromCodePoint(c - 0x60) : ch;
+  }
+  function rubyNormStr(str) { return [...str].map(rubyNormChar).join(''); }
+  function alignRubySegments(text, pronunciation) {
+    const segs = [];
+    let i = 0;
+    while (i < text.length) {
+      const type = RUBY_CONSUME_RE.test(text[i]) ? 'c'
+        : (RUBY_KANA_RE.test(text[i]) ? 'k' : 'p');
+      let j = i;
+      while (j < text.length) {
+        const t = RUBY_CONSUME_RE.test(text[j]) ? 'c'
+          : (RUBY_KANA_RE.test(text[j]) ? 'k' : 'p');
+        if (t !== type) break;
+        j++;
+      }
+      segs.push({ text: text.slice(i, j), type });
+      i = j;
+    }
+    const P = rubyNormStr(pronunciation);
+    const memo = new Map();
+    function solve(si, pi) {
+      if (si === segs.length) return pi === P.length ? [] : null;
+      const key = si + ':' + pi;
+      if (memo.has(key)) return memo.get(key);
+      const seg = segs[si];
+      let res = null;
+      if (seg.type === 'k') {
+        const lit = rubyNormStr(seg.text);
+        if (P.startsWith(lit, pi)) {
+          const rest = solve(si + 1, pi + lit.length);
+          if (rest) res = [{ text: seg.text }, ...rest];
+        }
+      } else if (seg.type === 'p') {
+        const lit = rubyNormStr(seg.text);
+        if (P.startsWith(lit, pi)) {
+          const rest = solve(si + 1, pi + lit.length);
+          if (rest) res = [{ text: seg.text }, ...rest];
+        }
+        if (!res) {
+          const rest = solve(si + 1, pi);
+          if (rest) res = [{ text: seg.text }, ...rest];
+        }
+      } else {
+        const sols = [];
+        for (let len = 1; pi + len <= P.length; len++) {
+          const rest = solve(si + 1, pi + len);
+          if (rest) sols.push([{ text: seg.text, ruby: pronunciation.slice(pi, pi + len) }, ...rest]);
+          if (sols.length >= 10) break;
+        }
+        if (sols.length) {
+          const score = (sol) => sol.reduce((a, x) => a
+            + (x.ruby ? Math.abs(x.ruby.length - [...x.text].length * 2) : 0), 0);
+          sols.sort((a, b) => score(a) - score(b));
+          res = sols[0];
+        }
+      }
+      memo.set(key, res);
+      return res;
+    }
+    return solve(0, 0);
+  }
   function buildRubyHtml(text, pronunciation, showPitch) {
     if (!text) return '';
     if (!pronunciation || text === pronunciation) return escapeHtml(text);
-    const raw = [];
-    let ti = 0;
-    let pi = 0;
-
-    while (ti < text.length) {
-      const ch = text[ti];
-      if (isKanji(ch)) {
-        const ks = ti;
-        while (ti < text.length && isKanji(text[ti])) ti++;
-        const kanji = text.slice(ks, ti);
-        const rs = pi;
-        if (ti < text.length) {
-          const anchor = text[ti];
-          let found = -1;
-          for (let j = pi; j < pronunciation.length; j++) {
-            if (pronunciation[j] === anchor) {
-              found = j;
-              break;
-            }
-          }
-          if (found !== -1) {
-            raw.push({ text: kanji, ruby: pronunciation.slice(rs, found) || undefined });
-            pi = found;
-          } else {
-            raw.push({ text: kanji });
-          }
-        } else {
-          raw.push({ text: kanji, ruby: pronunciation.slice(rs) || undefined });
-          pi = pronunciation.length;
+    let raw = alignRubySegments(text, pronunciation);
+    if (!raw) {
+      // Clause fallback: align each 。、！？ clause separately so one
+      // mismatched clause does not strip furigana from the rest.
+      const splitClauses = (str) => str.split(/(?<=[。、！？])/).filter(Boolean);
+      const textClauses = splitClauses(text);
+      const pronClauses = splitClauses(pronunciation);
+      if (textClauses.length > 1 && textClauses.length === pronClauses.length) {
+        raw = [];
+        for (let c = 0; c < textClauses.length; c++) {
+          const part = alignRubySegments(textClauses[c], pronClauses[c]);
+          if (part) raw.push(...part);
+          else raw.push({ text: textClauses[c] });
         }
-      } else if (ALPHA_RE.test(ch)) {
-        const es = ti;
-        while (ti < text.length && ALPHA_RE.test(text[ti])) ti++;
-        raw.push({ text: text.slice(es, ti) });
-        if (ti < text.length) {
-          const nextChar = text[ti];
-          if (isKanji(nextChar)) {
-            let kIdx = ti;
-            while (kIdx < text.length && isKanji(text[kIdx])) kIdx++;
-            const ka = kIdx < text.length ? text[kIdx] : null;
-            if (ka) {
-              const ap = pronunciation.indexOf(ka, pi);
-              if (ap !== -1) {
-                let tp = pi;
-                while (tp < ap && KATAKANA_RE.test(pronunciation[tp])) tp++;
-                if (tp < ap) pi = tp;
-              }
-            }
-          } else {
-            const pos = pronunciation.indexOf(nextChar, pi);
-            if (pos !== -1) pi = pos;
-          }
-        } else {
-          pi = pronunciation.length;
-        }
-      } else {
-        if (pi < pronunciation.length && pronunciation[pi] === ch) pi++;
-        raw.push({ text: ch });
-        ti++;
       }
     }
-
+    if (!raw) return escapeHtml(text);
     let kanjiIndex = 0;
     return raw.map((seg) => {
       if (seg.ruby) {
@@ -373,7 +402,10 @@
     return Math.pow(1 + FSRS_FACTOR * t / s0, FSRS_DECAY);
   }
   function fsrsNextDifficulty(difficulty, rating) {
-    const delta = difficulty - FSRS_W[6] * (rating - 3);
+    // Cycle 41: FSRS-5 linear damping — the grade step shrinks as D
+    // approaches 10 ((10-D)/9), so one lapse cannot slam D from
+    // 5.25 to 8.15 and Hard x3 cannot saturate it at the cap.
+    const delta = difficulty - FSRS_W[6] * (rating - 3) * (10 - difficulty) / 9;
     const reverted = FSRS_W[7] * fsrsInitDifficulty(4) + (1 - FSRS_W[7]) * delta;
     return clamp(reverted, 1, 10);
   }
@@ -2414,7 +2446,14 @@
     // Cycle 37: a hint (incl. pre-flip pronunciation in recognition)
     // caps even self-assessed ratings — the recall was assisted.
     if (o.hintUsed) return Math.min(self, 2);
-    if (o.correct !== true) return self; // recognition: self-assessment
+    if (o.correct !== true) {
+      // Cycle 41: recognition is unverified self-assessment, so Easy
+      // cannot graduate a new card 16 days out; slow answers cap at 2
+      // like objective modes.
+      let cap = 3;
+      if (Number(o.elapsedMs) > 20000) cap = 2;
+      return Math.min(self, cap);
+    }
     let cap = 3;
     if (o.hintUsed) cap = 2;
     else if (Number(o.elapsedMs) > 20000) cap = 2;

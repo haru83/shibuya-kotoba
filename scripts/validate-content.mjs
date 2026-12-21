@@ -239,6 +239,74 @@ if (modalStart < 0 || modalEnd < modalStart) {
   }
 }
 
+
+// Cycle 41: furigana alignment guard. Mirrors alignRubySegments in
+// study-engine.js (DP: consuming runs vs kana literals vs
+// punctuation). Headword/idiom/anime alignment failure is fatal —
+// those surfaces must never show a wrong reading. Example/keigo
+// failures are counted as warnings: the pronunciation data itself
+// disagrees with the text there, and the runtime falls back to
+// clause-level/plain display instead of a wrong ruby.
+const RUBY_CONSUME = /[一-龯㐀-䶿々ヶ0-9０-９a-zA-Z％%]/;
+const RUBY_KANA = /[ぁ-んァ-ヶー]/;
+const rubyNorm = (str) => [...str].map((ch) => {
+  const c = ch.codePointAt(0);
+  return (c >= 0x30A1 && c <= 0x30F6) ? String.fromCodePoint(c - 0x60) : ch;
+}).join('');
+function rubyAligns(text, pron) {
+  if (!text || !pron) return true;
+  const segs = [];
+  let i = 0;
+  while (i < text.length) {
+    const type = RUBY_CONSUME.test(text[i]) ? 'c' : (RUBY_KANA.test(text[i]) ? 'k' : 'p');
+    let j = i;
+    while (j < text.length) {
+      const t = RUBY_CONSUME.test(text[j]) ? 'c' : (RUBY_KANA.test(text[j]) ? 'k' : 'p');
+      if (t !== type) break;
+      j++;
+    }
+    segs.push({ text: text.slice(i, j), type });
+    i = j;
+  }
+  const P = rubyNorm(pron);
+  const memo = new Map();
+  const solve = (si, pi) => {
+    if (si === segs.length) return pi === P.length;
+    const key = si + ':' + pi;
+    if (memo.has(key)) return memo.get(key);
+    const seg = segs[si];
+    let ok = false;
+    if (seg.type === 'k') {
+      const lit = rubyNorm(seg.text);
+      ok = P.startsWith(lit, pi) && solve(si + 1, pi + lit.length);
+    } else if (seg.type === 'p') {
+      const lit = rubyNorm(seg.text);
+      ok = (P.startsWith(lit, pi) && solve(si + 1, pi + lit.length)) || solve(si + 1, pi);
+    } else {
+      for (let len = 1; pi + len <= P.length && !ok; len++) ok = solve(si + 1, pi + len);
+    }
+    memo.set(key, ok);
+    return ok;
+  };
+  return solve(0, 0);
+}
+let rubyFatal = 0;
+for (const w of vocab.words) {
+  if (!rubyAligns(w.word, w.reading)) { fatal.push(`vocab ${w.id}: ruby alignment fails for "${w.word}" / "${w.reading}"`); rubyFatal++; }
+}
+for (const it of idioms.items) {
+  if (!rubyAligns(it.idiom, it.reading)) { fatal.push(`idiom ${it.id}: ruby alignment fails for "${it.idiom}" / "${it.reading}"`); rubyFatal++; }
+}
+for (const q of anime.items) {
+  if (!rubyAligns(q.quoteJa, q.quoteReading)) { fatal.push(`anime ${q.id}: ruby alignment fails`); rubyFatal++; }
+}
+const rubyExampleFail = vocab.words.filter((w) => !rubyAligns(w.exampleJa, w.exampleReading)).length;
+const rubyKeigoFail = keigo.reduce((n, l) => n
+  + (l.dialogue || []).filter((t) => !rubyAligns(t.text, t.pronunciation)).length, 0);
+console.log(`ruby alignment: headword/idiom/anime failures ${rubyFatal}, example failures ${rubyExampleFail}/${vocab.words.length}, keigo turn failures ${rubyKeigoFail}/${keigoTurns} (runtime clause/plain fallback)`);
+if (rubyExampleFail > 11) warn.push(`ruby: vocab example alignment failures grew to ${rubyExampleFail} (baseline 11)`);
+if (rubyKeigoFail > 73) warn.push(`ruby: keigo turn alignment failures grew to ${rubyKeigoFail} (baseline 73)`);
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
