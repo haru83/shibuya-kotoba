@@ -1323,7 +1323,7 @@
       <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
 
       <div class="fsrs-card">
-        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
+        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span class="fsrs-mode-badge">${Study.escapeHtml((Study.CARD_TYPE_LABELS || {})[Study.cardTypeOf ? Study.cardTypeOf(card) : 'vocab'] || '단어')}${card.state === 'learning' ? ' · 학습 중' : card.state === 'relearning' ? ' · 재학습' : ''}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
         ${showWord ? `<div class="fsrs-word">${Study.buildRubyHtml(card.word, revealed ? card.reading : '', p.pitchAccentOn)}</div>` : ''}
         ${st.mode === 'cloze' && !revealed ? '' : `<button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} ${st.mode === 'listening' ? '다시 듣기' : '발음 듣기'}</button>`}
         ${revealed && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}
@@ -1417,24 +1417,28 @@
                 correct: st.answered ? st.correct : undefined,
                 elapsedMs: answerElapsed, hintUsed: st.hintUsed })
             : rating;
-          // FSRS is submitted once per card per session; a requeued
-          // card's re-answer graduates it without double-scheduling.
-          let res = null;
-          if (!reviewSession.submitted[word]) {
-            res = Study.submitReview(word, rating, {
-              mode: st.mode,
-              correct: st.answered ? st.correct : undefined,
-              elapsedMs: answerElapsed, hintUsed: st.hintUsed
-            });
-            reviewSession.submitted[word] = true;
-          }
+          // Cycle 35: learning/relearning steps submit on every
+          // requeue so the step transition (and graduation) is
+          // recorded; reward and weekly counting stay first-submit
+          // only so requeues cannot farm them.
+          const firstSubmit = !reviewSession.submitted[word];
+          const res = Study.submitReview(word, rating, {
+            mode: st.mode,
+            correct: st.answered ? st.correct : undefined,
+            elapsedMs: answerElapsed, hintUsed: st.hintUsed,
+            reward: firstSubmit ? undefined : false,
+            weekly: firstSubmit
+          });
+          reviewSession.submitted[word] = true;
           // A requeued card re-enters without its planned mode, so
           // chooseReviewMode can scaffold it instead of repeating the
           // exact question whose answer was just revealed.
           if (reviewSession.modesByWord) delete reviewSession.modesByWord[word];
           reviewSession.queue.shift();
           let requeued = false;
-          if (effective === 1 && (reviewSession.requeues[word] || 0) < 2) {
+          const inSteps = res && res.item
+            && (res.item.state === 'learning' || res.item.state === 'relearning');
+          if (inSteps && (reviewSession.requeues[word] || 0) < 3) {
             reviewSession.requeues[word] = (reviewSession.requeues[word] || 0) + 1;
             reviewSession.queue.push(word);
             requeued = true;
@@ -1459,10 +1463,12 @@
           }
           if (res && res.reward) {
             applyRewardFeedback(res.reward, requeued
-              ? '다시 — 이 세션 뒤에서 한 번 더 만나요.'
-              : `복습 완료! 다음 복습: ${res.item.intervalDays}일 후 (+${res.reward.xp} XP)`);
+              ? '학습 단계 — 이 세션 뒤에서 한 번 더 만나요.'
+              : `복습 완료! 다음 복습: ${Study.formatNextReview ? Study.formatNextReview(res.item) : res.item.intervalDays + '일 후'} (+${res.reward.xp} XP)`);
           } else if (requeued) {
-            toast('다시 — 이 세션 뒤에서 한 번 더 만나요.');
+            toast('학습 단계 — 이 세션 뒤에서 한 번 더 만나요.');
+          } else if (res && res.item && Study.formatNextReview) {
+            toast(`다음 복습: ${Study.formatNextReview(res.item)}`);
           }
           renderReviewTab();
         });

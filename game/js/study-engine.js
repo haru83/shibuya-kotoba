@@ -74,10 +74,31 @@
     10: '신화의 만렙 왕왕이'
   };
 
-  // --- FSRS-4.5 CONSTANTS (from 왕왕일본어 fsrs.ts) ---
-  const INITIAL_STABILITY = { 1: 0.4, 2: 1.2, 3: 2.5, 4: 5.5 };
-  const INITIAL_DIFFICULTY = { 1: 6.5, 2: 5.5, 3: 4.5, 4: 3.5 };
-  const RATING_MULTIPLIERS = { 2: 1.2, 3: 2.2, 4: 3.5 };
+  // --- FSRS-5 (cycle 35: real formulas + default weights) ---
+  // The pre-cycle-35 scheduler was a lookalike: exponential forgetting
+  // curve, rating multipliers, stability that always grew (even on
+  // Hard), no interval cap (Easy x9 on time = 599 days), and no
+  // same-day learning steps. This is the published FSRS-5 model
+  // (open-spaced-repetition default weights, requested retention
+  // 0.9, so interval = stability), with Anki-style learning steps
+  // and a 90-day maximum interval so collected words keep resurfacing
+  // in a collection game instead of vanishing for years.
+  const FSRS_W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345,
+    1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605,
+    2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
+  const FSRS_DECAY = -0.5;
+  const FSRS_FACTOR = 19 / 81;
+  const FSRS_MAX_INTERVAL_DAYS = 90;
+  const FSRS_MIN_STABILITY = 0.1;
+  const LEARNING_STEPS_MIN = [1, 10];
+  const RELEARNING_STEPS_MIN = [10];
+  const CARD_STATES = ['new', 'learning', 'review', 'relearning'];
+  // Cycle 35: grammar/keigo-expression cards used to share the deck
+  // with vocab cards indistinguishable (grammar reading = 'N3'), so
+  // typing/cloze modes and word-choice distractors could be assigned
+  // to them. cardType separates them; old saves infer it from source.
+  const CARD_TYPES = ['vocab', 'grammar', 'keigo', 'idiom'];
+  const CARD_TYPE_LABELS = { vocab: '단어', grammar: '문법', keigo: '경어 표현', idiom: '관용구' };
 
   // --- QUEST TEMPLATES (from 왕왕일본어 quest-logic.ts, adapted to Shibuya Game) ---
   const QUEST_TEMPLATES = [
@@ -301,72 +322,161 @@
     }).join('');
   }
 
-  // --- FSRS-4.5 CORE (from 왕왕일본어 fsrs.ts) ---
-  function calculateFSRS(currentState, rating, now) {
-    const tNow = now || new Date();
-    const isNew = !currentState || !currentState.reps;
-    if (isNew) {
-      const stability = INITIAL_STABILITY[rating] || 2.5;
-      const difficulty = INITIAL_DIFFICULTY[rating] || 4.5;
-      const lapses = rating === 1 ? 1 : 0;
-      const intervalDays = Math.max(1, Math.round(stability));
-      const nextReviewAt = new Date(tNow.getTime() + intervalDays * 86400000).toISOString();
-      return {
-        stability: Number(stability.toFixed(2)),
-        difficulty: Number(difficulty.toFixed(2)),
-        reps: 1,
-        lapses,
-        intervalDays,
-        lastReviewAt: tNow.toISOString(),
-        nextReviewAt
-      };
-    }
-
-    const prevS = currentState.stability || 1;
-    const prevD = currentState.difficulty || 5;
-    const prevReps = currentState.reps || 0;
-    const prevLapses = currentState.lapses || 0;
-    let elapsedDays = 1;
-    if (currentState.lastReviewAt) {
-      const diffMs = Math.max(0, tNow.getTime() - new Date(currentState.lastReviewAt).getTime());
-      elapsedDays = Math.max(0.1, diffMs / 86400000);
-    }
-
-    const retrievability = Math.exp((Math.log(0.9) * elapsedDays) / Math.max(0.1, prevS));
-    const newD = clamp(prevD - 0.8 * (rating - 3), 1.0, 10.0);
-    let newS = prevS;
-    let newLapses = prevLapses;
-
-    if (rating === 1) {
-      newLapses += 1;
-      newS = Math.max(0.4, Number((prevS * 0.25).toFixed(2)));
-    } else {
-      const ratingMod = RATING_MULTIPLIERS[rating] || 2.0;
-      const diffFactor = (11 - newD) / 10;
-      const recallBonus = 1 - retrievability + 0.1;
-      newS = Math.max(prevS + 0.1, Number((prevS * (1 + ratingMod * diffFactor * recallBonus)).toFixed(2)));
-    }
-
-    const intervalDays = Math.max(1, Math.round(newS));
-    return {
-      stability: Number(newS.toFixed(2)),
-      difficulty: Number(newD.toFixed(2)),
-      reps: prevReps + 1,
-      lapses: newLapses,
-      intervalDays,
-      lastReviewAt: tNow.toISOString(),
-      nextReviewAt: new Date(tNow.getTime() + intervalDays * 86400000).toISOString()
-    };
+  // --- FSRS-5 CORE (cycle 35) ---
+  function fsrsInitStability(rating) {
+    return Math.max(FSRS_MIN_STABILITY, FSRS_W[rating - 1]);
+  }
+  function fsrsInitDifficulty(rating) {
+    return clamp(FSRS_W[4] - Math.exp(FSRS_W[5] * (rating - 1)) + 1, 1, 10);
+  }
+  function fsrsRetrievability(elapsedDays, stability) {
+    const t = Math.max(0, Number(elapsedDays) || 0);
+    const s0 = Math.max(FSRS_MIN_STABILITY, Number(stability) || FSRS_MIN_STABILITY);
+    return Math.pow(1 + FSRS_FACTOR * t / s0, FSRS_DECAY);
+  }
+  function fsrsNextDifficulty(difficulty, rating) {
+    const delta = difficulty - FSRS_W[6] * (rating - 3);
+    const reverted = FSRS_W[7] * fsrsInitDifficulty(4) + (1 - FSRS_W[7]) * delta;
+    return clamp(reverted, 1, 10);
+  }
+  function fsrsRecallStability(stability, difficulty, retrievability, rating) {
+    const hardPenalty = rating === 2 ? FSRS_W[15] : 1;
+    const easyBonus = rating === 4 ? FSRS_W[16] : 1;
+    const growth = Math.exp(FSRS_W[8]) * (11 - difficulty)
+      * Math.pow(stability, -FSRS_W[9])
+      * (Math.exp(FSRS_W[10] * (1 - retrievability)) - 1)
+      * hardPenalty * easyBonus;
+    return stability * (1 + growth);
+  }
+  function fsrsPostLapseStability(stability, difficulty, retrievability) {
+    const s = FSRS_W[11] * Math.pow(difficulty, -FSRS_W[12])
+      * (Math.pow(stability + 1, FSRS_W[13]) - 1)
+      * Math.exp(FSRS_W[14] * (1 - retrievability));
+    return Math.min(s, stability);
+  }
+  // Same-day reviews use the short-term formula. Hard (2) must not
+  // grow stability (the pre-cycle-35 "rating 2 trap": pressing Hard
+  // on a word you barely know still pushed it days away), and Good
+  // in a learning step grows it so graduation intervals are earned.
+  function fsrsShortTermStability(stability, rating) {
+    let sinc = Math.exp(FSRS_W[17] * (rating - 3 + FSRS_W[18]));
+    if (rating >= 2) sinc = Math.max(sinc, 1);
+    return stability * sinc;
+  }
+  function cardStateOf(card) {
+    if (card && CARD_STATES.includes(card.state)) return card.state;
+    return card && card.reps > 0 ? 'review' : 'new';
+  }
+  // Cycle 35 card-type inference for pre-cycle-35 saves. Keigo lesson
+  // vocab also carries source "경어 (레슨 제목)", so an expression card
+  // is only inferred when the meaning IS the lesson title (the
+  // keigoQuizSrsWord fallback shape); vocab glosses stay vocab.
+  function inferCardType(entry) {
+    if (!entry) return 'vocab';
+    if (CARD_TYPES.includes(entry.cardType)) return entry.cardType;
+    const source = String(entry.source || '');
+    if (source === '헷갈리는 문법' || source.startsWith('문법')) return 'grammar';
+    if (/^관용구\s*\(/.test(source)) return 'idiom';
+    const keigo = /^경어\s*\((.+)\)$/.exec(source);
+    if (keigo && String(entry.meaning || '') === keigo[1]) return 'keigo';
+    return 'vocab';
+  }
+  function cardTypeOf(card) {
+    return inferCardType(card);
   }
 
+  function calculateFSRS(currentState, rating, now) {
+    const tNow = now || new Date();
+    const grade = Math.min(4, Math.max(1, Math.floor(Number(rating) || 3)));
+    const prev = currentState || {};
+    const state = cardStateOf(prev);
+    const step = Math.max(0, Math.floor(Number(prev.step) || 0));
+    const prevReps = Math.max(0, Math.floor(Number(prev.reps) || 0));
+    const prevLapses = Math.max(0, Math.floor(Number(prev.lapses) || 0));
+    const finish = (stability, difficulty, nextState, nextStep, dueMs, intervalDays, lapses) => ({
+      stability: Number(clamp(stability, FSRS_MIN_STABILITY, 3650).toFixed(2)),
+      difficulty: Number(clamp(difficulty, 1, 10).toFixed(2)),
+      reps: prevReps + 1,
+      lapses,
+      state: nextState,
+      step: nextStep,
+      intervalDays,
+      lastReviewAt: tNow.toISOString(),
+      nextReviewAt: new Date(tNow.getTime() + dueMs).toISOString()
+    });
+    const graduate = (stability, difficulty, lapses) => {
+      const intervalDays = clamp(Math.round(stability), 1, FSRS_MAX_INTERVAL_DAYS);
+      return finish(stability, difficulty, 'review', 0,
+        intervalDays * 86400000, intervalDays, lapses);
+    };
+    const stepDue = (stability, difficulty, nextState, nextStep, minutes, lapses) =>
+      finish(stability, difficulty, nextState, nextStep, minutes * 60000, 0, lapses);
+
+    if (state === 'new') {
+      const stability = fsrsInitStability(grade);
+      const difficulty = fsrsInitDifficulty(grade);
+      if (grade === 1) return stepDue(stability, difficulty, 'learning', 0, LEARNING_STEPS_MIN[0], prevLapses);
+      if (grade === 2) return stepDue(stability, difficulty, 'learning', 0, 5, prevLapses);
+      if (grade === 3) return stepDue(stability, difficulty, 'learning', 1, LEARNING_STEPS_MIN[1], prevLapses);
+      return graduate(stability, difficulty, prevLapses);
+    }
+
+    const prevS = Math.max(FSRS_MIN_STABILITY, Number(prev.stability) || 1);
+    const prevD = clamp(Number(prev.difficulty) || 5, 1, 10);
+    const difficulty = fsrsNextDifficulty(prevD, grade);
+    let elapsedDays = 0;
+    if (prev.lastReviewAt) {
+      elapsedDays = Math.max(0, (tNow.getTime() - new Date(prev.lastReviewAt).getTime()) / 86400000);
+    }
+
+    if (state === 'learning' || state === 'relearning') {
+      const steps = state === 'learning' ? LEARNING_STEPS_MIN : RELEARNING_STEPS_MIN;
+      const stability = fsrsShortTermStability(prevS, grade);
+      if (grade === 1) return stepDue(stability, difficulty, state, 0, steps[0], prevLapses);
+      if (grade === 2) {
+        const minutes = state === 'learning' && step === 0 ? 5 : steps[Math.min(step, steps.length - 1)];
+        return stepDue(stability, difficulty, state, Math.min(step, steps.length - 1), minutes, prevLapses);
+      }
+      if (grade === 3 && step + 1 < steps.length) {
+        return stepDue(stability, difficulty, state, step + 1, steps[step + 1], prevLapses);
+      }
+      return graduate(stability, difficulty, prevLapses);
+    }
+
+    // review state
+    const retrievability = fsrsRetrievability(elapsedDays, prevS);
+    if (grade === 1) {
+      const stability = fsrsPostLapseStability(prevS, difficulty, retrievability);
+      return stepDue(stability, difficulty, 'relearning', 0,
+        RELEARNING_STEPS_MIN[0], prevLapses + 1);
+    }
+    const stability = elapsedDays < 1
+      ? fsrsShortTermStability(prevS, grade)
+      : fsrsRecallStability(prevS, difficulty, retrievability, grade);
+    return graduate(stability, difficulty, prevLapses);
+  }
+
+  function formatIntervalLabel(result, now) {
+    if (!result) return '';
+    if (result.intervalDays >= 1) return `${result.intervalDays}일`;
+    const base = now || new Date();
+    const minutes = Math.max(1, Math.round(
+      (new Date(result.nextReviewAt).getTime() - base.getTime()) / 60000));
+    return `${minutes}분`;
+  }
+  function formatNextReview(item, now) {
+    if (!item || !item.nextReviewAt) return '지금';
+    const base = now || new Date();
+    const diffMs = new Date(item.nextReviewAt).getTime() - base.getTime();
+    if (diffMs <= 0) return '지금';
+    if (diffMs < 86400000) return `${Math.max(1, Math.round(diffMs / 60000))}분 후`;
+    return `${Math.max(1, Math.round(diffMs / 86400000))}일 후`;
+  }
   function getFSRSPreviewIntervals(currentState) {
     const now = new Date();
-    return {
-      1: `${calculateFSRS(currentState, 1, now).intervalDays}일`,
-      2: `${calculateFSRS(currentState, 2, now).intervalDays}일`,
-      3: `${calculateFSRS(currentState, 3, now).intervalDays}일`,
-      4: `${calculateFSRS(currentState, 4, now).intervalDays}일`
-    };
+    const out = {};
+    for (const r of [1, 2, 3, 4]) out[r] = formatIntervalLabel(calculateFSRS(currentState, r, now), now);
+    return out;
   }
 
   // --- JAPANESE INPUT FILTER (from 왕왕일본어 japaneseInput.ts) ---
@@ -794,7 +904,28 @@
     const deck = {};
     if (isPlainObject(parsed.fsrsDeck)) {
       for (const [k, v] of Object.entries(parsed.fsrsDeck)) {
-        if (isPlainObject(v)) deck[k] = v;
+        if (!isPlainObject(v)) continue;
+        // Cycle 35 migration (additive, non-destructive): card type
+        // and FSRS state are backfilled, and intervals beyond the
+        // 90-day cap are pulled back to lastReviewAt + 90d so words
+        // the old scheduler banished for 599 days resurface.
+        if (!CARD_TYPES.includes(v.cardType)) v.cardType = inferCardType(v);
+        if (!CARD_STATES.includes(v.state)) {
+          v.state = v.reps > 0 ? 'review' : 'new';
+          v.step = 0;
+        }
+        if (v.state === 'review' && Number(v.intervalDays) > FSRS_MAX_INTERVAL_DAYS) {
+          v.intervalDays = FSRS_MAX_INTERVAL_DAYS;
+          const lastMs = v.lastReviewAt ? new Date(v.lastReviewAt).getTime() : NaN;
+          const nextMs = v.nextReviewAt ? new Date(v.nextReviewAt).getTime() : NaN;
+          if (Number.isFinite(lastMs)) {
+            const capMs = lastMs + FSRS_MAX_INTERVAL_DAYS * 86400000;
+            if (!Number.isFinite(nextMs) || nextMs > capMs) {
+              v.nextReviewAt = new Date(capMs).toISOString();
+            }
+          }
+        }
+        deck[k] = v;
       }
     }
     const merged = {
@@ -1490,11 +1621,17 @@
         // the card's category/topic without parsing the source label.
         categoryLabel: entry.categoryLabel || parseSourceCategory(entry.source) || '',
         topicLabel: entry.topicLabel || '',
+        // Cycle 35: grammar/keigo-expression/idiom cards are typed so
+        // review modes and distractor pools can treat them separately
+        // from vocab cards.
+        cardType: inferCardType(entry),
         audio: entry.audio || null,
         stability: 0,
         difficulty: 5,
         reps: 0,
         lapses: 0,
+        state: 'new',
+        step: 0,
         lastReviewAt: null,
         // Cycle 15: new cards wait instead of flooding the due queue.
         // promoteQueuedWords() flips up to NEW_CARD_DAILY_LIMIT per day
@@ -1518,9 +1655,12 @@
     // Cycle 34: old-save cards gain category/topic when a later
     // registration path knows them (additive, schedule untouched).
     const cat = entry.categoryLabel || parseSourceCategory(entry.source);
-    if ((cat && !existing.categoryLabel) || (entry.topicLabel && !existing.topicLabel)) {
+    const typed = CARD_TYPES.includes(entry.cardType) ? entry.cardType : null;
+    if ((cat && !existing.categoryLabel) || (entry.topicLabel && !existing.topicLabel)
+      || (typed && existing.cardType !== typed)) {
       if (cat && !existing.categoryLabel) existing.categoryLabel = cat;
       if (entry.topicLabel && !existing.topicLabel) existing.topicLabel = entry.topicLabel;
+      if (typed) existing.cardType = typed;
       saveProfile();
     }
     return false;
@@ -1597,6 +1737,12 @@
   }
   function modeFeasible(card, mode) {
     if (!card) return false;
+    // Cycle 35: grammar titles (reading = JLPT level) and keigo
+    // expressions (meaning = lesson title) only make sense as flip
+    // cards; idioms can be heard/reversed but not typed or clozed.
+    const type = cardTypeOf(card);
+    if (type === 'grammar' || type === 'keigo') return mode === 'recognition';
+    if (type === 'idiom' && (mode === 'typing' || mode === 'cloze')) return false;
     if (mode === 'cloze') {
       return !!(card.exampleJa && (card.exampleJa.includes(card.word)
         || (card.reading && card.exampleJa.includes(card.reading))));
@@ -1806,16 +1952,21 @@
     const cardCat = cardCategoryLabel(card);
     const sameTopic = [];
     const same = [];
+    const sameType = [];
     const rest = [];
+    const cardType = cardTypeOf(card);
     for (const w of pool || []) {
       if (!w || !w[field] || seen.has(w[field])) continue;
       seen.add(w[field]);
       const wCat = cardCategoryLabel(w);
+      // Cycle 35: same card type first — a grammar title must not
+      // appear as a vocab word choice (and vice versa).
+      if (cardTypeOf(w) !== cardType) { rest.push(w[field]); continue; }
       if (card && card.topicLabel && w.topicLabel && w.topicLabel === card.topicLabel) {
         sameTopic.push(w[field]);
       } else if ((cardCat && wCat && wCat === cardCat)
         || (card && w.source && card.source && w.source === card.source)) same.push(w[field]);
-      else rest.push(w[field]);
+      else sameType.push(w[field]);
     }
     const rng = createSeededRng(hashWord(card.word + '|' + mode + '|' + (card.reps || 0)) || 1);
     const shuffle = (arr) => {
@@ -1826,7 +1977,7 @@
       }
       return a;
     };
-    const distractors = shuffle(sameTopic).concat(shuffle(same), shuffle(rest)).slice(0, 3);
+    const distractors = shuffle(sameTopic).concat(shuffle(same), shuffle(sameType), shuffle(rest)).slice(0, 3);
     const choices = shuffle([answer].concat(distractors));
     return { choices, answer };
   }
@@ -1912,7 +2063,9 @@
     if (opts && opts.onlyIfDue && !isDueWord(wordKey)) {
       return { item, reward: null, skipped: true };
     }
-    recordWeeklyReview();
+    // Cycle 35: session requeue re-submits learning-step transitions
+    // with weekly:false so one card is not counted twice.
+    if (!opts || opts.weekly !== false) recordWeeklyReview();
     // Cycle 26: objective modes pass correct/elapsed/hint so the rating
     // is calibrated before scheduling, and the answer is logged for
     // weakness analysis. Plain calls (combat recall) behave as before.
@@ -2029,11 +2182,11 @@
     if (vocab) {
       return { word: vocab.word, reading: vocab.reading || '', meaning: vocab.meaning,
         exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
-        source: `경어 (${lesson.title})` };
+        source: `경어 (${lesson.title})`, cardType: 'vocab' };
     }
     return { word: answer, reading: '', meaning: lesson.title || '경어 표현',
       exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
-      source: `경어 (${lesson.title})` };
+      source: `경어 (${lesson.title})`, cardType: 'keigo' };
   }
 
   // --- BOOKMARKS ---
@@ -2503,7 +2656,7 @@
           meaning: g.summary,
           exampleJa: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleJa.replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '',
           exampleKo: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleKo : '',
-          source: '헷갈리는 문법'
+          source: '헷갈리는 문법', cardType: 'grammar'
         }
       };
     }
@@ -2529,7 +2682,7 @@
           meaning: idm.actualMeaning,
           exampleJa: idm.exampleJa,
           exampleKo: idm.exampleKo,
-          source: `관용구 (${idm.categoryLabel})`
+          source: `관용구 (${idm.categoryLabel})`, cardType: 'idiom'
         }
       };
     }
@@ -2695,7 +2848,7 @@
         options: mixed.options,
         answerIndex: mixed.answerIndex,
         explanation: g.quiz.explanation,
-        srsWord: { word: g.title, reading: g.level, meaning: g.summary, source: '헷갈리는 문법' }
+        srsWord: { word: g.title, reading: g.level, meaning: g.summary, source: '헷갈리는 문법', cardType: 'grammar' }
       });
     }
 
@@ -2714,7 +2867,7 @@
         answerIndex: opts.indexOf(idm.actualMeaning),
         explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning}`,
         srsWord: { word: idm.idiom, reading: idm.reading, meaning: idm.actualMeaning,
-          exampleJa: idm.exampleJa, exampleKo: idm.exampleKo, source: `관용구 (${idm.categoryLabel})` }
+          exampleJa: idm.exampleJa, exampleKo: idm.exampleKo, source: `관용구 (${idm.categoryLabel})`, cardType: 'idiom' }
       });
     }
 
@@ -2970,6 +3123,10 @@
     renderRubySegmentsHtml,
     calculateFSRS,
     getFSRSPreviewIntervals,
+    formatNextReview,
+    cardTypeOf,
+    CARD_TYPE_LABELS,
+    FSRS_MAX_INTERVAL_DAYS,
     registerWord,
     getShopRegular,
     touchShopProp,
