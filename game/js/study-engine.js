@@ -2774,6 +2774,39 @@
       title: level >= 6 ? '언령 파트너' : null
     };
   }
+  // Cycle 132: pet-bond guide read model. The mascot tab showed only
+  // Lv/pts/to-next; the seven gain paths, today's talk quota and the
+  // level benefits (damage/cadence/skill/title, mirrored from
+  // pet-system) were invisible. Reads daily without resetting it.
+  function getPetBondGuide(breedId) {
+    const b = getPetBond(breedId);
+    const bond = ensurePetBond();
+    const today = toDateStr(new Date());
+    const talkUsed = bond.daily && bond.daily.dateStr === today
+      ? Math.min(PET_BOND_TALK_DAILY_MAX, Math.max(0, bond.daily.talkPts || 0)) : 0;
+    const dmgPct = (lv) => (lv - 1) * 8;
+    return {
+      ...b,
+      talkUsed, talkMax: PET_BOND_TALK_DAILY_MAX,
+      talkLeft: PET_BOND_TALK_DAILY_MAX - talkUsed,
+      thresholds: PET_BOND_THRESHOLDS.slice(),
+      gains: [
+        { kind: 'feed', label: '간식 급여', pts: 3, note: '간식 아이템 1개 소모 · 펫 공격력 +30% 90초' },
+        { kind: 'talk', label: '학습 대화', pts: 1, note: `하루 최대 ${PET_BOND_TALK_DAILY_MAX}pt · 오늘 ${PET_BOND_TALK_DAILY_MAX - talkUsed}pt 남음` },
+        { kind: 'review', label: '복습 세션 완료', pts: 5, note: '세션당 1회' },
+        { kind: 'combat', label: '전투 회상 정답', pts: 1, note: '복습 예정 단어 정답마다' },
+        { kind: 'quest', label: '퀘스트 완료', pts: 5, note: '메인 +10pt · 같은 날 반복 감쇠 시 없음' },
+        { kind: 'stamp', label: '명소 도장 첫 수집', pts: 2, note: '재방문은 없음' },
+      ],
+      benefits: [
+        { level: 2, label: `펫 공격력 +${dmgPct(2)}%`, active: b.level >= 2 },
+        { level: 3, label: `펫 공격력 +${dmgPct(3)}% · 자동 공격 주기 단축`, active: b.level >= 3 },
+        { level: 4, label: `펫 공격력 +${dmgPct(4)}% · 품종 스킬 효과 +50%`, active: b.level >= 4 },
+        { level: 5, label: `펫 공격력 +${dmgPct(5)}%`, active: b.level >= 5 },
+        { level: 6, label: `펫 공격력 +${dmgPct(6)}% · ★ 스킬 · 언령 파트너 칭호`, active: b.level >= 6 },
+      ],
+    };
+  }
   // Single entry point for every bond gain so caps live in one place:
   // study-talk is capped per day; feed/quest/stamp/review/combat gains
   // are bounded by their own costs (snack item, one-time quest, first
@@ -6714,6 +6747,7 @@
     getReviewWeakness,
     petBondLevel,
     getPetBond,
+    getPetBondGuide,
     addPetBond,
     PET_BOND_THRESHOLDS,
     PET_BOND_TALK_DAILY_MAX,

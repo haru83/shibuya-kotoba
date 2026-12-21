@@ -3064,6 +3064,11 @@
           <span class="shiba-stage-note">언령 공물은 정화 +10으로 교환돼요</span>
         </div>
       </div>
+      ${(() => { const g = Study.getPetBondGuide ? Study.getPetBondGuide() : null; if (!g) return ''; return `
+      <div class="phone-section-label">♥ ${Study.escapeHtml(activeChar.name)} 유대 안내</div>
+      <p class="card-ex bond-guide-summary">유대 Lv.${g.level} · ${g.pts}pt${g.nextAt ? ` · 다음 레벨(${g.nextAt}pt)까지 ${g.toNext}pt` : ' · MAX'} · 급여 ${g.feeds}회 · 학습 대화 ${g.talks}회<br>품종마다 유대가 따로 쌓여요 · 오늘 학습 대화 유대 ${g.talkLeft}/${g.talkMax}pt 남음</p>
+      ${g.gains.map((x) => `<div class="bond-gain-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>+${x.pts}pt</strong></div>`).join('')}
+      ${g.benefits.map((x) => `<div class="bond-benefit-row${x.active ? '' : ' locked'}"><span class="bond-row-main">Lv.${x.level} ${Study.escapeHtml(x.label)}</span><span>${x.active ? '적용 중' : `${g.thresholds[x.level - 1]}pt 필요`}</span></div>`).join('')}`; })()}
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
       <div class="char-pick-grid">${charCardsHtml}</div>
       <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>

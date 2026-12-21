@@ -2440,6 +2440,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 131 level-test history guide checked');
 }
 
+// Cycle 132: pet bond gain paths, today's talk quota and level
+// benefits must stay visible on the mascot tab via getPetBondGuide.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getPetBondGuide(')
+    || !engine.includes('talkLeft')
+    || !engine.includes('benefits:')) {
+    fatal.push('study-engine.js: cycle 132 pet bond guide missing');
+  }
+  if (!ui.includes('bond-guide-summary')
+    || !ui.includes('bond-gain-row')
+    || !ui.includes('bond-benefit-row')) {
+    fatal.push('study-ui.js: cycle 132 mascot tab must show pet bond guide');
+  }
+  console.log('cycle 132 pet bond guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
