@@ -2840,6 +2840,47 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 146 review-schedule guide checked');
 }
 
+// Cycle 147: stamp-economy guide must stay wired and the
+// earn/sink constants it explains must not drift.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const dailyShare = readFileSync(new URL('../game/js/daily-share.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getStampGuide(') || !engine.includes('getStampGuide,')) {
+    fatal.push('study-engine.js: cycle 147 getStampGuide missing or not exported');
+  }
+  if (!studyUi.includes('stamp-guide-summary') || !studyUi.includes('stamp-earn-row')
+    || !studyUi.includes('stamp-spend-row') || !studyUi.includes('Study.getStampGuide')) {
+    fatal.push('study-ui.js: cycle 147 stamp guide missing from mascot tab');
+  }
+  for (const lit of ['const WEEKLY_REWARD = { stamps: 4, yen: 1500 };',
+    'const PURIFICATION_TIER_REWARD = { stamps: 5, yen: 3000 };',
+    'const STREAK_FREEZE_COST = 3;',
+    'const OFFERING = { stamps: 20, yen: 20000, purified: 10 };',
+    'stamps: 6,',
+    'levelUpStamps += 3 + (lv % 5 === 0 ? 7 : 0);',
+    'stamps: effectiveRating >= 3 ? 1 : 0',
+    "rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY'",
+    "rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM'",
+    "rewardStamps: 5, xpReward: 50, yenReward: 2800, difficulty: 'HARD'"]) {
+    if (!engine.includes(lit)) {
+      fatal.push(`study-engine.js: cycle 147 stamp constant drifted (${lit})`);
+    }
+  }
+  if (!dailyShare.includes("awardReward({ xp: 50, stamps: 1, questType: 'LESSON' })")) {
+    fatal.push('daily-share.js: cycle 147 daily-words stamp reward drifted');
+  }
+  for (const lit of ['stamps: 1, yen: 1000, purified: 6',
+    'stamps: 2, yen: 2000, purified: 18',
+    'stamps: 4, yen: 6000, purified: 20']) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 147 stamp reward drifted (${lit})`);
+    }
+  }
+  console.log('cycle 147 stamp guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

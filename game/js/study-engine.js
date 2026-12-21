@@ -2448,6 +2448,55 @@
     };
   }
 
+  // Cycle 147: stamp-economy guide. Stamps (the paw currency)
+  // are earned from a dozen reward paths and spent in three
+  // places (costumes, streak freeze, purification offering), but
+  // nothing explained either side: the mascot tab showed only a
+  // paw count and prices. Read-only mirror of the award/sink
+  // constants; profile untouched, no slot claimed.
+  function getStampGuide() {
+    const stamps = Math.max(0, Math.floor(Number(profile.stamps) || 0));
+    const wardrobe = (db && Array.isArray(db.wardrobe)) ? db.wardrobe : [];
+    const owned = new Set((profile.wardrobe && profile.wardrobe.owned) || []);
+    const unowned = wardrobe.filter((it) => !owned.has(it.id));
+    const unownedCost = unowned.reduce((a, it) => a + (Number(it.stampCost) || 0), 0);
+    const cheapest = unowned.length
+      ? unowned.reduce((a, it) => ((Number(it.stampCost) || 0) < (Number(a.stampCost) || 0) ? it : a))
+      : null;
+    const earn = [
+      { kind: 'review', label: '복습 카드 정답 (알맞음 이상)', note: '카드마다 · 어려움 이하는 스탬프 없음', amount: '+1' },
+      { kind: 'daily-words', label: '오늘의 단어 5개 완성', note: '하루 1회 · XP +50도 함께', amount: '+1' },
+      { kind: 'daily-quest', label: '일일 퀘스트 보상 수령', note: '쉬움 +2 · 보통 +3 · 어려움 +5 (하루 3개)', amount: '+2~5' },
+      { kind: 'weekly', label: '주간 목표 달성 보상', note: '활동 4일·복습 30개·전투 20회, 주 1회 수령', amount: `+${WEEKLY_REWARD.stamps}` },
+      { kind: 'lesson', label: '레슨·일기·작문 완료', note: '경어 +2 · 애니/일기 +1 · 작문 +2 (전액 보상 상한 안에서)', amount: '+1~2' },
+      { kind: 'field', label: '간판 퀴즈·영창·패링·보물상자', note: '전액 보상 하루 상한 안에서는 각각 +1', amount: '+1' },
+      { kind: 'boss', label: '봉인 정화 · 월드 보스 격파', note: '하루 첫 성공 전액 · 재격파는 스탬프 없음', amount: '+2 / +4' },
+      { kind: 'quest', label: '의뢰(퀘스트) 완료', note: '기본 +2 · 메인 의뢰는 더 많이 · 같은 날 반복은 없음', amount: '+2~' },
+      { kind: 'level', label: '레벨업 · 정화 단계 달성', note: `레벨업 +3 (5의 배수 +10) · 정화 단계 +${PURIFICATION_TIER_REWARD.stamps}`, amount: '+3~10' },
+    ];
+    const spend = [
+      { kind: 'costume', label: '코스튬 구매', note: wardrobe.length
+          ? `미보유 ${unowned.length}개 전부 ${unownedCost}개${cheapest ? ` · 가장 싼 미보유 ${cheapest.name} ${cheapest.stampCost}개` : ''} · ¥로도 구매 가능 (스탬프 1개 = ¥1,000)`
+          : '¥로도 구매 가능해요 (스탬프 1개 = ¥1,000)',
+        amount: cheapest ? `${cheapest.stampCost}~` : '완성' },
+      { kind: 'freeze', label: '스트릭 보호권', note: `하루 쉬어도 연속 학습 기록 유지 · 지금 ${Math.max(0, Math.floor(Number(profile.streakFreezes) || 0))}개 보유`, amount: `${STREAK_FREEZE_COST}` },
+      { kind: 'offering', label: '언령 공물 봉헌', note: `정화 +${OFFERING.purified}로 교환 · ¥${OFFERING.yen.toLocaleString()}로도 가능`, amount: `${OFFERING.stamps}` },
+    ];
+    return {
+      stamps, earn, spend,
+      costumeTotal: wardrobe.length,
+      costumeOwned: wardrobe.length - unowned.length,
+      costumeUnowned: unowned.length,
+      costumeUnownedCost: unownedCost,
+      cheapestUnowned: cheapest ? { name: cheapest.name, stampCost: Number(cheapest.stampCost) || 0 } : null,
+      freezeCost: STREAK_FREEZE_COST,
+      freezes: Math.max(0, Math.floor(Number(profile.streakFreezes) || 0)),
+      canAffordFreeze: stamps >= STREAK_FREEZE_COST,
+      offering: { stamps: OFFERING.stamps, yen: OFFERING.yen, purified: OFFERING.purified },
+      canAffordOffering: stamps >= OFFERING.stamps,
+    };
+  }
+
   function evaluateStreakOnActivity() {
     const todayStr = toDateStr(new Date());
     if (!profile.lastStudyDate) {
@@ -7276,6 +7325,7 @@
     getReturnSummary,
     getStreakGuide,
     getLevelGuide,
+    getStampGuide,
     WEEKLY_ACTIVE_TARGET,
     WEEKLY_REVIEW_TARGET,
     WEEKLY_COMBAT_TARGET,
