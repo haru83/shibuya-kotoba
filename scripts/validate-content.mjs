@@ -307,6 +307,58 @@ console.log(`ruby alignment: headword/idiom/anime failures ${rubyFatal}, example
 if (rubyExampleFail > 11) warn.push(`ruby: vocab example alignment failures grew to ${rubyExampleFail} (baseline 11)`);
 if (rubyKeigoFail > 73) warn.push(`ruby: keigo turn alignment failures grew to ${rubyKeigoFail} (baseline 73)`);
 
+// Cycle 47: lesson-card example/reading quality. Registration must
+// extract the sentence containing the word (exact/reading/stem),
+// never the lesson's first line or a fixed-length body slice, and
+// diary JP/KO sentence counts must stay aligned for paired
+// translations. Coverage baselines are the cycle-47 extraction
+// results; a drop means new data the extractor cannot reach.
+const studyEngine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+for (const [name, src] of [['study-ui.js', studyUi], ['study-engine.js', studyEngine]]) {
+  if (/exampleJa:\s*[^\n]*dialogue\[0\]/.test(src)) {
+    fatal.push(`${name}: lesson example taken from dialogue[0] — use keigoVocabEntry sentence extraction`);
+  }
+  if (/exampleJa:\s*plainJp\.slice/.test(src)) {
+    fatal.push(`${name}: diary example taken from a body slice — use diaryVocabEntry sentence extraction`);
+  }
+}
+function surfaceCandidates(word, reading) {
+  const w = String(word || '').replace(/^[〜~・\s]+/, '');
+  const out = [w];
+  if (reading) out.push(reading);
+  if (w.includes('ていただく')) out.push('ていただ');
+  if (/する$/.test(w) && w.length > 2) out.push(w.slice(0, -2));
+  const tail = w.slice(-1);
+  if (w.length >= 2 && RUBY_KANA.test(tail)) {
+    const stem = w.slice(0, -1);
+    if (stem.length >= 2 || /[一-龯]/.test(stem)) out.push(stem);
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+const keigoVocab = keigo.flatMap((l) => (l.vocab || []).map((v) => ({ l, v })));
+const keigoCovered = keigoVocab.filter(({ l, v }) =>
+  surfaceCandidates(v.word, v.reading).some((c) =>
+    (l.dialogue || []).some((t) => t.text.includes(c)))).length;
+const keigoMissingReading = keigoVocab.filter(({ v }) => !v.reading).length;
+console.log(`lesson cards: keigo example coverage ${keigoCovered}/${keigoVocab.length}, stored reading missing ${keigoMissingReading} (runtime derivation + overrides cover all)`);
+if (keigoCovered < 897) warn.push(`keigo: example extraction coverage dropped to ${keigoCovered} (baseline 897)`);
+const splitJa = (t) => (String(t || '').match(/[^。！？!?]+[。！？!?]?/g) || []).filter(Boolean);
+const splitKo = (t) => String(t || '').split(/(?<=[.!?。])\s+/).filter(Boolean);
+let diaryMisaligned = 0;
+const diaryVocab = diaries.flatMap((d) => (d.vocabulary || []).map((v) => ({ d, v })));
+for (const d of diaries) {
+  const plain = (d.contentJp || []).map((t) => t.text || '').join('');
+  if (splitJa(plain).length !== splitKo(d.contentKo).length) diaryMisaligned++;
+}
+const diaryCovered = diaryVocab.filter(({ d, v }) => {
+  const plain = (d.contentJp || []).map((t) => t.text || '').join('');
+  return surfaceCandidates(v.word, v.reading).some((c) => plain.includes(c));
+}).length;
+console.log(`lesson cards: diary example coverage ${diaryCovered}/${diaryVocab.length}, JP/KO sentence misalignment ${diaryMisaligned}/${diaries.length}`);
+if (diaryCovered < 1479) warn.push(`diary: example extraction coverage dropped to ${diaryCovered} (baseline 1479)`);
+if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO sentence alignment (paired example translation falls back)`);
+
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

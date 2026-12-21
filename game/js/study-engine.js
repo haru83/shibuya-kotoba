@@ -2327,12 +2327,282 @@
     score += Math.min(20, Math.max(0, misses) * 5);
     return score;
   }
+
+  // --- CYCLE 47: LESSON CARD CONTENT QUALITY ---
+  // Lesson vocab used to inherit the lesson's first line / first 48
+  // chars as its example whether or not the word appeared there
+  // (keigo 39.1% and diary 38.9% contained the word), 300 keigo
+  // entries had no reading at all, and registerWord froze the first
+  // registration's content forever. The helpers below extract the
+  // sentence that actually contains the word (exact surface, then
+  // reading, then a conjugated stem), derive missing readings from
+  // the dialogue pronunciation alignment, and merge better content
+  // into existing cards without touching their FSRS schedule.
+  function stripWordPrefix(word) {
+    return String(word || '').trim().replace(/^[〜~・\s]+/, '');
+  }
+  function wordSurfaceCandidates(entry) {
+    const word = stripWordPrefix(entry && entry.word);
+    const out = [];
+    const push = (surface, kind, suffix) => {
+      if (surface && surface.length >= 1 && !out.some((c) => c.surface === surface)) {
+        out.push({ surface, kind, suffix: suffix || '' });
+      }
+    };
+    push(word, 'exact');
+    if (entry && entry.reading) push(String(entry.reading).trim(), 'reading');
+    // Dictionary-form stems: 頑張る->頑張 (dialogue has 頑張ろう),
+    // いただく->いただ (いただけます), 頂戴する->頂戴, 起きる->起き,
+    // 楽しい->楽し. Only strip a kana tail, never into an empty or
+    // single-kana stem that would match everywhere.
+    if (/する$/.test(word) && word.length > 2) push(word.slice(0, -2), 'stem', 'する');
+    // Abstract keigo patterns (〜させていただく) surface as
+    // verb-stem + せていただいて; the ていただ core still marks
+    // the containing sentence.
+    if (word.includes('ていただく')) push('ていただ', 'stem', 'く');
+    const tail = word.slice(-1);
+    if (word.length >= 2 && RUBY_KANA_RE.test(tail)) {
+      const stem = word.slice(0, -1);
+      if (stem.length >= 2 || /[一-龯]/.test(stem)) push(stem, 'stem', tail);
+    }
+    return out;
+  }
+  function splitJapaneseSentences(text) {
+    return (String(text || '').match(/[^。！？!?]+[。！？!?]?/g) || [])
+      .map((x) => x.trim()).filter(Boolean);
+  }
+  function splitKoreanSentences(text) {
+    return String(text || '').split(/(?<=[.!?。])\s+/).map((x) => x.trim()).filter(Boolean);
+  }
+  // Best sentence for a word among {ja, ko, audio} rows. Exact beats
+  // reading beats stem; shorter wins inside a tier so cloze cards
+  // stay readable. Returns null when nothing contains the word —
+  // no example beats a wrong example.
+  function pickExampleSentence(entry, rows) {
+    const candidates = wordSurfaceCandidates(entry);
+    let best = null;
+    for (const row of rows || []) {
+      if (!row || !row.ja) continue;
+      for (const sentence of splitJapaneseSentences(row.ja)) {
+        for (let ci = 0; ci < candidates.length; ci++) {
+          if (!sentence.includes(candidates[ci].surface)) continue;
+          const score = (candidates.length - ci) * 1000
+            - Math.min(sentence.length, 120);
+          if (!best || score > best.score) {
+            // Pair the Korean sentence when counts line up (diary
+            // bodies align 300/300, keigo lines 1306/1308);
+            // otherwise keep the whole-line translation as context.
+            const jaParts = splitJapaneseSentences(row.ja);
+            const koParts = splitKoreanSentences(row.ko);
+            const idx = jaParts.indexOf(sentence);
+            const ko = (koParts.length === jaParts.length && idx >= 0)
+              ? koParts[idx] : (row.ko || '');
+            best = { ja: sentence, ko, audio: row.audio || null,
+              kind: candidates[ci].kind, score };
+          }
+          break;
+        }
+      }
+    }
+    return best;
+  }
+  function exampleQuality(card) {
+    if (!card || !card.exampleJa) return 0;
+    const ex = String(card.exampleJa);
+    for (const c of wordSurfaceCandidates(card)) {
+      if (ex.includes(c.surface)) {
+        return c.kind === 'exact' ? 4 : (c.kind === 'reading' ? 3 : 2);
+      }
+    }
+    return 1;
+  }
+  // Pronunciation substring covering [start, start+len) of text, via
+  // the cycle-41 ruby alignment. Null when alignment fails.
+  function alignedReadingForSpan(text, pronunciation, start, len) {
+    const segs = alignRubySegments(text, pronunciation);
+    if (!segs) return null;
+    let pos = 0;
+    let out = '';
+    for (const seg of segs) {
+      const segStart = pos;
+      const segEnd = pos + seg.text.length;
+      pos = segEnd;
+      if (segEnd <= start || segStart >= start + len) continue;
+      if (seg.ruby) {
+        if (segStart < start || segEnd > start + len) return null;
+        out += seg.ruby;
+      } else {
+        const from = Math.max(start, segStart) - segStart;
+        const to = Math.min(start + len, segEnd) - segStart;
+        out += seg.text.slice(from, to);
+      }
+    }
+    return out || null;
+  }
+  // Readings the alignment cannot split out of an adjacent kanji
+  // run (先日購入 -> せんじつこうにゅう has no internal boundary).
+  const KEIGO_READING_OVERRIDES = {
+    '売り場': 'うりば', '前月比': 'ぜんげつひ', '先日': 'せんじつ',
+    '確認次第': 'かくにんしだい', 'ただいま戻りました': 'ただいまもどりました',
+    '前期比': 'ぜんきひ', '経費精算': 'けいひせいさん', '残業': 'ざんぎょう',
+    'ご提案': 'ごていあん', '大人': 'おとな',
+    'お席をお選びいただける': 'おせきをおえらびいただける',
+    '初詣': 'はつもうで', 'お引越し': 'おひっこし',
+    'どうかお元気で': 'どうかおげんきで',
+    '楽しみにしております': 'たのしみにしております', '引っ越す': 'ひっこす'
+  };
+  function deriveKeigoReading(lesson, vocab) {
+    if (!vocab || vocab.reading) return (vocab && vocab.reading) || '';
+    const word = stripWordPrefix(vocab.word);
+    if (KEIGO_READING_OVERRIDES[word]) return KEIGO_READING_OVERRIDES[word];
+    if (/^[ぁ-んァ-ヶー]+$/.test(word)) return word;
+    for (const cand of wordSurfaceCandidates(vocab)) {
+      for (const line of (lesson && lesson.dialogue) || []) {
+        const at = String(line.text || '').indexOf(cand.surface);
+        if (at < 0 || !line.pronunciation) continue;
+        const reading = alignedReadingForSpan(
+          line.text, line.pronunciation, at, cand.surface.length);
+        if (reading && /^[ぁ-んァ-ヶー]+$/.test(reading)) {
+          return reading + (cand.suffix || '');
+        }
+      }
+    }
+    return '';
+  }
+  function keigoVocabEntry(lesson, vocab) {
+    if (!lesson || !vocab || !vocab.word) return null;
+    const reading = vocab.reading || deriveKeigoReading(lesson, vocab);
+    const rows = (lesson.dialogue || []).map((line, i) => ({
+      ja: line.text, ko: line.translation,
+      audio: lesson.audioFiles ? lesson.audioFiles[i] : null
+    }));
+    const ex = pickExampleSentence({ word: vocab.word, reading }, rows);
+    return {
+      word: vocab.word, reading, meaning: vocab.meaning || '',
+      exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : '',
+      audio: (ex && ex.audio) || (lesson.audioFiles ? lesson.audioFiles[0] : null),
+      source: `경어 (${lesson.title})`, cardType: 'vocab'
+    };
+  }
+  function diaryVocabEntry(diary, vocab) {
+    if (!diary || !vocab || !vocab.word) return null;
+    const plain = (diary.contentJp || []).map((t) => t.text || '').join('');
+    const ex = pickExampleSentence(vocab, [{ ja: plain, ko: diary.contentKo }]);
+    return {
+      word: vocab.word, reading: vocab.reading || '',
+      meaning: vocab.meaning || '',
+      exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : (diary.titleKo || ''),
+      source: `학습 일기 (${diary.titleKo})`, cardType: 'vocab'
+    };
+  }
+  // Merge candidate content into a card/entry: fill blanks, replace
+  // a non-containing example with a containing one, never downgrade
+  // and never touch schedule fields. Returns true when changed.
+  function mergeCardContent(target, candidate) {
+    if (!target || !candidate) return false;
+    let changed = false;
+    const kanaReading = (r) => !!r && /^[ぁ-んァ-ヶー]+$/.test(String(r).trim());
+    if (candidate.reading && (!target.reading
+      || (!kanaReading(target.reading) && kanaReading(candidate.reading)
+        && target.cardType !== 'grammar'))) {
+      target.reading = candidate.reading; changed = true;
+    }
+    if (candidate.meaning && !target.meaning) {
+      target.meaning = candidate.meaning; changed = true;
+    }
+    const candQ = exampleQuality({ ...candidate, reading: candidate.reading || target.reading });
+    const targetQ = exampleQuality(target);
+    if (candidate.exampleJa && candQ > targetQ) {
+      target.exampleJa = candidate.exampleJa;
+      if (candidate.exampleKo) target.exampleKo = candidate.exampleKo;
+      if (candidate.audio) target.audio = candidate.audio;
+      changed = true;
+    } else if (candidate.exampleJa && candQ === targetQ
+      && candidate.exampleJa === target.exampleJa
+      && candidate.exampleKo && !target.exampleKo) {
+      target.exampleKo = candidate.exampleKo; changed = true;
+    }
+    if (candidate.audio && !target.audio) {
+      target.audio = candidate.audio; changed = true;
+    }
+    if (candidate.categoryLabel && !target.categoryLabel) {
+      target.categoryLabel = candidate.categoryLabel; changed = true;
+    }
+    if (candidate.topicLabel && !target.topicLabel) {
+      target.topicLabel = candidate.topicLabel; changed = true;
+    }
+    return changed;
+  }
+  // Canonical content index over every loaded dataset, cached until
+  // a dataset (re)loads. Duplicate words keep every candidate so a
+  // card can merge the best fields from each source.
+  let contentIndexCache = null;
+  function contentIndex() {
+    if (contentIndexCache) return contentIndexCache;
+    const index = {};
+    const add = (entry) => {
+      if (!entry || !entry.word) return;
+      const key = String(entry.word).trim();
+      if (!key) return;
+      (index[key] = index[key] || []).push(entry);
+    };
+    for (const w of db.vocab || []) add({
+      word: w.word, reading: w.reading, meaning: w.meaning,
+      exampleJa: w.exampleJa, exampleKo: w.exampleKo,
+      categoryLabel: w.categoryLabel, topicLabel: w.topicLabel, cardType: 'vocab'
+    });
+    for (const i of db.idioms || []) add({
+      word: i.idiom, reading: i.reading, meaning: i.actualMeaning,
+      exampleJa: i.exampleJa, exampleKo: i.exampleKo,
+      categoryLabel: i.categoryLabel, cardType: 'idiom'
+    });
+    for (const q of db.animeQuotes || []) {
+      for (const v of q.vocabulary || []) add({
+        word: v.word, reading: v.reading, meaning: v.meaning,
+        exampleJa: q.quoteJa, exampleKo: q.quoteKo, audio: q.audio,
+        source: `애니 명대사 (${q.animeTitleKo})`, cardType: 'vocab'
+      });
+    }
+    for (const lesson of db.keigo || []) {
+      for (const v of lesson.vocab || []) add(keigoVocabEntry(lesson, v));
+    }
+    for (const diary of db.diaries || []) {
+      for (const v of diary.vocabulary || []) add(diaryVocabEntry(diary, v));
+    }
+    contentIndexCache = index;
+    return index;
+  }
+  function enrichEntryContent(entry) {
+    if (!entry || !entry.word) return entry;
+    const candidates = contentIndex()[String(entry.word).trim()] || [];
+    for (const candidate of candidates) mergeCardContent(entry, candidate);
+    return entry;
+  }
+  // Deck refresh: existing cards pick up readings/examples that
+  // newer data or better extraction now provide. Schedule, source
+  // and queue state are untouched; saves once when anything moved.
+  function refreshDeckContent() {
+    const index = contentIndex();
+    let changedCards = 0;
+    for (const card of Object.values(profile.fsrsDeck || {})) {
+      const candidates = index[String(card.word || '').trim()] || [];
+      let changed = false;
+      for (const candidate of candidates) {
+        if (mergeCardContent(card, candidate)) changed = true;
+      }
+      if (changed) changedCards++;
+    }
+    if (changedCards) saveProfile();
+    return changedCards;
+  }
+
   function registerWord(entry) {
     if (!entry || !entry.word) return false;
     const key = entry.word.trim();
     if (!key) return false;
     const existing = profile.fsrsDeck[key];
     if (!existing) {
+      enrichEntryContent(entry);
       // Collecting implies seen; record it in the same save.
       if (!profile.seenWords || typeof profile.seenWords !== 'object') profile.seenWords = {};
       if (!profile.seenWords[key]) profile.seenWords[key] = Date.now();
@@ -2394,7 +2664,11 @@
     const priority = queuePriorityForEntry(entry);
     const priorityRaised = existing.queueState === 'waiting'
       && priority > (Number(existing.queuePriority) || 0);
-    if ((cat && !existing.categoryLabel) || (entry.topicLabel && !existing.topicLabel)
+    // Cycle 47: re-registering merges better content (reading,
+    // containing example, line audio) instead of freezing whatever
+    // the first registration happened to carry.
+    const contentMerged = mergeCardContent(existing, enrichEntryContent({ ...entry }));
+    if (contentMerged || (cat && !existing.categoryLabel) || (entry.topicLabel && !existing.topicLabel)
       || (typed && existing.cardType !== typed) || priorityRaised) {
       if (cat && !existing.categoryLabel) existing.categoryLabel = cat;
       if (entry.topicLabel && !existing.topicLabel) existing.topicLabel = entry.topicLabel;
@@ -2975,11 +3249,7 @@
     const answer = String(quiz.answer);
     const firstLine = lesson.dialogue && lesson.dialogue[0];
     const vocab = (lesson.vocab || []).find((v) => v.word && (v.word === answer || answer.includes(v.word)));
-    if (vocab) {
-      return { word: vocab.word, reading: vocab.reading || '', meaning: vocab.meaning,
-        exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
-        source: `경어 (${lesson.title})`, cardType: 'vocab' };
-    }
+    if (vocab) return keigoVocabEntry(lesson, vocab);
     return { word: answer, reading: '', meaning: lesson.title || '경어 표현',
       exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
       source: `경어 (${lesson.title})`, cardType: 'keigo' };
@@ -3089,6 +3359,9 @@
       .then((data) => {
         src.apply(data);
         dataLoaded[name] = true;
+        // Cycle 47: fresh canonical content refreshes existing cards.
+        contentIndexCache = null;
+        try { refreshDeckContent(); } catch (e) { /* content only */ }
         delete dataFailed[name];
         db.allLoaded = DEFERRED_DATA.every((n) => dataLoaded[n]);
         window.dispatchEvent(new CustomEvent('kotoba:study-data-loaded', { detail: { name, db } }));
@@ -3621,17 +3894,11 @@
             jp: opt,
             correct: opt === q.answer
           }))),
-          srsWords: (lesson.vocab || []).map((v) => ({
-            word: v.word, reading: v.reading || '', meaning: v.meaning,
-            exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
-            source: `경어 (${lesson.title})`
-          })),
+          srsWords: (lesson.vocab || []).map((v) => keigoVocabEntry(lesson, v)),
           // Cycle 37: single tested item for the schedule signal.
-          srsWord: pickQuizSignalWord((lesson.vocab || []).map((v) => ({
-            word: v.word, reading: v.reading || '', meaning: v.meaning,
-            exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
-            source: `경어 (${lesson.title})`
-          })), [q.answer, q.question])
+          srsWord: pickQuizSignalWord(
+            (lesson.vocab || []).map((v) => keigoVocabEntry(lesson, v)),
+            [q.answer, q.question])
         };
       }
     }
@@ -4021,6 +4288,10 @@
     queuePriorityForEntry,
     queuePriorityOf,
     registerWord,
+    keigoVocabEntry,
+    diaryVocabEntry,
+    refreshDeckContent,
+    exampleQuality,
     getShopRegular,
     touchShopProp,
     claimMenuCompletion,

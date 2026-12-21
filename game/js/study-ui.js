@@ -573,11 +573,15 @@
         </div>
       `).join('');
 
-      const vocabHtml = (lesson.vocab || []).map((v) => `
+      // Cycle 47: derived readings/examples come from the engine so
+      // the chip, TTS and the registered card all agree.
+      const vocabEntries = (lesson.vocab || []).map((v) =>
+        Study.keigoVocabEntry ? Study.keigoVocabEntry(lesson, v) : v);
+      const vocabHtml = vocabEntries.map((v, vi) => `
         <div class="enc-vocab-chip">
           <span><strong>${Study.escapeHtml(v.word)}</strong> ${v.reading ? `(${Study.escapeHtml(v.reading)})` : ''} — ${Study.escapeHtml(v.meaning)}</span>
           <button type="button" class="mini-pill-btn btn-say-word" data-text="${Study.escapeHtml(wordTtsText(v.word, v.reading))}" aria-label="단어 발음 듣기">${ico('volume')}</button>
-          <button type="button" class="mini-pill-btn btn-add-srs" data-word="${Study.escapeHtml(v.word)}" data-reading="${Study.escapeHtml(v.reading || '')}" data-meaning="${Study.escapeHtml(v.meaning)}">+복습</button>
+          <button type="button" class="mini-pill-btn btn-add-srs" data-vi="${vi}">+복습</button>
         </div>
       `).join('');
 
@@ -631,15 +635,7 @@
 
       encounterBody.querySelectorAll('.btn-add-srs').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const added = Study.registerWord({
-            word: btn.dataset.word,
-            reading: btn.dataset.reading,
-            meaning: btn.dataset.meaning,
-            exampleJa: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].text : '',
-            exampleKo: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].translation : '',
-            audio: lesson.audioFiles ? lesson.audioFiles[0] : null,
-            source: `경어 (${lesson.title})`
-          });
+          const added = Study.registerWord(vocabEntries[Number(btn.dataset.vi)]);
           btn.textContent = added ? '✓ 등록됨' : '이미 있음';
           btn.disabled = true;
           Sound.ui();
@@ -672,13 +668,7 @@
               btn.classList.add('correct');
               Sound.parryOk();
               // Auto-register lesson vocab into FSRS deck!
-              (lesson.vocab || []).forEach((v) => Study.registerWord({
-                word: v.word, reading: v.reading || '', meaning: v.meaning,
-                exampleJa: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].text : '',
-                exampleKo: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].translation : '',
-                audio: lesson.audioFiles ? lesson.audioFiles[0] : null,
-                source: `경어 (${lesson.title})`
-              }));
+              vocabEntries.forEach((v) => Study.registerWord(v));
               // Cycle 30: full reward only for a first completion on
               // the first try; repeats/retry completions get XP only
               // (reopening a finished lesson farmed ¥1,000 + stamps).
@@ -961,11 +951,8 @@
             // rest still registers into the deck without a schedule
             // signal, so a failed diary's vocab is not lost.
             if (Study.recordQuizOutcome) {
-              const sigWords = (diary.vocabulary || []).map((v) => ({
-                word: v.word, reading: v.reading || '', meaning: v.meaning,
-                exampleJa: plainJp.slice(0, 48), exampleKo: diary.titleKo,
-                source: `학습 일기 (${diary.titleKo})`
-              }));
+              const sigWords = (diary.vocabulary || []).map((v) =>
+                Study.diaryVocabEntry ? Study.diaryVocabEntry(diary, v) : v);
               const targets = (diary.quiz || [])
                 .filter((qq, qqi) => passed || !correctSet.has(qqi))
                 .map((qq) => qq.answer);
@@ -981,10 +968,8 @@
               }
             }
             if (passed) {
-              (diary.vocabulary || []).forEach((v) => Study.registerWord({
-                word: v.word, reading: v.reading || '', meaning: v.meaning,
-                exampleJa: plainJp.slice(0, 48), exampleKo: diary.titleKo, source: `학습 일기 (${diary.titleKo})`
-              }));
+              (diary.vocabulary || []).forEach((v) => Study.registerWord(
+                Study.diaryVocabEntry ? Study.diaryVocabEntry(diary, v) : v));
               // Cycle 30: full reward only on first completion;
               // repeats farmed ¥600 + a stamp per reopen.
               const firstCompletion = Study.markCompleted('diaries', diary.id);
