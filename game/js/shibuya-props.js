@@ -1665,6 +1665,7 @@
     for (const m of lampGlowMats) m.color.setHex(lampHex);
     let poolOp = mode === 'night' ? 0.78 : mode === 'sunset' ? 0.30 : 0.0;
     if (weather === 'rain') poolOp = Math.max(poolOp, 0.38); // wet-street lamp reflections
+    if (weather === 'snow') poolOp = Math.max(poolOp, 0.22); // soft glow on snow, weaker than rain
     for (const pm of lampPoolMats) pm.opacity = poolOp;
     if (MAT.cloud) {
       if (mode === 'night') {
@@ -1680,7 +1681,7 @@
     }
     if (petalsPoints) {
       petalsPoints.material.color.setHex(mode === 'night' ? 0x90e0ef : 0xffb7c5);
-      petalsPoints.visible = weather !== 'rain'; // petals don't fall in rain
+      petalsPoints.visible = weather !== 'rain' && weather !== 'snow'; // petals don't fall in rain/snow
     }
   }
 

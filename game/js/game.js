@@ -142,8 +142,42 @@
     const i = TIME_MODES.indexOf(mode);
     return TIME_MODES[(i + 1) % TIME_MODES.length];
   }
-  function rollWeather(mode, rand) {
-    return (rand == null ? Math.random() : rand) < (RAIN_CHANCE[mode] || 0.2) ? 'rain' : 'clear';
+  // Cycle 21: season is derived from the device date only — nothing
+  // is saved, so old profiles are untouched. Winter = Dec-Feb
+  // (northern hemisphere, matching Shibuya). Christmas week is a
+  // separate flag inside winter: Dec 20-26 inclusive.
+  function seasonForMonth(month) {
+    const m = Number(month);
+    if (!(m >= 1 && m <= 12)) return null;
+    if (m === 12 || m <= 2) return 'winter';
+    if (m <= 5) return 'spring';
+    if (m <= 8) return 'summer';
+    return 'autumn';
+  }
+  function isChristmasWeek(month, day) {
+    return Number(month) === 12 && Number(day) >= 20 && Number(day) <= 26;
+  }
+  function seasonInfo(month, day) {
+    return {
+      season: seasonForMonth(month),
+      christmasWeek: isChristmasWeek(month, day)
+    };
+  }
+  // One roll decides clear vs precipitation, so rain and snow can
+  // never co-occur. In winter most precipitation falls as snow
+  // (more during Christmas week); total precipitation probability
+  // is unchanged from cycle 18. Non-winter never snows.
+  const SNOW_SHARE = 0.65;
+  const SNOW_SHARE_CHRISTMAS = 0.85;
+  function rollWeather(mode, rand, season, christmasWeek) {
+    const r = rand == null ? Math.random() : rand;
+    const precip = RAIN_CHANCE[mode] || 0.2;
+    if (r >= precip) return 'clear';
+    if (season === 'winter') {
+      const share = christmasWeek ? SNOW_SHARE_CHRISTMAS : SNOW_SHARE;
+      return r < precip * share ? 'snow' : 'rain';
+    }
+    return 'rain';
   }
   /*TIME-CORE-END*/
   const TIME_KEY = 'kotoba_time_v1';
@@ -162,8 +196,16 @@
     return initialTimeMode(new Date().getHours());
   })();
   let timeElapsedInMode = 0;
-  let currentWeather = rollWeather(currentTimeMode);
+  function currentSeasonInfo() {
+    const now = new Date();
+    return seasonInfo(now.getMonth() + 1, now.getDate());
+  }
+  let seasonState = currentSeasonInfo();
+  let currentWeather = rollWeather(
+    currentTimeMode, null, seasonState.season, seasonState.christmasWeek);
   let rainWordAnnounced = false;
+  let snowWordAnnounced = false;
+  let christmasAnnounced = false;
   function saveTimeChoice(mode) {
     try { localStorage.setItem(TIME_KEY, mode); } catch (e) { /* storage unavailable */ }
   }
@@ -217,6 +259,13 @@
       scene.fog.far = 165;
       hemiLight.intensity *= 0.85;
       dirLight.intensity *= 0.72;
+    } else if (currentWeather === 'snow') {
+      // Cycle 21: snow softens the scene less than rain — fog stays
+      // farther out and the key lights dim only slightly.
+      scene.fog.near = 70;
+      scene.fog.far = 215;
+      hemiLight.intensity *= 0.95;
+      dirLight.intensity *= 0.88;
     } else {
       scene.fog.near = 95;
       scene.fog.far = 270;
@@ -253,12 +302,54 @@
     day: { word: '朝', reading: 'あさ', meaning: '아침', exampleJa: '朝になりました。', exampleKo: '아침이 되었습니다.' },
     sunset: { word: '夕方', reading: 'ゆうがた', meaning: '저녁 무렵, 해 질 녘', exampleJa: '夕方の空がきれいです。', exampleKo: '저녁 하늘(노을)이 예뻐요.' },
     night: { word: '夜', reading: 'よる', meaning: '밤', exampleJa: '夜の渋谷は明るいです。', exampleKo: '밤의 시부야는 밝아요.' },
-    rain: { word: '雨', reading: 'あめ', meaning: '비', exampleJa: '雨が降っています。傘を持ちましたか。', exampleKo: '비가 내리고 있어요. 우산 챙겼어요?' }
+    rain: { word: '雨', reading: 'あめ', meaning: '비', exampleJa: '雨が降っています。傘を持ちましたか。', exampleKo: '비가 내리고 있어요. 우산 챙겼어요?' },
+    snow: { word: '雪', reading: 'ゆき', meaning: '눈', exampleJa: '雪が降っています。寒いですね。', exampleKo: '눈이 내리고 있어요. 춥네요.' },
+    christmas: { word: 'クリスマス', reading: 'くりすます', meaning: '크리스마스', exampleJa: 'メリークリスマス！渋谷で雪が降っています。', exampleKo: '메리 크리스마스! 시부야에 눈이 내리고 있어요.' }
   };
   function registerTimeWord(key) {
     const w = TIME_WORDS[key];
     if (!w || !Study || !Study.registerWord) return false;
-    return Study.registerWord({ ...w, source: key === 'rain' ? '날씨' : '시간대' });
+    const source = (key === 'rain' || key === 'snow') ? '날씨'
+      : key === 'christmas' ? '시즌 이벤트' : '시간대';
+    return Study.registerWord({ ...w, source });
+  }
+
+  // Cycle 21: title season badge + live NPC count chip. Both are
+  // cosmetic reads (device date / loaded NPC data); the static HTML
+  // already carries the correct counts if data has not loaded yet.
+  function renderTitleSeasonBadge() {
+    const badge = document.getElementById('title-season-badge');
+    if (!badge) return;
+    if (seasonState.christmasWeek) {
+      badge.innerHTML = ico('gift')
+        + '<span>크리스마스 주간 · クリスマス — 눈 내리는 시부야에서 시즌 단어를 모아보세요</span>';
+      badge.classList.remove('hidden');
+    } else if (seasonState.season === 'winter') {
+      badge.innerHTML = ico('snowflake')
+        + '<span>겨울 시즌 · 冬 — 눈이 내리는 날엔 雪(ゆき) 단어가 도감에 등록돼요</span>';
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+  }
+  function updateTitleNpcChip() {
+    const chip = document.getElementById('title-npc-chip');
+    const npcs = Study && Study.db && Study.db.npcs;
+    if (chip && npcs && npcs.length) {
+      chip.textContent = `음성 NPC ${npcs.length}명과 회화`;
+    }
+  }
+  // Christmas week first entry: register クリスマス once. The toast
+  // only fires on the first-ever registration (registerWord is
+  // idempotent), and the session flag stops repeat attempts.
+  function maybeAnnounceChristmas() {
+    if (christmasAnnounced || !seasonState.christmasWeek) return;
+    if (!Study || !Study.registerWord) return; // retry on a later entry
+    christmasAnnounced = true;
+    if (registerTimeWord('christmas')) {
+      showToast('メリークリスマス！ — 크리스마스 주간이에요 · 새 단어 クリスマス(くりすます) 등록!', 5600);
+      if (Sound.speakJP) Sound.speakJP(TIME_WORDS.christmas.exampleJa, null, 3);
+    }
   }
 
   let timeFadeEl = null;
@@ -277,7 +368,9 @@
     currentTimeMode = nextTimeMode(currentTimeMode);
     timeElapsedInMode = 0;
     const prevWeather = currentWeather;
-    currentWeather = rollWeather(currentTimeMode);
+    seasonState = currentSeasonInfo(); // date may have crossed midnight
+    currentWeather = rollWeather(
+      currentTimeMode, null, seasonState.season, seasonState.christmasWeek);
     flashTimeFade();
     setTimeOfDay(currentTimeMode);
     const labels = {
@@ -294,8 +387,14 @@
       msg += ' · 雨が降ってきました — 비가 오기 시작해요';
       if (registerTimeWord('rain')) msg += ' · 새 단어 雨(あめ) 등록!';
       rainWordAnnounced = true;
-    } else if (currentWeather !== 'rain' && prevWeather === 'rain') {
+    } else if (currentWeather === 'snow' && prevWeather !== 'snow') {
+      msg += ' · 雪が降ってきました — 눈이 내리기 시작해요';
+      if (registerTimeWord('snow')) msg += ' · 새 단어 雪(ゆき) 등록!';
+      snowWordAnnounced = true;
+    } else if (currentWeather === 'clear' && prevWeather === 'rain') {
       msg += ' · 雨が上がりました — 비가 그쳤어요';
+    } else if (currentWeather === 'clear' && prevWeather === 'snow') {
+      msg += ' · 雪がやみました — 눈이 그쳤어요';
     }
     showToast(msg, 5200);
     if (Sound.speakJP) Sound.speakJP(TIME_WORDS[currentTimeMode].exampleJa, null, 3);
@@ -332,11 +431,13 @@
   const rainGeo = new THREE.BufferGeometry();
   const rainPos = new Float32Array(RAIN_COUNT * 3);
   const rainVel = new Float32Array(RAIN_COUNT);
+  const precipPhase = new Float32Array(RAIN_COUNT);
   for (let i = 0; i < RAIN_COUNT; i++) {
     rainPos[i * 3] = (Math.random() - 0.5) * 56;
     rainPos[i * 3 + 1] = Math.random() * 28;
     rainPos[i * 3 + 2] = (Math.random() - 0.5) * 56;
     rainVel[i] = 17 + Math.random() * 9;
+    precipPhase[i] = Math.random() * Math.PI * 2;
   }
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
   const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({
@@ -345,29 +446,73 @@
   rainPoints.visible = false;
   rainPoints.frustumCulled = false;
   scene.add(rainPoints);
+  // Cycle 21: the same pooled Points cloud renders snow — bigger
+  // white flakes, slow fall with sideways sway, no rain sound
+  // (Sound.setRain stays rain-only in setTimeOfDay). Material is
+  // swapped only when the weather actually changes.
+  let precipVisual = 'rain';
+  function applyPrecipVisual(kind) {
+    precipVisual = kind;
+    if (kind === 'snow') {
+      rainPoints.material.color.setHex(0xffffff);
+      rainPoints.material.size = 0.34;
+      rainPoints.material.opacity = 0.92;
+    } else {
+      rainPoints.material.color.setHex(0xa8c8e8);
+      rainPoints.material.size = 0.14;
+      rainPoints.material.opacity = 0.55;
+    }
+    rainPoints.material.needsUpdate = true;
+  }
   function updateRain(rawDt) {
-    const show = currentWeather === 'rain'
+    const snowing = currentWeather === 'snow';
+    const show = (currentWeather === 'rain' || snowing)
       && ['world', 'outskirts', 'boss', 'title'].includes(state.mode);
     rainPoints.visible = show;
     if (!show) return;
+    if (precipVisual !== currentWeather) applyPrecipVisual(currentWeather);
     const cx = state.mode === 'title' ? 0 : state.player.x;
     const cz = state.mode === 'title' ? 0 : state.player.z;
     rainPoints.position.set(cx, 0, cz);
     for (let i = 0; i < RAIN_COUNT; i++) {
-      let y = rainPos[i * 3 + 1] - rainVel[i] * rawDt;
-      let x = rainPos[i * 3] - 2.6 * rawDt;
-      if (y < 0) { y = 26 + Math.random() * 2; x = (Math.random() - 0.5) * 56; }
-      if (x < -28) x += 56;
+      let x = rainPos[i * 3];
+      let y = rainPos[i * 3 + 1];
+      let z = rainPos[i * 3 + 2];
+      if (snowing) {
+        // Derive a slow fall speed from the pooled rain velocity so
+        // flakes still vary: roughly 1.2-2.6 m/s vs rain's 17-26.
+        y -= (1.2 + (rainVel[i] - 17) / 9 * 1.4) * rawDt;
+        x += Math.sin(state.time * 1.4 + precipPhase[i]) * 0.55 * rawDt;
+        z += Math.cos(state.time * 1.1 + precipPhase[i]) * 0.35 * rawDt;
+      } else {
+        y -= rainVel[i] * rawDt;
+        x -= 2.6 * rawDt;
+      }
+      if (y < 0) {
+        y = 26 + Math.random() * 2;
+        x = (Math.random() - 0.5) * 56;
+        z = (Math.random() - 0.5) * 56;
+      }
+      if (x < -28) x += 56; else if (x > 28) x -= 56;
+      if (z < -28) z += 56; else if (z > 28) z -= 56;
       rainPos[i * 3] = x;
       rainPos[i * 3 + 1] = y;
+      rainPos[i * 3 + 2] = z;
     }
     rainGeo.attributes.position.needsUpdate = true;
-    // First rain of the session teaches 雨 once the player is
-    // actually out in it (initial roll included).
-    if (!rainWordAnnounced && (state.mode === 'world' || state.mode === 'outskirts')) {
-      rainWordAnnounced = true;
-      if (registerTimeWord('rain')) {
-        showToast('雨が降っています — 비가 내리고 있어요 · 새 단어 雨(あめ) 등록!', 5200);
+    // First rain/snow of the session teaches 雨/雪 once the player
+    // is actually out in it (initial roll included).
+    if (state.mode === 'world' || state.mode === 'outskirts') {
+      if (!rainWordAnnounced && currentWeather === 'rain') {
+        rainWordAnnounced = true;
+        if (registerTimeWord('rain')) {
+          showToast('雨が降っています — 비가 내리고 있어요 · 새 단어 雨(あめ) 등록!', 5200);
+        }
+      } else if (!snowWordAnnounced && snowing) {
+        snowWordAnnounced = true;
+        if (registerTimeWord('snow')) {
+          showToast('雪が降っています — 눈이 내리고 있어요 · 새 단어 雪(ゆき) 등록!', 5200);
+        }
       }
     }
   }
@@ -2979,6 +3124,8 @@
       // Cycle 18: owner greeting swaps with time of day / weather.
       const greet = currentWeather === 'rain'
         ? 'いらっしゃいませ。雨の中、ありがとうございます！ (비 오는데 와주셔서 감사해요)'
+        : currentWeather === 'snow'
+          ? 'いらっしゃいませ。雪の中、ありがとうございます！ (눈 오는데 와주셔서 감사해요)'
         : currentTimeMode === 'night'
           ? 'いらっしゃいませ。夜も営業中です！ (밤에도 영업 중이에요)'
           : currentTimeMode === 'sunset'
@@ -3625,6 +3772,9 @@
     // Cycle 12: first-minute onboarding script for new players;
     // returning players skip and get the old first-goal toast.
     initOnboarding();
+    // Cycle 21: Christmas-week greeting on first entry (delayed so
+    // it does not clobber the onboarding/first-goal toast).
+    setTimeout(maybeAnnounceChristmas, 1800);
   }
 
   function interactWithNpc(npc) {
@@ -5682,6 +5832,7 @@
     getTimeMode: () => currentTimeMode,
     getTimeChoice: () => timeChoice,
     getWeather: () => currentWeather,
+    getSeason: () => ({ ...seasonState }),
     setQaCamera: (pos, lookAt, fov) => {
       qaCameraOverride = pos && lookAt ? { pos, lookAt, fov: fov || 50 } : null;
     },
@@ -5712,6 +5863,9 @@
     if (name === 'rpg') { createStampMarkers(); updateNpcProgressHud(); updateHudBars(); }
   });
 
+  renderTitleSeasonBadge();
+  updateTitleNpcChip();
+  window.addEventListener('kotoba:study-ready', updateTitleNpcChip);
   renderKotobaDock();
   updateHudBars();
   requestAnimationFrame(tick);

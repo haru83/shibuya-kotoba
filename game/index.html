@@ -24,21 +24,21 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c23">
-  <script defer src="js/lib/three.min.js?v=c23"></script>
-  <script defer src="js/lib/GLTFLoader.js?v=c23"></script>
-  <script defer src="js/data.js?v=c23"></script>
-  <script defer src="js/audio.js?v=c23"></script>
-  <script defer src="js/study-engine.js?v=c23"></script>
+  <link rel="stylesheet" href="css/style.css?v=c24">
+  <script defer src="js/lib/three.min.js?v=c24"></script>
+  <script defer src="js/lib/GLTFLoader.js?v=c24"></script>
+  <script defer src="js/data.js?v=c24"></script>
+  <script defer src="js/audio.js?v=c24"></script>
+  <script defer src="js/study-engine.js?v=c24"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c23"></script>
-  <script defer src="js/asset-loader.js?v=c23"></script>
-  <script defer src="js/shibuya-map.js?v=c23"></script>
-  <script defer src="js/shibuya-props.js?v=c23"></script>
-  <script defer src="js/npc-system.js?v=c23"></script>
-  <script defer src="js/game.js?v=c23"></script>
-  <script defer src="js/boot-loader.js?v=c23"></script>
-  <script defer src="js/daily-share.js?v=c23"></script>
+  <script defer src="js/toon.js?v=c24"></script>
+  <script defer src="js/asset-loader.js?v=c24"></script>
+  <script defer src="js/shibuya-map.js?v=c24"></script>
+  <script defer src="js/shibuya-props.js?v=c24"></script>
+  <script defer src="js/npc-system.js?v=c24"></script>
+  <script defer src="js/game.js?v=c24"></script>
+  <script defer src="js/boot-loader.js?v=c24"></script>
+  <script defer src="js/daily-share.js?v=c24"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -117,10 +117,12 @@
         </div>
         <h1 class="title-logo">KOTOBA<span class="accent">:</span>SHIBUYA</h1>
         <p class="title-sub">言霊アクション × 渋谷オープンワールド 日本語学習</p>
+        <p class="title-value">가입 없이 바로 플레이 · 오늘의 단어 5개로 약 3분 학습 · 3D 시부야에서 일본어 단어 812개 수집</p>
+        <div id="title-season-badge" class="title-season-badge hidden" role="status"></div>
         <div class="title-features">
-          <span>OSM 시부야 3D</span>
-          <span>음성 NPC 55명</span>
-          <span>FSRS 복습 · 첨삭</span>
+          <span>실제 시부야 3D 거리 탐험</span>
+          <span id="title-npc-chip">음성 NPC 61명과 회화</span>
+          <span>잊기 전에 복습 · 작문 첨삭</span>
         </div>
         <div class="title-actions">
           <button id="btn-start-game" class="btn-primary-hero" type="button">
@@ -264,9 +266,9 @@
       <!-- BOTTOM MOBILE CONTROLS -->
       <div class="hud-bottom">
         <div class="left-control-zone">
-          <button id="minimap-wrap" class="minimap-wrap" type="button" title="시부야 전체 지도 & 55명 NPC GPS 열기">
+          <button id="minimap-wrap" class="minimap-wrap" type="button" title="시부야 전체 지도 & 61명 NPC GPS 열기">
             <canvas id="minimap-canvas" width="144" height="144"></canvas>
-            <div class="minimap-label" id="minimap-label">MAP · 55 NPC</div>
+            <div class="minimap-label" id="minimap-label">MAP · 61 NPC</div>
           </button>
 
           <div id="joystick-zone" class="joystick-zone" aria-label="Move Stick">
@@ -318,7 +320,7 @@
             <button id="btn-item-pet" class="item-pill-btn" type="button" title="왕왕이 부르기 / 쓰다듬기">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-dog"></use></svg></span><span class="it-lbl">왕왕이</span>
             </button>
-            <button id="btn-item-map" class="item-pill-btn" type="button" title="시부야 55명 NPC 지도">
+            <button id="btn-item-map" class="item-pill-btn" type="button" title="시부야 61명 NPC 지도">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-map"></use></svg></span><span class="it-lbl">지도</span>
             </button>
           </div>
@@ -469,10 +471,10 @@
       <div id="encounter-body" class="dialog-body"></div>
     </dialog>
 
-    <!-- NATIVE MODAL DIALOG: INTERACTIVE FULL SHIBUYA OSM MAP & 55-NPC GPS DIRECTORY -->
+    <!-- NATIVE MODAL DIALOG: INTERACTIVE FULL SHIBUYA OSM MAP & 61-NPC GPS DIRECTORY -->
     <dialog id="map-dialog" class="study-dialog map-dialog" closedby="any" aria-labelledby="map-dialog-title">
       <div class="dialog-header">
-        <h1 id="map-dialog-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-map"></use></svg> 시부야 실제 지도 · 55명 음성 NPC</h1>
+        <h1 id="map-dialog-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-map"></use></svg> 시부야 실제 지도 · 61명 음성 NPC</h1>
         <form method="dialog">
           <button class="phone-close" value="cancel" aria-label="지도 닫기">✕</button>
         </form>
