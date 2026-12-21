@@ -344,7 +344,15 @@
     };
     document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
       let pressedOutside = false;
-      dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+      let openedAt = 0;
+      // Same opening-gesture guard as boot-loader's cancel handler:
+      // popups open on pointerdown, so a press that started before the
+      // dialog opened must never count as a backdrop dismissal.
+      new MutationObserver(() => { if (dialog.open) { openedAt = performance.now(); pressedOutside = false; } })
+        .observe(dialog, { attributes: true, attributeFilter: ['open'] });
+      dialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = outside(e, dialog) && performance.now() > openedAt;
+      });
       dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
     });
   }

@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c102';
+  var VERSION = 'c103';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -106,6 +106,42 @@
     isLoaded: function (name) { return !!loaded[name] || !!(MODULES[name] && window[MODULES[name].global]); },
     loadedNames: function () { return Object.keys(MODULES).filter(function (n) { return window.KotobaLazy.isLoaded(n); }); }
   };
+
+  // --- Light dismiss must not eat the opening gesture (user feedback) ---
+  // Every interact entry point (talk button, NPC/shop labels, RPG hub)
+  // opens its popup on pointerdown for a snappy feel. The dialogs use
+  // closedby="any", so the SAME tap's pointerup lands outside the dialog
+  // rect and the browser treats it as a backdrop light-dismiss: the
+  // conversation window opened and closed in one short tap, and only a
+  // long hold (which suppresses the dismiss on some devices) kept it up.
+  // Guard: a cancel request is only honoured once a NEW pointerdown (a
+  // deliberate backdrop tap) or an Escape keydown has happened since the
+  // dialog opened. The opening gesture's release has neither, so its
+  // cancel is prevented; backdrop taps and Esc afterwards work as before.
+  function dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape) {
+    return !sawPointerDownAfterOpen && !sawEscape;
+  }
+  window.KotobaLazy._dialogCancelShouldBlock = dialogCancelShouldBlock;
+  document.querySelectorAll('dialog[closedby="any"]').forEach(function (dialog) {
+    var sawPointerDownAfterOpen = false;
+    var sawEscape = false;
+    // Reset per open. Observer callbacks are microtasks, so the flags
+    // are cleared before the opening gesture's pointerup task runs.
+    new MutationObserver(function () {
+      if (dialog.open) { sawPointerDownAfterOpen = false; sawEscape = false; }
+    }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+    // Capture on document: the opening pointerdown runs before the
+    // button/label handler opens the dialog, so it is never counted.
+    document.addEventListener('pointerdown', function () {
+      if (dialog.open) sawPointerDownAfterOpen = true;
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (dialog.open && e.key === 'Escape') sawEscape = true;
+    }, true);
+    dialog.addEventListener('cancel', function (e) {
+      if (dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape)) e.preventDefault();
+    });
+  });
 
   // --- Study boot (moved from study-ui.js tail, cycle 10) ---
   // study-ui used to be the only Study.init() caller; without this the

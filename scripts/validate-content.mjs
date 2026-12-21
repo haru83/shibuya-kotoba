@@ -1264,6 +1264,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('vehicle fade base-material preservation checked');
 }
 
+// Dialog light-dismiss must not eat the opening gesture: interact entry
+// points open closedby="any" popups on pointerdown, and the same tap's
+// pointerup outside the dialog rect light-dismissed it, so a short tap
+// opened and instantly closed the conversation window (user feedback).
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  for (const token of ['function dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape)',
+    'return !sawPointerDownAfterOpen && !sawEscape;',
+    "dialog.addEventListener('cancel'",
+    'if (dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape)) e.preventDefault();']) {
+    if (!boot.includes(token)) fatal.push(`boot-loader.js: dialog opening-gesture guard missing: ${token}`);
+  }
+  const studyUi = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  if (!studyUi.includes('pressedOutside = outside(e, dialog) && performance.now() > openedAt;')) {
+    fatal.push('study-ui.js: Safari light-dismiss fallback opening-gesture guard missing');
+  }
+  console.log('dialog opening-gesture light-dismiss guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
