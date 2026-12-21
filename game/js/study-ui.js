@@ -3304,6 +3304,14 @@
       let bodyHtml = '';
       if (tab === 'quests') {
         const typeLabel = { gather: '수집', deliver: '배달', find_npc: '인물찾기', decode: '해독', hunt: '토벌' };
+        // Cycle 123: full reward text from the preview model —
+        // stamps and item rewards were hidden on the board.
+        const rewardText = (q) => {
+          const pv = Rpg.getQuestPreview ? Rpg.getQuestPreview(q.id) : null;
+          if (!pv) return `보상: +${q.rewards.xp} XP · +¥${(q.rewards.yen || 0).toLocaleString()}`;
+          const items = pv.rewards.items.map((i) => `${i.nameJa}(${i.nameKo}) ×${i.qty}`).join(', ');
+          return `보상: +${pv.rewards.xp} XP · +¥${pv.rewards.yen.toLocaleString()} · 스탬프 +${pv.rewards.stamps}${items ? ` · ${items}` : ''}`;
+        };
         const actHtml = activeQ.length ? activeQ.map((q) => `
           <div class="rpg-card ${q.ready ? 'ready' : ''}">
             <div class="rpg-card-head">
@@ -3316,7 +3324,7 @@
               ${q.progress.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}
             </div>
             <div class="rpg-btn-row">
-              <span class="card-ex">보상: +${q.rewards.xp} XP · +¥${(q.rewards.yen || 0).toLocaleString()} · 스탬프 +${q.rewards.stamps || 0}</span>
+              <span class="card-ex">${Study.escapeHtml(rewardText(q))}</span>
               <div>
                 ${q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))
                   ? `<button type="button" class="mini-pill-btn btn-q-story" data-qid="${q.id}">${ico('chat')} 이야기 보기</button>`
@@ -3330,19 +3338,38 @@
           </div>
         `).join('') : '<div class="rpg-card"><span class="card-ex">진행 중인 퀘스트가 없습니다. 아래 게시판에서 새 퀘스트를 수주하세요!</span></div>';
 
-        const availHtml = availQ.map((q) => `
-          <div class="rpg-card">
+        // Cycle 123: available cards preview objectives (with what
+        // the bag/floor record already covers), the Japanese request
+        // line, hint, grant/consume terms, repeat decay and habitat
+        // depth before the player commits to accepting.
+        const availHtml = availQ.map((q) => {
+          const pv = Rpg.getQuestPreview ? Rpg.getQuestPreview(q.id) : null;
+          const notes = [];
+          if (pv && pv.readyOnAccept) notes.push(`${ico('check')} 이미 목표를 갖춰 수주 즉시 완료할 수 있어요.`);
+          if (pv && pv.grantItems.length) notes.push(`수주 시 지급: ${pv.grantItems.map((i) => `${i.nameJa}(${i.nameKo}) ×${i.qty}`).join(', ')}`);
+          if (pv && pv.consumeItems) notes.push('완료 시 모은 재료가 소모돼요.');
+          if (pv && pv.minHabitatFloor && pv.minHabitatFloor > pv.maxFloorReached) {
+            notes.push(`서식 층 ${pv.minHabitatFloor}F부터 (최고 도달 ${pv.maxFloorReached}F) — 더 깊이 내려가야 해요.`);
+          }
+          if (pv && pv.decayedNext) notes.push(`오늘 이미 완료한 반복 퀘스트예요. 다음 완료 보상은 ×${pv.nextMult} 감쇠되고 스탬프·아이템은 없어요.`);
+          else if (pv && pv.repeatable) notes.push('반복 수주 가능 (같은 날 반복 완료 시 보상 감쇠).');
+          return `
+          <div class="rpg-card ${pv && pv.readyOnAccept ? 'ready' : ''}">
             <div class="rpg-card-head">
               <strong>${Study.escapeHtml(q.title)}</strong>
-              <span class="mini-tag">${typeLabel[q.type] || q.type}</span>
+              <span class="mini-tag ${pv && pv.readyOnAccept ? 'gold' : ''}">${typeLabel[q.type] || q.type}${pv && pv.readyOnAccept ? ' · 즉시 완료 가능' : ''}</span>
             </div>
+            <div class="rpg-jp-quote">${Study.escapeHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
             <div class="card-ex">${Study.escapeHtml(q.giverName)} — ${Study.escapeHtml(q.descKo)}</div>
+            ${pv ? `<div class="rpg-obj-list">${pv.objectives.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}</div>` : ''}
+            ${q.hintKo ? `<div class="card-ex quest-preview-line">${ico('star')} ${Study.escapeHtml(q.hintKo)}</div>` : ''}
+            ${notes.map((n) => `<div class="card-ex quest-preview-line">${n}</div>`).join('')}
             <div class="rpg-btn-row">
-              <span class="card-ex">보상: +${q.rewards.xp} XP · +¥${(q.rewards.yen || 0).toLocaleString()}</span>
+              <span class="card-ex">${Study.escapeHtml(rewardText(q))}</span>
               <button type="button" class="tool-pill-btn active btn-q-accept" data-qid="${q.id}">수주하기</button>
             </div>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
 
         // Cycle 115: completed quests showed only a count in the
         // record card — no list, and main-story scenes could not be

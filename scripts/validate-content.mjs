@@ -2225,6 +2225,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 122 forge readiness checked');
 }
 
+// Cycle 123: available quest cards must preview objectives, the
+// Japanese request line, full rewards (stamps/items), grant/consume
+// terms, same-day repeat decay and habitat depth before accepting.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function getQuestPreview(qid)', 'getQuestPreview,',
+    'readyOnAccept', 'decayedNext', 'minHabitatFloor', 'grantItems']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 123 quest preview model missing: ${token}`);
+  }
+  for (const token of ['Rpg.getQuestPreview(q.id)', 'quest-preview-line',
+    '즉시 완료 가능', '수주 시 지급', '반복 퀘스트예요']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 123 quest preview wiring missing: ${token}`);
+  }
+  if (!css.includes('body .quest-preview-line {')) {
+    fatal.push('style.css: cycle 123 quest preview styles missing');
+  }
+  console.log('cycle 123 quest preview checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

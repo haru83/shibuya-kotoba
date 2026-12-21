@@ -1111,6 +1111,59 @@
     });
   }
 
+  // Cycle 123: pre-accept preview. Available cards showed only the
+  // title, giver, description and XP/yen — objectives, the Japanese
+  // request line, stamps/item rewards, same-day repeat decay and
+  // habitat depth were all hidden until after accepting, and item
+  // objectives already satisfied by the bag looked identical to
+  // empty ones. One read model mirrors completeQuest's reward
+  // defaults (xp 30 / yen 800 / stamps 2) so the board never
+  // promises less (or more) than completion pays.
+  function getQuestPreview(qid) {
+    const def = getQuestDef(qid);
+    if (!def) return null;
+    const objectives = def.objectives.map((obj) => {
+      let cur = 0;
+      const req = obj.count || obj.floor || 1;
+      if (obj.kind === 'item') cur = Math.min(getItemCount(obj.itemId), req);
+      else if (obj.kind === 'floor') cur = Math.min(state.maxFloorReached || 0, req);
+      const mob = obj.kind === 'kill' ? D.MONSTERS[obj.mobId] : null;
+      return { ...obj, cur, req, done: cur >= req,
+        habitatFloors: mob && Array.isArray(mob.floors) ? mob.floors.slice() : null };
+    });
+    const rew = def.rewards || {};
+    const named = (table) => Object.entries(table || {}).map(([itemId, qty]) => {
+      const it = D.ITEMS[itemId];
+      return { itemId, qty, nameJa: it ? it.nameJa : itemId, nameKo: it ? it.nameKo : itemId };
+    });
+    // Same-day repeat decay, read without farmLog()'s date reset:
+    // a stale log means nothing was completed today.
+    const profile = window.KotobaStudy && window.KotobaStudy.profile;
+    const log = profile && profile.farmLog;
+    const doneToday = def.chain === 'side' && log && log.dateStr === farmTodayStr()
+      && log.sideQuests ? (Number(log.sideQuests[def.id]) || 0) : 0;
+    const nextMult = farmMultForVisits(doneToday + 1);
+    const minHabitatFloor = objectives.reduce((min, o) => (o.habitatFloors
+      ? Math.min(min, o.habitatFloors[0]) : min), Infinity);
+    return {
+      id: def.id,
+      objectives,
+      readyOnAccept: objectives.every((o) => o.done),
+      rewards: {
+        xp: rew.xp || 30, yen: rew.yen || 800, stamps: rew.stamps || 2,
+        items: named(rew.items)
+      },
+      grantItems: named(def.grantOnAccept),
+      consumeItems: !!def.consumeItems,
+      repeatable: !!def.repeatable,
+      doneToday,
+      decayedNext: nextMult < 1,
+      nextMult,
+      minHabitatFloor: Number.isFinite(minHabitatFloor) ? minHabitatFloor : null,
+      maxFloorReached: state.maxFloorReached || 0
+    };
+  }
+
   function getActiveQuests() {
     if (!D) return [];
     return Object.keys(state.activeQuests)
@@ -1804,6 +1857,7 @@
     getComputedStats,
     getQuestDef,
     getAvailableQuests,
+    getQuestPreview,
     getActiveQuests,
     isQuestReadyToComplete,
     getTrackedQuest,
