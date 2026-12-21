@@ -244,6 +244,9 @@
   let questQuery = ''; // cycle 174: quest board search text
   let questChainFilter = 'all'; // cycle 174: all/main/side quest chips
   let questStateFilter = 'all'; // cycle 174: all/ready/active/available/done quest state
+  let mobDexQuery = ''; // cycle 175: monster codex search text
+  let mobDexHabitatFilter = 'all'; // cycle 175: all/outskirts/dungeon/boss habitat chips
+  let mobDexWeakFilter = 'all'; // cycle 175: registered-only weakness chips (spoiler-safe)
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4583,6 +4586,14 @@
         // kill registered in the FSRS deck. Add exact missing/found
         // filters, habitat travel that respects unlocked elevators,
         // and a jump into deck management for the registered word.
+        // Cycle 175: found/missing was still the only narrowing, so
+        // planning a hunt by habitat, registered weakness, drop or
+        // name meant scanning all 22 cards. Search + habitat chips +
+        // weakness chips now combine with the state chips. Spoiler
+        // rule: a missing species is searchable/filterable only by
+        // its already-public habitat — its name, weakness and drop
+        // never enter the haystack, and weakness chips count and
+        // match registered species only.
         const dex = Rpg.getMobDex ? Rpg.getMobDex() : { entries: {}, found: 0, total: 22 };
         const weakLabel = { fire: '火 불', ice: '氷 얼음', thunder: '雷 번개', wind: '風 바람' };
         const habitat = (m) => m.isBoss
@@ -4613,15 +4624,38 @@
         };
         const habitatRank = (m) => m.outskirts ? 0
           : m.isBoss ? 100 + m.bossFloor : (m.floors ? m.floors[0] : 99);
-        const monsters = Object.values(D.MONSTERS)
-          .filter((m) => mobDexFilter === 'all'
-            || (mobDexFilter === 'missing' ? !dex.entries[m.id] : !!dex.entries[m.id]))
+        const allMonsters = Object.values(D.MONSTERS);
+        const habitatMatch = (m, id) => id === 'all'
+          || (id === 'outskirts' ? !!m.outskirts
+            : id === 'boss' ? !!m.isBoss
+              : !!(m.floors || m.isBoss));
+        const mobHaystack = (m) => {
+          const e = dex.entries[m.id];
+          if (!e) return `미등록 ${habitat(m)}`.toLowerCase();
+          const drop = D.ITEMS[m.dropId];
+          return [m.nameJa, m.reading, m.nameKo, m.descKo,
+            weakLabel[m.weak] || m.weak, habitat(m),
+            drop ? drop.nameJa : '', drop ? drop.nameKo : '',
+            '등록', `처치 ${e.kills || 0}`].join(' ').toLowerCase();
+        };
+        const mobQuery = mobDexQuery.trim().toLowerCase();
+        const monsters = allMonsters
+          .filter((m) => (mobDexFilter === 'all'
+              || (mobDexFilter === 'missing' ? !dex.entries[m.id] : !!dex.entries[m.id]))
+            && habitatMatch(m, mobDexHabitatFilter)
+            && (mobDexWeakFilter === 'all'
+              || (!!dex.entries[m.id] && m.weak === mobDexWeakFilter))
+            && (!mobQuery || mobHaystack(m).includes(mobQuery)))
           .sort((a, b) => mobDexFilter === 'missing'
             ? habitatRank(a) - habitatRank(b)
             : mobDexFilter === 'found'
               ? (dex.entries[b.id].kills || 0) - (dex.entries[a.id].kills || 0)
               : 0);
+        const mobFiltering = mobDexFilter !== 'all'
+          || mobDexHabitatFilter !== 'all' || mobDexWeakFilter !== 'all' || !!mobQuery;
         const filterChip = (id, label) => `<button type="button" class="cat-chip btn-mobdex-filter ${mobDexFilter === id ? 'active' : ''}" data-mobdex-filter="${id}" aria-pressed="${mobDexFilter === id}">${label}</button>`;
+        const habitatChip = (id, label) => `<button type="button" class="cat-chip mobdex-habitat-chip ${mobDexHabitatFilter === id ? 'active' : ''}" data-mobdex-habitat="${id}" aria-pressed="${mobDexHabitatFilter === id}">${label} ${allMonsters.filter((m) => habitatMatch(m, id)).length}</button>`;
+        const weakChip = (id, label) => `<button type="button" class="cat-chip mobdex-weak-chip ${mobDexWeakFilter === id ? 'active' : ''}" data-mobdex-weak="${id}" aria-pressed="${mobDexWeakFilter === id}">${label} ${id === 'all' ? dex.found : allMonsters.filter((m) => dex.entries[m.id] && m.weak === id).length}</button>`;
         const cards = monsters.map((m) => {
           const e = dex.entries[m.id];
           if (!e) {
@@ -4661,11 +4695,18 @@
         bodyHtml = `
           <div class="phone-section-label">${ico('book')} 몬스터 도감 ${dex.found}/${dex.total} (${pct}%)</div>
           <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(dex.total ? dex.found / dex.total : 0).toFixed(4)}"></div></div>
+          <div class="map-search-form mobdex-search-form">
+            <label class="map-search-label" for="mobdex-search-input">${ico('search')} 몬스터 찾기</label>
+            <input id="mobdex-search-input" class="map-search-input mobdex-search-input" type="search" inputmode="search" autocomplete="off" placeholder="등록 이름·약점·드롭·서식지 검색" value="${Study.escapeHtml(mobDexQuery)}">
+          </div>
           <div class="cat-chip-bar mobdex-filter-bar">${filterChip('all', `전체 ${dex.total}`)}${filterChip('missing', `미등록 ${missing}`)}${filterChip('found', `등록 ${dex.found}`)}</div>
+          <div class="cat-chip-bar mobdex-habitat-bar">${habitatChip('all', '전체 서식지')}${habitatChip('outskirts', '요요기 숲길')}${habitatChip('dungeon', '미궁')}${habitatChip('boss', '보스')}</div>
+          <div class="cat-chip-bar mobdex-weak-bar">${weakChip('all', '등록 약점 전체')}${weakChip('fire', weakLabel.fire)}${weakChip('ice', weakLabel.ice)}${weakChip('thunder', weakLabel.thunder)}${weakChip('wind', weakLabel.wind)}</div>
+          ${mobFiltering ? `<p class="card-ex mobdex-filter-result">조건에 맞는 몬스터 ${monsters.length}종 · 미등록 종은 서식지로만 검색돼요</p>` : ''}
           ${dex.total && dex.found >= dex.total
             ? `<div class="rpg-card"><strong>${ico('trophy')} 칭호: 시부야 생태학자</strong><div class="card-ex">몬스터 도감을 완성했어요! (보상은 칭호만 — 경제 보호)</div></div>`
-            : `<div class="card-ex mobdex-guide">미등록 종은 서식지로 바로 이동하고, 등록 종은 이름 단어의 복습 상태를 확인할 수 있어요.</div>`}
-          ${cards || '<div class="rpg-card"><span class="card-ex">이 조건의 몬스터가 없어요.</span></div>'}
+            : `<div class="card-ex mobdex-guide">미등록 종은 서식지로 바로 이동하고, 등록 종은 이름 단어의 복습 상태를 확인할 수 있어요. 약점 칩은 등록한 종만 보여줘요.</div>`}
+          ${cards || '<div class="rpg-card mobdex-filter-empty"><span class="card-ex">조건에 맞는 몬스터가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</span></div>'}
         `;
       } else if (tab === 'achievements') {
         // Cycle 24 achievements: 30 kinds x 동/은/금, title-only reward.
@@ -4856,6 +4897,24 @@
             questQuery = questSearchInput.value;
             render();
             const nextEl = rpgDialogBody.querySelector('#quest-search-input');
+            if (nextEl) {
+              nextEl.focus();
+              const end = nextEl.value.length;
+              try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
+            }
+          }, 220);
+        });
+      }
+      // Cycle 175: monster search, debounced with focus restore.
+      const mobDexSearchInput = rpgDialogBody.querySelector('#mobdex-search-input');
+      if (mobDexSearchInput) {
+        let mobDexSearchTimer = null;
+        mobDexSearchInput.addEventListener('input', () => {
+          clearTimeout(mobDexSearchTimer);
+          mobDexSearchTimer = setTimeout(() => {
+            mobDexQuery = mobDexSearchInput.value;
+            render();
+            const nextEl = rpgDialogBody.querySelector('#mobdex-search-input');
             if (nextEl) {
               nextEl.focus();
               const end = nextEl.value.length;
@@ -5079,6 +5138,21 @@
       rpgDialogBody.querySelectorAll('.btn-mobdex-filter').forEach((b) => {
         b.addEventListener('click', () => {
           mobDexFilter = b.dataset.mobdexFilter || 'all';
+          Sound.ui();
+          render();
+        });
+      });
+      // Cycle 175: monster habitat/weakness chips.
+      rpgDialogBody.querySelectorAll('.mobdex-habitat-chip').forEach((b) => {
+        b.addEventListener('click', () => {
+          mobDexHabitatFilter = b.dataset.mobdexHabitat || 'all';
+          Sound.ui();
+          render();
+        });
+      });
+      rpgDialogBody.querySelectorAll('.mobdex-weak-chip').forEach((b) => {
+        b.addEventListener('click', () => {
+          mobDexWeakFilter = b.dataset.mobdexWeak || 'all';
           Sound.ui();
           render();
         });

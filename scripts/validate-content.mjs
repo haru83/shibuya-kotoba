@@ -3641,6 +3641,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 174 quest filter checked');
 }
 
+// Cycle 175: monster habitat/weakness/search filters must stay
+// wired, and the monster table behind the chips must keep 22
+// species with non-empty habitats and all four weaknesses. The
+// spoiler rule (missing species searchable by habitat only) is
+// pinned by the haystack literal.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of ['mobDexQuery', 'mobDexHabitatFilter', 'mobDexWeakFilter',
+    'mobdex-search-input', 'mobdex-habitat-chip', 'mobdex-weak-chip',
+    'data-mobdex-habitat', 'data-mobdex-weak', 'mobdex-filter-empty',
+    '등록 약점 전체', '미등록 종은 서식지로만 검색돼요',
+    "if (!e) return `미등록 ${habitat(m)}`.toLowerCase();"]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 175 monster filter missing: ${lit}`);
+  }
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const monsterTable = rpgData.slice(rpgData.indexOf('const MONSTERS'),
+    rpgData.indexOf('// 4 Stardew-Style Dungeon Biomes'));
+  const species = (monsterTable.match(/\n      id: '[a-z_]+', nameJa:/g) || []).length;
+  if (species !== 22) fatal.push(`rpg-data.js: cycle 175 expected 22 monsters, got ${species}`);
+  for (const weak of ['fire', 'ice', 'thunder', 'wind']) {
+    if (!monsterTable.includes(`weak: '${weak}'`)) {
+      fatal.push(`rpg-data.js: cycle 175 weakness "${weak}" empty`);
+    }
+  }
+  if (!monsterTable.includes('outskirts: true')) fatal.push('rpg-data.js: cycle 175 outskirts habitat empty');
+  if ((monsterTable.match(/isBoss: true/g) || []).length !== 2) {
+    fatal.push('rpg-data.js: cycle 175 expected 2 boss monsters');
+  }
+  console.log('cycle 175 monster filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
