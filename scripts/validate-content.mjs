@@ -1024,7 +1024,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
   for (const token of ['function glossSenses(meaning)',
     'function glossesOverlap(a, b)',
-    'glossesOverlap(card.meaning, w.meaning)',
+    // Cycle 90 hoisted the card senses out of the pool loop; the
+    // exclusion is the same set-membership test glossesOverlap does.
+    'd.senses.some((sense) => cardSenses.has(sense))',
     'glossesOverlap(target.meaning, w.meaning)',
     'glossesOverlap(target.actualMeaning, x.actualMeaning)',
     'earlyStepPractice',
@@ -1206,10 +1208,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
   for (const token of ['function getReviewChoicePool()',
     'function lengthMatchedOrder(values, answer, rng, textOf)',
-    'lengthMatchedOrder(sameTopic, answer, rng)',
+    'lengthMatchedOrder(tier, answer, rng)',
     'lengthMatchedOrder(tier, target.meaning, null, (w) => w.meaning)',
     'lengthMatchedOrder(tier, target.actualMeaning, null, (i) => i.actualMeaning)']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 83 wiring missing: ${token}`);
+  }
+  // Cycle 90: choice generation must stay cached — canonical pool
+  // keyed by content index, per-entry derivations in a WeakMap, and
+  // skipped tiers advance the seeded rng instead of sorting ~3,000
+  // rest entries per card. Removing any of these reintroduces the
+  // measured ~86ms/card headless hitch.
+  for (const token of ['let choicePoolCache = null',
+    'choicePoolCache.index !== index',
+    'const choiceEntryCache = new WeakMap()',
+    'function choiceEntryDerived(entry)',
+    'for (let i = 0; i < tier.length; i++) rng();',
+    'const glossSensesCache = new Map()',
+    'const normalizeKanaCache = new Map()']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 90 cache wiring missing: ${token}`);
   }
   if (!ui.includes('Study.getReviewChoicePool')) {
     fatal.push('study-ui.js: cycle 83 choice pool wiring missing');

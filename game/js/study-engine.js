@@ -3658,9 +3658,22 @@
       weakWords: [...weakWords]
     };
   }
+  // Cycle 90: choice generation runs these pure string transforms
+  // over the whole 3,920-entry pool for every review card (measured
+  // 10-40ms per card on desktop, several frames on a phone). Cache
+  // by input string; the datasets hold a few thousand distinct
+  // readings/glosses, so the caps below never bite in practice.
+  const normalizeKanaCache = new Map();
   function normalizeKana(text) {
-    return String(text || '').trim().replace(/\s+/g, '')
-      .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    const key = String(text || '');
+    let out = normalizeKanaCache.get(key);
+    if (out === undefined) {
+      out = key.trim().replace(/\s+/g, '')
+        .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+      if (normalizeKanaCache.size > 20000) normalizeKanaCache.clear();
+      normalizeKanaCache.set(key, out);
+    }
+    return out;
   }
   // Cycle 53: typing mode demanded kana, which a phone without a
   // Japanese keyboard cannot produce. Accept romaji (Hepburn and
@@ -3795,13 +3808,21 @@
   // Normalise spacing, leading ~, and 하다/되다/이다/하기/함 endings
   // before comparing. Over-exclusion (감사 audit vs 감사함) only
   // shrinks a huge pool slightly; under-exclusion makes two answers.
+  const glossSensesCache = new Map();
   function glossSenses(meaning) {
-    return String(meaning || '')
-      .replace(/\([^)]*\)/g, ' ')
-      .split(/[,/·;|／、]/)
-      .map((sense) => sense.trim().replace(/\s+/g, '').replace(/[。.]$/, '')
-        .replace(/^(~|〜)/, '').replace(/(하다|되다|이다|하기|함)$/, ''))
-      .filter(Boolean);
+    const key = String(meaning || '');
+    let out = glossSensesCache.get(key);
+    if (out === undefined) {
+      out = key
+        .replace(/\([^)]*\)/g, ' ')
+        .split(/[,/·;|／、]/)
+        .map((sense) => sense.trim().replace(/\s+/g, '').replace(/[。.]$/, '')
+          .replace(/^(~|〜)/, '').replace(/(하다|되다|이다|하기|함)$/, ''))
+        .filter(Boolean);
+      if (glossSensesCache.size > 20000) glossSensesCache.clear();
+      glossSensesCache.set(key, out);
+    }
+    return out;
   }
   function glossesOverlap(a, b) {
     const senses = new Set(glossSenses(a));
@@ -3815,14 +3836,25 @@
   // by length distance to the answer (small seeded jitter so the
   // same nearest neighbours do not repeat every rep) so choices
   // share a length band; tier priority itself is unchanged.
+  const codePointLengthCache = new Map();
+  function codePointLength(text) {
+    const key = String(text || '');
+    let out = codePointLengthCache.get(key);
+    if (out === undefined) {
+      out = [...key].length;
+      if (codePointLengthCache.size > 20000) codePointLengthCache.clear();
+      codePointLengthCache.set(key, out);
+    }
+    return out;
+  }
   function lengthMatchedOrder(values, answer, rng, textOf) {
-    const answerLen = [...String(answer || '')].length;
+    const answerLen = codePointLength(answer);
     const rand = typeof rng === 'function' ? rng : Math.random;
     const text = typeof textOf === 'function' ? textOf : (v) => v;
     return (values || [])
       .map((v) => ({
         v,
-        score: Math.abs([...String(text(v) || '')].length - answerLen) + rand() * 1.5
+        score: Math.abs(codePointLength(text(v)) - answerLen) + rand() * 1.5
       }))
       .sort((a, b) => a.score - b.score)
       .map((x) => x.v);
@@ -3834,23 +3866,70 @@
   // with card types; flatten it (plus the deck) so same-type
   // distractors exist before the first idiom is ever collected.
   // Deferred datasets join the pool once loaded.
+  // Cycle 90: flattening + deduping the canonical index cost ~10ms
+  // and ran for every review card. Cache the canonical part keyed
+  // by the content-index object (a dataset load replaces it); the
+  // deck part is appended fresh each call so newly registered
+  // cards join immediately. Callers only read pool entries.
+  let choicePoolCache = null;
   function getReviewChoicePool() {
-    const pool = [];
-    const seen = new Set();
-    const push = (entry) => {
-      if (!entry || !entry.word || !entry.meaning) return;
-      const key = [inferCardType(entry), entry.word,
-        normalizedReading(entry.reading), senseKeyOf(entry) || '',
-        entry.meaning].join('|');
-      if (seen.has(key)) return;
-      seen.add(key);
-      pool.push(entry);
-    };
-    for (const entries of Object.values(contentIndex())) {
-      for (const entry of entries) push(entry);
+    const index = contentIndex();
+    if (!choicePoolCache || choicePoolCache.index !== index) {
+      const entries = [];
+      const seen = new Set();
+      for (const list of Object.values(index)) {
+        for (const entry of list) {
+          if (!entry || !entry.word || !entry.meaning) continue;
+          const key = [inferCardType(entry), entry.word,
+            normalizedReading(entry.reading), senseKeyOf(entry) || '',
+            entry.meaning].join('|');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          entries.push(entry);
+        }
+      }
+      choicePoolCache = { index, entries, seen };
     }
-    for (const card of getAllDeckWords()) push(card);
+    const pool = choicePoolCache.entries.slice();
+    const deckSeen = new Set();
+    for (const card of getAllDeckWords()) {
+      if (!card || !card.word || !card.meaning) continue;
+      const key = [inferCardType(card), card.word,
+        normalizedReading(card.reading), senseKeyOf(card) || '',
+        card.meaning].join('|');
+      if (choicePoolCache.seen.has(key) || deckSeen.has(key)) continue;
+      deckSeen.add(key);
+      pool.push(card);
+    }
     return pool;
+  }
+  // Per-entry derived fields buildReviewChoices needs for every
+  // pool entry (type, category, normalised reading, gloss senses).
+  // WeakMap keyed by the entry object, validated against the source
+  // fields so a deck-content refresh that rewrites a card in place
+  // cannot serve stale derivations.
+  const choiceEntryCache = new WeakMap();
+  function choiceEntryDerived(entry) {
+    let d = choiceEntryCache.get(entry);
+    if (!d || d.meaning !== entry.meaning || d.reading !== entry.reading
+      || d.categoryLabel !== entry.categoryLabel
+      || d.category !== entry.category || d.source !== entry.source
+      || d.cardType !== entry.cardType) {
+      d = {
+        meaning: entry.meaning,
+        reading: entry.reading,
+        categoryLabel: entry.categoryLabel,
+        category: entry.category,
+        source: entry.source,
+        cardType: entry.cardType,
+        type: cardTypeOf(entry),
+        cat: cardCategoryLabel(entry),
+        normReading: entry.reading ? normalizeKana(entry.reading) : '',
+        senses: glossSenses(entry.meaning)
+      };
+      choiceEntryCache.set(entry, d);
+    }
+    return d;
   }
   // Deterministic 4-choice set: same-topic, then same-category/source
   // distractors first, seeded by word+mode+reps so re-renders never
@@ -3866,6 +3945,14 @@
     const sameType = [];
     const rest = [];
     const cardType = cardTypeOf(card);
+    // Cycle 90: hoist the card-side derivations out of the pool
+    // loop (glossSenses(card.meaning) alone ran ~3,920 times per
+    // card) and read per-entry derivations from the WeakMap cache.
+    // Iteration order, exclusions, and tier assignment are unchanged.
+    const cardSenses = card && card.meaning
+      ? new Set(glossSenses(card.meaning)) : null;
+    const cardNormReading = field === 'meaning' && card && card.reading
+      ? normalizeKana(card.reading) : null;
     for (const w of pool || []) {
       if (!w || !w[field] || seen.has(w[field])) continue;
       // Cycle 45 (P1-4) + cycle 70: never offer another correct
@@ -3873,18 +3960,18 @@
       // choice mode, or a homophone's meaning (same reading) in
       // listening mode.
       if (card && w.word && card.word && w.word === card.word) continue;
-      if (card && w.meaning && card.meaning
-        && glossesOverlap(card.meaning, w.meaning)) continue;
-      if (field === 'meaning' && card && w.reading && card.reading
-        && normalizeKana(w.reading) === normalizeKana(card.reading)) continue;
+      const d = choiceEntryDerived(w);
+      if (cardSenses && w.meaning
+        && d.senses.some((sense) => cardSenses.has(sense))) continue;
+      if (cardNormReading !== null && w.reading
+        && d.normReading === cardNormReading) continue;
       seen.add(w[field]);
-      const wCat = cardCategoryLabel(w);
       // Cycle 35: same card type first — a grammar title must not
       // appear as a vocab word choice (and vice versa).
-      if (cardTypeOf(w) !== cardType) { rest.push(w[field]); continue; }
+      if (d.type !== cardType) { rest.push(w[field]); continue; }
       if (card && card.topicLabel && w.topicLabel && w.topicLabel === card.topicLabel) {
         sameTopic.push(w[field]);
-      } else if ((cardCat && wCat && wCat === cardCat)
+      } else if ((cardCat && d.cat && d.cat === cardCat)
         || (card && w.source && card.source && w.source === card.source)) same.push(w[field]);
       else sameType.push(w[field]);
     }
@@ -3897,10 +3984,22 @@
       }
       return a;
     };
-    const distractors = lengthMatchedOrder(sameTopic, answer, rng)
-      .concat(lengthMatchedOrder(same, answer, rng),
-        lengthMatchedOrder(sameType, answer, rng),
-        lengthMatchedOrder(rest, answer, rng)).slice(0, 3);
+    // Cycle 90: only the first 3 distractors survive, so once the
+    // earlier tiers fill them the later tiers (rest alone is ~3,000
+    // entries) need no scoring or sorting. Advance the seeded rng
+    // by the skipped tier sizes so the shuffle below — and thus
+    // the exact choices for a given card+mode+reps — is identical
+    // to the pre-optimisation output.
+    const distractors = [];
+    for (const tier of [sameTopic, same, sameType, rest]) {
+      if (distractors.length >= 3) {
+        for (let i = 0; i < tier.length; i++) rng();
+        continue;
+      }
+      for (const value of lengthMatchedOrder(tier, answer, rng)) {
+        if (distractors.length < 3) distractors.push(value);
+      }
+    }
     const choices = shuffle([answer].concat(distractors));
     return { choices, answer };
   }
