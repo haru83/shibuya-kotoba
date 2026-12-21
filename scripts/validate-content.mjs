@@ -1168,7 +1168,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // keigo Lv.1-3 distractors (equally polite, wrong scene/function):
 // strict-longest fell 78.9% -> 18.9%, deliberately not zero so the
 // longest choice does not become a reverse tell. Ceilings below
-// lock that in; diary/grammar remain at measured baselines.
+// lock that in; grammar remains at its measured baseline. Cycle 85
+// rewrote one distractor in the 67 worst diary 고급 quizzes (answer
+// margin 4+ chars) as an equally detailed but wrong statement:
+// 고급 strict-longest fell 52.9% -> 20.1%, diary all 38.8% -> 31.3%,
+// deliberately not zero for the same reverse-tell reason.
 {
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
   const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
@@ -1202,7 +1206,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const ceilings = [
     ['keigo Lv.1-3', strictLongest(keigo.filter((l) => l.level <= 3).flatMap((l) => l.quiz || [])), 24],
     ['keigo all', strictLongest(keigo.flatMap((l) => l.quiz || [])), 20],
-    ['diary all', strictLongest(diaries.flatMap((l) => l.quiz || [])), 42],
+    ['diary 고급', strictLongest(diaries.filter((l) => l.level === '고급').flatMap((l) => l.quiz || [])), 24],
+    ['diary all', strictLongest(diaries.flatMap((l) => l.quiz || [])), 34],
     ['grammar', strictLongest((grammar.items || []).map((i) => i.quiz).filter(Boolean)), 32]
   ];
   for (const [label, rate, ceiling] of ceilings) {
