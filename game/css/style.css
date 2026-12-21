@@ -1445,11 +1445,9 @@ body:not(.theme-night) .util-btn.exit-btn {
   white-space: nowrap;
 }
 
-/* Pitch Accent Visualization (from 왕왕일본어) */
-body.pitch-on ruby.pitch-high {
-  border-top: 2px solid #ff4da6;
-  padding-top: 1px;
-}
+/* Pitch accent line removed 2026-12-21: the pink border-top above ruby
+   read as a strikethrough over the furigana. pitch-high classes are still
+   emitted but intentionally carry no visual line. */
 
 /* Enable touch scrolling & text selection inside study UI and inputs */
 input, textarea, .phone-body, .dialog-body {
