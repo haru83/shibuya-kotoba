@@ -874,7 +874,9 @@
       // OS prefers-reduced-motion setting; true/false is an explicit
       // in-game choice. Haptics default on, separately switchable.
       reduceMotion: r.reduceMotion === true ? true : (r.reduceMotion === false ? false : null),
-      haptics: r.haptics !== false
+      haptics: r.haptics !== false,
+      // Cycle 55 combat assist: 0 standard, 1 assist, 2 strong assist.
+      combatAssist: [0, 1, 2].includes(r.combatAssist) ? r.combatAssist : 0
     };
   }
   // Effective reduced-motion: explicit choice wins, otherwise the OS.
@@ -889,6 +891,21 @@
   // view stays at the base FOV instead of pumping 54 -> 60.
   function motionFovTarget(base, kickTarget, reduced) {
     return reduced ? base : kickTarget;
+  }
+  // Combat assist profiles. Accessibility help changes only the
+  // player's incoming damage and reading/reaction windows; enemy
+  // patterns, rewards, achievements and learning signals stay intact.
+  function combatAssistProfile(level) {
+    const profiles = [
+      { damageMult: 1.0, invuln: 0.55, parryTime: 5.0, perfectWindow: 2.0, chantTime: 6.0, chantPenalty: 1.0 },
+      { damageMult: 0.7, invuln: 0.8, parryTime: 7.0, perfectWindow: 2.8, chantTime: 8.0, chantPenalty: 0.7 },
+      { damageMult: 0.45, invuln: 1.1, parryTime: 9.0, perfectWindow: 3.6, chantTime: 10.0, chantPenalty: 0.4 }
+    ];
+    return profiles[[0, 1, 2].includes(level) ? level : 0];
+  }
+  function assistedDamage(amount, level) {
+    const base = Number.isFinite(Number(amount)) ? Number(amount) : 8;
+    return Math.max(1, Math.round(base * combatAssistProfile(level).damageMult));
   }
   // Sprint hysteresis: enter at near-full tilt, exit well below it, so
   // hovering near one threshold cannot flicker speed/FOV on and off.
@@ -2407,9 +2424,10 @@
   }
   function applyRpgDamage(amount, sourceName) {
     if (state.dead || state.player.invuln > 0) return;
-    const dmg = Math.max(1, Math.round(amount || 8));
+    const assist = combatAssistProfile(controlsSettings.combatAssist);
+    const dmg = assistedDamage(amount || 8, controlsSettings.combatAssist);
     state.hp = Math.max(0, state.hp - dmg);
-    state.player.invuln = 0.55;
+    state.player.invuln = assist.invuln;
     state.shake = 0.25;
     Sound.hit();
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `-${dmg}`, 'player-hit');
@@ -2796,7 +2814,7 @@
       if (chant.picked >= chant.tokens.length) { endChant(true); return; }
       renderChant();
     } else {
-      Sound.hit(); chant.timeLeft = Math.max(0.1, chant.timeLeft - 1.0);
+      Sound.hit(); chant.timeLeft = Math.max(0.1, chant.timeLeft - combatAssistProfile(controlsSettings.combatAssist).chantPenalty);
       if (btn) { btn.classList.add('wrong'); setTimeout(() => btn.classList.remove('wrong'), 300); }
     }
   }
@@ -2808,6 +2826,7 @@
     unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null);
     chant.tokens = s.tokens.slice(); chant.picked = 0; chant.tts = s.tts;
     chant.order = s.tokens.slice().sort(() => Math.random() - 0.5);
+    chant.maxTime = combatAssistProfile(controlsSettings.combatAssist).chantTime;
     chant.timeLeft = chant.maxTime; chant.active = true; state.chantActive = true;
     chantMeaning.textContent = '뜻: ' + s.meaning + ' — 어순대로 탭!';
     chantStrip.classList.remove('hidden');
@@ -3529,8 +3548,10 @@
     if (!pData) pData = Data.bossParries[state.boss.parryIdx % Data.bossParries.length];
     state.boss.parryIdx++;
     state.boss.parryActive = true;
-    state.boss.parryCountdown = 5.0;
-    state.boss.parryMaxCountdown = 5.0;
+    const assist = combatAssistProfile(controlsSettings.combatAssist);
+    state.boss.parryCountdown = assist.parryTime;
+    state.boss.parryMaxCountdown = assist.parryTime;
+    state.boss.parryPerfectWindow = assist.perfectWindow;
     state.boss.parryElapsed = 0;
     state.boss.parryData = pData;
 
@@ -3560,7 +3581,7 @@
     const pData = state.boss.parryData;
     // Cycle 32: 2.5s explanation dwell after every parry resolution.
     state.boss.explainDwell = 2.5;
-    const perfect = success && (state.boss.parryElapsed || 0) <= 2.0;
+    const perfect = success && (state.boss.parryElapsed || 0) <= (state.boss.parryPerfectWindow || 2.0);
     state.boss.parryActive = false;
     parryModal.classList.add('hidden');
     if (success) {
@@ -5256,11 +5277,13 @@
   const btnTelePattern = document.getElementById('btn-tele-pattern');
   const btnReduceMotion = document.getElementById('btn-reduce-motion');
   const btnHaptics = document.getElementById('btn-haptics');
+  const btnCombatAssist = document.getElementById('btn-combat-assist');
   const bgmVolInput = document.getElementById('bgm-vol');
   const bgmVolVal = document.getElementById('bgm-vol-val');
   const sfxVolInput = document.getElementById('sfx-vol');
   const sfxVolVal = document.getElementById('sfx-vol-val');
   const FONT_STEP_LABELS = ['보통', '크게', '아주 크게'];
+  const COMBAT_ASSIST_LABELS = ['표준', '어시스트', '강한 어시스트'];
   function renderControlsSettings() {
     if (camSensInput) camSensInput.value = String(controlsSettings.camSens);
     if (camSensVal) camSensVal.textContent = controlsSettings.camSens.toFixed(1) + '×';
@@ -5294,6 +5317,14 @@
       btnHaptics.textContent = '진동 ' + (controlsSettings.haptics ? '켜짐' : '꺼짐');
       btnHaptics.classList.toggle('active', !!controlsSettings.haptics);
       btnHaptics.setAttribute('aria-pressed', String(!!controlsSettings.haptics));
+    }
+    if (btnCombatAssist) {
+      const level = controlsSettings.combatAssist;
+      const profile = combatAssistProfile(level);
+      btnCombatAssist.textContent = '전투 어시스트: ' + COMBAT_ASSIST_LABELS[level]
+        + ' (받는 피해 ' + Math.round(profile.damageMult * 100) + '% · 패링 ' + profile.parryTime.toFixed(0) + '초)';
+      btnCombatAssist.classList.toggle('active', level > 0);
+      btnCombatAssist.setAttribute('aria-pressed', String(level > 0));
     }
     if (Sound.getVolumes) {
       const v = Sound.getVolumes();
@@ -5385,6 +5416,18 @@
       showToast(controlsSettings.haptics ? '진동 켜짐' : '진동 꺼짐');
     });
   }
+  if (btnCombatAssist) {
+    btnCombatAssist.addEventListener('click', () => {
+      controlsSettings.combatAssist = (controlsSettings.combatAssist + 1) % 3;
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      const level = controlsSettings.combatAssist;
+      showToast(level === 0
+        ? '전투 어시스트: 표준으로 돌아왔어요'
+        : '전투 어시스트: ' + COMBAT_ASSIST_LABELS[level] + ' — 보상·업적은 그대로예요');
+    });
+  }
   if (bgmVolInput) {
     bgmVolInput.addEventListener('input', () => {
       if (Sound.setVolumes) Sound.setVolumes(parseFloat(bgmVolInput.value), undefined);
@@ -5410,6 +5453,7 @@
       controlsSettings.telePattern = def.telePattern;
       controlsSettings.reduceMotion = def.reduceMotion;
       controlsSettings.haptics = def.haptics;
+      controlsSettings.combatAssist = def.combatAssist;
       if (Sound.setVolumes) Sound.setVolumes(1, 1);
       if (state.mode === 'world') state.cam.dist = def.camDist;
       applyAccessibilitySettings();
