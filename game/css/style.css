@@ -1030,8 +1030,8 @@ body:not(.theme-night) .util-btn.exit-btn {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 76px;
-  height: 76px;
+  width: 72px;
+  height: 72px;
   background: radial-gradient(circle at 30% 30%, #ff6b9e, var(--pink) 60%, #a80d4a);
   box-shadow: 4px 4px 0 var(--ink), 0 0 18px rgba(255, 42, 122, 0.45);
 }
@@ -1051,10 +1051,10 @@ body:not(.theme-night) .util-btn.exit-btn {
 
 .jump-btn {
   position: absolute;
-  left: 58px;
+  left: 60px;
   bottom: 2px;
-  width: 60px;
-  height: 60px;
+  width: 58px;
+  height: 58px;
   background: radial-gradient(circle at 30% 30%, #7df9ff, var(--cyan) 60%, #0284c7);
   color: var(--ink);
 }
@@ -1063,7 +1063,7 @@ body:not(.theme-night) .util-btn.exit-btn {
 .pet-atk-btn {
   position: absolute;
   left: 2px;
-  top: 28px;
+  top: 22px;
   width: 54px;
   height: 54px;
   background: radial-gradient(circle at 30% 30%, #fde68a, #f59e0b 65%, #d97706);
@@ -2689,9 +2689,20 @@ body:not(.theme-night) .k-slot .k-sub { color: #6d594d; }
 }
 
 #hud-layer.explore-hud .action-cluster {
-  width: 66px;
-  height: 66px;
+  /* dash (52) + gap (16) + jump (64): the old 66px cluster left the dash
+     button at left:0 underneath the jump button. */
+  width: 132px;
+  height: 72px;
 }
+
+#hud-layer.explore-hud #btn-dash {
+  left: 0;
+  right: auto;
+  bottom: 6px;
+}
+
+body.lefty #hud-layer.explore-hud #btn-jump { left: 0; right: auto; }
+body.lefty #hud-layer.explore-hud #btn-dash { left: auto; right: 0; }
 
 #hud-layer.explore-hud #btn-jump {
   left: auto;
@@ -3351,7 +3362,7 @@ body:not(.theme-night) .rpg-passive-banner {
 @keyframes chant-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .chant-bar { height: 5px; background: rgba(255,255,255,.15); border-radius: 3px; margin-top: 8px; overflow: hidden; }
 #chant-bar-fill { height: 100%; background: var(--gold); width: 100%; }
-@media (max-width: 640px) { .chant-strip { bottom: 150px; } }
+@media (max-width: 640px) { .chant-strip { bottom: 206px; } }
 
 /* === Cycle 14: controls settings, level-up banner, press feedback === */
 /* Every button gets press feedback; independent `scale` property so it
@@ -3561,7 +3572,7 @@ body.lefty .right-action-zone { align-items: flex-start; }
 body.lefty .joy-base { left: auto; right: 8px; }
 body.lefty .attack-btn { right: auto; left: 0; }
 body.lefty .dash-btn { left: auto; right: 0; }
-body.lefty .jump-btn { left: auto; right: 58px; }
+body.lefty .jump-btn { left: auto; right: 60px; }
 body.lefty .pet-atk-btn { left: auto; right: 2px; }
 body.lefty .ougi-btn { right: auto; left: 72px; }
 body.lefty .pet-bond-label { right: auto; left: 10px; }
@@ -3675,3 +3686,31 @@ body:not(.theme-night) .title-boot-status.is-error{background:rgba(190,24,93,.08
 .webgl-lost-banner{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;max-width:min(92vw,520px);padding:10px 14px;border-radius:12px;background:rgba(10,14,30,.95);border:2px solid var(--pink);box-shadow:4px 4px 0 var(--ink);color:#fff;font-size:13px;font-weight:800;line-height:1.5;text-align:center}
 @keyframes quest-claim-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.85)}50%{box-shadow:0 0 0 7px rgba(255,209,102,0)}}
 .quest-claim-highlight{animation:quest-claim-pulse .85s ease-in-out 3;outline:2.5px solid var(--gold);outline-offset:2px}
+
+
+/* Feedback fix 2026-12-21: mobile bottom-button layout. Portrait phones
+   keep joystick + action zone on one row (element dock wraps above);
+   the cozy item bar may extend left over the empty joystick zone but
+   never over the stick base. Verified by layout stub at 320-430px. */
+@media (orientation: portrait) and (max-width: 480px) {
+  .left-control-zone { flex: 0 0 132px; }
+  .joystick-zone { width: 132px; height: 132px; }
+  .joy-base { width: 84px; height: 84px; left: 4px; bottom: 4px; }
+  body.lefty .joy-base { left: auto; right: 4px; }
+  .center-dock-zone { flex: 0 0 100%; }
+  .right-action-zone { flex: 1 1 0; min-width: 0; }
+  .action-cluster { flex: none; }
+  .cozy-item-bar { max-width: calc(100vw - 20px); }
+  .item-pill-btn { min-width: 40px; padding: 4px 5px; }
+  .pet-quick-menu {
+    max-width: calc(100vw - 20px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  body.lefty .pet-quick-menu { justify-content: flex-start; }
+  .pet-q-btn { padding: 6px 8px; font-size: 11px; }
+  .ctx-btn { max-width: calc(100vw - 20px); }
+}
+@media (orientation: portrait) and (max-width: 340px) {
+  .item-pill-btn { min-width: 32px; }
+}
