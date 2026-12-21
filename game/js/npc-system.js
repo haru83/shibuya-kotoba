@@ -170,7 +170,11 @@
       umb.position.set(tx, 2.48, tz);
       const cup = new THREE.Mesh(GEO.cup, MAT.white);
       cup.position.set(tx - 0.22, 0.92, tz + 0.15);
-      g.add(leg, top, pole, umb, cup);
+      const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.1, 0.72), MAT.wood);
+      chairSeat.position.set(0, 0.46, -0.08);
+      const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.85, 0.1), MAT.wood);
+      chairBack.position.set(0, 0.9, -0.42);
+      g.add(leg, top, pole, umb, cup, chairSeat, chairBack);
     } else if (type === 'station') {
       // Japanese Bus/Station Signpost + Wooden Waiting Bench + Potted Shrub
       g.add(Toon.makeContactShadow(1.4, 0.5));
@@ -234,28 +238,77 @@
     return g;
   }
 
+  // NPC life pass (outdoor): vignette decides the activity — stall/shop
+  // keepers work behind their counter, cafe/station/bench NPCs sit with
+  // coffee/book/phone, sakura-spot NPCs take photos, chat, lean, stretch.
+  function pickOutdoorActivity(cfg, vignetteType) {
+    let h = 0;
+    const id = cfg.id || '';
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    if (vignetteType === 'stall') return { kind: 'counter', motion: 'stir' };
+    if (vignetteType === 'shop') return { kind: 'counter', motion: 'fold' };
+    if (vignetteType === 'cafe') return { kind: ['sit_coffee', 'sit_read', 'stand_chat', 'sit_phone'][h % 4] };
+    if (vignetteType === 'station') return { kind: ['sit_phone', 'stand_phone', 'sit_call', 'stand_lean'][h % 4] };
+    if (vignetteType === 'bench_reader') return { kind: ['sit_read', 'sit_phone', 'sit_coffee', 'sit_call'][h % 4] };
+    return { kind: ['stand_photo', 'stand_chat', 'stand_lean', 'stand_stretch', 'stand_phone'][h % 5] };
+  }
+
+  function buildOutdoorProp(kind) {
+    const g = new THREE.Group();
+    if (kind.endsWith('_phone') || kind.endsWith('_call') || kind === 'stand_photo') {
+      const phone = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.3, 0.035), MAT.dark);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.24),
+        new THREE.MeshBasicMaterial({ color: 0x9be7ff }));
+      scr.position.z = 0.02;
+      g.add(phone, scr);
+    } else if (kind === 'sit_read') {
+      const cover = new THREE.Mesh(GEO.book, MAT.book);
+      Toon.addOutline(cover, 1.06, 0x2d2424);
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.04, 0.24), MAT.white);
+      pages.position.y = 0.025;
+      g.add(cover, pages);
+    } else if (kind === 'sit_coffee') {
+      const cup = new THREE.Mesh(GEO.cup, MAT.white);
+      cup.scale.setScalar(1.15);
+      Toon.addOutline(cup, 1.07, 0x2d2424);
+      g.add(cup);
+    }
+    return g.children.length ? g : null;
+  }
+
   function buildNpcMesh(cfg, completed, vignetteType) {
     const root = new THREE.Group();
     root.position.set(cfg.x, 0, cfg.z);
 
-    // Add cozy 3D street vignette around the NPC!
     const diorama = buildVignetteProps(vignetteType, cfg.outfit);
     root.add(diorama);
 
+    const activity = pickOutdoorActivity(cfg, vignetteType);
+    const isSeated = activity.kind.startsWith('sit_');
+
     const charGroup = new THREE.Group();
+    if (vignetteType === 'station' && isSeated) charGroup.position.set(0.4, 0, -0.6);
     root.add(charGroup);
     charGroup.add(Toon.makeContactShadow(0.55, 0.72));
 
-    const isSeated = vignetteType === 'bench_reader';
-
-    const legs = new THREE.Mesh(GEO.legs, MAT.pants);
+    const legGeo = new THREE.CylinderGeometry(0.095, 0.11, 0.68, 7);
+    const legL = new THREE.Mesh(legGeo, MAT.pants);
+    const legR = new THREE.Mesh(legGeo, MAT.pants);
     if (isSeated) {
-      legs.rotation.x = Math.PI / 2.2;
-      legs.position.set(0, 0.48, 0.22);
+      legL.rotation.x = Math.PI / 2.2;
+      legL.position.set(-0.13, 0.48, 0.22);
+      legR.rotation.x = Math.PI / 2.2;
+      legR.position.set(0.13, 0.48, 0.22);
+      if (activity.kind === 'sit_relax' || activity.kind === 'sit_read') {
+        legR.rotation.z = 0.35;
+        legR.position.x = 0.05;
+      }
     } else {
-      legs.position.y = 0.34;
+      legL.position.set(-0.12, 0.34, 0);
+      legR.position.set(0.12, 0.34, 0);
+      if (activity.kind === 'stand_lean') { legL.rotation.z = 0.14; legR.position.z = 0.1; }
     }
-    charGroup.add(legs);
+    charGroup.add(legL, legR);
 
     const bodyGroup = new THREE.Group();
     bodyGroup.position.y = isSeated ? 0.88 : 1.04;
@@ -266,60 +319,52 @@
     Toon.addOutline(torso, 1.06, 0x2d2424);
     bodyGroup.add(torso);
 
-    // Animated arms!
     const armL = new THREE.Mesh(GEO.arm, outfitMat);
-    armL.position.set(-0.34, 0.08, isSeated ? 0.16 : 0);
-    if (isSeated) armL.rotation.x = -0.85;
+    armL.position.set(-0.34, 0.08, 0);
     const armR = new THREE.Mesh(GEO.arm, outfitMat);
-    armR.position.set(0.34, 0.08, isSeated ? 0.16 : 0);
-    if (isSeated) armR.rotation.x = -0.85;
+    armR.position.set(0.34, 0.08, 0);
     bodyGroup.add(armL, armR);
 
-    // Open book held in hands when seated!
-    if (isSeated) {
-      const book = new THREE.Mesh(GEO.book, MAT.book);
-      Toon.addOutline(book, 1.06, 0x2d2424);
-      book.position.set(0, 0.02, 0.36);
-      book.rotation.x = 0.35;
-      bodyGroup.add(book);
-    }
-
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 0.68;
+    bodyGroup.add(headGroup);
     const head = new THREE.Mesh(GEO.head, MAT.skin);
     Toon.addOutline(head, 1.07, 0x2d2424);
-    head.position.y = 0.68;
-    bodyGroup.add(head);
-
-    // Cute anime eyes
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), MAT.dark);
-    eyeL.position.set(-0.1, 0.7, 0.27);
-    const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
-    bodyGroup.add(eyeL, eyeR);
+    headGroup.add(head);
+    const eyeGeo = new THREE.SphereGeometry(0.036, 6, 6);
+    const eyeL = new THREE.Mesh(eyeGeo, MAT.dark);
+    eyeL.position.set(-0.1, 0.02, 0.27);
+    const eyeR = new THREE.Mesh(eyeGeo, MAT.dark);
+    eyeR.position.set(0.1, 0.02, 0.27);
+    headGroup.add(eyeL, eyeR);
 
     const hairColor = cfg.type === 'anime' ? (cfg.outfit || 0x3b2f2f) : 0x3d2c2e;
     const hair = new THREE.Mesh(GEO.hair, Toon.toonMat(hairColor));
-    hair.position.y = 0.72;
-    bodyGroup.add(hair);
+    hair.position.y = 0.04;
+    headGroup.add(hair);
 
     if (cfg.hat === 'cap') {
       const cap = new THREE.Mesh(GEO.cap, MAT.dark);
-      cap.position.y = 0.96;
-      bodyGroup.add(cap);
+      cap.position.y = 0.28;
+      headGroup.add(cap);
     } else if (cfg.hat === 'chef') {
       const chef = new THREE.Mesh(GEO.chefHat, MAT.white);
-      chef.position.y = 1.08;
-      bodyGroup.add(chef);
+      chef.position.y = 0.4;
+      headGroup.add(chef);
     } else if (cfg.hat === 'beret') {
       const beret = new THREE.Mesh(GEO.cap, Toon.toonMat(0xff5c8a));
-      beret.position.set(0.05, 0.98, 0);
+      beret.position.set(0.05, 0.3, 0);
       beret.rotation.z = -0.2;
-      bodyGroup.add(beret);
+      headGroup.add(beret);
     } else if (cfg.hat === 'glasses') {
       const gl = new THREE.Mesh(GEO.glasses, MAT.dark);
-      gl.position.set(0, 0.7, 0.28);
-      bodyGroup.add(gl);
+      gl.position.set(0, 0.02, 0.28);
+      headGroup.add(gl);
     }
 
-    // Subtle warm status ring & floating jewel
+    const prop = buildOutdoorProp(activity.kind);
+    if (prop) bodyGroup.add(prop);
+
     const ringColor = completed ? 0x40c057 : (cfg.type === 'anime' ? 0xff5c8a : 0xffb703);
     const ringMat = new THREE.MeshBasicMaterial({ color: ringColor, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
     const ring = new THREE.Mesh(GEO.ring, ringMat);
@@ -332,7 +377,153 @@
     gem.position.y = 2.68;
     root.add(gem);
 
-    return { root, charGroup, bodyGroup, armR, ringMat, gem, gemMat, isSeated, baseY: isSeated ? 0.88 : 1.04 };
+    return {
+      root, charGroup, bodyGroup, headGroup, armL, armR, eyeL, eyeR, prop,
+      ringMat, gem, gemMat, activity, isSeated,
+      baseY: isSeated ? 0.88 : 1.04, baseCharX: charGroup.position.x
+    };
+  }
+
+  // Outdoor activity animation + greeting blend (attend) when the
+  // player comes close: keepers bow, seated NPCs nod/wave, standing
+  // NPCs turn and wave; otherwise they keep doing their thing.
+  function animateOutdoorNpc(n, dt, time, player) {
+    const m = n.model;
+    const dx = player.x - n.x;
+    const dz = player.z - n.z;
+    const dist = Math.hypot(dx, dz);
+    const attendTarget = dist < 7 ? Math.min(1, (7 - dist) / 3.5) : 0;
+    n.attend = (n.attend || 0) + (attendTarget - (n.attend || 0)) * Math.min(1, dt * 4);
+    const a = n.attend;
+    const t = time + n.phase * 3.1;
+    const kind = m.activity.kind;
+    const P = {
+      armLx: 0.08, armLz: 0.14, armRx: 0.08, armRz: -0.14,
+      headX: 0, headY: Math.sin(t * 0.45) * 0.22,
+      bodyX: 0, bodyZ: Math.sin(t * 0.8) * 0.02, bob: Math.sin(t * 2.4) * 0.03,
+      charX: 0, propPos: null, propRotX: 0
+    };
+    const cyc = (period, from, to) => {
+      const u = ((t % period) + period) % period / period;
+      if (u < from || u > to) return 0;
+      return Math.sin(((u - from) / (to - from)) * Math.PI);
+    };
+    if (kind === 'counter') {
+      P.bodyX = 0.14; P.headX = 0.3; P.headY = Math.sin(t * 0.6) * 0.3;
+      P.charX = Math.sin(t * 0.35) * 0.5;
+      if (m.activity.motion === 'stir') {
+        P.armRx = -0.95 + Math.sin(t * 3.4) * 0.22;
+        P.armRz = -0.25 + Math.cos(t * 3.4) * 0.22;
+        P.armLx = -0.55;
+      } else {
+        const f = Math.sin(t * 1.9);
+        P.armLx = -0.8; P.armRx = -0.8;
+        P.armLz = 0.55 + f * 0.4; P.armRz = -0.55 - f * 0.4;
+      }
+    } else if (kind === 'sit_read') {
+      P.armLx = -0.85; P.armRx = -0.85; P.armLz = 0.32; P.armRz = -0.32;
+      P.headX = 0.42; P.headY = Math.sin(t * 0.7) * 0.12;
+      P.armRx -= cyc(6.5, 0.85, 1) * 0.55;
+      P.propPos = [0, -0.12, 0.38]; P.propRotX = 0.5;
+    } else if (kind === 'sit_phone' || kind === 'stand_phone') {
+      P.armLx = -0.95; P.armRx = -0.95; P.armLz = 0.3; P.armRz = -0.3;
+      P.headX = 0.46 - cyc(9, 0.82, 1) * 0.42;
+      P.armRx += Math.sin(t * 13) * 0.03;
+      P.propPos = [0, 0.02, 0.42]; P.propRotX = -0.35;
+    } else if (kind === 'sit_call') {
+      P.armRx = -2.35; P.armRz = -0.55;
+      P.armLx = -0.5 + Math.sin(t * 2.2) * 0.3; P.armLz = 0.4;
+      P.headY = Math.sin(t * 1.1) * 0.25;
+      P.bob += cyc(8, 0.6, 0.85) * Math.abs(Math.sin(t * 10)) * 0.035;
+      P.propPos = [0.34, 0.66, 0.08];
+    } else if (kind === 'sit_coffee') {
+      const sip = cyc(6, 0.55, 0.9);
+      P.armRx = -0.55 - sip * 1.25; P.armRz = -0.25;
+      P.armLx = -0.3; P.headX = 0.18 - sip * 0.38;
+      P.propPos = [0.3, -0.28 + sip * 0.78, 0.34 - sip * 0.1];
+    } else if (kind === 'sit_relax') {
+      const stretch = cyc(11, 0.8, 1);
+      P.bodyX = -0.13 + stretch * 0.1;
+      P.armLx = -0.45 - stretch * 2.1; P.armRx = -0.45 - stretch * 2.1;
+      P.armLz = 0.5; P.armRz = -0.5;
+      P.headX = 0.12 - stretch * 0.3; P.bob = Math.sin(t * 1.6) * 0.022;
+      P.headY = Math.sin(t * 0.4) * 0.4; // watching the street
+    } else if (kind === 'stand_photo') {
+      const shot = cyc(7, 0.3, 0.75);
+      P.armLx = -0.4 - shot * 1.15; P.armRx = -0.4 - shot * 1.15;
+      P.armLz = 0.3; P.armRz = -0.3;
+      P.headX = 0.15 - shot * 0.2; P.headY = Math.sin(t * 0.5) * 0.35;
+      P.propPos = [0, -0.15 + shot * 0.62, 0.42];
+    } else if (kind === 'stand_chat') {
+      P.armLx = -0.55 + Math.sin(t * 2.6) * 0.35;
+      P.armRx = -0.55 + Math.cos(t * 2.3) * 0.35;
+      P.armLz = 0.45; P.armRz = -0.45;
+      P.headX = Math.sin(t * 2.6) * 0.09; P.headY = Math.sin(t * 0.9) * 0.3;
+      P.bob += cyc(7, 0.55, 0.8) * Math.abs(Math.sin(t * 11)) * 0.04;
+    } else if (kind === 'stand_lean') {
+      P.bodyZ = 0.13; P.armLx = -0.55; P.armRx = -0.55;
+      P.armLz = 0.62; P.armRz = -0.62;
+      P.headX = 0.1; P.headY = Math.sin(t * 0.4) * 0.45;
+      P.bob = Math.sin(t * 2.1) * 0.018;
+    } else if (kind === 'stand_stretch') {
+      const side = Math.sin(t * 1.15);
+      P.armLx = -2.6 + side * 0.5; P.armRx = -2.6 - side * 0.5;
+      P.armLz = 0.35; P.armRz = -0.35;
+      P.bodyZ = side * 0.14; P.headX = -0.2;
+      P.bob = Math.abs(Math.sin(t * 2.3)) * 0.045;
+    }
+
+    const isKeeper = kind === 'counter';
+    const G = {
+      armLx: m.isSeated ? -0.4 : 0.08, armLz: 0.16,
+      armRx: m.isSeated ? -1.7 : 2.25,
+      armRz: (m.isSeated ? -0.3 : -0.25) + Math.sin(time * 8 + n.phase) * 0.32,
+      headX: isKeeper ? 0.3 : 0.02, headY: 0,
+      bodyX: isKeeper ? 0.32 + Math.sin(t * 2.2) * 0.1 : 0.06, bodyZ: 0,
+      bob: Math.abs(Math.sin(time * 4 + n.phase)) * 0.025, charX: 0
+    };
+    if (isKeeper) { G.armRx = -0.5; G.armRz = -0.2; }
+    const mix = (k) => P[k] * (1 - a) + G[k] * a;
+    const damp = Math.min(1, dt * 8);
+    const setRot = (obj, axis, target) => { obj.rotation[axis] += (target - obj.rotation[axis]) * damp; };
+    setRot(m.armL, 'x', mix('armLx')); setRot(m.armL, 'z', mix('armLz'));
+    setRot(m.armR, 'x', mix('armRx')); setRot(m.armR, 'z', mix('armRz'));
+    setRot(m.bodyGroup, 'x', mix('bodyX')); setRot(m.bodyGroup, 'z', mix('bodyZ'));
+    m.bodyGroup.position.y = m.baseY + mix('bob');
+    m.charGroup.position.x = m.baseCharX + P.charX * (1 - a);
+
+    if (m.baseYaw === undefined) m.baseYaw = m.root.rotation.y;
+    if (!m.isSeated) {
+      const playerYaw = Math.atan2(dx, dz);
+      let diff = playerYaw - m.baseYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const targetYaw = m.baseYaw + diff * a * 0.9;
+      let cur = targetYaw - m.root.rotation.y;
+      while (cur > Math.PI) cur -= Math.PI * 2;
+      while (cur < -Math.PI) cur += Math.PI * 2;
+      m.root.rotation.y += cur * Math.min(1, dt * 5);
+    }
+    let headYaw = P.headY * (1 - a);
+    if (a > 0.02) {
+      let rel = Math.atan2(dx, dz) - m.root.rotation.y;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      headYaw += Math.max(-0.75, Math.min(0.75, rel)) * a;
+    }
+    setRot(m.headGroup, 'y', headYaw);
+    setRot(m.headGroup, 'x', mix('headX'));
+
+    const blink = ((time * 0.9 + n.phase * 2.7) % 3.4) > 3.28 ? 0.12 : 1;
+    m.eyeL.scale.y = blink;
+    m.eyeR.scale.y = blink;
+
+    if (m.prop && P.propPos) {
+      m.prop.position.set(P.propPos[0], P.propPos[1] - a * 0.12, P.propPos[2]);
+      m.prop.rotation.x = P.propRotX || 0;
+    }
+    m.gem.rotation.y += dt * 2.2;
+    m.gem.position.y = 2.68 + Math.sin(time * 3.0 + n.phase) * 0.1;
   }
 
   function buildGpsVisuals(parentGroup) {
@@ -493,22 +684,7 @@
       const dz = player.z - n.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist < 48) {
-        n.model.bodyGroup.position.y = n.model.baseY + Math.sin(time * 2.4 + n.phase) * 0.035;
-        n.model.gem.rotation.y += dt * 2.2;
-        n.model.gem.position.y = 2.68 + Math.sin(time * 3.0 + n.phase) * 0.1;
-
-        if (!n.model.isSeated && dist < 13) {
-          const localYaw = Math.atan2(dx, dz) - n.model.root.rotation.y;
-          let diff = localYaw - n.model.charGroup.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          n.model.charGroup.rotation.y += diff * Math.min(1, dt * 6);
-          n.model.armR.rotation.z = 2.3 + Math.sin(time * 8 + n.phase) * 0.35;
-        } else if (!n.model.isSeated) {
-          n.model.armR.rotation.z *= 0.88;
-        }
-      }
+      if (dist < 48) animateOutdoorNpc(n, dt, time, player);
 
       if (dist < bestD) { bestD = dist; nearest = n; }
       if (!hideLabels && dist < 34) visibleCandidates.push({ el: n.labelEl, x: n.x, y: 3.15, z: n.z, dist });

@@ -289,6 +289,9 @@
     pedHead: new THREE.SphereGeometry(0.24, 10, 8),
     pedHair: new THREE.SphereGeometry(0.26, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58),
     pedBag: new THREE.BoxGeometry(0.26, 0.34, 0.12),
+    pedArm: new THREE.CapsuleGeometry(0.07, 0.26, 4, 6),
+    pedPhone: new THREE.BoxGeometry(0.14, 0.24, 0.03),
+    pedCup: new THREE.CylinderGeometry(0.075, 0.06, 0.15, 8),
     // Sparrows & Pigeons
     birdBody: new THREE.SphereGeometry(0.18, 8, 6),
     birdHead: new THREE.SphereGeometry(0.12, 7, 6),
@@ -868,19 +871,32 @@
     const torso = new THREE.Mesh(GEO.pedTorso, outfitMat);
     Toon.addOutline(torso, 1.06, 0x2d2424);
     torso.position.y = 0.96;
+    // Arms (they had none — walking looked like gliding pegs) plus a
+    // per-pedestrian habit: phone / coffee / bag / free arm swing.
+    const armL = new THREE.Mesh(GEO.pedArm, outfitMat);
+    armL.position.set(-0.28, 1.05, 0);
+    const armR = new THREE.Mesh(GEO.pedArm, outfitMat);
+    armR.position.set(0.28, 1.05, 0);
+    const habit = ['swing', 'phone', 'coffee', 'bag', 'swing', 'call'][idx % 6];
+    let prop = null;
+    if (habit === 'phone' || habit === 'call') {
+      prop = new THREE.Mesh(GEO.pedPhone, MAT.dark || Toon.toonMat(0x2d2424));
+    } else if (habit === 'coffee') {
+      prop = new THREE.Mesh(GEO.pedCup, MAT.white || Toon.toonMat(0xfffdf7));
+    } else if (habit === 'bag') {
+      prop = new THREE.Mesh(GEO.pedBag, MAT.flowers[idx % MAT.flowers.length]);
+      prop.position.set(0.34, 0.72, 0.05);
+    }
+    if (prop) g.add(prop);
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 1.54;
     const head = new THREE.Mesh(GEO.pedHead, MAT.skin);
     Toon.addOutline(head, 1.07, 0x2d2424);
-    head.position.y = 1.54;
     const hair = new THREE.Mesh(GEO.pedHair, hairMat);
-    hair.position.y = 1.58;
-    g.add(legL, legR, torso, head, hair);
-
-    if (idx % 3 === 0) {
-      const bag = new THREE.Mesh(GEO.pedBag, MAT.flowers[idx % MAT.flowers.length]);
-      bag.position.set(0.28, 0.72, 0.05);
-      g.add(bag);
-    }
-    return { group: g, legL, legR, torso };
+    hair.position.y = 0.04;
+    headGroup.add(head, hair);
+    g.add(legL, legR, torso, armL, armR, headGroup);
+    return { group: g, legL, legR, torso, armL, armR, headGroup, habit, prop };
   }
 
   function makeCloud(x, y, z, scale) {
@@ -1568,7 +1584,32 @@
         const walkSwing = Math.sin(time * 7.5 + p.phase) * 0.45;
         p.legL.rotation.x = walkSwing;
         p.legR.rotation.x = -walkSwing;
-        p.torso.position.y = 0.96;
+        p.torso.position.y = 0.96 + Math.abs(Math.cos(time * 7.5 + p.phase)) * 0.035;
+        // Arms counter-swing; phone/coffee/call habits pin one arm.
+        p.armL.rotation.x = -walkSwing * 0.8;
+        p.armR.rotation.x = walkSwing * 0.8;
+        p.armL.rotation.z = 0.12;
+        p.armR.rotation.z = -0.12;
+        p.headGroup.rotation.x = Math.sin(time * 3.75 + p.phase) * 0.04;
+        p.headGroup.rotation.y = Math.sin(time * 0.5 + p.phase) * 0.3;
+        if (p.habit === 'phone') {
+          p.armR.rotation.x = -1.0;
+          p.headGroup.rotation.x = 0.42;
+          if (p.prop) p.prop.position.set(0.16, 1.08, 0.34);
+        } else if (p.habit === 'call') {
+          p.armR.rotation.x = -2.3;
+          p.armR.rotation.z = -0.5;
+          p.headGroup.rotation.z = 0.1;
+          if (p.prop) p.prop.position.set(0.27, 1.52, 0.05);
+        } else if (p.habit === 'coffee') {
+          const sip = Math.max(0, Math.sin(time * 0.55 + p.phase)) ** 6;
+          p.armR.rotation.x = -0.55 - sip * 1.15;
+          p.headGroup.rotation.x = 0.08 - sip * 0.3;
+          if (p.prop) p.prop.position.set(0.3, 0.78 + sip * 0.62, 0.3 - sip * 0.08);
+        } else if (p.habit === 'bag') {
+          p.armR.rotation.x = walkSwing * 0.25;
+          if (p.prop) p.prop.position.y = 0.72 + Math.abs(Math.cos(time * 7.5 + p.phase)) * 0.03;
+        }
         const x = a[0] + dx * p.t;
         const z = a[1] + dz * p.t;
         p.group.position.set(x, 0, z);
@@ -1577,6 +1618,15 @@
         // Politely stop, turn toward player, and give a subtle greeting bounce!
         p.legL.rotation.x *= 0.82;
         p.legR.rotation.x *= 0.82;
+        p.armL.rotation.x *= 0.85;
+        if (p.reactTimer > 0) {
+          p.armR.rotation.x = 2.2 + Math.sin(time * 10 + p.phase) * 0.3; // wave
+          p.armR.rotation.z = -0.3;
+        } else {
+          p.armR.rotation.x *= 0.85;
+        }
+        p.headGroup.rotation.x *= 0.85;
+        p.headGroup.rotation.z = 0;
         p.torso.position.y = 0.96 + (p.reactTimer > 0 ? Math.abs(Math.sin(time * 12)) * 0.08 : 0);
         p.group.position.set(curX, 0, curZ);
         if (player) {

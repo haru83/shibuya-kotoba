@@ -256,25 +256,179 @@
     return g;
   }
 
-  function buildIndoorNpcModel(cfg, completed) {
+
+  // NPC life pass: every indoor NPC gets a shop-appropriate activity so
+  // nobody just stands frozen in the room. Staff behind the counter work
+  // (stir/type/wipe/fold/pour...), seated guests read / sip / eat / type /
+  // chat on the phone, standing guests browse, lean, carry, stretch...
+  // Assignment is deterministic (hash + index) so a shop always shows the
+  // same lively mix, and dialogue/affinity data is untouched.
+  const COUNTER_MOTIONS = {
+    shop_ramen: 'stir', shop_salon: 'snip', shop_markcity: 'pour',
+    shop_ryokan: 'tea', shop_pharmacy: 'count', shop_bic: 'repair',
+    shop_cinema: 'scoop', shop_109: 'fold', shop_seibu: 'fold',
+    shop_bank: 'type', shop_station: 'type', shop_hotel: 'type',
+    shop_clinic: 'write', shop_hikarie: 'type', shop_dojo: 'shelve'
+  };
+  const SIT_ACTIVITIES = {
+    shop_ramen: ['sit_eat', 'sit_chat', 'sit_phone'],
+    shop_hikarie: ['sit_laptop', 'sit_write', 'sit_call', 'sit_chat', 'sit_coffee'],
+    shop_markcity: ['sit_coffee', 'sit_read', 'sit_call', 'sit_chat'],
+    shop_salon: ['sit_phone', 'sit_read', 'sit_call'],
+    shop_hotel: ['sit_coffee', 'sit_read', 'sit_relax'],
+    shop_ryokan: ['sit_coffee', 'sit_read', 'sit_relax'],
+    shop_dojo: ['sit_read', 'sit_laptop', 'sit_phone', 'sit_chat'],
+    shop_bank: ['sit_read', 'sit_phone'],
+    shop_station: ['sit_phone', 'sit_relax'],
+    shop_clinic: ['sit_phone', 'sit_read']
+  };
+  const STAND_ACTIVITIES = {
+    shop_109: ['stand_browse', 'stand_phone', 'stand_pose', 'stand_chat'],
+    shop_seibu: ['stand_browse', 'stand_pose', 'stand_phone'],
+    shop_bic: ['stand_browse', 'stand_think', 'stand_phone'],
+    shop_pharmacy: ['stand_browse', 'stand_shelve', 'stand_phone'],
+    shop_cinema: ['stand_phone', 'stand_chat', 'stand_lean'],
+    shop_dojo: ['stand_stretch', 'stand_chat', 'stand_pose', 'stand_read'],
+    shop_hikarie: ['stand_chat', 'stand_call', 'stand_carry'],
+    shop_markcity: ['stand_think', 'stand_chat'],
+    shop_salon: ['stand_sweep', 'stand_browse'],
+    shop_ramen: ['stand_tray', 'stand_chat']
+  };
+  function npcHash(str) {
+    let h = 0;
+    for (let i = 0; i < (str || '').length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return h;
+  }
+  function pickIndoorActivity(cfg, idx, shopId) {
+    const seated = cfg.pose === 'sit';
+    const behindCounter = !seated && (cfg.iz || 0) < -3.4 && Math.abs(cfg.ix || 0) < 1.2;
+    if (behindCounter) return { kind: 'counter', motion: COUNTER_MOTIONS[shopId] || 'wipe' };
+    if (seated && shopId === 'shop_ramen' && idx === 1) return { kind: 'sit_eat', motion: null };
+    const list = seated
+      ? (SIT_ACTIVITIES[shopId] || ['sit_read', 'sit_phone', 'sit_coffee', 'sit_relax'])
+      : (STAND_ACTIVITIES[shopId] || ['stand_phone', 'stand_chat', 'stand_lean', 'stand_browse']);
+    return { kind: list[(npcHash(cfg.id) + idx) % list.length], motion: null };
+  }
+
+  function buildActivityProp(kind) {
+    const g = new THREE.Group();
+    const dark = Toon.toonMat(0x2d2424);
+    const white = Toon.toonMat(0xfffdf7);
+    if (kind.endsWith('_phone') || kind.endsWith('_call')) {
+      const phone = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.3, 0.035), dark);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.24),
+        new THREE.MeshBasicMaterial({ color: 0x9be7ff }));
+      scr.position.z = 0.02;
+      g.add(phone, scr);
+    } else if (kind.endsWith('_read')) {
+      const cover = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.3), Toon.toonMat(0xe76f51));
+      Toon.addOutline(cover, 1.06, 0x2d2424);
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.045, 0.26), white);
+      pages.position.y = 0.025;
+      g.add(cover, pages);
+    } else if (kind.endsWith('_coffee')) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.075, 0.18, 10), white);
+      Toon.addOutline(cup, 1.07, 0x2d2424);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.09, 0.08, 10), Toon.toonMat(0xc08552));
+      g.add(cup, sleeve);
+    } else if (kind === 'sit_eat') {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.12, 0.14, 12), Toon.toonMat(0xe63946));
+      Toon.addOutline(bowl, 1.06, 0x2d2424);
+      const soup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      soup.position.y = 0.06;
+      g.add(bowl, soup);
+    } else if (kind === 'sit_laptop') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.04, 0.36), dark);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.36, 0.03), dark);
+      lid.position.set(0, 0.17, -0.18);
+      lid.rotation.x = -0.28;
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.28),
+        new THREE.MeshBasicMaterial({ color: 0x90e0ef }));
+      scr.position.set(0, 0.17, -0.16);
+      scr.rotation.x = -0.28;
+      g.add(base, lid, scr);
+    } else if (kind === 'sit_write' || kind === 'stand_think') {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.035), Toon.toonMat(0xb07d52));
+      const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.37), white);
+      paper.position.z = 0.02;
+      g.add(board, paper);
+    } else if (kind === 'stand_carry' || kind === 'stand_shelve') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.42, 0.42), Toon.toonMat(0xd9a066));
+      Toon.addOutline(box, 1.05, 0x2d2424);
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.1), Toon.toonMat(0xfff3d6));
+      tape.position.y = 0.12;
+      g.add(box, tape);
+    } else if (kind === 'stand_tray') {
+      const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.035, 14), dark);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.16, 10), white);
+      cup.position.set(0.1, 0.1, 0);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.11, 12), Toon.toonMat(0xe63946));
+      bowl.position.set(-0.13, 0.07, 0.05);
+      g.add(tray, cup, bowl);
+    } else if (kind === 'stand_sweep') {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), Toon.toonMat(0xb07d52));
+      stick.rotation.z = 0.5;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.12), Toon.toonMat(0xe9c46a));
+      head.position.set(-0.38, -0.72, 0);
+      g.add(stick, head);
+    } else if (kind === 'stand_browse') {
+      const item = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.14), Toon.toonMat(0xff8fab));
+      Toon.addOutline(item, 1.06, 0x2d2424);
+      g.add(item);
+    }
+    return g.children.length ? g : null;
+  }
+
+  function buildIndoorNpcModel(cfg, completed, activity, shopId) {
     const root = new THREE.Group();
     root.position.set(cfg.ix || 0, 0, cfg.iz || -2);
     root.rotation.y = cfg.iyaw || 0;
     root.add(Toon.makeContactShadow(0.55, 0.7));
 
     const isSeated = cfg.pose === 'sit';
+    const act = activity || { kind: isSeated ? 'sit_read' : 'stand_phone', motion: null };
     const outfitMat = Toon.toonMat(cfg.outfit || 0x38bdf8);
     const skinMat = Toon.toonMat(0xffe1c6);
     const darkMat = Toon.toonMat(0x2d2424);
+    const pantsMat = Toon.toonMat(0x4a5568);
 
-    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.68, 8), Toon.toonMat(0x4a5568));
+    // Two legs so seated / leaning silhouettes read as a pose, not a peg.
+    const legGeo = new THREE.CylinderGeometry(0.095, 0.11, 0.68, 7);
+    const legL = new THREE.Mesh(legGeo, pantsMat);
+    const legR = new THREE.Mesh(legGeo, pantsMat);
     if (isSeated) {
-      legs.rotation.x = Math.PI / 2.2;
-      legs.position.set(0, 0.48, 0.22);
+      legL.rotation.x = Math.PI / 2.2;
+      legL.position.set(-0.13, 0.48, 0.22);
+      legR.rotation.x = Math.PI / 2.2;
+      legR.position.set(0.13, 0.48, 0.22);
+      if (act.kind === 'sit_relax' || act.kind === 'sit_read') {
+        legR.rotation.z = 0.35; // crossed ankle, settled in
+        legR.position.x = 0.05;
+      }
     } else {
-      legs.position.y = 0.34;
+      legL.position.set(-0.12, 0.34, 0);
+      legR.position.set(0.12, 0.34, 0);
+      if (act.kind === 'stand_lean') { legL.rotation.z = 0.14; legR.position.z = 0.1; }
+      if (act.kind === 'stand_pose') { legL.position.x = -0.18; legR.position.x = 0.18; }
     }
-    root.add(legs);
+    root.add(legL, legR);
+
+    // A chair under seated guests in shops without aligned seating
+    // (ramen stools / hotel sofas / ryokan zabuton already sit right).
+    if (isSeated && !['shop_ramen', 'shop_hotel', 'shop_ryokan'].includes(shopId)) {
+      const chairMat = Toon.toonMat(0x8d6e63);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.1, 0.72), chairMat);
+      seat.position.set(0, 0.46, -0.08);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.85, 0.1), chairMat);
+      back.position.set(0, 0.9, -0.42);
+      root.add(seat, back);
+      for (const [lx, lz] of [[-0.32, 0.22], [0.32, 0.22], [-0.32, -0.36], [0.32, -0.36]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.46, 6), chairMat);
+        leg.position.set(lx, 0.23, lz);
+        root.add(leg);
+      }
+    }
 
     const bodyGroup = new THREE.Group();
     bodyGroup.position.y = isSeated ? 0.88 : 1.04;
@@ -284,6 +438,14 @@
     Toon.addOutline(torso, 1.06, 0x2d2424);
     bodyGroup.add(torso);
 
+    if (cfg.hat === 'cape') {
+      const cape = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.05, 9, 1, true),
+        new THREE.MeshToonMaterial({ color: 0x3b2d5c, gradientMap: Toon.getToonGradient(), side: THREE.DoubleSide }));
+      cape.position.set(0, -0.18, -0.24);
+      cape.rotation.x = 0.16;
+      bodyGroup.add(cape);
+    }
+
     const armGeo = new THREE.CapsuleGeometry(0.085, 0.32, 4, 6);
     const armL = new THREE.Mesh(armGeo, outfitMat);
     armL.position.set(-0.34, 0.08, 0);
@@ -291,42 +453,53 @@
     armR.position.set(0.34, 0.08, 0);
     bodyGroup.add(armL, armR);
 
+    // Head group so gaze / nod / bow animate independently of the body.
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 0.68;
+    bodyGroup.add(headGroup);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), skinMat);
     Toon.addOutline(head, 1.07, 0x2d2424);
-    head.position.y = 0.68;
-    bodyGroup.add(head);
-
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.044, 6, 6), darkMat);
-    eyeL.position.set(-0.1, 0.72, 0.27);
-    const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
+    headGroup.add(head);
+    const eyeGeo = new THREE.SphereGeometry(0.044, 6, 6);
+    const eyeL = new THREE.Mesh(eyeGeo, darkMat);
+    eyeL.position.set(-0.1, 0.04, 0.27);
+    const eyeR = new THREE.Mesh(eyeGeo, darkMat);
+    eyeR.position.set(0.1, 0.04, 0.27);
     const blushMat = new THREE.MeshBasicMaterial({ color: 0xff8fab });
     const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), blushMat);
-    blushL.position.set(-0.16, 0.65, 0.25);
+    blushL.position.set(-0.16, -0.03, 0.25);
     const blushR = blushL.clone(); blushR.position.x = 0.16;
-    bodyGroup.add(eyeL, eyeR, blushL, blushR);
+    headGroup.add(eyeL, eyeR, blushL, blushR);
 
     const hair = new THREE.Mesh(
       new THREE.SphereGeometry(0.325, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
       Toon.toonMat(cfg.type === 'anime' ? (cfg.outfit || 0x3b2f2f) : 0x3d2c2e)
     );
-    hair.position.set(0, 0.72, -0.02);
+    hair.position.set(0, 0.04, -0.02);
     hair.rotation.x = -0.32;
-    bodyGroup.add(hair);
+    headGroup.add(hair);
 
     if (cfg.hat === 'chef') {
       const chef = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.36, 10), Toon.toonMat(0xfffdf7));
-      chef.position.y = 1.08;
-      bodyGroup.add(chef);
+      chef.position.y = 0.4;
+      headGroup.add(chef);
     } else if (cfg.hat === 'cap') {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.14, 10), darkMat);
-      cap.position.y = 0.96;
-      bodyGroup.add(cap);
+      cap.position.y = 0.28;
+      headGroup.add(cap);
     } else if (cfg.hat === 'beret') {
       const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.14, 10), Toon.toonMat(0xff5c8a));
-      beret.position.set(0.05, 0.98, 0);
+      beret.position.set(0.05, 0.3, 0);
       beret.rotation.z = -0.2;
-      bodyGroup.add(beret);
+      headGroup.add(beret);
+    } else if (cfg.hat === 'glasses') {
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.07), darkMat);
+      gl.position.set(0, 0.04, 0.28);
+      headGroup.add(gl);
     }
+
+    const prop = buildActivityProp(act.kind);
+    if (prop) bodyGroup.add(prop);
 
     const col = completed ? 0x40c057 : (cfg.type === 'anime' ? 0xff5c8a : 0xffb703);
     const ringMat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
@@ -340,7 +513,239 @@
     gem.position.y = 2.52;
     root.add(gem);
 
-    return { root, bodyGroup, armR, ringMat, gem, gemMat, baseY: isSeated ? 0.88 : 1.04, isSeated };
+    return {
+      root, bodyGroup, headGroup, armL, armR, eyeL, eyeR, prop,
+      ringMat, gem, gemMat, activity: act,
+      baseY: isSeated ? 0.88 : 1.04, isSeated,
+      baseYaw: cfg.iyaw || 0, baseX: cfg.ix || 0
+    };
+  }
+
+
+  // Pose targets per activity, blended with a greeting pose as the
+  // player approaches (attend 0..1): staff bow, seated guests nod and
+  // wave a little, standing guests turn and wave. Activity resumes
+  // when the player walks away. All cheap sines — max 6 NPCs indoors.
+  function indoorPoseTargets(n, time) {
+    const t = time + n.phase * 3.1;
+    const kind = n.model.activity.kind;
+    const motion = n.model.activity.motion;
+    const P = {
+      armLx: 0.08, armLz: 0.14, armRx: 0.08, armRz: -0.14,
+      headX: 0, headY: Math.sin(t * 0.45) * 0.22,
+      bodyX: 0, bodyZ: Math.sin(t * 0.8) * 0.02, bob: Math.sin(t * 2.5) * 0.03,
+      rootX: 0, propPos: null, propRotX: 0
+    };
+    const cyc = (period, from, to) => { // smooth 0..1 window inside a cycle
+      const u = ((t % period) + period) % period / period;
+      if (u < from || u > to) return 0;
+      const v = (u - from) / (to - from);
+      return Math.sin(v * Math.PI);
+    };
+    if (kind === 'counter') {
+      P.bodyX = 0.14; P.headX = 0.3; P.headY = Math.sin(t * 0.6) * 0.3;
+      P.rootX = Math.sin(t * 0.35) * 0.55; // pacing behind the counter
+      if (motion === 'stir') {
+        P.armRx = -0.95 + Math.sin(t * 3.4) * 0.22; P.armRz = -0.25 + Math.cos(t * 3.4) * 0.22;
+        P.armLx = -0.55; P.bodyZ = Math.sin(t * 1.7) * 0.05;
+      } else if (motion === 'type' || motion === 'write') {
+        P.armLx = -0.85 + Math.sin(t * 11) * 0.07; P.armRx = -0.85 + Math.cos(t * 11) * 0.07;
+        P.headX = 0.38 - cyc(7, 0.8, 1) * 0.3;
+      } else if (motion === 'fold') {
+        const f = Math.sin(t * 1.9);
+        P.armLx = -0.8; P.armRx = -0.8; P.armLz = 0.55 + f * 0.4; P.armRz = -0.55 - f * 0.4;
+      } else if (motion === 'pour' || motion === 'tea') {
+        P.armRx = -1.25; P.armRz = -0.5 + Math.sin(t * 0.9) * 0.12;
+        P.armLx = -0.7; P.headX = 0.42; P.rootX = Math.sin(t * 0.3) * 0.3;
+      } else if (motion === 'snip') {
+        P.armRx = -1.05 + Math.sin(t * 9) * 0.06; P.armLx = -1.15 + Math.sin(t * 1.4) * 0.15;
+        P.headY = Math.sin(t * 1.4) * 0.35;
+      } else if (motion === 'count') {
+        P.armRx = -0.8 + Math.abs(Math.sin(t * 4.2)) * -0.25; P.armLx = -0.6;
+        P.headX = 0.4 + Math.sin(t * 4.2) * 0.05;
+      } else if (motion === 'scoop') {
+        P.armRx = -0.7 - cyc(2.6, 0, 0.55) * 0.65; P.armLx = -0.75;
+        P.bodyX = 0.14 + cyc(2.6, 0, 0.55) * 0.16;
+      } else if (motion === 'repair') {
+        P.armRx = -0.95; P.armRz = -0.3 + Math.sin(t * 5.2) * 0.16;
+        P.armLx = -0.85; P.headX = 0.48; P.rootX = 0;
+      } else if (motion === 'shelve') {
+        const reach = cyc(4.4, 0.1, 0.6);
+        P.armRx = -0.5 - reach * 1.5; P.armLx = -0.65;
+        P.headX = 0.15 - reach * 0.45; P.bodyX = 0.06 - reach * 0.1;
+      } else { // wipe
+        P.armRx = -0.9; P.armRz = -0.2 + Math.sin(t * 2.6) * 0.55;
+        P.armLx = -0.35; P.bodyZ = Math.sin(t * 2.6) * 0.07;
+      }
+    } else if (kind === 'sit_read' || kind === 'stand_read') {
+      P.armLx = -0.85; P.armRx = -0.85; P.armLz = 0.32; P.armRz = -0.32;
+      P.headX = 0.42; P.headY = Math.sin(t * 0.7) * 0.12;
+      P.armRx -= cyc(6.5, 0.85, 1) * 0.55; // page turn flick
+      P.propPos = [0, -0.12, 0.38]; P.propRotX = 0.5;
+    } else if (kind === 'sit_phone' || kind === 'stand_phone') {
+      P.armLx = -0.95; P.armRx = -0.95; P.armLz = 0.3; P.armRz = -0.3;
+      P.headX = 0.46 - cyc(9, 0.82, 1) * 0.42; // occasional look up
+      P.armRx += Math.sin(t * 13) * 0.03; // thumb tapping
+      P.propPos = [0, 0.02, 0.42]; P.propRotX = -0.35;
+    } else if (kind === 'sit_call' || kind === 'stand_call') {
+      P.armRx = -2.35; P.armRz = -0.55; // phone to ear
+      P.armLx = -0.5 + Math.sin(t * 2.2) * 0.3; P.armLz = 0.4;
+      P.headX = 0.08; P.headY = Math.sin(t * 1.1) * 0.25;
+      P.bob += cyc(8, 0.6, 0.85) * Math.abs(Math.sin(t * 10)) * 0.035; // laugh
+      P.propPos = [0.34, 0.66, 0.08];
+    } else if (kind === 'sit_coffee') {
+      const sip = cyc(6, 0.55, 0.9);
+      P.armRx = -0.55 - sip * 1.25; P.armRz = -0.25;
+      P.armLx = -0.3; P.headX = 0.18 - sip * 0.38;
+      P.propPos = [0.3, -0.28 + sip * 0.78, 0.34 - sip * 0.1];
+    } else if (kind === 'sit_eat') {
+      const bite = cyc(3.2, 0.45, 0.85);
+      P.armLx = -0.8; P.armLz = 0.3;
+      P.armRx = -0.75 - bite * 1.05; P.armRz = -0.3;
+      P.headX = 0.34 - bite * 0.2 + Math.sin(t * 7) * 0.02 * bite; // chewing
+      P.propPos = [-0.18, -0.22, 0.4];
+    } else if (kind === 'sit_laptop') {
+      P.armLx = -0.8 + Math.sin(t * 12) * 0.06; P.armRx = -0.8 + Math.cos(t * 12) * 0.06;
+      P.headX = 0.4 - cyc(8, 0.85, 1) * 0.35;
+      P.propPos = [0, -0.3, 0.42]; P.propRotX = 0.12;
+    } else if (kind === 'sit_write') {
+      P.armLx = -0.75; P.armRx = -0.85 + Math.sin(t * 9) * 0.05;
+      P.armRz = -0.3 + Math.cos(t * 9) * 0.05; P.headX = 0.45;
+      P.propPos = [-0.08, -0.26, 0.4]; P.propRotX = 0.65;
+    } else if (kind === 'sit_chat' || kind === 'stand_chat') {
+      P.armLx = -0.55 + Math.sin(t * 2.6) * 0.35;
+      P.armRx = -0.55 + Math.cos(t * 2.3) * 0.35;
+      P.armLz = 0.45; P.armRz = -0.45;
+      P.headX = Math.sin(t * 2.6) * 0.09; P.headY = Math.sin(t * 0.9) * 0.3;
+      P.bob += cyc(7, 0.55, 0.8) * Math.abs(Math.sin(t * 11)) * 0.04;
+    } else if (kind === 'sit_relax') {
+      const stretch = cyc(11, 0.8, 1);
+      P.bodyX = -0.13 + stretch * 0.1;
+      P.armLx = -0.45 - stretch * 2.1; P.armRx = -0.45 - stretch * 2.1;
+      P.armLz = 0.5; P.armRz = -0.5;
+      P.headX = 0.12 - stretch * 0.3; P.bob = Math.sin(t * 1.6) * 0.022;
+    } else if (kind === 'stand_browse') {
+      const reach = cyc(5, 0.15, 0.65);
+      P.armRx = -0.65 - reach * 1.15; P.armLx = -0.55;
+      P.headX = 0.22 - reach * 0.4; P.headY = Math.sin(t * 0.8) * 0.4;
+      P.rootX = Math.sin(t * 0.45) * 0.3;
+      P.propPos = [-0.3, -0.3, 0.3];
+    } else if (kind === 'stand_shelve') {
+      const lift = cyc(4.6, 0.1, 0.6);
+      P.armLx = -0.85 - lift * 1.3; P.armRx = -0.85 - lift * 1.3;
+      P.armLz = 0.35; P.armRz = -0.35;
+      P.headX = 0.1 - lift * 0.5; P.bob += lift * 0.05;
+      P.propPos = [0, -0.25 + lift * 0.95, 0.42];
+    } else if (kind === 'stand_carry') {
+      P.armLx = -0.9; P.armRx = -0.9; P.armLz = 0.38; P.armRz = -0.38;
+      P.bodyX = 0.08; P.bob = Math.abs(Math.sin(t * 3.4)) * 0.035;
+      P.headY = Math.sin(t * 0.7) * 0.35;
+      P.propPos = [0, -0.28, 0.45];
+    } else if (kind === 'stand_tray') {
+      P.armRx = -1.05; P.armRz = -0.35;
+      P.armLx = Math.sin(t * 3.2) * 0.3;
+      P.bob = Math.abs(Math.sin(t * 3.2)) * 0.04;
+      P.headY = Math.sin(t * 0.9) * 0.4;
+      P.propPos = [0.42, -0.18, 0.3];
+    } else if (kind === 'stand_sweep') {
+      P.armLx = -0.75; P.armRx = -0.95;
+      P.bodyX = 0.22; P.bodyZ = Math.sin(t * 1.8) * 0.1;
+      P.headX = 0.4; P.rootX = Math.sin(t * 1.8) * 0.22;
+      P.propPos = [0.15, -0.35, 0.5]; P.propRotX = 0.4;
+    } else if (kind === 'stand_lean') {
+      P.bodyZ = 0.13; P.armLx = -0.55; P.armRx = -0.55;
+      P.armLz = 0.62; P.armRz = -0.62; // arms crossed
+      P.headX = 0.1; P.headY = Math.sin(t * 0.4) * 0.45;
+      P.bob = Math.sin(t * 2.1) * 0.018;
+    } else if (kind === 'stand_pose') {
+      P.armLx = -0.6; P.armRx = -0.6; P.armLz = 0.7; P.armRz = -0.7;
+      P.headX = -0.16; P.bodyX = -0.06;
+      P.headY = Math.sin(t * 0.35) * 0.18;
+      P.bob = Math.sin(t * 1.9) * 0.02;
+    } else if (kind === 'stand_think') {
+      P.armLx = -0.55; P.armLz = 0.6;
+      P.armRx = -2.15; P.armRz = -0.35; // hand to chin
+      P.headX = 0.24 + Math.sin(t * 1.3) * 0.05;
+      P.headY = Math.sin(t * 0.5) * 0.2;
+      P.propPos = [-0.32, -0.3, 0.28]; P.propRotX = 0.3;
+    } else if (kind === 'stand_stretch') {
+      const side = Math.sin(t * 1.15);
+      P.armLx = -2.6 + side * 0.5; P.armRx = -2.6 - side * 0.5;
+      P.armLz = 0.35; P.armRz = -0.35;
+      P.bodyZ = side * 0.14; P.headX = -0.2;
+      P.bob = Math.abs(Math.sin(t * 2.3)) * 0.045;
+    }
+    return P;
+  }
+
+  function animateIndoorNpc(n, dt, time, player) {
+    const m = n.model;
+    const dx = player.x - n.x;
+    const dz = player.z - n.z;
+    const dist = Math.hypot(dx, dz);
+    const attendTarget = dist < 5.2 ? Math.min(1, (5.2 - dist) / 2.6) : 0;
+    n.attend = (n.attend || 0) + (attendTarget - (n.attend || 0)) * Math.min(1, dt * 4);
+    const a = n.attend;
+    const P = indoorPoseTargets(n, time);
+    const t = time + n.phase * 3.1;
+
+    // Greeting pose blended in by attend.
+    const isStaff = m.activity.kind === 'counter';
+    const bow = isStaff ? (0.32 + Math.sin(t * 2.2) * 0.1) : 0.06;
+    const G = {
+      armLx: m.isSeated ? -0.4 : 0.08, armLz: 0.16,
+      armRx: m.isSeated ? -1.7 : 2.25, // wave (arm up, oscillation below)
+      armRz: (m.isSeated ? -0.3 : -0.25) + Math.sin(time * 8 + n.phase) * 0.32,
+      headX: isStaff ? 0.3 : 0.02, headY: 0,
+      bodyX: bow, bodyZ: 0, bob: Math.abs(Math.sin(time * 4 + n.phase)) * 0.025,
+      rootX: 0
+    };
+    if (isStaff) { G.armRx = -0.5; G.armRz = -0.2; } // staff bow instead of wave
+    const mix = (k) => P[k] * (1 - a) + G[k] * a;
+    const damp = Math.min(1, dt * 8);
+    const setRot = (obj, axis, target) => { obj.rotation[axis] += (target - obj.rotation[axis]) * damp; };
+    setRot(m.armL, 'x', mix('armLx')); setRot(m.armL, 'z', mix('armLz'));
+    setRot(m.armR, 'x', mix('armRx')); setRot(m.armR, 'z', mix('armRz'));
+    setRot(m.bodyGroup, 'x', mix('bodyX')); setRot(m.bodyGroup, 'z', mix('bodyZ'));
+    m.bodyGroup.position.y = m.baseY + mix('bob');
+    m.root.position.x = m.baseX + P.rootX * (1 - a);
+
+    // Gaze: head tracks the player when close, wanders otherwise.
+    let headYaw = P.headY * (1 - a);
+    if (a > 0.02) {
+      let rel = Math.atan2(dx, dz) - m.root.rotation.y;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      headYaw += Math.max(-0.75, Math.min(0.75, rel)) * a;
+    }
+    setRot(m.headGroup, 'y', headYaw);
+    setRot(m.headGroup, 'x', mix('headX'));
+
+    // Standing NPCs turn toward the player; seated keep their chair.
+    if (!m.isSeated) {
+      const playerYaw = Math.atan2(dx, dz);
+      let diff = playerYaw - m.baseYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const targetYaw = m.baseYaw + diff * a * 0.9;
+      let cur = targetYaw - m.root.rotation.y;
+      while (cur > Math.PI) cur -= Math.PI * 2;
+      while (cur < -Math.PI) cur += Math.PI * 2;
+      m.root.rotation.y += cur * Math.min(1, dt * 5);
+    }
+
+    // Blink.
+    const blink = ((time * 0.9 + n.phase * 2.7) % 3.4) > 3.28 ? 0.12 : 1;
+    m.eyeL.scale.y = blink;
+    m.eyeR.scale.y = blink;
+
+    if (m.prop && P.propPos) {
+      m.prop.position.set(P.propPos[0], P.propPos[1] - a * 0.12, P.propPos[2]);
+      m.prop.rotation.x = P.propRotX || 0;
+    }
+    m.gem.rotation.y += dt * 2.4;
+    m.gem.position.y = 2.52 + Math.sin(time * 3.0 + n.phase) * 0.09;
+    return dist;
   }
 
   function makeWallTexture(shop) {
@@ -1227,7 +1632,7 @@
           ? (study.profile.completed.keigo || []).includes(cfg.refId)
           : (study.profile.completed.quotes || []).includes(cfg.refId)
       );
-      const model = buildIndoorNpcModel(cfg, done);
+      const model = buildIndoorNpcModel(cfg, done, pickIndoorActivity(cfg, idx, shop.id), shop.id);
       interiorGroup.add(model.root);
 
       const labelEl = document.createElement('div');
@@ -1308,24 +1713,7 @@
     let bestD = 3.8;
 
     for (const n of indoorNpcs) {
-      const dx = player.x - n.x;
-      const dz = player.z - n.z;
-      const dist = Math.hypot(dx, dz);
-
-      n.model.bodyGroup.position.y = n.model.baseY + Math.sin(time * 2.5 + n.phase) * 0.03;
-      n.model.gem.rotation.y += dt * 2.4;
-      n.model.gem.position.y = 2.52 + Math.sin(time * 3.0 + n.phase) * 0.09;
-
-      if (!n.model.isSeated && dist < 5.5) {
-        n.model.armR.rotation.z = 2.2 + Math.sin(time * 8 + n.phase) * 0.3;
-        const targetYaw = Math.atan2(dx, dz);
-        let diff = targetYaw - n.model.root.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        n.model.root.rotation.y += diff * Math.min(1, dt * 6);
-      } else if (!n.model.isSeated) {
-        n.model.armR.rotation.z *= 0.88;
-      }
+      const dist = animateIndoorNpc(n, dt, time, player);
 
       if (dist < bestD) { bestD = dist; nearestNpc = n; }
 
