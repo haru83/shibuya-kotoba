@@ -5060,6 +5060,7 @@
   function closePhone() {
     if (Sound.stopVoice) Sound.stopVoice();
     phoneModal.classList.add('hidden');
+    document.body.classList.remove('phone-open');
     if (state.mode === 'phone') {
       const back = state.prevMode;
       state.mode = (back && back !== 'phone' && back !== 'title') ? back : 'world';
@@ -5082,6 +5083,7 @@
       withUI((ui) => { if (state.mode === 'phone') ui.renderPhoneTab(tab || 'home'); });
     }
     phoneModal.classList.remove('hidden');
+    document.body.classList.add('phone-open');
     Sound.ui();
   }
 
@@ -7504,6 +7506,7 @@
     }
 
     let nearest = null, bestD = 7.2;
+    const markerCands = [];
     const spotsList = useOsmWorld ? specialWorldSpots : Data.interactables;
     spotsList.forEach((it) => {
       const d = Math.hypot(it.x - state.player.x, it.z - state.player.z);
@@ -7513,7 +7516,7 @@
       if (d < 30) {
         const p = projectToScreen(new THREE.Vector3(it.x, 3.6, it.z));
         el.classList.toggle('marker-far', d >= 13);
-        if (p.visible) { el.style.display = 'block'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+        if (p.visible) { el.style.display = 'block'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; markerCands.push({ el, d, x: p.x, y: p.y, far: d >= 13 }); }
         else el.style.display = 'none';
       } else el.style.display = 'none';
     });
@@ -7564,7 +7567,7 @@
             if (d < 46) {
               const p = projectToScreen(new THREE.Vector3(spot.x, 4.2, spot.z));
               el.classList.toggle('marker-far', d >= 13);
-              if (p.visible) { el.style.display = 'flex'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+              if (p.visible) { el.style.display = 'flex'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; markerCands.push({ el, d, x: p.x, y: p.y, far: d >= 13 }); }
               else el.style.display = 'none';
             } else el.style.display = 'none';
           }
@@ -7578,7 +7581,7 @@
       if (gpsBanner) {
         if (wp && npcRes.waypointDist !== null) {
           gpsBanner.classList.remove('hidden');
-          const gpsHtml = `${ico('compass')} ${npcRes.waypointDist}m ${ico('chevron')} ${Study ? Study.escapeHtml(wp.name) : wp.name} (${Study ? Study.escapeHtml(wp.zone) : wp.zone})`;
+          const gpsHtml = `${ico('compass')} ${npcRes.waypointDist}m ${ico('chevron')} ${Study ? Study.escapeHtml(wp.name) : wp.name}`;
           if (gpsBannerText && gpsHtml !== gpsBannerCache) {
             gpsBannerCache = gpsHtml;
             gpsBannerText.innerHTML = gpsHtml;
@@ -7588,6 +7591,24 @@
           gpsBannerCache = '';
         }
       }
+    }
+
+    // Cycle 73 label declutter: near labels win; a label whose pill
+    // would overlap a nearer one collapses to its far dot instead of
+    // stacking unreadable text (capture: two pills merged at center).
+    markerCands.sort((a, b) => a.d - b.d);
+    const placedLabels = [];
+    const candEls = new Set(markerCands.map((c) => c.el));
+    document.querySelectorAll('.world-marker:not(.marker-far)').forEach((el) => {
+      if (!candEls.has(el) && el.style.display !== 'none' && el.style.left) {
+        placedLabels.push({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) });
+      }
+    });
+    for (const c of markerCands) {
+      if (c.far) continue;
+      const clash = placedLabels.some((q) => Math.abs(q.x - c.x) < 132 && Math.abs(q.y - c.y) < 36);
+      if (clash) c.el.classList.add('marker-far');
+      else placedLabels.push(c);
     }
 
     state.nearestInteract = nearest;

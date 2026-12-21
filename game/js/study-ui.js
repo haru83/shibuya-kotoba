@@ -1453,7 +1453,7 @@
       <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
 
       <div class="fsrs-card">
-        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span class="fsrs-mode-badge">${Study.escapeHtml((Study.CARD_TYPE_LABELS || {})[Study.cardTypeOf ? Study.cardTypeOf(card) : 'vocab'] || '단어')}${card.state === 'learning' ? ' · 학습 중' : card.state === 'relearning' ? ' · 재학습' : ''}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
+        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span class="fsrs-mode-badge">${Study.escapeHtml((Study.CARD_TYPE_LABELS || {})[Study.cardTypeOf ? Study.cardTypeOf(card) : 'vocab'] || '단어')}${card.state === 'learning' ? ' · 학습 중' : card.state === 'relearning' ? ' · 재학습' : ''}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span></div>
         ${showWord ? `<div class="fsrs-word">${Study.buildRubyHtml(card.word, revealed ? card.reading : '', p.pitchAccentOn)}</div>` : ''}
         ${!revealed && st.mode !== 'listening' && st.mode !== 'recognition' ? '' : `<button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} ${st.mode === 'listening' ? '다시 듣기' : '발음 듣기'}</button>`}
         ${revealed && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}

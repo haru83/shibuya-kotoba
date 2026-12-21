@@ -934,6 +934,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('capture-led structure checked');
 }
 
+// Cycle 73: phone full-app surface, sparse-tab spread, label
+// declutter, GPS without zone ellipsis, no FSRS jargon on cards.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const studyUi = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const map = readFileSync(join(root, 'game', 'js', 'shibuya-map.js'), 'utf8');
+  for (const token of ['body.phone-open #hud-layer', '.phone-body > .fsrs-card',
+    'mask-image: linear-gradient(to right']) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 73 rule missing: ${token}`);
+  }
+  for (const token of ["classList.add('phone-open')", "classList.remove('phone-open')",
+    'markerCands', 'placedLabels']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 73 wiring missing: ${token}`);
+  }
+  if (game.includes('escapeHtml(wp.zone)')) fatal.push('game.js: cycle 73 GPS zone ellipsis returned');
+  if (studyUi.includes('S=${card.stability')) fatal.push('study-ui.js: cycle 73 FSRS jargon returned');
+  for (const hex of ['#0ea5e9', '#6366f1', '#ff5c8a']) {
+    if (map.includes(hex)) fatal.push(`shibuya-map.js: cycle 73 billboard neon returned: ${hex}`);
+  }
+  console.log('phone surface + label declutter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

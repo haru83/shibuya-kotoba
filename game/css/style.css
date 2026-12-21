@@ -5616,7 +5616,7 @@ body.theme-sunset .cozy-item-bar {
   body .dialogue-overlay { padding-inline: 12px; }
   body .dialogue-sub-box { padding: 17px 16px 15px; border-radius: 22px; }
   body .phone-overlay { padding: 0; }
-  body .phone-frame { height: min(94dvh, 760px); border-width: 0; border-radius: 26px 26px 0 0; }
+  body .phone-frame { height: 100dvh; border-width: 0; border-radius: 0; }
   body .parry-overlay { padding-bottom: 158px; }
 }
 @media (orientation: portrait) and (max-width: 380px) {
@@ -5749,3 +5749,31 @@ body .plan-mark {
   font-size: 12px;
   font-weight: 800;
 }
+
+/* Cycle 73 capture-led phone/label pass: the phone is a full app
+   surface (HUD no longer peeks above the sheet), sparse tabs spread
+   their card over the sheet instead of leaving a blank lower half,
+   chip rows fade at the scroll edge, and the toast stops covering
+   the player. */
+body.phone-open #hud-layer { visibility: hidden; }
+body .phone-body > .fsrs-card { margin-block: auto; }
+body .phone-body > .phone-card:has(> .write-form) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+body .write-form { flex: 1; display: flex; flex-direction: column; }
+body .write-form .jp-textarea { flex: 1; min-height: 120px; max-height: 38dvh; resize: none; }
+body .sub-pill-bar, body .cat-chip-bar {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  scrollbar-width: none;
+}
+body .sub-pill-bar::-webkit-scrollbar, body .cat-chip-bar::-webkit-scrollbar { display: none; }
+body .toast-banner {
+  max-width: min(300px, 80vw);
+  padding: 7px 13px;
+  font-size: calc(12px * var(--ui-font-scale));
+  text-align: center;
+}
+body .phone-body > .phone-card:has(> .write-form) { margin-block: auto; flex: none; }

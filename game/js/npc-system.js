@@ -718,17 +718,22 @@
     }
 
     visibleCandidates.sort((a, b) => a.dist - b.dist);
-    for (let i = 0; i < visibleCandidates.length; i++) {
-      const c = visibleCandidates[i];
-      if (i >= 7) { c.el.style.display = 'none'; continue; }
+    // Cycle 73 label declutter: far labels shrink to dots and a pill
+    // that would overlap a nearer pill collapses to a dot too.
+    const placed = [];
+    let shown = 0;
+    for (const c of visibleCandidates) {
+      if (shown >= 7) { c.el.style.display = 'none'; continue; }
       const p = projectToScreen(new THREE.Vector3(c.x, c.y, c.z));
-      if (p.visible) {
-        c.el.style.display = 'flex';
-        c.el.style.left = p.x + 'px';
-        c.el.style.top = p.y + 'px';
-      } else {
-        c.el.style.display = 'none';
-      }
+      if (!p.visible) { c.el.style.display = 'none'; continue; }
+      const far = c.dist >= 13;
+      const clash = !far && placed.some((q) => Math.abs(q.x - p.x) < 132 && Math.abs(q.y - p.y) < 36);
+      c.el.classList.toggle('marker-far', far || clash);
+      if (!far && !clash) placed.push({ x: p.x, y: p.y });
+      c.el.style.display = 'flex';
+      c.el.style.left = p.x + 'px';
+      c.el.style.top = p.y + 'px';
+      shown++;
     }
 
     let waypointDist = null;

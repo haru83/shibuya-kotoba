@@ -1453,9 +1453,9 @@
     c.height = 320;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 512, 320);
-    grad.addColorStop(0, '#0ea5e9');
-    grad.addColorStop(0.5, '#6366f1');
-    grad.addColorStop(1, '#ff5c8a');
+    grad.addColorStop(0, '#a8c8d8');
+    grad.addColorStop(0.5, '#e8dcc4');
+    grad.addColorStop(1, '#e5b7b0');
     g.fillStyle = grad;
     g.fillRect(0, 0, 512, 320);
     // Stylish Shibuya broadcast graphics
@@ -1621,7 +1621,7 @@
         g.add(rib);
       }
       for (const ry of [h * 0.35, h * 0.68]) {
-        const ring = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.16, r + 0.16, 0.36, 28), Toon.toonMat(0xff5c8a));
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.16, r + 0.16, 0.36, 28), Toon.toonMat(0xd98a94));
         ring.position.y = ry;
         g.add(ring);
       }
@@ -1651,7 +1651,7 @@
       { w: 18.5, h: 8.5, d: 16.5, ox: 0, oz: 0, mat: hikMatCool, band: 0x0284c7 },
       { w: 15.5, h: 7.5, d: 14.5, ox: -2.2, oz: -1.4, mat: hikMatCool, band: 0x38bdf8 },
       { w: 13.5, h: 7.0, d: 13.5, ox: 1.8, oz: 1.6, mat: hikMatWarm, band: 0xf59e0b },
-      { w: 10.5, h: 6.0, d: 10.5, ox: -0.6, oz: 0.4, mat: hikMatCool, band: 0x0ea5e9 }
+      { w: 10.5, h: 6.0, d: 10.5, ox: -0.6, oz: 0.4, mat: hikMatCool, band: 0x7fa8bc }
     ];
     let cy = 0;
     for (const st of strata) {
@@ -2116,7 +2116,7 @@
     const sealGroup = new THREE.Group();
     sealGroup.position.set(purgePos.x, 0, purgePos.z);
     sealGroup.add(Toon.makeContactShadow(2.4, 0.7));
-    const sealTex = makeCozySignTexture('渋谷駅 浄化', '1P VOXEL CHALLENGE', '#ff5c8a');
+    const sealTex = makeCozySignTexture('渋谷駅 浄化', '1P VOXEL CHALLENGE', '#d98a94');
     const sealSlab = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.4), new THREE.MeshBasicMaterial({ map: sealTex }));
     Toon.addOutline(sealSlab, 1.05, 0x3b2f2f);
     sealSlab.position.y = 2.6;
@@ -2159,7 +2159,7 @@
     const bp1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 7), 0x8d6346, {}, 1.08);
     bp1.position.set(-1.1, 1.1, 0);
     const bp2 = bp1.clone(); bp2.position.x = 1.1;
-    const bTex = makeCozySignTexture('渋谷 掲示板', 'DAILY QUIZ BOARD', '#0ea5e9');
+    const bTex = makeCozySignTexture('渋谷 掲示板', 'DAILY QUIZ BOARD', '#7fa8bc');
     const bPanel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.35, 0.16), new THREE.MeshBasicMaterial({ map: bTex }));
     Toon.addOutline(bPanel, 1.05, 0x3b2f2f);
     bPanel.position.y = 1.7;
@@ -2249,7 +2249,7 @@
     c.height = 64;
     const g = c.getContext('2d');
     for (let i = 0; i < 8; i++) {
-      g.fillStyle = i % 2 === 0 ? (accentHex || '#ff5c8a') : '#fffdf7';
+      g.fillStyle = i % 2 === 0 ? (accentHex || '#d98a94') : '#fffdf7';
       g.fillRect(i * 32, 0, 32, 64);
     }
     g.fillStyle = 'rgba(0,0,0,0.12)';
@@ -2495,10 +2495,10 @@
       shop_cinema:   { wall: 0x271822, frame: 0xf59e0b, door: 0xbe123c, glass: glassWarm,    roof: 'marquee',  vert: '映画館',   vBg: '#be123c', vFg: '#ffd166' },
       shop_markcity: { wall: 0xb07546, frame: 0x4a2c17, door: 0x6f4528, glass: glassWarm,    roof: 'awning',   vert: '珈琲店',   vBg: '#4a2c17', vFg: '#fef3c7' },
       shop_bic:      { wall: 0xf8fafc, frame: 0xe11d48, door: 0x0284c7, glass: texBicWin,    roof: 'flat_col', vert: '家電カメラ', vBg: '#e11d48', vFg: '#fef08a' },
-      shop_109:      { wall: 0xfff0f6, frame: 0xd96c75, door: 0xff5c8a, glass: tex109Win,    roof: 'canopy',   vert: '109',      vBg: '#d96c75', vFg: '#ffffff' },
+      shop_109:      { wall: 0xfff0f6, frame: 0xd96c75, door: 0xd98a94, glass: tex109Win,    roof: 'canopy',   vert: '109',      vBg: '#d96c75', vFg: '#ffffff' },
       shop_seibu:    { wall: 0xfffaf0, frame: 0xd97706, door: 0xb45309, glass: texSeibuWin,  roof: 'canopy',   vert: '西武百貨', vBg: '#fffdf7', vFg: '#b45309' },
       shop_hotel:    { wall: 0x3b1838, frame: 0xf59e0b, door: 0x78350f, glass: glassWarm,    roof: 'portico',  vert: 'ホテル',   vBg: '#3b1838', vFg: '#ffd166' },
-      shop_clinic:   { wall: 0xf0f9ff, frame: 0x0284c7, door: 0x0ea5e9, glass: texClinicWin, roof: 'canopy',   vert: 'クリニック', vBg: '#0284c7', vFg: '#ffffff' },
+      shop_clinic:   { wall: 0xf0f9ff, frame: 0x0284c7, door: 0x7fa8bc, glass: texClinicWin, roof: 'canopy',   vert: 'クリニック', vBg: '#0284c7', vFg: '#ffffff' },
       shop_hikarie:  { wall: 0xdbeafe, frame: 0x1e3a8a, door: 0x0284c7, glass: texHikWin,    roof: 'canopy',   vert: 'ヒカリエ', vBg: '#1e3a8a', vFg: '#ffffff' },
       shop_station:  { wall: 0xf8fafc, frame: 0x65a30d, door: 0x1d4ed8, glass: glassCool,    roof: 'jr_band',  vert: 'JR渋谷駅', vBg: '#65a30d', vFg: '#ffffff' },
       shop_dojo:     { wall: 0x3b1e6d, frame: 0xf59e0b, door: 0x6d28d9, glass: texMangaRack, roof: 'tiled',    vert: '漫画道場', vBg: '#4c1d95', vFg: '#fef08a' }
@@ -2716,9 +2716,9 @@
         carpet.rotation.x = -Math.PI / 2;
         carpet.position.set(0, 0.06, 2.0);
         g.add(carpet);
-        const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.14), new THREE.MeshBasicMaterial({ map: makePosterTexture('渋谷大冒険', 'NOW SHOWING', '#e11d48', '#4c1d95') }));
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.14), new THREE.MeshBasicMaterial({ map: makePosterTexture('渋谷大冒険', 'NOW SHOWING', '#c96f5e', '#7a5a6e') }));
         p1.position.set(-w * 0.34, 1.78, 0.56);
-        const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.14), new THREE.MeshBasicMaterial({ map: makePosterTexture('言霊の剣', 'IMAX 3D', '#0284c7', '#1e1b4b') }));
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.14), new THREE.MeshBasicMaterial({ map: makePosterTexture('言霊の剣', 'IMAX 3D', '#6e93a8', '#3e5a68') }));
         p2.position.set(w * 0.34, 1.78, 0.56);
         g.add(p1, p2);
       } else if (s.id === 'shop_markcity') {
