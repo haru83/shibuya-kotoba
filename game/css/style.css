@@ -4995,3 +4995,4 @@ body .deck-empty {
 /* Cycle 117: word-codex state filter. */
 body .codex-state-bar { margin-top: 2px; }
 body .codex-state-empty { color: var(--ink-soft); line-height: 1.55; }
+body .mobdex-filter-bar { margin-top: 2px; } body .mobdex-guide { margin: 2px 2px 8px; color: var(--ink-soft); line-height: 1.5; } body .mobdex-actions { justify-content: flex-start; margin-top: 8px; }

@@ -2149,6 +2149,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 119 achievement near rows checked');
 }
 
+// Cycle 120: monster codex must stay actionable — exact
+// missing/found filters, habitat travel respecting unlocked
+// elevators, and a jump to the kill-registered word card.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ["let mobDexFilter = 'all'", 'btn-mobdex-filter',
+    'data-mobdex-filter=', 'btn-mob-habitat', 'btn-mob-word',
+    'const habitatActions = (m) =>', 'elevators.includes(m.bossFloor)',
+    'reachable[reachable.length - 1]', 'deckQuery = m.nameJa;',
+    "window.KotobaGame.openPhone('review')"]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 120 monster codex wiring missing: ${token}`);
+  }
+  if (!css.includes('body .mobdex-actions {')) {
+    fatal.push('style.css: cycle 120 monster codex styles missing');
+  }
+  console.log('cycle 120 monster codex actions checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

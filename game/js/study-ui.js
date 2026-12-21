@@ -225,6 +225,7 @@
   let deckManageOpen = false; // cycle 114: deck search/suspend panel
   let deckQuery = '';
   let deckFilter = 'all';
+  let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -3516,45 +3517,95 @@
         // Cycle 23 monster codex: ecology/combat info (habitat, weak
         // element, drop, pattern), distinct from the word codex.
         // Unknown species stay silhouettes with a habitat hint only.
+        // Cycle 120: the codex was a dead list — missing species
+        // showed a habitat sentence with no way to go there, and a
+        // registered species never linked back to the name word its
+        // kill registered in the FSRS deck. Add exact missing/found
+        // filters, habitat travel that respects unlocked elevators,
+        // and a jump into deck management for the registered word.
         const dex = Rpg.getMobDex ? Rpg.getMobDex() : { entries: {}, found: 0, total: 22 };
         const weakLabel = { fire: '火 불', ice: '氷 얼음', thunder: '雷 번개', wind: '風 바람' };
         const habitat = (m) => m.isBoss
           ? `미궁 ${m.bossFloor}F 보스`
           : [m.outskirts ? '요요기 숲길' : '', m.floors ? `미궁 ${m.floors[0]}~${m.floors[1]}F` : ''].filter(Boolean).join(' · ');
         const pct = dex.total ? Math.round((dex.found / dex.total) * 100) : 0;
-        const cards = Object.values(D.MONSTERS).map((m) => {
+        const missing = Math.max(0, dex.total - dex.found);
+        const elevators = [...new Set((Rpg.state.unlockedElevators || [1])
+          .map(Number).filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))]
+          .sort((a, b) => a - b);
+        const habitatActions = (m) => {
+          if (m.isBoss) {
+            const unlocked = elevators.includes(m.bossFloor);
+            return [{ kind: 'dungeon', floor: m.bossFloor, disabled: !unlocked,
+              label: unlocked ? `미궁 ${m.bossFloor}F 보스전으로 이동`
+                : `${m.bossFloor}F 엘리베이터 해금 후 이동` }];
+          }
+          const actions = [];
+          if (m.outskirts) actions.push({ kind: 'outskirts', label: '요요기 숲길로 출발' });
+          if (m.floors) {
+            const reachable = elevators.filter((f) => f <= m.floors[1]);
+            const floor = reachable.length ? reachable[reachable.length - 1] : 1;
+            actions.push({ kind: 'dungeon', floor,
+              label: floor >= m.floors[0] ? `미궁 ${floor}F로 이동`
+                : `미궁 ${floor}F에서 탐색 시작` });
+          }
+          return actions;
+        };
+        const habitatRank = (m) => m.outskirts ? 0
+          : m.isBoss ? 100 + m.bossFloor : (m.floors ? m.floors[0] : 99);
+        const monsters = Object.values(D.MONSTERS)
+          .filter((m) => mobDexFilter === 'all'
+            || (mobDexFilter === 'missing' ? !dex.entries[m.id] : !!dex.entries[m.id]))
+          .sort((a, b) => mobDexFilter === 'missing'
+            ? habitatRank(a) - habitatRank(b)
+            : mobDexFilter === 'found'
+              ? (dex.entries[b.id].kills || 0) - (dex.entries[a.id].kills || 0)
+              : 0);
+        const filterChip = (id, label) => `<button type="button" class="cat-chip btn-mobdex-filter ${mobDexFilter === id ? 'active' : ''}" data-mobdex-filter="${id}" aria-pressed="${mobDexFilter === id}">${label}</button>`;
+        const cards = monsters.map((m) => {
           const e = dex.entries[m.id];
           if (!e) {
+            const actions = habitatActions(m).map((a) => `
+                <button type="button" class="mini-pill-btn btn-mob-habitat" data-kind="${a.kind}" data-floor="${a.floor || ''}" ${a.disabled ? 'disabled' : ''}>${ico('compass')} ${Study.escapeHtml(a.label)}</button>`).join('');
             return `
-              <div class="rpg-card">
+              <div class="rpg-card mobdex-card missing">
                 <div class="rpg-card-head"><strong>？？？</strong><span class="mini-tag">미등록</span></div>
                 <div class="card-ex">서식 힌트: ${Study.escapeHtml(habitat(m))} — 처치하면 도감에 등록돼요.</div>
+                <div class="rpg-btn-row mobdex-actions">${actions}</div>
               </div>`;
           }
           const drop = D.ITEMS[m.dropId];
           const firstTxt = e.firstAt
             ? `첫 처치 ${new Date(e.firstAt).toLocaleDateString('ko-KR')}`
             : '이전 기록 (처치 수는 지금부터 집계)';
+          const wordCard = Study.anyCardForWord ? Study.anyCardForWord(m.nameJa) : null;
+          const wordState = !wordCard ? '복습 덱에 없음'
+            : wordCard.suspended ? '보류 중'
+            : wordCard.queueState === 'waiting' ? '대기 중'
+            : (!wordCard.nextReviewAt || new Date(wordCard.nextReviewAt).getTime() <= Date.now())
+              ? '오늘 예정' : '예정됨';
           return `
-            <div class="rpg-card">
+            <div class="rpg-card mobdex-card found">
               <div class="rpg-card-head">
                 <strong>${Study.escapeHtml(m.nameJa)} <small>(${Study.escapeHtml(m.reading)}) — ${Study.escapeHtml(m.nameKo)}</small></strong>
                 <span class="mini-tag gold">처치 ×${e.kills || 0}</span>
               </div>
               <div class="card-ex">${Study.escapeHtml(m.descKo || '')}</div>
               <div class="card-ex">약점 ${weakLabel[m.weak] || m.weak} · 서식 ${Study.escapeHtml(habitat(m))} · 드롭 ${drop ? `${Study.escapeHtml(drop.nameJa)} (${Study.escapeHtml(drop.nameKo)})` : '-'} ${Math.round((m.dropChance || 0) * 100)}% · ${firstTxt}</div>
-              <div class="rpg-btn-row">
+              <div class="rpg-btn-row mobdex-actions">
                 <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(m.reading || m.nameJa)}">${ico('volume')} 발음</button>
+                <button type="button" class="mini-pill-btn btn-mob-word" data-mob-id="${m.id}">${ico('book')} ${wordCard ? `등록 단어 보기 · ${wordState}` : '이름 단어 등록'}</button>
               </div>
             </div>`;
         }).join('');
         bodyHtml = `
           <div class="phone-section-label">${ico('book')} 몬스터 도감 ${dex.found}/${dex.total} (${pct}%)</div>
           <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(dex.total ? dex.found / dex.total : 0).toFixed(4)}"></div></div>
+          <div class="cat-chip-bar mobdex-filter-bar">${filterChip('all', `전체 ${dex.total}`)}${filterChip('missing', `미등록 ${missing}`)}${filterChip('found', `등록 ${dex.found}`)}</div>
           ${dex.total && dex.found >= dex.total
             ? `<div class="rpg-card"><strong>${ico('trophy')} 칭호: 시부야 생태학자</strong><div class="card-ex">몬스터 도감을 완성했어요! (보상은 칭호만 — 경제 보호)</div></div>`
-            : ''}
-          ${cards}
+            : `<div class="card-ex mobdex-guide">미등록 종은 서식지로 바로 이동하고, 등록 종은 이름 단어의 복습 상태를 확인할 수 있어요.</div>`}
+          ${cards || '<div class="rpg-card"><span class="card-ex">이 조건의 몬스터가 없어요.</span></div>'}
         `;
       } else if (tab === 'achievements') {
         // Cycle 24 achievements: 30 kinds x 동/은/금, title-only reward.
@@ -3806,6 +3857,52 @@
           } else { Sound.hit(); toast(res.msg); }
         });
       }
+      // Cycle 120: monster-codex actions. Habitat buttons reuse the
+      // same travel entry points as the dungeon tab; the word button
+      // opens deck management filtered to the kill-registered card
+      // (registering it first for legacy/seeded entries without one).
+      rpgDialogBody.querySelectorAll('.btn-mobdex-filter').forEach((b) => {
+        b.addEventListener('click', () => {
+          mobDexFilter = b.dataset.mobdexFilter || 'all';
+          Sound.ui();
+          render();
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-mob-habitat:not([disabled])').forEach((b) => {
+        b.addEventListener('click', () => {
+          Sound.ui();
+          rpgDialog.close();
+          if (!window.KotobaGame) return;
+          if (b.dataset.kind === 'outskirts') window.KotobaGame.enterOutskirts();
+          else window.KotobaGame.enterDungeon(Number(b.dataset.floor) || 1);
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-mob-word').forEach((b) => {
+        b.addEventListener('click', () => {
+          const m = D.MONSTERS[b.dataset.mobId];
+          if (!m) return;
+          if (Study.anyCardForWord && !Study.anyCardForWord(m.nameJa) && Study.registerWord) {
+            Study.registerWord({
+              word: m.nameJa, reading: m.reading, meaning: m.nameKo,
+              exampleJa: `${m.nameJa}を倒しました。`,
+              exampleKo: `${m.nameKo}을(를) 처치했습니다.`,
+              source: '시부야 RPG 토벌'
+            });
+          }
+          deckQuery = m.nameJa;
+          deckFilter = 'all';
+          deckManageOpen = true;
+          Sound.ui();
+          rpgDialog.close();
+          if (window.KotobaGame && window.KotobaGame.openPhone) {
+            window.KotobaGame.openPhone('review');
+          } else {
+            renderPhoneTab('review');
+          }
+          const panel = phoneBody.querySelector('.deck-manage');
+          if (panel) panel.scrollIntoView({ block: 'start' });
+        });
+      });
       const goOut = rpgDialogBody.querySelector('#btn-go-outskirts');
       if (goOut) {
         goOut.addEventListener('click', () => {
