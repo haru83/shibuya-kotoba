@@ -3397,6 +3397,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 163 grammar JLPT level filter checked');
 }
 
+// Cycle 164: achievement category/state chips must stay wired, and
+// every achievement def needs a category (an uncategorised def would
+// vanish under every category chip) with no empty category.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'achCatFilter', 'achStateFilter', 'data-ach-cat', 'data-ach-state',
+    "achStateFilter === 'gold' ? r.tier >= 3 : r.tier < 3"
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 164 achievement filter missing: ${lit}`);
+  }
+  const ach = readFileSync(new URL('../game/js/achievements.js', import.meta.url), 'utf8');
+  const cats = [...ach.matchAll(/cat: '([^']+)'/g)].map((m) => m[1]);
+  if (cats.length !== 33) fatal.push(`achievements.js: cycle 164 expected 33 categorised defs, got ${cats.length}`);
+  const used = new Map();
+  for (const c of cats) used.set(c, (used.get(c) || 0) + 1);
+  if (used.size !== 4) fatal.push(`achievements.js: cycle 164 expected 4 categories, got ${used.size}`);
+  for (const [c, n] of used) if (!n) fatal.push(`achievements.js: cycle 164 category "${c}" empty`);
+  console.log('cycle 164 achievement category/state filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

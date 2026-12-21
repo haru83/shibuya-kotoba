@@ -229,6 +229,8 @@
   let deckQuery = '';
   let deckFilter = 'all';
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
+  let achCatFilter = 'all'; // cycle 164: achievement category chips
+  let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4390,8 +4392,25 @@
           const sum = Ach.getSummary();
           const pct = Math.round((sum.tierSum / sum.tierTotal) * 100);
           const tierDot = (t, cur) => `<span class="mini-tag ${cur >= t ? 'gold' : ''}">${Ach.TIER_LABELS[t]}</span>`;
+          // Cycle 164: 33 cards in 4 categories with no way to narrow
+          // to one family or to gold-finished vs still-progressing.
+          // Category chips carry tier sum/total, state chips counts;
+          // both combine, near rows stay unfiltered (jump resets).
+          const achCats = [...new Set(sum.rows.map((r) => r.def.cat))];
+          if (achCatFilter !== 'all' && !achCats.includes(achCatFilter)) achCatFilter = 'all';
+          const achGold = sum.rows.filter((r) => r.tier >= 3).length;
+          const achChip = (cls, attr, id, label, active) => `<button type="button" class="cat-chip ${cls} ${active ? 'active' : ''}" ${attr}="${Study.escapeHtml(id)}" aria-pressed="${active}">${label}</button>`;
+          const achCatBar = `<div class="cat-chip-bar ach-cat-bar">${achChip('ach-cat-chip', 'data-ach-cat', 'all', `전체 카테고리 ${sum.tierSum}/${sum.tierTotal} 티어`, achCatFilter === 'all')}${achCats.map((cat) => {
+            const rows = sum.rows.filter((r) => r.def.cat === cat);
+            const tiers = rows.reduce((a, r) => a + r.tier, 0);
+            return achChip('ach-cat-chip', 'data-ach-cat', cat, `${Study.escapeHtml(cat)} ${tiers}/${rows.length * 3} 티어`, achCatFilter === cat);
+          }).join('')}</div>`;
+          const achStateBar = `<div class="cat-chip-bar ach-state-bar">${achChip('ach-state-chip', 'data-ach-state', 'all', `전체 ${sum.rows.length}`, achStateFilter === 'all')}${achChip('ach-state-chip', 'data-ach-state', 'gold', `금 완료 ${achGold}`, achStateFilter === 'gold')}${achChip('ach-state-chip', 'data-ach-state', 'progress', `진행 중 ${sum.rows.length - achGold}`, achStateFilter === 'progress')}</div>`;
+          const achVisible = sum.rows.filter((r) =>
+            (achCatFilter === 'all' || r.def.cat === achCatFilter) &&
+            (achStateFilter === 'all' || (achStateFilter === 'gold' ? r.tier >= 3 : r.tier < 3)));
           let lastCat = '';
-          const cards = sum.rows.map((r) => {
+          const cards = achVisible.map((r) => {
             const head = r.def.cat !== lastCat
               ? `<div class="phone-section-label">${Study.escapeHtml(r.def.cat)}</div>` : '';
             lastCat = r.def.cat;
@@ -4429,7 +4448,9 @@
             <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(sum.tierSum / sum.tierTotal).toFixed(4)}"></div></div>
             ${sum.equippedTitle ? `<div class="rpg-card"><strong>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(sum.equippedTitle)}」</strong><div class="card-ex">길드 헤더에 표시돼요. 금 업적 카드에서 바꿀 수 있어요.</div></div>` : '<div class="rpg-card"><span class="card-ex">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</span></div>'}
             ${nearHtml}
-            ${cards}
+            ${achCatBar}
+            ${achStateBar}
+            ${cards || '<div class="rpg-card"><span class="card-ex">이 조건의 업적이 없어요. 다른 카테고리나 상태를 골라 보세요.</span></div>'}
           `;
         }
       } else if (tab === 'combat') {
@@ -4484,10 +4505,21 @@
       rpgDialogBody.querySelectorAll('.btn-q-tts, .btn-item-tts').forEach((b) => {
         b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
       });
+      rpgDialogBody.querySelectorAll('.ach-cat-chip').forEach((b) => {
+        b.addEventListener('click', () => { achCatFilter = b.dataset.achCat || 'all'; Sound.ui(); render(); });
+      });
+      rpgDialogBody.querySelectorAll('.ach-state-chip').forEach((b) => {
+        b.addEventListener('click', () => { achStateFilter = b.dataset.achState || 'all'; Sound.ui(); render(); });
+      });
       rpgDialogBody.querySelectorAll('.ach-near-row').forEach((b) => {
         b.addEventListener('click', () => {
-          const card = rpgDialogBody.querySelector('#ach-card-' + b.dataset.achJump);
-          if (!card) return;
+          let card = rpgDialogBody.querySelector('#ach-card-' + b.dataset.achJump);
+          if (!card) {
+            // Cycle 164: target filtered out — reset filters, rerender.
+            achCatFilter = 'all'; achStateFilter = 'all'; render();
+            card = rpgDialogBody.querySelector('#ach-card-' + b.dataset.achJump);
+            if (!card) return;
+          }
           Sound.ui();
           rpgDialogBody.querySelectorAll('.ach-card-highlight')
             .forEach((c) => c.classList.remove('ach-card-highlight'));
