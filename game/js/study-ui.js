@@ -215,6 +215,7 @@
   let learnDoneOnly = false; // cycle 115: 완료만 filter (completed revisit)
   let codexStateFilter = 'all'; // cycle 117: all/collected/seen/unseen
   let learnLevelFilter = 'all'; // cycle 159: keigo Lv / diary difficulty cohort
+  let learnCodexCatFilter = 'all'; // cycle 160: grammar/idiom/anime category
   let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
@@ -2526,6 +2527,33 @@
         ((Number(a[0]) || order[a[0]] || 99) - (Number(b[0]) || order[b[0]] || 99)));
       return `<div class="cat-chip-bar learn-level-bar" aria-label="레벨 필터">${chip('all', '전체 레벨', allDone, items.length)}${entries.map(([key, c]) => chip(key, labelOf(key), c.done, c.total)).join('')}</div>`;
     };
+    // Cycle 160: grammar/idiom/anime JSON has carried a categories
+    // table since the data was authored (grammar 7, idioms 4, anime
+    // archetypes 8) and the engine loads it into db.*Categories, but
+    // no surface ever rendered it — only vocab got category chips.
+    // The 100-card grammar/idiom streams (each card carries every
+    // comparison point / origin strip) and the 32 anime quotes could
+    // only be narrowed by exact search. Chips show done/total per
+    // category in data order and combine with search, 북마크만 and
+    // 완료만, like the cycle 159 level chips.
+    const codexCatChipBar = (categories, items, catOf, doneSet) => {
+      if (!categories || !categories.length) return '';
+      const counts = new Map();
+      for (const item of items) {
+        const key = String(catOf(item));
+        const c = counts.get(key) || { total: 0, done: 0 };
+        c.total++;
+        if (doneSet.has(item.id)) c.done++;
+        counts.set(key, c);
+      }
+      const allDone = [...counts.values()].reduce((s, c) => s + c.done, 0);
+      const chip = (key, label, done, total) => `<button type="button" class="cat-chip learn-cat-chip ${learnCodexCatFilter === key ? 'active' : ''}" data-codex-cat="${Study.escapeHtml(key)}" aria-pressed="${learnCodexCatFilter === key}">${Study.escapeHtml(label)} ${done}/${total}</button>`;
+      return `<div class="cat-chip-bar learn-cat-bar" aria-label="카테고리 필터">${categories.map((cat) => {
+        if (cat.id === 'all') return chip('all', '전체 카테고리', allDone, items.length);
+        const c = counts.get(cat.id) || { total: 0, done: 0 };
+        return chip(cat.id, cat.label, c.done, c.total);
+      }).join('')}</div>`;
+    };
 
     if (activeLearnSub === 'vocab') {
       // Cycle 9 three-stage codex: unseen (silhouette) -> seen (word +
@@ -2682,7 +2710,7 @@
       // +review path existed in data/engine but were unreachable
       // from the codex. Render every point; register with the same
       // identity the sign quiz uses so the two paths dedupe.
-      const filtered = Study.db.grammar.filter((g) => (!bmOnly || bmIds.has(g.id)) && (!doneOnly || doneIds.has(g.id)) && (!qLower
+      const filtered = Study.db.grammar.filter((g) => (!bmOnly || bmIds.has(g.id)) && (!doneOnly || doneIds.has(g.id)) && (learnCodexCatFilter === 'all' || g.category === learnCodexCatFilter) && (!qLower
         || g.title.toLowerCase().includes(qLower)
         || g.summary.toLowerCase().includes(qLower)
         || (g.categoryLabel || '').includes(qLower)
@@ -2690,7 +2718,8 @@
         || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
           || (c.meaning || '').toLowerCase().includes(qLower))));
       learnItems = filtered;
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액.</small></div>`;
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리 칩으로 한 분류만 모아 볼 수 있어요.</small></div>`
+        + codexCatChipBar(Study.db.grammarCategories, Study.db.grammar, (g) => g.category, doneIds);
       learnItemHtml = (g) => {
         const done = (p.completed.grammar || []).includes(g.id);
         const owned = !!cardForLearnEntry({
@@ -2728,14 +2757,15 @@
     } else if (activeLearnSub === 'idioms') {
       // Cycle 81/102: originOrTip (100/100) renders on every card,
       // with a +review path using the sign-quiz identity.
-      const filtered = Study.db.idioms.filter((i) => (!bmOnly || bmIds.has(i.id)) && (!doneOnly || doneIds.has(i.id)) && (!qLower
+      const filtered = Study.db.idioms.filter((i) => (!bmOnly || bmIds.has(i.id)) && (!doneOnly || doneIds.has(i.id)) && (learnCodexCatFilter === 'all' || i.category === learnCodexCatFilter) && (!qLower
         || i.idiom.includes(qLower)
         || i.actualMeaning.toLowerCase().includes(qLower)
         || (i.literalMeaning || '').toLowerCase().includes(qLower)
         || (i.originOrTip || '').toLowerCase().includes(qLower)
         || (i.categoryLabel || '').includes(qLower)));
       learnItems = filtered;
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>관용구 퀴즈 완료 ${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.idioms || []).length / Math.max(1, Study.db.idioms.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액.</small></div>`;
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>관용구 퀴즈 완료 ${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.idioms || []).length / Math.max(1, Study.db.idioms.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리 칩으로 한 분류만 모아 볼 수 있어요.</small></div>`
+        + codexCatChipBar(Study.db.idiomCategories, Study.db.idioms, (i) => i.category, doneIds);
       learnItemHtml = (i) => {
         const done = (p.completed.idioms || []).includes(i.id);
         const owned = !!cardForLearnEntry({
@@ -2787,10 +2817,11 @@
         `;
       };
     } else if (activeLearnSub === 'anime') {
-      const filtered = Study.db.animeQuotes.filter((a) => (!bmOnly || bmIds.has(a.id)) && (!doneOnly || doneIds.has(a.id)) && (!qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower)));
+      const filtered = Study.db.animeQuotes.filter((a) => (!bmOnly || bmIds.has(a.id)) && (!doneOnly || doneIds.has(a.id)) && (learnCodexCatFilter === 'all' || a.animeId === learnCodexCatFilter) && (!qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         (p.completed.quotes.includes(a.id) ? 1 : 0) - (p.completed.quotes.includes(b.id) ? 1 : 0));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><small class="card-muted-note">미완료 명대사가 먼저 보여요.</small></div>`;
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><small class="card-muted-note">미완료 명대사가 먼저 보여요. 캐릭터 유형 칩으로 한 유형만 모아 볼 수 있어요.</small></div>`
+        + codexCatChipBar(Study.db.animeCategories, Study.db.animeQuotes, (a) => a.animeId, doneIds);
       learnItemHtml = (a) => {
         const done = p.completed.quotes.includes(a.id);
         return `
@@ -2858,10 +2889,10 @@
     }
 
     if (doneOnly && !learnItems.length) {
-      listHeadHtml += `<div class="phone-card">${ico('check')} ${learnLevelFilter !== 'all' ? '이 레벨에서 완료한 항목이 아직 없어요. 전체 레벨로 바꾸면 다른 완료 항목을 볼 수 있어요.' : '완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.'}</div>`;
+      listHeadHtml += `<div class="phone-card">${ico('check')} ${learnLevelFilter !== 'all' ? '이 레벨에서 완료한 항목이 아직 없어요. 전체 레벨로 바꾸면 다른 완료 항목을 볼 수 있어요.' : learnCodexCatFilter !== 'all' ? '이 카테고리에서 완료한 항목이 아직 없어요. 전체 카테고리로 바꾸면 다른 완료 항목을 볼 수 있어요.' : '완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.'}</div>`;
     }
     if (bmOnly && !learnItems.length) {
-      listHeadHtml += `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.</div>`;
+      listHeadHtml += `<div class="phone-card">${ico('bookmark')} ${learnCodexCatFilter !== 'all' || learnLevelFilter !== 'all' ? '이 범위에서 북마크한 항목이 없어요. 전체 범위로 바꾸면 다른 북마크를 볼 수 있어요.' : '북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.'}</div>`;
     }
     const totalMatched = learnItems.length;
     const listHtml = listHeadHtml + learnItems.slice(0, learnLimit).map(learnItemHtml).join('');
@@ -2878,6 +2909,7 @@
         learnDoneOnly = false;
         codexStateFilter = 'all';
         learnLevelFilter = 'all';
+        learnCodexCatFilter = 'all';
         bookmarkTypeFilter = 'all';
         learnLimit = 25;
         Sound.ui();
@@ -2920,6 +2952,15 @@
     phoneBody.querySelectorAll('.learn-level-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         learnLevelFilter = btn.dataset.level || 'all';
+        learnLimit = 25;
+        Sound.ui();
+        renderLearnTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.learn-cat-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        learnCodexCatFilter = btn.dataset.codexCat || 'all';
         learnLimit = 25;
         Sound.ui();
         renderLearnTab();

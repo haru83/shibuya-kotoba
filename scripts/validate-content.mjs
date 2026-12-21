@@ -3267,6 +3267,49 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 159 level filter checked');
 }
 
+// Cycle 160: grammar/idiom/anime category chips must stay wired to
+// the categories tables the engine already loads, and every item's
+// category must exist in its table (an unknown category would be
+// unreachable under any chip except 전체).
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'learn-cat-chip', 'learnCodexCatFilter', 'codexCatChipBar(Study.db.grammarCategories',
+    'codexCatChipBar(Study.db.idiomCategories', 'codexCatChipBar(Study.db.animeCategories',
+    'g.category === learnCodexCatFilter', 'i.category === learnCodexCatFilter',
+    'a.animeId === learnCodexCatFilter', "learnCodexCatFilter = 'all';",
+    'btn.dataset.codexCat'
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 160 category filter missing: ${lit}`);
+  }
+  for (const [file, catOf] of [
+    ['grammar.json', (x) => x.category],
+    ['idioms.json', (x) => x.category],
+    ['anime_quotes.json', (x) => x.animeId]
+  ]) {
+    const data = load(file);
+    const cats = data.categories || [];
+    if (!cats.length || cats[0].id !== 'all') {
+      fatal.push(`${file}: cycle 160 categories must start with all`);
+      continue;
+    }
+    const known = new Set(cats.map((c) => c.id));
+    if (known.size !== cats.length) fatal.push(`${file}: cycle 160 duplicate category id`);
+    const used = new Set();
+    for (const item of data.items || []) {
+      const cat = catOf(item);
+      if (!known.has(cat)) fatal.push(`${file}: cycle 160 item ${item.id} category "${cat}" not in categories table`);
+      used.add(cat);
+    }
+    for (const cat of cats) {
+      if (cat.id !== 'all' && !used.has(cat.id)) {
+        fatal.push(`${file}: cycle 160 category "${cat.id}" has no items (empty chip)`);
+      }
+    }
+  }
+  console.log('cycle 160 category filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
