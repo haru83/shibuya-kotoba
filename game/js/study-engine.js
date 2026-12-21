@@ -28,6 +28,13 @@
   const LEVEL_TEST_BAND_WEIGHTS = { easy: 1, mid: 2, hard: 3 };
   const LEVEL_TEST_FULL_REWARD_PER_DAY = 1;
   const DIARY_FULL_REWARD_PER_DAY = 3;
+  // Cycle 31: sign quiz / purge / world boss full-reward caps per KST
+  // day. Beyond the cap the activity still plays (and still teaches)
+  // but pays decayed XP only, so the yen/stamp economy cannot be
+  // farmed by repeating the fastest loop.
+  const SIGN_FULL_REWARD_PER_DAY = 5;
+  const PURGE_FULL_REWARD_PER_DAY = 1;
+  const BOSS_FULL_REWARD_PER_DAY = 1;
 
   const CHARACTERS = [
     { id: 'shiba', name: '시바견', icon: 'dog', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
@@ -609,8 +616,9 @@
       // weekStart '' = not yet initialized; ensureWeeklyGoal derives
       // progress from reviewLog so pre-cycle-27 activity still counts.
       weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, claimed: false },
-      // Cycle 28 repeat-reward cooldown counters (KST date-scoped).
-      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0 }
+      // Cycle 28 repeat-reward cooldown counters (KST date-scoped);
+      // cycle 31 adds sign/purge/boss counters (additive).
+      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0 }
     };
   }
 
@@ -744,10 +752,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary']) {
+    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -2162,7 +2170,10 @@
     // example translations contain the answer meaning verbatim).
     const choices = shuffle([
       { jp: target.meaning, kr: target.categoryLabel, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning} (복습 덱 등록!)` },
-      ...distractors.map((d) => ({ jp: d.meaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${target.word}」는 「${target.meaning}」입니다.` }))
+      // Cycle 31: wrong reply must not reveal the answer (it made
+      // click-anything -> read answer -> click answer a guaranteed
+      // 3-click farm). The explanation stays on the correct reply.
+      ...distractors.map((d) => ({ jp: d.meaning, kr: d.categoryLabel, correct: false, reply: '오답! 힌트를 보고 다시 골라 보세요.' }))
     ]);
     return {
       kind: 'billboard',
@@ -2206,7 +2217,7 @@
         correct: idx === g.quiz.answerIndex,
         reply: idx === g.quiz.answerIndex
           ? `정확합니다! ${g.quiz.explanation}`
-          : `아쉬워요! ${g.quiz.explanation}`
+          : '아쉬워요! 힌트를 보고 다시 골라 보세요.'
       }));
       return {
         kind: 'billboard',
@@ -2232,7 +2243,7 @@
       const distractors = pickIdiomDistractors(idm, 3);
       const choices = shuffle([
         { jp: idm.actualMeaning, kr: idm.categoryLabel, correct: true, reply: `관용구 정화 완료! 「${idm.idiom}」 = ${idm.actualMeaning}` },
-        ...distractors.map((d) => ({ jp: d.actualMeaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${idm.idiom}」의 뜻은 "${idm.actualMeaning}"입니다.` }))
+        ...distractors.map((d) => ({ jp: d.actualMeaning, kr: d.categoryLabel, correct: false, reply: '오답! 직역 힌트를 보고 다시 골라 보세요.' }))
       ]);
       return {
         kind: 'billboard',
@@ -2460,11 +2471,22 @@
   function claimRewardSlot(kind, cap) {
     const today = toDateStr(new Date());
     let rc = sanitizeRewardCooldowns(profile.rewardCooldowns);
-    if (rc.dateStr !== today) rc = { dateStr: today, levelTest: 0, diary: 0 };
+    if (rc.dateStr !== today) {
+      rc = sanitizeRewardCooldowns(null);
+      rc.dateStr = today;
+    }
     const full = (rc[kind] || 0) < cap;
     rc[kind] = (rc[kind] || 0) + 1;
     profile.rewardCooldowns = rc;
     return full;
+  }
+  // Cycle 31: today's claimed count for a kind, without claiming.
+  // Lets the world boss snapshot "repeat day" at entry so parry
+  // rewards decay together with the victory reward.
+  function rewardSlotCount(kind) {
+    const rc = sanitizeRewardCooldowns(profile.rewardCooldowns);
+    if (rc.dateStr !== toDateStr(new Date())) return 0;
+    return rc[kind] || 0;
   }
 
   const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
@@ -2714,6 +2736,11 @@
     getTodayQuests,
     awardReward,
     claimQuestReward,
+    claimRewardSlot,
+    rewardSlotCount,
+    SIGN_FULL_REWARD_PER_DAY,
+    PURGE_FULL_REWARD_PER_DAY,
+    BOSS_FULL_REWARD_PER_DAY,
     getWordOfTheDay,
     getGuidedRecommendation,
     getSignQuiz,

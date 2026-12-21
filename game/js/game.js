@@ -883,7 +883,8 @@
     purge: {
       voxels: [], debris: [], bolts: [],
       totalVoxels: 0, destroyed: 0, score: 0,
-      timer: 120, yaw: 0, pitch: 0.08, recoil: 0
+      timer: 120, yaw: 0, pitch: 0.08, recoil: 0,
+      rewarded: false
     },
     inputBuffer: { attack: 0, dash: 0 },
     boss: {
@@ -2632,11 +2633,18 @@
             if (payload.srsWord && Study.submitCombatRecall) Study.submitCombatRecall(payload.srsWord, true);
             else if (payload.srsWord) Study.registerWord(payload.srsWord);
             Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
-            const r = Study.awardReward({ xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' });
+            // Cycle 31: sign-quiz full reward capped per day; beyond
+            // it only token XP, no yen/stamps, no QUIZ quest progress.
+            const signFull = payload.kind !== 'billboard' || !Study.claimRewardSlot
+              || Study.claimRewardSlot('sign', Study.SIGN_FULL_REWARD_PER_DAY || 5);
+            const r = signFull
+              ? Study.awardReward({ xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' })
+              : Study.awardReward({ xp: 5 });
             dlgModal.classList.add('hidden');
             hudLayer.classList.remove('hidden');
             state.mode = 'world';
-            handleStudyReward(r, ch.reply);
+            handleStudyReward(r, signFull ? ch.reply
+              : `${ch.reply} (오늘 간판 전액 보상은 다 받았어요. 이후에는 XP 5만 지급돼요.)`);
             if (payload.onboardingNpc) advanceOnboarding('talk');
           } else {
             state.yen += 1000;
@@ -2675,6 +2683,7 @@
     state.purge.destroyed = 0;
     state.purge.score = 0;
     state.purge.timer = 120;
+    state.purge.rewarded = false;
     state.purge.yaw = 0;
     state.purge.pitch = 0.01;
 
@@ -2817,7 +2826,11 @@
       updatePurgeHud();
       updateHudBars();
 
-      if (state.purge.destroyed >= state.purge.totalVoxels * 0.72) {
+      // Cycle 31: one reward per purge run. Without the guard every
+      // extra hit inside the 1.8s exit window re-paid the full
+      // reward; the daily slot also decays repeat clears to XP 5.
+      if (!state.purge.rewarded && state.purge.destroyed >= state.purge.totalVoxels * 0.72) {
+        state.purge.rewarded = true;
         Sound.parryOk();
         if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         window.ShibuyaDungeon.applyBossParryResult(true, {
@@ -2825,16 +2838,22 @@
         });
       }
       if (Study) {
+          const purgeFull = !Study.claimRewardSlot
+            || Study.claimRewardSlot('purge', Study.PURGE_FULL_REWARD_PER_DAY || 1);
           const travelWords = Study.db.vocab.filter((w) => w.category === 'travel');
-          const picked = travelWords.length ? travelWords[Math.floor(Math.random() * travelWords.length)] : null;
+          const picked = purgeFull && travelWords.length ? travelWords[Math.floor(Math.random() * travelWords.length)] : null;
           if (picked) {
             Study.registerWord({
               word: picked.word, reading: picked.reading, meaning: picked.meaning,
               exampleJa: picked.exampleJa, exampleKo: picked.exampleKo, source: '지하철 봉인 정화'
             });
           }
-          const r = Study.awardReward({ xp: 35, stamps: 2, yen: 2000, purified: 18, questType: 'QUIZ' });
-          handleStudyReward(r, `渋谷駅 [閉] 봉인 정화! (+35 XP, 스탬프 +2${picked ? `, 「${picked.word}」 도감 등록` : ''})`);
+          const r = purgeFull
+            ? Study.awardReward({ xp: 35, stamps: 2, yen: 2000, purified: 18, questType: 'QUIZ' })
+            : Study.awardReward({ xp: 5 });
+          handleStudyReward(r, purgeFull
+            ? `渋谷駅 [閉] 봉인 정화! (+35 XP, 스탬프 +2${picked ? `, 「${picked.word}」 도감 등록` : ''})`
+            : '渋谷駅 [閉] 봉인 정화! (오늘 전액 보상은 이미 받았어요. XP +5)');
         } else {
           state.yen += 2000;
           state.purifiedPct = Math.min(100, state.purifiedPct + 25);
@@ -3015,8 +3034,16 @@
     state.boss.spiralLeft = 0;
     cancelBossWindup();
     if (Study) {
-      const r = Study.awardReward({ xp: 60, stamps: 4, yen: 6000, purified: 20, questType: 'LESSON' });
-      handleStudyReward(r, 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥6,000)');
+      // Cycle 31: same-day repeat kills decay (yen x0.4, no stamps,
+      // XP x0.4, no quest progress). First clear of the day is full.
+      const bossFull = !Study.claimRewardSlot
+        || Study.claimRewardSlot('boss', Study.BOSS_FULL_REWARD_PER_DAY || 1);
+      const r = bossFull
+        ? Study.awardReward({ xp: 60, stamps: 4, yen: 6000, purified: 20, questType: 'LESSON' })
+        : Study.awardReward({ xp: 24, yen: 2400, purified: 8 });
+      handleStudyReward(r, bossFull
+        ? 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥6,000)'
+        : 'METRO OVERLORD 재격파! (오늘 전액 보상은 이미 받았어요. +24 XP, +¥2,400)');
     } else {
       state.yen += 6000;
       state.purifiedPct = 100;
@@ -3067,6 +3094,11 @@
     state.boss.parryTimer = 6.5;
     state.boss.parryActive = false;
     bossVictoryDone = false;
+    // Cycle 31: snapshot repeat-day at entry so parry rewards decay
+    // with the victory reward on same-day repeats, while the killing
+    // parry of the day's first clear still pays full.
+    state.boss.repeatDay = !!(Study && Study.rewardSlotCount
+      && Study.rewardSlotCount('boss') >= (Study.BOSS_FULL_REWARD_PER_DAY || 1));
     state.boss.phase = 1;
     state.boss.patternIdx = 0;
     state.boss.spiralLeft = 0;
@@ -3157,8 +3189,14 @@
           });
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
-        const r = Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
-        handleStudyReward(r, `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (+20 XP, 스탬프 +1)${pData && pData.explanation ? ' — ' + pData.explanation : ''}`);
+        // Cycle 31: world-boss parries decay on a repeat day (yen
+        // x0.4, no stamps, XP x0.4). Dungeon parries keep their own
+        // floor-decay economy and are untouched.
+        const parryDecayed = state.mode === 'boss' && state.boss.repeatDay;
+        const r = parryDecayed
+          ? Study.awardReward({ xp: 8, yen: 320, purified: 2 })
+          : Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
+        handleStudyReward(r, `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryDecayed ? '+8 XP, 반복 감쇠' : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`);
       } else {
         showToast((perfect ? 'PERFECT' : 'GOOD') + ' PARRY! 보스가 그로기 상태에 빠졌습니다!');
       }
@@ -5732,6 +5770,30 @@
     Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
     state.purge.timer = Math.max(0, state.purge.timer - rawDt);
     updatePurgeHud();
+    // Cycle 31: timer expiry ends the run with a partial reward
+    // proportional to destruction, sharing the one-reward guard and
+    // the daily slot (so waiting out the timer cannot farm either).
+    if (state.purge.timer <= 0 && !state.purge.rewarded) {
+      state.purge.rewarded = true;
+      const ratio = state.purge.destroyed / Math.max(1, state.purge.totalVoxels);
+      if (ratio > 0 && Study) {
+        const purgeFull = !Study.claimRewardSlot
+          || Study.claimRewardSlot('purge', Study.PURGE_FULL_REWARD_PER_DAY || 1);
+        const r = purgeFull
+          ? Study.awardReward({
+              xp: Math.max(1, Math.round(35 * ratio)),
+              yen: Math.round(2000 * ratio),
+              purified: Math.round(18 * ratio)
+            })
+          : Study.awardReward({ xp: Math.max(1, Math.round(5 * ratio)) });
+        handleStudyReward(r, purgeFull
+          ? `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 — 부분 보상 (+${r.xp} XP, +¥${r.yen.toLocaleString()})`
+          : `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 전액 보상은 이미 받았어요. +${r.xp} XP)`);
+      } else {
+        showToast('시간 종료! 봉인을 파괴하지 못했어요.');
+      }
+      setTimeout(() => returnToWorld(), 1800);
+    }
 
     camera.position.set(0, 3.4, 3.6);
     camera.rotation.order = 'YXZ';

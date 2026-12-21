@@ -605,12 +605,17 @@
     if (!state.completedQuests.includes(qid)) state.completedQuests.push(qid);
 
     const rew = def.rewards || {};
-    if (rew.items) {
+    const questYenMult = sideQuestYenMult(def);
+    // Cycle 31: repeat decay covers the whole reward, not just yen.
+    // A decayed same-day repeat pays no stamps, no items, and XP at
+    // the same x0.4 rate (floor 5), and does not advance the daily
+    // LESSON counter. First completion of the day is unchanged.
+    const questDecayed = questYenMult < 1;
+    if (rew.items && !questDecayed) {
       for (const [itemId, qty] of Object.entries(rew.items)) {
         state.inventory[itemId] = getItemCount(itemId) + qty;
       }
     }
-    const questYenMult = sideQuestYenMult(def);
     // Cycle 16: a 'best' expression choice pays a small +10% yen bonus
     // at completion. 'rude'/'plain' pay the base reward — the branch
     // changes the giver's reaction, never blocks progress.
@@ -625,14 +630,18 @@
     const ngCycle = (state.ngPlus && state.ngPlus.cycle) || 0;
     const ngMult = def.chain === 'main' ? 1 + 0.25 * ngCycle : 1;
     const questYen = Math.round(((rew.yen || 800) * questYenMult + storyBonusYen + affinityBonusYen) * ngMult);
+    const paidXp = questDecayed
+      ? Math.max(5, Math.round((rew.xp || 30) * questYenMult))
+      : Math.round((rew.xp || 30) * ngMult);
+    const paidStamps = questDecayed ? 0 : (rew.stamps || 2);
     let studyReward = null;
     if (window.KotobaStudy) {
       studyReward = window.KotobaStudy.awardReward({
-        xp: Math.round((rew.xp || 30) * ngMult),
-        stamps: rew.stamps || 2,
+        xp: paidXp,
+        stamps: paidStamps,
         yen: questYen,
-        purified: 5,
-        questType: 'LESSON'
+        purified: questDecayed ? 2 : 5,
+        questType: questDecayed ? null : 'LESSON'
       });
     }
     // Cycle 16 pet bond: main +10 / side +5, once per completion.
@@ -681,7 +690,10 @@
       affinity,
       ngCycle,
       petBond,
-      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questYenMult < 1 ? ' · 반복 감쇠' : ''}, 스탬프 +${rew.stamps || 0})`
+      decayed: questDecayed,
+      paidXp,
+      paidStamps,
+      msg: `퀘스트 완료! 「${def.title}」 (+${paidXp} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questDecayed ? ' · 반복 감쇠(스탬프·아이템 없음)' : ''}, 스탬프 +${paidStamps})`
     };
   }
 
