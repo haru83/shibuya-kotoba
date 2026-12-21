@@ -152,6 +152,30 @@
   // example) until the player taps next. Results/streak/share state
   // are already saved before this shows, so the flow is unchanged.
   var pendingFeedback = null;
+  // Cycle 34: in-progress quiz state lives at module level, not in a
+  // renderPanel closure. A wrong pick records the outcome, which
+  // fires kotoba:profile-updated and re-rendered the whole panel —
+  // wiping attempted/disabled/hint and letting the next correct pick
+  // be recorded as a first-try success.
+  /*DAILY-QUIZ-STATE-START*/
+  function createQuizAttempt(date, pos) {
+    return { date: date, pos: pos, attempted: false, wrongIds: [], feedback: '' };
+  }
+  function quizAttemptFor(state, date, pos) {
+    return (state && state.date === date && state.pos === pos)
+      ? state : createQuizAttempt(date, pos);
+  }
+  function markQuizWrong(state, choiceId, feedback) {
+    state.attempted = true;
+    if (choiceId != null && state.wrongIds.indexOf(String(choiceId)) < 0) {
+      state.wrongIds.push(String(choiceId));
+    }
+    if (feedback) state.feedback = feedback;
+    return state;
+  }
+  /*DAILY-QUIZ-STATE-END*/
+  var quizAttempt = null;
+  var suppressProfileRender = false;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -255,11 +279,15 @@
     } else {
       var w = words[pos];
       var choices = pickChoices(vocabCache, w, state.date, pos);
+      quizAttempt = quizAttemptFor(quizAttempt, state.date, pos);
       html += '<p class="daily-q"><b>' + esc(w.word) + '</b> <span class="daily-reading">' + esc(w.reading) +
         '</span> — 뜻은?</p><div class="daily-choices">' +
         choices.map(function (c) {
-          return '<button type="button" class="daily-choice" data-id="' + esc(c.id) + '">' + esc(c.meaning) + '</button>';
-        }).join('') + '</div><p class="daily-feedback" id="daily-feedback"></p>';
+          var wrong = quizAttempt.wrongIds.indexOf(String(c.id)) >= 0;
+          return '<button type="button" class="daily-choice' + (wrong ? ' wrong' : '') +
+            '" data-id="' + esc(c.id) + '"' + (wrong ? ' disabled' : '') + '>' + esc(c.meaning) + '</button>';
+        }).join('') + '</div><p class="daily-feedback" id="daily-feedback">' +
+        esc(quizAttempt.feedback || '') + '</p>';
     }
     html += '<details class="daily-codex"><summary>단어 도감 ' + codex.owned + '/' + codex.total +
       ' (카테고리별)</summary><p>' + catLine + '</p></details>';
@@ -288,48 +316,64 @@
     if (inviteBtn) inviteBtn.addEventListener('click', function () {
       shareText(buildInviteText(loadDaily(), vocabCache), inviteBtn, 'invite');
     });
-    var attempted = false;
     host.querySelectorAll('.daily-choice').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var st = loadDaily();
         if (!st.startedAt) { st.startedAt = Date.now(); saveDaily(st); }
         var cur = pickDailyWords(vocabCache, st.date)[st.results.length];
         if (!cur) return;
+        quizAttempt = quizAttemptFor(quizAttempt, st.date, st.results.length);
         var fb = document.getElementById('daily-feedback');
         if (btn.getAttribute('data-id') === cur.id) {
-          st.results.push(attempted ? 1 : 2);
+          st.results.push(quizAttempt.attempted ? 1 : 2);
           if (st.results.length >= WORD_COUNT && st.startedAt) {
             st.finishedSec = Math.max(1, Math.round((Date.now() - st.startedAt) / 1000));
           }
           saveDaily(st);
+          quizAttempt = null;
           // FSRS 복습 큐 등록 + 스트릭/보상 연결 (기존 엔진 재사용)
+          // Cycle 34: recording fires profile-updated; suppress the
+          // panel re-render until pendingFeedback is set below.
+          suppressProfileRender = true;
           try {
             // Cycle 32: daily answer feeds FSRS + weakness log
             // (first-try vs after-hint both count as correct here;
             // the miss was already recorded on the wrong pick).
             if (window.KotobaStudy.recordQuizOutcome) {
               window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
-                exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' }], true, 'daily');
+                exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',
+                categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel }], true, 'daily');
             } else {
               window.KotobaStudy.registerWord({ word: cur.word, reading: cur.reading, meaning: cur.meaning,
-                exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' });
+                exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',
+                categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel });
             }
             if (st.results.length >= WORD_COUNT) {
               window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });
             }
           } catch (e) {}
+          suppressProfileRender = false;
           pendingFeedback = cur;
           renderPanel();
         } else {
-          if (!attempted && window.KotobaStudy && window.KotobaStudy.recordQuizOutcome) {
-            window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
-              exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어' }], false, 'daily');
-          }
-          attempted = true;
+          var hint = '아쉬워요. 힌트: ' + (cur.topicLabel || cur.categoryLabel || '') +
+            ' 주제예요' + (cur.exampleJa ? ' · 예문 「' + cur.exampleJa + '」' : '') + '. 한 번 더 골라보세요.';
+          var firstWrong = !quizAttempt.attempted;
+          // Mark before recording so any re-render it triggers
+          // already sees the attempted/wrong/hint state.
+          markQuizWrong(quizAttempt, btn.getAttribute('data-id'), hint);
           btn.disabled = true;
           btn.classList.add('wrong');
-          if (fb) fb.textContent = '아쉬워요. 힌트: ' + (cur.topicLabel || cur.categoryLabel || '') +
-            ' 주제예요' + (cur.exampleJa ? ' · 예문 「' + cur.exampleJa + '」' : '') + '. 한 번 더 골라보세요.';
+          if (fb) fb.textContent = hint;
+          if (firstWrong && window.KotobaStudy && window.KotobaStudy.recordQuizOutcome) {
+            suppressProfileRender = true;
+            try {
+              window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+                exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',
+                categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel }], false, 'daily');
+            } catch (e) {}
+            suppressProfileRender = false;
+          }
         }
       });
     });
@@ -359,7 +403,14 @@
       var timer = setInterval(function () { if (tryVocab() || ++n > 40) clearInterval(timer); }, 500);
       window.addEventListener('kotoba:study-ready', tryVocab);
     }
-    window.addEventListener('kotoba:profile-updated', function () { renderPanel(); });
+    window.addEventListener('kotoba:profile-updated', function () {
+      // Cycle 34: never rebuild the panel under an in-progress
+      // question (attempted state is preserved if it does render,
+      // but focus/scroll would still jump).
+      if (suppressProfileRender) return;
+      if (quizAttempt && quizAttempt.attempted && !pendingFeedback) return;
+      renderPanel();
+    });
   });
 
   // 테스트/검증용 공개 API
@@ -367,6 +418,7 @@
     shareText: shareText,
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
     buildShareText: buildShareText, buildInviteText: buildInviteText, codexStats: codexStats,
-    todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL
+    todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL,
+    getQuizAttempt: function () { return quizAttempt; }
   };
 })();

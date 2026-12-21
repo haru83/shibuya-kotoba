@@ -1120,6 +1120,23 @@
       if (rec.action === 'review') renderPhoneTab('review');
       else if (rec.action === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }
       else if (rec.action === 'learn-keigo') { activeLearnSub = 'keigo'; renderPhoneTab('learn'); }
+      else if (rec.action === 'home') {
+        // Cycle 34: the claimable-quest CTA used to do nothing.
+        // Scroll the quest list to the claim button and highlight
+        // it so the next tap is obvious.
+        const claimBtns = Array.from(phoneBody.querySelectorAll('.btn-claim-quest'));
+        const target = claimBtns.find((b) => b.dataset.qid === rec.questId) || claimBtns[0];
+        const anchor = target || phoneBody.querySelector('.quest-list');
+        if (anchor && anchor.scrollIntoView) {
+          anchor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        claimBtns.forEach((b) => b.classList.add('quest-claim-highlight'));
+        setTimeout(() => claimBtns.forEach((b) => b.classList.remove('quest-claim-highlight')), 2600);
+        if (target && target.focus) target.focus({ preventScroll: true });
+      } else {
+        // Unknown/future action: never leave the CTA dead.
+        renderPhoneTab('home');
+      }
     });
 
     if (wotd) {
@@ -1127,7 +1144,8 @@
       phoneBody.querySelector('#btn-wotd-srs').addEventListener('click', (e) => {
         Study.registerWord({
           word: wotd.word, reading: wotd.reading, meaning: wotd.meaning,
-          exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어'
+          exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어',
+          categoryLabel: wotd.categoryLabel, topicLabel: wotd.topicLabel
         });
         e.currentTarget.textContent = '✓ 복습 덱 등록됨';
         e.currentTarget.disabled = true;
@@ -1224,7 +1242,8 @@
           if (!Study.profile.fsrsDeck[w.word]) {
             Study.registerWord({
               word: w.word, reading: w.reading, meaning: w.meaning,
-              exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel
+              exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel,
+              categoryLabel: w.categoryLabel, topicLabel: w.topicLabel
             });
             added++;
           }

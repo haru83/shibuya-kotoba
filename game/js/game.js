@@ -75,13 +75,76 @@
   const phoneBody = document.getElementById('phone-body');
   const phoneProgFill = document.getElementById('phone-prog-fill');
   const phoneProgPct = document.getElementById('phone-prog-pct');
+  const dlgFeedback = document.getElementById('dlg-feedback');
+  const titleBootStatus = document.getElementById('title-boot-status');
+  const titleBootStatusText = document.getElementById('title-boot-status-text');
+  const btnBootRetry = document.getElementById('btn-boot-retry');
+  const btnBootReload = document.getElementById('btn-boot-reload');
+  const btnStartGame = document.getElementById('btn-start-game');
+  const webglLostBanner = document.getElementById('webgl-lost-banner');
+
+  // Cycle 34: boot/loading feedback lives on the title card itself.
+  // The HUD toast is inside the hidden HUD layer on the title screen,
+  // so loading or failure messages sent there were invisible.
+  function showBootStatus(text, opts) {
+    const o = opts || {};
+    if (!titleBootStatus) return;
+    if (titleBootStatusText) titleBootStatusText.textContent = text;
+    titleBootStatus.classList.remove('hidden');
+    titleBootStatus.classList.toggle('is-error', !!o.error);
+    if (o.error) titleBootStatus.dataset.bootError = '1';
+    else if (!o.keepError) delete titleBootStatus.dataset.bootError;
+    if (btnBootRetry) btnBootRetry.classList.toggle('hidden', !o.retry);
+    if (btnBootReload) btnBootReload.classList.toggle('hidden', !o.reload);
+  }
+  function hideBootStatus() {
+    if (titleBootStatus && !titleBootStatus.dataset.bootError) {
+      titleBootStatus.classList.add('hidden');
+    }
+  }
+  if (btnBootReload) btnBootReload.addEventListener('click', () => window.location.reload());
+  const btnWebglReload = document.getElementById('btn-webgl-reload');
+  if (btnWebglReload) btnWebglReload.addEventListener('click', () => window.location.reload());
 
   // --- THREE.JS SETUP ---
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // Cycle 34: an unguarded renderer constructor (no WebGL, blocked
+  // GPU, THREE failed to load) killed the whole script silently and
+  // left START dead with no explanation.
+  let renderer = null;
+  try {
+    if (!THREE || !THREE.WebGLRenderer) throw new Error('THREE unavailable');
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (err) {
+    console.warn('KotobaGame WebGL unavailable:', err);
+    showBootStatus('이 브라우저에서는 3D 그래픽(WebGL)을 시작할 수 없어요. 다른 브라우저에서 열거나, 그래픽 가속을 켠 뒤 새로고침해 주세요.',
+      { error: true, reload: true });
+    if (btnStartGame) {
+      btnStartGame.disabled = true;
+      btnStartGame.textContent = '3D를 시작할 수 없어요';
+    }
+    return;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   mount.appendChild(renderer.domElement);
+  // Cycle 34: GPU resets / tab memory pressure can revoke the
+  // context. preventDefault lets the browser restore it (three.js
+  // re-uploads its own state on restore); meanwhile tell the player
+  // instead of leaving a frozen/black canvas. If restore never
+  // comes, the banner's reload button is the way out.
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (webglLostBanner) webglLostBanner.classList.remove('hidden');
+    showBootStatus('그래픽 연결이 끊겼어요. 복구를 기다리는 중이에요. 계속 멈춰 있으면 새로고침해 주세요.',
+      { error: true, reload: true });
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    if (webglLostBanner) webglLostBanner.classList.add('hidden');
+    if (titleBootStatus) delete titleBootStatus.dataset.bootError;
+    hideBootStatus();
+    if (typeof showToast === 'function') showToast('그래픽이 복구됐어요.');
+  });
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xcceeff);
@@ -2537,6 +2600,29 @@
   }
 
   // --- OTS CINEMATIC DIALOGUE (Dynamic Signs + Keigo Venues + Anime Encounters) ---
+  /*DIALOGUE-GUARD-START*/
+  // Cycle 34: a dialogue payload is only openable when it actually
+  // carries choices. A dynamic sign whose quiz generator returned
+  // null (data failed/empty) used to open the interactable itself as
+  // a speaker-less, choice-less modal with no way out.
+  function isValidDialoguePayload(payload) {
+    return !!(payload && Array.isArray(payload.choices)
+      && payload.choices.some((ch) => ch && (ch.jp || ch.kr)));
+  }
+  /*DIALOGUE-GUARD-END*/
+  function closeDialogue() {
+    dlgModal.classList.add('hidden');
+    if (dlgFeedback) { dlgFeedback.textContent = ''; dlgFeedback.classList.add('hidden'); }
+    if (Sound.stopVoice) Sound.stopVoice();
+    state.activeDlg = null;
+    if (state.mode === 'dialogue') {
+      const back = state.prevMode;
+      state.mode = (back && back !== 'dialogue' && back !== 'phone' && back !== 'title')
+        ? back : 'world';
+    }
+    hudLayer.classList.remove('hidden');
+    Sound.ui();
+  }
   function openDialogue(item, dataReady) {
     // Keigo/anime/grammar/idioms are deferred datasets (cycle 7): make
     // sure the one this dialogue needs is in before looking anything up.
@@ -2598,7 +2684,15 @@
       }
     }
 
-    state.prevMode = state.mode;
+    // Cycle 34: never open an empty modal. Static fallback choices
+    // (data.js billboard) still pass; a bare interactable does not.
+    if (!isValidDialoguePayload(payload)) {
+      showToast('지금은 이 대화를 불러올 수 없어요. 잠시 후 다시 시도해 주세요.', 3200);
+      if (Study && Study.retryFailedData) Study.retryFailedData().catch(() => {});
+      return;
+    }
+
+    state.prevMode = state.mode === 'dialogue' ? state.prevMode : state.mode;
     state.mode = 'dialogue';
     state.activeDlg = payload;
     hudLayer.classList.add('hidden');
@@ -2609,6 +2703,7 @@
     dlgHintText.textContent = payload.hint || '정확한 일본어 표현을 선택하세요!';
     dlgJp.innerHTML = payload.jpHtml || '';
     dlgKr.textContent = payload.kr || '';
+    if (dlgFeedback) { dlgFeedback.textContent = ''; dlgFeedback.classList.add('hidden'); }
     dlgChoices.innerHTML = '';
     // Cycle 23: static NPC/sign choices store the correct answer
     // first — shuffle a copy at render (source data untouched).
@@ -2671,7 +2766,14 @@
           // Cycle 23 staged hint: example translation only after a
           // wrong pick (it often contains the answer meaning).
           if (payload.hintAfterWrong) dlgHintText.textContent = payload.hintAfterWrong;
-          showToast(ch.reply);
+          // Cycle 34: the HUD is hidden during dialogue, so a toast
+          // here was invisible. Show the reply inside the modal.
+          if (dlgFeedback) {
+            dlgFeedback.textContent = ch.reply || '아쉬워요! 힌트를 보고 다시 골라 보세요.';
+            dlgFeedback.classList.remove('hidden');
+          } else {
+            showToast(ch.reply);
+          }
         }
       });
       dlgChoices.appendChild(b);
@@ -3681,6 +3783,17 @@
     updateHudBars();
   }
 
+  // Cycle 34: one phone-close path. Esc used to hide the modal but
+  // leave state.mode === 'phone', freezing movement/HUD logic.
+  function closePhone() {
+    if (Sound.stopVoice) Sound.stopVoice();
+    phoneModal.classList.add('hidden');
+    if (state.mode === 'phone') {
+      const back = state.prevMode;
+      state.mode = (back && back !== 'phone' && back !== 'title') ? back : 'world';
+    }
+  }
+
   function openPhone(tab) {
     if (state.mode === 'title') return;
     state.prevMode = state.mode === 'phone' ? state.prevMode : state.mode;
@@ -3953,8 +4066,11 @@
     if (document.querySelector('dialog[open]')) return;
     const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || (deathModal && !deathModal.classList.contains('hidden'));
     if (e.code === 'Escape' && modalOpen) {
-      if (!phoneModal.classList.contains('hidden')) { phoneModal.classList.add('hidden'); Sound.ui(); }
-      if (!ougiModal.classList.contains('hidden')) { ougiModal.classList.add('hidden'); Sound.ui(); }
+      // Cycle 34: Esc closes the topmost modal and restores the
+      // mode behind it (dialogue/phone), never just the pixels.
+      if (!dlgModal.classList.contains('hidden')) closeDialogue();
+      else if (!phoneModal.classList.contains('hidden')) { closePhone(); Sound.ui(); }
+      else if (!ougiModal.classList.contains('hidden')) { ougiModal.classList.add('hidden'); Sound.ui(); }
       return;
     }
     if (modalOpen) return;
@@ -3991,22 +4107,39 @@
 
   let startGamePending = false;
   let startGameRpgAttempted = false;
+  const startBtnHtml = btnStartGame ? btnStartGame.innerHTML : '';
+  function setStartPending(pending) {
+    if (!btnStartGame) return;
+    btnStartGame.disabled = !!pending;
+    btnStartGame.setAttribute('aria-busy', pending ? 'true' : 'false');
+    btnStartGame.innerHTML = pending ? '불러오는 중… <span class="jp-sub">渋谷へ</span>' : startBtnHtml;
+  }
   function startGame() {
+    if (startGamePending) return;
+    // Cycle 34: entering the world is also a retry opportunity for
+    // any dataset that failed at boot (fire-and-forget; the world
+    // itself starts degraded rather than blocking on it).
+    if (Study && Study.retryFailedData && Study.getFailedData
+      && Study.getFailedData().length) {
+      Study.retryFailedData().catch(() => {});
+    }
     // Cycle 15: onboarding skip decision reads RPG state (kills/quests);
     // wait for the lazy rpg module so returning players are not sent
     // back through the first-minute script. Pet loads alongside. One
     // attempt only: on load failure the game still starts (degraded).
     if (!window.KotobaRpg && window.KotobaLazy && !startGameRpgAttempted) {
-      if (startGamePending) return;
       startGamePending = true;
       startGameRpgAttempted = true;
-      showToast('불러오는 중…');
+      // Cycle 34: visible pending state on the title card — the old
+      // toast went to the hidden HUD, so START looked unresponsive.
+      setStartPending(true);
+      showBootStatus('모험 자료를 불러오는 중이에요…');
+      const settle = () => { startGamePending = false; setStartPending(false); startGame(); };
       window.KotobaLazy.load('pet').then(ensurePetInit).catch(() => {});
-      window.KotobaLazy.load('rpg')
-        .then(() => { startGamePending = false; startGame(); })
-        .catch(() => { startGamePending = false; startGame(); });
+      window.KotobaLazy.load('rpg').then(settle).catch(settle);
       return;
     }
+    hideBootStatus();
     titleScreen.classList.add('hidden');
     returnToWorld();
     Sound.ui();
@@ -4447,6 +4580,8 @@
       );
     });
   }
+  const btnDlgClose = document.getElementById('btn-dlg-close');
+  if (btnDlgClose) btnDlgClose.addEventListener('click', closeDialogue);
   document.getElementById('btn-dlg-audio').addEventListener('click', () => {
     if (state.activeDlg) Sound.playVoice(state.activeDlg.audio || null, state.activeDlg.tts, null, 0);
   });
@@ -5038,11 +5173,7 @@
   window.KotobaSaveTransfer = { collectSaveData, validateSavePayload, applySavePayload };
 
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
-  document.getElementById('btn-phone-close').addEventListener('click', () => {
-    Sound.stopVoice();
-    phoneModal.classList.add('hidden');
-    state.mode = state.prevMode === 'phone' ? 'world' : state.prevMode;
-  });
+  document.getElementById('btn-phone-close').addEventListener('click', closePhone);
   document.querySelectorAll('.p-tab').forEach((t) => t.addEventListener('click', () => {
     if (window.KotobaUI && window.KotobaUI.renderPhoneTab) window.KotobaUI.renderPhoneTab(t.dataset.tab);
     else { renderPhoneTab(t.dataset.tab); withUI((ui) => { if (state.mode === 'phone') ui.renderPhoneTab(t.dataset.tab); }); }
@@ -5054,6 +5185,10 @@
   window.addEventListener('kotoba:study-ready', () => {
     initOsmShibuyaWorld();
     updateHudBars();
+    // Cycle 34: clear the title loading line once core data is in
+    // (a degraded-failure notice, if any, is re-shown right after
+    // by the study-load-failed event / boot-loader handler).
+    if (!(Study && Study.getFailedData && Study.getFailedData().length)) hideBootStatus();
   });
   if (Study && Study.db && Study.db.loaded) {
     initOsmShibuyaWorld();
@@ -6111,11 +6246,8 @@
     enterPurgeMode,
     enterBossMode,
     openPhone,
-    closePhone: () => {
-      Sound.stopVoice();
-      phoneModal.classList.add('hidden');
-      state.mode = state.prevMode === 'phone' ? 'world' : state.prevMode;
-    },
+    closePhone,
+    closeDialogue,
     travelToInteractable: (id) => {
       const spots = useOsmWorld ? specialWorldSpots : Data.interactables;
       const it = spots.find((x) => x.id === id);
@@ -6206,6 +6338,8 @@
     },
     interactWithNpc,
     triggerInteract,
+    showBootStatus,
+    hideBootStatus,
     enterOutskirts,
     enterDungeon,
     healPlayer,

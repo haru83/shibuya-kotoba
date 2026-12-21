@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c39';
+  var VERSION = 'c40';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -132,6 +132,60 @@
     if (btnF) btnF.classList.toggle('active', p.furiganaOn !== false);
     if (btnP) btnP.classList.toggle('active', p.pitchAccentOn !== false);
   }
+  // Cycle 34: title-card boot status. Core data failure used to be
+  // console-only; now the title explains it and offers a retry that
+  // refetches only the failed datasets (study-engine keeps them
+  // unloaded until they actually arrive).
+  var bootStatusEl = document.getElementById('title-boot-status');
+  var bootStatusText = document.getElementById('title-boot-status-text');
+  var bootRetryBtn = document.getElementById('btn-boot-retry');
+  var bootReloadBtn = document.getElementById('btn-boot-reload');
+  function showBootStatus(text, opts) {
+    var o = opts || {};
+    if (!bootStatusEl) return;
+    if (bootStatusEl.dataset.bootError && !o.error) return; // WebGL error wins
+    if (bootStatusText) bootStatusText.textContent = text;
+    bootStatusEl.classList.remove('hidden');
+    bootStatusEl.classList.toggle('is-error', !!o.error);
+    if (bootRetryBtn) bootRetryBtn.classList.toggle('hidden', !o.retry);
+    if (bootReloadBtn) bootReloadBtn.classList.toggle('hidden', !o.reload);
+  }
+  function hideBootStatus() {
+    if (bootStatusEl && !bootStatusEl.dataset.bootError) bootStatusEl.classList.add('hidden');
+  }
+  if (bootRetryBtn && Study && Study.retryFailedData) {
+    bootRetryBtn.addEventListener('click', function () {
+      bootRetryBtn.disabled = true;
+      showBootStatus('자료를 다시 불러오는 중이에요…', { retry: true });
+      Study.retryFailedData().then(function () {
+        bootRetryBtn.disabled = false;
+        var failed = Study.getFailedData ? Study.getFailedData() : [];
+        if (!failed.length) hideBootStatus();
+      }).catch(function () { bootRetryBtn.disabled = false; });
+    });
+  }
+  window.addEventListener('kotoba:study-load-failed', function (e) {
+    var d = (e && e.detail) || {};
+    if (d.critical && d.critical.length) {
+      showBootStatus('학습 자료를 불러오지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요. 그래도 시부야 탐험은 시작할 수 있어요.',
+        { error: true, retry: true });
+    } else {
+      showBootStatus('일부 자료를 불러오지 못해 간략한 시부야로 시작해요. 다시 시도하면 원래 모습으로 돌아와요.',
+        { retry: true });
+    }
+  });
+  window.addEventListener('kotoba:study-data-failed', function () {
+    // Deferred dataset failed after boot: surface it only while the
+    // title is up; in-game entry points retry on demand and toast.
+    var title = document.getElementById('title-screen');
+    if (title && !title.classList.contains('hidden')) {
+      showBootStatus('일부 학습 자료를 불러오지 못했어요. 해당 메뉴를 열면 다시 시도해요.',
+        { retry: true });
+    }
+  });
+  window.addEventListener('kotoba:study-ready', function () {
+    if (!(Study && Study.getFailedData && Study.getFailedData().length)) hideBootStatus();
+  });
   if (Study) {
     updateTitleProfileCard();
     window.addEventListener('kotoba:profile-updated', updateTitleProfileCard);

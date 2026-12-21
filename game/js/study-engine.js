@@ -1486,6 +1486,10 @@
         exampleJa: entry.exampleJa || '',
         exampleKo: entry.exampleKo || '',
         source: entry.source || '시부야 탐험',
+        // Cycle 34: additive fields so review distractors can match
+        // the card's category/topic without parsing the source label.
+        categoryLabel: entry.categoryLabel || parseSourceCategory(entry.source) || '',
+        topicLabel: entry.topicLabel || '',
         audio: entry.audio || null,
         stability: 0,
         difficulty: 5,
@@ -1511,6 +1515,14 @@
     }
     // Already collected before cycle 9: backfill the seen mark once.
     markSeenWords(key);
+    // Cycle 34: old-save cards gain category/topic when a later
+    // registration path knows them (additive, schedule untouched).
+    const cat = entry.categoryLabel || parseSourceCategory(entry.source);
+    if ((cat && !existing.categoryLabel) || (entry.topicLabel && !existing.topicLabel)) {
+      if (cat && !existing.categoryLabel) existing.categoryLabel = cat;
+      if (entry.topicLabel && !existing.topicLabel) existing.topicLabel = entry.topicLabel;
+      saveProfile();
+    }
     return false;
   }
 
@@ -1765,20 +1777,44 @@
     }
     return '';
   }
-  // Deterministic 4-choice set: same-category/source distractors first,
-  // seeded by word+mode+reps so re-renders never reshuffle under the
-  // player's finger. Answer position is seeded too (cycle 23 lesson).
+  // Cycle 34: deck cards historically stored only a display source
+  // like "단어 (여행 & 교통)", so comparing categoryLabel === source
+  // never matched and same-category distractors never happened.
+  // Parse the parenthesised category back out (old saves included);
+  // new cards also carry categoryLabel directly (registerWord).
+  function parseSourceCategory(source) {
+    const s = String(source || '').trim();
+    const m = /\(([^()]*)\)\s*$/.exec(s);
+    return m ? m[1].trim() : '';
+  }
+  function cardCategoryLabel(card) {
+    if (!card) return '';
+    return String(card.categoryLabel || '').trim()
+      || parseSourceCategory(card.category)
+      || parseSourceCategory(card.source)
+      // Some registrations used the bare category label as source.
+      || String(card.source || '').trim();
+  }
+  // Deterministic 4-choice set: same-topic, then same-category/source
+  // distractors first, seeded by word+mode+reps so re-renders never
+  // reshuffle under the player's finger. Answer position is seeded
+  // too (cycle 23 lesson).
   function buildReviewChoices(card, mode, pool) {
     const field = mode === 'listening' ? 'meaning' : 'word';
     const answer = card ? card[field] : '';
     const seen = new Set([answer]);
+    const cardCat = cardCategoryLabel(card);
+    const sameTopic = [];
     const same = [];
     const rest = [];
     for (const w of pool || []) {
       if (!w || !w[field] || seen.has(w[field])) continue;
       seen.add(w[field]);
-      if ((w.categoryLabel && card.source && w.categoryLabel === card.source)
-        || (w.source && card.source && w.source === card.source)) same.push(w[field]);
+      const wCat = cardCategoryLabel(w);
+      if (card && card.topicLabel && w.topicLabel && w.topicLabel === card.topicLabel) {
+        sameTopic.push(w[field]);
+      } else if ((cardCat && wCat && wCat === cardCat)
+        || (card && w.source && card.source && w.source === card.source)) same.push(w[field]);
       else rest.push(w[field]);
     }
     const rng = createSeededRng(hashWord(card.word + '|' + mode + '|' + (card.reps || 0)) || 1);
@@ -1790,7 +1826,7 @@
       }
       return a;
     };
-    const distractors = shuffle(same).concat(shuffle(rest)).slice(0, 3);
+    const distractors = shuffle(sameTopic).concat(shuffle(same), shuffle(rest)).slice(0, 3);
     const choices = shuffle([answer].concat(distractors));
     return { choices, answer };
   }
@@ -2066,6 +2102,12 @@
   const DEFERRED_DATA = ['anime', 'idioms', 'grammar', 'keigo', 'diaries'];
   const dataPromises = {};
   const dataLoaded = {};
+  // Cycle 34: a failed fetch used to be marked loaded, so the empty
+  // dataset was frozen for the whole session with no retry path.
+  // Failures now stay unloaded (fallback data still applies so the
+  // world degrades instead of breaking), are remembered here, and
+  // any later ensureData()/init() call refetches them.
+  const dataFailed = {};
 
   function loadData(name) {
     if (dataLoaded[name]) return Promise.resolve(db);
@@ -2073,17 +2115,31 @@
     const src = DATA_SOURCES[name];
     if (!src) return Promise.resolve(db);
     dataPromises[name] = fetchJson(src.url)
-      .catch((err) => {
-        if ('fallback' in src) return src.fallback;
-        console.warn(`KotobaStudy ${name} load warning:`, err);
-        return null;
-      })
       .then((data) => {
-        if (data !== null && data !== undefined) src.apply(data);
+        src.apply(data);
         dataLoaded[name] = true;
+        delete dataFailed[name];
         db.allLoaded = DEFERRED_DATA.every((n) => dataLoaded[n]);
         window.dispatchEvent(new CustomEvent('kotoba:study-data-loaded', { detail: { name, db } }));
         return db;
+      })
+      .catch((err) => {
+        console.warn(`KotobaStudy ${name} load warning:`, err);
+        if ('fallback' in src) {
+          try { src.apply(src.fallback); } catch (e) { /* keep prior state */ }
+        }
+        dataFailed[name] = true;
+        db.allLoaded = DEFERRED_DATA.every((n) => dataLoaded[n]);
+        window.dispatchEvent(new CustomEvent('kotoba:study-data-failed', {
+          detail: { name, db, failed: Object.keys(dataFailed) }
+        }));
+        return db;
+      })
+      .then((result) => {
+        // Settled: drop the cached promise so a failed dataset can
+        // be retried by the next call (loaded ones short-circuit).
+        delete dataPromises[name];
+        return result;
       });
     return dataPromises[name];
   }
@@ -2096,6 +2152,20 @@
 
   function isDataLoaded(name) {
     return !!dataLoaded[name];
+  }
+
+  function getFailedData() {
+    return Object.keys(dataFailed);
+  }
+
+  // Retry whatever failed earlier this session. Core failures go
+  // through init() so db.loaded/study-ready are re-evaluated; the
+  // rest refetch directly. Resolves to db either way.
+  function retryFailedData() {
+    const failed = getFailedData();
+    if (!failed.length) return Promise.resolve(db);
+    if (failed.some((n) => CORE_DATA.includes(n))) return init();
+    return ensureData(failed);
   }
 
   function scheduleDeferredPrefetch() {
@@ -2111,10 +2181,28 @@
     else setTimeout(step, 1500);
   }
 
+  // Core datasets without a fallback: without these the study layer
+  // is empty, so init must not declare ready (cycle 34). Fallback
+  // core data (osm/npcs/shops) degrades the world instead and still
+  // counts as ready, with the failure kept for retry.
+  const CRITICAL_DATA = CORE_DATA.filter((n) => !('fallback' in DATA_SOURCES[n]));
   let initPromise = null;
+  let deferredScheduled = false;
   function init() {
     if (initPromise) return initPromise;
     initPromise = Promise.all(CORE_DATA.map(loadData)).then(() => {
+      const failedCore = CORE_DATA.filter((n) => dataFailed[n]);
+      const failedCritical = CRITICAL_DATA.filter((n) => dataFailed[n]);
+      if (failedCritical.length) {
+        // Do not freeze an empty study layer as "loaded": keep the
+        // retry path open and tell the UI (title status + retry).
+        db.loaded = false;
+        initPromise = null;
+        window.dispatchEvent(new CustomEvent('kotoba:study-load-failed', {
+          detail: { db, failed: failedCore, critical: failedCritical }
+        }));
+        return db;
+      }
       db.loaded = true;
 
       // Seed starter 4 Shibuya words into FSRS deck on very first run so Review tab is immediately playable
@@ -2126,16 +2214,33 @@
           meaning: w.meaning,
           exampleJa: w.exampleJa,
           exampleKo: w.exampleKo,
-          source: `초기 시부야 단어 (${w.categoryLabel})`
+          source: `초기 시부야 단어 (${w.categoryLabel})`,
+          categoryLabel: w.categoryLabel,
+          topicLabel: w.topicLabel
         }));
       }
 
       promoteQueuedWords();
       window.dispatchEvent(new CustomEvent('kotoba:study-ready', { detail: db }));
-      scheduleDeferredPrefetch();
+      if (failedCore.length) {
+        // Degraded but playable; a later init()/retry refetches the
+        // failed fallback datasets instead of serving them empty.
+        initPromise = null;
+        window.dispatchEvent(new CustomEvent('kotoba:study-load-failed', {
+          detail: { db, failed: failedCore, critical: [] }
+        }));
+      }
+      if (!deferredScheduled) {
+        deferredScheduled = true;
+        scheduleDeferredPrefetch();
+      }
       return db;
     }).catch((err) => {
       console.warn('KotobaStudy JSON load warning:', err);
+      initPromise = null;
+      window.dispatchEvent(new CustomEvent('kotoba:study-load-failed', {
+        detail: { db, failed: getFailedData(), critical: CRITICAL_DATA.slice() }
+      }));
       return db;
     });
     return initPromise;
@@ -2184,7 +2289,8 @@
         icon: 'gift',
         badge: '일일 퀘스트 보상 대기',
         title: `「${claimable.title}」 보상 수령하기 (+${claimable.rewardStamps} 스탬프)`,
-        action: 'home'
+        action: 'home',
+        questId: claimable.id
       };
     }
     return {
@@ -2352,7 +2458,9 @@
         meaning: target.meaning,
         exampleJa: target.exampleJa,
         exampleKo: target.exampleKo,
-        source: `간판 해독 (${target.categoryLabel})`
+        source: `간판 해독 (${target.categoryLabel})`,
+        categoryLabel: target.categoryLabel,
+        topicLabel: target.topicLabel
       }
     };
   }
@@ -2627,7 +2735,8 @@
         answerIndex: opts.indexOf(v.meaning),
         explanation: `${v.word}(${v.reading}) = ${v.meaning}`,
         srsWord: { word: v.word, reading: v.reading, meaning: v.meaning,
-          exampleJa: v.exampleJa, exampleKo: v.exampleKo, source: `단어 (${v.categoryLabel})` }
+          exampleJa: v.exampleJa, exampleKo: v.exampleKo, source: `단어 (${v.categoryLabel})`,
+          categoryLabel: v.categoryLabel, topicLabel: v.topicLabel }
       });
     }
 
@@ -2838,6 +2947,10 @@
     init,
     ensureData,
     isDataLoaded,
+    getFailedData,
+    retryFailedData,
+    parseSourceCategory,
+    cardCategoryLabel,
     db,
     profile,
     saveProfile,
