@@ -2458,6 +2458,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 132 pet bond guide checked');
 }
 
+// Cycle 133: purification gain paths, tier reward and offering
+// affordability must stay visible on the mascot tab via
+// getPurificationGuide, with unaffordable offering buttons disabled.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getPurificationGuide(')
+    || !engine.includes('canAffordStamp')
+    || !engine.includes('tierReward:')) {
+    fatal.push('study-engine.js: cycle 133 purification guide missing');
+  }
+  if (!ui.includes('pur-guide-summary')
+    || !ui.includes('pur-gain-row')
+    || !ui.includes('btn-offering-stamp')
+    || !ui.includes('disabled')) {
+    fatal.push('study-ui.js: cycle 133 mascot tab must show purification guide');
+  }
+  console.log('cycle 133 purification guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

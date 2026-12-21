@@ -1239,6 +1239,36 @@
         : `100% · 정화 ${tier}단계`
     };
   }
+  // Cycle 133: purification guide. The gauge/chip showed only the
+  // current tier, so the gain paths, the per-tier reward and whether
+  // an offering is affordable were invisible (offering buttons stayed
+  // enabled below their cost). Amounts mirror the awardReward call
+  // sites; caps mirror the *_FULL_REWARD_PER_DAY constants.
+  function getPurificationGuide() {
+    const pur = getPurification();
+    return {
+      ...pur,
+      tierPoints: PURIFICATION_TIER_POINTS,
+      tierReward: { ...PURIFICATION_TIER_REWARD },
+      offering: { ...OFFERING },
+      stamps: Math.max(0, Math.floor(Number(profile.stamps) || 0)),
+      yen: Math.max(0, Math.floor(Number(profile.yen) || 0)),
+      canAffordStamp: (Number(profile.stamps) || 0) >= OFFERING.stamps,
+      canAffordYen: (Number(profile.yen) || 0) >= OFFERING.yen,
+      gains: [
+        { kind: 'boss', label: '월드 보스 격파', amount: '+20', note: `오늘 첫 격파 전액 · 재격파 +8` },
+        { kind: 'purge', label: '지하철 봉인 정화', amount: '+18', note: `하루 전액 ${PURGE_FULL_REWARD_PER_DAY}회` },
+        { kind: 'sign', label: '간판 퀴즈 정답', amount: '+6', note: `하루 전액 ${SIGN_FULL_REWARD_PER_DAY}회 · 이후 없음` },
+        { kind: 'lesson', label: '레슨 첫 완료', amount: '+4~6', note: '경어 +6 · 애니 +5 · 일기 +4 · 재완료 없음' },
+        { kind: 'parry', label: '패링 성공', amount: '+5', note: `하루 전액 ${PARRY_FULL_REWARD_PER_DAY}회 · 감쇠 +2` },
+        { kind: 'chant', label: '오의 영창 완성', amount: '+4', note: `하루 전액 ${CHANT_FULL_REWARD_PER_DAY}회 · 영창 스트립 +2` },
+        { kind: 'quest', label: '퀘스트 완료 · 일일 수령', amount: '+5 · +3', note: '같은 날 반복 감쇠 시 퀘스트 +2' },
+        { kind: 'writing', label: '작문 제출', amount: '+4', note: `하루 전액 ${DIARY_FULL_REWARD_PER_DAY}회 · 감쇠 +1` },
+        { kind: 'mob', label: '몹 처치 · 전투 아레나', amount: '+1~2', note: `아레나 전액 하루 ${ARENA_FULL_REWARD_PER_DAY}체 +2` },
+        { kind: 'offering', label: '언령 공물 봉헌', amount: `+${OFFERING.purified}`, note: `스탬프 ${OFFERING.stamps}개 또는 ¥${OFFERING.yen.toLocaleString()}` },
+      ],
+    };
+  }
 
   // --- SAVE INTEGRITY (cycle 15) ---
   // A corrupt main save used to parse-fail into a fresh default profile,
@@ -6794,6 +6824,7 @@
     buyPurificationOffering,
     OFFERING,
     getPurification,
+    getPurificationGuide,
     purificationTierOf,
     MAX_LEVEL,
     renderShibaAvatarHtml,

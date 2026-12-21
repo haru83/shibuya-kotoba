@@ -3057,13 +3057,17 @@
           </div>
           <div class="shiba-stage-actions">
             <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개">${ico('snowflake')} 스트릭 보호권 (${ico('paw')} 3)</button>
-            <button type="button" id="btn-offering-stamp" class="mini-pill-btn">공물 (${ico('paw')} 20)</button>
-            <button type="button" id="btn-offering-yen" class="mini-pill-btn">공물 (¥20,000)</button>
+            <button type="button" id="btn-offering-stamp" class="mini-pill-btn" ${p.stamps < (Study.OFFERING?.stamps ?? 20) ? 'disabled' : ''}>공물 (${ico('paw')} 20)</button>
+            <button type="button" id="btn-offering-yen" class="mini-pill-btn" ${p.yen < (Study.OFFERING?.yen ?? 20000) ? 'disabled' : ''}>공물 (¥20,000)</button>
           </div>
           <span class="shiba-stage-note">스트릭 보호권은 하루 쉬어도 연속 기록을 지켜줘요 · 자동 사용</span>
           <span class="shiba-stage-note">언령 공물은 정화 +10으로 교환돼요</span>
         </div>
       </div>
+      ${(() => { const g = Study.getPurificationGuide ? Study.getPurificationGuide() : null; if (!g) return ''; return `
+      <div class="phone-section-label">${ico('star')} 시부야 정화 안내</div>
+      <p class="card-ex pur-guide-summary">누적 정화 ${g.total} · ${g.tier > 0 ? `정화 ${g.tier}단계 (${g.progress}/${g.tierPoints})` : `${g.pct}%`} · 다음 단계까지 ${g.nextIn}<br>단계 달성 보상 스탬프 +${g.tierReward.stamps} · ¥${g.tierReward.yen.toLocaleString()} · 공물 스탬프 ${g.stamps}/${g.offering.stamps}개 · ¥${g.yen.toLocaleString()}/¥${g.offering.yen.toLocaleString()}</p>
+      ${g.gains.map((x) => `<div class="pur-gain-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
       ${(() => { const g = Study.getPetBondGuide ? Study.getPetBondGuide() : null; if (!g) return ''; return `
       <div class="phone-section-label">♥ ${Study.escapeHtml(activeChar.name)} 유대 안내</div>
       <p class="card-ex bond-guide-summary">유대 Lv.${g.level} · ${g.pts}pt${g.nextAt ? ` · 다음 레벨(${g.nextAt}pt)까지 ${g.toNext}pt` : ' · MAX'} · 급여 ${g.feeds}회 · 학습 대화 ${g.talks}회<br>품종마다 유대가 따로 쌓여요 · 오늘 학습 대화 유대 ${g.talkLeft}/${g.talkMax}pt 남음</p>
