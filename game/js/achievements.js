@@ -1,4 +1,4 @@
-// Cycle 24: achievements — 30 kinds x 3 tiers (동/은/금), title-only
+// Cycle 24: achievements — 31 kinds x 3 tiers (cycle 38 added purification) (동/은/금), title-only
 // rewards (no ¥/XP, economy protection per cycle 23 benchmarking).
 // Every metric is derived from records that already exist (study
 // profile + RPG state), so existing players unlock retroactively.
@@ -44,7 +44,8 @@
     { id: 'regularshops', cat: '관계', name: '단골 도장', unit: '곳', tiers: [1, 5, 15], title: '단골손님', desc: '단골 Lv.1 이상 상점' },
     { id: 'menus', cat: '관계', name: '메뉴 완성', unit: '곳', tiers: [1, 5, 15], title: '메뉴 정복자', desc: '상점 메뉴 완성도 달성' },
     // --- 생활·성장 (6) ---
-    { id: 'level', cat: '생활·성장', name: '언령술사의 성장', unit: 'Lv', tiers: [3, 6, 10], title: '언령술사', desc: '플레이어 레벨' },
+    { id: 'level', cat: '생활·성장', name: '언령술사의 성장', unit: 'Lv', tiers: [3, 10, 20], title: '언령술사', desc: '플레이어 레벨 (프레스티지 Lv.30까지)' },
+    { id: 'purification', cat: '생활·성장', name: '정화의 단계', unit: '단계', tiers: [1, 3, 5], title: '정화의 화신', desc: '시부야 정화 단계 달성 (100% 이후 누적)' },
     { id: 'vending', cat: '생활·성장', name: '자판기 사랑', unit: '회', tiers: [1, 10, 30], title: '자판기 단골', desc: '거리 자판기 음료 구매 누적' },
     { id: 'bookmarks', cat: '생활·성장', name: '북마크', unit: '개', tiers: [5, 20, 50], title: '형광펜 장인', desc: '단어 북마크' },
     { id: 'wardrobe', cat: '생활·성장', name: '시부야 패션', unit: '벌', tiers: [1, 4, 8], title: '시부야 패셔니스타', desc: '코스튬 보유' },
@@ -128,6 +129,10 @@
       regularshops: regularShops,
       menus: menus,
       level: num(p.level),
+      purification: (function () {
+        var total = num(p.purifiedTotal) || num(p.purifiedPct);
+        return total < 100 ? 0 : 1 + Math.floor((total - 100) / 100);
+      })(),
       vending: isPlainObject(s.street) ? num(s.street.vendingBuys) : 0,
       bookmarks: Array.isArray(p.bookmarks) ? p.bookmarks.length : 0,
       wardrobe: (isPlainObject(p.wardrobe) && Array.isArray(p.wardrobe.owned)) ? p.wardrobe.owned.length : 0,

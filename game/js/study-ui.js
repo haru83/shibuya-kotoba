@@ -1104,8 +1104,10 @@
   function renderPhoneTab(tab) {
     activePhoneTab = tab || 'home';
     document.querySelectorAll('.p-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === activePhoneTab));
-    setGaugeRatio(phoneProgFill, Study.profile.purifiedPct);
-    if (phoneProgPct) phoneProgPct.textContent = Study.profile.purifiedPct + '%';
+    // Cycle 38: gauge shows current purification tier progress.
+    const pur = Study.getPurification ? Study.getPurification() : null;
+    setGaugeRatio(phoneProgFill, pur ? pur.progress : Study.profile.purifiedPct);
+    if (phoneProgPct) phoneProgPct.textContent = pur ? pur.label : Study.profile.purifiedPct + '%';
     phoneBody.innerHTML = '';
 
     if (activePhoneTab === 'home') renderHomeTab();
@@ -1988,6 +1990,11 @@
           <span>${ico('snowflake')} 스트릭 보호권: ${p.streakFreezes}개</span>
           ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<span>♥ 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'} · 먹이 ${b.feeds}회 · 대화 ${b.talks}회)</span>` : ''; })()}
           <button type="button" id="btn-buy-freeze" class="mini-pill-btn" style="margin-top:4px">${ico('snowflake')} 보호권 구매 (${ico('paw')} 3)</button>
+          ${(() => { const pur = Study.getPurification ? Study.getPurification() : null; return pur ? `<span>${ico('star')} 정화 ${pur.tier > 0 ? pur.tier + '단계' : pur.pct + '%'} · 다음 단계까지 ${pur.nextIn}</span>` : ''; })()}
+          <span>
+            <button type="button" id="btn-offering-stamp" class="mini-pill-btn" style="margin-top:4px">언령 공물 (${ico('paw')} 20 → 정화 +10)</button>
+            <button type="button" id="btn-offering-yen" class="mini-pill-btn" style="margin-top:4px">언령 공물 (¥20,000 → 정화 +10)</button>
+          </span>
         </div>
       </div>
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
@@ -2014,6 +2021,18 @@
       if (res.ok) Sound.reward(); else Sound.hit();
       toast(res.msg);
       renderShibaTab();
+    });
+
+    // Cycle 38: repeatable endgame sink (stamps/yen -> purification).
+    [['#btn-offering-stamp', 'stamp'], ['#btn-offering-yen', 'yen']].forEach(([sel, cur]) => {
+      const btn = phoneBody.querySelector(sel);
+      if (!btn || !Study.buyPurificationOffering) return;
+      btn.addEventListener('click', () => {
+        const res = Study.buyPurificationOffering(cur);
+        if (res.ok) Sound.reward(); else Sound.hit();
+        toast(res.msg);
+        renderShibaTab();
+      });
     });
 
     phoneBody.querySelectorAll('.shop-btn[data-action]').forEach((btn) => {

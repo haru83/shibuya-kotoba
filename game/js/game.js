@@ -1816,6 +1816,14 @@
     } else if (customMsg) {
       showToast(customMsg);
     }
+    // Cycle 38: purification tier-up and level-up stamp bonus get
+    // their own delayed toast so they are not swallowed by the
+    // banner/custom message above.
+    if (res.purificationTierUp) {
+      setTimeout(() => showToast(`정화 ${res.purificationTierUp}단계 달성! 스탬프 +5, ¥3,000`), 2100);
+    } else if (res.leveledUp && res.levelUpStamps) {
+      setTimeout(() => showToast(`레벨업 보상 스탬프 +${res.levelUpStamps}`), 2100);
+    }
     updateHudBars();
   }
 
@@ -3819,8 +3827,11 @@
     if (state.mode === 'title') return;
     state.prevMode = state.mode === 'phone' ? state.prevMode : state.mode;
     state.mode = 'phone';
-    setGauge(phoneProgFill, state.purifiedPct);
-    phoneProgPct.textContent = state.purifiedPct + '%';
+    // Cycle 38: tier progress gauge (study-ui renderPhoneTab also
+    // refreshes this; keep both in sync for the travel fallback).
+    const pur = Study && Study.getPurification ? Study.getPurification() : null;
+    setGauge(phoneProgFill, pur ? pur.progress : state.purifiedPct);
+    phoneProgPct.textContent = pur ? pur.label : state.purifiedPct + '%';
     if (window.KotobaUI && window.KotobaUI.renderPhoneTab) {
       window.KotobaUI.renderPhoneTab(tab || 'home');
     } else {

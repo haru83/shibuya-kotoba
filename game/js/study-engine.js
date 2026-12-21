@@ -59,8 +59,17 @@
   ];
 
   // --- XP & LEVEL SYSTEM (from 왕왕일본어 xp.ts) ---
-  const LEVEL_THRESHOLDS = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200];
-  const MAX_LEVEL = 10;
+  // Cycle 38: prestige tail. Lv.1-10 thresholds are unchanged (old
+  // saves keep their level), but the cap used to end progression at
+  // 3,200 XP (~18 days of daily quests + reviews): after that XP was
+  // a dead number and costume unlocks topped out at Lv.6. Lv.11-30
+  // gaps grow 900 -> 6,900 (Lv.20 = 19,650 XP, Lv.30 = 65,550 XP;
+  // at ~180 XP/day that is ~109 / ~364 days), so level-ups, titles
+  // and the level-up stamp reward keep arriving for a year of play.
+  const LEVEL_THRESHOLDS = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200,
+    4100, 5100, 6250, 7550, 9050, 10750, 12650, 14750, 17050, 19650,
+    22550, 25750, 29250, 33050, 37150, 41750, 46850, 52450, 58650, 65550];
+  const MAX_LEVEL = 30;
   const LEVEL_TITLES = {
     1: '초보 왕왕이',
     2: '공부하는 왕왕이',
@@ -71,7 +80,27 @@
     7: '시부야 언령사',
     8: '어휘 대가',
     9: '경어 현자',
-    10: '신화의 만렙 왕왕이'
+    10: '신화의 만렙 왕왕이',
+    11: '스크램블의 수호자',
+    12: '언령 검객',
+    13: '네온 거리의 현자',
+    14: '요요기의 바람',
+    15: '미궁의 등불',
+    16: '경어 대가',
+    17: '시부야의 별',
+    18: '언령 대술사',
+    19: '교차로의 전설',
+    20: '시부야 대현자',
+    21: '언령왕의 그림자',
+    22: '밤하늘의 안내자',
+    23: '미궁 정복자',
+    24: '일본어 대가',
+    25: '시부야의 태양',
+    26: '언령 황제',
+    27: '전설 너머의 왕왕이',
+    28: '시부야 신화',
+    29: '언령의 화신',
+    30: '영원한 시부야 왕왕이'
   };
 
   // --- FSRS-5 (cycle 35: real formulas + default weights) ---
@@ -700,6 +729,10 @@
       stamps: 6,
       yen: 2000,
       purifiedPct: 12,
+      // Cycle 38: cumulative purification points. purifiedPct caps
+      // at 100 for display; overflow rolls into purification tiers
+      // (every 100 points past 100 = +1 tier) instead of vanishing.
+      purifiedTotal: 12,
       streakDays: 1,
       lastStudyDate: null,
       streakFreezes: 1,
@@ -768,6 +801,35 @@
     const next = LEVEL_THRESHOLDS[level] || LEVEL_THRESHOLDS[MAX_LEVEL - 1];
     if (next <= cur) return 100;
     return clamp(Math.round(((xp - cur) / (next - cur)) * 100), 0, 100);
+  }
+
+  // Cycle 38 purification tiers: pct is the first 100 points; every
+  // further 100 points is one tier. progress is the gauge fill for
+  // the current tier (pct before tier 1), nextIn the points left.
+  const PURIFICATION_TIER_POINTS = 100;
+  const PURIFICATION_TIER_REWARD = { stamps: 5, yen: 3000 };
+  function purificationTierOf(total) {
+    const t = Math.max(0, Number(total) || 0);
+    return t < PURIFICATION_TIER_POINTS
+      ? 0
+      : 1 + Math.floor((t - PURIFICATION_TIER_POINTS) / PURIFICATION_TIER_POINTS);
+  }
+  function getPurification() {
+    const total = Math.max(0, Number.isFinite(profile.purifiedTotal) ? profile.purifiedTotal : (profile.purifiedPct || 0));
+    const tier = purificationTierOf(total);
+    const progress = tier === 0
+      ? Math.min(100, Math.round(total))
+      : Math.round((total - PURIFICATION_TIER_POINTS) % PURIFICATION_TIER_POINTS);
+    return {
+      total, tier, progress,
+      pct: Math.min(100, Math.round(total)),
+      nextIn: tier === 0
+        ? Math.max(0, PURIFICATION_TIER_POINTS - Math.round(total))
+        : PURIFICATION_TIER_POINTS - progress,
+      label: tier === 0
+        ? `${Math.min(100, Math.round(total))}%`
+        : `100% · 정화 ${tier}단계`
+    };
   }
 
   // --- SAVE INTEGRITY (cycle 15) ---
@@ -966,7 +1028,12 @@
       xp: Math.max(0, num(parsed.xp, 0)),
       stamps: num(parsed.stamps, base.stamps),
       yen: num(parsed.yen, base.yen),
-      purifiedPct: num(parsed.purifiedPct, base.purifiedPct),
+      purifiedPct: Math.min(100, Math.max(0, num(parsed.purifiedPct, base.purifiedPct))),
+      // Old saves seed the cumulative total from the capped pct, so
+      // a 100% player starts tier progress at exactly 100.
+      purifiedTotal: Math.max(
+        Math.min(100, Math.max(0, num(parsed.purifiedPct, base.purifiedPct))),
+        num(parsed.purifiedTotal, 0)),
       streakDays: Math.max(1, num(parsed.streakDays, 1)),
       streakFreezes: Math.max(0, num(parsed.streakFreezes, base.streakFreezes)),
       fsrsDeck: deck,
@@ -1333,7 +1400,32 @@
     profile.level = calculateLevel(profile.xp);
     profile.stamps += stamps;
     profile.yen += yen;
-    if (purified > 0) profile.purifiedPct = Math.min(100, profile.purifiedPct + purified);
+    // Cycle 38: purification overflow rolls into tiers; each tier-up
+    // pays a small stamp/yen bonus (well below the offering sink).
+    let purificationTierUp = 0;
+    let bonusStamps = 0;
+    let bonusYen = 0;
+    if (purified > 0) {
+      const beforeTotal = Math.max(0, Number.isFinite(profile.purifiedTotal) ? profile.purifiedTotal : (profile.purifiedPct || 0));
+      const beforeTier = purificationTierOf(beforeTotal);
+      profile.purifiedTotal = beforeTotal + purified;
+      profile.purifiedPct = Math.min(100, profile.purifiedTotal);
+      const afterTier = purificationTierOf(profile.purifiedTotal);
+      if (afterTier > beforeTier) {
+        purificationTierUp = afterTier;
+        bonusStamps += PURIFICATION_TIER_REWARD.stamps * (afterTier - beforeTier);
+        bonusYen += PURIFICATION_TIER_REWARD.yen * (afterTier - beforeTier);
+      }
+    }
+    // Cycle 38: level-ups pay stamps (+3, +7 extra every 5th level)
+    // so the prestige tail has a tangible reward, not just a banner.
+    let levelUpStamps = 0;
+    for (let lv = oldLevel + 1; lv <= profile.level; lv++) {
+      levelUpStamps += 3 + (lv % 5 === 0 ? 7 : 0);
+    }
+    bonusStamps += levelUpStamps;
+    profile.stamps += bonusStamps;
+    profile.yen += bonusYen;
 
     if (COMBAT_QUEST_TYPES.includes(questType)) {
       // Route through the combat funnel (weekly leg + active day).
@@ -1358,9 +1450,11 @@
     const leveledUp = profile.level > oldLevel;
     saveProfile();
     return {
-      xp, stamps, yen,
+      xp, stamps: stamps + bonusStamps, yen: yen + bonusYen,
       newLevel: profile.level,
       leveledUp,
+      levelUpStamps,
+      purificationTierUp,
       streakInfo,
       streakRepaired
     };
@@ -3285,6 +3379,33 @@
     return { ok: true, msg: `스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)` };
   }
 
+  // Cycle 38 repeatable endgame sink: costumes (253 stamps total)
+  // and streak freezes were the only stamp/yen outlets, so both
+  // currencies piled up dead after the shop was bought out. The
+  // offering converts stamps/yen into purification points at a
+  // lossy rate vs the tier reward (20 stamps or ¥20,000 -> +10
+  // points; a tier pays back only 5 stamps / ¥3,000), with no
+  // combat power attached.
+  const OFFERING = { stamps: 20, yen: 20000, purified: 10 };
+  function buyPurificationOffering(currency) {
+    if (currency === 'yen') {
+      if (profile.yen < OFFERING.yen) return { ok: false, msg: `공물에는 ¥${OFFERING.yen.toLocaleString()}이 필요합니다.` };
+      profile.yen -= OFFERING.yen;
+    } else {
+      if (profile.stamps < OFFERING.stamps) return { ok: false, msg: `공물에는 스탬프 ${OFFERING.stamps}개가 필요합니다.` };
+      profile.stamps -= OFFERING.stamps;
+    }
+    const res = awardReward({ purified: OFFERING.purified });
+    const p = getPurification();
+    return {
+      ok: true,
+      msg: res.purificationTierUp
+        ? `언령 공물 봉헌! 정화 ${res.purificationTierUp}단계 달성 (스탬프 +${res.stamps}, ¥${res.yen.toLocaleString()})`
+        : `언령 공물 봉헌! 정화 +${OFFERING.purified} (다음 단계까지 ${p.nextIn})`,
+      purificationTierUp: res.purificationTierUp
+    };
+  }
+
   function setActiveCharacter(charId) {
     const found = CHARACTERS.find((c) => c.id === charId);
     if (!found) return false;
@@ -3462,6 +3583,11 @@
     buyWardrobeItem,
     toggleEquipItem,
     buyStreakFreeze,
+    buyPurificationOffering,
+    OFFERING,
+    getPurification,
+    purificationTierOf,
+    MAX_LEVEL,
     renderShibaAvatarHtml,
     markCompleted
   };
