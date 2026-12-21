@@ -3852,6 +3852,99 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 179 ougi pool checked (${rows.length} sentences, headword tokens ${headwordTokens}/${totalTokens})`);
 }
 
+// Cycle 180: pedestrian chat lines are context-aware. The pool was
+// 36 lines drawn regardless of season/weather/time (sakura and
+// spring-sale lines in December, "night Shibuya" at noon,
+// konnichiwa at night; 6-9 of 36 mismatched per context) with no
+// winter/rain/snow lines at all. Lines now carry `when` conditions
+// and the deck only draws eligible ones.
+{
+  const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const block = props.match(/const PED_CHAT_LINES = \[([\s\S]*?)\n  \];/);
+  const rows = block ? [...block[1].matchAll(/\{ id: '([^']+)', jp: '([^']+)', ko: '([^']+)'([^}]*)\}/g)]
+    .map((m) => ({ id: m[1], jp: m[2], ko: m[3], rest: m[4] })) : [];
+  if (rows.length !== 52) fatal.push(`shibuya-props.js: cycle 180 ped chat pool ${rows.length} != 52`);
+  if (new Set(rows.map((r) => r.id)).size !== rows.length) {
+    fatal.push('shibuya-props.js: cycle 180 ped chat ids must be unique');
+  }
+  if (new Set(rows.map((r) => r.jp)).size !== rows.length) {
+    fatal.push('shibuya-props.js: cycle 180 ped chat jp lines must be unique');
+  }
+  const parseWhen = (rest) => {
+    const w = {};
+    const grab = (key) => {
+      const m = rest.match(new RegExp(key + ": \\[([^\\]]+)\\]"));
+      return m ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]) : null;
+    };
+    w.seasons = grab('seasons');
+    w.modes = grab('modes');
+    w.weathers = grab('weathers');
+    w.christmasWeek = /christmasWeek: true/.test(rest);
+    return w;
+  };
+  const known = {
+    seasons: ['spring', 'summer', 'autumn', 'winter'],
+    modes: ['day', 'sunset', 'night'],
+    weathers: ['clear', 'rain', 'snow'],
+  };
+  for (const r of rows) {
+    r.when = parseWhen(r.rest);
+    for (const key of Object.keys(known)) {
+      for (const v of r.when[key] || []) {
+        if (!known[key].includes(v)) {
+          fatal.push(`shibuya-props.js: cycle 180 ${r.id} unknown ${key} value ${v}`);
+        }
+      }
+    }
+    // Keyword lines must stay tagged so context mismatches cannot
+    // silently return.
+    if (/桜|春服/.test(r.jp) && !(r.when.seasons || []).includes('spring')) {
+      fatal.push(`shibuya-props.js: cycle 180 ${r.id} sakura/spring line not spring-tagged`);
+    }
+    if (/夜の渋谷/.test(r.jp) && (r.when.modes || []).includes('day')) {
+      fatal.push(`shibuya-props.js: cycle 180 ${r.id} night line allowed in day`);
+    }
+    if (/こんにちは/.test(r.jp) && !(r.when.modes || []).length) {
+      fatal.push(`shibuya-props.js: cycle 180 ${r.id} konnichiwa line not mode-tagged`);
+    }
+    if (/雨/.test(r.jp) && !(r.when.weathers || []).includes('rain')) {
+      fatal.push(`shibuya-props.js: cycle 180 ${r.id} rain line not rain-tagged`);
+    }
+    if (/雪/.test(r.jp) && !(r.when.weathers || []).includes('snow')) {
+      fatal.push(`shibuya-props.js: cycle 180 ${r.id} snow line not snow-tagged`);
+    }
+  }
+  const eligible = (r, ctx) => {
+    const w = r.when;
+    if (w.seasons && !w.seasons.includes(ctx.season)) return false;
+    if (w.modes && !w.modes.includes(ctx.mode)) return false;
+    if (w.weathers && !w.weathers.includes(ctx.weather)) return false;
+    if (w.christmasWeek && !ctx.christmasWeek) return false;
+    return true;
+  };
+  let minEligible = Infinity;
+  for (const season of known.seasons) {
+    for (const mode of known.modes) {
+      for (const weather of known.weathers) {
+        for (const christmasWeek of [false, true]) {
+          const n = rows.filter((r) => eligible(r, { season, mode, weather, christmasWeek })).length;
+          minEligible = Math.min(minEligible, n);
+          if (n < 20) {
+            fatal.push(`shibuya-props.js: cycle 180 only ${n} eligible ped lines for ${season}/${mode}/${weather}/xmas=${christmasWeek}`);
+          }
+        }
+      }
+    }
+  }
+  for (const lit of ['pedChatLineEligible', 'drawPedChatLine(activeKeys)', 'setPedChatContext']) {
+    if (!props.includes(lit)) fatal.push(`shibuya-props.js: cycle 180 context wiring missing: ${lit}`);
+  }
+  if (props.includes('chatDeck.next(activeKeys)')) {
+    fatal.push('shibuya-props.js: cycle 180 context-blind chat draw resurfaced');
+  }
+  console.log(`cycle 180 ped chat checked (${rows.length} lines, min eligible per context ${minEligible})`);
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -40,10 +40,10 @@
 
   const PED_CHAT_LINES = [
     { id: 'chat_01', jp: 'かわいいワンちゃんですね！', ko: '강아지가 정말 귀엽네요!', audio: 'assets/audio/ped/chat_01.mp3' },
-    { id: 'chat_02', jp: '今日の渋谷、いい天気だね！', ko: '오늘 시부야 날씨 진짜 좋다!', audio: 'assets/audio/ped/chat_02.mp3' },
-    { id: 'chat_03', jp: '桜がきれいに咲いてるよ〜', ko: '벚꽃이 예쁘게 피었네~', audio: 'assets/audio/ped/chat_03.mp3' },
+    { id: 'chat_02', jp: '今日の渋谷、いい天気だね！', ko: '오늘 시부야 날씨 진짜 좋다!', audio: 'assets/audio/ped/chat_02.mp3', when: { weathers: ['clear'] } },
+    { id: 'chat_03', jp: '桜がきれいに咲いてるよ〜', ko: '벚꽃이 예쁘게 피었네~', audio: 'assets/audio/ped/chat_03.mp3', when: { seasons: ['spring'] } },
     { id: 'chat_04', jp: 'ハチ公前で待ち合わせなんだ', ko: '하치코 앞에서 약속이 있어', audio: 'assets/audio/ped/chat_04.mp3' },
-    { id: 'chat_05', jp: '109で春服セールやってるって！', ko: '109에서 봄옷 세일 중이래!', audio: 'assets/audio/ped/chat_05.mp3' },
+    { id: 'chat_05', jp: '109で春服セールやってるって！', ko: '109에서 봄옷 세일 중이래!', audio: 'assets/audio/ped/chat_05.mp3', when: { seasons: ['spring'] } },
     { id: 'chat_06', jp: 'お腹すいた…ラーメン食べようかな', ko: '배고파… 라멘 먹을까?', audio: 'assets/audio/ped/chat_06.mp3' },
     { id: 'chat_07', jp: 'スクランブル交差点、やっぱり広いね', ko: '스크램블 교차로 역시 넓다', audio: 'assets/audio/ped/chat_07.mp3' },
     { id: 'chat_08', jp: 'センター街のカフェ、新作出たよ！', ko: '센터가이 카페에 신메뉴 나왔대!', audio: 'assets/audio/ped/chat_08.mp3' },
@@ -51,30 +51,49 @@
     { id: 'chat_10', jp: 'あ、スズメが飛んでる！', ko: '어, 참새가 날아가고 있어!', audio: 'assets/audio/ped/chat_10.mp3' },
     { id: 'chat_11', jp: 'さっき路地で猫ちゃん見たよ♪', ko: '아까 골목에서 고양이 봤어♪', audio: 'assets/audio/ped/chat_11.mp3' },
     { id: 'chat_12', jp: '日本語の勉強、がんばってね！', ko: '일본어 공부 파이팅이에요!', audio: 'assets/audio/ped/chat_12.mp3' },
-    { id: 'chat_13', jp: 'お散歩日和だね〜', ko: '산책하기 딱 좋은 날이네~', audio: 'assets/audio/ped/chat_13.mp3' },
+    { id: 'chat_13', jp: 'お散歩日和だね〜', ko: '산책하기 딱 좋은 날이네~', audio: 'assets/audio/ped/chat_13.mp3', when: { modes: ['day', 'sunset'], weathers: ['clear'] } },
     { id: 'chat_14', jp: '道玄坂のほう、美味しそうなお店多いよ', ko: '도겐자카 쪽에 맛집이 많아', audio: 'assets/audio/ped/chat_14.mp3' },
-    { id: 'chat_15', jp: '自販機で冷たいお茶買おうっと', ko: '자판기에서 시원한 차 뽑아 마셔야지', audio: 'assets/audio/ped/chat_15.mp3' },
-    { id: 'chat_16', jp: '代々木公園のほう、緑がいっぱいだよ', ko: '요요기 공원 쪽은 숲이 우거져 있어', audio: 'assets/audio/ped/chat_16.mp3' },
+    { id: 'chat_15', jp: '自販機で冷たいお茶買おうっと', ko: '자판기에서 시원한 차 뽑아 마셔야지', audio: 'assets/audio/ped/chat_15.mp3', when: { seasons: ['spring', 'summer', 'autumn'] } },
+    { id: 'chat_16', jp: '代々木公園のほう、緑がいっぱいだよ', ko: '요요기 공원 쪽은 숲이 우거져 있어', audio: 'assets/audio/ped/chat_16.mp3', when: { seasons: ['spring', 'summer'] } },
     { id: 'chat_17', jp: 'ベンチでちょっと休憩しようかな', ko: '벤치에서 잠깐 쉴까?', audio: 'assets/audio/ped/chat_17.mp3' },
     { id: 'chat_18', jp: 'QFRONTの画面、大きいね！', ko: 'QFRONT 전광판 엄청 크다!', audio: 'assets/audio/ped/chat_18.mp3' },
     { id: 'chat_19', jp: '映画館で新作アニメやってるよ！', ko: '영화관에서 신작 애니 상영 중이래!', audio: 'assets/audio/ped/chat_19.mp3' },
     { id: 'chat_20', jp: '西武デパートでプレゼント探してるの', ko: '세이부 백화점에서 선물 찾는 중이야', audio: 'assets/audio/ped/chat_20.mp3' },
     { id: 'chat_21', jp: '山手線、もうすぐ来るかな？', ko: '야마노테선 곧 오려나?', audio: 'assets/audio/ped/chat_21.mp3' },
-    { id: 'chat_22', jp: 'こんにちは！いい一日を！', ko: '안녕하세요! 좋은 하루 보내세요!', audio: 'assets/audio/ped/chat_22.mp3' },
+    { id: 'chat_22', jp: 'こんにちは！いい一日を！', ko: '안녕하세요! 좋은 하루 보내세요!', audio: 'assets/audio/ped/chat_22.mp3', when: { modes: ['day', 'sunset'] } },
     { id: 'chat_23', jp: 'ワンちゃん、しっぽ振ってる〜！', ko: '강아지가 꼬리를 흔들고 있네~!', audio: 'assets/audio/ped/chat_23.mp3' },
     { id: 'chat_24', jp: '抹茶ラテが飲みたくなってきた', ko: '말차 라떼가 마시고 싶어졌어', audio: 'assets/audio/ped/chat_24.mp3' },
     { id: 'chat_25', jp: 'あのお店、いつも人気だよね', ko: '저 가게는 늘 인기가 많더라', audio: 'assets/audio/ped/chat_25.mp3' },
     { id: 'chat_26', jp: '渋谷って歩いてるだけで楽しい！', ko: '시부야는 걷기만 해도 즐거워!', audio: 'assets/audio/ped/chat_26.mp3' },
-    { id: 'chat_27', jp: '今日はちょっと風が気持ちいいね', ko: '오늘은 바람이 참 기분 좋네', audio: 'assets/audio/ped/chat_27.mp3' },
+    { id: 'chat_27', jp: '今日はちょっと風が気持ちいいね', ko: '오늘은 바람이 참 기분 좋네', audio: 'assets/audio/ped/chat_27.mp3', when: { weathers: ['clear'] } },
     { id: 'chat_28', jp: '漫画道場、すごい品揃えらしいよ', ko: '만화 도장에 책이 엄청 많다더라', audio: 'assets/audio/ped/chat_28.mp3' },
     { id: 'chat_29', jp: 'ハトがのんびり歩いてるね', ko: '비둘기가 느긋하게 걷고 있네', audio: 'assets/audio/ped/chat_29.mp3' },
-    { id: 'chat_30', jp: '桜の花びら、ひらひら舞ってる〜', ko: '벚꽃잎이 팔랑팔랑 흩날리네~', audio: 'assets/audio/ped/chat_30.mp3' },
+    { id: 'chat_30', jp: '桜の花びら、ひらひら舞ってる〜', ko: '벚꽃잎이 팔랑팔랑 흩날리네~', audio: 'assets/audio/ped/chat_30.mp3', when: { seasons: ['spring'], weathers: ['clear'] } },
     { id: 'chat_31', jp: '写真撮るなら交差点の角がいいよ！', ko: '사진 찍으려면 교차로 모퉁이가 좋아!', audio: 'assets/audio/ped/chat_31.mp3' },
     { id: 'chat_32', jp: 'お疲れさまです！', ko: '수고 많으세요!', audio: 'assets/audio/ped/chat_32.mp3' },
     { id: 'chat_33', jp: 'タピオカとクレープ、どっちにしよう', ko: '버블티랑 크레페 중 뭘 먹을까', audio: 'assets/audio/ped/chat_33.mp3' },
     { id: 'chat_34', jp: '薬局でリップ買っていかなきゃ', ko: '약국에서 립밤 사 가야지', audio: 'assets/audio/ped/chat_34.mp3' },
     { id: 'chat_35', jp: 'お買い物、たくさん歩いたな〜', ko: '쇼핑하느라 많이 걸었네~', audio: 'assets/audio/ped/chat_35.mp3' },
-    { id: 'chat_36', jp: '夜の渋谷もネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!', audio: 'assets/audio/ped/chat_36.mp3' }
+    { id: 'chat_36', jp: '夜の渋谷もネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!', audio: 'assets/audio/ped/chat_36.mp3', when: { modes: ['sunset', 'night'] } },
+    // Cycle 180: context lines (season/weather/time). No recorded
+    // MP3 yet — the bubble listen button falls back to browser TTS
+    // via playVoice(null, jp), same path as other unrecorded lines.
+    { id: 'chat_37', jp: '寒いね！コート着てきてよかった', ko: '춥다! 코트 입고 오길 잘했어', when: { seasons: ['winter'] } },
+    { id: 'chat_38', jp: '温かい飲み物が恋しい季節だね', ko: '따뜻한 음료가 그리운 계절이네', when: { seasons: ['winter'] } },
+    { id: 'chat_39', jp: 'イルミネーションがきれいだね', ko: '일루미네이션이 예쁘네', when: { seasons: ['winter'], modes: ['sunset', 'night'] } },
+    { id: 'chat_40', jp: 'メリークリスマス！素敵な一日を！', ko: '메리 크리스마스! 멋진 하루 보내세요!', when: { christmasWeek: true } },
+    { id: 'chat_41', jp: '暑いね〜、アイス食べたいな', ko: '덥다~, 아이스크림 먹고 싶네', when: { seasons: ['summer'] } },
+    { id: 'chat_42', jp: '夏祭りの季節だね、楽しみ！', ko: '여름 축제 시즌이네, 기대돼!', when: { seasons: ['summer'] } },
+    { id: 'chat_43', jp: '紅葉がきれいな季節だね', ko: '단풍이 예쁜 계절이네', when: { seasons: ['autumn'] } },
+    { id: 'chat_44', jp: '秋の風が気持ちいいね', ko: '가을바람이 기분 좋네', when: { seasons: ['autumn'], weathers: ['clear'] } },
+    { id: 'chat_45', jp: '雨だね、傘持ってきてよかった', ko: '비 오네, 우산 챙겨 오길 잘했어', when: { weathers: ['rain'] } },
+    { id: 'chat_46', jp: '雨の渋谷も雰囲気あるよね', ko: '비 오는 시부야도 분위기 있지', when: { weathers: ['rain'] } },
+    { id: 'chat_47', jp: '雪だ！真っ白できれいだね', ko: '눈이다! 새하얗고 예쁘네', when: { weathers: ['snow'] } },
+    { id: 'chat_48', jp: '雪で滑るから足元に気をつけて', ko: '눈 때문에 미끄러우니 발밑 조심해', when: { weathers: ['snow'] } },
+    { id: 'chat_49', jp: 'こんばんは！夜の散歩ですか？', ko: '안녕하세요! 밤 산책 중이세요?', when: { modes: ['night'] } },
+    { id: 'chat_50', jp: '夕焼けがきれいだね〜', ko: '노을이 예쁘네~', when: { modes: ['sunset'], weathers: ['clear'] } },
+    { id: 'chat_51', jp: '星が見えるかな？', ko: '별이 보일까?', when: { modes: ['night'], weathers: ['clear'] } },
+    { id: 'chat_52', jp: '今日もいい一日になりそう！', ko: '오늘도 좋은 하루가 될 것 같아!', when: { modes: ['day'], weathers: ['clear'] } }
   ];
 
   const CAT_LINES = [
@@ -111,18 +130,52 @@
     }
 
     return {
-      next(activeKeysSet) {
+      // eligibleFn (cycle 180): when given, only entries passing it
+      // are drawn — pedestrian chat lines carry season/weather/time
+      // conditions, so a December street never hears about sakura.
+      // If the remaining deck has no eligible entry it refills from
+      // the eligible subset of the source (non-repeating within the
+      // subset); if the source itself has none, falls back to any.
+      next(activeKeysSet, eligibleFn) {
         if (deck.length === 0) refill();
-        // Pick an entry not currently displayed in another active bubble
-        let pickIdx = deck.length - 1;
-        if (activeKeysSet && activeKeysSet.size > 0) {
-          for (let i = deck.length - 1; i >= 0; i--) {
-            if (!activeKeysSet.has(deck[i].jp)) {
-              pickIdx = i;
-              break;
+        const ok = (entry) => !eligibleFn || eligibleFn(entry);
+        if (eligibleFn && !deck.some(ok)) {
+          const subset = source.filter(ok);
+          if (subset.length) {
+            deck = subset.slice();
+            for (let i = deck.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              const tmp = deck[i];
+              deck[i] = deck[j];
+              deck[j] = tmp;
+            }
+            if (deck.length > 1 && deck[deck.length - 1].jp === lastKey) {
+              const tmp = deck[0];
+              deck[0] = deck[deck.length - 1];
+              deck[deck.length - 1] = tmp;
             }
           }
         }
+        // Pick an eligible entry not currently displayed in another
+        // active bubble and not the line just drawn (a refill can
+        // re-add it at any position, so the end-swap guard alone no
+        // longer prevents a back-to-back repeat once eligibility
+        // filtering scans past the deck end). Relax the
+        // active-bubble rule first, then the last-drawn rule, and
+        // the eligibility rule last.
+        let pickIdx = -1;
+        const passes = [
+          (e) => ok(e) && e.jp !== lastKey && !(activeKeysSet && activeKeysSet.has(e.jp)),
+          (e) => ok(e) && e.jp !== lastKey,
+          (e) => ok(e)
+        ];
+        for (const pass of passes) {
+          for (let i = deck.length - 1; i >= 0; i--) {
+            if (pass(deck[i])) { pickIdx = i; break; }
+          }
+          if (pickIdx >= 0) break;
+        }
+        if (pickIdx < 0) pickIdx = deck.length - 1;
         const item = deck.splice(pickIdx, 1)[0];
         lastKey = item.jp;
         return item;
@@ -137,6 +190,39 @@
   const bumpDeck = createUniqueDeck(PED_BUMP_LINES);
   const chatDeck = createUniqueDeck(PED_CHAT_LINES);
   const catDeck = createUniqueDeck(CAT_LINES);
+
+  // Cycle 180: pedestrian chat context. Season/christmasWeek use the
+  // same device-date rule as game.js (winter Dec-Feb, Christmas
+  // week Dec 20-26); game.js also passes its seasonState through
+  // setTimeOfDay so both stay in sync across midnight. Mode/weather
+  // arrive via setTimeOfDay.
+  function pedSeasonFromDate(now) {
+    const m = now.getMonth() + 1;
+    const season = (m === 12 || m <= 2) ? 'winter'
+      : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    return { season, christmasWeek: m === 12 && now.getDate() >= 20 && now.getDate() <= 26 };
+  }
+  let pedChatContext = {
+    mode: 'day', weather: 'clear', ...pedSeasonFromDate(new Date())
+  };
+  function pedChatLineEligible(line, ctx) {
+    const w = line && line.when;
+    if (!w) return true;
+    const c = ctx || pedChatContext;
+    if (w.seasons && !w.seasons.includes(c.season)) return false;
+    if (w.modes && !w.modes.includes(c.mode)) return false;
+    if (w.weathers && !w.weathers.includes(c.weather)) return false;
+    if (w.christmasWeek && !c.christmasWeek) return false;
+    return true;
+  }
+  function drawPedChatLine(activeKeysSet) {
+    return chatDeck.next(activeKeysSet, (line) => pedChatLineEligible(line));
+  }
+  function setPedChatContext(ctx) {
+    if (!ctx) return { ...pedChatContext };
+    pedChatContext = { ...pedChatContext, ...ctx };
+    return { ...pedChatContext };
+  }
 
   function getLampPoolTexture() {
     if (cachedLampPoolTex) return cachedLampPoolTex;
@@ -980,7 +1066,7 @@
       if (old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
     }
     const el = document.createElement('div');
-    const hasAudio = !isCat && !!line.audio;
+    const hasAudio = !isCat; // cycle 180: TTS fallback when no MP3
     el.className = 'ped-chat-bubble' + (isCat ? ' cat-bubble' : ' has-listen');
     const spkIco = window.KotobaIcon ? window.KotobaIcon('volume') : '🔊';
     if (hasAudio) {
@@ -1007,7 +1093,7 @@
         const btn = el.querySelector('.ped-listen-btn');
         if (btn) btn.classList.add('playing');
         if (window.KotobaSound) {
-          window.KotobaSound.playVoice(line.audio, line.jp, () => {
+          window.KotobaSound.playVoice(line.audio || null, line.jp, () => {
             if (btn) btn.classList.remove('playing');
           });
         }
@@ -1959,7 +2045,7 @@
       // Trigger non-repeating reaction speech bubble when player approaches or bumps!
       if (player && projectToScreen && distPlayer < 3.9 && p.chatCd <= 0) {
         const isBump = distPlayer < 2.1;
-        const line = isBump ? bumpDeck.next(activeKeys) : chatDeck.next(activeKeys);
+        const line = isBump ? bumpDeck.next(activeKeys) : drawPedChatLine(activeKeys);
         activeKeys.add(line.jp);
         showSpeechBubble(p.group, line, 2.25, false);
         p.chatCd = 13.0;
@@ -2137,7 +2223,15 @@
     }
   }
 
-  function setTimeOfDay(mode, weather) {
+  function setTimeOfDay(mode, weather, seasonInfo) {
+    // Cycle 180: keep the pedestrian-chat context in sync.
+    setPedChatContext({
+      mode: mode || pedChatContext.mode,
+      weather: weather || pedChatContext.weather,
+      ...(seasonInfo && seasonInfo.season
+        ? { season: seasonInfo.season, christmasWeek: !!seasonInfo.christmasWeek }
+        : pedSeasonFromDate(new Date()))
+    });
     const lampHex = mode === 'night' ? 0xffe066 : mode === 'sunset' ? 0xffcb77 : 0xfffdf2;
     for (const m of lampGlowMats) m.color.setHex(lampHex);
     let poolOp = mode === 'night' ? 0.78 : mode === 'sunset' ? 0.30 : 0.0;
@@ -2185,6 +2279,22 @@
       streetProps: streetProps.length,
       pedestrians: pedestrians.length,
       activeBubbles: activeBubbles.map((b) => b.textKey)
-    })
+    }),
+    // Cycle 180: pedestrian chat context (season/weather/time).
+    getPedChatContext: () => ({ ...pedChatContext }),
+    setPedChatContext,
+    pedChatLineEligible,
+    drawPedChatLine,
+    getPedChatLines: () => PED_CHAT_LINES.slice(),
+    debugShowPedBubble: (line) => {
+      let best = null;
+      let bestDist = Infinity;
+      for (const p of pedestrians) {
+        const d = Math.hypot(p.group.position.x, p.group.position.z - 5);
+        if (d < bestDist) { bestDist = d; best = p; }
+      }
+      if (!best || !line) return false;
+      return !!showSpeechBubble(best.group, line, 2.25, false);
+    }
   };
 })();

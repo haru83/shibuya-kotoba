@@ -414,7 +414,7 @@
       window.ShibuyaMap.setTimeOfDayVisuals(currentTimeMode);
     }
     if (window.ShibuyaProps && window.ShibuyaProps.setTimeOfDay) {
-      window.ShibuyaProps.setTimeOfDay(currentTimeMode, currentWeather);
+      window.ShibuyaProps.setTimeOfDay(currentTimeMode, currentWeather, seasonState); // cycle 180: ped chat context
     }
     const btnT = document.getElementById('btn-time');
     if (btnT) {
