@@ -26,23 +26,23 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c82">
-  <script defer src="js/lib/three.min.js?v=c82"></script>
-  <script defer src="js/data.js?v=c82"></script>
-  <script defer src="js/voice-manifest.js?v=c82"></script>
-  <script defer src="js/audio.js?v=c82"></script>
-  <script defer src="js/save-sync.js?v=c82"></script>
-  <script defer src="js/study-engine.js?v=c82"></script>
+  <link rel="stylesheet" href="css/style.css?v=c83">
+  <script defer src="js/lib/three.min.js?v=c83"></script>
+  <script defer src="js/data.js?v=c83"></script>
+  <script defer src="js/voice-manifest.js?v=c83"></script>
+  <script defer src="js/audio.js?v=c83"></script>
+  <script defer src="js/save-sync.js?v=c83"></script>
+  <script defer src="js/study-engine.js?v=c83"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c82"></script>
-  <script defer src="js/asset-loader.js?v=c82"></script>
-  <script defer src="js/shibuya-map.js?v=c82"></script>
-  <script defer src="js/shibuya-props.js?v=c82"></script>
-  <script defer src="js/npc-system.js?v=c82"></script>
-  <script defer src="js/game.js?v=c82"></script>
-  <script defer src="js/boot-loader.js?v=c82"></script>
-  <script defer src="js/pwa-install.js?v=c82"></script>
-  <script defer src="js/daily-share.js?v=c82"></script>
+  <script defer src="js/toon.js?v=c83"></script>
+  <script defer src="js/asset-loader.js?v=c83"></script>
+  <script defer src="js/shibuya-map.js?v=c83"></script>
+  <script defer src="js/shibuya-props.js?v=c83"></script>
+  <script defer src="js/npc-system.js?v=c83"></script>
+  <script defer src="js/game.js?v=c83"></script>
+  <script defer src="js/boot-loader.js?v=c83"></script>
+  <script defer src="js/pwa-install.js?v=c83"></script>
+  <script defer src="js/daily-share.js?v=c83"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -123,13 +123,8 @@
         </div>
         <h1 class="title-logo">시부야 <span class="accent">코토바</span></h1>
         <p class="title-sub">渋谷ことば · 거리를 걸으며 단어를 모으는 일본어 게임</p>
-        <p class="title-value">가입 없이 바로 시작해요. 오늘의 단어 5개를 모으고, 시부야 곳곳에서 일본어 단어 852개를 발견해 보세요.</p>
+        <p class="title-value">가입 없이 바로 시작해요. 거리를 걸으며 단어 852개를 모아 보세요.</p>
         <div id="title-season-badge" class="title-season-badge hidden" role="status"></div>
-        <div class="title-features">
-          <span>3D 시부야 산책</span>
-          <span id="title-npc-chip">음성 NPC 61명</span>
-          <span>복습과 작문</span>
-        </div>
         <div class="title-actions">
           <button id="btn-start-game" class="btn-primary-hero" type="button">
             시부야로 출발 <span class="jp-sub">渋谷へ</span>
@@ -150,7 +145,6 @@
           <button id="btn-boot-retry" class="btn-boot-retry hidden" type="button">다시 시도</button>
           <button id="btn-boot-reload" class="btn-boot-retry hidden" type="button">새로고침</button>
         </div>
-        <p class="title-hint">왼쪽 스틱으로 걷고, 화면을 드래그해 둘러보세요.</p>
       </div>
     </div>
 
@@ -217,10 +211,6 @@
         <!-- Top-Right: Quest, Combo, Utility Buttons -->
         <div class="hud-right-top">
           <div class="utility-row">
-            <button id="btn-time" class="util-btn active" type="button" title="낮 / 노을 / 밤 시간대 전환" aria-label="시간대 전환"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sun"></use></svg></button>
-            <button id="btn-furigana" class="util-btn active" type="button" title="후리가나 토글" aria-label="후리가나 토글">あ</button>
-            <button id="btn-audio" class="util-btn active" type="button" title="사운드 토글" aria-label="사운드 토글"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-note"></use></svg></button>
-            <button id="btn-photo" class="util-btn" type="button" title="현재 장면 사진 카드 만들기 (C)" aria-label="사진 카드 만들기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-camera"></use></svg></button>
             <button id="btn-controls" class="util-btn" type="button" title="조작 설정 (카메라 감도·자동 정렬)" aria-label="조작 설정"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-compass"></use></svg></button>
             <button id="btn-phone" class="util-btn phone-btn" type="button" title="코토바 노트 열기" aria-label="학습 스마트폰 열기">
               <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-phone"></use></svg><span id="phone-badge" class="phone-badge hidden">0</span>
@@ -229,6 +219,11 @@
           </div>
           <div id="controls-panel" class="controls-panel hidden">
             <div class="controls-title">조작 설정</div>
+            <div class="controls-subtitle">화면 · 소리</div>
+            <button id="btn-time" class="controls-toggle util-in-panel active" type="button" title="낮 / 노을 / 밤 시간대 전환" aria-label="시간대 전환"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sun"></use></svg><span>시간대 바꾸기</span></button>
+            <button id="btn-furigana" class="controls-toggle util-in-panel active" type="button" title="후리가나 토글" aria-label="후리가나 토글">あ<span>후리가나 켜기/끄기</span></button>
+            <button id="btn-audio" class="controls-toggle util-in-panel active" type="button" title="사운드 토글" aria-label="사운드 토글"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-note"></use></svg><span>소리 켜기/끄기</span></button>
+            <button id="btn-photo" class="controls-toggle util-in-panel" type="button" title="현재 장면 사진 카드 만들기 (C)" aria-label="사진 카드 만들기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-camera"></use></svg><span>사진 카드 만들기</span></button>
             <label class="controls-row" for="cam-sens">
               <span>카메라 감도 <strong id="cam-sens-val">1.0×</strong></span>
               <input id="cam-sens" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="카메라 감도">
@@ -359,14 +354,8 @@
             <button id="btn-item-potion" class="item-pill-btn potion-pill-btn" type="button" title="퀵 회복 아이템 사용 (H)">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-gift"></use></svg></span><span class="it-lbl" id="potion-lbl">회복</span>
             </button>
-            <button id="btn-item-rpg" class="item-pill-btn" type="button" title="RPG 퀘스트 · 가방 · 대장간">
-              <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sword"></use></svg></span><span class="it-lbl">모험</span>
-            </button>
             <button id="btn-item-pet" class="item-pill-btn" type="button" title="왕왕이 부르기 / 쓰다듬기">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-dog"></use></svg></span><span class="it-lbl">왕왕이</span>
-            </button>
-            <button id="btn-item-map" class="item-pill-btn" type="button" title="시부야 61명 NPC 지도">
-              <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-map"></use></svg></span><span class="it-lbl">지도</span>
             </button>
           </div>
 
@@ -459,11 +448,6 @@
 
     <!-- OTS DIALOGUE MODAL (Glitch Sign / Quick Quiz) -->
     <div id="dialogue-modal" class="dialogue-overlay hidden">
-      <div class="dialogue-top-hint" id="dialogue-hint">
-        <span class="drone-badge">WANGWANG AI</span>
-        <span id="dialogue-hint-text">힌트</span>
-        <button id="btn-dlg-close" class="dlg-close-btn" type="button" aria-label="대화 닫기">✕ 닫기</button>
-      </div>
       <div class="dialogue-bottom-row">
         <div class="dialogue-sub-box">
           <div class="speaker-row">
@@ -473,6 +457,11 @@
           <div class="dlg-jp" id="dlg-jp"></div>
           <div class="dlg-kr" id="dlg-kr"></div>
           <div class="dlg-feedback hidden" id="dlg-feedback" role="status" aria-live="polite"></div>
+          <div class="dlg-tools">
+            <button id="btn-dlg-hint" class="dlg-tool-btn" type="button" aria-expanded="false">힌트 보기</button>
+            <span id="dialogue-hint-text" class="dlg-hint-text hidden"></span>
+            <button id="btn-dlg-close" class="dlg-tool-btn dlg-close-btn" type="button" aria-label="대화 닫기">닫기</button>
+          </div>
         </div>
         <div class="dialogue-choices" id="dlg-choices"></div>
       </div>

@@ -3862,8 +3862,12 @@
     toastBanner.classList.add('hidden');
     Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
 
-    dlgSpeaker.textContent = payload.speaker || 'AI WANGWANG';
+    dlgSpeaker.textContent = String(payload.speaker || '왕왕이')
+      .replace(/^[A-Z][A-Z ]*\/\/\s*/, '').replace('AI WANGWANG', '왕왕이');
     dlgHintText.textContent = payload.hint || '정확한 일본어 표현을 선택하세요!';
+    dlgHintText.classList.add('hidden');
+    const hintBtn = document.getElementById('btn-dlg-hint');
+    if (hintBtn) { hintBtn.textContent = '힌트 보기'; hintBtn.setAttribute('aria-expanded', 'false'); }
     dlgJp.innerHTML = payload.jpHtml || '';
     dlgKr.textContent = payload.kr || '';
     if (dlgFeedback) { dlgFeedback.textContent = ''; dlgFeedback.classList.add('hidden'); }
@@ -3875,11 +3879,14 @@
       const j = Math.floor(Math.random() * (i + 1));
       [dlgChoiceList[i], dlgChoiceList[j]] = [dlgChoiceList[j], dlgChoiceList[i]];
     }
+    const sharedChoiceSub = dlgChoiceList.length > 1
+      && dlgChoiceList.every((ch) => ch.kr === dlgChoiceList[0].kr);
     dlgChoiceList.forEach((ch) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'dlg-choice-btn';
-      b.innerHTML = `<span class="c-jp">${Study ? Study.escapeHtml(ch.jp) : ch.jp}</span><span class="c-kr">${Study ? Study.escapeHtml(ch.kr) : ch.kr}</span>`;
+      b.innerHTML = `<span class="c-jp">${Study ? Study.escapeHtml(ch.jp) : ch.jp}</span>`
+        + (sharedChoiceSub || !ch.kr ? '' : `<span class="c-kr">${Study ? Study.escapeHtml(ch.kr) : ch.kr}</span>`);
       b.addEventListener('click', () => {
         if (ch.correct) {
           Sound.parryOk();
@@ -3929,6 +3936,7 @@
           // Cycle 23 staged hint: example translation only after a
           // wrong pick (it often contains the answer meaning).
           if (payload.hintAfterWrong) dlgHintText.textContent = payload.hintAfterWrong;
+            dlgHintText.classList.remove('hidden');
           // Cycle 34: the HUD is hidden during dialogue, so a toast
           // here was invisible. Show the reply inside the modal.
           if (dlgFeedback) {
@@ -5968,12 +5976,17 @@
   }
   const btnDlgClose = document.getElementById('btn-dlg-close');
   if (btnDlgClose) btnDlgClose.addEventListener('click', closeDialogue);
+  const btnDlgHint = document.getElementById('btn-dlg-hint');
+  if (btnDlgHint) btnDlgHint.addEventListener('click', () => {
+    const show = dlgHintText.classList.toggle('hidden') === false;
+    btnDlgHint.textContent = show ? '힌트 접기' : '힌트 보기';
+    btnDlgHint.setAttribute('aria-expanded', String(show));
+  });
   document.getElementById('btn-dlg-audio').addEventListener('click', () => {
     if (state.activeDlg) Sound.playVoice(state.activeDlg.audio || null, state.activeDlg.tts, null, 0);
   });
   const btnItemSnack = document.getElementById('btn-item-snack');
   const btnItemPet = document.getElementById('btn-item-pet');
-  const btnItemMap = document.getElementById('btn-item-map');
 
   function eatSnack() {
     // Cycle 12: the HUD onigiri consumes a real inventory onigiri
@@ -6254,14 +6267,6 @@
     Sound.ui();
     openPhone('shiba'); // wardrobe lives in the shiba phone tab (was a dead openWardrobeModal call)
   });
-  if (btnItemMap) {
-    btnItemMap.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      Sound.ui();
-      withUI((ui) => ui.openFullMapModal());
-    });
-  }
-
   const btnTime = document.getElementById('btn-time');
   if (btnTime) {
     btnTime.addEventListener('click', () => {
@@ -7507,6 +7512,7 @@
       if (!el) return;
       if (d < 30) {
         const p = projectToScreen(new THREE.Vector3(it.x, 3.6, it.z));
+        el.classList.toggle('marker-far', d >= 13);
         if (p.visible) { el.style.display = 'block'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
         else el.style.display = 'none';
       } else el.style.display = 'none';
@@ -7557,6 +7563,7 @@
           if (el) {
             if (d < 46) {
               const p = projectToScreen(new THREE.Vector3(spot.x, 4.2, spot.z));
+              el.classList.toggle('marker-far', d >= 13);
               if (p.visible) { el.style.display = 'flex'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
               else el.style.display = 'none';
             } else el.style.display = 'none';

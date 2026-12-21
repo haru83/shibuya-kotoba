@@ -897,6 +897,43 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('contextual HUD checked');
 }
 
+// Cycle 72: capture-led structural redesign. Title is a bottom sheet
+// with a folded daily summary, exploration keeps two utility buttons,
+// dialogue folds its hint, phone tabs sit at thumb reach, and the old
+// cozy override layers stay deleted.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  for (const token of ['class="controls-subtitle">화면 · 소리', 'id="btn-dlg-hint"',
+    '힌트 보기']) {
+    if (!html.includes(token)) fatal.push(`index.html: cycle 72 structure missing: ${token}`);
+  }
+  for (const token of ['title-features', 'dialogue-top-hint', 'id="btn-item-rpg"', 'id="btn-item-map"']) {
+    if (html.includes(token)) fatal.push(`index.html: cycle 72 removed element returned: ${token}`);
+  }
+  const utilityRow = (html.match(/<div class="utility-row">([\s\S]*?)<\/div>\s*<div id="controls-panel"/) || [])[1] || '';
+  if ((utilityRow.match(/<button/g) || []).length !== 3) {
+    fatal.push('index.html: cycle 72 utility row must keep controls+phone+exit only');
+  }
+  for (const token of ['sharedChoiceSub', "classList.toggle('marker-far', d >= 13)"]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 72 wiring missing: ${token}`);
+  }
+  for (const token of ['daily-details', 'daily-summary', 'panelExpanded']) {
+    if (!daily.includes(token)) fatal.push(`daily-share.js: cycle 72 folded panel missing: ${token}`);
+  }
+  for (const token of ['COZY SPRING SHIBUYA TOWN UI OVERRIDES',
+    'COZY DAYTIME THEME FOR SMARTPHONE OS']) {
+    if (css.includes(token)) fatal.push(`style.css: cycle 72 deleted override layer returned: ${token}`);
+  }
+  for (const token of ['align-items: flex-end;', 'body .daily-summary {',
+    'body .world-marker.marker-far {', 'order: 3;']) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 72 rule missing: ${token}`);
+  }
+  console.log('capture-led structure checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

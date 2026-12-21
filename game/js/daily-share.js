@@ -342,8 +342,16 @@
       return esc(c) + ' ' + v.owned + '/' + v.total;
     }).join(' · ');
 
-    var html = '<div class="daily-head"><span>오늘의 단어 5개</span>' +
-      '<span class="daily-meta">연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total + '</span></div>';
+    var planSummary = '';
+    try {
+      var plan = window.KotobaStudy && window.KotobaStudy.getTodayPlan
+        ? window.KotobaStudy.getTodayPlan({ dailyWords: { answered: state.results.length, total: WORD_COUNT } }) : null;
+      if (plan) planSummary = ' · 오늘 할 일 ' + plan.doneCount + '/' + plan.totalCount;
+    } catch (e) {}
+    var html = '<details class="daily-details"' + (panelExpanded ? ' open' : '') + '>'
+      + '<summary class="daily-summary"><span>오늘의 단어 ' + state.results.length + '/' + WORD_COUNT
+      + planSummary + '</span><span class="daily-meta">연속 ' + streak + '일 · 도감 '
+      + codex.owned + '/' + codex.total + '</span></summary><div class="daily-details-body">';
     html += todayPlanHtml(state);
     html += returnCardHtml();
     html += '<div class="daily-grid">' + words.map(function (_, i) {
@@ -381,7 +389,10 @@
       ' (카테고리별)</summary><p>' + catLine + '</p></details>';
     // 상시 공유 버튼: 일일 완료 전/후, 구경만 한 방문자도 항상 공유 가능
     html += '<button type="button" class="daily-share-btn daily-invite-btn" id="daily-invite-share">게임 공유하기</button>';
+    html += '</div></details>';
     host.innerHTML = html;
+    var detailsEl = host.querySelector('.daily-details');
+    if (detailsEl) detailsEl.addEventListener('toggle', function () { panelExpanded = detailsEl.open; });
 
     var nextBtn = document.getElementById('daily-next');
     if (nextBtn) nextBtn.addEventListener('click', function () {
@@ -481,6 +492,7 @@
   }
 
   var panelHome = null; // { parent, next } on the title card
+  var panelExpanded = false; // cycle 72: title shows a one-line summary first
   function mount() {
     var card = document.querySelector('.title-card');
     if (!card || document.getElementById('daily-panel')) return;
@@ -488,7 +500,7 @@
     panel.id = 'daily-panel';
     panel.className = 'daily-panel';
     panel.setAttribute('aria-label', '오늘의 단어와 도감');
-    var hint = card.querySelector('.title-hint');
+    var hint = card.querySelector('.title-boot-status');
     if (hint) card.insertBefore(panel, hint); else card.appendChild(panel);
     panelHome = { parent: card, next: hint || null };
     renderPanel();
@@ -507,6 +519,7 @@
       panelHome = { parent: panel.parentNode, next: panel.nextSibling };
     }
     body.appendChild(panel);
+    panelExpanded = true;
     renderPanel();
     if (!dialog.open) dialog.showModal();
     return true;
@@ -519,6 +532,7 @@
     } else {
       panelHome.parent.appendChild(panel);
     }
+    panelExpanded = false;
     renderPanel();
   }
   function tryVocab() {

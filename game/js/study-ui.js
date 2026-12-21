@@ -1192,8 +1192,8 @@
     `).join('');
 
     phoneBody.innerHTML = `
-      <button type="button" id="btn-guided-cta" class="guided-hero-btn">
-        <span class="guided-badge">${ico(rec.icon || 'bolt')} ${Study.escapeHtml(rec.badge)}</span>
+      <button type="button" id="btn-guided-cta" class="guided-hero-btn guided-next-row">
+        <span class="guided-next-label">다음 추천</span>
         <strong class="guided-cta-row"><span>${Study.escapeHtml(rec.title)}</span>${ico('chevron')}</strong>
       </button>
 
