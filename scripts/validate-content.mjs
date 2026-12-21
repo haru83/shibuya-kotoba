@@ -2497,6 +2497,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 134 streak guide checked');
 }
 
+// Cycle 135: level progression (XP to next, next title, level-up
+// stamp reward, ATK/HP bonus caps, costume unlock levels) must
+// stay visible on the mascot tab via getLevelGuide, and its
+// growth constants must mirror quest-system GROWTH.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getLevelGuide(')
+    || !engine.includes('LEVEL_ATK_CAP = 24')
+    || !engine.includes('LEVEL_HP_CAP = 80')
+    || !quest.includes('levelAtkPer: 2, levelAtkCap: 24')
+    || !quest.includes('levelHpPer: 5, levelHpCap: 80')) {
+    fatal.push('study-engine.js: cycle 135 level guide missing or growth constants drifted');
+  }
+  if (!ui.includes('level-guide-summary') || !ui.includes('level-guide-row')) {
+    fatal.push('study-ui.js: cycle 135 mascot tab must show level guide');
+  }
+  console.log('cycle 135 level guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

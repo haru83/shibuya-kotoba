@@ -2396,6 +2396,54 @@
     };
   }
 
+  // Cycle 135: level guide. The mascot tab showed only "LV.n ·
+  // title" and the HUD XP gauge is a bare percent, so XP left to
+  // the next level, the next title, the level-up stamp reward
+  // (+3, +7 extra every 5th level), the level ATK/HP bonuses and
+  // their caps (quest-system GROWTH: ATK +2/level cap +24 at
+  // Lv.13, HP +5/level cap +80 at Lv.17) and costume unlock
+  // levels were invisible. Read-only mirror; profile untouched.
+  const LEVEL_ATK_PER = 2;
+  const LEVEL_ATK_CAP = 24;
+  const LEVEL_HP_PER = 5;
+  const LEVEL_HP_CAP = 80;
+  function getLevelGuide() {
+    const xp = Math.max(0, Math.floor(Number(profile.xp) || 0));
+    const level = calculateLevel(xp);
+    const isMax = level >= MAX_LEVEL;
+    const curAt = LEVEL_THRESHOLDS[level - 1] || 0;
+    const nextAt = isMax ? curAt : LEVEL_THRESHOLDS[level];
+    const nextLevel = isMax ? null : level + 1;
+    const atkBonus = Math.min(LEVEL_ATK_CAP, (level - 1) * LEVEL_ATK_PER);
+    const hpBonus = Math.min(LEVEL_HP_CAP, (level - 1) * LEVEL_HP_PER);
+    const wardrobe = (db && Array.isArray(db.wardrobe)) ? db.wardrobe : [];
+    const locked = wardrobe.filter((it) => (it.requiredLevel || 1) > level);
+    const costume = wardrobe.length ? {
+      total: wardrobe.length,
+      unlocked: wardrobe.length - locked.length,
+      lockedCount: locked.length,
+      nextLevel: locked.length ? Math.min(...locked.map((it) => it.requiredLevel || 1)) : null,
+    } : null;
+    const rows = [
+      isMax
+        ? { kind: 'next', label: `최고 레벨 Lv.${MAX_LEVEL} ${LEVEL_TITLES[MAX_LEVEL]}`, note: `누적 XP ${xp.toLocaleString()}`, amount: 'MAX' }
+        : { kind: 'next', label: `다음 레벨 Lv.${nextLevel} ${LEVEL_TITLES[nextLevel]}`, note: `XP ${nextAt - xp} 남음 (누적 ${xp.toLocaleString()}/${nextAt.toLocaleString()})`, amount: `${xpProgress(xp, level)}%` },
+      { kind: 'reward', label: '레벨업 보상', note: '5의 배수 레벨은 스탬프 +7 추가', amount: isMax ? '—' : `스탬프 +${3 + (nextLevel % 5 === 0 ? 7 : 0)}` },
+      { kind: 'atk', label: '레벨 공격력 보너스', note: `레벨당 +${LEVEL_ATK_PER} · Lv.${1 + LEVEL_ATK_CAP / LEVEL_ATK_PER}에서 상한 +${LEVEL_ATK_CAP}`, amount: `ATK +${atkBonus}` },
+      { kind: 'hp', label: '레벨 체력 보너스', note: `레벨당 +${LEVEL_HP_PER} · Lv.${1 + LEVEL_HP_CAP / LEVEL_HP_PER}에서 상한 +${LEVEL_HP_CAP}`, amount: `HP +${hpBonus}` },
+    ];
+    if (costume) {
+      rows.push({ kind: 'costume', label: '코스튬 해금', note: costume.nextLevel ? `다음 해금 Lv.${costume.nextLevel} · 잠긴 코스튬 ${costume.lockedCount}개` : '전부 해금 가능해요', amount: `${costume.unlocked}/${costume.total}` });
+    }
+    return {
+      xp, level, title: LEVEL_TITLES[level], maxLevel: MAX_LEVEL, isMax,
+      curAt, nextAt, nextLevel, toNext: isMax ? 0 : nextAt - xp,
+      progressPct: xpProgress(xp, level),
+      nextTitle: isMax ? null : LEVEL_TITLES[nextLevel],
+      atkBonus, hpBonus, costume, rows,
+    };
+  }
+
   function evaluateStreakOnActivity() {
     const todayStr = toDateStr(new Date());
     if (!profile.lastStudyDate) {
@@ -6809,6 +6857,7 @@
     claimWeeklyGoalReward,
     getReturnSummary,
     getStreakGuide,
+    getLevelGuide,
     WEEKLY_ACTIVE_TARGET,
     WEEKLY_REVIEW_TARGET,
     WEEKLY_COMBAT_TARGET,
