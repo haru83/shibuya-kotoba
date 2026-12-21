@@ -133,6 +133,9 @@
         }
         return out;
       })(),
+      // Cycle 61: buff shape is sanitized/migrated (legacy single
+      // expiresAt -> per-stat expiries); corrupt values drop out.
+      activeBuff: normalizeBuff(parsed.activeBuff),
       mobDexSeeded: parsed.mobDexSeeded === true,
       stats: {
         totalKills: Math.max(0, num(parsed.stats && parsed.stats.totalKills, 0)),
@@ -437,21 +440,16 @@
     if (it.category !== 'consumable') return { ok: false, msg: '소비 아이템이 아닙니다.' };
     if (getItemCount(itemId) <= 0) return { ok: false, msg: `${it.nameKo}이(가) 부족합니다.` };
     removeItem(itemId, 1);
+    let buffNote = '';
     if ((it.buffAtkPct || it.buffDropPct) && it.buffDurationSec) {
-      state.activeBuff = {
-        name: it.nameKo,
-        atkPct: it.buffAtkPct || 0,
-        dropPct: it.buffDropPct || 0,
-        expiresAt: Date.now() + it.buffDurationSec * 1000
-      };
-      save();
+      buffNote = applyBuff(it.nameKo, it.buffAtkPct || 0, it.buffDropPct || 0, it.buffDurationSec).note;
     }
     return {
       ok: true,
       item: it,
       healHp: it.healHp || 0,
       healSp: it.healSp || 0,
-      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}`
+      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}${buffNote}`
     };
   }
 
@@ -501,14 +499,8 @@
     }
     window.KotobaStudy.profile.yen -= svc.price;
     window.KotobaStudy.saveProfile();
-    state.activeBuff = {
-      name: svc.buffName,
-      atkPct: svc.atkPct,
-      dropPct: svc.dropPct,
-      expiresAt: Date.now() + svc.durationSec * 1000
-    };
-    save();
-    return { ok: true, fullHeal: true, msg: `一蘭 라멘 완식! HP 100% 회복 + 5분간 공격 +${svc.atkPct}% · 드롭 +${svc.dropPct}%!` };
+    const buffNote = applyBuff(svc.buffName, svc.atkPct, svc.dropPct, svc.durationSec).note;
+    return { ok: true, fullHeal: true, msg: `一蘭 라멘 완식! HP 100% 회복 + 5분간 공격 +${svc.atkPct}% · 드롭 +${svc.dropPct}%!${buffNote}` };
   }
 
   function getWeapon(weaponId) {
@@ -618,46 +610,145 @@
     return isNew;
   }
 
+  // --- BUFFS (cycle 61: per-stat merge, never downgrade) ---
+  // One slot used to be overwritten unconditionally: a weaker/shorter
+  // drink silently replaced the ramen buff and ate its remaining
+  // time. Now each stat keeps the higher pct (equal pct extends to
+  // the later expiry; durations never add), the source name is kept
+  // per stat, and a kept-stronger stat is reported to the caller so
+  // the use message can say the existing buff stayed.
+  function normalizeBuff(raw) {
+    if (!isPlainObject(raw)) return null;
+    const pct = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(100, v) : 0);
+    const exp = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+    const name = typeof raw.name === 'string' && raw.name ? raw.name.slice(0, 60) : '버프';
+    const atkPct = pct(raw.atkPct);
+    const dropPct = pct(raw.dropPct);
+    // Legacy saves carry one expiresAt for both stats.
+    const atkExpiresAt = atkPct ? (exp(raw.atkExpiresAt) || exp(raw.expiresAt)) : 0;
+    const dropExpiresAt = dropPct ? (exp(raw.dropExpiresAt) || exp(raw.expiresAt)) : 0;
+    if ((!atkPct || !atkExpiresAt) && (!dropPct || !dropExpiresAt)) return null;
+    const atkName = atkPct && atkExpiresAt
+      ? (typeof raw.atkName === 'string' && raw.atkName ? raw.atkName.slice(0, 60) : name) : '';
+    const dropName = dropPct && dropExpiresAt
+      ? (typeof raw.dropName === 'string' && raw.dropName ? raw.dropName.slice(0, 60) : name) : '';
+    const names = [...new Set([atkName, dropName].filter(Boolean))];
+    return {
+      name: names.join(' + ') || name,
+      atkPct: atkExpiresAt ? atkPct : 0,
+      dropPct: dropExpiresAt ? dropPct : 0,
+      atkName, dropName, atkExpiresAt, dropExpiresAt,
+      expiresAt: Math.max(atkExpiresAt, dropExpiresAt)
+    };
+  }
+  function mergeBuff(curRaw, cand, nowMs) {
+    const now = Number(nowMs) || Date.now();
+    const cur = normalizeBuff(curRaw);
+    // Prune stats already expired at `now` before comparing.
+    const curAtk = cur && cur.atkExpiresAt > now ? cur.atkPct : 0;
+    const curDrop = cur && cur.dropExpiresAt > now ? cur.dropPct : 0;
+    const candExpiry = now + Math.max(0, Number(cand.durationSec) || 0) * 1000;
+    const out = {
+      name: '', atkPct: curAtk, dropPct: curDrop,
+      atkName: curAtk ? cur.atkName : '', dropName: curDrop ? cur.dropName : '',
+      atkExpiresAt: curAtk ? cur.atkExpiresAt : 0,
+      dropExpiresAt: curDrop ? cur.dropExpiresAt : 0,
+      expiresAt: 0
+    };
+    const kept = [];
+    const mergeStat = (pctKey, expKey, nameKey, label) => {
+      const candPct = Math.max(0, Number(cand[pctKey]) || 0);
+      if (!candPct) return;
+      if (candPct > out[pctKey]) {
+        out[pctKey] = candPct; out[expKey] = candExpiry; out[nameKey] = cand.name;
+      } else if (candPct === out[pctKey]) {
+        if (candExpiry > out[expKey]) { out[expKey] = candExpiry; out[nameKey] = cand.name; }
+      } else {
+        kept.push(`${label} +${out[pctKey]}%`);
+      }
+    };
+    mergeStat('atkPct', 'atkExpiresAt', 'atkName', '공격');
+    mergeStat('dropPct', 'dropExpiresAt', 'dropName', '드롭');
+    out.expiresAt = Math.max(out.atkExpiresAt, out.dropExpiresAt);
+    out.name = [...new Set([out.atkName, out.dropName].filter(Boolean))].join(' + ') || cand.name;
+    return { buff: normalizeBuff(out), kept };
+  }
+  function applyBuff(name, atkPct, dropPct, durationSec) {
+    const res = mergeBuff(getActiveBuff(), { name, atkPct, dropPct, durationSec }, Date.now());
+    state.activeBuff = res.buff;
+    save();
+    return {
+      buff: res.buff,
+      note: res.kept.length ? ` (기존 버프 유지: ${res.kept.join(' · ')})` : ''
+    };
+  }
+
   // --- COMPUTED RPG STATS (Weapon + Level + Dog Passive + Costume Bonus + Buff) ---
   // Cycle 49: menu/dialog pause freezes the game tick, so the
-  // wall-clock buff must freeze too. Only the buff that existed at
-  // pause start is shifted on resume; a buff created inside the
+  // wall-clock buff must freeze too. Only stat expiries that existed
+  // at pause start are shifted on resume; a buff created inside the
   // menu keeps its normal expiry.
   let buffPauseStartedAt = 0;
-  let buffPauseExpiresAt = null;
+  let buffPauseSnapshot = null;
   function setBuffClockPaused(paused, nowMs) {
     const now = Number(nowMs) || Date.now();
     if (paused) {
       if (buffPauseStartedAt) return false;
       buffPauseStartedAt = now;
-      buffPauseExpiresAt = state.activeBuff ? state.activeBuff.expiresAt : null;
+      const b = normalizeBuff(state.activeBuff);
+      buffPauseSnapshot = b ? { atkExpiresAt: b.atkExpiresAt, dropExpiresAt: b.dropExpiresAt } : null;
       return true;
     }
     if (!buffPauseStartedAt) return false;
     const durationMs = Math.max(0, now - buffPauseStartedAt);
-    const expectedExpiresAt = buffPauseExpiresAt;
+    const snap = buffPauseSnapshot;
     buffPauseStartedAt = 0;
-    buffPauseExpiresAt = null;
-    if (durationMs > 0 && state.activeBuff && state.activeBuff.expiresAt === expectedExpiresAt) {
-      state.activeBuff.expiresAt += durationMs;
-      save();
-      return true;
+    buffPauseSnapshot = null;
+    const b = normalizeBuff(state.activeBuff);
+    if (!b || !snap || durationMs <= 0) return false;
+    let shifted = false;
+    for (const key of ['atkExpiresAt', 'dropExpiresAt']) {
+      if (snap[key] && b[key] === snap[key]) { b[key] += durationMs; shifted = true; }
     }
-    return false;
+    if (!shifted) return false;
+    b.expiresAt = Math.max(b.atkExpiresAt, b.dropExpiresAt);
+    state.activeBuff = b;
+    save();
+    return true;
   }
-  function buffNow(buff) {
-    return buffPauseStartedAt && buff && buff.expiresAt === buffPauseExpiresAt
-      ? buffPauseStartedAt
-      : Date.now();
+  function buffStatNow(expiresAt) {
+    if (!buffPauseStartedAt || !buffPauseSnapshot) return Date.now();
+    return (expiresAt === buffPauseSnapshot.atkExpiresAt
+      || expiresAt === buffPauseSnapshot.dropExpiresAt)
+      ? buffPauseStartedAt : Date.now();
   }
   function getActiveBuff() {
-    if (!state.activeBuff) return null;
-    if (buffNow(state.activeBuff) >= state.activeBuff.expiresAt) {
-      state.activeBuff = null;
-      save();
+    const b = normalizeBuff(state.activeBuff);
+    if (!b) {
+      if (state.activeBuff) { state.activeBuff = null; save(); }
       return null;
     }
-    return state.activeBuff;
+    let changed = JSON.stringify(b) !== JSON.stringify(state.activeBuff);
+    if (b.atkPct && buffStatNow(b.atkExpiresAt) >= b.atkExpiresAt) {
+      b.atkPct = 0; b.atkName = ''; b.atkExpiresAt = 0; changed = true;
+    }
+    if (b.dropPct && buffStatNow(b.dropExpiresAt) >= b.dropExpiresAt) {
+      b.dropPct = 0; b.dropName = ''; b.dropExpiresAt = 0; changed = true;
+    }
+    const pruned = normalizeBuff(b);
+    if (changed) { state.activeBuff = pruned; save(); }
+    return pruned;
+  }
+  function getBuffHudState() {
+    const b = getActiveBuff();
+    if (!b) return null;
+    const remain = (pct, exp) => (pct ? Math.max(0, Math.ceil((exp - buffStatNow(exp)) / 1000)) : 0);
+    return {
+      name: b.name,
+      atkPct: b.atkPct, dropPct: b.dropPct,
+      atkRemainingSec: remain(b.atkPct, b.atkExpiresAt),
+      dropRemainingSec: remain(b.dropPct, b.dropExpiresAt)
+    };
   }
 
   function getComputedStats() {
@@ -701,7 +792,11 @@
       costumeBonus,
       activeCostumeId,
       buff,
-      buffRemainingSec: buff ? Math.max(0, Math.round((buff.expiresAt - buffNow(buff)) / 1000)) : 0
+      buffAtkRemainingSec: buff && buff.atkPct ? Math.max(0, Math.ceil((buff.atkExpiresAt - buffStatNow(buff.atkExpiresAt)) / 1000)) : 0,
+      buffDropRemainingSec: buff && buff.dropPct ? Math.max(0, Math.ceil((buff.dropExpiresAt - buffStatNow(buff.dropExpiresAt)) / 1000)) : 0,
+      buffRemainingSec: buff ? Math.max(
+        buff.atkPct ? Math.ceil((buff.atkExpiresAt - buffStatNow(buff.atkExpiresAt)) / 1000) : 0,
+        buff.dropPct ? Math.ceil((buff.dropExpiresAt - buffStatNow(buff.dropExpiresAt)) / 1000) : 0, 0) : 0
     };
   }
 
@@ -1221,13 +1316,9 @@
     }
     Study.profile.yen -= entry.price;
     Study.saveProfile();
+    let buffNote = '';
     if ((it.buffAtkPct || it.buffDropPct) && it.buffDurationSec) {
-      state.activeBuff = {
-        name: it.nameKo,
-        atkPct: it.buffAtkPct || 0,
-        dropPct: it.buffDropPct || 0,
-        expiresAt: Date.now() + it.buffDurationSec * 1000
-      };
+      buffNote = applyBuff(it.nameKo, it.buffAtkPct || 0, it.buffDropPct || 0, it.buffDurationSec).note;
     }
     if (!state.street || typeof state.street !== 'object') state.street = { postboxDay: '', vendingBuys: 0 };
     state.street.vendingBuys = (Number(state.street.vendingBuys) || 0) + 1;
@@ -1246,7 +1337,7 @@
       });
     }
     return { ok: true, item: it, price: entry.price, healHp: it.healHp || 0, healSp: it.healSp || 0,
-      msg: `자동판매기에서 ${it.nameJa}(${it.nameKo}) 한 잔! -¥${entry.price.toLocaleString()} · HP +${it.healHp || 0} · SP +${it.healSp || 0}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}% 버프` : ''}` };
+      msg: `자동판매기에서 ${it.nameJa}(${it.nameKo}) 한 잔! -¥${entry.price.toLocaleString()} · HP +${it.healHp || 0} · SP +${it.healSp || 0}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}% 버프` : ''}${buffNote}` };
   }
 
   // Postbox: one letter per day — an uncollected word becomes "seen"
@@ -1368,6 +1459,9 @@
     craftOrEquipWeapon,
     grantWeaponDirectly,
     getActiveBuff,
+    getBuffHudState,
+    mergeBuff,
+    normalizeBuff,
     setBuffClockPaused,
     getComputedStats,
     getQuestDef,

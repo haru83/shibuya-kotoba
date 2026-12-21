@@ -2629,6 +2629,47 @@
     }
   }
 
+  // Cycle 61: active-buff chips. Buffs used to be invisible outside
+  // the RPG hub banner, so remaining time/expiry went unnoticed in
+  // combat. Chips show stat + m:ss (red under 30s), refreshed on a
+  // 0.5s tick throttle with a string cache (cycle 43 DOM lesson);
+  // a buff expiring while playing toasts once.
+  const hudBuffsEl = document.getElementById('hud-buffs');
+  let hudBuffsHtml = null;
+  let hudHadBuff = false;
+  function fmtBuffTime(sec) {
+    const m = Math.floor(sec / 60);
+    return m + ':' + String(sec % 60).padStart(2, '0');
+  }
+  function updateBuffHud() {
+    if (!hudBuffsEl) return;
+    const chips = [];
+    const b = window.KotobaRpg && window.KotobaRpg.getBuffHudState
+      ? window.KotobaRpg.getBuffHudState() : null;
+    if (b && b.atkPct) {
+      chips.push(`<span class="buff-chip${b.atkRemainingSec <= 30 ? ' ending' : ''}" title="${String(b.name).replace(/"/g, '&quot;')}">공격 +${b.atkPct}% ${fmtBuffTime(b.atkRemainingSec)}</span>`);
+    }
+    if (b && b.dropPct) {
+      chips.push(`<span class="buff-chip drop${b.dropRemainingSec <= 30 ? ' ending' : ''}" title="${String(b.name).replace(/"/g, '&quot;')}">드롭 +${b.dropPct}% ${fmtBuffTime(b.dropRemainingSec)}</span>`);
+    }
+    const pet = window.ShibuyaPet && window.ShibuyaPet.getState ? window.ShibuyaPet.getState() : null;
+    if (pet && pet.feedBuffTimer > 0) {
+      const sec = Math.ceil(pet.feedBuffTimer);
+      chips.push(`<span class="buff-chip pet${sec <= 30 ? ' ending' : ''}" title="왕왕이 먹이 버프">펫 +30% ${fmtBuffTime(sec)}</span>`);
+    }
+    const html = chips.join('');
+    if (html !== hudBuffsHtml) {
+      hudBuffsHtml = html;
+      hudBuffsEl.innerHTML = html;
+      hudBuffsEl.classList.toggle('hidden', !html);
+    }
+    const hasBuff = !!(b && (b.atkPct || b.dropPct));
+    if (hudHadBuff && !hasBuff && state.mode !== 'title' && !state.dead) {
+      showToast('버프가 끝났어요. 필요하면 다시 먹어 주세요!');
+    }
+    hudHadBuff = hasBuff;
+  }
+
   function updateHudBars() {
     const isCombatMode = state.mode === 'boss' || state.mode === 'purge' || state.mode === 'outskirts' || state.mode === 'dungeon' || state.enemies.length > 0;
     const isPeacefulExplore = !isCombatMode;
@@ -2703,6 +2744,7 @@
     } else {
       comboBox.classList.add('hidden');
     }
+    updateBuffHud();
   }
 
   function resolveWorldCollision(nx, nz, prev) {
@@ -6680,6 +6722,7 @@
     sampleFrameQuality(frameMs, now);
     state.frames++;
     // Adaptive BGM mood follows mode (cycle 11), checked ~2x/sec.
+    if (state.frames % 30 === 0 && state.mode !== 'title') updateBuffHud();
     if (state.frames % 30 === 0 && Sound.setMood) {
       Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
         : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');

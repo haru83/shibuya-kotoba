@@ -476,6 +476,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('session restore wiring checked');
 }
 
+// Cycle 61: buff merge + HUD. Every buff source must go through
+// applyBuff (per-stat merge, never downgrade) and the HUD chips must
+// stay wired, or a weaker drink silently eats the ramen buff again.
+{
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  for (const token of ['function mergeBuff(', 'function applyBuff(', 'function getBuffHudState(',
+    'activeBuff: normalizeBuff(parsed.activeBuff)']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: buff wiring missing: ${token}`);
+  }
+  if ((quest.match(/applyBuff\(/g) || []).length < 4) {
+    fatal.push('quest-system.js: a buff source bypasses applyBuff');
+  }
+  if (/state\.activeBuff = \{/.test(quest)) {
+    fatal.push('quest-system.js: direct activeBuff assignment bypasses the merge rule');
+  }
+  for (const token of ['function updateBuffHud()', "getElementById('hud-buffs')"]) {
+    if (!game.includes(token)) fatal.push(`game.js: buff HUD wiring missing: ${token}`);
+  }
+  if (!html.includes('id="hud-buffs"')) fatal.push('index.html: hud-buffs container missing');
+  console.log('buff merge + HUD wiring checked');
+}
+
 // Cycle 48: three.min.js is a tree-shaken bundle of scripts/three-entry.js.
 // Every THREE.* symbol game code references must be in the entry list, or
 // it will be undefined at runtime. THREE.JS is a comment false positive.

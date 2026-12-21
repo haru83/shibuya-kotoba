@@ -1707,6 +1707,30 @@ input, textarea, .phone-body, .dialog-body {
 }
 .streak-pill { color: #ff9f43; }
 .stamp-pill { color: #ffb7c5; }
+/* Cycle 61: active-buff chips (stat + remaining time). */
+.hud-buffs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-end;
+}
+.hud-buffs.hidden { display: none; }
+.buff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffd53d;
+  white-space: nowrap;
+}
+.buff-chip.drop { color: #7dffb2; }
+.buff-chip.pet { color: #ffb7c5; }
+.buff-chip.ending { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.7); }
 
 .phone-btn { position: relative; }
 .phone-badge {

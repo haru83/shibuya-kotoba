@@ -2369,7 +2369,7 @@
           <strong>${ico('dog')} 파트너 특성: ${Study.escapeHtml(st.dogPassive.name)}</strong> (${Study.escapeHtml(st.dogPassive.desc)})
           ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<br><span>♥ 왕왕이 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'})</span>` : ''; })()}
           ${st.costumeBonus ? `<br><span>${ico('star')} 착용 코스튬 보너스: ${Study.escapeHtml(st.costumeBonus.label)}</span>` : ''}
-          ${st.buff ? `<br><span>${ico('flame')} 활성 버프: ${Study.escapeHtml(st.buff.name)} (${st.buffRemainingSec}초 남음)</span>` : ''}
+          ${st.buff ? `<br><span>${ico('flame')} 활성 버프: ${Study.escapeHtml(st.buff.name)} (${[st.buff.atkPct ? `공격 +${st.buff.atkPct}% ${st.buffAtkRemainingSec}초` : '', st.buff.dropPct ? `드롭 +${st.buff.dropPct}% ${st.buffDropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)</span>` : ''}
           ${(() => { const a = window.KotobaAchievements ? window.KotobaAchievements.getSummary() : null; return a && a.equippedTitle ? `<br><span>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(a.equippedTitle)}」</span>` : ''; })()}
         </div>
         <div class="sub-pill-bar">
