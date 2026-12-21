@@ -7,6 +7,15 @@
   const PROFILE_VERSION = 2;
   const REVIEW_SESSION_GOAL = 10;
   const NEW_CARD_DAILY_LIMIT = 10;
+  // Cycle 26 multi-mode review. Recognition keeps the classic flip card;
+  // the other modes produce an objective answer, so the FSRS rating can
+  // be calibrated instead of trusting self-assessment alone.
+  const REVIEW_MODES = ['recognition', 'listening', 'cloze', 'typing', 'reverse'];
+  const REVIEW_MODE_LABELS = {
+    recognition: '단어 보기', listening: '듣고 고르기', cloze: '예문 빈칸',
+    typing: '읽기 타이핑', reverse: '뜻 보고 고르기'
+  };
+  const REVIEW_LOG_LIMIT = 300;
 
   const CHARACTERS = [
     { id: 'shiba', name: '시바견', icon: 'dog', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
@@ -543,7 +552,10 @@
       shopRegular: {},
       // Cycle 20 NPC affinity: per-shop representative relationship.
       // shopId -> { pts, talks, lastTalkDay, healDay, rewardedLevel }
-      npcAffinity: {}
+      npcAffinity: {},
+      // Cycle 26 answer log (newest last, capped). Feeds weakness
+      // analysis by mode and by word; additive for older saves.
+      reviewLog: []
     };
   }
 
@@ -639,6 +651,25 @@
     }
     return out;
   }
+  // Cycle 26: reviewLog is additive; corrupt entries drop individually
+  // and the log is re-capped so a bloated save cannot grow unbounded.
+  function sanitizeReviewLog(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const e of raw) {
+      if (!isPlainObject(e) || typeof e.word !== 'string' || !e.word) continue;
+      out.push({
+        word: e.word,
+        mode: REVIEW_MODES.includes(e.mode) ? e.mode : 'recognition',
+        correct: e.correct === true,
+        rating: Math.min(4, Math.max(1, Math.floor(Number(e.rating) || 1))),
+        elapsedMs: Math.max(0, Math.floor(Number(e.elapsedMs) || 0)),
+        hintUsed: e.hintUsed === true,
+        at: typeof e.at === 'string' ? e.at : ''
+      });
+    }
+    return out.slice(-REVIEW_LOG_LIMIT);
+  }
   function sanitizeProfile(parsed) {
     const base = defaultProfile();
     const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
@@ -703,6 +734,7 @@
           || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
       }
     };
+    merged.reviewLog = sanitizeReviewLog(parsed.reviewLog);
     merged.shopRegular = sanitizeShopRegular(parsed.shopRegular);
     merged.npcAffinity = sanitizeNpcAffinity(parsed.npcAffinity);
     merged.level = calculateLevel(merged.xp || 0);
@@ -1240,6 +1272,157 @@
     return Object.values(profile.fsrsDeck);
   }
 
+  // --- CYCLE 26 MULTI-MODE REVIEW ---
+  function hashWord(str) {
+    let h = 0;
+    for (const ch of String(str || '')) h = ((h * 31) + ch.codePointAt(0)) >>> 0;
+    return h;
+  }
+  function modeFeasible(card, mode) {
+    if (!card) return false;
+    if (mode === 'cloze') {
+      return !!(card.exampleJa && (card.exampleJa.includes(card.word)
+        || (card.reading && card.exampleJa.includes(card.reading))));
+    }
+    if (mode === 'typing') return !!(card.reading || card.word);
+    if (mode === 'listening' || mode === 'reverse') return !!card.meaning;
+    return true;
+  }
+  // First encounter stays recognition (the player has not learned the
+  // word yet). Afterwards modes rotate by reps + a per-word offset so
+  // one session mixes modes instead of marching in lockstep, and a card
+  // that keeps lapsing is pulled back to recognition/listening first.
+  function chooseReviewMode(card) {
+    if (!card || !(card.reps > 0)) return 'recognition';
+    if ((card.lapses || 0) >= 2 && (card.reps || 0) % 2 === 0) {
+      return modeFeasible(card, 'listening') ? 'listening' : 'recognition';
+    }
+    const start = (hashWord(card.word) + (card.reps || 0)) % REVIEW_MODES.length;
+    for (let i = 0; i < REVIEW_MODES.length; i++) {
+      const mode = REVIEW_MODES[(start + i) % REVIEW_MODES.length];
+      if (modeFeasible(card, mode)) return mode;
+    }
+    return 'recognition';
+  }
+  function normalizeKana(text) {
+    return String(text || '').trim().replace(/\s+/g, '')
+      .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  }
+  function checkTypedAnswer(card, answer) {
+    if (!card) return false;
+    const given = normalizeKana(answer);
+    if (!given) return false;
+    return given === normalizeKana(card.reading) || given === normalizeKana(card.word);
+  }
+  function clozeExample(card) {
+    if (!card || !card.exampleJa) return '';
+    if (card.word && card.exampleJa.includes(card.word)) {
+      return card.exampleJa.split(card.word).join('＿＿＿');
+    }
+    if (card.reading && card.exampleJa.includes(card.reading)) {
+      return card.exampleJa.split(card.reading).join('＿＿＿');
+    }
+    return '';
+  }
+  // Deterministic 4-choice set: same-category/source distractors first,
+  // seeded by word+mode+reps so re-renders never reshuffle under the
+  // player's finger. Answer position is seeded too (cycle 23 lesson).
+  function buildReviewChoices(card, mode, pool) {
+    const field = mode === 'listening' ? 'meaning' : 'word';
+    const answer = card ? card[field] : '';
+    const seen = new Set([answer]);
+    const same = [];
+    const rest = [];
+    for (const w of pool || []) {
+      if (!w || !w[field] || seen.has(w[field])) continue;
+      seen.add(w[field]);
+      if ((w.categoryLabel && card.source && w.categoryLabel === card.source)
+        || (w.source && card.source && w.source === card.source)) same.push(w[field]);
+      else rest.push(w[field]);
+    }
+    const rng = createSeededRng(hashWord(card.word + '|' + mode + '|' + (card.reps || 0)) || 1);
+    const shuffle = (arr) => {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+    const distractors = shuffle(same).concat(shuffle(rest)).slice(0, 3);
+    const choices = shuffle([answer].concat(distractors));
+    return { choices, answer };
+  }
+  // Rating calibration: the objective answer caps the self-rating.
+  // Wrong = 1. Hint/reveal or a slow correct answer caps at 2. A normal
+  // correct answer caps at 3; 4 is reserved for fast correct answers in
+  // active modes (typing/listening/cloze/reverse), never for a flip.
+  function calibratedRating(opts) {
+    const o = opts || {};
+    const self = Math.min(4, Math.max(1, Math.floor(Number(o.rating) || 3)));
+    if (o.correct === false) return 1;
+    if (o.correct !== true) return self; // recognition: self-assessment
+    let cap = 3;
+    if (o.hintUsed) cap = 2;
+    else if (Number(o.elapsedMs) > 20000) cap = 2;
+    else if (o.mode && o.mode !== 'recognition' && Number(o.elapsedMs) > 0
+      && Number(o.elapsedMs) <= 6000) cap = 4;
+    return Math.min(self, cap);
+  }
+  function recordReviewAnswer(entry) {
+    if (!entry || !entry.word) return null;
+    if (!Array.isArray(profile.reviewLog)) profile.reviewLog = [];
+    const rec = {
+      word: entry.word,
+      mode: REVIEW_MODES.includes(entry.mode) ? entry.mode : 'recognition',
+      correct: entry.correct === true,
+      rating: Math.min(4, Math.max(1, Math.floor(Number(entry.rating) || 1))),
+      elapsedMs: Math.max(0, Math.floor(Number(entry.elapsedMs) || 0)),
+      hintUsed: entry.hintUsed === true,
+      at: new Date().toISOString()
+    };
+    profile.reviewLog.push(rec);
+    if (profile.reviewLog.length > REVIEW_LOG_LIMIT) {
+      profile.reviewLog = profile.reviewLog.slice(-REVIEW_LOG_LIMIT);
+    }
+    return rec;
+  }
+  // Weakness summary from the answer log: per-mode accuracy (only modes
+  // with >=3 attempts are judged) and the words missed most recently /
+  // most often, so the session-complete screen can name what to shore up.
+  function getReviewWeakness() {
+    const log = Array.isArray(profile.reviewLog) ? profile.reviewLog : [];
+    const byMode = {};
+    const byWord = {};
+    for (const e of log) {
+      const m = byMode[e.mode] || (byMode[e.mode] = { mode: e.mode, seen: 0, correct: 0 });
+      m.seen++; if (e.correct) m.correct++;
+      const w = byWord[e.word] || (byWord[e.word] = { word: e.word, seen: 0, correct: 0, lastAt: '' });
+      w.seen++; if (e.correct) w.correct++;
+      if (e.at > w.lastAt) w.lastAt = e.at;
+    }
+    const modes = Object.values(byMode).map((m) => ({
+      ...m, label: REVIEW_MODE_LABELS[m.mode] || m.mode,
+      accuracy: m.seen ? Math.round((m.correct / m.seen) * 100) : null
+    })).sort((a, b) => (a.accuracy - b.accuracy) || (b.seen - a.seen));
+    const weakWords = Object.values(byWord)
+      .filter((w) => w.seen - w.correct > 0)
+      .map((w) => ({ ...w, misses: w.seen - w.correct,
+        accuracy: Math.round((w.correct / w.seen) * 100) }))
+      .sort((a, b) => (b.misses - a.misses) || (a.accuracy - b.accuracy)
+        || String(b.lastAt).localeCompare(String(a.lastAt)))
+      .slice(0, 5);
+    const total = log.length;
+    const correct = log.filter((e) => e.correct).length;
+    return {
+      total, correct,
+      accuracy: total ? Math.round((correct / total) * 100) : null,
+      modes,
+      weakestMode: modes.find((m) => m.seen >= 3) || null,
+      weakWords
+    };
+  }
+
   // opts: { reward: false } = schedule-only light path for combat recall
   // (the fight already paid its own reward; no double ¥/XP/stamp).
   // opts: { onlyIfDue: true } = never touch the schedule of a card that
@@ -1250,14 +1433,28 @@
     if (opts && opts.onlyIfDue && !isDueWord(wordKey)) {
       return { item, reward: null, skipped: true };
     }
-    const updated = calculateFSRS(item, rating, new Date());
+    // Cycle 26: objective modes pass correct/elapsed/hint so the rating
+    // is calibrated before scheduling, and the answer is logged for
+    // weakness analysis. Plain calls (combat recall) behave as before.
+    const effectiveRating = (opts && opts.mode)
+      ? calibratedRating({ rating, mode: opts.mode, correct: opts.correct,
+          elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed })
+      : rating;
+    if (opts && opts.mode) {
+      recordReviewAnswer({ word: wordKey, mode: opts.mode,
+        correct: opts.correct === true
+          || (opts.correct === undefined && effectiveRating >= 3),
+        rating: effectiveRating,
+        elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed });
+    }
+    const updated = calculateFSRS(item, effectiveRating, new Date());
     profile.fsrsDeck[wordKey] = { ...item, ...updated };
     if (opts && opts.reward === false) {
       saveProfile();
-      return { item: profile.fsrsDeck[wordKey], reward: null };
+      return { item: profile.fsrsDeck[wordKey], reward: null, rating: effectiveRating };
     }
-    const reward = awardReward({ xp: rating >= 3 ? 8 : 3, stamps: rating >= 3 ? 1 : 0, yen: 200, questType: 'REVIEW' });
-    return { item: profile.fsrsDeck[wordKey], reward };
+    const reward = awardReward({ xp: effectiveRating >= 3 ? 8 : 3, stamps: effectiveRating >= 3 ? 1 : 0, yen: 200, questType: 'REVIEW' });
+    return { item: profile.fsrsDeck[wordKey], reward, rating: effectiveRating };
   }
 
   // Cycle 15 combat recall: a sign-quiz / parry answer is a real recall
@@ -2003,6 +2200,14 @@
     isDueWord,
     submitReview,
     submitCombatRecall,
+    REVIEW_MODES,
+    REVIEW_MODE_LABELS,
+    chooseReviewMode,
+    buildReviewChoices,
+    checkTypedAnswer,
+    clozeExample,
+    calibratedRating,
+    getReviewWeakness,
     petBondLevel,
     getPetBond,
     addPetBond,

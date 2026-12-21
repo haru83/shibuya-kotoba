@@ -3591,3 +3591,47 @@ body.lefty .pet-bond-label { right: auto; left: 10px; }
 .death-quiz-result { min-height: 20px; font-size: 13px; font-weight: 800; color: var(--gold); }
 .death-fee { font-size: 13px; color: #e2e8f0; margin: 8px 0 14px; line-height: 1.5; }
 .death-actions { display: flex; gap: 10px; justify-content: center; align-items: center; }
+
+/* Cycle 26 multi-mode review */
+.fsrs-mode-badge {
+  padding: 2px 8px; border-radius: 999px; border: 1.5px solid var(--cyan);
+  color: var(--cyan); font-size: 10px; font-weight: 900; white-space: nowrap;
+}
+.fsrs-prompt { margin: 12px 0 8px; font-size: 12px; font-weight: 800; color: #e2e8f0; }
+.fsrs-cloze { margin-top: 12px; font-size: 17px; font-weight: 800; line-height: 1.7; color: #fff; }
+.fsrs-meaning.big { margin-top: 12px; font-size: 20px; }
+.review-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 6px; }
+.review-choice {
+  min-height: 46px; padding: 8px 6px; border-radius: 10px;
+  border: 2px solid var(--ink); background: rgba(255,255,255,0.08);
+  color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; word-break: keep-all;
+}
+.review-choice:active { transform: scale(0.97); }
+.review-type-row { display: flex; gap: 7px; align-items: stretch; margin-top: 6px; }
+.review-type-row .jp-input { flex: 1; min-width: 0; }
+.review-feedback {
+  margin-top: 12px; padding: 9px 10px; border-radius: 10px;
+  font-size: 13px; font-weight: 900;
+}
+.review-feedback.ok { background: rgba(22,163,74,0.22); color: #86efac; }
+.review-feedback.bad { background: rgba(220,38,38,0.22); color: #fca5a5; }
+.review-calib-note { margin-top: 7px; font-size: 10px; color: var(--muted); }
+.fsrs-rate.suggested { outline: 3px solid #fff; outline-offset: 1px; }
+.fsrs-rate:disabled { opacity: 0.32; cursor: not-allowed; }
+.weakness-box {
+  margin-top: 14px; padding: 11px 12px; border-radius: 12px; text-align: left;
+  background: rgba(255,255,255,0.06); border: 1.5px dashed rgba(255,255,255,0.28);
+  font-size: 11px; line-height: 1.6;
+}
+.weak-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.weak-chip {
+  padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.1);
+  font-size: 10px; font-weight: 800;
+}
+.weak-words { margin-top: 7px; color: #fca5a5; font-weight: 800; }
+.weak-tip { margin-top: 4px; color: var(--muted); }
+body:not(.theme-night) .fsrs-prompt { color: #334155; }
+body:not(.theme-night) .fsrs-cloze { color: #0f172a; }
+body:not(.theme-night) .review-choice { background: rgba(15,23,42,0.06); color: #0f172a; }
+body:not(.theme-night) .weakness-box { background: rgba(15,23,42,0.05); border-color: rgba(15,23,42,0.25); }
+body:not(.theme-night) .weak-chip { background: rgba(15,23,42,0.08); }

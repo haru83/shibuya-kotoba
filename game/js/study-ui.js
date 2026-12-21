@@ -62,6 +62,38 @@
   // requeues); their FSRS lapse is submitted once, re-answers only
   // graduate the card inside the session.
   let reviewSession = null;
+  // Cycle 26 per-card mode state. Reset whenever the head card changes
+  // or a rating is submitted, so a requeued card gets a fresh mode.
+  let reviewCardState = null;
+  function ensureReviewCardState(card) {
+    if (reviewCardState && reviewCardState.word === card.word
+      && reviewCardState.reps === (card.reps || 0)) return reviewCardState;
+    const mode = Study.chooseReviewMode ? Study.chooseReviewMode(card) : 'recognition';
+    const pool = ((Study.db && Study.db.vocab) || []).concat(Study.getAllDeckWords());
+    const built = (mode === 'listening' || mode === 'cloze' || mode === 'reverse')
+      && Study.buildReviewChoices
+      ? Study.buildReviewChoices(card, mode, pool) : { choices: [], answer: '' };
+    reviewCardState = {
+      word: card.word, reps: card.reps || 0, mode,
+      choices: built.choices, answer: built.answer,
+      startedAt: Date.now(), answered: false, correct: false,
+      hintUsed: false, picked: '', played: false
+    };
+    return reviewCardState;
+  }
+  function weaknessHtml() {
+    if (!Study.getReviewWeakness) return '';
+    const w = Study.getReviewWeakness();
+    if (!w.total) return '';
+    const chips = w.modes.map((m) =>
+      `<span class="weak-chip">${Study.escapeHtml(m.label)} ${m.accuracy}% (${m.correct}/${m.seen})</span>`).join('');
+    const weak = w.weakWords.length
+      ? `<div class="weak-words">자주 틀린 단어: ${w.weakWords.map((x) =>
+          `${Study.escapeHtml(x.word)} (${x.misses}회)`).join(' · ')}</div>` : '';
+    const tip = w.weakestMode && w.weakestMode.accuracy < 80
+      ? `<div class="weak-tip">가장 약한 모드는 ${Study.escapeHtml(w.weakestMode.label)}예요. 그 모드 카드가 나오면 천천히 확인해 보세요.</div>` : '';
+    return `<div class="weakness-box"><strong>답안 기록 ${w.total}개 · 정답률 ${w.accuracy}%</strong><div class="weak-chips">${chips}</div>${weak}${tip}</div>`;
+  }
   function startReviewSession() {
     const goal = (Study && Study.REVIEW_SESSION_GOAL) || 10;
     const queue = Study.getDueReviews().slice(0, goal).map((c) => c.word);
@@ -70,6 +102,7 @@
       submitted: {}, requeues: {}, complete: false
     };
     reviewFlipped = false;
+    reviewCardState = null;
     return reviewSession;
   }
   let onEncounterCloseCb = null;
@@ -1017,6 +1050,7 @@
             : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 하루 10개씩 복습으로 승격됩니다.` : ''}${reviewSession.bondResult ? `<br>♥ 왕왕이 유대 +${reviewSession.bondResult.gained}pt (Lv.${reviewSession.bondResult.level})` : ''}</p>
           <button type="button" id="btn-review-done" class="btn-primary-sm" style="margin-top:10px">오늘은 여기까지</button>
           ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : ''}
+          ${weaknessHtml()}
         </div>
       `;
       phoneBody.querySelector('#btn-review-done').addEventListener('click', () => {
@@ -1045,6 +1079,7 @@
           <strong>오늘 예정된 FSRS 복습 완료!</strong>
           <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다.${waiting > 0 ? ` 새 단어 ${waiting}개가 대기 중이며 하루 10개씩 복습으로 승격됩니다.` : ''} 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
           <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">+ 추천 단어 5개 복습 덱에 추가</button>
+          ${weaknessHtml()}
         </div>
       `;
       phoneBody.querySelector('#btn-seed-more').addEventListener('click', () => {
@@ -1079,7 +1114,51 @@
     const p = Study.profile;
     const pct = reviewSession.goal > 0
       ? Math.round((reviewSession.done / reviewSession.goal) * 100) : 0;
+    const st = ensureReviewCardState(card);
+    const modeLabel = (Study.REVIEW_MODE_LABELS || {})[st.mode] || st.mode;
+    const revealed = reviewFlipped || st.answered;
+    const elapsedMs = st.answeredAt ? st.answeredAt - st.startedAt : Date.now() - st.startedAt;
+    const ratingCap = st.answered && Study.calibratedRating
+      ? Study.calibratedRating({ rating: 4, mode: st.mode, correct: st.correct, elapsedMs, hintUsed: st.hintUsed })
+      : 4;
 
+    let promptHtml = '';
+    if (!st.answered) {
+      if (st.mode === 'listening') {
+        promptHtml = `<div class="fsrs-prompt">소리를 듣고 뜻을 고르세요</div>
+          <div class="review-choices">${st.choices.map((c) =>
+            `<button type="button" class="review-choice" data-choice="${Study.escapeHtml(c)}">${Study.escapeHtml(c)}</button>`).join('')}</div>`;
+      } else if (st.mode === 'cloze') {
+        promptHtml = `<div class="fsrs-cloze">${Study.escapeHtml(Study.clozeExample(card))}</div>
+          ${card.exampleKo ? `<div class="fsrs-ex"><span>${Study.escapeHtml(card.exampleKo)}</span></div>` : ''}
+          <div class="fsrs-prompt">빈칸에 들어갈 단어를 고르세요</div>
+          <div class="review-choices">${st.choices.map((c) =>
+            `<button type="button" class="review-choice" data-choice="${Study.escapeHtml(c)}">${Study.escapeHtml(c)}</button>`).join('')}</div>`;
+      } else if (st.mode === 'reverse') {
+        promptHtml = `<div class="fsrs-meaning big">${Study.escapeHtml(card.meaning)}</div>
+          <div class="fsrs-prompt">이 뜻의 일본어 단어를 고르세요</div>
+          <div class="review-choices">${st.choices.map((c) =>
+            `<button type="button" class="review-choice" data-choice="${Study.escapeHtml(c)}">${Study.escapeHtml(c)}</button>`).join('')}</div>`;
+      } else if (st.mode === 'typing') {
+        promptHtml = `<div class="fsrs-meaning big">${Study.escapeHtml(card.meaning)}</div>
+          <div class="fsrs-prompt">읽기(가나)를 입력하세요${st.hintUsed && card.reading ? ` · 힌트: ${Study.escapeHtml(card.reading[0])}…` : ''}</div>
+          <div class="review-type-row">
+            <input id="review-type-input" class="jp-input" type="text" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="예: てんにゅうとどけ">
+            <button type="button" id="btn-review-type-check" class="btn-primary-sm">확인</button>
+          </div>
+          ${st.hintUsed ? '' : '<button type="button" id="btn-review-hint" class="mini-pill-btn" style="margin-top:8px">힌트 (첫 글자)</button>'}`;
+      }
+      if (st.mode !== 'recognition') {
+        promptHtml += '<button type="button" id="btn-review-giveup" class="mini-pill-btn" style="margin-top:10px">모르겠어요</button>';
+      }
+    }
+
+    const feedbackHtml = st.answered ? `
+      <div class="review-feedback ${st.correct ? 'ok' : 'bad'}">${st.correct
+        ? '정답이에요!'
+        : `아쉬워요. 정답은 「${Study.escapeHtml(st.mode === 'typing' ? (card.reading || card.word) : st.answer)}」예요.`}</div>` : '';
+
+    const showWord = st.mode === 'recognition' || revealed;
     phoneBody.innerHTML = `
       <div class="review-meta-row">
         <span class="enc-badge">오늘의 복습 세션</span>
@@ -1088,60 +1167,114 @@
       <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
 
       <div class="fsrs-card">
-        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
-        <div class="fsrs-word">${Study.buildRubyHtml(card.word, card.reading, p.pitchAccentOn)}</div>
-        <button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} 발음 듣기</button>
-        ${reviewFlipped && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}
-
-        ${reviewFlipped ? `
+        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
+        ${showWord ? `<div class="fsrs-word">${Study.buildRubyHtml(card.word, revealed ? card.reading : '', p.pitchAccentOn)}</div>` : ''}
+        ${st.mode === 'cloze' && !revealed ? '' : `<button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} ${st.mode === 'listening' ? '다시 듣기' : '발음 듣기'}</button>`}
+        ${revealed && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}
+        ${promptHtml}
+        ${feedbackHtml}
+        ${revealed ? `
           <div class="fsrs-answer">
             <div class="fsrs-reading">${Study.escapeHtml(card.reading)}</div>
             <div class="fsrs-meaning">${Study.escapeHtml(card.meaning)}</div>
             ${card.exampleJa ? `<div class="fsrs-ex">${Study.escapeHtml(card.exampleJa)}<br><span>${Study.escapeHtml(card.exampleKo || '')}</span></div>` : ''}
           </div>
           <div class="fsrs-rating-grid">
-            <button type="button" class="fsrs-rate r1" data-r="1">다시<span>${previews[1]}</span></button>
-            <button type="button" class="fsrs-rate r2" data-r="2">어려움<span>${previews[2]}</span></button>
-            <button type="button" class="fsrs-rate r3" data-r="3">알맞음<span>${previews[3]}</span></button>
-            <button type="button" class="fsrs-rate r4" data-r="4">쉬움<span>${previews[4]}</span></button>
+            ${[1, 2, 3, 4].map((r) => `<button type="button" class="fsrs-rate r${r}${st.answered && r === ratingCap ? ' suggested' : ''}" data-r="${r}" ${r > ratingCap ? 'disabled' : ''}>${['', '다시', '어려움', '알맞음', '쉬움'][r]}<span>${previews[r]}</span></button>`).join('')}
           </div>
-        ` : `
+          ${st.answered && ratingCap < 4 ? '<div class="review-calib-note">답안 결과에 맞춰 평가 상한이 조정됐어요.</div>' : ''}
+        ` : (st.mode === 'recognition' ? `
           <button type="button" id="btn-fsrs-flip" class="btn-primary-sm" style="margin-top:14px">${ico('eye')} 뜻 & 예문 확인하기</button>
-        `}
+        ` : '')}
       </div>
     `;
 
-    phoneBody.querySelector('#btn-fsrs-audio').addEventListener('click', () => {
+    const audioBtn = phoneBody.querySelector('#btn-fsrs-audio');
+    if (audioBtn) audioBtn.addEventListener('click', () => {
       // Pronunciation = the word only. card.audio/exampleJa are the
       // example sentence recording, kept for the 예문 듣기 button.
       Sound.speakJP(wordTtsText(card.word, card.reading), null, 0);
     });
+    if (st.mode === 'listening' && !st.answered && !st.played) {
+      st.played = true;
+      Sound.speakJP(wordTtsText(card.word, card.reading), null, 0);
+    }
     const fsrsExampleBtn = phoneBody.querySelector('#btn-fsrs-example');
     if (fsrsExampleBtn) fsrsExampleBtn.addEventListener('click', () => {
       Sound.playVoice(card.audio || null, card.exampleJa, null, 0);
     });
 
-    if (!reviewFlipped) {
+    const answerWith = (correct, picked) => {
+      st.answered = true;
+      st.correct = !!correct;
+      st.picked = picked || '';
+      st.answeredAt = Date.now();
+      if (st.correct) Sound.parryOk(); else Sound.ui();
+      renderReviewTab();
+    };
+    phoneBody.querySelectorAll('.review-choice').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        answerWith(btn.dataset.choice === st.answer, btn.dataset.choice);
+      });
+    });
+    const typeCheck = phoneBody.querySelector('#btn-review-type-check');
+    if (typeCheck) {
+      const input = phoneBody.querySelector('#review-type-input');
+      const submit = () => {
+        const val = input ? input.value : '';
+        if (!val.trim()) { toast('읽기를 입력해 주세요.'); return; }
+        answerWith(Study.checkTypedAnswer(card, val), val);
+      };
+      typeCheck.addEventListener('click', submit);
+      if (input) {
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+        input.focus();
+      }
+    }
+    const hintBtn = phoneBody.querySelector('#btn-review-hint');
+    if (hintBtn) hintBtn.addEventListener('click', () => {
+      st.hintUsed = true;
+      Sound.ui();
+      renderReviewTab();
+    });
+    const giveUpBtn = phoneBody.querySelector('#btn-review-giveup');
+    if (giveUpBtn) giveUpBtn.addEventListener('click', () => {
+      st.hintUsed = true;
+      answerWith(false, '');
+    });
+
+    if (!revealed && st.mode === 'recognition') {
       phoneBody.querySelector('#btn-fsrs-flip').addEventListener('click', () => {
         reviewFlipped = true;
         Sound.ui();
         renderReviewTab();
       });
-    } else {
+    } else if (revealed) {
       phoneBody.querySelectorAll('.fsrs-rate').forEach((btn) => {
         btn.addEventListener('click', () => {
           const rating = Number(btn.dataset.r);
           const word = card.word;
+          const answerElapsed = st.answeredAt
+            ? st.answeredAt - st.startedAt : Date.now() - st.startedAt;
+          const effective = Study.calibratedRating
+            ? Study.calibratedRating({ rating, mode: st.mode,
+                correct: st.answered ? st.correct : undefined,
+                elapsedMs: answerElapsed, hintUsed: st.hintUsed })
+            : rating;
           // FSRS is submitted once per card per session; a requeued
           // card's re-answer graduates it without double-scheduling.
           let res = null;
           if (!reviewSession.submitted[word]) {
-            res = Study.submitReview(word, rating);
+            res = Study.submitReview(word, rating, {
+              mode: st.mode,
+              correct: st.answered ? st.correct : undefined,
+              elapsedMs: answerElapsed, hintUsed: st.hintUsed
+            });
             reviewSession.submitted[word] = true;
           }
           reviewSession.queue.shift();
           let requeued = false;
-          if (rating === 1 && (reviewSession.requeues[word] || 0) < 2) {
+          if (effective === 1 && (reviewSession.requeues[word] || 0) < 2) {
             reviewSession.requeues[word] = (reviewSession.requeues[word] || 0) + 1;
             reviewSession.queue.push(word);
             requeued = true;
@@ -1149,6 +1282,7 @@
             reviewSession.done++;
           }
           reviewFlipped = false;
+          reviewCardState = null;
           if (!reviewSession.queue.length) {
             reviewSession.complete = true;
             Sound.levelUp();
@@ -1158,7 +1292,7 @@
               reviewSession.bondAwarded = true;
               reviewSession.bondResult = Study.addPetBond(5, { kind: 'review' });
             }
-          } else if (rating >= 3) {
+          } else if (effective >= 3) {
             Sound.parryOk();
           } else {
             Sound.ui();
