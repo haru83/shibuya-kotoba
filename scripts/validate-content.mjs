@@ -2705,6 +2705,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 142 rare-event guide checked');
 }
 
+// Cycle 143: recovery guide must stay wired and the mirrored
+// caps/cooldowns/fee must not drift from game/dungeon/study code.
+{
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  if (!quest.includes('function getRecoveryGuide(') || !quest.includes('getRecoveryGuide,')) {
+    fatal.push('quest-system.js: cycle 143 getRecoveryGuide missing or not exported');
+  }
+  if (!studyUi.includes('recovery-guide-summary') || !studyUi.includes('recovery-guide-row')
+    || !studyUi.includes('Rpg.getRecoveryGuide')) {
+    fatal.push('study-ui.js: cycle 143 recovery guide missing from combat tab');
+  }
+  for (const lit of ['const cap = maxHp * 0.5', 'const heal = Math.min(dt * 3, budget, cap - hp)',
+    'planterHealAt = Date.now() + 60000', 'healPlayer(5, 0)',
+    'healPlayer(Math.round(state.maxHp * 0.4), state.maxSp)',
+    'healPlayer(Math.round(state.maxHp * 0.5), state.maxSp)',
+    "showToast('요요기 모닥불에서 휴식해 HP/SP가 100% 회복되었습니다!')",
+    'return Math.min(Math.max(0, yen || 0), Math.min(3000, 300 + Math.round((yen || 0) * 0.05)))',
+    'if (aff.level >= 4) state.sp = state.maxSp']) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 143 recovery constant drifted (${lit})`);
+    }
+  }
+  if (!engine.includes('healPct: level >= 3 ? 0.5 : 0.3')) {
+    fatal.push('study-engine.js: cycle 143 talk-heal pct drifted');
+  }
+  console.log('cycle 143 recovery guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -4034,6 +4034,17 @@
             ${bg.items.map((it) => brow(`${Study.escapeHtml(it.nameJa)}(${Study.escapeHtml(it.nameKo)}) · 보유 ${it.owned}개`, `${mins(it.durationSec)}간 ${pct(it.atkPct, it.dropPct)}${it.healHp ? ` · HP +${it.healHp}` : ''}${it.healSp ? ` · SP +${it.healSp}` : ''}예요. 약국 ¥${it.price.toLocaleString()}${it.vendingPrice ? ` · 자판기 ¥${it.vendingPrice.toLocaleString()} (그 자리에서 마셔요)` : ''}.`)).join('')}
             ${brow('펫 간식 급여', `간식을 주면 ${mins(bg.petFeed.durationSec)}간 펫 공격력이 +${bg.petFeed.atkPct}%예요. 옷장 탭에서 줄 수 있어요.`)}
             `; })()}
+            ${(() => { const rg = Rpg.getRecoveryGuide ? Rpg.getRecoveryGuide() : null; if (!rg) return ''; const rrow = (title, desc) => `<div class="rpg-card recovery-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
+            <div class="phone-section-label">${ico('flame')} 회복 안내</div>
+            <div class="rpg-card recovery-guide-summary"><strong>최대 HP ${rg.maxHp} · 보유 회복 아이템 ${rg.ownedCount}개${rg.ownedCount ? ` (합계 HP +${rg.ownedHealHp} · SP +${rg.ownedHealSp})` : ''}</strong><div class="card-ex">${rg.nextQuickPotion ? `빠른 포션(H 키·회복 버튼)은 버프 없는 가장 싼 아이템부터 써요. 다음은 ${Study.escapeHtml(rg.nextQuickPotion.nameJa)}(${Study.escapeHtml(rg.nextQuickPotion.nameKo)}) HP +${rg.nextQuickPotion.healHp}예요.` : '보유한 회복 아이템이 없어요. 약국 상점이나 길거리 자판기에서 사 두세요.'} SP는 초당 ${rg.spRegenPerSec}씩, 앉으면 초당 ${rg.spRegenSeatedPerSec}씩 회복돼요${rg.spRegenMult > 1 ? ` (코스튬 보너스로 ×${rg.spRegenMult.toFixed(2)})` : ''}.</div></div>
+            ${rrow('벤치 앉기 · 화단', `벤치에 앉으면 초당 HP ${rg.bench.hpPerSec}씩 회복돼요. 한 번 앉아 최대 HP의 ${rg.bench.budgetPct}%까지, HP ${rg.bench.capPct}%를 넘기지는 않아요 (시간도 빨리 가요). 화단을 만지면 HP +${rg.planter.hp}예요 (${rg.planter.cooldownSec}초 쿨다운).`)}
+            ${rrow('NPC 대화 회복', `가게 NPC와 대화하면 하루 가게당 1회 HP ${rg.talk.basePct}%를 회복해요. 대표 호감도 Lv.${rg.talk.affinityLevel} 이상이면 ${rg.talk.affinityPct}%, Lv.${rg.talk.spLevel}이면 SP도 전량 회복돼요. 길거리 NPC는 사람마다 하루 1회예요.`)}
+            ${rrow('요요기 모닥불 · 명소', `요요기 숲길 모닥불에서 쉬면 HP·SP ${rg.campfire.hpPct}% 회복이에요. 명소 ${rg.landmark.spots.join('·')}를 처음 수집하면 HP ${rg.landmark.healPct}% · SP 전량, ${rg.landmark.spSpots.join('·')}는 SP 전량 회복이에요 (첫 방문만).`)}
+            ${rrow('미궁 휴식의 샘', `휴식층(${rg.spring.floors.map((f) => f + 'F').join('·')})의 샘은 HP ${rg.spring.hpPct}% · SP 전량 회복이에요. 층에 들어갈 때마다 1회 쓸 수 있어요.`)}
+            ${rg.ramen ? rrow(`${Study.escapeHtml(rg.ramen.title)} (¥${rg.ramen.price.toLocaleString()})`, 'HP 100% 회복에 버프까지 붙어요. 약국 포션과 자판기 음료는 가방·대장간 탭에서 가격을 볼 수 있어요.') : ''}
+            ${rrow('펫 패시브 회복', rg.healPer15s > 0 ? `지금 품종은 15초마다 HP +${rg.healPer15s}씩 응원 회복해요.` : `포메라니안은 15초마다 HP +${rg.pomeranianHealPer15s}씩 응원 회복해요. 지금 품종은 이 패시브가 없어요.`)}
+            ${rrow('쓰러지면', `치료비는 보유 ¥의 5% + ¥300, 최대 ¥3,000이에요. 지금 보유 ¥${rg.death.yen.toLocaleString()}이면 ¥${rg.death.fee.toLocaleString()}, 쓰러뜨린 몬스터 단어 퀴즈를 맞히면 절반인 ¥${rg.death.feeQuizCorrect.toLocaleString()}예요. 아이템·경험치·도감은 그대로고, 그 자리에서 재시도하거나 마을로 돌아갈 수 있어요.`)}
+            `; })()}
           `;
         }
       }

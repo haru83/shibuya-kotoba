@@ -1395,6 +1395,60 @@
     };
   }
 
+  // Cycle 143: recovery sources and their caps/cooldowns lived only
+  // in game/dungeon code and toasts — bench first aid (3 HP/s, at
+  // most 25% of max HP per sit, never past 50%), planter scent
+  // (HP +5, 60s cooldown), talk heal (30% once per shop per day,
+  // 50% at affinity Lv.3+, SP refill at Lv.4), campfire full heal,
+  // first-visit landmark heals, rest-floor spring (50% + SP, once
+  // per entry), quick-potion pick order, and the death treatment
+  // fee. Read model only: mirrors those constants (validate drift
+  // guard), derives owned heal stock from rpg-data, never mutates.
+  function getRecoveryGuide() {
+    const st = getComputedStats();
+    const Study = window.KotobaStudy;
+    const breed = Study ? (Study.profile.activeCharacter || 'shiba') : 'shiba';
+    const yen = Study && Study.profile ? Math.max(0, Study.profile.yen || 0) : 0;
+    // game.js deathFeeFor mirror (validate guard).
+    const deathFee = Math.min(yen, Math.min(3000, 300 + Math.round(yen * 0.05)));
+    const owned = D ? Object.values(D.ITEMS)
+      .filter((it) => it.category === 'consumable' && (it.healHp || 0) > 0)
+      .map((it) => ({
+        id: it.id, nameJa: it.nameJa, nameKo: it.nameKo,
+        healHp: it.healHp || 0, healSp: it.healSp || 0,
+        price: it.price || 0, owned: getItemCount(it.id),
+        buff: !!(it.buffAtkPct || it.buffDropPct)
+      }))
+      .filter((it) => it.owned > 0)
+      // game.js pickQuickPotion order: non-buff first, cheapest first.
+      .sort((a, b) => (a.buff ? 1 : 0) - (b.buff ? 1 : 0) || a.price - b.price)
+      : [];
+    const svc = D && D.SHOP_SERVICES ? D.SHOP_SERVICES.shop_ramen : null;
+    return {
+      maxHp: st.maxHp,
+      breed,
+      healPer15s: st.healPer15s || 0,
+      pomeranianHealPer15s: D && D.DOG_PASSIVES.pomeranian
+        ? (D.DOG_PASSIVES.pomeranian.healPer15s || 0) : 0,
+      spRegenPerSec: COMBAT_GUIDE.spRegenPerSec,
+      spRegenSeatedPerSec: COMBAT_GUIDE.spRegenSeatedPerSec,
+      spRegenMult: st.spRegenMult,
+      owned,
+      ownedCount: owned.reduce((s, it) => s + it.owned, 0),
+      ownedHealHp: owned.reduce((s, it) => s + it.healHp * it.owned, 0),
+      ownedHealSp: owned.reduce((s, it) => s + it.healSp * it.owned, 0),
+      nextQuickPotion: owned[0] || null,
+      bench: { hpPerSec: 3, budgetPct: 25, capPct: 50 },
+      planter: { hp: 5, cooldownSec: 60 },
+      talk: { basePct: 30, affinityPct: 50, affinityLevel: 3, spLevel: 4 },
+      campfire: { hpPct: 100, spPct: 100 },
+      landmark: { healPct: 40, spots: ['ご神木', '東屋'], spSpots: ['手水舎', '鯉の池'] },
+      spring: { hpPct: 50, spPct: 100, floors: [4, 9, 14, 19] },
+      ramen: svc ? { title: svc.title, price: svc.price } : null,
+      death: { yen, fee: deathFee, feeQuizCorrect: Math.floor(deathFee / 2) }
+    };
+  }
+
   function getActiveQuests() {
     if (!D) return [];
     return Object.keys(state.activeQuests)
@@ -2093,6 +2147,7 @@
     getOutskirtsGuide,
     getCombatGuide,
     getBuffGuide,
+    getRecoveryGuide,
     getActiveQuests,
     isQuestReadyToComplete,
     getTrackedQuest,
