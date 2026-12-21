@@ -1097,14 +1097,8 @@
       el.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         e.preventDefault();
-        if (state.mode !== 'world') return;
-        const d = Math.hypot(spot.x - state.player.x, spot.z - state.player.z);
-        if (d <= 9) {
-          triggerInteract({ kind: 'stamp_spot', spot });
-        } else if (window.ShibuyaNpcs) {
-          window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + spot.id, x: spot.x, z: spot.z, name: `${spot.nameJa} 명소 도장`, zone: '시부야 관광' });
-          showToast(`GPS 설정: ${spot.nameJa} (${spot.nameKo}) 명소 도장 (${Math.round(d)}m)`);
-        }
+        // Cycle 59: distance gate + GPS fallback live in triggerInteract.
+        triggerInteract({ kind: 'stamp_spot', spot });
       });
       fxLayer.appendChild(el);
       markerEls['stamp_' + spot.id] = el;
@@ -1626,14 +1620,9 @@
       el.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         e.preventDefault();
-        if (state.mode !== 'world') return;
-        const d = Math.hypot(it.x - state.player.x, it.z - state.player.z);
-        if (d <= 22 || it.action === 'rpg_hub') {
-          triggerInteract(it);
-        } else if (window.ShibuyaNpcs) {
-          window.ShibuyaNpcs.setWaypoint({ id: it.id, x: it.x, z: it.z, name: it.subLabel || it.marker, zone: '시부야' });
-          showToast(`GPS 설정: ${it.subLabel || it.marker} (${Math.round(d)}m)`);
-        }
+        // Cycle 59: was a 22m tap radius (quest board unlimited); the central
+        // gate in triggerInteract now caps taps at 9.5m + GPS fallback.
+        triggerInteract(it);
       });
       fxLayer.appendChild(el);
       markerEls[it.id] = el;
@@ -5214,8 +5203,86 @@
     hero.rightLeg.rotation.x = 0;
   }
 
+  // Cycle 59: central distance gate for label taps. World labels render
+  // far away (NPC 34m, shop doors 44m, portals 38m, stamps 46m, dungeon
+  // and interior labels anywhere on screen) but most tap handlers called
+  // triggerInteract with no range check, so a visible label could be
+  // executed from across the street/room (enter a shop, full-heal at the
+  // campfire, descend a dungeon floor). Every triggerInteract caller is
+  // a label tap or the nearest-interact button/key, so one gate here
+  // covers all of them. Radius = nearest-button radius + tap slack.
+  // Pure function (stub-tested): returns { ok } or
+  // { ok:false, dist, radius, name, x, z, waypoint } — waypoint targets
+  // get a GPS pin instead of executing (existing stamp-label UX).
+  function interactGate(it, mode, px, pz) {
+    if (!it) return { ok: false, silent: true };
+    let x = null, z = null, radius = null, modes = null, name = null, waypoint = false;
+    if (it.kind === 'onboarding_npc' || it.kind === 'stand_up') return { ok: true };
+    if (it.kind === 'seat' && it.seat) {
+      x = it.seat.x; z = it.seat.z; radius = 4.2; modes = ['world', 'interior']; name = it.seat.label;
+    } else if (it.kind === 'street_prop' && it.prop) {
+      x = it.prop.x; z = it.prop.z; radius = 4.6; modes = ['world']; name = it.prop.subLabel;
+    } else if (it.kind === 'indoor_prop' && it.prop) {
+      x = it.prop.x; z = it.prop.z; radius = 3.8; modes = ['interior']; name = it.prop.subLabel;
+    } else if (it.kind === 'stamp_spot' && it.spot) {
+      x = it.spot.x; z = it.spot.z;
+      const out = it.spot.zone === 'outskirts';
+      radius = out ? 6.0 : 9.0; modes = [out ? 'outskirts' : 'world'];
+      name = `${it.spot.nameJa} 명소 도장`; waypoint = !out;
+    } else if (it.kind === 'shop_door' && it.shop) {
+      x = it.shop.doorX; z = it.shop.doorZ; radius = 7.2; modes = ['world'];
+      name = it.shop.nameKo; waypoint = true;
+    } else if (it.kind === 'shop_exit') {
+      x = it.x; z = it.z; radius = 3.6; modes = ['interior']; name = '나가기';
+    } else if (it.kind === 'gather_node' && it.node) {
+      x = it.node.curX !== undefined ? it.node.curX : it.node.homeX;
+      z = it.node.curZ !== undefined ? it.node.curZ : it.node.homeZ;
+      radius = 4.0; modes = ['outskirts']; name = it.subLabel;
+    } else if (it.kind === 'outskirts_portal' && it.portal) {
+      x = it.portal.x; z = it.portal.z; radius = (it.portal.r || 4.2) + 1.6;
+      modes = ['outskirts']; name = it.portal.subLabel;
+    } else if (it.kind === 'dungeon_exit') {
+      x = it.x; z = it.z; radius = 4.4; modes = ['dungeon']; name = '지상 귀환 출구';
+    } else if (it.kind === 'dungeon_ladder' || it.kind === 'dungeon_chest'
+      || it.kind === 'dungeon_elevator' || it.kind === 'dungeon_heal') {
+      x = it.x; z = it.z; radius = 4.6; modes = ['dungeon'];
+      name = it.kind === 'dungeon_ladder' ? '다음 층 사다리'
+        : it.kind === 'dungeon_chest' ? '보물상자'
+        : it.kind === 'dungeon_elevator' ? '엘리베이터' : '휴식의 샘';
+    } else if (it.refId && (it.type === 'keigo' || it.type === 'anime')) {
+      x = it.x; z = it.z;
+      const indoor = !!it.shopId;
+      radius = indoor ? 5.0 : 8.0; modes = [indoor ? 'interior' : 'world'];
+      name = it.name; waypoint = !indoor;
+    } else if (typeof it.x === 'number' && typeof it.z === 'number') {
+      // Special gates / quest board / billboard / dialogue spots.
+      x = it.x; z = it.z; radius = 9.5; modes = ['world'];
+      name = it.subLabel || it.marker; waypoint = true;
+    }
+    if (radius === null || typeof x !== 'number' || typeof z !== 'number') return { ok: true };
+    if (modes && !modes.includes(mode)) return { ok: false, silent: true };
+    const dist = Math.hypot(x - px, z - pz);
+    if (dist <= radius) return { ok: true, dist, radius };
+    return { ok: false, dist, radius, name, x, z, waypoint };
+  }
+
   function triggerInteract(it) {
     if (!it) return;
+    const gate = interactGate(it, state.mode, state.player.x, state.player.z);
+    if (!gate.ok) {
+      if (gate.silent) return;
+      Sound.ui();
+      if (gate.waypoint && window.ShibuyaNpcs) {
+        window.ShibuyaNpcs.setWaypoint({
+          id: it.id || (it.kind || 'interact') + '_' + (gate.name || ''),
+          x: gate.x, z: gate.z, name: gate.name || '목적지', zone: '시부야'
+        });
+        showToast(`GPS 설정: ${gate.name} (${Math.round(gate.dist)}m)`);
+      } else {
+        showToast(`조금 더 가까이 가세요 · ${gate.name || '대상'} (${Math.round(gate.dist)}m)`);
+      }
+      return;
+    }
     if (it.kind === 'onboarding_npc') {
       Sound.ui();
       openOnboardingNpcDialogue();
@@ -7129,7 +7196,7 @@
         ? { kind: 'seat', seat: res.nearestSeat, jpLabel: '座る', subLabel: res.nearestSeat.label }
         : null);
       consider(res.npcDist, res.nearestNpc);
-      consider(res.nearExit ? res.exitDist : null, { kind: 'shop_exit' });
+      consider(res.nearExit ? res.exitDist : null, { kind: 'shop_exit', x: res.exitPos.x, z: res.exitPos.z });
     }
     state.nearestInteract = nearest;
     if (!nearest) {

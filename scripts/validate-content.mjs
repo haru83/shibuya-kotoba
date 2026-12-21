@@ -425,6 +425,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('daily reachability + parry/dungeon signal integrity checked');
 }
 
+// Cycle 59: world labels render far away but taps must not execute from
+// range. triggerInteract owns the central distance gate; dungeon/exit
+// entries must carry coordinates so the gate can measure them, and the
+// old wide hardcoded tap radius must not come back.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  if (!game.includes('function interactGate(it, mode, px, pz)')
+    || !game.includes('const gate = interactGate(it, state.mode, state.player.x, state.player.z)')) {
+    fatal.push('game.js: central interact distance gate missing from triggerInteract');
+  }
+  if (/d <= 22/.test(game)) {
+    fatal.push('game.js: wide hardcoded label tap radius (d <= 22) bypasses the distance gate');
+  }
+  for (const kind of ['dungeon_ladder', 'dungeon_chest', 'dungeon_exit', 'dungeon_elevator', 'dungeon_heal']) {
+    const re = new RegExp(`kind: '${kind}'[^}]*x:`);
+    if (!re.test(dungeon)) {
+      fatal.push(`dungeon-system.js: ${kind} entry carries no x/z for the distance gate`);
+    }
+  }
+  if (!interior.includes("kind: 'shop_exit', x: exitMatPos.x")) {
+    fatal.push('interior-system.js: shop_exit label carries no x/z for the distance gate');
+  }
+  console.log('label tap distance gate checked');
+}
+
 // Cycle 48: three.min.js is a tree-shaken bundle of scripts/three-entry.js.
 // Every THREE.* symbol game code references must be in the entry list, or
 // it will be undefined at runtime. THREE.JS is a comment false positive.

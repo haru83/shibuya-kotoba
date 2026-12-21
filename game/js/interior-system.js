@@ -1620,7 +1620,7 @@
     exitLabel.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-        window.KotobaGame.triggerInteract({ kind: 'shop_exit' });
+        window.KotobaGame.triggerInteract({ kind: 'shop_exit', x: exitMatPos.x, z: exitMatPos.z });
       }
     });
     indoorLabelLayer.appendChild(exitLabel);
@@ -1770,7 +1770,8 @@
       nearestSeat,
       seatDist: nearestSeat ? seatDist : null,
       nearExit: exitDist < 2.2,
-      exitDist
+      exitDist,
+      exitPos: { x: exitMatPos.x, z: exitMatPos.z }
     };
   }
 

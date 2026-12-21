@@ -427,7 +427,7 @@
     labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-        window.KotobaGame.triggerInteract({ kind: 'dungeon_ladder', nextFloor });
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_ladder', nextFloor, x, z });
       }
     });
     ladder = { x, z, holder, labelEl };
@@ -456,7 +456,7 @@
     labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (chest && !chest.opened && window.KotobaGame && window.KotobaGame.triggerInteract) {
-        window.KotobaGame.triggerInteract({ kind: 'dungeon_chest', special: chest.special });
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_chest', special: chest.special, x: chest.x, z: chest.z });
       }
     });
     chest = { x, z, holder, labelEl, opened: false, special: !!special };
@@ -883,7 +883,7 @@
     exitPad.labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-        window.KotobaGame.triggerInteract({ kind: 'dungeon_exit' });
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_exit', x: exitPad.x, z: exitPad.z });
       }
     });
 
@@ -906,7 +906,7 @@
       elevatorPad.labelEl.addEventListener('pointerdown', (e) => {
         e.stopPropagation(); e.preventDefault();
         if (elevatorPad && window.KotobaGame && window.KotobaGame.triggerInteract) {
-          window.KotobaGame.triggerInteract({ kind: 'dungeon_elevator', floor: elevatorPad.floor, unlocked: elevatorPad.unlocked });
+          window.KotobaGame.triggerInteract({ kind: 'dungeon_elevator', floor: elevatorPad.floor, unlocked: elevatorPad.unlocked, x: elevatorPad.x, z: elevatorPad.z });
         }
       });
     }
@@ -974,7 +974,7 @@
       healPad.labelEl.addEventListener('pointerdown', (e) => {
         e.stopPropagation(); e.preventDefault();
         if (healPad && !healPad.used && window.KotobaGame && window.KotobaGame.triggerInteract) {
-          window.KotobaGame.triggerInteract({ kind: 'dungeon_heal' });
+          window.KotobaGame.triggerInteract({ kind: 'dungeon_heal', x: healPad.x, z: healPad.z });
         }
       });
       spawnLadderAt(0, -9.4);
@@ -1447,7 +1447,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', jpLabel: '帰還', subLabel: '지상으로 귀환' }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: '지상으로 귀환' }; }
     }
 
     if (elevatorPad) {
@@ -1458,7 +1458,7 @@
       if (d < 3.4 && d < bestD) {
         bestD = d;
         nearest = {
-          kind: 'dungeon_elevator',
+          kind: 'dungeon_elevator', x: elevatorPad.x, z: elevatorPad.z,
           floor: elevatorPad.floor,
           unlocked: elevatorPad.unlocked,
           jpLabel: elevatorPad.unlocked ? '昇降' : '封印',
@@ -1474,7 +1474,7 @@
       if (sp.visible) { chest.labelEl.style.left = sp.x + 'px'; chest.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         bestD = d;
-        nearest = { kind: 'dungeon_chest', special: chest.special, jpLabel: '開錠', subLabel: '보물상자 퀴즈' };
+        nearest = { kind: 'dungeon_chest', special: chest.special, x: chest.x, z: chest.z, jpLabel: '開錠', subLabel: '보물상자 퀴즈' };
       }
     }
 
@@ -1486,7 +1486,7 @@
       if (d < 3.4 && d < bestD) {
         bestD = d;
         nearest = {
-          kind: 'dungeon_ladder',
+          kind: 'dungeon_ladder', x: ladder.x, z: ladder.z,
           nextFloor: currentFloor + 1,
           jpLabel: currentFloor >= 20 ? '凱旋' : '降下',
           subLabel: currentFloor >= 20 ? '20층 제패 귀환' : `${currentFloor + 1}층으로 내려가기`
@@ -1501,7 +1501,7 @@
       if (sp.visible) { healPad.labelEl.style.left = sp.x + 'px'; healPad.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         bestD = d;
-        nearest = { kind: 'dungeon_heal', jpLabel: '休', subLabel: '휴식의 샘 · HP 회복' };
+        nearest = { kind: 'dungeon_heal', x: healPad.x, z: healPad.z, jpLabel: '休', subLabel: '휴식의 샘 · HP 회복' };
       }
     } else if (healPad) {
       const sp = projectToScreen(new THREE.Vector3(healPad.x, 1.5, healPad.z));
