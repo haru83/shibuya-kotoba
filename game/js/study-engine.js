@@ -5156,18 +5156,31 @@
   // Build the explanation from the lesson's own data: the grammar
   // point whose rule actually appears in the answer (not always
   // grammarPoints[0]), a matching vocab gloss, and the dialogue line
-  // that uses the answer in context. Every quiz gets a non-empty,
-  // answer-specific explanation without new authored data.
+  // that uses the answer in context.
+  // Cycle 108: that only covered 429/700 — reading/meaning quizzes put
+  // the target word in the QUESTION ('徹底'의 읽기는?) and a kana or
+  // Korean answer, so answer-string matching found nothing and 271
+  // quizzes fell back to a generic core-expression line (or, after a
+  // wrong pick, no explanation at all). Now also match the quoted
+  // term in the question against vocab (word/reading/meaning),
+  // grammar rules, and dialogue lines, match vocab by reading and by
+  // answer core, and honor an authored quiz.explanation when present.
   function keigoQuizExplanation(lesson, quiz, chosen) {
     if (!lesson || !quiz || !quiz.answer) return '';
     const answer = String(quiz.answer);
+    const question = String(quiz.question || '');
     const parts = [];
     if (chosen && chosen !== answer) {
       parts.push(`「${chosen}」는 이 상황(${lesson.title || '경어'})에서는 맞지 않습니다.`);
     }
     parts.push(`정답은 「${answer}」입니다.`);
+    if (quiz.explanation) {
+      parts.push(String(quiz.explanation));
+      return parts.join(' ');
+    }
+    const baseCount = parts.length;
     const ruleParts = (rule) => String(rule || '')
-      .split(/[〜～~・\s]+/)
+      .split(/[〜～~・、，。\s]+/)
       .map((s) => s.replace(/[()（）]/g, ''))
       .filter((s) => s.length >= 2);
     let best = null;
@@ -5176,20 +5189,51 @@
       let score = 0;
       for (const part of ruleParts(g.rule)) {
         if (answer.includes(part)) score = Math.max(score, 3 + Math.min(part.length, 6) / 10);
-        else if (String(quiz.question || '').includes(part)) score = Math.max(score, 1);
+        else if (question.includes(part)) score = Math.max(score, 1);
       }
       if (score > bestScore) { bestScore = score; best = g; }
     }
     if (best && bestScore >= 1) parts.push(`${best.rule} — ${best.explanation}`);
-    const vocab = (lesson.vocab || []).find((v) => v.word && (v.word === answer || answer.includes(v.word)));
+    const answerCore = answer.replace(/^[〜～~]+/, '');
+    const vocab = (lesson.vocab || []).find((v) => v.word && (
+      v.word === answer || answer.includes(v.word)
+      || (answerCore.length >= 2 && v.word.includes(answerCore))
+      || (v.reading && v.reading === answer)));
     if (vocab && !(best && bestScore >= 3)) {
-      parts.push(`「${vocab.word}」는 ${vocab.meaning}라는 뜻입니다.`);
+      parts.push(`「${vocab.word}」${vocab.reading ? `(${vocab.reading})` : ''}는 ${vocab.meaning}라는 뜻입니다.`);
     }
-    const line = (lesson.dialogue || []).find((l) => l.text && l.text.includes(answer));
+    const line = (lesson.dialogue || []).find((l) => l.text
+      && (l.text.includes(answer) || (answerCore.length >= 2 && l.text.includes(answerCore))));
     if (line && line.text !== answer) {
       parts.push(`대화 예: 「${line.text}」${line.translation ? ` (${line.translation})` : ''}`);
     }
-    if (parts.length === 1 && lesson.grammarPoints && lesson.grammarPoints[0]) {
+    if (parts.length === baseCount) {
+      // Nothing matched the answer itself: the target term is quoted
+      // in the question. Match it against the lesson's own data.
+      const terms = [...question.matchAll(/[「『'‘’"]([^」』'‘’"]{1,40})[」』'‘’"]/g)]
+        .map((m) => m[1].trim()).filter(Boolean);
+      for (const term of terms) {
+        const core = term.replace(/^[〜～~]+/, '');
+        const v = (lesson.vocab || []).find((x) => x.word && (
+          x.word === term || x.word === core
+          || (core.length >= 2 && (x.word.includes(core) || core.includes(x.word)))
+          || (x.meaning && (x.meaning === term
+            || x.meaning.split(/[,/]/).map((s) => s.trim()).includes(term)))));
+        if (v) {
+          parts.push(`「${v.word}」${v.reading ? `(${v.reading})` : ''}는 ${v.meaning}라는 뜻입니다.`);
+          break;
+        }
+        const g = (lesson.grammarPoints || []).find((x) => core.length >= 2
+          && ruleParts(x.rule).some((p) => core.includes(p) || p.includes(core)));
+        if (g) { parts.push(`${g.rule} — ${g.explanation}`); break; }
+        const l = (lesson.dialogue || []).find((x) => x.text && core.length >= 2 && x.text.includes(core));
+        if (l) {
+          parts.push(`대화 예: 「${l.text}」${l.translation ? ` (${l.translation})` : ''}`);
+          break;
+        }
+      }
+    }
+    if (parts.length === baseCount && lesson.grammarPoints && lesson.grammarPoints[0]) {
       const g = lesson.grammarPoints[0];
       parts.push(`이 레슨의 핵심 표현 ${g.rule} — ${g.explanation}`);
     }

@@ -1803,6 +1803,46 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 107 material workshop checked');
 }
 
+// Cycle 108: every keigo quiz (700) must produce an answer-specific
+// explanation, not the generic core-expression fallback. Reading and
+// meaning quizzes quote the target term in the question, so the
+// derivation matches that term against vocab/grammar/dialogue; the
+// two quizzes with no matching lesson data carry an authored
+// quiz.explanation. Run the real engine function over all quizzes.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  for (const token of ['quiz.explanation', 'matchAll(/[「『']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 108 explanation wiring missing: ${token}`);
+  }
+  const store = new Map();
+  const localStorageStub = {
+    get length() { return store.size; },
+    key: (i) => [...store.keys()][i] ?? null,
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const sandbox = { window: { dispatchEvent() {}, addEventListener() {} } };
+  new Function('window', 'localStorage', 'CustomEvent', engine)(
+    sandbox.window, localStorageStub,
+    class { constructor(t, o) { this.type = t; this.detail = o?.detail; } });
+  const S = sandbox.window.KotobaStudy;
+  const lessons = JSON.parse(readFileSync(new URL('../game/data/keigo.json', import.meta.url), 'utf8'));
+  let total = 0;
+  for (const lesson of lessons) {
+    for (const q of lesson.quiz || []) {
+      total++;
+      const ex = S.keigoQuizExplanation(lesson, q, null);
+      const specific = ex.replace(`정답은 「${q.answer}」입니다.`, '').trim();
+      if (!specific || specific.startsWith('이 레슨의 핵심 표현')) {
+        fatal.push(`keigo.json: cycle 108 generic explanation ${lesson.id} :: ${q.question}`);
+      }
+    }
+  }
+  if (total !== 700) fatal.push(`keigo.json: cycle 108 expected 700 quizzes, got ${total}`);
+  console.log('cycle 108 keigo explanation coverage checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
