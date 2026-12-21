@@ -14,15 +14,18 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c108';
+var VERSION = 'c109';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
-var RUNTIME_CACHE = 'kotoba-runtime-' + VERSION;
+// Cycle 94: runtime cache name is stable across deploys. It holds only
+// unversioned, self-refreshing entries (data JSON via SWR, models, images),
+// so a version bump must not throw away up to 220 entries and force a full
+// re-download after every deploy. Old versioned runtime caches are migrated
+// into it on activate.
+var RUNTIME_CACHE = 'kotoba-runtime';
 var RUNTIME_MAX_ENTRIES = 220;
 
 var CORE_ASSETS = [
-  './',
   'index.html',
-  'manifest.json',
   'css/style.css?v=' + VERSION,
   'js/lib/three.min.js?v=' + VERSION,
   'js/data.js?v=' + VERSION,
@@ -44,14 +47,23 @@ var CORE_ASSETS = [
   'js/boot-loader.js?v=' + VERSION,
   'js/pwa-install.js?v=' + VERSION,
   'js/daily-share.js?v=' + VERSION,
-  'icon-192.png',
-  'icon-512.png',
   // Lazy modules: precached so first entry is instant even offline,
   // but not parsed until first intent (boot-loader).
   'js/study-ui.js?v=' + VERSION,
   'js/interior-system.js?v=' + VERSION,
   'js/outskirts-system.js?v=' + VERSION,
-  'js/dungeon-system.js?v=' + VERSION,
+  'js/dungeon-system.js?v=' + VERSION
+];
+
+// Unversioned assets are served by the runtime branches of the fetch
+// handler (data JSON: SWR, everything else: runtime cache-first), so they
+// must be precached into RUNTIME_CACHE. They used to sit in CORE_CACHE,
+// where those branches never look: the precache was dead weight that was
+// re-downloaded on every deploy and never served (cycle 94).
+var RUNTIME_PRECACHE = [
+  'manifest.json',
+  'icon-192.png',
+  'icon-512.png',
   // Core study data (title world + daily words depend on these).
   'data/vocab.json',
   'data/shibuya_osm.json',
@@ -61,23 +73,57 @@ var CORE_ASSETS = [
 ];
 
 self.addEventListener('install', function (event) {
-  event.waitUntil(
-    caches.open(CORE_CACHE).then(function (cache) {
+  // Cycle 94: no cache:'reload' except for index.html. Versioned asset URLs
+  // are immutable per deploy, and the page that triggered this install has
+  // usually just downloaded them, so the HTTP cache already holds fresh
+  // copies; 'reload' bypassed it and downloaded the whole precache
+  // (~3.2MB raw, 22 duplicate paths measured) a second time on every
+  // deploy. index.html stays 'reload' so the offline fallback never points
+  // at a previous deploy's ?v= URLs. Unversioned runtime precache entries
+  // may be up to the HTTP max-age old; data JSON self-refreshes via SWR.
+  function addAll(cacheName, urls) {
+    return caches.open(cacheName).then(function (cache) {
       // Individual adds: one missing file must not fail the whole install.
-      return Promise.all(CORE_ASSETS.map(function (url) {
-        return cache.add(new Request(url, { cache: 'reload' })).catch(function () { /* filled at runtime */ });
+      return Promise.all(urls.map(function (url) {
+        var req = url === 'index.html'
+          ? new Request(url, { cache: 'reload' })
+          : new Request(url);
+        return cache.add(req).catch(function () { /* filled at runtime */ });
       }));
-    }).then(function () { return self.skipWaiting(); })
+    });
+  }
+  event.waitUntil(
+    Promise.all([addAll(CORE_CACHE, CORE_ASSETS), addAll(RUNTIME_CACHE, RUNTIME_PRECACHE)])
+      .then(function () { return self.skipWaiting(); })
   );
 });
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (key) {
-        if (key !== CORE_CACHE && key !== RUNTIME_CACHE) return caches.delete(key);
-        return null;
-      }));
+      var stale = keys.filter(function (key) {
+        return key !== CORE_CACHE && key !== RUNTIME_CACHE;
+      });
+      // Migrate pre-cycle-94 versioned runtime caches into the stable one
+      // (existing entries win), then delete every stale cache. Old core
+      // caches hold previous-deploy ?v= assets and are dropped outright.
+      return caches.open(RUNTIME_CACHE).then(function (runtime) {
+        return Promise.all(stale.map(function (key) {
+          if (key.indexOf('kotoba-runtime-') !== 0) return caches.delete(key);
+          return caches.open(key).then(function (old) {
+            return old.keys().then(function (reqs) {
+              return Promise.all(reqs.map(function (req) {
+                return runtime.match(req).then(function (hit) {
+                  if (hit) return null;
+                  return old.match(req).then(function (res) {
+                    return res ? runtime.put(req, res) : null;
+                  });
+                });
+              }));
+            });
+          }).then(function () { return caches.delete(key); });
+        })).then(function () { return trimRuntime(runtime); });
+      });
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -107,9 +153,7 @@ self.addEventListener('fetch', function (event) {
         caches.open(CORE_CACHE).then(function (cache) { cache.put('index.html', copy); });
         return res;
       }).catch(function () {
-        return caches.match('index.html').then(function (hit) {
-          return hit || caches.match('./');
-        });
+        return caches.match('index.html');
       })
     );
     return;

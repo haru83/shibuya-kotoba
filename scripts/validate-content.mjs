@@ -1418,6 +1418,43 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 93 boot asset diet checked');
 }
 
+// Cycle 94: SW precache economics. Every deploy bumped the runtime
+// cache name, so activate deleted up to 220 runtime entries (models,
+// images, data) and forced a full re-download; install precached with
+// cache:'reload', bypassing the HTTP cache copies the page had just
+// downloaded (22 duplicate paths, ~3.2MB raw precache); and unversioned
+// data/icons/manifest were precached into CORE while the fetch handler
+// only looks in RUNTIME, so that precache was never served. Keep the
+// runtime cache name stable, migrate old versioned runtime caches,
+// precache unversioned assets into RUNTIME, and reserve 'reload' for
+// index.html.
+{
+  const sw = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  if (!sw.includes("var RUNTIME_CACHE = 'kotoba-runtime';")) {
+    fatal.push('sw.js: runtime cache name must stay stable across deploys (cycle 94)');
+  }
+  if (sw.includes("'kotoba-runtime-' + VERSION")) {
+    fatal.push('sw.js: versioned runtime cache name is back (cycle 94 regression)');
+  }
+  for (const token of ['var RUNTIME_PRECACHE = [',
+    "addAll(RUNTIME_CACHE, RUNTIME_PRECACHE)",
+    "key.indexOf('kotoba-runtime-') !== 0",
+    "url === 'index.html'"]) {
+    if (!sw.includes(token)) fatal.push(`sw.js: cycle 94 wiring missing: ${token}`);
+  }
+  const reloadCount = (sw.match(/cache: 'reload'/g) || []).length;
+  if (reloadCount !== 1) {
+    fatal.push(`sw.js: cache:'reload' must appear exactly once (index.html), found ${reloadCount} (cycle 94)`);
+  }
+  const coreBlock = sw.slice(sw.indexOf('var CORE_ASSETS'), sw.indexOf('var RUNTIME_PRECACHE'));
+  for (const bad of ["'data/", "'icon-", "'manifest.json'"]) {
+    if (coreBlock.includes(bad)) {
+      fatal.push(`sw.js: unversioned ${bad} back in CORE_ASSETS, fetch handler never serves it from there (cycle 94)`);
+    }
+  }
+  console.log('cycle 94 SW precache economics checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
