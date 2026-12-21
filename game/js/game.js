@@ -40,6 +40,17 @@
   const btnContext = document.getElementById('btn-context');
   const ctxJp = document.getElementById('ctx-jp');
   const ctxSub = document.getElementById('ctx-sub');
+  // Cycle 43: nearest-interact labels were rewritten (innerHTML /
+  // textContent) every frame in world/interior/outskirts/dungeon.
+  // Route every write through this cache; identical labels no-op.
+  let ctxLabelCache = '';
+  function setCtxLabel(jp, sub, isHtml) {
+    const key = (isHtml ? 'h:' : 't:') + jp + '\n' + sub;
+    if (key === ctxLabelCache) return;
+    ctxLabelCache = key;
+    if (isHtml) ctxJp.innerHTML = jp; else ctxJp.textContent = jp;
+    ctxSub.textContent = sub;
+  }
   const btnAttack = document.getElementById('btn-attack');
   const attackJp = document.getElementById('attack-jp');
   const attackSub = document.getElementById('attack-sub');
@@ -124,7 +135,58 @@
     }
     return;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Cycle 43: adaptive quality. pixelRatio was pinned at
+  // min(dpr,2) — a 390x844 phone rendered 780x1688 (~1.3M px)
+  // even when the GPU could not hold 60fps, with no way down.
+  // Frame time is averaged over ~1.2s windows: sustained
+  // >20ms steps down (2 -> 1.5 -> 1.25 -> 1, two steps if
+  // >28ms), while stepping back up needs 10s of <=17ms frames
+  // (hysteresis: a 60Hz vsync frame is 16.7ms, so the up
+  // threshold must sit above it and rely on duration), plus a
+  // 4s cooldown after every change and a 3s warmup so boot
+  // jank never downgrades. Display content is unchanged.
+  const QUALITY_STEPS = [2, 1.5, 1.25, 1];
+  function qualityNextIndex(idx, avgMs, goodMs) {
+    if (avgMs > 28) return Math.min(QUALITY_STEPS.length - 1, idx + 2);
+    if (avgMs > 20) return Math.min(QUALITY_STEPS.length - 1, idx + 1);
+    if (avgMs <= 17 && goodMs >= 10000) return Math.max(0, idx - 1);
+    return idx;
+  }
+  let qualityIdx = 0;
+  let qualityWindowMs = 0;
+  let qualityWindowFrames = 0;
+  let qualityGoodMs = 0;
+  let qualityCooldownUntil = performance.now() + 3000;
+  function currentPixelRatio() {
+    return Math.min(window.devicePixelRatio || 1, QUALITY_STEPS[qualityIdx]);
+  }
+  function applyQuality() {
+    renderer.setPixelRatio(currentPixelRatio());
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  function sampleFrameQuality(frameMs, now) {
+    if (!(frameMs > 0) || frameMs > 250) return; // tab switch / gap
+    qualityWindowMs += frameMs;
+    qualityWindowFrames++;
+    if (qualityWindowMs < 1200) return;
+    const windowMs = qualityWindowMs;
+    const avgMs = windowMs / qualityWindowFrames;
+    qualityWindowMs = 0;
+    qualityWindowFrames = 0;
+    if (now < qualityCooldownUntil) { qualityGoodMs = 0; return; }
+    qualityGoodMs = avgMs <= 17 ? qualityGoodMs + windowMs : 0;
+    const next = qualityNextIndex(qualityIdx, avgMs, qualityGoodMs);
+    if (next !== qualityIdx) {
+      qualityIdx = next;
+      qualityGoodMs = 0;
+      qualityCooldownUntil = now + 4000;
+      applyQuality();
+    }
+  }
+  function getQuality() {
+    return { step: QUALITY_STEPS[qualityIdx], index: qualityIdx, pixelRatio: currentPixelRatio() };
+  }
+  renderer.setPixelRatio(currentPixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   mount.appendChild(renderer.domElement);
@@ -959,6 +1021,9 @@
 
   const gpsBanner = document.getElementById('gps-banner');
   const gpsBannerText = document.getElementById('gps-banner-text');
+  // Cycle 43: GPS banner innerHTML was rebuilt every frame; the
+  // distance only changes when the rounded metre value does.
+  let gpsBannerCache = '';
   const btnGpsClear = document.getElementById('btn-gps-clear');
 
   let useOsmWorld = false;
@@ -1312,8 +1377,7 @@
       if (d < 4.5) {
         state.nearestInteract = { kind: 'onboarding_npc', jpLabel: '会話', subLabel: '통근객에게 말 걸기' };
         btnContext.classList.remove('hidden');
-        ctxJp.textContent = '会話';
-        ctxSub.textContent = '통근객에게 말 걸기';
+        setCtxLabel('会話', '통근객에게 말 걸기');
       }
     } else if (onboarding.step === 'mob' && onboarding.mob) {
       onboardingWaypoint('onboarding:mob', onboarding.mob.x, onboarding.mob.z, '약한 모지바케');
@@ -5104,6 +5168,11 @@
   const SAVE_PREFIX = 'kotoba_';
   const SAVE_MAX_BYTES = 2 * 1024 * 1024;
   function collectSaveData() {
+    // Cycle 43: writes are debounced; flush so the export (and the
+    // pre-import snapshot) contains the latest progress, not the
+    // state as of up to 400ms ago.
+    if (Study && Study.flushSaveProfile) Study.flushSaveProfile();
+    if (window.KotobaRpg && window.KotobaRpg.flushSave) window.KotobaRpg.flushSave();
     const data = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -5145,6 +5214,11 @@
     Object.keys(payload.data).forEach((k) => {
       try { localStorage.setItem(k, payload.data[k]); } catch (e) { failed++; }
     });
+    // Cycle 43: cancel any pending debounced write so neither the
+    // timer nor the reload's beforeunload flush overwrites the
+    // just-imported save with the old in-memory state.
+    if (Study && Study.cancelPendingSave) Study.cancelPendingSave();
+    if (window.KotobaRpg && window.KotobaRpg.cancelPendingSave) window.KotobaRpg.cancelPendingSave();
     return { ok: failed === 0, failed };
   }
   const saveStatus = document.getElementById('save-transfer-status');
@@ -5270,6 +5344,16 @@
     });
   }
 
+  // Cycle 43: minimap full redraw (144x144 canvas, radar pins,
+  // base-image blit) ran every frame. 120ms (~8fps) is visually
+  // identical for a radar and cuts the cost ~7x at 60fps.
+  let minimapLastAt = 0;
+  function minimapDue() {
+    const nowMs = performance.now();
+    if (nowMs - minimapLastAt < 120) return false;
+    minimapLastAt = nowMs;
+    return true;
+  }
   function drawMinimap() {
     if (state.mode !== 'world') return;
     if (useOsmWorld && window.ShibuyaNpcs) {
@@ -5307,8 +5391,10 @@
 
   function tick(now) {
     requestAnimationFrame(tick);
-    const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+    const frameMs = now - lastTime;
+    const rawDt = Math.min(0.05, frameMs / 1000);
     lastTime = now;
+    sampleFrameQuality(frameMs, now);
     state.frames++;
     // Adaptive BGM mood follows mode (cycle 11), checked ~2x/sec.
     if (state.frames % 30 === 0 && Sound.setMood) {
@@ -5383,7 +5469,7 @@
       if (state.mode === 'world') { updateWorldMode(dt); updateOnboarding(dt); }
       else updateBossMode(dt, rawDt);
       updateThirdPersonCamera(rawDt);
-      drawMinimap();
+      if (minimapDue()) drawMinimap();
       // Keep quest pill progress/distance fresh while walking (0.5s).
       if (state.mode === 'world' && state.time - questPillAt > 0.5) {
         questPillAt = state.time;
@@ -5427,13 +5513,12 @@
       state.nearestInteract = outRes.nearest;
       if (outRes.nearest) {
         btnContext.classList.remove('hidden');
-        ctxJp.textContent = outRes.nearest.jpLabel;
-        ctxSub.textContent = outRes.nearest.subLabel;
+        setCtxLabel(outRes.nearest.jpLabel, outRes.nearest.subLabel);
       } else {
         btnContext.classList.add('hidden');
       }
       updateThirdPersonCamera(rawDt);
-      if (window.ShibuyaOutskirts.drawMinimap) {
+      if (window.ShibuyaOutskirts.drawMinimap && minimapDue()) {
         window.ShibuyaOutskirts.drawMinimap(minimapCtx, minimapCanvas.width, minimapCanvas.height, state.player, state.cam.yaw);
       }
     } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
@@ -5503,8 +5588,7 @@
       state.nearestInteract = dngRes.nearest;
       if (dngRes.nearest) {
         btnContext.classList.remove('hidden');
-        ctxJp.textContent = dngRes.nearest.jpLabel;
-        ctxSub.textContent = dngRes.nearest.subLabel;
+        setCtxLabel(dngRes.nearest.jpLabel, dngRes.nearest.subLabel);
       } else {
         btnContext.classList.add('hidden');
       }
@@ -5911,9 +5995,14 @@
       if (gpsBanner) {
         if (wp && npcRes.waypointDist !== null) {
           gpsBanner.classList.remove('hidden');
-          if (gpsBannerText) gpsBannerText.innerHTML = `${ico('compass')} ${npcRes.waypointDist}m ${ico('chevron')} ${Study ? Study.escapeHtml(wp.name) : wp.name} (${Study ? Study.escapeHtml(wp.zone) : wp.zone})`;
+          const gpsHtml = `${ico('compass')} ${npcRes.waypointDist}m ${ico('chevron')} ${Study ? Study.escapeHtml(wp.name) : wp.name} (${Study ? Study.escapeHtml(wp.zone) : wp.zone})`;
+          if (gpsBannerText && gpsHtml !== gpsBannerCache) {
+            gpsBannerCache = gpsHtml;
+            gpsBannerText.innerHTML = gpsHtml;
+          }
         } else {
           gpsBanner.classList.add('hidden');
+          gpsBannerCache = '';
         }
       }
     }
@@ -5922,14 +6011,11 @@
     if (nearest) {
       btnContext.classList.remove('hidden');
       if (nearest.kind === 'shop_door' && nearest.shop) {
-        ctxJp.innerHTML = `${ico('door')} 입장`;
-        ctxSub.textContent = nearest.shop.nameKo;
+        setCtxLabel(`${ico('door')} 입장`, nearest.shop.nameKo, true);
       } else if (nearest.refId) {
-        ctxJp.textContent = nearest.completed ? '再会話' : '会話';
-        ctxSub.textContent = `${nearest.name} (${nearest.title.slice(0, 10)})`;
+        setCtxLabel(nearest.completed ? '再会話' : '会話', `${nearest.name} (${nearest.title.slice(0, 10)})`);
       } else {
-        ctxJp.textContent = nearest.jpLabel;
-        ctxSub.textContent = nearest.subLabel;
+        setCtxLabel(nearest.jpLabel, nearest.subLabel);
       }
     } else btnContext.classList.add('hidden');
   }
@@ -5963,16 +6049,13 @@
       btnContext.classList.add('hidden');
     } else if (nearest.kind === 'shop_exit') {
       btnContext.classList.remove('hidden');
-      ctxJp.innerHTML = `${ico('door')} 나가기`;
-      ctxSub.textContent = '시부야 거리로';
+      setCtxLabel(`${ico('door')} 나가기`, '시부야 거리로', true);
     } else if (nearest.refId) {
       btnContext.classList.remove('hidden');
-      ctxJp.textContent = nearest.completed ? '再会話' : '会話';
-      ctxSub.textContent = `${nearest.name} (${nearest.title.slice(0, 10)})`;
+      setCtxLabel(nearest.completed ? '再会話' : '会話', `${nearest.name} (${nearest.title.slice(0, 10)})`);
     } else {
       btnContext.classList.remove('hidden');
-      ctxJp.textContent = nearest.jpLabel;
-      ctxSub.textContent = nearest.subLabel;
+      setCtxLabel(nearest.jpLabel, nearest.subLabel);
     }
   }
 
@@ -6293,6 +6376,7 @@
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(currentPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
@@ -6405,6 +6489,7 @@
     handleStudyReward,
     updateHudBars,
     spawnWorldEnemies,
+    getQuality,
     getState: () => state
   };
 
@@ -6422,8 +6507,10 @@
       bossHp: state.boss.hp,
       bossStagger: state.boss.stagger,
       parryActive: state.boss.parryActive,
-      combo: state.combo
+      combo: state.combo,
+      quality: getQuality()
     }),
+    _qualityNextIndex: qualityNextIndex,
     startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
     enterShop, exitShop, enterOutskirts, enterDungeon, healPlayer,
     teleportToShopDoor: (shopId) => {
@@ -6456,9 +6543,15 @@
     setPetAppearance: (breed, itemId) => shibaPet.setAppearance && shibaPet.setAppearance(breed, itemId)
   };
 
+  let hudAvatarCache = '';
   window.addEventListener('kotoba:profile-updated', () => {
     syncPetAppearance(true);
-    if (Study && hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
+    // Cycle 43: only rewrite the avatar DOM when it actually
+    // changed (character/costume), not on every profile save.
+    if (Study && hudAvatarSlot) {
+      const avatarHtml = Study.renderShibaAvatarHtml(36, 'hud-shiba');
+      if (avatarHtml !== hudAvatarCache) { hudAvatarCache = avatarHtml; hudAvatarSlot.innerHTML = avatarHtml; }
+    }
   });
   window.addEventListener('kotoba:rpg-updated', () => {
     // Cycle 15: stamp markers may not exist yet if the world built

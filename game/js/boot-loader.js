@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c51';
+  var VERSION = 'c52';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -112,18 +112,27 @@
   // title world, daily panel and profile card would never come up.
   var Study = window.KotobaStudy;
   function ico(name, cls) { return window.KotobaIcon ? window.KotobaIcon(name, cls) : ''; }
+  // Cycle 43: single owner of the title card (study-ui's duplicate
+  // handler removed). Cache the rendered strings so a profile
+  // update that changes nothing visible (most saves) does not
+  // rewrite innerHTML and reload the avatar <img>.
+  var titleCardCache = { avatar: null, summary: null };
   function updateTitleProfileCard() {
     if (!Study) return;
     var p = Study.profile;
     var slot = document.getElementById('title-shiba-slot');
     var summary = document.getElementById('title-profile-summary');
-    if (slot) slot.innerHTML = Study.renderShibaAvatarHtml(68, 'title-shiba');
+    if (slot) {
+      var avatarHtml = Study.renderShibaAvatarHtml(68, 'title-shiba');
+      if (avatarHtml !== titleCardCache.avatar) { titleCardCache.avatar = avatarHtml; slot.innerHTML = avatarHtml; }
+    }
     if (summary) {
       var due = Study.getDueReviews().length;
-      summary.innerHTML = '<span>LV.' + p.level + ' ' + Study.escapeHtml(Study.getLevelTitle(p.level)) + '</span>' +
+      var summaryHtml = '<span>LV.' + p.level + ' ' + Study.escapeHtml(Study.getLevelTitle(p.level)) + '</span>' +
         '<span class="meta-sep"></span><span class="meta-chip">' + ico('flame') + ' ' + p.streakDays + '일</span>' +
         '<span class="meta-chip">' + ico('paw') + ' ' + p.stamps + '</span>' +
         '<span class="meta-chip">' + (due > 0 ? '오늘 복습 ' + Math.min(10, due) : '복습 완료') + '</span>';
+      if (summaryHtml !== titleCardCache.summary) { titleCardCache.summary = summaryHtml; summary.innerHTML = summaryHtml; }
     }
     document.body.classList.toggle('furigana-on', p.furiganaOn !== false);
     document.body.classList.toggle('pitch-on', p.pitchAccentOn !== false);
@@ -273,7 +282,9 @@
       requestAnimationFrame(tick);
     })(performance.now());
     setInterval(function () {
-      box.textContent = 'fps ' + fps + '  errors ' + errors + '\n' +
+      var quality = window.KotobaGame && window.KotobaGame.getQuality ? window.KotobaGame.getQuality() : null;
+      box.textContent = 'fps ' + fps + '  errors ' + errors +
+        (quality ? '  quality ' + quality.step + ' (pixelRatio ' + quality.pixelRatio + ')' : '') + '\n' +
         'lazy: ' + (window.KotobaLazy.loadedNames().join(',') || '-') + '\n' +
         'sw: ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'active' : 'none') +
         '  v=' + VERSION;

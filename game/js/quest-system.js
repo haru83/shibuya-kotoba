@@ -178,7 +178,18 @@
   } catch (e) { /* best effort only */ }
 
   let saveFailureNotified = false;
-  function save() {
+  // Cycle 43: same debounced-write treatment as study-engine's
+  // saveProfile (400ms trailing, 2s max-wait, flush on hide/unload
+  // and before save export). kotoba:rpg-updated still fires
+  // promptly, coalesced to one dispatch per microtask burst.
+  // _bak handling and the cycle-37 failure toast run at flush.
+  const SAVE_DEBOUNCE_MS = 400;
+  const SAVE_MAX_WAIT_MS = 2000;
+  let saveTimer = 0;
+  let saveDirty = false;
+  let saveDirtySince = 0;
+  let rpgEventQueued = false;
+  function writeStateNow() {
     state.version = 2;
     try {
       const raw = JSON.stringify(state);
@@ -198,8 +209,51 @@
         notifyStorageRecovered('모험 기록 저장에 실패했어요. 브라우저 저장 공간이 가득 찼을 수 있어요 — 설정에서 저장 파일을 내보내 백업해 주세요.');
       }
     }
-    window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
   }
+  function flushSave() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    if (!saveDirty) return false;
+    saveDirty = false;
+    saveDirtySince = 0;
+    writeStateNow();
+    return true;
+  }
+  // Save import overwrites localStorage then reloads; a pending
+  // write must not clobber the imported state (see study-engine).
+  function cancelPendingSave() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    saveDirty = false;
+    saveDirtySince = 0;
+  }
+  function save() {
+    state.version = 2;
+    const now = Date.now();
+    if (!saveDirty) saveDirtySince = now;
+    saveDirty = true;
+    if (saveTimer) clearTimeout(saveTimer);
+    const delay = Math.max(0, Math.min(SAVE_DEBOUNCE_MS, SAVE_MAX_WAIT_MS - (now - saveDirtySince)));
+    saveTimer = setTimeout(() => { saveTimer = 0; flushSave(); }, delay);
+    if (!rpgEventQueued) {
+      rpgEventQueued = true;
+      const dispatch = () => {
+        rpgEventQueued = false;
+        window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
+      };
+      if (typeof queueMicrotask === 'function') queueMicrotask(dispatch);
+      else dispatch();
+    }
+  }
+  try {
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushSave();
+      });
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('pagehide', flushSave);
+      window.addEventListener('beforeunload', flushSave);
+    }
+  } catch (e) { /* flush hooks are best-effort */ }
 
   // --- CYCLE 12 REPEAT-FARM DECAY (profile.farmLog, date-scoped) ---
   // Same floor revisited today: mob/breakable/chest yen x0.4. Chest pays
@@ -1131,6 +1185,8 @@
   window.KotobaRpg = {
     state,
     save,
+    flushSave,
+    cancelPendingSave,
     getStampCount,
     isStamped,
     nextUnstampedSpot,

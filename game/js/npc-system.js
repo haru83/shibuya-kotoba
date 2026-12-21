@@ -6,6 +6,11 @@
   let outdoorNpcs = [];
   let shopMarkers = [];
   let shopsList = [];
+  // Cycle 43: shop -> member NPCs, built once at init. drawRadar
+  // used to re-filter the whole NPC list per shop per redraw
+  // (15 shops x ~55 NPCs). Entries are references, so completed
+  // flags stay live.
+  let shopMembers = {};
   let npcGroup = null;
   let labelLayer = null;
   let waypoint = null;
@@ -607,6 +612,12 @@
       return entry;
     });
 
+    shopMembers = {};
+    for (const n of npcs) {
+      if (!n.shopId) continue;
+      (shopMembers[n.shopId] = shopMembers[n.shopId] || []).push(n);
+    }
+
     // Create floating door badges for all 15 enterable Shibuya shops!
     shopMarkers = shopsList.map((s) => {
       const el = document.createElement('div');
@@ -806,7 +817,7 @@
       const rx = cx + (s.doorX - player.x) * scale;
       const ry = cy + (s.doorZ - player.z) * scale;
       if (rx < -6 || rx > w + 6 || ry < -6 || ry > h + 6) continue;
-      const members = npcs.filter((n) => n.shopId === s.id);
+      const members = shopMembers[s.id] || [];
       const allDone = members.length > 0 && members.every((n) => n.completed);
       ctx.fillStyle = allDone ? '#2f9e44' : (s.accentHex || '#f59e0b');
       ctx.strokeStyle = '#fffdf7';
@@ -868,7 +879,7 @@
     // Draw 15 Enterable Shop Pins + 7 Outdoor NPC pins on Full Map!
     for (const s of shopsList) {
       const x = toPx(s.doorX), y = toPx(s.doorZ);
-      const members = npcs.filter((n) => n.shopId === s.id);
+      const members = shopMembers[s.id] || [];
       const allDone = members.length > 0 && members.every((n) => n.completed);
       ctx.fillStyle = allDone ? '#2f9e44' : (s.accentHex || '#f59e0b');
       ctx.strokeStyle = '#fffdf7';

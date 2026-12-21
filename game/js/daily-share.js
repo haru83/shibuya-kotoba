@@ -456,7 +456,13 @@
       // question (attempted state is preserved if it does render,
       // but focus/scroll would still jump).
       if (suppressProfileRender) return;
-      if (quizAttempt && quizAttempt.attempted && !pendingFeedback) return;
+      // Cycle 43: profile-updated is now coalesced into a
+      // microtask, so it can arrive after the correct-pick
+      // handler already rendered the feedback card and cleared
+      // suppressProfileRender. The panel is current; skip the
+      // duplicate rebuild while feedback is up.
+      if (pendingFeedback) return;
+      if (quizAttempt && quizAttempt.attempted) return;
       renderPanel();
     });
   });

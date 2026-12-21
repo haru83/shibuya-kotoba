@@ -1187,7 +1187,23 @@
     return notice;
   }
 
-  function saveProfile() {
+  // Cycle 43: saveProfile() used to serialize the whole profile,
+  // re-parse the previous save for the _bak check, and write both
+  // keys on every call (~276KB mature profile, bursts of 2-4 calls
+  // per kill/reward). Now the write is debounced (400ms trailing,
+  // 2s max-wait so a continuous burst still lands), flushed on
+  // pagehide/visibilitychange/beforeunload and before save export,
+  // while kotoba:profile-updated still fires promptly — coalesced
+  // to one dispatch per microtask so HUD/title render once per burst.
+  // Backup, quarantine-pruning and the once-per-session failure
+  // toast (cycle 37) are unchanged; they run at flush time.
+  const SAVE_DEBOUNCE_MS = 400;
+  const SAVE_MAX_WAIT_MS = 2000;
+  let saveTimer = 0;
+  let saveDirty = false;
+  let saveDirtySince = 0;
+  let profileEventQueued = false;
+  function writeProfileNow() {
     profile.version = PROFILE_VERSION;
     try {
       const raw = JSON.stringify(profile);
@@ -1202,8 +1218,54 @@
       }
       localStorage.setItem(STORAGE_KEY, raw);
     } catch (e) { notifySaveFailure(); }
-    window.dispatchEvent(new CustomEvent('kotoba:profile-updated', { detail: profile }));
   }
+  function flushSaveProfile() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    if (!saveDirty) return false;
+    saveDirty = false;
+    saveDirtySince = 0;
+    writeProfileNow();
+    return true;
+  }
+  // Save import overwrites localStorage then reloads; a pending
+  // debounced write (or the reload's beforeunload flush) must not
+  // clobber the imported profile with the old in-memory one.
+  function cancelPendingSave() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+    saveDirty = false;
+    saveDirtySince = 0;
+  }
+  function queueProfileUpdated() {
+    if (profileEventQueued) return;
+    profileEventQueued = true;
+    const dispatch = () => {
+      profileEventQueued = false;
+      window.dispatchEvent(new CustomEvent('kotoba:profile-updated', { detail: profile }));
+    };
+    if (typeof queueMicrotask === 'function') queueMicrotask(dispatch);
+    else dispatch();
+  }
+  function saveProfile() {
+    profile.version = PROFILE_VERSION;
+    const now = Date.now();
+    if (!saveDirty) saveDirtySince = now;
+    saveDirty = true;
+    if (saveTimer) clearTimeout(saveTimer);
+    const delay = Math.max(0, Math.min(SAVE_DEBOUNCE_MS, SAVE_MAX_WAIT_MS - (now - saveDirtySince)));
+    saveTimer = setTimeout(() => { saveTimer = 0; flushSaveProfile(); }, delay);
+    queueProfileUpdated();
+  }
+  try {
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushSaveProfile();
+      });
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('pagehide', flushSaveProfile);
+      window.addEventListener('beforeunload', flushSaveProfile);
+    }
+  } catch (e) { /* flush hooks are best-effort; debounce still lands */ }
 
   // Ensure daily quest container matches today (KST)
   function ensureDailyReset() {
@@ -3665,6 +3727,8 @@
     db,
     profile,
     saveProfile,
+    flushSaveProfile,
+    cancelPendingSave,
     LEVEL_THRESHOLDS,
     LEVEL_TITLES,
     CHARACTERS,

@@ -47,8 +47,6 @@
   const mapDialogBody = document.getElementById('map-dialog-body');
   const rpgDialog = document.getElementById('rpg-dialog');
   const rpgDialogBody = document.getElementById('rpg-dialog-body');
-  const titleShibaSlot = document.getElementById('title-shiba-slot');
-  const titleProfileSummary = document.getElementById('title-profile-summary');
 
   let activePhoneTab = 'home';
   let activeLearnSub = 'vocab';
@@ -246,21 +244,11 @@
     }
   }
 
-  function updateTitleProfileCard() {
-    if (!Study) return;
-    const p = Study.profile;
-    if (titleShibaSlot) titleShibaSlot.innerHTML = Study.renderShibaAvatarHtml(68, 'title-shiba');
-    if (titleProfileSummary) {
-      const due = Study.getDueReviews().length;
-      titleProfileSummary.innerHTML = `<span>LV.${p.level} ${Study.escapeHtml(Study.getLevelTitle(p.level))}</span><span class="meta-sep"></span><span class="meta-chip">${ico('flame')} ${p.streakDays}일</span><span class="meta-chip">${ico('paw')} ${p.stamps}</span><span class="meta-chip">${due > 0 ? `오늘 복습 ${Math.min(10, due)}` : '복습 완료'}</span>`;
-    }
-    document.body.classList.toggle('furigana-on', p.furiganaOn !== false);
-    document.body.classList.toggle('pitch-on', p.pitchAccentOn !== false);
-    const btnF = document.getElementById('btn-furigana');
-    const btnP = document.getElementById('btn-pitch');
-    if (btnF) btnF.classList.toggle('active', p.furiganaOn !== false);
-    if (btnP) btnP.classList.toggle('active', p.pitchAccentOn !== false);
-  }
+  // Cycle 43: the title profile card is owned by boot-loader.js
+  // (always loaded, renders before study-ui lazy-loads). study-ui
+  // used to register an identical kotoba:profile-updated handler,
+  // so every save re-rendered the card (avatar innerHTML +
+  // getDueReviews) twice. Removed; boot-loader is the single owner.
 
   // --- ENCOUNTER DIALOG LIFECYCLE ---
   if (encounterDialog) {
@@ -3180,9 +3168,7 @@
     openRpgHubModal('quests');
   });
 
-  window.addEventListener('kotoba:profile-updated', updateTitleProfileCard);
   window.addEventListener('kotoba:study-ready', () => {
-    updateTitleProfileCard();
     if (window.KotobaGame) window.KotobaGame.updateHudBars();
   });
 
@@ -3202,7 +3188,6 @@
 
   // Boot async JSON data loader immediately
   if (Study) {
-    updateTitleProfileCard();
     Study.init();
   }
 })();
