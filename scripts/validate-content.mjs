@@ -3010,6 +3010,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 150 XP guide checked');
 }
 
+// Cycle 151: daily-words guide must stay wired and the rules it
+// explains (date seed, assisted marking, FSRS signal, completion
+// reward, answer-free share grid) must not drift.
+{
+  const dailyShare = readFileSync(new URL('../game/js/daily-share.js', import.meta.url), 'utf8');
+  if (!dailyShare.includes('function buildDailyGuide(')
+    || !dailyShare.includes('buildDailyGuide: buildDailyGuide')
+    || !dailyShare.includes('daily-guide-summary')
+    || !dailyShare.includes('daily-guide-row')) {
+    fatal.push('daily-share.js: cycle 151 daily-words guide missing or not exported/rendered');
+  }
+  for (const lit of ['var WORD_COUNT = 5;',
+    "var s = 'kotoba-daily-' + dateStr;",
+    'st.results.push(wasAttempted ? 1 : 2);',
+    "window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });",
+    "return r === 2 ? '🟩' : r === 1 ? '🟨' : '⬜';"]) {
+    if (!dailyShare.includes(lit)) {
+      fatal.push(`daily-share.js: cycle 151 daily-words rule drifted (${lit})`);
+    }
+  }
+  console.log('cycle 151 daily-words guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

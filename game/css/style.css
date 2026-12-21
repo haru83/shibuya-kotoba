@@ -2136,7 +2136,7 @@ body:not(.theme-night) .rpg-passive-banner {
 .daily-share-btn{width:100%;cursor:pointer}
 .daily-invite-btn{margin-top:10px;}
 
-.daily-codex{margin-top:10px;opacity:.92}
+.daily-codex{margin-top:10px;opacity:.92}.daily-guide-row{margin:6px 0;line-height:1.55}
 .daily-codex summary{cursor:pointer}
 @media (max-width:560px){.daily-choices{grid-template-columns:1fr}}
 

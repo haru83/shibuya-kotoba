@@ -185,6 +185,41 @@
     lines.push(GAME_URL);
     return lines.join('\n');
   }
+  // Cycle 151: daily-words guide. The panel showed the grid and
+  // the quiz, but the rules lived only in this module: the KST
+  // date seed makes the same 5 words (and choice order) for
+  // everyone, a wrong pick shows a topic/example hint and the
+  // eventual correct pick is marked assisted, answers feed the
+  // FSRS queue and weakness log, completion pays XP +50 and a
+  // stamp once a day, and the share card carries only the grid.
+  // Pure read model over the saved state; nothing is written.
+  function buildDailyGuide(state) {
+    var results = (state && Array.isArray(state.results) ? state.results : [])
+      .slice(0, WORD_COUNT);
+    var clean = results.filter(function (r) { return r === 2; }).length;
+    var assisted = results.filter(function (r) { return r === 1; }).length;
+    var answered = results.length;
+    return {
+      answered: answered,
+      total: WORD_COUNT,
+      remaining: Math.max(0, WORD_COUNT - answered),
+      clean: clean,
+      assisted: assisted,
+      done: answered >= WORD_COUNT,
+      rows: [
+        { label: '전원 같은 단어', note: '날짜(KST) 시드로 오늘의 단어 ' + WORD_COUNT
+          + '개와 보기 순서까지 모두 같아요. 내일 자정(KST)에 새 단어가 와요.' },
+        { label: '✓와 △', note: '한 번에 맞히면 ✓, 틀리면 주제·예문 힌트를 보고 다시 골라요. '
+          + '힌트 뒤에 맞히면 △로 기록되고, 틀린 보기는 비활성화돼요.' },
+        { label: '복습 연결', note: '맞힌 단어는 복습 큐에 등록돼요. 처음 틀리면 오답으로 기록돼 '
+          + '복습 일정과 약점 분석에 반영돼요.' },
+        { label: '완성 보상', note: WORD_COUNT + '개를 모두 맞히면 XP +50 · 스탬프 +1을 하루 1회 받아요. '
+          + '학습한 날로 기록돼 연속 학습 기록에도 반영돼요.' },
+        { label: '공유 카드', note: '🟩 ✓ · 🟨 △ · ⬜ 남은 단어로 표시돼요. 걸린 시간은 첫 선택부터 '
+          + '완성까지 재고, 정답 단어는 공유 문구에 들어가지 않아요.' },
+      ],
+    };
+  }
   function trackShare(kind) {
     // 분석 도구(F1) 도입 시 연결할 훅 자리: 이벤트만 발행하고 도구는 아직 없음
     try { window.dispatchEvent(new CustomEvent('kotoba:share-click', { detail: { kind: kind } })); } catch (e) {}
@@ -432,6 +467,18 @@
     }
     html += '<details class="daily-codex"><summary>단어 도감 ' + codex.owned + '/' + codex.total +
       ' (카테고리별)</summary><p>' + catLine + '</p></details>';
+    // Cycle 151: collapsed rules guide under the codex line, so
+    // the title sheet stays one line until the player asks.
+    var guide = buildDailyGuide(state);
+    html += '<details class="daily-codex daily-guide"><summary class="daily-guide-summary">오늘의 단어 안내 · '
+      + (guide.done
+        ? '오늘 완성 (✓ ' + guide.clean + ' · △ ' + guide.assisted + ')'
+        : '남은 ' + guide.remaining + '개 (✓ ' + guide.clean + ' · △ ' + guide.assisted + ')')
+      + '</summary>'
+      + guide.rows.map(function (row) {
+        return '<p class="daily-guide-row"><b>' + esc(row.label) + '</b> · ' + esc(row.note) + '</p>';
+      }).join('')
+      + '</details>';
     // 상시 공유 버튼: 일일 완료 전/후, 구경만 한 방문자도 항상 공유 가능
     html += '<button type="button" class="daily-share-btn daily-invite-btn" id="daily-invite-share">게임 공유하기</button>';
     html += '</div></details>';
@@ -615,7 +662,8 @@
   window.KotobaDaily = {
     shareText: shareText, shareFile: shareFile, downloadFile: downloadFile,
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
-    buildShareText: buildShareText, buildInviteText: buildInviteText, codexStats: codexStats,
+    buildShareText: buildShareText, buildInviteText: buildInviteText, buildDailyGuide: buildDailyGuide,
+    codexStats: codexStats,
     todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL,
     openDaily: openDaily,
     getQuizAttempt: function () { return quizAttempt; }
