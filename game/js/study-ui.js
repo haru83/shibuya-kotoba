@@ -212,6 +212,7 @@
   let learnQuery = '';
   let learnLimit = 25;
   let learnBookmarkOnly = false; // cycle 113: 북마크만 filter per learn sub-tab
+  let learnDoneOnly = false; // cycle 115: 완료만 filter (completed revisit)
   let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
@@ -2079,9 +2080,18 @@
       ? Study.profile.bookmarks.filter((b) => b.type === bmType).map((b) => b.id)
       : []);
     const bmOnly = !!(bmType && learnBookmarkOnly);
+    // Cycle 115: completed items sink to the bottom under the
+    // incomplete-first sort (cycle 109), so revisiting a completed
+    // lesson/quiz meant scrolling past every incomplete one or
+    // searching its exact title. 완료만 shows only completed items
+    // on the five sub-tabs that track completion.
+    const DONE_KEY_BY_SUB = { grammar: 'grammar', idioms: 'idioms', keigo: 'keigo', anime: 'quotes', diaries: 'diaries' };
+    const doneKey = DONE_KEY_BY_SUB[activeLearnSub] || null;
+    const doneIds = new Set(doneKey ? (Study.profile.completed[doneKey] || []) : []);
+    const doneOnly = !!(doneKey && learnDoneOnly);
     let filterBar = '';
     if (bmType) {
-      filterBar = `<div class="cat-chip-bar"><button type="button" id="btn-bm-only" class="cat-chip ${bmOnly ? 'active' : ''}" data-btype="${bmType}" aria-pressed="${bmOnly}">${ico('bookmark')} 북마크만 (<span id="bm-only-count">${bmIds.size}</span>)</button></div>`;
+      filterBar = `<div class="cat-chip-bar"><button type="button" id="btn-bm-only" class="cat-chip ${bmOnly ? 'active' : ''}" data-btype="${bmType}" aria-pressed="${bmOnly}">${ico('bookmark')} 북마크만 (<span id="bm-only-count">${bmIds.size}</span>)</button>${doneKey ? `<button type="button" id="btn-done-only" class="cat-chip ${doneOnly ? 'active' : ''}" aria-pressed="${doneOnly}">${ico('check')} 완료만 (${doneIds.size})</button>` : ''}</div>`;
     } else if (activeLearnSub === 'bookmarks' && Study.profile.bookmarks.length) {
       const typeCounts = {};
       for (const b of Study.profile.bookmarks) typeCounts[b.type] = (typeCounts[b.type] || 0) + 1;
@@ -2223,7 +2233,7 @@
       // +review path existed in data/engine but were unreachable
       // from the codex. Render every point; register with the same
       // identity the sign quiz uses so the two paths dedupe.
-      const filtered = Study.db.grammar.filter((g) => (!bmOnly || bmIds.has(g.id)) && (!qLower
+      const filtered = Study.db.grammar.filter((g) => (!bmOnly || bmIds.has(g.id)) && (!doneOnly || doneIds.has(g.id)) && (!qLower
         || g.title.toLowerCase().includes(qLower)
         || g.summary.toLowerCase().includes(qLower)
         || (g.categoryLabel || '').includes(qLower)
@@ -2269,7 +2279,7 @@
     } else if (activeLearnSub === 'idioms') {
       // Cycle 81/102: originOrTip (100/100) renders on every card,
       // with a +review path using the sign-quiz identity.
-      const filtered = Study.db.idioms.filter((i) => (!bmOnly || bmIds.has(i.id)) && (!qLower
+      const filtered = Study.db.idioms.filter((i) => (!bmOnly || bmIds.has(i.id)) && (!doneOnly || doneIds.has(i.id)) && (!qLower
         || i.idiom.includes(qLower)
         || i.actualMeaning.toLowerCase().includes(qLower)
         || (i.literalMeaning || '').toLowerCase().includes(qLower)
@@ -2301,7 +2311,7 @@
         </div>`;
       };
     } else if (activeLearnSub === 'keigo') {
-      const filtered = Study.db.keigo.filter((l) => (!bmOnly || bmIds.has(l.id)) && (!qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower)));
+      const filtered = Study.db.keigo.filter((l) => (!bmOnly || bmIds.has(l.id)) && (!doneOnly || doneIds.has(l.id)) && (!qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower)));
       // Cycle 109: completion head + incomplete first (by level),
       // like the grammar/idiom codex heads from cycle 106.
       learnItems = filtered.slice().sort((a, b) =>
@@ -2327,7 +2337,7 @@
         `;
       };
     } else if (activeLearnSub === 'anime') {
-      const filtered = Study.db.animeQuotes.filter((a) => (!bmOnly || bmIds.has(a.id)) && (!qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower)));
+      const filtered = Study.db.animeQuotes.filter((a) => (!bmOnly || bmIds.has(a.id)) && (!doneOnly || doneIds.has(a.id)) && (!qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         (p.completed.quotes.includes(a.id) ? 1 : 0) - (p.completed.quotes.includes(b.id) ? 1 : 0));
       listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><small class="card-muted-note">미완료 명대사가 먼저 보여요.</small></div>`;
@@ -2345,7 +2355,7 @@
         `;
       };
     } else if (activeLearnSub === 'diaries') {
-      const filtered = Study.db.diaries.filter((d) => (!bmOnly || bmIds.has(d.id)) && (!qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower)));
+      const filtered = Study.db.diaries.filter((d) => (!bmOnly || bmIds.has(d.id)) && (!doneOnly || doneIds.has(d.id)) && (!qLower || d.title.includes(qLower) || d.titleKo.toLowerCase().includes(qLower) || d.category.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.diaries.includes(a.id) ? 1 : 0) - (p.completed.diaries.includes(b.id) ? 1 : 0))
         || ((a.numLevel || 0) - (b.numLevel || 0)));
@@ -2396,6 +2406,9 @@
       };
     }
 
+    if (doneOnly && !learnItems.length) {
+      listHeadHtml += `<div class="phone-card">${ico('check')} 완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.</div>`;
+    }
     if (bmOnly && !learnItems.length) {
       listHeadHtml += `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.</div>`;
     }
@@ -2411,6 +2424,7 @@
         activeLearnSub = btn.dataset.sub;
         learnFilterCat = 'all';
         learnBookmarkOnly = false;
+        learnDoneOnly = false;
         bookmarkTypeFilter = 'all';
         learnLimit = 25;
         Sound.ui();
@@ -2418,6 +2432,13 @@
       });
     });
 
+    const doneOnlyBtn = phoneBody.querySelector('#btn-done-only');
+    if (doneOnlyBtn) doneOnlyBtn.addEventListener('click', () => {
+      learnDoneOnly = !learnDoneOnly;
+      learnLimit = 25;
+      Sound.ui();
+      renderLearnTab();
+    });
     const bmOnlyBtn = phoneBody.querySelector('#btn-bm-only');
     if (bmOnlyBtn) bmOnlyBtn.addEventListener('click', () => {
       learnBookmarkOnly = !learnBookmarkOnly;
@@ -3197,6 +3218,22 @@
           </div>
         `).join('');
 
+        // Cycle 115: completed quests showed only a count in the
+        // record card — no list, and main-story scenes could not be
+        // replayed once their quest left the active board. List the
+        // record with 이야기 다시 보기 for story quests.
+        const doneQ = (Rpg.state.completedQuests || [])
+          .map((id) => D.QUESTS.find((q) => q.id === id)).filter(Boolean);
+        const doneHtml = doneQ.length ? doneQ.map((q) => `
+          <div class="rpg-card quest-done-card">
+            <div class="rpg-card-head">
+              <strong>${Study.escapeHtml(q.title)}</strong>
+              <span class="mini-tag">${ico('check')} 완료</span>
+            </div>
+            <div class="card-ex">${Study.escapeHtml(q.giverName || '')}${q.giverName ? ' — ' : ''}${Study.escapeHtml(q.descKo || '')}</div>
+            ${q.story ? `<div class="rpg-btn-row"><span class="card-ex">이야기 장면을 다시 볼 수 있어요. (보상 재지급 없음)</span><button type="button" class="mini-pill-btn btn-q-story" data-qid="${q.id}">${ico('chat')} 이야기 다시 보기</button></div>` : ''}
+          </div>
+        `).join('') : '';
         const endingQuest = D.QUESTS.find((q) => q.story && q.story.ending);
         const endingDone = endingQuest && (Rpg.state.completedQuests || []).includes(endingQuest.id);
         bodyHtml = `
@@ -3204,6 +3241,7 @@
           ${actHtml}
           <div class="phone-section-label">${ico('list')} 수주 가능한 마을 퀘스트 (${availQ.length})</div>
           ${availHtml || '<div class="rpg-card"><span class="card-ex">현재 모든 퀘스트를 수주하거나 완료했습니다!</span></div>'}
+          ${doneQ.length ? `<div class="phone-section-label">${ico('check')} 완료한 퀘스트 기록 (${doneQ.length})</div>${doneHtml}` : ''}
           ${endingDone ? `
             <div class="rpg-card">
               <div class="rpg-card-head"><strong>${ico('trophy')} 시부야 해방 엔딩</strong></div>

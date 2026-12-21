@@ -2029,6 +2029,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 114 deck management checked');
 }
 
+// Cycle 115: completed-content revisit — completed items sink to
+// the bottom under the incomplete-first sort with no 완료만 filter,
+// and completed quests showed only a count with no record list or
+// story replay.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const token of ['let learnDoneOnly = false', 'DONE_KEY_BY_SUB',
+    'id="btn-done-only"', 'doneOnly || doneIds.has', 'quest-done-card',
+    '완료한 퀘스트 기록', '이야기 다시 보기']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 115 completed-revisit wiring missing: ${token}`);
+  }
+  const filters = (ui.match(/!doneOnly \|\| doneIds\.has/g) || []).length;
+  if (filters !== 5) fatal.push(`study-ui.js: cycle 115 expected 완료만 filter on 5 sub-tabs, got ${filters}`);
+  console.log('cycle 115 completed revisit checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
