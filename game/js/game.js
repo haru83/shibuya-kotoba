@@ -119,7 +119,32 @@
     const clamped = Math.max(0, Math.min(1, (Number(pct) || 0) / 100));
     el.style.setProperty('--p', clamped.toFixed(4));
   }
-  let currentTimeMode = 'day';
+  // Cycle 17: time-of-day starts from the device's local clock on
+  // first load; a manual toggle choice persists (separate key, same
+  // pattern as kotoba_controls_v1 — profile save untouched). Time of
+  // day only swaps visuals/content, it never closes shops.
+  /*TIME-CORE-START*/
+  function initialTimeMode(hour) {
+    const h = ((Number(hour) % 24) + 24) % 24;
+    if (h >= 6 && h < 16) return 'day';
+    if (h >= 16 && h < 19) return 'sunset';
+    return 'night';
+  }
+  function normalizeTimeChoice(raw) {
+    return ['day', 'sunset', 'night'].includes(raw) ? raw : null;
+  }
+  /*TIME-CORE-END*/
+  const TIME_KEY = 'kotoba_time_v1';
+  let currentTimeMode = (() => {
+    try {
+      const saved = normalizeTimeChoice(localStorage.getItem(TIME_KEY));
+      if (saved) return saved;
+    } catch (e) { /* storage unavailable: fall through to local clock */ }
+    return initialTimeMode(new Date().getHours());
+  })();
+  function saveTimeChoice(mode) {
+    try { localStorage.setItem(TIME_KEY, mode); } catch (e) { /* storage unavailable */ }
+  }
 
   function setTimeOfDay(mode) {
     currentTimeMode = TIME_MODES.includes(mode) ? mode : 'day';
@@ -2774,6 +2799,16 @@
         if (target) {
           state.player.x = Math.max(-7.0, Math.min(7.0, target.x));
           state.player.z = Math.min(5.0, target.z + 2.1);
+          // Cycle 17: furniture colliders — if the landing spot is
+          // inside a counter/table box, step toward the exit until
+          // clear so the player is never wedged after the dialogue.
+          if (window.ShibuyaInteriors && window.ShibuyaInteriors.isInteriorBlocked) {
+            let guard = 0;
+            while (window.ShibuyaInteriors.isInteriorBlocked(state.player.x, state.player.z)
+              && state.player.z < 5.4 && guard++ < 40) {
+              state.player.z += 0.1;
+            }
+          }
           state.player.yaw = Math.atan2(target.x - state.player.x, target.z - state.player.z);
           hero.root.position.set(state.player.x, 0, state.player.z);
           hero.root.rotation.y = state.player.yaw;
@@ -2785,6 +2820,9 @@
 
   function exitShop() {
     if (state.mode !== 'interior') { returnToWorld(); return; }
+    // Cycle 17 (P0): never carry the seated state out to the street
+    // (exit label / exit button bypass the context-button stand_up).
+    standUpFromSeat();
     const shop = state.activeShop;
     if (Sound.shopBell) Sound.shopBell();
     else Sound.ui();
@@ -2883,7 +2921,9 @@
       attackJp.textContent = '斬';
       attackSub.textContent = 'SLASH';
       hudQuestText.textContent = '요요기 공원 숲길 · 채집 & 초급 몹 전투 · 북쪽 신사 20층 미궁';
-      setTimeOfDay('day');
+      // Cycle 17: keep the chosen time of day (reapply only restores
+      // visuals after a dungeon visit overrode the light rig).
+      setTimeOfDay(currentTimeMode);
       renderKotobaDock();
       updateHudBars();
       showToast('요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.');
@@ -2972,6 +3012,9 @@
   }
 
   function returnToWorld() {
+    // Teleport home: drop any seated state instead of snapping back
+    // to a seat in another zone on the next movement tick.
+    state.player.seated = null;
     if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
     if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
     if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
@@ -2983,7 +3026,9 @@
     state.mode = 'world';
     worldGroup.visible = true;
     if (skyDome) skyDome.visible = true;
-    setTimeOfDay('day');
+    // Cycle 17: no forced day reset — the chosen time of day survives
+    // dungeon/outskirts trips (reapply restores the light rig).
+    setTimeOfDay(currentTimeMode);
     purgeGroup.visible = false;
     bossGroup.visible = false;
     gauntlet.group.visible = false;
@@ -3431,7 +3476,27 @@
     const seat = state.player.seated;
     state.player.seated = null;
     const yaw = seat.yaw || state.player.yaw || 0;
-    const safe = resolveWorldCollision(seat.x + Math.sin(yaw) * 0.95, seat.z + Math.cos(yaw) * 0.95);
+    // Cycle 17 (P0): an indoor seat must resolve against interior
+    // colliders, never the world map — indoor coordinates fed to
+    // resolveWorldCollision could fling the player across the city.
+    // seat.indoor is authoritative because NPC dialogue flips
+    // state.mode to 'dialogue' before calling this.
+    const indoor = seat.indoor || state.mode === 'interior'
+      || (state.mode === 'dialogue' && state.prevMode === 'interior');
+    let safe;
+    if (indoor && window.ShibuyaInteriors) {
+      let candX = seat.x + Math.sin(yaw) * 0.95;
+      let candZ = seat.z + Math.cos(yaw) * 0.95;
+      // Chair tucked at a counter/table: step back out instead of
+      // standing up into the furniture.
+      if (window.ShibuyaInteriors.isInteriorBlocked(candX, candZ)) {
+        candX = seat.x - Math.sin(yaw) * 0.95;
+        candZ = seat.z - Math.cos(yaw) * 0.95;
+      }
+      safe = window.ShibuyaInteriors.resolveInteriorCollision(candX, candZ, seat.x, seat.z);
+    } else {
+      safe = resolveWorldCollision(seat.x + Math.sin(yaw) * 0.95, seat.z + Math.cos(yaw) * 0.95);
+    }
     state.player.x = safe.x;
     state.player.z = safe.z;
     hero.root.position.y = 0;
@@ -3498,6 +3563,46 @@
           showToast('꽃이 예쁘게 피어 있다. (花 = 꽃)');
         }
         updateHudBars();
+      }
+      return;
+    }
+    if (it.kind === 'indoor_prop' && it.prop) {
+      // Cycle 17: board = read the shop's word into the deck
+      // (registerWord is idempotent — re-reading only replays the
+      // meaning/example/pronunciation); display = today's single
+      // word-of-the-day (study-engine), seen + registered. No new
+      // save fields either way.
+      const prop = it.prop;
+      if (prop.kind === 'board' && prop.word) {
+        const w = prop.word;
+        const shopKo = state.activeShop ? state.activeShop.nameKo : '상점';
+        const added = Study && Study.registerWord
+          ? Study.registerWord({ ...w, source: `실내 안내판 · ${shopKo}` })
+          : false;
+        if (added) Sound.reward(); else Sound.ui();
+        spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '読む', 'break');
+        if (Sound.speakJP) Sound.speakJP(w.exampleJa || w.word, null, 2);
+        showToast(added
+          ? `새 단어 등록! ${w.word}(${w.reading}) = ${w.meaning} — ${w.exampleJa}`
+          : `${w.word}(${w.reading}) = ${w.meaning} · ${w.exampleJa} (${w.exampleKo})`, 4600);
+        updateHudBars();
+      } else if (prop.kind === 'display') {
+        const wotd = Study && Study.getWordOfTheDay ? Study.getWordOfTheDay() : null;
+        if (!wotd) {
+          Sound.ui();
+          showToast('本日のおすすめ — 오늘의 단어를 불러오는 중이에요…');
+        } else {
+          if (Study.markSeenWords) Study.markSeenWords(wotd.word);
+          const added = Study.registerWord({
+            word: wotd.word, reading: wotd.reading, meaning: wotd.meaning,
+            exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어'
+          });
+          if (added) Sound.reward(); else Sound.ui();
+          spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '見る', 'break');
+          if (Sound.speakJP) Sound.speakJP(wotd.exampleJa || wotd.word, null, 2);
+          showToast(`오늘의 단어 ${wotd.word}(${wotd.reading}) = ${wotd.meaning} — ${wotd.exampleJa}${added ? ' (복습 덱 등록!)' : ''}`, 4600);
+          updateHudBars();
+        }
       }
       return;
     }
@@ -3979,6 +4084,7 @@
     btnTime.addEventListener('click', () => {
       const next = TIME_MODES[(TIME_MODES.indexOf(currentTimeMode) + 1) % TIME_MODES.length];
       setTimeOfDay(next);
+      saveTimeChoice(next); // cycle 17: manual choice persists
       Sound.ui();
       const labels = { day: '봄날의 낮 (시부야 타운)', sunset: '노을 지는 시부야', night: '시부야 네온 야경' };
       showToast(labels[next]);
@@ -4477,7 +4583,10 @@
 
       const step = speed * dt * (state.player.dashTimer > 0 ? 1 : mag);
       if (state.mode === 'interior' && window.ShibuyaInteriors) {
-        const res = window.ShibuyaInteriors.resolveInteriorCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
+        const res = window.ShibuyaInteriors.resolveInteriorCollision(
+          state.player.x + moveX * step, state.player.z + moveZ * step,
+          state.player.x, state.player.z
+        );
         state.player.x = res.x; state.player.z = res.z;
       } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
         const res = window.ShibuyaOutskirts.resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
@@ -4750,19 +4859,42 @@
   function updateInteriorMode(dt) {
     if (!window.ShibuyaInteriors) return;
     const res = window.ShibuyaInteriors.updateInterior(dt, state.time, state.player, projectToScreen, false);
-    if (res.nearestNpc) {
-      state.nearestInteract = res.nearestNpc;
-      btnContext.classList.remove('hidden');
-      ctxJp.textContent = res.nearestNpc.completed ? '再会話' : '会話';
-      ctxSub.textContent = `${res.nearestNpc.name} (${res.nearestNpc.title.slice(0, 10)})`;
-    } else if (res.nearExit) {
-      state.nearestInteract = { kind: 'shop_exit' };
+    // Cycle 17 (P0): distance competition instead of the old fixed
+    // "NPC first, else exit" order — otherwise the NPC's 3.8m radius
+    // permanently shadows counter-side props. Seated still wins
+    // outright (world pattern).
+    let nearest = null;
+    let bestD = Infinity;
+    const consider = (dist, entry) => {
+      if (dist !== null && dist !== undefined && dist < bestD) { bestD = dist; nearest = entry; }
+    };
+    if (state.player.seated) {
+      nearest = { kind: 'stand_up', jpLabel: '立つ', subLabel: '일어나기' };
+    } else {
+      consider(res.propDist, res.nearestProp
+        ? { kind: 'indoor_prop', prop: res.nearestProp, jpLabel: res.nearestProp.jpLabel, subLabel: res.nearestProp.subLabel }
+        : null);
+      consider(res.seatDist, res.nearestSeat
+        ? { kind: 'seat', seat: res.nearestSeat, jpLabel: '座る', subLabel: res.nearestSeat.label }
+        : null);
+      consider(res.npcDist, res.nearestNpc);
+      consider(res.nearExit ? res.exitDist : null, { kind: 'shop_exit' });
+    }
+    state.nearestInteract = nearest;
+    if (!nearest) {
+      btnContext.classList.add('hidden');
+    } else if (nearest.kind === 'shop_exit') {
       btnContext.classList.remove('hidden');
       ctxJp.innerHTML = `${ico('door')} 나가기`;
       ctxSub.textContent = '시부야 거리로';
+    } else if (nearest.refId) {
+      btnContext.classList.remove('hidden');
+      ctxJp.textContent = nearest.completed ? '再会話' : '会話';
+      ctxSub.textContent = `${nearest.name} (${nearest.title.slice(0, 10)})`;
     } else {
-      state.nearestInteract = null;
-      btnContext.classList.add('hidden');
+      btnContext.classList.remove('hidden');
+      ctxJp.textContent = nearest.jpLabel;
+      ctxSub.textContent = nearest.subLabel;
     }
   }
 
@@ -5210,6 +5342,7 @@
     openPhone, returnToWorld, performSlash, performJump, performDash,
     triggerPetCommandAttack, triggerPetFeed, triggerPetStudyTalk, togglePetQuickMenu,
     setTimeOfDay,
+    getTimeMode: () => currentTimeMode,
     setQaCamera: (pos, lookAt, fov) => {
       qaCameraOverride = pos && lookAt ? { pos, lookAt, fov: fov || 50 } : null;
     },

@@ -7,6 +7,120 @@
   let indoorLabelLayer = null;
   let exitMatPos = { x: 0, z: 5.5 };
   let wallGroups = null;
+  // Cycle 17: indoor prop registry (board/display anchors + one seat per
+  // shop) and big-furniture AABB colliders. Layout is keyed by shop id
+  // (not theme: salon's theme is 'cafe' for wallpaper only). Anchors sit
+  // on the player side of the counter so they are reachable; colliders
+  // cover big furniture only — chairs/stools/plants/NPCs stay passable
+  // so sitting down and standing up can never wedge the player.
+  // board: [x, z, boardNameJa, boardNameKo], display: [x, z],
+  // seat: [x, z, yaw(facing), labelKo, addChair?1:0],
+  // colliders: [cx, cz, w, d] matching populateThemeFurniture boxes.
+  const INDOOR_LAYOUTS = {
+    shop_ramen: {
+      board: [-5.6, -1.2, 'お品書き', '메뉴판'], display: [5.6, -1.2],
+      seat: [0, -1.35, Math.PI, '카운터 스툴에 앉기', 0],
+      colliders: [[0, -2.55, 9.6, 1.25], [0, -6.1, 8.2, 0.9], [-7.2, 3.6, 1.15, 0.85], [7.2, 3.6, 0.85, 0.72]],
+      word: { word: '食券', reading: 'しょっけん', meaning: '식권', exampleJa: '食券を買ってから並びます。', exampleKo: '식권을 사고 나서 줄을 섭니다.' }
+    },
+    shop_109: {
+      board: [-2.6, -1.55, '新作案内', '신상품 안내판'], display: [2.6, -1.55],
+      seat: [-6.4, 4.2, Math.PI / 2, '휴게 의자에 앉기', 1],
+      colliders: [[0, -2.9, 6.8, 1.15], [-7.9, 0.4, 0.8, 3.2], [7.9, 0.4, 0.8, 3.2]],
+      word: { word: '試着', reading: 'しちゃく', meaning: '피팅(입어보기)', exampleJa: '試着室はあちらです。', exampleKo: '피팅룸은 저쪽입니다.' }
+    },
+    shop_seibu: {
+      board: [-2.6, -1.55, 'フロア案内', '층 안내판'], display: [2.6, -1.55],
+      seat: [-6.8, -3.6, Math.PI / 2, '휴게 의자에 앉기', 1],
+      colliders: [[0, -2.9, 7.2, 1.2], [-5.8, 2.1, 2.6, 1.25], [5.8, 2.1, 2.6, 1.25]],
+      word: { word: '免税', reading: 'めんぜい', meaning: '면세', exampleJa: '免税手続きはこちらです。', exampleKo: '면세 수속은 이쪽입니다.' }
+    },
+    shop_bic: {
+      board: [-2.6, -1.55, '特価案内', '특가 안내판'], display: [2.6, -1.55],
+      seat: [-6.6, 4.4, Math.PI / 2, '휴게 의자에 앉기', 1],
+      colliders: [[0, -2.9, 6.8, 1.15], [-5.8, -1.0, 2.5, 1.0], [5.8, -1.0, 2.5, 1.0], [-5.8, 2.4, 2.5, 1.0], [5.8, 2.4, 2.5, 1.0]],
+      word: { word: '保証書', reading: 'ほしょうしょ', meaning: '보증서', exampleJa: '保証書を大切に保管してください。', exampleKo: '보증서를 소중히 보관해 주세요.' }
+    },
+    shop_pharmacy: {
+      board: [-2.6, -1.55, '処方箋受付', '처방전 접수 안내'], display: [2.6, -1.55],
+      seat: [-5.8, 4.0, Math.PI, '대기 의자에 앉기', 1],
+      colliders: [[0, -2.9, 7.0, 1.15], [-5.8, -5.85, 2.2, 0.8], [5.8, -5.85, 2.2, 0.8], [-7.5, 0.8, 0.8, 2.4], [7.5, 0.8, 0.8, 2.4]],
+      word: { word: '処方箋', reading: 'しょほうせん', meaning: '처방전', exampleJa: '処方箋を持ってきました。', exampleKo: '처방전을 가져왔습니다.' }
+    },
+    shop_bank: {
+      board: [-2.6, -1.5, '窓口案内', '창구 안내판'], display: [2.6, -1.5],
+      seat: [4.8, 2.0, Math.PI, '대기 의자에 앉기', 1],
+      colliders: [[0, -2.85, 7.6, 1.25], [6.4, -2.2, 1.0, 1.2], [6.4, 0.2, 1.0, 1.2], [-6.4, -6.35, 1.8, 0.9]],
+      word: { word: '為替', reading: 'かわせ', meaning: '환율·외환', exampleJa: '本日の為替レートを確認します。', exampleKo: '오늘의 환율을 확인합니다.' }
+    },
+    shop_cinema: {
+      board: [-2.6, -1.55, '上映案内', '상영 안내판'], display: [2.6, -1.55],
+      seat: [5.2, 1.5, Math.PI, '극장 좌석에 앉기', 0],
+      colliders: [[0, -2.9, 6.8, 1.15], [-6.8, -2.6, 1.4, 1.4]],
+      word: { word: '字幕', reading: 'じまく', meaning: '자막', exampleJa: '日本語字幕つきで上映します。', exampleKo: '일본어 자막으로 상영합니다.' }
+    },
+    shop_salon: {
+      board: [-2.6, -1.55, 'サロンメニュー', '살롱 메뉴판'], display: [2.6, -1.55],
+      seat: [-5.8, 2.6, Math.PI / 2, '스타일링 의자에 앉기', 0],
+      colliders: [[0, -3.0, 6.0, 1.05], [8.2, 2.6, 0.55, 2.2]],
+      word: { word: '予約', reading: 'よやく', meaning: '예약', exampleJa: 'カットの予約をお願いします。', exampleKo: '커트 예약을 부탁합니다.' }
+    },
+    shop_hotel: {
+      board: [-2.6, -1.5, '館内案内', '관내 안내판'], display: [2.6, -1.5],
+      seat: [6.4, 4.3, Math.PI, '로비 의자에 앉기', 1],
+      colliders: [[0, -2.85, 7.4, 1.25], [-4.8, 2.75, 1.5, 0.75], [4.8, 2.75, 1.5, 0.75]],
+      word: { word: '朝食', reading: 'ちょうしょく', meaning: '조식', exampleJa: '朝食は七時からです。', exampleKo: '조식은 7시부터입니다.' }
+    },
+    shop_ryokan: {
+      board: [-3.4, -3.4, '夕食案内', '저녁 식사 안내판'], display: [3.4, -3.4],
+      seat: [0, -1.15, Math.PI, '자부톤에 앉기', 0],
+      colliders: [[-4.2, 1.2, 1.95, 1.4], [0, -2.2, 1.95, 1.4], [4.2, 1.2, 1.95, 1.4]],
+      word: { word: '温泉', reading: 'おんせん', meaning: '온천', exampleJa: '温泉でゆっくり休みました。', exampleKo: '온천에서 푹 쉬었습니다.' }
+    },
+    shop_clinic: {
+      board: [-2.6, -1.5, '診療案内', '진료 안내판'], display: [2.6, -1.5],
+      seat: [4.6, 1.6, 0, '대기 벤치에 앉기', 0],
+      colliders: [[0, -2.85, 6.8, 1.2], [-5.6, 0.4, 2.6, 1.25], [6.4, -5.8, 2.0, 0.8]],
+      word: { word: '保険証', reading: 'ほけんしょう', meaning: '보험증', exampleJa: '保険証をご提示ください。', exampleKo: '보험증을 제시해 주세요.' }
+    },
+    shop_hikarie: {
+      board: [-2.7, -2.0, '進捗ボード', '진척 보드'], display: [2.7, -2.0],
+      seat: [-2.8, 3.8, Math.PI, '회의 의자에 앉기', 1],
+      colliders: [[0, -3.5, 3.4, 1.1], [-5.2, -1.6, 2.4, 1.0], [5.2, -1.6, 2.4, 1.0], [-4.8, 2.4, 2.4, 1.0], [4.8, 2.4, 2.4, 1.0], [0, 1.55, 3.4, 1.8], [6.8, 4.8, 1.8, 1.0]],
+      word: { word: '会議', reading: 'かいぎ', meaning: '회의', exampleJa: '会議は三時から始まります。', exampleKo: '회의는 3시부터 시작합니다.' }
+    },
+    shop_markcity: {
+      board: [-2.6, -1.55, 'メニュー', '카페 메뉴판'], display: [2.6, -1.55],
+      seat: [5.35, 3.4, -Math.PI / 2, '카페 의자에 앉기', 0],
+      colliders: [[0, -2.9, 8.0, 1.2], [-4.6, 0.2, 1.7, 1.7], [4.6, 0.2, 1.7, 1.7], [-4.2, 3.4, 1.7, 1.7], [4.2, 3.4, 1.7, 1.7]],
+      word: { word: '持ち帰り', reading: 'もちかえり', meaning: '포장(테이크아웃)', exampleJa: '持ち帰りでお願いします。', exampleKo: '포장으로 부탁합니다.' }
+    },
+    shop_station: {
+      board: [-2.6, -1.5, '路線案内', '노선 안내판'], display: [2.6, -1.5],
+      seat: [6.2, 4.2, Math.PI, '대기 의자에 앉기', 1],
+      colliders: [[0, -2.85, 7.2, 1.25], [-8.1, -0.4, 0.75, 3.2], [-4.2, 2.4, 1.6, 2.2], [4.2, 2.4, 1.6, 2.2]],
+      word: { word: '忘れ物', reading: 'わすれもの', meaning: '분실물', exampleJa: '忘れ物はこちらで預かっています。', exampleKo: '분실물은 여기서 맡고 있습니다.' }
+    },
+    shop_dojo: {
+      board: [-2.6, -4.6, '道場案内', '도장 안내판'], display: [2.6, -4.6],
+      seat: [-5.2, 0.2, Math.PI, '독서 의자에 앉기', 1],
+      colliders: [[0, -6.2, 14.6, 0.65], [-5.2, -1.2, 2.2, 1.3], [5.2, -1.2, 2.2, 1.3], [0, 1.8, 2.2, 1.3]],
+      word: { word: '漫画', reading: 'まんが', meaning: '만화', exampleJa: '好きな漫画を読みました。', exampleKo: '좋아하는 만화를 읽었습니다.' }
+    }
+  };
+  let indoorProps = [];
+  let indoorSeats = [];
+  let indoorColliders = [];
+  let indoorPropRings = [];
+  const PLAYER_RADIUS = 0.45;
+
+  function isInteriorBlocked(x, z) {
+    for (const c of indoorColliders) {
+      if (Math.abs(x - c.cx) < c.w / 2 + PLAYER_RADIUS
+        && Math.abs(z - c.cz) < c.d / 2 + PLAYER_RADIUS) return true;
+    }
+    return false;
+  }
 
   function makeFloorTexture(theme) {
     const c = document.createElement('canvas');
@@ -1009,6 +1123,49 @@
     // 3) Theme-specific handcrafted 3D furniture & wall storytelling!
     populateThemeFurniture(interiorGroup, shop, wallGroups);
 
+    // 3b) Cycle 17: prop registry from the per-shop layout table.
+    // Discovery is context button + floor ring only (no DOM label, so
+    // no distance-free clicking like the NPC/exit labels).
+    indoorProps = [];
+    indoorSeats = [];
+    indoorColliders = [];
+    indoorPropRings = [];
+    const layout = INDOOR_LAYOUTS[shop.id];
+    if (layout) {
+      indoorColliders = layout.colliders.map(([cx, cz, w, d]) => ({ cx, cz, w, d }));
+      const ring = (x, z, color) => {
+        const m = new THREE.Mesh(
+          new THREE.RingGeometry(0.52, 0.7, 24),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+        );
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(x, 0.06, z);
+        interiorGroup.add(m);
+        indoorPropRings.push(m);
+        return m;
+      };
+      const [bx, bz, boardJa, boardKo] = layout.board;
+      indoorProps.push({
+        id: shop.id + '_board', kind: 'board', shopId: shop.id, x: bx, z: bz,
+        jpLabel: `読む · ${boardJa}`, subLabel: `${boardKo} 읽기 · 단어 등록`,
+        boardJa, boardKo, word: layout.word
+      });
+      ring(bx, bz, 0xffd166);
+      const [dx, dz] = layout.display;
+      indoorProps.push({
+        id: shop.id + '_display', kind: 'display', shopId: shop.id, x: dx, z: dz,
+        jpLabel: '見る · 本日のおすすめ', subLabel: '진열대 보기 · 오늘의 단어'
+      });
+      ring(dx, dz, 0x4dabf7);
+      const [sx, sz, syaw, seatLabel, addChair] = layout.seat;
+      if (addChair) interiorGroup.add(buildWoodChair(sx, sz, syaw, 0x8d6e63));
+      indoorSeats.push({
+        id: shop.id + '_seat', x: sx, z: sz, yaw: syaw, label: seatLabel,
+        indoor: true, jpLabel: '座る', subLabel: seatLabel
+      });
+      ring(sx, sz, 0x69db7c);
+    }
+
     // 4) Glowing Front Exit Mat (🚪 나가기)
     exitMatPos = { x: 0, z: 5.5 };
     const exitMat = new THREE.Mesh(
@@ -1072,11 +1229,39 @@
     return { spawnPos: { x: 0, z: 3.9 }, npcs: indoorNpcs };
   }
 
-  function resolveInteriorCollision(nx, nz) {
-    return {
-      x: Math.max(-7.8, Math.min(7.8, nx)),
-      z: Math.max(-5.6, Math.min(5.9, nz))
-    };
+  // Cycle 17: room clamp + big-furniture AABB, axis-separated so the
+  // player slides along counters/tables. Movement is substepped
+  // (<=0.3m) so a dash cannot tunnel through a thin shelf. If the
+  // previous point is already inside a box (auto-talk landing, a chair
+  // tucked at a table), that box does not block — escape always works.
+  function resolveInteriorCollision(nx, nz, px, pz) {
+    const clampX = (v) => Math.max(-7.8, Math.min(7.8, v));
+    const clampZ = (v) => Math.max(-5.6, Math.min(5.9, v));
+    if (typeof px !== 'number' || typeof pz !== 'number' || !indoorColliders.length) {
+      return { x: clampX(nx), z: clampZ(nz) };
+    }
+    const inside = (x, z, c) => Math.abs(x - c.cx) < c.w / 2 + PLAYER_RADIUS
+      && Math.abs(z - c.cz) < c.d / 2 + PLAYER_RADIUS;
+    let x = px;
+    let z = pz;
+    const dist = Math.hypot(nx - px, nz - pz);
+    const steps = Math.max(1, Math.ceil(dist / 0.3));
+    for (let i = 1; i <= steps; i++) {
+      const tx = px + ((nx - px) * i) / steps;
+      const tz = pz + ((nz - pz) * i) / steps;
+      // X axis first, then Z (sliding).
+      let candX = clampX(tx);
+      for (const c of indoorColliders) {
+        if (inside(candX, z, c) && !inside(x, z, c)) { candX = x; break; }
+      }
+      x = candX;
+      let candZ = clampZ(tz);
+      for (const c of indoorColliders) {
+        if (inside(x, candZ, c) && !inside(x, z, c)) { candZ = z; break; }
+      }
+      z = candZ;
+    }
+    return { x, z };
   }
 
   function refreshIndoorCompletion(study) {
@@ -1136,6 +1321,25 @@
       }
     }
 
+    // Cycle 17: nearest prop/seat for the distance competition in
+    // game.js (NPC radius stays 3.8 for counter-side dialogue).
+    let nearestProp = null;
+    let propDist = 2.6;
+    for (const p of indoorProps) {
+      const d = Math.hypot(player.x - p.x, player.z - p.z);
+      if (d < propDist) { propDist = d; nearestProp = p; }
+    }
+    let nearestSeat = null;
+    let seatDist = 2.6;
+    for (const s of indoorSeats) {
+      const d = Math.hypot(player.x - s.x, player.z - s.z);
+      if (d < seatDist) { seatDist = d; nearestSeat = s; }
+    }
+    for (let i = 0; i < indoorPropRings.length; i++) {
+      const s = 1 + Math.sin(time * 3.2 + i * 1.1) * 0.08;
+      indoorPropRings[i].scale.set(s, s, 1);
+    }
+
     const exitDist = Math.hypot(player.x - exitMatPos.x, player.z - exitMatPos.z);
     if (indoorLabelLayer && indoorLabelLayer._exitLabel) {
       if (!hideLabels) {
@@ -1152,7 +1356,13 @@
 
     return {
       nearestNpc,
-      nearExit: exitDist < 2.2
+      npcDist: nearestNpc ? bestD : null,
+      nearestProp,
+      propDist: nearestProp ? propDist : null,
+      nearestSeat,
+      seatDist: nearestSeat ? seatDist : null,
+      nearExit: exitDist < 2.2,
+      exitDist
     };
   }
 
@@ -1181,6 +1391,10 @@
       indoorLabelLayer = null;
     }
     indoorNpcs = [];
+    indoorProps = [];
+    indoorSeats = [];
+    indoorColliders = [];
+    indoorPropRings = [];
     currentShop = null;
     wallGroups = null;
   }
@@ -1188,6 +1402,7 @@
   window.ShibuyaInteriors = {
     buildInterior,
     resolveInteriorCollision,
+    isInteriorBlocked,
     refreshIndoorCompletion,
     updateInterior,
     updateWallCutaway,
@@ -1195,6 +1410,11 @@
     showLabels,
     clearInterior,
     getCurrentShop: () => currentShop,
-    getIndoorNpcs: () => indoorNpcs
+    getIndoorNpcs: () => indoorNpcs,
+    getIndoorProps: () => indoorProps,
+    getIndoorSeats: () => indoorSeats,
+    getIndoorColliders: () => indoorColliders,
+    getIndoorLayout: (shopId) => INDOOR_LAYOUTS[shopId] || null,
+    INDOOR_LAYOUTS
   };
 })();
