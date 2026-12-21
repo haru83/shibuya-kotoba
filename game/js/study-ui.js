@@ -227,9 +227,9 @@
   // title shows — review session, daily words, daily quests, weekly
   // goal — with tap-to-go rows and one-tap reward claims, so home
   // answers "what do I do today" without hunting through tabs.
-  function todayPlanHtml() {
-    if (!Study.getTodayPlan) return '';
-    const plan = Study.getTodayPlan();
+  function todayPlanHtml(planInput) {
+    if (!planInput && !Study.getTodayPlan) return '';
+    const plan = planInput || Study.getTodayPlan();
     const pct = plan.totalCount
       ? Math.round((plan.doneCount / plan.totalCount) * 100) : 100;
     const head = plan.allDone
@@ -1294,11 +1294,16 @@
   // --- TAB 1: HOME (Guided CTA + WOTD + Daily Quests + Fast Travel) ---
   function renderHomeTab() {
     const p = Study.profile;
-    const rec = Study.getGuidedRecommendation();
-    const wotd = Study.getWordOfTheDay();
+    // Cycle 92: compute the today plan once and share it with the
+    // guided CTA, word-of-the-day beginner leg, quest list, and
+    // checklist — each used to recompute due/weekly/beginner legs
+    // inside the same render.
+    const plan = Study.getTodayPlan ? Study.getTodayPlan() : null;
+    const rec = Study.getGuidedRecommendation(plan ? { plan } : undefined);
+    const wotd = Study.getWordOfTheDay(plan ? plan.beginner : undefined);
     // Cycle 9 codex: word of the day is displayed here -> seen.
     if (wotd && Study.markSeenWords) Study.markSeenWords(wotd);
-    const quests = Study.getTodayQuests();
+    const quests = plan ? plan.quests : Study.getTodayQuests();
 
     const wotdHtml = wotd ? `
       <div class="phone-card wotd-card">
@@ -1334,7 +1339,7 @@
         <strong class="guided-cta-row"><span>${Study.escapeHtml(rec.title)}</span>${ico('chevron')}</strong>
       </button>
 
-      ${todayPlanHtml()}
+      ${todayPlanHtml(plan)}
 
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">
@@ -1501,9 +1506,13 @@
         // falling back to the first uncollected codex words.
         if (Study.addBeginnerWords) added = Study.addBeginnerWords(5).added;
         if (!added) {
+          const byWord = Study.deckCardsByWord ? Study.deckCardsByWord() : null;
           for (const w of Study.db.vocab) {
             if (added >= 5) break;
-            if (!(Study.cardForEntry ? Study.cardForEntry(w) : Study.profile.fsrsDeck[w.word])) {
+            const owned = byWord && Study.cardForEntryWithDeckIndex
+              ? Study.cardForEntryWithDeckIndex(w, byWord)
+              : (Study.cardForEntry ? Study.cardForEntry(w) : Study.profile.fsrsDeck[w.word]);
+            if (!owned) {
               Study.registerWord({
                 word: w.word, reading: w.reading, meaning: w.meaning, senseKey: w.senseKey,
                 exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel,
@@ -1844,6 +1853,13 @@
     let listHeadHtml = '';
     let learnItems = [];
     let learnItemHtml = () => '';
+    // Cycle 92: one headword index for every owned/codex lookup in
+    // this render (852 vocab counts + per-card owned checks used to
+    // scan the whole deck per uncollected entry).
+    const deckIndex = Study.deckCardsByWord ? Study.deckCardsByWord() : null;
+    const cardForLearnEntry = (entry) => (deckIndex && Study.cardForEntryWithDeckIndex
+      ? Study.cardForEntryWithDeckIndex(entry, deckIndex)
+      : (Study.cardForEntry ? Study.cardForEntry(entry) : null));
 
     if (activeLearnSub === 'vocab') {
       // Cycle 9 three-stage codex: unseen (silhouette) -> seen (word +
@@ -1854,10 +1870,16 @@
       const deck = p.fsrsDeck || {};
       const reveal = codexRevealAll;
       const catCounts = {};
+      const stateById = new Map();
       let ownedTotal = 0;
       let seenTotal = 0; // seen-or-collected, for the discovery bar
       for (const w of Study.db.vocab) {
-        const st = Study.codexState ? Study.codexState(w) : (deck[w.word] ? 'collected' : 'unseen');
+        const st = deckIndex && Study.codexStateWithDeckIndex
+          ? Study.codexStateWithDeckIndex(w, deckIndex)
+          : (Study.codexState ? Study.codexState(w)
+            : (deck[w.word] ? 'collected'
+              : (Study.isSeenWord && Study.isSeenWord(w) ? 'seen' : 'unseen')));
+        stateById.set(w.id, st);
         const c = catCounts[w.category] || (catCounts[w.category] = { owned: 0, total: 0 });
         c.total++;
         if (st === 'collected') { c.owned++; ownedTotal++; }
@@ -1895,8 +1917,9 @@
       learnItems = filtered;
       learnItemHtml = (w) => {
         const bm = Study.isBookmarked('vocab', w.id);
-        const owned = Study.cardForEntry ? !!Study.cardForEntry(w) : !!deck[w.word];
-        const seen = !owned && Study.isSeenWord && Study.isSeenWord(w);
+        const codexSt = stateById.get(w.id);
+        const owned = codexSt === 'collected';
+        const seen = codexSt === 'seen';
         if (seen && !reveal) {
           // Seen stage: word + reading only. No meaning/example/TTS and no
           // bookmark button (its data attributes would leak the meaning).
@@ -1959,9 +1982,9 @@
           || (c.meaning || '').toLowerCase().includes(qLower)));
       learnItems = filtered;
       learnItemHtml = (g) => {
-        const owned = Study.cardForEntry ? !!Study.cardForEntry({
+        const owned = !!cardForLearnEntry({
           word: g.title, reading: g.level, meaning: g.summary, cardType: 'grammar'
-        }) : false;
+        });
         const compareHtml = (g.comparisonPoints || []).map((c) => `
           <div class="grammar-compare-row">
             <div class="grammar-compare-head"><strong>${Study.escapeHtml(c.pattern)}</strong><span>${Study.escapeHtml(c.meaning)}</span></div>
@@ -1996,9 +2019,9 @@
         || (i.categoryLabel || '').includes(qLower));
       learnItems = filtered;
       learnItemHtml = (i) => {
-        const owned = Study.cardForEntry ? !!Study.cardForEntry({
+        const owned = !!cardForLearnEntry({
           word: i.idiom, reading: i.reading, meaning: i.actualMeaning, cardType: 'idiom'
-        }) : false;
+        });
         return `
         <div class="phone-card">
           <div class="phone-card-head">
@@ -3318,7 +3341,8 @@
     // re-opening the display never rerolls the mystery word.
     function silhouetteWord() {
       if (!Study.pickUncollectedWord) return null;
-      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
+      const day = Study.toDateStr ? Study.toDateStr(new Date())
+        : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
       let h = 2166136261;
       const s = day + ':' + shop.id;
       for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }

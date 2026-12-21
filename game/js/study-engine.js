@@ -215,11 +215,29 @@
     return Math.min(Math.max(v, min), max);
   }
 
+  // Cycle 92: Asia/Seoul is UTC+9 with no DST in the modern range.
+  // The weekly-goal derivation converts up to 300 review-log entries
+  // on every phone-home/title render; Intl locale/time-zone
+  // formatting for each one dominated that render (~87ms/call for
+  // getWeeklyGoal in the mature-deck headless bench). Shift by the
+  // fixed offset and read UTC fields instead. Outside 1989..9999
+  // (historical offsets / unrepresentable years) keep Intl.
+  const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
   function toDateStr(date) {
+    const d = date || new Date();
+    const ms = d && typeof d.getTime === 'function' ? d.getTime() : NaN;
+    if (Number.isFinite(ms)) {
+      const shifted = new Date(ms + KST_OFFSET_MS);
+      const year = shifted.getUTCFullYear();
+      if (year >= 1989 && year <= 9999) {
+        return `${year}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`;
+      }
+    }
+    if (!Number.isFinite(ms)) return '';
     try {
-      return (date || new Date()).toLocaleDateString('en-CA', { timeZone: TIMEZONE });
+      return d.toLocaleDateString('en-CA', { timeZone: TIMEZONE });
     } catch (e) {
-      return (date || new Date()).toISOString().slice(0, 10);
+      try { return d.toISOString().slice(0, 10); } catch (e2) { return ''; }
     }
   }
 
@@ -556,24 +574,72 @@
     }
     return true;
   }
+  // Cycle 92: parsed nextReviewAt cache. Due/workload/return scans
+  // walk the whole deck on render paths and used to construct a
+  // Date per card per scan (and per sort comparison). WeakMap keyed
+  // by the card object, validated against the source value so an
+  // in-place reschedule cannot serve a stale timestamp.
+  const cardNextReviewMsCache = new WeakMap();
+  function cardNextReviewMs(card) {
+    if (!card || !card.nextReviewAt) return NaN;
+    let cached = cardNextReviewMsCache.get(card);
+    if (!cached || cached.value !== card.nextReviewAt) {
+      cached = {
+        value: card.nextReviewAt,
+        ms: new Date(card.nextReviewAt).getTime()
+      };
+      cardNextReviewMsCache.set(card, cached);
+    }
+    return cached.ms;
+  }
   // Exact-variant deck lookup for an entry object. Exact identity key
   // first; otherwise a unique compatible card (legacy sense-less /
   // reading-less card), preferring an exact meaning match when
   // several variants are compatible. Ambiguous under-specified
   // entries resolve to null rather than merging into a wrong variant.
-  function cardForEntry(entry) {
-    if (!entry || typeof entry !== 'object' || !entry.word) return null;
-    const deck = profile.fsrsDeck || {};
-    const exact = deck[deckKeyForEntry(entry)];
-    if (exact) return exact;
-    const word = String(entry.word).trim();
-    const compatible = Object.values(deck).filter((c) => cardMatchesEntry(c, entry));
+  function resolveCompatibleCard(entry, compatible) {
     if (!compatible.length) return null;
     if (compatible.length === 1) return compatible[0];
     const meaning = String(entry.meaning || '').trim();
     const byMeaning = meaning
       ? compatible.filter((c) => String(c.meaning || '').trim() === meaning) : [];
     return byMeaning.length === 1 ? byMeaning[0] : null;
+  }
+  function cardForEntry(entry) {
+    if (!entry || typeof entry !== 'object' || !entry.word) return null;
+    const deck = profile.fsrsDeck || {};
+    const exact = deck[deckKeyForEntry(entry)];
+    if (exact) return exact;
+    const compatible = Object.values(deck).filter((c) => cardMatchesEntry(c, entry));
+    return resolveCompatibleCard(entry, compatible);
+  }
+  // Cycle 92: batch lookup index. cardForEntry's exact-key hit is
+  // cheap, but a miss scans the whole deck — batch callers over the
+  // 852-entry vocab (weighted sign target, uncollected-word pick,
+  // codex counts) became O(entries x deck) on a mature deck with
+  // many uncollected entries. Build headword -> cards once per
+  // batch; resolution rules (exact key, compatible variants,
+  // meaning disambiguation) are identical to cardForEntry.
+  function deckCardsByWord() {
+    const byWord = new Map();
+    for (const card of Object.values(profile.fsrsDeck || {})) {
+      if (!card || !card.word) continue;
+      const word = String(card.word).trim();
+      if (!word) continue;
+      const list = byWord.get(word);
+      if (list) list.push(card);
+      else byWord.set(word, [card]);
+    }
+    return byWord;
+  }
+  function cardForEntryWithDeckIndex(entry, byWord) {
+    if (!entry || typeof entry !== 'object' || !entry.word) return null;
+    const deck = profile.fsrsDeck || {};
+    const exact = deck[deckKeyForEntry(entry)];
+    if (exact) return exact;
+    const candidates = (byWord && byWord.get(String(entry.word).trim())) || [];
+    const compatible = candidates.filter((c) => cardMatchesEntry(c, entry));
+    return resolveCompatibleCard(entry, compatible);
   }
   // Any-variant lookup for callers that only know the headword
   // (chant tokens, mob names): prefer a due card, then the most
@@ -587,7 +653,7 @@
     if (!variants.length) return null;
     const nowMs = Date.now();
     const due = variants.filter((c) => c.queueState !== 'waiting'
-      && (!c.nextReviewAt || new Date(c.nextReviewAt).getTime() <= nowMs));
+      && (!c.nextReviewAt || cardNextReviewMs(c) <= nowMs));
     const pool = due.length ? due : variants;
     return pool.slice().sort((a, b) => (Number(b.reps) || 0) - (Number(a.reps) || 0))[0];
   }
@@ -1998,7 +2064,7 @@
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (!item || item.queueState === 'waiting') continue;
       if (excludeWord && (cardKeyOf(item) === excludeWord || item.word === excludeWord)) continue;
-      const nextMs = item.nextReviewAt ? new Date(item.nextReviewAt).getTime() : NaN;
+      const nextMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
       let offset = Number.isFinite(nextMs)
         ? Math.floor((nextMs - kstMidnightMs) / 86400000) : 0;
       if (offset < 0) offset = 0;
@@ -2077,7 +2143,7 @@
     let waitingCount = 0;
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (item.queueState === 'waiting') waitingCount++;
-      else if (!item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs) dueCount++;
+      else if (!item.nextReviewAt || cardNextReviewMs(item) <= nowMs) dueCount++;
     }
     let streakState = 'new';
     if (profile.brokenStreak) streakState = 'repair';
@@ -2582,6 +2648,16 @@
     if (isSeenWord(key)) return 'seen';
     return 'unseen';
   }
+  // Cycle 92: codexState for batch callers holding a deck index
+  // (learn-tab counts over all 852 vocab entries).
+  function codexStateWithDeckIndex(entry, byWord) {
+    if (entry && typeof entry === 'object') {
+      if (cardForEntryWithDeckIndex(entry, byWord)) return 'collected';
+      if (isSeenWord(entry)) return 'seen';
+      return 'unseen';
+    }
+    return codexState(entry);
+  }
 
   // Codex search must not become an answer oracle: matching by meaning
   // only counts for collected words (or the explicit study reveal mode).
@@ -2748,16 +2824,19 @@
     let due = 0;
     let waiting = 0;
     const nowMs = Date.now();
+    const byWord = deckCardsByWord();
+    const uncollected = [];
     for (const w of words) {
-      const card = cardForEntry(w);
+      const card = cardForEntryWithDeckIndex(w, byWord);
       if (card) {
         collected++;
         if (card.queueState === 'waiting') waiting++;
-        else if (!card.nextReviewAt || new Date(card.nextReviewAt).getTime() <= nowMs) due++;
+        else if (!card.nextReviewAt || cardNextReviewMs(card) <= nowMs) due++;
+      } else {
+        uncollected.push(w);
       }
       if (card || isSeenWord(w)) seen++;
     }
-    const uncollected = words.filter((w) => !cardForEntry(w));
     const next = uncollected[0] || null;
     const stageIndex = next
       ? Math.max(0, topics.findIndex((t) => t.id === next.topicId)) : topics.length - 1;
@@ -2779,8 +2858,9 @@
   }
   function addBeginnerWords(count) {
     const wanted = clamp(Math.floor(Number(count) || BEGINNER_BATCH_SIZE), 1, 10);
+    const byWord = deckCardsByWord();
     const batch = beginnerWords()
-      .filter((w) => !cardForEntry(w))
+      .filter((w) => !cardForEntryWithDeckIndex(w, byWord))
       .slice(0, wanted);
     const addedWords = [];
     for (const w of batch) {
@@ -2813,7 +2893,8 @@
     if (beginner.total > 0 && !beginner.complete && beginner.nextWords.length) {
       return beginner.nextWords[0];
     }
-    const uncollected = vocab.filter((w) => w && w.word && !cardForEntry(w));
+    const byWord = deckCardsByWord();
+    const uncollected = vocab.filter((w) => w && w.word && !cardForEntryWithDeckIndex(w, byWord));
     if (!uncollected.length) return null;
     const seenPool = uncollected.filter((w) => isSeenWord(w));
     const pool = seenPool.length ? seenPool : uncollected;
@@ -3464,16 +3545,23 @@
   function isDueWord(wordKey) {
     const item = profile.fsrsDeck[resolveCardKey(wordKey)];
     if (!item || item.queueState === 'waiting') return false;
-    return !item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= Date.now();
+    return !item.nextReviewAt || cardNextReviewMs(item) <= Date.now();
   }
 
   function getDueReviews() {
     promoteQueuedWords();
     const nowMs = Date.now();
+    // Cycle 92: decorate with the cached timestamp once instead of
+    // constructing Dates in the filter and every sort comparison.
     return Object.values(profile.fsrsDeck)
-      .filter((item) => item.queueState !== 'waiting'
-        && (!item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs))
-      .sort((a, b) => new Date(a.nextReviewAt || 0) - new Date(b.nextReviewAt || 0));
+      .map((item) => ({
+        item,
+        ms: item && item.nextReviewAt ? cardNextReviewMs(item) : 0
+      }))
+      .filter((x) => x.item && x.item.queueState !== 'waiting'
+        && (!x.item.nextReviewAt || x.ms <= nowMs))
+      .sort((a, b) => a.ms - b.ms)
+      .map((x) => x.item);
   }
 
   function getAllDeckWords() {
@@ -3847,17 +3935,74 @@
     }
     return out;
   }
-  function lengthMatchedOrder(values, answer, rng, textOf) {
+  // Cycle 92: optional top-k limit. Callers keep only the first few
+  // distractors, but every tier was fully scored and sorted (the
+  // review rest tier alone is ~3,000 entries; the vocab tier 852).
+  // Scoring still walks the whole tier and consumes one rng() per
+  // value in order, so seeded callers (buildReviewChoices) keep the
+  // exact same scores, tie order, and downstream shuffle; only the
+  // sort becomes a bounded insertion into the surviving prefix.
+  function lengthMatchedOrder(values, answer, rng, textOf, limit) {
     const answerLen = codePointLength(answer);
     const rand = typeof rng === 'function' ? rng : Math.random;
     const text = typeof textOf === 'function' ? textOf : (v) => v;
-    return (values || [])
-      .map((v) => ({
-        v,
-        score: Math.abs(codePointLength(text(v)) - answerLen) + rand() * 1.5
-      }))
-      .sort((a, b) => a.score - b.score)
-      .map((x) => x.v);
+    const list = values || [];
+    const cap = Number.isFinite(limit)
+      ? Math.max(0, Math.floor(limit)) : list.length;
+    if (cap <= 0) {
+      // Still consume the rng sequence a full ordering would.
+      for (let i = 0; i < list.length; i++) rand();
+      return [];
+    }
+    if (cap >= list.length) {
+      return list
+        .map((v) => ({
+          v,
+          score: Math.abs(codePointLength(text(v)) - answerLen) + rand() * 1.5
+        }))
+        .sort((a, b) => a.score - b.score)
+        .map((x) => x.v);
+    }
+    const top = [];
+    for (const v of list) {
+      const score = Math.abs(codePointLength(text(v)) - answerLen) + rand() * 1.5;
+      if (top.length >= cap && score >= top[top.length - 1].score) continue;
+      // Insert after equal scores: stable, matching Array.sort.
+      let pos = top.length;
+      while (pos > 0 && top[pos - 1].score > score) pos--;
+      top.splice(pos, 0, { v, score });
+      if (top.length > cap) top.length = cap;
+    }
+    return top.map((x) => x.v);
+  }
+  // Cycle 92: encounter distractor tiers only need `needed` picks,
+  // but exclusions (target, duplicate/overlapping meanings) are
+  // known only while walking the ordered tier. Take a bounded
+  // length-matched batch first and widen it only if exclusions ate
+  // the batch; the final widening covers the whole tier, so the
+  // pick count and exclusion rules match the full-order walk.
+  function pickLengthMatchedDistractors(tier, answer, textOf, needed,
+    isEligible, meaningOf, seenMeanings) {
+    const picks = [];
+    if (!tier || !tier.length || needed <= 0) return picks;
+    const considered = new Set();
+    let batchSize = Math.min(tier.length, Math.max(needed * 4, 12));
+    while (picks.length < needed) {
+      const ordered = lengthMatchedOrder(tier, answer, null, textOf, batchSize);
+      for (const item of ordered) {
+        if (considered.has(item)) continue;
+        considered.add(item);
+        if (!isEligible(item)) continue;
+        const meaning = meaningOf(item);
+        if (seenMeanings.has(meaning) || glossesOverlap(answer, meaning)) continue;
+        seenMeanings.add(meaning);
+        picks.push(item);
+        if (picks.length >= needed) break;
+      }
+      if (picks.length >= needed || batchSize >= tier.length) break;
+      batchSize = Math.min(tier.length, Math.max(batchSize * 2, batchSize + 12));
+    }
+    return picks;
   }
   // The review choice pool used to be vocab + deck only, so idiom
   // cards (and keigo/diary lesson vocab not yet in the deck) drew
@@ -3996,8 +4141,8 @@
         for (let i = 0; i < tier.length; i++) rng();
         continue;
       }
-      for (const value of lengthMatchedOrder(tier, answer, rng)) {
-        if (distractors.length < 3) distractors.push(value);
+      for (const value of lengthMatchedOrder(tier, answer, rng, null, 3 - distractors.length)) {
+        distractors.push(value);
       }
     }
     const choices = shuffle([answer].concat(distractors));
@@ -4449,9 +4594,12 @@
     // contamination). 23/32 anime quizzes have no vocab[0] link and
     // 11/32 have no question/answer match at all.
     if (opts && opts.strict) return null;
-    return list.find((w) => { const c = cardForEntry(w); return c && isDueWord(cardKeyOf(c)); })
-      || list.find((w) => !!cardForEntry(w))
-      || list[0];
+    const byWord = deckCardsByWord();
+    const cards = list.map((w) => cardForEntryWithDeckIndex(w, byWord));
+    const dueIdx = cards.findIndex((c) => c && isDueWord(cardKeyOf(c)));
+    if (dueIdx >= 0) return list[dueIdx];
+    const deckIdx = cards.findIndex((c) => !!c);
+    return deckIdx >= 0 ? list[deckIdx] : list[0];
   }
 
   // --- BOOKMARKS ---
@@ -4674,11 +4822,11 @@
   }
 
   // --- WORD OF THE DAY (from 왕왕일본어 wotd-logic.ts) ---
-  function getWordOfTheDay() {
+  function getWordOfTheDay(beginnerTrack) {
     if (!db.vocab.length) return null;
     // Early players get a basic word here instead of a random
     // advanced one; the shared daily-five quiz is unchanged.
-    const beginner = getBeginnerTrack();
+    const beginner = beginnerTrack || getBeginnerTrack();
     const deckCount = Object.keys(profile.fsrsDeck || {}).length;
     const pool = beginner.total > 0 && !beginner.complete && deckCount <= beginner.total
       ? beginnerWords() : db.vocab;
@@ -4689,8 +4837,13 @@
   }
 
   // --- GUIDED RECOMMENDATION CTA (Hick's Law from 왕왕일본어) ---
-  function getGuidedRecommendation() {
-    const due = getDueReviews();
+  // Cycle 92: phone home already computes the today plan (due
+  // count, quests, weekly, beginner, daily words) for its checklist;
+  // accept it here instead of recomputing every leg a second time
+  // in the same render. Standalone callers keep the old behavior.
+  function getGuidedRecommendation(opts) {
+    const plan = opts && opts.plan ? opts.plan : null;
+    const dueCount = plan ? plan.dueCount : getDueReviews().length;
     if (profile.brokenStreak) {
       return {
         icon: 'flame',
@@ -4699,20 +4852,20 @@
         action: 'review'
       };
     }
-    if (due.length > 0) {
+    if (dueCount > 0) {
       return {
         icon: 'repeat',
         badge: '오늘의 복습 세션 · FSRS 최적 타이밍',
-        title: `오늘의 복습 ${Math.min(REVIEW_SESSION_GOAL, due.length)}개 시작하기`,
+        title: `오늘의 복습 ${Math.min(REVIEW_SESSION_GOAL, dueCount)}개 시작하기`,
         action: 'review'
       };
     }
     // Cycle 36: claimable rewards (daily quests + weekly goal) come
     // before the level test — one tap, and the weekly claim used to
     // be invisible outside the review tab.
-    const quests = getTodayQuests();
+    const quests = plan ? plan.quests : getTodayQuests();
     const claimable = quests.find((q) => q.done && !q.claimed);
-    const weekly = getWeeklyGoal();
+    const weekly = plan ? plan.weekly : getWeeklyGoal();
     if (claimable || weekly.claimable) {
       const count = quests.filter((q) => q.done && !q.claimed).length
         + (weekly.claimable ? 1 : 0);
@@ -4726,7 +4879,7 @@
         questId: claimable ? claimable.id : null
       };
     }
-    const beginner = getBeginnerTrack();
+    const beginner = plan ? plan.beginner : getBeginnerTrack();
     const deckCount = Object.keys(profile.fsrsDeck || {}).length;
     if (beginner.total > 0 && !beginner.complete
       && (!profile.levelTestResult || deckCount <= beginner.total)) {
@@ -4748,7 +4901,7 @@
     // Cycle 58: daily words are reachable in-game now (phone row /
     // daily dialog), so the guided CTA can recommend them. After
     // review/claims/beginner/level-test so onboarding order holds.
-    const dailyWords = readDailyWordsProgress();
+    const dailyWords = plan ? plan.dailyWords : readDailyWordsProgress();
     if (dailyWords.answered < dailyWords.total) {
       return {
         icon: 'star',
@@ -4796,16 +4949,13 @@
     ];
     const picks = [];
     for (const tier of tiers) {
+      if (picks.length >= n) break;
       // Cycle 83: length-matched order, same tell as review choices.
-      const ordered = lengthMatchedOrder(tier, target.meaning, null, (w) => w.meaning);
-      for (const w of ordered) {
-        if (picks.length >= n) return picks;
-        if (!w || w.id === target.id || w.word === target.word) continue;
-        if (seenMeanings.has(w.meaning)
-          || glossesOverlap(target.meaning, w.meaning)) continue;
-        seenMeanings.add(w.meaning);
-        picks.push(w);
-      }
+      // Cycle 92: bounded batch instead of sorting the whole tier.
+      picks.push(...pickLengthMatchedDistractors(
+        tier, target.meaning, (w) => w.meaning, n - picks.length,
+        (w) => !!w && w.id !== target.id && w.word !== target.word,
+        (w) => w.meaning, seenMeanings));
     }
     return picks;
   }
@@ -4818,14 +4968,11 @@
     ];
     const picks = [];
     for (const tier of tiers) {
-      for (const x of lengthMatchedOrder(tier, target.actualMeaning, null, (i) => i.actualMeaning)) {
-        if (picks.length >= n) return picks;
-        if (x.id === target.id || x.idiom === target.idiom) continue;
-        if (seenMeanings.has(x.actualMeaning)
-          || glossesOverlap(target.actualMeaning, x.actualMeaning)) continue;
-        seenMeanings.add(x.actualMeaning);
-        picks.push(x);
-      }
+      if (picks.length >= n) break;
+      picks.push(...pickLengthMatchedDistractors(
+        tier, target.actualMeaning, (i) => i.actualMeaning, n - picks.length,
+        (x) => !!x && x.id !== target.id && x.idiom !== target.idiom,
+        (x) => x.actualMeaning, seenMeanings));
     }
     return picks;
   }
@@ -4893,12 +5040,13 @@
   function pickWeightedVocabTarget() {
     if (Math.random() >= 0.5 || db.vocab.length < 4) return null;
     const dueKeys = new Set(getDueReviews().map((i) => cardKeyOf(i)));
+    const byWord = deckCardsByWord();
     const duePool = db.vocab.filter((w) => {
-      const c = cardForEntry(w);
+      const c = cardForEntryWithDeckIndex(w, byWord);
       return c && dueKeys.has(cardKeyOf(c));
     });
     if (duePool.length) return pickRandom(duePool);
-    const seenPool = db.vocab.filter((w) => cardForEntry(w) || isSeenWord(w));
+    const seenPool = db.vocab.filter((w) => cardForEntryWithDeckIndex(w, byWord) || isSeenWord(w));
     return seenPool.length ? pickRandom(seenPool) : null;
   }
 
@@ -5032,9 +5180,10 @@
       const hasWord = (words, pred) => (words || []).some((v) => pred(v));
       const animePool = db.animeQuotes || [];
       const keigoPool = (db.keigo || []).filter((l) => l.quiz && l.quiz.length);
+      const byWord = deckCardsByWord();
       const dueSources = [
         ...animePool.filter((q) => hasWord(q.vocabulary, (v) => {
-            const c = cardForEntry(v);
+            const c = cardForEntryWithDeckIndex(v, byWord);
             return c && dueKeys.has(cardKeyOf(c));
           }))
           .map((q) => ({ type: 'anime', item: q })),
@@ -5044,7 +5193,7 @@
       if (dueSources.length) {
         forced = pickRandom(dueSources);
       } else {
-        const seenPred = (v) => !!(cardForEntry(v) || isSeenWord(v));
+        const seenPred = (v) => !!(cardForEntryWithDeckIndex(v, byWord) || isSeenWord(v));
         const seenSources = [
           ...animePool.filter((q) => hasWord(q.vocabulary, seenPred))
             .map((q) => ({ type: 'anime', item: q })),
@@ -5125,14 +5274,54 @@
   // (N5-N4/N3/N2-N1), idioms/vocab by a length+kanji proxy (easy/hard).
   // Grading weights bands easy1/mid2/hard3, so easy-only correct
   // answers cannot reach the top ranks. Full reward once per KST day.
+  // Cycle 92: difficulty scores and band orderings are pure
+  // functions of the loaded datasets, but pickByBand re-sorted the
+  // 852-entry vocab (and 100 idioms) per band with a comparator
+  // that recomputed the score — string spread + kanji filter — on
+  // every comparison (~26ms per generateLevelTest headless).
+  // Cache scores by text+reading and the sorted pool by array
+  // identity (a dataset reload replaces the array; length and
+  // endpoints are validated too). Stable score functions keep the
+  // cache key valid across calls.
+  const textDifficultyCache = new Map();
   function textDifficultyScore(text, reading) {
-    const t = String(text || '');
-    const kanji = [...t].filter((ch) => isKanji(ch)).length;
-    return t.length + kanji * 1.5 + Math.max(0, String(reading || '').length - 4) * 0.3;
+    const key = `${String(text || '')}\u0000${String(reading || '')}`;
+    let out = textDifficultyCache.get(key);
+    if (out === undefined) {
+      const t = String(text || '');
+      const kanji = [...t].filter((ch) => isKanji(ch)).length;
+      out = t.length + kanji * 1.5 + Math.max(0, String(reading || '').length - 4) * 0.3;
+      if (textDifficultyCache.size > 20000) textDifficultyCache.clear();
+      textDifficultyCache.set(key, out);
+    }
+    return out;
+  }
+  const idiomDifficultyScore = (x) => textDifficultyScore(x.idiom, x.reading);
+  const vocabDifficultyScore = (x) => textDifficultyScore(x.word, x.reading);
+  const difficultyBandCache = new WeakMap();
+  function sortedByDifficulty(pool, scoreFn) {
+    let cached = difficultyBandCache.get(pool);
+    if (!cached || cached.scoreFn !== scoreFn
+      || cached.length !== pool.length
+      || cached.first !== pool[0]
+      || cached.last !== pool[pool.length - 1]) {
+      cached = {
+        scoreFn,
+        length: pool.length,
+        first: pool[0],
+        last: pool[pool.length - 1],
+        items: pool
+          .map((item, index) => ({ item, index, score: scoreFn(item) }))
+          .sort((a, b) => (a.score - b.score) || (a.index - b.index))
+          .map((x) => x.item)
+      };
+      difficultyBandCache.set(pool, cached);
+    }
+    return cached.items;
   }
   function pickByBand(pool, band, scoreFn, used) {
-    const sorted = pool.filter((x) => !used.has(x))
-      .sort((a, b) => scoreFn(a) - scoreFn(b));
+    const sorted = sortedByDifficulty(pool, scoreFn)
+      .filter((x) => !used.has(x));
     if (!sorted.length) return null;
     const third = Math.max(1, Math.floor(sorted.length / 3));
     const slice = band === 'easy' ? sorted.slice(0, third)
@@ -5194,7 +5383,7 @@
     // Idioms: easy + hard by proxy score.
     const usedIdioms = new Set();
     for (const band of ['easy', 'hard']) {
-      const idm = pickByBand(db.idioms, band, (x) => textDifficultyScore(x.idiom, x.reading), usedIdioms);
+      const idm = pickByBand(db.idioms, band, idiomDifficultyScore, usedIdioms);
       if (!idm) continue;
       const dist = pickIdiomDistractors(idm, 3).map((x) => x.actualMeaning);
       const opts = shuffle([idm.actualMeaning, ...dist]);
@@ -5215,7 +5404,7 @@
     // example translation — 69% of translations contain the answer).
     const usedVocab = new Set();
     for (const band of ['easy', 'hard']) {
-      const v = pickByBand(db.vocab, band, (x) => textDifficultyScore(x.word, x.reading), usedVocab);
+      const v = pickByBand(db.vocab, band, vocabDifficultyScore, usedVocab);
       if (!v) continue;
       const dist = pickVocabDistractors(v, 3).map((x) => x.meaning);
       const opts = shuffle([v.meaning, ...dist]);
@@ -5508,6 +5697,9 @@
     deckKeyForEntry,
     cardKeyOf,
     cardForEntry,
+    deckCardsByWord,
+    cardForEntryWithDeckIndex,
+    toDateStr,
     anyCardForWord,
     resolveCardKey,
     normalizedReading,
@@ -5525,6 +5717,7 @@
     markSeenWords,
     isSeenWord,
     codexState,
+    codexStateWithDeckIndex,
     matchesCodexSearch,
     BEGINNER_CATEGORY,
     BEGINNER_STARTER_COUNT,

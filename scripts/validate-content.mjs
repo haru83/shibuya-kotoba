@@ -1027,8 +1027,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     // Cycle 90 hoisted the card senses out of the pool loop; the
     // exclusion is the same set-membership test glossesOverlap does.
     'd.senses.some((sense) => cardSenses.has(sense))',
-    'glossesOverlap(target.meaning, w.meaning)',
-    'glossesOverlap(target.actualMeaning, x.actualMeaning)',
+    // Cycle 92 routed both encounter tiers through the shared
+    // bounded-batch picker; the overlap exclusion is its
+    // glossesOverlap(answer, meaning) test.
+    'if (seenMeanings.has(meaning) || glossesOverlap(answer, meaning)) continue;',
+    '(w) => !!w && w.id !== target.id && w.word !== target.word,',
+    '(x) => !!x && x.id !== target.id && x.idiom !== target.idiom,',
     'earlyStepPractice',
     'quizGraduationDeferred',
     'quizSignal: true',
@@ -1207,10 +1211,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
   const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
   for (const token of ['function getReviewChoicePool()',
-    'function lengthMatchedOrder(values, answer, rng, textOf)',
-    'lengthMatchedOrder(tier, answer, rng)',
-    'lengthMatchedOrder(tier, target.meaning, null, (w) => w.meaning)',
-    'lengthMatchedOrder(tier, target.actualMeaning, null, (i) => i.actualMeaning)']) {
+    'function lengthMatchedOrder(values, answer, rng, textOf, limit)',
+    'lengthMatchedOrder(tier, answer, rng, null, 3 - distractors.length)',
+    'function pickLengthMatchedDistractors(tier, answer, textOf, needed,',
+    'tier, target.meaning, (w) => w.meaning, n - picks.length,',
+    'tier, target.actualMeaning, (i) => i.actualMeaning, n - picks.length,']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 83 wiring missing: ${token}`);
   }
   // Cycle 90: choice generation must stay cached — canonical pool
@@ -1336,6 +1341,50 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('study-ui.js: 더 보기 rebuilds the whole learn list again (cycle 91 regression)');
   }
   console.log('learn-tab append-only 더 보기 checked');
+}
+
+// Cycle 92: mature-deck render/encounter costs. Weekly-goal
+// derivation converted up to 300 review-log entries through Intl
+// time-zone formatting per render; batch card lookups scanned the
+// whole deck per uncollected entry; distractor tiers and level-test
+// band pools were fully sorted per question. Keep the fixed-offset
+// KST arithmetic, headword deck index, bounded top-k ordering,
+// parsed-timestamp cache, and difficulty caches wired.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  for (const token of ['const KST_OFFSET_MS = 9 * 60 * 60 * 1000',
+    'const cardNextReviewMsCache = new WeakMap()',
+    'function cardNextReviewMs(card)',
+    'function deckCardsByWord()',
+    'function cardForEntryWithDeckIndex(entry, byWord)',
+    'function codexStateWithDeckIndex(entry, byWord)',
+    'function getGuidedRecommendation(opts)',
+    'const textDifficultyCache = new Map()',
+    'const difficultyBandCache = new WeakMap()',
+    'function sortedByDifficulty(pool, scoreFn)',
+    'pickByBand(db.idioms, band, idiomDifficultyScore, usedIdioms)',
+    'pickByBand(db.vocab, band, vocabDifficultyScore, usedVocab)']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 92 wiring missing: ${token}`);
+  }
+  if (engine.includes("toLocaleDateString('en-CA', { timeZone: TIMEZONE })")
+    && !engine.includes('year >= 1989 && year <= 9999')) {
+    fatal.push('study-engine.js: cycle 92 KST arithmetic fallback guard missing');
+  }
+  for (const token of ['const plan = Study.getTodayPlan ? Study.getTodayPlan() : null;',
+    'Study.getGuidedRecommendation(plan ? { plan } : undefined)',
+    '${todayPlanHtml(plan)}',
+    'const deckIndex = Study.deckCardsByWord ? Study.deckCardsByWord() : null;',
+    'Study.codexStateWithDeckIndex(w, deckIndex)']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 92 wiring missing: ${token}`);
+  }
+  for (const token of ['study.deckCardsByWord ? study.deckCardsByWord() : null',
+    'html += todayPlanHtml(state, plan);',
+    'html += returnCardHtml(plan ? plan.summary : null);']) {
+    if (!daily.includes(token)) fatal.push(`daily-share.js: cycle 92 wiring missing: ${token}`);
+  }
+  console.log('cycle 92 mature-deck render/encounter performance wiring checked');
 }
 
 if (warn.length) {

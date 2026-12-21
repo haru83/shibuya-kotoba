@@ -7,8 +7,24 @@
   var WORD_COUNT = 5;
 
   function todayStr(d) {
-    try { return (d || new Date()).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }); }
-    catch (e) { return (d || new Date()).toISOString().slice(0, 10); }
+    // Cycle 92: Asia/Seoul is UTC+9 with no DST in the modern
+    // range; fixed-offset arithmetic avoids Intl formatting on
+    // every title render. Same rule as study-engine toDateStr.
+    var date = d || new Date();
+    var ms = date && typeof date.getTime === 'function' ? date.getTime() : NaN;
+    if (isFinite(ms)) {
+      var shifted = new Date(ms + 9 * 60 * 60 * 1000);
+      var year = shifted.getUTCFullYear();
+      if (year >= 1989 && year <= 9999) {
+        return year + '-' + String(shifted.getUTCMonth() + 1).padStart(2, '0')
+          + '-' + String(shifted.getUTCDate()).padStart(2, '0');
+      }
+    }
+    if (!isFinite(ms)) return '';
+    try { return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }); }
+    catch (e) {
+      try { return date.toISOString().slice(0, 10); } catch (e2) { return ''; }
+    }
   }
   function seedFromDate(dateStr) {
     // FNV-1a 해시 → 결정적 시드 (전원 동일)
@@ -113,6 +129,9 @@
       deck = (study && study.profile.fsrsDeck) || {};
     } catch (e) {}
     var total = vocab.length, owned = 0, byCat = {};
+    // Cycle 92: one headword index for the whole vocab sweep
+    // instead of a deck scan per uncollected entry.
+    var byWord = study && study.deckCardsByWord ? study.deckCardsByWord() : null;
     vocab.forEach(function (w) {
       var c = w.categoryLabel || w.category || '기타';
       if (!byCat[c]) byCat[c] = { owned: 0, total: 0 };
@@ -121,7 +140,9 @@
       // so deck[w.word] was always undefined and the share card
       // reported 0 collected forever. Resolve the exact variant;
       // fall back to the headword key for pre-migration decks.
-      var ownedCard = study && study.cardForEntry ? study.cardForEntry(w) : deck[w.word];
+      var ownedCard = byWord && study.cardForEntryWithDeckIndex
+        ? study.cardForEntryWithDeckIndex(w, byWord)
+        : (study && study.cardForEntry ? study.cardForEntry(w) : deck[w.word]);
       if (ownedCard) { owned++; byCat[c].owned++; }
     });
     return { owned: owned, total: total, byCat: byCat };
@@ -262,10 +283,10 @@
   // Cycle 27 return card: absence length, honest streak state, the due
   // backlog framed as today's bounded session, weakness focus, and the
   // weekly goal. New players just see the weekly goal line.
-  function returnCardHtml() {
-    var s = null;
+  function returnCardHtml(summaryInput) {
+    var s = summaryInput || null;
     try {
-      if (window.KotobaStudy && window.KotobaStudy.getReturnSummary) {
+      if (!s && window.KotobaStudy && window.KotobaStudy.getReturnSummary) {
         s = window.KotobaStudy.getReturnSummary();
       }
     } catch (e) {}
@@ -311,10 +332,10 @@
   // daily quests and the weekly goal in one list with claim buttons,
   // so the title answers "what do I do today" at a glance instead
   // of scattering goals across the title and the phone.
-  function todayPlanHtml(state) {
-    var plan = null;
+  function todayPlanHtml(state, planInput) {
+    var plan = planInput || null;
     try {
-      if (window.KotobaStudy && window.KotobaStudy.getTodayPlan) {
+      if (!plan && window.KotobaStudy && window.KotobaStudy.getTodayPlan) {
         plan = window.KotobaStudy.getTodayPlan({
           dailyWords: { answered: state.results.length, total: WORD_COUNT }
         });
@@ -363,9 +384,12 @@
       return esc(c) + ' ' + v.owned + '/' + v.total;
     }).join(' · ');
 
+    // Cycle 92: one today-plan computation for the summary line,
+    // checklist, and return card (was three return-summary walks).
+    var plan = null;
     var planSummary = '';
     try {
-      var plan = window.KotobaStudy && window.KotobaStudy.getTodayPlan
+      plan = window.KotobaStudy && window.KotobaStudy.getTodayPlan
         ? window.KotobaStudy.getTodayPlan({ dailyWords: { answered: state.results.length, total: WORD_COUNT } }) : null;
       if (plan) planSummary = ' · 오늘 할 일 ' + plan.doneCount + '/' + plan.totalCount;
     } catch (e) {}
@@ -373,8 +397,8 @@
       + '<summary class="daily-summary"><span>오늘의 단어 ' + state.results.length + '/' + WORD_COUNT
       + planSummary + '</span><span class="daily-meta">연속 ' + streak + '일 · 도감 '
       + codex.owned + '/' + codex.total + '</span></summary><div class="daily-details-body">';
-    html += todayPlanHtml(state);
-    html += returnCardHtml();
+    html += todayPlanHtml(state, plan);
+    html += returnCardHtml(plan ? plan.summary : null);
     html += '<div class="daily-grid">' + words.map(function (_, i) {
       var r = state.results[i];
       var cellState = r === 2 ? 'is-clean' : r === 1 ? 'is-assisted' : i === pos && !done ? 'is-current' : 'is-empty';
