@@ -262,6 +262,40 @@
     }
   ];
 
+
+  // Cycle 107: material workshop recipes. Every material now has a
+  // sink beyond selling: 9 feed weapon tiers, these 8 recipes cover
+  // the other 16 (the 14 formerly sell-only kinds plus yakusou/kinoko).
+  // Output list value sits above the inputs' sell value (35% ratio)
+  // so crafting beats selling, but below a free-money loop: inputs
+  // are farm-decayed drops/gathers and outputs are consumables.
+  const CRAFT_RECIPES = [
+    { id: 'craft_kaifuku', output: 'kaifuku_yaku', outputQty: 1,
+      materials: { yakusou: 3, kinoko: 2 },
+      descKo: '약초와 숲 버섯을 달여 만든 시부야 약국식 회복약.' },
+    { id: 'craft_dango', output: 'dango', outputQty: 1,
+      materials: { donguri: 2, momiji: 1 },
+      descKo: '도토리 가루 반죽에 단풍 시럽을 얹은 가을 당고.' },
+    { id: 'craft_omamori_paper', output: 'omamori', outputQty: 1,
+      materials: { kami_hane: 3, washi: 3 },
+      descKo: '종이 날개와 화지를 접어 만든 행운 부적.' },
+    { id: 'craft_ramune', output: 'ramune', outputQty: 3,
+      materials: { kappa_no_sara: 2, koori_kakera: 2 },
+      descKo: '갓파 접시의 물과 얼음 조각으로 차갑게 식힌 라무네 세 병.' },
+    { id: 'craft_genki_feather', output: 'genki_drink', outputQty: 1,
+      materials: { karasu_hane: 2, kumo_no_ito: 2 },
+      descKo: '까마귀 깃털과 거미줄 실의 탄력을 담은 원기 드링크.' },
+    { id: 'craft_matcha', output: 'matcha_elixir', outputQty: 1,
+      materials: { kodama_no_eda: 3, suzu: 2 },
+      descKo: '고다마 가지로 젓고 방울 소리로 깨운 특제 말차.' },
+    { id: 'craft_genki_element', output: 'genki_drink', outputQty: 1,
+      materials: { kaminari_ishi: 2, hi_no_tane: 2 },
+      descKo: '번개석과 불씨의 기운을 병에 담은 원기 드링크.' },
+    { id: 'craft_omamori_star', output: 'omamori', outputQty: 1,
+      materials: { gin_no_suna: 3, hoshi_no_kakera: 2 },
+      descKo: '은모래와 별 조각을 꿰어 만든 최상급 행운 부적.' }
+  ];
+
   // 20 Distinct Monsters + 2 Bosses (Blender GLB + Distinct AI Patterns)
   const MONSTERS = {
     slime: {
@@ -973,6 +1007,7 @@
   window.KotobaRpgData = {
     ITEMS,
     WEAPONS,
+    CRAFT_RECIPES,
     MONSTERS,
     BIOMES,
     DOG_PASSIVES,

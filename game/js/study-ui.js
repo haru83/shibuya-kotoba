@@ -2934,6 +2934,28 @@
           `;
         }).join('');
 
+        // Cycle 107: material workshop — every material has a
+        // crafting sink here or in weapon tiers, not just selling.
+        const craftHtml = (Rpg.getCraftRecipes ? Rpg.getCraftRecipes() : []).map((r) => {
+          const out = r.outputItem;
+          if (!out) return '';
+          const matsTxt = r.mats.map((m) =>
+            `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}`).join(', ');
+          return `
+            <div class="rpg-card">
+              <div class="rpg-card-head">
+                <strong>${Study.escapeHtml(out.nameJa)} (${Study.escapeHtml(out.nameKo)}) ×${r.outputQty || 1}</strong>
+                <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
+              </div>
+              <div class="card-ex">${Study.escapeHtml(r.descKo)} ${Study.escapeHtml(out.descKo)}</div>
+              <div class="rpg-btn-row">
+                <span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
+                <button type="button" class="${r.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${r.id}" ${r.canCraft ? '' : 'disabled'}>제작하기</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
         bodyHtml = `
           <div class="phone-section-label">${ico('flame')} 一蘭 라멘 버프 식사</div>
           <div class="rpg-card">
@@ -2943,6 +2965,8 @@
           </div>
           <div class="phone-section-label">${ico('sword')} 코토바 도장 카타나 대장간 (5티어)</div>
           ${wHtml}
+          <div class="phone-section-label">${ico('star')} 재료 공방 · 素材工房 (재료로 소비 아이템 제작)</div>
+          ${craftHtml}
           <div class="phone-section-label">${ico('gift')} 시부야 약국 포션 상점</div>
           ${shopPotions}
         `;
@@ -3210,6 +3234,13 @@
       rpgDialogBody.querySelectorAll('.btn-forge-w').forEach((b) => {
         b.addEventListener('click', () => {
           const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
+          if (res.ok) { Sound.levelUp(); toast(res.msg); render(); }
+          else { Sound.hit(); toast(res.msg); }
+        });
+      });
+      rpgDialogBody.querySelectorAll('.btn-craft-recipe').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = Rpg.craftRecipe(b.dataset.rid);
           if (res.ok) { Sound.levelUp(); toast(res.msg); render(); }
           else { Sound.hit(); toast(res.msg); }
         });

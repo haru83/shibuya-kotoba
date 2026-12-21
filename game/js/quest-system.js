@@ -697,6 +697,43 @@
     return { ok: true, forged: true, msg: `신규 카타나 제련 성공! ${w.nameJa}(${w.nameKo}) 장착 (ATK ${w.atk})` };
   }
 
+
+  // --- MATERIAL WORKSHOP (cycle 107) ---
+  // Recipes give every material a crafting sink; see CRAFT_RECIPES
+  // in rpg-data.js for the economy note. Crafting is atomic: all
+  // inputs are checked before any is removed.
+  function getCraftRecipes() {
+    if (!D || !Array.isArray(D.CRAFT_RECIPES)) return [];
+    return D.CRAFT_RECIPES.map((r) => {
+      const out = D.ITEMS[r.output];
+      const mats = Object.entries(r.materials || {}).map(([id, need]) => ({
+        id, need, have: getItemCount(id), item: D.ITEMS[id] || null
+      }));
+      return { ...r, outputItem: out || null, mats,
+        canCraft: !!out && mats.every((m) => m.have >= m.need) };
+    });
+  }
+
+  function canCraftRecipe(recipeId) {
+    const r = getCraftRecipes().find((x) => x.id === recipeId);
+    return !!(r && r.canCraft);
+  }
+
+  function craftRecipe(recipeId) {
+    const r = getCraftRecipes().find((x) => x.id === recipeId);
+    if (!r || !r.outputItem) return { ok: false, msg: '제작법을 찾을 수 없습니다.' };
+    const missing = r.mats.find((m) => m.have < m.need);
+    if (missing) {
+      const it = missing.item;
+      return { ok: false, msg: `${it ? it.nameJa + '(' + it.nameKo + ')' : missing.id} ${missing.need}개가 필요합니다. (보유 ${missing.have})` };
+    }
+    for (const m of r.mats) removeItem(m.id, m.need);
+    addItem(r.output, r.outputQty || 1);
+    const out = r.outputItem;
+    return { ok: true, recipe: r,
+      msg: `${out.nameJa}(${out.nameKo}) ×${r.outputQty || 1} 제작 완료! 가방에서 사용할 수 있어요.` };
+  }
+
   function grantWeaponDirectly(weaponId) {
     const w = getWeapon(weaponId);
     if (!w) return false;
@@ -1557,6 +1594,9 @@
     GROWTH,
     canCraftWeapon,
     craftOrEquipWeapon,
+    getCraftRecipes,
+    canCraftRecipe,
+    craftRecipe,
     grantWeaponDirectly,
     getActiveBuff,
     getBuffHudState,

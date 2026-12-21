@@ -1747,6 +1747,62 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 106 codex quiz loop checked');
 }
 
+
+// Cycle 107: material workshop. Every material must have a sink
+// beyond selling (weapon tier or craft recipe), recipes must
+// reference real materials/consumables, and output list value must
+// beat the inputs' sell value so crafting is worth doing.
+{
+  const data = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const token of ['const CRAFT_RECIPES', 'CRAFT_RECIPES,']) {
+    if (!data.includes(token)) fatal.push(`rpg-data.js: cycle 107 workshop wiring missing: ${token}`);
+  }
+  for (const token of ['function getCraftRecipes()', 'function canCraftRecipe(recipeId)',
+    'function craftRecipe(recipeId)', 'getCraftRecipes,', 'craftRecipe,']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 107 workshop wiring missing: ${token}`);
+  }
+  for (const token of ['btn-craft-recipe', '재료 공방', 'Rpg.craftRecipe(b.dataset.rid)']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 107 workshop wiring missing: ${token}`);
+  }
+  const sandbox = { window: {} };
+  new Function('window', data)(sandbox.window);
+  const D = sandbox.window.KotobaRpgData;
+  const sink = new Set();
+  for (const w of D.WEAPONS) for (const id of Object.keys(w.materials || {})) sink.add(id);
+  const sellRatio = (D.BALANCE && D.BALANCE.SELL_RATIO) || 0.35;
+  const recipeIds = new Set();
+  for (const r of D.CRAFT_RECIPES || []) {
+    if (recipeIds.has(r.id)) fatal.push(`rpg-data.js: cycle 107 duplicate recipe ${r.id}`);
+    recipeIds.add(r.id);
+    const out = D.ITEMS[r.output];
+    if (!out || out.category !== 'consumable') {
+      fatal.push(`rpg-data.js: cycle 107 recipe ${r.id} output is not a consumable`);
+      continue;
+    }
+    let sellValue = 0;
+    for (const [id, need] of Object.entries(r.materials || {})) {
+      const it = D.ITEMS[id];
+      if (!it || it.category !== 'material' || !(need >= 1)) {
+        fatal.push(`rpg-data.js: cycle 107 recipe ${r.id} bad material ${id}`);
+        continue;
+      }
+      sink.add(id);
+      sellValue += Math.round(it.price * sellRatio) * need;
+    }
+    if (!(out.price * (r.outputQty || 1) > sellValue)) {
+      fatal.push(`rpg-data.js: cycle 107 recipe ${r.id} output value does not beat sell value`);
+    }
+  }
+  for (const it of Object.values(D.ITEMS)) {
+    if (it.category === 'material' && !sink.has(it.id)) {
+      fatal.push(`rpg-data.js: cycle 107 material ${it.id} has no sink beyond selling`);
+    }
+  }
+  console.log('cycle 107 material workshop checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
