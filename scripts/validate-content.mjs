@@ -770,6 +770,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('keigo fallback card quality checked');
 }
 
+// Cycle 69: example TTS reading. Example sentences must carry their
+// kana reading end to end (data -> contentIndex/entries -> card ->
+// sanitize) and playback must speak the reading while the recorded
+// MP3 lookup stays keyed on the surface sentence, so browser TTS
+// never guesses kanji readings for unrecorded examples.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game', 'js', 'audio.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['exampleReading: cleanSaveText(raw.exampleReading, 1000)',
+    'exampleReading: w.exampleReading', 'exampleReading: i.exampleReading',
+    'exampleReading: q.quoteReading', 'target.exampleReading = candidate.exampleReading',
+    'reading: line.pronunciation']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 69 wiring missing: ${token}`);
+  }
+  if (!audio.includes('function playOnChannel(audioUrl, fallbackText, chan, onStep, ttsText)')
+    || !audio.includes('speakOnChannel(ttsText || fallbackText')) {
+    fatal.push('audio.js: cycle 69 ttsText separation missing');
+  }
+  if (!ui.includes('card.exampleReading || null')) {
+    fatal.push('study-ui.js: example listen must pass card.exampleReading');
+  }
+  const noReading = vocab.words.filter((w) => w.exampleJa && !w.exampleReading).length;
+  if (noReading) fatal.push(`vocab: ${noReading} examples missing exampleReading`);
+  console.log('example TTS reading checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

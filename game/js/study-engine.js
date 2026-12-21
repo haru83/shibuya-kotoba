@@ -1302,6 +1302,7 @@
       reading: cleanSaveText(raw.reading, 100),
       meaning: cleanSaveText(raw.meaning, 500),
       exampleJa: cleanSaveText(raw.exampleJa, 1000),
+      exampleReading: cleanSaveText(raw.exampleReading, 1000),
       exampleKo: cleanSaveText(raw.exampleKo, 1000),
       source: cleanSaveText(raw.source, 200) || '시부야 탐험',
       categoryLabel: cleanSaveText(raw.categoryLabel, 100),
@@ -2755,7 +2756,8 @@
     for (const w of batch) {
       if (registerWord({
         word: w.word, reading: w.reading, meaning: w.meaning, senseKey: w.senseKey,
-        exampleJa: w.exampleJa, exampleKo: w.exampleKo,
+        exampleJa: w.exampleJa, exampleReading: w.exampleReading || '',
+        exampleKo: w.exampleKo,
         source: `입문 트랙 (${w.topicLabel})`,
         categoryLabel: w.categoryLabel, topicLabel: w.topicLabel,
         silent: true
@@ -2913,7 +2915,15 @@
             const idx = jaParts.indexOf(sentence);
             const ko = (koParts.length === jaParts.length && idx >= 0)
               ? koParts[idx] : (row.ko || '');
-            best = { ja: sentence, ko, audio: row.audio || null,
+            // Cycle 69: pair the kana reading sentence the same way
+            // (keigo pronunciation / diary ruby tokens mirror the
+            // surface punctuation), so example TTS never guesses
+            // kanji readings when no recording exists.
+            const readingParts = row.reading
+              ? splitJapaneseSentences(row.reading) : [];
+            const reading = (readingParts.length === jaParts.length && idx >= 0)
+              ? readingParts[idx] : '';
+            best = { ja: sentence, ko, reading, audio: row.audio || null,
               kind: candidates[ci].kind, score };
           }
           break;
@@ -2989,14 +2999,15 @@
     if (!lesson || !vocab || !vocab.word) return null;
     const reading = vocab.reading || deriveKeigoReading(lesson, vocab);
     const rows = (lesson.dialogue || []).map((line, i) => ({
-      ja: line.text, ko: line.translation,
+      ja: line.text, ko: line.translation, reading: line.pronunciation || '',
       audio: lesson.audioFiles ? lesson.audioFiles[i] : null
     }));
     const ex = pickExampleSentence({ word: vocab.word, reading }, rows);
     return {
       word: vocab.word, reading, meaning: vocab.meaning || '',
       senseKey: senseKeyOf(vocab),
-      exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : '',
+      exampleJa: ex ? ex.ja : '', exampleReading: ex ? ex.reading : '',
+      exampleKo: ex ? ex.ko : '',
       audio: (ex && ex.audio) || (lesson.audioFiles ? lesson.audioFiles[0] : null),
       source: `경어 (${lesson.title})`, cardType: 'vocab'
     };
@@ -3004,11 +3015,15 @@
   function diaryVocabEntry(diary, vocab) {
     if (!diary || !vocab || !vocab.word) return null;
     const plain = (diary.contentJp || []).map((t) => t.text || '').join('');
-    const ex = pickExampleSentence(vocab, [{ ja: plain, ko: diary.contentKo }]);
+    const plainReading = (diary.contentJp || [])
+      .map((t) => t.ruby || t.text || '').join('');
+    const ex = pickExampleSentence(vocab,
+      [{ ja: plain, ko: diary.contentKo, reading: plainReading }]);
     return {
       word: vocab.word, reading: vocab.reading || '',
       meaning: vocab.meaning || '', senseKey: senseKeyOf(vocab),
-      exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : (diary.titleKo || ''),
+      exampleJa: ex ? ex.ja : '', exampleReading: ex ? ex.reading : '',
+      exampleKo: ex ? ex.ko : (diary.titleKo || ''),
       source: `학습 일기 (${diary.titleKo})`, cardType: 'vocab'
     };
   }
@@ -3039,20 +3054,30 @@
       // Cycle 68: the old fallback example was the lesson's first
       // line whether or not it contained the expression; an empty
       // example beats an unrelated sentence on a recognition card.
-      target.exampleJa = ''; target.exampleKo = ''; target.audio = null;
+      target.exampleJa = ''; target.exampleReading = '';
+      target.exampleKo = ''; target.audio = null;
       changed = true;
     }
     const candQ = exampleQuality({ ...candidate, reading: candidate.reading || target.reading });
     const targetQ = exampleQuality(target);
     if (candidate.exampleJa && candQ > targetQ) {
       target.exampleJa = candidate.exampleJa;
+      // The reading belongs to the example sentence: replace it
+      // with the new example's reading (or clear a stale one).
+      target.exampleReading = candidate.exampleReading || '';
       if (candidate.exampleKo) target.exampleKo = candidate.exampleKo;
       if (candidate.audio) target.audio = candidate.audio;
       changed = true;
     } else if (candidate.exampleJa && candQ === targetQ
-      && candidate.exampleJa === target.exampleJa
-      && candidate.exampleKo && !target.exampleKo) {
-      target.exampleKo = candidate.exampleKo; changed = true;
+      && candidate.exampleJa === target.exampleJa) {
+      // Cycle 69: same example — backfill its kana reading (and
+      // translation) onto cards registered before it was carried.
+      if (candidate.exampleReading && !target.exampleReading) {
+        target.exampleReading = candidate.exampleReading; changed = true;
+      }
+      if (candidate.exampleKo && !target.exampleKo) {
+        target.exampleKo = candidate.exampleKo; changed = true;
+      }
     }
     if (candidate.audio && !target.audio) {
       target.audio = candidate.audio; changed = true;
@@ -3080,18 +3105,21 @@
     };
     for (const w of db.vocab || []) add({
       word: w.word, reading: w.reading, meaning: w.meaning, senseKey: senseKeyOf(w),
-      exampleJa: w.exampleJa, exampleKo: w.exampleKo,
+      exampleJa: w.exampleJa, exampleReading: w.exampleReading || '',
+      exampleKo: w.exampleKo,
       categoryLabel: w.categoryLabel, topicLabel: w.topicLabel, cardType: 'vocab'
     });
     for (const i of db.idioms || []) add({
       word: i.idiom, reading: i.reading, meaning: i.actualMeaning,
-      exampleJa: i.exampleJa, exampleKo: i.exampleKo,
+      exampleJa: i.exampleJa, exampleReading: i.exampleReading || '',
+      exampleKo: i.exampleKo,
       categoryLabel: i.categoryLabel, cardType: 'idiom'
     });
     for (const q of db.animeQuotes || []) {
       for (const v of q.vocabulary || []) add({
         word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
-        exampleJa: q.quoteJa, exampleKo: q.quoteKo, audio: q.audio,
+        exampleJa: q.quoteJa, exampleReading: q.quoteReading || '',
+        exampleKo: q.quoteKo, audio: q.audio,
         source: `애니 명대사 (${q.animeTitleKo})`, cardType: 'vocab'
       });
     }
@@ -3191,7 +3219,7 @@
     let changedCards = 0;
     for (const [oldKey, card] of Object.entries(profile.fsrsDeck || {})) {
       if (!card || !card.word) continue;
-      const before = JSON.stringify([card.reading, card.meaning, card.exampleJa,
+      const before = JSON.stringify([card.reading, card.meaning, card.exampleJa, card.exampleReading || '',
         card.exampleKo, card.audio, card.categoryLabel, card.topicLabel,
         card.senseKey || '', card.cardKey || '']);
       enrichEntryContent(card);
@@ -3209,7 +3237,7 @@
           mergeCardContent(clash, card);
         }
       }
-      const after = JSON.stringify([card.reading, card.meaning, card.exampleJa,
+      const after = JSON.stringify([card.reading, card.meaning, card.exampleJa, card.exampleReading || '',
         card.exampleKo, card.audio, card.categoryLabel, card.topicLabel,
         card.senseKey || '', card.cardKey || '']);
       if (before !== after) changedCards++;
@@ -3240,6 +3268,7 @@
         reading: enriched.reading || '',
         meaning: enriched.meaning || '',
         exampleJa: enriched.exampleJa || '',
+        exampleReading: enriched.exampleReading || '',
         exampleKo: enriched.exampleKo || '',
         source: enriched.source || '시부야 탐험',
         // Cycle 34: additive fields so review distractors can match
@@ -4060,7 +4089,7 @@
       answer = quoted;
     }
     const rows = (lesson.dialogue || []).map((line, i) => ({
-      ja: line.text, ko: line.translation,
+      ja: line.text, ko: line.translation, reading: line.pronunciation || '',
       audio: lesson.audioFiles ? lesson.audioFiles[i] : null
     }));
     const ex = pickExampleSentence({ word: answer }, rows);
@@ -4080,7 +4109,8 @@
       meaning = (rule && rule.explanation) || (ex && ex.ko) || lesson.title || '경어 표현';
     }
     return { word: answer, reading, meaning,
-      exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : '',
+      exampleJa: ex ? ex.ja : '', exampleReading: ex ? ex.reading : '',
+      exampleKo: ex ? ex.ko : '',
       audio: ex ? ex.audio : null, clearExample: !ex,
       source: `경어 (${lesson.title})`, cardType: 'keigo' };
   }
@@ -4297,6 +4327,7 @@
           meaning: w.meaning,
           senseKey: w.senseKey,
           exampleJa: w.exampleJa,
+          exampleReading: w.exampleReading || '',
           exampleKo: w.exampleKo,
           source: `입문 트랙 (${w.topicLabel})`,
           categoryLabel: w.categoryLabel,
@@ -4583,6 +4614,7 @@
         meaning: target.meaning,
         senseKey: senseKeyOf(target),
         exampleJa: target.exampleJa,
+        exampleReading: target.exampleReading || '',
         exampleKo: target.exampleKo,
         source: `간판 해독 (${target.categoryLabel})`,
         categoryLabel: target.categoryLabel,
@@ -4620,7 +4652,7 @@
         speaker: `GRAMMAR SCAN // ${g.level} · ${g.title}`,
         hint: g.tip || g.summary,
         jpHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
-        tts: (g.quiz.question || '').replace(/\[([^|]+)\|[^\]]+\]/g, '$1'),
+        tts: (g.quiz.question || '').replace(/\[([^|]+)\|([^\]]+)\]/g, '$2'),
         kr: g.summary,
         choices: shuffle(choices),
         srsWord: {
@@ -4628,6 +4660,7 @@
           reading: g.level,
           meaning: g.summary,
           exampleJa: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleJa.replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '',
+          exampleReading: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleJa.replace(/\[([^|]+)\|([^\]]+)\]/g, '$2') : '',
           exampleKo: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleKo : '',
           source: '헷갈리는 문법', cardType: 'grammar'
         }
@@ -4654,6 +4687,7 @@
           reading: idm.reading,
           meaning: idm.actualMeaning,
           exampleJa: idm.exampleJa,
+          exampleReading: idm.exampleReading || '',
           exampleKo: idm.exampleKo,
           source: `관용구 (${idm.categoryLabel})`, cardType: 'idiom'
         }
@@ -4722,12 +4756,14 @@
         choices: shuffle(opts),
         srsWords: (q.vocabulary || []).map((v) => ({
           word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
-          exampleJa: q.quoteJa, exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
+          exampleJa: q.quoteJa, exampleReading: q.quoteReading || '',
+          exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
         })),
         // Cycle 37: single tested item for the schedule signal.
         srsWord: pickQuizSignalWord((q.vocabulary || []).map((v) => ({
           word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
-          exampleJa: q.quoteJa, exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
+          exampleJa: q.quoteJa, exampleReading: q.quoteReading || '',
+          exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
         })), [q.quiz.options[q.quiz.correctIndex], q.quoteJa])
       };
     }
@@ -4850,7 +4886,8 @@
         answerIndex: opts.indexOf(idm.actualMeaning),
         explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning}`,
         srsWord: { word: idm.idiom, reading: idm.reading, meaning: idm.actualMeaning,
-          exampleJa: idm.exampleJa, exampleKo: idm.exampleKo, source: `관용구 (${idm.categoryLabel})`, cardType: 'idiom' }
+          exampleJa: idm.exampleJa, exampleReading: idm.exampleReading || '',
+          exampleKo: idm.exampleKo, source: `관용구 (${idm.categoryLabel})`, cardType: 'idiom' }
       });
     }
 
@@ -4871,7 +4908,8 @@
         answerIndex: opts.indexOf(v.meaning),
         explanation: `${v.word}(${v.reading}) = ${v.meaning}`,
         srsWord: { word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
-          exampleJa: v.exampleJa, exampleKo: v.exampleKo, source: `단어 (${v.categoryLabel})`,
+          exampleJa: v.exampleJa, exampleReading: v.exampleReading || '',
+          exampleKo: v.exampleKo, source: `단어 (${v.categoryLabel})`,
           categoryLabel: v.categoryLabel, topicLabel: v.topicLabel }
       });
     }

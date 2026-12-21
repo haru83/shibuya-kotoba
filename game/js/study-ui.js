@@ -877,6 +877,7 @@
     const answeredSet = new Set();
     const correctSet = new Set();
     const plainJp = (diary.contentJp || []).map((s) => s.text).join('');
+    const plainReading = (diary.contentJp || []).map((s) => s.ruby || s.text).join('');
     // Cycle 23: 32/900 stored diary questions have duplicate options
     // and the answer sits first in 604/900. Dedupe, top up from other
     // diary questions' options, and shuffle — once per open so the
@@ -942,7 +943,7 @@
         </section>
       `;
 
-      encounterBody.querySelector('#btn-diary-tts').addEventListener('click', () => Sound.speakJP(plainJp));
+      encounterBody.querySelector('#btn-diary-tts').addEventListener('click', () => Sound.speakJP(plainJp, null, 0, plainReading));
       encounterBody.querySelectorAll('.btn-say-word').forEach((btn) => {
         btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
       });
@@ -1463,7 +1464,7 @@
           <div class="fsrs-answer">
             <div class="fsrs-reading">${Study.escapeHtml(card.reading)}</div>
             <div class="fsrs-meaning">${Study.escapeHtml(card.meaning)}</div>
-            ${card.exampleJa ? `<div class="fsrs-ex">${Study.escapeHtml(card.exampleJa)}<br><span>${Study.escapeHtml(card.exampleKo || '')}</span></div>` : ''}
+            ${card.exampleJa ? `<div class="fsrs-ex">${card.exampleReading && Study.buildRubyHtml ? Study.buildRubyHtml(card.exampleJa, card.exampleReading, p.pitchAccentOn) : Study.escapeHtml(card.exampleJa)}<br><span>${Study.escapeHtml(card.exampleKo || '')}</span></div>` : ''}
           </div>
           <div class="fsrs-rating-grid">
             ${[1, 2, 3, 4].map((r) => `<button type="button" class="fsrs-rate r${r}${st.answered && r === ratingCap ? ' suggested' : ''}" data-r="${r}" ${r > ratingCap ? 'disabled' : ''}>${['', '다시', '어려움', '알맞음', '쉬움'][r]}<span>${previews[r]}</span></button>`).join('')}
@@ -1490,7 +1491,8 @@
     }
     const fsrsExampleBtn = phoneBody.querySelector('#btn-fsrs-example');
     if (fsrsExampleBtn) fsrsExampleBtn.addEventListener('click', () => {
-      Sound.playVoice(card.audio || null, card.exampleJa, null, 0);
+      Sound.playVoice(card.audio || null, card.exampleJa, null, 0,
+        card.exampleReading || null);
     });
 
     const answerWith = (correct, picked) => {

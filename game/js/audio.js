@@ -190,11 +190,15 @@
     }
   }
 
-  function playOnChannel(audioUrl, fallbackText, chan, onStep) {
+  // Cycle 69: fallbackText is the manifest lookup key (the surface
+  // sentence the MP3 was generated from); ttsText, when given, is
+  // what browser TTS actually speaks — the kana reading, so kanji
+  // readings are not guessed (行く etc.) when no MP3 exists.
+  function playOnChannel(audioUrl, fallbackText, chan, onStep, ttsText) {
     const step = () => { if (!chan.done && voiceChan === chan && onStep) onStep(); };
     if (!audioUrl) audioUrl = recordedVoiceUrl(fallbackText);
     if (!audioUrl) {
-      speakOnChannel(fallbackText, chan, onStep);
+      speakOnChannel(ttsText || fallbackText, chan, onStep);
       return;
     }
     try {
@@ -206,7 +210,7 @@
         if (handled) return;
         handled = true;
         if (activeAudio === a) activeAudio = null;
-        if (!chan.done && voiceChan === chan) speakOnChannel(fallbackText, chan, onStep);
+        if (!chan.done && voiceChan === chan) speakOnChannel(ttsText || fallbackText, chan, onStep);
       };
       a.onended = () => {
         if (handled) return;
@@ -218,28 +222,28 @@
       const pr = a.play();
       if (pr && typeof pr.catch === 'function') pr.catch(toFallback);
     } catch (e) {
-      speakOnChannel(fallbackText, chan, onStep);
+      speakOnChannel(ttsText || fallbackText, chan, onStep);
     }
   }
 
   // Explicit playback (word/card/TTS buttons): P0 by default. Callers
   // that are ambient (gather fallback) pass a weaker priority. Recorded
   // MP3 wins when the manifest has this exact text; TTS is the fallback.
-  function speakJP(text, onEnd, prio) {
+  function speakJP(text, onEnd, prio, ttsText) {
     if (!text) {
       if (onEnd) onEnd();
       return;
     }
     const chan = acquireVoice(prio == null ? 0 : prio, onEnd);
     if (!chan) return;
-    playOnChannel(recordedVoiceUrl(text), text, chan, () => finishVoice(chan));
+    playOnChannel(recordedVoiceUrl(text), text, chan, () => finishVoice(chan), ttsText);
   }
 
   // NPC / pet dialogue by default (P1); study screens pass P0.
-  function playVoice(audioUrl, fallbackText, onEnd, prio) {
+  function playVoice(audioUrl, fallbackText, onEnd, prio, ttsText) {
     const chan = acquireVoice(prio == null ? 1 : prio, onEnd);
     if (!chan) return;
-    playOnChannel(audioUrl, fallbackText, chan, () => finishVoice(chan));
+    playOnChannel(audioUrl, fallbackText, chan, () => finishVoice(chan), ttsText);
   }
 
   // Learning sequence: P0, steps share one channel so nothing weaker
