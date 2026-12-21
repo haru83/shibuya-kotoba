@@ -640,6 +640,48 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('card identity keys checked');
 }
 
+// Cycle 66: quota-resilient save + corrupt-card sanitize. Main key
+// writes before the backup (a full quota must not fail on *_bak and
+// drop current progress), failed flushes keep dirty + retry, cards
+// rebuild from a whitelist, unknown profile fields drop out, and
+// farmLog keeps its cycle-42 outskirts/rareFloors counters.
+{
+  const sync = readFileSync(join(root, 'game', 'js', 'save-sync.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ['function writeWithBackup(storage, key, raw, prev, prevValid)',
+    "key + '_corrupt_'", 'storage.removeItem(bakKey)']) {
+    if (!sync.includes(token)) fatal.push(`save-sync.js: quota write wiring missing: ${token}`);
+  }
+  if (sync.indexOf('if (!trySet(key, raw))') > sync.indexOf('backup = trySet(bakKey, prev)')) {
+    fatal.push('save-sync.js: backup must be written after the main key, not before');
+  }
+  for (const token of ['function sanitizeDeckCard(raw, key)', 'function sanitizeDeck(rawDeck)',
+    'function sanitizeSeenWords(raw)', 'function sanitizeFarmLog(raw)',
+    'outskirts: sanitizeCountMap(raw.outskirts, 256)',
+    'Sync.writeWithBackup(localStorage, STORAGE_KEY, raw, prev, !!prevObj)',
+    'saveTimer = setTimeout(() => { saveTimer = 0; flushSaveProfile(); }, 30000)']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 66 wiring missing: ${token}`);
+  }
+  if (/\.\.\.parsed,/.test(engine)) {
+    fatal.push('study-engine.js: sanitizeProfile must not spread parsed (unknown fields persist)');
+  }
+  for (const token of ['Sync.writeWithBackup(localStorage, STORAGE_KEY, raw, prev, !!prevObj)',
+    'saveTimer = setTimeout(() => { saveTimer = 0; flushSave(); }, 30000)',
+    'function cleanStateCountMap(raw, maxEntries)']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 66 wiring missing: ${token}`);
+  }
+  if (/\.\.\.parsed,/.test(quest)) {
+    fatal.push('quest-system.js: sanitizeState must not spread parsed (unknown fields persist)');
+  }
+  for (const [name, src] of [['study-engine.js', engine], ['quest-system.js', quest]]) {
+    if (src.includes("localStorage.setItem(STORAGE_KEY + '_bak'")) {
+      fatal.push(`${name}: direct *_bak write reintroduced (use writeWithBackup)`);
+    }
+  }
+  console.log('quota save + card sanitize checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

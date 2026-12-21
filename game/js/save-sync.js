@@ -102,6 +102,47 @@
     const r = obj && Number(obj._rev);
     return Number.isFinite(r) && r > 0 ? Math.floor(r) : 0;
   }
+  // Cycle 66: quota-resilient write. The old order wrote *_bak first,
+  // so a full quota failed on the backup copy and the current
+  // progress was never even attempted. Progress wins now: write the
+  // main key first (setItem is atomic, so a quota throw leaves the
+  // old main intact), then refresh the backup best-effort. If the
+  // main write itself hits the quota, reclaim this key's corrupt
+  // quarantine copies and retry; as a last resort sacrifice the
+  // stale backup (one generation old) rather than lose the newest
+  // progress. Returns { ok, backup, degraded } — degraded means the
+  // save landed but the backup could not be refreshed/kept.
+  function writeWithBackup(storage, key, raw, prev, prevValid) {
+    const bakKey = key + '_bak';
+    const trySet = (k, v) => {
+      try { storage.setItem(k, v); return true; } catch (e) { return false; }
+    };
+    let degraded = false;
+    if (!trySet(key, raw)) {
+      // Reclaim quarantine copies for this key only.
+      try {
+        const prefix = key + '_corrupt_';
+        const doomed = [];
+        for (let i = 0; i < storage.length; i++) {
+          const k = storage.key(i);
+          if (k && k.indexOf(prefix) === 0) doomed.push(k);
+        }
+        doomed.forEach((k) => { try { storage.removeItem(k); } catch (e) {} });
+      } catch (e) { /* storage unavailable */ }
+      if (!trySet(key, raw)) {
+        try { storage.removeItem(bakKey); } catch (e) {}
+        degraded = true;
+        if (!trySet(key, raw)) return { ok: false, backup: false, degraded: true };
+        return { ok: true, backup: false, degraded: true };
+      }
+    }
+    let backup = false;
+    if (prev && prev !== raw && prevValid) {
+      backup = trySet(bakKey, prev);
+      if (!backup) degraded = true;
+    }
+    return { ok: true, backup, degraded };
+  }
   function replaceInPlace(target, source) {
     for (const k of Object.keys(target)) {
       if (!Object.prototype.hasOwnProperty.call(source, k)) delete target[k];
@@ -114,6 +155,7 @@
   }
 
   window.KotobaSaveSync = {
-    isPlainObject, clone, deepEqual, merge3, revOf, replaceInPlace, newTabId
+    isPlainObject, clone, deepEqual, merge3, revOf, replaceInPlace, newTabId,
+    writeWithBackup
   };
 })();

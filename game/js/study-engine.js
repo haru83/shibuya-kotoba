@@ -998,7 +998,7 @@
       // Map word -> first-seen timestamp (ms).
       seenWords: {},
       // Cycle 12 repeat-farm decay log (date-scoped; reset on date change).
-      farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {} },
+      farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {} },
       // Cycle 15 new-card pacing: how many waiting cards were promoted to
       // due today (KST date-scoped, cap NEW_CARD_DAILY_LIMIT).
       newCardPromotion: { dateStr: '', count: 0 },
@@ -1102,7 +1102,7 @@
   // Cycle 37: quarantine copies used to accumulate forever, eating the
   // quota whose exhaustion then silently dropped saves. Keep only the
   // newest copy for this storage key (other keys are never touched).
-  function pruneCorruptBackups() {
+  function pruneCorruptBackups(keep) {
     try {
       const prefix = STORAGE_KEY + '_corrupt_';
       const keys = [];
@@ -1112,14 +1112,17 @@
       }
       keys.sort((a, b) => (Number(b.slice(prefix.length)) || 0)
         - (Number(a.slice(prefix.length)) || 0));
-      keys.slice(1).forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+      keys.slice(keep === undefined ? 1 : keep).forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
     } catch (e) { /* storage unavailable */ }
   }
   function quarantineCorrupt(raw) {
+    // Cycle 66: free the old quarantine copy first — writing a
+    // second full-size copy before pruning is exactly what a full
+    // quota cannot afford.
+    pruneCorruptBackups(0);
     try {
       localStorage.setItem(STORAGE_KEY + '_corrupt_' + Date.now(), raw);
     } catch (e) { /* storage unavailable; nothing more we can do */ }
-    pruneCorruptBackups();
   }
   // Cycle 37: a failed save (quota full, private mode) used to vanish
   // into catch {}. Tell the player once per session via the existing
@@ -1247,131 +1250,373 @@
     }
     return out;
   }
+  // Cycle 66: corrupt-card / quota sanitize. Cards used to pass
+  // through sanitizeProfile almost verbatim (only cardType/state and
+  // an over-cap interval were repaired), so one bad import or merge
+  // could persist string reps, negative stability, a nextReviewAt in
+  // year 9999 (card banished forever), or megabyte unknown fields
+  // that then made every save fail on quota. Cards are now rebuilt
+  // from a field whitelist with clamped numbers/dates/text, and the
+  // same treatment caps the other unbounded profile collections
+  // (seenWords, bookmarks, writings, completed, farmLog...).
+  // Legit saves are unaffected: every field the game writes is in
+  // the whitelist and every cap sits far above real content sizes.
+  const DECK_CARD_LIMIT = 12000;
+  const SEEN_WORD_LIMIT = 12000;
+  function cleanSaveText(v, max) {
+    return typeof v === 'string' ? v.trim().slice(0, max) : '';
+  }
+  function cleanSaveCount(v, max) {
+    return (typeof v === 'number' && Number.isFinite(v) && v > 0)
+      ? Math.min(max, Math.floor(v)) : 0;
+  }
+  // Valid ISO date or null; absurd futures clamp to the allowance so
+  // a corrupt timestamp cannot banish a card or fake a streak.
+  function cleanSaveDate(v, futureDays) {
+    if (typeof v !== 'string' || !v) return null;
+    const ms = new Date(v).getTime();
+    if (!Number.isFinite(ms)) return null;
+    const cap = Date.now() + (futureDays || 1) * 86400000;
+    return new Date(Math.min(ms, cap)).toISOString();
+  }
+  function sanitizeDeckCard(raw, key) {
+    if (!isPlainObject(raw)) return null;
+    const parsedKey = parseCardKey(key);
+    // Legacy cards may lack word (the headword key carried it), but
+    // a content-less object under an arbitrary key is corruption,
+    // not a card — require some card content before adopting the key.
+    const word = cleanSaveText(raw.word, 200)
+      || (parsedKey ? cleanSaveText(parsedKey.word, 200)
+        : (cleanSaveText(raw.meaning, 500) || cleanSaveText(raw.reading, 100))
+          ? cleanSaveText(key, 200) : '');
+    if (!word) return null;
+    const card = {
+      word,
+      reading: cleanSaveText(raw.reading, 100),
+      meaning: cleanSaveText(raw.meaning, 500),
+      exampleJa: cleanSaveText(raw.exampleJa, 1000),
+      exampleKo: cleanSaveText(raw.exampleKo, 1000),
+      source: cleanSaveText(raw.source, 200) || '시부야 탐험',
+      categoryLabel: cleanSaveText(raw.categoryLabel, 100),
+      topicLabel: cleanSaveText(raw.topicLabel, 100),
+      senseKey: /^[A-Za-z0-9_-]{1,64}$/.test(cleanSaveText(raw.senseKey || raw.senseId, 64))
+        ? cleanSaveText(raw.senseKey || raw.senseId, 64) : '',
+      audio: null
+    };
+    const audio = cleanSaveText(raw.audio, 300);
+    if (audio && !/[\s\x00-\x1f]/.test(audio)
+      && (audio.indexOf('assets/') === 0 || audio.indexOf('https://') === 0)) {
+      card.audio = audio;
+    }
+    card.cardType = CARD_TYPES.includes(raw.cardType) ? raw.cardType : inferCardType(card);
+    card.reps = cleanSaveCount(raw.reps, 100000);
+    card.lapses = Math.min(card.reps, cleanSaveCount(raw.lapses, 100000));
+    card.state = CARD_STATES.includes(raw.state)
+      ? raw.state : (card.reps > 0 ? 'review' : 'new');
+    if (card.state === 'new' && card.reps > 0) card.state = 'review';
+    if (card.reps === 0 && card.state === 'review') card.state = 'new';
+    card.step = card.state === 'learning'
+      ? Math.min(LEARNING_STEPS_MIN.length - 1, cleanSaveCount(raw.step, 10))
+      : card.state === 'relearning'
+        ? Math.min(RELEARNING_STEPS_MIN.length - 1, cleanSaveCount(raw.step, 10))
+        : 0;
+    const rawStability = (typeof raw.stability === 'number' && Number.isFinite(raw.stability))
+      ? raw.stability : 0;
+    card.stability = card.state === 'new'
+      ? 0
+      : Number(clamp(rawStability, FSRS_MIN_STABILITY, 3650).toFixed(2));
+    const rawDifficulty = (typeof raw.difficulty === 'number' && Number.isFinite(raw.difficulty))
+      ? raw.difficulty : 5;
+    card.difficulty = Number(clamp(rawDifficulty, 1, 10).toFixed(2));
+    card.intervalDays = card.state === 'review'
+      ? clamp(cleanSaveCount(raw.intervalDays, FSRS_MAX_INTERVAL_CEILING_DAYS),
+          1, FSRS_MAX_INTERVAL_CEILING_DAYS)
+      : 0;
+    card.lastReviewAt = card.reps > 0 ? cleanSaveDate(raw.lastReviewAt, 1) : null;
+    card.queueState = raw.queueState === 'waiting' && card.reps === 0 ? 'waiting' : 'active';
+    card.queuedAt = cleanSaveDate(raw.queuedAt, 1);
+    card.promotedAt = cleanSaveDate(raw.promotedAt, 1);
+    card.queuePriority = (typeof raw.queuePriority === 'number'
+      && Number.isFinite(raw.queuePriority))
+      ? clamp(Math.floor(raw.queuePriority), 0, 120)
+      : queuePriorityForEntry(card);
+    if (card.queueState === 'waiting') {
+      card.nextReviewAt = null;
+    } else if (card.state === 'learning' || card.state === 'relearning') {
+      // A learning step is minutes away; a far-future date is
+      // corruption that would strand the card, so it comes due now.
+      const next = cleanSaveDate(raw.nextReviewAt, 1);
+      card.nextReviewAt = next && new Date(next).getTime() <= Date.now() + 86400000
+        ? next : new Date().toISOString();
+    } else {
+      card.nextReviewAt = cleanSaveDate(raw.nextReviewAt, FSRS_MAX_INTERVAL_CEILING_DAYS);
+    }
+    card.cardKey = deckKeyForEntry(card);
+    return card;
+  }
+  function sanitizeDeck(rawDeck) {
+    const deck = {};
+    if (!isPlainObject(rawDeck)) return deck;
+    let kept = 0;
+    for (const [k, v] of Object.entries(rawDeck)) {
+      if (kept >= DECK_CARD_LIMIT) break;
+      const card = sanitizeDeckCard(v, k);
+      if (!card) continue;
+      const clash = deck[card.cardKey];
+      if (!clash) {
+        deck[card.cardKey] = card;
+        kept++;
+      } else if (cardProgressScore(card) > cardProgressScore(clash)) {
+        mergeCardContent(card, clash);
+        deck[card.cardKey] = card;
+      } else {
+        mergeCardContent(clash, card);
+      }
+    }
+    // Cycle 46 cap, applied to the sanitized deck: intervals beyond
+    // this save's own cap pull back to lastReviewAt + cap (or
+    // now + cap when the last review date itself was corrupt).
+    const maxIntervalDays = fsrsMaxIntervalDays(deck);
+    const nowMs = Date.now();
+    for (const card of Object.values(deck)) {
+      if (card.state !== 'review') continue;
+      if (card.intervalDays > maxIntervalDays) card.intervalDays = maxIntervalDays;
+      const lastMs = card.lastReviewAt ? new Date(card.lastReviewAt).getTime() : NaN;
+      const capMs = (Number.isFinite(lastMs) ? lastMs : nowMs)
+        + maxIntervalDays * 86400000;
+      const nextMs = card.nextReviewAt ? new Date(card.nextReviewAt).getTime() : NaN;
+      if (Number.isFinite(nextMs) && nextMs > capMs) {
+        card.nextReviewAt = new Date(capMs).toISOString();
+      }
+    }
+    return deck;
+  }
+  function sanitizeSeenWords(raw) {
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    let kept = 0;
+    for (const [k, v] of Object.entries(raw)) {
+      if (kept >= SEEN_WORD_LIMIT) break;
+      const key = cleanSaveText(k, 300);
+      if (!key) continue;
+      const at = (typeof v === 'number' && Number.isFinite(v) && v > 0)
+        ? Math.min(v, Date.now() + 86400000) : Date.now();
+      out[key] = Math.floor(at);
+      kept++;
+    }
+    return out;
+  }
+  function sanitizeBookmarks(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const b of raw) {
+      if (out.length >= 500) break;
+      if (!isPlainObject(b)) continue;
+      const type = cleanSaveText(b.type, 40);
+      const id = cleanSaveText(b.id, 120);
+      const title = cleanSaveText(b.title, 300);
+      if (!type || !id || !title || seen.has(type + '|' + id)) continue;
+      seen.add(type + '|' + id);
+      const audio = cleanSaveText(b.audio, 300);
+      out.push({
+        type, id, title,
+        reading: cleanSaveText(b.reading, 100),
+        sub: cleanSaveText(b.sub, 500),
+        exampleJa: cleanSaveText(b.exampleJa, 1000),
+        audio: audio && (audio.indexOf('assets/') === 0 || audio.indexOf('https://') === 0)
+          ? audio : '',
+        savedAt: cleanSaveDate(b.savedAt, 1) || new Date().toISOString()
+      });
+    }
+    return out;
+  }
+  function sanitizeWritings(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const w of raw) {
+      if (out.length >= 20) break;
+      if (!isPlainObject(w)) continue;
+      const original = cleanSaveText(w.original, 2000);
+      const improved = cleanSaveText(w.improved, 2000);
+      if (!original && !improved) continue;
+      out.push({
+        id: cleanSaveText(w.id, 60) || 'w-restored',
+        prompt: cleanSaveText(w.prompt, 300),
+        original, improved,
+        score: clamp(Math.floor(Number(w.score) || 0), 0, 100),
+        createdAt: cleanSaveDate(w.createdAt, 1) || new Date().toISOString()
+      });
+    }
+    return out;
+  }
+  function sanitizeIdList(raw, max) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const v of raw) {
+      if (out.length >= max) break;
+      const id = cleanSaveText(v, 120);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+    }
+    return out;
+  }
+  function sanitizeCountMap(raw, maxEntries) {
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    let kept = 0;
+    for (const [k, v] of Object.entries(raw)) {
+      if (kept >= maxEntries) break;
+      const key = cleanSaveText(k, 120);
+      if (!key) continue;
+      out[key] = cleanSaveCount(v, 100000);
+      kept++;
+    }
+    return out;
+  }
+  function sanitizeFarmLog(raw) {
+    const empty = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {} };
+    if (!isPlainObject(raw)) return empty;
+    return {
+      dateStr: typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr) ? raw.dateStr : '',
+      floors: sanitizeCountMap(raw.floors, 64),
+      chests: sanitizeCountMap(raw.chests, 64),
+      sideQuests: sanitizeCountMap(raw.sideQuests, 128),
+      // Cycle 42 fields the old sanitize dropped, resetting the
+      // outskirts/rare-floor farm decay on every reload.
+      outskirts: sanitizeCountMap(raw.outskirts, 256),
+      rareFloors: sanitizeCountMap(raw.rareFloors, 64)
+    };
+  }
+  function sanitizeBrokenStreak(raw) {
+    if (!isPlainObject(raw)) return null;
+    const previousDays = cleanSaveCount(raw.previousDays, 100000);
+    const needed = clamp(cleanSaveCount(raw.needed, 1000), 1, 1000);
+    if (!previousDays) return null;
+    return {
+      previousDays,
+      repairedCount: Math.min(needed, cleanSaveCount(raw.repairedCount, 1000)),
+      needed,
+      brokenOn: typeof raw.brokenOn === 'string' && parseDateStr(raw.brokenOn)
+        ? raw.brokenOn : ''
+    };
+  }
+  function sanitizeLevelTestResult(raw) {
+    if (!isPlainObject(raw)) return null;
+    const jlpt = ['N1', 'N2', 'N3', 'N4', 'N5'].includes(raw.jlpt) ? raw.jlpt : 'N4';
+    return {
+      score: cleanSaveCount(raw.score, 10000),
+      total: cleanSaveCount(raw.total, 10000),
+      pct: clamp(Math.floor(Number(raw.pct) || 0), 0, 100),
+      weightedPct: clamp(Math.floor(Number(raw.weightedPct) || 0), 0, 100),
+      jlpt,
+      rank: cleanSaveText(raw.rank, 60),
+      takenAt: cleanSaveDate(raw.takenAt, 1) || new Date().toISOString()
+    };
+  }
   function sanitizeProfile(parsed) {
     const base = defaultProfile();
     const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
-    const deck = {};
-    if (isPlainObject(parsed.fsrsDeck)) {
-      // Cycle 46: the cap scales with deck size, so migration uses
-      // this save's own cap instead of the old fixed 90 days.
-      const maxIntervalDays = fsrsMaxIntervalDays(parsed.fsrsDeck);
-      for (const [k, v] of Object.entries(parsed.fsrsDeck)) {
-        if (!isPlainObject(v)) continue;
-        // Cycle 35 migration (additive, non-destructive): card type
-        // and FSRS state are backfilled, and intervals beyond the
-        // cap are pulled back to lastReviewAt + cap so words the old
-        // scheduler banished for 599 days resurface.
-        if (!CARD_TYPES.includes(v.cardType)) v.cardType = inferCardType(v);
-        if (!CARD_STATES.includes(v.state)) {
-          v.state = v.reps > 0 ? 'review' : 'new';
-          v.step = 0;
-        }
-        if (v.state === 'review' && Number(v.intervalDays) > maxIntervalDays) {
-          v.intervalDays = maxIntervalDays;
-          const lastMs = v.lastReviewAt ? new Date(v.lastReviewAt).getTime() : NaN;
-          const nextMs = v.nextReviewAt ? new Date(v.nextReviewAt).getTime() : NaN;
-          if (Number.isFinite(lastMs)) {
-            const capMs = lastMs + maxIntervalDays * 86400000;
-            if (!Number.isFinite(nextMs) || nextMs > capMs) {
-              v.nextReviewAt = new Date(capMs).toISOString();
-            }
-          }
-        }
-        // Cycle 65 migration: legacy decks keyed cards by headword.
-        // Re-key by identity derived from the card's own fields
-        // (type/word/reading/senseKey) and stamp cardKey/senseKey.
-        // The data index is not loaded yet at profile load, so a
-        // sense-less legacy card keeps an empty sense here;
-        // refreshDeckContent adopts the explicit senseKey later via
-        // an exact meaning match and re-keys again. On collision
-        // (two legacy spellings of one variant) the more progressed
-        // card keeps its schedule and absorbs the other's content,
-        // so no progress is lost.
-        if (!String(v.word || '').trim()) v.word = k;
-        v.word = String(v.word).trim();
-        v.senseKey = senseKeyOf(v);
-        v.cardKey = deckKeyForEntry(v);
-        const clash = deck[v.cardKey];
-        if (!clash) {
-          deck[v.cardKey] = v;
-        } else if (cardProgressScore(v) > cardProgressScore(clash)) {
-          mergeCardContent(v, clash);
-          deck[v.cardKey] = v;
-        } else {
-          mergeCardContent(clash, v);
-        }
+    // Cycle 66: unknown top-level fields no longer ride along via
+    // ...parsed — a bloated/corrupt import cannot persist megabytes
+    // of junk that then breaks every quota-limited save. Every field
+    // the game writes is named here or in defaultProfile().
+    const dailyProgress = {};
+    for (const t of [...LEARNING_QUEST_TYPES, ...COMBAT_QUEST_TYPES]) {
+      dailyProgress[t] = cleanSaveCount(
+        parsed.daily && parsed.daily.progress && parsed.daily.progress[t], 100000);
+    }
+    const dailyClaimed = {};
+    if (isPlainObject(parsed.daily && parsed.daily.claimed)) {
+      for (const [k, v] of Object.entries(parsed.daily.claimed)) {
+        const key = cleanSaveText(k, 120);
+        if (key && v === true) dailyClaimed[key] = true;
+        if (Object.keys(dailyClaimed).length >= 64) break;
+      }
+    }
+    const equipped = {};
+    if (isPlainObject(parsed.wardrobe && parsed.wardrobe.equipped)) {
+      for (const [k, v] of Object.entries(parsed.wardrobe.equipped)) {
+        const slot = cleanSaveText(k, 60);
+        const item = cleanSaveText(v, 120);
+        if (slot && item) equipped[slot] = item;
+        if (Object.keys(equipped).length >= 32) break;
       }
     }
     const merged = {
       ...base,
-      ...parsed,
       version: PROFILE_VERSION,
-      xp: Math.max(0, num(parsed.xp, 0)),
-      stamps: num(parsed.stamps, base.stamps),
-      yen: num(parsed.yen, base.yen),
+      xp: clamp(Math.floor(num(parsed.xp, 0)), 0, 100000000),
+      stamps: clamp(Math.floor(num(parsed.stamps, base.stamps)), 0, 100000000),
+      yen: clamp(Math.floor(num(parsed.yen, base.yen)), 0, 1000000000),
       purifiedPct: Math.min(100, Math.max(0, num(parsed.purifiedPct, base.purifiedPct))),
       // Old saves seed the cumulative total from the capped pct, so
       // a 100% player starts tier progress at exactly 100.
-      purifiedTotal: Math.max(
+      purifiedTotal: clamp(Math.max(
         Math.min(100, Math.max(0, num(parsed.purifiedPct, base.purifiedPct))),
-        num(parsed.purifiedTotal, 0)),
-      streakDays: Math.max(1, num(parsed.streakDays, 1)),
-      streakFreezes: Math.max(0, num(parsed.streakFreezes, base.streakFreezes)),
-      fsrsDeck: deck,
-      bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
-      writings: Array.isArray(parsed.writings) ? parsed.writings : [],
-      // Pre-cycle-9 saves have no seenWords; a corrupt (non-object) value
-      // resets to empty instead of breaking the codex. Existing entries
-      // are kept verbatim.
-      seenWords: isPlainObject(parsed.seenWords) ? { ...parsed.seenWords } : {},
-      farmLog: isPlainObject(parsed.farmLog)
-        ? {
-            dateStr: typeof parsed.farmLog.dateStr === 'string' ? parsed.farmLog.dateStr : '',
-            floors: isPlainObject(parsed.farmLog.floors) ? { ...parsed.farmLog.floors } : {},
-            chests: isPlainObject(parsed.farmLog.chests) ? { ...parsed.farmLog.chests } : {},
-            sideQuests: isPlainObject(parsed.farmLog.sideQuests) ? { ...parsed.farmLog.sideQuests } : {}
-          }
-        : { dateStr: '', floors: {}, chests: {}, sideQuests: {} },
-      newCardPromotion: isPlainObject(parsed.newCardPromotion)
-        ? {
-            dateStr: typeof parsed.newCardPromotion.dateStr === 'string' ? parsed.newCardPromotion.dateStr : '',
-            count: Math.max(0, num(parsed.newCardPromotion.count, 0))
-          }
-        : { dateStr: '', count: 0 },
+        num(parsed.purifiedTotal, 0)), 0, 1000000),
+      streakDays: clamp(Math.floor(num(parsed.streakDays, 1)), 1, 100000),
+      lastStudyDate: typeof parsed.lastStudyDate === 'string'
+        && parseDateStr(parsed.lastStudyDate) ? parsed.lastStudyDate : null,
+      streakFreezes: clamp(Math.floor(num(parsed.streakFreezes, base.streakFreezes)), 0, 1000),
+      brokenStreak: sanitizeBrokenStreak(parsed.brokenStreak),
+      jlptLevel: ['N1', 'N2', 'N3', 'N4', 'N5'].includes(parsed.jlptLevel)
+        ? parsed.jlptLevel : base.jlptLevel,
+      furiganaOn: parsed.furiganaOn !== false,
+      pitchAccentOn: parsed.pitchAccentOn !== false,
+      fsrsDeck: sanitizeDeck(parsed.fsrsDeck),
+      seenWords: sanitizeSeenWords(parsed.seenWords),
+      farmLog: sanitizeFarmLog(parsed.farmLog),
+      newCardPromotion: {
+        dateStr: typeof (parsed.newCardPromotion && parsed.newCardPromotion.dateStr) === 'string'
+          && parseDateStr(parsed.newCardPromotion.dateStr)
+          ? parsed.newCardPromotion.dateStr : '',
+        count: cleanSaveCount(parsed.newCardPromotion && parsed.newCardPromotion.count, 10000)
+      },
+      bookmarks: sanitizeBookmarks(parsed.bookmarks),
       completed: {
-        ...base.completed,
-        ...(isPlainObject(parsed.completed) ? parsed.completed : {}),
-        keigo: Array.isArray(parsed.completed && parsed.completed.keigo) ? parsed.completed.keigo : [],
-        diaries: Array.isArray(parsed.completed && parsed.completed.diaries) ? parsed.completed.diaries : [],
-        quotes: Array.isArray(parsed.completed && parsed.completed.quotes) ? parsed.completed.quotes : [],
-        signs: num(parsed.completed && parsed.completed.signs, 0),
-        parries: num(parsed.completed && parsed.completed.parries, 0),
-        writings: num(parsed.completed && parsed.completed.writings, 0)
+        keigo: sanitizeIdList(parsed.completed && parsed.completed.keigo, 1000),
+        diaries: sanitizeIdList(parsed.completed && parsed.completed.diaries, 1000),
+        quotes: sanitizeIdList(parsed.completed && parsed.completed.quotes, 1000),
+        signs: cleanSaveCount(parsed.completed && parsed.completed.signs, 1000000),
+        parries: cleanSaveCount(parsed.completed && parsed.completed.parries, 1000000),
+        writings: cleanSaveCount(parsed.completed && parsed.completed.writings, 1000000)
       },
       daily: {
-        ...base.daily,
-        ...(isPlainObject(parsed.daily) ? parsed.daily : {}),
-        progress: { ...base.daily.progress, ...((parsed.daily && parsed.daily.progress) || {}) },
-        claimed: { ...((parsed.daily && parsed.daily.claimed) || {}) }
+        dateStr: typeof (parsed.daily && parsed.daily.dateStr) === 'string'
+          && parseDateStr(parsed.daily.dateStr) ? parsed.daily.dateStr : '',
+        progress: dailyProgress,
+        floors: Array.isArray(parsed.daily && parsed.daily.floors)
+          ? [...new Set(parsed.daily.floors
+              .map((f) => Math.floor(Number(f)))
+              .filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))]
+          : [],
+        claimed: dailyClaimed
       },
       wardrobe: {
-        owned: Array.isArray(parsed.wardrobe && parsed.wardrobe.owned) ? parsed.wardrobe.owned : [],
-        equipped: isPlainObject(parsed.wardrobe && parsed.wardrobe.equipped)
-          ? parsed.wardrobe.equipped : {},
-        activeItemId: (parsed.wardrobe && parsed.wardrobe.activeItemId)
-          || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
-      }
+        owned: sanitizeIdList(parsed.wardrobe && parsed.wardrobe.owned, 500),
+        equipped,
+        activeItemId: cleanSaveText(parsed.wardrobe && parsed.wardrobe.activeItemId, 120)
+          || Object.values(equipped).find(Boolean) || null
+      },
+      activeCharacter: CHARACTERS.some((c) => c.id === parsed.activeCharacter)
+        ? parsed.activeCharacter : 'shiba',
+      writings: sanitizeWritings(parsed.writings),
+      levelTestResult: sanitizeLevelTestResult(parsed.levelTestResult)
     };
     merged._rev = Sync ? Sync.revOf(parsed) : 0;
-    if (typeof parsed._writer !== 'string') delete merged._writer;
-    if (typeof parsed._savedAt !== 'number') delete merged._savedAt;
+    if (typeof parsed._writer === 'string') merged._writer = cleanSaveText(parsed._writer, 120);
+    if (typeof parsed._savedAt === 'number' && Number.isFinite(parsed._savedAt)) {
+      merged._savedAt = parsed._savedAt;
+    }
     merged.rewardCooldowns = sanitizeRewardCooldowns(parsed.rewardCooldowns);
     merged.reviewLog = sanitizeReviewLog(parsed.reviewLog);
     merged.weeklyGoal = sanitizeWeeklyGoal(parsed.weeklyGoal);
     merged.shopRegular = sanitizeShopRegular(parsed.shopRegular);
     merged.npcAffinity = sanitizeNpcAffinity(parsed.npcAffinity);
     merged.level = calculateLevel(merged.xp || 0);
-    if (!CHARACTERS.some((c) => c.id === merged.activeCharacter)) merged.activeCharacter = 'shiba';
     merged.petBond = sanitizePetBond(parsed.petBond);
     return merged;
   }
@@ -1486,23 +1731,35 @@
       profile._writer = tabId;
       profile._savedAt = Date.now();
       const raw = JSON.stringify(profile);
-      if (prev && prev !== raw && prevObj) {
-        // Keep the previous *valid* value as the backup buffer; never
-        // overwrite a good backup with a corrupt main value.
-        localStorage.setItem(STORAGE_KEY + '_bak', prev);
-      }
-      localStorage.setItem(STORAGE_KEY, raw);
+      // Cycle 66: main-first quota-resilient write (see save-sync).
+      // The previous *valid* value still becomes the backup buffer;
+      // a corrupt main value never overwrites a good backup.
+      const result = Sync && Sync.writeWithBackup
+        ? Sync.writeWithBackup(localStorage, STORAGE_KEY, raw, prev, !!prevObj)
+        : (() => {
+            try { localStorage.setItem(STORAGE_KEY, raw); return { ok: true }; }
+            catch (e) { return { ok: false }; }
+          })();
+      if (!result.ok) { notifySaveFailure(); return false; }
+      saveFailureNotified = false;
       baseRev = profile._rev;
       if (Sync) baseSnapshot = Sync.clone(profile);
-    } catch (e) { notifySaveFailure(); }
+      return true;
+    } catch (e) { notifySaveFailure(); return false; }
   }
   function flushSaveProfile() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
     if (!saveDirty) return false;
-    saveDirty = false;
-    saveDirtySince = 0;
-    writeProfileNow();
-    return true;
+    // Cycle 66: a failed flush keeps the dirty flag and retries —
+    // the old code cleared it before writing, so a quota failure
+    // silently dropped the progress until the next unrelated save.
+    if (writeProfileNow()) {
+      saveDirty = false;
+      saveDirtySince = 0;
+      return true;
+    }
+    saveTimer = setTimeout(() => { saveTimer = 0; flushSaveProfile(); }, 30000);
+    return false;
   }
   // Save import overwrites localStorage then reloads; a pending
   // debounced write (or the reload's beforeunload flush) must not

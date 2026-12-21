@@ -54,7 +54,7 @@
   }
   // Cycle 37: keep only the newest corrupt quarantine copy for this
   // key; accumulated copies eat the quota that saves then fail on.
-  function pruneCorruptBackups() {
+  function pruneCorruptBackups(keep) {
     try {
       const prefix = STORAGE_KEY + '_corrupt_';
       const keys = [];
@@ -64,7 +64,7 @@
       }
       keys.sort((a, b) => (Number(b.slice(prefix.length)) || 0)
         - (Number(a.slice(prefix.length)) || 0));
-      keys.slice(1).forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+      keys.slice(keep === undefined ? 1 : keep).forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
     } catch (e) { /* storage unavailable */ }
   }
   function notifyStorageRecovered(message) {
@@ -75,75 +75,163 @@
       }, 0);
     } catch (e) { /* toast is cosmetic */ }
   }
+  // Cycle 66: bounded whitelist sanitize (same quota rationale as
+  // study-engine sanitizeProfile). Unknown top-level fields and
+  // unbounded inventory/quest/stamp collections no longer persist.
+  function cleanStateText(v, max) {
+    return typeof v === 'string' ? v.trim().slice(0, max) : '';
+  }
+  function cleanStateCount(v, max) {
+    return (typeof v === 'number' && Number.isFinite(v) && v > 0)
+      ? Math.min(max, Math.floor(v)) : 0;
+  }
+  function cleanStateIdList(raw, max) {
+    if (!Array.isArray(raw)) return [];
+    const out = []; const seen = new Set();
+    for (const v of raw) {
+      if (out.length >= max) break;
+      const id = cleanStateText(v, 120);
+      if (!id || seen.has(id)) continue;
+      seen.add(id); out.push(id);
+    }
+    return out;
+  }
+  function cleanStateCountMap(raw, maxEntries) {
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    let kept = 0;
+    for (const [k, v] of Object.entries(raw)) {
+      if (kept >= maxEntries) break;
+      const key = cleanStateText(k, 120);
+      const count = cleanStateCount(v, 1000000);
+      if (!key || !count) continue;
+      out[key] = count; kept++;
+    }
+    return out;
+  }
   function sanitizeState(parsed) {
     const base = defaultState();
     const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
+    const ownedWeapons = cleanStateIdList(parsed.ownedWeapons, 100);
+    if (!ownedWeapons.length) ownedWeapons.push('bokuto');
+    const equippedWeapon = ownedWeapons.includes(parsed.equippedWeapon)
+      ? parsed.equippedWeapon : ownedWeapons[0];
+    const activeQuests = {};
+    if (isPlainObject(parsed.activeQuests)) {
+      let kept = 0;
+      for (const [qid, q] of Object.entries(parsed.activeQuests)) {
+        if (kept >= 128) break;
+        const id = cleanStateText(qid, 120);
+        if (!id || !isPlainObject(q)) continue;
+        const visitedShops = {};
+        if (isPlainObject(q.visitedShops)) {
+          for (const [shopId, v] of Object.entries(q.visitedShops)) {
+            const sid = cleanStateText(shopId, 120);
+            if (sid && v) visitedShops[sid] = true;
+            if (Object.keys(visitedShops).length >= 64) break;
+          }
+        }
+        activeQuests[id] = {
+          kills: cleanStateCountMap(q.kills, 128),
+          lessons: cleanStateCount(q.lessons, 100000),
+          visitedShops,
+          delivered: q.delivered === true,
+          startedAt: cleanStateCount(q.startedAt, Date.now() + 86400000)
+        };
+        kept++;
+      }
+    }
+    const stamps = {};
+    if (isPlainObject(parsed.stamps)) {
+      let kept = 0;
+      for (const [spotId, v] of Object.entries(parsed.stamps)) {
+        if (kept >= 128) break;
+        const id = cleanStateText(spotId, 120);
+        if (!id || !isPlainObject(v)) continue;
+        stamps[id] = {
+          first: cleanStateCount(v.first, Date.now() + 86400000) || Date.now(),
+          lastDay: typeof v.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.lastDay)
+            ? v.lastDay : ''
+        };
+        kept++;
+      }
+    }
+    const storyFlags = {};
+    if (isPlainObject(parsed.storyFlags)) {
+      let kept = 0;
+      for (const [k, v] of Object.entries(parsed.storyFlags)) {
+        if (kept >= 128) break;
+        const id = cleanStateText(k, 120);
+        if (id && (v === 'best' || v === 'rude' || v === 'plain')) {
+          storyFlags[id] = v; kept++;
+        }
+      }
+    }
+    const mobDex = {};
+    if (isPlainObject(parsed.mobDex)) {
+      let kept = 0;
+      for (const [k, v] of Object.entries(parsed.mobDex)) {
+        if (kept >= 256) break;
+        const id = cleanStateText(k, 120);
+        if (!id || !isPlainObject(v)) continue;
+        mobDex[id] = {
+          kills: cleanStateCount(v.kills, 1000000),
+          firstAt: typeof v.firstAt === 'number' && Number.isFinite(v.firstAt) && v.firstAt > 0
+            ? Math.min(v.firstAt, Date.now() + 86400000) : null,
+          ...(v.seeded === true ? { seeded: true } : {})
+        };
+        kept++;
+      }
+    }
+    const unlockedElevators = Array.isArray(parsed.unlockedElevators)
+      ? [...new Set(parsed.unlockedElevators
+          .map((f) => Math.floor(Number(f)))
+          .filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))].sort((a, b) => a - b)
+      : [];
     return {
       ...base,
-      ...parsed,
       version: 2,
       _rev: Sync ? Sync.revOf(parsed) : 0,
-      ...(typeof parsed._writer === 'string' ? { _writer: parsed._writer } : {}),
-      ...(typeof parsed._savedAt === 'number' ? { _savedAt: parsed._savedAt } : {}),
-      inventory: isPlainObject(parsed.inventory) ? { ...parsed.inventory } : { ...base.inventory },
-      ownedWeapons: Array.isArray(parsed.ownedWeapons) && parsed.ownedWeapons.length ? parsed.ownedWeapons : ['bokuto'],
-      equippedWeapon: typeof parsed.equippedWeapon === 'string' && parsed.equippedWeapon ? parsed.equippedWeapon : 'bokuto',
-      activeQuests: isPlainObject(parsed.activeQuests) ? parsed.activeQuests : {},
-      completedQuests: Array.isArray(parsed.completedQuests) ? parsed.completedQuests : [],
-      trackedQuestId: typeof parsed.trackedQuestId === 'string' ? parsed.trackedQuestId : base.trackedQuestId,
-      maxFloorReached: Math.max(0, num(parsed.maxFloorReached, 0)),
-      unlockedElevators: Array.isArray(parsed.unlockedElevators) && parsed.unlockedElevators.length ? parsed.unlockedElevators : [1],
-      // Cycle 13 migration: pre-cycle-13 saves have no stamps/street;
-      // corrupt values reset to empty instead of breaking the rally.
-      stamps: isPlainObject(parsed.stamps) ? { ...parsed.stamps } : {},
-      street: isPlainObject(parsed.street)
-        ? {
-            postboxDay: typeof parsed.street.postboxDay === 'string' ? parsed.street.postboxDay : '',
-            vendingBuys: Math.max(0, Number(parsed.street.vendingBuys) || 0)
-          }
-        : { postboxDay: '', vendingBuys: 0 },
-      // Cycle 16 migration: storyFlags keeps only valid tone values;
-      // anything else (corrupt types, unknown tones) drops out.
-      storyFlags: (() => {
-        const out = {};
-        if (isPlainObject(parsed.storyFlags)) {
-          for (const [k, v] of Object.entries(parsed.storyFlags)) {
-            if (v === 'best' || v === 'rude' || v === 'plain') out[k] = v;
-          }
-        }
-        return out;
-      })(),
+      ...(typeof parsed._writer === 'string'
+        ? { _writer: cleanStateText(parsed._writer, 120) } : {}),
+      ...(typeof parsed._savedAt === 'number' && Number.isFinite(parsed._savedAt)
+        ? { _savedAt: parsed._savedAt } : {}),
+      inventory: isPlainObject(parsed.inventory)
+        ? cleanStateCountMap(parsed.inventory, 256) : { ...base.inventory },
+      ownedWeapons,
+      equippedWeapon,
+      activeQuests,
+      completedQuests: cleanStateIdList(parsed.completedQuests, 1000),
+      trackedQuestId: cleanStateText(parsed.trackedQuestId, 120) || base.trackedQuestId,
+      maxFloorReached: Math.min(20, cleanStateCount(parsed.maxFloorReached, 20)),
+      unlockedElevators: unlockedElevators.length ? unlockedElevators : [1],
+      stamps,
+      street: {
+        postboxDay: typeof (parsed.street && parsed.street.postboxDay) === 'string'
+          && /^\d{4}-\d{2}-\d{2}$/.test(parsed.street.postboxDay)
+          ? parsed.street.postboxDay : '',
+        vendingBuys: cleanStateCount(parsed.street && parsed.street.vendingBuys, 1000000)
+      },
+      storyFlags,
       endingSeen: parsed.endingSeen === true,
-      ngPlus: isPlainObject(parsed.ngPlus)
-        ? { cycle: Math.max(0, Math.floor(num(parsed.ngPlus.cycle, 0))), startedAt: Math.max(0, num(parsed.ngPlus.startedAt, 0)) }
-        : { cycle: 0, startedAt: 0 },
-      // Cycle 23 migration: pre-cycle-23 saves have no mobDex; corrupt
-      // entries drop out, valid ones keep kills/firstAt/seeded.
-      mobDex: (() => {
-        const out = {};
-        if (isPlainObject(parsed.mobDex)) {
-          for (const [k, v] of Object.entries(parsed.mobDex)) {
-            if (!isPlainObject(v)) continue;
-            out[k] = {
-              kills: Math.max(0, Math.floor(num(v.kills, 0))),
-              firstAt: typeof v.firstAt === 'number' && Number.isFinite(v.firstAt) && v.firstAt > 0 ? v.firstAt : null,
-              ...(v.seeded === true ? { seeded: true } : {})
-            };
-          }
-        }
-        return out;
-      })(),
+      ngPlus: {
+        cycle: cleanStateCount(parsed.ngPlus && parsed.ngPlus.cycle, 1000),
+        startedAt: cleanStateCount(parsed.ngPlus && parsed.ngPlus.startedAt,
+          Date.now() + 86400000)
+      },
+      mobDex,
       // Cycle 61: buff shape is sanitized/migrated (legacy single
       // expiresAt -> per-stat expiries); corrupt values drop out.
       activeBuff: normalizeBuff(parsed.activeBuff),
       mobDexSeeded: parsed.mobDexSeeded === true,
       stats: {
-        totalKills: Math.max(0, num(parsed.stats && parsed.stats.totalKills, 0)),
-        totalGathered: Math.max(0, num(parsed.stats && parsed.stats.totalGathered, 0)),
-        floorsCleared: Math.max(0, num(parsed.stats && parsed.stats.floorsCleared, 0))
+        totalKills: cleanStateCount(parsed.stats && parsed.stats.totalKills, 100000000),
+        totalGathered: cleanStateCount(parsed.stats && parsed.stats.totalGathered, 100000000),
+        floorsCleared: Math.min(20, cleanStateCount(parsed.stats && parsed.stats.floorsCleared, 20))
       }
     };
   }
+
   function loadState() {
     pruneCorruptBackups();
     let raw = null;
@@ -160,10 +248,10 @@
             return recovered;
           }
         } catch (e2) { /* backup unusable too; quarantine below */ }
+        pruneCorruptBackups(0); // cycle 66: free quota before copying
         try {
           localStorage.setItem(STORAGE_KEY + '_corrupt_' + Date.now(), raw);
         } catch (e3) { /* storage unavailable */ }
-        pruneCorruptBackups();
         notifyStorageRecovered('모험 저장 데이터를 읽지 못해 원본을 보관하고 새로 시작했어요.');
         return defaultState();
       }
@@ -242,12 +330,18 @@
       state._writer = tabId;
       state._savedAt = Date.now();
       const raw = JSON.stringify(state);
-      if (prev && prev !== raw && prevObj) {
-        localStorage.setItem(STORAGE_KEY + '_bak', prev);
-      }
-      localStorage.setItem(STORAGE_KEY, raw);
+      // Cycle 66: main-first quota-resilient write (see save-sync).
+      const result = Sync && Sync.writeWithBackup
+        ? Sync.writeWithBackup(localStorage, STORAGE_KEY, raw, prev, !!prevObj)
+        : (() => {
+            try { localStorage.setItem(STORAGE_KEY, raw); return { ok: true }; }
+            catch (e) { return { ok: false }; }
+          })();
+      if (!result.ok) throw new Error('save write failed');
+      saveFailureNotified = false;
       baseRev = state._rev;
       if (Sync) baseSnapshot = Sync.clone(state);
+      return true;
     } catch (e) {
       // Cycle 37: surface save failure once per session instead of
       // silently dropping adventure progress.
@@ -255,15 +349,20 @@
         saveFailureNotified = true;
         notifyStorageRecovered('모험 기록 저장에 실패했어요. 브라우저 저장 공간이 가득 찼을 수 있어요 — 설정에서 저장 파일을 내보내 백업해 주세요.');
       }
+      return false;
     }
   }
   function flushSave() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
     if (!saveDirty) return false;
-    saveDirty = false;
-    saveDirtySince = 0;
-    writeStateNow();
-    return true;
+    // Cycle 66: keep dirty + retry on failure (see study-engine).
+    if (writeStateNow()) {
+      saveDirty = false;
+      saveDirtySince = 0;
+      return true;
+    }
+    saveTimer = setTimeout(() => { saveTimer = 0; flushSave(); }, 30000);
+    return false;
   }
   // Save import overwrites localStorage then reloads; a pending
   // write must not clobber the imported state (see study-engine).
