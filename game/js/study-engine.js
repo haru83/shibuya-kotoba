@@ -6721,6 +6721,59 @@
     };
   }
 
+  // Cycle 146: review-schedule guide. Why only some waiting words
+  // promote today, why a rating button is capped, and when cards
+  // come back all lived in engine constants (session goal 10, new
+  // cards 10/day tapered by the coming week's forecast, learning
+  // steps 1/10 min, deck-scaled interval cap, calibrated rating
+  // caps). This read model surfaces the live workload plus those
+  // rules without promoting, submitting, or mutating the deck;
+  // callers may pass a workload/suspended count to avoid rescans.
+  function getReviewScheduleGuide(opts) {
+    const o = opts || {};
+    const w = o.workload && typeof o.workload === 'object'
+      ? o.workload : getReviewWorkload(o.now);
+    const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+    const suspendedCount = o.suspendedCount != null
+      ? num(o.suspendedCount)
+      : Object.values(profile.fsrsDeck || {}).filter((c) => c && c.suspended).length;
+    const forecast = Array.isArray(w.forecast)
+      ? w.forecast.slice(0, 7).map(num) : [0, 0, 0, 0, 0, 0, 0];
+    while (forecast.length < 7) forecast.push(0);
+    return {
+      sessionGoal: REVIEW_SESSION_GOAL,
+      newCardDailyLimit: NEW_CARD_DAILY_LIMIT,
+      dueToday: num(w.dueToday),
+      waitingCount: num(w.waitingCount),
+      promotedToday: num(w.promotedToday),
+      promotionQuota: num(w.promotionQuota),
+      activeReviewCards: num(w.activeReviewCards),
+      suspendedCount,
+      maxIntervalDays: num(w.maxIntervalDays) || FSRS_MAX_INTERVAL_DAYS,
+      intervalCapFloorDays: FSRS_MAX_INTERVAL_DAYS,
+      intervalCapCeilingDays: FSRS_MAX_INTERVAL_CEILING_DAYS,
+      forecast,
+      forecastTotal: forecast.reduce((a, b) => a + b, 0),
+      futureAverage: Number(w.futureAverage) || 0,
+      futurePeak: num(w.futurePeak),
+      learningStepsMin: LEARNING_STEPS_MIN.slice(),
+      relearningStepsMin: RELEARNING_STEPS_MIN.slice(),
+      ratingCaps: {
+        wrong: calibratedRating({ rating: 4, correct: false }),
+        hint: calibratedRating({ rating: 4, correct: true, hintUsed: true }),
+        slow: calibratedRating({ rating: 4, correct: true, elapsedMs: 20001 }),
+        normal: calibratedRating({ rating: 4, correct: true, elapsedMs: 10000 }),
+        fast: calibratedRating({ rating: 4, correct: true, mode: 'listening', elapsedMs: 6000 }),
+        recognition: calibratedRating({ rating: 4, elapsedMs: 10000 }),
+        recognitionSlow: calibratedRating({ rating: 4, elapsedMs: 20001 }),
+      },
+      promotionNote: '새 카드는 하루 최대 10개까지, 오늘 예정량이 세션 목표 10개를 넘지 않는 선에서 승격돼요. 다음 주 예정 평균이 6개 이상이면 5개, 7.5개 이상이면 2개, 9개 이상(또는 하루 16개 이상)이면 오늘은 승격을 쉬어요',
+      intervalNote: '맞힐수록 간격이 길어지고, 예정일이 몰린 날은 가까운 날 중 가장 한가한 날로 살짝 옮겨요. 간격 상한은 복습 중인 카드 수에 따라 90~365일 사이에서 정해져요',
+      stepNote: '새 카드와 틀린 카드는 바로 졸업하지 않아요. 학습 단계(1분→10분)를 통과해야 긴 간격으로 넘어가고, 복습 중 틀리면 재학습 10분 뒤에 다시 만나요',
+      ratingNote: '평가는 답안 결과로 상한이 정해져요. 오답은 다시(1), 힌트 사용·20초 초과는 어려움(2)까지, 보통 정답은 알맞음(3)까지, 6초 안에 맞힌 객관식만 쉬움(4)이 열려요. 단어 보기(자기 평가)는 쉬움이 없어요',
+    };
+  }
+
   const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
   const LEVEL_TEST_DOMAIN_TIPS = {
     keigo: 'NPC 경어 회화로 실전 표현을 익혀보세요.',
@@ -7261,6 +7314,7 @@
     getRareEventGuide,
     getSpecialModeGuide,
     getDailyQuestGuide,
+    getReviewScheduleGuide,
     SIGN_FULL_REWARD_PER_DAY,
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,

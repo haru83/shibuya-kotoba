@@ -1968,6 +1968,40 @@
     });
   }
 
+  // Cycle 146: review-schedule rules. Promotion taper, learning
+  // steps, interval cap and rating caps lived in engine code;
+  // the review tab now explains them under the deck manager.
+  function reviewScheduleGuideHtml() {
+    if (!Study.getReviewScheduleGuide) return '';
+    const g = Study.getReviewScheduleGuide();
+    const dayLabel = ['오늘', '내일', '모레', '3일 뒤', '4일 뒤', '5일 뒤', '6일 뒤'];
+    const rows = [
+      { head: `오늘 세션 목표 ${g.sessionGoal}개 · 오늘 예정 ${g.dueToday}개`,
+        detail: `세션은 한 번에 ${g.sessionGoal}개까지예요. 예정이 더 남아도 오늘은 여기까지 해도 되고, 한 세션 더 할 수도 있어요` },
+      { head: `새 카드 승격 오늘 ${g.promotedToday}/${g.newCardDailyLimit}개 · 지금 ${g.promotionQuota}개 더 가능`,
+        detail: `대기 중 ${g.waitingCount}개 · ${g.promotionNote}` },
+      { head: `앞으로 7일 예정 ${g.forecastTotal}개`,
+        detail: g.forecast.map((c, i) => `${dayLabel[i]} ${c}개`).join(' · ')
+          + ` · 다음 주 하루 평균 ${g.futureAverage}개, 가장 많은 날 ${g.futurePeak}개` },
+      { head: `학습 단계 ${g.learningStepsMin.join('분 → ')}분 · 재학습 ${g.relearningStepsMin.join('분')}분`,
+        detail: g.stepNote },
+      { head: `간격 상한 ${g.maxIntervalDays}일 (복습 중 ${g.activeReviewCards}장)`,
+        detail: g.intervalNote },
+      { head: '평가 상한 · 오답 다시 / 힌트·느린 정답 어려움 / 빠른 정답만 쉬움',
+        detail: g.ratingNote },
+    ].map((row) => `
+      <div class="daily-reward-row review-schedule-row">
+        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
+        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
+      </div>`).join('');
+    return `
+      <div class="phone-section-label">${ico('repeat')} 복습 스케줄 안내</div>
+      <div class="phone-card daily-reward-guide review-schedule-guide">
+        <div class="daily-reward-summary review-schedule-guide-summary"><strong>오늘 예정 ${g.dueToday}개 · 대기 ${g.waitingCount}개 · 승격 가능 ${g.promotionQuota}개</strong><span>복습 중 ${g.activeReviewCards}장${g.suspendedCount ? ` · 보류 ${g.suspendedCount}장` : ''} · 앞으로 7일 ${g.forecastTotal}개</span></div>
+        ${rows}
+      </div>`;
+  }
+
   // --- TAB 2: FSRS-4.5 REVIEW SESSION (cycle 15: bounded session) ---
   function renderReviewTab() {
     if (!reviewSession) startReviewSession();
@@ -1989,6 +2023,7 @@
           ${weaknessHtml()}
         </div>
         ${deckManageHtml()}
+        ${reviewScheduleGuideHtml()}
       `;
       bindWeeklyClaim(renderReviewTab);
       bindDeckManage();
@@ -2027,6 +2062,7 @@
           ${weaknessHtml()}
         </div>
         ${deckManageHtml()}
+        ${reviewScheduleGuideHtml()}
       `;
       bindWeeklyClaim(renderReviewTab);
       bindDeckManage();
@@ -2181,6 +2217,7 @@
         ` : '')}
       </div>
       ${deckManageHtml()}
+        ${reviewScheduleGuideHtml()}
     `;
     bindDeckManage();
 

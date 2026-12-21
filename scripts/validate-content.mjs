@@ -2807,6 +2807,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 145 daily-quest guide checked');
 }
 
+// Cycle 146: review-schedule guide must stay wired and the
+// session/promotion/step/rating constants it explains must not
+// drift from the engine rules.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getReviewScheduleGuide(') || !engine.includes('getReviewScheduleGuide,')) {
+    fatal.push('study-engine.js: cycle 146 getReviewScheduleGuide missing or not exported');
+  }
+  if ((studyUi.match(/\$\{reviewScheduleGuideHtml\(\)\}/g) || []).length !== 3
+    || !studyUi.includes('review-schedule-guide-summary')
+    || !studyUi.includes('review-schedule-row') || !studyUi.includes('Study.getReviewScheduleGuide')) {
+    fatal.push('study-ui.js: cycle 146 review-schedule guide missing from review tab states');
+  }
+  for (const lit of ['const REVIEW_SESSION_GOAL = 10;',
+    'const NEW_CARD_DAILY_LIMIT = 10;',
+    'const LEARNING_STEPS_MIN = [1, 10];',
+    'const RELEARNING_STEPS_MIN = [10];',
+    'const FSRS_MAX_INTERVAL_DAYS = 90;',
+    'const FSRS_MAX_INTERVAL_CEILING_DAYS = 365;',
+    'if (futureAverage >= 9 || futurePeak >= 16) forecastQuota = 0;',
+    'else if (futureAverage >= 7.5 || futurePeak >= 13) forecastQuota = 2;',
+    'else if (futureAverage >= 6 || futurePeak >= 11) forecastQuota = 5;',
+    'REVIEW_SESSION_GOAL - dueToday',
+    'Number(o.elapsedMs) > 20000',
+    'Number(o.elapsedMs) <= 6000']) {
+    if (!engine.includes(lit)) {
+      fatal.push(`study-engine.js: cycle 146 review-schedule constant drifted (${lit})`);
+    }
+  }
+  console.log('cycle 146 review-schedule guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
