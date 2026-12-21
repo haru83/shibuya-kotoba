@@ -394,6 +394,33 @@ function surfaceCandidates(word, reading) {
     const stem = w.slice(0, -1);
     if (stem.length >= 2 || /[一-龯]/.test(stem)) out.push(stem);
   }
+  // Cycle 178: mirror the runtime variant candidates
+  // (study-engine wordSurfaceCandidates) so coverage here matches
+  // what keigoVocabEntry/diaryVocabEntry can actually extract.
+  if (/ない$/.test(w) && w.length >= 3) {
+    out.push(w.slice(0, -2), w.slice(0, -2) + 'ございません',
+      w.slice(0, -2) + 'ありません');
+    if (/らない$/.test(w)) out.push(w.slice(0, -3) + 'りません');
+  }
+  if (/ずる$/.test(w)) out.push(w.slice(0, -2) + 'じ');
+  if (/てくる$/.test(w)) out.push(w.slice(0, -2) + 'き');
+  if (w.includes('いただける')) out.push('いただけ');
+  const masuTail = { 'く': 'き', 'ぐ': 'ぎ', 'す': 'し', 'つ': 'ち',
+    'ぬ': 'に', 'ぶ': 'び', 'む': 'み', 'う': 'い', 'る': 'り' }[tail];
+  if (masuTail && w.length >= 2) out.push(w.slice(0, -1) + masuTail);
+  if (/い$/.test(w) && w.length >= 3) {
+    out.push(w.slice(0, -1) + 'か');
+    if (/しい$/.test(w) && w.length >= 4) out.push(w.slice(0, -2) + 'か');
+  }
+  if (/^[一-龯]{4}$/.test(w)) {
+    for (const p of ['の', 'を', 'で', 'に']) out.push(w.slice(0, 2) + p + w.slice(2));
+  }
+  if (w.length >= 5 && w.includes('が')) out.push(w.replace('が', 'の'));
+  if (w.length >= 5 && w.includes('の')) out.push(w.replace('の', 'が'));
+  if (w.length >= 7) {
+    const lastKanji = Math.max(...[...w].map((ch, i) => /[一-龯]/.test(ch) ? i : -1));
+    if (lastKanji >= 2 && w.slice(lastKanji).length >= 4) out.push(w.slice(lastKanji));
+  }
   return [...new Set(out.filter(Boolean))];
 }
 const keigoVocab = keigo.flatMap((l) => (l.vocab || []).map((v) => ({ l, v })));
@@ -402,7 +429,7 @@ const keigoCovered = keigoVocab.filter(({ l, v }) =>
     (l.dialogue || []).some((t) => t.text.includes(c)))).length;
 const keigoMissingReading = keigoVocab.filter(({ v }) => !v.reading).length;
 console.log(`lesson cards: keigo example coverage ${keigoCovered}/${keigoVocab.length}, stored reading missing ${keigoMissingReading} (runtime derivation + overrides cover all)`);
-if (keigoCovered < 897) warn.push(`keigo: example extraction coverage dropped to ${keigoCovered} (baseline 897)`);
+if (keigoCovered < keigoVocab.length) warn.push(`keigo: example extraction coverage dropped to ${keigoCovered}/${keigoVocab.length} (cycle 178: full coverage)`);
 const splitJa = (t) => (String(t || '').match(/[^。！？!?]+[。！？!?]?/g) || []).filter(Boolean);
 const splitKo = (t) => String(t || '').split(/(?<=[.!?。])\s+/).filter(Boolean);
 let diaryMisaligned = 0;
@@ -416,7 +443,7 @@ const diaryCovered = diaryVocab.filter(({ d, v }) => {
   return surfaceCandidates(v.word, v.reading).some((c) => plain.includes(c));
 }).length;
 console.log(`lesson cards: diary example coverage ${diaryCovered}/${diaryVocab.length}, JP/KO sentence misalignment ${diaryMisaligned}/${diaries.length}`);
-if (diaryCovered < 1479) warn.push(`diary: example extraction coverage dropped to ${diaryCovered} (baseline 1479)`);
+if (diaryCovered < diaryVocab.length) warn.push(`diary: example extraction coverage dropped to ${diaryCovered}/${diaryVocab.length} (cycle 178: full coverage)`);
 if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO sentence alignment (paired example translation falls back)`);
 
 
@@ -3743,6 +3770,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!engine.includes(lit)) fatal.push(`study-engine.js: cycle 177 seed mixing missing: ${lit}`);
   }
   console.log('cycle 177 daily quest pools checked');
+}
+
+// Cycle 178: lesson example coverage 897/907 + 1479/1500 -> full.
+// 31 vocab entries had no extractable example: conjugated or
+// rephrased surfaces (存じます, ございません, 経費の精算,
+// 身の引き締まる) plus diary-body typos (撫て, 枯た, 見下す,
+// 定期性…). Runtime variant candidates + diary typo fixes close
+// the gap; keigo dialogue text is recorded audio, so it is never
+// edited to fit the headword.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const lit of ["kind === 'variant'", 'ございません', 'いただける',
+    'masuTail', "'存ずる': 'ぞんずる'", "'つぐ': 'つぐ'"]) {
+    if (!engine.includes(lit)) fatal.push(`study-engine.js: cycle 178 variant candidate missing: ${lit}`);
+  }
+  if (keigoCovered !== keigoVocab.length) {
+    fatal.push(`keigo: cycle 178 example coverage ${keigoCovered}/${keigoVocab.length} not full`);
+  }
+  if (diaryCovered !== diaryVocab.length) {
+    fatal.push(`diary: cycle 178 example coverage ${diaryCovered}/${diaryVocab.length} not full`);
+  }
+  const diaryPlainAll = diaries.map((d) => (d.contentJp || []).map((t) => t.text || '').join('')).join('\n');
+  for (const typo of ['撫て', '枯た', '見下す', '身振手振り', '労っています',
+    '頭を過ります', '握手を交しました', '引き締りました', '充実行',
+    '裏を書く', '定期性']) {
+    if (diaryPlainAll.includes(typo)) fatal.push(`diaries.json: cycle 178 typo resurfaced: ${typo}`);
+  }
+  console.log('cycle 178 lesson example coverage checked');
 }
 
 if (warn.length) {

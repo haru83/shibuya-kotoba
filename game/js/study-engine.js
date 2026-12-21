@@ -3889,6 +3889,67 @@
       const stem = word.slice(0, -1);
       if (stem.length >= 2 || /[一-龯]/.test(stem)) push(stem, 'stem', tail);
     }
+    // Cycle 178: 31 lesson vocab entries (keigo 10 + diary 21) had
+    // no extractable example because the lesson sentence conjugates
+    // or rephrases the dictionary form. Variant candidates are not
+    // prefixes of the word, so reading derivation skips them
+    // (kind 'variant'); they only locate the example sentence.
+    // Negative/polite-negative: 堪えない->堪え(ません),
+    // 楽しみでならない->楽しみでなら(ない/なりません),
+    // 滅相もない->滅相もございません.
+    if (/ない$/.test(word) && word.length >= 3) {
+      push(word.slice(0, -2), 'variant');
+      push(word.slice(0, -2) + 'ございません', 'variant');
+      push(word.slice(0, -2) + 'ありません', 'variant');
+      // ならない conjugates through なり: 楽しみでなりません.
+      if (/らない$/.test(word)) push(word.slice(0, -3) + 'りません', 'variant');
+    }
+    // Keigo/irregular masu stems: 存ずる->存じ(ます),
+    // 付いてくる->付いてき(ます), いただける->いただけ(ます).
+    if (/ずる$/.test(word)) push(word.slice(0, -2) + 'じ', 'variant');
+    if (/てくる$/.test(word)) push(word.slice(0, -2) + 'き', 'variant');
+    if (word.includes('いただける')) push('いただけ', 'variant');
+    // Godan masu stem: つぐ->つぎ(ます), 労わる->労わり(ます).
+    const masuTail = { 'く': 'き', 'ぐ': 'ぎ', 'す': 'し', 'つ': 'ち',
+      'ぬ': 'に', 'ぶ': 'び', 'む': 'み', 'う': 'い', 'る': 'り' }[tail];
+    if (masuTail && word.length >= 2) {
+      const masuStem = word.slice(0, -1) + masuTail;
+      if (masuStem.length >= 2) push(masuStem, 'variant');
+    }
+    // I-adjective past stem: 楽しい->楽しか(った); the diary's
+    // colloquial 美味かった drops the し, so しい also tries 美味か.
+    if (/い$/.test(word) && word.length >= 3) {
+      push(word.slice(0, -1) + 'か', 'variant');
+      if (/しい$/.test(word) && word.length >= 4) {
+        push(word.slice(0, -2) + 'か', 'variant');
+      }
+    }
+    // Four-kanji compounds split by a particle in the sentence:
+    // 経費精算->経費の精算, 定時退社->定時で退社,
+    // 水分補給->水分を補給, 安全第一->安全を第一.
+    if (/^[一-龯]{4}$/.test(word)) {
+      for (const p of ['の', 'を', 'で', 'に']) {
+        push(word.slice(0, 2) + p + word.slice(2), 'variant');
+      }
+    }
+    // Particle swap inside a phrase: 身が引き締まる->身の引き締まる,
+    // 時間の経つ->時間が経つ.
+    if (word.length >= 5 && word.includes('が')) {
+      push(word.replace('が', 'の'), 'variant');
+    }
+    if (word.length >= 5 && word.includes('の')) {
+      push(word.replace('の', 'が'), 'variant');
+    }
+    // Long polite phrase with an inserted adverbial:
+    // ただいま戻りました vs ただいま出張より戻りました — the
+    // trailing kanji+kana chunk still locates the sentence.
+    if (word.length >= 7) {
+      const lastKanji = Math.max(...[...word].map((ch, i) => /[一-龯]/.test(ch) ? i : -1));
+      if (lastKanji >= 2) {
+        const suffixChunk = word.slice(lastKanji);
+        if (suffixChunk.length >= 4) push(suffixChunk, 'variant');
+      }
+    }
     return out;
   }
   function splitJapaneseSentences(text) {
@@ -3981,7 +4042,14 @@
     'お席をお選びいただける': 'おせきをおえらびいただける',
     '初詣': 'はつもうで', 'お引越し': 'おひっこし',
     'どうかお元気で': 'どうかおげんきで',
-    '楽しみにしております': 'たのしみにしております', '引っ越す': 'ひっこす'
+    '楽しみにしております': 'たのしみにしております', '引っ越す': 'ひっこす',
+    // Cycle 178: example located via a variant surface (存じます,
+    // ございません, なりません, 身の…, 堪えません, おつぎ), so the
+    // dictionary reading cannot be aligned out of the sentence.
+    '存ずる': 'ぞんずる', '滅相もない': 'めっそうもない',
+    '楽しみでならない': 'たのしみでならない',
+    '身が引き締まる': 'みがひきしまる', '堪えない': 'たえない',
+    '絶えない': 'たえない', 'つぐ': 'つぐ'
   };
   function deriveKeigoReading(lesson, vocab) {
     if (!vocab || vocab.reading) return (vocab && vocab.reading) || '';
@@ -3989,6 +4057,9 @@
     if (KEIGO_READING_OVERRIDES[word]) return KEIGO_READING_OVERRIDES[word];
     if (/^[ぁ-んァ-ヶー]+$/.test(word)) return word;
     for (const cand of wordSurfaceCandidates(vocab)) {
+      // Variant surfaces are not dictionary-form prefixes; aligning
+      // one would yield the conjugated reading, not the headword's.
+      if (cand.kind === 'variant') continue;
       for (const line of (lesson && lesson.dialogue) || []) {
         const at = String(line.text || '').indexOf(cand.surface);
         if (at < 0 || !line.pronunciation) continue;
