@@ -352,6 +352,61 @@
     ];
   }
 
+  // Distant skyline backdrop plan (kept pure for the map audit). The ring
+  // is placed by radial distance, but the playable map is a square: at
+  // diagonal angles a 208m ring centre can still sit well inside the
+  // ±169m hedge square (the NW tower landed at (-150,-145), a plain grey
+  // walk-through block across the Okushibuya road — user feedback
+  // 2026-12-21). Backdrop towers have no collider by design, so any tower
+  // whose rotated footprint intersects the hedge square is excluded from
+  // rendering entirely instead of being left as a pass-through building.
+  function skylineTowerPlan(halfSizeValue) {
+    const bound = (halfSizeValue || halfSize) - 6 + 0.65;
+    const square = [[-bound, -bound], [bound, -bound], [bound, bound], [-bound, bound]];
+    const project = (pts, ax, az) => {
+      let lo = Infinity, hi = -Infinity;
+      for (const [x, z] of pts) {
+        const v = x * ax + z * az;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      return [lo, hi];
+    };
+    const intersectsSquare = (pts) => {
+      const axes = [[1, 0], [0, 1]];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz) || 1;
+        axes.push([-dz / len, dx / len]);
+      }
+      return axes.every(([ax, az]) => {
+        const [lo, hi] = project(pts, ax, az);
+        const [sqLo, sqHi] = project(square, ax, az);
+        return hi >= sqLo && sqHi >= lo;
+      });
+    };
+    const towers = [];
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + 0.14;
+      const dist = 208 + (i % 3) * 16;
+      const w = 18 + (i % 4) * 7;
+      const h = 16 + (i % 5) * 6;
+      const d = 14 + (i % 3) * 6;
+      const x = Math.cos(a) * dist;
+      const z = Math.sin(a) * dist;
+      const yaw = -a;
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
+      const pts = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]
+        .map(([lx, lz]) => [x + lx * cos + lz * sin, z - lx * sin + lz * cos]);
+      towers.push({
+        index: i, x, z, w, h, d, yaw, pts,
+        intersectsPlayable: intersectsSquare(pts)
+      });
+    }
+    return towers;
+  }
+
   // Shopfront shell + ground-contact protrusions for one shop. The door
   // apron (local z > 1.1, |x| < 1.2) stays open for interaction.
   function shopColliderSpecs(s, w) {
@@ -1707,18 +1762,18 @@
     // Muted blue-grey and pushed out so it reads as unreachable backdrop
     // beyond the hedge boundary, not as white walk-through buildings.
     const skyColors = [0xb9c9dd, 0xc3cfdd, 0xb4c4d6, 0xcdbfae, 0xaec6d8];
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * Math.PI * 2 + 0.14;
-      const dist = 208 + (i % 3) * 16;
-      const bw = 18 + (i % 4) * 7;
-      const bh = 16 + (i % 5) * 6;
-      const bd = 14 + (i % 3) * 6;
+    for (const tower of skylineTowerPlan(halfSize)) {
+      // Never render a backdrop tower inside the playable square: it has
+      // no collider, so it reads as a plain grey building blocking the
+      // road that the player walks straight through.
+      if (tower.intersectsPlayable) continue;
       const bgTower = new THREE.Mesh(
-        new THREE.BoxGeometry(bw, bh, bd),
-        Toon.toonMat(skyColors[i % skyColors.length])
+        new THREE.BoxGeometry(tower.w, tower.h, tower.d),
+        Toon.toonMat(skyColors[tower.index % skyColors.length])
       );
-      bgTower.position.set(Math.cos(a) * dist, bh / 2 - 0.15, Math.sin(a) * dist);
-      bgTower.rotation.y = -a;
+      bgTower.position.set(tower.x, tower.h / 2 - 0.15, tower.z);
+      bgTower.rotation.y = tower.yaw;
+      bgTower.userData.isSkylineBackdrop = true;
       worldGroup.add(bgTower);
     }
   }
@@ -3008,6 +3063,7 @@
     getCleanRoads: () => cleanRoadsCache,
     getVehicularIntersections: () => (cleanRoadsCache ? cleanRoadsCache.intersections : []),
     getHalfSize: () => halfSize,
+    getSkylineTowerPlan: () => skylineTowerPlan(halfSize),
     getOsm: () => osmData,
     getBuildingMeshes: () => allBuildingMeshes,
     getActiveBuildings: () => activeBuildings,

@@ -1299,6 +1299,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('dialog opening-gesture light-dismiss guard checked');
 }
 
+// Skyline backdrop towers are placed by radial distance but the playable
+// map is a square: diagonal towers landed inside the hedge square as
+// plain grey walk-through buildings across roads (user feedback). The
+// render loop must keep skipping every tower whose rotated footprint
+// intersects the playable square.
+{
+  const map = readFileSync(join(root, 'game', 'js', 'shibuya-map.js'), 'utf8');
+  for (const token of ['function skylineTowerPlan(halfSizeValue)',
+    'intersectsPlayable: intersectsSquare(pts)',
+    'for (const tower of skylineTowerPlan(halfSize))',
+    'if (tower.intersectsPlayable) continue;']) {
+    if (!map.includes(token)) fatal.push(`shibuya-map.js: skyline playable-square guard missing: ${token}`);
+  }
+  console.log('skyline backdrop playable-square exclusion checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
