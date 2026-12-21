@@ -328,7 +328,7 @@
       model: 'mob_mushroom', weak: 'fire', hp: 96, atk: 13, speed: 1.9,
       xp: 21, yen: 640, dropId: 'hikaru_kinoko', dropChance: 0.7,
       behavior: 'spore_aoe', scale: 1.05, radius: 0.82, color: 0x22c55e,
-      floors: [6, 12]
+      floors: [6, 12], outskirts: true
     },
     fude: {
       id: 'fude', nameJa: '筆ゴースト', reading: 'ふでゴースト', nameKo: '붓 유령',

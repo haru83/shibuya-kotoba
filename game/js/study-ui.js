@@ -3637,6 +3637,17 @@
         // spawn pool, chest/decay state today and next elevator
         // distance were invisible behind one static biome paragraph.
         const guide = Rpg.getDungeonFloorGuide ? Rpg.getDungeonFloorGuide() : null;
+        // Cycle 126: forest guide — actual gather/mob tables and
+        // today's full-reward quota left per item/species.
+        const forest = Rpg.getOutskirtsGuide ? Rpg.getOutskirtsGuide() : null;
+        const quotaText = (x) => x.decayed
+          ? `오늘 ${x.today}회 · 전액 보상 소진, 다음부터 ×0.4`
+          : `오늘 ${x.today}/${forest.fullPerDay}회 · 전액 보상 ${x.fullLeft}회 남음`;
+        const forestRow = (title, sub, x) => `<div class="dungeon-floor-row outskirts-guide-row${x.decayed ? ' unreached' : ''}">
+            <strong>${Study.escapeHtml(title)}</strong>
+            <span>${Study.escapeHtml(sub)}</span>
+            <span class="dungeon-floor-badges">${Study.escapeHtml(quotaText(x))}</span>
+          </div>`;
         const elevFloors = [1, 5, 10, 15, 20];
         const unlocked = guide ? guide.unlockedElevators : (Rpg.state.unlockedElevators || [1]);
         const typeLabel = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
@@ -3661,7 +3672,13 @@
         bodyHtml = `
           <div class="rpg-card">
             <div class="rpg-card-head"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span class="mini-tag">권장 Lv.1+</span></div>
-            <div class="card-ex">薬草·きのこ·桜の葉·竹 채집 + 초급 몹 3종(슬라임·박쥐·너구리) 파밍 + 신사 던전 입구!</div>
+            ${forest ? `<div class="dungeon-guide-line outskirts-guide-summary">채집 ${forest.gather.length}종 노드 ${forest.totalNodes}개 · 몹 ${forest.mobs.length}종 ${forest.totalMobs}마리 · 던전 입구</div>
+            <div class="dungeon-guide-line outskirts-guide-summary">종·아이템마다 하루 처음 ${forest.fullPerDay}회까지 전액 보상, 이후 ×0.4 · 오늘 전액 보상 ${forest.fullLeftTotal}회 남음${forest.decayedCount ? ` · 소진 ${forest.decayedCount}종` : ''}</div>
+            ${forest.gather.map((x) => forestRow(`${x.nameJa} (${x.nameKo})`,
+              `채집 노드 ${x.nodes}개 · 보유 ${x.have}개`, x)).join('')}
+            ${forest.mobs.map((x) => forestRow(`${x.nameJa} (${x.nameKo})`,
+              `${x.count}마리${x.dropNameJa ? ` · 드롭 ${x.dropNameJa}(${x.dropNameKo}) ${Math.round(x.dropChance * 100)}%` : ''}`, x)).join('')}`
+            : '<div class="card-ex">채집과 초급 몹 파밍 + 신사 던전 입구!</div>'}
             <button type="button" id="btn-go-outskirts" class="btn-primary-sm">${ico('map')} 요요기 숲길로 출발</button>
           </div>
           <div class="phone-section-label">${ico('flame')} 시부야 지하 미궁 엘리베이터 (스타듀밸리식 20층)</div>

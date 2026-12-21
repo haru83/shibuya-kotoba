@@ -2288,6 +2288,63 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 125 shop guide checked');
 }
 
+// Cycle 126: dungeon tab forest card must show the real gather/mob
+// tables and today's full-reward quota from the read model, not the
+// old static "4 items, 3 species" text. Guide count tables must stay
+// in sync with outskirts-system's node/mob specs, and every species
+// spawning in the forest must carry the outskirts flag (mushroom
+// lacked it, so the mobdex habitat hid the forest).
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const outskirts = readFileSync(new URL('../game/js/outskirts-system.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function getOutskirtsGuide()', 'getOutskirtsGuide,',
+    'OUTSKIRTS_NODE_COUNTS', 'OUTSKIRTS_MOB_COUNTS', 'fullLeftTotal',
+    'decayedCount', 'actionableToday']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 126 outskirts guide model missing: ${token}`);
+  }
+  for (const token of ['Rpg.getOutskirtsGuide()', 'outskirts-guide-summary',
+    'outskirts-guide-row', '전액 보상', '채집 노드']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 126 outskirts guide wiring missing: ${token}`);
+  }
+  if (ui.includes('초급 몹 3종')) {
+    fatal.push('study-ui.js: cycle 126 stale static forest text returned');
+  }
+  if (!css.includes('body .outskirts-guide-summary {')) {
+    fatal.push('style.css: cycle 126 outskirts guide styles missing');
+  }
+  const countTable = (name) => {
+    const m = quest.match(new RegExp(`const ${name} = \\{([^}]+)\\}`));
+    const table = {};
+    if (m) for (const e of m[1].matchAll(/([a-z_]+): (\d+)/g)) table[e[1]] = Number(e[2]);
+    return table;
+  };
+  const specCounts = (re) => {
+    const table = {};
+    for (const m of outskirts.matchAll(re)) table[m[1]] = (table[m[1]] || 0) + 1;
+    return table;
+  };
+  const sameTable = (a, b) => JSON.stringify(Object.entries(a).sort())
+    === JSON.stringify(Object.entries(b).sort());
+  if (!sameTable(countTable('OUTSKIRTS_NODE_COUNTS'),
+    specCounts(/\{ itemId: '([a-z_]+)', x:/g))) {
+    fatal.push('cycle 126 node count table drift vs outskirts nodeSpecs');
+  }
+  const mobCounts = countTable('OUTSKIRTS_MOB_COUNTS');
+  if (!sameTable(mobCounts, specCounts(/\{ mobId: '([a-z_]+)', x:/g))) {
+    fatal.push('cycle 126 mob count table drift vs outskirts mobSpecs');
+  }
+  for (const mobId of Object.keys(mobCounts)) {
+    const block = rpgData.match(new RegExp(`\\n    ${mobId}: \\{([\\s\\S]*?)\\n    \\},`));
+    if (!block || !block[1].includes('outskirts: true')) {
+      fatal.push(`rpg-data.js: cycle 126 forest species ${mobId} missing outskirts flag`);
+    }
+  }
+  console.log('cycle 126 outskirts guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

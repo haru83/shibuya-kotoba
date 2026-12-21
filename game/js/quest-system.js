@@ -1228,6 +1228,63 @@
     };
   }
 
+  // Cycle 126: outskirts forest guide. The dungeon tab's forest card
+  // was static text claiming 4 gather items and 3 mob species; the
+  // field actually has 9 gather items on 28 nodes and 8 mob species,
+  // and the daily full-reward quota (first 5 kills/gathers per
+  // species/item, then x0.4 — noteOutskirtsFarm) was invisible, so
+  // the player could not tell which species/items still pay full
+  // today. Counts mirror outskirts-system's node/mob tables
+  // (validate-content checks the two stay in sync); farmLog is read
+  // without its date reset, like the cycle 123/124 guides.
+  const OUTSKIRTS_NODE_COUNTS = { yakusou: 5, kinoko: 5, sakura_ha: 4,
+    take: 4, donguri: 2, momiji: 2, ichigo: 2, kuri: 2, hachimitsu: 2 };
+  const OUTSKIRTS_MOB_COUNTS = { slime: 3, tanuki: 3, bat: 3,
+    mushroom: 2, kappa: 2, karasu: 2, kodama: 2, bake_neko: 2 };
+  function getOutskirtsGuide() {
+    if (!D) return null;
+    const profile = window.KotobaStudy && window.KotobaStudy.profile;
+    const log = profile && profile.farmLog;
+    const fresh = log && log.dateStr === farmTodayStr() ? log : null;
+    const todayOf = (key) => (fresh && fresh.outskirts
+      ? Math.max(0, Number(fresh.outskirts[key]) || 0) : 0);
+    const quota = (today) => ({
+      today,
+      fullLeft: Math.max(0, OUTSKIRTS_FULL_PER_DAY - today),
+      decayed: today >= OUTSKIRTS_FULL_PER_DAY
+    });
+    const gather = GATHER_MATERIALS.map((itemId) => {
+      const it = D.ITEMS[itemId] || {};
+      return {
+        itemId, nameJa: it.nameJa || itemId, nameKo: it.nameKo || itemId,
+        reading: it.reading || '', nodes: OUTSKIRTS_NODE_COUNTS[itemId] || 0,
+        have: getItemCount(itemId),
+        ...quota(todayOf('node:' + itemId))
+      };
+    });
+    const mobs = Object.keys(OUTSKIRTS_MOB_COUNTS).map((mobId) => {
+      const m = D.MONSTERS[mobId] || {};
+      const drop = m.dropId ? D.ITEMS[m.dropId] : null;
+      return {
+        mobId, nameJa: m.nameJa || mobId, nameKo: m.nameKo || mobId,
+        count: OUTSKIRTS_MOB_COUNTS[mobId],
+        dropNameJa: drop ? drop.nameJa : '', dropNameKo: drop ? drop.nameKo : '',
+        dropChance: m.dropChance || 0,
+        ...quota(todayOf('mob:' + mobId))
+      };
+    });
+    const all = gather.concat(mobs);
+    return {
+      gather, mobs,
+      fullPerDay: OUTSKIRTS_FULL_PER_DAY,
+      totalNodes: gather.reduce((s, x) => s + x.nodes, 0),
+      totalMobs: mobs.reduce((s, x) => s + x.count, 0),
+      fullLeftTotal: all.reduce((s, x) => s + x.fullLeft, 0),
+      decayedCount: all.filter((x) => x.decayed).length,
+      actionableToday: all.some((x) => !x.decayed)
+    };
+  }
+
   function getActiveQuests() {
     if (!D) return [];
     return Object.keys(state.activeQuests)
@@ -1923,6 +1980,7 @@
     getAvailableQuests,
     getQuestPreview,
     getDungeonFloorGuide,
+    getOutskirtsGuide,
     getActiveQuests,
     isQuestReadyToComplete,
     getTrackedQuest,
