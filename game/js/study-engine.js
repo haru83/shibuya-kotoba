@@ -2097,6 +2097,51 @@
     };
   }
 
+  // Cycle 30: keigo quizzes (700) carry no explanation field, so the
+  // modal could only say right/wrong and let players guess again.
+  // Build the explanation from the lesson's own data: the grammar
+  // point whose rule actually appears in the answer (not always
+  // grammarPoints[0]), a matching vocab gloss, and the dialogue line
+  // that uses the answer in context. Every quiz gets a non-empty,
+  // answer-specific explanation without new authored data.
+  function keigoQuizExplanation(lesson, quiz, chosen) {
+    if (!lesson || !quiz || !quiz.answer) return '';
+    const answer = String(quiz.answer);
+    const parts = [];
+    if (chosen && chosen !== answer) {
+      parts.push(`「${chosen}」는 이 상황(${lesson.title || '경어'})에서는 맞지 않습니다.`);
+    }
+    parts.push(`정답은 「${answer}」입니다.`);
+    const ruleParts = (rule) => String(rule || '')
+      .split(/[〜～~・\s]+/)
+      .map((s) => s.replace(/[()（）]/g, ''))
+      .filter((s) => s.length >= 2);
+    let best = null;
+    let bestScore = 0;
+    for (const g of lesson.grammarPoints || []) {
+      let score = 0;
+      for (const part of ruleParts(g.rule)) {
+        if (answer.includes(part)) score = Math.max(score, 3 + Math.min(part.length, 6) / 10);
+        else if (String(quiz.question || '').includes(part)) score = Math.max(score, 1);
+      }
+      if (score > bestScore) { bestScore = score; best = g; }
+    }
+    if (best && bestScore >= 1) parts.push(`${best.rule} — ${best.explanation}`);
+    const vocab = (lesson.vocab || []).find((v) => v.word && (v.word === answer || answer.includes(v.word)));
+    if (vocab && !(best && bestScore >= 3)) {
+      parts.push(`「${vocab.word}」는 ${vocab.meaning}라는 뜻입니다.`);
+    }
+    const line = (lesson.dialogue || []).find((l) => l.text && l.text.includes(answer));
+    if (line && line.text !== answer) {
+      parts.push(`대화 예: 「${line.text}」${line.translation ? ` (${line.translation})` : ''}`);
+    }
+    if (parts.length === 1 && lesson.grammarPoints && lesson.grammarPoints[0]) {
+      const g = lesson.grammarPoints[0];
+      parts.push(`이 레슨의 핵심 표현 ${g.rule} — ${g.explanation}`);
+    }
+    return parts.join(' ');
+  }
+
   // Cycle 15 due-weighted prompts: half of sign-quiz / parry prompts are
   // drawn from due cards first (seen/collected when nothing is due), so
   // review actually happens inside play instead of by coincidence. The
@@ -2284,7 +2329,7 @@
           kr: `${firstLine ? firstLine.translation + ' — ' : ''}${q.question}`,
           tts: firstLine ? firstLine.text : q.answer,
           audio: lesson.audioFiles ? lesson.audioFiles[0] : null,
-          explanation: lesson.grammarPoints && lesson.grammarPoints[0] ? `${lesson.grammarPoints[0].rule}: ${lesson.grammarPoints[0].explanation}` : `정답: ${q.answer}`,
+          explanation: keigoQuizExplanation(lesson, q),
           choices: shuffle(q.options.map((opt) => ({
             tag: '경어 응답',
             jp: opt,
@@ -2346,7 +2391,7 @@
         sub: l.title,
         options: mixed.options,
         answerIndex: mixed.answerIndex,
-        explanation: l.grammarPoints[0] ? `${l.grammarPoints[0].rule} — ${l.grammarPoints[0].explanation}` : `정답은 「${q.answer}」입니다.`
+        explanation: keigoQuizExplanation(l, q)
       });
     }
 
@@ -2673,6 +2718,7 @@
     getGuidedRecommendation,
     getSignQuiz,
     shuffledOptions,
+    keigoQuizExplanation,
     getVenueKeigoLesson,
     getBossParryChallenge,
     generateLevelTest,

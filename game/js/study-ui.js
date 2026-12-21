@@ -442,11 +442,23 @@
     let playingLine = -1;
     // Cycle 23: any quiz in the lesson (not just quiz[0]), options
     // shuffled once per open so re-renders keep the same order.
-    const lessonQuiz = (lesson.quiz && lesson.quiz.length)
+    let lessonQuiz = (lesson.quiz && lesson.quiz.length)
       ? lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)] : null;
-    const lessonQuizOpts = lessonQuiz && Study.shuffledOptions
+    let lessonQuizOpts = lessonQuiz && Study.shuffledOptions
       ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options
       : (lessonQuiz ? lessonQuiz.options : []);
+    // Cycle 30: one attempt per question, then explanation. Guessing
+    // until correct taught nothing; a retry draws a fresh question
+    // and completes for reduced reward.
+    let quizWrongCount = 0;
+    function redrawQuiz() {
+      quizAnswered = false;
+      lessonQuiz = lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)];
+      lessonQuizOpts = Study.shuffledOptions
+        ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options
+        : lessonQuiz.options;
+      render();
+    }
 
     function render() {
       const seqItems = (lesson.dialogue || []).map((line, i) => ({
@@ -562,11 +574,18 @@
       if (q) {
         encounterBody.querySelectorAll('.enc-opt-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
+            if (quizAnswered) return;
             const chosen = lessonQuizOpts[Number(btn.dataset.optIdx)];
             const ok = chosen === q.answer;
             const resEl = encounterBody.querySelector('#keigo-quiz-result');
+            const explain = Study.keigoQuizExplanation
+              ? Study.keigoQuizExplanation(lesson, q, ok ? null : chosen) : '';
+            quizAnswered = true;
+            encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => {
+              b.disabled = true;
+              if (lessonQuizOpts[Number(b.dataset.optIdx)] === q.answer) b.classList.add('correct');
+            });
             if (ok) {
-              quizAnswered = true;
               btn.classList.add('correct');
               Sound.parryOk();
               // Auto-register lesson vocab into FSRS deck!
@@ -576,18 +595,30 @@
                 exampleKo: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].translation : '',
                 source: `경어 (${lesson.title})`
               }));
-              Study.markCompleted('keigo', lesson.id);
-              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
-              const r = Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' });
+              // Cycle 30: full reward only for a first completion on
+              // the first try; repeats/retry completions get XP only
+              // (reopening a finished lesson farmed ¥1,000 + stamps).
+              const firstCompletion = Study.markCompleted('keigo', lesson.id);
+              const fullReward = firstCompletion && quizWrongCount === 0;
+              if (firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
+              const r = fullReward
+                ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
+                : Study.awardReward({ xp: 5 });
               if (resEl) {
-                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)</div>`;
+                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${Study.escapeHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>`;
               }
-              applyRewardFeedback(r, `경어 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`);
-              encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => { b.disabled = true; });
+              applyRewardFeedback(r, fullReward
+                ? `경어 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`
+                : `경어 「${lesson.title}」 복습 완료 (+5 XP)`);
             } else {
+              quizWrongCount += 1;
               btn.classList.add('wrong');
               Sound.hit();
-              if (resEl) resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! 대화를 다시 확인하고 골라보세요.</div>`;
+              if (resEl) {
+                resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! ${Study.escapeHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>`;
+                const retryBtn = resEl.querySelector('#btn-keigo-retry');
+                if (retryBtn) retryBtn.addEventListener('click', redrawQuiz);
+              }
             }
           });
         });
@@ -691,16 +722,30 @@
             exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
             source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio
           }));
-          Study.markCompleted('quotes', quote.id);
-          if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
-          const r = Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' });
-          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${Study.escapeHtml(quote.quiz.explanation)} (+18 XP, 스탬프 +1)</div>`;
-          applyRewardFeedback(r, `${quote.animeTitleKo} 명대사 정복! (+18 XP)`);
+          // Cycle 30: full reward only on first completion; repeats
+          // farmed ¥800 + a stamp by reopening a finished quote.
+          const firstCompletion = Study.markCompleted('quotes', quote.id);
+          if (firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
+          const r = firstCompletion
+            ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
+            : Study.awardReward({ xp: 5 });
+          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${Study.escapeHtml(quote.quiz.explanation)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : ' (+5 XP)'}</div>`;
+          applyRewardFeedback(r, firstCompletion
+            ? `${quote.animeTitleKo} 명대사 정복! (+18 XP)`
+            : `${quote.animeTitleKo} 명대사 복습 완료 (+5 XP)`);
           encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => { b.disabled = true; });
         } else {
+          // Cycle 30: show the explanation on a wrong answer too
+          // (it existed but was correct-only), highlight the answer,
+          // and end the question instead of unlimited guessing.
+          answered = true;
           btn.classList.add('wrong');
           Sound.hit();
-          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 다시 한번 도전해 보세요.</div>`;
+          encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => {
+            b.disabled = true;
+            if (Number(b.dataset.idx) === animeQuiz.answerIndex) b.classList.add('correct');
+          });
+          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${Study.escapeHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${Study.escapeHtml(quote.quiz.explanation || '')}</div>`;
         }
       });
     });
@@ -821,10 +866,16 @@
                 word: v.word, reading: v.reading || '', meaning: v.meaning,
                 exampleJa: plainJp.slice(0, 48), exampleKo: diary.titleKo, source: `학습 일기 (${diary.titleKo})`
               }));
-              Study.markCompleted('diaries', diary.id);
-              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
-              const r = Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 600, purified: 4, questType: 'LESSON' });
-              applyRewardFeedback(r, `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`);
+              // Cycle 30: full reward only on first completion;
+              // repeats farmed ¥600 + a stamp per reopen.
+              const firstCompletion = Study.markCompleted('diaries', diary.id);
+              if (firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
+              const r = firstCompletion
+                ? Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 600, purified: 4, questType: 'LESSON' })
+                : Study.awardReward({ xp: 5 });
+              applyRewardFeedback(r, firstCompletion
+                ? `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`
+                : `일기 「${diary.titleKo}」 복습 완료 (+5 XP)`);
             }
           }
         });
