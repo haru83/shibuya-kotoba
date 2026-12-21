@@ -312,6 +312,28 @@ console.log(`ruby alignment: headword/idiom/anime failures ${rubyFatal}, example
 if (rubyExampleFail > 0) fatal.push(`ruby: vocab example alignment failures ${rubyExampleFail} (cycle 98 baseline 0)`);
 if (rubyKeigoFail > 0) fatal.push(`ruby: keigo turn alignment failures ${rubyKeigoFail} (cycle 98 baseline 0)`);
 
+// Cycle 99: diary bodies are pre-tokenized ruby segments, but 278
+// tokens in 144/300 diaries carried kanji with no ruby at all (bare
+// 日本/春/夏/秋/冬 in a beginner diary), and plainReading feeds
+// those kanji to TTS. Every kanji token now has a ruby; two diary
+// titles also had Hangul inside the Japanese title, and one grammar
+// comparison example had a bare 対 outside its [漢字|よみ] markup.
+let diaryBareKanji = 0, diaryHangulTitles = 0, diaryTokens = 0;
+for (const d of diaries) {
+  if (/[가-힣]/.test(d.title || '')) diaryHangulTitles++;
+  for (const t of d.contentJp || []) {
+    diaryTokens++;
+    if (/[一-龯]/.test(t.text || '') && !t.ruby) diaryBareKanji++;
+    if (t.ruby === '') fatal.push(`diary ${d.id}: empty ruby on "${t.text}"`);
+  }
+}
+const grammarBareKanji = grammar.items.reduce((n, g) => n
+  + (g.comparisonPoints || []).filter((c) => /[一-龯]/.test(String(c.exampleJa || '').replace(/\[[^\]|]+\|[^\]]+\]/g, ''))).length, 0);
+console.log(`diary ruby: bare kanji tokens ${diaryBareKanji}/${diaryTokens}, hangul titles ${diaryHangulTitles}, grammar example bare kanji ${grammarBareKanji}`);
+if (diaryBareKanji > 0) fatal.push(`diary ruby: ${diaryBareKanji} kanji tokens without ruby (cycle 99 baseline 0)`);
+if (diaryHangulTitles > 0) fatal.push(`diary titles: ${diaryHangulTitles} Japanese titles contain Hangul (cycle 99 baseline 0)`);
+if (grammarBareKanji > 0) fatal.push(`grammar ruby: ${grammarBareKanji} comparison examples with kanji outside markup (cycle 99 baseline 0)`);
+
 // Cycle 47: lesson-card example/reading quality. Registration must
 // extract the sentence containing the word (exact/reading/stem),
 // never the lesson's first line or a fixed-length body slice, and
