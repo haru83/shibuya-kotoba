@@ -3310,6 +3310,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 160 category filter checked');
 }
 
+// Cycle 161: vocab topic drill-down chips must stay wired, and every
+// word needs a topicId/topicLabel inside exactly one category (a
+// topic spanning categories would leak across the category filter,
+// and a word without a topic would vanish under any topic chip).
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'learn-topic-chip', 'learnTopicFilter', 'w.topicId !== learnTopicFilter',
+    "learnTopicFilter = 'all';", 'btn.dataset.topic', 'learn-topic-bar'
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 161 topic filter missing: ${lit}`);
+  }
+  const data = load('vocab.json');
+  const topicCat = new Map();
+  const topicLabel = new Map();
+  for (const w of data.words || []) {
+    if (!w.topicId || !w.topicLabel) {
+      fatal.push(`vocab.json: cycle 161 word ${w.id} missing topicId/topicLabel`);
+      continue;
+    }
+    if (topicCat.has(w.topicId) && topicCat.get(w.topicId) !== w.category) {
+      fatal.push(`vocab.json: cycle 161 topic "${w.topicId}" spans categories`);
+    }
+    if (topicLabel.has(w.topicId) && topicLabel.get(w.topicId) !== w.topicLabel) {
+      fatal.push(`vocab.json: cycle 161 topic "${w.topicId}" has two labels`);
+    }
+    topicCat.set(w.topicId, w.category);
+    topicLabel.set(w.topicId, w.topicLabel);
+  }
+  console.log('cycle 161 topic filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

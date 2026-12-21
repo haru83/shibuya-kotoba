@@ -216,6 +216,7 @@
   let codexStateFilter = 'all'; // cycle 117: all/collected/seen/unseen
   let learnLevelFilter = 'all'; // cycle 159: keigo Lv / diary difficulty cohort
   let learnCodexCatFilter = 'all'; // cycle 160: grammar/idiom/anime category
+  let learnTopicFilter = 'all'; // cycle 161: vocab topic drill-down within a category
   let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
   let reviewFlipped = false;
@@ -583,7 +584,7 @@
         if (kind === 'review' || kind === 'repair') renderPhoneTab('review');
         else if (kind === 'beginner') {
           activeLearnSub = 'vocab';
-          learnFilterCat = 'basics';
+          learnFilterCat = 'basics'; learnTopicFilter = 'all';
           learnQuery = '';
           learnLimit = 25;
           renderPhoneTab('learn');
@@ -1824,7 +1825,7 @@
       if (rec.action === 'review') renderPhoneTab('review');
       else if (rec.action === 'learn-basics') {
         activeLearnSub = 'vocab';
-        learnFilterCat = 'basics';
+        learnFilterCat = 'basics'; learnTopicFilter = 'all';
         learnQuery = '';
         learnLimit = 25;
         renderPhoneTab('learn');
@@ -2586,6 +2587,29 @@
         const n = c.id === 'all' ? { owned: ownedTotal, total: Study.db.vocab.length } : (catCounts[c.id] || { owned: 0, total: 0 });
         return `<button type="button" class="cat-chip ${learnFilterCat === c.id ? 'active' : ''}" data-cat="${c.id}">${Study.escapeHtml(c.label)} ${n.owned}/${n.total}</button>`;
       }).join('')}</div>`;
+      // Cycle 161: every vocab word also carries a topic (105 topics,
+      // ~8 words each, e.g. travel splits into 공항 & 탑승수속/기차 &
+      // 지하철/...) but no surface rendered topicLabel as a filter, so
+      // a category stream (travel 81 cards) could only be narrowed by
+      // exact search or state. Topic chips appear once a category is
+      // chosen, in data order with collected/total per topic, and
+      // combine with state/bookmark/search like the other chip bars.
+      let topicBar = '';
+      if (learnFilterCat !== 'all') {
+        const topics = new Map();
+        for (const w of Study.db.vocab) {
+          if (w.category !== learnFilterCat || !w.topicId) continue;
+          const t = topics.get(w.topicId) || { label: w.topicLabel || w.topicId, owned: 0, total: 0 };
+          t.total++;
+          if (stateById.get(w.id) === 'collected') t.owned++;
+          topics.set(w.topicId, t);
+        }
+        if (topics.size > 1) {
+          const catN = catCounts[learnFilterCat] || { owned: 0, total: 0 };
+          const tChip = (id, label, owned, total) => `<button type="button" class="cat-chip learn-topic-chip ${learnTopicFilter === id ? 'active' : ''}" data-topic="${Study.escapeHtml(id)}" aria-pressed="${learnTopicFilter === id}">${Study.escapeHtml(label)} ${owned}/${total}</button>`;
+          topicBar = `<div class="cat-chip-bar learn-topic-bar" aria-label="주제 필터">${tChip('all', '전체 주제', catN.owned, catN.total)}${[...topics.entries()].map(([id, t]) => tChip(id, t.label, t.owned, t.total)).join('')}</div>`;
+        }
+      }
       // Cycle 117: collected words were indistinguishable from the
       // 852-card stream, and seen-only words (the actionable next
       // collection queue) had no surface at all. State chips use the
@@ -2603,6 +2627,7 @@
         if (bmOnly && !bmIds.has(w.id)) return false;
         if (codexStateFilter !== 'all' && stateById.get(w.id) !== codexStateFilter) return false;
         if (learnFilterCat !== 'all' && w.category !== learnFilterCat) return false;
+        if (learnTopicFilter !== 'all' && w.topicId !== learnTopicFilter) return false;
         return Study.matchesCodexSearch ? Study.matchesCodexSearch(w, qLower, reveal) : true;
       });
       const pct = (n) => Math.round(n / Math.max(1, Study.db.vocab.length) * 100);
@@ -2640,7 +2665,7 @@
         </div>
         <details class="phone-card word-collection-guide-details"><summary><strong>단어 발견 경로 ${collectionGuide.rows.length}가지</strong></summary>
         ${collectionGuide.rows.map((r) => `<div class="word-collection-guide-row" style="margin-top:10px"><strong>${Study.escapeHtml(r.head)}</strong><div class="card-ex">${Study.escapeHtml(r.detail)}</div></div>`).join('')}</details>` : '';
-      const hasOtherFilter = !!qLower || learnFilterCat !== 'all' || bmOnly;
+      const hasOtherFilter = !!qLower || learnFilterCat !== 'all' || learnTopicFilter !== 'all' || bmOnly;
       const stateEmpty = !filtered.length ? `<div class="phone-card codex-state-empty">${hasOtherFilter
         ? '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'
         : codexStateFilter === 'collected'
@@ -2650,7 +2675,7 @@
           : codexStateFilter === 'unseen'
             ? '아직 만나지 못한 단어가 없어요. 도감을 전부 발견했어요.'
             : '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'}</div>` : '';
-      listHeadHtml = codexHead + beginnerCard + collectionGuideHtml + stateBar + catBar + stateEmpty;
+      listHeadHtml = codexHead + beginnerCard + collectionGuideHtml + stateBar + catBar + topicBar + stateEmpty;
       learnItems = filtered;
       learnItemHtml = (w) => {
         const codexSt = stateById.get(w.id);
@@ -2698,7 +2723,7 @@
                   reading: w.reading || '', sub: w.meaning, exampleJa: w.exampleJa || '' })}
               </div>
             </div>
-            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${owned ? '' : ` <small class="card-muted-note">${seen ? '발견 · 미수집' : '미수집'}</small>`}</div>
+            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${w.topicLabel ? ` <small class="card-cat-tag">${Study.escapeHtml(w.topicLabel)}</small>` : ''}${owned ? '' : ` <small class="card-muted-note">${seen ? '발견 · 미수집' : '미수집'}</small>`}</div>
             <div class="card-ex">${Study.escapeHtml(w.exampleJa)}<br>${Study.escapeHtml(w.exampleKo)}</div>
           </div>
         `;
@@ -2910,6 +2935,7 @@
         codexStateFilter = 'all';
         learnLevelFilter = 'all';
         learnCodexCatFilter = 'all';
+        learnTopicFilter = 'all';
         bookmarkTypeFilter = 'all';
         learnLimit = 25;
         Sound.ui();
@@ -2958,6 +2984,15 @@
       });
     });
 
+    phoneBody.querySelectorAll('.learn-topic-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        learnTopicFilter = btn.dataset.topic || 'all';
+        learnLimit = 25;
+        Sound.ui();
+        renderLearnTab();
+      });
+    });
+
     phoneBody.querySelectorAll('.learn-cat-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         learnCodexCatFilter = btn.dataset.codexCat || 'all';
@@ -2978,7 +3013,7 @@
         toast(res.added
           ? `입문 기초 ${res.added}개 등록! ${res.track.collected}/${res.track.total}개 · 오늘 복습 ${res.dueCount}개${res.waitingCount ? ` · 대기 ${res.waitingCount}개` : ''}`
           : '입문 기초 단어를 모두 수집했어요.');
-        learnFilterCat = 'basics';
+        learnFilterCat = 'basics'; learnTopicFilter = 'all';
         renderLearnTab();
       });
     }
@@ -3001,6 +3036,7 @@
     phoneBody.querySelectorAll('.cat-chip[data-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         learnFilterCat = btn.dataset.cat;
+        learnTopicFilter = 'all'; // topics belong to one category
         learnLimit = 25;
         Sound.ui();
         renderLearnTab();
