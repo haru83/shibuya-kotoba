@@ -235,6 +235,8 @@
   let costumeStateFilter = 'all'; // cycle 166: all/owned/equipped/buyable/locked
   let bagQuery = ''; // cycle 167: bag search text
   let bagCatFilter = 'all'; // cycle 167: all/consumable/material/quest bag chips
+  let dungeonTypeFilter = 'all'; // cycle 171: all/combat/treasure/rest/boss floor chips
+  let dungeonStateFilter = 'all'; // cycle 171: all/chest/rare/decayed/unreached floor state
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4434,8 +4436,30 @@
               : ' · 엘리베이터 전부 해금'}</div>
             <div class="dungeon-guide-line">오늘 도달한 층 중 남은 상자 ${guide.chestsLeftToday}개 · 반복 감쇠 중인 층 ${guide.decayedFloorsToday}개</div>
           </div>
-          <div class="phone-section-label">${ico('list')} 층별 안내 (타입 · 등장 몬스터 · 오늘 상태)</div>
-          <div class="rpg-card">${guide.floors.map(floorRow).join('')}</div>` : ''}
+          ${(() => {
+            // Cycle 171: floor filter chips. The 20 floor rows sat
+            // below 17 forest rows with no way to narrow by type or
+            // by today's actionable state (chest left on reached
+            // floors, rare chance left on combat/treasure floors,
+            // decayed next visit, unreached) when planning a run.
+            const stateMatch = (x, s) => s === 'all'
+              || (s === 'chest' ? x.hasChest && x.reached && !x.chestOpenedToday
+                : s === 'rare' ? (x.type === 'combat' || x.type === 'treasure') && !x.rareClaimedToday
+                : s === 'decayed' ? x.decayedNext
+                : !x.reached);
+            const shown = guide.floors.filter((x) =>
+              (dungeonTypeFilter === 'all' || x.type === dungeonTypeFilter)
+              && stateMatch(x, dungeonStateFilter));
+            const typeChip = (id, label) => `<button type="button" class="cat-chip dungeon-type-chip ${dungeonTypeFilter === id ? 'active' : ''}" data-dungeon-type="${id}" aria-pressed="${dungeonTypeFilter === id}">${label} (${id === 'all' ? guide.floors.length : guide.floors.filter((x) => x.type === id).length})</button>`;
+            const stateChip = (id, label) => `<button type="button" class="cat-chip dungeon-state-chip ${dungeonStateFilter === id ? 'active' : ''}" data-dungeon-state="${id}" aria-pressed="${dungeonStateFilter === id}">${label} (${guide.floors.filter((x) => stateMatch(x, id)).length})</button>`;
+            const filtering = dungeonTypeFilter !== 'all' || dungeonStateFilter !== 'all';
+            return `<div class="phone-section-label">${ico('list')} 층별 안내 (타입 · 등장 몬스터 · 오늘 상태)</div>
+            <div class="cat-chip-bar dungeon-type-bar">${typeChip('all', '전체 층')}${typeChip('combat', '전투층')}${typeChip('treasure', '보물층')}${typeChip('rest', '휴식층')}${typeChip('boss', '보스층')}</div>
+            <div class="cat-chip-bar dungeon-state-bar">${stateChip('all', '전체 상태')}${stateChip('chest', '오늘 상자 남음')}${stateChip('rare', '희귀 기회 남음')}${stateChip('decayed', '감쇠 중')}${stateChip('unreached', '미도달')}</div>
+            ${filtering ? `<p class="card-ex dungeon-filter-result">조건에 맞는 층 ${shown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
+            ${shown.length ? `<div class="rpg-card">${shown.map(floorRow).join('')}</div>`
+              : `<div class="rpg-card dungeon-filter-empty"><span class="card-ex">${ico('search')} 조건에 맞는 층이 없어요. 타입이나 상태 칩을 바꿔 보세요.</span></div>`}`;
+          })()}` : ''}
         `;
       } else if (tab === 'mobdex') {
         // Cycle 23 monster codex: ecology/combat info (habitat, weak
@@ -4658,6 +4682,13 @@
       // focus/cursor restore (same pattern as the map search).
       rpgDialogBody.querySelectorAll('.bag-cat-chip').forEach((b) => {
         b.addEventListener('click', () => { bagCatFilter = b.dataset.bagCat || 'all'; Sound.ui(); render(); });
+      });
+      // Cycle 171: dungeon floor type/state filter chips.
+      rpgDialogBody.querySelectorAll('.dungeon-type-chip').forEach((b) => {
+        b.addEventListener('click', () => { dungeonTypeFilter = b.dataset.dungeonType || 'all'; Sound.ui(); render(); });
+      });
+      rpgDialogBody.querySelectorAll('.dungeon-state-chip').forEach((b) => {
+        b.addEventListener('click', () => { dungeonStateFilter = b.dataset.dungeonState || 'all'; Sound.ui(); render(); });
       });
       const bagSearchInput = rpgDialogBody.querySelector('#bag-search-input');
       const bagSearchForm = rpgDialogBody.querySelector('#bag-search-form');

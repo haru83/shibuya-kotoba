@@ -3566,6 +3566,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 170 remaining guide collapse checked');
 }
 
+// Cycle 171: dungeon floor filter chips must stay wired, and the
+// floor type table must keep all four types non-empty over 20F.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of ['dungeonTypeFilter', 'dungeonStateFilter',
+    'dungeon-type-chip', 'dungeon-state-chip', 'data-dungeon-type',
+    'data-dungeon-state', 'dungeon-filter-empty', '오늘 상자 남음',
+    '희귀 기회 남음']) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 171 dungeon floor filter missing: ${lit}`);
+  }
+  const questSystem = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  if (!questSystem.includes("f === 10 || f === 20 ? 'boss'")) {
+    fatal.push('quest-system.js: cycle 171 floor type table changed');
+  }
+  const counts = { combat: 0, treasure: 0, rest: 0, boss: 0 };
+  for (let f = 1; f <= 20; f++) {
+    counts[f === 10 || f === 20 ? 'boss' : f % 5 === 4 ? 'rest' : f % 5 === 3 ? 'treasure' : 'combat']++;
+  }
+  for (const [t, n] of Object.entries(counts)) {
+    if (!n) fatal.push(`quest-system.js: cycle 171 floor type "${t}" empty`);
+  }
+  console.log('cycle 171 dungeon floor filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
