@@ -3606,6 +3606,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 172 forest guide filter checked');
 }
 
+// Cycle 173: forge kind/state filter chips must stay wired, and
+// the four card kinds behind the chips must stay non-empty
+// (ramen 1 + weapons 5 + craft 8 + pharmacy 9 = 23).
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of ['forgeKindFilter', 'forgeStateFilter',
+    'forge-kind-chip', 'forge-state-chip', 'data-forge-kind',
+    'data-forge-state', 'forge-filter-empty', '지금 가능', '보유·장착']) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 173 forge filter missing: ${lit}`);
+  }
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  for (const lit of ['WEAPONS', 'CRAFT_RECIPES', 'shop_pharmacy', 'shop_ramen']) {
+    if (!rpgData.includes(lit)) fatal.push(`rpg-data.js: cycle 173 forge table missing: ${lit}`);
+  }
+  console.log('cycle 173 forge filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

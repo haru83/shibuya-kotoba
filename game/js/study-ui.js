@@ -239,6 +239,8 @@
   let dungeonStateFilter = 'all'; // cycle 171: all/chest/rare/decayed/unreached floor state
   let forestKindFilter = 'all'; // cycle 172: all/gather/mob forest guide chips
   let forestStateFilter = 'all'; // cycle 172: all/full/decayed forest quota state
+  let forgeKindFilter = 'all'; // cycle 173: all/ramen/weapon/craft/pharmacy forge chips
+  let forgeStateFilter = 'all'; // cycle 173: all/ready/owned/blocked forge state
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4275,7 +4277,13 @@
           }
           return `<div class="card-ex forge-missing-line">${ico('target')} ${Study.escapeHtml(m.item ? m.item.nameJa : m.id)} ${m.missing}개 부족 — ${Study.escapeHtml(where)} ${travel}</div>`;
         };
-        const wHtml = D.WEAPONS.map((w) => {
+        // Cycle 173: forge kind/state filter chips. 23 cards (ramen
+        // 1 + weapons 5 + craft 8 + pharmacy 9) sat in one stream,
+        // actionable cards scattered among disabled ones, so "what
+        // can I do right now" meant scanning every card. Each card
+        // carries kind/state; owned weapons are their own state so
+        // counts sum to the card total.
+        const weaponEntries = D.WEAPONS.map((w) => {
           const r = Rpg.getWeaponReadiness ? Rpg.getWeaponReadiness(w.id) : null;
           const owned = r ? r.owned : Rpg.state.ownedWeapons.includes(w.id);
           const eq = Rpg.state.equippedWeapon === w.id;
@@ -4297,8 +4305,9 @@
             : r && r.canCraft ? '제련 & 장착'
             : r && r.yenShort > 0 && r.mats.every((m) => !m.missing) ? '¥ 부족'
             : '재료 부족';
-          return `
-            <div class="rpg-card ${eq ? 'equipped' : ''}" data-forge-key="weapon:${w.id}">
+          const wState = owned ? 'owned' : (r && r.canCraft ? 'ready' : 'blocked');
+          return { kind: 'weapon', state: wState, html: `
+            <div class="rpg-card forge-card ${eq ? 'equipped' : ''}" data-forge-key="weapon:${w.id}" data-forge-kind-card="weapon" data-forge-state-card="${wState}">
               <div class="rpg-card-head">
                 <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
                 <span class="mini-tag gold">ATK ${w.atk}${Study.escapeHtml(deltaTxt)}</span>
@@ -4312,14 +4321,15 @@
                 </button>
               </div>
             </div>
-          `;
-        }).join('');
+          ` };
+        });
 
-        const shopPotions = D.SHOP_SERVICES.shop_pharmacy.items.map((id) => {
+        const pharmacyEntries = D.SHOP_SERVICES.shop_pharmacy.items.map((id) => {
           const it = D.ITEMS[id];
           const short = Math.max(0, it.price - yenNow);
-          return `
-            <div class="rpg-card">
+          const pState = short ? 'blocked' : 'ready';
+          return { kind: 'pharmacy', state: pState, html: `
+            <div class="rpg-card forge-card" data-forge-kind-card="pharmacy" data-forge-state-card="${pState}">
               <div class="rpg-card-head">
                 <strong>${Study.escapeHtml(it.nameJa)} (${Study.escapeHtml(it.nameKo)})</strong>
                 <span class="mini-tag">보유 ×${Rpg.getItemCount(id)}</span>
@@ -4331,21 +4341,22 @@
                 <button type="button" class="tool-pill-btn ${short ? '' : 'active'} btn-buy-pot" data-iid="${id}" ${short ? 'disabled' : ''}>${short ? '¥ 부족' : `구매 (¥${it.price.toLocaleString()})`}</button>
               </div>
             </div>
-          `;
-        }).join('');
+          ` };
+        });
 
         // Cycle 107: material workshop — every material has a
         // crafting sink here or in weapon tiers, not just selling.
-        const craftHtml = (Rpg.getCraftRecipes ? Rpg.getCraftRecipes() : []).map((r) => {
+        const craftEntries = (Rpg.getCraftRecipes ? Rpg.getCraftRecipes() : []).map((r) => {
           const out = r.outputItem;
-          if (!out) return '';
+          if (!out) return null;
           const matsTxt = r.mats.map((m) =>
             `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}`).join(', ');
           const missingHtml = r.mats.filter((m) => m.have < m.need).map((m) =>
             sourceLine({ ...m, missing: m.need - m.have,
               sources: Rpg.getMaterialSources ? Rpg.getMaterialSources(m.id) : [] })).join('');
-          return `
-            <div class="rpg-card" data-forge-key="recipe:${r.id}">
+          const cState = r.canCraft ? 'ready' : 'blocked';
+          return { kind: 'craft', state: cState, html: `
+            <div class="rpg-card forge-card" data-forge-key="recipe:${r.id}" data-forge-kind-card="craft" data-forge-state-card="${cState}">
               <div class="rpg-card-head">
                 <strong>${Study.escapeHtml(out.nameJa)} (${Study.escapeHtml(out.nameKo)}) ×${r.outputQty || 1}</strong>
                 <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
@@ -4357,23 +4368,41 @@
                 <button type="button" class="${r.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${r.id}" ${r.canCraft ? '' : 'disabled'}>제작하기</button>
               </div>
             </div>
-          `;
-        }).join('');
+          ` };
+        }).filter(Boolean);
 
-        bodyHtml = `
-          <div class="phone-section-label">${ico('flame')} 一蘭 라멘 버프 식사</div>
-          <div class="rpg-card">
+        const ramenState = yenNow < ramen.price ? 'blocked' : 'ready';
+        const forgeEntries = [
+          { kind: 'ramen', state: ramenState, html: `
+          <div class="rpg-card forge-card" data-forge-kind-card="ramen" data-forge-state-card="${ramenState}">
             <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
             <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
             ${yenNow < ramen.price ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${(ramen.price - yenNow).toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
             <button type="button" id="btn-order-ramen" class="btn-primary-sm" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `라멘 먹고 버프 받기 (¥${ramen.price.toLocaleString()})`}</button>
-          </div>
-          <div class="phone-section-label">${ico('sword')} 코토바 도장 카타나 대장간 (5티어)</div>
-          ${wHtml}
-          <div class="phone-section-label">${ico('star')} 재료 공방 · 素材工房 (재료로 소비 아이템 제작)</div>
-          ${craftHtml}
-          <div class="phone-section-label">${ico('gift')} 시부야 약국 포션 상점</div>
-          ${shopPotions}
+          </div>` },
+          ...weaponEntries, ...craftEntries, ...pharmacyEntries,
+        ];
+        const forgeStateMatch = (e, st) => st === 'all' || e.state === st;
+        const forgeShown = forgeEntries.filter((e) =>
+          (forgeKindFilter === 'all' || e.kind === forgeKindFilter)
+          && forgeStateMatch(e, forgeStateFilter));
+        const forgeKindChip = (id, label) => `<button type="button" class="cat-chip forge-kind-chip ${forgeKindFilter === id ? 'active' : ''}" data-forge-kind="${id}" aria-pressed="${forgeKindFilter === id}">${label} (${id === 'all' ? forgeEntries.length : forgeEntries.filter((e) => e.kind === id).length})</button>`;
+        const forgeStateChip = (id, label) => `<button type="button" class="cat-chip forge-state-chip ${forgeStateFilter === id ? 'active' : ''}" data-forge-state="${id}" aria-pressed="${forgeStateFilter === id}">${label} (${forgeEntries.filter((e) => forgeStateMatch(e, id)).length})</button>`;
+        const forgeFiltering = forgeKindFilter !== 'all' || forgeStateFilter !== 'all';
+        const forgeSection = (kind, icon, label) => {
+          const rows = forgeShown.filter((e) => e.kind === kind);
+          if (!rows.length) return '';
+          return `<div class="phone-section-label">${ico(icon)} ${label}</div>${rows.map((e) => e.html).join('')}`;
+        };
+        bodyHtml = `
+          <div class="cat-chip-bar forge-kind-bar">${forgeKindChip('all', '전체')}${forgeKindChip('ramen', '라멘')}${forgeKindChip('weapon', '무기')}${forgeKindChip('craft', '재료 공방')}${forgeKindChip('pharmacy', '약국')}</div>
+          <div class="cat-chip-bar forge-state-bar">${forgeStateChip('all', '전체 상태')}${forgeStateChip('ready', '지금 가능')}${forgeStateChip('owned', '보유·장착')}${forgeStateChip('blocked', '부족·잠김')}</div>
+          ${forgeFiltering ? `<p class="card-ex forge-filter-result">조건에 맞는 카드 ${forgeShown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
+          ${forgeFiltering && !forgeShown.length ? `<div class="rpg-card forge-filter-empty"><span class="card-ex">${ico('search')} 조건에 맞는 카드가 없어요. 종류나 상태 칩을 바꿔 보세요.</span></div>` : ''}
+          ${forgeSection('ramen', 'flame', '一蘭 라멘 버프 식사')}
+          ${forgeSection('weapon', 'sword', '코토바 도장 카타나 대장간 (5티어)')}
+          ${forgeSection('craft', 'star', '재료 공방 · 素材工房 (재료로 소비 아이템 제작)')}
+          ${forgeSection('pharmacy', 'gift', '시부야 약국 포션 상점')}
         `;
       } else if (tab === 'dungeon') {
         // Cycle 124: floor guide from the read model — type, actual
@@ -4722,6 +4751,13 @@
       rpgDialogBody.querySelectorAll('.forest-state-chip').forEach((b) => {
         b.addEventListener('click', () => { forestStateFilter = b.dataset.forestState || 'all'; Sound.ui(); render(); });
       });
+      // Cycle 173: forge kind/state filter chips.
+      rpgDialogBody.querySelectorAll('.forge-kind-chip').forEach((b) => {
+        b.addEventListener('click', () => { forgeKindFilter = b.dataset.forgeKind || 'all'; Sound.ui(); render(); });
+      });
+      rpgDialogBody.querySelectorAll('.forge-state-chip').forEach((b) => {
+        b.addEventListener('click', () => { forgeStateFilter = b.dataset.forgeState || 'all'; Sound.ui(); render(); });
+      });
       const bagSearchInput = rpgDialogBody.querySelector('#bag-search-input');
       const bagSearchForm = rpgDialogBody.querySelector('#bag-search-form');
       if (bagSearchForm) bagSearchForm.addEventListener('submit', (e) => {
@@ -4899,9 +4935,11 @@
         });
       });
       // Cycle 121: bag material -> forge card jump with highlight.
+      // Cycle 173: reset forge filters so the target card shows.
       rpgDialogBody.querySelectorAll('.btn-item-forge').forEach((b) => {
         b.addEventListener('click', () => {
           tab = 'forge';
+          forgeKindFilter = 'all'; forgeStateFilter = 'all';
           Sound.ui();
           render();
           const card = rpgDialogBody.querySelector(
