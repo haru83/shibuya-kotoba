@@ -247,6 +247,7 @@
   let mobDexQuery = ''; // cycle 175: monster codex search text
   let mobDexHabitatFilter = 'all'; // cycle 175: all/outskirts/dungeon/boss habitat chips
   let mobDexWeakFilter = 'all'; // cycle 175: registered-only weakness chips (spoiler-safe)
+  let writePromptOffset = 0; // cycle 176: writing-topic shuffle offset
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -3370,15 +3371,51 @@
   }
 
   // --- TAB 4: OFFLINE JAPANESE WRITING & GRAMMAR TUTOR ---
+  // Cycle 176: 31 writing topics, one per day of the month. The old
+  // pool had 4, so the same topic came back every four days and a
+  // daily writer rewrote the same diary ~7 times a month.
+  const WRITE_PROMPTS = [
+    '오늘 시부야에서 먹은 음식이나 간 곳을 써보세요',
+    '최근에 재미있게 본 애니메이션이나 취미를 소개해 보세요',
+    '내일 하고 싶은 일을 일본어로 적어보세요',
+    '좋아하는 일본 음식과 이유를 써보세요',
+    '어제 하루 중 가장 기억에 남는 일을 써보세요',
+    '주말에 가고 싶은 장소와 그곳에서 하고 싶은 일을 써보세요',
+    '요즘 자주 듣는 음악이나 노래를 소개해 보세요',
+    '어릴 때 좋아했던 놀이나 간식을 떠올려 써보세요',
+    '지금 계절의 날씨와 어울리는 옷차림을 써보세요',
+    '친구나 가족에게 고마웠던 일을 써보세요',
+    '일본 여행에서 꼭 가 보고 싶은 도시와 이유를 써보세요',
+    '오늘 아침에 일어나서 한 일을 순서대로 써보세요',
+    '좋아하는 동물과 함께 살면 어떨지 상상해 써보세요',
+    '최근에 배운 일본어 단어로 짧은 문장을 만들어 보세요',
+    '비 오는 날 하고 싶은 일을 써보세요',
+    '맛있게 먹은 라멘 한 그릇을 자세히 묘사해 보세요',
+    '운동이나 산책을 한 뒤 기분이 어땠는지 써보세요',
+    '책이나 영화 속 주인공에게 편지를 써보세요',
+    '내 방이나 책상 위에 있는 물건들을 소개해 보세요',
+    '축제나 불꽃놀이를 본 기억을 써보세요',
+    '일본어로 자기소개를 세 문장으로 써보세요',
+    '카페에서 주문하는 장면을 대화처럼 써보세요',
+    '기차를 타고 창밖 풍경을 보는 상상을 써보세요',
+    '요즘 걱정되는 일과 그것을 이겨 낼 방법을 써보세요',
+    '좋아하는 계절과 그 계절에만 할 수 있는 일을 써보세요',
+    '편의점에서 사고 싶은 것 세 가지와 이유를 써보세요',
+    '친구와 약속을 잡는 메시지를 일본어로 써보세요',
+    '어제 꾼 꿈이나 기억에 남는 꿈을 써보세요',
+    '시부야 스크램블 교차로를 건너는 기분을 묘사해 보세요',
+    '올해 안에 이루고 싶은 목표를 써보세요',
+    '오늘 하루를 한 문장으로 요약하고 이유를 덧붙여 보세요'
+  ];
+
   function renderWriteTab() {
-    const prompts = [
-      '오늘 시부야에서 먹은 음식이나 간 곳을 써보세요',
-      '최근에 재미있게 본 애니메이션이나 취미를 소개해 보세요',
-      '내일 하고 싶은 일을 일본어로 적어보세요',
-      '좋아하는 일본 음식과 이유를 써보세요'
-    ];
+    const prompts = WRITE_PROMPTS;
     // Cycle 127: rotate on the KST date like every other daily.
-    const todayPrompt = prompts[Number((Study.toDateStr ? Study.toDateStr(new Date()) : '').slice(8, 10)) % prompts.length] || prompts[0];
+    // Cycle 176: day-of-month picks the topic (no repeat within a
+    // month); the shuffle button walks the pool from there.
+    const dayOfMonth = Number((Study.toDateStr ? Study.toDateStr(new Date()) : '').slice(8, 10)) || 1;
+    let promptIdx = (dayOfMonth - 1 + writePromptOffset) % prompts.length;
+    let todayPrompt = prompts[promptIdx];
     // Cycle 130: full stored history (cap 20) with prompt, original vs
     // improved, listen/delete, plus stats and today's full-reward
     // remainder so the submit button never promises a reward the cap
@@ -3404,7 +3441,9 @@
     phoneBody.innerHTML = `
       <div class="phone-card">
         <div class="mini-tag" style="margin-bottom:6px">${ico('pen')} 일본어 한 줄 일기 & 오프라인 문법 첨삭</div>
-        <p class="write-prompt-txt">주제: ${Study.escapeHtml(todayPrompt)}</p>
+        <p class="write-prompt-txt" aria-live="polite">주제: ${Study.escapeHtml(todayPrompt)}</p>
+        <div class="card-ex write-prompt-meta">오늘의 주제 ${promptIdx + 1}/${prompts.length} · 한 달 동안 매일 다른 주제가 나와요</div>
+        <button type="button" id="btn-write-prompt-shuffle" class="tool-pill-btn" style="margin:6px 0 8px">${ico('repeat')} 다른 주제로 바꾸기</button>
         <form id="diary-write-form" class="write-form">
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
           <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" enterkeyhint="done" required></textarea>
@@ -3420,6 +3459,22 @@
     const area = phoneBody.querySelector('#diary-write-area');
     const form = phoneBody.querySelector('#diary-write-form');
     const out = phoneBody.querySelector('#diary-review-out');
+
+    // Cycle 176: shuffle only swaps the topic text in place, so a
+    // half-written diary in the textarea is never lost.
+    const shuffleBtn = phoneBody.querySelector('#btn-write-prompt-shuffle');
+    if (shuffleBtn) {
+      shuffleBtn.addEventListener('click', () => {
+        writePromptOffset = (writePromptOffset + 1) % prompts.length;
+        promptIdx = (dayOfMonth - 1 + writePromptOffset) % prompts.length;
+        todayPrompt = prompts[promptIdx];
+        const txt = phoneBody.querySelector('.write-prompt-txt');
+        if (txt) txt.textContent = `주제: ${todayPrompt}`;
+        const meta = phoneBody.querySelector('.write-prompt-meta');
+        if (meta) meta.textContent = `오늘의 주제 ${promptIdx + 1}/${prompts.length} · 한 달 동안 매일 다른 주제가 나와요`;
+        Sound.ui();
+      });
+    }
 
     phoneBody.querySelectorAll('[data-writing-listen]').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -3672,6 +3672,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 175 monster filter checked');
 }
 
+// Cycle 176: writing topics must stay a 31-topic pool (one per day
+// of the month, no repeat within a month) with the shuffle button
+// wired; the old 4-topic pool repeated every four days.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of ['WRITE_PROMPTS', 'writePromptOffset',
+    'btn-write-prompt-shuffle', 'write-prompt-meta',
+    '다른 주제로 바꾸기', '한 달 동안 매일 다른 주제가 나와요']) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 176 writing topic missing: ${lit}`);
+  }
+  const poolStart = studyUi.indexOf('const WRITE_PROMPTS = [');
+  const poolEnd = studyUi.indexOf('];', poolStart);
+  const pool = poolStart >= 0 && poolEnd > poolStart
+    ? [...studyUi.slice(poolStart, poolEnd).matchAll(/'([^']+)'/g)].map((m) => m[1])
+    : [];
+  if (pool.length !== 31) fatal.push(`study-ui.js: cycle 176 expected 31 writing topics, got ${pool.length}`);
+  if (new Set(pool).size !== pool.length) fatal.push('study-ui.js: cycle 176 writing topics must be unique');
+  console.log('cycle 176 writing topics checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
