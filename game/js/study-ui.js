@@ -176,7 +176,11 @@
       ? reviewSession.modesByWord[cardKey] : null;
     const mode = planned
       || (Study.chooseReviewMode ? Study.chooseReviewMode(card) : 'recognition');
-    const pool = ((Study.db && Study.db.vocab) || []).concat(Study.getAllDeckWords());
+    // Cycle 83: full canonical pool (idioms, lesson vocab, deck) so
+    // same-type, length-matched distractors exist for every card kind.
+    const pool = Study.getReviewChoicePool
+      ? Study.getReviewChoicePool()
+      : ((Study.db && Study.db.vocab) || []).concat(Study.getAllDeckWords());
     const built = (mode === 'listening' || mode === 'cloze' || mode === 'reverse')
       && Study.buildReviewChoices
       ? Study.buildReviewChoices(card, mode, pool) : { choices: [], answer: '' };

@@ -3799,6 +3799,51 @@
     const senses = new Set(glossSenses(a));
     return glossSenses(b).some((sense) => senses.has(sense));
   }
+  // Cycle 83: length is a tell. An idiom gloss is a full clause
+  // while vocab glosses are short nouns, so idiom listening choices
+  // drawn from the vocab pool had the answer as the strictly
+  // longest choice 82% of the time (reverse 47%) — elimination by
+  // length alone, no listening required. Order each distractor tier
+  // by length distance to the answer (small seeded jitter so the
+  // same nearest neighbours do not repeat every rep) so choices
+  // share a length band; tier priority itself is unchanged.
+  function lengthMatchedOrder(values, answer, rng, textOf) {
+    const answerLen = [...String(answer || '')].length;
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const text = typeof textOf === 'function' ? textOf : (v) => v;
+    return (values || [])
+      .map((v) => ({
+        v,
+        score: Math.abs([...String(text(v) || '')].length - answerLen) + rand() * 1.5
+      }))
+      .sort((a, b) => a.score - b.score)
+      .map((x) => x.v);
+  }
+  // The review choice pool used to be vocab + deck only, so idiom
+  // cards (and keigo/diary lesson vocab not yet in the deck) drew
+  // distractors from a different gloss register entirely. The
+  // canonical content index already holds every dataset's entries
+  // with card types; flatten it (plus the deck) so same-type
+  // distractors exist before the first idiom is ever collected.
+  // Deferred datasets join the pool once loaded.
+  function getReviewChoicePool() {
+    const pool = [];
+    const seen = new Set();
+    const push = (entry) => {
+      if (!entry || !entry.word || !entry.meaning) return;
+      const key = [inferCardType(entry), entry.word,
+        normalizedReading(entry.reading), senseKeyOf(entry) || '',
+        entry.meaning].join('|');
+      if (seen.has(key)) return;
+      seen.add(key);
+      pool.push(entry);
+    };
+    for (const entries of Object.values(contentIndex())) {
+      for (const entry of entries) push(entry);
+    }
+    for (const card of getAllDeckWords()) push(card);
+    return pool;
+  }
   // Deterministic 4-choice set: same-topic, then same-category/source
   // distractors first, seeded by word+mode+reps so re-renders never
   // reshuffle under the player's finger. Answer position is seeded
@@ -3844,7 +3889,10 @@
       }
       return a;
     };
-    const distractors = shuffle(sameTopic).concat(shuffle(same), shuffle(sameType), shuffle(rest)).slice(0, 3);
+    const distractors = lengthMatchedOrder(sameTopic, answer, rng)
+      .concat(lengthMatchedOrder(same, answer, rng),
+        lengthMatchedOrder(sameType, answer, rng),
+        lengthMatchedOrder(rest, answer, rng)).slice(0, 3);
     const choices = shuffle([answer].concat(distractors));
     return { choices, answer };
   }
@@ -4641,9 +4689,11 @@
     ];
     const picks = [];
     for (const tier of tiers) {
-      for (const w of shuffle(tier)) {
+      // Cycle 83: length-matched order, same tell as review choices.
+      const ordered = lengthMatchedOrder(tier, target.meaning, null, (w) => w.meaning);
+      for (const w of ordered) {
         if (picks.length >= n) return picks;
-        if (w.id === target.id || w.word === target.word) continue;
+        if (!w || w.id === target.id || w.word === target.word) continue;
         if (seenMeanings.has(w.meaning)
           || glossesOverlap(target.meaning, w.meaning)) continue;
         seenMeanings.add(w.meaning);
@@ -4661,7 +4711,7 @@
     ];
     const picks = [];
     for (const tier of tiers) {
-      for (const x of shuffle(tier)) {
+      for (const x of lengthMatchedOrder(tier, target.actualMeaning, null, (i) => i.actualMeaning)) {
         if (picks.length >= n) return picks;
         if (x.id === target.id || x.idiom === target.idiom) continue;
         if (seenMeanings.has(x.actualMeaning)
@@ -5398,6 +5448,8 @@
     WEEKLY_COMBAT_TARGET,
     recordCombatProgress,
     buildReviewChoices,
+    getReviewChoicePool,
+    lengthMatchedOrder,
     glossSenses,
     glossesOverlap,
     checkTypedAnswer,

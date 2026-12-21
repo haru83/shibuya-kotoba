@@ -1159,6 +1159,60 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('counting/governor integrity (scheduled flag, promotion slot) checked');
 }
 
+// Cycle 83: review distractor pool integrity. Idiom listening
+// choices drew distractors from the short vocab gloss pool, so the
+// clause-length idiom gloss was the strictly longest choice 82% of
+// the time (reverse 47%). The pool must span every dataset via the
+// canonical content index, and distractor tiers must be ordered by
+// length distance to the answer. Authored quizzes keep a longest-
+// choice tell of their own (keigo Lv.1-3 strict-longest 78.9% —
+// the polite form is inherently longer); ceilings below are the
+// measured baselines plus margin, so data edits cannot make the
+// tell worse while the rewrite backlog is pending.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function getReviewChoicePool()',
+    'function lengthMatchedOrder(values, answer, rng, textOf)',
+    'lengthMatchedOrder(sameTopic, answer, rng)',
+    'lengthMatchedOrder(tier, target.meaning, null, (w) => w.meaning)',
+    'lengthMatchedOrder(tier, target.actualMeaning, null, (i) => i.actualMeaning)']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 83 wiring missing: ${token}`);
+  }
+  if (!ui.includes('Study.getReviewChoicePool')) {
+    fatal.push('study-ui.js: cycle 83 choice pool wiring missing');
+  }
+  const strictLongest = (quizzes) => {
+    let strict = 0;
+    let n = 0;
+    for (const q of quizzes) {
+      const opts = q.options || [];
+      const answer = q.answer ?? opts[q.answerIndex];
+      if (!answer || opts.length < 3) continue;
+      const lens = opts.map((o) => [...String(o)].length);
+      const al = [...String(answer)].length;
+      n++;
+      if (al === Math.max(...lens) && lens.filter((l) => l === al).length === 1) strict++;
+    }
+    return n ? (strict / n) * 100 : 0;
+  };
+  const keigo = load('keigo.json');
+  const diaries = load('diaries.json');
+  const grammar = load('grammar.json');
+  const ceilings = [
+    ['keigo Lv.1-3', strictLongest(keigo.filter((l) => l.level <= 3).flatMap((l) => l.quiz || [])), 82],
+    ['keigo all', strictLongest(keigo.flatMap((l) => l.quiz || [])), 28],
+    ['diary all', strictLongest(diaries.flatMap((l) => l.quiz || [])), 42],
+    ['grammar', strictLongest((grammar.items || []).map((i) => i.quiz).filter(Boolean)), 32]
+  ];
+  for (const [label, rate, ceiling] of ceilings) {
+    if (rate > ceiling) {
+      fatal.push(`authored quiz longest-choice tell worsened: ${label} strict-longest ${rate.toFixed(1)}% > ${ceiling}% ceiling`);
+    }
+  }
+  console.log('distractor pool integrity (canonical pool, length-matched tiers, authored longest ceilings) checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
