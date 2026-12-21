@@ -4909,3 +4909,33 @@ body .codex-quiz-opt.codex-quiz-wrong { opacity: .45; }
 body .codex-quiz-opt.codex-quiz-right { outline: 2px solid var(--matcha-strong, #356b46); }
 body .codex-quiz-feedback { margin-top: 8px; font-size: calc(12.5px * var(--ui-font-scale)); line-height: 1.5; }
 body .codex-quiz-feedback:empty { display: none; }
+
+/* Cycle 114: deck management panel (search + suspend/resume). */
+body .deck-manage { margin-top: 12px; }
+body .deck-manage #btn-deck-manage { width: 100%; }
+body .deck-note {
+  margin: 10px 0 8px; color: var(--ink-soft); line-height: 1.55;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+}
+body .deck-manage .jp-input { width: 100%; box-sizing: border-box; }
+body .deck-row {
+  display: flex; gap: 10px; align-items: center;
+  margin-top: 8px; padding: 9px 11px;
+  background: var(--paper-2, #f7efdd);
+  border: 1px solid var(--paper-edge, rgba(226, 208, 178, 0.9));
+  border-radius: 13px;
+}
+body .deck-row.suspended { opacity: 0.62; }
+body .deck-row-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+body .deck-row-main strong {
+  font-family: var(--font-jp); color: var(--ink);
+  font-size: calc(15px * var(--ui-font-scale, 1));
+}
+body .deck-reading { color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale, 1)); }
+body .deck-meaning { color: var(--matcha-deep); font-weight: 700; font-size: calc(12.5px * var(--ui-font-scale, 1)); }
+body .deck-state { flex-basis: 100%; color: var(--ink-soft); font-size: calc(11.5px * var(--ui-font-scale, 1)); }
+body .deck-row .btn-deck-suspend { flex: none; }
+body .deck-empty {
+  margin: 10px 0 2px; color: var(--ink-soft); line-height: 1.55;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+}

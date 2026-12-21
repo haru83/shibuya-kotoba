@@ -1998,6 +1998,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 113 bookmark findability checked');
 }
 
+// Cycle 114: deck management — the FSRS deck could only grow.
+// Cards can be suspended/resumed (schedule untouched, excluded
+// from due/promotion/quiz signals) and the deck is searchable
+// from the review tab with workload-bucket filters.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function setCardSuspended(keyOrEntry, suspended)',
+    'function searchDeck(query, filter, limit)',
+    'function getSuspendedCount()',
+    'card.suspended = raw.suspended === true',
+    "action: 'suspended-logged'",
+    'getSuspendedCount,', 'setCardSuspended,', 'searchDeck,']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 114 deck management wiring missing: ${token}`);
+  }
+  const dueGuards = (engine.match(/item\.suspended/g) || []).length;
+  if (dueGuards < 6) fatal.push(`study-engine.js: cycle 114 expected >=6 suspended exclusions (due/count/stats/workload/signal), got ${dueGuards}`);
+  for (const token of ['function deckManageHtml()', 'function bindDeckManage()',
+    'id="btn-deck-manage"', 'id="deck-search-input"', 'deck-filter-chip',
+    'btn-deck-suspend', '덱 관리 · 카드']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 114 deck panel wiring missing: ${token}`);
+  }
+  const binds = (ui.match(/bindDeckManage\(\);/g) || []).length;
+  if (binds !== 3) fatal.push(`study-ui.js: cycle 114 expected deck panel bound in 3 review states, got ${binds}`);
+  if (!css.includes('body .deck-row {')) {
+    fatal.push('style.css: cycle 114 .deck-row layout missing');
+  }
+  console.log('cycle 114 deck management checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

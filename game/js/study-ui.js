@@ -220,6 +220,9 @@
   // requeues); their FSRS lapse is submitted once, re-answers only
   // graduate the card inside the session.
   let reviewSession = null;
+  let deckManageOpen = false; // cycle 114: deck search/suspend panel
+  let deckQuery = '';
+  let deckFilter = 'all';
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -1544,6 +1547,121 @@
     });
   }
 
+
+  // Cycle 114: deck management. The deck could only grow — every
+  // registered card kept coming due, and there was no way to find
+  // one card (with its schedule state) among hundreds or to park a
+  // card the player already knows / does not want yet. The panel
+  // searches the player's own deck and suspends/resumes in place;
+  // suspending the session's head card also drops it from the queue.
+  function deckStateLabel(card) {
+    if (card.suspended) return '보류 중';
+    if (card.queueState === 'waiting') return '대기 중';
+    const ms = card.nextReviewAt ? new Date(card.nextReviewAt).getTime() : NaN;
+    if (!card.nextReviewAt || ms <= Date.now()) return '오늘 예정';
+    return Study.formatNextReview ? Study.formatNextReview(card) : '예정';
+  }
+  function deckListHtml() {
+    if (!Study.searchDeck) return '';
+    const { total, cards } = Study.searchDeck(deckQuery, deckFilter, 30);
+    if (!cards.length) {
+      return `<p class="deck-empty">${deckQuery
+        ? '검색 결과가 없어요. 다른 단어로 찾아보세요.'
+        : '이 조건의 카드가 없어요.'}</p>`;
+    }
+    const rows = cards.map((card) => {
+      const key = Study.cardKeyOf ? Study.cardKeyOf(card) : card.word;
+      return `<div class="deck-row${card.suspended ? ' suspended' : ''}">
+        <div class="deck-row-main">
+          <strong>${Study.escapeHtml(card.word)}</strong>
+          ${card.reading && card.reading !== card.word ? `<span class="deck-reading">${Study.escapeHtml(card.reading)}</span>` : ''}
+          <span class="deck-meaning">${Study.escapeHtml(card.meaning || '')}</span>
+          <span class="deck-state">${Study.escapeHtml(deckStateLabel(card))} · 복습 ${card.reps || 0}회</span>
+        </div>
+        <button type="button" class="mini-pill-btn btn-deck-suspend" data-key="${Study.escapeHtml(key)}" aria-pressed="${!!card.suspended}">${card.suspended ? '재개' : '보류'}</button>
+      </div>`;
+    }).join('');
+    return rows + (total > cards.length
+      ? `<p class="deck-empty">${total}개 중 ${cards.length}개 표시 중이에요. 검색으로 좁혀보세요.</p>` : '');
+  }
+  function deckManageHtml() {
+    const total = Study.getAllDeckWords().length;
+    const suspended = Study.getSuspendedCount ? Study.getSuspendedCount() : 0;
+    const chip = (id, label) => `<button type="button" class="cat-chip deck-filter-chip ${deckFilter === id ? 'active' : ''}" data-dfilter="${id}" aria-pressed="${deckFilter === id}">${label}</button>`;
+    return `<div class="phone-card deck-manage">
+      <button type="button" id="btn-deck-manage" class="tool-pill-btn" aria-expanded="${deckManageOpen}">덱 관리 · 카드 ${total}장${suspended ? ` · 보류 ${suspended}장` : ''} ${deckManageOpen ? '접기' : '열기'}</button>
+      ${deckManageOpen ? `
+      <p class="deck-note">보류한 카드는 복습·승격에서 빠지고, 재개하면 일정 그대로 돌아와요.</p>
+      <search>
+        <label for="deck-search-input" class="visually-hidden">복습 덱 검색</label>
+        <input id="deck-search-input" name="q" type="search" class="jp-input sm" placeholder="단어·읽기·뜻 검색..." value="${Study.escapeHtml(deckQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+      </search>
+      <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}</div>
+      <div id="deck-list">${deckListHtml()}</div>` : ''}
+    </div>`;
+  }
+  function bindDeckManage() {
+    const toggle = phoneBody.querySelector('#btn-deck-manage');
+    if (!toggle) return;
+    toggle.addEventListener('click', () => {
+      deckManageOpen = !deckManageOpen;
+      Sound.ui();
+      renderReviewTab();
+    });
+    if (!deckManageOpen) return;
+    const refreshList = () => {
+      const list = phoneBody.querySelector('#deck-list');
+      if (list) list.innerHTML = deckListHtml();
+      bindDeckRows();
+    };
+    const bindDeckRows = () => {
+      phoneBody.querySelectorAll('.btn-deck-suspend').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.key;
+          const card = Study.profile.fsrsDeck[key];
+          if (!card || !Study.setCardSuspended) return;
+          const next = !card.suspended;
+          Study.setCardSuspended(key, next);
+          Sound.ui();
+          toast(next
+            ? `「${card.word}」 보류했어요. 복습에서 빠져요.`
+            : `「${card.word}」 재개했어요.`);
+          // Suspending a queued card removes it from this session;
+          // the head card changing needs a fresh card state.
+          if (next && reviewSession && reviewSession.queue.includes(key)) {
+            const wasHead = reviewSession.queue[0] === key;
+            reviewSession.queue = reviewSession.queue.filter((k) => k !== key);
+            if (wasHead) { reviewFlipped = false; reviewCardState = null; }
+            if (!reviewSession.queue.length && reviewSession.goal > 0) {
+              reviewSession.complete = true;
+            }
+            renderReviewTab();
+            return;
+          }
+          refreshList();
+          const head = phoneBody.querySelector('#btn-deck-manage');
+          if (head) {
+            const suspended = Study.getSuspendedCount ? Study.getSuspendedCount() : 0;
+            head.textContent = `덱 관리 · 카드 ${Study.getAllDeckWords().length}장${suspended ? ` · 보류 ${suspended}장` : ''} 접기`;
+          }
+        });
+      });
+    };
+    bindDeckRows();
+    const input = phoneBody.querySelector('#deck-search-input');
+    if (input) input.addEventListener('input', () => {
+      deckQuery = input.value;
+      refreshList();
+    });
+    phoneBody.querySelectorAll('.deck-filter-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        deckFilter = btn.dataset.dfilter;
+        Sound.ui();
+        renderReviewTab();
+      });
+    });
+  }
+
   // --- TAB 2: FSRS-4.5 REVIEW SESSION (cycle 15: bounded session) ---
   function renderReviewTab() {
     if (!reviewSession) startReviewSession();
@@ -1564,8 +1682,10 @@
           ${weeklyGoalHtml()}
           ${weaknessHtml()}
         </div>
+        ${deckManageHtml()}
       `;
       bindWeeklyClaim(renderReviewTab);
+      bindDeckManage();
       phoneBody.querySelector('#btn-review-done').addEventListener('click', () => {
         Sound.ui();
         if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
@@ -1599,8 +1719,10 @@
           ${weeklyGoalHtml()}
           ${weaknessHtml()}
         </div>
+        ${deckManageHtml()}
       `;
       bindWeeklyClaim(renderReviewTab);
+      bindDeckManage();
       phoneBody.querySelector('#btn-seed-more').addEventListener('click', () => {
         let added = 0;
         // Cycle 39: finish the beginner curriculum in order before
@@ -1750,7 +1872,9 @@
           <button type="button" id="btn-fsrs-flip" class="btn-primary-sm" style="margin-top:14px">${ico('eye')} 뜻 & 예문 확인하기</button>
         ` : '')}
       </div>
+      ${deckManageHtml()}
     `;
+    bindDeckManage();
 
     const audioBtn = phoneBody.querySelector('#btn-fsrs-audio');
     if (audioBtn) audioBtn.addEventListener('click', () => {

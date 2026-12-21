@@ -706,9 +706,10 @@
     const variants = Object.values(deck).filter((c) => c && String(c.word || '').trim() === key);
     if (!variants.length) return null;
     const nowMs = Date.now();
-    const due = variants.filter((c) => c.queueState !== 'waiting'
+    const due = variants.filter((c) => !c.suspended && c.queueState !== 'waiting'
       && (!c.nextReviewAt || cardNextReviewMs(c) <= nowMs));
-    const pool = due.length ? due : variants;
+    const live = variants.filter((c) => !c.suspended);
+    const pool = due.length ? due : (live.length ? live : variants);
     return pool.slice().sort((a, b) => (Number(b.reps) || 0) - (Number(a.reps) || 0))[0];
   }
   // Resolve a submitReview/isDueWord argument: an identity key, an
@@ -744,7 +745,7 @@
   function fsrsMaxIntervalDays(deck) {
     let reviewCards = 0;
     for (const item of Object.values(deck || {})) {
-      if (!item || item.queueState === 'waiting') continue;
+      if (!item || item.suspended || item.queueState === 'waiting') continue;
       if (item.state === 'review' || item.state === 'relearning'
         || Number(item.reps) > 0) reviewCards++;
     }
@@ -1473,6 +1474,10 @@
       : 0;
     card.lastReviewAt = card.reps > 0 ? cleanSaveDate(raw.lastReviewAt, 1) : null;
     card.queueState = raw.queueState === 'waiting' && card.reps === 0 ? 'waiting' : 'active';
+    // Cycle 114: player-suspended cards keep their schedule but
+    // leave every due/promotion/signal path until resumed.
+    card.suspended = raw.suspended === true;
+    card.suspendedAt = card.suspended ? cleanSaveDate(raw.suspendedAt, 1) : null;
     card.queuedAt = cleanSaveDate(raw.queuedAt, 1);
     card.promotedAt = cleanSaveDate(raw.promotedAt, 1);
     card.queuePriority = (typeof raw.queuePriority === 'number'
@@ -2118,7 +2123,7 @@
     const counts = {};
     for (let i = 0; i < horizon; i++) counts[i] = 0;
     for (const item of Object.values(profile.fsrsDeck || {})) {
-      if (!item || item.queueState === 'waiting') continue;
+      if (!item || item.suspended || item.queueState === 'waiting') continue;
       if (excludeWord && (cardKeyOf(item) === excludeWord || item.word === excludeWord)) continue;
       const nextMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
       let offset = Number.isFinite(nextMs)
@@ -2162,7 +2167,7 @@
     let dueCount = 0;
     const waitingItems = collectWaiting ? [] : null;
     for (const item of Object.values(profile.fsrsDeck || {})) {
-      if (!item) continue;
+      if (!item || item.suspended) continue;
       if (item.queueState === 'waiting') {
         waitingCount++;
         if (waitingItems) waitingItems.push(item);
@@ -3006,7 +3011,8 @@
       const card = cardForEntryWithDeckIndex(w, byWord);
       if (card) {
         collected++;
-        if (card.queueState === 'waiting') waiting++;
+        if (card.suspended) { /* suspended: collected, not workload */ }
+        else if (card.queueState === 'waiting') waiting++;
         else if (!card.nextReviewAt || cardNextReviewMs(card) <= nowMs) due++;
       } else {
         uncollected.push(w);
@@ -3794,12 +3800,64 @@
 
   function getWaitingCount() {
     return Object.values(profile.fsrsDeck)
-      .filter((item) => item.queueState === 'waiting').length;
+      .filter((item) => !item.suspended && item.queueState === 'waiting').length;
+  }
+  function getSuspendedCount() {
+    return Object.values(profile.fsrsDeck || {})
+      .filter((item) => item && item.suspended).length;
+  }
+  // Cycle 114: deck management. Suspend/resume flips one flag and
+  // saves; the FSRS schedule (stability/due/step) is untouched, so
+  // resuming a long-suspended card simply makes it due again.
+  function setCardSuspended(keyOrEntry, suspended) {
+    const key = resolveCardKey(keyOrEntry);
+    const item = profile.fsrsDeck[key];
+    if (!item) return null;
+    const next = suspended === true;
+    if (!!item.suspended !== next) {
+      item.suspended = next;
+      item.suspendedAt = next ? new Date().toISOString() : null;
+      saveProfile();
+    }
+    return item;
+  }
+  // Search the player's own deck by word/reading/meaning/example/
+  // source/category, optionally narrowed to one workload bucket.
+  // Returns { total, cards } with cards capped for rendering; due
+  // first, then waiting, then suspended, each by next review.
+  function searchDeck(query, filter, limit) {
+    const q = String(query || '').trim().toLowerCase();
+    const bucket = ['due', 'waiting', 'suspended'].includes(filter) ? filter : 'all';
+    const cap = Math.max(1, Math.floor(Number(limit) || 30));
+    const nowMs = Date.now();
+    const bucketOf = (item) => item.suspended ? 'suspended'
+      : item.queueState === 'waiting' ? 'waiting'
+      : (!item.nextReviewAt || cardNextReviewMs(item) <= nowMs) ? 'due' : 'scheduled';
+    const rank = { due: 0, scheduled: 1, waiting: 2, suspended: 3 };
+    const matched = [];
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item || !item.word) continue;
+      const b = bucketOf(item);
+      if (bucket !== 'all' && b !== bucket) continue;
+      if (q) {
+        const hay = [item.word, item.reading, item.meaning, item.exampleJa,
+          item.exampleKo, item.source, item.categoryLabel, item.topicLabel]
+          .join(' ').toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      matched.push({ item, bucket: b,
+        ms: item.nextReviewAt ? cardNextReviewMs(item) : Number.MAX_SAFE_INTEGER });
+    }
+    matched.sort((a, b) => (rank[a.bucket] - rank[b.bucket])
+      || (a.ms - b.ms)
+      || String(a.item.word).localeCompare(String(b.item.word)));
+    return { total: matched.length,
+      cards: matched.slice(0, cap).map((x) => x.item) };
   }
 
   function isDueWord(wordKey) {
     const item = profile.fsrsDeck[resolveCardKey(wordKey)];
-    if (!item || item.queueState === 'waiting') return false;
+    if (!item || item.suspended || item.queueState === 'waiting') return false;
     return !item.nextReviewAt || cardNextReviewMs(item) <= Date.now();
   }
 
@@ -3811,7 +3869,7 @@
     // nextReviewAt ascending, missing date = 0, stable for ties.
     const due = [];
     for (const item of Object.values(profile.fsrsDeck || {})) {
-      if (!item || item.queueState === 'waiting') continue;
+      if (!item || item.suspended || item.queueState === 'waiting') continue;
       const ms = item.nextReviewAt ? cardNextReviewMs(item) : 0;
       if (!item.nextReviewAt || ms <= nowMs) due.push({ item, ms });
     }
@@ -3827,7 +3885,7 @@
     const nowMs = Date.now();
     let count = 0;
     for (const item of Object.values(profile.fsrsDeck || {})) {
-      if (!item || item.queueState === 'waiting') continue;
+      if (!item || item.suspended || item.queueState === 'waiting') continue;
       if (!item.nextReviewAt || cardNextReviewMs(item) <= nowMs) count++;
     }
     return count;
@@ -4528,6 +4586,7 @@
     wordKey = resolveCardKey(wordKey);
     const item = profile.fsrsDeck[wordKey];
     if (!item) return null;
+    if (item.suspended) return { item, reward: null, skipped: true, suspended: true };
     if (opts && opts.onlyIfDue && !isDueWord(wordKey)) {
       return { item, reward: null, skipped: true };
     }
@@ -4701,6 +4760,13 @@
           saveProfile();
         }
         results.push({ word, cardKey: key, action: 'seen' });
+        continue;
+      }
+      // Cycle 114: a suspended card is out of rotation by player
+      // choice — quiz encounters only log, never activate or lapse it.
+      if (item.suspended) {
+        if (o.log !== false) { recordReviewAnswer(logEntry(word, key)); saveProfile(); }
+        results.push({ word, cardKey: key, action: 'suspended-logged' });
         continue;
       }
       // A just-registered missed word may auto-promote on register;
@@ -6369,6 +6435,9 @@
     getDueReviewCount,
     getAllDeckWords,
     getWaitingCount,
+    getSuspendedCount,
+    setCardSuspended,
+    searchDeck,
     promoteQueuedWords,
     isDueWord,
     submitReview,
