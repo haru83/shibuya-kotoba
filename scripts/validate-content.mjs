@@ -2881,6 +2881,45 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 147 stamp guide checked');
 }
 
+// Cycle 148: yen-economy guide must stay wired and the
+// earn/sink constants it explains must not drift.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getYenGuide(') || !engine.includes('getYenGuide,')) {
+    fatal.push('study-engine.js: cycle 148 getYenGuide missing or not exported');
+  }
+  if (!studyUi.includes('yen-guide-summary') || !studyUi.includes('yen-earn-row')
+    || !studyUi.includes('yen-spend-row') || !studyUi.includes('Study.getYenGuide')) {
+    fatal.push('study-ui.js: cycle 148 yen guide missing from mascot tab');
+  }
+  for (const lit of ['MOB_YEN_MULT: 0.4,', 'CHEST_YEN_MULT: 0.4,', 'SELL_RATIO: 0.35,',
+    'yenCost: 2500,', 'yenCost: 12000,', 'yenCost: 60000,', 'price: 2500,']) {
+    if (!rpgData.includes(lit)) {
+      fatal.push(`rpg-data.js: cycle 148 yen constant drifted (${lit})`);
+    }
+  }
+  for (const lit of ['stamps: 1, yen: 1000, purified: 6',
+    'stamps: 1, yen: 800, purified: 5',
+    'stamps: 1, yen: 320, purified: 2',
+    'stamps: 2, yen: 2000, purified: 18',
+    'stamps: 4, yen: 6000, purified: 20',
+    'yen: 192, purified: 2',
+    'Math.min(3000, 300 + Math.round((yen || 0) * 0.05))',
+    '(it.special ? 4500 : 1800) + floor * 250']) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 148 yen reward drifted (${lit})`);
+    }
+  }
+  if (!quest.includes('(rew.yen || 800)')) {
+    fatal.push('quest-system.js: cycle 148 quest yen default drifted');
+  }
+  console.log('cycle 148 yen guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

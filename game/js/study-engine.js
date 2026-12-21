@@ -2497,6 +2497,63 @@
     };
   }
 
+  // Cycle 148: yen-economy guide. Yen is the main currency and
+  // its biggest sink (weapon tiers T2 2,500 / T3 12,000 / T5
+  // 60,000) sits far above daily income, but nothing explained
+  // either side: mob drops pay only 40% of the listed yen
+  // (rpg-data BALANCE MOB_YEN_MULT), chests/breakables likewise,
+  // material selling returns 35% of list price, and the death
+  // fee scales with the balance. Read-only mirror of the
+  // earn/sink constants; profile untouched, no slot claimed.
+  const YEN_WEAPON_TIERS = [
+    { tier: 2, yenCost: 2500 },
+    { tier: 3, yenCost: 12000 },
+    { tier: 5, yenCost: 60000 },
+  ];
+  function getYenGuide() {
+    const yen = Math.max(0, Math.floor(Number(profile.yen) || 0));
+    const wardrobe = (db && Array.isArray(db.wardrobe)) ? db.wardrobe : [];
+    const owned = new Set((profile.wardrobe && profile.wardrobe.owned) || []);
+    const unowned = wardrobe.filter((it) => !owned.has(it.id));
+    const unownedYen = unowned.reduce((a, it) => a + (Number(it.yenCost) || 0), 0);
+    const cheapest = unowned.length
+      ? unowned.reduce((a, it) => ((Number(it.yenCost) || 0) < (Number(a.yenCost) || 0) ? it : a))
+      : null;
+    const nextTier = YEN_WEAPON_TIERS.find((w) => yen < w.yenCost) || null;
+    const deathFee = Math.min(yen, Math.min(3000, 300 + Math.round(yen * 0.05)));
+    const earn = [
+      { kind: 'drop', label: '몬스터 처치 드롭', note: '표시 ¥의 40% 지급 · 코스튬 ¥ 보너스 적용 · 황금 몬스터 ×6 · 언령 폭풍 층 ×2 · 같은 날 반복 ×0.4', amount: '기본×0.4' },
+      { kind: 'chest', label: '미궁 보물상자 · 파괴 오브젝트', note: '상자 (¥1,800, 보스 상자 ¥4,500 + 층×¥250)의 40% · 같은 층 재방문 ×0.4', amount: '¥720~' },
+      { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '전액 보상 하루 상한 안에서 간판 ¥1,000 · 패링 ¥800 · 영창 ¥320', amount: '¥320~1,000' },
+      { kind: 'boss', label: '봉인 정화 · 월드 보스 · 아레나', note: '봉인 ¥2,000 · 보스 첫 격파 ¥6,000 (재격파 ¥2,400) · 아레나 1체 ¥192 하루 4체', amount: '¥192~6,000' },
+      { kind: 'daily', label: '일일 퀘스트 · 주간 목표', note: `쉬움 ¥800~1,000 · 보통 ¥1,600~1,800 · 어려움 ¥2,800~3,200 · 주간 ¥${WEEKLY_REWARD.yen.toLocaleString()}`, amount: '¥800~3,200' },
+      { kind: 'quest', label: '의뢰(퀘스트) 완료 · 정화 단계', note: `의뢰 기본 ¥800 · 정화 단계 달성 ¥${PURIFICATION_TIER_REWARD.yen.toLocaleString()}`, amount: '¥800~' },
+      { kind: 'sell', label: '재료 판매', note: '가방에서 정가의 35%로 판매 · 제작·제련 사용처를 먼저 확인하세요', amount: '정가×0.35' },
+    ];
+    const spend = [
+      { kind: 'weapon', label: '무기 제련 (대장간)', note: 'T2 ¥2,500 · T3 ¥12,000 · T5 ¥60,000 (재료 별도 · T4는 10F 격파 보상)', amount: nextTier ? `T${nextTier.tier} ¥${nextTier.yenCost.toLocaleString()}` : '전부 가능' },
+      { kind: 'costume', label: '코스튬 구매', note: wardrobe.length
+          ? `미보유 ${unowned.length}개 전부 ¥${unownedYen.toLocaleString()}${cheapest ? ` · 가장 싼 미보유 ${cheapest.name} ¥${(Number(cheapest.yenCost) || 0).toLocaleString()}` : ''} · 스탬프로도 구매 가능`
+          : '스탬프로도 구매 가능해요',
+        amount: cheapest ? `¥${(Number(cheapest.yenCost) || 0).toLocaleString()}~` : '완성' },
+      { kind: 'shop', label: '약국 포션 · 라멘 · 자판기', note: '라멘 버프 식사 ¥2,500 · 자판기는 약국 정가의 약 40%로 그 자리에서 마셔요', amount: '¥2,500' },
+      { kind: 'offering', label: '언령 공물 봉헌', note: `정화 +${OFFERING.purified}로 교환 · 스탬프 ${OFFERING.stamps}개로도 가능`, amount: `¥${OFFERING.yen.toLocaleString()}` },
+      { kind: 'death', label: '사망 치료비', note: '¥300 + 보유 ¥의 5% (최대 ¥3,000) · 사망 퀴즈 정답 시 절반', amount: `¥${deathFee.toLocaleString()}` },
+    ];
+    return {
+      yen, earn, spend,
+      costumeTotal: wardrobe.length,
+      costumeOwned: wardrobe.length - unowned.length,
+      costumeUnowned: unowned.length,
+      costumeUnownedYen: unownedYen,
+      cheapestUnowned: cheapest ? { name: cheapest.name, yenCost: Number(cheapest.yenCost) || 0 } : null,
+      nextWeaponTier: nextTier ? { tier: nextTier.tier, yenCost: nextTier.yenCost, short: nextTier.yenCost - yen } : null,
+      offering: { stamps: OFFERING.stamps, yen: OFFERING.yen, purified: OFFERING.purified },
+      canAffordOffering: yen >= OFFERING.yen,
+      deathFee,
+    };
+  }
+
   function evaluateStreakOnActivity() {
     const todayStr = toDateStr(new Date());
     if (!profile.lastStudyDate) {
@@ -7326,6 +7383,7 @@
     getStreakGuide,
     getLevelGuide,
     getStampGuide,
+    getYenGuide,
     WEEKLY_ACTIVE_TARGET,
     WEEKLY_REVIEW_TARGET,
     WEEKLY_COMBAT_TARGET,
