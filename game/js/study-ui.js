@@ -3289,6 +3289,10 @@
       <div class="phone-section-label">${ico('star')} 레벨 안내</div>
       <p class="card-ex level-guide-summary">Lv.${g.level} ${Study.escapeHtml(g.title)} · 누적 XP ${g.xp.toLocaleString()}${g.isMax ? ' · 최고 레벨' : ` · 다음 레벨까지 XP ${g.toNext} (${g.progressPct}%)`}</p>
       ${g.rows.map((x) => `<div class="level-guide-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
+      ${(() => { const g = Study.getXpGuide ? Study.getXpGuide() : null; if (!g) return ''; return `
+      <div class="phone-section-label">${ico('bolt')} XP 안내</div>
+      <p class="card-ex xp-guide-summary">Lv.${g.level} ${Study.escapeHtml(g.title)} · 누적 XP ${g.xp.toLocaleString()}${g.isMax ? ' · 최고 레벨' : ` · 다음 레벨까지 XP ${g.toNext}`}<br>오늘의 단어 + 일일 퀘스트 루틴만으로 하루 +${g.routineXp} XP${g.isMax ? '' : ` · 루틴만으로 약 ${g.routineDays}일`}</p>
+      ${g.earn.map((x) => `<div class="xp-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
       ${(() => { const g = Study.getStampGuide ? Study.getStampGuide() : null; if (!g) return ''; return `
       <div class="phone-section-label">${ico('paw')} 스탬프 안내</div>
       <p class="card-ex stamp-guide-summary">보유 스탬프 ${g.stamps}개 · 코스튬 ${g.costumeOwned}/${g.costumeTotal} 보유${g.costumeUnowned ? ` · 미보유 전부 ${g.costumeUnownedCost}개` : ' · 전부 보유'}<br>보호권 ${g.freezeCost}개${g.canAffordFreeze ? ' 구매 가능' : ' 부족해요'} · 공물 ${g.offering.stamps}개${g.canAffordOffering ? ' 봉헌 가능' : ' 부족해요'}</p>

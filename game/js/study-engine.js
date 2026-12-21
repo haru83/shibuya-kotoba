@@ -2554,6 +2554,48 @@
     };
   }
 
+  // Cycle 150: XP-economy guide. The level guide (cycle 135)
+  // shows thresholds and bonuses, but where XP actually comes
+  // from lived only in awardReward call sites across engine,
+  // game, quest-system, study-ui and daily-share: review cards
+  // +8/+3, daily words +50, daily quests +15~55, lessons
+  // +15~20, level test 25+score*3, field quizzes, mob kills,
+  // boss/purge/chest and quest/stamp milestones. Read-only
+  // mirror; profile untouched, no slot claimed. Today's daily
+  // quest XP is read live so the routine estimate stays exact.
+  function getXpGuide() {
+    const xp = Math.max(0, Math.floor(Number(profile.xp) || 0));
+    const level = calculateLevel(xp);
+    const isMax = level >= MAX_LEVEL;
+    const nextAt = isMax ? (LEVEL_THRESHOLDS[level - 1] || 0) : LEVEL_THRESHOLDS[level];
+    const toNext = isMax ? 0 : Math.max(0, nextAt - xp);
+    let dailyQuestXp = 0;
+    try {
+      const quests = getTodayQuests();
+      if (Array.isArray(quests)) {
+        dailyQuestXp = quests.reduce((a, q) => a + Math.max(0, Math.floor(Number(q && q.xpReward) || 0)), 0);
+      }
+    } catch (e) { dailyQuestXp = 0; }
+    const routineXp = 50 + dailyQuestXp;
+    const earn = [
+      { kind: 'review', label: '복습 카드', note: '알맞음 이상 +8 · 어려움 이하 +3, 카드마다', amount: '+3~8' },
+      { kind: 'daily-words', label: '오늘의 단어 5개 완성', note: '하루 1회 · 스탬프 +1도 함께', amount: '+50' },
+      { kind: 'daily-quest', label: '일일 퀘스트 보상 수령', note: `쉬움 +15~20 · 보통 +30~35 · 어려움 +50~55 (오늘 3개 합계 +${dailyQuestXp})`, amount: '+15~55' },
+      { kind: 'lesson', label: '레슨·일기·작문·도감 퀴즈', note: '경어 +20 · 애니 +18 · 일기 +15~20 · 작문 +15~25 (85점 이상 보너스) · 문법/관용구 도감 퀴즈 +10, 전액 상한 뒤에는 +5', amount: '+10~25' },
+      { kind: 'level-test', label: '레벨 테스트(진단)', note: '25 + 점수×3 (최대 +55) · 하루 전액 1회, 이후 +5', amount: '+25~55' },
+      { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '간판 +15 · 패링 +20 · 영창 +10 (전액 하루 상한 뒤 간판/영창 +5 · 패링 +8)', amount: '+10~20' },
+      { kind: 'hunt', label: '몬스터 처치 · 아레나', note: '일반 몬스터 +12~48 (같은 날 반복 감쇠) · 아레나 1체 +12, 연습 보상 +3', amount: '+12~48' },
+      { kind: 'boss', label: '봉인 정화 · 월드 보스 · 보물상자', note: '봉인 +35 · 보스 첫 격파 +60 (재격파 +24) · 미궁 상자 퀴즈 +25', amount: '+25~60' },
+      { kind: 'quest', label: '의뢰(퀘스트) · 명소 도장', note: '의뢰 기본 +30 (메인 의뢰는 +40~350) · 명소 첫 수집 +15, 마일스톤 +40~180, 재방문 사진 +3', amount: '+30~' },
+    ];
+    return {
+      xp, level, title: LEVEL_TITLES[level], maxLevel: MAX_LEVEL, isMax,
+      nextAt, toNext, dailyQuestXp, routineXp,
+      routineDays: (!isMax && routineXp > 0) ? Math.ceil(toNext / routineXp) : 0,
+      earn,
+    };
+  }
+
   function evaluateStreakOnActivity() {
     const todayStr = toDateStr(new Date());
     if (!profile.lastStudyDate) {
@@ -7466,6 +7508,7 @@
     getLevelGuide,
     getStampGuide,
     getYenGuide,
+    getXpGuide,
     WEEKLY_ACTIVE_TARGET,
     WEEKLY_REVIEW_TARGET,
     WEEKLY_COMBAT_TARGET,

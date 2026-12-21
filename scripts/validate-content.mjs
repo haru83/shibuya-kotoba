@@ -2955,6 +2955,61 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 149 affinity guide checked');
 }
 
+// Cycle 150: XP-economy guide must stay wired and the award
+// amounts it explains must not drift.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const dailyShare = readFileSync(new URL('../game/js/daily-share.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getXpGuide(') || !engine.includes('getXpGuide,')) {
+    fatal.push('study-engine.js: cycle 150 getXpGuide missing or not exported');
+  }
+  if (!studyUi.includes('xp-guide-summary') || !studyUi.includes('xp-earn-row')
+    || !studyUi.includes('Study.getXpGuide')) {
+    fatal.push('study-ui.js: cycle 150 XP guide missing from mascot tab');
+  }
+  for (const lit of ['xp: effectiveRating >= 3 ? 8 : 3',
+    'xp: 25 + score * 3', 'xp: 15 + bonus',
+    'xp: 10, stamps: 1, yen: 300, purified: 1']) {
+    if (!engine.includes(lit)) {
+      fatal.push(`study-engine.js: cycle 150 XP amount drifted (${lit})`);
+    }
+  }
+  if (!dailyShare.includes('xp: 50, stamps: 1')) {
+    fatal.push('daily-share.js: cycle 150 daily-words XP drifted');
+  }
+  for (const lit of ['xp: 15, stamps: 1, yen: 1000, purified: 6',
+    'xp: 20, stamps: 1, yen: 800, purified: 5',
+    'xp: 10, stamps: 1, yen: 320, purified: 2',
+    'xp: 35, stamps: 2, yen: 2000, purified: 18',
+    'xp: 60, stamps: 4, yen: 6000, purified: 20',
+    'xp: 25, stamps: 1, yen: yenBonus']) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 150 XP amount drifted (${lit})`);
+    }
+  }
+  for (const lit of ['xp: 20, stamps: 2, yen: 1000, purified: 6',
+    'xp: 18, stamps: 1, yen: 800, purified: 5']) {
+    if (!studyUi.includes(lit)) {
+      fatal.push(`study-ui.js: cycle 150 lesson XP drifted (${lit})`);
+    }
+  }
+  for (const lit of ['(rew.xp || 30)', 'xp: 15, stamps: 1, yen: 200', 'xp: 3, yen: 30']) {
+    if (!quest.includes(lit)) {
+      fatal.push(`quest-system.js: cycle 150 XP amount drifted (${lit})`);
+    }
+  }
+  for (const lit of ['{ count: 5, xp: 40,', '{ count: 19, xp: 180,']) {
+    if (!rpgData.includes(lit)) {
+      fatal.push(`rpg-data.js: cycle 150 stamp milestone XP drifted (${lit})`);
+    }
+  }
+  console.log('cycle 150 XP guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
