@@ -2601,7 +2601,7 @@
       // 3) Crisp Header Signboard — ZERO OBSTRUCTION BY HERO PROPS!
       // On shop_station, the unified JY20 JR 渋谷駅 lime-green canopy IS the main sign (no duplicate overlapping sign behind it!)
       const signY = cfg.roof === 'pediment' ? 6.85
-        : (cfg.roof === 'tiled' ? 4.82 : 4.72);
+        : (cfg.roof === 'tiled' ? 5.05 : 4.72);
       if (s.id !== 'shop_station') {
         const signAccent = s.id === 'shop_clinic' ? '#0284c7' : s.accentHex;
         const signTex = makeCozySignTexture(s.nameJa, `OPEN · ${s.nameKo}`, signAccent);
@@ -2610,7 +2610,7 @@
           new THREE.MeshBasicMaterial({ map: signTex })
         );
         Toon.addOutline(headerSign, 1.04, 0x3b2f2f);
-        headerSign.position.set(0, signY, 0.65);
+        headerSign.position.set(0, signY, 0.53);
         g.add(headerSign);
       }
 
@@ -2620,12 +2620,13 @@
         new THREE.MeshBasicMaterial({ map: vTex })
       );
       Toon.addOutline(sideSign, 1.04, 0x3b2f2f);
-      // Bottom edge (4.45) clears every canopy/awning/marquee slab
-      // (tallest is the JR band top at 4.40) and the sign hangs outboard
-      // on two brackets instead of spearing through the roof slab.
-      sideSign.position.set(w * 0.5 + 0.62, 5.65, 0.95);
+      // Hangs outboard of every canopy/awning/marquee slab (widest is
+      // marquee at w/2+0.35, tiled roof GLB ~w/2+0.37; sign inner edge
+      // is w/2+0.51) on two brackets, top (6.15) below the lowest host
+      // rooflines (salon/ryokan ~6.2) instead of spearing the roof slab.
+      sideSign.position.set(w * 0.5 + 0.62, 4.95, 0.95);
       g.add(sideSign);
-      for (const by of [4.85, 6.45]) {
+      for (const by of [4.1, 5.8]) {
         const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.09, 0.09), frameMat);
         bracket.position.set(w * 0.5 + 0.28, by, 0.95);
         g.add(bracket);
@@ -2907,6 +2908,7 @@
           new THREE.MeshToonMaterial({ map: awningTexCache.get(col), gradientMap: Toon.getToonGradient() })
         );
         aw.position.set(cd.mx + cd.nx * 0.85, 3.2, cd.mz + cd.nz * 0.85);
+        aw.rotation.order = 'YXZ'; // tilt around the awning's own width axis
         aw.rotation.y = yaw;
         aw.rotation.x = 0.24;
         // Lit storefront frame+glow at every distance (was <82m only,
@@ -2927,7 +2929,9 @@
       });
 
       plan.signs.forEach((cd, vertSignCount) => {
-        const rh = Math.min(23, Math.max(6.2, (cd.b.h || 10) * 0.52));
+        const arch = pickArchetype(cd.b);
+        const hBoost = arch === 'glass_tower' ? 3.5 : arch === 'traditional_machiya' ? -2.0 : 0;
+        const rh = Math.min(23, Math.max(6.2, (cd.b.h || 10) * 0.52 + hBoost));
         const [bg, fg] = vertCols[vertSignCount % vertCols.length];
         const word = vertWords[vertSignCount % vertWords.length];
         const key = word + bg + fg;
