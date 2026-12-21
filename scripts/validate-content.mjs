@@ -3096,6 +3096,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 153 street-furniture guide checked');
 }
 
+// Cycle 154: overall completion guide must stay wired and its
+// fallback denominators must match the authored content counts.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const achievements = readFileSync(new URL('../game/js/achievements.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getCompletionGuide(') || !engine.includes('getCompletionGuide,')) {
+    fatal.push('study-engine.js: cycle 154 getCompletionGuide missing or not exported');
+  }
+  if (!studyUi.includes('completion-guide-summary') || !studyUi.includes('completion-row')
+    || !studyUi.includes('Study.getCompletionGuide')) {
+    fatal.push('study-ui.js: cycle 154 completion guide missing from stats card');
+  }
+  for (const lit of ['vocab.length || 852', '|| 300', '|| 32', '|| 100',
+    'o.mobdexTotal || 22', 'o.stampsTotal || 19', '|| 20',
+    'o.weaponsTotal || 5', 'o.mainQuestsTotal || 8', 'o.sideQuestsTotal || 6',
+    'o.elevatorsTotal || 5', 'o.achievementTiersTotal || 99']) {
+    if (!engine.includes(lit)) {
+      fatal.push(`study-engine.js: cycle 154 denominator drifted (${lit})`);
+    }
+  }
+  const count = (src, needle) => src.split(needle).length - 1;
+  if (count(rpgData, "chain: 'main'") !== 8 || count(rpgData, "chain: 'side'") !== 6) {
+    fatal.push('rpg-data.js: cycle 154 quest chain counts drifted from 8 main / 6 side');
+  }
+  if (!achievements.includes('tierTotal: DEFS.length * 3')) {
+    fatal.push('achievements.js: cycle 154 tier total rule drifted');
+  }
+  console.log('cycle 154 completion guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

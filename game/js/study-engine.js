@@ -7367,6 +7367,70 @@
   }
 
 
+  // Cycle 154: overall completion guide. The stats card showed
+  // eight bare numbers, so there was no single place answering
+  // "how complete is this game for me, and what is closest to
+  // done?" — denominators were scattered across tabs (vocab 852,
+  // keigo/diary 300 each, quotes 32, grammar/idioms 100 each,
+  // mob dex 22, stamps 19, costumes 20, weapons 5, main quests 8,
+  // side quests 6, elevators 5, achievement tiers 99). This read
+  // model aggregates them: profile-side counts are read here
+  // (vocab collected via the batch deck index), RPG-side counts
+  // arrive as opts because that module lazy-loads (street-guide
+  // pattern). Denominators prefer loaded db lengths and fall back
+  // to the authored constants; nothing is mutated.
+  function getCompletionGuide(opts) {
+    const o = opts || {};
+    const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+    const completed = isPlainObject(profile.completed) ? profile.completed : {};
+    const listLen = (v) => (Array.isArray(v) ? v.length : 0);
+    const vocab = Array.isArray(db.vocab) ? db.vocab : [];
+    const index = lazyDeckIndex();
+    let vocabCollected = 0;
+    for (const entry of vocab) {
+      if (codexStateWithDeckIndex(entry, index) === 'collected') vocabCollected++;
+    }
+    const cat = (id, label, done, total) => {
+      const t = Math.max(1, num(total));
+      const d = Math.min(t, num(done));
+      return {
+        id, label, done: d, total: t, remaining: t - d,
+        pct: Math.round((d / t) * 100), complete: d >= t,
+      };
+    };
+    const categories = [
+      cat('vocab', '단어 도감 수집', vocabCollected, vocab.length || 852),
+      cat('keigo', '경어 레슨', listLen(completed.keigo), (db.keigo || []).length || 300),
+      cat('diaries', '일기 레슨', listLen(completed.diaries), (db.diaries || []).length || 300),
+      cat('quotes', '애니 명대사', listLen(completed.quotes), (db.animeQuotes || []).length || 32),
+      cat('grammar', '문법 도감 퀴즈', listLen(completed.grammar), (db.grammar || []).length || 100),
+      cat('idioms', '관용구 도감 퀴즈', listLen(completed.idioms), (db.idioms || []).length || 100),
+      cat('mobdex', '몬스터 도감', o.mobdex, o.mobdexTotal || 22),
+      cat('stamps', '명소 도장', o.stamps, o.stampsTotal || 19),
+      cat('costumes', '코스튬', listLen(profile.wardrobe && profile.wardrobe.owned),
+        (db.wardrobe || []).length || 20),
+      cat('weapons', '무기', o.weapons, o.weaponsTotal || 5),
+      cat('mainQuests', '메인 퀘스트', o.mainQuests, o.mainQuestsTotal || 8),
+      cat('sideQuests', '서브 퀘스트', o.sideQuests, o.sideQuestsTotal || 6),
+      cat('elevators', '미궁 엘리베이터', o.elevators, o.elevatorsTotal || 5),
+      cat('achievements', '업적 티어', o.achievementTiers, o.achievementTiersTotal || 99),
+    ];
+    const done = categories.reduce((sum, c) => sum + c.done, 0);
+    const total = categories.reduce((sum, c) => sum + c.total, 0);
+    const incomplete = categories.filter((c) => !c.complete);
+    const nearest = incomplete.length
+      ? [...incomplete].sort((a, b) => (a.remaining - b.remaining) || (b.pct - a.pct))[0]
+      : null;
+    return {
+      categories,
+      done, total,
+      overallPct: total ? Math.round((done / total) * 1000) / 10 : 0,
+      completeCount: categories.filter((c) => c.complete).length,
+      categoryCount: categories.length,
+      nearest,
+    };
+  }
+
   // Cycle 106: grammar (100) and idioms (100) were the only study
   // content with no deterministic quiz or completion loop — grammar
   // quizzes existed in data but were reachable only as a random
@@ -7621,6 +7685,7 @@
     reviewJapaneseText,
     saveWritingEntry,
     getWritingGuide,
+    getCompletionGuide,
     deleteWritingEntry,
     buyWardrobeItem,
     toggleEquipItem,

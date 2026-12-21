@@ -3430,6 +3430,49 @@
     const rewardNote = guide && guide.fullLeft <= 0
       ? '오늘 전액 보상은 이미 받았어요. 재응시는 감쇠 보상 +5 XP예요.'
       : '오늘 첫 진단은 전액 보상(XP·스탬프·¥)을 받아요.';
+    // Cycle 154: overall completion — every denominator in one
+    // place with the closest-to-done category. RPG-side counts are
+    // read (never written) from live state or its stored copy.
+    const completionHtml = (() => {
+      if (!Study.getCompletionGuide) return '';
+      let rpg = {};
+      try {
+        if (window.KotobaRpg && window.KotobaRpg.state) rpg = window.KotobaRpg.state;
+        else {
+          const raw = localStorage.getItem('kotoba_shibuya_rpg_v1');
+          rpg = raw ? (JSON.parse(raw) || {}) : {};
+        }
+      } catch (e) { rpg = {}; }
+      const quests = (window.KotobaRpgData && window.KotobaRpgData.QUESTS) || [];
+      const chainOf = {};
+      quests.forEach((q) => { if (q && q.id) chainOf[q.id] = q.chain; });
+      let mainDone = 0, sideDone = 0;
+      (Array.isArray(rpg.completedQuests) ? rpg.completedQuests : []).forEach((id) => {
+        if (chainOf[id] === 'main') mainDone++;
+        else if (chainOf[id] === 'side') sideDone++;
+      });
+      if (rpg.endingSeen === true || (rpg.ngPlus && rpg.ngPlus.cycle > 0)) {
+        mainDone = Math.max(mainDone, 8);
+      }
+      const ach = window.KotobaAchievements ? window.KotobaAchievements.getSummary() : null;
+      const g = Study.getCompletionGuide({
+        mobdex: rpg.mobDex ? Object.keys(rpg.mobDex).length : 0,
+        stamps: rpg.stamps ? Object.keys(rpg.stamps).length : 0,
+        weapons: Array.isArray(rpg.ownedWeapons) ? rpg.ownedWeapons.length : 0,
+        mainQuests: mainDone,
+        mainQuestsTotal: quests.filter((q) => q.chain === 'main').length || 8,
+        sideQuests: sideDone,
+        sideQuestsTotal: quests.filter((q) => q.chain === 'side').length || 6,
+        elevators: Array.isArray(rpg.unlockedElevators) ? rpg.unlockedElevators.length : 0,
+        achievementTiers: ach ? ach.tierSum : 0,
+        achievementTiersTotal: ach ? ach.tierTotal : 99,
+      });
+      const rows = g.categories.map((c) => `
+        <div class="lt-domain-row completion-row"><span>${Study.escapeHtml(c.label)}</span><span class="lt-bar-track lt-domain-bar"><span class="lt-bar-fill" style="--p:${(c.done / c.total).toFixed(4)}"></span></span><span>${c.done}/${c.total} · ${c.pct}%${c.complete ? ' 완료' : ''}</span></div>`).join('');
+      return `
+        <p class="card-ex completion-guide-summary">전체 완성도 ${g.overallPct}% (${g.done.toLocaleString()}/${g.total.toLocaleString()}) · 완성한 분류 ${g.completeCount}/${g.categoryCount}${g.nearest ? ` · 가장 가까운 완성은 ${Study.escapeHtml(g.nearest.label)} (${g.nearest.remaining}개 남음)` : ' · 모든 분류 완성!'}</p>
+        ${rows}`;
+    })();
     phoneBody.innerHTML = `
      <div class="test-stack">
       <div class="phone-card">
@@ -3460,6 +3503,7 @@
           <div><span>완료 문법</span><strong>${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div>
           <div><span>완료 관용구</span><strong>${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div>
         </div>
+        ${completionHtml}
       </div>
      </div>
     `;
