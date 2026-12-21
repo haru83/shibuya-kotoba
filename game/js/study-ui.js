@@ -847,6 +847,7 @@
     let showKr = false;
     let score = 0;
     const answeredSet = new Set();
+    const correctSet = new Set();
     const plainJp = (diary.contentJp || []).map((s) => s.text).join('');
     // Cycle 23: 32/900 stored diary questions have duplicate options
     // and the answer sits first in 604/900. Dedupe, top up from other
@@ -928,6 +929,7 @@
           const resEl = encounterBody.querySelector(`#dq-res-${qi}`);
           answeredSet.add(qi);
           if (ok) {
+            correctSet.add(qi);
             score++;
             btn.classList.add('correct');
             Sound.parryOk();
@@ -941,20 +943,29 @@
 
           if (answeredSet.size === diary.quiz.length) {
             const passed = score >= Math.ceil(diary.quiz.length * 0.6);
-            // Cycle 32: diary outcome signal. A failed diary used to
-            // leave its vocab out of the deck entirely; now it
-            // registers (waiting queue, no activation flood) and the
-            // first 3 words log as misses for weakness focus.
+            // Cycle 32/37: diary outcome signal — one tested item only
+            // (the vocab a quiz answer names; on failure, a missed
+            // question's answer), not the first 3 vocab entries. The
+            // rest still registers into the deck without a schedule
+            // signal, so a failed diary's vocab is not lost.
             if (Study.recordQuizOutcome) {
               const sigWords = (diary.vocabulary || []).map((v) => ({
                 word: v.word, reading: v.reading || '', meaning: v.meaning,
                 exampleJa: plainJp.slice(0, 48), exampleKo: diary.titleKo,
                 source: `학습 일기 (${diary.titleKo})`
               }));
-              Study.recordQuizOutcome(sigWords.slice(0, 3), passed, 'diary',
-                { activateWaiting: false, lapseNotDue: false });
+              const targets = (diary.quiz || [])
+                .filter((qq, qqi) => passed || !correctSet.has(qqi))
+                .map((qq) => qq.answer);
+              const sig = Study.pickQuizSignalWord
+                ? Study.pickQuizSignalWord(sigWords, targets) : sigWords[0];
+              if (sig) {
+                Study.recordQuizOutcome([sig], passed, 'diary',
+                  { activateWaiting: false, lapseNotDue: false });
+              }
               if (!passed) {
-                sigWords.slice(3).forEach((w) => Study.registerWord(w));
+                sigWords.filter((w) => !sig || w.word !== sig.word)
+                  .forEach((w) => Study.registerWord(w));
               }
             }
             if (passed) {
@@ -1340,8 +1351,9 @@
     const modeLabel = (Study.REVIEW_MODE_LABELS || {})[st.mode] || st.mode;
     const revealed = reviewFlipped || st.answered;
     const elapsedMs = st.answeredAt ? st.answeredAt - st.startedAt : Date.now() - st.startedAt;
-    const ratingCap = st.answered && Study.calibratedRating
-      ? Study.calibratedRating({ rating: 4, mode: st.mode, correct: st.correct, elapsedMs, hintUsed: st.hintUsed })
+    const ratingCap = (st.answered || st.hintUsed) && Study.calibratedRating
+      ? Study.calibratedRating({ rating: 4, mode: st.mode,
+          correct: st.answered ? st.correct : undefined, elapsedMs, hintUsed: st.hintUsed })
       : 4;
 
     let promptHtml = '';
@@ -1393,7 +1405,7 @@
       <div class="fsrs-card">
         <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span class="fsrs-mode-badge">${Study.escapeHtml((Study.CARD_TYPE_LABELS || {})[Study.cardTypeOf ? Study.cardTypeOf(card) : 'vocab'] || '단어')}${card.state === 'learning' ? ' · 학습 중' : card.state === 'relearning' ? ' · 재학습' : ''}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
         ${showWord ? `<div class="fsrs-word">${Study.buildRubyHtml(card.word, revealed ? card.reading : '', p.pitchAccentOn)}</div>` : ''}
-        ${st.mode === 'cloze' && !revealed ? '' : `<button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} ${st.mode === 'listening' ? '다시 듣기' : '발음 듣기'}</button>`}
+        ${!revealed && st.mode !== 'listening' && st.mode !== 'recognition' ? '' : `<button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} ${st.mode === 'listening' ? '다시 듣기' : '발음 듣기'}</button>`}
         ${revealed && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}
         ${promptHtml}
         ${feedbackHtml}
@@ -1406,7 +1418,7 @@
           <div class="fsrs-rating-grid">
             ${[1, 2, 3, 4].map((r) => `<button type="button" class="fsrs-rate r${r}${st.answered && r === ratingCap ? ' suggested' : ''}" data-r="${r}" ${r > ratingCap ? 'disabled' : ''}>${['', '다시', '어려움', '알맞음', '쉬움'][r]}<span>${previews[r]}</span></button>`).join('')}
           </div>
-          ${st.answered && ratingCap < 4 ? '<div class="review-calib-note">답안 결과에 맞춰 평가 상한이 조정됐어요.</div>' : ''}
+          ${(st.answered || st.hintUsed) && ratingCap < 4 ? '<div class="review-calib-note">답안 결과에 맞춰 평가 상한이 조정됐어요.</div>' : ''}
         ` : (st.mode === 'recognition' ? `
           <button type="button" id="btn-fsrs-flip" class="btn-primary-sm" style="margin-top:14px">${ico('eye')} 뜻 & 예문 확인하기</button>
         ` : '')}
@@ -1415,6 +1427,9 @@
 
     const audioBtn = phoneBody.querySelector('#btn-fsrs-audio');
     if (audioBtn) audioBtn.addEventListener('click', () => {
+      // Cycle 37: pre-flip pronunciation in recognition is a hint —
+      // record it so the rating cap applies instead of a free Easy.
+      if (st.mode === 'recognition' && !revealed) st.hintUsed = true;
       // Pronunciation = the word only. card.audio/exampleJa are the
       // example sentence recording, kept for the 예문 듣기 button.
       Sound.speakJP(wordTtsText(card.word, card.reading), null, 0);

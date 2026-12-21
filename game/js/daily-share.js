@@ -70,8 +70,19 @@
     } catch (e) {}
     return { date: todayStr(), results: [], startedAt: null, finishedSec: null };
   }
+  var saveFailureNotified = false;
   function saveDaily(state) {
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify(state)); } catch (e) {}
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify(state)); } catch (e) {
+      // Cycle 37: surface save failure once per session.
+      if (!saveFailureNotified) {
+        saveFailureNotified = true;
+        try {
+          window.dispatchEvent(new CustomEvent('kotoba:storage-recovered', {
+            detail: { message: '오늘의 단어 기록 저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요.' }
+          }));
+        } catch (e2) { /* toast is cosmetic */ }
+      }
+    }
   }
   function codexStats(vocab) {
     var deck = {};

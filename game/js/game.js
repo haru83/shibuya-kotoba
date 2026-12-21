@@ -3299,10 +3299,16 @@
       }
       if (Study) {
         if (pData && Array.isArray(pData.srsWords)) {
-          // Cycle 15/32: parry success = recall (due -> rating 3,
-          // new words register, outcome logged by source).
-          if (Study.recordQuizOutcome) Study.recordQuizOutcome(pData.srsWords, true, 'parry');
-          else pData.srsWords.forEach((w) => Study.registerWord(w));
+          // Cycle 15/32/37: parry success = recall of the one tested
+          // item (srsWord), not the whole lesson vocab. The rest only
+          // registers into the deck, schedule untouched.
+          const sig = pData.srsWord
+            || (Study.pickQuizSignalWord
+              ? Study.pickQuizSignalWord(pData.srsWords,
+                  [(pData.choices || []).find((c) => c.correct) || {}].map((c) => c.jp))
+              : pData.srsWords[0]);
+          if (Study.recordQuizOutcome && sig) Study.recordQuizOutcome([sig], true, 'parry');
+          pData.srsWords.forEach((w) => { if (!sig || w.word !== sig.word) Study.registerWord(w); });
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
         // Cycle 31: world-boss parries decay on a repeat day (yen
@@ -3321,10 +3327,17 @@
     } else {
       Sound.hit();
       if (Study && pData && Array.isArray(pData.srsWords) && Study.recordQuizOutcome) {
-        // Multi-vocab signal: lapse/log existing deck cards only —
-        // registering the whole lesson on one miss would flood the deck.
-        Study.recordQuizOutcome(pData.srsWords, false, 'parry',
-          { registerMissing: false, lapseNotDue: false, activateWaiting: false });
+        // Cycle 37: miss signal is the one tested item only —
+        // lapse/log an existing deck card, never register on a miss.
+        const sig = pData.srsWord
+          || (Study.pickQuizSignalWord
+            ? Study.pickQuizSignalWord(pData.srsWords,
+                [(pData.choices || []).find((c) => c.correct) || {}].map((c) => c.jp))
+            : pData.srsWords[0]);
+        if (sig) {
+          Study.recordQuizOutcome([sig], false, 'parry',
+            { registerMissing: false, lapseNotDue: false, activateWaiting: false });
+        }
       }
       state.shake = 0.35;
       // Cycle 32: explanation dwell — toast stays 6.5s and combat
@@ -5105,8 +5118,20 @@
   }
   function applySavePayload(payload) {
     // Snapshot current save first so a bad import is recoverable.
-    try { localStorage.setItem('kotoba_pre_import_v1', JSON.stringify(collectSaveData())); } catch (e) {}
-    Object.keys(payload.data).forEach((k) => { try { localStorage.setItem(k, payload.data[k]); } catch (e) {} });
+    // Cycle 37: if the snapshot cannot be written (quota), abort
+    // instead of overwriting with no way back; report partial writes.
+    // kotoba_pre_import_v1 is a single overwritten key, so only the
+    // latest pre-import backup is ever kept.
+    try {
+      localStorage.setItem('kotoba_pre_import_v1', JSON.stringify(collectSaveData()));
+    } catch (e) {
+      return { ok: false, failed: Object.keys(payload.data).length, reason: 'snapshot' };
+    }
+    let failed = 0;
+    Object.keys(payload.data).forEach((k) => {
+      try { localStorage.setItem(k, payload.data[k]); } catch (e) { failed++; }
+    });
+    return { ok: failed === 0, failed };
   }
   const saveStatus = document.getElementById('save-transfer-status');
   function setSaveStatus(msg) { if (saveStatus) saveStatus.textContent = msg; }
@@ -5128,8 +5153,19 @@
   }
   function confirmImport(btn) {
     if (!pendingImport) return false;
-    applySavePayload(pendingImport);
+    const applied = applySavePayload(pendingImport);
     pendingImport = null;
+    if (applied && !applied.ok && applied.reason === 'snapshot') {
+      setSaveStatus('저장 공간이 부족해 가져오기를 중단했어요. 현재 기록은 그대로예요.');
+      showToast('저장 공간 부족으로 가져오기를 중단했어요');
+      return true;
+    }
+    if (applied && !applied.ok) {
+      setSaveStatus(`일부 항목(${applied.failed}개)을 저장하지 못했어요. 새로고침해요…`);
+      showToast('일부 저장 항목을 가져오지 못했어요');
+      setTimeout(() => location.reload(), 900);
+      return true;
+    }
     setSaveStatus('가져오기 완료! 새로고침해요…');
     showToast('저장 데이터를 가져왔어요');
     setTimeout(() => location.reload(), 600);

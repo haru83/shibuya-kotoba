@@ -168,8 +168,19 @@
     return sanitize(null);
   }
   var state = load();
+  var saveFailureNotified = false;
   function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {
+      // Cycle 37: surface save failure once per session.
+      if (!saveFailureNotified) {
+        saveFailureNotified = true;
+        try {
+          window.dispatchEvent(new CustomEvent('kotoba:storage-recovered', {
+            detail: { message: '업적 기록 저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요.' }
+          }));
+        } catch (e2) { /* toast is cosmetic */ }
+      }
+    }
   }
 
   // Evaluate current metrics against stored tiers. First-ever run

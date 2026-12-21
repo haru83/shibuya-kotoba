@@ -49,6 +49,21 @@
     if (!isPlainObject(parsed)) throw new Error('stored value is not an object');
     return parsed;
   }
+  // Cycle 37: keep only the newest corrupt quarantine copy for this
+  // key; accumulated copies eat the quota that saves then fail on.
+  function pruneCorruptBackups() {
+    try {
+      const prefix = STORAGE_KEY + '_corrupt_';
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0) keys.push(k);
+      }
+      keys.sort((a, b) => (Number(b.slice(prefix.length)) || 0)
+        - (Number(a.slice(prefix.length)) || 0));
+      keys.slice(1).forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) { /* storage unavailable */ }
+  }
   function notifyStorageRecovered(message) {
     console.warn('KotobaRpg save recovery:', message);
     try {
@@ -121,6 +136,7 @@
     };
   }
   function loadState() {
+    pruneCorruptBackups();
     let raw = null;
     try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
     if (raw) {
@@ -138,6 +154,7 @@
         try {
           localStorage.setItem(STORAGE_KEY + '_corrupt_' + Date.now(), raw);
         } catch (e3) { /* storage unavailable */ }
+        pruneCorruptBackups();
         notifyStorageRecovered('모험 저장 데이터를 읽지 못해 원본을 보관하고 새로 시작했어요.');
         return defaultState();
       }
@@ -160,6 +177,7 @@
     }
   } catch (e) { /* best effort only */ }
 
+  let saveFailureNotified = false;
   function save() {
     state.version = 2;
     try {
@@ -172,7 +190,14 @@
         } catch (e) { /* prev corrupt: keep older backup untouched */ }
       }
       localStorage.setItem(STORAGE_KEY, raw);
-    } catch (e) {}
+    } catch (e) {
+      // Cycle 37: surface save failure once per session instead of
+      // silently dropping adventure progress.
+      if (!saveFailureNotified) {
+        saveFailureNotified = true;
+        notifyStorageRecovered('모험 기록 저장에 실패했어요. 브라우저 저장 공간이 가득 찼을 수 있어요 — 설정에서 저장 파일을 내보내 백업해 주세요.');
+      }
+    }
     window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
   }
 

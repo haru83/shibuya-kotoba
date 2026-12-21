@@ -785,10 +785,41 @@
     if (!isPlainObject(parsed)) throw new Error('stored value is not an object');
     return parsed;
   }
+  // Cycle 37: quarantine copies used to accumulate forever, eating the
+  // quota whose exhaustion then silently dropped saves. Keep only the
+  // newest copy for this storage key (other keys are never touched).
+  function pruneCorruptBackups() {
+    try {
+      const prefix = STORAGE_KEY + '_corrupt_';
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0) keys.push(k);
+      }
+      keys.sort((a, b) => (Number(b.slice(prefix.length)) || 0)
+        - (Number(a.slice(prefix.length)) || 0));
+      keys.slice(1).forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) { /* storage unavailable */ }
+  }
   function quarantineCorrupt(raw) {
     try {
       localStorage.setItem(STORAGE_KEY + '_corrupt_' + Date.now(), raw);
     } catch (e) { /* storage unavailable; nothing more we can do */ }
+    pruneCorruptBackups();
+  }
+  // Cycle 37: a failed save (quota full, private mode) used to vanish
+  // into catch {}. Tell the player once per session via the existing
+  // storage-recovered toast path; a pre-boot failure rides storageNotice
+  // so boot-loader still shows it exactly once.
+  let saveFailureNotified = false;
+  function notifySaveFailure() {
+    if (saveFailureNotified) return;
+    saveFailureNotified = true;
+    const message = '저장에 실패했어요. 브라우저 저장 공간이 가득 찼을 수 있어요 — 설정에서 저장 파일을 내보내 백업해 주세요.';
+    if (!storageNotice) storageNotice = message;
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:storage-recovered', { detail: { message } }));
+    } catch (e) { /* toast is cosmetic */ }
   }
   // Cycle 16: petBond is additive; pre-cycle-16 saves lack it entirely
   // and corrupt values (negative pts, strings, arrays) reset per-field
@@ -995,6 +1026,7 @@
   }
 
   function loadProfile() {
+    pruneCorruptBackups();
     let raw = null;
     try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
     if (raw) {
@@ -1056,7 +1088,7 @@
         } catch (e) { /* prev corrupt: keep older backup untouched */ }
       }
       localStorage.setItem(STORAGE_KEY, raw);
-    } catch (e) {}
+    } catch (e) { notifySaveFailure(); }
     window.dispatchEvent(new CustomEvent('kotoba:profile-updated', { detail: profile }));
   }
 
@@ -2172,6 +2204,9 @@
     const o = opts || {};
     const self = Math.min(4, Math.max(1, Math.floor(Number(o.rating) || 3)));
     if (o.correct === false) return 1;
+    // Cycle 37: a hint (incl. pre-flip pronunciation in recognition)
+    // caps even self-assessed ratings — the recall was assisted.
+    if (o.hintUsed) return Math.min(self, 2);
     if (o.correct !== true) return self; // recognition: self-assessment
     let cap = 3;
     if (o.hintUsed) cap = 2;
@@ -2370,6 +2405,28 @@
     return { word: answer, reading: '', meaning: lesson.title || '경어 표현',
       exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
       source: `경어 (${lesson.title})`, cardType: 'keigo' };
+  }
+
+  // Cycle 37: one quiz question = one schedule signal. Pick the vocab
+  // entry the question actually tests (longest match inside the correct
+  // choice / answer texts); otherwise a representative entry, preferring
+  // a due card, then a deck card, then the first entry. Registering the
+  // rest of the lesson vocab stays a separate, schedule-free action.
+  function pickQuizSignalWord(words, targetTexts) {
+    const list = (Array.isArray(words) ? words : []).filter((w) => w && w.word);
+    if (!list.length) return null;
+    const targets = (Array.isArray(targetTexts) ? targetTexts : [targetTexts])
+      .filter((t) => typeof t === 'string' && t);
+    let best = null;
+    for (const w of list) {
+      if (targets.some((t) => t === w.word || t.includes(w.word))) {
+        if (!best || w.word.length > best.word.length) best = w;
+      }
+    }
+    if (best) return best;
+    return list.find((w) => isDueWord(w.word))
+      || list.find((w) => !!profile.fsrsDeck[w.word])
+      || list[0];
   }
 
   // --- BOOKMARKS ---
@@ -2936,7 +2993,12 @@
         srsWords: (q.vocabulary || []).map((v) => ({
           word: v.word, reading: v.reading, meaning: v.meaning,
           exampleJa: q.quoteJa, exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
-        }))
+        })),
+        // Cycle 37: single tested item for the schedule signal.
+        srsWord: pickQuizSignalWord((q.vocabulary || []).map((v) => ({
+          word: v.word, reading: v.reading, meaning: v.meaning,
+          exampleJa: q.quoteJa, exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
+        })), [q.quiz.options[q.quiz.correctIndex], q.quoteJa])
       };
     }
     if (db.keigo.length > 0) {
@@ -2964,7 +3026,13 @@
             word: v.word, reading: v.reading || '', meaning: v.meaning,
             exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
             source: `경어 (${lesson.title})`
-          }))
+          })),
+          // Cycle 37: single tested item for the schedule signal.
+          srsWord: pickQuizSignalWord((lesson.vocab || []).map((v) => ({
+            word: v.word, reading: v.reading || '', meaning: v.meaning,
+            exampleJa: firstLine ? firstLine.text : '', exampleKo: firstLine ? firstLine.translation : '',
+            source: `경어 (${lesson.title})`
+          })), [q.answer, q.question])
         };
       }
     }
@@ -3340,6 +3408,7 @@
     submitCombatRecall,
     recordQuizOutcome,
     keigoQuizSrsWord,
+    pickQuizSignalWord,
     QUIZ_SOURCE_LABELS,
     REVIEW_MODES,
     REVIEW_MODE_LABELS,
