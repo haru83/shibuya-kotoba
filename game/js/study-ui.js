@@ -135,7 +135,7 @@
         : item.kind === 'weekly' && item.state === 'claimable'
           ? `<button type="button" class="plan-claim-btn" id="btn-weekly-claim">보상 받기</button>`
           : '';
-      const tappable = ['review', 'repair', 'level-test', 'quests'].includes(item.kind)
+      const tappable = ['review', 'repair', 'level-test', 'quests', 'beginner'].includes(item.kind)
         && item.state !== 'done';
       const inner = `<span class="plan-mark">${mark}</span>
         <span class="plan-text"><span class="plan-label">${Study.escapeHtml(item.label)}</span>
@@ -157,6 +157,13 @@
         const kind = row.dataset.planKind;
         Sound.ui();
         if (kind === 'review' || kind === 'repair') renderPhoneTab('review');
+        else if (kind === 'beginner') {
+          activeLearnSub = 'vocab';
+          learnFilterCat = 'basics';
+          learnQuery = '';
+          learnLimit = 25;
+          renderPhoneTab('learn');
+        }
         else if (kind === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }
         else if (kind === 'quests') {
           const anchor = phoneBody.querySelector('.quest-list');
@@ -1199,6 +1206,13 @@
     bindTodayPlan(renderHomeTab);
     phoneBody.querySelector('#btn-guided-cta').addEventListener('click', () => {
       if (rec.action === 'review') renderPhoneTab('review');
+      else if (rec.action === 'learn-basics') {
+        activeLearnSub = 'vocab';
+        learnFilterCat = 'basics';
+        learnQuery = '';
+        learnLimit = 25;
+        renderPhoneTab('learn');
+      }
       else if (rec.action === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }
       else if (rec.action === 'learn-keigo') { activeLearnSub = 'keigo'; renderPhoneTab('learn'); }
       else if (rec.action === 'home') {
@@ -1305,12 +1319,16 @@
         renderReviewTab();
         return;
       }
+      const beginner = Study.getBeginnerTrack ? Study.getBeginnerTrack() : null;
+      const seedLabel = beginner && !beginner.complete
+        ? `+ 입문 기초 다음 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가`
+        : '+ 추천 단어 5개 복습 덱에 추가';
       phoneBody.innerHTML = `
         <div class="phone-card empty-state">
           <div class="empty-ico">${ico('check')}</div>
           <strong>오늘 예정된 FSRS 복습 완료!</strong>
           <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다.${waiting > 0 ? ` 새 단어 ${waiting}개가 대기 중이며, 복습 여유가 생기면 하루 10개까지 승격됩니다.` : ''} 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
-          <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">+ 추천 단어 5개 복습 덱에 추가</button>
+          <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">${seedLabel}</button>
           ${weeklyGoalHtml()}
           ${weaknessHtml()}
         </div>
@@ -1318,15 +1336,20 @@
       bindWeeklyClaim(renderReviewTab);
       phoneBody.querySelector('#btn-seed-more').addEventListener('click', () => {
         let added = 0;
-        for (const w of Study.db.vocab) {
-          if (added >= 5) break;
-          if (!Study.profile.fsrsDeck[w.word]) {
-            Study.registerWord({
-              word: w.word, reading: w.reading, meaning: w.meaning,
-              exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel,
-              categoryLabel: w.categoryLabel, topicLabel: w.topicLabel
-            });
-            added++;
+        // Cycle 39: finish the beginner curriculum in order before
+        // falling back to the first uncollected codex words.
+        if (Study.addBeginnerWords) added = Study.addBeginnerWords(5).added;
+        if (!added) {
+          for (const w of Study.db.vocab) {
+            if (added >= 5) break;
+            if (!Study.profile.fsrsDeck[w.word]) {
+              Study.registerWord({
+                word: w.word, reading: w.reading, meaning: w.meaning,
+                exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel,
+                categoryLabel: w.categoryLabel, topicLabel: w.topicLabel, silent: true
+              });
+              added++;
+            }
           }
         }
         Sound.reward();
@@ -1561,7 +1584,7 @@
     }
   }
 
-  // --- TAB 3: LEARN CODEX (812 Vocab, 100 Grammar, 100 Idioms, 300 Keigo, 32 Anime, 300 Diaries, Bookmarks) ---
+  // --- TAB 3: LEARN CODEX (852 Vocab, 100 Grammar, 100 Idioms, 300 Keigo, 32 Anime, 300 Diaries, Bookmarks) ---
   function renderLearnTab() {
     if (!Study.db.loaded) {
       phoneBody.innerHTML = `<div class="phone-card">학습 데이터베이스 로딩 중...</div>`;
@@ -1627,7 +1650,20 @@
           <div class="codex-bar"><span class="codex-bar-seen" style="width:${pct(seenTotal)}%"></span><span style="width:${pct(ownedTotal)}%"></span></div>
           <small class="card-muted-note">${reveal ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</small>
         </div>`;
-      listHtml = codexHead + catBar + filtered.slice(0, learnLimit).map((w) => {
+      const beginner = Study.getBeginnerTrack ? Study.getBeginnerTrack() : null;
+      const beginnerCard = beginner && beginner.total > 0 ? `
+        <div class="phone-card beginner-track-card">
+          <div class="phone-card-head">
+            <strong>🌱 입문 기초 ${beginner.collected}/${beginner.total}개 · ${beginner.stage}/${beginner.stageTotal}단계</strong>
+            <span class="mini-tag gold">${beginner.percent}%</span>
+          </div>
+          <div class="codex-bar"><span style="width:${beginner.percent}%"></span></div>
+          <div class="card-ex">${beginner.complete
+            ? '인사·질문·장소·핵심 동사·필수품을 모두 수집했어요. 이제 여행·음식 카테고리로 넓혀 보세요.'
+            : `다음은 <strong>${Study.escapeHtml(beginner.nextTopicLabel)}</strong> · ${beginner.nextWords.map((w) => Study.escapeHtml(w.word)).join(' · ')}`}</div>
+          ${beginner.complete ? '' : `<button type="button" id="btn-beginner-add" class="btn-primary-sm" style="margin-top:8px">다음 기초 단어 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가</button>`}
+        </div>` : '';
+      listHtml = codexHead + beginnerCard + catBar + filtered.slice(0, learnLimit).map((w) => {
         const bm = Study.isBookmarked('vocab', w.id);
         const owned = !!deck[w.word];
         const seen = !owned && Study.isSeenWord && Study.isSeenWord(w.word);
@@ -1771,6 +1807,19 @@
     const revealBtn = phoneBody.querySelector('#btn-codex-reveal');
     if (revealBtn) revealBtn.addEventListener('click', () => { codexRevealAll = !codexRevealAll; Sound.ui(); renderLearnTab(); });
 
+    const beginnerBtn = phoneBody.querySelector('#btn-beginner-add');
+    if (beginnerBtn && Study.addBeginnerWords) {
+      beginnerBtn.addEventListener('click', () => {
+        const res = Study.addBeginnerWords(5);
+        Sound.reward();
+        toast(res.added
+          ? `입문 기초 ${res.added}개 등록! ${res.track.collected}/${res.track.total}개 · 오늘 복습 ${res.dueCount}개${res.waitingCount ? ` · 대기 ${res.waitingCount}개` : ''}`
+          : '입문 기초 단어를 모두 수집했어요.');
+        learnFilterCat = 'basics';
+        renderLearnTab();
+      });
+    }
+
     phoneBody.querySelectorAll('.cat-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         learnFilterCat = btn.dataset.cat;
@@ -1807,7 +1856,8 @@
         if (!w) return;
         const added = Study.registerWord({
           word: w.word, reading: w.reading, meaning: w.meaning,
-          exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel
+          exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel,
+          categoryLabel: w.categoryLabel, topicLabel: w.topicLabel
         });
         Sound.ui();
         // Collecting unlocks the card (seen -> collected): re-render so

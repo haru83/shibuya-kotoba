@@ -3735,3 +3735,8 @@ body:not(.theme-night) .today-plan{background:rgba(8,145,178,.07);border-color:r
 body:not(.theme-night) .today-plan-bar{background:rgba(15,23,42,.14)}
 body:not(.theme-night) .plan-row{background:rgba(15,23,42,.04);border-color:rgba(15,23,42,.14)}
 body:not(.theme-night) .plan-row.done{border-color:rgba(22,163,74,.5)}
+
+/* cycle39: beginner track card in the word codex */
+.beginner-track-card{border-color:rgba(71,255,156,.55);background:rgba(71,255,156,.07)}
+.beginner-track-card .codex-bar span{background:linear-gradient(90deg,#47ff9c,#2dd4bf)}
+body:not(.theme-night) .beginner-track-card{background:rgba(22,163,74,.07);border-color:rgba(22,163,74,.4)}

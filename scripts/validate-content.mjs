@@ -97,6 +97,30 @@ for (const [meaning, ids] of byMeaning) {
 }
 console.log(`vocab: ${vocab.words.length} words, ${[...byWord.values()].filter((v) => v.length > 1).length} duplicate headwords`);
 
+// Cycle 39 beginner track: a fixed 40-word curriculum (5 stages x 8)
+// at the front of the codex. New decks seed stage 1, so the first
+// eight rows must stay greetings/requests, never paperwork again.
+const basics = vocab.words.filter((w) => w.category === 'basics');
+const basicTopics = [...new Set(basics.map((w) => w.topicId))];
+if (!vocab.categories.some((c) => c.id === 'basics')) {
+  fatal.push('vocab: basics category missing from categories');
+}
+if (basics.length !== 40) fatal.push(`vocab: beginner track has ${basics.length} words, expected 40`);
+if (basicTopics.length !== 5) fatal.push(`vocab: beginner track has ${basicTopics.length} stages, expected 5`);
+for (const topic of basicTopics) {
+  const n = basics.filter((w) => w.topicId === topic).length;
+  if (n !== 8) fatal.push(`vocab: beginner stage ${topic} has ${n} words, expected 8`);
+}
+if (vocab.words.slice(0, 8).some((w) => w.topicId !== 'basics-greetings')) {
+  fatal.push('vocab: first 8 words must be beginner greetings/requests (starter deck)');
+}
+for (const w of basics) {
+  for (const key of ['id', 'word', 'reading', 'meaning', 'categoryLabel', 'topicLabel', 'exampleJa', 'exampleReading', 'exampleKo']) {
+    if (!w[key]) fatal.push(`vocab ${w.id || w.word}: beginner word missing ${key}`);
+  }
+}
+console.log(`beginner track: ${basics.length} words, ${basicTopics.length} stages`);
+
 // Quiz integrity + stored answer positions
 const gPos = [0, 0, 0, 0];
 for (const g of grammar.items) {

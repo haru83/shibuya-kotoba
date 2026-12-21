@@ -50,6 +50,15 @@
   const SIGN_FULL_REWARD_PER_DAY = 5;
   const PURGE_FULL_REWARD_PER_DAY = 1;
   const BOSS_FULL_REWARD_PER_DAY = 1;
+  // Cycle 39 beginner track: the 812-word codex had no greetings,
+  // question words, directions or core verbs, and a new deck was
+  // seeded with the first four vocab rows (ward-office paperwork).
+  // Basics are a 40-word, five-stage curriculum at the front of
+  // vocab.json; new players start with stage 1 and add the next
+  // five in order instead of drawing advanced words at random.
+  const BEGINNER_CATEGORY = 'basics';
+  const BEGINNER_STARTER_COUNT = 8;
+  const BEGINNER_BATCH_SIZE = 5;
 
   const CHARACTERS = [
     { id: 'shiba', name: '시바견', icon: 'dog', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
@@ -1582,6 +1591,20 @@
       progress: claimedQuests, target: quests.length,
       claimableCount: claimableQuests.length
     });
+    const beginner = getBeginnerTrack();
+    if (beginner.total > 0) {
+      items.push({
+        kind: 'beginner', icon: 'book', action: 'learn-basics', daily: false,
+        label: beginner.complete
+          ? `입문 기초 완료 ${beginner.collected}/${beginner.total}개`
+          : `입문 기초 ${beginner.collected}/${beginner.total}개 · ${beginner.stage}/${beginner.stageTotal}단계`,
+        detail: beginner.complete
+          ? '인사부터 방향·핵심 동사까지 수집했어요'
+          : `${beginner.nextTopicLabel} · 다음 ${beginner.nextWords.map((w) => w.word).join(' · ')}`,
+        state: beginner.complete ? 'done' : 'todo',
+        progress: beginner.collected, target: beginner.total
+      });
+    }
     const weeklyLegs = [
       { label: '활동일', cur: weekly.activeCount, target: weekly.activeTarget, unit: '일' },
       { label: '복습', cur: weekly.reviews, target: weekly.reviewTarget, unit: '개' },
@@ -1628,6 +1651,12 @@
       next = { kind: 'review', action: 'review', label: byKind('review').label, detail: byKind('review').detail };
     } else if (byKind('daily-words').state === 'todo') {
       next = { kind: 'daily-words', action: 'daily-words', label: byKind('daily-words').label, detail: byKind('daily-words').detail };
+    } else if (byKind('beginner') && byKind('beginner').state === 'todo'
+      && (!profile.levelTestResult || deckCount <= beginner.total)) {
+      next = {
+        kind: 'beginner', action: 'learn-basics',
+        label: byKind('beginner').label, detail: byKind('beginner').detail
+      };
     } else if (byKind('level-test')) {
       next = { kind: 'level-test', action: 'level-test', label: byKind('level-test').label, detail: byKind('level-test').detail };
     } else if (byKind('quests').state === 'todo') {
@@ -1646,7 +1675,7 @@
     return {
       items, dailyItems, doneCount, totalCount: dailyItems.length,
       allDone: doneCount >= dailyItems.length,
-      claimableCount, claimableQuests, weekly, quests, dailyWords,
+      claimableCount, claimableQuests, weekly, quests, dailyWords, beginner,
       dueCount: summary.dueCount, sessionCount: summary.sessionCount,
       estMinutes, next, summary
     };
@@ -1895,12 +1924,91 @@
     return { ...getNpcAffinity(shopId), counted, healAvailable, leveledUp, rewardYen, gained: counted ? pts : 0 };
   }
 
+  // --- BEGINNER TRACK (cycle 39) ---
+  // Curriculum order is data order: greetings/requests, people and
+  // questions, places/time, core verbs, essentials/descriptors.
+  // Progress is derived from the deck + seen marks, so old saves need
+  // no migration and collecting a basic word anywhere advances it.
+  function beginnerWords() {
+    return (db.vocab || []).filter((w) => w && w.category === BEGINNER_CATEGORY);
+  }
+  function getBeginnerTrack() {
+    const words = beginnerWords();
+    const topics = [];
+    for (const w of words) {
+      if (!topics.some((t) => t.id === w.topicId)) {
+        topics.push({ id: w.topicId, label: w.topicLabel || '입문 기초' });
+      }
+    }
+    let collected = 0;
+    let seen = 0;
+    let due = 0;
+    let waiting = 0;
+    const nowMs = Date.now();
+    for (const w of words) {
+      const card = profile.fsrsDeck[w.word];
+      if (card) {
+        collected++;
+        if (card.queueState === 'waiting') waiting++;
+        else if (!card.nextReviewAt || new Date(card.nextReviewAt).getTime() <= nowMs) due++;
+      }
+      if (card || isSeenWord(w.word)) seen++;
+    }
+    const uncollected = words.filter((w) => !profile.fsrsDeck[w.word]);
+    const next = uncollected[0] || null;
+    const stageIndex = next
+      ? Math.max(0, topics.findIndex((t) => t.id === next.topicId)) : topics.length - 1;
+    return {
+      total: words.length,
+      collected,
+      seen,
+      due,
+      waiting,
+      remaining: uncollected.length,
+      complete: words.length > 0 && uncollected.length === 0,
+      percent: words.length ? Math.round((collected / words.length) * 100) : 0,
+      stage: topics.length ? stageIndex + 1 : 0,
+      stageTotal: topics.length,
+      nextTopicId: next ? next.topicId : null,
+      nextTopicLabel: next ? (next.topicLabel || '입문 기초') : '완료',
+      nextWords: uncollected.slice(0, BEGINNER_BATCH_SIZE)
+    };
+  }
+  function addBeginnerWords(count) {
+    const wanted = clamp(Math.floor(Number(count) || BEGINNER_BATCH_SIZE), 1, 10);
+    const batch = beginnerWords()
+      .filter((w) => !profile.fsrsDeck[w.word])
+      .slice(0, wanted);
+    const addedWords = [];
+    for (const w of batch) {
+      if (registerWord({
+        word: w.word, reading: w.reading, meaning: w.meaning,
+        exampleJa: w.exampleJa, exampleKo: w.exampleKo,
+        source: `입문 트랙 (${w.topicLabel})`,
+        categoryLabel: w.categoryLabel, topicLabel: w.topicLabel,
+        silent: true
+      })) addedWords.push(w);
+    }
+    return {
+      added: addedWords.length,
+      words: addedWords,
+      dueCount: getDueReviews().length,
+      waitingCount: getWaitingCount(),
+      track: getBeginnerTrack()
+    };
+  }
+
   // One uncollected vocab entry for guaranteed-word rewards (kotodama
-  // wisp). Prefers seen-but-uncollected words so discovery converts into
-  // collection; falls back to any uncollected word. Null when the deck
-  // already covers the whole vocab (or vocab data is not loaded yet).
+  // wisp). While the beginner track is unfinished it grants the next
+  // curriculum word; afterwards it prefers seen-but-uncollected words
+  // so discovery converts into collection. Null when the deck already
+  // covers the whole vocab (or vocab data is not loaded yet).
   function pickUncollectedWord(rng) {
     const vocab = db.vocab || []; // db is declared below; only called post-init
+    const beginner = getBeginnerTrack();
+    if (beginner.total > 0 && !beginner.complete && beginner.nextWords.length) {
+      return beginner.nextWords[0];
+    }
     const uncollected = vocab.filter((w) => w && w.word && !profile.fsrsDeck[w.word]);
     if (!uncollected.length) return null;
     const seenPool = uncollected.filter((w) => isSeenWord(w.word));
@@ -1951,11 +2059,16 @@
         nextReviewAt: null
       };
       saveProfile();
-      try {
-        window.dispatchEvent(new CustomEvent('kotoba:new-word', {
-          detail: { word: key, reading: entry.reading || '', meaning: entry.meaning || '', source: entry.source || '' }
-        }));
-      } catch (e) { /* card is cosmetic; never break registration */ }
+      // Batch registration (starter deck, beginner next-five) passes
+      // silent so five collection cards do not queue behind the phone;
+      // the caller shows one summary instead.
+      if (!entry.silent) {
+        try {
+          window.dispatchEvent(new CustomEvent('kotoba:new-word', {
+            detail: { word: key, reading: entry.reading || '', meaning: entry.meaning || '', source: entry.source || '' }
+          }));
+        } catch (e) { /* card is cosmetic; never break registration */ }
+      }
       promoteQueuedWords();
       return true;
     }
@@ -2692,18 +2805,22 @@
       }
       db.loaded = true;
 
-      // Seed starter 4 Shibuya words into FSRS deck on very first run so Review tab is immediately playable
+      // Seed beginner stage 1 (greetings/requests) on the very first
+      // run so the Review tab opens on usable Japanese. This used to
+      // take vocab.slice(0, 4): ward-office paperwork (転入届・住民票・
+      // マイナンバー) because society was the first category in data.
       if (Object.keys(profile.fsrsDeck).length === 0 && db.vocab.length > 0) {
-        const starters = db.vocab.slice(0, 4);
+        const starters = beginnerWords().slice(0, BEGINNER_STARTER_COUNT);
         starters.forEach((w) => registerWord({
           word: w.word,
           reading: w.reading,
           meaning: w.meaning,
           exampleJa: w.exampleJa,
           exampleKo: w.exampleKo,
-          source: `초기 시부야 단어 (${w.categoryLabel})`,
+          source: `입문 트랙 (${w.topicLabel})`,
           categoryLabel: w.categoryLabel,
-          topicLabel: w.topicLabel
+          topicLabel: w.topicLabel,
+          silent: true
         }));
       }
 
@@ -2736,10 +2853,16 @@
   // --- WORD OF THE DAY (from 왕왕일본어 wotd-logic.ts) ---
   function getWordOfTheDay() {
     if (!db.vocab.length) return null;
+    // Early players get a basic word here instead of a random
+    // advanced one; the shared daily-five quiz is unchanged.
+    const beginner = getBeginnerTrack();
+    const deckCount = Object.keys(profile.fsrsDeck || {}).length;
+    const pool = beginner.total > 0 && !beginner.complete && deckCount <= beginner.total
+      ? beginnerWords() : db.vocab;
     const seed = dateToSeed(new Date());
     const rng = createSeededRng(seed);
-    const idx = Math.floor(rng() * db.vocab.length);
-    return db.vocab[idx];
+    const idx = Math.floor(rng() * pool.length);
+    return pool[idx];
   }
 
   // --- GUIDED RECOMMENDATION CTA (Hick's Law from 왕왕일본어) ---
@@ -2778,6 +2901,17 @@
           : `주간 목표 보상 수령하기 (스탬프 ${weekly.reward.stamps} · ¥${weekly.reward.yen.toLocaleString()})`,
         action: 'home',
         questId: claimable ? claimable.id : null
+      };
+    }
+    const beginner = getBeginnerTrack();
+    const deckCount = Object.keys(profile.fsrsDeck || {}).length;
+    if (beginner.total > 0 && !beginner.complete
+      && (!profile.levelTestResult || deckCount <= beginner.total)) {
+      return {
+        icon: 'book',
+        badge: `입문 기초 ${beginner.collected}/${beginner.total} · ${beginner.stage}/${beginner.stageTotal}단계`,
+        title: `${beginner.nextTopicLabel} 다음 단어 ${Math.min(BEGINNER_BATCH_SIZE, beginner.remaining)}개 모으기`,
+        action: 'learn-basics'
       };
     }
     if (!profile.levelTestResult) {
@@ -3519,6 +3653,11 @@
     isSeenWord,
     codexState,
     matchesCodexSearch,
+    BEGINNER_CATEGORY,
+    BEGINNER_STARTER_COUNT,
+    BEGINNER_BATCH_SIZE,
+    getBeginnerTrack,
+    addBeginnerWords,
     pickUncollectedWord,
     getDueReviews,
     getAllDeckWords,

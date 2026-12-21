@@ -359,7 +359,7 @@
     }
   }
 
-  // Cycle 18: time/weather words are not in the 812-word codex, so
+  // Cycle 18: time/weather words are not in the 852-word codex, so
   // they register as custom deck entries (same path as indoor board
   // words). registerWord is idempotent; the toast only fires on the
   // first registration.
