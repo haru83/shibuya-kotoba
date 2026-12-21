@@ -3519,6 +3519,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 168 home guide collapse checked');
 }
 
+// Cycle 169: mascot tab (8 guides, 67 rows burying breed pick /
+// shop) and guild combat tab (4 guides, 23 rows) use the same
+// collapsed <details> via collapsibleGuideHtml; none may drift
+// back to an always-expanded section label + summary card.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!studyUi.includes('function collapsibleGuideHtml')) {
+    fatal.push('study-ui.js: cycle 169 collapsibleGuideHtml missing');
+  }
+  const calls = (studyUi.match(/\$\{collapsibleGuideHtml\(/g) || []).length;
+  if (calls !== 12) fatal.push(`study-ui.js: cycle 169 expected 12 collapsible guides, got ${calls}`);
+  for (const label of ['레벨 안내', 'XP 안내', '스탬프 안내', '엔(¥) 안내',
+    '학습 스트릭 안내', '시부야 정화 안내', '유대 안내', '품종 스킬 안내',
+    '전투 안내', '속성 약점 안내', '버프 안내', '회복 안내']) {
+    if (!studyUi.includes(label)) fatal.push(`study-ui.js: cycle 169 guide label missing: ${label}`);
+  }
+  for (const expanded of ['<p class="card-ex level-guide-summary">',
+    '<p class="card-ex bond-guide-summary">',
+    '<div class="rpg-card combat-guide-summary">',
+    '<div class="rpg-card buff-guide-summary">']) {
+    if (studyUi.includes(expanded)) {
+      fatal.push(`study-ui.js: cycle 169 expanded guide returned: ${expanded}`);
+    }
+  }
+  console.log('cycle 169 mascot/combat guide collapse checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

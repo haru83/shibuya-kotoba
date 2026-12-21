@@ -398,15 +398,23 @@
   // burying actionable content ~4,500px down a 5,369px home.
   // Each guide is now a <details> whose summary keeps the label
   // and the live summary numbers visible; rows expand on tap.
-  function homeGuideHtml(icon, label, summaryCls, summaryHtml, cardCls, rows) {
+  // Cycle 169: same collapse for the mascot tab (8 guides, 67
+  // rows burying breed pick at 3,941px / shop at 4,673px of a
+  // 5,880px tab) and the guild combat tab (4 guides, 23 rows,
+  // 3,306px). Summary numbers stay visible while collapsed.
+  function collapsibleGuideHtml(icon, label, summaryCls, summaryHtml, bodyHtml) {
     return `
       <details class="home-guide">
         <summary class="home-guide-summary">
-          <span class="phone-section-label">${ico(icon)} ${label}</span>
+          <span class="phone-section-label">${icon ? ico(icon) + ' ' : ''}${label}</span>
           <span class="daily-reward-summary ${summaryCls}">${summaryHtml}</span>
         </summary>
-        <div class="phone-card daily-reward-guide ${cardCls}">${rows}</div>
+        ${bodyHtml}
       </details>`;
+  }
+  function homeGuideHtml(icon, label, summaryCls, summaryHtml, cardCls, rows) {
+    return collapsibleGuideHtml(icon, label, summaryCls, summaryHtml,
+      `<div class="phone-card daily-reward-guide ${cardCls}">${rows}</div>`);
   }
   // Cycle 139: today's remaining full-reward slots. The caps used
   // to reveal themselves only in the payoff toast after the player
@@ -3602,40 +3610,32 @@
         </div>
       </div>
       ${(() => { const g = Study.getLevelGuide ? Study.getLevelGuide() : null; if (!g) return ''; return `
-      <div class="phone-section-label">${ico('star')} 레벨 안내</div>
-      <p class="card-ex level-guide-summary">Lv.${g.level} ${Study.escapeHtml(g.title)} · 누적 XP ${g.xp.toLocaleString()}${g.isMax ? ' · 최고 레벨' : ` · 다음 레벨까지 XP ${g.toNext} (${g.progressPct}%)`}</p>
-      ${g.rows.map((x) => `<div class="level-guide-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
+      ${collapsibleGuideHtml('star', '레벨 안내', 'level-guide-summary', `Lv.${g.level} ${Study.escapeHtml(g.title)} · 누적 XP ${g.xp.toLocaleString()}${g.isMax ? ' · 최고 레벨' : ` · 다음 레벨까지 XP ${g.toNext} (${g.progressPct}%)`}`, `
+      ${g.rows.map((x) => `<div class="level-guide-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`)}`; })()}
       ${(() => { const g = Study.getXpGuide ? Study.getXpGuide() : null; if (!g) return ''; return `
-      <div class="phone-section-label">${ico('bolt')} XP 안내</div>
-      <p class="card-ex xp-guide-summary">Lv.${g.level} ${Study.escapeHtml(g.title)} · 누적 XP ${g.xp.toLocaleString()}${g.isMax ? ' · 최고 레벨' : ` · 다음 레벨까지 XP ${g.toNext}`}<br>오늘의 단어 + 일일 퀘스트 루틴만으로 하루 +${g.routineXp} XP${g.isMax ? '' : ` · 루틴만으로 약 ${g.routineDays}일`}</p>
-      ${g.earn.map((x) => `<div class="xp-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
+      ${collapsibleGuideHtml('bolt', 'XP 안내', 'xp-guide-summary', `Lv.${g.level} ${Study.escapeHtml(g.title)} · 누적 XP ${g.xp.toLocaleString()}${g.isMax ? ' · 최고 레벨' : ` · 다음 레벨까지 XP ${g.toNext}`}<br>오늘의 단어 + 일일 퀘스트 루틴만으로 하루 +${g.routineXp} XP${g.isMax ? '' : ` · 루틴만으로 약 ${g.routineDays}일`}`, `
+      ${g.earn.map((x) => `<div class="xp-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`)}`; })()}
       ${(() => { const g = Study.getStampGuide ? Study.getStampGuide() : null; if (!g) return ''; return `
-      <div class="phone-section-label">${ico('paw')} 스탬프 안내</div>
-      <p class="card-ex stamp-guide-summary">보유 스탬프 ${g.stamps}개 · 코스튬 ${g.costumeOwned}/${g.costumeTotal} 보유${g.costumeUnowned ? ` · 미보유 전부 ${g.costumeUnownedCost}개` : ' · 전부 보유'}<br>보호권 ${g.freezeCost}개${g.canAffordFreeze ? ' 구매 가능' : ' 부족해요'} · 공물 ${g.offering.stamps}개${g.canAffordOffering ? ' 봉헌 가능' : ' 부족해요'}</p>
+      ${collapsibleGuideHtml('paw', '스탬프 안내', 'stamp-guide-summary', `보유 스탬프 ${g.stamps}개 · 코스튬 ${g.costumeOwned}/${g.costumeTotal} 보유${g.costumeUnowned ? ` · 미보유 전부 ${g.costumeUnownedCost}개` : ' · 전부 보유'}<br>보호권 ${g.freezeCost}개${g.canAffordFreeze ? ' 구매 가능' : ' 부족해요'} · 공물 ${g.offering.stamps}개${g.canAffordOffering ? ' 봉헌 가능' : ' 부족해요'}`, `
       ${g.earn.map((x) => `<div class="stamp-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}
-      ${g.spend.map((x) => `<div class="stamp-spend-row"><span class="bond-row-main">쓰기 · ${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
+      ${g.spend.map((x) => `<div class="stamp-spend-row"><span class="bond-row-main">쓰기 · ${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`)}`; })()}
       ${(() => { const g = Study.getYenGuide ? Study.getYenGuide() : null; if (!g) return ''; return `
-      <div class="phone-section-label">¥ 엔(¥) 안내</div>
-      <p class="card-ex yen-guide-summary">보유 ¥${g.yen.toLocaleString()} · 코스튬 ${g.costumeOwned}/${g.costumeTotal} 보유${g.costumeUnowned ? ` · 미보유 전부 ¥${g.costumeUnownedYen.toLocaleString()}` : ' · 전부 보유'}<br>${g.nextWeaponTier ? `다음 무기 T${g.nextWeaponTier.tier} 제련 ¥${g.nextWeaponTier.yenCost.toLocaleString()}까지 ¥${g.nextWeaponTier.short.toLocaleString()} 부족` : '무기 제련 전부 가능'} · 공물 ¥${g.offering.yen.toLocaleString()}${g.canAffordOffering ? ' 봉헌 가능' : ' 부족해요'} · 지금 사망 치료비 ¥${g.deathFee.toLocaleString()}</p>
+      ${collapsibleGuideHtml(null, '¥ 엔(¥) 안내', 'yen-guide-summary', `보유 ¥${g.yen.toLocaleString()} · 코스튬 ${g.costumeOwned}/${g.costumeTotal} 보유${g.costumeUnowned ? ` · 미보유 전부 ¥${g.costumeUnownedYen.toLocaleString()}` : ' · 전부 보유'}<br>${g.nextWeaponTier ? `다음 무기 T${g.nextWeaponTier.tier} 제련 ¥${g.nextWeaponTier.yenCost.toLocaleString()}까지 ¥${g.nextWeaponTier.short.toLocaleString()} 부족` : '무기 제련 전부 가능'} · 공물 ¥${g.offering.yen.toLocaleString()}${g.canAffordOffering ? ' 봉헌 가능' : ' 부족해요'} · 지금 사망 치료비 ¥${g.deathFee.toLocaleString()}`, `
       ${g.earn.map((x) => `<div class="yen-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}
-      ${g.spend.map((x) => `<div class="yen-spend-row"><span class="bond-row-main">쓰기 · ${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
+      ${g.spend.map((x) => `<div class="yen-spend-row"><span class="bond-row-main">쓰기 · ${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`)}`; })()}
       ${(() => { const g = Study.getStreakGuide ? Study.getStreakGuide() : null; if (!g) return ''; const stateNote = { new: '아직 학습 기록이 없어요', today: '오늘 학습 완료 · 기록 유지 중', yesterday: '어제 학습했어요 · 오늘 학습하면 이어져요', 'freeze-cover': '하루 쉬었어요 · 오늘 학습하면 보호권 1개로 기록이 지켜져요', 'repair-available': '기록이 끊길 위기예요 · 학습하면 복구 퀘스트가 시작돼요', reset: '기록이 끊겼어요 · 학습하면 1일부터 다시 시작해요', repair: g.broken ? `복구 퀘스트 진행 중 · 복습 ${g.broken.left}회 더 하면 ${g.broken.previousDays}일 기록 복구` : '' }[g.state] || ''; return `
-      <div class="phone-section-label">${ico('snowflake')} 학습 스트릭 안내</div>
-      <p class="card-ex streak-guide-summary">연속 학습 ${g.streakDays}일 · 보호권 ${g.freezes}개 · ${stateNote}<br>보호권 구매 스탬프 ${g.stamps}/${g.freezeCost}개${g.canAffordFreeze ? '' : ' · 부족해요'}</p>
-      ${g.rules.map((x) => `<div class="streak-rule-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span></div>`).join('')}`; })()}
+      ${collapsibleGuideHtml('snowflake', '학습 스트릭 안내', 'streak-guide-summary', `연속 학습 ${g.streakDays}일 · 보호권 ${g.freezes}개 · ${stateNote}<br>보호권 구매 스탬프 ${g.stamps}/${g.freezeCost}개${g.canAffordFreeze ? '' : ' · 부족해요'}`, `
+      ${g.rules.map((x) => `<div class="streak-rule-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span></div>`).join('')}`)}`; })()}
       ${(() => { const g = Study.getPurificationGuide ? Study.getPurificationGuide() : null; if (!g) return ''; return `
-      <div class="phone-section-label">${ico('star')} 시부야 정화 안내</div>
-      <p class="card-ex pur-guide-summary">누적 정화 ${g.total} · ${g.tier > 0 ? `정화 ${g.tier}단계 (${g.progress}/${g.tierPoints})` : `${g.pct}%`} · 다음 단계까지 ${g.nextIn}<br>단계 달성 보상 스탬프 +${g.tierReward.stamps} · ¥${g.tierReward.yen.toLocaleString()} · 공물 스탬프 ${g.stamps}/${g.offering.stamps}개 · ¥${g.yen.toLocaleString()}/¥${g.offering.yen.toLocaleString()}</p>
-      ${g.gains.map((x) => `<div class="pur-gain-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`; })()}
+      ${collapsibleGuideHtml('star', '시부야 정화 안내', 'pur-guide-summary', `누적 정화 ${g.total} · ${g.tier > 0 ? `정화 ${g.tier}단계 (${g.progress}/${g.tierPoints})` : `${g.pct}%`} · 다음 단계까지 ${g.nextIn}<br>단계 달성 보상 스탬프 +${g.tierReward.stamps} · ¥${g.tierReward.yen.toLocaleString()} · 공물 스탬프 ${g.stamps}/${g.offering.stamps}개 · ¥${g.yen.toLocaleString()}/¥${g.offering.yen.toLocaleString()}`, `
+      ${g.gains.map((x) => `<div class="pur-gain-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}`)}`; })()}
       ${(() => { const g = Study.getPetBondGuide ? Study.getPetBondGuide() : null; if (!g) return ''; return `
-      <div class="phone-section-label">♥ ${Study.escapeHtml(activeChar.name)} 유대 안내</div>
-      <p class="card-ex bond-guide-summary">유대 Lv.${g.level} · ${g.pts}pt${g.nextAt ? ` · 다음 레벨(${g.nextAt}pt)까지 ${g.toNext}pt` : ' · MAX'} · 급여 ${g.feeds}회 · 학습 대화 ${g.talks}회<br>품종마다 유대가 따로 쌓여요 · 오늘 학습 대화 유대 ${g.talkLeft}/${g.talkMax}pt 남음</p>
+      ${collapsibleGuideHtml(null, `♥ ${Study.escapeHtml(activeChar.name)} 유대 안내`, 'bond-guide-summary', `유대 Lv.${g.level} · ${g.pts}pt${g.nextAt ? ` · 다음 레벨(${g.nextAt}pt)까지 ${g.toNext}pt` : ' · MAX'} · 급여 ${g.feeds}회 · 학습 대화 ${g.talks}회<br>품종마다 유대가 따로 쌓여요 · 오늘 학습 대화 유대 ${g.talkLeft}/${g.talkMax}pt 남음`, `
       ${g.gains.map((x) => `<div class="bond-gain-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>+${x.pts}pt</strong></div>`).join('')}
-      ${g.benefits.map((x) => `<div class="bond-benefit-row${x.active ? '' : ' locked'}"><span class="bond-row-main">Lv.${x.level} ${Study.escapeHtml(x.label)}</span><span>${x.active ? '적용 중' : `${g.thresholds[x.level - 1]}pt 필요`}</span></div>`).join('')}`; })()}
+      ${g.benefits.map((x) => `<div class="bond-benefit-row${x.active ? '' : ' locked'}"><span class="bond-row-main">Lv.${x.level} ${Study.escapeHtml(x.label)}</span><span>${x.active ? '적용 중' : `${g.thresholds[x.level - 1]}pt 필요`}</span></div>`).join('')}`)}`; })()}
       ${(() => { const g = Study.getPetSkillGuide ? Study.getPetSkillGuide() : null; if (!g) return ''; return `
-      <div class="phone-section-label">${ico('paw')} 품종 스킬 안내</div>
-      <p class="card-ex pet-skill-summary">현재 공격력 ${g.atk} 기준 예상 피해 · 명령 공격(R 키·펫 버튼) 쿨다운 ${g.commandCdSec}초 · 사거리 ${g.commandRange}m · 자동 공격 사거리 ${g.autoRange}m<br>간식 버프 중 피해 +${g.feedBuffPct}% · 유대 Lv.4부터 기절·회복·¥ 효과 +50% · Lv.6 ★ 스킬</p>
-      ${g.rows.map((x) => `<div class="pet-skill-row${x.active ? ' active' : ''}"><span class="bond-row-main">${Study.escapeHtml(x.name)} ${Study.escapeHtml(x.skillKo)}(${Study.escapeHtml(x.skillJa)}) · 유대 Lv.${x.bondLevel} <span>(피해 ×${x.dmgMult} · 자동 약 ${x.autoDmg} · 명령 약 ${x.commandDmg} · 기절 ${x.stunSec}초${x.healHp ? ` · 회복 ${x.healHp}` : ''}${x.bonusYen ? ` · ¥+${x.bonusYen}` : ''} · 자동 주기 ${x.autoIntervalSec}초)</span></span><strong>${x.active ? '선택 중' : ''}</strong></div>`).join('')}`; })()}
+      ${collapsibleGuideHtml('paw', '품종 스킬 안내', 'pet-skill-summary', `현재 공격력 ${g.atk} 기준 예상 피해 · 명령 공격(R 키·펫 버튼) 쿨다운 ${g.commandCdSec}초 · 사거리 ${g.commandRange}m · 자동 공격 사거리 ${g.autoRange}m<br>간식 버프 중 피해 +${g.feedBuffPct}% · 유대 Lv.4부터 기절·회복·¥ 효과 +50% · Lv.6 ★ 스킬`, `
+      ${g.rows.map((x) => `<div class="pet-skill-row${x.active ? ' active' : ''}"><span class="bond-row-main">${Study.escapeHtml(x.name)} ${Study.escapeHtml(x.skillKo)}(${Study.escapeHtml(x.skillJa)}) · 유대 Lv.${x.bondLevel} <span>(피해 ×${x.dmgMult} · 자동 약 ${x.autoDmg} · 명령 약 ${x.commandDmg} · 기절 ${x.stunSec}초${x.healHp ? ` · 회복 ${x.healHp}` : ''}${x.bonusYen ? ` · ¥+${x.bonusYen}` : ''} · 자동 주기 ${x.autoIntervalSec}초)</span></span><strong>${x.active ? '선택 중' : ''}</strong></div>`).join('')}`)}`; })()}
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
       <div class="char-pick-grid">${charCardsHtml}</div>
       <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
@@ -4614,38 +4614,31 @@
         if (cg) {
           const row = (title, desc) => `<div class="rpg-card combat-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`;
           bodyHtml = `
-            <div class="phone-section-label">${ico('sword')} 전투 안내</div>
-            <div class="rpg-card combat-guide-summary"><strong>공격력 ${cg.atk} · 베기 기본 ${cg.slashBase} · 치명타 ${cg.critPct}%</strong><div class="card-ex">전투 어시스트: ${Study.escapeHtml(cg.assistLabel)} (받는 피해 ${Math.round(cg.assistDamageMult * 100)}% · 피격 무적 ${cg.assistInvuln}초) — 조작 설정에서 바꿀 수 있고 보상·업적·학습 기록은 줄지 않아요.</div></div>
+            ${collapsibleGuideHtml('sword', '전투 안내', 'combat-guide-summary', `<strong>공격력 ${cg.atk} · 베기 기본 ${cg.slashBase} · 치명타 ${cg.critPct}%</strong><div class="card-ex">전투 어시스트: ${Study.escapeHtml(cg.assistLabel)} (받는 피해 ${Math.round(cg.assistDamageMult * 100)}% · 피격 무적 ${cg.assistInvuln}초) — 조작 설정에서 바꿀 수 있고 보상·업적·학습 기록은 줄지 않아요.`, `
             ${row('약점 속성 · 자동 선택', `적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고, 약점 공격은 피해 ×${cg.weakMult}예요.`)}
             ${row('3연격 콤보 · 치명타', `베기를 이어가면 3번째 피니셔가 피해 ×${cg.finisherMult}예요. 치명타(${cg.critPct}%)는 피해 ×${cg.critMult}예요.`)}
             ${row('보스 그로기 (STAGGER)', `보스를 때리면 그로기 게이지가 차요 (약점 +${cg.staggerBreakGain} · 일반 +${cg.staggerHitGain}, ${cg.staggerMax}에서 발동). 그로기 ${cg.staggerSec}초 동안 피해 ×${cg.staggerMult}예요.`)}
             ${row('대시 회피', `SP ${cg.dashSpCost}를 쓰고 ${cg.dashIframesSec}초 무적이에요 (쿨다운 ${cg.dashCooldownSec}초). SP는 최대 ${cg.maxSp}, 초당 ${cg.spRegenPerSec}씩 회복돼요${cg.spRegenMult > 1 ? ` (코스튬 보너스로 ×${cg.spRegenMult.toFixed(2)})` : ''}. 앉아서 쉬면 초당 ${cg.spRegenSeatedPerSec}씩 회복돼요.`)}
             ${row('오의 게이지', `공격이 맞을 때마다 게이지가 차요 (약점 +${cg.ougiBreakGain} · 일반 +${cg.ougiHitGain}, ${cg.ougiMax}에서 준비 완료). 오의 버튼을 탭하면 즉시 발동하고 영창으로 추가타를 넣을 수 있어요. 길게 누르면 작문 오의예요.`)}
             ${row('경어 패링', `보스가 경어 문제를 내면 ${cg.parryTime}초 안에 답하세요. 처음 ${cg.parryPerfectWindow}초 안에 맞히면 PERFECT로 ${cg.parryPerfectStaggerSec}초, 그 뒤에 맞히면 GOOD으로 ${cg.parryGoodStaggerSec}초 그로기예요.`)}
-            ${row('영창', `오의 영창은 ${cg.chantTime}초 제한이에요. 틀리면 시간이 ${cg.chantPenalty}초 줄어요. 복습 예정 단어가 영창에 나와 전투 회상으로 기록돼요.`)}
+            ${row('영창', `오의 영창은 ${cg.chantTime}초 제한이에요. 틀리면 시간이 ${cg.chantPenalty}초 줄어요. 복습 예정 단어가 영창에 나와 전투 회상으로 기록돼요.`)}`)}
             ${(() => { const eg = Rpg.getElementGuide ? Rpg.getElementGuide() : null; if (!eg) return ''; const erow = (title, desc) => `<div class="rpg-card element-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
-            <div class="phone-section-label">${ico('flame')} 속성 약점 안내</div>
-            <div class="rpg-card element-guide-summary"><strong>몬스터 ${eg.totalSpecies}종 중 도감 등록 ${eg.registeredSpecies}종</strong><div class="card-ex">적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고 약점 공격은 피해 ×${eg.weakMult}예요. 월드 보스는 雷 번개부터 시작해 그로기가 끝날 때마다 ${eg.bossRotation.join(' → ')} 순으로 약점이 바뀌어요.</div></div>
-            ${eg.elements.map((el) => erow(`${el.kanji} ${el.label} (${el.kana}) 약점 ${el.total}종 · 등록 ${el.registered}/${el.total}`, el.species.map((s) => `${Study.escapeHtml(s.nameJa)}(${Study.escapeHtml(s.nameKo)}${s.isBoss ? ` · ${s.bossFloor}F 보스` : ''})${s.registered ? ' ✓' : ''}`).join(' · '))).join('')}
-            `; })()}
+            ${collapsibleGuideHtml('flame', '속성 약점 안내', 'element-guide-summary', `<strong>몬스터 ${eg.totalSpecies}종 중 도감 등록 ${eg.registeredSpecies}종</strong><div class="card-ex">적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고 약점 공격은 피해 ×${eg.weakMult}예요. 월드 보스는 雷 번개부터 시작해 그로기가 끝날 때마다 ${eg.bossRotation.join(' → ')} 순으로 약점이 바뀌어요.</div>`, `            ${eg.elements.map((el) => erow(`${el.kanji} ${el.label} (${el.kana}) 약점 ${el.total}종 · 등록 ${el.registered}/${el.total}`, el.species.map((s) => `${Study.escapeHtml(s.nameJa)}(${Study.escapeHtml(s.nameKo)}${s.isBoss ? ` · ${s.bossFloor}F 보스` : ''})${s.registered ? ' ✓' : ''}`).join(' · '))).join('')}
+            `)}`; })()}
             ${(() => { const bg = Rpg.getBuffGuide ? Rpg.getBuffGuide() : null; if (!bg) return ''; const mins = (s) => (s % 60 === 0 ? `${s / 60}분` : `${s}초`); const pct = (a, d) => [a ? `공격 +${a}%` : '', d ? `드롭 +${d}%` : ''].filter(Boolean).join(' · '); const brow = (title, desc) => `<div class="rpg-card buff-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
-            <div class="phone-section-label">${ico('flame')} 버프 안내</div>
-            <div class="rpg-card buff-guide-summary"><strong>${bg.active ? `활성 버프: ${Study.escapeHtml(bg.active.name)} (${[bg.active.atkPct ? `공격 +${bg.active.atkPct}% ${bg.active.atkRemainingSec}초` : '', bg.active.dropPct ? `드롭 +${bg.active.dropPct}% ${bg.active.dropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)` : '지금 활성 버프가 없어요'}</strong><div class="card-ex">버프는 능력치별로 따로 계산돼요. 더 강한 쪽이 남고, 같은 수치면 더 늦게 끝나는 쪽으로 연장돼요 (시간이 합쳐지지는 않아요). 약한 버프를 써도 강한 버프가 사라지지 않아요. 메뉴·대화 중에는 버프 시간이 멈춰요.</div></div>
-            ${bg.ramen ? brow(`${Study.escapeHtml(bg.ramen.title)} (¥${bg.ramen.price.toLocaleString()})`, `HP 100% 회복 + ${mins(bg.ramen.durationSec)}간 ${pct(bg.ramen.atkPct, bg.ramen.dropPct)}예요. 라멘집에서 먹을 수 있어요.`) : ''}
+            ${collapsibleGuideHtml('flame', '버프 안내', 'buff-guide-summary', `<strong>${bg.active ? `활성 버프: ${Study.escapeHtml(bg.active.name)} (${[bg.active.atkPct ? `공격 +${bg.active.atkPct}% ${bg.active.atkRemainingSec}초` : '', bg.active.dropPct ? `드롭 +${bg.active.dropPct}% ${bg.active.dropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)` : '지금 활성 버프가 없어요'}</strong><div class="card-ex">버프는 능력치별로 따로 계산돼요. 더 강한 쪽이 남고, 같은 수치면 더 늦게 끝나는 쪽으로 연장돼요 (시간이 합쳐지지는 않아요). 약한 버프를 써도 강한 버프가 사라지지 않아요. 메뉴·대화 중에는 버프 시간이 멈춰요.</div>`, `            ${bg.ramen ? brow(`${Study.escapeHtml(bg.ramen.title)} (¥${bg.ramen.price.toLocaleString()})`, `HP 100% 회복 + ${mins(bg.ramen.durationSec)}간 ${pct(bg.ramen.atkPct, bg.ramen.dropPct)}예요. 라멘집에서 먹을 수 있어요.`) : ''}
             ${bg.items.map((it) => brow(`${Study.escapeHtml(it.nameJa)}(${Study.escapeHtml(it.nameKo)}) · 보유 ${it.owned}개`, `${mins(it.durationSec)}간 ${pct(it.atkPct, it.dropPct)}${it.healHp ? ` · HP +${it.healHp}` : ''}${it.healSp ? ` · SP +${it.healSp}` : ''}예요. 약국 ¥${it.price.toLocaleString()}${it.vendingPrice ? ` · 자판기 ¥${it.vendingPrice.toLocaleString()} (그 자리에서 마셔요)` : ''}.`)).join('')}
             ${brow('펫 간식 급여', `간식을 주면 ${mins(bg.petFeed.durationSec)}간 펫 공격력이 +${bg.petFeed.atkPct}%예요. 옷장 탭에서 줄 수 있어요.`)}
-            `; })()}
+            `)}`; })()}
             ${(() => { const rg = Rpg.getRecoveryGuide ? Rpg.getRecoveryGuide() : null; if (!rg) return ''; const rrow = (title, desc) => `<div class="rpg-card recovery-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
-            <div class="phone-section-label">${ico('flame')} 회복 안내</div>
-            <div class="rpg-card recovery-guide-summary"><strong>최대 HP ${rg.maxHp} · 보유 회복 아이템 ${rg.ownedCount}개${rg.ownedCount ? ` (합계 HP +${rg.ownedHealHp} · SP +${rg.ownedHealSp})` : ''}</strong><div class="card-ex">${rg.nextQuickPotion ? `빠른 포션(H 키·회복 버튼)은 버프 없는 가장 싼 아이템부터 써요. 다음은 ${Study.escapeHtml(rg.nextQuickPotion.nameJa)}(${Study.escapeHtml(rg.nextQuickPotion.nameKo)}) HP +${rg.nextQuickPotion.healHp}예요.` : '보유한 회복 아이템이 없어요. 약국 상점이나 길거리 자판기에서 사 두세요.'} SP는 초당 ${rg.spRegenPerSec}씩, 앉으면 초당 ${rg.spRegenSeatedPerSec}씩 회복돼요${rg.spRegenMult > 1 ? ` (코스튬 보너스로 ×${rg.spRegenMult.toFixed(2)})` : ''}.</div></div>
-            ${rrow('벤치 앉기 · 화단', `벤치에 앉으면 초당 HP ${rg.bench.hpPerSec}씩 회복돼요. 한 번 앉아 최대 HP의 ${rg.bench.budgetPct}%까지, HP ${rg.bench.capPct}%를 넘기지는 않아요 (시간도 빨리 가요). 화단을 만지면 HP +${rg.planter.hp}예요 (${rg.planter.cooldownSec}초 쿨다운).`)}
+            ${collapsibleGuideHtml('flame', '회복 안내', 'recovery-guide-summary', `<strong>최대 HP ${rg.maxHp} · 보유 회복 아이템 ${rg.ownedCount}개${rg.ownedCount ? ` (합계 HP +${rg.ownedHealHp} · SP +${rg.ownedHealSp})` : ''}</strong><div class="card-ex">${rg.nextQuickPotion ? `빠른 포션(H 키·회복 버튼)은 버프 없는 가장 싼 아이템부터 써요. 다음은 ${Study.escapeHtml(rg.nextQuickPotion.nameJa)}(${Study.escapeHtml(rg.nextQuickPotion.nameKo)}) HP +${rg.nextQuickPotion.healHp}예요.` : '보유한 회복 아이템이 없어요. 약국 상점이나 길거리 자판기에서 사 두세요.'} SP는 초당 ${rg.spRegenPerSec}씩, 앉으면 초당 ${rg.spRegenSeatedPerSec}씩 회복돼요${rg.spRegenMult > 1 ? ` (코스튬 보너스로 ×${rg.spRegenMult.toFixed(2)})` : ''}.</div>`, `            ${rrow('벤치 앉기 · 화단', `벤치에 앉으면 초당 HP ${rg.bench.hpPerSec}씩 회복돼요. 한 번 앉아 최대 HP의 ${rg.bench.budgetPct}%까지, HP ${rg.bench.capPct}%를 넘기지는 않아요 (시간도 빨리 가요). 화단을 만지면 HP +${rg.planter.hp}예요 (${rg.planter.cooldownSec}초 쿨다운).`)}
             ${rrow('NPC 대화 회복', `가게 NPC와 대화하면 하루 가게당 1회 HP ${rg.talk.basePct}%를 회복해요. 대표 호감도 Lv.${rg.talk.affinityLevel} 이상이면 ${rg.talk.affinityPct}%, Lv.${rg.talk.spLevel}이면 SP도 전량 회복돼요. 길거리 NPC는 사람마다 하루 1회예요.`)}
             ${rrow('요요기 모닥불 · 명소', `요요기 숲길 모닥불에서 쉬면 HP·SP ${rg.campfire.hpPct}% 회복이에요. 명소 ${rg.landmark.spots.join('·')}를 처음 수집하면 HP ${rg.landmark.healPct}% · SP 전량, ${rg.landmark.spSpots.join('·')}는 SP 전량 회복이에요 (첫 방문만).`)}
             ${rrow('미궁 휴식의 샘', `휴식층(${rg.spring.floors.map((f) => f + 'F').join('·')})의 샘은 HP ${rg.spring.hpPct}% · SP 전량 회복이에요. 층에 들어갈 때마다 1회 쓸 수 있어요.`)}
             ${rg.ramen ? rrow(`${Study.escapeHtml(rg.ramen.title)} (¥${rg.ramen.price.toLocaleString()})`, 'HP 100% 회복에 버프까지 붙어요. 약국 포션과 자판기 음료는 가방·대장간 탭에서 가격을 볼 수 있어요.') : ''}
             ${rrow('펫 패시브 회복', rg.healPer15s > 0 ? `지금 품종은 15초마다 HP +${rg.healPer15s}씩 응원 회복해요.` : `포메라니안은 15초마다 HP +${rg.pomeranianHealPer15s}씩 응원 회복해요. 지금 품종은 이 패시브가 없어요.`)}
             ${rrow('쓰러지면', `치료비는 보유 ¥의 5% + ¥300, 최대 ¥3,000이에요. 지금 보유 ¥${rg.death.yen.toLocaleString()}이면 ¥${rg.death.fee.toLocaleString()}, 쓰러뜨린 몬스터 단어 퀴즈를 맞히면 절반인 ¥${rg.death.feeQuizCorrect.toLocaleString()}예요. 아이템·경험치·도감은 그대로고, 그 자리에서 재시도하거나 마을로 돌아갈 수 있어요.`)}
-            `; })()}
+            `)}`; })()}
           `;
         }
       }
