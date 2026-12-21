@@ -978,6 +978,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('glb colour + gps chevron + scramble paint checked');
 }
 
+// Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
+// by the cycle-70 design layer (body-prefixed, higher specificity) and
+// rules for retired classes were deleted after computed-style snapshot
+// equivalence across title/HUD/phone/dialogue. Keep them out and keep
+// the file from regrowing an override layer.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const cls of ['avatar-hex', 'avatar-kanji', 'daily-head', 'dialogue-top-hint',
+    'drone-badge', 'guided-badge', 'return-note', 'shop-icon', 'title-features',
+    'title-hint', 'weekly-claim-btn']) {
+    if (new RegExp(`\\.${cls}(?![\\w-])`).test(css)) {
+      fatal.push(`style.css: cycle 75 retired class returned: ${cls}`);
+    }
+  }
+  const lines = css.split('\n').length;
+  if (lines > 5000) fatal.push(`style.css: cycle 75 line budget exceeded (${lines} > 5000)`);
+  if (!css.includes('CYCLE 70 DESIGN SYSTEM')) fatal.push('style.css: design system layer missing');
+  console.log('legacy css prune checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
