@@ -1,5 +1,7 @@
 (function () {
   const STORAGE_KEY = 'kotoba_shibuya_profile_v1';
+  // Cycle 50: multi-tab save sync (save-sync.js, loaded before this).
+  const Sync = (typeof window !== 'undefined' && window.KotobaSaveSync) || null;
   const TIMEZONE = 'Asia/Seoul';
   // Cycle 15: save-format version + review-session / new-card pacing.
   // Existing saves have no version field; they migrate in place (fields
@@ -841,6 +843,7 @@
   function defaultProfile() {
     return {
       version: PROFILE_VERSION,
+      _rev: 0, // cycle 50 multi-tab save revision
       xp: 0,
       level: 1,
       stamps: 6,
@@ -1202,6 +1205,9 @@
           || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
       }
     };
+    merged._rev = Sync ? Sync.revOf(parsed) : 0;
+    if (typeof parsed._writer !== 'string') delete merged._writer;
+    if (typeof parsed._savedAt !== 'number') delete merged._savedAt;
     merged.rewardCooldowns = sanitizeRewardCooldowns(parsed.rewardCooldowns);
     merged.reviewLog = sanitizeReviewLog(parsed.reviewLog);
     merged.weeklyGoal = sanitizeWeeklyGoal(parsed.weeklyGoal);
@@ -1249,6 +1255,18 @@
   }
 
   const profile = loadProfile();
+  // Cycle 50: snapshot this tab last synced with disk. A flush that
+  // finds disk diverged from it merges 3-way instead of overwriting
+  // the other tab's progress (see save-sync.js).
+  const tabId = Sync ? Sync.newTabId() : 'tab-local';
+  let baseRev = Sync ? Sync.revOf(profile) : 0;
+  let baseSnapshot = Sync ? Sync.clone(profile) : null;
+  let mergeNoticeShown = false;
+  function stripSaveMeta(obj) {
+    const c = Sync.clone(obj) || {};
+    delete c._rev; delete c._writer; delete c._savedAt;
+    return c;
+  }
   // Ask the browser not to evict our save under storage pressure.
   try {
     if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
@@ -1281,17 +1299,44 @@
   function writeProfileNow() {
     profile.version = PROFILE_VERSION;
     try {
-      const raw = JSON.stringify(profile);
       const prev = localStorage.getItem(STORAGE_KEY);
-      if (prev && prev !== raw) {
+      let prevObj = null;
+      if (prev) {
+        try { prevObj = parseStoredObject(prev); } catch (e) { prevObj = null; }
+      }
+      // Cycle 50: another tab/PWA wrote since our base snapshot.
+      // Merge its progress with ours instead of last-writer-wins.
+      // (Content comparison, not just _rev, so a pre-cycle-50 tab
+      // that rewrites without bumping _rev is still detected.)
+      if (Sync && prevObj && baseSnapshot) {
+        const remote = sanitizeProfile(Sync.clone(prevObj));
+        if (!Sync.deepEqual(stripSaveMeta(remote), stripSaveMeta(baseSnapshot))) {
+          const merged = sanitizeProfile(Sync.merge3(baseSnapshot, profile, remote));
+          merged.level = calculateLevel(merged.xp || 0);
+          Sync.replaceInPlace(profile, merged);
+          queueProfileUpdated();
+          if (!mergeNoticeShown) {
+            mergeNoticeShown = true;
+            try {
+              window.dispatchEvent(new CustomEvent('kotoba:storage-recovered', {
+                detail: { message: '다른 탭에서 저장된 진행과 이 탭의 진행을 합쳤어요.' }
+              }));
+            } catch (e) { /* toast is cosmetic */ }
+          }
+        }
+      }
+      profile._rev = Math.max(baseRev, Sync && prevObj ? Sync.revOf(prevObj) : 0) + 1;
+      profile._writer = tabId;
+      profile._savedAt = Date.now();
+      const raw = JSON.stringify(profile);
+      if (prev && prev !== raw && prevObj) {
         // Keep the previous *valid* value as the backup buffer; never
         // overwrite a good backup with a corrupt main value.
-        try {
-          parseStoredObject(prev);
-          localStorage.setItem(STORAGE_KEY + '_bak', prev);
-        } catch (e) { /* prev corrupt: keep older backup untouched */ }
+        localStorage.setItem(STORAGE_KEY + '_bak', prev);
       }
       localStorage.setItem(STORAGE_KEY, raw);
+      baseRev = profile._rev;
+      if (Sync) baseSnapshot = Sync.clone(profile);
     } catch (e) { notifySaveFailure(); }
   }
   function flushSaveProfile() {
@@ -1339,6 +1384,24 @@
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('pagehide', flushSaveProfile);
       window.addEventListener('beforeunload', flushSaveProfile);
+      // Cycle 50: adopt another tab's save live when this tab has no
+      // unsaved divergence; if it does, schedule the merging flush.
+      window.addEventListener('storage', (e) => {
+        if (!Sync || !e || e.key !== STORAGE_KEY || !e.newValue) return;
+        let remote;
+        try { remote = sanitizeProfile(parseStoredObject(e.newValue)); }
+        catch (err) { return; }
+        if (remote._writer === tabId) return;
+        if (saveDirty || !baseSnapshot
+          || !Sync.deepEqual(stripSaveMeta(profile), stripSaveMeta(baseSnapshot))) {
+          saveProfile();
+          return;
+        }
+        Sync.replaceInPlace(profile, remote);
+        baseRev = Sync.revOf(remote);
+        baseSnapshot = Sync.clone(profile);
+        queueProfileUpdated();
+      });
     }
   } catch (e) { /* flush hooks are best-effort; debounce still lands */ }
 
@@ -4261,6 +4324,7 @@
     saveProfile,
     flushSaveProfile,
     cancelPendingSave,
+    getSaveSyncState: () => ({ baseRev, tabId }),
     LEVEL_THRESHOLDS,
     LEVEL_TITLES,
     CHARACTERS,

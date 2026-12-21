@@ -1,10 +1,13 @@
 (function () {
   const STORAGE_KEY = 'kotoba_shibuya_rpg_v1';
+  // Cycle 50: multi-tab save sync (save-sync.js, core-loaded).
+  const Sync = (typeof window !== 'undefined' && window.KotobaSaveSync) || null;
   const D = window.KotobaRpgData;
 
   function defaultState() {
     return {
       version: 2,
+      _rev: 0, // cycle 50 multi-tab save revision
       inventory: {
         onigiri: 3,
         kaifuku_yaku: 1
@@ -79,6 +82,9 @@
       ...base,
       ...parsed,
       version: 2,
+      _rev: Sync ? Sync.revOf(parsed) : 0,
+      ...(typeof parsed._writer === 'string' ? { _writer: parsed._writer } : {}),
+      ...(typeof parsed._savedAt === 'number' ? { _savedAt: parsed._savedAt } : {}),
       inventory: isPlainObject(parsed.inventory) ? { ...parsed.inventory } : { ...base.inventory },
       ownedWeapons: Array.isArray(parsed.ownedWeapons) && parsed.ownedWeapons.length ? parsed.ownedWeapons : ['bokuto'],
       equippedWeapon: typeof parsed.equippedWeapon === 'string' && parsed.equippedWeapon ? parsed.equippedWeapon : 'bokuto',
@@ -171,6 +177,16 @@
   }
 
   const state = loadState();
+  // Cycle 50: snapshot this tab last synced with disk (see save-sync.js).
+  const tabId = Sync ? Sync.newTabId() : 'tab-local';
+  let baseRev = Sync ? Sync.revOf(state) : 0;
+  let baseSnapshot = Sync ? Sync.clone(state) : null;
+  let mergeNoticeShown = false;
+  function stripSaveMeta(obj) {
+    const c = Sync.clone(obj) || {};
+    delete c._rev; delete c._writer; delete c._savedAt;
+    return c;
+  }
   try {
     if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
       navigator.storage.persist().catch(() => {});
@@ -192,15 +208,43 @@
   function writeStateNow() {
     state.version = 2;
     try {
-      const raw = JSON.stringify(state);
       const prev = localStorage.getItem(STORAGE_KEY);
-      if (prev && prev !== raw) {
-        try {
-          parseStoredObject(prev);
-          localStorage.setItem(STORAGE_KEY + '_bak', prev);
-        } catch (e) { /* prev corrupt: keep older backup untouched */ }
+      let prevObj = null;
+      if (prev) {
+        try { prevObj = parseStoredObject(prev); } catch (e) { prevObj = null; }
+      }
+      // Cycle 50: another tab/PWA wrote since our base snapshot —
+      // merge 3-way instead of last-writer-wins (see study-engine).
+      if (Sync && prevObj && baseSnapshot) {
+        const remote = sanitizeState(Sync.clone(prevObj));
+        if (!Sync.deepEqual(stripSaveMeta(remote), stripSaveMeta(baseSnapshot))) {
+          const merged = sanitizeState(Sync.merge3(baseSnapshot, state, remote));
+          Sync.replaceInPlace(state, merged);
+          if (!rpgEventQueued) {
+            rpgEventQueued = true;
+            const dispatch = () => {
+              rpgEventQueued = false;
+              window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
+            };
+            if (typeof queueMicrotask === 'function') queueMicrotask(dispatch);
+            else dispatch();
+          }
+          if (!mergeNoticeShown) {
+            mergeNoticeShown = true;
+            notifyStorageRecovered('다른 탭에서 저장된 모험 기록과 이 탭의 기록을 합쳤어요.');
+          }
+        }
+      }
+      state._rev = Math.max(baseRev, Sync && prevObj ? Sync.revOf(prevObj) : 0) + 1;
+      state._writer = tabId;
+      state._savedAt = Date.now();
+      const raw = JSON.stringify(state);
+      if (prev && prev !== raw && prevObj) {
+        localStorage.setItem(STORAGE_KEY + '_bak', prev);
       }
       localStorage.setItem(STORAGE_KEY, raw);
+      baseRev = state._rev;
+      if (Sync) baseSnapshot = Sync.clone(state);
     } catch (e) {
       // Cycle 37: surface save failure once per session instead of
       // silently dropping adventure progress.
@@ -252,6 +296,24 @@
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('pagehide', flushSave);
       window.addEventListener('beforeunload', flushSave);
+      // Cycle 50: adopt another tab's save live when clean; merge on
+      // flush when this tab has unsaved divergence.
+      window.addEventListener('storage', (e) => {
+        if (!Sync || !e || e.key !== STORAGE_KEY || !e.newValue) return;
+        let remote;
+        try { remote = sanitizeState(parseStoredObject(e.newValue)); }
+        catch (err) { return; }
+        if (remote._writer === tabId) return;
+        if (saveDirty || !baseSnapshot
+          || !Sync.deepEqual(stripSaveMeta(state), stripSaveMeta(baseSnapshot))) {
+          save();
+          return;
+        }
+        Sync.replaceInPlace(state, remote);
+        baseRev = Sync.revOf(remote);
+        baseSnapshot = Sync.clone(state);
+        window.dispatchEvent(new CustomEvent('kotoba:rpg-updated', { detail: state }));
+      });
     }
   } catch (e) { /* flush hooks are best-effort */ }
 
@@ -1272,6 +1334,7 @@
     save,
     flushSave,
     cancelPendingSave,
+    getSaveSyncState: () => ({ baseRev, tabId }),
     getStampCount,
     isStamped,
     nextUnstampedSpot,
