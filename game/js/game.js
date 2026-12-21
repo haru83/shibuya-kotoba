@@ -381,6 +381,79 @@
   gauntlet.group.visible = false;
   camera.add(gauntlet.group);
 
+  // --- Cycle 14 controls core (pure, unit-testable) -------------------
+  /*CONTROLS-CORE-START*/
+  function clampNum(v, min, max, def) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return def;
+    return Math.max(min, Math.min(max, n));
+  }
+  function normalizeControlsSettings(raw) {
+    const r = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      camSens: clampNum(r.camSens, 0.5, 2.0, 1.0),
+      autoAlign: r.autoAlign !== false,
+      camDist: clampNum(r.camDist, 14, 38, 21.0)
+    };
+  }
+  // Sprint hysteresis: enter at near-full tilt, exit well below it, so
+  // hovering near one threshold cannot flicker speed/FOV on and off.
+  function sprintNext(on, mag) {
+    return on ? mag > 0.78 : mag >= 0.92;
+  }
+  // Dynamic recentering: when the thumb drags past the stick radius the
+  // origin follows behind it, keeping the knob at the edge and removing
+  // the dead distance on direction reversal.
+  function recenterJoyOrigin(origin, thumb, maxR) {
+    const dx = thumb.x - origin.x;
+    const dy = thumb.y - origin.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= maxR || dist === 0) return { x: origin.x, y: origin.y };
+    const excess = dist - maxR;
+    return { x: origin.x + (dx / dist) * excess, y: origin.y + (dy / dist) * excess };
+  }
+  // Spread fingers (curPinch grows) -> camera closer (dist shrinks).
+  function pinchZoomDist(startDist, startPinch, curPinch, min, max) {
+    if (!(startPinch > 0) || !(curPinch > 0)) return clampNum(startDist, min, max, min);
+    return clampNum(startDist * (startPinch / curPinch), min, max, startDist);
+  }
+  // Walk phase/amplitude proportional to actual ground speed (foot-slide fix).
+  function walkPhaseRate(speed) {
+    if (!(speed > 0)) return 0;
+    return Math.min(19, 3.2 + speed * 0.62);
+  }
+  function walkAmplitude(speed) {
+    return clampNum(0.34 + Math.max(0, speed) * 0.026, 0.38, 0.72, 0.38);
+  }
+  // Slow, capped yaw step toward the target (camera auto-align).
+  function autoAlignStep(yaw, target, dt) {
+    let diff = target - yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) < 0.04) return yaw;
+    const cap = 0.38 * dt;
+    const step = Math.max(-cap, Math.min(cap, diff * Math.min(1, dt * 0.55)));
+    return yaw + step;
+  }
+  // Cycling slots fan damage numbers out so multi-hits do not stack.
+  function floatTextOffset(slot, jitter) {
+    const s5 = ((slot % 5) + 5) % 5;
+    const s4 = ((slot % 4) + 4) % 4;
+    return { x: (s5 - 2) * 24 + (jitter || 0), y: s4 === 0 ? 0 : -s4 * 16 };
+  }
+  /*CONTROLS-CORE-END*/
+
+  const CONTROLS_KEY = 'kotoba_controls_v1';
+  const controlsSettings = (() => {
+    try { return normalizeControlsSettings(JSON.parse(localStorage.getItem(CONTROLS_KEY) || 'null')); }
+    catch (e) { return normalizeControlsSettings(null); }
+  })();
+  function saveControlsSettings() {
+    try { localStorage.setItem(CONTROLS_KEY, JSON.stringify(controlsSettings)); } catch (e) { /* storage unavailable */ }
+  }
+  let lastCamDragAt = 0;
+  let alignHoldTime = 0;
+
   const state = {
     mode: 'title',
     prevMode: 'world',
@@ -405,12 +478,14 @@
       x: 0, y: 0, z: 14, vy: 0, grounded: true, yaw: Math.PI,
       dashTimer: 0, dashCd: 0, dashDirX: 0, dashDirZ: 1, invuln: 0, slowPct: 0, slowTimer: 0,
       slashTimer: 0, slashAnimDur: 0.32, slashCombo: 0, slashComboWindow: 0, walkPhase: 0,
+      sprint: false, sprintBlend: 0, animAmp: 0,
       seated: null
     },
-    cam: { yaw: 0.22, pitch: 0.64, dist: 21.0, targetFov: 54 },
+    cam: { yaw: 0.22, pitch: 0.64, dist: controlsSettings.camDist, targetFov: 54 },
     interiorCam: { yaw: 0, pitch: 0.56, dist: 14.5 },
     joy: { x: 0, y: 0, active: false, touchId: null },
     camDrag: { active: false, touchId: null, lastX: 0, lastY: 0 },
+    moveInput: { mag: 0, ix: 0, iy: 0 },
     keys: {},
     enemies: [],
     projectiles: [],
@@ -1058,15 +1133,23 @@
     };
   }
 
+  let floatTextSlot = 0;
   function spawnFloatingText(worldPos, text, cls) {
     const p = projectToScreen(worldPos);
     if (!p.visible) return;
+    // Cycle 14: slot offset/stagger so multi-hit numbers fan out instead
+    // of stacking on one anchor; cap active DOM nodes (oldest first out).
+    const slot = floatTextSlot++;
+    const off = floatTextOffset(slot, (Math.random() - 0.5) * 14);
     const el = document.createElement('div');
     el.className = 'float-dmg ' + (cls || 'normal');
     el.textContent = text;
-    el.style.left = p.x + 'px';
-    el.style.top = p.y + 'px';
+    el.style.left = (p.x + off.x) + 'px';
+    el.style.top = (p.y + off.y) + 'px';
+    el.style.setProperty('--float-dx', (((slot % 5) + 5) % 5 - 2) * 10 + 'px');
     fxLayer.appendChild(el);
+    const actives = fxLayer.querySelectorAll('.float-dmg');
+    for (let i = 0; i < actives.length - 24; i++) actives[i].remove();
     setTimeout(() => el.remove(), 920);
   }
 
@@ -1215,6 +1298,20 @@
   const hudXpFill = document.getElementById('bar-xp');
   const phoneBadge = document.getElementById('phone-badge');
 
+  const levelUpBanner = document.getElementById('levelup-banner');
+  let levelUpBannerTimer = null;
+  function showLevelUpBanner(level, title) {
+    if (!levelUpBanner) return;
+    document.getElementById('levelup-lv').textContent = 'LV.' + level;
+    document.getElementById('levelup-title').textContent = title || '';
+    levelUpBanner.classList.remove('hidden');
+    levelUpBanner.style.animation = 'none';
+    void levelUpBanner.offsetWidth;
+    levelUpBanner.style.animation = '';
+    clearTimeout(levelUpBannerTimer);
+    levelUpBannerTimer = setTimeout(() => levelUpBanner.classList.add('hidden'), 1900);
+  }
+
   function handleStudyReward(res, customMsg) {
     if (!res) return;
     if (Study) {
@@ -1222,9 +1319,17 @@
       state.purifiedPct = Study.profile.purifiedPct;
     }
     if (res.leveledUp) {
+      // Cycle 14: level-up is the core reward moment — banner + pooled
+      // particle volleys + staggered rings + haptic, all on one frame.
       Sound.levelUp();
+      showLevelUpBanner(res.newLevel, Study.getLevelTitle(res.newLevel));
+      haptic([35, 45, 35]);
+      spawnHitParticles(state.player.x, 1.3, state.player.z, 0xffd53d, 42, 5.4);
+      spawnHitParticles(state.player.x, 0.8, state.player.z, 0x00f0ff, 28, 4.2);
+      spawnHitParticles(state.player.x, 1.8, state.player.z, 0xff2a7a, 22, 3.4);
       spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 10.0);
-      showToast(`LEVEL UP! LV.${res.newLevel} ${Study.getLevelTitle(res.newLevel)} 달성!`);
+      setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0x00f0ff, 7.0), 180);
+      setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 13.0), 360);
     } else if (res.streakRepaired) {
       Sound.levelUp();
       showToast(`스트릭 복구 완료! 연속 ${Study.profile.streakDays}일 기록을 되찾았습니다.`);
@@ -2806,6 +2911,7 @@
     }
     state.cam.yaw = 0.22;
     state.cam.pitch = 0.64;
+    state.cam.dist = controlsSettings.camDist;
     renderKotobaDock();
     updateHudBars();
   }
@@ -2880,8 +2986,10 @@
   }
   function placeJoyBase(clientX, clientY, animate) {
     const rect = joystickZone.getBoundingClientRect();
-    const cx = Math.max(rect.left + 50, Math.min(rect.right - 50, clientX));
-    const cy = Math.max(rect.top + 50, Math.min(rect.bottom - 50, clientY));
+    // Cycle 14 dynamic recentering: the base may follow the thumb beyond
+    // the home zone, clamped only to a viewport-safe area.
+    const cx = Math.max(56, Math.min(window.innerWidth * 0.58, clientX));
+    const cy = Math.max(window.innerHeight * 0.32, Math.min(window.innerHeight - 56, clientY));
     joyOrigin = { x: cx, y: cy };
     if (joyBase) {
       joyBase.style.transition = animate ? 'left 0.18s ease, top 0.18s ease' : 'none';
@@ -2896,6 +3004,9 @@
   }
   function handleJoyMove(clientX, clientY) {
     if (!joyOrigin) joyOrigin = joyHomeCenter();
+    // Base follows the thumb past the radius (no dead distance on reversal).
+    const followed = recenterJoyOrigin(joyOrigin, { x: clientX, y: clientY }, JOY_MAX_R);
+    placeJoyBase(followed.x, followed.y, false);
     const dx = clientX - joyOrigin.x;
     const dy = clientY - joyOrigin.y;
     const rawDist = Math.hypot(dx, dy);
@@ -2908,6 +3019,8 @@
   }
   function resetJoy() {
     state.joy.active = false; state.joy.touchId = null; state.joy.x = 0; state.joy.y = 0;
+    state.player.sprint = false;
+    if (joyBase) joyBase.classList.remove('sprinting');
     updateJoyVisual(0, 0);
     const home = joyHomeCenter();
     placeJoyBase(home.x, home.y, true);
@@ -2928,8 +3041,47 @@
     handleJoyMove(e.clientX, e.clientY);
   });
 
+  // Pinch zoom (cycle 14): two camera fingers only. The joystick finger
+  // lives on joystickZone, never reaches this handler, and keeps moving
+  // the player while the other hand pinches.
+  const pinch = { active: false, idA: null, idB: null, ax: 0, ay: 0, bx: 0, by: 0, startPinch: 0, startDist: 0, suppressId: null };
+  function camDistRange() {
+    if (state.mode === 'interior') return [7.5, 22];
+    if (state.mode === 'dungeon') return [9, 24];
+    if (state.mode === 'outskirts') return [10, 30];
+    return [14, 38];
+  }
+  function getCamDist() {
+    return state.mode === 'interior' ? state.interiorCam.dist : state.cam.dist;
+  }
+  function setCamDist(v) {
+    const range = camDistRange();
+    const dist = clampNum(v, range[0], range[1], getCamDist());
+    if (state.mode === 'interior') state.interiorCam.dist = dist;
+    else state.cam.dist = dist;
+    if (state.mode === 'world') controlsSettings.camDist = dist;
+    return dist;
+  }
+  function pinchAllowedMode() {
+    return state.mode === 'world' || state.mode === 'outskirts' || state.mode === 'dungeon' || state.mode === 'interior';
+  }
+
   renderer.domElement.addEventListener('touchstart', (e) => {
     for (const t of e.changedTouches) {
+      if (pinch.active || t.identifier === pinch.suppressId) continue;
+      if (state.camDrag.active && t.identifier !== state.camDrag.touchId && pinchAllowedMode()) {
+        // Second camera finger: switch from drag-rotate to pinch-zoom.
+        pinch.active = true;
+        pinch.idA = state.camDrag.touchId;
+        pinch.ax = state.camDrag.lastX; pinch.ay = state.camDrag.lastY;
+        pinch.idB = t.identifier;
+        pinch.bx = t.clientX; pinch.by = t.clientY;
+        pinch.startPinch = Math.hypot(pinch.bx - pinch.ax, pinch.by - pinch.ay);
+        pinch.startDist = getCamDist();
+        state.camDrag.active = false; state.camDrag.touchId = null;
+        lastCamDragAt = performance.now();
+        continue;
+      }
       // Bottom-left is movement-thumb territory; camera drag starts right or upper area.
       if (!state.camDrag.active && (t.clientX > window.innerWidth * 0.42 || t.clientY < window.innerHeight * 0.55)) {
         state.camDrag.active = true;
@@ -2946,15 +3098,23 @@
   });
 
   window.addEventListener('touchmove', (e) => {
+    if (pinch.active) e.preventDefault();
     for (const t of e.changedTouches) {
       if (state.joy.active && t.identifier === state.joy.touchId) handleJoyMove(t.clientX, t.clientY);
-      else if (state.camDrag.active && t.identifier === state.camDrag.touchId) {
+      else if (pinch.active && (t.identifier === pinch.idA || t.identifier === pinch.idB)) {
+        if (t.identifier === pinch.idA) { pinch.ax = t.clientX; pinch.ay = t.clientY; }
+        else { pinch.bx = t.clientX; pinch.by = t.clientY; }
+        const curPinch = Math.hypot(pinch.bx - pinch.ax, pinch.by - pinch.ay);
+        const range = camDistRange();
+        setCamDist(pinchZoomDist(pinch.startDist, pinch.startPinch, curPinch, range[0], range[1]));
+        lastCamDragAt = performance.now();
+      } else if (state.camDrag.active && t.identifier === state.camDrag.touchId) {
         applyCameraDelta(t.clientX - state.camDrag.lastX, t.clientY - state.camDrag.lastY);
         state.camDrag.lastX = t.clientX;
         state.camDrag.lastY = t.clientY;
       }
     }
-  }, { passive: true });
+  }, { passive: false });
 
   window.addEventListener('mousemove', (e) => {
     if (state.joy.active) handleJoyMove(e.clientX, e.clientY);
@@ -2969,8 +3129,18 @@
     if (e.changedTouches) {
       for (const t of e.changedTouches) {
         if (state.joy.active && t.identifier === state.joy.touchId) resetJoy();
+        if (pinch.active && (t.identifier === pinch.idA || t.identifier === pinch.idB)) {
+          // Remaining finger must not resume drag-rotate (camera jump);
+          // suppress it until it lifts too.
+          pinch.suppressId = t.identifier === pinch.idA ? pinch.idB : pinch.idA;
+          pinch.active = false; pinch.idA = null; pinch.idB = null;
+          saveControlsSettings();
+        } else if (t.identifier === pinch.suppressId) {
+          pinch.suppressId = null;
+        }
         if (state.camDrag.active && t.identifier === state.camDrag.touchId) {
           state.camDrag.active = false; state.camDrag.touchId = null;
+          lastCamDragAt = performance.now();
         }
       }
     } else {
@@ -2983,28 +3153,29 @@
   window.addEventListener('mouseup', endInputs);
 
   function applyCameraDelta(dx, dy) {
+    const sens = controlsSettings.camSens;
+    lastCamDragAt = performance.now();
+    alignHoldTime = 0;
     if (state.mode === 'purge') {
-      state.purge.yaw = Math.max(-0.62, Math.min(0.62, state.purge.yaw - dx * 0.0045));
-      state.purge.pitch = Math.max(-0.28, Math.min(0.48, state.purge.pitch - dy * 0.004));
+      state.purge.yaw = Math.max(-0.62, Math.min(0.62, state.purge.yaw - dx * 0.0045 * sens));
+      state.purge.pitch = Math.max(-0.28, Math.min(0.48, state.purge.pitch - dy * 0.004 * sens));
     } else if (state.mode === 'interior') {
-      state.interiorCam.yaw -= dx * 0.0065;
-      state.interiorCam.pitch = Math.max(0.28, Math.min(1.28, state.interiorCam.pitch + dy * 0.0045));
+      state.interiorCam.yaw -= dx * 0.0065 * sens;
+      state.interiorCam.pitch = Math.max(0.28, Math.min(1.28, state.interiorCam.pitch + dy * 0.0045 * sens));
     } else if (state.mode === 'boss') {
       // Fixed cinematic boss camera: drag is a no-op here. Rotating
       // cam.yaw would rotate the movement axis while the camera stays
       // put (cycle 6 diagnosis B6 camera bug).
     } else if (state.mode === 'world' || state.mode === 'outskirts' || state.mode === 'dungeon') {
-      state.cam.yaw -= dx * 0.006;
-      state.cam.pitch = Math.max(0.42, Math.min(1.22, state.cam.pitch + dy * 0.0045));
+      state.cam.yaw -= dx * 0.006 * sens;
+      state.cam.pitch = Math.max(0.42, Math.min(1.22, state.cam.pitch + dy * 0.0045 * sens));
     }
   }
 
   renderer.domElement.addEventListener('wheel', (e) => {
-    if (state.mode === 'world') {
-      state.cam.dist = Math.max(14, Math.min(38, state.cam.dist + e.deltaY * 0.015));
-    } else if (state.mode === 'interior') {
-      state.interiorCam.dist = Math.max(7.5, Math.min(22, state.interiorCam.dist + e.deltaY * 0.012));
-    }
+    if (!pinchAllowedMode()) return;
+    setCamDist(getCamDist() + e.deltaY * 0.015);
+    if (state.mode === 'world') saveControlsSettings();
   }, { passive: true });
 
   window.addEventListener('keydown', (e) => {
@@ -3672,6 +3843,64 @@
     const on = Sound.toggle();
     e.currentTarget.classList.toggle('active', on);
   });
+  // Controls settings panel (cycle 14): sensitivity + auto-align, persisted.
+  const controlsPanel = document.getElementById('controls-panel');
+  const btnControls = document.getElementById('btn-controls');
+  const camSensInput = document.getElementById('cam-sens');
+  const camSensVal = document.getElementById('cam-sens-val');
+  const btnAutoAlign = document.getElementById('btn-auto-align');
+  function renderControlsSettings() {
+    if (camSensInput) camSensInput.value = String(controlsSettings.camSens);
+    if (camSensVal) camSensVal.textContent = controlsSettings.camSens.toFixed(1) + '×';
+    if (btnAutoAlign) {
+      btnAutoAlign.classList.toggle('active', controlsSettings.autoAlign);
+      btnAutoAlign.textContent = '카메라 자동 정렬 ' + (controlsSettings.autoAlign ? '켜짐' : '꺼짐');
+      btnAutoAlign.setAttribute('aria-pressed', String(controlsSettings.autoAlign));
+    }
+  }
+  renderControlsSettings();
+  if (btnControls && controlsPanel) {
+    btnControls.addEventListener('click', (e) => {
+      e.stopPropagation();
+      controlsPanel.classList.toggle('hidden');
+      Sound.ui();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!controlsPanel.classList.contains('hidden')
+        && !controlsPanel.contains(e.target) && e.target !== btnControls && !btnControls.contains(e.target)) {
+        controlsPanel.classList.add('hidden');
+      }
+    });
+  }
+  if (camSensInput) {
+    camSensInput.addEventListener('input', () => {
+      controlsSettings.camSens = clampNum(parseFloat(camSensInput.value), 0.5, 2.0, 1.0);
+      if (camSensVal) camSensVal.textContent = controlsSettings.camSens.toFixed(1) + '×';
+      saveControlsSettings();
+    });
+  }
+  if (btnAutoAlign) {
+    btnAutoAlign.addEventListener('click', () => {
+      controlsSettings.autoAlign = !controlsSettings.autoAlign;
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+    });
+  }
+  const btnControlsReset = document.getElementById('btn-controls-reset');
+  if (btnControlsReset) {
+    btnControlsReset.addEventListener('click', () => {
+      const def = normalizeControlsSettings(null);
+      controlsSettings.camSens = def.camSens;
+      controlsSettings.autoAlign = def.autoAlign;
+      controlsSettings.camDist = def.camDist;
+      if (state.mode === 'world') state.cam.dist = def.camDist;
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      showToast('조작 설정을 기본값으로 되돌렸어요');
+    });
+  }
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
   document.getElementById('btn-phone-close').addEventListener('click', () => {
     Sound.stopVoice();
@@ -4002,6 +4231,9 @@
     if (state.keys.KeyS || state.keys.ArrowDown) iy += 1;
 
     const mag = Math.min(1, Math.hypot(ix, iy));
+    state.moveInput.mag = mag;
+    state.moveInput.ix = ix;
+    state.moveInput.iy = iy;
     if (state.player.dashCd > 0) state.player.dashCd -= dt;
     if (state.player.invuln > 0) state.player.invuln -= dt;
 
@@ -4018,6 +4250,7 @@
         if (state.sp < state.maxSp) state.sp = Math.min(state.maxSp, state.sp + dt * 8);
         hero.root.position.set(seat.x, -0.14, seat.z);
         hero.root.rotation.y = seat.yaw || 0;
+        hero.root.rotation.x = 0;
         hero.leftLeg.position.set(-0.2, 0.58, 0.28);
         hero.rightLeg.position.set(0.2, 0.58, 0.28);
         hero.leftLeg.rotation.x = -1.42;
@@ -4041,19 +4274,33 @@
       }
     }
 
+    // Sprint (cycle 14): full joystick tilt, or Shift held on keyboard
+    // (tap Shift still dashes). Hysteresis thresholds stop flicker;
+    // blend smooths the speed/FOV transition.
+    const shiftHeld = !!(state.keys.ShiftLeft || state.keys.ShiftRight);
+    const sprintMag = state.joy.active
+      ? Math.hypot(state.joy.x, state.joy.y)
+      : (shiftHeld && mag > 0.08 ? 1 : mag * 0.85);
+    state.player.sprint = mag > 0.08 ? sprintNext(state.player.sprint, sprintMag) : false;
+    state.player.sprintBlend += ((state.player.sprint ? 1 : 0) - state.player.sprintBlend) * Math.min(1, dt * 5);
+    if (joyBase) joyBase.classList.toggle('sprinting', state.player.sprintBlend > 0.5);
+
     let speed = state.mode === 'interior' ? 7.6 : (useOsmWorld ? 13.8 : 9.4);
     const dashing = state.player.dashTimer > 0;
     if (dashing) {
       state.player.dashTimer -= dt;
       speed = state.mode === 'interior' ? 13.0 : (state.mode === 'dungeon' || state.mode === 'outskirts') ? 19.0 : 21.0;
       if (state.frames % 3 === 0) spawnHitParticles(state.player.x, 0.7, state.player.z, 0xa78bfa, 3, 1.2);
+    } else {
+      speed *= 1 + 0.22 * state.player.sprintBlend;
     }
-    state.cam.targetFov = dashing ? 60 : 54;
+    state.cam.targetFov = dashing ? 60 : 54 + 3 * state.player.sprintBlend;
     if (state.player.slowTimer > 0) {
       state.player.slowTimer -= dt;
       if (!dashing) speed *= Math.max(0.2, 1 - state.player.slowPct / 100);
       if (state.player.slowTimer <= 0) state.player.slowPct = 0;
     }
+    const actualSpeed = speed * (dashing ? 1 : mag);
 
     if (mag > 0.08 || state.player.dashTimer > 0) {
       const activeCamYaw = state.mode === 'interior' ? state.interiorCam.yaw : state.cam.yaw;
@@ -4093,9 +4340,12 @@
         if (d > 21) { nx = (nx / d) * 21; nz = (nz / d) * 21; }
         state.player.x = nx; state.player.z = nz;
       }
-      state.player.walkPhase += dt * (state.player.dashTimer > 0 ? 18 : 11);
+      // Phase rate + leg amplitude follow actual ground speed.
+      state.player.walkPhase += dt * walkPhaseRate(actualSpeed);
+      state.player.animAmp += (walkAmplitude(actualSpeed) - state.player.animAmp) * Math.min(1, dt * 8);
     } else {
-      state.player.walkPhase *= 0.85;
+      // Idle: decay amplitude, keep phase (no leg snap toward zero).
+      state.player.animAmp += (0 - state.player.animAmp) * Math.min(1, dt * 8);
     }
 
     // Vertical jump gravity physics for player & synchronized mini-hop for dog companion!
@@ -4115,14 +4365,16 @@
       if (petPos.y <= 0) { petPos.y = 0; petPos.vy = 0; }
     }
 
-    hero.root.position.set(state.player.x, state.player.y, state.player.z);
+    const bob = state.player.grounded ? Math.abs(Math.sin(state.player.walkPhase)) * 0.06 * (state.player.animAmp / 0.65) : 0;
+    hero.root.position.set(state.player.x, state.player.y + bob, state.player.z);
     hero.root.rotation.y = state.player.yaw;
+    hero.root.rotation.x = 0.05 * state.player.sprintBlend;
     if (state.player.y > 0.05) {
       hero.leftLeg.rotation.x = 0.48;
       hero.rightLeg.rotation.x = -0.38;
     } else {
-      hero.leftLeg.rotation.x = Math.sin(state.player.walkPhase) * 0.65;
-      hero.rightLeg.rotation.x = -Math.sin(state.player.walkPhase) * 0.65;
+      hero.leftLeg.rotation.x = Math.sin(state.player.walkPhase) * state.player.animAmp;
+      hero.rightLeg.rotation.x = -Math.sin(state.player.walkPhase) * state.player.animAmp;
     }
     hero.scarfSegs.forEach((seg, idx) => {
       seg.rotation.y = Math.sin(state.time * 7 - idx * 0.9) * 0.25;
@@ -4559,6 +4811,26 @@
 
   let qaCameraOverride = null;
 
+  // Camera auto-align (cycle 14): only while pushing mostly forward in
+  // open exploration, after a sustained hold, and never during combat /
+  // boss / dungeon / interior or right after a manual drag. Forward-only
+  // avoids the spiral that camera-relative strafing would create.
+  function updateCameraAutoAlign(dt) {
+    const mi = state.moveInput;
+    const eligible = controlsSettings.autoAlign
+      && (state.mode === 'world' || state.mode === 'outskirts')
+      && !state.camDrag.active && !pinch.active
+      && performance.now() - lastCamDragAt > 3000
+      && mi.mag > 0.35 && mi.iy < -0.5 && Math.abs(mi.ix) < 0.65
+      && !(state.mode === 'world' && state.enemies.length > 0)
+      && !state.chantActive && !state.player.seated
+      && state.player.dashTimer <= 0;
+    if (!eligible) { alignHoldTime = 0; return; }
+    alignHoldTime += dt;
+    if (alignHoldTime < 0.7) return;
+    state.cam.yaw = autoAlignStep(state.cam.yaw, state.player.yaw + Math.PI, dt);
+  }
+
   function updateThirdPersonCamera(rawDt) {
     if (qaCameraOverride) {
       camera.fov = qaCameraOverride.fov || 50;
@@ -4587,6 +4859,7 @@
       return;
     }
 
+    updateCameraAutoAlign(rawDt);
     const camRay = new THREE.Raycaster();
     const targetOrigin = new THREE.Vector3(state.player.x, 1.8, state.player.z);
     let dist = state.cam.dist;

@@ -24,23 +24,23 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c15">
-  <script defer src="js/lib/three.min.js?v=c15"></script>
-  <script defer src="js/lib/GLTFLoader.js?v=c15"></script>
-  <script defer src="js/data.js?v=c15"></script>
-  <script defer src="js/audio.js?v=c15"></script>
-  <script defer src="js/study-engine.js?v=c15"></script>
-  <script defer src="js/rpg-data.js?v=c15"></script>
-  <script defer src="js/quest-system.js?v=c15"></script>
-  <script defer src="js/toon.js?v=c15"></script>
-  <script defer src="js/asset-loader.js?v=c15"></script>
-  <script defer src="js/shibuya-map.js?v=c15"></script>
-  <script defer src="js/shibuya-props.js?v=c15"></script>
-  <script defer src="js/npc-system.js?v=c15"></script>
-  <script defer src="js/pet-system.js?v=c15"></script>
-  <script defer src="js/game.js?v=c15"></script>
-  <script defer src="js/boot-loader.js?v=c15"></script>
-  <script defer src="js/daily-share.js?v=c15"></script>
+  <link rel="stylesheet" href="css/style.css?v=c16">
+  <script defer src="js/lib/three.min.js?v=c16"></script>
+  <script defer src="js/lib/GLTFLoader.js?v=c16"></script>
+  <script defer src="js/data.js?v=c16"></script>
+  <script defer src="js/audio.js?v=c16"></script>
+  <script defer src="js/study-engine.js?v=c16"></script>
+  <script defer src="js/rpg-data.js?v=c16"></script>
+  <script defer src="js/quest-system.js?v=c16"></script>
+  <script defer src="js/toon.js?v=c16"></script>
+  <script defer src="js/asset-loader.js?v=c16"></script>
+  <script defer src="js/shibuya-map.js?v=c16"></script>
+  <script defer src="js/shibuya-props.js?v=c16"></script>
+  <script defer src="js/npc-system.js?v=c16"></script>
+  <script defer src="js/pet-system.js?v=c16"></script>
+  <script defer src="js/game.js?v=c16"></script>
+  <script defer src="js/boot-loader.js?v=c16"></script>
+  <script defer src="js/daily-share.js?v=c16"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -202,10 +202,21 @@
             <button id="btn-time" class="util-btn active" type="button" title="낮 / 노을 / 밤 시간대 전환" aria-label="시간대 전환"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sun"></use></svg></button>
             <button id="btn-furigana" class="util-btn active" type="button" title="후리가나 토글" aria-label="후리가나 토글">あ</button>
             <button id="btn-audio" class="util-btn active" type="button" title="사운드 토글" aria-label="사운드 토글"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-note"></use></svg></button>
+            <button id="btn-controls" class="util-btn" type="button" title="조작 설정 (카메라 감도·자동 정렬)" aria-label="조작 설정"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-compass"></use></svg></button>
             <button id="btn-phone" class="util-btn phone-btn" type="button" title="KOTOBA OS 학습 스마트폰" aria-label="학습 스마트폰 열기">
               <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-phone"></use></svg><span id="phone-badge" class="phone-badge hidden">0</span>
             </button>
             <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button" title="시부야 거리로 나가기" aria-label="시부야 거리로 나가기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-door"></use></svg></button>
+          </div>
+          <div id="controls-panel" class="controls-panel hidden">
+            <div class="controls-title">조작 설정</div>
+            <label class="controls-row" for="cam-sens">
+              <span>카메라 감도 <strong id="cam-sens-val">1.0×</strong></span>
+              <input id="cam-sens" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="카메라 감도">
+            </label>
+            <button id="btn-auto-align" class="controls-toggle active" type="button" aria-pressed="true">카메라 자동 정렬 켜짐</button>
+            <div class="controls-hint">조이스틱 끝까지 밀면 스프린트 · 두 손가락 핀치로 카메라 거리 조절</div>
+            <button id="btn-controls-reset" class="controls-reset" type="button">기본값으로</button>
           </div>
           <button type="button" class="quest-pill quest-pill-btn" id="hud-quest" title="RPG 퀘스트 · 가방 · 대장간 열기">
             <span class="q-dot"></span>
@@ -233,6 +244,12 @@
         <div class="word-card-tag">NEW WORD · 도감 등록</div>
         <div class="word-card-main"><span id="word-card-word"></span><span id="word-card-reading"></span></div>
         <div class="word-card-meaning" id="word-card-meaning"></div>
+      </div>
+
+      <!-- LEVEL UP BANNER (cycle 14) -->
+      <div id="levelup-banner" class="levelup-banner hidden" role="status" aria-live="polite">
+        <div class="levelup-eyebrow">LEVEL UP!</div>
+        <div class="levelup-main"><span id="levelup-lv">LV.2</span><span id="levelup-title"></span></div>
       </div>
 
       <!-- BOTTOM MOBILE CONTROLS -->

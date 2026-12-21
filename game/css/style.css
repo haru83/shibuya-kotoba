@@ -116,9 +116,9 @@ ruby rt {
 .float-dmg.player-hit { font-size: 18px; color: var(--pink); }
 
 @keyframes floatUp {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.75); }
-  22% { opacity: 1; transform: translate(-50%, -85%) scale(1.18); }
-  100% { opacity: 0; transform: translate(-50%, -150%) scale(0.95); }
+  0% { opacity: 1; transform: translate(calc(-50% + var(--float-dx, 0px)), -50%) scale(0.75); }
+  22% { opacity: 1; transform: translate(calc(-50% + var(--float-dx, 0px)), -85%) scale(1.18); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--float-dx, 0px)), -150%) scale(0.95); }
 }
 @keyframes floatFade {
   0% { opacity: 1; }
@@ -3292,3 +3292,92 @@ body:not(.theme-night) .rpg-passive-banner {
 .chant-bar { height: 5px; background: rgba(255,255,255,.15); border-radius: 3px; margin-top: 8px; overflow: hidden; }
 #chant-bar-fill { height: 100%; background: var(--gold); width: 100%; }
 @media (max-width: 640px) { .chant-strip { bottom: 150px; } }
+
+/* === Cycle 14: controls settings, level-up banner, press feedback === */
+/* Every button gets press feedback; independent `scale` property so it
+   composes with (never clobbers) transform-based positioning/:active. */
+button {
+  transition: scale 0.08s ease, filter 0.08s ease;
+}
+button:active:not(:disabled) {
+  scale: 0.96;
+  filter: brightness(1.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled) { scale: none; }
+  .levelup-banner { animation: levelUpFade 1.9s ease-out forwards; }
+}
+
+.controls-panel {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 230px;
+  max-width: 78vw;
+  padding: 12px 14px;
+  background: rgba(8, 12, 28, 0.94);
+  border: 2px solid var(--cyan);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--ink);
+  text-align: left;
+}
+.controls-title { font-size: 12px; font-weight: 900; letter-spacing: 0.08em; color: var(--cyan); }
+.controls-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 800; color: #fff; }
+.controls-row strong { color: var(--gold); }
+.controls-row input[type="range"] { width: 100%; accent-color: var(--cyan); min-height: 32px; }
+.controls-toggle, .controls-reset {
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: rgba(30, 41, 82, 0.9);
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.controls-toggle.active { color: var(--cyan); border-color: var(--cyan); }
+.controls-reset { color: #e2e8f0; }
+.controls-hint { font-size: 10px; font-weight: 700; line-height: 1.5; color: var(--muted); }
+
+.joy-base.sprinting {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(7, 10, 20, 0.7), 0 0 18px rgba(255, 213, 61, 0.65), inset 0 0 16px rgba(255, 213, 61, 0.25);
+}
+
+.levelup-banner {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  z-index: 26;
+  text-align: center;
+  pointer-events: none;
+  padding: 14px 34px 16px;
+  background: linear-gradient(160deg, rgba(69, 26, 3, 0.88), rgba(8, 12, 28, 0.9));
+  border: 3px solid var(--gold);
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 var(--ink), 0 0 34px rgba(255, 213, 61, 0.55);
+  animation: levelUpIn 1.9s cubic-bezier(0.2, 1.2, 0.3, 1) forwards;
+}
+.levelup-eyebrow {
+  font-size: 13px; font-weight: 900; letter-spacing: 0.34em; color: var(--gold);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.levelup-main { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin-top: 2px; }
+#levelup-lv { font-size: 40px; font-weight: 900; font-style: italic; color: #fff; text-shadow: 3px 3px 0 var(--ink), 0 0 18px rgba(255, 213, 61, 0.8); }
+#levelup-title { font-size: 16px; font-weight: 900; color: var(--cyan); text-shadow: 2px 2px 0 var(--ink); }
+@keyframes levelUpIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  22% { transform: translate(-50%, -50%) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, -56%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -66%) scale(0.96); }
+}
+@keyframes levelUpFade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
