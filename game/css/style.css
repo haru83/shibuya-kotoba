@@ -4063,7 +4063,7 @@ body .btn-primary-sm {
 body .btn-primary-sm:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow: 0 1px 0 var(--matcha-deep);
-}
+} body .btn-primary-sm:disabled { opacity: 0.45; box-shadow: none; }
 body .btn-ghost-sm {
   min-height: 42px;
   padding: 9px 16px;
@@ -4996,4 +4996,4 @@ body .deck-empty {
 body .codex-state-bar { margin-top: 2px; }
 body .codex-state-empty { color: var(--ink-soft); line-height: 1.55; }
 body .mobdex-filter-bar { margin-top: 2px; } body .mobdex-guide { margin: 2px 2px 8px; color: var(--ink-soft); line-height: 1.5; } body .mobdex-actions { justify-content: flex-start; margin-top: 8px; }
-body .item-use-line { margin-top: 4px; color: var(--ink-soft); line-height: 1.5; } body .forge-highlight { outline: 2px solid var(--matcha-strong); outline-offset: 2px; }
+body .item-use-line { margin-top: 4px; color: var(--ink-soft); line-height: 1.5; } body .forge-highlight { outline: 2px solid var(--matcha-strong); outline-offset: 2px; } body .forge-missing-line { margin-top: 4px; color: var(--ink-soft); line-height: 1.5; } body .forge-missing-line .btn-forge-travel { margin-left: 6px; }

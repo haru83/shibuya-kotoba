@@ -2192,6 +2192,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 121 bag material uses checked');
 }
 
+// Cycle 122: forge/shop must show readiness — yen/material
+// shortfall, material sources with travel, ATK delta, and honest
+// disabled buttons instead of failure toasts after the tap. The
+// gather set in quest-system must match the outskirts node table.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const outskirts = readFileSync(new URL('../game/js/outskirts-system.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function getMaterialSources(itemId)',
+    'function getWeaponReadiness(weaponId)', 'getMaterialSources,',
+    'getWeaponReadiness,', 'yenShort', 'atkDelta', 'blockers']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 122 forge readiness model missing: ${token}`);
+  }
+  const gatherMatch = quest.match(/const GATHER_MATERIALS = \[([^\]]+)\]/);
+  const gatherSet = gatherMatch
+    ? [...gatherMatch[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort() : [];
+  const nodeSet = [...new Set([...outskirts.matchAll(/\{ itemId: '([a-z_]+)', x:/g)]
+    .map((m) => m[1]))].sort();
+  if (JSON.stringify(gatherSet) !== JSON.stringify(nodeSet)) {
+    fatal.push(`cycle 122 gather set drift: quest=${gatherSet} outskirts=${nodeSet}`);
+  }
+  for (const token of ['Rpg.getWeaponReadiness(w.id)', 'forge-missing-line',
+    'btn-forge-travel', '장착 대비 ATK', '부족 (보유 ¥',
+    "yenNow < ramen.price ? 'disabled'"]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 122 forge readiness wiring missing: ${token}`);
+  }
+  if (!css.includes('body .forge-missing-line {')) {
+    fatal.push('style.css: cycle 122 forge missing-line styles missing');
+  }
+  console.log('cycle 122 forge readiness checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

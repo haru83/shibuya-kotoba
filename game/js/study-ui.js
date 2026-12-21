@@ -3426,28 +3426,72 @@
         `;
       } else if (tab === 'forge') {
         const ramen = D.SHOP_SERVICES.shop_ramen;
+        const yenNow = p.yen || 0;
+        // Cycle 122: forge readiness — shortfall, material sources
+        // with travel, ATK/crit delta vs equipped, honest disabled
+        // buttons (was: enabled until a failure toast after the tap).
+        const sourceLine = (m) => {
+          const src = (m.sources || [])[0];
+          if (!src) return '';
+          const where = src.kind !== 'drop' ? src.label
+            : `${src.nameJa} (${src.nameKo}) 드롭 ${Math.round(src.dropChance * 100)}% · ${src.habitat}`;
+          // Travel respects unlocked elevators (cycle 120 rule):
+          // boss floors stay locked, ranges start from the deepest
+          // unlocked elevator at or below the habitat ceiling.
+          const elevators = [...new Set((Rpg.state.unlockedElevators || [1])
+            .map(Number).filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))]
+            .sort((a, b) => a - b);
+          let travel;
+          if (src.travelKind === 'outskirts') {
+            travel = `<button type="button" class="mini-pill-btn btn-forge-travel" data-kind="outskirts">${ico('compass')} 요요기 숲길로 출발</button>`;
+          } else if (src.bossFloor) {
+            travel = elevators.includes(src.bossFloor)
+              ? `<button type="button" class="mini-pill-btn btn-forge-travel" data-kind="dungeon" data-floor="${src.bossFloor}">${ico('compass')} 미궁 ${src.bossFloor}F 보스전으로 이동</button>`
+              : `<button type="button" class="mini-pill-btn btn-forge-travel" disabled>${ico('compass')} ${src.bossFloor}F 엘리베이터 해금 후 이동</button>`;
+          } else {
+            const ceiling = src.floors ? src.floors[1] : (src.floor || 1);
+            const reachable = elevators.filter((f) => f <= ceiling);
+            const floor = reachable.length ? reachable[reachable.length - 1] : 1;
+            const label = !src.floors || floor >= src.floors[0]
+              ? `미궁 ${floor}F로 이동` : `미궁 ${floor}F에서 탐색 시작`;
+            travel = `<button type="button" class="mini-pill-btn btn-forge-travel" data-kind="dungeon" data-floor="${floor}">${ico('compass')} ${label}</button>`;
+          }
+          return `<div class="card-ex forge-missing-line">${ico('target')} ${Study.escapeHtml(m.item ? m.item.nameJa : m.id)} ${m.missing}개 부족 — ${Study.escapeHtml(where)} ${travel}</div>`;
+        };
         const wHtml = D.WEAPONS.map((w) => {
-          const owned = Rpg.state.ownedWeapons.includes(w.id);
+          const r = Rpg.getWeaponReadiness ? Rpg.getWeaponReadiness(w.id) : null;
+          const owned = r ? r.owned : Rpg.state.ownedWeapons.includes(w.id);
           const eq = Rpg.state.equippedWeapon === w.id;
-          // Cycle 44: tier prerequisite (T2<-T1, T3<-T2, T5<-T4).
-          const pre = Rpg.weaponPrerequisite ? Rpg.weaponPrerequisite(w.id) : null;
-          const preMissing = !owned && pre && !pre.owned;
+          const preMissing = !owned && r && r.blockers.includes('prerequisite');
           const matsTxt = Object.entries(w.materials || {}).map(([id, n]) => {
             const it = D.ITEMS[id];
             const have = Rpg.getItemCount(id);
             return `${it ? it.nameJa : id} ${have}/${n}`;
           }).join(', ');
+          const deltaTxt = !eq && r && r.atkDelta
+            ? ` · 장착 대비 ATK ${r.atkDelta > 0 ? '+' : ''}${r.atkDelta}${r.critDelta ? ` · 치명타 ${r.critDelta > 0 ? '+' : ''}${Math.round(r.critDelta * 100)}%` : ''}` : '';
+          const missingHtml = !owned && r ? [
+            r.yenShort > 0 ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${r.yenShort.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()} / 필요 ¥${w.yenCost.toLocaleString()})</div>` : '',
+            ...r.mats.filter((m) => m.missing > 0).map(sourceLine),
+          ].join('') : '';
+          const forgeDisabled = eq || (!owned && !(r && r.canCraft));
+          const forgeLabel = eq ? '장착 중' : owned ? '장착하기'
+            : w.grantOnly ? '격파 보상' : preMissing ? '이전 티어 필요'
+            : r && r.canCraft ? '제련 & 장착'
+            : r && r.yenShort > 0 && r.mats.every((m) => !m.missing) ? '¥ 부족'
+            : '재료 부족';
           return `
             <div class="rpg-card ${eq ? 'equipped' : ''}" data-forge-key="weapon:${w.id}">
               <div class="rpg-card-head">
                 <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
-                <span class="mini-tag gold">ATK ${w.atk}</span>
+                <span class="mini-tag gold">ATK ${w.atk}${Study.escapeHtml(deltaTxt)}</span>
               </div>
               <div class="card-ex">${Study.escapeHtml(w.descKo)}</div>
+              ${missingHtml}
               <div class="rpg-btn-row">
-                <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${pre.weapon ? pre.weapon.nameJa + '(' + pre.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
-                <button type="button" class="${eq ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${eq || preMissing ? 'disabled' : ''}>
-                  ${eq ? '장착 중' : owned ? '장착하기' : w.grantOnly ? '격파 보상' : preMissing ? '이전 티어 필요' : '제련 & 장착'}
+                <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${r.prerequisite.weapon ? r.prerequisite.weapon.nameJa + '(' + r.prerequisite.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
+                <button type="button" class="${eq || forgeDisabled ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${forgeDisabled ? 'disabled' : ''}>
+                  ${forgeLabel}
                 </button>
               </div>
             </div>
@@ -3456,6 +3500,7 @@
 
         const shopPotions = D.SHOP_SERVICES.shop_pharmacy.items.map((id) => {
           const it = D.ITEMS[id];
+          const short = Math.max(0, it.price - yenNow);
           return `
             <div class="rpg-card">
               <div class="rpg-card-head">
@@ -3463,9 +3508,10 @@
                 <span class="mini-tag">보유 ×${Rpg.getItemCount(id)}</span>
               </div>
               <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+              ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
               <div class="rpg-btn-row">
                 <span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
-                <button type="button" class="tool-pill-btn active btn-buy-pot" data-iid="${id}">구매 (¥${it.price.toLocaleString()})</button>
+                <button type="button" class="tool-pill-btn ${short ? '' : 'active'} btn-buy-pot" data-iid="${id}" ${short ? 'disabled' : ''}>${short ? '¥ 부족' : `구매 (¥${it.price.toLocaleString()})`}</button>
               </div>
             </div>
           `;
@@ -3478,6 +3524,9 @@
           if (!out) return '';
           const matsTxt = r.mats.map((m) =>
             `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}`).join(', ');
+          const missingHtml = r.mats.filter((m) => m.have < m.need).map((m) =>
+            sourceLine({ ...m, missing: m.need - m.have,
+              sources: Rpg.getMaterialSources ? Rpg.getMaterialSources(m.id) : [] })).join('');
           return `
             <div class="rpg-card" data-forge-key="recipe:${r.id}">
               <div class="rpg-card-head">
@@ -3485,6 +3534,7 @@
                 <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
               </div>
               <div class="card-ex">${Study.escapeHtml(r.descKo)} ${Study.escapeHtml(out.descKo)}</div>
+              ${missingHtml}
               <div class="rpg-btn-row">
                 <span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
                 <button type="button" class="${r.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${r.id}" ${r.canCraft ? '' : 'disabled'}>제작하기</button>
@@ -3498,7 +3548,8 @@
           <div class="rpg-card">
             <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
             <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
-            <button type="button" id="btn-order-ramen" class="btn-primary-sm">라멘 먹고 버프 받기 (¥${ramen.price.toLocaleString()})</button>
+            ${yenNow < ramen.price ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${(ramen.price - yenNow).toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
+            <button type="button" id="btn-order-ramen" class="btn-primary-sm" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `라멘 먹고 버프 받기 (¥${ramen.price.toLocaleString()})`}</button>
           </div>
           <div class="phone-section-label">${ico('sword')} 코토바 도장 카타나 대장간 (5티어)</div>
           ${wHtml}
@@ -3902,7 +3953,7 @@
           render();
         });
       });
-      rpgDialogBody.querySelectorAll('.btn-mob-habitat:not([disabled])').forEach((b) => {
+      rpgDialogBody.querySelectorAll('.btn-mob-habitat:not([disabled]), .btn-forge-travel:not([disabled])').forEach((b) => {
         b.addEventListener('click', () => {
           Sound.ui();
           rpgDialog.close();

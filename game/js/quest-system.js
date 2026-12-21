@@ -698,6 +698,70 @@
   }
 
 
+  // --- FORGE READINESS (cycle 122) ---
+  // Forge/shop buttons stayed enabled when the player could not pay:
+  // the only feedback was a failure toast after the tap, and a
+  // missing material named no source. These read models expose the
+  // shortfall and where each material comes from so the UI can
+  // disable honestly and offer travel to the source.
+  // Gather set mirrors the outskirts node table (validate-content
+  // checks the two stay in sync).
+  const GATHER_MATERIALS = ['yakusou', 'kinoko', 'sakura_ha', 'take',
+    'donguri', 'momiji', 'ichigo', 'kuri', 'hachimitsu'];
+  function getMaterialSources(itemId) {
+    if (!D) return [];
+    const out = [];
+    if (GATHER_MATERIALS.includes(itemId)) {
+      out.push({ kind: 'gather', label: '요요기 숲길 채집', travelKind: 'outskirts' });
+    }
+    // Dungeon breakables (ore/pot/prop) drop these; see
+    // dungeon-system breakable loot table.
+    if (itemId === 'gin_no_suna' || itemId === 'kotodama_stone') {
+      out.push({ kind: 'breakable', label: '미궁 광석·항아리 파괴',
+        travelKind: 'dungeon', floor: 1 });
+    }
+    for (const m of Object.values(D.MONSTERS || {})) {
+      if (m.dropId !== itemId) continue;
+      const habitat = m.isBoss ? `미궁 ${m.bossFloor}F 보스`
+        : [m.outskirts ? '요요기 숲길' : '',
+           m.floors ? `미궁 ${m.floors[0]}~${m.floors[1]}F` : '']
+          .filter(Boolean).join(' · ');
+      out.push({ kind: 'drop', monsterId: m.id, nameJa: m.nameJa,
+        nameKo: m.nameKo, dropChance: m.dropChance || 0, habitat,
+        travelKind: m.outskirts ? 'outskirts' : 'dungeon',
+        floors: m.floors || null, bossFloor: m.bossFloor || null,
+        floor: m.isBoss ? m.bossFloor : (m.floors ? m.floors[0] : 1) });
+    }
+    return out;
+  }
+
+  function getWeaponReadiness(weaponId) {
+    const w = getWeapon(weaponId);
+    if (!w) return null;
+    const equipped = getWeapon(state.equippedWeapon);
+    const owned = state.ownedWeapons.includes(w.id);
+    const yen = window.KotobaStudy ? (window.KotobaStudy.profile.yen || 0) : 0;
+    const pre = weaponPrerequisite(w.id);
+    const mats = Object.entries(w.materials || {}).map(([id, need]) => {
+      const have = getItemCount(id);
+      return { id, item: D.ITEMS[id] || null, have, need,
+        missing: Math.max(0, need - have),
+        sources: have >= need ? [] : getMaterialSources(id) };
+    });
+    const yenShort = owned || w.grantOnly ? 0 : Math.max(0, w.yenCost - yen);
+    const blockers = [];
+    if (!owned && w.grantOnly) blockers.push('grant');
+    if (!owned && pre && !pre.owned) blockers.push('prerequisite');
+    if (yenShort > 0) blockers.push('yen');
+    if (!owned && mats.some((m) => m.missing > 0)) blockers.push('materials');
+    return { weapon: w, owned, equipped: state.equippedWeapon === w.id,
+      atkDelta: equipped ? w.atk - equipped.atk : 0,
+      critDelta: equipped ? (w.critBonus || 0) - (equipped.critBonus || 0) : 0,
+      yen, yenCost: w.yenCost, yenShort, mats, blockers,
+      prerequisite: pre, grantOnly: !!w.grantOnly,
+      canCraft: !owned && blockers.length === 0 };
+  }
+
   // --- MATERIAL WORKSHOP (cycle 107) ---
   // Recipes give every material a crafting sink; see CRAFT_RECIPES
   // in rpg-data.js for the economy note. Crafting is atomic: all
@@ -1724,6 +1788,8 @@
     getEnemyScale,
     GROWTH,
     canCraftWeapon,
+    getMaterialSources,
+    getWeaponReadiness,
     craftOrEquipWeapon,
     getCraftRecipes,
     canCraftRecipe,
