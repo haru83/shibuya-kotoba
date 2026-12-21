@@ -81,12 +81,13 @@
     return st;
   }
   function ensureReviewCardState(card) {
-    if (reviewCardState && reviewCardState.word === card.word
+    const cardKey = Study.cardKeyOf ? Study.cardKeyOf(card) : card.word;
+    if (reviewCardState && reviewCardState.cardKey === cardKey
       && reviewCardState.reps === (card.reps || 0)) {
       return applyListeningGate(card, reviewCardState);
     }
     const planned = reviewSession && reviewSession.modesByWord
-      ? reviewSession.modesByWord[card.word] : null;
+      ? reviewSession.modesByWord[cardKey] : null;
     const mode = planned
       || (Study.chooseReviewMode ? Study.chooseReviewMode(card) : 'recognition');
     const pool = ((Study.db && Study.db.vocab) || []).concat(Study.getAllDeckWords());
@@ -94,7 +95,7 @@
       && Study.buildReviewChoices
       ? Study.buildReviewChoices(card, mode, pool) : { choices: [], answer: '' };
     reviewCardState = {
-      word: card.word, reps: card.reps || 0, mode,
+      word: card.word, cardKey, reps: card.reps || 0, mode,
       choices: built.choices, answer: built.answer,
       startedAt: Date.now(), answered: false, correct: false,
       hintUsed: false, picked: '', played: false, gateReason: ''
@@ -229,7 +230,7 @@
     const plan = Study.planReviewSession
       ? Study.planReviewSession(due, goal)
       : { queue: due.slice(0, goal), modesByWord: {}, focusMode: null, focusCount: 0, weakCount: 0 };
-    const queue = plan.queue.map((c) => c.word);
+    const queue = plan.queue.map((c) => (Study.cardKeyOf ? Study.cardKeyOf(c) : c.word));
     reviewSession = {
       queue, goal: queue.length, done: 0,
       submitted: {}, requeues: {}, complete: false,
@@ -815,7 +816,7 @@
         // Cycle 32: outcome signal on the core vocab item.
         if (Study.recordQuizOutcome && quote.vocabulary && quote.vocabulary[0]) {
           const v0 = quote.vocabulary[0];
-          Study.recordQuizOutcome([{ word: v0.word, reading: v0.reading, meaning: v0.meaning,
+          Study.recordQuizOutcome([{ word: v0.word, reading: v0.reading, meaning: v0.meaning, senseKey: v0.senseKey,
             exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
             source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio }],
             idx === animeQuiz.answerIndex, 'anime', { exposure: 'exposed' });
@@ -825,7 +826,7 @@
           btn.classList.add('correct');
           Sound.parryOk();
           (quote.vocabulary || []).forEach((v) => Study.registerWord({
-            word: v.word, reading: v.reading, meaning: v.meaning,
+            word: v.word, reading: v.reading, meaning: v.meaning, senseKey: v.senseKey,
             exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
             source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio
           }));
@@ -988,7 +989,9 @@
                   { activateWaiting: false, lapseNotDue: false, exposure: 'exposed' });
               }
               if (!passed) {
-                sigWords.filter((w) => !sig || w.word !== sig.word)
+                sigWords.filter((w) => !sig || (Study.deckKeyForEntry
+                  ? Study.deckKeyForEntry(w) !== Study.deckKeyForEntry(sig)
+                  : w.word !== sig.word))
                   .forEach((w) => Study.registerWord(w));
               }
             }
@@ -1070,7 +1073,7 @@
       const q = questions[idx];
       locked = false;
       // Cycle 9 codex: a vocab quiz prompt counts as meeting the word.
-      if (q.word && Study.markSeenWords) Study.markSeenWords(q.word);
+      if (q.word && Study.markSeenWords) Study.markSeenWords(q.srsWord || q.word);
       levelTestBody.innerHTML = `
         <div class="lt-progress-row">
           <span class="enc-badge">${Study.escapeHtml(q.category)}</span>
@@ -1156,7 +1159,7 @@
     const rec = Study.getGuidedRecommendation();
     const wotd = Study.getWordOfTheDay();
     // Cycle 9 codex: word of the day is displayed here -> seen.
-    if (wotd && Study.markSeenWords) Study.markSeenWords(wotd.word);
+    if (wotd && Study.markSeenWords) Study.markSeenWords(wotd);
     const quests = Study.getTodayQuests();
 
     const wotdHtml = wotd ? `
@@ -1258,7 +1261,7 @@
       phoneBody.querySelector('#btn-wotd-speak').addEventListener('click', () => Sound.speakJP(wordTtsText(wotd.word, wotd.reading)));
       phoneBody.querySelector('#btn-wotd-srs').addEventListener('click', (e) => {
         Study.registerWord({
-          word: wotd.word, reading: wotd.reading, meaning: wotd.meaning,
+          word: wotd.word, reading: wotd.reading, meaning: wotd.meaning, senseKey: wotd.senseKey,
           exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어',
           categoryLabel: wotd.categoryLabel, topicLabel: wotd.topicLabel
         });
@@ -1362,9 +1365,9 @@
         if (!added) {
           for (const w of Study.db.vocab) {
             if (added >= 5) break;
-            if (!Study.profile.fsrsDeck[w.word]) {
+            if (!(Study.cardForEntry ? Study.cardForEntry(w) : Study.profile.fsrsDeck[w.word])) {
               Study.registerWord({
-                word: w.word, reading: w.reading, meaning: w.meaning,
+                word: w.word, reading: w.reading, meaning: w.meaning, senseKey: w.senseKey,
                 exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel,
                 categoryLabel: w.categoryLabel, topicLabel: w.topicLabel, silent: true
               });
@@ -1549,7 +1552,7 @@
       phoneBody.querySelectorAll('.fsrs-rate').forEach((btn) => {
         btn.addEventListener('click', () => {
           const rating = Number(btn.dataset.r);
-          const word = card.word;
+          const word = Study.cardKeyOf ? Study.cardKeyOf(card) : card.word;
           const answerElapsed = st.answeredAt
             ? st.answeredAt - st.startedAt : Date.now() - st.startedAt;
           const effective = Study.calibratedRating
@@ -1671,7 +1674,7 @@
       let ownedTotal = 0;
       let seenTotal = 0; // seen-or-collected, for the discovery bar
       for (const w of Study.db.vocab) {
-        const st = Study.codexState ? Study.codexState(w.word) : (deck[w.word] ? 'collected' : 'unseen');
+        const st = Study.codexState ? Study.codexState(w) : (deck[w.word] ? 'collected' : 'unseen');
         const c = catCounts[w.category] || (catCounts[w.category] = { owned: 0, total: 0 });
         c.total++;
         if (st === 'collected') { c.owned++; ownedTotal++; }
@@ -1708,8 +1711,8 @@
         </div>` : '';
       listHtml = codexHead + beginnerCard + catBar + filtered.slice(0, learnLimit).map((w) => {
         const bm = Study.isBookmarked('vocab', w.id);
-        const owned = !!deck[w.word];
-        const seen = !owned && Study.isSeenWord && Study.isSeenWord(w.word);
+        const owned = Study.cardForEntry ? !!Study.cardForEntry(w) : !!deck[w.word];
+        const seen = !owned && Study.isSeenWord && Study.isSeenWord(w);
         if (seen && !reveal) {
           // Seen stage: word + reading only. No meaning/example/TTS and no
           // bookmark button (its data attributes would leak the meaning).
@@ -1898,7 +1901,7 @@
         const w = Study.db.vocab.find((x) => x.id === btn.dataset.wid);
         if (!w) return;
         const added = Study.registerWord({
-          word: w.word, reading: w.reading, meaning: w.meaning,
+          word: w.word, reading: w.reading, meaning: w.meaning, senseKey: w.senseKey,
           exampleJa: w.exampleJa, exampleKo: w.exampleKo, source: w.categoryLabel,
           categoryLabel: w.categoryLabel, topicLabel: w.topicLabel
         });
@@ -2949,9 +2952,9 @@
     const items = [{ ...layout.word, price: 0, boardWord: true }]
       .concat(menu.map(([word, reading, meaning, price]) => ({ word, reading, meaning, price })));
     function render() {
-      const done = items.filter((it) => Study.codexState(it.word) === 'collected').length;
+      const done = items.filter((it) => Study.codexState(it) === 'collected').length;
       const rows = items.map((it, i) => {
-        const collected = Study.codexState(it.word) === 'collected';
+        const collected = Study.codexState(it) === 'collected';
         return `
           <div class="rpg-card">
             <div class="rpg-card-head">
@@ -2981,7 +2984,7 @@
           });
           if (added) Sound.reward(); else Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(it.word, it.reading), null, 2);
-          const doneNow = items.filter((x) => Study.codexState(x.word) === 'collected').length;
+          const doneNow = items.filter((x) => Study.codexState(x) === 'collected').length;
           if (doneNow === items.length && Study.claimMenuCompletion && Study.claimMenuCompletion(shop.id)) {
             Sound.levelUp();
             toast(`${shop.nameKo} 메뉴 완성! +¥500 · XP +10`);
@@ -3023,8 +3026,8 @@
         : (wotd
           ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(wotd.word)} <small>(${Study.escapeHtml(wotd.reading)}) — ${Study.escapeHtml(wotd.meaning)}</small></strong><span class="mini-tag gold">오늘의 단어</span></div>
              <div class="card-ex">${Study.escapeHtml(wotd.exampleJa || '')}</div>
-             <div class="rpg-btn-row"><span class="card-ex">${Study.codexState(wotd.word) === 'collected' ? '도감 등록 완료' : '오늘의 추천 단어예요'}</span>
-             <button type="button" class="btn-claim-quest" id="btn-slot-wotd">${Study.codexState(wotd.word) === 'collected' ? '발음 듣기' : '읽고 등록'}</button></div></div>`
+             <div class="rpg-btn-row"><span class="card-ex">${Study.codexState(wotd) === 'collected' ? '도감 등록 완료' : '오늘의 추천 단어예요'}</span>
+             <button type="button" class="btn-claim-quest" id="btn-slot-wotd">${Study.codexState(wotd) === 'collected' ? '발음 듣기' : '읽고 등록'}</button></div></div>`
           : `<div class="rpg-card"><span class="card-ex">本日のおすすめ — 오늘의 단어를 불러오는 중이에요…</span></div>`);
       const slot2 = due.length
         ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(due[0].word)} <small>(${Study.escapeHtml(due[0].reading || '')}) — ${Study.escapeHtml(due[0].meaning || '')}</small></strong><span class="mini-tag gold">복습 기한 ${due.length}개</span></div>
@@ -3033,7 +3036,7 @@
            <button type="button" class="btn-claim-quest" id="btn-slot-due">복습하러 가기</button></div></div>`
         : `<div class="rpg-card"><div class="rpg-card-head"><strong>復習 <small>(ふくしゅう) — 복습</small></strong><span class="mini-tag gold">복습 슬롯</span></div>
            <div class="card-ex">지금은 복습 기한이 된 단어가 없어요. 새 단어를 모아보세요.</div></div>`;
-      const silSeen = sil && Study.codexState(sil.word) === 'seen';
+      const silSeen = sil && Study.codexState(sil) === 'seen';
       const slot3 = sil
         ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${silSeen ? Study.escapeHtml(sil.word) + ' <small>(' + Study.escapeHtml(sil.reading || '') + ')</small>' : '？？？ <small>첫 소리 「' + Study.escapeHtml((sil.reading || '?').charAt(0)) + '」</small>'}</strong><span class="mini-tag gold">실루엣 슬롯</span></div>
            <div class="card-ex">${silSeen ? '발견한 단어예요. 뜻은 도감에서 수집하면 열려요.' : '아직 모르는 단어가 진열돼 있어요. 카테고리: ' + Study.escapeHtml(sil.categoryLabel || sil.category || '일본어')}</div>
@@ -3058,9 +3061,9 @@
       });
       const btnWotd = document.getElementById('btn-slot-wotd');
       if (btnWotd && wotd) btnWotd.addEventListener('click', () => {
-        if (Study.markSeenWords) Study.markSeenWords(wotd.word);
+        if (Study.markSeenWords) Study.markSeenWords(wotd);
         const added = Study.registerWord({
-          word: wotd.word, reading: wotd.reading, meaning: wotd.meaning,
+          word: wotd.word, reading: wotd.reading, meaning: wotd.meaning, senseKey: wotd.senseKey,
           exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어'
         });
         if (added) Sound.reward(); else Sound.ui();
@@ -3076,11 +3079,11 @@
       });
       const btnSil = document.getElementById('btn-slot-sil');
       if (btnSil && sil) btnSil.addEventListener('click', () => {
-        if (Study.codexState(sil.word) === 'seen') {
+        if (Study.codexState(sil) === 'seen') {
           Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(sil.word, sil.reading), null, 2);
         } else {
-          if (Study.markSeenWords) Study.markSeenWords(sil.word);
+          if (Study.markSeenWords) Study.markSeenWords(sil);
           Sound.reward();
           toast(`발견! ${sil.word}(${sil.reading}) — 뜻은 도감에서 수집하면 열려요`);
         }

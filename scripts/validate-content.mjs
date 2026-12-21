@@ -576,6 +576,70 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('listening audibility gate checked');
 }
 
+// Cycle 65: deck identity keys. Homographs (注ぐ/辛い) and explicit
+// sense variants must stay separate cards; kana spelling variants of
+// one reading must stay one card; senseKey comes only from data.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function deckKeyForEntry(entry)', 'function cardKeyOf(card)',
+    'function cardForEntry(entry)', 'function anyCardForWord(word)',
+    'function normalizedReading(reading)', 'function candidateMatchesEntry(candidate, entry)',
+    'function inferSenseKey(entry, candidates)', "'v1', inferCardType(entry), word"]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: card identity wiring missing: ${token}`);
+  }
+  if (/profile\.fsrsDeck\[entry\.word\]|profile\.fsrsDeck\[w\.word\]|fsrsDeck\[key\] = \{\s*word: key/.test(engine)) {
+    fatal.push('study-engine.js: headword-keyed deck access reintroduced');
+  }
+  if (!ui.includes('plan.queue.map((c) => (Study.cardKeyOf ? Study.cardKeyOf(c) : c.word))')) {
+    fatal.push('study-ui.js: review session queue must hold card keys, not headwords');
+  }
+  // Explicit sense assignments in data.
+  const senseOf = (entries, word, meaning) => {
+    const hit = entries.find((e) => e.word === word && e.meaning === meaning);
+    return hit && hit.senseKey;
+  };
+  const vocabWords = vocab.words || [];
+  if (senseOf(vocabWords, 'パンフレット', '팜플렛, 안내 책자') !== 'travel') {
+    fatal.push('vocab.json: パンフレット travel senseKey missing');
+  }
+  if (senseOf(vocabWords, 'パンフレット', '영화 팜플렛/프로그램북') !== 'movie') {
+    fatal.push('vocab.json: パンフレット movie senseKey missing');
+  }
+  const keigoVocab = keigo.flatMap((l) => l.vocab || []);
+  for (const [word, meaning, sense] of [
+    ['打ち上げ', '뒤풀이', 'party'], ['打ち上げ', '발사, 쏘아 올림', 'launch'],
+    ['納める', '받아 두다, 납부하다', 'payment'], ['納める', '넣다, 수납하다', 'storage'],
+    ['詰める', '줄이다, 좁히다', 'narrow'], ['詰める', '세부 논의를 매듭짓다', 'finalize']
+  ]) {
+    if (senseOf(keigoVocab, word, meaning) !== sense) {
+      fatal.push(`keigo.json: ${word} (${meaning}) senseKey ${sense} missing`);
+    }
+  }
+  const diaryVocab = diaries.flatMap((d) => d.vocabulary || []);
+  if (senseOf(diaryVocab, '詰める', '채우다, 詰め込む') !== 'fill') {
+    fatal.push('diaries.json: 詰める fill senseKey missing');
+  }
+  // Homographs exist in data with distinct readings (identity splits
+  // them); kana spelling variants normalize to one reading.
+  const readingsOf = (entries, word) => [...new Set(entries
+    .filter((e) => e.word === word && e.reading).map((e) => e.reading))];
+  const fold = (r) => r.replace(/\s+/g, '')
+    .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  const allVocab = [...vocabWords, ...keigoVocab, ...diaryVocab];
+  for (const word of ['注ぐ', '辛い']) {
+    const folded = new Set(readingsOf(allVocab, word).map(fold));
+    if (folded.size < 2) fatal.push(`data: homograph ${word} should keep 2+ distinct readings`);
+  }
+  for (const word of ['省エネ', 'サンゴ礁']) {
+    const folded = new Set(readingsOf(allVocab, word).map(fold));
+    if (folded.size !== 1) {
+      fatal.push(`data: ${word} kana spelling variants should fold to one reading, got ${[...folded].join('/')}`);
+    }
+  }
+  console.log('card identity keys checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

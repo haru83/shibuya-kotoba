@@ -475,6 +475,134 @@
     return inferCardType(card);
   }
 
+  // --- CYCLE 65 CARD IDENTITY ---
+  // The deck used to key cards by headword alone, so homographs
+  // (注ぐ つぐ/そそぐ, 辛い からい/つらい), same-reading sense
+  // variants (打ち上げ 뒤풀이/발사) and different card types sharing
+  // a surface collapsed into one card, and content enrichment merged
+  // readings/examples across variants. Identity is now
+  // v1|<cardType>|<word>|<normalizedReading>|<senseKey> with each
+  // component encodeURIComponent'd. normalizedReading strips spaces
+  // and folds katakana to hiragana, so spelling variants of one
+  // reading (省エネ しょうえね/しょうエネ) stay one card. senseKey
+  // comes only from an explicit entry.senseKey/senseId in the data —
+  // never from the meaning string, whose wording variants (窓口
+  // 민원 창구/창구) would explode the deck into duplicate cards.
+  function normalizedReading(reading) {
+    return String(reading || '').replace(/\s+/g, '')
+      .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  }
+  function senseKeyOf(entry) {
+    if (!entry || typeof entry !== 'object') return '';
+    return String(entry.senseKey || entry.senseId || '').trim();
+  }
+  function deckKeyForEntry(entry) {
+    if (!entry || typeof entry !== 'object') return '';
+    const word = String(entry.word || '').trim();
+    if (!word) return '';
+    return ['v1', inferCardType(entry), word,
+      normalizedReading(entry.reading), senseKeyOf(entry)]
+      .map((part) => encodeURIComponent(part)).join('|');
+  }
+  // The identity key a deck card lives under. Cards carry cardKey
+  // (stamped at registration/migration); fall back to deriving it
+  // from the card fields for hand-built cards in tests/callers.
+  function cardKeyOf(card) {
+    if (!card || typeof card !== 'object') return '';
+    if (typeof card.cardKey === 'string' && card.cardKey) return card.cardKey;
+    return deckKeyForEntry(card);
+  }
+  function parseCardKey(key) {
+    const parts = String(key || '').split('|');
+    if (parts.length !== 5 || parts[0] !== 'v1') return null;
+    try {
+      const [v, cardType, word, reading, senseKey] = parts.map(decodeURIComponent);
+      return { v, cardType, word, reading, senseKey };
+    } catch (e) { return null; }
+  }
+  function isCardKey(key) { return !!parseCardKey(key); }
+  // Could this deck card be the same variant as this entry? Type must
+  // match; reading/sense may be missing on one side (legacy cards,
+  // reading-less registrations) but never contradictory. When the
+  // sense is known on only one side, the meanings must match exactly
+  // — that is what tells a legacy パンフレット travel card apart
+  // from the movie variant instead of adopting it for both.
+  function cardMatchesEntry(card, entry) {
+    if (!card || !entry || String(card.word || '').trim() !== String(entry.word || '').trim()) return false;
+    if (inferCardType(card) !== inferCardType(entry)) return false;
+    const cr = normalizedReading(card.reading);
+    const er = normalizedReading(entry.reading);
+    if (cr && er && cr !== er) return false;
+    const cs = senseKeyOf(card);
+    const es = senseKeyOf(entry);
+    if (cs && es && cs !== es) return false;
+    if (!!cs !== !!es) {
+      const cm = String(card.meaning || '').trim();
+      const em = String(entry.meaning || '').trim();
+      if (!cm || !em || cm !== em) return false;
+    }
+    return true;
+  }
+  // Exact-variant deck lookup for an entry object. Exact identity key
+  // first; otherwise a unique compatible card (legacy sense-less /
+  // reading-less card), preferring an exact meaning match when
+  // several variants are compatible. Ambiguous under-specified
+  // entries resolve to null rather than merging into a wrong variant.
+  function cardForEntry(entry) {
+    if (!entry || typeof entry !== 'object' || !entry.word) return null;
+    const deck = profile.fsrsDeck || {};
+    const exact = deck[deckKeyForEntry(entry)];
+    if (exact) return exact;
+    const word = String(entry.word).trim();
+    const compatible = Object.values(deck).filter((c) => cardMatchesEntry(c, entry));
+    if (!compatible.length) return null;
+    if (compatible.length === 1) return compatible[0];
+    const meaning = String(entry.meaning || '').trim();
+    const byMeaning = meaning
+      ? compatible.filter((c) => String(c.meaning || '').trim() === meaning) : [];
+    return byMeaning.length === 1 ? byMeaning[0] : null;
+  }
+  // Any-variant lookup for callers that only know the headword
+  // (chant tokens, mob names): prefer a due card, then the most
+  // progressed one, so the signal lands on a real card key.
+  function anyCardForWord(word) {
+    const key = String(word || '').trim();
+    if (!key) return null;
+    const deck = profile.fsrsDeck || {};
+    if (deck[key]) return deck[key]; // pre-migration / hand-built deck
+    const variants = Object.values(deck).filter((c) => c && String(c.word || '').trim() === key);
+    if (!variants.length) return null;
+    const nowMs = Date.now();
+    const due = variants.filter((c) => c.queueState !== 'waiting'
+      && (!c.nextReviewAt || new Date(c.nextReviewAt).getTime() <= nowMs));
+    const pool = due.length ? due : variants;
+    return pool.slice().sort((a, b) => (Number(b.reps) || 0) - (Number(a.reps) || 0))[0];
+  }
+  // Resolve a submitReview/isDueWord argument: an identity key, an
+  // entry/card object, or a legacy headword (unique variant, else a
+  // due variant, else any variant). Returns the deck key or ''.
+  function resolveCardKey(keyOrEntry) {
+    const deck = profile.fsrsDeck || {};
+    if (keyOrEntry && typeof keyOrEntry === 'object') {
+      const card = cardForEntry(keyOrEntry);
+      return card ? cardKeyOf(card) : deckKeyForEntry(keyOrEntry);
+    }
+    const key = String(keyOrEntry || '').trim();
+    if (!key) return '';
+    if (deck[key]) return key;
+    if (isCardKey(key)) return key;
+    const card = anyCardForWord(key);
+    return card ? cardKeyOf(card) : key;
+  }
+  function cardProgressScore(card) {
+    if (!card) return -1;
+    const lastMs = card.lastReviewAt ? new Date(card.lastReviewAt).getTime() : 0;
+    return (Number(card.reps) || 0) * 1e15
+      + (Number(card.stability) || 0) * 1e9
+      + (Number(card.intervalDays) || 0) * 1e6
+      + (Number.isFinite(lastMs) ? lastMs / 1e6 : 0);
+  }
+
   // Cycle 46: deck-size-aware interval cap (see constants above).
   // Only cards already in the review rotation count — waiting cards
   // are not workload yet, and new/learning cards have not earned a
@@ -624,7 +752,7 @@
     const out = {};
     // Same workload options submitReview will use, so the previewed
     // interval is the interval actually scheduled (cycle 46).
-    const opts = schedulingOptionsFor(currentState && currentState.word, now);
+    const opts = schedulingOptionsFor(currentState && cardKeyOf(currentState), now);
     for (const r of [1, 2, 3, 4]) {
       out[r] = formatIntervalLabel(calculateFSRS(currentState, r, now, opts), now);
     }
@@ -1072,6 +1200,9 @@
       if (!isPlainObject(e) || typeof e.word !== 'string' || !e.word) continue;
       out.push({
         word: e.word,
+        // Cycle 65: identity key alongside the display word; old
+        // logs have none and fall back to word-level stats.
+        cardKey: typeof e.cardKey === 'string' ? e.cardKey : '',
         mode: REVIEW_MODES.includes(e.mode) ? e.mode : 'recognition',
         correct: e.correct === true,
         rating: Math.min(4, Math.max(1, Math.floor(Number(e.rating) || 1))),
@@ -1146,7 +1277,29 @@
             }
           }
         }
-        deck[k] = v;
+        // Cycle 65 migration: legacy decks keyed cards by headword.
+        // Re-key by identity derived from the card's own fields
+        // (type/word/reading/senseKey) and stamp cardKey/senseKey.
+        // The data index is not loaded yet at profile load, so a
+        // sense-less legacy card keeps an empty sense here;
+        // refreshDeckContent adopts the explicit senseKey later via
+        // an exact meaning match and re-keys again. On collision
+        // (two legacy spellings of one variant) the more progressed
+        // card keeps its schedule and absorbs the other's content,
+        // so no progress is lost.
+        if (!String(v.word || '').trim()) v.word = k;
+        v.word = String(v.word).trim();
+        v.senseKey = senseKeyOf(v);
+        v.cardKey = deckKeyForEntry(v);
+        const clash = deck[v.cardKey];
+        if (!clash) {
+          deck[v.cardKey] = v;
+        } else if (cardProgressScore(v) > cardProgressScore(clash)) {
+          mergeCardContent(v, clash);
+          deck[v.cardKey] = v;
+        } else {
+          mergeCardContent(clash, v);
+        }
       }
     }
     const merged = {
@@ -1549,7 +1702,7 @@
     for (let i = 0; i < horizon; i++) counts[i] = 0;
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (!item || item.queueState === 'waiting') continue;
-      if (excludeWord && item.word === excludeWord) continue;
+      if (excludeWord && (cardKeyOf(item) === excludeWord || item.word === excludeWord)) continue;
       const nextMs = item.nextReviewAt ? new Date(item.nextReviewAt).getTime() : NaN;
       let offset = Number.isFinite(nextMs)
         ? Math.floor((nextMs - kstMidnightMs) / 86400000) : 0;
@@ -2076,14 +2229,18 @@
   // "Seen" = met in game (dialogue vocab, quiz prompt, word of the day)
   // without collecting. The codex shows word+reading for seen words but
   // keeps meaning/example/TTS locked until collected into the FSRS deck.
+  // Cycle 65: seen marks are identity keys when the caller knows
+  // the variant (entry object); a bare headword string keeps the
+  // legacy headword key. Legacy headword marks stay as a fallback
+  // for every variant, and a headword query matches any variant's
+  // identity mark.
   function markSeenWords(entries) {
     if (!entries) return 0;
     const list = Array.isArray(entries) ? entries : [entries];
     if (!profile.seenWords || typeof profile.seenWords !== 'object') profile.seenWords = {};
     let added = 0;
     for (const e of list) {
-      const word = (typeof e === 'string' ? e : e && e.word) || '';
-      const key = String(word).trim();
+      const key = (typeof e === 'string' ? String(e).trim() : deckKeyForEntry(e)) || '';
       if (!key || profile.seenWords[key]) continue;
       profile.seenWords[key] = Date.now();
       added++;
@@ -2092,14 +2249,42 @@
     return added;
   }
 
-  function isSeenWord(word) {
-    return !!(word && profile.seenWords && profile.seenWords[String(word).trim()]);
+  function isSeenWord(wordOrEntry) {
+    const seen = profile.seenWords || {};
+    if (wordOrEntry && typeof wordOrEntry === 'object') {
+      const key = deckKeyForEntry(wordOrEntry);
+      if (key && seen[key]) return true;
+      // Legacy headword mark covers every variant (pre-cycle-65).
+      return !!seen[String(wordOrEntry.word || '').trim()];
+    }
+    const key = String(wordOrEntry || '').trim();
+    if (!key) return false;
+    if (seen[key]) return true;
+    if (isCardKey(key)) {
+      const parsed = parseCardKey(key);
+      return !!(parsed && seen[parsed.word]);
+    }
+    return Object.keys(seen).some((k) => {
+      const parsed = parseCardKey(k);
+      return parsed && parsed.word === key;
+    });
   }
 
-  function codexState(word) {
-    const key = String(word || '').trim();
-    if (key && profile.fsrsDeck[key]) return 'collected';
-    if (key && isSeenWord(key)) return 'seen';
+  // Entry object: exact-variant state. Headword string: any variant.
+  function codexState(wordOrEntry) {
+    if (wordOrEntry && typeof wordOrEntry === 'object') {
+      if (cardForEntry(wordOrEntry)) return 'collected';
+      if (isSeenWord(wordOrEntry)) return 'seen';
+      return 'unseen';
+    }
+    const key = String(wordOrEntry || '').trim();
+    if (!key) return 'unseen';
+    if (isCardKey(key)) {
+      if (profile.fsrsDeck[key]) return 'collected';
+      return isSeenWord(key) ? 'seen' : 'unseen';
+    }
+    if (anyCardForWord(key)) return 'collected';
+    if (isSeenWord(key)) return 'seen';
     return 'unseen';
   }
 
@@ -2114,7 +2299,7 @@
     if ((entry.word || '').toLowerCase().includes(q)) return true;
     if ((entry.reading || '').toLowerCase().includes(q)) return true;
     if ((entry.meaning || '').toLowerCase().includes(q)) {
-      return !!revealAll || codexState(entry.word) === 'collected';
+      return !!revealAll || codexState(entry) === 'collected';
     }
     return false;
   }
@@ -2269,15 +2454,15 @@
     let waiting = 0;
     const nowMs = Date.now();
     for (const w of words) {
-      const card = profile.fsrsDeck[w.word];
+      const card = cardForEntry(w);
       if (card) {
         collected++;
         if (card.queueState === 'waiting') waiting++;
         else if (!card.nextReviewAt || new Date(card.nextReviewAt).getTime() <= nowMs) due++;
       }
-      if (card || isSeenWord(w.word)) seen++;
+      if (card || isSeenWord(w)) seen++;
     }
-    const uncollected = words.filter((w) => !profile.fsrsDeck[w.word]);
+    const uncollected = words.filter((w) => !cardForEntry(w));
     const next = uncollected[0] || null;
     const stageIndex = next
       ? Math.max(0, topics.findIndex((t) => t.id === next.topicId)) : topics.length - 1;
@@ -2300,12 +2485,12 @@
   function addBeginnerWords(count) {
     const wanted = clamp(Math.floor(Number(count) || BEGINNER_BATCH_SIZE), 1, 10);
     const batch = beginnerWords()
-      .filter((w) => !profile.fsrsDeck[w.word])
+      .filter((w) => !cardForEntry(w))
       .slice(0, wanted);
     const addedWords = [];
     for (const w of batch) {
       if (registerWord({
-        word: w.word, reading: w.reading, meaning: w.meaning,
+        word: w.word, reading: w.reading, meaning: w.meaning, senseKey: w.senseKey,
         exampleJa: w.exampleJa, exampleKo: w.exampleKo,
         source: `입문 트랙 (${w.topicLabel})`,
         categoryLabel: w.categoryLabel, topicLabel: w.topicLabel,
@@ -2332,9 +2517,9 @@
     if (beginner.total > 0 && !beginner.complete && beginner.nextWords.length) {
       return beginner.nextWords[0];
     }
-    const uncollected = vocab.filter((w) => w && w.word && !profile.fsrsDeck[w.word]);
+    const uncollected = vocab.filter((w) => w && w.word && !cardForEntry(w));
     if (!uncollected.length) return null;
-    const seenPool = uncollected.filter((w) => isSeenWord(w.word));
+    const seenPool = uncollected.filter((w) => isSeenWord(w));
     const pool = seenPool.length ? seenPool : uncollected;
     const roll = typeof rng === 'function' ? rng() : Math.random();
     return pool[Math.min(pool.length - 1, Math.floor(roll * pool.length))];
@@ -2546,6 +2731,7 @@
     const ex = pickExampleSentence({ word: vocab.word, reading }, rows);
     return {
       word: vocab.word, reading, meaning: vocab.meaning || '',
+      senseKey: senseKeyOf(vocab),
       exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : '',
       audio: (ex && ex.audio) || (lesson.audioFiles ? lesson.audioFiles[0] : null),
       source: `경어 (${lesson.title})`, cardType: 'vocab'
@@ -2557,7 +2743,7 @@
     const ex = pickExampleSentence(vocab, [{ ja: plain, ko: diary.contentKo }]);
     return {
       word: vocab.word, reading: vocab.reading || '',
-      meaning: vocab.meaning || '',
+      meaning: vocab.meaning || '', senseKey: senseKeyOf(vocab),
       exampleJa: ex ? ex.ja : '', exampleKo: ex ? ex.ko : (diary.titleKo || ''),
       source: `학습 일기 (${diary.titleKo})`, cardType: 'vocab'
     };
@@ -2614,7 +2800,7 @@
       (index[key] = index[key] || []).push(entry);
     };
     for (const w of db.vocab || []) add({
-      word: w.word, reading: w.reading, meaning: w.meaning,
+      word: w.word, reading: w.reading, meaning: w.meaning, senseKey: senseKeyOf(w),
       exampleJa: w.exampleJa, exampleKo: w.exampleKo,
       categoryLabel: w.categoryLabel, topicLabel: w.topicLabel, cardType: 'vocab'
     });
@@ -2625,7 +2811,7 @@
     });
     for (const q of db.animeQuotes || []) {
       for (const v of q.vocabulary || []) add({
-        word: v.word, reading: v.reading, meaning: v.meaning,
+        word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
         exampleJa: q.quoteJa, exampleKo: q.quoteKo, audio: q.audio,
         source: `애니 명대사 (${q.animeTitleKo})`, cardType: 'vocab'
       });
@@ -2639,25 +2825,111 @@
     contentIndexCache = index;
     return index;
   }
+  // Cycle 65 identity-filtered enrichment. A canonical candidate may
+  // only merge into an entry of the same variant: same card type,
+  // non-contradictory normalized reading, and sense-compatible
+  // (sense known on one side only requires an exact meaning match).
+  // A reading-less entry whose candidates split across readings
+  // (homographs) merges nothing reading/example-bearing from the
+  // split set — guessing would weld the wrong reading onto the card.
+  function candidateMatchesEntry(candidate, entry) {
+    if (!candidate || !entry) return false;
+    if (inferCardType(candidate) !== inferCardType(entry)) return false;
+    const cr = normalizedReading(candidate.reading);
+    const er = normalizedReading(entry.reading);
+    if (cr && er && cr !== er) return false;
+    const cs = senseKeyOf(candidate);
+    const es = senseKeyOf(entry);
+    if (cs && es && cs !== es) return false;
+    if (!!cs !== !!es) {
+      const cm = String(candidate.meaning || '').trim();
+      const em = String(entry.meaning || '').trim();
+      if (!cm || !em || cm !== em) return false;
+    }
+    return true;
+  }
+  // Adopt an explicit senseKey when canonical data has exactly one
+  // sense for this word+type+meaning (reading compatible). Meaning
+  // wording variants without a senseKey in data stay sense-less, so
+  // they keep sharing one card.
+  function inferSenseKey(entry, candidates) {
+    if (!entry || senseKeyOf(entry)) return senseKeyOf(entry);
+    const meaning = String(entry.meaning || '').trim();
+    if (!meaning) return '';
+    const senses = new Set();
+    for (const c of candidates || []) {
+      const cs = senseKeyOf(c);
+      if (!cs) continue;
+      if (inferCardType(c) !== inferCardType(entry)) continue;
+      if (String(c.meaning || '').trim() !== meaning) continue;
+      const cr = normalizedReading(c.reading);
+      const er = normalizedReading(entry.reading);
+      if (cr && er && cr !== er) continue;
+      senses.add(cs);
+    }
+    if (senses.size === 1) {
+      entry.senseKey = [...senses][0];
+      return entry.senseKey;
+    }
+    return '';
+  }
   function enrichEntryContent(entry) {
     if (!entry || !entry.word) return entry;
     const candidates = contentIndex()[String(entry.word).trim()] || [];
-    for (const candidate of candidates) mergeCardContent(entry, candidate);
+    inferSenseKey(entry, candidates);
+    const compatible = candidates.filter((c) => candidateMatchesEntry(c, entry));
+    if (!normalizedReading(entry.reading)) {
+      const readings = new Set(compatible
+        .map((c) => normalizedReading(c.reading)).filter(Boolean));
+      if (readings.size > 1) {
+        // Homograph split: only reading-less candidates may merge,
+        // and only fields that cannot carry the wrong variant.
+        for (const candidate of compatible) {
+          if (normalizedReading(candidate.reading)) continue;
+          if (candidate.meaning && !entry.meaning) entry.meaning = candidate.meaning;
+          if (candidate.categoryLabel && !entry.categoryLabel) {
+            entry.categoryLabel = candidate.categoryLabel;
+          }
+          if (candidate.topicLabel && !entry.topicLabel) entry.topicLabel = candidate.topicLabel;
+        }
+        return entry;
+      }
+    }
+    for (const candidate of compatible) mergeCardContent(entry, candidate);
     return entry;
   }
   // Deck refresh: existing cards pick up readings/examples that
-  // newer data or better extraction now provide. Schedule, source
-  // and queue state are untouched; saves once when anything moved.
+  // newer data or better extraction now provide, adopt an explicit
+  // senseKey via exact meaning match, and re-key when their identity
+  // sharpens (reading filled / sense adopted). Schedule, source and
+  // queue state are untouched; a re-key collision keeps the more
+  // progressed card's schedule and merges the other's content.
   function refreshDeckContent() {
-    const index = contentIndex();
     let changedCards = 0;
-    for (const card of Object.values(profile.fsrsDeck || {})) {
-      const candidates = index[String(card.word || '').trim()] || [];
-      let changed = false;
-      for (const candidate of candidates) {
-        if (mergeCardContent(card, candidate)) changed = true;
+    for (const [oldKey, card] of Object.entries(profile.fsrsDeck || {})) {
+      if (!card || !card.word) continue;
+      const before = JSON.stringify([card.reading, card.meaning, card.exampleJa,
+        card.exampleKo, card.audio, card.categoryLabel, card.topicLabel,
+        card.senseKey || '', card.cardKey || '']);
+      enrichEntryContent(card);
+      card.senseKey = senseKeyOf(card);
+      card.cardKey = deckKeyForEntry(card);
+      if (card.cardKey !== oldKey) {
+        delete profile.fsrsDeck[oldKey];
+        const clash = profile.fsrsDeck[card.cardKey];
+        if (!clash) {
+          profile.fsrsDeck[card.cardKey] = card;
+        } else if (cardProgressScore(card) > cardProgressScore(clash)) {
+          mergeCardContent(card, clash);
+          profile.fsrsDeck[card.cardKey] = card;
+        } else {
+          mergeCardContent(clash, card);
+        }
       }
-      if (changed) changedCards++;
+      const after = JSON.stringify([card.reading, card.meaning, card.exampleJa,
+        card.exampleKo, card.audio, card.categoryLabel, card.topicLabel,
+        card.senseKey || '', card.cardKey || '']);
+      if (before !== after) changedCards++;
     }
     if (changedCards) saveProfile();
     return changedCards;
@@ -2665,30 +2937,37 @@
 
   function registerWord(entry) {
     if (!entry || !entry.word) return false;
-    const key = entry.word.trim();
-    if (!key) return false;
-    const existing = profile.fsrsDeck[key];
+    const word = String(entry.word).trim();
+    if (!word) return false;
+    // Cycle 65: enrich first (identity-filtered; may adopt an
+    // explicit senseKey / unique reading), then look up the exact
+    // variant. A different variant of the same headword is a new
+    // card; a compatible legacy card is adopted and re-keyed.
+    const enriched = enrichEntryContent({ ...entry, word });
+    const key = deckKeyForEntry(enriched);
+    let existing = cardForEntry(enriched);
     if (!existing) {
-      enrichEntryContent(entry);
       // Collecting implies seen; record it in the same save.
       if (!profile.seenWords || typeof profile.seenWords !== 'object') profile.seenWords = {};
       if (!profile.seenWords[key]) profile.seenWords[key] = Date.now();
       profile.fsrsDeck[key] = {
-        word: key,
-        reading: entry.reading || '',
-        meaning: entry.meaning || '',
-        exampleJa: entry.exampleJa || '',
-        exampleKo: entry.exampleKo || '',
-        source: entry.source || '시부야 탐험',
+        word,
+        cardKey: key,
+        senseKey: senseKeyOf(enriched),
+        reading: enriched.reading || '',
+        meaning: enriched.meaning || '',
+        exampleJa: enriched.exampleJa || '',
+        exampleKo: enriched.exampleKo || '',
+        source: enriched.source || '시부야 탐험',
         // Cycle 34: additive fields so review distractors can match
         // the card's category/topic without parsing the source label.
-        categoryLabel: entry.categoryLabel || parseSourceCategory(entry.source) || '',
-        topicLabel: entry.topicLabel || '',
+        categoryLabel: enriched.categoryLabel || parseSourceCategory(enriched.source) || '',
+        topicLabel: enriched.topicLabel || '',
         // Cycle 35: grammar/keigo-expression/idiom cards are typed so
         // review modes and distractor pools can treat them separately
         // from vocab cards.
-        cardType: inferCardType(entry),
-        audio: entry.audio || null,
+        cardType: inferCardType(enriched),
+        audio: enriched.audio || null,
         stability: 0,
         difficulty: 5,
         reps: 0,
@@ -2702,7 +2981,7 @@
         // active exactly as before.
         queueState: 'waiting',
         queuedAt: new Date().toISOString(),
-        queuePriority: queuePriorityForEntry(entry),
+        queuePriority: queuePriorityForEntry(enriched),
         nextReviewAt: null
       };
       saveProfile();
@@ -2712,34 +2991,71 @@
       if (!entry.silent) {
         try {
           window.dispatchEvent(new CustomEvent('kotoba:new-word', {
-            detail: { word: key, reading: entry.reading || '', meaning: entry.meaning || '', source: entry.source || '' }
+            detail: { word, cardKey: key, reading: enriched.reading || '', meaning: enriched.meaning || '', source: enriched.source || '' }
           }));
         } catch (e) { /* card is cosmetic; never break registration */ }
       }
       promoteQueuedWords();
       return true;
     }
-    // Already collected before cycle 9: backfill the seen mark once.
-    markSeenWords(key);
+    // Already collected: backfill the seen mark once (identity key).
+    markSeenWords(enriched);
     // Cycle 34: old-save cards gain category/topic when a later
     // registration path knows them (additive, schedule untouched).
-    const cat = entry.categoryLabel || parseSourceCategory(entry.source);
-    const typed = CARD_TYPES.includes(entry.cardType) ? entry.cardType : null;
+    const cat = enriched.categoryLabel || parseSourceCategory(enriched.source);
+    const typed = CARD_TYPES.includes(enriched.cardType) ? enriched.cardType : null;
     // Cycle 46: meeting a waiting card again through a more important
     // path (beginner track, daily words, a sign in the world) raises
     // its queue priority instead of leaving it behind bulk imports.
-    const priority = queuePriorityForEntry(entry);
+    const priority = queuePriorityForEntry(enriched);
     const priorityRaised = existing.queueState === 'waiting'
       && priority > (Number(existing.queuePriority) || 0);
     // Cycle 47: re-registering merges better content (reading,
     // containing example, line audio) instead of freezing whatever
-    // the first registration happened to carry.
-    const contentMerged = mergeCardContent(existing, enrichEntryContent({ ...entry }));
-    if (contentMerged || (cat && !existing.categoryLabel) || (entry.topicLabel && !existing.topicLabel)
+    // the first registration happened to carry. Cycle 65: the merge
+    // source is identity-filtered, and a legacy card whose identity
+    // sharpens (sense/reading adopted) is re-keyed in place.
+    const contentMerged = mergeCardContent(existing, enriched);
+    let rekeyed = false;
+    if (!senseKeyOf(existing) && senseKeyOf(enriched)) existing.senseKey = senseKeyOf(enriched);
+    const sharpKey = deckKeyForEntry(existing);
+    if (sharpKey && sharpKey !== cardKeyOf(existing)) {
+      const oldKey = cardKeyOf(existing);
+      if (profile.fsrsDeck[oldKey] === existing) delete profile.fsrsDeck[oldKey];
+      const clash = profile.fsrsDeck[sharpKey];
+      if (!clash) {
+        existing.cardKey = sharpKey;
+        profile.fsrsDeck[sharpKey] = existing;
+      } else if (cardProgressScore(existing) > cardProgressScore(clash)) {
+        mergeCardContent(existing, clash);
+        existing.cardKey = sharpKey;
+        profile.fsrsDeck[sharpKey] = existing;
+      } else {
+        mergeCardContent(clash, existing);
+        existing = clash;
+      }
+      rekeyed = true;
+    } else if (!existing.cardKey) {
+      existing.cardKey = sharpKey;
+      rekeyed = true;
+    }
+    if (contentMerged || rekeyed || (cat && !existing.categoryLabel)
+      || (enriched.topicLabel && !existing.topicLabel)
       || (typed && existing.cardType !== typed) || priorityRaised) {
       if (cat && !existing.categoryLabel) existing.categoryLabel = cat;
-      if (entry.topicLabel && !existing.topicLabel) existing.topicLabel = entry.topicLabel;
-      if (typed) existing.cardType = typed;
+      if (enriched.topicLabel && !existing.topicLabel) existing.topicLabel = enriched.topicLabel;
+      if (typed && existing.cardType !== typed) {
+        existing.cardType = typed;
+        // Type is part of identity; keep the deck key in sync.
+        const oldKey = cardKeyOf(existing);
+        const typedKey = deckKeyForEntry(existing);
+        if (typedKey !== oldKey) {
+          if (profile.fsrsDeck[oldKey] === existing) delete profile.fsrsDeck[oldKey];
+          existing.cardKey = typedKey;
+          if (!profile.fsrsDeck[typedKey]) profile.fsrsDeck[typedKey] = existing;
+          else mergeCardContent(profile.fsrsDeck[typedKey], existing);
+        }
+      }
       if (priorityRaised) existing.queuePriority = priority;
       saveProfile();
     }
@@ -2766,13 +3082,16 @@
     const nowMs = Date.now();
     const missCounts = {};
     for (const e of (Array.isArray(profile.reviewLog) ? profile.reviewLog : [])) {
-      if (e.correct === false) missCounts[e.word] = (missCounts[e.word] || 0) + 1;
+      if (e.correct === false) {
+        const k = e.cardKey || e.word;
+        missCounts[k] = (missCounts[k] || 0) + 1;
+      }
     }
     const waiting = Object.values(profile.fsrsDeck)
       .filter((item) => item.queueState === 'waiting')
       .map((item) => ({
         item,
-        score: queuePriorityOf(item, nowMs, missCounts[item.word] || 0)
+        score: queuePriorityOf(item, nowMs, missCounts[cardKeyOf(item)] || missCounts[item.word] || 0)
       }))
       .sort((a, b) => (b.score - a.score)
         || String(a.item.queuedAt || '').localeCompare(String(b.item.queuedAt || ''))
@@ -2801,7 +3120,7 @@
   }
 
   function isDueWord(wordKey) {
-    const item = profile.fsrsDeck[String(wordKey || '').trim()];
+    const item = profile.fsrsDeck[resolveCardKey(wordKey)];
     if (!item || item.queueState === 'waiting') return false;
     return !item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= Date.now();
   }
@@ -2855,8 +3174,9 @@
         const m = byMode[e.mode] || (byMode[e.mode] = { mode: e.mode, seen: 0, correct: 0 });
         m.seen++; if (e.correct) m.correct++;
       }
-      const w = byWord[e.word] || (byWord[e.word] = {
-        word: e.word, seen: 0, correct: 0, misses: 0, lastMode: '', lastCorrect: true
+      const statKey = e.cardKey || e.word;
+      const w = byWord[statKey] || (byWord[statKey] = {
+        word: e.word, cardKey: e.cardKey || '', seen: 0, correct: 0, misses: 0, lastMode: '', lastCorrect: true
       });
       w.seen++; if (e.correct) w.correct++; else w.misses++;
       w.lastMode = e.mode; w.lastCorrect = e.correct === true;
@@ -2873,7 +3193,7 @@
     return { byMode, byWord, focusMode };
   }
   function weakScore(card, stats) {
-    const w = stats.byWord[card.word];
+    const w = stats.byWord[cardKeyOf(card)] || stats.byWord[card.word];
     let score = (card.lapses || 0) * 2;
     if (w) score += w.misses * 2 + (w.lastCorrect ? 0 : 2);
     return score;
@@ -2887,7 +3207,7 @@
   function chooseReviewMode(card) {
     if (!card || !(card.reps > 0)) return 'recognition';
     const stats = reviewLogStats();
-    const wordStats = stats.byWord[card.word];
+    const wordStats = stats.byWord[cardKeyOf(card)] || stats.byWord[card.word];
     const scaffold = () => (modeFeasible(card, 'listening') ? 'listening' : 'recognition');
     if ((card.lapses || 0) >= 2 && (card.reps || 0) % 2 === 0) return scaffold();
     if (wordStats && !wordStats.lastCorrect && wordStats.seen % 2 === 1
@@ -2901,14 +3221,14 @@
       return wordStats.lastMode;
     }
     if (stats.focusMode && modeFeasible(card, stats.focusMode.mode)
-      && hashWord(card.word + '|' + (card.reps || 0)) % 5 < 2) {
+      && hashWord(cardKeyOf(card) + '|' + (card.reps || 0)) % 5 < 2) {
       if ((card.lapses || 0) >= 2
         && (stats.focusMode.mode === 'typing' || stats.focusMode.mode === 'reverse')) {
         return scaffold();
       }
       return stats.focusMode.mode;
     }
-    const start = (hashWord(card.word) + (card.reps || 0)) % REVIEW_MODES.length;
+    const start = (hashWord(cardKeyOf(card)) + (card.reps || 0)) % REVIEW_MODES.length;
     for (let i = 0; i < REVIEW_MODES.length; i++) {
       const mode = REVIEW_MODES[(start + i) % REVIEW_MODES.length];
       if (modeFeasible(card, mode)) return mode;
@@ -2931,20 +3251,20 @@
       .filter((x) => x.score > 0)
       .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
       .slice(0, weakQuota);
-    const weakWords = new Set(weakPool.map((x) => x.card.word));
+    const weakWords = new Set(weakPool.map((x) => cardKeyOf(x.card)));
     const selected = [];
     const selectedWords = new Set();
     for (const x of weakPool) {
-      selected.push(x.card); selectedWords.add(x.card.word);
+      selected.push(x.card); selectedWords.add(cardKeyOf(x.card));
     }
     for (const card of due) {
       if (selected.length >= limit) break;
-      if (!selectedWords.has(card.word)) {
-        selected.push(card); selectedWords.add(card.word);
+      if (!selectedWords.has(cardKeyOf(card))) {
+        selected.push(card); selectedWords.add(cardKeyOf(card));
       }
     }
-    const weakSelected = selected.filter((c) => weakWords.has(c.word));
-    const restSelected = selected.filter((c) => !weakWords.has(c.word));
+    const weakSelected = selected.filter((c) => weakWords.has(cardKeyOf(c)));
+    const restSelected = selected.filter((c) => !weakWords.has(cardKeyOf(c)));
     const queue = [];
     while (weakSelected.length || restSelected.length) {
       if (restSelected.length) queue.push(restSelected.shift());
@@ -2952,7 +3272,7 @@
       if (restSelected.length) queue.push(restSelected.shift());
     }
     const modesByWord = {};
-    for (const card of queue) modesByWord[card.word] = chooseReviewMode(card);
+    for (const card of queue) modesByWord[cardKeyOf(card)] = chooseReviewMode(card);
     let focusCount = 0;
     if (stats.focusMode) {
       const focusQuota = Math.ceil(limit * 0.4);
@@ -2963,30 +3283,31 @@
         .sort((a, b) => weakScore(b, stats) - weakScore(a, stats));
       for (const card of candidates) {
         if (focusCount >= focusQuota) break;
-        modesByWord[card.word] = focusMode;
+        modesByWord[cardKeyOf(card)] = focusMode;
         focusCount++;
       }
       // Cards already on the focus mode beyond the quota keep it only
       // if they are weak words; otherwise rotate them back out so the
       // session stays mixed.
       for (const card of queue) {
-        if (modesByWord[card.word] === focusMode && !weakWords.has(card.word)
+        if (modesByWord[cardKeyOf(card)] === focusMode && !weakWords.has(cardKeyOf(card))
           && !candidates.slice(0, focusQuota).includes(card)) {
-          const start = (hashWord(card.word) + (card.reps || 0)) % REVIEW_MODES.length;
+          const start = (hashWord(cardKeyOf(card)) + (card.reps || 0)) % REVIEW_MODES.length;
           for (let i = 0; i < REVIEW_MODES.length; i++) {
             const mode = REVIEW_MODES[(start + i) % REVIEW_MODES.length];
             if (mode !== focusMode && modeFeasible(card, mode)) {
-              modesByWord[card.word] = mode;
+              modesByWord[cardKeyOf(card)] = mode;
               break;
             }
           }
         }
       }
-      focusCount = queue.filter((c) => modesByWord[c.word] === focusMode).length;
+      focusCount = queue.filter((c) => modesByWord[cardKeyOf(c)] === focusMode).length;
     }
     return {
       queue,
       modesByWord,
+      modesByCardKey: modesByWord,
       focusMode: stats.focusMode,
       focusCount,
       weakCount: weakWords.size,
@@ -3153,7 +3474,7 @@
         || (card && w.source && card.source && w.source === card.source)) same.push(w[field]);
       else sameType.push(w[field]);
     }
-    const rng = createSeededRng(hashWord(card.word + '|' + mode + '|' + (card.reps || 0)) || 1);
+    const rng = createSeededRng(hashWord(cardKeyOf(card) + '|' + mode + '|' + (card.reps || 0)) || 1);
     const shuffle = (arr) => {
       const a = arr.slice();
       for (let i = a.length - 1; i > 0; i--) {
@@ -3197,6 +3518,7 @@
     if (!Array.isArray(profile.reviewLog)) profile.reviewLog = [];
     const rec = {
       word: entry.word,
+      cardKey: typeof entry.cardKey === 'string' ? entry.cardKey : '',
       mode: REVIEW_MODES.includes(entry.mode) ? entry.mode : 'recognition',
       correct: entry.correct === true,
       rating: Math.min(4, Math.max(1, Math.floor(Number(entry.rating) || 1))),
@@ -3228,7 +3550,8 @@
       const key = e.source || e.mode;
       const m = byMode[key] || (byMode[key] = { mode: key, seen: 0, correct: 0 });
       m.seen++; if (e.correct) m.correct++;
-      const w = byWord[e.word] || (byWord[e.word] = { word: e.word, seen: 0, correct: 0, lastAt: '' });
+      const statKey = e.cardKey || e.word;
+      const w = byWord[statKey] || (byWord[statKey] = { word: e.word, cardKey: e.cardKey || '', seen: 0, correct: 0, lastAt: '' });
       w.seen++; if (e.correct) w.correct++;
       if (e.at > w.lastAt) w.lastAt = e.at;
     }
@@ -3260,6 +3583,9 @@
   // opts: { onlyIfDue: true } = never touch the schedule of a card that
   // is not due, so repeat-farming a known word cannot inflate intervals.
   function submitReview(wordKey, rating, opts) {
+    // Cycle 65: accepts an identity key, an entry/card object, or a
+    // legacy headword (resolved to a unique/due variant).
+    wordKey = resolveCardKey(wordKey);
     const item = profile.fsrsDeck[wordKey];
     if (!item) return null;
     if (opts && opts.onlyIfDue && !isDueWord(wordKey)) {
@@ -3276,7 +3602,7 @@
           elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed })
       : rating;
     if (opts && opts.mode) {
-      recordReviewAnswer({ word: wordKey, mode: opts.mode,
+      recordReviewAnswer({ word: item.word, cardKey: wordKey, mode: opts.mode,
         correct: opts.correct === true
           || (opts.correct === undefined && effectiveRating >= 3),
         rating: effectiveRating, source: opts.source,
@@ -3286,7 +3612,7 @@
     const now = new Date();
     const updated = calculateFSRS(item, effectiveRating, now,
       schedulingOptionsFor(wordKey, now));
-    profile.fsrsDeck[wordKey] = { ...item, ...updated };
+    profile.fsrsDeck[wordKey] = { ...item, ...updated, cardKey: wordKey, senseKey: senseKeyOf(item) };
     if (opts && opts.reward === false) {
       saveProfile();
       return { item: profile.fsrsDeck[wordKey], reward: null, rating: effectiveRating };
@@ -3328,7 +3654,7 @@
     const exposure = ['assisted', 'exposed'].includes(o.exposure) ? o.exposure : 'clean';
     const correctRating = exposure === 'assisted' ? 2 : 3;
     const logRating = correct ? (exposure === 'exposed' ? 2 : correctRating) : 1;
-    const logEntry = (key) => ({ word: key, mode: 'recognition',
+    const logEntry = (word, cardKey) => ({ word, cardKey: cardKey || '', mode: 'recognition',
       correct: !!correct, rating: logRating, source: src,
       hintUsed: exposure !== 'clean', exposure });
     const list = (Array.isArray(words) ? words : [words]).filter(Boolean);
@@ -3337,24 +3663,31 @@
     const nowMs = Date.now();
     const log = Array.isArray(profile.reviewLog) ? profile.reviewLog : [];
     for (const entry of list) {
-      const key = String((typeof entry === 'string' ? entry : entry.word) || '').trim();
-      if (!key || seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      const recent = log.some((e) => e.word === key && e.source === src
-        && e.at && nowMs - new Date(e.at).getTime() < QUIZ_SIGNAL_COOLDOWN_MS);
-      if (recent) { results.push({ word: key, action: 'cooldown' }); continue; }
-      let item = profile.fsrsDeck[key];
+      const word = String((typeof entry === 'string' ? entry : entry.word) || '').trim();
+      if (!word) continue;
+      // Cycle 65: entry objects signal their exact variant; a bare
+      // headword (chant token) signals whichever variant card exists
+      // (due first), recorded under that card's identity key.
+      let item = typeof entry === 'object' ? cardForEntry(entry) : anyCardForWord(word);
       if (!item && typeof entry === 'object' && entry.meaning && o.registerMissing !== false) {
         registerWord(entry);
-        item = profile.fsrsDeck[key];
+        item = cardForEntry(entry);
       }
+      const key = item ? cardKeyOf(item)
+        : (typeof entry === 'object' ? deckKeyForEntry(entry) : word);
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      const recent = log.some((e) => (e.cardKey ? e.cardKey === key : e.word === word)
+        && e.source === src
+        && e.at && nowMs - new Date(e.at).getTime() < QUIZ_SIGNAL_COOLDOWN_MS);
+      if (recent) { results.push({ word, cardKey: key, action: 'cooldown' }); continue; }
       if (!item) {
-        markSeenWords(key);
+        markSeenWords(entry);
         if (o.log !== false) {
-          recordReviewAnswer(logEntry(key));
+          recordReviewAnswer(logEntry(word, typeof entry === 'object' ? key : ''));
           saveProfile();
         }
-        results.push({ word: key, action: 'seen' });
+        results.push({ word, cardKey: key, action: 'seen' });
         continue;
       }
       // A just-registered missed word may auto-promote on register;
@@ -3367,29 +3700,29 @@
           item.nextReviewAt = item.promotedAt;
         }
         if (o.log !== false) {
-          recordReviewAnswer(logEntry(key));
+          recordReviewAnswer(logEntry(word, key));
         }
         saveProfile();
-        results.push({ word: key, action: correct ? 'waiting-logged' : 'activated' });
+        results.push({ word, cardKey: key, action: correct ? 'waiting-logged' : 'activated' });
         continue;
       }
       const due = isDueWord(key);
       if (correct && exposure === 'exposed') {
         // Recognition check only — schedule untouched (see header).
-        if (o.log !== false) { recordReviewAnswer(logEntry(key)); saveProfile(); }
-        results.push({ word: key, action: 'exposed-logged', exposure });
+        if (o.log !== false) { recordReviewAnswer(logEntry(word, key)); saveProfile(); }
+        results.push({ word, cardKey: key, action: 'exposed-logged', exposure });
       } else if (due || (!correct && o.lapseNotDue !== false)) {
         const res = submitReview(key, correct ? correctRating : 1,
           { reward: false, mode: 'recognition', correct: !!correct, source: src,
             hintUsed: exposure !== 'clean', exposure });
         const bond = (correct && due) ? addPetBond(1, { kind: 'combat' }) : null;
-        results.push({ word: key, action: 'reviewed', item: res && res.item, bond, exposure });
+        results.push({ word, cardKey: key, action: 'reviewed', item: res && res.item, bond, exposure });
       } else {
         if (o.log !== false) {
-          recordReviewAnswer(logEntry(key));
+          recordReviewAnswer(logEntry(word, key));
           saveProfile();
         }
-        results.push({ word: key, action: 'logged' });
+        results.push({ word, cardKey: key, action: 'logged' });
       }
     }
     return results;
@@ -3428,8 +3761,8 @@
       }
     }
     if (best) return best;
-    return list.find((w) => isDueWord(w.word))
-      || list.find((w) => !!profile.fsrsDeck[w.word])
+    return list.find((w) => { const c = cardForEntry(w); return c && isDueWord(cardKeyOf(c)); })
+      || list.find((w) => !!cardForEntry(w))
       || list[0];
   }
 
@@ -3615,6 +3948,7 @@
           word: w.word,
           reading: w.reading,
           meaning: w.meaning,
+          senseKey: w.senseKey,
           exampleJa: w.exampleJa,
           exampleKo: w.exampleKo,
           source: `입문 트랙 (${w.topicLabel})`,
@@ -3865,10 +4199,13 @@
   // other half keeps the old random mix for new-word discovery.
   function pickWeightedVocabTarget() {
     if (Math.random() >= 0.5 || db.vocab.length < 4) return null;
-    const dueKeys = new Set(getDueReviews().map((i) => i.word));
-    const duePool = db.vocab.filter((w) => dueKeys.has(w.word));
+    const dueKeys = new Set(getDueReviews().map((i) => cardKeyOf(i)));
+    const duePool = db.vocab.filter((w) => {
+      const c = cardForEntry(w);
+      return c && dueKeys.has(cardKeyOf(c));
+    });
     if (duePool.length) return pickRandom(duePool);
-    const seenPool = db.vocab.filter((w) => profile.fsrsDeck[w.word] || isSeenWord(w.word));
+    const seenPool = db.vocab.filter((w) => cardForEntry(w) || isSeenWord(w));
     return seenPool.length ? pickRandom(seenPool) : null;
   }
 
@@ -3897,6 +4234,7 @@
         word: target.word,
         reading: target.reading,
         meaning: target.meaning,
+        senseKey: senseKeyOf(target),
         exampleJa: target.exampleJa,
         exampleKo: target.exampleKo,
         source: `간판 해독 (${target.categoryLabel})`,
@@ -3992,20 +4330,25 @@
     // lesson) that contains a due word, else a seen/collected word.
     let forced = null;
     if (Math.random() < 0.5) {
-      const dueKeys = new Set(getDueReviews().map((i) => i.word));
-      const hasWord = (words, pred) => (words || []).some((v) => pred(v.word));
+      const dueCards = getDueReviews();
+      const dueKeys = new Set(dueCards.map((i) => cardKeyOf(i)));
+      const dueWords = new Set(dueCards.map((i) => i.word));
+      const hasWord = (words, pred) => (words || []).some((v) => pred(v));
       const animePool = db.animeQuotes || [];
       const keigoPool = (db.keigo || []).filter((l) => l.quiz && l.quiz.length);
       const dueSources = [
-        ...animePool.filter((q) => hasWord(q.vocabulary, (w) => dueKeys.has(w)))
+        ...animePool.filter((q) => hasWord(q.vocabulary, (v) => {
+            const c = cardForEntry(v);
+            return c && dueKeys.has(cardKeyOf(c));
+          }))
           .map((q) => ({ type: 'anime', item: q })),
-        ...keigoPool.filter((l) => hasWord(l.vocab, (w) => dueKeys.has(w)))
+        ...keigoPool.filter((l) => hasWord(l.vocab, (v) => dueWords.has(v.word)))
           .map((l) => ({ type: 'keigo', item: l }))
       ];
       if (dueSources.length) {
         forced = pickRandom(dueSources);
       } else {
-        const seenPred = (w) => !!(profile.fsrsDeck[w] || isSeenWord(w));
+        const seenPred = (v) => !!(cardForEntry(v) || isSeenWord(v));
         const seenSources = [
           ...animePool.filter((q) => hasWord(q.vocabulary, seenPred))
             .map((q) => ({ type: 'anime', item: q })),
@@ -4031,12 +4374,12 @@
         explanation: q.quiz.explanation,
         choices: shuffle(opts),
         srsWords: (q.vocabulary || []).map((v) => ({
-          word: v.word, reading: v.reading, meaning: v.meaning,
+          word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
           exampleJa: q.quoteJa, exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
         })),
         // Cycle 37: single tested item for the schedule signal.
         srsWord: pickQuizSignalWord((q.vocabulary || []).map((v) => ({
-          word: v.word, reading: v.reading, meaning: v.meaning,
+          word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
           exampleJa: q.quoteJa, exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
         })), [q.quiz.options[q.quiz.correctIndex], q.quoteJa])
       };
@@ -4180,7 +4523,7 @@
         options: opts,
         answerIndex: opts.indexOf(v.meaning),
         explanation: `${v.word}(${v.reading}) = ${v.meaning}`,
-        srsWord: { word: v.word, reading: v.reading, meaning: v.meaning,
+        srsWord: { word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
           exampleJa: v.exampleJa, exampleKo: v.exampleKo, source: `단어 (${v.categoryLabel})`,
           categoryLabel: v.categoryLabel, topicLabel: v.topicLabel }
       });
@@ -4457,6 +4800,12 @@
     queuePriorityForEntry,
     queuePriorityOf,
     registerWord,
+    deckKeyForEntry,
+    cardKeyOf,
+    cardForEntry,
+    anyCardForWord,
+    resolveCardKey,
+    normalizedReading,
     keigoVocabEntry,
     diaryVocabEntry,
     refreshDeckContent,

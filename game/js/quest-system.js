@@ -1050,7 +1050,8 @@
     if (!isPlainObject(state.mobDex)) state.mobDex = {};
     let changed = false;
     for (const mob of Object.values(D.MONSTERS)) {
-      const card = study.profile.fsrsDeck[mob.nameJa];
+      const card = study.anyCardForWord
+        ? study.anyCardForWord(mob.nameJa) : study.profile.fsrsDeck[mob.nameJa];
       if (card && card.source === '시부야 RPG 토벌' && !state.mobDex[mob.id]) {
         state.mobDex[mob.id] = { kills: 0, firstAt: null, seeded: true };
         changed = true;
@@ -1353,7 +1354,7 @@
     const Study = window.KotobaStudy;
     let word = null;
     if (Study && Study.pickUncollectedWord) word = Study.pickUncollectedWord();
-    if (word && Study.markSeenWords) Study.markSeenWords(word.word);
+    if (word && Study.markSeenWords) Study.markSeenWords(word);
     if (Study && Study.registerWord) {
       Study.registerWord({
         word: '郵便ポスト', reading: 'ゆうびんポスト', meaning: '우체통',

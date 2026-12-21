@@ -238,11 +238,11 @@
     const Study = window.KotobaStudy;
     if (!mob || !mob.wisp || mob.wispGranted || !Study || !Study.registerWord) return false;
     let entry = mob.wispWord || null;
-    if (entry && Study.profile && Study.profile.fsrsDeck[entry.word]) entry = null;
+    if (entry && Study.cardForEntry && Study.cardForEntry(entry)) entry = null;
     if (!entry && Study.pickUncollectedWord) entry = Study.pickUncollectedWord();
     if (!entry) return false;
     const added = Study.registerWord({
-      word: entry.word, reading: entry.reading, meaning: entry.meaning,
+      word: entry.word, reading: entry.reading, meaning: entry.meaning, senseKey: entry.senseKey,
       exampleJa: entry.exampleJa, exampleKo: entry.exampleKo,
       source: '言霊ウィスプ (언령 위습)'
     });

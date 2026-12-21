@@ -3461,9 +3461,14 @@
     if (!Study || !Study.submitCombatRecall || !Study.profile) return;
     const seen = new Set();
     (tokens || []).forEach((tk) => {
-      if (seen.has(tk) || !Study.profile.fsrsDeck[tk]) return;
-      seen.add(tk);
-      Study.submitCombatRecall(tk, true, 'chant', { exposure: 'assisted' });
+      // Cycle 65: tokens only know the headword; signal whichever
+      // variant card exists (due first) under its identity key.
+      const card = Study.anyCardForWord ? Study.anyCardForWord(tk) : Study.profile.fsrsDeck[tk];
+      if (!card) return;
+      const cardKey = Study.cardKeyOf ? Study.cardKeyOf(card) : tk;
+      if (seen.has(cardKey)) return;
+      seen.add(cardKey);
+      Study.submitCombatRecall(cardKey, true, 'chant', { exposure: 'assisted' });
     });
   }
   function endChant(completed) {
@@ -4342,7 +4347,7 @@
           if (Study.recordQuizOutcome && sig) {
             Study.recordQuizOutcome([sig], true, 'parry', { exposure: 'exposed' });
           }
-          pData.srsWords.forEach((w) => { if (!sig || w.word !== sig.word) Study.registerWord(w); });
+          pData.srsWords.forEach((w) => { if (!sig || (Study.deckKeyForEntry ? Study.deckKeyForEntry(w) !== Study.deckKeyForEntry(sig) : w.word !== sig.word)) Study.registerWord(w); });
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
         // Cycle 31: world-boss parries decay on a repeat day (yen

@@ -429,12 +429,12 @@
             // (first-try vs after-hint both count as correct here;
             // the miss was already recorded on the wrong pick).
             if (window.KotobaStudy.recordQuizOutcome) {
-              window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+              window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning, senseKey: cur.senseKey,
                 exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',
                 categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel }], true, 'daily',
                 wasAttempted ? { exposure: 'assisted' } : undefined);
             } else {
-              window.KotobaStudy.registerWord({ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+              window.KotobaStudy.registerWord({ word: cur.word, reading: cur.reading, meaning: cur.meaning, senseKey: cur.senseKey,
                 exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',
                 categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel });
             }
@@ -458,7 +458,7 @@
           if (firstWrong && window.KotobaStudy && window.KotobaStudy.recordQuizOutcome) {
             suppressProfileRender = true;
             try {
-              window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
+              window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning, senseKey: cur.senseKey,
                 exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',
                 categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel }], false, 'daily');
             } catch (e) {}
