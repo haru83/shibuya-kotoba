@@ -16,6 +16,11 @@
     typing: '읽기 타이핑', reverse: '뜻 보고 고르기'
   };
   const REVIEW_LOG_LIMIT = 300;
+  // Cycle 27 weekly goal: a Mon-Sun (KST) promise instead of a daily
+  // cliff — 4 active days + 30 reviews, one reward claim per week.
+  const WEEKLY_ACTIVE_TARGET = 4;
+  const WEEKLY_REVIEW_TARGET = 30;
+  const WEEKLY_REWARD = { stamps: 3, yen: 1000 };
 
   const CHARACTERS = [
     { id: 'shiba', name: '시바견', icon: 'dog', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
@@ -92,6 +97,43 @@
 
   function dateToSeed(date) {
     return parseInt(toDateStr(date).replace(/-/g, ''), 10) || 20260101;
+  }
+
+  // Cycle 27 date arithmetic on KST date strings (YYYY-MM-DD). Parsing
+  // as UTC midnight keeps day diffs exact regardless of device zone.
+  function parseDateStr(str) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
+    if (!m) return null;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  function formatDateStr(d) {
+    return d.toISOString().slice(0, 10);
+  }
+  function addDaysToDateStr(str, days) {
+    const d = parseDateStr(str);
+    if (!d) return '';
+    d.setUTCDate(d.getUTCDate() + days);
+    return formatDateStr(d);
+  }
+  function diffDateStr(fromStr, toStr) {
+    const a = parseDateStr(fromStr);
+    const b = parseDateStr(toStr);
+    if (!a || !b) return null;
+    return Math.round((b - a) / 86400000);
+  }
+  // Monday of the week containing the given KST date string.
+  function weekStartForDateStr(str) {
+    const d = parseDateStr(str);
+    if (!d) return '';
+    const dow = (d.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+    d.setUTCDate(d.getUTCDate() - dow);
+    return formatDateStr(d);
+  }
+  function dateStrFromIso(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : toDateStr(d);
   }
 
   function createSeededRng(seed) {
@@ -555,7 +597,11 @@
       npcAffinity: {},
       // Cycle 26 answer log (newest last, capped). Feeds weakness
       // analysis by mode and by word; additive for older saves.
-      reviewLog: []
+      reviewLog: [],
+      // Cycle 27 weekly goal state for the current Mon-Sun week.
+      // weekStart '' = not yet initialized; ensureWeeklyGoal derives
+      // progress from reviewLog so pre-cycle-27 activity still counts.
+      weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, claimed: false }
     };
   }
 
@@ -670,6 +716,23 @@
     }
     return out.slice(-REVIEW_LOG_LIMIT);
   }
+  // Cycle 27: weeklyGoal is additive; corrupt fields reset per-field.
+  function sanitizeWeeklyGoal(raw) {
+    const out = { weekStart: '', activeDays: [], reviews: 0, claimed: false };
+    if (!isPlainObject(raw)) return out;
+    if (typeof raw.weekStart === 'string' && parseDateStr(raw.weekStart)) {
+      out.weekStart = raw.weekStart;
+    }
+    if (Array.isArray(raw.activeDays)) {
+      out.activeDays = [...new Set(raw.activeDays
+        .filter((d) => typeof d === 'string' && parseDateStr(d)))].sort().slice(0, 7);
+    }
+    if (typeof raw.reviews === 'number' && Number.isFinite(raw.reviews) && raw.reviews > 0) {
+      out.reviews = Math.floor(raw.reviews);
+    }
+    out.claimed = raw.claimed === true;
+    return out;
+  }
   function sanitizeProfile(parsed) {
     const base = defaultProfile();
     const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
@@ -735,6 +798,7 @@
       }
     };
     merged.reviewLog = sanitizeReviewLog(parsed.reviewLog);
+    merged.weeklyGoal = sanitizeWeeklyGoal(parsed.weeklyGoal);
     merged.shopRegular = sanitizeShopRegular(parsed.shopRegular);
     merged.npcAffinity = sanitizeNpcAffinity(parsed.npcAffinity);
     merged.level = calculateLevel(merged.xp || 0);
@@ -822,6 +886,124 @@
     }
   }
 
+  // --- WEEKLY GOAL + RETURN SUMMARY (cycle 27) ---
+  // Progress is stored per week, but always merged with what the
+  // answer log proves, so a pre-cycle-27 player's current week (and
+  // any activity recorded before the state existed) still counts.
+  // Getters never save: render paths call them, and a save would
+  // dispatch kotoba:profile-updated back into the same render.
+  function ensureWeeklyGoal(now) {
+    const today = toDateStr(now || new Date());
+    const weekStart = weekStartForDateStr(today);
+    const weekEnd = addDaysToDateStr(weekStart, 6);
+    let state = sanitizeWeeklyGoal(profile.weeklyGoal);
+    if (state.weekStart !== weekStart) {
+      state = { weekStart, activeDays: [], reviews: 0, claimed: false };
+    }
+    const derivedDays = new Set(state.activeDays);
+    let derivedReviews = 0;
+    for (const e of profile.reviewLog || []) {
+      const day = dateStrFromIso(e.at);
+      if (day && day >= weekStart && day <= weekEnd) {
+        derivedDays.add(day);
+        derivedReviews++;
+      }
+    }
+    state.activeDays = [...derivedDays]
+      .filter((d) => d >= weekStart && d <= weekEnd).sort();
+    state.reviews = Math.max(state.reviews, derivedReviews);
+    profile.weeklyGoal = state;
+    return state;
+  }
+  function getWeeklyGoal(now) {
+    const today = toDateStr(now || new Date());
+    const state = ensureWeeklyGoal(now);
+    const activeCount = state.activeDays.length;
+    const complete = activeCount >= WEEKLY_ACTIVE_TARGET
+      && state.reviews >= WEEKLY_REVIEW_TARGET;
+    return {
+      weekStart: state.weekStart,
+      weekEnd: addDaysToDateStr(state.weekStart, 6),
+      activeDays: state.activeDays.slice(),
+      activeCount,
+      activeTarget: WEEKLY_ACTIVE_TARGET,
+      reviews: state.reviews,
+      reviewTarget: WEEKLY_REVIEW_TARGET,
+      complete,
+      claimed: state.claimed,
+      claimable: complete && !state.claimed,
+      reward: { ...WEEKLY_REWARD },
+      daysLeft: Math.max(0, diffDateStr(today, addDaysToDateStr(state.weekStart, 6)) || 0)
+    };
+  }
+  function markWeeklyActivity(now) {
+    const state = ensureWeeklyGoal(now);
+    const today = toDateStr(now || new Date());
+    if (!state.activeDays.includes(today)) {
+      state.activeDays.push(today);
+      state.activeDays.sort();
+    }
+    return state;
+  }
+  function recordWeeklyReview(now) {
+    const state = markWeeklyActivity(now);
+    state.reviews += 1;
+    return state;
+  }
+  function claimWeeklyGoalReward() {
+    const goal = getWeeklyGoal();
+    if (!goal.claimable) return null;
+    profile.weeklyGoal.claimed = true;
+    const reward = awardReward({ stamps: WEEKLY_REWARD.stamps, yen: WEEKLY_REWARD.yen });
+    return { goal: getWeeklyGoal(), reward };
+  }
+  // What a returning player needs on the title screen: how long they
+  // were away, whether the streak survives (freeze cover / repair /
+  // reset), the due total framed as today's bounded session, and the
+  // weakness focus waiting for them. Due is counted directly from the
+  // deck — getDueReviews() would promote new cards as a side effect.
+  function getReturnSummary(now) {
+    const today = toDateStr(now || new Date());
+    const last = profile.lastStudyDate || null;
+    const daysAway = last ? diffDateStr(last, today) : null;
+    const nowMs = (now || new Date()).getTime();
+    let dueCount = 0;
+    let waitingCount = 0;
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (item.queueState === 'waiting') waitingCount++;
+      else if (!item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs) dueCount++;
+    }
+    let streakState = 'new';
+    if (profile.brokenStreak) streakState = 'repair';
+    else if (daysAway === 0) streakState = 'today';
+    else if (daysAway === 1) streakState = 'yesterday';
+    else if (daysAway === 2 && profile.streakFreezes > 0) streakState = 'freeze-cover';
+    else if (daysAway !== null && daysAway >= 2) {
+      streakState = profile.streakDays >= 3 ? 'repair-available' : 'reset';
+    }
+    const weakness = getReviewWeakness();
+    const focusMode = weakness.weakestMode && weakness.weakestMode.seen >= 5
+      && weakness.weakestMode.accuracy < 80 ? weakness.weakestMode : null;
+    return {
+      today,
+      lastStudyDate: last,
+      daysAway,
+      isReturn: daysAway !== null && daysAway >= 2,
+      streakDays: profile.streakDays,
+      streakFreezes: profile.streakFreezes,
+      streakState,
+      brokenStreak: profile.brokenStreak
+        ? { ...profile.brokenStreak } : null,
+      dueCount,
+      waitingCount,
+      sessionCount: Math.min(REVIEW_SESSION_GOAL, dueCount),
+      backlogSessions: dueCount > 0 ? Math.ceil(dueCount / REVIEW_SESSION_GOAL) : 0,
+      focusMode,
+      weakWords: weakness.weakWords,
+      weekly: getWeeklyGoal(now)
+    };
+  }
+
   function evaluateStreakOnActivity() {
     const todayStr = toDateStr(new Date());
     if (!profile.lastStudyDate) {
@@ -873,6 +1055,7 @@
 
   function awardReward({ xp = 0, stamps = 0, yen = 0, purified = 0, questType = null }) {
     ensureDailyReset();
+    markWeeklyActivity();
     const streakInfo = evaluateStreakOnActivity();
     const oldLevel = profile.level;
     profile.xp += xp;
@@ -1221,12 +1404,21 @@
   // Cycle 15: promote waiting new cards to due, capped per KST day so a
   // big collection session cannot avalanche tomorrow's queue. Cards that
   // were already due (including every pre-cycle-15 card) are untouched.
+  // Cycle 27: promotion also pauses while a due backlog fills today's
+  // session — new inflow stops until the backlog drops below the
+  // session cap, then only the freed slots are filled.
   function promoteQueuedWords() {
     const today = toDateStr(new Date());
     if (!isPlainObject(profile.newCardPromotion) || profile.newCardPromotion.dateStr !== today) {
       profile.newCardPromotion = { dateStr: today, count: 0 };
     }
-    let quota = NEW_CARD_DAILY_LIMIT - (profile.newCardPromotion.count || 0);
+    const nowMs = Date.now();
+    const dueCount = Object.values(profile.fsrsDeck)
+      .filter((item) => item.queueState !== 'waiting'
+        && (!item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs)).length;
+    let quota = Math.min(
+      NEW_CARD_DAILY_LIMIT - (profile.newCardPromotion.count || 0),
+      REVIEW_SESSION_GOAL - dueCount);
     if (quota <= 0) return 0;
     const waiting = Object.values(profile.fsrsDeck)
       .filter((item) => item.queueState === 'waiting')
@@ -1288,14 +1480,68 @@
     if (mode === 'listening' || mode === 'reverse') return !!card.meaning;
     return true;
   }
+  // Cycle 27 weakness focus: recent answer-log stats per mode/word.
+  // Only the last 120 answers count, so the focus follows the player
+  // as they improve instead of pinning an old weakness forever.
+  function reviewLogStats() {
+    const log = (Array.isArray(profile.reviewLog) ? profile.reviewLog : []).slice(-120);
+    const byMode = {};
+    const byWord = {};
+    for (const e of log) {
+      const m = byMode[e.mode] || (byMode[e.mode] = { mode: e.mode, seen: 0, correct: 0 });
+      m.seen++; if (e.correct) m.correct++;
+      const w = byWord[e.word] || (byWord[e.word] = {
+        word: e.word, seen: 0, correct: 0, misses: 0, lastMode: '', lastCorrect: true
+      });
+      w.seen++; if (e.correct) w.correct++; else w.misses++;
+      w.lastMode = e.mode; w.lastCorrect = e.correct === true;
+    }
+    let focusMode = null;
+    for (const m of Object.values(byMode)) {
+      const accuracy = m.seen ? Math.round((m.correct / m.seen) * 100) : null;
+      if (m.seen >= 5 && accuracy < 80
+        && (!focusMode || accuracy < focusMode.accuracy
+          || (accuracy === focusMode.accuracy && m.seen > focusMode.seen))) {
+        focusMode = { ...m, accuracy, label: REVIEW_MODE_LABELS[m.mode] || m.mode };
+      }
+    }
+    return { byMode, byWord, focusMode };
+  }
+  function weakScore(card, stats) {
+    const w = stats.byWord[card.word];
+    let score = (card.lapses || 0) * 2;
+    if (w) score += w.misses * 2 + (w.lastCorrect ? 0 : 2);
+    return score;
+  }
   // First encounter stays recognition (the player has not learned the
-  // word yet). Afterwards modes rotate by reps + a per-word offset so
-  // one session mixes modes instead of marching in lockstep, and a card
-  // that keeps lapsing is pulled back to recognition/listening first.
+  // word yet). Afterwards: a word whose last attempt failed retries
+  // that mode on alternate encounters (scaffold in between), a card
+  // that keeps lapsing is pulled back to recognition/listening, the
+  // weakest mode gets a deterministic ~40% share, and the rest rotate
+  // by reps + a per-word offset so one session mixes modes.
   function chooseReviewMode(card) {
     if (!card || !(card.reps > 0)) return 'recognition';
-    if ((card.lapses || 0) >= 2 && (card.reps || 0) % 2 === 0) {
-      return modeFeasible(card, 'listening') ? 'listening' : 'recognition';
+    const stats = reviewLogStats();
+    const wordStats = stats.byWord[card.word];
+    const scaffold = () => (modeFeasible(card, 'listening') ? 'listening' : 'recognition');
+    if ((card.lapses || 0) >= 2 && (card.reps || 0) % 2 === 0) return scaffold();
+    if (wordStats && !wordStats.lastCorrect && wordStats.seen % 2 === 1
+      && modeFeasible(card, wordStats.lastMode)) {
+      // Retry the failed mode — unless the card keeps lapsing and the
+      // failed mode is a hard production mode; then scaffold first.
+      if ((card.lapses || 0) >= 2
+        && (wordStats.lastMode === 'typing' || wordStats.lastMode === 'reverse')) {
+        return scaffold();
+      }
+      return wordStats.lastMode;
+    }
+    if (stats.focusMode && modeFeasible(card, stats.focusMode.mode)
+      && hashWord(card.word + '|' + (card.reps || 0)) % 5 < 2) {
+      if ((card.lapses || 0) >= 2
+        && (stats.focusMode.mode === 'typing' || stats.focusMode.mode === 'reverse')) {
+        return scaffold();
+      }
+      return stats.focusMode.mode;
     }
     const start = (hashWord(card.word) + (card.reps || 0)) % REVIEW_MODES.length;
     for (let i = 0; i < REVIEW_MODES.length; i++) {
@@ -1303,6 +1549,84 @@
       if (modeFeasible(card, mode)) return mode;
     }
     return 'recognition';
+  }
+  // Plan one bounded session from the due list (oldest first): pull
+  // weak words up from a 2x candidate pool (max 40% of the session,
+  // interleaved so the session does not open with a wall of failures)
+  // and assign the weakest mode to at most 40% of feasible cards.
+  // The rest keep due order and mode rotation — focus, not punishment.
+  function planReviewSession(dueCards, goal) {
+    const limit = Math.max(0, Math.floor(Number(goal) || REVIEW_SESSION_GOAL));
+    const due = Array.isArray(dueCards) ? dueCards.filter(Boolean) : [];
+    const stats = reviewLogStats();
+    const pool = due.slice(0, Math.max(limit, limit * 2));
+    const weakQuota = Math.ceil(limit * 0.4);
+    const weakPool = pool
+      .map((card, idx) => ({ card, idx, score: weakScore(card, stats) }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+      .slice(0, weakQuota);
+    const weakWords = new Set(weakPool.map((x) => x.card.word));
+    const selected = [];
+    const selectedWords = new Set();
+    for (const x of weakPool) {
+      selected.push(x.card); selectedWords.add(x.card.word);
+    }
+    for (const card of due) {
+      if (selected.length >= limit) break;
+      if (!selectedWords.has(card.word)) {
+        selected.push(card); selectedWords.add(card.word);
+      }
+    }
+    const weakSelected = selected.filter((c) => weakWords.has(c.word));
+    const restSelected = selected.filter((c) => !weakWords.has(c.word));
+    const queue = [];
+    while (weakSelected.length || restSelected.length) {
+      if (restSelected.length) queue.push(restSelected.shift());
+      if (weakSelected.length) queue.push(weakSelected.shift());
+      if (restSelected.length) queue.push(restSelected.shift());
+    }
+    const modesByWord = {};
+    for (const card of queue) modesByWord[card.word] = chooseReviewMode(card);
+    let focusCount = 0;
+    if (stats.focusMode) {
+      const focusQuota = Math.ceil(limit * 0.4);
+      const focusMode = stats.focusMode.mode;
+      const candidates = queue
+        .filter((card) => (card.reps || 0) > 0 && modeFeasible(card, focusMode)
+          && !((card.lapses || 0) >= 2 && (focusMode === 'typing' || focusMode === 'reverse')))
+        .sort((a, b) => weakScore(b, stats) - weakScore(a, stats));
+      for (const card of candidates) {
+        if (focusCount >= focusQuota) break;
+        modesByWord[card.word] = focusMode;
+        focusCount++;
+      }
+      // Cards already on the focus mode beyond the quota keep it only
+      // if they are weak words; otherwise rotate them back out so the
+      // session stays mixed.
+      for (const card of queue) {
+        if (modesByWord[card.word] === focusMode && !weakWords.has(card.word)
+          && !candidates.slice(0, focusQuota).includes(card)) {
+          const start = (hashWord(card.word) + (card.reps || 0)) % REVIEW_MODES.length;
+          for (let i = 0; i < REVIEW_MODES.length; i++) {
+            const mode = REVIEW_MODES[(start + i) % REVIEW_MODES.length];
+            if (mode !== focusMode && modeFeasible(card, mode)) {
+              modesByWord[card.word] = mode;
+              break;
+            }
+          }
+        }
+      }
+      focusCount = queue.filter((c) => modesByWord[c.word] === focusMode).length;
+    }
+    return {
+      queue,
+      modesByWord,
+      focusMode: stats.focusMode,
+      focusCount,
+      weakCount: weakWords.size,
+      weakWords: [...weakWords]
+    };
   }
   function normalizeKana(text) {
     return String(text || '').trim().replace(/\s+/g, '')
@@ -1433,6 +1757,7 @@
     if (opts && opts.onlyIfDue && !isDueWord(wordKey)) {
       return { item, reward: null, skipped: true };
     }
+    recordWeeklyReview();
     // Cycle 26: objective modes pass correct/elapsed/hint so the rating
     // is calibrated before scheduling, and the answer is logged for
     // weakness analysis. Plain calls (combat recall) behave as before.
@@ -2203,6 +2528,12 @@
     REVIEW_MODES,
     REVIEW_MODE_LABELS,
     chooseReviewMode,
+    planReviewSession,
+    getWeeklyGoal,
+    claimWeeklyGoalReward,
+    getReturnSummary,
+    WEEKLY_ACTIVE_TARGET,
+    WEEKLY_REVIEW_TARGET,
     buildReviewChoices,
     checkTypedAnswer,
     clozeExample,

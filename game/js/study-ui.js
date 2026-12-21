@@ -68,7 +68,10 @@
   function ensureReviewCardState(card) {
     if (reviewCardState && reviewCardState.word === card.word
       && reviewCardState.reps === (card.reps || 0)) return reviewCardState;
-    const mode = Study.chooseReviewMode ? Study.chooseReviewMode(card) : 'recognition';
+    const planned = reviewSession && reviewSession.modesByWord
+      ? reviewSession.modesByWord[card.word] : null;
+    const mode = planned
+      || (Study.chooseReviewMode ? Study.chooseReviewMode(card) : 'recognition');
     const pool = ((Study.db && Study.db.vocab) || []).concat(Study.getAllDeckWords());
     const built = (mode === 'listening' || mode === 'cloze' || mode === 'reverse')
       && Study.buildReviewChoices
@@ -91,15 +94,52 @@
       ? `<div class="weak-words">자주 틀린 단어: ${w.weakWords.map((x) =>
           `${Study.escapeHtml(x.word)} (${x.misses}회)`).join(' · ')}</div>` : '';
     const tip = w.weakestMode && w.weakestMode.accuracy < 80
-      ? `<div class="weak-tip">가장 약한 모드는 ${Study.escapeHtml(w.weakestMode.label)}예요. 그 모드 카드가 나오면 천천히 확인해 보세요.</div>` : '';
+      ? `<div class="weak-tip">가장 약한 모드는 ${Study.escapeHtml(w.weakestMode.label)}예요. 다음 세션에 집중 배정해 둘게요.</div>` : '';
     return `<div class="weakness-box"><strong>답안 기록 ${w.total}개 · 정답률 ${w.accuracy}%</strong><div class="weak-chips">${chips}</div>${weak}${tip}</div>`;
+  }
+  function weeklyGoalHtml() {
+    if (!Study.getWeeklyGoal) return '';
+    const w = Study.getWeeklyGoal();
+    const dots = Array.from({ length: w.activeTarget }, (_, i) =>
+      `<span class="weekly-dot${i < w.activeCount ? ' on' : ''}"></span>`).join('');
+    const pct = Math.min(100, Math.round((w.reviews / w.reviewTarget) * 100));
+    return `<div class="weekly-goal-box">
+      <div class="weekly-goal-head"><strong>이번 주 목표</strong><span>${w.weekStart.slice(5)} ~ ${w.weekEnd.slice(5)} · ${w.daysLeft}일 남음</span></div>
+      <div class="weekly-goal-row"><span>활동일 ${w.activeCount}/${w.activeTarget}일</span><span class="weekly-dots">${dots}</span></div>
+      <div class="weekly-goal-row"><span>복습 ${w.reviews}/${w.reviewTarget}개</span><span class="weekly-bar"><span style="width:${pct}%"></span></span></div>
+      ${w.claimable
+        ? `<button type="button" id="btn-weekly-claim" class="btn-primary-sm" style="margin-top:8px">주간 보상 받기 (스탬프 ${w.reward.stamps} · ¥${w.reward.yen.toLocaleString()})</button>`
+        : w.claimed ? '<div class="weak-tip">이번 주 보상 수령 완료. 다음 주에 또 만나요!</div>' : ''}
+    </div>`;
+  }
+  function bindWeeklyClaim(rerender) {
+    const btn = phoneBody.querySelector('#btn-weekly-claim');
+    if (!btn || !Study.claimWeeklyGoalReward) return;
+    btn.addEventListener('click', () => {
+      const res = Study.claimWeeklyGoalReward();
+      if (res) {
+        Sound.reward();
+        toast(`주간 목표 달성! 스탬프 ${res.goal.reward.stamps}개 · ¥${res.goal.reward.yen.toLocaleString()} 받았어요.`);
+      }
+      rerender();
+    });
   }
   function startReviewSession() {
     const goal = (Study && Study.REVIEW_SESSION_GOAL) || 10;
-    const queue = Study.getDueReviews().slice(0, goal).map((c) => c.word);
+    const due = Study.getDueReviews();
+    // Cycle 27: weak words/mode are pulled into the session plan
+    // (each capped at 40%) instead of waiting for rotation luck.
+    const plan = Study.planReviewSession
+      ? Study.planReviewSession(due, goal)
+      : { queue: due.slice(0, goal), modesByWord: {}, focusMode: null, focusCount: 0, weakCount: 0 };
+    const queue = plan.queue.map((c) => c.word);
     reviewSession = {
       queue, goal: queue.length, done: 0,
-      submitted: {}, requeues: {}, complete: false
+      submitted: {}, requeues: {}, complete: false,
+      modesByWord: plan.modesByWord || {},
+      focusMode: plan.focusMode || null,
+      focusCount: plan.focusCount || 0,
+      weakCount: plan.weakCount || 0
     };
     reviewFlipped = false;
     reviewCardState = null;
@@ -1047,12 +1087,14 @@
           <strong>오늘의 복습 세션 완료! (${reviewSession.done}/${reviewSession.goal})</strong>
           <p>${moreDue > 0
             ? '아직 복습이 남아 있지만, 오늘 세션은 여기까지 해도 충분해요. 내일 또 만나요!'
-            : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 하루 10개씩 복습으로 승격됩니다.` : ''}${reviewSession.bondResult ? `<br>♥ 왕왕이 유대 +${reviewSession.bondResult.gained}pt (Lv.${reviewSession.bondResult.level})` : ''}</p>
+            : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 복습이 밀리면 승격은 쉬고, 여유가 생기면 하루 10개까지 채워져요.` : ''}${reviewSession.bondResult ? `<br>♥ 왕왕이 유대 +${reviewSession.bondResult.gained}pt (Lv.${reviewSession.bondResult.level})` : ''}</p>
           <button type="button" id="btn-review-done" class="btn-primary-sm" style="margin-top:10px">오늘은 여기까지</button>
           ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : ''}
+          ${weeklyGoalHtml()}
           ${weaknessHtml()}
         </div>
       `;
+      bindWeeklyClaim(renderReviewTab);
       phoneBody.querySelector('#btn-review-done').addEventListener('click', () => {
         Sound.ui();
         if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
@@ -1077,11 +1119,13 @@
         <div class="phone-card empty-state">
           <div class="empty-ico">${ico('check')}</div>
           <strong>오늘 예정된 FSRS 복습 완료!</strong>
-          <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다.${waiting > 0 ? ` 새 단어 ${waiting}개가 대기 중이며 하루 10개씩 복습으로 승격됩니다.` : ''} 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
+          <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다.${waiting > 0 ? ` 새 단어 ${waiting}개가 대기 중이며, 복습 여유가 생기면 하루 10개까지 승격됩니다.` : ''} 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
           <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">+ 추천 단어 5개 복습 덱에 추가</button>
+          ${weeklyGoalHtml()}
           ${weaknessHtml()}
         </div>
       `;
+      bindWeeklyClaim(renderReviewTab);
       phoneBody.querySelector('#btn-seed-more').addEventListener('click', () => {
         let added = 0;
         for (const w of Study.db.vocab) {
@@ -1097,7 +1141,7 @@
         Sound.reward();
         const dueNow = Study.getDueReviews().length;
         const waitingNow = Study.getWaitingCount ? Study.getWaitingCount() : 0;
-        toast(`새 단어 ${added}개 등록! 오늘 복습 ${dueNow}개${waitingNow > 0 ? ` · 대기 ${waitingNow}개 (하루 10개씩 승격)` : ''}`);
+        toast(`새 단어 ${added}개 등록! 오늘 복습 ${dueNow}개${waitingNow > 0 ? ` · 대기 ${waitingNow}개 (여유 생기면 승격)` : ''}`);
         startReviewSession();
         renderReviewTab();
       });
@@ -1164,6 +1208,8 @@
         <span class="enc-badge">오늘의 복습 세션</span>
         <span class="review-count">진행: <strong>${reviewSession.done} / ${reviewSession.goal}</strong> · 세션 남은 카드 ${reviewSession.queue.length}</span>
       </div>
+      ${(reviewSession.focusMode && reviewSession.focusCount > 0) || reviewSession.weakCount > 0
+        ? `<div class="review-focus-note">🎯 약점 집중${reviewSession.focusMode && reviewSession.focusCount > 0 ? ` · ${Study.escapeHtml(reviewSession.focusMode.label)} ${reviewSession.focusCount}개` : ''}${reviewSession.weakCount > 0 ? ` · 자주 틀린 단어 ${reviewSession.weakCount}개` : ''}</div>` : ''}
       <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
 
       <div class="fsrs-card">
@@ -1272,6 +1318,10 @@
             });
             reviewSession.submitted[word] = true;
           }
+          // A requeued card re-enters without its planned mode, so
+          // chooseReviewMode can scaffold it instead of repeating the
+          // exact question whose answer was just revealed.
+          if (reviewSession.modesByWord) delete reviewSession.modesByWord[word];
           reviewSession.queue.shift();
           let requeued = false;
           if (effective === 1 && (reviewSession.requeues[word] || 0) < 2) {

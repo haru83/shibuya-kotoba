@@ -3635,3 +3635,25 @@ body:not(.theme-night) .fsrs-cloze { color: #0f172a; }
 body:not(.theme-night) .review-choice { background: rgba(15,23,42,0.06); color: #0f172a; }
 body:not(.theme-night) .weakness-box { background: rgba(15,23,42,0.05); border-color: rgba(15,23,42,0.25); }
 body:not(.theme-night) .weak-chip { background: rgba(15,23,42,0.08); }
+
+/* cycle27: return card + weekly goal + weakness focus */
+.return-card{margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.4);font-size:13px;line-height:1.55;display:flex;flex-direction:column;gap:4px}
+.return-title{font-weight:800;font-size:14px}
+.return-note{opacity:.85;font-weight:700}
+.weekly-claim-btn{margin-top:6px;background:#16a34a}
+.weekly-goal-box{margin-top:14px;padding:11px 12px;border-radius:12px;text-align:left;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,209,102,.35);font-size:11px;line-height:1.6}
+.weekly-goal-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.weekly-goal-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:3px}
+.weekly-dots{display:inline-flex;gap:4px}
+.weekly-dot{width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);display:inline-block}
+.weekly-dot.on{background:#ffd166;border-color:#ffd166}
+.return-card .weekly-dot{border-color:rgba(255,255,255,.55)}
+.weekly-bar{flex:0 0 110px;height:7px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden;display:inline-block}
+.weekly-bar>span{display:block;height:100%;background:#ffd166;border-radius:4px}
+.review-focus-note{margin-top:6px;padding:6px 9px;border-radius:9px;background:rgba(255,42,122,.14);border:1px dashed rgba(255,42,122,.45);font-size:11px;font-weight:800;color:#fda4af}
+body:not(.theme-night) .weekly-goal-box{background:rgba(15,23,42,.05);border-color:rgba(217,119,6,.35)}
+body:not(.theme-night) .weekly-dot{border-color:rgba(15,23,42,.4)}
+body:not(.theme-night) .weekly-dot.on{background:#d97706;border-color:#d97706}
+body:not(.theme-night) .weekly-bar{background:rgba(15,23,42,.14)}
+body:not(.theme-night) .weekly-bar>span{background:#d97706}
+body:not(.theme-night) .review-focus-note{color:#be123c}

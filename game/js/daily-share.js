@@ -155,6 +155,65 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
+  // Cycle 27 return card: absence length, honest streak state, the due
+  // backlog framed as today's bounded session, weakness focus, and the
+  // weekly goal. New players just see the weekly goal line.
+  function returnCardHtml() {
+    var s = null;
+    try {
+      if (window.KotobaStudy && window.KotobaStudy.getReturnSummary) {
+        s = window.KotobaStudy.getReturnSummary();
+      }
+    } catch (e) {}
+    if (!s) return '';
+    var w = s.weekly;
+    var lines = [];
+    if (s.isReturn) {
+      lines.push('<div class="return-title">👋 ' + s.daysAway + '일 만이에요. 천천히 다시 시작해요.</div>');
+    }
+    if (s.streakState === 'freeze-cover') {
+      lines.push('<div>🔥 스트릭 ' + s.streakDays + '일 · 보호권이 빈 하루를 커버해요 (남은 보호권 '
+        + s.streakFreezes + '개). 오늘 활동하면 그대로 이어져요.</div>');
+    } else if (s.streakState === 'repair' && s.brokenStreak) {
+      lines.push('<div>🔥 스트릭 복구 중 · 복습 ' + s.brokenStreak.repairedCount + '/'
+        + s.brokenStreak.needed + '개면 ' + s.brokenStreak.previousDays + '일 기록이 돌아와요.</div>');
+    } else if (s.streakState === 'repair-available') {
+      lines.push('<div>🔥 스트릭 ' + s.streakDays + '일이 끊겼지만, 오늘 복습 5개면 복구할 수 있어요.</div>');
+    } else if (s.streakState === 'reset' && s.isReturn) {
+      lines.push('<div>🔥 오늘부터 새 스트릭을 시작해요.</div>');
+    }
+    if (s.dueCount > s.sessionCount) {
+      lines.push('<div>📚 복습 ' + s.dueCount + '개가 쌓였지만 오늘은 ' + s.sessionCount
+        + '개만 해도 충분해요. (약 ' + s.backlogSessions + '세션 분량)</div>');
+    } else if (s.dueCount > 0) {
+      lines.push('<div>📚 오늘 복습 세션 ' + s.sessionCount + '개가 기다리고 있어요.</div>');
+    }
+    if (s.waitingCount > 0 && s.dueCount >= s.sessionCount && s.sessionCount > 0) {
+      lines.push('<div>🌱 새 단어 ' + s.waitingCount + '개 승격은 백로그가 줄 때까지 쉬어요.</div>');
+    }
+    if (s.focusMode) {
+      lines.push('<div>🎯 약점 집중: ' + esc(s.focusMode.label) + ' (정답률 '
+        + s.focusMode.accuracy + '%)를 다음 세션에 배정해 뒀어요.</div>');
+    }
+    var dots = '';
+    for (var i = 0; i < w.activeTarget; i++) {
+      dots += '<span class="weekly-dot' + (i < w.activeCount ? ' on' : '') + '"></span>';
+    }
+    var pct = Math.min(100, Math.round((w.reviews / w.reviewTarget) * 100));
+    lines.push('<div class="weekly-goal-row"><span>이번 주 목표 · 활동일 '
+      + w.activeCount + '/' + w.activeTarget + '일</span><span class="weekly-dots">' + dots + '</span></div>');
+    lines.push('<div class="weekly-goal-row"><span>복습 ' + w.reviews + '/' + w.reviewTarget
+      + '개 · ' + w.daysLeft + '일 남음</span><span class="weekly-bar"><span style="width:'
+      + pct + '%"></span></span></div>');
+    if (w.claimable) {
+      lines.push('<button type="button" class="daily-share-btn weekly-claim-btn" id="weekly-claim-title">주간 보상 받기 (스탬프 '
+        + w.reward.stamps + ' · ¥' + w.reward.yen.toLocaleString() + ')</button>');
+    } else if (w.claimed) {
+      lines.push('<div class="return-note">이번 주 보상 수령 완료!</div>');
+    }
+    return '<div class="return-card">' + lines.join('') + '</div>';
+  }
+
   function renderPanel() {
     var host = document.getElementById('daily-panel');
     if (!host || !vocabCache || !vocabCache.length) return;
@@ -172,6 +231,7 @@
 
     var html = '<div class="daily-head"><span>📅 오늘의 단어 5개</span>' +
       '<span class="daily-meta">🔥 연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total + '</span></div>';
+    html += returnCardHtml();
     html += '<div class="daily-grid">' + words.map(function (_, i) {
       var r = state.results[i];
       return '<span class="daily-cell">' + (r === 2 ? '🟩' : r === 1 ? '🟨' : i === pos && !done ? '🟦' : '⬜') + '</span>';
@@ -211,6 +271,14 @@
     var shareBtn = document.getElementById('daily-share');
     if (shareBtn) shareBtn.addEventListener('click', function () {
       shareText(buildShareText(loadDaily(), vocabCache), shareBtn, 'result');
+    });
+    var weeklyClaimBtn = document.getElementById('weekly-claim-title');
+    if (weeklyClaimBtn) weeklyClaimBtn.addEventListener('click', function () {
+      try {
+        var res = window.KotobaStudy.claimWeeklyGoalReward();
+        if (res) weeklyClaimBtn.textContent = '주간 보상 수령 완료!';
+      } catch (e) {}
+      renderPanel();
     });
     var inviteBtn = document.getElementById('daily-invite-share');
     if (inviteBtn) inviteBtn.addEventListener('click', function () {
