@@ -3473,6 +3473,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 166 costume shop slot/state filter checked');
 }
 
+// Cycle 167: bag search + category chips must stay wired, and
+// every item needs a known category (an unknown category would
+// vanish under every chip) plus the searchable name fields, with
+// no empty category chip.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'bagQuery', 'bagCatFilter', 'bag-cat-chip', 'bag-search-input',
+    'bag-search-empty', 'bagMatch', 'data-bag-cat'
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 167 bag filter missing: ${lit}`);
+  }
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  const cats = new Map();
+  for (const m of rpgData.matchAll(/category: '(\w+)'/g)) {
+    if (!['consumable', 'material', 'quest'].includes(m[1])) {
+      fatal.push(`rpg-data.js: cycle 167 item unknown category "${m[1]}"`);
+    }
+    cats.set(m[1], (cats.get(m[1]) || 0) + 1);
+  }
+  if (cats.size !== 3) fatal.push(`rpg-data.js: cycle 167 expected 3 item categories, got ${cats.size}`);
+  for (const [c, n] of cats) if (!n) fatal.push(`rpg-data.js: cycle 167 category "${c}" empty`);
+  console.log('cycle 167 bag search/category filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -233,6 +233,8 @@
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
   let costumeSlotFilter = 'all'; // cycle 166: costume shop slot chips
   let costumeStateFilter = 'all'; // cycle 166: all/owned/equipped/buyable/locked
+  let bagQuery = ''; // cycle 167: bag search text
+  let bagCatFilter = 'all'; // cycle 167: all/consumable/material/quest bag chips
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4201,12 +4203,45 @@
           </div>
         `;
         };
+        // Cycle 167: bag search + category chips. The bag can hold
+        // 39 item kinds (12 consumable / 25 material / 2 quest) and
+        // was three stacked sections with no way to narrow — the
+        // map directory got search in cycle 165, the bag had none.
+        const bagQ = bagQuery.trim().toLowerCase();
+        const bagCatLabel = { consumable: '소비 아이템', material: '재료', quest: '퀘스트 배달 물품' };
+        const bagMatch = (it) => {
+          if (bagCatFilter !== 'all' && it.category !== bagCatFilter) return false;
+          if (!bagQ) return true;
+          const uses = it.category === 'material' && Rpg.getItemUses ? Rpg.getItemUses(it.id) : [];
+          const hay = [it.nameJa, it.reading, it.nameKo, it.descKo, bagCatLabel[it.category],
+            ...uses.map((u) => `${u.title || ''} ${u.nameJa || ''} ${u.nameKo || ''}`)]
+            .join(' ').toLowerCase();
+          return hay.includes(bagQ);
+        };
+        const fCons = cons.filter(bagMatch);
+        const fMats = mats.filter(bagMatch);
+        const fKeys = keys.filter(bagMatch);
+        const bagShown = fCons.length + fMats.length + fKeys.length;
+        const bagFiltering = bagQ || bagCatFilter !== 'all';
+        const bagChip = (id, label, n) => `<button type="button" class="cat-chip bag-cat-chip ${bagCatFilter === id ? 'active' : ''}" data-bag-cat="${id}" aria-pressed="${bagCatFilter === id}">${label} (${n})</button>`;
+        const bagSection = (catId, icon, label, all, shown, emptyMsg) => {
+          if (bagCatFilter !== 'all' && bagCatFilter !== catId) return '';
+          if (bagQ && !shown.length) return '';
+          return `<div class="phone-section-label">${ico(icon)} ${label} (${shown.length}${bagQ && shown.length !== all.length ? `/${all.length}` : ''})</div>`
+            + (shown.length ? shown.map(renderRow).join('')
+              : `<div class="rpg-card"><span class="card-ex">${emptyMsg}</span></div>`);
+        };
         bodyHtml = `
-          <div class="phone-section-label">${ico('snack')} 소비 아이템 (${cons.length})</div>
-          ${cons.length ? cons.map(renderRow).join('') : '<div class="rpg-card"><span class="card-ex">소비 아이템이 없습니다. 대장간·상점 탭에서 구매하세요!</span></div>'}
-          <div class="phone-section-label">${ico('star')} 채집 · 던전 재료 (${mats.length})</div>
-          ${mats.length ? mats.map(renderRow).join('') : '<div class="rpg-card"><span class="card-ex">요요기 숲길과 20층 미궁에서 재료를 모아보세요!</span></div>'}
-          ${keys.length ? `<div class="phone-section-label">${ico('gift')} 퀘스트 배달 물품</div>${keys.map(renderRow).join('')}` : ''}
+          <form class="map-search-form" id="bag-search-form">
+            <label for="bag-search-input" class="visually-hidden">가방 아이템 검색</label>
+            <input id="bag-search-input" name="q" type="search" class="jp-input sm" placeholder="아이템 이름·설명·사용처 검색..." value="${Study.escapeHtml(bagQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          </form>
+          <div class="cat-chip-bar bag-cat-bar">${bagChip('all', '전체', inv.length)}${bagChip('consumable', '소비 아이템', cons.length)}${bagChip('material', '재료', mats.length)}${bagChip('quest', '퀘스트 물품', keys.length)}</div>
+          ${bagFiltering ? `<p class="card-ex bag-search-result">${bagQ ? `"${Study.escapeHtml(bagQuery.trim())}" ` : ''}검색 결과 ${bagShown}개 · 탭을 바꿔도 검색어는 유지돼요</p>` : ''}
+          ${bagFiltering && !bagShown ? `<div class="rpg-card bag-search-empty"><span class="card-ex">${ico('search')} 조건에 맞는 아이템이 없어요. 검색어를 지우거나 분류를 바꿔 보세요.</span></div>` : ''}
+          ${bagSection('consumable', 'snack', '소비 아이템', cons, fCons, '소비 아이템이 없습니다. 대장간·상점 탭에서 구매하세요!')}
+          ${bagSection('material', 'star', '채집 · 던전 재료', mats, fMats, '요요기 숲길과 20층 미궁에서 재료를 모아보세요!')}
+          ${keys.length || bagCatFilter === 'quest' ? bagSection('quest', 'gift', '퀘스트 배달 물품', keys, fKeys, '배달 중인 퀘스트 물품이 없어요.') : ''}
         `;
       } else if (tab === 'forge') {
         const ramen = D.SHOP_SERVICES.shop_ramen;
@@ -4632,6 +4667,34 @@
       rpgDialogBody.querySelectorAll('.ach-state-chip').forEach((b) => {
         b.addEventListener('click', () => { achStateFilter = b.dataset.achState || 'all'; Sound.ui(); render(); });
       });
+      // Cycle 167: bag category chips + debounced search with
+      // focus/cursor restore (same pattern as the map search).
+      rpgDialogBody.querySelectorAll('.bag-cat-chip').forEach((b) => {
+        b.addEventListener('click', () => { bagCatFilter = b.dataset.bagCat || 'all'; Sound.ui(); render(); });
+      });
+      const bagSearchInput = rpgDialogBody.querySelector('#bag-search-input');
+      const bagSearchForm = rpgDialogBody.querySelector('#bag-search-form');
+      if (bagSearchForm) bagSearchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        bagQuery = bagSearchInput.value;
+        render();
+      });
+      if (bagSearchInput) {
+        let bagSearchTimer = null;
+        bagSearchInput.addEventListener('input', () => {
+          clearTimeout(bagSearchTimer);
+          bagSearchTimer = setTimeout(() => {
+            bagQuery = bagSearchInput.value;
+            render();
+            const nextEl = rpgDialogBody.querySelector('#bag-search-input');
+            if (nextEl) {
+              nextEl.focus();
+              const end = nextEl.value.length;
+              try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
+            }
+          }, 220);
+        });
+      }
       rpgDialogBody.querySelectorAll('.ach-near-row').forEach((b) => {
         b.addEventListener('click', () => {
           let card = rpgDialogBody.querySelector('#ach-card-' + b.dataset.achJump);
