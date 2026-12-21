@@ -86,13 +86,22 @@
   }
   function codexStats(vocab) {
     var deck = {};
-    try { deck = (window.KotobaStudy && window.KotobaStudy.profile.fsrsDeck) || {}; } catch (e) {}
+    var study = null;
+    try {
+      study = window.KotobaStudy || null;
+      deck = (study && study.profile.fsrsDeck) || {};
+    } catch (e) {}
     var total = vocab.length, owned = 0, byCat = {};
     vocab.forEach(function (w) {
       var c = w.categoryLabel || w.category || '기타';
       if (!byCat[c]) byCat[c] = { owned: 0, total: 0 };
       byCat[c].total++;
-      if (deck[w.word]) { owned++; byCat[c].owned++; }
+      // Cycle 67: deck keys are card identity keys since cycle 65,
+      // so deck[w.word] was always undefined and the share card
+      // reported 0 collected forever. Resolve the exact variant;
+      // fall back to the headword key for pre-migration decks.
+      var ownedCard = study && study.cardForEntry ? study.cardForEntry(w) : deck[w.word];
+      if (ownedCard) { owned++; byCat[c].owned++; }
     });
     return { owned: owned, total: total, byCat: byCat };
   }

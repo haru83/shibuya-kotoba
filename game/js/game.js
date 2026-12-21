@@ -1520,11 +1520,7 @@
       showToast('첫 안내를 마친 뒤 전투 아레나에 도전할 수 있어요.', 3600);
       return false;
     }
-    if (state.chantActive) endChant(false);
-    if (state.boss.parryActive) {
-      state.boss.parryActive = false;
-      if (parryModal) parryModal.classList.add('hidden');
-    }
+    clearCombatQuizState();
     returnToWorld();
     if (decision === 'resume') {
       const progress = arenaProgressOf(state.arena, arenaRemaining());
@@ -3015,8 +3011,7 @@
     };
     savePendingDeath();
     state.dead = true;
-    state.boss.parryActive = false;
-    if (parryModal) parryModal.classList.add('hidden');
+    clearCombatQuizState();
     const srcEl = document.getElementById('death-source');
     const feeEl = document.getElementById('death-fee');
     const qEl = document.getElementById('death-quiz-q');
@@ -3154,6 +3149,36 @@
     };
   }
 
+  // Cycle 67: one dungeon kill/boss-defeat funnel for every killing
+  // blow (slash / ougi / pet). The pet path used to pay a second
+  // boss reward on top of onKill (no farmMult), and the floor-10
+  // kagura_silver weapon only dropped on a slash killing blow, so
+  // ougi/pet finishes silently missed it. Rewards live in onKill
+  // (xp already farmMult-scaled by the dungeon system); the boss
+  // funnel is presentation + the floor weapon/share, paid once.
+  function handleDungeonKill(def, yenDrop, farmMult, prefix) {
+    if (def.isGolden && Sound.golden) Sound.golden();
+    if (!Study) return;
+    const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1)));
+    const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+    handleStudyReward(r, def.isGolden
+      ? `★ ${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
+      : `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`);
+  }
+  function handleDungeonBossDefeated(def, floor) {
+    Sound.levelUp();
+    bossHud.classList.add('hidden');
+    if (floor === 10 && window.KotobaRpg) {
+      const gotNew = window.KotobaRpg.grantWeaponDirectly('kagura_silver');
+      showToast(`10층 수호자 ${def.nameJa} 격파!${gotNew ? ' [銀の神楽刀(은빛 카구라 도)] 획득!' : ''}`);
+    } else if (floor === 20) {
+      showToast('20층 언령대마왕 격파! 시부야 지하 미궁 완전 제패!');
+    } else {
+      showToast(`${floor}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!`);
+    }
+    queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, floor));
+  }
+
   function performSlash(fromBuffer) {
     if (state.mode === 'purge') { firePurgeBolt(); return; }
     if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
@@ -3213,30 +3238,12 @@
         fwd, finisher ? 5.6 : 4.5, (st.slashBase || st.atk + 6) * dmgMult, el.id, st.critChance,
         {
           onHit: makeSlashOnHit(el, step, finisher),
-          onKill: (def, yenDrop, farmMult) => {
-            if (def.isGolden && Sound.golden) Sound.golden();
-            if (Study) {
-              const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
-              handleStudyReward(r, def.isGolden
-                ? `★ ${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
-                : `${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`);
-            }
-          },
+          onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult),
           onLadderFound: (nextF) => {
             Sound.reward();
             showToast(nextF > 20 ? '20층 제패 출구가 열렸습니다!' : `${nextF}층으로 내려가는 계단을 발견했습니다!`);
           },
-          onBossDefeated: (def, floor) => {
-            Sound.levelUp();
-            bossHud.classList.add('hidden');
-            if (floor === 10 && window.KotobaRpg) {
-              const gotNew = window.KotobaRpg.grantWeaponDirectly('kagura_silver');
-              showToast(`10층 수호자 ${def.nameJa} 격파!${gotNew ? ' [銀の神楽刀(은빛 카구라 도)] 획득!' : ''}`);
-            } else if (floor === 20) {
-              showToast('20층 언령대마왕 격파! 시부야 지하 미궁 완전 제패!');
-            }
-            queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, floor));
-          }
+          onBossDefeated: handleDungeonBossDefeated
         },
         { finisher, knockMult: finisher ? 2.0 : 1.0 }
       );
@@ -3386,6 +3393,9 @@
   let ougiTabMode = 'chips';
 
   function unleashOugiAttack(damageScale, bannerText, ttsStr, audioUrl, opts) {
+    // Cycle 67: a chant/modal completed after death must not pay
+    // the reward or damage anything from beyond the grave.
+    if (state.dead) { ougiModal.classList.add('hidden'); return; }
     const withReward = !opts || opts.reward !== false;
     ougiModal.classList.add('hidden');
     state.ougi = 0;
@@ -3421,17 +3431,18 @@
       state.boss.hp = Math.max(0, state.boss.hp - dmgBoss);
       state.boss.stagger = Math.min(100, state.boss.stagger + Math.round(40 * damageScale));
       spawnFloatingText(new THREE.Vector3(state.boss.x, 4.5, state.boss.z), `文章奥義 -${dmgBoss}!`, 'break');
+      // Cycle 67: ougi killing blow never ran the victory check, so
+      // an HP-0 boss neither attacked nor died. Same funnel as
+      // slash/pet/parry now.
+      checkBossStagger();
       updateBossHud();
+      if (state.boss.hp <= 0) handleBossVictory();
     } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
       window.ShibuyaDungeon.applyOugiAoe(damageScale, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), label, kind),
-        onKill: (def, yenDrop, farmMult) => { if (Study) Study.awardReward({ xp: Math.max(1, Math.round(def.xp * (farmMult || 1))), yen: 0 }); },
+        onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult),
         onLadderFound: (nextF) => showToast(`${nextF}층 계단 출현!`),
-        onBossDefeated: (def, floor) => {
-          bossHud.classList.add('hidden');
-          showToast(`${def.nameJa} 격파!`);
-          queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, floor));
-        }
+        onBossDefeated: handleDungeonBossDefeated
       });
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
@@ -3474,11 +3485,30 @@
   function endChant(completed) {
     chant.active = false; state.chantActive = false;
     if (chantStrip) chantStrip.classList.add('hidden');
-    if (completed) {
+    // Cycle 67: completing the chant after death pays nothing.
+    if (completed && !state.dead) {
       applyOugiRecall(chant.tokens);
       unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
       if (Study) { const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5); const r = chantFull ? Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2 }) : Study.awardReward({ xp: 5 }); handleStudyReward(r, chantFull ? '영창 완성 보너스! (+10 XP)' : '영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)'); }
     }
+  }
+  // Cycle 67: combat-quiz state must not survive a mode boundary.
+  // Leaving mid-parry (exit button / phone travel) only hid the DOM,
+  // so parryActive stayed true and the whole game ran at 0.30x
+  // slow-motion forever; a live chant likewise carried across modes
+  // and could complete (and pay) in the wrong one. Every enter*/
+  // returnToWorld/death path runs this. It also invalidates a
+  // pending boss-victory return timer (bossReturnRunId below), so
+  // leaving or dying inside the 2.4s window cancels the yank home.
+  let bossReturnRunId = 0;
+  function clearCombatQuizState() {
+    bossReturnRunId++;
+    state.boss.parryActive = false;
+    state.boss.parryData = null;
+    state.boss.explainDwell = 0;
+    if (parryModal) parryModal.classList.add('hidden');
+    endChant(false);
+    if (ougiModal) ougiModal.classList.add('hidden');
   }
   function renderChant() {
     chantSlots.innerHTML = '';
@@ -3878,6 +3908,7 @@
   }
 
   function enterPurgeMode() {
+    clearCombatQuizState();
     state.mode = 'purge';
     worldGroup.visible = false;
     bossGroup.visible = false;
@@ -4186,10 +4217,16 @@
       showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥6,000)');
     }
     queueDefeatShare(defeatPhotoMeta('METRO OVERLORD', '메트로 오버로드', 0));
+    // Cycle 67: same run-token + pause-defer pattern as the cycle 63
+    // purge exit. The bare timer used to force-close the phone and
+    // teleport the player even after a manual exit into another
+    // mode; now leaving/dying/re-entering bumps bossReturnRunId
+    // (clearCombatQuizState) and any open pause UI defers the return.
+    const runId = ++bossReturnRunId;
     const scheduleReturn = () => {
-      // Reading/sharing the defeat card pauses the game; do not pull
-      // the world out from under the preview while it is open.
-      if (photoDialog && photoDialog.open) {
+      if (bossReturnRunId !== runId || state.mode !== 'boss') return;
+      if ((photoDialog && photoDialog.open)
+        || (typeof isUiPauseOpen === 'function' && isUiPauseOpen())) {
         setTimeout(scheduleReturn, 700);
         return;
       }
@@ -4212,6 +4249,7 @@
   }
 
   function enterBossMode() {
+    clearCombatQuizState();
     // Parry challenges draw from deferred anime/keigo data; fetch in the
     // background now so the first parry is not the built-in fallback.
     if (Study && Study.ensureData) Study.ensureData('anime', 'keigo');
@@ -4305,6 +4343,9 @@
   }
 
   function resolveParry(success) {
+    // Cycle 67: one resolution per parry — a second click/timeout
+    // after the first must not pay or punish twice.
+    if (!state.boss.parryActive) return;
     const pData = state.boss.parryData;
     // Cycle 32: 2.5s explanation dwell after every parry resolution.
     state.boss.explainDwell = 2.5;
@@ -4351,13 +4392,22 @@
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
         // Cycle 31: world-boss parries decay on a repeat day (yen
-        // x0.4, no stamps, XP x0.4). Dungeon parries keep their own
-        // floor-decay economy and are untouched.
-        const parryDecayed = state.mode === 'boss' && state.boss.repeatDay;
+        // x0.4, no stamps, XP x0.4).
+        // Cycle 67: dungeon parries had no decay at all and the boss
+        // cannot die to parry damage, so the 15s re-trigger farmed
+        // full rewards forever. Full parry reward is now capped at
+        // PARRY_FULL_REWARD_PER_DAY/day across world+dungeon (same
+        // 5/day pattern as sign/chant); beyond it the same x0.4
+        // decay applies. A repeat-day world parry is already decayed
+        // and does not consume a full-reward slot.
+        const parryRepeat = state.mode === 'boss' && state.boss.repeatDay;
+        const parryFull = !parryRepeat && (!Study.claimRewardSlot
+          || Study.claimRewardSlot('parry', Study.PARRY_FULL_REWARD_PER_DAY || 5));
+        const parryDecayed = !parryFull;
         const r = parryDecayed
           ? Study.awardReward({ xp: 8, yen: 320, purified: 2 })
           : Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
-        const parryMsg = `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryDecayed ? '+8 XP, 반복 감쇠' : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`;
+        const parryMsg = `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryDecayed ? (parryRepeat ? '+8 XP, 반복 감쇠' : '+8 XP, 오늘 전액 보상은 이미 받았어요') : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`;
         handleStudyReward(r, parryMsg);
         if (pData && pData.explanation) showToast(parryMsg, 6500);
       } else {
@@ -4460,6 +4510,7 @@
     else Sound.ui();
 
     runDoorFade(() => {
+      clearCombatQuizState();
       worldGroup.visible = false;
       outskirtsGroup.visible = false;
       dungeonGroup.visible = false;
@@ -4617,6 +4668,7 @@
     else Sound.ui();
 
     runDoorFade(() => {
+      clearCombatQuizState();
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
       interiorGroup.visible = false;
       worldGroup.visible = true;
@@ -4660,6 +4712,7 @@
     if (lazyGate('outskirts', 'ShibuyaOutskirts', () => enterOutskirts())) return;
     advanceOnboarding('zone'); // leaving for Yoyogi ends the script quietly
     runDoorFade(() => {
+      clearCombatQuizState();
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
       if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
@@ -4725,6 +4778,7 @@
     if (lazyGate('dungeon', 'ShibuyaDungeon', () => enterDungeon(floorNum))) return;
     const f = Math.max(1, Math.min(20, Number(floorNum) || 1));
     runDoorFade(() => {
+      clearCombatQuizState();
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
       if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
       if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
@@ -4804,6 +4858,9 @@
   }
 
   function returnToWorld() {
+    // Cycle 67: parry/chant/ougi state and any pending boss-victory
+    // return timer die at the mode boundary.
+    clearCombatQuizState();
     // Cycle 63: leaving by any path invalidates a pending purge
     // exit timer from the run being left.
     if (state.purge) state.purge.runId = (state.purge.runId || 0) + 1;
@@ -5909,25 +5966,12 @@
         } else if (target.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.applyPetDamage) {
           window.ShibuyaDungeon.applyPetDamage(target.mob, dmg, isSpecial ? skill.stunSec : 0, {
             onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.1, hz), lbl, kind),
-            onKill: (def, yenDrop, farmMult) => {
-              if (Study) {
-                const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
-                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`);
-              }
-            },
+            onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult, '파트너가 '),
             onLadderFound: (nextF) => {
               Sound.levelUp();
               showToast(`다음 ${nextF}층으로 내려가는 계단을 발견했습니다!`);
             },
-            onBossDefeated: (def, fl) => {
-              Sound.levelUp();
-              bossHud.classList.add('hidden');
-              if (Study) {
-                const r = Study.awardReward({ xp: def.xp, stamps: 3, yen: Math.round(def.yen * ((window.KotobaRpgData && window.KotobaRpgData.BALANCE && window.KotobaRpgData.BALANCE.MOB_YEN_MULT) || 0.4)), purified: 10 });
-                handleStudyReward(r, `${fl}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!`);
-              }
-              queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, fl));
-            }
+            onBossDefeated: handleDungeonBossDefeated
           });
         } else if (target.mode === 'boss') {
           state.boss.hp = Math.max(0, state.boss.hp - dmg);
@@ -6349,6 +6393,12 @@
   ];
   const SAVE_JSON_KEYS = new Set(SAVE_KEYS.filter((k) =>
     k !== 'kotoba_sound_on' && k !== 'kotoba_first_guide_shown' && k !== 'kotoba_time_v1'));
+  // Cycle 67: exports exclude the *_bak mirrors. They doubled the
+  // payload, so a large deck (1,200+ cards) produced an export its
+  // own 2MB import cap rejected. Import still accepts _bak from
+  // older exports (SAVE_KEYS allowlist), and the clean-replace apply
+  // drops stale local mirrors the payload does not carry.
+  const SAVE_EXPORT_KEYS = SAVE_KEYS.filter((k) => !k.endsWith('_bak'));
   const SAVE_PLAIN_VALUES = {
     kotoba_sound_on: ['0', '1'],
     kotoba_first_guide_shown: ['1'],
@@ -6368,7 +6418,7 @@
     if (Study && Study.flushSaveProfile) Study.flushSaveProfile();
     if (window.KotobaRpg && window.KotobaRpg.flushSave) window.KotobaRpg.flushSave();
     const data = {};
-    for (const k of SAVE_KEYS) {
+    for (const k of SAVE_EXPORT_KEYS) {
       const v = localStorage.getItem(k);
       if (v !== null) data[k] = v;
     }
@@ -6718,7 +6768,11 @@
   function isUiPauseOpen() {
     return pauseDialogEls.some((d) => d.open)
       || !!(controlsPanelEl && !controlsPanelEl.classList.contains('hidden'))
-      || !!(phoneModal && !phoneModal.classList.contains('hidden'));
+      || !!(phoneModal && !phoneModal.classList.contains('hidden'))
+      // Cycle 67: the ougi modal (a div, not a <dialog>) was missing,
+      // so the boss kept attacking — and could trigger parry — while
+      // the player composed the sentence.
+      || !!(ougiModal && !ougiModal.classList.contains('hidden'));
   }
   function syncUiPause(paused) {
     if (paused === uiPauseActive) return;

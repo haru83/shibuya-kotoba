@@ -61,6 +61,13 @@
   // bout. Four full-reward kills per KST day cover exactly one bout;
   // repeat practice still advances HUNT goals but pays token XP only.
   const ARENA_FULL_REWARD_PER_DAY = 4;
+  // Cycle 67: boss parry paid full {xp20, stamp1, yen800} on every
+  // success, and the dungeon boss re-triggers parry every 15s while
+  // parry damage can never drop it below 1 HP — an endless ~3
+  // stamps/min farm that buys the whole wardrobe in ~1.5h. Full
+  // parry reward 5/day (same cap as sign/chant), then the existing
+  // x0.4 decay. World and dungeon share the counter.
+  const PARRY_FULL_REWARD_PER_DAY = 5;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -1240,10 +1247,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena']) {
+    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -5134,6 +5141,7 @@
     BOSS_FULL_REWARD_PER_DAY,
     CHANT_FULL_REWARD_PER_DAY,
     ARENA_FULL_REWARD_PER_DAY,
+    PARRY_FULL_REWARD_PER_DAY,
     getWordOfTheDay,
     getGuidedRecommendation,
     getSignQuiz,

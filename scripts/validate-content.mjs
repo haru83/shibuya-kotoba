@@ -682,6 +682,73 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('quota save + card sanitize checked');
 }
 
+
+// Cycle 67: boss/parry integrity. Parry full reward capped 5/day
+// (world+dungeon shared counter), dungeon boss rewards funnelled
+// through one kill/boss handler for slash/ougi/pet (no pet double
+// pay, floor-10 weapon on every killing blow), ougi killing blow
+// runs the world-boss victory check, combat-quiz state cleared at
+// every mode boundary, ougi modal pauses the game, boss-victory
+// return timer token-guarded, daily-share codex uses exact-variant
+// lookup, save export excludes *_bak mirrors.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  for (const token of ['const PARRY_FULL_REWARD_PER_DAY = 5;',
+    "'levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry'",
+    'PARRY_FULL_REWARD_PER_DAY,']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: parry cap wiring missing: ${token}`);
+  }
+  for (const token of ["Study.claimRewardSlot('parry', Study.PARRY_FULL_REWARD_PER_DAY || 5)",
+    'function handleDungeonKill(def, yenDrop, farmMult, prefix)',
+    'function handleDungeonBossDefeated(def, floor)',
+    "grantWeaponDirectly('kagura_silver')",
+    'function clearCombatQuizState()',
+    'if (!state.boss.parryActive) return;',
+    'if (state.dead) { ougiModal.classList.add',
+    'if (completed && !state.dead)',
+    'const runId = ++bossReturnRunId;',
+    'if (bossReturnRunId !== runId || state.mode !== \'boss\') return;',
+    "const SAVE_EXPORT_KEYS = SAVE_KEYS.filter((k) => !k.endsWith('_bak'));",
+    'for (const k of SAVE_EXPORT_KEYS)']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 67 wiring missing: ${token}`);
+  }
+  // All three dungeon killing blows share the funnel; no inline
+  // onBossDefeated reward bodies remain.
+  const funnelUses = (game.match(/onBossDefeated: handleDungeonBossDefeated/g) || []).length;
+  if (funnelUses !== 3) fatal.push(`game.js: expected 3 dungeon boss funnel uses, got ${funnelUses}`);
+  const killUses = (game.match(/=> handleDungeonKill\(def, yenDrop, farmMult/g) || []).length;
+  if (killUses !== 3) fatal.push(`game.js: expected 3 dungeon kill funnel uses, got ${killUses}`);
+  if ((game.match(/kagura_silver/g) || []).length !== 2) {
+    fatal.push('game.js: kagura_silver must be granted only inside handleDungeonBossDefeated');
+  }
+  // Ougi boss branch must check victory (the HP-0 zombie boss).
+  const ougiBoss = game.slice(game.indexOf("} else if (state.mode === 'boss') {\n      state.boss.hp"),
+    game.indexOf("} else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {\n      window.ShibuyaDungeon.applyOugiAoe"));
+  if (!ougiBoss.includes('if (state.boss.hp <= 0) handleBossVictory();')) {
+    fatal.push('game.js: ougi boss branch missing victory check');
+  }
+  // Every mode-boundary function clears combat-quiz state.
+  for (const fn of ['enterPurgeMode', 'enterBossMode', 'enterShop', 'exitShop',
+    'enterOutskirts', 'enterDungeon', 'returnToWorld']) {
+    const start = game.indexOf(`function ${fn}(`);
+    const body = start >= 0 ? game.slice(start, start + 900) : '';
+    if (!body.includes('clearCombatQuizState()')) {
+      fatal.push(`game.js: ${fn} must clear combat-quiz state at the mode boundary`);
+    }
+  }
+  // Ougi modal is a pause UI.
+  const pauseFn = game.slice(game.indexOf('function isUiPauseOpen()'),
+    game.indexOf('function syncUiPause'));
+  if (!pauseFn.includes('ougiModal')) fatal.push('game.js: isUiPauseOpen must include the ougi modal');
+  // Daily-share codex: exact-variant lookup, not headword key.
+  if (!daily.includes('study.cardForEntry(w)')) {
+    fatal.push('daily-share.js: codexStats must use cardForEntry exact-variant lookup');
+  }
+  console.log('boss/parry integrity checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
