@@ -1013,6 +1013,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('scene speaker labels checked');
 }
 
+// Cycle 70: learning-step graduation integrity + overlapping-gloss
+// distractors. Early in-session rehearsal must not advance/graduate a
+// timed learning step, an in-world quiz must not graduate the final
+// step, and no generated choice may share even one gloss sense with
+// the answer (乗り継ぎ/乗換 both contain 환승).
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  for (const token of ['function glossSenses(meaning)',
+    'function glossesOverlap(a, b)',
+    'glossesOverlap(card.meaning, w.meaning)',
+    'glossesOverlap(target.meaning, w.meaning)',
+    'glossesOverlap(target.actualMeaning, x.actualMeaning)',
+    'earlyStepPractice',
+    'quizGraduationDeferred',
+    'quizSignal: true',
+    "action: graduationDeferred ? 'graduation-deferred' : 'reviewed'"]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 70 wiring missing: ${token}`);
+  }
+  if (!ui.includes('reviewSession: true') || !ui.includes('res.stepDeferred')) {
+    fatal.push('study-ui.js: cycle 70 review-session step guard missing');
+  }
+  if (!daily.includes('function glossesOverlap(a, b)')
+    || !daily.includes('glossesOverlap(word.meaning, w.meaning)')) {
+    fatal.push('daily-share.js: cycle 70 overlapping-gloss exclusion missing');
+  }
+  console.log('learning-step graduation + gloss overlap checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

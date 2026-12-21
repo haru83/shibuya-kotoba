@@ -3751,6 +3751,22 @@
       // Some registrations used the bare category label as source.
       || String(card.source || '').trim();
   }
+  // Cycle 70: Korean glosses often list several senses
+  // ("환승, 갈아타기"). Exact-string comparison missed pairs such as
+  // 乗り継ぎ/乗換 that share one sense, so the shared sense could appear
+  // as a distractor and also be correct. Parenthetical examples and
+  // qualifiers are not senses; compare the remaining sense tokens.
+  function glossSenses(meaning) {
+    return String(meaning || '')
+      .replace(/\([^)]*\)/g, ' ')
+      .split(/[,/·;|／、]/)
+      .map((sense) => sense.trim().replace(/\s+/g, ' ').replace(/[。.]$/, ''))
+      .filter(Boolean);
+  }
+  function glossesOverlap(a, b) {
+    const senses = new Set(glossSenses(a));
+    return glossSenses(b).some((sense) => senses.has(sense));
+  }
   // Deterministic 4-choice set: same-topic, then same-category/source
   // distractors first, seeded by word+mode+reps so re-renders never
   // reshuffle under the player's finger. Answer position is seeded
@@ -3767,12 +3783,13 @@
     const cardType = cardTypeOf(card);
     for (const w of pool || []) {
       if (!w || !w[field] || seen.has(w[field])) continue;
-      // Cycle 45 (P1-4): never offer another correct answer — a
-      // synonym (same meaning) in word-choice modes, or a homophone's
-      // meaning (same reading) in listening mode.
+      // Cycle 45 (P1-4) + cycle 70: never offer another correct
+      // answer — a synonym or partially overlapping gloss in any
+      // choice mode, or a homophone's meaning (same reading) in
+      // listening mode.
       if (card && w.word && card.word && w.word === card.word) continue;
-      if (field === 'word' && card && w.meaning && card.meaning
-        && String(w.meaning).trim() === String(card.meaning).trim()) continue;
+      if (card && w.meaning && card.meaning
+        && glossesOverlap(card.meaning, w.meaning)) continue;
       if (field === 'meaning' && card && w.reading && card.reading
         && normalizeKana(w.reading) === normalizeKana(card.reading)) continue;
       seen.add(w[field]);
@@ -3903,9 +3920,6 @@
     if (opts && opts.onlyIfDue && !isDueWord(wordKey)) {
       return { item, reward: null, skipped: true };
     }
-    // Cycle 35: session requeue re-submits learning-step transitions
-    // with weekly:false so one card is not counted twice.
-    if (!opts || opts.weekly !== false) recordWeeklyReview();
     // Cycle 26: objective modes pass correct/elapsed/hint so the rating
     // is calibrated before scheduling, and the answer is logged for
     // weakness analysis. Plain calls (combat recall) behave as before.
@@ -3913,6 +3927,41 @@
       ? calibratedRating({ rating, mode: opts.mode, correct: opts.correct,
           elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed })
       : rating;
+    // Cycle 70 learning-step graduation integrity. A learning step is
+    // a timed measurement: rehearsing a not-yet-due card inside the
+    // same review session (answer just revealed seconds earlier) is
+    // practice, not evidence for advancing or graduating it. Likewise
+    // an in-world quiz may advance an early step, but the final step
+    // graduates only in the review session, where the card is due and
+    // the mode/rating calibration applies. A miss still resets the
+    // step at either boundary.
+    const state = cardStateOf(item);
+    const inSteps = state === 'learning' || state === 'relearning';
+    const steps = state === 'learning' ? LEARNING_STEPS_MIN : RELEARNING_STEPS_MIN;
+    const finalStep = inSteps
+      && Math.max(0, Math.floor(Number(item.step) || 0)) >= steps.length - 1;
+    const dueAtMs = item.nextReviewAt ? new Date(item.nextReviewAt).getTime() : NaN;
+    const stepNotDue = inSteps && Number.isFinite(dueAtMs) && dueAtMs > Date.now();
+    const earlyStepPractice = !!(opts && opts.reviewSession && stepNotDue
+      && effectiveRating >= 2);
+    const quizGraduationDeferred = !!(opts && opts.quizSignal
+      && opts.correct === true && effectiveRating >= 3 && finalStep);
+    if (earlyStepPractice || quizGraduationDeferred) {
+      if (quizGraduationDeferred && opts.mode) {
+        recordReviewAnswer({ word: item.word, cardKey: wordKey, mode: opts.mode,
+          correct: true, rating: effectiveRating, source: opts.source,
+          elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed,
+          exposure: opts.exposure });
+        saveProfile();
+      }
+      return { item, reward: null, rating: effectiveRating, skipped: true,
+        practiceOnly: earlyStepPractice,
+        stepDeferred: earlyStepPractice,
+        graduationDeferred: quizGraduationDeferred };
+    }
+    // Cycle 35: session requeue re-submits learning-step transitions
+    // with weekly:false so one card is not counted twice.
+    if (!opts || opts.weekly !== false) recordWeeklyReview();
     if (opts && opts.mode) {
       recordReviewAnswer({ word: item.word, cardKey: wordKey, mode: opts.mode,
         correct: opts.correct === true
@@ -4026,9 +4075,13 @@
       } else if (due || (!correct && o.lapseNotDue !== false)) {
         const res = submitReview(key, correct ? correctRating : 1,
           { reward: false, mode: 'recognition', correct: !!correct, source: src,
-            hintUsed: exposure !== 'clean', exposure });
-        const bond = (correct && due) ? addPetBond(1, { kind: 'combat' }) : null;
-        results.push({ word, cardKey: key, action: 'reviewed', item: res && res.item, bond, exposure });
+            hintUsed: exposure !== 'clean', exposure, quizSignal: true });
+        const graduationDeferred = !!(res && res.graduationDeferred);
+        const bond = (correct && due && !graduationDeferred)
+          ? addPetBond(1, { kind: 'combat' }) : null;
+        results.push({ word, cardKey: key,
+          action: graduationDeferred ? 'graduation-deferred' : 'reviewed',
+          item: res && res.item, bond, exposure, graduationDeferred });
       } else {
         if (o.log !== false) {
           recordReviewAnswer(logEntry(word, key));
@@ -4488,7 +4541,8 @@
       for (const w of shuffle(tier)) {
         if (picks.length >= n) return picks;
         if (w.id === target.id || w.word === target.word) continue;
-        if (seenMeanings.has(w.meaning)) continue;
+        if (seenMeanings.has(w.meaning)
+          || glossesOverlap(target.meaning, w.meaning)) continue;
         seenMeanings.add(w.meaning);
         picks.push(w);
       }
@@ -4507,7 +4561,8 @@
       for (const x of shuffle(tier)) {
         if (picks.length >= n) return picks;
         if (x.id === target.id || x.idiom === target.idiom) continue;
-        if (seenMeanings.has(x.actualMeaning)) continue;
+        if (seenMeanings.has(x.actualMeaning)
+          || glossesOverlap(target.actualMeaning, x.actualMeaning)) continue;
         seenMeanings.add(x.actualMeaning);
         picks.push(x);
       }
@@ -5235,6 +5290,8 @@
     WEEKLY_COMBAT_TARGET,
     recordCombatProgress,
     buildReviewChoices,
+    glossSenses,
+    glossesOverlap,
     checkTypedAnswer,
     romajiToKana,
     clozeExample,

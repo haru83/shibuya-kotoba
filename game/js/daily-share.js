@@ -31,9 +31,25 @@
     }
     return idx.slice(0, count || WORD_COUNT).map(function (i) { return vocab[i]; });
   }
+  // Cycle 70: glosses can list several senses; sharing even one
+  // sense with the answer makes a distractor also correct.
+  function glossSenses(meaning) {
+    return String(meaning || '')
+      .replace(/\([^)]*\)/g, ' ')
+      .split(/[,/·;|／、]/)
+      .map(function (sense) {
+        return sense.trim().replace(/\s+/g, ' ').replace(/[。.]$/, '');
+      })
+      .filter(Boolean);
+  }
+  function glossesOverlap(a, b) {
+    var senses = {};
+    glossSenses(a).forEach(function (sense) { senses[sense] = true; });
+    return glossSenses(b).some(function (sense) { return !!senses[sense]; });
+  }
   // 오답 보기 3개도 같은 시드로 결정 (전원 동일 화면)
   // Cycle 23: same topic -> same category -> rest, same headword and
-  // same meaning excluded (a distractor must never also be correct).
+  // same/overlapping meaning excluded (never another correct answer).
   function pickChoices(vocab, word, dateStr, pos) {
     var rand = rng(seedFromDate(dateStr + '-' + pos));
     var tiers = [
@@ -46,7 +62,9 @@
     seenMeanings[word.meaning] = true;
     for (var t = 0; t < tiers.length && picks.length < 3; t++) {
       var pool = tiers[t].filter(function (w) {
-        return w.id !== word.id && w.word !== word.word && !seenMeanings[w.meaning];
+        return w.id !== word.id && w.word !== word.word
+          && !seenMeanings[w.meaning]
+          && !glossesOverlap(word.meaning, w.meaning);
       });
       while (picks.length < 3 && pool.length) {
         var k = Math.floor(rand() * pool.length);

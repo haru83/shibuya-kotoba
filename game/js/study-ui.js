@@ -1660,7 +1660,8 @@
             correct: st.answered ? st.correct : undefined,
             elapsedMs: answerElapsed, hintUsed: st.hintUsed,
             reward: firstSubmit ? undefined : false,
-            weekly: firstSubmit
+            weekly: firstSubmit,
+            reviewSession: true
           });
           reviewSession.submitted[word] = true;
           // A requeued card re-enters without its planned mode, so
@@ -1672,13 +1673,14 @@
           let deferredStep = false;
           const inSteps = res && res.item
             && (res.item.state === 'learning' || res.item.state === 'relearning');
-          // Cycle 41: a learning step only requeues inside the session
-          // when at least 3 other cards separate the repeats. With a
-          // short queue the card would return seconds later and
-          // graduate on a just-revealed answer; defer it to its
-          // nextReviewAt (1/10 min) instead — today-plan and the
-          // phone badge surface it again when due.
-          if (inSteps && (reviewSession.requeues[word] || 0) < 3
+          // Cycle 41 + 70: a learning step only requeues inside the
+          // session when at least 3 other cards separate the repeats,
+          // and that early repeat is practice only — it cannot advance
+          // or graduate the card before nextReviewAt. With a short
+          // queue, defer without the rehearsal instead; today-plan and
+          // the phone badge surface it again when due.
+          if (inSteps && !(res && res.stepDeferred)
+            && (reviewSession.requeues[word] || 0) < 3
             && reviewSession.queue.length >= 3) {
             reviewSession.requeues[word] = (reviewSession.requeues[word] || 0) + 1;
             reviewSession.queue.push(word);
