@@ -4639,8 +4639,10 @@
     shops: []
   };
 
-  async function fetchJson(url) {
-    const res = await fetch(url);
+  async function fetchJson(url, priority) {
+    // Background prefetch yields the network to gameplay/on-demand
+    // requests (cycle 95); on-demand loads keep default priority.
+    const res = priority ? await fetch(url, { priority }) : await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     return res.json();
   }
@@ -4674,21 +4676,36 @@
   // world degrades instead of breaking), are remembered here, and
   // any later ensureData()/init() call refetches them.
   const dataFailed = {};
+  // Cycle 95: background prefetch used to rebuild the canonical
+  // content index and rescan the whole deck after EVERY deferred
+  // dataset (5x). Batch it: background loads only mark the refresh
+  // pending; it runs once when the deferred set completes, on a
+  // background failure, or when an on-demand ensureData() needs the
+  // deck current.
+  let deckRefreshPending = false;
+  function flushDeckRefresh() {
+    if (!deckRefreshPending) return;
+    deckRefreshPending = false;
+    contentIndexCache = null;
+    try { refreshDeckContent(); } catch (e) { /* content only */ }
+  }
 
-  function loadData(name) {
+  function loadData(name, opts) {
     if (dataLoaded[name]) return Promise.resolve(db);
     if (dataPromises[name]) return dataPromises[name];
     const src = DATA_SOURCES[name];
     if (!src) return Promise.resolve(db);
-    dataPromises[name] = fetchJson(src.url)
+    const background = !!(opts && opts.background);
+    dataPromises[name] = fetchJson(src.url, background ? 'low' : null)
       .then((data) => {
         src.apply(data);
         dataLoaded[name] = true;
         // Cycle 47: fresh canonical content refreshes existing cards.
         contentIndexCache = null;
-        try { refreshDeckContent(); } catch (e) { /* content only */ }
         delete dataFailed[name];
         db.allLoaded = DEFERRED_DATA.every((n) => dataLoaded[n]);
+        if (background && !db.allLoaded) deckRefreshPending = true;
+        else { deckRefreshPending = true; flushDeckRefresh(); }
         window.dispatchEvent(new CustomEvent('kotoba:study-data-loaded', { detail: { name, db } }));
         return db;
       })
@@ -4699,6 +4716,7 @@
         }
         dataFailed[name] = true;
         db.allLoaded = DEFERRED_DATA.every((n) => dataLoaded[n]);
+        flushDeckRefresh();
         window.dispatchEvent(new CustomEvent('kotoba:study-data-failed', {
           detail: { name, db, failed: Object.keys(dataFailed) }
         }));
@@ -4716,7 +4734,10 @@
   // Await specific datasets before using them (learn tab, NPC lesson, ...).
   function ensureData() {
     const names = Array.prototype.slice.call(arguments).flat();
-    return Promise.all(names.map(loadData)).then(() => db);
+    return Promise.all(names.map((n) => loadData(n))).then(() => {
+      flushDeckRefresh();
+      return db;
+    });
   }
 
   function isDataLoaded(name) {
@@ -4738,16 +4759,42 @@
   }
 
   function scheduleDeferredPrefetch() {
-    let i = 0;
-    const step = () => {
-      if (i >= DEFERRED_DATA.length) return;
-      loadData(DEFERRED_DATA[i++]).then(() => {
-        if (window.requestIdleCallback) window.requestIdleCallback(step, { timeout: 4000 });
-        else setTimeout(step, 600);
-      });
+    // Cycle 95: join boot-loader's shared idle queue at the
+    // lowest priority (gameplay modules and mode-system warming go
+    // first) and inherit its data-saver/2g policy — this queue used
+    // to fetch ~2.2MB raw of JSON even under saveData. Wait for the
+    // load event first so the module tasks are already queued ahead.
+    // On-demand ensureData() still bypasses the queue at full
+    // priority; a dataset already warming in the background is
+    // shared via dataPromises.
+    const enqueue = () => {
+      const lazy = window.KotobaLazy;
+      if (lazy && lazy.scheduleIdle) {
+        // One queue task for the whole deferred set, loaded
+        // sequentially at low fetch priority inside it: a separate
+        // idle wait per dataset starved warming entirely on a busy
+        // main thread (measured cycle 95).
+        lazy.scheduleIdle(() => DEFERRED_DATA.reduce(
+          (chain, name) => chain.then(() => loadData(name, { background: true })),
+          Promise.resolve()), 60);
+        return;
+      }
+      // Standalone fallback (no boot-loader): same connection policy.
+      const conn = navigator.connection;
+      if (conn && (conn.saveData || /2g/.test(conn.effectiveType || ''))) return;
+      let i = 0;
+      const step = () => {
+        if (i >= DEFERRED_DATA.length) return;
+        loadData(DEFERRED_DATA[i++], { background: true }).then(() => {
+          if (window.requestIdleCallback) window.requestIdleCallback(step, { timeout: 10000 });
+          else setTimeout(step, 600);
+        });
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(step, { timeout: 10000 });
+      else setTimeout(step, 1500);
     };
-    if (window.requestIdleCallback) window.requestIdleCallback(step, { timeout: 4000 });
-    else setTimeout(step, 1500);
+    if (document.readyState === 'complete') enqueue();
+    else window.addEventListener('load', enqueue, { once: true });
   }
 
   // Core datasets without a fallback: without these the study layer

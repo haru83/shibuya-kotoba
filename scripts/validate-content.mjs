@@ -1455,6 +1455,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 94 SW precache economics checked');
 }
 
+// Cycle 95: idle-prefetch contention. Boot-loader module warming and
+// study-engine deferred JSON ran as two independent idle queues, both
+// forced by a 4s idle timeout into a busy first minute, and the JSON
+// queue ignored data-saver (556KB gzip fetched under saveData in
+// measurement). One shared serial priority queue in boot-loader now
+// owns background warming (modules > mode systems > deferred data),
+// background JSON fetches at low priority, and deck refresh batches
+// across the deferred set instead of rescanning after every dataset.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const token of ['function scheduleIdle(task, priority)',
+    'function idleConnectionBlocked(conn)',
+    'scheduleIdle: scheduleIdle',
+    "load('rpg').catch(function () {}).then(function () {",
+    "return load('pet').catch(function () {});"]) {
+    if (!boot.includes(token)) fatal.push(`boot-loader.js: cycle 95 wiring missing: ${token}`);
+  }
+  if (boot.includes('timeout: 4000')) {
+    fatal.push('boot-loader.js: 4s idle timeout forces background work into busy frames (cycle 95)');
+  }
+  for (const token of ['lazy.scheduleIdle(() => DEFERRED_DATA.reduce(',
+    "fetchJson(src.url, background ? 'low' : null)",
+    'let deckRefreshPending = false;',
+    'function flushDeckRefresh()']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 95 wiring missing: ${token}`);
+  }
+  if (engine.includes('timeout: 4000')) {
+    fatal.push('study-engine.js: 4s idle timeout forces deferred data into busy frames (cycle 95)');
+  }
+  console.log('cycle 95 idle-prefetch queue checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c109';
+  var VERSION = 'c110';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -66,43 +66,86 @@
     return pending[name];
   }
 
+  // --- Shared idle queue (cycle 95) ---
+  // Two independent idle queues used to compete: this loader's module
+  // prefetch and study-engine's deferred JSON (~2.2MB raw). Both used
+  // requestIdleCallback with a 4s timeout, so on a busy title/gameplay
+  // main thread the timeout forced them to run anyway, in parallel,
+  // and the JSON queue ignored data-saver entirely (measured: 556KB
+  // gzip of deferred JSON fetched under saveData). One priority-
+  // ordered queue now owns all background warming starts: gameplay
+  // modules first, mode-system cache warming next, deferred study
+  // data last. Starts are idle-spaced but completions are not
+  // awaited — waiting for rpg/pet script execution (delayed seconds
+  // by world build on a throttled CPU) starved data warming past
+  // 47s in measurement, while low-priority network fetch can safely
+  // overlap module parsing. On-demand entry points bypass the
+  // queue as before.
+  function idleConnectionBlocked(conn) {
+    return !!(conn && (conn.saveData || /2g/.test(conn.effectiveType || '')));
+  }
+  var idleQueue = [];
+  var idleSeq = 0;
+  var idleRunning = false;
+  var idleScheduled = false;
+  function pumpIdleQueue() {
+    if (idleRunning || idleScheduled || !idleQueue.length) return;
+    idleScheduled = true;
+    var run = function () {
+      idleScheduled = false;
+      if (idleRunning || !idleQueue.length) return;
+      idleQueue.sort(function (a, b) { return (a.priority - b.priority) || (a.seq - b.seq); });
+      var item = idleQueue.shift();
+      idleRunning = true;
+      var result;
+      try { result = item.task(); } catch (e) { result = null; }
+      if (result && result.catch) result.catch(function () {});
+      idleRunning = false;
+      pumpIdleQueue();
+    };
+    // Generous timeout: background warming must not force itself into
+    // a busy first minute just because 4s elapsed.
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 10000 });
+    else setTimeout(run, 1500);
+  }
+  // Returns false when the connection policy drops the task
+  // (data-saver / 2g); callers keep their on-demand path either way.
+  function scheduleIdle(task, priority) {
+    if (idleConnectionBlocked(navigator.connection)) return false;
+    idleQueue.push({ task: task, priority: priority || 50, seq: idleSeq++ });
+    pumpIdleQueue();
+    return true;
+  }
+
   // Idle work after the title is up: real-load rpg -> pet first (they
   // back the quest pill, stamp markers and pet commands, so parsing them
   // beats merely warming cache), then prefetch the mode systems.
-  // Skipped entirely on data-saver / very slow connections; entry-point
-  // gates still load on demand in that case.
   function prefetchIdle() {
-    var conn = navigator.connection;
-    if (conn && (conn.saveData || /2g/.test(conn.effectiveType || ''))) return;
-    var queue = ['interior', 'study-ui', 'outskirts', 'dungeon'];
-    var step = function () {
-      var name = queue.shift();
-      if (!name) return;
-      if (!window[MODULES[name].global]) {
+    // One module-warming task: on a busy main thread every extra
+    // idle wait costs the full timeout (measured cycle 95: separate
+    // rpg/pet/link/data tasks pushed data warming to 47s), so insert
+    // the low-priority prefetch links and kick the rpg -> pet chain
+    // in a single start. Deferred study data is the next task.
+    scheduleIdle(function () {
+      ['interior', 'study-ui', 'outskirts', 'dungeon'].forEach(function (name) {
+        if (window[MODULES[name].global]) return;
         var link = document.createElement('link');
         link.rel = 'prefetch';
         link.as = 'script';
         link.href = MODULES[name].src + '?v=' + VERSION;
         document.head.appendChild(link);
-      }
-      schedule();
-    };
-    var schedule = function () {
-      if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 4000 });
-      else setTimeout(step, 1500);
-    };
-    var startIdle = function () {
+      });
       load('rpg').catch(function () {}).then(function () {
         return load('pet').catch(function () {});
-      }).then(schedule);
-    };
-    if (window.requestIdleCallback) requestIdleCallback(startIdle, { timeout: 4000 });
-    else setTimeout(startIdle, 800);
+      });
+    }, 10);
   }
 
   window.KotobaLazy = {
     version: VERSION,
     load: load,
+    scheduleIdle: scheduleIdle,
+    _idleConnectionBlocked: idleConnectionBlocked,
     isLoaded: function (name) { return !!loaded[name] || !!(MODULES[name] && window[MODULES[name].global]); },
     loadedNames: function () { return Object.keys(MODULES).filter(function (n) { return window.KotobaLazy.isLoaded(n); }); }
   };
