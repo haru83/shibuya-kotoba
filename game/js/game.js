@@ -839,7 +839,8 @@
   scene.add(hero.root);
 
   // Adorable 3D Dog Companion ("왕왕이") trotting beside the player!
-  const shibaPet = Toon.buildShibaCompanion3D();
+  const shibaPet = Toon.buildShibaCompanion3D(
+    Study && Study.profile ? Study.profile.activeCharacter : 'shiba');
   scene.add(shibaPet.root);
   const petPos = { x: 1.4, z: 14.8, y: 0, vy: 0, yaw: Math.PI, trotPhase: 0 };
   let petJoyTimer = 0;
@@ -852,9 +853,11 @@
     window.ShibuyaPet.init(fxLayer);
   }
   ensurePetInit();
-  if (window.ShibuyaAssets && window.ShibuyaAssets.preloadAll) {
-    window.ShibuyaAssets.preloadAll(['dog_shiba', 'dog_poodle', 'dog_beagle', 'dog_pomeranian']);
-  }
+  // Cycle 93: no breed preloadAll. Boot used to download all four
+  // dog GLBs (~766KB decoded) though only the active breed is ever
+  // mounted; setBreed already loadAsset()s the active breed, and a
+  // breed switch in the wardrobe loads that model on demand (the
+  // coloured fallback pet shows until it arrives).
 
   const gauntlet = Toon.buildGauntlet3D();
   gauntlet.group.position.set(0.42, -0.32, -0.76);

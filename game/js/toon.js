@@ -540,7 +540,7 @@
   }
 
   // Adorable 3D Dog Companion (4 distinct Blender-sculpted breeds + 20 live-equippable 3D accessories!)
-  function buildShibaCompanion3D() {
+  function buildShibaCompanion3D(initialBreed) {
     const root = new THREE.Group();
     root.add(makeContactShadow(0.62, 0.85));
 
@@ -783,8 +783,13 @@
       return bChanged || aChanged;
     }
 
-    // Boot default breed immediately
-    setBreed('shiba');
+    // Boot the player's active breed immediately (cycle 93): the
+    // old hard-coded shiba downloaded dog_shiba.glb even for players
+    // whose profile breed is another dog, then syncPetAppearance
+    // downloaded the real one on top. setBreed loadAsset()s exactly
+    // one breed model; switching breeds later loads on demand with
+    // the coloured fallback showing in the meantime.
+    setBreed(initialBreed || 'shiba');
 
     return pet;
   }

@@ -8,7 +8,7 @@
    Warnings (report only): stored answer-position bias (runtime
    shuffles every path since cycle 23), duplicate headwords/meanings
    (runtime distractor picker excludes both). */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1385,6 +1385,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!daily.includes(token)) fatal.push(`daily-share.js: cycle 92 wiring missing: ${token}`);
   }
   console.log('cycle 92 mature-deck render/encounter performance wiring checked');
+}
+
+// Cycle 93: boot asset diet. Boot downloaded all four dog breed
+// GLBs (~766KB decoded) via preloadAll though only the active
+// breed is mounted, hard-coded the shiba breed at build (a second
+// wasted GLB for non-shiba profiles), and shiba-base.webp was the
+// lone 1024px mascot image (342KB; the other 83 are 512px and the
+// largest display size is 112 CSS px). Keep exactly one breed
+// loading at boot and every mascot webp in the same size class.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const toon = readFileSync(join(root, 'game', 'js', 'toon.js'), 'utf8');
+  if (game.includes("preloadAll(['dog_")) {
+    fatal.push('game.js: breed GLB preloadAll is back (cycle 93 regression)');
+  }
+  for (const token of ['Toon.buildShibaCompanion3D(\n    Study && Study.profile ? Study.profile.activeCharacter : \'shiba\')']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 93 wiring missing: ${token}`);
+  }
+  for (const token of ['function buildShibaCompanion3D(initialBreed)',
+    "setBreed(initialBreed || 'shiba');"]) {
+    if (!toon.includes(token)) fatal.push(`toon.js: cycle 93 wiring missing: ${token}`);
+  }
+  const mascotDir = join(root, 'game', 'assets', 'mascot');
+  for (const name of readdirSync(mascotDir)) {
+    if (!name.endsWith('.webp')) continue;
+    const size = statSync(join(mascotDir, name)).size;
+    if (size > 90000) {
+      fatal.push(`assets/mascot/${name}: ${size} bytes, outside the 512px mascot size class (cycle 93)`);
+    }
+  }
+  console.log('cycle 93 boot asset diet checked');
 }
 
 if (warn.length) {
