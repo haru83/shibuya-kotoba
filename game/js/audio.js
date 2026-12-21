@@ -122,6 +122,26 @@
     return chan;
   }
 
+  // Recorded-voice manifest (scripts/generate_voice_manifest.mjs):
+  // static lines (quest dialogue, word readings, example sentences)
+  // have Gemini TTS MP3s at assets/audio/voice/<key>.mp3. The key is
+  // FNV-1a over the exact runtime text; anything not in the manifest
+  // (dynamic composition text, legacy deck cards) keeps the browser
+  // speechSynthesis fallback below.
+  let voiceFileSet = null;
+  function recordedVoiceUrl(text) {
+    if (!text || !Array.isArray(window.KOTOBA_VOICE_FILES)) return null;
+    if (!voiceFileSet) voiceFileSet = new Set(window.KOTOBA_VOICE_FILES);
+    const t = String(text).trim();
+    let h = 0x811c9dc5;
+    for (let i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    const key = `v${h.toString(36)}_${t.length}`;
+    return voiceFileSet.has(key) ? `assets/audio/voice/${key}.mp3` : null;
+  }
+
   // Speak on an already-acquired channel; onStep fires only if the
   // channel is still the live one (preemption already notified onEnd).
   function speakOnChannel(text, chan, onStep) {
@@ -145,6 +165,7 @@
 
   function playOnChannel(audioUrl, fallbackText, chan, onStep) {
     const step = () => { if (!chan.done && voiceChan === chan && onStep) onStep(); };
+    if (!audioUrl) audioUrl = recordedVoiceUrl(fallbackText);
     if (!audioUrl) {
       speakOnChannel(fallbackText, chan, onStep);
       return;
@@ -175,7 +196,8 @@
   }
 
   // Explicit playback (word/card/TTS buttons): P0 by default. Callers
-  // that are ambient (gather fallback) pass a weaker priority.
+  // that are ambient (gather fallback) pass a weaker priority. Recorded
+  // MP3 wins when the manifest has this exact text; TTS is the fallback.
   function speakJP(text, onEnd, prio) {
     if (!text) {
       if (onEnd) onEnd();
@@ -183,7 +205,7 @@
     }
     const chan = acquireVoice(prio == null ? 0 : prio, onEnd);
     if (!chan) return;
-    speakOnChannel(text, chan, () => finishVoice(chan));
+    playOnChannel(recordedVoiceUrl(text), text, chan, () => finishVoice(chan));
   }
 
   // NPC / pet dialogue by default (P1); study screens pass P0.
@@ -522,6 +544,7 @@
     playItemVoice,
     playSequence,
     stopVoice,
-    _voicePrio: () => (voiceChan && !voiceChan.done ? voiceChan.prio : null)
+    _voicePrio: () => (voiceChan && !voiceChan.done ? voiceChan.prio : null),
+    _recordedVoiceUrl: recordedVoiceUrl
   };
 })();

@@ -500,7 +500,7 @@
   }
 
   // =========================================================================
-  // 1. MULTI-TURN FISH AUDIO KEIGO CONVERSATION MODAL
+  // 1. MULTI-TURN KEIGO CONVERSATION MODAL (Gemini TTS voices)
   // =========================================================================
   function openKeigoModal(lesson, onClose) {
     if (!lesson || !encounterDialog) return;
@@ -539,7 +539,7 @@
         text: line.text,
         audio: lesson.audioFiles ? lesson.audioFiles[i] : null
       }));
-      const hasFishAudio = seqItems.some((x) => !!x.audio);
+      const hasStudioAudio = seqItems.some((x) => !!x.audio);
 
       const slots = speakerSlots(lesson.dialogue);
       const dialogueHtml = (lesson.dialogue || []).map((line, i) => {
@@ -590,7 +590,7 @@
 
       encounterBody.innerHTML = `
         <div class="enc-toolbar">
-          <span class="enc-badge">${hasFishAudio ? `${ico('mic')} Fish Audio 성우 음성` : `${ico('volume')} TTS 음성`}</span>
+          <span class="enc-badge">${hasStudioAudio ? `${ico('mic')} AI 성우 음성` : `${ico('volume')} TTS 음성`}</span>
           <button type="button" id="btn-keigo-playall" class="tool-pill-btn">${ico('play')} 전체 듣기</button>
           <button type="button" id="btn-keigo-kr" class="tool-pill-btn ${showKr ? 'active' : ''}">한국어</button>
         </div>
@@ -637,6 +637,7 @@
             meaning: btn.dataset.meaning,
             exampleJa: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].text : '',
             exampleKo: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].translation : '',
+            audio: lesson.audioFiles ? lesson.audioFiles[0] : null,
             source: `경어 (${lesson.title})`
           });
           btn.textContent = added ? '✓ 등록됨' : '이미 있음';
@@ -672,6 +673,7 @@
                 word: v.word, reading: v.reading || '', meaning: v.meaning,
                 exampleJa: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].text : '',
                 exampleKo: lesson.dialogue && lesson.dialogue[0] ? lesson.dialogue[0].translation : '',
+                audio: lesson.audioFiles ? lesson.audioFiles[0] : null,
                 source: `경어 (${lesson.title})`
               }));
               // Cycle 30: full reward only for a first completion on
@@ -706,7 +708,7 @@
 
     render();
     if (!encounterDialog.open) encounterDialog.showModal();
-    // Play first line automatically with real Fish Audio MP3
+    // Play first line automatically with the recorded Gemini TTS MP3
     if (lesson.dialogue && lesson.dialogue[0]) {
       Sound.playVoice(lesson.audioFiles ? lesson.audioFiles[0] : null, lesson.dialogue[0].text, null, 0);
     }

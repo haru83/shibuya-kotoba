@@ -539,22 +539,26 @@
     }
     candidates.sort((p, q) => p.score - q.score);
     const shopDist = (x, z) => Math.min(...(shops || []).map((s) => Math.hypot(s.wx - x, s.wz - z)), 999);
-    const select = (quotas, minShopDist, spacing, clearOff, clearMargin) => {
+    const select = (quotas, minShopDist, spacing, clearOff, clearMargin, avoid) => {
       const counts = [0, 0, 0, 0];
       const placed = [];
       for (const cd of candidates) {
         if (counts[cd.band] >= quotas[cd.band]) continue;
         if (shopDist(cd.mx, cd.mz) < minShopDist) continue;
         if (placed.some((p) => Math.hypot(p.mx - cd.mx, p.mz - cd.mz) < spacing)) continue;
+        // A vertical sign on the same wall spot as an awning spears
+        // straight through the awning (user feedback 2026-12-21).
+        if (avoid && avoid.some((p) => Math.hypot(p.mx - cd.mx, p.mz - cd.mz) < 7)) continue;
         if (!isPointClear(cd.mx + cd.nx * clearOff, cd.mz + cd.nz * clearOff, clearMargin, 'building')) continue;
         placed.push(cd);
         counts[cd.band]++;
       }
       return placed;
     };
+    const awnings = select([8, 10, 14, 10], 9, 8, 2.0, 0.55);
     return {
-      awnings: select([8, 10, 14, 10], 9, 8, 2.0, 0.55),
-      signs: select([6, 8, 12, 10], 12.5, 9, 1.6, 0.45)
+      awnings,
+      signs: select([6, 8, 12, 10], 12.5, 9, 1.6, 0.45, awnings)
     };
   }
 
@@ -1970,12 +1974,17 @@
             new THREE.MeshBasicMaterial({ map: signTex })
           );
           Toon.addOutline(roofSign, 1.03, 0x2d2424);
-          const baseY = h + (minDim > 11.0 && (arch === 'glass_tower' || arch === 'department_grand') ? 2.1 : 0.4);
-          roofSign.position.set(ax, baseY + sh * 0.5 + 0.5, az);
+          // Clear the rooftop structure sharing this anchor (machiya
+          // ridge top h+1.44, penthouse h+1.85, terrace hedge ~h+2.55):
+          // the sign bottom sits above all of them on full-height struts
+          // instead of intersecting the ridge/penthouse.
+          const baseY = h + 2.75;
+          roofSign.position.set(ax, baseY + sh * 0.5, az);
           roofSign.rotation.y = ang;
           for (const sx of [-w * 0.34, w * 0.34]) {
-            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.1, 8), Toon.toonMat(0x475569));
-            strut.position.set(ax + Math.cos(ang) * sx, baseY + 0.35, az - Math.sin(ang) * sx);
+            const strutH = baseY - h + 0.2;
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, strutH, 8), Toon.toonMat(0x475569));
+            strut.position.set(ax + Math.cos(ang) * sx, h + strutH * 0.5, az - Math.sin(ang) * sx);
             worldGroup.add(strut);
           }
           worldGroup.add(roofSign);
@@ -2607,12 +2616,20 @@
 
       const vTex = makeVerticalSignTexture(cfg.vert, cfg.vBg, cfg.vFg);
       const sideSign = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 2.8, 0.96),
+        new THREE.BoxGeometry(0.22, 2.4, 0.96),
         new THREE.MeshBasicMaterial({ map: vTex })
       );
       Toon.addOutline(sideSign, 1.04, 0x3b2f2f);
-      sideSign.position.set(w * 0.5 + 0.16, 4.75, 0.95);
+      // Bottom edge (4.45) clears every canopy/awning/marquee slab
+      // (tallest is the JR band top at 4.40) and the sign hangs outboard
+      // on two brackets instead of spearing through the roof slab.
+      sideSign.position.set(w * 0.5 + 0.62, 5.65, 0.95);
       g.add(sideSign);
+      for (const by of [4.85, 6.45]) {
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.09, 0.09), frameMat);
+        bracket.position.set(w * 0.5 + 0.28, by, 0.95);
+        g.add(bracket);
+      }
 
       // 4) UNMISTAKABLE SHOP-SPECIFIC BLENDER .GLB HERO PROPS — SEATED DIRECTLY ATOP SIGNBOARD FOR 100% VISIBILITY!
       const crownY = signY + 0.58; // Rests flush directly atop the header signboard frame!
@@ -2915,11 +2932,15 @@
         const word = vertWords[vertSignCount % vertWords.length];
         const key = word + bg + fg;
         if (!vertTexCache.has(key)) vertTexCache.set(key, makeVerticalSignTexture(word, bg, fg));
-        const signH = Math.min(4.2, rh * 0.62);
+        // Bottom edge stays above awning height (3.2) and the top below
+        // the roofline: the old center formula let short buildings'
+        // signs run 2.1..5.9, spearing through awnings and trim.
+        const signH = Math.max(1.6, Math.min(3.4, rh - 4.1));
+        const signBottom = Math.min(rh - 0.35 - signH, Math.max(3.65, rh * 0.42));
         const vSign = new THREE.Mesh(new THREE.BoxGeometry(0.22, signH, 1.3),
           new THREE.MeshBasicMaterial({ map: vertTexCache.get(key) }));
         Toon.addOutline(vSign, 1.04, 0x3b2f2f);
-        vSign.position.set(cd.mx + cd.nx * 0.85, Math.min(6.8, rh - signH * 0.5 - 0.3), cd.mz + cd.nz * 0.85);
+        vSign.position.set(cd.mx + cd.nx * 0.85, signBottom + signH * 0.5, cd.mz + cd.nz * 0.85);
         vSign.rotation.y = Math.atan2(cd.nx, cd.nz);
         worldGroup.add(vSign);
       });

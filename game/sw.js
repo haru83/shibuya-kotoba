@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c47';
+var VERSION = 'c48';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 var RUNTIME_CACHE = 'kotoba-runtime-' + VERSION;
 var RUNTIME_MAX_ENTRIES = 220;
@@ -27,6 +27,7 @@ var CORE_ASSETS = [
   'js/lib/three.min.js?v=' + VERSION,
   'js/lib/GLTFLoader.js?v=' + VERSION,
   'js/data.js?v=' + VERSION,
+  'js/voice-manifest.js?v=' + VERSION,
   'js/audio.js?v=' + VERSION,
   'js/study-engine.js?v=' + VERSION,
   // Lazy since cycle 15 but still precached for offline first entry.
