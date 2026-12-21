@@ -6527,6 +6527,8 @@
     btnControls.addEventListener('click', (e) => {
       e.stopPropagation();
       controlsPanel.classList.toggle('hidden');
+      if (!controlsPanel.classList.contains('hidden')
+        && typeof renderSaveGuide === 'function') renderSaveGuide();
       Sound.ui();
     });
     document.addEventListener('pointerdown', (e) => {
@@ -6803,6 +6805,50 @@
     try { obj = JSON.parse(raw); } catch (e) { return null; }
     return validateSavePayload(obj);
   }
+  // Cycle 152: save-data guide. The save section showed four buttons
+  // and one hint line, so what an export contains (12 allowlisted
+  // items), what it excludes (session position, _bak mirrors), the
+  // two-step import with its restorable snapshot, multi-tab merge,
+  // and the 2MB import cap were all invisible until something went
+  // wrong. Pure read model over the collected payload + snapshot.
+  function buildSaveGuide(payload, snapshot) {
+    const data = (payload && payload.data && typeof payload.data === 'object')
+      ? payload.data : {};
+    const keys = Object.keys(data).filter((k) => typeof data[k] === 'string');
+    const bytes = keys.reduce((sum, k) => sum + k.length + data[k].length, 0);
+    const hasSnapshot = !!(snapshot && snapshot.data
+      && Object.keys(snapshot.data).length);
+    const kb = Math.max(0.1, Math.round(bytes / 102.4) / 10);
+    return {
+      items: keys.length,
+      maxItems: SAVE_EXPORT_KEYS.length,
+      bytes,
+      hasSnapshot,
+      summary: `내보낼 기록 ${keys.length}개 항목 · 약 ${kb}KB · 복원 지점 ${hasSnapshot ? '있음' : '없음'}`,
+      rows: [
+        { label: '들어가는 것', note: `학습 프로필·복습 카드·퀘스트·업적·오늘의 단어·설정 등 최대 ${SAVE_EXPORT_KEYS.length}개 항목이 파일/코드에 담겨요.` },
+        { label: '안 들어가는 것', note: '지금 위치·구역 같은 세션 상태와 내부 백업 미러는 빠져요. 가져온 기기에서는 시작 지점에서 시작해요.' },
+        { label: '가져오기', note: '파일/코드를 먼저 검증하고, 같은 버튼을 한 번 더 눌러야 현재 기록을 덮어써요. 가져오기 전 기록은 복원 지점으로 남아요.' },
+        { label: '복원', note: '복원하면 지금 기록이 새 복원 지점이 돼서, 마음이 바뀌면 다시 되돌릴 수 있어요.' },
+        { label: '자동 저장', note: '진행은 이 기기에 자동 저장되고 다른 탭에서 플레이한 기록과 병합돼요. 브라우저 사이트 데이터를 지우면 사라지니 기기를 바꾸기 전에 내보내 두세요.' },
+        { label: '크기 제한', note: `${Math.round(SAVE_MAX_BYTES / 1024 / 1024)}MB를 넘는 파일은 가져올 수 없어요. 지금 기록은 약 ${kb}KB예요.` },
+      ],
+    };
+  }
+  function renderSaveGuide() {
+    const el = document.getElementById('save-guide');
+    if (!el) return;
+    // Read without collectSaveData's flush so opening the panel
+    // never writes; the export buttons still flush for freshness.
+    const data = {};
+    for (const k of SAVE_EXPORT_KEYS) {
+      const v = localStorage.getItem(k);
+      if (v !== null) data[k] = v;
+    }
+    const guide = buildSaveGuide({ data }, getPreImportSnapshot());
+    el.innerHTML = `<div class="controls-hint save-guide-summary">${guide.summary}</div>`
+      + guide.rows.map((r) => `<div class="controls-hint controls-guide-row save-guide-row"><strong>${r.label}</strong> ${r.note}</div>`).join('');
+  }
   function applySavePayload(payload) {
     // Snapshot current save first so a bad import is recoverable.
     // Cycle 37: if the snapshot cannot be written (quota), abort
@@ -6968,10 +7014,11 @@
     setTimeout(() => location.reload(), 600);
   });
   renderSaveRestore();
+  renderSaveGuide();
   // Exposed for stub tests.
   window.KotobaSaveTransfer = {
     collectSaveData, validateSavePayload, applySavePayload,
-    summarizeSavePayload, getPreImportSnapshot, SAVE_KEYS
+    summarizeSavePayload, getPreImportSnapshot, buildSaveGuide, SAVE_KEYS
   };
 
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));

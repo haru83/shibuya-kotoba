@@ -3033,6 +3033,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 151 daily-words guide checked');
 }
 
+// Cycle 152: save-data guide must stay wired and the rules it
+// explains (export allowlist minus _bak, session exclusion,
+// two-step import, restorable snapshot, 2MB cap) must not drift.
+{
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const indexHtml = readFileSync(new URL('../game/index.html', import.meta.url), 'utf8');
+  if (!game.includes('function buildSaveGuide(')
+    || !game.includes('buildSaveGuide, SAVE_KEYS')
+    || !game.includes('save-guide-summary')
+    || !game.includes('save-guide-row')
+    || !indexHtml.includes('id="save-guide"')) {
+    fatal.push('game.js: cycle 152 save-data guide missing or not exported/rendered');
+  }
+  for (const lit of ['const SAVE_EXPORT_KEYS = SAVE_KEYS.filter((k) => !k.endsWith(\'_bak\'));',
+    "const SESSION_KEY = 'kotoba_session_v1';",
+    'const SAVE_MAX_BYTES = 2 * 1024 * 1024;',
+    "localStorage.setItem('kotoba_pre_import_v1', JSON.stringify(collectSaveData()));"]) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 152 save rule drifted (${lit})`);
+    }
+  }
+  if (game.includes("'kotoba_session_v1',") && game.indexOf("'kotoba_session_v1',") > game.indexOf('const SAVE_KEYS')
+    && game.indexOf("'kotoba_session_v1',") < game.indexOf('const SAVE_JSON_KEYS')) {
+    fatal.push('game.js: cycle 152 session key leaked into SAVE_KEYS export allowlist');
+  }
+  console.log('cycle 152 save-data guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
