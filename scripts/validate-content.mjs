@@ -334,6 +334,27 @@ if (diaryBareKanji > 0) fatal.push(`diary ruby: ${diaryBareKanji} kanji tokens w
 if (diaryHangulTitles > 0) fatal.push(`diary titles: ${diaryHangulTitles} Japanese titles contain Hangul (cycle 99 baseline 0)`);
 if (grammarBareKanji > 0) fatal.push(`grammar ruby: ${grammarBareKanji} comparison examples with kanji outside markup (cycle 99 baseline 0)`);
 
+// Cycle 100: world-label pills anchored through projectToScreen
+// clipped at the screen edges (visible only meant in front of the
+// camera; off-screen pills stayed display:flex). The projection
+// must gate on the anchor being inside the viewport and clamp the
+// point by the widest pill's half-width via clampLabelPoint.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if (!/function clampLabelPoint\(x, y, vw, vh\)/.test(game)) {
+    fatal.push('labels: clampLabelPoint missing from game.js (cycle 100)');
+  }
+  if (!/visible: x >= 0 && x <= vw && y >= 0 && y <= vh/.test(game)) {
+    fatal.push('labels: clampLabelPoint viewport gate missing (cycle 100)');
+  }
+  if (!/const p = clampLabelPoint\(/.test(game)) {
+    fatal.push('labels: projectToScreen does not route through clampLabelPoint (cycle 100)');
+  }
+  if (/visible: v\.z < 1\n/.test(game)) {
+    fatal.push('labels: projectToScreen visible regressed to camera-only (cycle 100)');
+  }
+}
+
 // Cycle 47: lesson-card example/reading quality. Registration must
 // extract the sentence containing the word (exact/reading/stem),
 // never the lesson's first line or a fixed-length body slice, and

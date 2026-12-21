@@ -2093,8 +2093,10 @@
         let offCamera = false;
         if (projectToScreen) {
           const sp = projectToScreen(new THREE.Vector3(entry.x, 1, entry.z));
-          // projectToScreen.visible only means "in front of the camera";
-          // also require the entry to be outside the viewport rectangle.
+          // Cycle 100: projectToScreen.visible now also requires the
+          // anchor inside the viewport and clamps x/y for labels, so
+          // !visible alone means off-camera here; the rectangle check
+          // below stays as a belt-and-braces guard.
           const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
           const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
           offCamera = !sp.visible || (vw > 0 && (sp.x < -60 || sp.x > vw + 60 || sp.y < -60 || sp.y > vh + 60));

@@ -2521,13 +2521,38 @@
     pumpWordCard();
   });
 
+  // Cycle 100: every world label (NPC/shop/mob/portal/stamp pills,
+  // speech bubbles, floating text) anchors through projectToScreen
+  // with translate(-50%,-100%), but visible only meant "in front of
+  // the camera" — capture audit found pills half-clipped at the
+  // screen edges (interior NPC names cut at left -66px / right
+  // 440px on a 390px screen) and fully off-screen pills still
+  // display:flex (outskirts 13/15 clipped, anchors up to x=993).
+  // The anchor must now be inside the viewport to show at all, and
+  // the returned point is clamped by the widest pill's half-width
+  // (.world-marker max-width 52vw) so a pill near an edge slides
+  // inward whole instead of clipping its text.
+  function clampLabelPoint(x, y, vw, vh) {
+    const insetX = Math.min(112, vw / 2);
+    return {
+      x: Math.max(insetX, Math.min(vw - insetX, x)),
+      y: Math.max(40, Math.min(vh - 6, y)),
+      visible: x >= 0 && x <= vw && y >= 0 && y <= vh
+    };
+  }
+
   function projectToScreen(vec3) {
     const v = vec3.clone().project(camera);
-    return {
-      x: (v.x * 0.5 + 0.5) * window.innerWidth,
-      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
-      visible: v.z < 1
-    };
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const p = clampLabelPoint(
+      (v.x * 0.5 + 0.5) * vw,
+      (-v.y * 0.5 + 0.5) * vh,
+      vw,
+      vh
+    );
+    p.visible = p.visible && v.z < 1;
+    return p;
   }
 
   let floatTextSlot = 0;
