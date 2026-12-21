@@ -931,7 +931,7 @@
           <strong>오늘의 복습 세션 완료! (${reviewSession.done}/${reviewSession.goal})</strong>
           <p>${moreDue > 0
             ? '아직 복습이 남아 있지만, 오늘 세션은 여기까지 해도 충분해요. 내일 또 만나요!'
-            : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 하루 10개씩 복습으로 승격됩니다.` : ''}</p>
+            : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 하루 10개씩 복습으로 승격됩니다.` : ''}${reviewSession.bondResult ? `<br>♥ 왕왕이 유대 +${reviewSession.bondResult.gained}pt (Lv.${reviewSession.bondResult.level})` : ''}</p>
           <button type="button" id="btn-review-done" class="btn-primary-sm" style="margin-top:10px">오늘은 여기까지</button>
           ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : ''}
         </div>
@@ -1062,6 +1062,12 @@
           if (!reviewSession.queue.length) {
             reviewSession.complete = true;
             Sound.levelUp();
+            // Cycle 16: finishing a review session grows the pet bond
+            // (+5, once per session — the bondAwarded flag is the cap).
+            if (!reviewSession.bondAwarded && Study.addPetBond) {
+              reviewSession.bondAwarded = true;
+              reviewSession.bondResult = Study.addPetBond(5, { kind: 'review' });
+            }
           } else if (rating >= 3) {
             Sound.parryOk();
           } else {
@@ -1466,6 +1472,7 @@
           <img src="${c.base}" alt="${Study.escapeHtml(c.name)}" class="char-pick-img">
           <strong>${Study.escapeHtml(c.name)}</strong>
           <span>${Study.escapeHtml(c.description)}</span>
+          ${(() => { const b = Study.getPetBond ? Study.getPetBond(c.id) : null; return b ? `<span class="char-bond">♥ 유대 Lv.${b.level} · ${b.pts}pt${b.nextAt ? ` (다음까지 ${b.toNext})` : ' MAX'}</span>` : ''; })()}
         </button>
       `;
     }).join('');
@@ -1505,6 +1512,7 @@
           <span>${Study.escapeHtml(Study.getLevelTitle(p.level))}</span>
           <span>보유: ${ico('paw')} ${p.stamps} / ¥${p.yen.toLocaleString()}</span>
           <span>${ico('snowflake')} 스트릭 보호권: ${p.streakFreezes}개</span>
+          ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<span>♥ 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'} · 먹이 ${b.feeds}회 · 대화 ${b.talks}회)</span>` : ''; })()}
           <button type="button" id="btn-buy-freeze" class="mini-pill-btn" style="margin-top:4px">${ico('snowflake')} 보호권 구매 (${ico('paw')} 3)</button>
         </div>
       </div>
@@ -1601,6 +1609,164 @@
   }
 
   // =========================================================================
+  // 5b. MAIN-QUEST STORY SCENES (cycle 16)
+  // Lightweight scene player inside the RPG hub dialog: giver lines ->
+  // one expression choice (best/rude) -> done. Fully skippable: skip
+  // jumps to the choice, and the choice itself can be skipped ('plain'
+  // tone, base reward). Closing the dialog mid-scene abandons safely —
+  // accept/complete only happen through the callbacks below, and
+  // completeQuest's own guards prevent any double reward.
+  // =========================================================================
+  function recordStoryChoice(qid, tone, opt) {
+    const Rpg = window.KotobaRpg;
+    if (Rpg && Rpg.setStoryFlag) Rpg.setStoryFlag(qid, tone);
+    if (opt && opt.word && Study.registerWord) {
+      Study.registerWord({ ...opt.word, source: '메인 퀘스트 표현' });
+    }
+  }
+
+  function playStoryScene(opts) {
+    const lines = (opts && opts.lines) || [];
+    const choice = (opts && opts.choice) || null;
+    let idx = 0;
+    let finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (opts.onDone) opts.onDone();
+    }
+    function choose(tone, opt) {
+      if (finished) return;
+      if (opts.onChoice) opts.onChoice(tone, opt);
+      finish();
+    }
+    function renderChoice() {
+      rpgDialogBody.innerHTML = `
+        <div class="story-scene" role="group" aria-label="퀘스트 이야기">
+          <div class="story-title">${Study.escapeHtml(opts.title || '')}</div>
+          <p class="story-prompt">${Study.escapeHtml(choice.promptKo || '어떻게 답할까?')}</p>
+          <div class="story-choices">
+            ${choice.options.map((o, i) => `
+              <button type="button" class="story-choice" data-i="${i}">
+                <span class="story-choice-jp">${Study.escapeHtml(o.jp)}</span>
+                <span class="story-choice-read">${Study.escapeHtml(o.reading || '')}</span>
+                <span class="story-choice-ko">${Study.escapeHtml(o.ko || '')}</span>
+              </button>`).join('')}
+          </div>
+          <div class="story-btn-row">
+            <button type="button" class="mini-pill-btn" id="story-skip-choice">그냥 진행하기</button>
+          </div>
+        </div>`;
+      rpgDialogBody.querySelectorAll('.story-choice').forEach((b) => {
+        b.addEventListener('click', () => {
+          const opt = choice.options[Number(b.dataset.i)];
+          Sound.ui();
+          if (Sound.speakJP && opt) Sound.speakJP(opt.jp);
+          choose(opt ? opt.tone : 'plain', opt || null);
+        });
+      });
+      const skipBtn = rpgDialogBody.querySelector('#story-skip-choice');
+      if (skipBtn) skipBtn.addEventListener('click', () => { Sound.ui(); choose('plain', null); });
+    }
+    function renderLine() {
+      if (idx >= lines.length) {
+        if (choice) renderChoice();
+        else finish();
+        return;
+      }
+      const line = lines[idx];
+      rpgDialogBody.innerHTML = `
+        <div class="story-scene" role="group" aria-label="퀘스트 이야기">
+          <div class="story-title">${Study.escapeHtml(opts.title || '')}</div>
+          <div class="story-speaker">${Study.escapeHtml(line.speaker || '')}</div>
+          <p class="story-jp">${Study.escapeHtml(line.jp || '')}</p>
+          <p class="story-read">${Study.escapeHtml(line.reading || '')}</p>
+          <p class="story-ko">${Study.escapeHtml(line.ko || '')}</p>
+          <div class="story-btn-row">
+            <button type="button" class="mini-pill-btn" id="story-tts">${ico('volume')} 듣기</button>
+            <span class="story-progress">${idx + 1} / ${lines.length}</span>
+            <button type="button" class="mini-pill-btn" id="story-skip">스킵</button>
+            <button type="button" class="btn-claim-quest" id="story-next">${idx + 1 < lines.length ? '다음' : (choice ? '답하기' : (opts.doneLabel || '확인'))}</button>
+          </div>
+        </div>`;
+      const ttsBtn = rpgDialogBody.querySelector('#story-tts');
+      if (ttsBtn) ttsBtn.addEventListener('click', () => { if (Sound.speakJP) Sound.speakJP(line.jp); });
+      const nextBtn = rpgDialogBody.querySelector('#story-next');
+      if (nextBtn) nextBtn.addEventListener('click', () => { Sound.ui(); idx++; renderLine(); });
+      const skipBtn = rpgDialogBody.querySelector('#story-skip');
+      if (skipBtn) skipBtn.addEventListener('click', () => {
+        Sound.ui();
+        if (choice) renderChoice();
+        else finish();
+      });
+    }
+    renderLine();
+  }
+
+  // Cycle 16 ending stats card (m8): the learning record is the reward.
+  function endingStats() {
+    const Rpg = window.KotobaRpg;
+    const deck = Object.values(Study.profile.fsrsDeck || {});
+    const bond = Study.getPetBond ? Study.getPetBond() : { level: 1, pts: 0 };
+    return {
+      words: deck.length,
+      reviews: deck.reduce((s, c) => s + (Number(c.reps) || 0), 0),
+      stamps: Rpg && Rpg.getStampCount ? Rpg.getStampCount() : 0,
+      stampTotal: (window.KotobaRpgData && window.KotobaRpgData.STAMP_SPOTS || []).length,
+      bondLevel: bond.level,
+      bondPts: bond.pts,
+      quests: Rpg ? (Rpg.state.completedQuests || []).length : 0,
+      level: Study.profile.level || 1
+    };
+  }
+  function renderEndingStats(onDone) {
+    const s = endingStats();
+    rpgDialogBody.innerHTML = `
+      <div class="story-scene ending-scene" role="group" aria-label="엔딩 기록">
+        <div class="story-title">渋谷解放 · 시부야 해방!</div>
+        <p class="story-ko">언령대마왕을 쓰러뜨리고 시부야에 평화가 돌아왔어요.</p>
+        <div class="ending-stats">
+          <div><span>수집한 단어</span><strong>${s.words}개</strong></div>
+          <div><span>복습 횟수</span><strong>${s.reviews}회</strong></div>
+          <div><span>명소 도장</span><strong>${s.stamps}/${s.stampTotal}</strong></div>
+          <div><span>왕왕이 유대</span><strong>Lv.${s.bondLevel} (${s.bondPts}pt)</strong></div>
+          <div><span>완료 퀘스트</span><strong>${s.quests}개</strong></div>
+          <div><span>플레이어 레벨</span><strong>Lv.${s.level}</strong></div>
+        </div>
+        <div class="story-btn-row">
+          <button type="button" class="mini-pill-btn" id="ending-share">기록 공유하기</button>
+          <button type="button" class="btn-claim-quest" id="ending-continue">자유 탐험 계속</button>
+        </div>
+      </div>`;
+    const shareBtn = rpgDialogBody.querySelector('#ending-share');
+    if (shareBtn) shareBtn.addEventListener('click', () => {
+      const text = [
+        '시부야 코토바 엔딩 달성! 言霊大魔王 격파',
+        `수집 단어 ${s.words}개 · 복습 ${s.reviews}회 · 명소 도장 ${s.stamps}/${s.stampTotal}`,
+        `왕왕이 유대 Lv.${s.bondLevel} · 완료 퀘스트 ${s.quests}개`,
+        'https://haru83.github.io/shibuya-kotoba/'
+      ].join('\n');
+      if (window.KotobaDaily && window.KotobaDaily.shareText) {
+        window.KotobaDaily.shareText(text, shareBtn, 'ending');
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast('복사됐어요! 붙여넣어 공유하세요'));
+      }
+    });
+    const contBtn = rpgDialogBody.querySelector('#ending-continue');
+    if (contBtn) contBtn.addEventListener('click', () => { Sound.ui(); if (onDone) onDone(); });
+  }
+  function playEndingScene(quest, tone, onDone) {
+    const ending = quest && quest.story && quest.story.ending;
+    const lines = (ending && (ending[tone] || ending.plain)) || [];
+    playStoryScene({
+      title: quest ? quest.title : '엔딩',
+      lines,
+      doneLabel: '기록 보기',
+      onDone: () => renderEndingStats(onDone)
+    });
+  }
+
+  // =========================================================================
   // 6. ACTION RPG HUB MODAL (QUEST BOARD · BAG · FORGE & SHOPS · 20F ELEVATOR)
   // =========================================================================
   function openRpgHubModal(initialTab) {
@@ -1635,6 +1801,7 @@
         </div>
         <div class="rpg-passive-banner">
           <strong>${ico('dog')} 파트너 특성: ${Study.escapeHtml(st.dogPassive.name)}</strong> (${Study.escapeHtml(st.dogPassive.desc)})
+          ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<br><span>♥ 왕왕이 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'})</span>` : ''; })()}
           ${st.costumeBonus ? `<br><span>${ico('star')} 착용 코스튬 보너스: ${Study.escapeHtml(st.costumeBonus.label)}</span>` : ''}
           ${st.buff ? `<br><span>${ico('flame')} 활성 버프: ${Study.escapeHtml(st.buff.name)} (${st.buffRemainingSec}초 남음)</span>` : ''}
         </div>
@@ -1663,6 +1830,9 @@
             <div class="rpg-btn-row">
               <span class="card-ex">보상: +${q.rewards.xp} XP · +¥${(q.rewards.yen || 0).toLocaleString()} · 스탬프 +${q.rewards.stamps || 0}</span>
               <div>
+                ${q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))
+                  ? `<button type="button" class="mini-pill-btn btn-q-story" data-qid="${q.id}">${ico('chat')} 이야기 보기</button>`
+                  : ''}
                 ${q.ready
                   ? `<button type="button" class="btn-claim-quest btn-q-complete" data-qid="${q.id}">${ico('gift')} 완료 & 보상 수령</button>`
                   : `<button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 추적/이동</button>`
@@ -1686,11 +1856,19 @@
           </div>
         `).join('');
 
+        const endingQuest = D.QUESTS.find((q) => q.story && q.story.ending);
+        const endingDone = endingQuest && (Rpg.state.completedQuests || []).includes(endingQuest.id);
         bodyHtml = `
           <div class="phone-section-label">${ico('target')} 진행 중인 퀘스트</div>
           ${actHtml}
           <div class="phone-section-label">${ico('list')} 수주 가능한 마을 퀘스트 (${availQ.length})</div>
           ${availHtml || '<div class="rpg-card"><span class="card-ex">현재 모든 퀘스트를 수주하거나 완료했습니다!</span></div>'}
+          ${endingDone ? `
+            <div class="rpg-card">
+              <div class="rpg-card-head"><strong>${ico('trophy')} 시부야 해방 엔딩</strong></div>
+              <div class="card-ex">언령대마왕을 쓰러뜨린 그날의 장면과 기록을 다시 볼 수 있어요. (보상 재지급 없음)</div>
+              <div class="rpg-btn-row"><span></span><button type="button" class="mini-pill-btn" id="btn-ending-replay">엔딩 다시 보기</button></div>
+            </div>` : ''}
         `;
       } else if (tab === 'bag') {
         const cons = inv.filter((x) => x.category === 'consumable');
@@ -1812,24 +1990,83 @@
       rpgDialogBody.querySelectorAll('.btn-q-tts, .btn-item-tts').forEach((b) => {
         b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
       });
+      // Cycle 16: main quests open with the giver's scene + expression
+      // choice before the accept lands. Skipping records 'plain'.
+      function playIntroThen(q, after) {
+        playStoryScene({
+          title: q.title,
+          lines: q.story.intro,
+          choice: q.story.choice,
+          onChoice: (tone, opt) => recordStoryChoice(q.id, tone, opt),
+          onDone: after
+        });
+      }
       rpgDialogBody.querySelectorAll('.btn-q-accept').forEach((b) => {
         b.addEventListener('click', () => {
-          const res = Rpg.acceptQuest(b.dataset.qid);
-          Sound.ui();
-          toast(res.msg);
-          render();
+          const q = Rpg.getQuestDef(b.dataset.qid);
+          const doAccept = () => {
+            const res = Rpg.acceptQuest(b.dataset.qid);
+            Sound.ui();
+            toast(res.msg);
+            render();
+          };
+          if (q && q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))) playIntroThen(q, doAccept);
+          else doAccept();
         });
       });
+      rpgDialogBody.querySelectorAll('.btn-q-story').forEach((b) => {
+        b.addEventListener('click', () => {
+          const q = Rpg.getQuestDef(b.dataset.qid);
+          if (q && q.story) playIntroThen(q, render);
+        });
+      });
+      const endingReplayBtn = rpgDialogBody.querySelector('#btn-ending-replay');
+      if (endingReplayBtn) {
+        endingReplayBtn.addEventListener('click', () => {
+          const q = D.QUESTS.find((x) => x.story && x.story.ending);
+          if (q) playEndingScene(q, (Rpg.getStoryFlag && Rpg.getStoryFlag(q.id)) || 'plain', render);
+        });
+      }
       rpgDialogBody.querySelectorAll('.btn-q-complete').forEach((b) => {
         b.addEventListener('click', () => {
+          const q = Rpg.getQuestDef(b.dataset.qid);
           const res = Rpg.completeQuest(b.dataset.qid);
-          if (res.ok) {
-            Sound.levelUp();
-            applyRewardFeedback(res.studyReward, res.msg + (res.nextMain ? ` · 다음 메인: ${res.nextMain.title}` : ''));
-            render();
-          } else {
+          if (!res.ok) {
             Sound.hit();
             toast(res.msg);
+            return;
+          }
+          Sound.levelUp();
+          const afterScene = () => {
+            applyRewardFeedback(res.studyReward, res.msg + (res.nextMain ? ` · 다음 메인: ${res.nextMain.title}` : ''));
+            // Offer (never force) the next main's intro right away;
+            // declining leaves the 이야기 보기 button on its hub card.
+            const next = res.nextMain;
+            if (next && next.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(next.id))) {
+              rpgDialogBody.innerHTML = `
+                <div class="story-scene" role="group" aria-label="다음 이야기">
+                  <div class="story-title">다음 메인 퀘스트</div>
+                  <p class="story-ko">${Study.escapeHtml(next.title)}<br>${Study.escapeHtml(next.giverName)}의 이야기를 지금 볼까요?</p>
+                  <div class="story-btn-row">
+                    <button type="button" class="mini-pill-btn" id="story-next-later">나중에</button>
+                    <button type="button" class="btn-claim-quest" id="story-next-now">이야기 보기</button>
+                  </div>
+                </div>`;
+              const laterBtn = rpgDialogBody.querySelector('#story-next-later');
+              if (laterBtn) laterBtn.addEventListener('click', () => { Sound.ui(); render(); });
+              const nowBtn = rpgDialogBody.querySelector('#story-next-now');
+              if (nowBtn) nowBtn.addEventListener('click', () => playIntroThen(next, render));
+            } else {
+              render();
+            }
+          };
+          if (q && q.story && q.story.ending) {
+            playEndingScene(q, res.storyTone || 'plain', afterScene);
+          } else if (q && q.story && q.story.outro) {
+            const lines = q.story.outro[res.storyTone] || q.story.outro.plain || [];
+            playStoryScene({ title: q.title, lines, doneLabel: '보상 확인', onDone: afterScene });
+          } else {
+            afterScene();
           }
         });
       });

@@ -23,6 +23,10 @@
       // stamps: spotId -> { first: ms, lastDay: 'YYYY-MM-DD' }
       stamps: {},
       street: { postboxDay: '', vendingBuys: 0 },
+      // Cycle 16 main-quest story: expression-choice tone per quest
+      // ('best' | 'rude' | 'plain') + one-time ending flag.
+      storyFlags: {},
+      endingSeen: false,
       stats: { totalKills: 0, totalGathered: 0, floorsCleared: 0 }
     };
   }
@@ -70,6 +74,18 @@
             vendingBuys: Math.max(0, Number(parsed.street.vendingBuys) || 0)
           }
         : { postboxDay: '', vendingBuys: 0 },
+      // Cycle 16 migration: storyFlags keeps only valid tone values;
+      // anything else (corrupt types, unknown tones) drops out.
+      storyFlags: (() => {
+        const out = {};
+        if (isPlainObject(parsed.storyFlags)) {
+          for (const [k, v] of Object.entries(parsed.storyFlags)) {
+            if (v === 'best' || v === 'rude' || v === 'plain') out[k] = v;
+          }
+        }
+        return out;
+      })(),
+      endingSeen: parsed.endingSeen === true,
       stats: {
         totalKills: Math.max(0, num(parsed.stats && parsed.stats.totalKills, 0)),
         totalGathered: Math.max(0, num(parsed.stats && parsed.stats.totalGathered, 0)),
@@ -494,6 +510,38 @@
     }
   }
 
+  // --- CYCLE 16 STORY FLAGS ---
+  function getStoryFlag(qid) {
+    const v = state.storyFlags && state.storyFlags[qid];
+    return (v === 'best' || v === 'rude' || v === 'plain') ? v : null;
+  }
+  function setStoryFlag(qid, tone) {
+    if (!qid || (tone !== 'best' && tone !== 'rude' && tone !== 'plain')) return false;
+    if (!isPlainObject(state.storyFlags)) state.storyFlags = {};
+    // First choice sticks: replaying the intro scene cannot rewrite
+    // the tone (or re-claim the best-expression bonus).
+    if (state.storyFlags[qid]) return false;
+    state.storyFlags[qid] = tone;
+    save();
+    return true;
+  }
+
+  // Cycle 16 pet feeding consumes one snack item (cheapest first, so
+  // a stocked onigiri for healing is spent last among cheap snacks).
+  function consumePetSnack() {
+    if (!D) return { ok: false, msg: '간식이 없어요.' };
+    const snacks = Object.values(D.ITEMS)
+      .filter((it) => it.category === 'consumable' && it.icon === 'snack')
+      .sort((a, b) => (a.price || 0) - (b.price || 0));
+    for (const it of snacks) {
+      if (getItemCount(it.id) > 0) {
+        removeItem(it.id, 1);
+        return { ok: true, item: it, remaining: getItemCount(it.id) };
+      }
+    }
+    return { ok: false, msg: '간식이 없어요. 약국이나 자판기에서 간식을 사 보세요!' };
+  }
+
   function acceptQuest(qid) {
     const def = getQuestDef(qid);
     if (!def) return { ok: false, msg: '퀘스트를 찾을 수 없습니다.' };
@@ -536,7 +584,12 @@
       }
     }
     const questYenMult = sideQuestYenMult(def);
-    const questYen = Math.round((rew.yen || 800) * questYenMult);
+    // Cycle 16: a 'best' expression choice pays a small +10% yen bonus
+    // at completion. 'rude'/'plain' pay the base reward — the branch
+    // changes the giver's reaction, never blocks progress.
+    const storyTone = (state.storyFlags && state.storyFlags[qid]) || 'plain';
+    const storyBonusYen = storyTone === 'best' ? Math.round((rew.yen || 800) * questYenMult * 0.1) : 0;
+    const questYen = Math.round((rew.yen || 800) * questYenMult) + storyBonusYen;
     let studyReward = null;
     if (window.KotobaStudy) {
       studyReward = window.KotobaStudy.awardReward({
@@ -547,6 +600,14 @@
         questType: 'LESSON'
       });
     }
+    // Cycle 16 pet bond: main +10 / side +5, once per completion.
+    // Same-day repeat side quests (yen-decayed) grant no bond, so the
+    // repeatable board cannot farm it.
+    let petBond = null;
+    if (window.KotobaStudy && window.KotobaStudy.addPetBond && questYenMult >= 1) {
+      petBond = window.KotobaStudy.addPetBond(def.chain === 'main' ? 10 : 5, { kind: 'quest' });
+    }
+    if (def.story && def.story.ending) state.endingSeen = true;
 
     // Auto-accept next Main Story quest in chain if available!
     let nextMain = null;
@@ -572,7 +633,10 @@
       quest: def,
       nextMain,
       studyReward,
-      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${questYen.toLocaleString()}${questYenMult < 1 ? ' · 반복 감쇠' : ''}, 스탬프 +${rew.stamps || 0})`
+      storyTone,
+      storyBonusYen,
+      petBond,
+      msg: `퀘스트 완료! 「${def.title}」 (+${rew.xp || 0} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${questYenMult < 1 ? ' · 반복 감쇠' : ''}, 스탬프 +${rew.stamps || 0})`
     };
   }
 
@@ -766,7 +830,9 @@
         Study.awardReward({ xp: ms.xp, stamps: 2, yen: ms.yen });
       }
     }
-    return { ok: true, first: true, count, total, milestone,
+    // Cycle 16: first stamp collection only (repeat visits grant none).
+    const petBond = Study && Study.addPetBond ? Study.addPetBond(2, { kind: 'stamp' }) : null;
+    return { ok: true, first: true, count, total, milestone, petBond,
       msg: `명소 도장 수집! ${spot.nameJa} (${spot.nameKo}) ${count}/${total} · +¥200${milestone ? ` · ${milestone.label} +¥${milestone.yen.toLocaleString()}` : ''}` };
   }
 
@@ -887,6 +953,9 @@
     isQuestReadyToComplete,
     getTrackedQuest,
     setTrackedQuest,
+    getStoryFlag,
+    setStoryFlag,
+    consumePetSnack,
     acceptQuest,
     completeQuest,
     recordKill,

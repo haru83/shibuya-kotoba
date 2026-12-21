@@ -246,6 +246,7 @@
 
   // 테스트/검증용 공개 API
   window.KotobaDaily = {
+    shareText: shareText,
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
     buildShareText: buildShareText, buildInviteText: buildInviteText, codexStats: codexStats,
     todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL

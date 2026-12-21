@@ -525,6 +525,16 @@
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0 }, claimed: {} },
       wardrobe: { owned: [], equipped: {}, activeItemId: null },
       activeCharacter: 'shiba',
+      // Cycle 16 pet bond: per-breed growth so switching breeds never
+      // erases the bond built with another partner. daily.talkPts caps
+      // study-talk farming at PET_BOND_TALK_DAILY_MAX points per day.
+      petBond: {
+        shiba: { pts: 0, feeds: 0, talks: 0 },
+        poodle: { pts: 0, feeds: 0, talks: 0 },
+        beagle: { pts: 0, feeds: 0, talks: 0 },
+        pomeranian: { pts: 0, feeds: 0, talks: 0 },
+        daily: { dateStr: '', talkPts: 0 }
+      },
       writings: [],
       levelTestResult: null
     };
@@ -565,6 +575,25 @@
     try {
       localStorage.setItem(STORAGE_KEY + '_corrupt_' + Date.now(), raw);
     } catch (e) { /* storage unavailable; nothing more we can do */ }
+  }
+  // Cycle 16: petBond is additive; pre-cycle-16 saves lack it entirely
+  // and corrupt values (negative pts, strings, arrays) reset per-field
+  // to 0 instead of poisoning the whole profile.
+  const PET_BREED_IDS = ['shiba', 'poodle', 'beagle', 'pomeranian'];
+  function sanitizePetBond(raw) {
+    const cleanNum = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+    const out = { daily: { dateStr: '', talkPts: 0 } };
+    for (const id of PET_BREED_IDS) {
+      const b = isPlainObject(raw) && isPlainObject(raw[id]) ? raw[id] : {};
+      out[id] = { pts: cleanNum(b.pts), feeds: cleanNum(b.feeds), talks: cleanNum(b.talks) };
+    }
+    if (isPlainObject(raw) && isPlainObject(raw.daily)) {
+      out.daily = {
+        dateStr: typeof raw.daily.dateStr === 'string' ? raw.daily.dateStr : '',
+        talkPts: cleanNum(raw.daily.talkPts)
+      };
+    }
+    return out;
   }
   function sanitizeProfile(parsed) {
     const base = defaultProfile();
@@ -632,6 +661,7 @@
     };
     merged.level = calculateLevel(merged.xp || 0);
     if (!CHARACTERS.some((c) => c.id === merged.activeCharacter)) merged.activeCharacter = 'shiba';
+    merged.petBond = sanitizePetBond(parsed.petBond);
     return merged;
   }
 
@@ -806,6 +836,74 @@
     profile.daily.claimed[questId] = true;
     const res = awardReward({ xp: q.xpReward, stamps: q.rewardStamps, yen: q.yenReward, purified: 3 });
     return { quest: q, ...res };
+  }
+
+  // --- PET BOND (cycle 16) ---
+  // Level is derived from pts, never stored, so thresholds can be tuned
+  // without a save migration. Lv1..6 at [0,30,80,150,250,400].
+  const PET_BOND_THRESHOLDS = [0, 30, 80, 150, 250, 400];
+  const PET_BOND_TALK_DAILY_MAX = 3;
+  function petBondLevel(pts) {
+    const p = typeof pts === 'number' && Number.isFinite(pts) && pts > 0 ? pts : 0;
+    let lv = 1;
+    for (let i = 1; i < PET_BOND_THRESHOLDS.length; i++) {
+      if (p >= PET_BOND_THRESHOLDS[i]) lv = i + 1;
+      else break;
+    }
+    return lv;
+  }
+  function ensurePetBond() {
+    if (!isPlainObject(profile.petBond)) profile.petBond = sanitizePetBond(null);
+    for (const id of PET_BREED_IDS) {
+      if (!isPlainObject(profile.petBond[id])) profile.petBond[id] = { pts: 0, feeds: 0, talks: 0 };
+    }
+    if (!isPlainObject(profile.petBond.daily)) profile.petBond.daily = { dateStr: '', talkPts: 0 };
+    return profile.petBond;
+  }
+  function getPetBond(breedId) {
+    const bond = ensurePetBond();
+    const id = PET_BREED_IDS.includes(breedId) ? breedId : (profile.activeCharacter || 'shiba');
+    const b = bond[id] || { pts: 0, feeds: 0, talks: 0 };
+    const level = petBondLevel(b.pts);
+    const nextAt = level < PET_BOND_THRESHOLDS.length ? PET_BOND_THRESHOLDS[level] : null;
+    return {
+      breed: id, pts: b.pts, feeds: b.feeds, talks: b.talks, level,
+      nextAt, toNext: nextAt === null ? 0 : nextAt - b.pts,
+      title: level >= 6 ? '언령 파트너' : null
+    };
+  }
+  // Single entry point for every bond gain so caps live in one place:
+  // study-talk is capped per day; feed/quest/stamp/review/combat gains
+  // are bounded by their own costs (snack item, one-time quest, first
+  // stamp, due-only recall) at the call sites.
+  function addPetBond(amount, opts) {
+    const kind = (opts && opts.kind) || 'misc';
+    const bond = ensurePetBond();
+    const id = PET_BREED_IDS.includes(opts && opts.breed) ? opts.breed : (profile.activeCharacter || 'shiba');
+    const b = bond[id];
+    let gain = Math.max(0, Math.floor(Number(amount) || 0));
+    let capped = false;
+    if (kind === 'talk') {
+      const today = toDateStr(new Date());
+      if (bond.daily.dateStr !== today) bond.daily = { dateStr: today, talkPts: 0 };
+      const room = Math.max(0, PET_BOND_TALK_DAILY_MAX - (bond.daily.talkPts || 0));
+      if (gain > room) { gain = room; capped = true; }
+      bond.daily.talkPts += gain;
+      b.talks += 1;
+    }
+    if (kind === 'feed') b.feeds += 1;
+    const before = petBondLevel(b.pts);
+    b.pts += gain;
+    const after = petBondLevel(b.pts);
+    saveProfile();
+    const result = {
+      breed: id, gained: gain, capped, pts: b.pts,
+      level: after, leveledUp: after > before, kind
+    };
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:pet-bond', { detail: result }));
+    } catch (e) { /* celebration is cosmetic */ }
+    return result;
   }
 
   // --- CODEX DISCOVERY (cycle 9: unseen -> seen -> collected) ---
@@ -998,7 +1096,10 @@
     if (profile.fsrsDeck[key]) {
       if (isDueWord(key)) {
         const res = submitReview(key, correct ? 3 : 1, { reward: false, onlyIfDue: true });
-        return { action: 'reviewed', item: res && res.item };
+        // Cycle 16: a due-card recall hit also grows the pet bond.
+        // Due-only, so farming a known word cannot inflate it.
+        const bond = correct ? addPetBond(1, { kind: 'combat' }) : null;
+        return { action: 'reviewed', item: res && res.item, bond };
       }
       markSeenWords(key);
       return { action: 'skipped', item: profile.fsrsDeck[key] };
@@ -1652,6 +1753,11 @@
     isDueWord,
     submitReview,
     submitCombatRecall,
+    petBondLevel,
+    getPetBond,
+    addPetBond,
+    PET_BOND_THRESHOLDS,
+    PET_BOND_TALK_DAILY_MAX,
     consumeStorageNotice,
     REVIEW_SESSION_GOAL,
     NEW_CARD_DAILY_LIMIT,

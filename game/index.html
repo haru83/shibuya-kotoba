@@ -24,21 +24,21 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c17">
-  <script defer src="js/lib/three.min.js?v=c17"></script>
-  <script defer src="js/lib/GLTFLoader.js?v=c17"></script>
-  <script defer src="js/data.js?v=c17"></script>
-  <script defer src="js/audio.js?v=c17"></script>
-  <script defer src="js/study-engine.js?v=c17"></script>
+  <link rel="stylesheet" href="css/style.css?v=c18">
+  <script defer src="js/lib/three.min.js?v=c18"></script>
+  <script defer src="js/lib/GLTFLoader.js?v=c18"></script>
+  <script defer src="js/data.js?v=c18"></script>
+  <script defer src="js/audio.js?v=c18"></script>
+  <script defer src="js/study-engine.js?v=c18"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c17"></script>
-  <script defer src="js/asset-loader.js?v=c17"></script>
-  <script defer src="js/shibuya-map.js?v=c17"></script>
-  <script defer src="js/shibuya-props.js?v=c17"></script>
-  <script defer src="js/npc-system.js?v=c17"></script>
-  <script defer src="js/game.js?v=c17"></script>
-  <script defer src="js/boot-loader.js?v=c17"></script>
-  <script defer src="js/daily-share.js?v=c17"></script>
+  <script defer src="js/toon.js?v=c18"></script>
+  <script defer src="js/asset-loader.js?v=c18"></script>
+  <script defer src="js/shibuya-map.js?v=c18"></script>
+  <script defer src="js/shibuya-props.js?v=c18"></script>
+  <script defer src="js/npc-system.js?v=c18"></script>
+  <script defer src="js/game.js?v=c18"></script>
+  <script defer src="js/boot-loader.js?v=c18"></script>
+  <script defer src="js/daily-share.js?v=c18"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -278,6 +278,7 @@
           </button>
 
           <div id="pet-quick-menu" class="pet-quick-menu hidden" role="menu" aria-label="펫 행동 메뉴">
+            <div id="pet-bond-label" class="pet-bond-label" role="status">♥ 유대 Lv.1 · 0pt</div>
             <button id="btn-pet-cmd-atk" class="pet-q-btn pet-q-atk" type="button">
               <span class="pq-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sword"></use></svg></span>
               <span class="pq-lbl">공격</span>

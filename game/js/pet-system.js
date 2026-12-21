@@ -60,11 +60,13 @@
       if (byCat[l.category]) byCat[l.category].push(l);
     }
     // Study talk mixes study + cheer phrases for rich non-repeating learning!
+    // Cycle 16 bond level-up lines reuse feed+cheer recordings (no new audio).
     decks = {
       study: createShuffledDeck(byCat.study.concat(byCat.cheer)),
       attack: createShuffledDeck(byCat.attack),
       feed: createShuffledDeck(byCat.feed),
-      cheer: createShuffledDeck(byCat.cheer)
+      cheer: createShuffledDeck(byCat.cheer),
+      bond: createShuffledDeck(byCat.feed.concat(byCat.cheer))
     };
   }
 
@@ -96,8 +98,31 @@
     return (Study && Study.profile && Study.profile.activeCharacter) || 'shiba';
   }
 
+  // Cycle 16 pet bond: level comes from the study profile (derived
+  // from pts there); pet-system only reads it for combat scaling.
+  function getBondLevel() {
+    const Study = window.KotobaStudy;
+    if (Study && Study.getPetBond) return Study.getPetBond(getActiveBreed()).level || 1;
+    return 1;
+  }
+  function bondDamageMult(level) {
+    const lv = Math.max(1, Math.min(6, Number(level) || 1));
+    return 1 + (lv - 1) * 0.08; // Lv6 = +40%
+  }
   function getSkill() {
-    return BREED_SKILLS[getActiveBreed()] || BREED_SKILLS.shiba;
+    const base = BREED_SKILLS[getActiveBreed()] || BREED_SKILLS.shiba;
+    const lv = getBondLevel();
+    if (lv < 4 && lv < 6) return base;
+    // Lv4+: breed signature effect +50%. Lv6: ★ title prefix.
+    const fx = lv >= 4 ? 1.5 : 1;
+    return {
+      ...base,
+      nameJa: lv >= 6 ? '★' + base.nameJa : base.nameJa,
+      nameKo: lv >= 6 ? '★' + base.nameKo : base.nameKo,
+      stunSec: +(base.stunSec * fx).toFixed(2),
+      healHp: Math.round(base.healHp * fx),
+      bonusYen: Math.round(base.bonusYen * fx)
+    };
   }
 
   function getBreedAudioUrl(line) {
@@ -166,7 +191,7 @@
     const skill = getSkill();
     const buffMult = feedBuffTimer > 0 ? 1.3 : 1.0;
     const base = Math.max(10, stats.atk * (isSpecial ? 1.15 : 0.62));
-    return Math.round(base * skill.dmgMult * buffMult);
+    return Math.round(base * skill.dmgMult * buffMult * bondDamageMult(getBondLevel()));
   }
 
   function startLunge(petPos, tx, tz, isSpecial, onImpact) {
@@ -234,7 +259,9 @@
       if (autoAtkCd <= 0) {
         const target = hooks && hooks.findTarget ? hooks.findTarget(13.5) : null;
         if (target) {
-          autoAtkCd = feedBuffTimer > 0 ? 3.0 : 3.9;
+          // Cycle 16: bond Lv3+ tightens the auto-attack cadence.
+          const bonded = getBondLevel() >= 3;
+          autoAtkCd = feedBuffTimer > 0 ? (bonded ? 2.6 : 3.0) : (bonded ? 3.4 : 3.9);
           const skill = getSkill();
           const dmg = computePetDamage(false);
           startLunge(petPos, target.x, target.z, false, () => {
@@ -322,6 +349,9 @@
     speakLine,
     hideBubble,
     getSkill,
+    getBondLevel,
+    bondDamageMult,
+    computePetDamage,
     getVoiceCount: () => voiceLines.length,
     getState: () => ({
       commandCd: +commandCd.toFixed(2),

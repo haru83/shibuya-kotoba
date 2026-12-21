@@ -1314,8 +1314,10 @@
 
   const levelUpBanner = document.getElementById('levelup-banner');
   let levelUpBannerTimer = null;
-  function showLevelUpBanner(level, title) {
+  function showLevelUpBanner(level, title, eyebrow) {
     if (!levelUpBanner) return;
+    const eyebrowEl = levelUpBanner.querySelector('.levelup-eyebrow');
+    if (eyebrowEl) eyebrowEl.textContent = eyebrow || 'LEVEL UP!';
     document.getElementById('levelup-lv').textContent = 'LV.' + level;
     document.getElementById('levelup-title').textContent = title || '';
     levelUpBanner.classList.remove('hidden');
@@ -1353,6 +1355,34 @@
       showToast(customMsg);
     }
     updateHudBars();
+  }
+
+  // Cycle 16 pet-bond level-up celebration: banner + pooled particles
+  // at the pet + jump + bond voice line (feed/cheer recordings reused).
+  // Small gains stay silent here; callers toast them where relevant.
+  window.addEventListener('kotoba:pet-bond', (e) => {
+    const d = e && e.detail;
+    if (!d || !d.leveledUp) return;
+    Sound.levelUp();
+    showLevelUpBanner(d.level, d.level >= 6 ? '왕왕이 유대 · 언령 파트너' : '왕왕이 유대 레벨 업', 'PET BOND UP!');
+    haptic([30, 40, 30]);
+    if (petPos) {
+      if (petPos.y <= 0.05) petPos.vy = 6.5;
+      spawnHitParticles(petPos.x, 1.1, petPos.z, 0xff8fab, 30, 3.6);
+      spawnHitParticles(petPos.x, 0.7, petPos.z, 0xffd53d, 18, 2.8);
+      spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xff8fab, 4.2);
+      spawnFloatingText(new THREE.Vector3(petPos.x, 2.0, petPos.z), `♥ 유대 Lv.${d.level}`, 'break');
+    }
+    if (window.ShibuyaPet && window.ShibuyaPet.speakLine) {
+      window.ShibuyaPet.speakLine('bond', { duration: 4.5 });
+    }
+    updatePetBondLabel();
+  });
+  function updatePetBondLabel() {
+    const el = document.getElementById('pet-bond-label');
+    if (!el || !Study || !Study.getPetBond) return;
+    const b = Study.getPetBond();
+    el.textContent = `♥ 유대 Lv.${b.level} · ${b.pts}pt${b.nextAt ? ` (다음까지 ${b.toNext})` : ' MAX'}`;
   }
 
   function getActiveWardrobeItemId() {
@@ -3820,6 +3850,7 @@
     petQuickMenu.classList.toggle('hidden');
     if (!petQuickMenu.classList.contains('hidden')) {
       petJoyTimer = Math.max(petJoyTimer, 0.7);
+      updatePetBondLabel();
       Sound.ui();
     }
   }
@@ -3844,7 +3875,18 @@
   function triggerPetFeed() {
     closePetQuickMenu();
     if (ensurePetThen(triggerPetFeed)) return;
+    // Cycle 16: feeding now consumes one snack item from the bag, so
+    // the RPG module (inventory) must be loaded too.
+    if (ensureRpgThen(triggerPetFeed, true)) return;
     if (!window.ShibuyaPet) return;
+    const Rpg = window.KotobaRpg;
+    const snack = Rpg && Rpg.consumePetSnack ? Rpg.consumePetSnack() : { ok: false };
+    if (!snack.ok) {
+      Sound.hit();
+      showToast(snack.msg || '간식이 없어요. 약국이나 자판기에서 간식을 사 보세요!');
+      return;
+    }
+    const bond = Study && Study.addPetBond ? Study.addPetBond(3, { kind: 'feed' }) : null;
     petJoyTimer = 1.6;
     if (petPos.y <= 0.05) petPos.vy = 6.5;
     window.ShibuyaPet.feedPet({
@@ -3853,9 +3895,10 @@
         // Cycle 12: pet feeding keeps the ATK buff but no longer heals.
         spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xffd53d, 3.2);
         spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), 'ATK +30% · ♥', 'break');
-        showToast(`간식 급여 완료! 90초간 펫 공격력 +30%${line ? ` (${line.ko})` : ''}`);
+        showToast(`${snack.item.nameJa}(${snack.item.nameKo}) 급여 완료! 90초간 펫 공격력 +30% · 유대 +3pt (Lv.${bond ? bond.level : 1})${line ? ` (${line.ko})` : ''}`);
       }
     });
+    updatePetBondLabel();
     updateHudBars();
   }
 
@@ -3867,6 +3910,12 @@
     const res = window.ShibuyaPet.talkStudy();
     if (res && res.line) {
       spawnShockRing(new THREE.Vector3(petPos.x, 0.35, petPos.z), 0x38bdf8, 2.4);
+      // Cycle 16: study talk grows the bond, capped at +3pt/day.
+      const bond = Study && Study.addPetBond ? Study.addPetBond(1, { kind: 'talk' }) : null;
+      if (bond && bond.gained > 0) {
+        spawnFloatingText(new THREE.Vector3(petPos.x, 1.9, petPos.z), `♥ 유대 +${bond.gained}pt`, 'break');
+      }
+      updatePetBondLabel();
     }
   }
 
