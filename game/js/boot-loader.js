@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c111';
+  var VERSION = 'c112';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -206,7 +206,7 @@
       if (avatarHtml !== titleCardCache.avatar) { titleCardCache.avatar = avatarHtml; slot.innerHTML = avatarHtml; }
     }
     if (summary) {
-      var due = Study.getDueReviews().length;
+      var due = Study.getDueReviewCount ? Study.getDueReviewCount() : Study.getDueReviews().length;
       var summaryHtml = '<span>LV.' + p.level + ' ' + Study.escapeHtml(Study.getLevelTitle(p.level)) + '</span>' +
         '<span class="meta-sep"></span><span class="meta-chip">' + ico('flame') + ' ' + p.streakDays + '일</span>' +
         '<span class="meta-chip">' + ico('paw') + ' ' + p.stamps + '</span>' +

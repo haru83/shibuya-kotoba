@@ -676,6 +676,13 @@
     }
     return byWord;
   }
+  // Cycle 97: exact-key hits never need the headword index; build it
+  // only on the first miss in a batch (beginner track / uncollected
+  // pick rebuilt a 2,872-entry Map on every today-plan render).
+  function lazyDeckIndex() {
+    let byWord = null;
+    return () => (byWord || (byWord = deckCardsByWord()));
+  }
   function cardForEntryWithDeckIndex(entry, byWord) {
     if (!entry || typeof entry !== 'object' || !entry.word) return null;
     const deck = profile.fsrsDeck || {};
@@ -2133,10 +2140,45 @@
   // before a 20-card spike. New cards are a loan against the next
   // weeks: promotion now also respects the coming week's scheduled
   // load, tapering instead of cliff-stopping.
-  function getReviewWorkload(now) {
+  // Cycle 97: one deck pass for every render-path aggregate.
+  // getReviewWorkload used to scan the deck three times (forecast,
+  // waiting/active counts, interval cap) and getReturnSummary added
+  // a fourth due/waiting scan; getTodayPlan then rebuilt the whole
+  // headword index in getBeginnerTrack. On a 2,872-card deck that
+  // was several ms per title/phone render. Semantics are unchanged:
+  // forecast[0] still includes missing/invalid nextReviewAt (offset
+  // 0), while dueCount still excludes invalid dates (NaN <= now is
+  // false) exactly as the separate scans did.
+  function deckReviewStats(now, collectWaiting) {
     const at = now || new Date();
-    const counts = scheduledDueCounts(at, null, 7);
-    const forecast = [0, 1, 2, 3, 4, 5, 6].map((i) => counts[i] || 0);
+    const today = parseDateStr(toDateStr(at));
+    const kstMidnightMs = today ? today.getTime() - 9 * 3600000 : at.getTime();
+    const nowMs = at.getTime();
+    const forecast = [0, 0, 0, 0, 0, 0, 0];
+    let waitingCount = 0;
+    let activeReviewCards = 0;
+    let dueCount = 0;
+    const waitingItems = collectWaiting ? [] : null;
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item) continue;
+      if (item.queueState === 'waiting') {
+        waitingCount++;
+        if (waitingItems) waitingItems.push(item);
+        continue;
+      }
+      if (item.state === 'review' || item.state === 'relearning'
+        || Number(item.reps) > 0) activeReviewCards++;
+      const nextMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
+      if (!item.nextReviewAt || nextMs <= nowMs) dueCount++;
+      let offset = Number.isFinite(nextMs)
+        ? Math.floor((nextMs - kstMidnightMs) / 86400000) : 0;
+      if (offset < 0) offset = 0;
+      if (offset < 7) forecast[offset]++;
+    }
+    return { forecast, waitingCount, activeReviewCards, dueCount, waitingItems };
+  }
+  function workloadFromStats(at, stats) {
+    const forecast = stats.forecast;
     const future = forecast.slice(1);
     const futureTotal = future.reduce((a, b) => a + b, 0);
     const futureAverage = futureTotal / future.length;
@@ -2154,19 +2196,12 @@
       NEW_CARD_DAILY_LIMIT - promotedToday,
       REVIEW_SESSION_GOAL - dueToday,
       forecastQuota));
-    let waitingCount = 0;
-    let activeReviewCards = 0;
-    for (const item of Object.values(profile.fsrsDeck || {})) {
-      if (!item) continue;
-      if (item.queueState === 'waiting') waitingCount++;
-      else if (item.state === 'review' || item.state === 'relearning'
-        || Number(item.reps) > 0) activeReviewCards++;
-    }
     return {
       dueToday,
-      waitingCount,
-      activeReviewCards,
-      maxIntervalDays: fsrsMaxIntervalDays(profile.fsrsDeck),
+      waitingCount: stats.waitingCount,
+      activeReviewCards: stats.activeReviewCards,
+      maxIntervalDays: clamp(Math.ceil(stats.activeReviewCards / FSRS_MATURE_REVIEWS_PER_DAY),
+        FSRS_MAX_INTERVAL_DAYS, FSRS_MAX_INTERVAL_CEILING_DAYS),
       forecast,
       forecastTotal: forecast.reduce((a, b) => a + b, 0),
       futureAverage: Number(futureAverage.toFixed(2)),
@@ -2174,6 +2209,10 @@
       promotedToday,
       promotionQuota
     };
+  }
+  function getReviewWorkload(now) {
+    const at = now || new Date();
+    return workloadFromStats(at, deckReviewStats(at));
   }
 
   // What a returning player needs on the title screen: how long they
@@ -2185,13 +2224,9 @@
     const today = toDateStr(now || new Date());
     const last = profile.lastStudyDate || null;
     const daysAway = last ? diffDateStr(last, today) : null;
-    const nowMs = (now || new Date()).getTime();
-    let dueCount = 0;
-    let waitingCount = 0;
-    for (const item of Object.values(profile.fsrsDeck || {})) {
-      if (item.queueState === 'waiting') waitingCount++;
-      else if (!item.nextReviewAt || cardNextReviewMs(item) <= nowMs) dueCount++;
-    }
+    const stats = deckReviewStats(now || new Date());
+    const dueCount = stats.dueCount;
+    const waitingCount = stats.waitingCount;
     let streakState = 'new';
     if (profile.brokenStreak) streakState = 'repair';
     else if (daysAway === 0) streakState = 'today';
@@ -2217,7 +2252,7 @@
       waitingCount,
       sessionCount: Math.min(REVIEW_SESSION_GOAL, dueCount),
       backlogSessions: dueCount > 0 ? Math.ceil(dueCount / REVIEW_SESSION_GOAL) : 0,
-      workload: getReviewWorkload(now),
+      workload: workloadFromStats(now || new Date(), stats),
       focusMode,
       weakWords: weakness.weakWords,
       weekly: getWeeklyGoal(now)
@@ -2855,8 +2890,20 @@
   // questions, places/time, core verbs, essentials/descriptors.
   // Progress is derived from the deck + seen marks, so old saves need
   // no migration and collecting a basic word anywhere advances it.
+  let beginnerWordsCache = null;
   function beginnerWords() {
-    return (db.vocab || []).filter((w) => w && w.category === BEGINNER_CATEGORY);
+    const vocab = db.vocab || [];
+    if (!beginnerWordsCache || beginnerWordsCache.vocab !== vocab
+      || beginnerWordsCache.length !== vocab.length
+      || beginnerWordsCache.first !== vocab[0]
+      || beginnerWordsCache.last !== vocab[vocab.length - 1]) {
+      beginnerWordsCache = {
+        vocab, length: vocab.length, first: vocab[0],
+        last: vocab[vocab.length - 1],
+        words: vocab.filter((w) => w && w.category === BEGINNER_CATEGORY)
+      };
+    }
+    return beginnerWordsCache.words;
   }
   function getBeginnerTrack() {
     const words = beginnerWords();
@@ -2871,7 +2918,7 @@
     let due = 0;
     let waiting = 0;
     const nowMs = Date.now();
-    const byWord = deckCardsByWord();
+    const byWord = lazyDeckIndex();
     const uncollected = [];
     for (const w of words) {
       const card = cardForEntryWithDeckIndex(w, byWord);
@@ -2905,7 +2952,7 @@
   }
   function addBeginnerWords(count) {
     const wanted = clamp(Math.floor(Number(count) || BEGINNER_BATCH_SIZE), 1, 10);
-    const byWord = deckCardsByWord();
+    const byWord = lazyDeckIndex();
     const batch = beginnerWords()
       .filter((w) => !cardForEntryWithDeckIndex(w, byWord))
       .slice(0, wanted);
@@ -2923,7 +2970,7 @@
     return {
       added: addedWords.length,
       words: addedWords,
-      dueCount: getDueReviews().length,
+      dueCount: getDueReviewCount(),
       waitingCount: getWaitingCount(),
       track: getBeginnerTrack()
     };
@@ -2940,7 +2987,7 @@
     if (beginner.total > 0 && !beginner.complete && beginner.nextWords.length) {
       return beginner.nextWords[0];
     }
-    const byWord = deckCardsByWord();
+    const byWord = lazyDeckIndex();
     const uncollected = vocab.filter((w) => w && w.word && !cardForEntryWithDeckIndex(w, byWord));
     if (!uncollected.length) return null;
     const seenPool = uncollected.filter((w) => isSeenWord(w));
@@ -3547,15 +3594,14 @@
     if (!isPlainObject(profile.newCardPromotion) || profile.newCardPromotion.dateStr !== today) {
       profile.newCardPromotion = { dateStr: today, count: 0 };
     }
-    // Cycle 96: getDueReviews() calls this on every parry/sign-quiz
-    // generation, and the quota check alone scanned the deck three
-    // times (forecast + waiting/active counts + interval cap) even
-    // when nothing was waiting. One waiting scan first; the quota
-    // path below is unchanged when waiting cards exist.
-    const waitingItems = Object.values(profile.fsrsDeck || {})
-      .filter((item) => item && item.queueState === 'waiting');
+    // Cycle 96/97: getDueReviews() calls this on every parry/sign-quiz
+    // generation. One deckReviewStats pass collects waiting cards and
+    // every quota input; nothing waiting returns after that single
+    // pass (date-reset side effect above preserved).
+    const stats = deckReviewStats(new Date(), true);
+    const waitingItems = stats.waitingItems;
     if (!waitingItems.length) return 0;
-    const quota = getReviewWorkload().promotionQuota;
+    const quota = workloadFromStats(new Date(), stats).promotionQuota;
     if (quota <= 0) return 0;
     const nowMs = Date.now();
     const missCounts = {};
@@ -3605,17 +3651,31 @@
   function getDueReviews() {
     promoteQueuedWords();
     const nowMs = Date.now();
-    // Cycle 92: decorate with the cached timestamp once instead of
-    // constructing Dates in the filter and every sort comparison.
-    return Object.values(profile.fsrsDeck)
-      .map((item) => ({
-        item,
-        ms: item && item.nextReviewAt ? cardNextReviewMs(item) : 0
-      }))
-      .filter((x) => x.item && x.item.queueState !== 'waiting'
-        && (!x.item.nextReviewAt || x.ms <= nowMs))
-      .sort((a, b) => a.ms - b.ms)
-      .map((x) => x.item);
+    // Cycle 97: collect only due cards (the old map decorated every
+    // card in the deck before filtering). Sort order is unchanged:
+    // nextReviewAt ascending, missing date = 0, stable for ties.
+    const due = [];
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item || item.queueState === 'waiting') continue;
+      const ms = item.nextReviewAt ? cardNextReviewMs(item) : 0;
+      if (!item.nextReviewAt || ms <= nowMs) due.push({ item, ms });
+    }
+    due.sort((a, b) => a.ms - b.ms);
+    return due.map((x) => x.item);
+  }
+
+  // Length-only callers (badges, guided CTA, session-complete counts)
+  // skip collecting and sorting the due list entirely. Promotion
+  // side effect is identical to getDueReviews().
+  function getDueReviewCount() {
+    promoteQueuedWords();
+    const nowMs = Date.now();
+    let count = 0;
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item || item.queueState === 'waiting') continue;
+      if (!item.nextReviewAt || cardNextReviewMs(item) <= nowMs) count++;
+    }
+    return count;
   }
 
   function getAllDeckWords() {
@@ -4648,7 +4708,7 @@
     // contamination). 23/32 anime quizzes have no vocab[0] link and
     // 11/32 have no question/answer match at all.
     if (opts && opts.strict) return null;
-    const byWord = deckCardsByWord();
+    const byWord = lazyDeckIndex();
     const cards = list.map((w) => cardForEntryWithDeckIndex(w, byWord));
     const dueIdx = cards.findIndex((c) => c && isDueWord(cardKeyOf(c)));
     if (dueIdx >= 0) return list[dueIdx];
@@ -4944,7 +5004,7 @@
   // in the same render. Standalone callers keep the old behavior.
   function getGuidedRecommendation(opts) {
     const plan = opts && opts.plan ? opts.plan : null;
-    const dueCount = plan ? plan.dueCount : getDueReviews().length;
+    const dueCount = plan ? plan.dueCount : getDueReviewCount();
     if (profile.brokenStreak) {
       return {
         icon: 'flame',
@@ -5141,7 +5201,7 @@
   function pickWeightedVocabTarget() {
     if (Math.random() >= 0.5 || db.vocab.length < 4) return null;
     const dueKeys = new Set(getDueReviews().map((i) => cardKeyOf(i)));
-    const byWord = deckCardsByWord();
+    const byWord = lazyDeckIndex();
     const duePool = db.vocab.filter((w) => {
       const c = cardForEntryWithDeckIndex(w, byWord);
       return c && dueKeys.has(cardKeyOf(c));
@@ -5978,6 +6038,7 @@
     addBeginnerWords,
     pickUncollectedWord,
     getDueReviews,
+    getDueReviewCount,
     getAllDeckWords,
     getWaitingCount,
     promoteQueuedWords,

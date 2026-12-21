@@ -1450,7 +1450,7 @@
     const waiting = Study.getWaitingCount ? Study.getWaitingCount() : 0;
 
     if (reviewSession.complete) {
-      const moreDue = Study.getDueReviews().length;
+      const moreDue = Study.getDueReviewCount();
       phoneBody.innerHTML = `
         <div class="phone-card empty-state">
           <div class="empty-ico">${ico('trophy')}</div>
@@ -1523,7 +1523,7 @@
           }
         }
         Sound.reward();
-        const dueNow = Study.getDueReviews().length;
+        const dueNow = Study.getDueReviewCount();
         const waitingNow = Study.getWaitingCount ? Study.getWaitingCount() : 0;
         toast(`새 단어 ${added}개 등록! 오늘 복습 ${dueNow}개${waitingNow > 0 ? ` · 대기 ${waitingNow}개 (여유 생기면 승격)` : ''}`);
         startReviewSession();

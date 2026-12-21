@@ -2870,7 +2870,7 @@
           const plan = Study.getTodayPlan();
           total = plan.sessionCount + plan.claimableCount;
         } else {
-          total = Study.getDueReviews().length
+          total = Study.getDueReviewCount ? Study.getDueReviewCount() : Study.getDueReviews().length
             + Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;
         }
         phoneBadge.textContent = total > 9 ? '9+' : String(total);

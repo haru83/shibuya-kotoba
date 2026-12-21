@@ -1512,7 +1512,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'const dueCandidates = parryCandidateSources(dueCandidateWords);',
     'const seenCandidates = parryCandidateSources(seenCandidateWords());',
     'const lazyByWord =',
-    "const waitingItems = Object.values(profile.fsrsDeck || {})",
+    'const stats = deckReviewStats(new Date(), true);',
     'if (!waitingItems.length) return 0;']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 96 wiring missing: ${token}`);
   }
@@ -1520,6 +1520,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('study-engine.js: keigo voiced pool re-filtered per parry call (cycle 96)');
   }
   console.log('cycle 96 parry generation cost checked');
+}
+
+
+// Cycle 97: mature-deck render aggregates. getReviewWorkload scanned
+// the deck three times, getReturnSummary a fourth, getDueReviews
+// decorated every card before filtering, length-only callers sorted
+// the whole due list, and getBeginnerTrack rebuilt the headword
+// index on every today-plan render.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const token of ['function deckReviewStats(now, collectWaiting)',
+    'function workloadFromStats(at, stats)',
+    'return workloadFromStats(at, deckReviewStats(at));',
+    'const stats = deckReviewStats(now || new Date());',
+    'workload: workloadFromStats(now || new Date(), stats),',
+    'function lazyDeckIndex()',
+    'let beginnerWordsCache = null;',
+    'function getDueReviewCount()',
+    'dueCount: getDueReviewCount(),']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 97 wiring missing: ${token}`);
+  }
+  if ((engine.match(/const byWord = lazyDeckIndex\(\);/g) || []).length < 5) {
+    fatal.push('study-engine.js: batch paths must use lazyDeckIndex (cycle 97)');
+  }
+  console.log('cycle 97 mature-deck aggregates checked');
 }
 
 if (warn.length) {
