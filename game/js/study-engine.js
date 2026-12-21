@@ -50,6 +50,11 @@
   const SIGN_FULL_REWARD_PER_DAY = 5;
   const PURGE_FULL_REWARD_PER_DAY = 1;
   const BOSS_FULL_REWARD_PER_DAY = 1;
+  // Cycle 42: ougi/chant paid stamps+yen with questType DIARY on
+  // every cast — unlimited stamp minting that also kept the learning
+  // streak alive with zero study. Full reward 5/day, then XP only,
+  // and no questType so it never fills diary progress or the streak.
+  const CHANT_FULL_REWARD_PER_DAY = 5;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -824,7 +829,7 @@
       weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, combat: 0, claimed: false },
       // Cycle 28 repeat-reward cooldown counters (KST date-scoped);
       // cycle 31 adds sign/purge/boss counters (additive).
-      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0 }
+      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0 }
     };
   }
 
@@ -1022,10 +1027,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss']) {
+    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -3745,6 +3750,7 @@
     SIGN_FULL_REWARD_PER_DAY,
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,
+    CHANT_FULL_REWARD_PER_DAY,
     getWordOfTheDay,
     getGuidedRecommendation,
     getSignQuiz,

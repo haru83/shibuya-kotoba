@@ -2207,10 +2207,10 @@
         fwd, finisher ? 5.5 : 4.4, st.atk * dmgMult, el.id, st.critChance,
         {
           onHit: makeSlashOnHit(el, step, finisher),
-          onKill: (def, yenDrop) => {
+          onKill: (def, yenDrop, farmMult) => {
             if (Study) {
-              const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
-              handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 처치! (+${def.xp} XP, ¥${yenDrop} 드롭)`);
+              const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+              handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`);
             }
           }
         },
@@ -2232,13 +2232,13 @@
         fwd, finisher ? 5.6 : 4.5, st.atk * dmgMult, el.id, st.critChance,
         {
           onHit: makeSlashOnHit(el, step, finisher),
-          onKill: (def, yenDrop) => {
+          onKill: (def, yenDrop, farmMult) => {
             if (def.isGolden && Sound.golden) Sound.golden();
             if (Study) {
-              const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
+              const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
               handleStudyReward(r, def.isGolden
-                ? `★ ${def.nameKo} 격파! (+${def.xp} XP, ¥${yenDrop} 대량 드롭!)`
-                : `${def.nameJa}(${def.nameKo}) 격파! (+${def.xp} XP)`);
+                ? `★ ${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
+                : `${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`);
             }
           },
           onLadderFound: (nextF) => {
@@ -2421,7 +2421,10 @@
     const dmgWorld = Math.round(120 * damageScale);
     const dmgBoss = Math.round(150 * damageScale);
     if (Study && withReward) {
-      const r = Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 600, purified: 4, questType: 'DIARY' });
+      const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5);
+      const r = chantFull
+        ? Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 600, purified: 4 })
+        : Study.awardReward({ xp: 5 });
       handleStudyReward(r, bannerText);
     } else {
       showToast(bannerText);
@@ -2447,14 +2450,14 @@
     } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
       window.ShibuyaDungeon.applyOugiAoe(damageScale, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), label, kind),
-        onKill: (def) => { if (Study) Study.awardReward({ xp: def.xp, yen: 0 }); },
+        onKill: (def, yenDrop, farmMult) => { if (Study) Study.awardReward({ xp: Math.max(1, Math.round(def.xp * (farmMult || 1))), yen: 0 }); },
         onLadderFound: (nextF) => showToast(`${nextF}층 계단 출현!`),
         onBossDefeated: (def) => { bossHud.classList.add('hidden'); showToast(`${def.nameJa} 격파!`); }
       });
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), `奥義 ${dmg}`, 'break'),
-        onKill: (def) => { if (Study) Study.awardReward({ xp: def.xp, yen: 0 }); }
+        onKill: (def, yenDrop, farmMult) => { if (Study) Study.awardReward({ xp: Math.max(1, Math.round(def.xp * (farmMult || 1))), yen: 0 }); }
       });
     }
     updateHudBars();
@@ -2490,7 +2493,7 @@
     if (completed) {
       applyOugiRecall(chant.tokens);
       unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
-      if (Study) { const r = Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2, questType: 'DIARY' }); handleStudyReward(r, '영창 완성 보너스! (+10 XP)'); }
+      if (Study) { const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5); const r = chantFull ? Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2 }) : Study.awardReward({ xp: 5 }); handleStudyReward(r, chantFull ? '영창 완성 보너스! (+10 XP)' : '영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)'); }
     }
   }
   function renderChant() {
@@ -4731,20 +4734,20 @@
         if (target.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.applyPetDamage) {
           window.ShibuyaOutskirts.applyPetDamage(outskirtsGroup, target.mob, dmg, isSpecial ? skill.stunSec : 0, {
             onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), lbl, kind),
-            onKill: (def, yenDrop) => {
+            onKill: (def, yenDrop, farmMult) => {
               if (Study) {
-                const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
-                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${def.xp} XP, ¥${yenDrop} 드롭)`);
+                const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`);
               }
             }
           });
         } else if (target.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.applyPetDamage) {
           window.ShibuyaDungeon.applyPetDamage(target.mob, dmg, isSpecial ? skill.stunSec : 0, {
             onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.1, hz), lbl, kind),
-            onKill: (def, yenDrop) => {
+            onKill: (def, yenDrop, farmMult) => {
               if (Study) {
-                const r = Study.awardReward({ xp: def.xp, stamps: 0, yen: 0, purified: 1 });
-                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${def.xp} XP, ¥${yenDrop} 드롭)`);
+                const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`);
               }
             },
             onLadderFound: (nextF) => {

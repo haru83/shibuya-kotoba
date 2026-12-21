@@ -1312,11 +1312,12 @@
           window.KotobaFx.burst(m.x, 1.0, m.z, 0xff8fab, 20, 5.2);
           window.KotobaFx.ring(m.x, 0.4, m.z, 0xffd53d, 3.6);
         }
-        const yenDrop = Math.round(m.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4));
-        const dropped = Math.random() < Math.min(0.95, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
+        const farmMult = Rpg && Rpg.noteOutskirtsFarm ? Rpg.noteOutskirtsFarm('mob', m.mobId) : 1;
+        const yenDrop = Math.round(m.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4) * farmMult);
+        const dropped = Math.random() < Math.min(0.95, m.def.dropChance * stats.dropMult * farmMult) ? m.def.dropId : null;
         spawnLootOrb(group, m.x, m.z, yenDrop, dropped);
         if (Rpg) Rpg.recordKill(m.mobId);
-        if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop);
+        if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
       } else {
         m.labelEl.innerHTML = `<span class="nb-name">${m.def.nameJa}</span><span class="nb-title">弱:${m.weakEl.kanji} · HP ${m.hp}</span>`;
       }
@@ -1338,13 +1339,18 @@
     if (node.ring) node.ring.visible = true;
     node.labelEl.style.display = 'none';
     const wasGolden = !!node.golden; node.golden = false;
-    if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, wasGolden ? 3 : 1);
+    // Cycle 42: repeat gathers of the same item decay (golden x3
+    // only while in the full-reward allowance); quest count stays.
+    const gatherMult = window.KotobaRpg && window.KotobaRpg.noteOutskirtsFarm
+      ? window.KotobaRpg.noteOutskirtsFarm('node', node.itemId) : 1;
+    const gatherQty = wasGolden && gatherMult >= 1 ? 3 : 1;
+    if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, gatherQty);
     if (window.KotobaSound) {
       window.KotobaSound.reward();
       if (window.KotobaSound.playItemVoice) window.KotobaSound.playItemVoice(node.itemId, 'pickup', node.item.reading || node.item.nameJa);
       else window.KotobaSound.speakJP(node.item.reading || node.item.nameJa, null, 3);
     }
-    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ, wasGolden ? 3 : 1);
+    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ, gatherQty);
     return true;
   }
 
@@ -1889,11 +1895,12 @@
       targetMob.dyingTimer = 0.35;
       targetMob.labelEl.style.display = 'none';
       if (window.KotobaFx) window.KotobaFx.burst(targetMob.x, 1.0, targetMob.z, 0xffd53d, 20, 5.2);
-      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4));
-      const dropped = Math.random() < Math.min(0.95, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
+      const farmMult = Rpg && Rpg.noteOutskirtsFarm ? Rpg.noteOutskirtsFarm('mob', targetMob.mobId) : 1;
+      const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4) * farmMult);
+      const dropped = Math.random() < Math.min(0.95, targetMob.def.dropChance * stats.dropMult * farmMult) ? targetMob.def.dropId : null;
       spawnLootOrb(group, targetMob.x, targetMob.z, yenDrop, dropped);
       if (Rpg) Rpg.recordKill(targetMob.mobId);
-      if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop);
+      if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop, farmMult);
     } else {
       targetMob.labelEl.innerHTML = `<span class="nb-name">${targetMob.def.nameJa}</span><span class="nb-title">弱:${targetMob.weakEl.kanji} · HP ${targetMob.hp}</span>`;
     }

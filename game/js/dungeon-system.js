@@ -1043,11 +1043,18 @@
       // golden mob 10% (big payout) + kotodama wisp 6% (guaranteed new
       // word). Both flee and despawn in 18s. If no uncollected word is
       // left, the wisp slot falls back to a golden mob.
-      const rareRoll = Math.random(); // per-visit roll, layout stays seeded
-      if (rareRoll < 0.16) {
+      // Cycle 42: date+floor seeded roll + one spawn chance per
+      // floor per day (claimRareFloor) — exit/re-enter no longer
+      // rerolls the golden/wisp. XP also decays with farmMult via
+      // the onKill third argument (yen already did).
+      const daySeed = (() => { const d = new Date(); return (d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate()) * 131 + currentFloor; })();
+      const rareRoll = mulberry32(daySeed * 2654435761 % 4294967296)();
+      const rareAllowed = !window.KotobaRpg || !window.KotobaRpg.claimRareFloor
+        || rareRoll >= 0.16 || window.KotobaRpg.claimRareFloor(currentFloor);
+      if (rareAllowed && rareRoll < 0.16) {
         const spot = sampleSpot(rng, placed, 1.7, true);
         if (spot) {
-          const rareId = pool[Math.floor(Math.random() * pool.length)] || 'slime';
+          const rareId = pool[Math.floor(mulberry32(daySeed * 40503 % 4294967296)() * pool.length)] || 'slime';
           const base = RpgData.MONSTERS[rareId] || RpgData.MONSTERS.slime;
           const Study = window.KotobaStudy;
           const wispWord = rareRoll >= 0.10 && Study && Study.pickUncollectedWord
@@ -1076,7 +1083,7 @@
         }
       }
       // Cycle 8 rare floor event: kotodama storm — yen drops double.
-      floorEvent = (floorType === 'combat' || floorType === 'treasure') && Math.random() < 0.12 ? 'storm' : null;
+      floorEvent = (floorType === 'combat' || floorType === 'treasure') && mulberry32(daySeed * 2246822519 % 4294967296)() < 0.12 ? 'storm' : null; // seeded: no re-entry reroll
     }
 
     return {
@@ -1326,7 +1333,7 @@
         const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
         if (Rpg) Rpg.recordKill(m.mobId);
-        if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop);
+        if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
         grantWispWord(m); // cycle 9: no-op unless this was the wisp
 
         if (m.def.isBoss) {
@@ -1364,7 +1371,7 @@
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
         if (Rpg) Rpg.recordKill(m.mobId);
-        if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop);
+        if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
         grantWispWord(m);
         if (m.def.isBoss) {
           spawnChestAt(0, -6.5, true);
@@ -2305,7 +2312,7 @@
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
       if (Rpg) Rpg.recordKill(targetMob.mobId);
-      if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop);
+      if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop, farmMult);
       grantWispWord(targetMob);
       if (targetMob.def.isBoss) {
         spawnChestAt(0, -6.5, true);

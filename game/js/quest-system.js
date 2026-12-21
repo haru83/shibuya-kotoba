@@ -206,7 +206,7 @@
   // out once per floor per day. Repeat side quests decay the same way.
   // The log lives on the study profile so it survives with the save;
   // a missing/corrupt log is rebuilt empty (migration-safe).
-  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {} };
+  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {} };
   function farmTodayStr() {
     const d = new Date();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -217,16 +217,16 @@
     const Study = window.KotobaStudy;
     let log = Study && Study.profile ? Study.profile.farmLog : farmFallback;
     if (!log || typeof log !== 'object' || Array.isArray(log)) {
-      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {} };
+      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {} };
       if (Study && Study.profile) Study.profile.farmLog = log; else farmFallback = log;
     }
-    ['floors', 'chests', 'sideQuests'].forEach((k) => {
+    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors'].forEach((k) => {
       if (!log[k] || typeof log[k] !== 'object' || Array.isArray(log[k])) log[k] = {};
     });
     const today = farmTodayStr();
     if (log.dateStr !== today) {
       log.dateStr = today;
-      log.floors = {}; log.chests = {}; log.sideQuests = {};
+      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {};
       if (Study && Study.saveProfile) Study.saveProfile();
     }
     return log;
@@ -242,6 +242,29 @@
   function farmMultForVisits(visits) {
     const mult = (D && D.BALANCE && D.BALANCE.REPEAT_FARM_MULT) || 0.4;
     return visits >= 2 ? mult : 1;
+  }
+  // Cycle 42: outskirts mobs/nodes respawn in 22/28s at fixed spots
+  // with no decay, so one loop farmed full yen/XP/drops forever.
+  // Per species/item: first 5 kills/gathers today pay full, repeats
+  // decay like dungeon revisits. Quest progress still counts.
+  const OUTSKIRTS_FULL_PER_DAY = 5;
+  function noteOutskirtsFarm(kind, id) {
+    const log = farmLog();
+    const key = kind + ':' + String(id || 'unknown');
+    log.outskirts[key] = (Number(log.outskirts[key]) || 0) + 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return log.outskirts[key] <= OUTSKIRTS_FULL_PER_DAY ? 1 : farmMultForVisits(2);
+  }
+  // Cycle 42: rare mob (golden/wisp) was a per-visit roll, so
+  // exit/re-enter rerolled until it spawned. One spawn chance per
+  // floor per day; the roll itself is date+floor seeded in dungeon.
+  function claimRareFloor(floor) {
+    const log = farmLog();
+    const key = String(Math.max(1, Number(floor) || 1));
+    if (log.rareFloors[key]) return false;
+    log.rareFloors[key] = 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return true;
   }
   function isChestClaimedToday(floor) {
     return !!farmLog().chests[String(Math.max(1, Number(floor) || 1))];
@@ -1124,6 +1147,9 @@
     getSellPrice,
     noteFloorVisit,
     farmMultForVisits,
+    noteOutskirtsFarm,
+    claimRareFloor,
+    OUTSKIRTS_FULL_PER_DAY,
     isChestClaimedToday,
     noteChestOpened,
     buyShopItem,
