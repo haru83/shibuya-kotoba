@@ -3981,3 +3981,18 @@ body:not(.theme-night) .beginner-track-card{background:rgba(22,163,74,.07);borde
 #webgl-mount, #webgl-mount canvas { touch-action: none; }
 .review-choice, .enc-opt-btn, .daily-choice, .death-choice { overflow-wrap: anywhere; }
 .p-tab { overflow-wrap: anywhere; }
+
+/* Cycle 54: in-game reduced-motion toggle mirrors the OS media-query
+   rules above so the choice works even when the OS setting is off. */
+body.reduce-motion .float-dmg { animation: floatFade 0.65s ease-out forwards; }
+body.reduce-motion .shiba-avatar.bounce-in { animation: none; }
+body.reduce-motion .chant-chip.wrong { animation: none; }
+body.reduce-motion button:active:not(:disabled) { scale: none; }
+body.reduce-motion .levelup-banner { animation: levelUpFade 1.9s ease-out forwards; }
+body.reduce-motion .bar-fill,
+body.reduce-motion .boss-hp-fill,
+body.reduce-motion .boss-stagger-fill,
+body.reduce-motion .purge-fill,
+body.reduce-motion #phone-prog-fill,
+body.reduce-motion .lt-bar-fill,
+body.reduce-motion .item-pill-btn { transition: none; }

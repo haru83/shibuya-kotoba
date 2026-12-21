@@ -869,8 +869,26 @@
       // layout, telegraph stripe pattern alongside color.
       fontStep: [0, 1, 2].includes(r.fontStep) ? r.fontStep : 0,
       lefty: r.lefty === true,
-      telePattern: r.telePattern === true
+      telePattern: r.telePattern === true,
+      // Cycle 54 motion sensitivity: reduceMotion null follows the
+      // OS prefers-reduced-motion setting; true/false is an explicit
+      // in-game choice. Haptics default on, separately switchable.
+      reduceMotion: r.reduceMotion === true ? true : (r.reduceMotion === false ? false : null),
+      haptics: r.haptics !== false
     };
+  }
+  // Effective reduced-motion: explicit choice wins, otherwise the OS.
+  function motionReduced(setting, osReduced) {
+    if (setting === true) return true;
+    if (setting === false) return false;
+    return !!osReduced;
+  }
+  // Camera shake amplitude scale (0 = no shake at all).
+  function motionShakeScale(reduced) { return reduced ? 0 : 1; }
+  // FOV target with the dash/sprint kick removed when reduced: the
+  // view stays at the base FOV instead of pumping 54 -> 60.
+  function motionFovTarget(base, kickTarget, reduced) {
+    return reduced ? base : kickTarget;
   }
   // Sprint hysteresis: enter at near-full tilt, exit well below it, so
   // hovering near one threshold cannot flicker speed/FOV on and off.
@@ -931,10 +949,24 @@
   // surfaces, lefty class for the control layout, and the telegraph
   // pattern flag the dungeon/boss telegraph builders read.
   const FONT_SCALES = [1, 1.18, 1.36];
+  const osReducedMotion = (typeof window !== 'undefined' && window.matchMedia)
+    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function isMotionReduced() {
+    return motionReduced(controlsSettings.reduceMotion, !!(osReducedMotion && osReducedMotion.matches));
+  }
+  if (osReducedMotion && osReducedMotion.addEventListener) {
+    osReducedMotion.addEventListener('change', () => {
+      if (controlsSettings.reduceMotion === null) {
+        applyAccessibilitySettings();
+        if (typeof renderControlsSettings === 'function') renderControlsSettings();
+      }
+    });
+  }
   function applyAccessibilitySettings() {
     const scale = FONT_SCALES[controlsSettings.fontStep] || 1;
     document.documentElement.style.setProperty('--ui-font-scale', String(scale));
     document.body.classList.toggle('lefty', !!controlsSettings.lefty);
+    document.body.classList.toggle('reduce-motion', isMotionReduced());
     window.KotobaTelePattern = !!controlsSettings.telePattern;
     const t = state && state.boss && state.boss.tele;
     if (t) {
@@ -1704,6 +1736,7 @@
   }
 
   function haptic(ms) {
+    if (!controlsSettings.haptics) return;
     try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* unsupported device */ }
   }
 
@@ -2636,7 +2669,7 @@
     state.player.dashTimer = 0.22;
     state.player.dashCd = 0.9;
     state.player.invuln = Math.max(state.player.invuln, 0.25);
-    state.cam.targetFov = 60;
+    state.cam.targetFov = motionFovTarget(54, 60, isMotionReduced());
     Sound.dash();
     haptic(10);
     spawnShockRing(new THREE.Vector3(state.player.x, 0.2, state.player.z), 0xa78bfa, 2.6);
@@ -5221,6 +5254,8 @@
   const btnFontStep = document.getElementById('btn-font-step');
   const btnLefty = document.getElementById('btn-lefty');
   const btnTelePattern = document.getElementById('btn-tele-pattern');
+  const btnReduceMotion = document.getElementById('btn-reduce-motion');
+  const btnHaptics = document.getElementById('btn-haptics');
   const bgmVolInput = document.getElementById('bgm-vol');
   const bgmVolVal = document.getElementById('bgm-vol-val');
   const sfxVolInput = document.getElementById('sfx-vol');
@@ -5247,6 +5282,18 @@
       btnTelePattern.textContent = '위험 예고 줄무늬 ' + (controlsSettings.telePattern ? '켜짐' : '꺼짐');
       btnTelePattern.classList.toggle('active', !!controlsSettings.telePattern);
       btnTelePattern.setAttribute('aria-pressed', String(!!controlsSettings.telePattern));
+    }
+    if (btnReduceMotion) {
+      const reduced = isMotionReduced();
+      const followsOs = controlsSettings.reduceMotion === null;
+      btnReduceMotion.textContent = '모션 줄이기 ' + (reduced ? '켜짐' : '꺼짐') + (followsOs ? ' (기기 설정)' : '');
+      btnReduceMotion.classList.toggle('active', reduced);
+      btnReduceMotion.setAttribute('aria-pressed', String(reduced));
+    }
+    if (btnHaptics) {
+      btnHaptics.textContent = '진동 ' + (controlsSettings.haptics ? '켜짐' : '꺼짐');
+      btnHaptics.classList.toggle('active', !!controlsSettings.haptics);
+      btnHaptics.setAttribute('aria-pressed', String(!!controlsSettings.haptics));
     }
     if (Sound.getVolumes) {
       const v = Sound.getVolumes();
@@ -5316,6 +5363,28 @@
       showToast(controlsSettings.telePattern ? '위험 예고에 줄무늬 패턴을 함께 표시해요' : '위험 예고 줄무늬 꺼짐');
     });
   }
+  if (btnReduceMotion) {
+    btnReduceMotion.addEventListener('click', () => {
+      controlsSettings.reduceMotion = !isMotionReduced();
+      applyAccessibilitySettings();
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      showToast(controlsSettings.reduceMotion
+        ? '모션 줄이기: 화면 흔들림·시야각 변화·히트스톱을 껐어요'
+        : '모션 줄이기 꺼짐');
+    });
+  }
+  if (btnHaptics) {
+    btnHaptics.addEventListener('click', () => {
+      controlsSettings.haptics = !controlsSettings.haptics;
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+      if (controlsSettings.haptics) haptic(15);
+      showToast(controlsSettings.haptics ? '진동 켜짐' : '진동 꺼짐');
+    });
+  }
   if (bgmVolInput) {
     bgmVolInput.addEventListener('input', () => {
       if (Sound.setVolumes) Sound.setVolumes(parseFloat(bgmVolInput.value), undefined);
@@ -5339,6 +5408,8 @@
       controlsSettings.fontStep = def.fontStep;
       controlsSettings.lefty = def.lefty;
       controlsSettings.telePattern = def.telePattern;
+      controlsSettings.reduceMotion = def.reduceMotion;
+      controlsSettings.haptics = def.haptics;
       if (Sound.setVolumes) Sound.setVolumes(1, 1);
       if (state.mode === 'world') state.cam.dist = def.camDist;
       applyAccessibilitySettings();
@@ -5799,7 +5870,8 @@
     updateHitParticles(rawDt);
     if (state.dead) { renderer.render(scene, camera); return; }
     if (onboarding.labelEl && state.mode !== 'world') onboarding.labelEl.style.display = 'none';
-    if (state.hitstop > 0) { state.hitstop -= rawDt; renderer.render(scene, camera); return; }
+    if (state.hitstop > 0 && !isMotionReduced()) { state.hitstop -= rawDt; renderer.render(scene, camera); return; }
+    if (state.hitstop > 0) state.hitstop = 0;
 
     // 100ms input buffer consumption + combo-string window.
     if (state.player.slashComboWindow > 0) {
@@ -6103,7 +6175,7 @@
     } else {
       speed *= 1 + 0.22 * state.player.sprintBlend;
     }
-    state.cam.targetFov = dashing ? 60 : 54 + 3 * state.player.sprintBlend;
+    state.cam.targetFov = motionFovTarget(54, dashing ? 60 : 54 + 3 * state.player.sprintBlend, isMotionReduced());
     if (state.player.slowTimer > 0) {
       state.player.slowTimer -= dt;
       if (!dashing) speed *= Math.max(0.2, 1 - state.player.slowPct / 100);
@@ -6704,8 +6776,9 @@
     let shakeX = 0, shakeY = 0;
     if (state.shake > 0) {
       state.shake = Math.max(0, state.shake - rawDt * 1.6);
-      shakeX = (Math.random() - 0.5) * state.shake;
-      shakeY = (Math.random() - 0.5) * state.shake;
+      const shakeScale = motionShakeScale(isMotionReduced());
+      shakeX = (Math.random() - 0.5) * state.shake * shakeScale;
+      shakeY = (Math.random() - 0.5) * state.shake * shakeScale;
     }
 
     if (state.mode === 'boss') {
