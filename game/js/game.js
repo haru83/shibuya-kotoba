@@ -5353,6 +5353,41 @@
   // export/import lets players survive device change or cache clear.
   const SAVE_PREFIX = 'kotoba_';
   const SAVE_MAX_BYTES = 2 * 1024 * 1024;
+  // Cycle 52: import validation + snapshot restore. Validation used to
+  // check only the envelope (app/kind/version, kotoba_ prefix, string
+  // values), so a payload whose profile/rpg strings were corrupt JSON
+  // -- or that carried arbitrary kotoba_* keys, including
+  // kotoba_pre_import_v1 itself, overwriting the recovery snapshot --
+  // passed and replaced a healthy save. Keys are now an allowlist of
+  // every key the game actually writes (plus the two _bak mirrors),
+  // JSON-valued keys must parse to plain objects, the core records
+  // must carry plausible progress markers, and exportedAt must be a
+  // real past date. Apply is a clean replace: allowlisted keys absent
+  // from the payload are removed so an old export cannot mix with
+  // newer local state.
+  const SAVE_KEYS = [
+    'kotoba_shibuya_profile_v1', 'kotoba_shibuya_profile_v1_bak',
+    'kotoba_shibuya_rpg_v1', 'kotoba_shibuya_rpg_v1_bak',
+    'kotoba_achievements_v1', 'kotoba_daily_words_v1',
+    'kotoba_controls_v1', 'kotoba_onboarding_v1',
+    'kotoba_pending_death_v1', 'kotoba_pwa_install_v1',
+    'kotoba_volumes_v1', 'kotoba_sound_on',
+    'kotoba_first_guide_shown', 'kotoba_time_v1'
+  ];
+  const SAVE_JSON_KEYS = new Set(SAVE_KEYS.filter((k) =>
+    k !== 'kotoba_sound_on' && k !== 'kotoba_first_guide_shown' && k !== 'kotoba_time_v1'));
+  const SAVE_PLAIN_VALUES = {
+    kotoba_sound_on: ['0', '1'],
+    kotoba_first_guide_shown: ['1'],
+    kotoba_time_v1: ['auto', 'day', 'sunset', 'night']
+  };
+  function isPlainSaveObject(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+  function parseSaveJson(text) {
+    try { const v = JSON.parse(text); return isPlainSaveObject(v) ? v : null; }
+    catch (e) { return null; }
+  }
   function collectSaveData() {
     // Cycle 43: writes are debounced; flush so the export (and the
     // pre-import snapshot) contains the latest progress, not the
@@ -5360,43 +5395,109 @@
     if (Study && Study.flushSaveProfile) Study.flushSaveProfile();
     if (window.KotobaRpg && window.KotobaRpg.flushSave) window.KotobaRpg.flushSave();
     const data = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.indexOf(SAVE_PREFIX) === 0 && k.indexOf('_corrupt_') === -1 && k !== 'kotoba_pre_import_v1') {
-        data[k] = localStorage.getItem(k);
-      }
+    for (const k of SAVE_KEYS) {
+      const v = localStorage.getItem(k);
+      if (v !== null) data[k] = v;
     }
     return { app: 'shibuya-kotoba', kind: 'save', version: 1, exportedAt: new Date().toISOString(), data };
   }
   function validateSavePayload(obj) {
-    if (!obj || typeof obj !== 'object') return null;
+    if (!isPlainSaveObject(obj)) return null;
     if (obj.app !== 'shibuya-kotoba' || obj.kind !== 'save' || obj.version !== 1) return null;
-    if (!obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) return null;
+    if (!isPlainSaveObject(obj.data)) return null;
+    if (obj.exportedAt !== undefined) {
+      const t = Date.parse(obj.exportedAt);
+      if (!Number.isFinite(t) || t > Date.now() + 24 * 60 * 60 * 1000) return null;
+    }
     const keys = Object.keys(obj.data);
-    if (!keys.length || keys.length > 64) return null;
+    if (!keys.length || keys.length > SAVE_KEYS.length) return null;
     let total = 0;
+    const parsed = {};
     for (const k of keys) {
-      if (k.indexOf(SAVE_PREFIX) !== 0 || k.indexOf('_corrupt_') !== -1) return null;
+      if (SAVE_KEYS.indexOf(k) === -1) return null;
       if (typeof obj.data[k] !== 'string') return null;
       total += k.length + obj.data[k].length;
       if (total > SAVE_MAX_BYTES) return null;
+      if (SAVE_JSON_KEYS.has(k)) {
+        parsed[k] = parseSaveJson(obj.data[k]);
+        if (!parsed[k]) return null;
+      } else if (SAVE_PLAIN_VALUES[k].indexOf(obj.data[k]) === -1) return null;
     }
-    // Must contain at least one core progress record, not just settings.
-    if (!obj.data.kotoba_shibuya_profile_v1 && !obj.data.kotoba_shibuya_rpg_v1) return null;
+    // Must contain at least one core progress record, not just settings,
+    // and that record must look like progress, not an empty object.
+    const profile = parsed.kotoba_shibuya_profile_v1;
+    const rpg = parsed.kotoba_shibuya_rpg_v1;
+    if (!profile && !rpg) return null;
+    if (profile) {
+      const markers = [
+        isPlainSaveObject(profile.fsrsDeck),
+        typeof profile.xp === 'number' && Number.isFinite(profile.xp),
+        typeof profile.level === 'number' && Number.isFinite(profile.level),
+        isPlainSaveObject(profile.completed)
+      ].filter(Boolean).length;
+      if (markers < 2) return null;
+      if (profile.fsrsDeck !== undefined && !isPlainSaveObject(profile.fsrsDeck)) return null;
+    }
+    if (rpg) {
+      const markers = [
+        isPlainSaveObject(rpg.inventory),
+        Array.isArray(rpg.completedQuests),
+        typeof rpg.maxFloorReached === 'number' && Number.isFinite(rpg.maxFloorReached),
+        Array.isArray(rpg.ownedWeapons)
+      ].filter(Boolean).length;
+      if (markers < 2) return null;
+    }
     return obj;
+  }
+  function summarizeSavePayload(payload) {
+    const data = (payload && payload.data) || {};
+    const profile = data.kotoba_shibuya_profile_v1
+      ? parseSaveJson(data.kotoba_shibuya_profile_v1) : null;
+    const rpg = data.kotoba_shibuya_rpg_v1
+      ? parseSaveJson(data.kotoba_shibuya_rpg_v1) : null;
+    const parts = [];
+    const when = payload && payload.exportedAt
+      ? String(payload.exportedAt).slice(0, 10) : '날짜 미상';
+    parts.push(when + ' 저장');
+    if (profile && typeof profile.level === 'number') parts.push('Lv.' + profile.level);
+    if (profile && isPlainSaveObject(profile.fsrsDeck)) {
+      parts.push('복습 카드 ' + Object.keys(profile.fsrsDeck).length + '장');
+    }
+    if (rpg && Array.isArray(rpg.completedQuests)) {
+      parts.push('완료 퀘스트 ' + rpg.completedQuests.length + '개');
+    }
+    parts.push(Object.keys(data).length + '개 항목');
+    return parts.join(' · ');
+  }
+  function getPreImportSnapshot() {
+    let raw = null;
+    try { raw = localStorage.getItem('kotoba_pre_import_v1'); } catch (e) { return null; }
+    if (!raw) return null;
+    let obj = null;
+    try { obj = JSON.parse(raw); } catch (e) { return null; }
+    return validateSavePayload(obj);
   }
   function applySavePayload(payload) {
     // Snapshot current save first so a bad import is recoverable.
     // Cycle 37: if the snapshot cannot be written (quota), abort
     // instead of overwriting with no way back; report partial writes.
     // kotoba_pre_import_v1 is a single overwritten key, so only the
-    // latest pre-import backup is ever kept.
+    // latest pre-import backup is ever kept. Restoring that snapshot
+    // goes through this same path, so the pre-restore state becomes
+    // the new snapshot and the restore itself can be undone.
     try {
       localStorage.setItem('kotoba_pre_import_v1', JSON.stringify(collectSaveData()));
     } catch (e) {
       return { ok: false, failed: Object.keys(payload.data).length, reason: 'snapshot' };
     }
     let failed = 0;
+    // Clean replace (cycle 52): drop allowlisted keys the payload does
+    // not carry instead of mixing two saves together.
+    for (const k of SAVE_KEYS) {
+      if (!(k in payload.data)) {
+        try { localStorage.removeItem(k); } catch (e) { failed++; }
+      }
+    }
     Object.keys(payload.data).forEach((k) => {
       try { localStorage.setItem(k, payload.data[k]); } catch (e) { failed++; }
     });
@@ -5415,8 +5516,7 @@
     const valid = validateSavePayload(payload);
     if (!valid) { setSaveStatus('올바른 시부야 코토바 저장 파일이 아니에요.'); pendingImport = null; return; }
     pendingImport = valid;
-    const when = valid.exportedAt ? String(valid.exportedAt).slice(0, 10) : '날짜 미상';
-    setSaveStatus(when + ' 저장(' + Object.keys(valid.data).length + '개 항목)을 찾았어요. 같은 버튼을 한 번 더 누르면 현재 기록을 덮어써요.');
+    setSaveStatus(summarizeSavePayload(valid) + '을 찾았어요. 같은 버튼을 한 번 더 누르면 현재 기록을 덮어써요. 덮어쓰기 전 기록은 스냅샷으로 남아 복원할 수 있어요.');
     if (btn) { const orig = btn.textContent; btn.textContent = '정말 덮어쓰기'; btn.dataset.orig = orig; }
     clearTimeout(pendingImportTimer);
     pendingImportTimer = setTimeout(() => {
@@ -5487,8 +5587,66 @@
       offerImport(JSON.parse(t), btnSavePaste);
     } catch (e) { setSaveStatus('클립보드에서 저장 코드를 읽을 수 없어요. 파일 가져오기를 이용해 주세요.'); }
   });
+  // Cycle 52: pre-import snapshot restore UI. The snapshot existed
+  // since cycle 22 but had no way back short of the dev console.
+  const btnSaveRestore = document.getElementById('btn-save-restore');
+  const saveRestoreInfo = document.getElementById('save-restore-info');
+  let pendingRestore = false;
+  let pendingRestoreTimer = 0;
+  function renderSaveRestore() {
+    if (!btnSaveRestore) return;
+    const snap = getPreImportSnapshot();
+    if (!snap) {
+      btnSaveRestore.classList.add('hidden');
+      if (saveRestoreInfo) saveRestoreInfo.textContent = '';
+      return;
+    }
+    btnSaveRestore.classList.remove('hidden');
+    if (!pendingRestore) btnSaveRestore.textContent = '가져오기 전 기록으로 복원';
+    if (saveRestoreInfo) {
+      saveRestoreInfo.textContent = '복원 지점: ' + summarizeSavePayload(snap);
+    }
+  }
+  if (btnSaveRestore) btnSaveRestore.addEventListener('click', () => {
+    const snap = getPreImportSnapshot();
+    if (!snap) { renderSaveRestore(); return; }
+    if (!pendingRestore) {
+      pendingRestore = true;
+      btnSaveRestore.textContent = '정말 복원하기';
+      setSaveStatus(summarizeSavePayload(snap) + '으로 되돌려요. 한 번 더 누르면 현재 기록을 덮어써요. 지금 기록도 스냅샷으로 남아 다시 되돌릴 수 있어요.');
+      clearTimeout(pendingRestoreTimer);
+      pendingRestoreTimer = setTimeout(() => {
+        pendingRestore = false;
+        renderSaveRestore();
+        setSaveStatus('');
+      }, 8000);
+      return;
+    }
+    clearTimeout(pendingRestoreTimer);
+    pendingRestore = false;
+    const applied = applySavePayload(snap);
+    if (applied && !applied.ok && applied.reason === 'snapshot') {
+      setSaveStatus('저장 공간이 부족해 복원을 중단했어요. 현재 기록은 그대로예요.');
+      showToast('저장 공간 부족으로 복원을 중단했어요');
+      renderSaveRestore();
+      return;
+    }
+    if (applied && !applied.ok) {
+      setSaveStatus(`일부 항목(${applied.failed}개)을 저장하지 못했어요. 새로고침해요…`);
+      showToast('일부 저장 항목을 복원하지 못했어요');
+      setTimeout(() => location.reload(), 900);
+      return;
+    }
+    setSaveStatus('복원 완료! 새로고침해요…');
+    showToast('가져오기 전 기록으로 복원했어요');
+    setTimeout(() => location.reload(), 600);
+  });
+  renderSaveRestore();
   // Exposed for stub tests.
-  window.KotobaSaveTransfer = { collectSaveData, validateSavePayload, applySavePayload };
+  window.KotobaSaveTransfer = {
+    collectSaveData, validateSavePayload, applySavePayload,
+    summarizeSavePayload, getPreImportSnapshot, SAVE_KEYS
+  };
 
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
   document.getElementById('btn-phone-close').addEventListener('click', closePhone);
