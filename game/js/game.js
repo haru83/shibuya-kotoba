@@ -1519,6 +1519,18 @@
     if (wordCardQueue.length < 4) wordCardQueue.push(e.detail);
     pumpWordCard();
   });
+  // Cycle 23: first kill of a species queues one codex line card.
+  window.addEventListener('kotoba:mob-dex', (e) => {
+    if (!e.detail || state.mode === 'title') return;
+    if (wordCardQueue.length < 4) {
+      wordCardQueue.push({
+        word: `몬스터 도감 등록 ${e.detail.found}/${e.detail.total}`,
+        reading: e.detail.nameJa || '',
+        meaning: e.detail.nameKo || ''
+      });
+    }
+    pumpWordCard();
+  });
 
   function projectToScreen(vec3) {
     const v = vec3.clone().project(camera);
@@ -2438,7 +2450,14 @@
     dlgJp.innerHTML = payload.jpHtml || '';
     dlgKr.textContent = payload.kr || '';
     dlgChoices.innerHTML = '';
-    (payload.choices || []).forEach((ch) => {
+    // Cycle 23: static NPC/sign choices store the correct answer
+    // first — shuffle a copy at render (source data untouched).
+    const dlgChoiceList = (payload.choices || []).slice();
+    for (let i = dlgChoiceList.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [dlgChoiceList[i], dlgChoiceList[j]] = [dlgChoiceList[j], dlgChoiceList[i]];
+    }
+    dlgChoiceList.forEach((ch) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'dlg-choice-btn';
@@ -2480,6 +2499,9 @@
           if (Study && payload.srsWord && Study.submitCombatRecall) {
             Study.submitCombatRecall(payload.srsWord, false);
           }
+          // Cycle 23 staged hint: example translation only after a
+          // wrong pick (it often contains the answer meaning).
+          if (payload.hintAfterWrong) dlgHintText.textContent = payload.hintAfterWrong;
           showToast(ch.reply);
         }
       });
@@ -2927,7 +2949,14 @@
     parryBossLine.innerHTML = pData.bossHtml;
     parryBossKr.textContent = pData.kr;
     parryChoices.innerHTML = '';
-    pData.choices.forEach((ch) => {
+    // Cycle 23: shuffle at render so the built-in fallback parries
+    // (correct first in data.js) are covered too.
+    const parryChoiceList = pData.choices.slice();
+    for (let i = parryChoiceList.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [parryChoiceList[i], parryChoiceList[j]] = [parryChoiceList[j], parryChoiceList[i]];
+    }
+    parryChoiceList.forEach((ch) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'parry-btn';

@@ -30,6 +30,10 @@
       // Cycle 20 NG+: cycle count (0 = first run). Main chain only
       // resets; study assets, gear, elevators, affinity all persist.
       ngPlus: { cycle: 0, startedAt: 0 },
+      // Cycle 23 monster codex: mobId -> { kills, firstAt, seeded? }.
+      // Additive; NG+ keeps it (only the main chain resets).
+      mobDex: {},
+      mobDexSeeded: false,
       stats: { totalKills: 0, totalGathered: 0, floorsCleared: 0 }
     };
   }
@@ -92,6 +96,23 @@
       ngPlus: isPlainObject(parsed.ngPlus)
         ? { cycle: Math.max(0, Math.floor(num(parsed.ngPlus.cycle, 0))), startedAt: Math.max(0, num(parsed.ngPlus.startedAt, 0)) }
         : { cycle: 0, startedAt: 0 },
+      // Cycle 23 migration: pre-cycle-23 saves have no mobDex; corrupt
+      // entries drop out, valid ones keep kills/firstAt/seeded.
+      mobDex: (() => {
+        const out = {};
+        if (isPlainObject(parsed.mobDex)) {
+          for (const [k, v] of Object.entries(parsed.mobDex)) {
+            if (!isPlainObject(v)) continue;
+            out[k] = {
+              kills: Math.max(0, Math.floor(num(v.kills, 0))),
+              firstAt: typeof v.firstAt === 'number' && Number.isFinite(v.firstAt) && v.firstAt > 0 ? v.firstAt : null,
+              ...(v.seeded === true ? { seeded: true } : {})
+            };
+          }
+        }
+        return out;
+      })(),
+      mobDexSeeded: parsed.mobDexSeeded === true,
       stats: {
         totalKills: Math.max(0, num(parsed.stats && parsed.stats.totalKills, 0)),
         totalGathered: Math.max(0, num(parsed.stats && parsed.stats.totalGathered, 0)),
@@ -664,9 +685,55 @@
     };
   }
 
+  // --- MONSTER CODEX (cycle 23) ---
+  // Existing players: a deck card with source '시부야 RPG 토벌' proves
+  // at least one past kill. Seed those species as "이전 기록" (kills
+  // count from now). Runs lazily until the study profile is readable;
+  // the flag makes it one-time and idempotent.
+  function seedMobDexFromDeck() {
+    if (state.mobDexSeeded) return false;
+    const study = window.KotobaStudy;
+    if (!study || !study.profile || !isPlainObject(study.profile.fsrsDeck) || !D || !D.MONSTERS) return false;
+    if (!isPlainObject(state.mobDex)) state.mobDex = {};
+    let changed = false;
+    for (const mob of Object.values(D.MONSTERS)) {
+      const card = study.profile.fsrsDeck[mob.nameJa];
+      if (card && card.source === '시부야 RPG 토벌' && !state.mobDex[mob.id]) {
+        state.mobDex[mob.id] = { kills: 0, firstAt: null, seeded: true };
+        changed = true;
+      }
+    }
+    state.mobDexSeeded = true;
+    save();
+    return changed;
+  }
+
+  function getMobDex() {
+    seedMobDexFromDeck();
+    const total = D && D.MONSTERS ? Object.keys(D.MONSTERS).length : 0;
+    const entries = isPlainObject(state.mobDex) ? state.mobDex : {};
+    const found = D && D.MONSTERS
+      ? Object.keys(D.MONSTERS).filter((id) => !!entries[id]).length
+      : Object.keys(entries).length;
+    return { entries, found, total };
+  }
+
   // --- PROGRESS RECORDERS ---
   function recordKill(mobId) {
     state.stats.totalKills = (state.stats.totalKills || 0) + 1;
+    // Cycle 23: single choke point for the monster codex (all five
+    // call sites — dungeon normal/ougi/pet, outskirts normal/pet —
+    // funnel through here).
+    seedMobDexFromDeck();
+    if (!isPlainObject(state.mobDex)) state.mobDex = {};
+    const dexEntry = state.mobDex[mobId];
+    const isFirstDex = !dexEntry;
+    if (isFirstDex) {
+      state.mobDex[mobId] = { kills: 1, firstAt: Date.now() };
+    } else {
+      dexEntry.kills = (Number(dexEntry.kills) || 0) + 1;
+      if (!dexEntry.firstAt) dexEntry.firstAt = Date.now();
+    }
     let updated = false;
     for (const [qid, qState] of Object.entries(state.activeQuests)) {
       const def = getQuestDef(qid);
@@ -687,6 +754,16 @@
         exampleKo: `${mob.nameKo}을(를) 처치했습니다.`,
         source: '시부야 RPG 토벌'
       });
+    }
+    if (isFirstDex && mob) {
+      // game.js queues a "몬스터 도감 등록 n/22" card. No ¥/XP reward —
+      // completion is a title only (economy protection).
+      try {
+        const dex = getMobDex();
+        window.dispatchEvent(new CustomEvent('kotoba:mob-dex', {
+          detail: { mobId, nameJa: mob.nameJa, nameKo: mob.nameKo, found: dex.found, total: dex.total }
+        }));
+      } catch (e) { /* card is cosmetic */ }
     }
     save();
     return updated;
@@ -1019,6 +1096,8 @@
     acceptQuest,
     completeQuest,
     recordKill,
+    getMobDex,
+    seedMobDexFromDeck,
     recordGather,
     recordFloorReached,
     unlockElevator,

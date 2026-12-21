@@ -32,13 +32,29 @@
     return idx.slice(0, count || WORD_COUNT).map(function (i) { return vocab[i]; });
   }
   // 오답 보기 3개도 같은 시드로 결정 (전원 동일 화면)
+  // Cycle 23: same topic -> same category -> rest, same headword and
+  // same meaning excluded (a distractor must never also be correct).
   function pickChoices(vocab, word, dateStr, pos) {
     var rand = rng(seedFromDate(dateStr + '-' + pos));
-    var pool = vocab.filter(function (w) { return w.id !== word.id && w.meaning !== word.meaning; });
+    var tiers = [
+      vocab.filter(function (w) { return w.topicId && w.topicId === word.topicId; }),
+      vocab.filter(function (w) { return w.category === word.category; }),
+      vocab
+    ];
     var picks = [];
-    while (picks.length < 3 && pool.length) {
-      var k = Math.floor(rand() * pool.length);
-      picks.push(pool.splice(k, 1)[0]);
+    var seenMeanings = {};
+    seenMeanings[word.meaning] = true;
+    for (var t = 0; t < tiers.length && picks.length < 3; t++) {
+      var pool = tiers[t].filter(function (w) {
+        return w.id !== word.id && w.word !== word.word && !seenMeanings[w.meaning];
+      });
+      while (picks.length < 3 && pool.length) {
+        var k = Math.floor(rand() * pool.length);
+        var cand = pool.splice(k, 1)[0];
+        if (seenMeanings[cand.meaning]) continue;
+        seenMeanings[cand.meaning] = true;
+        picks.push(cand);
+      }
     }
     var choices = picks.concat([word]);
     for (var i = choices.length - 1; i > 0; i--) {
@@ -132,6 +148,10 @@
 
   // ---------- UI ----------
   var vocabCache = null;
+  // Cycle 23: after a correct pick, hold on a feedback card (meaning +
+  // example) until the player taps next. Results/streak/share state
+  // are already saved before this shows, so the flow is unchanged.
+  var pendingFeedback = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -157,7 +177,14 @@
       return '<span class="daily-cell">' + (r === 2 ? '🟩' : r === 1 ? '🟨' : i === pos && !done ? '🟦' : '⬜') + '</span>';
     }).join('') + '</div>';
 
-    if (done) {
+    if (pendingFeedback) {
+      var fw = pendingFeedback;
+      html += '<div class="daily-feedback-card"><p class="daily-q">✅ <b>' + esc(fw.word) + '</b> <span class="daily-reading">' +
+        esc(fw.reading) + '</span> — ' + esc(fw.meaning) + '</p>' +
+        (fw.exampleJa ? '<p class="daily-example">' + esc(fw.exampleJa) + '<br>' + esc(fw.exampleKo || '') + '</p>' : '') +
+        '<button type="button" class="daily-share-btn" id="daily-next">' +
+        (done ? '결과 보기' : '다음 단어') + '</button></div>';
+    } else if (done) {
       html += '<p class="daily-done">오늘의 단어 완성! ' + fmtTime(state.finishedSec) +
         ' · 내일 자정(KST)에 새 단어가 와요.</p>' +
         '<button type="button" class="daily-share-btn" id="daily-share">결과 공유하기</button>';
@@ -176,6 +203,11 @@
     html += '<button type="button" class="daily-share-btn daily-invite-btn" id="daily-invite-share">🔗 게임 공유하기</button>';
     host.innerHTML = html;
 
+    var nextBtn = document.getElementById('daily-next');
+    if (nextBtn) nextBtn.addEventListener('click', function () {
+      pendingFeedback = null;
+      renderPanel();
+    });
     var shareBtn = document.getElementById('daily-share');
     if (shareBtn) shareBtn.addEventListener('click', function () {
       shareText(buildShareText(loadDaily(), vocabCache), shareBtn, 'result');
@@ -206,12 +238,14 @@
               window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });
             }
           } catch (e) {}
+          pendingFeedback = cur;
           renderPanel();
         } else {
           attempted = true;
           btn.disabled = true;
           btn.classList.add('wrong');
-          if (fb) fb.textContent = '아쉬워요. 한 번 더 골라보세요.';
+          if (fb) fb.textContent = '아쉬워요. 힌트: ' + (cur.topicLabel || cur.categoryLabel || '') +
+            ' 주제예요' + (cur.exampleJa ? ' · 예문 「' + cur.exampleJa + '」' : '') + '. 한 번 더 골라보세요.';
         }
       });
     });

@@ -266,6 +266,7 @@
   const MONSTERS = {
     slime: {
       id: 'slime', nameJa: '墨スライム', reading: 'すみスライム', nameKo: '먹물 슬라임',
+      descKo: '먹물을 머금고 통통 튀어 오르는 약한 요괴. 墨(すみ)=먹물.',
       model: 'mob_slime', weak: 'fire', hp: 58, atk: 8, speed: 2.3,
       xp: 12, yen: 380, dropId: 'sumi_drop', dropChance: 0.65,
       behavior: 'hop', scale: 1.0, radius: 0.72, color: 0x1f2437,
@@ -273,6 +274,7 @@
     },
     bat: {
       id: 'bat', nameJa: '仮名コウモリ', reading: 'かなコウモリ', nameKo: '가나 박쥐',
+      descKo: '가나 글자를 날개에 새긴 박쥐. 급강하로 덮친다. 仮名(かな)=가나.',
       model: 'mob_bat', weak: 'wind', hp: 58, atk: 10, speed: 3.3,
       xp: 14, yen: 440, dropId: 'kami_hane', dropChance: 0.6,
       behavior: 'swoop', scale: 1.0, radius: 0.7, color: 0x6d28d9,
@@ -280,6 +282,7 @@
     },
     tanuki: {
       id: 'tanuki', nameJa: '化け狸', reading: 'ばけだぬき', nameKo: '요괴 너구리',
+      descKo: '몸을 굴려 돌진하는 너구리 요괴. 化ける(ばける)=둔갑하다.',
       model: 'mob_tanuki', weak: 'thunder', hp: 78, atk: 11, speed: 2.7,
       xp: 17, yen: 520, dropId: 'yakusou', dropChance: 0.65,
       behavior: 'roll_charge', scale: 1.05, radius: 0.78, color: 0x9c6644,
@@ -287,6 +290,7 @@
     },
     mushroom: {
       id: 'mushroom', nameJa: '苔キノコ', reading: 'こけキノコ', nameKo: '이끼 버섯',
+      descKo: '포자를 터뜨려 범위 공격을 한다. 苔(こけ)=이끼.',
       model: 'mob_mushroom', weak: 'fire', hp: 96, atk: 13, speed: 1.9,
       xp: 21, yen: 640, dropId: 'hikaru_kinoko', dropChance: 0.7,
       behavior: 'spore_aoe', scale: 1.05, radius: 0.82, color: 0x22c55e,
@@ -294,6 +298,7 @@
     },
     fude: {
       id: 'fude', nameJa: '筆ゴースト', reading: 'ふでゴースト', nameKo: '붓 유령',
+      descKo: '붓을 휘둘러 원거리에서 공격하는 유령. 筆(ふで)=붓.',
       model: 'mob_fude', weak: 'ice', hp: 88, atk: 14, speed: 2.4,
       xp: 24, yen: 760, dropId: 'koshi_scroll', dropChance: 0.68,
       behavior: 'ranged', scale: 1.05, radius: 0.75, color: 0xf8fafc,
@@ -301,6 +306,7 @@
     },
     golem: {
       id: 'golem', nameJa: '漢字ゴーレム', reading: 'かんじゴーレム', nameKo: '한자 골렘',
+      descKo: '한자로 굳은 몸에 방패 찍기를 한다. 漢字(かんじ)=한자.',
       model: 'mob_golem', weak: 'thunder', hp: 165, atk: 18, speed: 1.55,
       xp: 32, yen: 980, dropId: 'kotodama_stone', dropChance: 0.78,
       behavior: 'shield_slam', scale: 1.25, radius: 1.0, color: 0x64748b,
@@ -308,6 +314,7 @@
     },
     kitsunebi: {
       id: 'kitsunebi', nameJa: '狐火', reading: 'きつねび', nameKo: '여우불 정령',
+      descKo: '순간이동하며 불꽃을 쏘는 여우불. 狐火(きつねび)=여우불.',
       model: 'mob_kitsunebi', weak: 'ice', hp: 135, atk: 19, speed: 3.0,
       xp: 36, yen: 1150, dropId: 'kitsunebi_orb', dropChance: 0.72,
       behavior: 'blink_shot', scale: 1.1, radius: 0.8, color: 0xff5c00,
@@ -315,6 +322,7 @@
     },
     oni: {
       id: 'oni', nameJa: '赤鬼', reading: 'あかおに', nameKo: '적귀 오니',
+      descKo: '무거운 일격으로 땅을 울리는 붉은 귀신. 鬼(おに)=귀신.',
       model: 'mob_oni', weak: 'wind', hp: 210, atk: 24, speed: 2.5,
       xp: 46, yen: 1500, dropId: 'oni_horn', dropChance: 0.78,
       behavior: 'heavy_slam', scale: 1.32, radius: 1.02, color: 0xdc2626,
@@ -324,6 +332,7 @@
     // --- Cycle 2: 12 New Yokai (reused GLB + tint/scale distinction) ---
     kappa: {
       id: 'kappa', nameJa: '河童', reading: 'かっぱ', nameKo: '갓파',
+      descKo: '물을 튀기며 대시하는 강가의 요괴. 河童(かっぱ)=갓파.',
       model: 'mob_slime', weak: 'thunder', hp: 82, atk: 11, speed: 2.6,
       xp: 19, yen: 560, dropId: 'kappa_no_sara', dropChance: 0.68,
       behavior: 'splash_dash', scale: 0.98, radius: 0.72, color: 0x14b8a6, tint: 0x14b8a6,
@@ -331,6 +340,7 @@
     },
     karasu: {
       id: 'karasu', nameJa: '烏', reading: 'からす', nameKo: '까마귀',
+      descKo: '까마귀. 급강하 폭격으로 덮친다. 烏(からす)=까마귀.',
       model: 'mob_bat', weak: 'wind', hp: 58, atk: 11, speed: 3.5,
       xp: 16, yen: 480, dropId: 'karasu_hane', dropChance: 0.65,
       behavior: 'dive_bomb', scale: 0.92, radius: 0.66, color: 0x111827, tint: 0x1f2937,
@@ -338,6 +348,7 @@
     },
     kodama: {
       id: 'kodama', nameJa: '木霊', reading: 'こだま', nameKo: '고다마',
+      descKo: '숲의 정령. 동료를 치유하니 먼저 노리자. 木霊(こだま)=메아리·목령.',
       model: 'mob_mushroom', weak: 'fire', hp: 72, atk: 8, speed: 2.8,
       xp: 24, yen: 700, dropId: 'kodama_no_eda', dropChance: 0.7,
       behavior: 'healer', scale: 0.82, radius: 0.62, color: 0xd9f99d, tint: 0xa3e635,
@@ -345,6 +356,7 @@
     },
     yuki_onna: {
       id: 'yuki_onna', nameJa: '雪女', reading: 'ゆきおんな', nameKo: '유키온나',
+      descKo: '얼음 장판을 깔아 발을 묶는다. 雪女(ゆきおんな)=설녀.',
       model: 'mob_fude', weak: 'fire', hp: 150, atk: 19, speed: 2.3,
       xp: 38, yen: 1220, dropId: 'koori_kakera', dropChance: 0.72,
       behavior: 'frost_zone', scale: 1.18, radius: 0.8, color: 0xbae6fd, tint: 0x7dd3fc,
@@ -352,6 +364,7 @@
     },
     raiju: {
       id: 'raiju', nameJa: '雷獣', reading: 'らいじゅう', nameKo: '라이주',
+      descKo: '번개를 연쇄로 튀기는 뇌수. 雷獣(らいじゅう)=뇌수.',
       model: 'mob_tanuki', weak: 'wind', hp: 132, atk: 18, speed: 3.2,
       xp: 37, yen: 1180, dropId: 'kaminari_ishi', dropChance: 0.72,
       behavior: 'chain_lightning', scale: 1.0, radius: 0.74, color: 0xfacc15, tint: 0xfacc15,
@@ -359,6 +372,7 @@
     },
     bake_chochin: {
       id: 'bake_chochin', nameJa: '化け提灯', reading: 'ばけちょうちん', nameKo: '바케초친',
+      descKo: '가까이 가면 폭발하는 제등 요괴. 提灯(ちょうちん)=제등.',
       model: 'mob_kitsunebi', weak: 'ice', hp: 78, atk: 21, speed: 3.4,
       xp: 27, yen: 820, dropId: 'hi_no_tane', dropChance: 0.7,
       behavior: 'explode', scale: 1.02, radius: 0.72, color: 0xf97316, tint: 0xfb923c,
@@ -366,6 +380,7 @@
     },
     nopperabo: {
       id: 'nopperabo', nameJa: 'のっぺらぼう', reading: 'のっぺらぼう', nameKo: '놋페라보',
+      descKo: '얼굴 없는 요괴. 다른 몹의 모습을 흉내 낸다.',
       model: 'mob_fude', weak: 'thunder', hp: 235, atk: 18, speed: 3.0,
       xp: 42, yen: 1350, dropId: 'washi', dropChance: 0.7,
       behavior: 'mimic', scale: 1.16, radius: 0.84, color: 0xf5f0e6, tint: 0xe7e5e4,
@@ -373,6 +388,7 @@
     },
     rokurokubi: {
       id: 'rokurokubi', nameJa: 'ろくろ首', reading: 'ろくろくび', nameKo: '로쿠로쿠비',
+      descKo: '목이 길게 늘어나는 요괴. 사거리가 길다. 首(くび)=목.',
       model: 'mob_fude', weak: 'ice', hp: 185, atk: 22, speed: 2.4,
       xp: 44, yen: 1420, dropId: 'suzu', dropChance: 0.72,
       behavior: 'long_reach', scale: 1.24, radius: 0.8, color: 0xfda4af, tint: 0xf472b6,
@@ -380,6 +396,7 @@
     },
     jorogumo: {
       id: 'jorogumo', nameJa: '絡新婦', reading: 'じょろうぐも', nameKo: '조로구모',
+      descKo: '거미줄로 발을 늦추는 거미 요괴. 絡新婦(じょろうぐも).',
       model: 'mob_golem', weak: 'fire', hp: 205, atk: 21, speed: 2.2,
       xp: 46, yen: 1500, dropId: 'kumo_no_ito', dropChance: 0.74,
       behavior: 'web_slow', scale: 1.08, radius: 0.92, color: 0x581c87, tint: 0x7e22ce,
@@ -387,6 +404,7 @@
     },
     bake_neko: {
       id: 'bake_neko', nameJa: '化け猫', reading: 'ばけねこ', nameKo: '바케네코',
+      descKo: '낮은 자세에서 덮치는 고양이 요괴. 猫(ねこ)=고양이.',
       model: 'mob_tanuki', weak: 'wind', hp: 70, atk: 12, speed: 3.3,
       xp: 20, yen: 600, dropId: 'suzu', dropChance: 0.62,
       behavior: 'pounce', scale: 0.88, radius: 0.66, color: 0x312e81, tint: 0x6366f1,
@@ -394,6 +412,7 @@
     },
     karakasa: {
       id: 'karakasa', nameJa: '唐傘お化け', reading: 'からかさおばけ', nameKo: '카라카사',
+      descKo: '외다리로 뛰는 우산 요괴. 傘(かさ)=우산.',
       model: 'mob_mushroom', weak: 'thunder', hp: 68, atk: 11, speed: 2.5,
       xp: 17, yen: 520, dropId: 'washi', dropChance: 0.64,
       behavior: 'umbrella_hop', scale: 1.08, radius: 0.74, color: 0xdc2626, tint: 0xef4444,
@@ -401,6 +420,7 @@
     },
     shikigami: {
       id: 'shikigami', nameJa: '式神', reading: 'しきがみ', nameKo: '시키가미',
+      descKo: '종이 인형을 소환하는 술법 요괴. 式神(しきがみ)=식신.',
       model: 'mob_kitsunebi', weak: 'ice', hp: 175, atk: 20, speed: 2.6,
       xp: 48, yen: 1580, dropId: 'hoshi_no_kakera', dropChance: 0.74,
       behavior: 'summoner', scale: 1.05, radius: 0.76, color: 0xe0f2fe, tint: 0x38bdf8,
@@ -409,6 +429,7 @@
 
     tengu: {
       id: 'tengu', nameJa: '大天狗', reading: 'だいてんぐ', nameKo: '10층 수호자 다이텐구',
+      descKo: '10층 수호자. 바람과 부채로 몰아붙인다. 天狗(てんぐ)=텐구.',
       model: 'mob_tengu', weak: 'ice', hp: 1840, atk: 22, speed: 2.8,
       xp: 120, yen: 5500, dropId: 'tengu_feather', dropChance: 1.0,
       behavior: 'boss_tengu', scale: 1.55, radius: 1.25, color: 0xb91c1c,
@@ -416,6 +437,7 @@
     },
     overlord: {
       id: 'overlord', nameJa: '言霊大魔王', reading: 'ことだまだいまおう', nameKo: '20층 심연 보스 언령대마왕',
+      descKo: '20층 심연의 언령대마왕. 言霊(ことだま)=말에 깃든 힘.',
       model: 'mob_tengu', weak: 'fire', hp: 3900, atk: 28, speed: 2.9,
       xp: 250, yen: 15000, dropId: 'kotodama_stone', dropChance: 1.0,
       behavior: 'boss_overlord', scale: 1.75, radius: 1.4, color: 0x4c1d95,

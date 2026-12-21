@@ -1496,6 +1496,63 @@
     return copy;
   }
 
+  // Cycle 23 quiz integrity: every choice in a quiz carries the SAME
+  // label/tag format (no '정답 ·' / '문법 포인트' / '言霊 COUNTER'-only
+  // markers), options are shuffled at render time on every path, and
+  // distractors come from the same topic/category first so elimination
+  // by category no longer solves the question. Same headword (e.g. the
+  // two パンフレット entries) and same meaning are always excluded, so
+  // a distractor can never also be correct.
+  function pickVocabDistractors(target, n) {
+    const seenMeanings = new Set([target.meaning]);
+    const tiers = [
+      db.vocab.filter((w) => w.topicId && w.topicId === target.topicId),
+      db.vocab.filter((w) => w.category === target.category),
+      db.vocab
+    ];
+    const picks = [];
+    for (const tier of tiers) {
+      for (const w of shuffle(tier)) {
+        if (picks.length >= n) return picks;
+        if (w.id === target.id || w.word === target.word) continue;
+        if (seenMeanings.has(w.meaning)) continue;
+        seenMeanings.add(w.meaning);
+        picks.push(w);
+      }
+    }
+    return picks;
+  }
+
+  function pickIdiomDistractors(target, n) {
+    const seenMeanings = new Set([target.actualMeaning]);
+    const tiers = [
+      db.idioms.filter((x) => x.categoryLabel === target.categoryLabel),
+      db.idioms
+    ];
+    const picks = [];
+    for (const tier of tiers) {
+      for (const x of shuffle(tier)) {
+        if (picks.length >= n) return picks;
+        if (x.id === target.id || x.idiom === target.idiom) continue;
+        if (seenMeanings.has(x.actualMeaning)) continue;
+        seenMeanings.add(x.actualMeaning);
+        picks.push(x);
+      }
+    }
+    return picks;
+  }
+
+  // Shuffle a stored option list without mutating the source data;
+  // returns the new options plus the tracked answer index.
+  function shuffledOptions(options, answerIndex) {
+    const tagged = options.map((opt, idx) => ({ opt, correct: idx === answerIndex }));
+    const mixed = shuffle(tagged);
+    return {
+      options: mixed.map((t) => t.opt),
+      answerIndex: mixed.findIndex((t) => t.correct)
+    };
+  }
+
   // Cycle 15 due-weighted prompts: half of sign-quiz / parry prompts are
   // drawn from due cards first (seen/collected when nothing is due), so
   // review actually happens inside play instead of by coincidence. The
@@ -1510,15 +1567,19 @@
   }
 
   function makeVocabSignQuiz(target, showPitch) {
-    const distractors = shuffle(db.vocab.filter((w) => w.id !== target.id && w.meaning !== target.meaning)).slice(0, 3);
+    const distractors = pickVocabDistractors(target, 3);
+    // Cycle 23: identical label on every choice; staged hint (topic
+    // first, example translation only after a wrong pick — 69% of
+    // example translations contain the answer meaning verbatim).
     const choices = shuffle([
-      { jp: target.meaning, kr: `정답 · ${target.reading}`, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning} (복습 덱 등록!)` },
+      { jp: target.meaning, kr: target.categoryLabel, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning} (복습 덱 등록!)` },
       ...distractors.map((d) => ({ jp: d.meaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${target.word}」는 「${target.meaning}」입니다.` }))
     ]);
     return {
       kind: 'billboard',
       speaker: `AI WANGWANG // ${target.categoryLabel}`,
-      hint: `예문: ${target.exampleKo}`,
+      hint: `주제 힌트: ${target.topicLabel || target.categoryLabel}`,
+      hintAfterWrong: `예문 힌트: ${target.exampleKo}`,
       jpHtml: `${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
       tts: target.exampleJa || target.reading || target.word,
       kr: '오염된 시부야 간판의 정확한 한국어 뜻은?',
@@ -1552,7 +1613,7 @@
       const g = pickRandom(levelFilter.length ? levelFilter : db.grammar);
       const choices = g.quiz.options.map((opt, idx) => ({
         jp: opt,
-        kr: idx === g.quiz.answerIndex ? '문법 포인트' : '선택지',
+        kr: '선택지',
         correct: idx === g.quiz.answerIndex,
         reply: idx === g.quiz.answerIndex
           ? `정확합니다! ${g.quiz.explanation}`
@@ -1579,9 +1640,9 @@
 
     if (db.idioms.length >= 4) {
       const idm = pickRandom(db.idioms);
-      const distractors = shuffle(db.idioms.filter((x) => x.id !== idm.id)).slice(0, 3);
+      const distractors = pickIdiomDistractors(idm, 3);
       const choices = shuffle([
-        { jp: idm.actualMeaning, kr: `직역: ${idm.literalMeaning}`, correct: true, reply: `관용구 정화 완료! 「${idm.idiom}」 = ${idm.actualMeaning}` },
+        { jp: idm.actualMeaning, kr: idm.categoryLabel, correct: true, reply: `관용구 정화 완료! 「${idm.idiom}」 = ${idm.actualMeaning}` },
         ...distractors.map((d) => ({ jp: d.actualMeaning, kr: d.categoryLabel, correct: false, reply: `오답! 「${idm.idiom}」의 뜻은 "${idm.actualMeaning}"입니다.` }))
       ]);
       return {
@@ -1647,7 +1708,7 @@
       || (!forced && db.animeQuotes.length > 0 && Math.random() < 0.65)) {
       const q = forced ? forced.item : pickRandom(db.animeQuotes);
       const opts = q.quiz.options.map((opt, idx) => ({
-        tag: idx === q.quiz.correctIndex ? '言霊 COUNTER' : '선택지',
+        tag: '言霊 COUNTER',
         jp: opt,
         correct: idx === q.quiz.correctIndex
       }));
@@ -1670,7 +1731,9 @@
         ? forced.item
         : pickRandom(voiced.length ? voiced : db.keigo.filter((l) => l.quiz && l.quiz.length));
       if (lesson) {
-        const q = lesson.quiz[0];
+        // Cycle 23: draw any of the lesson's quizzes (400 of 700 were
+        // unreachable behind quiz[0]).
+        const q = pickRandom(lesson.quiz);
         const firstLine = lesson.dialogue && lesson.dialogue[0];
         return {
           bossHtml: `<span style="font-size:11px;color:#00f0ff;display:block">[경어 패링 · ${escapeHtml(lesson.title)}]</span>${firstLine ? buildRubyHtml(firstLine.text, firstLine.pronunciation, showPitch) : escapeHtml(q.question)}`,
@@ -1699,16 +1762,20 @@
     const questions = [];
     const showPitch = profile.pitchAccentOn;
 
-    // 3 Keigo questions
-    const keigoPool = shuffle(db.keigo.filter((l) => l.quiz && l.quiz[0] && l.quiz[0].options.length >= 3)).slice(0, 3);
+    // Cycle 23: every path shuffles options at generation time and
+    // tracks the answer index — stored data puts the answer first in
+    // most grammar/keigo items, which inflated JLPT placement.
+    // 3 Keigo questions (any quiz in the lesson, not just quiz[0])
+    const keigoPool = shuffle(db.keigo.filter((l) => l.quiz && l.quiz.some((q) => q.options.length >= 3))).slice(0, 3);
     keigoPool.forEach((l) => {
-      const q = l.quiz[0];
+      const q = pickRandom(l.quiz.filter((x) => x.options.length >= 3));
+      const mixed = shuffledOptions(q.options, q.options.indexOf(q.answer));
       questions.push({
         category: '경어',
         promptHtml: escapeHtml(q.question),
         sub: l.title,
-        options: q.options,
-        answerIndex: q.options.indexOf(q.answer),
+        options: mixed.options,
+        answerIndex: mixed.answerIndex,
         explanation: l.grammarPoints[0] ? `${l.grammarPoints[0].rule} — ${l.grammarPoints[0].explanation}` : `정답은 「${q.answer}」입니다.`
       });
     });
@@ -1716,12 +1783,13 @@
     // 3 Confusing Grammar questions
     const grammarPool = shuffle(db.grammar).slice(0, 3);
     grammarPool.forEach((g) => {
+      const mixed = shuffledOptions(g.quiz.options, g.quiz.answerIndex);
       questions.push({
         category: `문법 (${g.level})`,
         promptHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
         sub: g.title,
-        options: g.quiz.options,
-        answerIndex: g.quiz.answerIndex,
+        options: mixed.options,
+        answerIndex: mixed.answerIndex,
         explanation: g.quiz.explanation
       });
     });
@@ -1729,7 +1797,7 @@
     // 2 Idiom questions
     const idiomPool = shuffle(db.idioms).slice(0, 2);
     idiomPool.forEach((idm) => {
-      const dist = shuffle(db.idioms.filter((x) => x.id !== idm.id)).slice(0, 3).map((x) => x.actualMeaning);
+      const dist = pickIdiomDistractors(idm, 3).map((x) => x.actualMeaning);
       const opts = shuffle([idm.actualMeaning, ...dist]);
       questions.push({
         category: '관용구',
@@ -1741,16 +1809,17 @@
       });
     });
 
-    // 2 Topic Vocab questions
+    // 2 Topic Vocab questions (sub is the topic, not the example
+    // translation — 69% of translations contain the answer meaning)
     const vocabPool = shuffle(db.vocab).slice(0, 2);
     vocabPool.forEach((v) => {
-      const dist = shuffle(db.vocab.filter((x) => x.id !== v.id && x.meaning !== v.meaning)).slice(0, 3).map((x) => x.meaning);
+      const dist = pickVocabDistractors(v, 3).map((x) => x.meaning);
       const opts = shuffle([v.meaning, ...dist]);
       questions.push({
         category: `단어 (${v.categoryLabel})`,
         word: v.word, // cycle 9: showing the prompt marks the word as seen
         promptHtml: `「${buildRubyHtml(v.word, v.reading, showPitch)}」의 뜻은?`,
-        sub: v.exampleKo,
+        sub: v.topicLabel || v.categoryLabel,
         options: opts,
         answerIndex: opts.indexOf(v.meaning),
         explanation: `${v.word}(${v.reading}) = ${v.meaning}`
@@ -1950,6 +2019,7 @@
     getWordOfTheDay,
     getGuidedRecommendation,
     getSignQuiz,
+    shuffledOptions,
     getVenueKeigoLesson,
     getBossParryChallenge,
     generateLevelTest,

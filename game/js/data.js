@@ -40,9 +40,9 @@
         tts: 'しぶやスクランブルこうさてん',
         kr: '오염된 간판: 시부야 스크램블 교차로',
         choices: [
-          { jp: 'しぶや (시부야)', kr: '정확한 읽기', correct: true, reply: '해독 완료! 시부야 교차로의 노이즈가 정화되었습니다.' },
-          { jp: 'しんじゅく (신주쿠)', kr: '다른 지역 이름', correct: false, reply: '오답! 渋谷는 しぶや라고 읽습니다.' },
-          { jp: 'あきはばら (아키하바라)', kr: '다른 지역 이름', correct: false, reply: '오답! 渋谷는 しぶや입니다.' }
+          { jp: 'しぶや (시부야)', kr: '지명', correct: true, reply: '해독 완료! 시부야 교차로의 노이즈가 정화되었습니다.' },
+          { jp: 'しんじゅく (신주쿠)', kr: '지명', correct: false, reply: '오답! 渋谷는 しぶや라고 읽습니다.' },
+          { jp: 'あきはばら (아키하바라)', kr: '지명', correct: false, reply: '오답! 渋谷는 しぶや입니다.' }
         ]
       },
       {
@@ -139,9 +139,9 @@
         tts: 'きさま、なにものだ！ここをとおすわけにはいかん！',
         kr: '네놈, 누구냐! 여기를 지나가게 둘 수는 없다!',
         choices: [
-          { tag: '정중 반박 (PERFECT)', jp: '失礼ですが、この街を解放しに来ました！', correct: true },
-          { tag: '상황 불일치', jp: 'ラーメンを一つください。', correct: false },
-          { tag: '약한 대응', jp: 'すみません、帰ります…', correct: false }
+          { tag: '言霊 COUNTER', jp: '失礼ですが、この街を解放しに来ました！', correct: true },
+          { tag: '言霊 COUNTER', jp: 'ラーメンを一つください。', correct: false },
+          { tag: '言霊 COUNTER', jp: 'すみません、帰ります…', correct: false }
         ]
       },
       {
@@ -149,9 +149,9 @@
         tts: 'しぶやのことばはすべてきえさるのだ！',
         kr: '시부야의 말은 모두 사라질 것이다!',
         choices: [
-          { tag: '강경 패링 (PERFECT)', jp: '言葉の力は絶対に消させない！', correct: true },
-          { tag: '무관한 대답', jp: '天気は晴れですね。', correct: false },
-          { tag: '포기', jp: 'わかりました、諦めます。', correct: false }
+          { tag: '言霊 COUNTER', jp: '言葉の力は絶対に消させない！', correct: true },
+          { tag: '言霊 COUNTER', jp: '天気は晴れですね。', correct: false },
+          { tag: '言霊 COUNTER', jp: 'わかりました、諦めます。', correct: false }
         ]
       }
     ],

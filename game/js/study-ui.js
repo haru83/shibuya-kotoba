@@ -341,6 +341,13 @@
     let showKr = false;
     let quizAnswered = false;
     let playingLine = -1;
+    // Cycle 23: any quiz in the lesson (not just quiz[0]), options
+    // shuffled once per open so re-renders keep the same order.
+    const lessonQuiz = (lesson.quiz && lesson.quiz.length)
+      ? lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)] : null;
+    const lessonQuizOpts = lessonQuiz && Study.shuffledOptions
+      ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options
+      : (lessonQuiz ? lessonQuiz.options : []);
 
     function render() {
       const seqItems = (lesson.dialogue || []).map((line, i) => ({
@@ -378,13 +385,13 @@
         </div>
       `).join('');
 
-      const q = lesson.quiz && lesson.quiz[0];
+      const q = lessonQuiz;
       const quizHtml = q ? `
         <section class="enc-section">
           <h2 class="enc-sec-title">${ico('target')} 실전 확인 퀴즈</h2>
           <p class="enc-q-prompt">${Study.escapeHtml(q.question)}</p>
           <div class="enc-q-opts">
-            ${q.options.map((opt, idx) => `
+            ${lessonQuizOpts.map((opt, idx) => `
               <button type="button" class="enc-opt-btn" data-opt-idx="${idx}" ${quizAnswered ? 'disabled' : ''}>${Study.escapeHtml(opt)}</button>
             `).join('')}
           </div>
@@ -448,7 +455,7 @@
       if (q) {
         encounterBody.querySelectorAll('.enc-opt-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const chosen = q.options[Number(btn.dataset.optIdx)];
+            const chosen = lessonQuizOpts[Number(btn.dataset.optIdx)];
             const ok = chosen === q.answer;
             const resEl = encounterBody.querySelector('#keigo-quiz-result');
             if (ok) {
@@ -499,6 +506,10 @@
 
     const showPitch = Study.profile.pitchAccentOn;
     let answered = false;
+    // Cycle 23: stored correctIndex is 0 in 30/32 quotes — shuffle.
+    const animeQuiz = Study.shuffledOptions
+      ? Study.shuffledOptions(quote.quiz.options, quote.quiz.correctIndex)
+      : { options: quote.quiz.options, answerIndex: quote.quiz.correctIndex };
 
     const vocabHtml = (quote.vocabulary || []).map((v) => `
       <div class="enc-vocab-chip">
@@ -535,7 +546,7 @@
         <h2 class="enc-sec-title">${ico('bolt')} 명대사 확인 퀴즈</h2>
         <p class="enc-q-prompt">${Study.escapeHtml(quote.quiz.question)}</p>
         <div class="enc-q-opts">
-          ${quote.quiz.options.map((opt, idx) => `<button type="button" class="enc-opt-btn" data-idx="${idx}">${Study.escapeHtml(opt)}</button>`).join('')}
+          ${animeQuiz.options.map((opt, idx) => `<button type="button" class="enc-opt-btn" data-idx="${idx}">${Study.escapeHtml(opt)}</button>`).join('')}
         </div>
         <div id="anime-quiz-res" class="enc-q-result" aria-live="polite"></div>
       </section>
@@ -559,7 +570,7 @@
         if (answered) return;
         const idx = Number(btn.dataset.idx);
         const resEl = encounterBody.querySelector('#anime-quiz-res');
-        if (idx === quote.quiz.correctIndex) {
+        if (idx === animeQuiz.answerIndex) {
           answered = true;
           btn.classList.add('correct');
           Sound.parryOk();
@@ -600,6 +611,36 @@
     let score = 0;
     const answeredSet = new Set();
     const plainJp = (diary.contentJp || []).map((s) => s.text).join('');
+    // Cycle 23: 32/900 stored diary questions have duplicate options
+    // and the answer sits first in 604/900. Dedupe, top up from other
+    // diary questions' options, and shuffle — once per open so the
+    // KR-toggle re-render keeps the same order.
+    const diaryQuizOpts = (diary.quiz || []).map((q) => {
+      const opts = [];
+      const seen = new Set();
+      for (const opt of [q.answer, ...(q.options || [])]) {
+        if (opt != null && !seen.has(opt)) { seen.add(opt); opts.push(opt); }
+      }
+      if (opts.length < 4) {
+        const pool = [];
+        (Study.db.diaries || []).forEach((d) => (d.quiz || []).forEach((oq) => {
+          (oq.options || []).forEach((opt) => { if (!seen.has(opt)) pool.push(opt); });
+        }));
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        for (const opt of pool) {
+          if (opts.length >= 4) break;
+          if (!seen.has(opt)) { seen.add(opt); opts.push(opt); }
+        }
+      }
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return opts;
+    });
 
     function render() {
       const bodyHtml = Study.renderRubySegmentsHtml(diary.contentJp, showPitch);
@@ -607,7 +648,7 @@
         <div class="diary-q-block">
           <p class="enc-q-prompt">Q${qi + 1}. ${Study.escapeHtml(q.question)}</p>
           <div class="enc-q-opts">
-            ${q.options.map((opt) => `<button type="button" class="enc-opt-btn diary-opt" data-qi="${qi}" data-opt="${Study.escapeHtml(opt)}" ${answeredSet.has(qi) ? 'disabled' : ''}>${Study.escapeHtml(opt)}</button>`).join('')}
+            ${diaryQuizOpts[qi].map((opt) => `<button type="button" class="enc-opt-btn diary-opt" data-qi="${qi}" data-opt="${Study.escapeHtml(opt)}" ${answeredSet.has(qi) ? 'disabled' : ''}>${Study.escapeHtml(opt)}</button>`).join('')}
           </div>
           <div id="dq-res-${qi}" class="enc-q-result" aria-live="polite"></div>
         </div>
@@ -862,7 +903,7 @@
       <div class="travel-grid">
         <button type="button" class="travel-btn" data-travel="rpg-hub"><strong>${ico('sword')} 시부야 모험 길드 (퀘스트 · 가방 · 대장간)</strong><span>NPC 퀘스트 수주, 카타나 강화, 라멘 버프 & 포션 관리</span></button>
         <button type="button" class="travel-btn" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span>약초·버섯·벚꽃잎 채집, 초급 몹 전투 & 신사 던전 입구</span></button>
-        <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·8종 몬스터 & 보스</span></button>
+        <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·몬스터 22종 (보스 2종 포함)</span></button>
         <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('compass')} 시부야 실제 지도 · 61명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
         <button type="button" class="travel-btn" data-travel="world"><strong>${ico('city')} 시부야 시작의 마을 복귀</strong><span>15개 상점 · 하치코 퀘스트 게시판 · 자유 탐험</span></button>
         <button type="button" class="travel-btn" data-travel="purge"><strong>${ico('ban')} 渋谷駅 [閉] 봉인 (1P 파괴)</strong><span>1인칭 3D 복셀 물리 파괴</span></button>
@@ -1810,6 +1851,7 @@
           <button type="button" class="sub-pill rpg-tab ${tab === 'bag' ? 'active' : ''}" data-t="bag">${ico('bag')} 가방 (${inv.reduce((s, x) => s + x.count, 0)})</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'forge' ? 'active' : ''}" data-t="forge">${ico('sword')} 대장간·상점</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'dungeon' ? 'active' : ''}" data-t="dungeon">${ico('flame')} 20층 미궁</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'mobdex' ? 'active' : ''}" data-t="mobdex">${ico('book')} 몬스터 도감 (${Rpg.getMobDex ? Rpg.getMobDex().found : 0}/${Rpg.getMobDex ? Rpg.getMobDex().total : 22})</button>
         </div>
       `;
 
@@ -1980,6 +2022,50 @@
               <strong>16~20F</strong> 네온 서예 고서고 (적귀 오니 · <strong>20F 최종보스 言霊大魔王</strong>)
             </div>
           </div>
+        `;
+      } else if (tab === 'mobdex') {
+        // Cycle 23 monster codex: ecology/combat info (habitat, weak
+        // element, drop, pattern), distinct from the word codex.
+        // Unknown species stay silhouettes with a habitat hint only.
+        const dex = Rpg.getMobDex ? Rpg.getMobDex() : { entries: {}, found: 0, total: 22 };
+        const weakLabel = { fire: '火 불', ice: '氷 얼음', thunder: '雷 번개', wind: '風 바람' };
+        const habitat = (m) => m.isBoss
+          ? `미궁 ${m.bossFloor}F 보스`
+          : [m.outskirts ? '요요기 숲길' : '', m.floors ? `미궁 ${m.floors[0]}~${m.floors[1]}F` : ''].filter(Boolean).join(' · ');
+        const pct = dex.total ? Math.round((dex.found / dex.total) * 100) : 0;
+        const cards = Object.values(D.MONSTERS).map((m) => {
+          const e = dex.entries[m.id];
+          if (!e) {
+            return `
+              <div class="rpg-card">
+                <div class="rpg-card-head"><strong>？？？</strong><span class="mini-tag">미등록</span></div>
+                <div class="card-ex">서식 힌트: ${Study.escapeHtml(habitat(m))} — 처치하면 도감에 등록돼요.</div>
+              </div>`;
+          }
+          const drop = D.ITEMS[m.dropId];
+          const firstTxt = e.firstAt
+            ? `첫 처치 ${new Date(e.firstAt).toLocaleDateString('ko-KR')}`
+            : '이전 기록 (처치 수는 지금부터 집계)';
+          return `
+            <div class="rpg-card">
+              <div class="rpg-card-head">
+                <strong>${Study.escapeHtml(m.nameJa)} <small>(${Study.escapeHtml(m.reading)}) — ${Study.escapeHtml(m.nameKo)}</small></strong>
+                <span class="mini-tag gold">처치 ×${e.kills || 0}</span>
+              </div>
+              <div class="card-ex">${Study.escapeHtml(m.descKo || '')}</div>
+              <div class="card-ex">약점 ${weakLabel[m.weak] || m.weak} · 서식 ${Study.escapeHtml(habitat(m))} · 드롭 ${drop ? `${Study.escapeHtml(drop.nameJa)} (${Study.escapeHtml(drop.nameKo)})` : '-'} ${Math.round((m.dropChance || 0) * 100)}% · ${firstTxt}</div>
+              <div class="rpg-btn-row">
+                <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(m.reading || m.nameJa)}">${ico('volume')} 발음</button>
+              </div>
+            </div>`;
+        }).join('');
+        bodyHtml = `
+          <div class="phone-section-label">${ico('book')} 몬스터 도감 ${dex.found}/${dex.total} (${pct}%)</div>
+          <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(dex.total ? dex.found / dex.total : 0).toFixed(4)}"></div></div>
+          ${dex.total && dex.found >= dex.total
+            ? `<div class="rpg-card"><strong>${ico('trophy')} 칭호: 시부야 생태학자</strong><div class="card-ex">몬스터 도감을 완성했어요! (보상은 칭호만 — 경제 보호)</div></div>`
+            : ''}
+          ${cards}
         `;
       }
 
@@ -2442,6 +2528,16 @@
         explanation: '渋谷는 しぶや(시부야)입니다!'
       });
     }
+    // Cycle 23: custom (delivery) and fallback questions store the
+    // answer first — shuffle every question's options here. Level-test
+    // pool questions arrive already shuffled; reshuffling is harmless.
+    questions.forEach((q) => {
+      if (Study.shuffledOptions && Array.isArray(q.options)) {
+        const mixed = Study.shuffledOptions(q.options, q.answerIndex);
+        q.options = mixed.options;
+        q.answerIndex = mixed.answerIndex;
+      }
+    });
 
     encounterTitle.innerHTML = `${ico(opts && opts.icon ? opts.icon : 'bolt')} ${Study.escapeHtml((opts && opts.title) || '언령 봉인 해제')}`;
     let step = 0;
