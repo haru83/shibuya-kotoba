@@ -354,48 +354,66 @@
       i = j;
     }
     const P = rubyNormStr(pronunciation);
+    // Cycle 129: the score is additive per segment
+    // (|rubyLen - textCodepoints*2|), so the DP keeps the best
+    // suffix score + a linked node instead of building up to 10
+    // full solution arrays per state and re-scoring each with a
+    // reduce. Selection semantics are unchanged: consume lengths
+    // are tried ascending, at most 10 valid lengths are considered,
+    // lowest total score wins, ties keep the shortest length
+    // (the old stable sort over ascending lengths). Long keigo
+    // lines were the cold-cost tail (~5.7ms desktop, far worse
+    // headless) on first sight of each pair.
+    for (const seg of segs) {
+      if (seg.type === 'c') seg.cpLen = [...seg.text].length;
+      else seg.lit = rubyNormStr(seg.text);
+    }
     const memo = new Map();
+    const stride = P.length + 1;
     function solve(si, pi) {
-      if (si === segs.length) return pi === P.length ? [] : null;
-      const key = si + ':' + pi;
+      if (si === segs.length) return pi === P.length ? END_NODE : null;
+      const key = si * stride + pi;
       if (memo.has(key)) return memo.get(key);
       const seg = segs[si];
       let res = null;
       if (seg.type === 'k') {
-        const lit = rubyNormStr(seg.text);
-        if (P.startsWith(lit, pi)) {
-          const rest = solve(si + 1, pi + lit.length);
-          if (rest) res = [{ text: seg.text }, ...rest];
+        if (P.startsWith(seg.lit, pi)) {
+          const rest = solve(si + 1, pi + seg.lit.length);
+          if (rest) res = { score: rest.score, seg: { text: seg.text }, next: rest };
         }
       } else if (seg.type === 'p') {
-        const lit = rubyNormStr(seg.text);
-        if (P.startsWith(lit, pi)) {
-          const rest = solve(si + 1, pi + lit.length);
-          if (rest) res = [{ text: seg.text }, ...rest];
+        if (P.startsWith(seg.lit, pi)) {
+          const rest = solve(si + 1, pi + seg.lit.length);
+          if (rest) res = { score: rest.score, seg: { text: seg.text }, next: rest };
         }
         if (!res) {
           const rest = solve(si + 1, pi);
-          if (rest) res = [{ text: seg.text }, ...rest];
+          if (rest) res = { score: rest.score, seg: { text: seg.text }, next: rest };
         }
       } else {
-        const sols = [];
+        let valid = 0;
         for (let len = 1; pi + len <= P.length; len++) {
           const rest = solve(si + 1, pi + len);
-          if (rest) sols.push([{ text: seg.text, ruby: pronunciation.slice(pi, pi + len) }, ...rest]);
-          if (sols.length >= 10) break;
-        }
-        if (sols.length) {
-          const score = (sol) => sol.reduce((a, x) => a
-            + (x.ruby ? Math.abs(x.ruby.length - [...x.text].length * 2) : 0), 0);
-          sols.sort((a, b) => score(a) - score(b));
-          res = sols[0];
+          if (rest) {
+            valid++;
+            const score = Math.abs(len - seg.cpLen * 2) + rest.score;
+            if (!res || score < res.score) {
+              res = { score, seg: { text: seg.text, ruby: pronunciation.slice(pi, pi + len) }, next: rest };
+            }
+            if (valid >= 10) break;
+          }
         }
       }
       memo.set(key, res);
       return res;
     }
-    return solve(0, 0);
+    const head = solve(0, 0);
+    if (!head) return null;
+    const out = [];
+    for (let node = head; node && node.seg; node = node.next) out.push(node.seg);
+    return out;
   }
+  const END_NODE = { score: 0, seg: null, next: null };
   // Cycle 96: alignment is a pure function of (text, pronunciation)
   // but the DP costs ~0.39ms for a typical keigo dialogue line and
   // up to ~3.6ms for long ones (headless) — paid again on every

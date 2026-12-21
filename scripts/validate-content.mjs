@@ -2382,6 +2382,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 128 scheduling options single-pass checked');
 }
 
+// Cycle 129: ruby alignment score is additive per segment; the DP
+// must keep best-suffix-score linked nodes, not regress to building
+// up to 10 solution arrays per state and re-scoring each (the
+// cold-cost tail on long keigo lines).
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  if (engine.includes('const sols = []') || engine.includes('sols.sort')) {
+    fatal.push('study-engine.js: cycle 129 ruby solution-array DP returned');
+  }
+  const m = engine.match(/function alignRubySegmentsCompute\(text, pronunciation\) \{([\s\S]*?)\n  \}\n  const END_NODE/);
+  if (!m || !m[1].includes('Math.abs(len - seg.cpLen * 2) + rest.score')
+    || !m[1].includes('if (valid >= 10) break')) {
+    fatal.push('study-engine.js: cycle 129 ruby DP must stay additive-score with 10-valid cap');
+  }
+  console.log('cycle 129 ruby additive DP checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
