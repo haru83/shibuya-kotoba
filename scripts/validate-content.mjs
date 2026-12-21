@@ -2570,6 +2570,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 137 controls guide checked');
 }
 
+// Cycle 138: buff guide must stay wired (getBuffGuide in
+// quest-system, buff rows in the combat tab) and the pet feed
+// constants mirrored in the guide must match pet-system.
+{
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const pet = readFileSync(new URL('../game/js/pet-system.js', import.meta.url), 'utf8');
+  if (!quest.includes('function getBuffGuide()') || !quest.includes('getBuffGuide,')) {
+    fatal.push('quest-system.js: cycle 138 getBuffGuide missing or not exported');
+  }
+  if (!studyUi.includes('buff-guide-summary') || !studyUi.includes('buff-guide-row')
+    || !studyUi.includes('Rpg.getBuffGuide')) {
+    fatal.push('study-ui.js: cycle 138 buff guide rows missing from combat tab');
+  }
+  if (!pet.includes('buffSec: 90') || !pet.includes('feedBuffTimer = 90.0')
+    || !quest.includes('petFeed: { atkPct: 30, durationSec: 90 }')) {
+    fatal.push('cycle 138 pet feed buff constants drifted (guide mirrors +30%/90s)');
+  }
+  console.log('cycle 138 buff guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

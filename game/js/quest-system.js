@@ -1355,6 +1355,46 @@
     };
   }
 
+  // Cycle 138: buff sources and merge rules lived only in item
+  // descriptions and mergeBuff, so players could not tell where a
+  // buff comes from, whether a weaker drink wastes the ramen buff,
+  // or that menu pause freezes the buff clock. Read model only:
+  // sources derive from rpg-data, active state from the HUD state.
+  function getBuffGuide() {
+    const items = D ? Object.values(D.ITEMS)
+      .filter((it) => (it.buffAtkPct || it.buffDropPct) && it.buffDurationSec)
+      .map((it) => {
+        const vend = (D.VENDING || []).find((v) => v.itemId === it.id);
+        return {
+          id: it.id, nameJa: it.nameJa, nameKo: it.nameKo,
+          atkPct: it.buffAtkPct || 0, dropPct: it.buffDropPct || 0,
+          durationSec: it.buffDurationSec, price: it.price || 0,
+          owned: getItemCount(it.id),
+          vendingPrice: vend ? vend.price : null,
+          healHp: it.healHp || 0, healSp: it.healSp || 0
+        };
+      }) : [];
+    const svc = D && D.SHOP_SERVICES ? D.SHOP_SERVICES.shop_ramen : null;
+    const b = getActiveBuff();
+    const hud = getBuffHudState();
+    return {
+      active: hud ? {
+        name: hud.name,
+        atkPct: hud.atkPct, dropPct: hud.dropPct,
+        atkName: b ? b.atkName : '', dropName: b ? b.dropName : '',
+        atkRemainingSec: hud.atkRemainingSec,
+        dropRemainingSec: hud.dropRemainingSec
+      } : null,
+      items,
+      ramen: svc ? {
+        title: svc.title, price: svc.price, buffName: svc.buffName,
+        atkPct: svc.atkPct, dropPct: svc.dropPct, durationSec: svc.durationSec
+      } : null,
+      // pet-system feed buff: +30% pet attack for 90s (validate guard).
+      petFeed: { atkPct: 30, durationSec: 90 }
+    };
+  }
+
   function getActiveQuests() {
     if (!D) return [];
     return Object.keys(state.activeQuests)
@@ -2052,6 +2092,7 @@
     getDungeonFloorGuide,
     getOutskirtsGuide,
     getCombatGuide,
+    getBuffGuide,
     getActiveQuests,
     isQuestReadyToComplete,
     getTrackedQuest,

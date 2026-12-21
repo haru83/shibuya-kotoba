@@ -3934,6 +3934,13 @@
             ${row('오의 게이지', `공격이 맞을 때마다 게이지가 차요 (약점 +${cg.ougiBreakGain} · 일반 +${cg.ougiHitGain}, ${cg.ougiMax}에서 준비 완료). 오의 버튼을 탭하면 즉시 발동하고 영창으로 추가타를 넣을 수 있어요. 길게 누르면 작문 오의예요.`)}
             ${row('경어 패링', `보스가 경어 문제를 내면 ${cg.parryTime}초 안에 답하세요. 처음 ${cg.parryPerfectWindow}초 안에 맞히면 PERFECT로 ${cg.parryPerfectStaggerSec}초, 그 뒤에 맞히면 GOOD으로 ${cg.parryGoodStaggerSec}초 그로기예요.`)}
             ${row('영창', `오의 영창은 ${cg.chantTime}초 제한이에요. 틀리면 시간이 ${cg.chantPenalty}초 줄어요. 복습 예정 단어가 영창에 나와 전투 회상으로 기록돼요.`)}
+            ${(() => { const bg = Rpg.getBuffGuide ? Rpg.getBuffGuide() : null; if (!bg) return ''; const mins = (s) => (s % 60 === 0 ? `${s / 60}분` : `${s}초`); const pct = (a, d) => [a ? `공격 +${a}%` : '', d ? `드롭 +${d}%` : ''].filter(Boolean).join(' · '); const brow = (title, desc) => `<div class="rpg-card buff-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
+            <div class="phone-section-label">${ico('flame')} 버프 안내</div>
+            <div class="rpg-card buff-guide-summary"><strong>${bg.active ? `활성 버프: ${Study.escapeHtml(bg.active.name)} (${[bg.active.atkPct ? `공격 +${bg.active.atkPct}% ${bg.active.atkRemainingSec}초` : '', bg.active.dropPct ? `드롭 +${bg.active.dropPct}% ${bg.active.dropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)` : '지금 활성 버프가 없어요'}</strong><div class="card-ex">버프는 능력치별로 따로 계산돼요. 더 강한 쪽이 남고, 같은 수치면 더 늦게 끝나는 쪽으로 연장돼요 (시간이 합쳐지지는 않아요). 약한 버프를 써도 강한 버프가 사라지지 않아요. 메뉴·대화 중에는 버프 시간이 멈춰요.</div></div>
+            ${bg.ramen ? brow(`${Study.escapeHtml(bg.ramen.title)} (¥${bg.ramen.price.toLocaleString()})`, `HP 100% 회복 + ${mins(bg.ramen.durationSec)}간 ${pct(bg.ramen.atkPct, bg.ramen.dropPct)}예요. 라멘집에서 먹을 수 있어요.`) : ''}
+            ${bg.items.map((it) => brow(`${Study.escapeHtml(it.nameJa)}(${Study.escapeHtml(it.nameKo)}) · 보유 ${it.owned}개`, `${mins(it.durationSec)}간 ${pct(it.atkPct, it.dropPct)}${it.healHp ? ` · HP +${it.healHp}` : ''}${it.healSp ? ` · SP +${it.healSp}` : ''}예요. 약국 ¥${it.price.toLocaleString()}${it.vendingPrice ? ` · 자판기 ¥${it.vendingPrice.toLocaleString()} (그 자리에서 마셔요)` : ''}.`)).join('')}
+            ${brow('펫 간식 급여', `간식을 주면 ${mins(bg.petFeed.durationSec)}간 펫 공격력이 +${bg.petFeed.atkPct}%예요. 옷장 탭에서 줄 수 있어요.`)}
+            `; })()}
           `;
         }
       }
