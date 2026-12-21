@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c28';
+  var VERSION = 'c29';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -16,7 +16,7 @@
     dungeon: { src: 'js/dungeon-system.js', global: 'ShibuyaDungeon' },
     // quest-system captures window.KotobaRpgData at top level, so the
     // chain must run rpg-data first, sequentially.
-    rpg: { srcs: ['js/rpg-data.js', 'js/quest-system.js'], global: 'KotobaRpg' },
+    rpg: { srcs: ['js/rpg-data.js', 'js/quest-system.js', 'js/achievements.js'], global: 'KotobaRpg' },
     pet: { src: 'js/pet-system.js', global: 'ShibuyaPet' }
   };
   var pending = {};

@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c28';
+var VERSION = 'c29';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 var RUNTIME_CACHE = 'kotoba-runtime-' + VERSION;
 var RUNTIME_MAX_ENTRIES = 220;
@@ -32,6 +32,7 @@ var CORE_ASSETS = [
   // Lazy since cycle 15 but still precached for offline first entry.
   'js/rpg-data.js?v=' + VERSION,
   'js/quest-system.js?v=' + VERSION,
+  'js/achievements.js?v=' + VERSION,
   'js/toon.js?v=' + VERSION,
   'js/asset-loader.js?v=' + VERSION,
   'js/shibuya-map.js?v=' + VERSION,

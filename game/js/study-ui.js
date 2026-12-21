@@ -1872,6 +1872,7 @@
           ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<br><span>♥ 왕왕이 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'})</span>` : ''; })()}
           ${st.costumeBonus ? `<br><span>${ico('star')} 착용 코스튬 보너스: ${Study.escapeHtml(st.costumeBonus.label)}</span>` : ''}
           ${st.buff ? `<br><span>${ico('flame')} 활성 버프: ${Study.escapeHtml(st.buff.name)} (${st.buffRemainingSec}초 남음)</span>` : ''}
+          ${(() => { const a = window.KotobaAchievements ? window.KotobaAchievements.getSummary() : null; return a && a.equippedTitle ? `<br><span>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(a.equippedTitle)}」</span>` : ''; })()}
         </div>
         <div class="sub-pill-bar">
           <button type="button" class="sub-pill rpg-tab ${tab === 'quests' ? 'active' : ''}" data-t="quests">${ico('list')} 퀘스트 (${activeQ.length})</button>
@@ -1879,6 +1880,7 @@
           <button type="button" class="sub-pill rpg-tab ${tab === 'forge' ? 'active' : ''}" data-t="forge">${ico('sword')} 대장간·상점</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'dungeon' ? 'active' : ''}" data-t="dungeon">${ico('flame')} 20층 미궁</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'mobdex' ? 'active' : ''}" data-t="mobdex">${ico('book')} 몬스터 도감 (${Rpg.getMobDex ? Rpg.getMobDex().found : 0}/${Rpg.getMobDex ? Rpg.getMobDex().total : 22})</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'achievements' ? 'active' : ''}" data-t="achievements">${ico('trophy')} 업적 (${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierSum : 0}/90)</button>
         </div>
       `;
 
@@ -2094,6 +2096,44 @@
             : ''}
           ${cards}
         `;
+      } else if (tab === 'achievements') {
+        // Cycle 24 achievements: 30 kinds x 동/은/금, title-only reward.
+        // Conditions are fully public — the tab doubles as a goal list.
+        const Ach = window.KotobaAchievements;
+        if (!Ach) {
+          bodyHtml = '<div class="rpg-card"><span class="card-ex">업적을 불러오는 중이에요. 잠시 후 다시 열어 주세요.</span></div>';
+        } else {
+          Ach.evaluate();
+          const sum = Ach.getSummary();
+          const pct = Math.round((sum.tierSum / sum.tierTotal) * 100);
+          const tierDot = (t, cur) => `<span class="mini-tag ${cur >= t ? 'gold' : ''}">${Ach.TIER_LABELS[t]}</span>`;
+          let lastCat = '';
+          const cards = sum.rows.map((r) => {
+            const head = r.def.cat !== lastCat
+              ? `<div class="phone-section-label">${Study.escapeHtml(r.def.cat)}</div>` : '';
+            lastCat = r.def.cat;
+            const goal = r.nextAt != null
+              ? `${Math.min(r.value, r.nextAt).toLocaleString()}/${r.nextAt.toLocaleString()}${r.def.unit} · 다음 ${Ach.TIER_LABELS[r.tier + 1]}까지 ${(r.nextAt - r.value).toLocaleString()}${r.def.unit}`
+              : `완료 · ${r.value.toLocaleString()}${r.def.unit}`;
+            const frac = r.nextAt != null ? Math.min(1, r.value / r.nextAt) : 1;
+            return `${head}
+              <div class="rpg-card">
+                <div class="rpg-card-head">
+                  <strong>${ico('trophy')} ${Study.escapeHtml(r.def.name)}</strong>
+                  <span>${tierDot(1, r.tier)} ${tierDot(2, r.tier)} ${tierDot(3, r.tier)}</span>
+                </div>
+                <div class="card-ex">${Study.escapeHtml(r.def.desc)} — ${goal}</div>
+                <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${frac.toFixed(4)}"></div></div>
+                ${r.tier >= 3 ? `<div class="rpg-btn-row"><span class="card-ex">칭호 「${Study.escapeHtml(r.def.title)}」</span><button type="button" class="mini-pill-btn btn-ach-title" data-aid="${r.def.id}">${sum.equippedId === r.def.id ? '대표 칭호 해제' : '대표 칭호로 장착'}</button></div>` : `<div class="card-ex">금 달성 시 칭호 「${Study.escapeHtml(r.def.title)}」 (보상은 칭호만)</div>`}
+              </div>`;
+          }).join('');
+          bodyHtml = `
+            <div class="phone-section-label">${ico('trophy')} 업적 ${sum.tierSum}/${sum.tierTotal} 티어 (${pct}%) · 금 ${sum.goldCount}개</div>
+            <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(sum.tierSum / sum.tierTotal).toFixed(4)}"></div></div>
+            ${sum.equippedTitle ? `<div class="rpg-card"><strong>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(sum.equippedTitle)}」</strong><div class="card-ex">길드 헤더에 표시돼요. 금 업적 카드에서 바꿀 수 있어요.</div></div>` : '<div class="rpg-card"><span class="card-ex">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</span></div>'}
+            ${cards}
+          `;
+        }
       }
 
       rpgDialogBody.innerHTML = headerStats + bodyHtml;
@@ -2103,6 +2143,14 @@
       });
       rpgDialogBody.querySelectorAll('.btn-q-tts, .btn-item-tts').forEach((b) => {
         b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
+      });
+      rpgDialogBody.querySelectorAll('.btn-ach-title').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (window.KotobaAchievements && window.KotobaAchievements.equipTitle(b.dataset.aid)) {
+            Sound.ui();
+            render();
+          }
+        });
       });
       // Cycle 16: main quests open with the giver's scene + expression
       // choice before the accept lands. Skipping records 'plain'.
