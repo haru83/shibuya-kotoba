@@ -13,7 +13,7 @@
   // Speaker identity for dialogue lines: slot by first appearance of
   // line.speaker, never by turn parity — most keigo lessons run
   // ABBAB, so i % 2 flipped the A/B tag, side and colour against
-  // the printed name. Tag shows 🐰/🐻 when the name carries
+  // the printed name. Tag shows 토/곰 when the name carries
   // 토끼/곰, otherwise the slot letter (A, B, C…).
   function speakerSlots(dialogue) {
     const slots = new Map();
@@ -24,8 +24,8 @@
     return slots;
   }
   function speakerTag(name, slot) {
-    if (name.includes('토끼')) return '🐰';
-    if (name.includes('곰')) return '🐻';
+    if (name.includes('토끼')) return '토';
+    if (name.includes('곰')) return '곰';
     return String.fromCharCode(65 + slot);
   }
 
@@ -1449,7 +1449,7 @@
         <span class="review-count">진행: <strong>${reviewSession.done} / ${reviewSession.goal}</strong> · 세션 남은 카드 ${reviewSession.queue.length}</span>
       </div>
       ${(reviewSession.focusMode && reviewSession.focusCount > 0) || reviewSession.weakCount > 0
-        ? `<div class="review-focus-note">🎯 약점 집중${reviewSession.focusMode && reviewSession.focusCount > 0 ? ` · ${Study.escapeHtml(reviewSession.focusMode.label)} ${reviewSession.focusCount}개` : ''}${reviewSession.weakCount > 0 ? ` · 자주 틀린 단어 ${reviewSession.weakCount}개` : ''}</div>` : ''}
+        ? `<div class="review-focus-note">약점 집중${reviewSession.focusMode && reviewSession.focusCount > 0 ? ` · ${Study.escapeHtml(reviewSession.focusMode.label)} ${reviewSession.focusCount}개` : ''}${reviewSession.weakCount > 0 ? ` · 자주 틀린 단어 ${reviewSession.weakCount}개` : ''}</div>` : ''}
       <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
 
       <div class="fsrs-card">
@@ -1702,7 +1702,7 @@
       const beginnerCard = beginner && beginner.total > 0 ? `
         <div class="phone-card beginner-track-card">
           <div class="phone-card-head">
-            <strong>🌱 입문 기초 ${beginner.collected}/${beginner.total}개 · ${beginner.stage}/${beginner.stageTotal}단계</strong>
+            <strong>입문 기초 ${beginner.collected}/${beginner.total}개 · ${beginner.stage}/${beginner.stageTotal}단계</strong>
             <span class="mini-tag gold">${beginner.percent}%</span>
           </div>
           <div class="codex-bar"><span style="width:${beginner.percent}%"></span></div>
@@ -2574,7 +2574,7 @@
               <strong>1~5F</strong> 지하철 폐역 터널 (먹물 슬라임 · 가나 박쥐 · 요괴 너구리)<br>
               <strong>6~10F</strong> 요요기 이끼 동굴 (이끼 버섯 · 붓 유령 · <strong>10F 보스 大天狗</strong>)<br>
               <strong>11~15F</strong> 붉은 도리이 석굴 (한자 골렘 · 여우불 정령)<br>
-              <strong>16~20F</strong> 네온 서예 고서고 (적귀 오니 · <strong>20F 최종보스 言霊大魔王</strong>)
+              <strong>16~20F</strong> 먹빛 서예 고서고 (적귀 오니 · <strong>20F 최종보스 言霊大魔王</strong>)
             </div>
           </div>
         `;

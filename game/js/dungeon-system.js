@@ -88,9 +88,9 @@
     const lz = -wx * sin + wz * cos;
     m.vis.tele.position.set(lx, 0.06, lz);
     m.vis.teleDisc.position.set(lx, 0.045, lz);
-    m.vis.teleMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleMat.color.setHex(color || 0xd96c75);
     m.vis.teleMat.opacity = 0.85;
-    m.vis.teleDiscMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleDiscMat.color.setHex(color || 0xd96c75);
     m.vis.teleDiscMat.opacity = 0.34;
     m.vis.teleDisc.scale.setScalar(Math.max(0.001, Math.min(1, progress)));
   }
@@ -185,9 +185,9 @@
     const lz = dirX * sin + dirZ * cos;
     setFanArc(m.vis.teleFanGeo, Math.atan2(lz, lx), halfAngle, radius);
     const p = Math.max(0, Math.min(1, progress));
-    m.vis.teleFanMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleFanMat.color.setHex(color || 0xd96c75);
     m.vis.teleFanMat.opacity = 0.16 + 0.14 * p;
-    m.vis.teleFanFillMat.color.setHex(color || 0xff2a7a);
+    m.vis.teleFanFillMat.color.setHex(color || 0xd96c75);
     m.vis.teleFanFillMat.opacity = 0.36;
     m.vis.teleFanFill.scale.setScalar(Math.max(0.001, p));
   }
@@ -198,14 +198,14 @@
     m.fanWindup = null;
     hideTelegraph(m);
     m.labelEl.style.display = 'none';
-    fxBurst(m.x, 1.0, m.z, color || 0xffd53d, m.def.isBoss ? 42 : 20, 5.2);
-    if (window.KotobaFx) window.KotobaFx.ring(m.x, 0.4, m.z, color || 0xffd53d, m.def.isBoss ? 7 : 3.6);
+    fxBurst(m.x, 1.0, m.z, color || 0xe9b44c, m.def.isBoss ? 42 : 20, 5.2);
+    if (window.KotobaFx) window.KotobaFx.ring(m.x, 0.4, m.z, color || 0xe9b44c, m.def.isBoss ? 7 : 3.6);
   }
 
   // --- Cycle 9 rare events: golden mob (10%) / kotodama wisp (6%) ---
   // Both reuse the golden flee/despawn machinery (m.golden); the wisp adds
   // m.wisp + a teal tint and guarantees one uncollected word on kill.
-  function rareColor(m) { return m && m.wisp ? 0x2dd4bf : 0xffd53d; }
+  function rareColor(m) { return m && m.wisp ? 0x2dd4bf : 0xe9b44c; }
   // Coarse 8-way direction from the player spawn (0, 9.2); north is -z.
   // Deliberately no exact position ping — the dungeon has no minimap.
   function rareDirectionLabel(x, z) {
@@ -323,7 +323,7 @@
     shadow.position.y = 0.03;
     group.add(shadow);
 
-    const teleMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
     const teleRadius = def.isBoss ? 3.2 : (['spore_aoe', 'heavy_slam', 'explode', 'frost_zone'].includes(def.behavior) ? 2.6 : def.behavior === 'long_reach' ? 3.4 : 1.5);
     const tele = new THREE.Mesh(new THREE.RingGeometry(0.4, teleRadius, 28), teleMat);
     tele.rotation.x = -Math.PI / 2;
@@ -332,14 +332,14 @@
     // Cycle 8: fill disc grows 0->full over the wind-up so the player can
     // read *when* it fires; counter-translated each frame to stay locked
     // to the world position captured at wind-up start (telegraph contract).
-    const teleDiscMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
+    const teleDiscMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleDisc = new THREE.Mesh(new THREE.CircleGeometry(teleRadius, 28), teleDiscMat);
     teleDisc.rotation.x = -Math.PI / 2;
     teleDisc.position.y = 0.045;
     teleDisc.scale.setScalar(0.001);
     group.add(teleDisc);
     // Charge lane: locked direction rectangle (boss charge / tengu dive path).
-    const teleLaneMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
+    const teleLaneMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleLane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 10), teleLaneMat);
     teleLane.rotation.x = -Math.PI / 2;
     teleLane.position.y = 0.05;
@@ -347,13 +347,13 @@
     // Cycle 9: fan sector (boss fan/ring, blink_shot) sharing one arc
     // geometry between the full-radius outline and the progress fill.
     const teleFanGeo = makeFanGeometry();
-    const teleFanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
+    const teleFanMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleFan = new THREE.Mesh(teleFanGeo, teleFanMat);
     teleFan.position.y = 0.05;
     teleFan.renderOrder = 2;
     teleFan.frustumCulled = false;
     group.add(teleFan);
-    const teleFanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
+    const teleFanFillMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleFanFill = new THREE.Mesh(teleFanGeo, teleFanFillMat);
     teleFanFill.position.y = 0.062;
     teleFanFill.renderOrder = 3;
@@ -414,7 +414,7 @@
     if (Assets) {
       Assets.mount('dng_ladder', holder, { y: 0, scale: 1.15 });
     } else {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 1.1), new THREE.MeshBasicMaterial({ color: 0x47ff9c }));
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 1.1), new THREE.MeshBasicMaterial({ color: 0x8fc79b }));
       m.position.y = 0.1;
       holder.add(m);
     }
@@ -892,7 +892,7 @@
       const unlocked = window.KotobaRpg && window.KotobaRpg.state.unlockedElevators.includes(currentFloor);
       const pad = new THREE.Mesh(
         new THREE.CylinderGeometry(1.1, 1.25, 0.22, 16),
-        new THREE.MeshBasicMaterial({ color: unlocked ? 0x47ff9c : 0x00f0ff })
+        new THREE.MeshBasicMaterial({ color: unlocked ? 0x8fc79b : 0x8fb4c2 })
       );
       pad.position.set(-8.5, 0.11, 8.5);
       group.add(pad);
@@ -957,7 +957,7 @@
     if (floorType === 'rest') {
       const springRing = new THREE.Mesh(
         track(new THREE.RingGeometry(1.15, 1.55, 24)),
-        track(new THREE.MeshBasicMaterial({ color: 0x47ff9c, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }))
+        track(new THREE.MeshBasicMaterial({ color: 0x8fc79b, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }))
       );
       springRing.rotation.x = -Math.PI / 2;
       springRing.position.set(0, 0.07, -6.2);
@@ -1082,7 +1082,7 @@
             const goldenDef = Object.assign({}, base, {
               nameJa: '金' + base.nameJa, nameKo: '황금 ' + base.nameKo,
               hp: Math.round(base.hp * 0.75), xp: base.xp * 3, yen: base.yen * 6,
-              dropId: 'kotodama_stone', dropChance: 1.0, tint: 0xffd53d, isGolden: true
+              dropId: 'kotodama_stone', dropChance: 1.0, tint: 0xe9b44c, isGolden: true
             });
             goldenRef = spawnDungeonMob(rareId, spot.x, spot.z, { golden: true, defOverride: goldenDef });
             if (goldenRef) goldenRef.labelEl.innerHTML = `<span class="nb-name">★金${base.nameJa}</span><span class="nb-title">도망가기 전에 잡아라!</span>`;
@@ -1144,7 +1144,7 @@
     const g = new THREE.Group();
     const core = new THREE.Mesh(
       new THREE.OctahedronGeometry(isItem ? 0.30 : 0.22, 0),
-      new THREE.MeshBasicMaterial({ color: isItem ? 0x47ff9c : 0xffd53d })
+      new THREE.MeshBasicMaterial({ color: isItem ? 0x8fc79b : 0xe9b44c })
     );
     g.add(core);
     const halo = new THREE.Mesh(
@@ -1203,7 +1203,7 @@
     const o = opts || {};
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(o.radius || 0.24, 8, 6),
-      new THREE.MeshBasicMaterial({ color: color || 0xff2a7a })
+      new THREE.MeshBasicMaterial({ color: color || 0xd96c75 })
     );
     if (o.kind === 'web') mesh.scale.set(1.5, 0.55, 1.5);
     mesh.position.set(x, 0.9, z);
@@ -1254,7 +1254,7 @@
           b.inst.mesh.setMatrixAt(b.inst.idx, dummy.matrix);
           b.inst.mesh.instanceMatrix.needsUpdate = true;
         } else if (b.holder) b.holder.visible = false;
-        fxBurst(b.x, 0.8, b.z, 0xffd53d, 16, 4.6);
+        fxBurst(b.x, 0.8, b.z, 0xe9b44c, 16, 4.6);
         const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult * (BAL.BREAK_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         let itemDrop = null;
         if (b.isProp) {
@@ -1375,7 +1375,7 @@
       m.stunTimer = 1.6;
       if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, dmg, 'break', `奥義 ${dmg}!`);
       if (m.hp <= 0) {
-        startDeath(m, m.golden ? rareColor(m) : 0xffd53d);
+        startDeath(m, m.golden ? rareColor(m) : 0xe9b44c);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
         if (Rpg) Rpg.recordKill(m.mobId);
@@ -1542,7 +1542,7 @@
       if (m.spawnTimer > 0) {
         m.spawnTimer -= dt;
         const k = 1 - Math.max(0, m.spawnTimer) / (m.def.isBoss ? 0.8 : 0.6);
-        m.vis.teleMat.color.setHex(m.golden ? 0xffd53d : 0xff2a7a);
+        m.vis.teleMat.color.setHex(m.golden ? 0xe9b44c : 0xd96c75);
         m.vis.teleMat.opacity = 0.75 * (1 - k) + 0.15;
         m.vis.modelHolder.position.y = -1.15 * (1 - k);
         m.vis.group.position.set(m.x, 0, m.z);
@@ -1605,7 +1605,7 @@
           if (!m.teleLock) m.teleLock = { x: m.x, z: m.z, total: m.teleTimer };
           m.teleTimer -= dt;
           const teleProgress = 1 - Math.max(0, m.teleTimer) / m.teleLock.total;
-          lockTelegraph(m, m.teleLock.x, m.teleLock.z, teleProgress, beh === 'explode' ? 0xff6b00 : 0xff2a7a);
+          lockTelegraph(m, m.teleLock.x, m.teleLock.z, teleProgress, beh === 'explode' ? 0xff6b00 : 0xd96c75);
           if (beh === 'explode') m.vis.teleMat.opacity = Math.sin(time * 26) > 0 ? 0.95 : 0.45;
           if (beh === 'long_reach') m.vis.modelHolder.scale.y = (m.def.scale || 1) * 1.22;
           if (m.teleTimer <= 0) {
@@ -1690,13 +1690,13 @@
             m.bossPhase = 2;
             m.patternCd = Math.min(m.patternCd, 1.2);
             parryTimer = Math.min(parryTimer, 6);
-            m.vis.teleMat.color.setHex(0xff2a7a);
+            m.vis.teleMat.color.setHex(0xd96c75);
             m.vis.teleMat.opacity = 0.85;
             if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', 'PHASE 2 — 言霊暴走!');
             if (callbacks && callbacks.onBossPhase) callbacks.onBossPhase(m.def, 2);
           }
           const phase2 = m.bossPhase === 2;
-          const bossColor = currentFloor >= 20 ? 0xff2a7a : 0xffca28;
+          const bossColor = currentFloor >= 20 ? 0xd96c75 : 0xffca28;
           if (m.chargeTimer > 0) {
             // Locked charge dash: contact damage once, wall stops it.
             m.chargeTimer -= dt;
@@ -1769,11 +1769,11 @@
             m.windup.timer -= dt;
             const wProgress = 1 - Math.max(0, m.windup.timer) / m.windup.total;
             if (m.windup.kind === 'charge') {
-              lockTelegraph(m, m.x, m.z, wProgress, 0xff2a7a);
+              lockTelegraph(m, m.x, m.z, wProgress, 0xd96c75);
               lockLane(m, m.windup.dirX, m.windup.dirZ, wProgress, 6.8);
               m.vis.modelHolder.scale.y = (m.def.scale || 1) * 0.74;
             } else if (m.windup.kind === 'dive' || m.windup.kind === 'zones') {
-              lockTelegraph(m, m.windup.lockX, m.windup.lockZ, wProgress, m.windup.kind === 'dive' ? 0xffca28 : 0xff2a7a);
+              lockTelegraph(m, m.windup.lockX, m.windup.lockZ, wProgress, m.windup.kind === 'dive' ? 0xffca28 : 0xd96c75);
               if (m.windup.kind === 'dive') m.airY = 0.3 + wProgress * 1.6;
             } else if (m.windup.kind === 'fan') {
               lockFan(m, m.windup.dirX, m.windup.dirZ, 9.5, ((m.windup.fanShots - 1) / 2) * 0.22 + 0.09, wProgress, bossColor);
@@ -1782,7 +1782,7 @@
               // the unshaded wedge behind the boss is the safe gap.
               lockFan(m, m.windup.dirX, m.windup.dirZ, 7.5, Math.PI - 0.42, wProgress, bossColor);
             } else {
-              lockTelegraph(m, m.x, m.z, wProgress, 0xff2a7a);
+              lockTelegraph(m, m.x, m.z, wProgress, 0xd96c75);
             }
             if (m.windup.timer <= 0) {
               const kind = m.windup.kind;
@@ -1929,7 +1929,7 @@
             m.airY = Math.max(0.15, (m.airY || 1.6) - dt * 4.2);
             // Cycle 9: disc locked to the dive target (snapshot at dive
             // start), filling as the dive closes in — not following the mob.
-            lockTelegraph(m, m.targetX, m.targetZ, 1 - Math.max(0, m.aiTimer) / 0.85, 0xff2a7a);
+            lockTelegraph(m, m.targetX, m.targetZ, 1 - Math.max(0, m.aiTimer) / 0.85, 0xd96c75);
             if (Math.hypot(m.targetX - m.x, m.targetZ - m.z) < 0.55 || m.aiTimer <= 0) {
               if (d < 1.8 && callbacks && callbacks.onPlayerDamage) {
                 callbacks.onPlayerDamage(Math.round(m.def.atk * 1.15), m.def.nameJa);
@@ -1973,7 +1973,7 @@
               healedAny = true;
               if (callbacks && callbacks.onHit) callbacks.onHit(ally.x, ally.z, amt, 'normal', `回復 +${amt}`);
             }
-            m.vis.teleMat.color.setHex(healedAny ? 0x47ff9c : 0xff2a7a);
+            m.vis.teleMat.color.setHex(healedAny ? 0x8fc79b : 0xd96c75);
             m.vis.teleMat.opacity = healedAny ? 0.55 : 0;
             if (healedAny) setTimeout(() => { if (m.vis) m.vis.teleMat.opacity = 0; }, 350);
           }
@@ -2113,7 +2113,7 @@
               const baseA = Math.atan2(dz, dx);
               for (let sIdx = 0; sIdx < shots; sIdx++) {
                 const a = baseA + (sIdx - (shots - 1) / 2) * 0.24;
-                spawnProjectile(m.x, m.z, Math.cos(a) * 8.2, Math.sin(a) * 8.2, m.def.atk * 0.8, currentFloor >= 20 ? 0xff2a7a : 0xffca28);
+                spawnProjectile(m.x, m.z, Math.cos(a) * 8.2, Math.sin(a) * 8.2, m.def.atk * 0.8, currentFloor >= 20 ? 0xd96c75 : 0xffca28);
               }
             } else if (!rangedBeh && m.aiState !== 'roll_windup') {
               meleeHit((m.def.radius || 0.8) + 1.15, 1.7);
@@ -2315,7 +2315,7 @@
       callbacks.onHit(targetMob.x, targetMob.z, finalDmg, 'crit', `🐾 ${finalDmg}`);
     }
     if (targetMob.hp <= 0) {
-      startDeath(targetMob, targetMob.golden ? rareColor(targetMob) : 0xffd53d);
+      startDeath(targetMob, targetMob.golden ? rareColor(targetMob) : 0xe9b44c);
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);

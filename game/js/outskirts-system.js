@@ -571,7 +571,7 @@
     sh.position.y = 0.03;
     group.add(sh);
 
-    const teleMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const teleMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
     const tele = new THREE.Mesh(new THREE.RingGeometry(0.45, 1.5, 24), teleMat);
     tele.rotation.x = -Math.PI / 2;
     tele.position.y = 0.06;
@@ -613,7 +613,7 @@
     // Soft golden highlight ring on ground
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.5, 0.74, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffd53d, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xe9b44c, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
@@ -943,7 +943,7 @@
     };
 
     // North Dungeon Entrance Sanctuary (0, -50)
-    makePad(0, -50, 0x00f0ff, 2.8);
+    makePad(0, -50, 0x8fb4c2, 2.8);
     if (Assets) Assets.mount('dng_ladder', group, { x: 0, y: 0, z: -50.6, scale: 1.45 });
     const pDungeon = {
       id: 'enter_dungeon', x: 0, z: -50, r: 4.2,
@@ -974,7 +974,7 @@
     portals.push(pShibuya);
 
     // SW Traveler's Campfire Rest Sanctuary (-22, +32)
-    makePad(-22, 32, 0x47ff9c, 2.4);
+    makePad(-22, 32, 0x8fc79b, 2.4);
     group.add(makeCampSite(-22, 32, grad));
     const pCamp = {
       id: 'outskirts_camp', x: -22, z: 32, r: 4.0,
@@ -1095,7 +1095,7 @@
     // Quest beacon: light pillar over the nearest highlighted node.
     questBeacon = new THREE.Mesh(
       new THREE.CylinderGeometry(0.55, 0.9, 26, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
     );
     questBeacon.position.y = 13;
     questBeacon.visible = false;
@@ -1214,7 +1214,7 @@
     const g = new THREE.Group();
     const core = new THREE.Mesh(
       new THREE.OctahedronGeometry(isItem ? 0.30 : 0.22, 0),
-      new THREE.MeshBasicMaterial({ color: isItem ? 0x47ff9c : 0xffd53d })
+      new THREE.MeshBasicMaterial({ color: isItem ? 0x8fc79b : 0xe9b44c })
     );
     g.add(core);
     const halo = new THREE.Mesh(
@@ -1317,7 +1317,7 @@
         m.labelEl.style.display = 'none';
         if (window.KotobaFx) {
           window.KotobaFx.burst(m.x, 1.0, m.z, 0xff8fab, 20, 5.2);
-          window.KotobaFx.ring(m.x, 0.4, m.z, 0xffd53d, 3.6);
+          window.KotobaFx.ring(m.x, 0.4, m.z, 0xe9b44c, 3.6);
         }
         const farmMult = Rpg && Rpg.noteOutskirtsFarm ? Rpg.noteOutskirtsFarm('mob', m.mobId) : 1;
         const yenDrop = Math.round(m.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4) * farmMult);
@@ -1381,7 +1381,7 @@
 
     // Portals (Dungeon cyan, Camp green, Shibuya gold)
     for (const p of portals) {
-      ctx.fillStyle = p.id === 'enter_dungeon' ? '#00f0ff' : p.id === 'outskirts_camp' ? '#47ff9c' : '#ffd166';
+      ctx.fillStyle = p.id === 'enter_dungeon' ? '#5b9db8' : p.id === 'outskirts_camp' ? '#6fae7c' : '#ffd166';
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -1395,7 +1395,7 @@
     for (const n of nodes) {
       if (n.respawnTimer > 0) continue;
       const hl = questHighlightIds.has(n.itemId);
-      ctx.fillStyle = hl ? '#ff2a7a' : n.golden ? '#ffe45e' : '#fde047';
+      ctx.fillStyle = hl ? '#d96c75' : n.golden ? '#ffe45e' : '#fde047';
       ctx.beginPath();
       ctx.arc(toM(n.curX), toM(n.curZ), hl || n.golden ? 3.6 : 2.1, 0, Math.PI * 2);
       ctx.fill();
@@ -1777,7 +1777,7 @@
               healedAny = true;
               if (callbacks && callbacks.onHit) callbacks.onHit(ally.x, ally.z, amt, 'normal', `回復 +${amt}`);
             }
-            m.vis.teleMat.color.setHex(healedAny ? 0x47ff9c : 0xff2a7a);
+            m.vis.teleMat.color.setHex(healedAny ? 0x8fc79b : 0xd96c75);
             m.vis.teleMat.opacity = healedAny ? 0.55 : 0;
             if (healedAny) setTimeout(() => { if (m.vis) m.vis.teleMat.opacity = 0; }, 350);
           }
@@ -1901,7 +1901,7 @@
       targetMob.respawnTimer = 22;
       targetMob.dyingTimer = 0.35;
       targetMob.labelEl.style.display = 'none';
-      if (window.KotobaFx) window.KotobaFx.burst(targetMob.x, 1.0, targetMob.z, 0xffd53d, 20, 5.2);
+      if (window.KotobaFx) window.KotobaFx.burst(targetMob.x, 1.0, targetMob.z, 0xe9b44c, 20, 5.2);
       const farmMult = Rpg && Rpg.noteOutskirtsFarm ? Rpg.noteOutskirtsFarm('mob', targetMob.mobId) : 1;
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * ((RpgData.BALANCE && RpgData.BALANCE.MOB_YEN_MULT) || 0.4) * farmMult);
       const dropped = Math.random() < Math.min(0.95, targetMob.def.dropChance * stats.dropMult * farmMult) ? targetMob.def.dropId : null;

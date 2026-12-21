@@ -186,7 +186,7 @@
     const rowCols = [
       ['#22c55e', '#22c55e', '#38bdf8', '#38bdf8', '#f59e0b', '#ef4444'],
       ['#ef4444', '#f59e0b', '#fbbf24', '#38bdf8', '#0284c7', '#22c55e'],
-      ['#78350f', '#92400e', '#ec4899', '#a855f7', '#38bdf8', '#ef4444']
+      ['#78350f', '#92400e', '#ec4899', '#83759a', '#38bdf8', '#ef4444']
     ];
     for (let r = 0; r < 3; r++) {
       const y = 12 + r * 48;
@@ -311,19 +311,19 @@
 
   const MAT = {
     trunk: Toon.toonMat(0x8d6346),
-    sakura1: Toon.toonMat(0xffb7c5),
-    sakura2: Toon.toonMat(0xffd6e0),
-    sakura3: Toon.toonMat(0xff8fab),
-    leaf1: Toon.toonMat(0x74c69d),
-    leaf2: Toon.toonMat(0x95d5b2),
-    leaf3: Toon.toonMat(0x52b788),
+    sakura1: Toon.toonMat(0xe8a7b8),
+    sakura2: Toon.toonMat(0xf3c6c0),
+    sakura3: Toon.toonMat(0xd98aa0),
+    leaf1: Toon.toonMat(0x7fb98e),
+    leaf2: Toon.toonMat(0xa8d5b5),
+    leaf3: Toon.toonMat(0x5f9e6e),
     wood: Toon.toonMat(0xb07d52),
     iron: Toon.toonMat(0x334155),
     ironLight: Toon.toonMat(0x64748b),
     guardWhite: Toon.toonMat(0xf8fafc),
     brick: Toon.toonMat(0xc88a65),
     soil: Toon.toonMat(0x5c4033),
-    postRed: Toon.toonMat(0xe63946),
+    postRed: Toon.toonMat(0xc94f42),
     white: Toon.toonMat(0xfffdf7),
     skin: Toon.toonMat(0xffe1c6),
     pantsDark: Toon.toonMat(0x334155),
@@ -337,9 +337,9 @@
     darkEye: Toon.toonMat(0x1e293b),
     pinkNose: Toon.toonMat(0xf472b6),
     cloud: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 }),
-    flowers: [0xff8fab, 0xffd166, 0xffffff, 0xc8b6ff, 0x90e0ef].map((c) => Toon.toonMat(c)),
-    banners: [0xff5c8a, 0x38bdf8, 0xf59e0b, 0x52b788].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })),
-    pedOutfits: [0xff6b8b, 0x38bdf8, 0xf59e0b, 0x74c69d, 0xa855f7, 0x1e293b, 0xf472b6, 0x0ea5e9, 0xec4899, 0x64748b].map((c) => Toon.toonMat(c)),
+    flowers: [0xd98aa0, 0xffd166, 0xffffff, 0xc8b6ff, 0x90e0ef].map((c) => Toon.toonMat(c)),
+    banners: [0xff5c8a, 0x38bdf8, 0xf59e0b, 0x5f9e6e].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })),
+    pedOutfits: [0xff6b8b, 0x38bdf8, 0xf59e0b, 0x7fb98e, 0x83759a, 0x1e293b, 0xf472b6, 0x0ea5e9, 0xec4899, 0x64748b].map((c) => Toon.toonMat(c)),
     pedHairs: [0x2d2424, 0x5c3a21, 0x1e293b, 0x8d5524, 0x4a3222].map((c) => Toon.toonMat(c))
   };
 
@@ -628,7 +628,7 @@
     const table = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 12), MAT.white);
     Toon.addOutline(table, 1.04, 0x3b2f2f);
     table.position.y = 0.78;
-    const umb = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.62, 10), Toon.toonMat(colorHex || 0xff8fab));
+    const umb = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.62, 10), Toon.toonMat(colorHex || 0xd98aa0));
     Toon.addOutline(umb, 1.03, 0x3b2f2f);
     umb.position.y = 2.48;
     g.add(pole, table, umb);
@@ -798,7 +798,7 @@
       tabby:  { body: 0xf4a261, head: 0xf4a261, patch1: 0xe76f51, patch2: 0xfff3d6, collar: 0x38bdf8 },
       tuxedo: { body: 0x1e293b, head: 0x1e293b, patch1: 0xfffdf7, patch2: 0xfffdf7, collar: 0xff5c8a },
       black:  { body: 0x222636, head: 0x222636, patch1: 0x222636, patch2: 0x334155, collar: 0xfbbf24 },
-      white:  { body: 0xfffdf7, head: 0xfffdf7, patch1: 0xfde68a, patch2: 0xffb7c5, collar: 0x22c55e }
+      white:  { body: 0xfffdf7, head: 0xfffdf7, patch1: 0xfde68a, patch2: 0xe8a7b8, collar: 0x22c55e }
     };
     const pal = palettes[coat] || palettes.calico;
     const bodyMat = Toon.toonMat(pal.body);
@@ -862,7 +862,7 @@
     const g = new THREE.Group();
     g.add(Toon.makeContactShadow(style === 'bus' ? 2.4 : 1.65, 0.65));
     const isBus = style === 'bus';
-    const colors = { bus: 0x74c69d, taxi: 0xffd166, van: 0x90e0ef, pink: 0xffb7c5 };
+    const colors = { bus: 0x7fb98e, taxi: 0xffd166, van: 0x90e0ef, pink: 0xe8a7b8 };
     const bodyMat = Toon.toonMat(colors[style] || 0xffd166);
 
     const len = isBus ? 4.8 : 3.0;
@@ -1189,7 +1189,7 @@
     // grouping. tryPlace ring-searches around the anchor until canPlace
     // passes (outside zebra + real wall clearance), so a kiosk or board at
     // one corner shifts items instead of dropping them.
-    const clusterVendCols = [0xff6b6b, 0x4ea8de, 0x74c69d, 0xfff3d6];
+    const clusterVendCols = [0xff6b6b, 0x4ea8de, 0x7fb98e, 0xfff3d6];
     function tryPlace(make, x, z, minClear, roadPad, clearMargin) {
       const offsets = [[0, 0], [1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7],
         [2.9, 1.3], [-2.9, 1.3], [2.9, -1.3], [-2.9, -1.3], [1.3, 2.9], [-1.3, 2.9], [1.3, -2.9], [-1.3, -2.9],
@@ -1295,8 +1295,8 @@
     // 5) Rich Tokyo Street Furniture (Sittable Benches, Cafe Parasols, Bus Shelters, Planters, Vending+Bins, Bike Racks, Postboxes)
     let furnCount = 0;
     let busCount = 0;
-    const vendColors = [0xff6b6b, 0x4ea8de, 0xfff3d6, 0x74c69d];
-    const parasolCols = [0xff8fab, 0x38bdf8, 0xfbbf24, 0x74c69d];
+    const vendColors = [0xff6b6b, 0x4ea8de, 0xfff3d6, 0x7fb98e];
+    const parasolCols = [0xd98aa0, 0x38bdf8, 0xfbbf24, 0x7fb98e];
 
     // Guaranteed prominent sittable benches right near Scramble & Hachiko for immediate cozy discovery!
     const heroBenches = [
@@ -1578,7 +1578,7 @@
     }
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
     const pMat = new THREE.PointsMaterial({
-      color: 0xffb7c5,
+      color: 0xe8a7b8,
       map: getPetalSpriteTexture(),
       size: 0.34,
       transparent: true,
@@ -2146,7 +2146,7 @@
       }
     }
     if (petalsPoints) {
-      petalsPoints.material.color.setHex(mode === 'night' ? 0x90e0ef : 0xffb7c5);
+      petalsPoints.material.color.setHex(mode === 'night' ? 0x90e0ef : 0xe8a7b8);
       petalsPoints.visible = weather !== 'rain' && weather !== 'snow'; // petals don't fall in rain/snow
     }
   }

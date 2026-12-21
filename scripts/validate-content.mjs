@@ -797,6 +797,69 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('example TTS reading checked');
 }
 
+// Cycle 70: design-system renewal. Exploration is quiet at the edges,
+// study surfaces are warm paper in every time mode, and the 3D sky/fog
+// share one colour temperature. Guard the tokens and keep the retired
+// neon palette from creeping back into UI or scene code.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const toon = readFileSync(join(root, 'game', 'js', 'toon.js'), 'utf8');
+  const map = readFileSync(join(root, 'game', 'js', 'shibuya-map.js'), 'utf8');
+  const manifest = readFileSync(join(root, 'game', 'manifest.json'), 'utf8');
+  for (const token of ['CYCLE 70 DESIGN SYSTEM', '--paper: #fff7e8',
+    '--matcha: #5f9e6e', '--night: #20343a', '--font-title:',
+    'body .title-card', 'body .hud-status-box', 'body .dialogue-sub-box',
+    'body .phone-frame', 'body dialog.study-dialog',
+    'body.theme-night .hud-status-box', '@media (prefers-reduced-motion: reduce)']) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 70 design token/rule missing: ${token}`);
+  }
+  if (/backdrop-filter:\s*blur\(/.test(css)) {
+    fatal.push('style.css: glass blur reintroduced (cycle 70 uses flat paper surfaces)');
+  }
+  for (const token of ['시부야 <span class="accent">코토바</span>',
+    '시부야로 출발', '코토바 노트 · 왕왕', 'content="#fff7e8"']) {
+    if (!html.includes(token)) fatal.push(`index.html: cycle 70 title/phone copy missing: ${token}`);
+  }
+  for (const token of ['renderer.toneMapping = THREE.ACESFilmicToneMapping',
+    'scene.background.setHex(0xcfe7ec)', 'scene.fog.color.setHex(0xcfe7ec)',
+    'scene.background.setHex(0xf2c9a7)', 'scene.fog.color.setHex(0xf2c9a7)',
+    'scene.background.setHex(0x20343a)', 'scene.fog.color.setHex(0x20343a)',
+    'const signWarmLight', 'const signRoseLight']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 70 lighting wiring missing: ${token}`);
+  }
+  for (const token of ["grad.addColorStop(0.56, '#cfe7ec')",
+    "g.fillStyle = '#46545a'", 'const bladeMat = toonMat(0xdfe9e6']) {
+    if (!toon.includes(token)) fatal.push(`toon.js: cycle 70 scene palette missing: ${token}`);
+  }
+  if (!map.includes('saturation budget') || !map.includes("accentHex: '#5b9db8'")) {
+    fatal.push('shibuya-map.js: cycle 70 district saturation budget missing');
+  }
+  if (!manifest.includes('"theme_color": "#fff7e8"')
+    || !manifest.includes('"background_color": "#dcefe9"')) {
+    fatal.push('manifest.json: cycle 70 paper/sky theme colours missing');
+  }
+  const legacyNeon = /#00f0ff|#ff2a7a|#47ff9c|#ffd53d|#a855f7|0x00f0ff|0xff2a7a|0x47ff9c|0xffd53d|0xa855f7|rgba\(0,\s*240,\s*255|rgba\(255,\s*42,\s*122|rgba\(71,\s*255,\s*156|rgba\(255,\s*213,\s*61/i;
+  const designSources = [['style.css', css], ['index.html', html]];
+  for (const name of readdirSync(join(root, 'game', 'js')).filter((n) => n.endsWith('.js'))) {
+    designSources.push([name, readFileSync(join(root, 'game', 'js', name), 'utf8')]);
+  }
+  for (const [name, src] of designSources) {
+    if (legacyNeon.test(src)) fatal.push(`${name}: retired neon palette reintroduced (cycle 70)`);
+  }
+  const sw = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const swVersion = (sw.match(/var VERSION = '([^']+)'/) || [])[1];
+  const bootVersion = (boot.match(/var VERSION = '([^']+)'/) || [])[1];
+  const htmlVersions = [...html.matchAll(/\?v=([A-Za-z0-9_-]+)/g)].map((m) => m[1]);
+  if (!swVersion || swVersion !== bootVersion
+    || !htmlVersions.length || htmlVersions.some((v) => v !== swVersion)) {
+    fatal.push(`version bump mismatch: sw=${swVersion} boot=${bootVersion} html=${[...new Set(htmlVersions)].join(',')}`);
+  }
+  console.log('design system + lighting palette checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

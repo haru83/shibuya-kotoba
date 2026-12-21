@@ -121,14 +121,14 @@
     var lines = [
       '시부야 코토바 ' + Number(d[1]) + '/' + Number(d[2]) + ' 오늘의 단어',
       grid + ' ' + score + '/' + WORD_COUNT + (state.finishedSec != null ? ' · ' + fmtTime(state.finishedSec) : ''),
-      '🔥 연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total,
+      '연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total,
       GAME_URL
     ];
     return lines.join('\n');
   }
   // 초대 공유 텍스트: 구경만 한 방문자도 공유 가능 (진행 그리드는 있으면 포함, 정답 비노출)
   function buildInviteText(state, vocab) {
-    var lines = ['3D 시부야를 돌아다니며 일본어 단어를 모으는 게임, 시부야 코토바 🗼'];
+    var lines = ['3D 시부야를 돌아다니며 일본어 단어를 모으는 게임, 시부야 코토바'];
     if (state && state.results && state.results.length) {
       var d = state.date.split('-');
       var grid = state.results.map(function (r) { return r === 2 ? '🟩' : r === 1 ? '🟨' : '⬜'; }).join('');
@@ -252,29 +252,29 @@
     var w = s.weekly;
     var lines = [];
     if (s.isReturn) {
-      lines.push('<div class="return-title">👋 ' + s.daysAway + '일 만이에요. 천천히 다시 시작해요.</div>');
+      lines.push('<div class="return-title">' + s.daysAway + '일 만이에요. 천천히 다시 시작해요.</div>');
     }
     if (s.streakState === 'freeze-cover') {
-      lines.push('<div>🔥 스트릭 ' + s.streakDays + '일 · 보호권이 빈 하루를 커버해요 (남은 보호권 '
+      lines.push('<div>연속 기록 ' + s.streakDays + '일 · 보호권이 빈 하루를 커버해요 (남은 보호권 '
         + s.streakFreezes + '개). 오늘 활동하면 그대로 이어져요.</div>');
     } else if (s.streakState === 'repair' && s.brokenStreak) {
-      lines.push('<div>🔥 스트릭 복구 중 · 복습 ' + s.brokenStreak.repairedCount + '/'
+      lines.push('<div>연속 기록 복구 중 · 복습 ' + s.brokenStreak.repairedCount + '/'
         + s.brokenStreak.needed + '개면 ' + s.brokenStreak.previousDays + '일 기록이 돌아와요.</div>');
     } else if (s.streakState === 'repair-available') {
-      lines.push('<div>🔥 스트릭 ' + s.streakDays + '일이 끊겼지만, 오늘 복습 5개면 복구할 수 있어요.</div>');
+      lines.push('<div>연속 기록 ' + s.streakDays + '일이 끊겼지만, 오늘 복습 5개면 복구할 수 있어요.</div>');
     } else if (s.streakState === 'reset' && s.isReturn) {
-      lines.push('<div>🔥 오늘부터 새 스트릭을 시작해요.</div>');
+      lines.push('<div>오늘부터 새 연속 기록을 시작해요.</div>');
     }
     if (s.dueCount > s.sessionCount) {
-      lines.push('<div>📚 복습 ' + s.dueCount + '개가 쌓였지만 오늘은 ' + s.sessionCount
+      lines.push('<div>복습 ' + s.dueCount + '개가 쌓였지만 오늘은 ' + s.sessionCount
         + '개만 해도 충분해요. (약 ' + s.backlogSessions + '세션 분량)</div>');
     }
     if (s.waitingCount > 0 && s.workload && s.workload.promotionQuota <= 0) {
-      lines.push('<div>🌱 새 단어 ' + s.waitingCount
+      lines.push('<div>새 단어 ' + s.waitingCount
         + '개 승격은 오늘·다음 주 복습 예정량이 줄 때까지 쉬어요.</div>');
     }
     if (s.focusMode) {
-      lines.push('<div>🎯 약점 집중: ' + esc(s.focusMode.label) + ' (정답률 '
+      lines.push('<div>약점 집중: ' + esc(s.focusMode.label) + ' (정답률 '
         + s.focusMode.accuracy + '%)를 다음 세션에 배정해 뒀어요.</div>');
     }
     // Cycle 36: weekly-goal rows moved into the today-plan checklist
@@ -303,12 +303,12 @@
     var pct = plan.totalCount
       ? Math.round((plan.doneCount / plan.totalCount) * 100) : 100;
     var head = plan.allDone
-      ? '🎉 오늘 할 일 완료!'
-      : '✅ 오늘 할 일 ' + plan.doneCount + '/' + plan.totalCount
+      ? '오늘 할 일 완료!'
+      : '오늘 할 일 ' + plan.doneCount + '/' + plan.totalCount
         + (plan.estMinutes ? ' · 약 ' + plan.estMinutes + '분' : '');
     var rows = plan.items.map(function (item) {
-      var mark = item.state === 'done' ? '✅'
-        : item.state === 'claimable' ? '🎁' : '⬜';
+      var mark = item.state === 'done' ? '✓'
+        : item.state === 'claimable' ? '보상' : '○';
       var btn = '';
       if (item.kind === 'quests' && item.claimableCount > 0) {
         btn = '<button type="button" class="plan-claim-btn" id="plan-claim-quests">보상 받기</button>';
@@ -342,18 +342,20 @@
       return esc(c) + ' ' + v.owned + '/' + v.total;
     }).join(' · ');
 
-    var html = '<div class="daily-head"><span>📅 오늘의 단어 5개</span>' +
-      '<span class="daily-meta">🔥 연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total + '</span></div>';
+    var html = '<div class="daily-head"><span>오늘의 단어 5개</span>' +
+      '<span class="daily-meta">연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total + '</span></div>';
     html += todayPlanHtml(state);
     html += returnCardHtml();
     html += '<div class="daily-grid">' + words.map(function (_, i) {
       var r = state.results[i];
-      return '<span class="daily-cell">' + (r === 2 ? '🟩' : r === 1 ? '🟨' : i === pos && !done ? '🟦' : '⬜') + '</span>';
+      var cellState = r === 2 ? 'is-clean' : r === 1 ? 'is-assisted' : i === pos && !done ? 'is-current' : 'is-empty';
+      var cellMark = r === 2 ? '✓' : r === 1 ? '△' : i === pos && !done ? '●' : '○';
+      return '<span class="daily-cell ' + cellState + '" aria-hidden="true">' + cellMark + '</span>';
     }).join('') + '</div>';
 
     if (pendingFeedback) {
       var fw = pendingFeedback;
-      html += '<div class="daily-feedback-card"><p class="daily-q">✅ <b>' + esc(fw.word) + '</b> <span class="daily-reading">' +
+      html += '<div class="daily-feedback-card"><p class="daily-q"><span class="daily-check">✓</span> <b>' + esc(fw.word) + '</b> <span class="daily-reading">' +
         esc(fw.reading) + '</span> — ' + esc(fw.meaning) + '</p>' +
         (fw.exampleJa ? '<p class="daily-example">' + esc(fw.exampleJa) + '<br>' + esc(fw.exampleKo || '') + '</p>' : '') +
         '<button type="button" class="daily-share-btn" id="daily-next">' +
@@ -378,7 +380,7 @@
     html += '<details class="daily-codex"><summary>단어 도감 ' + codex.owned + '/' + codex.total +
       ' (카테고리별)</summary><p>' + catLine + '</p></details>';
     // 상시 공유 버튼: 일일 완료 전/후, 구경만 한 방문자도 항상 공유 가능
-    html += '<button type="button" class="daily-share-btn daily-invite-btn" id="daily-invite-share">🔗 게임 공유하기</button>';
+    html += '<button type="button" class="daily-share-btn daily-invite-btn" id="daily-invite-share">게임 공유하기</button>';
     host.innerHTML = html;
 
     var nextBtn = document.getElementById('daily-next');

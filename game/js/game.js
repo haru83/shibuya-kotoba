@@ -189,6 +189,10 @@
   renderer.setPixelRatio(currentPixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Cycle 70: gentle filmic roll-off keeps sign colours inside the same
+  // warm paper/sky palette as the UI instead of clipping to neon.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   mount.appendChild(renderer.domElement);
   // Cycle 34: GPU resets / tab memory pressure can revoke the
   // context. preventDefault lets the browser restore it (three.js
@@ -209,31 +213,32 @@
   });
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xcceeff);
-  scene.fog = new THREE.Fog(0xdaf1ff, 95, 270);
+  scene.background = new THREE.Color(0xcfe7ec);
+  scene.fog = new THREE.Fog(0xcfe7ec, 82, 255);
 
   const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 460);
   scene.add(camera);
 
-  // Cozy Sunlit Spring Lighting Rig (dynamically switches between Day / Sunset / Night!)
-  const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0x9ec89e, 1.25);
+  // Cycle 70 lighting: sky, fog and horizon share one colour temperature.
+  // Saturation is spent on signs and landmarks, not on the whole street.
+  const hemiLight = new THREE.HemisphereLight(0xeaf6f4, 0xd8c9a8, 1.05);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xfff5dc, 1.55);
+  const dirLight = new THREE.DirectionalLight(0xfff0d2, 1.45);
   dirLight.position.set(36, 58, 32);
   scene.add(dirLight);
 
-  const rimLight = new THREE.DirectionalLight(0xffd6e0, 0.55);
+  const rimLight = new THREE.DirectionalLight(0xf3c6c0, 0.38);
   rimLight.position.set(-28, 22, -26);
   scene.add(rimLight);
 
-  const cyanNeonLight = new THREE.PointLight(0x00f0ff, 0.0, 52);
-  cyanNeonLight.position.set(14, 10, -14);
-  scene.add(cyanNeonLight);
+  const signWarmLight = new THREE.PointLight(0xffc98a, 0.0, 46);
+  signWarmLight.position.set(14, 10, -14);
+  scene.add(signWarmLight);
 
-  const pinkNeonLight = new THREE.PointLight(0xff2a7a, 0.0, 52);
-  pinkNeonLight.position.set(-14, 10, -14);
-  scene.add(pinkNeonLight);
+  const signRoseLight = new THREE.PointLight(0xe8a7b8, 0.0, 46);
+  signRoseLight.position.set(-14, 10, -14);
+  scene.add(signRoseLight);
 
   const skyDome = Toon.createAnimeSkyDome();
   scene.add(skyDome);
@@ -342,63 +347,67 @@
     if (skyDome && skyDome.userData && skyDome.userData.setSkyMode) {
       skyDome.userData.setSkyMode(currentTimeMode);
     }
+    // Dungeon entry recolours these two lights per biome; restoring the
+    // street rig must restore their sign-light colours too.
+    signWarmLight.color.setHex(0xffc98a);
+    signRoseLight.color.setHex(0xe8a7b8);
     if (currentTimeMode === 'day') {
-      scene.background.setHex(0xcceeff);
-      scene.fog.color.setHex(0xdaf1ff);
-      hemiLight.color.setHex(0xfffdf5);
-      hemiLight.groundColor.setHex(0x9ec89e);
-      hemiLight.intensity = 1.25;
-      dirLight.color.setHex(0xfff5dc);
-      dirLight.intensity = 1.55;
-      rimLight.color.setHex(0xffd6e0);
-      rimLight.intensity = 0.55;
-      cyanNeonLight.intensity = 0.0;
-      pinkNeonLight.intensity = 0.0;
+      scene.background.setHex(0xcfe7ec);
+      scene.fog.color.setHex(0xcfe7ec);
+      hemiLight.color.setHex(0xeaf6f4);
+      hemiLight.groundColor.setHex(0xd8c9a8);
+      hemiLight.intensity = 1.05;
+      dirLight.color.setHex(0xfff0d2);
+      dirLight.intensity = 1.45;
+      rimLight.color.setHex(0xf3c6c0);
+      rimLight.intensity = 0.38;
+      signWarmLight.intensity = 0.0;
+      signRoseLight.intensity = 0.0;
     } else if (currentTimeMode === 'sunset') {
-      scene.background.setHex(0xffd6a5);
-      scene.fog.color.setHex(0xffcdb2);
-      hemiLight.color.setHex(0xffe5b4);
-      hemiLight.groundColor.setHex(0x8d6e63);
-      hemiLight.intensity = 1.15;
-      dirLight.color.setHex(0xffa66b);
-      dirLight.intensity = 1.65;
-      rimLight.color.setHex(0xf4978e);
-      rimLight.intensity = 0.75;
-      cyanNeonLight.intensity = 0.5;
-      pinkNeonLight.intensity = 0.8;
+      scene.background.setHex(0xf2c9a7);
+      scene.fog.color.setHex(0xf2c9a7);
+      hemiLight.color.setHex(0xffe3bd);
+      hemiLight.groundColor.setHex(0x9a7a62);
+      hemiLight.intensity = 1.0;
+      dirLight.color.setHex(0xffb27d);
+      dirLight.intensity = 1.5;
+      rimLight.color.setHex(0xe8a7b8);
+      rimLight.intensity = 0.5;
+      signWarmLight.intensity = 0.28;
+      signRoseLight.intensity = 0.38;
     } else {
-      scene.background.setHex(0x0b0f24);
-      scene.fog.color.setHex(0x161738);
-      hemiLight.color.setHex(0x5b72bd);
-      hemiLight.groundColor.setHex(0x1b1535);
-      hemiLight.intensity = 0.56;
-      dirLight.color.setHex(0x9fb8ff);
-      dirLight.intensity = 0.52;
-      rimLight.color.setHex(0xff4da6);
-      rimLight.intensity = 0.72;
-      cyanNeonLight.intensity = 2.6;
-      pinkNeonLight.intensity = 2.6;
+      scene.background.setHex(0x20343a);
+      scene.fog.color.setHex(0x20343a);
+      hemiLight.color.setHex(0x8fb4c2);
+      hemiLight.groundColor.setHex(0x2b3532);
+      hemiLight.intensity = 0.62;
+      dirLight.color.setHex(0xb9d2e8);
+      dirLight.intensity = 0.58;
+      rimLight.color.setHex(0xe8a7b8);
+      rimLight.intensity = 0.42;
+      signWarmLight.intensity = 1.05;
+      signRoseLight.intensity = 0.9;
     }
     // Cycle 18: rain pulls the fog in and dims the key lights; the
-    // neon/lamp glow carries more of the scene (wet-street look).
+    // warm sign light carries more of the scene (wet-street look).
     if (currentWeather === 'rain') {
-      scene.fog.near = 48;
-      scene.fog.far = 165;
+      scene.fog.near = 52;
+      scene.fog.far = 175;
       hemiLight.intensity *= 0.85;
       dirLight.intensity *= 0.72;
     } else if (currentWeather === 'snow') {
       // Cycle 21: snow softens the scene less than rain — fog stays
       // farther out and the key lights dim only slightly.
-      scene.fog.near = 70;
-      scene.fog.far = 215;
+      scene.fog.near = 74;
+      scene.fog.far = 225;
       hemiLight.intensity *= 0.95;
       dirLight.intensity *= 0.88;
     } else {
-      scene.fog.near = 95;
-      scene.fog.far = 270;
+      scene.fog.near = 82;
+      scene.fog.far = 255;
     }
-    cyanNeonLight.distance = 52;
-    pinkNeonLight.distance = 52;
+    signWarmLight.distance = 46;
+    signRoseLight.distance = 46;
     document.body.classList.toggle('theme-night', currentTimeMode === 'night');
     document.body.classList.toggle('theme-sunset', currentTimeMode === 'sunset');
     if (window.ShibuyaMap && window.ShibuyaMap.setTimeOfDayVisuals) {
@@ -503,7 +512,7 @@
     const labels = {
       day: '朝になりました — 아침이 밝았어요',
       sunset: '夕方です — 노을이 지고 있어요',
-      night: '夜になりました — 네온이 켜졌어요'
+      night: '夜になりました — 간판 불빛이 켜졌어요'
     };
     let msg = labels[currentTimeMode];
     if (registerTimeWord(currentTimeMode)) {
@@ -748,13 +757,13 @@
 
       const lampGlow = new THREE.Mesh(
         new THREE.BoxGeometry(1.4, 0.35, 0.6),
-        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x00f0ff : 0xff2a7a })
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x8fb4c2 : 0xd96c75 })
       );
       lampGlow.position.set(lx - Math.sign(lx) * 0.7, 7.2, lz);
       worldGroup.add(lampGlow);
 
       if (i < 2) {
-        const vm = Toon.buildVendingMachine3D(i === 0 ? 0x00f0ff : 0xff4d4d);
+        const vm = Toon.buildVendingMachine3D(i === 0 ? 0x8fb4c2 : 0xd95d4e);
         vm.position.set(lx + Math.sign(lx) * 2.4, 0, lz);
         vm.rotation.y = i === 0 ? Math.PI / 4 : -Math.PI / 4;
         worldGroup.add(vm);
@@ -776,23 +785,23 @@
       beam.position.set(x, 11, z);
       worldGroup.add(beam);
     }
-    addGuideBeam(-15.5, 16.5, 0xffd53d);
-    addGuideBeam(-29, 2, 0xc084fc);
+    addGuideBeam(-15.5, 16.5, 0xe9b44c);
+    addGuideBeam(-29, 2, 0xa97884);
     addGuideBeam(-15, -14, 0xff4da6);
-    addGuideBeam(28, -1, 0x47ff9c);
-    addGuideBeam(15.5, 15.5, 0xff2a7a);
-    addGuideBeam(0, -28, 0x00f0ff);
+    addGuideBeam(28, -1, 0x8fc79b);
+    addGuideBeam(15.5, 15.5, 0xd96c75);
+    addGuideBeam(0, -28, 0x8fb4c2);
 
     // Corrupted [閉] Subway Seal Portal
     const sealGroup = new THREE.Group();
     sealGroup.position.set(15.5, 0, 15.5);
     sealGroup.rotation.y = -Math.PI * 0.75;
-    const sealTex = Toon.makeBillboardTexture('閉', 'PURGE GATE', '#ff2a7a', '#21091b');
+    const sealTex = Toon.makeBillboardTexture('閉', 'PURGE GATE', '#d96c75', '#21091b');
     const sealSlab = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.4, 0.55), new THREE.MeshBasicMaterial({ map: sealTex }));
     Toon.addOutline(sealSlab, 1.06, 0x070a14);
     sealSlab.position.y = 2.4;
     sealGroup.add(sealSlab);
-    const sealRing = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.14, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff2a7a }));
+    const sealRing = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.14, 8, 24), new THREE.MeshBasicMaterial({ color: 0xd96c75 }));
     sealRing.position.y = 2.4;
     sealGroup.add(sealRing);
     worldGroup.add(sealGroup);
@@ -800,7 +809,7 @@
     // Boss Arena Portal
     const bossGate = new THREE.Group();
     bossGate.position.set(0, 0, -28);
-    const gateArch = Toon.makeOutlinedMesh(new THREE.TorusGeometry(3.4, 0.36, 10, 24, Math.PI), 0xff2a7a, { emissive: 0xff2a7a, emissiveIntensity: 0.75 }, 1.08);
+    const gateArch = Toon.makeOutlinedMesh(new THREE.TorusGeometry(3.4, 0.36, 10, 24, Math.PI), 0xd96c75, { emissive: 0xd96c75, emissiveIntensity: 0.75 }, 1.08);
     gateArch.position.y = 0.2;
     bossGate.add(gateArch);
     const gateCore = new THREE.Mesh(
@@ -820,7 +829,7 @@
       pPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
     }
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0x00f0ff, size: 0.35, transparent: true, opacity: 0.7 });
+    const pMat = new THREE.PointsMaterial({ color: 0x8fb4c2, size: 0.35, transparent: true, opacity: 0.7 });
     worldGroup.add(new THREE.Points(pGeo, pMat));
   }
 
@@ -1199,7 +1208,7 @@
     const orb = new THREE.Group();
     const core = new THREE.Mesh(
       new THREE.SphereGeometry(0.42, 18, 14),
-      new THREE.MeshBasicMaterial({ color: 0xffd53d })
+      new THREE.MeshBasicMaterial({ color: 0xe9b44c })
     );
     core.position.y = 1.35;
     const halo = new THREE.Mesh(
@@ -1209,11 +1218,11 @@
     halo.position.y = 1.35;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.85, 1.05, 28),
-      new THREE.MeshBasicMaterial({ color: 0xffd53d, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xe9b44c, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.06;
-    const tex = Toon.makeBillboardTexture('交差点', 'こうさてん', '#ffd53d', '#241a04');
+    const tex = Toon.makeBillboardTexture('交差点', 'こうさてん', '#e0aa3e', '#241a04');
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(2.3, 1.15),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
@@ -1346,8 +1355,8 @@
       });
     }
     Sound.speakJP('こうさてん');
-    spawnShockRing(new THREE.Vector3(onboarding.orbPos.x, 1.2, onboarding.orbPos.z), 0xffd53d, 5.0);
-    spawnHitParticles(onboarding.orbPos.x, 1.35, onboarding.orbPos.z, 0xffd53d, 22, 4.6);
+    spawnShockRing(new THREE.Vector3(onboarding.orbPos.x, 1.2, onboarding.orbPos.z), 0xe9b44c, 5.0);
+    spawnHitParticles(onboarding.orbPos.x, 1.35, onboarding.orbPos.z, 0xe9b44c, 22, 4.6);
     showToast('도감에 등록! 交差点(こうさてん) = 교차로, 사거리', 3600);
     if (onboarding.orb && onboarding.orb.parent) onboarding.orb.parent.remove(onboarding.orb);
     onboarding.orb = null;
@@ -1559,8 +1568,8 @@
         state.arena.active = false;
         clearWorldProjectiles();
         Sound.levelUp();
-        spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 10.0);
-        spawnHitParticles(state.player.x, 1.4, state.player.z, 0xffd53d, 36, 5.0);
+        spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 10.0);
+        spawnHitParticles(state.player.x, 1.4, state.player.z, 0xe9b44c, 36, 5.0);
       }
     }
     const rewardText = full
@@ -1599,10 +1608,10 @@
     const northGatePos = spots.northGatePos || window.ShibuyaMap.resolveCollision(0, -24, 2.2);
     specialWorldSpots = [
       { id: 'quest_board', kind: 'quest_board', action: 'rpg_hub', x: boardPos.x, z: boardPos.z, jpLabel: '依頼', subLabel: '퀘스트 게시판', marker: 'クエスト掲示板 (RPG 퀘스트 · 대장간)', color: '#ffd166' },
-      { id: 'gate_outskirts', kind: 'outskirts_gate', action: 'outskirts', x: northGatePos.x, z: northGatePos.z, jpLabel: '森林', subLabel: '요요기 숲길 (외곽)', marker: '原宿・代々木公園 숲길 출구 (20층 미궁)', color: '#47ff9c' },
-      { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#00f0ff' },
-      { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#ff2a7a' },
-      { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: 'METRO OVERLORD (보스전)', color: '#ff2a7a' }
+      { id: 'gate_outskirts', kind: 'outskirts_gate', action: 'outskirts', x: northGatePos.x, z: northGatePos.z, jpLabel: '森林', subLabel: '요요기 숲길 (외곽)', marker: '原宿・代々木公園 숲길 출구 (20층 미궁)', color: '#6fae7c' },
+      { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#5b9db8' },
+      { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#d96c75' },
+      { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: 'METRO OVERLORD (보스전)', color: '#d96c75' }
     ];
     if (window.ShibuyaAssets) {
       window.ShibuyaAssets.mount('dng_torii', worldGroup, { x: northGatePos.x, y: 0, z: northGatePos.z - 1.5, scale: 1.15 });
@@ -1952,7 +1961,7 @@
   function photoCardText(meta) {
     const m = normalizePhotoMeta(meta);
     const lines = [
-      m.kind === 'defeat' ? `⚔️ ${m.headline}` : `📸 ${m.headline}`,
+      m.headline,
       m.subline
     ];
     if (m.stats) lines.push(m.stats);
@@ -2104,14 +2113,14 @@
     shade.addColorStop(1, 'rgba(5,8,24,0.94)');
     g.fillStyle = shade;
     g.fillRect(0, 250, card.width, 380);
-    g.strokeStyle = m.kind === 'defeat' ? '#ffd53d' : '#00f0ff';
+    g.strokeStyle = m.kind === 'defeat' ? '#e0aa3e' : '#5b9db8';
     g.lineWidth = 10;
     g.strokeRect(5, 5, card.width - 10, card.height - 10);
 
     g.textBaseline = 'alphabetic';
     g.font = '900 25px system-ui, -apple-system, "Segoe UI", sans-serif';
     const badgeW = Math.ceil(g.measureText(m.badge).width) + 42;
-    g.fillStyle = m.kind === 'defeat' ? '#ffd53d' : '#ff2a7a';
+    g.fillStyle = m.kind === 'defeat' ? '#e0aa3e' : '#d96c75';
     roundedRectPath(g, 44, 40, badgeW, 48, 24);
     g.fill();
     g.fillStyle = m.kind === 'defeat' ? '#231b18' : '#ffffff';
@@ -2557,12 +2566,12 @@
       Sound.levelUp();
       showLevelUpBanner(res.newLevel, Study.getLevelTitle(res.newLevel));
       haptic([35, 45, 35]);
-      spawnHitParticles(state.player.x, 1.3, state.player.z, 0xffd53d, 42, 5.4);
-      spawnHitParticles(state.player.x, 0.8, state.player.z, 0x00f0ff, 28, 4.2);
-      spawnHitParticles(state.player.x, 1.8, state.player.z, 0xff2a7a, 22, 3.4);
-      spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 10.0);
-      setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0x00f0ff, 7.0), 180);
-      setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 13.0), 360);
+      spawnHitParticles(state.player.x, 1.3, state.player.z, 0xe9b44c, 42, 5.4);
+      spawnHitParticles(state.player.x, 0.8, state.player.z, 0x8fb4c2, 28, 4.2);
+      spawnHitParticles(state.player.x, 1.8, state.player.z, 0xd96c75, 22, 3.4);
+      spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 10.0);
+      setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0x8fb4c2, 7.0), 180);
+      setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 13.0), 360);
     } else if (res.streakRepaired) {
       Sound.levelUp();
       showToast(`스트릭 복구 완료! 연속 ${Study.profile.streakDays}일 기록을 되찾았습니다.`);
@@ -2594,7 +2603,7 @@
     if (petPos) {
       if (petPos.y <= 0.05) petPos.vy = 6.5;
       spawnHitParticles(petPos.x, 1.1, petPos.z, 0xff8fab, 30, 3.6);
-      spawnHitParticles(petPos.x, 0.7, petPos.z, 0xffd53d, 18, 2.8);
+      spawnHitParticles(petPos.x, 0.7, petPos.z, 0xe9b44c, 18, 2.8);
       spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xff8fab, 4.2);
       spawnFloatingText(new THREE.Vector3(petPos.x, 2.0, petPos.z), `♥ 유대 Lv.${d.level}`, 'break');
     }
@@ -2682,7 +2691,7 @@
       state.maxHp = st.maxHp || 100;
       if (state.hp > state.maxHp) state.hp = state.maxHp;
       if (hero && hero.blade && hero.blade.material && st.weapon) {
-        hero.blade.material.color.setHex(st.weapon.color || 0x00f0ff);
+        hero.blade.material.color.setHex(st.weapon.color || 0x8fb4c2);
       }
     }
 
@@ -3162,7 +3171,7 @@
     const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1)));
     const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
     handleStudyReward(r, def.isGolden
-      ? `★ ${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
+      ? `${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
       : `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`);
   }
   function handleDungeonBossDefeated(def, floor) {
@@ -3287,7 +3296,7 @@
           if (e.hp <= 0) {
             if (e.model.group.parent) e.model.group.parent.remove(e.model.group);
             state.enemies.splice(i, 1);
-            spawnShockRing(ePos, 0xffd53d, 6.2);
+            spawnShockRing(ePos, 0xe9b44c, 6.2);
             handleWorldEnemyDefeated(e);
           }
         }
@@ -3402,7 +3411,7 @@
     Sound.kanjiBreak();
     Sound.playVoice(audioUrl || null, ttsStr, null, 0);
     state.shake = 0.48;
-    spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 14.0);
+    spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 14.0);
     const stats = combatStats();
     const slashBase = stats.slashBase || stats.atk + 6;
     const dmgWorld = Math.round((90 + slashBase * 0.9) * damageScale);
@@ -3532,7 +3541,7 @@
     if (tk === chant.tokens[chant.picked]) {
       chant.picked++;
       Sound.ui(); haptic(8);
-      spawnShockRing(new THREE.Vector3(state.player.x, 0.6, state.player.z), 0xffd53d, 3.5 + chant.picked);
+      spawnShockRing(new THREE.Vector3(state.player.x, 0.6, state.player.z), 0xe9b44c, 3.5 + chant.picked);
       spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z), tk, 'break');
       if (chant.picked >= chant.tokens.length) { endChant(true); return; }
       renderChant();
@@ -3837,7 +3846,7 @@
     floor.rotation.x = -Math.PI / 2;
     purgeGroup.add(floor);
 
-    const gridHelper = new THREE.GridHelper(36, 18, 0x00f0ff, 0x263259);
+    const gridHelper = new THREE.GridHelper(36, 18, 0x8fb4c2, 0x263259);
     gridHelper.position.y = 0.02;
     purgeGroup.add(gridHelper);
 
@@ -3845,12 +3854,12 @@
     pL.position.set(-6.4, 4.75, -10);
     const pR = pL.clone();
     pR.position.x = 6.4;
-    const lintel = Toon.makeOutlinedMesh(new THREE.BoxGeometry(14.5, 1.5, 2.4), 0x1a2240, { emissive: 0xff2a7a, emissiveIntensity: 0.35 }, 1.04);
+    const lintel = Toon.makeOutlinedMesh(new THREE.BoxGeometry(14.5, 1.5, 2.4), 0x1a2240, { emissive: 0xd96c75, emissiveIntensity: 0.35 }, 1.04);
     lintel.position.set(0, 9.6, -10);
     purgeGroup.add(pL, pR, lintel);
 
     // Subway Station Overhead Sign
-    const subTex = Toon.makeBillboardTexture('渋谷駅 B1', 'PURGE SEAL [閉]', '#00f0ff', '#111630');
+    const subTex = Toon.makeBillboardTexture('渋谷駅 B1', 'PURGE SEAL [閉]', '#5b9db8', '#111630');
     const subSign = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.7), new THREE.MeshBasicMaterial({ map: subTex }));
     subSign.position.set(0, 8.95, -8.72);
     purgeGroup.add(subSign);
@@ -3872,11 +3881,11 @@
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const isCore = pattern[r][c] === '1';
-        const colHex = isCore ? 0xff2a7a : ((r + c) % 2 === 0 ? 0x2c3969 : 0x212c54);
+        const colHex = isCore ? 0xd96c75 : ((r + c) % 2 === 0 ? 0x2c3969 : 0x212c54);
         const mesh = Toon.makeOutlinedMesh(
           voxelGeo,
           colHex,
-          { emissive: isCore ? 0xff2a7a : 0x000000, emissiveIntensity: isCore ? 0.6 : 0 },
+          { emissive: isCore ? 0xd96c75 : 0x000000, emissiveIntensity: isCore ? 0.6 : 0 },
           1.07
         );
         mesh.position.set((c - (cols - 1) / 2) * 0.96, 0.65 + (rows - 1 - r) * 0.96, -10);
@@ -4088,7 +4097,7 @@
       const centerA = w.kind === 'aimed' ? w.baseA : w.gapA + Math.PI;
       const halfAngle = w.kind === 'aimed' ? ((w.shots - 1) / 2) * 0.2 + 0.09 : Math.PI - 0.4;
       const radius = w.kind === 'aimed' ? 12.5 : 8.0;
-      const color = w.kind === 'aimed' ? 0xffca28 : 0xff2a7a;
+      const color = w.kind === 'aimed' ? 0xffca28 : 0xd96c75;
       setBossFanArc(t.fanGeo, centerA, halfAngle, radius);
       t.fan.position.set(b.x, 0.06, b.z);
       t.fanFill.position.set(b.x, 0.075, b.z);
@@ -4103,10 +4112,10 @@
       const radius = 5.5;
       t.disc.position.set(b.x, 0.06, b.z);
       t.ring.position.set(b.x, 0.075, b.z);
-      t.discMat.color.setHex(0x00f0ff);
+      t.discMat.color.setHex(0x8fb4c2);
       t.discMat.opacity = 0.34;
       t.disc.scale.set(Math.max(0.001, radius * p), Math.max(0.001, radius * p), 1);
-      t.ringMat.color.setHex(0x00f0ff);
+      t.ringMat.color.setHex(0x8fb4c2);
       t.ringMat.opacity = 0.85;
       t.ring.scale.set(radius, radius, 1);
     }
@@ -4120,13 +4129,13 @@
     floor.rotation.x = -Math.PI / 2;
     bossGroup.add(floor);
 
-    const grid = new THREE.GridHelper(48, 24, 0xff2a7a, 0x2d2159);
+    const grid = new THREE.GridHelper(48, 24, 0xd96c75, 0x2d2159);
     grid.position.y = 0.03;
     bossGroup.add(grid);
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(23.5, 24.8, 40),
-      new THREE.MeshBasicMaterial({ color: 0xff2a7a, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xd96c75, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
@@ -4137,7 +4146,7 @@
     bossSpot.position.set(0, 10, 2);
     bossGroup.add(bossSpot);
 
-    const bossFill = new THREE.PointLight(0x00f0ff, 3.0, 32);
+    const bossFill = new THREE.PointLight(0x8fb4c2, 3.0, 32);
     bossFill.position.set(-8, 7, 4);
     bossGroup.add(bossFill);
 
@@ -4156,23 +4165,23 @@
     // Cycle 9 telegraph meshes (fan sector + fill, disc + ring), hidden
     // until a pattern wind-up starts. Rebuilt with the arena each entry.
     const fanGeo = makeBossFanGeometry();
-    const fanMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
+    const fanMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
     const fan = new THREE.Mesh(fanGeo, fanMat);
     fan.renderOrder = 2;
     fan.frustumCulled = false;
     bossGroup.add(fan);
-    const fanFillMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
+    const fanFillMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
     const fanFill = new THREE.Mesh(fanGeo, fanFillMat);
     fanFill.renderOrder = 3;
     fanFill.frustumCulled = false;
     fanFill.scale.setScalar(0.001);
     bossGroup.add(fanFill);
-    const discMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
+    const discMat = new THREE.MeshBasicMaterial({ color: 0x8fb4c2, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, alphaMap: controlsSettings.telePattern ? telegraphStripeTexture() : null });
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 36), discMat);
     disc.rotation.x = -Math.PI / 2;
     disc.renderOrder = 2;
     bossGroup.add(disc);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fb4c2, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
     const teleRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 36), ringMat);
     teleRing.rotation.x = -Math.PI / 2;
     teleRing.renderOrder = 3;
@@ -4241,7 +4250,7 @@
       b.spiralLeft = 0;
       cancelBossWindup();
       state.shake = Math.max(state.shake, 0.35);
-      spawnShockRing(new THREE.Vector3(b.x, 2.0, b.z), 0x00f0ff, 11.0);
+      spawnShockRing(new THREE.Vector3(b.x, 2.0, b.z), 0x8fb4c2, 11.0);
       spawnFloatingText(new THREE.Vector3(b.x, 5.4, b.z), 'STAGGER BREAK!', 'break');
       Sound.kanjiBreak();
       updateBossHud();
@@ -4362,7 +4371,7 @@
         state.boss.staggeredTimer = perfect ? 6.0 : 3.5;
         cancelBossWindup();
         state.boss.hp = Math.max(0, state.boss.hp - Math.round(state.boss.maxHp * (perfect ? 0.16 : 0.10)));
-        spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x00f0ff, 12.0);
+        spawnShockRing(new THREE.Vector3(state.boss.x, 2.0, state.boss.z), 0x8fb4c2, 12.0);
         spawnFloatingText(new THREE.Vector3(state.boss.x, 5.2, state.boss.z), perfect ? 'PERFECT PARRY! STAGGER!' : 'GOOD PARRY!', 'break');
         if (state.boss.hp <= 0) handleBossVictory();
       } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
@@ -4830,12 +4839,12 @@
       hemiLight.intensity = 0.62;
       dirLight.intensity = 0.55;
       rimLight.intensity = 0.4;
-      cyanNeonLight.color.setHex(info.biome.accentColor);
-      cyanNeonLight.intensity = 26;
-      cyanNeonLight.distance = 30;
-      pinkNeonLight.color.setHex(0xffb36b);
-      pinkNeonLight.intensity = 18;
-      pinkNeonLight.distance = 30;
+      signWarmLight.color.setHex(info.biome.accentColor);
+      signWarmLight.intensity = 26;
+      signWarmLight.distance = 30;
+      signRoseLight.color.setHex(0xffb36b);
+      signRoseLight.intensity = 18;
+      signRoseLight.distance = 30;
       document.body.classList.add('theme-night');
 
       hudLayer.classList.remove('hidden');
@@ -4853,7 +4862,7 @@
       dungeonObjectiveShown = hudQuestText.textContent;
       renderKotobaDock();
       updateHudBars();
-      showToast(info.floorEvent === 'storm' ? `⚡ 언령 폭풍! 이 층은 ¥ 드롭 2배 — ${info.objective || ''}` : `지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`, 3600);
+      showToast(info.floorEvent === 'storm' ? `언령 폭풍! 이 층은 ¥ 드롭 2배 — ${info.objective || ''}` : `지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`, 3600);
     });
   }
 
@@ -5641,8 +5650,8 @@
       const res = Rpg && Rpg.collectStamp ? Rpg.collectStamp(spot) : null;
       if (res && res.first) {
         Sound.levelUp();
-        spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0xffd166, 6.0);
-        spawnHitParticles(spot.x, 1.6, spot.z, 0xff5c8a, 22, 3.6);
+        spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0xe9b44c, 6.0);
+        spawnHitParticles(spot.x, 1.6, spot.z, 0xd96c75, 22, 3.6);
         spawnFloatingText(new THREE.Vector3(spot.x, 3.0, spot.z), `写真 ${res.count}/${res.total}`, 'break');
         if (Sound.speakJP) Sound.speakJP(spot.nameJa, null, 2);
         // Outskirts landmark side effects (first visit only).
@@ -5673,7 +5682,7 @@
       window.ShibuyaOutskirts.gatherNode(it.node, {
         onGather: (item, nx, nz, qty) => {
           spawnFloatingText(new THREE.Vector3(nx, 1.5, nz), `+${qty || 1} ${item.nameJa}`, 'break');
-          showToast(`${qty > 1 ? '★ 황금 채집! ' : '채집 완료! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1} (복습 덱 자동 등록)`);
+          showToast(`${qty > 1 ? '황금 채집! ' : '채집 완료! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1} (복습 덱 자동 등록)`);
           updateHudBars();
         }
       });
@@ -5695,8 +5704,8 @@
       Sound.reward();
       healPlayer(Math.round(state.maxHp * 0.5), state.maxSp);
       if (window.ShibuyaDungeon && window.ShibuyaDungeon.markHealUsed) window.ShibuyaDungeon.markHealUsed();
-      spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0x47ff9c, 4.0);
-      spawnHitParticles(state.player.x, 1.0, state.player.z, 0x47ff9c, 18, 3.2);
+      spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0x8fc79b, 4.0);
+      spawnHitParticles(state.player.x, 1.0, state.player.z, 0x8fc79b, 18, 3.2);
       showToast('휴식의 샘에서 HP 50% · SP 전량 회복!');
       return;
     }
@@ -5976,14 +5985,14 @@
         } else if (target.mode === 'boss') {
           state.boss.hp = Math.max(0, state.boss.hp - dmg);
           state.boss.stagger = Math.min(100, state.boss.stagger + (isSpecial ? 14 : 6));
-          spawnFloatingText(new THREE.Vector3(state.boss.x, 3.0, state.boss.z), `🐾 ${dmg}`, 'crit');
+          spawnFloatingText(new THREE.Vector3(state.boss.x, 3.0, state.boss.z), `${dmg}`, 'crit');
           checkBossStagger();
           updateBossHud();
           if (state.boss.hp <= 0) handleBossVictory();
         } else if (target.mode === 'world' && target.enemy) {
           target.enemy.hp -= dmg;
           target.enemy.hitFlash = 0.2;
-          spawnFloatingText(new THREE.Vector3(target.enemy.x, 2.2, target.enemy.z), `🐾 ${dmg}`, 'crit');
+          spawnFloatingText(new THREE.Vector3(target.enemy.x, 2.2, target.enemy.z), `${dmg}`, 'crit');
           if (target.enemy.hp <= 0) {
             if (target.enemy.model.group.parent) target.enemy.model.group.parent.remove(target.enemy.model.group);
             state.enemies = state.enemies.filter((x) => x !== target.enemy);
@@ -6052,7 +6061,7 @@
       onFeed: (line) => {
         Sound.reward();
         // Cycle 12: pet feeding keeps the ATK buff but no longer heals.
-        spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xffd53d, 3.2);
+        spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xe9b44c, 3.2);
         spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), 'ATK +30% · ♥', 'break');
         showToast(`${snack.item.nameJa}(${snack.item.nameKo}) 급여 완료! 90초간 펫 공격력 +30% · 유대 +3pt (Lv.${bond ? bond.level : 1})${line ? ` (${line.ko})` : ''}`);
       }
@@ -6068,7 +6077,7 @@
     petJoyTimer = 1.1;
     const res = window.ShibuyaPet.talkStudy();
     if (res && res.line) {
-      spawnShockRing(new THREE.Vector3(petPos.x, 0.35, petPos.z), 0x38bdf8, 2.4);
+      spawnShockRing(new THREE.Vector3(petPos.x, 0.35, petPos.z), 0x6fa8bd, 2.4);
       // Cycle 16: study talk grows the bond, capped at +3pt/day.
       const bond = Study && Study.addPetBond ? Study.addPetBond(1, { kind: 'talk' }) : null;
       if (bond && bond.gained > 0) {
@@ -6149,7 +6158,7 @@
         auto: '시간 자동 순환: 낮 6분 → 노을 3분 → 밤 6분 (퀴즈·전투 중엔 멈춰요)',
         day: '봄날의 낮으로 고정 (시부야 타운)',
         sunset: '노을 지는 시부야로 고정',
-        night: '시부야 네온 야경으로 고정'
+        night: '시부야 밤거리로 고정'
       };
       showToast(labels[next], 4200);
     });
@@ -6743,12 +6752,12 @@
       }
     });
     Data.interactables.forEach((it) => {
-      c.fillStyle = it.kind === 'seal' || it.kind === 'boss_gate' ? '#ff2a7a' : '#ffd53d';
+      c.fillStyle = it.kind === 'seal' || it.kind === 'boss_gate' ? '#d96c75' : '#e0aa3e';
       c.beginPath(); c.arc(cx + it.x * scale, cy + it.z * scale, 3.2, 0, Math.PI * 2); c.fill();
     });
-    c.fillStyle = '#ff4d4d';
+    c.fillStyle = '#d95d4e';
     state.enemies.forEach((e) => { c.beginPath(); c.arc(cx + e.x * scale, cy + e.z * scale, 2.8, 0, Math.PI * 2); c.fill(); });
-    c.fillStyle = '#00f0ff';
+    c.fillStyle = '#5b9db8';
     c.beginPath(); c.arc(cx + state.player.x * scale, cy + state.player.z * scale, 4, 0, Math.PI * 2); c.fill();
   }
 
@@ -6907,7 +6916,7 @@
         onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
         onGather: (item, nx, nz, qty) => {
           spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `+${qty || 1} ${item.nameJa}`, 'break');
-          showToast(`${qty > 1 ? '★ 황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1}`);
+          showToast(`${qty > 1 ? '황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1}`);
           updateHudBars();
         },
         onPickup: (yen, itemId) => {
@@ -7584,7 +7593,7 @@
     if (b.phase === 1 && b.hp > 0 && b.hp <= b.maxHp * 0.5) {
       b.phase = 2;
       state.shake = 0.5;
-      spawnShockRing(new THREE.Vector3(b.x, 2.0, b.z), 0xff2a7a, 14.0);
+      spawnShockRing(new THREE.Vector3(b.x, 2.0, b.z), 0xd96c75, 14.0);
       spawnFloatingText(new THREE.Vector3(b.x, 5.6, b.z), 'PHASE 2 — 言霊暴走!', 'break');
       showToast('보스 페이즈 2! 탄막이 거세지고 패링 주기가 짧아진다!');
       Sound.kanjiBreak();
@@ -7603,7 +7612,7 @@
       // each with a snapshot telegraph wind-up before it fires.
       // Each pattern asks for a different dodge (gap / sidestep / keep moving).
       const spawnBossOrb = (ang, speed, color) => {
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshBasicMaterial({ color: color || 0xff2a7a }));
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), new THREE.MeshBasicMaterial({ color: color || 0xd96c75 }));
         Toon.addOutline(orb, 1.16, 0x070a14);
         orb.position.set(b.x, 1.5, b.z);
         bossGroup.add(orb);
@@ -7615,8 +7624,8 @@
           b.spiralTimer = 0.16;
           b.spiralLeft--;
           b.spiralAngle = (b.spiralAngle || 0) + 0.55;
-          spawnBossOrb(b.spiralAngle, 8.6, 0x00f0ff);
-          spawnBossOrb(b.spiralAngle + Math.PI, 8.6, 0x00f0ff);
+          spawnBossOrb(b.spiralAngle, 8.6, 0x8fb4c2);
+          spawnBossOrb(b.spiralAngle + Math.PI, 8.6, 0x8fb4c2);
         }
       }
       b.attackTimer -= dt;

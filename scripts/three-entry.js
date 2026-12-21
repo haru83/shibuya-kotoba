@@ -9,6 +9,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 window.THREE = {
+  ACESFilmicToneMapping: T.ACESFilmicToneMapping,
   AdditiveBlending: T.AdditiveBlending,
   BackSide: T.BackSide,
   BoxGeometry: T.BoxGeometry,

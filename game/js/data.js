@@ -5,28 +5,28 @@
     // world/boss used to store the enemy's own element and break with
     // the element that beats it, the exact opposite of dungeon labels.
     elements: [
-      { id: 'fire', kanji: '火', kana: 'ひ', label: '불', color: 0xff4d4d, hex: '#ff4d4d' },
-      { id: 'ice', kanji: '氷', kana: 'こおり', label: '얼음', color: 0x38e8ff, hex: '#38e8ff' },
-      { id: 'thunder', kanji: '雷', kana: 'かみなり', label: '번개', color: 0xffd53d, hex: '#ffd53d' },
-      { id: 'wind', kanji: '風', kana: 'かぜ', label: '바람', color: 0x47ff9c, hex: '#47ff9c' }
+      { id: 'fire', kanji: '火', kana: 'ひ', label: '불', color: 0xd95d4e, hex: '#d95d4e' },
+      { id: 'ice', kanji: '氷', kana: 'こおり', label: '얼음', color: 0x8fb4c2, hex: '#8fb4c2' },
+      { id: 'thunder', kanji: '雷', kana: 'かみなり', label: '번개', color: 0xe9b44c, hex: '#e0aa3e' },
+      { id: 'wind', kanji: '風', kana: 'かぜ', label: '바람', color: 0x8fc79b, hex: '#6fae7c' }
     ],
 
     purgeSlots: [
-      { id: 'shou', kanji: '衝', label: '충격', power: 1.15, radius: 1.5, color: 0x00f0ff },
-      { id: 'ha', kanji: '破', label: '파쇄', power: 1.5, radius: 2.0, color: 0xff2a7a },
-      { id: 'kai', kanji: '解', label: '해독', power: 1.3, radius: 2.3, color: 0x47ff9c },
-      { id: 'baku', kanji: '爆', label: '폭발', power: 2.0, radius: 2.9, color: 0xffa62b },
-      { id: 'zan', kanji: '斬', label: '참격', power: 1.4, radius: 1.8, color: 0xc084fc }
+      { id: 'shou', kanji: '衝', label: '충격', power: 1.15, radius: 1.5, color: 0x8fb4c2 },
+      { id: 'ha', kanji: '破', label: '파쇄', power: 1.5, radius: 2.0, color: 0xd96c75 },
+      { id: 'kai', kanji: '解', label: '해독', power: 1.3, radius: 2.3, color: 0x8fc79b },
+      { id: 'baku', kanji: '爆', label: '폭발', power: 2.0, radius: 2.9, color: 0xd98d5f },
+      { id: 'zan', kanji: '斬', label: '참격', power: 1.4, radius: 1.8, color: 0xa97884 }
     ],
 
     buildings: [
-      { id: 'shibuya109', type: 'cylinder', x: -24, z: -22, r: 8.5, h: 30, color: 0x263159, accent: 0xff2a7a, sign: '109 言葉', sub: 'ANIME RIVAL' },
-      { id: 'qfront', type: 'box', x: 24, z: -22, w: 18, d: 14, h: 28, color: 0x1b2547, accent: 0x00f0ff, sign: '渋谷 言葉街', sub: 'KOTOBA VISION' },
-      { id: 'station', type: 'box', x: 26, z: 22, w: 20, d: 14, h: 20, color: 0x22294a, accent: 0xff2a7a, sign: '渋谷駅 閉', sub: 'SUBWAY GATE' },
-      { id: 'ramen_bldg', type: 'box', x: -25, z: 21, w: 16, d: 14, h: 18, color: 0x2a2344, accent: 0xffb703, sign: '一蘭 ラーメン', sub: 'RAMEN TAISHO' },
-      { id: 'tower_n', type: 'box', x: 0, z: -38, w: 22, d: 12, h: 36, color: 0x161f3d, accent: 0x38e8ff, sign: '電脳書道', sub: 'BOSS ARENA' },
-      { id: 'tower_w', type: 'box', x: -40, z: 0, w: 12, d: 22, h: 26, color: 0x1e2545, accent: 0xc084fc, sign: '言葉マート', sub: '24H KONBINI' },
-      { id: 'tower_e', type: 'box', x: 40, z: 0, w: 12, d: 22, h: 30, color: 0x1b2342, accent: 0x47ff9c, sign: '渋谷センター', sub: 'BUSINESS KEIGO' }
+      { id: 'shibuya109', type: 'cylinder', x: -24, z: -22, r: 8.5, h: 30, color: 0xf0d9dc, accent: 0xd96c75, sign: '109 言葉', sub: 'SHIBUYA' },
+      { id: 'qfront', type: 'box', x: 24, z: -22, w: 18, d: 14, h: 28, color: 0xe8f0f0, accent: 0x5b9db8, sign: '渋谷 言葉街', sub: 'SHIBUYA' },
+      { id: 'station', type: 'box', x: 26, z: 22, w: 20, d: 14, h: 20, color: 0xf0e2d0, accent: 0xc96f5a, sign: '渋谷駅', sub: 'STATION' },
+      { id: 'ramen_bldg', type: 'box', x: -25, z: 21, w: 16, d: 14, h: 18, color: 0xf3dfc8, accent: 0xd98d5f, sign: 'ラーメン', sub: 'RAMEN' },
+      { id: 'tower_n', type: 'box', x: 0, z: -38, w: 22, d: 12, h: 36, color: 0x354b52, accent: 0x9fcddd, sign: '墨書', sub: 'BOSS' },
+      { id: 'tower_w', type: 'box', x: -40, z: 0, w: 12, d: 22, h: 26, color: 0xf7ead9, accent: 0xa97884, sign: '言葉マート', sub: 'KONBINI' },
+      { id: 'tower_e', type: 'box', x: 40, z: 0, w: 12, d: 22, h: 30, color: 0xfff3d6, accent: 0x5f9e6e, sign: 'センター街', sub: 'KEIGO' }
     ],
 
     interactables: [

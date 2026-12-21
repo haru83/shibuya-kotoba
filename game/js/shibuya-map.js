@@ -2,16 +2,17 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  // Warm Ghibli / Spring Japanese Town Palette per Real Shibuya District
+  // Cycle 70 saturation budget: walls stay paper-like, windows stay sky-like,
+  // and each district spends colour on one recognisable accent only.
   const DISTRICT_PALETTE = {
-    scramble:   { wall: '#f6efe4', roof: 0xe6ccb2, accent: 0x38bdf8, accentHex: '#0ea5e9', win: '#8ecae6' },
-    shibuya109: { wall: '#ffe5ec', roof: 0xffb3c6, accent: 0xff5c8a, accentHex: '#ff5c8a', win: '#a2d2ff' },
-    centergai:  { wall: '#fff3d6', roof: 0xe9c46a, accent: 0x52b788, accentHex: '#40916c', win: '#90e0ef' },
-    dogenzaka:  { wall: '#f8e5d8', roof: 0xe09f7d, accent: 0xb5838d, accentHex: '#9d4edd', win: '#cdb4db' },
-    station:    { wall: '#f0e2d0', roof: 0xd4a373, accent: 0xe07a5f, accentHex: '#e07a5f', win: '#98c1d9' },
-    hikarie:    { wall: '#e8f4f8', roof: 0xa8dadc, accent: 0x457b9d, accentHex: '#0284c7', win: '#72b5d3' },
-    markcity:   { wall: '#f7ead9', roof: 0xddb892, accent: 0xf4a261, accentHex: '#e76f51', win: '#8ecae6' },
-    seibu:      { wall: '#faedcd', roof: 0xd4a373, accent: 0xe76f51, accentHex: '#f59e0b', win: '#a8dadc' }
+    scramble:   { wall: '#f6efe4', roof: 0xe6ccb2, accent: 0x6fa8bd, accentHex: '#5b9db8', win: '#9fcddd' },
+    shibuya109: { wall: '#f8e8e9', roof: 0xe8b7bf, accent: 0xd96c75, accentHex: '#d96c75', win: '#b8d4de' },
+    centergai:  { wall: '#fff3d6', roof: 0xe3c078, accent: 0x5f9e6e, accentHex: '#4f8a5f', win: '#a9cfd6' },
+    dogenzaka:  { wall: '#f8e5d8', roof: 0xd9a184, accent: 0xa97884, accentHex: '#9a6a78', win: '#c4c4cf' },
+    station:    { wall: '#f0e2d0', roof: 0xd4a373, accent: 0xc96f5a, accentHex: '#c96f5a', win: '#a9c6d4' },
+    hikarie:    { wall: '#e8f0f0', roof: 0xa9c6c4, accent: 0x5d8296, accentHex: '#4f768c', win: '#93b8c6' },
+    markcity:   { wall: '#f7ead9', roof: 0xddb892, accent: 0xd98d5f, accentHex: '#c97a4e', win: '#9fcddd' },
+    seibu:      { wall: '#faedcd', roof: 0xd4a373, accent: 0xc97a4e, accentHex: '#b7791f', win: '#b5d0cb' }
   };
 
   const CELL_SIZE = 24;
@@ -907,7 +908,7 @@
     // 1) Lush warm grass / sunlit stone plaza base (A Day Out cozy feel!)
     const roadData = cleanRoadsCache || cleanAndAnalyzeRoads(osm);
     if (isGround) {
-      g.fillStyle = isNight ? '#1b243f' : '#dfd7c5'; // warm sandstone-cream Shibuya sidewalk base
+      g.fillStyle = isNight ? '#263a40' : '#dfd7c5'; // warm sandstone-cream Shibuya sidewalk base
       g.fillRect(0, 0, sizePx, sizePx);
 
       // Cozy sunlit green grass & park patches around Hachiko Square, Miyashita Park, & perimeter plazas
@@ -919,8 +920,8 @@
       ];
       for (const [px, pz, pr] of parkPatches) {
         const grad = g.createRadialGradient(toPx(px), toPx(pz), 2, toPx(px), toPx(pz), pr * scale);
-        grad.addColorStop(0, isNight ? 'rgba(34, 84, 61, 0.58)' : 'rgba(132, 204, 118, 0.88)');
-        grad.addColorStop(0.68, isNight ? 'rgba(34, 84, 61, 0.28)' : 'rgba(163, 220, 140, 0.50)');
+        grad.addColorStop(0, isNight ? 'rgba(63, 122, 82, 0.5)' : 'rgba(143, 199, 155, 0.78)');
+        grad.addColorStop(0.68, isNight ? 'rgba(63, 122, 82, 0.24)' : 'rgba(168, 213, 181, 0.42)');
         grad.addColorStop(1, 'rgba(132, 204, 118, 0)');
         g.fillStyle = grad;
         g.beginPath();
@@ -951,16 +952,16 @@
         g.moveTo(toPx(b.pts[0][0]), toPx(b.pts[0][1]));
         for (let i = 1; i < b.pts.length; i++) g.lineTo(toPx(b.pts[i][0]), toPx(b.pts[i][1]));
         g.closePath();
-        g.fillStyle = isNight ? '#232c4e' : '#e9dcc0';
+        g.fillStyle = isNight ? '#2f454d' : '#e9dcc0';
         g.fill();
-        g.strokeStyle = isNight ? 'rgba(125,211,252,0.35)' : 'rgba(160,120,70,0.55)';
+        g.strokeStyle = isNight ? 'rgba(159,205,221,0.3)' : 'rgba(160,120,70,0.55)';
         g.lineWidth = Math.max(1.5, 0.55 * scale);
         g.stroke();
       }
       // Hedge line at the player boundary (±169) matching the 3D hedge
       // ring, so the map edge reads as a planted border, not a void.
       const bound = halfSize - 6;
-      g.strokeStyle = isNight ? 'rgba(34,84,61,0.9)' : 'rgba(82,160,90,0.85)';
+      g.strokeStyle = isNight ? 'rgba(63,122,82,0.82)' : 'rgba(95,158,110,0.78)';
       g.lineWidth = Math.max(2, 1.1 * scale);
       g.strokeRect(toPx(-bound), toPx(-bound), bound * 2 * scale, bound * 2 * scale);
     }
@@ -983,9 +984,9 @@
         g.moveTo(toPx(pl.pts[0][0]), toPx(pl.pts[0][1]));
         for (let i = 1; i < pl.pts.length; i++) g.lineTo(toPx(pl.pts[i][0]), toPx(pl.pts[i][1]));
         g.closePath();
-        g.fillStyle = isNight ? '#2a3558' : '#efe3ce';
+        g.fillStyle = isNight ? '#354b52' : '#efe3ce';
         g.fill();
-        g.strokeStyle = isNight ? '#3d4c7a' : '#d2c2a8';
+        g.strokeStyle = isNight ? '#4a626b' : '#d2c2a8';
         g.lineWidth = Math.max(2, 0.7 * scale);
         g.stroke();
       }
@@ -993,14 +994,14 @@
       // Pass 1: Sidewalk curb border outer rim (gives crisp raised curb definition!)
       // Widths kept tight (+2.2 / +1.2): the old +4.4 / +3.4 exaggeration
       // painted asphalt under 86 building footprints.
-      g.strokeStyle = isNight ? '#34426b' : '#c7baa3';
+      g.strokeStyle = isNight ? '#425a63' : '#c7baa3';
       for (const r of vehRoads) {
         traceRoad(r);
         g.lineWidth = Math.max(4.5, (Math.max(r.w, 6.4) + 2.2) * scale);
         g.stroke();
       }
       // Warm cream sidewalk shoulder
-      g.strokeStyle = isNight ? '#283457' : '#f4ecdc';
+      g.strokeStyle = isNight ? '#31474f' : '#f4ecdc';
       for (const r of allCleanRoads) {
         traceRoad(r);
         g.lineWidth = Math.max(3.5, (r.w + 1.2) * scale);
@@ -1011,8 +1012,8 @@
         const isCenterGai = r.name === '渋谷センター街';
         traceRoad(r);
         g.strokeStyle = isCenterGai
-          ? (isNight ? '#3a2d54' : '#e6cbb0')
-          : (isNight ? '#2e385c' : '#e8dac2');
+          ? (isNight ? '#4a3d47' : '#e6cbb0')
+          : (isNight ? '#394f55' : '#e8dac2');
         g.lineWidth = Math.max(2.4, Math.max(r.w, isCenterGai ? 6.6 : 3.6) * scale);
         g.stroke();
         if (isCenterGai) {
@@ -1025,7 +1026,7 @@
         }
       }
       // Pass 3: ALL main vehicular asphalt surfaces ON TOP (seamless T-junctions & intersections!)
-      g.strokeStyle = isNight ? '#151c33' : '#586475';
+      g.strokeStyle = isNight ? '#24363d' : '#5d6a68';
       for (const r of vehRoads) {
         traceRoad(r);
         g.lineWidth = Math.max(3.2, Math.max(r.w, 6.6) * scale);
@@ -1040,7 +1041,7 @@
         g.stroke();
       }
       // Re-fill inner asphalt so only the outer white curb lines remain!
-      g.strokeStyle = isNight ? '#151c33' : '#586475';
+      g.strokeStyle = isNight ? '#24363d' : '#5d6a68';
       for (const r of vehRoads) {
         if (r.t !== 'primary' && r.t !== 'secondary' && r.t !== 'tertiary') continue;
         traceRoad(r);
@@ -1050,7 +1051,7 @@
       // Pass 4: Dashed yellow centerlines on major avenues
       g.save();
       g.setLineDash([12, 10]);
-      g.strokeStyle = isNight ? 'rgba(255, 213, 61, 0.65)' : 'rgba(255, 224, 122, 0.92)';
+      g.strokeStyle = isNight ? 'rgba(224, 170, 62, 0.65)' : 'rgba(255, 224, 122, 0.92)';
       for (const r of vehRoads) {
         if (r.t !== 'primary' && r.t !== 'secondary' && r.t !== 'tertiary') continue;
         traceRoad(r);
@@ -1066,7 +1067,7 @@
         g.save();
         g.translate(px, pz);
         // Clean asphalt junction clearing overlapping dashed yellow "+" lines
-        g.fillStyle = isNight ? '#151c33' : '#586475';
+        g.fillStyle = isNight ? '#24363d' : '#5d6a68';
         g.beginPath();
         g.arc(0, 0, rad, 0, Math.PI * 2);
         g.fill();
@@ -1121,7 +1122,7 @@
       g.save();
       g.translate(cx, cz);
       // Seamless blended intersection asphalt apron (matches vehicular road color!)
-      g.fillStyle = isNight ? '#151c33' : '#586475';
+      g.fillStyle = isNight ? '#24363d' : '#5d6a68';
       g.beginPath();
       g.arc(0, 0, 14.8 * scale, 0, Math.PI * 2);
       g.fill();
@@ -1158,7 +1159,7 @@
       paintZebra(-9.2, 9.2, 9.2, -9.2, 2.8);    // Diagonal SW-NE
 
       // Crisp yellow Japanese tactile paving blocks (点字ブロック) at the 4 pedestrian corners!
-      g.fillStyle = isNight ? 'rgba(250, 204, 21, 0.55)' : '#facc15';
+      g.fillStyle = isNight ? 'rgba(233, 180, 76, 0.52)' : '#e9b44c';
       for (const [bx, bz] of [[-13.4, -13.2], [13.4, -13.2], [-13.4, 13.2], [13.4, 13.2]]) {
         g.fillRect((bx - 1.6) * scale, (bz - 0.55) * scale, 3.2 * scale, 1.1 * scale);
       }
@@ -1166,13 +1167,13 @@
 
       // Stepping-stone mosaic plaza circle at Hachiko Square!
       const hx = toPx(18), hz = toPx(46);
-      g.fillStyle = isNight ? '#2a3356' : '#f4e6cf';
+      g.fillStyle = isNight ? '#354b52' : '#f4e6cf';
       g.beginPath(); g.arc(hx, hz, 12.5 * scale, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = isNight ? '#ffd53d' : '#d4a373';
+      g.strokeStyle = isNight ? '#e0aa3e' : '#d4a373';
       g.lineWidth = 3;
       g.stroke();
       g.beginPath(); g.arc(hx, hz, 7.5 * scale, 0, Math.PI * 2);
-      g.strokeStyle = isNight ? 'rgba(255,213,61,0.35)' : 'rgba(212,163,115,0.5)';
+      g.strokeStyle = isNight ? 'rgba(224,170,62,0.35)' : 'rgba(212,163,115,0.5)';
       g.lineWidth = 2;
       g.stroke();
     }
@@ -1186,14 +1187,14 @@
       for (let i = 1; i < b.pts.length; i++) g.lineTo(toPx(b.pts[i][0]), toPx(b.pts[i][1]));
       g.closePath();
       if (isGround) {
-        g.fillStyle = isNight ? '#252e4d' : '#e7dbc2';
+        g.fillStyle = isNight ? '#2f454d' : '#e7dbc2';
         g.fill();
         g.strokeStyle = isNight ? 'rgba(6, 10, 22, 0.55)' : 'rgba(120, 100, 76, 0.35)';
         g.lineWidth = Math.max(1, 0.35 * scale);
         g.stroke();
       } else {
         const pal = DISTRICT_PALETTE[b.district] || DISTRICT_PALETTE.scramble;
-        g.fillStyle = b.landmark ? '#ff8fab' : '#f5d0a9';
+        g.fillStyle = b.landmark ? '#e8a7b8' : '#f5d0a9';
         g.fill();
         g.strokeStyle = b.landmark ? pal.accentHex : '#a47e5c';
         g.lineWidth = b.landmark ? 1.8 : 0.9;
@@ -1203,7 +1204,7 @@
 
     // Scatter cute pink & yellow flower dots on storybook radar!
     if (!isGround) {
-      const fCols = ['#ff8fab', '#ffd166', '#ffffff', '#cdb4db'];
+      const fCols = ['#e8a7b8', '#ffd166', '#ffffff', '#cdb4db'];
       for (let i = 0; i < 95; i++) {
         const fx = ((i * 73 + 17) % sizePx);
         const fy = ((i * 41 + 29) % sizePx);
@@ -1268,7 +1269,7 @@
 
     if (archetype === 'glass_tower') {
       // Sleek modern Shibuya curtain-wall glass skyscraper
-      g.fillStyle = isNight ? '#111b36' : '#cfe8f7';
+      g.fillStyle = isNight ? '#20343a' : '#cfe7ec';
       g.fillRect(0, 0, 256, 512);
       // Diagonal sky reflection sheen
       if (!isNight) {
@@ -1278,10 +1279,10 @@
       }
       // Horizontal floor spandrel bands & vertical aluminum mullions
       for (let y = 0; y < 512; y += 64) {
-        g.fillStyle = isNight ? '#1e2c52' : '#7ba6c4';
+        g.fillStyle = isNight ? '#2b444a' : '#7ba6c4';
         g.fillRect(0, y, 256, 14);
         for (let x = 0; x < 256; x += 32) {
-          g.fillStyle = isNight ? '#283864' : '#94b8d1';
+          g.fillStyle = isNight ? '#354f57' : '#94b8d1';
           g.fillRect(x, y, 4, 64);
           if (isNight && ((x * 7 + y * 3) % 5 < 3)) {
             g.fillStyle = (x + y) % 128 === 0 ? '#ffe599' : '#7dd3fc';
@@ -1309,7 +1310,7 @@
           const wx = 18 + col * 80;
           g.fillStyle = isNight ? '#ffe082' : '#fff8eb';
           g.beginPath(); g.arc(wx + 28, wy + 22, 24, Math.PI, 0); g.lineTo(wx + 52, wy + 54); g.lineTo(wx + 4, wy + 54); g.closePath(); g.fill();
-          g.fillStyle = isNight ? (((row + col) % 2 === 0) ? '#ffd166' : '#2a2238') : '#8ecae6';
+          g.fillStyle = isNight ? (((row + col) % 2 === 0) ? '#ffd166' : '#33262a') : '#8ecae6';
           g.beginPath(); g.arc(wx + 28, wy + 22, 19, Math.PI, 0); g.lineTo(wx + 47, wy + 50); g.lineTo(wx + 9, wy + 50); g.closePath(); g.fill();
           // Window planter box
           g.fillStyle = '#52b788';
@@ -1318,15 +1319,15 @@
       }
     } else if (archetype === 'modern_terrace') {
       // Minimalist white architectural concrete + warm cedar vertical wood louvers + wide ribbon glass
-      g.fillStyle = isNight ? '#1b2238' : '#faf7f0';
+      g.fillStyle = isNight ? '#263a40' : '#faf7f0';
       g.fillRect(0, 0, 256, 512);
       for (let row = 0; row < 6; row++) {
         const wy = 16 + row * 82;
         // Concrete slab band
-        g.fillStyle = isNight ? '#28324e' : '#e6e0d4';
+        g.fillStyle = isNight ? '#354b52' : '#e6e0d4';
         g.fillRect(0, wy + 54, 256, 12);
         // Wide ribbon window
-        g.fillStyle = isNight ? (row % 2 === 0 ? '#ffd580' : '#131b30') : '#90d4ee';
+        g.fillStyle = isNight ? (row % 2 === 0 ? '#ffd580' : '#20343a') : '#9fcddd';
         g.fillRect(10, wy + 8, 168, 44);
         g.strokeStyle = isNight ? '#334155' : '#4a3b32';
         g.lineWidth = 3;
@@ -1362,7 +1363,7 @@
       }
     } else if (archetype === 'department_grand') {
       // Monumental pale limestone ashlar department store with tall vertical mullions & gold trim
-      g.fillStyle = isNight ? '#1e243a' : '#f3ead8';
+      g.fillStyle = isNight ? '#2b3d42' : '#f3ead8';
       g.fillRect(0, 0, 256, 512);
       // Horizontal limestone bands
       g.fillStyle = isNight ? 'rgba(255,255,255,0.06)' : 'rgba(120,95,65,0.14)';
@@ -1377,7 +1378,7 @@
         const wy = 32 + row * 88;
         for (let col = 0; col < 4; col++) {
           const wx = 14 + col * 60;
-          g.fillStyle = isNight ? (((row + col) % 3 !== 0) ? '#ffe8a3' : '#182038') : '#98c1d9';
+          g.fillStyle = isNight ? (((row + col) % 3 !== 0) ? '#ffe8a3' : '#20343a') : '#98c1d9';
           g.fillRect(wx, wy, 42, 62);
           g.strokeStyle = '#b08968';
           g.lineWidth = 3;
@@ -1389,11 +1390,11 @@
       }
     } else {
       // tokyo_pencil: Authentic lively Tokyo commercial building with balconies & colorful floor accent bars
-      g.fillStyle = isNight ? '#1a223d' : wallHex;
+      g.fillStyle = isNight ? '#263a40' : wallHex;
       g.fillRect(0, 0, 256, 512);
       for (let row = 0; row < 6; row++) {
         const wy = 18 + row * 82;
-        g.fillStyle = isNight ? '#283459' : '#d6ccc2';
+        g.fillStyle = isNight ? '#354f57' : '#d6ccc2';
         g.fillRect(0, wy + 52, 256, 18); // balcony slab
         // Balcony iron railing
         g.fillStyle = isNight ? '#475569' : '#64748b';
@@ -1402,7 +1403,7 @@
         // Sliding commercial windows
         for (let col = 0; col < 3; col++) {
           const wx = 14 + col * 80;
-          g.fillStyle = isNight ? (((row * 3 + col) % 2 === 0) ? '#ffd166' : '#161f38') : winHex;
+          g.fillStyle = isNight ? (((row * 3 + col) % 2 === 0) ? '#ffd166' : '#20343a') : winHex;
           g.fillRect(wx, wy, 64, 42);
           g.strokeStyle = '#4a3b32';
           g.lineWidth = 3;
@@ -1494,10 +1495,10 @@
     const g = c.getContext('2d');
     g.fillStyle = '#fff5f7';
     g.fillRect(0, 0, 256, 256);
-    g.fillStyle = '#ff2a7a';
+    g.fillStyle = '#d96c75';
     g.fillRect(0, 0, 256, 26);
     g.fillRect(0, 230, 256, 26);
-    g.fillStyle = '#ff2a7a';
+    g.fillStyle = '#d96c75';
     g.font = '900 104px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -1614,7 +1615,7 @@
       g.add(cyl);
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.62, h - 3.2, 0.35), new THREE.MeshBasicMaterial({ color: 0x90d4ee }));
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.62, h - 3.2, 0.35), new THREE.MeshBasicMaterial({ color: 0x9fcddd }));
         rib.position.set(Math.sin(a) * (r + 0.06), h * 0.48, Math.cos(a) * (r + 0.06));
         rib.rotation.y = a;
         g.add(rib);
@@ -1629,7 +1630,7 @@
         new THREE.MeshBasicMaterial({ map: drumTex, side: THREE.FrontSide })
       );
       crown.position.y = h + 1.8;
-      const cap = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(r + 0.48, r + 0.48, 0.5, 28), 0xff2a7a, {}, 1.03);
+      const cap = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(r + 0.48, r + 0.48, 0.5, 28), 0xd96c75, {}, 1.03);
       cap.position.y = h + 3.8;
       g.add(crown, cap);
       worldGroup.add(g);
@@ -1682,7 +1683,7 @@
     const jrBandTex = makeJrStationBandTexture();
     const canopyRoof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(15.2, 0.55, 3.2), 0xf8fafc, {}, 1.02);
     canopyRoof.position.set(0, 0.55, 0);
-    const limeBand = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.58, 3.35), new THREE.MeshBasicMaterial({ color: 0x84cc16 }));
+    const limeBand = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.58, 3.35), new THREE.MeshBasicMaterial({ color: 0x7fae6d }));
     limeBand.position.set(0, 0.2, 0);
     const jrSign = new THREE.Mesh(
       new THREE.BoxGeometry(14.6, 3.3, 0.45),
@@ -1777,7 +1778,7 @@
       for (const arch of ARCHETYPES) {
         const pairKey = `${dKey}_${arch}`;
         const dayTex = createArchetypeFacadeTexture(arch, pal.wall, pal.accentHex, pal.win, false);
-        const nightTex = createArchetypeFacadeTexture(arch, '#1e2747', pal.accentHex, '#131a33', true);
+        const nightTex = createArchetypeFacadeTexture(arch, '#2b444a', pal.accentHex, '#20343a', true);
         const roofCol = arch === 'traditional_machiya' ? 0x334155
           : arch === 'glass_tower' ? 0x94a3b8
           : arch === 'brick_boutique' ? 0xc26d53
@@ -2208,7 +2209,7 @@
     nApron.position.set(northGatePos.x, 0.05, northGatePos.z - 0.8);
     const nGlow = new THREE.Mesh(
       new THREE.RingGeometry(2.1, 2.45, 24),
-      new THREE.MeshBasicMaterial({ color: 0x47ff9c, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x8fc79b, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
     );
     nGlow.rotation.x = -Math.PI / 2;
     nGlow.position.set(northGatePos.x, 0.07, northGatePos.z - 0.8);
@@ -2231,7 +2232,7 @@
       groundMesh.material.needsUpdate = true;
       if (groundMesh.parent) {
         const skirt = groundMesh.parent.children.find((c) => c.userData && c.userData.isHorizonSkirt);
-        if (skirt && skirt.material) skirt.material.color.setHex(isNight ? 0x11152c : 0xefe6d5);
+        if (skirt && skirt.material) skirt.material.color.setHex(isNight ? 0x263a40 : 0xefe6d5);
       }
     }
     for (const pair of Object.values(buildingMatPairs)) {
@@ -2327,7 +2328,7 @@
       g.strokeStyle = '#db2777';
       g.lineWidth = 6;
       g.beginPath(); g.moveTo(26, 76); g.lineTo(230, 76); g.stroke();
-      const cols = ['#ff2a7a', '#38bdf8', '#fbbf24', '#a855f7'];
+      const cols = ['#d96c75', '#38bdf8', '#fbbf24', '#83759a'];
       cols.forEach((col, i) => {
         g.fillStyle = col;
         g.fillRect(38 + i * 48, 86, 34, 108);
@@ -2336,7 +2337,7 @@
       });
       g.fillStyle = 'rgba(255,255,255,0.32)';
       g.beginPath(); g.moveTo(0, 0); g.lineTo(130, 0); g.lineTo(0, 180); g.closePath(); g.fill();
-      g.strokeStyle = '#ff2a7a';
+      g.strokeStyle = '#d96c75';
       g.lineWidth = 10;
       g.strokeRect(5, 5, 246, 246);
     } else if (kind === 'fashion_seibu') {
@@ -2430,7 +2431,7 @@
     } else if (kind === 'manga_rack') {
       g.fillStyle = '#4c1d95';
       g.fillRect(0, 0, 256, 256);
-      const colors = ['#ef4444', '#38bdf8', '#fbbf24', '#22c55e', '#f472b6', '#a855f7', '#fb923c', '#ffffff'];
+      const colors = ['#ef4444', '#38bdf8', '#fbbf24', '#22c55e', '#f472b6', '#83759a', '#fb923c', '#ffffff'];
       for (let r = 0; r < 3; r++) {
         g.fillStyle = '#2e1065';
         g.fillRect(8, 12 + r * 80, 240, 68);
@@ -2494,7 +2495,7 @@
       shop_cinema:   { wall: 0x271822, frame: 0xf59e0b, door: 0xbe123c, glass: glassWarm,    roof: 'marquee',  vert: '映画館',   vBg: '#be123c', vFg: '#ffd166' },
       shop_markcity: { wall: 0xb07546, frame: 0x4a2c17, door: 0x6f4528, glass: glassWarm,    roof: 'awning',   vert: '珈琲店',   vBg: '#4a2c17', vFg: '#fef3c7' },
       shop_bic:      { wall: 0xf8fafc, frame: 0xe11d48, door: 0x0284c7, glass: texBicWin,    roof: 'flat_col', vert: '家電カメラ', vBg: '#e11d48', vFg: '#fef08a' },
-      shop_109:      { wall: 0xfff0f6, frame: 0xff2a7a, door: 0xff5c8a, glass: tex109Win,    roof: 'canopy',   vert: '109',      vBg: '#ff2a7a', vFg: '#ffffff' },
+      shop_109:      { wall: 0xfff0f6, frame: 0xd96c75, door: 0xff5c8a, glass: tex109Win,    roof: 'canopy',   vert: '109',      vBg: '#d96c75', vFg: '#ffffff' },
       shop_seibu:    { wall: 0xfffaf0, frame: 0xd97706, door: 0xb45309, glass: texSeibuWin,  roof: 'canopy',   vert: '西武百貨', vBg: '#fffdf7', vFg: '#b45309' },
       shop_hotel:    { wall: 0x3b1838, frame: 0xf59e0b, door: 0x78350f, glass: glassWarm,    roof: 'portico',  vert: 'ホテル',   vBg: '#3b1838', vFg: '#ffd166' },
       shop_clinic:   { wall: 0xf0f9ff, frame: 0x0284c7, door: 0x0ea5e9, glass: texClinicWin, roof: 'canopy',   vert: 'クリニック', vBg: '#0284c7', vFg: '#ffffff' },
@@ -2920,7 +2921,7 @@
         ['#fffdf7', '#e63946'], ['#fef3c7', '#b45309'], ['#e0f2fe', '#0284c7'],
         ['#fce7f3', '#db2777'], ['#dcfce7', '#15803d'], ['#ede9fe', '#6d28d9']
       ];
-      const decoColors = ['#ff8fab', '#74c69d', '#ffb703', '#38bdf8', '#c084fc', '#e07a5f'];
+      const decoColors = ['#e8a7b8', '#74c69d', '#ffb703', '#38bdf8', '#c084fc', '#e07a5f'];
       const glowCols = [0xffe8a3, 0xffd6e0, 0xd6f0ff, 0xfff3c4];
       const awningTexCache = new Map();
       const vertTexCache = new Map();

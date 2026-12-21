@@ -110,7 +110,7 @@
     10: '신화의 만렙 왕왕이',
     11: '스크램블의 수호자',
     12: '언령 검객',
-    13: '네온 거리의 현자',
+    13: '밤거리의 현자',
     14: '요요기의 바람',
     15: '미궁의 등불',
     16: '경어 대가',
@@ -174,7 +174,7 @@
     { type: 'HUNT', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '요요기 순찰', description: '몬스터 3마리 처치 (이름 단어가 복습 덱에 등록돼요)', icon: 'sword' },
     { type: 'GATHER', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '숲길 채집', description: '재료 3회 채집 (재료 단어가 복습 덱에 등록돼요)', icon: 'bag' },
 
-    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '네온 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: 'target' },
+    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '간판 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: 'target' },
     { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: 'walk' },
     { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: 'book' },
     { type: 'HUNT', requirement: 8, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '언령 토벌대', description: '몬스터 8마리 처치', icon: 'sword' },
@@ -4748,7 +4748,7 @@
         correct: idx === q.quiz.correctIndex
       }));
       return {
-        bossHtml: `<span style="font-size:calc(11px * var(--ui-font-scale, 1));color:#ffd53d;display:block">[${escapeHtml(q.animeTitleKo)} · ${escapeHtml(q.characterJa)}]</span>${buildRubyHtml(q.quoteJa, q.quoteReading, showPitch)}`,
+        bossHtml: `<span style="font-size:calc(11px * var(--ui-font-scale, 1));color:#e0aa3e;display:block">[${escapeHtml(q.animeTitleKo)} · ${escapeHtml(q.characterJa)}]</span>${buildRubyHtml(q.quoteJa, q.quoteReading, showPitch)}`,
         kr: `${q.quoteKo} — Q: ${q.quiz.question}`,
         tts: q.quoteJa,
         audio: q.audio,
@@ -4778,7 +4778,7 @@
         const q = pickRandom(lesson.quiz);
         const firstLine = lesson.dialogue && lesson.dialogue[0];
         return {
-          bossHtml: `<span style="font-size:calc(11px * var(--ui-font-scale, 1));color:#00f0ff;display:block">[경어 패링 · ${escapeHtml(lesson.title)}]</span>${firstLine ? buildRubyHtml(firstLine.text, firstLine.pronunciation, showPitch) : escapeHtml(q.question)}`,
+          bossHtml: `<span style="font-size:calc(11px * var(--ui-font-scale, 1));color:#5b9db8;display:block">[경어 패링 · ${escapeHtml(lesson.title)}]</span>${firstLine ? buildRubyHtml(firstLine.text, firstLine.pronunciation, showPitch) : escapeHtml(q.question)}`,
           kr: `${firstLine ? firstLine.translation + ' — ' : ''}${q.question}`,
           tts: firstLine ? firstLine.text : q.answer,
           audio: lesson.audioFiles ? lesson.audioFiles[0] : null,

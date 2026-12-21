@@ -15,20 +15,25 @@
       const em = src.emissive ? src.emissive.clone() : new THREE.Color(0x000000);
       const emInt = typeof src.emissiveIntensity === 'number' ? src.emissiveIntensity : 0;
 
-      // Lift very metallic chrome/gold tones slightly so they look vibrant without an envMap!
+      // Cycle 70: loaded models join the same saturation budget as the
+      // procedural town. A small desaturation keeps authored colours
+      // recognisable without letting accessories out-shout the street.
+      col.offsetHSL(0, -0.06, 0.01);
       if (src.metalness && src.metalness > 0.5) {
-        col.offsetHSL(0, 0.04, 0.06);
+        col.offsetHSL(0, -0.03, 0.04);
       }
 
-      if (emInt >= 0.7) {
-        // Bright glowing LED / bulb / neon / lantern parts stay vivid self-lit
-        child.material = new THREE.MeshBasicMaterial({ color: em.clone().lerp(col, 0.35) });
+      if (emInt >= 0.85) {
+        // Lanterns and sign bulbs stay self-lit, softened toward paper.
+        child.material = new THREE.MeshBasicMaterial({
+          color: em.clone().lerp(new THREE.Color(0xfff7e8), 0.25)
+        });
       } else {
         child.material = new THREE.MeshToonMaterial({
           color: col,
           gradientMap: grad,
           emissive: em,
-          emissiveIntensity: emInt * 0.65
+          emissiveIntensity: emInt * 0.5
         });
       }
       child.castShadow = false;

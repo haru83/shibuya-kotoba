@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#090b18">
+  <meta name="theme-color" content="#fff7e8">
   <meta name="description" content="가입 없이 링크 하나로 바로 플레이. 3D 시부야를 돌아다니며 일본어 단어를 모으고, 음성 NPC와 회화하고, 오늘의 단어 5개를 완성해보세요.">
   <meta property="og:title" content="시부야 코토바 | 3D 시부야에서 일본어 단어 수집 게임">
   <meta property="og:description" content="가입 없이 링크 하나로 바로 플레이. 3D 시부야를 돌아다니며 일본어 단어를 모으고, 음성 NPC와 회화하고, 오늘의 단어 5개를 완성해보세요.">
@@ -26,23 +26,23 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c80">
-  <script defer src="js/lib/three.min.js?v=c80"></script>
-  <script defer src="js/data.js?v=c80"></script>
-  <script defer src="js/voice-manifest.js?v=c80"></script>
-  <script defer src="js/audio.js?v=c80"></script>
-  <script defer src="js/save-sync.js?v=c80"></script>
-  <script defer src="js/study-engine.js?v=c80"></script>
+  <link rel="stylesheet" href="css/style.css?v=c81">
+  <script defer src="js/lib/three.min.js?v=c81"></script>
+  <script defer src="js/data.js?v=c81"></script>
+  <script defer src="js/voice-manifest.js?v=c81"></script>
+  <script defer src="js/audio.js?v=c81"></script>
+  <script defer src="js/save-sync.js?v=c81"></script>
+  <script defer src="js/study-engine.js?v=c81"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c80"></script>
-  <script defer src="js/asset-loader.js?v=c80"></script>
-  <script defer src="js/shibuya-map.js?v=c80"></script>
-  <script defer src="js/shibuya-props.js?v=c80"></script>
-  <script defer src="js/npc-system.js?v=c80"></script>
-  <script defer src="js/game.js?v=c80"></script>
-  <script defer src="js/boot-loader.js?v=c80"></script>
-  <script defer src="js/pwa-install.js?v=c80"></script>
-  <script defer src="js/daily-share.js?v=c80"></script>
+  <script defer src="js/toon.js?v=c81"></script>
+  <script defer src="js/asset-loader.js?v=c81"></script>
+  <script defer src="js/shibuya-map.js?v=c81"></script>
+  <script defer src="js/shibuya-props.js?v=c81"></script>
+  <script defer src="js/npc-system.js?v=c81"></script>
+  <script defer src="js/game.js?v=c81"></script>
+  <script defer src="js/boot-loader.js?v=c81"></script>
+  <script defer src="js/pwa-install.js?v=c81"></script>
+  <script defer src="js/daily-share.js?v=c81"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -117,26 +117,26 @@
         <div class="title-top-row">
           <div id="title-shiba-slot" class="title-shiba-slot"></div>
           <div class="title-top-meta">
-            <div class="title-badge">3D SHIBUYA OPEN WORLD</div>
+            <div class="title-badge">시부야에서 배우는 일본어</div>
             <div id="title-profile-summary" class="title-profile-summary">LV.1 초보 왕왕이</div>
           </div>
         </div>
-        <h1 class="title-logo">KOTOBA<span class="accent">:</span>SHIBUYA</h1>
-        <p class="title-sub">言霊アクション × 渋谷オープンワールド 日本語学習</p>
-        <p class="title-value">가입 없이 바로 플레이 · 오늘의 단어 5개로 약 3분 학습 · 3D 시부야에서 일본어 단어 852개 수집</p>
+        <h1 class="title-logo">시부야 <span class="accent">코토바</span></h1>
+        <p class="title-sub">渋谷ことば · 거리를 걸으며 단어를 모으는 일본어 게임</p>
+        <p class="title-value">가입 없이 바로 시작해요. 오늘의 단어 5개를 모으고, 시부야 곳곳에서 일본어 단어 852개를 발견해 보세요.</p>
         <div id="title-season-badge" class="title-season-badge hidden" role="status"></div>
         <div class="title-features">
-          <span>실제 시부야 3D 거리 탐험</span>
-          <span id="title-npc-chip">음성 NPC 61명과 회화</span>
-          <span>잊기 전에 복습 · 작문 첨삭</span>
+          <span>3D 시부야 산책</span>
+          <span id="title-npc-chip">음성 NPC 61명</span>
+          <span>복습과 작문</span>
         </div>
         <div class="title-actions">
           <button id="btn-start-game" class="btn-primary-hero" type="button">
-            START SHIBUYA <span class="jp-sub">渋谷へ</span>
+            시부야로 출발 <span class="jp-sub">渋谷へ</span>
           </button>
           <button id="btn-title-leveltest" class="btn-secondary-hero" type="button">
             <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg>
-            <span>1분 일본어 실전 레벨 테스트</span>
+            <span>1분 레벨 테스트</span>
           </button>
         </div>
         <div id="pwa-install-card" class="pwa-install-card hidden" role="status" aria-live="polite">
@@ -150,7 +150,7 @@
           <button id="btn-boot-retry" class="btn-boot-retry hidden" type="button">다시 시도</button>
           <button id="btn-boot-reload" class="btn-boot-retry hidden" type="button">새로고침</button>
         </div>
-        <p class="title-hint">좌측 스틱 이동 / 우측 드래그 카메라 / 疾 버튼·Shift 대시 회피 / 斬 3연격 콤보</p>
+        <p class="title-hint">왼쪽 스틱으로 걷고, 화면을 드래그해 둘러보세요.</p>
       </div>
     </div>
 
@@ -222,7 +222,7 @@
             <button id="btn-audio" class="util-btn active" type="button" title="사운드 토글" aria-label="사운드 토글"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-note"></use></svg></button>
             <button id="btn-photo" class="util-btn" type="button" title="현재 장면 사진 카드 만들기 (C)" aria-label="사진 카드 만들기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-camera"></use></svg></button>
             <button id="btn-controls" class="util-btn" type="button" title="조작 설정 (카메라 감도·자동 정렬)" aria-label="조작 설정"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-compass"></use></svg></button>
-            <button id="btn-phone" class="util-btn phone-btn" type="button" title="KOTOBA OS 학습 스마트폰" aria-label="학습 스마트폰 열기">
+            <button id="btn-phone" class="util-btn phone-btn" type="button" title="코토바 노트 열기" aria-label="학습 스마트폰 열기">
               <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-phone"></use></svg><span id="phone-badge" class="phone-badge hidden">0</span>
             </button>
             <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button" title="시부야 거리로 나가기" aria-label="시부야 거리로 나가기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-door"></use></svg></button>
@@ -405,7 +405,7 @@
     <!-- SENTENCE OUGI MODAL (文章奥義: 어순 조합 + 직접 작문 오의) -->
     <div id="ougi-modal" class="overlay-modal hidden">
       <div class="ougi-panel">
-        <div class="panel-eyebrow">文章奥義 // SENTENCE OUGI</div>
+        <div class="panel-eyebrow">文章奥義 · 문장 오의</div>
         <div class="ougi-mode-tabs">
           <button type="button" class="ougi-mode-btn active" data-ougi-mode="chips"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-puzzle"></use></svg> 어순 조합</button>
           <button type="button" class="ougi-mode-btn" data-ougi-mode="write"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-pen"></use></svg> 직접 작문 오의</button>
@@ -479,7 +479,7 @@
     <!-- BOSS SPEECH-WAVE PARRY QTE MODAL -->
     <div id="parry-modal" class="parry-overlay hidden">
       <div class="parry-wave-box">
-        <div class="parry-eyebrow">言霊波 // SPEECH-WAVE PARRY</div>
+        <div class="parry-eyebrow">言霊波 · 경어 패링</div>
         <div class="parry-boss-line" id="parry-boss-line"></div>
         <div class="parry-boss-kr" id="parry-boss-kr"></div>
       </div>
@@ -499,7 +499,7 @@
     <div id="phone-modal" class="phone-overlay hidden">
       <div class="phone-frame">
         <div class="phone-notch">
-          <span>KOTOBA OS 4.0 · 왕왕</span>
+          <span>코토바 노트 · 왕왕</span>
           <button id="btn-phone-close" class="phone-close" type="button" aria-label="스마트폰 닫기">✕</button>
         </div>
         <div class="phone-tabs phone-tabs-6">
@@ -512,7 +512,7 @@
         </div>
         <div id="phone-body" class="phone-body"></div>
         <div class="phone-footer">
-          <span>SHIBUYA PURIFICATION</span>
+          <span>시부야 정화도</span>
           <div class="phone-prog"><div id="phone-prog-fill" style="--p:0"></div></div>
           <span id="phone-prog-pct">--</span>
         </div>

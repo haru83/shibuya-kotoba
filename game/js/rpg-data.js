@@ -235,7 +235,7 @@
     {
       id: 'take_katana', tier: 2, requiresWeaponId: 'bokuto',
       nameJa: '竹の言霊刀', reading: 'たけのことだまとう', nameKo: '대나무 언령도',
-      atk: 28, critBonus: 0.05, color: 0x47ff9c, glowColor: 0x47ff9c,
+      atk: 28, critBonus: 0.05, color: 0x8fc79b, glowColor: 0x8fc79b,
       yenCost: 2500, materials: { take: 3, sumi_drop: 3 },
       descKo: '요요기 대나무와 먹물로 제련한 경쾌한 초급 언령도.'
     },
@@ -249,14 +249,14 @@
     {
       id: 'kagura_silver', tier: 4,
       nameJa: '銀の神楽刀', reading: 'ぎんのかぐらとう', nameKo: '은빛 카구라 도',
-      atk: 58, critBonus: 0.15, color: 0x00f0ff, glowColor: 0x7df9ff,
+      atk: 58, critBonus: 0.15, color: 0x8fb4c2, glowColor: 0x7df9ff,
       yenCost: 0, grantOnly: true, materials: { kotodama_stone: 5, koshi_scroll: 4, tengu_feather: 1 },
       descKo: '10F 수호자 격파 보상. 다이텐구의 힘을 담은 신성한 은빛 카타나.'
     },
     {
       id: 'shibuya_legend', tier: 5, requiresWeaponId: 'kagura_silver',
       nameJa: '渋谷・言霊真打', reading: 'しぶや・ことだましんうち', nameKo: '시부야 언령진타',
-      atk: 82, critBonus: 0.22, color: 0xffd53d, glowColor: 0xffe066,
+      atk: 82, critBonus: 0.22, color: 0xe9b44c, glowColor: 0xffe066,
       yenCost: 60000, materials: { kitsunebi_orb: 4, oni_horn: 4, kotodama_stone: 6 },
       descKo: '시부야의 모든 언령이 깃든 전설의 최종 카타나.'
     }
@@ -450,32 +450,32 @@
     {
       id: 'subway', minFloor: 1, maxFloor: 5,
       nameJa: '廃駅トンネル', reading: 'はいえきトンネル', nameKo: '지하철 폐역 터널',
-      floorColor: 0x334155, wallColor: 0x1e293b, accentColor: 0x38bdf8, fogColor: 0x0f172a,
-      oreColor: 0x64748b, oreCrystal: 0x38bdf8,
+      floorColor: 0x46545a, wallColor: 0x2b444a, accentColor: 0x8fb4c2, fogColor: 0x20343a,
+      oreColor: 0x7a8580, oreCrystal: 0x9fcddd,
       mobs: ['slime', 'bat', 'tanuki', 'karasu', 'karakasa', 'bake_neko'],
       jlptHint: 'N5'
     },
     {
       id: 'moss', minFloor: 6, maxFloor: 10,
       nameJa: '苔むす代々木洞窟', reading: 'こけむすよよぎどうくつ', nameKo: '요요기 이끼 동굴',
-      floorColor: 0x2d4a3e, wallColor: 0x1b3329, accentColor: 0x47ff9c, fogColor: 0x0d2219,
-      oreColor: 0x4b5563, oreCrystal: 0x47ff9c,
+      floorColor: 0x40584a, wallColor: 0x2b4237, accentColor: 0x8fc79b, fogColor: 0x22362d,
+      oreColor: 0x6f7a70, oreCrystal: 0xa8d5b5,
       mobs: ['tanuki', 'mushroom', 'fude', 'bat', 'karasu', 'kodama', 'bake_chochin', 'bake_neko', 'karakasa'],
       jlptHint: 'N5~N4'
     },
     {
       id: 'shrine', minFloor: 11, maxFloor: 15,
       nameJa: '紅鳥居の石窟', reading: 'べにとりいのせっくつ', nameKo: '붉은 도리이 석굴',
-      floorColor: 0x3f2328, wallColor: 0x281418, accentColor: 0xff5c8a, fogColor: 0x1c0b10,
-      oreColor: 0x57534e, oreCrystal: 0xffd166,
+      floorColor: 0x59413d, wallColor: 0x3d2c2e, accentColor: 0xd96c75, fogColor: 0x33262a,
+      oreColor: 0x7a6a62, oreCrystal: 0xe9b44c,
       mobs: ['fude', 'golem', 'kitsunebi', 'kodama', 'yuki_onna', 'raiju', 'bake_chochin', 'nopperabo'],
       jlptHint: 'N4~N3'
     },
     {
       id: 'archive', minFloor: 16, maxFloor: 20,
-      nameJa: '電脳書道・深淵書庫', reading: 'でんのうしょどう・しんえんしょこ', nameKo: '네온 서예 심연 고서고',
-      floorColor: 0x1c1b36, wallColor: 0x111026, accentColor: 0x00f0ff, fogColor: 0x090818,
-      oreColor: 0x334155, oreCrystal: 0xff2a7a,
+      nameJa: '墨書・深淵書庫', reading: 'ぼくしょ・しんえんしょこ', nameKo: '먹빛 서예 심연 고서고',
+      floorColor: 0x3d3a45, wallColor: 0x2a2833, accentColor: 0x9fcddd, fogColor: 0x24222d,
+      oreColor: 0x5d6470, oreCrystal: 0xe8a7b8,
       mobs: ['golem', 'kitsunebi', 'oni', 'rokurokubi', 'jorogumo', 'shikigami', 'yuki_onna', 'raiju', 'nopperabo'],
       jlptHint: 'N3~N2'
     }

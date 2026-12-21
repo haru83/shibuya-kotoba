@@ -335,7 +335,7 @@
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.12, 0.14, 12), Toon.toonMat(0xe63946));
       Toon.addOutline(bowl, 1.06, 0x2d2424);
       const soup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+        new THREE.MeshBasicMaterial({ color: 0xe9b44c }));
       soup.position.y = 0.06;
       g.add(bowl, soup);
     } else if (kind === 'sit_laptop') {
@@ -388,7 +388,7 @@
 
     const isSeated = cfg.pose === 'sit';
     const act = activity || { kind: isSeated ? 'sit_read' : 'stand_phone', motion: null };
-    const outfitMat = Toon.toonMat(cfg.outfit || 0x38bdf8);
+    const outfitMat = Toon.toonMat(cfg.outfit || 0x6fa8bd);
     const skinMat = Toon.toonMat(0xffe1c6);
     const darkMat = Toon.toonMat(0x2d2424);
     const pantsMat = Toon.toonMat(0x4a5568);
@@ -488,7 +488,7 @@
       cap.position.y = 0.28;
       headGroup.add(cap);
     } else if (cfg.hat === 'beret') {
-      const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.14, 10), Toon.toonMat(0xff5c8a));
+      const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.14, 10), Toon.toonMat(0xd96c75));
       beret.position.set(0.05, 0.3, 0);
       beret.rotation.z = -0.2;
       headGroup.add(beret);
@@ -501,7 +501,7 @@
     const prop = buildActivityProp(act.kind);
     if (prop) bodyGroup.add(prop);
 
-    const col = completed ? 0x40c057 : (cfg.type === 'anime' ? 0xff5c8a : 0xffb703);
+    const col = completed ? 0x40c057 : (cfg.type === 'anime' ? 0xd96c75 : 0xffb703);
     const ringMat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 20), ringMat);
     ring.rotation.x = -Math.PI / 2;
@@ -980,7 +980,7 @@
         glass.position.set(gx, 1.72, -2.55);
         const mon = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.56, 0.42, 0.08), 0x1e293b, {}, 1.06);
         mon.position.set(gx + 0.45, 1.44, -3.1);
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.34), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.34), new THREE.MeshBasicMaterial({ color: 0x6fa8bd }));
         scr.position.set(gx + 0.45, 1.44, -3.05);
         const num = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.26, 0.06), new THREE.MeshBasicMaterial({ color: 0x1d4ed8 }));
         num.position.set(gx, 2.28, -2.55);
@@ -1018,7 +1018,7 @@
       shield.position.set(0, 1.56, -2.55);
       group.add(counter, mintTop, shield);
       // Colorful OTC medicine baskets on counter
-      for (const [bx, col] of [[-2.3, 0x22c55e], [2.3, 0x38bdf8]]) {
+      for (const [bx, col] of [[-2.3, 0x22c55e], [2.3, 0x6fa8bd]]) {
         const basket = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.75, 0.34, 0.55), col, {}, 1.06);
         basket.position.set(bx, 1.35, -2.85);
         group.add(basket);
@@ -1043,7 +1043,7 @@
       pinkTop.position.set(0, 1.06, -3.0);
       const vase = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.12, 0.36, 10), 0xfbbf24, {}, 1.06);
       vase.position.set(2.1, 1.28, -3.0);
-      const flw = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(0.28, 1), 0xff5c8a, {}, 1.05);
+      const flw = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(0.28, 1), 0xd96c75, {}, 1.05);
       flw.position.set(2.1, 1.62, -3.0);
       group.add(bar, pinkTop, vase, flw);
       const menuTex = makeBoardTexture('✂️ SALON MENU', ['カット      ¥4,500', 'カラー      ¥6,800', 'トリートメント ¥3,200'], '#fff5f8', '#ec4899', '#db2777', '#3b2f2f');
@@ -1055,7 +1055,7 @@
       prodShelf.position.set(8.2, 1.05, 2.6);
       group.add(prodShelf);
       for (let i = 0; i < 4; i++) {
-        const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.34, 8), Toon.toonMat([0xff5c8a, 0x38bdf8, 0xfbbf24, 0xa855f7][i]));
+        const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.34, 8), Toon.toonMat([0xd96c75, 0x6fa8bd, 0xfbbf24, 0x83759a][i]));
         bot.position.set(7.95, 1.55, 1.9 + i * 0.45);
         group.add(bot);
       }
@@ -1072,7 +1072,7 @@
       carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.04, 0);
       const booth = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 1.08, 1.15), 0x4c1d3d, {}, 1.03);
       booth.position.set(0, 0.54, -2.9);
-      const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.14, 1.25), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.14, 1.25), new THREE.MeshBasicMaterial({ color: 0xe9b44c }));
       goldTrim.position.set(0, 1.12, -2.9);
       // Giant Glowing Cinema Poster/Trailer Boards on back & side walls!
       const mov1 = makeBoardTexture('🎬 NOW SHOWING', ['渋谷大冒険 THE MOVIE', 'SCREEN 1 · 14:30', 'IMAX 3D 公開中！'], '#1e1b4b', '#fbbf24', '#fde047', '#ffffff');
@@ -1109,7 +1109,7 @@
       // HOTEL LOBBY INTERIOR: Concierge Desk + Brass Key Cubbies + World Clocks + Trolley + Plush Sofas!
       const desk = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.4, 1.12, 1.25), 0x4c1d3d, {}, 1.03);
       desk.position.set(0, 0.56, -2.85);
-      const goldTop = new THREE.Mesh(new THREE.BoxGeometry(7.55, 0.14, 1.35), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      const goldTop = new THREE.Mesh(new THREE.BoxGeometry(7.55, 0.14, 1.35), new THREE.MeshBasicMaterial({ color: 0xe9b44c }));
       goldTop.position.set(0, 1.16, -2.85);
       const bell = Toon.makeOutlinedMesh(new THREE.SphereGeometry(0.14, 10, 8), 0xfbbf24, {}, 1.06);
       bell.scale.set(1, 0.6, 1); bell.position.set(1.6, 1.28, -2.55);
@@ -1146,7 +1146,7 @@
       skyTop.position.set(0, 1.14, -2.85);
       const mon = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.65, 0.48, 0.08), 0x1e293b, {}, 1.06);
       mon.position.set(1.8, 1.44, -2.9);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.38), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.38), new THREE.MeshBasicMaterial({ color: 0x6fa8bd }));
       scr.position.set(1.8, 1.44, -2.85);
       const eyeTex = makeBoardTexture('👁️ 視力検査表', ['C    Ɔ    ∩', 'C  ∪  Ɔ  ∩', 'c ɔ ∩ ∪ c ɔ'], '#ffffff', '#0284c7', '#0369a1', '#0f172a');
       const hrsTex = makeBoardTexture('🏥 診療案内', ['受付 9:00 - 18:00', '内科 · 小児科', '保険証をご提示ください'], '#f0f9ff', '#0284c7', '#0369a1', '#1e293b');
@@ -1186,7 +1186,7 @@
       const lfRack = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.75, 2.2, 3.2), 0x64748b, {}, 1.03);
       lfRack.position.set(-8.1, 1.1, -0.4);
       group.add(lfRack);
-      const bagCols = [0xef4444, 0x38bdf8, 0xf59e0b, 0x22c55e, 0xa855f7];
+      const bagCols = [0xef4444, 0x6fa8bd, 0xf59e0b, 0x22c55e, 0x83759a];
       for (let i = 0; i < 5; i++) {
         const item = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.45, 0.42, 0.48), bagCols[i], {}, 1.06);
         item.position.set(-7.9, 0.65 + (i % 2) * 0.85, -1.5 + i * 0.65);
@@ -1218,7 +1218,7 @@
         tbl.position.set(rx, 0.45, rz);
         const tv = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.75, 1.05, 0.12), 0x1e293b, {}, 1.05);
         tv.position.set(rx, 1.48, rz);
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.85), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.85), new THREE.MeshBasicMaterial({ color: 0x6fa8bd }));
         scr.position.set(rx, 1.48, rz + 0.08);
         group.add(tbl, tv, scr);
       }
@@ -1229,14 +1229,14 @@
       const accentTop = new THREE.Mesh(new THREE.BoxGeometry(6.95, 0.12, 1.25), accentMat);
       accentTop.position.set(0, 1.08, -2.9);
       group.add(counter, accentTop);
-      const fTex1 = makeBoardTexture('🛍️ 109 SPRING', ['新作コレクション', '全品試着OK！', '限定ショッパー進呈'], '#fff0f6', '#ff2a7a', '#db2777', '#3b2f2f');
+      const fTex1 = makeBoardTexture('🛍️ 109 SPRING', ['新作コレクション', '全品試着OK！', '限定ショッパー進呈'], '#fff0f6', '#d96c75', '#db2777', '#3b2f2f');
       backW.add(makeWallArtPanel(fTex1, 3.2, 1.9, -5.6, 3.25, -6.72, 0));
       backW.add(makeWallArtPanel(fTex1, 3.2, 1.9, 5.6, 3.25, -6.72, 0));
       for (const rx of [-7.9, 7.9]) {
-        const bar = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), 0xff5c8a, {}, 1.05);
+        const bar = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), 0xd96c75, {}, 1.05);
         bar.rotation.x = Math.PI / 2; bar.position.set(rx, 1.9, 0.4);
         group.add(bar);
-        [0xff5c8a, 0x38bdf8, 0xfbbf24, 0xa855f7].forEach((c, i) => {
+        [0xd96c75, 0x6fa8bd, 0xfbbf24, 0x83759a].forEach((c, i) => {
           const item = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.38, 1.05, 0.52), c, {}, 1.05);
           item.position.set(rx, 1.28, -0.75 + i * 0.72);
           group.add(item);
@@ -1321,7 +1321,7 @@
         group.add(noren);
       }
       for (const lx of [-4.4, 4.4]) {
-        const lnt = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+        const lnt = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xe9b44c }));
         lnt.scale.set(0.85, 1.3, 0.85);
         lnt.position.set(lx, 3.6, -2.55);
         group.add(lnt);
@@ -1334,7 +1334,7 @@
       kenFace.position.set(-7.2, 1.32, 4.04);
       const waterDisp = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.85, 1.65, 0.72), 0xe2e8f0, {}, 1.04);
       waterDisp.position.set(7.2, 0.82, 3.6);
-      const jug = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.52, 12), 0x38bdf8, {}, 1.05);
+      const jug = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.52, 12), 0x6fa8bd, {}, 1.05);
       jug.position.set(7.2, 1.92, 3.6);
       group.add(kenBody, kenFace, waterDisp, jug);
     } else if (theme === 'office') {
@@ -1456,7 +1456,7 @@
       group.add(bonsai);
     } else {
       // MANGA CAFE & DOJO HIDEOUT: Calligraphy Scrolls + 6 Colorful Bookshelves + Blender Manga Stack & Katana!
-      const shelfCols = [0xff5c8a, 0x38bdf8, 0xffd166, 0x74c69d, 0xc084fc];
+      const shelfCols = [0xd96c75, 0x6fa8bd, 0xe9b44c, 0x7fb98e, 0xa97884];
       for (let i = 0; i < 4; i++) {
         const sx = -6.0 + i * 4.0;
         const caseMesh = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 2.8, 0.65), 0x6f4e37, {}, 1.03);
@@ -1575,7 +1575,7 @@
         jpLabel: `読む · ${boardJa}`, subLabel: `${boardKo} 읽기 · 단어 등록`,
         boardJa, boardKo, word: layout.word
       });
-      ring(bx, bz, 0xffd166);
+      ring(bx, bz, 0xe9b44c);
       const [dx, dz] = layout.display;
       indoorProps.push({
         id: shop.id + '_display', kind: 'display', shopId: shop.id, x: dx, z: dz,
@@ -1601,7 +1601,7 @@
     exitMat.position.set(exitMatPos.x, 0.05, exitMatPos.z);
     const exitRing = new THREE.Mesh(
       new THREE.RingGeometry(1.1, 1.35, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xe9b44c, side: THREE.DoubleSide })
     );
     exitRing.rotation.x = -Math.PI / 2;
     exitRing.position.set(exitMatPos.x, 0.07, exitMatPos.z);
@@ -1698,7 +1698,7 @@
       );
       if (done !== n.completed) {
         n.completed = done;
-        const col = done ? 0x40c057 : (n.type === 'anime' ? 0xff5c8a : 0xffb703);
+        const col = done ? 0x40c057 : (n.type === 'anime' ? 0xd96c75 : 0xffb703);
         n.model.ringMat.color.setHex(col);
         n.model.gemMat.color.setHex(col);
         n.labelEl.classList.toggle('done', done);

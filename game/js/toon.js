@@ -5,9 +5,9 @@
   function getToonGradient() {
     if (cachedGradient) return cachedGradient;
     const data = new Uint8Array([
-      138, 134, 152, 255,
-      192, 190, 202, 255,
-      235, 234, 240, 255,
+      150, 146, 138, 255,
+      198, 194, 184, 255,
+      238, 235, 226, 255,
       255, 255, 255, 255
     ]);
     const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
@@ -27,9 +27,9 @@
     c.height = 64;
     const g = c.getContext('2d');
     const grad = g.createRadialGradient(32, 32, 4, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(32, 44, 58, 0.42)');
-    grad.addColorStop(0.6, 'rgba(32, 44, 58, 0.22)');
-    grad.addColorStop(1, 'rgba(32, 44, 58, 0)');
+    grad.addColorStop(0, 'rgba(73, 58, 39, 0.34)');
+    grad.addColorStop(0.6, 'rgba(73, 58, 39, 0.18)');
+    grad.addColorStop(1, 'rgba(73, 58, 39, 0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
     cachedShadowTex = new THREE.CanvasTexture(c);
@@ -68,7 +68,7 @@
     }
 
     // Accent architectural trim stripe
-    g.fillStyle = accentHex || '#ff8fab';
+    g.fillStyle = accentHex || '#e8a7b8';
     g.fillRect(0, 0, 256, 8);
     g.fillRect(0, 128, 256, 5);
 
@@ -81,17 +81,17 @@
         const wh = 34;
 
         // Window frame
-        g.fillStyle = isNight ? '#1d2440' : '#ffffff';
+        g.fillStyle = isNight ? '#2b444a' : '#fffdf7';
         g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
 
         // Window glass
         const lit = isNight && ((row + col) % 3 !== 0);
-        g.fillStyle = lit ? '#ffe699' : (winHex || '#8ecae6');
+        g.fillStyle = lit ? '#f4cf7a' : (winHex || '#9fcddd');
         g.fillRect(wx, wy, ww, wh);
 
         // Diagonal sunlit reflection highlight
         if (!isNight) {
-          g.fillStyle = 'rgba(255, 255, 255, 0.42)';
+          g.fillStyle = 'rgba(255, 255, 255, 0.28)';
           g.beginPath();
           g.moveTo(wx, wy);
           g.lineTo(wx + 18, wy);
@@ -101,7 +101,7 @@
         }
 
         // Window mullion + flower-box sill
-        g.fillStyle = isNight ? '#131930' : '#d6ccc2';
+        g.fillStyle = isNight ? '#20343a' : '#cbb995';
         g.fillRect(wx + ww / 2 - 1, wy, 2, wh);
         g.fillRect(wx - 4, wy + wh + 2, ww + 8, 4);
       }
@@ -130,7 +130,7 @@
 
   const outlineMatCache = {};
   function getOutlineMat(colorHex) {
-    const k = colorHex || 0x070a15;
+    const k = colorHex || 0x3d342c;
     if (!outlineMatCache[k]) {
       outlineMatCache[k] = new THREE.MeshBasicMaterial({
         color: k,
@@ -141,7 +141,7 @@
   }
 
   function addOutline(mesh, scaleFactor, colorHex) {
-    const s = scaleFactor || 1.07;
+    const s = scaleFactor || 1.045;
     const out = new THREE.Mesh(mesh.geometry, getOutlineMat(colorHex));
     out.scale.setScalar(s);
     mesh.add(out);
@@ -150,7 +150,7 @@
 
   function makeOutlinedMesh(geo, color, opts, outlineScale) {
     const m = new THREE.Mesh(geo, toonMat(color, opts));
-    addOutline(m, outlineScale || 1.07, opts && opts.outlineColor);
+    addOutline(m, outlineScale || 1.045, opts && opts.outlineColor);
     return m;
   }
 
@@ -162,14 +162,14 @@
     const grad = g.createLinearGradient(0, 0, 0, 512);
 
     if (mode === 'night') {
-      grad.addColorStop(0.0, '#070a1e');
-      grad.addColorStop(0.32, '#161a47');
-      grad.addColorStop(0.55, '#341e66');
-      grad.addColorStop(0.72, '#7a2575');
-      grad.addColorStop(1.0, '#0b0f22');
+      grad.addColorStop(0.0, '#16262d');
+      grad.addColorStop(0.32, '#20343a');
+      grad.addColorStop(0.55, '#2b444a');
+      grad.addColorStop(0.72, '#4a4a52');
+      grad.addColorStop(1.0, '#20343a');
       g.fillStyle = grad;
       g.fillRect(0, 0, 512, 512);
-      g.fillStyle = 'rgba(255,255,255,0.88)';
+      g.fillStyle = 'rgba(255,247,232,0.72)';
       for (let i = 0; i < 90; i++) {
         g.beginPath();
         g.arc((i * 83) % 512, 24 + (i * 47) % 190, i % 3 === 0 ? 1.6 : 0.95, 0, Math.PI * 2);
@@ -183,44 +183,44 @@
       g.beginPath(); g.arc(360, 165, 48, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#fff5cc';
       g.beginPath(); g.arc(360, 165, 16, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#181d4d';
+      g.fillStyle = '#20343a';
       g.beginPath(); g.arc(367, 161, 13, 0, Math.PI * 2); g.fill();
     } else if (mode === 'sunset') {
-      grad.addColorStop(0.0, '#4a6fa5');
-      grad.addColorStop(0.28, '#9b72aa');
-      grad.addColorStop(0.48, '#f4978e');
-      grad.addColorStop(0.64, '#ffd6a5');
-      grad.addColorStop(0.78, '#fff1d0');
-      grad.addColorStop(1.0, '#e6b89c');
+      grad.addColorStop(0.0, '#6f93a8');
+      grad.addColorStop(0.28, '#b49aa8');
+      grad.addColorStop(0.48, '#e8a58f');
+      grad.addColorStop(0.64, '#f2c9a7');
+      grad.addColorStop(0.78, '#f7e3c2');
+      grad.addColorStop(1.0, '#d9b48f');
       g.fillStyle = grad;
       g.fillRect(0, 0, 512, 512);
       // Warm setting sun halo
       const sun = g.createRadialGradient(360, 220, 12, 360, 220, 95);
       sun.addColorStop(0, '#fff9db');
-      sun.addColorStop(0.35, 'rgba(255, 200, 120, 0.7)');
-      sun.addColorStop(1, 'rgba(255, 160, 120, 0)');
+      sun.addColorStop(0.35, 'rgba(255, 201, 138, 0.58)');
+      sun.addColorStop(1, 'rgba(232, 165, 143, 0)');
       g.fillStyle = sun;
       g.beginPath(); g.arc(360, 220, 95, 0, Math.PI * 2); g.fill();
     } else {
-      // Default: Cozy Sunlit Spring Day (A Day Out Ghibli pastel sky!)
-      grad.addColorStop(0.0, '#58b4ff');
-      grad.addColorStop(0.32, '#8cd3ff');
-      grad.addColorStop(0.56, '#c7ecff');
+      // Day: the horizon lands on the same colour as scene fog.
+      grad.addColorStop(0.0, '#7fb8cf');
+      grad.addColorStop(0.32, '#a8d3df');
+      grad.addColorStop(0.56, '#cfe7ec');
       grad.addColorStop(0.74, '#fff7e8');
-      grad.addColorStop(1.0, '#e9f5db');
+      grad.addColorStop(1.0, '#e6ecd8');
       g.fillStyle = grad;
       g.fillRect(0, 0, 512, 512);
 
       // Soft warm sunlit glow
       const sun = g.createRadialGradient(380, 140, 10, 380, 140, 95);
       sun.addColorStop(0, '#ffffff');
-      sun.addColorStop(0.3, 'rgba(255, 248, 210, 0.78)');
+      sun.addColorStop(0.3, 'rgba(255, 240, 210, 0.62)');
       sun.addColorStop(1, 'rgba(255, 248, 210, 0)');
       g.fillStyle = sun;
       g.beginPath(); g.arc(380, 140, 95, 0, Math.PI * 2); g.fill();
 
       // Painted soft pastel horizon clouds
-      g.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      g.fillStyle = 'rgba(255, 253, 247, 0.62)';
       for (let i = 0; i < 9; i++) {
         const cx = (i * 68 + 20) % 512;
         const cy = 225 + (i % 3) * 18;
@@ -253,24 +253,24 @@
     c.height = 1024;
     const g = c.getContext('2d');
 
-    g.fillStyle = '#1e2640';
+    g.fillStyle = '#46545a';
     g.fillRect(0, 0, 1024, 1024);
 
-    g.fillStyle = '#323e66';
+    g.fillStyle = '#a49a8c';
     const cornerSize = 310;
     g.fillRect(0, 0, cornerSize, cornerSize);
     g.fillRect(1024 - cornerSize, 0, cornerSize, cornerSize);
     g.fillRect(0, 1024 - cornerSize, cornerSize, cornerSize);
     g.fillRect(1024 - cornerSize, 1024 - cornerSize, cornerSize, cornerSize);
 
-    g.strokeStyle = '#090c18';
+    g.strokeStyle = '#3d4442';
     g.lineWidth = 8;
     g.strokeRect(0, 0, cornerSize, cornerSize);
     g.strokeRect(1024 - cornerSize, 0, cornerSize, cornerSize);
     g.strokeRect(0, 1024 - cornerSize, cornerSize, cornerSize);
     g.strokeRect(1024 - cornerSize, 1024 - cornerSize, cornerSize, cornerSize);
 
-    g.strokeStyle = '#ffd53d';
+    g.strokeStyle = '#d8c9a8';
     g.lineWidth = 5;
     g.strokeRect(12, 12, cornerSize - 24, cornerSize - 24);
     g.strokeRect(1024 - cornerSize + 12, 12, cornerSize - 24, cornerSize - 24);
@@ -278,19 +278,19 @@
     g.strokeRect(1024 - cornerSize + 12, 1024 - cornerSize + 12, cornerSize - 24, cornerSize - 24);
 
     const r1 = g.createRadialGradient(340, 340, 10, 340, 340, 150);
-    r1.addColorStop(0, 'rgba(255, 42, 122, 0.42)');
-    r1.addColorStop(1, 'rgba(255, 42, 122, 0)');
+    r1.addColorStop(0, 'rgba(217, 108, 117, 0.16)');
+    r1.addColorStop(1, 'rgba(217, 108, 117, 0)');
     g.fillStyle = r1;
     g.fillRect(180, 180, 320, 320);
 
     const r2 = g.createRadialGradient(690, 360, 10, 690, 360, 155);
-    r2.addColorStop(0, 'rgba(0, 240, 255, 0.4)');
-    r2.addColorStop(1, 'rgba(0, 240, 255, 0)');
+    r2.addColorStop(0, 'rgba(159, 205, 221, 0.18)');
+    r2.addColorStop(1, 'rgba(91, 157, 184, 0)');
     g.fillStyle = r2;
     g.fillRect(520, 200, 340, 340);
 
-    g.fillStyle = '#edf4ff';
-    g.strokeStyle = '#0a0e1d';
+    g.fillStyle = '#f4f1ea';
+    g.strokeStyle = '#59645f';
     g.lineWidth = 3;
     function drawStripe(x, y, w, h) {
       g.fillRect(x, y, w, h);
@@ -312,7 +312,7 @@
     for (let x = -195; x <= 185; x += 44) drawStripe(x, -36, 22, 72);
     g.restore();
 
-    g.fillStyle = 'rgba(255, 213, 61, 0.78)';
+    g.fillStyle = 'rgba(233, 180, 76, 0.55)';
     for (let i = 20; i < 210; i += 36) {
       g.fillRect(508, i, 8, 20);
       g.fillRect(508, 1024 - i - 20, 8, 20);
@@ -332,11 +332,11 @@
     c.height = 256;
     const g = c.getContext('2d');
 
-    g.fillStyle = darkBg || '#0d132b';
+    g.fillStyle = darkBg || '#20343a';
     g.fillRect(0, 0, 512, 256);
 
-    g.fillStyle = accentHex || '#00f0ff';
-    g.globalAlpha = 0.24;
+    g.fillStyle = accentHex || '#5b9db8';
+    g.globalAlpha = 0.16;
     g.beginPath();
     g.moveTo(0, 0);
     g.lineTo(190, 0);
@@ -346,24 +346,24 @@
     g.fill();
     g.globalAlpha = 1;
 
-    g.strokeStyle = accentHex || '#00f0ff';
-    g.lineWidth = 12;
+    g.strokeStyle = accentHex || '#5b9db8';
+    g.lineWidth = 8;
     g.strokeRect(10, 10, 492, 236);
-    g.strokeStyle = '#070a14';
-    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(255, 247, 232, 0.72)';
+    g.lineWidth = 2;
     g.strokeRect(20, 20, 472, 216);
 
-    g.fillStyle = '#ffffff';
-    g.font = '900 72px "Hiragino Sans", "Noto Sans JP", sans-serif';
+    g.fillStyle = '#fff7e8';
+    g.font = '800 72px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.shadowColor = accentHex || '#00f0ff';
-    g.shadowBlur = 18;
+    g.shadowColor = accentHex || '#5b9db8';
+    g.shadowBlur = 0;
     g.fillText(title, 256, 114);
 
     g.shadowBlur = 0;
-    g.fillStyle = accentHex || '#00f0ff';
-    g.font = '900 28px sans-serif';
+    g.fillStyle = accentHex || '#5b9db8';
+    g.font = '800 28px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
     g.fillText(sub || 'SHIBUYA', 256, 196);
 
     const tex = new THREE.CanvasTexture(c);
@@ -377,19 +377,19 @@
     c.height = 160;
     const g = c.getContext('2d');
 
-    g.fillStyle = '#090d1e';
+    g.fillStyle = '#20343a';
     g.beginPath();
     g.arc(80, 80, 62, 0, Math.PI * 2);
     g.fill();
 
-    g.strokeStyle = hexColor || '#00f0ff';
-    g.lineWidth = 10;
+    g.strokeStyle = hexColor || '#5b9db8';
+    g.lineWidth = 7;
     g.beginPath();
     g.arc(80, 80, 56, 0, Math.PI * 2);
     g.stroke();
 
-    g.fillStyle = '#ffffff';
-    g.font = '900 76px "Hiragino Sans", sans-serif';
+    g.fillStyle = '#fff7e8';
+    g.font = '800 76px "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(kanji, 80, 84);
@@ -406,17 +406,17 @@
     const root = new THREE.Group();
 
     const legGeo = new THREE.CapsuleGeometry(0.16, 0.55, 6, 10);
-    const leftLeg = makeOutlinedMesh(legGeo, 0x1e2948, {}, 1.1);
+    const leftLeg = makeOutlinedMesh(legGeo, 0x40545a, {}, 1.1);
     leftLeg.position.set(-0.2, 0.52, 0);
-    const rightLeg = makeOutlinedMesh(legGeo, 0x1e2948, {}, 1.1);
+    const rightLeg = makeOutlinedMesh(legGeo, 0x40545a, {}, 1.1);
     rightLeg.position.set(0.2, 0.52, 0);
     root.add(leftLeg, rightLeg);
 
     const bootGeo = new THREE.BoxGeometry(0.26, 0.22, 0.42);
-    const lBoot = makeOutlinedMesh(bootGeo, 0x00f0ff, { emissive: 0x004d5c, emissiveIntensity: 0.45 }, 1.1);
+    const lBoot = makeOutlinedMesh(bootGeo, 0xfff3df, {}, 1.08);
     lBoot.position.set(0, -0.36, 0.06);
     leftLeg.add(lBoot);
-    const rBoot = makeOutlinedMesh(bootGeo, 0x00f0ff, { emissive: 0x004d5c, emissiveIntensity: 0.45 }, 1.1);
+    const rBoot = makeOutlinedMesh(bootGeo, 0xfff3df, {}, 1.08);
     rBoot.position.set(0, -0.36, 0.06);
     rightLeg.add(rBoot);
 
@@ -424,15 +424,15 @@
     torsoGroup.position.set(0, 1.15, 0);
     root.add(torsoGroup);
 
-    const jacket = makeOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.44, 0.88, 10), 0x263566, {}, 1.08);
+    const jacket = makeOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.44, 0.88, 10), 0x4f7d72, {}, 1.06);
     torsoGroup.add(jacket);
 
-    // Glowing Cyan Tech Belt & Collar
-    const belt = makeOutlinedMesh(new THREE.CylinderGeometry(0.41, 0.43, 0.12, 10), 0x00f0ff, { emissive: 0x00f0ff, emissiveIntensity: 0.5 }, 1.09);
+    // Station-sign belt and paper collar: colour roles, not glow.
+    const belt = makeOutlinedMesh(new THREE.CylinderGeometry(0.41, 0.43, 0.12, 10), 0xe9b44c, {}, 1.07);
     belt.position.y = -0.34;
     torsoGroup.add(belt);
 
-    const collar = makeOutlinedMesh(new THREE.TorusGeometry(0.32, 0.075, 8, 16), 0x00f0ff, { emissive: 0x00f0ff, emissiveIntensity: 0.6 }, 1.12);
+    const collar = makeOutlinedMesh(new THREE.TorusGeometry(0.32, 0.075, 8, 16), 0xfff3df, {}, 1.08);
     collar.rotation.x = Math.PI / 2;
     collar.position.y = 0.42;
     torsoGroup.add(collar);
@@ -444,19 +444,19 @@
     const head = makeOutlinedMesh(new THREE.SphereGeometry(0.3, 14, 12), 0xffdfc4, {}, 1.08);
     headGroup.add(head);
 
-    const hairCap = makeOutlinedMesh(new THREE.SphereGeometry(0.33, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), 0x161b33, {}, 1.08);
+    const hairCap = makeOutlinedMesh(new THREE.SphereGeometry(0.33, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), 0x4a3528, {}, 1.08);
     hairCap.position.y = 0.04;
     headGroup.add(hairCap);
 
     for (let i = 0; i < 6; i++) {
-      const spike = makeOutlinedMesh(new THREE.ConeGeometry(0.11, 0.36, 6), 0x1b2242, {}, 1.1);
+      const spike = makeOutlinedMesh(new THREE.ConeGeometry(0.11, 0.36, 6), 0x5a4030, {}, 1.1);
       const ang = -0.95 + i * 0.38;
       spike.position.set(Math.sin(ang) * 0.24, 0.25, -0.14 - Math.cos(ang) * 0.14);
       spike.rotation.set(-0.7, 0, -ang * 0.6);
       headGroup.add(spike);
     }
 
-    const hpL = makeOutlinedMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 10), 0xff2a7a, { emissive: 0xff2a7a, emissiveIntensity: 0.55 }, 1.12);
+    const hpL = makeOutlinedMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 10), 0xe8a7b8, {}, 1.08);
     hpL.rotation.z = Math.PI / 2;
     hpL.position.set(-0.31, 0.02, 0);
     const hpR = hpL.clone();
@@ -467,9 +467,9 @@
     for (let i = 0; i < 3; i++) {
       const seg = makeOutlinedMesh(
         new THREE.BoxGeometry(0.24 - i * 0.04, 0.07, 0.48),
-        0xff2a7a,
-        { emissive: 0xff2a7a, emissiveIntensity: 0.4 },
-        1.12
+        0xd95d4e,
+        {},
+        1.08
       );
       seg.position.set(0, 0.32 - i * 0.12, -0.35 - i * 0.42);
       torsoGroup.add(seg);
@@ -480,7 +480,7 @@
     weaponPivot.position.set(0.45, 0.25, 0.1);
     torsoGroup.add(weaponPivot);
 
-    const armR = makeOutlinedMesh(new THREE.CapsuleGeometry(0.11, 0.42, 6, 8), 0x263566, {}, 1.1);
+    const armR = makeOutlinedMesh(new THREE.CapsuleGeometry(0.11, 0.42, 6, 8), 0x4f7d72, {}, 1.08);
     armR.position.set(0, -0.15, 0.12);
     armR.rotation.x = 0.6;
     weaponPivot.add(armR);
@@ -493,18 +493,18 @@
     const hilt = makeOutlinedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 8), 0x111827, {}, 1.15);
     katanaGroup.add(hilt);
 
-    const guard = makeOutlinedMesh(new THREE.BoxGeometry(0.18, 0.04, 0.18), 0xffd53d, { emissive: 0xffa600, emissiveIntensity: 0.45 }, 1.15);
+    const guard = makeOutlinedMesh(new THREE.BoxGeometry(0.18, 0.04, 0.18), 0xe9b44c, {}, 1.1);
     guard.position.y = 0.2;
     katanaGroup.add(guard);
 
-    const bladeMat = toonMat(0x00f0ff, { emissive: 0x00f0ff, emissiveIntensity: 0.9 });
+    const bladeMat = toonMat(0xdfe9e6, { emissive: 0x9fcddd, emissiveIntensity: 0.18 });
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.62, 0.12), bladeMat);
-    addOutline(blade, 1.12, 0x070a14);
+    addOutline(blade, 1.08, 0x3d342c);
     blade.position.y = 1.02;
     katanaGroup.add(blade);
 
     const slashArcMat = new THREE.MeshBasicMaterial({
-      color: 0x00f0ff,
+      color: 0xbfe3ee,
       transparent: true,
       opacity: 0.0,
       side: THREE.DoubleSide
@@ -517,16 +517,16 @@
     slashArc.position.set(0, 1.2, 0.4);
     root.add(slashArc);
 
-    const armL = makeOutlinedMesh(new THREE.CapsuleGeometry(0.11, 0.42, 6, 8), 0x263566, {}, 1.1);
+    const armL = makeOutlinedMesh(new THREE.CapsuleGeometry(0.11, 0.42, 6, 8), 0x4f7d72, {}, 1.08);
     armL.position.set(-0.44, 0.08, 0.05);
     torsoGroup.add(armL);
 
     const drone = new THREE.Group();
     drone.position.set(-0.95, 2.05, -0.35);
     const droneBody = makeOutlinedMesh(new THREE.OctahedronGeometry(0.22, 1), 0xf8fafc, {}, 1.12);
-    const droneEye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+    const droneEye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9fcddd }));
     droneEye.position.z = 0.16;
-    const droneRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 6, 16), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+    const droneRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 6, 16), new THREE.MeshBasicMaterial({ color: 0x9fcddd }));
     droneRing.rotation.x = Math.PI / 2;
     drone.add(droneBody, droneEye, droneRing);
     drone.visible = false; // Replaced by 3D Shiba Companion (WangWang!)
@@ -815,7 +815,7 @@
     hR.rotation.z = -0.35;
     group.add(hL, hR);
 
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a7a });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xd96c75 });
     const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.08), eyeMat);
     eyeL.position.set(-0.24, 1.4, 0.68);
     eyeL.rotation.z = -0.2;
@@ -849,7 +849,7 @@
 
     const heart = new THREE.Mesh(
       new THREE.OctahedronGeometry(1.1, 0),
-      new THREE.MeshBasicMaterial({ color: 0xff2a7a })
+      new THREE.MeshBasicMaterial({ color: 0xd96c75 })
     );
     heart.position.set(0, 4.4, 1.85);
     group.add(heart);
@@ -857,7 +857,7 @@
     // Glowing Energy Halo Behind Boss
     const halo = new THREE.Mesh(
       new THREE.TorusGeometry(3.8, 0.16, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 0x00f0ff })
+      new THREE.MeshBasicMaterial({ color: 0x9fcddd })
     );
     halo.position.set(0, 5.2, -1.4);
     group.add(halo);
@@ -866,24 +866,24 @@
     helm.position.y = 6.8;
     group.add(helm);
 
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.38, 0.4), new THREE.MeshBasicMaterial({ color: 0xff2a7a }));
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.38, 0.4), new THREE.MeshBasicMaterial({ color: 0xd96c75 }));
     visor.position.set(0, 6.75, 1.25);
     group.add(visor);
 
     const bHornGeo = new THREE.ConeGeometry(0.36, 2.2, 6);
-    const bhL = makeOutlinedMesh(bHornGeo, 0xffd53d, { emissive: 0xff9100, emissiveIntensity: 0.65 }, 1.1);
+    const bhL = makeOutlinedMesh(bHornGeo, 0xe9b44c, { emissive: 0xff9100, emissiveIntensity: 0.65 }, 1.1);
     bhL.position.set(-1.25, 7.9, 0.1);
     bhL.rotation.z = 0.45;
-    const bhR = makeOutlinedMesh(bHornGeo, 0xffd53d, { emissive: 0xff9100, emissiveIntensity: 0.65 }, 1.1);
+    const bhR = makeOutlinedMesh(bHornGeo, 0xe9b44c, { emissive: 0xff9100, emissiveIntensity: 0.65 }, 1.1);
     bhR.position.set(1.25, 7.9, 0.1);
     bhR.rotation.z = -0.45;
     group.add(bhL, bhR);
 
     const pGeo = new THREE.BoxGeometry(1.7, 2.2, 1.4);
-    const pL = makeOutlinedMesh(pGeo, 0x2f235c, { emissive: 0xff2a7a, emissiveIntensity: 0.35 }, 1.08);
+    const pL = makeOutlinedMesh(pGeo, 0x2f235c, { emissive: 0xd96c75, emissiveIntensity: 0.35 }, 1.08);
     pL.position.set(-3.3, 5.0, 0);
     pL.rotation.z = 0.24;
-    const pR = makeOutlinedMesh(pGeo, 0x2f235c, { emissive: 0xff2a7a, emissiveIntensity: 0.35 }, 1.08);
+    const pR = makeOutlinedMesh(pGeo, 0x2f235c, { emissive: 0xd96c75, emissiveIntensity: 0.35 }, 1.08);
     pR.position.set(3.3, 5.0, 0);
     pR.rotation.z = -0.24;
     group.add(pL, pR);
@@ -894,7 +894,7 @@
     group.add(orbitGroup);
 
     const signTexts = ['渋谷', '禁止', '危険', '運休'];
-    const signColors = ['#00f0ff', '#ff2a7a', '#ffd53d', '#ff4d4d'];
+    const signColors = ['#5b9db8', '#d96c75', '#e0aa3e', '#d95d4e'];
     signTexts.forEach((txt, idx) => {
       const tex = makeBillboardTexture(txt, 'METRO ERROR', signColors[idx], '#140c24');
       const mat = new THREE.MeshBasicMaterial({ map: tex });
@@ -921,7 +921,7 @@
     for (let bx of [-1.1, 0.9]) {
       const bowl = makeOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.18, 0.22, 12), 0xff2a4a, {}, 1.1);
       bowl.position.set(bx, 1.32, 0.35);
-      const soup = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      const soup = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), new THREE.MeshBasicMaterial({ color: 0xe9b44c }));
       soup.rotation.x = -Math.PI / 2;
       soup.position.set(bx, 1.44, 0.35);
       g.add(bowl, soup);
@@ -932,7 +932,7 @@
     g.add(roof);
 
     // Noren Curtain with [麺]
-    const norenTex = makeBillboardTexture('麺  一蘭', 'RAMEN', '#ffd53d', '#8c1d2e');
+    const norenTex = makeBillboardTexture('麺  一蘭', 'RAMEN', '#e0aa3e', '#8c1d2e');
     const noren = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.78), new THREE.MeshBasicMaterial({ map: norenTex, side: THREE.DoubleSide }));
     noren.position.set(0, 2.75, 1.12);
     g.add(noren);
@@ -984,19 +984,19 @@
     // Glowing Cyan Energy Conduit Strip
     const strip = new THREE.Mesh(
       new THREE.BoxGeometry(0.06, 0.04, 0.56),
-      new THREE.MeshBasicMaterial({ color: 0x00f0ff })
+      new THREE.MeshBasicMaterial({ color: 0x9fcddd })
     );
     strip.position.set(0, 0.17, -0.08);
     g.add(strip);
 
     // Emitter Halo Ring
-    const ring = makeOutlinedMesh(new THREE.TorusGeometry(0.16, 0.036, 8, 18), 0x00f0ff, { emissive: 0x00f0ff, emissiveIntensity: 0.95 }, 1.12);
+    const ring = makeOutlinedMesh(new THREE.TorusGeometry(0.16, 0.036, 8, 18), 0x8fb4c2, { emissive: 0x8fb4c2, emissiveIntensity: 0.95 }, 1.12);
     ring.position.set(0, 0.03, -0.44);
     g.add(ring);
 
     const core = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.1, 0),
-      new THREE.MeshBasicMaterial({ color: 0xff2a7a })
+      new THREE.MeshBasicMaterial({ color: 0xd96c75 })
     );
     core.position.set(0, 0.03, -0.48);
     g.add(core);
@@ -1011,7 +1011,7 @@
     body.position.y = 1.2;
     const screen = new THREE.Mesh(
       new THREE.PlaneGeometry(1.1, 1.2),
-      new THREE.MeshBasicMaterial({ color: accentColor || 0x00f0ff })
+      new THREE.MeshBasicMaterial({ color: accentColor || 0x8fb4c2 })
     );
     screen.position.set(0, 1.55, 0.47);
     g.add(body, screen);

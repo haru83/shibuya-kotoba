@@ -4,15 +4,15 @@
   const BREED_SKILLS = {
     shiba: {
       nameJa: '言霊突進', nameKo: '언령 돌진',
-      dmgMult: 1.4, color: 0x00f0ff, stunSec: 0.6, healHp: 0, bonusYen: 0
+      dmgMult: 1.4, color: 0x8fb4c2, stunSec: 0.6, healHp: 0, bonusYen: 0
     },
     poodle: {
       nameJa: 'ラッキースター', nameKo: '럭키 스타 볼트',
-      dmgMult: 1.25, color: 0xffd53d, stunSec: 0.4, healHp: 0, bonusYen: 48
+      dmgMult: 1.25, color: 0xe9b44c, stunSec: 0.4, healHp: 0, bonusYen: 48
     },
     beagle: {
       nameJa: '追跡ブレイク', nameKo: '추적 브레이크',
-      dmgMult: 1.3, color: 0x47ff9c, stunSec: 1.5, healHp: 0, bonusYen: 0
+      dmgMult: 1.3, color: 0x8fc79b, stunSec: 1.5, healHp: 0, bonusYen: 0
     },
     pomeranian: {
       nameJa: 'ふわふわヒール', nameKo: '솜사탕 힐 버스트',
