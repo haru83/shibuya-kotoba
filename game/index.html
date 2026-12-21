@@ -24,21 +24,21 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c29">
-  <script defer src="js/lib/three.min.js?v=c29"></script>
-  <script defer src="js/lib/GLTFLoader.js?v=c29"></script>
-  <script defer src="js/data.js?v=c29"></script>
-  <script defer src="js/audio.js?v=c29"></script>
-  <script defer src="js/study-engine.js?v=c29"></script>
+  <link rel="stylesheet" href="css/style.css?v=c30">
+  <script defer src="js/lib/three.min.js?v=c30"></script>
+  <script defer src="js/lib/GLTFLoader.js?v=c30"></script>
+  <script defer src="js/data.js?v=c30"></script>
+  <script defer src="js/audio.js?v=c30"></script>
+  <script defer src="js/study-engine.js?v=c30"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c29"></script>
-  <script defer src="js/asset-loader.js?v=c29"></script>
-  <script defer src="js/shibuya-map.js?v=c29"></script>
-  <script defer src="js/shibuya-props.js?v=c29"></script>
-  <script defer src="js/npc-system.js?v=c29"></script>
-  <script defer src="js/game.js?v=c29"></script>
-  <script defer src="js/boot-loader.js?v=c29"></script>
-  <script defer src="js/daily-share.js?v=c29"></script>
+  <script defer src="js/toon.js?v=c30"></script>
+  <script defer src="js/asset-loader.js?v=c30"></script>
+  <script defer src="js/shibuya-map.js?v=c30"></script>
+  <script defer src="js/shibuya-props.js?v=c30"></script>
+  <script defer src="js/npc-system.js?v=c30"></script>
+  <script defer src="js/game.js?v=c30"></script>
+  <script defer src="js/boot-loader.js?v=c30"></script>
+  <script defer src="js/daily-share.js?v=c30"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -258,6 +258,9 @@
       <!-- TOAST NOTIFICATION -->
       <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
+      <!-- LOW HP VIGNETTE (cycle 25) -->
+      <div id="low-hp-vignette" class="low-hp-vignette hidden" aria-hidden="true"></div>
+
       <!-- NEW WORD COLLECT CARD -->
       <div id="word-card" class="word-card hidden" role="status" aria-live="polite">
         <div class="word-card-tag">NEW WORD · 도감 등록</div>
@@ -321,6 +324,9 @@
           <div id="cozy-item-bar" class="cozy-item-bar">
             <button id="btn-item-snack" class="item-pill-btn" type="button" title="주먹밥 간식 (체력/기력 회복)">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-snack"></use></svg></span><span class="it-lbl">간식</span>
+            </button>
+            <button id="btn-item-potion" class="item-pill-btn potion-pill-btn" type="button" title="퀵 회복 아이템 사용 (H)">
+              <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-gift"></use></svg></span><span class="it-lbl" id="potion-lbl">회복</span>
             </button>
             <button id="btn-item-rpg" class="item-pill-btn" type="button" title="RPG 퀘스트 · 가방 · 대장간">
               <span class="it-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sword"></use></svg></span><span class="it-lbl">모험</span>
@@ -392,6 +398,25 @@
         </div>
 
         <button id="btn-ougi-cancel" class="btn-ghost-sm" type="button">닫기</button>
+      </div>
+    </div>
+
+    <!-- DEATH / RETRY MODAL (cycle 25) -->
+    <div id="death-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="death-title">
+      <div class="death-panel">
+        <div class="panel-eyebrow">言霊が尽きた…</div>
+        <div class="death-title" id="death-title">쓰러졌다…</div>
+        <div class="death-source" id="death-source"></div>
+        <div class="death-quiz" id="death-quiz">
+          <div class="death-quiz-q" id="death-quiz-q"></div>
+          <div class="death-choices" id="death-choices"></div>
+          <div class="death-quiz-result" id="death-quiz-result" role="status" aria-live="polite"></div>
+        </div>
+        <div class="death-fee" id="death-fee"></div>
+        <div class="death-actions">
+          <button id="btn-death-retry" class="btn-primary-sm" type="button">다시 도전</button>
+          <button id="btn-death-town" class="btn-ghost-sm" type="button">마을로 귀환</button>
+        </div>
       </div>
     </div>
 

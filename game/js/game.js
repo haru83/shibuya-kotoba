@@ -70,6 +70,8 @@
   const parryTimeNum = document.getElementById('parry-time-num');
   const parryChoices = document.getElementById('parry-choices');
   const phoneModal = document.getElementById('phone-modal');
+  const deathModal = document.getElementById('death-modal');
+  const lowHpVignette = document.getElementById('low-hp-vignette');
   const phoneBody = document.getElementById('phone-body');
   const phoneProgFill = document.getElementById('phone-prog-fill');
   const phoneProgPct = document.getElementById('phone-prog-pct');
@@ -852,6 +854,8 @@
     purifiedPct: Study ? Study.profile.purifiedPct : 12,
     combo: 0,
     comboTimer: 0,
+    dead: false,
+    dungeonFloor: 1,
     focusActive: false,
     hitstop: 0,
     shake: 0,
@@ -1838,6 +1842,19 @@
     ougiPct.textContent = Math.floor(state.ougi) + '%';
     btnOugi.classList.toggle('ready', state.ougi >= 100);
 
+    // Cycle 25: low-HP warning + quick-potion affordance.
+    const lowHp = state.maxHp > 0 && state.hp / state.maxHp <= 0.3 && state.mode !== 'title';
+    if (lowHpVignette) lowHpVignette.classList.toggle('hidden', !lowHp || state.dead);
+    const potionBtn = document.getElementById('btn-item-potion');
+    if (potionBtn) {
+      potionBtn.classList.toggle('low-hp', lowHp);
+      const lbl = document.getElementById('potion-lbl');
+      if (lbl) {
+        const pick = pickQuickPotion();
+        lbl.textContent = pick ? `회복 ×${pick.count}` : '회복';
+      }
+    }
+
     if (state.combo > 0) {
       comboBox.classList.remove('hidden');
       if (comboNum.textContent !== String(state.combo)) {
@@ -1887,8 +1904,158 @@
     updateHudBars();
   }
 
+  // Cycle 25: unified death loop. Every damage path (world / boss /
+  // parry fail / dungeon / outskirts) funnels here, so the player can
+  // actually die in every mode (world/boss/parry used to floor HP at 10).
+  // Death opens a settlement modal: killer, treatment fee, a word quiz
+  // about the killer (correct = fee halved + word registered), then
+  // retry in place or return to town. Fee is charged on choice.
+  let deathCtx = null;
+  function deathFeeFor(yen) {
+    return Math.min(Math.max(0, yen || 0), Math.min(3000, 300 + Math.round((yen || 0) * 0.05)));
+  }
+  function buildDeathQuiz(sourceName) {
+    const D = window.KotobaRpgData;
+    const mobs = D && D.MONSTERS ? Object.values(D.MONSTERS) : [];
+    const killer = mobs.find((m) => m.nameJa === sourceName);
+    if (killer && mobs.length >= 4) {
+      const others = mobs.filter((m) => m.id !== killer.id)
+        .sort(() => Math.random() - 0.5).slice(0, 3);
+      const choices = [killer, ...others].sort(() => Math.random() - 0.5)
+        .map((m) => ({ label: m.nameKo, correct: m.id === killer.id }));
+      return {
+        question: `「${killer.nameJa}」(${killer.reading})는 어떤 요괴일까요? 맞히면 치료비 절반!`,
+        choices,
+        word: { word: killer.nameJa, reading: killer.reading, meaning: killer.nameKo },
+        explain: killer.descKo || ''
+      };
+    }
+    const vocab = (Study && Study.db && Study.db.vocab) || [];
+    if (vocab.length >= 4) {
+      const due = Study.getDueReviews ? Study.getDueReviews() : [];
+      const dueWords = vocab.filter((w) => due.some((d) => d.word === w.word));
+      const pool = dueWords.length ? dueWords : vocab;
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      const others = vocab.filter((w) => w.word !== target.word && w.meaning !== target.meaning)
+        .sort(() => Math.random() - 0.5).slice(0, 3);
+      const choices = [target, ...others].sort(() => Math.random() - 0.5)
+        .map((w) => ({ label: w.meaning, correct: w.word === target.word }));
+      return {
+        question: `「${target.word}」(${target.reading})의 뜻은? 맞히면 치료비 절반!`,
+        choices,
+        word: { word: target.word, reading: target.reading, meaning: target.meaning },
+        explain: ''
+      };
+    }
+    return null;
+  }
+  function openDeathModal(sourceName) {
+    const mode = state.mode;
+    deathCtx = {
+      mode,
+      floor: state.dungeonFloor || 1,
+      source: sourceName || '몬스터',
+      fee: Study ? deathFeeFor(Study.profile.yen) : 0,
+      quizDone: false,
+      quizCorrect: false
+    };
+    state.dead = true;
+    state.boss.parryActive = false;
+    if (parryModal) parryModal.classList.add('hidden');
+    const srcEl = document.getElementById('death-source');
+    const feeEl = document.getElementById('death-fee');
+    const qEl = document.getElementById('death-quiz-q');
+    const choicesEl = document.getElementById('death-choices');
+    const resultEl = document.getElementById('death-quiz-result');
+    const retryBtn = document.getElementById('btn-death-retry');
+    if (srcEl) srcEl.textContent = `${deathCtx.source}에게 쓰러졌다…`;
+    if (resultEl) resultEl.textContent = '';
+    const renderFee = () => {
+      if (!feeEl) return;
+      const fee = deathCtx.quizCorrect ? Math.floor(deathCtx.fee / 2) : deathCtx.fee;
+      feeEl.innerHTML = `치료비 <strong>¥${fee.toLocaleString()}</strong>${deathCtx.quizCorrect ? ' (퀴즈 정답으로 절반!)' : ''}<br>아이템·경험치·도감은 그대로 유지돼요.`;
+    };
+    renderFee();
+    const quiz = buildDeathQuiz(deathCtx.source);
+    if (qEl && choicesEl && quiz) {
+      qEl.textContent = quiz.question;
+      choicesEl.innerHTML = '';
+      quiz.choices.forEach((ch) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'death-choice';
+        b.textContent = ch.label;
+        b.addEventListener('click', () => {
+          if (!deathCtx || deathCtx.quizDone) return;
+          deathCtx.quizDone = true;
+          deathCtx.quizCorrect = !!ch.correct;
+          choicesEl.querySelectorAll('button').forEach((btn, i) => {
+            btn.disabled = true;
+            if (quiz.choices[i].correct) btn.classList.add('correct');
+            else if (btn === b) btn.classList.add('wrong');
+          });
+          if (Study && Study.registerWord) {
+            try { Study.registerWord(quiz.word); } catch (e) { /* word shape guard */ }
+          }
+          if (resultEl) {
+            resultEl.textContent = ch.correct
+              ? `정답! 「${quiz.word.word}」(${quiz.word.reading}) = ${quiz.word.meaning} — 도감에 등록했어요.`
+              : `아쉬워요. 「${quiz.word.word}」(${quiz.word.reading}) = ${quiz.word.meaning} — 도감에 등록했으니 다음엔 맞혀봐요.`;
+          }
+          if (ch.correct) Sound.reward(); else Sound.hit();
+          renderFee();
+        });
+        choicesEl.appendChild(b);
+      });
+    } else {
+      if (qEl) qEl.textContent = '';
+      if (choicesEl) choicesEl.innerHTML = '';
+    }
+    if (retryBtn) {
+      retryBtn.textContent = mode === 'dungeon' ? `${deathCtx.floor}층 입구에서 재도전`
+        : mode === 'boss' ? '보스전 재도전'
+        : mode === 'outskirts' ? '요요기에서 재도전' : '그 자리에서 일어나기';
+      retryBtn.classList.toggle('hidden', false);
+    }
+    if (deathModal) deathModal.classList.remove('hidden');
+    haptic([60, 40, 60]);
+  }
+  function resolveDeath(retry) {
+    if (!deathCtx) return;
+    const ctx = deathCtx;
+    deathCtx = null;
+    state.dead = false;
+    if (deathModal) deathModal.classList.add('hidden');
+    let fee = ctx.quizCorrect ? Math.floor(ctx.fee / 2) : ctx.fee;
+    if (Study && fee > 0) {
+      fee = Math.min(fee, Study.profile.yen);
+      Study.profile.yen -= fee;
+      Study.saveProfile();
+      state.yen = Study.profile.yen;
+    }
+    state.hp = state.maxHp;
+    state.sp = state.maxSp;
+    state.player.invuln = 1.2;
+    state.combo = 0;
+    if (retry && ctx.mode === 'dungeon') {
+      enterDungeon(ctx.floor);
+      showToast(`치료비 ¥${fee.toLocaleString()} — ${ctx.floor}층 입구에서 다시 도전!`);
+    } else if (retry && ctx.mode === 'boss') {
+      enterBossMode();
+      showToast(`치료비 ¥${fee.toLocaleString()} — 보스전 재도전!`);
+    } else if (retry && ctx.mode === 'outskirts') {
+      enterOutskirts();
+      showToast(`치료비 ¥${fee.toLocaleString()} — 요요기에서 다시 도전!`);
+    } else if (retry && ctx.mode === 'world') {
+      showToast(`치료비 ¥${fee.toLocaleString()} — 다시 일어섰다!`);
+    } else {
+      returnToWorld();
+      showToast(`도겐자카 클리닉에서 치료받았다. (치료비 ¥${fee.toLocaleString()}, 아이템·경험치 유지)`);
+    }
+    updateHudBars();
+  }
   function applyRpgDamage(amount, sourceName) {
-    if (state.player.invuln > 0) return;
+    if (state.dead || state.player.invuln > 0) return;
     const dmg = Math.max(1, Math.round(amount || 8));
     state.hp = Math.max(0, state.hp - dmg);
     state.player.invuln = 0.55;
@@ -1896,21 +2063,7 @@
     Sound.hit();
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `-${dmg}`, 'player-hit');
     updateHudBars();
-    if (state.hp <= 0) {
-      // Cycle 12 death penalty: ¥300 + 5% of balance, capped at ¥3,000
-      // (was a flat ¥500 that stopped mattering after the first floor).
-      let deathFee = 0;
-      if (Study) {
-        deathFee = Math.min(Study.profile.yen, Math.min(3000, 300 + Math.round(Study.profile.yen * 0.05)));
-        Study.profile.yen -= deathFee;
-        Study.saveProfile();
-        state.yen = Study.profile.yen;
-      }
-      state.hp = state.maxHp;
-      state.sp = state.maxSp;
-      returnToWorld();
-      showToast(`${sourceName || '몬스터'}에게 쓰러져 도겐자카 클리닉으로 안전 귀환했습니다. (아이템·경험치 유지, 치료비 ¥${deathFee.toLocaleString()})`);
-    }
+    if (state.hp <= 0) openDeathModal(sourceName);
   }
 
   // Shared onHit feedback for dungeon/outskirts slashes (A-3 juice stack).
@@ -3012,9 +3165,9 @@
       if (Study && pData && Array.isArray(pData.srsWords) && Study.submitCombatRecall) {
         pData.srsWords.forEach((w) => Study.submitCombatRecall(w, false));
       }
-      state.hp = Math.max(10, state.hp - 22);
       state.shake = 0.35;
       showToast('패링 실패!' + (pData && pData.explanation ? ' ' + pData.explanation : ' 언령파에 피격되었습니다.'));
+      applyRpgDamage(22, state.mode === 'dungeon' ? '던전 수호자' : 'METRO OVERLORD');
     }
     updateBossHud();
     updateHudBars();
@@ -3364,6 +3517,7 @@
       phoneModal.classList.add('hidden');
 
       const info = window.ShibuyaDungeon.enterFloor(dungeonGroup, fxLayer, f);
+      state.dungeonFloor = f;
       state.mode = 'dungeon';
       state.activeShop = null;
       state.nearestInteract = null;
@@ -3741,7 +3895,7 @@
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     if (document.querySelector('dialog[open]')) return;
-    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden');
+    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || (deathModal && !deathModal.classList.contains('hidden'));
     if (e.code === 'Escape' && modalOpen) {
       if (!phoneModal.classList.contains('hidden')) { phoneModal.classList.add('hidden'); Sound.ui(); }
       if (!ougiModal.classList.contains('hidden')) { ougiModal.classList.add('hidden'); Sound.ui(); }
@@ -3772,6 +3926,7 @@
       if (state.boss.parryActive) { const btns = parryChoices.querySelectorAll('button'); if (btns[n]) btns[n].click(); }
       else if (chant.active) { const btns = chantChoices.querySelectorAll('button'); if (btns[n] && !btns[n].disabled) btns[n].dispatchEvent(new PointerEvent('pointerdown')); }
     }
+    if (e.code === 'KeyH' && !e.repeat) useQuickPotion();
     if (e.code === 'KeyP') openPhone('home');
     if (e.code === 'KeyM' && !e.repeat) { const mm = document.getElementById('minimap-wrap'); if (mm) mm.click(); }
     if (e.code === 'Escape') { const cp = document.getElementById('controls-panel'); if (cp && !cp.classList.contains('hidden')) cp.classList.add('hidden'); }
@@ -4269,6 +4424,46 @@
       eatSnack();
     });
   }
+  // Cycle 25: quick potion — cheapest owned heal consumable first
+  // (buff items saved for last), usable mid-combat from HUD / H key.
+  function pickQuickPotion() {
+    const Rpg = window.KotobaRpg;
+    if (!Rpg || !Rpg.getInventoryList) return null;
+    const list = Rpg.getInventoryList('consumable')
+      .filter((it) => (it.healHp || 0) > 0 && it.count > 0)
+      .sort((a, b) => ((a.buffAtkPct || a.buffDropPct) ? 1 : 0) - ((b.buffAtkPct || b.buffDropPct) ? 1 : 0)
+        || (a.price || 0) - (b.price || 0));
+    return list[0] || null;
+  }
+  function useQuickPotion() {
+    if (state.dead || state.mode === 'title') return;
+    if (state.hp >= state.maxHp) { showToast('HP가 이미 가득해요.'); return; }
+    if (ensureRpgThen(useQuickPotion)) return;
+    const pick = pickQuickPotion();
+    if (!pick) {
+      Sound.hit();
+      showToast('회복 아이템이 없습니다! 약국 상점이나 자판기에서 사 두세요.');
+      return;
+    }
+    const res = window.KotobaRpg.useConsumable(pick.id);
+    if (!res || !res.ok) { showToast((res && res.msg) || '사용할 수 없습니다.'); return; }
+    healPlayer(res.healHp || 0, res.healSp || 0);
+    Sound.reward();
+    if (res.item) Sound.playItemVoice(res.item.id, 'use', res.item.reading || res.item.nameJa);
+    showToast(res.msg);
+    updateHudBars();
+  }
+  const btnItemPotion = document.getElementById('btn-item-potion');
+  if (btnItemPotion) {
+    btnItemPotion.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      useQuickPotion();
+    });
+  }
+  const btnDeathRetry = document.getElementById('btn-death-retry');
+  const btnDeathTown = document.getElementById('btn-death-town');
+  if (btnDeathRetry) btnDeathRetry.addEventListener('click', () => resolveDeath(true));
+  if (btnDeathTown) btnDeathTown.addEventListener('click', () => resolveDeath(false));
   // --- COMPANION PET COMBAT, FEED & RECORDED STUDY VOICE SYSTEM ---
   function getPetCombatHooks() {
     return {
@@ -4877,6 +5072,7 @@
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 
     updateHitParticles(rawDt);
+    if (state.dead) { renderer.render(scene, camera); return; }
     if (onboarding.labelEl && state.mode !== 'world') onboarding.labelEl.style.display = 'none';
     if (state.hitstop > 0) { state.hitstop -= rawDt; renderer.render(scene, camera); return; }
 
@@ -5377,11 +5573,7 @@
       pr.mesh.position.z += pr.vz * dt;
       pr.life -= dt;
       if (Math.hypot(pr.mesh.position.x - state.player.x, pr.mesh.position.z - state.player.z) < 1.0 && state.player.invuln <= 0) {
-        state.hp = Math.max(10, state.hp - 10);
-        state.player.invuln = 0.6;
-        Sound.hit();
-        spawnFloatingText(new THREE.Vector3(state.player.x, 2.0, state.player.z), '-10', 'player-hit');
-        updateHudBars();
+        applyRpgDamage(10, 'モジバケ');
         pr.life = 0;
       }
       if (pr.life <= 0) { worldGroup.remove(pr.mesh); state.projectiles.splice(i, 1); }
@@ -5711,11 +5903,7 @@
       o.mesh.position.z += o.vz * dt;
       o.life -= dt;
       if (Math.hypot(o.mesh.position.x - state.player.x, o.mesh.position.z - state.player.z) < 1.15 && state.player.invuln <= 0) {
-        state.hp = Math.max(10, state.hp - 12);
-        state.player.invuln = 0.7;
-        Sound.hit();
-        spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), '-12', 'player-hit');
-        updateHudBars();
+        applyRpgDamage(12, 'METRO OVERLORD');
         o.life = 0;
       }
       if (o.life <= 0) { bossGroup.remove(o.mesh); b.orbs.splice(i, 1); }
