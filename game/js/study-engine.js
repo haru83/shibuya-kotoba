@@ -24,7 +24,7 @@
   const QUIZ_SOURCE_LABELS = {
     sign: '간판 퀴즈', parry: '패링', keigo: '경어 퀴즈', anime: '애니 퀴즈',
     diary: '일기 퀴즈', leveltest: '레벨 테스트', daily: '오늘의 단어',
-    death: '사망 퀴즈', combat: '전투 회상', chant: '영창'
+    death: '사망 퀴즈', combat: '전투 회상', chant: '영창', dungeon: '던전 퀴즈'
   };
   const QUIZ_SIGNAL_COOLDOWN_MS = 5 * 60 * 1000;
   // Cycle 27 weekly goal: a Mon-Sun (KST) promise instead of a daily
@@ -3310,11 +3310,13 @@
   // Same word+source within 5 minutes is one signal (sign-quiz wrong
   // mashing, level-test retakes), not several.
   // Cycle 45 signal separation by answer exposure (opts.exposure):
-  //  - 'clean' (default): pure recall (level test, parry, death quiz,
-  //    daily first try) — correct rating 3.
+  //  - 'clean' (default): pure recall (level test, dungeon quiz,
+  //    death quiz, daily first try) — correct rating 3.
   //  - 'assisted': cues on screen (sign gloss choices, chant tokens,
-  //    post-hint retry) — correct caps at rating 2 (Hard).
-  //  - 'exposed': lesson just read (keigo/anime/diary quiz) — a
+  //    delivery gloss, post-hint retry) — correct caps at rating 2.
+  //  - 'exposed': answer visible before answering (keigo/anime/diary
+  //    lesson quiz; boss parry shows the quote/first line plus its
+  //    Korean translation, cycle 58) — a
   //    correct answer only logs; the schedule does not move, so a due
   //    card stays due for a real review-session check. Registration
   //    of new words still happens.
@@ -3718,6 +3720,18 @@
         badge: '1분 실전 감각 진단',
         title: '내 일본어 레벨 측정하고 시부야 난이도 맞추기',
         action: 'level-test'
+      };
+    }
+    // Cycle 58: daily words are reachable in-game now (phone row /
+    // daily dialog), so the guided CTA can recommend them. After
+    // review/claims/beginner/level-test so onboarding order holds.
+    const dailyWords = readDailyWordsProgress();
+    if (dailyWords.answered < dailyWords.total) {
+      return {
+        icon: 'star',
+        badge: `오늘의 단어 ${dailyWords.answered}/${dailyWords.total} · 전원 같은 5개`,
+        title: '오늘의 단어 마저 풀고 공유 그리드 완성하기',
+        action: 'daily-words'
       };
     }
     return {

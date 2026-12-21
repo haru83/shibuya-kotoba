@@ -26,23 +26,23 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c68">
-  <script defer src="js/lib/three.min.js?v=c68"></script>
-  <script defer src="js/data.js?v=c68"></script>
-  <script defer src="js/voice-manifest.js?v=c68"></script>
-  <script defer src="js/audio.js?v=c68"></script>
-  <script defer src="js/save-sync.js?v=c68"></script>
-  <script defer src="js/study-engine.js?v=c68"></script>
+  <link rel="stylesheet" href="css/style.css?v=c69">
+  <script defer src="js/lib/three.min.js?v=c69"></script>
+  <script defer src="js/data.js?v=c69"></script>
+  <script defer src="js/voice-manifest.js?v=c69"></script>
+  <script defer src="js/audio.js?v=c69"></script>
+  <script defer src="js/save-sync.js?v=c69"></script>
+  <script defer src="js/study-engine.js?v=c69"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c68"></script>
-  <script defer src="js/asset-loader.js?v=c68"></script>
-  <script defer src="js/shibuya-map.js?v=c68"></script>
-  <script defer src="js/shibuya-props.js?v=c68"></script>
-  <script defer src="js/npc-system.js?v=c68"></script>
-  <script defer src="js/game.js?v=c68"></script>
-  <script defer src="js/boot-loader.js?v=c68"></script>
-  <script defer src="js/pwa-install.js?v=c68"></script>
-  <script defer src="js/daily-share.js?v=c68"></script>
+  <script defer src="js/toon.js?v=c69"></script>
+  <script defer src="js/asset-loader.js?v=c69"></script>
+  <script defer src="js/shibuya-map.js?v=c69"></script>
+  <script defer src="js/shibuya-props.js?v=c69"></script>
+  <script defer src="js/npc-system.js?v=c69"></script>
+  <script defer src="js/game.js?v=c69"></script>
+  <script defer src="js/boot-loader.js?v=c69"></script>
+  <script defer src="js/pwa-install.js?v=c69"></script>
+  <script defer src="js/daily-share.js?v=c69"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -568,6 +568,19 @@
           <button id="btn-photo-copy" class="photo-card-btn" type="button">문구 복사</button>
         </div>
       </div>
+    </dialog>
+
+    <!-- NATIVE MODAL DIALOG: DAILY WORDS IN-GAME (cycle 58; static so
+         the cycle 49 menu pause sees it). daily-share.js moves the
+         single #daily-panel node in here and back to the title card. -->
+    <dialog id="daily-dialog" class="study-dialog daily-dialog" closedby="any" aria-labelledby="daily-dialog-title">
+      <div class="dialog-header">
+        <h1 id="daily-dialog-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-star"></use></svg> 오늘의 단어</h1>
+        <form method="dialog">
+          <button class="phone-close" value="cancel" aria-label="오늘의 단어 닫기">✕</button>
+        </form>
+      </div>
+      <div id="daily-dialog-body" class="dialog-body"></div>
     </dialog>
 
     <!-- NATIVE MODAL DIALOG: RPG QUEST BOARD, BAG, FORGE & DUNGEON ELEVATOR -->

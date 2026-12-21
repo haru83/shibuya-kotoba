@@ -389,6 +389,42 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('combat arena: entry buttons, dispatch, daily cap and kill funnel checked');
 }
 
+// Cycle 58: daily words must stay reachable in-game (static dialog +
+// openDaily + tappable phone row + guided CTA), parry signals must
+// stay exposed (answer + translation on screen before answering),
+// and dungeon/delivery quiz answers must record an FSRS signal.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const dailyShare = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  const indexHtml = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  if (!indexHtml.includes('id="daily-dialog"') || !indexHtml.includes('id="daily-dialog-body"')) {
+    fatal.push('index.html: static daily-dialog missing (menu pause only sees static dialogs)');
+  }
+  if (!dailyShare.includes('function openDaily()') || !dailyShare.includes('openDaily: openDaily')) {
+    fatal.push('daily-share.js: openDaily missing or not exported on KotobaDaily');
+  }
+  if (!studyUi.includes("item.kind === 'daily-words'") || !studyUi.includes('openDaily()')) {
+    fatal.push('study-ui.js: phone daily-words row is not tappable / does not open the daily dialog');
+  }
+  if (!studyEngine.includes("action: 'daily-words'")) {
+    fatal.push('study-engine.js: guided recommendation never recommends daily words');
+  }
+  if (!game.includes("Study.recordQuizOutcome([sig], true, 'parry', { exposure: 'exposed' })")
+    || !game.includes("exposure: 'exposed' });")) {
+    fatal.push('game.js: parry success/failure signal is not exposed (answer visible before answering)');
+  }
+  if (!studyEngine.includes("dungeon: '던전 퀴즈'")) {
+    fatal.push('study-engine.js: dungeon quiz source label missing');
+  }
+  if (!studyUi.includes("Study.recordQuizOutcome([q.srsWord], ok, 'dungeon'")) {
+    fatal.push('study-ui.js: dungeon quiz answers do not record an FSRS signal');
+  }
+  if (!game.includes("signalExposure: 'assisted'")) {
+    fatal.push('game.js: delivery quiz srsWord/assisted signal missing');
+  }
+  console.log('daily reachability + parry/dungeon signal integrity checked');
+}
+
 // Cycle 48: three.min.js is a tree-shaken bundle of scripts/three-entry.js.
 // Every THREE.* symbol game code references must be in the entry list, or
 // it will be undefined at runtime. THREE.JS is a comment false positive.

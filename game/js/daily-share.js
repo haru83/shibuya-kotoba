@@ -469,6 +469,7 @@
     });
   }
 
+  var panelHome = null; // { parent, next } on the title card
   function mount() {
     var card = document.querySelector('.title-card');
     if (!card || document.getElementById('daily-panel')) return;
@@ -478,6 +479,35 @@
     panel.setAttribute('aria-label', '오늘의 단어와 도감');
     var hint = card.querySelector('.title-hint');
     if (hint) card.insertBefore(panel, hint); else card.appendChild(panel);
+    panelHome = { parent: card, next: hint || null };
+    renderPanel();
+  }
+  // Cycle 58: the panel used to live only on the title card, so after
+  // START the daily words were unreachable without a reload. Move the
+  // single panel node into the static #daily-dialog (static so the
+  // cycle 49 menu pause sees it) and put it back on close — one node,
+  // one state, no double reward.
+  function openDaily() {
+    var dialog = document.getElementById('daily-dialog');
+    var body = document.getElementById('daily-dialog-body');
+    var panel = document.getElementById('daily-panel');
+    if (!dialog || !body || !panel) return false;
+    if (!panelHome) {
+      panelHome = { parent: panel.parentNode, next: panel.nextSibling };
+    }
+    body.appendChild(panel);
+    renderPanel();
+    if (!dialog.open) dialog.showModal();
+    return true;
+  }
+  function restoreDailyPanel() {
+    var panel = document.getElementById('daily-panel');
+    if (!panel || !panelHome || !panelHome.parent) return;
+    if (panelHome.next && panelHome.next.parentNode === panelHome.parent) {
+      panelHome.parent.insertBefore(panel, panelHome.next);
+    } else {
+      panelHome.parent.appendChild(panel);
+    }
     renderPanel();
   }
   function tryVocab() {
@@ -488,6 +518,8 @@
     return false;
   }
   document.addEventListener('DOMContentLoaded', function () {
+    var dailyDialog = document.getElementById('daily-dialog');
+    if (dailyDialog) dailyDialog.addEventListener('close', restoreDailyPanel);
     if (!tryVocab()) {
       var n = 0;
       var timer = setInterval(function () { if (tryVocab() || ++n > 40) clearInterval(timer); }, 500);
@@ -515,6 +547,7 @@
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
     buildShareText: buildShareText, buildInviteText: buildInviteText, codexStats: codexStats,
     todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL,
+    openDaily: openDaily,
     getQuizAttempt: function () { return quizAttempt; }
   };
 })();

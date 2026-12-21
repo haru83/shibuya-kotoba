@@ -133,8 +133,10 @@
         : item.kind === 'weekly' && item.state === 'claimable'
           ? `<button type="button" class="plan-claim-btn" id="btn-weekly-claim">보상 받기</button>`
           : '';
-      const tappable = ['review', 'repair', 'level-test', 'quests', 'beginner'].includes(item.kind)
-        && item.state !== 'done';
+      // Cycle 58: daily-words row opens the daily panel in-game; it
+      // used to be display-only and the panel lived on the title.
+      const tappable = (['review', 'repair', 'level-test', 'quests', 'beginner'].includes(item.kind)
+        && item.state !== 'done') || item.kind === 'daily-words';
       const inner = `<span class="plan-mark">${mark}</span>
         <span class="plan-text"><span class="plan-label">${Study.escapeHtml(item.label)}</span>
         <span class="plan-detail">${Study.escapeHtml(item.detail)}</span></span>${claimBtn}`;
@@ -163,6 +165,10 @@
           renderPhoneTab('learn');
         }
         else if (kind === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }
+        else if (kind === 'daily-words') {
+          window.KotobaGame.closePhone();
+          if (window.KotobaDaily && window.KotobaDaily.openDaily) window.KotobaDaily.openDaily();
+        }
         else if (kind === 'quests') {
           const anchor = phoneBody.querySelector('.quest-list');
           if (anchor && anchor.scrollIntoView) {
@@ -1205,6 +1211,10 @@
         renderPhoneTab('learn');
       }
       else if (rec.action === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }
+      else if (rec.action === 'daily-words') {
+        window.KotobaGame.closePhone();
+        if (window.KotobaDaily && window.KotobaDaily.openDaily) window.KotobaDaily.openDaily();
+      }
       else if (rec.action === 'learn-keigo') { activeLearnSub = 'keigo'; renderPhoneTab('learn'); }
       else if (rec.action === 'home') {
         // Cycle 34: the claimable-quest CTA used to do nothing.
@@ -3091,7 +3101,8 @@
         promptHtml: '「<ruby>渋谷<rt>しぶや</rt></ruby>」의 올바른 뜻/읽기는?',
         options: ['しぶや (시부야)', 'しんじゅく (신주쿠)', 'とうきょう (도쿄)'],
         answerIndex: 0,
-        explanation: '渋谷는 しぶや(시부야)입니다!'
+        explanation: '渋谷는 しぶや(시부야)입니다!',
+        srsWord: { word: '渋谷', reading: 'しぶや', meaning: '시부야', source: '시부야 기초' }
       });
     }
     // Cycle 23: custom (delivery) and fallback questions store the
@@ -3128,6 +3139,16 @@
           if (locked) return;
           locked = true;
           const ok = Number(btn.dataset.idx) === q.answerIndex;
+          // Cycle 58: dungeon/delivery answers were judged but never
+          // recorded — the level-test pool already carries srsWord.
+          // No sub hint is shown here, so pool questions are clean;
+          // delivery options may carry a Korean gloss (assisted).
+          if (q.srsWord && Study.recordQuizOutcome) {
+            try {
+              Study.recordQuizOutcome([q.srsWord], ok, 'dungeon',
+                q.signalExposure ? { exposure: q.signalExposure } : undefined);
+            } catch (e) { /* word shape guard */ }
+          }
           const fb = encounterBody.querySelector('#dq-feedback');
           if (ok) {
             passedCount++;

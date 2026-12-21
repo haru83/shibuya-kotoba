@@ -4175,7 +4175,13 @@
               ? Study.pickQuizSignalWord(pData.srsWords,
                   [(pData.choices || []).find((c) => c.correct) || {}].map((c) => c.jp))
               : pData.srsWords[0]);
-          if (Study.recordQuizOutcome && sig) Study.recordQuizOutcome([sig], true, 'parry');
+          // Cycle 58: the quote/first line and its Korean translation
+          // are on screen before answering (anime answer verbatim in
+          // the quote 24/32, keigo 134/700) — exposed, not clean
+          // recall. Correct only logs; a due card stays due.
+          if (Study.recordQuizOutcome && sig) {
+            Study.recordQuizOutcome([sig], true, 'parry', { exposure: 'exposed' });
+          }
           pData.srsWords.forEach((w) => { if (!sig || w.word !== sig.word) Study.registerWord(w); });
         }
         Study.profile.completed.parries = (Study.profile.completed.parries || 0) + 1;
@@ -4204,7 +4210,8 @@
             : pData.srsWords[0]);
         if (sig) {
           Study.recordQuizOutcome([sig], false, 'parry',
-            { registerMissing: false, lapseNotDue: false, activateWaiting: false });
+            { registerMissing: false, lapseNotDue: false, activateWaiting: false,
+              exposure: 'exposed' });
         }
       }
       state.shake = 0.35;
@@ -4381,7 +4388,18 @@
                 prompt: pendingDel.deliveryQuiz.prompt,
                 options: pendingDel.deliveryQuiz.options,
                 answerIndex: pendingDel.deliveryQuiz.answerIndex,
-                explanation: '정중한 일본어 인사로 무사히 배달을 마쳤습니다!'
+                explanation: '정중한 일본어 인사로 무사히 배달을 마쳤습니다!',
+                // Cycle 58: record the tested expression. Options may
+                // carry a Korean gloss, so the signal is assisted.
+                srsWord: {
+                  word: String(pendingDel.deliveryQuiz.options[pendingDel.deliveryQuiz.answerIndex] || '')
+                    .split('(')[0].trim(),
+                  reading: '',
+                  meaning: pendingDel.deliveryQuiz.prompt,
+                  source: '배달 경어',
+                  cardType: 'keigo'
+                },
+                signalExposure: 'assisted'
               } : null,
               onSuccess: () => {
                 window.KotobaRpg.markDelivered(pendingDel.id);
