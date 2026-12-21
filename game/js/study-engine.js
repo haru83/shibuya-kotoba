@@ -57,6 +57,10 @@
   // streak alive with zero study. Full reward 5/day, then XP only,
   // and no questType so it never fills diary progress or the streak.
   const CHANT_FULL_REWARD_PER_DAY = 5;
+  // Cycle 57: the restored scramble arena is one finite four-enemy
+  // bout. Four full-reward kills per KST day cover exactly one bout;
+  // repeat practice still advances HUNT goals but pays token XP only.
+  const ARENA_FULL_REWARD_PER_DAY = 4;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -903,7 +907,7 @@
       weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, combat: 0, claimed: false },
       // Cycle 28 repeat-reward cooldown counters (KST date-scoped);
       // cycle 31 adds sign/purge/boss counters (additive).
-      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0 }
+      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0 }
     };
   }
 
@@ -1102,10 +1106,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant']) {
+    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -4509,6 +4513,7 @@
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,
     CHANT_FULL_REWARD_PER_DAY,
+    ARENA_FULL_REWARD_PER_DAY,
     getWordOfTheDay,
     getGuidedRecommendation,
     getSignQuiz,

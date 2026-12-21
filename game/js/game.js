@@ -1049,6 +1049,9 @@
     moveInput: { mag: 0, ix: 0, iy: 0 },
     keys: {},
     enemies: [],
+    // Cycle 57: finite scramble arena bout (four mojibake). Kept in
+    // runtime state only; daily reward slots live in the profile.
+    arena: { active: false, total: 0, defeated: 0 },
     projectiles: [],
     fxRings: [],
     nearestInteract: null,
@@ -1434,9 +1437,53 @@
   }
 
 
-  function spawnWorldEnemies() {
+  /*ARENA-CORE-START*/
+  // Cycle 57: the arena is a finite bout, not a respawn button.
+  // Full rewards cover one four-enemy bout per day; repeat practice
+  // pays token XP only, so restoring the entry cannot reopen the
+  // currency/purification farm closed by earlier economy cycles.
+  function arenaRewardFor(full) {
+    return full
+      ? { xp: 12, stamps: 0, yen: 192, purified: 2 }
+      : { xp: 3, stamps: 0, yen: 0, purified: 0 };
+  }
+  function arenaProgressOf(arena, remaining) {
+    const total = Math.max(0, Math.floor(Number(arena && arena.total) || 0));
+    const defeated = Math.max(0, Math.min(total,
+      Math.floor(Number(arena && arena.defeated) || 0)));
+    const left = Math.max(0, Math.min(total,
+      Math.floor(Number(remaining) || 0)));
+    return {
+      total,
+      defeated,
+      remaining: left,
+      complete: total > 0 && left === 0 && defeated >= total
+    };
+  }
+  function arenaStartDecision(input) {
+    const s = input || {};
+    if (s.dead) return 'blocked-dead';
+    if (s.mode === 'title') return 'blocked-title';
+    if (s.onboarding) return 'blocked-onboarding';
+    if (s.active && Number(s.remaining) > 0) return 'resume';
+    return 'start';
+  }
+  /*ARENA-CORE-END*/
+
+  function arenaRemaining() {
+    return state.enemies.filter((e) => e.arena).length;
+  }
+  function clearWorldProjectiles() {
+    state.projectiles.forEach((pr) => {
+      if (pr.mesh && pr.mesh.parent) pr.mesh.parent.remove(pr.mesh);
+    });
+    state.projectiles.length = 0;
+  }
+  function spawnWorldEnemies(opts) {
+    const arena = !!(opts && opts.arena);
     state.enemies.forEach((e) => { if (!e.onboarding && e.model.group.parent) e.model.group.parent.remove(e.model.group); });
     state.enemies = state.enemies.filter((e) => e.onboarding);
+    let spawned = 0;
     Data.initialEnemies.forEach((cfg) => {
       const weakEl = Data.elements.find((el) => el.id === cfg.weak) || Data.elements[0];
       const model = Toon.buildMojibake3D(weakEl);
@@ -1445,12 +1492,105 @@
       worldGroup.add(model.group);
       state.enemies.push({
         id: cfg.id, name: cfg.name, weak: cfg.weak, weakEl,
+        arena, arenaId: arena ? cfg.id : null,
         x: safe.x, z: safe.z,
         hp: Math.round(cfg.hp * enemyScale().hpMult),
         maxHp: Math.round(cfg.hp * enemyScale().hpMult),
         hitFlash: 0, atkCd: 1.8 + Math.random() * 1.4, model
       });
+      spawned++;
     });
+    if (!arena) state.arena = { active: false, total: 0, defeated: 0 };
+    return spawned;
+  }
+  function startCombatArena() {
+    const decision = arenaStartDecision({
+      dead: state.dead,
+      mode: state.mode,
+      onboarding: onboardingActive(),
+      active: state.arena.active,
+      remaining: arenaRemaining()
+    });
+    if (decision === 'blocked-dead') {
+      showToast('먼저 치료를 마쳐주세요. 그다음 아레나에 도전할 수 있어요.', 3600);
+      return false;
+    }
+    if (decision === 'blocked-title') {
+      showToast('먼저 START로 시부야에 들어가주세요.', 3600);
+      return false;
+    }
+    if (decision === 'blocked-onboarding') {
+      showToast('첫 안내를 마친 뒤 전투 아레나에 도전할 수 있어요.', 3600);
+      return false;
+    }
+    if (state.chantActive) endChant(false);
+    if (state.boss.parryActive) {
+      state.boss.parryActive = false;
+      if (parryModal) parryModal.classList.add('hidden');
+    }
+    returnToWorld();
+    if (decision === 'resume') {
+      const progress = arenaProgressOf(state.arena, arenaRemaining());
+      showToast(`전투 아레나 재개! 남은 모지바케 ${progress.remaining}체 (${progress.defeated}/${progress.total} 정화)`, 4200);
+      updateQuestPill(null);
+      updateHudBars();
+      return true;
+    }
+    clearWorldProjectiles();
+    const total = spawnWorldEnemies({ arena: true });
+    state.arena = { active: total > 0, total, defeated: 0 };
+    if (total > 0) {
+      if (Sound.kanjiBreak) Sound.kanjiBreak();
+      showToast(`스크램블 전투 아레나 시작! 모지바케 ${total}체를 정화하세요. 속성 약점을 노리면 BREAK!`, 4600, { priority: 'high' });
+      updateQuestPill(null);
+    }
+    updateHudBars();
+    return total > 0;
+  }
+  // One kill funnel for slash, ougi and pet finishing blows. The
+  // finishing method must not change the reward or HUNT progress.
+  function handleWorldEnemyDefeated(enemy, sourceLabel) {
+    if (!enemy) return null;
+    if (enemy.onboarding) {
+      advanceOnboarding('kill');
+      return { onboarding: true };
+    }
+    const full = !Study || !Study.claimRewardSlot
+      || Study.claimRewardSlot('arena', Study.ARENA_FULL_REWARD_PER_DAY || 4);
+    const reward = arenaRewardFor(full);
+    let progress = null;
+    if (enemy.arena && state.arena.active) {
+      state.arena.defeated = Math.min(state.arena.total, state.arena.defeated + 1);
+      progress = arenaProgressOf(state.arena, arenaRemaining());
+      if (progress.complete) {
+        state.arena.active = false;
+        clearWorldProjectiles();
+        Sound.levelUp();
+        spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xffd53d, 10.0);
+        spawnHitParticles(state.player.x, 1.4, state.player.z, 0xffd53d, 36, 5.0);
+      }
+    }
+    const rewardText = full
+      ? `+${reward.xp} XP, +¥${reward.yen}`
+      : `+${reward.xp} XP (오늘 전액 보상 완료)`;
+    const prefix = sourceLabel ? `${sourceLabel} ` : '';
+    const msg = progress && !progress.complete
+      ? `${prefix}${enemy.name} 정화! 아레나 ${progress.defeated}/${progress.total} · ${rewardText}`
+      : `${prefix}${enemy.name} 정화 완료! (${rewardText})`;
+    if (Study) {
+      const res = Study.awardReward({ ...reward, questType: 'HUNT' });
+      handleStudyReward(res, msg);
+    } else {
+      state.yen += reward.yen;
+      state.purifiedPct = Math.min(100, state.purifiedPct + reward.purified);
+      showToast(msg);
+    }
+    if (progress && progress.complete) {
+      showToast(`전투 아레나 제패! 모지바케 ${progress.total}체를 모두 정화했어요.`, 4600, { priority: 'high' });
+    }
+    if (progress) updateNpcProgressHud();
+    updateHudBars();
+    return { full, reward, progress };
   }
   // Peaceful Shibuya streets by default (GTA-style exploration + opt-in combat!)
 
@@ -1588,6 +1728,13 @@
       hudQuestSub.classList.remove('hidden');
       return;
     }
+    if (state.mode === 'world' && state.arena.active) {
+      const progress = arenaProgressOf(state.arena, arenaRemaining());
+      hudQuestText.textContent = `전투 아레나 · 모지바케 ${progress.defeated}/${progress.total} 정화`;
+      hudQuestSub.textContent = `남은 ${progress.remaining}체 · 속성 약점을 노려 BREAK`;
+      hudQuestSub.classList.remove('hidden');
+      return;
+    }
     if ((state.mode !== 'world' && state.mode !== 'outskirts') || !tracked) {
       hudQuestSub.classList.add('hidden');
       return;
@@ -1635,7 +1782,7 @@
     if (state.mode === 'world') {
       const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
       syncQuestWaypoint(tracked);
-      if (tracked) {
+      if (tracked || state.arena.active) {
         updateQuestPill(tracked);
       } else if (window.ShibuyaNpcs) {
         if (hudQuestSub) hudQuestSub.classList.add('hidden');
@@ -1885,6 +2032,7 @@
     if (state.mode === 'outskirts') return '요요기 숲길';
     if (state.mode === 'boss') return 'METRO OVERLORD 결전';
     if (state.mode === 'purge') return '시부야역 봉인 정화';
+    if (state.mode === 'world' && state.arena.active) return '스크램블 전투 아레나';
     if (state.mode === 'dialogue') return '시부야 회화';
     return '시부야 거리';
   }
@@ -2997,20 +3145,7 @@
             if (e.model.group.parent) e.model.group.parent.remove(e.model.group);
             state.enemies.splice(i, 1);
             spawnShockRing(ePos, 0xffd53d, 6.2);
-            if (e.onboarding) { advanceOnboarding('kill'); continue; }
-            if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
-        window.ShibuyaDungeon.applyBossParryResult(true, {
-          onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
-        });
-      }
-      if (Study) {
-              const r = Study.awardReward({ xp: 10, stamps: 0, yen: 480, purified: 3 });
-              handleStudyReward(r, `${e.name} 정화 완료! (+10 XP, +¥480)`);
-            } else {
-              state.yen += 480;
-              state.purifiedPct = Math.min(100, state.purifiedPct + 5);
-              showToast(`${e.name} 정화 완료! (+¥480)`);
-            }
+            handleWorldEnemyDefeated(e);
           }
         }
       }
@@ -3143,9 +3278,7 @@
         if (e.hp <= 0) {
           if (e.model.group.parent) e.model.group.parent.remove(e.model.group);
           state.enemies.splice(i, 1);
-          if (e.onboarding) { advanceOnboarding('kill'); continue; }
-          if (Study) Study.awardReward({ xp: 8, yen: 480 });
-          else state.yen += 480;
+          handleWorldEnemyDefeated(e);
         }
       }
     } else if (state.mode === 'boss') {
@@ -4577,6 +4710,7 @@
         { title: '시부야 스크램블 교차로 (3P 오픈월드)', sub: '탐색 · 모지바케 전투 · 간판 해독', fn: () => returnToWorld() },
         { title: '一蘭 라멘집 거리 (실전 회화)', sub: '大将 NPC와 OTS 일본어 주문 대화', fn: () => { returnToWorld(); state.player.x = -12; state.player.z = 13; openDialogue(Data.interactables[1]); } },
         { title: '渋谷駅 [閉] 봉인 (1P 3D 복셀 파괴)', sub: 'Aftershock 스타일 1인칭 물리 파괴', fn: () => { phoneModal.classList.add('hidden'); enterPurgeMode(); } },
+        { title: '스크램블 전투 아레나 (모지바케 4체)', sub: '속성 약점을 노려 정화 · 오늘 전액 보상 4체까지', fn: () => { phoneModal.classList.add('hidden'); startCombatArena(); } },
         { title: 'METRO OVERLORD (3D 보스전 & 패링)', sub: '탄막 회피 + 슬로우모션 회화 패링 QTE', fn: () => { phoneModal.classList.add('hidden'); enterBossMode(); } }
       ];
       spots.forEach((sp) => {
@@ -5512,11 +5646,7 @@
           if (target.enemy.hp <= 0) {
             if (target.enemy.model.group.parent) target.enemy.model.group.parent.remove(target.enemy.model.group);
             state.enemies = state.enemies.filter((x) => x !== target.enemy);
-            if (target.enemy.onboarding) { advanceOnboarding('kill'); updateHudBars(); return; }
-            if (Study) {
-              const r = Study.awardReward({ xp: 25, stamps: 1, yen: 240, purified: 4 });
-              handleStudyReward(r, `파트너가 ${target.enemy.name} 정화! (+¥240)`);
-            }
+            handleWorldEnemyDefeated(target.enemy, '파트너가');
           }
         }
         updateHudBars();
@@ -6411,7 +6541,7 @@
       if (state.mode === 'world' && state.time - questPillAt > 0.5) {
         questPillAt = state.time;
         const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
-        if (tracked) updateQuestPill(tracked);
+        if (tracked || state.arena.active) updateQuestPill(tracked);
       }
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       if (state.time - questHlAt > 1.0) {
@@ -7412,12 +7542,7 @@
       });
       showToast('GPS 설정: 북쪽 출구(原宿・代々木公園)를 따라가세요. 숲에 들어가면 목표 채집 포인트가 빛납니다!');
     },
-    startCombatArena: () => {
-      if (state.mode !== 'world') returnToWorld();
-      spawnWorldEnemies();
-      updateHudBars();
-      showToast('스크램블 교차로에 모지바케 4체 출현! 카타나로 정화하세요!');
-    },
+    startCombatArena,
     interactWithNpc,
     triggerInteract,
     showBootStatus,
@@ -7443,6 +7568,7 @@
       fps: state.fps,
       player: { x: +state.player.x.toFixed(2), z: +state.player.z.toFixed(2) },
       enemies: state.enemies.length,
+      arena: { ...state.arena, remaining: arenaRemaining() },
       purgeScore: state.purge.score,
       purgeDestroyed: state.purge.destroyed,
       purgeTotal: state.purge.totalVoxels,
@@ -7464,6 +7590,9 @@
     _photoCardText: photoCardText,
     _photoFileName: photoFileName,
     _normalizePhotoMeta: normalizePhotoMeta,
+    _arenaRewardFor: arenaRewardFor,
+    _arenaProgressOf: arenaProgressOf,
+    _arenaStartDecision: arenaStartDecision,
     _enemyScale: enemyScale,
     startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
     enterShop, exitShop, enterOutskirts, enterDungeon, healPlayer,

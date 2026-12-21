@@ -359,6 +359,36 @@ if (diaryCovered < 1479) warn.push(`diary: example extraction coverage dropped t
 if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO sentence alignment (paired example translation falls back)`);
 
 
+// Cycle 57: combat arena entry must stay reachable from both the
+// phone home and the lazy-load fallback, and every world-enemy kill
+// path must use the shared reward/progress funnel. The arena was
+// previously dead code: handler and dispatch existed, button did not.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if (!studyUi.includes('data-travel="combat"')) {
+    fatal.push('study-ui.js: combat arena travel button missing (data-travel="combat")');
+  }
+  if (!studyUi.includes("dest === 'combat'") || !studyUi.includes('startCombatArena()')) {
+    fatal.push('study-ui.js: combat arena dispatch missing');
+  }
+  if (!game.includes('스크램블 전투 아레나 (모지바케 4체)')
+    || !game.includes('startCombatArena();')) {
+    fatal.push('game.js: fallback travel list is missing the combat arena entry');
+  }
+  if (!studyEngine.includes('ARENA_FULL_REWARD_PER_DAY = 4')
+    || !studyEngine.includes("'arena'")) {
+    fatal.push('study-engine.js: arena daily full-reward slot missing');
+  }
+  const killFunnels = (game.match(/handleWorldEnemyDefeated\(/g) || []).length;
+  if (killFunnels < 4) {
+    fatal.push(`game.js: expected arena kill funnel definition + slash/ougi/pet calls, found ${killFunnels} references`);
+  }
+  if (/yen:\s*480|yen \+= 480|yen:\s*240, purified:\s*4/.test(game)) {
+    fatal.push('game.js: legacy world-enemy reward bypasses the arena daily cap');
+  }
+  console.log('combat arena: entry buttons, dispatch, daily cap and kill funnel checked');
+}
+
 // Cycle 48: three.min.js is a tree-shaken bundle of scripts/three-entry.js.
 // Every THREE.* symbol game code references must be in the entry list, or
 // it will be undefined at runtime. THREE.JS is a comment false positive.

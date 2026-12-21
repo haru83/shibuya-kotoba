@@ -1187,6 +1187,7 @@
         <button type="button" class="travel-btn" data-travel="rpg-hub"><strong>${ico('sword')} 시부야 모험 길드 (퀘스트 · 가방 · 대장간)</strong><span>NPC 퀘스트 수주, 카타나 강화, 라멘 버프 & 포션 관리</span></button>
         <button type="button" class="travel-btn" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span>약초·버섯·벚꽃잎 채집, 초급 몹 전투 & 신사 던전 입구</span></button>
         <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·몬스터 22종 (보스 2종 포함)</span></button>
+        <button type="button" class="travel-btn" data-travel="combat"><strong>${ico('sword')} 스크램블 전투 아레나 (모지바케 4체)</strong><span>속성 약점을 노려 정화 · 오늘 전액 보상 4체까지, 이후 연습 보상</span></button>
         <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('compass')} 시부야 실제 지도 · 61명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
         <button type="button" class="travel-btn" data-travel="world"><strong>${ico('city')} 시부야 시작의 마을 복귀</strong><span>15개 상점 · 하치코 퀘스트 게시판 · 자유 탐험</span></button>
         <button type="button" class="travel-btn" data-travel="purge"><strong>${ico('ban')} 渋谷駅 [閉] 봉인 (1P 파괴)</strong><span>1인칭 3D 복셀 물리 파괴</span></button>
