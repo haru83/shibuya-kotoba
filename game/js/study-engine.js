@@ -1581,7 +1581,7 @@
       hint: `주제 힌트: ${target.topicLabel || target.categoryLabel}`,
       hintAfterWrong: `예문 힌트: ${target.exampleKo}`,
       jpHtml: `${buildRubyHtml(target.word, target.reading, showPitch)}<br><small style="font-size:12px;color:#94a3b8">${buildRubyHtml(target.exampleJa, target.exampleReading, showPitch)}</small>`,
-      tts: target.exampleJa || target.reading || target.word,
+      tts: target.reading || target.word,
       kr: '오염된 시부야 간판의 정확한 한국어 뜻은?',
       choices,
       srsWord: {
@@ -1624,7 +1624,7 @@
         speaker: `GRAMMAR SCAN // ${g.level} · ${g.title}`,
         hint: g.tip || g.summary,
         jpHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
-        tts: g.comparisonPoints[0] ? g.comparisonPoints[0].exampleJa.replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '',
+        tts: (g.quiz.question || '').replace(/\[([^|]+)\|[^\]]+\]/g, '$1'),
         kr: g.summary,
         choices: shuffle(choices),
         srsWord: {
@@ -1650,7 +1650,7 @@
         speaker: `IDIOM DECODE // ${idm.categoryLabel}`,
         hint: `직역 힌트: "${idm.literalMeaning}"`,
         jpHtml: `${buildRubyHtml(idm.idiom, idm.reading, showPitch)}`,
-        tts: idm.idiom,
+        tts: idm.reading || idm.idiom,
         kr: '이 일본어 관용구의 실제 의미는?',
         choices,
         srsWord: {

@@ -3,6 +3,13 @@
   const Sound = window.KotobaSound;
   const ico = (name, cls) => (window.KotobaIcon ? window.KotobaIcon(name, cls) : '');
 
+  // Word-pronunciation buttons must speak the word only (its kana
+  // reading when present), never the example sentence. Example
+  // listening is a separate, explicitly labelled action.
+  function wordTtsText(word, reading) {
+    return (reading && /[ぁ-んァ-ヶー]/.test(reading)) ? reading : (word || reading || '');
+  }
+
   function setGaugeRatio(el, pct) {
     if (!el) return;
     const clamped = Math.max(0, Math.min(1, (Number(pct) || 0) / 100));
@@ -381,6 +388,7 @@
       const vocabHtml = (lesson.vocab || []).map((v) => `
         <div class="enc-vocab-chip">
           <span><strong>${Study.escapeHtml(v.word)}</strong> ${v.reading ? `(${Study.escapeHtml(v.reading)})` : ''} — ${Study.escapeHtml(v.meaning)}</span>
+          <button type="button" class="mini-pill-btn btn-say-word" data-text="${Study.escapeHtml(wordTtsText(v.word, v.reading))}" aria-label="단어 발음 듣기">${ico('volume')}</button>
           <button type="button" class="mini-pill-btn btn-add-srs" data-word="${Study.escapeHtml(v.word)}" data-reading="${Study.escapeHtml(v.reading || '')}" data-meaning="${Study.escapeHtml(v.meaning)}">+복습</button>
         </div>
       `).join('');
@@ -434,6 +442,10 @@
           const item = seqItems[i];
           if (item) Sound.playVoice(item.audio, item.text, null, 0);
         });
+      });
+
+      encounterBody.querySelectorAll('.btn-say-word').forEach((btn) => {
+        btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
       });
 
       encounterBody.querySelectorAll('.btn-add-srs').forEach((btn) => {
@@ -514,6 +526,7 @@
     const vocabHtml = (quote.vocabulary || []).map((v) => `
       <div class="enc-vocab-chip">
         <span><strong>${Study.escapeHtml(v.word)}</strong> (${Study.escapeHtml(v.reading)}) — ${Study.escapeHtml(v.meaning)} ${v.jlptLevel ? `<em class="mini-tag">${v.jlptLevel}</em>` : ''}</span>
+        <button type="button" class="mini-pill-btn btn-say-word" data-text="${Study.escapeHtml(wordTtsText(v.word, v.reading))}" aria-label="단어 발음 듣기">${ico('volume')}</button>
       </div>
     `).join('');
 
@@ -554,6 +567,10 @@
 
     encounterBody.querySelector('#btn-anime-voice').addEventListener('click', () => {
       Sound.playVoice(quote.audio, quote.quoteJa, null, 0);
+    });
+
+    encounterBody.querySelectorAll('.btn-say-word').forEach((btn) => {
+      btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
     });
 
     encounterBody.querySelector('#btn-anime-bm').addEventListener('click', (e) => {
@@ -667,7 +684,7 @@
         <section class="enc-section">
           <h2 class="enc-sec-title">${ico('book')} 어휘 (${(diary.vocabulary || []).length})</h2>
           <div class="enc-vocab-list">
-            ${(diary.vocabulary || []).map((v) => `<div class="enc-vocab-chip"><span><strong>${Study.escapeHtml(v.word)}</strong> (${Study.escapeHtml(v.reading || '')}) — ${Study.escapeHtml(v.meaning)}</span></div>`).join('')}
+            ${(diary.vocabulary || []).map((v) => `<div class="enc-vocab-chip"><span><strong>${Study.escapeHtml(v.word)}</strong> (${Study.escapeHtml(v.reading || '')}) — ${Study.escapeHtml(v.meaning)}</span><button type="button" class="mini-pill-btn btn-say-word" data-text="${Study.escapeHtml(wordTtsText(v.word, v.reading))}" aria-label="단어 발음 듣기">${ico('volume')}</button></div>`).join('')}
           </div>
         </section>
         <section class="enc-section">
@@ -677,6 +694,9 @@
       `;
 
       encounterBody.querySelector('#btn-diary-tts').addEventListener('click', () => Sound.speakJP(plainJp));
+      encounterBody.querySelectorAll('.btn-say-word').forEach((btn) => {
+        btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
+      });
       encounterBody.querySelector('#btn-diary-kr').addEventListener('click', () => { showKr = !showKr; render(); });
 
       encounterBody.querySelectorAll('.diary-opt').forEach((btn) => {
@@ -917,7 +937,7 @@
     });
 
     if (wotd) {
-      phoneBody.querySelector('#btn-wotd-speak').addEventListener('click', () => Sound.speakJP(wotd.exampleJa || wotd.word));
+      phoneBody.querySelector('#btn-wotd-speak').addEventListener('click', () => Sound.speakJP(wordTtsText(wotd.word, wotd.reading)));
       phoneBody.querySelector('#btn-wotd-srs').addEventListener('click', (e) => {
         Study.registerWord({
           word: wotd.word, reading: wotd.reading, meaning: wotd.meaning,
@@ -1049,6 +1069,7 @@
         <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span>S=${card.stability || 0}d / D=${card.difficulty || 5}</span></div>
         <div class="fsrs-word">${Study.buildRubyHtml(card.word, card.reading, p.pitchAccentOn)}</div>
         <button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} 발음 듣기</button>
+        ${reviewFlipped && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}
 
         ${reviewFlipped ? `
           <div class="fsrs-answer">
@@ -1069,7 +1090,13 @@
     `;
 
     phoneBody.querySelector('#btn-fsrs-audio').addEventListener('click', () => {
-      Sound.playVoice(card.audio || null, card.exampleJa || card.reading || card.word, null, 0);
+      // Pronunciation = the word only. card.audio/exampleJa are the
+      // example sentence recording, kept for the 예문 듣기 button.
+      Sound.speakJP(wordTtsText(card.word, card.reading), null, 0);
+    });
+    const fsrsExampleBtn = phoneBody.querySelector('#btn-fsrs-example');
+    if (fsrsExampleBtn) fsrsExampleBtn.addEventListener('click', () => {
+      Sound.playVoice(card.audio || null, card.exampleJa, null, 0);
     });
 
     if (!reviewFlipped) {
@@ -1233,9 +1260,9 @@
             <div class="phone-card-head">
               <span class="card-jp">${Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn)}</span>
               <div class="card-actions">
-                <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(w.exampleJa || w.word)}" aria-label="발음 듣기">${ico('volume')}</button>
+                <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(w.word, w.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
                 <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
-                <button type="button" class="mini-pill-btn btn-bm ${bm ? 'active' : ''}" data-type="vocab" data-id="${w.id}" data-title="${Study.escapeHtml(w.word)}" data-sub="${Study.escapeHtml(w.meaning)}" data-ex="${Study.escapeHtml(w.exampleJa)}" aria-label="북마크 토글">${ico('bookmark')}</button>
+                <button type="button" class="mini-pill-btn btn-bm ${bm ? 'active' : ''}" data-type="vocab" data-id="${w.id}" data-title="${Study.escapeHtml(w.word)}" data-reading="${Study.escapeHtml(w.reading || '')}" data-sub="${Study.escapeHtml(w.meaning)}" data-ex="${Study.escapeHtml(w.exampleJa)}" aria-label="북마크 토글">${ico('bookmark')}</button>
               </div>
             </div>
             <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${owned ? '' : ` <small class="card-muted-note">${seen ? '발견 · 미수집' : '미수집'}</small>`}</div>
@@ -1264,7 +1291,7 @@
         <div class="phone-card">
           <div class="phone-card-head">
             <span class="card-jp">${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)}</span>
-            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(i.exampleJa || i.idiom)}" aria-label="발음 듣기">${ico('volume')}</button>
+            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(i.idiom, i.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
           </div>
           <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small class="card-muted-note">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
           <div class="card-ex">${Study.escapeHtml(i.exampleJa)} — ${Study.escapeHtml(i.exampleKo)}</div>
@@ -1312,7 +1339,7 @@
         <div class="phone-card">
           <div class="phone-card-head">
             <span class="card-jp">${Study.escapeHtml(b.title)}</span>
-            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(b.exampleJa || b.title)}" data-audio="${Study.escapeHtml(b.audio || '')}" aria-label="발음 듣기">${ico('volume')}</button>
+            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(b.type === 'vocab' ? wordTtsText(b.title, b.reading) : (b.exampleJa || b.title))}" data-audio="${Study.escapeHtml(b.type === 'vocab' ? '' : (b.audio || ''))}" aria-label="발음 듣기">${ico('volume')}</button>
           </div>
           <div class="card-kr">${Study.escapeHtml(b.sub)}</div>
           ${b.exampleJa ? `<div class="card-ex">${Study.escapeHtml(b.exampleJa)}</div>` : ''}
@@ -1387,7 +1414,7 @@
       btn.addEventListener('click', () => {
         const saved = Study.toggleBookmark({
           type: btn.dataset.type, id: btn.dataset.id, title: btn.dataset.title,
-          sub: btn.dataset.sub, exampleJa: btn.dataset.ex
+          reading: btn.dataset.reading || '', sub: btn.dataset.sub, exampleJa: btn.dataset.ex
         });
         btn.classList.toggle('active', saved);
         Sound.ui();
@@ -2384,7 +2411,7 @@
             source: `실내 메뉴 · ${shop.nameKo}`
           });
           if (added) Sound.reward(); else Sound.ui();
-          if (Sound.speakJP) Sound.speakJP(it.exampleJa || it.word, null, 2);
+          if (Sound.speakJP) Sound.speakJP(wordTtsText(it.word, it.reading), null, 2);
           const doneNow = items.filter((x) => Study.codexState(x.word) === 'collected').length;
           if (doneNow === items.length && Study.claimMenuCompletion && Study.claimMenuCompletion(shop.id)) {
             Sound.levelUp();
@@ -2456,7 +2483,7 @@
           exampleJa: '夜のおすすめです。', exampleKo: '밤의 추천 메뉴예요.', source: '밤 진열대'
         });
         if (added) Sound.reward(); else Sound.ui();
-        if (Sound.speakJP) Sound.speakJP('夜のおすすめです。', null, 2);
+        if (Sound.speakJP) Sound.speakJP('よる', null, 2);
         toast(added ? '새 단어 등록! 夜(よる) = 밤' : '夜(よる) = 밤');
         render();
       });
@@ -2468,7 +2495,7 @@
           exampleJa: wotd.exampleJa, exampleKo: wotd.exampleKo, source: '오늘의 단어'
         });
         if (added) Sound.reward(); else Sound.ui();
-        if (Sound.speakJP) Sound.speakJP(wotd.exampleJa || wotd.word, null, 2);
+        if (Sound.speakJP) Sound.speakJP(wordTtsText(wotd.word, wotd.reading), null, 2);
         toast(added ? `새 단어 등록! ${wotd.word}(${wotd.reading}) = ${wotd.meaning}` : `${wotd.word}(${wotd.reading}) = ${wotd.meaning}`);
         if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
         render();
@@ -2482,7 +2509,7 @@
       if (btnSil && sil) btnSil.addEventListener('click', () => {
         if (Study.codexState(sil.word) === 'seen') {
           Sound.ui();
-          if (Sound.speakJP) Sound.speakJP(sil.word, null, 2);
+          if (Sound.speakJP) Sound.speakJP(wordTtsText(sil.word, sil.reading), null, 2);
         } else {
           if (Study.markSeenWords) Study.markSeenWords(sil.word);
           Sound.reward();

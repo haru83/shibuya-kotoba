@@ -3510,7 +3510,7 @@
         const d = document.createElement('div');
         d.className = 'phone-card';
         d.innerHTML = `<div class="phone-card-head"><span class="card-jp">${w.jp}</span><span class="jlpt-tag">JLPT ${w.jlpt}</span></div><div class="card-kr">${w.kr}</div><div class="card-ex">${w.ex}</div>`;
-        d.addEventListener('click', () => Sound.speakJP(w.ex));
+        d.addEventListener('click', () => { const m = /\(([^)]+)\)/.exec(w.jp || ''); Sound.speakJP(m ? m[1] : w.jp); });
         phoneBody.appendChild(d);
       });
     } else {
