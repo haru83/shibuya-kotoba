@@ -26,23 +26,23 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c151">
-  <script defer src="js/lib/three.min.js?v=c151"></script>
-  <script defer src="js/data.js?v=c151"></script>
-  <script defer src="js/voice-manifest.js?v=c151"></script>
-  <script defer src="js/audio.js?v=c151"></script>
-  <script defer src="js/save-sync.js?v=c151"></script>
-  <script defer src="js/study-engine.js?v=c151"></script>
+  <link rel="stylesheet" href="css/style.css?v=c152">
+  <script defer src="js/lib/three.min.js?v=c152"></script>
+  <script defer src="js/data.js?v=c152"></script>
+  <script defer src="js/voice-manifest.js?v=c152"></script>
+  <script defer src="js/audio.js?v=c152"></script>
+  <script defer src="js/save-sync.js?v=c152"></script>
+  <script defer src="js/study-engine.js?v=c152"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c151"></script>
-  <script defer src="js/asset-loader.js?v=c151"></script>
-  <script defer src="js/shibuya-map.js?v=c151"></script>
-  <script defer src="js/shibuya-props.js?v=c151"></script>
-  <script defer src="js/npc-system.js?v=c151"></script>
-  <script defer src="js/game.js?v=c151"></script>
-  <script defer src="js/boot-loader.js?v=c151"></script>
-  <script defer src="js/pwa-install.js?v=c151"></script>
-  <script defer src="js/daily-share.js?v=c151"></script>
+  <script defer src="js/toon.js?v=c152"></script>
+  <script defer src="js/asset-loader.js?v=c152"></script>
+  <script defer src="js/shibuya-map.js?v=c152"></script>
+  <script defer src="js/shibuya-props.js?v=c152"></script>
+  <script defer src="js/npc-system.js?v=c152"></script>
+  <script defer src="js/game.js?v=c152"></script>
+  <script defer src="js/boot-loader.js?v=c152"></script>
+  <script defer src="js/pwa-install.js?v=c152"></script>
+  <script defer src="js/daily-share.js?v=c152"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -247,6 +247,22 @@
               <input id="sfx-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="효과음·음성 볼륨">
             </label>
             <div class="controls-hint">조이스틱 끝까지 밀면 스프린트 · 두 손가락 핀치로 카메라 거리 조절</div>
+            <div class="controls-title">조작 안내</div>
+            <div class="controls-guide">
+              <div class="controls-subtitle">터치</div>
+              <div class="controls-hint controls-guide-row"><strong>왼쪽 조이스틱</strong> 이동 · 끝까지 밀면 스프린트</div>
+              <div class="controls-hint controls-guide-row"><strong>화면 드래그</strong> 카메라 회전 · <strong>두 손가락 핀치</strong> 카메라 거리</div>
+              <div class="controls-hint controls-guide-row"><strong>가운데 버튼</strong> 가까운 사람·가게·포탈과 상호작용</div>
+              <div class="controls-hint controls-guide-row"><strong>오의 버튼</strong> 탭하면 즉시 발동+영창 추가타 · 길게 누르면 작문 오의</div>
+              <div class="controls-hint controls-guide-row"><strong>미니맵</strong> 전체 지도 열기 · 명소·가게 GPS 길안내</div>
+              <div class="controls-subtitle">키보드</div>
+              <div class="controls-hint controls-guide-row"><strong>WASD · 방향키</strong> 이동 · <strong>Shift</strong> 누른 채 이동하면 스프린트</div>
+              <div class="controls-hint controls-guide-row"><strong>Space · E · F · Enter</strong> 상호작용 (가까운 대상이 없으면 Space는 점프)</div>
+              <div class="controls-hint controls-guide-row"><strong>J</strong> 공격 · <strong>Shift · K</strong> 대시 회피 · <strong>R</strong> 펫 공격 명령</div>
+              <div class="controls-hint controls-guide-row"><strong>Q</strong> 오의 영창 · <strong>Shift+Q</strong> 작문 오의 · <strong>1~9</strong> 패링·영창 선택</div>
+              <div class="controls-hint controls-guide-row"><strong>H</strong> 회복 포션 · <strong>P</strong> 코토바 노트 · <strong>M</strong> 지도 · <strong>C</strong> 사진 카드</div>
+              <div class="controls-hint controls-guide-row"><strong>Esc</strong> 열린 창 닫기</div>
+            </div>
             <div class="controls-title">저장 데이터</div>
             <div class="controls-hint">진행 기록은 이 기기 브라우저에만 저장돼요. 기기를 바꾸거나 캐시를 지우기 전에 내보내 두세요.</div>
             <button id="btn-save-export" class="controls-toggle" type="button">저장 파일 내보내기</button>

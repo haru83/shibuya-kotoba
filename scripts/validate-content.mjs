@@ -2545,6 +2545,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 136 combat guide checked');
 }
 
+// Cycle 137: touch gestures and keyboard shortcuts must stay
+// listed in the controls panel guide, and every listed key must
+// still be handled in game.js (drift guard).
+{
+  const index = readFileSync(new URL('../game/index.html', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const guideRows = (index.match(/controls-guide-row/g) || []).length;
+  if (!index.includes('class="controls-guide"') || guideRows < 11
+    || !index.includes('<strong>WASD · 방향키</strong>')
+    || !index.includes('<strong>Shift+Q</strong>')
+    || !index.includes('<strong>1~9</strong>')) {
+    fatal.push('index.html: cycle 137 controls guide missing');
+  }
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'Space', 'KeyE', 'KeyF', 'Enter',
+    'KeyJ', 'ShiftLeft', 'KeyK', 'KeyR', 'KeyQ', 'KeyH', 'KeyP', 'KeyC', 'KeyM', 'Escape']) {
+    if (!game.includes(`'${code}'`) && !game.includes(`state.keys.${code}`)) {
+      fatal.push(`game.js: cycle 137 listed key ${code} no longer handled`);
+    }
+  }
+  if (!game.includes('/^Digit[1-9]$/')) {
+    fatal.push('game.js: cycle 137 listed Digit1-9 choice keys no longer handled');
+  }
+  console.log('cycle 137 controls guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
