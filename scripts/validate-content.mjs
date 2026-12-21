@@ -2478,6 +2478,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 133 purification guide checked');
 }
 
+// Cycle 134: streak rules (learning-day counting, one-day freeze
+// cover, repair quest) must stay visible on the mascot tab via
+// getStreakGuide, with the freeze buy button disabled below cost.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getStreakGuide(')
+    || !engine.includes('canAffordFreeze')
+    || !engine.includes('STREAK_REPAIR_NEEDED')) {
+    fatal.push('study-engine.js: cycle 134 streak guide missing');
+  }
+  if (!ui.includes('streak-guide-summary')
+    || !ui.includes('streak-rule-row')
+    || !ui.includes("p.stamps < 3 ? 'disabled'")) {
+    fatal.push('study-ui.js: cycle 134 mascot tab must show streak guide');
+  }
+  console.log('cycle 134 streak guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

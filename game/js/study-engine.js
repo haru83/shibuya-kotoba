@@ -2349,6 +2349,53 @@
     };
   }
 
+  // Cycle 134: streak guide. The mascot tab showed only the freeze
+  // count and a buy button (enabled even below its stamp cost); the
+  // streak length itself, what counts as a learning day, the
+  // one-day freeze cover, and the repair quest (broken streak of
+  // 3+ days restored by 5 reviews) were invisible. Read-only:
+  // mirrors evaluateStreakOnActivity / buyStreakFreeze / the
+  // REVIEW repair path in awardReward without mutating profile.
+  const STREAK_FREEZE_COST = 3;
+  const STREAK_REPAIR_MIN_DAYS = 3;
+  const STREAK_REPAIR_NEEDED = 5;
+  function getStreakGuide(now) {
+    const today = toDateStr(now || new Date());
+    const last = profile.lastStudyDate || null;
+    const daysAway = last ? diffDateStr(last, today) : null;
+    const broken = profile.brokenStreak
+      ? { previousDays: profile.brokenStreak.previousDays,
+          repairedCount: profile.brokenStreak.repairedCount,
+          needed: profile.brokenStreak.needed,
+          left: Math.max(0, profile.brokenStreak.needed - profile.brokenStreak.repairedCount) }
+      : null;
+    let state = 'new';
+    if (broken) state = 'repair';
+    else if (daysAway === 0) state = 'today';
+    else if (daysAway === 1) state = 'yesterday';
+    else if (daysAway === 2 && profile.streakFreezes > 0) state = 'freeze-cover';
+    else if (daysAway !== null && daysAway >= 2) {
+      state = profile.streakDays >= STREAK_REPAIR_MIN_DAYS ? 'repair-available' : 'reset';
+    }
+    return {
+      streakDays: profile.streakDays,
+      freezes: profile.streakFreezes,
+      freezeCost: STREAK_FREEZE_COST,
+      stamps: Math.max(0, Math.floor(Number(profile.stamps) || 0)),
+      canAffordFreeze: (Number(profile.stamps) || 0) >= STREAK_FREEZE_COST,
+      lastStudyDate: last,
+      daysAway,
+      state,
+      broken,
+      rules: [
+        { kind: 'count', label: '학습한 날만 연속으로 셉니다', note: '퀴즈 · 레슨 · 복습 · 작문 보상 (전투·수령만으로는 유지 안 됨)' },
+        { kind: 'freeze', label: '보호권은 하루 쉰 날을 자동으로 메웁니다', note: `이틀 만에 학습하면 1개 자동 사용 · 스탬프 ${STREAK_FREEZE_COST}개로 구매` },
+        { kind: 'repair', label: `${STREAK_REPAIR_MIN_DAYS}일 이상 기록이 끊기면 복구 퀘스트`, note: `복습 보상 ${STREAK_REPAIR_NEEDED}회로 끊기기 전 기록 +1일로 복구` },
+        { kind: 'reset', label: `${STREAK_REPAIR_MIN_DAYS}일 미만 기록은 끊기면 1일부터`, note: '보호권이 있으면 하루 쉰 날까지는 지켜져요' },
+      ],
+    };
+  }
+
   function evaluateStreakOnActivity() {
     const todayStr = toDateStr(new Date());
     if (!profile.lastStudyDate) {
@@ -2376,7 +2423,7 @@
     const prev = profile.streakDays;
     profile.streakDays = 1;
     if (prev >= 3) {
-      profile.brokenStreak = { previousDays: prev, repairedCount: 0, needed: 5, brokenOn: todayStr };
+      profile.brokenStreak = { previousDays: prev, repairedCount: 0, needed: STREAK_REPAIR_NEEDED, brokenOn: todayStr };
       return { changed: true, freezeUsed: false, broken: true, previousDays: prev };
     }
     return { changed: true, freezeUsed: false, broken: false };
@@ -6441,8 +6488,8 @@
   }
 
   function buyStreakFreeze() {
-    if (profile.stamps < 3) return { ok: false, msg: '스트릭 보호권은 스탬프 3개가 필요합니다.' };
-    profile.stamps -= 3;
+    if (profile.stamps < STREAK_FREEZE_COST) return { ok: false, msg: `스트릭 보호권은 스탬프 ${STREAK_FREEZE_COST}개가 필요합니다.` };
+    profile.stamps -= STREAK_FREEZE_COST;
     profile.streakFreezes += 1;
     saveProfile();
     return { ok: true, msg: `스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)` };
@@ -6761,6 +6808,7 @@
     getWeeklyGoal,
     claimWeeklyGoalReward,
     getReturnSummary,
+    getStreakGuide,
     WEEKLY_ACTIVE_TARGET,
     WEEKLY_REVIEW_TARGET,
     WEEKLY_COMBAT_TARGET,

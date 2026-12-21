@@ -3056,7 +3056,7 @@
             ${(() => { const pur = Study.getPurification ? Study.getPurification() : null; return pur ? `<span>${ico('star')} 정화 ${pur.tier > 0 ? pur.tier + '단계' : pur.pct + '%'}</span>` : ''; })()}
           </div>
           <div class="shiba-stage-actions">
-            <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개">${ico('snowflake')} 스트릭 보호권 (${ico('paw')} 3)</button>
+            <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개" ${p.stamps < 3 ? 'disabled' : ''}>${ico('snowflake')} 스트릭 보호권 (${ico('paw')} 3)</button>
             <button type="button" id="btn-offering-stamp" class="mini-pill-btn" ${p.stamps < (Study.OFFERING?.stamps ?? 20) ? 'disabled' : ''}>공물 (${ico('paw')} 20)</button>
             <button type="button" id="btn-offering-yen" class="mini-pill-btn" ${p.yen < (Study.OFFERING?.yen ?? 20000) ? 'disabled' : ''}>공물 (¥20,000)</button>
           </div>
@@ -3064,6 +3064,10 @@
           <span class="shiba-stage-note">언령 공물은 정화 +10으로 교환돼요</span>
         </div>
       </div>
+      ${(() => { const g = Study.getStreakGuide ? Study.getStreakGuide() : null; if (!g) return ''; const stateNote = { new: '아직 학습 기록이 없어요', today: '오늘 학습 완료 · 기록 유지 중', yesterday: '어제 학습했어요 · 오늘 학습하면 이어져요', 'freeze-cover': '하루 쉬었어요 · 오늘 학습하면 보호권 1개로 기록이 지켜져요', 'repair-available': '기록이 끊길 위기예요 · 학습하면 복구 퀘스트가 시작돼요', reset: '기록이 끊겼어요 · 학습하면 1일부터 다시 시작해요', repair: g.broken ? `복구 퀘스트 진행 중 · 복습 ${g.broken.left}회 더 하면 ${g.broken.previousDays}일 기록 복구` : '' }[g.state] || ''; return `
+      <div class="phone-section-label">${ico('snowflake')} 학습 스트릭 안내</div>
+      <p class="card-ex streak-guide-summary">연속 학습 ${g.streakDays}일 · 보호권 ${g.freezes}개 · ${stateNote}<br>보호권 구매 스탬프 ${g.stamps}/${g.freezeCost}개${g.canAffordFreeze ? '' : ' · 부족해요'}</p>
+      ${g.rules.map((x) => `<div class="streak-rule-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span></div>`).join('')}`; })()}
       ${(() => { const g = Study.getPurificationGuide ? Study.getPurificationGuide() : null; if (!g) return ''; return `
       <div class="phone-section-label">${ico('star')} 시부야 정화 안내</div>
       <p class="card-ex pur-guide-summary">누적 정화 ${g.total} · ${g.tier > 0 ? `정화 ${g.tier}단계 (${g.progress}/${g.tierPoints})` : `${g.pct}%`} · 다음 단계까지 ${g.nextIn}<br>단계 달성 보상 스탬프 +${g.tierReward.stamps} · ¥${g.tierReward.yen.toLocaleString()} · 공물 스탬프 ${g.stamps}/${g.offering.stamps}개 · ¥${g.yen.toLocaleString()}/¥${g.offering.yen.toLocaleString()}</p>
