@@ -2009,8 +2009,8 @@
         </div>`;
       };
     } else if (activeLearnSub === 'idioms') {
-      // Cycle 81: originOrTip (63/100) was never rendered and there
-      // was no +review path; register with the sign-quiz identity.
+      // Cycle 81/102: originOrTip (100/100) renders on every card,
+      // with a +review path using the sign-quiz identity.
       const filtered = Study.db.idioms.filter((i) => !qLower
         || i.idiom.includes(qLower)
         || i.actualMeaning.toLowerCase().includes(qLower)

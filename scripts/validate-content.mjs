@@ -296,6 +296,9 @@ for (const w of vocab.words) {
 }
 for (const it of idioms.items) {
   if (!rubyAligns(it.idiom, it.reading)) { fatal.push(`idiom ${it.id}: ruby alignment fails for "${it.idiom}" / "${it.reading}"`); rubyFatal++; }
+  // Cycle 102: the last 37 idioms without originOrTip were filled
+  // (63/100 -> 100/100); every idiom card must keep its origin strip.
+  if (!it.originOrTip || !String(it.originOrTip).trim()) fatal.push(`idiom ${it.id}: originOrTip missing`);
 }
 for (const q of anime.items) {
   if (!rubyAligns(q.quoteJa, q.quoteReading)) { fatal.push(`anime ${q.id}: ruby alignment fails`); rubyFatal++; }
@@ -1202,7 +1205,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 }
 
 // Cycle 81: unreachable content. Grammar comparison points (212),
-// grammar tips, idiom originOrTip (63) and diary grammar points
+// grammar tips, idiom originOrTip (100) and diary grammar points
 // (702) must stay rendered, and grammar/idiom cards must keep a
 // +review path from the codex.
 {
