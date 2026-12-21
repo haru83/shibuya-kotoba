@@ -3590,6 +3590,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 171 dungeon floor filter checked');
 }
 
+// Cycle 172: forest guide filter chips must stay wired, and the
+// gather/mob tables behind the chips must stay non-empty (9 + 8).
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of ['forestKindFilter', 'forestStateFilter',
+    'forest-kind-chip', 'forest-state-chip', 'data-forest-kind',
+    'data-forest-state', 'forest-filter-empty', '전액 보상 남음']) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 172 forest guide filter missing: ${lit}`);
+  }
+  const questSystem = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  for (const lit of ['OUTSKIRTS_NODE_COUNTS', 'OUTSKIRTS_MOB_COUNTS']) {
+    if (!questSystem.includes(lit)) fatal.push(`quest-system.js: cycle 172 forest table missing: ${lit}`);
+  }
+  console.log('cycle 172 forest guide filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

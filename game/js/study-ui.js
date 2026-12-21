@@ -237,6 +237,8 @@
   let bagCatFilter = 'all'; // cycle 167: all/consumable/material/quest bag chips
   let dungeonTypeFilter = 'all'; // cycle 171: all/combat/treasure/rest/boss floor chips
   let dungeonStateFilter = 'all'; // cycle 171: all/chest/rare/decayed/unreached floor state
+  let forestKindFilter = 'all'; // cycle 172: all/gather/mob forest guide chips
+  let forestStateFilter = 'all'; // cycle 172: all/full/decayed forest quota state
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4415,10 +4417,33 @@
             <div class="rpg-card-head"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span class="mini-tag">권장 Lv.1+</span></div>
             ${forest ? `<div class="dungeon-guide-line outskirts-guide-summary">채집 ${forest.gather.length}종 노드 ${forest.totalNodes}개 · 몹 ${forest.mobs.length}종 ${forest.totalMobs}마리 · 던전 입구</div>
             <div class="dungeon-guide-line outskirts-guide-summary">종·아이템마다 하루 처음 ${forest.fullPerDay}회까지 전액 보상, 이후 ×0.4 · 오늘 전액 보상 ${forest.fullLeftTotal}회 남음${forest.decayedCount ? ` · 소진 ${forest.decayedCount}종` : ''}</div>
-            ${forest.gather.map((x) => forestRow(`${x.nameJa} (${x.nameKo})`,
-              `채집 노드 ${x.nodes}개 · 보유 ${x.have}개`, x)).join('')}
-            ${forest.mobs.map((x) => forestRow(`${x.nameJa} (${x.nameKo})`,
-              `${x.count}마리${x.dropNameJa ? ` · 드롭 ${x.dropNameJa}(${x.dropNameKo}) ${Math.round(x.dropChance * 100)}%` : ''}`, x)).join('')}`
+            ${(() => {
+              // Cycle 172: forest guide filter chips. The 17 gather/mob
+              // rows were one mixed list with decayed rows only dimmed,
+              // so planning today's full-reward farming meant scanning
+              // every row; the summary gave the decayed count, not which.
+              const entries = [
+                ...forest.gather.map((x) => ({ kind: 'gather', x,
+                  title: `${x.nameJa} (${x.nameKo})`,
+                  sub: `채집 노드 ${x.nodes}개 · 보유 ${x.have}개` })),
+                ...forest.mobs.map((x) => ({ kind: 'mob', x,
+                  title: `${x.nameJa} (${x.nameKo})`,
+                  sub: `${x.count}마리${x.dropNameJa ? ` · 드롭 ${x.dropNameJa}(${x.dropNameKo}) ${Math.round(x.dropChance * 100)}%` : ''}` }))
+              ];
+              const stateMatch = (e, s) => s === 'all'
+                || (s === 'full' ? !e.x.decayed : e.x.decayed);
+              const shown = entries.filter((e) =>
+                (forestKindFilter === 'all' || e.kind === forestKindFilter)
+                && stateMatch(e, forestStateFilter));
+              const kindChip = (id, label) => `<button type="button" class="cat-chip forest-kind-chip ${forestKindFilter === id ? 'active' : ''}" data-forest-kind="${id}" aria-pressed="${forestKindFilter === id}">${label} (${id === 'all' ? entries.length : entries.filter((e) => e.kind === id).length})</button>`;
+              const stateChip = (id, label) => `<button type="button" class="cat-chip forest-state-chip ${forestStateFilter === id ? 'active' : ''}" data-forest-state="${id}" aria-pressed="${forestStateFilter === id}">${label} (${entries.filter((e) => stateMatch(e, id)).length})</button>`;
+              const filtering = forestKindFilter !== 'all' || forestStateFilter !== 'all';
+              return `<div class="cat-chip-bar forest-kind-bar">${kindChip('all', '전체')}${kindChip('gather', '채집')}${kindChip('mob', '몹')}</div>
+              <div class="cat-chip-bar forest-state-bar">${stateChip('all', '전체 상태')}${stateChip('full', '전액 보상 남음')}${stateChip('decayed', '소진')}</div>
+              ${filtering ? `<p class="card-ex forest-filter-result">조건에 맞는 항목 ${shown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
+              ${shown.length ? shown.map((e) => forestRow(e.title, e.sub, e.x)).join('')
+                : `<div class="forest-filter-empty"><span class="card-ex">${ico('search')} 조건에 맞는 항목이 없어요. 종류나 상태 칩을 바꿔 보세요.</span></div>`}`;
+            })()}`
             : '<div class="card-ex">채집과 초급 몹 파밍 + 신사 던전 입구!</div>'}
             <button type="button" id="btn-go-outskirts" class="btn-primary-sm">${ico('map')} 요요기 숲길로 출발</button>
           </div>
@@ -4689,6 +4714,13 @@
       });
       rpgDialogBody.querySelectorAll('.dungeon-state-chip').forEach((b) => {
         b.addEventListener('click', () => { dungeonStateFilter = b.dataset.dungeonState || 'all'; Sound.ui(); render(); });
+      });
+      // Cycle 172: forest guide kind/state filter chips.
+      rpgDialogBody.querySelectorAll('.forest-kind-chip').forEach((b) => {
+        b.addEventListener('click', () => { forestKindFilter = b.dataset.forestKind || 'all'; Sound.ui(); render(); });
+      });
+      rpgDialogBody.querySelectorAll('.forest-state-chip').forEach((b) => {
+        b.addEventListener('click', () => { forestStateFilter = b.dataset.forestState || 'all'; Sound.ui(); render(); });
       });
       const bagSearchInput = rpgDialogBody.querySelector('#bag-search-input');
       const bagSearchForm = rpgDialogBody.querySelector('#bag-search-form');
