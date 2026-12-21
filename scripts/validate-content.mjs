@@ -1668,6 +1668,58 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 104 text contrast checked');
 }
 
+
+// Cycle 105: night-theme contrast. The night capture audit (390x844,
+// title/HUD/dialogue/interior/outskirts/dungeon/boss/parry/phone)
+// measured buff chips at 1.09/1.15:1 (day colours on the dark night
+// status box), secondary HUD cream at 3.73, item labels 3.67, GPS
+// clear 4.08, boss name 3.77 (translucent chrome over a bright
+// backdrop) and combo number 2.94. Night chrome is now 0.88 opaque,
+// secondary text alpha raised, buff chips use night colours.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const blend = (fg, a, bg) => fg.map((v, i) => v * a + bg[i] * (1 - a));
+  const lum = (c) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // Worst case: translucent night chrome over the bright page backdrop.
+  const hudBg = blend(rgb('#20343a'), 0.88, rgb('#dcefe9'));
+  const cream = rgb('#fff7e8');
+  for (const [name, fg] of [
+    ['secondary cream 0.88', blend(cream, 0.88, hudBg)],
+    ['item cream 0.92', blend(cream, 0.92, hudBg)],
+    ['buff atk', rgb('#f4cf7a')],
+    ['buff drop', rgb('#bfe0c7')],
+    ['buff pet', rgb('#f0b7c2')],
+    ['buff ending', rgb('#ffc4ba')],
+    ['combo number', rgb('#ffc4ba')],
+    ['boss name', cream],
+  ]) {
+    if (ratio(fg, hudBg) < 4.5) fatal.push(`style.css: cycle 105 night contrast ${name} below 4.5:1`);
+  }
+  const gpsBg = blend(rgb('#08121c'), 0.28, hudBg);
+  if (ratio(cream, gpsBg) < 4.5) fatal.push('style.css: cycle 105 night contrast gps clear below 4.5:1');
+  for (const token of [
+    '--hud-dark: rgba(32, 52, 58, 0.88);',
+    'background: rgba(32, 52, 58, 0.88);',
+    'body.theme-night .combo-lbl { color: rgba(255, 247, 232, 0.88); }',
+    'body.theme-night .item-pill-btn { color: rgba(255, 247, 232, 0.92); }',
+    'body.theme-night .gps-clear-btn { color: #fff7e8; background: rgba(8, 18, 28, 0.28); }',
+    'body.theme-night .combo-num { color: #ffc4ba; }',
+    'body.theme-night .buff-chip { color: #f4cf7a; }',
+    'body.theme-night .buff-chip.drop { color: #bfe0c7; }',
+    'body.theme-night .buff-chip.pet { color: #f0b7c2; }',
+    'body.theme-night .buff-chip.ending { color: #ffc4ba; }',
+    'body.theme-night .float-dmg {',
+  ]) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 105 night contrast wiring missing: ${token}`);
+  }
+  console.log('cycle 105 night contrast checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
