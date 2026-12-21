@@ -209,8 +209,6 @@
     if (s.dueCount > s.sessionCount) {
       lines.push('<div>📚 복습 ' + s.dueCount + '개가 쌓였지만 오늘은 ' + s.sessionCount
         + '개만 해도 충분해요. (약 ' + s.backlogSessions + '세션 분량)</div>');
-    } else if (s.dueCount > 0) {
-      lines.push('<div>📚 오늘 복습 세션 ' + s.sessionCount + '개가 기다리고 있어요.</div>');
     }
     if (s.waitingCount > 0 && s.dueCount >= s.sessionCount && s.sessionCount > 0) {
       lines.push('<div>🌱 새 단어 ' + s.waitingCount + '개 승격은 백로그가 줄 때까지 쉬어요.</div>');
@@ -219,27 +217,54 @@
       lines.push('<div>🎯 약점 집중: ' + esc(s.focusMode.label) + ' (정답률 '
         + s.focusMode.accuracy + '%)를 다음 세션에 배정해 뒀어요.</div>');
     }
-    var dots = '';
-    for (var i = 0; i < w.activeTarget; i++) {
-      dots += '<span class="weekly-dot' + (i < w.activeCount ? ' on' : '') + '"></span>';
-    }
-    var pct = Math.min(100, Math.round((w.reviews / w.reviewTarget) * 100));
-    lines.push('<div class="weekly-goal-row"><span>이번 주 목표 · 활동일 '
-      + w.activeCount + '/' + w.activeTarget + '일</span><span class="weekly-dots">' + dots + '</span></div>');
-    lines.push('<div class="weekly-goal-row"><span>복습 ' + w.reviews + '/' + w.reviewTarget
-      + '개 · ' + w.daysLeft + '일 남음</span><span class="weekly-bar"><span style="width:'
-      + pct + '%"></span></span></div>');
-    var combatPct = Math.min(100, Math.round(((w.combat || 0) / (w.combatTarget || 20)) * 100));
-    lines.push('<div class="weekly-goal-row"><span>전투·탐험 ' + (w.combat || 0) + '/' + (w.combatTarget || 20)
-      + '회</span><span class="weekly-bar"><span style="width:'
-      + combatPct + '%"></span></span></div>');
-    if (w.claimable) {
-      lines.push('<button type="button" class="daily-share-btn weekly-claim-btn" id="weekly-claim-title">주간 보상 받기 (스탬프 '
-        + w.reward.stamps + ' · ¥' + w.reward.yen.toLocaleString() + ')</button>');
-    } else if (w.claimed) {
-      lines.push('<div class="return-note">이번 주 보상 수령 완료!</div>');
-    }
+    // Cycle 36: weekly-goal rows moved into the today-plan checklist
+    // below (one place for every goal + claim button). The return
+    // card keeps only absence/streak/backlog/weakness context, and
+    // disappears entirely when it has nothing to say.
+    void w;
+    if (!lines.length) return '';
     return '<div class="return-card">' + lines.join('') + '</div>';
+  }
+
+  // Cycle 36 today-plan checklist: review session, daily words,
+  // daily quests and the weekly goal in one list with claim buttons,
+  // so the title answers "what do I do today" at a glance instead
+  // of scattering goals across the title and the phone.
+  function todayPlanHtml(state) {
+    var plan = null;
+    try {
+      if (window.KotobaStudy && window.KotobaStudy.getTodayPlan) {
+        plan = window.KotobaStudy.getTodayPlan({
+          dailyWords: { answered: state.results.length, total: WORD_COUNT }
+        });
+      }
+    } catch (e) {}
+    if (!plan) return '';
+    var pct = plan.totalCount
+      ? Math.round((plan.doneCount / plan.totalCount) * 100) : 100;
+    var head = plan.allDone
+      ? '🎉 오늘 할 일 완료!'
+      : '✅ 오늘 할 일 ' + plan.doneCount + '/' + plan.totalCount
+        + (plan.estMinutes ? ' · 약 ' + plan.estMinutes + '분' : '');
+    var rows = plan.items.map(function (item) {
+      var mark = item.state === 'done' ? '✅'
+        : item.state === 'claimable' ? '🎁' : '⬜';
+      var btn = '';
+      if (item.kind === 'quests' && item.claimableCount > 0) {
+        btn = '<button type="button" class="plan-claim-btn" id="plan-claim-quests">보상 받기</button>';
+      } else if (item.kind === 'weekly' && item.state === 'claimable') {
+        btn = '<button type="button" class="plan-claim-btn" id="weekly-claim-title">보상 받기</button>';
+      }
+      return '<div class="plan-row' + (item.state === 'done' ? ' done' : '')
+        + (item.daily ? '' : ' weekly') + '">'
+        + '<span class="plan-mark">' + mark + '</span>'
+        + '<span class="plan-text"><span class="plan-label">' + esc(item.label) + '</span>'
+        + '<span class="plan-detail">' + esc(item.detail) + '</span></span>'
+        + btn + '</div>';
+    }).join('');
+    return '<div class="today-plan"><div class="today-plan-head"><span>' + head
+      + '</span></div><div class="today-plan-bar"><span style="width:' + pct
+      + '%"></span></div>' + rows + '</div>';
   }
 
   function renderPanel() {
@@ -259,6 +284,7 @@
 
     var html = '<div class="daily-head"><span>📅 오늘의 단어 5개</span>' +
       '<span class="daily-meta">🔥 연속 ' + streak + '일 · 도감 ' + codex.owned + '/' + codex.total + '</span></div>';
+    html += todayPlanHtml(state);
     html += returnCardHtml();
     html += '<div class="daily-grid">' + words.map(function (_, i) {
       var r = state.results[i];
@@ -309,6 +335,17 @@
       try {
         var res = window.KotobaStudy.claimWeeklyGoalReward();
         if (res) weeklyClaimBtn.textContent = '주간 보상 수령 완료!';
+      } catch (e) {}
+      renderPanel();
+    });
+    // Cycle 36: one-tap claim for finished daily quests from the
+    // title checklist (same rewards as the phone quest list).
+    var questClaimBtn = document.getElementById('plan-claim-quests');
+    if (questClaimBtn) questClaimBtn.addEventListener('click', function () {
+      try {
+        if (window.KotobaStudy.claimClaimableQuests) {
+          window.KotobaStudy.claimClaimableQuests();
+        }
       } catch (e) {}
       renderPanel();
     });

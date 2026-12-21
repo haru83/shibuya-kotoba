@@ -1343,6 +1343,189 @@
     return { quest: q, ...res };
   }
 
+  // Cycle 36: claim every finished-but-unclaimed daily quest in one
+  // tap from the today-plan checklist (title + phone home). Each
+  // quest still goes through claimQuestReward, so rewards/cooldowns
+  // are identical to claiming them one by one in the quest list.
+  function claimClaimableQuests() {
+    const claimable = getTodayQuests().filter((q) => q.done && !q.claimed);
+    let stamps = 0, xp = 0, yen = 0, count = 0;
+    for (const q of claimable) {
+      const res = claimQuestReward(q.id);
+      if (res) { count++; stamps += res.stamps || 0; xp += res.xp || 0; yen += res.yen || 0; }
+    }
+    return count ? { count, stamps, xp, yen } : null;
+  }
+
+  // --- TODAY PLAN (cycle 36) ---
+  // One checklist for "what do I do today", shared by the title
+  // panel, the phone home tab and the phone badge. Before this the
+  // pieces were scattered: daily words + weekly goal on the title,
+  // daily quests + guided CTA in the phone, weekly claim only inside
+  // the review tab, and claimable rewards invisible until you opened
+  // the right screen. Daily items (review session, daily words,
+  // daily quests, level test for new players, streak repair) count
+  // toward doneCount/allDone; the weekly goal is shown as its own
+  // row but never blocks "today complete" — it is a Mon-Sun promise,
+  // not a daily cliff. Getters never save (render paths call this).
+  const DAILY_WORDS_KEY = 'kotoba_daily_words_v1';
+  const DAILY_WORDS_TOTAL = 5;
+  function readDailyWordsProgress(now) {
+    try {
+      const raw = localStorage.getItem(DAILY_WORDS_KEY);
+      if (!raw) return { answered: 0, total: DAILY_WORDS_TOTAL };
+      const p = JSON.parse(raw);
+      if (!p || p.date !== toDateStr(now || new Date()) || !Array.isArray(p.results)) {
+        return { answered: 0, total: DAILY_WORDS_TOTAL };
+      }
+      return {
+        answered: Math.min(DAILY_WORDS_TOTAL, p.results.length),
+        total: DAILY_WORDS_TOTAL
+      };
+    } catch (e) {
+      return { answered: 0, total: DAILY_WORDS_TOTAL };
+    }
+  }
+  function getTodayPlan(opts) {
+    const o = opts || {};
+    const summary = getReturnSummary(o.now);
+    const weekly = summary.weekly;
+    const quests = getTodayQuests();
+    const dailyWords = o.dailyWords
+      ? {
+          answered: clamp(Math.floor(Number(o.dailyWords.answered) || 0), 0,
+            Math.max(1, Math.floor(Number(o.dailyWords.total) || DAILY_WORDS_TOTAL))),
+          total: Math.max(1, Math.floor(Number(o.dailyWords.total) || DAILY_WORDS_TOTAL))
+        }
+      : readDailyWordsProgress(o.now);
+    const deckCount = Object.keys(profile.fsrsDeck || {}).length;
+    const claimableQuests = quests.filter((q) => q.done && !q.claimed);
+    const claimedQuests = quests.filter((q) => q.claimed).length;
+    const questProgress = quests.reduce((a, q) => a + q.current, 0);
+    const questRequirement = quests.reduce((a, q) => a + q.requirement, 0);
+    const items = [];
+
+    if (profile.brokenStreak) {
+      items.push({
+        kind: 'repair', icon: 'flame', action: 'review', daily: true,
+        label: `스트릭 복구 · 복습 ${profile.brokenStreak.repairedCount}/${profile.brokenStreak.needed}개`,
+        detail: `${profile.brokenStreak.previousDays}일 기록이 돌아와요`,
+        state: 'todo',
+        progress: profile.brokenStreak.repairedCount,
+        target: profile.brokenStreak.needed
+      });
+    }
+    if (deckCount > 0 || summary.dueCount > 0) {
+      items.push({
+        kind: 'review', icon: 'repeat', action: 'review', daily: true,
+        label: summary.dueCount > 0
+          ? `오늘의 복습 세션 ${summary.sessionCount}개`
+          : '오늘의 복습 완료',
+        detail: summary.dueCount > summary.sessionCount
+          ? `쌓인 복습 ${summary.dueCount}개 중 오늘은 ${summary.sessionCount}개만`
+          : summary.dueCount > 0 ? '잊기 전에 복습해요' : '예정된 복습이 없어요',
+        state: summary.dueCount > 0 ? 'todo' : 'done',
+        progress: summary.dueCount > 0 ? 0 : summary.sessionCount,
+        target: Math.max(1, summary.sessionCount)
+      });
+    }
+    items.push({
+      kind: 'daily-words', icon: 'star', action: 'daily-words', daily: true,
+      label: `오늘의 단어 ${dailyWords.answered}/${dailyWords.total}개`,
+      detail: dailyWords.answered >= dailyWords.total
+        ? '내일 자정(KST)에 새 단어가 와요' : '전원 같은 단어 5개 · 약 3분',
+      state: dailyWords.answered >= dailyWords.total ? 'done' : 'todo',
+      progress: dailyWords.answered, target: dailyWords.total
+    });
+    if (!profile.levelTestResult) {
+      items.push({
+        kind: 'level-test', icon: 'bolt', action: 'level-test', daily: true,
+        label: '1분 일본어 레벨 테스트',
+        detail: '내 실력에 맞게 시부야 난이도를 맞춰요',
+        state: 'todo', progress: 0, target: 1
+      });
+    }
+    items.push({
+      kind: 'quests', icon: 'list', action: 'quests', daily: true,
+      label: `일일 퀘스트 ${claimedQuests}/${quests.length}개 수령`,
+      detail: claimableQuests.length
+        ? `보상 ${claimableQuests.length}개가 기다리고 있어요`
+        : `진행 ${questProgress}/${questRequirement}`,
+      state: claimedQuests >= quests.length ? 'done'
+        : claimableQuests.length ? 'claimable' : 'todo',
+      progress: claimedQuests, target: quests.length,
+      claimableCount: claimableQuests.length
+    });
+    const weeklyLegs = [
+      { label: '활동일', cur: weekly.activeCount, target: weekly.activeTarget, unit: '일' },
+      { label: '복습', cur: weekly.reviews, target: weekly.reviewTarget, unit: '개' },
+      { label: '전투·탐험', cur: weekly.combat, target: weekly.combatTarget, unit: '회' }
+    ];
+    items.push({
+      kind: 'weekly', icon: 'target', action: 'weekly', daily: false,
+      label: weekly.claimed ? '이번 주 목표 완료'
+        : weekly.claimable ? '주간 목표 달성! 보상 받기'
+        : `이번 주 목표 · ${weekly.daysLeft}일 남음`,
+      detail: weeklyLegs.map((l) => `${l.label} ${Math.min(l.cur, l.target)}/${l.target}${l.unit}`).join(' · '),
+      state: weekly.claimed ? 'done' : weekly.claimable ? 'claimable' : 'todo',
+      progress: weeklyLegs.filter((l) => l.cur >= l.target).length,
+      target: weeklyLegs.length,
+      claimableCount: weekly.claimable ? 1 : 0
+    });
+
+    const dailyItems = items.filter((i) => i.daily);
+    const doneCount = dailyItems.filter((i) => i.state === 'done').length;
+    const claimableCount = claimableQuests.length + (weekly.claimable ? 1 : 0);
+    // Rough remaining-time framing (bounded session, not a promise):
+    // review ~0.4min/card, daily word ~0.6min, each unfinished quest
+    // ~2min, level test 1min. Claimable rows cost one tap.
+    let est = 0;
+    if (summary.dueCount > 0) est += summary.sessionCount * 0.4;
+    est += Math.max(0, dailyWords.total - dailyWords.answered) * 0.6;
+    est += quests.filter((q) => !q.done).length * 2;
+    if (!profile.levelTestResult) est += 1;
+    const estMinutes = est > 0 ? Math.max(1, Math.round(est)) : 0;
+
+    // Next action: one-tap claims first, then the learning core
+    // (repair/review), then today's shared words, then the rest.
+    let next = null;
+    const byKind = (k) => items.find((i) => i.kind === k);
+    if (claimableCount > 0) {
+      next = {
+        kind: 'claim', action: 'claim',
+        label: `보상 ${claimableCount}개 받기`,
+        detail: '완료한 목표의 보상이 기다리고 있어요'
+      };
+    } else if (byKind('repair')) {
+      next = { kind: 'repair', action: 'review', label: byKind('repair').label, detail: byKind('repair').detail };
+    } else if (byKind('review') && byKind('review').state === 'todo') {
+      next = { kind: 'review', action: 'review', label: byKind('review').label, detail: byKind('review').detail };
+    } else if (byKind('daily-words').state === 'todo') {
+      next = { kind: 'daily-words', action: 'daily-words', label: byKind('daily-words').label, detail: byKind('daily-words').detail };
+    } else if (byKind('level-test')) {
+      next = { kind: 'level-test', action: 'level-test', label: byKind('level-test').label, detail: byKind('level-test').detail };
+    } else if (byKind('quests').state === 'todo') {
+      const open = quests.find((q) => !q.done);
+      next = {
+        kind: 'quests', action: 'quests',
+        label: open ? `일일 퀘스트 · ${open.title}` : byKind('quests').label,
+        detail: open ? `${open.description} (${open.current}/${open.requirement})` : byKind('quests').detail
+      };
+    } else if (byKind('weekly').state === 'todo') {
+      next = { kind: 'weekly', action: 'explore', label: '시부야 탐험으로 주간 목표 채우기', detail: byKind('weekly').detail };
+    } else {
+      next = { kind: 'explore', action: 'explore', label: '오늘 할 일 완료! 자유 탐험', detail: '내일 새 오늘의 단어와 퀘스트가 와요' };
+    }
+
+    return {
+      items, dailyItems, doneCount, totalCount: dailyItems.length,
+      allDone: doneCount >= dailyItems.length,
+      claimableCount, claimableQuests, weekly, quests, dailyWords,
+      dueCount: summary.dueCount, sessionCount: summary.sessionCount,
+      estMinutes, next, summary
+    };
+  }
+
   // --- PET BOND (cycle 16) ---
   // Level is derived from pts, never stored, so thresholds can be tuned
   // without a save migration. Lv1..6 at [0,30,80,150,250,400].
@@ -2427,23 +2610,31 @@
         action: 'review'
       };
     }
+    // Cycle 36: claimable rewards (daily quests + weekly goal) come
+    // before the level test — one tap, and the weekly claim used to
+    // be invisible outside the review tab.
+    const quests = getTodayQuests();
+    const claimable = quests.find((q) => q.done && !q.claimed);
+    const weekly = getWeeklyGoal();
+    if (claimable || weekly.claimable) {
+      const count = quests.filter((q) => q.done && !q.claimed).length
+        + (weekly.claimable ? 1 : 0);
+      return {
+        icon: 'gift',
+        badge: '보상 수령 대기',
+        title: claimable
+          ? `「${claimable.title}」 등 보상 ${count}개 수령하기`
+          : `주간 목표 보상 수령하기 (스탬프 ${weekly.reward.stamps} · ¥${weekly.reward.yen.toLocaleString()})`,
+        action: 'home',
+        questId: claimable ? claimable.id : null
+      };
+    }
     if (!profile.levelTestResult) {
       return {
         icon: 'bolt',
         badge: '1분 실전 감각 진단',
         title: '내 일본어 레벨 측정하고 시부야 난이도 맞추기',
         action: 'level-test'
-      };
-    }
-    const quests = getTodayQuests();
-    const claimable = quests.find((q) => q.done && !q.claimed);
-    if (claimable) {
-      return {
-        icon: 'gift',
-        badge: '일일 퀘스트 보상 대기',
-        title: `「${claimable.title}」 보상 수령하기 (+${claimable.rewardStamps} 스탬프)`,
-        action: 'home',
-        questId: claimable.id
       };
     }
     return {
@@ -3177,6 +3368,8 @@
     isBookmarked,
     toggleBookmark,
     getTodayQuests,
+    getTodayPlan,
+    claimClaimableQuests,
     awardReward,
     claimQuestReward,
     claimRewardSlot,

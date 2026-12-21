@@ -114,6 +114,71 @@
         : w.claimed ? '<div class="weak-tip">이번 주 보상 수령 완료. 다음 주에 또 만나요!</div>' : ''}
     </div>`;
   }
+  // Cycle 36 today-plan checklist (phone home): the same plan the
+  // title shows — review session, daily words, daily quests, weekly
+  // goal — with tap-to-go rows and one-tap reward claims, so home
+  // answers "what do I do today" without hunting through tabs.
+  function todayPlanHtml() {
+    if (!Study.getTodayPlan) return '';
+    const plan = Study.getTodayPlan();
+    const pct = plan.totalCount
+      ? Math.round((plan.doneCount / plan.totalCount) * 100) : 100;
+    const head = plan.allDone
+      ? `${ico('trophy')} 오늘 할 일 완료!`
+      : `${ico('check')} 오늘 할 일 ${plan.doneCount}/${plan.totalCount}`
+        + (plan.estMinutes ? ` · 약 ${plan.estMinutes}분` : '');
+    const rows = plan.items.map((item) => {
+      const mark = item.state === 'done' ? ico('check')
+        : item.state === 'claimable' ? ico('gift') : ico(item.icon || 'target');
+      const claimBtn = item.kind === 'quests' && item.claimableCount > 0
+        ? `<button type="button" class="plan-claim-btn" id="plan-claim-quests">보상 받기</button>`
+        : item.kind === 'weekly' && item.state === 'claimable'
+          ? `<button type="button" class="plan-claim-btn" id="btn-weekly-claim">보상 받기</button>`
+          : '';
+      const tappable = ['review', 'repair', 'level-test', 'quests'].includes(item.kind)
+        && item.state !== 'done';
+      const inner = `<span class="plan-mark">${mark}</span>
+        <span class="plan-text"><span class="plan-label">${Study.escapeHtml(item.label)}</span>
+        <span class="plan-detail">${Study.escapeHtml(item.detail)}</span></span>${claimBtn}`;
+      const cls = `plan-row${item.state === 'done' ? ' done' : ''}${item.daily ? '' : ' weekly'}`;
+      return tappable && !claimBtn
+        ? `<button type="button" class="${cls} plan-row-btn" data-plan-kind="${item.kind}">${inner}</button>`
+        : `<div class="${cls}">${inner}</div>`;
+    }).join('');
+    return `<div class="today-plan phone-plan">
+      <div class="today-plan-head"><span>${head}</span></div>
+      <div class="today-plan-bar"><span style="width:${pct}%"></span></div>
+      ${rows}
+    </div>`;
+  }
+  function bindTodayPlan(rerender) {
+    phoneBody.querySelectorAll('[data-plan-kind]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const kind = row.dataset.planKind;
+        Sound.ui();
+        if (kind === 'review' || kind === 'repair') renderPhoneTab('review');
+        else if (kind === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }
+        else if (kind === 'quests') {
+          const anchor = phoneBody.querySelector('.quest-list');
+          if (anchor && anchor.scrollIntoView) {
+            anchor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      });
+    });
+    const questClaimBtn = phoneBody.querySelector('#plan-claim-quests');
+    if (questClaimBtn && Study.claimClaimableQuests) {
+      questClaimBtn.addEventListener('click', () => {
+        const res = Study.claimClaimableQuests();
+        if (res) {
+          Sound.reward();
+          toast(`일일 퀘스트 보상 ${res.count}개 수령! (+${res.xp} XP, 스탬프 +${res.stamps})`);
+        }
+        rerender();
+      });
+    }
+    bindWeeklyClaim(rerender);
+  }
   function bindWeeklyClaim(rerender) {
     const btn = phoneBody.querySelector('#btn-weekly-claim');
     if (!btn || !Study.claimWeeklyGoalReward) return;
@@ -1093,6 +1158,8 @@
         <strong class="guided-cta-row"><span>${Study.escapeHtml(rec.title)}</span>${ico('chevron')}</strong>
       </button>
 
+      ${todayPlanHtml()}
+
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">
           <strong>${ico('flame')} ${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트</strong>
@@ -1116,6 +1183,7 @@
       </div>
     `;
 
+    bindTodayPlan(renderHomeTab);
     phoneBody.querySelector('#btn-guided-cta').addEventListener('click', () => {
       if (rec.action === 'review') renderPhoneTab('review');
       else if (rec.action === 'level-test') { window.KotobaGame.closePhone(); openLevelTest(); }

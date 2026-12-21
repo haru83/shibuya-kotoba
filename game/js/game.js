@@ -1892,9 +1892,17 @@
       if (hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
       syncPetAppearance(false);
       if (phoneBadge) {
-        const dueCount = Study.getDueReviews().length;
-        const claimable = Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;
-        const total = dueCount + claimable;
+        // Cycle 36: badge = today's bounded session + claimable
+        // rewards (daily quests + weekly), not the raw due backlog —
+        // a returning player saw "9+" forever with no way to clear it.
+        let total;
+        if (Study.getTodayPlan) {
+          const plan = Study.getTodayPlan();
+          total = plan.sessionCount + plan.claimableCount;
+        } else {
+          total = Study.getDueReviews().length
+            + Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;
+        }
         phoneBadge.textContent = total > 9 ? '9+' : String(total);
         phoneBadge.classList.toggle('hidden', total === 0);
       }
