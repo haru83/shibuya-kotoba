@@ -1396,6 +1396,67 @@
     };
   }
 
+  // Cycle 157: main-story guide. The 8-quest main chain's rules —
+  // sequential unlock with auto-accept of the next main, the intro
+  // expression choice (best pays +10% yen and +3 giver affinity at
+  // completion, rude/plain never block progress, first choice
+  // sticks), remaining reward totals, and ending/NG+ terms — lived
+  // only in quest-system/rpg-data, so the quest tab showed cards
+  // without the arc they belong to. Read model only: derives from
+  // rpg-data + state, never mutates.
+  function getMainStoryGuide() {
+    const mains = D && D.QUESTS
+      ? D.QUESTS.filter((q) => q.chain === 'main')
+        .slice().sort((a, b) => (a.order || 0) - (b.order || 0))
+      : [];
+    const completed = Array.isArray(state.completedQuests) ? state.completedQuests : [];
+    const active = isPlainObject(state.activeQuests) ? state.activeQuests : {};
+    const flags = isPlainObject(state.storyFlags) ? state.storyFlags : {};
+    const rows = mains.map((q) => ({
+      id: q.id, order: q.order || 0, title: q.title, giverName: q.giverName || '',
+      done: completed.includes(q.id),
+      active: !!active[q.id],
+      tone: ['best', 'rude', 'plain'].includes(flags[q.id]) ? flags[q.id] : null,
+      hasStory: !!q.story,
+      ending: !!(q.story && q.story.ending),
+      xp: (q.rewards && q.rewards.xp) || 0,
+      yen: (q.rewards && q.rewards.yen) || 0,
+      stamps: (q.rewards && q.rewards.stamps) || 0
+    }));
+    const doneRows = rows.filter((r) => r.done);
+    const remaining = rows.filter((r) => !r.done);
+    const current = rows.find((r) => r.active) || remaining[0] || null;
+    const ng = getNgPlus();
+    return {
+      total: rows.length,
+      done: doneRows.length,
+      rows,
+      current: current ? { order: current.order, title: current.title, active: current.active } : null,
+      bestCount: rows.filter((r) => r.tone === 'best').length,
+      rudeCount: rows.filter((r) => r.tone === 'rude').length,
+      plainCount: rows.filter((r) => r.tone === 'plain').length,
+      remainingXp: remaining.reduce((s, r) => s + r.xp, 0),
+      remainingYen: remaining.reduce((s, r) => s + r.yen, 0),
+      remainingStamps: remaining.reduce((s, r) => s + r.stamps, 0),
+      totalXp: rows.reduce((s, r) => s + r.xp, 0),
+      totalYen: rows.reduce((s, r) => s + r.yen, 0),
+      totalStamps: rows.reduce((s, r) => s + r.stamps, 0),
+      // completeQuest mirrors (validate drift guard): best +10% yen,
+      // giver affinity main 10 (+3 best), pet bond main 10.
+      bestYenBonusPct: 10,
+      bestAffinityBonus: 3,
+      mainAffinityPts: 10,
+      mainPetBondPts: 10,
+      endingDone: rows.some((r) => r.ending && r.done),
+      ngCycle: ng.cycle,
+      runLabel: ng.runLabel,
+      canStartNgPlus: ng.canStart,
+      ngMainRewardPctPerCycle: 25,
+      ngEnemyHpPctPerCycle: Math.round(GROWTH.ngHpPerCycle * 100),
+      ngEnemyAtkPctPerCycle: Math.round(GROWTH.ngAtkPerCycle * 100)
+    };
+  }
+
   // Cycle 138: buff sources and merge rules lived only in item
   // descriptions and mergeBuff, so players could not tell where a
   // buff comes from, whether a weaker drink wastes the ramen buff,
@@ -2188,6 +2249,7 @@
     getOutskirtsGuide,
     getCombatGuide,
     getElementGuide,
+    getMainStoryGuide,
     getBuffGuide,
     getRecoveryGuide,
     getActiveQuests,

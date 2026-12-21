@@ -3838,7 +3838,23 @@
         `).join('') : '';
         const endingQuest = D.QUESTS.find((q) => q.story && q.story.ending);
         const endingDone = endingQuest && (Rpg.state.completedQuests || []).includes(endingQuest.id);
+        // Cycle 157: main-story arc guide — chain order, expression
+        // choice terms, remaining rewards and ending/NG+ were only
+        // in quest code, so cards floated without their story arc.
+        const msg = Rpg.getMainStoryGuide ? Rpg.getMainStoryGuide() : null;
+        const mrow = (title, desc) => `<div class="rpg-card main-story-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`;
+        const mainStoryHtml = msg && msg.total ? `
+          <div class="phone-section-label">${ico('star')} 메인 스토리 안내 (${msg.runLabel})</div>
+          <div class="rpg-card main-story-guide-summary"><strong>메인 퀘스트 ${msg.done}/${msg.total} 완료${msg.current ? ` · 지금은 ${Study.escapeHtml(msg.current.title)}` : ' · 전부 완료했어요'}</strong><div class="card-ex">표현 선택 최고 ${msg.bestCount}회 · 거침 ${msg.rudeCount}회 · 평범 ${msg.plainCount}회예요. 남은 메인 보상은 +${msg.remainingXp.toLocaleString()} XP · ¥${msg.remainingYen.toLocaleString()} · 스탬프 +${msg.remainingStamps}예요 (전체 +${msg.totalXp.toLocaleString()} XP · ¥${msg.totalYen.toLocaleString()} · 스탬프 +${msg.totalStamps}).</div></div>
+          ${mrow('진행 순서 · 자동 수주', `메인은 ${msg.rows.map((r) => `${r.order}. ${Study.escapeHtml(r.title.replace(/^\[(메인 \d+|최종 메인)\]\s*/, ''))}${r.done ? ' ✓' : r.active ? ' (진행 중)' : ''}`).join(' → ')} 순서예요. 하나를 완료하면 다음 메인이 자동으로 수주돼요.`)}
+          ${mrow('표현 선택', `메인 수주 때 이야기 장면에서 답을 골라요. 가장 자연스러운 표현(최고)이면 완료 때 ¥ 보상이 +${msg.bestYenBonusPct}% 늘고 의뢰인 호감도가 +${msg.bestAffinityBonus}pt 더 올라요. 거침·평범이어도 진행은 막히지 않고, 첫 선택이 고정돼 다시 봐도 바뀌지 않아요. 고른 표현의 핵심 단어는 복습 덱에 등록돼요.`)}
+          ${mrow('완료하면 함께 오르는 것', `메인을 완료하면 의뢰인 가게 호감도 +${msg.mainAffinityPts}pt(최고 표현이면 +${msg.bestAffinityBonus}pt 추가)와 펫 유대 +${msg.mainPetBondPts}pt가 함께 올라요. 완료한 이야기는 아래 기록에서 보상 없이 다시 볼 수 있어요.`)}
+          ${mrow('엔딩 · 다음 회차 (NG+)', msg.endingDone
+            ? `엔딩을 봤어요. 아래 카드에서 엔딩을 다시 보거나 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`
+            : `마지막 메인(20층 언령대마왕)을 완료하면 엔딩 장면이 열리고, 이후 NG+로 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`)}
+        ` : '';
         bodyHtml = `
+          ${mainStoryHtml}
           <div class="phone-section-label">${ico('target')} 진행 중인 퀘스트</div>
           ${actHtml}
           <div class="phone-section-label">${ico('list')} 수주 가능한 마을 퀘스트 (${availQ.length})</div>

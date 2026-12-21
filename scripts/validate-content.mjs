@@ -3189,6 +3189,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 156 element weakness guide checked');
 }
 
+// Cycle 157: main-story guide must stay wired in the quest tab and
+// its mirrored terms (best +10% yen, +3 affinity, main affinity/bond
+// 10, NG+ +25%/HP+18%/ATK+12%) must match quest-system.
+{
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const rpgData = readFileSync(new URL('../game/js/rpg-data.js', import.meta.url), 'utf8');
+  if (!quest.includes('function getMainStoryGuide(') || !quest.includes('getMainStoryGuide,')) {
+    fatal.push('quest-system.js: cycle 157 getMainStoryGuide missing or not exported');
+  }
+  for (const lit of [
+    'bestYenBonusPct: 10', 'bestAffinityBonus: 3',
+    'mainAffinityPts: 10', 'mainPetBondPts: 10',
+    'ngMainRewardPctPerCycle: 25',
+    'storyBonusYen = storyTone === \'best\' ? Math.round((rew.yen || 800) * questYenMult * 0.1) : 0',
+    "(def.chain === 'main' ? 10 : 5) + (storyTone === 'best' ? 3 : 0)",
+    "addPetBond(def.chain === 'main' ? 10 : 5",
+    'ngHpPerCycle: 0.18, ngAtkPerCycle: 0.12',
+    'const ngMult = def.chain === \'main\' ? 1 + 0.25 * ngCycle : 1'
+  ]) {
+    if (!quest.includes(lit)) fatal.push(`quest-system.js: cycle 157 main-story mirror drifted: ${lit}`);
+  }
+  const mainCount = [...rpgData.matchAll(/chain: 'main', order: \d+/g)].length;
+  if (mainCount !== 8) fatal.push(`rpg-data.js: cycle 157 main quests ${mainCount} (expected 8)`);
+  if (!studyUi.includes('main-story-guide-summary') || !studyUi.includes('main-story-guide-row')
+    || !studyUi.includes('Rpg.getMainStoryGuide')) {
+    fatal.push('study-ui.js: cycle 157 main-story guide missing from quest tab');
+  }
+  console.log('cycle 157 main-story guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
