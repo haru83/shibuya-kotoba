@@ -2972,6 +2972,81 @@
     return { ...getNpcAffinity(shopId), counted, healAvailable, leveledUp, rewardYen, gained: counted ? pts : 0 };
   }
 
+  // --- SHOP GUIDE READ MODEL (cycle 125) ---
+  // The map shop rows showed only indoor-NPC completion and distance,
+  // hiding three per-shop progression axes that live inside each shop:
+  // menu-word completion (5 words, one-time ¥500), regular stamps
+  // (board/display/seat once per kind per KST day) and representative
+  // affinity (talk once per day). This read model mirrors
+  // getShopRegular / getNpcAffinity / claimMenuCompletion without
+  // creating profile entries, so the map can say what is left to do
+  // at each shop and which shops still pay out today.
+  // entries: [{ id, menuWords: [{ word, reading, meaning }] }]
+  function getShopGuide(entries) {
+    const today = toDateStr(new Date());
+    const kinds = ['board', 'display', 'seat'];
+    const shops = (Array.isArray(entries) ? entries : []).map((entry) => {
+      const id = entry && entry.id;
+      const reg = isPlainObject(profile.shopRegular) && isPlainObject(profile.shopRegular[id])
+        ? profile.shopRegular[id] : {};
+      const regTotal = kinds.reduce((sum, k) => sum + (Number(reg[k]) || 0), 0);
+      const regLevel = regularLevel(regTotal);
+      const regNextAt = REGULAR_THRESHOLDS[regLevel] || null;
+      const lastDay = isPlainObject(reg.lastDay) ? reg.lastDay : {};
+      const kindsAvailableToday = kinds.filter((k) => lastDay[k] !== today);
+      const aff = getNpcAffinity(id) || { pts: 0, level: 0, title: AFFINITY_TITLES[0], nextAt: AFFINITY_THRESHOLDS[0], healPct: 0.3, questYenPct: 0 };
+      const menuWords = entry && Array.isArray(entry.menuWords) ? entry.menuWords : [];
+      const missingWords = menuWords.filter((w) => codexState(w) !== 'collected');
+      const menuCollected = menuWords.length - missingWords.length;
+      const menuComplete = menuWords.length > 0 && missingWords.length === 0;
+      return {
+        id,
+        menu: {
+          collected: menuCollected,
+          total: menuWords.length,
+          missing: missingWords.map((w) => ({ word: w.word, reading: w.reading || '', meaning: w.meaning || '' })),
+          complete: menuComplete,
+          rewardClaimable: menuComplete && !reg.menuRewarded,
+          rewardClaimed: !!reg.menuRewarded
+        },
+        regular: {
+          level: regLevel,
+          total: regTotal,
+          nextAt: regNextAt,
+          nextRemaining: regNextAt === null ? null : regNextAt - regTotal,
+          kindsAvailableToday
+        },
+        affinity: {
+          pts: aff.pts || 0,
+          level: aff.level,
+          title: aff.title,
+          nextAt: aff.nextAt,
+          nextRemaining: aff.nextAt === null ? null : aff.nextAt - (aff.pts || 0),
+          healPct: aff.healPct,
+          questYenPct: aff.questYenPct,
+          talkAvailableToday: aff.lastTalkDay !== today,
+          healAvailableToday: aff.healDay !== today
+        },
+        // Anything that still pays progress on a visit today.
+        actionableToday: kindsAvailableToday.length > 0 || aff.lastTalkDay !== today
+          || missingWords.length > 0 || (menuComplete && !reg.menuRewarded)
+      };
+    });
+    return {
+      shops,
+      summary: {
+        total: shops.length,
+        menuCollected: shops.reduce((sum, s) => sum + s.menu.collected, 0),
+        menuTotal: shops.reduce((sum, s) => sum + s.menu.total, 0),
+        menusComplete: shops.filter((s) => s.menu.complete).length,
+        menuRewardsClaimable: shops.filter((s) => s.menu.rewardClaimable).length,
+        regularMaxed: shops.filter((s) => s.regular.nextAt === null).length,
+        affinityMaxed: shops.filter((s) => s.affinity.nextAt === null).length,
+        actionableToday: shops.filter((s) => s.actionableToday).length
+      }
+    };
+  }
+
   // --- BEGINNER TRACK (cycle 39) ---
   // Curriculum order is data order: greetings/requests, people and
   // questions, places/time, core verbs, essentials/descriptors.
@@ -6442,6 +6517,7 @@
     claimMenuCompletion,
     getNpcAffinity,
     addNpcAffinity,
+    getShopGuide,
     AFFINITY_THRESHOLDS,
     AFFINITY_TITLES,
     markSeenWords,

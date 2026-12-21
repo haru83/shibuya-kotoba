@@ -2267,6 +2267,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 124 dungeon floor guide checked');
 }
 
+// Cycle 125: map shop rows must show menu completion, regular stamps
+// and representative affinity from the read model, not only NPC
+// completion and distance.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['function getShopGuide(entries)', 'getShopGuide,',
+    'rewardClaimable', 'kindsAvailableToday', 'talkAvailableToday', 'actionableToday']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 125 shop guide model missing: ${token}`);
+  }
+  for (const token of ['Study.getShopGuide(', 'shop-guide-summary',
+    'shop-guide-line', '가게 안내', '보상 ¥500 수령 가능']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 125 shop guide wiring missing: ${token}`);
+  }
+  if (!css.includes('body .shop-guide-row .shop-guide-line {')) {
+    fatal.push('style.css: cycle 125 shop guide styles missing');
+  }
+  console.log('cycle 125 shop guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

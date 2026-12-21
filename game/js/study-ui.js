@@ -532,10 +532,11 @@
     // Cycle 116: the stamp-rally tab needs rpg data/state. Load it
     // on demand like the RPG hub; if loading fails, still open the
     // shop/NPC map instead of dead-ending the minimap button.
-    if (!allowMissingRpg && (!window.KotobaRpg || !window.KotobaRpgData)
+    // Cycle 125: the shop guide also needs interior menu data.
+    if (!allowMissingRpg && (!window.KotobaRpg || !window.KotobaRpgData || !window.ShibuyaInteriors)
       && window.KotobaLazy) {
       toast('불러오는 중…');
-      window.KotobaLazy.load('rpg')
+      Promise.all([window.KotobaLazy.load('rpg'), window.KotobaLazy.load('interior')])
         .then(() => openFullMapModal())
         .catch(() => openFullMapModal(true));
       return;
@@ -628,25 +629,71 @@
             </div>
           </div>`).join('')}`;
       } else if (filter === 'shops' && allShops.length) {
+        // Cycle 125: shop rows hid menu completion, regular stamps and
+        // representative affinity — the three reasons to revisit a
+        // shop. Surface them per row (claimable reward first, then
+        // anything still actionable today, distance inside each tier).
+        const interiors = window.ShibuyaInteriors;
+        const guide = Study.getShopGuide && interiors ? Study.getShopGuide(allShops.map((s) => {
+          const layout = interiors.getIndoorLayout(s.id);
+          const menu = interiors.getShopMenu(s.id) || [];
+          return {
+            id: s.id,
+            menuWords: (layout && layout.word ? [layout.word] : [])
+              .concat(menu.map(([word, reading, meaning]) => ({ word, reading, meaning })))
+          };
+        })) : null;
+        const guideById = {};
+        if (guide) guide.shops.forEach((g) => { guideById[g.id] = g; });
+        const kindLabel = { board: '안내판', display: '진열대', seat: '좌석' };
+        const guideLine = (g) => {
+          if (!g) return '';
+          const menu = g.menu.rewardClaimable
+            ? `메뉴 ${g.menu.collected}/${g.menu.total} 완성 · 보상 ¥500 수령 가능`
+            : g.menu.complete
+              ? `메뉴 ${g.menu.collected}/${g.menu.total} 완성`
+              : `메뉴 ${g.menu.collected}/${g.menu.total} · 남은 ${g.menu.missing.map((w) => w.word).join('·')}`;
+          const regular = g.regular.nextAt === null
+            ? `단골 Lv.${g.regular.level} 최고${g.regular.kindsAvailableToday.length ? '' : ' · 오늘 소품 완료'}`
+            : `단골 Lv.${g.regular.level} (다음까지 ${g.regular.nextRemaining}회 · 오늘 ${g.regular.kindsAvailableToday.length ? g.regular.kindsAvailableToday.map((k) => kindLabel[k]).join('·') + ' 가능' : '소품 완료'})`;
+          const affinity = g.affinity.nextAt === null
+            ? `호감도 Lv.${g.affinity.level} ${g.affinity.title} 최고 · 회복 ${Math.round(g.affinity.healPct * 100)}%${g.affinity.questYenPct ? ` · 의뢰 ¥+${g.affinity.questYenPct}%` : ''}`
+            : `호감도 Lv.${g.affinity.level} ${g.affinity.title} (다음까지 ${g.affinity.nextRemaining}pt${g.affinity.talkAvailableToday ? ' · 오늘 대화 가능' : ''})`;
+          return `<span class="shop-guide-line">${Study.escapeHtml(menu)} | ${Study.escapeHtml(regular)} | ${Study.escapeHtml(affinity)}</span>`;
+        };
         const sortedShops = allShops
           .map((s) => {
             const members = allNpcs.filter((n) => n.shopId === s.id);
             const doneCount = members.filter((n) => n.completed).length;
+            const g = guideById[s.id] || null;
             return {
               ...s,
               members,
               doneCount,
-              allDone: members.length > 0 && doneCount === members.length,
+              guide: g,
+              allDone: members.length > 0 && doneCount === members.length
+                && !(g && g.actionableToday),
               dist: Math.round(Math.hypot(s.doorX - player.x, s.doorZ - player.z))
             };
           })
-          .sort((a, b) => a.dist - b.dist);
+          .sort((a, b) => {
+            const tier = (s) => (s.guide && s.guide.menu.rewardClaimable ? 0
+              : s.guide && s.guide.actionableToday ? 1 : 2);
+            return tier(a) - tier(b) || a.dist - b.dist;
+          });
 
-        listHtml = sortedShops.map((s) => `
-          <div class="map-npc-row ${s.allDone ? 'done' : ''}">
+        const summaryHtml = guide ? `
+          <div class="stamp-rally-summary shop-guide-summary">
+            <strong>${ico('door')} 가게 안내 ${guide.summary.total}곳 · 메뉴 단어 ${guide.summary.menuCollected}/${guide.summary.menuTotal}</strong>
+            <span>메뉴 완성 ${guide.summary.menusComplete}곳${guide.summary.menuRewardsClaimable ? ` · 보상 수령 가능 ${guide.summary.menuRewardsClaimable}곳` : ''} · 단골 최고 ${guide.summary.regularMaxed}곳 · 호감도 최고 ${guide.summary.affinityMaxed}곳</span>
+            <span>오늘 할 일 있는 가게 ${guide.summary.actionableToday}곳 · 보상 수령 가능 → 오늘 할 일 순, 가까운 거리순</span>
+          </div>` : '';
+        listHtml = summaryHtml + sortedShops.map((s) => `
+          <div class="map-npc-row shop-guide-row ${s.allDone ? 'done' : ''}" data-shop="${s.id}">
             <div class="map-npc-info">
               <strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)} <small>(${s.doneCount}/${s.members.length}명, ${s.dist}m)</small></strong>
               <span>${Study.escapeHtml(s.nameJa)} — ${s.members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</span>
+              ${guideLine(s.guide)}
             </div>
             <div class="map-npc-btns">
               <button type="button" class="mini-pill-btn btn-shop-gps" data-sid="${s.id}" title="가게 문 앞 GPS" aria-label="가게 문 앞 GPS">${ico('compass')}</button>

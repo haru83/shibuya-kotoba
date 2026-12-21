@@ -4374,17 +4374,16 @@ body .stamp-rally-summary span {
   font-size: calc(11.5px * var(--ui-font-scale, 1));
   font-weight: 700;
 }
-body .stamp-rally-row .map-npc-info span {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
+body .stamp-rally-row .map-npc-info span,
+body .shop-guide-row .map-npc-info span { white-space: normal; overflow: visible; text-overflow: clip; }
 body .stamp-rally-row[data-status="revisit"] {
   background: #eef5f1;
   border-color: rgba(95, 158, 110, 0.48);
 }
 body .stamp-rally-row .btn-stamp-gps,
 body .stamp-rally-row .btn-stamp-forest { white-space: nowrap; }
+/* Cycle 125: shop guide line on map shop rows. */
+body .shop-guide-row .shop-guide-line { color: var(--matcha-deep); font-weight: 700; line-height: 1.5; }
 body .rpg-stat-chip span { color: var(--ink-soft); font-weight: 800; }
 body .rpg-stat-chip strong {
   color: var(--matcha-deep);
