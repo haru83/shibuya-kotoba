@@ -221,8 +221,9 @@
       lines.push('<div>📚 복습 ' + s.dueCount + '개가 쌓였지만 오늘은 ' + s.sessionCount
         + '개만 해도 충분해요. (약 ' + s.backlogSessions + '세션 분량)</div>');
     }
-    if (s.waitingCount > 0 && s.dueCount >= s.sessionCount && s.sessionCount > 0) {
-      lines.push('<div>🌱 새 단어 ' + s.waitingCount + '개 승격은 백로그가 줄 때까지 쉬어요.</div>');
+    if (s.waitingCount > 0 && s.workload && s.workload.promotionQuota <= 0) {
+      lines.push('<div>🌱 새 단어 ' + s.waitingCount
+        + '개 승격은 오늘·다음 주 복습 예정량이 줄 때까지 쉬어요.</div>');
     }
     if (s.focusMode) {
       lines.push('<div>🎯 약점 집중: ' + esc(s.focusMode.label) + ' (정답률 '

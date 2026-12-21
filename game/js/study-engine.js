@@ -123,15 +123,24 @@
   // Hard), no interval cap (Easy x9 on time = 599 days), and no
   // same-day learning steps. This is the published FSRS-5 model
   // (open-spaced-repetition default weights, requested retention
-  // 0.9, so interval = stability), with Anki-style learning steps
-  // and a 90-day maximum interval so collected words keep resurfacing
-  // in a collection game instead of vanishing for years.
+  // 0.9, so interval = stability), with Anki-style learning steps.
+  // Cycle 46 workload governor: a fixed 90-day cap cannot coexist
+  // with a 10-card session once the collection matures — 852 vocab
+  // cards alone imply >=9.5 mature reviews/day at a 90-day cap, and
+  // the full registerable word set (2,872 unique keys across vocab +
+  // lesson vocab) implies >=31.9/day before young cards and lapses.
+  // The cap therefore scales with the active review deck: enough
+  // headroom for about six mature reviews/day, never below the old
+  // 90 days and never above a year. High-stability cards stop being
+  // pulled in artificially early just because the deck grew.
   const FSRS_W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345,
     1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605,
     2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
   const FSRS_DECAY = -0.5;
   const FSRS_FACTOR = 19 / 81;
-  const FSRS_MAX_INTERVAL_DAYS = 90;
+  const FSRS_MAX_INTERVAL_DAYS = 90; // floor for small decks
+  const FSRS_MAX_INTERVAL_CEILING_DAYS = 365;
+  const FSRS_MATURE_REVIEWS_PER_DAY = 6;
   const FSRS_MIN_STABILITY = 0.1;
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
@@ -460,7 +469,56 @@
     return inferCardType(card);
   }
 
-  function calculateFSRS(currentState, rating, now) {
+  // Cycle 46: deck-size-aware interval cap (see constants above).
+  // Only cards already in the review rotation count — waiting cards
+  // are not workload yet, and new/learning cards have not earned a
+  // long interval. Accepts a deck object so save sanitization can
+  // use it before the profile singleton exists.
+  function fsrsMaxIntervalDays(deck) {
+    let reviewCards = 0;
+    for (const item of Object.values(deck || {})) {
+      if (!item || item.queueState === 'waiting') continue;
+      if (item.state === 'review' || item.state === 'relearning'
+        || Number(item.reps) > 0) reviewCards++;
+    }
+    return clamp(Math.ceil(reviewCards / FSRS_MATURE_REVIEWS_PER_DAY),
+      FSRS_MAX_INTERVAL_DAYS, FSRS_MAX_INTERVAL_CEILING_DAYS);
+  }
+
+  // Cycle 46 load balancing inside the FSRS fuzz window. Cards
+  // promoted/learned together used to return together because the
+  // interval was a deterministic function of stability alone. Like
+  // Anki's fuzz + load balancer, the due day may move within a small
+  // window (15% up to a week, 10% to 20 days, 5% beyond) toward the
+  // least-loaded day; ties stay closest to the nominal interval and
+  // a word+rep hash breaks symmetric ties deterministically, so the
+  // rating preview and the submitted schedule agree.
+  function loadBalancedIntervalDays(nominalDays, maxIntervalDays, opts) {
+    const nominal = clamp(Math.round(Number(nominalDays) || 1), 1,
+      Math.max(1, Math.floor(Number(maxIntervalDays) || FSRS_MAX_INTERVAL_DAYS)));
+    const dueCounts = opts && opts.dueCounts;
+    if (nominal < 3 || !dueCounts || typeof dueCounts !== 'object') return nominal;
+    const factor = nominal <= 7 ? 0.15 : nominal <= 20 ? 0.10 : 0.05;
+    const delta = Math.max(1, Math.round(nominal * factor));
+    const low = Math.max(2, nominal - delta);
+    const high = Math.min(maxIntervalDays, nominal + delta);
+    const jitterSeed = hashWord(String((opts && opts.wordKey) || '')
+      + '|' + Math.max(0, Math.floor(Number(opts && opts.reps) || 0)));
+    let best = nominal;
+    let bestScore = Infinity;
+    for (let day = low; day <= high; day++) {
+      const count = Math.max(0, Number(dueCounts[day]) || 0);
+      // One fewer card already due that day outweighs any move inside
+      // the fuzz window; among equally loaded days prefer nominal.
+      const distance = Math.abs(day - nominal) / (delta + 1) * 0.49;
+      const jitter = ((jitterSeed + day * 2654435761) % 1000) / 100000;
+      const score = count + distance + jitter;
+      if (score < bestScore) { bestScore = score; best = day; }
+    }
+    return best;
+  }
+
+  function calculateFSRS(currentState, rating, now, opts) {
     const tNow = now || new Date();
     const grade = Math.min(4, Math.max(1, Math.floor(Number(rating) || 3)));
     const prev = currentState || {};
@@ -480,7 +538,15 @@
       nextReviewAt: new Date(tNow.getTime() + dueMs).toISOString()
     });
     const graduate = (stability, difficulty, lapses) => {
-      const intervalDays = clamp(Math.round(stability), 1, FSRS_MAX_INTERVAL_DAYS);
+      const maxIntervalDays = clamp(
+        Math.floor(Number(opts && opts.maxIntervalDays) || FSRS_MAX_INTERVAL_DAYS),
+        1, FSRS_MAX_INTERVAL_CEILING_DAYS);
+      const nominalDays = clamp(Math.round(stability), 1, maxIntervalDays);
+      const intervalDays = loadBalancedIntervalDays(nominalDays, maxIntervalDays, {
+        dueCounts: opts && opts.dueCounts,
+        wordKey: (opts && opts.wordKey) || prev.word || '',
+        reps: prevReps + 1
+      });
       return finish(stability, difficulty, 'review', 0,
         intervalDays * 86400000, intervalDays, lapses);
     };
@@ -550,7 +616,12 @@
   function getFSRSPreviewIntervals(currentState) {
     const now = new Date();
     const out = {};
-    for (const r of [1, 2, 3, 4]) out[r] = formatIntervalLabel(calculateFSRS(currentState, r, now), now);
+    // Same workload options submitReview will use, so the previewed
+    // interval is the interval actually scheduled (cycle 46).
+    const opts = schedulingOptionsFor(currentState && currentState.word, now);
+    for (const r of [1, 2, 3, 4]) {
+      out[r] = formatIntervalLabel(calculateFSRS(currentState, r, now, opts), now);
+    }
     return out;
   }
 
@@ -1043,23 +1114,26 @@
     const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
     const deck = {};
     if (isPlainObject(parsed.fsrsDeck)) {
+      // Cycle 46: the cap scales with deck size, so migration uses
+      // this save's own cap instead of the old fixed 90 days.
+      const maxIntervalDays = fsrsMaxIntervalDays(parsed.fsrsDeck);
       for (const [k, v] of Object.entries(parsed.fsrsDeck)) {
         if (!isPlainObject(v)) continue;
         // Cycle 35 migration (additive, non-destructive): card type
         // and FSRS state are backfilled, and intervals beyond the
-        // 90-day cap are pulled back to lastReviewAt + 90d so words
-        // the old scheduler banished for 599 days resurface.
+        // cap are pulled back to lastReviewAt + cap so words the old
+        // scheduler banished for 599 days resurface.
         if (!CARD_TYPES.includes(v.cardType)) v.cardType = inferCardType(v);
         if (!CARD_STATES.includes(v.state)) {
           v.state = v.reps > 0 ? 'review' : 'new';
           v.step = 0;
         }
-        if (v.state === 'review' && Number(v.intervalDays) > FSRS_MAX_INTERVAL_DAYS) {
-          v.intervalDays = FSRS_MAX_INTERVAL_DAYS;
+        if (v.state === 'review' && Number(v.intervalDays) > maxIntervalDays) {
+          v.intervalDays = maxIntervalDays;
           const lastMs = v.lastReviewAt ? new Date(v.lastReviewAt).getTime() : NaN;
           const nextMs = v.nextReviewAt ? new Date(v.nextReviewAt).getTime() : NaN;
           if (Number.isFinite(lastMs)) {
-            const capMs = lastMs + FSRS_MAX_INTERVAL_DAYS * 86400000;
+            const capMs = lastMs + maxIntervalDays * 86400000;
             if (!Number.isFinite(nextMs) || nextMs > capMs) {
               v.nextReviewAt = new Date(capMs).toISOString();
             }
@@ -1393,6 +1467,87 @@
     const reward = awardReward({ stamps: WEEKLY_REWARD.stamps, yen: WEEKLY_REWARD.yen });
     return { goal: getWeeklyGoal(), reward };
   }
+  // --- CYCLE 46 REVIEW WORKLOAD GOVERNOR ---
+  // Scheduled counts by KST day offset (0 = today incl. overdue).
+  // Waiting cards are excluded: they are not workload until promoted.
+  function scheduledDueCounts(now, excludeWord, horizonDays) {
+    const at = now || new Date();
+    const today = parseDateStr(toDateStr(at));
+    // KST is UTC+9 with no DST: KST midnight = UTC midnight - 9h.
+    // Epoch arithmetic avoids a toLocaleDateString per card, which
+    // measured ~240ms on a full 2,872-card deck (preview path).
+    const kstMidnightMs = today ? today.getTime() - 9 * 3600000 : at.getTime();
+    const horizon = Math.max(1, Math.floor(Number(horizonDays) || 7));
+    const counts = {};
+    for (let i = 0; i < horizon; i++) counts[i] = 0;
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item || item.queueState === 'waiting') continue;
+      if (excludeWord && item.word === excludeWord) continue;
+      const nextMs = item.nextReviewAt ? new Date(item.nextReviewAt).getTime() : NaN;
+      let offset = Number.isFinite(nextMs)
+        ? Math.floor((nextMs - kstMidnightMs) / 86400000) : 0;
+      if (offset < 0) offset = 0;
+      if (offset < horizon) counts[offset]++;
+    }
+    return counts;
+  }
+  function schedulingOptionsFor(wordKey, now) {
+    return {
+      wordKey: wordKey || '',
+      maxIntervalDays: fsrsMaxIntervalDays(profile.fsrsDeck),
+      // A year of buckets covers every fuzz window up to the cap.
+      dueCounts: scheduledDueCounts(now || new Date(), wordKey,
+        FSRS_MAX_INTERVAL_CEILING_DAYS + 1)
+    };
+  }
+  // Forecast-aware promotion quota. The old rule only looked at
+  // today's due count, so ten new cards could be promoted the day
+  // before a 20-card spike. New cards are a loan against the next
+  // weeks: promotion now also respects the coming week's scheduled
+  // load, tapering instead of cliff-stopping.
+  function getReviewWorkload(now) {
+    const at = now || new Date();
+    const counts = scheduledDueCounts(at, null, 7);
+    const forecast = [0, 1, 2, 3, 4, 5, 6].map((i) => counts[i] || 0);
+    const future = forecast.slice(1);
+    const futureTotal = future.reduce((a, b) => a + b, 0);
+    const futureAverage = futureTotal / future.length;
+    const futurePeak = Math.max(...future);
+    let forecastQuota = NEW_CARD_DAILY_LIMIT;
+    if (futureAverage >= 9 || futurePeak >= 16) forecastQuota = 0;
+    else if (futureAverage >= 7.5 || futurePeak >= 13) forecastQuota = 2;
+    else if (futureAverage >= 6 || futurePeak >= 11) forecastQuota = 5;
+    const today = toDateStr(at);
+    const promotedToday = isPlainObject(profile.newCardPromotion)
+      && profile.newCardPromotion.dateStr === today
+      ? Math.max(0, Math.floor(Number(profile.newCardPromotion.count) || 0)) : 0;
+    const dueToday = forecast[0];
+    const promotionQuota = Math.max(0, Math.min(
+      NEW_CARD_DAILY_LIMIT - promotedToday,
+      REVIEW_SESSION_GOAL - dueToday,
+      forecastQuota));
+    let waitingCount = 0;
+    let activeReviewCards = 0;
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item) continue;
+      if (item.queueState === 'waiting') waitingCount++;
+      else if (item.state === 'review' || item.state === 'relearning'
+        || Number(item.reps) > 0) activeReviewCards++;
+    }
+    return {
+      dueToday,
+      waitingCount,
+      activeReviewCards,
+      maxIntervalDays: fsrsMaxIntervalDays(profile.fsrsDeck),
+      forecast,
+      forecastTotal: forecast.reduce((a, b) => a + b, 0),
+      futureAverage: Number(futureAverage.toFixed(2)),
+      futurePeak,
+      promotedToday,
+      promotionQuota
+    };
+  }
+
   // What a returning player needs on the title screen: how long they
   // were away, whether the streak survives (freeze cover / repair /
   // reset), the due total framed as today's bounded session, and the
@@ -1434,6 +1589,7 @@
       waitingCount,
       sessionCount: Math.min(REVIEW_SESSION_GOAL, dueCount),
       backlogSessions: dueCount > 0 ? Math.ceil(dueCount / REVIEW_SESSION_GOAL) : 0,
+      workload: getReviewWorkload(now),
       focusMode,
       weakWords: weakness.weakWords,
       weekly: getWeeklyGoal(now)
@@ -2118,6 +2274,59 @@
   }
 
   // --- SRS DECK MANAGEMENT ---
+  // Cycle 46 promotion priority (P1-6). The waiting queue used to be
+  // pure FIFO, so a bulk lesson-vocab dump could sit in front of the
+  // beginner curriculum and words the player just met in the world.
+  // Priority is derived from the registration source (stored on the
+  // card, additive for old saves) plus queue aging so low-priority
+  // cards cannot starve forever, plus a miss bonus from the answer
+  // log. FIFO remains the tie-break inside a tier.
+  function queuePriorityForEntry(entry) {
+    if (!entry) return 40;
+    if (Number.isFinite(Number(entry.queuePriority))) {
+      return clamp(Math.floor(Number(entry.queuePriority)), 0, 120);
+    }
+    const source = String(entry.source || '');
+    const category = String(entry.categoryLabel || '');
+    if (category === '입문 기초' || source.startsWith('입문 트랙')) return 100;
+    if (source.startsWith('온보딩')) return 95;
+    if (source === '메인 퀘스트 표현') return 90;
+    if (source === '오늘의 단어') return 85;
+    if (source.startsWith('간판 해독')) return 80;
+    if (source === '지하철 봉인 정화') return 75;
+    if (source === '명소 도장 랠리') return 70;
+    if (source.startsWith('시부야 거리') || source.startsWith('실내 메뉴')
+      || source === '밤 진열대') return 65;
+    if (source.startsWith('시부야 RPG') || source.startsWith('言霊ウィスプ')) return 60;
+    if (source.startsWith('경어') || source.startsWith('애니 명대사')
+      || source.startsWith('학습 일기')) return 50;
+    if (source.startsWith('단어')) return 45;
+    const type = inferCardType(entry);
+    if (type !== 'vocab') return 35;
+    return 40;
+  }
+  function queuePriorityOf(item, nowMs, missCount) {
+    if (!item) return 0;
+    let score = Number.isFinite(Number(item.queuePriority))
+      ? clamp(Math.floor(Number(item.queuePriority)), 0, 120)
+      : queuePriorityForEntry(item);
+    const queuedMs = item.queuedAt ? new Date(item.queuedAt).getTime() : NaN;
+    if (Number.isFinite(queuedMs)) {
+      const waitedDays = Math.max(0,
+        Math.floor(((nowMs || Date.now()) - queuedMs) / 86400000));
+      score += Math.min(25, waitedDays);
+    }
+    let misses = Number(missCount);
+    if (!Number.isFinite(misses)) {
+      misses = 0;
+      const log = Array.isArray(profile.reviewLog) ? profile.reviewLog : [];
+      for (const e of log) {
+        if (e.word === item.word && e.correct === false) misses++;
+      }
+    }
+    score += Math.min(20, Math.max(0, misses) * 5);
+    return score;
+  }
   function registerWord(entry) {
     if (!entry || !entry.word) return false;
     const key = entry.word.trim();
@@ -2156,6 +2365,7 @@
         // active exactly as before.
         queueState: 'waiting',
         queuedAt: new Date().toISOString(),
+        queuePriority: queuePriorityForEntry(entry),
         nextReviewAt: null
       };
       saveProfile();
@@ -2178,13 +2388,21 @@
     // registration path knows them (additive, schedule untouched).
     const cat = entry.categoryLabel || parseSourceCategory(entry.source);
     const typed = CARD_TYPES.includes(entry.cardType) ? entry.cardType : null;
+    // Cycle 46: meeting a waiting card again through a more important
+    // path (beginner track, daily words, a sign in the world) raises
+    // its queue priority instead of leaving it behind bulk imports.
+    const priority = queuePriorityForEntry(entry);
+    const priorityRaised = existing.queueState === 'waiting'
+      && priority > (Number(existing.queuePriority) || 0);
     if ((cat && !existing.categoryLabel) || (entry.topicLabel && !existing.topicLabel)
-      || (typed && existing.cardType !== typed)) {
+      || (typed && existing.cardType !== typed) || priorityRaised) {
       if (cat && !existing.categoryLabel) existing.categoryLabel = cat;
       if (entry.topicLabel && !existing.topicLabel) existing.topicLabel = entry.topicLabel;
       if (typed) existing.cardType = typed;
+      if (priorityRaised) existing.queuePriority = priority;
       saveProfile();
     }
+    if (priorityRaised) promoteQueuedWords();
     return false;
   }
 
@@ -2194,22 +2412,31 @@
   // Cycle 27: promotion also pauses while a due backlog fills today's
   // session — new inflow stops until the backlog drops below the
   // session cap, then only the freed slots are filled.
+  // Cycle 46: the quota also respects the next week's forecast, and
+  // the queue is priority-ordered (curriculum/world encounters first,
+  // aging + miss bonus, FIFO tie-break) instead of pure FIFO.
   function promoteQueuedWords() {
     const today = toDateStr(new Date());
     if (!isPlainObject(profile.newCardPromotion) || profile.newCardPromotion.dateStr !== today) {
       profile.newCardPromotion = { dateStr: today, count: 0 };
     }
-    const nowMs = Date.now();
-    const dueCount = Object.values(profile.fsrsDeck)
-      .filter((item) => item.queueState !== 'waiting'
-        && (!item.nextReviewAt || new Date(item.nextReviewAt).getTime() <= nowMs)).length;
-    let quota = Math.min(
-      NEW_CARD_DAILY_LIMIT - (profile.newCardPromotion.count || 0),
-      REVIEW_SESSION_GOAL - dueCount);
+    const quota = getReviewWorkload().promotionQuota;
     if (quota <= 0) return 0;
+    const nowMs = Date.now();
+    const missCounts = {};
+    for (const e of (Array.isArray(profile.reviewLog) ? profile.reviewLog : [])) {
+      if (e.correct === false) missCounts[e.word] = (missCounts[e.word] || 0) + 1;
+    }
     const waiting = Object.values(profile.fsrsDeck)
       .filter((item) => item.queueState === 'waiting')
-      .sort((a, b) => String(a.queuedAt || '').localeCompare(String(b.queuedAt || '')));
+      .map((item) => ({
+        item,
+        score: queuePriorityOf(item, nowMs, missCounts[item.word] || 0)
+      }))
+      .sort((a, b) => (b.score - a.score)
+        || String(a.item.queuedAt || '').localeCompare(String(b.item.queuedAt || ''))
+        || String(a.item.word || '').localeCompare(String(b.item.word || '')))
+      .map((x) => x.item);
     if (!waiting.length) return 0;
     const nowIso = new Date().toISOString();
     let promoted = 0;
@@ -2628,7 +2855,9 @@
         elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed,
         exposure: opts.exposure });
     }
-    const updated = calculateFSRS(item, effectiveRating, new Date());
+    const now = new Date();
+    const updated = calculateFSRS(item, effectiveRating, now,
+      schedulingOptionsFor(wordKey, now));
     profile.fsrsDeck[wordKey] = { ...item, ...updated };
     if (opts && opts.reward === false) {
       saveProfile();
@@ -3785,6 +4014,12 @@
     cardTypeOf,
     CARD_TYPE_LABELS,
     FSRS_MAX_INTERVAL_DAYS,
+    FSRS_MAX_INTERVAL_CEILING_DAYS,
+    fsrsMaxIntervalDays,
+    loadBalancedIntervalDays,
+    getReviewWorkload,
+    queuePriorityForEntry,
+    queuePriorityOf,
     registerWord,
     getShopRegular,
     touchShopProp,
