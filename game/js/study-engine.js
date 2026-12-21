@@ -6643,6 +6643,84 @@
     };
   }
 
+  // Cycle 145: daily-quest + weekly-goal guide. The quest list
+  // showed only today's three rows; the composition rule (EASY is
+  // always study, MEDIUM always combat/exploration, HARD either),
+  // date-seeded same-for-everyone picks, per-type shared progress,
+  // claim-before-KST-midnight expiry, the hidden purification +3
+  // per claim, and the weekly goal's three legs / Mon-Sun window /
+  // one-claim rule all lived in engine code. This read model
+  // aggregates today's quests and the weekly goal without claiming
+  // or mutating counters; callers may pass the today plan's quests
+  // and weekly legs to avoid recomputing them in the same render.
+  function getDailyQuestGuide(opts) {
+    const o = opts || {};
+    const rawQuests = Array.isArray(o.quests) ? o.quests : getTodayQuests();
+    const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+    const quests = rawQuests.map((q) => {
+      const requirement = Math.max(1, num(q && q.requirement));
+      const current = Math.min(requirement, num(q && q.current));
+      const claimed = !!(q && q.claimed);
+      const done = claimed || current >= requirement;
+      return {
+        difficulty: String((q && q.difficulty) || ''),
+        type: String((q && q.type) || ''),
+        title: String((q && q.title) || ''),
+        current, requirement, done, claimed,
+        state: claimed ? 'claimed' : done ? 'claimable' : 'progress',
+        xpReward: num(q && q.xpReward),
+        rewardStamps: num(q && q.rewardStamps),
+        yenReward: num(q && q.yenReward),
+        purified: 3,
+      };
+    });
+    const sum = (list, key) => list.reduce((a, q) => a + q[key], 0);
+    const unclaimed = quests.filter((q) => !q.claimed);
+    const weeklyRaw = o.weekly && typeof o.weekly === 'object' ? o.weekly : getWeeklyGoal();
+    const leg = (value, target) => {
+      const t = Math.max(1, num(target));
+      const v = num(value);
+      return { value: v, target: t, left: Math.max(0, t - v), done: v >= t };
+    };
+    const weekly = {
+      weekStart: String(weeklyRaw.weekStart || ''),
+      weekEnd: String(weeklyRaw.weekEnd || ''),
+      daysLeft: num(weeklyRaw.daysLeft),
+      active: leg(weeklyRaw.activeCount, weeklyRaw.activeTarget || WEEKLY_ACTIVE_TARGET),
+      reviews: leg(weeklyRaw.reviews, weeklyRaw.reviewTarget || WEEKLY_REVIEW_TARGET),
+      combat: leg(weeklyRaw.combat, weeklyRaw.combatTarget || WEEKLY_COMBAT_TARGET),
+      complete: !!weeklyRaw.complete,
+      claimed: !!weeklyRaw.claimed,
+      claimable: !!weeklyRaw.claimable,
+      reward: {
+        stamps: num(weeklyRaw.reward && weeklyRaw.reward.stamps) || WEEKLY_REWARD.stamps,
+        yen: num(weeklyRaw.reward && weeklyRaw.reward.yen) || WEEKLY_REWARD.yen,
+      },
+    };
+    weekly.legsDone = [weekly.active, weekly.reviews, weekly.combat].filter((l) => l.done).length;
+    return {
+      quests,
+      total: quests.length,
+      doneCount: quests.filter((q) => q.done).length,
+      claimedCount: quests.filter((q) => q.claimed).length,
+      claimableCount: quests.filter((q) => q.state === 'claimable').length,
+      totalReward: {
+        xp: sum(quests, 'xpReward'), stamps: sum(quests, 'rewardStamps'),
+        yen: sum(quests, 'yenReward'), purified: sum(quests, 'purified'),
+      },
+      remainingReward: {
+        xp: sum(unclaimed, 'xpReward'), stamps: sum(unclaimed, 'rewardStamps'),
+        yen: sum(unclaimed, 'yenReward'), purified: sum(unclaimed, 'purified'),
+      },
+      composition: { easy: '학습', medium: '전투·탐험', hard: '학습 또는 전투' },
+      seedNote: '날짜 시드로 정해져 오늘은 모두 같은 3개예요',
+      sharedProgressNote: '진행도는 종류별로 쌓여서, 퀘스트를 보기 전에 한 활동도 반영되고 같은 종류 퀘스트끼리 진행을 공유해요',
+      claimNote: '완료해도 자동 수령이 아니에요. KST 자정이 지나면 오늘 퀘스트와 미수령 보상은 사라져요',
+      weekly,
+      weeklyNote: '월~일(KST) 한 주 목표예요. 활동일은 학습·전투 어느 쪽이든 하루 1일로 세고, 복습은 일정이 실제로 움직인 복습만 세요. 전투는 처치·채집·서로 다른 던전 층 진입 합계예요',
+    };
+  }
+
   const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
   const LEVEL_TEST_DOMAIN_TIPS = {
     keigo: 'NPC 경어 회화로 실전 표현을 익혀보세요.',
@@ -7182,6 +7260,7 @@
     getWeatherGuide,
     getRareEventGuide,
     getSpecialModeGuide,
+    getDailyQuestGuide,
     SIGN_FULL_REWARD_PER_DAY,
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,

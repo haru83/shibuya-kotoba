@@ -2776,6 +2776,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 144 special-mode guide checked');
 }
 
+// Cycle 145: daily-quest + weekly-goal guide must stay wired and
+// the composition/claim/weekly constants it explains must not
+// drift from the engine rules.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getDailyQuestGuide(') || !engine.includes('getDailyQuestGuide,')) {
+    fatal.push('study-engine.js: cycle 145 getDailyQuestGuide missing or not exported');
+  }
+  if (!studyUi.includes('dailyQuestGuideHtml(plan)') || !studyUi.includes('daily-quest-guide-summary')
+    || !studyUi.includes('daily-quest-row') || !studyUi.includes('Study.getDailyQuestGuide')) {
+    fatal.push('study-ui.js: cycle 145 daily-quest guide missing from phone home');
+  }
+  for (const lit of ["const WEEKLY_ACTIVE_TARGET = 4;",
+    'const WEEKLY_REVIEW_TARGET = 30;',
+    'const WEEKLY_COMBAT_TARGET = 20;',
+    'const WEEKLY_REWARD = { stamps: 4, yen: 1500 };',
+    "const LEARNING_QUEST_TYPES = ['QUIZ', 'LESSON', 'REVIEW', 'DIARY'];",
+    "const COMBAT_QUEST_TYPES = ['HUNT', 'DUNGEON', 'GATHER'];",
+    "diff === 'EASY' ? LEARNING_QUEST_TYPES.includes(q.type)",
+    "diff === 'MEDIUM' ? COMBAT_QUEST_TYPES.includes(q.type)",
+    'const seed = dateToSeed(new Date());',
+    'purified: 3',
+    'weekStartForDateStr(today)']) {
+    if (!engine.includes(lit)) {
+      fatal.push(`study-engine.js: cycle 145 daily-quest constant drifted (${lit})`);
+    }
+  }
+  console.log('cycle 145 daily-quest guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

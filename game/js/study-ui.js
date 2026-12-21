@@ -510,6 +510,41 @@
         ${rows}
       </div>`;
   }
+  // Cycle 145: daily-quest + weekly-goal rules. Composition,
+  // shared per-type progress, claim expiry and the weekly legs
+  // lived in engine code; home now explains them above the list.
+  function dailyQuestGuideHtml(plan) {
+    if (!Study.getDailyQuestGuide) return '';
+    const g = Study.getDailyQuestGuide(plan
+      ? { quests: plan.quests, weekly: plan.weekly } : undefined);
+    const w = g.weekly;
+    const rewardText = (r) => `+${r.xp} XP · 스탬프 ${r.stamps} · ¥${r.yen.toLocaleString()} · 정화 +${r.purified}`;
+    const legText = (label, leg, unit) => `${label} ${Math.min(leg.value, leg.target)}/${leg.target}${unit}${leg.done ? ' 완료' : ` (${leg.left}${unit} 남음)`}`;
+    const rows = [
+      { head: '오늘 구성 · EASY 학습 / MEDIUM 전투·탐험 / HARD 무작위',
+        detail: `${g.seedNote} · 오늘은 ${g.quests.map((q) => `${q.difficulty} 「${q.title}」 ${q.current}/${q.requirement}`).join(' · ')}` },
+      { head: `오늘 보상 합계 ${rewardText(g.totalReward)}`,
+        detail: g.claimableCount
+          ? `지금 수령 가능한 퀘스트 ${g.claimableCount}개 · 아직 받지 않은 보상 ${rewardText(g.remainingReward)} · 수령할 때마다 정화 +3이 함께 올라요`
+          : `아직 받지 않은 보상 ${rewardText(g.remainingReward)} · 수령할 때마다 정화 +3이 함께 올라요` },
+      { head: '진행도 공유', detail: g.sharedProgressNote },
+      { head: '수령과 만료', detail: g.claimNote },
+      { head: `주간 목표 ${w.legsDone}/3 · ${w.weekStart} ~ ${w.weekEnd} (남은 기간 ${w.daysLeft}일)`,
+        detail: `${legText('활동일', w.active, '일')} · ${legText('복습', w.reviews, '개')} · ${legText('전투·탐험', w.combat, '회')} · ${g.weeklyNote}` },
+      { head: w.claimed ? '주간 보상 수령 완료' : w.claimable ? '주간 보상 지금 수령 가능' : '주간 보상',
+        detail: `세 목표를 모두 채우면 스탬프 ${w.reward.stamps} · ¥${w.reward.yen.toLocaleString()}를 한 번 수령해요. 주가 바뀌면 진행도와 미수령 보상은 초기화돼요` },
+    ].map((row) => `
+      <div class="daily-reward-row daily-quest-row">
+        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
+        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
+      </div>`).join('');
+    return `
+      <div class="phone-section-label">${ico('list')} 일일 퀘스트 · 주간 목표 안내</div>
+      <div class="phone-card daily-reward-guide daily-quest-guide">
+        <div class="daily-reward-summary daily-quest-guide-summary"><strong>오늘 퀘스트 완료 ${g.doneCount}/${g.total} · 수령 가능 ${g.claimableCount}개</strong><span>수령 완료 ${g.claimedCount}개 · 주간 목표 ${w.legsDone}/3 달성 · KST 자정/월요일 초기화</span></div>
+        ${rows}
+      </div>`;
+  }
   function bindTodayPlan(rerender) {
     phoneBody.querySelectorAll('[data-plan-kind]').forEach((row) => {
       row.addEventListener('click', () => {
@@ -1721,6 +1756,8 @@
       ` : ''}
 
       ${wotdHtml}
+
+      ${dailyQuestGuideHtml(plan)}
 
       <div class="phone-section-label">${ico('list')} 오늘의 일일 퀘스트</div>
       <div class="quest-list">${questsHtml}</div>
