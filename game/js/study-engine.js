@@ -175,26 +175,53 @@
   const CARD_TYPE_LABELS = { vocab: '단어', grammar: '문법', keigo: '경어 표현', idiom: '관용구' };
 
   // --- QUEST TEMPLATES (from 왕왕일본어 quest-logic.ts, adapted to Shibuya Game) ---
+  // Cycle 177: the selectable pools were tiny — EASY picks only
+  // learning types (4 templates), MEDIUM only combat types (3),
+  // HARD any (5) — so the same daily quest returned every few
+  // days, and 5 templates (EASY hunt/gather, MEDIUM quiz/lesson/
+  // review) could never be picked at all. Every template below is
+  // selectable: EASY 12 (3 per learning type), MEDIUM 9 (3 per
+  // combat type), HARD 12 (every type covered, incl. diary/gather
+  // which HARD lacked). Requirements/rewards stay inside the bands
+  // the guides promise (EASY xp 15-20/yen 800-1000/stamps 2,
+  // MEDIUM xp 30-35/yen 1600-1800/stamps 3, HARD xp 50-55/
+  // yen 2800-3200/stamps 5).
   const QUEST_TEMPLATES = [
     { type: 'QUIZ', requirement: 2, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '시부야 해독 입문', description: '간판 해독·퀴즈 2회 정답', icon: 'bolt' },
+    { type: 'QUIZ', requirement: 3, rewardStamps: 2, xpReward: 18, yenReward: 900, difficulty: 'EASY', title: '간판 퀴즈 헌터', description: '간판 해독·퀴즈 3회 정답', icon: 'target' },
+    { type: 'QUIZ', requirement: 2, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '거리의 표지판', description: '간판·패링·퀴즈 2회 정답', icon: 'pin' },
     { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '실전 회화 첫걸음', description: 'NPC 경어 회화 또는 애니 퀴즈 1회 완료', icon: 'chat' },
+    { type: 'LESSON', requirement: 2, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: 'walk' },
+    { type: 'LESSON', requirement: 1, rewardStamps: 2, xpReward: 18, yenReward: 900, difficulty: 'EASY', title: '오늘의 한 장면', description: '일기·애니·경어 레슨 1회 완료', icon: 'film' },
     { type: 'REVIEW', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '기억의 언령', description: 'FSRS 단어 복습 3개 완료', icon: 'repeat' },
+    { type: 'REVIEW', requirement: 5, rewardStamps: 2, xpReward: 18, yenReward: 900, difficulty: 'EASY', title: '단어 수집가', description: 'FSRS 단어 복습 5개 완료', icon: 'book' },
+    { type: 'REVIEW', requirement: 4, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '망각과의 약속', description: 'FSRS 단어 복습 4개 완료', icon: 'bookmark' },
     { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '시부야 한 줄 일기', description: '일본어 작문·첨삭 1회 완료', icon: 'pen' },
-    { type: 'HUNT', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '요요기 순찰', description: '몬스터 3마리 처치 (이름 단어가 복습 덱에 등록돼요)', icon: 'sword' },
-    { type: 'GATHER', requirement: 3, rewardStamps: 2, xpReward: 15, yenReward: 800, difficulty: 'EASY', title: '숲길 채집', description: '재료 3회 채집 (재료 단어가 복습 덱에 등록돼요)', icon: 'bag' },
+    { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 18, yenReward: 900, difficulty: 'EASY', title: '오늘의 기록', description: '일본어 작문·첨삭 1회 완료', icon: 'note' },
+    { type: 'DIARY', requirement: 1, rewardStamps: 2, xpReward: 20, yenReward: 1000, difficulty: 'EASY', title: '한 문장의 용기', description: '일본어 작문·첨삭 1회 완료', icon: 'pen' },
 
-    { type: 'QUIZ', requirement: 5, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '간판 퀴즈 헌터', description: '간판 해독·퀴즈 5회 정답', icon: 'target' },
-    { type: 'LESSON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '경어 마라톤', description: '경어 레슨·회화 2회 완료', icon: 'walk' },
-    { type: 'REVIEW', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '단어 수집가', description: 'FSRS 단어 복습 6개 완료', icon: 'book' },
     { type: 'HUNT', requirement: 8, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '언령 토벌대', description: '몬스터 8마리 처치', icon: 'sword' },
+    { type: 'HUNT', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '요요기 순찰', description: '몬스터 6마리 처치 (이름 단어가 복습 덱에 등록돼요)', icon: 'paw' },
+    { type: 'HUNT', requirement: 10, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '교차로 경비대', description: '몬스터 10마리 처치', icon: 'target' },
     { type: 'DUNGEON', requirement: 2, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '미궁 탐사', description: '던전 서로 다른 층 2곳 진입', icon: 'flame' },
+    { type: 'DUNGEON', requirement: 3, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '층계 산책', description: '던전 서로 다른 층 3곳 진입', icon: 'walk' },
+    { type: 'DUNGEON', requirement: 2, rewardStamps: 3, xpReward: 32, yenReward: 1700, difficulty: 'MEDIUM', title: '심층 정찰', description: '던전 서로 다른 층 2곳 진입', icon: 'eye' },
     { type: 'GATHER', requirement: 6, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '재료 비축', description: '재료 6회 채집', icon: 'bag' },
+    { type: 'GATHER', requirement: 4, rewardStamps: 3, xpReward: 30, yenReward: 1600, difficulty: 'MEDIUM', title: '숲길 채집', description: '재료 4회 채집 (재료 단어가 복습 덱에 등록돼요)', icon: 'bag' },
+    { type: 'GATHER', requirement: 8, rewardStamps: 3, xpReward: 35, yenReward: 1800, difficulty: 'MEDIUM', title: '요요기 장보기', description: '재료 8회 채집', icon: 'snack' },
 
     { type: 'REVIEW', requirement: 10, rewardStamps: 5, xpReward: 50, yenReward: 2800, difficulty: 'HARD', title: '기억력 천재', description: 'FSRS 단어 복습 10개 완료', icon: 'star' },
+    { type: 'REVIEW', requirement: 12, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '언령 도서관', description: 'FSRS 단어 복습 12개 완료', icon: 'book' },
     { type: 'LESSON', requirement: 3, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '시부야 정화 마스터', description: '경어·일기·애니 레슨 3회 완료', icon: 'trophy' },
+    { type: 'LESSON', requirement: 2, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '회화 삼매경', description: '경어·일기·애니 레슨 2회 완료', icon: 'chat' },
     { type: 'QUIZ', requirement: 8, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '언령 퀴즈왕', description: '간판·패링·퀴즈 8회 정답', icon: 'flame' },
+    { type: 'QUIZ', requirement: 6, rewardStamps: 5, xpReward: 50, yenReward: 2800, difficulty: 'HARD', title: '간판 해독왕', description: '간판 해독·퀴즈 6회 정답', icon: 'bolt' },
+    { type: 'DIARY', requirement: 2, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '일기 두 편', description: '일본어 작문·첨삭 2회 완료', icon: 'pen' },
     { type: 'HUNT', requirement: 15, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '시부야 수호자', description: '몬스터 15마리 처치', icon: 'trophy' },
-    { type: 'DUNGEON', requirement: 4, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '심층 공략', description: '던전 서로 다른 층 4곳 진입', icon: 'flame' }
+    { type: 'HUNT', requirement: 12, rewardStamps: 5, xpReward: 50, yenReward: 2800, difficulty: 'HARD', title: '언령 사냥꾼', description: '몬스터 12마리 처치', icon: 'sword' },
+    { type: 'DUNGEON', requirement: 4, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '심층 공략', description: '던전 서로 다른 층 4곳 진입', icon: 'flame' },
+    { type: 'DUNGEON', requirement: 3, rewardStamps: 5, xpReward: 50, yenReward: 3000, difficulty: 'HARD', title: '미궁 종단', description: '던전 서로 다른 층 3곳 진입', icon: 'compass' },
+    { type: 'GATHER', requirement: 12, rewardStamps: 5, xpReward: 55, yenReward: 3200, difficulty: 'HARD', title: '숲의 창고지기', description: '재료 12회 채집', icon: 'bag' }
   ];
 
   // --- SVG ICON HELPER (References inline #k-ico-* sprite in index.html) ---
@@ -286,7 +313,22 @@
   }
 
   function createSeededRng(seed) {
+    // Cycle 177: date seeds are raw YYYYMMDD integers, so
+    // consecutive days differ by 1 and the first LCG output moved
+    // by only 1664525/2^32 ~= 0.0004 per day — the EASY daily
+    // quest (first pick) stayed the same for weeks and the word
+    // of the day crawled through the vocab list one index at a
+    // time. Mix the seed (splitmix32 finalizer) before the LCG so
+    // neighbouring seeds decorrelate; still fully deterministic,
+    // so same-day picks are identical for everyone.
     let s = seed >>> 0;
+    s ^= s >>> 16;
+    s = Math.imul(s, 0x7feb352d);
+    s ^= s >>> 15;
+    s = Math.imul(s, 0x846ca68b);
+    s ^= s >>> 16;
+    s = s >>> 0;
+    if (!s) s = 1;
     return function () {
       s = (1664525 * s + 1013904223) >>> 0;
       return s / 4294967296;

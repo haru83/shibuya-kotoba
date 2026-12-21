@@ -3692,6 +3692,59 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 176 writing topics checked');
 }
 
+
+// Cycle 177: daily quest pools must stay selectable and wide.
+// getTodayQuests picks EASY from learning types, MEDIUM from
+// combat types, HARD from any type; templates outside those
+// filters are dead content (5 existed). Pin pool sizes, per-type
+// coverage, unique titles, sprite icons, and the reward bands
+// the stamp/yen/xp guides promise.
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const start = engine.indexOf('const QUEST_TEMPLATES = [');
+  const end = engine.indexOf('];', start);
+  const block = start >= 0 && end > start ? engine.slice(start, end) : '';
+  const rows = [...block.matchAll(/\{ type: '([A-Z]+)', requirement: (\d+), rewardStamps: (\d+), xpReward: (\d+), yenReward: (\d+), difficulty: '(EASY|MEDIUM|HARD)', title: '([^']+)', description: '[^']+', icon: '([a-z-]+)' \}/g)]
+    .map((m) => ({ type: m[1], requirement: +m[2], stamps: +m[3], xp: +m[4], yen: +m[5], diff: m[6], title: m[7], icon: m[8] }));
+  if (rows.length !== 33) fatal.push(`study-engine.js: cycle 177 expected 33 daily quest templates, got ${rows.length}`);
+  if (new Set(rows.map((r) => r.title)).size !== rows.length) fatal.push('study-engine.js: cycle 177 quest titles must be unique');
+  const learning = ['QUIZ', 'LESSON', 'REVIEW', 'DIARY'];
+  const combat = ['HUNT', 'DUNGEON', 'GATHER'];
+  const bands = { EASY: [15, 20, 800, 1000, 2], MEDIUM: [30, 35, 1600, 1800, 3], HARD: [50, 55, 2800, 3200, 5] };
+  const indexHtml = readFileSync(new URL('../game/index.html', import.meta.url), 'utf8');
+  for (const r of rows) {
+    const selectable = r.diff === 'HARD'
+      || (r.diff === 'EASY' && learning.includes(r.type))
+      || (r.diff === 'MEDIUM' && combat.includes(r.type));
+    if (!selectable) fatal.push(`study-engine.js: cycle 177 dead quest template ${r.diff}/${r.type} ${r.title}`);
+    const [xpLo, xpHi, yenLo, yenHi, stamps] = bands[r.diff];
+    if (r.xp < xpLo || r.xp > xpHi || r.yen < yenLo || r.yen > yenHi || r.stamps !== stamps) {
+      fatal.push(`study-engine.js: cycle 177 quest ${r.title} outside ${r.diff} reward band`);
+    }
+    if (r.requirement < 1) fatal.push(`study-engine.js: cycle 177 quest ${r.title} requirement < 1`);
+    if (!indexHtml.includes(`id="k-ico-${r.icon}"`)) fatal.push(`study-engine.js: cycle 177 quest ${r.title} icon ${r.icon} not in sprite`);
+  }
+  const pool = (diff) => rows.filter((r) => r.diff === diff);
+  if (pool('EASY').length !== 12) fatal.push(`study-engine.js: cycle 177 EASY pool ${pool('EASY').length} != 12`);
+  if (pool('MEDIUM').length !== 9) fatal.push(`study-engine.js: cycle 177 MEDIUM pool ${pool('MEDIUM').length} != 9`);
+  if (pool('HARD').length !== 12) fatal.push(`study-engine.js: cycle 177 HARD pool ${pool('HARD').length} != 12`);
+  for (const t of learning) {
+    if (pool('EASY').filter((r) => r.type === t).length !== 3) fatal.push(`study-engine.js: cycle 177 EASY ${t} != 3`);
+  }
+  for (const t of combat) {
+    if (pool('MEDIUM').filter((r) => r.type === t).length !== 3) fatal.push(`study-engine.js: cycle 177 MEDIUM ${t} != 3`);
+  }
+  for (const t of [...learning, ...combat]) {
+    if (!pool('HARD').some((r) => r.type === t)) fatal.push(`study-engine.js: cycle 177 HARD missing ${t}`);
+  }
+  // Seed mixing: raw YYYYMMDD seeds made the first LCG output
+  // crawl 0.0004/day, freezing the EASY pick for weeks.
+  for (const lit of ['0x7feb352d', '0x846ca68b', 'splitmix32']) {
+    if (!engine.includes(lit)) fatal.push(`study-engine.js: cycle 177 seed mixing missing: ${lit}`);
+  }
+  console.log('cycle 177 daily quest pools checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
