@@ -2345,6 +2345,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 126 outskirts guide checked');
 }
 
+// Cycle 127: every daily reset must use the KST date. farmLog decay
+// and the dungeon rare seed used the device-local date, resetting
+// at a different midnight than daily quests / daily words outside
+// KST. Season (device-local by design) and photo filenames exempt.
+{
+  const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
+  const dungeon = readFileSync(new URL('../game/js/dungeon-system.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  if (!quest.includes('Date.now() + 9 * 60 * 60 * 1000') || quest.includes('d.getMonth()')) {
+    fatal.push('quest-system.js: cycle 127 farmTodayStr must use KST date');
+  }
+  if (!dungeon.includes('getUTCDate()) * 131 + currentFloor') || dungeon.includes('d.getDate()) * 131')) {
+    fatal.push('dungeon-system.js: cycle 127 rare daySeed must use KST date');
+  }
+  if (ui.includes('new Date().getDate() % prompts.length')) {
+    fatal.push('study-ui.js: cycle 127 diary prompt must rotate on KST date');
+  }
+  console.log('cycle 127 KST daily date checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

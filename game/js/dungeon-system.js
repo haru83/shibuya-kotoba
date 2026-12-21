@@ -1055,7 +1055,10 @@
       // floor per day (claimRareFloor) — exit/re-enter no longer
       // rerolls the golden/wisp. XP also decays with farmMult via
       // the onKill third argument (yen already did).
-      const daySeed = (() => { const d = new Date(); return (d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate()) * 131 + currentFloor; })();
+      // Cycle 127: KST date seed, matching claimRareFloor's farmLog
+      // day — a device-local seed rerolled the rare spawn at a
+      // different midnight than the once-per-day claim reset.
+      const daySeed = (() => { const d = new Date(Date.now() + 9 * 60 * 60 * 1000); return (d.getUTCFullYear() * 372 + (d.getUTCMonth() + 1) * 31 + d.getUTCDate()) * 131 + currentFloor; })();
       const rareRoll = mulberry32(daySeed * 2654435761 % 4294967296)();
       const rareAllowed = !window.KotobaRpg || !window.KotobaRpg.claimRareFloor
         || rareRoll >= 0.16 || window.KotobaRpg.claimRareFloor(currentFloor);

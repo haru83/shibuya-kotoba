@@ -426,10 +426,14 @@
   // a missing/corrupt log is rebuilt empty (migration-safe).
   let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {} };
   function farmTodayStr() {
-    const d = new Date();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${d.getFullYear()}-${m}-${day}`;
+    // Cycle 127: KST date, same rule as study-engine toDateStr and
+    // daily-share todayStr. The device-local date reset farm decay
+    // at a different midnight than daily quests / daily words for
+    // anyone outside KST, so guides read today's log as stale.
+    const shifted = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(shifted.getUTCDate()).padStart(2, '0');
+    return `${shifted.getUTCFullYear()}-${m}-${day}`;
   }
   function farmLog() {
     const Study = window.KotobaStudy;

@@ -2888,7 +2888,8 @@
       '내일 하고 싶은 일을 일본어로 적어보세요',
       '좋아하는 일본 음식과 이유를 써보세요'
     ];
-    const todayPrompt = prompts[new Date().getDate() % prompts.length];
+    // Cycle 127: rotate on the KST date like every other daily.
+    const todayPrompt = prompts[Number((Study.toDateStr ? Study.toDateStr(new Date()) : '').slice(8, 10)) % prompts.length] || prompts[0];
     const historyHtml = (Study.profile.writings || []).slice(0, 6).map((w) => `
       <div class="phone-card">
         <div class="phone-card-head">
