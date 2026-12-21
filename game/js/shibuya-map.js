@@ -521,6 +521,10 @@
       if (!b.pts || b.pts.length < 3 || b._podiumH) continue;
       const bw = b.bbox[2] - b.bbox[0], bd = b.bbox[3] - b.bbox[1];
       if (Math.max(bw, bd) < 6) continue;
+      // Subway kiosks (same test as buildWorldFromOsm) are 2.45m glass
+      // entrances — facade decor put awnings floating at y=3.2 above
+      // their roofs, making them read as tiny fake buildings.
+      if (Math.min(bw, bd) < 5.5 && Math.max(bw, bd) < 10.5 && Math.hypot(b.cx, b.cz) < 34) continue;
       for (let i = 0; i < b.pts.length; i++) {
         const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
         const dx = c[0] - a[0], dz = c[1] - a[1];

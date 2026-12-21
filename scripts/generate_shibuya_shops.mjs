@@ -99,7 +99,11 @@ const SHOP_DEFS = [
   { id: "shop_hotel", nameJa: "道玄坂 シティホテル", nameKo: "도겐자카 호텔", icon: "🏨", theme: "lobby", accentHex: "#7c3aed", tx: -84, tz: 36, keigoIds: ["hotel-checkin"], animeSlots: 2 },
   { id: "shop_ryokan", nameJa: "渋谷 桜旅館", nameKo: "사쿠라 전통 료칸", icon: "♨️", theme: "ryokan", accentHex: "#be185d", tx: -102, tz: 54, keigoIds: ["ryokan-etiquette"], animeSlots: 2 },
   { id: "shop_clinic", nameJa: "道玄坂 クリニック", nameKo: "도겐자카 클리닉", icon: "🏥", theme: "lobby", accentHex: "#14b8a6", tx: -62, tz: 58, keigoIds: ["clinic-visit"], animeSlots: 0 },
-  { id: "shop_hikarie", nameJa: "渋谷ヒカリエ オフィス", nameKo: "히카리에 오피스", icon: "🏢", theme: "office", accentHex: "#0284c7", tx: 92, tz: 14, keigoIds: ["greeting-boss", "business-card", "phone-call", "client-visit", "apology-delay", "meeting-room"], animeSlots: 0 },
+  // shop_hikarie is pinned to the Hikarie hero base west wall (x=86.75,
+  // z 15.75..32.25): its OSM host footprint is demoted to plaza paving at
+  // runtime (sanitizeBuildings), so the OSM-snapped shell floated alone in
+  // the road ~25m from the nearest building (user feedback 2026-12-21).
+  { id: "shop_hikarie", nameJa: "渋谷ヒカリエ オフィス", nameKo: "히카리에 오피스", icon: "🏢", theme: "office", accentHex: "#0284c7", tx: 92, tz: 14, keigoIds: ["greeting-boss", "business-card", "phone-call", "client-visit", "apology-delay", "meeting-room"], animeSlots: 0, fixed: { wx: 86.61, wz: 24, doorX: 84.27, doorZ: 24, yaw: -1.571, wallWidth: 9 } },
   { id: "shop_markcity", nameJa: "マークシティ カフェ", nameKo: "마크시티 카페 라운지", icon: "☕", theme: "cafe", accentHex: "#d97706", tx: -48, tz: 32, keigoIds: ["job-interview", "invitation-refusal"], animeSlots: 2 },
   { id: "shop_station", nameJa: "渋谷駅 駅務室", nameKo: "시부야역 역무실·분실물", icon: "🚉", theme: "lobby", accentHex: "#1d4ed8", tx: 46, tz: 44, keigoIds: ["lost-property"], animeSlots: 1 },
   { id: "shop_dojo", nameJa: "言葉マンガカフェ・道場", nameKo: "코토바 만화카페·도장", icon: "📚", theme: "hideout", accentHex: "#8b5cf6", tx: 44, tz: -34, keigoIds: [], animeSlots: 6 },
@@ -160,7 +164,7 @@ const animePool = npcs.filter((n) => n.type === "anime");
 let animeCursor = 0;
 
 for (const def of SHOP_DEFS) {
-  const sf = findBuildingStorefront(def.tx, def.tz, 6.0) || findBuildingStorefront(def.tx, def.tz, 3.5);
+  const sf = def.fixed || findBuildingStorefront(def.tx, def.tz, 6.0) || findBuildingStorefront(def.tx, def.tz, 3.5);
   if (!sf) {
     console.warn("Could not find building storefront for:", def.id);
     continue;
