@@ -1172,7 +1172,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // rewrote one distractor in the 67 worst diary 고급 quizzes (answer
 // margin 4+ chars) as an equally detailed but wrong statement:
 // 고급 strict-longest fell 52.9% -> 20.1%, diary all 38.8% -> 31.3%,
-// deliberately not zero for the same reverse-tell reason.
+// deliberately not zero for the same reverse-tell reason. Cycle 86
+// rewrote one distractor in the 69 worst diary 중급 quizzes (answer
+// margin 4+ chars) the same way: 중급 strict-longest fell 38.0% ->
+// 20.1%, diary all 31.3% -> 23.7%.
 {
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
   const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
@@ -1207,7 +1210,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     ['keigo Lv.1-3', strictLongest(keigo.filter((l) => l.level <= 3).flatMap((l) => l.quiz || [])), 24],
     ['keigo all', strictLongest(keigo.flatMap((l) => l.quiz || [])), 20],
     ['diary 고급', strictLongest(diaries.filter((l) => l.level === '고급').flatMap((l) => l.quiz || [])), 24],
-    ['diary all', strictLongest(diaries.flatMap((l) => l.quiz || [])), 34],
+    ['diary 중급', strictLongest(diaries.filter((l) => l.level === '중급').flatMap((l) => l.quiz || [])), 24],
+    ['diary all', strictLongest(diaries.flatMap((l) => l.quiz || [])), 27],
     ['grammar', strictLongest((grammar.items || []).map((i) => i.quiz).filter(Boolean)), 32]
   ];
   for (const [label, rate, ceiling] of ceilings) {
