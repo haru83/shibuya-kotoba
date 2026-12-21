@@ -3744,6 +3744,8 @@
       else if (chant.active) { const btns = chantChoices.querySelectorAll('button'); if (btns[n] && !btns[n].disabled) btns[n].dispatchEvent(new PointerEvent('pointerdown')); }
     }
     if (e.code === 'KeyP') openPhone('home');
+    if (e.code === 'KeyM' && !e.repeat) { const mm = document.getElementById('minimap-wrap'); if (mm) mm.click(); }
+    if (e.code === 'Escape') { const cp = document.getElementById('controls-panel'); if (cp && !cp.classList.contains('hidden')) cp.classList.add('hidden'); }
   });
   window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
 
@@ -4646,6 +4648,115 @@
       showToast('조작 설정을 기본값으로 되돌렸어요');
     });
   }
+
+  // Cycle 22: save transfer. All progress lives only in localStorage;
+  // export/import lets players survive device change or cache clear.
+  const SAVE_PREFIX = 'kotoba_';
+  const SAVE_MAX_BYTES = 2 * 1024 * 1024;
+  function collectSaveData() {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf(SAVE_PREFIX) === 0 && k.indexOf('_corrupt_') === -1 && k !== 'kotoba_pre_import_v1') {
+        data[k] = localStorage.getItem(k);
+      }
+    }
+    return { app: 'shibuya-kotoba', kind: 'save', version: 1, exportedAt: new Date().toISOString(), data };
+  }
+  function validateSavePayload(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    if (obj.app !== 'shibuya-kotoba' || obj.kind !== 'save' || obj.version !== 1) return null;
+    if (!obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) return null;
+    const keys = Object.keys(obj.data);
+    if (!keys.length || keys.length > 64) return null;
+    let total = 0;
+    for (const k of keys) {
+      if (k.indexOf(SAVE_PREFIX) !== 0 || k.indexOf('_corrupt_') !== -1) return null;
+      if (typeof obj.data[k] !== 'string') return null;
+      total += k.length + obj.data[k].length;
+      if (total > SAVE_MAX_BYTES) return null;
+    }
+    // Must contain at least one core progress record, not just settings.
+    if (!obj.data.kotoba_shibuya_profile_v1 && !obj.data.kotoba_shibuya_rpg_v1) return null;
+    return obj;
+  }
+  function applySavePayload(payload) {
+    // Snapshot current save first so a bad import is recoverable.
+    try { localStorage.setItem('kotoba_pre_import_v1', JSON.stringify(collectSaveData())); } catch (e) {}
+    Object.keys(payload.data).forEach((k) => { try { localStorage.setItem(k, payload.data[k]); } catch (e) {} });
+  }
+  const saveStatus = document.getElementById('save-transfer-status');
+  function setSaveStatus(msg) { if (saveStatus) saveStatus.textContent = msg; }
+  let pendingImport = null;
+  let pendingImportTimer = 0;
+  function offerImport(payload, btn) {
+    const valid = validateSavePayload(payload);
+    if (!valid) { setSaveStatus('올바른 시부야 코토바 저장 파일이 아니에요.'); pendingImport = null; return; }
+    pendingImport = valid;
+    const when = valid.exportedAt ? String(valid.exportedAt).slice(0, 10) : '날짜 미상';
+    setSaveStatus(when + ' 저장(' + Object.keys(valid.data).length + '개 항목)을 찾았어요. 같은 버튼을 한 번 더 누르면 현재 기록을 덮어써요.');
+    if (btn) { const orig = btn.textContent; btn.textContent = '정말 덮어쓰기'; btn.dataset.orig = orig; }
+    clearTimeout(pendingImportTimer);
+    pendingImportTimer = setTimeout(() => {
+      pendingImport = null;
+      document.querySelectorAll('[data-orig]').forEach((b) => { b.textContent = b.dataset.orig; delete b.dataset.orig; });
+      setSaveStatus('');
+    }, 8000);
+  }
+  function confirmImport(btn) {
+    if (!pendingImport) return false;
+    applySavePayload(pendingImport);
+    pendingImport = null;
+    setSaveStatus('가져오기 완료! 새로고침해요…');
+    showToast('저장 데이터를 가져왔어요');
+    setTimeout(() => location.reload(), 600);
+    return true;
+  }
+  const btnSaveExport = document.getElementById('btn-save-export');
+  if (btnSaveExport) btnSaveExport.addEventListener('click', () => {
+    const payload = collectSaveData();
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'shibuya-kotoba-save-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    setSaveStatus('저장 파일을 내보냈어요 (' + Object.keys(payload.data).length + '개 항목).');
+    Sound.ui();
+  });
+  const btnSaveCopy = document.getElementById('btn-save-copy');
+  if (btnSaveCopy) btnSaveCopy.addEventListener('click', async () => {
+    const text = JSON.stringify(collectSaveData());
+    try { await navigator.clipboard.writeText(text); setSaveStatus('저장 코드를 복사했어요. 메모 앱 등에 붙여넣어 보관하세요.'); }
+    catch (e) { setSaveStatus('복사에 실패했어요. 파일 내보내기를 이용해 주세요.'); }
+    Sound.ui();
+  });
+  const saveFileInput = document.getElementById('save-import-file');
+  const btnSaveImport = document.getElementById('btn-save-import');
+  if (btnSaveImport && saveFileInput) {
+    btnSaveImport.addEventListener('click', () => {
+      if (pendingImport && confirmImport(btnSaveImport)) return;
+      saveFileInput.click();
+    });
+    saveFileInput.addEventListener('change', () => {
+      const f = saveFileInput.files && saveFileInput.files[0];
+      saveFileInput.value = '';
+      if (!f) return;
+      if (f.size > SAVE_MAX_BYTES) { setSaveStatus('파일이 너무 커요.'); return; }
+      f.text().then((t) => { try { offerImport(JSON.parse(t), btnSaveImport); } catch (e) { setSaveStatus('파일을 읽을 수 없어요.'); } });
+    });
+  }
+  const btnSavePaste = document.getElementById('btn-save-paste');
+  if (btnSavePaste) btnSavePaste.addEventListener('click', async () => {
+    if (pendingImport && confirmImport(btnSavePaste)) return;
+    try {
+      const t = await navigator.clipboard.readText();
+      offerImport(JSON.parse(t), btnSavePaste);
+    } catch (e) { setSaveStatus('클립보드에서 저장 코드를 읽을 수 없어요. 파일 가져오기를 이용해 주세요.'); }
+  });
+  // Exposed for stub tests.
+  window.KotobaSaveTransfer = { collectSaveData, validateSavePayload, applySavePayload };
+
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
   document.getElementById('btn-phone-close').addEventListener('click', () => {
     Sound.stopVoice();

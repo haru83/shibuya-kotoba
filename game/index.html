@@ -24,21 +24,21 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c24">
-  <script defer src="js/lib/three.min.js?v=c24"></script>
-  <script defer src="js/lib/GLTFLoader.js?v=c24"></script>
-  <script defer src="js/data.js?v=c24"></script>
-  <script defer src="js/audio.js?v=c24"></script>
-  <script defer src="js/study-engine.js?v=c24"></script>
+  <link rel="stylesheet" href="css/style.css?v=c25">
+  <script defer src="js/lib/three.min.js?v=c25"></script>
+  <script defer src="js/lib/GLTFLoader.js?v=c25"></script>
+  <script defer src="js/data.js?v=c25"></script>
+  <script defer src="js/audio.js?v=c25"></script>
+  <script defer src="js/study-engine.js?v=c25"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c24"></script>
-  <script defer src="js/asset-loader.js?v=c24"></script>
-  <script defer src="js/shibuya-map.js?v=c24"></script>
-  <script defer src="js/shibuya-props.js?v=c24"></script>
-  <script defer src="js/npc-system.js?v=c24"></script>
-  <script defer src="js/game.js?v=c24"></script>
-  <script defer src="js/boot-loader.js?v=c24"></script>
-  <script defer src="js/daily-share.js?v=c24"></script>
+  <script defer src="js/toon.js?v=c25"></script>
+  <script defer src="js/asset-loader.js?v=c25"></script>
+  <script defer src="js/shibuya-map.js?v=c25"></script>
+  <script defer src="js/shibuya-props.js?v=c25"></script>
+  <script defer src="js/npc-system.js?v=c25"></script>
+  <script defer src="js/game.js?v=c25"></script>
+  <script defer src="js/boot-loader.js?v=c25"></script>
+  <script defer src="js/daily-share.js?v=c25"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -227,6 +227,14 @@
               <input id="sfx-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="효과음·음성 볼륨">
             </label>
             <div class="controls-hint">조이스틱 끝까지 밀면 스프린트 · 두 손가락 핀치로 카메라 거리 조절</div>
+            <div class="controls-title">저장 데이터</div>
+            <div class="controls-hint">진행 기록은 이 기기 브라우저에만 저장돼요. 기기를 바꾸거나 캐시를 지우기 전에 내보내 두세요.</div>
+            <button id="btn-save-export" class="controls-toggle" type="button">저장 파일 내보내기</button>
+            <button id="btn-save-copy" class="controls-toggle" type="button">저장 코드 복사하기</button>
+            <button id="btn-save-import" class="controls-toggle" type="button">저장 파일 가져오기</button>
+            <button id="btn-save-paste" class="controls-toggle" type="button">저장 코드 붙여넣기</button>
+            <input id="save-import-file" type="file" accept=".json,application/json" class="hidden" aria-label="저장 파일 선택">
+            <div id="save-transfer-status" class="controls-hint" role="status" aria-live="polite"></div>
             <button id="btn-controls-reset" class="controls-reset" type="button">기본값으로</button>
           </div>
           <button type="button" class="quest-pill quest-pill-btn" id="hud-quest" title="RPG 퀘스트 · 가방 · 대장간 열기">
