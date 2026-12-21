@@ -1226,6 +1226,11 @@
         hintUsed: e.hintUsed === true,
         source: QUIZ_SOURCE_LABELS[e.source] ? e.source : '',
         exposure: ['assisted', 'exposed'].includes(e.exposure) ? e.exposure : '',
+        // Cycle 82: scheduled = the FSRS schedule actually moved;
+        // counted = the weekly review leg credited this submit.
+        // Legacy entries have neither and are inferred at read time.
+        ...(typeof e.scheduled === 'boolean' ? { scheduled: e.scheduled } : {}),
+        ...(typeof e.counted === 'boolean' ? { counted: e.counted } : {}),
         at: typeof e.at === 'string' ? e.at : ''
       });
     }
@@ -1872,6 +1877,20 @@
   // any activity recorded before the state existed) still counts.
   // Getters never save: render paths call them, and a save would
   // dispatch kotoba:profile-updated back into the same render.
+  // Cycle 82: a log entry is a scheduled review only when the FSRS
+  // schedule actually moved. Log-only signals (exposed correct,
+  // waiting/seen registration, not-due correct, deferred graduation)
+  // used to inflate the weekly review leg through this derivation:
+  // five exposed lesson answers read as 5/30 weekly reviews with
+  // zero reviews done. Legacy entries predate the flag; review-
+  // session entries (no source) were scheduled, quiz-source ones
+  // are ambiguous and stay uncounted here (the stored counter,
+  // credited at submit time, still covers them via Math.max).
+  function logEntryScheduled(e) {
+    if (!e) return false;
+    if (typeof e.scheduled === 'boolean') return e.scheduled;
+    return !e.source;
+  }
   function ensureWeeklyGoal(now) {
     const today = toDateStr(now || new Date());
     const weekStart = weekStartForDateStr(today);
@@ -1886,7 +1905,7 @@
       const day = dateStrFromIso(e.at);
       if (day && day >= weekStart && day <= weekEnd) {
         derivedDays.add(day);
-        derivedReviews++;
+        if (logEntryScheduled(e) && e.counted !== false) derivedReviews++;
       }
     }
     state.activeDays = [...derivedDays]
@@ -3491,6 +3510,8 @@
     const byMode = {};
     const byWord = {};
     for (const e of log) {
+      // Cycle 82: unscheduled correct answers do not dilute misses.
+      if (e.scheduled === false && e.correct) continue;
       // Cycle 32: quiz-source entries count toward weak words but not
       // toward the focus mode — that stays a review-session mode.
       if (!e.source) {
@@ -3866,6 +3887,8 @@
       hintUsed: entry.hintUsed === true,
       source: QUIZ_SOURCE_LABELS[entry.source] ? entry.source : '',
       exposure: ['assisted', 'exposed'].includes(entry.exposure) ? entry.exposure : '',
+      scheduled: entry.scheduled === true,
+      counted: entry.counted !== false,
       at: new Date().toISOString()
     };
     profile.reviewLog.push(rec);
@@ -3887,6 +3910,9 @@
       // exposed miss stays: failing with the answer on screen is a
       // strong forgetting signal.
       if (e.exposure === 'exposed' && e.correct) continue;
+      // Cycle 82: an unscheduled correct (waiting/seen/not-due log)
+      // is not a memory measurement either; the miss still counts.
+      if (e.scheduled === false && e.correct) continue;
       const key = e.source || e.mode;
       const m = byMode[key] || (byMode[key] = { mode: key, seen: 0, correct: 0 });
       m.seen++; if (e.correct) m.correct++;
@@ -3906,7 +3932,8 @@
       .sort((a, b) => (b.misses - a.misses) || (a.accuracy - b.accuracy)
         || String(b.lastAt).localeCompare(String(a.lastAt)))
       .slice(0, 5);
-    const measured = log.filter((e) => !(e.exposure === 'exposed' && e.correct));
+    const measured = log.filter((e) => !(e.exposure === 'exposed' && e.correct)
+      && !(e.scheduled === false && e.correct));
     const total = measured.length;
     const correct = measured.filter((e) => e.correct).length;
     return {
@@ -4005,7 +4032,8 @@
           || (opts.correct === undefined && effectiveRating >= 3),
         rating: effectiveRating, source: opts.source,
         elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed,
-        exposure: opts.exposure });
+        exposure: opts.exposure, scheduled: true,
+        counted: !opts || opts.weekly !== false });
     }
     const now = new Date();
     const updated = calculateFSRS(item, effectiveRating, now,
@@ -4047,6 +4075,19 @@
   //    of new words still happens.
   // A miss lapses/activates the same way at every exposure level:
   // failing with the answer visible is a strong forgetting signal.
+  // Cycle 82: consume one of today's promotion slots for a specific
+  // card (miss activation). Returns false when the workload
+  // governor's quota is exhausted, so the card stays waiting.
+  function tryConsumePromotionSlot() {
+    const today = toDateStr(new Date());
+    if (!isPlainObject(profile.newCardPromotion)
+      || profile.newCardPromotion.dateStr !== today) {
+      profile.newCardPromotion = { dateStr: today, count: 0 };
+    }
+    if (getReviewWorkload().promotionQuota <= 0) return false;
+    profile.newCardPromotion.count += 1;
+    return true;
+  }
   function recordQuizOutcome(words, correct, source, opts) {
     const o = opts || {};
     const src = QUIZ_SOURCE_LABELS[source] ? source : 'combat';
@@ -4093,16 +4134,30 @@
       // either way a reps-0 miss activates for today instead of
       // taking an FSRS lapse that would push it to tomorrow.
       if (item.queueState === 'waiting' || (!correct && !item.reps)) {
+        // Cycle 82: miss activation used to bypass the workload
+        // governor entirely — with today's quota exhausted a missed
+        // waiting word still went active/due (11 due against a
+        // 10-card session) and the promotion was never counted.
+        // Activation now consumes a promotion slot; with none left
+        // the card stays waiting (the miss log still raises its
+        // queue priority) and promotes on a later day. An already-
+        // active reps-0 card was counted when it was promoted.
+        let activated = false;
         if (!correct && o.activateWaiting !== false) {
-          item.queueState = 'active';
-          item.promotedAt = new Date().toISOString();
-          item.nextReviewAt = item.promotedAt;
+          if (item.queueState !== 'waiting' || tryConsumePromotionSlot()) {
+            item.queueState = 'active';
+            item.promotedAt = new Date().toISOString();
+            item.nextReviewAt = item.promotedAt;
+            activated = true;
+          }
         }
         if (o.log !== false) {
           recordReviewAnswer(logEntry(word, key));
         }
         saveProfile();
-        results.push({ word, cardKey: key, action: correct ? 'waiting-logged' : 'activated' });
+        results.push({ word, cardKey: key,
+          action: correct ? 'waiting-logged'
+            : activated ? 'activated' : 'waiting-queued' });
         continue;
       }
       const due = isDueWord(key);

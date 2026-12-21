@@ -1142,6 +1142,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('unreachable content (grammar compare/tip, idiom origin, diary grammar, +review) checked');
 }
 
+// Cycle 82: counting/governor integrity. Log-only quiz signals must
+// not count as weekly reviews (scheduled flag), and miss activation
+// of a waiting card must consume a promotion slot instead of
+// bypassing the workload governor.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const token of ['logEntryScheduled', 'tryConsumePromotionSlot',
+    'waiting-queued', 'scheduled: true',
+    'e.scheduled === false && e.correct']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 82 wiring missing: ${token}`);
+  }
+  if (engine.includes("action: correct ? 'waiting-logged' : 'activated'")) {
+    fatal.push('study-engine.js: cycle 82 unconditional miss activation returned');
+  }
+  console.log('counting/governor integrity (scheduled flag, promotion slot) checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
