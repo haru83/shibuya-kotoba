@@ -8,7 +8,7 @@
    Warnings (report only): stored answer-position bias (runtime
    shuffles every path since cycle 23), duplicate headwords/meanings
    (runtime distractor picker excludes both). */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -358,6 +358,27 @@ console.log(`lesson cards: diary example coverage ${diaryCovered}/${diaryVocab.l
 if (diaryCovered < 1479) warn.push(`diary: example extraction coverage dropped to ${diaryCovered} (baseline 1479)`);
 if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO sentence alignment (paired example translation falls back)`);
 
+
+// Cycle 48: three.min.js is a tree-shaken bundle of scripts/three-entry.js.
+// Every THREE.* symbol game code references must be in the entry list, or
+// it will be undefined at runtime. THREE.JS is a comment false positive.
+{
+  const entry = readFileSync(join(root, 'scripts', 'three-entry.js'), 'utf8');
+  const bundled = new Set([...entry.matchAll(/^\s+(\w+): T\.\w+,/gm)].map((m) => m[1]));
+  const used = new Set();
+  for (const name of readdirSync(join(root, 'game', 'js'))) {
+    if (!name.endsWith('.js')) continue;
+    const src = readFileSync(join(root, 'game', 'js', name), 'utf8');
+    for (const m of src.matchAll(/\bTHREE\.([A-Za-z0-9_]+)/g)) {
+      if (m[1] !== 'JS') used.add(m[1]);
+    }
+  }
+  const missing = [...used].filter((s) => !bundled.has(s));
+  console.log(`three bundle: ${used.size} symbols used, ${bundled.size} bundled`);
+  if (missing.length) {
+    fatal.push(`three bundle missing symbols used by game code: ${missing.join(', ')} — add to scripts/three-entry.js and rebuild (scripts/build-three.mjs)`);
+  }
+}
 
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
