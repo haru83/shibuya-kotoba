@@ -406,6 +406,39 @@
         ${rows}
       </div>`;
   }
+  // Cycle 141: weather/time/season rules. Durations, pause rules,
+  // precipitation chances and snow share lived in game.js only.
+  function weatherGuideHtml() {
+    if (!Study.getWeatherGuide) return '';
+    const g = Study.getWeatherGuide();
+    const modeLabel = { day: '낮 朝', sunset: '노을 夕方', night: '밤 夜' };
+    const weatherLabel = { clear: '맑음', rain: '비 雨', snow: '눈 雪' };
+    const seasonLabel = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+    const chanceText = (m) => g.season === 'winter'
+      ? `강수 ${m.precipPct}% (눈 ${m.snowPct}% · 비 ${m.rainPct}%)`
+      : `비 ${m.rainPct}%`;
+    const rows = [
+      { head: '시간 순환', detail: g.modes.map((m) => `${modeLabel[m.mode]} ${m.minutes}분`).join(' → ')
+        + ` 순서로 흘러요 · 시간 버튼으로 고정/자동 전환 · 벤치에 앉으면 ${g.seatedSpeed}배 빨리 흘러요` },
+      { head: '시간이 멈추는 때', detail: '퀴즈·전투·대화·메뉴·미궁·타이틀에서는 시계가 멈춰요 · 거리·숲길·실내에서만 흘러요' },
+      { head: '날씨 확률', detail: '시간대가 바뀔 때마다 다시 굴려요 · '
+        + g.modes.map((m) => `${modeLabel[m.mode]} ${chanceText(m)}`).join(' · ') },
+      { head: '눈과 계절', detail: `계절은 기기 날짜 기준 (봄 3~5월 · 여름 6~8월 · 가을 9~11월 · 겨울 12~2월) · 겨울 강수의 ${g.snowSharePct}%는 눈${g.christmasWeek ? ' (크리스마스 주간 12/20~26)' : ' · 크리스마스 주간(12/20~26)엔 85%'} · 그 외 계절엔 눈이 없어요` },
+      { head: '시즌 단어', detail: g.words.map((w) => `${w.word}(${w.reading}) ${w.when}`).join(' · ')
+        + ' — 처음 만날 때 복습 덱에 등록돼요' },
+      { head: '시작 시간대', detail: '기기 시각 6~16시 낮 · 16~19시 노을 · 그 외 밤으로 시작해요 (고정한 시간대는 저장돼요)' },
+    ].map((row) => `
+      <div class="daily-reward-row weather-row">
+        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
+        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
+      </div>`).join('');
+    return `
+      <div class="phone-section-label">${ico('sun')} 날씨·시간·계절</div>
+      <div class="phone-card daily-reward-guide weather-guide">
+        <div class="daily-reward-summary weather-guide-summary"><strong>지금 ${modeLabel[g.mode]} · ${weatherLabel[g.weather]} · ${seasonLabel[g.season]}${g.christmasWeek ? ' · 크리스마스 주간' : ''}</strong><span>${g.auto ? `자동 순환 중 · 다음은 ${modeLabel[g.nextMode]}` : '시간대 고정 중 · 시간 버튼으로 자동 순환 복귀'}</span></div>
+        ${rows}
+      </div>`;
+  }
   function bindTodayPlan(rerender) {
     phoneBody.querySelectorAll('[data-plan-kind]').forEach((row) => {
       row.addEventListener('click', () => {
@@ -1602,6 +1635,8 @@
       ${todayPlanHtml(plan)}
 
       ${dailyRewardGuideHtml()}
+
+      ${weatherGuideHtml()}
 
       ${p.brokenStreak ? `
         <div class="phone-card repair-banner">

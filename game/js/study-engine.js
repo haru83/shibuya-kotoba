@@ -6462,6 +6462,78 @@
     };
   }
 
+  // Cycle 141: weather/time/season guide. The auto clock durations,
+  // pause rules, precipitation chances, snow share, season months and
+  // the season-word registrations all lived in game.js, and the
+  // current mode/weather getters existed only on the debug object, so
+  // no surface could explain why it started raining or when night
+  // would come. This read model mirrors those constants
+  // (validate-content drift guard vs game.js) and reads the live
+  // state through the public KotobaGame getters when available;
+  // opts overrides every field for tests. Read-only.
+  function getWeatherGuide(opts) {
+    const o = opts || {};
+    const game = (typeof window !== 'undefined' && window.KotobaGame) || null;
+    const read = (key, getter) => {
+      if (o[key] !== undefined) return o[key];
+      try { return game && game[getter] ? game[getter]() : undefined; }
+      catch (e) { return undefined; }
+    };
+    const now = o.now ? new Date(o.now) : new Date();
+    const month = now.getMonth() + 1;
+    const day = now.getDate();
+    const seasonOf = (m) => (m === 12 || m <= 2) ? 'winter'
+      : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+    const seasonState = read('seasonState', 'getSeason');
+    const season = ['spring', 'summer', 'autumn', 'winter'].includes(o.season)
+      ? o.season
+      : (seasonState && seasonState.season) || seasonOf(month);
+    const christmasWeek = o.christmasWeek !== undefined ? !!o.christmasWeek
+      : seasonState && seasonState.christmasWeek !== undefined
+        ? !!seasonState.christmasWeek
+        : (month === 12 && day >= 20 && day <= 26);
+    const hour = now.getHours();
+    const initialMode = hour >= 6 && hour < 16 ? 'day'
+      : hour >= 16 && hour < 19 ? 'sunset' : 'night';
+    const modeRaw = read('mode', 'getTimeMode');
+    const mode = ['day', 'sunset', 'night'].includes(modeRaw) ? modeRaw : initialMode;
+    const weatherRaw = read('weather', 'getWeather');
+    const weather = ['clear', 'rain', 'snow'].includes(weatherRaw) ? weatherRaw : 'clear';
+    const choiceRaw = read('choice', 'getTimeChoice');
+    const choice = ['auto', 'day', 'sunset', 'night'].includes(choiceRaw) ? choiceRaw : 'auto';
+    // Mirrored from game.js TIME_DURATIONS / RAIN_CHANCE / SNOW_SHARE.
+    const durations = { day: 360, sunset: 180, night: 360 };
+    const precipChance = { day: 0.28, sunset: 0.22, night: 0.18 };
+    const snowShare = christmasWeek ? 0.85 : 0.65;
+    const order = ['day', 'sunset', 'night'];
+    const nextMode = order[(order.indexOf(mode) + 1) % order.length];
+    const pct = (v) => Math.round(v * 1000) / 10;
+    const modes = order.map((m) => {
+      const precip = precipChance[m];
+      const snow = season === 'winter' ? precip * snowShare : 0;
+      return {
+        mode: m, minutes: durations[m] / 60,
+        precipPct: pct(precip), snowPct: pct(snow), rainPct: pct(precip - snow),
+        current: m === mode, next: m === nextMode,
+      };
+    });
+    return {
+      mode, weather, choice, season, christmasWeek, nextMode,
+      auto: choice === 'auto',
+      modes,
+      snowSharePct: pct(snowShare),
+      seatedSpeed: 20,
+      words: [
+        { word: '朝', reading: 'あさ', when: '낮이 될 때' },
+        { word: '夕方', reading: 'ゆうがた', when: '노을이 될 때' },
+        { word: '夜', reading: 'よる', when: '밤이 될 때' },
+        { word: '雨', reading: 'あめ', when: '비가 시작될 때' },
+        { word: '雪', reading: 'ゆき', when: '눈이 시작될 때 (겨울)' },
+        { word: 'クリスマス', reading: 'くりすます', when: '크리스마스 주간 입장' },
+      ],
+    };
+  }
+
   const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
   const LEVEL_TEST_DOMAIN_TIPS = {
     keigo: 'NPC 경어 회화로 실전 표현을 익혀보세요.',
@@ -6998,6 +7070,7 @@
     claimRewardSlot,
     rewardSlotCount,
     getDailyRewardGuide,
+    getWeatherGuide,
     SIGN_FULL_REWARD_PER_DAY,
     PURGE_FULL_REWARD_PER_DAY,
     BOSS_FULL_REWARD_PER_DAY,

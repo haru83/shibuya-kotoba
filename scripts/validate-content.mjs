@@ -2644,6 +2644,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 140 pet skill guide checked');
 }
 
+// Cycle 141: weather/time/season guide must stay wired, the mirrored
+// clock/weather constants must not drift from game.js, and the public
+// KotobaGame time/weather getters must stay (guide reads live state).
+{
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  if (!engine.includes('function getWeatherGuide(') || !engine.includes('getWeatherGuide,')) {
+    fatal.push('study-engine.js: cycle 141 getWeatherGuide missing or not exported');
+  }
+  if (!studyUi.includes('weatherGuideHtml()') || !studyUi.includes('weather-guide-summary')
+    || !studyUi.includes('weather-row') || !studyUi.includes('Study.getWeatherGuide')) {
+    fatal.push('study-ui.js: cycle 141 weather guide missing from phone home');
+  }
+  for (const lit of ['const TIME_DURATIONS = { day: 360, sunset: 180, night: 360 }',
+    'const RAIN_CHANCE = { day: 0.28, sunset: 0.22, night: 0.18 }',
+    'const SNOW_SHARE = 0.65', 'const SNOW_SHARE_CHRISTMAS = 0.85',
+    'const speed = state.player.seated ? 20 : 1',
+    'getTimeMode: () => currentTimeMode', 'getWeather: () => currentWeather',
+    'getSeason: () => ({ ...seasonState })']) {
+    if (!game.includes(lit)) {
+      fatal.push(`game.js: cycle 141 weather constant/getter drifted (${lit})`);
+    }
+  }
+  console.log('cycle 141 weather guide checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

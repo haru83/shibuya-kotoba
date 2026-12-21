@@ -8133,6 +8133,12 @@
 
   window.KotobaGame = {
     startGame,
+    // Cycle 141: public time/weather reads for the phone-home guide
+    // (previously only on the __KOTOBA_3D__ debug object).
+    getTimeMode: () => currentTimeMode,
+    getTimeChoice: () => timeChoice,
+    getWeather: () => currentWeather,
+    getSeason: () => ({ ...seasonState }),
     returnToWorld,
     enterShop,
     exitShop,
