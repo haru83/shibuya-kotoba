@@ -303,9 +303,14 @@ for (const q of anime.items) {
 const rubyExampleFail = vocab.words.filter((w) => !rubyAligns(w.exampleJa, w.exampleReading)).length;
 const rubyKeigoFail = keigo.reduce((n, l) => n
   + (l.dialogue || []).filter((t) => !rubyAligns(t.text, t.pronunciation)).length, 0);
-console.log(`ruby alignment: headword/idiom/anime failures ${rubyFatal}, example failures ${rubyExampleFail}/${vocab.words.length}, keigo turn failures ${rubyKeigoFail}/${keigoTurns} (runtime clause/plain fallback)`);
-if (rubyExampleFail > 11) warn.push(`ruby: vocab example alignment failures grew to ${rubyExampleFail} (baseline 11)`);
-if (rubyKeigoFail > 73) warn.push(`ruby: keigo turn alignment failures grew to ${rubyKeigoFail} (baseline 73)`);
+console.log(`ruby alignment: headword/idiom/anime failures ${rubyFatal}, example failures ${rubyExampleFail}/${vocab.words.length}, keigo turn failures ${rubyKeigoFail}/${keigoTurns}`);
+// Cycle 98: the 11 example + 73 keigo pronunciation disagreements
+// (wrong particles, typos, missing kana, one Hangul word inside a
+// Japanese example) were corrected in the data, so alignment is now
+// exact everywhere and any failure is fatal — a line whose
+// pronunciation disagrees with its text shows no furigana at all.
+if (rubyExampleFail > 0) fatal.push(`ruby: vocab example alignment failures ${rubyExampleFail} (cycle 98 baseline 0)`);
+if (rubyKeigoFail > 0) fatal.push(`ruby: keigo turn alignment failures ${rubyKeigoFail} (cycle 98 baseline 0)`);
 
 // Cycle 47: lesson-card example/reading quality. Registration must
 // extract the sentence containing the word (exact/reading/stem),
