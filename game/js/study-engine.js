@@ -21,6 +21,13 @@
   const WEEKLY_ACTIVE_TARGET = 4;
   const WEEKLY_REVIEW_TARGET = 30;
   const WEEKLY_REWARD = { stamps: 3, yen: 1000 };
+  // Cycle 28: stratified level test + repeat-reward cooldowns. Band
+  // weights make easy-only correct answers cap out below the top
+  // ranks; full rewards for the level test (1/day) and diary writing
+  // (3/day) stop unlimited repeat farming of the study economy.
+  const LEVEL_TEST_BAND_WEIGHTS = { easy: 1, mid: 2, hard: 3 };
+  const LEVEL_TEST_FULL_REWARD_PER_DAY = 1;
+  const DIARY_FULL_REWARD_PER_DAY = 3;
 
   const CHARACTERS = [
     { id: 'shiba', name: '시바견', icon: 'dog', description: '충직하고 당당한 기본 마스코트', base: 'assets/mascot/shiba-base.webp' },
@@ -601,7 +608,9 @@
       // Cycle 27 weekly goal state for the current Mon-Sun week.
       // weekStart '' = not yet initialized; ensureWeeklyGoal derives
       // progress from reviewLog so pre-cycle-27 activity still counts.
-      weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, claimed: false }
+      weeklyGoal: { weekStart: '', activeDays: [], reviews: 0, claimed: false },
+      // Cycle 28 repeat-reward cooldown counters (KST date-scoped).
+      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0 }
     };
   }
 
@@ -733,6 +742,18 @@
     out.claimed = raw.claimed === true;
     return out;
   }
+  // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
+  function sanitizeRewardCooldowns(raw) {
+    const out = { dateStr: '', levelTest: 0, diary: 0 };
+    if (!isPlainObject(raw)) return out;
+    if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
+    for (const k of ['levelTest', 'diary']) {
+      if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
+        out[k] = Math.floor(raw[k]);
+      }
+    }
+    return out;
+  }
   function sanitizeProfile(parsed) {
     const base = defaultProfile();
     const num = (v, def) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
@@ -797,6 +818,7 @@
           || (parsed.wardrobe && parsed.wardrobe.equipped ? Object.values(parsed.wardrobe.equipped).find(Boolean) || null : null)
       }
     };
+    merged.rewardCooldowns = sanitizeRewardCooldowns(parsed.rewardCooldowns);
     merged.reviewLog = sanitizeReviewLog(parsed.reviewLog);
     merged.weeklyGoal = sanitizeWeeklyGoal(parsed.weeklyGoal);
     merged.shopRegular = sanitizeShopRegular(parsed.shopRegular);
@@ -2279,66 +2301,103 @@
     return null;
   }
 
-  // --- 1-MINUTE DIAGNOSTIC LEVEL TEST (10 questions from all 4 domains) ---
+  // --- 1-MINUTE DIAGNOSTIC LEVEL TEST (cycle 28: stratified) ---
+  // 10 questions, difficulty-banded so every attempt measures the
+  // same span: keigo by lesson level (1-3/4-7/8-10), grammar by JLPT
+  // (N5-N4/N3/N2-N1), idioms/vocab by a length+kanji proxy (easy/hard).
+  // Grading weights bands easy1/mid2/hard3, so easy-only correct
+  // answers cannot reach the top ranks. Full reward once per KST day.
+  function textDifficultyScore(text, reading) {
+    const t = String(text || '');
+    const kanji = [...t].filter((ch) => isKanji(ch)).length;
+    return t.length + kanji * 1.5 + Math.max(0, String(reading || '').length - 4) * 0.3;
+  }
+  function pickByBand(pool, band, scoreFn, used) {
+    const sorted = pool.filter((x) => !used.has(x))
+      .sort((a, b) => scoreFn(a) - scoreFn(b));
+    if (!sorted.length) return null;
+    const third = Math.max(1, Math.floor(sorted.length / 3));
+    const slice = band === 'easy' ? sorted.slice(0, third)
+      : band === 'hard' ? sorted.slice(-third)
+      : sorted.slice(third, sorted.length - third || undefined);
+    const item = pickRandom(slice.length ? slice : sorted);
+    used.add(item);
+    return item;
+  }
   function generateLevelTest() {
     const questions = [];
     const showPitch = profile.pitchAccentOn;
 
-    // Cycle 23: every path shuffles options at generation time and
-    // tracks the answer index — stored data puts the answer first in
-    // most grammar/keigo items, which inflated JLPT placement.
-    // 3 Keigo questions (any quiz in the lesson, not just quiz[0])
-    const keigoPool = shuffle(db.keigo.filter((l) => l.quiz && l.quiz.some((q) => q.options.length >= 3))).slice(0, 3);
-    keigoPool.forEach((l) => {
+    // Keigo: one per level band.
+    const keigoBands = [
+      ['easy', (l) => l.level <= 3],
+      ['mid', (l) => l.level >= 4 && l.level <= 7],
+      ['hard', (l) => l.level >= 8]
+    ];
+    for (const [band, inBand] of keigoBands) {
+      const pool = db.keigo.filter((l) => inBand(l) && l.quiz && l.quiz.some((q) => q.options.length >= 3));
+      if (!pool.length) continue;
+      const l = pickRandom(pool);
       const q = pickRandom(l.quiz.filter((x) => x.options.length >= 3));
       const mixed = shuffledOptions(q.options, q.options.indexOf(q.answer));
       questions.push({
-        category: '경어',
+        category: '경어', domain: 'keigo', band,
         promptHtml: escapeHtml(q.question),
         sub: l.title,
         options: mixed.options,
         answerIndex: mixed.answerIndex,
         explanation: l.grammarPoints[0] ? `${l.grammarPoints[0].rule} — ${l.grammarPoints[0].explanation}` : `정답은 「${q.answer}」입니다.`
       });
-    });
+    }
 
-    // 3 Confusing Grammar questions
-    const grammarPool = shuffle(db.grammar).slice(0, 3);
-    grammarPool.forEach((g) => {
+    // Grammar: one per JLPT band.
+    const grammarBands = [
+      ['easy', (g) => g.level === 'N5' || g.level === 'N4'],
+      ['mid', (g) => g.level === 'N3'],
+      ['hard', (g) => g.level === 'N2' || g.level === 'N1']
+    ];
+    for (const [band, inBand] of grammarBands) {
+      const pool = db.grammar.filter(inBand);
+      if (!pool.length) continue;
+      const g = pickRandom(pool);
       const mixed = shuffledOptions(g.quiz.options, g.quiz.answerIndex);
       questions.push({
-        category: `문법 (${g.level})`,
+        category: `문법 (${g.level})`, domain: 'grammar', band,
         promptHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
         sub: g.title,
         options: mixed.options,
         answerIndex: mixed.answerIndex,
         explanation: g.quiz.explanation
       });
-    });
+    }
 
-    // 2 Idiom questions
-    const idiomPool = shuffle(db.idioms).slice(0, 2);
-    idiomPool.forEach((idm) => {
+    // Idioms: easy + hard by proxy score.
+    const usedIdioms = new Set();
+    for (const band of ['easy', 'hard']) {
+      const idm = pickByBand(db.idioms, band, (x) => textDifficultyScore(x.idiom, x.reading), usedIdioms);
+      if (!idm) continue;
       const dist = pickIdiomDistractors(idm, 3).map((x) => x.actualMeaning);
       const opts = shuffle([idm.actualMeaning, ...dist]);
       questions.push({
-        category: '관용구',
+        category: '관용구', domain: 'idiom', band,
         promptHtml: `「${buildRubyHtml(idm.idiom, idm.reading, showPitch)}」의 뜻은?`,
         sub: `직역: ${idm.literalMeaning}`,
         options: opts,
         answerIndex: opts.indexOf(idm.actualMeaning),
         explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning}`
       });
-    });
+    }
 
-    // 2 Topic Vocab questions (sub is the topic, not the example
-    // translation — 69% of translations contain the answer meaning)
-    const vocabPool = shuffle(db.vocab).slice(0, 2);
-    vocabPool.forEach((v) => {
+    // Vocab: easy + hard by proxy score (sub is the topic, not the
+    // example translation — 69% of translations contain the answer).
+    const usedVocab = new Set();
+    for (const band of ['easy', 'hard']) {
+      const v = pickByBand(db.vocab, band, (x) => textDifficultyScore(x.word, x.reading), usedVocab);
+      if (!v) continue;
       const dist = pickVocabDistractors(v, 3).map((x) => x.meaning);
       const opts = shuffle([v.meaning, ...dist]);
       questions.push({
-        category: `단어 (${v.categoryLabel})`,
+        category: `단어 (${v.categoryLabel})`, domain: 'vocab', band,
         word: v.word, // cycle 9: showing the prompt marks the word as seen
         promptHtml: `「${buildRubyHtml(v.word, v.reading, showPitch)}」의 뜻은?`,
         sub: v.topicLabel || v.categoryLabel,
@@ -2346,33 +2405,84 @@
         answerIndex: opts.indexOf(v.meaning),
         explanation: `${v.word}(${v.reading}) = ${v.meaning}`
       });
-    });
+    }
 
     return shuffle(questions).slice(0, 10);
   }
 
-  function gradeLevelTest(score, total) {
+  // Cycle 28: claim a full-reward slot for today (KST). Returns true
+  // while under the daily cap; counters reset on date change.
+  function claimRewardSlot(kind, cap) {
+    const today = toDateStr(new Date());
+    let rc = sanitizeRewardCooldowns(profile.rewardCooldowns);
+    if (rc.dateStr !== today) rc = { dateStr: today, levelTest: 0, diary: 0 };
+    const full = (rc[kind] || 0) < cap;
+    rc[kind] = (rc[kind] || 0) + 1;
+    profile.rewardCooldowns = rc;
+    return full;
+  }
+
+  const LEVEL_TEST_DOMAIN_LABELS = { keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' };
+  const LEVEL_TEST_DOMAIN_TIPS = {
+    keigo: 'NPC 경어 회화로 실전 표현을 익혀보세요.',
+    grammar: '헷갈리는 문법 카드로 차이점을 정리해보세요.',
+    idiom: '관용구 카드를 읽고 예문으로 외워보세요.',
+    vocab: '간판 퀴즈와 FSRS 복습으로 단어를 늘려보세요.'
+  };
+  // detail: [{domain, band, correct}] per question (optional; without
+  // it grading falls back to the plain correct rate).
+  function gradeLevelTest(score, total, detail) {
     const pct = total > 0 ? Math.round((score / total) * 100) : 0;
+    let weightedPct = pct;
+    const breakdown = {};
+    if (Array.isArray(detail) && detail.length) {
+      let got = 0;
+      let max = 0;
+      for (const d of detail) {
+        const w = LEVEL_TEST_BAND_WEIGHTS[d.band] || 1;
+        max += w;
+        if (d.correct) got += w;
+        const dom = LEVEL_TEST_DOMAIN_LABELS[d.domain] ? d.domain : 'vocab';
+        if (!breakdown[dom]) breakdown[dom] = { correct: 0, total: 0 };
+        breakdown[dom].total += 1;
+        if (d.correct) breakdown[dom].correct += 1;
+      }
+      weightedPct = max > 0 ? Math.round((got / max) * 100) : pct;
+    }
+    let weakest = null;
+    for (const [dom, b] of Object.entries(breakdown)) {
+      const rate = b.total ? b.correct / b.total : 1;
+      if (!weakest || rate < weakest.rate) weakest = { domain: dom, rate };
+    }
+    const tip = weakest && weakest.rate < 1
+      ? `가장 약한 영역은 ${LEVEL_TEST_DOMAIN_LABELS[weakest.domain]}예요. ${LEVEL_TEST_DOMAIN_TIPS[weakest.domain]}`
+      : '';
     let jlpt = 'N5';
     let rank = '입문 시바견 (JLPT N5 추천)';
     let comment = '시부야 기초 간판 해독과 일상 회화부터 차근차근 정복해보세요!';
-    if (pct >= 90) {
+    if (weightedPct >= 85) {
       jlpt = 'N2';
       rank = '시부야 전설의 왕왕이 (JLPT N2~N1급)';
       comment = '실전 감각이 탁월합니다! 보스 경어 패링과 고급 문법에 도전하세요!';
-    } else if (pct >= 70) {
+    } else if (weightedPct >= 65) {
       jlpt = 'N3';
       rank = '날카로운 언령사 (JLPT N3급)';
       comment = '탄탄한 실력이에요! 헷갈리는 문법과 관용구로 한 단계 더 올라가세요.';
-    } else if (pct >= 45) {
+    } else if (weightedPct >= 40) {
       jlpt = 'N4';
       rank = '성장하는 시부야 탐험가 (JLPT N4급)';
       comment = '기초가 잡혀 있어요! 매일 FSRS 복습과 경어 회화로 실전력을 키워보세요.';
     }
     profile.jlptLevel = jlpt;
-    profile.levelTestResult = { score, total, pct, jlpt, rank, takenAt: new Date().toISOString() };
-    const reward = awardReward({ xp: 25 + score * 3, stamps: 3, yen: 1200, questType: 'QUIZ' });
-    return { score, total, pct, jlpt, rank, comment, reward };
+    profile.levelTestResult = { score, total, pct, weightedPct, jlpt, rank, takenAt: new Date().toISOString() };
+    // Full reward once per day; repeats still update the diagnosis
+    // but pay only a token XP and do not farm daily-quest progress.
+    const fullReward = claimRewardSlot('levelTest', LEVEL_TEST_FULL_REWARD_PER_DAY);
+    const reward = fullReward
+      ? awardReward({ xp: 25 + score * 3, stamps: 3, yen: 1200, questType: 'QUIZ' })
+      : awardReward({ xp: 5 });
+    const rewardNote = fullReward ? '' : '오늘 전액 보상은 이미 받았어요. 재응시 보상은 내일 다시 전액으로 돌아와요.';
+    return { score, total, pct, weightedPct, jlpt, rank, comment, tip, breakdown, reward, rewardNote };
   }
 
   // --- SHIBA WARDROBE & STREAK FREEZE SHOP ---
@@ -2468,8 +2578,15 @@
     });
     if (profile.writings.length > 20) profile.writings.length = 20;
     const bonus = review.overallScore >= 85 ? 10 : 0;
-    const reward = awardReward({ xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' });
-    return { review, reward };
+    // Cycle 28: full diary reward DIARY_FULL_REWARD_PER_DAY times a
+    // day; beyond that writing still counts but pays decayed yen, no
+    // stamps, and no daily-quest progress (copy-paste farming guard).
+    const fullReward = claimRewardSlot('diary', DIARY_FULL_REWARD_PER_DAY);
+    const reward = fullReward
+      ? awardReward({ xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' })
+      : awardReward({ xp: 5, yen: 180, purified: 1 });
+    const rewardNote = fullReward ? '' : `오늘 작문 전액 보상(${DIARY_FULL_REWARD_PER_DAY}회)은 다 받았어요. 이후에는 감쇠 보상이 적용돼요.`;
+    return { review, reward, rewardNote };
   }
 
   function markCompleted(kind, id) {

@@ -853,11 +853,12 @@
     const questions = Study.generateLevelTest();
     let idx = 0;
     let score = 0;
+    const detail = []; // cycle 28: per-question domain/band for weighted grading
     let locked = false;
 
     function renderStep() {
       if (idx >= questions.length) {
-        const res = Study.gradeLevelTest(score, questions.length);
+        const res = Study.gradeLevelTest(score, questions.length, detail);
         Sound.levelUp();
         applyRewardFeedback(res.reward, `레벨 테스트 완료! 추천 난이도: ${res.jlpt}`);
         levelTestBody.innerHTML = `
@@ -866,7 +867,10 @@
             <div class="lt-rank">${ico('trophy')} ${Study.escapeHtml(res.rank)}</div>
             <div class="lt-score">${res.score} / ${res.total} (${res.pct}%)</div>
             <p class="lt-comment">${Study.escapeHtml(res.comment)}</p>
+            ${res.breakdown ? `<div class="lt-breakdown">${Object.entries(res.breakdown).map(([dom, b]) => `<span class="lt-breakdown-chip">${Study.escapeHtml({ keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' }[dom] || dom)} ${b.correct}/${b.total}</span>`).join('')}</div>` : ''}
+            ${res.tip ? `<p class="lt-tip">${Study.escapeHtml(res.tip)}</p>` : ''}
             <div class="lt-reward-pill">보상: +${res.reward.xp} XP, ${ico('paw')} +${res.reward.stamps}, +¥${res.reward.yen.toLocaleString()}</div>
+            ${res.rewardNote ? `<p class="lt-tip">${Study.escapeHtml(res.rewardNote)}</p>` : ''}
             <div class="lt-actions">
               <button type="button" id="btn-lt-play" class="btn-primary-sm">${ico('city')} 시부야로 출격하기</button>
               <button type="button" id="btn-lt-retry" class="tool-pill-btn">다시 테스트</button>
@@ -907,6 +911,7 @@
           locked = true;
           const oi = Number(btn.dataset.oi);
           const ok = oi === q.answerIndex;
+          detail.push({ domain: q.domain, band: q.band, correct: ok });
           if (ok) { score++; btn.classList.add('correct'); Sound.parryOk(); }
           else {
             btn.classList.add('wrong');
@@ -1697,7 +1702,7 @@
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const { review, reward } = Study.saveWritingEntry(todayPrompt, area.value);
+      const { review, reward, rewardNote } = Study.saveWritingEntry(todayPrompt, area.value);
       if (!review.valid) {
         Sound.hit();
         out.innerHTML = `<div class="res-bad">${Study.escapeHtml(review.overallComment)}</div>`;
@@ -1717,6 +1722,7 @@
         <div class="res-ok">
           <strong>종합 점수: ${review.overallScore}점</strong> — ${Study.escapeHtml(review.overallComment)}
         </div>
+        ${rewardNote ? `<div class="lt-tip">${Study.escapeHtml(rewardNote)}</div>` : ''}
         ${issuesHtml}
         ${review.reviews.length ? `<button type="button" id="btn-apply-imp" class="tool-pill-btn" style="margin-top:6px">${ico('check')} 개선안 적용 및 듣기</button>` : `<button type="button" id="btn-read-imp" class="tool-pill-btn" style="margin-top:6px">${ico('volume')} 내 문장 듣기</button>`}
       `;
