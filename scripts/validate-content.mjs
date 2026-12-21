@@ -3800,6 +3800,58 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 178 lesson example coverage checked');
 }
 
+// Cycle 179: ougi chant pool 10 -> 40 + shuffle bag. The chant is
+// the core combat learning loop; 10 sentences drawn with
+// replacement repeated back-to-back and starved the rest, and
+// only 4/51 tokens matched a vocab headword so the FSRS recall
+// signal was mostly empty. Pin pool size, token uniqueness (the
+// chip UI disables by token text), kana-only tts, headword-token
+// coverage, and the bag wiring in both draw sites.
+{
+  const dataJs = readFileSync(join(root, 'game', 'js', 'data.js'), 'utf8');
+  const gameJs = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const block = dataJs.match(/ougiSentences:\s*\[([\s\S]*?)\n    \],/);
+  if (!block) fatal.push('data.js: cycle 179 ougiSentences block not found');
+  const rows = block ? [...block[1].matchAll(/\{ meaning: '([^']+)', tts: '([^']+)', tokens: \[([^\]]+)\] \}/g)]
+    .map((m) => ({
+      meaning: m[1], tts: m[2],
+      tokens: [...m[3].matchAll(/'([^']+)'/g)].map((t) => t[1]),
+    })) : [];
+  if (rows.length !== 40) fatal.push(`data.js: cycle 179 ougi pool ${rows.length} != 40`);
+  if (new Set(rows.map((r) => r.meaning)).size !== rows.length) {
+    fatal.push('data.js: cycle 179 ougi meanings must be unique');
+  }
+  const headwords = new Set((vocab.words || vocab).map((w) => w.word));
+  let headwordTokens = 0;
+  let totalTokens = 0;
+  for (const r of rows) {
+    if (r.tokens.length < 4 || r.tokens.length > 6) {
+      fatal.push(`data.js: cycle 179 ougi "${r.meaning}" token count ${r.tokens.length}`);
+    }
+    if (new Set(r.tokens).size !== r.tokens.length) {
+      fatal.push(`data.js: cycle 179 ougi "${r.meaning}" duplicate token breaks chip UI`);
+    }
+    if (!/^[ぁ-ゖァ-ヺー、。！？\s]+$/.test(r.tts)) {
+      fatal.push(`data.js: cycle 179 ougi "${r.meaning}" tts not kana-only: ${r.tts}`);
+    }
+    totalTokens += r.tokens.length;
+    headwordTokens += r.tokens.filter((t) => headwords.has(t)).length;
+  }
+  if (headwordTokens < 40) {
+    fatal.push(`data.js: cycle 179 ougi headword tokens ${headwordTokens}/${totalTokens} < 40`);
+  }
+  for (const lit of ['createOugiBag', 'nextOugiSentence()', 'OUGI-BAG-START']) {
+    if (!gameJs.includes(lit)) fatal.push(`game.js: cycle 179 shuffle bag missing: ${lit}`);
+  }
+  if ((gameJs.match(/nextOugiSentence\(\)/g) || []).length < 3) {
+    fatal.push('game.js: cycle 179 both chant and modal must draw from the bag');
+  }
+  if (gameJs.includes('Data.ougiSentences[Math.floor(Math.random()')) {
+    fatal.push('game.js: cycle 179 with-replacement ougi draw resurfaced');
+  }
+  console.log(`cycle 179 ougi pool checked (${rows.length} sentences, headword tokens ${headwordTokens}/${totalTokens})`);
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -3800,10 +3800,45 @@
       if (btn) { btn.classList.add('wrong'); setTimeout(() => btn.classList.remove('wrong'), 300); }
     }
   }
+  /*OUGI-BAG-START*/
+  // Cycle 179: shuffle-bag draw for ougi sentences. Drawing with
+  // replacement from a small pool repeated the same sentence
+  // back-to-back (~10% at pool 10) and starved the rest. The bag
+  // cycles every sentence once before reshuffling, and a reshuffle
+  // never leads with the sentence just drawn. Shared by the chant
+  // strip and the long-press modal so both advance the same bag.
+  function createOugiBag(pool, rng) {
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    let bag = [];
+    let last = null;
+    function refill() {
+      bag = pool.slice();
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp;
+      }
+      if (bag.length > 1 && last !== null && bag[bag.length - 1] === last) {
+        const tmp = bag[bag.length - 1];
+        bag[bag.length - 1] = bag[0]; bag[0] = tmp;
+      }
+    }
+    return {
+      next() {
+        if (!pool.length) return null;
+        if (!bag.length) refill();
+        last = bag.pop();
+        return last;
+      },
+      remaining() { return bag.length; }
+    };
+  }
+  /*OUGI-BAG-END*/
+  const ougiBag = createOugiBag(Data.ougiSentences);
+  function nextOugiSentence() { return ougiBag.next(); }
   function startOugiChant() {
     if (chant.active) return;
     if (state.ougi < 100) { showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다! (길게 누르면 작문 오의)'); return; }
-    const s = Data.ougiSentences[Math.floor(Math.random() * Data.ougiSentences.length)];
+    const s = nextOugiSentence();
     // Fire first (0.65x): the quiz is a bonus, never a gate on the action.
     unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null);
     chant.tokens = s.tokens.slice(); chant.picked = 0; chant.tts = s.tts;
@@ -3827,7 +3862,7 @@
       showToast('奥義 게이지가 100%가 되면 발동할 수 있습니다!');
       return;
     }
-    const s = Data.ougiSentences[Math.floor(Math.random() * Data.ougiSentences.length)];
+    const s = nextOugiSentence();
     ougiTargetTokens = s.tokens.slice();
     ougiPicked = [];
     ougiMeaning.textContent = '뜻: ' + s.meaning;
