@@ -4547,8 +4547,11 @@
           // Cycle 15/32/37: parry success = recall of the one tested
           // item (srsWord), not the whole lesson vocab. The rest only
           // registers into the deck, schedule untouched.
-          const sig = pData.srsWord
-            || (Study.pickQuizSignalWord
+          // Cycle 79: an explicit null srsWord means "no tested
+          // vocab item" (anime strict match) — do not fall back to
+          // a representative word and lapse it on a miss.
+          const sig = ('srsWord' in pData) ? pData.srsWord
+            : (Study.pickQuizSignalWord
               ? Study.pickQuizSignalWord(pData.srsWords,
                   [(pData.choices || []).find((c) => c.correct) || {}].map((c) => c.jp))
               : pData.srsWords[0]);
@@ -4589,8 +4592,8 @@
       if (Study && pData && Array.isArray(pData.srsWords) && Study.recordQuizOutcome) {
         // Cycle 37: miss signal is the one tested item only —
         // lapse/log an existing deck card, never register on a miss.
-        const sig = pData.srsWord
-          || (Study.pickQuizSignalWord
+        const sig = ('srsWord' in pData) ? pData.srsWord
+          : (Study.pickQuizSignalWord
             ? Study.pickQuizSignalWord(pData.srsWords,
                 [(pData.choices || []).find((c) => c.correct) || {}].map((c) => c.jp))
             : pData.srsWords[0]);

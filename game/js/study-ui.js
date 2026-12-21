@@ -184,7 +184,8 @@
       word: card.word, cardKey, reps: card.reps || 0, mode,
       choices: built.choices, answer: built.answer,
       startedAt: Date.now(), answered: false, correct: false,
-      hintUsed: false, picked: '', played: false, gateReason: ''
+      hintUsed: false, picked: '', played: false, gateReason: '',
+      clozeKoShown: false
     };
     return applyListeningGate(card, reviewCardState);
   }
@@ -901,13 +902,25 @@
         if (answered) return;
         const idx = Number(btn.dataset.idx);
         const resEl = encounterBody.querySelector('#anime-quiz-res');
-        // Cycle 32: outcome signal on the core vocab item.
-        if (Study.recordQuizOutcome && quote.vocabulary && quote.vocabulary[0]) {
-          const v0 = quote.vocabulary[0];
-          Study.recordQuizOutcome([{ word: v0.word, reading: v0.reading, meaning: v0.meaning, senseKey: v0.senseKey,
+        // Cycle 32: outcome signal on the tested vocab item.
+        // Cycle 79: this used to always signal vocabulary[0], which
+        // is unrelated to the question in 23/32 quotes — a miss
+        // lapsed/activated a word the quiz never tested, while a
+        // correct answer only logged. Signal only a vocab entry the
+        // question/answer actually names; otherwise no signal.
+        if (Study.recordQuizOutcome && Study.pickQuizSignalWord) {
+          const entries = (quote.vocabulary || []).map((v) => ({
+            word: v.word, reading: v.reading, meaning: v.meaning, senseKey: v.senseKey,
             exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
-            source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio }],
-            idx === animeQuiz.answerIndex, 'anime', { exposure: 'exposed' });
+            source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio
+          }));
+          const sig = Study.pickQuizSignalWord(entries,
+            [quote.quiz.question, animeQuiz.options[animeQuiz.answerIndex]],
+            { strict: true });
+          if (sig) {
+            Study.recordQuizOutcome([sig],
+              idx === animeQuiz.answerIndex, 'anime', { exposure: 'exposed' });
+          }
         }
         if (idx === animeQuiz.answerIndex) {
           answered = true;
@@ -1500,8 +1513,15 @@
           <div class="review-choices">${st.choices.map((c) =>
             `<button type="button" class="review-choice" data-choice="${Study.escapeHtml(c)}">${Study.escapeHtml(c)}</button>`).join('')}</div>`;
       } else if (st.mode === 'cloze') {
+        // Cycle 79: the example translation used to sit under the
+        // blank before answering — it contains the answer meaning
+        // verbatim in 77% of cloze-feasible cards, turning recall
+        // into translation matching while FSRS graded it as cloze.
+        // It is now a hint: opening it sets hintUsed, so the rating
+        // cap applies. The revealed panel still shows it in full.
         promptHtml = `<div class="fsrs-cloze">${Study.escapeHtml(Study.clozeExample(card))}</div>
-          ${card.exampleKo ? `<div class="fsrs-ex"><span>${Study.escapeHtml(card.exampleKo)}</span></div>` : ''}
+          ${card.exampleKo && st.clozeKoShown ? `<div class="fsrs-ex"><span>${Study.escapeHtml(card.exampleKo)}</span></div>` : ''}
+          ${card.exampleKo && !st.clozeKoShown ? '<button type="button" id="btn-cloze-ko-hint" class="mini-pill-btn" style="margin-top:8px">예문 번역 힌트</button>' : ''}
           <div class="fsrs-prompt">빈칸에 들어갈 단어를 고르세요</div>
           <div class="review-choices">${st.choices.map((c) =>
             `<button type="button" class="review-choice" data-choice="${Study.escapeHtml(c)}">${Study.escapeHtml(c)}</button>`).join('')}</div>`;
@@ -1531,6 +1551,14 @@
         : `아쉬워요. 정답은 「${Study.escapeHtml(st.mode === 'typing' ? (card.reading || card.word) : st.answer)}」예요.`}</div>` : '';
 
     const showWord = st.mode === 'recognition' || revealed;
+    // Cycle 79: source labels carry the lesson/diary title in
+    // parentheses ("학습 일기 (전철 통근)"), and the title contains
+    // the card meaning verbatim for 12.7% of diary vocab and 8.9%
+    // of keigo vocab — in listening mode it named the answer before
+    // the sound played. Show only the source kind until revealed.
+    const srcLabel = revealed
+      ? (card.source || '시부야')
+      : String(card.source || '시부야').replace(/\s*\([^)]*\)\s*$/, '') || '시부야';
     phoneBody.innerHTML = `
       <div class="review-meta-row">
         <span class="enc-badge">오늘의 복습 세션</span>
@@ -1541,7 +1569,7 @@
       <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
 
       <div class="fsrs-card">
-        <div class="fsrs-src"><span>${Study.escapeHtml(card.source || '시부야')}</span><span class="fsrs-mode-badge">${Study.escapeHtml((Study.CARD_TYPE_LABELS || {})[Study.cardTypeOf ? Study.cardTypeOf(card) : 'vocab'] || '단어')}${card.state === 'learning' ? ' · 학습 중' : card.state === 'relearning' ? ' · 재학습' : ''}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span></div>
+        <div class="fsrs-src"><span>${Study.escapeHtml(srcLabel)}</span><span class="fsrs-mode-badge">${Study.escapeHtml((Study.CARD_TYPE_LABELS || {})[Study.cardTypeOf ? Study.cardTypeOf(card) : 'vocab'] || '단어')}${card.state === 'learning' ? ' · 학습 중' : card.state === 'relearning' ? ' · 재학습' : ''}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span></div>
         ${showWord ? `<div class="fsrs-word">${Study.buildRubyHtml(card.word, revealed ? card.reading : '', p.pitchAccentOn)}</div>` : ''}
         ${!revealed && st.mode !== 'listening' && st.mode !== 'recognition' ? '' : `<button type="button" id="btn-fsrs-audio" class="mini-pill-btn">${ico('volume')} ${st.mode === 'listening' ? '다시 듣기' : '발음 듣기'}</button>`}
         ${revealed && card.exampleJa ? `<button type="button" id="btn-fsrs-example" class="mini-pill-btn">${ico('volume')} 예문 듣기</button>` : ''}
@@ -1623,6 +1651,13 @@
     const hintBtn = phoneBody.querySelector('#btn-review-hint');
     if (hintBtn) hintBtn.addEventListener('click', () => {
       st.hintUsed = true;
+      Sound.ui();
+      renderReviewTab();
+    });
+    const clozeKoHintBtn = phoneBody.querySelector('#btn-cloze-ko-hint');
+    if (clozeKoHintBtn) clozeKoHintBtn.addEventListener('click', () => {
+      st.hintUsed = true;
+      st.clozeKoShown = true;
       Sound.ui();
       renderReviewTab();
     });

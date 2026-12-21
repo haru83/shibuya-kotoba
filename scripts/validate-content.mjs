@@ -1030,7 +1030,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'earlyStepPractice',
     'quizGraduationDeferred',
     'quizSignal: true',
-    "action: graduationDeferred ? 'graduation-deferred' : 'reviewed'"]) {
+    "action: graduationDeferred ? 'graduation-deferred'"]) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 70 wiring missing: ${token}`);
   }
   if (!ui.includes('reviewSession: true') || !ui.includes('res.stepDeferred')) {
@@ -1065,6 +1065,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!game.includes(token)) fatal.push(`game.js: cycle 78 onboarding wiring missing: ${token}`);
   }
   console.log('title-first onboarding checked');
+}
+
+// Cycle 79: measurement integrity. The cloze prompt must not show the
+// example translation (answer meaning verbatim in 77% of cards) or the
+// source lesson/diary title before answering; anime quiz/parry signals
+// must target only a vocab item the question/answer names (strict, no
+// representative fallback); early-miss repeats inside the window and
+// assisted correct answers on learning steps must not move FSRS.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['EARLY_MISS_WINDOW_MS', 'earlyMissRepeat',
+    'quizAssistedStepDeferred', 'assisted-deferred',
+    'opts.strict', 'lastEarlyMissAt']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 79 wiring missing: ${token}`);
+  }
+  if (!engine.includes('[q.quiz.question, q.quiz.options[q.quiz.correctIndex]], { strict: true }')) {
+    fatal.push('study-engine.js: cycle 79 anime parry strict signal missing');
+  }
+  for (const token of ['btn-cloze-ko-hint', 'clozeKoShown', 'srcLabel',
+    '{ strict: true }']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 79 wiring missing: ${token}`);
+  }
+  if (ui.includes('quote.vocabulary[0]')) {
+    fatal.push('study-ui.js: cycle 79 anime vocabulary[0] signal returned');
+  }
+  if ((game.match(/\('srsWord' in pData\)/g) || []).length < 2) {
+    fatal.push('game.js: cycle 79 explicit-null srsWord guard missing');
+  }
+  console.log('measurement integrity (cloze leak, anime signal, early miss) checked');
 }
 
 if (warn.length) {

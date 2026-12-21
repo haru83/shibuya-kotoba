@@ -27,6 +27,12 @@
     death: '사망 퀴즈', combat: '전투 회상', chant: '영창', dungeon: '던전 퀴즈'
   };
   const QUIZ_SIGNAL_COOLDOWN_MS = 5 * 60 * 1000;
+  // Cycle 79: one miss signal per card per window. A wrong answer
+  // before the card is due resets the learning step once; repeats
+  // inside the window (session requeue, another quiz source) are the
+  // same evidence, not new forgetting, so they stay practice-only
+  // instead of compounding FSRS stability/difficulty damage.
+  const EARLY_MISS_WINDOW_MS = 10 * 60 * 1000;
   // Cycle 27 weekly goal: a Mon-Sun (KST) promise instead of a daily
   // cliff — 4 active days + 30 reviews, one reward claim per week.
   const WEEKLY_ACTIVE_TARGET = 4;
@@ -1359,6 +1365,11 @@
     } else {
       card.nextReviewAt = cleanSaveDate(raw.nextReviewAt, FSRS_MAX_INTERVAL_CEILING_DAYS);
     }
+    // Cycle 79: early-miss window stamp (see EARLY_MISS_WINDOW_MS).
+    card.lastEarlyMissAt = (typeof raw.lastEarlyMissAt === 'number'
+      && Number.isFinite(raw.lastEarlyMissAt) && raw.lastEarlyMissAt > 0
+      && raw.lastEarlyMissAt <= Date.now() + 86400000)
+      ? Math.floor(raw.lastEarlyMissAt) : 0;
     card.cardKey = deckKeyForEntry(card);
     return card;
   }
@@ -3946,8 +3957,17 @@
       && effectiveRating >= 2);
     const quizGraduationDeferred = !!(opts && opts.quizSignal
       && opts.correct === true && effectiveRating >= 3 && finalStep);
-    if (earlyStepPractice || quizGraduationDeferred) {
-      if (quizGraduationDeferred && opts.mode) {
+    // Cycle 79: an assisted correct answer (cues on screen, rating 2)
+    // on a learning/relearning step used to take the FSRS Hard path —
+    // same step, due pushed minutes later, difficulty up, no stability
+    // gain — so repeated sign/chant hits kept deferring graduation.
+    // Like the clean final-step case it is log-only evidence; the step
+    // itself is measured in the due review session.
+    const quizAssistedStepDeferred = !!(opts && opts.quizSignal
+      && opts.correct === true && opts.exposure === 'assisted'
+      && effectiveRating === 2 && inSteps);
+    if (earlyStepPractice || quizGraduationDeferred || quizAssistedStepDeferred) {
+      if ((quizGraduationDeferred || quizAssistedStepDeferred) && opts.mode) {
         recordReviewAnswer({ word: item.word, cardKey: wordKey, mode: opts.mode,
           correct: true, rating: effectiveRating, source: opts.source,
           elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed,
@@ -3957,7 +3977,24 @@
       return { item, reward: null, rating: effectiveRating, skipped: true,
         practiceOnly: earlyStepPractice,
         stepDeferred: earlyStepPractice,
-        graduationDeferred: quizGraduationDeferred };
+        graduationDeferred: quizGraduationDeferred,
+        assistedStepDeferred: quizAssistedStepDeferred };
+    }
+    // Cycle 79: early-miss compounding. Correct rehearsals of a
+    // not-yet-due card are practice-only (cycle 77), but every wrong
+    // rehearsal was submitted: three session-requeue misses took a
+    // fresh card from S=3.17/D=5.28 to S=0.40/D=8.50 and logged three
+    // weakness entries for one forgetting event. The first miss
+    // (due or early) stamps the window; a not-due miss inside it is
+    // practice-only — no FSRS move, no log, no weekly count — while a
+    // due miss always submits as a real measurement.
+    const nowMs = Date.now();
+    const notDue = Number.isFinite(dueAtMs) && dueAtMs > nowMs;
+    if (effectiveRating === 1 && notDue
+      && Number(item.lastEarlyMissAt) > 0
+      && nowMs - Number(item.lastEarlyMissAt) < EARLY_MISS_WINDOW_MS) {
+      return { item, reward: null, rating: effectiveRating, skipped: true,
+        practiceOnly: true, stepDeferred: true, earlyMissRepeat: true };
     }
     // Cycle 35: session requeue re-submits learning-step transitions
     // with weekly:false so one card is not counted twice.
@@ -3973,7 +4010,8 @@
     const now = new Date();
     const updated = calculateFSRS(item, effectiveRating, now,
       schedulingOptionsFor(wordKey, now));
-    profile.fsrsDeck[wordKey] = { ...item, ...updated, cardKey: wordKey, senseKey: senseKeyOf(item) };
+    profile.fsrsDeck[wordKey] = { ...item, ...updated, cardKey: wordKey, senseKey: senseKeyOf(item),
+      lastEarlyMissAt: effectiveRating === 1 ? nowMs : (Number(item.lastEarlyMissAt) || 0) };
     if (opts && opts.reward === false) {
       saveProfile();
       return { item: profile.fsrsDeck[wordKey], reward: null, rating: effectiveRating };
@@ -4077,11 +4115,14 @@
           { reward: false, mode: 'recognition', correct: !!correct, source: src,
             hintUsed: exposure !== 'clean', exposure, quizSignal: true });
         const graduationDeferred = !!(res && res.graduationDeferred);
-        const bond = (correct && due && !graduationDeferred)
+        const assistedStepDeferred = !!(res && res.assistedStepDeferred);
+        const bond = (correct && due && !graduationDeferred && !assistedStepDeferred)
           ? addPetBond(1, { kind: 'combat' }) : null;
         results.push({ word, cardKey: key,
-          action: graduationDeferred ? 'graduation-deferred' : 'reviewed',
-          item: res && res.item, bond, exposure, graduationDeferred });
+          action: graduationDeferred ? 'graduation-deferred'
+            : assistedStepDeferred ? 'assisted-deferred' : 'reviewed',
+          item: res && res.item, bond, exposure, graduationDeferred,
+          assistedStepDeferred });
       } else {
         if (o.log !== false) {
           recordReviewAnswer(logEntry(word, key));
@@ -4179,7 +4220,7 @@
   // choice / answer texts); otherwise a representative entry, preferring
   // a due card, then a deck card, then the first entry. Registering the
   // rest of the lesson vocab stays a separate, schedule-free action.
-  function pickQuizSignalWord(words, targetTexts) {
+  function pickQuizSignalWord(words, targetTexts, opts) {
     const list = (Array.isArray(words) ? words : []).filter((w) => w && w.word);
     if (!list.length) return null;
     const targets = (Array.isArray(targetTexts) ? targetTexts : [targetTexts])
@@ -4191,6 +4232,13 @@
       }
     }
     if (best) return best;
+    // Cycle 79: strict callers (anime quiz/parry) get no signal word
+    // when nothing in the vocab list is what the question tests —
+    // the representative fallback lapsed/activated an unrelated card
+    // on a miss while a correct answer only logged (asymmetric
+    // contamination). 23/32 anime quizzes have no vocab[0] link and
+    // 11/32 have no question/answer match at all.
+    if (opts && opts.strict) return null;
     return list.find((w) => { const c = cardForEntry(w); return c && isDueWord(cardKeyOf(c)); })
       || list.find((w) => !!cardForEntry(w))
       || list[0];
@@ -4815,11 +4863,16 @@
           exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
         })),
         // Cycle 37: single tested item for the schedule signal.
+        // Cycle 79: match against the question/answer only, strict —
+        // matching the full quote picked the longest quote vocab,
+        // not the tested item (exact answer match only 3/32), and a
+        // parry miss then lapsed an unrelated card. No match means
+        // no signal; the vocab still registers schedule-free.
         srsWord: pickQuizSignalWord((q.vocabulary || []).map((v) => ({
           word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
           exampleJa: q.quoteJa, exampleReading: q.quoteReading || '',
           exampleKo: q.quoteKo, source: `애니 명대사 (${q.animeTitleKo})`, audio: q.audio
-        })), [q.quiz.options[q.quiz.correctIndex], q.quoteJa])
+        })), [q.quiz.question, q.quiz.options[q.quiz.correctIndex]], { strict: true })
       };
     }
     if (db.keigo.length > 0) {
