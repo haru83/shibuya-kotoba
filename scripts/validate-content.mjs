@@ -2129,6 +2129,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 118 weak-word rows checked');
 }
 
+// Cycle 119: achievements tab must lead with nearest next tiers
+// (segment-progress ranking + jump rows), not only the category list.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const ach = readFileSync(new URL('../game/js/achievements.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['ach-near-row', 'data-ach-jump=', 'ach-card-',
+    'ach-card-highlight', '다음 티어에 가까운 업적']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 119 achievement near-row wiring missing: ${token}`);
+  }
+  for (const token of ['function nearestAchievements(rows, limit)',
+    'nearest: nearestAchievements(rows, 3)', 'progressToNext', '_nearest: nearestAchievements']) {
+    if (!ach.includes(token)) fatal.push(`achievements.js: cycle 119 nearest ranking missing: ${token}`);
+  }
+  if (!css.includes('body .ach-near-row {')) {
+    fatal.push('style.css: cycle 119 achievement near-row styles missing');
+  }
+  console.log('cycle 119 achievement near rows checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

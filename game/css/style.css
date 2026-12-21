@@ -4208,6 +4208,11 @@ body .weak-word-main { display: flex; flex-wrap: wrap; gap: 6px; align-items: ba
 body .weak-word-reading { color: var(--ink-soft); font-weight: 700; }
 body .weak-word-meaning { color: var(--ink-soft); }
 body .weak-word-meta { color: #8c3b32; font-weight: 800; }
+body .ach-near-row { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; min-height: 44px; margin-top: 5px; padding: 7px 10px; text-align: left; color: var(--ink); background: var(--paper-2); border: 1px solid rgba(203, 185, 149, 0.95); border-radius: 12px; font: inherit; cursor: pointer; }
+body .ach-near-main { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+body .ach-near-meta { color: var(--ink-soft); font-weight: 700; }
+body .ach-near-bar, body .ach-near-bar .lt-bar-fill { display: block; }
+body .ach-card-highlight { outline: 2px solid var(--matcha-strong); outline-offset: 2px; }
 body .weak-tip { color: var(--ink-soft); }
 body .weekly-dot { border-color: rgba(102, 91, 80, 0.38); }
 body .weekly-dot.on { background: var(--matcha-strong); border-color: var(--matcha); }

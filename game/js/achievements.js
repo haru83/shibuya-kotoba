@@ -249,6 +249,34 @@
   window.addEventListener('kotoba:profile-updated', scheduleEvaluate);
   window.addEventListener('kotoba:rpg-updated', scheduleEvaluate);
 
+  // Cycle 119: rank incomplete achievements by how far through the
+  // current tier segment the player already is, so the tab can lead
+  // with the next tiers that are actually within reach instead of
+  // burying them in the 33-card category list. Segment progress (not
+  // value/nextAt) keeps a fresh 동 (9/10) ahead of a long 은 grind
+  // (11/100) that merely started earlier. Rows with no progress in
+  // the segment are not "near" anything and stay out.
+  function nearestAchievements(rows, limit) {
+    var cap = typeof limit === 'number' && limit > 0 ? Math.floor(limit) : 3;
+    return (Array.isArray(rows) ? rows : [])
+      .map(function (r, i) { return { r: r, i: i }; })
+      .filter(function (x) {
+        return x.r && x.r.tier < 3 && x.r.nextAt != null
+          && typeof x.r.progressToNext === 'number' && x.r.progressToNext > 0;
+      })
+      .sort(function (a, b) {
+        if (b.r.progressToNext !== a.r.progressToNext) {
+          return b.r.progressToNext - a.r.progressToNext;
+        }
+        var ra = typeof a.r.remaining === 'number' ? a.r.remaining : Infinity;
+        var rb = typeof b.r.remaining === 'number' ? b.r.remaining : Infinity;
+        if (ra !== rb) return ra - rb;
+        return a.i - b.i;
+      })
+      .slice(0, cap)
+      .map(function (x) { return x.r; });
+  }
+
   function getSummary() {
     var profile = window.KotobaStudy ? window.KotobaStudy.profile : null;
     var rpgState = window.KotobaRpg ? window.KotobaRpg.state : null;
@@ -260,10 +288,20 @@
       if (tier >= 3) goldCount++;
       var value = metrics[def.id] || 0;
       var nextAt = tier < 3 ? def.tiers[tier] : null;
-      return { def: def, tier: tier, value: value, nextAt: nextAt };
+      var prevAt = tier > 0 ? def.tiers[tier - 1] : 0;
+      var span = nextAt != null ? nextAt - prevAt : 0;
+      var progressToNext = nextAt != null && span > 0
+        ? Math.max(0, Math.min(1, (value - prevAt) / span)) : 1;
+      return {
+        def: def, tier: tier, value: value, nextAt: nextAt,
+        prevAt: prevAt,
+        remaining: nextAt != null ? Math.max(0, nextAt - value) : 0,
+        progressToNext: progressToNext
+      };
     });
     return {
       rows: rows,
+      nearest: nearestAchievements(rows, 3),
       tierSum: tierSum,
       tierTotal: DEFS.length * 3,
       goldCount: goldCount,
@@ -289,6 +327,7 @@
     // Exposed for stub tests (pure functions).
     _collectMetrics: collectMetrics,
     _tierFor: tierFor,
+    _nearest: nearestAchievements,
     _sanitize: sanitize
   };
 

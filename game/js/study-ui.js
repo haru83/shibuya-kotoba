@@ -3573,11 +3573,11 @@
               ? `<div class="phone-section-label">${Study.escapeHtml(r.def.cat)}</div>` : '';
             lastCat = r.def.cat;
             const goal = r.nextAt != null
-              ? `${Math.min(r.value, r.nextAt).toLocaleString()}/${r.nextAt.toLocaleString()}${r.def.unit} · 다음 ${Ach.TIER_LABELS[r.tier + 1]}까지 ${(r.nextAt - r.value).toLocaleString()}${r.def.unit}`
+              ? `${Math.min(r.value, r.nextAt).toLocaleString()}/${r.nextAt.toLocaleString()}${r.def.unit} · 다음 ${Ach.TIER_LABELS[r.tier + 1]}까지 ${(r.remaining || 0).toLocaleString()}${r.def.unit}`
               : `완료 · ${r.value.toLocaleString()}${r.def.unit}`;
-            const frac = r.nextAt != null ? Math.min(1, r.value / r.nextAt) : 1;
+            const frac = typeof r.progressToNext === 'number' ? r.progressToNext : 1;
             return `${head}
-              <div class="rpg-card">
+              <div class="rpg-card" id="ach-card-${r.def.id}">
                 <div class="rpg-card-head">
                   <strong>${ico('trophy')} ${Study.escapeHtml(r.def.name)}</strong>
                   <span>${tierDot(1, r.tier)} ${tierDot(2, r.tier)} ${tierDot(3, r.tier)}</span>
@@ -3587,10 +3587,25 @@
                 ${r.tier >= 3 ? `<div class="rpg-btn-row"><span class="card-ex">칭호 「${Study.escapeHtml(r.def.title)}」</span><button type="button" class="mini-pill-btn btn-ach-title" data-aid="${r.def.id}">${sum.equippedId === r.def.id ? '대표 칭호 해제' : '대표 칭호로 장착'}</button></div>` : `<div class="card-ex">금 달성 시 칭호 「${Study.escapeHtml(r.def.title)}」 (보상은 칭호만)</div>`}
               </div>`;
           }).join('');
+          // Cycle 119: lead with the next tiers within reach. The
+          // 33 cards stay in category order below; these rows rank
+          // by current-segment progress and jump to their card.
+          const nearHtml = (sum.nearest || []).length ? `
+            <div class="phone-section-label">${ico('target')} 다음 티어에 가까운 업적</div>
+            <div class="rpg-card ach-near-card">
+              ${(sum.nearest || []).map((r) => `
+                <button type="button" class="ach-near-row" data-ach-jump="${r.def.id}">
+                  <span class="ach-near-main"><strong>${Study.escapeHtml(r.def.name)}</strong> <span class="mini-tag gold">다음 ${Ach.TIER_LABELS[r.tier + 1]}</span></span>
+                  <span class="ach-near-meta">${Math.min(r.value, r.nextAt).toLocaleString()}/${r.nextAt.toLocaleString()}${r.def.unit} · ${(r.remaining || 0).toLocaleString()}${r.def.unit} 남음</span>
+                  <span class="lt-bar-track ach-near-bar"><span class="lt-bar-fill" style="--p:${(r.progressToNext || 0).toFixed(4)}"></span></span>
+                </button>`).join('')}
+              <div class="card-ex">행을 누르면 해당 업적 카드로 이동해요.</div>
+            </div>` : '';
           bodyHtml = `
             <div class="phone-section-label">${ico('trophy')} 업적 ${sum.tierSum}/${sum.tierTotal} 티어 (${pct}%) · 금 ${sum.goldCount}개</div>
             <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(sum.tierSum / sum.tierTotal).toFixed(4)}"></div></div>
             ${sum.equippedTitle ? `<div class="rpg-card"><strong>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(sum.equippedTitle)}」</strong><div class="card-ex">길드 헤더에 표시돼요. 금 업적 카드에서 바꿀 수 있어요.</div></div>` : '<div class="rpg-card"><span class="card-ex">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</span></div>'}
+            ${nearHtml}
             ${cards}
           `;
         }
@@ -3603,6 +3618,17 @@
       });
       rpgDialogBody.querySelectorAll('.btn-q-tts, .btn-item-tts').forEach((b) => {
         b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
+      });
+      rpgDialogBody.querySelectorAll('.ach-near-row').forEach((b) => {
+        b.addEventListener('click', () => {
+          const card = rpgDialogBody.querySelector('#ach-card-' + b.dataset.achJump);
+          if (!card) return;
+          Sound.ui();
+          rpgDialogBody.querySelectorAll('.ach-card-highlight')
+            .forEach((c) => c.classList.remove('ach-card-highlight'));
+          card.classList.add('ach-card-highlight');
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
       });
       rpgDialogBody.querySelectorAll('.btn-ach-title').forEach((b) => {
         b.addEventListener('click', () => {
