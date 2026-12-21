@@ -4562,7 +4562,31 @@
         accuracy: Math.round((w.correct / w.seen) * 100) }))
       .sort((a, b) => (b.misses - a.misses) || (a.accuracy - b.accuracy)
         || String(b.lastAt).localeCompare(String(a.lastAt)))
-      .slice(0, 5);
+      .slice(0, 5)
+      // Cycle 118: enrich with the deck card so the weakness box can
+      // show meaning + schedule state and jump into deck management.
+      // A weak word whose card left the deck stays listed (inDeck
+      // false) so the miss history is not silently dropped.
+      .map((w) => {
+        const card = (w.cardKey && profile.fsrsDeck[w.cardKey])
+          || Object.values(profile.fsrsDeck).find((c) => c.word === w.word)
+          || null;
+        if (!card) return { ...w, inDeck: false };
+        const dueMs = card.nextReviewAt ? new Date(card.nextReviewAt).getTime() : NaN;
+        return {
+          ...w,
+          inDeck: true,
+          cardKey: card.cardKey || w.cardKey,
+          reading: card.reading || '',
+          meaning: card.meaning || '',
+          reps: card.reps || 0,
+          lapses: card.lapses || 0,
+          state: card.suspended ? 'suspended'
+            : card.queueState === 'waiting' ? 'waiting'
+            : (!card.nextReviewAt || dueMs <= Date.now()) ? 'due' : 'scheduled',
+          nextReviewAt: card.nextReviewAt || null,
+        };
+      });
     const measured = log.filter((e) => !(e.exposure === 'exposed' && e.correct)
       && !(e.scheduled === false && e.correct));
     const total = measured.length;

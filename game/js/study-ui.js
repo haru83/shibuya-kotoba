@@ -278,12 +278,35 @@
     if (!w.total) return '';
     const chips = w.modes.map((m) =>
       `<span class="weak-chip">${Study.escapeHtml(m.label)} ${m.accuracy}% (${m.correct}/${m.seen})</span>`).join('');
+    // Cycle 118: weak words are actionable rows — meaning, miss
+    // count/accuracy and schedule state, tap to open the card in
+    // deck management (suspend/resume, next review) instead of a
+    // dead text list the player cannot act on.
+    const weakState = { due: '오늘 예정', waiting: '대기 중', suspended: '보류 중', scheduled: '예정됨' };
     const weak = w.weakWords.length
-      ? `<div class="weak-words">자주 틀린 단어: ${w.weakWords.map((x) =>
-          `${Study.escapeHtml(x.word)} (${x.misses}회)`).join(' · ')}</div>` : '';
+      ? `<div class="weak-words"><span class="weak-words-label">자주 틀린 단어</span>${w.weakWords.map((x) => `
+        <button type="button" class="weak-word-row" data-weak-word="${Study.escapeHtml(x.word)}" ${x.inDeck ? '' : 'disabled'} aria-label="${Study.escapeHtml(x.word)} 덱 관리에서 보기">
+          <span class="weak-word-main"><strong>${Study.escapeHtml(x.word)}</strong>${x.reading && x.reading !== x.word ? `<span class="weak-word-reading">${Study.escapeHtml(x.reading)}</span>` : ''}<span class="weak-word-meaning">${Study.escapeHtml(x.meaning || '')}</span></span>
+          <span class="weak-word-meta">${x.misses}회 틀림 · 정답률 ${x.accuracy}% · ${x.inDeck ? (weakState[x.state] || '') : '덱에 없음'}</span>
+        </button>`).join('')}</div>` : '';
     const tip = w.weakestMode && w.weakestMode.accuracy < 80
       ? `<div class="weak-tip">가장 약한 모드는 ${Study.escapeHtml(w.weakestMode.label)}예요. 다음 세션에 집중 배정해 둘게요.</div>` : '';
     return `<div class="weakness-box"><strong>답안 기록 ${w.total}개 · 정답률 ${w.accuracy}%</strong><div class="weak-chips">${chips}</div>${weak}${tip}</div>`;
+  }
+  // Cycle 118: tapping a weak word opens deck management filtered
+  // to that card, so the player can check its schedule or park it.
+  function bindWeakness() {
+    phoneBody.querySelectorAll('.weak-word-row:not([disabled])').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        deckQuery = btn.dataset.weakWord || '';
+        deckFilter = 'all';
+        deckManageOpen = true;
+        Sound.ui();
+        renderReviewTab();
+        const panel = phoneBody.querySelector('.deck-manage');
+        if (panel) panel.scrollIntoView({ block: 'start' });
+      });
+    });
   }
   function weeklyGoalHtml() {
     if (!Study.getWeeklyGoal) return '';
@@ -1750,6 +1773,7 @@
       `;
       bindWeeklyClaim(renderReviewTab);
       bindDeckManage();
+      bindWeakness();
       phoneBody.querySelector('#btn-review-done').addEventListener('click', () => {
         Sound.ui();
         if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
@@ -1787,6 +1811,7 @@
       `;
       bindWeeklyClaim(renderReviewTab);
       bindDeckManage();
+      bindWeakness();
       phoneBody.querySelector('#btn-seed-more').addEventListener('click', () => {
         let added = 0;
         // Cycle 39: finish the beginner curriculum in order before

@@ -2107,6 +2107,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 117 codex state filter checked');
 }
 
+// Cycle 118: weak words must stay actionable rows (meaning + state,
+// tap into deck management), not a dead text list.
+{
+  const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
+  for (const token of ['weak-word-row', 'data-weak-word=', 'function bindWeakness()',
+    'deckManageOpen = true;', 'bindWeakness();']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 118 weak-word row wiring missing: ${token}`);
+  }
+  if (ui.includes("자주 틀린 단어: ${")) {
+    fatal.push('study-ui.js: cycle 118 dead weak-word text list returned');
+  }
+  for (const token of ['inDeck: true', 'inDeck: false', "state: card.suspended ? 'suspended'"]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 118 weak-word enrichment missing: ${token}`);
+  }
+  if (!css.includes('body .weak-word-row {')) {
+    fatal.push('style.css: cycle 118 weak-word row styles missing');
+  }
+  console.log('cycle 118 weak-word rows checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
