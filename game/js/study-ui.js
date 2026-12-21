@@ -1390,11 +1390,12 @@
             `<button type="button" class="review-choice" data-choice="${Study.escapeHtml(c)}">${Study.escapeHtml(c)}</button>`).join('')}</div>`;
       } else if (st.mode === 'typing') {
         promptHtml = `<div class="fsrs-meaning big">${Study.escapeHtml(card.meaning)}</div>
-          <div class="fsrs-prompt">읽기(가나)를 입력하세요${st.hintUsed && card.reading ? ` · 힌트: ${Study.escapeHtml(card.reading[0])}…` : ''}</div>
+          <div class="fsrs-prompt">읽기를 가나 또는 로마자로 입력하세요${st.hintUsed && card.reading ? ` · 힌트: ${Study.escapeHtml(card.reading[0])}…` : ''}</div>
           <div class="review-type-row">
-            <input id="review-type-input" class="jp-input" type="text" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="예: てんにゅうとどけ">
+            <input id="review-type-input" class="jp-input" type="text" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="예: tennyuutodoke 또는 てんにゅうとどけ">
             <button type="button" id="btn-review-type-check" class="btn-primary-sm">확인</button>
           </div>
+          <div id="review-type-preview" class="fsrs-prompt" aria-live="polite"></div>
           ${st.hintUsed ? '' : '<button type="button" id="btn-review-hint" class="mini-pill-btn" style="margin-top:8px">힌트 (첫 글자)</button>'}`;
       }
       if (st.mode !== 'recognition') {
@@ -1482,6 +1483,16 @@
       typeCheck.addEventListener('click', submit);
       if (input) {
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+        // Cycle 53: live romaji->kana preview so the player sees
+        // what will be graded before submitting.
+        const preview = phoneBody.querySelector('#review-type-preview');
+        if (preview && Study.romajiToKana) {
+          input.addEventListener('input', () => {
+            const converted = Study.romajiToKana(input.value.trim());
+            preview.textContent = converted && converted !== input.value.trim()
+              ? `→ ${converted}` : '';
+          });
+        }
         input.focus();
       }
     }

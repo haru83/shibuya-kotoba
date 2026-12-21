@@ -2993,11 +2993,98 @@
     return String(text || '').trim().replace(/\s+/g, '')
       .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
   }
+  // Cycle 53: typing mode demanded kana, which a phone without a
+  // Japanese keyboard cannot produce. Accept romaji (Hepburn and
+  // Kunrei spellings) by converting to hiragana before grading;
+  // kana already typed passes through, so mixed input works too.
+  const ROMAJI_KANA = {
+    a: 'あ', i: 'い', u: 'う', e: 'え', o: 'お',
+    ka: 'か', ki: 'き', ku: 'く', ke: 'け', ko: 'こ',
+    ga: 'が', gi: 'ぎ', gu: 'ぐ', ge: 'げ', go: 'ご',
+    sa: 'さ', shi: 'し', si: 'し', su: 'す', se: 'せ', so: 'そ',
+    za: 'ざ', ji: 'じ', zi: 'じ', zu: 'ず', ze: 'ぜ', zo: 'ぞ',
+    ta: 'た', chi: 'ち', ti: 'ち', tsu: 'つ', tu: 'つ', te: 'て', to: 'と',
+    da: 'だ', di: 'ぢ', du: 'づ', de: 'で', do: 'ど',
+    na: 'な', ni: 'に', nu: 'ぬ', ne: 'ね', no: 'の',
+    ha: 'は', hi: 'ひ', fu: 'ふ', hu: 'ふ', he: 'へ', ho: 'ほ',
+    ba: 'ば', bi: 'び', bu: 'ぶ', be: 'べ', bo: 'ぼ',
+    pa: 'ぱ', pi: 'ぴ', pu: 'ぷ', pe: 'ぺ', po: 'ぽ',
+    ma: 'ま', mi: 'み', mu: 'む', me: 'め', mo: 'も',
+    ya: 'や', yu: 'ゆ', yo: 'よ',
+    ra: 'ら', ri: 'り', ru: 'る', re: 'れ', ro: 'ろ',
+    wa: 'わ', wi: 'ゐ', we: 'ゑ', wo: 'を',
+    kya: 'きゃ', kyu: 'きゅ', kyo: 'きょ',
+    gya: 'ぎゃ', gyu: 'ぎゅ', gyo: 'ぎょ',
+    sha: 'しゃ', shu: 'しゅ', sho: 'しょ',
+    sya: 'しゃ', syu: 'しゅ', syo: 'しょ',
+    ja: 'じゃ', ju: 'じゅ', jo: 'じょ',
+    jya: 'じゃ', jyu: 'じゅ', jyo: 'じょ',
+    zya: 'じゃ', zyu: 'じゅ', zyo: 'じょ',
+    cha: 'ちゃ', chu: 'ちゅ', cho: 'ちょ',
+    tya: 'ちゃ', tyu: 'ちゅ', tyo: 'ちょ',
+    cya: 'ちゃ', cyu: 'ちゅ', cyo: 'ちょ',
+    nya: 'にゃ', nyu: 'にゅ', nyo: 'にょ',
+    hya: 'ひゃ', hyu: 'ひゅ', hyo: 'ひょ',
+    bya: 'びゃ', byu: 'びゅ', byo: 'びょ',
+    pya: 'ぴゃ', pyu: 'ぴゅ', pyo: 'ぴょ',
+    mya: 'みゃ', myu: 'みゅ', myo: 'みょ',
+    rya: 'りゃ', ryu: 'りゅ', ryo: 'りょ',
+    fa: 'ふぁ', fi: 'ふぃ', fe: 'ふぇ', fo: 'ふぉ',
+    va: 'ゔぁ', vi: 'ゔぃ', vu: 'ゔ', ve: 'ゔぇ', vo: 'ゔぉ',
+    xa: 'ぁ', xi: 'ぃ', xu: 'ぅ', xe: 'ぇ', xo: 'ぉ',
+    la: 'ぁ', li: 'ぃ', lu: 'ぅ', le: 'ぇ', lo: 'ぉ',
+    xya: 'ゃ', xyu: 'ゅ', xyo: 'ょ', xwa: 'ゎ',
+    lya: 'ゃ', lyu: 'ゅ', lyo: 'ょ', lwa: 'ゎ',
+    xtsu: 'っ', xtu: 'っ', ltsu: 'っ', ltu: 'っ'
+  };
+  function romajiToKana(text) {
+    const s = String(text || '').toLowerCase();
+    let out = '';
+    let i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === '-') { out += 'ー'; i++; continue; }
+      if (ch === "'" || ch === '_') { i++; continue; }
+      if (ch === 'n') {
+        const next = s[i + 1] || '';
+        // n' / n before a consonant or at the end is ん;
+        // na/ni/nu/ne/no/nya... fall through to the table.
+        if (next === "'" || next === '_') { out += 'ん'; i += 2; continue; }
+        if (next === 'n') {
+          // tennyuu/konnichiha: first n is ん, second starts the
+          // next syllable. honn (nn at the end): one ん total.
+          out += 'ん';
+          i += /[aiueoy]/.test(s[i + 2] || '') ? 1 : 2;
+          continue;
+        }
+        if (!/[aiueoy]/.test(next)) { out += 'ん'; i++; continue; }
+      }
+      // Sokuon: doubled consonant (gakkou) or tch (matcha).
+      if (/[bcdfghjklmpqrstvwz]/.test(ch)
+        && (s[i + 1] === ch || (ch === 't' && s.startsWith('ch', i + 1)))) {
+        out += 'っ'; i++; continue;
+      }
+      let matched = false;
+      for (const len of [4, 3, 2, 1]) {
+        const kana = ROMAJI_KANA[s.slice(i, i + len)];
+        if (kana) { out += kana; i += len; matched = true; break; }
+      }
+      if (!matched) { out += ch; i++; }
+    }
+    return out;
+  }
   function checkTypedAnswer(card, answer) {
     if (!card) return false;
-    const given = normalizeKana(answer);
-    if (!given) return false;
-    return given === normalizeKana(card.reading) || given === normalizeKana(card.word);
+    const raw = String(answer || '').trim();
+    if (!raw) return false;
+    const given = normalizeKana(romajiToKana(raw));
+    if (given && (given === normalizeKana(card.reading)
+      || given === normalizeKana(card.word))) return true;
+    // A few readings keep latin letters (ETCカード); accept the
+    // reading typed as-is, case-insensitively.
+    const flat = raw.replace(/\s+/g, '').toLowerCase();
+    return flat === String(card.reading || '').replace(/\s+/g, '').toLowerCase()
+      || flat === String(card.word || '').replace(/\s+/g, '').toLowerCase();
   }
   function clozeExample(card) {
     if (!card || !card.exampleJa) return '';
@@ -4397,6 +4484,7 @@
     recordCombatProgress,
     buildReviewChoices,
     checkTypedAnswer,
+    romajiToKana,
     clozeExample,
     calibratedRating,
     getReviewWeakness,
