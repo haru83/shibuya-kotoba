@@ -1757,6 +1757,420 @@
     try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* unsupported device */ }
   }
 
+
+  // --- Cycle 56: photo / boss-clear share card ---
+  // The renderer does not preserve its drawing buffer (that would
+  // tax every frame), so capture requests wait for the next render
+  // and copy the WebGL canvas synchronously in that same task.
+  // Only the 3D scene is copied: HUD, markers and toasts never enter
+  // the image. Cards are composed locally at 1200x630; nothing is
+  // uploaded and sharing never changes rewards or learning records.
+  const btnPhoto = document.getElementById('btn-photo');
+  const defeatShareChip = document.getElementById('defeat-share-chip');
+  const defeatShareLabel = document.getElementById('defeat-share-label');
+  const photoDialog = document.getElementById('photo-dialog');
+  const photoPreview = document.getElementById('photo-card-preview');
+  const photoStatus = document.getElementById('photo-card-status');
+  const btnPhotoShare = document.getElementById('btn-photo-share');
+  const btnPhotoDownload = document.getElementById('btn-photo-download');
+  const btnPhotoCopy = document.getElementById('btn-photo-copy');
+  const pendingSceneCaptures = [];
+  let currentPhotoCard = null;
+  let currentPhotoObjectUrl = '';
+  let defeatChipTimer = null;
+  let photoCaptureBusy = false;
+
+  /*PHOTO-CARD-START*/
+  function photoCoverCrop(srcW, srcH, dstW, dstH, focalY) {
+    const sw = Math.max(1, Number(srcW) || 1);
+    const sh = Math.max(1, Number(srcH) || 1);
+    const dw = Math.max(1, Number(dstW) || 1);
+    const dh = Math.max(1, Number(dstH) || 1);
+    const scale = Math.max(dw / sw, dh / sh);
+    const cropW = Math.min(sw, dw / scale);
+    const cropH = Math.min(sh, dh / scale);
+    const fy = Math.max(0, Math.min(1, Number(focalY == null ? 0.42 : focalY)));
+    return {
+      sx: Math.max(0, (sw - cropW) / 2),
+      sy: Math.max(0, Math.min(sh - cropH, sh * fy - cropH / 2)),
+      sw: cropW,
+      sh: cropH
+    };
+  }
+  function cleanPhotoText(value, fallback, maxLen) {
+    const text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    const out = text || fallback || '';
+    return out.length > maxLen ? out.slice(0, Math.max(0, maxLen - 1)) + '…' : out;
+  }
+  function normalizePhotoMeta(meta) {
+    const m = meta || {};
+    const kind = m.kind === 'defeat' ? 'defeat' : 'photo';
+    return {
+      kind,
+      badge: cleanPhotoText(m.badge, kind === 'defeat' ? 'BOSS CLEAR' : 'SHIBUYA PHOTO', 24),
+      headline: cleanPhotoText(m.headline, kind === 'defeat' ? '보스 격파!' : '시부야에서 한 컷', 42),
+      subline: cleanPhotoText(m.subline, '3D 시부야에서 일본어 단어 수집 중', 64),
+      stats: cleanPhotoText(m.stats, '', 72),
+      dateLabel: cleanPhotoText(m.dateLabel, '', 24)
+    };
+  }
+  function photoCardText(meta) {
+    const m = normalizePhotoMeta(meta);
+    const lines = [
+      m.kind === 'defeat' ? `⚔️ ${m.headline}` : `📸 ${m.headline}`,
+      m.subline
+    ];
+    if (m.stats) lines.push(m.stats);
+    lines.push('3D 시부야를 돌아다니며 일본어 단어를 모으는 게임, 시부야 코토바');
+    lines.push('https://haru83.github.io/shibuya-kotoba/');
+    return lines.join('\n');
+  }
+  function photoFileName(meta, date) {
+    const m = normalizePhotoMeta(meta);
+    const d = date && typeof date.getFullYear === 'function' ? date : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `shibuya-kotoba-${m.kind}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+  }
+  /*PHOTO-CARD-END*/
+
+  function renderScene() {
+    renderer.render(scene, camera);
+    if (!pendingSceneCaptures.length) return;
+    const waiters = pendingSceneCaptures.splice(0, pendingSceneCaptures.length);
+    let copy = null;
+    let error = null;
+    try {
+      const src = renderer.domElement;
+      const scale = Math.min(1, 1400 / Math.max(src.width || 1, src.height || 1));
+      copy = document.createElement('canvas');
+      copy.width = Math.max(1, Math.round((src.width || 1) * scale));
+      copy.height = Math.max(1, Math.round((src.height || 1) * scale));
+      const g = copy.getContext('2d');
+      if (!g) throw new Error('2d canvas unavailable');
+      g.drawImage(src, 0, 0, copy.width, copy.height);
+    } catch (err) {
+      error = err;
+    }
+    waiters.forEach((waiter) => {
+      if (error) waiter.reject(error);
+      else waiter.resolve(copy);
+    });
+  }
+  function captureSceneCanvas() {
+    return new Promise((resolve, reject) => {
+      pendingSceneCaptures.push({ resolve, reject });
+    });
+  }
+  function photoStatsLine() {
+    const p = Study && Study.profile ? Study.profile : {};
+    const parts = [`Lv.${Math.max(1, Number(p.level) || 1)}`];
+    if (p.streakDays) parts.push(`연속 ${p.streakDays}일`);
+    try {
+      const vocab = Study && Study.db && Study.db.vocab;
+      if (vocab && vocab.length && window.KotobaDaily && window.KotobaDaily.codexStats) {
+        const codex = window.KotobaDaily.codexStats(vocab);
+        parts.push(`도감 ${codex.owned}/${codex.total}`);
+      }
+    } catch (e) { /* stats are decorative */ }
+    if (Number.isFinite(Number(p.purifiedPct))) {
+      parts.push(`정화 ${Math.round(Number(p.purifiedPct))}%`);
+    }
+    return parts.join(' · ');
+  }
+  function photoLocationLabel() {
+    if (state.mode === 'interior' && state.activeShop) {
+      return state.activeShop.nameKo || state.activeShop.nameJa || '시부야 상점';
+    }
+    if (state.mode === 'dungeon') return `지하 미궁 ${state.dungeonFloor || 1}층`;
+    if (state.mode === 'outskirts') return '요요기 숲길';
+    if (state.mode === 'boss') return 'METRO OVERLORD 결전';
+    if (state.mode === 'purge') return '시부야역 봉인 정화';
+    if (state.mode === 'dialogue') return '시부야 회화';
+    return '시부야 거리';
+  }
+  function photoMomentLabel() {
+    const time = currentTimeMode === 'night' ? '밤'
+      : currentTimeMode === 'sunset' ? '노을' : '낮';
+    const weather = currentWeather === 'rain' ? '비'
+      : currentWeather === 'snow' ? '눈' : '맑음';
+    return `${time} · ${weather}`;
+  }
+  function photoDateLabel() {
+    try {
+      return new Date().toLocaleDateString('ko-KR', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric'
+      });
+    } catch (e) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
+  function currentPhotoMeta() {
+    return normalizePhotoMeta({
+      kind: 'photo',
+      badge: 'SHIBUYA PHOTO',
+      headline: '시부야에서 한 컷',
+      subline: `${photoLocationLabel()} · ${photoMomentLabel()}`,
+      stats: photoStatsLine(),
+      dateLabel: photoDateLabel()
+    });
+  }
+  function defeatPhotoMeta(nameJa, nameKo, floor) {
+    const name = [nameJa, nameKo && nameKo !== nameJa ? `(${nameKo})` : '']
+      .filter(Boolean).join(' ');
+    return normalizePhotoMeta({
+      kind: 'defeat',
+      badge: 'BOSS CLEAR',
+      headline: `${name || '보스'} 격파!`,
+      subline: floor ? `지하 미궁 ${floor}층 수호자 격파 · ${photoMomentLabel()}`
+        : `시부야 해방 · ${photoMomentLabel()}`,
+      stats: photoStatsLine(),
+      dateLabel: photoDateLabel()
+    });
+  }
+  function roundedRectPath(g, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + rr, y);
+    g.lineTo(x + w - rr, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + rr);
+    g.lineTo(x + w, y + h - rr);
+    g.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    g.lineTo(x + rr, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - rr);
+    g.lineTo(x, y + rr);
+    g.quadraticCurveTo(x, y, x + rr, y);
+    g.closePath();
+  }
+  function fitCanvasText(g, text, maxWidth, startSize, weight) {
+    let size = startSize;
+    while (size > 18) {
+      g.font = `${weight || 900} ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      if (g.measureText(text).width <= maxWidth) break;
+      size -= 2;
+    }
+    return size;
+  }
+  function composePhotoCard(source, meta) {
+    const m = normalizePhotoMeta(meta);
+    const card = document.createElement('canvas');
+    card.width = 1200;
+    card.height = 630;
+    const g = card.getContext('2d');
+    if (!g) throw new Error('2d canvas unavailable');
+    g.fillStyle = '#0b1026';
+    g.fillRect(0, 0, card.width, card.height);
+    const crop = photoCoverCrop(source.width, source.height, card.width, card.height, 0.42);
+    g.drawImage(source, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, card.width, card.height);
+
+    const shade = g.createLinearGradient(0, 250, 0, 630);
+    shade.addColorStop(0, 'rgba(5,8,24,0)');
+    shade.addColorStop(0.52, 'rgba(5,8,24,0.42)');
+    shade.addColorStop(1, 'rgba(5,8,24,0.94)');
+    g.fillStyle = shade;
+    g.fillRect(0, 250, card.width, 380);
+    g.strokeStyle = m.kind === 'defeat' ? '#ffd53d' : '#00f0ff';
+    g.lineWidth = 10;
+    g.strokeRect(5, 5, card.width - 10, card.height - 10);
+
+    g.textBaseline = 'alphabetic';
+    g.font = '900 25px system-ui, -apple-system, "Segoe UI", sans-serif';
+    const badgeW = Math.ceil(g.measureText(m.badge).width) + 42;
+    g.fillStyle = m.kind === 'defeat' ? '#ffd53d' : '#ff2a7a';
+    roundedRectPath(g, 44, 40, badgeW, 48, 24);
+    g.fill();
+    g.fillStyle = m.kind === 'defeat' ? '#231b18' : '#ffffff';
+    g.fillText(m.badge, 65, 73);
+
+    g.textAlign = 'right';
+    g.font = '900 31px system-ui, -apple-system, "Segoe UI", sans-serif';
+    g.fillStyle = '#ffffff';
+    g.shadowColor = 'rgba(0,0,0,0.55)';
+    g.shadowBlur = 10;
+    g.fillText('시부야 코토바', 1156, 72);
+    g.shadowBlur = 0;
+    g.textAlign = 'left';
+
+    fitCanvasText(g, m.headline, 1050, 66, 900);
+    g.fillStyle = '#ffffff';
+    g.shadowColor = 'rgba(0,0,0,0.65)';
+    g.shadowBlur = 14;
+    g.fillText(m.headline, 48, 500);
+    g.shadowBlur = 0;
+
+    fitCanvasText(g, m.subline, 1050, 31, 800);
+    g.fillStyle = '#c9f7ff';
+    g.fillText(m.subline, 50, 545);
+
+    if (m.stats) {
+      g.font = '800 25px system-ui, -apple-system, "Segoe UI", sans-serif';
+      const statsW = Math.ceil(g.measureText(m.stats).width) + 36;
+      g.fillStyle = 'rgba(5,8,24,0.72)';
+      roundedRectPath(g, 48, 562, statsW, 42, 21);
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.42)';
+      g.lineWidth = 2;
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.fillText(m.stats, 66, 591);
+    }
+
+    g.textAlign = 'right';
+    g.font = '800 23px system-ui, -apple-system, "Segoe UI", sans-serif';
+    g.fillStyle = '#ffffff';
+    g.fillText('haru83.github.io/shibuya-kotoba', 1152, 591);
+    if (m.dateLabel) {
+      g.font = '700 21px system-ui, -apple-system, "Segoe UI", sans-serif';
+      g.fillStyle = 'rgba(255,255,255,0.82)';
+      g.fillText(m.dateLabel, 1152, 558);
+    }
+    g.textAlign = 'left';
+    return card;
+  }
+  function canvasToPngBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      if (canvas.toBlob) {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('PNG encoding failed'));
+        }, 'image/png');
+        return;
+      }
+      try {
+        const data = canvas.toDataURL('image/png');
+        const bytes = atob(data.split(',')[1] || '');
+        const arr = new Uint8Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+        resolve(new Blob([arr], { type: 'image/png' }));
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+  async function capturePhotoCard(meta) {
+    const m = normalizePhotoMeta(meta || currentPhotoMeta());
+    const source = await captureSceneCanvas();
+    const canvas = composePhotoCard(source, m);
+    const blob = await canvasToPngBlob(canvas);
+    const fileName = photoFileName(m, new Date());
+    const file = typeof File === 'function'
+      ? new File([blob], fileName, { type: 'image/png' })
+      : blob;
+    if (!file.name) {
+      try { Object.defineProperty(file, 'name', { value: fileName }); } catch (e) { /* download fallback names it */ }
+    }
+    return { meta: m, blob, file, fileName, text: photoCardText(m) };
+  }
+  function setPhotoStatus(message) {
+    if (photoStatus) photoStatus.textContent = message;
+  }
+  function openPhotoPreview(card) {
+    if (!card || !photoDialog || !photoPreview) return false;
+    currentPhotoCard = card;
+    if (currentPhotoObjectUrl) URL.revokeObjectURL(currentPhotoObjectUrl);
+    currentPhotoObjectUrl = URL.createObjectURL(card.blob);
+    photoPreview.src = currentPhotoObjectUrl;
+    photoPreview.alt = `${card.meta.headline} 공유 카드 미리보기`;
+    setPhotoStatus(card.meta.kind === 'defeat'
+      ? '격파 순간을 담은 카드예요. 이미지로 공유하거나 PNG로 저장할 수 있어요.'
+      : 'HUD 없는 3D 장면으로 만든 1200×630 카드예요.');
+    if (defeatShareChip) defeatShareChip.classList.add('hidden');
+    if (defeatChipTimer) { clearTimeout(defeatChipTimer); defeatChipTimer = null; }
+    try {
+      if (!photoDialog.open) photoDialog.showModal();
+    } catch (e) {
+      photoDialog.setAttribute('open', '');
+    }
+    return true;
+  }
+  async function openCurrentPhotoCard() {
+    if (photoCaptureBusy || state.mode === 'title') return;
+    photoCaptureBusy = true;
+    if (btnPhoto) btnPhoto.disabled = true;
+    try {
+      const card = await capturePhotoCard(currentPhotoMeta());
+      openPhotoPreview(card);
+      if (Sound.ui) Sound.ui();
+    } catch (err) {
+      console.warn('KotobaGame photo capture failed:', err);
+      showToast('사진 카드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.', 3600);
+    } finally {
+      photoCaptureBusy = false;
+      if (btnPhoto) btnPhoto.disabled = false;
+    }
+  }
+  function queueDefeatShare(meta) {
+    // Capture on the next rendered frame, but never interrupt the
+    // reward flow with a modal: a short-lived chip offers the card.
+    capturePhotoCard(meta).then((card) => {
+      currentPhotoCard = card;
+      if (!defeatShareChip || !defeatShareLabel) return;
+      defeatShareLabel.textContent = `${card.meta.headline} 카드 공유하기`;
+      defeatShareChip.classList.remove('hidden');
+      if (defeatChipTimer) clearTimeout(defeatChipTimer);
+      defeatChipTimer = setTimeout(() => {
+        defeatShareChip.classList.add('hidden');
+        defeatChipTimer = null;
+      }, 15000);
+    }).catch((err) => {
+      console.warn('KotobaGame defeat card capture failed:', err);
+    });
+  }
+  if (btnPhoto) btnPhoto.addEventListener('click', openCurrentPhotoCard);
+  if (defeatShareChip) {
+    defeatShareChip.addEventListener('click', () => {
+      if (currentPhotoCard) openPhotoPreview(currentPhotoCard);
+    });
+  }
+  if (btnPhotoShare) {
+    btnPhotoShare.addEventListener('click', async () => {
+      if (!currentPhotoCard) return;
+      btnPhotoShare.disabled = true;
+      try {
+        if (window.KotobaDaily && window.KotobaDaily.shareFile) {
+          const result = await window.KotobaDaily.shareFile(
+            currentPhotoCard.file, currentPhotoCard.text, btnPhotoShare, currentPhotoCard.meta.kind);
+          setPhotoStatus(result === 'shared' ? '공유했어요.'
+            : result === 'cancelled' ? '공유를 취소했어요. 카드는 그대로 남아 있어요.'
+              : '이 브라우저에서는 파일 공유가 안 돼 PNG로 저장했어요.');
+        } else {
+          setPhotoStatus('공유 기능을 불러오지 못했어요. PNG 저장을 이용해 주세요.');
+        }
+      } finally {
+        btnPhotoShare.disabled = false;
+      }
+    });
+  }
+  if (btnPhotoDownload) {
+    btnPhotoDownload.addEventListener('click', () => {
+      if (!currentPhotoCard) return;
+      if (window.KotobaDaily && window.KotobaDaily.downloadFile) {
+        window.KotobaDaily.downloadFile(currentPhotoCard.file, btnPhotoDownload);
+      }
+      setPhotoStatus('PNG 저장을 시작했어요.');
+    });
+  }
+  if (btnPhotoCopy) {
+    btnPhotoCopy.addEventListener('click', async () => {
+      if (!currentPhotoCard) return;
+      try {
+        await navigator.clipboard.writeText(currentPhotoCard.text);
+        setPhotoStatus('공유 문구를 복사했어요.');
+      } catch (e) {
+        setPhotoStatus('문구 복사에 실패했어요. 이미지 공유나 PNG 저장을 이용해 주세요.');
+      }
+    });
+  }
+  if (photoDialog) {
+    photoDialog.addEventListener('close', () => {
+      if (currentPhotoObjectUrl) {
+        URL.revokeObjectURL(currentPhotoObjectUrl);
+        currentPhotoObjectUrl = '';
+      }
+      if (photoPreview) photoPreview.removeAttribute('src');
+    });
+  }
+
+
   // --- New-word collect card (F-2): queued, 1.4s each, pentatonic pitch
   // ladder for consecutive pickups within a 3s window. ---
   const wordCardEl = document.getElementById('word-card');
@@ -2537,6 +2951,7 @@
             } else if (floor === 20) {
               showToast('20층 언령대마왕 격파! 시부야 지하 미궁 완전 제패!');
             }
+            queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, floor));
           }
         },
         { finisher, knockMult: finisher ? 2.0 : 1.0 }
@@ -2743,7 +3158,11 @@
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), label, kind),
         onKill: (def, yenDrop, farmMult) => { if (Study) Study.awardReward({ xp: Math.max(1, Math.round(def.xp * (farmMult || 1))), yen: 0 }); },
         onLadderFound: (nextF) => showToast(`${nextF}층 계단 출현!`),
-        onBossDefeated: (def) => { bossHud.classList.add('hidden'); showToast(`${def.nameJa} 격파!`); }
+        onBossDefeated: (def, floor) => {
+          bossHud.classList.add('hidden');
+          showToast(`${def.nameJa} 격파!`);
+          queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, floor));
+        }
       });
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
@@ -3468,7 +3887,17 @@
       state.purifiedPct = 100;
       showToast('METRO OVERLORD 격파! 시부야 해방 완료! (+¥6,000)');
     }
-    setTimeout(() => returnToWorld(), 2400);
+    queueDefeatShare(defeatPhotoMeta('METRO OVERLORD', '메트로 오버로드', 0));
+    const scheduleReturn = () => {
+      // Reading/sharing the defeat card pauses the game; do not pull
+      // the world out from under the preview while it is open.
+      if (photoDialog && photoDialog.open) {
+        setTimeout(scheduleReturn, 700);
+        return;
+      }
+      returnToWorld();
+    };
+    setTimeout(scheduleReturn, 2400);
   }
   function checkBossStagger() {
     const b = state.boss;
@@ -4430,6 +4859,7 @@
     }
     if (e.code === 'KeyH' && !e.repeat) useQuickPotion();
     if (e.code === 'KeyP') openPhone('home');
+    if (e.code === 'KeyC' && !e.repeat && state.mode !== 'title') openCurrentPhotoCard();
     if (e.code === 'KeyM' && !e.repeat) { const mm = document.getElementById('minimap-wrap'); if (mm) mm.click(); }
     if (e.code === 'Escape') { const cp = document.getElementById('controls-panel'); if (cp && !cp.classList.contains('hidden')) cp.classList.add('hidden'); }
   });
@@ -5065,6 +5495,7 @@
                 const r = Study.awardReward({ xp: def.xp, stamps: 3, yen: Math.round(def.yen * ((window.KotobaRpgData && window.KotobaRpgData.BALANCE && window.KotobaRpgData.BALANCE.MOB_YEN_MULT) || 0.4)), purified: 10 });
                 handleStudyReward(r, `${fl}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!`);
               }
+              queueDefeatShare(defeatPhotoMeta(def.nameJa, def.nameKo, fl));
             }
           });
         } else if (target.mode === 'boss') {
@@ -5905,16 +6336,16 @@
     }
     const uiPaused = isUiPauseOpen();
     syncUiPause(uiPaused);
-    if (uiPaused) { renderer.render(scene, camera); return; }
+    if (uiPaused) { renderScene(); return; }
     updateTimeCycle(rawDt);
     updateRain(rawDt);
     fpsAccum += rawDt; fpsFrames++;
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 
     updateHitParticles(rawDt);
-    if (state.dead) { renderer.render(scene, camera); return; }
+    if (state.dead) { renderScene(); return; }
     if (onboarding.labelEl && state.mode !== 'world') onboarding.labelEl.style.display = 'none';
-    if (state.hitstop > 0 && !isMotionReduced()) { state.hitstop -= rawDt; renderer.render(scene, camera); return; }
+    if (state.hitstop > 0 && !isMotionReduced()) { state.hitstop -= rawDt; renderScene(); return; }
     if (state.hitstop > 0) state.hitstop = 0;
 
     // 100ms input buffer consumption + combo-string window.
@@ -6143,7 +6574,7 @@
       updatePurgeMode(dt, rawDt);
     }
 
-    renderer.render(scene, camera);
+    renderScene();
   }
 
   function updatePlayerMovement(dt) {
@@ -6998,6 +7429,8 @@
     handleStudyReward,
     updateHudBars,
     spawnWorldEnemies,
+    capturePhotoCard,
+    openCurrentPhotoCard,
     getQuality,
     getState: () => state
   };
@@ -7027,6 +7460,10 @@
     _isUiPauseOpen: isUiPauseOpen,
     _seatedHealStep: seatedHealStep,
     _slashDamage: slashDamage,
+    _photoCoverCrop: photoCoverCrop,
+    _photoCardText: photoCardText,
+    _photoFileName: photoFileName,
+    _normalizePhotoMeta: normalizePhotoMeta,
     _enemyScale: enemyScale,
     startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
     enterShop, exitShop, enterOutskirts, enterDungeon, healPlayer,

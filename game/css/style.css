@@ -3996,3 +3996,86 @@ body.reduce-motion .purge-fill,
 body.reduce-motion #phone-prog-fill,
 body.reduce-motion .lt-bar-fill,
 body.reduce-motion .item-pill-btn { transition: none; }
+
+
+/* Cycle 56: photo / boss-clear share card. The capture itself is
+   WebGL-only (no HUD); these styles cover the entry chip + preview. */
+.defeat-share-chip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(132px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 24;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(88vw, 420px);
+  padding: 10px 16px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gold), #ffb703);
+  color: #231b18;
+  box-shadow: 3px 3px 0 var(--ink), 0 8px 22px rgba(0, 0, 0, 0.28);
+  font: inherit;
+  font-size: calc(13px * var(--ui-font-scale));
+  font-weight: 900;
+  cursor: pointer;
+  animation: defeatChipIn 0.32s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.defeat-share-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes defeatChipIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.94); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+body.reduce-motion .defeat-share-chip { animation: none; }
+dialog.photo-dialog { width: min(680px, 96vw); }
+.photo-dialog-body { display: flex; flex-direction: column; gap: 12px; }
+.photo-card-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  background: #0b1026;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.photo-card-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(12.5px * var(--ui-font-scale));
+  line-height: 1.5;
+  text-align: center;
+}
+.photo-card-actions {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 8px;
+}
+.photo-card-btn {
+  min-height: 46px;
+  padding: 9px 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  box-shadow: 3px 3px 0 var(--ink);
+  font: inherit;
+  font-size: calc(13px * var(--ui-font-scale));
+  font-weight: 900;
+  cursor: pointer;
+}
+.photo-card-btn.primary {
+  background: linear-gradient(135deg, var(--pink), #ff7a59);
+  color: #fff;
+}
+.photo-card-btn:disabled { opacity: 0.55; cursor: wait; }
+@media (orientation: portrait) {
+  .utility-row { flex-wrap: wrap; justify-content: flex-end; max-width: 176px; }
+  .defeat-share-chip { bottom: calc(148px + env(safe-area-inset-bottom)); }
+}
+@media (orientation: portrait) and (max-width: 380px) {
+  .photo-card-actions { grid-template-columns: 1fr 1fr; }
+  .photo-card-btn.primary { grid-column: 1 / -1; }
+}

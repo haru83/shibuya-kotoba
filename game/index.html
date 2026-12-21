@@ -26,23 +26,23 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=c66">
-  <script defer src="js/lib/three.min.js?v=c66"></script>
-  <script defer src="js/data.js?v=c66"></script>
-  <script defer src="js/voice-manifest.js?v=c66"></script>
-  <script defer src="js/audio.js?v=c66"></script>
-  <script defer src="js/save-sync.js?v=c66"></script>
-  <script defer src="js/study-engine.js?v=c66"></script>
+  <link rel="stylesheet" href="css/style.css?v=c67">
+  <script defer src="js/lib/three.min.js?v=c67"></script>
+  <script defer src="js/data.js?v=c67"></script>
+  <script defer src="js/voice-manifest.js?v=c67"></script>
+  <script defer src="js/audio.js?v=c67"></script>
+  <script defer src="js/save-sync.js?v=c67"></script>
+  <script defer src="js/study-engine.js?v=c67"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c66"></script>
-  <script defer src="js/asset-loader.js?v=c66"></script>
-  <script defer src="js/shibuya-map.js?v=c66"></script>
-  <script defer src="js/shibuya-props.js?v=c66"></script>
-  <script defer src="js/npc-system.js?v=c66"></script>
-  <script defer src="js/game.js?v=c66"></script>
-  <script defer src="js/boot-loader.js?v=c66"></script>
-  <script defer src="js/pwa-install.js?v=c66"></script>
-  <script defer src="js/daily-share.js?v=c66"></script>
+  <script defer src="js/toon.js?v=c67"></script>
+  <script defer src="js/asset-loader.js?v=c67"></script>
+  <script defer src="js/shibuya-map.js?v=c67"></script>
+  <script defer src="js/shibuya-props.js?v=c67"></script>
+  <script defer src="js/npc-system.js?v=c67"></script>
+  <script defer src="js/game.js?v=c67"></script>
+  <script defer src="js/boot-loader.js?v=c67"></script>
+  <script defer src="js/pwa-install.js?v=c67"></script>
+  <script defer src="js/daily-share.js?v=c67"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -90,6 +90,8 @@
       <symbol id="k-ico-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
       <symbol id="k-ico-play" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19" fill="currentColor" stroke="none"/></symbol>
       <symbol id="k-ico-note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="16.5" r="2.5"/></symbol>
+      <symbol id="k-ico-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+      <symbol id="k-ico-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6m-7.6 7 7.6 4.6"/></symbol>
     </defs>
   </svg>
   <div id="game-root">
@@ -217,6 +219,7 @@
             <button id="btn-time" class="util-btn active" type="button" title="낮 / 노을 / 밤 시간대 전환" aria-label="시간대 전환"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sun"></use></svg></button>
             <button id="btn-furigana" class="util-btn active" type="button" title="후리가나 토글" aria-label="후리가나 토글">あ</button>
             <button id="btn-audio" class="util-btn active" type="button" title="사운드 토글" aria-label="사운드 토글"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-note"></use></svg></button>
+            <button id="btn-photo" class="util-btn" type="button" title="현재 장면 사진 카드 만들기 (C)" aria-label="사진 카드 만들기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-camera"></use></svg></button>
             <button id="btn-controls" class="util-btn" type="button" title="조작 설정 (카메라 감도·자동 정렬)" aria-label="조작 설정"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-compass"></use></svg></button>
             <button id="btn-phone" class="util-btn phone-btn" type="button" title="KOTOBA OS 학습 스마트폰" aria-label="학습 스마트폰 열기">
               <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-phone"></use></svg><span id="phone-badge" class="phone-badge hidden">0</span>
@@ -278,6 +281,10 @@
 
       <!-- TOAST NOTIFICATION -->
       <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+      <button id="defeat-share-chip" class="defeat-share-chip hidden" type="button">
+        <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-share"></use></svg>
+        <span id="defeat-share-label">격파 카드 공유하기</span>
+      </button>
 
       <!-- LOW HP VIGNETTE (cycle 25) -->
       <div id="low-hp-vignette" class="low-hp-vignette hidden" aria-hidden="true"></div>
@@ -542,6 +549,25 @@
         </form>
       </div>
       <div id="map-dialog-body" class="dialog-body"></div>
+    </dialog>
+
+    <!-- NATIVE MODAL DIALOG: PHOTO / BOSS-CLEAR SHARE CARD (cycle 56) -->
+    <dialog id="photo-dialog" class="study-dialog photo-dialog" closedby="any" aria-labelledby="photo-dialog-title">
+      <div class="dialog-header">
+        <h1 id="photo-dialog-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-camera"></use></svg> 사진 카드</h1>
+        <form method="dialog">
+          <button class="phone-close" value="cancel" aria-label="사진 카드 닫기">✕</button>
+        </form>
+      </div>
+      <div class="dialog-body photo-dialog-body">
+        <img id="photo-card-preview" class="photo-card-preview" alt="시부야 코토바 사진 공유 카드 미리보기">
+        <p id="photo-card-status" class="photo-card-status" role="status" aria-live="polite">HUD 없는 3D 장면으로 만든 1200×630 카드예요.</p>
+        <div class="photo-card-actions">
+          <button id="btn-photo-share" class="photo-card-btn primary" type="button">이미지 공유하기</button>
+          <button id="btn-photo-download" class="photo-card-btn" type="button">PNG 저장</button>
+          <button id="btn-photo-copy" class="photo-card-btn" type="button">문구 복사</button>
+        </div>
+      </div>
     </dialog>
 
     <!-- NATIVE MODAL DIALOG: RPG QUEST BOARD, BAG, FORGE & DUNGEON ELEVATOR -->

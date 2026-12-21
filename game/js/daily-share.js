@@ -138,6 +138,45 @@
     // 분석 도구(F1) 도입 시 연결할 훅 자리: 이벤트만 발행하고 도구는 아직 없음
     try { window.dispatchEvent(new CustomEvent('kotoba:share-click', { detail: { kind: kind } })); } catch (e) {}
   }
+  function downloadFile(file, btn) {
+    var url = URL.createObjectURL(file);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = file.name || 'shibuya-kotoba.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    if (btn) {
+      var old = btn.textContent;
+      btn.textContent = 'PNG를 저장했어요';
+      setTimeout(function () { btn.textContent = old; }, 1800);
+    }
+    return Promise.resolve('downloaded');
+  }
+  // Cycle 56: file sharing is narrower than text sharing. Validate
+  // the exact payload with canShare({files}); unsupported browsers
+  // get the PNG download instead of a failed share sheet.
+  function shareFile(file, text, btn, kind) {
+    trackShare(kind || 'photo');
+    var payload = { title: '시부야 코토바', text: text, files: [file] };
+    var canShareFiles = false;
+    try {
+      canShareFiles = !!(navigator.share && navigator.canShare && navigator.canShare(payload));
+    } catch (e) { canShareFiles = false; }
+    if (!canShareFiles) return downloadFile(file, btn);
+    return navigator.share(payload).then(function () {
+      if (btn) {
+        var old = btn.textContent;
+        btn.textContent = '공유 완료!';
+        setTimeout(function () { btn.textContent = old; }, 1800);
+      }
+      return 'shared';
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') return 'cancelled';
+      return downloadFile(file, btn);
+    });
+  }
   function shareText(text, btn, kind) {
     trackShare(kind || 'result');
     function toast(msg) {
@@ -472,7 +511,7 @@
 
   // 테스트/검증용 공개 API
   window.KotobaDaily = {
-    shareText: shareText,
+    shareText: shareText, shareFile: shareFile, downloadFile: downloadFile,
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
     buildShareText: buildShareText, buildInviteText: buildInviteText, codexStats: codexStats,
     todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL,
