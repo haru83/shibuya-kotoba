@@ -4819,3 +4819,45 @@ body .shiba-stage-actions .mini-pill-btn {
   background: var(--paper); border: 1px solid var(--paper-edge);
   color: var(--ink); font-weight: 800; cursor: pointer;
 }
+
+/* Cycle 81 capture pass: unreachable content reaches the codex.
+   Grammar comparison points read as quiet paper rows inside the
+   card (pattern + meaning, connection/nuance meta, example), the
+   tip and idiom origin sit on a soft matcha strip instead of
+   shouting, and diary grammar points reuse the mini-card. */
+body .grammar-compare-row {
+  margin-top: 8px;
+  padding: 9px 11px;
+  background: var(--paper-2, #f7efdd);
+  border: 1px solid var(--paper-edge, rgba(226, 208, 178, 0.9));
+  border-radius: 13px;
+}
+body .grammar-compare-head {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+}
+body .grammar-compare-head strong {
+  font-family: var(--font-jp); color: var(--ink);
+  font-size: calc(14px * var(--ui-font-scale, 1));
+}
+body .grammar-compare-head span {
+  color: var(--matcha-deep); font-weight: 700; line-height: 1.55;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+}
+body .grammar-compare-meta {
+  margin-top: 3px; color: var(--ink-soft); line-height: 1.6;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+}
+body .grammar-tip,
+body .idiom-origin {
+  margin-top: 8px;
+  padding: 8px 11px;
+  background: #eef5f1;
+  border-radius: 13px;
+  color: #285c3a;
+  font-weight: 700;
+  line-height: 1.6;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+}
+body .diary-grammar-row { margin-top: 8px; }
+body .jlpt-tag { white-space: nowrap; align-self: center; }
+body .phone-card-head .card-jp { min-width: 0; }

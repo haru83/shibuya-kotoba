@@ -1038,6 +1038,15 @@
             ${(diary.vocabulary || []).map((v) => `<div class="enc-vocab-chip"><span><strong>${Study.escapeHtml(v.word)}</strong> (${Study.escapeHtml(v.reading || '')}) — ${Study.escapeHtml(v.meaning)}</span><button type="button" class="mini-pill-btn btn-say-word" data-text="${Study.escapeHtml(wordTtsText(v.word, v.reading))}" aria-label="단어 발음 듣기">${ico('volume')}</button></div>`).join('')}
           </div>
         </section>
+        ${(diary.grammarPoints || []).length ? `
+        <section class="enc-section diary-grammar-section">
+          <h2 class="enc-sec-title">${ico('book')} 문법 포인트 (${diary.grammarPoints.length})</h2>
+          ${diary.grammarPoints.map((g) => `
+          <div class="enc-mini-card diary-grammar-row">
+            <strong>${Study.escapeHtml(g.rule)}</strong>
+            <p>${Study.escapeHtml(g.explanation)}</p>
+          </div>`).join('')}
+        </section>` : ''}
         <section class="enc-section">
           <h2 class="enc-sec-title">${ico('target')} 독해 확인 퀴즈</h2>
           ${quizHtml}
@@ -1916,32 +1925,75 @@
         `;
       }).join('');
     } else if (activeLearnSub === 'grammar') {
-      const filtered = Study.db.grammar.filter((g) => !qLower || g.title.toLowerCase().includes(qLower) || g.summary.toLowerCase().includes(qLower));
+      // Cycle 81: the card rendered only summary/coreDifference and
+      // the FIRST comparison example. The 212 comparison points
+      // (pattern/meaning/connection/nuance/example), the tip, and a
+      // +review path existed in data/engine but were unreachable
+      // from the codex. Render every point; register with the same
+      // identity the sign quiz uses so the two paths dedupe.
+      const filtered = Study.db.grammar.filter((g) => !qLower
+        || g.title.toLowerCase().includes(qLower)
+        || g.summary.toLowerCase().includes(qLower)
+        || (g.categoryLabel || '').includes(qLower)
+        || (g.tip || '').toLowerCase().includes(qLower)
+        || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
+          || (c.meaning || '').toLowerCase().includes(qLower)));
       totalMatched = filtered.length;
-      listHtml = filtered.slice(0, learnLimit).map((g) => `
+      listHtml = filtered.slice(0, learnLimit).map((g) => {
+        const owned = Study.cardForEntry ? !!Study.cardForEntry({
+          word: g.title, reading: g.level, meaning: g.summary, cardType: 'grammar'
+        }) : false;
+        const compareHtml = (g.comparisonPoints || []).map((c) => `
+          <div class="grammar-compare-row">
+            <div class="grammar-compare-head"><strong>${Study.escapeHtml(c.pattern)}</strong><span>${Study.escapeHtml(c.meaning)}</span></div>
+            ${c.connection ? `<div class="grammar-compare-meta">접속: ${Study.escapeHtml(c.connection)}</div>` : ''}
+            ${c.keyNuance ? `<div class="grammar-compare-meta">${Study.escapeHtml(c.keyNuance)}</div>` : ''}
+            ${c.exampleJa ? `<div class="card-ex card-ex-strong">${Study.parseMonoRubyHtml(c.exampleJa, p.pitchAccentOn)}</div>` : ''}
+            ${c.exampleKo ? `<div class="card-ex">${Study.escapeHtml(c.exampleKo)}</div>` : ''}
+          </div>`).join('');
+        return `
         <div class="phone-card">
           <div class="phone-card-head">
             <span class="card-jp">${Study.escapeHtml(g.title)}</span>
-            <span class="jlpt-tag">${g.level}</span>
+            <div class="card-actions">
+              <span class="jlpt-tag">${g.level}</span>
+              <button type="button" class="mini-pill-btn btn-grammar-srs" data-gid="${g.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
+            </div>
           </div>
-          <div class="card-kr">${Study.escapeHtml(g.summary)}</div>
+          <div class="card-kr">${Study.escapeHtml(g.summary)} <small class="card-cat-tag">${Study.escapeHtml(g.categoryLabel || '')}</small></div>
           <div class="card-ex">${Study.escapeHtml(g.coreDifference)}</div>
-          ${g.comparisonPoints && g.comparisonPoints[0] ? `<div class="card-ex card-ex-strong">${Study.parseMonoRubyHtml(g.comparisonPoints[0].exampleJa, p.pitchAccentOn)}</div>` : ''}
-        </div>
-      `).join('');
+          ${compareHtml}
+          ${g.tip ? `<div class="grammar-tip">${Study.escapeHtml(String(g.tip).replace(/^💡\s*/, ''))}</div>` : ''}
+        </div>`;
+      }).join('');
     } else if (activeLearnSub === 'idioms') {
-      const filtered = Study.db.idioms.filter((i) => !qLower || i.idiom.includes(qLower) || i.actualMeaning.toLowerCase().includes(qLower));
+      // Cycle 81: originOrTip (63/100) was never rendered and there
+      // was no +review path; register with the sign-quiz identity.
+      const filtered = Study.db.idioms.filter((i) => !qLower
+        || i.idiom.includes(qLower)
+        || i.actualMeaning.toLowerCase().includes(qLower)
+        || (i.literalMeaning || '').toLowerCase().includes(qLower)
+        || (i.originOrTip || '').toLowerCase().includes(qLower)
+        || (i.categoryLabel || '').includes(qLower));
       totalMatched = filtered.length;
-      listHtml = filtered.slice(0, learnLimit).map((i) => `
+      listHtml = filtered.slice(0, learnLimit).map((i) => {
+        const owned = Study.cardForEntry ? !!Study.cardForEntry({
+          word: i.idiom, reading: i.reading, meaning: i.actualMeaning, cardType: 'idiom'
+        }) : false;
+        return `
         <div class="phone-card">
           <div class="phone-card-head">
             <span class="card-jp">${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)}</span>
-            <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(i.idiom, i.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
+            <div class="card-actions">
+              <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(i.idiom, i.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
+              <button type="button" class="mini-pill-btn btn-idiom-srs" data-iid="${i.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
+            </div>
           </div>
           <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small class="card-muted-note">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
+          ${i.originOrTip ? `<div class="idiom-origin">${Study.escapeHtml(i.originOrTip)}</div>` : ''}
           <div class="card-ex">${Study.escapeHtml(i.exampleJa)} — ${Study.escapeHtml(i.exampleKo)}</div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     } else if (activeLearnSub === 'keigo') {
       const filtered = Study.db.keigo.filter((l) => !qLower || l.title.toLowerCase().includes(qLower) || l.category.includes(qLower));
       totalMatched = filtered.length;
@@ -2066,6 +2118,45 @@
         // meaning/example appear immediately instead of a bare checkmark.
         if (added) renderLearnTab();
         else { btn.textContent = '있음'; btn.disabled = true; }
+      });
+    });
+
+    // Cycle 81: grammar/idiom +review from the codex. Entry shape
+    // mirrors the sign-quiz srsWord so collecting here and meeting
+    // the same item on a billboard land on one card.
+    phoneBody.querySelectorAll('.btn-grammar-srs').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const g = Study.db.grammar.find((x) => x.id === btn.dataset.gid);
+        if (!g) return;
+        const first = (g.comparisonPoints || [])[0];
+        const added = Study.registerWord({
+          word: g.title, reading: g.level, meaning: g.summary,
+          exampleJa: first ? first.exampleJa.replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '',
+          exampleReading: first ? first.exampleJa.replace(/\[([^|]+)\|([^\]]+)\]/g, '$2') : '',
+          exampleKo: first ? first.exampleKo : '',
+          source: '헷갈리는 문법', cardType: 'grammar',
+          categoryLabel: g.categoryLabel || ''
+        });
+        Sound.ui();
+        btn.textContent = added ? '✓ 등록됨' : '복습 중';
+        btn.disabled = true;
+      });
+    });
+
+    phoneBody.querySelectorAll('.btn-idiom-srs').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const i = Study.db.idioms.find((x) => x.id === btn.dataset.iid);
+        if (!i) return;
+        const added = Study.registerWord({
+          word: i.idiom, reading: i.reading, meaning: i.actualMeaning,
+          exampleJa: i.exampleJa, exampleReading: i.exampleReading || '',
+          exampleKo: i.exampleKo,
+          source: `관용구 (${i.categoryLabel})`, cardType: 'idiom',
+          categoryLabel: i.categoryLabel || ''
+        });
+        Sound.ui();
+        btn.textContent = added ? '✓ 등록됨' : '복습 중';
+        btn.disabled = true;
       });
     });
 

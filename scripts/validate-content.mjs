@@ -1118,6 +1118,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('feedback dwell (dungeon continue, level-test misses, picked note) checked');
 }
 
+// Cycle 81: unreachable content. Grammar comparison points (212),
+// grammar tips, idiom originOrTip (63) and diary grammar points
+// (702) must stay rendered, and grammar/idiom cards must keep a
+// +review path from the codex.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const token of ['grammar-compare-row', 'grammar-tip',
+    'btn-grammar-srs', 'idiom-origin', 'btn-idiom-srs',
+    'diary-grammar-section', 'diary-grammar-row',
+    'g.comparisonPoints || []', 'i.originOrTip',
+    'diary.grammarPoints']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 81 wiring missing: ${token}`);
+  }
+  if (ui.includes('g.comparisonPoints[0] ?')) {
+    fatal.push('study-ui.js: cycle 81 first-comparison-only render returned');
+  }
+  for (const token of ['.grammar-compare-row', '.grammar-tip',
+    '.idiom-origin', '.diary-grammar-row']) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 81 styles missing: ${token}`);
+  }
+  console.log('unreachable content (grammar compare/tip, idiom origin, diary grammar, +review) checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
