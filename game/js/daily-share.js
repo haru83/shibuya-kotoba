@@ -373,7 +373,8 @@
         quizAttempt = quizAttemptFor(quizAttempt, st.date, st.results.length);
         var fb = document.getElementById('daily-feedback');
         if (btn.getAttribute('data-id') === cur.id) {
-          st.results.push(quizAttempt.attempted ? 1 : 2);
+          var wasAttempted = quizAttempt.attempted;
+          st.results.push(wasAttempted ? 1 : 2);
           if (st.results.length >= WORD_COUNT && st.startedAt) {
             st.finishedSec = Math.max(1, Math.round((Date.now() - st.startedAt) / 1000));
           }
@@ -390,7 +391,8 @@
             if (window.KotobaStudy.recordQuizOutcome) {
               window.KotobaStudy.recordQuizOutcome([{ word: cur.word, reading: cur.reading, meaning: cur.meaning,
                 exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',
-                categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel }], true, 'daily');
+                categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel }], true, 'daily',
+                wasAttempted ? { exposure: 'assisted' } : undefined);
             } else {
               window.KotobaStudy.registerWord({ word: cur.word, reading: cur.reading, meaning: cur.meaning,
                 exampleJa: cur.exampleJa, exampleKo: cur.exampleKo, source: '오늘의 단어',

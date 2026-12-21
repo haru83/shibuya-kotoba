@@ -22,7 +22,7 @@
   const QUIZ_SOURCE_LABELS = {
     sign: '간판 퀴즈', parry: '패링', keigo: '경어 퀴즈', anime: '애니 퀴즈',
     diary: '일기 퀴즈', leveltest: '레벨 테스트', daily: '오늘의 단어',
-    death: '사망 퀴즈', combat: '전투 회상'
+    death: '사망 퀴즈', combat: '전투 회상', chant: '영창'
   };
   const QUIZ_SIGNAL_COOLDOWN_MS = 5 * 60 * 1000;
   // Cycle 27 weekly goal: a Mon-Sun (KST) promise instead of a daily
@@ -1000,6 +1000,7 @@
         elapsedMs: Math.max(0, Math.floor(Number(e.elapsedMs) || 0)),
         hintUsed: e.hintUsed === true,
         source: QUIZ_SOURCE_LABELS[e.source] ? e.source : '',
+        exposure: ['assisted', 'exposed'].includes(e.exposure) ? e.exposure : '',
         at: typeof e.at === 'string' ? e.at : ''
       });
     }
@@ -2478,6 +2479,14 @@
     const cardType = cardTypeOf(card);
     for (const w of pool || []) {
       if (!w || !w[field] || seen.has(w[field])) continue;
+      // Cycle 45 (P1-4): never offer another correct answer — a
+      // synonym (same meaning) in word-choice modes, or a homophone's
+      // meaning (same reading) in listening mode.
+      if (card && w.word && card.word && w.word === card.word) continue;
+      if (field === 'word' && card && w.meaning && card.meaning
+        && String(w.meaning).trim() === String(card.meaning).trim()) continue;
+      if (field === 'meaning' && card && w.reading && card.reading
+        && normalizeKana(w.reading) === normalizeKana(card.reading)) continue;
       seen.add(w[field]);
       const wCat = cardCategoryLabel(w);
       // Cycle 35: same card type first — a grammar title must not
@@ -2539,6 +2548,7 @@
       elapsedMs: Math.max(0, Math.floor(Number(entry.elapsedMs) || 0)),
       hintUsed: entry.hintUsed === true,
       source: QUIZ_SOURCE_LABELS[entry.source] ? entry.source : '',
+      exposure: ['assisted', 'exposed'].includes(entry.exposure) ? entry.exposure : '',
       at: new Date().toISOString()
     };
     profile.reviewLog.push(rec);
@@ -2555,6 +2565,11 @@
     const byMode = {};
     const byWord = {};
     for (const e of log) {
+      // Cycle 45: an exposed correct answer (lesson just read) is not
+      // a memory measurement — keep it out of accuracy/weakness. An
+      // exposed miss stays: failing with the answer on screen is a
+      // strong forgetting signal.
+      if (e.exposure === 'exposed' && e.correct) continue;
       const key = e.source || e.mode;
       const m = byMode[key] || (byMode[key] = { mode: key, seen: 0, correct: 0 });
       m.seen++; if (e.correct) m.correct++;
@@ -2573,8 +2588,9 @@
       .sort((a, b) => (b.misses - a.misses) || (a.accuracy - b.accuracy)
         || String(b.lastAt).localeCompare(String(a.lastAt)))
       .slice(0, 5);
-    const total = log.length;
-    const correct = log.filter((e) => e.correct).length;
+    const measured = log.filter((e) => !(e.exposure === 'exposed' && e.correct));
+    const total = measured.length;
+    const correct = measured.filter((e) => e.correct).length;
     return {
       total, correct,
       accuracy: total ? Math.round((correct / total) * 100) : null,
@@ -2609,7 +2625,8 @@
         correct: opts.correct === true
           || (opts.correct === undefined && effectiveRating >= 3),
         rating: effectiveRating, source: opts.source,
-        elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed });
+        elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed,
+        exposure: opts.exposure });
     }
     const updated = calculateFSRS(item, effectiveRating, new Date());
     profile.fsrsDeck[wordKey] = { ...item, ...updated };
@@ -2635,9 +2652,26 @@
   //    weak-word focus (cycle 27) sees misses from all of play.
   // Same word+source within 5 minutes is one signal (sign-quiz wrong
   // mashing, level-test retakes), not several.
+  // Cycle 45 signal separation by answer exposure (opts.exposure):
+  //  - 'clean' (default): pure recall (level test, parry, death quiz,
+  //    daily first try) — correct rating 3.
+  //  - 'assisted': cues on screen (sign gloss choices, chant tokens,
+  //    post-hint retry) — correct caps at rating 2 (Hard).
+  //  - 'exposed': lesson just read (keigo/anime/diary quiz) — a
+  //    correct answer only logs; the schedule does not move, so a due
+  //    card stays due for a real review-session check. Registration
+  //    of new words still happens.
+  // A miss lapses/activates the same way at every exposure level:
+  // failing with the answer visible is a strong forgetting signal.
   function recordQuizOutcome(words, correct, source, opts) {
     const o = opts || {};
     const src = QUIZ_SOURCE_LABELS[source] ? source : 'combat';
+    const exposure = ['assisted', 'exposed'].includes(o.exposure) ? o.exposure : 'clean';
+    const correctRating = exposure === 'assisted' ? 2 : 3;
+    const logRating = correct ? (exposure === 'exposed' ? 2 : correctRating) : 1;
+    const logEntry = (key) => ({ word: key, mode: 'recognition',
+      correct: !!correct, rating: logRating, source: src,
+      hintUsed: exposure !== 'clean', exposure });
     const list = (Array.isArray(words) ? words : [words]).filter(Boolean);
     const seenKeys = new Set();
     const results = [];
@@ -2658,8 +2692,7 @@
       if (!item) {
         markSeenWords(key);
         if (o.log !== false) {
-          recordReviewAnswer({ word: key, mode: 'recognition', correct: !!correct,
-            rating: correct ? 3 : 1, source: src });
+          recordReviewAnswer(logEntry(key));
           saveProfile();
         }
         results.push({ word: key, action: 'seen' });
@@ -2675,23 +2708,26 @@
           item.nextReviewAt = item.promotedAt;
         }
         if (o.log !== false) {
-          recordReviewAnswer({ word: key, mode: 'recognition', correct: !!correct,
-            rating: correct ? 3 : 1, source: src });
+          recordReviewAnswer(logEntry(key));
         }
         saveProfile();
         results.push({ word: key, action: correct ? 'waiting-logged' : 'activated' });
         continue;
       }
       const due = isDueWord(key);
-      if (due || (!correct && o.lapseNotDue !== false)) {
-        const res = submitReview(key, correct ? 3 : 1,
-          { reward: false, mode: 'recognition', correct: !!correct, source: src });
+      if (correct && exposure === 'exposed') {
+        // Recognition check only — schedule untouched (see header).
+        if (o.log !== false) { recordReviewAnswer(logEntry(key)); saveProfile(); }
+        results.push({ word: key, action: 'exposed-logged', exposure });
+      } else if (due || (!correct && o.lapseNotDue !== false)) {
+        const res = submitReview(key, correct ? correctRating : 1,
+          { reward: false, mode: 'recognition', correct: !!correct, source: src,
+            hintUsed: exposure !== 'clean', exposure });
         const bond = (correct && due) ? addPetBond(1, { kind: 'combat' }) : null;
-        results.push({ word: key, action: 'reviewed', item: res && res.item, bond });
+        results.push({ word: key, action: 'reviewed', item: res && res.item, bond, exposure });
       } else {
         if (o.log !== false) {
-          recordReviewAnswer({ word: key, mode: 'recognition', correct: !!correct,
-            rating: correct ? 3 : 1, source: src });
+          recordReviewAnswer(logEntry(key));
           saveProfile();
         }
         results.push({ word: key, action: 'logged' });
@@ -2699,8 +2735,8 @@
     }
     return results;
   }
-  function submitCombatRecall(entry, correct, source) {
-    const results = recordQuizOutcome([entry], correct, source || 'combat');
+  function submitCombatRecall(entry, correct, source, opts) {
+    const results = recordQuizOutcome([entry], correct, source || 'combat', opts);
     return results[0] || null;
   }
   // Cycle 32: the single tested item of a keigo quiz — the vocab entry

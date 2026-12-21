@@ -666,7 +666,7 @@
             // Cycle 32: quiz outcome feeds FSRS + weakness log.
             if (Study.recordQuizOutcome && Study.keigoQuizSrsWord) {
               const sig = Study.keigoQuizSrsWord(lesson, q);
-              if (sig) Study.recordQuizOutcome([sig], ok, 'keigo');
+              if (sig) Study.recordQuizOutcome([sig], ok, 'keigo', { exposure: 'exposed' });
             }
             if (ok) {
               btn.classList.add('correct');
@@ -803,7 +803,7 @@
           Study.recordQuizOutcome([{ word: v0.word, reading: v0.reading, meaning: v0.meaning,
             exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
             source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio }],
-            idx === animeQuiz.answerIndex, 'anime');
+            idx === animeQuiz.answerIndex, 'anime', { exposure: 'exposed' });
         }
         if (idx === animeQuiz.answerIndex) {
           answered = true;
@@ -973,7 +973,7 @@
                 ? Study.pickQuizSignalWord(sigWords, targets) : sigWords[0];
               if (sig) {
                 Study.recordQuizOutcome([sig], passed, 'diary',
-                  { activateWaiting: false, lapseNotDue: false });
+                  { activateWaiting: false, lapseNotDue: false, exposure: 'exposed' });
               }
               if (!passed) {
                 sigWords.filter((w) => !sig || w.word !== sig.word)

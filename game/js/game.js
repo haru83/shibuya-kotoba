@@ -2635,7 +2635,7 @@
     (tokens || []).forEach((tk) => {
       if (seen.has(tk) || !Study.profile.fsrsDeck[tk]) return;
       seen.add(tk);
-      Study.submitCombatRecall(tk, true);
+      Study.submitCombatRecall(tk, true, 'chant', { exposure: 'assisted' });
     });
   }
   function endChant(completed) {
@@ -2899,7 +2899,7 @@
       if (Study) {
             // Cycle 15: sign-quiz answer = recall event (due cards move
             // their FSRS schedule, reward-free; new words register).
-            if (payload.srsWord && Study.submitCombatRecall) Study.submitCombatRecall(payload.srsWord, true, 'sign');
+            if (payload.srsWord && Study.submitCombatRecall) Study.submitCombatRecall(payload.srsWord, true, 'sign', { exposure: 'assisted' });
             else if (payload.srsWord) Study.registerWord(payload.srsWord);
             Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
             // Cycle 31: sign-quiz full reward capped per day; beyond
