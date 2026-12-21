@@ -3442,6 +3442,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 165 map directory search checked');
 }
 
+// Cycle 166: costume shop slot/state chips and honest buy buttons
+// must stay wired, and every wardrobe item needs a known slot (an
+// unknown slot would vanish under every slot chip) with no empty
+// slot chip.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'costumeSlotFilter', 'costumeStateFilter', 'costume-slot-chip',
+    'costume-state-chip', 'costume-filter-empty', 'cState.canBuyStamp',
+    'cState.canBuyYen', "costumeStateFilter === 'buyable' && s.buyable"
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 166 costume filter missing: ${lit}`);
+  }
+  const engine = readFileSync(new URL('../game/js/study-engine.js', import.meta.url), 'utf8');
+  for (const lit of ['canBuyStamp', 'canBuyYen', 'buyable: canBuyStamp || canBuyYen']) {
+    if (!engine.includes(lit)) fatal.push(`study-engine.js: cycle 166 costume affordability missing: ${lit}`);
+  }
+  const wardrobe = load('wardrobe.json');
+  if (wardrobe.length !== 20) fatal.push(`wardrobe.json: cycle 166 expected 20 costumes, got ${wardrobe.length}`);
+  const slots = new Map();
+  for (const it of wardrobe) {
+    if (!['head', 'neck', 'ear', 'face', 'body'].includes(it.slot)) {
+      fatal.push(`wardrobe.json: cycle 166 costume ${it.id} unknown slot "${it.slot}"`);
+    }
+    slots.set(it.slot, (slots.get(it.slot) || 0) + 1);
+  }
+  if (slots.size !== 5) fatal.push(`wardrobe.json: cycle 166 expected 5 slots, got ${slots.size}`);
+  for (const [s, n] of slots) if (!n) fatal.push(`wardrobe.json: cycle 166 slot "${s}" empty`);
+  console.log('cycle 166 costume shop slot/state filter checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

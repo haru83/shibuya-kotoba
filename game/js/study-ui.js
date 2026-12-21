@@ -231,6 +231,8 @@
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
   let achCatFilter = 'all'; // cycle 164: achievement category chips
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
+  let costumeSlotFilter = 'all'; // cycle 166: costume shop slot chips
+  let costumeStateFilter = 'all'; // cycle 166: all/owned/equipped/buyable/locked
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -3499,11 +3501,62 @@
     const costumeGuide = Study.getCostumeGuide
       ? Study.getCostumeGuide({ bonuses: costumeBonuses || {} }) : null;
     const bonusById = {};
-    if (costumeGuide) for (const i of costumeGuide.items) bonusById[i.id] = i.bonusLabel;
-    const itemsHtml = Study.db.wardrobe.map((it) => {
+    const guideById = {};
+    if (costumeGuide) for (const i of costumeGuide.items) { bonusById[i.id] = i.bonusLabel; guideById[i.id] = i; }
+    // Cycle 166: slot/state chips over the 20-item shop (head 8,
+    // neck 4, ear 2, face 3, body 3) — finding one slot's items or
+    // what is buyable right now meant scanning every card, and buy
+    // buttons stayed enabled when neither currency covered the
+    // price, so a failure toast was the only feedback.
+    const costumeStateOf = (it) => {
+      const g = guideById[it.id];
+      if (g) return g;
+      const owned = p.wardrobe.owned.includes(it.id);
+      const locked = !owned && p.level < it.requiredLevel;
+      const canBuyStamp = !owned && !locked && p.stamps >= it.stampCost;
+      const canBuyYen = !owned && !locked && p.yen >= it.yenCost;
+      return { owned, equipped: equippedIds.includes(it.id), locked, canBuyStamp, canBuyYen, buyable: canBuyStamp || canBuyYen };
+    };
+    const costumeStateMatch = (it) => {
+      const s = costumeStateOf(it);
+      return costumeStateFilter === 'all'
+        || (costumeStateFilter === 'owned' && s.owned)
+        || (costumeStateFilter === 'equipped' && s.equipped)
+        || (costumeStateFilter === 'buyable' && s.buyable)
+        || (costumeStateFilter === 'locked' && s.locked);
+    };
+    const costumeVisible = Study.db.wardrobe.filter((it) =>
+      (costumeSlotFilter === 'all' || it.slot === costumeSlotFilter) && costumeStateMatch(it));
+    const costumeSlotChip = (key, label, ownedN, totalN) => `<button type="button" class="cat-chip costume-slot-chip ${costumeSlotFilter === key ? 'active' : ''}" data-costume-slot="${key}" aria-pressed="${costumeSlotFilter === key}">${label} ${ownedN}/${totalN}</button>`;
+    const costumeStateChip = (key, label, n) => `<button type="button" class="cat-chip costume-state-chip ${costumeStateFilter === key ? 'active' : ''}" data-costume-state="${key}" aria-pressed="${costumeStateFilter === key}">${label} ${n}</button>`;
+    const costumeCounts = { owned: 0, equipped: 0, buyable: 0, locked: 0 };
+    for (const it of Study.db.wardrobe) {
+      const s = costumeStateOf(it);
+      if (s.owned) costumeCounts.owned += 1;
+      if (s.equipped) costumeCounts.equipped += 1;
+      if (s.buyable) costumeCounts.buyable += 1;
+      if (s.locked) costumeCounts.locked += 1;
+    }
+    const costumeChipsHtml = `
+      <div class="cat-chip-bar">
+        ${costumeSlotChip('all', '전체 슬롯', costumeCounts.owned, Study.db.wardrobe.length)}
+        ${Object.entries(SLOT_LABELS).map(([slot, label]) => {
+          const inSlot = Study.db.wardrobe.filter((it) => it.slot === slot);
+          return costumeSlotChip(slot, label, inSlot.filter((it) => costumeStateOf(it).owned).length, inSlot.length);
+        }).join('')}
+      </div>
+      <div class="cat-chip-bar">
+        ${costumeStateChip('all', '전체', Study.db.wardrobe.length)}
+        ${costumeStateChip('owned', '보유', costumeCounts.owned)}
+        ${costumeStateChip('equipped', '착용 중', costumeCounts.equipped)}
+        ${costumeStateChip('buyable', '지금 구매 가능', costumeCounts.buyable)}
+        ${costumeStateChip('locked', '잠김', costumeCounts.locked)}
+      </div>`;
+    const itemsHtml = costumeVisible.map((it) => {
       const owned = p.wardrobe.owned.includes(it.id);
       const equipped = equippedIds.includes(it.id);
       const locked = p.level < it.requiredLevel && !owned;
+      const cState = costumeStateOf(it);
       const thumbSrc = Study.getItemMascotSrc ? Study.getItemMascotSrc(it.id, activeChar.id) : it.mascot;
       return `
         <div class="shop-item ${equipped ? 'equipped' : ''} ${it.isRare ? 'rare' : ''}">
@@ -3520,8 +3573,8 @@
             : locked
               ? `<button type="button" class="shop-btn locked" disabled>LV.${it.requiredLevel} 해금</button>`
               : `<div class="shop-buy-row">
-                  <button type="button" class="shop-btn buy" data-action="buy-stamp" data-id="${it.id}">${ico('paw')} ${it.stampCost}</button>
-                  <button type="button" class="shop-btn buy-yen" data-action="buy-yen" data-id="${it.id}">¥${(it.yenCost / 1000)}k</button>
+                  <button type="button" class="shop-btn buy" data-action="buy-stamp" data-id="${it.id}" ${cState.canBuyStamp ? '' : 'disabled'}>${ico('paw')} ${it.stampCost}${cState.canBuyStamp ? '' : ' 부족'}</button>
+                  <button type="button" class="shop-btn buy-yen" data-action="buy-yen" data-id="${it.id}" ${cState.canBuyYen ? '' : 'disabled'}>¥${(it.yenCost / 1000)}k${cState.canBuyYen ? '' : ' 부족'}</button>
                 </div>`
           }
         </div>
@@ -3591,7 +3644,10 @@
       ${costumeGuide ? `
       <p class="card-ex costume-guide-summary">보유 ${costumeGuide.owned}/${costumeGuide.total} · 착용 ${costumeGuide.equippedCount}/${costumeGuide.slotCount}슬롯${costumeGuide.equippedLabel ? ` · 착용 보너스 ${Study.escapeHtml(costumeGuide.equippedLabel)}` : ' · 착용 보너스 없음'}<br>${costumeGuide.cheapest ? `지금 살 수 있는 가장 싼 코스튬 ${Study.escapeHtml(costumeGuide.cheapest.name)} (스탬프 ${costumeGuide.cheapest.stampCost} · ¥${costumeGuide.cheapest.yenCost.toLocaleString()}${costumeGuide.cheapest.bonusLabel ? ` · ${Study.escapeHtml(costumeGuide.cheapest.bonusLabel)}` : ''})` : '지금 살 수 있는 코스튬이 없어요'}${costumeGuide.nextUnlock ? ` · 다음 해금 Lv.${costumeGuide.nextUnlock.requiredLevel} ${Study.escapeHtml(costumeGuide.nextUnlock.name)}` : ''}</p>
       ${costumeGuide.slots.map((s) => `<div class="costume-slot-row"><span class="bond-row-main">${Study.escapeHtml(s.label)} 슬롯 <span>(${s.equippedName ? `${Study.escapeHtml(s.equippedName)} 착용 중${s.equippedBonusLabel ? ` · ${Study.escapeHtml(s.equippedBonusLabel)}` : ''}` : '빈 슬롯'})</span></span><strong>${s.owned}/${s.total} 보유</strong></div>`).join('')}` : ''}
-      <div class="shop-grid">${itemsHtml}</div>
+      ${costumeChipsHtml}
+      ${costumeVisible.length
+        ? `<div class="shop-grid">${itemsHtml}</div>`
+        : '<div class="rpg-card costume-filter-empty"><span class="card-ex">이 슬롯·상태에 맞는 코스튬이 없어요. 다른 칩을 골라보세요.</span></div>'}
     `;
 
     phoneBody.querySelectorAll('.char-pick-card').forEach((btn) => {
@@ -3622,6 +3678,22 @@
         const res = Study.buyPurificationOffering(cur);
         if (res.ok) Sound.reward(); else Sound.hit();
         toast(res.msg);
+        renderShibaTab();
+      });
+    });
+
+    // Cycle 166: costume shop slot/state filter chips.
+    phoneBody.querySelectorAll('.costume-slot-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        costumeSlotFilter = btn.dataset.costumeSlot || 'all';
+        Sound.ui();
+        renderShibaTab();
+      });
+    });
+    phoneBody.querySelectorAll('.costume-state-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        costumeStateFilter = btn.dataset.costumeState || 'all';
+        Sound.ui();
         renderShibaTab();
       });
     });

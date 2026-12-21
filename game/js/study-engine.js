@@ -7545,17 +7545,27 @@
     const equippedMap = isPlainObject(w.equipped) ? w.equipped : {};
     const level = Math.max(1, Math.floor(Number(profile.level) || 1));
     const SLOT_LABELS = { head: '머리', neck: '목', ear: '귀', face: '얼굴', body: '몸통' };
+    const stampsNow = Math.max(0, Math.floor(Number(profile.stamps) || 0));
+    const yenNow = Math.max(0, Math.floor(Number(profile.yen) || 0));
     const items = wardrobe.map((it) => {
       const b = isPlainObject(bonuses[it.id]) ? bonuses[it.id] : null;
+      const isOwned = owned.has(it.id);
+      const isLocked = !isOwned && level < (it.requiredLevel || 1);
+      // Cycle 166: per-currency affordability so the shop can
+      // disable buy buttons honestly and filter to buyable items
+      // (mirrors buyWardrobeItem: either currency pays).
+      const canBuyStamp = !isOwned && !isLocked && stampsNow >= (it.stampCost || 0);
+      const canBuyYen = !isOwned && !isLocked && yenNow >= (it.yenCost || 0);
       return {
         id: it.id, name: it.name, slot: it.slot,
         slotLabel: SLOT_LABELS[it.slot] || it.slot,
         requiredLevel: it.requiredLevel || 1,
         stampCost: it.stampCost || 0, yenCost: it.yenCost || 0,
         isRare: !!it.isRare,
-        owned: owned.has(it.id),
-        equipped: owned.has(it.id) && equippedMap[it.slot] === it.id,
-        locked: !owned.has(it.id) && level < (it.requiredLevel || 1),
+        owned: isOwned,
+        equipped: isOwned && equippedMap[it.slot] === it.id,
+        locked: isLocked,
+        canBuyStamp, canBuyYen, buyable: canBuyStamp || canBuyYen,
         bonusLabel: b && b.label ? String(b.label) : '',
         bonus: b ? {
           atkPct: b.atkPct || 0, dropPct: b.dropPct || 0, yenPct: b.yenPct || 0,
@@ -7586,9 +7596,12 @@
         equippedBonusLabel: eq ? eq.bonusLabel : '',
       };
     });
-    const buyable = items.filter((i) => !i.owned && !i.locked);
-    const cheapest = buyable.length
-      ? [...buyable].sort((a, b) => (a.stampCost - b.stampCost) || (a.requiredLevel - b.requiredLevel))[0]
+    // Cycle 166: cheapest means actually affordable now (either
+    // currency), matching the summary wording; unlocked-but-broke
+    // items no longer pose as buyable.
+    const affordable = items.filter((i) => i.buyable);
+    const cheapest = affordable.length
+      ? [...affordable].sort((a, b) => (a.stampCost - b.stampCost) || (a.requiredLevel - b.requiredLevel))[0]
       : null;
     const lockedItems = items.filter((i) => i.locked);
     const nextUnlock = lockedItems.length
@@ -7600,8 +7613,8 @@
       equippedCount: equipped.length, slotCount: slots.length,
       equippedBonus: sum, equippedLabel: parts.join(' · '),
       cheapest, nextUnlock, level,
-      stamps: Math.max(0, Math.floor(Number(profile.stamps) || 0)),
-      yen: Math.max(0, Math.floor(Number(profile.yen) || 0)),
+      stamps: stampsNow,
+      yen: yenNow,
     };
   }
 

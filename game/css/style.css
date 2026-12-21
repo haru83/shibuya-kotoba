@@ -1353,7 +1353,7 @@ input, textarea, .phone-body, .dialog-body {
   cursor: pointer;
 }
 
-.mini-pill-btn:disabled { opacity: 0.45; }
+.mini-pill-btn:disabled, .shop-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .quest-list { display: flex; flex-direction: column; gap: 6px; }
 .quest-row {
