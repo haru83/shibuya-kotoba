@@ -912,14 +912,12 @@
         // guide under the summary: today's remaining talk/heal/prop
         // chances, earn paths, and per-level rewards/benefits.
         const rel = Study.getAffinityGuide ? Study.getAffinityGuide(allShops.map((s) => s.id)) : null;
-        const relHtml = rel ? `
-          <div class="stamp-rally-summary affinity-guide-summary">
-            <strong>♥ 가게 관계 안내 · 호감도 합계 ${rel.summary.totalPts}pt · 대화 ${rel.summary.totalTalks}회</strong>
-            <span>Lv.2 이상 ${rel.summary.level2Plus}곳 · 최고 ${rel.summary.maxed}곳 · 단골 최고 ${rel.summary.regularMaxed}곳${rel.summary.closest ? ` · 다음 레벨까지 가장 가까운 가게 ${rel.summary.closest.nextRemaining}pt` : ''}</span>
-            <span>오늘 대화 가능 ${rel.summary.talkAvailableToday}곳 · 대화 회복 가능 ${rel.summary.healAvailableToday}곳 · 단골 소품 가능 ${rel.summary.kindsAvailableToday}회 (종류마다 하루 1회, 단골 레벨 ${rel.regularThresholds.join('/')}회)</span>
-          </div>
-          ${rel.earn.map((x) => `<div class="affinity-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}
-          ${rel.levels.map((x) => `<div class="affinity-level-row"><span class="bond-row-main">호감도 Lv.${x.level} ${Study.escapeHtml(x.title)} (${x.at}pt · 달성 ${x.shopsReached}곳) <span>(${Study.escapeHtml(x.benefit)})</span></span><strong>¥${x.rewardYen.toLocaleString()}</strong></div>`).join('')}` : '';
+        // Cycle 170: collapsed — 8 earn/level rows sat between the
+        // search box and the first shop row (1,069px down).
+        const relHtml = rel ? collapsibleGuideHtml(null, '♥ 가게 관계 안내', 'affinity-guide-summary',
+          `<strong>호감도 합계 ${rel.summary.totalPts}pt · 대화 ${rel.summary.totalTalks}회</strong><span>Lv.2 이상 ${rel.summary.level2Plus}곳 · 최고 ${rel.summary.maxed}곳 · 단골 최고 ${rel.summary.regularMaxed}곳${rel.summary.closest ? ` · 다음 레벨까지 가장 가까운 가게 ${rel.summary.closest.nextRemaining}pt` : ''}</span><span>오늘 대화 가능 ${rel.summary.talkAvailableToday}곳 · 대화 회복 가능 ${rel.summary.healAvailableToday}곳 · 단골 소품 가능 ${rel.summary.kindsAvailableToday}회 (종류마다 하루 1회, 단골 레벨 ${rel.regularThresholds.join('/')}회)</span>`,
+          `${rel.earn.map((x) => `<div class="affinity-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}
+          ${rel.levels.map((x) => `<div class="affinity-level-row"><span class="bond-row-main">호감도 Lv.${x.level} ${Study.escapeHtml(x.title)} (${x.at}pt · 달성 ${x.shopsReached}곳) <span>(${Study.escapeHtml(x.benefit)})</span></span><strong>¥${x.rewardYen.toLocaleString()}</strong></div>`).join('')}`) : '';
         listHtml = summaryHtml + (mapQ() ? '' : relHtml) + sortedShops.map((s) => `
           <div class="map-npc-row shop-guide-row ${s.allDone ? 'done' : ''}" data-shop="${s.id}">
             <div class="map-npc-info">
@@ -2100,12 +2098,11 @@
         <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
         <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
       </div>`).join('');
-    return `
-      <div class="phone-section-label">${ico('repeat')} 복습 스케줄 안내</div>
-      <div class="phone-card daily-reward-guide review-schedule-guide">
-        <div class="daily-reward-summary review-schedule-guide-summary"><strong>오늘 예정 ${g.dueToday}개 · 대기 ${g.waitingCount}개 · 승격 가능 ${g.promotionQuota}개</strong><span>복습 중 ${g.activeReviewCards}장${g.suspendedCount ? ` · 보류 ${g.suspendedCount}장` : ''} · 앞으로 7일 ${g.forecastTotal}개</span></div>
-        ${rows}
-      </div>`;
+    // Cycle 170: collapsed like the home/mascot/combat guides;
+    // summary numbers stay visible, 6 rule rows expand on tap.
+    return collapsibleGuideHtml('repeat', '복습 스케줄 안내', 'review-schedule-guide-summary',
+      `<strong>오늘 예정 ${g.dueToday}개 · 대기 ${g.waitingCount}개 · 승격 가능 ${g.promotionQuota}개</strong><span>복습 중 ${g.activeReviewCards}장${g.suspendedCount ? ` · 보류 ${g.suspendedCount}장` : ''} · 앞으로 7일 ${g.forecastTotal}개</span>`,
+      `<div class="phone-card daily-reward-guide review-schedule-guide">${rows}</div>`);
   }
 
   // --- TAB 2: FSRS-4.5 REVIEW SESSION (cycle 15: bounded session) ---
@@ -4134,16 +4131,16 @@
         // in quest code, so cards floated without their story arc.
         const msg = Rpg.getMainStoryGuide ? Rpg.getMainStoryGuide() : null;
         const mrow = (title, desc) => `<div class="rpg-card main-story-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`;
-        const mainStoryHtml = msg && msg.total ? `
-          <div class="phone-section-label">${ico('star')} 메인 스토리 안내 (${msg.runLabel})</div>
-          <div class="rpg-card main-story-guide-summary"><strong>메인 퀘스트 ${msg.done}/${msg.total} 완료${msg.current ? ` · 지금은 ${Study.escapeHtml(msg.current.title)}` : ' · 전부 완료했어요'}</strong><div class="card-ex">표현 선택 최고 ${msg.bestCount}회 · 거침 ${msg.rudeCount}회 · 평범 ${msg.plainCount}회예요. 남은 메인 보상은 +${msg.remainingXp.toLocaleString()} XP · ¥${msg.remainingYen.toLocaleString()} · 스탬프 +${msg.remainingStamps}예요 (전체 +${msg.totalXp.toLocaleString()} XP · ¥${msg.totalYen.toLocaleString()} · 스탬프 +${msg.totalStamps}).</div></div>
-          ${mrow('진행 순서 · 자동 수주', `메인은 ${msg.rows.map((r) => `${r.order}. ${Study.escapeHtml(r.title.replace(/^\[(메인 \d+|최종 메인)\]\s*/, ''))}${r.done ? ' ✓' : r.active ? ' (진행 중)' : ''}`).join(' → ')} 순서예요. 하나를 완료하면 다음 메인이 자동으로 수주돼요.`)}
+        // Cycle 170: collapsed — 4 story rows sat above the active
+        // quest list; summary numbers stay visible.
+        const mainStoryHtml = msg && msg.total ? collapsibleGuideHtml('star', `메인 스토리 안내 (${msg.runLabel})`, 'main-story-guide-summary',
+          `<strong>메인 퀘스트 ${msg.done}/${msg.total} 완료${msg.current ? ` · 지금은 ${Study.escapeHtml(msg.current.title)}` : ' · 전부 완료했어요'}</strong><span>표현 선택 최고 ${msg.bestCount}회 · 거침 ${msg.rudeCount}회 · 평범 ${msg.plainCount}회예요. 남은 메인 보상은 +${msg.remainingXp.toLocaleString()} XP · ¥${msg.remainingYen.toLocaleString()} · 스탬프 +${msg.remainingStamps}예요 (전체 +${msg.totalXp.toLocaleString()} XP · ¥${msg.totalYen.toLocaleString()} · 스탬프 +${msg.totalStamps}).</span>`,
+          `${mrow('진행 순서 · 자동 수주', `메인은 ${msg.rows.map((r) => `${r.order}. ${Study.escapeHtml(r.title.replace(/^\[(메인 \d+|최종 메인)\]\s*/, ''))}${r.done ? ' ✓' : r.active ? ' (진행 중)' : ''}`).join(' → ')} 순서예요. 하나를 완료하면 다음 메인이 자동으로 수주돼요.`)}
           ${mrow('표현 선택', `메인 수주 때 이야기 장면에서 답을 골라요. 가장 자연스러운 표현(최고)이면 완료 때 ¥ 보상이 +${msg.bestYenBonusPct}% 늘고 의뢰인 호감도가 +${msg.bestAffinityBonus}pt 더 올라요. 거침·평범이어도 진행은 막히지 않고, 첫 선택이 고정돼 다시 봐도 바뀌지 않아요. 고른 표현의 핵심 단어는 복습 덱에 등록돼요.`)}
           ${mrow('완료하면 함께 오르는 것', `메인을 완료하면 의뢰인 가게 호감도 +${msg.mainAffinityPts}pt(최고 표현이면 +${msg.bestAffinityBonus}pt 추가)와 펫 유대 +${msg.mainPetBondPts}pt가 함께 올라요. 완료한 이야기는 아래 기록에서 보상 없이 다시 볼 수 있어요.`)}
           ${mrow('엔딩 · 다음 회차 (NG+)', msg.endingDone
             ? `엔딩을 봤어요. 아래 카드에서 엔딩을 다시 보거나 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`
-            : `마지막 메인(20층 언령대마왕)을 완료하면 엔딩 장면이 열리고, 이후 NG+로 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`)}
-        ` : '';
+            : `마지막 메인(20층 언령대마왕)을 완료하면 엔딩 장면이 열리고, 이후 NG+로 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`)}`) : '';
         bodyHtml = `
           ${mainStoryHtml}
           <div class="phone-section-label">${ico('target')} 진행 중인 퀘스트</div>

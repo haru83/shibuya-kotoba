@@ -3546,6 +3546,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 169 mascot/combat guide collapse checked');
 }
 
+// Cycle 170: the last three always-expanded guides (map affinity
+// 8 rows before the shop list, guild main-story 4 rows above
+// active quests, review schedule 6 rows) collapse the same way.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  const calls = (studyUi.match(/collapsibleGuideHtml\(/g) || []).length;
+  if (calls !== 17) fatal.push(`study-ui.js: cycle 170 expected 17 collapsibleGuideHtml refs, got ${calls}`);
+  for (const label of ['♥ 가게 관계 안내', '메인 스토리 안내', '복습 스케줄 안내']) {
+    if (!studyUi.includes(label)) fatal.push(`study-ui.js: cycle 170 guide label missing: ${label}`);
+  }
+  for (const expanded of ['stamp-rally-summary affinity-guide-summary',
+    '<div class="rpg-card main-story-guide-summary">',
+    'daily-reward-summary review-schedule-guide-summary']) {
+    if (studyUi.includes(expanded)) {
+      fatal.push(`study-ui.js: cycle 170 expanded guide returned: ${expanded}`);
+    }
+  }
+  console.log('cycle 170 remaining guide collapse checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
