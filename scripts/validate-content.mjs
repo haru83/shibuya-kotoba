@@ -3418,6 +3418,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 164 achievement category/state filter checked');
 }
 
+// Cycle 165: map directory search must stay wired into all three
+// list branches (shops / stamps / NPCs), and every NPC/shop needs
+// the searchable fields the matcher reads.
+{
+  const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
+  for (const lit of [
+    'mapQuery', 'mapMatch', 'map-search-input', 'map-search-empty',
+    'mapMatch([s.nameJa, s.nameKo, s.word, s.wordMeaning,',
+    'mapMatch([s.nameKo, s.nameJa, s.zone,',
+    'mapMatch([n.name, n.title, n.shopName, n.zone, n.greeting,'
+  ]) {
+    if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 165 map search missing: ${lit}`);
+  }
+  const npcs = load('shibuya_npcs.json');
+  if (npcs.length !== 61) fatal.push(`shibuya_npcs.json: cycle 165 expected 61 NPCs, got ${npcs.length}`);
+  for (const n of npcs) {
+    if (!n.name || !n.title || !n.zone) fatal.push(`shibuya_npcs.json: cycle 165 NPC ${n.id} missing searchable field`);
+  }
+  for (const s of load('shibuya_shops.json')) {
+    if (!s.nameKo || !s.nameJa) fatal.push(`shibuya_shops.json: cycle 165 shop ${s.id} missing searchable name`);
+  }
+  console.log('cycle 165 map directory search checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -739,6 +739,17 @@
     let filter = 'shops';
     let selectedNpc = null;
     let selectedShop = null;
+    // Cycle 165: the map directory (15 shops / 19 stamps / 61 NPCs)
+    // had filter chips but no search, so finding one NPC meant
+    // scrolling the whole list or knowing its chip. One query
+    // narrows whichever tab is open and survives chip switches.
+    let mapQuery = '';
+    const mapQ = () => mapQuery.trim().toLowerCase();
+    const mapMatch = (fields) => {
+      const q = mapQ();
+      if (!q) return true;
+      return fields.some((f) => f && String(f).toLowerCase().includes(q));
+    };
 
     function render() {
       const player = window.KotobaGame ? window.KotobaGame.getState().player : { x: 0, z: 0 };
@@ -796,7 +807,10 @@
           revisit: '오늘 재방문 가능 · 사진 +¥30',
           today: '오늘 방문 완료 · 내일 재방문 보상'
         };
-        const sortedStamps = stampRally.spots.slice().sort((a, b) =>
+        const sortedStamps = stampRally.spots
+          .filter((s) => mapMatch([s.nameJa, s.nameKo, s.word, s.wordMeaning,
+            s.zone === 'city' ? '시부야' : '요요기 숲길', statusLabel[s.status]]))
+          .sort((a, b) =>
           statusOrder[a.status] - statusOrder[b.status]
           || (a.zone === b.zone ? 0 : a.zone === 'city' ? -1 : 1)
           || (a.dist === null ? Infinity : a.dist) - (b.dist === null ? Infinity : b.dist)
@@ -870,6 +884,8 @@
               dist: Math.round(Math.hypot(s.doorX - player.x, s.doorZ - player.z))
             };
           })
+          .filter((s) => mapMatch([s.nameKo, s.nameJa, s.zone,
+            ...s.members.map((m) => m.name)]))
           .sort((a, b) => {
             const tier = (s) => (s.guide && s.guide.menu.rewardClaimable ? 0
               : s.guide && s.guide.actionableToday ? 1 : 2);
@@ -895,7 +911,7 @@
           </div>
           ${rel.earn.map((x) => `<div class="affinity-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}
           ${rel.levels.map((x) => `<div class="affinity-level-row"><span class="bond-row-main">호감도 Lv.${x.level} ${Study.escapeHtml(x.title)} (${x.at}pt · 달성 ${x.shopsReached}곳) <span>(${Study.escapeHtml(x.benefit)})</span></span><strong>¥${x.rewardYen.toLocaleString()}</strong></div>`).join('')}` : '';
-        listHtml = summaryHtml + relHtml + sortedShops.map((s) => `
+        listHtml = summaryHtml + (mapQ() ? '' : relHtml) + sortedShops.map((s) => `
           <div class="map-npc-row shop-guide-row ${s.allDone ? 'done' : ''}" data-shop="${s.id}">
             <div class="map-npc-info">
               <strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)} <small>(${s.doneCount}/${s.members.length}명, ${s.dist}m)</small></strong>
@@ -913,10 +929,11 @@
         const filtered = allNpcs
           .map((n) => ({ ...n, dist: Math.round(Math.hypot(n.x - player.x, n.z - player.z)) }))
           .filter((n) => {
-            if (filter === 'todo') return !n.completed;
-            if (filter === 'keigo') return n.type === 'keigo';
-            if (filter === 'anime') return n.type === 'anime';
-            return true;
+            if (filter === 'todo' && n.completed) return false;
+            if (filter === 'keigo' && n.type !== 'keigo') return false;
+            if (filter === 'anime' && n.type !== 'anime') return false;
+            return mapMatch([n.name, n.title, n.shopName, n.zone, n.greeting,
+              n.type === 'anime' ? '애니' : '경어', n.completed ? '완료' : '미완료']);
           })
           .sort((a, b) => a.dist - b.dist);
 
@@ -934,6 +951,11 @@
         `).join('');
       }
 
+      const mapRowCount = (listHtml.match(/class="map-npc-row/g) || []).length;
+      if (mapQ() && mapRowCount === 0) {
+        listHtml += `<div class="phone-card empty-state map-search-empty">${ico('search')} "${Study.escapeHtml(mapQuery.trim())}" 검색 결과가 없어요. 다른 이름·장소로 찾아보거나 위 탭을 바꿔 보세요.</div>`;
+      }
+
       mapDialogBody.innerHTML = `
         <div class="map-canvas-wrap">
           <canvas id="full-shibuya-map" width="520" height="520"></canvas>
@@ -947,6 +969,13 @@
           <button type="button" class="sub-pill map-flt ${filter === 'keigo' ? 'active' : ''}" data-f="keigo">${ico('mic')} 경어</button>
           <button type="button" class="sub-pill map-flt ${filter === 'anime' ? 'active' : ''}" data-f="anime">${ico('film')} 애니</button>
         </div>
+        <search>
+          <form class="map-search-form" id="map-search-form">
+            <label for="map-search-input" class="visually-hidden">지도 목록 검색</label>
+            <input id="map-search-input" name="q" type="search" class="jp-input sm" placeholder="이름·가게·장소·단어 검색..." value="${Study.escapeHtml(mapQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          </form>
+        </search>
+        ${mapQ() ? `<p class="card-ex map-search-result">"${Study.escapeHtml(mapQuery.trim())}" 검색 결과 ${mapRowCount}개 · 탭을 바꿔도 검색어는 유지돼요</p>` : ''}
         <div class="map-npc-list">${listHtml}</div>
       `;
 
@@ -995,6 +1024,26 @@
       mapDialogBody.querySelectorAll('.map-flt').forEach((b) => {
         b.addEventListener('click', () => { filter = b.dataset.f; Sound.ui(); render(); });
       });
+
+      const mapSearchInput = mapDialogBody.querySelector('#map-search-input');
+      const mapSearchForm = mapDialogBody.querySelector('#map-search-form');
+      if (mapSearchForm) mapSearchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        mapQuery = mapSearchInput.value;
+        render();
+      });
+      if (mapSearchInput) {
+        let mapSearchTimer = null;
+        mapSearchInput.addEventListener('input', () => {
+          clearTimeout(mapSearchTimer);
+          mapSearchTimer = setTimeout(() => {
+            mapQuery = mapSearchInput.value;
+            render();
+            const nextEl = mapDialogBody.querySelector('#map-search-input');
+            if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+          }, 220);
+        });
+      }
 
       mapDialogBody.querySelectorAll('.btn-stamp-gps, .btn-stamp-forest').forEach((b) => {
         b.addEventListener('click', () => {
