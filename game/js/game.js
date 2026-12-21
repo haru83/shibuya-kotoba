@@ -2555,6 +2555,65 @@
     return p;
   }
 
+  // Cycle 101: label declutter only existed in world mode (cycle 73
+  // NPC/shop pills + stamp markers). Interior NPC names, outskirts
+  // portal/landmark pills and dungeon mob pills had no overlap pass
+  // at all — capture audit (390x844) found one overlapping pill pair
+  // in every mode, including world onboarding orb vs stamp pill.
+  // One central pass after the mode update: visible pills sorted by
+  // priority (onboarding label first, then lower anchor = nearer to
+  // the camera), a pill overlapping an already-placed one collapses
+  // to its far dot. Only pills this pass collapsed are re-expanded
+  // (non-world modules never toggle marker-far themselves; world
+  // modules re-toggle every frame before this runs), with a small
+  // hysteresis pad so boundary pairs do not flicker.
+  function labelRectsClash(a, b, pad) {
+    return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > pad
+      && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > pad;
+  }
+  const declutteredLabels = new Set();
+  const labelSizeCache = new WeakMap();
+  function declutterWorldLabels() {
+    const wasDecluttered = new Set(declutteredLabels);
+    if (state.mode !== 'world') {
+      for (const el of declutteredLabels) el.classList.remove('marker-far');
+      declutteredLabels.clear();
+    }
+    const pills = [];
+    document.querySelectorAll('.world-marker').forEach((el) => {
+      if (el.style.display === 'none' || el.classList.contains('marker-far')) return;
+      const ax = parseFloat(el.style.left);
+      const ay = parseFloat(el.style.top);
+      if (!Number.isFinite(ax) || !Number.isFinite(ay)) return;
+      const text = el.textContent;
+      let size = labelSizeCache.get(el);
+      if (!size || size.text !== text) {
+        size = { text, w: el.offsetWidth, h: el.offsetHeight };
+        labelSizeCache.set(el, size);
+      }
+      if (!size.w) return;
+      pills.push({
+        el,
+        rect: { x: ax - size.w / 2, y: ay - size.h, w: size.w, h: size.h },
+        ay,
+        prio: onboarding.labelEl === el ? 0 : 1,
+        wasDecluttered: wasDecluttered.has(el)
+      });
+    });
+    pills.sort((a, b) => a.prio - b.prio || b.ay - a.ay);
+    const placed = [];
+    for (const p of pills) {
+      const pad = p.wasDecluttered ? -6 : 4;
+      if (placed.some((q) => labelRectsClash(p.rect, q, pad))) {
+        p.el.classList.add('marker-far');
+        declutteredLabels.add(p.el);
+      } else {
+        declutteredLabels.delete(p.el);
+        placed.push(p.rect);
+      }
+    }
+  }
+
   let floatTextSlot = 0;
   function spawnFloatingText(worldPos, text, cls) {
     const p = projectToScreen(worldPos);
@@ -7286,6 +7345,10 @@
       updatePurgeMode(dt, rawDt);
     }
 
+    if (state.mode === 'world' || state.mode === 'outskirts'
+      || state.mode === 'dungeon' || state.mode === 'interior') {
+      declutterWorldLabels();
+    }
     renderScene();
   }
 

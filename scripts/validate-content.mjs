@@ -353,6 +353,16 @@ if (grammarBareKanji > 0) fatal.push(`grammar ruby: ${grammarBareKanji} comparis
   if (/visible: v\.z < 1\n/.test(game)) {
     fatal.push('labels: projectToScreen visible regressed to camera-only (cycle 100)');
   }
+  // Cycle 101: declutter existed only in world mode; interior /
+  // outskirts / dungeon pills (and world onboarding vs stamp)
+  // overlapped unreadably. The central pass must stay wired for
+  // all four modes.
+  if (!/function declutterWorldLabels\(\)/.test(game)) {
+    fatal.push('labels: declutterWorldLabels missing from game.js (cycle 101)');
+  }
+  if (!/state\.mode === 'world' \|\| state\.mode === 'outskirts'\n\s+\|\| state\.mode === 'dungeon' \|\| state\.mode === 'interior'\) \{\n\s+declutterWorldLabels\(\);/.test(game)) {
+    fatal.push('labels: declutterWorldLabels not wired for world/outskirts/dungeon/interior (cycle 101)');
+  }
 }
 
 // Cycle 47: lesson-card example/reading quality. Registration must
