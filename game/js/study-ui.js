@@ -1139,6 +1139,7 @@
     let idx = 0;
     let score = 0;
     const detail = []; // cycle 28: per-question domain/band for weighted grading
+    const misses = []; // cycle 80: wrong answers for the result review list
     let locked = false;
 
     function renderStep() {
@@ -1154,6 +1155,7 @@
             <p class="lt-comment">${Study.escapeHtml(res.comment)}</p>
             ${res.breakdown ? `<div class="lt-breakdown">${Object.entries(res.breakdown).map(([dom, b]) => `<span class="lt-breakdown-chip">${Study.escapeHtml({ keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' }[dom] || dom)} ${b.correct}/${b.total}</span>`).join('')}</div>` : ''}
             ${res.tip ? `<p class="lt-tip">${Study.escapeHtml(res.tip)}</p>` : ''}
+            ${misses.length ? `<div class="lt-miss-list"><div class="lt-miss-head">틀린 문제 ${misses.length}개 — 다시 보기</div>${misses.map((m) => `<div class="lt-miss-item"><div class="lt-miss-q">${Study.escapeHtml(m.prompt)}</div><div class="lt-miss-line"><span class="lt-miss-picked">${ico('x')} ${Study.escapeHtml(m.picked)}</span><span class="lt-miss-answer">${ico('check')} ${Study.escapeHtml(m.answer)}</span></div>${m.explanation ? `<div class="lt-miss-exp">${Study.escapeHtml(m.explanation)}</div>` : ''}</div>`).join('')}</div>` : `<p class="lt-tip">틀린 문제가 없어요. 완벽해요!</p>`}
             <div class="lt-reward-pill">보상: +${res.reward.xp} XP, ${ico('paw')} +${res.reward.stamps}, +¥${res.reward.yen.toLocaleString()}</div>
             ${res.rewardNote ? `<p class="lt-tip">${Study.escapeHtml(res.rewardNote)}</p>` : ''}
             <div class="lt-actions">
@@ -1197,6 +1199,19 @@
           const oi = Number(btn.dataset.oi);
           const ok = oi === q.answerIndex;
           detail.push({ domain: q.domain, band: q.band, correct: ok });
+          if (!ok) {
+            // Cycle 80: the result card showed only score/breakdown,
+            // so the player never saw which items to study. Keep the
+            // prompt (tags stripped), the picked option, the answer
+            // and the explanation for the review list.
+            const promptText = String(q.promptHtml || '')
+              .replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '')
+              .replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+              .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+            misses.push({ category: q.category, prompt: promptText,
+              picked: q.options[oi], answer: q.options[q.answerIndex],
+              explanation: q.explanation || '' });
+          }
           // Cycle 32: each test answer is a recall signal.
           if (q.srsWord && Study.recordQuizOutcome) {
             Study.recordQuizOutcome([q.srsWord], ok, 'leveltest');
@@ -1545,10 +1560,24 @@
       }
     }
 
+    // Cycle 80: wrong feedback named only the answer. The picked
+    // distractor is the confusion to unlearn, so name it too — with
+    // its gloss when the pick is a Japanese word (cloze/reverse).
+    let pickedNote = '';
+    if (st.answered && !st.correct && st.picked) {
+      let gloss = '';
+      if (st.mode === 'cloze' || st.mode === 'reverse') {
+        const pool = [...(Study.db.vocab || []), ...(Study.db.idioms || [])];
+        const hit = pool.find((w) => w.word === st.picked)
+          || Study.getAllDeckWords().find((c) => c.word === st.picked);
+        if (hit && hit.meaning) gloss = ` (${hit.meaning})`;
+      }
+      pickedNote = ` 고른 답은 「${Study.escapeHtml(st.picked)}${Study.escapeHtml(gloss)}」였어요.`;
+    }
     const feedbackHtml = st.answered ? `
       <div class="review-feedback ${st.correct ? 'ok' : 'bad'}">${st.correct
         ? '정답이에요!'
-        : `아쉬워요. 정답은 「${Study.escapeHtml(st.mode === 'typing' ? (card.reading || card.word) : st.answer)}」예요.`}</div>` : '';
+        : `아쉬워요. 정답은 「${Study.escapeHtml(st.mode === 'typing' ? (card.reading || card.word) : st.answer)}」예요.${pickedNote}`}</div>` : '';
 
     const showWord = st.mode === 'recognition' || revealed;
     // Cycle 79: source labels carry the lesson/diary title in
@@ -3317,7 +3346,13 @@
             Sound.hit();
             fb.innerHTML = `<div class="res-bad">${ico('x')} 아쉽지만 다음 기회! ${Study.escapeHtml(q.explanation || '')}</div>`;
           }
-          setTimeout(() => {
+          // Cycle 80: the explanation used to auto-advance after
+          // 750ms — too short to read a two-sentence explanation, so
+          // the feedback moment (the actual learning) was skipped.
+          // Wait for an explicit tap, like the level test does.
+          fb.insertAdjacentHTML('beforeend',
+            `<button type="button" id="btn-dq-next" class="btn-primary-sm" style="margin-top:8px">${step + 1 < questions.length ? `다음 문제 ${ico('chevron')}` : `${ico('check')} 확인`}</button>`);
+          fb.querySelector('#btn-dq-next').addEventListener('click', () => {
             step++;
             if (step < questions.length) {
               renderStep();
@@ -3328,7 +3363,7 @@
               if (success && opts && opts.onSuccess) opts.onSuccess(passedCount, questions.length);
               else if (!success && opts && opts.onFail) opts.onFail(passedCount, questions.length);
             }
-          }, 750);
+          });
         });
       });
     }

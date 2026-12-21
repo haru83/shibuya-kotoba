@@ -1098,6 +1098,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('measurement integrity (cloze leak, anime signal, early miss) checked');
 }
 
+// Cycle 80: feedback dwell. Dungeon quiz explanations must wait for
+// an explicit continue tap (no 750ms auto-advance), the level-test
+// result must list wrong answers, and review wrong feedback must
+// name the picked distractor.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const token of ['btn-dq-next', 'lt-miss-item', 'lt-miss-list',
+    'pickedNote', 'misses.push']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 80 wiring missing: ${token}`);
+  }
+  if (ui.includes('}, 750);')) {
+    fatal.push('study-ui.js: cycle 80 dungeon quiz auto-advance returned');
+  }
+  if (!css.includes('.lt-miss-item')) {
+    fatal.push('style.css: cycle 80 lt-miss styles missing');
+  }
+  console.log('feedback dwell (dungeon continue, level-test misses, picked note) checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

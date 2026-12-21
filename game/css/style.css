@@ -4265,6 +4265,22 @@ body .lt-score {
 }
 body .lt-reward-pill { color: var(--matcha-deep); background: #e7f0e8; font-weight: 800; }
 body .lt-breakdown-chip { color: #315c68; background: #e7f2ef; font-weight: 800; }
+/* Cycle 80: level-test wrong-answer review list. Paper rows, left
+   aligned inside the centred result card; the dialog scrolls. */
+body .lt-miss-list {
+  width: 100%; text-align: left; display: flex; flex-direction: column;
+  gap: 8px; margin-top: 4px;
+}
+body .lt-miss-head { font-weight: 800; color: var(--ink); }
+body .lt-miss-item {
+  padding: 10px 12px; border-radius: var(--r-control);
+  background: #fffdf6; border: 1px solid rgba(226, 208, 178, 0.95);
+}
+body .lt-miss-q { font-family: var(--font-jp); font-weight: 800; line-height: 1.55; color: var(--ink); }
+body .lt-miss-line { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-weight: 800; }
+body .lt-miss-picked { color: #8c3b32; }
+body .lt-miss-answer { color: #285c3a; }
+body .lt-miss-exp { margin-top: 4px; line-height: 1.55; color: #5d5346; }
 body .anime-quote-hero {
   padding: 15px 16px;
   background: #fff5f6;
