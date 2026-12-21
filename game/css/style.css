@@ -1158,7 +1158,7 @@ input, textarea, .phone-body, .dialog-body {
 }
 .btn-pwa-install {
   flex: 0 0 auto;
-  min-height: 38px;
+  min-height: 44px;
   padding: 8px 11px;
   font-size: 12px;
   font-weight: 900;
@@ -1187,6 +1187,7 @@ input, textarea, .phone-body, .dialog-body {
 
 /* HUD Shiba Avatar, XP Bar, Streak & Stamps */
 .avatar-shiba-btn {
+  min-width: 44px;
   position: relative;
   background: transparent;
   border: none;
@@ -1281,7 +1282,7 @@ input, textarea, .phone-body, .dialog-body {
 }
 
 .jp-input.sm {
-  min-height: 40px;
+  min-height: 44px;
   padding: 7px 10px;
 }
 .jp-textarea {
@@ -1676,6 +1677,7 @@ button.minimap-wrap:active {
   white-space: nowrap;
 }
 .gps-clear-btn {
+  position: relative;
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -2420,7 +2422,7 @@ body:not(.theme-night) .title-boot-status.is-error{background:rgba(190,24,93,.08
   .right-action-zone { flex: 1 1 0; min-width: 0; }
   .action-cluster { flex: none; }
   .cozy-item-bar { max-width: calc(100vw - 20px); }
-  .item-pill-btn { min-width: 40px; padding: 4px 5px; }
+  .item-pill-btn { min-width: 44px; padding: 4px 5px; }
   .pet-quick-menu {
     max-width: calc(100vw - 20px);
     flex-wrap: wrap;
@@ -2431,7 +2433,7 @@ body:not(.theme-night) .title-boot-status.is-error{background:rgba(190,24,93,.08
   
 }
 @media (orientation: portrait) and (max-width: 340px) {
-  .item-pill-btn { min-width: 32px; }
+  .item-pill-btn { min-width: 40px; }
 }
 
 /* cycle36: today-plan checklist (title panel + phone home) */
@@ -3127,8 +3129,8 @@ body .utility-row {
   box-shadow: var(--shadow-hud);
 }
 body .util-btn {
-  min-width: 36px;
-  height: 36px;
+  min-width: 44px;
+  height: 44px;
   padding: 0 8px;
   color: var(--ink-soft);
   background: transparent;
@@ -3173,6 +3175,7 @@ body:not(.theme-night) .util-btn.exit-btn {
 body .quest-pill,
 body .gps-banner {
   max-width: min(240px, 52vw);
+  min-height: 44px;
   padding: 7px 12px;
   color: var(--ink);
   background: var(--hud-paper);
@@ -3188,6 +3191,12 @@ body .gps-banner { color: #315c68; }
 body .gps-clear-btn {
   color: var(--ink-soft);
   background: var(--paper-2);
+}
+/* Cycle 103: keep the 18px disc, expand the tap target to 44px. */
+body .gps-clear-btn::after {
+  content: '';
+  position: absolute;
+  inset: -13px;
 }
 body .combo-box {
   padding: 5px 12px;
@@ -3590,7 +3599,7 @@ body .dlg-tools {
   margin-top: 12px;
 }
 body .dlg-tool-btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   color: var(--matcha-deep);
   background: #eef5f1;
@@ -3629,7 +3638,8 @@ body .speaker-name {
   font-weight: 800;
 }
 body .mini-audio-btn {
-  min-height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px 11px;
   color: var(--matcha-deep);
   background: #eef5f1;
@@ -3798,8 +3808,8 @@ body .dialog-title {
 }
 body .dialog-title small { color: var(--ink-soft); font-weight: 700; opacity: 1; }
 body .phone-close {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   color: var(--ink-soft);
   background: var(--paper-2);
   border: 0;
@@ -4050,7 +4060,8 @@ body .mini-pill-btn,
 body .sub-pill,
 body .cat-chip,
 body .tool-pill-btn {
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 7px 12px;
   color: var(--ink-soft);
   background: var(--paper-2);
@@ -4231,7 +4242,7 @@ body .shiba-stage {
 }
 body .shop-item.rare { border-color: rgba(217, 154, 53, 0.55); }
 body .shop-btn {
-  min-height: 36px;
+  min-height: 44px;
   border: 0;
   border-radius: var(--r-chip);
   font-weight: 800;
@@ -4630,7 +4641,7 @@ body.theme-sunset .cozy-item-bar {
   body .hud-status-box { padding: 6px 8px 6px 6px; gap: 6px; }
   body .bars-stack { width: 62px; }
   body .utility-row { max-width: 184px; flex-wrap: wrap; justify-content: flex-end; }
-  body .util-btn { min-width: 32px; height: 32px; padding: 0 6px; }
+  body .util-btn { min-width: 44px; height: 44px; padding: 0 6px; }
   body .quest-pill,
   body .gps-banner { max-width: 196px; }
   body button.minimap-wrap { width: 80px; height: 80px; }

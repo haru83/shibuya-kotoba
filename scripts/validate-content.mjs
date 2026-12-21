@@ -1608,6 +1608,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 97 mature-deck aggregates checked');
 }
 
+// Cycle 103: 44px touch targets. The capture audit (390x844) found
+// sub-44px interactive elements on every surface: HUD util buttons
+// 32px, GPS clear 18px, item pills 40px, phone close 34px, and the
+// whole pill family (mini/sub/cat/tool/shop/dlg/mini-audio) at
+// 34-38px. Guard the minimums so density passes cannot shrink them.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const token of [
+    'body .util-btn {\n  min-width: 44px;\n  height: 44px;',
+    'body .util-btn { min-width: 44px; height: 44px;',
+    'body .phone-close {\n  width: 44px;\n  height: 44px;',
+    'body .tool-pill-btn {\n  min-width: 44px;\n  min-height: 44px;',
+    'body .shop-btn {\n  min-height: 44px;',
+    'body .dlg-tool-btn {\n  min-height: 44px;',
+    'body .mini-audio-btn {\n  min-width: 44px;\n  min-height: 44px;',
+    '.jp-input.sm {\n  min-height: 44px;',
+    '.item-pill-btn { min-width: 44px; padding: 4px 5px; }',
+    'body .gps-clear-btn::after {',
+    'inset: -13px;',
+  ]) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 103 touch-target wiring missing: ${token}`);
+  }
+  console.log('cycle 103 touch targets checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
