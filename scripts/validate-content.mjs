@@ -5038,6 +5038,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 216 escape top-layer close checked');
 }
 
+// Cycle 217: Tab stays inside the top layer — native dialogs trap
+// Tab themselves, but the phone sheet / chat panel / pet menu /
+// controls panel are plain overlays and Tab escaped to HUD buttons
+// behind them (measured 17/25 outside the pet menu). Guard: the
+// pure decision + capture handler stay in boot-loader, wired to
+// the same layer stack as back/Escape.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  for (const marker of ['tabTrapDecision', 'TAB-CORE-START',
+      'backElements', '_tabDecision', "e.key !== 'Tab'"]) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 217 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 217 tab top-layer trap checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

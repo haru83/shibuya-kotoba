@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c231';
+  var VERSION = 'c232';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -288,6 +288,7 @@
   /*BACK-CORE-END*/
   var backState = { stack: [], armed: false, suppress: 0, pendingConsume: false };
   var backClosers = {};
+  var backElements = {};
   var backConsumeTimer = null;
   function backDispatch(event) {
     var result = backLayerStep(backState, event);
@@ -321,6 +322,7 @@
   function watchBackLayer(id, element, isOpen, close) {
     if (!element) return;
     backClosers[id] = close;
+    backElements[id] = element;
     var lastOpen = !!isOpen();
     if (lastOpen) backDispatch({ type: 'open', id: id });
     new MutationObserver(function () {
@@ -421,9 +423,59 @@
     var close = backClosers[top];
     if (close) close();
   }, true);
+  // --- Tab stays inside the top layer (cycle 217) ---
+  // Native <dialog> layers trap Tab by themselves, but the phone
+  // sheet, chat panel, pet menu and controls panel are plain
+  // overlays: measured 17/25 Tabs landing on HUD buttons behind
+  // the pet menu (potion, dash, jump...), where Space could fire
+  // them unseen. Tab now wraps inside the same top layer the
+  // back button and Escape use; focus starting outside the layer
+  // (the HUD button that opened it) is pulled to the first (or
+  // last, with Shift) focusable inside. Forced death/parry/chant
+  // overlays keep their own focus behaviour.
+  /*TAB-CORE-START*/
+  function tabTrapDecision(input) {
+    if (!input || input.dialogOpen || input.forcedOpen
+        || !input.stackTop || !input.focusCount) return -1;
+    if (input.stackTop.indexOf('dialog:') === 0) return -1;
+    var count = input.focusCount;
+    var index = input.focusIndex;
+    if (index < 0 || index >= count) return input.shift ? count - 1 : 0;
+    if (input.shift && index === 0) return count - 1;
+    if (!input.shift && index === count - 1) return 0;
+    return -1;
+  }
+  /*TAB-CORE-END*/
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var top = backState.stack[backState.stack.length - 1] || null;
+    var layer = top ? backElements[top] : null;
+    if (!layer) return;
+    var focusables = Array.prototype.filter.call(
+      layer.querySelectorAll('button:not([disabled]), a[href], ' +
+        'input:not([disabled]), select:not([disabled]), ' +
+        'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      function (el) {
+        return el.getClientRects().length > 0
+          && getComputedStyle(el).visibility !== 'hidden';
+      });
+    var target = tabTrapDecision({
+      stackTop: top,
+      dialogOpen: !!document.querySelector('dialog[open]'),
+      forcedOpen: forcedOverlayOpen(),
+      focusCount: focusables.length,
+      focusIndex: focusables.indexOf(document.activeElement),
+      shift: !!e.shiftKey
+    });
+    if (target < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    focusables[target].focus();
+  }, true);
   window.KotobaBackLayers = {
     _step: backLayerStep,
     _escapeDecision: escapeLayerDecision,
+    _tabDecision: tabTrapDecision,
     state: function () {
       return { stack: backState.stack.slice(), armed: backState.armed,
         suppress: backState.suppress,
