@@ -3004,6 +3004,8 @@ window.KotobaLocales.en = {
 "이전 일기 더 보기": "Load older diaries",
 "불러오는 중이에요…": "Loading…",
 "이전 글 더 보기": "Load older posts",
+"댓글 더 보기": "Load more comments",
+"답변 더 보기": "Load more answers",
 "이 종류의 글이 아직 없어요.": "No posts of this kind yet.",
 "불러온 글 중에는 이 종류가 없어요. 이전 글을 더 불러와 보세요.": "None of the loaded posts are this kind. Try loading older posts.",
 "새로운 비품을 발주했습니다.": "I ordered new supplies.",

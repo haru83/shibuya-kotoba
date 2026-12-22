@@ -1,3 +1,6 @@
+// Cycle 197: answer pagination — answers used to stop at the
+// oldest 100, so a newer accepted/helpful answer could be
+// invisible while the post already showed 해결됨.
 // Cycle 195: cursor pagination (더 보기) — the list used to stop
 // at the newest 30, so older correction requests (the ones most
 // in need of an answer) became unreachable.
@@ -24,6 +27,7 @@
   var BOARD_NOTE_MAX = 200;
   var BOARD_ANSWER_MAX = 300;
   var BOARD_LIST_LIMIT = 30;
+  var BOARD_ANSWER_PAGE = 50;
   var BOARD_POST_COOLDOWN_MS = 30000;
   var BOARD_ANSWER_COOLDOWN_MS = 5000;
   var BOARD_KINDS = ['correction', 'question'];
@@ -130,20 +134,34 @@
       .catch(function (e) { return self._fail(e); }), this.timeoutMs)
       .catch(function (e) { return self._fail(e); });
   };
-  BoardClient.prototype.fetchAnswers = function (postId) {
+  // cursor (optional): {createdAt, id} of the last answer shown;
+  // ascending keyset page, PAGE+1 for exact hasMore (cycle 197).
+  BoardClient.prototype.fetchAnswers = function (postId, cursor) {
     var self = this;
     if (!this.h.isUuid(postId)) return Promise.resolve({ ok: false, reason: 'invalid' });
-    return bdWithTimeout(this.client.from('board_answers')
+    var query = this.client.from('board_answers')
       .select('id,post_id,nickname,body,created_at')
       .eq('post_id', postId)
       .order('created_at', { ascending: true })
-      .limit(100)
+      .order('id', { ascending: true });
+    var filter = this.h.cursorFilterAsc ? this.h.cursorFilterAsc(cursor) : null;
+    if (filter) query = query.or(filter);
+    return bdWithTimeout(query
+      .limit(BOARD_ANSWER_PAGE + 1)
       .then(function (res) {
         if (res.error) return self._fail(res.error);
-        var answers = (res.data || [])
+        var raw = res.data || [];
+        var hasMore = raw.length > BOARD_ANSWER_PAGE;
+        var pageRows = raw.slice(0, BOARD_ANSWER_PAGE);
+        var last = pageRows[pageRows.length - 1];
+        var nextCursor = last
+          ? { createdAt: last.created_at, id: last.id } : null;
+        var answers = pageRows
           .map(function (r) { return bdDecodeAnswer(r, self.h, self.filterFn); })
           .filter(Boolean);
-        if (!answers.length) return { ok: true, answers: answers };
+        if (!answers.length) {
+          return { ok: true, answers: answers, hasMore: hasMore, nextCursor: nextCursor };
+        }
         var byId = {};
         answers.forEach(function (a) { byId[a.id] = a; });
         return self.client.from('board_helpful').select('answer_id')
@@ -157,7 +175,7 @@
                 if (self.helpedIds.has(a.id)) a.helpedByMe = true;
               });
             }
-            return { ok: true, answers: answers };
+            return { ok: true, answers: answers, hasMore: hasMore, nextCursor: nextCursor };
           });
       })
       .catch(function (e) { return self._fail(e); }), this.timeoutMs)
@@ -267,6 +285,7 @@
   var BoardCore = {
     SENTENCE_MAX: BOARD_SENTENCE_MAX, NOTE_MAX: BOARD_NOTE_MAX,
     ANSWER_MAX: BOARD_ANSWER_MAX, LIST_LIMIT: BOARD_LIST_LIMIT,
+    ANSWER_PAGE: BOARD_ANSWER_PAGE,
     POST_COOLDOWN_MS: BOARD_POST_COOLDOWN_MS,
     ANSWER_COOLDOWN_MS: BOARD_ANSWER_COOLDOWN_MS,
     KINDS: BOARD_KINDS, kind: bdKind,
@@ -653,79 +672,131 @@
     });
     return card;
   }
+  // Cycle 197: answer list is stateful (load-more pages, own
+  // answer append, delete/accept in place) instead of reloading
+  // page 1 — which hid answers past the old 100 cap, reset the
+  // count to the loaded length, and (via renderBoard on accept)
+  // closed the very list being read.
   function loadAnswers(post, box, answerBtn) {
     box.textContent = '';
     box.appendChild(el('div', 'diary-feed-note', '답변을 불러오는 중이에요…'));
     ensureClient().then(function (client) {
       return client.fetchAnswers(post.id);
     }).then(function (res) {
-      box.textContent = '';
       if (!res.ok) {
+        box.textContent = '';
         box.appendChild(el('div', 'diary-feed-note',
           res.reason === 'preparing'
             ? '첨삭 게시판을 준비 중이에요. 조금만 기다려 주세요.'
             : '답변을 불러오지 못했어요.'));
         return;
       }
-      post.answerCount = res.answers.length;
+      var state = {
+        answers: res.answers, hasMore: !!res.hasMore,
+        nextCursor: res.nextCursor || null, loadingMore: false, draft: ''
+      };
+      post.answerCount = state.hasMore
+        ? Math.max(post.answerCount || 0, state.answers.length)
+        : state.answers.length;
       answerBtn.textContent = '💬 답변 ' + post.answerCount;
-      var list = el('div', 'diary-comment-list');
-      if (!res.answers.length) {
-        list.appendChild(el('div', 'diary-feed-note',
-          '아직 답변이 없어요. 첨삭을 남겨 보세요!'));
-      }
-      // Accepted answer first, then by helpful count.
-      var sorted = res.answers.slice().sort(function (a, b) {
-        var aa = a.id === post.acceptedAnswerId ? 0 : 1;
-        var bb = b.id === post.acceptedAnswerId ? 0 : 1;
-        return aa - bb || b.helpfulCount - a.helpfulCount;
-      });
-      sorted.forEach(function (a) { list.appendChild(answerRow(post, a, box, answerBtn)); });
-      box.appendChild(list);
-      var row = el('div', 'diary-comment-row');
-      var input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'diary-comment-input board-answer-input';
-      input.maxLength = BOARD_ANSWER_MAX;
-      input.placeholder = '첨삭 제안이나 답변을 입력하세요';
-      input.setAttribute('aria-label', '답변 입력');
-      input.setAttribute('enterkeyhint', 'send');
-      var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
-      send.type = 'button';
-      function submit() {
-        if (!input.value.trim()) return;
-        send.disabled = true;
-        ensureClient().then(function (client) {
-          return client.answer(post.id, input.value);
-        }).then(function (r) {
-          send.disabled = false;
-          if (!r.ok) { reasonToast(r.reason); return; }
-          if (r.answer && r.token) {
-            var tokens = loadJson(ANSWER_TOKENS_KEY);
-            tokens[r.answer.id] = r.token;
-            saveJson(ANSWER_TOKENS_KEY, tokens);
-          }
-          input.value = '';
-          loadAnswers(post, box, answerBtn);
-        }).catch(function () {
-          send.disabled = false;
-          reasonToast('error');
-        });
-      }
-      send.addEventListener('click', submit);
-      input.addEventListener('keydown', function (e) {
-        e.stopPropagation();
-        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
-      });
-      row.appendChild(input);
-      row.appendChild(send);
-      box.appendChild(row);
+      renderAnswers(post, box, answerBtn, state);
     }).catch(function () {
       box.textContent = '';
       box.appendChild(el('div', 'diary-feed-note', '답변을 불러오지 못했어요.'));
     });
   }
-  function answerRow(post, answer, box, answerBtn) {
+  function renderAnswers(post, box, answerBtn, state) {
+    box.textContent = '';
+    var list = el('div', 'diary-comment-list');
+    if (!state.answers.length) {
+      list.appendChild(el('div', 'diary-feed-note',
+        '아직 답변이 없어요. 첨삭을 남겨 보세요!'));
+    }
+    // Accepted answer first, then by helpful count (loaded set).
+    var sorted = state.answers.slice().sort(function (a, b) {
+      var aa = a.id === post.acceptedAnswerId ? 0 : 1;
+      var bb = b.id === post.acceptedAnswerId ? 0 : 1;
+      return aa - bb || b.helpfulCount - a.helpfulCount;
+    });
+    sorted.forEach(function (a) { list.appendChild(answerRow(post, a, box, answerBtn, state)); });
+    box.appendChild(list);
+    if (state.hasMore) {
+      var moreBtn = el('button', 'tool-pill-btn board-answer-more',
+        state.loadingMore ? '불러오는 중이에요…' : '답변 더 보기');
+      moreBtn.type = 'button';
+      moreBtn.disabled = !!state.loadingMore;
+      moreBtn.addEventListener('click', function () {
+        if (state.loadingMore || !state.nextCursor) return;
+        state.loadingMore = true;
+        renderAnswers(post, box, answerBtn, state);
+        ensureClient().then(function (client) {
+          return client.fetchAnswers(post.id, state.nextCursor);
+        }).then(function (res) {
+          state.loadingMore = false;
+          if (!res.ok) { reasonToast(res.reason); renderAnswers(post, box, answerBtn, state); return; }
+          state.answers = helpers.mergePageAsc(state.answers, res.answers);
+          state.hasMore = !!res.hasMore;
+          state.nextCursor = res.nextCursor || null;
+          post.answerCount = Math.max(post.answerCount || 0, state.answers.length);
+          answerBtn.textContent = '💬 답변 ' + post.answerCount;
+          renderAnswers(post, box, answerBtn, state);
+        }).catch(function () {
+          state.loadingMore = false;
+          reasonToast('error');
+          renderAnswers(post, box, answerBtn, state);
+        });
+      });
+      box.appendChild(moreBtn);
+    }
+    var row = el('div', 'diary-comment-row');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'diary-comment-input board-answer-input';
+    input.maxLength = BOARD_ANSWER_MAX;
+    input.placeholder = '첨삭 제안이나 답변을 입력하세요';
+    input.setAttribute('aria-label', '답변 입력');
+    input.setAttribute('enterkeyhint', 'send');
+    input.value = state.draft || '';
+    input.addEventListener('input', function () { state.draft = input.value; });
+    var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
+    send.type = 'button';
+    function submit() {
+      if (!input.value.trim()) return;
+      send.disabled = true;
+      ensureClient().then(function (client) {
+        return client.answer(post.id, input.value);
+      }).then(function (r) {
+        send.disabled = false;
+        if (!r.ok) { reasonToast(r.reason); return; }
+        if (r.answer && r.token) {
+          var tokens = loadJson(ANSWER_TOKENS_KEY);
+          tokens[r.answer.id] = r.token;
+          saveJson(ANSWER_TOKENS_KEY, tokens);
+        }
+        state.draft = '';
+        if (r.answer) {
+          state.answers = helpers.mergePageAsc(state.answers, [r.answer]);
+          post.answerCount = (post.answerCount || 0) + 1;
+          answerBtn.textContent = '💬 답변 ' + post.answerCount;
+          renderAnswers(post, box, answerBtn, state);
+        } else {
+          loadAnswers(post, box, answerBtn);
+        }
+      }).catch(function () {
+        send.disabled = false;
+        reasonToast('error');
+      });
+    }
+    send.addEventListener('click', submit);
+    input.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+    });
+    row.appendChild(input);
+    row.appendChild(send);
+    box.appendChild(row);
+  }
+  function answerRow(post, answer, box, answerBtn, state) {
     var accepted = answer.id === post.acceptedAnswerId;
     var row = el('div', 'board-answer-line' + (accepted ? ' accepted' : ''));
     var head = el('div', 'board-answer-head');
@@ -774,8 +845,14 @@
           if (!res.ok || res.data !== true) { reasonToast(res.reason || 'error'); return; }
           post.acceptedAnswerId = answer.id;
           toast('답변을 채택했어요!');
-          loadAnswers(post, box, answerBtn);
-          renderBoard();
+          // Update in place: a full renderBoard() would rebuild
+          // the card and close the answer list being read.
+          var card = box.closest ? box.closest('.board-post-card') : null;
+          var cardHead = card && card.querySelector('.phone-card-head');
+          if (cardHead && !cardHead.querySelector('.board-solved-tag')) {
+            cardHead.appendChild(el('span', 'mini-tag board-solved-tag', '✅ 해결됨'));
+          }
+          renderAnswers(post, box, answerBtn, state);
         });
       });
       actions.appendChild(acceptBtn);
@@ -792,7 +869,10 @@
           var tokens = loadJson(ANSWER_TOKENS_KEY);
           delete tokens[answer.id];
           saveJson(ANSWER_TOKENS_KEY, tokens);
-          loadAnswers(post, box, answerBtn);
+          state.answers = state.answers.filter(function (a) { return a.id !== answer.id; });
+          post.answerCount = Math.max(0, (post.answerCount || 0) - 1);
+          answerBtn.textContent = '💬 답변 ' + post.answerCount;
+          renderAnswers(post, box, answerBtn, state);
         });
       });
       actions.appendChild(del);

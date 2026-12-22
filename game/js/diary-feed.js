@@ -1,3 +1,6 @@
+// Cycle 197: comment/answer pagination — comments used to stop
+// at the oldest 100 (asc + limit 100), so newer comments, their
+// delete buttons and the true count became unreachable.
 // Cycle 195: cursor pagination (더 보기) — the feed used to stop
 // at the newest 30, so older diaries (incl. your own, for delete)
 // became unreachable once 30 newer ones existed.
@@ -23,6 +26,7 @@
   var DIARY_PROMPT_MAX = 120;
   var DIARY_COMMENT_MAX = 200;
   var DIARY_FEED_LIMIT = 30;
+  var DIARY_COMMENT_PAGE = 50;
   var DIARY_SHARE_COOLDOWN_MS = 30000;
   var DIARY_COMMENT_COOLDOWN_MS = 5000;
 
@@ -82,6 +86,14 @@
     return 'created_at.lt.' + ts +
       ',and(created_at.eq.' + ts + ',id.lt.' + cursor.id + ')';
   }
+  // Cycle 197: ascending twin for comments/answers (oldest first):
+  // the next page is everything strictly after the cursor.
+  function dfCursorFilterAsc(cursor) {
+    if (!dfValidCursor(cursor)) return null;
+    var ts = '"' + cursor.createdAt + '"';
+    return 'created_at.gt.' + ts +
+      ',and(created_at.eq.' + ts + ',id.gt.' + cursor.id + ')';
+  }
   // Append a fetched page, dropping ids already shown (a refresh
   // racing a load-more, or rows shifting between pages, must not
   // duplicate cards).
@@ -94,6 +106,16 @@
       out.push(row);
     });
     return out;
+  }
+  // Ascending merge: dedup, then (createdAt, id) order. Sorting on
+  // merge lets a just-posted own comment (newest) sit in the list
+  // before the middle pages are loaded without breaking order
+  // when those pages arrive later.
+  function dfMergePageAsc(existing, page) {
+    return dfMergePage(existing, page).sort(function (a, b) {
+      if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+    });
   }
   function dfRandomToken(randomBytes) {
     var bytes;
@@ -235,21 +257,33 @@
       .catch(function (e) { return self._fail(e); }), this.timeoutMs)
       .catch(function (e) { return self._fail(e); });
   };
-  DiaryFeedClient.prototype.fetchComments = function (diaryId) {
+  // cursor (optional): {createdAt, id} of the last comment shown.
+  // Fetches PAGE+1 rows so hasMore is exact (cycle 197).
+  DiaryFeedClient.prototype.fetchComments = function (diaryId, cursor) {
     var self = this;
     if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
-    return dfWithTimeout(this.client.from('diary_comments')
+    var query = this.client.from('diary_comments')
       .select('id,diary_id,nickname,body,created_at')
       .eq('diary_id', diaryId)
       .order('created_at', { ascending: true })
-      .limit(100)
+      .order('id', { ascending: true });
+    var filter = dfCursorFilterAsc(cursor);
+    if (filter) query = query.or(filter);
+    return dfWithTimeout(query
+      .limit(DIARY_COMMENT_PAGE + 1)
       .then(function (res) {
         if (res.error) return self._fail(res.error);
+        var raw = res.data || [];
+        var hasMore = raw.length > DIARY_COMMENT_PAGE;
+        var pageRows = raw.slice(0, DIARY_COMMENT_PAGE);
+        var last = pageRows[pageRows.length - 1];
         return {
           ok: true,
-          comments: (res.data || [])
+          comments: pageRows
             .map(function (r) { return dfDecodeComment(r, self.filterFn); })
-            .filter(Boolean)
+            .filter(Boolean),
+          hasMore: hasMore,
+          nextCursor: last ? { createdAt: last.created_at, id: last.id } : null
         };
       })
       .catch(function (e) { return self._fail(e); }), this.timeoutMs)
@@ -365,6 +399,7 @@
   var DiaryCore = {
     BODY_MAX: DIARY_BODY_MAX, PROMPT_MAX: DIARY_PROMPT_MAX,
     COMMENT_MAX: DIARY_COMMENT_MAX, FEED_LIMIT: DIARY_FEED_LIMIT,
+    COMMENT_PAGE: DIARY_COMMENT_PAGE,
     SHARE_COOLDOWN_MS: DIARY_SHARE_COOLDOWN_MS,
     COMMENT_COOLDOWN_MS: DIARY_COMMENT_COOLDOWN_MS,
     clampText: dfClampText, clean: dfClean, isUuid: dfIsUuid,
@@ -372,7 +407,8 @@
     randomToken: dfRandomToken, sha256Hex: dfSha256Hex,
     decodeDiary: dfDecodeDiary, decodeComment: dfDecodeComment,
     validCursor: dfValidCursor, cursorFilter: dfCursorFilter,
-    mergePage: dfMergePage,
+    cursorFilterAsc: dfCursorFilterAsc,
+    mergePage: dfMergePage, mergePageAsc: dfMergePageAsc,
     Client: DiaryFeedClient
   };
   /*DIARY-CORE-END*/
@@ -740,74 +776,131 @@
       reasonToast('error');
     });
   }
+  // Cycle 197: comment list is stateful so load-more pages, a
+  // just-posted own comment and deletes all update in place
+  // instead of reloading page 1 (which hid everything past the
+  // old 100 cap and reset the count to the loaded length).
   function loadComments(diary, box, commentBtn) {
     box.textContent = '';
     box.appendChild(el('div', 'diary-feed-note', '댓글을 불러오는 중이에요…'));
     ensureClient().then(function (client) {
       return client.fetchComments(diary.id);
     }).then(function (res) {
-      box.textContent = '';
       if (!res.ok) {
+        box.textContent = '';
         box.appendChild(el('div', 'diary-feed-note',
           res.reason === 'preparing'
             ? '일기 공유 피드를 준비 중이에요. 조금만 기다려 주세요.'
             : '댓글을 불러오지 못했어요.'));
         return;
       }
-      diary.commentCount = res.comments.length;
+      var state = {
+        comments: res.comments, hasMore: !!res.hasMore,
+        nextCursor: res.nextCursor || null, loadingMore: false, draft: ''
+      };
+      // Loaded length is the true count only when exhausted;
+      // otherwise keep the feed count (never shrink it to a page).
+      diary.commentCount = state.hasMore
+        ? Math.max(diary.commentCount || 0, state.comments.length)
+        : state.comments.length;
       commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
-      var list = el('div', 'diary-comment-list');
-      if (!res.comments.length) {
-        list.appendChild(el('div', 'diary-feed-note',
-          '아직 댓글이 없어요. 첫 댓글을 남겨 보세요!'));
-      }
-      res.comments.forEach(function (c) { list.appendChild(commentRow(diary, c, box, commentBtn)); });
-      box.appendChild(list);
-      var row = el('div', 'diary-comment-row');
-      var input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'diary-comment-input';
-      input.maxLength = DIARY_COMMENT_MAX;
-      input.placeholder = '댓글을 입력하세요 (일본어도 좋아요!)';
-      input.setAttribute('aria-label', '댓글 입력');
-      input.setAttribute('enterkeyhint', 'send');
-      var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
-      send.type = 'button';
-      function submit() {
-        var text = input.value;
-        if (!text.trim()) return;
-        send.disabled = true;
-        ensureClient().then(function (client) {
-          return client.comment(diary.id, text);
-        }).then(function (r) {
-          send.disabled = false;
-          if (!r.ok) { reasonToast(r.reason); return; }
-          if (r.comment && r.token) {
-            var tokens = commentTokens();
-            tokens[r.comment.id] = r.token;
-            saveJson(COMMENT_TOKENS_KEY, tokens);
-          }
-          input.value = '';
-          loadComments(diary, box, commentBtn);
-        }).catch(function () {
-          send.disabled = false;
-          reasonToast('error');
-        });
-      }
-      send.addEventListener('click', submit);
-      input.addEventListener('keydown', function (e) {
-        e.stopPropagation();
-        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
-      });
-      row.appendChild(input);
-      row.appendChild(send);
-      box.appendChild(row);
+      renderComments(diary, box, commentBtn, state);
     }).catch(function () {
       box.textContent = '';
       box.appendChild(el('div', 'diary-feed-note', '댓글을 불러오지 못했어요.'));
     });
   }
-  function commentRow(diary, comment, box, commentBtn) {
+  function renderComments(diary, box, commentBtn, state) {
+    box.textContent = '';
+    var list = el('div', 'diary-comment-list');
+    if (!state.comments.length) {
+      list.appendChild(el('div', 'diary-feed-note',
+        '아직 댓글이 없어요. 첫 댓글을 남겨 보세요!'));
+    }
+    state.comments.forEach(function (c) {
+      list.appendChild(commentRow(diary, c, box, commentBtn, state));
+    });
+    box.appendChild(list);
+    if (state.hasMore) {
+      var moreBtn = el('button', 'tool-pill-btn diary-comment-more',
+        state.loadingMore ? '불러오는 중이에요…' : '댓글 더 보기');
+      moreBtn.type = 'button';
+      moreBtn.disabled = !!state.loadingMore;
+      moreBtn.addEventListener('click', function () {
+        if (state.loadingMore || !state.nextCursor) return;
+        state.loadingMore = true;
+        renderComments(diary, box, commentBtn, state);
+        ensureClient().then(function (client) {
+          return client.fetchComments(diary.id, state.nextCursor);
+        }).then(function (res) {
+          state.loadingMore = false;
+          if (!res.ok) { reasonToast(res.reason); renderComments(diary, box, commentBtn, state); return; }
+          state.comments = dfMergePageAsc(state.comments, res.comments);
+          state.hasMore = !!res.hasMore;
+          state.nextCursor = res.nextCursor || null;
+          diary.commentCount = Math.max(diary.commentCount || 0, state.comments.length);
+          commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
+          renderComments(diary, box, commentBtn, state);
+        }).catch(function () {
+          state.loadingMore = false;
+          reasonToast('error');
+          renderComments(diary, box, commentBtn, state);
+        });
+      });
+      box.appendChild(moreBtn);
+    }
+    var row = el('div', 'diary-comment-row');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'diary-comment-input';
+    input.maxLength = DIARY_COMMENT_MAX;
+    input.placeholder = '댓글을 입력하세요 (일본어도 좋아요!)';
+    input.setAttribute('aria-label', '댓글 입력');
+    input.setAttribute('enterkeyhint', 'send');
+    input.value = state.draft || '';
+    input.addEventListener('input', function () { state.draft = input.value; });
+    var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
+    send.type = 'button';
+    function submit() {
+      var text = input.value;
+      if (!text.trim()) return;
+      send.disabled = true;
+      ensureClient().then(function (client) {
+        return client.comment(diary.id, text);
+      }).then(function (r) {
+        send.disabled = false;
+        if (!r.ok) { reasonToast(r.reason); return; }
+        if (r.comment && r.token) {
+          var tokens = commentTokens();
+          tokens[r.comment.id] = r.token;
+          saveJson(COMMENT_TOKENS_KEY, tokens);
+        }
+        state.draft = '';
+        if (r.comment) {
+          // Append in place: reloading page 1 would hide the new
+          // comment behind unloaded pages on a busy diary.
+          state.comments = dfMergePageAsc(state.comments, [r.comment]);
+          diary.commentCount = (diary.commentCount || 0) + 1;
+          commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
+          renderComments(diary, box, commentBtn, state);
+        } else {
+          loadComments(diary, box, commentBtn);
+        }
+      }).catch(function () {
+        send.disabled = false;
+        reasonToast('error');
+      });
+    }
+    send.addEventListener('click', submit);
+    input.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+    });
+    row.appendChild(input);
+    row.appendChild(send);
+    box.appendChild(row);
+  }
+  function commentRow(diary, comment, box, commentBtn, state) {
     var row = el('div', 'diary-comment-line');
     row.appendChild(el('span', 'diary-feed-nick', comment.nickname));
     row.appendChild(el('span', 'diary-comment-text', comment.body));
@@ -823,7 +916,10 @@
           var t2 = commentTokens();
           delete t2[comment.id];
           saveJson(COMMENT_TOKENS_KEY, t2);
-          loadComments(diary, box, commentBtn);
+          state.comments = state.comments.filter(function (c) { return c.id !== comment.id; });
+          diary.commentCount = Math.max(0, (diary.commentCount || 0) - 1);
+          commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
+          renderComments(diary, box, commentBtn, state);
         });
       });
       row.appendChild(del);

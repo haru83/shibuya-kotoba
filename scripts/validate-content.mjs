@@ -4478,6 +4478,44 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 196 block-hides-player checked (avatar/toast/count/history)');
 }
 
+// Cycle 197: comments/answers must keyset-page ascending instead
+// of stopping at the oldest 100 (newer comments, an accepted
+// answer and the true count were unreachable), and the lists must
+// update in place (load-more / own append / delete / accept)
+// rather than reloading page 1.
+{
+  const diary = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  const pack = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const marker of ['dfCursorFilterAsc', 'dfMergePageAsc',
+      'DIARY_COMMENT_PAGE + 1', 'fetchComments = function (diaryId, cursor)',
+      'renderComments', '댓글 더 보기',
+      "order('id', { ascending: true })"]) {
+    if (!diary.includes(marker)) {
+      fatal.push(`diary-feed.js: cycle 197 comment pagination marker missing: ${marker}`);
+    }
+  }
+  if (diary.includes('.limit(100)')) {
+    fatal.push('diary-feed.js: cycle 197 old comment limit(100) cap is back');
+  }
+  for (const marker of ['BOARD_ANSWER_PAGE + 1',
+      'fetchAnswers = function (postId, cursor)', 'cursorFilterAsc(cursor)',
+      'mergePageAsc(state.answers', 'renderAnswers', '답변 더 보기']) {
+    if (!board.includes(marker)) {
+      fatal.push(`board.js: cycle 197 answer pagination marker missing: ${marker}`);
+    }
+  }
+  if (board.includes('.limit(100)')) {
+    fatal.push('board.js: cycle 197 old answer limit(100) cap is back');
+  }
+  for (const key of ['댓글 더 보기', '답변 더 보기']) {
+    if (!pack.includes(JSON.stringify(key) + ':')) {
+      fatal.push(`en.js: cycle 197 pagination label missing from pack: ${key}`);
+    }
+  }
+  console.log('cycle 197 comment/answer pagination checked (asc keyset, in-place lists)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
