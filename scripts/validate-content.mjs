@@ -4920,6 +4920,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 212 narrow layout checked (title stack + minimap 320px)');
 }
 
+// Cycle 213: CSS generated content is unreachable by the i18n DOM
+// observer, so guide toggle labels (펼치기/접기) stayed Korean in
+// English mode. They now live in data attributes read via attr()
+// and translated by the observer. Guard: no Korean in any CSS
+// content value, and the wiring stays in place.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const m of css.matchAll(/content:\s*([^;}]+)/g)) {
+    if (/[가-힣]/.test(m[1])) {
+      fatal.push(`style.css: cycle 213 Korean generated content unreachable by i18n: ${m[1].trim()}`);
+    }
+  }
+  for (const marker of ['content: attr(data-expand-label)',
+      'content: attr(data-collapse-label)']) {
+    if (!css.includes(marker)) {
+      fatal.push(`style.css: cycle 213 toggle label marker missing: ${marker}`);
+    }
+  }
+  const i18n = readFileSync(join(root, 'game', 'js', 'i18n.js'), 'utf8');
+  const studyUi = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const [name, src] of [['i18n.js', i18n], ['study-ui.js', studyUi]]) {
+    for (const marker of ['data-expand-label', 'data-collapse-label']) {
+      if (!src.includes(marker)) {
+        fatal.push(`${name}: cycle 213 toggle label wiring missing: ${marker}`);
+      }
+    }
+  }
+  console.log('cycle 213 css-content i18n checked (no Korean generated content)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -474,7 +474,7 @@
     return `
       <details class="home-guide">
         <summary class="home-guide-summary">
-          <span class="phone-section-label">${icon ? ico(icon) + ' ' : ''}${label}</span>
+          <span class="phone-section-label" data-expand-label="펼치기 ▾" data-collapse-label="접기 ▴">${icon ? ico(icon) + ' ' : ''}${label}</span>
           <span class="daily-reward-summary ${summaryCls}">${summaryHtml}</span>
         </summary>
         ${bodyHtml}

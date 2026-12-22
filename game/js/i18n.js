@@ -44,7 +44,10 @@
     '레벨': 1, '접속': 1, '선택': 1, '진단': 1, '지난': 1, '대비': 1,
     '소진': 1, '거침': 1, '평범': 1, '장착': 1, '카드': 1,
     // Cycle 208: gamepad guide row (B · RB 대시 · Y).
-    '대시': 1 };
+    '대시': 1,
+    // Cycle 213: guide toggle collapse label (접기 ▴) is two
+    // characters, so it needs fragment matching like 펼치기 (3).
+    '접기': 1 };
   var patterns = [];   // {re, names, template}
   var fragments = [];  // [ko, en] longest-first for concatenated strings
 
@@ -149,7 +152,11 @@
     if (node.nodeType !== 1) return;
     var tag = node.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return;
-    ['title', 'aria-label', 'placeholder', 'alt'].forEach(function (attr) {
+    ['title', 'aria-label', 'placeholder', 'alt',
+      // Cycle 213: CSS ::after guide toggle labels live in data
+      // attributes (attr()) so the observer can translate them;
+      // generated content in the stylesheet is unreachable.
+      'data-expand-label', 'data-collapse-label'].forEach(function (attr) {
       var v = node.getAttribute && node.getAttribute(attr);
       if (v && KO_RE.test(v)) node.setAttribute(attr, translate(v));
     });
