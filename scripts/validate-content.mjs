@@ -4759,6 +4759,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 205 enter-key focus checked (no HUD re-click)');
 }
 
+// Cycle 206: a screen wake lock must be held from game start so
+// long dialogue/lesson/diary reading does not auto-lock the phone;
+// re-acquired on visibility return, with a cooldown after failure
+// or a system release so a denied lock never spins requests.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['function wakeLockDecision',
+      "navigator.wakeLock.request('screen')",
+      'function syncWakeLock',
+      "document.addEventListener('visibilitychange', syncWakeLock)",
+      "window.addEventListener('pointerdown', syncWakeLock",
+      'wakeLockStarted = true',
+      'wakeLockFailedAt = Date.now()',
+      'wakeLock: !!wakeLockSentinel']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 206 wake-lock marker missing: ${marker}`);
+    }
+  }
+  console.log('cycle 206 wake lock checked (screen stays on while playing)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

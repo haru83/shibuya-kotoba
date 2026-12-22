@@ -1066,6 +1066,23 @@
   function shouldBlurAfterPointerClick(detail, inOverlay) {
     return Number(detail) > 0 && !inOverlay;
   }
+  // Cycle 206: reading a long dialogue, lesson or diary entry means
+  // no touches for a while, so the phone auto-locked mid-read (and
+  // on iOS the return trip can reload the page). Hold a screen wake
+  // lock from game start until the page hides. The browser releases
+  // it automatically on hide, so re-acquire on return; a system
+  // release while visible (low battery, power saving) must not spin
+  // a re-request loop -- cool down and retry on a later gesture.
+  function wakeLockDecision(ctx) {
+    const c = ctx || {};
+    if (!c.supported) return 'none';
+    const want = !!c.started && !!c.visible;
+    if (!want) return c.hasLock ? 'release' : 'none';
+    if (c.hasLock || c.pending) return 'none';
+    const sinceFail = Number(c.sinceFailMs);
+    if (Number.isFinite(sinceFail) && sinceFail >= 0 && sinceFail < 15000) return 'none';
+    return 'request';
+  }
   /*CONTROLS-CORE-END*/
 
   const CONTROLS_KEY = 'kotoba_controls_v1';
@@ -5607,6 +5624,57 @@
     }
   });
 
+  // Cycle 206: screen wake lock (see wakeLockDecision). Acquired at
+  // game start, released by the browser when the page hides, and
+  // re-acquired when it becomes visible again or on the next user
+  // gesture after a failure/system release (15s cooldown inside the
+  // decision, so a permanently denied lock never spams requests).
+  let wakeLockSentinel = null, wakeLockPending = false;
+  let wakeLockFailedAt = 0, wakeLockStarted = false;
+  function syncWakeLock() {
+    const supported = !!(navigator.wakeLock && navigator.wakeLock.request);
+    const decision = wakeLockDecision({
+      supported,
+      started: wakeLockStarted,
+      visible: document.visibilityState === 'visible',
+      hasLock: !!wakeLockSentinel,
+      pending: wakeLockPending,
+      sinceFailMs: wakeLockFailedAt ? Date.now() - wakeLockFailedAt : Infinity,
+    });
+    if (decision === 'release') {
+      const sentinel = wakeLockSentinel;
+      wakeLockSentinel = null;
+      try { sentinel.release().catch(() => {}); } catch (e) { /* already gone */ }
+      return;
+    }
+    if (decision !== 'request') return;
+    wakeLockPending = true;
+    navigator.wakeLock.request('screen').then((sentinel) => {
+      wakeLockPending = false;
+      // Hidden (or stopped) while the request was in flight: the
+      // browser may hand back a lock we no longer want.
+      if (!wakeLockStarted || document.visibilityState !== 'visible') {
+        try { sentinel.release().catch(() => {}); } catch (e) { /* ignore */ }
+        return;
+      }
+      wakeLockSentinel = sentinel;
+      sentinel.addEventListener('release', () => {
+        if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+        // A release while still visible is the system taking the
+        // lock back (low battery / power saving): cool down instead
+        // of immediately re-requesting in a loop. Hide-triggered
+        // releases need no cooldown -- visibility return retries.
+        if (document.visibilityState === 'visible') wakeLockFailedAt = Date.now();
+      });
+    }).catch(() => {
+      wakeLockPending = false;
+      wakeLockFailedAt = Date.now();
+    });
+  }
+  document.addEventListener('visibilitychange', syncWakeLock);
+  window.addEventListener('pointerdown', syncWakeLock, { passive: true });
+  window.addEventListener('keydown', syncWakeLock);
+
   // Cycle 203: publish the virtual-keyboard inset as --kb-inset so
   // bottom-anchored surfaces (chat panel, phone sheet, study dialog)
   // lift above the keyboard, and scroll the focused text entry into
@@ -5825,6 +5893,8 @@
       return;
     }
     hideBootStatus();
+    wakeLockStarted = true; // cycle 206: keep the screen on while playing/reading
+    syncWakeLock();
     titleScreen.classList.add('hidden');
     // Cycle 60: restore the last session (zone/position/vitals) when
     // one exists; a pending death settlement takes precedence and
@@ -8748,6 +8818,7 @@
       camDragActive: state.camDrag.active,
       pinchActive: pinch.active,
       kbInset: kbInsetPx,
+      wakeLock: !!wakeLockSentinel,
       quality: getQuality()
     }),
     _qualityNextIndex: qualityNextIndex,
