@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c235';
+  var VERSION = 'c236';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -752,6 +752,62 @@
       return { times: crashState.times.slice(), shown: crashState.shown,
         dismissedAt: crashState.dismissedAt };
     }
+  };
+
+  // --- Long-press / right-click menu guard (cycle 221) ---
+  // Nothing stopped the browser context menu anywhere in the
+  // game (probe 390x844: canvas/button/body all unprevented,
+  // images draggable, no touch-callout). On a phone a long
+  // press is a game input — the ougi button opens its modal
+  // at 550ms, joystick and camera drags hold far longer — so
+  // Android's long-press menu and the iOS callout landed on
+  // top of play and stole the gesture; on desktop a right
+  // click did the same, and dragging an image ghosted it.
+  // Block both everywhere except where the menu is the point:
+  // text fields, contenteditable, and the selectable study
+  // surfaces (.phone-body/.dialog-body, user-select:text in
+  // CSS) keep copy/paste. Drag-start is blocked except in
+  // editable fields, where dragging selected text is editing.
+  /*MENU-CORE-START*/
+  function contextMenuDecision(tagName, isContentEditable, inSelectable) {
+    var tag = String(tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+        || isContentEditable || inSelectable) return 'allow';
+    return 'block';
+  }
+  function dragStartDecision(tagName, isContentEditable) {
+    var tag = String(tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || isContentEditable) {
+      return 'allow';
+    }
+    return 'block';
+  }
+  /*MENU-CORE-END*/
+  function menuTargetInfo(e) {
+    var t = e.target;
+    if (!t || t === window || t === document) return null;
+    return {
+      tag: t.tagName,
+      editable: !!t.isContentEditable,
+      selectable: !!(t.closest && t.closest('.phone-body, .dialog-body'))
+    };
+  }
+  document.addEventListener('contextmenu', function (e) {
+    var info = menuTargetInfo(e);
+    if (!info) return;
+    if (contextMenuDecision(info.tag, info.editable, info.selectable)
+        === 'block') e.preventDefault();
+  });
+  document.addEventListener('dragstart', function (e) {
+    var info = menuTargetInfo(e);
+    if (!info) return;
+    if (dragStartDecision(info.tag, info.editable) === 'block') {
+      e.preventDefault();
+    }
+  });
+  window.KotobaMenuGuard = {
+    _contextMenu: contextMenuDecision,
+    _dragStart: dragStartDecision
   };
 
   // --- Service Worker ---

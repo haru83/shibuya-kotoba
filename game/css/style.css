@@ -51,7 +51,7 @@
   margin: 0;
   padding: 0;
   -webkit-tap-highlight-color: transparent;
-  user-select: none;
+  user-select: none; -webkit-touch-callout: none;
   -webkit-user-select: none;
 }
 
@@ -1054,7 +1054,7 @@ body:not(.theme-night) .title-season-badge {
 
 /* Enable touch scrolling & text selection inside study UI and inputs */
 input, textarea, .phone-body, .dialog-body {
-  user-select: text;
+  user-select: text; -webkit-touch-callout: default;
   -webkit-user-select: text;
   touch-action: auto;
 }

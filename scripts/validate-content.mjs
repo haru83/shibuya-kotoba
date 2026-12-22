@@ -5147,6 +5147,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 220 share fallback chain checked');
 }
 
+// Cycle 221: long-press / right-click menu guard — nothing
+// stopped the browser context menu, so Android's long-press
+// menu and the iOS callout landed on game gestures (ougi
+// long-press opens at 550ms) and images ghost-dragged. Guard:
+// the pure decisions + wiring stay in boot-loader and the
+// touch-callout rules stay paired in CSS (none globally,
+// default on selectable study surfaces).
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const marker of ['contextMenuDecision', 'dragStartDecision',
+      'MENU-CORE-START', "addEventListener('contextmenu'",
+      "addEventListener('dragstart'", '.phone-body, .dialog-body']) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 221 marker missing ${marker}`);
+    }
+  }
+  if (!css.includes('-webkit-touch-callout: none')) {
+    fatal.push('style.css: cycle 221 global touch-callout none missing');
+  }
+  if (!css.includes('-webkit-touch-callout: default')) {
+    fatal.push('style.css: cycle 221 selectable touch-callout default missing');
+  }
+  console.log('cycle 221 menu guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
