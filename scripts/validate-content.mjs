@@ -5089,6 +5089,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 218 focus restore on layer close checked');
 }
 
+// Cycle 219: runtime crash banner — boot/data/WebGL failures
+// explain themselves, but an uncaught error during play was
+// silent while tick() rescheduled and re-threw every frame,
+// leaving a frozen game with no message. Guard: the pure
+// decision + error wiring stay in boot-loader, the banner and
+// its buttons stay in index.html, and the banner text stays
+// in the English pack.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const index = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const marker of ['crashBannerStep', 'CRASH-CORE-START',
+      'crashDispatch', 'KotobaCrash', 'btn-crash-reload',
+      'btn-crash-dismiss']) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 219 marker missing ${marker}`);
+    }
+  }
+  for (const marker of ['id="crash-banner"', 'id="btn-crash-reload"',
+      'id="btn-crash-dismiss"']) {
+    if (!index.includes(marker)) {
+      fatal.push(`index.html: cycle 219 crash banner missing ${marker}`);
+    }
+  }
+  if (!en.includes('"게임에 문제가 생겼어요. 새로고침하면 이어서 할 수 있어요.":')) {
+    fatal.push('en.js: cycle 219 pack entry missing crash banner text');
+  }
+  console.log('cycle 219 runtime crash banner checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

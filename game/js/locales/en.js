@@ -1539,6 +1539,7 @@ window.KotobaLocales.en = {
 "그래픽 연결이 끊겼어요. 복구를 기다리는 중이에요. 계속 멈춰 있으면 새로고침해 주세요.": "The graphics connection was lost. Waiting to recover. If it stays frozen, please refresh.",
 "그래픽 연결이 끊겼어요. 복구를 기다리는 중이에요…": "Graphics connection lost. Waiting to recover…",
 "그래픽이 복구됐어요.": "Graphics restored.",
+"게임에 문제가 생겼어요. 새로고침하면 이어서 할 수 있어요.": "Something went wrong. Refresh to keep playing.",
 "그러고 보니": "come to think of it",
 "그러고 보니, 그 영화 보셨나요?": "Come to think of it, have you seen that movie?",
 "그런 짓 하면 안 된다.": "You mustn't do that.",

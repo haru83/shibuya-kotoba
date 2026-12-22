@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c233';
+  var VERSION = 'c234';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -677,6 +677,82 @@
     if (window.KotobaUI) return;
     if (window.KotobaGame) window.KotobaGame.openPhone('shiba');
   });
+
+  // --- Runtime crash banner (cycle 219) ---
+  // Boot, data and WebGL failures all explain themselves (cycle
+  // 34), but an uncaught error during play was silent: tick()
+  // reschedules before updating, so a throwing update path
+  // repeats every frame and the game sits frozen with no
+  // message and no way out but a manual reload the player may
+  // not think of (measured: 16 uncaught errors, no banner).
+  // Repeated script errors are that frozen-loop signature, so
+  // three inside ten seconds raise a banner offering a
+  // save-flushing reload. Single errors (a click handler that
+  // failed once) and resource load errors (voice/image
+  // fallbacks own those) never raise it; dismissing suppresses
+  // it for a minute, after which continuing errors re-raise.
+  /*CRASH-CORE-START*/
+  function crashBannerStep(state, event) {
+    var times = state.times.slice();
+    var shown = state.shown;
+    var dismissedAt = state.dismissedAt;
+    var show = false;
+    if (event.type === 'dismiss') {
+      shown = false;
+      dismissedAt = event.now;
+      times = [];
+    } else if (event.type === 'error' && event.kind === 'script') {
+      times = times.filter(function (t) { return event.now - t < 10000; });
+      times.push(event.now);
+      if (!shown && times.length >= 3
+          && event.now - dismissedAt >= 60000) {
+        shown = true;
+        show = true;
+      }
+    }
+    return {
+      state: { times: times, shown: shown, dismissedAt: dismissedAt },
+      show: show
+    };
+  }
+  /*CRASH-CORE-END*/
+  var crashState = { times: [], shown: false, dismissedAt: -60000 };
+  var crashBanner = document.getElementById('crash-banner');
+  function crashDispatch(event) {
+    var result = crashBannerStep(crashState, event);
+    crashState = result.state;
+    if (result.show && crashBanner) crashBanner.classList.remove('hidden');
+  }
+  window.addEventListener('error', function (e) {
+    // Resource errors (img/script/link) target the element and
+    // carry no message; script errors target window.
+    var kind = (e.target && e.target !== window) ? 'resource' : 'script';
+    crashDispatch({ type: 'error', kind: kind, now: Date.now() });
+  }, true);
+  var crashReloadBtn = document.getElementById('btn-crash-reload');
+  if (crashReloadBtn) crashReloadBtn.addEventListener('click', function () {
+    try {
+      if (window.KotobaStudy && window.KotobaStudy.flushSaveProfile) {
+        window.KotobaStudy.flushSaveProfile();
+      }
+      if (window.KotobaRpg && window.KotobaRpg.flushSave) {
+        window.KotobaRpg.flushSave();
+      }
+    } catch (e) { /* reload is the recovery; never block it */ }
+    window.location.reload();
+  });
+  var crashDismissBtn = document.getElementById('btn-crash-dismiss');
+  if (crashDismissBtn) crashDismissBtn.addEventListener('click', function () {
+    if (crashBanner) crashBanner.classList.add('hidden');
+    crashDispatch({ type: 'dismiss', now: Date.now() });
+  });
+  window.KotobaCrash = {
+    _step: crashBannerStep,
+    state: function () {
+      return { times: crashState.times.slice(), shown: crashState.shown,
+        dismissedAt: crashState.dismissedAt };
+    }
+  };
 
   // --- Service Worker ---
   // HTML is network-first and every asset URL carries ?v=VERSION, so a new
