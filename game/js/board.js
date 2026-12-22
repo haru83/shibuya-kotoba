@@ -1,3 +1,6 @@
+// Cycle 229: idempotent post/answer writes (see diary-feed.js) —
+// pending intent journal + token reuse + reconcile-before-retry,
+// so a lost response no longer duplicates on retry.
 // Cycle 228: write + SDK-load timeout (see diary-feed.js) —
 // createPost/answer/helpful/rpc and the SDK script load could hang
 // forever on a stalled connection, leaving submit buttons disabled.
@@ -106,6 +109,9 @@
     this.now = opts.now || function () { return Date.now(); };
     this.timeoutMs = opts.timeoutMs || 10000;
     this.helpedIds = opts.helpedIds || new Set();
+    this.intentStore = opts.intentStore ||
+      (this.h.memoryIntentStore ? this.h.memoryIntentStore() : null);
+    this._writeInflight = {};
     this.lastPostAt = 0;
     this.lastAnswerAt = 0;
   }
@@ -114,6 +120,89 @@
     if (this.h.isMissingSchema(error)) return { ok: false, reason: 'preparing' };
     if (this.h.isRateLimited(error)) return { ok: false, reason: 'rate' };
     return { ok: false, reason: 'error', error: error };
+  };
+  // Cycle 229: newest rows for intent reconciliation (diary twin).
+  BoardClient.prototype._recentRows = function (table, cols, eqCol, eqVal, decode) {
+    var self = this;
+    var query;
+    try { query = this.client.from(table).select(cols); }
+    catch (e) { return Promise.resolve(self._fail(e)); }
+    if (eqCol) query = query.eq(eqCol, eqVal);
+    query = query.order('created_at', { ascending: false })
+      .order('id', { ascending: false });
+    return bdWithTimeout(query.limit(30).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      return { ok: true, rows: (res.data || []).map(decode).filter(Boolean) };
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs)
+      .catch(function (e) { return self._fail(e); });
+  };
+  // Cycle 229: idempotent insert (diary twin; helpers from h).
+  BoardClient.prototype._idempotentWrite = function (spec) {
+    var self = this;
+    if (this._writeInflight[spec.key]) return this._writeInflight[spec.key];
+    var promise = Promise.resolve().then(function () {
+      return self._idempotentWriteInner(spec);
+    }).then(function (res) {
+      delete self._writeInflight[spec.key];
+      return res;
+    }, function (e) {
+      delete self._writeInflight[spec.key];
+      return self._fail(e);
+    });
+    this._writeInflight[spec.key] = promise;
+    return promise;
+  };
+  BoardClient.prototype._idempotentWriteInner = function (spec) {
+    var self = this;
+    var h = this.h;
+    var store = this.intentStore;
+    var now = this.now();
+    var intent = null;
+    if (store) {
+      try { intent = store.get(spec.key); } catch (e) { intent = null; }
+    }
+    var existing = !!(store && h.intentFresh && h.intentFresh(intent, now));
+    if (intent && !existing && store) {
+      try { store.del(spec.key); } catch (e) { /* ignore */ }
+    }
+    var token = existing ? intent.token : h.randomToken();
+    var skew = h.INTENT_SKEW_MS || 90000;
+    var sinceMs = (existing ? intent.at : now) - skew;
+    function clearIntent() {
+      if (store) { try { store.del(spec.key); } catch (e) { /* ignore */ } }
+    }
+    function attemptInsert() {
+      if (!existing && store) {
+        try { store.set(spec.key, { token: token, at: now }); } catch (e) { /* ignore */ }
+      }
+      return bdWithTimeout(Promise.resolve()
+        .then(function () { return spec.insert(token); })
+        .then(function (res) {
+          if (res && res.error) {
+            if (String(res.error.code || '') === '23505') {
+              return spec.reconcile(sinceMs).then(function (rec) {
+                clearIntent();
+                if (rec.ok && rec.row) return spec.build(rec.row, token, true);
+                return self._fail(res.error);
+              });
+            }
+            return self._fail(res.error);
+          }
+          clearIntent();
+          return spec.build(res && res.data, token, false);
+        })
+        .catch(function (e) { return self._fail(e); }), self.timeoutMs)
+        .catch(function (e) { return self._fail(e); });
+    }
+    if (!existing) return attemptInsert();
+    return spec.reconcile(sinceMs).then(function (rec) {
+      if (!rec.ok) return rec;
+      if (rec.row) {
+        clearIntent();
+        return spec.build(rec.row, token, true);
+      }
+      return attemptInsert();
+    });
   };
   // cursor (optional): {createdAt, id} of the last row already
   // shown (cycle 195 keyset pagination, helpers from diary core).
@@ -234,21 +323,44 @@
     if (this.now() - this.lastPostAt < BOARD_POST_COOLDOWN_MS) {
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
-    var token = this.h.randomToken();
-    return bdWithTimeout(this.h.sha256Hex(token).then(function (hash) {
-      return self.client.from('board_posts').insert({
-        author_id: self.authorId,
-        nickname: self.h.clampText(self.getNickname(), 12, false) || '게스트',
-        kind: bdKind(entry && entry.kind),
-        sentence: sentence,
-        note: self.h.clean(entry && entry.note, BOARD_NOTE_MAX, true, self.filterFn),
-        delete_token_hash: hash
-      }).select('id,created_at').single();
-    }).then(function (res) {
-      if (res.error) return self._fail(res.error);
-      self.lastPostAt = self.now();
-      return { ok: true, id: res.data && res.data.id, token: token };
-    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
+    var kind = bdKind(entry && entry.kind);
+    var note = this.h.clean(entry && entry.note, BOARD_NOTE_MAX, true, this.filterFn);
+    var nickname = this.h.clampText(this.getNickname(), 12, false) || '게스트';
+    return this._idempotentWrite({
+      key: this.h.intentKey(['board-post', kind, sentence, note]),
+      reconcile: function (sinceMs) {
+        return self._recentRows('board_posts',
+          'id,nickname,kind,sentence,note,accepted_answer_id,created_at',
+          null, null,
+          function (r) { return bdDecodePost(r, self.h, self.filterFn); })
+          .then(function (res) {
+            if (!res.ok) return res;
+            return {
+              ok: true,
+              row: self.h.matchIntentRow(res.rows, function (p) {
+                return p.nickname === nickname && p.kind === kind &&
+                  p.sentence === sentence && p.note === note;
+              }, sinceMs)
+            };
+          });
+      },
+      insert: function (token) {
+        return self.h.sha256Hex(token).then(function (hash) {
+          return self.client.from('board_posts').insert({
+            author_id: self.authorId,
+            nickname: nickname,
+            kind: kind,
+            sentence: sentence,
+            note: note,
+            delete_token_hash: hash
+          }).select('id,created_at').single();
+        });
+      },
+      build: function (row, token, deduped) {
+        self.lastPostAt = self.now();
+        return { ok: true, id: row && row.id, token: token, deduped: !!deduped };
+      }
+    });
   };
   BoardClient.prototype.answer = function (postId, rawBody) {
     var self = this;
@@ -258,28 +370,49 @@
     if (this.now() - this.lastAnswerAt < BOARD_ANSWER_COOLDOWN_MS) {
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
-    var token = this.h.randomToken();
-    return bdWithTimeout(this.h.sha256Hex(token).then(function (hash) {
-      return self.client.from('board_answers').insert({
-        post_id: postId,
-        author_id: self.authorId,
-        nickname: self.h.clampText(self.getNickname(), 12, false) || '게스트',
-        body: body,
-        delete_token_hash: hash
-      }).select('id,created_at').single();
-    }).then(function (res) {
-      if (res.error) return self._fail(res.error);
-      self.lastAnswerAt = self.now();
-      return {
-        ok: true,
-        answer: bdDecodeAnswer({
-          id: res.data && res.data.id, post_id: postId,
-          nickname: self.getNickname(),
-          body: body, created_at: res.data && res.data.created_at
-        }, self.h, self.filterFn),
-        token: token
-      };
-    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
+    var nickname = this.h.clampText(this.getNickname(), 12, false) || '게스트';
+    return this._idempotentWrite({
+      key: this.h.intentKey(['board-answer', postId, body]),
+      reconcile: function (sinceMs) {
+        return self._recentRows('board_answers',
+          'id,post_id,nickname,body,created_at', 'post_id', postId,
+          function (r) { return bdDecodeAnswer(r, self.h, self.filterFn); })
+          .then(function (res) {
+            if (!res.ok) return res;
+            return {
+              ok: true,
+              row: self.h.matchIntentRow(res.rows, function (a) {
+                return a.nickname === nickname && a.body === body;
+              }, sinceMs)
+            };
+          });
+      },
+      insert: function (token) {
+        return self.h.sha256Hex(token).then(function (hash) {
+          return self.client.from('board_answers').insert({
+            post_id: postId,
+            author_id: self.authorId,
+            nickname: nickname,
+            body: body,
+            delete_token_hash: hash
+          }).select('id,created_at').single();
+        });
+      },
+      build: function (row, token, deduped) {
+        self.lastAnswerAt = self.now();
+        return {
+          ok: true,
+          answer: bdDecodeAnswer({
+            id: row && row.id, post_id: postId,
+            nickname: nickname,
+            body: body,
+            created_at: row && (row.created_at || row.createdAt)
+          }, self.h, self.filterFn),
+          token: token,
+          deduped: !!deduped
+        };
+      }
+    });
   };
   BoardClient.prototype._rpc = function (name, args) {
     var self = this;
@@ -452,7 +585,9 @@
         return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
           ? window.KotobaMultiplayer.getNickname() : '게스트';
       },
-      filterFn: mpCore ? mpCore.filterProfanity : null
+      filterFn: mpCore ? mpCore.filterProfanity : null,
+      intentStore: window.KotobaDiaryFeed && window.KotobaDiaryFeed.writeIntentStore
+        ? window.KotobaDiaryFeed.writeIntentStore() : null
     });
   }
   function ensureClient() {

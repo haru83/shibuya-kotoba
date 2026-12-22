@@ -1,3 +1,13 @@
+// Cycle 229: idempotent community writes — a write that reached
+// the server but whose response stalled (cycle 228 timeout) made
+// the retry insert a duplicate diary/comment/post/answer. Each
+// write now journals a pending intent {token, at} keyed by its
+// content before inserting and reuses that delete token on retry;
+// a retry first reconciles against the newest rows and adopts the
+// already-landed row instead of inserting again (the reused token
+// still deletes it). A 23505 from the optional unique index on
+// delete_token_hash (supabase-idempotency.sql) reconciles the
+// same way. Likes/helpful were already PK-idempotent.
 // Cycle 228: community write + SDK-load timeout — reads already
 // timed out (dfWithTimeout) but writes (share/comment/like/delete)
 // and the SDK script load did not, so a stalled connection left
@@ -266,6 +276,45 @@
     return !!(error && (error.code === 'timeout' ||
       error.message === 'timeout'));
   }
+  // Cycle 229: pending-write intent journal (see header). The key
+  // is content-derived and local-only; the token inside is the
+  // row's delete credential, so the journal must never leave this
+  // device (it is not part of the save export allowlist).
+  var DF_INTENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  // Server created_at vs client clock: allow a little skew when
+  // deciding whether a matching row could be our landed write.
+  var DF_INTENT_SKEW_MS = 90000;
+  function dfIntentKey(parts) {
+    return (parts || []).map(function (p) {
+      return p == null ? '' : String(p);
+    }).join('\u0001');
+  }
+  function dfIntentFresh(intent, now) {
+    return !!(intent && typeof intent.token === 'string' && intent.token &&
+      typeof intent.at === 'number' && Number.isFinite(intent.at) &&
+      now - intent.at < DF_INTENT_TTL_MS &&
+      intent.at - now < DF_INTENT_SKEW_MS);
+  }
+  function dfMemoryIntentStore() {
+    var map = {};
+    return {
+      get: function (key) { return map[key] || null; },
+      set: function (key, value) { map[key] = value; },
+      del: function (key) { delete map[key]; }
+    };
+  }
+  // First row (newest first) matching the intent content and
+  // created no earlier than sinceMs — our already-landed write.
+  function dfMatchIntentRow(rows, match, sinceMs) {
+    var list = rows || [];
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      if (!row || !match(row)) continue;
+      var t = Date.parse(row.createdAt || row.created_at || '');
+      if (Number.isFinite(t) && t >= sinceMs) return row;
+    }
+    return null;
+  }
   // Client over a supabase-js-like client (mocked in stub tests).
   // opts: { client, authorId, getNickname, filterFn, hashFn,
   //         randomBytes, now }
@@ -279,6 +328,8 @@
     this.now = opts.now || function () { return Date.now(); };
     this.timeoutMs = opts.timeoutMs || 10000;
     this.likedIds = opts.likedIds || new Set();
+    this.intentStore = opts.intentStore || dfMemoryIntentStore();
+    this._writeInflight = {};
     this.lastShareAt = 0;
     this.lastCommentAt = 0;
   }
@@ -287,6 +338,100 @@
     if (dfIsMissingSchema(error)) return { ok: false, reason: 'preparing' };
     if (dfIsRateLimited(error)) return { ok: false, reason: 'rate' };
     return { ok: false, reason: 'error', error: error };
+  };
+  // Cycle 229: newest rows of a table for intent reconciliation.
+  // Resolves {ok:true, rows} or a _fail result — a failed
+  // reconcile must block the retry insert, not fall through to a
+  // blind duplicate.
+  DiaryFeedClient.prototype._recentRows = function (table, cols, eqCol, eqVal, decode) {
+    var self = this;
+    var query;
+    try { query = this.client.from(table).select(cols); }
+    catch (e) { return Promise.resolve(self._fail(e)); }
+    if (eqCol) query = query.eq(eqCol, eqVal);
+    query = query.order('created_at', { ascending: false })
+      .order('id', { ascending: false });
+    return dfWithTimeout(query.limit(30).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      return {
+        ok: true,
+        rows: (res.data || []).map(decode).filter(Boolean)
+      };
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs)
+      .catch(function (e) { return self._fail(e); });
+  };
+  // Cycle 229: run one insert idempotently.
+  // spec: { key, reconcile(sinceMs) -> Promise<{ok,row?}|fail>,
+  //         insert(token) -> Promise<res>, build(row, token, deduped) }
+  DiaryFeedClient.prototype._idempotentWrite = function (spec) {
+    var self = this;
+    var key = spec.key;
+    if (this._writeInflight[key]) return this._writeInflight[key];
+    var promise = Promise.resolve().then(function () {
+      return self._idempotentWriteInner(spec);
+    }).then(function (res) {
+      delete self._writeInflight[key];
+      return res;
+    }, function (e) {
+      delete self._writeInflight[key];
+      return self._fail(e);
+    });
+    this._writeInflight[key] = promise;
+    return promise;
+  };
+  DiaryFeedClient.prototype._idempotentWriteInner = function (spec) {
+    var self = this;
+    var store = this.intentStore;
+    var now = this.now();
+    var intent = null;
+    try { intent = store.get(spec.key); } catch (e) { intent = null; }
+    var existing = dfIntentFresh(intent, now);
+    if (intent && !existing) {
+      try { store.del(spec.key); } catch (e) { /* ignore */ }
+    }
+    var token = existing ? intent.token : dfRandomToken(this.randomBytes);
+    var sinceMs = (existing ? intent.at : now) - DF_INTENT_SKEW_MS;
+    function clearIntent() {
+      try { store.del(spec.key); } catch (e) { /* ignore */ }
+    }
+    function attemptInsert() {
+      if (!existing) {
+        // Journal before the request leaves: if the response is
+        // lost, the retry reuses this token and reconciles.
+        try { store.set(spec.key, { token: token, at: now }); } catch (e) { /* ignore */ }
+      }
+      return dfWithTimeout(Promise.resolve()
+        .then(function () { return spec.insert(token); })
+        .then(function (res) {
+          if (res && res.error) {
+            if (String(res.error.code || '') === '23505') {
+              // Unique delete_token_hash index: this exact write
+              // already landed. Adopt its row if we can see it.
+              return spec.reconcile(sinceMs).then(function (rec) {
+                clearIntent();
+                if (rec.ok && rec.row) return spec.build(rec.row, token, true);
+                return self._fail(res.error);
+              });
+            }
+            // Definitive or unknown failure: keep the intent so a
+            // retry reconciles before inserting again.
+            return self._fail(res.error);
+          }
+          clearIntent();
+          return spec.build(res && res.data, token, false);
+        })
+        .catch(function (e) { return self._fail(e); }), self.timeoutMs)
+        .catch(function (e) { return self._fail(e); });
+    }
+    if (!existing) return attemptInsert();
+    return spec.reconcile(sinceMs).then(function (rec) {
+      if (!rec.ok) return rec;
+      if (rec.row) {
+        clearIntent();
+        return spec.build(rec.row, token, true);
+      }
+      return attemptInsert();
+    });
   };
   // cursor (optional): {createdAt, id} of the last row already
   // shown. Fetches LIMIT+1 rows so hasMore is exact, not guessed
@@ -397,23 +542,44 @@
     if (now - this.lastShareAt < DIARY_SHARE_COOLDOWN_MS) {
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
-    var token = dfRandomToken(this.randomBytes);
-    return dfWithTimeout(this.hashFn(token).then(function (hash) {
-      var score = entry && typeof entry.score === 'number' && Number.isFinite(entry.score)
-        ? Math.max(0, Math.min(100, Math.round(entry.score))) : null;
-      return self.client.from('diaries').insert({
-        author_id: self.authorId,
-        nickname: dfClampText(self.getNickname(), 12, false) || '게스트',
-        prompt: dfClean(entry && entry.prompt, DIARY_PROMPT_MAX, false, self.filterFn),
-        body: body,
-        score: score,
-        delete_token_hash: hash
-      }).select('id,created_at').single();
-    }).then(function (res) {
-      if (res.error) return self._fail(res.error);
-      self.lastShareAt = self.now();
-      return { ok: true, id: res.data && res.data.id, token: token };
-    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
+    var score = entry && typeof entry.score === 'number' && Number.isFinite(entry.score)
+      ? Math.max(0, Math.min(100, Math.round(entry.score))) : null;
+    var prompt = dfClean(entry && entry.prompt, DIARY_PROMPT_MAX, false, this.filterFn);
+    var nickname = dfClampText(this.getNickname(), 12, false) || '게스트';
+    return this._idempotentWrite({
+      key: dfIntentKey(['diary', prompt, body, score]),
+      reconcile: function (sinceMs) {
+        return self._recentRows('diaries',
+          'id,nickname,prompt,body,score,created_at', null, null,
+          function (r) { return dfDecodeDiary(r, self.filterFn); })
+          .then(function (res) {
+            if (!res.ok) return res;
+            return {
+              ok: true,
+              row: dfMatchIntentRow(res.rows, function (d) {
+                return d.nickname === nickname && d.body === body &&
+                  d.prompt === prompt && d.score === score;
+              }, sinceMs)
+            };
+          });
+      },
+      insert: function (token) {
+        return self.hashFn(token).then(function (hash) {
+          return self.client.from('diaries').insert({
+            author_id: self.authorId,
+            nickname: nickname,
+            prompt: prompt,
+            body: body,
+            score: score,
+            delete_token_hash: hash
+          }).select('id,created_at').single();
+        });
+      },
+      build: function (row, token, deduped) {
+        self.lastShareAt = self.now();
+        return { ok: true, id: row && row.id, token: token, deduped: !!deduped };
+      }
+    });
   };
   DiaryFeedClient.prototype.comment = function (diaryId, rawBody) {
     var self = this;
@@ -424,28 +590,49 @@
     if (now - this.lastCommentAt < DIARY_COMMENT_COOLDOWN_MS) {
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
-    var token = dfRandomToken(this.randomBytes);
-    return dfWithTimeout(this.hashFn(token).then(function (hash) {
-      return self.client.from('diary_comments').insert({
-        diary_id: diaryId,
-        author_id: self.authorId,
-        nickname: dfClampText(self.getNickname(), 12, false) || '게스트',
-        body: body,
-        delete_token_hash: hash
-      }).select('id,created_at').single();
-    }).then(function (res) {
-      if (res.error) return self._fail(res.error);
-      self.lastCommentAt = self.now();
-      return {
-        ok: true,
-        comment: dfDecodeComment({
-          id: res.data && res.data.id, diary_id: diaryId,
-          nickname: self.getNickname(),
-          body: body, created_at: res.data && res.data.created_at
-        }, self.filterFn),
-        token: token
-      };
-    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
+    var nickname = dfClampText(this.getNickname(), 12, false) || '게스트';
+    return this._idempotentWrite({
+      key: dfIntentKey(['diary-comment', diaryId, body]),
+      reconcile: function (sinceMs) {
+        return self._recentRows('diary_comments',
+          'id,diary_id,nickname,body,created_at', 'diary_id', diaryId,
+          function (r) { return dfDecodeComment(r, self.filterFn); })
+          .then(function (res) {
+            if (!res.ok) return res;
+            return {
+              ok: true,
+              row: dfMatchIntentRow(res.rows, function (c) {
+                return c.nickname === nickname && c.body === body;
+              }, sinceMs)
+            };
+          });
+      },
+      insert: function (token) {
+        return self.hashFn(token).then(function (hash) {
+          return self.client.from('diary_comments').insert({
+            diary_id: diaryId,
+            author_id: self.authorId,
+            nickname: nickname,
+            body: body,
+            delete_token_hash: hash
+          }).select('id,created_at').single();
+        });
+      },
+      build: function (row, token, deduped) {
+        self.lastCommentAt = self.now();
+        return {
+          ok: true,
+          comment: dfDecodeComment({
+            id: row && row.id, diary_id: diaryId,
+            nickname: nickname,
+            body: body,
+            created_at: row && (row.created_at || row.createdAt)
+          }, self.filterFn),
+          token: token,
+          deduped: !!deduped
+        };
+      }
+    });
   };
   DiaryFeedClient.prototype.like = function (diaryId, authorSecret) {
     var self = this;
@@ -510,6 +697,10 @@
     mergePage: dfMergePage, mergePageAsc: dfMergePageAsc,
     embeddedCount: dfEmbeddedCount, sideCounts: dfSideCounts,
     withTimeout: dfWithTimeout, isTimeout: dfIsTimeout,
+    intentKey: dfIntentKey, intentFresh: dfIntentFresh,
+    memoryIntentStore: dfMemoryIntentStore,
+    matchIntentRow: dfMatchIntentRow,
+    INTENT_TTL_MS: DF_INTENT_TTL_MS, INTENT_SKEW_MS: DF_INTENT_SKEW_MS,
     Client: DiaryFeedClient
   };
   /*DIARY-CORE-END*/
@@ -527,6 +718,9 @@
   var COMMENT_TOKENS_KEY = 'kotoba_diary_comment_tokens_v1'; // commentId -> token
   var AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1';
   var LIKED_KEY = 'kotoba_diary_liked_v1'; // diaryIds liked on this device (cycle 189)
+  // Cycle 229: pending-write intents (key -> {token, at}); holds
+  // delete tokens, so it stays out of the save export allowlist.
+  var INTENTS_KEY = 'kotoba_write_intents_v1';
 
   function loadJson(key, fallback) {
     try {
@@ -565,6 +759,37 @@
   function commentTokens() {
     var m = loadJson(COMMENT_TOKENS_KEY, {});
     return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  }
+  // Cycle 229: localStorage-backed intent journal shared by the
+  // diary and board clients (board reads the same key). Expired
+  // intents are pruned on write; the map is capped so a stuck
+  // journal cannot grow without bound.
+  function writeIntentStore() {
+    function load() {
+      var m = loadJson(INTENTS_KEY, {});
+      return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+    }
+    return {
+      get: function (key) { return load()[key] || null; },
+      set: function (key, value) {
+        var m = load();
+        var now = Date.now();
+        Object.keys(m).forEach(function (k) {
+          if (!dfIntentFresh(m[k], now)) delete m[k];
+        });
+        m[key] = value;
+        var keys = Object.keys(m);
+        if (keys.length > 50) {
+          keys.sort(function (a, b) { return (m[a].at || 0) - (m[b].at || 0); });
+          keys.slice(0, keys.length - 50).forEach(function (k) { delete m[k]; });
+        }
+        saveJson(INTENTS_KEY, m);
+      },
+      del: function (key) {
+        var m = load();
+        if (key in m) { delete m[key]; saveJson(INTENTS_KEY, m); }
+      }
+    };
   }
   function myDiaryTokens() {
     // diaryId -> token, from the shared-entry map.
@@ -647,7 +872,8 @@
           return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
             ? window.KotobaMultiplayer.getNickname() : '게스트';
         },
-        filterFn: mpCore ? mpCore.filterProfanity : null
+        filterFn: mpCore ? mpCore.filterProfanity : null,
+        intentStore: writeIntentStore()
       });
       return feedClient;
     });
@@ -1056,6 +1282,7 @@
 
   window.KotobaDiaryFeed = {
     core: DiaryCore,
+    writeIntentStore: writeIntentStore,
     isConfigured: function () { return configured; },
     isShared: isShared,
     shareEntry: shareEntry,
@@ -1095,7 +1322,8 @@
           return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
             ? window.KotobaMultiplayer.getNickname() : '게스트';
         },
-        filterFn: mpCore ? mpCore.filterProfanity : null
+        filterFn: mpCore ? mpCore.filterProfanity : null,
+        intentStore: writeIntentStore()
       });
       return true;
     }

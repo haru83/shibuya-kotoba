@@ -5300,9 +5300,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
   for (const [name, src, markers] of [
     ['diary-feed.js', diary, ['dfIsTimeout', 'sdkPromise',
-      'dfWithTimeout(this.hashFn(token)', 'dfWithTimeout(this.client.rpc']],
+      'dfWithTimeout(Promise.resolve()', 'dfWithTimeout(this.client.rpc']],
     ['board.js', board, ['bdIsTimeout', 'sdkPromise',
-      'bdWithTimeout(this.h.sha256Hex(token)', 'bdWithTimeout(this.client.rpc']],
+      'bdWithTimeout(Promise.resolve()', 'bdWithTimeout(this.client.rpc']],
     ['multiplayer.js', mp, ['sdkPromise', 'loadSupabaseSdk']],
   ]) {
     for (const marker of markers) {
@@ -5315,6 +5315,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     }
   }
   console.log('cycle 228 community timeout guard checked');
+}
+
+// Cycle 229: idempotent community writes — a lost response after
+// the row landed made retries duplicate diaries/comments/posts/
+// answers. Guard: intent journal + reconcile + 23505 adoption stay
+// in diary-feed.js and board.js, and the intent journal key stays
+// out of the save export (it holds delete tokens).
+{
+  const diary = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  const saveSync = readFileSync(join(root, 'game', 'js', 'save-sync.js'), 'utf8');
+  for (const [name, src, markers] of [
+    ['diary-feed.js', diary, ['dfIntentKey', 'dfIntentFresh',
+      'dfMatchIntentRow', '_idempotentWrite', '_recentRows',
+      'kotoba_write_intents_v1', "'23505'"]],
+    ['board.js', board, ['_idempotentWrite', '_recentRows',
+      'intentKey', 'matchIntentRow', "'23505'"]],
+  ]) {
+    for (const marker of markers) {
+      if (!src.includes(marker)) {
+        fatal.push(`${name}: cycle 229 marker missing ${marker}`);
+      }
+    }
+  }
+  if (saveSync.includes('kotoba_write_intents')) {
+    fatal.push('save-sync.js: cycle 229 intent journal (delete tokens) must not be exported');
+  }
+  console.log('cycle 229 idempotent write guard checked');
 }
 
 if (warn.length) {
