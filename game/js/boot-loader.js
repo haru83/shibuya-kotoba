@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c236';
+  var VERSION = 'c237';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -808,6 +808,47 @@
   window.KotobaMenuGuard = {
     _contextMenu: contextMenuDecision,
     _dragStart: dragStartDecision
+  };
+
+  // --- Browser zoom / pull-to-refresh guard (cycle 222) ---
+  // Probe 390x844: html/body overscroll-behavior auto,
+  // ctrl+wheel and gesturestart unprevented everywhere. So a
+  // downward drag on the title/HUD could pull-to-refresh the
+  // game away, a trackpad pinch (ctrl+wheel) zoomed the page
+  // and the camera at once, and iOS Safari pinch zoomed the
+  // page instead of the camera. CSS overscroll-behavior:none
+  // on html/body kills pull-to-refresh and scroll chaining;
+  // here we block the browser-zoom gestures on game surfaces
+  // only — selectable study surfaces (.phone-body/.dialog-
+  // body) keep pinch/ctrl zoom for readability. preventDefault
+  // on wheel stops page zoom only; the canvas camera-zoom
+  // handler still receives the event.
+  /*ZOOM-CORE-START*/
+  function browserZoomDecision(ctrlKey, inSelectable) {
+    if (!ctrlKey || inSelectable) return 'allow';
+    return 'block';
+  }
+  function gestureZoomDecision(inSelectable) {
+    return inSelectable ? 'allow' : 'block';
+  }
+  /*ZOOM-CORE-END*/
+  document.addEventListener('wheel', function (e) {
+    var info = menuTargetInfo(e);
+    if (!info) return;
+    if (browserZoomDecision(!!e.ctrlKey, info.selectable) === 'block') {
+      e.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener('gesturestart', function (e) {
+    var info = menuTargetInfo(e);
+    if (!info) return;
+    if (gestureZoomDecision(info.selectable) === 'block') {
+      e.preventDefault();
+    }
+  });
+  window.KotobaZoomGuard = {
+    _browserZoom: browserZoomDecision,
+    _gestureZoom: gestureZoomDecision
   };
 
   // --- Service Worker ---

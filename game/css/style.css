@@ -63,7 +63,7 @@ html, body {
   color: var(--text);
   font-family: var(--font-ui);
   letter-spacing: -0.01em;
-  touch-action: manipulation;
+  touch-action: manipulation; overscroll-behavior: none;
 }
 
 body:not(.furigana-on) rt {

@@ -5173,6 +5173,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 221 menu guard checked');
 }
 
+// Cycle 222: browser zoom / pull-to-refresh guard —
+// overscroll-behavior was auto and ctrl+wheel/gesturestart
+// unprevented, so pull-to-refresh could reload the game and
+// trackpad/iOS pinch zoomed the page (and camera) instead of
+// only the camera. Guard: pure decisions + wiring stay in
+// boot-loader, overscroll-behavior none stays on html/body.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const marker of ['browserZoomDecision', 'gestureZoomDecision',
+      'ZOOM-CORE-START', "addEventListener('wheel'",
+      "addEventListener('gesturestart'", 'KotobaZoomGuard']) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 222 marker missing ${marker}`);
+    }
+  }
+  if (!css.includes('overscroll-behavior: none')) {
+    fatal.push('style.css: cycle 222 overscroll-behavior none missing');
+  }
+  console.log('cycle 222 zoom/overscroll guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
