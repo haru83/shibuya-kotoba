@@ -5362,6 +5362,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 230 sw resume update guard checked');
 }
 
+// Cycle 231: SW navigation deadline — network-first had no timeout,
+// so a stalled connection hung launch despite a cached page, and a
+// non-ok response was cached as index.html. Guard: deadline race,
+// cache fallback for non-ok, never store non-ok.
+{
+  const sw = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  for (const marker of ['NAV_TIMEOUT_MS', 'networkPage', 'cachedPage',
+      'if (!res.ok) return cachedPage', 'Promise.race([networkPage, deadline])',
+      'event.waitUntil(networkPage']) {
+    if (!sw.includes(marker)) {
+      fatal.push(`sw.js: cycle 231 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 231 sw navigation deadline guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c245';
+var VERSION = 'c246';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 // Cycle 94: runtime cache name is stable across deploys. It holds only
 // unversioned, self-refreshing entries (data JSON via SWR, models, images),
@@ -23,6 +23,8 @@ var CORE_CACHE = 'kotoba-core-' + VERSION;
 // into it on activate.
 var RUNTIME_CACHE = 'kotoba-runtime';
 var RUNTIME_MAX_ENTRIES = 220;
+// Cycle 231: navigation deadline before the cached page wins.
+var NAV_TIMEOUT_MS = 3500;
 
 var CORE_ASSETS = [
   'index.html',
@@ -154,16 +156,30 @@ self.addEventListener('fetch', function (event) {
   if (url.pathname.indexOf('/assets/audio/') !== -1) return; // 115MiB audio: HTTP cache + TTS fallback, never SW cache
 
   // Navigations: network-first (fresh HTML wins), cache fallback offline.
+  // Cycle 231: network-first had no deadline, so a stalled connection
+  // (captive portal, dead tunnel) hung the launch on a blank page even
+  // though a cached index.html existed; and a non-ok response (404/500)
+  // was cached as index.html, poisoning the offline fallback. Now the
+  // cached page wins after NAV_TIMEOUT_MS, non-ok responses fall back
+  // to cache and are never stored, and the network fetch keeps running
+  // in the background (waitUntil) so a late fresh page still updates
+  // the cache for the next launch.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CORE_CACHE).then(function (cache) { cache.put('index.html', copy); });
-        return res;
-      }).catch(function () {
-        return caches.match('index.html');
-      })
-    );
+    var cachedPage = caches.match('index.html');
+    var networkPage = fetch(req).then(function (res) {
+      if (!res.ok) return cachedPage.then(function (hit) { return hit || res; });
+      var copy = res.clone();
+      caches.open(CORE_CACHE).then(function (cache) { cache.put('index.html', copy); });
+      return res;
+    });
+    event.waitUntil(networkPage.catch(function () { /* cache already served */ }));
+    event.respondWith(cachedPage.then(function (hit) {
+      if (!hit) return networkPage;
+      var deadline = new Promise(function (resolve) {
+        setTimeout(function () { resolve(hit); }, NAV_TIMEOUT_MS);
+      });
+      return Promise.race([networkPage, deadline]).catch(function () { return hit; });
+    }));
     return;
   }
 
