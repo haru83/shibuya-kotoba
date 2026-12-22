@@ -2146,7 +2146,7 @@
         const sd = Math.hypot(sx, sz);
         const minD = (m.def.radius || 0.7) + (other.def.radius || 0.7) + 0.25;
         if (sd > 0.001 && sd < minD) {
-          const push = (minD - sd) * 0.5 * Math.min(1, dt * 6);
+          const push = (minD - sd) * 0.5 * Toon.rateDampFactor(6, dt);
           const safeSep = resolveCollision(m.x + (sx / sd) * push, m.z + (sz / sd) * push, m.def.radius || 0.7);
           m.x = safeSep.x; m.z = safeSep.z;
         }
@@ -2259,7 +2259,7 @@
           o.x += (dx / dist) * step;
           o.z += (dz / dist) * step;
         }
-        o.y += (0.85 - o.y) * Math.min(1, dt * 8);
+        o.y += (0.85 - o.y) * Toon.rateDampFactor(8, dt);
         const sc = Math.max(0.45, Math.min(1.15, dist / 2.2));
         o.mesh.scale.setScalar(sc);
         if (o.halo) o.halo.visible = false;

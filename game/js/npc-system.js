@@ -398,7 +398,7 @@
     const dz = player.z - n.z;
     const dist = Math.hypot(dx, dz);
     const attendTarget = dist < 7 ? Math.min(1, (7 - dist) / 3.5) : 0;
-    n.attend = (n.attend || 0) + (attendTarget - (n.attend || 0)) * Math.min(1, dt * 4);
+    n.attend = (n.attend || 0) + (attendTarget - (n.attend || 0)) * Toon.rateDampFactor(4, dt);
     const a = n.attend;
     const t = time + n.phase * 3.1;
     const kind = m.activity.kind;
@@ -489,7 +489,7 @@
     };
     if (isKeeper) { G.armRx = -0.5; G.armRz = -0.2; }
     const mix = (k) => P[k] * (1 - a) + G[k] * a;
-    const damp = Math.min(1, dt * 8);
+    const damp = Toon.rateDampFactor(8, dt);
     const setRot = (obj, axis, target) => { obj.rotation[axis] += (target - obj.rotation[axis]) * damp; };
     setRot(m.armL, 'x', mix('armLx')); setRot(m.armL, 'z', mix('armLz'));
     setRot(m.armR, 'x', mix('armRx')); setRot(m.armR, 'z', mix('armRz'));
@@ -507,7 +507,7 @@
       let cur = targetYaw - m.root.rotation.y;
       while (cur > Math.PI) cur -= Math.PI * 2;
       while (cur < -Math.PI) cur += Math.PI * 2;
-      m.root.rotation.y += cur * Math.min(1, dt * 5);
+      m.root.rotation.y += cur * Toon.rateDampFactor(5, dt);
     }
     let headYaw = P.headY * (1 - a);
     if (a > 0.02) {

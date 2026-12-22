@@ -1994,7 +1994,7 @@
       if (distP < 4.5 && player) {
         // Cat pauses, turns head toward player, and meows uniquely!
         const targetYaw = Math.atan2(player.x - c.x, player.z - c.z);
-        c.group.rotation.y += (targetYaw - c.group.rotation.y) * Math.min(1, dt * 6);
+        c.group.rotation.y += (targetYaw - c.group.rotation.y) * Toon.rateDampFactor(6, dt);
         c.headGroup.rotation.x = -0.18 + Math.sin(time * 5 + c.phase) * 0.08;
         const legSettle = Toon.decayFactor(0.85, dt);
         c.legs.forEach((lg) => { lg.rotation.x *= legSettle; });
@@ -2117,7 +2117,7 @@
           let diff = faceYaw - p.group.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          p.group.rotation.y += diff * Math.min(1, dt * 8);
+          p.group.rotation.y += diff * Toon.rateDampFactor(8, dt);
         }
       }
     }
@@ -2217,7 +2217,7 @@
       let diff = pos.heading - v.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      v.heading += diff * Math.min(1, dt * 4);
+      v.heading += diff * Toon.rateDampFactor(4, dt);
       v.mesh.position.set(pos.x, 0, pos.z);
       v.mesh.rotation.y = v.heading;
       const fadeTarget = Math.min(1, (v.route.total - v.s) / 6);

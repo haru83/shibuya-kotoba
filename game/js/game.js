@@ -993,7 +993,7 @@
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) < 0.04) return yaw;
     const cap = 0.38 * dt;
-    const step = Math.max(-cap, Math.min(cap, diff * Math.min(1, dt * 0.55)));
+    const step = Math.max(-cap, Math.min(cap, diff * rateDampFactor(0.55, dt)));
     return yaw + step;
   }
   // Cycling slots fan damage numbers out so multi-hits do not stack.
@@ -8107,6 +8107,18 @@
     if (keep >= 1) return 1;
     return Math.pow(keep, dt * 60);
   }
+  // Cycle 246: camera follow/FOV, pet follow, player yaw/anim and
+  // sprint blend smoothed with Math.min(1, dt*k), a first-order
+  // approximation whose convergence after 0.5s differed ~70% between
+  // 30fps and 120Hz at k=8 -- the main camera literally trailed
+  // further behind on high-refresh phones. Exact rate conversion
+  // preserving the 60fps factor k/60 (see toon.js rateDampFactor).
+  function rateDampFactor(ratePerSec, dtSec) {
+    const rate = Number(ratePerSec);
+    if (!Number.isFinite(rate) || rate <= 0) return 0;
+    if (rate >= 60) return Number(dtSec) > 0 ? 1 : 0;
+    return dampFactor(rate / 60, dtSec);
+  }
   /*PAUSE-CORE-END*/
   let pauseReasons = [];
   let chatPanelEl = null;
@@ -8444,7 +8456,7 @@
         Math.max(2.6, 1.35 + vDir * ic.dist),
         targetZ + Math.cos(ic.yaw) * hDir * ic.dist
       );
-      camera.position.lerp(desiredCam, Math.min(1, rawDt * 8.5));
+      camera.position.lerp(desiredCam, rateDampFactor(8.5, rawDt));
       camera.lookAt(targetX, 1.35, targetZ);
       if (window.ShibuyaInteriors && window.ShibuyaInteriors.updateWallCutaway) {
         window.ShibuyaInteriors.updateWallCutaway(camera.position);
@@ -8531,8 +8543,8 @@
         if (shibaPet && shibaPet.root.visible) {
           const sx = seat.x + Math.cos(seat.yaw || 0) * 1.25 + Math.sin(seat.yaw || 0) * 0.55;
           const sz = seat.z - Math.sin(seat.yaw || 0) * 1.25 + Math.cos(seat.yaw || 0) * 0.55;
-          petPos.x += (sx - petPos.x) * Math.min(1, dt * 4.5);
-          petPos.z += (sz - petPos.z) * Math.min(1, dt * 4.5);
+          petPos.x += (sx - petPos.x) * rateDampFactor(4.5, dt);
+          petPos.z += (sz - petPos.z) * rateDampFactor(4.5, dt);
           shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
           shibaPet.root.rotation.y = seat.yaw || 0;
           shibaPet.tailGroup.rotation.z = Math.sin(state.time * 8) * 0.35;
@@ -8550,7 +8562,7 @@
       : (state.pad.mag > 0 ? state.pad.mag
         : (shiftHeld && mag > 0.08 ? 1 : mag * 0.85));
     state.player.sprint = mag > 0.08 ? sprintNext(state.player.sprint, sprintMag) : false;
-    state.player.sprintBlend += ((state.player.sprint ? 1 : 0) - state.player.sprintBlend) * Math.min(1, dt * 5);
+    state.player.sprintBlend += ((state.player.sprint ? 1 : 0) - state.player.sprintBlend) * rateDampFactor(5, dt);
     if (joyBase) joyBase.classList.toggle('sprinting', state.player.sprintBlend > 0.5);
 
     let speed = state.mode === 'interior' ? 7.6 : (useOsmWorld ? 13.8 : 9.4);
@@ -8586,7 +8598,7 @@
         let diff = targetYaw - state.player.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        state.player.yaw += diff * Math.min(1, dt * 14);
+        state.player.yaw += diff * rateDampFactor(14, dt);
       }
 
       const step = speed * dt * (state.player.dashTimer > 0 ? 1 : mag);
@@ -8622,10 +8634,10 @@
       }
       // Phase rate + leg amplitude follow actual ground speed.
       state.player.walkPhase += dt * walkPhaseRate(actualSpeed);
-      state.player.animAmp += (walkAmplitude(actualSpeed) - state.player.animAmp) * Math.min(1, dt * 8);
+      state.player.animAmp += (walkAmplitude(actualSpeed) - state.player.animAmp) * rateDampFactor(8, dt);
     } else {
       // Idle: decay amplitude, keep phase (no leg snap toward zero).
-      state.player.animAmp += (0 - state.player.animAmp) * Math.min(1, dt * 8);
+      state.player.animAmp += (0 - state.player.animAmp) * rateDampFactor(8, dt);
     }
 
     // Vertical jump gravity physics for player & synchronized mini-hop for dog companion!
@@ -8697,7 +8709,7 @@
           let dYaw = targetYaw - petPos.yaw;
           while (dYaw > Math.PI) dYaw -= Math.PI * 2;
           while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-          petPos.yaw += dYaw * Math.min(1, dt * 10);
+          petPos.yaw += dYaw * rateDampFactor(10, dt);
           petPos.trotPhase += dt * 16;
         } else {
           petPos.trotPhase *= decayFactor(0.85, dt);
@@ -9178,7 +9190,7 @@
       camera.lookAt(qaCameraOverride.lookAt[0], qaCameraOverride.lookAt[1], qaCameraOverride.lookAt[2]);
       return;
     }
-    camera.fov += (state.cam.targetFov - camera.fov) * Math.min(1, rawDt * 8);
+    camera.fov += (state.cam.targetFov - camera.fov) * rateDampFactor(8, rawDt);
     camera.updateProjectionMatrix();
 
     let shakeX = 0, shakeY = 0;
@@ -9192,7 +9204,7 @@
     if (state.mode === 'boss') {
       // Heroic Low-Angle Boss Camera: Protagonist on Left, Towering Boss Center-Right
       const desired = new THREE.Vector3(state.player.x - 2.6, 2.75, state.player.z + 5.8);
-      camera.position.lerp(desired, Math.min(1, rawDt * 7));
+      camera.position.lerp(desired, rateDampFactor(7, rawDt));
       camera.position.x += shakeX;
       camera.position.y += shakeY;
       camera.lookAt(state.boss.x + 0.6, 4.4, state.boss.z);
@@ -9226,7 +9238,7 @@
     const desiredPos = targetOrigin.clone().addScaledVector(rayDir, dist);
     desiredPos.y = Math.max(5.5, desiredPos.y);
 
-    camera.position.lerp(desiredPos, Math.min(1, rawDt * 8.0));
+    camera.position.lerp(desiredPos, rateDampFactor(8.0, rawDt));
     camera.position.x += shakeX;
     camera.position.y += shakeY;
     if (state.mode === 'dungeon' && state.dungeonBossFloor && state.dungeonBossPos) {
@@ -9453,6 +9465,7 @@
     _ambientRenderDecision: ambientRenderDecision,
     _dampFactor: dampFactor,
     _decayFactor: decayFactor,
+    _rateDampFactor: rateDampFactor,
     _coverMeasureCount: () => coverMeasureCount,
     _qualitySampleCount: () => qualitySampleCount,
     _renderCount: () => renderCount,

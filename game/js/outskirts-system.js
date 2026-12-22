@@ -1693,7 +1693,7 @@
           m.airY = beh === 'dive_bomb' ? 1.6 + Math.sin(time * 4 + m.phase) * 0.2 : null;
           const tx = m.homeX + Math.cos(time * 0.65 + m.phase) * 3.0;
           const tz = m.homeZ + Math.sin(time * 0.55 + m.phase) * 3.0;
-          const safe = resolveCollision(m.x + (tx - m.x) * Math.min(1, dt * 1.4), m.z + (tz - m.z) * Math.min(1, dt * 1.4));
+          const safe = resolveCollision(m.x + (tx - m.x) * Toon.rateDampFactor(1.4, dt), m.z + (tz - m.z) * Toon.rateDampFactor(1.4, dt));
           m.x = safe.x;
           m.z = safe.z;
           m.vis.group.rotation.y = Math.atan2(tx - m.x, tz - m.z);
@@ -1853,7 +1853,7 @@
           o.x += (dx / dist) * step;
           o.z += (dz / dist) * step;
         }
-        o.y += (0.85 - o.y) * Math.min(1, dt * 8);
+        o.y += (0.85 - o.y) * Toon.rateDampFactor(8, dt);
         const sc = Math.max(0.45, Math.min(1.15, dist / 2.2));
         o.mesh.scale.setScalar(sc);
         if (o.halo) o.halo.visible = false;

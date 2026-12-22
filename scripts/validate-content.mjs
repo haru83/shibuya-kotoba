@@ -5664,6 +5664,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 245 decay frame-rate guard checked');
 }
 
+// Cycle 246: rate smoothing must go through rateDampFactor /
+// mpRateDampFactor; Math.min(1, dt*k) converges at different speeds
+// on 30fps vs 120Hz devices (camera follow included).
+{
+  const files = {
+    'game/js/toon.js': ['function rateDampFactor(ratePerSec, dtSec)', 'rateDampFactor,'],
+    'game/js/game.js': ['function rateDampFactor(ratePerSec, dtSec)',
+      'rateDampFactor(8.5, rawDt)', '_rateDampFactor'],
+    'game/js/multiplayer.js': ['function mpRateDampFactor(ratePerSec, dtSec)',
+      'mpRateDampFactor(12, dt)'],
+    'game/js/shibuya-props.js': ['Toon.rateDampFactor(6, dt)'],
+    'game/js/npc-system.js': ['Toon.rateDampFactor(5, dt)'],
+    'game/js/interior-system.js': ['Toon.rateDampFactor(5, dt)'],
+    'game/js/dungeon-system.js': ['Toon.rateDampFactor(6, dt)'],
+    'game/js/outskirts-system.js': ['Toon.rateDampFactor(8, dt)'],
+  };
+  for (const [file, markers] of Object.entries(files)) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const marker of markers) {
+      if (!src.includes(marker)) fatal.push(`${file}: cycle 246 marker missing ${marker}`);
+    }
+    if (/Math\.min\(1, (rawDt|dt) \*/.test(src)) {
+      fatal.push(`${file}: cycle 246 Math.min(1, dt*k) smoothing returned`);
+    }
+  }
+  console.log('cycle 246 rate damp frame-rate guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -1072,8 +1072,25 @@
     return Math.pow(keep, dt * 60);
   }
 
+  // Cycle 246: rate smoothing Math.min(1, dt*k) is only a first-order
+  // approximation: after 0.5s at k=8 the remaining gap was 0.0094 at
+  // 30fps but 0.016 at 120Hz, so NPC turns, mob separation, orb hover
+  // and vehicle heading all settled at different speeds per device.
+  // Exact conversion preserving the 60fps feel: the per-frame factor
+  // at 60fps is k/60, so after dt it is 1-(1-k/60)^(dt*60). Split
+  // frames land identically; garbage inputs move nothing.
+  function rateDampFactor(ratePerSec, dtSec) {
+    const rate = Number(ratePerSec);
+    const dt = Number(dtSec);
+    if (!Number.isFinite(rate) || !Number.isFinite(dt) || dt <= 0) return 0;
+    if (rate <= 0) return 0;
+    if (rate >= 60) return 1;
+    return 1 - Math.pow(1 - rate / 60, dt * 60);
+  }
+
   window.KotobaToon = {
     decayFactor,
+    rateDampFactor,
     getToonGradient,
     disposeTree,
     toonMat,

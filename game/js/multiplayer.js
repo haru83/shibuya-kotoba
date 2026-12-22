@@ -97,6 +97,18 @@
       spd: mpClamp(raw.spd, 0, 30), zone: zone
     };
   }
+  // Cycle 246: remote-player yaw/speed/anim smoothing used
+  // Math.min(1, dt*k), whose convergence depends on frame rate, so
+  // other players turned and settled differently on 120Hz vs 30fps
+  // screens. Exact conversion preserving the 60fps factor k/60.
+  function mpRateDampFactor(ratePerSec, dtSec) {
+    var rate = Number(ratePerSec);
+    var dt = Number(dtSec);
+    if (!isFinite(rate) || !isFinite(dt) || dt <= 0) return 0;
+    if (rate <= 0) return 0;
+    if (rate >= 60) return 1;
+    return 1 - Math.pow(1 - rate / 60, dt * 60);
+  }
   function mpLerpAngle(a, b, t) {
     var d = (b - a) % (Math.PI * 2);
     if (d > Math.PI) d -= Math.PI * 2;
@@ -157,14 +169,14 @@
     this.x += (gx - this.x) * k;
     this.z += (gz - this.z) * k;
     this.y += (this.ty - this.y) * k;
-    this.yaw = mpLerpAngle(this.yaw, this.tyaw, Math.min(1, dt * 12));
+    this.yaw = mpLerpAngle(this.yaw, this.tyaw, mpRateDampFactor(12, dt));
     var moved = dt > 0 ? Math.hypot(this.x - px, this.z - pz) / dt : 0;
-    this.speed += (moved - this.speed) * Math.min(1, dt * 8);
+    this.speed += (moved - this.speed) * mpRateDampFactor(8, dt);
     if (this.speed > 0.15) {
       this.walkPhase += dt * (4 + this.speed * 1.6);
-      this.animAmp += (mpClamp(this.speed / 6, 0.25, 0.85) - this.animAmp) * Math.min(1, dt * 8);
+      this.animAmp += (mpClamp(this.speed / 6, 0.25, 0.85) - this.animAmp) * mpRateDampFactor(8, dt);
     } else {
-      this.animAmp += (0 - this.animAmp) * Math.min(1, dt * 8);
+      this.animAmp += (0 - this.animAmp) * mpRateDampFactor(8, dt);
     }
   };
   // Send throttle: 10Hz while moving/turning, 1s heartbeat, instant
@@ -560,7 +572,7 @@
     PALETTE: MP_PALETTE, hash: mpHash, colorForId: mpColorForId,
     randomNickname: mpRandomNickname, sanitizeNickname: mpSanitizeNickname,
     zoneOf: mpZoneOf, encodePos: mpEncodePos, decodePos: mpDecodePos,
-    lerpAngle: mpLerpAngle, RemoteTrack: MpRemoteTrack,
+    lerpAngle: mpLerpAngle, rateDampFactor: mpRateDampFactor, RemoteTrack: MpRemoteTrack,
     shouldSend: mpShouldSend, Session: MpSession,
     CHAT_MAX: MP_CHAT_MAX, CHAT_NEAR_RADIUS: MP_CHAT_NEAR_RADIUS,
     QUICK_CHAT: MP_QUICK_CHAT,
@@ -1492,7 +1504,7 @@
     var p = snap.player;
     if (prevLocal) {
       var inst = Math.hypot(p.x - prevLocal.x, p.z - prevLocal.z) / dt;
-      localSpeed += (Math.min(inst, 30) - localSpeed) * Math.min(1, dt * 6);
+      localSpeed += (Math.min(inst, 30) - localSpeed) * mpRateDampFactor(6, dt);
     }
     prevLocal = { x: p.x, z: p.z };
     if (snap.zone !== lastZone) {
