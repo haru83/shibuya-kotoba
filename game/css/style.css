@@ -2438,7 +2438,7 @@ body:not(.theme-night) .title-boot-status.is-error{background:rgba(190,24,93,.08
   
 }
 @media (orientation: portrait) and (max-width: 340px) {
-  .item-pill-btn { min-width: 40px; }
+  .item-pill-btn { min-width: 40px; } body #hud-layer button.minimap-wrap { width: 64px; height: 64px; } body #hud-layer .bars-stack { width: 44px; } body #hud-layer .utility-row { max-width: 132px; } /* Cycle 212: narrow phones */
 }
 
 /* cycle36: today-plan checklist (title panel + phone home) */
@@ -4723,7 +4723,7 @@ body.theme-sunset .cozy-item-bar {
   body .bars-stack { width: 54px; }
   body .utility-row { max-width: 154px; }
   body .quest-pill,
-  body .gps-banner { max-width: 174px; }
+  body .gps-banner { max-width: 174px; } body .title-actions { flex-direction: column; } body .btn-secondary-hero { min-height: 48px; }
 }
 @media (max-height: 620px) and (orientation: landscape) {
   /* Cycle 211: landscape phones (844x390) — title start below fold, dash/jump half offscreen. */

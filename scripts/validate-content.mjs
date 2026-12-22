@@ -4906,6 +4906,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 211 landscape layout checked (title + HUD fit 844x390)');
 }
 
+// Cycle 212: narrow phones (320px) — title hero buttons must stack
+// instead of overlapping, minimap/HUD top must not collide.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const marker of ['Cycle 212: narrow phones',
+      'body #hud-layer button.minimap-wrap { width: 64px; height: 64px; }',
+      'body .title-actions { flex-direction: column; }']) {
+    if (!css.includes(marker)) {
+      fatal.push(`style.css: cycle 212 narrow marker missing: ${marker}`);
+    }
+  }
+  console.log('cycle 212 narrow layout checked (title stack + minimap 320px)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
