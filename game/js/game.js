@@ -2281,6 +2281,72 @@
     };
   }
   /*TOAST-QUEUE-CORE-END*/
+
+  // Cycle 239: one-shot visible dwell for celebration surfaces
+  // (level-up banner 1.9s, defeat share chip 15s). Their bare
+  // setTimeout kept running while hidden, so a phone call right
+  // after leveling up erased the banner unseen and the share
+  // chip expired in the background -- cycle 238 froze the toast
+  // clock, these two were left. Same freeze: remaining dwell
+  // pauses on hide, resumes on return (600ms minimum readable
+  // beat), starting while hidden gets the full dwell on return.
+  function createVisibleDwellTimer(hooks) {
+    const onExpire = hooks.onExpire;
+    const setTimer = hooks.setTimer || setTimeout;
+    const clearTimer = hooks.clearTimer || clearTimeout;
+    const now = hooks.now || (() => performance.now());
+    const minResumeMs = Math.max(0, Number(hooks.minResumeMs) || 600);
+    let timer = null;
+    let paused = !!hooks.startPaused;
+    let pendingDelay = null;
+    let scheduledAt = 0;
+    let scheduledDelay = 0;
+    function fire() { timer = null; pendingDelay = null; onExpire(); }
+    function schedule(delayMs) {
+      if (timer !== null) { clearTimer(timer); timer = null; }
+      if (paused) { pendingDelay = Math.max(0, delayMs); return; }
+      scheduledAt = now();
+      scheduledDelay = Math.max(0, delayMs);
+      timer = setTimer(fire, scheduledDelay);
+    }
+    return {
+      start(delayMs) { schedule(delayMs); },
+      cancel() {
+        if (timer !== null) { clearTimer(timer); timer = null; }
+        pendingDelay = null;
+      },
+      pause() {
+        if (paused) return false;
+        paused = true;
+        if (timer !== null) {
+          pendingDelay = toastRemainingMs(scheduledDelay, scheduledAt, now());
+          clearTimer(timer);
+          timer = null;
+        }
+        return true;
+      },
+      resume() {
+        if (!paused) return false;
+        paused = false;
+        if (pendingDelay !== null) {
+          const delay = Math.max(pendingDelay, minResumeMs);
+          pendingDelay = null;
+          schedule(delay);
+        }
+        return true;
+      },
+      snapshot: () => ({ paused, pendingDelay, running: timer !== null })
+    };
+  }
+  const visibleDwellTimers = new Set();
+  function registerVisibleDwellTimer(onExpire) {
+    const dwell = createVisibleDwellTimer({
+      onExpire,
+      startPaused: typeof document !== 'undefined' && document.visibilityState === 'hidden'
+    });
+    visibleDwellTimers.add(dwell);
+    return dwell;
+  }
   const toastQueue = createToastQueue({
     show: (msg) => {
       toastBanner.textContent = msg;
@@ -2295,11 +2361,16 @@
   // important lines survive a phone call / app switch. pageshow
   // re-syncs after a bfcache restore.
   function syncToastVisibility() {
-    if (document.visibilityState === 'hidden') toastQueue.pause();
-    else toastQueue.resume();
+    if (document.visibilityState === 'hidden') {
+      toastQueue.pause();
+      visibleDwellTimers.forEach((d) => d.pause());
+    } else {
+      toastQueue.resume();
+      visibleDwellTimers.forEach((d) => d.resume());
+    }
   }
   document.addEventListener('visibilitychange', syncToastVisibility);
-  window.addEventListener('pagehide', () => toastQueue.pause());
+  window.addEventListener('pagehide', () => { toastQueue.pause(); visibleDwellTimers.forEach((d) => d.pause()); });
   window.addEventListener('pageshow', syncToastVisibility);
   syncToastVisibility();
 
@@ -2328,7 +2399,9 @@
   const pendingSceneCaptures = [];
   let currentPhotoCard = null;
   let currentPhotoObjectUrl = '';
-  let defeatChipTimer = null;
+  const defeatChipDwell = registerVisibleDwellTimer(() => {
+    if (defeatShareChip) defeatShareChip.classList.add('hidden');
+  });
   let photoCaptureBusy = false;
 
   /*PHOTO-CARD-START*/
@@ -2630,7 +2703,7 @@
       ? '격파 순간을 담은 카드예요. 이미지로 공유하거나 PNG로 저장할 수 있어요.'
       : 'HUD 없는 3D 장면으로 만든 1200×630 카드예요.');
     if (defeatShareChip) defeatShareChip.classList.add('hidden');
-    if (defeatChipTimer) { clearTimeout(defeatChipTimer); defeatChipTimer = null; }
+    defeatChipDwell.cancel();
     try {
       if (!photoDialog.open) photoDialog.showModal();
     } catch (e) {
@@ -2662,11 +2735,7 @@
       if (!defeatShareChip || !defeatShareLabel) return;
       defeatShareLabel.textContent = `${card.meta.headline} 카드 공유하기`;
       defeatShareChip.classList.remove('hidden');
-      if (defeatChipTimer) clearTimeout(defeatChipTimer);
-      defeatChipTimer = setTimeout(() => {
-        defeatShareChip.classList.add('hidden');
-        defeatChipTimer = null;
-      }, 15000);
+      defeatChipDwell.start(15000);
     }).catch((err) => {
       console.warn('KotobaGame defeat card capture failed:', err);
     });
@@ -3034,7 +3103,9 @@
   const phoneBadge = document.getElementById('phone-badge');
 
   const levelUpBanner = document.getElementById('levelup-banner');
-  let levelUpBannerTimer = null;
+  const levelUpBannerDwell = registerVisibleDwellTimer(() => {
+    if (levelUpBanner) levelUpBanner.classList.add('hidden');
+  });
   function showLevelUpBanner(level, title, eyebrow) {
     if (!levelUpBanner) return;
     const eyebrowEl = levelUpBanner.querySelector('.levelup-eyebrow');
@@ -3045,8 +3116,7 @@
     levelUpBanner.style.animation = 'none';
     void levelUpBanner.offsetWidth;
     levelUpBanner.style.animation = '';
-    clearTimeout(levelUpBannerTimer);
-    levelUpBannerTimer = setTimeout(() => levelUpBanner.classList.add('hidden'), 1900);
+    levelUpBannerDwell.start(1900);
   }
 
   function handleStudyReward(res, customMsg) {
@@ -9184,6 +9254,9 @@
     _toastPriority: toastPriority,
     _createToastQueue: createToastQueue,
     _toastRemainingMs: toastRemainingMs,
+    _createVisibleDwellTimer: createVisibleDwellTimer,
+    _levelUpBannerDwell: () => levelUpBannerDwell.snapshot(),
+    _showLevelUpBanner: showLevelUpBanner,
     _toastSnapshot: () => toastQueue.snapshot(),
     _showToast: showToast,
     _isUiPauseOpen: isUiPauseOpen,

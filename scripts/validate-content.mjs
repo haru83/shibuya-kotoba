@@ -5535,6 +5535,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 238 toast pause guard checked');
 }
 
+// Cycle 239: celebration dwell freezes while hidden -- level-up
+// banner (1.9s) and defeat share chip (15s) bare setTimeout kept
+// running during a phone call / app switch. Guard: visible
+// dwell core + registry + both surfaces wired in game.js.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['createVisibleDwellTimer', 'registerVisibleDwellTimer',
+      'visibleDwellTimers.forEach', 'levelUpBannerDwell.start(1900)',
+      'defeatChipDwell.start(15000)', '_createVisibleDwellTimer']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 239 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 239 visible dwell guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
