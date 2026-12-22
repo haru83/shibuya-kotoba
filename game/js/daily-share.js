@@ -729,10 +729,39 @@
       } catch (e) {}
     }
     setInterval(checkDayRollover, 30000);
+    // Cycle 237: hidden time is not solving time. startedAt is
+    // persisted, so leaving mid-daily and returning hours later
+    // inflated finishedSec (the share-card time) by the whole
+    // absence. Shift startedAt forward by the hidden span on
+    // resume, same core as the review card clock. A stale-date
+    // state loads fresh (startedAt null), so rollover is safe in
+    // either listener order.
+    var dailyHiddenAt = document.hidden ? Date.now() : 0;
+    function markDailyHidden() {
+      if (!dailyHiddenAt) dailyHiddenAt = Date.now();
+    }
+    function resumeDailyClock() {
+      if (!dailyHiddenAt) return;
+      var hiddenAt = dailyHiddenAt;
+      dailyHiddenAt = 0;
+      var study = window.KotobaStudy;
+      if (!study || !study.activeClockShiftMs) return;
+      var st = loadDaily();
+      if (!st.startedAt || st.finishedSec
+          || st.results.length >= WORD_COUNT) return;
+      var shift = study.activeClockShiftMs(hiddenAt, Date.now(), st.startedAt);
+      if (shift > 0) { st.startedAt += shift; saveDaily(st); }
+    }
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') checkDayRollover();
+      if (document.visibilityState === 'hidden') { markDailyHidden(); return; }
+      resumeDailyClock();
+      checkDayRollover();
     });
-    window.addEventListener('pageshow', checkDayRollover);
+    window.addEventListener('pagehide', markDailyHidden);
+    window.addEventListener('pageshow', function () {
+      if (document.visibilityState !== 'hidden') resumeDailyClock();
+      checkDayRollover();
+    });
     window.addEventListener('kotoba:profile-updated', function () {
       // Cycle 34: never rebuild the panel under an in-progress
       // question (attempted state is preserved if it does render,

@@ -353,6 +353,36 @@
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
+  // Cycle 237: hidden time is not thinking time. The card clock
+  // (startedAt -> answeredAt/rating) feeds calibratedRating's 20s
+  // slow cap, so answering after a phone call graded a fast recall
+  // as Hard. Shift both stamps forward by the hidden span on
+  // resume; shifting answeredAt too keeps an already-answered
+  // card's elapsed unchanged.
+  let reviewHiddenAt = document.hidden ? Date.now() : 0;
+  function markReviewHidden() {
+    if (!reviewHiddenAt) reviewHiddenAt = Date.now();
+  }
+  function resumeReviewClock() {
+    if (!reviewHiddenAt) return;
+    const hiddenAt = reviewHiddenAt;
+    reviewHiddenAt = 0;
+    const st = reviewCardState;
+    if (!st || !Study.activeClockShiftMs) return;
+    const shift = Study.activeClockShiftMs(hiddenAt, Date.now(), st.startedAt);
+    if (shift > 0) {
+      st.startedAt += shift;
+      if (st.answeredAt) st.answeredAt += shift;
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') markReviewHidden();
+    else resumeReviewClock();
+  });
+  window.addEventListener('pagehide', markReviewHidden);
+  window.addEventListener('pageshow', () => {
+    if (document.visibilityState !== 'hidden') resumeReviewClock();
+  });
   // Cycle 64: a listening card the player cannot hear (sound off,
   // SFX volume zero, or no Japanese voice and no recorded MP3 for
   // this word) would be graded on a guess. Swap it to recognition

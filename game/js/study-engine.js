@@ -5296,6 +5296,20 @@
     const choices = shuffle([answer].concat(distractors));
     return { choices, answer };
   }
+  /*ACTIVE-CLOCK-CORE-START*/
+  // Cycle 237: answer clocks are wall-clock (review card startedAt,
+  // daily startedAt), so a phone call or app switch mid-question
+  // counted as thinking time: >20s hidden capped a correct review
+  // answer at Hard, and the daily share time inflated by the whole
+  // absence. On resume, shift the start forward by the hidden span
+  // (only the part after the clock started) so elapsed measures
+  // time actually spent looking at the question.
+  function activeClockShiftMs(hiddenAtMs, nowMs, startedAtMs) {
+    if (!isFinite(hiddenAtMs) || !isFinite(nowMs) || !isFinite(startedAtMs)
+        || hiddenAtMs <= 0 || startedAtMs <= 0) return 0;
+    return Math.max(0, nowMs - Math.max(hiddenAtMs, startedAtMs));
+  }
+  /*ACTIVE-CLOCK-CORE-END*/
   // Rating calibration: the objective answer caps the self-rating.
   // Wrong = 1. Hint/reveal or a slow correct answer caps at 2. A normal
   // correct answer caps at 3; 4 is reserved for fast correct answers in
@@ -8001,6 +8015,7 @@
     romajiToKana,
     clozeExample,
     calibratedRating,
+    activeClockShiftMs,
     getReviewWeakness,
     petBondLevel,
     getPetBond,

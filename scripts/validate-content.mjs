@@ -5387,7 +5387,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
   for (const marker of ['dayRolloverDecision', 'DAY-ROLLOVER-CORE-START',
       'checkDayRollover', 'kotoba:day-rollover', 'renderedDailyDate',
-      "addEventListener('pageshow', checkDayRollover)"]) {
+      // Cycle 237 wrapped the pageshow handler (daily clock resume
+      // first); the rollover call inside it is what matters.
+      "addEventListener('pageshow'"]) {
     if (!daily.includes(marker)) {
       fatal.push(`daily-share.js: cycle 232 marker missing ${marker}`);
     }
@@ -5484,6 +5486,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     }
   }
   console.log('cycle 236 hidden pause guard checked');
+}
+
+// Cycle 237: hidden time is not thinking time -- the review card
+// clock feeds calibratedRating's 20s slow cap and the daily
+// startedAt feeds finishedSec, both wall-clock, so a phone call
+// mid-question graded a fast recall as Hard and inflated the
+// share time. Guard: pure shift core in study-engine, resume
+// wiring in study-ui and daily-share stays.
+{
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  for (const marker of ['activeClockShiftMs', 'ACTIVE-CLOCK-CORE-START']) {
+    if (!engine.includes(marker)) {
+      fatal.push(`study-engine.js: cycle 237 marker missing ${marker}`);
+    }
+  }
+  for (const marker of ['resumeReviewClock', 'markReviewHidden',
+      'Study.activeClockShiftMs(hiddenAt, Date.now(), st.startedAt)']) {
+    if (!ui.includes(marker)) {
+      fatal.push(`study-ui.js: cycle 237 marker missing ${marker}`);
+    }
+  }
+  for (const marker of ['resumeDailyClock', 'markDailyHidden',
+      'study.activeClockShiftMs(hiddenAt, Date.now(), st.startedAt)']) {
+    if (!daily.includes(marker)) {
+      fatal.push(`daily-share.js: cycle 237 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 237 active clock guard checked');
 }
 
 if (warn.length) {
