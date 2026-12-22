@@ -5548,6 +5548,65 @@
     return flat === String(card.reading || '').replace(/\s+/g, '').toLowerCase()
       || flat === String(card.word || '').replace(/\s+/g, '').toLowerCase();
   }
+
+  // Cycle 289: speaking practice. Listening, reading, typing, and
+  // diary writing were covered, but the player never produced the
+  // word aloud with any check. Pure verdict over the browser
+  // recognizer's alternatives: exact word/reading (katakana folded,
+  // punctuation stripped, homophone kana merged) or a sentence
+  // containing it is a match, one kana off on a 3+ kana reading is
+  // close, anything else is a miss. The verdict never touches the
+  // FSRS rating — recognizer errors must not punish recall.
+  /*SPEECH-CORE-START*/
+  function speechNormalize(text) {
+    return normalizeKana(String(text == null ? '' : text))
+      .replace(/[\s、。！？!?・「」『』()（）"']/g, '')
+      .replace(/づ/g, 'ず').replace(/ぢ/g, 'じ').replace(/を/g, 'お');
+  }
+  function speechEditDistance(a, b) {
+    const x = [...a]; const y = [...b];
+    let prev = y.map((_, j) => j + 1); prev.unshift(0);
+    for (let i = 1; i <= x.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= y.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1,
+          prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[y.length];
+  }
+  function speechPracticeDecision(card, alternatives) {
+    const targetWord = speechNormalize(card && card.word);
+    const targetReading = speechNormalize(card && card.reading);
+    const targets = [targetWord, targetReading,
+      targetReading.replace(/ー/g, '')].filter(Boolean)
+      .filter((t, i, a) => a.indexOf(t) === i);
+    const heardList = (Array.isArray(alternatives) ? alternatives : [])
+      .map((a) => String(a && typeof a === 'object' ? a.transcript : a || '').trim())
+      .filter(Boolean).slice(0, 5);
+    if (!targets.length || !heardList.length) {
+      return { verdict: 'empty', heard: heardList[0] || '' };
+    }
+    let best = null;
+    for (const heard of heardList) {
+      const norm = speechNormalize(heard);
+      const bare = norm.replace(/ー/g, '');
+      for (const target of targets) {
+        if (norm === target || bare === target
+            || (target.length >= 2 && norm.includes(target))) {
+          return { verdict: 'match', heard };
+        }
+        const dist = speechEditDistance(bare, target.replace(/ー/g, ''));
+        if (!best || dist < best.dist) best = { dist, heard, target };
+      }
+    }
+    if (best && best.dist <= 1 && [...best.target].length >= 3) {
+      return { verdict: 'close', heard: best.heard };
+    }
+    return { verdict: 'miss', heard: heardList[0] };
+  }
+  /*SPEECH-CORE-END*/
   function clozeExample(card) {
     if (!card || !card.exampleJa) return '';
     if (card.word && card.exampleJa.includes(card.word)) {
@@ -8720,6 +8779,7 @@
     glossSenses,
     glossesOverlap,
     checkTypedAnswer,
+    speechPracticeDecision,
     romajiToKana,
     clozeExample,
     calibratedRating,

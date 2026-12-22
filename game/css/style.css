@@ -1386,7 +1386,7 @@ input, textarea, .phone-body, .dialog-body {
   padding-top: 12px;
 }
 
-.fsrs-meaning { margin: 4px 0 8px; }
+.fsrs-meaning { margin: 4px 0 8px; } .review-speak-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; } .review-speak-row .review-calib-note { margin-top: 0; }
 
 
 .fsrs-rating-grid {

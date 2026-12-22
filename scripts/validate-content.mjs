@@ -6577,6 +6577,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 288 share-target guard checked');
 }
 
+// Cycle 289: speaking practice on the revealed review card.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function speechPracticeDecision(card, alternatives)',
+    '/*SPEECH-CORE-START*/', 'speechPracticeDecision,']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 289 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ["id=\"btn-fsrs-speak\"", "rec.lang = 'ja-JP'",
+    'Study.speechPracticeDecision(card, alts)', '발음해보기']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 289 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"발음해보기"', '"브라우저 음성 인식을 사용해요. 평가에는 반영되지 않아요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 289 entry missing ${key}`);
+  }
+  console.log('cycle 289 speaking-practice guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

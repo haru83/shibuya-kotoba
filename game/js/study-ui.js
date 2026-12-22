@@ -336,6 +336,7 @@
   let customDeleteKey = ''; // cycle 281: two-step delete arm
   let customListDraft = ''; // cycle 282: pasted word list, survives re-renders
   let sharedWordNotice = false; // cycle 288: share-target prefill awaiting a meaning
+  let activeSpeechRecognition = null; // cycle 289: one live recognizer at a time
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
   let achCatFilter = 'all'; // cycle 164: achievement category chips
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
@@ -2609,6 +2610,7 @@
 
   // --- TAB 2: FSRS-4.5 REVIEW SESSION (cycle 15: bounded session) ---
   function renderReviewTab() {
+    if (activeSpeechRecognition) { try { activeSpeechRecognition.abort(); } catch (e) {} activeSpeechRecognition = null; }
     if (!reviewSession) startReviewSession();
     const allCount = Study.getAllDeckWords().length;
     const waiting = Study.getWaitingCount ? Study.getWaitingCount() : 0;
@@ -2795,6 +2797,7 @@
     const srcLabel = revealed
       ? (card.source || '시부야')
       : String(card.source || '시부야').replace(/\s*\([^)]*\)\s*$/, '') || '시부야';
+    const speechSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
     phoneBody.innerHTML = `
       <div class="review-meta-row">
         <span class="enc-badge">${reviewSession.ahead ? '내일 예정 미리 복습' : '오늘의 복습 세션'}</span>
@@ -2819,6 +2822,7 @@
             <div class="fsrs-meaning">${Study.escapeHtml(card.meaning)}</div>
             ${card.exampleJa ? `<div class="fsrs-ex">${card.exampleReading && Study.buildRubyHtml ? Study.buildRubyHtml(card.exampleJa, card.exampleReading, p.pitchAccentOn) : Study.escapeHtml(card.exampleJa)}<br><span>${Study.escapeHtml(card.exampleKo || '')}</span></div>` : ''}
           </div>
+          ${speechSupported ? `<div class="review-speak-row"><button type="button" id="btn-fsrs-speak" class="mini-pill-btn">${ico('mic')} 발음해보기</button><span id="fsrs-speak-result" class="review-calib-note" aria-live="polite">브라우저 음성 인식을 사용해요. 평가에는 반영되지 않아요.</span></div>` : ''}
           <div class="fsrs-rating-grid">
             ${[1, 2, 3, 4].map((r) => `<button type="button" class="fsrs-rate r${r}${st.answered && r === ratingCap ? ' suggested' : ''}" data-r="${r}" ${r > ratingCap ? 'disabled' : ''}>${['', '다시', '어려움', '알맞음', '쉬움'][r]}<span>${previews[r]}</span></button>`).join('')}
           </div>
@@ -2851,6 +2855,45 @@
     if (fsrsExampleBtn) fsrsExampleBtn.addEventListener('click', () => {
       Sound.playVoice(card.audio || null, card.exampleJa, null, 0,
         card.exampleReading || null);
+    });
+    const fsrsSpeakBtn = phoneBody.querySelector('#btn-fsrs-speak');
+    if (fsrsSpeakBtn) fsrsSpeakBtn.addEventListener('click', () => {
+      const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const resultEl = phoneBody.querySelector('#fsrs-speak-result');
+      if (!Ctor || !resultEl) return;
+      const rec = new Ctor();
+      activeSpeechRecognition = rec;
+      rec.lang = 'ja-JP';
+      rec.interimResults = false;
+      rec.maxAlternatives = 3;
+      fsrsSpeakBtn.disabled = true;
+      resultEl.textContent = '듣는 중… 단어를 말해 보세요.';
+      let settled = false;
+      const finish = (text) => {
+        if (settled) return; settled = true;
+        if (activeSpeechRecognition === rec) activeSpeechRecognition = null;
+        if (resultEl.isConnected) resultEl.textContent = text;
+        if (fsrsSpeakBtn.isConnected) fsrsSpeakBtn.disabled = false;
+      };
+      rec.onresult = (event) => {
+        const alts = [];
+        const first = event.results && event.results[0];
+        if (first) for (let i = 0; i < first.length; i++) alts.push(first[i].transcript);
+        const decision = Study.speechPracticeDecision
+          ? Study.speechPracticeDecision(card, alts) : { verdict: 'miss', heard: alts[0] || '' };
+        if (decision.verdict === 'match') { Sound.parryOk(); finish(`잘 들렸어요! 「${decision.heard}」`); }
+        else if (decision.verdict === 'close') finish(`거의 맞았어요. 들린 말: 「${decision.heard}」`);
+        else finish(`다르게 들렸어요: 「${decision.heard}」 다시 해보세요.`);
+      };
+      rec.onerror = (event) => {
+        const err = event && event.error;
+        finish(err === 'not-allowed' || err === 'service-not-allowed'
+          ? '마이크 권한이 필요해요.'
+          : err === 'no-speech' ? '소리가 들리지 않았어요. 다시 해보세요.'
+          : '음성 인식을 시작하지 못했어요.');
+      };
+      rec.onend = () => finish('소리가 들리지 않았어요. 다시 해보세요.');
+      try { rec.start(); } catch (e) { finish('음성 인식을 시작하지 못했어요.'); }
     });
 
     const answerWith = (correct, picked) => {
