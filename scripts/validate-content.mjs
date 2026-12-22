@@ -5597,6 +5597,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 242 covered quality guard checked');
 }
 
+// Cycle 243: ambient scenes (title orbit, frozen death modal)
+// must not render at full refresh forever, and ambient frames
+// must not vote on adaptive quality.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['ambientRenderDecision',
+      'ambient: state.dead || state.mode === \'title\'',
+      'dead: true', 'title: state.mode === \'title\'',
+      '_ambientRenderDecision']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 243 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 243 ambient render guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

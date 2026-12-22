@@ -8051,9 +8051,29 @@
   // actually rendered the visible world may vote on quality.
   function frameQualitySampleDecision(opts) {
     const o = opts || {};
-    if (o.covered) return false;
+    if (o.covered || o.ambient) return false;
     const ms = Number(o.frameMs);
     return ms > 0 && ms <= 250;
+  }
+  // Cycle 243: ambient scenes rendered at full refresh forever.
+  // The title camera orbits at 0.16 rad/s behind the title card
+  // and the death modal freezes the world, yet both rendered
+  // 60-120fps indefinitely -- pure battery/heat while the player
+  // reads, decides, or left the tab open on the title. Cap the
+  // title orbit at ~30fps (indistinguishable at that orbit speed)
+  // and the frozen death scene at the same 1s heartbeat as the
+  // covered sheet. Pending captures always force a render, and
+  // ambient frames do not vote on adaptive quality either (the
+  // title scene is lighter than gameplay, so its frames read as
+  // a faster GPU than the world will).
+  function ambientRenderDecision(opts) {
+    const o = opts || {};
+    if (o.pendingCaptures) return false;
+    const since = Number(o.sinceLastRenderMs);
+    if (!Number.isFinite(since)) return false;
+    if (o.dead) return !(since >= 1000);
+    if (o.title) return !(since >= 1000 / 30);
+    return false;
   }
   /*PAUSE-CORE-END*/
   let pauseReasons = [];
@@ -8160,7 +8180,11 @@
       if (!skip) renderScene();
       return;
     }
-    if (frameQualitySampleDecision({ covered: false, frameMs })) {
+    if (frameQualitySampleDecision({
+      covered: false,
+      ambient: state.dead || state.mode === 'title',
+      frameMs,
+    })) {
       sampleFrameQuality(frameMs, now);
     }
     pollGamepad(rawDt);
@@ -8178,7 +8202,17 @@
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 
     updateHitParticles(rawDt);
-    if (state.dead) { renderScene(); return; }
+    if (state.dead) {
+      // Cycle 243: frozen scene behind the death modal -- 1s
+      // heartbeat render instead of full refresh (see
+      // ambientRenderDecision).
+      if (!ambientRenderDecision({
+        dead: true,
+        pendingCaptures: pendingSceneCaptures.length,
+        sinceLastRenderMs: performance.now() - lastRenderAt,
+      })) renderScene();
+      return;
+    }
     if (onboarding.labelEl && state.mode !== 'world') onboarding.labelEl.style.display = 'none';
     if (state.hitstop > 0 && !isMotionReduced()) { state.hitstop -= rawDt; renderScene(); return; }
     if (state.hitstop > 0) state.hitstop = 0;
@@ -8413,7 +8447,13 @@
       || state.mode === 'dungeon' || state.mode === 'interior') {
       declutterWorldLabels();
     }
-    renderScene();
+    // Cycle 243: title orbit capped at ~30fps (see
+    // ambientRenderDecision); gameplay renders every frame.
+    if (!ambientRenderDecision({
+      title: state.mode === 'title',
+      pendingCaptures: pendingSceneCaptures.length,
+      sinceLastRenderMs: performance.now() - lastRenderAt,
+    })) renderScene();
   }
 
   function updatePlayerMovement(dt) {
@@ -9378,6 +9418,7 @@
     _coveredRenderDecision: coveredRenderDecision,
     _coverMeasureDecision: coverMeasureDecision,
     _frameQualitySampleDecision: frameQualitySampleDecision,
+    _ambientRenderDecision: ambientRenderDecision,
     _coverMeasureCount: () => coverMeasureCount,
     _qualitySampleCount: () => qualitySampleCount,
     _renderCount: () => renderCount,
