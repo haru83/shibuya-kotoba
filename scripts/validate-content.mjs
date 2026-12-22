@@ -2859,10 +2859,13 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'const RELEARNING_STEPS_MIN = [10];',
     'const FSRS_MAX_INTERVAL_DAYS = 90;',
     'const FSRS_MAX_INTERVAL_CEILING_DAYS = 365;',
-    'if (futureAverage >= 9 || futurePeak >= 16) forecastQuota = 0;',
-    'else if (futureAverage >= 7.5 || futurePeak >= 13) forecastQuota = 2;',
-    'else if (futureAverage >= 6 || futurePeak >= 11) forecastQuota = 5;',
-    'REVIEW_SESSION_GOAL - dueToday',
+    // Cycle 278: taper thresholds scale with the chosen daily
+    // limit; at the default 10 they are the original 9/16, 7.5/13,
+    // 6/11 with quotas 0/2/5 (stub parity-checked).
+    'if (futureAverage >= limit * 0.9 || futurePeak >= limit * 1.6) forecastQuota = 0;',
+    'futureAverage >= limit * 0.75 || futurePeak >= limit * 1.3',
+    'futureAverage >= limit * 0.6 || futurePeak >= limit * 1.1',
+    'Math.max(sessionGoal, limit) - dueToday',
     'Number(o.elapsedMs) > 20000',
     'Number(o.elapsedMs) <= 6000']) {
     if (!engine.includes(lit)) {
@@ -6355,6 +6358,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 277 entry missing ${key}`);
   }
   console.log('cycle 277 review-ahead guard checked');
+}
+
+// Cycle 278: daily new-card limit setting (5/10/20).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function normalizeNewCardDailyLimit(value)',
+    'function newCardQuotaDecision(input)',
+    'function setNewCardDailyLimit(value)',
+    'NEW_CARD_LIMIT_STEPS = [5, 10, 20]',
+    'newCardDailyLimit: normalizeNewCardDailyLimit(parsed.newCardDailyLimit)']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 278 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['newlimit-opt', 'data-newlimit', '하루 신규 단어']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 278 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"하루 신규 단어"', '"20개 집중"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 278 entry missing ${key}`);
+  }
+  console.log('cycle 278 new-card-limit guard checked');
 }
 
 if (warn.length) {

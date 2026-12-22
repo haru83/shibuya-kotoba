@@ -191,6 +191,43 @@
     return (Math.pow(r, -2) - 1) / (19 / 81);
   }
   /*RETENTION-CORE-END*/
+  // Cycle 278: daily new-card limit. Promotion was hard-wired to
+  // NEW_CARD_DAILY_LIMIT (10/day) for everyone, so a casual player
+  // who only has five minutes and an intensive player cramming for
+  // a test got the same inflow. Three steps (5 relaxed / 10
+  // default / 20 intensive). The forecast taper and the session
+  // cap scale with the chosen limit so the default step reproduces
+  // the old quota exactly, a smaller limit also stops sooner when
+  // next week is loaded, and a larger limit is not silently
+  // re-capped by the 10-card session goal.
+  /*NEW-CARD-LIMIT-CORE-START*/
+  const NEW_CARD_LIMIT_STEPS = [5, 10, 20];
+  function normalizeNewCardDailyLimit(value) {
+    const v = Number(value);
+    return NEW_CARD_LIMIT_STEPS.includes(v) ? v : 10;
+  }
+  function newCardQuotaDecision(input) {
+    const o = input || {};
+    const limit = normalizeNewCardDailyLimit(o.limit);
+    const promotedToday = Math.max(0, Math.floor(Number(o.promotedToday) || 0));
+    const dueToday = Math.max(0, Math.floor(Number(o.dueToday) || 0));
+    const futureAverage = Math.max(0, Number(o.futureAverage) || 0);
+    const futurePeak = Math.max(0, Number(o.futurePeak) || 0);
+    const sessionGoal = Math.max(1, Math.floor(Number(o.sessionGoal) || 10));
+    let forecastQuota = limit;
+    if (futureAverage >= limit * 0.9 || futurePeak >= limit * 1.6) forecastQuota = 0;
+    else if (futureAverage >= limit * 0.75 || futurePeak >= limit * 1.3) {
+      forecastQuota = Math.round(limit * 0.2);
+    } else if (futureAverage >= limit * 0.6 || futurePeak >= limit * 1.1) {
+      forecastQuota = Math.round(limit * 0.5);
+    }
+    const promotionQuota = Math.max(0, Math.min(
+      limit - promotedToday,
+      Math.max(sessionGoal, limit) - dueToday,
+      forecastQuota));
+    return { limit, forecastQuota, promotionQuota };
+  }
+  /*NEW-CARD-LIMIT-CORE-END*/
   // Cycle 276: leech cards. lapses were tracked and fed weakness
   // scaffolding, but a card forgotten again and again was never
   // surfaced as such — it just kept coming due and eating the
@@ -1026,6 +1063,16 @@
     saveProfile();
     return profile.fsrsRetention;
   }
+  function setNewCardDailyLimit(value) {
+    profile.newCardDailyLimit = normalizeNewCardDailyLimit(value);
+    saveProfile();
+    // Raising the limit takes effect today: promote into the freed
+    // slots now instead of waiting for the next due-review call.
+    // Lowering never demotes cards already promoted today; the
+    // quota just reads zero until tomorrow.
+    promoteQueuedWords();
+    return profile.newCardDailyLimit;
+  }
   function getFSRSPreviewIntervals(currentState) {
     const now = new Date();
     const out = {};
@@ -1271,6 +1318,8 @@
       jlptLevel: 'N4',
       // Cycle 275: FSRS desired retention step (0.85/0.9/0.95).
       fsrsRetention: 0.9,
+      // Cycle 278: daily new-card limit step (5/10/20).
+      newCardDailyLimit: 10,
       furiganaOn: true,
       pitchAccentOn: true,
       fsrsDeck: {},
@@ -1920,6 +1969,7 @@
       jlptLevel: ['N1', 'N2', 'N3', 'N4', 'N5'].includes(parsed.jlptLevel)
         ? parsed.jlptLevel : base.jlptLevel,
       fsrsRetention: normalizeFsrsRetention(parsed.fsrsRetention),
+      newCardDailyLimit: normalizeNewCardDailyLimit(parsed.newCardDailyLimit),
       furiganaOn: parsed.furiganaOn !== false,
       pitchAccentOn: parsed.pitchAccentOn !== false,
       fsrsDeck: sanitizeDeck(parsed.fsrsDeck),
@@ -2410,19 +2460,16 @@
     const futureTotal = future.reduce((a, b) => a + b, 0);
     const futureAverage = futureTotal / future.length;
     const futurePeak = Math.max(...future);
-    let forecastQuota = NEW_CARD_DAILY_LIMIT;
-    if (futureAverage >= 9 || futurePeak >= 16) forecastQuota = 0;
-    else if (futureAverage >= 7.5 || futurePeak >= 13) forecastQuota = 2;
-    else if (futureAverage >= 6 || futurePeak >= 11) forecastQuota = 5;
     const today = toDateStr(at);
     const promotedToday = isPlainObject(profile.newCardPromotion)
       && profile.newCardPromotion.dateStr === today
       ? Math.max(0, Math.floor(Number(profile.newCardPromotion.count) || 0)) : 0;
     const dueToday = forecast[0];
-    const promotionQuota = Math.max(0, Math.min(
-      NEW_CARD_DAILY_LIMIT - promotedToday,
-      REVIEW_SESSION_GOAL - dueToday,
-      forecastQuota));
+    const quota = newCardQuotaDecision({
+      limit: profile.newCardDailyLimit, promotedToday, dueToday,
+      futureAverage, futurePeak, sessionGoal: REVIEW_SESSION_GOAL
+    });
+    const promotionQuota = quota.promotionQuota;
     return {
       dueToday,
       waitingCount: stats.waitingCount,
@@ -2434,7 +2481,8 @@
       futureAverage: Number(futureAverage.toFixed(2)),
       futurePeak,
       promotedToday,
-      promotionQuota
+      promotionQuota,
+      newCardDailyLimit: quota.limit
     };
   }
   function getReviewWorkload(now) {
@@ -7516,7 +7564,7 @@
     while (forecast.length < 7) forecast.push(0);
     return {
       sessionGoal: REVIEW_SESSION_GOAL,
-      newCardDailyLimit: NEW_CARD_DAILY_LIMIT,
+      newCardDailyLimit: normalizeNewCardDailyLimit(w.newCardDailyLimit != null ? w.newCardDailyLimit : profile.newCardDailyLimit),
       dueToday: num(w.dueToday),
       waitingCount: num(w.waitingCount),
       promotedToday: num(w.promotedToday),
@@ -8164,6 +8212,10 @@
     retentionIntervalFactor,
     setFsrsRetention,
     FSRS_RETENTION_STEPS,
+    normalizeNewCardDailyLimit,
+    newCardQuotaDecision,
+    setNewCardDailyLimit,
+    NEW_CARD_LIMIT_STEPS,
     formatNextReview,
     cardTypeOf,
     CARD_TYPE_LABELS,

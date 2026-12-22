@@ -18740,4 +18740,10 @@ window.KotobaLocales.en = {
 "자주 잊는 카드예요. 덱 관리에서 보류하거나 예문을 다시 볼 수 있어요.": "is a card you keep forgetting. You can suspend it or revisit its example in deck management.",
 "내일 예정 ${aheadN}개 미리 복습하기": "Review ${aheadN} of tomorrow's cards early",
 "내일 예정 미리 복습": "Reviewing tomorrow early",
+"하루 신규 단어": "New words per day",
+"5개 여유": "5 Relaxed",
+"10개 기본": "10 Default",
+"20개 집중": "20 Intensive",
+"대기 중인 새 단어가 하루에 복습 덱으로 들어오는 최대 개수예요. 늘리면 오늘 바로 더 들어오고, 줄여도 이미 들어온 단어는 그대로예요. 다음 주 복습이 몰려 있으면 자동으로 천천히 들어와요.": "The most waiting new words that can join your review deck each day. Raising it lets more in today; lowering it keeps words already in. If next week is loaded, inflow slows automatically.",
+"하루 신규 단어가 ${v}개로 설정됐어요.": "New words per day set to ${v}.",
 };

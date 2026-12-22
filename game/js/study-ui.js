@@ -4341,6 +4341,14 @@
       </div>
 
       <div class="phone-card">
+        <strong>${ico('star')} 하루 신규 단어</strong>
+        <div class="jlpt-select-row">
+          ${[[5, '5개 여유'], [10, '10개 기본'], [20, '20개 집중']].map(([v, label]) => `<button type="button" class="tool-pill-btn newlimit-opt ${(Study.normalizeNewCardDailyLimit ? Study.normalizeNewCardDailyLimit(p.newCardDailyLimit) : 10) === v ? 'active' : ''}" data-newlimit="${v}" aria-pressed="${(Study.normalizeNewCardDailyLimit ? Study.normalizeNewCardDailyLimit(p.newCardDailyLimit) : 10) === v}">${label}</button>`).join('')}
+        </div>
+        <p class="card-ex" style="margin:6px 0 0">대기 중인 새 단어가 하루에 복습 덱으로 들어오는 최대 개수예요. 늘리면 오늘 바로 더 들어오고, 줄여도 이미 들어온 단어는 그대로예요. 다음 주 복습이 몰려 있으면 자동으로 천천히 들어와요.</p>
+      </div>
+
+      <div class="phone-card">
         <strong>${ico('chart')} 내 시부야 학습 통계</strong>
         <div class="stats-grid">
           <div><span>누적 XP</span><strong>${p.xp}</strong></div>
@@ -4368,6 +4376,16 @@
         Study.saveProfile();
         Sound.ui();
         toast(`목표 난이도가 JLPT ${btn.dataset.lv}로 설정되었습니다!`);
+        renderTestSettingsTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.newlimit-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const v = Study.setNewCardDailyLimit
+          ? Study.setNewCardDailyLimit(Number(btn.dataset.newlimit)) : 10;
+        Sound.ui();
+        toast(`하루 신규 단어가 ${v}개로 설정됐어요.`);
         renderTestSettingsTab();
       });
     });
@@ -5965,7 +5983,7 @@
            <button type="button" class="btn-claim-quest" id="btn-slot-sil">${silSeen ? '발음 듣기' : '살펴보기'}</button></div></div>`
         : `<div class="rpg-card"><span class="card-ex">실루엣 슬롯이 비어 있어요. 도감을 전부 모았네요!</span></div>`;
       rpgDialogBody.innerHTML = `
-        <div class="phone-section-label">${ico('sparkle')} 本日のおすすめ 진열대 · ${Study.escapeHtml(shop.nameKo)}</div>
+        <div class="phone-section-label">${ico('star')} 本日のおすすめ 진열대 · ${Study.escapeHtml(shop.nameKo)}</div>
         ${regularLine(shop.id)}
         ${affinityLine(shop.id)}
         ${slot1}${slot2}${slot3}`;
