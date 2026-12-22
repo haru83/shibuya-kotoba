@@ -69,6 +69,65 @@
   // channel so preemption cannot leak the duck counter.
   let voiceChan = null; // { prio, done, onEnd }
 
+  // Cycle 223: voice follows tab visibility. The BGM context already
+  // suspends while hidden, but voice MP3s (HTMLAudioElement) and
+  // browser TTS kept talking into other apps, and a lesson sequence
+  // advanced step by step unseen. Now hiding pauses the live voice
+  // (MP3 + TTS), a voice requested while hidden is dropped, a
+  // sequence step that lands while hidden waits for the return, and
+  // showing the tab resumes exactly what was paused.
+  /*VOICE-VIS-CORE-START*/
+  function voiceVisibilityDecision(hidden, hasLiveVoice, pausedByVisibility, soundEnabled) {
+    if (hidden) return hasLiveVoice && !pausedByVisibility ? 'pause' : 'none';
+    if (!pausedByVisibility) return 'none';
+    return soundEnabled ? 'resume' : 'stop';
+  }
+  function voiceStartDecision(hidden) {
+    return hidden ? 'drop' : 'start';
+  }
+  /*VOICE-VIS-CORE-END*/
+  let voicePausedByVisibility = false;
+  let pendingVoiceStart = null; // sequence step waiting for visibility
+  function isDocumentHidden() {
+    return typeof document !== 'undefined' && !!document.hidden;
+  }
+  function whenVoiceVisible(fn) {
+    pendingVoiceStart = fn;
+    voicePausedByVisibility = true;
+  }
+  function syncVoiceVisibility(forceHidden) {
+    const action = voiceVisibilityDecision(forceHidden === true || isDocumentHidden(),
+      !!(voiceChan && !voiceChan.done), voicePausedByVisibility, enabled);
+    if (action === 'pause') {
+      voicePausedByVisibility = true;
+      if (activeAudio) { try { activeAudio.pause(); } catch (e) {} }
+      if (window.speechSynthesis) {
+        try { window.speechSynthesis.pause(); } catch (e) {}
+      }
+    } else if (action === 'resume') {
+      voicePausedByVisibility = false;
+      if (window.speechSynthesis) {
+        try { window.speechSynthesis.resume(); } catch (e) {}
+      }
+      if (activeAudio) {
+        const a = activeAudio;
+        try {
+          const pr = a.play();
+          if (pr && typeof pr.catch === 'function') {
+            pr.catch(() => { if (a._kotobaFallback) a._kotobaFallback(); });
+          }
+        } catch (e) { if (a._kotobaFallback) a._kotobaFallback(); }
+      }
+      const pending = pendingVoiceStart;
+      pendingVoiceStart = null;
+      if (pending) pending();
+    } else if (action === 'stop') {
+      voicePausedByVisibility = false;
+      pendingVoiceStart = null;
+      stopVoice();
+    }
+  }
+
   function finishVoice(chan) {
     if (!chan || chan.done) return;
     chan.done = true;
@@ -81,6 +140,8 @@
 
   function haltVoiceOutput() {
     sequenceToken++;
+    voicePausedByVisibility = false;
+    pendingVoiceStart = null;
     if (activeAudio) {
       try {
         activeAudio.pause();
@@ -103,7 +164,7 @@
   // Returns the channel for this request, or null if dropped (onEnd has
   // already been called exactly once in that case).
   function acquireVoice(prio, onEnd) {
-    if (!enabled) {
+    if (!enabled || voiceStartDecision(isDocumentHidden()) === 'drop') {
       if (onEnd) onEnd();
       return null;
     }
@@ -173,8 +234,10 @@
   // channel is still the live one (preemption already notified onEnd).
   function speakOnChannel(text, chan, onStep) {
     const step = () => { if (!chan.done && voiceChan === chan && onStep) onStep(); };
+    if (isDocumentHidden()) { whenVoiceVisible(() => speakOnChannel(text, chan, onStep)); return; }
     if (!text || !window.speechSynthesis) {
-      setTimeout(step, text ? 350 : 0);
+      // The silent fallback timer must not advance a sequence unseen.
+      setTimeout(() => { if (isDocumentHidden()) whenVoiceVisible(step); else step(); }, text ? 350 : 0);
       return;
     }
     try {
@@ -195,6 +258,13 @@
   // what browser TTS actually speaks — the kana reading, so kanji
   // readings are not guessed (行く etc.) when no MP3 exists.
   function playOnChannel(audioUrl, fallbackText, chan, onStep, ttsText) {
+    if (chan.done) return;
+    // A sequence step landing while hidden (unpausable TTS, timer
+    // fallback) waits for the tab to return instead of talking unseen.
+    if (isDocumentHidden()) {
+      whenVoiceVisible(() => playOnChannel(audioUrl, fallbackText, chan, onStep, ttsText));
+      return;
+    }
     const step = () => { if (!chan.done && voiceChan === chan && onStep) onStep(); };
     if (!audioUrl) audioUrl = recordedVoiceUrl(fallbackText);
     if (!audioUrl) {
@@ -219,6 +289,7 @@
         step();
       };
       a.onerror = toFallback;
+      a._kotobaFallback = toFallback; // resume-after-hide failure path
       const pr = a.play();
       if (pr && typeof pr.catch === 'function') pr.catch(toFallback);
     } catch (e) {
@@ -259,6 +330,8 @@
     let idx = 0;
     function next() {
       if (chan.done || voiceChan !== chan || myToken !== sequenceToken) return;
+      // Highlight step must not advance unseen while hidden (223).
+      if (isDocumentHidden()) { whenVoiceVisible(next); return; }
       if (idx >= items.length) {
         if (onStep) onStep(-1);
         finishVoice(chan);
@@ -443,12 +516,17 @@
   }
 
   // Battery: suspend the whole context while the tab is hidden.
+  // Cycle 223: voice MP3/TTS pause and resume with visibility too,
+  // including bfcache pagehide/pageshow.
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('visibilitychange', () => {
+      syncVoiceVisibility();
       if (!ctx) return;
       if (document.hidden) ctx.suspend().catch(() => {});
       else if (enabled) ctx.resume().catch(() => {});
     });
+    window.addEventListener('pagehide', () => syncVoiceVisibility(true));
+    window.addEventListener('pageshow', () => syncVoiceVisibility());
   }
 
 
@@ -518,6 +596,9 @@
     setMood,
     getMood: () => pendingMood || mood,
     isMusicOn: () => musicOn,
+    _voiceVisibility: voiceVisibilityDecision,
+    _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
+      hasPending: !!pendingVoiceStart, hasActiveAudio: !!activeAudio }),
     slash: (step) => tone(500 + (step || 0) * 110, 140 + (step || 0) * 60, 0.11, 'sawtooth', 0.12),
     // General hit thud; pitch climbs with combo step so a 3-hit string
     // sounds like a rising phrase. Small random jitter avoids fatigue.

@@ -5195,6 +5195,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 222 zoom/overscroll guard checked');
 }
 
+// Cycle 223: voice follows tab visibility — the BGM context
+// suspended while hidden, but voice MP3s and browser TTS kept
+// talking into other apps and lesson sequences advanced unseen.
+// Guard: pure decisions + pause/resume wiring stay in audio.js.
+{
+  const audio = readFileSync(join(root, 'game', 'js', 'audio.js'), 'utf8');
+  for (const marker of ['voiceVisibilityDecision', 'voiceStartDecision',
+      'VOICE-VIS-CORE-START', 'syncVoiceVisibility',
+      "addEventListener('pagehide'", "addEventListener('pageshow'",
+      'speechSynthesis.pause', 'speechSynthesis.resume',
+      'whenVoiceVisible']) {
+    if (!audio.includes(marker)) {
+      fatal.push(`audio.js: cycle 223 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 223 voice visibility guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
