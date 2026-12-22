@@ -212,6 +212,56 @@
     return equipped;
   }
 
+  // Cycle 207: currency-sink summary for the stamp/yen guides.
+  // Epic gear is the biggest stamp sink (146 total) and rare gear
+  // a ¥71,000 sink, but the economy guides (cycles 147/148, before
+  // gear existed) never mentioned them, so saving decisions were
+  // made blind. Pure: owned ids + acquire type + level + balance.
+  function gearSinkSummary(ownedIds, type, level, balance) {
+    var owned = {};
+    (Array.isArray(ownedIds) ? ownedIds : []).forEach(function (id) {
+      if (typeof id === 'string') owned[id] = true;
+    });
+    var lv = Math.max(1, Math.floor(Number(level) || 1));
+    var bal = Math.max(0, Math.floor(Number(balance) || 0));
+    var pool = (type === 'stamp' || type === 'yen')
+      ? ITEMS.filter(function (it) { return it.acquire.type === type; }) : [];
+    var unowned = pool.filter(function (it) { return !owned[it.id]; });
+    function costOf(it) {
+      return type === 'stamp' ? (it.acquire.stamps || 0) : (it.acquire.yen || 0);
+    }
+    var unownedCost = unowned.reduce(function (a, it) { return a + costOf(it); }, 0);
+    var sorted = unowned.slice().sort(function (a, b) {
+      return costOf(a) - costOf(b) || (a.acquire.level || 1) - (b.acquire.level || 1);
+    });
+    function describe(it) {
+      if (!it) return null;
+      var cost = costOf(it);
+      var needLevel = it.acquire.level || 1;
+      return {
+        id: it.id, name: it.name, cost: cost, level: needLevel,
+        locked: lv < needLevel,
+        short: Math.max(0, cost - bal),
+        buyable: lv >= needLevel && bal >= cost
+      };
+    }
+    var cheapest = describe(sorted[0] || null);
+    var cheapestBuyable = null;
+    for (var i = 0; i < sorted.length; i++) {
+      var d = describe(sorted[i]);
+      if (d.buyable) { cheapestBuyable = d; break; }
+    }
+    return {
+      total: pool.length,
+      owned: pool.length - unowned.length,
+      unowned: unowned.length,
+      unownedCost: unownedCost,
+      cheapest: cheapest,
+      cheapestBuyable: cheapestBuyable,
+      buyableCount: sorted.filter(function (it) { return describe(it).buyable; }).length
+    };
+  }
+
   // ---- 3D application ----
   function disposeGroup(group) {
     if (!group) return;
@@ -414,6 +464,7 @@
     STARTER_IDS: STARTER_IDS, byId: byId, sanitizeGear: sanitizeGear,
     ensureGear: ensureGear, buyGear: buyGear, toggleEquipGear: toggleEquipGear,
     encodeEquipped: encodeEquipped, decodeEquipped: decodeEquipped,
+    gearSinkSummary: gearSinkSummary,
     applyToHero: applyToHero
   };
 });

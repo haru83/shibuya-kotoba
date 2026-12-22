@@ -2495,6 +2495,18 @@
     };
   }
 
+  // Cycle 207: avatar-gear currency sink for the stamp/yen
+  // guides. Epic gear (stamps) and rare gear (yen) arrived in
+  // cycle 190, after these guides, and are the largest sinks of
+  // both currencies; without them the guides understated what
+  // saving is for. Read-only; null when gear data is absent.
+  function gearSink(type, balance) {
+    const gear = (typeof window !== 'undefined') ? window.KotobaAvatarGear : null;
+    if (!gear || typeof gear.gearSinkSummary !== 'function') return null;
+    const owned = (profile.avatarGear && profile.avatarGear.owned) || [];
+    return gear.gearSinkSummary(owned, type, profile.level || 1, balance);
+  }
+
   // Cycle 147: stamp-economy guide. Stamps (the paw currency)
   // are earned from a dozen reward paths and spent in three
   // places (costumes, streak freeze, purification offering), but
@@ -2526,6 +2538,13 @@
           ? `미보유 ${unowned.length}개 전부 ${unownedCost}개${cheapest ? ` · 가장 싼 미보유 ${cheapest.name} ${cheapest.stampCost}개` : ''} · ¥로도 구매 가능 (스탬프 1개 = ¥1,000)`
           : '¥로도 구매 가능해요 (스탬프 1개 = ¥1,000)',
         amount: cheapest ? `${cheapest.stampCost}~` : '완성' },
+      ...(gearSink('stamp', stamps) ? [(() => { const gs = gearSink('stamp', stamps); return {
+        kind: 'gear', label: '영웅 장비 (아바타 꾸미기)',
+        note: gs.unowned
+          ? `미보유 ${gs.unowned}개 전부 ${gs.unownedCost}개 · 가장 싼 미보유 ${gs.cheapest.name} ${gs.cheapest.cost}개 (Lv.${gs.cheapest.level}부터${gs.cheapestBuyable ? ' · 지금 구매 가능' : gs.cheapest.locked ? ' · 레벨 부족' : ` · ${gs.cheapest.short}개 부족`}) · 옷장 탭 장비 화면에서 구매`
+          : '전부 보유했어요 · 옷장 탭 장비 화면에서 착용',
+        amount: gs.cheapest ? `${gs.cheapest.cost}~` : '완성',
+      }; })()] : []),
       { kind: 'freeze', label: '스트릭 보호권', note: `하루 쉬어도 연속 학습 기록 유지 · 지금 ${Math.max(0, Math.floor(Number(profile.streakFreezes) || 0))}개 보유`, amount: `${STREAK_FREEZE_COST}` },
       { kind: 'offering', label: '언령 공물 봉헌', note: `정화 +${OFFERING.purified}로 교환 · ¥${OFFERING.yen.toLocaleString()}로도 가능`, amount: `${OFFERING.stamps}` },
     ];
@@ -2541,6 +2560,7 @@
       canAffordFreeze: stamps >= STREAK_FREEZE_COST,
       offering: { stamps: OFFERING.stamps, yen: OFFERING.yen, purified: OFFERING.purified },
       canAffordOffering: stamps >= OFFERING.stamps,
+      gear: gearSink('stamp', stamps),
     };
   }
 
@@ -2583,6 +2603,13 @@
           ? `미보유 ${unowned.length}개 전부 ¥${unownedYen.toLocaleString()}${cheapest ? ` · 가장 싼 미보유 ${cheapest.name} ¥${(Number(cheapest.yenCost) || 0).toLocaleString()}` : ''} · 스탬프로도 구매 가능`
           : '스탬프로도 구매 가능해요',
         amount: cheapest ? `¥${(Number(cheapest.yenCost) || 0).toLocaleString()}~` : '완성' },
+      ...(gearSink('yen', yen) ? [(() => { const gs = gearSink('yen', yen); return {
+        kind: 'gear', label: '희귀 장비 (아바타 꾸미기)',
+        note: gs.unowned
+          ? `미보유 ${gs.unowned}개 전부 ¥${gs.unownedCost.toLocaleString()} · 가장 싼 미보유 ${gs.cheapest.name} ¥${gs.cheapest.cost.toLocaleString()} (Lv.${gs.cheapest.level}부터${gs.cheapestBuyable ? ' · 지금 구매 가능' : gs.cheapest.locked ? ' · 레벨 부족' : ` · ¥${gs.cheapest.short.toLocaleString()} 부족`}) · 옷장 탭 장비 화면에서 구매`
+          : '전부 보유했어요 · 옷장 탭 장비 화면에서 착용',
+        amount: gs.cheapest ? `¥${gs.cheapest.cost.toLocaleString()}~` : '완성',
+      }; })()] : []),
       { kind: 'shop', label: '약국 포션 · 라멘 · 자판기', note: '라멘 버프 식사 ¥2,500 · 자판기는 약국 정가의 약 40%로 그 자리에서 마셔요', amount: '¥2,500' },
       { kind: 'offering', label: '언령 공물 봉헌', note: `정화 +${OFFERING.purified}로 교환 · 스탬프 ${OFFERING.stamps}개로도 가능`, amount: `¥${OFFERING.yen.toLocaleString()}` },
       { kind: 'death', label: '사망 치료비', note: '¥300 + 보유 ¥의 5% (최대 ¥3,000) · 사망 퀴즈 정답 시 절반', amount: `¥${deathFee.toLocaleString()}` },
@@ -2598,6 +2625,7 @@
       offering: { stamps: OFFERING.stamps, yen: OFFERING.yen, purified: OFFERING.purified },
       canAffordOffering: yen >= OFFERING.yen,
       deathFee,
+      gear: gearSink('yen', yen),
     };
   }
 

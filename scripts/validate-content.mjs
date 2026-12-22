@@ -4780,6 +4780,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 206 wake lock checked (screen stays on while playing)');
 }
 
+// Cycle 207: stamp/yen guides must include the avatar-gear sink
+// (epic = stamps, rare = yen, cycle 190) — the largest sink of
+// both currencies was invisible in the economy guides.
+{
+  const gear = readFileSync(join(root, 'game', 'js', 'avatar-gear.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const [name, src, markers] of [
+    ['avatar-gear.js', gear, ['function gearSinkSummary', 'gearSinkSummary: gearSinkSummary']],
+    ['study-engine.js', engine, ['function gearSink(', "gearSink('stamp', stamps)", "gearSink('yen', yen)",
+      '영웅 장비 (아바타 꾸미기)', '희귀 장비 (아바타 꾸미기)']],
+    ['study-ui.js', ui, ['영웅 장비 ${g.gear.owned}/${g.gear.total} 보유',
+      '희귀 장비 ${g.gear.owned}/${g.gear.total} 보유']],
+  ]) {
+    for (const marker of markers) {
+      if (!src.includes(marker)) {
+        fatal.push(`${name}: cycle 207 gear-sink guide marker missing: ${marker}`);
+      }
+    }
+  }
+  console.log('cycle 207 gear sink guide checked (stamp/yen guides include gear)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
