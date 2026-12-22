@@ -4600,6 +4600,46 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 200 chat scroll pin checked (held lines + jump pill)');
 }
 
+// Cycle 201: save transfer must carry the keys added after the
+// allowlist froze (locale 183, multiplayer 185/186, diary 187,
+// board 188, liked/helped 189) -- nickname, blocked list and
+// delete tokens included -- with shape validation, while the
+// report log, session and pre-import snapshot stay out. Legacy
+// payloads without identity keys must preserve this device's
+// identity instead of wiping it.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const saveBlock = game.slice(game.indexOf('const SAVE_KEYS = ['),
+    game.indexOf('function collectSaveData'));
+  for (const key of ['kotoba-locale', 'kotoba_mp_v1', 'kotoba_mp_id',
+      'kotoba_mp_blocked_v1', 'kotoba_diary_shared_v1',
+      'kotoba_diary_comment_tokens_v1', 'kotoba_diary_author_secret_v1',
+      'kotoba_diary_liked_v1', 'kotoba_board_post_tokens_v1',
+      'kotoba_board_answer_tokens_v1', 'kotoba_board_helped_v1']) {
+    if (!saveBlock.includes(`'${key}'`)) {
+      fatal.push(`game.js: cycle 201 save allowlist missing ${key}`);
+    }
+  }
+  for (const key of ['kotoba_mp_reports_v1', 'kotoba_session_v1',
+      'kotoba_pre_import_v1']) {
+    if (saveBlock.includes(`'${key}'`)) {
+      fatal.push(`game.js: cycle 201 ${key} must stay out of the save allowlist`);
+    }
+  }
+  for (const marker of ['const SAVE_IDENTITY_KEYS = [',
+      'const SAVE_ARRAY_KEYS = new Set([',
+      'function validateSaveIdentityShapes(parsed)',
+      'if (!validateSaveIdentityShapes(parsed)) return null;',
+      "k !== 'kotoba_mp_id' && k in payload.data",
+      "if (k === 'kotoba-locale') continue;",
+      'SAVE_EXPORT_KEYS, SAVE_IDENTITY_KEYS, validateSaveIdentityShapes']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 201 save-transfer marker missing: ${marker}`);
+    }
+  }
+  console.log('cycle 201 save-transfer identity keys checked (locale/mp/diary/board)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

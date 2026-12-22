@@ -6757,6 +6757,17 @@
   // real past date. Apply is a clean replace: allowlisted keys absent
   // from the payload are removed so an old export cannot mix with
   // newer local state.
+  // Cycle 201: the allowlist froze before locale (183), multiplayer
+  // (185/186), diary sharing (187) and the board (188) added their
+  // own keys, so a device transfer silently lost the nickname,
+  // multiplayer opt-in, blocked list (a blocked harasser came back),
+  // language choice, and every delete token for shared diaries,
+  // comments, board posts and answers -- and importing an old save
+  // kept the target device's identity mixed into the imported
+  // profile. Those keys now travel with the save (shape-validated
+  // below); the report log stays behind on purpose (it holds other
+  // players' chat text), as do the session snapshot and the
+  // pre-import recovery snapshot.
   const SAVE_KEYS = [
     'kotoba_shibuya_profile_v1', 'kotoba_shibuya_profile_v1_bak',
     'kotoba_shibuya_rpg_v1', 'kotoba_shibuya_rpg_v1_bak',
@@ -6764,10 +6775,38 @@
     'kotoba_controls_v1', 'kotoba_onboarding_v1',
     'kotoba_pending_death_v1', 'kotoba_pwa_install_v1',
     'kotoba_volumes_v1', 'kotoba_sound_on',
-    'kotoba_first_guide_shown', 'kotoba_time_v1'
+    'kotoba_first_guide_shown', 'kotoba_time_v1',
+    'kotoba-locale',
+    'kotoba_mp_v1', 'kotoba_mp_id', 'kotoba_mp_blocked_v1',
+    'kotoba_diary_shared_v1', 'kotoba_diary_comment_tokens_v1',
+    'kotoba_diary_author_secret_v1', 'kotoba_diary_liked_v1',
+    'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1',
+    'kotoba_board_helped_v1'
   ];
+  // Community identity keys: replaced as one set when a payload
+  // carries any substantive part of them, preserved when a legacy
+  // (pre-201) payload carries none, so rolling back to an old
+  // export on the same device does not wipe the blocked list or
+  // delete tokens created since. kotoba_mp_id alone does not count
+  // as substantive -- every fresh install auto-creates one.
+  const SAVE_IDENTITY_KEYS = [
+    'kotoba_mp_v1', 'kotoba_mp_id', 'kotoba_mp_blocked_v1',
+    'kotoba_diary_shared_v1', 'kotoba_diary_comment_tokens_v1',
+    'kotoba_diary_author_secret_v1', 'kotoba_diary_liked_v1',
+    'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1',
+    'kotoba_board_helped_v1'
+  ];
+  const SAVE_ARRAY_KEYS = new Set([
+    'kotoba_mp_blocked_v1', 'kotoba_diary_liked_v1', 'kotoba_board_helped_v1'
+  ]);
+  const SAVE_PLAIN_PATTERNS = {
+    kotoba_mp_id: /^g-[a-z0-9-]{4,64}$/,
+    kotoba_diary_author_secret_v1: /^[0-9a-f]{32,128}$/i
+  };
   const SAVE_JSON_KEYS = new Set(SAVE_KEYS.filter((k) =>
-    k !== 'kotoba_sound_on' && k !== 'kotoba_first_guide_shown' && k !== 'kotoba_time_v1'));
+    k !== 'kotoba_sound_on' && k !== 'kotoba_first_guide_shown'
+    && k !== 'kotoba_time_v1' && k !== 'kotoba-locale'
+    && !SAVE_ARRAY_KEYS.has(k) && !SAVE_PLAIN_PATTERNS[k]));
   // Cycle 67: exports exclude the *_bak mirrors. They doubled the
   // payload, so a large deck (1,200+ cards) produced an export its
   // own 2MB import cap rejected. Import still accepts _bak from
@@ -6777,7 +6816,8 @@
   const SAVE_PLAIN_VALUES = {
     kotoba_sound_on: ['0', '1'],
     kotoba_first_guide_shown: ['1'],
-    kotoba_time_v1: ['auto', 'day', 'sunset', 'night']
+    kotoba_time_v1: ['auto', 'day', 'sunset', 'night'],
+    'kotoba-locale': ['ko', 'en']
   };
   function isPlainSaveObject(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
@@ -6785,6 +6825,60 @@
   function parseSaveJson(text) {
     try { const v = JSON.parse(text); return isPlainSaveObject(v) ? v : null; }
     catch (e) { return null; }
+  }
+  // Cycle 201: shape checks for the community identity keys. A
+  // tampered payload must not smuggle arbitrary values into the
+  // blocked list or token maps (they are read back as delete
+  // credentials), so every entry is checked against the shape the
+  // owning module actually writes.
+  function isSaveUuid(s) {
+    return typeof s === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+  }
+  function isSaveToken(s) {
+    return typeof s === 'string' && /^[0-9a-f]{32,128}$/i.test(s);
+  }
+  function isSaveTokenMap(v) {
+    if (!isPlainSaveObject(v)) return false;
+    const keys = Object.keys(v);
+    return keys.length <= 10000
+      && keys.every((k) => isSaveUuid(k) && isSaveToken(v[k]));
+  }
+  function isSaveUuidList(v) {
+    return Array.isArray(v) && v.length <= 1000 && v.every(isSaveUuid);
+  }
+  function validateSaveIdentityShapes(parsed) {
+    const mp = parsed.kotoba_mp_v1;
+    if (mp !== undefined && (!isPlainSaveObject(mp)
+      || (mp.enabled !== undefined && typeof mp.enabled !== 'boolean')
+      || (mp.nick !== undefined
+        && (typeof mp.nick !== 'string' || mp.nick.length > 24)))) return false;
+    const blocked = parsed.kotoba_mp_blocked_v1;
+    if (blocked !== undefined) {
+      const badEntry = (b) => !isPlainSaveObject(b)
+        || typeof b.id !== 'string' || b.id.length < 1 || b.id.length > 64
+        || (b.nick !== undefined
+          && (typeof b.nick !== 'string' || b.nick.length > 24));
+      if (!Array.isArray(blocked) || blocked.length > 2000
+        || blocked.some(badEntry)) return false;
+    }
+    const shared = parsed.kotoba_diary_shared_v1;
+    if (shared !== undefined) {
+      if (!isPlainSaveObject(shared)) return false;
+      const keys = Object.keys(shared);
+      if (keys.length > 10000 || !keys.every((k) => k.length <= 128
+        && isPlainSaveObject(shared[k])
+        && isSaveUuid(shared[k].diaryId)
+        && isSaveToken(shared[k].token))) return false;
+    }
+    for (const k of ['kotoba_diary_comment_tokens_v1',
+      'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1']) {
+      if (parsed[k] !== undefined && !isSaveTokenMap(parsed[k])) return false;
+    }
+    for (const k of ['kotoba_diary_liked_v1', 'kotoba_board_helped_v1']) {
+      if (parsed[k] !== undefined && !isSaveUuidList(parsed[k])) return false;
+    }
+    return true;
   }
   function collectSaveData() {
     // Cycle 43: writes are debounced; flush so the export (and the
@@ -6819,8 +6913,14 @@
       if (SAVE_JSON_KEYS.has(k)) {
         parsed[k] = parseSaveJson(obj.data[k]);
         if (!parsed[k]) return null;
+      } else if (SAVE_ARRAY_KEYS.has(k)) {
+        try { parsed[k] = JSON.parse(obj.data[k]); } catch (e) { return null; }
+        if (!Array.isArray(parsed[k])) return null;
+      } else if (SAVE_PLAIN_PATTERNS[k]) {
+        if (!SAVE_PLAIN_PATTERNS[k].test(obj.data[k])) return null;
       } else if (SAVE_PLAIN_VALUES[k].indexOf(obj.data[k]) === -1) return null;
     }
+    if (!validateSaveIdentityShapes(parsed)) return null;
     // Must contain at least one core progress record, not just settings,
     // and that record must look like progress, not an empty object.
     const profile = parsed.kotoba_shibuya_profile_v1;
@@ -6896,8 +6996,8 @@
       hasSnapshot,
       summary: `내보낼 기록 ${keys.length}개 항목 · 약 ${kb}KB · 복원 지점 ${hasSnapshot ? '있음' : '없음'}`,
       rows: [
-        { label: '들어가는 것', note: `학습 프로필·복습 카드·퀘스트·업적·오늘의 단어·설정 등 최대 ${SAVE_EXPORT_KEYS.length}개 항목이 파일/코드에 담겨요.` },
-        { label: '안 들어가는 것', note: '지금 위치·구역 같은 세션 상태와 내부 백업 미러는 빠져요. 가져온 기기에서는 시작 지점에서 시작해요.' },
+        { label: '들어가는 것', note: `학습 프로필·복습 카드·퀘스트·업적·오늘의 단어·설정·언어·닉네임·차단 목록·공유 일기/게시판 삭제 권한 등 최대 ${SAVE_EXPORT_KEYS.length}개 항목이 파일/코드에 담겨요. 삭제 권한이 들어 있어 남에게 공유하지 마세요.` },
+        { label: '안 들어가는 것', note: '지금 위치·구역 같은 세션 상태, 내부 백업 미러, 신고 기록은 빠져요. 가져온 기기에서는 시작 지점에서 시작해요.' },
         { label: '가져오기', note: '파일/코드를 먼저 검증하고, 같은 버튼을 한 번 더 눌러야 현재 기록을 덮어써요. 가져오기 전 기록은 복원 지점으로 남아요.' },
         { label: '복원', note: '복원하면 지금 기록이 새 복원 지점이 돼서, 마음이 바뀌면 다시 되돌릴 수 있어요.' },
         { label: '자동 저장', note: '진행은 이 기기에 자동 저장되고 다른 탭에서 플레이한 기록과 병합돼요. 브라우저 사이트 데이터를 지우면 사라지니 기기를 바꾸기 전에 내보내 두세요.' },
@@ -6934,9 +7034,18 @@
     }
     let failed = 0;
     // Clean replace (cycle 52): drop allowlisted keys the payload does
-    // not carry instead of mixing two saves together.
+    // not carry instead of mixing two saves together. Cycle 201:
+    // community identity is replaced as one set only when the payload
+    // carries a substantive part of it; a legacy export with no
+    // identity keys preserves this device's nickname/blocked list/
+    // delete tokens instead of wiping them on a rollback. Language
+    // is a device preference: preserved when the payload has none.
+    const hasIdentity = SAVE_IDENTITY_KEYS.some((k) =>
+      k !== 'kotoba_mp_id' && k in payload.data);
     for (const k of SAVE_KEYS) {
       if (!(k in payload.data)) {
+        if (k === 'kotoba-locale') continue;
+        if (!hasIdentity && SAVE_IDENTITY_KEYS.indexOf(k) !== -1) continue;
         try { localStorage.removeItem(k); } catch (e) { failed++; }
       }
     }
@@ -7088,7 +7197,8 @@
   // Exposed for stub tests.
   window.KotobaSaveTransfer = {
     collectSaveData, validateSavePayload, applySavePayload,
-    summarizeSavePayload, getPreImportSnapshot, buildSaveGuide, SAVE_KEYS
+    summarizeSavePayload, getPreImportSnapshot, buildSaveGuide, SAVE_KEYS,
+    SAVE_EXPORT_KEYS, SAVE_IDENTITY_KEYS, validateSaveIdentityShapes
   };
 
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
