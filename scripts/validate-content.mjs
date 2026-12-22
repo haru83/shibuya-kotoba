@@ -6381,6 +6381,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 278 new-card-limit guard checked');
 }
 
+// Cycle 279: Anki TSV export of the collected deck.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function ankiExportText(cards)',
+    'function getAnkiExport()', '#separator:tab', '#tags column:3']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 279 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['btn-anki-export', 'Anki용 TSV 내보내기']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 279 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"Anki용 TSV 내보내기 · 카드"', '"내보낼 카드가 없어요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 279 entry missing ${key}`);
+  }
+  console.log('cycle 279 anki-export guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

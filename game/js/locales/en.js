@@ -18746,4 +18746,8 @@ window.KotobaLocales.en = {
 "20개 집중": "20 Intensive",
 "대기 중인 새 단어가 하루에 복습 덱으로 들어오는 최대 개수예요. 늘리면 오늘 바로 더 들어오고, 줄여도 이미 들어온 단어는 그대로예요. 다음 주 복습이 몰려 있으면 자동으로 천천히 들어와요.": "The most waiting new words that can join your review deck each day. Raising it lets more in today; lowering it keeps words already in. If next week is loaded, inflow slows automatically.",
 "하루 신규 단어가 ${v}개로 설정됐어요.": "New words per day set to ${v}.",
+"모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.": "Export your collected cards as a file Anki can import. Suspended and frequently forgotten cards are marked with tags.",
+"Anki용 TSV 내보내기 · 카드": "Export TSV for Anki · Cards",
+"내보낼 카드가 없어요.": "No cards to export.",
+"카드 ${out.count}장을 내보냈어요. Anki에서 파일 가져오기로 열어보세요.": "Exported ${out.count} cards. Open it with Anki's Import File.",
 };

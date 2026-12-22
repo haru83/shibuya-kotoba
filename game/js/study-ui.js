@@ -2285,7 +2285,9 @@
         <input id="deck-search-input" name="q" type="search" class="jp-input sm" placeholder="단어·읽기·뜻 검색..." value="${Study.escapeHtml(deckQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
       </search>
       <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}${leeches ? chip('leech', `자주 잊음 (${leeches})`) : ''}</div>
-      <div id="deck-list">${deckListHtml()}</div>` : ''}
+      <div id="deck-list">${deckListHtml()}</div>
+      <p class="deck-note">모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.</p>
+      <button type="button" id="btn-anki-export" class="tool-pill-btn" ${total ? '' : 'disabled'}>Anki용 TSV 내보내기 · 카드 ${total}장</button>` : ''}
     </div>`;
   }
   function bindDeckManage() {
@@ -2336,6 +2338,22 @@
       });
     };
     bindDeckRows();
+    const ankiBtn = phoneBody.querySelector('#btn-anki-export');
+    if (ankiBtn) ankiBtn.addEventListener('click', () => {
+      if (!Study.getAnkiExport) return;
+      const out = Study.getAnkiExport();
+      if (!out.count) { toast('내보낼 카드가 없어요.'); return; }
+      const blob = new Blob(['\ufeff' + out.text],
+        { type: 'text/tab-separated-values;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'shibuya-kotoba-anki-'
+        + new Date().toISOString().slice(0, 10) + '.tsv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      Sound.ui();
+      toast(`카드 ${out.count}장을 내보냈어요. Anki에서 파일 가져오기로 열어보세요.`);
+    });
     const input = phoneBody.querySelector('#deck-search-input');
     bindImeSafeSearch(input, (value) => {
       deckQuery = value;

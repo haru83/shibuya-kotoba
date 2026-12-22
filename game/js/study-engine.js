@@ -276,7 +276,48 @@
     const dueInMs = dueMs - now;
     return { ahead: dueInMs > 0 && dueInMs <= REVIEW_AHEAD_WINDOW_MS, dueInMs };
   }
-  /*AHEAD-CORE-END*/
+    /*AHEAD-CORE-END*/
+  // Cycle 279: Anki export. The collected deck lived only inside
+  // the game save, so a player who also studies in Anki (or wants
+  // a plain-text backup of their words) had to retype everything.
+  // Pure TSV builder in Anki's import format: header directives
+  // (tab separator, Basic notetype, deck name, tags column) so
+  // importing needs no manual field mapping. Fields are
+  // HTML-escaped and tab/newline-flattened; tags are space-free.
+  /*ANKI-CORE-START*/
+  function ankiField(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/[\t\r\n]+/g, ' ').trim();
+  }
+  function ankiTag(value) {
+    return String(value == null ? '' : value).trim()
+      .replace(/[\s\t\r\n]+/g, '_').replace(/^_+|_+$/g, '');
+  }
+  function ankiExportText(cards) {
+    const rows = (Array.isArray(cards) ? cards : [])
+      .filter((c) => c && String(c.word || '').trim())
+      .slice()
+      .sort((a, b) => String(a.word).localeCompare(String(b.word), 'ja'));
+    const lines = ['#separator:tab', '#html:true', '#notetype:Basic',
+      '#deck:시부야 코토바', '#columns:Front\tBack\tTags', '#tags column:3'];
+    for (const c of rows) {
+      const reading = String(c.reading || '').trim();
+      const front = ankiField(c.word)
+        + (reading && reading !== String(c.word).trim()
+          ? `<br>(${ankiField(reading)})` : '');
+      const back = [c.meaning, c.exampleJa, c.exampleKo]
+        .map(ankiField).filter(Boolean).join('<br>');
+      const tags = ['shibuya-kotoba', ankiTag(c.categoryLabel),
+        ankiTag(c.topicLabel), ankiTag(c.cardType),
+        c.suspended ? 'suspended' : '',
+        (Number(c.lapses) || 0) >= 4 ? 'leech' : '']
+        .filter(Boolean).filter((t, i, a) => a.indexOf(t) === i).join(' ');
+      lines.push(`${front}\t${back}\t${tags}`);
+    }
+    return { text: lines.join('\n') + '\n', count: rows.length };
+  }
+  /*ANKI-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
   const CARD_STATES = ['new', 'learning', 'review', 'relearning'];
@@ -4872,6 +4913,9 @@
   function getAllDeckWords() {
     return Object.values(profile.fsrsDeck);
   }
+  function getAnkiExport() {
+    return ankiExportText(Object.values(profile.fsrsDeck || {}));
+  }
 
   // --- CYCLE 26 MULTI-MODE REVIEW ---
   function hashWord(str) {
@@ -8266,6 +8310,8 @@
     getDueReviews,
     getDueReviewCount,
     getAllDeckWords,
+    getAnkiExport,
+    ankiExportText,
     getWaitingCount,
     getSuspendedCount,
     getLeechCount,
