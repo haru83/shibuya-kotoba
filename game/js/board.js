@@ -1,3 +1,4 @@
+// Cycle 234: compose draft autosave (see bdDraftRecord).
 // Cycle 229: idempotent post/answer writes (see diary-feed.js) —
 // pending intent journal + token reuse + reconcile-before-retry,
 // so a lost response no longer duplicates on retry.
@@ -460,6 +461,38 @@
     });
   };
 
+  // Cycle 234: board compose draft persistence — the compose box
+  // only survived re-renders in memory (cycle 188); switching phone
+  // tabs destroys the board DOM, and reload/crash lost a
+  // half-written correction request entirely (diary got autosave
+  // in cycle 233, the board did not). Pure record/decision core,
+  // 7-day TTL, caps mirror the compose inputs.
+  var BOARD_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  function bdDraftRecord(sentence, note, kind, nowMs) {
+    var body = typeof sentence === 'string' ? sentence.slice(0, BOARD_SENTENCE_MAX) : '';
+    var memo = typeof note === 'string' ? note.slice(0, BOARD_NOTE_MAX) : '';
+    if ((!body.trim() && !memo.trim()) || !isFinite(nowMs)) return null;
+    return { sentence: body, note: memo, kind: bdKind(kind), at: nowMs };
+  }
+  function bdDraftDecision(raw, nowMs) {
+    if (!raw) return { action: 'none' };
+    var rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { return { action: 'discard' }; }
+    if (!rec || typeof rec.sentence !== 'string' || typeof rec.note !== 'string'
+        || (!rec.sentence.trim() && !rec.note.trim())
+        || !isFinite(rec.at) || !isFinite(nowMs)
+        || nowMs - rec.at > BOARD_DRAFT_TTL_MS
+        || rec.at - nowMs > BOARD_DRAFT_TTL_MS) {
+      return { action: 'discard' };
+    }
+    return {
+      action: 'restore',
+      sentence: rec.sentence.slice(0, BOARD_SENTENCE_MAX),
+      note: rec.note.slice(0, BOARD_NOTE_MAX),
+      kind: bdKind(rec.kind)
+    };
+  }
+
   var BoardCore = {
     SENTENCE_MAX: BOARD_SENTENCE_MAX, NOTE_MAX: BOARD_NOTE_MAX,
     ANSWER_MAX: BOARD_ANSWER_MAX, LIST_LIMIT: BOARD_LIST_LIMIT,
@@ -469,6 +502,8 @@
     KINDS: BOARD_KINDS, kind: bdKind,
     decodePost: bdDecodePost, decodeAnswer: bdDecodeAnswer,
     withTimeout: bdWithTimeout, isTimeout: bdIsTimeout,
+    draftRecord: bdDraftRecord, draftDecision: bdDraftDecision,
+    DRAFT_TTL_MS: BOARD_DRAFT_TTL_MS,
     Client: BoardClient
   };
   /*BOARD-CORE-END*/
@@ -487,6 +522,25 @@
   var ANSWER_TOKENS_KEY = 'kotoba_board_answer_tokens_v1'; // answerId -> token
   var AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1'; // shared with diary likes
   var HELPED_KEY = 'kotoba_board_helped_v1'; // answerIds marked helpful here (cycle 189)
+  var BOARD_DRAFT_KEY = 'kotoba_board_draft_v1'; // cycle 234 compose autosave
+  function saveBoardDraft(sentence, note) {
+    try {
+      var rec = bdDraftRecord(sentence, note, boardState.composeKind, Date.now());
+      if (rec) localStorage.setItem(BOARD_DRAFT_KEY, JSON.stringify(rec));
+      else clearBoardDraft();
+    } catch (e) { /* private mode / quota: draft is best-effort */ }
+  }
+  function clearBoardDraft() {
+    try { localStorage.removeItem(BOARD_DRAFT_KEY); } catch (e) {}
+    if (typeof boardState !== 'undefined' && boardState) boardState.draftRestored = false;
+  }
+  function loadBoardDraft() {
+    var raw = null;
+    try { raw = localStorage.getItem(BOARD_DRAFT_KEY); } catch (e) {}
+    var decision = bdDraftDecision(raw, Date.now());
+    if (decision.action === 'discard') clearBoardDraft();
+    return decision.action === 'restore' ? decision : null;
+  }
 
   function loadJson(key) {
     try {
@@ -612,7 +666,7 @@
 
   // ---- Board UI (mounted into the writing tab) ----
   var boardRoot = null;
-  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction', hasMore: false, nextCursor: null, loadingMore: false };
+  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction', hasMore: false, nextCursor: null, loadingMore: false, draftRestored: false };
   var refreshSeq = 0;
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -635,7 +689,7 @@
   function refreshBoard() {
     if (!boardRoot) return Promise.resolve();
     if (!configured || !helpers) {
-      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind, hasMore: false, nextCursor: null, loadingMore: false };
+      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind, hasMore: false, nextCursor: null, loadingMore: false, draftRestored: boardState.draftRestored };
       renderBoard();
       return Promise.resolve();
     }
@@ -698,6 +752,20 @@
     var oldNote = boardRoot.querySelector('.board-note-input');
     if (oldSentence) draftSentence = oldSentence.value;
     if (oldNote) draftNote = oldNote.value;
+    // Cycle 234: fresh mount (tab switch destroyed the DOM, reload,
+    // crash) — restore the autosaved draft instead of starting blank.
+    if (!draftSentence && !draftNote) {
+      var savedDraft = loadBoardDraft();
+      if (savedDraft) {
+        draftSentence = savedDraft.sentence;
+        draftNote = savedDraft.note;
+        boardState.composeKind = savedDraft.kind;
+        // Sticky until submit/clear: the async refresh re-render
+        // preserves the DOM values, so a per-render flag would
+        // drop the restore note a moment after showing it.
+        boardState.draftRestored = true;
+      }
+    }
     boardRoot.textContent = '';
     var head = el('div', 'diary-feed-head');
     head.appendChild(el('span', 'diary-feed-title', '✏️ 첨삭·질문 게시판'));
@@ -708,7 +776,7 @@
     boardRoot.appendChild(head);
     boardRoot.appendChild(el('div', 'diary-feed-policy',
       '일본어 문장을 올리면 다른 학습자가 첨삭해 줘요. 내 글은 삭제할 수 있어요.'));
-    boardRoot.appendChild(composeCard(draftSentence, draftNote));
+    boardRoot.appendChild(composeCard(draftSentence, draftNote, boardState.draftRestored));
     var chips = el('div', 'board-filter-chips');
     [['all', '전체'], ['correction', '첨삭 요청'], ['question', '질문']].forEach(function (pair) {
       var chip = el('button', 'tool-pill-btn board-filter-chip' +
@@ -764,7 +832,7 @@
       body.appendChild(moreBtn);
     }
   }
-  function composeCard(draftSentence, draftNote) {
+  function composeCard(draftSentence, draftNote, draftRestored) {
     var card = el('div', 'phone-card board-compose');
     var kinds = el('div', 'board-filter-chips');
     BOARD_KINDS.forEach(function (kind) {
@@ -773,6 +841,7 @@
       chip.type = 'button';
       chip.addEventListener('click', function () {
         boardState.composeKind = kind;
+        saveBoardDraft(draftSentence, draftNote);
         renderBoard();
       });
       kinds.appendChild(chip);
@@ -796,6 +865,15 @@
     note.placeholder = '궁금한 점 (선택, 한국어로 적어도 돼요)';
     note.setAttribute('aria-label', '궁금한 점 입력');
     card.appendChild(note);
+    function autosaveDraft() { saveBoardDraft(sentence.value, note.value); }
+    sentence.addEventListener('input', autosaveDraft);
+    sentence.addEventListener('compositionend', autosaveDraft);
+    note.addEventListener('input', autosaveDraft);
+    note.addEventListener('compositionend', autosaveDraft);
+    if (draftRestored) {
+      card.appendChild(el('div', 'diary-feed-note board-draft-note',
+        '작성 중이던 초안을 복원했어요. 제출하면 지워져요.'));
+    }
     var submit = el('button', 'btn-primary-sm board-submit', '게시판에 올리기');
     submit.type = 'button';
     submit.addEventListener('click', function () {
@@ -817,6 +895,7 @@
         }
         sentence.value = '';
         note.value = '';
+        clearBoardDraft();
         toast('게시판에 올렸어요!');
         refreshBoard();
       }).catch(function () {

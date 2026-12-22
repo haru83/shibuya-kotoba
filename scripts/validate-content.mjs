@@ -5420,6 +5420,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 233 diary draft guard checked');
 }
 
+// Cycle 234: board compose draft autosave — the compose box only
+// survived re-renders in memory; tab switch/reload/crash lost it.
+// Guard: pure record/decision core, restore + save-on-input +
+// clear-on-submit wiring (restore note reuses the cycle 233
+// English pack entry).
+{
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  for (const marker of ['bdDraftRecord', 'bdDraftDecision',
+      'kotoba_board_draft_v1', 'saveBoardDraft(sentence.value, note.value)',
+      'clearBoardDraft();', 'board-draft-note', 'loadBoardDraft()']) {
+    if (!board.includes(marker)) {
+      fatal.push(`board.js: cycle 234 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 234 board draft guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
