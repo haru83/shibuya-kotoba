@@ -18697,4 +18697,8 @@ window.KotobaLocales.en = {
 "지금 살 수 있는 가장 싼 코스튬": "Cheapest affordable costume now",
 "부터 시작해 그로기가 끝날 때마다 바뀌어요": "at first, changes each time groggy ends",
 "${a}/${b}로 ${c} 남았어요.": "${a}/${b}, ${c} left.",
+"토글": "Toggle",
+"성우 음성 듣기": "Listen to voice acting",
+"— 등": "— back",
+"방향키·왼쪽 스틱": "D-pad · Left stick",
 };

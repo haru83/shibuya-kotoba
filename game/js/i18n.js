@@ -59,7 +59,13 @@
     '유료': 1, '명령': 1, '기초': 1, '대기': 1, '가지': 1,
     '다음': 1, '충격': 1, '파쇄': 1, '반경': 1, '로도': 1, '제련': 1,
     '목 ': 1, '귀 ': 1, '순환': 1, '단축': 1, '회차': 1,
-    '해독': 1, '폭발': 1, '참격': 1 };
+    '해독': 1, '폭발': 1, '참격': 1,
+    // Cycle 215: dialogue/combat/dungeon residue sweep — two-char
+    // labels glued into concatenated strings (弱: 雷 (번개),
+    // restaurant 점원, Bookmark 토글, 미궁 1F objective, A 결정,
+    // (へんぴん) — 반품).
+    '번개': 1, '점원': 1, '토글': 1, '미궁': 1, '결정': 1,
+    '반품': 1, '없음': 1, '있음': 1, '뒤로': 1 };
   var patterns = [];   // {re, names, template}
   var fragments = [];  // [ko, en] longest-first for concatenated strings
 
@@ -172,7 +178,10 @@
       // generated content in the stylesheet is unreachable.
       'data-expand-label', 'data-collapse-label'].forEach(function (attr) {
       var v = node.getAttribute && node.getAttribute(attr);
-      if (v && KO_RE.test(v)) node.setAttribute(attr, translate(v));
+      if (v && KO_RE.test(v)) {
+        var nv = translate(v);
+        if (nv !== v) node.setAttribute(attr, nv);
+      }
     });
     for (var c = node.firstChild; c; c = c.nextSibling) translateNode(c);
   }
@@ -185,21 +194,55 @@
 
   function startObserver() {
     if (locale === 'ko' || !window.MutationObserver) return;
+    // Cycle 215: translate only the mutated subtrees. The old
+    // observer re-scanned the whole body on every mutation batch;
+    // with the 18k-entry pack that lagged 1-2s in headless capture,
+    // so freshly opened panels (controls save guide, onboarding
+    // pill) sat in Korean before flipping. Attribute mutations are
+    // watched too: title/aria-label set via setAttribute (time
+    // button, voice buttons) never fired childList/characterData.
+    var pending = [];
     var queued = false;
+    function flush() {
+      queued = false;
+      var nodes = pending;
+      pending = [];
+      translating = true;
+      try {
+        nodes.forEach(function (n) {
+          if (n.isConnected !== false) translateNode(n);
+        });
+      } finally { translating = false; }
+    }
     var observer = new MutationObserver(function (mutations) {
-      if (translating || queued) return;
-      var relevant = mutations.some(function (mu) {
-        return mu.type === 'characterData'
-          ? KO_RE.test(mu.target.nodeValue || '')
-          : Array.prototype.some.call(mu.addedNodes, function (n) {
-              return n.nodeType === 1 || (n.nodeType === 3 && KO_RE.test(n.nodeValue || ''));
-            });
+      if (translating) return;
+      mutations.forEach(function (mu) {
+        if (mu.type === 'characterData') {
+          if (KO_RE.test(mu.target.nodeValue || '')) pending.push(mu.target);
+        } else if (mu.type === 'attributes') {
+          var v = mu.target.getAttribute && mu.target.getAttribute(mu.attributeName);
+          if (v && KO_RE.test(v)) pending.push(mu.target);
+        } else {
+          Array.prototype.forEach.call(mu.addedNodes, function (n) {
+            if (n.nodeType === 1 || (n.nodeType === 3 && KO_RE.test(n.nodeValue || ''))) {
+              pending.push(n);
+            }
+          });
+        }
       });
-      if (!relevant) return;
-      queued = true;
-      requestAnimationFrame(function () { queued = false; translateAll(); });
+      if (!pending.length || queued) return;
+      // Flush synchronously: rAF is throttled to the render loop,
+      // which on slow GPUs left fresh panels in Korean for seconds
+      // (cycle 215 headless capture). Our own writes re-enter the
+      // observer but are filtered by the KO_RE checks above.
+      flush();
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.body, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true,
+      attributeFilter: ['title', 'aria-label', 'placeholder', 'alt',
+        'data-expand-label', 'data-collapse-label']
+    });
   }
 
   function setLocale(code) {

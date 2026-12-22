@@ -4980,6 +4980,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 214 phone-tab i18n residue checked (labels + pack)');
 }
 
+// Cycle 215: dialogue/combat/dungeon/controls residue sweep —
+// two-char labels glued into concatenated strings (번개/점원/토글/
+// 미궁/결정/반품/없음/있음) never fragment-matched, a few pack
+// entries were missing (토글, 성우 음성 듣기, — 등), and the i18n
+// observer re-scanned the whole body per mutation batch so fresh
+// panels sat in Korean for 1-2s. Guard: labels + pack + the
+// subtree-only observer with attribute watching stay in place.
+{
+  const i18n = readFileSync(join(root, 'game', 'js', 'i18n.js'), 'utf8');
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const label of ['번개', '점원', '토글', '미궁', '결정', '반품', '없음', '있음', '뒤로']) {
+    if (!i18n.includes(`'${label}': 1`)) {
+      fatal.push(`i18n.js: cycle 215 SHORT_FRAGMENTS missing ${label}`);
+    }
+    if (!en.includes(`"${label}":`)) {
+      fatal.push(`en.js: cycle 215 pack entry missing ${label}`);
+    }
+  }
+  for (const key of ['성우 음성 듣기', '— 등', '방향키·왼쪽 스틱']) {
+    if (!en.includes(`"${key}":`)) {
+      fatal.push(`en.js: cycle 215 pack entry missing ${key}`);
+    }
+  }
+  if (!i18n.includes('pending.push(mu.target)') || !i18n.includes('attributes: true')) {
+    fatal.push('i18n.js: cycle 215 subtree observer wiring missing');
+  }
+  console.log('cycle 215 dialogue/combat/dungeon i18n residue checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
