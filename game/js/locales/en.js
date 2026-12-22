@@ -18627,4 +18627,13 @@ window.KotobaLocales.en = {
 "지금 구매 가능": "buyable now",
 "레벨 부족": "level too low",
 "부터": "from",
+"게임패드": "Gamepad",
+"왼쪽 스틱": "Left stick",
+"오른쪽 스틱": "Right stick",
+"상호작용/점프": "Interact / jump",
+"펫 명령": "Pet command",
+"게임패드 연결됐어요. 왼쪽 스틱 이동 · 오른쪽 스틱 카메라 · A 상호작용/점프 · X 공격": "Gamepad connected. Left stick moves, right stick camera, A interact/jump, X attack",
+"카메라": "camera",
+"대시": "Dash",
+"방향키": "D-pad",
 };

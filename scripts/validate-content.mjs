@@ -4803,6 +4803,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 207 gear sink guide checked (stamp/yen guides include gear)');
 }
 
+// Cycle 208: gamepad support (standard mapping) must stay wired:
+// pure stick/edge/mapping core, per-frame poll, movement merge.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  for (const marker of ['function gamepadStick', 'function gamepadButtonAction',
+      'function gamepadPressedEdges', 'function pollGamepad',
+      'pollGamepad(uiPaused ? 0 : rawDt)',
+      'state.joy.x + state.pad.x', '게임패드 연결됐어요']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 208 gamepad marker missing: ${marker}`);
+    }
+  }
+  if (!html.includes('왼쪽 스틱')) {
+    fatal.push('index.html: cycle 208 gamepad guide row missing');
+  }
+  console.log('cycle 208 gamepad checked (standard mapping poll + movement merge)');
+  // Cycle 208 user feedback: shrine portal enters floor 1 directly
+  // (not the hub), and the dungeon tab leads with the elevator grid.
+  if (!game.includes('enterDungeon(1);')) {
+    fatal.push('game.js: cycle 208 portal direct-entry marker missing');
+  }
+  const ui208 = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const tabAt = ui208.indexOf("tab === 'dungeon'");
+  const elevAt = ui208.indexOf('rpg-elev-grid', tabAt);
+  const forestAt = ui208.indexOf('요요기 공원 숲길 (마을 바깥 필드)', tabAt);
+  if (!(elevAt > 0 && forestAt > elevAt)) {
+    fatal.push('study-ui.js: cycle 208 elevator grid must precede forest card');
+  }
+  console.log('cycle 208 dungeon entry checked (portal direct + elevator first)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

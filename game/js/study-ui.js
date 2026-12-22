@@ -4772,7 +4772,18 @@
             ${badges ? `<span class="dungeon-floor-badges">${Study.escapeHtml(badges)}</span>` : ''}
           </div>`;
         };
+        // Cycle 208: elevator entry first -- the forest guide
+        // (17 rows) led the dungeon tab, burying the floor buttons
+        // below the fold (user: 입장 눌러도 다른 화면만 뜸).
         bodyHtml = `
+          <div class="phone-section-label">${ico('flame')} 시부야 지하 미궁 엘리베이터 (스타듀밸리식 20층)</div>
+          <div class="rpg-elev-grid">
+            ${elevFloors.map((f) => {
+              const ok = unlocked.includes(f);
+              const b = D.getBiomeForFloor(f);
+              return `<button type="button" class="rpg-elev-btn btn-go-floor" data-f="${f}" ${ok ? '' : 'disabled'}>${f}F<span>${ok ? b.nameKo.slice(0, 4) : '잠김'}</span></button>`;
+            }).join('')}
+          </div>
           <div class="rpg-card">
             <div class="rpg-card-head"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span class="mini-tag">권장 Lv.1+</span></div>
             ${forest ? `<div class="dungeon-guide-line outskirts-guide-summary">채집 ${forest.gather.length}종 노드 ${forest.totalNodes}개 · 몹 ${forest.mobs.length}종 ${forest.totalMobs}마리 · 던전 입구</div>
@@ -4806,14 +4817,6 @@
             })()}`
             : '<div class="card-ex">채집과 초급 몹 파밍 + 신사 던전 입구!</div>'}
             <button type="button" id="btn-go-outskirts" class="btn-primary-sm">${ico('map')} 요요기 숲길로 출발</button>
-          </div>
-          <div class="phone-section-label">${ico('flame')} 시부야 지하 미궁 엘리베이터 (스타듀밸리식 20층)</div>
-          <div class="rpg-elev-grid">
-            ${elevFloors.map((f) => {
-              const ok = unlocked.includes(f);
-              const b = D.getBiomeForFloor(f);
-              return `<button type="button" class="rpg-elev-btn btn-go-floor" data-f="${f}" ${ok ? '' : 'disabled'}>${f}F<span>${ok ? b.nameKo.slice(0, 4) : '잠김'}</span></button>`;
-            }).join('')}
           </div>
           ${guide ? `<div class="rpg-card">
             <div class="dungeon-guide-line">최고 도달 ${guide.maxFloor}F · 해금 엘리베이터 ${guide.unlockedElevators.map((f) => `${f}F`).join(' · ') || '없음'}${guide.nextElevator

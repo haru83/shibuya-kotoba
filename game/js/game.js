@@ -1083,6 +1083,44 @@
     if (Number.isFinite(sinceFail) && sinceFail >= 0 && sinceFail < 15000) return 'none';
     return 'request';
   }
+  // Cycle 208: gamepad (standard mapping). The game had touch and
+  // keyboard only, so a desktop player with a controller -- the
+  // natural way to play a 3D action game on PC -- got nothing.
+  // Radial deadzone with rescale: drift inside 0.18 reads as zero,
+  // full tilt still reaches magnitude 1 (sprint threshold), and
+  // direction is preserved. Garbage axes read as centered.
+  function gamepadStick(x, y) {
+    const ax = Number(x), ay = Number(y);
+    if (!Number.isFinite(ax) || !Number.isFinite(ay)) return { x: 0, y: 0, mag: 0 };
+    const raw = Math.hypot(ax, ay);
+    if (raw <= 0.18) return { x: 0, y: 0, mag: 0 };
+    const mag = Math.min(1, (raw - 0.18) / 0.82);
+    const curve = Math.pow(mag, 1.2);
+    return { x: (ax / raw) * curve, y: (ay / raw) * curve, mag: curve };
+  }
+  // Standard-mapping button index -> game action. D-pad doubles as
+  // parry/chant choices 1-4 (keyboard 1-9 equivalent).
+  function gamepadButtonAction(index) {
+    const map = {
+      0: 'interact-jump', 1: 'dash', 2: 'attack', 3: 'pet',
+      4: 'ougi', 5: 'dash', 6: 'potion', 7: 'attack',
+      8: 'map', 9: 'phone',
+      12: 'choice-0', 13: 'choice-1', 14: 'choice-2', 15: 'choice-3'
+    };
+    return map[index] || null;
+  }
+  // Rising edges only: holding attack must not machine-gun slashes
+  // faster than the keyboard path (keydown repeat is the ceiling
+  // there, and performSlash has its own combo window).
+  function gamepadPressedEdges(prev, cur) {
+    const out = [];
+    const c = Array.isArray(cur) ? cur : [];
+    const pr = Array.isArray(prev) ? prev : [];
+    for (let i = 0; i < c.length; i++) {
+      if (c[i] && !pr[i]) out.push(i);
+    }
+    return out;
+  }
   /*CONTROLS-CORE-END*/
 
   const CONTROLS_KEY = 'kotoba_controls_v1';
@@ -1176,6 +1214,7 @@
     cam: { yaw: 0.22, pitch: 0.64, dist: controlsSettings.camDist, targetFov: 54 },
     interiorCam: { yaw: 0, pitch: 0.56, dist: 14.5 },
     joy: { x: 0, y: 0, active: false, touchId: null },
+    pad: { x: 0, y: 0, mag: 0, connected: false }, // cycle 208 gamepad left stick
     camDrag: { active: false, touchId: null, lastX: 0, lastY: 0 },
     moveInput: { mag: 0, ix: 0, iy: 0 },
     keys: {},
@@ -3721,7 +3760,7 @@
     }
     if (state.player.seated) standUpFromSeat();
     // Direction: current move input if any, else facing.
-    let ix = state.joy.x, iy = state.joy.y;
+    let ix = state.joy.x + state.pad.x, iy = state.joy.y + state.pad.y;
     if (state.keys.KeyA || state.keys.ArrowLeft) ix -= 1;
     if (state.keys.KeyD || state.keys.ArrowRight) ix += 1;
     if (state.keys.KeyW || state.keys.ArrowUp) iy -= 1;
@@ -5611,6 +5650,8 @@
     clearTimeout(ougiPressTimer);
     ougiPressTimer = null;
     resetJoy();
+    state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0; // cycle 208
+    padPrevButtons = [];
   }
   window.addEventListener('blur', () => {
     if (inputResetOnEvent('blur')) clearHeldInputs();
@@ -5760,6 +5801,75 @@
   // navigation, any pointer press means pointer -- and require
   // both. Drives enterKeyDecision above.
   let lastFocusModality = 'pointer';
+  // Cycle 208: gamepad polling. Browsers expose controllers only
+  // through polling (no button events), so tick() calls this each
+  // frame. Left stick feeds state.pad (merged into movement and
+  // sprint above), right stick drives the same applyCameraDelta
+  // path as drag, buttons fire on rising edges into the exact
+  // keyboard actions. Modal-open presses are ignored except the
+  // phone toggle, mirroring the keydown modal gate.
+  let padPrevButtons = [];
+  let padToastShown = false;
+  function pollGamepad(dt) {
+    let gp = null;
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const cand of pads) { if (cand && cand.connected) { gp = cand; break; } }
+    } catch (e) { gp = null; }
+    if (!gp) {
+      if (state.pad.connected) {
+        state.pad.connected = false;
+        state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0;
+        padPrevButtons = [];
+      }
+      return;
+    }
+    if (!state.pad.connected) {
+      state.pad.connected = true;
+      if (!padToastShown) {
+        padToastShown = true;
+        showToast('게임패드 연결됐어요. 왼쪽 스틱 이동 · 오른쪽 스틱 카메라 · A 상호작용/점프 · X 공격', 4600);
+      }
+    }
+    const axes = gp.axes || [];
+    const left = gamepadStick(axes[0], axes[1]);
+    state.pad.x = left.x; state.pad.y = left.y; state.pad.mag = left.mag;
+    const right = gamepadStick(axes[2], axes[3]);
+    if (right.mag > 0 && dt > 0) {
+      // ~420px/sec drag equivalent at full tilt.
+      applyCameraDelta(right.x * 420 * dt, right.y * 420 * dt);
+    }
+    const cur = (gp.buttons || []).map((b) => !!(b && (b.pressed || b.value > 0.5)));
+    const edges = gamepadPressedEdges(padPrevButtons, cur);
+    padPrevButtons = cur;
+    if (!edges.length) return;
+    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || (deathModal && !deathModal.classList.contains('hidden'));
+    for (const idx of edges) {
+      const action = gamepadButtonAction(idx);
+      if (!action) continue;
+      if (action === 'phone') { if (state.mode !== 'title') openPhone('home'); continue; }
+      if (modalOpen || document.querySelector('dialog[open]')) continue;
+      if (state.mode === 'title') {
+        if (action === 'interact-jump' || action === 'attack') startGame();
+        continue;
+      }
+      if (action === 'interact-jump') {
+        if (state.nearestInteract) triggerInteract(state.nearestInteract);
+        else performJump();
+      } else if (action === 'attack') performSlash();
+      else if (action === 'dash') performDash();
+      else if (action === 'pet') triggerPetCommandAttack();
+      else if (action === 'ougi') startOugiChant();
+      else if (action === 'potion') useQuickPotion();
+      else if (action === 'map') { const mm = document.getElementById('minimap-wrap'); if (mm) mm.click(); }
+      else if (action.indexOf('choice-') === 0) {
+        const n = Number(action.slice(7));
+        if (state.boss.parryActive) { const btns = parryChoices.querySelectorAll('button'); if (btns[n]) btns[n].click(); }
+        else if (chant.active) { const btns = chantChoices.querySelectorAll('button'); if (btns[n] && !btns[n].disabled) btns[n].dispatchEvent(new PointerEvent('pointerdown')); }
+      }
+    }
+  }
+
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Tab') lastFocusModality = 'keyboard';
   }, true);
@@ -6314,7 +6424,14 @@
       Sound.ui();
       if (it.portal.id === 'return_shibuya') returnToWorld();
       else if (it.portal.id === 'enter_dungeon') {
-        withUI((ui) => ui.openRpgHubModal('dungeon'));
+        // Cycle 208 (user feedback): the shrine portal said 입장 but
+        // only opened the RPG hub, whose dungeon tab led with the
+        // forest guide -- the elevator buttons sat far below the
+        // fold, so pressing enter showed "another screen" and no
+        // way in. The physical entrance enters floor 1 directly;
+        // elevator floor choice stays in the hub / in-dungeon
+        // elevator.
+        enterDungeon(1);
       } else if (it.portal.id === 'outskirts_camp') {
         healPlayer(state.maxHp, state.maxSp);
         Sound.reward();
@@ -7632,6 +7749,7 @@
     updateHudChrome(now);
     const uiPaused = isUiPauseOpen();
     syncUiPause(uiPaused);
+    pollGamepad(uiPaused ? 0 : rawDt); // cycle 208: dt 0 = no camera while paused
     if (uiPaused) { renderScene(); return; }
     updateTimeCycle(rawDt);
     updateRain(rawDt);
@@ -7878,7 +7996,7 @@
   }
 
   function updatePlayerMovement(dt) {
-    let ix = state.joy.x, iy = state.joy.y;
+    let ix = state.joy.x + state.pad.x, iy = state.joy.y + state.pad.y;
     if (state.keys.KeyA || state.keys.ArrowLeft) ix -= 1;
     if (state.keys.KeyD || state.keys.ArrowRight) ix += 1;
     if (state.keys.KeyW || state.keys.ArrowUp) iy -= 1;
@@ -7936,7 +8054,8 @@
     const shiftHeld = !!(state.keys.ShiftLeft || state.keys.ShiftRight);
     const sprintMag = state.joy.active
       ? Math.hypot(state.joy.x, state.joy.y)
-      : (shiftHeld && mag > 0.08 ? 1 : mag * 0.85);
+      : (state.pad.mag > 0 ? state.pad.mag
+        : (shiftHeld && mag > 0.08 ? 1 : mag * 0.85));
     state.player.sprint = mag > 0.08 ? sprintNext(state.player.sprint, sprintMag) : false;
     state.player.sprintBlend += ((state.player.sprint ? 1 : 0) - state.player.sprintBlend) * Math.min(1, dt * 5);
     if (joyBase) joyBase.classList.toggle('sprinting', state.player.sprintBlend > 0.5);
@@ -8819,6 +8938,7 @@
       pinchActive: pinch.active,
       kbInset: kbInsetPx,
       wakeLock: !!wakeLockSentinel,
+      pad: { connected: state.pad.connected, x: +state.pad.x.toFixed(2), y: +state.pad.y.toFixed(2) },
       quality: getQuality()
     }),
     _qualityNextIndex: qualityNextIndex,
