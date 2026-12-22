@@ -5768,9 +5768,28 @@
     joyOrigin = null;
   }
 
+  /*INPUT-CLAIM-CORE-START*/
+  // Cycle 252: a drag has exactly one owner. The joystick zone used
+  // to accept every touchstart, so a second finger (or palm) landing
+  // in the zone stole the stick mid-move: the base teleported, the
+  // original thumb went dead, and lifting the thief reset the stick
+  // while the first thumb was still down. A mouse press during a
+  // touch drag (hybrid devices) stole it the same way, and releasing
+  // the right/middle button ended a left-button drag because mouseup
+  // never checked which button came up. First claim wins; only the
+  // primary button's release ends a mouse drag.
+  function inputClaimDecision(active) {
+    return active ? 'ignore' : 'claim';
+  }
+  function mouseReleaseEndsDrag(button) {
+    return button === 0;
+  }
+  /*INPUT-CLAIM-CORE-END*/
   joystickZone.addEventListener('touchstart', (e) => {
     e.preventDefault();
+    if (inputClaimDecision(state.joy.active) !== 'claim') return;
     const t = e.changedTouches[0];
+    if (!t) return;
     state.joy.active = true;
     state.joy.touchId = t.identifier;
     placeJoyBase(t.clientX, t.clientY, false);
@@ -5778,7 +5797,9 @@
   }, { passive: false });
   joystickZone.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return; // right/middle click: menu/autoscroll, not a drag
+    if (inputClaimDecision(state.joy.active) !== 'claim') return;
     state.joy.active = true;
+    state.joy.touchId = null;
     placeJoyBase(e.clientX, e.clientY, false);
     handleJoyMove(e.clientX, e.clientY);
   });
@@ -5839,7 +5860,9 @@
   }, { passive: true });
   renderer.domElement.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return; // right/middle click: menu/autoscroll, not a drag
+    if (pinch.active || inputClaimDecision(state.camDrag.active) !== 'claim') return;
     state.camDrag.active = true;
+    state.camDrag.touchId = null;
     state.camDrag.lastX = e.clientX;
     state.camDrag.lastY = e.clientY;
   });
@@ -5898,8 +5921,12 @@
         }
       }
     } else {
-      if (state.joy.active) resetJoy();
-      state.camDrag.active = false;
+      // Only the primary button owns mouse drags (cycle 252):
+      // releasing right/middle mid-drag must not end them, and a
+      // touch-owned stick/camera ignores mouse releases entirely.
+      if (!mouseReleaseEndsDrag(e.button)) return;
+      if (state.joy.active && state.joy.touchId === null) resetJoy();
+      if (state.camDrag.touchId === null) state.camDrag.active = false;
     }
   }
   window.addEventListener('touchend', endInputs);
@@ -9394,6 +9421,8 @@
     _viewportResizeStats: viewportResizeStats,
     _wheelZoomDelta: wheelZoomDelta,
     _wheelZoomStats: wheelZoomStats,
+    _inputClaimDecision: inputClaimDecision,
+    _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
     getTimeMode: () => currentTimeMode,

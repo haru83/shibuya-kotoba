@@ -5772,6 +5772,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 251 wheel zoom guard checked');
 }
 
+// Cycle 252: a drag has one owner -- a second finger/palm in the
+// joystick zone (or a mouse press during a touch drag) must not
+// steal the stick, and releasing right/middle must not end a
+// left-button drag.
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function inputClaimDecision(active)',
+    'function mouseReleaseEndsDrag(button)',
+    '_inputClaimDecision: inputClaimDecision',
+    'if (!mouseReleaseEndsDrag(e.button)) return;']) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 252 marker missing ${marker}`);
+  }
+  const claims = (src.match(/inputClaimDecision\(state\.(joy|camDrag)\.active\)/g) || []).length;
+  if (claims < 3) fatal.push(`game/js/game.js: cycle 252 claim checks ${claims} < 3`);
+  console.log('cycle 252 input claim guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
