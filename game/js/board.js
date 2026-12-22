@@ -1,3 +1,6 @@
+// Cycle 195: cursor pagination (더 보기) — the list used to stop
+// at the newest 30, so older correction requests (the ones most
+// in need of an answer) became unreachable.
 // Cycle 189: author_id is no longer selected (privacy); helped-by-me
 // is tracked in a local id set instead of reading other authors.
 // Cycle 188: multiplayer stage 4 — correction / question board
@@ -84,18 +87,33 @@
     if (this.h.isRateLimited(error)) return { ok: false, reason: 'rate' };
     return { ok: false, reason: 'error', error: error };
   };
-  BoardClient.prototype.fetchPosts = function () {
+  // cursor (optional): {createdAt, id} of the last row already
+  // shown (cycle 195 keyset pagination, helpers from diary core).
+  // Fetches LIMIT+1 rows so hasMore is exact.
+  BoardClient.prototype.fetchPosts = function (cursor) {
     var self = this;
-    return bdWithTimeout(this.client.from('board_posts')
+    var query = this.client.from('board_posts')
       .select('id,nickname,kind,sentence,note,accepted_answer_id,created_at')
       .order('created_at', { ascending: false })
-      .limit(BOARD_LIST_LIMIT)
+      .order('id', { ascending: false });
+    var filter = this.h.cursorFilter ? this.h.cursorFilter(cursor) : null;
+    if (filter) query = query.or(filter);
+    return bdWithTimeout(query
+      .limit(BOARD_LIST_LIMIT + 1)
       .then(function (res) {
         if (res.error) return self._fail(res.error);
-        var posts = (res.data || [])
+        var raw = res.data || [];
+        var hasMore = raw.length > BOARD_LIST_LIMIT;
+        var pageRows = raw.slice(0, BOARD_LIST_LIMIT);
+        var last = pageRows[pageRows.length - 1];
+        var nextCursor = last
+          ? { createdAt: last.created_at, id: last.id } : null;
+        var posts = pageRows
           .map(function (r) { return bdDecodePost(r, self.h, self.filterFn); })
           .filter(Boolean);
-        if (!posts.length) return { ok: true, posts: posts };
+        if (!posts.length) {
+          return { ok: true, posts: posts, hasMore: hasMore, nextCursor: nextCursor };
+        }
         var byId = {};
         posts.forEach(function (p) { byId[p.id] = p; });
         return self.client.from('board_answers').select('post_id')
@@ -106,7 +124,7 @@
                 if (byId[row.post_id]) byId[row.post_id].answerCount += 1;
               });
             }
-            return { ok: true, posts: posts };
+            return { ok: true, posts: posts, hasMore: hasMore, nextCursor: nextCursor };
           });
       })
       .catch(function (e) { return self._fail(e); }), this.timeoutMs)
@@ -369,7 +387,7 @@
 
   // ---- Board UI (mounted into the writing tab) ----
   var boardRoot = null;
-  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction' };
+  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction', hasMore: false, nextCursor: null, loadingMore: false };
   var refreshSeq = 0;
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -392,7 +410,7 @@
   function refreshBoard() {
     if (!boardRoot) return Promise.resolve();
     if (!configured || !helpers) {
-      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind };
+      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind, hasMore: false, nextCursor: null, loadingMore: false };
       renderBoard();
       return Promise.resolve();
     }
@@ -405,16 +423,44 @@
       return client.fetchPosts();
     }).then(function (res) {
       if (seq !== refreshSeq) return; // a newer refresh superseded us
-      if (res.ok) { boardState.status = 'ready'; boardState.posts = res.posts; }
-      else {
+      if (res.ok) {
+        boardState.status = 'ready'; boardState.posts = res.posts;
+        boardState.hasMore = !!res.hasMore;
+        boardState.nextCursor = res.nextCursor || null;
+        boardState.loadingMore = false;
+      } else {
         boardState.status = res.reason === 'preparing' ? 'preparing' : 'error';
-        boardState.posts = [];
+        boardState.posts = []; boardState.hasMore = false; boardState.nextCursor = null;
       }
       renderBoard();
     }).catch(function () {
       if (seq !== refreshSeq) return;
       boardState.status = 'error';
-      boardState.posts = [];
+      boardState.posts = []; boardState.hasMore = false; boardState.nextCursor = null;
+      renderBoard();
+    });
+  }
+  function loadMoreBoard() {
+    if (!boardRoot || boardState.loadingMore || !boardState.hasMore ||
+        !boardState.nextCursor) return Promise.resolve();
+    boardState.loadingMore = true;
+    renderBoard();
+    var cursor = boardState.nextCursor;
+    var seq = refreshSeq;
+    return ensureClient().then(function (client) {
+      return client.fetchPosts(cursor);
+    }).then(function (res) {
+      boardState.loadingMore = false;
+      if (seq !== refreshSeq) return; // refreshed meanwhile; page is stale
+      if (!res.ok) { reasonToast(res.reason); renderBoard(); return; }
+      boardState.posts = helpers.mergePage(boardState.posts, res.posts);
+      boardState.hasMore = !!res.hasMore;
+      boardState.nextCursor = res.nextCursor || null;
+      renderBoard();
+    }).catch(function () {
+      boardState.loadingMore = false;
+      if (seq !== refreshSeq) return;
+      reasonToast('error');
       renderBoard();
     });
   }
@@ -472,12 +518,26 @@
     var posts = boardState.posts.filter(function (p) {
       return boardState.filter === 'all' || p.kind === boardState.filter;
     });
-    if (!posts.length) {
+    if (!posts.length && !boardState.hasMore) {
       body.appendChild(el('div', 'diary-feed-note',
-        '아직 글이 없어요. 첫 첨삭 요청을 올려 보세요!'));
+        boardState.posts.length
+          ? '이 종류의 글이 아직 없어요.'
+          : '아직 글이 없어요. 첫 첨삭 요청을 올려 보세요!'));
       return;
     }
+    if (!posts.length) {
+      body.appendChild(el('div', 'diary-feed-note',
+        '불러온 글 중에는 이 종류가 없어요. 이전 글을 더 불러와 보세요.'));
+    }
     posts.forEach(function (post) { body.appendChild(postCard(post)); });
+    if (boardState.hasMore) {
+      var moreBtn = el('button', 'tool-pill-btn board-more',
+        boardState.loadingMore ? '불러오는 중이에요…' : '이전 글 더 보기');
+      moreBtn.type = 'button';
+      moreBtn.disabled = !!boardState.loadingMore;
+      moreBtn.addEventListener('click', function () { loadMoreBoard(); });
+      body.appendChild(moreBtn);
+    }
   }
   function composeCard(draftSentence, draftNote) {
     var card = el('div', 'phone-card board-compose');

@@ -1,3 +1,6 @@
+// Cycle 195: cursor pagination (더 보기) — the feed used to stop
+// at the newest 30, so older diaries (incl. your own, for delete)
+// became unreachable once 30 newer ones existed.
 // Cycle 189: author_id is no longer selected (privacy); liked-by-me
 // is tracked in a local id set instead of reading other authors.
 // Cycle 187: multiplayer stage 3 — diary sharing feed + comments
@@ -61,6 +64,36 @@
   function dfIsRateLimited(error) {
     if (!error) return false;
     return /rate_limited/i.test(String(error.message || ''));
+  }
+  // Cycle 195: keyset cursor for feed pagination. The cursor is
+  // (created_at, id) of the last row of a page; ordering is
+  // created_at desc, id desc, so the next page is everything
+  // strictly after it. Validated strictly before it is interpolated
+  // into a PostgREST or-filter (no filter injection via a tampered
+  // cursor).
+  function dfValidCursor(cursor) {
+    return !!cursor && dfIsUuid(cursor.id) &&
+      typeof cursor.createdAt === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/.test(cursor.createdAt);
+  }
+  function dfCursorFilter(cursor) {
+    if (!dfValidCursor(cursor)) return null;
+    var ts = '"' + cursor.createdAt + '"';
+    return 'created_at.lt.' + ts +
+      ',and(created_at.eq.' + ts + ',id.lt.' + cursor.id + ')';
+  }
+  // Append a fetched page, dropping ids already shown (a refresh
+  // racing a load-more, or rows shifting between pages, must not
+  // duplicate cards).
+  function dfMergePage(existing, page) {
+    var seen = {};
+    var out = [];
+    (existing || []).concat(page || []).forEach(function (row) {
+      if (!row || !row.id || seen[row.id]) return;
+      seen[row.id] = 1;
+      out.push(row);
+    });
+    return out;
   }
   function dfRandomToken(randomBytes) {
     var bytes;
@@ -145,18 +178,33 @@
     if (dfIsRateLimited(error)) return { ok: false, reason: 'rate' };
     return { ok: false, reason: 'error', error: error };
   };
-  DiaryFeedClient.prototype.fetchFeed = function () {
+  // cursor (optional): {createdAt, id} of the last row already
+  // shown. Fetches LIMIT+1 rows so hasMore is exact, not guessed
+  // from a full page.
+  DiaryFeedClient.prototype.fetchFeed = function (cursor) {
     var self = this;
-    return dfWithTimeout(this.client.from('diaries')
+    var query = this.client.from('diaries')
       .select('id,nickname,prompt,body,score,created_at')
       .order('created_at', { ascending: false })
-      .limit(DIARY_FEED_LIMIT)
+      .order('id', { ascending: false });
+    var filter = dfCursorFilter(cursor);
+    if (filter) query = query.or(filter);
+    return dfWithTimeout(query
+      .limit(DIARY_FEED_LIMIT + 1)
       .then(function (res) {
         if (res.error) return self._fail(res.error);
-        var diaries = (res.data || [])
+        var raw = res.data || [];
+        var hasMore = raw.length > DIARY_FEED_LIMIT;
+        var pageRows = raw.slice(0, DIARY_FEED_LIMIT);
+        var last = pageRows[pageRows.length - 1];
+        var nextCursor = last
+          ? { createdAt: last.created_at, id: last.id } : null;
+        var diaries = pageRows
           .map(function (r) { return dfDecodeDiary(r, self.filterFn); })
           .filter(Boolean);
-        if (!diaries.length) return { ok: true, diaries: diaries };
+        if (!diaries.length) {
+          return { ok: true, diaries: diaries, hasMore: hasMore, nextCursor: nextCursor };
+        }
         var ids = diaries.map(function (d) { return d.id; });
         var byId = {};
         diaries.forEach(function (d) { byId[d.id] = d; });
@@ -181,7 +229,7 @@
               if (d) d.commentCount += 1;
             });
           }
-          return { ok: true, diaries: diaries };
+          return { ok: true, diaries: diaries, hasMore: hasMore, nextCursor: nextCursor };
         });
       })
       .catch(function (e) { return self._fail(e); }), this.timeoutMs)
@@ -323,6 +371,8 @@
     isMissingSchema: dfIsMissingSchema, isRateLimited: dfIsRateLimited,
     randomToken: dfRandomToken, sha256Hex: dfSha256Hex,
     decodeDiary: dfDecodeDiary, decodeComment: dfDecodeComment,
+    validCursor: dfValidCursor, cursorFilter: dfCursorFilter,
+    mergePage: dfMergePage,
     Client: DiaryFeedClient
   };
   /*DIARY-CORE-END*/
@@ -496,7 +546,7 @@
 
   // ---- Feed UI (mounted into the writing tab) ----
   var feedRoot = null;
-  var feedState = { status: 'idle', diaries: [] };
+  var feedState = { status: 'idle', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -518,22 +568,48 @@
   function refreshFeed() {
     if (!feedRoot) return Promise.resolve();
     if (!configured) {
-      feedState = { status: 'preparing', diaries: [] };
+      feedState = { status: 'preparing', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
       renderFeed();
       return Promise.resolve();
     }
     if (feedState.status !== 'ready') {
-      feedState = { status: 'loading', diaries: feedState.diaries };
+      feedState = { status: 'loading', diaries: feedState.diaries, hasMore: false, nextCursor: null, loadingMore: false };
       renderFeed();
     }
     return ensureClient().then(function (client) {
       return client.fetchFeed();
     }).then(function (res) {
-      if (res.ok) feedState = { status: 'ready', diaries: res.diaries };
-      else feedState = { status: res.reason === 'preparing' ? 'preparing' : 'error', diaries: [] };
+      if (res.ok) {
+        feedState = { status: 'ready', diaries: res.diaries,
+          hasMore: !!res.hasMore, nextCursor: res.nextCursor || null, loadingMore: false };
+      } else {
+        feedState = { status: res.reason === 'preparing' ? 'preparing' : 'error',
+          diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+      }
       renderFeed();
     }).catch(function () {
-      feedState = { status: 'error', diaries: [] };
+      feedState = { status: 'error', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+      renderFeed();
+    });
+  }
+  function loadMoreFeed() {
+    if (!feedRoot || feedState.loadingMore || !feedState.hasMore ||
+        !feedState.nextCursor) return Promise.resolve();
+    feedState.loadingMore = true;
+    renderFeed();
+    var cursor = feedState.nextCursor;
+    return ensureClient().then(function (client) {
+      return client.fetchFeed(cursor);
+    }).then(function (res) {
+      feedState.loadingMore = false;
+      if (!res.ok) { reasonToast(res.reason); renderFeed(); return; }
+      feedState.diaries = dfMergePage(feedState.diaries, res.diaries);
+      feedState.hasMore = !!res.hasMore;
+      feedState.nextCursor = res.nextCursor || null;
+      renderFeed();
+    }).catch(function () {
+      feedState.loadingMore = false;
+      reasonToast('error');
       renderFeed();
     });
   }
@@ -568,7 +644,7 @@
       body.appendChild(retry);
       return;
     }
-    if (!feedState.diaries.length) {
+    if (!feedState.diaries.length && !feedState.hasMore) {
       body.appendChild(el('div', 'diary-feed-note',
         '아직 공유된 일기가 없어요. 첫 일기를 공유해 보세요!'));
       return;
@@ -576,6 +652,14 @@
     feedState.diaries.forEach(function (diary) {
       body.appendChild(diaryCard(diary));
     });
+    if (feedState.hasMore) {
+      var moreBtn = el('button', 'tool-pill-btn diary-feed-more',
+        feedState.loadingMore ? '불러오는 중이에요…' : '이전 일기 더 보기');
+      moreBtn.type = 'button';
+      moreBtn.disabled = !!feedState.loadingMore;
+      moreBtn.addEventListener('click', function () { loadMoreFeed(); });
+      body.appendChild(moreBtn);
+    }
   }
   function diaryCard(diary) {
     var card = el('div', 'phone-card diary-feed-card');
@@ -759,7 +843,7 @@
     // force the preparing state (tables not applied yet).
     _debugFeed: function (rows) {
       feedState = {
-        status: 'ready',
+        status: 'ready', hasMore: false, nextCursor: null, loadingMore: false,
         diaries: (rows || []).map(function (r) {
           var d = dfDecodeDiary(r, null);
           if (d) {
@@ -774,7 +858,7 @@
       return feedState.diaries.length;
     },
     _debugPreparing: function () {
-      feedState = { status: 'preparing', diaries: [] };
+      feedState = { status: 'preparing', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
       renderFeed();
     },
     // QA/capture only: swap in a fake supabase-like client.

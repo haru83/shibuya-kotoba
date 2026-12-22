@@ -4416,6 +4416,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 194 en residual sweep checked (short fragments, counters, pack)');
 }
 
+// Cycle 195: diary/board cursor pagination must stay wired. Both
+// lists used to stop at the newest 30 with no way to reach older
+// rows; fetch must keyset-page (created_at,id) with LIMIT+1
+// hasMore, the cursor must be validated before or-filter
+// interpolation, and the UI must offer 더 보기 + dedup merge.
+{
+  const diary = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  const pack = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const marker of ['dfValidCursor', 'dfCursorFilter', 'dfMergePage',
+      'DIARY_FEED_LIMIT + 1', 'loadMoreFeed', '이전 일기 더 보기',
+      "order('id', { ascending: false })"]) {
+    if (!diary.includes(marker)) {
+      fatal.push(`diary-feed.js: cycle 195 pagination marker missing: ${marker}`);
+    }
+  }
+  for (const marker of ['BOARD_LIST_LIMIT + 1', 'loadMoreBoard',
+      '이전 글 더 보기', 'cursorFilter(cursor)', 'mergePage(boardState.posts']) {
+    if (!board.includes(marker)) {
+      fatal.push(`board.js: cycle 195 pagination marker missing: ${marker}`);
+    }
+  }
+  for (const key of ['이전 일기 더 보기', '이전 글 더 보기']) {
+    if (!pack.includes(JSON.stringify(key) + ':')) {
+      fatal.push(`en.js: cycle 195 pagination label missing from pack: ${key}`);
+    }
+  }
+  console.log('cycle 195 diary/board pagination checked (keyset cursor, hasMore, merge)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
