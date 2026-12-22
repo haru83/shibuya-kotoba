@@ -761,6 +761,8 @@
     if (hud && !chatPanel) {
       chatPanel = el('div', 'mp-chat-panel hidden');
       chatPanel.id = 'mp-chat-panel';
+      chatPanel.setAttribute('role', 'dialog');
+      chatPanel.setAttribute('aria-label', '채팅');
       var head = el('div', 'mp-chat-head');
       head.appendChild(el('span', 'mp-chat-title', '채팅'));
       ['near', 'all'].forEach(function (scope) {

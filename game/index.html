@@ -26,30 +26,30 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="css/style.css?v=c232">
-  <script defer src="js/lib/three.min.js?v=c232"></script>
-  <script defer src="js/locales/en.js?v=c232"></script>
-  <script defer src="js/i18n.js?v=c232"></script>
-  <script defer src="js/data.js?v=c232"></script>
-  <script defer src="js/voice-manifest.js?v=c232"></script>
-  <script defer src="js/audio.js?v=c232"></script>
-  <script defer src="js/save-sync.js?v=c232"></script>
-  <script defer src="js/avatar-gear.js?v=c232"></script>
-  <script defer src="js/study-engine.js?v=c232"></script>
+  <link rel="stylesheet" href="css/style.css?v=c233">
+  <script defer src="js/lib/three.min.js?v=c233"></script>
+  <script defer src="js/locales/en.js?v=c233"></script>
+  <script defer src="js/i18n.js?v=c233"></script>
+  <script defer src="js/data.js?v=c233"></script>
+  <script defer src="js/voice-manifest.js?v=c233"></script>
+  <script defer src="js/audio.js?v=c233"></script>
+  <script defer src="js/save-sync.js?v=c233"></script>
+  <script defer src="js/avatar-gear.js?v=c233"></script>
+  <script defer src="js/study-engine.js?v=c233"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c232"></script>
-  <script defer src="js/asset-loader.js?v=c232"></script>
-  <script defer src="js/shibuya-map.js?v=c232"></script>
-  <script defer src="js/shibuya-props.js?v=c232"></script>
-  <script defer src="js/npc-system.js?v=c232"></script>
-  <script defer src="js/game.js?v=c232"></script>
-  <script defer src="js/multiplayer-config.js?v=c232"></script>
-  <script defer src="js/multiplayer.js?v=c232"></script>
-  <script defer src="js/diary-feed.js?v=c232"></script>
-  <script defer src="js/board.js?v=c232"></script>
-  <script defer src="js/boot-loader.js?v=c232"></script>
-  <script defer src="js/pwa-install.js?v=c232"></script>
-  <script defer src="js/daily-share.js?v=c232"></script>
+  <script defer src="js/toon.js?v=c233"></script>
+  <script defer src="js/asset-loader.js?v=c233"></script>
+  <script defer src="js/shibuya-map.js?v=c233"></script>
+  <script defer src="js/shibuya-props.js?v=c233"></script>
+  <script defer src="js/npc-system.js?v=c233"></script>
+  <script defer src="js/game.js?v=c233"></script>
+  <script defer src="js/multiplayer-config.js?v=c233"></script>
+  <script defer src="js/multiplayer.js?v=c233"></script>
+  <script defer src="js/diary-feed.js?v=c233"></script>
+  <script defer src="js/board.js?v=c233"></script>
+  <script defer src="js/boot-loader.js?v=c233"></script>
+  <script defer src="js/pwa-install.js?v=c233"></script>
+  <script defer src="js/daily-share.js?v=c233"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -224,7 +224,7 @@
             </button>
             <button id="btn-exit-mode" class="util-btn exit-btn hidden" type="button" title="시부야 거리로 나가기" aria-label="시부야 거리로 나가기"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-door"></use></svg></button>
           </div>
-          <div id="controls-panel" class="controls-panel hidden">
+          <div id="controls-panel" class="controls-panel hidden" role="dialog" aria-modal="true" aria-label="조작 안내">
             <div class="controls-title">조작 설정</div>
             <div class="controls-subtitle">화면 · 소리</div>
             <button id="btn-time" class="controls-toggle util-in-panel active" type="button" title="낮 / 노을 / 밤 시간대 전환" aria-label="시간대 전환"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-sun"></use></svg><span>시간대 바꾸기</span></button>
@@ -476,7 +476,7 @@
     </div>
 
     <!-- OTS DIALOGUE MODAL (Glitch Sign / Quick Quiz) -->
-    <div id="dialogue-modal" class="dialogue-overlay hidden">
+    <div id="dialogue-modal" class="dialogue-overlay hidden" role="dialog" aria-modal="true" aria-label="대화">
       <div class="dialogue-bottom-row">
         <div class="dialogue-sub-box">
           <div class="speaker-row">
@@ -516,7 +516,7 @@
     </div>
 
     <!-- IN-GAME SMARTPHONE OS 4.0 (KOTOBA × WANGWANG STUDY HUB) -->
-    <div id="phone-modal" class="phone-overlay hidden">
+    <div id="phone-modal" class="phone-overlay hidden" role="dialog" aria-modal="true" aria-label="스마트폰">
       <div class="phone-frame">
         <div class="phone-notch">
           <span>코토바 노트 · 왕왕</span>

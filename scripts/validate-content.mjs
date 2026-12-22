@@ -5055,6 +5055,40 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 217 tab top-layer trap checked');
 }
 
+// Cycle 218: focus returns to the opener when a layer closes —
+// closing the phone/chat/pet/controls overlay left focus on a
+// hidden button inside it, so Space/Enter could fire an unseen
+// control. Guard: the pure decision + restore wiring stay in
+// boot-loader, and the plain overlays keep dialog roles/labels.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const index = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const marker of ['focusRestoreDecision', 'FOCUS-CORE-START',
+      'backOpeners', 'restoreLayerFocus', '_focusDecision']) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 218 marker missing ${marker}`);
+    }
+  }
+  for (const marker of ['id="phone-modal" class="phone-overlay hidden" role="dialog"',
+      'id="dialogue-modal" class="dialogue-overlay hidden" role="dialog"',
+      'id="controls-panel" class="controls-panel hidden" role="dialog"']) {
+    if (!index.includes(marker)) {
+      fatal.push(`index.html: cycle 218 overlay role missing ${marker}`);
+    }
+  }
+  if (!mp.includes("chatPanel.setAttribute('role', 'dialog')")) {
+    fatal.push('multiplayer.js: cycle 218 chat dialog role missing');
+  }
+  for (const key of ['스마트폰', '대화', '조작 안내', '채팅']) {
+    if (!en.includes(`"${key}":`)) {
+      fatal.push(`en.js: cycle 218 pack entry missing ${key}`);
+    }
+  }
+  console.log('cycle 218 focus restore on layer close checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

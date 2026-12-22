@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c232';
+  var VERSION = 'c233';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -289,6 +289,7 @@
   var backState = { stack: [], armed: false, suppress: 0, pendingConsume: false };
   var backClosers = {};
   var backElements = {};
+  var backOpeners = {};
   var backConsumeTimer = null;
   function backDispatch(event) {
     var result = backLayerStep(backState, event);
@@ -329,7 +330,18 @@
       var open = !!isOpen();
       if (open === lastOpen) return;
       lastOpen = open;
+      if (open) {
+        // Cycle 218: remember who opened this layer so focus can
+        // return there on close. Native dialogs restore focus
+        // themselves and already moved it inside by the time this
+        // observer runs, so they are skipped.
+        var active = document.activeElement;
+        backOpeners[id] = (id.indexOf('dialog:') !== 0 && active
+          && active !== document.body && !element.contains(active))
+          ? active : null;
+      }
       backDispatch({ type: open ? 'open' : 'ui-close', id: id });
+      if (!open) restoreLayerFocus(id, element);
     }).observe(element, { attributes: true, attributeFilter: ['class', 'open'] });
   }
   function clickCloser(buttonId, element) {
@@ -472,10 +484,59 @@
     e.stopPropagation();
     focusables[target].focus();
   }, true);
+  // --- Focus returns to the opener when a layer closes (cycle 218) ---
+  // Back (204), Escape (216) and Tab (217) all treat the overlays
+  // as a layer stack, but closing one left focus on a now-hidden
+  // button inside it (measured: phone -> Tab -> Escape left focus
+  // on the hidden GPS-clear button), so Space/Enter could fire an
+  // unseen control and screen-reader context was lost. On close,
+  // focus goes back to the element that opened the layer, or into
+  // the next layer still open, or nowhere (blur) — never stays
+  // inside the hidden layer. Focus the user already moved outside
+  // the closing layer is left alone.
+  /*FOCUS-CORE-START*/
+  function focusRestoreDecision(input) {
+    if (!input || !input.focusInside) return 'none';
+    if (input.openerUsable) return 'opener';
+    if (input.nextLayerFocusable) return 'next-layer';
+    return 'blur';
+  }
+  /*FOCUS-CORE-END*/
+  function focusableIn(layer) {
+    if (!layer) return null;
+    var list = layer.querySelectorAll('button:not([disabled]), a[href], ' +
+      'input:not([disabled]), select:not([disabled]), ' +
+      'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].getClientRects().length > 0
+          && getComputedStyle(list[i]).visibility !== 'hidden') return list[i];
+    }
+    return null;
+  }
+  function restoreLayerFocus(id, element) {
+    if (id.indexOf('dialog:') === 0) return;
+    var active = document.activeElement;
+    var opener = backOpeners[id] || null;
+    backOpeners[id] = null;
+    var top = backState.stack[backState.stack.length - 1] || null;
+    var nextFocusable = top && top !== id
+      ? focusableIn(backElements[top]) : null;
+    var decision = focusRestoreDecision({
+      focusInside: !!(active && element.contains(active)),
+      openerUsable: !!(opener && opener.isConnected
+        && opener.getClientRects().length > 0
+        && getComputedStyle(opener).visibility !== 'hidden'),
+      nextLayerFocusable: !!nextFocusable
+    });
+    if (decision === 'opener') opener.focus({ preventScroll: true });
+    else if (decision === 'next-layer') nextFocusable.focus({ preventScroll: true });
+    else if (decision === 'blur' && active && active.blur) active.blur();
+  }
   window.KotobaBackLayers = {
     _step: backLayerStep,
     _escapeDecision: escapeLayerDecision,
     _tabDecision: tabTrapDecision,
+    _focusDecision: focusRestoreDecision,
     state: function () {
       return { stack: backState.stack.slice(), armed: backState.armed,
         suppress: backState.suppress,
