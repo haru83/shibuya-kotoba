@@ -5213,6 +5213,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 223 voice visibility guard checked');
 }
 
+// Cycle 224: forced-colors (Windows High Contrast) — pastel
+// fills/shadows are stripped there, so borderless primary
+// buttons vanished into the card and active states were lost.
+// Guard: the system-colour block stays in style.css.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const marker of ['@media (forced-colors: active)',
+      'forced-color-adjust: none', 'border: 1px solid ButtonText',
+      'background: Highlight', 'color: GrayText',
+      'outline: 3px solid Highlight', 'background: Canvas']) {
+    if (!css.includes(marker)) {
+      fatal.push(`style.css: cycle 224 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 224 forced-colors guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
