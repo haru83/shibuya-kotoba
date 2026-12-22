@@ -18816,4 +18816,8 @@ window.KotobaLocales.en = {
 "아직 내보낸 적이 없어요. 브라우저 사이트 데이터를 지우면 기록이 사라지니 파일이나 코드로 백업해 두세요.": "You have never exported. Clearing browser site data would erase your records, so back up as a file or code.",
 "아직 저장 백업이 없어요. 설정에서 파일이나 코드로 내보내 두세요.": "No save backup yet. Export a file or code from Settings.",
 "마지막 저장 백업이 ${decision.days}일 전이에요. 설정에서 다시 내보내 두세요.": "Your last save backup was ${decision.days} days ago. Export again from Settings.",
+"저장 보호": "Storage protection",
+"브라우저가 이 기기 기록을 저장 공간이 부족해도 지우지 않기로 했어요.": "Your browser has agreed not to evict this device's records under storage pressure.",
+"브라우저가 저장 공간이 부족하면 기록을 지울 수 있어요. 앱으로 설치하거나 파일이나 코드로 백업해 두세요.": "Your browser may evict records under storage pressure. Install the app, or back up as a file or code.",
+"이 브라우저는 저장 보호 상태를 알려주지 않아요. 파일이나 코드로 백업해 두세요.": "This browser does not report storage protection. Back up as a file or code.",
 };

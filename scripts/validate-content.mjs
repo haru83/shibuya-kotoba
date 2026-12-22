@@ -6532,6 +6532,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 286 backup-reminder guard checked');
 }
 
+// Cycle 287: storage persistence status.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function storagePersistenceDecision(supported, persisted)',
+    'function refreshStoragePersistence(request)',
+    'refreshStoragePersistence(false)',
+    "window.addEventListener('pointerdown', () => refreshStoragePersistence(true), { once: true })",
+    "'저장 보호'"]) {
+    if (!game.includes(marker)) fatal.push(`game/js/game.js: cycle 287 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"저장 보호"', '"브라우저가 저장 공간이 부족하면 기록을 지울 수 있어요. 앱으로 설치하거나 파일이나 코드로 백업해 두세요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 287 entry missing ${key}`);
+  }
+  console.log('cycle 287 storage-persistence guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -1020,6 +1020,21 @@
     return { state: days >= BACKUP_STALE_DAYS ? 'stale' : 'fresh', days: days };
   }
   /*BACKUP-REMINDER-CORE-END*/
+  // Cycle 287: storage persistence status. persist() was fired
+  // blindly at module load (study-engine/quest-system) and its
+  // result ignored: Chrome usually denies it before engagement or
+  // install, so most players were unprotected against eviction
+  // and nobody could tell. Pure decision over support + the
+  // persisted flag; unknown (not yet queried / query failed)
+  // must not claim either way.
+  /*STORAGE-PERSISTENCE-CORE-START*/
+  function storagePersistenceDecision(supported, persisted) {
+    if (!supported) return { state: 'unsupported' };
+    if (persisted === true) return { state: 'protected' };
+    if (persisted === false) return { state: 'unprotected' };
+    return { state: 'unknown' };
+  }
+  /*STORAGE-PERSISTENCE-CORE-END*/
   // Effective reduced-motion: explicit choice wins, otherwise the OS.
   function motionReduced(setting, osReduced) {
     if (setting === true) return true;
@@ -8053,7 +8068,7 @@
   // two-step import with its restorable snapshot, multi-tab merge,
   // and the 2MB import cap were all invisible until something went
   // wrong. Pure read model over the collected payload + snapshot.
-  function buildSaveGuide(payload, snapshot, backup) {
+  function buildSaveGuide(payload, snapshot, backup, persistence) {
     const data = (payload && payload.data && typeof payload.data === 'object')
       ? payload.data : {};
     const keys = Object.keys(data).filter((k) => typeof data[k] === 'string');
@@ -8077,6 +8092,11 @@
           : backup && backup.state === 'stale'
             ? `마지막으로 내보낸 지 ${backup.days}일 지났어요. 지금 파일이나 코드로 백업해 두세요.`
             : '아직 내보낸 적이 없어요. 브라우저 사이트 데이터를 지우면 기록이 사라지니 파일이나 코드로 백업해 두세요.' },
+        { label: '저장 보호', note: persistence && persistence.state === 'protected'
+          ? '브라우저가 이 기기 기록을 저장 공간이 부족해도 지우지 않기로 했어요.'
+          : persistence && persistence.state === 'unprotected'
+            ? '브라우저가 저장 공간이 부족하면 기록을 지울 수 있어요. 앱으로 설치하거나 파일이나 코드로 백업해 두세요.'
+            : '이 브라우저는 저장 보호 상태를 알려주지 않아요. 파일이나 코드로 백업해 두세요.' },
         { label: '자동 저장', note: '진행은 이 기기에 자동 저장되고 다른 탭에서 플레이한 기록과 병합돼요. 브라우저 사이트 데이터를 지우면 사라지니 기기를 바꾸기 전에 내보내 두세요.' },
         { label: '크기 제한', note: `${Math.round(SAVE_MAX_BYTES / 1024 / 1024)}MB를 넘는 파일은 가져올 수 없어요. 지금 기록은 약 ${kb}KB예요.` },
       ],
@@ -8124,6 +8144,34 @@
       ? '아직 저장 백업이 없어요. 설정에서 파일이나 코드로 내보내 두세요.'
       : `마지막 저장 백업이 ${decision.days}일 전이에요. 설정에서 다시 내보내 두세요.`, 6000);
   }
+  // Cycle 287: cached persistence state. Query on load without
+  // requesting; request once on the first real gesture (Chrome's
+  // engagement heuristic denies the load-time call), then
+  // re-query and refresh the guide row if the state changed.
+  let storagePersistence = storagePersistenceDecision(
+    !!(navigator.storage && navigator.storage.persisted), null);
+  let storagePersistenceBusy = false;
+  function refreshStoragePersistence(request) {
+    const st = navigator.storage;
+    if (!st || !st.persisted || storagePersistenceBusy) return Promise.resolve(storagePersistence);
+    storagePersistenceBusy = true;
+    return st.persisted().then((persisted) => {
+      if (!persisted && request && st.persist) {
+        return st.persist().then(() => st.persisted()).catch(() => persisted);
+      }
+      return persisted;
+    }).then((persisted) => {
+      const next = storagePersistenceDecision(true, persisted === true);
+      if (next.state !== storagePersistence.state) {
+        storagePersistence = next;
+        renderSaveGuide();
+      }
+      return storagePersistence;
+    }).catch(() => storagePersistence).then((r) => {
+      storagePersistenceBusy = false;
+      return r;
+    });
+  }
   function renderSaveGuide() {
     const el = document.getElementById('save-guide');
     if (!el) return;
@@ -8134,7 +8182,7 @@
       const v = localStorage.getItem(k);
       if (v !== null) data[k] = v;
     }
-    const guide = buildSaveGuide({ data }, getPreImportSnapshot(), currentBackupDecision());
+    const guide = buildSaveGuide({ data }, getPreImportSnapshot(), currentBackupDecision(), storagePersistence);
     el.innerHTML = `<div class="controls-hint save-guide-summary">${guide.summary}</div>`
       + guide.rows.map((r) => `<div class="controls-hint controls-guide-row save-guide-row"><strong>${r.label}</strong> ${r.note}</div>`).join('');
   }
@@ -8421,12 +8469,17 @@
   renderSaveRestore();
   renderSaveGuide();
   setTimeout(maybeRemindBackup, 4000);
+  refreshStoragePersistence(false);
+  window.addEventListener('pointerdown', () => refreshStoragePersistence(true), { once: true });
+  window.addEventListener('keydown', () => refreshStoragePersistence(true), { once: true });
   // Exposed for stub tests.
   window.KotobaSaveTransfer = {
     collectSaveData, validateSavePayload, applySavePayload,
     summarizeSavePayload, getPreImportSnapshot, buildSaveGuide, SAVE_KEYS,
     SAVE_EXPORT_KEYS, SAVE_IDENTITY_KEYS, validateSaveIdentityShapes,
-    backupReminderDecision, readBackupMeta, recordSaveExport, maybeRemindBackup
+    backupReminderDecision, readBackupMeta, recordSaveExport, maybeRemindBackup,
+    storagePersistenceDecision, refreshStoragePersistence,
+    getStoragePersistence: () => storagePersistence
   };
 
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
@@ -10065,6 +10118,7 @@
     _cameraPitchDelta: cameraPitchDelta,
     _appVersionLabel: appVersionLabel,
     _backupReminderDecision: backupReminderDecision,
+    _storagePersistenceDecision: storagePersistenceDecision,
     _camPitch: () => state.cam.pitch,
     getPetInfo: () => ({
       breed: shibaPet.getBreed ? shibaPet.getBreed() : 'shiba',
