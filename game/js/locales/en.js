@@ -18455,6 +18455,8 @@ window.KotobaLocales.en = {
 "연결이 끊겼어요. 자동으로 다시 연결해요.": "Connection lost. Reconnecting automatically.",
 "게임을 시작하면 접속해요.": "You will connect when the game starts.",
 "👥 ${count}명 접속 중": "👥 ${count} online",
+"새 메시지 ${count}개 ↓": "New messages: ${count} ↓",
+"새 메시지 ${count}개로 이동": "Jump to ${count} new messages",
 "접속 중 · 같은 맵에 ${count}명 있어요. 닉네임은 다른 플레이어에게 보여요.": "Online · ${count} players on the same map. Your nickname is visible to others.",
 "${nick} 님이 시부야에 왔어요": "${nick} arrived in Shibuya",
 "닉네임을 ${nick}(으)로 바꿨어요": "Nickname changed to ${nick}",

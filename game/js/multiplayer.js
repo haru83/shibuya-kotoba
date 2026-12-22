@@ -1,3 +1,5 @@
+// Cycle 200: chat scroll pin — reading history is never yanked to
+// the bottom by an incoming message; a jump pill counts held lines.
 // Cycle 196: block hides the player entirely — avatar, join toast,
 // online count, chat history and bubbles, not just incoming chat.
 // Cycle 193: background-return resync (visibility/pageshow) + peer
@@ -537,6 +539,23 @@
     this.peers.clear();
     if (this.transport.close) this.transport.close();
   };
+  // Cycle 200: chat scroll pinning. A reader who scrolled up to
+  // read history must not be yanked to the bottom by every incoming
+  // line; only a reader already at (near) the bottom, or the sender
+  // of their own message, follows new lines. Held lines are counted
+  // for the jump pill. A hidden panel holds too, so reopening keeps
+  // the reading place (the unread badge covers the closed state).
+  var MP_CHAT_PIN_PX = 56;
+  function mpChatIsPinned(scrollTop, scrollHeight, clientHeight) {
+    if (!(scrollHeight > 0) || !(clientHeight > 0)) return true;
+    return scrollHeight - scrollTop - clientHeight <= MP_CHAT_PIN_PX;
+  }
+  function mpChatScrollAction(opts) {
+    var o = opts || {};
+    if (o.mine) return 'bottom';
+    if (!o.panelOpen) return 'hold';
+    return o.pinned ? 'bottom' : 'hold';
+  }
   var MpCore = {
     PALETTE: MP_PALETTE, hash: mpHash, colorForId: mpColorForId,
     randomNickname: mpRandomNickname, sanitizeNickname: mpSanitizeNickname,
@@ -552,7 +571,9 @@
     normalizeForFilter: mpNormalizeForFilter,
     PEER_STALE_MS: MP_PEER_STALE_MS,
     RESYNC_RECONNECT_MS: MP_RESYNC_RECONNECT_MS,
-    now: mpNow, resyncAction: mpResyncAction
+    now: mpNow, resyncAction: mpResyncAction,
+    CHAT_PIN_PX: MP_CHAT_PIN_PX, chatIsPinned: mpChatIsPinned,
+    chatScrollAction: mpChatScrollAction
   };
   /*MP-CORE-END*/
 
@@ -648,6 +669,9 @@
   var pill = null, statusEl = null, toggleBtn = null, nickInput = null;
   var blockedEl = null;
   var chatBtn = null, chatBadge = null, chatPanel = null, chatLog = null;
+  var chatJumpBtn = null; // cycle 200: held-lines jump pill
+  var chatPinned = true; // reader is at/near the bottom
+  var chatPendingNew = 0; // lines held below while reading history
   var chatInput = null, chatScopeBtns = {};
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -757,7 +781,26 @@
       chatLog.id = 'mp-chat-log';
       chatLog.setAttribute('role', 'log');
       chatLog.setAttribute('aria-live', 'polite');
-      chatPanel.appendChild(chatLog);
+      chatLog.addEventListener('scroll', function () {
+        chatPinned = mpChatIsPinned(chatLog.scrollTop,
+          chatLog.scrollHeight, chatLog.clientHeight);
+        if (chatPinned && chatPendingNew) clearChatPending();
+      });
+      // Cycle 200: the jump pill overlays the log (absolute in a
+      // relative wrapper) so its appearance never shifts the line
+      // being read.
+      var logWrap = el('div', 'mp-chat-logwrap');
+      logWrap.appendChild(chatLog);
+      chatJumpBtn = el('button', 'mp-chat-jump hidden', '');
+      chatJumpBtn.type = 'button';
+      chatJumpBtn.id = 'btn-mp-chat-jump';
+      chatJumpBtn.addEventListener('click', function () {
+        chatPinned = true;
+        clearChatPending();
+        if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+      });
+      logWrap.appendChild(chatJumpBtn);
+      chatPanel.appendChild(logWrap);
       var quick = el('div', 'mp-chat-quick');
       MP_QUICK_CHAT.forEach(function (q) {
         var chip = el('button', 'mp-chat-chip');
@@ -817,7 +860,13 @@
     if (open) {
       chatUnread = 0;
       renderChatBadge();
-      if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+      // Cycle 200: reopening keeps the reading place; only a
+      // pinned reader lands on the newest line.
+      if (chatLog && chatPinned) {
+        chatLog.scrollTop = chatLog.scrollHeight;
+        clearChatPending();
+      }
+      renderChatJump();
     }
   }
   function renderChatBadge() {
@@ -825,8 +874,36 @@
     chatBadge.textContent = String(Math.min(99, chatUnread));
     chatBadge.classList.toggle('hidden', chatUnread <= 0);
   }
+  function renderChatJump() {
+    if (!chatJumpBtn) return;
+    var show = chatPendingNew > 0 && chatPanel &&
+      !chatPanel.classList.contains('hidden');
+    chatJumpBtn.classList.toggle('hidden', !show);
+    if (show) {
+      chatJumpBtn.textContent = '새 메시지 ' + chatPendingNew + '개 ↓';
+      chatJumpBtn.setAttribute('aria-label',
+        '새 메시지 ' + chatPendingNew + '개로 이동');
+    }
+  }
+  function clearChatPending() {
+    chatPendingNew = 0;
+    if (chatLog) {
+      Array.from(chatLog.children).forEach(function (line) {
+        delete line.dataset.pending;
+      });
+    }
+    renderChatJump();
+  }
   function appendChatLog(msg, mine) {
     if (!chatLog) return;
+    var panelOpen = !!(chatPanel &&
+      !chatPanel.classList.contains('hidden'));
+    if (panelOpen) {
+      chatPinned = mpChatIsPinned(chatLog.scrollTop,
+        chatLog.scrollHeight, chatLog.clientHeight);
+    }
+    var action = mpChatScrollAction(
+      { mine: !!mine, pinned: chatPinned, panelOpen: panelOpen });
     var line = el('div', 'mp-chat-line' + (mine ? ' mine' : ''));
     line.dataset.peerId = msg.id; // cycle 196: purge on block
     var dot = el('span', 'mp-chat-dot');
@@ -846,9 +923,29 @@
       line.appendChild(blockBtn);
       line.appendChild(reportBtn);
     }
+    if (action === 'hold') line.dataset.pending = '1';
     chatLog.appendChild(line);
-    while (chatLog.children.length > 80) chatLog.removeChild(chatLog.firstChild);
-    chatLog.scrollTop = chatLog.scrollHeight;
+    while (chatLog.children.length > 80) {
+      var first = chatLog.firstChild;
+      // Cycle 200: trimming the oldest line must not shift what a
+      // history reader is looking at (line height + 5px flex gap).
+      var trimH = (first.offsetHeight || 0) + 5;
+      if (first.dataset && first.dataset.pending) {
+        chatPendingNew = Math.max(0, chatPendingNew - 1);
+      }
+      chatLog.removeChild(first);
+      if (action === 'hold' && panelOpen) {
+        chatLog.scrollTop = Math.max(0, chatLog.scrollTop - trimH);
+      }
+    }
+    if (action === 'bottom') {
+      chatLog.scrollTop = chatLog.scrollHeight;
+      chatPinned = true;
+      clearChatPending();
+    } else {
+      chatPendingNew += 1;
+      renderChatJump();
+    }
   }
   function blockPeer(id, nick) {
     if (!id || id === myId || isBlocked(id)) return;
@@ -860,9 +957,29 @@
     removeMesh(id);
     if (chatLog) {
       var removed = 0;
+      // Cycle 200: purging lines above the viewport must not shift
+      // a history reader; held lines of the blocked peer also stop
+      // counting toward the jump pill.
+      var purgeShift = 0;
+      var logOpen = chatPanel && !chatPanel.classList.contains('hidden');
       Array.from(chatLog.children).forEach(function (line) {
-        if (line.dataset.peerId === id) { line.remove(); removed += 1; }
+        if (line.dataset.peerId === id) {
+          if (logOpen && !chatPinned) {
+            var rel = line.offsetTop - chatLog.offsetTop;
+            if (rel + line.offsetHeight <= chatLog.scrollTop) {
+              purgeShift += line.offsetHeight + 5;
+            }
+          }
+          if (line.dataset.pending) {
+            chatPendingNew = Math.max(0, chatPendingNew - 1);
+          }
+          line.remove(); removed += 1;
+        }
       });
+      if (purgeShift) {
+        chatLog.scrollTop = Math.max(0, chatLog.scrollTop - purgeShift);
+      }
+      renderChatJump();
       if (removed && chatPanel && chatPanel.classList.contains('hidden')) {
         chatUnread = Math.max(0, chatUnread - removed);
         renderChatBadge();
@@ -1519,6 +1636,17 @@
       var m = meshes.get(id);
       return m ? { exists: true, visible: m.hero.root.visible }
         : { exists: false, visible: false };
+    },
+    _debugChatScrollState: function () {
+      return {
+        pinned: chatPinned, pending: chatPendingNew,
+        scrollTop: chatLog ? chatLog.scrollTop : 0,
+        scrollHeight: chatLog ? chatLog.scrollHeight : 0,
+        clientHeight: chatLog ? chatLog.clientHeight : 0,
+        jumpVisible: !!(chatJumpBtn &&
+          !chatJumpBtn.classList.contains('hidden')),
+        jumpText: chatJumpBtn ? chatJumpBtn.textContent : ''
+      };
     },
     _debugChatLines: function () {
       if (!chatLog) return [];

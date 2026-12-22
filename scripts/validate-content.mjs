@@ -4577,6 +4577,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 199 IME-safe search checked (composition-deferred commits)');
 }
 
+// Cycle 200: chat scroll pinning. appendChatLog used to force
+// scrollTop = scrollHeight on every line, yanking a reader of
+// chat history to the bottom on each incoming message, and the
+// 80-line trim shifted the reading position. Only a pinned
+// reader (or own message) follows; held lines count on a jump
+// pill; trim/block-purge compensate the anchor.
+{
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  for (const marker of ['function mpChatIsPinned', 'function mpChatScrollAction',
+      'MP_CHAT_PIN_PX', 'chatScrollAction: mpChatScrollAction',
+      "action === 'hold'", 'chatPendingNew += 1', 'renderChatJump',
+      'clearChatPending', 'btn-mp-chat-jump', 'purgeShift',
+      'chatLog.scrollTop - trimH']) {
+    if (!mp.includes(marker)) {
+      fatal.push(`multiplayer.js: cycle 200 chat scroll pin marker missing: ${marker}`);
+    }
+  }
+  if (mp.includes('while (chatLog.children.length > 80) chatLog.removeChild(chatLog.firstChild);')) {
+    fatal.push('multiplayer.js: cycle 200 uncompensated chat trim is back');
+  }
+  console.log('cycle 200 chat scroll pin checked (held lines + jump pill)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
