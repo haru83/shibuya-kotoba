@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c202';
+var VERSION = 'c203';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 // Cycle 94: runtime cache name is stable across deploys. It holds only
 // unversioned, self-refreshing entries (data JSON via SWR, models, images),
@@ -49,6 +49,7 @@ var CORE_ASSETS = [
   'js/multiplayer-config.js?v=' + VERSION,
   'js/multiplayer.js?v=' + VERSION,
   'js/diary-feed.js?v=' + VERSION,
+  'js/board.js?v=' + VERSION,
   'js/boot-loader.js?v=' + VERSION,
   'js/pwa-install.js?v=' + VERSION,
   'js/daily-share.js?v=' + VERSION,

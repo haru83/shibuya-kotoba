@@ -1,0 +1,752 @@
+// Cycle 188: multiplayer stage 4 — correction / question board
+// (Supabase tables, anonymous guests, no auth).
+//
+// Learners post a Japanese sentence for correction (원문 + 궁금한
+// 점) or a question; others answer with a correction suggestion.
+// The post author can accept one answer (채택), anyone can mark an
+// answer helpful (도움됨). Same security model as the diary feed
+// (cycle 187): public reads, guest writes, own-delete via a random
+// token whose SHA-256 hash only is stored, checked by
+// security-definer RPCs — see supabase-board-schema.sql in the
+// improvement folder. Until that SQL is applied the board fails
+// soft with a "preparing" state. Remote text renders via
+// textContent only. Shared text helpers come from the diary core.
+(function () {
+  'use strict';
+
+  /*BOARD-CORE-START*/
+  var BOARD_SENTENCE_MAX = 300;
+  var BOARD_NOTE_MAX = 200;
+  var BOARD_ANSWER_MAX = 300;
+  var BOARD_LIST_LIMIT = 30;
+  var BOARD_POST_COOLDOWN_MS = 30000;
+  var BOARD_ANSWER_COOLDOWN_MS = 5000;
+  var BOARD_KINDS = ['correction', 'question'];
+
+  function bdKind(raw) {
+    return BOARD_KINDS.indexOf(raw) >= 0 ? raw : 'correction';
+  }
+  // h = diary core helpers {clampText, clean, isUuid,
+  // isMissingSchema, isRateLimited, randomToken, sha256Hex}.
+  function bdDecodePost(raw, h, filterFn) {
+    if (!raw || typeof raw !== 'object' || !h.isUuid(raw.id)) return null;
+    var sentence = h.clean(raw.sentence, BOARD_SENTENCE_MAX, true, filterFn);
+    if (!sentence) return null;
+    return {
+      id: raw.id,
+      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
+      nickname: h.clampText(raw.nickname, 12, false) || '게스트',
+      kind: bdKind(raw.kind),
+      sentence: sentence,
+      note: h.clean(raw.note, BOARD_NOTE_MAX, true, filterFn),
+      acceptedAnswerId: h.isUuid(raw.accepted_answer_id) ? raw.accepted_answer_id : null,
+      createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
+      answerCount: 0
+    };
+  }
+  function bdDecodeAnswer(raw, h, filterFn) {
+    if (!raw || typeof raw !== 'object' || !h.isUuid(raw.id)) return null;
+    var body = h.clean(raw.body, BOARD_ANSWER_MAX, true, filterFn);
+    if (!body) return null;
+    return {
+      id: raw.id,
+      postId: h.isUuid(raw.post_id) ? raw.post_id : '',
+      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
+      nickname: h.clampText(raw.nickname, 12, false) || '게스트',
+      body: body,
+      createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
+      helpfulCount: 0, helpedByMe: false
+    };
+  }
+  function bdWithTimeout(promise, ms) {
+    return Promise.race([
+      promise,
+      new Promise(function (_, reject) {
+        setTimeout(function () { reject(new Error('timeout')); }, ms);
+      })
+    ]);
+  }
+  // opts: { client, helpers, authorId, getNickname, filterFn, now }
+  function BoardClient(opts) {
+    this.client = opts.client;
+    this.h = opts.helpers;
+    this.authorId = opts.authorId;
+    this.getNickname = opts.getNickname || function () { return '게스트'; };
+    this.filterFn = opts.filterFn || null;
+    this.now = opts.now || function () { return Date.now(); };
+    this.timeoutMs = opts.timeoutMs || 10000;
+    this.lastPostAt = 0;
+    this.lastAnswerAt = 0;
+  }
+  BoardClient.prototype._fail = function (error) {
+    if (this.h.isMissingSchema(error)) return { ok: false, reason: 'preparing' };
+    if (this.h.isRateLimited(error)) return { ok: false, reason: 'rate' };
+    return { ok: false, reason: 'error', error: error };
+  };
+  BoardClient.prototype.fetchPosts = function () {
+    var self = this;
+    return bdWithTimeout(this.client.from('board_posts')
+      .select('id,author_id,nickname,kind,sentence,note,accepted_answer_id,created_at')
+      .order('created_at', { ascending: false })
+      .limit(BOARD_LIST_LIMIT)
+      .then(function (res) {
+        if (res.error) return self._fail(res.error);
+        var posts = (res.data || [])
+          .map(function (r) { return bdDecodePost(r, self.h, self.filterFn); })
+          .filter(Boolean);
+        if (!posts.length) return { ok: true, posts: posts };
+        var byId = {};
+        posts.forEach(function (p) { byId[p.id] = p; });
+        return self.client.from('board_answers').select('post_id')
+          .in('post_id', posts.map(function (p) { return p.id; })).limit(1000)
+          .then(function (ans) {
+            if (!ans.error && Array.isArray(ans.data)) {
+              ans.data.forEach(function (row) {
+                if (byId[row.post_id]) byId[row.post_id].answerCount += 1;
+              });
+            }
+            return { ok: true, posts: posts };
+          });
+      })
+      .catch(function (e) { return self._fail(e); }), this.timeoutMs)
+      .catch(function (e) { return self._fail(e); });
+  };
+  BoardClient.prototype.fetchAnswers = function (postId) {
+    var self = this;
+    if (!this.h.isUuid(postId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return bdWithTimeout(this.client.from('board_answers')
+      .select('id,post_id,author_id,nickname,body,created_at')
+      .eq('post_id', postId)
+      .order('created_at', { ascending: true })
+      .limit(100)
+      .then(function (res) {
+        if (res.error) return self._fail(res.error);
+        var answers = (res.data || [])
+          .map(function (r) { return bdDecodeAnswer(r, self.h, self.filterFn); })
+          .filter(Boolean);
+        if (!answers.length) return { ok: true, answers: answers };
+        var byId = {};
+        answers.forEach(function (a) { byId[a.id] = a; });
+        return self.client.from('board_helpful').select('answer_id,author_id')
+          .in('answer_id', answers.map(function (a) { return a.id; })).limit(1000)
+          .then(function (help) {
+            if (!help.error && Array.isArray(help.data)) {
+              help.data.forEach(function (row) {
+                var a = byId[row.answer_id];
+                if (!a) return;
+                a.helpfulCount += 1;
+                if (row.author_id === self.authorId) a.helpedByMe = true;
+              });
+            }
+            return { ok: true, answers: answers };
+          });
+      })
+      .catch(function (e) { return self._fail(e); }), this.timeoutMs)
+      .catch(function (e) { return self._fail(e); });
+  };
+  // entry: {kind, sentence, note}. Returns {ok, id, token}.
+  BoardClient.prototype.createPost = function (entry) {
+    var self = this;
+    var sentence = this.h.clean(entry && entry.sentence, BOARD_SENTENCE_MAX, true, this.filterFn);
+    if (!sentence) return Promise.resolve({ ok: false, reason: 'empty' });
+    if (this.now() - this.lastPostAt < BOARD_POST_COOLDOWN_MS) {
+      return Promise.resolve({ ok: false, reason: 'cooldown' });
+    }
+    var token = this.h.randomToken();
+    return this.h.sha256Hex(token).then(function (hash) {
+      return self.client.from('board_posts').insert({
+        author_id: self.authorId,
+        nickname: self.h.clampText(self.getNickname(), 12, false) || '게스트',
+        kind: bdKind(entry && entry.kind),
+        sentence: sentence,
+        note: self.h.clean(entry && entry.note, BOARD_NOTE_MAX, true, self.filterFn),
+        delete_token_hash: hash
+      }).select('id,created_at').single();
+    }).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      self.lastPostAt = self.now();
+      return { ok: true, id: res.data && res.data.id, token: token };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  BoardClient.prototype.answer = function (postId, rawBody) {
+    var self = this;
+    if (!this.h.isUuid(postId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    var body = this.h.clean(rawBody, BOARD_ANSWER_MAX, true, this.filterFn);
+    if (!body) return Promise.resolve({ ok: false, reason: 'empty' });
+    if (this.now() - this.lastAnswerAt < BOARD_ANSWER_COOLDOWN_MS) {
+      return Promise.resolve({ ok: false, reason: 'cooldown' });
+    }
+    var token = this.h.randomToken();
+    return this.h.sha256Hex(token).then(function (hash) {
+      return self.client.from('board_answers').insert({
+        post_id: postId,
+        author_id: self.authorId,
+        nickname: self.h.clampText(self.getNickname(), 12, false) || '게스트',
+        body: body,
+        delete_token_hash: hash
+      }).select('id,created_at').single();
+    }).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      self.lastAnswerAt = self.now();
+      return {
+        ok: true,
+        answer: bdDecodeAnswer({
+          id: res.data && res.data.id, post_id: postId,
+          author_id: self.authorId, nickname: self.getNickname(),
+          body: body, created_at: res.data && res.data.created_at
+        }, self.h, self.filterFn),
+        token: token
+      };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  BoardClient.prototype._rpc = function (name, args) {
+    var self = this;
+    return this.client.rpc(name, args).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      return { ok: true, removed: res.data === true, data: res.data };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  BoardClient.prototype.deletePost = function (postId, token) {
+    if (!this.h.isUuid(postId) || !token) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this._rpc('delete_board_post', { p_id: postId, p_token: token });
+  };
+  BoardClient.prototype.deleteAnswer = function (answerId, token) {
+    if (!this.h.isUuid(answerId) || !token) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this._rpc('delete_board_answer', { p_id: answerId, p_token: token });
+  };
+  // Only the post author (delete token holder) can accept.
+  BoardClient.prototype.acceptAnswer = function (postId, token, answerId) {
+    if (!this.h.isUuid(postId) || !token || !this.h.isUuid(answerId)) {
+      return Promise.resolve({ ok: false, reason: 'invalid' });
+    }
+    return this._rpc('accept_board_answer', {
+      p_post_id: postId, p_token: token, p_answer_id: answerId
+    });
+  };
+  BoardClient.prototype.helpful = function (answerId, authorSecret) {
+    var self = this;
+    if (!this.h.isUuid(answerId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this.h.sha256Hex(authorSecret).then(function (hash) {
+      return self.client.from('board_helpful').insert({
+        answer_id: answerId, author_id: self.authorId, author_token_hash: hash
+      });
+    }).then(function (res) {
+      if (res && res.error) {
+        if (String(res.error.code || '') === '23505') return { ok: true, already: true };
+        return self._fail(res.error);
+      }
+      return { ok: true };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  BoardClient.prototype.unhelpful = function (answerId, authorSecret) {
+    if (!this.h.isUuid(answerId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this._rpc('unhelpful_board_answer', {
+      p_answer_id: answerId, p_author_id: this.authorId, p_token: authorSecret
+    });
+  };
+
+  var BoardCore = {
+    SENTENCE_MAX: BOARD_SENTENCE_MAX, NOTE_MAX: BOARD_NOTE_MAX,
+    ANSWER_MAX: BOARD_ANSWER_MAX, LIST_LIMIT: BOARD_LIST_LIMIT,
+    POST_COOLDOWN_MS: BOARD_POST_COOLDOWN_MS,
+    ANSWER_COOLDOWN_MS: BOARD_ANSWER_COOLDOWN_MS,
+    KINDS: BOARD_KINDS, kind: bdKind,
+    decodePost: bdDecodePost, decodeAnswer: bdDecodeAnswer,
+    Client: BoardClient
+  };
+  /*BOARD-CORE-END*/
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = BoardCore;
+    return;
+  }
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  // ---- Browser client ----
+  var config = window.KotobaMultiplayerConfig || {};
+  var configured = !!(config.supabaseUrl && config.supabaseAnonKey);
+  var helpers = window.KotobaDiaryFeed && window.KotobaDiaryFeed.core;
+  var POST_TOKENS_KEY = 'kotoba_board_post_tokens_v1';     // postId -> token
+  var ANSWER_TOKENS_KEY = 'kotoba_board_answer_tokens_v1'; // answerId -> token
+  var AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1'; // shared with diary likes
+
+  function loadJson(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch (e) { return {}; }
+  }
+  function saveJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+  }
+  function authorId() {
+    try {
+      var id = localStorage.getItem('kotoba_mp_id');
+      if (id) return id;
+    } catch (e) { /* fall through */ }
+    return 'g-board-guest';
+  }
+  function authorSecret() {
+    var s = null;
+    try { s = localStorage.getItem(AUTHOR_SECRET_KEY); } catch (e) { /* ignore */ }
+    if (!s && helpers) {
+      s = helpers.randomToken();
+      try { localStorage.setItem(AUTHOR_SECRET_KEY, s); } catch (e) { /* ignore */ }
+    }
+    return s;
+  }
+  function toast(msg) {
+    if (window.KotobaGame && window.KotobaGame.showToast) {
+      window.KotobaGame.showToast(msg);
+    }
+  }
+
+  var supabaseClient = null;
+  var boardClient = null;
+  var scriptVersion = '';
+  try {
+    var vm = document.currentScript && document.currentScript.src.match(/[?&]v=([^&]+)/);
+    if (vm) scriptVersion = '?v=' + vm[1];
+  } catch (e) { /* unversioned */ }
+  function loadSdk() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'js/lib/supabase.min.js' + scriptVersion;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('supabase sdk load failed')); };
+      document.head.appendChild(s);
+    });
+  }
+  function makeClient(client) {
+    var mpCore = window.KotobaMultiplayer && window.KotobaMultiplayer.core;
+    return new BoardClient({
+      client: client,
+      helpers: helpers,
+      authorId: authorId(),
+      getNickname: function () {
+        return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
+          ? window.KotobaMultiplayer.getNickname() : '게스트';
+      },
+      filterFn: mpCore ? mpCore.filterProfanity : null
+    });
+  }
+  function ensureClient() {
+    if (!configured || !helpers) return Promise.reject(new Error('unconfigured'));
+    if (boardClient) return Promise.resolve(boardClient);
+    return loadSdk().then(function () {
+      if (!supabaseClient) {
+        supabaseClient = window.supabase.createClient(
+          config.supabaseUrl, config.supabaseAnonKey,
+          { auth: { persistSession: false, autoRefreshToken: false } });
+      }
+      boardClient = makeClient(supabaseClient);
+      return boardClient;
+    });
+  }
+  function reasonToast(reason) {
+    if (reason === 'preparing') toast('첨삭 게시판을 준비 중이에요. 조금만 기다려 주세요.');
+    else if (reason === 'cooldown' || reason === 'rate') toast('너무 빨리 올리고 있어요. 잠시만 기다려 주세요.');
+    else if (reason === 'empty') toast('내용을 입력해 주세요.');
+    else toast('연결에 실패했어요. 잠시 후 다시 시도해 주세요.');
+  }
+
+  // ---- Board UI (mounted into the writing tab) ----
+  var boardRoot = null;
+  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction' };
+  var refreshSeq = 0;
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(
+      window.KotobaI18n && window.KotobaI18n.locale === 'en' ? 'en-US' : 'ko-KR');
+  }
+  function mountBoard(container) {
+    if (!container) return;
+    boardRoot = container;
+    renderBoard();
+    refreshBoard();
+  }
+  function refreshBoard() {
+    if (!boardRoot) return Promise.resolve();
+    if (!configured || !helpers) {
+      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind };
+      renderBoard();
+      return Promise.resolve();
+    }
+    if (boardState.status !== 'ready') {
+      boardState.status = 'loading';
+      renderBoard();
+    }
+    var seq = ++refreshSeq;
+    return ensureClient().then(function (client) {
+      return client.fetchPosts();
+    }).then(function (res) {
+      if (seq !== refreshSeq) return; // a newer refresh superseded us
+      if (res.ok) { boardState.status = 'ready'; boardState.posts = res.posts; }
+      else {
+        boardState.status = res.reason === 'preparing' ? 'preparing' : 'error';
+        boardState.posts = [];
+      }
+      renderBoard();
+    }).catch(function () {
+      if (seq !== refreshSeq) return;
+      boardState.status = 'error';
+      boardState.posts = [];
+      renderBoard();
+    });
+  }
+  function kindLabel(kind) { return kind === 'question' ? '질문' : '첨삭 요청'; }
+  function renderBoard() {
+    if (!boardRoot) return;
+    // Preserve a half-written compose draft across re-renders.
+    var draftSentence = '', draftNote = '';
+    var oldSentence = boardRoot.querySelector('.board-sentence-input');
+    var oldNote = boardRoot.querySelector('.board-note-input');
+    if (oldSentence) draftSentence = oldSentence.value;
+    if (oldNote) draftNote = oldNote.value;
+    boardRoot.textContent = '';
+    var head = el('div', 'diary-feed-head');
+    head.appendChild(el('span', 'diary-feed-title', '✏️ 첨삭·질문 게시판'));
+    var refreshBtn = el('button', 'tool-pill-btn diary-feed-refresh', '새로고침');
+    refreshBtn.type = 'button';
+    refreshBtn.addEventListener('click', function () { refreshBoard(); });
+    head.appendChild(refreshBtn);
+    boardRoot.appendChild(head);
+    boardRoot.appendChild(el('div', 'diary-feed-policy',
+      '일본어 문장을 올리면 다른 학습자가 첨삭해 줘요. 내 글은 삭제할 수 있어요.'));
+    boardRoot.appendChild(composeCard(draftSentence, draftNote));
+    var chips = el('div', 'board-filter-chips');
+    [['all', '전체'], ['correction', '첨삭 요청'], ['question', '질문']].forEach(function (pair) {
+      var chip = el('button', 'tool-pill-btn board-filter-chip' +
+        (boardState.filter === pair[0] ? ' active' : ''), pair[1]);
+      chip.type = 'button';
+      chip.addEventListener('click', function () {
+        boardState.filter = pair[0];
+        renderBoard();
+      });
+      chips.appendChild(chip);
+    });
+    boardRoot.appendChild(chips);
+    var body = el('div', 'board-body');
+    boardRoot.appendChild(body);
+    if (boardState.status === 'loading') {
+      body.appendChild(el('div', 'diary-feed-note', '게시판을 불러오는 중이에요…'));
+      return;
+    }
+    if (boardState.status === 'preparing') {
+      body.appendChild(el('div', 'diary-feed-note',
+        '첨삭 게시판을 준비 중이에요. 조금만 기다려 주세요.'));
+      return;
+    }
+    if (boardState.status === 'error') {
+      body.appendChild(el('div', 'diary-feed-note', '게시판을 불러오지 못했어요.'));
+      var retry = el('button', 'tool-pill-btn', '다시 시도');
+      retry.type = 'button';
+      retry.addEventListener('click', function () { refreshBoard(); });
+      body.appendChild(retry);
+      return;
+    }
+    var posts = boardState.posts.filter(function (p) {
+      return boardState.filter === 'all' || p.kind === boardState.filter;
+    });
+    if (!posts.length) {
+      body.appendChild(el('div', 'diary-feed-note',
+        '아직 글이 없어요. 첫 첨삭 요청을 올려 보세요!'));
+      return;
+    }
+    posts.forEach(function (post) { body.appendChild(postCard(post)); });
+  }
+  function composeCard(draftSentence, draftNote) {
+    var card = el('div', 'phone-card board-compose');
+    var kinds = el('div', 'board-filter-chips');
+    BOARD_KINDS.forEach(function (kind) {
+      var chip = el('button', 'tool-pill-btn board-kind-chip' +
+        (boardState.composeKind === kind ? ' active' : ''), kindLabel(kind));
+      chip.type = 'button';
+      chip.addEventListener('click', function () {
+        boardState.composeKind = kind;
+        renderBoard();
+      });
+      kinds.appendChild(chip);
+    });
+    card.appendChild(kinds);
+    var sentence = document.createElement('textarea');
+    sentence.className = 'jp-input jp-textarea board-sentence-input';
+    sentence.rows = 2;
+    sentence.maxLength = BOARD_SENTENCE_MAX;
+    sentence.value = draftSentence || '';
+    sentence.placeholder = boardState.composeKind === 'question'
+      ? '궁금한 일본어 표현이나 문장을 적어 보세요'
+      : '첨삭받고 싶은 일본어 문장을 적어 보세요';
+    sentence.setAttribute('aria-label', '원문 입력');
+    card.appendChild(sentence);
+    var note = document.createElement('input');
+    note.type = 'text';
+    note.className = 'diary-comment-input board-note-input';
+    note.maxLength = BOARD_NOTE_MAX;
+    note.value = draftNote || '';
+    note.placeholder = '궁금한 점 (선택, 한국어로 적어도 돼요)';
+    note.setAttribute('aria-label', '궁금한 점 입력');
+    card.appendChild(note);
+    var submit = el('button', 'btn-primary-sm board-submit', '게시판에 올리기');
+    submit.type = 'button';
+    submit.addEventListener('click', function () {
+      if (!sentence.value.trim()) { reasonToast('empty'); return; }
+      submit.disabled = true;
+      ensureClient().then(function (client) {
+        return client.createPost({
+          kind: boardState.composeKind,
+          sentence: sentence.value,
+          note: note.value
+        });
+      }).then(function (res) {
+        submit.disabled = false;
+        if (!res.ok) { reasonToast(res.reason); return; }
+        if (res.id && res.token) {
+          var tokens = loadJson(POST_TOKENS_KEY);
+          tokens[res.id] = res.token;
+          saveJson(POST_TOKENS_KEY, tokens);
+        }
+        sentence.value = '';
+        note.value = '';
+        toast('게시판에 올렸어요!');
+        refreshBoard();
+      }).catch(function () {
+        submit.disabled = false;
+        reasonToast('error');
+      });
+    });
+    card.appendChild(submit);
+    return card;
+  }
+  function postCard(post) {
+    var card = el('div', 'phone-card diary-feed-card board-post-card');
+    var head = el('div', 'phone-card-head');
+    head.appendChild(el('span', 'mini-tag' + (post.kind === 'question' ? '' : ' gold'),
+      kindLabel(post.kind)));
+    head.appendChild(el('span', 'diary-feed-nick', post.nickname));
+    if (post.acceptedAnswerId) {
+      head.appendChild(el('span', 'mini-tag board-solved-tag', '✅ 해결됨'));
+    }
+    head.appendChild(el('small', 'diary-feed-date', fmtDate(post.createdAt)));
+    card.appendChild(head);
+    card.appendChild(el('div', 'card-jp diary-feed-text', post.sentence));
+    if (post.note) {
+      card.appendChild(el('div', 'board-note-text', '궁금한 점: ' + post.note));
+    }
+    var actions = el('div', 'writing-history-actions diary-feed-actions');
+    var answerBtn = el('button', 'tool-pill-btn board-answer-btn',
+      '💬 답변 ' + post.answerCount);
+    answerBtn.type = 'button';
+    actions.appendChild(answerBtn);
+    var postTokens = loadJson(POST_TOKENS_KEY);
+    if (postTokens[post.id]) {
+      var delBtn = el('button', 'tool-pill-btn board-delete-btn', '내 글 삭제');
+      delBtn.type = 'button';
+      delBtn.addEventListener('click', function () {
+        ensureClient().then(function (client) {
+          return client.deletePost(post.id, postTokens[post.id]);
+        }).then(function (res) {
+          if (!res.ok) { reasonToast(res.reason); return; }
+          var tokens = loadJson(POST_TOKENS_KEY);
+          delete tokens[post.id];
+          saveJson(POST_TOKENS_KEY, tokens);
+          toast('글을 삭제했어요.');
+          refreshBoard();
+        });
+      });
+      actions.appendChild(delBtn);
+    }
+    card.appendChild(actions);
+    var answerBox = el('div', 'diary-comments hidden');
+    card.appendChild(answerBox);
+    answerBtn.addEventListener('click', function () {
+      if (!answerBox.classList.contains('hidden')) {
+        answerBox.classList.add('hidden');
+        return;
+      }
+      answerBox.classList.remove('hidden');
+      loadAnswers(post, answerBox, answerBtn);
+    });
+    return card;
+  }
+  function loadAnswers(post, box, answerBtn) {
+    box.textContent = '';
+    box.appendChild(el('div', 'diary-feed-note', '답변을 불러오는 중이에요…'));
+    ensureClient().then(function (client) {
+      return client.fetchAnswers(post.id);
+    }).then(function (res) {
+      box.textContent = '';
+      if (!res.ok) {
+        box.appendChild(el('div', 'diary-feed-note',
+          res.reason === 'preparing'
+            ? '첨삭 게시판을 준비 중이에요. 조금만 기다려 주세요.'
+            : '답변을 불러오지 못했어요.'));
+        return;
+      }
+      post.answerCount = res.answers.length;
+      answerBtn.textContent = '💬 답변 ' + post.answerCount;
+      var list = el('div', 'diary-comment-list');
+      if (!res.answers.length) {
+        list.appendChild(el('div', 'diary-feed-note',
+          '아직 답변이 없어요. 첨삭을 남겨 보세요!'));
+      }
+      // Accepted answer first, then by helpful count.
+      var sorted = res.answers.slice().sort(function (a, b) {
+        var aa = a.id === post.acceptedAnswerId ? 0 : 1;
+        var bb = b.id === post.acceptedAnswerId ? 0 : 1;
+        return aa - bb || b.helpfulCount - a.helpfulCount;
+      });
+      sorted.forEach(function (a) { list.appendChild(answerRow(post, a, box, answerBtn)); });
+      box.appendChild(list);
+      var row = el('div', 'diary-comment-row');
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'diary-comment-input board-answer-input';
+      input.maxLength = BOARD_ANSWER_MAX;
+      input.placeholder = '첨삭 제안이나 답변을 입력하세요';
+      input.setAttribute('aria-label', '답변 입력');
+      input.setAttribute('enterkeyhint', 'send');
+      var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
+      send.type = 'button';
+      function submit() {
+        if (!input.value.trim()) return;
+        send.disabled = true;
+        ensureClient().then(function (client) {
+          return client.answer(post.id, input.value);
+        }).then(function (r) {
+          send.disabled = false;
+          if (!r.ok) { reasonToast(r.reason); return; }
+          if (r.answer && r.token) {
+            var tokens = loadJson(ANSWER_TOKENS_KEY);
+            tokens[r.answer.id] = r.token;
+            saveJson(ANSWER_TOKENS_KEY, tokens);
+          }
+          input.value = '';
+          loadAnswers(post, box, answerBtn);
+        }).catch(function () {
+          send.disabled = false;
+          reasonToast('error');
+        });
+      }
+      send.addEventListener('click', submit);
+      input.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+      });
+      row.appendChild(input);
+      row.appendChild(send);
+      box.appendChild(row);
+    }).catch(function () {
+      box.textContent = '';
+      box.appendChild(el('div', 'diary-feed-note', '답변을 불러오지 못했어요.'));
+    });
+  }
+  function answerRow(post, answer, box, answerBtn) {
+    var accepted = answer.id === post.acceptedAnswerId;
+    var row = el('div', 'board-answer-line' + (accepted ? ' accepted' : ''));
+    var head = el('div', 'board-answer-head');
+    head.appendChild(el('span', 'diary-feed-nick', answer.nickname));
+    if (accepted) head.appendChild(el('span', 'mini-tag board-solved-tag', '✅ 채택됨'));
+    row.appendChild(head);
+    row.appendChild(el('div', 'card-jp diary-feed-text', answer.body));
+    var actions = el('div', 'board-answer-actions');
+    var helpBtn = el('button', 'tool-pill-btn board-helpful-btn' + (answer.helpedByMe ? ' active' : ''),
+      '👍 도움됨 ' + answer.helpfulCount);
+    helpBtn.type = 'button';
+    helpBtn.setAttribute('aria-pressed', String(answer.helpedByMe));
+    helpBtn.addEventListener('click', function () {
+      helpBtn.disabled = true;
+      ensureClient().then(function (client) {
+        return answer.helpedByMe
+          ? client.unhelpful(answer.id, authorSecret())
+          : client.helpful(answer.id, authorSecret());
+      }).then(function (res) {
+        helpBtn.disabled = false;
+        if (!res.ok) { reasonToast(res.reason); return; }
+        answer.helpedByMe = !answer.helpedByMe;
+        answer.helpfulCount = Math.max(0,
+          answer.helpfulCount + (answer.helpedByMe ? 1 : -1));
+        helpBtn.textContent = '👍 도움됨 ' + answer.helpfulCount;
+        helpBtn.classList.toggle('active', answer.helpedByMe);
+        helpBtn.setAttribute('aria-pressed', String(answer.helpedByMe));
+      }).catch(function () {
+        helpBtn.disabled = false;
+        reasonToast('error');
+      });
+    });
+    actions.appendChild(helpBtn);
+    var postTokens = loadJson(POST_TOKENS_KEY);
+    if (postTokens[post.id] && !accepted) {
+      var acceptBtn = el('button', 'tool-pill-btn board-accept-btn', '채택하기');
+      acceptBtn.type = 'button';
+      acceptBtn.addEventListener('click', function () {
+        ensureClient().then(function (client) {
+          return client.acceptAnswer(post.id, postTokens[post.id], answer.id);
+        }).then(function (res) {
+          if (!res.ok || res.data !== true) { reasonToast(res.reason || 'error'); return; }
+          post.acceptedAnswerId = answer.id;
+          toast('답변을 채택했어요!');
+          loadAnswers(post, box, answerBtn);
+          renderBoard();
+        });
+      });
+      actions.appendChild(acceptBtn);
+    }
+    var answerTokens = loadJson(ANSWER_TOKENS_KEY);
+    if (answerTokens[answer.id]) {
+      var del = el('button', 'mp-chat-act board-answer-delete', '삭제');
+      del.type = 'button';
+      del.addEventListener('click', function () {
+        ensureClient().then(function (client) {
+          return client.deleteAnswer(answer.id, answerTokens[answer.id]);
+        }).then(function (res) {
+          if (!res.ok) { reasonToast(res.reason); return; }
+          var tokens = loadJson(ANSWER_TOKENS_KEY);
+          delete tokens[answer.id];
+          saveJson(ANSWER_TOKENS_KEY, tokens);
+          loadAnswers(post, box, answerBtn);
+        });
+      });
+      actions.appendChild(del);
+    }
+    row.appendChild(actions);
+    return row;
+  }
+
+  window.KotobaBoard = {
+    core: BoardCore,
+    isConfigured: function () { return configured && !!helpers; },
+    mountBoard: mountBoard,
+    refreshBoard: refreshBoard,
+    // QA/capture only: render fake posts / force preparing state.
+    _debugPosts: function (rows) {
+      boardState.status = 'ready';
+      boardState.posts = (rows || []).map(function (r) {
+        var p = helpers ? bdDecodePost(r, helpers, null) : null;
+        if (p) p.answerCount = r.answerCount || 0;
+        return p;
+      }).filter(Boolean);
+      renderBoard();
+      return boardState.posts.length;
+    },
+    _debugPreparing: function () {
+      boardState.status = 'preparing';
+      boardState.posts = [];
+      renderBoard();
+    },
+    // QA/capture only: swap in a fake supabase-like client.
+    _debugSetClient: function (client) {
+      boardClient = makeClient(client);
+      return true;
+    }
+  };
+})();

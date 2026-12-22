@@ -3520,12 +3520,18 @@
       </div>
       ${historyHtml ? `<div class="phone-section-label">${ico('book')} 최근 작문 기록</div>${historyHtml}` : ''}
       <div id="diary-feed-root" style="margin-top:14px"></div>
+      <div id="board-root" style="margin-top:14px"></div>
     `;
     // Cycle 187: diary sharing feed (multiplayer stage 3). The
     // module renders into this container and fails soft with a
     // "preparing" note until the Supabase tables exist.
     if (window.KotobaDiaryFeed) {
       window.KotobaDiaryFeed.mountFeed(phoneBody.querySelector('#diary-feed-root'));
+    }
+    // Cycle 188: correction/question board (multiplayer stage 4),
+    // same fail-soft contract until its tables exist.
+    if (window.KotobaBoard) {
+      window.KotobaBoard.mountBoard(phoneBody.querySelector('#board-root'));
     }
 
     const area = phoneBody.querySelector('#diary-write-area');

@@ -4217,6 +4217,44 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 187 diary feed checked (token delete, preparing fallback, textContent only)');
 }
 
+// Cycle 188: multiplayer correction/question board (stage 4).
+// Same contract as 187: token-checked delete/accept RPCs, fail
+// soft ("preparing") until tables exist, textContent only, no
+// secret key material.
+{
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  const studyUi188 = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const index188 = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const sw188 = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const en188 = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  if (!index188.includes('js/board.js')) {
+    fatal.push('index.html: cycle 188 board script missing');
+  }
+  if (!sw188.includes('js/board.js')) {
+    fatal.push('sw.js: cycle 188 board precache missing');
+  }
+  for (const marker of ['BOARD-CORE-START', 'BoardClient', 'bdDecodePost',
+    'bdDecodeAnswer', 'delete_board_post', 'delete_board_answer',
+    'accept_board_answer', 'unhelpful_board_answer',
+    'kotoba_board_post_tokens_v1', 'KotobaBoard', 'mountBoard',
+    '첨삭 게시판을 준비 중이에요']) {
+    if (!board.includes(marker)) fatal.push(`board.js: cycle 188 marker missing: ${marker}`);
+  }
+  if (/innerHTML/.test(board)) {
+    fatal.push('board.js: cycle 188 innerHTML present (board XSS risk)');
+  }
+  if (/service_role|sb_secret_/.test(board)) {
+    fatal.push('board.js: cycle 188 secret key material present');
+  }
+  for (const marker of ['board-root', 'KotobaBoard.mountBoard']) {
+    if (!studyUi188.includes(marker)) fatal.push(`study-ui.js: cycle 188 marker missing: ${marker}`);
+  }
+  for (const key of ['"첨삭·질문 게시판":', '"첨삭 요청":', '"채택하기":']) {
+    if (!en188.includes(key)) fatal.push(`en.js: cycle 188 board entry missing: ${key}`);
+  }
+  console.log('cycle 188 board checked (token delete/accept, preparing fallback, textContent only)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
