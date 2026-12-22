@@ -117,6 +117,95 @@
   /*VOICE-VIS-CORE-END*/
   let voicePausedByVisibility = false;
   let pendingVoiceStart = null; // sequence step waiting for visibility
+
+  // Cycle 227: voice playback watchdog. A recorded MP3 whose network
+  // stalls mid-load fires neither 'ended' nor 'error', and browser TTS
+  // sometimes never fires onend/onerror — either way the voice channel
+  // stayed held forever: BGM ducked, weaker voices dropped, and a
+  // lesson sequence froze on its highlight until reload. The watchdog
+  // bounds every playback: a generous deadline from the text length
+  // (tightened to the real duration once metadata loads), plus an
+  // 8-second no-progress stall check for MP3s that started then froze.
+  // Hidden/paused time never counts (cycle 223 pause must not trip it).
+  /*VOICE-WATCHDOG-CORE-START*/
+  function voiceWatchdogMs(textLength, durationSec) {
+    if (Number.isFinite(durationSec) && durationSec > 0) {
+      return Math.min(90000, Math.max(6000, durationSec * 1000 + 5000));
+    }
+    const chars = Math.max(0, Math.floor(Number(textLength) || 0));
+    return Math.min(60000, Math.max(10000, 8000 + chars * 500));
+  }
+  function voiceWatchdogAction(hidden, elapsedMs, deadlineMs, sinceProgressMs, hasProgressSignal) {
+    if (hidden) return 'wait';
+    if (elapsedMs > deadlineMs) return 'fire';
+    if (hasProgressSignal && elapsedMs > 8000 && sinceProgressMs > 8000) return 'fire';
+    return 'wait';
+  }
+  /*VOICE-WATCHDOG-CORE-END*/
+  let activeWatchdog = null;
+  function armVoiceWatchdog(chan, text, getProgress, onFire) {
+    const wd = {
+      chan,
+      startedAt: Date.now(),
+      deadlineMs: voiceWatchdogMs(text ? String(text).length : 0, NaN),
+      lastProgress: null,
+      lastProgressAt: Date.now(),
+      lastCheckAt: Date.now(),
+      timer: null,
+      cleared: false,
+      clear() {
+        if (wd.cleared) return;
+        wd.cleared = true;
+        if (wd.timer) clearTimeout(wd.timer);
+        if (activeWatchdog === wd) activeWatchdog = null;
+      },
+      setDuration(durationSec) {
+        if (wd.cleared) return;
+        // Metadata arrived: the remaining playback is bounded by the
+        // real duration, not the text-length estimate.
+        wd.deadlineMs = (Date.now() - wd.startedAt) + voiceWatchdogMs(0, durationSec);
+      },
+    };
+    const check = () => {
+      if (wd.cleared) return;
+      if (chan.done || voiceChan !== chan) { wd.clear(); return; }
+      const now = Date.now();
+      const hidden = isDocumentHidden() || voicePausedByVisibility;
+      if (hidden || wd.wasHidden) {
+        // Paused-by-visibility time does not count toward the deadline
+        // (background timers are throttled, so shift by the real gap;
+        // the first visible check after a hidden stretch shifts too).
+        const gap = now - wd.lastCheckAt;
+        wd.startedAt += gap;
+        wd.lastProgressAt += gap;
+      }
+      wd.wasHidden = hidden;
+      wd.lastCheckAt = now;
+      let hasProgressSignal = false;
+      if (getProgress) {
+        let progress = null;
+        try { progress = getProgress(); } catch (e) {}
+        if (Number.isFinite(progress)) {
+          hasProgressSignal = progress > 0;
+          if (wd.lastProgress === null || progress > wd.lastProgress + 0.05) {
+            wd.lastProgress = progress;
+            wd.lastProgressAt = now;
+          }
+        }
+      }
+      const action = voiceWatchdogAction(hidden, now - wd.startedAt,
+        wd.deadlineMs, now - wd.lastProgressAt, hasProgressSignal);
+      if (action === 'fire') {
+        wd.clear();
+        onFire();
+        return;
+      }
+      wd.timer = setTimeout(check, 2000);
+    };
+    wd.timer = setTimeout(check, 2000);
+    activeWatchdog = wd;
+    return wd;
+  }
   function isDocumentHidden() {
     return typeof document !== 'undefined' && !!document.hidden;
   }
@@ -168,6 +257,7 @@
   }
 
   function haltVoiceOutput() {
+    if (activeWatchdog) activeWatchdog.clear();
     sequenceToken++;
     voicePausedByVisibility = false;
     pendingVoiceStart = null;
@@ -274,8 +364,22 @@
       u.lang = 'ja-JP';
       u.rate = 1.02;
       u.volume = sfxVol;
-      u.onend = step;
-      u.onerror = step;
+      let handled = false;
+      const done = () => {
+        if (handled) return;
+        handled = true;
+        if (watchdog) watchdog.clear();
+        step();
+      };
+      // TTS has no progress signal; the text-length deadline is the
+      // bound. On fire, cancel so a late utterance cannot overlap the
+      // next line, then advance exactly once.
+      const watchdog = armVoiceWatchdog(chan, text, null, () => {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        done();
+      });
+      u.onend = done;
+      u.onerror = done;
       window.speechSynthesis.speak(u);
     } catch (e) {
       step();
@@ -305,19 +409,29 @@
       a.volume = sfxVol;
       activeAudio = a;
       let handled = false;
+      let watchdog = null;
       const toFallback = () => {
         if (handled) return;
         handled = true;
+        if (watchdog) watchdog.clear();
         if (activeAudio === a) activeAudio = null;
         if (!chan.done && voiceChan === chan) speakOnChannel(ttsText || fallbackText, chan, onStep);
       };
       a.onended = () => {
         if (handled) return;
         handled = true;
+        if (watchdog) watchdog.clear();
         if (activeAudio === a) activeAudio = null;
         step();
       };
       a.onerror = toFallback;
+      // A stalled MP3 fires neither ended nor error; the watchdog
+      // routes it to the same TTS fallback as a load error.
+      watchdog = armVoiceWatchdog(chan, fallbackText, () => a.currentTime, () => {
+        try { a.pause(); } catch (e) {}
+        toFallback();
+      });
+      a.onloadedmetadata = () => { if (watchdog) watchdog.setDuration(a.duration); };
       a._kotobaFallback = toFallback; // resume-after-hide failure path
       const pr = a.play();
       if (pr && typeof pr.catch === 'function') pr.catch(toFallback);
@@ -629,6 +743,8 @@
     isMusicOn: () => musicOn,
     _voiceVisibility: voiceVisibilityDecision,
     _audioContextRecovery: audioContextRecoveryDecision,
+    _voiceWatchdogMs: voiceWatchdogMs,
+    _voiceWatchdogAction: voiceWatchdogAction,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

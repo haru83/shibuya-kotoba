@@ -5268,6 +5268,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 226 asset retry guard checked');
 }
 
+// Cycle 227: voice playback watchdog — a stalled MP3 fires neither
+// ended nor error and TTS sometimes never fires onend, holding the
+// voice channel (ducked BGM, dropped voices, frozen lesson sequence)
+// until reload. Guard: pure deadline/action + watchdog wiring in
+// both the MP3 and TTS paths stay in audio.js.
+{
+  const audio = readFileSync(join(root, 'game', 'js', 'audio.js'), 'utf8');
+  for (const marker of ['voiceWatchdogMs', 'voiceWatchdogAction',
+      'VOICE-WATCHDOG-CORE-START', 'armVoiceWatchdog',
+      'onloadedmetadata', '_voiceWatchdogMs', '_voiceWatchdogAction']) {
+    if (!audio.includes(marker)) {
+      fatal.push(`audio.js: cycle 227 marker missing ${marker}`);
+    }
+  }
+  if ((audio.match(/armVoiceWatchdog\(chan/g) || []).length < 2) {
+    fatal.push('audio.js: cycle 227 watchdog must arm in both MP3 and TTS paths');
+  }
+  console.log('cycle 227 voice watchdog guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
