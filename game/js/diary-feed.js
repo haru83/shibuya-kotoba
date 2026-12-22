@@ -1,3 +1,10 @@
+// Cycle 235: per-target reply draft autosave — comment/answer
+// inputs only survived re-renders in memory (cycle 197 state.draft);
+// switching phone tabs destroys the feed/board DOM, and reload or
+// a crash lost a half-written comment/answer. Diary (233) and
+// board compose (234) drafts persist; replies now do too, keyed
+// by diary/post id in a capped, expiring map (see
+// dfReplyDraftUpdate). Keys stay out of the save export.
 // Cycle 229: idempotent community writes — a write that reached
 // the server but whose response stalled (cycle 228 timeout) made
 // the retry insert a duplicate diary/comment/post/answer. Each
@@ -681,6 +688,50 @@
       .catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
 
+  // Cycle 235: per-target reply drafts. Pure map core shared by
+  // diary comments (here) and board answers (board.js via core):
+  // {targetId: {body, at}}, 7-day TTL, newest 50 kept, corrupt /
+  // expired / future-skewed entries pruned on every read/write.
+  var DF_REPLY_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  var DF_REPLY_DRAFT_MAX_ENTRIES = 50;
+  function dfReplyDraftsPrune(map, maxBody, nowMs) {
+    var out = {};
+    if (!map || typeof map !== 'object' || Array.isArray(map)
+        || !isFinite(nowMs)) return out;
+    var cap = isFinite(maxBody) && maxBody > 0 ? maxBody : DIARY_COMMENT_MAX;
+    var rows = [];
+    Object.keys(map).forEach(function (id) {
+      var rec = map[id];
+      if (!dfIsUuid(id) || !rec || typeof rec.body !== 'string'
+          || !rec.body.trim() || !isFinite(rec.at)
+          || nowMs - rec.at > DF_REPLY_DRAFT_TTL_MS
+          || rec.at - nowMs > DF_REPLY_DRAFT_TTL_MS) return;
+      rows.push({ id: id, body: rec.body.slice(0, cap), at: rec.at });
+    });
+    rows.sort(function (a, b) { return b.at - a.at; });
+    rows.slice(0, DF_REPLY_DRAFT_MAX_ENTRIES).forEach(function (r) {
+      out[r.id] = { body: r.body, at: r.at };
+    });
+    return out;
+  }
+  function dfReplyDraftUpdate(map, targetId, body, maxBody, nowMs) {
+    var out = dfReplyDraftsPrune(map, maxBody, nowMs);
+    if (!dfIsUuid(targetId) || !isFinite(nowMs)) return out;
+    var cap = isFinite(maxBody) && maxBody > 0 ? maxBody : DIARY_COMMENT_MAX;
+    if (typeof body === 'string' && body.trim()) {
+      out[targetId] = { body: body.slice(0, cap), at: nowMs };
+      out = dfReplyDraftsPrune(out, maxBody, nowMs);
+    } else {
+      delete out[targetId];
+    }
+    return out;
+  }
+  function dfReplyDraftFor(map, targetId, maxBody, nowMs) {
+    var clean = dfReplyDraftsPrune(map, maxBody, nowMs);
+    var rec = dfIsUuid(targetId) ? clean[targetId] : null;
+    return rec ? rec.body : '';
+  }
+
   var DiaryCore = {
     BODY_MAX: DIARY_BODY_MAX, PROMPT_MAX: DIARY_PROMPT_MAX,
     COMMENT_MAX: DIARY_COMMENT_MAX, FEED_LIMIT: DIARY_FEED_LIMIT,
@@ -701,6 +752,11 @@
     memoryIntentStore: dfMemoryIntentStore,
     matchIntentRow: dfMatchIntentRow,
     INTENT_TTL_MS: DF_INTENT_TTL_MS, INTENT_SKEW_MS: DF_INTENT_SKEW_MS,
+    replyDraftsPrune: dfReplyDraftsPrune,
+    replyDraftUpdate: dfReplyDraftUpdate,
+    replyDraftFor: dfReplyDraftFor,
+    REPLY_DRAFT_TTL_MS: DF_REPLY_DRAFT_TTL_MS,
+    REPLY_DRAFT_MAX_ENTRIES: DF_REPLY_DRAFT_MAX_ENTRIES,
     Client: DiaryFeedClient
   };
   /*DIARY-CORE-END*/
@@ -721,6 +777,22 @@
   // Cycle 229: pending-write intents (key -> {token, at}); holds
   // delete tokens, so it stays out of the save export allowlist.
   var INTENTS_KEY = 'kotoba_write_intents_v1';
+  // Cycle 235: per-diary comment drafts (diaryId -> {body, at}).
+  var COMMENT_DRAFTS_KEY = 'kotoba_diary_comment_drafts_v1';
+  function loadCommentDraft(diaryId) {
+    var map = loadJson(COMMENT_DRAFTS_KEY, {});
+    var body = dfReplyDraftFor(map, diaryId, DIARY_COMMENT_MAX, Date.now());
+    // Persist the pruned map so expired drafts do not linger.
+    saveJson(COMMENT_DRAFTS_KEY,
+      dfReplyDraftsPrune(map, DIARY_COMMENT_MAX, Date.now()));
+    return body;
+  }
+  function saveCommentDraft(diaryId, body) {
+    saveJson(COMMENT_DRAFTS_KEY, dfReplyDraftUpdate(
+      loadJson(COMMENT_DRAFTS_KEY, {}), diaryId, body,
+      DIARY_COMMENT_MAX, Date.now()));
+  }
+  function clearCommentDraft(diaryId) { saveCommentDraft(diaryId, ''); }
 
   function loadJson(key, fallback) {
     try {
@@ -1147,9 +1219,11 @@
             : '댓글을 불러오지 못했어요.'));
         return;
       }
+      var restoredDraft = loadCommentDraft(diary.id);
       var state = {
         comments: res.comments, hasMore: !!res.hasMore,
-        nextCursor: res.nextCursor || null, loadingMore: false, draft: ''
+        nextCursor: res.nextCursor || null, loadingMore: false,
+        draft: restoredDraft, draftRestored: !!restoredDraft
       };
       // Loaded length is the true count only when exhausted;
       // otherwise keep the feed count (never shrink it to a page).
@@ -1202,6 +1276,12 @@
       });
       box.appendChild(moreBtn);
     }
+    var draftNote = null;
+    if (state.draftRestored && state.draft) {
+      draftNote = el('div', 'diary-feed-note diary-draft-note',
+        '작성 중이던 초안을 복원했어요. 제출하면 지워져요.');
+      box.appendChild(draftNote);
+    }
     var row = el('div', 'diary-comment-row');
     var input = document.createElement('input');
     input.type = 'text';
@@ -1211,7 +1291,19 @@
     input.setAttribute('aria-label', '댓글 입력');
     input.setAttribute('enterkeyhint', 'send');
     input.value = state.draft || '';
-    input.addEventListener('input', function () { state.draft = input.value; });
+    function autosaveCommentDraft() {
+      state.draft = input.value;
+      saveCommentDraft(diary.id, input.value);
+      if (!input.value.trim()) {
+        state.draftRestored = false;
+        if (draftNote && draftNote.parentNode) {
+          draftNote.parentNode.removeChild(draftNote);
+          draftNote = null;
+        }
+      }
+    }
+    input.addEventListener('input', autosaveCommentDraft);
+    input.addEventListener('compositionend', autosaveCommentDraft);
     var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
     send.type = 'button';
     function submit() {
@@ -1229,6 +1321,8 @@
           saveJson(COMMENT_TOKENS_KEY, tokens);
         }
         state.draft = '';
+        state.draftRestored = false;
+        clearCommentDraft(diary.id);
         if (r.comment) {
           // Append in place: reloading page 1 would hide the new
           // comment behind unloaded pages on a busy diary.

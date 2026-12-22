@@ -1,3 +1,5 @@
+// Cycle 235: per-post answer draft autosave (shared reply-draft
+// core in diary-feed.js; see dfReplyDraftUpdate there).
 // Cycle 234: compose draft autosave (see bdDraftRecord).
 // Cycle 229: idempotent post/answer writes (see diary-feed.js) —
 // pending intent journal + token reuse + reconcile-before-retry,
@@ -523,6 +525,23 @@
   var AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1'; // shared with diary likes
   var HELPED_KEY = 'kotoba_board_helped_v1'; // answerIds marked helpful here (cycle 189)
   var BOARD_DRAFT_KEY = 'kotoba_board_draft_v1'; // cycle 234 compose autosave
+  // Cycle 235: per-post answer drafts (postId -> {body, at}).
+  var ANSWER_DRAFTS_KEY = 'kotoba_board_answer_drafts_v1';
+  function loadAnswerDraft(postId) {
+    if (!helpers || !helpers.replyDraftFor) return '';
+    var map = loadJson(ANSWER_DRAFTS_KEY);
+    var body = helpers.replyDraftFor(map, postId, BOARD_ANSWER_MAX, Date.now());
+    saveJson(ANSWER_DRAFTS_KEY,
+      helpers.replyDraftsPrune(map, BOARD_ANSWER_MAX, Date.now()));
+    return body;
+  }
+  function saveAnswerDraft(postId, body) {
+    if (!helpers || !helpers.replyDraftUpdate) return;
+    saveJson(ANSWER_DRAFTS_KEY, helpers.replyDraftUpdate(
+      loadJson(ANSWER_DRAFTS_KEY), postId, body,
+      BOARD_ANSWER_MAX, Date.now()));
+  }
+  function clearAnswerDraft(postId) { saveAnswerDraft(postId, ''); }
   function saveBoardDraft(sentence, note) {
     try {
       var rec = bdDraftRecord(sentence, note, boardState.composeKind, Date.now());
@@ -976,9 +995,11 @@
             : '답변을 불러오지 못했어요.'));
         return;
       }
+      var restoredDraft = loadAnswerDraft(post.id);
       var state = {
         answers: res.answers, hasMore: !!res.hasMore,
-        nextCursor: res.nextCursor || null, loadingMore: false, draft: ''
+        nextCursor: res.nextCursor || null, loadingMore: false,
+        draft: restoredDraft, draftRestored: !!restoredDraft
       };
       post.answerCount = state.hasMore
         ? Math.max(post.answerCount || 0, state.answers.length)
@@ -1033,6 +1054,12 @@
       });
       box.appendChild(moreBtn);
     }
+    var draftNote = null;
+    if (state.draftRestored && state.draft) {
+      draftNote = el('div', 'diary-feed-note board-answer-draft-note',
+        '작성 중이던 초안을 복원했어요. 제출하면 지워져요.');
+      box.appendChild(draftNote);
+    }
     var row = el('div', 'diary-comment-row');
     var input = document.createElement('input');
     input.type = 'text';
@@ -1042,7 +1069,19 @@
     input.setAttribute('aria-label', '답변 입력');
     input.setAttribute('enterkeyhint', 'send');
     input.value = state.draft || '';
-    input.addEventListener('input', function () { state.draft = input.value; });
+    function autosaveAnswerDraft() {
+      state.draft = input.value;
+      saveAnswerDraft(post.id, input.value);
+      if (!input.value.trim()) {
+        state.draftRestored = false;
+        if (draftNote && draftNote.parentNode) {
+          draftNote.parentNode.removeChild(draftNote);
+          draftNote = null;
+        }
+      }
+    }
+    input.addEventListener('input', autosaveAnswerDraft);
+    input.addEventListener('compositionend', autosaveAnswerDraft);
     var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
     send.type = 'button';
     function submit() {
@@ -1059,6 +1098,8 @@
           saveJson(ANSWER_TOKENS_KEY, tokens);
         }
         state.draft = '';
+        state.draftRestored = false;
+        clearAnswerDraft(post.id);
         if (r.answer) {
           state.answers = helpers.mergePageAsc(state.answers, [r.answer]);
           post.answerCount = (post.answerCount || 0) + 1;

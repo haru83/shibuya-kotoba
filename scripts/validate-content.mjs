@@ -5437,6 +5437,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 234 board draft guard checked');
 }
 
+// Cycle 235: per-target reply draft autosave — comment/answer
+// inputs only survived re-renders in memory; tab switch/reload/
+// crash lost them. Guard: shared pure reply-draft core, both
+// keys + save/restore/clear wiring, keys out of the save export
+// (restore note reuses the cycle 233 English pack entry).
+{
+  const feed = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  for (const marker of ['dfReplyDraftUpdate', 'dfReplyDraftFor',
+      'dfReplyDraftsPrune', 'kotoba_diary_comment_drafts_v1',
+      'saveCommentDraft(diary.id, input.value)',
+      'clearCommentDraft(diary.id);', 'loadCommentDraft(diary.id)']) {
+    if (!feed.includes(marker)) {
+      fatal.push(`diary-feed.js: cycle 235 marker missing ${marker}`);
+    }
+  }
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  for (const marker of ['kotoba_board_answer_drafts_v1',
+      'saveAnswerDraft(post.id, input.value)',
+      'clearAnswerDraft(post.id);', 'loadAnswerDraft(post.id)']) {
+    if (!board.includes(marker)) {
+      fatal.push(`board.js: cycle 235 marker missing ${marker}`);
+    }
+  }
+  const saveSync = readFileSync(join(root, 'game', 'js', 'save-sync.js'), 'utf8');
+  for (const key of ['kotoba_diary_comment_drafts_v1',
+      'kotoba_board_answer_drafts_v1']) {
+    if (saveSync.includes(key)) {
+      fatal.push(`save-sync.js: cycle 235 draft key must stay out of export ${key}`);
+    }
+  }
+  console.log('cycle 235 reply draft guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
