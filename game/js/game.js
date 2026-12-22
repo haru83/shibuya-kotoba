@@ -165,8 +165,8 @@
     return Math.min(window.devicePixelRatio || 1, QUALITY_STEPS[qualityIdx]);
   }
   function applyQuality() {
-    renderer.setPixelRatio(currentPixelRatio());
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    // Cycle 250: shared guarded/coalesced viewport path.
+    applyViewportSize();
   }
   let qualitySampleCount = 0;
   function sampleFrameQuality(frameMs, now) {
@@ -224,6 +224,67 @@
 
   const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 460);
   scene.add(camera);
+  /*VIEWPORT-RESIZE-CORE-START*/
+  // Cycle 250: every resize event used to call setPixelRatio +
+  // setSize immediately. Dragging a desktop window (or rotating /
+  // folding a phone) fires dozens of events per second, and each
+  // setSize reallocates the WebGL drawing buffer and re-uploads
+  // render targets, so the resize itself janked. A zero-size
+  // viewport (minimized / display switch) also produced
+  // aspect = Infinity/NaN and a 0x0 buffer that stuck until the
+  // next event, and moving the window to a monitor with a
+  // different devicePixelRatio at the same CSS size fired no
+  // resize at all, leaving a blurry or oversized buffer.
+  // Decision: null = skip (invalid size, or nothing changed),
+  // otherwise the size to apply exactly once per frame.
+  function viewportResizeDecision(width, height, pixelRatio, last) {
+    const w = Number(width);
+    const h = Number(height);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return null;
+    let pr = Number(pixelRatio);
+    if (!Number.isFinite(pr) || pr <= 0) pr = 1;
+    if (last && last.width === w && last.height === h && last.pixelRatio === pr) return null;
+    return { width: w, height: h, pixelRatio: pr, aspect: w / h };
+  }
+  /*VIEWPORT-RESIZE-CORE-END*/
+  let lastViewportSize = viewportResizeDecision(
+    window.innerWidth, window.innerHeight, currentPixelRatio(), null);
+  const viewportResizeStats = { events: 0, applies: 0 };
+  function applyViewportSize() {
+    const next = viewportResizeDecision(
+      window.innerWidth, window.innerHeight, currentPixelRatio(), lastViewportSize);
+    if (!next) return false;
+    lastViewportSize = next;
+    viewportResizeStats.applies++;
+    camera.aspect = next.aspect;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(next.pixelRatio);
+    renderer.setSize(next.width, next.height);
+    return true;
+  }
+  let viewportResizeQueued = false;
+  function scheduleViewportResize() {
+    viewportResizeStats.events++;
+    coverMeasureInvalidated = true; // cycle 242: rotation/resize
+    if (viewportResizeQueued) return;
+    viewportResizeQueued = true;
+    requestAnimationFrame(() => {
+      viewportResizeQueued = false;
+      applyViewportSize();
+    });
+  }
+  // DPR can change without a CSS resize (window moved between
+  // monitors, browser zoom on some platforms): watch the current
+  // resolution and re-arm after each change.
+  function watchDevicePixelRatio() {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia(
+      '(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+    const onChange = () => { scheduleViewportResize(); watchDevicePixelRatio(); };
+    if (mq.addEventListener) mq.addEventListener('change', onChange, { once: true });
+    else if (mq.addListener) mq.addListener(onChange);
+  }
+  watchDevicePixelRatio();
   // Cycle 244: reused dialogue camera target (no per-frame Vector3).
   const dialogueCamTarget = new THREE.Vector3();
 
@@ -9281,17 +9342,15 @@
     );
   }
 
-  window.addEventListener('resize', () => {
-    coverMeasureInvalidated = true; // cycle 242: rotation/resize
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setPixelRatio(currentPixelRatio());
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  // Cycle 250: coalesce resize storms into one buffer realloc
+  // per frame; invalid/unchanged sizes are skipped.
+  window.addEventListener('resize', scheduleViewportResize);
 
   window.KotobaGame = {
     startGame,
     _fairShuffle: fairShuffle,
+    _viewportResizeDecision: viewportResizeDecision,
+    _viewportResizeStats: viewportResizeStats,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
     getTimeMode: () => currentTimeMode,

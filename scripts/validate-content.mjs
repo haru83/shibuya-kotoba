@@ -5738,6 +5738,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 249 SFX stale-burst guard checked');
 }
 
+// Cycle 250: resize storms must coalesce into one drawing-buffer
+// realloc per frame; zero-size viewports must not poison aspect,
+// and DPR-only changes must be watched.
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function viewportResizeDecision(width, height, pixelRatio, last)',
+    '_viewportResizeDecision: viewportResizeDecision',
+    "window.addEventListener('resize', scheduleViewportResize)",
+    'watchDevicePixelRatio();']) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 250 marker missing ${marker}`);
+  }
+  if (/addEventListener\('resize', \(\) => \{[\s\S]{0,200}renderer\.setSize/.test(src)) {
+    fatal.push('game/js/game.js: cycle 250 uncoalesced resize setSize returned');
+  }
+  console.log('cycle 250 viewport resize guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
