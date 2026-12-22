@@ -26,6 +26,20 @@
       try { return date.toISOString().slice(0, 10); } catch (e2) { return ''; }
     }
   }
+  /*DAY-ROLLOVER-CORE-START*/
+  // Cycle 232: a page left open across KST midnight (installed PWA
+  // resumed next morning, title left on screen overnight) kept
+  // yesterday's panel: the words on screen were stale, and tapping
+  // a choice scored it against TODAY's first word, recording a
+  // wrong answer for a question the player never saw. Daily
+  // quests/plan/streak displays were equally frozen until some
+  // other action happened to re-render them.
+  function dayRolloverDecision(lastSeenDate, nowMs) {
+    if (!lastSeenDate || !isFinite(nowMs)) return 'same';
+    var today = todayStr(new Date(nowMs));
+    return today && today !== lastSeenDate ? 'rollover' : 'same';
+  }
+  /*DAY-ROLLOVER-CORE-END*/
   function seedFromDate(dateStr) {
     // FNV-1a 해시 → 결정적 시드 (전원 동일)
     var h = 2166136261;
@@ -344,6 +358,8 @@
   /*DAILY-QUIZ-STATE-END*/
   var quizAttempt = null;
   var suppressProfileRender = false;
+  var renderedDailyDate = null; // cycle 232: date the panel shows
+  var lastSeenDay = todayStr(); // cycle 232: rollover watcher base
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -440,6 +456,7 @@
     var host = document.getElementById('daily-panel');
     if (!host || !vocabCache || !vocabCache.length) return;
     var state = loadDaily();
+    renderedDailyDate = state.date;
     var words = pickDailyWords(vocabCache, state.date);
     var codex = codexStats(vocabCache);
     var streak = 1;
@@ -553,6 +570,15 @@
     host.querySelectorAll('.daily-choice').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var st = loadDaily();
+        // Cycle 232: the panel was rendered yesterday; never score
+        // its choices against today's words. Re-render fresh.
+        if (renderedDailyDate && st.date !== renderedDailyDate) {
+          quizAttempt = null;
+          pendingFeedback = null;
+          lastSeenDay = st.date;
+          renderPanel();
+          return;
+        }
         if (!st.startedAt) { st.startedAt = Date.now(); saveDaily(st); }
         var cur = pickDailyWords(vocabCache, st.date)[st.results.length];
         if (!cur) return;
@@ -674,6 +700,39 @@
       var timer = setInterval(function () { if (tryVocab() || ++n > 40) clearInterval(timer); }, 500);
       window.addEventListener('kotoba:study-ready', tryVocab);
     }
+    // Cycle 232: watch for KST midnight while the page stays open.
+    // Interval covers playing across midnight; visibility/pageshow
+    // cover a PWA resumed next morning (background timers throttle).
+    function checkDayRollover() {
+      if (dayRolloverDecision(lastSeenDay, Date.now()) !== 'rollover') return;
+      lastSeenDay = todayStr();
+      quizAttempt = null;
+      pendingFeedback = null;
+      try {
+        // Forces ensureDailyReset so daily quests/plan roll over
+        // (and profile-updated refreshes HUD/title surfaces).
+        if (window.KotobaStudy && window.KotobaStudy.getTodayQuests) {
+          window.KotobaStudy.getTodayQuests();
+        }
+      } catch (e) {}
+      try {
+        window.dispatchEvent(new CustomEvent('kotoba:day-rollover', {
+          detail: { date: lastSeenDay }
+        }));
+      } catch (e) {}
+      renderPanel();
+      try {
+        if (window.KotobaGame && window.KotobaGame.showToast) {
+          window.KotobaGame.showToast(
+            '새로운 하루가 시작됐어요. 오늘의 단어와 일일 퀘스트가 새로워졌어요.', 4200);
+        }
+      } catch (e) {}
+    }
+    setInterval(checkDayRollover, 30000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkDayRollover();
+    });
+    window.addEventListener('pageshow', checkDayRollover);
     window.addEventListener('kotoba:profile-updated', function () {
       // Cycle 34: never rebuild the panel under an in-progress
       // question (attempted state is preserved if it does render,
@@ -698,6 +757,7 @@
     buildShareText: buildShareText, buildInviteText: buildInviteText, buildDailyGuide: buildDailyGuide,
     codexStats: codexStats,
     todayStr: todayStr, loadDaily: loadDaily, GAME_URL: GAME_URL,
+    _dayRolloverDecision: dayRolloverDecision,
     openDaily: openDaily,
     getQuizAttempt: function () { return quizAttempt; }
   };

@@ -1888,6 +1888,15 @@
   // =========================================================================
   // 5. KOTOBA OS 4.0 SMARTPHONE TABS
   // =========================================================================
+  // Cycle 232: phone left open across KST midnight showed
+  // yesterday's today-plan/quests. Re-render only the home tab
+  // (review/write hold in-progress input and must not reset).
+  window.addEventListener('kotoba:day-rollover', function () {
+    var modal = document.getElementById('phone-modal');
+    if (modal && !modal.classList.contains('hidden')
+        && activePhoneTab === 'home') renderPhoneTab('home');
+  });
+
   function renderPhoneTab(tab) {
     activePhoneTab = tab || 'home';
     document.querySelectorAll('.p-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === activePhoneTab));

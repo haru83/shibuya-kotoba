@@ -5378,6 +5378,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 231 sw navigation deadline guard checked');
 }
 
+// Cycle 232: KST day rollover while the page stays open — a PWA
+// resumed next morning kept yesterday's daily panel and scored its
+// stale choices against today's words. Guard: rollover watcher
+// (interval + visibility/pageshow), stale-choice re-render, phone
+// home re-render on the rollover event.
+{
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  for (const marker of ['dayRolloverDecision', 'DAY-ROLLOVER-CORE-START',
+      'checkDayRollover', 'kotoba:day-rollover', 'renderedDailyDate',
+      "addEventListener('pageshow', checkDayRollover)"]) {
+    if (!daily.includes(marker)) {
+      fatal.push(`daily-share.js: cycle 232 marker missing ${marker}`);
+    }
+  }
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  if (!ui.includes("addEventListener('kotoba:day-rollover'")) {
+    fatal.push('study-ui.js: cycle 232 day-rollover listener missing');
+  }
+  console.log('cycle 232 day rollover guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

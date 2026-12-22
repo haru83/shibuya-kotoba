@@ -2996,6 +2996,7 @@ window.KotobaLocales.en = {
 "새 단어 등록! 夜(よる) = 밤": "New word added! 夜(よる) = night",
 "새 단어를 발견(도감 중간 단계)하기": "Discover new words (Codex middle stage)",
 "새 버전이 준비됐어요. 다음에 새로고침하면 적용됩니다.": "A new version is ready. It will apply next time you refresh.",
+"새로운 하루가 시작됐어요. 오늘의 단어와 일일 퀘스트가 새로워졌어요.": "A new day has started. Today's words and daily quests have refreshed.",
 "새 신발을 샀습니다.": "I bought new shoes.",
 "새 아이돌 그룹의 매력에 완전히 입덕(늪에 빠짐)했습니다.": "I fell completely into a new idol group fandom.",
 "새 카드 승격 오늘": "New card promotions today",
