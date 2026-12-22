@@ -8102,6 +8102,46 @@
       offerImport(JSON.parse(t), btnSavePaste);
     } catch (e) { setSaveStatus('클립보드에서 저장 코드를 읽을 수 없어요. 파일 가져오기를 이용해 주세요.'); }
   });
+  // Cycle 268: a save file dropped anywhere on the window
+  // (boot-loader guard) enters the same import flow as the
+  // picker. Open the controls panel so the confirm button and
+  // status line are visible; nothing is overwritten until the
+  // player presses it, exactly like the picker path.
+  function handleSaveDrop(detail) {
+    window.KotobaPendingSaveDrop = null;
+    if (!detail) return;
+    const panel = document.getElementById('controls-panel');
+    if (panel && panel.classList.contains('hidden')) {
+      panel.classList.remove('hidden');
+      if (typeof renderSaveGuide === 'function') renderSaveGuide();
+    }
+    if (detail.rejected || !detail.file) {
+      setSaveStatus('저장 파일(.json)만 가져올 수 있어요.');
+      showToast('저장 파일(.json)만 가져올 수 있어요');
+      return;
+    }
+    const f = detail.file;
+    if (f.size > SAVE_MAX_BYTES) {
+      setSaveStatus('파일이 너무 커요.');
+      showToast('파일이 너무 커요.');
+      return;
+    }
+    f.text().then((t) => {
+      try {
+        offerImport(JSON.parse(t), btnSaveImport);
+        showToast('저장 파일을 찾았어요. 설정에서 확인해 주세요.');
+      }
+      catch (e) {
+        setSaveStatus('파일을 읽을 수 없어요.');
+        showToast('파일을 읽을 수 없어요.');
+      }
+    });
+  }
+  window.addEventListener('kotoba:save-file-drop',
+    (e) => handleSaveDrop(e.detail));
+  if (window.KotobaPendingSaveDrop) {
+    handleSaveDrop(window.KotobaPendingSaveDrop);
+  }
   // Cycle 52: pre-import snapshot restore UI. The snapshot existed
   // since cycle 22 but had no way back short of the dev console.
   const btnSaveRestore = document.getElementById('btn-save-restore');

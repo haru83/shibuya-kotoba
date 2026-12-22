@@ -5536,6 +5536,8 @@ window.KotobaLocales.en = {
 "파스": "pain relief patch",
 "파일/코드를 먼저 검증하고, 같은 버튼을 한 번 더 눌러야 현재 기록을 덮어써요. 가져오기 전 기록은 복원 지점으로 남아요.": "First verify the file/code, then press the same button again to overwrite your current record. Your pre-import record remains as a restore point.",
 "파일을 읽을 수 없어요.": "Couldn't read the file.",
+"저장 파일(.json)만 가져올 수 있어요.": "Only save files (.json) can be imported.",
+"저장 파일을 찾았어요. 설정에서 확인해 주세요.": "Save file found. Check it in Settings.",
 "파일이 너무 커요.": "File is too large.",
 "파트너": "partner",
 "파트너 유대 포인트(최고 품종)": "Partner Bond Points (best breed)",

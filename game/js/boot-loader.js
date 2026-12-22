@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c282';
+  var VERSION = 'c283';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -958,6 +958,65 @@
   window.KotobaZoomGuard = {
     _browserZoom: browserZoomDecision,
     _gestureZoom: gestureZoomDecision
+  };
+
+  // --- File-drop guard (cycle 268) ---
+  // No dragover/drop handler existed anywhere, so dropping any
+  // file on the game window — including the save .json the
+  // player meant to import — made the browser navigate away
+  // to the file and lose the session. Block that navigation
+  // everywhere; a dropped save file is routed into the same
+  // import flow as the file picker (game.js listens for
+  // kotoba:save-file-drop, and a drop before game.js loads is
+  // stashed for it). Text drops into editable fields stay
+  // native editing.
+  /*DROP-CORE-START*/
+  function fileDropDecision(types, tagName, isContentEditable) {
+    var list = types ? Array.prototype.slice.call(types) : [];
+    if (list.indexOf('Files') !== -1) return 'import';
+    var tag = String(tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || isContentEditable) {
+      return 'allow';
+    }
+    return 'block';
+  }
+  function pickSaveDropFile(files) {
+    var list = files ? Array.prototype.slice.call(files) : [];
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i] || {};
+      var name = String(f.name || '').toLowerCase();
+      var type = String(f.type || '').toLowerCase();
+      if (/\.json$/.test(name) || type === 'application/json') return f;
+    }
+    return null;
+  }
+  /*DROP-CORE-END*/
+  function dropHasFiles(e) {
+    var types = e.dataTransfer && e.dataTransfer.types;
+    return !!types && Array.prototype.indexOf.call(types, 'Files') !== -1;
+  }
+  document.addEventListener('dragover', function (e) {
+    if (!dropHasFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('drop', function (e) {
+    var info = menuTargetInfo(e);
+    var decision = fileDropDecision(
+      e.dataTransfer && e.dataTransfer.types,
+      info && info.tag, info && info.editable);
+    if (decision === 'allow') return;
+    e.preventDefault();
+    if (decision !== 'import') return;
+    var file = pickSaveDropFile(e.dataTransfer && e.dataTransfer.files);
+    var detail = file ? { file: file } : { rejected: true };
+    window.KotobaPendingSaveDrop = detail;
+    window.dispatchEvent(new CustomEvent('kotoba:save-file-drop',
+      { detail: detail }));
+  });
+  window.KotobaDropGuard = {
+    _fileDrop: fileDropDecision,
+    _pickSaveDropFile: pickSaveDropFile
   };
 
   // --- Service Worker ---

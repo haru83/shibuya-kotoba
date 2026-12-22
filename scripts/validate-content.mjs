@@ -6152,6 +6152,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 267 review keyboard guard checked');
 }
 
+// Cycle 268: file-drop navigation guard + dropped save file
+// routed into the import flow.
+{
+  const boot = readFileSync(join(root, 'game/js/boot-loader.js'), 'utf8');
+  for (const marker of ['function fileDropDecision(types, tagName, isContentEditable)',
+    'function pickSaveDropFile(files)',
+    "document.addEventListener('dragover'",
+    "document.addEventListener('drop'",
+    "'kotoba:save-file-drop'",
+    '_fileDrop: fileDropDecision']) {
+    if (!boot.includes(marker)) fatal.push(`game/js/boot-loader.js: cycle 268 marker missing ${marker}`);
+  }
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function handleSaveDrop(detail)',
+    "window.addEventListener('kotoba:save-file-drop'",
+    'offerImport(JSON.parse(t), btnSaveImport)']) {
+    if (!game.includes(marker)) fatal.push(`game/js/game.js: cycle 268 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  if (!en.includes('"저장 파일(.json)만 가져올 수 있어요.": "Only save files (.json) can be imported."')) {
+    fatal.push('game/js/locales/en.js: cycle 268 drop label missing');
+  }
+  console.log('cycle 268 file-drop guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
