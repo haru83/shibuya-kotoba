@@ -4516,6 +4516,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 197 comment/answer pagination checked (asc keyset, in-place lists)');
 }
 
+// Cycle 198: feed counts must be exact past 1000 combined side
+// rows — embedded aggregates in the main query, range-paged side
+// aggregation as fallback, likedByMe/helpedByMe from the local
+// set. The old capped side queries must not come back.
+{
+  const diary = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  for (const marker of ['diary_likes(count),diary_comments(count)',
+      'dfEmbeddedCount', 'dfSideCounts', 'dfIsEmbedError',
+      'd.likedByMe = self.likedIds.has(d.id)']) {
+    if (!diary.includes(marker)) {
+      fatal.push(`diary-feed.js: cycle 198 exact-count marker missing: ${marker}`);
+    }
+  }
+  if (diary.includes('.limit(1000)')) {
+    fatal.push('diary-feed.js: cycle 198 capped count side query is back');
+  }
+  for (const marker of ['board_answers(count)', 'board_helpful(count)',
+      'a.helpedByMe = self.helpedIds.has(a.id)']) {
+    if (!board.includes(marker)) {
+      fatal.push(`board.js: cycle 198 exact-count marker missing: ${marker}`);
+    }
+  }
+  if (board.includes('.limit(1000)')) {
+    fatal.push('board.js: cycle 198 capped count side query is back');
+  }
+  console.log('cycle 198 exact feed counts checked (embedded aggregates + range fallback)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

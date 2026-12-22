@@ -1,3 +1,8 @@
+// Cycle 198: exact answer/helpful counts — the side queries were
+// capped at 1000 rows, undercounting once a page passed 1000
+// combined answers/helpful marks and possibly unsetting
+// helpedByMe. Counts now come from embedded aggregates
+// (board_answers(count)) with a range-paged fallback.
 // Cycle 197: answer pagination — answers used to stop at the
 // oldest 100, so a newer accepted/helpful answer could be
 // invisible while the post already showed 해결됨.
@@ -49,7 +54,7 @@
       note: h.clean(raw.note, BOARD_NOTE_MAX, true, filterFn),
       acceptedAnswerId: h.isUuid(raw.accepted_answer_id) ? raw.accepted_answer_id : null,
       createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
-      answerCount: 0
+      answerCount: (h.embeddedCount && h.embeddedCount(raw, 'board_answers')) || 0
     };
   }
   function bdDecodeAnswer(raw, h, filterFn) {
@@ -62,7 +67,8 @@
       nickname: h.clampText(raw.nickname, 12, false) || '게스트',
       body: body,
       createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
-      helpfulCount: 0, helpedByMe: false
+      helpfulCount: (h.embeddedCount && h.embeddedCount(raw, 'board_helpful')) || 0,
+      helpedByMe: false
     };
   }
   function bdWithTimeout(promise, ms) {
@@ -96,8 +102,20 @@
   // Fetches LIMIT+1 rows so hasMore is exact.
   BoardClient.prototype.fetchPosts = function (cursor) {
     var self = this;
+    return this._fetchPosts(cursor, true).then(function (res) {
+      if (res.ok || !(self.h.isEmbedError && self.h.isEmbedError(res.error))) {
+        return res.ok ? res : self._fail(res.error);
+      }
+      return self._fetchPosts(cursor, false).then(function (retry) {
+        return retry.ok ? retry : self._fail(retry.error);
+      });
+    });
+  };
+  BoardClient.prototype._fetchPosts = function (cursor, withCounts) {
+    var self = this;
     var query = this.client.from('board_posts')
-      .select('id,nickname,kind,sentence,note,accepted_answer_id,created_at')
+      .select('id,nickname,kind,sentence,note,accepted_answer_id,created_at' +
+        (withCounts ? ',board_answers(count)' : ''))
       .order('created_at', { ascending: false })
       .order('id', { ascending: false });
     var filter = this.h.cursorFilter ? this.h.cursorFilter(cursor) : null;
@@ -105,7 +123,7 @@
     return bdWithTimeout(query
       .limit(BOARD_LIST_LIMIT + 1)
       .then(function (res) {
-        if (res.error) return self._fail(res.error);
+        if (res.error) return { ok: false, error: res.error };
         var raw = res.data || [];
         var hasMore = raw.length > BOARD_LIST_LIMIT;
         var pageRows = raw.slice(0, BOARD_LIST_LIMIT);
@@ -115,32 +133,42 @@
         var posts = pageRows
           .map(function (r) { return bdDecodePost(r, self.h, self.filterFn); })
           .filter(Boolean);
-        if (!posts.length) {
-          return { ok: true, posts: posts, hasMore: hasMore, nextCursor: nextCursor };
-        }
-        var byId = {};
-        posts.forEach(function (p) { byId[p.id] = p; });
-        return self.client.from('board_answers').select('post_id')
-          .in('post_id', posts.map(function (p) { return p.id; })).limit(1000)
-          .then(function (ans) {
-            if (!ans.error && Array.isArray(ans.data)) {
-              ans.data.forEach(function (row) {
-                if (byId[row.post_id]) byId[row.post_id].answerCount += 1;
-              });
+        var done = { ok: true, posts: posts, hasMore: hasMore, nextCursor: nextCursor };
+        var embedOk = withCounts && pageRows.every(function (r) {
+          return Array.isArray(r.board_answers);
+        });
+        if (embedOk || !posts.length || !self.h.sideCounts) return done;
+        return self.h.sideCounts(self.client, 'board_answers', 'post_id',
+          posts.map(function (p) { return p.id; }))
+          .then(function (counts) {
+            if (counts) {
+              posts.forEach(function (p) { p.answerCount = counts[p.id] || 0; });
             }
-            return { ok: true, posts: posts, hasMore: hasMore, nextCursor: nextCursor };
+            return done;
           });
       })
-      .catch(function (e) { return self._fail(e); }), this.timeoutMs)
-      .catch(function (e) { return self._fail(e); });
+      .catch(function (e) { return { ok: false, error: e }; }), this.timeoutMs)
+      .catch(function (e) { return { ok: false, error: e }; });
   };
   // cursor (optional): {createdAt, id} of the last answer shown;
   // ascending keyset page, PAGE+1 for exact hasMore (cycle 197).
   BoardClient.prototype.fetchAnswers = function (postId, cursor) {
     var self = this;
     if (!this.h.isUuid(postId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this._fetchAnswers(postId, cursor, true).then(function (res) {
+      if (res.ok || !(self.h.isEmbedError && self.h.isEmbedError(res.error))) {
+        return res.ok ? res : self._fail(res.error);
+      }
+      return self._fetchAnswers(postId, cursor, false).then(function (retry) {
+        return retry.ok ? retry : self._fail(retry.error);
+      });
+    });
+  };
+  BoardClient.prototype._fetchAnswers = function (postId, cursor, withCounts) {
+    var self = this;
     var query = this.client.from('board_answers')
-      .select('id,post_id,nickname,body,created_at')
+      .select('id,post_id,nickname,body,created_at' +
+        (withCounts ? ',board_helpful(count)' : ''))
       .eq('post_id', postId)
       .order('created_at', { ascending: true })
       .order('id', { ascending: true });
@@ -149,7 +177,7 @@
     return bdWithTimeout(query
       .limit(BOARD_ANSWER_PAGE + 1)
       .then(function (res) {
-        if (res.error) return self._fail(res.error);
+        if (res.error) return { ok: false, error: res.error };
         var raw = res.data || [];
         var hasMore = raw.length > BOARD_ANSWER_PAGE;
         var pageRows = raw.slice(0, BOARD_ANSWER_PAGE);
@@ -159,27 +187,26 @@
         var answers = pageRows
           .map(function (r) { return bdDecodeAnswer(r, self.h, self.filterFn); })
           .filter(Boolean);
-        if (!answers.length) {
-          return { ok: true, answers: answers, hasMore: hasMore, nextCursor: nextCursor };
-        }
-        var byId = {};
-        answers.forEach(function (a) { byId[a.id] = a; });
-        return self.client.from('board_helpful').select('answer_id')
-          .in('answer_id', answers.map(function (a) { return a.id; })).limit(1000)
-          .then(function (help) {
-            if (!help.error && Array.isArray(help.data)) {
-              help.data.forEach(function (row) {
-                var a = byId[row.answer_id];
-                if (!a) return;
-                a.helpfulCount += 1;
-                if (self.helpedIds.has(a.id)) a.helpedByMe = true;
-              });
+        // helpedByMe is local state (cycle 189), not side rows.
+        answers.forEach(function (a) {
+          a.helpedByMe = self.helpedIds.has(a.id);
+        });
+        var done = { ok: true, answers: answers, hasMore: hasMore, nextCursor: nextCursor };
+        var embedOk = withCounts && pageRows.every(function (r) {
+          return Array.isArray(r.board_helpful);
+        });
+        if (embedOk || !answers.length || !self.h.sideCounts) return done;
+        return self.h.sideCounts(self.client, 'board_helpful', 'answer_id',
+          answers.map(function (a) { return a.id; }))
+          .then(function (counts) {
+            if (counts) {
+              answers.forEach(function (a) { a.helpfulCount = counts[a.id] || 0; });
             }
-            return { ok: true, answers: answers, hasMore: hasMore, nextCursor: nextCursor };
+            return done;
           });
       })
-      .catch(function (e) { return self._fail(e); }), this.timeoutMs)
-      .catch(function (e) { return self._fail(e); });
+      .catch(function (e) { return { ok: false, error: e }; }), this.timeoutMs)
+      .catch(function (e) { return { ok: false, error: e }; });
   };
   // entry: {kind, sentence, note}. Returns {ok, id, token}.
   BoardClient.prototype.createPost = function (entry) {

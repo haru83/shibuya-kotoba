@@ -1,3 +1,9 @@
+// Cycle 198: exact feed counts — side queries capped at 1000 rows
+// (explicit limit, or PostgREST's default max) undercounted likes/
+// comments once a page's diaries passed 1000 combined, and could
+// even unset likedByMe. Counts now come from embedded aggregates
+// (diary_likes(count)) in the main query, with a range-paged side
+// query fallback if the embed is unavailable.
 // Cycle 197: comment/answer pagination — comments used to stop
 // at the oldest 100 (asc + limit 100), so newer comments, their
 // delete buttons and the true count became unreachable.
@@ -65,6 +71,13 @@
     return code === '42P01' || code === 'PGRST205' || code === 'PGRST202' ||
       /does not exist|could not find the table|schema cache/i.test(msg);
   }
+  // Embedded-aggregate rejection (relationship/column not in the
+  // schema cache) is worth one plain retry; a timeout or network
+  // failure is not — retrying would just double the wait.
+  function dfIsEmbedError(error) {
+    if (!error || dfIsMissingSchema(error)) return false;
+    return /^(PGRST|42)/.test(String(error.code || ''));
+  }
   function dfIsRateLimited(error) {
     if (!error) return false;
     return /rate_limited/i.test(String(error.message || ''));
@@ -117,6 +130,56 @@
       return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
     });
   }
+  // PostgREST embedded aggregate: select('...,diary_likes(count)')
+  // returns diary_likes: [{count: N}] computed server-side, so the
+  // count is exact no matter how many rows exist (cycle 198).
+  function dfEmbeddedCount(raw, key) {
+    var v = raw && raw[key];
+    if (!Array.isArray(v) || !v.length) return null;
+    var c = v[0] && v[0].count;
+    return typeof c === 'number' && Number.isFinite(c) && c >= 0
+      ? Math.floor(c) : null;
+  }
+  // Fallback exact counts when the embedded aggregate is rejected
+  // (e.g. relationship not in the schema cache): page the side
+  // table with range() until a short page, instead of one capped
+  // query. Ordering by the parent column keeps groups contiguous,
+  // so per-parent counts stay exact across page boundaries.
+  // Resolves to {parentId: count}, or null on any error (counts
+  // are best-effort; the feed itself must still show).
+  var DF_SIDE_PAGE = 1000;
+  var DF_SIDE_MAX_PAGES = 100;
+  function dfSideCounts(client, table, col, ids) {
+    var counts = {};
+    ids.forEach(function (id) { counts[id] = 0; });
+    var page = 0;
+    function step() {
+      var from = page * DF_SIDE_PAGE;
+      var query;
+      try {
+        query = client.from(table).select(col)
+
+          .in(col, ids)
+          .order(col, { ascending: true })
+          .range(from, from + DF_SIDE_PAGE - 1);
+      } catch (e) { return Promise.resolve(null); }
+      return query.then(function (res) {
+          if (res.error || !Array.isArray(res.data)) return null;
+          res.data.forEach(function (row) {
+            if (Object.prototype.hasOwnProperty.call(counts, row[col])) {
+              counts[row[col]] += 1;
+            }
+          });
+          page += 1;
+          if (res.data.length === DF_SIDE_PAGE && page < DF_SIDE_MAX_PAGES) {
+            return step();
+          }
+          return counts;
+        })
+        .catch(function () { return null; });
+    }
+    return step();
+  }
   function dfRandomToken(randomBytes) {
     var bytes;
     if (typeof randomBytes === 'function') bytes = randomBytes(24);
@@ -155,7 +218,9 @@
       body: body,
       score: score,
       createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
-      likeCount: 0, commentCount: 0, likedByMe: false
+      likeCount: dfEmbeddedCount(raw, 'diary_likes') || 0,
+      commentCount: dfEmbeddedCount(raw, 'diary_comments') || 0,
+      likedByMe: false
     };
   }
   function dfDecodeComment(raw, filterFn) {
@@ -205,8 +270,24 @@
   // from a full page.
   DiaryFeedClient.prototype.fetchFeed = function (cursor) {
     var self = this;
+    return this._fetchFeed(cursor, true).then(function (res) {
+      // Embedded counts rejected (relationship missing from the
+      // schema cache): retry once without them and aggregate via
+      // the range-paged fallback. A missing table is not retried:
+      // the plain query would fail the same way ("preparing").
+      if (res.ok || !dfIsEmbedError(res.error)) {
+        return res.ok ? res : self._fail(res.error);
+      }
+      return self._fetchFeed(cursor, false).then(function (retry) {
+        return retry.ok ? retry : self._fail(retry.error);
+      });
+    });
+  };
+  DiaryFeedClient.prototype._fetchFeed = function (cursor, withCounts) {
+    var self = this;
     var query = this.client.from('diaries')
-      .select('id,nickname,prompt,body,score,created_at')
+      .select('id,nickname,prompt,body,score,created_at' +
+        (withCounts ? ',diary_likes(count),diary_comments(count)' : ''))
       .order('created_at', { ascending: false })
       .order('id', { ascending: false });
     var filter = dfCursorFilter(cursor);
@@ -214,7 +295,7 @@
     return dfWithTimeout(query
       .limit(DIARY_FEED_LIMIT + 1)
       .then(function (res) {
-        if (res.error) return self._fail(res.error);
+        if (res.error) return { ok: false, error: res.error };
         var raw = res.data || [];
         var hasMore = raw.length > DIARY_FEED_LIMIT;
         var pageRows = raw.slice(0, DIARY_FEED_LIMIT);
@@ -224,38 +305,32 @@
         var diaries = pageRows
           .map(function (r) { return dfDecodeDiary(r, self.filterFn); })
           .filter(Boolean);
-        if (!diaries.length) {
-          return { ok: true, diaries: diaries, hasMore: hasMore, nextCursor: nextCursor };
-        }
+        // likedByMe is local state (cycle 189): never derive it
+        // from side rows, which a row cap could truncate away.
+        diaries.forEach(function (d) {
+          d.likedByMe = self.likedIds.has(d.id);
+        });
+        var done = { ok: true, diaries: diaries, hasMore: hasMore, nextCursor: nextCursor };
+        // Embed keys absent from the rows (stripped somewhere):
+        // fall through to the exact side aggregation.
+        var embedOk = withCounts && pageRows.every(function (r) {
+          return Array.isArray(r.diary_likes) && Array.isArray(r.diary_comments);
+        });
+        if (embedOk || !diaries.length) return done;
         var ids = diaries.map(function (d) { return d.id; });
-        var byId = {};
-        diaries.forEach(function (d) { byId[d.id] = d; });
         return Promise.all([
-          self.client.from('diary_likes').select('diary_id').in('diary_id', ids),
-          self.client.from('diary_comments').select('diary_id').in('diary_id', ids).limit(1000)
+          dfSideCounts(self.client, 'diary_likes', 'diary_id', ids),
+          dfSideCounts(self.client, 'diary_comments', 'diary_id', ids)
         ]).then(function (parts) {
-          // Counts are best-effort: a failed side query still shows
-          // the feed itself.
-          var likes = parts[0], comments = parts[1];
-          if (!likes.error && Array.isArray(likes.data)) {
-            likes.data.forEach(function (row) {
-              var d = byId[row.diary_id];
-              if (!d) return;
-              d.likeCount += 1;
-              if (self.likedIds.has(d.id)) d.likedByMe = true;
-            });
-          }
-          if (!comments.error && Array.isArray(comments.data)) {
-            comments.data.forEach(function (row) {
-              var d = byId[row.diary_id];
-              if (d) d.commentCount += 1;
-            });
-          }
-          return { ok: true, diaries: diaries, hasMore: hasMore, nextCursor: nextCursor };
+          diaries.forEach(function (d) {
+            if (parts[0]) d.likeCount = parts[0][d.id] || 0;
+            if (parts[1]) d.commentCount = parts[1][d.id] || 0;
+          });
+          return done;
         });
       })
-      .catch(function (e) { return self._fail(e); }), this.timeoutMs)
-      .catch(function (e) { return self._fail(e); });
+      .catch(function (e) { return { ok: false, error: e }; }), this.timeoutMs)
+      .catch(function (e) { return { ok: false, error: e }; });
   };
   // cursor (optional): {createdAt, id} of the last comment shown.
   // Fetches PAGE+1 rows so hasMore is exact (cycle 197).
@@ -404,11 +479,13 @@
     COMMENT_COOLDOWN_MS: DIARY_COMMENT_COOLDOWN_MS,
     clampText: dfClampText, clean: dfClean, isUuid: dfIsUuid,
     isMissingSchema: dfIsMissingSchema, isRateLimited: dfIsRateLimited,
+    isEmbedError: dfIsEmbedError,
     randomToken: dfRandomToken, sha256Hex: dfSha256Hex,
     decodeDiary: dfDecodeDiary, decodeComment: dfDecodeComment,
     validCursor: dfValidCursor, cursorFilter: dfCursorFilter,
     cursorFilterAsc: dfCursorFilterAsc,
     mergePage: dfMergePage, mergePageAsc: dfMergePageAsc,
+    embeddedCount: dfEmbeddedCount, sideCounts: dfSideCounts,
     Client: DiaryFeedClient
   };
   /*DIARY-CORE-END*/
