@@ -6228,6 +6228,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 271 app-shortcut guard checked');
 }
 
+// Cycle 272: fullscreen toggle in the controls panel.
+{
+  const pwa = readFileSync(join(root, 'game/js/pwa-install.js'), 'utf8');
+  for (const marker of ['function fullscreenDecision(input)',
+    'function initFullscreen()',
+    "document.addEventListener('fullscreenchange', renderFullscreen)",
+    '_fullscreenDecision: fullscreenDecision']) {
+    if (!pwa.includes(marker)) fatal.push(`game/js/pwa-install.js: cycle 272 marker missing ${marker}`);
+  }
+  const indexHtml = readFileSync(join(root, 'game/index.html'), 'utf8');
+  if (!indexHtml.includes('id="btn-fullscreen"')) {
+    fatal.push('game/index.html: cycle 272 btn-fullscreen missing');
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"전체화면 켜기"', '"전체화면 끄기"', '"전체화면 전환"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 272 entry missing ${key}`);
+  }
+  console.log('cycle 272 fullscreen guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

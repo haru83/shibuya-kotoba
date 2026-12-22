@@ -132,6 +132,18 @@
     });
     return kept.length ? '?' + kept.join('&') : '';
   }
+
+  // Cycle 272: fullscreen toggle. Browser chrome eats a strip of
+  // the play field on phones and desktop windows alike, and there
+  // was no way in. An installed app is already chromeless, and
+  // iPhone Safari has no element fullscreen at all, so both hide
+  // the button instead of offering a dead control.
+  function fullscreenDecision(input) {
+    var o = input || {};
+    if (o.standalone) return 'standalone';
+    if (!o.supported) return 'unsupported';
+    return o.active ? 'exit' : 'enter';
+  }
   /*PWA-INSTALL-CORE-END*/
 
   function loadState() {
@@ -248,7 +260,66 @@
     });
   }
 
+  // Cycle 272 wiring: one button in the controls panel. Standard
+  // API plus the webkit prefix iPad Safari still needs; the label
+  // follows fullscreenchange so Esc / swipe exits stay in sync.
+  function initFullscreen() {
+    var btn = document.getElementById('btn-fullscreen');
+    if (!btn) return;
+    var label = btn.querySelector('span') || btn;
+    function activeElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+    function supported() {
+      var el = document.documentElement;
+      return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen)
+        && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
+    }
+    function renderFullscreen() {
+      var decision = fullscreenDecision({
+        standalone: isStandalone(),
+        supported: supported(),
+        active: !!activeElement()
+      });
+      if (decision === 'standalone' || decision === 'unsupported') {
+        btn.classList.add('hidden');
+        return decision;
+      }
+      btn.classList.remove('hidden');
+      label.textContent = decision === 'exit' ? '전체화면 끄기' : '전체화면 켜기';
+      btn.classList.toggle('active', decision === 'exit');
+      btn.setAttribute('aria-pressed', String(decision === 'exit'));
+      return decision;
+    }
+    btn.addEventListener('click', function () {
+      var decision = renderFullscreen();
+      try {
+        var result = null;
+        if (decision === 'enter') {
+          var el = document.documentElement;
+          result = el.requestFullscreen
+            ? el.requestFullscreen() : el.webkitRequestFullscreen();
+        } else if (decision === 'exit') {
+          result = document.exitFullscreen
+            ? document.exitFullscreen() : document.webkitExitFullscreen();
+        }
+        if (result && typeof result.catch === 'function') {
+          result.catch(function () {
+            if (window.KotobaGame && window.KotobaGame.showToast) {
+              window.KotobaGame.showToast('전체화면을 시작할 수 없어요.', 3200);
+            }
+            renderFullscreen();
+          });
+        }
+      } catch (e) { renderFullscreen(); }
+    });
+    document.addEventListener('fullscreenchange', renderFullscreen);
+    document.addEventListener('webkitfullscreenchange', renderFullscreen);
+    renderFullscreen();
+  }
+
   function init() {
+    initFullscreen();
     card = document.getElementById('pwa-install-card');
     if (!card) return;
     actionBtn = document.getElementById('btn-pwa-install');
@@ -394,7 +465,8 @@
     _badgeState: function () { return lastBadgeApplied; },
     _shortcutTargetDecision: shortcutTargetDecision,
     _stripShortcutParam: stripShortcutParam,
-    _shortcutTarget: function () { return shortcutTarget; }
+    _shortcutTarget: function () { return shortcutTarget; },
+    _fullscreenDecision: fullscreenDecision
   };
 
   if (document.readyState === 'loading') {
