@@ -5891,6 +5891,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 256 maxLength units guard checked');
 }
 
+// Cycle 257: iOS Safari auto-zooms on focus when a text input's
+// font-size is under 16px and never zooms back out. The nickname
+// (13px), chat (14px) and diary-comment/board (14px) class rules
+// outranked the :where() 16px floor; the cycle 257 block must keep
+// flooring them at 16px (font-scale growth above the floor).
+{
+  const css = readFileSync(join(root, 'game/css/style.css'), 'utf8');
+  const marker = '.mp-nick-row input, .mp-chat-row input, .diary-comment-input';
+  if (!css.includes(marker) ||
+      !css.includes('font-size: max(16px, calc(16px * var(--ui-font-scale, 1)));')) {
+    fatal.push('game/css/style.css: cycle 257 input font floor missing');
+  }
+  console.log('cycle 257 input font floor guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
