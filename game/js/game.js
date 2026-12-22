@@ -7480,6 +7480,8 @@
   const bgmVolInput = document.getElementById('bgm-vol');
   const bgmVolVal = document.getElementById('bgm-vol-val');
   const sfxVolInput = document.getElementById('sfx-vol');
+  const voiceRateInput = document.getElementById('voice-rate');
+  const voiceRateVal = document.getElementById('voice-rate-val');
   const sfxVolVal = document.getElementById('sfx-vol-val');
   const FONT_STEP_LABELS = ['보통', '크게', '아주 크게'];
   const COMBAT_ASSIST_LABELS = ['표준', '어시스트', '강한 어시스트'];
@@ -7537,6 +7539,11 @@
       if (bgmVolVal) bgmVolVal.textContent = Math.round(v.bgm * 100) + '%';
       if (sfxVolInput) sfxVolInput.value = String(v.sfx);
       if (sfxVolVal) sfxVolVal.textContent = Math.round(v.sfx * 100) + '%';
+    }
+    if (Sound.getVoiceRate) {
+      const rate = Sound.getVoiceRate();
+      if (voiceRateInput) voiceRateInput.value = String(rate);
+      if (voiceRateVal) voiceRateVal.textContent = rate.toFixed(2) + '×';
     }
   }
   renderControlsSettings();
@@ -7663,6 +7670,14 @@
     });
     sfxVolInput.addEventListener('change', () => Sound.ui());
   }
+  if (voiceRateInput) {
+    voiceRateInput.addEventListener('input', () => {
+      const rate = Sound.setVoiceRate
+        ? Sound.setVoiceRate(parseFloat(voiceRateInput.value)) : 1;
+      if (voiceRateVal) voiceRateVal.textContent = rate.toFixed(2) + '×';
+    });
+    voiceRateInput.addEventListener('change', () => Sound.ui());
+  }
   const btnControlsReset = document.getElementById('btn-controls-reset');
   if (btnControlsReset) {
     btnControlsReset.addEventListener('click', () => {
@@ -7680,6 +7695,7 @@
       wakeHudChrome();
       updateHudChrome();
       if (Sound.setVolumes) Sound.setVolumes(1, 1);
+      if (Sound.setVoiceRate) Sound.setVoiceRate(1);
       if (state.mode === 'world') state.cam.dist = def.camDist;
       applyAccessibilitySettings();
       renderControlsSettings();

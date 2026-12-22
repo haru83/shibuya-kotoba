@@ -7,15 +7,29 @@
   // listening survives turning the music down). Persisted 0..1.
   let bgmVol = 1;
   let sfxVol = 1;
+  // Cycle 265: voice speed. Recorded MP3s and browser TTS both ran
+  // at one fixed rate (TTS 1.02), so a learner who could not catch
+  // a line had no way to hear it slower -- the single most common
+  // listening-study control. 0.6x..1.25x, default 1, persisted with
+  // the volumes; pitch is preserved on MP3 playback.
+  /*VOICE-RATE-CORE-START*/
+  function normalizeVoiceRate(v) {
+    var n = Number(v);
+    if (!Number.isFinite(n)) return 1;
+    return Math.max(0.6, Math.min(1.25, Math.round(n * 20) / 20));
+  }
+  /*VOICE-RATE-CORE-END*/
+  let voiceRate = 1;
   try {
     const v = JSON.parse(localStorage.getItem('kotoba_volumes_v1') || 'null');
     if (v && typeof v === 'object') {
       if (Number.isFinite(v.bgm)) bgmVol = Math.max(0, Math.min(1, v.bgm));
       if (Number.isFinite(v.sfx)) sfxVol = Math.max(0, Math.min(1, v.sfx));
+      voiceRate = normalizeVoiceRate(v.voiceRate);
     }
   } catch (e) {}
   function saveVolumes() {
-    try { localStorage.setItem('kotoba_volumes_v1', JSON.stringify({ bgm: bgmVol, sfx: sfxVol })); } catch (e) {}
+    try { localStorage.setItem('kotoba_volumes_v1', JSON.stringify({ bgm: bgmVol, sfx: sfxVol, voiceRate: voiceRate })); } catch (e) {}
   }
   let sfxGain = null;
   let musicGain = null;   // BGM bus (ducked under voices)
@@ -160,12 +174,16 @@
   // 8-second no-progress stall check for MP3s that started then froze.
   // Hidden/paused time never counts (cycle 223 pause must not trip it).
   /*VOICE-WATCHDOG-CORE-START*/
-  function voiceWatchdogMs(textLength, durationSec) {
+  function voiceWatchdogMs(textLength, durationSec, rate) {
+    // Cycle 265: slower playback stretches the real duration, so
+    // the deadline scales by 1/rate or the watchdog would cut a
+    // 0.6x line off and fall back to TTS mid-sentence.
+    const r = normalizeVoiceRate(rate === undefined ? 1 : rate);
     if (Number.isFinite(durationSec) && durationSec > 0) {
-      return Math.min(90000, Math.max(6000, durationSec * 1000 + 5000));
+      return Math.min(150000, Math.max(6000, durationSec * 1000 / r + 5000));
     }
     const chars = Math.max(0, Math.floor(Number(textLength) || 0));
-    return Math.min(60000, Math.max(10000, 8000 + chars * 500));
+    return Math.min(100000, Math.max(10000, (8000 + chars * 500) / r));
   }
   function voiceWatchdogAction(hidden, elapsedMs, deadlineMs, sinceProgressMs, hasProgressSignal) {
     if (hidden) return 'wait';
@@ -179,7 +197,7 @@
     const wd = {
       chan,
       startedAt: Date.now(),
-      deadlineMs: voiceWatchdogMs(text ? String(text).length : 0, NaN),
+      deadlineMs: voiceWatchdogMs(text ? String(text).length : 0, NaN, voiceRate),
       lastProgress: null,
       lastProgressAt: Date.now(),
       lastCheckAt: Date.now(),
@@ -195,7 +213,7 @@
         if (wd.cleared) return;
         // Metadata arrived: the remaining playback is bounded by the
         // real duration, not the text-length estimate.
-        wd.deadlineMs = (Date.now() - wd.startedAt) + voiceWatchdogMs(0, durationSec);
+        wd.deadlineMs = (Date.now() - wd.startedAt) + voiceWatchdogMs(0, durationSec, voiceRate);
       },
     };
     const check = () => {
@@ -394,7 +412,7 @@
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'ja-JP';
-      u.rate = 1.02;
+      u.rate = 1.02 * voiceRate;
       u.volume = sfxVol;
       let handled = false;
       const done = () => {
@@ -439,6 +457,8 @@
     try {
       const a = new Audio(audioUrl);
       a.volume = sfxVol;
+      a.playbackRate = voiceRate;
+      try { a.preservesPitch = true; } catch (e) {}
       activeAudio = a;
       let handled = false;
       let watchdog = null;
@@ -775,6 +795,16 @@
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
+    getVoiceRate: () => voiceRate,
+    setVoiceRate: (v) => {
+      voiceRate = normalizeVoiceRate(v);
+      saveVolumes();
+      if (activeAudio) {
+        try { activeAudio.playbackRate = voiceRate; activeAudio.preservesPitch = true; } catch (e) {}
+      }
+      return voiceRate;
+    },
+    _normalizeVoiceRate: normalizeVoiceRate,
     setVolumes: (bgm, sfx) => {
       if (Number.isFinite(bgm)) bgmVol = Math.max(0, Math.min(1, bgm));
       if (Number.isFinite(sfx)) sfxVol = Math.max(0, Math.min(1, sfx));

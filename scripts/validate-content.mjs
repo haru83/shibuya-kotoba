@@ -6070,6 +6070,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 264 japanese lang guard checked');
 }
 
+// Cycle 265: voice speed. MP3s and TTS ran at one fixed rate, so a
+// learner who missed a line could not hear it slower.
+{
+  const src = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  const markers = [
+    'function normalizeVoiceRate(v)',
+    'voiceRate = normalizeVoiceRate(v.voiceRate);',
+    'u.rate = 1.02 * voiceRate;',
+    'a.playbackRate = voiceRate;',
+    'a.preservesPitch = true;',
+    'voiceWatchdogMs(text ? String(text).length : 0, NaN, voiceRate)',
+    'getVoiceRate: () => voiceRate,',
+    'setVoiceRate: (v) => {',
+    '_normalizeVoiceRate: normalizeVoiceRate,'];
+  for (const marker of markers) {
+    if (!src.includes(marker)) fatal.push(`game/js/audio.js: cycle 265 marker missing ${marker}`);
+  }
+  const html = readFileSync(join(root, 'game/index.html'), 'utf8');
+  if (!html.includes('id="voice-rate"')) fatal.push('game/index.html: cycle 265 voice-rate slider missing');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes('Sound.setVoiceRate(parseFloat(voiceRateInput.value))')) {
+    fatal.push('game/js/game.js: cycle 265 voice-rate wiring missing');
+  }
+  console.log('cycle 265 voice rate guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
