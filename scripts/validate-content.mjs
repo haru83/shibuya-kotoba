@@ -5518,6 +5518,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 237 active clock guard checked');
 }
 
+// Cycle 238: toast dwell freezes while hidden -- the queue timer
+// kept advancing unseen during a phone call / app switch, so a
+// level-up / quest / reward toast shown just before hiding was
+// gone on return. Guard: remaining-dwell core + pause/resume +
+// visibility wiring stays in game.js.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['toastRemainingMs', 'TOAST-QUEUE-CORE-START',
+      'syncToastVisibility', 'toastQueue.pause()', 'toastQueue.resume()',
+      '_toastRemainingMs']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 238 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 238 toast pause guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

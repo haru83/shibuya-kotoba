@@ -2142,6 +2142,17 @@
   // and queue FIFO; ordinary feedback can replace ordinary feedback
   // after a short read window, and only the latest ordinary toast
   // waits behind important ones so bursts cannot build a stale line.
+  /*TOAST-QUEUE-CORE-START*/
+  // Cycle 238: remaining dwell of a scheduled toast advance.
+  // Garbage inputs collapse to 0 so a resume never waits forever.
+  function toastRemainingMs(delayMs, scheduledAtMs, nowMs) {
+    const delay = Number(delayMs);
+    const at = Number(scheduledAtMs);
+    const now = Number(nowMs);
+    if (!Number.isFinite(delay) || delay <= 0) return 0;
+    if (!Number.isFinite(at) || !Number.isFinite(now)) return delay;
+    return Math.min(delay, Math.max(0, delay - (now - at)));
+  }
   function toastPriority(msg, durMs, opts) {
     if (opts && opts.priority === 'high') return 1;
     if (opts && opts.priority === 'normal') return 0;
@@ -2157,9 +2168,51 @@
     let current = null;
     let queue = [];
     let timer = null;
+    // Cycle 238: hiding the page (phone call, app switch) used to
+    // keep the dwell timer running -- throttled, but it still
+    // advanced the queue unseen, so a level-up / quest / reward
+    // toast shown just before the call was gone on return and
+    // queued important toasts drained in the background. Pause
+    // freezes the remaining dwell; resume continues from it
+    // (with a short minimum so the current line is readable).
+    // Toasts enqueued while hidden display into the DOM but
+    // their dwell only starts on return.
+    let paused = false;
+    let pausedAt = 0;
+    let pendingDelay = null;
+    let scheduledAt = 0;
+    let scheduledDelay = 0;
     function schedule(delayMs) {
-      if (timer !== null) clearTimer(timer);
-      timer = setTimer(advance, Math.max(0, delayMs));
+      if (timer !== null) { clearTimer(timer); timer = null; }
+      if (paused) { pendingDelay = Math.max(0, delayMs); return; }
+      scheduledAt = now();
+      scheduledDelay = Math.max(0, delayMs);
+      timer = setTimer(advance, scheduledDelay);
+    }
+    function pause() {
+      if (paused) return false;
+      paused = true;
+      pausedAt = now();
+      if (timer !== null) {
+        pendingDelay = toastRemainingMs(scheduledDelay, scheduledAt, pausedAt);
+        clearTimer(timer);
+        timer = null;
+      }
+      return true;
+    }
+    function resume() {
+      if (!paused) return false;
+      paused = false;
+      const hiddenMs = Math.max(0, now() - pausedAt);
+      // Freeze the read-window clock too: elapsed checks in
+      // enqueue must not count the hidden span as reading time.
+      if (current) current.shownAt += hiddenMs;
+      if (current && pendingDelay !== null) {
+        const delay = Math.max(pendingDelay, 600);
+        pendingDelay = null;
+        schedule(delay);
+      }
+      return true;
     }
     function display(item) {
       current = { ...item, shownAt: now() };
@@ -2183,13 +2236,15 @@
       };
       if ((current && current.msg === text) || queue.some((q) => q.msg === text)) return false;
       if (!current) { display(item); return true; }
-      const elapsed = now() - current.shownAt;
+      const elapsed = Math.max(0, (paused ? pausedAt : now()) - current.shownAt);
       if (item.priority) {
         if (!current.priority) {
           queue = queue.filter((q) => q.priority);
           queue.push(item);
-          if (elapsed >= 900) advance();
-          else schedule(900 - elapsed);
+          // While hidden, never advance unseen: the pending
+          // advance fires shortly after return instead.
+          if (elapsed >= 900 && !paused) advance();
+          else schedule(Math.max(0, 900 - elapsed));
           return true;
         }
         const highQueued = queue.filter((q) => q.priority);
@@ -2216,12 +2271,16 @@
     }
     return {
       enqueue,
+      pause,
+      resume,
       snapshot: () => ({
         current: current ? { msg: current.msg, dur: current.dur, priority: current.priority } : null,
-        queue: queue.map((q) => ({ msg: q.msg, dur: q.dur, priority: q.priority }))
+        queue: queue.map((q) => ({ msg: q.msg, dur: q.dur, priority: q.priority })),
+        paused
       })
     };
   }
+  /*TOAST-QUEUE-CORE-END*/
   const toastQueue = createToastQueue({
     show: (msg) => {
       toastBanner.textContent = msg;
@@ -2232,6 +2291,17 @@
   function showToast(msg, durMs, opts) {
     return toastQueue.enqueue(msg, durMs, toastPriority(msg, durMs, opts));
   }
+  // Cycle 238: freeze toast dwell while the page is hidden so
+  // important lines survive a phone call / app switch. pageshow
+  // re-syncs after a bfcache restore.
+  function syncToastVisibility() {
+    if (document.visibilityState === 'hidden') toastQueue.pause();
+    else toastQueue.resume();
+  }
+  document.addEventListener('visibilitychange', syncToastVisibility);
+  window.addEventListener('pagehide', () => toastQueue.pause());
+  window.addEventListener('pageshow', syncToastVisibility);
+  syncToastVisibility();
 
   function haptic(ms) {
     if (!controlsSettings.haptics) return;
@@ -9113,7 +9183,9 @@
     _qualityNextIndex: qualityNextIndex,
     _toastPriority: toastPriority,
     _createToastQueue: createToastQueue,
+    _toastRemainingMs: toastRemainingMs,
     _toastSnapshot: () => toastQueue.snapshot(),
+    _showToast: showToast,
     _isUiPauseOpen: isUiPauseOpen,
     _pauseReasonStep: pauseReasonStep,
     _pauseReasons: () => pauseReasons.slice(),
