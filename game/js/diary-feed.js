@@ -1,0 +1,783 @@
+// Cycle 187: multiplayer stage 3 — diary sharing feed + comments
+// + likes (Supabase tables, anonymous guests, no auth).
+//
+// Writing-tab diaries can be shared to a public feed; anyone can
+// read, comment and like. Deleting your own diary/comment needs the
+// random delete token generated at insert time (only its SHA-256
+// hash is stored server-side, checked by security-definer RPCs —
+// see supabase-diary-schema.sql in the improvement folder).
+//
+// Until that SQL is applied the tables do not exist: every call
+// fails soft and the feed shows a "preparing" state instead of
+// breaking the game. Remote text renders via textContent only.
+(function () {
+  'use strict';
+
+  /*DIARY-CORE-START*/
+  var DIARY_BODY_MAX = 500;
+  var DIARY_PROMPT_MAX = 120;
+  var DIARY_COMMENT_MAX = 200;
+  var DIARY_FEED_LIMIT = 30;
+  var DIARY_SHARE_COOLDOWN_MS = 30000;
+  var DIARY_COMMENT_COOLDOWN_MS = 5000;
+
+  function dfClampText(raw, max, keepNewlines) {
+    var s = String(raw == null ? '' : raw)
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ');
+    if (keepNewlines) {
+      s = s.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ')
+        .replace(/\n{3,}/g, '\n\n');
+    } else {
+      s = s.replace(/\s+/g, ' ');
+    }
+    s = s.trim();
+    var chars = Array.from(s);
+    if (chars.length > max) s = chars.slice(0, max).join('').trim();
+    return s;
+  }
+  // Clean user text for sharing: clamp + profanity filter (the
+  // multiplayer core owns the word list; injected so this module
+  // stays testable and the list lives in one place).
+  function dfClean(raw, max, keepNewlines, filterFn) {
+    var s = dfClampText(raw, max, keepNewlines);
+    if (s && typeof filterFn === 'function') s = filterFn(s).trim();
+    return s;
+  }
+  function dfIsUuid(s) {
+    return typeof s === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+  }
+  // Missing table / schema cache / RPC: the SQL has not been
+  // applied yet. Anything else is a plain failure.
+  function dfIsMissingSchema(error) {
+    if (!error) return false;
+    var code = String(error.code || '');
+    var msg = String(error.message || '');
+    return code === '42P01' || code === 'PGRST205' || code === 'PGRST202' ||
+      /does not exist|could not find the table|schema cache/i.test(msg);
+  }
+  function dfIsRateLimited(error) {
+    if (!error) return false;
+    return /rate_limited/i.test(String(error.message || ''));
+  }
+  function dfRandomToken(randomBytes) {
+    var bytes;
+    if (typeof randomBytes === 'function') bytes = randomBytes(24);
+    else if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      bytes = crypto.getRandomValues(new Uint8Array(24));
+    } else {
+      bytes = new Uint8Array(24);
+      for (var i = 0; i < 24; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(bytes).map(function (b) {
+      return ('0' + (b & 255).toString(16)).slice(-2);
+    }).join('');
+  }
+  function dfSha256Hex(text) {
+    var subtle = typeof crypto !== 'undefined' && crypto.subtle;
+    if (!subtle) return Promise.reject(new Error('crypto unavailable'));
+    return subtle.digest('SHA-256', new TextEncoder().encode(text))
+      .then(function (buf) {
+        return Array.from(new Uint8Array(buf)).map(function (b) {
+          return ('0' + b.toString(16)).slice(-2);
+        }).join('');
+      });
+  }
+  // Remote rows are untrusted: validate + re-filter before render
+  // (a modified client must not push raw text into other DOMs).
+  function dfDecodeDiary(raw, filterFn) {
+    if (!raw || typeof raw !== 'object' || !dfIsUuid(raw.id)) return null;
+    var body = dfClean(raw.body, DIARY_BODY_MAX, true, filterFn);
+    if (!body) return null;
+    var score = typeof raw.score === 'number' && Number.isFinite(raw.score)
+      ? Math.max(0, Math.min(100, Math.round(raw.score))) : null;
+    return {
+      id: raw.id,
+      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
+      nickname: dfClampText(raw.nickname, 12, false) || '게스트',
+      prompt: dfClean(raw.prompt, DIARY_PROMPT_MAX, false, filterFn),
+      body: body,
+      score: score,
+      createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
+      likeCount: 0, commentCount: 0, likedByMe: false
+    };
+  }
+  function dfDecodeComment(raw, filterFn) {
+    if (!raw || typeof raw !== 'object' || !dfIsUuid(raw.id)) return null;
+    var body = dfClean(raw.body, DIARY_COMMENT_MAX, false, filterFn);
+    if (!body) return null;
+    return {
+      id: raw.id,
+      diaryId: dfIsUuid(raw.diary_id) ? raw.diary_id : '',
+      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
+      nickname: dfClampText(raw.nickname, 12, false) || '게스트',
+      body: body,
+      createdAt: typeof raw.created_at === 'string' ? raw.created_at : ''
+    };
+  }
+
+  function dfWithTimeout(promise, ms) {
+    return Promise.race([
+      promise,
+      new Promise(function (_, reject) {
+        setTimeout(function () { reject(new Error('timeout')); }, ms);
+      })
+    ]);
+  }
+  // Client over a supabase-js-like client (mocked in stub tests).
+  // opts: { client, authorId, getNickname, filterFn, hashFn,
+  //         randomBytes, now }
+  function DiaryFeedClient(opts) {
+    this.client = opts.client;
+    this.authorId = opts.authorId;
+    this.getNickname = opts.getNickname || function () { return '게스트'; };
+    this.filterFn = opts.filterFn || null;
+    this.hashFn = opts.hashFn || dfSha256Hex;
+    this.randomBytes = opts.randomBytes || null;
+    this.now = opts.now || function () { return Date.now(); };
+    this.timeoutMs = opts.timeoutMs || 10000;
+    this.lastShareAt = 0;
+    this.lastCommentAt = 0;
+  }
+  DiaryFeedClient.prototype._fail = function (error) {
+    if (dfIsMissingSchema(error)) return { ok: false, reason: 'preparing' };
+    if (dfIsRateLimited(error)) return { ok: false, reason: 'rate' };
+    return { ok: false, reason: 'error', error: error };
+  };
+  DiaryFeedClient.prototype.fetchFeed = function () {
+    var self = this;
+    return dfWithTimeout(this.client.from('diaries')
+      .select('id,author_id,nickname,prompt,body,score,created_at')
+      .order('created_at', { ascending: false })
+      .limit(DIARY_FEED_LIMIT)
+      .then(function (res) {
+        if (res.error) return self._fail(res.error);
+        var diaries = (res.data || [])
+          .map(function (r) { return dfDecodeDiary(r, self.filterFn); })
+          .filter(Boolean);
+        if (!diaries.length) return { ok: true, diaries: diaries };
+        var ids = diaries.map(function (d) { return d.id; });
+        var byId = {};
+        diaries.forEach(function (d) { byId[d.id] = d; });
+        return Promise.all([
+          self.client.from('diary_likes').select('diary_id,author_id').in('diary_id', ids),
+          self.client.from('diary_comments').select('diary_id').in('diary_id', ids).limit(1000)
+        ]).then(function (parts) {
+          // Counts are best-effort: a failed side query still shows
+          // the feed itself.
+          var likes = parts[0], comments = parts[1];
+          if (!likes.error && Array.isArray(likes.data)) {
+            likes.data.forEach(function (row) {
+              var d = byId[row.diary_id];
+              if (!d) return;
+              d.likeCount += 1;
+              if (row.author_id === self.authorId) d.likedByMe = true;
+            });
+          }
+          if (!comments.error && Array.isArray(comments.data)) {
+            comments.data.forEach(function (row) {
+              var d = byId[row.diary_id];
+              if (d) d.commentCount += 1;
+            });
+          }
+          return { ok: true, diaries: diaries };
+        });
+      })
+      .catch(function (e) { return self._fail(e); }), this.timeoutMs)
+      .catch(function (e) { return self._fail(e); });
+  };
+  DiaryFeedClient.prototype.fetchComments = function (diaryId) {
+    var self = this;
+    if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return dfWithTimeout(this.client.from('diary_comments')
+      .select('id,diary_id,author_id,nickname,body,created_at')
+      .eq('diary_id', diaryId)
+      .order('created_at', { ascending: true })
+      .limit(100)
+      .then(function (res) {
+        if (res.error) return self._fail(res.error);
+        return {
+          ok: true,
+          comments: (res.data || [])
+            .map(function (r) { return dfDecodeComment(r, self.filterFn); })
+            .filter(Boolean)
+        };
+      })
+      .catch(function (e) { return self._fail(e); }), this.timeoutMs)
+      .catch(function (e) { return self._fail(e); });
+  };
+  // entry: {prompt, body, score}. Returns {ok, diary, token} — the
+  // token stays on this device and is the only delete credential.
+  DiaryFeedClient.prototype.share = function (entry) {
+    var self = this;
+    var body = dfClean(entry && entry.body, DIARY_BODY_MAX, true, this.filterFn);
+    if (!body) return Promise.resolve({ ok: false, reason: 'empty' });
+    var now = this.now();
+    if (now - this.lastShareAt < DIARY_SHARE_COOLDOWN_MS) {
+      return Promise.resolve({ ok: false, reason: 'cooldown' });
+    }
+    var token = dfRandomToken(this.randomBytes);
+    return this.hashFn(token).then(function (hash) {
+      var score = entry && typeof entry.score === 'number' && Number.isFinite(entry.score)
+        ? Math.max(0, Math.min(100, Math.round(entry.score))) : null;
+      return self.client.from('diaries').insert({
+        author_id: self.authorId,
+        nickname: dfClampText(self.getNickname(), 12, false) || '게스트',
+        prompt: dfClean(entry && entry.prompt, DIARY_PROMPT_MAX, false, self.filterFn),
+        body: body,
+        score: score,
+        delete_token_hash: hash
+      }).select('id,created_at').single();
+    }).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      self.lastShareAt = self.now();
+      return { ok: true, id: res.data && res.data.id, token: token };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  DiaryFeedClient.prototype.comment = function (diaryId, rawBody) {
+    var self = this;
+    if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    var body = dfClean(rawBody, DIARY_COMMENT_MAX, false, this.filterFn);
+    if (!body) return Promise.resolve({ ok: false, reason: 'empty' });
+    var now = this.now();
+    if (now - this.lastCommentAt < DIARY_COMMENT_COOLDOWN_MS) {
+      return Promise.resolve({ ok: false, reason: 'cooldown' });
+    }
+    var token = dfRandomToken(this.randomBytes);
+    return this.hashFn(token).then(function (hash) {
+      return self.client.from('diary_comments').insert({
+        diary_id: diaryId,
+        author_id: self.authorId,
+        nickname: dfClampText(self.getNickname(), 12, false) || '게스트',
+        body: body,
+        delete_token_hash: hash
+      }).select('id,created_at').single();
+    }).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      self.lastCommentAt = self.now();
+      return {
+        ok: true,
+        comment: dfDecodeComment({
+          id: res.data && res.data.id, diary_id: diaryId,
+          author_id: self.authorId, nickname: self.getNickname(),
+          body: body, created_at: res.data && res.data.created_at
+        }, self.filterFn),
+        token: token
+      };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  DiaryFeedClient.prototype.like = function (diaryId, authorSecret) {
+    var self = this;
+    if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this.hashFn(authorSecret).then(function (hash) {
+      return self.client.from('diary_likes').insert({
+        diary_id: diaryId, author_id: self.authorId, author_token_hash: hash
+      });
+    }).then(function (res) {
+      if (res && res.error) {
+        // Already liked (PK conflict) is success from the UI's view.
+        if (String(res.error.code || '') === '23505') return { ok: true, already: true };
+        return self._fail(res.error);
+      }
+      return { ok: true };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  DiaryFeedClient.prototype.unlike = function (diaryId, authorSecret) {
+    var self = this;
+    if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this.client.rpc('unlike_diary', {
+      p_diary_id: diaryId, p_author_id: this.authorId, p_token: authorSecret
+    }).then(function (res) {
+      if (res.error) return self._fail(res.error);
+      return { ok: true, removed: res.data === true };
+    }).catch(function (e) { return self._fail(e); });
+  };
+  DiaryFeedClient.prototype.deleteDiary = function (diaryId, token) {
+    var self = this;
+    if (!dfIsUuid(diaryId) || !token) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this.client.rpc('delete_diary', { p_id: diaryId, p_token: token })
+      .then(function (res) {
+        if (res.error) return self._fail(res.error);
+        return { ok: true, removed: res.data === true };
+      })
+      .catch(function (e) { return self._fail(e); });
+  };
+  DiaryFeedClient.prototype.deleteComment = function (commentId, token) {
+    var self = this;
+    if (!dfIsUuid(commentId) || !token) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return this.client.rpc('delete_diary_comment', { p_id: commentId, p_token: token })
+      .then(function (res) {
+        if (res.error) return self._fail(res.error);
+        return { ok: true, removed: res.data === true };
+      })
+      .catch(function (e) { return self._fail(e); });
+  };
+
+  var DiaryCore = {
+    BODY_MAX: DIARY_BODY_MAX, PROMPT_MAX: DIARY_PROMPT_MAX,
+    COMMENT_MAX: DIARY_COMMENT_MAX, FEED_LIMIT: DIARY_FEED_LIMIT,
+    SHARE_COOLDOWN_MS: DIARY_SHARE_COOLDOWN_MS,
+    COMMENT_COOLDOWN_MS: DIARY_COMMENT_COOLDOWN_MS,
+    clampText: dfClampText, clean: dfClean, isUuid: dfIsUuid,
+    isMissingSchema: dfIsMissingSchema, isRateLimited: dfIsRateLimited,
+    randomToken: dfRandomToken, sha256Hex: dfSha256Hex,
+    decodeDiary: dfDecodeDiary, decodeComment: dfDecodeComment,
+    Client: DiaryFeedClient
+  };
+  /*DIARY-CORE-END*/
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = DiaryCore;
+    return;
+  }
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  // ---- Browser client ----
+  var config = window.KotobaMultiplayerConfig || {};
+  var configured = !!(config.supabaseUrl && config.supabaseAnonKey);
+  var SHARED_KEY = 'kotoba_diary_shared_v1';   // entryId -> {diaryId, token}
+  var COMMENT_TOKENS_KEY = 'kotoba_diary_comment_tokens_v1'; // commentId -> token
+  var AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1';
+
+  function loadJson(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function saveJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+  }
+  function authorId() {
+    try {
+      var id = localStorage.getItem('kotoba_mp_id');
+      if (id) return id;
+    } catch (e) { /* fall through */ }
+    return 'g-diary-guest';
+  }
+  function authorSecret() {
+    var s = null;
+    try { s = localStorage.getItem(AUTHOR_SECRET_KEY); } catch (e) { /* ignore */ }
+    if (!s) {
+      s = dfRandomToken();
+      try { localStorage.setItem(AUTHOR_SECRET_KEY, s); } catch (e) { /* ignore */ }
+    }
+    return s;
+  }
+  function sharedMap() {
+    var m = loadJson(SHARED_KEY, {});
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  }
+  function commentTokens() {
+    var m = loadJson(COMMENT_TOKENS_KEY, {});
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  }
+  function myDiaryTokens() {
+    // diaryId -> token, from the shared-entry map.
+    var out = {};
+    var m = sharedMap();
+    Object.keys(m).forEach(function (entryId) {
+      if (m[entryId] && m[entryId].diaryId) out[m[entryId].diaryId] = m[entryId].token;
+    });
+    return out;
+  }
+  function toast(msg) {
+    if (window.KotobaGame && window.KotobaGame.showToast) {
+      window.KotobaGame.showToast(msg);
+    }
+  }
+  function t(text) {
+    return window.KotobaI18n && window.KotobaI18n.t
+      ? window.KotobaI18n.t(text) : text;
+  }
+
+  var supabaseClient = null;
+  var feedClient = null;
+  var scriptVersion = '';
+  try {
+    var vm = document.currentScript && document.currentScript.src.match(/[?&]v=([^&]+)/);
+    if (vm) scriptVersion = '?v=' + vm[1];
+  } catch (e) { /* unversioned */ }
+  function loadSdk() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'js/lib/supabase.min.js' + scriptVersion;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('supabase sdk load failed')); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensureClient() {
+    if (!configured) return Promise.reject(new Error('unconfigured'));
+    if (feedClient) return Promise.resolve(feedClient);
+    return loadSdk().then(function () {
+      if (!supabaseClient) {
+        supabaseClient = window.supabase.createClient(
+          config.supabaseUrl, config.supabaseAnonKey,
+          { auth: { persistSession: false, autoRefreshToken: false } });
+      }
+      var mpCore = window.KotobaMultiplayer && window.KotobaMultiplayer.core;
+      feedClient = new DiaryFeedClient({
+        client: supabaseClient,
+        authorId: authorId(),
+        getNickname: function () {
+          return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
+            ? window.KotobaMultiplayer.getNickname() : '게스트';
+        },
+        filterFn: mpCore ? mpCore.filterProfanity : null
+      });
+      return feedClient;
+    });
+  }
+
+  function reasonToast(reason) {
+    if (reason === 'preparing') toast('일기 공유 피드를 준비 중이에요. 조금만 기다려 주세요.');
+    else if (reason === 'cooldown' || reason === 'rate') toast('너무 빨리 올리고 있어요. 잠시만 기다려 주세요.');
+    else if (reason === 'empty') toast('공유할 내용이 없어요.');
+    else toast('연결에 실패했어요. 잠시 후 다시 시도해 주세요.');
+  }
+
+  // Share one writing-history entry. Resolves {ok, reason?}.
+  function shareEntry(entry) {
+    if (!configured) { reasonToast('preparing'); return Promise.resolve({ ok: false, reason: 'preparing' }); }
+    var map = sharedMap();
+    if (entry && entry.id && map[entry.id]) {
+      return Promise.resolve({ ok: true, already: true });
+    }
+    return ensureClient().then(function (client) {
+      return client.share({
+        prompt: entry && entry.prompt,
+        body: entry && (entry.improved || entry.original),
+        score: entry && entry.score
+      });
+    }).then(function (res) {
+      if (!res.ok) { reasonToast(res.reason); return res; }
+      if (entry && entry.id && res.id) {
+        map[entry.id] = { diaryId: res.id, token: res.token };
+        saveJson(SHARED_KEY, map);
+      }
+      toast('일기를 피드에 공유했어요!');
+      refreshFeed();
+      return res;
+    }).catch(function () {
+      reasonToast('error');
+      return { ok: false, reason: 'error' };
+    });
+  }
+  function unshareEntry(entryId) {
+    var map = sharedMap();
+    var rec = map[entryId];
+    if (!rec) return Promise.resolve({ ok: true, already: true });
+    return ensureClient().then(function (client) {
+      return client.deleteDiary(rec.diaryId, rec.token);
+    }).then(function (res) {
+      if (!res.ok) { reasonToast(res.reason); return res; }
+      delete map[entryId];
+      saveJson(SHARED_KEY, map);
+      toast('공유를 취소했어요.');
+      refreshFeed();
+      return res;
+    }).catch(function () {
+      reasonToast('error');
+      return { ok: false, reason: 'error' };
+    });
+  }
+  function isShared(entryId) { return !!sharedMap()[entryId]; }
+
+  // ---- Feed UI (mounted into the writing tab) ----
+  var feedRoot = null;
+  var feedState = { status: 'idle', diaries: [] };
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(
+      window.KotobaI18n && window.KotobaI18n.locale === 'en' ? 'en-US' : 'ko-KR');
+  }
+  function mountFeed(container) {
+    if (!container) return;
+    feedRoot = container;
+    renderFeed();
+    refreshFeed();
+  }
+  function refreshFeed() {
+    if (!feedRoot) return Promise.resolve();
+    if (!configured) {
+      feedState = { status: 'preparing', diaries: [] };
+      renderFeed();
+      return Promise.resolve();
+    }
+    if (feedState.status !== 'ready') {
+      feedState = { status: 'loading', diaries: feedState.diaries };
+      renderFeed();
+    }
+    return ensureClient().then(function (client) {
+      return client.fetchFeed();
+    }).then(function (res) {
+      if (res.ok) feedState = { status: 'ready', diaries: res.diaries };
+      else feedState = { status: res.reason === 'preparing' ? 'preparing' : 'error', diaries: [] };
+      renderFeed();
+    }).catch(function () {
+      feedState = { status: 'error', diaries: [] };
+      renderFeed();
+    });
+  }
+  function renderFeed() {
+    if (!feedRoot) return;
+    feedRoot.textContent = '';
+    var head = el('div', 'diary-feed-head');
+    head.appendChild(el('span', 'diary-feed-title', '📖 일기 공유 피드'));
+    var refreshBtn = el('button', 'tool-pill-btn diary-feed-refresh', '새로고침');
+    refreshBtn.type = 'button';
+    refreshBtn.addEventListener('click', function () { refreshFeed(); });
+    head.appendChild(refreshBtn);
+    feedRoot.appendChild(head);
+    feedRoot.appendChild(el('div', 'diary-feed-policy',
+      '공유한 일기는 누구나 볼 수 있어요. 내 일기는 공유 취소로 지울 수 있어요.'));
+    var body = el('div', 'diary-feed-body');
+    feedRoot.appendChild(body);
+    if (feedState.status === 'loading') {
+      body.appendChild(el('div', 'diary-feed-note', '피드를 불러오는 중이에요…'));
+      return;
+    }
+    if (feedState.status === 'preparing') {
+      body.appendChild(el('div', 'diary-feed-note',
+        '일기 공유 피드를 준비 중이에요. 조금만 기다려 주세요.'));
+      return;
+    }
+    if (feedState.status === 'error') {
+      body.appendChild(el('div', 'diary-feed-note', '피드를 불러오지 못했어요.'));
+      var retry = el('button', 'tool-pill-btn', '다시 시도');
+      retry.type = 'button';
+      retry.addEventListener('click', function () { refreshFeed(); });
+      body.appendChild(retry);
+      return;
+    }
+    if (!feedState.diaries.length) {
+      body.appendChild(el('div', 'diary-feed-note',
+        '아직 공유된 일기가 없어요. 첫 일기를 공유해 보세요!'));
+      return;
+    }
+    feedState.diaries.forEach(function (diary) {
+      body.appendChild(diaryCard(diary));
+    });
+  }
+  function diaryCard(diary) {
+    var card = el('div', 'phone-card diary-feed-card');
+    var head = el('div', 'phone-card-head');
+    head.appendChild(el('span', 'diary-feed-nick', diary.nickname));
+    if (diary.score !== null) {
+      head.appendChild(el('span', 'mini-tag gold', diary.score + '점'));
+    }
+    var date = el('small', 'diary-feed-date', fmtDate(diary.createdAt));
+    head.appendChild(date);
+    card.appendChild(head);
+    if (diary.prompt) {
+      card.appendChild(el('div', 'writing-history-prompt', '주제: ' + diary.prompt));
+    }
+    card.appendChild(el('div', 'card-jp diary-feed-text', diary.body));
+    var actions = el('div', 'writing-history-actions diary-feed-actions');
+    var likeBtn = el('button', 'tool-pill-btn diary-like-btn' + (diary.likedByMe ? ' active' : ''),
+      (diary.likedByMe ? '♥' : '♡') + ' 좋아요 ' + diary.likeCount);
+    likeBtn.type = 'button';
+    likeBtn.setAttribute('aria-pressed', String(diary.likedByMe));
+    likeBtn.addEventListener('click', function () { toggleLike(diary, likeBtn); });
+    actions.appendChild(likeBtn);
+    var commentBtn = el('button', 'tool-pill-btn diary-comment-btn',
+      '💬 댓글 ' + diary.commentCount);
+    commentBtn.type = 'button';
+    actions.appendChild(commentBtn);
+    var myTokens = myDiaryTokens();
+    if (myTokens[diary.id]) {
+      var delBtn = el('button', 'tool-pill-btn diary-delete-btn', '내 일기 삭제');
+      delBtn.type = 'button';
+      delBtn.addEventListener('click', function () {
+        ensureClient().then(function (client) {
+          return client.deleteDiary(diary.id, myTokens[diary.id]);
+        }).then(function (res) {
+          if (!res.ok) { reasonToast(res.reason); return; }
+          var map = sharedMap();
+          Object.keys(map).forEach(function (entryId) {
+            if (map[entryId] && map[entryId].diaryId === diary.id) delete map[entryId];
+          });
+          saveJson(SHARED_KEY, map);
+          toast('공유를 취소했어요.');
+          refreshFeed();
+        });
+      });
+      actions.appendChild(delBtn);
+    }
+    card.appendChild(actions);
+    var commentBox = el('div', 'diary-comments hidden');
+    card.appendChild(commentBox);
+    commentBtn.addEventListener('click', function () {
+      var open = !commentBox.classList.contains('hidden');
+      if (open) { commentBox.classList.add('hidden'); return; }
+      commentBox.classList.remove('hidden');
+      loadComments(diary, commentBox, commentBtn);
+    });
+    return card;
+  }
+  function toggleLike(diary, btn) {
+    btn.disabled = true;
+    ensureClient().then(function (client) {
+      return diary.likedByMe
+        ? client.unlike(diary.id, authorSecret())
+        : client.like(diary.id, authorSecret());
+    }).then(function (res) {
+      btn.disabled = false;
+      if (!res.ok) { reasonToast(res.reason); return; }
+      diary.likedByMe = !diary.likedByMe;
+      diary.likeCount = Math.max(0, diary.likeCount + (diary.likedByMe ? 1 : -1));
+      btn.textContent = (diary.likedByMe ? '♥' : '♡') + ' 좋아요 ' + diary.likeCount;
+      btn.classList.toggle('active', diary.likedByMe);
+      btn.setAttribute('aria-pressed', String(diary.likedByMe));
+    }).catch(function () {
+      btn.disabled = false;
+      reasonToast('error');
+    });
+  }
+  function loadComments(diary, box, commentBtn) {
+    box.textContent = '';
+    box.appendChild(el('div', 'diary-feed-note', '댓글을 불러오는 중이에요…'));
+    ensureClient().then(function (client) {
+      return client.fetchComments(diary.id);
+    }).then(function (res) {
+      box.textContent = '';
+      if (!res.ok) {
+        box.appendChild(el('div', 'diary-feed-note',
+          res.reason === 'preparing'
+            ? '일기 공유 피드를 준비 중이에요. 조금만 기다려 주세요.'
+            : '댓글을 불러오지 못했어요.'));
+        return;
+      }
+      diary.commentCount = res.comments.length;
+      commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
+      var list = el('div', 'diary-comment-list');
+      if (!res.comments.length) {
+        list.appendChild(el('div', 'diary-feed-note',
+          '아직 댓글이 없어요. 첫 댓글을 남겨 보세요!'));
+      }
+      res.comments.forEach(function (c) { list.appendChild(commentRow(diary, c, box, commentBtn)); });
+      box.appendChild(list);
+      var row = el('div', 'diary-comment-row');
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'diary-comment-input';
+      input.maxLength = DIARY_COMMENT_MAX;
+      input.placeholder = '댓글을 입력하세요 (일본어도 좋아요!)';
+      input.setAttribute('aria-label', '댓글 입력');
+      input.setAttribute('enterkeyhint', 'send');
+      var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
+      send.type = 'button';
+      function submit() {
+        var text = input.value;
+        if (!text.trim()) return;
+        send.disabled = true;
+        ensureClient().then(function (client) {
+          return client.comment(diary.id, text);
+        }).then(function (r) {
+          send.disabled = false;
+          if (!r.ok) { reasonToast(r.reason); return; }
+          if (r.comment && r.token) {
+            var tokens = commentTokens();
+            tokens[r.comment.id] = r.token;
+            saveJson(COMMENT_TOKENS_KEY, tokens);
+          }
+          input.value = '';
+          loadComments(diary, box, commentBtn);
+        }).catch(function () {
+          send.disabled = false;
+          reasonToast('error');
+        });
+      }
+      send.addEventListener('click', submit);
+      input.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+      });
+      row.appendChild(input);
+      row.appendChild(send);
+      box.appendChild(row);
+    }).catch(function () {
+      box.textContent = '';
+      box.appendChild(el('div', 'diary-feed-note', '댓글을 불러오지 못했어요.'));
+    });
+  }
+  function commentRow(diary, comment, box, commentBtn) {
+    var row = el('div', 'diary-comment-line');
+    row.appendChild(el('span', 'diary-feed-nick', comment.nickname));
+    row.appendChild(el('span', 'diary-comment-text', comment.body));
+    var tokens = commentTokens();
+    if (tokens[comment.id]) {
+      var del = el('button', 'mp-chat-act diary-comment-delete', '삭제');
+      del.type = 'button';
+      del.addEventListener('click', function () {
+        ensureClient().then(function (client) {
+          return client.deleteComment(comment.id, tokens[comment.id]);
+        }).then(function (res) {
+          if (!res.ok) { reasonToast(res.reason); return; }
+          var t2 = commentTokens();
+          delete t2[comment.id];
+          saveJson(COMMENT_TOKENS_KEY, t2);
+          loadComments(diary, box, commentBtn);
+        });
+      });
+      row.appendChild(del);
+    }
+    return row;
+  }
+
+  window.KotobaDiaryFeed = {
+    core: DiaryCore,
+    isConfigured: function () { return configured; },
+    isShared: isShared,
+    shareEntry: shareEntry,
+    unshareEntry: unshareEntry,
+    mountFeed: mountFeed,
+    refreshFeed: refreshFeed,
+    // QA/capture only: render a fake feed without a server, or
+    // force the preparing state (tables not applied yet).
+    _debugFeed: function (rows) {
+      feedState = {
+        status: 'ready',
+        diaries: (rows || []).map(function (r) {
+          var d = dfDecodeDiary(r, null);
+          if (d) {
+            d.likeCount = r.likeCount || 0;
+            d.commentCount = r.commentCount || 0;
+            d.likedByMe = !!r.likedByMe;
+          }
+          return d;
+        }).filter(Boolean)
+      };
+      renderFeed();
+      return feedState.diaries.length;
+    },
+    _debugPreparing: function () {
+      feedState = { status: 'preparing', diaries: [] };
+      renderFeed();
+    },
+    // QA/capture only: swap in a fake supabase-like client.
+    _debugSetClient: function (client) {
+      var mpCore = window.KotobaMultiplayer && window.KotobaMultiplayer.core;
+      feedClient = new DiaryFeedClient({
+        client: client,
+        authorId: authorId(),
+        getNickname: function () {
+          return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
+            ? window.KotobaMultiplayer.getNickname() : '게스트';
+        },
+        filterFn: mpCore ? mpCore.filterProfanity : null
+      });
+      return true;
+    }
+  };
+})();

@@ -3496,6 +3496,7 @@
         <div class="card-jp" style="font-size:calc(13px * var(--ui-font-scale, 1));margin-top:4px">${Study.escapeHtml(w.improved || w.original)}</div>
         <div class="writing-history-actions">
           <button type="button" class="tool-pill-btn" data-writing-listen="${Study.escapeHtml(w.id)}">${ico('volume')} 듣기</button>
+          <button type="button" class="tool-pill-btn" data-writing-share="${Study.escapeHtml(w.id)}">${window.KotobaDiaryFeed && window.KotobaDiaryFeed.isShared(w.id) ? '공유 취소' : '피드에 공유하기'}</button>
           <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">삭제</button>
         </div>
       </div>
@@ -3518,7 +3519,14 @@
         <div id="diary-review-out" aria-live="polite" style="margin-top:10px"></div>
       </div>
       ${historyHtml ? `<div class="phone-section-label">${ico('book')} 최근 작문 기록</div>${historyHtml}` : ''}
+      <div id="diary-feed-root" style="margin-top:14px"></div>
     `;
+    // Cycle 187: diary sharing feed (multiplayer stage 3). The
+    // module renders into this container and fails soft with a
+    // "preparing" note until the Supabase tables exist.
+    if (window.KotobaDiaryFeed) {
+      window.KotobaDiaryFeed.mountFeed(phoneBody.querySelector('#diary-feed-root'));
+    }
 
     const area = phoneBody.querySelector('#diary-write-area');
     const form = phoneBody.querySelector('#diary-write-form');
@@ -3549,6 +3557,23 @@
     phoneBody.querySelectorAll('[data-writing-delete]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (Study.deleteWritingEntry && Study.deleteWritingEntry(btn.dataset.writingDelete)) renderWriteTab();
+      });
+    });
+    // Cycle 187: share / unshare a stored diary to the public feed.
+    phoneBody.querySelectorAll('[data-writing-share]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const feed = window.KotobaDiaryFeed;
+        const entry = wg && wg.entries.find((w) => w.id === btn.dataset.writingShare);
+        if (!feed || !entry) return;
+        btn.disabled = true;
+        const done = (res) => {
+          btn.disabled = false;
+          if (res && res.ok) {
+            btn.textContent = feed.isShared(entry.id) ? '공유 취소' : '피드에 공유하기';
+          }
+        };
+        if (feed.isShared(entry.id)) feed.unshareEntry(entry.id).then(done);
+        else feed.shareEntry(entry).then(done);
       });
     });
 

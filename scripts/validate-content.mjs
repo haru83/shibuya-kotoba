@@ -4179,6 +4179,44 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 186 multiplayer chat checked (ephemeral broadcast, filtered, rate-limited)');
 }
 
+// Cycle 187: multiplayer diary sharing feed (stage 3). Supabase
+// tables + RLS + token-checked delete RPCs (SQL lives in the
+// improvement folder, applied by the owner); the client must fail
+// soft ("preparing") until the tables exist, render remote text via
+// textContent only, and never ship secret key material.
+{
+  const feed = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  const studyUi187 = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const index187 = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const sw187 = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const en187 = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  if (!index187.includes('js/diary-feed.js')) {
+    fatal.push('index.html: cycle 187 diary-feed script missing');
+  }
+  if (!sw187.includes('js/diary-feed.js')) {
+    fatal.push('sw.js: cycle 187 diary-feed precache missing');
+  }
+  for (const marker of ['DIARY-CORE-START', 'DiaryFeedClient', 'dfDecodeDiary',
+    'dfIsMissingSchema', 'delete_diary', 'delete_diary_comment', 'unlike_diary',
+    'kotoba_diary_shared_v1', 'KotobaDiaryFeed', 'mountFeed', 'shareEntry',
+    '일기 공유 피드를 준비 중이에요']) {
+    if (!feed.includes(marker)) fatal.push(`diary-feed.js: cycle 187 marker missing: ${marker}`);
+  }
+  if (/innerHTML/.test(feed)) {
+    fatal.push('diary-feed.js: cycle 187 innerHTML present (feed XSS risk)');
+  }
+  if (/service_role|sb_secret_/.test(feed)) {
+    fatal.push('diary-feed.js: cycle 187 secret key material present');
+  }
+  for (const marker of ['data-writing-share', 'diary-feed-root', 'KotobaDiaryFeed.mountFeed']) {
+    if (!studyUi187.includes(marker)) fatal.push(`study-ui.js: cycle 187 marker missing: ${marker}`);
+  }
+  for (const key of ['"일기 공유 피드":', '"피드에 공유하기":', '"공유 취소":']) {
+    if (!en187.includes(key)) fatal.push(`en.js: cycle 187 diary feed entry missing: ${key}`);
+  }
+  console.log('cycle 187 diary feed checked (token delete, preparing fallback, textContent only)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
