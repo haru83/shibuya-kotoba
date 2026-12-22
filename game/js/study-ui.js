@@ -332,6 +332,7 @@
   let customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' }; // cycle 280
   let customEditKey = ''; // cycle 281: deck key being edited, '' = adding
   let customDeleteKey = ''; // cycle 281: two-step delete arm
+  let customListDraft = ''; // cycle 282: pasted word list, survives re-renders
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
   let achCatFilter = 'all'; // cycle 164: achievement category chips
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
@@ -2303,6 +2304,12 @@
         <button type="button" id="btn-custom-word-add" class="tool-pill-btn">${customEditKey ? '수정 저장하기' : '내 단어 추가하기'}</button>
         ${customEditKey ? '<button type="button" id="btn-custom-word-cancel" class="tool-pill-btn">수정 취소</button>' : ''}
       </div>
+      <p class="deck-note">단어 목록을 한 줄에 하나씩 붙여넣어 한 번에 넣을 수도 있어요. 탭·쉼표로 나눠 단어, 읽기(가나), 뜻, 예문 순서로 적거나 단어와 뜻만 적어주세요. 한 번에 100개까지예요.</p>
+      <div class="custom-word-form">
+        <label class="visually-hidden" for="custom-list-input">단어 목록 붙여넣기</label>
+        <textarea id="custom-list-input" class="jp-input sm custom-list-input" rows="4" placeholder="図書館,としょかん,도서관&#10;駅,역" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${Study.escapeHtml(customListDraft)}</textarea>
+        <button type="button" id="btn-custom-list-add" class="tool-pill-btn">목록 한 번에 추가하기</button>
+      </div>
       <p class="deck-note">모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.</p>
       <button type="button" id="btn-anki-export" class="tool-pill-btn" ${total ? '' : 'disabled'}>Anki용 TSV 내보내기 · 카드 ${total}장</button>` : ''}
     </div>`;
@@ -2466,6 +2473,27 @@
         ? `「${res.word}」 덱에 넣었어요. 승격 순서대로 복습에 나와요.`
         : `「${res.word}」 이미 덱에 있는 단어예요.`);
       deckQuery = res.word;
+      deckFilter = 'all';
+      renderReviewTab();
+    });
+    // Cycle 282: bulk list import; draft survives re-renders and
+    // is kept when some lines were invalid so they can be fixed.
+    const listEl = phoneBody.querySelector('#custom-list-input');
+    if (listEl) listEl.addEventListener('input', () => { customListDraft = listEl.value; });
+    const listBtn = phoneBody.querySelector('#btn-custom-list-add');
+    if (listBtn) listBtn.addEventListener('click', () => {
+      if (!Study.addCustomWords) return;
+      const res = Study.addCustomWords(customListDraft);
+      if (!res.total) { toast('붙여넣은 단어 목록이 없어요.'); return; }
+      if (!res.ok) { toast('넣을 수 있는 단어가 없어요. 단어와 뜻을 확인해주세요.'); return; }
+      Sound.ui();
+      const parts = [`새 단어 ${res.added}개 추가`];
+      if (res.merged) parts.push(`이미 있던 단어 ${res.merged}개`);
+      if (res.duplicates) parts.push(`목록 안 중복 ${res.duplicates}개`);
+      if (res.invalid.length) parts.push(`못 넣은 줄 ${res.invalid.length}개 (${res.invalid.map((x) => x.line).join(', ')}번째 줄)`);
+      if (res.overflow) parts.push(`100개를 넘어 ${res.overflow}개는 다음에 넣어주세요`);
+      toast(parts.join(' · ') + '예요.');
+      if (!res.invalid.length && !res.overflow) customListDraft = '';
       deckFilter = 'all';
       renderReviewTab();
     });

@@ -366,6 +366,61 @@
     return !!(card && typeof card === 'object'
       && card.source === '내가 추가한 단어');
   }
+
+  // Cycle 282: bulk word-list import. The single-word form made
+  // adding a list met outside the game (anime episode vocab, a
+  // spreadsheet, an Anki export) one-card-at-a-time work. Pure
+  // line parser: tab/comma/pipe fields word[, reading], meaning
+  // [, example]; two fields mean word+meaning. Our own Anki TSV
+  // export round-trips too (front word<br>(reading), back
+  // meaning<br>exampleJa<br>exampleKo, tags ignored, #-headers
+  // skipped). Every line goes through customWordDecision, exact
+  // word+reading repeats inside the list are dropped, and the
+  // batch is capped so a pasted novel cannot flood the deck.
+  const CUSTOM_LIST_MAX = 100;
+  function customListField(value) {
+    let text = String(value == null ? '' : value).trim();
+    if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
+      text = text.slice(1, -1).replace(/""/g, '"').trim();
+    }
+    return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  }
+  function customWordListDecision(text) {
+    const entries = []; const invalid = []; const seen = new Set();
+    let duplicates = 0; let overflow = 0; let total = 0;
+    const lines = String(text == null ? '' : text).split(/\r\n|\r|\n/);
+    lines.forEach((raw, index) => {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) return;
+      total++;
+      if (entries.length + invalid.length >= CUSTOM_LIST_MAX) { overflow++; return; }
+      const fields = (line.includes('\t') ? line.split('\t')
+        : line.includes('|') ? line.split('|') : line.split(','))
+        .map(customListField);
+      if (fields.length > 2 && fields[fields.length - 1].includes('shibuya-kotoba')) fields.pop();
+      let input;
+      if (/<br\s*\/?>/i.test(fields[0]) || (fields[1] && /<br\s*\/?>/i.test(fields[1]))) {
+        const front = fields[0].split(/<br\s*\/?>/i).map(customListField);
+        const back = (fields[1] || '').split(/<br\s*\/?>/i).map(customListField);
+        const paren = /^\((.*)\)$/.exec(front[1] || '');
+        input = { word: front[0], reading: paren ? paren[1] : '',
+          meaning: back[0] || '', exampleJa: back[1] || '' };
+      } else if (fields.length <= 2) {
+        input = { word: fields[0], reading: '', meaning: fields[1] || '', exampleJa: '' };
+      } else {
+        input = { word: fields[0], reading: fields[1], meaning: fields[2],
+          exampleJa: fields.slice(3).join(' ') };
+      }
+      const decision = customWordDecision(input);
+      if (!decision.ok) { invalid.push({ line: index + 1, error: decision.error }); return; }
+      const key = decision.entry.word + '|' + decision.entry.reading;
+      if (seen.has(key)) { duplicates++; return; }
+      seen.add(key);
+      entries.push(decision.entry);
+    });
+    return { entries, invalid, duplicates, overflow, total };
+  }
   /*CUSTOM-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
@@ -4976,6 +5031,19 @@
     const added = registerWord(decision.entry);
     return { ok: true, error: '', added, word: decision.entry.word };
   }
+  // Cycle 282: import a pasted list through the same path; each
+  // card queues/merges exactly like a single custom word, and the
+  // summary reports new vs already-in-deck vs invalid lines.
+  function addCustomWords(text) {
+    const parsed = customWordListDecision(text);
+    let added = 0; let merged = 0;
+    for (const entry of parsed.entries) {
+      if (registerWord(entry)) added++; else merged++;
+    }
+    return { ok: parsed.entries.length > 0, added, merged,
+      invalid: parsed.invalid, duplicates: parsed.duplicates,
+      overflow: parsed.overflow, total: parsed.total };
+  }
   // Cycle 281: fix a typo in a self-added card, or remove it.
   // Before this, a mistyped meaning was permanent: re-adding the
   // word merged without overwriting, and no delete existed. The
@@ -8418,6 +8486,8 @@
     getAnkiExport,
     ankiExportText,
     addCustomWord,
+    addCustomWords,
+    customWordListDecision,
     updateCustomWord,
     deleteCustomWord,
     customWordDecision,

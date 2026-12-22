@@ -6436,6 +6436,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 281 custom-card-edit guard checked');
 }
 
+// Cycle 282: bulk word-list import.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function customWordListDecision(text)',
+    'function addCustomWords(text)', 'CUSTOM_LIST_MAX = 100']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 282 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['btn-custom-list-add', 'custom-list-input', '목록 한 번에 추가하기']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 282 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"목록 한 번에 추가하기"', '"붙여넣은 단어 목록이 없어요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 282 entry missing ${key}`);
+  }
+  console.log('cycle 282 custom-list-import guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
