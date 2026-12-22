@@ -812,6 +812,7 @@
       chatPanel = el('div', 'mp-chat-panel hidden');
       chatPanel.id = 'mp-chat-panel';
       chatPanel.setAttribute('role', 'dialog');
+      chatPanel.setAttribute('aria-modal', 'true'); // cycle 259: background inert
       chatPanel.setAttribute('aria-label', '채팅');
       var head = el('div', 'mp-chat-head');
       head.appendChild(el('span', 'mp-chat-title', '채팅'));

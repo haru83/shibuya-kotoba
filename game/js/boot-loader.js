@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c273';
+  var VERSION = 'c274';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -341,6 +341,9 @@
           ? active : null;
       }
       backDispatch({ type: open ? 'open' : 'ui-close', id: id });
+      // Cycle 259: background inert must lift before focus restore
+      // can land on the opener again.
+      syncLayerInert();
       if (!open) restoreLayerFocus(id, element);
     }).observe(element, { attributes: true, attributeFilter: ['class', 'open'] });
   }
@@ -515,7 +518,10 @@
   // the closing layer is left alone.
   /*FOCUS-CORE-START*/
   function focusRestoreDecision(input) {
-    if (!input || !input.focusInside) return 'none';
+    // Cycle 259: inerting the background blurs the opener, so on
+    // close focus may sit on <body> instead of inside the layer;
+    // that lost focus still returns to the opener.
+    if (!input || (!input.focusInside && !input.focusLost)) return 'none';
     if (input.openerUsable) return 'opener';
     if (input.nextLayerFocusable) return 'next-layer';
     return 'blur';
@@ -542,6 +548,7 @@
       ? focusableIn(backElements[top]) : null;
     var decision = focusRestoreDecision({
       focusInside: !!(active && element.contains(active)),
+      focusLost: !active || active === document.body,
       openerUsable: !!(opener && opener.isConnected
         && opener.getClientRects().length > 0
         && getComputedStyle(opener).visibility !== 'hidden'),
@@ -551,8 +558,91 @@
     else if (decision === 'next-layer') nextFocusable.focus({ preventScroll: true });
     else if (decision === 'blur' && active && active.blur) active.blur();
   }
+  // --- Background is inert behind the top layer (cycle 259) ---
+  // Tab (217) traps keyboard focus and Escape/back (204/216) close
+  // the top layer, but the overlays are plain divs: a screen
+  // reader's browse cursor could still wander the HUD behind the
+  // phone/dialogue/chat (aria-modal="true" promised otherwise),
+  // and pointer taps could hit HUD buttons peeking around the
+  // smaller panels (controls, pet menu, chat). While a non-dialog
+  // layer (or the forced death modal) is top, every sibling along
+  // its ancestor chain up to #game-root is inert -- except live
+  // regions (toast, word card, level-up, crash/WebGL banners), so
+  // announcements still arrive. Native <dialog> already inerts
+  // the rest of the page itself. Inert lifts before cycle 218
+  // focus restore, so the opener is focusable again on close.
+  /*INERT-CORE-START*/
+  function inertSiblingDecision(input) {
+    if (!input || !input.topKind || input.topKind === 'none'
+        || input.topKind === 'dialog') return false;
+    if (input.isChainNode || input.isLiveRegion) return false;
+    return true;
+  }
+  /*INERT-CORE-END*/
+  var INERT_LIVE_IDS = {
+    'toast-banner': 1, 'word-card': 1, 'levelup-banner': 1,
+    'crash-banner': 1, 'webgl-lost-banner': 1
+  };
+  var inertedElements = [];
+  function clearLayerInert() {
+    inertedElements.forEach(function (el) {
+      if ('inert' in el) el.inert = false;
+      else el.removeAttribute('aria-hidden');
+    });
+    inertedElements = [];
+  }
+  function syncLayerInert() {
+    clearLayerInert();
+    var death = document.getElementById('death-modal');
+    var top = null, topKind = 'none';
+    if (death && !death.classList.contains('hidden')) {
+      top = death; topKind = 'death';
+    } else {
+      var topId = backState.stack[backState.stack.length - 1] || null;
+      if (topId && topId.indexOf('dialog:') === 0) topKind = 'dialog';
+      else if (topId && backElements[topId]) {
+        top = backElements[topId]; topKind = 'layer';
+      }
+    }
+    if (!top) return;
+    var liveSelector = Object.keys(INERT_LIVE_IDS)
+      .map(function (id) { return '#' + id; }).join(',');
+    function inertChildren(parent, chainNode) {
+      var children = parent.children;
+      for (var i = 0; i < children.length; i++) {
+        var child = children[i];
+        if (!inertSiblingDecision({
+          topKind: topKind,
+          isChainNode: child === chainNode,
+          isLiveRegion: !!INERT_LIVE_IDS[child.id]
+        })) continue;
+        // A sibling holding a live region (toast inside hud-layer)
+        // is opened up instead of inerted whole, so announcements
+        // still reach assistive tech behind the layer.
+        if (child.querySelector && child.querySelector(liveSelector)) {
+          inertChildren(child, null);
+          continue;
+        }
+        if ('inert' in child) child.inert = true;
+        else child.setAttribute('aria-hidden', 'true');
+        inertedElements.push(child);
+      }
+    }
+    var node = top;
+    while (node && node.id !== 'game-root' && node.parentElement) {
+      inertChildren(node.parentElement, node);
+      node = node.parentElement;
+    }
+  }
+  (function watchDeathInert() {
+    var death = document.getElementById('death-modal');
+    if (!death) return;
+    new MutationObserver(syncLayerInert).observe(death,
+      { attributes: true, attributeFilter: ['class'] });
+  })();
   window.KotobaBackLayers = {
     _step: backLayerStep,
+    _inertDecision: inertSiblingDecision,
     _escapeDecision: escapeLayerDecision,
     _tabDecision: tabTrapDecision,
     _focusDecision: focusRestoreDecision,

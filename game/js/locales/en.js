@@ -18707,4 +18707,5 @@ window.KotobaLocales.en = {
 "성우 음성 듣기": "Listen to voice acting",
 "— 등": "— back",
 "방향키·왼쪽 스틱": "D-pad · Left stick",
+"문장 오의": "Sentence Secret Technique",
 };

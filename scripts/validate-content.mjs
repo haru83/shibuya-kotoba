@@ -5949,6 +5949,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 258 input autocorrect guard checked');
 }
 
+// Cycle 259: plain-div overlays declared aria-modal but the background
+// stayed browsable/clickable behind them. boot-loader must keep the
+// inert sync (live regions exempt, native dialogs left to the browser,
+// inert lifted before focus restore) and ougi/chat must declare modal.
+{
+  const checks = [
+    ['game/js/boot-loader.js', [
+      'function inertSiblingDecision(input)',
+      'function syncLayerInert()',
+      "'toast-banner': 1, 'word-card': 1, 'levelup-banner': 1",
+      'syncLayerInert();\n      if (!open) restoreLayerFocus(id, element);',
+      '_inertDecision: inertSiblingDecision']],
+    ['game/index.html', [
+      'id="ougi-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="문장 오의"']],
+    ['game/js/multiplayer.js', [
+      "chatPanel.setAttribute('aria-modal', 'true');"]],
+    ['game/js/locales/en.js', [
+      '"문장 오의": "Sentence Secret Technique"']],
+  ];
+  for (const [file, markers] of checks) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const marker of markers) {
+      if (!src.includes(marker)) fatal.push(`${file}: cycle 259 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 259 layer inert guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
