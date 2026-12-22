@@ -197,6 +197,56 @@
     el.style.setProperty('--p', clamped.toFixed(4));
   }
 
+  // Cycle 199: IME composition guard for search inputs. Every
+  // debounced search re-renders its whole panel (destroying the
+  // input) 220ms after the last keystroke; pausing mid-composition
+  // (Japanese kana conversion / Korean syllable assembly) let the
+  // timer fire, which cancelled the composition and dropped the
+  // candidate window. Commit is now deferred until compositionend,
+  // and form submits during composition are ignored by callers via
+  // isComposing(). Non-IME typing keeps the exact old debounce.
+  function bindImeSafeSearch(input, commit, delay) {
+    if (!input || typeof commit !== 'function') return null;
+    const wait = typeof delay === 'number' ? delay : 220;
+    let timer = null;
+    let composing = false;
+    let pending = false;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        pending = false;
+        commit(input.value);
+      }, wait);
+    };
+    input.addEventListener('compositionstart', () => {
+      composing = true;
+      clearTimeout(timer);
+      timer = null;
+    });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      if (pending) { pending = false; schedule(); }
+    });
+    input.addEventListener('input', (e) => {
+      if (composing || (e && e.isComposing)) {
+        pending = true;
+        clearTimeout(timer);
+        timer = null;
+        return;
+      }
+      schedule();
+    });
+    return {
+      isComposing: () => composing,
+      flush: () => {
+        clearTimeout(timer);
+        timer = null;
+        if (!composing) { pending = false; commit(input.value); }
+      }
+    };
+  }
+
   const phoneBody = document.getElementById('phone-body');
   const phoneProgFill = document.getElementById('phone-prog-fill');
   const phoneProgPct = document.getElementById('phone-prog-pct');
@@ -1052,23 +1102,18 @@
 
       const mapSearchInput = mapDialogBody.querySelector('#map-search-input');
       const mapSearchForm = mapDialogBody.querySelector('#map-search-form');
+      const mapSearchCtl = bindImeSafeSearch(mapSearchInput, (value) => {
+        mapQuery = value;
+        render();
+        const nextEl = mapDialogBody.querySelector('#map-search-input');
+        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+      });
       if (mapSearchForm) mapSearchForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (mapSearchCtl && mapSearchCtl.isComposing()) return;
         mapQuery = mapSearchInput.value;
         render();
       });
-      if (mapSearchInput) {
-        let mapSearchTimer = null;
-        mapSearchInput.addEventListener('input', () => {
-          clearTimeout(mapSearchTimer);
-          mapSearchTimer = setTimeout(() => {
-            mapQuery = mapSearchInput.value;
-            render();
-            const nextEl = mapDialogBody.querySelector('#map-search-input');
-            if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
-          }, 220);
-        });
-      }
 
       mapDialogBody.querySelectorAll('.btn-stamp-gps, .btn-stamp-forest').forEach((b) => {
         b.addEventListener('click', () => {
@@ -2137,10 +2182,10 @@
     };
     bindDeckRows();
     const input = phoneBody.querySelector('#deck-search-input');
-    if (input) input.addEventListener('input', () => {
-      deckQuery = input.value;
+    bindImeSafeSearch(input, (value) => {
+      deckQuery = value;
       refreshList();
-    });
+    }, 0);
     phoneBody.querySelectorAll('.deck-filter-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         deckFilter = btn.dataset.dfilter;
@@ -2444,7 +2489,7 @@
       };
       typeCheck.addEventListener('click', submit);
       if (input) {
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) submit(); });
         // Cycle 53: live romaji->kana preview so the player sees
         // what will be graded before submitting.
         const preview = phoneBody.querySelector('#review-type-preview');
@@ -3210,20 +3255,18 @@
 
     const sInput = phoneBody.querySelector('#learn-search-input');
     const sForm = phoneBody.querySelector('#learn-search-form');
-    if (sForm) sForm.addEventListener('submit', (e) => { e.preventDefault(); learnQuery = sInput.value; learnLimit = 25; renderLearnTab(); });
-    if (sInput) {
-      let timer = null;
-      sInput.addEventListener('input', () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          learnQuery = sInput.value;
-          learnLimit = 25;
-          renderLearnTab();
-          const nextEl = phoneBody.querySelector('#learn-search-input');
-          if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
-        }, 220);
-      });
-    }
+    const learnSearchCtl = bindImeSafeSearch(sInput, (value) => {
+      learnQuery = value;
+      learnLimit = 25;
+      renderLearnTab();
+      const nextEl = phoneBody.querySelector('#learn-search-input');
+      if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+    });
+    if (sForm) sForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (learnSearchCtl && learnSearchCtl.isComposing()) return;
+      learnQuery = sInput.value; learnLimit = 25; renderLearnTab();
+    });
 
     // Item buttons bind per scope: the full render binds phoneBody,
     // 더 보기 binds only the appended nodes (top-level buttons like
@@ -3584,9 +3627,16 @@
       });
     });
 
-    area.addEventListener('input', () => {
+    let diaryComposing = false;
+    const applyDiaryFilter = () => {
       const filtered = Study.filterRomajiInput(area.value);
       if (filtered !== area.value) area.value = filtered;
+    };
+    area.addEventListener('compositionstart', () => { diaryComposing = true; });
+    area.addEventListener('compositionend', () => { diaryComposing = false; applyDiaryFilter(); });
+    area.addEventListener('input', (e) => {
+      if (diaryComposing || e.isComposing) return;
+      applyDiaryFilter();
     });
 
     form.addEventListener('submit', (e) => {
@@ -5084,65 +5134,34 @@
       rpgDialogBody.querySelectorAll('.quest-state-chip').forEach((b) => {
         b.addEventListener('click', () => { questStateFilter = b.dataset.questState || 'all'; Sound.ui(); render(); });
       });
+      // Cycle 199: bag/quest/monster searches share the IME-safe
+      // debounce (composition pauses must not re-render the panel).
+      const rpgSearchCommit = (setQuery, selector) => (value) => {
+        setQuery(value);
+        render();
+        const nextEl = rpgDialogBody.querySelector(selector);
+        if (nextEl) {
+          nextEl.focus();
+          const end = nextEl.value.length;
+          try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
+        }
+      };
       const bagSearchInput = rpgDialogBody.querySelector('#bag-search-input');
       const bagSearchForm = rpgDialogBody.querySelector('#bag-search-form');
+      const bagSearchCtl = bindImeSafeSearch(bagSearchInput,
+        rpgSearchCommit((v) => { bagQuery = v; }, '#bag-search-input'));
       if (bagSearchForm) bagSearchForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (bagSearchCtl && bagSearchCtl.isComposing()) return;
         bagQuery = bagSearchInput.value;
         render();
       });
-      if (bagSearchInput) {
-        let bagSearchTimer = null;
-        bagSearchInput.addEventListener('input', () => {
-          clearTimeout(bagSearchTimer);
-          bagSearchTimer = setTimeout(() => {
-            bagQuery = bagSearchInput.value;
-            render();
-            const nextEl = rpgDialogBody.querySelector('#bag-search-input');
-            if (nextEl) {
-              nextEl.focus();
-              const end = nextEl.value.length;
-              try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
-            }
-          }, 220);
-        });
-      }
       // Cycle 174: quest search, debounced with focus restore.
-      const questSearchInput = rpgDialogBody.querySelector('#quest-search-input');
-      if (questSearchInput) {
-        let questSearchTimer = null;
-        questSearchInput.addEventListener('input', () => {
-          clearTimeout(questSearchTimer);
-          questSearchTimer = setTimeout(() => {
-            questQuery = questSearchInput.value;
-            render();
-            const nextEl = rpgDialogBody.querySelector('#quest-search-input');
-            if (nextEl) {
-              nextEl.focus();
-              const end = nextEl.value.length;
-              try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
-            }
-          }, 220);
-        });
-      }
+      bindImeSafeSearch(rpgDialogBody.querySelector('#quest-search-input'),
+        rpgSearchCommit((v) => { questQuery = v; }, '#quest-search-input'));
       // Cycle 175: monster search, debounced with focus restore.
-      const mobDexSearchInput = rpgDialogBody.querySelector('#mobdex-search-input');
-      if (mobDexSearchInput) {
-        let mobDexSearchTimer = null;
-        mobDexSearchInput.addEventListener('input', () => {
-          clearTimeout(mobDexSearchTimer);
-          mobDexSearchTimer = setTimeout(() => {
-            mobDexQuery = mobDexSearchInput.value;
-            render();
-            const nextEl = rpgDialogBody.querySelector('#mobdex-search-input');
-            if (nextEl) {
-              nextEl.focus();
-              const end = nextEl.value.length;
-              try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
-            }
-          }, 220);
-        });
-      }
+      bindImeSafeSearch(rpgDialogBody.querySelector('#mobdex-search-input'),
+        rpgSearchCommit((v) => { mobDexQuery = v; }, '#mobdex-search-input'));
       rpgDialogBody.querySelectorAll('.ach-near-row').forEach((b) => {
         b.addEventListener('click', () => {
           let card = rpgDialogBody.querySelector('#ach-card-' + b.dataset.achJump);
@@ -5864,6 +5883,7 @@
   });
 
   window.KotobaUI = {
+    bindImeSafeSearch, // cycle 199 QA/capture surface
     renderPhoneTab,
     openKeigoModal,
     displaySpeakers,

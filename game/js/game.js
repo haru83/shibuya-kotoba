@@ -6149,9 +6149,18 @@
   const ougiWriteInput = document.getElementById('ougi-write-input');
   const ougiWriteFeedback = document.getElementById('ougi-write-feedback');
   if (ougiWriteInput && Study) {
-    ougiWriteInput.addEventListener('input', () => {
+    // Cycle 199: rewriting value mid-composition cancels the IME;
+    // filter on compositionend instead.
+    let ougiComposing = false;
+    const applyOugiFilter = () => {
       const cleaned = Study.filterRomajiInput(ougiWriteInput.value);
       if (cleaned !== ougiWriteInput.value) ougiWriteInput.value = cleaned;
+    };
+    ougiWriteInput.addEventListener('compositionstart', () => { ougiComposing = true; });
+    ougiWriteInput.addEventListener('compositionend', () => { ougiComposing = false; applyOugiFilter(); });
+    ougiWriteInput.addEventListener('input', (e) => {
+      if (ougiComposing || e.isComposing) return;
+      applyOugiFilter();
     });
     ougiWriteInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) {

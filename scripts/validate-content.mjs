@@ -4545,6 +4545,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 198 exact feed counts checked (embedded aggregates + range fallback)');
 }
 
+// Cycle 199: search inputs must be IME-composition safe. The old
+// raw 220ms debounce re-rendered the panel (destroying the input)
+// even when the pause was mid-composition (kana conversion /
+// Korean syllable assembly), cancelling the IME. All six searches
+// go through bindImeSafeSearch, form submits and the review-typing
+// Enter ignore composition, and the diary/ougi romaji filter must
+// not rewrite value mid-composition.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['function bindImeSafeSearch',
+      'bindImeSafeSearch(mapSearchInput', 'bindImeSafeSearch(sInput',
+      'bindImeSafeSearch(bagSearchInput', "rpgSearchCommit((v) => { questQuery = v; }",
+      "rpgSearchCommit((v) => { mobDexQuery = v; }",
+      'mapSearchCtl.isComposing()', 'learnSearchCtl.isComposing()',
+      'bagSearchCtl.isComposing()', 'e.keyCode !== 229',
+      'diaryComposing', 'applyDiaryFilter']) {
+    if (!ui.includes(marker)) {
+      fatal.push(`study-ui.js: cycle 199 IME-safe search marker missing: ${marker}`);
+    }
+  }
+  if (ui.includes("if (e.key === 'Enter') submit()")) {
+    fatal.push('study-ui.js: cycle 199 unguarded review-typing Enter is back');
+  }
+  for (const marker of ['ougiComposing', 'applyOugiFilter']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 199 ougi IME filter marker missing: ${marker}`);
+    }
+  }
+  console.log('cycle 199 IME-safe search checked (composition-deferred commits)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
