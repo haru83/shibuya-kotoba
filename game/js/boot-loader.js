@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c218';
+  var VERSION = 'c219';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -161,17 +161,28 @@
   // deliberate backdrop tap) or an Escape keydown has happened since the
   // dialog opened. The opening gesture's release has neither, so its
   // cancel is prevented; backdrop taps and Esc afterwards work as before.
-  function dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape) {
-    return !sawPointerDownAfterOpen && !sawEscape;
+  // Cycle 204: Android's back button also arrives as a cancel, with no
+  // pointerdown and no Escape keydown, so the guard above trapped the
+  // player in the dialog until they tapped something. The opening
+  // tap's light-dismiss lands within a few hundred ms of opening; a
+  // cancel later than that is a deliberate close request (back button)
+  // and is honoured.
+  function dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape, msSinceOpen) {
+    if (sawPointerDownAfterOpen || sawEscape) return false;
+    return !(typeof msSinceOpen === 'number' && msSinceOpen >= 350);
   }
   window.KotobaLazy._dialogCancelShouldBlock = dialogCancelShouldBlock;
   document.querySelectorAll('dialog[closedby="any"]').forEach(function (dialog) {
     var sawPointerDownAfterOpen = false;
     var sawEscape = false;
+    var openedAt = 0;
     // Reset per open. Observer callbacks are microtasks, so the flags
     // are cleared before the opening gesture's pointerup task runs.
     new MutationObserver(function () {
-      if (dialog.open) { sawPointerDownAfterOpen = false; sawEscape = false; }
+      if (dialog.open) {
+        sawPointerDownAfterOpen = false; sawEscape = false;
+        openedAt = Date.now();
+      }
     }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
     // Capture on document: the opening pointerdown runs before the
     // button/label handler opens the dialog, so it is never counted.
@@ -182,9 +193,201 @@
       if (dialog.open && e.key === 'Escape') sawEscape = true;
     }, true);
     dialog.addEventListener('cancel', function (e) {
-      if (dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape)) e.preventDefault();
+      if (dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape,
+          Date.now() - openedAt)) e.preventDefault();
     });
   });
+
+  // --- Back button / edge-swipe closes the top layer (cycle 204) ---
+  // The game never touched the History API, so Android back (and the
+  // iOS edge swipe, and desktop browser back) left the page entirely
+  // instead of closing the phone sheet / dialogue / chat panel the
+  // player was looking at; in the installed PWA it exited the app.
+  // One sentinel history entry is armed while any closable layer is
+  // open: a back press pops the sentinel, we close the top layer and
+  // re-arm if layers remain. Closing the last layer from the UI
+  // consumes the sentinel (suppressed popstate) so the next back
+  // really leaves; a layer opened in the same tick reuses the
+  // sentinel instead of stacking a stale entry under it (the phone
+  // travel tab hides the sheet and opens a dialogue synchronously).
+  // Layers are discovered by observing the known overlay elements, so
+  // every existing open/close path (direct classList hides included)
+  // is covered without touching game.js / multiplayer.js. Death and
+  // the timed parry/chant strips are deliberately not layers: back
+  // must not dismiss a forced choice or a QTE.
+  /*BACK-CORE-START*/
+  function backLayerStep(state, event) {
+    var stack = state.stack.slice();
+    var armed = state.armed, suppress = state.suppress;
+    var pendingConsume = state.pendingConsume;
+    var effects = [];
+    if (event.type === 'open') {
+      if (stack.indexOf(event.id) < 0) {
+        stack.push(event.id);
+        if (pendingConsume) {
+          pendingConsume = false;
+          effects.push('cancel-consume');
+        } else if (!armed) {
+          armed = true;
+          effects.push('push-sentinel');
+        }
+      }
+    } else if (event.type === 'ui-close') {
+      var idx = stack.indexOf(event.id);
+      if (idx >= 0) {
+        stack.splice(idx, 1);
+        if (!stack.length && armed && !pendingConsume) {
+          pendingConsume = true;
+          effects.push('schedule-consume');
+        }
+      }
+    } else if (event.type === 'consume-timer') {
+      if (pendingConsume && !stack.length && armed) {
+        armed = false;
+        suppress += 1;
+        effects.push('back-suppressed');
+      }
+      pendingConsume = false;
+    } else if (event.type === 'pop') {
+      if (suppress > 0) {
+        suppress -= 1;
+      } else if (stack.length) {
+        var top = stack.pop();
+        armed = false;
+        pendingConsume = false;
+        effects.push('close-top:' + top);
+        if (stack.length) {
+          armed = true;
+          effects.push('push-sentinel');
+        }
+      } else if (event.onSentinel) {
+        // Forward landed back on the sentinel with nothing open:
+        // step back off it (suppressed) so forward is a no-op
+        // instead of leaving a dead entry under the next layer.
+        armed = false;
+        if (pendingConsume) effects.push('cancel-consume');
+        pendingConsume = false;
+        suppress += 1;
+        effects.push('back-suppressed');
+      } else {
+        // Back popped the sentinel with nothing open (UI-close
+        // consume window or a reload on the sentinel entry): keep
+        // travelling so the one back press still leaves.
+        armed = false;
+        if (pendingConsume) effects.push('cancel-consume');
+        pendingConsume = false;
+        effects.push('back-continue');
+      }
+    }
+    return {
+      state: { stack: stack, armed: armed, suppress: suppress,
+        pendingConsume: pendingConsume },
+      effects: effects
+    };
+  }
+  /*BACK-CORE-END*/
+  var backState = { stack: [], armed: false, suppress: 0, pendingConsume: false };
+  var backClosers = {};
+  var backConsumeTimer = null;
+  function backDispatch(event) {
+    var result = backLayerStep(backState, event);
+    backState = result.state;
+    result.effects.forEach(function (effect) {
+      if (effect === 'push-sentinel') {
+        try { window.history.pushState({ kotobaBack: 1 }, ''); }
+        catch (e) { backState.armed = false; }
+      } else if (effect === 'schedule-consume') {
+        backConsumeTimer = setTimeout(function () {
+          backConsumeTimer = null;
+          backDispatch({ type: 'consume-timer' });
+        }, 0);
+      } else if (effect === 'cancel-consume') {
+        if (backConsumeTimer !== null) {
+          clearTimeout(backConsumeTimer);
+          backConsumeTimer = null;
+        }
+      } else if (effect === 'back-suppressed' || effect === 'back-continue') {
+        try { window.history.back(); } catch (e) { /* nowhere to go */ }
+      } else if (effect.indexOf('close-top:') === 0) {
+        var close = backClosers[effect.slice('close-top:'.length)];
+        if (close) close();
+      }
+    });
+  }
+  window.addEventListener('popstate', function (e) {
+    backDispatch({ type: 'pop',
+      onSentinel: !!(e.state && e.state.kotobaBack) });
+  });
+  function watchBackLayer(id, element, isOpen, close) {
+    if (!element) return;
+    backClosers[id] = close;
+    var lastOpen = !!isOpen();
+    if (lastOpen) backDispatch({ type: 'open', id: id });
+    new MutationObserver(function () {
+      var open = !!isOpen();
+      if (open === lastOpen) return;
+      lastOpen = open;
+      backDispatch({ type: open ? 'open' : 'ui-close', id: id });
+    }).observe(element, { attributes: true, attributeFilter: ['class', 'open'] });
+  }
+  function clickCloser(buttonId, element) {
+    return function () {
+      var btn = document.getElementById(buttonId);
+      if (btn) btn.click();
+      else if (element) element.classList.add('hidden');
+    };
+  }
+  function hideCloser(element) {
+    return function () { element.classList.add('hidden'); };
+  }
+  [
+    ['phone', 'phone-modal', 'btn-phone-close'],
+    ['dialogue', 'dialogue-modal', 'btn-dlg-close'],
+    ['ougi', 'ougi-modal', 'btn-ougi-cancel']
+  ].forEach(function (spec) {
+    var element = document.getElementById(spec[1]);
+    watchBackLayer(spec[0], element, function () {
+      return !element.classList.contains('hidden');
+    }, clickCloser(spec[2], element));
+  });
+  ['controls-panel', 'pet-quick-menu'].forEach(function (elementId) {
+    var element = document.getElementById(elementId);
+    watchBackLayer(elementId, element, function () {
+      return !element.classList.contains('hidden');
+    }, hideCloser(element));
+  });
+  document.querySelectorAll('dialog[closedby="any"]').forEach(function (dialog) {
+    watchBackLayer('dialog:' + dialog.id, dialog, function () {
+      return dialog.open;
+    }, function () { if (dialog.open) dialog.close(); });
+  });
+  // The chat panel is built lazily by multiplayer.js; register it
+  // when it appears.
+  function watchChatPanel() {
+    var panel = document.getElementById('mp-chat-panel');
+    if (!panel) return false;
+    watchBackLayer('chat', panel, function () {
+      return !panel.classList.contains('hidden');
+    }, function () {
+      var btn = panel.querySelector('.mp-chat-close');
+      if (btn) btn.click(); else panel.classList.add('hidden');
+    });
+    return true;
+  }
+  if (!watchChatPanel()) {
+    var chatObserver = new MutationObserver(function () {
+      if (watchChatPanel()) chatObserver.disconnect();
+    });
+    chatObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  window.KotobaBackLayers = {
+    _step: backLayerStep,
+    state: function () {
+      return { stack: backState.stack.slice(), armed: backState.armed,
+        suppress: backState.suppress,
+        pendingConsume: backState.pendingConsume };
+    }
+  };
 
   // --- Study boot (moved from study-ui.js tail, cycle 10) ---
   // study-ui used to be the only Study.init() caller; without this the

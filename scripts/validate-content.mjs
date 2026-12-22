@@ -1379,10 +1379,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // opened and instantly closed the conversation window (user feedback).
 {
   const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
-  for (const token of ['function dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape)',
-    'return !sawPointerDownAfterOpen && !sawEscape;',
+  for (const token of ['function dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape, msSinceOpen)',
+    'if (sawPointerDownAfterOpen || sawEscape) return false;',
     "dialog.addEventListener('cancel'",
-    'if (dialogCancelShouldBlock(sawPointerDownAfterOpen, sawEscape)) e.preventDefault();']) {
+    'Date.now() - openedAt)) e.preventDefault();']) {
     if (!boot.includes(token)) fatal.push(`boot-loader.js: dialog opening-gesture guard missing: ${token}`);
   }
   const studyUi = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
@@ -4700,6 +4700,40 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game/index.html: cycle 203 interactive-widget=resizes-content missing');
   }
   console.log('cycle 203 keyboard inset checked (visualViewport/--kb-inset)');
+}
+
+// Cycle 204: back button / edge swipe must close the top layer, not
+// leave the game. boot-loader arms one sentinel history entry while
+// a closable layer (phone/dialogue/ougi/controls/pet/chat/native
+// dialogs) is open, observed via MutationObserver so every existing
+// open/close path is covered; death/parry/chant stay excluded. The
+// dialog light-dismiss guard must also honour a late cancel (the
+// Android back button arrives as cancel with no pointer/Escape).
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  for (const marker of ['function backLayerStep', '/*BACK-CORE-START*/',
+      "window.history.pushState({ kotobaBack: 1 }, '')",
+      "window.addEventListener('popstate'",
+      'onSentinel: !!(e.state && e.state.kotobaBack)',
+      'function watchBackLayer',
+      "['phone', 'phone-modal', 'btn-phone-close']",
+      "['dialogue', 'dialogue-modal', 'btn-dlg-close']",
+      "['ougi', 'ougi-modal', 'btn-ougi-cancel']",
+      "'controls-panel', 'pet-quick-menu'",
+      "watchBackLayer('dialog:' + dialog.id",
+      "document.getElementById('mp-chat-panel')",
+      'window.KotobaBackLayers',
+      'msSinceOpen >= 350']) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 204 back-layer marker missing: ${marker}`);
+    }
+  }
+  for (const banned of ["'death-modal'", "'parry-modal'", "'chant-strip'"]) {
+    if (boot.includes(banned)) {
+      fatal.push(`boot-loader.js: cycle 204 must not back-close ${banned}`);
+    }
+  }
+  console.log('cycle 204 back-button layers checked (sentinel/popstate)');
 }
 
 if (warn.length) {
