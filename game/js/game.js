@@ -1145,6 +1145,19 @@
     return (c.ctrlKey || c.metaKey || c.altKey) ? 'browser' : 'game';
   }
   /*MODIFIER-KEY-CORE-END*/
+  // Cycle 261: the world keydown modal gate listed only phone,
+  // dialogue, ougi and death, but the controls panel, chat panel
+  // and pet menu are layers too (aria-modal / gamepad focus nav
+  // already treat them so). With focus on a button inside them,
+  // WASD set movement keys and J/H/P slashed, drank a potion and
+  // opened the phone behind the open layer.
+  /*WORLD-KEY-LAYER-CORE-START*/
+  function worldKeyLayerDecision(ctx) {
+    const c = ctx || {};
+    return (c.phone || c.dialogue || c.ougi || c.death
+      || c.controls || c.chat || c.petMenu) ? 'layer' : 'world';
+  }
+  /*WORLD-KEY-LAYER-CORE-END*/
   // Cycle 206: reading a long dialogue, lesson or diary entry means
   // no touches for a while, so the phone auto-locked mid-read (and
   // on iOS the return trip can reload the page). Hold a screen wake
@@ -6399,7 +6412,16 @@
     // Cycle 260: Ctrl/Cmd/Alt combos are browser/OS shortcuts,
     // never game actions (and must not set movement keys).
     if (modifierShortcutDecision(e) === 'browser') return;
-    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || (deathModal && !deathModal.classList.contains('hidden'));
+    const layerShown = (id) => { const el = document.getElementById(id); return !!(el && !el.classList.contains('hidden')); };
+    const modalOpen = worldKeyLayerDecision({
+      phone: !phoneModal.classList.contains('hidden'),
+      dialogue: !dlgModal.classList.contains('hidden'),
+      ougi: !ougiModal.classList.contains('hidden'),
+      death: !!(deathModal && !deathModal.classList.contains('hidden')),
+      controls: layerShown('controls-panel'),
+      chat: layerShown('mp-chat-panel'),
+      petMenu: layerShown('pet-quick-menu')
+    }) === 'layer';
     // Cycle 216: Escape is owned by boot-loader's layer stack
     // (same top-layer close as the back button, close buttons
     // restore the mode behind phone/dialogue). No second Esc
@@ -9476,6 +9498,7 @@
     _wheelZoomStats: wheelZoomStats,
     _inputClaimDecision: inputClaimDecision,
     _modifierShortcutDecision: modifierShortcutDecision,
+    _worldKeyLayerDecision: worldKeyLayerDecision,
     _padIdentityKey: padIdentityKey,
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,

@@ -6003,6 +6003,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 260 modifier shortcut guard checked');
 }
 
+// Cycle 261: world keys leaked behind controls/chat/pet layers.
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const markers = [
+    'function worldKeyLayerDecision(ctx)',
+    "c.controls || c.chat || c.petMenu) ? 'layer' : 'world';",
+    "controls: layerShown('controls-panel')",
+    "chat: layerShown('mp-chat-panel')",
+    "petMenu: layerShown('pet-quick-menu')",
+    '_worldKeyLayerDecision: worldKeyLayerDecision'];
+  for (const marker of markers) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 261 marker missing ${marker}`);
+  }
+  console.log('cycle 261 world key layer guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
