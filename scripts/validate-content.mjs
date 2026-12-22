@@ -5632,6 +5632,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 244 dialogue camera damp guard checked');
 }
 
+// Cycle 245: per-frame decay factors (limb settle, loot-orb
+// friction, pet trot, weapon return) must go through decayFactor
+// so 120Hz/30fps devices settle and stop at the 60fps-tuned rate.
+{
+  const files = {
+    'game/js/toon.js': ['function decayFactor(keepPerFrameAt60, dtSec)', 'decayFactor,'],
+    'game/js/shibuya-props.js': ['Toon.decayFactor(0.85, dt)', 'Toon.decayFactor(0.82, dt)'],
+    'game/js/dungeon-system.js': ['Toon.decayFactor(0.92, dt)'],
+    'game/js/outskirts-system.js': ['Toon.decayFactor(0.92, dt)'],
+    'game/js/game.js': ['function decayFactor(keepPerFrameAt60, dtSec)',
+      'decayFactor(0.85, dt)', 'decayFactor(0.82, dt)', '_decayFactor'],
+  };
+  for (const [file, markers] of Object.entries(files)) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const marker of markers) {
+      if (!src.includes(marker)) fatal.push(`${file}: cycle 245 marker missing ${marker}`);
+    }
+  }
+  const banned = [
+    ['game/js/shibuya-props.js', /rotation\.x \*= 0\.8[25];/],
+    ['game/js/dungeon-system.js', /o\.v[xz] \*= 0\.92;/],
+    ['game/js/outskirts-system.js', /o\.v[xz] \*= 0\.92;/],
+    ['game/js/game.js', /trotPhase \*= 0\.85;|weaponPivot\.rotation\.y \*= 0\.82;/],
+  ];
+  for (const [file, re] of banned) {
+    if (re.test(readFileSync(join(root, file), 'utf8'))) {
+      fatal.push(`${file}: cycle 245 fixed per-frame decay returned`);
+    }
+  }
+  console.log('cycle 245 decay frame-rate guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

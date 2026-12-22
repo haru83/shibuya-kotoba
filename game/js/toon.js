@@ -1056,7 +1056,24 @@
     });
   }
 
+  // Cycle 245: per-frame decay factors (limb settle 0.85, loot-orb
+  // friction 0.92, ...) were tuned at 60fps but applied once per
+  // rendered frame, so on a 120Hz phone limbs settled and orbs
+  // stopped twice as fast and at 30fps everything drifted twice as
+  // far. Convert a keep-factor tuned at 60fps to the actual frame
+  // time: keep^(dt*60). Identity at 60fps, split frames land in the
+  // same place, garbage inputs decay nothing.
+  function decayFactor(keepPerFrameAt60, dtSec) {
+    const keep = Number(keepPerFrameAt60);
+    const dt = Number(dtSec);
+    if (!Number.isFinite(keep) || !Number.isFinite(dt) || dt <= 0) return 1;
+    if (keep <= 0) return 0;
+    if (keep >= 1) return 1;
+    return Math.pow(keep, dt * 60);
+  }
+
   window.KotobaToon = {
+    decayFactor,
     getToonGradient,
     disposeTree,
     toonMat,

@@ -1823,8 +1823,9 @@
         o.x += o.vx * dt;
         o.z += o.vz * dt;
         o.y += o.vy * dt;
-        o.vx *= 0.92;
-        o.vz *= 0.92;
+        const orbFriction = Toon.decayFactor(0.92, dt);
+        o.vx *= orbFriction;
+        o.vz *= orbFriction;
         if (o.y <= 0.36) {
           o.y = 0.36;
           o.vy = Math.abs(o.vy) > 1.5 ? Math.abs(o.vy) * 0.32 : 0;

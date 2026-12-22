@@ -1996,7 +1996,8 @@
         const targetYaw = Math.atan2(player.x - c.x, player.z - c.z);
         c.group.rotation.y += (targetYaw - c.group.rotation.y) * Math.min(1, dt * 6);
         c.headGroup.rotation.x = -0.18 + Math.sin(time * 5 + c.phase) * 0.08;
-        c.legs.forEach((lg) => { lg.rotation.x *= 0.85; });
+        const legSettle = Toon.decayFactor(0.85, dt);
+        c.legs.forEach((lg) => { lg.rotation.x *= legSettle; });
         if (c.chatCd <= 0 && projectToScreen) {
           c.chatCd = 14.0;
           const line = catDeck.next(activeKeys);
@@ -2096,16 +2097,18 @@
         p.group.rotation.y = Math.atan2(dx * p.dir, dz * p.dir);
       } else {
         // Politely stop, turn toward player, and give a subtle greeting bounce!
-        p.legL.rotation.x *= 0.82;
-        p.legR.rotation.x *= 0.82;
-        p.armL.rotation.x *= 0.85;
+        const legSettle = Toon.decayFactor(0.82, dt);
+        const armSettle = Toon.decayFactor(0.85, dt);
+        p.legL.rotation.x *= legSettle;
+        p.legR.rotation.x *= legSettle;
+        p.armL.rotation.x *= armSettle;
         if (p.reactTimer > 0) {
           p.armR.rotation.x = 2.2 + Math.sin(time * 10 + p.phase) * 0.3; // wave
           p.armR.rotation.z = -0.3;
         } else {
-          p.armR.rotation.x *= 0.85;
+          p.armR.rotation.x *= armSettle;
         }
-        p.headGroup.rotation.x *= 0.85;
+        p.headGroup.rotation.x *= armSettle;
         p.headGroup.rotation.z = 0;
         p.torso.position.y = 0.96 + (p.reactTimer > 0 ? Math.abs(Math.sin(time * 12)) * 0.08 : 0);
         p.group.position.set(curX, 0, curZ);

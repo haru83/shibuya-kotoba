@@ -8095,6 +8095,18 @@
     if (a >= 1) return 1;
     return 1 - Math.pow(1 - a, dt * 60);
   }
+  // Cycle 245: same conversion for keep-factors (pet trot settle
+  // 0.85, weapon return 0.82): keep^(dt*60), identity at 60fps,
+  // garbage inputs decay nothing. Shared copy lives in toon.js
+  // (KotobaToon.decayFactor) for props/dungeon/outskirts.
+  function decayFactor(keepPerFrameAt60, dtSec) {
+    const keep = Number(keepPerFrameAt60);
+    const dt = Number(dtSec);
+    if (!Number.isFinite(keep) || !Number.isFinite(dt) || dt <= 0) return 1;
+    if (keep <= 0) return 0;
+    if (keep >= 1) return 1;
+    return Math.pow(keep, dt * 60);
+  }
   /*PAUSE-CORE-END*/
   let pauseReasons = [];
   let chatPanelEl = null;
@@ -8688,7 +8700,7 @@
           petPos.yaw += dYaw * Math.min(1, dt * 10);
           petPos.trotPhase += dt * 16;
         } else {
-          petPos.trotPhase *= 0.85;
+          petPos.trotPhase *= decayFactor(0.85, dt);
         }
         shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
         shibaPet.root.rotation.y = petPos.yaw;
@@ -8718,7 +8730,7 @@
       hero.weaponPivot.rotation.y = -1.4 + p * 2.8;
       hero.slashArcMat.opacity = Math.max(0, (1 - p) * 0.88);
     } else {
-      hero.weaponPivot.rotation.y *= 0.82;
+      hero.weaponPivot.rotation.y *= decayFactor(0.82, dt);
       hero.slashArcMat.opacity = 0;
     }
   }
@@ -9440,6 +9452,7 @@
     _frameQualitySampleDecision: frameQualitySampleDecision,
     _ambientRenderDecision: ambientRenderDecision,
     _dampFactor: dampFactor,
+    _decayFactor: decayFactor,
     _coverMeasureCount: () => coverMeasureCount,
     _qualitySampleCount: () => qualitySampleCount,
     _renderCount: () => renderCount,
