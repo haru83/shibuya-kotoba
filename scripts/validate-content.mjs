@@ -5995,7 +5995,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       if (!src.includes(marker)) fatal.push(`${file}: cycle 260 marker missing ${marker}`);
     }
     const guardAt = src.indexOf("if (modifierShortcutDecision(e) === 'browser') return;");
-    const keysAt = src.indexOf('state.keys[e.code] = true;');
+    const keysAt = src.indexOf('state.keys[code] = true;');
     if (guardAt < 0 || keysAt < 0 || guardAt > keysAt) {
       fatal.push(`${file}: cycle 260 modifier guard must precede state.keys set`);
     }
@@ -6017,6 +6017,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 261 marker missing ${marker}`);
   }
   console.log('cycle 261 world key layer guard checked');
+}
+
+// Cycle 262: numpad Enter/digits were dead in the world handler.
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const markers = [
+    'function numpadCodeDecision(code)',
+    "if (c === 'NumpadEnter') return 'Enter';",
+    'const code = numpadCodeDecision(e.code); // cycle 262',
+    "state.keys[numpadCodeDecision(e.code)] = false;",
+    '_numpadCodeDecision: numpadCodeDecision'];
+  for (const marker of markers) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 262 marker missing ${marker}`);
+  }
+  console.log('cycle 262 numpad key guard checked');
 }
 
 if (warn.length) {

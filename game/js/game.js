@@ -1158,6 +1158,23 @@
       || c.controls || c.chat || c.petMenu) ? 'layer' : 'world';
   }
   /*WORLD-KEY-LAYER-CORE-END*/
+  // Cycle 262: numpad keys were dead in the world. The keydown
+  // handler matched e.code 'Enter' and /^Digit[1-9]$/ only, so a
+  // full-size keyboard's NumpadEnter never started/interacted and
+  // Numpad1-9 never picked a parry/chant choice (boot-loader's
+  // IME guard uses e.key, where numpad Enter already reads
+  // 'Enter'). Normalize numpad codes to their main-cluster twins
+  // before any world handling; keyup normalizes too so held-key
+  // state set by NumpadEnter clears on release. Numpad0 and the
+  // operators stay unmapped -- no world action owns them.
+  /*NUMPAD-KEY-CORE-START*/
+  function numpadCodeDecision(code) {
+    const c = String(code || '');
+    if (c === 'NumpadEnter') return 'Enter';
+    const m = /^Numpad([1-9])$/.exec(c);
+    return m ? 'Digit' + m[1] : c;
+  }
+  /*NUMPAD-KEY-CORE-END*/
   // Cycle 206: reading a long dialogue, lesson or diary entry means
   // no touches for a while, so the phone auto-locked mid-read (and
   // on iOS the return trip can reload the page). Hold a screen wake
@@ -6428,11 +6445,12 @@
     // handler here, or one press could close two layers.
     if (modalOpen) return;
 
-    state.keys[e.code] = true;
+    const code = numpadCodeDecision(e.code); // cycle 262
+    state.keys[code] = true;
     // Cycle 205: Enter belongs to the game unless a keyboard-focused
     // button claims it (see enterKeyDecision). Space keeps its
     // jump/start role; Enter is the activation key in the world.
-    if (e.code === 'Enter') {
+    if (code === 'Enter') {
       const decision = enterKeyDecision({
         mode: state.mode,
         nearestInteract: !!state.nearestInteract,
@@ -6444,7 +6462,7 @@
       else if (!e.repeat && decision === 'interact') triggerInteract(state.nearestInteract);
       return;
     }
-    if (state.mode === 'title' && e.code === 'Space') {
+    if (state.mode === 'title' && code === 'Space') {
       const info = focusedButtonInfo();
       if (info.focusIsButton && info.focusVisible) return;
       e.preventDefault();
@@ -6452,28 +6470,28 @@
       return;
     }
     // Single light press of Space / E / F immediately opens nearby Quest / NPC / Shop / Portal popup!
-    const isInteractKey = e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space';
+    const isInteractKey = code === 'KeyE' || code === 'KeyF' || code === 'Space';
     if (isInteractKey && state.nearestInteract) {
       e.preventDefault();
       if (!e.repeat) triggerInteract(state.nearestInteract);
       return;
     }
-    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) performJump(); }
-    if (e.code === 'KeyJ') performSlash();
-    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') && !e.repeat) performDash();
-    if (e.code === 'KeyR' && !e.repeat) triggerPetCommandAttack();
-    if (e.code === 'KeyQ' && !e.repeat) { if (e.shiftKey) openOugiModal(); else startOugiChant(); }
-    if (/^Digit[1-9]$/.test(e.code) && !e.repeat) {
-      const n = Number(e.code.slice(5)) - 1;
+    if (code === 'Space') { e.preventDefault(); if (!e.repeat) performJump(); }
+    if (code === 'KeyJ') performSlash();
+    if ((code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyK') && !e.repeat) performDash();
+    if (code === 'KeyR' && !e.repeat) triggerPetCommandAttack();
+    if (code === 'KeyQ' && !e.repeat) { if (e.shiftKey) openOugiModal(); else startOugiChant(); }
+    if (/^Digit[1-9]$/.test(code) && !e.repeat) {
+      const n = Number(code.slice(5)) - 1;
       if (state.boss.parryActive) { const btns = parryChoices.querySelectorAll('button'); if (btns[n]) btns[n].click(); }
       else if (chant.active) { const btns = chantChoices.querySelectorAll('button'); if (btns[n] && !btns[n].disabled) btns[n].dispatchEvent(new PointerEvent('pointerdown')); }
     }
-    if (e.code === 'KeyH' && !e.repeat) useQuickPotion();
-    if (e.code === 'KeyP') openPhone('home');
-    if (e.code === 'KeyC' && !e.repeat && state.mode !== 'title') openCurrentPhotoCard();
-    if (e.code === 'KeyM' && !e.repeat) { const mm = document.getElementById('minimap-wrap'); if (mm) mm.click(); }
+    if (code === 'KeyH' && !e.repeat) useQuickPotion();
+    if (code === 'KeyP') openPhone('home');
+    if (code === 'KeyC' && !e.repeat && state.mode !== 'title') openCurrentPhotoCard();
+    if (code === 'KeyM' && !e.repeat) { const mm = document.getElementById('minimap-wrap'); if (mm) mm.click(); }
   });
-  window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
+  window.addEventListener('keyup', (e) => { state.keys[numpadCodeDecision(e.code)] = false; });
 
   let startGamePending = false;
   let startGameRpgAttempted = false;
@@ -9499,6 +9517,7 @@
     _inputClaimDecision: inputClaimDecision,
     _modifierShortcutDecision: modifierShortcutDecision,
     _worldKeyLayerDecision: worldKeyLayerDecision,
+    _numpadCodeDecision: numpadCodeDecision,
     _padIdentityKey: padIdentityKey,
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
