@@ -253,6 +253,47 @@
     };
   }
   /*SESSION-SIZE-CORE-END*/
+  // Cycle 285: easy days (rest weekdays). The scheduler treated
+  // every weekday alike, so a player who never studies on Sundays
+  // still had cards land there and pile onto Monday overshot.
+  // Anki's FSRS easy-days setting covers this; here the player
+  // marks rest weekdays and new graduations avoid landing on them
+  // inside the fuzz window (short intervals step forward past
+  // them). Already-scheduled due dates are never rewritten, and
+  // learning-step minutes are untouched. Weekday is KST, matching
+  // every other day boundary in the game.
+  /*EASY-DAYS-CORE-START*/
+  function normalizeEasyWeekdays(value) {
+    if (!Array.isArray(value)) return [];
+    const days = [...new Set(value
+      .map((v) => Math.floor(Number(v)))
+      .filter((v) => Number.isFinite(v) && v >= 0 && v <= 6))]
+      .sort((a, b) => a - b);
+    // All seven days marked is no schedule at all; treat as unset.
+    return days.length >= 7 ? [] : days;
+  }
+  function kstWeekdayOfMs(ms) {
+    const t = Number(ms);
+    if (!Number.isFinite(t)) return -1;
+    // KST is UTC+9, no DST. Epoch day 0 (1970-01-01) was Thursday.
+    const dayIndex = Math.floor((t + 9 * 3600000) / 86400000);
+    return ((dayIndex + 4) % 7 + 7) % 7;
+  }
+  function isEasyDueDay(nowMs, offsetDays, easyWeekdays) {
+    const days = normalizeEasyWeekdays(easyWeekdays);
+    if (!days.length) return false;
+    const base = kstWeekdayOfMs(nowMs);
+    if (base < 0) return false;
+    const offset = Math.floor(Number(offsetDays) || 0);
+    return days.includes(((base + offset) % 7 + 7) % 7);
+  }
+  // Penalty added to a candidate interval's load score: large
+  // enough that any non-rest day in the window beats any rest
+  // day, small enough to stay a plain number.
+  function easyDayPenalty(nowMs, offsetDays, easyWeekdays) {
+    return isEasyDueDay(nowMs, offsetDays, easyWeekdays) ? 100000 : 0;
+  }
+  /*EASY-DAYS-CORE-END*/
   // Cycle 276: leech cards. lapses were tracked and fed weakness
   // scaffolding, but a card forgotten again and again was never
   // surfaced as such — it just kept coming due and eating the
@@ -1147,7 +1188,20 @@
     const nominal = clamp(Math.round(Number(nominalDays) || 1), 1,
       Math.max(1, Math.floor(Number(maxIntervalDays) || FSRS_MAX_INTERVAL_DAYS)));
     const dueCounts = opts && opts.dueCounts;
-    if (nominal < 3 || !dueCounts || typeof dueCounts !== 'object') return nominal;
+    const easyWeekdays = normalizeEasyWeekdays(opts && opts.easyWeekdays);
+    const nowMs = Number(opts && opts.nowMs);
+    if (nominal < 3 || !dueCounts || typeof dueCounts !== 'object') {
+      // Cycle 285: short intervals have no fuzz window, so step
+      // forward past rest weekdays (Fri -> Sat/Sun rest -> Mon).
+      // Bounded by the interval cap; with no rest days set this is
+      // exactly the old behaviour.
+      if (!easyWeekdays.length || !Number.isFinite(nowMs)) return nominal;
+      let day = nominal;
+      const cap = Math.max(nominal,
+        Math.floor(Number(maxIntervalDays) || nominal));
+      while (day < cap && isEasyDueDay(nowMs, day, easyWeekdays)) day++;
+      return day;
+    }
     const factor = nominal <= 7 ? 0.15 : nominal <= 20 ? 0.10 : 0.05;
     const delta = Math.max(1, Math.round(nominal * factor));
     const low = Math.max(2, nominal - delta);
@@ -1162,7 +1216,8 @@
       // the fuzz window; among equally loaded days prefer nominal.
       const distance = Math.abs(day - nominal) / (delta + 1) * 0.49;
       const jitter = ((jitterSeed + day * 2654435761) % 1000) / 100000;
-      const score = count + distance + jitter;
+      const score = count + distance + jitter
+        + easyDayPenalty(nowMs, day, easyWeekdays);
       if (score < bestScore) { bestScore = score; best = day; }
     }
     return best;
@@ -1196,7 +1251,9 @@
       const intervalDays = loadBalancedIntervalDays(nominalDays, maxIntervalDays, {
         dueCounts: opts && opts.dueCounts,
         wordKey: (opts && opts.wordKey) || prev.word || '',
-        reps: prevReps + 1
+        reps: prevReps + 1,
+        easyWeekdays: opts && opts.easyWeekdays,
+        nowMs: tNow.getTime()
       });
       return finish(stability, difficulty, 'review', 0,
         intervalDays * 86400000, intervalDays, lapses);
@@ -1286,6 +1343,11 @@
     profile.reviewSessionSize = normalizeReviewSessionSize(value);
     saveProfile();
     return profile.reviewSessionSize;
+  }
+  function setEasyWeekdays(value) {
+    profile.easyWeekdays = normalizeEasyWeekdays(value);
+    saveProfile();
+    return profile.easyWeekdays;
   }
   function getFSRSPreviewIntervals(currentState) {
     const now = new Date();
@@ -1536,6 +1598,9 @@
       newCardDailyLimit: 10,
       // Cycle 284: review session size step (5/10/20).
       reviewSessionSize: 10,
+      // Cycle 285: rest weekdays (0=Sun..6=Sat, KST) new
+      // graduations avoid landing on.
+      easyWeekdays: [],
       furiganaOn: true,
       pitchAccentOn: true,
       fsrsDeck: {},
@@ -2187,6 +2252,7 @@
       fsrsRetention: normalizeFsrsRetention(parsed.fsrsRetention),
       newCardDailyLimit: normalizeNewCardDailyLimit(parsed.newCardDailyLimit),
       reviewSessionSize: normalizeReviewSessionSize(parsed.reviewSessionSize),
+      easyWeekdays: normalizeEasyWeekdays(parsed.easyWeekdays),
       furiganaOn: parsed.furiganaOn !== false,
       pitchAccentOn: parsed.pitchAccentOn !== false,
       fsrsDeck: sanitizeDeck(parsed.fsrsDeck),
@@ -2626,6 +2692,7 @@
         Math.ceil(reviewCards / FSRS_MATURE_REVIEWS_PER_DAY),
         FSRS_MAX_INTERVAL_DAYS, FSRS_MAX_INTERVAL_CEILING_DAYS),
       retention: normalizeFsrsRetention(profile.fsrsRetention),
+      easyWeekdays: normalizeEasyWeekdays(profile.easyWeekdays),
       dueCounts
     };
   }
@@ -8543,6 +8610,10 @@
     getReviewSessionGoal,
     setReviewSessionSize,
     REVIEW_SESSION_SIZE_STEPS,
+    normalizeEasyWeekdays,
+    kstWeekdayOfMs,
+    isEasyDueDay,
+    setEasyWeekdays,
     formatNextReview,
     cardTypeOf,
     CARD_TYPE_LABELS,

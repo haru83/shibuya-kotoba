@@ -6493,6 +6493,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 284 review-session-size guard checked');
 }
 
+// Cycle 285: easy days (rest weekdays).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function normalizeEasyWeekdays(value)',
+    'function kstWeekdayOfMs(ms)', 'function isEasyDueDay(nowMs, offsetDays, easyWeekdays)',
+    'function easyDayPenalty(nowMs, offsetDays, easyWeekdays)',
+    'function setEasyWeekdays(value)', 'easyWeekdays: normalizeEasyWeekdays(profile.easyWeekdays)']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 285 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['easyday-opt', '쉬는 요일', 'setEasyWeekdays']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 285 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"쉬는 요일"', '"일요일"', '"쉬는 요일 설정을 해제했어요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 285 entry missing ${key}`);
+  }
+  console.log('cycle 285 easy-days guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

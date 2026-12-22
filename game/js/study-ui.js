@@ -4520,6 +4520,14 @@
       </div>
 
       <div class="phone-card">
+        <strong>${ico('moon')} 쉬는 요일</strong>
+        <div class="jlpt-select-row">
+          ${['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'].map((label, d) => `<button type="button" class="tool-pill-btn easyday-opt ${(Study.normalizeEasyWeekdays ? Study.normalizeEasyWeekdays(p.easyWeekdays) : []).includes(d) ? 'active' : ''}" data-easyday="${d}" aria-pressed="${(Study.normalizeEasyWeekdays ? Study.normalizeEasyWeekdays(p.easyWeekdays) : []).includes(d)}">${label}</button>`).join('')}
+        </div>
+        <p class="card-ex" style="margin:6px 0 0">쉬는 요일을 골라두면 새 복습 예정일이 가능한 한 그 요일을 피해 잡혀요. 이미 잡힌 예정일은 바뀌지 않고 다음 복습부터 반영돼요.</p>
+      </div>
+
+      <div class="phone-card">
         <strong>${ico('moon')} 복습 일정 미루기</strong>
         <div class="jlpt-select-row">
           ${[1, 3, 7].map((d) => `<button type="button" class="tool-pill-btn postpone-opt" data-postpone="${d}">${postponeArmed.days === d && postponeArmed.until > Date.now() ? `정말 +${d}일 미룰까요?` : `+${d}일 미루기`}</button>`).join('')}
@@ -4575,6 +4583,22 @@
           ? Study.setReviewSessionSize(Number(btn.dataset.sessionsize)) : 10;
         Sound.ui();
         toast(`복습 세션 크기가 ${v}개로 설정됐어요.`);
+        renderTestSettingsTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.easyday-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = Number(btn.dataset.easyday);
+        const cur = Study.normalizeEasyWeekdays
+          ? Study.normalizeEasyWeekdays(Study.profile.easyWeekdays) : [];
+        const next = cur.includes(d)
+          ? cur.filter((x) => x !== d) : [...cur, d];
+        const v = Study.setEasyWeekdays ? Study.setEasyWeekdays(next) : [];
+        Sound.ui();
+        toast(v.length
+          ? `쉬는 요일이 ${v.length}개로 설정됐어요. 다음 복습부터 예정일이 그 요일을 피해요.`
+          : '쉬는 요일 설정을 해제했어요.');
         renderTestSettingsTab();
       });
     });
