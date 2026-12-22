@@ -1,11 +1,13 @@
 // Cycle 185: multiplayer stage 1 — presence (Supabase Realtime).
+// Cycle 186: multiplayer stage 2 — chat (nearby bubbles + global
+// panel) over the same broadcast channel. Chat is ephemeral
+// (broadcast only, never stored server-side) with profanity
+// filtering, send/receive rate limits, local block + report.
 //
 // Same-map players appear as avatars with nickname labels; position,
 // facing and walk state sync over a Realtime broadcast channel while
 // presence tracks who is online. Combat, economy and FSRS stay
-// local (roadmap). Chat is stage 2 — the channel already reserves
-// the 'chat' broadcast event name so it can be added without a
-// protocol break.
+// local (roadmap).
 //
 // The feature is fully off until js/multiplayer-config.js carries a
 // Supabase URL + anon key: no network, no HUD pill, no behaviour
@@ -159,6 +161,110 @@
     var turned = Math.abs(mpLerpAngle(last.yaw, cur.yaw, 1) - last.yaw);
     return moved > 0.05 || turned > 0.08 || Math.abs((cur.y || 0) - (last.y || 0)) > 0.05;
   }
+
+  // ---- Chat (cycle 186) ----
+  var MP_CHAT_MAX = 120;          // characters per message
+  var MP_CHAT_NEAR_RADIUS = 30;   // metres for nearby chat
+  var MP_CHAT_MIN_GAP_MS = 1200;  // send cooldown
+  var MP_CHAT_BURST = 5;          // max sends per window
+  var MP_CHAT_WINDOW_MS = 10000;
+  var MP_CHAT_RECV_BURST = 6;     // max accepted per peer per window
+  // Basic profanity list (ko/en/ja). Matched with separators allowed
+  // between characters so "f.u.c.k" / "씨 발" style evasion is caught.
+  var MP_PROFANITY = [
+    '씨발', '시발', '씨팔', '병신', '개새끼', '새끼야', '좆', '지랄',
+    '니미', '엠창', '썅', '보지', '자지', '섹스',
+    'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dickhead',
+    'pussy', 'nigger', 'faggot', 'whore', 'slut',
+    '死ね', '殺すぞ', 'くそったれ', 'ちくしょう', 'まんこ', 'ちんこ'
+  ];
+  var MP_PROFANITY_RES = MP_PROFANITY.map(function (w) {
+    var esc = w.split('').map(function (ch) {
+      return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('[\\s.\\-_~*]*');
+    return new RegExp(esc, 'gi');
+  });
+  function mpFilterProfanity(text) {
+    var out = String(text == null ? '' : text);
+    for (var i = 0; i < MP_PROFANITY_RES.length; i++) {
+      out = out.replace(MP_PROFANITY_RES[i], '***');
+    }
+    return out;
+  }
+  // Strip control chars, collapse whitespace, cap length (code points).
+  function mpSanitizeChat(raw) {
+    var s = String(raw == null ? '' : raw)
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    var chars = Array.from(s);
+    if (chars.length > MP_CHAT_MAX) s = chars.slice(0, MP_CHAT_MAX).join('').trim();
+    return s;
+  }
+  function mpCleanChat(raw) { return mpFilterProfanity(mpSanitizeChat(raw)); }
+  var MP_QUICK_CHAT = [
+    { jp: 'こんにちは', ko: '안녕하세요' },
+    { jp: 'ありがとう', ko: '감사합니다' },
+    { jp: 'すみません', ko: '죄송합니다' },
+    { jp: 'がんばって', ko: '힘내세요' },
+    { jp: 'すごい！', ko: '대단해요' },
+    { jp: 'またね', ko: '또 봐요' }
+  ];
+  function mpEncodeChat(selfId, nick, text, scope, zone, p, mid, ts) {
+    return {
+      id: selfId, nick: nick, text: text,
+      scope: scope === 'all' ? 'all' : 'near',
+      zone: zone || 'city',
+      x: mpRound2(p && p.x || 0), z: mpRound2(p && p.z || 0),
+      mid: mid, ts: ts
+    };
+  }
+  // Remote chat is untrusted: validate, sanitize and re-filter here
+  // even though the sender already filtered (a modified client must
+  // not be able to push raw text into other players' DOM).
+  function mpDecodeChat(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var id = typeof raw.id === 'string' ? raw.id.slice(0, 64) : '';
+    if (!id) return null;
+    if (typeof raw.text !== 'string') return null;
+    var text = mpCleanChat(raw.text);
+    if (!text) return null;
+    var zone = typeof raw.zone === 'string' && /^[a-z]+(:[A-Za-z0-9_-]+)?$/.test(raw.zone)
+      ? raw.zone : 'city';
+    var x = typeof raw.x === 'number' && Number.isFinite(raw.x) ? mpClamp(raw.x, -400, 400) : 0;
+    var z = typeof raw.z === 'number' && Number.isFinite(raw.z) ? mpClamp(raw.z, -400, 400) : 0;
+    return {
+      id: id,
+      nick: mpSanitizeNickname(raw.nick),
+      text: text,
+      scope: raw.scope === 'all' ? 'all' : 'near',
+      zone: zone, x: x, z: z,
+      mid: typeof raw.mid === 'string' ? raw.mid.slice(0, 80) : '',
+      ts: typeof raw.ts === 'number' && Number.isFinite(raw.ts) ? raw.ts : 0
+    };
+  }
+  function mpIsNearbyChat(msg, selfPos, selfZone, radius) {
+    if (!msg) return false;
+    if (msg.scope === 'all') return true;
+    if (!selfPos || msg.zone !== selfZone) return false;
+    var r = typeof radius === 'number' ? radius : MP_CHAT_NEAR_RADIUS;
+    return Math.hypot(msg.x - selfPos.x, msg.z - selfPos.z) <= r;
+  }
+  // Sliding-window rate limiter (send side + per-peer receive side).
+  function MpRateLimiter(limit, windowMs, minGapMs) {
+    this.limit = limit; this.windowMs = windowMs;
+    this.minGapMs = minGapMs || 0; this.stamps = [];
+  }
+  MpRateLimiter.prototype.allow = function (nowMs) {
+    var cutoff = nowMs - this.windowMs;
+    while (this.stamps.length && this.stamps[0] <= cutoff) this.stamps.shift();
+    if (this.stamps.length >= this.limit) return false;
+    if (this.minGapMs && this.stamps.length &&
+        nowMs - this.stamps[this.stamps.length - 1] < this.minGapMs) return false;
+    this.stamps.push(nowMs);
+    return true;
+  };
+
   // Session: peer table over a transport with presence + broadcast.
   // transport = { sendPresence(meta), sendBroadcast(event, payload),
   //               onPresence(cb), onBroadcast(cb), close() }
@@ -171,6 +277,13 @@
     this.onPeerJoin = opts.onPeerJoin || function () {};
     this.onPeerLeave = opts.onPeerLeave || function () {};
     this.onCount = opts.onCount || function () {};
+    this.onChat = opts.onChat || function () {};
+    this.selfNick = opts.selfNick || '';
+    this.blocked = new Set(opts.blocked || []);
+    this.chatLimiter = new MpRateLimiter(MP_CHAT_BURST, MP_CHAT_WINDOW_MS, MP_CHAT_MIN_GAP_MS);
+    this.recvLimiters = new Map();
+    this.seenMids = [];
+    this.chatSeq = 0;
     this.peers = new Map();
     this.lastSent = null;
     this.closed = false;
@@ -178,7 +291,7 @@
     this.transport.onPresence(function (ev) { self.handlePresence(ev); });
     this.transport.onBroadcast(function (event, payload) {
       if (event === 'pos') self.handlePos(payload, Date.now());
-      // 'chat' is reserved for stage 2 (nearby speech bubbles).
+      else if (event === 'chat') self.handleChat(payload, Date.now());
     });
   }
   MpSession.prototype.upsertPeer = function (meta) {
@@ -243,6 +356,51 @@
     this.transport.sendBroadcast('pos', cur.payload);
     return true;
   };
+
+  MpSession.prototype.setBlocked = function (ids) {
+    this.blocked = new Set(ids || []);
+  };
+  // Send a chat message. Returns {ok:true,msg} or {ok:false,reason}
+  // with reason 'closed' | 'empty' | 'rate'.
+  MpSession.prototype.sendChat = function (rawText, scope, pos, zone, nowMs) {
+    if (this.closed) return { ok: false, reason: 'closed' };
+    var text = mpCleanChat(rawText);
+    if (!text) return { ok: false, reason: 'empty' };
+    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+    if (!this.chatLimiter.allow(now)) return { ok: false, reason: 'rate' };
+    this.chatSeq += 1;
+    var msg = mpEncodeChat(this.selfId, this.selfNick, text, scope, zone, pos,
+      this.selfId + '-' + now.toString(36) + '-' + this.chatSeq, now);
+    this.transport.sendBroadcast('chat', msg);
+    return { ok: true, msg: msg };
+  };
+  // Accept a remote chat packet: decode/re-filter, drop self,
+  // blocked senders, duplicates and per-peer floods. Nearby scope
+  // is resolved against our last known position/zone; the message
+  // is delivered with msg.nearby set (global chat is always true).
+  MpSession.prototype.handleChat = function (raw, nowMs, selfPos, selfZone) {
+    if (this.closed) return null;
+    var msg = mpDecodeChat(raw);
+    if (!msg || msg.id === this.selfId) return null;
+    if (this.blocked.has(msg.id)) return null;
+    if (msg.mid) {
+      if (this.seenMids.indexOf(msg.mid) !== -1) return null;
+      this.seenMids.push(msg.mid);
+      if (this.seenMids.length > 100) this.seenMids.shift();
+    }
+    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+    var limiter = this.recvLimiters.get(msg.id);
+    if (!limiter) {
+      limiter = new MpRateLimiter(MP_CHAT_RECV_BURST, MP_CHAT_WINDOW_MS, 0);
+      this.recvLimiters.set(msg.id, limiter);
+    }
+    if (!limiter.allow(now)) return null;
+    var pos = selfPos || (this.lastSent ? { x: this.lastSent.x, z: this.lastSent.z } : null);
+    var zone = selfZone || (this.lastSent ? this.lastSent.zone : 'city');
+    msg.nearby = mpIsNearbyChat(msg, pos, zone);
+    this.onChat(msg);
+    return msg;
+  };
   MpSession.prototype.close = function () {
     this.closed = true;
     var self = this;
@@ -255,7 +413,13 @@
     randomNickname: mpRandomNickname, sanitizeNickname: mpSanitizeNickname,
     zoneOf: mpZoneOf, encodePos: mpEncodePos, decodePos: mpDecodePos,
     lerpAngle: mpLerpAngle, RemoteTrack: MpRemoteTrack,
-    shouldSend: mpShouldSend, Session: MpSession
+    shouldSend: mpShouldSend, Session: MpSession,
+    CHAT_MAX: MP_CHAT_MAX, CHAT_NEAR_RADIUS: MP_CHAT_NEAR_RADIUS,
+    QUICK_CHAT: MP_QUICK_CHAT,
+    sanitizeChat: mpSanitizeChat, filterProfanity: mpFilterProfanity,
+    cleanChat: mpCleanChat, encodeChat: mpEncodeChat,
+    decodeChat: mpDecodeChat, isNearbyChat: mpIsNearbyChat,
+    RateLimiter: MpRateLimiter
   };
   /*MP-CORE-END*/
 
@@ -270,6 +434,8 @@
   var configured = !!(config.supabaseUrl && config.supabaseAnonKey);
   var SETTINGS_KEY = 'kotoba_mp_v1';
   var ID_KEY = 'kotoba_mp_id';
+  var BLOCKED_KEY = 'kotoba_mp_blocked_v1';
+  var REPORTS_KEY = 'kotoba_mp_reports_v1';
 
   function loadSettings() {
     try {
@@ -312,9 +478,33 @@
   var onlineCount = 1;
   var meshes = new Map(); // peer id -> {hero, label, ring}
   var debugPeers = new Map(); // capture/QA injection, never networked
+  // Chat state (cycle 186). Blocked list + reports live only on this
+  // device; chat itself is broadcast-only and never stored server-side.
+  function loadJsonList(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  var blockedList = loadJsonList(BLOCKED_KEY).filter(function (b) {
+    return b && typeof b.id === 'string';
+  }).map(function (b) { return { id: b.id.slice(0, 64), nick: mpSanitizeNickname(b.nick) }; });
+  function saveBlocked() {
+    try { localStorage.setItem(BLOCKED_KEY, JSON.stringify(blockedList)); } catch (e) { /* private mode */ }
+    if (session) session.setBlocked(blockedList.map(function (b) { return b.id; }));
+  }
+  function isBlocked(id) {
+    return blockedList.some(function (b) { return b.id === id; });
+  }
+  var chatScope = 'near';
+  var chatUnread = 0;
+  var ownBubble = null; // {sprite, until}
 
   // ---- DOM: HUD pill + settings section ----
   var pill = null, statusEl = null, toggleBtn = null, nickInput = null;
+  var blockedEl = null;
+  var chatBtn = null, chatBadge = null, chatPanel = null, chatLog = null;
+  var chatInput = null, chatScopeBtns = {};
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -361,6 +551,7 @@
         settings.nick = mpSanitizeNickname(nickInput.value);
         nickInput.value = settings.nick;
         saveSettings();
+        if (session) session.selfNick = settings.nick;
         if (channel && status === 'online') trackPresence();
         toast('닉네임을 ' + settings.nick + '(으)로 바꿨어요');
       });
@@ -370,11 +561,198 @@
       statusEl = el('div', 'controls-hint mp-status');
       statusEl.id = 'mp-status';
       section.appendChild(statusEl);
+      blockedEl = el('div', 'mp-blocked-list');
+      blockedEl.id = 'mp-blocked-list';
+      section.appendChild(blockedEl);
       var reset = document.getElementById('btn-controls-reset');
       if (reset) panel.insertBefore(section, reset);
       else panel.appendChild(section);
     }
+    buildChatUi();
     renderSettings();
+  }
+
+  function buildChatUi() {
+    var utility = document.querySelector('.hud-right-top .utility-row');
+    if (utility && !chatBtn) {
+      chatBtn = el('button', 'util-btn mp-chat-btn hidden');
+      chatBtn.type = 'button';
+      chatBtn.id = 'btn-mp-chat';
+      chatBtn.title = '채팅 열기';
+      chatBtn.setAttribute('aria-label', '채팅 열기');
+      chatBtn.textContent = '💬';
+      chatBadge = el('span', 'mp-chat-badge hidden', '0');
+      chatBtn.appendChild(chatBadge);
+      chatBtn.addEventListener('click', function () {
+        var open = chatPanel && !chatPanel.classList.contains('hidden');
+        setChatOpen(!open);
+      });
+      utility.appendChild(chatBtn);
+    }
+    var hud = document.getElementById('hud-layer');
+    if (hud && !chatPanel) {
+      chatPanel = el('div', 'mp-chat-panel hidden');
+      chatPanel.id = 'mp-chat-panel';
+      var head = el('div', 'mp-chat-head');
+      head.appendChild(el('span', 'mp-chat-title', '채팅'));
+      ['near', 'all'].forEach(function (scope) {
+        var b = el('button', 'mp-chat-scope', scope === 'near' ? '근처' : '전체');
+        b.type = 'button';
+        b.dataset.scope = scope;
+        b.addEventListener('click', function () { setChatScope(scope); });
+        chatScopeBtns[scope] = b;
+        head.appendChild(b);
+      });
+      var closeBtn = el('button', 'mp-chat-close', '✕');
+      closeBtn.type = 'button';
+      closeBtn.setAttribute('aria-label', '채팅 닫기');
+      closeBtn.addEventListener('click', function () { setChatOpen(false); });
+      head.appendChild(closeBtn);
+      chatPanel.appendChild(head);
+      chatLog = el('div', 'mp-chat-log');
+      chatLog.id = 'mp-chat-log';
+      chatLog.setAttribute('role', 'log');
+      chatLog.setAttribute('aria-live', 'polite');
+      chatPanel.appendChild(chatLog);
+      var quick = el('div', 'mp-chat-quick');
+      MP_QUICK_CHAT.forEach(function (q) {
+        var chip = el('button', 'mp-chat-chip');
+        chip.type = 'button';
+        chip.title = q.ko;
+        var jp = el('span', 'mp-chat-chip-jp', q.jp);
+        var ko = el('span', 'mp-chat-chip-ko', q.ko);
+        chip.appendChild(jp);
+        chip.appendChild(ko);
+        chip.addEventListener('click', function () { sendChatUi(q.jp); });
+        quick.appendChild(chip);
+      });
+      chatPanel.appendChild(quick);
+      var row = el('div', 'mp-chat-row');
+      chatInput = document.createElement('input');
+      chatInput.type = 'text';
+      chatInput.id = 'mp-chat-input';
+      chatInput.maxLength = MP_CHAT_MAX;
+      chatInput.placeholder = '메시지를 입력하세요';
+      chatInput.setAttribute('aria-label', '채팅 메시지');
+      chatInput.setAttribute('enterkeyhint', 'send');
+      chatInput.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          sendChatUi(chatInput.value);
+        }
+      });
+      var sendBtn = el('button', 'mp-chat-send', '보내기');
+      sendBtn.type = 'button';
+      sendBtn.id = 'btn-mp-chat-send';
+      sendBtn.addEventListener('click', function () { sendChatUi(chatInput.value); });
+      row.appendChild(chatInput);
+      row.appendChild(sendBtn);
+      chatPanel.appendChild(row);
+      chatPanel.appendChild(el('div', 'mp-chat-policy',
+        '채팅은 서버에 저장되지 않아요. 근처 채팅은 같은 장소의 가까운 플레이어에게만 보여요.'));
+      hud.appendChild(chatPanel);
+      setChatScope('near');
+    }
+  }
+  function setChatScope(scope) {
+    chatScope = scope === 'all' ? 'all' : 'near';
+    Object.keys(chatScopeBtns).forEach(function (key) {
+      var b = chatScopeBtns[key];
+      b.classList.toggle('active', key === chatScope);
+      b.setAttribute('aria-pressed', String(key === chatScope));
+    });
+    if (chatInput) {
+      chatInput.placeholder = chatScope === 'near'
+        ? '근처 플레이어에게 말하기' : '모두에게 말하기';
+    }
+  }
+  function setChatOpen(open) {
+    if (!chatPanel) return;
+    chatPanel.classList.toggle('hidden', !open);
+    if (open) {
+      chatUnread = 0;
+      renderChatBadge();
+      if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+    }
+  }
+  function renderChatBadge() {
+    if (!chatBadge) return;
+    chatBadge.textContent = String(Math.min(99, chatUnread));
+    chatBadge.classList.toggle('hidden', chatUnread <= 0);
+  }
+  function appendChatLog(msg, mine) {
+    if (!chatLog) return;
+    var line = el('div', 'mp-chat-line' + (mine ? ' mine' : ''));
+    var dot = el('span', 'mp-chat-dot');
+    dot.style.background = '#' + mpColorForId(msg.id).toString(16).padStart(6, '0');
+    line.appendChild(dot);
+    line.appendChild(el('span', 'mp-chat-nick', mine ? settings.nick : msg.nick));
+    if (msg.scope === 'all') line.appendChild(el('span', 'mp-chat-tag', '전체'));
+    // textContent only: remote text can never become markup.
+    line.appendChild(el('span', 'mp-chat-text', msg.text));
+    if (!mine) {
+      var blockBtn = el('button', 'mp-chat-act', '차단');
+      blockBtn.type = 'button';
+      blockBtn.addEventListener('click', function () { blockPeer(msg.id, msg.nick); });
+      var reportBtn = el('button', 'mp-chat-act', '신고');
+      reportBtn.type = 'button';
+      reportBtn.addEventListener('click', function () { reportPeer(msg); });
+      line.appendChild(blockBtn);
+      line.appendChild(reportBtn);
+    }
+    chatLog.appendChild(line);
+    while (chatLog.children.length > 80) chatLog.removeChild(chatLog.firstChild);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+  function blockPeer(id, nick) {
+    if (!id || id === myId || isBlocked(id)) return;
+    blockedList.push({ id: id, nick: mpSanitizeNickname(nick) });
+    saveBlocked();
+    renderSettings();
+    toast(mpSanitizeNickname(nick) + ' 님을 차단했어요. 이 플레이어의 채팅이 더 이상 보이지 않아요.');
+  }
+  function unblockPeer(id) {
+    blockedList = blockedList.filter(function (b) { return b.id !== id; });
+    saveBlocked();
+    renderSettings();
+  }
+  function reportPeer(msg) {
+    var reports = loadJsonList(REPORTS_KEY);
+    reports.push({
+      id: msg.id, nick: msg.nick, text: msg.text, scope: msg.scope,
+      at: new Date().toISOString()
+    });
+    if (reports.length > 50) reports = reports.slice(-50);
+    try { localStorage.setItem(REPORTS_KEY, JSON.stringify(reports)); } catch (e) { /* private mode */ }
+    toast('신고가 이 기기에 기록됐어요. 차단하면 이 플레이어의 채팅이 보이지 않아요.');
+  }
+  function sendChatUi(rawText) {
+    var text = mpSanitizeChat(rawText);
+    if (!text) return;
+    if (!session || status !== 'online') {
+      toast('아직 접속 중이 아니에요. 연결되면 채팅할 수 있어요.');
+      return;
+    }
+    var snap = localSnapshot();
+    var res = session.sendChat(text, chatScope,
+      snap ? snap.player : { x: 0, z: 0 }, snap ? snap.zone : lastZone, Date.now());
+    if (!res.ok) {
+      if (res.reason === 'rate') toast('너무 빨리 보내고 있어요. 잠시만 기다려 주세요.');
+      return;
+    }
+    if (chatInput && chatInput.value === rawText) chatInput.value = '';
+    appendChatLog(res.msg, true);
+    if (res.msg.scope === 'near') showOwnBubble(res.msg.text);
+  }
+  function onRemoteChat(msg) {
+    if (msg.scope === 'near' && !msg.nearby) return; // out of earshot
+    appendChatLog(msg, false);
+    if (msg.scope === 'near') showPeerBubble(msg.id, msg.text);
+    if (chatPanel && chatPanel.classList.contains('hidden')) {
+      chatUnread += 1;
+      renderChatBadge();
+    }
   }
   function statusText() {
     if (!configured) return '서버 설정 대기 중이에요. Supabase 프로젝트를 연결하면 같은 맵의 다른 플레이어가 보여요.';
@@ -396,6 +774,27 @@
       var show = configured && settings.enabled && status === 'online' && started;
       pill.classList.toggle('hidden', !show);
       if (show) pill.textContent = '👥 ' + onlineCount + '명 접속 중';
+    }
+    if (chatBtn) {
+      var chatShow = configured && settings.enabled && started;
+      chatBtn.classList.toggle('hidden', !chatShow);
+      if (!chatShow) setChatOpen(false);
+    }
+    if (blockedEl) {
+      blockedEl.textContent = '';
+      if (blockedList.length) {
+        blockedEl.appendChild(el('div', 'controls-hint',
+          '차단한 플레이어 ' + blockedList.length + '명'));
+        blockedList.forEach(function (b) {
+          var row = el('div', 'mp-blocked-row');
+          row.appendChild(el('span', 'mp-blocked-nick', b.nick));
+          var un = el('button', 'mp-chat-act', '차단 해제');
+          un.type = 'button';
+          un.addEventListener('click', function () { unblockPeer(b.id); });
+          row.appendChild(un);
+          blockedEl.appendChild(row);
+        });
+      }
     }
   }
   function toast(msg) {
@@ -486,6 +885,92 @@
     disposeObject(m.hero.root);
   }
 
+
+  // ---- Speech bubbles (nearby chat) ----
+  function makeBubbleSprite(text) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 384; canvas.height = 168;
+    var ctx = canvas.getContext('2d');
+    ctx.font = '700 34px system-ui, sans-serif';
+    var maxW = 330;
+    var words = String(text).split(' ');
+    var lines = [];
+    var line = '';
+    words.forEach(function (w) {
+      var trial = line ? line + ' ' + w : w;
+      if (ctx.measureText(trial).width > maxW && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = trial;
+      }
+      while (ctx.measureText(line).width > maxW && line.length > 1) {
+        var cut = line.length - 1;
+        while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxW) cut--;
+        lines.push(line.slice(0, cut));
+        line = line.slice(cut);
+      }
+    });
+    if (line) lines.push(line);
+    lines = lines.slice(0, 3);
+    if (lines.length === 3) lines[2] = lines[2].slice(0, 14) + '…';
+    var wMax = 0;
+    lines.forEach(function (l) { wMax = Math.max(wMax, ctx.measureText(l).width); });
+    var bw = Math.min(368, Math.max(110, wMax + 44));
+    var bh = lines.length * 42 + 30;
+    var x = (384 - bw) / 2;
+    var y = 168 - bh - 22;
+    ctx.fillStyle = 'rgba(255,253,247,0.96)';
+    ctx.strokeStyle = 'rgba(90,75,50,0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, 20);
+    else ctx.rect(x, y, bw, bh);
+    ctx.fill(); ctx.stroke();
+    // Tail pointing down at the avatar.
+    ctx.beginPath();
+    ctx.moveTo(384 / 2 - 12, y + bh - 2);
+    ctx.lineTo(384 / 2 + 12, y + bh - 2);
+    ctx.lineTo(384 / 2, 164);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#3a3428';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach(function (l, i) {
+      ctx.fillText(l, 192, y + 24 + i * 42 + 12);
+    });
+    var tex = new THREE.CanvasTexture(canvas);
+    var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthTest: false
+    }));
+    sprite.scale.set(3.9, 1.7, 1);
+    sprite.renderOrder = 21;
+    return sprite;
+  }
+  function showPeerBubble(peerId, text) {
+    var peer = null;
+    if (session) peer = session.peers.get(peerId);
+    if (!peer) peer = debugPeers.get(peerId);
+    if (!peer) return;
+    var m = ensureMesh(peer);
+    if (!m) return;
+    if (m.bubble) { m.hero.root.remove(m.bubble); disposeObject(m.bubble); }
+    m.bubble = makeBubbleSprite(text);
+    m.bubble.position.y = 4.05;
+    m.hero.root.add(m.bubble);
+    m.bubbleUntil = performance.now() + 4500;
+  }
+  function showOwnBubble(text) {
+    var scene = window.KotobaGame && window.KotobaGame.getScene
+      ? window.KotobaGame.getScene() : null;
+    if (!scene) return;
+    if (ownBubble) { scene.remove(ownBubble.sprite); disposeObject(ownBubble.sprite); }
+    var sprite = makeBubbleSprite(text);
+    scene.add(sprite);
+    ownBubble = { sprite: sprite, until: performance.now() + 4500 };
+  }
+
   // ---- Supabase transport ----
   var scriptVersion = '';
   try {
@@ -550,7 +1035,10 @@
       };
       session = new MpSession({
         selfId: myId,
+        selfNick: settings.nick,
+        blocked: blockedList.map(function (b) { return b.id; }),
         transport: transport,
+        onChat: onRemoteChat,
         onPeerJoin: function (peer) {
           ensureMesh(peer);
           if (started) toast(peer.nick + ' 님이 시부야에 왔어요');
@@ -574,7 +1062,6 @@
       channel.on('broadcast', { event: 'pos' }, function (msg) {
         if (broadcastCb) broadcastCb('pos', msg.payload);
       });
-      // Stage 2 reserves 'chat'; receiving is a no-op for now.
       channel.on('broadcast', { event: 'chat' }, function (msg) {
         if (broadcastCb) broadcastCb('chat', msg.payload);
       });
@@ -689,6 +1176,21 @@
           seg.rotation.y = Math.sin(nowMs / 1000 * 7 - idx * 0.9) * 0.25;
         });
       }
+      if (m.bubble && nowMs > m.bubbleUntil) {
+        m.hero.root.remove(m.bubble);
+        disposeObject(m.bubble);
+        m.bubble = null;
+      }
+    }
+    if (ownBubble) {
+      if (nowMs > ownBubble.until) {
+        if (ownBubble.sprite.parent) ownBubble.sprite.parent.remove(ownBubble.sprite);
+        disposeObject(ownBubble.sprite);
+        ownBubble = null;
+      } else {
+        ownBubble.sprite.position.set(p.x, (p.y || 0) + 4.05, p.z);
+        ownBubble.sprite.visible = snap.mode !== 'title';
+      }
     }
   }
 
@@ -749,6 +1251,26 @@
         pill.textContent = '👥 ' + onlineCount + '명 접속 중';
       }
       return debugPeers.size;
+    },
+    sendChat: function (text, scope) {
+      if (scope) setChatScope(scope);
+      sendChatUi(text);
+    },
+    openChat: function () { setChatOpen(true); },
+    getBlocked: function () { return blockedList.slice(); },
+    // QA/capture only: simulate an incoming nearby message from the
+    // first debug peer (or a log-only sender when none is injected).
+    _debugChat: function (text, nick, scope) {
+      var first = debugPeers.values().next().value;
+      var msg = {
+        id: first ? first.id : 'debug-chat',
+        nick: mpSanitizeNickname(nick || (first && first.nick) || '하루'),
+        text: mpCleanChat(text || 'こんにちは！'),
+        scope: scope === 'all' ? 'all' : 'near',
+        nearby: true
+      };
+      onRemoteChat(msg);
+      return msg.text;
     },
     _debugClear: function () {
       debugPeers.forEach(function (peer) { removeMesh(peer.id); });

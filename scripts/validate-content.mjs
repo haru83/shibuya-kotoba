@@ -4157,6 +4157,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 185 multiplayer presence checked (anon key only, no secret material)');
 }
 
+// Cycle 186: multiplayer chat (stage 2). Broadcast-only ephemeral
+// chat with profanity filter, rate limits, nearby distance filter,
+// local block/report. Wiring markers must stay; chat text must
+// render via textContent/canvas only (no innerHTML path).
+{
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const marker of ['mpDecodeChat', 'mpFilterProfanity', 'MpRateLimiter',
+    'mpIsNearbyChat', 'MP_QUICK_CHAT', 'sendChat', 'handleChat',
+    'mp-chat-panel', 'showPeerBubble', 'kotoba_mp_blocked_v1',
+    'kotoba_mp_reports_v1', '채팅은 서버에 저장되지 않아요']) {
+    if (!mp.includes(marker)) fatal.push(`multiplayer.js: cycle 186 marker missing: ${marker}`);
+  }
+  if (/innerHTML/.test(mp)) {
+    fatal.push('multiplayer.js: cycle 186 innerHTML present (chat XSS risk)');
+  }
+  for (const key of ['"채팅":', '"근처":', '"보내기":']) {
+    if (!en.includes(key)) fatal.push(`en.js: cycle 186 chat entry missing: ${key}`);
+  }
+  console.log('cycle 186 multiplayer chat checked (ephemeral broadcast, filtered, rate-limited)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
