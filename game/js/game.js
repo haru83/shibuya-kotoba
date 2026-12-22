@@ -998,6 +998,20 @@
     const s4 = ((slot % 4) + 4) % 4;
     return { x: (s5 - 2) * 24 + (jitter || 0), y: s4 === 0 ? 0 : -s4 * 16 };
   }
+  // Cycle 202: a mouse-origin drag whose button is no longer down is
+  // stale -- its mouseup was lost (released outside the window, OS
+  // dialog, Alt-Tab). Touch-origin drags carry a touchId and must
+  // never be judged by mouse buttons (synthetic mousemove reports 0).
+  function mouseDragStale(active, touchId, buttons) {
+    return !!active && (touchId === null || touchId === undefined)
+      && !(Number(buttons) > 0);
+  }
+  // Focus-loss events that must drop every held input: the matching
+  // keyup/mouseup/touchend may never be delivered to this window.
+  function inputResetOnEvent(kind, visibilityState) {
+    if (kind === 'blur' || kind === 'pagehide') return true;
+    return kind === 'visibilitychange' && visibilityState === 'hidden';
+  }
   /*CONTROLS-CORE-END*/
 
   const CONTROLS_KEY = 'kotoba_controls_v1';
@@ -5379,6 +5393,7 @@
     handleJoyMove(t.clientX, t.clientY);
   }, { passive: false });
   joystickZone.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return; // right/middle click: menu/autoscroll, not a drag
     state.joy.active = true;
     placeJoyBase(e.clientX, e.clientY, false);
     handleJoyMove(e.clientX, e.clientY);
@@ -5439,6 +5454,7 @@
     }
   }, { passive: true });
   renderer.domElement.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return; // right/middle click: menu/autoscroll, not a drag
     state.camDrag.active = true;
     state.camDrag.lastX = e.clientX;
     state.camDrag.lastY = e.clientY;
@@ -5464,8 +5480,15 @@
   }, { passive: false });
 
   window.addEventListener('mousemove', (e) => {
-    if (state.joy.active) handleJoyMove(e.clientX, e.clientY);
-    if (state.camDrag.active) {
+    // Cycle 202: if the button came up outside the window, the first
+    // mousemove back inside (buttons === 0) ends the drag instead of
+    // steering the player/camera with no button held.
+    if (mouseDragStale(state.joy.active, state.joy.touchId, e.buttons)) resetJoy();
+    if (mouseDragStale(state.camDrag.active, state.camDrag.touchId, e.buttons)) {
+      state.camDrag.active = false;
+    }
+    if (state.joy.active && state.joy.touchId === null) handleJoyMove(e.clientX, e.clientY);
+    if (state.camDrag.active && state.camDrag.touchId === null) {
       applyCameraDelta(e.clientX - state.camDrag.lastX, e.clientY - state.camDrag.lastY);
       state.camDrag.lastX = e.clientX;
       state.camDrag.lastY = e.clientY;
@@ -5498,6 +5521,37 @@
   window.addEventListener('touchend', endInputs);
   window.addEventListener('touchcancel', endInputs);
   window.addEventListener('mouseup', endInputs);
+
+  // Cycle 202: held-input reset on focus loss. keyup/mouseup/touchend
+  // are not delivered when the window loses focus first (Alt-Tab, OS
+  // dialog, app switch, incoming call), so movement keys, Shift
+  // sprint, joystick, camera drag, pinch and the ougi long-press
+  // timer used to stick until the same input was pressed again.
+  let ougiPressTimer = null, ougiLongPressed = false;
+  function clearHeldInputs() {
+    Object.keys(state.keys).forEach((code) => { state.keys[code] = false; });
+    state.inputBuffer.attack = 0;
+    state.inputBuffer.dash = 0;
+    state.camDrag.active = false;
+    state.camDrag.touchId = null;
+    if (pinch.active) saveControlsSettings();
+    pinch.active = false; pinch.idA = null; pinch.idB = null;
+    pinch.suppressId = null;
+    clearTimeout(ougiPressTimer);
+    ougiPressTimer = null;
+    resetJoy();
+  }
+  window.addEventListener('blur', () => {
+    if (inputResetOnEvent('blur')) clearHeldInputs();
+  });
+  window.addEventListener('pagehide', () => {
+    if (inputResetOnEvent('pagehide')) clearHeldInputs();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (inputResetOnEvent('visibilitychange', document.visibilityState)) {
+      clearHeldInputs();
+    }
+  });
 
   function applyCameraDelta(dx, dy) {
     const sens = controlsSettings.camSens;
@@ -6122,7 +6176,6 @@
   if (btnJump) btnJump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performJump(); });
   if (btnDash) btnDash.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); performDash(); });
   if (btnPetAtk) btnPetAtk.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); triggerPetCommandAttack(); });
-  let ougiPressTimer = null, ougiLongPressed = false;
   btnOugi.addEventListener('pointerdown', (e) => {
     e.stopPropagation(); ougiLongPressed = false;
     ougiPressTimer = setTimeout(() => { ougiLongPressed = true; openOugiModal(); }, 550);
@@ -7311,12 +7364,7 @@
     if (paused) {
       uiPauseStartedAt = nowMs;
       uiPausePlanterHealAt = planterHealAt > nowMs ? planterHealAt : 0;
-      Object.keys(state.keys).forEach((code) => { state.keys[code] = false; });
-      state.inputBuffer.attack = 0;
-      state.inputBuffer.dash = 0;
-      state.camDrag.active = false;
-      state.camDrag.touchId = null;
-      resetJoy();
+      clearHeldInputs(); // keys/buffer/drag/pinch/ougi timer/joystick
       if (window.KotobaRpg && window.KotobaRpg.setBuffClockPaused) {
         window.KotobaRpg.setBuffClockPaused(true, nowMs);
       }
@@ -8530,6 +8578,10 @@
       parryActive: state.boss.parryActive,
       combo: state.combo,
       uiPaused: uiPauseActive,
+      heldKeys: Object.keys(state.keys).filter((c) => state.keys[c]),
+      joy: { active: state.joy.active, x: +state.joy.x.toFixed(2), y: +state.joy.y.toFixed(2) },
+      camDragActive: state.camDrag.active,
+      pinchActive: pinch.active,
       quality: getQuality()
     }),
     _qualityNextIndex: qualityNextIndex,

@@ -4640,6 +4640,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 201 save-transfer identity keys checked (locale/mp/diary/board)');
 }
 
+// Cycle 202: held inputs must not stick when focus is lost before
+// keyup/mouseup/touchend arrives (Alt-Tab, OS dialog, app switch).
+// clearHeldInputs drops keys/buffer/joystick/camera drag/pinch/ougi
+// timer on blur/pagehide/hidden, a button-less mousemove ends a
+// mouse-origin drag whose mouseup was lost outside the window, and
+// right/middle mousedown never starts a drag.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['function mouseDragStale', 'function inputResetOnEvent',
+      'function clearHeldInputs()',
+      "window.addEventListener('blur'",
+      "inputResetOnEvent('pagehide')",
+      "inputResetOnEvent('visibilitychange', document.visibilityState)",
+      'mouseDragStale(state.joy.active, state.joy.touchId, e.buttons)',
+      'mouseDragStale(state.camDrag.active, state.camDrag.touchId, e.buttons)',
+      'clearHeldInputs(); // keys/buffer/drag/pinch/ougi timer/joystick']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 202 held-input reset marker missing: ${marker}`);
+    }
+  }
+  if ((game.match(/if \(e\.button !== 0\) return;/g) || []).length !== 2) {
+    fatal.push('game.js: cycle 202 primary-button-only mousedown guard must appear twice (joystick + camera)');
+  }
+  if ((game.match(/let ougiPressTimer/g) || []).length !== 1) {
+    fatal.push('game.js: cycle 202 ougiPressTimer must be declared once (before clearHeldInputs)');
+  }
+  console.log('cycle 202 held-input reset checked (blur/hidden/stale-drag)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
