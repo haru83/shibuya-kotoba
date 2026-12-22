@@ -999,6 +999,27 @@
     return /^c\d{1,6}$/.test(v) ? '시부야 코토바 ' + v : '시부야 코토바';
   }
   /*APP-INFO-CORE-END*/
+  // Cycle 286: backup reminder. Progress lives only in this
+  // browser's localStorage, yet nothing recorded when the player
+  // last exported, so a cleared site-data or an evicted storage
+  // bucket could erase months of reviews with no warning ever
+  // shown. Pure decision: fresh under 30 days, stale at/after,
+  // never only counts once there is progress worth losing, and a
+  // future timestamp (clock skew) reads as fresh, not stale.
+  /*BACKUP-REMINDER-CORE-START*/
+  var BACKUP_STALE_DAYS = 30;
+  function backupReminderDecision(lastExportAt, nowMs, hasProgress) {
+    var now = Number(nowMs);
+    if (!Number.isFinite(now) || now <= 0) return { state: 'none', days: null };
+    var last = Number(lastExportAt);
+    if (!Number.isFinite(last) || last <= 0) {
+      return { state: hasProgress ? 'never' : 'none', days: null };
+    }
+    var days = Math.floor((now - last) / 86400000);
+    if (days < 0) days = 0;
+    return { state: days >= BACKUP_STALE_DAYS ? 'stale' : 'fresh', days: days };
+  }
+  /*BACKUP-REMINDER-CORE-END*/
   // Effective reduced-motion: explicit choice wins, otherwise the OS.
   function motionReduced(setting, osReduced) {
     if (setting === true) return true;
@@ -8032,7 +8053,7 @@
   // two-step import with its restorable snapshot, multi-tab merge,
   // and the 2MB import cap were all invisible until something went
   // wrong. Pure read model over the collected payload + snapshot.
-  function buildSaveGuide(payload, snapshot) {
+  function buildSaveGuide(payload, snapshot, backup) {
     const data = (payload && payload.data && typeof payload.data === 'object')
       ? payload.data : {};
     const keys = Object.keys(data).filter((k) => typeof data[k] === 'string');
@@ -8051,10 +8072,57 @@
         { label: '안 들어가는 것', note: '지금 위치·구역 같은 세션 상태, 내부 백업 미러, 신고 기록은 빠져요. 가져온 기기에서는 시작 지점에서 시작해요.' },
         { label: '가져오기', note: '파일/코드를 먼저 검증하고, 같은 버튼을 한 번 더 눌러야 현재 기록을 덮어써요. 가져오기 전 기록은 복원 지점으로 남아요.' },
         { label: '복원', note: '복원하면 지금 기록이 새 복원 지점이 돼서, 마음이 바뀌면 다시 되돌릴 수 있어요.' },
+        { label: '마지막 백업', note: backup && backup.state === 'fresh'
+          ? `마지막으로 내보낸 지 ${backup.days}일 됐어요. 30일이 지나면 다시 알려드려요.`
+          : backup && backup.state === 'stale'
+            ? `마지막으로 내보낸 지 ${backup.days}일 지났어요. 지금 파일이나 코드로 백업해 두세요.`
+            : '아직 내보낸 적이 없어요. 브라우저 사이트 데이터를 지우면 기록이 사라지니 파일이나 코드로 백업해 두세요.' },
         { label: '자동 저장', note: '진행은 이 기기에 자동 저장되고 다른 탭에서 플레이한 기록과 병합돼요. 브라우저 사이트 데이터를 지우면 사라지니 기기를 바꾸기 전에 내보내 두세요.' },
         { label: '크기 제한', note: `${Math.round(SAVE_MAX_BYTES / 1024 / 1024)}MB를 넘는 파일은 가져올 수 없어요. 지금 기록은 약 ${kb}KB예요.` },
       ],
     };
+  }
+  // Cycle 286: device-local backup meta. Deliberately NOT in
+  // SAVE_KEYS: an imported save must not claim this device was
+  // backed up, and the reminder throttle is this device's alone.
+  const BACKUP_META_KEY = 'kotoba_last_export_v1';
+  function readBackupMeta() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(BACKUP_META_KEY) || 'null');
+      if (obj && typeof obj === 'object') {
+        return { exportAt: Number(obj.exportAt) || 0, remindedAt: Number(obj.remindedAt) || 0 };
+      }
+    } catch (e) { /* corrupt meta reads as never exported */ }
+    return { exportAt: 0, remindedAt: 0 };
+  }
+  function writeBackupMeta(meta) {
+    try { localStorage.setItem(BACKUP_META_KEY, JSON.stringify(meta)); } catch (e) { /* reminder is best-effort */ }
+  }
+  function backupProgressWorthSaving() {
+    const prof = Study && Study.profile ? Study.profile : null;
+    if (!prof) return false;
+    const log = Array.isArray(prof.reviewLog) ? prof.reviewLog.length : 0;
+    return log >= 10 || (Number(prof.streakDays) || 0) >= 3;
+  }
+  function currentBackupDecision() {
+    return backupReminderDecision(readBackupMeta().exportAt, Date.now(), backupProgressWorthSaving());
+  }
+  function recordSaveExport() {
+    const meta = readBackupMeta();
+    meta.exportAt = Date.now();
+    writeBackupMeta(meta);
+    renderSaveGuide();
+  }
+  function maybeRemindBackup() {
+    const meta = readBackupMeta();
+    const decision = backupReminderDecision(meta.exportAt, Date.now(), backupProgressWorthSaving());
+    if (decision.state !== 'never' && decision.state !== 'stale') return;
+    if (Date.now() - meta.remindedAt < 7 * 86400000) return;
+    meta.remindedAt = Date.now();
+    writeBackupMeta(meta);
+    showToast(decision.state === 'never'
+      ? '아직 저장 백업이 없어요. 설정에서 파일이나 코드로 내보내 두세요.'
+      : `마지막 저장 백업이 ${decision.days}일 전이에요. 설정에서 다시 내보내 두세요.`, 6000);
   }
   function renderSaveGuide() {
     const el = document.getElementById('save-guide');
@@ -8066,7 +8134,7 @@
       const v = localStorage.getItem(k);
       if (v !== null) data[k] = v;
     }
-    const guide = buildSaveGuide({ data }, getPreImportSnapshot());
+    const guide = buildSaveGuide({ data }, getPreImportSnapshot(), currentBackupDecision());
     el.innerHTML = `<div class="controls-hint save-guide-summary">${guide.summary}</div>`
       + guide.rows.map((r) => `<div class="controls-hint controls-guide-row save-guide-row"><strong>${r.label}</strong> ${r.note}</div>`).join('');
   }
@@ -8156,13 +8224,14 @@
     a.download = 'shibuya-kotoba-save-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    recordSaveExport();
     setSaveStatus('저장 파일을 내보냈어요 (' + Object.keys(payload.data).length + '개 항목).');
     Sound.ui();
   });
   const btnSaveCopy = document.getElementById('btn-save-copy');
   if (btnSaveCopy) btnSaveCopy.addEventListener('click', async () => {
     const text = JSON.stringify(collectSaveData());
-    try { await navigator.clipboard.writeText(text); setSaveStatus('저장 코드를 복사했어요. 메모 앱 등에 붙여넣어 보관하세요.'); }
+    try { await navigator.clipboard.writeText(text); recordSaveExport(); setSaveStatus('저장 코드를 복사했어요. 메모 앱 등에 붙여넣어 보관하세요.'); }
     catch (e) { setSaveStatus('복사에 실패했어요. 파일 내보내기를 이용해 주세요.'); }
     Sound.ui();
   });
@@ -8351,11 +8420,13 @@
   });
   renderSaveRestore();
   renderSaveGuide();
+  setTimeout(maybeRemindBackup, 4000);
   // Exposed for stub tests.
   window.KotobaSaveTransfer = {
     collectSaveData, validateSavePayload, applySavePayload,
     summarizeSavePayload, getPreImportSnapshot, buildSaveGuide, SAVE_KEYS,
-    SAVE_EXPORT_KEYS, SAVE_IDENTITY_KEYS, validateSaveIdentityShapes
+    SAVE_EXPORT_KEYS, SAVE_IDENTITY_KEYS, validateSaveIdentityShapes,
+    backupReminderDecision, readBackupMeta, recordSaveExport, maybeRemindBackup
   };
 
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
@@ -9993,6 +10064,7 @@
     orbit: (dx, dy) => applyCameraDelta(dx, dy),
     _cameraPitchDelta: cameraPitchDelta,
     _appVersionLabel: appVersionLabel,
+    _backupReminderDecision: backupReminderDecision,
     _camPitch: () => state.cam.pitch,
     getPetInfo: () => ({
       breed: shibaPet.getBreed ? shibaPet.getBreed() : 'shiba',

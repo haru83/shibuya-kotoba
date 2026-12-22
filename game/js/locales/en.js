@@ -18810,4 +18810,10 @@ window.KotobaLocales.en = {
 "예정 복습 ${r.shifted}장을 ${d}일 미뤘어요.": "Postponed ${r.shifted} scheduled Reviews by ${d} days.",
 "미룰 예정 복습이 없어요.": "No scheduled Reviews to postpone.",
 "여행이나 바쁜 주에 쉬어도 복귀 날 예정 복습이 한꺼번에 쌓이지 않게, 예정 카드 ${(Study.getPostponePreview ? Study.getPostponePreview(1).count : 0)}장의 예정일을 통째로 뒤로 옮겨요. 학습 단계 카드와 대기 중인 새 단어는 그대로고, 간격 자체는 바뀌지 않아요. 두 번 눌러야 실행돼요.": "Shift the due dates of ${(Study.getPostponePreview ? Study.getPostponePreview(1).count : 0)} scheduled cards so a trip or busy week does not pile every Review onto your first day back. Learning-step cards and waiting new words stay put, and intervals themselves do not change. Tap twice to confirm.",
+"마지막 백업": "Last backup",
+"마지막으로 내보낸 지 ${backup.days}일 됐어요. 30일이 지나면 다시 알려드려요.": "Last exported ${backup.days} day(s) ago. We will remind you again after 30 days.",
+"마지막으로 내보낸 지 ${backup.days}일 지났어요. 지금 파일이나 코드로 백업해 두세요.": "It has been ${backup.days} days since your last export. Back up now as a file or code.",
+"아직 내보낸 적이 없어요. 브라우저 사이트 데이터를 지우면 기록이 사라지니 파일이나 코드로 백업해 두세요.": "You have never exported. Clearing browser site data would erase your records, so back up as a file or code.",
+"아직 저장 백업이 없어요. 설정에서 파일이나 코드로 내보내 두세요.": "No save backup yet. Export a file or code from Settings.",
+"마지막 저장 백업이 ${decision.days}일 전이에요. 설정에서 다시 내보내 두세요.": "Your last save backup was ${decision.days} days ago. Export again from Settings.",
 };

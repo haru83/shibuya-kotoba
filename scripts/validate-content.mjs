@@ -6513,6 +6513,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 285 easy-days guard checked');
 }
 
+// Cycle 286: backup reminder.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function backupReminderDecision(lastExportAt, nowMs, hasProgress)',
+    "const BACKUP_META_KEY = 'kotoba_last_export_v1'",
+    'function recordSaveExport()', 'function maybeRemindBackup()',
+    'setTimeout(maybeRemindBackup, 4000)']) {
+    if (!game.includes(marker)) fatal.push(`game/js/game.js: cycle 286 marker missing ${marker}`);
+  }
+  if (/SAVE_KEYS = \[[^\]]*kotoba_last_export_v1/.test(game)) {
+    fatal.push('game/js/game.js: cycle 286 backup meta must stay device-local, not in SAVE_KEYS');
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"마지막 백업"', '"아직 저장 백업이 없어요. 설정에서 파일이나 코드로 내보내 두세요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 286 entry missing ${key}`);
+  }
+  console.log('cycle 286 backup-reminder guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
