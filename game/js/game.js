@@ -987,6 +987,23 @@
   function motionFovTarget(base, kickTarget, reduced) {
     return reduced ? base : kickTarget;
   }
+  // Cycle 263: the title camera orbited at 0.16 rad/s behind the
+  // title card even with motion reduction on -- shake/FOV/hitstop
+  // honored the setting, but the one non-essential camera move a
+  // vestibular-sensitive player meets first did not. Advance the
+  // orbit angle only when motion is allowed; freezing in place
+  // (instead of snapping to a fixed angle) means toggling the
+  // setting mid-title never jumps the view.
+  /*TITLE-ORBIT-CORE-START*/
+  function titleOrbitStep(angle, dt, reduced) {
+    var a = Number(angle);
+    if (!Number.isFinite(a)) a = 0;
+    if (reduced) return a;
+    var d = Number(dt);
+    if (!Number.isFinite(d) || d <= 0) return a;
+    return a + Math.min(d, 0.25) * 0.16;
+  }
+  /*TITLE-ORBIT-CORE-END*/
   // Combat assist profiles. Accessibility help changes only the
   // player's incoming damage and reading/reaction windows; enemy
   // patterns, rewards, achievements and learning signals stay intact.
@@ -2595,6 +2612,7 @@
 
   let renderCount = 0;
   let lastRenderAt = 0;
+  let titleOrbitAngle = 0; // cycle 263: see titleOrbitStep
   function renderScene() {
     renderCount++;
     lastRenderAt = performance.now();
@@ -8549,7 +8567,11 @@
     }
 
     if (state.mode === 'title') {
-      const ang = state.time * 0.16;
+      // Cycle 263: orbit angle advances only when motion is
+      // allowed (see titleOrbitStep); reduced motion holds the
+      // current framing instead of circling the plaza.
+      titleOrbitAngle = titleOrbitStep(titleOrbitAngle, rawDt, isMotionReduced());
+      const ang = titleOrbitAngle;
       camera.position.set(Math.sin(ang) * 30, 22 + Math.sin(ang * 2) * 1.4, Math.cos(ang) * 30);
       camera.lookAt(0, 2.0, -2);
       hero.root.position.set(0, 0, 5);
@@ -9518,6 +9540,8 @@
     _modifierShortcutDecision: modifierShortcutDecision,
     _worldKeyLayerDecision: worldKeyLayerDecision,
     _numpadCodeDecision: numpadCodeDecision,
+    _titleOrbitStep: titleOrbitStep,
+    _titleOrbitAngle: () => titleOrbitAngle,
     _padIdentityKey: padIdentityKey,
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,

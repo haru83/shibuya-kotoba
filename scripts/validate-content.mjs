@@ -6034,6 +6034,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 262 numpad key guard checked');
 }
 
+// Cycle 263: title camera orbit ignored motion reduction.
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const markers = [
+    'function titleOrbitStep(angle, dt, reduced)',
+    'if (reduced) return a;',
+    'titleOrbitAngle = titleOrbitStep(titleOrbitAngle, rawDt, isMotionReduced());',
+    'const ang = titleOrbitAngle;',
+    '_titleOrbitStep: titleOrbitStep'];
+  for (const marker of markers) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 263 marker missing ${marker}`);
+  }
+  if (src.includes('const ang = state.time * 0.16;')) {
+    fatal.push('game/js/game.js: cycle 263 title orbit must not derive from state.time');
+  }
+  console.log('cycle 263 title orbit motion guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
