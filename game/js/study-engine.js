@@ -212,6 +212,34 @@
         > Math.floor(prev / LEECH_LAPSE_THRESHOLD);
   }
   /*LEECH-CORE-END*/
+  // Cycle 277: review ahead. Once today's due cards were done the
+  // only offer was seeding new words — tomorrow's cards could not
+  // be pulled forward, so a player who knows tomorrow is busy (or
+  // simply has time now) had no way to clear them early. Anki's
+  // custom-study "review ahead" covers this. Only review-state
+  // cards due within the next 24h qualify: learning/relearning
+  // steps are minute-scale timed measurements (cycle 70 early
+  // practice rules), and a wider window would let cramming
+  // inflate intervals. Grading early is sound FSRS — elapsed time
+  // is measured from lastReviewAt, so a shorter gap simply earns
+  // a smaller stability gain — and the graded card reschedules
+  // out of the window, so it cannot be farmed repeatedly.
+  /*AHEAD-CORE-START*/
+  const REVIEW_AHEAD_WINDOW_MS = 24 * 60 * 60 * 1000;
+  function reviewAheadDecision(card, nowMs) {
+    const now = Number(nowMs);
+    const dueMs = Number(card && card.dueMs);
+    if (!card || card.suspended || card.queueState === 'waiting'
+      || !Number.isFinite(now) || !Number.isFinite(dueMs)) {
+      return { ahead: false, dueInMs: NaN };
+    }
+    const state = ['new', 'learning', 'review', 'relearning'].includes(card.state)
+      ? card.state : (card.reps > 0 ? 'review' : 'new');
+    if (state !== 'review') return { ahead: false, dueInMs: dueMs - now };
+    const dueInMs = dueMs - now;
+    return { ahead: dueInMs > 0 && dueInMs <= REVIEW_AHEAD_WINDOW_MS, dueInMs };
+  }
+  /*AHEAD-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
   const CARD_STATES = ['new', 'learning', 'review', 'relearning'];
@@ -4685,6 +4713,25 @@
     return Object.values(profile.fsrsDeck || {})
       .filter((item) => item && !item.suspended && leechDecision(item).leech).length;
   }
+  // Cycle 277: cards eligible for review-ahead (see AHEAD core),
+  // soonest due first, capped for one session.
+  function getReviewAheadCards(limit) {
+    const cap = Math.max(0, Math.floor(Number(limit) || REVIEW_SESSION_GOAL));
+    const nowMs = Date.now();
+    const ahead = [];
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item) continue;
+      const dueMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
+      if (reviewAheadDecision({ ...item, dueMs }, nowMs).ahead) {
+        ahead.push({ item, dueMs });
+      }
+    }
+    ahead.sort((a, b) => a.dueMs - b.dueMs);
+    return ahead.slice(0, cap).map((x) => x.item);
+  }
+  function getReviewAheadCount() {
+    return getReviewAheadCards(Number.MAX_SAFE_INTEGER).length;
+  }
   // Cycle 114: deck management. Suspend/resume flips one flag and
   // saves; the FSRS schedule (stability/due/step) is untouched, so
   // resuming a long-suspended card simply makes it due again.
@@ -8172,6 +8219,9 @@
     getLeechCount,
     leechDecision,
     leechCrossed,
+    getReviewAheadCards,
+    getReviewAheadCount,
+    reviewAheadDecision,
     setCardSuspended,
     searchDeck,
     promoteQueuedWords,

@@ -848,9 +848,13 @@
       rerender();
     });
   }
-  function startReviewSession() {
+  function startReviewSession(ahead) {
     const goal = (Study && Study.REVIEW_SESSION_GOAL) || 10;
-    const due = Study.getDueReviews();
+    // Cycle 277: review-ahead session pulls tomorrow's cards
+    // (due within 24h) forward once today's due cards are done.
+    const due = ahead && Study.getReviewAheadCards
+      ? Study.getReviewAheadCards(goal)
+      : Study.getDueReviews();
     // Cycle 27: weak words/mode are pulled into the session plan
     // (each capped at 40%) instead of waiting for rotation luck.
     const plan = Study.planReviewSession
@@ -858,7 +862,7 @@
       : { queue: due.slice(0, goal), modesByWord: {}, focusMode: null, focusCount: 0, weakCount: 0 };
     const queue = plan.queue.map((c) => (Study.cardKeyOf ? Study.cardKeyOf(c) : c.word));
     reviewSession = {
-      queue, goal: queue.length, done: 0,
+      queue, goal: queue.length, done: 0, ahead: !!ahead,
       submitted: {}, requeues: {}, complete: false,
       modesByWord: plan.modesByWord || {},
       focusMode: plan.focusMode || null,
@@ -2384,6 +2388,23 @@
   // back so the same card is presented again. submitted[] is cleared
   // because the engine already subtracted the reward — re-rating nets
   // exactly one reward, so rate→undo→rate cannot farm.
+  // Cycle 277: offer review-ahead when nothing is due but cards
+  // come due within the next 24h.
+  function reviewAheadBtnHtml() {
+    const count = Study.getReviewAheadCount ? Study.getReviewAheadCount() : 0;
+    if (!count) return '';
+    const aheadN = Math.min(count, (Study && Study.REVIEW_SESSION_GOAL) || 10);
+    return `<button type="button" id="btn-review-ahead" class="tool-pill-btn" style="margin-top:8px">내일 예정 ${aheadN}개 미리 복습하기</button>`;
+  }
+  function bindReviewAhead() {
+    const btn = phoneBody.querySelector('#btn-review-ahead');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      Sound.ui();
+      startReviewSession(true);
+      renderReviewTab();
+    });
+  }
   function reviewUndoBtnHtml() {
     const lr = reviewSession && reviewSession.lastRated;
     if (!lr || !lr.undoable) return '';
@@ -2436,7 +2457,7 @@
             ? '아직 복습이 남아 있지만, 오늘 세션은 여기까지 해도 충분해요. 내일 또 만나요!'
             : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 오늘·다음 주 예정량을 보고 여유가 있을 때 중요한 단어부터 승격돼요.` : ''}${reviewSession.bondResult ? `<br>♥ 왕왕이 유대 +${reviewSession.bondResult.gained}pt (Lv.${reviewSession.bondResult.level})` : ''}</p>
           <button type="button" id="btn-review-done" class="btn-primary-sm" style="margin-top:10px">오늘은 여기까지</button>
-          ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : ''}
+          ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : reviewAheadBtnHtml()}
           ${reviewUndoBtnHtml()}
           ${weeklyGoalHtml()}
           ${weaknessHtml()}
@@ -2448,6 +2469,7 @@
       bindDeckManage();
       bindWeakness();
       bindReviewUndo();
+      bindReviewAhead();
       phoneBody.querySelector('#btn-review-done').addEventListener('click', () => {
         Sound.ui();
         if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
@@ -2478,6 +2500,7 @@
           <strong>오늘 예정된 FSRS 복습 완료!</strong>
           <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다.${waiting > 0 ? ` 새 단어 ${waiting}개가 대기 중이며, 오늘·다음 주 예정량에 여유가 생기면 중요한 단어부터 승격됩니다.` : ''} 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
           <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">${seedLabel}</button>
+          ${reviewAheadBtnHtml()}
           ${weeklyGoalHtml()}
           ${weaknessHtml()}
         </div>
@@ -2487,6 +2510,7 @@
       bindWeeklyClaim(renderReviewTab);
       bindDeckManage();
       bindWeakness();
+      bindReviewAhead();
       phoneBody.querySelector('#btn-seed-more').addEventListener('click', () => {
         let added = 0;
         // Cycle 39: finish the beginner curriculum in order before
@@ -2607,7 +2631,7 @@
       : String(card.source || '시부야').replace(/\s*\([^)]*\)\s*$/, '') || '시부야';
     phoneBody.innerHTML = `
       <div class="review-meta-row">
-        <span class="enc-badge">오늘의 복습 세션</span>
+        <span class="enc-badge">${reviewSession.ahead ? '내일 예정 미리 복습' : '오늘의 복습 세션'}</span>
         <span class="review-count">진행: <strong>${reviewSession.done} / ${reviewSession.goal}</strong> · 세션 남은 카드 ${reviewSession.queue.length}</span>
       </div>
       ${(reviewSession.focusMode && reviewSession.focusCount > 0) || reviewSession.weakCount > 0

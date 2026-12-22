@@ -18738,4 +18738,6 @@ window.KotobaLocales.en = {
 "자주 잊음 · 망각": "Often forgotten · Lapses",
 "자주 잊는 카드는 잠시 보류하거나 예문을 다시 보고 돌아오는 것도 방법이에요.": "For cards you keep forgetting, try suspending them for a while or revisiting the example sentence.",
 "자주 잊는 카드예요. 덱 관리에서 보류하거나 예문을 다시 볼 수 있어요.": "is a card you keep forgetting. You can suspend it or revisit its example in deck management.",
+"내일 예정 ${aheadN}개 미리 복습하기": "Review ${aheadN} of tomorrow's cards early",
+"내일 예정 미리 복습": "Reviewing tomorrow early",
 };

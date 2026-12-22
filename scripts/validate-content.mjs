@@ -6337,6 +6337,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 276 leech-cards guard checked');
 }
 
+// Cycle 277: review ahead (tomorrow's cards pulled forward).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function reviewAheadDecision(card, nowMs)',
+    'function getReviewAheadCards(limit)',
+    'function getReviewAheadCount()',
+    'REVIEW_AHEAD_WINDOW_MS = 24 * 60 * 60 * 1000']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 277 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['btn-review-ahead', 'startReviewSession(true)']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 277 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"내일 예정 ${aheadN}개 미리 복습하기"', '"내일 예정 미리 복습"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 277 entry missing ${key}`);
+  }
+  console.log('cycle 277 review-ahead guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
