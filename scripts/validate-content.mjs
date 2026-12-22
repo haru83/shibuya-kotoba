@@ -5692,6 +5692,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 246 rate damp frame-rate guard checked');
 }
 
+// Cycle 247: the BGM scheduler must drop bars missed during a
+// main-thread stall instead of stacking them all at now+0.03.
+{
+  const src = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  for (const marker of ['function bgmScheduleDecision(nextBarAtSec, nowSec)',
+    '_bgmScheduleDecision: bgmScheduleDecision',
+    'bgmScheduleDecision(nextBarAt, ctx.currentTime)']) {
+    if (!src.includes(marker)) fatal.push(`game/js/audio.js: cycle 247 marker missing ${marker}`);
+  }
+  if (/Math\.max\(nextBarAt, ctx\.currentTime/.test(src)) {
+    fatal.push('game/js/audio.js: cycle 247 BGM catch-up clamp returned');
+  }
+  console.log('cycle 247 BGM catch-up guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -632,11 +632,33 @@
     return barDur;
   }
 
+  // Cycle 247: BGM catch-up burst. The scheduler keeps nextBarAt
+  // ~0.35s ahead of the audio clock, ticking every 120ms. A long
+  // main-thread stall (GC, shader compile, a heavy save) delays the
+  // interval while ctx.currentTime keeps advancing, so nextBarAt
+  // falls seconds behind. The old loop then scheduled every missed
+  // bar clamped to now+0.03 -- several whole bars (pads, bass,
+  // taiko) stacked into one loud chord. Missed bars are dropped:
+  // if the next bar is already in the past, resync to just ahead
+  // of now and play a single fresh bar.
+  /*BGM-SCHED-CORE-START*/
+  function bgmScheduleDecision(nextBarAtSec, nowSec) {
+    if (!Number.isFinite(nowSec)) return { action: 'wait', at: NaN };
+    if (!Number.isFinite(nextBarAtSec) || nextBarAtSec < nowSec) {
+      return { action: 'resync', at: nowSec + 0.06 };
+    }
+    if (nextBarAtSec < nowSec + 0.35) return { action: 'schedule', at: nextBarAtSec };
+    return { action: 'wait', at: nextBarAtSec };
+  }
+  /*BGM-SCHED-CORE-END*/
+
   function schedulerTick() {
     if (!ctx || !musicOn || !enabled) return;
-    while (nextBarAt < ctx.currentTime + 0.35) {
+    for (let guard = 0; guard < 4; guard++) {
+      const step = bgmScheduleDecision(nextBarAt, ctx.currentTime);
+      if (step.action === 'wait') return;
       if (pendingMood && pendingMood !== mood) { mood = pendingMood; pendingMood = null; barIndex = 0; }
-      nextBarAt += scheduleBar(Math.max(nextBarAt, ctx.currentTime + 0.03));
+      nextBarAt = step.at + scheduleBar(step.at);
     }
   }
 
@@ -745,6 +767,7 @@
     _audioContextRecovery: audioContextRecoveryDecision,
     _voiceWatchdogMs: voiceWatchdogMs,
     _voiceWatchdogAction: voiceWatchdogAction,
+    _bgmScheduleDecision: bgmScheduleDecision,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
