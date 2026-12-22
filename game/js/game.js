@@ -837,6 +837,17 @@
 
   const hero = Toon.buildProtagonist3D();
   scene.add(hero.root);
+  // Cycle 190: protagonist avatar gear (per-slot equip).
+  function applyAvatarGear(equipped) {
+    if (!window.KotobaAvatarGear) return;
+    const eq = equipped || (Study && Study.getAvatarGear
+      ? Study.getAvatarGear().equipped : {});
+    window.KotobaAvatarGear.applyToHero(hero, eq, THREE, Toon);
+  }
+  applyAvatarGear();
+  window.addEventListener('kotoba:avatar-gear', (e) => {
+    applyAvatarGear(e.detail && e.detail.equipped);
+  });
 
   // Adorable 3D Dog Companion ("왕왕이") trotting beside the player!
   const shibaPet = Toon.buildShibaCompanion3D(

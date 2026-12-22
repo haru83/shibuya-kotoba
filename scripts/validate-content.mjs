@@ -4285,6 +4285,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 189 security hardening checked (peer cap, presence gate, no author_id select)');
 }
 
+// Cycle 190: protagonist avatar gear. Catalog data must keep the
+// paid-shop structure (premium items carry price/productId and are
+// not buyable with in-game currency), presence must carry gear, and
+// the gear UI must exist in study-ui.
+{
+  const gear = readFileSync(join(root, 'game', 'js', 'avatar-gear.js'), 'utf8');
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const marker of ['SLOTS', 'sanitizeGear', 'buyGear', 'toggleEquipGear',
+    'encodeEquipped', 'decodeEquipped', 'applyToHero', 'productId']) {
+    if (!gear.includes(marker)) fatal.push(`avatar-gear.js: cycle 190 marker missing: ${marker}`);
+  }
+  if (!gear.includes("it.acquire.type === 'premium'")) {
+    fatal.push('avatar-gear.js: cycle 190 premium items must not be in-game buyable');
+  }
+  if (!mp.includes('gear: gear') || !mp.includes('decodeEquipped(meta.gear)')) {
+    fatal.push('multiplayer.js: cycle 190 presence gear missing');
+  }
+  if (!ui.includes('gear-slot') || !ui.includes('data-gear-action')) {
+    fatal.push('study-ui.js: cycle 190 gear UI missing');
+  }
+  if (!engine.includes('avatarGear') || !engine.includes('buyAvatarGear')) {
+    fatal.push('study-engine.js: cycle 190 avatarGear save/API missing');
+  }
+  console.log('cycle 190 avatar gear checked (slots, premium structure, presence gear)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

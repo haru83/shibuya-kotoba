@@ -95,7 +95,6 @@ ruby rt {
   stroke-linejoin: round;
 }
 
-
 #game-root {
   position: relative;
   width: 100vw;
@@ -160,7 +159,6 @@ ruby rt {
   font-size: 11px;
 }
 
-
 .world-marker.interactive-marker {
   pointer-events: auto;
   cursor: pointer;
@@ -193,7 +191,6 @@ ruby rt {
   width: 10px;
   height: 10px;
 }
-
 
 .ped-chat-bubble.has-listen {
   pointer-events: auto;
@@ -345,7 +342,6 @@ body:not(.furigana-on) .psb-read { display: none; }
 .pet-q-btn:active { transform: scale(0.93); }
 .pet-q-btn .pq-ico { display: inline-flex; width: 15px; height: 15px; }
 
-
 @keyframes pedPopIn {
   0% { opacity: 0; transform: translate(-50%, -82%) scale(0.76); }
   100% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
@@ -398,11 +394,9 @@ body:not(.furigana-on) .psb-read { display: none; }
   justify-content: center;
 }
 
-
 .title-badge {
   display: inline-block;
 }
-
 
 /* Cycle 21: Korean value proposition + season badge on the title.
    Wraps instead of overflowing on narrow phones; the card itself
@@ -4997,3 +4991,6 @@ body.reduce-motion .quiz-confetti-piece { display: none; } body.reduce-motion .q
 .kotoba-locale-row { display: flex; align-items: center; gap: 6px; justify-content: center; margin-top: 10px; flex-wrap: wrap; } .kotoba-locale-globe { font-size: 15px; } .kotoba-locale-btn { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line, #e3d5c0); background: var(--surface, #fffdf7); color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .kotoba-locale-btn.active { background: #5f9e6e; border-color: #5f9e6e; color: #fff; }
 
 /* Cycle 185: multiplayer presence pill + settings. */ .mp-pill { align-self: flex-end; padding: 4px 10px; border-radius: 999px; background: rgba(255,253,247,.92); border: 1.5px solid var(--line, #e3d5c0); color: var(--ink, #3a3428); font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 8px rgba(60,50,30,.14); } .mp-settings { display: flex; flex-direction: column; gap: 6px; } .mp-nick-row { display: flex; gap: 6px; align-items: stretch; } .mp-nick-row input { flex: 1; min-width: 0; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1.5px solid var(--line, #e3d5c0); background: var(--surface, #fffdf7); color: inherit; font: inherit; font-size: calc(13px * var(--ui-font-scale, 1)); } .mp-nick-save { flex: none; } body .controls-toggle:disabled { opacity: .55; cursor: default; } /* Cycle 186: multiplayer chat panel + bubbles UI. */ .mp-chat-btn { position: relative; font-size: 17px; line-height: 1; } .mp-chat-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #d94f70; color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; } .mp-chat-panel { pointer-events: auto; position: absolute; left: 10px; bottom: 168px; width: min(344px, calc(100vw - 20px)); max-height: 52vh; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; background: rgba(255,253,247,.96); border: 1.5px solid var(--line, #e3d5c0); box-shadow: 0 10px 30px rgba(60,50,30,.22); color: var(--ink, #3a3428); z-index: 40; } .mp-chat-head { display: flex; align-items: center; gap: 6px; } .mp-chat-title { font-weight: 900; font-size: 14px; margin-right: 2px; } .mp-chat-scope { min-height: 36px; padding: 4px 14px; border-radius: 999px; border: 1.5px solid var(--line, #e3d5c0); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; } .mp-chat-scope.active { background: #59a96a; border-color: #59a96a; color: #fff; } .mp-chat-close { margin-left: auto; width: 36px; height: 36px; border-radius: 999px; border: none; background: transparent; color: inherit; font-size: 15px; cursor: pointer; } .mp-chat-log { flex: 1; min-height: 96px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: 12px; background: rgba(120,100,60,.07); font-size: calc(13px * var(--ui-font-scale, 1)); } .mp-chat-line { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; line-height: 1.35; } .mp-chat-dot { flex: none; width: 9px; height: 9px; border-radius: 999px; align-self: center; } .mp-chat-nick { font-weight: 900; flex: none; } .mp-chat-line.mine .mp-chat-nick { color: #3f7d4e; } .mp-chat-tag { flex: none; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(89,169,106,.18); color: #3f7d4e; } .mp-chat-text { word-break: break-word; } .mp-chat-act { flex: none; border: none; background: transparent; color: #a08b6d; font: inherit; font-size: 11px; font-weight: 700; padding: 2px 3px; cursor: pointer; text-decoration: underline; } .mp-chat-quick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; } .mp-chat-chip { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 5px 10px; border-radius: 12px; border: 1.5px solid var(--line, #e3d5c0); background: var(--surface, #fffdf7); color: inherit; font: inherit; cursor: pointer; } .mp-chat-chip-jp { font-size: 13px; font-weight: 800; line-height: 1.25; } .mp-chat-chip-ko { font-size: 10px; opacity: .65; line-height: 1.25; } .mp-chat-row { display: flex; gap: 6px; } .mp-chat-row input { flex: 1; min-width: 0; min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--line, #e3d5c0); background: var(--surface, #fffdf7); color: inherit; font: inherit; font-size: 14px; } .mp-chat-send { flex: none; min-height: 44px; padding: 6px 16px; border-radius: 12px; border: none; background: #59a96a; color: #fff; font: inherit; font-size: 14px; font-weight: 900; cursor: pointer; } .mp-chat-policy { font-size: 11px; opacity: .65; line-height: 1.4; } .mp-blocked-row { display: flex; align-items: center; gap: 6px; font-size: 13px; } .mp-blocked-nick { font-weight: 800; } body.theme-night .mp-chat-panel { background: rgba(38,34,48,.96); } /* Cycle 187: diary sharing feed. */ .diary-feed-head { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; } .diary-feed-title { font-weight: 900; font-size: 14px; } .diary-feed-refresh { margin-left: auto; } .diary-feed-policy { font-size: 11px; opacity: .65; line-height: 1.4; margin-bottom: 8px; } .diary-feed-note { font-size: 13px; opacity: .75; padding: 10px 2px; line-height: 1.5; } .diary-feed-card { margin-bottom: 10px; } .diary-feed-nick { font-weight: 900; font-size: 13px; } .diary-feed-date { margin-left: auto; color: #94a3b8; } .diary-feed-text { white-space: pre-wrap; word-break: break-word; margin-top: 4px; } .diary-like-btn.active { background: rgba(217,79,112,.16); border-color: #d94f70; color: #d94f70; font-weight: 900; } .diary-comments { margin-top: 8px; border-top: 1px dashed var(--line, #e3d5c0); padding-top: 8px; } .diary-comment-list { display: flex; flex-direction: column; gap: 5px; } .diary-comment-line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.4; } .diary-comment-text { word-break: break-word; } .diary-comment-row { display: flex; gap: 6px; margin-top: 8px; } .diary-comment-input { flex: 1; min-width: 0; min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--line, #e3d5c0); background: var(--surface, #fffdf7); color: inherit; font: inherit; font-size: 14px; } .diary-comment-send { flex: none; } /* Cycle 188: correction/question board. */ .board-filter-chips { display: flex; gap: 6px; margin: 6px 0 8px; flex-wrap: wrap; } .board-filter-chip.active, .board-kind-chip.active { background: rgba(89,169,106,.18); border-color: #59a96a; color: #3f7d4e; font-weight: 900; } .board-compose { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; } .board-compose .board-filter-chips { margin: 0; } .board-sentence-input { width: 100%; box-sizing: border-box; } .board-note-text { font-size: 13px; opacity: .8; margin-top: 4px; word-break: break-word; } .board-solved-tag { background: rgba(89,169,106,.2); color: #3f7d4e; } .board-answer-line { padding: 8px; border-radius: 12px; background: rgba(120,100,60,.06); } .board-answer-line.accepted { background: rgba(89,169,106,.14); outline: 1.5px solid rgba(89,169,106,.5); } .board-answer-head { display: flex; align-items: center; gap: 6px; } .board-answer-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; } .board-helpful-btn.active { background: rgba(89,169,106,.18); border-color: #59a96a; color: #3f7d4e; font-weight: 900; }
+
+/* Cycle 190: avatar gear slot grid */
+.gear-layout { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; margin: 6px 0; } .gear-slots { display: flex; flex-direction: column; gap: 6px; } .gear-slot { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px; border-radius: 12px; border: 2px solid var(--rar, #cbd5e1); background: var(--surface, #fffdf7); cursor: pointer; min-height: 58px; } .gear-slot.active { outline: 2px solid var(--accent, #e9b44c); outline-offset: 1px; } .gear-slot-icon { font-size: 20px; line-height: 1.1; } .gear-slot-label { font-size: 11px; font-weight: 800; opacity: .75; } .gear-slot-name { font-size: 10px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .gear-doll { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 8px; border-radius: 16px; background: linear-gradient(180deg, #fef3c7, #fff7e8); min-width: 104px; } .gear-doll-face { font-size: 44px; line-height: 1; } .gear-doll-body { font-size: 36px; line-height: 1; } .gear-doll-chips { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin-top: 4px; } .gear-doll-chip { font-size: 16px; background: rgba(255,255,255,.75); border-radius: 999px; padding: 1px 5px; } .gear-doll-empty { font-size: 11px; opacity: .6; } .gear-grid { margin-top: 6px; } .gear-item { border: 2px solid var(--rar, #cbd5e1); border-radius: 12px; } .gear-item-icon { font-size: 26px; } .gear-rarity { color: var(--rar); font-weight: 800; }

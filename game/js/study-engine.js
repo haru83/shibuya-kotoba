@@ -1203,6 +1203,8 @@
       completed: { keigo: [], diaries: [], quotes: [], grammar: [], idioms: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0, HUNT: 0, DUNGEON: 0, GATHER: 0 }, floors: [], claimed: {} },
       wardrobe: { owned: [], equipped: {}, activeItemId: null },
+      // Cycle 190: protagonist avatar gear (per-slot equip).
+      avatarGear: { owned: [], equipped: {} },
       activeCharacter: 'shiba',
       // Cycle 16 pet bond: per-breed growth so switching breeds never
       // erases the bond built with another partner. daily.talkPts caps
@@ -1872,6 +1874,9 @@
         activeItemId: cleanSaveText(parsed.wardrobe && parsed.wardrobe.activeItemId, 120)
           || Object.values(equipped).find(Boolean) || null
       },
+      avatarGear: (window.KotobaAvatarGear && window.KotobaAvatarGear.sanitizeGear)
+        ? window.KotobaAvatarGear.sanitizeGear(parsed.avatarGear)
+        : { owned: [], equipped: {} },
       activeCharacter: CHARACTERS.some((c) => c.id === parsed.activeCharacter)
         ? parsed.activeCharacter : 'shiba',
       writings: sanitizeWritings(parsed.writings),
@@ -7449,6 +7454,32 @@
     return true;
   }
 
+  // Cycle 190: protagonist avatar gear. Logic/data live in
+  // avatar-gear.js; here we only persist + notify 3D/multiplayer.
+  function notifyAvatarGear() {
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:avatar-gear', {
+        detail: { equipped: { ...(profile.avatarGear && profile.avatarGear.equipped || {}) } }
+      }));
+    } catch (e) { /* non-browser */ }
+  }
+  function getAvatarGear() {
+    if (window.KotobaAvatarGear) window.KotobaAvatarGear.ensureGear(profile);
+    return profile.avatarGear;
+  }
+  function buyAvatarGear(itemId) {
+    if (!window.KotobaAvatarGear) return { ok: false, msg: '장비 데이터를 불러오지 못했습니다.' };
+    const res = window.KotobaAvatarGear.buyGear(profile, itemId);
+    if (res.ok) { saveProfile(); notifyAvatarGear(); }
+    return res;
+  }
+  function toggleAvatarGear(itemId) {
+    if (!window.KotobaAvatarGear) return false;
+    const ok = window.KotobaAvatarGear.toggleEquipGear(profile, itemId);
+    if (ok) { saveProfile(); notifyAvatarGear(); }
+    return ok;
+  }
+
   function buyStreakFreeze() {
     if (profile.stamps < STREAK_FREEZE_COST) return { ok: false, msg: `스트릭 보호권은 스탬프 ${STREAK_FREEZE_COST}개가 필요합니다.` };
     profile.stamps -= STREAK_FREEZE_COST;
@@ -7997,6 +8028,9 @@
     deleteWritingEntry,
     buyWardrobeItem,
     toggleEquipItem,
+    getAvatarGear,
+    buyAvatarGear,
+    toggleAvatarGear,
     getEquippedCostumeIds,
     buyStreakFreeze,
     buyPurificationOffering,

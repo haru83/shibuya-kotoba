@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c204';
+var VERSION = 'c205';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 // Cycle 94: runtime cache name is stable across deploys. It holds only
 // unversioned, self-refreshing entries (data JSON via SWR, models, images),
@@ -34,6 +34,7 @@ var CORE_ASSETS = [
   'js/voice-manifest.js?v=' + VERSION,
   'js/audio.js?v=' + VERSION,
   'js/save-sync.js?v=' + VERSION,
+  'js/avatar-gear.js?v=' + VERSION,
   'js/study-engine.js?v=' + VERSION,
   // Lazy since cycle 15 but still precached for offline first entry.
   'js/rpg-data.js?v=' + VERSION,

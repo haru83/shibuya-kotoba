@@ -236,6 +236,7 @@
   let achCatFilter = 'all'; // cycle 164: achievement category chips
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
   let costumeSlotFilter = 'all'; // cycle 166: costume shop slot chips
+  let gearSlotFilter = 'head'; // cycle 190: avatar gear slot
   let costumeStateFilter = 'all'; // cycle 166: all/owned/equipped/buyable/locked
   let bagQuery = ''; // cycle 167: bag search text
   let bagCatFilter = 'all'; // cycle 167: all/consumable/material/quest bag chips
@@ -3747,7 +3748,54 @@
       `;
     }).join('');
 
+
+    // Cycle 190: protagonist avatar gear — Diablo-style slot grid
+    // around a paper-doll preview + per-slot item list/shop.
+    const Gear = window.KotobaAvatarGear || null;
+    let gearHtml = '';
+    if (Gear && Study.getAvatarGear) {
+      const gear = Study.getAvatarGear();
+      const slotBtn = (slot) => {
+        const eqId = gear.equipped[slot.id];
+        const eq = eqId ? Gear.byId(eqId) : null;
+        const rar = eq ? Gear.RARITIES[eq.rarity] : null;
+        return `<button type="button" class="gear-slot ${gearSlotFilter === slot.id ? 'active' : ''}" data-gear-slot="${slot.id}" style="--rar:${rar ? rar.color : '#cbd5e1'}" aria-label="${slot.label} 슬롯${eq ? ' ' + Study.escapeHtml(eq.name) + ' 착용 중' : ' 비어 있음'}"><span class="gear-slot-icon">${eq ? eq.icon : slot.icon}</span><span class="gear-slot-label">${slot.label}</span><span class="gear-slot-name">${eq ? Study.escapeHtml(eq.name) : '빈 슬롯'}</span></button>`;
+      };
+      const dollIcons = Gear.SLOTS.map((slot) => {
+        const eq = gear.equipped[slot.id] ? Gear.byId(gear.equipped[slot.id]) : null;
+        return eq ? `<span class="gear-doll-chip" title="${Study.escapeHtml(eq.name)}">${eq.icon}</span>` : '';
+      }).join('');
+      const gearItems = Gear.ITEMS.filter((it) => it.slot === gearSlotFilter);
+      const gearCards = gearItems.map((it) => {
+        const owned = gear.owned.includes(it.id);
+        const equipped = gear.equipped[it.slot] === it.id;
+        const rar = Gear.RARITIES[it.rarity];
+        let action;
+        if (owned) {
+          action = `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-gear-action="equip" data-id="${it.id}">${equipped ? '착용 중 · 해제' : '착용하기'}</button>`;
+        } else if (it.acquire.type === 'premium') {
+          action = `<button type="button" class="shop-btn locked" disabled>💎 유료 · 준비 중${it.price && it.price.krw ? ` (₩${it.price.krw.toLocaleString()})` : ''}</button>`;
+        } else if (it.acquire.level && p.level < it.acquire.level) {
+          action = `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
+        } else if (it.acquire.type === 'yen') {
+          action = `<button type="button" class="shop-btn buy-yen" data-gear-action="buy" data-id="${it.id}" ${p.yen < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${p.yen < it.acquire.yen ? ' 부족' : ''}</button>`;
+        } else {
+          action = `<button type="button" class="shop-btn buy" data-gear-action="buy" data-id="${it.id}" ${p.stamps < it.acquire.stamps ? 'disabled' : ''}>${ico('paw')} ${it.acquire.stamps}${p.stamps < it.acquire.stamps ? ' 부족' : ''}</button>`;
+        }
+        return `<div class="shop-item gear-item ${equipped ? 'equipped' : ''}" style="--rar:${rar.color}"><div class="shop-item-top"><span class="gear-item-icon">${it.icon}</span><div class="shop-meta"><strong>${Study.escapeHtml(it.name)}</strong><span class="gear-rarity">${rar.label}${it.acquire.type === 'premium' ? ' · 유료' : ''}</span></div></div>${action}</div>`;
+      }).join('');
+      gearHtml = `
+      <div class="phone-section-label">🧍 주인공 장비 (${gear.owned.length}/${Gear.ITEMS.length} 보유 · ${Object.keys(gear.equipped).length}/7 착용)</div>
+      <div class="gear-layout">
+        <div class="gear-slots gear-slots-left">${Gear.SLOTS.slice(0, 4).map(slotBtn).join('')}</div>
+        <div class="gear-doll"><span class="gear-doll-face">🧑</span><span class="gear-doll-body">🧥</span><div class="gear-doll-chips">${dollIcons || '<span class="gear-doll-empty">장비를 착용해보세요</span>'}</div></div>
+        <div class="gear-slots gear-slots-right">${Gear.SLOTS.slice(4).map(slotBtn).join('')}</div>
+      </div>
+      <span class="shiba-stage-note">부위마다 하나씩 착용할 수 있고, 다른 플레이어 화면에도 보여요 · 💎 유료 아이템은 준비 중이에요</span>
+      <div class="shop-grid gear-grid">${gearCards}</div>`;
+    }
     phoneBody.innerHTML = `
+      ${gearHtml}
       <div class="shiba-stage">
         <div id="shiba-preview-box">${Study.renderShibaAvatarHtml(112, 'bounce-in')}</div>
         <div class="shiba-stage-info">
@@ -3852,6 +3900,28 @@
       btn.addEventListener('click', () => {
         costumeStateFilter = btn.dataset.costumeState || 'all';
         Sound.ui();
+        renderShibaTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.gear-slot').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        gearSlotFilter = btn.dataset.gearSlot || 'head';
+        Sound.ui();
+        renderShibaTab();
+      });
+    });
+    phoneBody.querySelectorAll('[data-gear-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        if (btn.dataset.gearAction === 'equip') {
+          Study.toggleAvatarGear(id);
+          Sound.ui();
+        } else {
+          const res = Study.buyAvatarGear(id);
+          if (res.ok) Sound.levelUp(); else Sound.hit();
+          toast(res.msg);
+        }
         renderShibaTab();
       });
     });

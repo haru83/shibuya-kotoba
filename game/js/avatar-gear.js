@@ -1,0 +1,386 @@
+// Cycle 190: protagonist avatar gear (Diablo-style per-slot equip).
+// Item definitions are data-only so a future paid shop can sell the
+// same ids: acquire.type 'premium' + price {krw, productId} is the
+// reserved paid slot (no payment integration yet; premium items are
+// shown as 준비 중 and cannot be bought with in-game currency).
+// Pure logic (sanitize/buy/equip/encode) is Node-testable; the 3D
+// builder attaches simple toon meshes to buildProtagonist3D parts.
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.KotobaAvatarGear = api;
+})(typeof window !== 'undefined' ? window : null, function () {
+  'use strict';
+
+  var SLOTS = [
+    { id: 'head', label: '머리', icon: '🎩' },
+    { id: 'face', label: '얼굴', icon: '🕶️' },
+    { id: 'top', label: '상의', icon: '🧥' },
+    { id: 'bottom', label: '하의', icon: '👖' },
+    { id: 'shoes', label: '신발', icon: '👟' },
+    { id: 'back', label: '등·날개', icon: '🪽' },
+    { id: 'weapon', label: '무기 외형', icon: '🗡️' }
+  ];
+  var SLOT_IDS = SLOTS.map(function (s) { return s.id; });
+  var RARITIES = {
+    common: { label: '일반', color: '#8a94a6' },
+    rare: { label: '희귀', color: '#3b82f6' },
+    epic: { label: '영웅', color: '#9333ea' },
+    legendary: { label: '전설', color: '#f59e0b' }
+  };
+
+  // acquire: starter | yen | stamp | level(레벨 도달 시 ¥ 구매 해금)
+  //          | premium(유료 준비 중, price.krw/productId 자리)
+  function item(id, name, icon, slot, rarity, acquire, look, price) {
+    return {
+      id: id, name: name, icon: icon, slot: slot, rarity: rarity,
+      acquire: acquire, look: look,
+      price: price || { krw: null, productId: null }
+    };
+  }
+  var ITEMS = [
+    // head
+    item('gear-head-cap', '시부야 캡모자', '🧢', 'head', 'common',
+      { type: 'starter' }, { kind: 'cap', color: 0x3b82f6, accent: 0xffffff }),
+    item('gear-head-beanie', '벚꽃 비니', '🌸', 'head', 'rare',
+      { type: 'yen', yen: 8000, level: 2 }, { kind: 'beanie', color: 0xf9a8d4, accent: 0xffffff }),
+    item('gear-head-horns', '오니 뿔', '👹', 'head', 'epic',
+      { type: 'stamp', stamps: 18, level: 4 }, { kind: 'horns', color: 0xdc2626, accent: 0x7f1d1d }),
+    item('gear-head-crown', '코토바 왕관', '👑', 'head', 'legendary',
+      { type: 'premium' }, { kind: 'crown', color: 0xfbbf24, accent: 0xef4444 },
+      { krw: 4900, productId: 'avatar_head_crown' }),
+    // face
+    item('gear-face-glasses', '동그란 안경', '👓', 'face', 'common',
+      { type: 'starter' }, { kind: 'glasses', color: 0x334155, accent: 0xbae6fd }),
+    item('gear-face-shades', '네온 선글라스', '🕶️', 'face', 'rare',
+      { type: 'yen', yen: 9000, level: 2 }, { kind: 'shades', color: 0x111827, accent: 0x22d3ee }),
+    item('gear-face-mask', '여우 가면', '🦊', 'face', 'epic',
+      { type: 'stamp', stamps: 20, level: 4 }, { kind: 'mask', color: 0xffffff, accent: 0xdc2626 }),
+    item('gear-face-star', '별빛 아이마스크', '⭐', 'face', 'legendary',
+      { type: 'premium' }, { kind: 'starmask', color: 0xfde68a, accent: 0xf59e0b },
+      { krw: 3900, productId: 'avatar_face_star' }),
+    // top
+    item('gear-top-hoodie', '민트 후디', '🧥', 'top', 'common',
+      { type: 'starter' }, { kind: 'recolor', color: 0x34d399, accent: 0xffffff }),
+    item('gear-top-varsity', '야구 점퍼', '⚾', 'top', 'rare',
+      { type: 'yen', yen: 12000, level: 3 }, { kind: 'recolor', color: 0x2563eb, accent: 0xffffff }),
+    item('gear-top-happi', '축제 하피', '🏮', 'top', 'epic',
+      { type: 'stamp', stamps: 22, level: 5 }, { kind: 'recolor', color: 0xdc2626, accent: 0xfbbf24 }),
+    item('gear-top-galaxy', '은하 코트', '🌌', 'top', 'legendary',
+      { type: 'premium' }, { kind: 'recolor', color: 0x312e81, accent: 0xa5b4fc },
+      { krw: 6900, productId: 'avatar_top_galaxy' }),
+    // bottom
+    item('gear-bottom-jeans', '연청바지', '👖', 'bottom', 'common',
+      { type: 'starter' }, { kind: 'recolor', color: 0x60a5fa, accent: 0xffffff }),
+    item('gear-bottom-cargo', '카고 바지', '🩳', 'bottom', 'rare',
+      { type: 'yen', yen: 7000, level: 2 }, { kind: 'recolor', color: 0x65a30d, accent: 0x365314 }),
+    item('gear-bottom-hakama', '검도 하카마', '🥋', 'bottom', 'epic',
+      { type: 'stamp', stamps: 20, level: 5 }, { kind: 'skirt', color: 0x1e3a5f, accent: 0xe9b44c }),
+    item('gear-bottom-rainbow', '무지개 바지', '🌈', 'bottom', 'legendary',
+      { type: 'premium' }, { kind: 'recolor', color: 0xec4899, accent: 0xfacc15 },
+      { krw: 3900, productId: 'avatar_bottom_rainbow' }),
+    // shoes
+    item('gear-shoes-sneakers', '빨간 스니커즈', '👟', 'shoes', 'common',
+      { type: 'starter' }, { kind: 'recolor', color: 0xef4444, accent: 0xffffff }),
+    item('gear-shoes-boots', '탐험 부츠', '🥾', 'shoes', 'rare',
+      { type: 'yen', yen: 6000, level: 2 }, { kind: 'recolor', color: 0x92400e, accent: 0xfde68a }),
+    item('gear-shoes-wing', '날개 신발', '🪽', 'shoes', 'epic',
+      { type: 'stamp', stamps: 16, level: 4 }, { kind: 'wingshoes', color: 0xffffff, accent: 0x38bdf8 }),
+    item('gear-shoes-gold', '황금 운동화', '✨', 'shoes', 'legendary',
+      { type: 'premium' }, { kind: 'recolor', color: 0xf59e0b, accent: 0xfff7ed },
+      { krw: 4900, productId: 'avatar_shoes_gold' }),
+    // back
+    item('gear-back-pack', '탐험 배낭', '🎒', 'back', 'common',
+      { type: 'starter' }, { kind: 'backpack', color: 0xf97316, accent: 0x7c2d12 }),
+    item('gear-back-cape', '영웅 망토', '🦸', 'back', 'rare',
+      { type: 'yen', yen: 15000, level: 3 }, { kind: 'cape', color: 0xdc2626, accent: 0xfbbf24 }),
+    item('gear-back-wings', '천사 날개', '🪽', 'back', 'epic',
+      { type: 'stamp', stamps: 26, level: 6 }, { kind: 'wings', color: 0xffffff, accent: 0xfde68a }),
+    item('gear-back-jet', '제트팩', '🚀', 'back', 'legendary',
+      { type: 'premium' }, { kind: 'jetpack', color: 0x94a3b8, accent: 0x38bdf8 },
+      { krw: 7900, productId: 'avatar_back_jetpack' }),
+    // weapon skin
+    item('gear-weapon-charm', '벚꽃 참', '🌸', 'weapon', 'common',
+      { type: 'starter' }, { kind: 'charm', color: 0xf9a8d4, accent: 0xffffff }),
+    item('gear-weapon-flame', '불꽃 검기', '🔥', 'weapon', 'rare',
+      { type: 'yen', yen: 14000, level: 3 }, { kind: 'blade', color: 0xf97316, accent: 0xfde68a }),
+    item('gear-weapon-thunder', '번개 검기', '⚡', 'weapon', 'epic',
+      { type: 'stamp', stamps: 24, level: 6 }, { kind: 'blade', color: 0xfacc15, accent: 0xffffff }),
+    item('gear-weapon-rainbow', '무지개 광검', '🌈', 'weapon', 'legendary',
+      { type: 'premium' }, { kind: 'blade', color: 0x9333ea, accent: 0x22d3ee },
+      { krw: 5900, productId: 'avatar_weapon_rainbow' })
+  ];
+  var BY_ID = {};
+  ITEMS.forEach(function (it) { BY_ID[it.id] = it; });
+  var STARTER_IDS = ITEMS.filter(function (it) {
+    return it.acquire.type === 'starter';
+  }).map(function (it) { return it.id; });
+
+  function byId(id) { return BY_ID[id] || null; }
+
+  // Save migration / sanitize: unknown ids dropped, equipped must be
+  // owned and in the right slot, starters always owned (old saves
+  // without avatarGear get the starter set, nothing equipped).
+  function sanitizeGear(raw) {
+    var owned = [];
+    var seen = {};
+    STARTER_IDS.forEach(function (id) { seen[id] = true; owned.push(id); });
+    if (raw && Array.isArray(raw.owned)) {
+      raw.owned.forEach(function (id) {
+        if (typeof id === 'string' && BY_ID[id] && !seen[id]) {
+          seen[id] = true; owned.push(id);
+        }
+      });
+    }
+    var equipped = {};
+    if (raw && raw.equipped && typeof raw.equipped === 'object') {
+      SLOT_IDS.forEach(function (slot) {
+        var id = raw.equipped[slot];
+        var it = typeof id === 'string' ? BY_ID[id] : null;
+        if (it && it.slot === slot && seen[id]) equipped[slot] = id;
+      });
+    }
+    return { owned: owned, equipped: equipped };
+  }
+
+  function ensureGear(profile) {
+    profile.avatarGear = sanitizeGear(profile.avatarGear);
+    return profile.avatarGear;
+  }
+
+  // Buy with in-game currency and auto-equip. Premium items are not
+  // sellable yet (paid shop is a later stage).
+  function buyGear(profile, itemId) {
+    var it = byId(itemId);
+    if (!it) return { ok: false, msg: '아이템을 찾을 수 없습니다.' };
+    var gear = ensureGear(profile);
+    if (gear.owned.indexOf(itemId) !== -1) {
+      return { ok: false, msg: '이미 보유 중인 아이템입니다.' };
+    }
+    if (it.acquire.type === 'premium') {
+      return { ok: false, msg: '유료 아이템은 준비 중이에요.' };
+    }
+    var level = profile.level || 1;
+    if (it.acquire.level && level < it.acquire.level) {
+      return { ok: false, msg: 'LV.' + it.acquire.level + ' 이상부터 구매할 수 있습니다!' };
+    }
+    if (it.acquire.type === 'yen') {
+      if ((profile.yen || 0) < it.acquire.yen) {
+        return { ok: false, msg: '¥' + it.acquire.yen.toLocaleString() + '이 필요합니다.' };
+      }
+      profile.yen -= it.acquire.yen;
+    } else if (it.acquire.type === 'stamp') {
+      if ((profile.stamps || 0) < it.acquire.stamps) {
+        return { ok: false, msg: '스탬프 ' + it.acquire.stamps + '개가 필요합니다.' };
+      }
+      profile.stamps -= it.acquire.stamps;
+    } else {
+      return { ok: false, msg: '구매할 수 없는 아이템입니다.' };
+    }
+    gear.owned.push(itemId);
+    gear.equipped[it.slot] = itemId;
+    return { ok: true, msg: it.name + ' 구매 및 착용 완료!', item: it };
+  }
+
+  function toggleEquipGear(profile, itemId) {
+    var it = byId(itemId);
+    if (!it) return false;
+    var gear = ensureGear(profile);
+    if (gear.owned.indexOf(itemId) === -1) return false;
+    if (gear.equipped[it.slot] === itemId) delete gear.equipped[it.slot];
+    else gear.equipped[it.slot] = itemId;
+    return true;
+  }
+
+  // Multiplayer wire format: array of equipped ids, max one per slot.
+  function encodeEquipped(equipped) {
+    var out = [];
+    if (!equipped || typeof equipped !== 'object') return out;
+    SLOT_IDS.forEach(function (slot) {
+      var it = byId(equipped[slot]);
+      if (it && it.slot === slot) out.push(it.id);
+    });
+    return out;
+  }
+  function decodeEquipped(list) {
+    var equipped = {};
+    if (!Array.isArray(list)) return equipped;
+    list.slice(0, 32).forEach(function (id) {
+      var it = typeof id === 'string' ? byId(id) : null;
+      if (it && !equipped[it.slot]) equipped[it.slot] = it.id;
+    });
+    return equipped;
+  }
+
+  // ---- 3D application ----
+  function disposeGroup(group) {
+    if (!group) return;
+    group.traverse(function (node) {
+      if (node.geometry) node.geometry.dispose();
+      if (node.material) {
+        (Array.isArray(node.material) ? node.material : [node.material])
+          .forEach(function (m) { m.dispose(); });
+      }
+    });
+    if (group.parent) group.parent.remove(group);
+  }
+  function setColor(mesh, hex) {
+    if (mesh && mesh.material && mesh.material.color) {
+      if (mesh.userData.gearOrigColor === undefined) {
+        mesh.userData.gearOrigColor = mesh.material.color.getHex();
+      }
+      mesh.material.color.setHex(hex);
+    }
+  }
+  function restoreColor(mesh) {
+    if (mesh && mesh.material && mesh.material.color &&
+        mesh.userData.gearOrigColor !== undefined) {
+      mesh.material.color.setHex(mesh.userData.gearOrigColor);
+    }
+  }
+
+  // hero: buildProtagonist3D() result. THREE/Toon passed in so Node
+  // stubs can exercise the pure logic without a renderer.
+  function applyToHero(hero, equipped, THREE, Toon) {
+    if (!hero || !hero.root || !THREE) return false;
+    if (hero._gearGroup) { disposeGroup(hero._gearGroup); hero._gearGroup = null; }
+    // Restore recolored base parts before applying the new set.
+    [hero.jacket, hero.armL, hero.armR, hero.leftLeg, hero.rightLeg,
+     hero.lBoot, hero.rBoot].forEach(restoreColor);
+    var eq = decodeEquipped(encodeEquipped(equipped));
+    var group = new THREE.Group();
+    hero._gearGroup = group;
+    hero.root.add(group);
+    function mesh(geo, color, parent, x, y, z) {
+      var m = Toon && Toon.makeOutlinedMesh
+        ? Toon.makeOutlinedMesh(geo, color, {}, 1.08)
+        : new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color }));
+      m.position.set(x || 0, y || 0, z || 0);
+      (parent || group).add(m);
+      return m;
+    }
+    Object.keys(eq).forEach(function (slot) {
+      var it = byId(eq[slot]);
+      var look = it.look;
+      var c = look.color, a = look.accent;
+      if (slot === 'head' && hero.headGroup) {
+        // headGroup sits at torso(1.15)+0.72 and never animates
+        // independently, so gear can live under _gearGroup (easy
+        // disposal) at the same static offset.
+        var hg = new THREE.Group(); hg.position.set(0, 1.87, 0); group.add(hg);
+        if (look.kind === 'cap') {
+          mesh(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), c, hg, 0, 0.1, 0);
+          var brim = mesh(new THREE.BoxGeometry(0.42, 0.05, 0.3), a, hg, 0, 0.16, 0.36);
+          brim.rotation.x = 0.15;
+        } else if (look.kind === 'beanie') {
+          mesh(new THREE.SphereGeometry(0.35, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), c, hg, 0, 0.08, 0);
+          mesh(new THREE.SphereGeometry(0.11, 8, 6), a, hg, 0, 0.42, 0);
+        } else if (look.kind === 'horns') {
+          [-1, 1].forEach(function (s) {
+            var horn = mesh(new THREE.ConeGeometry(0.1, 0.42, 7), c, hg, s * 0.24, 0.34, 0);
+            horn.rotation.z = -s * 0.45;
+          });
+        } else if (look.kind === 'crown') {
+          mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.18, 10, 1, true), c, hg, 0, 0.34, 0);
+          for (var i = 0; i < 5; i++) {
+            var ang = (i / 5) * Math.PI * 2;
+            mesh(new THREE.ConeGeometry(0.07, 0.2, 5), c, hg,
+              Math.sin(ang) * 0.29, 0.5, Math.cos(ang) * 0.29);
+          }
+          mesh(new THREE.SphereGeometry(0.07, 8, 6), a, hg, 0, 0.36, 0.31);
+        }
+      } else if (slot === 'face') {
+        var fg = new THREE.Group(); fg.position.set(0, 1.9, 0.27); group.add(fg);
+        if (look.kind === 'glasses' || look.kind === 'shades') {
+          [-1, 1].forEach(function (s) {
+            var lens = mesh(new THREE.TorusGeometry(0.1, 0.025, 6, 14), c, fg, s * 0.13, 0, 0);
+            if (look.kind === 'shades') {
+              mesh(new THREE.CircleGeometry(0.09, 12), a, fg, s * 0.13, 0, -0.01);
+            }
+            return lens;
+          });
+          mesh(new THREE.BoxGeometry(0.1, 0.03, 0.03), c, fg, 0, 0.03, 0);
+        } else if (look.kind === 'mask') {
+          var mk = mesh(new THREE.SphereGeometry(0.3, 12, 8, -0.9, 1.8, 0.9, 1.1), c, fg, 0, 0.02, -0.24);
+          mk.rotation.y = Math.PI;
+          [-1, 1].forEach(function (s) {
+            var ear = mesh(new THREE.ConeGeometry(0.08, 0.24, 6), c, fg, s * 0.2, 0.3, -0.1);
+            ear.rotation.z = -s * 0.3;
+          });
+          mesh(new THREE.SphereGeometry(0.05, 8, 6), a, fg, 0, -0.08, 0.08);
+        } else if (look.kind === 'starmask') {
+          [-1, 1].forEach(function (s) {
+            var star = mesh(new THREE.OctahedronGeometry(0.13, 0), c, fg, s * 0.14, 0, 0);
+            star.scale.set(1, 1, 0.35);
+          });
+          mesh(new THREE.BoxGeometry(0.12, 0.04, 0.03), a, fg, 0, 0.02, 0);
+        }
+      } else if (slot === 'top') {
+        setColor(hero.jacket, c); setColor(hero.armL, c); setColor(hero.armR, c);
+        var stripe = mesh(new THREE.CylinderGeometry(0.4, 0.47, 0.14, 10, 1, true),
+          a, group, 0, 1.32, 0);
+        stripe.material.side = THREE.DoubleSide;
+      } else if (slot === 'bottom') {
+        setColor(hero.leftLeg, c); setColor(hero.rightLeg, c);
+        if (look.kind === 'skirt') {
+          var skirt = mesh(new THREE.CylinderGeometry(0.34, 0.62, 0.62, 10, 1, true),
+            c, group, 0, 0.72, 0);
+          skirt.material.side = THREE.DoubleSide;
+        }
+      } else if (slot === 'shoes') {
+        setColor(hero.lBoot, c); setColor(hero.rBoot, c);
+        if (look.kind === 'wingshoes') {
+          [-1, 1].forEach(function (s) {
+            var w = mesh(new THREE.ConeGeometry(0.09, 0.34, 6), a, group,
+              s * 0.36, 0.22, -0.05);
+            w.rotation.z = s * 1.9;
+          });
+        }
+      } else if (slot === 'back') {
+        var bg = new THREE.Group(); bg.position.set(0, 1.25, -0.42); group.add(bg);
+        if (look.kind === 'backpack') {
+          mesh(new THREE.BoxGeometry(0.52, 0.66, 0.3), c, bg, 0, 0, -0.12);
+          mesh(new THREE.BoxGeometry(0.4, 0.3, 0.1), a, bg, 0, -0.12, -0.3);
+        } else if (look.kind === 'cape') {
+          var cape = mesh(new THREE.BoxGeometry(0.78, 1.15, 0.06), c, bg, 0, -0.42, -0.22);
+          cape.rotation.x = 0.18;
+          mesh(new THREE.BoxGeometry(0.78, 0.12, 0.07), a, bg, 0, -0.95, -0.32);
+        } else if (look.kind === 'wings') {
+          [-1, 1].forEach(function (s) {
+            for (var i = 0; i < 3; i++) {
+              var feather = mesh(new THREE.ConeGeometry(0.13, 0.85 - i * 0.16, 6),
+                i === 0 ? a : c, bg, s * (0.42 + i * 0.16), 0.28 - i * 0.2, -0.1);
+              feather.rotation.z = s * (2.25 - i * 0.35);
+              feather.scale.z = 0.35;
+            }
+          });
+        } else if (look.kind === 'jetpack') {
+          [-1, 1].forEach(function (s) {
+            mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.72, 10), c, bg, s * 0.2, 0, -0.14);
+            var flame = mesh(new THREE.ConeGeometry(0.1, 0.34, 8), a, bg, s * 0.2, -0.55, -0.14);
+            flame.rotation.x = Math.PI;
+          });
+        }
+      } else if (slot === 'weapon') {
+        var wg = new THREE.Group(); wg.position.set(0.52, 1.05, 0.32); group.add(wg);
+        if (look.kind === 'charm') {
+          mesh(new THREE.SphereGeometry(0.11, 8, 6), c, wg, 0, 0, 0);
+          mesh(new THREE.SphereGeometry(0.06, 8, 6), a, wg, 0, 0.14, 0);
+        } else {
+          var glow = mesh(new THREE.BoxGeometry(0.07, 1.5, 0.16), c, wg, 0, 0.75, 0);
+          glow.rotation.z = -0.12;
+          mesh(new THREE.BoxGeometry(0.22, 0.05, 0.22), a, wg, 0, 0.02, 0);
+        }
+      }
+    });
+    return true;
+  }
+
+  return {
+    SLOTS: SLOTS, SLOT_IDS: SLOT_IDS, RARITIES: RARITIES, ITEMS: ITEMS,
+    STARTER_IDS: STARTER_IDS, byId: byId, sanitizeGear: sanitizeGear,
+    ensureGear: ensureGear, buyGear: buyGear, toggleEquipGear: toggleEquipGear,
+    encodeEquipped: encodeEquipped, decodeEquipped: decodeEquipped,
+    applyToHero: applyToHero
+  };
+});

@@ -535,7 +535,9 @@
 
     return {
       root, leftLeg, rightLeg, torsoGroup, weaponPivot, katanaGroup,
-      bladeMat, slashArc, slashArcMat, scarfSegs, drone
+      bladeMat, slashArc, slashArcMat, scarfSegs, drone,
+      // Cycle 190: parts exposed for avatar gear recolor/attach.
+      headGroup, jacket, armL, armR, lBoot, rBoot
     };
   }
 

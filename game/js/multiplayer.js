@@ -349,6 +349,9 @@
       this.peers.set(meta.id, peer);
     }
     peer.nick = mpSanitizeNickname(meta.nick);
+    // Cycle 190: equipped avatar gear ids (validated, max 1/slot).
+    peer.gear = (typeof window !== 'undefined' && window.KotobaAvatarGear)
+      ? window.KotobaAvatarGear.decodeEquipped(meta.gear) : {};
     peer.color = typeof meta.color === 'number' ? meta.color : mpColorForId(meta.id);
     if (meta.zone) peer.track.zone = meta.zone;
     if (isNew) this.onPeerJoin(peer);
@@ -902,6 +905,12 @@
   function ensureMesh(peer) {
     var m = meshes.get(peer.id);
     if (m) {
+      var gearKey = window.KotobaAvatarGear
+        ? window.KotobaAvatarGear.encodeEquipped(peer.gear).join(',') : '';
+      if (m.gearKey !== gearKey && window.KotobaAvatarGear) {
+        window.KotobaAvatarGear.applyToHero(m.hero, peer.gear, THREE, window.KotobaToon);
+        m.gearKey = gearKey;
+      }
       if (m.nick !== peer.nick) {
         m.hero.root.remove(m.label);
         disposeObject(m.label);
@@ -930,7 +939,11 @@
     hero.root.add(label);
     hero.root.visible = false;
     scene.add(hero.root);
-    m = { hero: hero, label: label, ring: ring, nick: peer.nick };
+    m = { hero: hero, label: label, ring: ring, nick: peer.nick, gearKey: null };
+    if (window.KotobaAvatarGear) {
+      window.KotobaAvatarGear.applyToHero(hero, peer.gear, THREE, window.KotobaToon);
+      m.gearKey = window.KotobaAvatarGear.encodeEquipped(peer.gear).join(',');
+    }
     meshes.set(peer.id, m);
     return m;
   }
@@ -1060,7 +1073,14 @@
     });
   }
   function presenceMeta() {
-    return { id: myId, nick: settings.nick, color: myColor, zone: lastZone };
+    var gear = [];
+    try {
+      var study = window.KotobaStudy;
+      if (window.KotobaAvatarGear && study && study.getAvatarGear) {
+        gear = window.KotobaAvatarGear.encodeEquipped(study.getAvatarGear().equipped);
+      }
+    } catch (e) { /* gear optional */ }
+    return { id: myId, nick: settings.nick, color: myColor, zone: lastZone, gear: gear };
   }
   function trackPresence() {
     if (channel) channel.track(presenceMeta()).catch(function () {});
@@ -1275,6 +1295,8 @@
     window.addEventListener('offline', function () {
       if (status === 'online') scheduleRetry();
     });
+    // Cycle 190: re-track presence so peers see new equipped gear.
+    window.addEventListener('kotoba:avatar-gear', function () { trackPresence(); });
     window.addEventListener('online', function () {
       if (configured && settings.enabled && started && !session) connect();
     });
@@ -1310,6 +1332,8 @@
           nick: mpSanitizeNickname(item.nick || ('테스트' + (idx + 1))),
           color: typeof item.color === 'number' ? item.color : mpColorForId(id),
           track: new MpRemoteTrack(),
+          gear: window.KotobaAvatarGear
+            ? window.KotobaAvatarGear.decodeEquipped(item.gear) : {},
           debugOrbit: {
             radius: item.radius || 4 + idx * 1.5,
             speed: item.speed || 0.35,
