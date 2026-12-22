@@ -971,8 +971,19 @@
       combatAssist: [0, 1, 2].includes(r.combatAssist) ? r.combatAssist : 0,
       // Cycle 71 contextual HUD: 0 auto-quiet while peacefully
       // exploring, 1 always visible, 2 minimal until pinned/woken.
-      hudMode: [0, 1, 2].includes(r.hudMode) ? r.hudMode : 0
+      hudMode: [0, 1, 2].includes(r.hudMode) ? r.hudMode : 0,
+      // Cycle 273: inverted camera pitch for players whose muscle
+      // memory expects drag-up to look up (flight-stick style).
+      invertCamY: r.invertCamY === true
     };
+  }
+  // Cycle 273: pitch input sign. Drag/touch/gamepad all funnel
+  // through applyCameraDelta, so flipping dy here inverts every
+  // camera surface at once; yaw is untouched.
+  function cameraPitchDelta(dy, invert) {
+    const n = Number(dy);
+    if (!Number.isFinite(n)) return 0;
+    return invert ? -n : n;
   }
   // Effective reduced-motion: explicit choice wins, otherwise the OS.
   function motionReduced(setting, osReduced) {
@@ -6189,6 +6200,7 @@
   });
 
   function applyCameraDelta(dx, dy) {
+    dy = cameraPitchDelta(dy, controlsSettings.invertCamY);
     const sens = controlsSettings.camSens;
     lastCamDragAt = performance.now();
     alignHoldTime = 0;
@@ -7498,6 +7510,7 @@
   const camSensInput = document.getElementById('cam-sens');
   const camSensVal = document.getElementById('cam-sens-val');
   const btnAutoAlign = document.getElementById('btn-auto-align');
+  const btnInvertCamY = document.getElementById('btn-invert-cam-y');
   // Cycle 19 accessibility controls.
   const btnFontStep = document.getElementById('btn-font-step');
   const btnLefty = document.getElementById('btn-lefty');
@@ -7522,6 +7535,11 @@
       btnAutoAlign.classList.toggle('active', controlsSettings.autoAlign);
       btnAutoAlign.textContent = '카메라 자동 정렬 ' + (controlsSettings.autoAlign ? '켜짐' : '꺼짐');
       btnAutoAlign.setAttribute('aria-pressed', String(controlsSettings.autoAlign));
+    }
+    if (btnInvertCamY) {
+      btnInvertCamY.classList.toggle('active', !!controlsSettings.invertCamY);
+      btnInvertCamY.textContent = '카메라 상하 반전 ' + (controlsSettings.invertCamY ? '켜짐' : '꺼짐');
+      btnInvertCamY.setAttribute('aria-pressed', String(!!controlsSettings.invertCamY));
     }
     if (btnFontStep) {
       btnFontStep.textContent = '글자 크기: ' + FONT_STEP_LABELS[controlsSettings.fontStep];
@@ -7602,6 +7620,14 @@
   if (btnAutoAlign) {
     btnAutoAlign.addEventListener('click', () => {
       controlsSettings.autoAlign = !controlsSettings.autoAlign;
+      renderControlsSettings();
+      saveControlsSettings();
+      Sound.ui();
+    });
+  }
+  if (btnInvertCamY) {
+    btnInvertCamY.addEventListener('click', () => {
+      controlsSettings.invertCamY = !controlsSettings.invertCamY;
       renderControlsSettings();
       saveControlsSettings();
       Sound.ui();
@@ -9933,6 +9959,8 @@
     },
     setJoy: (x, y) => { state.joy.x = x; state.joy.y = y; updateJoyVisual(x, y); },
     orbit: (dx, dy) => applyCameraDelta(dx, dy),
+    _cameraPitchDelta: cameraPitchDelta,
+    _camPitch: () => state.cam.pitch,
     getPetInfo: () => ({
       breed: shibaPet.getBreed ? shibaPet.getBreed() : 'shiba',
       accessory: shibaPet.getAccessory ? shibaPet.getAccessory() : null,

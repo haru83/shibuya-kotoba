@@ -6248,6 +6248,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 272 fullscreen guard checked');
 }
 
+// Cycle 273: inverted camera pitch toggle.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function cameraPitchDelta(dy, invert)',
+    'invertCamY: r.invertCamY === true',
+    'dy = cameraPitchDelta(dy, controlsSettings.invertCamY)',
+    "document.getElementById('btn-invert-cam-y')"]) {
+    if (!game.includes(marker)) fatal.push(`game/js/game.js: cycle 273 marker missing ${marker}`);
+  }
+  const indexHtml = readFileSync(join(root, 'game/index.html'), 'utf8');
+  if (!indexHtml.includes('id="btn-invert-cam-y"')) {
+    fatal.push('game/index.html: cycle 273 btn-invert-cam-y missing');
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"카메라 상하 반전 켜짐"', '"카메라 상하 반전 꺼짐"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 273 entry missing ${key}`);
+  }
+  console.log('cycle 273 invert-camera-y guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
