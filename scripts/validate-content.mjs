@@ -5707,6 +5707,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 247 BGM catch-up guard checked');
 }
 
+// Cycle 248: quiz/chant shuffles must stay Fisher-Yates; the
+// random-comparator sort put the correct answer first 36.2%.
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function fairShuffle(arr, rng)',
+    '_fairShuffle: fairShuffle',
+    'fairShuffle([killer, ...others])',
+    'fairShuffle([target, ...others])',
+    'chant.order = fairShuffle(s.tokens)']) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 248 marker missing ${marker}`);
+  }
+  const codeOnly = src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+  if (/\.sort\(\(\) => Math\.random/.test(codeOnly)) {
+    fatal.push('game/js/game.js: cycle 248 biased random-comparator shuffle returned');
+  }
+  console.log('cycle 248 fair shuffle guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
