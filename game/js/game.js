@@ -1040,6 +1040,32 @@
     return ['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number']
       .includes(String(type || '').toLowerCase());
   }
+  // Cycle 205: Enter is both the game's interact/start key and the
+  // browser's button-activation key. A HUD button clicked with the
+  // mouse keeps focus, so a later Enter (meant to talk, or pressed
+  // with nothing nearby) re-clicked it: another potion drunk, the
+  // phone reopened, sound toggled, a save file re-downloaded. The
+  // keydown handler only preventDefaulted Enter when an interactable
+  // was in range. Decide by focus origin instead: a button focused
+  // by keyboard (Tab, so :focus-visible) is a deliberate choice and
+  // Enter must activate it; mouse/programmatic focus is leftovers
+  // and Enter belongs to the game. Text entry, native dialogs and
+  // open modals keep normal UI activation.
+  function enterKeyDecision(ctx) {
+    const c = ctx || {};
+    if (c.textEntry || c.dialogOpen || c.modalOpen) return 'pass';
+    if (c.focusIsButton && c.focusVisible) return 'pass';
+    if (c.mode === 'title') return 'start';
+    return c.nearestInteract ? 'interact' : 'block';
+  }
+  // Pointer-activated world HUD buttons should not keep focus at
+  // all: lingering focus also swallows arrow-key scrolling and
+  // shows a focus ring mid-game. Keyboard/programmatic clicks
+  // (detail 0) and buttons inside overlay UI (phone, dialogue,
+  // dialogs, chat, controls panel) keep their focus.
+  function shouldBlurAfterPointerClick(detail, inOverlay) {
+    return Number(detail) > 0 && !inOverlay;
+  }
   /*CONTROLS-CORE-END*/
 
   const CONTROLS_KEY = 'kotoba_controls_v1';
@@ -5658,6 +5684,49 @@
     if (state.mode === 'world') saveControlsSettings();
   }, { passive: true });
 
+  // Cycle 205: is the focused element a button/link, and was it
+  // focused by keyboard rather than left over from a mouse click?
+  // :focus-visible alone is not enough: Chrome keeps matching it
+  // for mouse focus once the keyboard has been used. Track the
+  // focus modality ourselves -- Tab means keyboard focus
+  // navigation, any pointer press means pointer -- and require
+  // both. Drives enterKeyDecision above.
+  let lastFocusModality = 'pointer';
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Tab') lastFocusModality = 'keyboard';
+  }, true);
+  window.addEventListener('pointerdown', () => {
+    lastFocusModality = 'pointer';
+  }, true);
+  function focusedButtonInfo() {
+    const el = document.activeElement;
+    if (!el || el === document.body) return { focusIsButton: false, focusVisible: false };
+    const tag = el.tagName;
+    const focusIsButton = tag === 'BUTTON'
+      || (tag === 'A' && el.hasAttribute && el.hasAttribute('href'))
+      || (el.getAttribute && el.getAttribute('role') === 'button');
+    let focusVisible = false;
+    if (focusIsButton && lastFocusModality === 'keyboard' && el.matches) {
+      try { focusVisible = el.matches(':focus-visible'); } catch (err) { focusVisible = false; }
+    }
+    return { focusIsButton, focusVisible };
+  }
+  // Cycle 205: drop focus from pointer-clicked world HUD buttons so
+  // it cannot linger into gameplay. Overlay UI keeps focus.
+  // Capture phase + deferred blur: some HUD handlers stopPropagation
+  // (btn-controls), and the click handlers must run first.
+  document.addEventListener('click', (e) => {
+    const el = e.target && e.target.closest
+      ? e.target.closest('button, a[href]') : null;
+    if (!el) return;
+    const inOverlay = !!el.closest(
+      '#phone-modal, #dialogue-modal, #ougi-modal, #death-modal, '
+      + '#parry-modal, #controls-panel, #mp-chat-panel, dialog');
+    if (shouldBlurAfterPointerClick(e.detail, inOverlay)) {
+      setTimeout(() => { if (document.activeElement === el) el.blur(); }, 0);
+    }
+  }, true);
+
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
@@ -5674,13 +5743,30 @@
     if (modalOpen) return;
 
     state.keys[e.code] = true;
-    if (state.mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
+    // Cycle 205: Enter belongs to the game unless a keyboard-focused
+    // button claims it (see enterKeyDecision). Space keeps its
+    // jump/start role; Enter is the activation key in the world.
+    if (e.code === 'Enter') {
+      const decision = enterKeyDecision({
+        mode: state.mode,
+        nearestInteract: !!state.nearestInteract,
+        ...focusedButtonInfo()
+      });
+      if (decision === 'pass') return;
+      e.preventDefault();
+      if (!e.repeat && decision === 'start') startGame();
+      else if (!e.repeat && decision === 'interact') triggerInteract(state.nearestInteract);
+      return;
+    }
+    if (state.mode === 'title' && e.code === 'Space') {
+      const info = focusedButtonInfo();
+      if (info.focusIsButton && info.focusVisible) return;
       e.preventDefault();
       if (!e.repeat) startGame();
       return;
     }
-    // Single light press of Space / E / F / Enter immediately opens nearby Quest / NPC / Shop / Portal popup!
-    const isInteractKey = e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter' || e.code === 'Space';
+    // Single light press of Space / E / F immediately opens nearby Quest / NPC / Shop / Portal popup!
+    const isInteractKey = e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space';
     if (isInteractKey && state.nearestInteract) {
       e.preventDefault();
       if (!e.repeat) triggerInteract(state.nearestInteract);

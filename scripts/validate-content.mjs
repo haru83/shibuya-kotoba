@@ -4736,6 +4736,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 204 back-button layers checked (sentinel/popstate)');
 }
 
+// Cycle 205: Enter is the interact/start key and must not re-click
+// a mouse-focused HUD button (potion re-drunk, phone reopened, save
+// re-downloaded); a keyboard-focused (:focus-visible) button keeps
+// normal activation, and pointer-clicked world HUD buttons drop
+// focus so it cannot linger into gameplay.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['function enterKeyDecision',
+      'function shouldBlurAfterPointerClick',
+      'function focusedButtonInfo',
+      "el.matches(':focus-visible')",
+      'lastFocusModality',
+      'enterKeyDecision({',
+      "if (decision === 'pass') return;",
+      'shouldBlurAfterPointerClick(e.detail, inOverlay)',
+      "'#phone-modal, #dialogue-modal, #ougi-modal, #death-modal, '"]) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 205 enter-focus marker missing: ${marker}`);
+    }
+  }
+  console.log('cycle 205 enter-key focus checked (no HUD re-click)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
