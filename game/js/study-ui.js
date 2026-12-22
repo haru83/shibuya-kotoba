@@ -183,7 +183,11 @@
     return labels;
   }
   function speakerTag(label, slot) {
-    const first = String(label || '').trim().charAt(0);
+    // Cycle 184: initial from the translated role in English mode
+    // (사/부 -> E/M), Korean mode keeps the Korean initial.
+    const shown = (window.KotobaI18n && window.KotobaI18n.locale !== 'ko')
+      ? window.KotobaI18n.t(String(label || '')) : String(label || '');
+    const first = shown.trim().charAt(0);
     return first || String.fromCharCode(65 + slot);
   }
 

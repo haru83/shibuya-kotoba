@@ -6213,15 +6213,20 @@
   // answer core, and honor an authored quiz.explanation when present.
   function keigoQuizExplanation(lesson, quiz, chosen) {
     if (!lesson || !quiz || !quiz.answer) return '';
+    // Cycle 184: translate each assembled part before joining, so the
+    // English pack's template patterns match whole parts (the joined
+    // string is one DOM text node and would only get fragments).
+    const T = (str) => (typeof window !== 'undefined' && window.KotobaI18n)
+      ? window.KotobaI18n.t(str) : str;
     const answer = String(quiz.answer);
     const question = String(quiz.question || '');
     const parts = [];
     if (chosen && chosen !== answer) {
-      parts.push(`「${chosen}」는 이 상황(${lesson.title || '경어'})에서는 맞지 않습니다.`);
+      parts.push(T(`「${chosen}」는 이 상황(${T(lesson.title || '경어')})에서는 맞지 않습니다.`));
     }
-    parts.push(`정답은 「${answer}」입니다.`);
+    parts.push(T(`정답은 「${answer}」입니다.`));
     if (quiz.explanation) {
-      parts.push(String(quiz.explanation));
+      parts.push(T(String(quiz.explanation)));
       return parts.join(' ');
     }
     const baseCount = parts.length;
@@ -6239,19 +6244,19 @@
       }
       if (score > bestScore) { bestScore = score; best = g; }
     }
-    if (best && bestScore >= 1) parts.push(`${best.rule} — ${best.explanation}`);
+    if (best && bestScore >= 1) parts.push(`${best.rule} — ${T(best.explanation)}`);
     const answerCore = answer.replace(/^[〜～~]+/, '');
     const vocab = (lesson.vocab || []).find((v) => v.word && (
       v.word === answer || answer.includes(v.word)
       || (answerCore.length >= 2 && v.word.includes(answerCore))
       || (v.reading && v.reading === answer)));
     if (vocab && !(best && bestScore >= 3)) {
-      parts.push(`「${vocab.word}」${vocab.reading ? `(${vocab.reading})` : ''}는 ${vocab.meaning}라는 뜻입니다.`);
+      parts.push(T(`「${vocab.word}」${vocab.reading ? `(${vocab.reading})` : ''}는 ${T(vocab.meaning)}라는 뜻입니다.`));
     }
     const line = (lesson.dialogue || []).find((l) => l.text
       && (l.text.includes(answer) || (answerCore.length >= 2 && l.text.includes(answerCore))));
     if (line && line.text !== answer) {
-      parts.push(`대화 예: 「${line.text}」${line.translation ? ` (${line.translation})` : ''}`);
+      parts.push(T(`대화 예: 「${line.text}」${line.translation ? ` (${T(line.translation)})` : ''}`));
     }
     if (parts.length === baseCount) {
       // Nothing matched the answer itself: the target term is quoted
@@ -6266,22 +6271,22 @@
           || (x.meaning && (x.meaning === term
             || x.meaning.split(/[,/]/).map((s) => s.trim()).includes(term)))));
         if (v) {
-          parts.push(`「${v.word}」${v.reading ? `(${v.reading})` : ''}는 ${v.meaning}라는 뜻입니다.`);
+          parts.push(T(`「${v.word}」${v.reading ? `(${v.reading})` : ''}는 ${T(v.meaning)}라는 뜻입니다.`));
           break;
         }
         const g = (lesson.grammarPoints || []).find((x) => core.length >= 2
           && ruleParts(x.rule).some((p) => core.includes(p) || p.includes(core)));
-        if (g) { parts.push(`${g.rule} — ${g.explanation}`); break; }
+        if (g) { parts.push(`${g.rule} — ${T(g.explanation)}`); break; }
         const l = (lesson.dialogue || []).find((x) => x.text && core.length >= 2 && x.text.includes(core));
         if (l) {
-          parts.push(`대화 예: 「${l.text}」${l.translation ? ` (${l.translation})` : ''}`);
+          parts.push(T(`대화 예: 「${l.text}」${l.translation ? ` (${T(l.translation)})` : ''}`));
           break;
         }
       }
     }
     if (parts.length === baseCount && lesson.grammarPoints && lesson.grammarPoints[0]) {
       const g = lesson.grammarPoints[0];
-      parts.push(`이 레슨의 핵심 표현 ${g.rule} — ${g.explanation}`);
+      parts.push(T(`이 레슨의 핵심 표현 ${g.rule} — ${T(g.explanation)}`));
     }
     return parts.join(' ');
   }

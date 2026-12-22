@@ -4057,6 +4057,65 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 183 i18n checked (en pack ~${entries} entries)`);
 }
 
+// Cycle 184: keigo/diary (+grammar/idioms/anime) content English pack —
+// every Korean content string must have an English entry, English quiz
+// options must not collapse into duplicates, and the correct answer
+// must not become the sole longest option far more often than Korean.
+{
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const pack = {};
+  for (const m of en.matchAll(/^\s*"((?:[^"\\]|\\.)*)": "((?:[^"\\]|\\.)*)",?$/gm)) {
+    try { pack[JSON.parse(`"${m[1]}"`)] = JSON.parse(`"${m[2]}"`); } catch { /* skip */ }
+  }
+  const entries = Object.keys(pack).length;
+  if (entries < 17000) fatal.push(`locales/en.js: cycle 184 pack entries ${entries}, want >= 17000`);
+  const KO = /[가-힣]/;
+  const missing = [];
+  const collect = (node) => {
+    if (typeof node === 'string') {
+      if (KO.test(node) && !(node in pack)) missing.push(node);
+    } else if (Array.isArray(node)) node.forEach(collect);
+    else if (node && typeof node === 'object') Object.values(node).forEach(collect);
+  };
+  const keigo184 = load('keigo.json');
+  const diaries184 = load('diaries.json');
+  collect(keigo184); collect(diaries184);
+  collect(load('grammar.json').items); collect(load('idioms.json').items);
+  collect(load('anime_quotes.json').items);
+  const uniqMissing = [...new Set(missing)];
+  if (uniqMissing.length) {
+    fatal.push(`locales/en.js: cycle 184 missing ${uniqMissing.length} content strings, e.g. ${uniqMissing.slice(0, 3).join(' / ')}`);
+  }
+  const tr = (s) => pack[s] || s;
+  const quizStats = (quizzes) => {
+    let dup = 0; let sole = 0;
+    for (const q of quizzes) {
+      const seen = [];
+      for (const o of [q.answer, ...q.options]) if (!seen.includes(o)) seen.push(o);
+      const enOpts = seen.map(tr);
+      if (new Set(enOpts.map((x) => x.trim().toLowerCase().replace(/\.$/, ''))).size !== enOpts.length) dup += 1;
+      const lens = enOpts.map((x) => x.length);
+      if (tr(q.answer).length === Math.max(...lens)
+        && lens.filter((l) => l === Math.max(...lens)).length === 1) sole += 1;
+    }
+    return { dup, sole, total: quizzes.length };
+  };
+  const kStats = quizStats(keigo184.flatMap((l) => l.quiz));
+  const dStats = quizStats(diaries184.flatMap((d) => d.quiz));
+  if (kStats.dup || dStats.dup) {
+    fatal.push(`locales/en.js: cycle 184 English duplicate quiz options keigo ${kStats.dup}, diary ${dStats.dup}`);
+  }
+  if (kStats.sole / kStats.total > 0.25) fatal.push(`locales/en.js: cycle 184 keigo sole-longest answer ${kStats.sole}/${kStats.total}`);
+  if (dStats.sole / dStats.total > 0.35) fatal.push(`locales/en.js: cycle 184 diary sole-longest answer ${dStats.sole}/${dStats.total}`);
+  const i18n = readFileSync(join(root, 'game', 'js', 'i18n.js'), 'utf8');
+  if (!i18n.includes('fragmentBuckets')) fatal.push('i18n.js: cycle 184 fragment bucket index missing');
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  if (!engine.includes('Cycle 184: translate each assembled part')) {
+    fatal.push('study-engine.js: cycle 184 keigo explanation translation missing');
+  }
+  console.log(`cycle 184 content i18n checked (pack ${entries}, keigo sole-longest ${kStats.sole}/${kStats.total}, diary ${dStats.sole}/${dStats.total})`);
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

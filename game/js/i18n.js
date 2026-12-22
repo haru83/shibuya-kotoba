@@ -30,7 +30,10 @@
   var locale = detectLocale();
   var pack = (window.KotobaLocales && window.KotobaLocales[locale]) || {};
   // Two-character words safe to substitute inside longer strings.
-  var SHORT_FRAGMENTS = { '진행': 1, '일기': 1, '학습': 1, '전액': 1, '활동': 1, '회복': 1, '남음': 1, '수령': 1, '전투': 1, '지금': 1, '맑음': 1, '겨울': 1, '주간': 1, '보스': 1, '강수': 1 };
+  var SHORT_FRAGMENTS = { '진행': 1, '일기': 1, '학습': 1, '전액': 1, '활동': 1, '회복': 1, '남음': 1, '수령': 1, '전투': 1, '지금': 1, '맑음': 1, '겨울': 1, '주간': 1, '보스': 1, '강수': 1,
+    // Cycle 184: diary category/level badges render concatenated
+    // ("일상 / 초급"), so these two-char labels must fragment-match.
+    '일상': 1, '음식': 1, '여행': 1, '계절': 1, '감정': 1, '학교': 1, '직장': 1, '취미': 1, '쇼핑': 1, '건강': 1, '초급': 1, '중급': 1, '고급': 1, '어휘': 1, '단어': 1 };
   var patterns = [];   // {re, names, template}
   var fragments = [];  // [ko, en] longest-first for concatenated strings
 
@@ -45,17 +48,30 @@
         if (i % 2 === 1) { names.push(part); return '([\\s\\S]*?)'; }
         return escapeRe(part);
       }).join('');
-      patterns.push({ re: new RegExp('^' + src + '$'), names: names, template: val });
+      var literalLen = key.replace(/\$\{[^}]*\}/g, '').length;
+      patterns.push({ re: new RegExp('^' + src + '$'), names: names, template: val, literalLen: literalLen });
     } else if ((key.length >= 3 || SHORT_FRAGMENTS[key]) && KO_RE.test(key)) {
       fragments.push([key, val]);
     }
   });
+  // Cycle 184: most specific template first — a bare ${...} pattern
+  // matches any text and must not shadow literal-heavy templates.
+  patterns.sort(function (a, b) { return b.literalLen - a.literalLen; });
   fragments.sort(function (a, b) { return b[0].length - a[0].length; });
+  // Cycle 184: the pack tripled with lesson content, so bucket fragments
+  // by their first two characters; a text only tests buckets whose
+  // bigram actually appears in it (same longest-first order).
+  var fragmentBuckets = {};
+  fragments.forEach(function (f) {
+    var head = f[0].slice(0, 2);
+    (fragmentBuckets[head] = fragmentBuckets[head] || []).push(f);
+  });
 
   function translate(text) {
     if (!text || locale === 'ko' || !KO_RE.test(text)) return text;
     var trimmed = text.trim();
     if (pack[trimmed]) return text.replace(trimmed, pack[trimmed]);
+    var partial = null;
     for (var i = 0; i < patterns.length; i++) {
       var m = trimmed.match(patterns[i].re);
       if (m) {
@@ -67,14 +83,26 @@
           return m[idx] != null ? m[idx] : '';
         });
         if (!KO_RE.test(out)) return text.replace(trimmed, out);
-        text = text.replace(trimmed, out);
-        break;
+        // Keep the best partial match, but let a more specific
+        // template still win before falling back to fragments.
+        if (!partial) partial = out;
       }
     }
+    if (partial) text = text.replace(trimmed, partial);
     var result = text;
-    for (var f = 0; f < fragments.length; f++) {
-      if (result.indexOf(fragments[f][0]) !== -1) {
-        result = result.split(fragments[f][0]).join(fragments[f][1]);
+    var candidates = [];
+    var seenHeads = {};
+    for (var b = 0; b + 1 < result.length; b++) {
+      var head = result.slice(b, b + 2);
+      if (!seenHeads[head] && fragmentBuckets[head]) {
+        seenHeads[head] = 1;
+        candidates = candidates.concat(fragmentBuckets[head]);
+      }
+    }
+    candidates.sort(function (a, b2) { return b2[0].length - a[0].length; });
+    for (var f = 0; f < candidates.length; f++) {
+      if (result.indexOf(candidates[f][0]) !== -1) {
+        result = result.split(candidates[f][0]).join(candidates[f][1]);
         if (!KO_RE.test(result)) break;
       }
     }
