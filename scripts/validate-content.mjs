@@ -6052,6 +6052,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 263 title orbit motion guard checked');
 }
 
+// Cycle 264: Japanese content carried no lang="ja", so screen
+// readers used the ko/en voice for every word and lesson line.
+{
+  const src = readFileSync(join(root, 'game/js/i18n.js'), 'utf8');
+  const markers = [
+    'function japaneseLangDecision(text)',
+    'return JA_RE.test(t) && !KO_RE.test(t);',
+    'var JA_SELECTOR =',
+    'function tagJapaneseNode(node)',
+    'function startJapaneseTagger()',
+    'startJapaneseTagger();',
+    '_japaneseLangDecision: japaneseLangDecision'];
+  for (const marker of markers) {
+    if (!src.includes(marker)) fatal.push(`game/js/i18n.js: cycle 264 marker missing ${marker}`);
+  }
+  console.log('cycle 264 japanese lang guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

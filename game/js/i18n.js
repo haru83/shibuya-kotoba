@@ -245,6 +245,61 @@
     });
   }
 
+  // Cycle 264: Japanese content language tagging. The page lang is
+  // ko/en, so screen readers pronounced every Japanese word, lesson
+  // line and quiz choice with the Korean/English voice (only the
+  // text inputs and one board sentence carried lang="ja"). Known
+  // Japanese-display elements are tagged lang="ja" when their text
+  // is actually Japanese: kana/kanji present and no Hangul, so a
+  // Korean quiz option in a .c-jp span or a Korean diary body in
+  // .card-jp is never mistagged, and mixed bookmark rows stay
+  // untagged rather than switching voice for their Korean label.
+  var JA_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/;
+  function japaneseLangDecision(text) {
+    var t = String(text == null ? '' : text);
+    return JA_RE.test(t) && !KO_RE.test(t);
+  }
+  var JA_SELECTOR = 'ruby, .card-jp, .act-jp, .c-jp, .p-jp, .k-jp,'
+    + ' .psb-jp, .jp-sub, .story-jp, .story-choice-jp, .anime-line-jp,'
+    + ' .diary-jp, .rpg-jp-quote, .ped-chat-jp, .mp-chat-chip-jp, #dlg-jp';
+  function tagJapaneseNode(node) {
+    if (!node || node.nodeType !== 1) return;
+    var els = [];
+    if (node.matches && node.matches(JA_SELECTOR)) els.push(node);
+    if (node.querySelectorAll) {
+      Array.prototype.forEach.call(node.querySelectorAll(JA_SELECTOR),
+        function (el) { els.push(el); });
+    }
+    els.forEach(function (el) {
+      // Re-evaluate on text change too: a reused element whose text
+      // flipped from Japanese to Korean must not keep lang="ja".
+      if (japaneseLangDecision(el.textContent)) {
+        if (el.getAttribute('lang') !== 'ja') el.setAttribute('lang', 'ja');
+      } else if (el.getAttribute('lang') === 'ja'
+        && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') {
+        el.removeAttribute('lang');
+      }
+    });
+  }
+  function startJapaneseTagger() {
+    tagJapaneseNode(document.body);
+    if (!window.MutationObserver) return;
+    var observer = new MutationObserver(function (mutations) {
+      mutations.forEach(function (mu) {
+        if (mu.type === 'characterData') {
+          var host = mu.target.parentElement;
+          var tagged = host && host.closest && host.closest(JA_SELECTOR);
+          if (tagged) tagJapaneseNode(tagged);
+        } else {
+          Array.prototype.forEach.call(mu.addedNodes, tagJapaneseNode);
+        }
+      });
+    });
+    observer.observe(document.body, {
+      childList: true, subtree: true, characterData: true
+    });
+  }
+
   function setLocale(code) {
     if (!LOCALES.some(function (l) { return l.code === code; })) return;
     try { window.localStorage.setItem(STORAGE_KEY, code); } catch (e) { /* ignore */ }
@@ -287,6 +342,7 @@
       startObserver();
     }
     injectSelectors();
+    startJapaneseTagger();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
@@ -298,6 +354,8 @@
     t: translate,
     setLocale: setLocale,
     translateAll: translateAll,
-    packSize: Object.keys(pack).length
+    packSize: Object.keys(pack).length,
+    _japaneseLangDecision: japaneseLangDecision,
+    _tagJapaneseNode: tagJapaneseNode
   };
 })();
