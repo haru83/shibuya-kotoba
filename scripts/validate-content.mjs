@@ -6417,6 +6417,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 280 custom-word guard checked');
 }
 
+// Cycle 281: custom-card edit/delete.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function customCardDecision(card)',
+    'function updateCustomWord(keyOrEntry, input)',
+    'function deleteCustomWord(keyOrEntry)']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 281 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['btn-deck-edit', 'btn-deck-delete', 'customEditKey', '정말 삭제']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 281 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"수정 저장하기"', '"정말 삭제"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 281 entry missing ${key}`);
+  }
+  console.log('cycle 281 custom-card-edit guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -359,6 +359,13 @@
       source: '내가 추가한 단어', categoryLabel: '내 단어',
       cardType: 'vocab', queuePriority: 88 } };
   }
+  // Cycle 281: only a card the player typed themselves may be
+  // edited or deleted; game content cards keep their authored
+  // meaning (suspend is the tool for those).
+  function customCardDecision(card) {
+    return !!(card && typeof card === 'object'
+      && card.source === '내가 추가한 단어');
+  }
   /*CUSTOM-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
@@ -4969,6 +4976,51 @@
     const added = registerWord(decision.entry);
     return { ok: true, error: '', added, word: decision.entry.word };
   }
+  // Cycle 281: fix a typo in a self-added card, or remove it.
+  // Before this, a mistyped meaning was permanent: re-adding the
+  // word merged without overwriting, and no delete existed. The
+  // headword itself is the card identity, so it stays fixed
+  // (delete + re-add renames); reading/meaning/example are
+  // revalidated by the same decision as entry. Reading feeds the
+  // deck key, so an edit may rekey the card — refused when the
+  // new key would collide with a different existing card.
+  function updateCustomWord(keyOrEntry, input) {
+    const key = resolveCardKey(keyOrEntry);
+    const item = profile.fsrsDeck[key];
+    if (!item) return { ok: false, error: 'not-found', word: '' };
+    if (!customCardDecision(item)) {
+      return { ok: false, error: 'not-custom', word: item.word };
+    }
+    const decision = customWordDecision({ ...(input || {}), word: item.word });
+    if (!decision.ok) return { ok: false, error: decision.error, word: item.word };
+    const next = { ...item, reading: decision.entry.reading,
+      meaning: decision.entry.meaning, exampleJa: decision.entry.exampleJa };
+    const newKey = deckKeyForEntry(next);
+    if (newKey !== key && profile.fsrsDeck[newKey]) {
+      return { ok: false, error: 'duplicate', word: item.word };
+    }
+    item.reading = next.reading;
+    item.meaning = next.meaning;
+    item.exampleJa = next.exampleJa;
+    if (newKey !== key) {
+      delete profile.fsrsDeck[key];
+      item.cardKey = newKey;
+      profile.fsrsDeck[newKey] = item;
+    }
+    saveProfile();
+    return { ok: true, error: '', word: item.word, key: newKey };
+  }
+  function deleteCustomWord(keyOrEntry) {
+    const key = resolveCardKey(keyOrEntry);
+    const item = profile.fsrsDeck[key];
+    if (!item) return { ok: false, error: 'not-found', word: '' };
+    if (!customCardDecision(item)) {
+      return { ok: false, error: 'not-custom', word: item.word };
+    }
+    delete profile.fsrsDeck[key];
+    saveProfile();
+    return { ok: true, error: '', word: item.word };
+  }
 
   // --- CYCLE 26 MULTI-MODE REVIEW ---
   function hashWord(str) {
@@ -8366,7 +8418,10 @@
     getAnkiExport,
     ankiExportText,
     addCustomWord,
+    updateCustomWord,
+    deleteCustomWord,
     customWordDecision,
+    customCardDecision,
     getWaitingCount,
     getSuspendedCount,
     getLeechCount,

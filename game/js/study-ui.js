@@ -330,6 +330,8 @@
   let deckQuery = '';
   let deckFilter = 'all';
   let customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' }; // cycle 280
+  let customEditKey = ''; // cycle 281: deck key being edited, '' = adding
+  let customDeleteKey = ''; // cycle 281: two-step delete arm
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
   let achCatFilter = 'all'; // cycle 164: achievement category chips
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
@@ -2266,6 +2268,7 @@
           <span class="deck-meaning">${Study.escapeHtml(card.meaning || '')}</span>
           <span class="deck-state">${Study.escapeHtml(deckStateLabel(card))} · 복습 ${card.reps || 0}회${Study.leechDecision && Study.leechDecision(card).leech ? ` · 자주 잊음 · 망각 ${Study.leechDecision(card).lapses}회` : ''}</span>
         </div>
+        ${Study.customCardDecision && Study.customCardDecision(card) ? `<button type="button" class="mini-pill-btn btn-deck-edit" data-key="${Study.escapeHtml(key)}">수정</button><button type="button" class="mini-pill-btn btn-deck-delete" data-key="${Study.escapeHtml(key)}">${customDeleteKey === key ? '정말 삭제' : '삭제'}</button>` : ''}
         <button type="button" class="mini-pill-btn btn-deck-suspend" data-key="${Study.escapeHtml(key)}" aria-pressed="${!!card.suspended}">${card.suspended ? '재개' : '보류'}</button>
       </div>`;
     }).join('');
@@ -2287,17 +2290,18 @@
       </search>
       <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}${leeches ? chip('leech', `자주 잊음 (${leeches})`) : ''}</div>
       <div id="deck-list">${deckListHtml()}</div>
-      <p class="deck-note">게임 밖에서 만난 단어도 직접 넣을 수 있어요. 단어와 뜻은 필수, 읽기는 가나로 적어주세요.</p>
+      <p class="deck-note">게임 밖에서 만난 단어도 직접 넣을 수 있어요. 단어와 뜻은 필수, 읽기는 가나로 적어주세요. 내가 넣은 단어는 목록에서 수정·삭제할 수 있어요.</p>
       <div class="custom-word-form">
         <label class="visually-hidden" for="custom-word-input">추가할 일본어 단어</label>
-        <input id="custom-word-input" type="text" class="jp-input sm" placeholder="단어 (예: 図書館)" value="${Study.escapeHtml(customWordDraft.word)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="next">
+        <input id="custom-word-input" type="text" class="jp-input sm" placeholder="단어 (예: 図書館)" value="${Study.escapeHtml(customWordDraft.word)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="next" ${customEditKey ? 'readonly' : ''}>
         <label class="visually-hidden" for="custom-reading-input">읽기 (가나, 선택)</label>
         <input id="custom-reading-input" type="text" class="jp-input sm" placeholder="읽기 가나 (선택, 예: としょかん)" value="${Study.escapeHtml(customWordDraft.reading)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="next">
         <label class="visually-hidden" for="custom-meaning-input">뜻</label>
         <input id="custom-meaning-input" type="text" class="jp-input sm" placeholder="뜻 (예: 도서관)" value="${Study.escapeHtml(customWordDraft.meaning)}" autocomplete="off" enterkeyhint="next">
         <label class="visually-hidden" for="custom-example-input">예문 (선택)</label>
         <input id="custom-example-input" type="text" class="jp-input sm" placeholder="예문 (선택)" value="${Study.escapeHtml(customWordDraft.exampleJa)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="done">
-        <button type="button" id="btn-custom-word-add" class="tool-pill-btn">내 단어 추가하기</button>
+        <button type="button" id="btn-custom-word-add" class="tool-pill-btn">${customEditKey ? '수정 저장하기' : '내 단어 추가하기'}</button>
+        ${customEditKey ? '<button type="button" id="btn-custom-word-cancel" class="tool-pill-btn">수정 취소</button>' : ''}
       </div>
       <p class="deck-note">모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.</p>
       <button type="button" id="btn-anki-export" class="tool-pill-btn" ${total ? '' : 'disabled'}>Anki용 TSV 내보내기 · 카드 ${total}장</button>` : ''}
@@ -2312,7 +2316,7 @@
       renderReviewTab();
     });
     if (!deckManageOpen) return;
-    const refreshList = () => {
+    let refreshList = () => {
       const list = phoneBody.querySelector('#deck-list');
       if (list) list.innerHTML = deckListHtml();
       bindDeckRows();
@@ -2350,7 +2354,55 @@
         });
       });
     };
+    const bindCustomRows = () => {
+      phoneBody.querySelectorAll('.btn-deck-edit').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const card = Study.profile.fsrsDeck[btn.dataset.key];
+          if (!card) return;
+          customEditKey = btn.dataset.key;
+          customDeleteKey = '';
+          customWordDraft = { word: card.word, reading: card.reading || '',
+            meaning: card.meaning || '', exampleJa: card.exampleJa || '' };
+          Sound.ui();
+          renderReviewTab();
+          const el = phoneBody.querySelector('#custom-meaning-input');
+          if (el) el.focus();
+        });
+      });
+      phoneBody.querySelectorAll('.btn-deck-delete').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.key;
+          if (customDeleteKey !== key) {
+            customDeleteKey = key;
+            Sound.ui();
+            refreshList();
+            return;
+          }
+          customDeleteKey = '';
+          const res = Study.deleteCustomWord ? Study.deleteCustomWord(key) : null;
+          if (!res || !res.ok) { toast('삭제하지 못했어요.'); return; }
+          if (customEditKey === key) {
+            customEditKey = '';
+            customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
+          }
+          if (reviewSession && reviewSession.queue.includes(key)) {
+            const wasHead = reviewSession.queue[0] === key;
+            reviewSession.queue = reviewSession.queue.filter((k) => k !== key);
+            if (wasHead) { reviewFlipped = false; reviewCardState = null; }
+            if (!reviewSession.queue.length && reviewSession.goal > 0) {
+              reviewSession.complete = true;
+            }
+          }
+          Sound.ui();
+          toast(`「${res.word}」 삭제했어요.`);
+          renderReviewTab();
+        });
+      });
+    };
+    const origRefresh = refreshList;
+    refreshList = () => { origRefresh(); bindCustomRows(); };
     bindDeckRows();
+    bindCustomRows();
     const ankiBtn = phoneBody.querySelector('#btn-anki-export');
     if (ankiBtn) ankiBtn.addEventListener('click', () => {
       if (!Study.getAnkiExport) return;
@@ -2377,10 +2429,19 @@
       const el = phoneBody.querySelector(sel);
       if (el) el.addEventListener('input', () => { customWordDraft[field] = el.value; });
     }
+    const cancelBtn = phoneBody.querySelector('#btn-custom-word-cancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', () => {
+      customEditKey = '';
+      customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
+      Sound.ui();
+      renderReviewTab();
+    });
     const customBtn = phoneBody.querySelector('#btn-custom-word-add');
     if (customBtn) customBtn.addEventListener('click', () => {
       if (!Study.addCustomWord) return;
-      const res = Study.addCustomWord({ ...customWordDraft });
+      const res = customEditKey && Study.updateCustomWord
+        ? Study.updateCustomWord(customEditKey, { ...customWordDraft })
+        : Study.addCustomWord({ ...customWordDraft });
       if (!res.ok) {
         const messages = {
           'word-empty': '추가할 단어를 적어주세요.',
@@ -2390,13 +2451,18 @@
           'meaning-empty': '뜻을 적어주세요.',
           'meaning-too-long': '뜻이 너무 길어요.',
           'example-too-long': '예문이 너무 길어요.',
+          'duplicate': '같은 단어·읽기 카드가 이미 있어요.',
+          'not-custom': '게임 단어는 수정할 수 없어요.',
+          'not-found': '카드를 찾지 못했어요.',
         };
         toast(messages[res.error] || '단어를 추가하지 못했어요.');
         return;
       }
+      const wasEdit = !!customEditKey;
+      customEditKey = '';
       customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
       Sound.ui();
-      toast(res.added
+      toast(wasEdit ? `「${res.word}」 수정했어요.` : res.added
         ? `「${res.word}」 덱에 넣었어요. 승격 순서대로 복습에 나와요.`
         : `「${res.word}」 이미 덱에 있는 단어예요.`);
       deckQuery = res.word;
