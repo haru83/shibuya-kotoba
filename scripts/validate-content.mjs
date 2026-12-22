@@ -5551,6 +5551,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 239 visible dwell guard checked');
 }
 
+// Cycle 240: dialogue/chat/pet-menu layers pause the world --
+// they were in the back/Esc/Tab layer stack but missing from
+// isUiPauseOpen, so enemies and timers ran while reading/typing.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['uiPauseDecision', 'dialogue: shown(dlgModal)',
+      'chat: shown(chatPanelEl)', 'petMenu: shown(petQuickMenu)',
+      '_uiPauseDecision']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 240 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 240 ui pause layers guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

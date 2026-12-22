@@ -7995,16 +7995,32 @@
         : cur.length && !next.length ? 'end' : null,
     };
   }
+  // Cycle 240: every reading/typing layer pauses the world. The
+  // back/Esc/Tab layer stack (204/216/217) knew dialogue, chat and
+  // the pet menu, but this pause set did not -- so enemies, timers
+  // and the clock kept running while the player read an NPC
+  // conversation or typed a chat message (cycle 67 fixed the same
+  // omission for the ougi modal only).
+  function uiPauseDecision(flags) {
+    const f = flags || {};
+    return !!(f.dialog || f.controls || f.phone || f.ougi
+      || f.dialogue || f.chat || f.petMenu);
+  }
   /*PAUSE-CORE-END*/
   let pauseReasons = [];
+  let chatPanelEl = null;
   function isUiPauseOpen() {
-    return pauseDialogEls.some((d) => d.open)
-      || !!(controlsPanelEl && !controlsPanelEl.classList.contains('hidden'))
-      || !!(phoneModal && !phoneModal.classList.contains('hidden'))
-      // Cycle 67: the ougi modal (a div, not a <dialog>) was missing,
-      // so the boss kept attacking — and could trigger parry — while
-      // the player composed the sentence.
-      || !!(ougiModal && !ougiModal.classList.contains('hidden'));
+    if (!chatPanelEl) chatPanelEl = document.getElementById('mp-chat-panel');
+    const shown = (el) => !!(el && !el.classList.contains('hidden'));
+    return uiPauseDecision({
+      dialog: pauseDialogEls.some((d) => d.open),
+      controls: shown(controlsPanelEl),
+      phone: shown(phoneModal),
+      ougi: shown(ougiModal),
+      dialogue: shown(dlgModal),
+      chat: shown(chatPanelEl),
+      petMenu: shown(petQuickMenu),
+    });
   }
   function syncPauseReason(reason, on) {
     const step = pauseReasonStep(pauseReasons, reason, on);
@@ -9261,6 +9277,7 @@
     _showToast: showToast,
     _isUiPauseOpen: isUiPauseOpen,
     _pauseReasonStep: pauseReasonStep,
+    _uiPauseDecision: uiPauseDecision,
     _pauseReasons: () => pauseReasons.slice(),
     _seatedHealStep: seatedHealStep,
     _slashDamage: slashDamage,
