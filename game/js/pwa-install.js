@@ -102,6 +102,36 @@
     if (capped === 0) return { action: 'clear', count: 0 };
     return { action: 'set', count: capped };
   }
+  // Cycle 271: installed-app shortcuts (manifest "shortcuts") land
+  // on ./?go=daily or ./?go=review. Only the allowlisted targets
+  // route anywhere; anything else is a plain launch. The first go
+  // parameter wins, matching URLSearchParams.get.
+  function shortcutTargetDecision(search) {
+    var pairs = String(search || '').replace(/^\?/, '').split('&');
+    for (var i = 0; i < pairs.length; i++) {
+      var eq = pairs[i].indexOf('=');
+      var key = eq < 0 ? pairs[i] : pairs[i].slice(0, eq);
+      if (key !== 'go') continue;
+      var value = eq < 0 ? '' : pairs[i].slice(eq + 1);
+      try { value = decodeURIComponent(value.replace(/\+/g, ' ')); } catch (e) { /* keep raw */ }
+      value = value.trim().toLowerCase();
+      return (value === 'daily' || value === 'review') ? value : null;
+    }
+    return null;
+  }
+
+  // Drop every go pair after routing so a refresh or a copied URL
+  // does not re-trigger the shortcut; other params (debug, nosw)
+  // survive verbatim.
+  function stripShortcutParam(search) {
+    var raw = String(search || '').replace(/^\?/, '');
+    if (!raw) return '';
+    var kept = raw.split('&').filter(function (pair) {
+      var eq = pair.indexOf('=');
+      return (eq < 0 ? pair : pair.slice(0, eq)) !== 'go';
+    });
+    return kept.length ? '?' + kept.join('&') : '';
+  }
   /*PWA-INSTALL-CORE-END*/
 
   function loadState() {
@@ -230,6 +260,7 @@
     }
     render();
     syncDueBadge();
+    runShortcut();
   }
 
   // Capture early: the browser may fire this before the title settles.
@@ -295,6 +326,63 @@
     if (!document.hidden) syncDueBadge();
   });
 
+  // Cycle 271: route an app-shortcut launch. Daily words live on
+  // the title card, so expand that panel in place. Review lives in
+  // the phone, which needs the world started first: press START
+  // for the player (the shortcut tap was the intent) and open the
+  // review tab once the title clears. A pending death settlement
+  // outranks the shortcut. Both paths poll briefly because the
+  // daily panel and game modules load lazily, and give up quietly
+  // after ~20s rather than fighting the player.
+  var shortcutTarget = shortcutTargetDecision(
+    window.location && window.location.search);
+  function runShortcut() {
+    if (!shortcutTarget) return;
+    try {
+      var clean = window.location.pathname
+        + stripShortcutParam(window.location.search)
+        + window.location.hash;
+      window.history.replaceState(null, '', clean);
+    } catch (e) { /* routing still proceeds */ }
+    var attempts = 0;
+    var startPressed = false;
+    var timer = window.setInterval(function () {
+      attempts++;
+      if (attempts > 80) { window.clearInterval(timer); return; }
+      if (shortcutTarget === 'daily') {
+        var details = document.querySelector('#daily-panel .daily-details');
+        if (!details) return;
+        window.clearInterval(timer);
+        details.open = true;
+        details.scrollIntoView({ block: 'start' });
+        var summary = details.querySelector('.daily-summary');
+        if (summary && summary.focus) {
+          try { summary.focus({ preventScroll: true }); } catch (e) { summary.focus(); }
+        }
+        return;
+      }
+      var death = document.getElementById('death-modal');
+      if (death && !death.classList.contains('hidden')) {
+        window.clearInterval(timer);
+        return;
+      }
+      var title = document.getElementById('title-screen');
+      var titleUp = title && !title.classList.contains('hidden');
+      if (titleUp) {
+        var startBtn = document.getElementById('btn-start-game');
+        if (startBtn && !startPressed && !startBtn.disabled) {
+          startPressed = true;
+          startBtn.click();
+        }
+        return;
+      }
+      if (window.KotobaGame && window.KotobaGame.openPhone) {
+        window.clearInterval(timer);
+        window.KotobaGame.openPhone('review');
+      }
+    }, 250);
+  }
+
   window.KotobaPwaInstall = {
     decideInstallUi: decideInstallUi,
     hasEngagement: hasEngagement,
@@ -303,7 +391,10 @@
     syncDueBadge: syncDueBadge,
     _dueBadgeTitle: dueBadgeTitle,
     _appBadgeDecision: appBadgeDecision,
-    _badgeState: function () { return lastBadgeApplied; }
+    _badgeState: function () { return lastBadgeApplied; },
+    _shortcutTargetDecision: shortcutTargetDecision,
+    _stripShortcutParam: stripShortcutParam,
+    _shortcutTarget: function () { return shortcutTarget; }
   };
 
   if (document.readyState === 'loading') {

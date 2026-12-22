@@ -6210,6 +6210,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 270 due-badge guard checked');
 }
 
+// Cycle 271: installed-app shortcuts (manifest) + ?go= deep link.
+{
+  const pwa = readFileSync(join(root, 'game/js/pwa-install.js'), 'utf8');
+  for (const marker of ['function shortcutTargetDecision(search)',
+    'function stripShortcutParam(search)',
+    'function runShortcut()',
+    "window.KotobaGame.openPhone('review')",
+    '_shortcutTargetDecision: shortcutTargetDecision']) {
+    if (!pwa.includes(marker)) fatal.push(`game/js/pwa-install.js: cycle 271 marker missing ${marker}`);
+  }
+  const manifest = JSON.parse(readFileSync(join(root, 'game/manifest.json'), 'utf8'));
+  const urls = (manifest.shortcuts || []).map((s) => s.url);
+  for (const want of ['./index.html?go=daily', './index.html?go=review']) {
+    if (!urls.includes(want)) fatal.push(`game/manifest.json: cycle 271 shortcut missing ${want}`);
+  }
+  console.log('cycle 271 app-shortcut guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
