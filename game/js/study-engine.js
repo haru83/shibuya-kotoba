@@ -164,6 +164,33 @@
   const FSRS_MAX_INTERVAL_CEILING_DAYS = 365;
   const FSRS_MATURE_REVIEWS_PER_DAY = 6;
   const FSRS_MIN_STABILITY = 0.1;
+  // Cycle 275: desired retention was hard-wired to the FSRS
+  // default 0.9 (interval = stability), so a player drowning in
+  // reviews and a player who wants near-perfect recall got the
+  // same schedule. Anki exposes this as desired retention; here
+  // three steps (0.85 relaxed / 0.9 default / 0.95 thorough).
+  // Interval factor from the FSRS forgetting curve
+  // R(t,S) = (1 + FACTOR*t/S)^DECAY solved for t at R = retention:
+  // t = S/FACTOR * (retention^(1/DECAY) - 1). At 0.9 the factor is
+  // exactly 1, so existing schedules are unchanged until the
+  // player picks another step. Only future graduations move;
+  // already-scheduled due dates are never rewritten.
+  /*RETENTION-CORE-START*/
+  const FSRS_RETENTION_STEPS = [0.85, 0.9, 0.95];
+  function normalizeFsrsRetention(value) {
+    const v = Number(value);
+    if (!Number.isFinite(v)) return 0.9;
+    for (const step of FSRS_RETENTION_STEPS) {
+      if (Math.abs(v - step) < 0.001) return step;
+    }
+    return 0.9;
+  }
+  function retentionIntervalFactor(retention) {
+    const r = normalizeFsrsRetention(retention);
+    // DECAY -0.5 / FACTOR 19/81 mirror FSRS_DECAY / FSRS_FACTOR.
+    return (Math.pow(r, -2) - 1) / (19 / 81);
+  }
+  /*RETENTION-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
   const CARD_STATES = ['new', 'learning', 'review', 'relearning'];
@@ -872,7 +899,8 @@
       const maxIntervalDays = clamp(
         Math.floor(Number(opts && opts.maxIntervalDays) || FSRS_MAX_INTERVAL_DAYS),
         1, FSRS_MAX_INTERVAL_CEILING_DAYS);
-      const nominalDays = clamp(Math.round(stability), 1, maxIntervalDays);
+      const nominalDays = clamp(Math.round(stability
+        * retentionIntervalFactor(opts && opts.retention)), 1, maxIntervalDays);
       const intervalDays = loadBalancedIntervalDays(nominalDays, maxIntervalDays, {
         dueCounts: opts && opts.dueCounts,
         wordKey: (opts && opts.wordKey) || prev.word || '',
@@ -943,6 +971,11 @@
     if (diffMs <= 0) return '지금';
     if (diffMs < 86400000) return `${Math.max(1, Math.round(diffMs / 60000))}분 후`;
     return `${Math.max(1, Math.round(diffMs / 86400000))}일 후`;
+  }
+  function setFsrsRetention(value) {
+    profile.fsrsRetention = normalizeFsrsRetention(value);
+    saveProfile();
+    return profile.fsrsRetention;
   }
   function getFSRSPreviewIntervals(currentState) {
     const now = new Date();
@@ -1187,6 +1220,8 @@
       streakFreezes: 1,
       brokenStreak: null,
       jlptLevel: 'N4',
+      // Cycle 275: FSRS desired retention step (0.85/0.9/0.95).
+      fsrsRetention: 0.9,
       furiganaOn: true,
       pitchAccentOn: true,
       fsrsDeck: {},
@@ -1835,6 +1870,7 @@
       brokenStreak: sanitizeBrokenStreak(parsed.brokenStreak),
       jlptLevel: ['N1', 'N2', 'N3', 'N4', 'N5'].includes(parsed.jlptLevel)
         ? parsed.jlptLevel : base.jlptLevel,
+      fsrsRetention: normalizeFsrsRetention(parsed.fsrsRetention),
       furiganaOn: parsed.furiganaOn !== false,
       pitchAccentOn: parsed.pitchAccentOn !== false,
       fsrsDeck: sanitizeDeck(parsed.fsrsDeck),
@@ -2273,6 +2309,7 @@
       maxIntervalDays: clamp(
         Math.ceil(reviewCards / FSRS_MATURE_REVIEWS_PER_DAY),
         FSRS_MAX_INTERVAL_DAYS, FSRS_MAX_INTERVAL_CEILING_DAYS),
+      retention: normalizeFsrsRetention(profile.fsrsRetention),
       dueCounts
     };
   }
@@ -8047,6 +8084,10 @@
     renderRubySegmentsHtml,
     calculateFSRS,
     getFSRSPreviewIntervals,
+    normalizeFsrsRetention,
+    retentionIntervalFactor,
+    setFsrsRetention,
+    FSRS_RETENTION_STEPS,
     formatNextReview,
     cardTypeOf,
     CARD_TYPE_LABELS,

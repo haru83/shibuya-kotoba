@@ -4303,6 +4303,14 @@
       </div>
 
       <div class="phone-card">
+        <strong>${ico('repeat')} 목표 기억률</strong>
+        <div class="jlpt-select-row">
+          ${[[0.85, '85% 여유'], [0.9, '90% 기본'], [0.95, '95% 꼼꼼']].map(([v, label]) => `<button type="button" class="tool-pill-btn retention-opt ${(Study.normalizeFsrsRetention ? Study.normalizeFsrsRetention(p.fsrsRetention) : 0.9) === v ? 'active' : ''}" data-retention="${v}" aria-pressed="${(Study.normalizeFsrsRetention ? Study.normalizeFsrsRetention(p.fsrsRetention) : 0.9) === v}">${label}</button>`).join('')}
+        </div>
+        <p class="card-ex" style="margin:6px 0 0">복습할 때 기억나길 바라는 비율이에요. 높일수록 간격이 짧아져 자주 만나고, 낮추면 간격이 길어져 복습량이 줄어요. 이미 잡힌 예정일은 바뀌지 않고 다음 복습부터 반영돼요.</p>
+      </div>
+
+      <div class="phone-card">
         <strong>${ico('chart')} 내 시부야 학습 통계</strong>
         <div class="stats-grid">
           <div><span>누적 XP</span><strong>${p.xp}</strong></div>
@@ -4330,6 +4338,16 @@
         Study.saveProfile();
         Sound.ui();
         toast(`목표 난이도가 JLPT ${btn.dataset.lv}로 설정되었습니다!`);
+        renderTestSettingsTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.retention-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const v = Study.setFsrsRetention
+          ? Study.setFsrsRetention(Number(btn.dataset.retention)) : 0.9;
+        Sound.ui();
+        toast(`목표 기억률이 ${Math.round(v * 100)}%로 설정됐어요. 다음 복습부터 간격에 반영돼요.`);
         renderTestSettingsTab();
       });
     });

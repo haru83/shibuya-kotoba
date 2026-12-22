@@ -18727,4 +18727,10 @@ window.KotobaLocales.en = {
 "정보": "About",
 "지도 데이터": "Map data",
 "3D 엔진 Three.js (MIT) · 멀티플레이어 Supabase": "3D engine Three.js (MIT) · Multiplayer Supabase",
+"목표 기억률": "Target retention",
+"85% 여유": "85% Relaxed",
+"90% 기본": "90% Default",
+"95% 꼼꼼": "95% Thorough",
+"복습할 때 기억나길 바라는 비율이에요. 높일수록 간격이 짧아져 자주 만나고, 낮추면 간격이 길어져 복습량이 줄어요. 이미 잡힌 예정일은 바뀌지 않고 다음 복습부터 반영돼요.": "How much you want to still remember at review time. Higher means shorter intervals and more frequent reviews; lower means longer intervals and less review load. Already-scheduled dates stay put — it applies from your next review.",
+"목표 기억률이 ${Math.round(v * 100)}%로 설정됐어요. 다음 복습부터 간격에 반영돼요.": "Target retention set to ${Math.round(v * 100)}%. It applies to intervals from your next review.",
 };

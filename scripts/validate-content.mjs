@@ -6295,6 +6295,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 274 about-credits guard checked');
 }
 
+// Cycle 275: FSRS desired-retention setting (0.85/0.9/0.95).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function normalizeFsrsRetention(value)',
+    'function retentionIntervalFactor(retention)',
+    'retentionIntervalFactor(opts && opts.retention)',
+    'retention: normalizeFsrsRetention(profile.fsrsRetention)',
+    'fsrsRetention: normalizeFsrsRetention(parsed.fsrsRetention)',
+    'function setFsrsRetention(value)']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 275 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['retention-opt', 'data-retention=']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 275 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"목표 기억률"', '"85% 여유"', '"90% 기본"', '"95% 꼼꼼"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 275 entry missing ${key}`);
+  }
+  console.log('cycle 275 fsrs-retention guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
