@@ -838,7 +838,7 @@
       chatInput.setAttribute('enterkeyhint', 'send');
       chatInput.addEventListener('keydown', function (e) {
         e.stopPropagation();
-        if (e.key === 'Enter' && !e.isComposing) {
+        if (window.KotobaImeEnterDecision && window.KotobaImeEnterDecision(e) === 'submit') {
           e.preventDefault();
           sendChatUi(chatInput.value);
         }

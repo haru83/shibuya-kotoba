@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c268';
+  var VERSION = 'c269';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -394,6 +394,25 @@
     });
     chatObserver.observe(document.body, { childList: true, subtree: true });
   }
+  // --- IME-safe Enter-to-submit (cycle 254) ---
+  // Safari/WebKit delivers compositionend BEFORE the confirming
+  // Enter keydown (WebKit bug 165004), so that keydown arrives
+  // with isComposing already false and only keyCode 229 marks it
+  // as IME-processed. Chat, diary comments, board answers, the
+  // ougi writing box and typed review answers checked isComposing
+  // alone, so the Enter that merely confirmed a Korean/Japanese
+  // syllable sent the half-written message. Holding Enter also
+  // auto-repeated submits. One shared decision for every
+  // Enter-to-submit input; handlers run after this file loads.
+  /*IME-ENTER-CORE-START*/
+  function imeEnterSubmitDecision(e) {
+    if (!e || e.key !== 'Enter') return 'ignore';
+    if (e.isComposing || e.keyCode === 229) return 'composing';
+    if (e.repeat) return 'repeat';
+    return 'submit';
+  }
+  /*IME-ENTER-CORE-END*/
+  window.KotobaImeEnterDecision = imeEnterSubmitDecision;
   // --- Escape closes the top layer, same as back (cycle 216) ---
   // The controls guide promises "Esc 열린 창 닫기", but Escape was
   // hand-wired in game.js for phone/dialogue/ougi/controls only:

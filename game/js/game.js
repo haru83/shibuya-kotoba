@@ -7030,7 +7030,7 @@
       applyOugiFilter();
     });
     ougiWriteInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) {
+      if (!e.shiftKey && window.KotobaImeEnterDecision && window.KotobaImeEnterDecision(e) === 'submit') {
         e.preventDefault();
         if (ougiWriteForm) ougiWriteForm.requestSubmit();
       }

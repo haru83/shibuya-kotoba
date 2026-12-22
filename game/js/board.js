@@ -1116,7 +1116,7 @@
     send.addEventListener('click', submit);
     input.addEventListener('keydown', function (e) {
       e.stopPropagation();
-      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+      if (window.KotobaImeEnterDecision && window.KotobaImeEnterDecision(e) === 'submit') { e.preventDefault(); submit(); }
     });
     row.appendChild(input);
     row.appendChild(send);

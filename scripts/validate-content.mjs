@@ -4565,7 +4565,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       'bindImeSafeSearch(bagSearchInput', "rpgSearchCommit((v) => { questQuery = v; }",
       "rpgSearchCommit((v) => { mobDexQuery = v; }",
       'mapSearchCtl.isComposing()', 'learnSearchCtl.isComposing()',
-      'bagSearchCtl.isComposing()', 'e.keyCode !== 229',
+      'bagSearchCtl.isComposing()', "window.KotobaImeEnterDecision(e) === 'submit'", // cycle 254 shared decision
       'diaryComposing', 'applyDiaryFilter']) {
     if (!ui.includes(marker)) {
       fatal.push(`study-ui.js: cycle 199 IME-safe search marker missing: ${marker}`);
@@ -5805,6 +5805,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game/js/game.js: cycle 253 focus-loss baseline reset returned');
   }
   console.log('cycle 253 pad baseline guard checked');
+}
+
+// Cycle 254: IME-safe Enter-to-submit -- Safari delivers
+// compositionend before the confirming Enter keydown (WebKit
+// 165004), leaving isComposing false and keyCode 229 as the only
+// mark; every Enter-to-submit input must use the shared decision
+// (which also drops auto-repeat), never a bare isComposing check.
+{
+  const boot = readFileSync(join(root, 'game/js/boot-loader.js'), 'utf8');
+  for (const marker of ['function imeEnterSubmitDecision(e)',
+    'window.KotobaImeEnterDecision = imeEnterSubmitDecision',
+    'e.keyCode === 229']) {
+    if (!boot.includes(marker)) fatal.push(`game/js/boot-loader.js: cycle 254 marker missing ${marker}`);
+  }
+  for (const file of ['game/js/multiplayer.js', 'game/js/board.js',
+    'game/js/diary-feed.js', 'game/js/game.js', 'game/js/study-ui.js']) {
+    const src = readFileSync(join(root, file), 'utf8');
+    if (!src.includes("window.KotobaImeEnterDecision(e) === 'submit'")) {
+      fatal.push(`${file}: cycle 254 shared IME Enter decision missing`);
+    }
+    if (/key === 'Enter' && !e\.isComposing/.test(src)) {
+      fatal.push(`${file}: cycle 254 bare isComposing Enter check returned`);
+    }
+  }
+  console.log('cycle 254 IME Enter guard checked');
 }
 
 if (warn.length) {

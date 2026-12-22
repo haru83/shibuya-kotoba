@@ -2575,7 +2575,7 @@
       };
       typeCheck.addEventListener('click', submit);
       if (input) {
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) submit(); });
+        input.addEventListener('keydown', (e) => { if (window.KotobaImeEnterDecision && window.KotobaImeEnterDecision(e) === 'submit') submit(); });
         // Cycle 53: live romaji->kana preview so the player sees
         // what will be graded before submitting.
         const preview = phoneBody.querySelector('#review-type-preview');
