@@ -4446,6 +4446,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 195 diary/board pagination checked (keyset cursor, hasMore, merge)');
 }
 
+// Cycle 196: block must hide the player entirely. Blocked peers stay
+// presence-confirmed but flagged; join callback (mesh + toast),
+// frame rendering, bubbles, online count and chat history must all
+// exclude them, and unblock must restore via the same peer entry.
+{
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const pack = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const marker of ['peer.blocked = this.blocked.has(meta.id)',
+      'if (isNew && !peer.blocked) this.onPeerJoin(peer)',
+      'MpSession.prototype.visibleCount',
+      'this.onCount(this.visibleCount())',
+      'peer.blocked = self.blocked.has(peer.id)',
+      'line.dataset.peerId = msg.id',
+      'removeMesh(id);',
+      'if (isBlocked(msg.id)) return;',
+      'if (isBlocked(peerId)) return;',
+      '!isBlocked(peer.id) && nowMs - lastJoinToastAt',
+      'if (peer.blocked || isBlocked(peer.id))',
+      '아바타와 채팅이 더 이상 보이지 않아요']) {
+    if (!mp.includes(marker)) {
+      fatal.push(`multiplayer.js: cycle 196 block-hides-player marker missing: ${marker}`);
+    }
+  }
+  for (const key of ['${nick} 님을 차단했어요. 이 플레이어의 아바타와 채팅이 더 이상 보이지 않아요.',
+      '신고가 이 기기에 기록됐어요. 차단하면 이 플레이어의 아바타와 채팅이 보이지 않아요.']) {
+    if (!pack.includes(JSON.stringify(key) + ':')) {
+      fatal.push(`en.js: cycle 196 block string missing from pack: ${key}`);
+    }
+  }
+  console.log('cycle 196 block-hides-player checked (avatar/toast/count/history)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

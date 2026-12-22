@@ -1,3 +1,5 @@
+// Cycle 196: block hides the player entirely — avatar, join toast,
+// online count, chat history and bubbles, not just incoming chat.
 // Cycle 193: background-return resync (visibility/pageshow) + peer
 // position freshness + track clock unification (performance clock).
 // Cycle 185: multiplayer stage 1 — presence (Supabase Realtime).
@@ -389,13 +391,17 @@
       peer = { id: meta.id, track: new MpRemoteTrack() };
       this.peers.set(meta.id, peer);
     }
+    // Cycle 196: a blocked peer stays presence-confirmed (so chat
+    // gating and unblock restore keep working) but is flagged so
+    // every display path can hide them.
+    peer.blocked = this.blocked.has(meta.id);
     peer.nick = mpSanitizeNickname(meta.nick);
     // Cycle 190: equipped avatar gear ids (validated, max 1/slot).
     peer.gear = (typeof window !== 'undefined' && window.KotobaAvatarGear)
       ? window.KotobaAvatarGear.decodeEquipped(meta.gear) : {};
     peer.color = typeof meta.color === 'number' ? meta.color : mpColorForId(meta.id);
     if (meta.zone) peer.track.zone = meta.zone;
-    if (isNew) this.onPeerJoin(peer);
+    if (isNew && !peer.blocked) this.onPeerJoin(peer); // no mesh/toast for blocked
     return peer;
   };
   MpSession.prototype.handlePresence = function (ev) {
@@ -421,7 +427,14 @@
     } else if (ev.type === 'leave') {
       this.removePeer(ev.id);
     }
-    this.onCount(this.peers.size + 1);
+    this.onCount(this.visibleCount());
+  };
+  // Cycle 196: the HUD count must match who is actually visible;
+  // counting blocked players reads as ghosts on an empty map.
+  MpSession.prototype.visibleCount = function () {
+    var n = 1;
+    this.peers.forEach(function (peer) { if (!peer.blocked) n += 1; });
+    return n;
   };
   MpSession.prototype.removePeer = function (id) {
     var peer = this.peers.get(id);
@@ -453,6 +466,11 @@
 
   MpSession.prototype.setBlocked = function (ids) {
     this.blocked = new Set(ids || []);
+    var self = this;
+    this.peers.forEach(function (peer) {
+      peer.blocked = self.blocked.has(peer.id);
+    });
+    this.onCount(this.visibleCount());
   };
   // Send a chat message. Returns {ok:true,msg} or {ok:false,reason}
   // with reason 'closed' | 'empty' | 'rate'.
@@ -612,6 +630,14 @@
   }
   function isBlocked(id) {
     return blockedList.some(function (b) { return b.id === id; });
+  }
+  // Cycle 196: HUD count = visible players only (session peers
+  // minus blocked, plus unblocked QA debug peers).
+  function refreshOnlineCount() {
+    onlineCount = session ? session.visibleCount() : 1;
+    debugPeers.forEach(function (peer) {
+      if (!isBlocked(peer.id)) onlineCount += 1;
+    });
   }
   var chatScope = 'near';
   var lastJoinToastAt = 0; // cycle 189 join-toast throttle
@@ -802,6 +828,7 @@
   function appendChatLog(msg, mine) {
     if (!chatLog) return;
     var line = el('div', 'mp-chat-line' + (mine ? ' mine' : ''));
+    line.dataset.peerId = msg.id; // cycle 196: purge on block
     var dot = el('span', 'mp-chat-dot');
     dot.style.background = '#' + mpColorForId(msg.id).toString(16).padStart(6, '0');
     line.appendChild(dot);
@@ -826,13 +853,28 @@
   function blockPeer(id, nick) {
     if (!id || id === myId || isBlocked(id)) return;
     blockedList.push({ id: id, nick: mpSanitizeNickname(nick) });
-    saveBlocked();
+    saveBlocked(); // session flags peer.blocked + recounts visible
+    refreshOnlineCount();
+    // Cycle 196: blocking must hide the player, not just mute chat:
+    // drop the avatar mesh now and purge their lines from the log.
+    removeMesh(id);
+    if (chatLog) {
+      var removed = 0;
+      Array.from(chatLog.children).forEach(function (line) {
+        if (line.dataset.peerId === id) { line.remove(); removed += 1; }
+      });
+      if (removed && chatPanel && chatPanel.classList.contains('hidden')) {
+        chatUnread = Math.max(0, chatUnread - removed);
+        renderChatBadge();
+      }
+    }
     renderSettings();
-    toast(mpSanitizeNickname(nick) + ' 님을 차단했어요. 이 플레이어의 채팅이 더 이상 보이지 않아요.');
+    toast(mpSanitizeNickname(nick) + ' 님을 차단했어요. 이 플레이어의 아바타와 채팅이 더 이상 보이지 않아요.');
   }
   function unblockPeer(id) {
     blockedList = blockedList.filter(function (b) { return b.id !== id; });
     saveBlocked();
+    refreshOnlineCount();
     renderSettings();
   }
   function reportPeer(msg) {
@@ -843,7 +885,7 @@
     });
     if (reports.length > 50) reports = reports.slice(-50);
     try { localStorage.setItem(REPORTS_KEY, JSON.stringify(reports)); } catch (e) { /* private mode */ }
-    toast('신고가 이 기기에 기록됐어요. 차단하면 이 플레이어의 채팅이 보이지 않아요.');
+    toast('신고가 이 기기에 기록됐어요. 차단하면 이 플레이어의 아바타와 채팅이 보이지 않아요.');
   }
   function sendChatUi(rawText) {
     var text = mpSanitizeChat(rawText);
@@ -864,6 +906,7 @@
     if (res.msg.scope === 'near') showOwnBubble(res.msg.text);
   }
   function onRemoteChat(msg) {
+    if (isBlocked(msg.id)) return; // cycle 196 (core drops too)
     if (msg.scope === 'near' && !msg.nearby) return; // out of earshot
     appendChatLog(msg, false);
     if (msg.scope === 'near') showPeerBubble(msg.id, msg.text);
@@ -1077,6 +1120,7 @@
     return sprite;
   }
   function showPeerBubble(peerId, text) {
+    if (isBlocked(peerId)) return; // cycle 196
     var peer = null;
     if (session) peer = session.peers.get(peerId);
     if (!peer) peer = debugPeers.get(peerId);
@@ -1179,7 +1223,7 @@
           ensureMesh(peer);
           // Cycle 189: throttle join toasts (initial sync + floods).
           var nowMs = Date.now();
-          if (started && nowMs - lastJoinToastAt >= 5000) {
+          if (started && !isBlocked(peer.id) && nowMs - lastJoinToastAt >= 5000) {
             lastJoinToastAt = nowMs;
             toast(peer.nick + ' 님이 시부야에 왔어요');
           }
@@ -1330,6 +1374,12 @@
         }, nowMs);
       }
       peer.track.update(dt, nowMs);
+      // Cycle 196: never build/render a blocked player's avatar.
+      if (peer.blocked || isBlocked(peer.id)) {
+        var bm = meshes.get(peer.id);
+        if (bm) bm.hero.root.visible = false;
+        continue;
+      }
       var m = ensureMesh(peer);
       if (!m) continue;
       var visible = peer.track.isFresh(nowMs) && peer.track.zone === snap.zone && snap.mode !== 'title';
@@ -1415,6 +1465,7 @@
       if (session) session.peers.forEach(function (peer) {
         out.push({
           nick: peer.nick, zone: peer.track.zone, hasPos: peer.track.hasPos,
+          blocked: !!peer.blocked,
           x: +peer.track.x.toFixed(2), z: +peer.track.z.toFixed(2)
         });
       });
@@ -1448,7 +1499,7 @@
         debugPeers.set(id, peer);
         ensureMesh(peer);
       });
-      onlineCount = 1 + debugPeers.size + (session ? session.peers.size : 0);
+      refreshOnlineCount();
       if (pill) {
         pill.classList.remove('hidden');
         pill.textContent = '👥 ' + onlineCount + '명 접속 중';
@@ -1461,6 +1512,20 @@
     },
     openChat: function () { setChatOpen(true); },
     getBlocked: function () { return blockedList.slice(); },
+    // QA/capture only: block/unblock by id (same path as chat UI).
+    _debugBlock: function (id, nick) { blockPeer(id, nick); },
+    _debugUnblock: function (id) { unblockPeer(id); },
+    _debugMeshState: function (id) {
+      var m = meshes.get(id);
+      return m ? { exists: true, visible: m.hero.root.visible }
+        : { exists: false, visible: false };
+    },
+    _debugChatLines: function () {
+      if (!chatLog) return [];
+      return Array.from(chatLog.children).map(function (l) {
+        return l.dataset.peerId || '';
+      });
+    },
     // QA/capture only: simulate an incoming nearby message from the
     // first debug peer (or a log-only sender when none is injected).
     _debugChat: function (text, nick, scope) {
