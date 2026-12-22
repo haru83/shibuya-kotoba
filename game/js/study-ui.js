@@ -2314,6 +2314,47 @@
       `<div class="phone-card daily-reward-guide review-schedule-guide">${rows}</div>`);
   }
 
+  // Cycle 266: undo the last rating (misclick recovery). The engine
+  // restores the card/log/counts/reward; here the session queue rolls
+  // back so the same card is presented again. submitted[] is cleared
+  // because the engine already subtracted the reward — re-rating nets
+  // exactly one reward, so rate→undo→rate cannot farm.
+  function reviewUndoBtnHtml() {
+    const lr = reviewSession && reviewSession.lastRated;
+    if (!lr || !lr.undoable) return '';
+    return '<button type="button" id="btn-review-undo" class="mini-pill-btn" style="margin-top:8px;align-self:flex-start">↩ 방금 평가 되돌리기</button>';
+  }
+  function bindReviewUndo() {
+    const btn = phoneBody.querySelector('#btn-review-undo');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const lr = reviewSession && reviewSession.lastRated;
+      if (!lr) return;
+      const res = Study.undoLastReview ? Study.undoLastReview() : null;
+      reviewSession.lastRated = null;
+      if (!res || !res.ok) {
+        toast('이미 다음 기록이 쌓여 되돌릴 수 없어요.');
+        renderReviewTab();
+        return;
+      }
+      if (lr.requeued) {
+        const idx = reviewSession.queue.lastIndexOf(lr.word);
+        if (idx >= 0) reviewSession.queue.splice(idx, 1);
+        if (reviewSession.requeues[lr.word] > 0) reviewSession.requeues[lr.word]--;
+      } else if (lr.countedDone) {
+        reviewSession.done = Math.max(0, reviewSession.done - 1);
+      }
+      delete reviewSession.submitted[lr.word];
+      reviewSession.queue.unshift(lr.word);
+      reviewSession.complete = false;
+      reviewFlipped = false;
+      reviewCardState = null;
+      Sound.ui();
+      toast('평가를 되돌렸어요. 다시 평가해 주세요.');
+      renderReviewTab();
+    });
+  }
+
   // --- TAB 2: FSRS-4.5 REVIEW SESSION (cycle 15: bounded session) ---
   function renderReviewTab() {
     if (!reviewSession) startReviewSession();
@@ -2331,6 +2372,7 @@
             : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 오늘·다음 주 예정량을 보고 여유가 있을 때 중요한 단어부터 승격돼요.` : ''}${reviewSession.bondResult ? `<br>♥ 왕왕이 유대 +${reviewSession.bondResult.gained}pt (Lv.${reviewSession.bondResult.level})` : ''}</p>
           <button type="button" id="btn-review-done" class="btn-primary-sm" style="margin-top:10px">오늘은 여기까지</button>
           ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : ''}
+          ${reviewUndoBtnHtml()}
           ${weeklyGoalHtml()}
           ${weaknessHtml()}
         </div>
@@ -2340,6 +2382,7 @@
       bindWeeklyClaim(renderReviewTab);
       bindDeckManage();
       bindWeakness();
+      bindReviewUndo();
       phoneBody.querySelector('#btn-review-done').addEventListener('click', () => {
         Sound.ui();
         if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
@@ -2505,6 +2548,7 @@
       ${(reviewSession.focusMode && reviewSession.focusCount > 0) || reviewSession.weakCount > 0
         ? `<div class="review-focus-note">약점 집중${reviewSession.focusMode && reviewSession.focusCount > 0 ? ` · ${Study.escapeHtml(reviewSession.focusMode.label)} ${reviewSession.focusCount}개` : ''}${reviewSession.weakCount > 0 ? ` · 자주 틀린 단어 ${reviewSession.weakCount}개` : ''}</div>` : ''}
       <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(pct / 100).toFixed(4)}"></div></div>
+      ${reviewUndoBtnHtml()}
 
       <div class="fsrs-card">
         <div class="fsrs-src"><span>${Study.escapeHtml(srcLabel)}</span><span class="fsrs-mode-badge">${Study.escapeHtml((Study.CARD_TYPE_LABELS || {})[Study.cardTypeOf ? Study.cardTypeOf(card) : 'vocab'] || '단어')}${card.state === 'learning' ? ' · 학습 중' : card.state === 'relearning' ? ' · 재학습' : ''}</span><span class="fsrs-mode-badge">${Study.escapeHtml(modeLabel)}</span></div>
@@ -2532,6 +2576,7 @@
         ${reviewScheduleGuideHtml()}
     `;
     bindDeckManage();
+    bindReviewUndo();
 
     const audioBtn = phoneBody.querySelector('#btn-fsrs-audio');
     if (audioBtn) audioBtn.addEventListener('click', () => {
@@ -2665,6 +2710,9 @@
             if (inSteps) deferredStep = true;
             reviewSession.done++;
           }
+          reviewSession.lastRated = (res && res.undoable)
+            ? { word, requeued, countedDone: !requeued, undoable: true }
+            : null;
           reviewFlipped = false;
           reviewCardState = null;
           if (!reviewSession.queue.length) {

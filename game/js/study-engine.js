@@ -5431,6 +5431,112 @@
     };
   }
 
+  // Cycle 266: review-rating undo. A misclick on 다시/쉬움 used to be
+  // permanent — the FSRS schedule, answer log, weekly/daily counts and
+  // reward all moved with no way back, so one fat-fingered tap could
+  // bury a known card in relearning or push a forgotten one weeks out.
+  // A review-session submit now snapshots the card and every counter it
+  // is about to move; undoLastReview restores the card exactly, removes
+  // the appended log entry, and subtracts the reward/count deltas
+  // (clamped at zero, so currency spent in between is never resurrected
+  // and rate→undo→rate nets exactly one reward). Only the latest
+  // rating is undoable, and only while the card still matches its
+  // post-submit state — an intervening quiz signal makes it 'changed'.
+  let lastReviewUndo = null;
+  function reviewUndoDecision(snap, currentCard) {
+    if (!snap) return 'none';
+    if (!currentCard) return 'changed';
+    if (Number(currentCard.reps || 0) !== snap.postReps) return 'changed';
+    if (String(currentCard.nextReviewAt || '') !== snap.postNextReviewAt) return 'changed';
+    return 'undo';
+  }
+  function captureReviewUndo(wordKey, item, weeklyCounted) {
+    return {
+      wordKey,
+      word: item.word,
+      cardBefore: JSON.parse(JSON.stringify(item)),
+      logRec: null,
+      weeklyCounted: !!weeklyCounted,
+      weekStart: profile.weeklyGoal ? profile.weeklyGoal.weekStart : '',
+      dailyDateStr: profile.daily ? profile.daily.dateStr : '',
+      dailyReviewBefore: profile.daily && profile.daily.progress
+        ? Number(profile.daily.progress.REVIEW || 0) : 0,
+      streakBefore: {
+        lastStudyDate: profile.lastStudyDate || '',
+        streakDays: Number(profile.streakDays || 0),
+        streakFreezes: Number(profile.streakFreezes || 0),
+        brokenStreak: profile.brokenStreak
+          ? JSON.parse(JSON.stringify(profile.brokenStreak)) : null
+      },
+      reward: { xp: 0, stamps: 0, yen: 0 },
+      postReps: 0,
+      postNextReviewAt: ''
+    };
+  }
+  function finishReviewUndo(snap) {
+    const card = profile.fsrsDeck[snap.wordKey];
+    snap.postReps = card ? Number(card.reps || 0) : 0;
+    snap.postNextReviewAt = card ? String(card.nextReviewAt || '') : '';
+    snap.postDailyDateStr = profile.daily ? profile.daily.dateStr : '';
+    snap.postWeekStart = profile.weeklyGoal ? profile.weeklyGoal.weekStart : '';
+    lastReviewUndo = snap;
+  }
+  function undoLastReview() {
+    const snap = lastReviewUndo;
+    const decision = reviewUndoDecision(snap,
+      snap ? profile.fsrsDeck[snap.wordKey] : null);
+    if (decision !== 'undo') {
+      if (snap) lastReviewUndo = null;
+      return { ok: false, reason: decision };
+    }
+    lastReviewUndo = null;
+    profile.fsrsDeck[snap.wordKey] = snap.cardBefore;
+    if (snap.logRec && Array.isArray(profile.reviewLog)) {
+      // Identity first; save-sync merges can replace the log array with
+      // cloned entries, so fall back to the newest content match.
+      let idx = profile.reviewLog.indexOf(snap.logRec);
+      if (idx < 0) {
+        for (let i = profile.reviewLog.length - 1; i >= 0; i--) {
+          const e = profile.reviewLog[i];
+          if (e && e.at === snap.logRec.at && e.word === snap.logRec.word
+            && e.cardKey === snap.logRec.cardKey
+            && e.rating === snap.logRec.rating
+            && e.mode === snap.logRec.mode) { idx = i; break; }
+        }
+      }
+      if (idx >= 0) profile.reviewLog.splice(idx, 1);
+    }
+    if (snap.weeklyCounted && profile.weeklyGoal
+      && profile.weeklyGoal.weekStart === snap.postWeekStart) {
+      profile.weeklyGoal.reviews = Math.max(0,
+        Number(profile.weeklyGoal.reviews || 0) - 1);
+    }
+    if (profile.daily && profile.daily.dateStr === snap.postDailyDateStr
+      && profile.daily.progress) {
+      const before = snap.dailyDateStr === snap.postDailyDateStr
+        ? snap.dailyReviewBefore : 0;
+      profile.daily.progress.REVIEW = Math.max(before,
+        Number(profile.daily.progress.REVIEW || 0) - 1);
+    }
+    profile.xp = Math.max(0, Number(profile.xp || 0) - snap.reward.xp);
+    profile.level = calculateLevel(profile.xp);
+    profile.stamps = Math.max(0, Number(profile.stamps || 0) - snap.reward.stamps);
+    profile.yen = Math.max(0, Number(profile.yen || 0) - snap.reward.yen);
+    // Streak fields restore only if the submit actually moved them and
+    // nothing else has since (lastStudyDate still at the post value).
+    if (snap.streakBefore.lastStudyDate !== profile.lastStudyDate
+      || snap.streakBefore.streakDays !== profile.streakDays
+      || JSON.stringify(snap.streakBefore.brokenStreak)
+        !== JSON.stringify(profile.brokenStreak || null)) {
+      profile.lastStudyDate = snap.streakBefore.lastStudyDate;
+      profile.streakDays = snap.streakBefore.streakDays;
+      profile.streakFreezes = snap.streakBefore.streakFreezes;
+      profile.brokenStreak = snap.streakBefore.brokenStreak;
+    }
+    saveProfile();
+    return { ok: true, word: snap.word, wordKey: snap.wordKey };
+  }
+
   // opts: { reward: false } = schedule-only light path for combat recall
   // (the fight already paid its own reward; no double ¥/XP/stamp).
   // opts: { onlyIfDue: true } = never touch the schedule of a card that
@@ -5510,17 +5616,22 @@
       return { item, reward: null, rating: effectiveRating, skipped: true,
         practiceOnly: true, stepDeferred: true, earlyMissRepeat: true };
     }
+    // Cycle 266: snapshot before anything moves (review session only).
+    const undoSnap = (opts && opts.reviewSession)
+      ? captureReviewUndo(wordKey, item, !opts || opts.weekly !== false)
+      : null;
     // Cycle 35: session requeue re-submits learning-step transitions
     // with weekly:false so one card is not counted twice.
     if (!opts || opts.weekly !== false) recordWeeklyReview();
     if (opts && opts.mode) {
-      recordReviewAnswer({ word: item.word, cardKey: wordKey, mode: opts.mode,
+      const rec = recordReviewAnswer({ word: item.word, cardKey: wordKey, mode: opts.mode,
         correct: opts.correct === true
           || (opts.correct === undefined && effectiveRating >= 3),
         rating: effectiveRating, source: opts.source,
         elapsedMs: opts.elapsedMs, hintUsed: opts.hintUsed,
         exposure: opts.exposure, scheduled: true,
         counted: !opts || opts.weekly !== false });
+      if (undoSnap) undoSnap.logRec = rec;
     }
     const now = new Date();
     const updated = calculateFSRS(item, effectiveRating, now,
@@ -5529,10 +5640,18 @@
       lastEarlyMissAt: effectiveRating === 1 ? nowMs : (Number(item.lastEarlyMissAt) || 0) };
     if (opts && opts.reward === false) {
       saveProfile();
-      return { item: profile.fsrsDeck[wordKey], reward: null, rating: effectiveRating };
+      if (undoSnap) finishReviewUndo(undoSnap);
+      return { item: profile.fsrsDeck[wordKey], reward: null, rating: effectiveRating,
+        undoable: !!undoSnap };
     }
     const reward = awardReward({ xp: effectiveRating >= 3 ? 8 : 3, stamps: effectiveRating >= 3 ? 1 : 0, yen: 200, questType: 'REVIEW' });
-    return { item: profile.fsrsDeck[wordKey], reward, rating: effectiveRating };
+    if (undoSnap) {
+      undoSnap.reward = { xp: reward.xp || 0, stamps: reward.stamps || 0,
+        yen: reward.yen || 0 };
+      finishReviewUndo(undoSnap);
+    }
+    return { item: profile.fsrsDeck[wordKey], reward, rating: effectiveRating,
+      undoable: !!undoSnap };
   }
 
   // Cycle 15 combat recall + cycle 32 quiz-signal unification.
@@ -7985,6 +8104,8 @@
     promoteQueuedWords,
     isDueWord,
     submitReview,
+    undoLastReview,
+    _reviewUndoDecision: reviewUndoDecision,
     submitCombatRecall,
     recordQuizOutcome,
     keigoQuizSrsWord,

@@ -6096,6 +6096,43 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 265 voice rate guard checked');
 }
 
+// Cycle 266: review-rating undo. A misclick on 다시/쉬움 moved the FSRS
+// schedule, log, counts and reward with no way back.
+{
+  const eng = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const markers = [
+    'function reviewUndoDecision(snap, currentCard)',
+    'function captureReviewUndo(wordKey, item, weeklyCounted)',
+    'function undoLastReview()',
+    'const undoSnap = (opts && opts.reviewSession)',
+    'if (undoSnap) undoSnap.logRec = rec;',
+    'profile.fsrsDeck[snap.wordKey] = snap.cardBefore;',
+    'undoLastReview,',
+    '_reviewUndoDecision: reviewUndoDecision,'];
+  for (const marker of markers) {
+    if (!eng.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 266 marker missing ${marker}`);
+  }
+  const capAt = eng.indexOf('const undoSnap = (opts && opts.reviewSession)');
+  const weeklyAt = eng.indexOf('recordWeeklyReview();', capAt);
+  if (!(capAt > 0 && weeklyAt > capAt)) {
+    fatal.push('game/js/study-engine.js: cycle 266 snapshot must precede counter mutation');
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['function reviewUndoBtnHtml()', 'function bindReviewUndo()',
+    'id="btn-review-undo"', 'reviewSession.queue.unshift(lr.word);',
+    'delete reviewSession.submitted[lr.word];']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 266 marker missing ${marker}`);
+  }
+  if ((ui.match(/\$\{reviewUndoBtnHtml\(\)\}/g) || []).length !== 2) {
+    fatal.push('game/js/study-ui.js: cycle 266 undo button must appear in card and complete views');
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  if (!en.includes('"방금 평가 되돌리기": "Undo last rating"')) {
+    fatal.push('game/js/locales/en.js: cycle 266 undo label missing');
+  }
+  console.log('cycle 266 review undo guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
