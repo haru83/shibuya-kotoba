@@ -23,6 +23,31 @@
   let activeAudio = null;
   let sequenceToken = 0;
 
+  // Cycle 225: AudioContext interruption recovery. On iOS Safari an
+  // incoming call, Siri, an alarm, another app taking audio focus, or
+  // a Bluetooth/AirPods route change moves the context to the
+  // non-standard 'interrupted' state while the page stays visible.
+  // ensureCtx only resumed 'suspended', and nothing listened for
+  // statechange, so BGM/SFX stayed dead until reload even though the
+  // player kept tapping (every tone called ensureCtx and skipped).
+  // Recovery is allowed only while visible and unmuted, so it never
+  // fights the cycle 223 hidden-tab suspend or the mute toggle.
+  /*AUDIO-CTX-CORE-START*/
+  function audioContextRecoveryDecision(state, hidden, soundEnabled) {
+    if (hidden || !soundEnabled) return 'none';
+    return state === 'suspended' || state === 'interrupted' ? 'resume' : 'none';
+  }
+  /*AUDIO-CTX-CORE-END*/
+  function recoverAudioContext() {
+    if (!ctx) return 'none';
+    const action = audioContextRecoveryDecision(ctx.state,
+      typeof document !== 'undefined' && !!document.hidden, enabled);
+    if (action === 'resume') {
+      try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    }
+    return action;
+  }
+
   function ensureCtx() {
     if (!enabled) return null;
     if (!ctx) {
@@ -34,9 +59,13 @@
         musicFilter.type = 'lowpass'; musicFilter.frequency.value = 2400; musicFilter.Q.value = 0.4;
         musicGain = ctx.createGain(); musicGain.gain.value = 0;
         musicFilter.connect(musicGain); musicGain.connect(ctx.destination);
+        // One resume attempt per state change: a successful resume
+        // lands in 'running' (decision 'none'), and a refused one
+        // produces no further statechange, so this cannot loop.
+        if (ctx.addEventListener) ctx.addEventListener('statechange', recoverAudioContext);
       }
     }
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    recoverAudioContext();
     return ctx;
   }
 
@@ -523,10 +552,12 @@
       syncVoiceVisibility();
       if (!ctx) return;
       if (document.hidden) ctx.suspend().catch(() => {});
-      else if (enabled) ctx.resume().catch(() => {});
+      else recoverAudioContext(); // cycle 225: suspended or interrupted
     });
     window.addEventListener('pagehide', () => syncVoiceVisibility(true));
-    window.addEventListener('pageshow', () => syncVoiceVisibility());
+    // Cycle 225: a bfcache restore can also return with an
+    // interrupted context and no visibilitychange.
+    window.addEventListener('pageshow', () => { syncVoiceVisibility(); recoverAudioContext(); });
   }
 
 
@@ -597,6 +628,9 @@
     getMood: () => pendingMood || mood,
     isMusicOn: () => musicOn,
     _voiceVisibility: voiceVisibilityDecision,
+    _audioContextRecovery: audioContextRecoveryDecision,
+    _audioCtxState: () => (ctx ? ctx.state : 'none'),
+    _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
       hasPending: !!pendingVoiceStart, hasActiveAudio: !!activeAudio }),
     slash: (step) => tone(500 + (step || 0) * 110, 140 + (step || 0) * 60, 0.11, 'sawtooth', 0.12),

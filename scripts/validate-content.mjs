@@ -5230,6 +5230,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 224 forced-colors guard checked');
 }
 
+// Cycle 225: AudioContext interruption recovery — iOS moves the
+// context to 'interrupted' (call/Siri/route change) while visible,
+// and ensureCtx only resumed 'suspended', so sound stayed dead
+// until reload. Guard: pure decision + statechange/pageshow
+// recovery wiring stay in audio.js.
+{
+  const audio = readFileSync(join(root, 'game', 'js', 'audio.js'), 'utf8');
+  for (const marker of ['audioContextRecoveryDecision',
+      'AUDIO-CTX-CORE-START', 'recoverAudioContext',
+      "state === 'interrupted'",
+      "addEventListener('statechange', recoverAudioContext)",
+      '_audioContextRecovery']) {
+    if (!audio.includes(marker)) {
+      fatal.push(`audio.js: cycle 225 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 225 audio context recovery guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
