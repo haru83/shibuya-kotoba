@@ -224,6 +224,8 @@
 
   const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 460);
   scene.add(camera);
+  // Cycle 244: reused dialogue camera target (no per-frame Vector3).
+  const dialogueCamTarget = new THREE.Vector3();
 
   // Cycle 70 lighting: sky, fog and horizon share one colour temperature.
   // Saturation is spent on signs and landmarks, not on the whole street.
@@ -8075,6 +8077,24 @@
     if (o.title) return !(since >= 1000 / 30);
     return false;
   }
+  // Cycle 244: dialogue camera easing was a fixed lerp factor per
+  // frame (0.18/0.20/0.14), so the same conversation framed itself
+  // twice as fast on a 120Hz phone as on a 60Hz one and crawled on
+  // a 30fps device -- the cinematic close-up arrived before the
+  // first line on high-refresh screens. Convert a per-frame factor
+  // tuned at 60fps into the equivalent factor for the actual frame
+  // time: remaining distance multiplies by (1-a) each 1/60s, so
+  // after dt it multiplies by (1-a)^(dt*60). At exactly 60fps the
+  // factor is unchanged; splitting one frame into two half frames
+  // lands in the same place. Garbage inputs do not move the camera.
+  function dampFactor(perFrameAt60, dtSec) {
+    const a = Number(perFrameAt60);
+    const dt = Number(dtSec);
+    if (!Number.isFinite(a) || !Number.isFinite(dt) || dt <= 0) return 0;
+    if (a <= 0) return 0;
+    if (a >= 1) return 1;
+    return 1 - Math.pow(1 - a, dt * 60);
+  }
   /*PAUSE-CORE-END*/
   let pauseReasons = [];
   let chatPanelEl = null;
@@ -8429,14 +8449,14 @@
           camX = Math.max(-7.2, Math.min(7.2, camX));
           camZ = Math.max(-4.5, Math.min(8.5, camZ));
         }
-        camera.position.lerp(new THREE.Vector3(camX, 2.05, camZ), 0.18);
+        camera.position.lerp(dialogueCamTarget.set(camX, 2.05, camZ), dampFactor(0.18, rawDt));
         camera.lookAt(it.x, 1.55, it.z);
       } else if (it && it.kind === 'npc' && !it.onboardingNpc) {
         // True Cinematic Close-up OTS Framing on Ramen Taisho & Counter Bowls
-        camera.position.lerp(new THREE.Vector3(-13.0, 2.15, 14.0), 0.2);
+        camera.position.lerp(dialogueCamTarget.set(-13.0, 2.15, 14.0), dampFactor(0.2, rawDt));
         camera.lookAt(-15.5, 1.95, 16.5);
       } else if (it) {
-        camera.position.lerp(new THREE.Vector3(it.x - 4, 3.2, it.z + 5), 0.14);
+        camera.position.lerp(dialogueCamTarget.set(it.x - 4, 3.2, it.z + 5), dampFactor(0.14, rawDt));
         camera.lookAt(it.x, 4.0, it.z);
       }
     } else if (state.mode === 'purge') {
@@ -9419,6 +9439,7 @@
     _coverMeasureDecision: coverMeasureDecision,
     _frameQualitySampleDecision: frameQualitySampleDecision,
     _ambientRenderDecision: ambientRenderDecision,
+    _dampFactor: dampFactor,
     _coverMeasureCount: () => coverMeasureCount,
     _qualitySampleCount: () => qualitySampleCount,
     _renderCount: () => renderCount,

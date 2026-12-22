@@ -5613,6 +5613,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 243 ambient render guard checked');
 }
 
+// Cycle 244: dialogue camera easing must be frame-rate independent
+// (dampFactor converts the 60fps-tuned per-frame factor), and the
+// dialogue target vector is reused instead of allocated per frame.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['function dampFactor(perFrameAt60, dtSec)',
+      'dampFactor(0.18, rawDt)', 'dampFactor(0.2, rawDt)',
+      'dampFactor(0.14, rawDt)', 'dialogueCamTarget.set(',
+      '_dampFactor']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 244 marker missing ${marker}`);
+    }
+  }
+  if (/camera\.position\.lerp\(new THREE\.Vector3/.test(game)) {
+    fatal.push('game.js: cycle 244 per-frame Vector3 lerp allocation returned');
+  }
+  console.log('cycle 244 dialogue camera damp guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
