@@ -2259,7 +2259,7 @@
           <strong>${Study.escapeHtml(card.word)}</strong>
           ${card.reading && card.reading !== card.word ? `<span class="deck-reading">${Study.escapeHtml(card.reading)}</span>` : ''}
           <span class="deck-meaning">${Study.escapeHtml(card.meaning || '')}</span>
-          <span class="deck-state">${Study.escapeHtml(deckStateLabel(card))} · 복습 ${card.reps || 0}회</span>
+          <span class="deck-state">${Study.escapeHtml(deckStateLabel(card))} · 복습 ${card.reps || 0}회${Study.leechDecision && Study.leechDecision(card).leech ? ` · 자주 잊음 · 망각 ${Study.leechDecision(card).lapses}회` : ''}</span>
         </div>
         <button type="button" class="mini-pill-btn btn-deck-suspend" data-key="${Study.escapeHtml(key)}" aria-pressed="${!!card.suspended}">${card.suspended ? '재개' : '보류'}</button>
       </div>`;
@@ -2270,16 +2270,17 @@
   function deckManageHtml() {
     const total = Study.getAllDeckWords().length;
     const suspended = Study.getSuspendedCount ? Study.getSuspendedCount() : 0;
+    const leeches = Study.getLeechCount ? Study.getLeechCount() : 0;
     const chip = (id, label) => `<button type="button" class="cat-chip deck-filter-chip ${deckFilter === id ? 'active' : ''}" data-dfilter="${id}" aria-pressed="${deckFilter === id}">${label}</button>`;
     return `<div class="phone-card deck-manage">
       <button type="button" id="btn-deck-manage" class="tool-pill-btn" aria-expanded="${deckManageOpen}">덱 관리 · 카드 ${total}장${suspended ? ` · 보류 ${suspended}장` : ''} ${deckManageOpen ? '접기' : '열기'}</button>
       ${deckManageOpen ? `
-      <p class="deck-note">보류한 카드는 복습·승격에서 빠지고, 재개하면 일정 그대로 돌아와요.</p>
+      <p class="deck-note">보류한 카드는 복습·승격에서 빠지고, 재개하면 일정 그대로 돌아와요.${leeches ? ' 자주 잊는 카드는 잠시 보류하거나 예문을 다시 보고 돌아오는 것도 방법이에요.' : ''}</p>
       <search>
         <label for="deck-search-input" class="visually-hidden">복습 덱 검색</label>
         <input id="deck-search-input" name="q" type="search" class="jp-input sm" placeholder="단어·읽기·뜻 검색..." value="${Study.escapeHtml(deckQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
       </search>
-      <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}</div>
+      <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}${leeches ? chip('leech', `자주 잊음 (${leeches})`) : ''}</div>
       <div id="deck-list">${deckListHtml()}</div>` : ''}
     </div>`;
   }
@@ -2741,6 +2742,7 @@
           // recorded; reward and weekly counting stay first-submit
           // only so requeues cannot farm them.
           const firstSubmit = !reviewSession.submitted[word];
+          const prevLapses = card.lapses || 0;
           const res = Study.submitReview(word, rating, {
             mode: st.mode,
             correct: st.answered ? st.correct : undefined,
@@ -2804,6 +2806,10 @@
             toast('학습 단계 — 이 세션 뒤에서 한 번 더 만나요.');
           } else if (res && res.item && Study.formatNextReview) {
             toast(`다음 복습: ${Study.formatNextReview(res.item)}`);
+          }
+          if (res && res.item && Study.leechCrossed
+              && Study.leechCrossed(prevLapses, res.item.lapses)) {
+            toast(`「${res.item.word}」 자주 잊는 카드예요. 덱 관리에서 보류하거나 예문을 다시 볼 수 있어요.`);
           }
           renderReviewTab();
         });

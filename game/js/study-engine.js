@@ -191,6 +191,27 @@
     return (Math.pow(r, -2) - 1) / (19 / 81);
   }
   /*RETENTION-CORE-END*/
+  // Cycle 276: leech cards. lapses were tracked and fed weakness
+  // scaffolding, but a card forgotten again and again was never
+  // surfaced as such — it just kept coming due and eating the
+  // session. Anki tags these as leeches; here lapses >= 4 marks
+  // the card in deck management (with a filter + suspend hint)
+  // and crossing a multiple of the threshold toasts once.
+  /*LEECH-CORE-START*/
+  const LEECH_LAPSE_THRESHOLD = 4;
+  function leechDecision(card) {
+    const lapses = Math.max(0, Math.floor(Number(card && card.lapses) || 0));
+    return { leech: lapses >= LEECH_LAPSE_THRESHOLD, lapses,
+      threshold: LEECH_LAPSE_THRESHOLD };
+  }
+  function leechCrossed(prevLapses, nextLapses) {
+    const prev = Math.max(0, Math.floor(Number(prevLapses) || 0));
+    const next = Math.max(0, Math.floor(Number(nextLapses) || 0));
+    return next > prev
+      && Math.floor(next / LEECH_LAPSE_THRESHOLD)
+        > Math.floor(prev / LEECH_LAPSE_THRESHOLD);
+  }
+  /*LEECH-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
   const CARD_STATES = ['new', 'learning', 'review', 'relearning'];
@@ -4660,6 +4681,10 @@
     return Object.values(profile.fsrsDeck || {})
       .filter((item) => item && item.suspended).length;
   }
+  function getLeechCount() {
+    return Object.values(profile.fsrsDeck || {})
+      .filter((item) => item && !item.suspended && leechDecision(item).leech).length;
+  }
   // Cycle 114: deck management. Suspend/resume flips one flag and
   // saves; the FSRS schedule (stability/due/step) is untouched, so
   // resuming a long-suspended card simply makes it due again.
@@ -4681,7 +4706,7 @@
   // first, then waiting, then suspended, each by next review.
   function searchDeck(query, filter, limit) {
     const q = String(query || '').trim().toLowerCase();
-    const bucket = ['due', 'waiting', 'suspended'].includes(filter) ? filter : 'all';
+    const bucket = ['due', 'waiting', 'suspended', 'leech'].includes(filter) ? filter : 'all';
     const cap = Math.max(1, Math.floor(Number(limit) || 30));
     const nowMs = Date.now();
     const bucketOf = (item) => item.suspended ? 'suspended'
@@ -4692,7 +4717,9 @@
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (!item || !item.word) continue;
       const b = bucketOf(item);
-      if (bucket !== 'all' && b !== bucket) continue;
+      if (bucket === 'leech') {
+        if (item.suspended || !leechDecision(item).leech) continue;
+      } else if (bucket !== 'all' && b !== bucket) continue;
       if (q) {
         const hay = [item.word, item.reading, item.meaning, item.exampleJa,
           item.exampleKo, item.source, item.categoryLabel, item.topicLabel]
@@ -4702,7 +4729,9 @@
       matched.push({ item, bucket: b,
         ms: item.nextReviewAt ? cardNextReviewMs(item) : Number.MAX_SAFE_INTEGER });
     }
-    matched.sort((a, b) => (rank[a.bucket] - rank[b.bucket])
+    matched.sort((a, b) => (bucket === 'leech'
+        ? (leechDecision(b.item).lapses - leechDecision(a.item).lapses) : 0)
+      || (rank[a.bucket] - rank[b.bucket])
       || (a.ms - b.ms)
       || String(a.item.word).localeCompare(String(b.item.word)));
     return { total: matched.length,
@@ -8140,6 +8169,9 @@
     getAllDeckWords,
     getWaitingCount,
     getSuspendedCount,
+    getLeechCount,
+    leechDecision,
+    leechCrossed,
     setCardSuspended,
     searchDeck,
     promoteQueuedWords,

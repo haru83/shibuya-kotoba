@@ -6317,6 +6317,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 275 fsrs-retention guard checked');
 }
 
+// Cycle 276: leech cards (lapses >= 4 surfaced in deck management).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function leechDecision(card)',
+    'function leechCrossed(prevLapses, nextLapses)',
+    'function getLeechCount()',
+    "'due', 'waiting', 'suspended', 'leech'"]) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 276 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ["chip('leech'", 'Study.leechCrossed(prevLapses']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 276 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"자주 잊음"', '"자주 잊음 (${leeches})"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 276 entry missing ${key}`);
+  }
+  console.log('cycle 276 leech-cards guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

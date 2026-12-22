@@ -18733,4 +18733,9 @@ window.KotobaLocales.en = {
 "95% 꼼꼼": "95% Thorough",
 "복습할 때 기억나길 바라는 비율이에요. 높일수록 간격이 짧아져 자주 만나고, 낮추면 간격이 길어져 복습량이 줄어요. 이미 잡힌 예정일은 바뀌지 않고 다음 복습부터 반영돼요.": "How much you want to still remember at review time. Higher means shorter intervals and more frequent reviews; lower means longer intervals and less review load. Already-scheduled dates stay put — it applies from your next review.",
 "목표 기억률이 ${Math.round(v * 100)}%로 설정됐어요. 다음 복습부터 간격에 반영돼요.": "Target retention set to ${Math.round(v * 100)}%. It applies to intervals from your next review.",
+"자주 잊음": "Often forgotten",
+"자주 잊음 (${leeches})": "Often forgotten (${leeches})",
+"자주 잊음 · 망각": "Often forgotten · Lapses",
+"자주 잊는 카드는 잠시 보류하거나 예문을 다시 보고 돌아오는 것도 방법이에요.": "For cards you keep forgetting, try suspending them for a while or revisiting the example sentence.",
+"자주 잊는 카드예요. 덱 관리에서 보류하거나 예문을 다시 볼 수 있어요.": "is a card you keep forgetting. You can suspend it or revisit its example in deck management.",
 };
