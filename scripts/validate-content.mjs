@@ -5862,6 +5862,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 255 grapheme clamp guard checked');
 }
 
+// Cycle 256: maxLength counts UTF-16 code units while the caps
+// count code points, so a bare maxLength = cap halved the emoji
+// budget (12-char nickname held 6 emoji). Inputs must use the
+// *MaxLengthUnits helper (2 units per code point); the grapheme
+// clamp on submit enforces the real cap.
+{
+  const checks = [
+    ['game/js/multiplayer.js', ['function mpMaxLengthUnits(max)',
+      'nickInput.maxLength = mpMaxLengthUnits(12)',
+      'chatInput.maxLength = mpMaxLengthUnits(MP_CHAT_MAX)']],
+    ['game/js/board.js', ['function bdMaxLengthUnits(max)',
+      'sentence.maxLength = bdMaxLengthUnits(BOARD_SENTENCE_MAX)',
+      'note.maxLength = bdMaxLengthUnits(BOARD_NOTE_MAX)',
+      'input.maxLength = bdMaxLengthUnits(BOARD_ANSWER_MAX)']],
+    ['game/js/diary-feed.js', ['function dfMaxLengthUnits(max)',
+      'input.maxLength = dfMaxLengthUnits(DIARY_COMMENT_MAX)']],
+  ];
+  for (const [file, markers] of checks) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const marker of markers) {
+      if (!src.includes(marker)) fatal.push(`${file}: cycle 256 marker missing ${marker}`);
+    }
+    if (/\.maxLength = (12|MP_CHAT_MAX|BOARD_[A-Z_]+|DIARY_[A-Z_]+);/.test(src)) {
+      fatal.push(`${file}: cycle 256 bare maxLength cap returned`);
+    }
+  }
+  console.log('cycle 256 maxLength units guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

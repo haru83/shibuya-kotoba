@@ -83,6 +83,16 @@
     }
     return cps.slice(0, max).join('');
   }
+
+  // Cycle 256: the HTML maxLength attribute counts UTF-16 code
+  // units, but every cap above counts code points, so
+  // maxLength = cap silently halved the budget for astral text
+  // (a 12-character nickname held only 6 emoji, 120-char chat
+  // only 60). Two units per code point is the exact worst case;
+  // the grapheme clamp on submit still enforces the real cap.
+  function dfMaxLengthUnits(max) {
+    return max > 0 ? Math.floor(max) * 2 : 0;
+  }
   function dfClampText(raw, max, keepNewlines) {
     var s = String(raw == null ? '' : raw)
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ');
@@ -760,7 +770,7 @@
     SHARE_COOLDOWN_MS: DIARY_SHARE_COOLDOWN_MS,
     COMMENT_COOLDOWN_MS: DIARY_COMMENT_COOLDOWN_MS,
     clampText: dfClampText, clean: dfClean, isUuid: dfIsUuid,
-    clampGraphemes: dfClampGraphemes,
+    clampGraphemes: dfClampGraphemes, maxLengthUnits: dfMaxLengthUnits,
     isMissingSchema: dfIsMissingSchema, isRateLimited: dfIsRateLimited,
     isEmbedError: dfIsEmbedError,
     randomToken: dfRandomToken, sha256Hex: dfSha256Hex,
@@ -1308,7 +1318,7 @@
     var input = document.createElement('input');
     input.type = 'text';
     input.className = 'diary-comment-input';
-    input.maxLength = DIARY_COMMENT_MAX;
+    input.maxLength = dfMaxLengthUnits(DIARY_COMMENT_MAX);
     input.placeholder = '댓글을 입력하세요 (일본어도 좋아요!)';
     input.setAttribute('aria-label', '댓글 입력');
     input.setAttribute('enterkeyhint', 'send');

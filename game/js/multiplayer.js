@@ -63,6 +63,16 @@
     }
     return cps.slice(0, max).join('');
   }
+
+  // Cycle 256: the HTML maxLength attribute counts UTF-16 code
+  // units, but every cap above counts code points, so
+  // maxLength = cap silently halved the budget for astral text
+  // (a 12-character nickname held only 6 emoji, 120-char chat
+  // only 60). Two units per code point is the exact worst case;
+  // the grapheme clamp on submit still enforces the real cap.
+  function mpMaxLengthUnits(max) {
+    return max > 0 ? Math.floor(max) * 2 : 0;
+  }
   function mpColorForId(id) { return MP_PALETTE[mpHash(id) % MP_PALETTE.length]; }
   function mpRandomNickname(rng) {
     var r = typeof rng === 'function' ? rng : Math.random;
@@ -597,7 +607,7 @@
     CHAT_MAX: MP_CHAT_MAX, CHAT_NEAR_RADIUS: MP_CHAT_NEAR_RADIUS,
     QUICK_CHAT: MP_QUICK_CHAT,
     sanitizeChat: mpSanitizeChat, filterProfanity: mpFilterProfanity,
-    clampGraphemes: mpClampGraphemes,
+    clampGraphemes: mpClampGraphemes, maxLengthUnits: mpMaxLengthUnits,
     cleanChat: mpCleanChat, encodeChat: mpEncodeChat,
     decodeChat: mpDecodeChat, isNearbyChat: mpIsNearbyChat,
     RateLimiter: MpRateLimiter, MAX_PEERS: MP_MAX_PEERS,
@@ -742,7 +752,7 @@
       nickInput = document.createElement('input');
       nickInput.type = 'text';
       nickInput.id = 'mp-nick-input';
-      nickInput.maxLength = 12;
+      nickInput.maxLength = mpMaxLengthUnits(12);
       nickInput.value = settings.nick;
       nickInput.setAttribute('aria-label', '닉네임');
       nickInput.placeholder = '닉네임';
@@ -853,7 +863,7 @@
       chatInput = document.createElement('input');
       chatInput.type = 'text';
       chatInput.id = 'mp-chat-input';
-      chatInput.maxLength = MP_CHAT_MAX;
+      chatInput.maxLength = mpMaxLengthUnits(MP_CHAT_MAX);
       chatInput.placeholder = '메시지를 입력하세요';
       chatInput.setAttribute('aria-label', '채팅 메시지');
       chatInput.setAttribute('enterkeyhint', 'send');

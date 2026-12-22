@@ -69,6 +69,16 @@
     }
     return cps.slice(0, max).join('');
   }
+
+  // Cycle 256: the HTML maxLength attribute counts UTF-16 code
+  // units, but every cap above counts code points, so
+  // maxLength = cap silently halved the budget for astral text
+  // (a 12-character nickname held only 6 emoji, 120-char chat
+  // only 60). Two units per code point is the exact worst case;
+  // the grapheme clamp on submit still enforces the real cap.
+  function bdMaxLengthUnits(max) {
+    return max > 0 ? Math.floor(max) * 2 : 0;
+  }
   function bdKind(raw) {
     return BOARD_KINDS.indexOf(raw) >= 0 ? raw : 'correction';
   }
@@ -528,7 +538,7 @@
     decodePost: bdDecodePost, decodeAnswer: bdDecodeAnswer,
     withTimeout: bdWithTimeout, isTimeout: bdIsTimeout,
     draftRecord: bdDraftRecord, draftDecision: bdDraftDecision,
-    clampGraphemes: bdClampGraphemes,
+    clampGraphemes: bdClampGraphemes, maxLengthUnits: bdMaxLengthUnits,
     DRAFT_TTL_MS: BOARD_DRAFT_TTL_MS,
     Client: BoardClient
   };
@@ -893,7 +903,7 @@
     var sentence = document.createElement('textarea');
     sentence.className = 'jp-input jp-textarea board-sentence-input';
     sentence.rows = 2;
-    sentence.maxLength = BOARD_SENTENCE_MAX;
+    sentence.maxLength = bdMaxLengthUnits(BOARD_SENTENCE_MAX);
     sentence.value = draftSentence || '';
     sentence.placeholder = boardState.composeKind === 'question'
       ? '궁금한 일본어 표현이나 문장을 적어 보세요'
@@ -903,7 +913,7 @@
     var note = document.createElement('input');
     note.type = 'text';
     note.className = 'diary-comment-input board-note-input';
-    note.maxLength = BOARD_NOTE_MAX;
+    note.maxLength = bdMaxLengthUnits(BOARD_NOTE_MAX);
     note.value = draftNote || '';
     note.placeholder = '궁금한 점 (선택, 한국어로 적어도 돼요)';
     note.setAttribute('aria-label', '궁금한 점 입력');
@@ -1088,7 +1098,7 @@
     var input = document.createElement('input');
     input.type = 'text';
     input.className = 'diary-comment-input board-answer-input';
-    input.maxLength = BOARD_ANSWER_MAX;
+    input.maxLength = bdMaxLengthUnits(BOARD_ANSWER_MAX);
     input.placeholder = '첨삭 제안이나 답변을 입력하세요';
     input.setAttribute('aria-label', '답변 입력');
     input.setAttribute('enterkeyhint', 'send');
