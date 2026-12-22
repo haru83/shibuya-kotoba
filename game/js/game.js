@@ -2457,7 +2457,11 @@
   }
   /*PHOTO-CARD-END*/
 
+  let renderCount = 0;
+  let lastRenderAt = 0;
   function renderScene() {
+    renderCount++;
+    lastRenderAt = performance.now();
     renderer.render(scene, camera);
     if (!pendingSceneCaptures.length) return;
     const waiters = pendingSceneCaptures.splice(0, pendingSceneCaptures.length);
@@ -8006,6 +8010,21 @@
     return !!(f.dialog || f.controls || f.phone || f.ougi
       || f.dialogue || f.chat || f.petMenu);
   }
+  // Cycle 241: a paused world behind a fully-covering opaque sheet
+  // (portrait phone note: 100vw x 100dvh) was still rendered at
+  // 60fps -- identical frames nobody can see, heating the phone and
+  // competing with sheet scrolling while studying. Skip the render
+  // when the cover ratio is effectively total, but keep a 1s
+  // heartbeat render (resize / context-restore / peer positions
+  // refresh) and never starve a pending scene capture.
+  function coveredRenderDecision(opts) {
+    const o = opts || {};
+    if (!o.uiPaused || o.pendingCaptures) return false;
+    const ratio = Number(o.coverRatio);
+    if (!(ratio >= 0.98)) return false;
+    const since = Number(o.sinceLastRenderMs);
+    return !(since >= 1000);
+  }
   /*PAUSE-CORE-END*/
   let pauseReasons = [];
   let chatPanelEl = null;
@@ -8075,7 +8094,27 @@
     const uiPaused = isUiPauseOpen();
     syncUiPause(uiPaused);
     pollGamepad(uiPaused ? 0 : rawDt); // cycle 208: dt 0 = no camera while paused
-    if (uiPaused) { renderScene(); return; }
+    if (uiPaused) {
+      // Cycle 241: skip rendering a world nobody can see behind
+      // the full-cover phone sheet (see coveredRenderDecision).
+      let coverRatio = 0;
+      if (phoneModal && !phoneModal.classList.contains('hidden')) {
+        const frame = phoneModal.querySelector('.phone-frame');
+        if (frame) {
+          const r = frame.getBoundingClientRect();
+          const area = window.innerWidth * window.innerHeight;
+          if (area > 0) coverRatio = (r.width * r.height) / area;
+        }
+      }
+      const skip = coveredRenderDecision({
+        uiPaused: true,
+        coverRatio,
+        pendingCaptures: pendingSceneCaptures.length,
+        sinceLastRenderMs: performance.now() - lastRenderAt,
+      });
+      if (!skip) renderScene();
+      return;
+    }
     updateTimeCycle(rawDt);
     updateRain(rawDt);
     fpsAccum += rawDt; fpsFrames++;
@@ -9278,6 +9317,8 @@
     _isUiPauseOpen: isUiPauseOpen,
     _pauseReasonStep: pauseReasonStep,
     _uiPauseDecision: uiPauseDecision,
+    _coveredRenderDecision: coveredRenderDecision,
+    _renderCount: () => renderCount,
     _pauseReasons: () => pauseReasons.slice(),
     _seatedHealStep: seatedHealStep,
     _slashDamage: slashDamage,

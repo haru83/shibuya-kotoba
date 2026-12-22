@@ -5566,6 +5566,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 240 ui pause layers guard checked');
 }
 
+// Cycle 241: covered-sheet render skip -- a paused world behind
+// the full-cover portrait phone sheet was rendered at 60fps,
+// identical invisible frames heating the phone while studying.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['coveredRenderDecision', 'coverRatio',
+      'pendingCaptures: pendingSceneCaptures.length',
+      '_coveredRenderDecision', '_renderCount']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 241 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 241 covered render guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
