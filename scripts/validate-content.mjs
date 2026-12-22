@@ -4037,6 +4037,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 182 shop/street topic word pools checked (180 shop + 34 street words)');
 }
 
+// Cycle 183: i18n foundation — English pack + locale selector wiring.
+{
+  const i18n = readFileSync(join(root, 'game', 'js', 'i18n.js'), 'utf8');
+  for (const lit of ['KotobaI18n', 'kotoba-locale', 'title-locale-row', 'controls-locale-row', 'MutationObserver']) {
+    if (!i18n.includes(lit)) fatal.push(`i18n.js: cycle 183 wiring missing: ${lit}`);
+  }
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const entries = (en.match(/": "/g) || []).length;
+  if (entries < 5000) fatal.push(`locales/en.js: cycle 183 pack entries ${entries}, want >= 5000`);
+  const index = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  if (!index.includes('js/locales/en.js') || !index.includes('js/i18n.js')) {
+    fatal.push('index.html: cycle 183 i18n scripts missing');
+  }
+  const sw = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  if (!sw.includes('js/locales/en.js') || !sw.includes('js/i18n.js')) {
+    fatal.push('sw.js: cycle 183 i18n precache missing');
+  }
+  console.log(`cycle 183 i18n checked (en pack ~${entries} entries)`);
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -4994,3 +4994,4 @@ body .item-use-line { margin-top: 4px; color: var(--ink-soft); line-height: 1.5;
 @media (prefers-reduced-motion: reduce) { .quiz-confetti-piece { display: none; } .quiz-celebration-badge { animation: quizBadgeFade 1.6s ease-out forwards; } }
 body.reduce-motion .quiz-confetti-piece { display: none; } body.reduce-motion .quiz-celebration-badge { animation: quizBadgeFade 1.6s ease-out forwards; }
 @keyframes quizBadgeFade { 0%,82% { opacity: 1; } 100% { opacity: 0; } }
+.kotoba-locale-row { display: flex; align-items: center; gap: 6px; justify-content: center; margin-top: 10px; flex-wrap: wrap; } .kotoba-locale-globe { font-size: 15px; } .kotoba-locale-btn { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line, #e3d5c0); background: var(--surface, #fffdf7); color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .kotoba-locale-btn.active { background: #5f9e6e; border-color: #5f9e6e; color: #fff; }

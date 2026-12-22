@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c197';
+var VERSION = 'c198';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 // Cycle 94: runtime cache name is stable across deploys. It holds only
 // unversioned, self-refreshing entries (data JSON via SWR, models, images),
@@ -28,6 +28,8 @@ var CORE_ASSETS = [
   'index.html',
   'css/style.css?v=' + VERSION,
   'js/lib/three.min.js?v=' + VERSION,
+  'js/locales/en.js?v=' + VERSION,
+  'js/i18n.js?v=' + VERSION,
   'js/data.js?v=' + VERSION,
   'js/voice-manifest.js?v=' + VERSION,
   'js/audio.js?v=' + VERSION,

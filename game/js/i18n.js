@@ -1,0 +1,193 @@
+// Cycle 183: i18n foundation (multilingual support, English first).
+//
+// Architecture: gettext-style language packs. Korean is the source locale
+// (strings in code/data stay Korean); each extra locale is a pack in
+// js/locales/<code>.js mapping the exact Korean source string to its
+// translation, registered as window.KotobaLocales[<code>]. Template
+// strings keep their ${...} placeholders in both key and translation and
+// are matched as patterns against rendered text. A MutationObserver
+// translates DOM text/attributes for legacy renderers, and new code can
+// call KotobaI18n.t('한국어') directly. Adding a language = adding one
+// pack file + one entry in LOCALES below; no renderer changes needed.
+(function () {
+  'use strict';
+  var LOCALES = [
+    { code: 'ko', label: '한국어' },
+    { code: 'en', label: 'English' }
+  ];
+  var STORAGE_KEY = 'kotoba-locale';
+  var KO_RE = /[가-힣]/;
+
+  function detectLocale() {
+    try {
+      var saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved && LOCALES.some(function (l) { return l.code === saved; })) return saved;
+    } catch (e) { /* private mode */ }
+    var nav = (navigator.language || 'ko').toLowerCase();
+    return nav.indexOf('ko') === 0 ? 'ko' : 'en';
+  }
+
+  var locale = detectLocale();
+  var pack = (window.KotobaLocales && window.KotobaLocales[locale]) || {};
+  // Two-character words safe to substitute inside longer strings.
+  var SHORT_FRAGMENTS = { '진행': 1, '일기': 1, '학습': 1, '전액': 1, '활동': 1, '회복': 1, '남음': 1, '수령': 1, '전투': 1, '지금': 1, '맑음': 1, '겨울': 1, '주간': 1, '보스': 1, '강수': 1 };
+  var patterns = [];   // {re, names, template}
+  var fragments = [];  // [ko, en] longest-first for concatenated strings
+
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  Object.keys(pack).forEach(function (key) {
+    var val = pack[key];
+    if (!val || val === key) return;
+    if (key.indexOf('${') !== -1) {
+      var names = [];
+      var src = key.split(/\$\{([^}]*)\}/).map(function (part, i) {
+        if (i % 2 === 1) { names.push(part); return '([\\s\\S]*?)'; }
+        return escapeRe(part);
+      }).join('');
+      patterns.push({ re: new RegExp('^' + src + '$'), names: names, template: val });
+    } else if ((key.length >= 3 || SHORT_FRAGMENTS[key]) && KO_RE.test(key)) {
+      fragments.push([key, val]);
+    }
+  });
+  fragments.sort(function (a, b) { return b[0].length - a[0].length; });
+
+  function translate(text) {
+    if (!text || locale === 'ko' || !KO_RE.test(text)) return text;
+    var trimmed = text.trim();
+    if (pack[trimmed]) return text.replace(trimmed, pack[trimmed]);
+    for (var i = 0; i < patterns.length; i++) {
+      var m = trimmed.match(patterns[i].re);
+      if (m) {
+        // Substitute by position: pack authors may translate string
+        // literals inside ${...} expressions, changing the name text.
+        var idx = 0;
+        var out = patterns[i].template.replace(/\$\{[^}]*\}/g, function () {
+          idx += 1;
+          return m[idx] != null ? m[idx] : '';
+        });
+        if (!KO_RE.test(out)) return text.replace(trimmed, out);
+        text = text.replace(trimmed, out);
+        break;
+      }
+    }
+    var result = text;
+    for (var f = 0; f < fragments.length; f++) {
+      if (result.indexOf(fragments[f][0]) !== -1) {
+        result = result.split(fragments[f][0]).join(fragments[f][1]);
+        if (!KO_RE.test(result)) break;
+      }
+    }
+    // Counter units glued to numbers (8개, 13분, 5일) never appear as
+    // standalone strings in source, so normalize them here.
+    result = result
+      .replace(/(\d)개/g, '$1')
+      .replace(/(\d)분/g, '$1 min')
+      .replace(/(\d)일/g, '$1d')
+      .replace(/(\d)회/g, '$1x')
+      .replace(/(\d)곳/g, '$1 places')
+      .replace(/(\d)층/g, '$1F')
+      .replace(/(\d)단계/g, 'stage $1')
+      .replace(/(\d)초/g, '$1s');
+    return result;
+  }
+
+  var translating = false;
+  function translateNode(node) {
+    if (!node || locale === 'ko') return;
+    if (node.nodeType === 3) {
+      var next = translate(node.nodeValue);
+      if (next !== node.nodeValue) node.nodeValue = next;
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    var tag = node.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return;
+    ['title', 'aria-label', 'placeholder', 'alt'].forEach(function (attr) {
+      var v = node.getAttribute && node.getAttribute(attr);
+      if (v && KO_RE.test(v)) node.setAttribute(attr, translate(v));
+    });
+    for (var c = node.firstChild; c; c = c.nextSibling) translateNode(c);
+  }
+
+  function translateAll() {
+    if (locale === 'ko' || translating) return;
+    translating = true;
+    try { translateNode(document.body); } finally { translating = false; }
+  }
+
+  function startObserver() {
+    if (locale === 'ko' || !window.MutationObserver) return;
+    var queued = false;
+    var observer = new MutationObserver(function (mutations) {
+      if (translating || queued) return;
+      var relevant = mutations.some(function (mu) {
+        return mu.type === 'characterData'
+          ? KO_RE.test(mu.target.nodeValue || '')
+          : Array.prototype.some.call(mu.addedNodes, function (n) {
+              return n.nodeType === 1 || (n.nodeType === 3 && KO_RE.test(n.nodeValue || ''));
+            });
+      });
+      if (!relevant) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; translateAll(); });
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  function setLocale(code) {
+    if (!LOCALES.some(function (l) { return l.code === code; })) return;
+    try { window.localStorage.setItem(STORAGE_KEY, code); } catch (e) { /* ignore */ }
+    if (code !== locale) window.location.reload();
+  }
+
+  // Language selector: title screen + controls panel. Labels are native
+  // names, so they read correctly in either locale without translation.
+  function injectSelectors() {
+    var html = LOCALES.map(function (l) {
+      return '<button type="button" class="kotoba-locale-btn' + (l.code === locale ? ' active' : '')
+        + '" data-locale="' + l.code + '" aria-pressed="' + (l.code === locale) + '">' + l.label + '</button>';
+    }).join('');
+    var titleCard = document.querySelector('.title-card');
+    if (titleCard && !document.getElementById('title-locale-row')) {
+      var row = document.createElement('div');
+      row.id = 'title-locale-row';
+      row.className = 'kotoba-locale-row';
+      row.innerHTML = '<span class="kotoba-locale-globe" aria-hidden="true">🌐</span>' + html;
+      titleCard.appendChild(row);
+    }
+    var panel = document.getElementById('controls-panel');
+    if (panel && !document.getElementById('controls-locale-row')) {
+      var crow = document.createElement('div');
+      crow.id = 'controls-locale-row';
+      crow.className = 'kotoba-locale-row';
+      crow.innerHTML = '<span class="kotoba-locale-globe" aria-hidden="true">🌐</span>' + html;
+      panel.appendChild(crow);
+    }
+    document.querySelectorAll('.kotoba-locale-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { setLocale(btn.getAttribute('data-locale')); });
+    });
+  }
+
+  function init() {
+    document.documentElement.lang = locale;
+    if (locale !== 'ko') {
+      document.title = 'Shibuya Kotoba | Learn Japanese in 3D Shibuya';
+      translateAll();
+      startObserver();
+    }
+    injectSelectors();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.KotobaI18n = {
+    locale: locale,
+    locales: LOCALES.slice(),
+    t: translate,
+    setLocale: setLocale,
+    translateAll: translateAll,
+    packSize: Object.keys(pack).length
+  };
+})();
