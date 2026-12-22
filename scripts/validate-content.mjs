@@ -5832,6 +5832,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 254 IME Enter guard checked');
 }
 
+// Cycle 255: grapheme-safe clamping -- user text caps count code
+// points (server limits) but must never split a grapheme cluster:
+// UTF-16 slice left lone surrogates in nicknames, code-point cuts
+// split flags/skin tones/combining marks.
+{
+  const checks = [
+    ['game/js/multiplayer.js', ['function mpClampGraphemes(s, max)',
+      'mpClampGraphemes(s, 12)', 'mpClampGraphemes(s, MP_CHAT_MAX)',
+      "mpClampGraphemes(nick || '', 12)", 'mpClampGraphemes(lines[2], 14)']],
+    ['game/js/diary-feed.js', ['function dfClampGraphemes(s, max)',
+      'dfClampGraphemes(s, max)', 'dfClampGraphemes(rec.body, cap)',
+      'dfClampGraphemes(body, cap)']],
+    ['game/js/board.js', ['function bdClampGraphemes(s, max)',
+      'bdClampGraphemes(sentence, BOARD_SENTENCE_MAX)',
+      'bdClampGraphemes(rec.sentence, BOARD_SENTENCE_MAX)']],
+    ['game/js/game.js', ['core.clampGraphemes']],
+  ];
+  for (const [file, markers] of checks) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const marker of markers) {
+      if (!src.includes(marker)) fatal.push(`${file}: cycle 255 marker missing ${marker}`);
+    }
+  }
+  const mp = readFileSync(join(root, 'game/js/multiplayer.js'), 'utf8');
+  if (mp.includes(".slice(0, 12)")) {
+    fatal.push('game/js/multiplayer.js: cycle 255 UTF-16 nickname slice returned');
+  }
+  console.log('cycle 255 grapheme clamp guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

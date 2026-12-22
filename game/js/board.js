@@ -46,6 +46,29 @@
   var BOARD_ANSWER_COOLDOWN_MS = 5000;
   var BOARD_KINDS = ['correction', 'question'];
 
+  // Cycle 255: clamp to at most `max` code points (the server caps
+  // count code points) without splitting a grapheme cluster: a
+  // UTF-16 slice(0, 12) cut an emoji in half and left a lone
+  // surrogate in nicknames, and a code-point cut still split flags,
+  // skin tones and combining marks. Intl.Segmenter where available;
+  // the code-point fallback at least never emits a lone surrogate.
+  function bdClampGraphemes(s, max) {
+    var str = String(s == null ? '' : s);
+    if (!(max > 0)) return '';
+    var cps = Array.from(str);
+    if (cps.length <= max) return str;
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      var out = '', used = 0;
+      for (var part of seg.segment(str)) {
+        var n = Array.from(part.segment).length;
+        if (used + n > max) break;
+        out += part.segment; used += n;
+      }
+      return out;
+    }
+    return cps.slice(0, max).join('');
+  }
   function bdKind(raw) {
     return BOARD_KINDS.indexOf(raw) >= 0 ? raw : 'correction';
   }
@@ -471,8 +494,8 @@
   // 7-day TTL, caps mirror the compose inputs.
   var BOARD_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   function bdDraftRecord(sentence, note, kind, nowMs) {
-    var body = typeof sentence === 'string' ? sentence.slice(0, BOARD_SENTENCE_MAX) : '';
-    var memo = typeof note === 'string' ? note.slice(0, BOARD_NOTE_MAX) : '';
+    var body = typeof sentence === 'string' ? bdClampGraphemes(sentence, BOARD_SENTENCE_MAX) : '';
+    var memo = typeof note === 'string' ? bdClampGraphemes(note, BOARD_NOTE_MAX) : '';
     if ((!body.trim() && !memo.trim()) || !isFinite(nowMs)) return null;
     return { sentence: body, note: memo, kind: bdKind(kind), at: nowMs };
   }
@@ -489,8 +512,8 @@
     }
     return {
       action: 'restore',
-      sentence: rec.sentence.slice(0, BOARD_SENTENCE_MAX),
-      note: rec.note.slice(0, BOARD_NOTE_MAX),
+      sentence: bdClampGraphemes(rec.sentence, BOARD_SENTENCE_MAX),
+      note: bdClampGraphemes(rec.note, BOARD_NOTE_MAX),
       kind: bdKind(rec.kind)
     };
   }
@@ -505,6 +528,7 @@
     decodePost: bdDecodePost, decodeAnswer: bdDecodeAnswer,
     withTimeout: bdWithTimeout, isTimeout: bdIsTimeout,
     draftRecord: bdDraftRecord, draftDecision: bdDraftDecision,
+    clampGraphemes: bdClampGraphemes,
     DRAFT_TTL_MS: BOARD_DRAFT_TTL_MS,
     Client: BoardClient
   };

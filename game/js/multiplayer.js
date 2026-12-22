@@ -40,6 +40,29 @@
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return h >>> 0;
   }
+  // Cycle 255: clamp to at most `max` code points (the server caps
+  // count code points) without splitting a grapheme cluster: a
+  // UTF-16 slice(0, 12) cut an emoji in half and left a lone
+  // surrogate in nicknames, and a code-point cut still split flags,
+  // skin tones and combining marks. Intl.Segmenter where available;
+  // the code-point fallback at least never emits a lone surrogate.
+  function mpClampGraphemes(s, max) {
+    var str = String(s == null ? '' : s);
+    if (!(max > 0)) return '';
+    var cps = Array.from(str);
+    if (cps.length <= max) return str;
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      var out = '', used = 0;
+      for (var part of seg.segment(str)) {
+        var n = Array.from(part.segment).length;
+        if (used + n > max) break;
+        out += part.segment; used += n;
+      }
+      return out;
+    }
+    return cps.slice(0, max).join('');
+  }
   function mpColorForId(id) { return MP_PALETTE[mpHash(id) % MP_PALETTE.length]; }
   function mpRandomNickname(rng) {
     var r = typeof rng === 'function' ? rng : Math.random;
@@ -54,9 +77,8 @@
       .replace(/[<>&"'`\\]/g, '')
       .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '')
       .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 12)
       .trim();
+    s = mpClampGraphemes(s, 12).trim();
     return s || mpRandomNickname(rng);
   }
   // Zone groups share one coordinate space. City modes (world, boss,
@@ -299,9 +321,7 @@
       .replace(/[\u0000-\u001f\u007f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    var chars = Array.from(s);
-    if (chars.length > MP_CHAT_MAX) s = chars.slice(0, MP_CHAT_MAX).join('').trim();
-    return s;
+    return mpClampGraphemes(s, MP_CHAT_MAX).trim();
   }
   function mpCleanChat(raw) { return mpFilterProfanity(mpSanitizeChat(raw)); }
   var MP_QUICK_CHAT = [
@@ -577,6 +597,7 @@
     CHAT_MAX: MP_CHAT_MAX, CHAT_NEAR_RADIUS: MP_CHAT_NEAR_RADIUS,
     QUICK_CHAT: MP_QUICK_CHAT,
     sanitizeChat: mpSanitizeChat, filterProfanity: mpFilterProfanity,
+    clampGraphemes: mpClampGraphemes,
     cleanChat: mpCleanChat, encodeChat: mpEncodeChat,
     decodeChat: mpDecodeChat, isNearbyChat: mpIsNearbyChat,
     RateLimiter: MpRateLimiter, MAX_PEERS: MP_MAX_PEERS,
@@ -1098,7 +1119,7 @@
     var canvas = document.createElement('canvas');
     canvas.width = 256; canvas.height = 64;
     var ctx = canvas.getContext('2d');
-    var label = String(nick || '').slice(0, 12);
+    var label = mpClampGraphemes(nick || '', 12);
     ctx.font = '700 30px system-ui, sans-serif';
     var w = Math.min(240, Math.max(70, ctx.measureText(label).width + 36));
     var x = (256 - w) / 2;
@@ -1207,15 +1228,21 @@
         line = trial;
       }
       while (ctx.measureText(line).width > maxW && line.length > 1) {
-        var cut = line.length - 1;
-        while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxW) cut--;
-        lines.push(line.slice(0, cut));
-        line = line.slice(cut);
+        // Cycle 255: hard-wrap on grapheme boundaries so a long
+        // emoji word is never cut into lone surrogates.
+        var glyphs = (typeof Intl !== 'undefined' && Intl.Segmenter)
+          ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line), function (p) { return p.segment; })
+          : Array.from(line);
+        if (glyphs.length <= 1) break;
+        var cut = glyphs.length - 1;
+        while (cut > 1 && ctx.measureText(glyphs.slice(0, cut).join('')).width > maxW) cut--;
+        lines.push(glyphs.slice(0, cut).join(''));
+        line = glyphs.slice(cut).join('');
       }
     });
     if (line) lines.push(line);
     lines = lines.slice(0, 3);
-    if (lines.length === 3) lines[2] = lines[2].slice(0, 14) + '…';
+    if (lines.length === 3) lines[2] = mpClampGraphemes(lines[2], 14) + '…';
     var wMax = 0;
     lines.forEach(function (l) { wMax = Math.max(wMax, ctx.measureText(l).width); });
     var bw = Math.min(368, Math.max(110, wMax + 44));

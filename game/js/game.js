@@ -2510,7 +2510,13 @@
   function cleanPhotoText(value, fallback, maxLen) {
     const text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
     const out = text || fallback || '';
-    return out.length > maxLen ? out.slice(0, Math.max(0, maxLen - 1)) + '…' : out;
+    if (Array.from(out).length <= maxLen) return out;
+    // Cycle 255: truncate on a grapheme boundary, never mid-emoji.
+    const clamp = window.KotobaMultiplayer && window.KotobaMultiplayer.core
+      && window.KotobaMultiplayer.core.clampGraphemes;
+    const cut = clamp ? clamp(out, Math.max(0, maxLen - 1))
+      : Array.from(out).slice(0, Math.max(0, maxLen - 1)).join('');
+    return cut + '…';
   }
   function normalizePhotoMeta(meta) {
     const m = meta || {};

@@ -60,6 +60,29 @@
   var DIARY_SHARE_COOLDOWN_MS = 30000;
   var DIARY_COMMENT_COOLDOWN_MS = 5000;
 
+  // Cycle 255: clamp to at most `max` code points (the server caps
+  // count code points) without splitting a grapheme cluster: a
+  // UTF-16 slice(0, 12) cut an emoji in half and left a lone
+  // surrogate in nicknames, and a code-point cut still split flags,
+  // skin tones and combining marks. Intl.Segmenter where available;
+  // the code-point fallback at least never emits a lone surrogate.
+  function dfClampGraphemes(s, max) {
+    var str = String(s == null ? '' : s);
+    if (!(max > 0)) return '';
+    var cps = Array.from(str);
+    if (cps.length <= max) return str;
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      var out = '', used = 0;
+      for (var part of seg.segment(str)) {
+        var n = Array.from(part.segment).length;
+        if (used + n > max) break;
+        out += part.segment; used += n;
+      }
+      return out;
+    }
+    return cps.slice(0, max).join('');
+  }
   function dfClampText(raw, max, keepNewlines) {
     var s = String(raw == null ? '' : raw)
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ');
@@ -70,9 +93,7 @@
       s = s.replace(/\s+/g, ' ');
     }
     s = s.trim();
-    var chars = Array.from(s);
-    if (chars.length > max) s = chars.slice(0, max).join('').trim();
-    return s;
+    return dfClampGraphemes(s, max).trim();
   }
   // Clean user text for sharing: clamp + profanity filter (the
   // multiplayer core owns the word list; injected so this module
@@ -706,7 +727,7 @@
           || !rec.body.trim() || !isFinite(rec.at)
           || nowMs - rec.at > DF_REPLY_DRAFT_TTL_MS
           || rec.at - nowMs > DF_REPLY_DRAFT_TTL_MS) return;
-      rows.push({ id: id, body: rec.body.slice(0, cap), at: rec.at });
+      rows.push({ id: id, body: dfClampGraphemes(rec.body, cap), at: rec.at });
     });
     rows.sort(function (a, b) { return b.at - a.at; });
     rows.slice(0, DF_REPLY_DRAFT_MAX_ENTRIES).forEach(function (r) {
@@ -719,7 +740,7 @@
     if (!dfIsUuid(targetId) || !isFinite(nowMs)) return out;
     var cap = isFinite(maxBody) && maxBody > 0 ? maxBody : DIARY_COMMENT_MAX;
     if (typeof body === 'string' && body.trim()) {
-      out[targetId] = { body: body.slice(0, cap), at: nowMs };
+      out[targetId] = { body: dfClampGraphemes(body, cap), at: nowMs };
       out = dfReplyDraftsPrune(out, maxBody, nowMs);
     } else {
       delete out[targetId];
@@ -739,6 +760,7 @@
     SHARE_COOLDOWN_MS: DIARY_SHARE_COOLDOWN_MS,
     COMMENT_COOLDOWN_MS: DIARY_COMMENT_COOLDOWN_MS,
     clampText: dfClampText, clean: dfClean, isUuid: dfIsUuid,
+    clampGraphemes: dfClampGraphemes,
     isMissingSchema: dfIsMissingSchema, isRateLimited: dfIsRateLimited,
     isEmbedError: dfIsEmbedError,
     randomToken: dfRandomToken, sha256Hex: dfSha256Hex,
