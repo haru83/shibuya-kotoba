@@ -308,6 +308,8 @@
   const rpgDialogBody = document.getElementById('rpg-dialog-body');
 
   let activePhoneTab = 'home';
+  // Cycle 283: armed postpone confirmation (survives tab re-renders).
+  let postponeArmed = { days: 0, until: 0 };
   let activeLearnSub = 'vocab';
   let learnFilterCat = 'all';
   let learnQuery = '';
@@ -4510,6 +4512,14 @@
       </div>
 
       <div class="phone-card">
+        <strong>${ico('moon')} 복습 일정 미루기</strong>
+        <div class="jlpt-select-row">
+          ${[1, 3, 7].map((d) => `<button type="button" class="tool-pill-btn postpone-opt" data-postpone="${d}">${postponeArmed.days === d && postponeArmed.until > Date.now() ? `정말 +${d}일 미룰까요?` : `+${d}일 미루기`}</button>`).join('')}
+        </div>
+        <p class="card-ex" style="margin:6px 0 0">여행이나 바쁜 주에 쉬어도 복귀 날 예정 복습이 한꺼번에 쌓이지 않게, 예정 카드 ${(Study.getPostponePreview ? Study.getPostponePreview(1).count : 0)}장의 예정일을 통째로 뒤로 옮겨요. 학습 단계 카드와 대기 중인 새 단어는 그대로고, 간격 자체는 바뀌지 않아요. 두 번 눌러야 실행돼요.</p>
+      </div>
+
+      <div class="phone-card">
         <strong>${ico('chart')} 내 시부야 학습 통계</strong>
         <div class="stats-grid">
           <div><span>누적 XP</span><strong>${p.xp}</strong></div>
@@ -4557,6 +4567,26 @@
           ? Study.setFsrsRetention(Number(btn.dataset.retention)) : 0.9;
         Sound.ui();
         toast(`목표 기억률이 ${Math.round(v * 100)}%로 설정됐어요. 다음 복습부터 간격에 반영돼요.`);
+        renderTestSettingsTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.postpone-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = Number(btn.dataset.postpone);
+        if (postponeArmed.days !== d || postponeArmed.until <= Date.now()) {
+          postponeArmed = { days: d, until: Date.now() + 8000 };
+          Sound.ui();
+          renderTestSettingsTab();
+          return;
+        }
+        postponeArmed = { days: 0, until: 0 };
+        const r = Study.postponeReviews ? Study.postponeReviews(d)
+          : { shifted: 0 };
+        Sound.ui();
+        toast(r.shifted > 0
+          ? `예정 복습 ${r.shifted}장을 ${d}일 미뤘어요.`
+          : '미룰 예정 복습이 없어요.');
         renderTestSettingsTab();
       });
     });

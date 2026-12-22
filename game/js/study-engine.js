@@ -422,6 +422,42 @@
     return { entries, invalid, duplicates, overflow, total };
   }
   /*CUSTOM-CORE-END*/
+  // Cycle 283: postpone the whole schedule. A trip or a busy week
+  // meant every due card piled up and landed as one impossible
+  // session on return, with all intervals overshot at once.
+  // Anki players solve this with postpone/vacation add-ons. Only
+  // review-state (and already-promoted new) cards shift, by whole
+  // days, preserving their relative spacing; learning/relearning
+  // steps are minute-scale measurements and stay put so they are
+  // simply due on return, waiting cards keep queueing under the
+  // daily promotion cap, and suspended cards are untouched.
+  // lastReviewAt is deliberately not moved: elapsed time keeps
+  // counting, so FSRS grades the real gap on return instead of
+  // pretending the break never happened.
+  /*POSTPONE-CORE-START*/
+  const POSTPONE_DAY_STEPS = [1, 3, 7];
+  function normalizePostponeDays(value) {
+    const n = Math.floor(Number(value));
+    return POSTPONE_DAY_STEPS.includes(n) ? n : 0;
+  }
+  function postponeDecision(card, days, nowMs) {
+    const d = normalizePostponeDays(days);
+    const now = Number(nowMs);
+    const dueMs = Number(card && card.dueMs);
+    if (!card || card.suspended || card.queueState === 'waiting'
+      || !d || !Number.isFinite(now) || !Number.isFinite(dueMs)) {
+      return { shift: false, newDueMs: NaN };
+    }
+    const state = ['new', 'learning', 'review', 'relearning'].includes(card.state)
+      ? card.state : (card.reps > 0 ? 'review' : 'new');
+    if (state !== 'review' && state !== 'new') {
+      return { shift: false, newDueMs: NaN };
+    }
+    const capMs = now + 365 * 86400000;
+    return { shift: true,
+      newDueMs: Math.min(dueMs + d * 86400000, capMs) };
+  }
+  /*POSTPONE-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
   const CARD_STATES = ['new', 'learning', 'review', 'relearning'];
@@ -4925,6 +4961,37 @@
   function getReviewAheadCount() {
     return getReviewAheadCards(Number.MAX_SAFE_INTEGER).length;
   }
+  // Cycle 283: shift every eligible due date by whole days (see
+  // POSTPONE core). Preview counts without mutating so the UI can
+  // say how many cards move before the player confirms.
+  function getPostponePreview(days) {
+    const d = normalizePostponeDays(days);
+    if (!d) return { days: 0, count: 0 };
+    const nowMs = Date.now();
+    let count = 0;
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item) continue;
+      const dueMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
+      if (postponeDecision({ ...item, dueMs }, d, nowMs).shift) count++;
+    }
+    return { days: d, count };
+  }
+  function postponeReviews(days) {
+    const d = normalizePostponeDays(days);
+    if (!d) return { ok: false, days: 0, shifted: 0 };
+    const nowMs = Date.now();
+    let shifted = 0;
+    for (const item of Object.values(profile.fsrsDeck || {})) {
+      if (!item) continue;
+      const dueMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
+      const decision = postponeDecision({ ...item, dueMs }, d, nowMs);
+      if (!decision.shift) continue;
+      item.nextReviewAt = new Date(decision.newDueMs).toISOString();
+      shifted++;
+    }
+    if (shifted > 0) saveProfile();
+    return { ok: shifted > 0, days: d, shifted };
+  }
   // Cycle 114: deck management. Suspend/resume flips one flag and
   // saves; the FSRS schedule (stability/due/step) is untouched, so
   // resuming a long-suspended card simply makes it due again.
@@ -8500,6 +8567,11 @@
     getReviewAheadCards,
     getReviewAheadCount,
     reviewAheadDecision,
+    getPostponePreview,
+    postponeReviews,
+    postponeDecision,
+    normalizePostponeDays,
+    POSTPONE_DAY_STEPS,
     setCardSuspended,
     searchDeck,
     promoteQueuedWords,

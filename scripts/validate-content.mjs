@@ -6454,6 +6454,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 282 custom-list-import guard checked');
 }
 
+// Cycle 283: postpone the whole review schedule.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function postponeDecision(card, days, nowMs)',
+    'function postponeReviews(days)', 'function getPostponePreview(days)',
+    'POSTPONE_DAY_STEPS = [1, 3, 7]']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 283 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['postpone-opt', '복습 일정 미루기', '정말 +']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 283 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"복습 일정 미루기"', '"미룰 예정 복습이 없어요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 283 entry missing ${key}`);
+  }
+  console.log('cycle 283 postpone-reviews guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -18787,4 +18787,12 @@ window.KotobaLocales.en = {
 "목록 안 중복 ${res.duplicates}개": "${res.duplicates} duplicates in the list",
 "못 넣은 줄 ${res.invalid.length}개 (${res.invalid.map((x) => x.line).join(', ')}번째 줄)": "${res.invalid.length} lines skipped (lines ${res.invalid.map((x) => x.line).join(', ')})",
 "100개를 넘어 ${res.overflow}개는 다음에 넣어주세요": "${res.overflow} over the 100 limit — add them next time",
+"복습 일정 미루기": "Postpone Reviews",
+"+1일 미루기": "Postpone +1 day",
+"+3일 미루기": "Postpone +3 days",
+"+7일 미루기": "Postpone +7 days",
+"정말 +${d}일 미룰까요?": "Really postpone +${d} days?",
+"예정 복습 ${r.shifted}장을 ${d}일 미뤘어요.": "Postponed ${r.shifted} scheduled Reviews by ${d} days.",
+"미룰 예정 복습이 없어요.": "No scheduled Reviews to postpone.",
+"여행이나 바쁜 주에 쉬어도 복귀 날 예정 복습이 한꺼번에 쌓이지 않게, 예정 카드 ${(Study.getPostponePreview ? Study.getPostponePreview(1).count : 0)}장의 예정일을 통째로 뒤로 옮겨요. 학습 단계 카드와 대기 중인 새 단어는 그대로고, 간격 자체는 바뀌지 않아요. 두 번 눌러야 실행돼요.": "Shift the due dates of ${(Study.getPostponePreview ? Study.getPostponePreview(1).count : 0)} scheduled cards so a trip or busy week does not pile every Review onto your first day back. Learning-step cards and waiting new words stay put, and intervals themselves do not change. Tap twice to confirm.",
 };
