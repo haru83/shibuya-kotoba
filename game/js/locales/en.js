@@ -5538,6 +5538,8 @@ window.KotobaLocales.en = {
 "파일을 읽을 수 없어요.": "Couldn't read the file.",
 "저장 파일(.json)만 가져올 수 있어요.": "Only save files (.json) can be imported.",
 "저장 파일을 찾았어요. 설정에서 확인해 주세요.": "Save file found. Check it in Settings.",
+"저장 코드를 찾았어요. 설정에서 확인해 주세요.": "Save code found. Check it in Settings.",
+"저장 코드나 저장 파일을 복사한 뒤 게임 화면에서 붙여넣기(Ctrl/⌘+V)해도 가져올 수 있어요.": "You can also copy a save code or save file and paste it (Ctrl/⌘+V) on the game screen to import it.",
 "파일이 너무 커요.": "File is too large.",
 "파트너": "partner",
 "파트너 유대 포인트(최고 품종)": "Partner Bond Points (best breed)",

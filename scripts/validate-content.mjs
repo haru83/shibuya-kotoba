@@ -6177,6 +6177,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 268 file-drop guard checked');
 }
 
+// Cycle 269: paste import (Ctrl/⌘+V save code / copied file)
+// without the permission-gated clipboard.readText() path.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function pasteImportDecision(ctx)',
+    "document.addEventListener('paste'",
+    '_pasteImportDecision: pasteImportDecision',
+    'offerImport(parsed, btnSavePaste || btnSaveImport)',
+    'save-import-floating']) {
+    if (!game.includes(marker)) fatal.push(`game/js/game.js: cycle 269 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  if (!en.includes('"저장 코드를 찾았어요. 설정에서 확인해 주세요.": "Save code found. Check it in Settings."')) {
+    fatal.push('game/js/locales/en.js: cycle 269 paste label missing');
+  }
+  console.log('cycle 269 paste-import guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

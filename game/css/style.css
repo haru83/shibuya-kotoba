@@ -4443,7 +4443,6 @@ body .ending-stats > div {
 }
 body .ending-stats span { color: var(--ink-soft); font-weight: 700; }
 body .ending-stats strong { color: var(--ink); font-weight: 800; }
-
 /* Settings, ougi, death and photo surfaces use the same materials. */
 body .controls-panel {
   width: 248px;
@@ -4454,6 +4453,7 @@ body .controls-panel {
   border-radius: 20px;
   box-shadow: var(--shadow-card);
 }
+body .controls-panel.save-import-floating { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 80; max-height: calc(100dvh - 24px); overflow-y: auto; pointer-events: auto; } /* cycle 269 title float */
 body .controls-title {
   color: var(--matcha-deep);
   font-weight: 800;

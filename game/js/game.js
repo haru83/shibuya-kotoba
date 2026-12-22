@@ -1192,6 +1192,35 @@
     return m ? 'Digit' + m[1] : c;
   }
   /*NUMPAD-KEY-CORE-END*/
+  // Cycle 269: paste import. The only code-import path was the
+  // "저장 코드 붙여넣기" button calling navigator.clipboard
+  // .readText(), which is permission-gated: Firefox needs the
+  // clipboard-read permission, Safari shows its own paste prompt
+  // and can reject, and a copied save FILE cannot be read that
+  // way at all. A paste event hands the clipboard over with no
+  // permission prompt, so Ctrl/⌘+V anywhere outside a text field
+  // now routes a save code (or copied .json file) into the same
+  // offerImport confirm flow. Editable targets keep native
+  // paste; anything that does not look like a save envelope is
+  // ignored silently so a stray paste never opens the panel.
+  /*PASTE-IMPORT-CORE-START*/
+  function pasteImportDecision(ctx) {
+    const c = ctx || {};
+    if (c.editable) return 'allow';
+    if (c.hasFiles) return 'file';
+    const text = String(c.text || '').trim();
+    const max = Number(c.maxBytes);
+    if (text.length < 2) return 'ignore';
+    if (Number.isFinite(max) && max > 0 && text.length > max) {
+      return 'ignore';
+    }
+    if (text[0] !== '{' || text[text.length - 1] !== '}') {
+      return 'ignore';
+    }
+    if (text.indexOf('"shibuya-kotoba"') === -1) return 'ignore';
+    return 'text';
+  }
+  /*PASTE-IMPORT-CORE-END*/
   // Cycle 206: reading a long dialogue, lesson or diary entry means
   // no touches for a while, so the phone auto-locked mid-read (and
   // on iOS the return trip can reload the page). Hold a screen wake
@@ -8107,14 +8136,42 @@
   // picker. Open the controls panel so the confirm button and
   // status line are visible; nothing is overwritten until the
   // player presses it, exactly like the picker path.
-  function handleSaveDrop(detail) {
-    window.KotobaPendingSaveDrop = null;
-    if (!detail) return;
+  // The panel lives inside the HUD layer, which is hidden on the
+  // title screen -- exactly where a player transferring devices
+  // pastes/drops a save. Float it on <body> while the HUD is
+  // hidden and put it back when it closes.
+  let savePanelHome = null;
+  function openSaveImportPanel() {
     const panel = document.getElementById('controls-panel');
-    if (panel && panel.classList.contains('hidden')) {
+    if (!panel) return;
+    if (hudLayer && hudLayer.classList.contains('hidden')
+      && panel.parentNode !== document.body) {
+      savePanelHome = { parent: panel.parentNode, next: panel.nextSibling };
+      document.body.appendChild(panel);
+      panel.classList.add('save-import-floating');
+      new MutationObserver(() => {
+        if (!panel.classList.contains('hidden') || !savePanelHome) return;
+        panel.classList.remove('save-import-floating');
+        savePanelHome.parent.insertBefore(panel, savePanelHome.next);
+        savePanelHome = null;
+      }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (panel.classList.contains('hidden')) {
       panel.classList.remove('hidden');
       if (typeof renderSaveGuide === 'function') renderSaveGuide();
     }
+  }
+  function revealSaveImportStatus(btn) {
+    const statusEl = document.getElementById('save-transfer-status');
+    if (btn) btn.focus({ preventScroll: true });
+    const panel = document.getElementById('controls-panel');
+    if (panel) panel.scrollTop = panel.scrollHeight;
+    else if (statusEl) statusEl.scrollIntoView({ block: 'end' });
+  }
+  function handleSaveDrop(detail) {
+    window.KotobaPendingSaveDrop = null;
+    if (!detail) return;
+    openSaveImportPanel();
     if (detail.rejected || !detail.file) {
       setSaveStatus('저장 파일(.json)만 가져올 수 있어요.');
       showToast('저장 파일(.json)만 가져올 수 있어요');
@@ -8129,6 +8186,7 @@
     f.text().then((t) => {
       try {
         offerImport(JSON.parse(t), btnSaveImport);
+        revealSaveImportStatus(btnSaveImport);
         showToast('저장 파일을 찾았어요. 설정에서 확인해 주세요.');
       }
       catch (e) {
@@ -8142,6 +8200,43 @@
   if (window.KotobaPendingSaveDrop) {
     handleSaveDrop(window.KotobaPendingSaveDrop);
   }
+  // Cycle 269: Ctrl/⌘+V paste import (see pasteImportDecision).
+  // Only a payload that fully validates opens the panel and arms
+  // the overwrite button; every other paste is left alone.
+  document.addEventListener('paste', (e) => {
+    const el = e.target;
+    const editable = !!(el && (isTextEntryTarget(
+      el.tagName, el.type, el.isContentEditable)
+      || String(el.tagName || '').toUpperCase() === 'SELECT'));
+    const cd = e.clipboardData;
+    const files = cd && cd.files;
+    const decision = pasteImportDecision({
+      editable,
+      hasFiles: !!(files && files.length),
+      text: cd && typeof cd.getData === 'function'
+        ? cd.getData('text') : '',
+      maxBytes: SAVE_MAX_BYTES
+    });
+    if (decision === 'file') {
+      const pick = window.KotobaDropGuard
+        && window.KotobaDropGuard._pickSaveDropFile;
+      const file = pick ? pick(files) : null;
+      if (!file) return;
+      e.preventDefault();
+      handleSaveDrop({ file });
+      return;
+    }
+    if (decision !== 'text') return;
+    let parsed = null;
+    try { parsed = JSON.parse(cd.getData('text').trim()); }
+    catch (err) { return; }
+    if (!validateSavePayload(parsed)) return;
+    e.preventDefault();
+    openSaveImportPanel();
+    offerImport(parsed, btnSavePaste || btnSaveImport);
+    revealSaveImportStatus(btnSavePaste || btnSaveImport);
+    showToast('저장 코드를 찾았어요. 설정에서 확인해 주세요.');
+  });
   // Cycle 52: pre-import snapshot restore UI. The snapshot existed
   // since cycle 22 but had no way back short of the dev console.
   const btnSaveRestore = document.getElementById('btn-save-restore');
@@ -9596,6 +9691,7 @@
     _modifierShortcutDecision: modifierShortcutDecision,
     _worldKeyLayerDecision: worldKeyLayerDecision,
     _numpadCodeDecision: numpadCodeDecision,
+    _pasteImportDecision: pasteImportDecision,
     _titleOrbitStep: titleOrbitStep,
     _titleOrbitAngle: () => titleOrbitAngle,
     _padIdentityKey: padIdentityKey,
