@@ -5288,6 +5288,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 227 voice watchdog guard checked');
 }
 
+
+// Cycle 228: community write + SDK-load timeout — reads timed out
+// but writes and the SDK script load could hang forever on a
+// stalled connection (disabled send buttons, feed/board/multiplayer
+// stuck connecting). Guard: write wraps + deduped timed SDK load
+// stay in diary-feed.js, board.js and multiplayer.js.
+{
+  const diary = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  for (const [name, src, markers] of [
+    ['diary-feed.js', diary, ['dfIsTimeout', 'sdkPromise',
+      'dfWithTimeout(this.hashFn(token)', 'dfWithTimeout(this.client.rpc']],
+    ['board.js', board, ['bdIsTimeout', 'sdkPromise',
+      'bdWithTimeout(this.h.sha256Hex(token)', 'bdWithTimeout(this.client.rpc']],
+    ['multiplayer.js', mp, ['sdkPromise', 'loadSupabaseSdk']],
+  ]) {
+    for (const marker of markers) {
+      if (!src.includes(marker)) {
+        fatal.push(`${name}: cycle 228 marker missing ${marker}`);
+      }
+    }
+    if ((src.match(/sdkPromise = null/g) || []).length < 1) {
+      fatal.push(`${name}: cycle 228 SDK load must reset its cache on failure`);
+    }
+  }
+  console.log('cycle 228 community timeout guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -1,3 +1,6 @@
+// Cycle 228: write + SDK-load timeout (see diary-feed.js) —
+// createPost/answer/helpful/rpc and the SDK script load could hang
+// forever on a stalled connection, leaving submit buttons disabled.
 // Cycle 198: exact answer/helpful counts — the side queries were
 // capped at 1000 rows, undercounting once a page passed 1000
 // combined answers/helpful marks and possibly unsetting
@@ -71,13 +74,27 @@
       helpedByMe: false
     };
   }
+  // Cycle 228: coded timeout + timer cleanup (see diary-feed.js).
   function bdWithTimeout(promise, ms) {
-    return Promise.race([
-      promise,
-      new Promise(function (_, reject) {
-        setTimeout(function () { reject(new Error('timeout')); }, ms);
-      })
-    ]);
+    var timer = null;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        var e = new Error('timeout');
+        e.code = 'timeout';
+        reject(e);
+      }, ms);
+    });
+    return Promise.race([promise, timeout]).then(function (v) {
+      clearTimeout(timer);
+      return v;
+    }, function (e) {
+      clearTimeout(timer);
+      throw e;
+    });
+  }
+  function bdIsTimeout(error) {
+    return !!(error && (error.code === 'timeout' ||
+      error.message === 'timeout'));
   }
   // opts: { client, helpers, authorId, getNickname, filterFn, now }
   function BoardClient(opts) {
@@ -93,6 +110,7 @@
     this.lastAnswerAt = 0;
   }
   BoardClient.prototype._fail = function (error) {
+    if (bdIsTimeout(error)) return { ok: false, reason: 'timeout', error: error };
     if (this.h.isMissingSchema(error)) return { ok: false, reason: 'preparing' };
     if (this.h.isRateLimited(error)) return { ok: false, reason: 'rate' };
     return { ok: false, reason: 'error', error: error };
@@ -217,7 +235,7 @@
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
     var token = this.h.randomToken();
-    return this.h.sha256Hex(token).then(function (hash) {
+    return bdWithTimeout(this.h.sha256Hex(token).then(function (hash) {
       return self.client.from('board_posts').insert({
         author_id: self.authorId,
         nickname: self.h.clampText(self.getNickname(), 12, false) || '게스트',
@@ -230,7 +248,7 @@
       if (res.error) return self._fail(res.error);
       self.lastPostAt = self.now();
       return { ok: true, id: res.data && res.data.id, token: token };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   BoardClient.prototype.answer = function (postId, rawBody) {
     var self = this;
@@ -241,7 +259,7 @@
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
     var token = this.h.randomToken();
-    return this.h.sha256Hex(token).then(function (hash) {
+    return bdWithTimeout(this.h.sha256Hex(token).then(function (hash) {
       return self.client.from('board_answers').insert({
         post_id: postId,
         author_id: self.authorId,
@@ -261,14 +279,14 @@
         }, self.h, self.filterFn),
         token: token
       };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   BoardClient.prototype._rpc = function (name, args) {
     var self = this;
-    return this.client.rpc(name, args).then(function (res) {
+    return bdWithTimeout(this.client.rpc(name, args).then(function (res) {
       if (res.error) return self._fail(res.error);
       return { ok: true, removed: res.data === true, data: res.data };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   BoardClient.prototype.deletePost = function (postId, token) {
     if (!this.h.isUuid(postId) || !token) return Promise.resolve({ ok: false, reason: 'invalid' });
@@ -290,7 +308,7 @@
   BoardClient.prototype.helpful = function (answerId, authorSecret) {
     var self = this;
     if (!this.h.isUuid(answerId)) return Promise.resolve({ ok: false, reason: 'invalid' });
-    return this.h.sha256Hex(authorSecret).then(function (hash) {
+    return bdWithTimeout(this.h.sha256Hex(authorSecret).then(function (hash) {
       return self.client.from('board_helpful').insert({
         answer_id: answerId, author_id: self.authorId, author_token_hash: hash
       });
@@ -300,7 +318,7 @@
         return self._fail(res.error);
       }
       return { ok: true };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   BoardClient.prototype.unhelpful = function (answerId, authorSecret) {
     if (!this.h.isUuid(answerId)) return Promise.resolve({ ok: false, reason: 'invalid' });
@@ -317,6 +335,7 @@
     ANSWER_COOLDOWN_MS: BOARD_ANSWER_COOLDOWN_MS,
     KINDS: BOARD_KINDS, kind: bdKind,
     decodePost: bdDecodePost, decodeAnswer: bdDecodeAnswer,
+    withTimeout: bdWithTimeout, isTimeout: bdIsTimeout,
     Client: BoardClient
   };
   /*BOARD-CORE-END*/
@@ -386,16 +405,41 @@
     var vm = document.currentScript && document.currentScript.src.match(/[?&]v=([^&]+)/);
     if (vm) scriptVersion = '?v=' + vm[1];
   } catch (e) { /* unversioned */ }
+  // Cycle 228: deduped in-flight load with timeout + retry reset
+  // (see diary-feed.js loadSdk).
+  var sdkPromise = null;
+  var sdkAttempt = 0;
   function loadSdk() {
     if (window.supabase && window.supabase.createClient) return Promise.resolve();
-    return new Promise(function (resolve, reject) {
+    if (sdkPromise) return sdkPromise;
+    sdkPromise = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = 'js/lib/supabase.min.js' + scriptVersion;
+      var settled = false;
+      var timer = setTimeout(function () { fail(new Error('timeout')); }, 10000);
+      function fail(e) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sdkPromise = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(e);
+      }
+      // Cycle 228: cache-bust retries — a fresh element with the
+      // same URL can join the stalled fetch instead of refetching.
+      s.src = 'js/lib/supabase.min.js' + scriptVersion +
+        (sdkAttempt ? (scriptVersion ? '&r=' : '?r=') + sdkAttempt : '');
+      sdkAttempt++;
       s.async = true;
-      s.onload = resolve;
-      s.onerror = function () { reject(new Error('supabase sdk load failed')); };
+      s.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      s.onerror = function () { fail(new Error('supabase sdk load failed')); };
       document.head.appendChild(s);
     });
+    return sdkPromise;
   }
   function makeClient(client) {
     var mpCore = window.KotobaMultiplayer && window.KotobaMultiplayer.core;

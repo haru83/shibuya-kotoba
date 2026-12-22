@@ -1268,18 +1268,45 @@
     var m = document.currentScript && document.currentScript.src.match(/[?&]v=([^&]+)/);
     if (m) scriptVersion = '?v=' + m[1];
   } catch (e) { /* unversioned */ }
+  // Cycle 228: deduped in-flight load with timeout. A stalled
+  // script previously left status 'connecting' forever, so the
+  // retry path (scheduleRetry) never ran. On timeout/error the
+  // cache + element clear and connect()'s catch schedules a retry.
+  var sdkPromise = null;
+  var sdkAttempt = 0;
   function loadSupabaseSdk() {
     if (window.supabase && window.supabase.createClient) return Promise.resolve();
-    return new Promise(function (resolve, reject) {
+    if (sdkPromise) return sdkPromise;
+    sdkPromise = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
+      var settled = false;
+      var timer = setTimeout(function () { fail(new Error('timeout')); }, 10000);
+      function fail(e) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sdkPromise = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(e);
+      }
       // Vendored locally (js/lib/supabase.min.js): no CDN dependency,
       // works offline after first fetch, lazy so boot pays nothing.
-      s.src = 'js/lib/supabase.min.js' + scriptVersion;
+      // Cycle 228: cache-bust retries — a fresh element with the
+      // same URL can join the stalled fetch instead of refetching.
+      s.src = 'js/lib/supabase.min.js' + scriptVersion +
+        (sdkAttempt ? (scriptVersion ? '&r=' : '?r=') + sdkAttempt : '');
+      sdkAttempt++;
       s.async = true;
-      s.onload = resolve;
-      s.onerror = function () { reject(new Error('supabase sdk load failed')); };
+      s.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      s.onerror = function () { fail(new Error('supabase sdk load failed')); };
       document.head.appendChild(s);
     });
+    return sdkPromise;
   }
   function presenceMeta() {
     var gear = [];

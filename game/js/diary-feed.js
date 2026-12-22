@@ -1,3 +1,10 @@
+// Cycle 228: community write + SDK-load timeout — reads already
+// timed out (dfWithTimeout) but writes (share/comment/like/delete)
+// and the SDK script load did not, so a stalled connection left
+// send buttons disabled and the feed/board/multiplayer stuck in
+// "connecting/loading" until reload. Writes now share the read
+// timeout; the SDK load dedupes in-flight callers, times out, and
+// clears its cache so a retry appends a fresh script.
 // Cycle 198: exact feed counts — side queries capped at 1000 rows
 // (explicit limit, or PostgREST's default max) undercounted likes/
 // comments once a page's diaries passed 1000 combined, and could
@@ -236,13 +243,28 @@
     };
   }
 
+  // Cycle 228: reject with a coded timeout so _fail can tell a
+  // stall apart from a server error; clear the timer on settle.
   function dfWithTimeout(promise, ms) {
-    return Promise.race([
-      promise,
-      new Promise(function (_, reject) {
-        setTimeout(function () { reject(new Error('timeout')); }, ms);
-      })
-    ]);
+    var timer = null;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        var e = new Error('timeout');
+        e.code = 'timeout';
+        reject(e);
+      }, ms);
+    });
+    return Promise.race([promise, timeout]).then(function (v) {
+      clearTimeout(timer);
+      return v;
+    }, function (e) {
+      clearTimeout(timer);
+      throw e;
+    });
+  }
+  function dfIsTimeout(error) {
+    return !!(error && (error.code === 'timeout' ||
+      error.message === 'timeout'));
   }
   // Client over a supabase-js-like client (mocked in stub tests).
   // opts: { client, authorId, getNickname, filterFn, hashFn,
@@ -261,6 +283,7 @@
     this.lastCommentAt = 0;
   }
   DiaryFeedClient.prototype._fail = function (error) {
+    if (dfIsTimeout(error)) return { ok: false, reason: 'timeout', error: error };
     if (dfIsMissingSchema(error)) return { ok: false, reason: 'preparing' };
     if (dfIsRateLimited(error)) return { ok: false, reason: 'rate' };
     return { ok: false, reason: 'error', error: error };
@@ -375,7 +398,7 @@
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
     var token = dfRandomToken(this.randomBytes);
-    return this.hashFn(token).then(function (hash) {
+    return dfWithTimeout(this.hashFn(token).then(function (hash) {
       var score = entry && typeof entry.score === 'number' && Number.isFinite(entry.score)
         ? Math.max(0, Math.min(100, Math.round(entry.score))) : null;
       return self.client.from('diaries').insert({
@@ -390,7 +413,7 @@
       if (res.error) return self._fail(res.error);
       self.lastShareAt = self.now();
       return { ok: true, id: res.data && res.data.id, token: token };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   DiaryFeedClient.prototype.comment = function (diaryId, rawBody) {
     var self = this;
@@ -402,7 +425,7 @@
       return Promise.resolve({ ok: false, reason: 'cooldown' });
     }
     var token = dfRandomToken(this.randomBytes);
-    return this.hashFn(token).then(function (hash) {
+    return dfWithTimeout(this.hashFn(token).then(function (hash) {
       return self.client.from('diary_comments').insert({
         diary_id: diaryId,
         author_id: self.authorId,
@@ -422,12 +445,12 @@
         }, self.filterFn),
         token: token
       };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   DiaryFeedClient.prototype.like = function (diaryId, authorSecret) {
     var self = this;
     if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
-    return this.hashFn(authorSecret).then(function (hash) {
+    return dfWithTimeout(this.hashFn(authorSecret).then(function (hash) {
       return self.client.from('diary_likes').insert({
         diary_id: diaryId, author_id: self.authorId, author_token_hash: hash
       });
@@ -438,37 +461,37 @@
         return self._fail(res.error);
       }
       return { ok: true };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   DiaryFeedClient.prototype.unlike = function (diaryId, authorSecret) {
     var self = this;
     if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
-    return this.client.rpc('unlike_diary', {
+    return dfWithTimeout(this.client.rpc('unlike_diary', {
       p_diary_id: diaryId, p_author_id: this.authorId, p_token: authorSecret
     }).then(function (res) {
       if (res.error) return self._fail(res.error);
       return { ok: true, removed: res.data === true };
-    }).catch(function (e) { return self._fail(e); });
+    }).catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   DiaryFeedClient.prototype.deleteDiary = function (diaryId, token) {
     var self = this;
     if (!dfIsUuid(diaryId) || !token) return Promise.resolve({ ok: false, reason: 'invalid' });
-    return this.client.rpc('delete_diary', { p_id: diaryId, p_token: token })
+    return dfWithTimeout(this.client.rpc('delete_diary', { p_id: diaryId, p_token: token })
       .then(function (res) {
         if (res.error) return self._fail(res.error);
         return { ok: true, removed: res.data === true };
       })
-      .catch(function (e) { return self._fail(e); });
+      .catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
   DiaryFeedClient.prototype.deleteComment = function (commentId, token) {
     var self = this;
     if (!dfIsUuid(commentId) || !token) return Promise.resolve({ ok: false, reason: 'invalid' });
-    return this.client.rpc('delete_diary_comment', { p_id: commentId, p_token: token })
+    return dfWithTimeout(this.client.rpc('delete_diary_comment', { p_id: commentId, p_token: token })
       .then(function (res) {
         if (res.error) return self._fail(res.error);
         return { ok: true, removed: res.data === true };
       })
-      .catch(function (e) { return self._fail(e); });
+      .catch(function (e) { return self._fail(e); }), this.timeoutMs).catch(function (e) { return self._fail(e); });
   };
 
   var DiaryCore = {
@@ -486,6 +509,7 @@
     cursorFilterAsc: dfCursorFilterAsc,
     mergePage: dfMergePage, mergePageAsc: dfMergePageAsc,
     embeddedCount: dfEmbeddedCount, sideCounts: dfSideCounts,
+    withTimeout: dfWithTimeout, isTimeout: dfIsTimeout,
     Client: DiaryFeedClient
   };
   /*DIARY-CORE-END*/
@@ -568,16 +592,42 @@
     var vm = document.currentScript && document.currentScript.src.match(/[?&]v=([^&]+)/);
     if (vm) scriptVersion = '?v=' + vm[1];
   } catch (e) { /* unversioned */ }
+  // Cycle 228: one in-flight load shared by all callers; a stalled
+  // script (neither load nor error) times out and clears the cache
+  // + element so the next attempt retries instead of hanging.
+  var sdkPromise = null;
+  var sdkAttempt = 0;
   function loadSdk() {
     if (window.supabase && window.supabase.createClient) return Promise.resolve();
-    return new Promise(function (resolve, reject) {
+    if (sdkPromise) return sdkPromise;
+    sdkPromise = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = 'js/lib/supabase.min.js' + scriptVersion;
+      var settled = false;
+      var timer = setTimeout(function () { fail(new Error('timeout')); }, 10000);
+      function fail(e) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sdkPromise = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(e);
+      }
+      // Cycle 228: cache-bust retries — a fresh element with the
+      // same URL can join the stalled fetch instead of refetching.
+      s.src = 'js/lib/supabase.min.js' + scriptVersion +
+        (sdkAttempt ? (scriptVersion ? '&r=' : '?r=') + sdkAttempt : '');
+      sdkAttempt++;
       s.async = true;
-      s.onload = resolve;
-      s.onerror = function () { reject(new Error('supabase sdk load failed')); };
+      s.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      s.onerror = function () { fail(new Error('supabase sdk load failed')); };
       document.head.appendChild(s);
     });
+    return sdkPromise;
   }
   function ensureClient() {
     if (!configured) return Promise.reject(new Error('unconfigured'));
