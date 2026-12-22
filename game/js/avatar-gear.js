@@ -244,13 +244,29 @@
   function applyToHero(hero, equipped, THREE, Toon) {
     if (!hero || !hero.root || !THREE) return false;
     if (hero._gearGroup) { disposeGroup(hero._gearGroup); hero._gearGroup = null; }
+    // Cycle 192: gear attached to animated parents (katanaGroup,
+    // boots) lives outside _gearGroup, so track and dispose it too.
+    if (hero._gearAttached) {
+      hero._gearAttached.forEach(disposeGroup);
+      hero._gearAttached = null;
+    }
     // Restore recolored base parts before applying the new set.
     [hero.jacket, hero.armL, hero.armR, hero.leftLeg, hero.rightLeg,
      hero.lBoot, hero.rBoot].forEach(restoreColor);
     var eq = decodeEquipped(encodeEquipped(equipped));
     var group = new THREE.Group();
     hero._gearGroup = group;
+    hero._gearAttached = [];
     hero.root.add(group);
+    // Attach a gear subgroup to an animated parent so it follows
+    // the swing; falls back to the static _gearGroup offset.
+    function attached(parent, x, y, z) {
+      var g = new THREE.Group();
+      g.position.set(x || 0, y || 0, z || 0);
+      if (parent) { parent.add(g); hero._gearAttached.push(g); }
+      else group.add(g);
+      return g;
+    }
     function mesh(geo, color, parent, x, y, z) {
       var m = Toon && Toon.makeOutlinedMesh
         ? Toon.makeOutlinedMesh(geo, color, {}, 1.08)
@@ -330,9 +346,15 @@
       } else if (slot === 'shoes') {
         setColor(hero.lBoot, c); setColor(hero.rBoot, c);
         if (look.kind === 'wingshoes') {
-          [-1, 1].forEach(function (s) {
-            var w = mesh(new THREE.ConeGeometry(0.09, 0.34, 6), a, group,
-              s * 0.36, 0.22, -0.05);
+          // Cycle 192: wings ride the boots (leg children) so they
+          // follow the walk/jump/sit leg swing instead of floating
+          // at a root-fixed offset. Boot-local offsets reproduce
+          // the previous world position at rest.
+          [[-1, hero.lBoot], [1, hero.rBoot]].forEach(function (pair) {
+            var s = pair[0];
+            var wg2 = attached(pair[1], s * 0.16, 0.06, -0.11);
+            if (!pair[1]) wg2.position.set(s * 0.36, 0.22, -0.05);
+            var w = mesh(new THREE.ConeGeometry(0.09, 0.34, 6), a, wg2, 0, 0, 0);
             w.rotation.z = s * 1.9;
           });
         }
@@ -362,10 +384,21 @@
           });
         }
       } else if (slot === 'weapon') {
-        var wg = new THREE.Group(); wg.position.set(0.52, 1.05, 0.32); group.add(wg);
+        // Cycle 192: weapon gear rides katanaGroup (under the
+        // slash-animated weaponPivot) and wraps the real blade
+        // (y 1.02, 1.62 long), so it reads as one glowing katana
+        // and swings with the attack instead of floating beside
+        // it as a second root-fixed sword.
+        var onKatana = !!hero.katanaGroup;
+        var wg = attached(hero.katanaGroup, 0, 0, 0);
+        if (!onKatana) wg.position.set(0.52, 1.05, 0.32);
         if (look.kind === 'charm') {
-          mesh(new THREE.SphereGeometry(0.11, 8, 6), c, wg, 0, 0, 0);
-          mesh(new THREE.SphereGeometry(0.06, 8, 6), a, wg, 0, 0.14, 0);
+          var cy = onKatana ? 0.08 : 0;
+          mesh(new THREE.SphereGeometry(0.11, 8, 6), c, wg, 0.14, cy, 0);
+          mesh(new THREE.SphereGeometry(0.06, 8, 6), a, wg, 0.14, cy + 0.14, 0);
+        } else if (onKatana) {
+          mesh(new THREE.BoxGeometry(0.1, 1.66, 0.2), c, wg, 0, 1.02, 0);
+          mesh(new THREE.BoxGeometry(0.24, 0.06, 0.24), a, wg, 0, 0.2, 0);
         } else {
           var glow = mesh(new THREE.BoxGeometry(0.07, 1.5, 0.16), c, wg, 0, 0.75, 0);
           glow.rotation.z = -0.12;

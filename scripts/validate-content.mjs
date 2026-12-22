@@ -4346,6 +4346,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 191 canvas label i18n checked (shop signs, banner, photo card, pack coverage)');
 }
 
+// Cycle 192: animated gear must ride its animated parent. Weapon
+// glow/charm attach to katanaGroup (slash weaponPivot) and wing
+// shoes to the boots (leg swing); attached nodes are tracked in
+// _gearAttached so re-equip disposes them instead of leaking.
+{
+  const gear = readFileSync(join(root, 'game', 'js', 'avatar-gear.js'), 'utf8');
+  if (!gear.includes('attached(hero.katanaGroup')) {
+    fatal.push('avatar-gear.js: cycle 192 weapon gear must attach to katanaGroup');
+  }
+  if (!gear.includes('hero.lBoot') || !gear.includes('hero.rBoot') ||
+      !gear.includes('attached(pair[1]')) {
+    fatal.push('avatar-gear.js: cycle 192 wing shoes must attach to boots');
+  }
+  if (!gear.includes('_gearAttached')) {
+    fatal.push('avatar-gear.js: cycle 192 attached gear disposal tracking missing');
+  }
+  console.log('cycle 192 gear animation sync checked (katana/boot attach, disposal)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
