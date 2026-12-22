@@ -335,6 +335,7 @@
   let customEditKey = ''; // cycle 281: deck key being edited, '' = adding
   let customDeleteKey = ''; // cycle 281: two-step delete arm
   let customListDraft = ''; // cycle 282: pasted word list, survives re-renders
+  let sharedWordNotice = false; // cycle 288: share-target prefill awaiting a meaning
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
   let achCatFilter = 'all'; // cycle 164: achievement category chips
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
@@ -2293,6 +2294,7 @@
       </search>
       <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}${leeches ? chip('leech', `자주 잊음 (${leeches})`) : ''}</div>
       <div id="deck-list">${deckListHtml()}</div>
+      ${sharedWordNotice ? '<p class="deck-note">공유받은 내용을 채워뒀어요. 뜻을 적고 추가해 주세요.</p>' : ''}
       <p class="deck-note">게임 밖에서 만난 단어도 직접 넣을 수 있어요. 단어와 뜻은 필수, 읽기는 가나로 적어주세요. 내가 넣은 단어는 목록에서 수정·삭제할 수 있어요.</p>
       <div class="custom-word-form">
         <label class="visually-hidden" for="custom-word-input">추가할 일본어 단어</label>
@@ -2393,6 +2395,7 @@
           if (customEditKey === key) {
             customEditKey = '';
             customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
+            sharedWordNotice = false;
           }
           if (reviewSession && reviewSession.queue.includes(key)) {
             const wasHead = reviewSession.queue[0] === key;
@@ -6407,6 +6410,21 @@
 
   window.addEventListener('kotoba:study-ready', () => {
     if (window.KotobaGame) window.KotobaGame.updateHudBars();
+  });
+
+  // Cycle 288: share-target prefill from pwa-install. Only the
+  // draft is filled; adding still needs the player's meaning + tap.
+  window.addEventListener('kotoba:shared-word', (e) => {
+    const d = e && e.detail;
+    if (!d || (!d.word && !d.exampleJa)) return;
+    customWordDraft = { word: d.word || '', reading: '', meaning: '', exampleJa: d.exampleJa || '' };
+    customEditKey = '';
+    customDeleteKey = '';
+    deckManageOpen = true;
+    sharedWordNotice = true;
+    const modal = document.getElementById('phone-modal');
+    if (activePhoneTab === 'review'
+      && modal && !modal.classList.contains('hidden')) renderReviewTab();
   });
 
   window.KotobaUI = {

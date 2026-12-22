@@ -144,6 +144,57 @@
     if (!o.supported) return 'unsupported';
     return o.active ? 'exit' : 'enter';
   }
+  // Cycle 288: Web Share Target. Custom words (cycles 280-282)
+  // could only start inside the game, so a word met in a browser,
+  // dictionary or chat app had to be retyped. An installed app now
+  // appears in the OS share sheet; the shared text lands here as
+  // share_title/share_text/share_url. A short Japanese token
+  // prefills the word field, a sentence prefills the example field
+  // (never guess which word inside it the player meant), and
+  // nothing is added until the player writes the meaning and taps
+  // add -- a share must not silently grow the deck.
+  function launchParam(search, key) {
+    var pairs = String(search || '').replace(/^\?/, '').split('&');
+    for (var i = 0; i < pairs.length; i++) {
+      var eq = pairs[i].indexOf('=');
+      if ((eq < 0 ? pairs[i] : pairs[i].slice(0, eq)) !== key) continue;
+      var value = eq < 0 ? '' : pairs[i].slice(eq + 1);
+      try { value = decodeURIComponent(value.replace(/\+/g, ' ')); } catch (e) { /* keep raw */ }
+      return value;
+    }
+    return '';
+  }
+  function cleanSharedText(value) {
+    return String(value || '')
+      .replace(/https?:\/\/\S+/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^[\s「『“”"'()\[\]]+|[\s」』“”"'()\[\]]+$/g, '');
+  }
+  function sharedWordDecision(search) {
+    var text = cleanSharedText(launchParam(search, 'share_text'));
+    if (!/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(text)) {
+      text = cleanSharedText(launchParam(search, 'share_title'));
+    }
+    if (!/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(text)) return null;
+    var chars = Array.from(text);
+    var sentence = /\s/.test(text) || /[。！？!?、]/.test(text) || chars.length > 30;
+    if (!sentence) return { kind: 'word', word: text, exampleJa: '' };
+    return { kind: 'sentence', word: '', exampleJa: chars.slice(0, 300).join('') };
+  }
+  // Drop the share params (and any go) after routing so a refresh
+  // or copied URL does not re-prefill the form; other params
+  // (debug, nosw) survive verbatim.
+  function stripShareParams(search) {
+    var raw = String(search || '').replace(/^\?/, '');
+    if (!raw) return '';
+    var drop = { share_title: 1, share_text: 1, share_url: 1, go: 1 };
+    var kept = raw.split('&').filter(function (pair) {
+      var eq = pair.indexOf('=');
+      return !drop[eq < 0 ? pair : pair.slice(0, eq)];
+    });
+    return kept.length ? '?' + kept.join('&') : '';
+  }
   /*PWA-INSTALL-CORE-END*/
 
   function loadState() {
@@ -331,7 +382,7 @@
     }
     render();
     syncDueBadge();
-    runShortcut();
+    if (sharedWord) runSharedWord(); else runShortcut();
   }
 
   // Capture early: the browser may fire this before the title settles.
@@ -454,6 +505,70 @@
     }, 250);
   }
 
+  // Cycle 288: route a share-target launch into the deck form.
+  // The draft is handed to study-ui as soon as it loads (so it
+  // survives even if a death settlement outranks routing); the
+  // phone opens on the review tab with deck management expanded.
+  var sharedWord = sharedWordDecision(
+    window.location && window.location.search);
+  function runSharedWord() {
+    if (!sharedWord) return;
+    try {
+      var clean = window.location.pathname
+        + stripShareParams(window.location.search)
+        + window.location.hash;
+      window.history.replaceState(null, '', clean);
+    } catch (e) { /* routing still proceeds */ }
+    var attempts = 0;
+    var startPressed = false;
+    var dispatched = false;
+    var loadAsked = false;
+    var timer = window.setInterval(function () {
+      attempts++;
+      if (attempts > 80) { window.clearInterval(timer); return; }
+      // study-ui is lazy (prefetch only), so ask for it outright:
+      // waiting for KotobaUI alone would never dispatch.
+      if (!loadAsked && window.KotobaLazy && window.KotobaLazy.load) {
+        loadAsked = true;
+        window.KotobaLazy.load('study-ui').catch(function () {});
+      }
+      if (!dispatched && window.KotobaUI) {
+        dispatched = true;
+        try {
+          window.dispatchEvent(new CustomEvent('kotoba:shared-word',
+            { detail: sharedWord }));
+        } catch (e) { /* form prefill is best-effort */ }
+      }
+      var death = document.getElementById('death-modal');
+      if (death && !death.classList.contains('hidden')) {
+        if (dispatched) window.clearInterval(timer);
+        return;
+      }
+      var title = document.getElementById('title-screen');
+      var titleUp = title && !title.classList.contains('hidden');
+      if (titleUp) {
+        var startBtn = document.getElementById('btn-start-game');
+        if (startBtn && !startPressed && !startBtn.disabled) {
+          startPressed = true;
+          startBtn.click();
+        }
+        return;
+      }
+      if (dispatched && window.KotobaGame && window.KotobaGame.openPhone) {
+        window.clearInterval(timer);
+        window.KotobaGame.openPhone('review');
+        window.setTimeout(function () {
+          var field = document.getElementById(
+            sharedWord.word ? 'custom-meaning-input' : 'custom-word-input');
+          if (field) {
+            field.scrollIntoView({ block: 'center' });
+            try { field.focus({ preventScroll: true }); } catch (e) { field.focus(); }
+          }
+        }, 80);
+      }
+    }, 250);
+  }
+
   window.KotobaPwaInstall = {
     decideInstallUi: decideInstallUi,
     hasEngagement: hasEngagement,
@@ -466,7 +581,10 @@
     _shortcutTargetDecision: shortcutTargetDecision,
     _stripShortcutParam: stripShortcutParam,
     _shortcutTarget: function () { return shortcutTarget; },
-    _fullscreenDecision: fullscreenDecision
+    _fullscreenDecision: fullscreenDecision,
+    _sharedWordDecision: sharedWordDecision,
+    _stripShareParams: stripShareParams,
+    _sharedWord: function () { return sharedWord; }
   };
 
   if (document.readyState === 'loading') {

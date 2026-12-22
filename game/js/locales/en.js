@@ -18820,4 +18820,5 @@ window.KotobaLocales.en = {
 "브라우저가 이 기기 기록을 저장 공간이 부족해도 지우지 않기로 했어요.": "Your browser has agreed not to evict this device's records under storage pressure.",
 "브라우저가 저장 공간이 부족하면 기록을 지울 수 있어요. 앱으로 설치하거나 파일이나 코드로 백업해 두세요.": "Your browser may evict records under storage pressure. Install the app, or back up as a file or code.",
 "이 브라우저는 저장 보호 상태를 알려주지 않아요. 파일이나 코드로 백업해 두세요.": "This browser does not report storage protection. Back up as a file or code.",
+"공유받은 내용을 채워뒀어요. 뜻을 적고 추가해 주세요.": "We filled in what you shared. Add the meaning to save it.",
 };

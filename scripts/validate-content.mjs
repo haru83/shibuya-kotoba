@@ -6549,6 +6549,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 287 storage-persistence guard checked');
 }
 
+// Cycle 288: Web Share Target word capture.
+{
+  const pwa = readFileSync(join(root, 'game/js/pwa-install.js'), 'utf8');
+  for (const marker of ['function sharedWordDecision(search)',
+    'function stripShareParams(search)', 'function runSharedWord()',
+    "'kotoba:shared-word'"]) {
+    if (!pwa.includes(marker)) fatal.push(`game/js/pwa-install.js: cycle 288 marker missing ${marker}`);
+  }
+  const manifest = JSON.parse(readFileSync(join(root, 'game/manifest.json'), 'utf8'));
+  const st = manifest.share_target || {};
+  if (st.method !== 'GET' || !st.params
+    || st.params.title !== 'share_title'
+    || st.params.text !== 'share_text'
+    || st.params.url !== 'share_url') {
+    fatal.push('game/manifest.json: cycle 288 share_target params missing');
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ["window.addEventListener('kotoba:shared-word'",
+    '공유받은 내용을 채워뒀어요']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 288 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  if (!en.includes('"공유받은 내용을 채워뒀어요. 뜻을 적고 추가해 주세요."')) {
+    fatal.push('game/js/locales/en.js: cycle 288 entry missing shared-word notice');
+  }
+  console.log('cycle 288 share-target guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

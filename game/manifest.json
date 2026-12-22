@@ -70,5 +70,15 @@
       "form_factor": "wide",
       "label": "3D 시부야 거리에서 일본어 단어를 수집하는 게임 화면"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
 }
