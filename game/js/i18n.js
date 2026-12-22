@@ -47,7 +47,19 @@
     '대시': 1,
     // Cycle 213: guide toggle collapse label (접기 ▴) is two
     // characters, so it needs fragment matching like 펼치기 (3).
-    '접기': 1 };
+    '접기': 1,
+    // Cycle 214: phone-tab residue sweep — two-char labels glued
+    // into guide summaries and wardrobe rows (쓰기 ·, LV.2 해금,
+    // 머리 슬롯, 오늘 9 · 내일 0, 보상 3/3).
+    '쓰기': 1, '해금': 1, '머리': 1, '얼굴': 1, '몸통': 1, '잠김': 1,
+    '전부': 1, '부터': 1, '까지': 1, '단계': 1, '상점': 1, '가능': 1,
+    '자정': 1, '보상': 1, '상태': 1, '발견': 1, '완성': 1, '무기': 1,
+    '자동': 1, '피해': 1, '기절': 1, '주기': 1, '급여': 1,
+    '예문': 1, '열기': 1, '오늘': 1, '내일': 1, '모레': 1, '전설': 1,
+    '유료': 1, '명령': 1, '기초': 1, '대기': 1, '가지': 1,
+    '다음': 1, '충격': 1, '파쇄': 1, '반경': 1, '로도': 1, '제련': 1,
+    '목 ': 1, '귀 ': 1, '순환': 1, '단축': 1, '회차': 1,
+    '해독': 1, '폭발': 1, '참격': 1 };
   var patterns = [];   // {re, names, template}
   var fragments = [];  // [ko, en] longest-first for concatenated strings
 
@@ -137,7 +149,9 @@
       .replace(/(\d)장/g, '$1')
       .replace(/(\d)점/g, '$1 pts')
       .replace(/(\d)종/g, '$1 types')
-      .replace(/(\d)마리/g, '$1');
+      .replace(/(\d)마리/g, '$1')
+      // Cycle 214: boss pattern shot counter (방사 링 10발).
+      .replace(/(\d)발/g, '$1 shots');
     return result;
   }
 

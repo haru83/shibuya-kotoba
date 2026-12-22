@@ -4950,6 +4950,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 213 css-content i18n checked (no Korean generated content)');
 }
 
+// Cycle 214: English phone tabs still showed ~85 Korean strings —
+// two-char labels glued into guide summaries/wardrobe rows never
+// fragment-matched (SHORT_FRAGMENTS gate) and several pack entries
+// were missing. Guard: the swept labels stay in SHORT_FRAGMENTS
+// and the pack keeps their translations.
+{
+  const i18n = readFileSync(join(root, 'game', 'js', 'i18n.js'), 'utf8');
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const label of ['쓰기', '해금', '머리', '얼굴', '몸통', '잠김',
+      '전부', '부터', '까지', '상점', '가능', '자정', '보상', '상태',
+      '발견', '완성', '무기', '자동', '피해', '기절', '주기', '급여',
+      '예문', '열기', '오늘', '내일', '모레', '전설', '유료', '명령',
+      '기초', '대기', '가지', '다음', '충격', '파쇄', '반경', '로도',
+      '제련', '순환', '단축', '회차', '해독', '폭발', '참격']) {
+    if (!i18n.includes(`'${label}': 1`)) {
+      fatal.push(`i18n.js: cycle 214 SHORT_FRAGMENTS missing ${label}`);
+    }
+    if (!en.includes(`"${label}":`)) {
+      fatal.push(`en.js: cycle 214 pack entry missing ${label}`);
+    }
+  }
+  for (const key of ['자동 순환 중', '· 다음은', '자정 초기화',
+      '수집만', '미발견만', '아직 학습 기록이 없어요']) {
+    if (!en.includes(`"${key}":`)) {
+      fatal.push(`en.js: cycle 214 pack entry missing ${key}`);
+    }
+  }
+  console.log('cycle 214 phone-tab i18n residue checked (labels + pack)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
