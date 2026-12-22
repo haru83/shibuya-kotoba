@@ -1,3 +1,5 @@
+// Cycle 193: background-return resync (visibility/pageshow) + peer
+// position freshness + track clock unification (performance clock).
 // Cycle 185: multiplayer stage 1 — presence (Supabase Realtime).
 // Cycle 189: security hardening — peer cap, presence-gated pos/chat,
 // presence nickname for chat, profanity normalization (zero-width /
@@ -128,6 +130,15 @@
     this.zone = pos.zone;
     this.lastPacketAt = nowMs;
   };
+  // Cycle 193: a peer whose 1s position heartbeat stopped (their tab
+  // backgrounded, or a leave event we missed while backgrounded)
+  // must not stand frozen in the world forever.
+  var MP_PEER_STALE_MS = 15000;
+  MpRemoteTrack.prototype.isFresh = function (nowMs, staleMs) {
+    if (!this.hasPos) return false;
+    var limit = typeof staleMs === 'number' ? staleMs : MP_PEER_STALE_MS;
+    return nowMs - this.lastPacketAt <= limit;
+  };
   MpRemoteTrack.prototype.update = function (dt, nowMs) {
     if (!this.hasPos) return;
     var age = Math.max(0, (nowMs - this.lastPacketAt) / 1000);
@@ -163,6 +174,36 @@
     var moved = Math.hypot(cur.x - last.x, cur.z - last.z);
     var turned = Math.abs(mpLerpAngle(last.yaw, cur.yaw, 1) - last.yaw);
     return moved > 0.05 || turned > 0.08 || Math.abs((cur.y || 0) - (last.y || 0)) > 0.05;
+  }
+
+  // Cycle 193: position packets are stamped on the performance clock
+  // so they share the render loop's rAF timestamps. They used to be
+  // stamped with Date.now() (epoch), which made track age always
+  // negative: velocity extrapolation never ran for real peers and
+  // freshness could not be judged at all.
+  function mpNow() {
+    return (typeof performance !== 'undefined' && performance.now)
+      ? performance.now() : Date.now();
+  }
+  // Cycle 193: what to do when the tab returns from the background.
+  // Short hides keep the socket: re-track presence, re-inject the
+  // presence state (prunes peers who left while we were away) and
+  // force an immediate position packet. Long hides (server heartbeat
+  // / presence expiry window) and bfcache restores have a dead
+  // socket even when status still says 'online', so rebuild the
+  // session and let the fresh presence sync rebuild the peer table.
+  var MP_RESYNC_RECONNECT_MS = 45000;
+  function mpResyncAction(hiddenMs, state) {
+    var st = state || {};
+    if (!st.configured || !st.enabled || !st.started) return 'none';
+    if (!st.hasSession) return 'connect';
+    if (st.persisted) return 'reconnect';
+    if (typeof hiddenMs === 'number' && hiddenMs >= MP_RESYNC_RECONNECT_MS) {
+      return 'reconnect';
+    }
+    if (st.status === 'connecting') return 'none';
+    if (st.status !== 'online') return 'reconnect';
+    return 'retrack';
   }
 
   // ---- Chat (cycle 186) ----
@@ -335,7 +376,7 @@
     var self = this;
     this.transport.onPresence(function (ev) { self.handlePresence(ev); });
     this.transport.onBroadcast(function (event, payload) {
-      if (event === 'pos') self.handlePos(payload, Date.now());
+      if (event === 'pos') self.handlePos(payload, mpNow());
       else if (event === 'chat') self.handleChat(payload, Date.now());
     });
   }
@@ -490,7 +531,10 @@
     cleanChat: mpCleanChat, encodeChat: mpEncodeChat,
     decodeChat: mpDecodeChat, isNearbyChat: mpIsNearbyChat,
     RateLimiter: MpRateLimiter, MAX_PEERS: MP_MAX_PEERS,
-    normalizeForFilter: mpNormalizeForFilter
+    normalizeForFilter: mpNormalizeForFilter,
+    PEER_STALE_MS: MP_PEER_STALE_MS,
+    RESYNC_RECONNECT_MS: MP_RESYNC_RECONNECT_MS,
+    now: mpNow, resyncAction: mpResyncAction
   };
   /*MP-CORE-END*/
 
@@ -544,6 +588,8 @@
   var channel = null;
   var retryTimer = 0;
   var retryDelay = 2000;
+  var hiddenAt = 0; // cycle 193: when the tab went to background
+  var resyncPresence = null; // cycle 193: set by connect(), replays presenceState
   var started = false; // becomes true once the player leaves the title
   var lastZone = 'city';
   var onlineCount = 1;
@@ -1120,6 +1166,7 @@
         close: function () {
           if (channel && supabaseClient) supabaseClient.removeChannel(channel);
           channel = null;
+          resyncPresence = null;
         }
       };
       session = new MpSession({
@@ -1140,6 +1187,14 @@
         onPeerLeave: function (peer) { removeMesh(peer.id); },
         onCount: function (n) { onlineCount = n; renderSettings(); }
       });
+      // Cycle 193: replay the client's current presence state into
+      // the session so peers who left while we were backgrounded
+      // are pruned even if their leave event was missed.
+      resyncPresence = function () {
+        if (presenceCb && channel) {
+          presenceCb({ type: 'sync', peers: flattenPresence(channel.presenceState()) });
+        }
+      };
       channel.on('presence', { event: 'sync' }, function () {
         if (presenceCb) presenceCb({ type: 'sync', peers: flattenPresence(channel.presenceState()) });
       });
@@ -1191,6 +1246,31 @@
     onlineCount = 1;
     status = nextStatus || 'idle';
     renderSettings();
+  }
+
+  // ---- Cycle 193: background-return resync ----
+  function handleReturn(persisted) {
+    var hiddenMs = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    var action = mpResyncAction(hiddenMs, {
+      configured: configured, enabled: settings.enabled, started: started,
+      hasSession: !!session, status: status, persisted: !!persisted
+    });
+    if (action === 'connect') {
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+      retryDelay = 2000;
+      connect();
+    } else if (action === 'reconnect') {
+      disconnect('idle');
+      retryDelay = 2000;
+      connect();
+    } else if (action === 'retrack') {
+      if (resyncPresence) resyncPresence();
+      trackPresence();
+      if (session) session.lastSent = null; // force an immediate pos packet
+      renderSettings();
+    }
+    return action;
   }
 
   // ---- Frame loop: send local pos, render remotes ----
@@ -1252,7 +1332,7 @@
       peer.track.update(dt, nowMs);
       var m = ensureMesh(peer);
       if (!m) continue;
-      var visible = peer.track.hasPos && peer.track.zone === snap.zone && snap.mode !== 'title';
+      var visible = peer.track.isFresh(nowMs) && peer.track.zone === snap.zone && snap.mode !== 'title';
       m.hero.root.visible = visible;
       if (!visible) continue;
       var bob = Math.abs(Math.sin(peer.track.walkPhase)) * 0.06 * (peer.track.animAmp / 0.65);
@@ -1298,7 +1378,24 @@
     // Cycle 190: re-track presence so peers see new equipped gear.
     window.addEventListener('kotoba:avatar-gear', function () { trackPresence(); });
     window.addEventListener('online', function () {
-      if (configured && settings.enabled && started && !session) connect();
+      if (configured && settings.enabled && started && !session) {
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+        retryDelay = 2000;
+        connect();
+      }
+    });
+    // Cycle 193: background return. rAF and the position heartbeat
+    // stop while hidden and mobile OSes kill the socket silently,
+    // so resync presence/position explicitly on return instead of
+    // trusting a stale 'online' status.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) hiddenAt = Date.now();
+      else handleReturn(false);
+    });
+    window.addEventListener('pagehide', function () { hiddenAt = Date.now(); });
+    window.addEventListener('pageshow', function (e) {
+      // persisted = bfcache restore: the socket is definitely dead.
+      if (e.persisted || hiddenAt) handleReturn(!!e.persisted);
     });
   }
   if (document.readyState === 'loading') {
@@ -1334,12 +1431,20 @@
           track: new MpRemoteTrack(),
           gear: window.KotobaAvatarGear
             ? window.KotobaAvatarGear.decodeEquipped(item.gear) : {},
-          debugOrbit: {
+          debugOrbit: item.staleMs ? null : {
             radius: item.radius || 4 + idx * 1.5,
             speed: item.speed || 0.35,
             phase: item.phase || idx * 2.1
           }
         };
+        // Cycle 193 QA: a peer whose heartbeat stopped staleMs ago
+        // (backgrounded tab / missed leave) at a fixed position.
+        if (item.staleMs) {
+          peer.track.push({
+            id: id, x: item.x || 2, y: 0, z: item.z || 0,
+            yaw: 0, spd: 0, zone: 'city'
+          }, performance.now() - item.staleMs);
+        }
         debugPeers.set(id, peer);
         ensureMesh(peer);
       });
@@ -1369,6 +1474,11 @@
       };
       onRemoteChat(msg);
       return msg.text;
+    },
+    // QA/capture only: simulate a background return after hiddenMs.
+    _debugHandleReturn: function (hiddenMs, persisted) {
+      hiddenAt = Date.now() - (hiddenMs || 0);
+      return handleReturn(!!persisted);
     },
     _debugClear: function () {
       debugPeers.forEach(function (peer) { removeMesh(peer.id); });

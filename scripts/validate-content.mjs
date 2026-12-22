@@ -4365,6 +4365,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 192 gear animation sync checked (katana/boot attach, disposal)');
 }
 
+// Cycle 193: background-return resync must stay wired. Returning
+// from background re-tracks presence (short hide) or rebuilds the
+// session (long hide / bfcache), stale peer avatars hide, and
+// position packets share the render loop's performance clock.
+{
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  for (const marker of ['mpResyncAction', 'visibilitychange', 'pageshow',
+      'pagehide', 'isFresh(nowMs)', 'handlePos(payload, mpNow())',
+      'resyncPresence']) {
+    if (!mp.includes(marker)) {
+      fatal.push(`multiplayer.js: cycle 193 resync marker missing: ${marker}`);
+    }
+  }
+  if (mp.includes('handlePos(payload, Date.now())')) {
+    fatal.push('multiplayer.js: cycle 193 position clock regressed to Date.now()');
+  }
+  console.log('cycle 193 background resync checked (return handlers, freshness, clock)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
