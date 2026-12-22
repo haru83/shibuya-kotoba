@@ -228,6 +228,31 @@
     return { limit, forecastQuota, promotionQuota };
   }
   /*NEW-CARD-LIMIT-CORE-END*/
+  // Cycle 284: review session size. One session was hard-wired to
+  // REVIEW_SESSION_GOAL (10 cards) for everyone: a player with two
+  // minutes faced the same sitting as one clearing a 100-card
+  // backlog, who had to restart a fresh session every 10 cards.
+  // Three steps (5 light / 10 default / 20 intensive); the default
+  // reproduces the old session exactly. Session framing (return
+  // summary, guided CTA, schedule guide, new-card promotion cap)
+  // reads the same size so the numbers never disagree.
+  /*SESSION-SIZE-CORE-START*/
+  const REVIEW_SESSION_SIZE_STEPS = [5, 10, 20];
+  function normalizeReviewSessionSize(value) {
+    const v = Number(value);
+    return REVIEW_SESSION_SIZE_STEPS.includes(v) ? v : 10;
+  }
+  function reviewSessionPlanDecision(input) {
+    const o = input || {};
+    const size = normalizeReviewSessionSize(o.size);
+    const dueCount = Math.max(0, Math.floor(Number(o.dueCount) || 0));
+    return {
+      size,
+      sessionCount: Math.min(size, dueCount),
+      backlogSessions: dueCount > 0 ? Math.ceil(dueCount / size) : 0
+    };
+  }
+  /*SESSION-SIZE-CORE-END*/
   // Cycle 276: leech cards. lapses were tracked and fed weakness
   // scaffolding, but a card forgotten again and again was never
   // surfaced as such — it just kept coming due and eating the
@@ -1254,6 +1279,14 @@
     promoteQueuedWords();
     return profile.newCardDailyLimit;
   }
+  function getReviewSessionGoal() {
+    return normalizeReviewSessionSize(profile.reviewSessionSize);
+  }
+  function setReviewSessionSize(value) {
+    profile.reviewSessionSize = normalizeReviewSessionSize(value);
+    saveProfile();
+    return profile.reviewSessionSize;
+  }
   function getFSRSPreviewIntervals(currentState) {
     const now = new Date();
     const out = {};
@@ -1501,6 +1534,8 @@
       fsrsRetention: 0.9,
       // Cycle 278: daily new-card limit step (5/10/20).
       newCardDailyLimit: 10,
+      // Cycle 284: review session size step (5/10/20).
+      reviewSessionSize: 10,
       furiganaOn: true,
       pitchAccentOn: true,
       fsrsDeck: {},
@@ -2151,6 +2186,7 @@
         ? parsed.jlptLevel : base.jlptLevel,
       fsrsRetention: normalizeFsrsRetention(parsed.fsrsRetention),
       newCardDailyLimit: normalizeNewCardDailyLimit(parsed.newCardDailyLimit),
+      reviewSessionSize: normalizeReviewSessionSize(parsed.reviewSessionSize),
       furiganaOn: parsed.furiganaOn !== false,
       pitchAccentOn: parsed.pitchAccentOn !== false,
       fsrsDeck: sanitizeDeck(parsed.fsrsDeck),
@@ -2648,7 +2684,7 @@
     const dueToday = forecast[0];
     const quota = newCardQuotaDecision({
       limit: profile.newCardDailyLimit, promotedToday, dueToday,
-      futureAverage, futurePeak, sessionGoal: REVIEW_SESSION_GOAL
+      futureAverage, futurePeak, sessionGoal: getReviewSessionGoal()
     });
     const promotionQuota = quota.promotionQuota;
     return {
@@ -2706,8 +2742,8 @@
         ? { ...profile.brokenStreak } : null,
       dueCount,
       waitingCount,
-      sessionCount: Math.min(REVIEW_SESSION_GOAL, dueCount),
-      backlogSessions: dueCount > 0 ? Math.ceil(dueCount / REVIEW_SESSION_GOAL) : 0,
+      ...(() => { const plan = reviewSessionPlanDecision({ size: profile.reviewSessionSize, dueCount });
+        return { sessionCount: plan.sessionCount, backlogSessions: plan.backlogSessions }; })(),
       workload: workloadFromStats(now || new Date(), stats),
       focusMode,
       weakWords: weakness.weakWords,
@@ -4945,7 +4981,7 @@
   // Cycle 277: cards eligible for review-ahead (see AHEAD core),
   // soonest due first, capped for one session.
   function getReviewAheadCards(limit) {
-    const cap = Math.max(0, Math.floor(Number(limit) || REVIEW_SESSION_GOAL));
+    const cap = Math.max(0, Math.floor(Number(limit) || getReviewSessionGoal()));
     const nowMs = Date.now();
     const ahead = [];
     for (const item of Object.values(profile.fsrsDeck || {})) {
@@ -5262,7 +5298,7 @@
   // and assign the weakest mode to at most 40% of feasible cards.
   // The rest keep due order and mode rotation — focus, not punishment.
   function planReviewSession(dueCards, goal) {
-    const limit = Math.max(0, Math.floor(Number(goal) || REVIEW_SESSION_GOAL));
+    const limit = Math.max(0, Math.floor(Number(goal) || getReviewSessionGoal()));
     const due = Array.isArray(dueCards) ? dueCards.filter(Boolean) : [];
     const stats = reviewLogStats();
     const pool = due.slice(0, Math.max(limit, limit * 2));
@@ -6661,7 +6697,7 @@
       return {
         icon: 'repeat',
         badge: '오늘의 복습 세션 · FSRS 최적 타이밍',
-        title: `오늘의 복습 ${Math.min(REVIEW_SESSION_GOAL, dueCount)}개 시작하기`,
+        title: `오늘의 복습 ${Math.min(getReviewSessionGoal(), dueCount)}개 시작하기`,
         action: 'review'
       };
     }
@@ -7846,9 +7882,11 @@
     const forecast = Array.isArray(w.forecast)
       ? w.forecast.slice(0, 7).map(num) : [0, 0, 0, 0, 0, 0, 0];
     while (forecast.length < 7) forecast.push(0);
+    const guideLimit = normalizeNewCardDailyLimit(w.newCardDailyLimit != null ? w.newCardDailyLimit : profile.newCardDailyLimit);
+    const guideSession = getReviewSessionGoal();
     return {
-      sessionGoal: REVIEW_SESSION_GOAL,
-      newCardDailyLimit: normalizeNewCardDailyLimit(w.newCardDailyLimit != null ? w.newCardDailyLimit : profile.newCardDailyLimit),
+      sessionGoal: getReviewSessionGoal(),
+      newCardDailyLimit: guideLimit,
       dueToday: num(w.dueToday),
       waitingCount: num(w.waitingCount),
       promotedToday: num(w.promotedToday),
@@ -7873,7 +7911,7 @@
         recognition: calibratedRating({ rating: 4, elapsedMs: 10000 }),
         recognitionSlow: calibratedRating({ rating: 4, elapsedMs: 20001 }),
       },
-      promotionNote: '새 카드는 하루 최대 10개까지, 오늘 예정량이 세션 목표 10개를 넘지 않는 선에서 승격돼요. 다음 주 예정 평균이 6개 이상이면 5개, 7.5개 이상이면 2개, 9개 이상(또는 하루 16개 이상)이면 오늘은 승격을 쉬어요',
+      promotionNote: `새 카드는 하루 최대 ${guideLimit}개까지, 오늘 예정량이 세션 목표 ${guideSession}개를 넘지 않는 선에서 승격돼요. 다음 주 예정 평균이 ${guideLimit * 0.6}개 이상이면 ${Math.round(guideLimit * 0.5)}개, ${guideLimit * 0.75}개 이상이면 ${Math.round(guideLimit * 0.2)}개, ${guideLimit * 0.9}개 이상(또는 하루 ${guideLimit * 1.6}개 이상)이면 오늘은 승격을 쉬어요`,
       intervalNote: '맞힐수록 간격이 길어지고, 예정일이 몰린 날은 가까운 날 중 가장 한가한 날로 살짝 옮겨요. 간격 상한은 복습 중인 카드 수에 따라 90~365일 사이에서 정해져요',
       stepNote: '새 카드와 틀린 카드는 바로 졸업하지 않아요. 학습 단계(1분→10분)를 통과해야 긴 간격으로 넘어가고, 복습 중 틀리면 재학습 10분 뒤에 다시 만나요',
       ratingNote: '평가는 답안 결과로 상한이 정해져요. 오답은 다시(1), 힌트 사용·20초 초과는 어려움(2)까지, 보통 정답은 알맞음(3)까지, 6초 안에 맞힌 객관식만 쉬움(4)이 열려요. 단어 보기(자기 평가)는 쉬움이 없어요',
@@ -8500,6 +8538,11 @@
     newCardQuotaDecision,
     setNewCardDailyLimit,
     NEW_CARD_LIMIT_STEPS,
+    normalizeReviewSessionSize,
+    reviewSessionPlanDecision,
+    getReviewSessionGoal,
+    setReviewSessionSize,
+    REVIEW_SESSION_SIZE_STEPS,
     formatNextReview,
     cardTypeOf,
     CARD_TYPE_LABELS,

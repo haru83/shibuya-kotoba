@@ -855,7 +855,7 @@
     });
   }
   function startReviewSession(ahead) {
-    const goal = (Study && Study.REVIEW_SESSION_GOAL) || 10;
+    const goal = (Study && Study.getReviewSessionGoal ? Study.getReviewSessionGoal() : Study && Study.REVIEW_SESSION_GOAL) || 10;
     // Cycle 277: review-ahead session pulls tomorrow's cards
     // (due within 24h) forward once today's due cards are done.
     const due = ahead && Study.getReviewAheadCards
@@ -2556,7 +2556,7 @@
   function reviewAheadBtnHtml() {
     const count = Study.getReviewAheadCount ? Study.getReviewAheadCount() : 0;
     if (!count) return '';
-    const aheadN = Math.min(count, (Study && Study.REVIEW_SESSION_GOAL) || 10);
+    const aheadN = Math.min(count, (Study && Study.getReviewSessionGoal ? Study.getReviewSessionGoal() : 10) || 10);
     return `<button type="button" id="btn-review-ahead" class="tool-pill-btn" style="margin-top:8px">내일 예정 ${aheadN}개 미리 복습하기</button>`;
   }
   function bindReviewAhead() {
@@ -4512,6 +4512,14 @@
       </div>
 
       <div class="phone-card">
+        <strong>${ico('repeat')} 복습 세션 크기</strong>
+        <div class="jlpt-select-row">
+          ${[[5, '5개 가볍게'], [10, '10개 기본'], [20, '20개 집중']].map(([v, label]) => `<button type="button" class="tool-pill-btn sessionsize-opt ${(Study.normalizeReviewSessionSize ? Study.normalizeReviewSessionSize(p.reviewSessionSize) : 10) === v ? 'active' : ''}" data-sessionsize="${v}" aria-pressed="${(Study.normalizeReviewSessionSize ? Study.normalizeReviewSessionSize(p.reviewSessionSize) : 10) === v}">${label}</button>`).join('')}
+        </div>
+        <p class="card-ex" style="margin:6px 0 0">한 번의 복습 세션에서 만나는 카드 수예요. 짧게 자주 하고 싶으면 5개, 쌓인 복습을 한 번에 줄이고 싶으면 20개가 좋아요. 다음 세션부터 반영돼요.</p>
+      </div>
+
+      <div class="phone-card">
         <strong>${ico('moon')} 복습 일정 미루기</strong>
         <div class="jlpt-select-row">
           ${[1, 3, 7].map((d) => `<button type="button" class="tool-pill-btn postpone-opt" data-postpone="${d}">${postponeArmed.days === d && postponeArmed.until > Date.now() ? `정말 +${d}일 미룰까요?` : `+${d}일 미루기`}</button>`).join('')}
@@ -4557,6 +4565,16 @@
           ? Study.setNewCardDailyLimit(Number(btn.dataset.newlimit)) : 10;
         Sound.ui();
         toast(`하루 신규 단어가 ${v}개로 설정됐어요.`);
+        renderTestSettingsTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.sessionsize-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const v = Study.setReviewSessionSize
+          ? Study.setReviewSessionSize(Number(btn.dataset.sessionsize)) : 10;
+        Sound.ui();
+        toast(`복습 세션 크기가 ${v}개로 설정됐어요.`);
         renderTestSettingsTab();
       });
     });

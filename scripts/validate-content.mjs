@@ -6473,6 +6473,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 283 postpone-reviews guard checked');
 }
 
+// Cycle 284: review session size setting.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function normalizeReviewSessionSize(value)',
+    'function reviewSessionPlanDecision(input)',
+    'function getReviewSessionGoal()', 'function setReviewSessionSize(value)',
+    'REVIEW_SESSION_SIZE_STEPS = [5, 10, 20]']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 284 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['sessionsize-opt', '복습 세션 크기', 'getReviewSessionGoal']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 284 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"복습 세션 크기"', '"5개 가볍게"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 284 entry missing ${key}`);
+  }
+  console.log('cycle 284 review-session-size guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
