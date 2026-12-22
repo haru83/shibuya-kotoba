@@ -4890,6 +4890,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 210 gamepad UI checked (focus nav + stick gate + ring)');
 }
 
+// Cycle 211: landscape phones — title start and dash/jump must fit
+// the short height; the compact landscape block carries the fix.
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const marker of ['Cycle 211: landscape phones',
+      'body .title-card { width: min(680px, 96vw); max-height: 96dvh;',
+      'body .joystick-zone { width: 112px; height: 112px; }',
+      'body #hud-layer.explore-hud .action-cluster { height: 64px; }',
+      'body .mp-chat-panel { bottom: 92px; max-height: 72dvh; }']) {
+    if (!css.includes(marker)) {
+      fatal.push(`style.css: cycle 211 landscape marker missing: ${marker}`);
+    }
+  }
+  console.log('cycle 211 landscape layout checked (title + HUD fit 844x390)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

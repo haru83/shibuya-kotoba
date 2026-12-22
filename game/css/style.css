@@ -4726,11 +4726,13 @@ body.theme-sunset .cozy-item-bar {
   body .gps-banner { max-width: 174px; }
 }
 @media (max-height: 620px) and (orientation: landscape) {
-  body .title-card { padding: 20px 24px 18px; }
-  body .title-top-row { margin-bottom: 10px; }
-  body .title-logo { font-size: 38px; }
-  body .title-value { margin-top: 10px; font-size: 13.5px; }
-  body .btn-primary-hero { min-height: 52px; }
+  /* Cycle 211: landscape phones (844x390) — title start below fold, dash/jump half offscreen. */
+  body #title-screen { align-items: center; } body .title-top-row { margin-bottom: 2px; }
+  body .title-card { width: min(680px, 96vw); max-height: 96dvh; padding: 12px 22px 14px; border-radius: 22px; }
+  body .title-logo { font-size: 32px; } body .title-value { margin-top: 4px; font-size: 12.5px; }
+  body .btn-primary-hero { min-height: 48px; } body .hud-top { gap: 8px; } body .bars-stack { width: 54px; }
+  body .hud-status-box { padding: 4px 8px 4px 5px; } body .quest-pill, body .gps-banner { max-width: 300px; }
+  body .left-control-zone { gap: 4px; } body .minimap-wrap { width: 56px; height: 56px; } body .joystick-zone { width: 112px; height: 112px; } body .joy-base { width: 72px; height: 72px; } body .right-action-zone { gap: 5px; } body .ctx-btn { height: 36px; } body .action-cluster { height: 128px; } body #hud-layer.explore-hud .action-cluster { height: 64px; } body .word-card { bottom: 118px; } body .mp-chat-panel { bottom: 92px; max-height: 72dvh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
