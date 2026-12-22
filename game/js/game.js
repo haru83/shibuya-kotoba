@@ -1218,6 +1218,26 @@
   // Rising edges only: holding attack must not machine-gun slashes
   // faster than the keyboard path (keydown repeat is the ceiling
   // there, and performSlash has its own combo window).
+  // Cycle 253: a pad that (re)appears must baseline, not fire.
+  // padPrevButtons started empty, so connecting/reconnecting a
+  // controller while A was held (or swapping pads: the poll picks
+  // the first connected pad, so unplugging pad 1 silently switches
+  // to pad 2) turned every held button into a fresh rising edge --
+  // the game started, the hero jumped/attacked, or a menu choice
+  // activated, from a press that happened before the pad existed.
+  // clearHeldInputs also emptied the baseline, so a button held
+  // through Alt-Tab fired again on return. Identity is index+id;
+  // any change adopts the current buttons/stick as the baseline
+  // and fires nothing that frame. Analog stick movement still
+  // applies immediately -- only edges baseline.
+  function padIdentityKey(gp) {
+    if (!gp) return null;
+    const idx = Number(gp.index);
+    return (Number.isFinite(idx) ? idx : '?') + '|' + String(gp.id || '');
+  }
+  function padBaselineDecision(prevKey, curKey) {
+    return curKey && curKey === prevKey ? 'poll' : 'baseline';
+  }
   function gamepadPressedEdges(prev, cur) {
     const out = [];
     const c = Array.isArray(cur) ? cur : [];
@@ -5952,7 +5972,10 @@
     ougiPressTimer = null;
     resetJoy();
     state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0; // cycle 208
-    padPrevButtons = []; padPrevStickDir = null; // cycle 210
+    // Cycle 253: keep the pad button/stick baseline across focus
+    // loss -- emptying it made a button held through Alt-Tab fire
+    // as a fresh press on return. state.pad above already zeroes
+    // movement until the next poll refills it.
   }
   window.addEventListener('blur', () => {
     if (inputResetOnEvent('blur')) clearHeldInputs();
@@ -6151,6 +6174,7 @@
   // keyboard actions. Modal-open presses are ignored except the
   // phone toggle, mirroring the keydown modal gate.
   let padPrevButtons = [];
+  let padPrevKey = null; // cycle 253 pad identity baseline
   let padToastShown = false;
   let padPrevStickDir = null;
   // Cycle 210: top open UI layer for gamepad focus navigation.
@@ -6229,10 +6253,16 @@
       if (state.pad.connected) {
         state.pad.connected = false;
         state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0;
-        padPrevButtons = []; padPrevStickDir = null;
+        padPrevButtons = []; padPrevStickDir = null; padPrevKey = null;
       }
       return;
     }
+    // Cycle 253: first sight of this pad (connect, reconnect, or
+    // the poll falling through to a different pad) baselines its
+    // held buttons instead of firing them as fresh presses.
+    const padKey = padIdentityKey(gp);
+    const padBaseline = padBaselineDecision(padPrevKey, padKey) === 'baseline';
+    padPrevKey = padKey;
     if (!state.pad.connected) {
       state.pad.connected = true;
       if (!padToastShown) {
@@ -6252,14 +6282,14 @@
       applyCameraDelta(right.x * 420 * dt, right.y * 420 * dt);
     }
     const cur = (gp.buttons || []).map((b) => !!(b && (b.pressed || b.value > 0.5)));
-    const edges = gamepadPressedEdges(padPrevButtons, cur);
+    const edges = padBaseline ? [] : gamepadPressedEdges(padPrevButtons, cur);
     padPrevButtons = cur;
     // Cycle 210: a UI layer is open -- the pad drives focus, not
     // the world. Stick shoves move focus one step, D-pad too, A
     // activates, B closes the top layer through the same history
     // sentinel as Android back, Start toggles the note.
     const stickDir = padStickDirection(axes[0], axes[1]);
-    const stickEdge = padDirectionEdge(padPrevStickDir, stickDir);
+    const stickEdge = padBaseline ? null : padDirectionEdge(padPrevStickDir, stickDir);
     padPrevStickDir = stickDir;
     if (layer) {
       state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0;
@@ -9422,6 +9452,8 @@
     _wheelZoomDelta: wheelZoomDelta,
     _wheelZoomStats: wheelZoomStats,
     _inputClaimDecision: inputClaimDecision,
+    _padIdentityKey: padIdentityKey,
+    _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

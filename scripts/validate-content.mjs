@@ -5789,6 +5789,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 252 input claim guard checked');
 }
 
+// Cycle 253: a pad that (re)appears must baseline its held buttons
+// instead of firing them as fresh presses (connect/reconnect/swap,
+// and focus-loss must keep the baseline).
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function padIdentityKey(gp)',
+    'function padBaselineDecision(prevKey, curKey)',
+    '_padBaselineDecision: padBaselineDecision',
+    'const edges = padBaseline ? [] : gamepadPressedEdges(padPrevButtons, cur);',
+    'const stickEdge = padBaseline ? null : padDirectionEdge(padPrevStickDir, stickDir);']) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 253 marker missing ${marker}`);
+  }
+  if (src.includes('padPrevButtons = []; padPrevStickDir = null; // cycle 210')) {
+    fatal.push('game/js/game.js: cycle 253 focus-loss baseline reset returned');
+  }
+  console.log('cycle 253 pad baseline guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
