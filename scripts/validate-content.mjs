@@ -6133,6 +6133,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 266 review undo guard checked');
 }
 
+// Cycle 267: review keyboard shortcuts (Space flip, 1-4 choice/rate,
+// R audio, U undo) clicking the on-screen buttons only.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['function reviewKeyDecision(input)',
+    "if (o.repeat || o.modifier || o.composing || o.editable) return null;",
+    "if (activePhoneTab !== 'review') return;",
+    "document.querySelector('dialog[open]')",
+    '_reviewKeyDecision: reviewKeyDecision',
+    '키보드: Space 뒤집기 · 1~4 선택/평가 · R 발음 · U 되돌리기']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 267 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  if (!en.includes('"키보드: Space 뒤집기 · 1~4 선택/평가 · R 발음 · U 되돌리기": "Keyboard: Space flip · 1-4 choose/rate · R audio · U undo"')) {
+    fatal.push('game/js/locales/en.js: cycle 267 keyboard hint missing');
+  }
+  console.log('cycle 267 review keyboard guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

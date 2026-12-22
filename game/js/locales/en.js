@@ -5927,6 +5927,7 @@ window.KotobaLocales.en = {
 "효과음·음성 볼륨": "SFX / voice volume",
 "음성 속도": "Voice speed",
 "방금 평가 되돌리기": "Undo last rating",
+"키보드: Space 뒤집기 · 1~4 선택/평가 · R 발음 · U 되돌리기": "Keyboard: Space flip · 1-4 choose/rate · R audio · U undo",
 "평가를 되돌렸어요. 다시 평가해 주세요.": "Rating undone. Please rate again.",
 "이미 다음 기록이 쌓여 되돌릴 수 없어요.": "Newer records exist, so this can no longer be undone.",
 "효도": "filial piety",

@@ -383,6 +383,70 @@
   window.addEventListener('pageshow', () => {
     if (document.visibilityState !== 'hidden') resumeReviewClock();
   });
+  // Cycle 267: review keyboard shortcuts. A desktop review session
+  // was mouse-only — every card meant hunting the flip button, the
+  // choice, then the rating row — while Anki-style Space/1-4 flow
+  // is the muscle memory learners bring. The handler only clicks
+  // the buttons already on screen, so rating caps, hint recording
+  // and undo all keep their existing paths. Pure decision first:
+  // repeats, browser modifiers, IME composition and editable
+  // focus (typing mode) never fire; Space/Enter on a focused
+  // button stays native so it cannot double-activate.
+  function reviewKeyDecision(input) {
+    const o = input || {};
+    if (o.repeat || o.modifier || o.composing || o.editable) return null;
+    const code = String(o.code || '');
+    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    if (digit) {
+      const n = Number(digit[1]);
+      if (o.choiceCount > 0) return n <= o.choiceCount ? 'choice:' + (n - 1) : null;
+      if (o.hasRating) return n <= 4 ? 'rate:' + n : null;
+      return null;
+    }
+    if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') {
+      if (o.buttonFocus) return null;
+      return o.hasFlip ? 'flip' : null;
+    }
+    if (code === 'KeyR') return o.hasAudio ? 'audio' : null;
+    if (code === 'KeyU') return o.hasUndo ? 'undo' : null;
+    return null;
+  }
+  document.addEventListener('keydown', (e) => {
+    if (activePhoneTab !== 'review') return;
+    const modal = document.getElementById('phone-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    if (document.querySelector('dialog[open]')) return;
+    const t = e.target;
+    const editable = !!(t && (t.isContentEditable
+      || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')));
+    const flipBtn = phoneBody.querySelector('#btn-fsrs-flip');
+    const choices = phoneBody.querySelectorAll('.review-choice');
+    const audioBtn = phoneBody.querySelector('#btn-fsrs-audio');
+    const undoBtn = phoneBody.querySelector('#btn-review-undo');
+    const action = reviewKeyDecision({
+      code: e.code, repeat: e.repeat,
+      modifier: e.ctrlKey || e.metaKey || e.altKey,
+      composing: e.isComposing || e.keyCode === 229,
+      editable,
+      buttonFocus: !!(t && /^(BUTTON|A)$/.test(t.tagName || '')),
+      hasFlip: !!flipBtn, choiceCount: choices.length,
+      hasRating: !!phoneBody.querySelector('.fsrs-rate'),
+      hasAudio: !!audioBtn, hasUndo: !!undoBtn
+    });
+    if (!action) return;
+    e.preventDefault();
+    if (action === 'flip') flipBtn.click();
+    else if (action === 'audio') audioBtn.click();
+    else if (action === 'undo') undoBtn.click();
+    else if (action.startsWith('choice:')) {
+      const btn = choices[Number(action.slice(7))];
+      if (btn) btn.click();
+    } else if (action.startsWith('rate:')) {
+      const btn = phoneBody.querySelector(
+        '.fsrs-rate[data-r="' + action.slice(5) + '"]');
+      if (btn && !btn.disabled) btn.click();
+    }
+  });
   // Cycle 64: a listening card the player cannot hear (sound off,
   // SFX volume zero, or no Japanese voice and no recorded MP3 for
   // this word) would be graded on a guess. Swap it to recognition
@@ -2571,6 +2635,7 @@
         ` : (st.mode === 'recognition' ? `
           <button type="button" id="btn-fsrs-flip" class="btn-primary-sm" style="margin-top:14px">${ico('eye')} 뜻 & 예문 확인하기</button>
         ` : '')}
+        <div class="review-calib-note">키보드: Space 뒤집기 · 1~4 선택/평가 · R 발음 · U 되돌리기</div>
       </div>
       ${deckManageHtml()}
         ${reviewScheduleGuideHtml()}
@@ -6047,6 +6112,7 @@
 
   window.KotobaUI = {
     bindImeSafeSearch, // cycle 199 QA/capture surface
+    _reviewKeyDecision: reviewKeyDecision, // cycle 267 QA surface
     renderPhoneTab,
     openKeigoModal,
     displaySpeakers,
