@@ -8369,6 +8369,9 @@
     capturePhotoCard,
     openCurrentPhotoCard,
     getQuality,
+    // Cycle 185: multiplayer presence renders remote avatars into
+    // the shared scene (js/multiplayer.js).
+    getScene: () => scene,
     getState: () => state
   };
 

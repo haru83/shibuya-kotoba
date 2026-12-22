@@ -4116,6 +4116,47 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 184 content i18n checked (pack ${entries}, keigo sole-longest ${kStats.sole}/${kStats.total}, diary ${dStats.sole}/${dStats.total})`);
 }
 
+// Cycle 185: multiplayer presence (Supabase Realtime, stage 1). The
+// config ships empty (feature fully off until the owner pastes the
+// project URL + anon key); wiring, core markers and the reserved
+// stage-2 chat event must stay in place, and no secret key may land
+// in the config file.
+{
+  const mpConfig = readFileSync(join(root, 'game', 'js', 'multiplayer-config.js'), 'utf8');
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const index185 = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const sw185 = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const game185 = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if (!index185.includes('js/multiplayer-config.js') || !index185.includes('js/multiplayer.js')) {
+    fatal.push('index.html: cycle 185 multiplayer scripts missing');
+  }
+  if (!sw185.includes('js/multiplayer-config.js') || !sw185.includes('js/multiplayer.js')) {
+    fatal.push('sw.js: cycle 185 multiplayer precache missing');
+  }
+  if (!game185.includes('getScene: () => scene')) {
+    fatal.push('game.js: cycle 185 getScene exposure missing');
+  }
+  for (const marker of ['MP-CORE-START', 'MpSession', 'mpDecodePos', 'presence',
+    "event: 'chat'", 'KotobaMultiplayer', '_debugInject', 'unconfigured']) {
+    if (!mp.includes(marker)) fatal.push(`multiplayer.js: cycle 185 marker missing: ${marker}`);
+  }
+  if (!/supabaseUrl:\s*''/.test(mpConfig) && !/supabaseUrl:\s*'https:\/\//.test(mpConfig)) {
+    fatal.push('multiplayer-config.js: cycle 185 supabaseUrl must be empty or an https URL');
+  }
+  if (/service_role|sb_secret_/.test(mpConfig.replace(/Never paste the[\s\S]*?key here\./, ''))) {
+    fatal.push('multiplayer-config.js: cycle 185 secret key material present');
+  }
+  const jwtMatch = mpConfig.match(/eyJ[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+/);
+  if (jwtMatch) {
+    let role = null;
+    try { role = JSON.parse(Buffer.from(jwtMatch[1], 'base64url').toString('utf8')).role; } catch { /* unreadable */ }
+    if (role !== 'anon') {
+      fatal.push(`multiplayer-config.js: cycle 185 JWT role is ${role || 'unreadable'}, only the public anon key may ship`);
+    }
+  }
+  console.log('cycle 185 multiplayer presence checked (anon key only, no secret material)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
