@@ -5470,6 +5470,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 235 reply draft guard checked');
 }
 
+// Cycle 236: hidden page freezes the buff clock -- hiding stops
+// rAF (world frozen) but the wall-clock buff/planter cooldown kept
+// expiring. Guard: pure pause-reason core, both reasons share one
+// transition, visibility/pageshow wiring stays.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['pauseReasonStep', 'syncPauseReason',
+      "syncPauseReason('hidden', document.visibilityState === 'hidden')",
+      "syncPauseReason('ui', paused)", '_pauseReasonStep']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 236 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 236 hidden pause guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

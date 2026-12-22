@@ -7831,6 +7831,32 @@
   let uiPauseActive = false;
   let uiPauseStartedAt = 0;
   let uiPausePlanterHealAt = 0;
+  // Cycle 236: pause has two reasons -- a reading/selection UI
+  // (cycle 49) and the page being hidden. Hiding stops rAF, so the
+  // world freezes, but the wall-clock buff (90-300s) and planter
+  // cooldown kept expiring: a phone call or app switch ate the
+  // whole buff while nothing moved. Both reasons share the same
+  // start/end transition; the buff clock only resumes when the
+  // last reason clears (UI open + hide + show stays paused).
+  /*PAUSE-CORE-START*/
+  function pauseReasonStep(reasons, reason, on) {
+    const cur = (Array.isArray(reasons) ? reasons : [])
+      .filter((r) => r === 'ui' || r === 'hidden');
+    const valid = reason === 'ui' || reason === 'hidden';
+    let next = cur;
+    if (valid && on && !cur.includes(reason)) next = [...cur, reason];
+    if (valid && !on && cur.includes(reason)) {
+      next = cur.filter((r) => r !== reason);
+    }
+    return {
+      reasons: next,
+      paused: next.length > 0,
+      transition: !cur.length && next.length ? 'start'
+        : cur.length && !next.length ? 'end' : null,
+    };
+  }
+  /*PAUSE-CORE-END*/
+  let pauseReasons = [];
   function isUiPauseOpen() {
     return pauseDialogEls.some((d) => d.open)
       || !!(controlsPanelEl && !controlsPanelEl.classList.contains('hidden'))
@@ -7840,11 +7866,13 @@
       // the player composed the sentence.
       || !!(ougiModal && !ougiModal.classList.contains('hidden'));
   }
-  function syncUiPause(paused) {
-    if (paused === uiPauseActive) return;
-    uiPauseActive = paused;
+  function syncPauseReason(reason, on) {
+    const step = pauseReasonStep(pauseReasons, reason, on);
+    pauseReasons = step.reasons;
+    if (!step.transition) return;
+    uiPauseActive = step.paused;
     const nowMs = Date.now();
-    if (paused) {
+    if (step.transition === 'start') {
       uiPauseStartedAt = nowMs;
       uiPausePlanterHealAt = planterHealAt > nowMs ? planterHealAt : 0;
       clearHeldInputs(); // keys/buffer/drag/pinch/ougi timer/joystick
@@ -7863,6 +7891,16 @@
       }
     }
   }
+  function syncUiPause(paused) { syncPauseReason('ui', paused); }
+  // Cycle 236: hidden page = paused world, so the buff/planter
+  // wall clocks freeze too. pageshow re-syncs after a bfcache
+  // restore where visibility may already read visible.
+  document.addEventListener('visibilitychange', () => {
+    syncPauseReason('hidden', document.visibilityState === 'hidden');
+  });
+  window.addEventListener('pageshow', () => {
+    syncPauseReason('hidden', document.visibilityState === 'hidden');
+  });
 
   function tick(now) {
     requestAnimationFrame(tick);
@@ -9077,6 +9115,8 @@
     _createToastQueue: createToastQueue,
     _toastSnapshot: () => toastQueue.snapshot(),
     _isUiPauseOpen: isUiPauseOpen,
+    _pauseReasonStep: pauseReasonStep,
+    _pauseReasons: () => pauseReasons.slice(),
     _seatedHealStep: seatedHealStep,
     _slashDamage: slashDamage,
     _photoCoverCrop: photoCoverCrop,
