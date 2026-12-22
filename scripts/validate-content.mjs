@@ -964,7 +964,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'const pinnedStatus = combat || lowHp || menuOpen || onboarding.active',
     'controlsSettings.hudMode, idleMs, pinnedChrome, 6000',
     'controlsSettings.hudMode, idleMs, pinnedStatus, 9000',
-    'updateHudChrome(now);',
+    'updateHudChrome(now, uiPaused);',
     "const HUD_MODE_LABELS = ['자동 숨김', '항상 표시', '최소 표시']",
     'controlsSettings.hudMode = (controlsSettings.hudMode + 1) % 3;',
     'controlsSettings.hudMode = def.hudMode;']) {
@@ -4818,7 +4818,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
   for (const marker of ['function gamepadStick', 'function gamepadButtonAction',
       'function gamepadPressedEdges', 'function pollGamepad',
-      'pollGamepad(uiPaused ? 0 : rawDt)',
+      'pollGamepad(0)', 'pollGamepad(rawDt)',
       'state.joy.x + state.pad.x', '게임패드 연결됐어요']) {
     if (!game.includes(marker)) {
       fatal.push(`game.js: cycle 208 gamepad marker missing: ${marker}`);
@@ -5579,6 +5579,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     }
   }
   console.log('cycle 241 covered render guard checked');
+}
+
+// Cycle 242: covered frames must not vote on adaptive quality
+// (nearly-free frames read as a fast GPU and stepped pixelRatio
+// back up while studying), and the sheet cover ratio is measured
+// at most twice a second instead of a forced-layout read per tick.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['coverMeasureDecision', 'frameQualitySampleDecision',
+      'covered: coverRatio >= 0.98', 'coverMeasureInvalidated = true',
+      '_coverMeasureCount', '_qualitySampleCount']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 242 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 242 covered quality guard checked');
 }
 
 if (warn.length) {

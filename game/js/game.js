@@ -168,8 +168,10 @@
     renderer.setPixelRatio(currentPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
   }
+  let qualitySampleCount = 0;
   function sampleFrameQuality(frameMs, now) {
     if (!(frameMs > 0) || frameMs > 250) return; // tab switch / gap
+    qualitySampleCount++;
     qualityWindowMs += frameMs;
     qualityWindowFrames++;
     if (qualityWindowMs < 1200) return;
@@ -1410,7 +1412,7 @@
   function hudElementVisible(el) {
     return !!(el && !el.classList.contains('hidden'));
   }
-  function updateHudChrome(now) {
+  function updateHudChrome(now, uiPausedKnown) {
     const at = Number.isFinite(now) ? now : performance.now();
     const hudHidden = hudLayer.classList.contains('hidden')
       || state.mode === 'title' || state.dead;
@@ -1430,7 +1432,8 @@
       || state.enemies.length > 0 || !!(state.arena && state.arena.active);
     const lowHp = state.maxHp > 0 && state.hp / state.maxHp <= 0.3;
     const menuOpen = state.mode === 'phone' || state.mode === 'dialogue'
-      || (typeof isUiPauseOpen === 'function' && isUiPauseOpen());
+      || (typeof uiPausedKnown === 'boolean' ? uiPausedKnown
+        : (typeof isUiPauseOpen === 'function' && isUiPauseOpen()));
     const badge = document.getElementById('phone-badge');
     const buffs = document.getElementById('hud-buffs');
     const utilityPinned = hudElementVisible(badge) || hudElementVisible(btnExitMode);
@@ -8025,9 +8028,41 @@
     const since = Number(o.sinceLastRenderMs);
     return !(since >= 1000);
   }
+  // Cycle 242: the covered branch measured the sheet with
+  // querySelector + getBoundingClientRect on every rAF tick --
+  // a forced-layout read 60x/sec while the player scrolls the
+  // sheet, undermining cycle 241's savings. The cover ratio only
+  // changes on open/resize/rotation, so re-measure at most twice
+  // a second (the sheet-in scale animation still crosses 0.98
+  // within one interval) or immediately after an invalidation.
+  function coverMeasureDecision(opts) {
+    const o = opts || {};
+    if (!o.phoneOpen) return false;
+    if (o.invalidated) return true;
+    const age = Number(o.nowMs) - Number(o.lastMeasuredAtMs);
+    return !(age >= 0 && age < 500);
+  }
+  // Cycle 242: covered frames are nearly free (no render), so
+  // feeding them to adaptive quality (cycle 43) read as a fast
+  // GPU: a weak phone that had stepped pixelRatio down stepped
+  // back up every ~14s of studying, resizing the drawing buffer
+  // behind the sheet and returning to the world at a resolution
+  // it had already proven it cannot hold. Only frames that
+  // actually rendered the visible world may vote on quality.
+  function frameQualitySampleDecision(opts) {
+    const o = opts || {};
+    if (o.covered) return false;
+    const ms = Number(o.frameMs);
+    return ms > 0 && ms <= 250;
+  }
   /*PAUSE-CORE-END*/
   let pauseReasons = [];
   let chatPanelEl = null;
+  // Cycle 242: cached sheet cover ratio (see coverMeasureDecision).
+  let coverRatioCache = 0;
+  let coverMeasuredAt = -Infinity;
+  let coverMeasureCount = 0;
+  let coverMeasureInvalidated = true;
   function isUiPauseOpen() {
     if (!chatPanelEl) chatPanelEl = document.getElementById('mp-chat-panel');
     const shown = (el) => !!(el && !el.classList.contains('hidden'));
@@ -8082,30 +8117,40 @@
     const frameMs = now - lastTime;
     const rawDt = Math.min(0.05, frameMs / 1000);
     lastTime = now;
-    sampleFrameQuality(frameMs, now);
     state.frames++;
-    // Adaptive BGM mood follows mode (cycle 11), checked ~2x/sec.
-    if (state.frames % 30 === 0 && state.mode !== 'title') updateBuffHud();
-    if (state.frames % 30 === 0 && Sound.setMood) {
-      Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
-        : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');
-    }
-    updateHudChrome(now);
     const uiPaused = isUiPauseOpen();
     syncUiPause(uiPaused);
-    pollGamepad(uiPaused ? 0 : rawDt); // cycle 208: dt 0 = no camera while paused
+    updateHudChrome(now, uiPaused);
     if (uiPaused) {
       // Cycle 241: skip rendering a world nobody can see behind
       // the full-cover phone sheet (see coveredRenderDecision).
-      let coverRatio = 0;
-      if (phoneModal && !phoneModal.classList.contains('hidden')) {
+      // Cycle 242: measure the cover at most twice a second and
+      // keep covered frames out of adaptive-quality sampling.
+      const phoneOpen = !!(phoneModal && !phoneModal.classList.contains('hidden'));
+      if (!phoneOpen) {
+        coverRatioCache = 0;
+        coverMeasuredAt = -Infinity;
+        coverMeasureInvalidated = true;
+      } else if (coverMeasureDecision({
+        phoneOpen, invalidated: coverMeasureInvalidated,
+        nowMs: now, lastMeasuredAtMs: coverMeasuredAt,
+      })) {
+        coverMeasureInvalidated = false;
+        coverMeasuredAt = now;
+        coverMeasureCount++;
+        coverRatioCache = 0;
         const frame = phoneModal.querySelector('.phone-frame');
         if (frame) {
           const r = frame.getBoundingClientRect();
           const area = window.innerWidth * window.innerHeight;
-          if (area > 0) coverRatio = (r.width * r.height) / area;
+          if (area > 0) coverRatioCache = (r.width * r.height) / area;
         }
       }
+      const coverRatio = coverRatioCache;
+      if (frameQualitySampleDecision({
+        covered: coverRatio >= 0.98, frameMs,
+      })) sampleFrameQuality(frameMs, now);
+      pollGamepad(0); // cycle 208: dt 0 = no camera while paused
       const skip = coveredRenderDecision({
         uiPaused: true,
         coverRatio,
@@ -8114,6 +8159,18 @@
       });
       if (!skip) renderScene();
       return;
+    }
+    if (frameQualitySampleDecision({ covered: false, frameMs })) {
+      sampleFrameQuality(frameMs, now);
+    }
+    pollGamepad(rawDt);
+    // Adaptive BGM mood follows mode (cycle 11), checked ~2x/sec.
+    // Paused frames skip this: the buff clock is frozen (236) and
+    // the mood cannot change while a reading layer is open.
+    if (state.frames % 30 === 0 && state.mode !== 'title') updateBuffHud();
+    if (state.frames % 30 === 0 && Sound.setMood) {
+      Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
+        : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');
     }
     updateTimeCycle(rawDt);
     updateRain(rawDt);
@@ -9118,6 +9175,7 @@
   }
 
   window.addEventListener('resize', () => {
+    coverMeasureInvalidated = true; // cycle 242: rotation/resize
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(currentPixelRatio());
@@ -9318,6 +9376,10 @@
     _pauseReasonStep: pauseReasonStep,
     _uiPauseDecision: uiPauseDecision,
     _coveredRenderDecision: coveredRenderDecision,
+    _coverMeasureDecision: coverMeasureDecision,
+    _frameQualitySampleDecision: frameQualitySampleDecision,
+    _coverMeasureCount: () => coverMeasureCount,
+    _qualitySampleCount: () => qualitySampleCount,
     _renderCount: () => renderCount,
     _pauseReasons: () => pauseReasons.slice(),
     _seatedHealStep: seatedHealStep,
