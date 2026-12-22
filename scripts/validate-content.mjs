@@ -6195,6 +6195,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 269 paste-import guard checked');
 }
 
+// Cycle 270: due-review tab title + installed app icon badge.
+{
+  const pwa = readFileSync(join(root, 'game/js/pwa-install.js'), 'utf8');
+  for (const marker of ['function normalizeDueBadge(due)',
+    'function dueBadgeTitle(baseTitle, due)',
+    'function appBadgeDecision(due, lastApplied)',
+    'function syncDueBadge(dueOverride)',
+    "window.addEventListener('kotoba:day-rollover', function () { syncDueBadge(); });",
+    '_dueBadgeTitle: dueBadgeTitle',
+    '_appBadgeDecision: appBadgeDecision']) {
+    if (!pwa.includes(marker)) fatal.push(`game/js/pwa-install.js: cycle 270 marker missing ${marker}`);
+  }
+  console.log('cycle 270 due-badge guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

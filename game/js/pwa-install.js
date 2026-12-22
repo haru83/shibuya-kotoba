@@ -68,6 +68,40 @@
     if (onboarding && (onboarding.done || Number(onboarding.step) > 0)) return true;
     return false;
   }
+
+  // Cycle 270: due-review badge. The count was visible only inside
+  // the game (title card / phone), so a background tab or the
+  // installed app's icon gave no hint that reviews were waiting.
+  // Normalize once: null/NaN means "unknown" (study data not ready)
+  // and must never clear a badge set by an earlier sync.
+  function normalizeDueBadge(due) {
+    if (due === null || due === undefined) return null;
+    var n = Number(due);
+    if (!Number.isFinite(n)) return null;
+    return Math.max(0, Math.floor(n));
+  }
+
+  // Tab title carries "(N) " while reviews wait; strip any prefix
+  // a previous sync (or a locale title swap) left behind first.
+  function dueBadgeTitle(baseTitle, due) {
+    var n = normalizeDueBadge(due);
+    if (n === null) return String(baseTitle || ''); // unknown: leave as-is
+    var base = String(baseTitle || '').replace(/^\(\d+\+?\)\s+/, '');
+    if (n === 0) return base;
+    return '(' + (n > 99 ? '99+' : n) + ') ' + base;
+  }
+
+  // Installed-app icon badge (Badging API): set the waiting count
+  // (capped at 99, most launchers show two digits), clear at zero,
+  // and skip repeat calls with the same value.
+  function appBadgeDecision(due, lastApplied) {
+    var n = normalizeDueBadge(due);
+    if (n === null) return { action: 'none', count: null };
+    var capped = Math.min(99, n);
+    if (capped === lastApplied) return { action: 'none', count: capped };
+    if (capped === 0) return { action: 'clear', count: 0 };
+    return { action: 'set', count: capped };
+  }
   /*PWA-INSTALL-CORE-END*/
 
   function loadState() {
@@ -195,6 +229,7 @@
       dismissBtn.addEventListener('click', function () { snooze(CARD_SNOOZE_MS, 'card-dismissed'); });
     }
     render();
+    syncDueBadge();
   }
 
   // Capture early: the browser may fire this before the title settles.
@@ -211,6 +246,7 @@
     saveState(state);
     emit('installed');
     render();
+    syncDueBadge();
     if (window.KotobaGame && window.KotobaGame.showToast) {
       window.KotobaGame.showToast('홈 화면에 추가됐어요. 이제 한 번에 시부야로 들어올 수 있어요.', 4200);
     }
@@ -220,11 +256,54 @@
   window.addEventListener('kotoba:profile-updated', render);
   window.addEventListener('kotoba:study-ready', render);
 
+  // Cycle 270: keep the tab title and the installed icon badge in
+  // step with waiting reviews. The title works in any tab; the
+  // Badging API only applies to the installed app, so it is gated
+  // on standalone display (a browser tab call just rejects).
+  var lastBadgeApplied = null;
+  function syncDueBadge(dueOverride) {
+    var due = dueOverride;
+    if (due === undefined) {
+      try {
+        due = (window.KotobaStudy && window.KotobaStudy.getDueReviewCount)
+          ? window.KotobaStudy.getDueReviewCount() : null;
+      } catch (e) { due = null; }
+    }
+    var nextTitle = dueBadgeTitle(document.title, due);
+    if (nextTitle && nextTitle !== document.title) document.title = nextTitle;
+    var decision = appBadgeDecision(due, lastBadgeApplied);
+    if (decision.action === 'none') return decision;
+    var nav = window.navigator || {};
+    if (!isStandalone()
+      || typeof nav.setAppBadge !== 'function'
+      || typeof nav.clearAppBadge !== 'function') return decision;
+    lastBadgeApplied = decision.count;
+    try {
+      var p = decision.action === 'set'
+        ? nav.setAppBadge(decision.count) : nav.clearAppBadge();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () { lastBadgeApplied = null; });
+      }
+    } catch (e) { lastBadgeApplied = null; }
+    return decision;
+  }
+  window.addEventListener('kotoba:profile-updated', function () { syncDueBadge(); });
+  window.addEventListener('kotoba:study-ready', function () { syncDueBadge(); });
+  window.addEventListener('kotoba:day-rollover', function () { syncDueBadge(); });
+  window.addEventListener('pageshow', function () { syncDueBadge(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) syncDueBadge();
+  });
+
   window.KotobaPwaInstall = {
     decideInstallUi: decideInstallUi,
     hasEngagement: hasEngagement,
     isStandalone: isStandalone,
-    refresh: render
+    refresh: render,
+    syncDueBadge: syncDueBadge,
+    _dueBadgeTitle: dueBadgeTitle,
+    _appBadgeDecision: appBadgeDecision,
+    _badgeState: function () { return lastBadgeApplied; }
   };
 
   if (document.readyState === 'loading') {
