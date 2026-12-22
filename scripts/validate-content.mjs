@@ -4835,6 +4835,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 208 dungeon entry checked (portal direct + elevator first)');
 }
 
+// Cycle 209: icon redesign (cute chibi hero matching the actual
+// pastel game, replacing the dark cyberpunk render). Guard the
+// shipped sizes so a future asset swap cannot silently break
+// PWA install / apple-touch / OG dimensions.
+{
+  const pngSize = (buf) => (buf.length > 24 && buf.toString('ascii', 1, 4) === 'PNG')
+    ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : null;
+  for (const [file, w, h] of [['icon-512.png', 512, 512],
+      ['icon-192.png', 192, 192], ['icon-180.png', 180, 180]]) {
+    const size = pngSize(readFileSync(join(root, 'game', file)));
+    if (!size || size[0] !== w || size[1] !== h) {
+      fatal.push(`game/${file}: cycle 209 icon must be ${w}x${h}, got ${size}`);
+    }
+  }
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  if (!html.includes('apple-touch-icon" sizes="180x180" href="icon-180.png"')) {
+    fatal.push('index.html: cycle 209 apple-touch-icon 180 missing');
+  }
+  const manifest = JSON.parse(readFileSync(join(root, 'game', 'manifest.json'), 'utf8'));
+  const purposes = (manifest.icons || []).map((i) => `${i.sizes}:${i.purpose}`);
+  for (const need of ['192x192:any', '512x512:any', '512x512:maskable']) {
+    if (!purposes.includes(need)) {
+      fatal.push(`manifest.json: cycle 209 icon entry missing: ${need}`);
+    }
+  }
+  console.log('cycle 209 icon checked (512/192/180 + manifest purposes)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
