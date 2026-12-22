@@ -1131,6 +1131,20 @@
   function shouldBlurAfterPointerClick(detail, inOverlay) {
     return Number(detail) > 0 && !inOverlay;
   }
+  // Cycle 260: the world keydown handler never checked modifier
+  // keys, so browser/OS shortcuts doubled as game actions: Ctrl+F
+  // was preventDefaulted into interact (find never opened), Ctrl+C
+  // opened the photo card, Ctrl+P the phone, Ctrl+Q the ougi,
+  // Ctrl+J slashed, and Ctrl+WASD set movement keys. Shift stays a
+  // game modifier (dash, Shift+Q ougi); Ctrl/Cmd/Alt belong to the
+  // browser. Text entry already returned earlier, so AltGr typing
+  // in inputs is untouched.
+  /*MODIFIER-KEY-CORE-START*/
+  function modifierShortcutDecision(ctx) {
+    const c = ctx || {};
+    return (c.ctrlKey || c.metaKey || c.altKey) ? 'browser' : 'game';
+  }
+  /*MODIFIER-KEY-CORE-END*/
   // Cycle 206: reading a long dialogue, lesson or diary entry means
   // no touches for a while, so the phone auto-locked mid-read (and
   // on iOS the return trip can reload the page). Hold a screen wake
@@ -6382,6 +6396,9 @@
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     if (document.querySelector('dialog[open]')) return;
+    // Cycle 260: Ctrl/Cmd/Alt combos are browser/OS shortcuts,
+    // never game actions (and must not set movement keys).
+    if (modifierShortcutDecision(e) === 'browser') return;
     const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || (deathModal && !deathModal.classList.contains('hidden'));
     // Cycle 216: Escape is owned by boot-loader's layer stack
     // (same top-layer close as the back button, close buttons
@@ -9458,6 +9475,7 @@
     _wheelZoomDelta: wheelZoomDelta,
     _wheelZoomStats: wheelZoomStats,
     _inputClaimDecision: inputClaimDecision,
+    _modifierShortcutDecision: modifierShortcutDecision,
     _padIdentityKey: padIdentityKey,
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,

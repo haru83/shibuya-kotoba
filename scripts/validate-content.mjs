@@ -5977,6 +5977,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 259 layer inert guard checked');
 }
 
+// Cycle 260: the world keydown handler ignored modifier keys, so
+// Ctrl+F/C/P/Q/J doubled as interact/photo/phone/ougi/slash and
+// Ctrl+WASD set movement keys. game.js must keep the pure decision,
+// the early return before state.keys is set, and the debug export.
+{
+  const checks = [
+    ['game/js/game.js', [
+      'function modifierShortcutDecision(ctx)',
+      "return (c.ctrlKey || c.metaKey || c.altKey) ? 'browser' : 'game';",
+      "if (modifierShortcutDecision(e) === 'browser') return;",
+      '_modifierShortcutDecision: modifierShortcutDecision']],
+  ];
+  for (const [file, markers] of checks) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const marker of markers) {
+      if (!src.includes(marker)) fatal.push(`${file}: cycle 260 marker missing ${marker}`);
+    }
+    const guardAt = src.indexOf("if (modifierShortcutDecision(e) === 'browser') return;");
+    const keysAt = src.indexOf('state.keys[e.code] = true;');
+    if (guardAt < 0 || keysAt < 0 || guardAt > keysAt) {
+      fatal.push(`${file}: cycle 260 modifier guard must precede state.keys set`);
+    }
+  }
+  console.log('cycle 260 modifier shortcut guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
