@@ -5399,6 +5399,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 232 day rollover guard checked');
 }
 
+// Cycle 233: diary draft autosave — the write textarea lost a
+// half-written diary on tab switch/reload/crash. Guard: pure
+// record/decision core, restore + save-on-input + clear-on-submit
+// wiring, English pack entry for the restore note.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const marker of ['DIARY-DRAFT-CORE-START', 'diaryDraftRecord',
+      'diaryDraftDecision', 'kotoba_diary_draft_v1',
+      'saveDiaryDraft(area.value, todayPrompt)', 'clearDiaryDraft();',
+      'diary-draft-note']) {
+    if (!ui.includes(marker)) {
+      fatal.push(`study-ui.js: cycle 233 marker missing ${marker}`);
+    }
+  }
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  if (!en.includes('Your draft was restored')) {
+    fatal.push('en.js: cycle 233 draft note entry missing');
+  }
+  console.log('cycle 233 diary draft guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -10,6 +10,53 @@
     return (reading && /[ぁ-んァ-ヶー]/.test(reading)) ? reading : (word || reading || '');
   }
 
+  /*DIARY-DRAFT-CORE-START*/
+  // Cycle 233: the diary textarea had no draft at all — switching
+  // phone tabs re-renders phoneBody, so a half-written diary was
+  // lost on tab switch, phone close, reload, or a crash (the board
+  // compose box at least survives re-renders in memory). Autosave
+  // the draft to localStorage on every edit and restore it on the
+  // next render; a successful submit clears it. The key stays out
+  // of the save export, like the community write intents.
+  const DIARY_DRAFT_KEY = 'kotoba_diary_draft_v1';
+  const DIARY_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const DIARY_DRAFT_MAX = 2000;
+  function diaryDraftRecord(text, prompt, nowMs) {
+    const body = typeof text === 'string' ? text.slice(0, DIARY_DRAFT_MAX) : '';
+    if (!body.trim() || !isFinite(nowMs)) return null;
+    return {
+      text: body,
+      prompt: typeof prompt === 'string' ? prompt.slice(0, 200) : '',
+      at: nowMs,
+    };
+  }
+  function diaryDraftDecision(raw, nowMs) {
+    if (!raw) return { action: 'none' };
+    let rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { return { action: 'discard' }; }
+    if (!rec || typeof rec.text !== 'string' || !rec.text.trim()
+        || !isFinite(rec.at) || !isFinite(nowMs)
+        || nowMs - rec.at > DIARY_DRAFT_TTL_MS || rec.at - nowMs > DIARY_DRAFT_TTL_MS) {
+      return { action: 'discard' };
+    }
+    return {
+      action: 'restore',
+      text: rec.text.slice(0, DIARY_DRAFT_MAX),
+      prompt: typeof rec.prompt === 'string' ? rec.prompt : '',
+    };
+  }
+  /*DIARY-DRAFT-CORE-END*/
+  function saveDiaryDraft(text, prompt) {
+    try {
+      const rec = diaryDraftRecord(text, prompt, Date.now());
+      if (rec) localStorage.setItem(DIARY_DRAFT_KEY, JSON.stringify(rec));
+      else localStorage.removeItem(DIARY_DRAFT_KEY);
+    } catch (e) { /* private mode / quota: draft is best-effort */ }
+  }
+  function clearDiaryDraft() {
+    try { localStorage.removeItem(DIARY_DRAFT_KEY); } catch (e) {}
+  }
+
   // Cycle 111: nested grammar points (keigo/diary/anime modals) get
   // the same +review path vocab chips already had. The engine
   // builder owns the card shape; owned patterns (same pattern met
@@ -3566,6 +3613,7 @@
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
           <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" enterkeyhint="done" required></textarea>
           <div class="write-hint">한글 입력은 자동 차단되며, 로마지/일본어 입력을 지원합니다.</div>
+          <div class="write-hint" id="diary-draft-note" hidden>작성 중이던 초안을 복원했어요. 제출하면 지워져요.</div>
           <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 ${wg && wg.fullLeft === 0 ? '(감쇠 보상 +5 XP)' : '(+15 XP, 스탬프 +2)'}</button>
         </form>
         ${summaryHtml}
@@ -3636,16 +3684,35 @@
       });
     });
 
+    // Cycle 233: restore an autosaved draft (tab switch / reload /
+    // crash no longer eats a half-written diary).
+    try {
+      const decision = diaryDraftDecision(
+        localStorage.getItem(DIARY_DRAFT_KEY), Date.now());
+      if (decision.action === 'restore') {
+        area.value = decision.text;
+        const note = phoneBody.querySelector('#diary-draft-note');
+        if (note) note.hidden = false;
+      } else if (decision.action === 'discard') {
+        clearDiaryDraft();
+      }
+    } catch (e) { /* storage unavailable: start blank */ }
+
     let diaryComposing = false;
     const applyDiaryFilter = () => {
       const filtered = Study.filterRomajiInput(area.value);
       if (filtered !== area.value) area.value = filtered;
     };
     area.addEventListener('compositionstart', () => { diaryComposing = true; });
-    area.addEventListener('compositionend', () => { diaryComposing = false; applyDiaryFilter(); });
+    area.addEventListener('compositionend', () => {
+      diaryComposing = false;
+      applyDiaryFilter();
+      saveDiaryDraft(area.value, todayPrompt);
+    });
     area.addEventListener('input', (e) => {
       if (diaryComposing || e.isComposing) return;
       applyDiaryFilter();
+      saveDiaryDraft(area.value, todayPrompt);
     });
 
     form.addEventListener('submit', (e) => {
@@ -3656,6 +3723,10 @@
         out.innerHTML = `<div class="res-bad">${Study.escapeHtml(review.overallComment)}</div>`;
         return;
       }
+      // Cycle 233: submitted — the autosaved draft has done its job.
+      clearDiaryDraft();
+      const draftNote = phoneBody.querySelector('#diary-draft-note');
+      if (draftNote) draftNote.hidden = true;
       Sound.parryOk();
       // Cycle 130: refresh the reward promise in place so a second
       // submit in the same view cannot re-promise a consumed cap.
@@ -3685,6 +3756,7 @@
       if (applyBtn) {
         applyBtn.addEventListener('click', () => {
           area.value = review.improvedText;
+          saveDiaryDraft(area.value, todayPrompt);
           Sound.speakJP(review.improvedText);
         });
       }

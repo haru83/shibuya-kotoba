@@ -15529,6 +15529,7 @@ window.KotobaLocales.en = {
 "상대방에게 정중하게 부탁할 때 '~해 주시면 감사하겠습니다'에 해당하는 표현은?": "When making a polite request, which expression corresponds to \"I would be grateful if you could...\"?",
 "상사가 자료를 '보겠다'라고 겸양/격식체로 표현할 때 쓴 단어 '拝見する'의 뜻은?": "What does the word '拝見する', used when a boss says in humble/formal language that they will look at materials, mean?",
 "보다/검토하다": "to look at / review",
+"작성 중이던 초안을 복원했어요. 제출하면 지워져요.": "Your draft was restored. It clears when you submit.",
 "작성하다": "to prepare / write",
 "제출하다": "to submit",
 "폐기하다": "to discard",
