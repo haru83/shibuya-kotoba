@@ -1012,6 +1012,34 @@
     if (kind === 'blur' || kind === 'pagehide') return true;
     return kind === 'visibilitychange' && visibilityState === 'hidden';
   }
+  // Cycle 203: virtual-keyboard inset. On iOS Safari (and Android
+  // Chrome's default resizes-visual) the keyboard overlays the page:
+  // the layout viewport and 100dvh do not shrink, only
+  // visualViewport does, so bottom-anchored text entry (chat panel,
+  // phone sheet, study dialog) sat under the keyboard and the player
+  // typed blind -- body overflow:hidden also blocks the browser's
+  // scroll-into-view rescue. The inset is how much of the layout
+  // viewport the keyboard covers; under 80px is browser-chrome
+  // show/hide, not a keyboard, and a split/floating keyboard or a
+  // pinch-zoomed visual viewport must never claim most of the screen.
+  function keyboardInset(innerH, vvH, vvOffsetTop) {
+    const ih = Number(innerH), vh = Number(vvH), ot = Number(vvOffsetTop);
+    if (!Number.isFinite(ih) || !Number.isFinite(vh) || ih <= 0 || vh <= 0) return 0;
+    const inset = ih - vh - (Number.isFinite(ot) ? Math.max(0, ot) : 0);
+    if (inset < 80) return 0;
+    return Math.min(Math.round(inset), Math.round(ih * 0.7));
+  }
+  // Text-entry targets that open the virtual keyboard (focus scroll
+  // and inset tracking only apply to these, never to buttons,
+  // checkboxes, sliders or file pickers).
+  function isTextEntryTarget(tagName, type, isContentEditable) {
+    if (isContentEditable) return true;
+    const tag = String(tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA') return true;
+    if (tag !== 'INPUT') return false;
+    return ['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number']
+      .includes(String(type || '').toLowerCase());
+  }
   /*CONTROLS-CORE-END*/
 
   const CONTROLS_KEY = 'kotoba_controls_v1';
@@ -5553,6 +5581,57 @@
     }
   });
 
+  // Cycle 203: publish the virtual-keyboard inset as --kb-inset so
+  // bottom-anchored surfaces (chat panel, phone sheet, study dialog)
+  // lift above the keyboard, and scroll the focused text entry into
+  // the visible part of its scroll container once the keyboard
+  // settles. Android Chrome gets interactive-widget=resizes-content
+  // (layout viewport shrinks, inset stays 0, dvh adapts); iOS Safari
+  // ignores that and is covered by the visualViewport path.
+  let kbInsetPx = 0, kbScrollTimer = null;
+  function scheduleKbFocusScroll() {
+    clearTimeout(kbScrollTimer);
+    kbScrollTimer = setTimeout(() => {
+      const el = document.activeElement;
+      if (!el || kbInsetPx <= 0) return;
+      if (!isTextEntryTarget(el.tagName, el.type, el.isContentEditable)) return;
+      // Only scroll when a real scroll container (phone-body /
+      // dialog-body) holds the entry: scrollIntoView would otherwise
+      // scroll overflow:hidden ancestors (#game-root) and shift the
+      // whole HUD. The chat panel needs no scroll -- CSS lifts it.
+      let node = el.parentElement, inScroller = false;
+      while (node && node !== document.body) {
+        const oy = window.getComputedStyle(node).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight) {
+          inScroller = true; break;
+        }
+        node = node.parentElement;
+      }
+      if (!inScroller) return;
+      try { el.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { /* best-effort */ }
+    }, 160);
+  }
+  function syncKeyboardInset() {
+    const vv = window.visualViewport;
+    const next = vv ? keyboardInset(window.innerHeight, vv.height, vv.offsetTop) : 0;
+    if (next === kbInsetPx) return;
+    kbInsetPx = next;
+    document.documentElement.style.setProperty('--kb-inset', next + 'px');
+    document.body.classList.toggle('kb-open', next > 0);
+    if (next > 0) scheduleKbFocusScroll();
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncKeyboardInset);
+    window.visualViewport.addEventListener('scroll', syncKeyboardInset);
+  }
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (el && isTextEntryTarget(el.tagName, el.type, el.isContentEditable)) {
+      syncKeyboardInset();
+      scheduleKbFocusScroll();
+    }
+  });
+
   function applyCameraDelta(dx, dy) {
     const sens = controlsSettings.camSens;
     lastCamDragAt = performance.now();
@@ -8582,6 +8661,7 @@
       joy: { active: state.joy.active, x: +state.joy.x.toFixed(2), y: +state.joy.y.toFixed(2) },
       camDragActive: state.camDrag.active,
       pinchActive: pinch.active,
+      kbInset: kbInsetPx,
       quality: getQuality()
     }),
     _qualityNextIndex: qualityNextIndex,

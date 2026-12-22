@@ -4669,6 +4669,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 202 held-input reset checked (blur/hidden/stale-drag)');
 }
 
+// Cycle 203: virtual keyboard must not cover bottom-anchored text
+// entry. iOS Safari overlays the keyboard (layout viewport/dvh do
+// not shrink), so game.js publishes the visualViewport inset as
+// --kb-inset + body.kb-open and the chat panel / phone sheet / study
+// dialog lift above it; Android Chrome shrinks the layout viewport
+// via interactive-widget=resizes-content instead.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['function keyboardInset', 'function isTextEntryTarget',
+      'function syncKeyboardInset()',
+      "window.visualViewport.addEventListener('resize', syncKeyboardInset)",
+      "setProperty('--kb-inset'",
+      "classList.toggle('kb-open'",
+      "document.addEventListener('focusin'"]) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 203 keyboard-inset marker missing: ${marker}`);
+    }
+  }
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const marker of ['body.kb-open .mp-chat-panel',
+      'body.kb-open .phone-overlay', 'body.kb-open .phone-frame',
+      'body.kb-open dialog.study-dialog']) {
+    if (!css.includes(marker)) {
+      fatal.push(`style.css: cycle 203 keyboard-inset marker missing: ${marker}`);
+    }
+  }
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  if (!html.includes('interactive-widget=resizes-content')) {
+    fatal.push('game/index.html: cycle 203 interactive-widget=resizes-content missing');
+  }
+  console.log('cycle 203 keyboard inset checked (visualViewport/--kb-inset)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
