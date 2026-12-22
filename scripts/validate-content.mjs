@@ -2574,10 +2574,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 
 // Cycle 137: touch gestures and keyboard shortcuts must stay
 // listed in the controls panel guide, and every listed key must
-// still be handled in game.js (drift guard).
+// still be handled (drift guard). Escape moved to boot-loader's
+// layer stack in cycle 216; the rest stay in game.js.
 {
   const index = readFileSync(new URL('../game/index.html', import.meta.url), 'utf8');
   const game = readFileSync(new URL('../game/js/game.js', import.meta.url), 'utf8');
+  const boot137 = readFileSync(new URL('../game/js/boot-loader.js', import.meta.url), 'utf8');
   const guideRows = (index.match(/controls-guide-row/g) || []).length;
   if (!index.includes('class="controls-guide"') || guideRows < 11
     || !index.includes('<strong>WASD · 방향키</strong>')
@@ -2586,10 +2588,13 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('index.html: cycle 137 controls guide missing');
   }
   for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'Space', 'KeyE', 'KeyF', 'Enter',
-    'KeyJ', 'ShiftLeft', 'KeyK', 'KeyR', 'KeyQ', 'KeyH', 'KeyP', 'KeyC', 'KeyM', 'Escape']) {
+    'KeyJ', 'ShiftLeft', 'KeyK', 'KeyR', 'KeyQ', 'KeyH', 'KeyP', 'KeyC', 'KeyM']) {
     if (!game.includes(`'${code}'`) && !game.includes(`state.keys.${code}`)) {
       fatal.push(`game.js: cycle 137 listed key ${code} no longer handled`);
     }
+  }
+  if (!boot137.includes("e.key !== 'Escape'")) {
+    fatal.push('boot-loader.js: cycle 137 listed key Escape no longer handled');
   }
   if (!game.includes('/^Digit[1-9]$/')) {
     fatal.push('game.js: cycle 137 listed Digit1-9 choice keys no longer handled');
@@ -4728,8 +4733,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       fatal.push(`boot-loader.js: cycle 204 back-layer marker missing: ${marker}`);
     }
   }
-  for (const banned of ["'death-modal'", "'parry-modal'", "'chant-strip'"]) {
-    if (boot.includes(banned)) {
+  // Cycle 216 names the forced overlays in forcedOverlayOpen to
+  // block Escape; they must still never be registered as layers.
+  for (const banned of ['death-modal', 'parry-modal', 'chant-strip']) {
+    if (boot.includes(`watchBackLayer('${banned}'`)
+        || boot.includes(`'${banned}', 'btn-`)) {
       fatal.push(`boot-loader.js: cycle 204 must not back-close ${banned}`);
     }
   }
@@ -5007,6 +5015,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('i18n.js: cycle 215 subtree observer wiring missing');
   }
   console.log('cycle 215 dialogue/combat/dungeon i18n residue checked');
+}
+
+// Cycle 216: Escape closes the top layer — the controls guide
+// promises "Esc 열린 창 닫기" but Escape was hand-wired for
+// phone/dialogue/ougi/controls only, so chat and the pet menu
+// ignored it and a focused text input swallowed it. Guard: the
+// pure decision + capture handler stay in boot-loader, and
+// game.js keeps no second Escape branch that could double-close.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const marker of ['escapeLayerDecision', 'ESC-CORE-START',
+      'forcedOverlayOpen', '_escapeDecision']) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 216 marker missing ${marker}`);
+    }
+  }
+  if (game.includes("e.code === 'Escape'")) {
+    fatal.push('game.js: cycle 216 second Escape handler returned');
+  }
+  console.log('cycle 216 escape top-layer close checked');
 }
 
 if (warn.length) {

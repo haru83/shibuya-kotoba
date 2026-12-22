@@ -6046,14 +6046,10 @@
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     if (document.querySelector('dialog[open]')) return;
     const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || (deathModal && !deathModal.classList.contains('hidden'));
-    if (e.code === 'Escape' && modalOpen) {
-      // Cycle 34: Esc closes the topmost modal and restores the
-      // mode behind it (dialogue/phone), never just the pixels.
-      if (!dlgModal.classList.contains('hidden')) closeDialogue();
-      else if (!phoneModal.classList.contains('hidden')) { closePhone(); Sound.ui(); }
-      else if (!ougiModal.classList.contains('hidden')) { ougiModal.classList.add('hidden'); Sound.ui(); }
-      return;
-    }
+    // Cycle 216: Escape is owned by boot-loader's layer stack
+    // (same top-layer close as the back button, close buttons
+    // restore the mode behind phone/dialogue). No second Esc
+    // handler here, or one press could close two layers.
     if (modalOpen) return;
 
     state.keys[e.code] = true;
@@ -6100,7 +6096,6 @@
     if (e.code === 'KeyP') openPhone('home');
     if (e.code === 'KeyC' && !e.repeat && state.mode !== 'title') openCurrentPhotoCard();
     if (e.code === 'KeyM' && !e.repeat) { const mm = document.getElementById('minimap-wrap'); if (mm) mm.click(); }
-    if (e.code === 'Escape') { const cp = document.getElementById('controls-panel'); if (cp && !cp.classList.contains('hidden')) cp.classList.add('hidden'); }
   });
   window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
 

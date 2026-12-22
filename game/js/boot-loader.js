@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c230';
+  var VERSION = 'c231';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -380,8 +380,50 @@
     });
     chatObserver.observe(document.body, { childList: true, subtree: true });
   }
+  // --- Escape closes the top layer, same as back (cycle 216) ---
+  // The controls guide promises "Esc 열린 창 닫기", but Escape was
+  // hand-wired in game.js for phone/dialogue/ougi/controls only:
+  // the chat panel and pet quick menu ignored it, and any focused
+  // text input (chat box, phone search) swallowed it entirely, so
+  // a stacked phone sheet would not close either. Escape now
+  // closes exactly the top of the same stack the back button
+  // uses. Native dialogs keep their own Escape/cancel path, an
+  // IME composition keeps its cancel key, and the forced death /
+  // parry / chant overlays (deliberately not layers) block closing
+  // whatever sits underneath them.
+  /*ESC-CORE-START*/
+  function escapeLayerDecision(input) {
+    if (!input || input.composing || input.dialogOpen
+        || input.forcedOpen || !input.stackTop) return 'none';
+    if (input.stackTop.indexOf('dialog:') === 0) return 'none';
+    return 'close-top';
+  }
+  /*ESC-CORE-END*/
+  function forcedOverlayOpen() {
+    return ['death-modal', 'parry-modal', 'chant-strip'].some(
+      function (id) {
+        var el = document.getElementById(id);
+        return !!el && !el.classList.contains('hidden');
+      });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.repeat) return;
+    var top = backState.stack[backState.stack.length - 1] || null;
+    var decision = escapeLayerDecision({
+      stackTop: top,
+      dialogOpen: !!document.querySelector('dialog[open]'),
+      forcedOpen: forcedOverlayOpen(),
+      composing: !!(e.isComposing || e.keyCode === 229)
+    });
+    if (decision !== 'close-top') return;
+    e.preventDefault();
+    e.stopPropagation();
+    var close = backClosers[top];
+    if (close) close();
+  }, true);
   window.KotobaBackLayers = {
     _step: backLayerStep,
+    _escapeDecision: escapeLayerDecision,
     state: function () {
       return { stack: backState.stack.slice(), armed: backState.armed,
         suppress: backState.suppress,
