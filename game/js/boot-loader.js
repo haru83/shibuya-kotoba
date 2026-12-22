@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c244';
+  var VERSION = 'c245';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -855,6 +855,22 @@
   // HTML is network-first and every asset URL carries ?v=VERSION, so a new
   // deploy can never strand players on a stale mix. Update is announced,
   // never forced mid-play.
+  // Cycle 230: registration (and its update check) only ran on page
+  // load. An installed PWA backgrounded for days resumes without a
+  // reload, so it never learned about new deploys and kept running
+  // the old version indefinitely. Re-check on resume (visibility
+  // return / pageshow / back online), throttled to once an hour;
+  // the existing toast announces a found update, still no forced
+  // reload mid-play.
+  /*SW-UPDATE-CORE-START*/
+  var SW_UPDATE_MIN_INTERVAL_MS = 60 * 60 * 1000;
+  function swUpdateDecision(lastCheckMs, nowMs, visible, online) {
+    if (!visible || online === false) return 'skip';
+    if (!Number.isFinite(lastCheckMs) || !Number.isFinite(nowMs)) return 'check';
+    return nowMs - lastCheckMs >= SW_UPDATE_MIN_INTERVAL_MS ? 'check' : 'skip';
+  }
+  /*SW-UPDATE-CORE-END*/
+  window.KotobaSwUpdate = { _decision: swUpdateDecision };
   if (/[?&]nosw=1/.test(location.search) && 'serviceWorker' in navigator) {
     // Kill switch: ?nosw=1 unregisters SW and clears caches (escape hatch).
     navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
@@ -862,6 +878,20 @@
   } else if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        var lastUpdateCheckMs = Date.now();
+        function maybeCheckSwUpdate() {
+          var now = Date.now();
+          if (swUpdateDecision(lastUpdateCheckMs, now,
+              document.visibilityState === 'visible', navigator.onLine) !== 'check') return;
+          lastUpdateCheckMs = now;
+          try {
+            var p = reg.update();
+            if (p && p.catch) p.catch(function () { /* offline etc: next resume retries */ });
+          } catch (e) { /* update check is best-effort */ }
+        }
+        document.addEventListener('visibilitychange', maybeCheckSwUpdate);
+        window.addEventListener('pageshow', maybeCheckSwUpdate);
+        window.addEventListener('online', maybeCheckSwUpdate);
         reg.addEventListener('updatefound', function () {
           var worker = reg.installing;
           if (!worker) return;

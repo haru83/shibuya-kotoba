@@ -5345,6 +5345,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 229 idempotent write guard checked');
 }
 
+// Cycle 230: SW update check on resume — an installed PWA resumed
+// after days in the background never reloaded, so the load-only
+// registration check never saw new deploys. Guard: the throttled
+// resume check (visibility/pageshow/online -> reg.update()) stays.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  for (const marker of ['swUpdateDecision', 'SW-UPDATE-CORE-START',
+      'maybeCheckSwUpdate', 'reg.update()',
+      "addEventListener('pageshow', maybeCheckSwUpdate)",
+      "addEventListener('online', maybeCheckSwUpdate)"]) {
+    if (!boot.includes(marker)) {
+      fatal.push(`boot-loader.js: cycle 230 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 230 sw resume update guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
