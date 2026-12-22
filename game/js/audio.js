@@ -69,9 +69,41 @@
     return ctx;
   }
 
+  // Cycle 249: stale SFX burst on return. Arpeggio SFX (levelUp,
+  // golden, wisp, reward...) schedule their later notes with
+  // setTimeout, and hiding the tab suspends the context (cycle
+  // 223) while those timers still fire. tone() scheduled the
+  // oscillators on the suspended context at its frozen
+  // currentTime, so every missed note stacked at one instant and
+  // blasted as a single chord when the player returned -- the
+  // same catch-up burst cycle 247 removed from the BGM scheduler.
+  // SFX are instant feedback: a note that cannot sound now is
+  // dropped, never queued -- except the first-gesture case, where
+  // the context is created 'suspended' and resume() lands a beat
+  // later; queueing that first arpeggio is what makes the first
+  // tap audible. The queue is capped so a context stuck suspended
+  // (autoplay refusal) cannot accumulate a burst either.
+  /*SFX-TONE-CORE-START*/
+  function sfxToneDecision(state, hidden, soundEnabled, queuedWhileSuspended) {
+    if (!soundEnabled || hidden) return 'drop';
+    if (state === 'running') return 'play';
+    if (state === 'suspended') {
+      const queued = Math.max(0, Math.floor(Number(queuedWhileSuspended) || 0));
+      return queued < 8 ? 'queue' : 'drop';
+    }
+    return 'drop';
+  }
+  /*SFX-TONE-CORE-END*/
+  let sfxQueuedWhileSuspended = 0;
+
   function tone(freq, endFreq, dur, type, vol) {
     const c = ensureCtx();
     if (!c) return;
+    const decision = sfxToneDecision(c.state, isDocumentHidden(), enabled,
+      sfxQueuedWhileSuspended);
+    if (decision === 'drop') return;
+    if (decision === 'queue') sfxQueuedWhileSuspended++;
+    else sfxQueuedWhileSuspended = 0;
     const now = c.currentTime;
     const osc = c.createOscillator();
     const gain = c.createGain();
@@ -768,6 +800,7 @@
     _voiceWatchdogMs: voiceWatchdogMs,
     _voiceWatchdogAction: voiceWatchdogAction,
     _bgmScheduleDecision: bgmScheduleDecision,
+    _sfxToneDecision: sfxToneDecision,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

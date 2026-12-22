@@ -5725,6 +5725,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 248 fair shuffle guard checked');
 }
 
+// Cycle 249: SFX tones must not queue on a hidden/suspended
+// context; arpeggio timers firing while hidden stacked every
+// missed note at the frozen currentTime for a return burst.
+{
+  const src = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  for (const marker of ['function sfxToneDecision(state, hidden, soundEnabled, queuedWhileSuspended)',
+    '_sfxToneDecision: sfxToneDecision',
+    'sfxToneDecision(c.state, isDocumentHidden(), enabled,']) {
+    if (!src.includes(marker)) fatal.push(`game/js/audio.js: cycle 249 marker missing ${marker}`);
+  }
+  console.log('cycle 249 SFX stale-burst guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
