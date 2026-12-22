@@ -5331,6 +5331,19 @@
   // 6b. CYCLE 13: STREET VENDING MACHINE (自動販売機)
   // Drinks are consumed on the spot at street prices (~40% of pharmacy).
   // =========================================================================
+  // Cycle 182 (user feedback): map learning points teach topic word
+  // pools, not a single word. Vending words are tap-to-register like
+  // shop board items. [word, reading, meaningKo, exampleJa, exampleKo]
+  const VENDING_WORDS = [
+    ['飲み物', 'のみもの', '음료', '冷たい飲み物がほしいです。', '시원한 음료가 갖고 싶어요.'],
+    ['冷たい', 'つめたい', '차갑다', '冷たいお茶をください。', '시원한 차를 주세요.'],
+    ['温かい', 'あたたかい', '따뜻하다', '温かいコーヒーが飲みたいです。', '따뜻한 커피를 마시고 싶어요.'],
+    ['お釣り', 'おつり', '거스름돈', 'お釣りを取り忘れないでください。', '거스름돈을 잊지 말고 챙기세요.'],
+    ['硬貨', 'こうか', '동전', '硬貨を入れます。', '동전을 넣습니다.'],
+    ['お札', 'おさつ', '지폐', '千円札が使えます。', '천 엔 지폐를 쓸 수 있어요.'],
+    ['売り切れ', 'うりきれ', '품절', '人気の飲み物は売り切れです。', '인기 음료는 품절이에요.'],
+    ['返却口', 'へんきゃくぐち', '반환구', '返却口にお金が戻ります。', '반환구로 돈이 돌아와요.']
+  ];
   function openVendingModal() {
     const Rpg = window.KotobaRpg;
     const D = window.KotobaRpgData;
@@ -5363,10 +5376,37 @@
             </div>
           </div>`;
       }).join('');
+      const vendingDone = VENDING_WORDS.filter(([word, reading, meaning]) => Study.codexState({ word, reading, meaning }) === 'collected').length;
+      const wordRows = VENDING_WORDS.map(([word, reading, meaning], i) => {
+        const collected = Study.codexState({ word, reading, meaning }) === 'collected';
+        return `
+          <div class="rpg-card">
+            <div class="rpg-card-head">
+              <strong>${collected ? '✓' : '・'} ${Study.escapeHtml(word)} <small>(${Study.escapeHtml(reading)}) — ${Study.escapeHtml(meaning)}</small></strong>
+              <span class="mini-tag gold">자판기 단어</span>
+            </div>
+            <div class="rpg-btn-row">
+              <span class="card-ex">${collected ? '도감 등록 완료' : '탭하면 발음과 함께 도감에 등록돼요'}</span>
+              <button type="button" class="btn-claim-quest btn-vending-word" data-i="${i}">${collected ? '발음 듣기' : '읽고 등록'}</button>
+            </div>
+          </div>`;
+      }).join('');
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('snack')} 自動販売機 (자동판매기) · 보유 ¥${(p.yen || 0).toLocaleString()}</div>
         <div class="rpg-card"><span class="card-ex">시부야 거리 자판기 특가! 음료는 그 자리에서 바로 마셔요. 단어 自動販売機(じどうはんばいき)도 도감에 등록됩니다.</span></div>
-        ${rows}`;
+        ${rows}
+        <div class="phone-section-label board-topic-label">${ico('book')} 자판기에서 쓰는 단어 ${vendingDone}/${VENDING_WORDS.length}</div>
+        ${wordRows}`;
+      rpgDialogBody.querySelectorAll('.btn-vending-word').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [word, reading, meaning, exampleJa, exampleKo] = VENDING_WORDS[Number(b.dataset.i)];
+          const added = Study.registerWord({ word, reading, meaning, exampleJa, exampleKo, source: '시부야 거리 자판기 · 음료·계산' });
+          if (added) Sound.reward(); else Sound.ui();
+          if (Sound.speakJP) Sound.speakJP(wordTtsText(word, reading), null, 2);
+          if (added) toast(`새 단어 등록! ${word}(${reading}) = ${meaning}`);
+          render();
+        });
+      });
       rpgDialogBody.querySelectorAll('.btn-vending-buy').forEach((b) => {
         b.addEventListener('click', () => {
           const res = Rpg.buyVendingDrink(b.dataset.iid);
@@ -5387,7 +5427,7 @@
 
   // =========================================================================
   // 6c. CYCLE 19: SHOP BOARD MENU COMPLETION + DISPLAY 3 SLOTS
-  // Board = menu list (tap an item to register its word; 5 slots incl.
+  // Board = menu list (tap an item to register its word; 12 slots incl.
   // the board word). Display = today's word / due word / silhouette.
   // Regular-customer stamp status rides along in both modals.
   // =========================================================================
@@ -5419,13 +5459,21 @@
     const layout = window.ShibuyaInteriors ? window.ShibuyaInteriors.getIndoorLayout(shop.id) : null;
     const menu = window.ShibuyaInteriors ? window.ShibuyaInteriors.getShopMenu(shop.id) : [];
     if (!layout) return;
-    const items = [{ ...layout.word, price: 0, boardWord: true }]
-      .concat(menu.map(([word, reading, meaning, price]) => ({ word, reading, meaning, price })));
+    // Cycle 182 (user feedback): 12 words per shop in topic groups
+    // (board word + 11 menu items / 3 topics) instead of a flat 5.
+    const items = [{ ...layout.word, price: 0, boardWord: true, topic: '안내판 단어' }]
+      .concat(menu.map(([word, reading, meaning, price, topic]) => ({ word, reading, meaning, price, topic: topic || '메뉴' })));
     function render() {
       const done = items.filter((it) => Study.codexState(it) === 'collected').length;
-      const rows = items.map((it, i) => {
-        const collected = Study.codexState(it) === 'collected';
-        return `
+      const topics = [];
+      items.forEach((it) => { if (!topics.includes(it.topic)) topics.push(it.topic); });
+      const rows = topics.map((topic) => {
+        const group = items.map((it, i) => ({ it, i })).filter((x) => x.it.topic === topic);
+        const groupDone = group.filter((x) => Study.codexState(x.it) === 'collected').length;
+        const head = `<div class="phone-section-label board-topic-label">${ico('book')} ${Study.escapeHtml(topic)} ${groupDone}/${group.length}</div>`;
+        const cards = group.map(({ it, i }) => {
+          const collected = Study.codexState(it) === 'collected';
+          return `
           <div class="rpg-card">
             <div class="rpg-card-head">
               <strong>${collected ? '✓' : '・'} ${Study.escapeHtml(it.word)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.meaning)}</small></strong>
@@ -5436,6 +5484,8 @@
               <button type="button" class="btn-claim-quest btn-menu-item" data-i="${i}">${collected ? '발음 듣기' : '읽고 등록'}</button>
             </div>
           </div>`;
+        }).join('');
+        return head + cards;
       }).join('');
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('book')} ${Study.escapeHtml(layout.board[2])} (${Study.escapeHtml(layout.board[3])}) · ${Study.escapeHtml(shop.nameKo)} 메뉴 완성도 ${done}/${items.length}</div>
@@ -5450,7 +5500,7 @@
             word: it.word, reading: it.reading, meaning: it.meaning,
             exampleJa: it.exampleJa || `「${it.word}」と書いてあります。`,
             exampleKo: it.exampleKo || `「${it.meaning}」이라고 적혀 있어요.`,
-            source: `실내 메뉴 · ${shop.nameKo}`
+            source: `실내 메뉴 · ${shop.nameKo} · ${it.topic}`
           });
           if (added) Sound.reward(); else Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(it.word, it.reading), null, 2);

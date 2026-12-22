@@ -2111,6 +2111,72 @@
       msg: `자동판매기에서 ${it.nameJa}(${it.nameKo}) 한 잔! -¥${entry.price.toLocaleString()} · HP +${it.healHp || 0} · SP +${it.healSp || 0}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}% 버프` : ''}${buffNote}` };
   }
 
+  // Cycle 182 (user feedback): street furniture taught one word per
+  // kind. Each kind now has a topic pool; every touch registers the
+  // next uncollected word, so revisiting a spot keeps teaching.
+  // [word, reading, meaningKo, exampleJa, exampleKo]
+  const STREET_WORD_POOLS = {
+    bike: [
+      ['自転車', 'じてんしゃ', '자전거', '自転車のベルを鳴らしました。', '자전거 벨을 울렸습니다.'],
+      ['ベル', 'べる', '벨', 'ベルを鳴らして知らせます。', '벨을 울려 알립니다.'],
+      ['駐輪場', 'ちゅうりんじょう', '자전거 주차장', '駐輪場に自転車を止めます。', '자전거 주차장에 자전거를 세웁니다.'],
+      ['鍵', 'かぎ', '열쇠', '鍵をかけてください。', '열쇠를 잠가 주세요.'],
+      ['タイヤ', 'たいや', '타이어', 'タイヤの空気を入れます。', '타이어에 공기를 넣습니다.'],
+      ['ヘルメット', 'へるめっと', '헬멧', 'ヘルメットをかぶります。', '헬멧을 씁니다.']
+    ],
+    bus: [
+      ['バス停', 'バスてい', '버스 정류장', '一番近いバス停はどこですか？', '가장 가까운 버스 정류장은 어디인가요?'],
+      ['時刻表', 'じこくひょう', '시간표', '時刻表で次のバスを確認します。', '시간표로 다음 버스를 확인합니다.'],
+      ['運賃', 'うんちん', '운임(요금)', '運賃はいくらですか？', '요금은 얼마인가요?'],
+      ['乗り場', 'のりば', '타는 곳', '乗り場はあちらです。', '타는 곳은 저쪽입니다.'],
+      ['終点', 'しゅうてん', '종점', 'このバスは渋谷が終点です。', '이 버스는 시부야가 종점입니다.'],
+      ['降りる', 'おりる', '내리다', '次の停留所で降ります。', '다음 정류장에서 내립니다.'],
+      ['渋滞', 'じゅうたい', '교통 체증', '渋滞でバスが遅れています。', '교통 체증으로 버스가 늦고 있어요.'],
+      ['回数券', 'かいすうけん', '회수권', '回数券を使うとお得です。', '회수권을 쓰면 이득이에요.']
+    ],
+    planter: [
+      ['花', 'はな', '꽃', '花の香りがします。', '꽃 향기가 납니다.'],
+      ['香り', 'かおり', '향기', 'いい香りがします。', '좋은 향기가 납니다.'],
+      ['葉っぱ', 'はっぱ', '잎', '葉っぱが風に揺れています。', '잎이 바람에 흔들리고 있어요.'],
+      ['水やり', 'みずやり', '물 주기', '毎朝、水やりをします。', '매일 아침 물을 줍니다.'],
+      ['咲く', 'さく', '피다', '花が咲きました。', '꽃이 피었습니다.'],
+      ['種', 'たね', '씨앗', '種をまきます。', '씨앗을 뿌립니다.']
+    ],
+    postbox: [
+      ['郵便ポスト', 'ゆうびんポスト', '우체통', '郵便ポストに手紙を入れました。', '우체통에 편지를 넣었습니다.'],
+      ['手紙', 'てがみ', '편지', '手紙を書きました。', '편지를 썼습니다.'],
+      ['切手', 'きって', '우표', '切手を貼ってください。', '우표를 붙여 주세요.'],
+      ['封筒', 'ふうとう', '봉투', '封筒に入れます。', '봉투에 넣습니다.'],
+      ['宛先', 'あてさき', '수신인(받는 사람)', '宛先を書きます。', '받는 사람을 씁니다.'],
+      ['配達', 'はいたつ', '배달', '配達は明日です。', '배달은 내일입니다.']
+    ]
+  };
+  const STREET_POOL_LABELS = { bike: '자전거', bus: '버스', planter: '꽃·화단', postbox: '우편' };
+  function streetWordProgress(kind) {
+    const pool = STREET_WORD_POOLS[kind] || [];
+    const Study = window.KotobaStudy;
+    const collected = Study && Study.codexState
+      ? pool.filter(([word, reading, meaning]) => Study.codexState({ word, reading, meaning }) === 'collected').length
+      : 0;
+    return { collected, total: pool.length };
+  }
+  // Registers the next uncollected pool word. Returns
+  // { added, word, reading, meaning, collected, total, label }.
+  function touchStreetProp(kind) {
+    const pool = STREET_WORD_POOLS[kind];
+    const Study = window.KotobaStudy;
+    if (!pool || !Study || !Study.registerWord) return false;
+    const next = pool.find(([word, reading, meaning]) => !Study.codexState
+      || Study.codexState({ word, reading, meaning }) !== 'collected') || pool[pool.length - 1];
+    const [word, reading, meaning, exampleJa, exampleKo] = next;
+    const added = Study.registerWord({
+      word, reading, meaning, exampleJa, exampleKo,
+      source: `시부야 거리 가구 · ${STREET_POOL_LABELS[kind] || kind}`
+    });
+    const progress = streetWordProgress(kind);
+    return { added, word, reading, meaning, label: STREET_POOL_LABELS[kind] || kind, ...progress };
+  }
+
   // Postbox: one letter per day — an uncollected word becomes "seen"
   // (codex middle stage) plus a small yen enclosure.
   function openPostboxLetter() {
@@ -2125,31 +2191,16 @@
     let word = null;
     if (Study && Study.pickUncollectedWord) word = Study.pickUncollectedWord();
     if (word && Study.markSeenWords) Study.markSeenWords(word);
-    if (Study && Study.registerWord) {
-      Study.registerWord({
-        word: '郵便ポスト', reading: 'ゆうびんポスト', meaning: '우체통',
-        exampleJa: '郵便ポストに手紙を入れました。', exampleKo: '우체통에 편지를 넣었습니다.',
-        source: '시부야 거리 우체통'
-      });
-    }
+    // Cycle 182: daily letter also teaches the next postal-pool word.
+    const postal = touchStreetProp('postbox');
     if (Study && Study.awardReward) Study.awardReward({ xp: 5, yen: 50 });
+    const postalNote = postal && postal.added
+      ? ` 우편 단어 ${postal.word}(${postal.reading}) = ${postal.meaning} 등록 (${postal.collected}/${postal.total})`
+      : '';
     return { ok: true, word,
-      msg: word
+      msg: (word
         ? `편지 도착! 새 단어 발견: ${word.word}(${word.reading}) — 도감에서 확인하세요. +¥50`
-        : '편지 도착! 응원의 메시지 +¥50' };
-  }
-
-  // First-touch word registration for bike rack / bus stop / planter.
-  const STREET_WORDS = {
-    bike: { word: '自転車', reading: 'じてんしゃ', meaning: '자전거', exampleJa: '自転車のベルを鳴らしました。', exampleKo: '자전거 벨을 울렸습니다.' },
-    bus: { word: 'バス停', reading: 'バスてい', meaning: '버스 정류장', exampleJa: '一番近いバス停はどこですか？', exampleKo: '가장 가까운 버스 정류장은 어디인가요?' },
-    planter: { word: '花', reading: 'はな', meaning: '꽃', exampleJa: '花の香りがします。', exampleKo: '꽃 향기가 납니다.' }
-  };
-  function touchStreetProp(kind) {
-    const w = STREET_WORDS[kind];
-    const Study = window.KotobaStudy;
-    if (!w || !Study || !Study.registerWord) return false;
-    return Study.registerWord({ ...w, source: '시부야 거리 가구' });
+        : '편지 도착! 응원의 메시지 +¥50') + postalNote };
   }
 
   // --- NG+ (cycle 20) ---
@@ -2205,6 +2256,7 @@
     buyVendingDrink,
     openPostboxLetter,
     touchStreetProp,
+    streetWordProgress,
     getItemCount,
     addItem,
     removeItem,

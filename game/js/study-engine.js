@@ -3351,7 +3351,7 @@
     }
     return { ...getShopRegular(shopId), counted, leveledUp, rewardYen };
   }
-  // Menu completion reward: once per shop, when all 5 slots collected.
+  // Menu completion reward: once per shop, when all 12 slots collected (cycle 182).
   function claimMenuCompletion(shopId) {
     if (!shopId) return false;
     if (!isPlainObject(profile.shopRegular)) profile.shopRegular = {};
@@ -3433,7 +3433,7 @@
   // --- SHOP GUIDE READ MODEL (cycle 125) ---
   // The map shop rows showed only indoor-NPC completion and distance,
   // hiding three per-shop progression axes that live inside each shop:
-  // menu-word completion (5 words, one-time ¥500), regular stamps
+  // menu-word completion (12 words in 3 topics, one-time ¥500), regular stamps
   // (board/display/seat once per kind per KST day) and representative
   // affinity (talk once per day). This read model mirrors
   // getShopRegular / getNpcAffinity / claimMenuCompletion without
@@ -3552,7 +3552,7 @@
     const earn = [
       { kind: 'talk', label: '가게 NPC와 대화', note: '대표 호감도 +2 · 가게마다 하루 1회 · 대화 회복도 가게마다 하루 1회', amount: '+2pt' },
       { kind: 'prop', label: '안내판 · 진열대 · 좌석 사용', note: '종류마다 하루 1회 단골 도장 +1, 대표 호감도도 +1씩', amount: '+1pt×3' },
-      { kind: 'menu', label: '메뉴 단어 5개 완성 보상 수령', note: '가게마다 한 번만 · 보상 ¥500과 함께 대표 호감도 +5', amount: '+5pt' },
+      { kind: 'menu', label: '메뉴 단어 12개 완성 보상 수령', note: '가게마다 한 번만 · 보상 ¥500과 함께 대표 호감도 +5', amount: '+5pt' },
       { kind: 'quest', label: '의뢰(퀘스트) 완료', note: '메인 +10 · 서브 +5 · 표현 선택 최고 평가면 +3 추가 · 같은 날 반복 감쇠면 없음', amount: '+5~13pt' },
     ];
     const levels = AFFINITY_THRESHOLDS.map((at, i) => {
@@ -3769,9 +3769,9 @@
           ? `오래전에 발견한 순서로 다음 ${Math.min(SEEN_WORD_BATCH_SIZE, seenOnly)}개를 한 번에 복습 덱에 넣을 수 있어요. 새 카드는 대기열에 들어가고 하루 승격 한도 안에서 오늘 복습으로 올라와요.`
           : '발견만 한 단어가 없어요. 아래 경로에서 새 단어를 만나면 여기에 수집 대기열이 생겨요.' },
         { head: '오늘의 단어 · 간판 · 레슨', detail: '오늘의 단어와 간판 퀴즈에서 만난 단어가 기록되고, 경어·애니·일기 어휘는 레슨을 열 때 발견 단계가 돼요. 퀴즈 정답이나 +복습으로 수집할 수 있어요.' },
-        { head: '가게 메뉴 · 진열대', detail: '가게 안내판 메뉴 단어를 하나씩 눌러 등록하고, 진열대 실루엣을 누르면 미수집 단어가 발견 단계로 열려요.' },
+        { head: '가게 메뉴 · 진열대', detail: '가게 안내판에서 주제별 메뉴 단어 12개를 하나씩 눌러 등록하고, 진열대 실루엣을 누르면 미수집 단어가 발견 단계로 열려요.' },
         { head: '우체통 편지 · 언령 위습', detail: '우체통은 하루 1회 미수집 단어 1개를 발견 상태로 만들고, 미궁의 언령 위습을 잡으면 미수집 단어 1개가 바로 복습 덱에 등록돼요.' },
-        { head: '몬스터 · 명소 · 거리 가구', detail: '몬스터 이름 단어, 명소 도장 단어, 자판기·우체통 같은 거리 가구 단어는 처음 만날 때 복습 덱에 등록돼요.' }
+        { head: '몬스터 · 명소 · 거리 가구', detail: '몬스터 이름 단어, 명소 도장 단어, 자판기·우체통·정류장 같은 거리 가구 주제 단어는 만날 때마다 다음 단어가 복습 덱에 등록돼요.' }
       ]
     };
   }
@@ -7051,15 +7051,15 @@
       planter: { healHp: 5, cooldownSec: 60 },
       rows: [
         { head: '자판기 自動販売機 · 약국 정가의 40%',
-          detail: `${drinkText} — 그 자리에서 마셔서 가방에 들어가지 않아요 · 버프는 능력치별 가장 강한 것만 유지돼요 · 마실 때마다 自動販売機와 음료 단어가 복습 덱에 등록돼요` },
+          detail: `${drinkText} — 그 자리에서 마셔서 가방에 들어가지 않아요 · 버프는 능력치별 가장 강한 것만 유지돼요 · 마실 때마다 自動販売機와 음료 단어가 복습 덱에 등록돼요 · 자판기에서 쓰는 단어 8개도 눌러서 등록할 수 있어요` },
         { head: postbox.doneToday ? '우체통 郵便ポスト · 오늘 편지 확인 완료' : '우체통 郵便ポスト · 오늘 편지 확인 가능',
-          detail: `하루 1회(KST 자정 초기화) 편지가 와요 · 아직 수집 안 한 단어 1개가 도감에 발견 상태로 표시되고 +${postbox.xp} XP · ¥${postbox.yen}를 받아요 · 郵便ポスト 단어도 등록돼요` },
+          detail: `하루 1회(KST 자정 초기화) 편지가 와요 · 아직 수집 안 한 단어 1개가 도감에 발견 상태로 표시되고 +${postbox.xp} XP · ¥${postbox.yen}를 받아요 · 우편 단어 6개를 하루에 하나씩 순서대로 배워요` },
         { head: '버스 정류장 バス停 · 명소 GPS',
-          detail: '가장 가까운 미수집 명소 도장으로 GPS를 설정해요 · 시부야 명소를 다 모았으면 오늘 재방문 사진(+¥30)이 가능한 명소를 가리켜요 · バス停 단어가 등록돼요' },
+          detail: '가장 가까운 미수집 명소 도장으로 GPS를 설정해요 · 시부야 명소를 다 모았으면 오늘 재방문 사진(+¥30)이 가능한 명소를 가리켜요 · 만질 때마다 버스 단어 8개를 순서대로 배워요' },
         { head: '화단 花 · HP +5',
-          detail: '꽃 향기를 맡으면 HP +5 (60초 쿨다운, 체력이 가득하면 쿨다운을 쓰지 않아요) · 花 단어가 등록돼요' },
+          detail: '꽃 향기를 맡으면 HP +5 (60초 쿨다운, 체력이 가득하면 쿨다운을 쓰지 않아요) · 만질 때마다 꽃·화단 단어 6개를 순서대로 배워요' },
         { head: '자전거 自転車 · 벨 울리기',
-          detail: '벨을 울리면 펫이 기뻐해요 · 처음 만질 때 自転車 단어가 복습 덱에 등록돼요' },
+          detail: '벨을 울리면 펫이 기뻐해요 · 만질 때마다 자전거 단어 6개를 순서대로 배워요' },
       ],
     };
   }

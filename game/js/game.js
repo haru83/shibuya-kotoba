@@ -5888,7 +5888,10 @@
         updateHudBars();
       } else if (prop.kind === 'bus') {
         Sound.ui();
-        if (Rpg && Rpg.touchStreetProp) Rpg.touchStreetProp('bus');
+        // Cycle 182: each touch teaches the next topic-pool word.
+        const busWord = Rpg && Rpg.touchStreetProp ? Rpg.touchStreetProp('bus') : null;
+        const busWordNote = busWord && busWord.added
+          ? ` · 버스 단어 ${busWord.word}(${busWord.reading}) = ${busWord.meaning} 등록 (${busWord.collected}/${busWord.total})` : '';
         const rally = Rpg && Rpg.getStampRally ? Rpg.getStampRally(state.player) : null;
         const next = rally ? rally.nearestUncollected
           : (Rpg && Rpg.nextUnstampedSpot ? Rpg.nextUnstampedSpot('city', state.player) : null);
@@ -5896,31 +5899,35 @@
           window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + next.id, x: next.x, z: next.z, name: `${next.nameJa} 명소 도장`, zone: '시부야 관광' });
           const d = Math.round(Math.hypot(next.x - state.player.x, next.z - state.player.z));
           const cityCount = rally ? `${rally.city.collected}/${rally.city.total}` : `${Rpg.getStampCount()}`;
-          showToast(`버스 시간표: 가장 가까운 미수집 명소는 ${next.nameJa} (${next.nameKo}) — GPS 설정 (${d}m) · 시부야 도장 ${cityCount}`, 4600);
+          showToast(`버스 시간표: 가장 가까운 미수집 명소는 ${next.nameJa} (${next.nameKo}) — GPS 설정 (${d}m) · 시부야 도장 ${cityCount}${busWordNote}`, 4600);
         } else if (rally && rally.nearestRevisit && window.ShibuyaNpcs) {
           const revisit = rally.nearestRevisit;
           window.ShibuyaNpcs.setWaypoint({ id: 'stamp_' + revisit.id, x: revisit.x, z: revisit.z, name: `${revisit.nameJa} 명소 도장`, zone: '시부야 관광' });
-          showToast(`버스 시간표: 시부야 명소는 전부 수집했어요. 오늘 재방문 가능한 ${revisit.nameJa}로 GPS 설정 (${revisit.dist}m) · 재방문 사진 +¥30`, 4600);
+          showToast(`버스 시간표: 시부야 명소는 전부 수집했어요. 오늘 재방문 가능한 ${revisit.nameJa}로 GPS 설정 (${revisit.dist}m) · 재방문 사진 +¥30${busWordNote}`, 4600);
         } else if (rally && (rally.outskirts.missing || rally.outskirts.revisitAvailable)) {
-          showToast(`버스 시간표: 시부야 명소 도장은 전부 모았어요! 요요기 숲길 명소 미수집 ${rally.outskirts.missing}곳 · 오늘 재방문 가능 ${rally.outskirts.revisitAvailable}곳`, 4600);
+          showToast(`버스 시간표: 시부야 명소 도장은 전부 모았어요! 요요기 숲길 명소 미수집 ${rally.outskirts.missing}곳 · 오늘 재방문 가능 ${rally.outskirts.revisitAvailable}곳${busWordNote}`, 4600);
         } else {
-          showToast('버스 시간표: 명소 도장을 전부 모았어요! 오늘 재방문 사진은 내일 다시 찍을 수 있어요.', 4200);
+          showToast(`버스 시간표: 명소 도장을 전부 모았어요! 오늘 재방문 사진은 내일 다시 찍을 수 있어요.${busWordNote}`, 4200);
         }
       } else if (prop.kind === 'bike') {
         Sound.ui();
-        if (Rpg && Rpg.touchStreetProp) Rpg.touchStreetProp('bike');
+        const bikeWord = Rpg && Rpg.touchStreetProp ? Rpg.touchStreetProp('bike') : null;
         petJoyTimer = 1.1;
         spawnFloatingText(new THREE.Vector3(prop.x, 1.6, prop.z), 'リンリン♪', 'break');
-        showToast('자전거 벨을 울렸다! リンリン♪ (自転車 = 자전거)');
+        showToast(bikeWord && bikeWord.added
+          ? `자전거 벨을 울렸다! リンリン♪ 새 단어 ${bikeWord.word}(${bikeWord.reading}) = ${bikeWord.meaning} 등록 (${bikeWord.collected}/${bikeWord.total})`
+          : '자전거 벨을 울렸다! リンリン♪ (自転車 = 자전거)');
       } else if (prop.kind === 'planter') {
         Sound.ui();
-        if (Rpg && Rpg.touchStreetProp) Rpg.touchStreetProp('planter');
+        const flowerWord = Rpg && Rpg.touchStreetProp ? Rpg.touchStreetProp('planter') : null;
+        const flowerNote = flowerWord && flowerWord.added
+          ? ` 새 단어 ${flowerWord.word}(${flowerWord.reading}) = ${flowerWord.meaning} 등록 (${flowerWord.collected}/${flowerWord.total})` : ' (花 = 꽃)';
         if (Date.now() >= planterHealAt && state.hp < state.maxHp) {
           planterHealAt = Date.now() + 60000;
           healPlayer(5, 0);
-          showToast('꽃 향기를 맡으니 기분이 좋아졌다. HP +5 (花 = 꽃)');
+          showToast(`꽃 향기를 맡으니 기분이 좋아졌다. HP +5${flowerNote}`);
         } else {
-          showToast('꽃이 예쁘게 피어 있다. (花 = 꽃)');
+          showToast(`꽃이 예쁘게 피어 있다.${flowerNote}`);
         }
         updateHudBars();
       }

@@ -3975,6 +3975,68 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 181 quiz pre-select + celebration checked');
 }
 
+
+// Cycle 182 (user feedback): shop board words 5 -> 12 per shop in
+// 3 topic groups (180 total), street furniture topic pools
+// (bike 6 / bus 8 / planter 6 / postbox 6 / vending 8) instead of
+// one word per kind. Pin counts, topics, uniqueness, wiring.
+{
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  const menuBlock = interior.match(/const SHOP_MENUS = \{([\s\S]*?)\n  \};/);
+  if (!menuBlock) fatal.push('interior-system.js: cycle 182 SHOP_MENUS block missing');
+  else {
+    const shopRows = [...menuBlock[1].matchAll(/^\s+(shop_\w+): \[(.*)\],?$/gm)];
+    if (shopRows.length !== 15) fatal.push(`interior-system.js: cycle 182 SHOP_MENUS shops ${shopRows.length}, want 15`);
+    let menuTotal = 0;
+    for (const [, shopId, row] of shopRows) {
+      const items = [...row.matchAll(/\['([^']+)', '([^']+)', '([^']+)', (\d+), '([^']+)'\]/g)];
+      menuTotal += items.length;
+      if (items.length !== 11) fatal.push(`interior-system.js: cycle 182 ${shopId} menu items ${items.length}, want 11 (+board word = 12)`);
+      const topics = new Set(items.map((m) => m[5]));
+      if (topics.size !== 3) fatal.push(`interior-system.js: cycle 182 ${shopId} topics ${topics.size}, want 3`);
+      const words = items.map((m) => m[1]);
+      if (new Set(words).size !== words.length) fatal.push(`interior-system.js: cycle 182 ${shopId} duplicate menu word`);
+      for (const m of items) {
+        if (KANJI.test(m[2])) fatal.push(`interior-system.js: cycle 182 ${shopId} ${m[1]} reading has kanji: ${m[2]}`);
+      }
+    }
+    if (menuTotal !== 165) fatal.push(`interior-system.js: cycle 182 menu total ${menuTotal}, want 165 (+15 board = 180)`);
+  }
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const poolBlock = quest.match(/const STREET_WORD_POOLS = \{([\s\S]*?)\n  \};/);
+  if (!poolBlock) fatal.push('quest-system.js: cycle 182 STREET_WORD_POOLS missing');
+  else {
+    const want = { bike: 6, bus: 8, planter: 6, postbox: 6 };
+    for (const [kind, n] of Object.entries(want)) {
+      const km = poolBlock[1].match(new RegExp(kind + ': \\[([\\s\\S]*?)\\n    \\]'));
+      const count = km ? [...km[1].matchAll(/^\s+\['/gm)].length : 0;
+      if (count !== n) fatal.push(`quest-system.js: cycle 182 street pool ${kind} ${count}, want ${n}`);
+    }
+  }
+  for (const lit of ['function touchStreetProp(kind)', 'function streetWordProgress(kind)',
+    "touchStreetProp('postbox')", 'streetWordProgress,']) {
+    if (!quest.includes(lit)) fatal.push(`quest-system.js: cycle 182 wiring missing: ${lit}`);
+  }
+  if (quest.includes('const STREET_WORDS =')) fatal.push('quest-system.js: cycle 182 single-word STREET_WORDS resurfaced');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const lit of ['board-topic-label', 'const VENDING_WORDS = [', 'btn-vending-word',
+    "topic: '안내판 단어'"]) {
+    if (!ui.includes(lit)) fatal.push(`study-ui.js: cycle 182 wiring missing: ${lit}`);
+  }
+  const vending = ui.match(/const VENDING_WORDS = \[([\s\S]*?)\n  \];/);
+  const vendingCount = vending ? [...vending[1].matchAll(/^\s+\['/gm)].length : 0;
+  if (vendingCount !== 8) fatal.push(`study-ui.js: cycle 182 VENDING_WORDS ${vendingCount}, want 8`);
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const lit of ["touchStreetProp('bus')", "touchStreetProp('bike')", "touchStreetProp('planter')", 'busWordNote']) {
+    if (!game.includes(lit)) fatal.push(`game.js: cycle 182 wiring missing: ${lit}`);
+  }
+  const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  if (!engine.includes('메뉴 단어 12개 완성 보상 수령')) {
+    fatal.push('study-engine.js: cycle 182 menu completion label not updated to 12');
+  }
+  console.log('cycle 182 shop/street topic word pools checked (180 shop + 34 street words)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
