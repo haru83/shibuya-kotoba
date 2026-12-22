@@ -329,6 +329,7 @@
   let deckManageOpen = false; // cycle 114: deck search/suspend panel
   let deckQuery = '';
   let deckFilter = 'all';
+  let customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' }; // cycle 280
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
   let achCatFilter = 'all'; // cycle 164: achievement category chips
   let achStateFilter = 'all'; // cycle 164: all/gold/progress achievement state
@@ -2286,6 +2287,18 @@
       </search>
       <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}${leeches ? chip('leech', `자주 잊음 (${leeches})`) : ''}</div>
       <div id="deck-list">${deckListHtml()}</div>
+      <p class="deck-note">게임 밖에서 만난 단어도 직접 넣을 수 있어요. 단어와 뜻은 필수, 읽기는 가나로 적어주세요.</p>
+      <div class="custom-word-form">
+        <label class="visually-hidden" for="custom-word-input">추가할 일본어 단어</label>
+        <input id="custom-word-input" type="text" class="jp-input sm" placeholder="단어 (예: 図書館)" value="${Study.escapeHtml(customWordDraft.word)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="next">
+        <label class="visually-hidden" for="custom-reading-input">읽기 (가나, 선택)</label>
+        <input id="custom-reading-input" type="text" class="jp-input sm" placeholder="읽기 가나 (선택, 예: としょかん)" value="${Study.escapeHtml(customWordDraft.reading)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="next">
+        <label class="visually-hidden" for="custom-meaning-input">뜻</label>
+        <input id="custom-meaning-input" type="text" class="jp-input sm" placeholder="뜻 (예: 도서관)" value="${Study.escapeHtml(customWordDraft.meaning)}" autocomplete="off" enterkeyhint="next">
+        <label class="visually-hidden" for="custom-example-input">예문 (선택)</label>
+        <input id="custom-example-input" type="text" class="jp-input sm" placeholder="예문 (선택)" value="${Study.escapeHtml(customWordDraft.exampleJa)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="done">
+        <button type="button" id="btn-custom-word-add" class="tool-pill-btn">내 단어 추가하기</button>
+      </div>
       <p class="deck-note">모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.</p>
       <button type="button" id="btn-anki-export" class="tool-pill-btn" ${total ? '' : 'disabled'}>Anki용 TSV 내보내기 · 카드 ${total}장</button>` : ''}
     </div>`;
@@ -2353,6 +2366,42 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       Sound.ui();
       toast(`카드 ${out.count}장을 내보냈어요. Anki에서 파일 가져오기로 열어보세요.`);
+    });
+    // Cycle 280: custom word form. Draft survives panel re-renders;
+    // validation lives in the engine (customWordDecision).
+    const customFields = [['#custom-word-input', 'word'],
+      ['#custom-reading-input', 'reading'],
+      ['#custom-meaning-input', 'meaning'],
+      ['#custom-example-input', 'exampleJa']];
+    for (const [sel, field] of customFields) {
+      const el = phoneBody.querySelector(sel);
+      if (el) el.addEventListener('input', () => { customWordDraft[field] = el.value; });
+    }
+    const customBtn = phoneBody.querySelector('#btn-custom-word-add');
+    if (customBtn) customBtn.addEventListener('click', () => {
+      if (!Study.addCustomWord) return;
+      const res = Study.addCustomWord({ ...customWordDraft });
+      if (!res.ok) {
+        const messages = {
+          'word-empty': '추가할 단어를 적어주세요.',
+          'word-no-japanese': '일본어 단어를 적어주세요.',
+          'word-too-long': '단어가 너무 길어요.',
+          'reading-not-kana': '읽기는 가나로 적어주세요.',
+          'meaning-empty': '뜻을 적어주세요.',
+          'meaning-too-long': '뜻이 너무 길어요.',
+          'example-too-long': '예문이 너무 길어요.',
+        };
+        toast(messages[res.error] || '단어를 추가하지 못했어요.');
+        return;
+      }
+      customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
+      Sound.ui();
+      toast(res.added
+        ? `「${res.word}」 덱에 넣었어요. 승격 순서대로 복습에 나와요.`
+        : `「${res.word}」 이미 덱에 있는 단어예요.`);
+      deckQuery = res.word;
+      deckFilter = 'all';
+      renderReviewTab();
     });
     const input = phoneBody.querySelector('#deck-search-input');
     bindImeSafeSearch(input, (value) => {

@@ -4968,7 +4968,7 @@ body .deck-row-main strong {
 body .deck-reading { color: var(--ink-soft); font-size: calc(12px * var(--ui-font-scale, 1)); }
 body .deck-meaning { color: var(--matcha-deep); font-weight: 700; font-size: calc(12.5px * var(--ui-font-scale, 1)); }
 body .deck-state { flex-basis: 100%; color: var(--ink-soft); font-size: calc(11.5px * var(--ui-font-scale, 1)); }
-body .deck-row .btn-deck-suspend { flex: none; }
+body .deck-row .btn-deck-suspend { flex: none; } body .custom-word-form { display: grid; gap: 8px; margin-top: 4px; } body .custom-word-form .tool-pill-btn { width: 100%; } /* cycle 280 */
 body .deck-empty {
   margin: 10px 0 2px; color: var(--ink-soft); line-height: 1.55;
   font-size: calc(12px * var(--ui-font-scale, 1));

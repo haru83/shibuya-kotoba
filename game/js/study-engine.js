@@ -318,6 +318,48 @@
     return { text: lines.join('\n') + '\n', count: rows.length };
   }
   /*ANKI-CORE-END*/
+  // Cycle 280: custom words. The deck only grew from content the
+  // game itself contains, so a word met in an anime, a novel, or
+  // real life could not be studied here at all. Pure validation
+  // for a player-typed card: Japanese headword and a meaning are
+  // required (a meaning-less card cannot be quizzed), the reading
+  // is optional but must be kana when given (typing mode grades
+  // against it), lengths are capped well inside the save
+  // sanitizer's limits, and control/bidi characters are stripped.
+  // The card enters through registerWord like every other source,
+  // so queueing, daily promotion caps, and duplicate merging all
+  // apply unchanged; queuePriority 88 puts a word the player
+  // chose ahead of bulk collection but behind the beginner track.
+  /*CUSTOM-CORE-START*/
+  function customWordClean(value, maxChars) {
+    const text = String(value == null ? '' : value)
+      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    return [...text].slice(0, maxChars).join('');
+  }
+  function customWordDecision(input) {
+    const src = input && typeof input === 'object' ? input : {};
+    const word = customWordClean(src.word, 80);
+    const reading = customWordClean(src.reading, 80);
+    const meaning = customWordClean(src.meaning, 300);
+    const exampleJa = customWordClean(src.exampleJa, 400);
+    if (!word) return { ok: false, error: 'word-empty' };
+    if ([...word].length > 60) return { ok: false, error: 'word-too-long' };
+    if (!/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(word)) {
+      return { ok: false, error: 'word-no-japanese' };
+    }
+    if (reading && !/^[\u3040-\u30ffー・]+$/.test(reading)) {
+      return { ok: false, error: 'reading-not-kana' };
+    }
+    if (!meaning) return { ok: false, error: 'meaning-empty' };
+    if ([...meaning].length > 200) return { ok: false, error: 'meaning-too-long' };
+    if ([...exampleJa].length > 300) return { ok: false, error: 'example-too-long' };
+    return { ok: true, error: '', entry: {
+      word, reading, meaning, exampleJa,
+      source: '내가 추가한 단어', categoryLabel: '내 단어',
+      cardType: 'vocab', queuePriority: 88 } };
+  }
+  /*CUSTOM-CORE-END*/
   const LEARNING_STEPS_MIN = [1, 10];
   const RELEARNING_STEPS_MIN = [10];
   const CARD_STATES = ['new', 'learning', 'review', 'relearning'];
@@ -4916,6 +4958,17 @@
   function getAnkiExport() {
     return ankiExportText(Object.values(profile.fsrsDeck || {}));
   }
+  // Cycle 280: add a player-typed word through the same
+  // registration path as game content. registerWord returns true
+  // only for a brand-new card; an already-collected word merges
+  // (filling empty fields, never overwriting the player's or the
+  // game's meaning) and reports added:false.
+  function addCustomWord(input) {
+    const decision = customWordDecision(input);
+    if (!decision.ok) return { ok: false, error: decision.error, added: false };
+    const added = registerWord(decision.entry);
+    return { ok: true, error: '', added, word: decision.entry.word };
+  }
 
   // --- CYCLE 26 MULTI-MODE REVIEW ---
   function hashWord(str) {
@@ -8312,6 +8365,8 @@
     getAllDeckWords,
     getAnkiExport,
     ankiExportText,
+    addCustomWord,
+    customWordDecision,
     getWaitingCount,
     getSuspendedCount,
     getLeechCount,

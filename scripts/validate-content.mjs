@@ -6399,6 +6399,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 279 anki-export guard checked');
 }
 
+// Cycle 280: custom word entry into the review deck.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function customWordDecision(input)',
+    'function addCustomWord(input)', '내가 추가한 단어', 'queuePriority: 88']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 280 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['btn-custom-word-add', '내 단어 추가하기', 'customWordDraft']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 280 marker missing ${marker}`);
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"내 단어 추가하기"', '"읽기는 가나로 적어주세요."']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 280 entry missing ${key}`);
+  }
+  console.log('cycle 280 custom-word guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
