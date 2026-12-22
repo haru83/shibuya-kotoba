@@ -755,6 +755,13 @@
       nickInput.maxLength = mpMaxLengthUnits(12);
       nickInput.value = settings.nick;
       nickInput.setAttribute('aria-label', '닉네임');
+      // Cycle 258: a nickname is an identity, not prose — autocapitalize
+      // rewrites its first letter, autocorrect swaps romaji for dictionary
+      // words, and autocomplete offers contact names over the keyboard.
+      nickInput.setAttribute('autocomplete', 'off');
+      nickInput.setAttribute('autocorrect', 'off');
+      nickInput.setAttribute('autocapitalize', 'none');
+      nickInput.setAttribute('spellcheck', 'false');
       nickInput.placeholder = '닉네임';
       var saveBtn = el('button', 'controls-toggle mp-nick-save', '닉네임 저장');
       saveBtn.type = 'button';
@@ -867,6 +874,7 @@
       chatInput.placeholder = '메시지를 입력하세요';
       chatInput.setAttribute('aria-label', '채팅 메시지');
       chatInput.setAttribute('enterkeyhint', 'send');
+      chatInput.setAttribute('autocomplete', 'off');
       chatInput.addEventListener('keydown', function (e) {
         e.stopPropagation();
         if (window.KotobaImeEnterDecision && window.KotobaImeEnterDecision(e) === 'submit') {

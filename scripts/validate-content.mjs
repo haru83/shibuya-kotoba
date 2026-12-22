@@ -5906,6 +5906,49 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 257 input font floor guard checked');
 }
 
+// Cycle 258: exact-text inputs (graded/corrected Japanese sentences and
+// the nickname identity) must opt out of autocorrect/autocapitalize/
+// spellcheck/autocomplete — the review-typing input already did, but the
+// diary, board-sentence and ougi inputs and the nickname did not, so a
+// romaji sentence could be rewritten by the keyboard before grading.
+// Social inputs (chat/comment/answer/note) keep autocorrect for prose but
+// still need autocomplete off; quest/mobdex search match the other
+// searches.
+{
+  const checks = [
+    ['game/js/multiplayer.js', [
+      "nickInput.setAttribute('autocorrect', 'off')",
+      "nickInput.setAttribute('autocapitalize', 'none')",
+      "nickInput.setAttribute('spellcheck', 'false')",
+      "nickInput.setAttribute('autocomplete', 'off')",
+      "chatInput.setAttribute('autocomplete', 'off')"]],
+    ['game/js/board.js', [
+      "sentence.setAttribute('lang', 'ja')",
+      "sentence.setAttribute('autocorrect', 'off')",
+      "sentence.setAttribute('autocapitalize', 'none')",
+      "sentence.setAttribute('spellcheck', 'false')",
+      "sentence.setAttribute('autocomplete', 'off')",
+      "note.setAttribute('autocomplete', 'off')",
+      "input.setAttribute('autocomplete', 'off')"]],
+    ['game/js/diary-feed.js', [
+      "input.setAttribute('autocomplete', 'off')"]],
+    ['game/js/study-ui.js', [
+      'id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" lang="ja"',
+      'id="quest-search-input" class="map-search-input quest-search-input" type="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"',
+      'id="mobdex-search-input" class="map-search-input mobdex-search-input" type="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"']],
+    ['game/index.html', [
+      'id="ougi-write-input" name="ougi_sentence" type="text" class="jp-input" lang="ja"',
+      'autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"']],
+  ];
+  for (const [file, markers] of checks) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const marker of markers) {
+      if (!src.includes(marker)) fatal.push(`${file}: cycle 258 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 258 input autocorrect guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

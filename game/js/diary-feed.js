@@ -1322,6 +1322,7 @@
     input.placeholder = '댓글을 입력하세요 (일본어도 좋아요!)';
     input.setAttribute('aria-label', '댓글 입력');
     input.setAttribute('enterkeyhint', 'send');
+    input.setAttribute('autocomplete', 'off');
     input.value = state.draft || '';
     function autosaveCommentDraft() {
       state.draft = input.value;

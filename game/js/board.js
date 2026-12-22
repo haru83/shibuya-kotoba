@@ -909,6 +909,13 @@
       ? '궁금한 일본어 표현이나 문장을 적어 보세요'
       : '첨삭받고 싶은 일본어 문장을 적어 보세요';
     sentence.setAttribute('aria-label', '원문 입력');
+    // Cycle 258: this sentence is what gets corrected — autocorrect must
+    // not rewrite romaji/kana before a peer ever sees it.
+    sentence.setAttribute('lang', 'ja');
+    sentence.setAttribute('autocomplete', 'off');
+    sentence.setAttribute('autocorrect', 'off');
+    sentence.setAttribute('autocapitalize', 'none');
+    sentence.setAttribute('spellcheck', 'false');
     card.appendChild(sentence);
     var note = document.createElement('input');
     note.type = 'text';
@@ -917,6 +924,7 @@
     note.value = draftNote || '';
     note.placeholder = '궁금한 점 (선택, 한국어로 적어도 돼요)';
     note.setAttribute('aria-label', '궁금한 점 입력');
+    note.setAttribute('autocomplete', 'off');
     card.appendChild(note);
     function autosaveDraft() { saveBoardDraft(sentence.value, note.value); }
     sentence.addEventListener('input', autosaveDraft);
@@ -1102,6 +1110,7 @@
     input.placeholder = '첨삭 제안이나 답변을 입력하세요';
     input.setAttribute('aria-label', '답변 입력');
     input.setAttribute('enterkeyhint', 'send');
+    input.setAttribute('autocomplete', 'off');
     input.value = state.draft || '';
     function autosaveAnswerDraft() {
       state.draft = input.value;

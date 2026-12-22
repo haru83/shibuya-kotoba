@@ -3641,7 +3641,7 @@
         <button type="button" id="btn-write-prompt-shuffle" class="tool-pill-btn" style="margin:6px 0 8px">${ico('repeat')} 다른 주제로 바꾸기</button>
         <form id="diary-write-form" class="write-form">
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
-          <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" enterkeyhint="done" required></textarea>
+          <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" lang="ja" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" required></textarea>
           <div class="write-hint">한글 입력은 자동 차단되며, 로마지/일본어 입력을 지원합니다.</div>
           <div class="write-hint" id="diary-draft-note" hidden>작성 중이던 초안을 복원했어요. 제출하면 지워져요.</div>
           <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 ${wg && wg.fullLeft === 0 ? '(감쇠 보상 +5 XP)' : '(+15 XP, 스탬프 +2)'}</button>
@@ -4580,7 +4580,7 @@
         bodyHtml = `
           <div class="map-search-form quest-search-form">
             <label class="map-search-label" for="quest-search-input">${ico('search')} 퀘스트 찾기</label>
-            <input id="quest-search-input" class="map-search-input quest-search-input" type="search" inputmode="search" autocomplete="off" placeholder="제목·의뢰인·목표·보상 검색" value="${Study.escapeHtml(questQuery)}">
+            <input id="quest-search-input" class="map-search-input quest-search-input" type="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="제목·의뢰인·목표·보상 검색" value="${Study.escapeHtml(questQuery)}">
           </div>
           <div class="phone-filter-row" role="group" aria-label="퀘스트 종류 필터">
             ${questChainChip('all', '전체')}${questChainChip('main', '메인')}${questChainChip('side', '서브')}
@@ -5082,7 +5082,7 @@
           <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(dex.total ? dex.found / dex.total : 0).toFixed(4)}"></div></div>
           <div class="map-search-form mobdex-search-form">
             <label class="map-search-label" for="mobdex-search-input">${ico('search')} 몬스터 찾기</label>
-            <input id="mobdex-search-input" class="map-search-input mobdex-search-input" type="search" inputmode="search" autocomplete="off" placeholder="등록 이름·약점·드롭·서식지 검색" value="${Study.escapeHtml(mobDexQuery)}">
+            <input id="mobdex-search-input" class="map-search-input mobdex-search-input" type="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="등록 이름·약점·드롭·서식지 검색" value="${Study.escapeHtml(mobDexQuery)}">
           </div>
           <div class="cat-chip-bar mobdex-filter-bar">${filterChip('all', `전체 ${dex.total}`)}${filterChip('missing', `미등록 ${missing}`)}${filterChip('found', `등록 ${dex.found}`)}</div>
           <div class="cat-chip-bar mobdex-habitat-bar">${habitatChip('all', '전체 서식지')}${habitatChip('outskirts', '요요기 숲길')}${habitatChip('dungeon', '미궁')}${habitatChip('boss', '보스')}</div>
