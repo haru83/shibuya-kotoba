@@ -4255,6 +4255,36 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 188 board checked (token delete/accept, preparing fallback, textContent only)');
 }
 
+// Cycle 189: security hardening. Peer cap + presence-gated pos/chat
+// + presence nickname + profanity normalization in multiplayer.js;
+// author_id must not be selected by diary/board clients (server SQL
+// revokes the column; liked/helped state is local).
+{
+  const mp = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const feed = readFileSync(join(root, 'game', 'js', 'diary-feed.js'), 'utf8');
+  const board = readFileSync(join(root, 'game', 'js', 'board.js'), 'utf8');
+  for (const marker of ['MP_MAX_PEERS', 'mpNormalizeForFilter',
+    'presence-confirmed peers', 'msg.nick = sender.nick',
+    'lastJoinToastAt']) {
+    if (!mp.includes(marker)) fatal.push(`multiplayer.js: cycle 189 marker missing: ${marker}`);
+  }
+  if (/upsertPeer\(\{ id: pos\.id/.test(mp)) {
+    fatal.push('multiplayer.js: cycle 189 pos packet must not create peers');
+  }
+  for (const [name, src] of [['diary-feed.js', feed], ['board.js', board]]) {
+    if (/select\('[^']*author_id/.test(src)) {
+      fatal.push(`${name}: cycle 189 author_id must not be selected`);
+    }
+  }
+  if (!feed.includes('kotoba_diary_liked_v1')) {
+    fatal.push('diary-feed.js: cycle 189 local liked set missing');
+  }
+  if (!board.includes('kotoba_board_helped_v1')) {
+    fatal.push('board.js: cycle 189 local helped set missing');
+  }
+  console.log('cycle 189 security hardening checked (peer cap, presence gate, no author_id select)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

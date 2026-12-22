@@ -1,3 +1,5 @@
+// Cycle 189: author_id is no longer selected (privacy); liked-by-me
+// is tracked in a local id set instead of reading other authors.
 // Cycle 187: multiplayer stage 3 — diary sharing feed + comments
 // + likes (Supabase tables, anonymous guests, no auth).
 //
@@ -93,7 +95,6 @@
       ? Math.max(0, Math.min(100, Math.round(raw.score))) : null;
     return {
       id: raw.id,
-      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
       nickname: dfClampText(raw.nickname, 12, false) || '게스트',
       prompt: dfClean(raw.prompt, DIARY_PROMPT_MAX, false, filterFn),
       body: body,
@@ -109,7 +110,6 @@
     return {
       id: raw.id,
       diaryId: dfIsUuid(raw.diary_id) ? raw.diary_id : '',
-      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
       nickname: dfClampText(raw.nickname, 12, false) || '게스트',
       body: body,
       createdAt: typeof raw.created_at === 'string' ? raw.created_at : ''
@@ -136,6 +136,7 @@
     this.randomBytes = opts.randomBytes || null;
     this.now = opts.now || function () { return Date.now(); };
     this.timeoutMs = opts.timeoutMs || 10000;
+    this.likedIds = opts.likedIds || new Set();
     this.lastShareAt = 0;
     this.lastCommentAt = 0;
   }
@@ -147,7 +148,7 @@
   DiaryFeedClient.prototype.fetchFeed = function () {
     var self = this;
     return dfWithTimeout(this.client.from('diaries')
-      .select('id,author_id,nickname,prompt,body,score,created_at')
+      .select('id,nickname,prompt,body,score,created_at')
       .order('created_at', { ascending: false })
       .limit(DIARY_FEED_LIMIT)
       .then(function (res) {
@@ -160,7 +161,7 @@
         var byId = {};
         diaries.forEach(function (d) { byId[d.id] = d; });
         return Promise.all([
-          self.client.from('diary_likes').select('diary_id,author_id').in('diary_id', ids),
+          self.client.from('diary_likes').select('diary_id').in('diary_id', ids),
           self.client.from('diary_comments').select('diary_id').in('diary_id', ids).limit(1000)
         ]).then(function (parts) {
           // Counts are best-effort: a failed side query still shows
@@ -171,7 +172,7 @@
               var d = byId[row.diary_id];
               if (!d) return;
               d.likeCount += 1;
-              if (row.author_id === self.authorId) d.likedByMe = true;
+              if (self.likedIds.has(d.id)) d.likedByMe = true;
             });
           }
           if (!comments.error && Array.isArray(comments.data)) {
@@ -190,7 +191,7 @@
     var self = this;
     if (!dfIsUuid(diaryId)) return Promise.resolve({ ok: false, reason: 'invalid' });
     return dfWithTimeout(this.client.from('diary_comments')
-      .select('id,diary_id,author_id,nickname,body,created_at')
+      .select('id,diary_id,nickname,body,created_at')
       .eq('diary_id', diaryId)
       .order('created_at', { ascending: true })
       .limit(100)
@@ -259,7 +260,7 @@
         ok: true,
         comment: dfDecodeComment({
           id: res.data && res.data.id, diary_id: diaryId,
-          author_id: self.authorId, nickname: self.getNickname(),
+          nickname: self.getNickname(),
           body: body, created_at: res.data && res.data.created_at
         }, self.filterFn),
         token: token
@@ -338,6 +339,7 @@
   var SHARED_KEY = 'kotoba_diary_shared_v1';   // entryId -> {diaryId, token}
   var COMMENT_TOKENS_KEY = 'kotoba_diary_comment_tokens_v1'; // commentId -> token
   var AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1';
+  var LIKED_KEY = 'kotoba_diary_liked_v1'; // diaryIds liked on this device (cycle 189)
 
   function loadJson(key, fallback) {
     try {
@@ -368,6 +370,11 @@
     var m = loadJson(SHARED_KEY, {});
     return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
   }
+  function likedIds() {
+    var v = loadJson(LIKED_KEY, []);
+    return new Set(Array.isArray(v) ? v.filter(dfIsUuid) : []);
+  }
+  function saveLikedIds(set) { saveJson(LIKED_KEY, Array.from(set).slice(-500)); }
   function commentTokens() {
     var m = loadJson(COMMENT_TOKENS_KEY, {});
     return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
@@ -422,6 +429,7 @@
       feedClient = new DiaryFeedClient({
         client: supabaseClient,
         authorId: authorId(),
+        likedIds: likedIds(),
         getNickname: function () {
           return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
             ? window.KotobaMultiplayer.getNickname() : '게스트';
@@ -635,6 +643,10 @@
       btn.disabled = false;
       if (!res.ok) { reasonToast(res.reason); return; }
       diary.likedByMe = !diary.likedByMe;
+      var liked = likedIds();
+      if (diary.likedByMe) liked.add(diary.id); else liked.delete(diary.id);
+      saveLikedIds(liked);
+      if (feedClient) feedClient.likedIds = liked;
       diary.likeCount = Math.max(0, diary.likeCount + (diary.likedByMe ? 1 : -1));
       btn.textContent = (diary.likedByMe ? '♥' : '♡') + ' 좋아요 ' + diary.likeCount;
       btn.classList.toggle('active', diary.likedByMe);
@@ -771,6 +783,7 @@
       feedClient = new DiaryFeedClient({
         client: client,
         authorId: authorId(),
+        likedIds: likedIds(),
         getNickname: function () {
           return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
             ? window.KotobaMultiplayer.getNickname() : '게스트';

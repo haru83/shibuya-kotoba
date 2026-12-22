@@ -1,4 +1,7 @@
 // Cycle 185: multiplayer stage 1 — presence (Supabase Realtime).
+// Cycle 189: security hardening — peer cap, presence-gated pos/chat,
+// presence nickname for chat, profanity normalization (zero-width /
+// fullwidth / repeated chars), bidi-safe nicknames, join-toast throttle.
 // Cycle 186: multiplayer stage 2 — chat (nearby bubbles + global
 // panel) over the same broadcast channel. Chat is ephemeral
 // (broadcast only, never stored server-side) with profanity
@@ -43,7 +46,7 @@
   function mpSanitizeNickname(raw, rng) {
     var s = String(raw == null ? '' : raw)
       .replace(/[<>&"'`\\]/g, '')
-      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 12)
@@ -169,31 +172,73 @@
   var MP_CHAT_BURST = 5;          // max sends per window
   var MP_CHAT_WINDOW_MS = 10000;
   var MP_CHAT_RECV_BURST = 6;     // max accepted per peer per window
+  var MP_MAX_PEERS = 50;          // cycle 189: hard cap on tracked peers
   // Basic profanity list (ko/en/ja). Matched with separators allowed
   // between characters so "f.u.c.k" / "씨 발" style evasion is caught.
   var MP_PROFANITY = [
-    '씨발', '시발', '씨팔', '병신', '개새끼', '새끼야', '좆', '지랄',
+    '씨발', '시발', '씨팔', '씨이발', '시이발', 'ㅅㅂ', '병신', '개새끼', '새끼야', '좆', '지랄',
     '니미', '엠창', '썅', '보지', '자지', '섹스',
     'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dickhead',
     'pussy', 'nigger', 'faggot', 'whore', 'slut',
     '死ね', '殺すぞ', 'くそったれ', 'ちくしょう', 'まんこ', 'ちんこ'
   ];
+  // Cycle 189: match on a normalized copy (zero-width/bidi stripped,
+  // fullwidth folded to halfwidth, lowercased, repeated chars
+  // collapsed) while replacing the corresponding span of the
+  // original, so zero-width / fullwidth / repeated-char evasions
+  // are caught without mangling legitimate text elsewhere.
+  function mpNormalizeForFilter(text) {
+    var chars = [], starts = [], ends = [];
+    for (var i = 0; i < text.length; i++) {
+      var code = text.charCodeAt(i);
+      if ((code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e) ||
+          code === 0x2060 || (code >= 0x2066 && code <= 0x2069) || code === 0xfeff) continue;
+      var ch = text[i];
+      if (code >= 0xff01 && code <= 0xff5e) ch = String.fromCharCode(code - 0xfee0);
+      else if (code === 0x3000) ch = ' ';
+      ch = ch.toLowerCase();
+      if (chars.length && chars[chars.length - 1] === ch) {
+        ends[ends.length - 1] = i + 1; // collapse repeats, extend span
+        continue;
+      }
+      chars.push(ch); starts.push(i); ends.push(i + 1);
+    }
+    return { norm: chars.join(''), starts: starts, ends: ends };
+  }
+  function mpCollapseWord(w) {
+    var out = '';
+    for (var i = 0; i < w.length; i++) {
+      if (!out || out[out.length - 1] !== w[i]) out += w[i];
+    }
+    return out;
+  }
   var MP_PROFANITY_RES = MP_PROFANITY.map(function (w) {
-    var esc = w.split('').map(function (ch) {
+    var esc = mpCollapseWord(w.toLowerCase()).split('').map(function (ch) {
       return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }).join('[\\s.\\-_~*]*');
-    return new RegExp(esc, 'gi');
+    return new RegExp(esc, 'g');
   });
   function mpFilterProfanity(text) {
     var out = String(text == null ? '' : text);
     for (var i = 0; i < MP_PROFANITY_RES.length; i++) {
-      out = out.replace(MP_PROFANITY_RES[i], '***');
+      var n = mpNormalizeForFilter(out);
+      var re = MP_PROFANITY_RES[i];
+      re.lastIndex = 0;
+      var rebuilt = '', last = 0, m, hit = false;
+      while ((m = re.exec(n.norm)) !== null) {
+        if (!m[0].length) { re.lastIndex++; continue; }
+        hit = true;
+        rebuilt += out.slice(last, n.starts[m.index]) + '***';
+        last = n.ends[m.index + m[0].length - 1];
+      }
+      if (hit) out = rebuilt + out.slice(last);
     }
     return out;
   }
   // Strip control chars, collapse whitespace, cap length (code points).
   function mpSanitizeChat(raw) {
     var s = String(raw == null ? '' : raw)
+      .replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '')
       .replace(/[\u0000-\u001f\u007f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -298,6 +343,7 @@
     if (!meta || !meta.id || meta.id === this.selfId) return null;
     var peer = this.peers.get(meta.id);
     var isNew = !peer;
+    if (isNew && this.peers.size >= MP_MAX_PEERS) return null;
     if (isNew) {
       peer = { id: meta.id, track: new MpRemoteTrack() };
       this.peers.set(meta.id, peer);
@@ -337,13 +383,17 @@
     var peer = this.peers.get(id);
     if (!peer) return;
     this.peers.delete(id);
+    this.recvLimiters.delete(id);
     this.onPeerLeave(peer);
   };
   MpSession.prototype.handlePos = function (raw, nowMs) {
     if (this.closed) return;
     var pos = mpDecodePos(raw);
     if (!pos || pos.id === this.selfId) return;
-    var peer = this.peers.get(pos.id) || this.upsertPeer({ id: pos.id, zone: pos.zone });
+    // Cycle 189: only presence-confirmed peers may move an avatar;
+    // a bare broadcast id must not spawn meshes (resource
+    // exhaustion / impersonation).
+    var peer = this.peers.get(pos.id);
     if (peer) peer.track.push(pos, nowMs);
   };
   // Returns true when a packet went out.
@@ -383,14 +433,31 @@
     var msg = mpDecodeChat(raw);
     if (!msg || msg.id === this.selfId) return null;
     if (this.blocked.has(msg.id)) return null;
+    // Cycle 189: chat only from presence-confirmed peers, and the
+    // displayed nickname comes from presence, not the payload.
+    var sender = this.peers.get(msg.id);
+    if (!sender) return null;
+    msg.nick = sender.nick;
     if (msg.mid) {
       if (this.seenMids.indexOf(msg.mid) !== -1) return null;
       this.seenMids.push(msg.mid);
       if (this.seenMids.length > 100) this.seenMids.shift();
     }
     var now = typeof nowMs === 'number' ? nowMs : Date.now();
+    // Prune expired limiter entries so the map cannot grow unbounded.
+    if (this.recvLimiters.size > MP_MAX_PEERS) {
+      var cutoff = now - MP_CHAT_WINDOW_MS;
+      var self2 = this;
+      Array.from(this.recvLimiters.keys()).forEach(function (k) {
+        var l = self2.recvLimiters.get(k);
+        if (!l.stamps.length || l.stamps[l.stamps.length - 1] <= cutoff) {
+          self2.recvLimiters.delete(k);
+        }
+      });
+    }
     var limiter = this.recvLimiters.get(msg.id);
     if (!limiter) {
+      if (this.recvLimiters.size >= MP_MAX_PEERS * 2) return null;
       limiter = new MpRateLimiter(MP_CHAT_RECV_BURST, MP_CHAT_WINDOW_MS, 0);
       this.recvLimiters.set(msg.id, limiter);
     }
@@ -419,7 +486,8 @@
     sanitizeChat: mpSanitizeChat, filterProfanity: mpFilterProfanity,
     cleanChat: mpCleanChat, encodeChat: mpEncodeChat,
     decodeChat: mpDecodeChat, isNearbyChat: mpIsNearbyChat,
-    RateLimiter: MpRateLimiter
+    RateLimiter: MpRateLimiter, MAX_PEERS: MP_MAX_PEERS,
+    normalizeForFilter: mpNormalizeForFilter
   };
   /*MP-CORE-END*/
 
@@ -497,6 +565,7 @@
     return blockedList.some(function (b) { return b.id === id; });
   }
   var chatScope = 'near';
+  var lastJoinToastAt = 0; // cycle 189 join-toast throttle
   var chatUnread = 0;
   var ownBubble = null; // {sprite, until}
 
@@ -1041,7 +1110,12 @@
         onChat: onRemoteChat,
         onPeerJoin: function (peer) {
           ensureMesh(peer);
-          if (started) toast(peer.nick + ' 님이 시부야에 왔어요');
+          // Cycle 189: throttle join toasts (initial sync + floods).
+          var nowMs = Date.now();
+          if (started && nowMs - lastJoinToastAt >= 5000) {
+            lastJoinToastAt = nowMs;
+            toast(peer.nick + ' 님이 시부야에 왔어요');
+          }
         },
         onPeerLeave: function (peer) { removeMesh(peer.id); },
         onCount: function (n) { onlineCount = n; renderSettings(); }

@@ -1,3 +1,5 @@
+// Cycle 189: author_id is no longer selected (privacy); helped-by-me
+// is tracked in a local id set instead of reading other authors.
 // Cycle 188: multiplayer stage 4 — correction / question board
 // (Supabase tables, anonymous guests, no auth).
 //
@@ -34,7 +36,6 @@
     if (!sentence) return null;
     return {
       id: raw.id,
-      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
       nickname: h.clampText(raw.nickname, 12, false) || '게스트',
       kind: bdKind(raw.kind),
       sentence: sentence,
@@ -51,7 +52,6 @@
     return {
       id: raw.id,
       postId: h.isUuid(raw.post_id) ? raw.post_id : '',
-      authorId: typeof raw.author_id === 'string' ? raw.author_id.slice(0, 64) : '',
       nickname: h.clampText(raw.nickname, 12, false) || '게스트',
       body: body,
       createdAt: typeof raw.created_at === 'string' ? raw.created_at : '',
@@ -75,6 +75,7 @@
     this.filterFn = opts.filterFn || null;
     this.now = opts.now || function () { return Date.now(); };
     this.timeoutMs = opts.timeoutMs || 10000;
+    this.helpedIds = opts.helpedIds || new Set();
     this.lastPostAt = 0;
     this.lastAnswerAt = 0;
   }
@@ -86,7 +87,7 @@
   BoardClient.prototype.fetchPosts = function () {
     var self = this;
     return bdWithTimeout(this.client.from('board_posts')
-      .select('id,author_id,nickname,kind,sentence,note,accepted_answer_id,created_at')
+      .select('id,nickname,kind,sentence,note,accepted_answer_id,created_at')
       .order('created_at', { ascending: false })
       .limit(BOARD_LIST_LIMIT)
       .then(function (res) {
@@ -115,7 +116,7 @@
     var self = this;
     if (!this.h.isUuid(postId)) return Promise.resolve({ ok: false, reason: 'invalid' });
     return bdWithTimeout(this.client.from('board_answers')
-      .select('id,post_id,author_id,nickname,body,created_at')
+      .select('id,post_id,nickname,body,created_at')
       .eq('post_id', postId)
       .order('created_at', { ascending: true })
       .limit(100)
@@ -127,7 +128,7 @@
         if (!answers.length) return { ok: true, answers: answers };
         var byId = {};
         answers.forEach(function (a) { byId[a.id] = a; });
-        return self.client.from('board_helpful').select('answer_id,author_id')
+        return self.client.from('board_helpful').select('answer_id')
           .in('answer_id', answers.map(function (a) { return a.id; })).limit(1000)
           .then(function (help) {
             if (!help.error && Array.isArray(help.data)) {
@@ -135,7 +136,7 @@
                 var a = byId[row.answer_id];
                 if (!a) return;
                 a.helpfulCount += 1;
-                if (row.author_id === self.authorId) a.helpedByMe = true;
+                if (self.helpedIds.has(a.id)) a.helpedByMe = true;
               });
             }
             return { ok: true, answers: answers };
@@ -192,7 +193,7 @@
         ok: true,
         answer: bdDecodeAnswer({
           id: res.data && res.data.id, post_id: postId,
-          author_id: self.authorId, nickname: self.getNickname(),
+          nickname: self.getNickname(),
           body: body, created_at: res.data && res.data.created_at
         }, self.h, self.filterFn),
         token: token
@@ -269,6 +270,7 @@
   var POST_TOKENS_KEY = 'kotoba_board_post_tokens_v1';     // postId -> token
   var ANSWER_TOKENS_KEY = 'kotoba_board_answer_tokens_v1'; // answerId -> token
   var AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1'; // shared with diary likes
+  var HELPED_KEY = 'kotoba_board_helped_v1'; // answerIds marked helpful here (cycle 189)
 
   function loadJson(key) {
     try {
@@ -285,6 +287,18 @@
       if (id) return id;
     } catch (e) { /* fall through */ }
     return 'g-board-guest';
+  }
+  function helpedIds() {
+    try {
+      var v = JSON.parse(localStorage.getItem(HELPED_KEY) || '[]');
+      return new Set(Array.isArray(v) && helpers
+        ? v.filter(helpers.isUuid) : []);
+    } catch (e) { return new Set(); }
+  }
+  function saveHelpedIds(set) {
+    try {
+      localStorage.setItem(HELPED_KEY, JSON.stringify(Array.from(set).slice(-500)));
+    } catch (e) { /* private mode */ }
   }
   function authorSecret() {
     var s = null;
@@ -325,6 +339,7 @@
       client: client,
       helpers: helpers,
       authorId: authorId(),
+      helpedIds: helpedIds(),
       getNickname: function () {
         return window.KotobaMultiplayer && window.KotobaMultiplayer.getNickname
           ? window.KotobaMultiplayer.getNickname() : '게스트';
@@ -673,6 +688,10 @@
         helpBtn.disabled = false;
         if (!res.ok) { reasonToast(res.reason); return; }
         answer.helpedByMe = !answer.helpedByMe;
+        var helped = helpedIds();
+        if (answer.helpedByMe) helped.add(answer.id); else helped.delete(answer.id);
+        saveHelpedIds(helped);
+        if (boardClient) boardClient.helpedIds = helped;
         answer.helpfulCount = Math.max(0,
           answer.helpfulCount + (answer.helpedByMe ? 1 : -1));
         helpBtn.textContent = '👍 도움됨 ' + answer.helpfulCount;
