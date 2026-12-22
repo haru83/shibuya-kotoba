@@ -35,7 +35,14 @@
     // ("일상 / 초급"), so these two-char labels must fragment-match.
     '일상': 1, '음식': 1, '여행': 1, '계절': 1, '감정': 1, '학교': 1, '직장': 1, '취미': 1, '쇼핑': 1, '건강': 1, '초급': 1, '중급': 1, '고급': 1, '어휘': 1, '단어': 1,
     // Cycle 191: photo-card stats/moment tokens (정화 42%, 노을 · 맑음).
-    '정화': 1, '노을': 1, '잠긴': 1 };
+    '정화': 1, '노을': 1, '잠긴': 1,
+    // Cycle 194: two-char labels glued into concatenated strings
+    // (3/28 보유 · 3/7 착용, 메인 퀘스트 3/3 완료, 버프 안내, ¥ 부족).
+    '보유': 1, '착용': 1, '완료': 1, '안내': 1, '슬롯': 1, '목표': 1,
+    '등록': 1, '수집': 1, '업적': 1, '퀘스트': 1, '메인': 1, '전체': 1,
+    '표현': 1, '최고': 1, '퀴즈': 1, '약국': 1, '차단': 1, '부족': 1,
+    '레벨': 1, '접속': 1, '선택': 1, '진단': 1, '지난': 1, '대비': 1,
+    '소진': 1, '거침': 1, '평범': 1, '장착': 1, '카드': 1 };
   var patterns = [];   // {re, names, template}
   var fragments = [];  // [ko, en] longest-first for concatenated strings
 
@@ -120,7 +127,12 @@
       .replace(/(\d)단계/g, 'stage $1')
       .replace(/(\d)초/g, '$1s')
       .replace(/(\d)명/g, '$1 people')
-      .replace(/(\d)문제/g, '$1 questions');
+      .replace(/(\d)문제/g, '$1 questions')
+      // Cycle 194: card/score/type/animal counters (카드 3장, 85점).
+      .replace(/(\d)장/g, '$1')
+      .replace(/(\d)점/g, '$1 pts')
+      .replace(/(\d)종/g, '$1 types')
+      .replace(/(\d)마리/g, '$1');
     return result;
   }
 

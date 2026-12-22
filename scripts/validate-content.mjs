@@ -4384,6 +4384,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 193 background resync checked (return handlers, freshness, clock)');
 }
 
+// Cycle 194: English residual sweep 2 — two-char labels glued into
+// concatenated strings (3/28 보유 · 3/7 착용) need SHORT_FRAGMENTS,
+// digit-glued counters (3장/85점/3종/3마리) need normalization, and
+// the pack must carry the labels/templates the render simulation
+// found missing (다시 듣기, 버프 안내, 전액 보상 문장, ...).
+{
+  const i18n = readFileSync(join(root, 'game', 'js', 'i18n.js'), 'utf8');
+  const pack = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const frag of ['보유', '착용', '완료', '안내', '슬롯', '부족',
+      '레벨', '접속', '선택', '진단', '소진', '장착']) {
+    if (!i18n.includes(`'${frag}': 1`)) {
+      fatal.push(`i18n.js: cycle 194 short fragment missing: ${frag}`);
+    }
+  }
+  for (const counter of ['(\\d)장', '(\\d)점', '(\\d)종', '(\\d)마리']) {
+    if (!i18n.includes(counter)) {
+      fatal.push(`i18n.js: cycle 194 counter normalization missing: ${counter}`);
+    }
+  }
+  for (const key of ['다시 듣기', '버프 안내', '회복 안내', '선택 중',
+      '덱에 없음', '읽기를 가나 또는 로마자로 입력하세요',
+      '오늘 전액 보상은 이미 받았어요. 재응시 보상은 내일 다시 전액으로 돌아와요.',
+      '장비 데이터를 불러오지 못했습니다.', '보너스', '부족', '레벨',
+      '자판기', '아이템', '지금 살 수 있는 코스튬이 없어요',
+      '한 번 더 골라보세요.']) {
+    if (!pack.includes(JSON.stringify(key) + ':')) {
+      fatal.push(`en.js: cycle 194 residual string missing from pack: ${key}`);
+    }
+  }
+  console.log('cycle 194 en residual sweep checked (short fragments, counters, pack)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
