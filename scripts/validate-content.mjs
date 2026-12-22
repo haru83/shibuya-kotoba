@@ -4863,6 +4863,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 209 icon checked (512/192/180 + manifest purposes)');
 }
 
+// Cycle 210: gamepad UI navigation — while a window is open the
+// pad must drive focus (D-pad/stick move, A activate, B back)
+// instead of being gated off, and neither stick may move the
+// hero/camera behind the window.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const html = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const marker of ['function gamepadUiAction', 'function padFocusStep',
+      'function padStickDirection', 'function padDirectionEdge',
+      'function padTopLayer', 'function padMoveFocus', 'function padActivate',
+      "document.body.classList.add('pad-ui-nav')",
+      "document.body.classList.remove('pad-ui-nav')",
+      'if (!layer && right.mag > 0']) {
+    if (!game.includes(marker)) {
+      fatal.push(`game.js: cycle 210 gamepad UI marker missing: ${marker}`);
+    }
+  }
+  if (!html.includes('선택 이동')) {
+    fatal.push('index.html: cycle 210 gamepad UI guide row missing');
+  }
+  if (!css.includes('body.pad-ui-nav')) {
+    fatal.push('style.css: cycle 210 pad focus ring missing');
+  }
+  console.log('cycle 210 gamepad UI checked (focus nav + stick gate + ring)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

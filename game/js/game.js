@@ -1109,6 +1109,47 @@
     };
     return map[index] || null;
   }
+  // Cycle 210: gamepad UI navigation. Cycle 208 wired the pad for
+  // the world (Start opens the Kotoba note) but every button was
+  // gated off while a modal was open, so a pad player who opened
+  // the note, a dialogue or a dialog had to reach for the mouse or
+  // touch to close or choose anything. While a layer is open the
+  // pad drives focus instead: D-pad / left stick moves, A
+  // activates, B goes back (same top-layer close as the Android
+  // back button), Start toggles the note.
+  function gamepadUiAction(index) {
+    const map = {
+      0: 'activate', 1: 'back', 9: 'phone-toggle',
+      12: 'focus-prev', 13: 'focus-next',
+      14: 'focus-prev', 15: 'focus-next'
+    };
+    return map[index] || null;
+  }
+  // Focus index step with wrap; -1 (nothing focused yet) lands on
+  // the first item going forward, the last going backward.
+  function padFocusStep(current, count, delta) {
+    const n = Math.floor(Number(count));
+    if (!Number.isFinite(n) || n <= 0) return -1;
+    const cur = Math.floor(Number(current));
+    if (!Number.isFinite(cur) || cur < 0 || cur >= n) {
+      return delta < 0 ? n - 1 : 0;
+    }
+    return (((cur + (delta < 0 ? -1 : 1)) % n) + n) % n;
+  }
+  // Left-stick menu direction: dominant axis past 0.55, so a
+  // diagonal shove picks one direction instead of jittering.
+  function padStickDirection(x, y) {
+    const ax = Number(x), ay = Number(y);
+    if (!Number.isFinite(ax) || !Number.isFinite(ay)) return null;
+    if (Math.max(Math.abs(ax), Math.abs(ay)) < 0.55) return null;
+    if (Math.abs(ax) >= Math.abs(ay)) return ax > 0 ? 'right' : 'left';
+    return ay > 0 ? 'down' : 'up';
+  }
+  // One focus step per stick shove: holding a direction must not
+  // machine-gun through the list; returning to center re-arms.
+  function padDirectionEdge(prev, cur) {
+    return cur && cur !== prev ? cur : null;
+  }
   // Rising edges only: holding attack must not machine-gun slashes
   // faster than the keyboard path (keydown repeat is the ceiling
   // there, and performSlash has its own combo window).
@@ -5651,7 +5692,7 @@
     ougiPressTimer = null;
     resetJoy();
     state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0; // cycle 208
-    padPrevButtons = [];
+    padPrevButtons = []; padPrevStickDir = null; // cycle 210
   }
   window.addEventListener('blur', () => {
     if (inputResetOnEvent('blur')) clearHeldInputs();
@@ -5810,6 +5851,73 @@
   // phone toggle, mirroring the keydown modal gate.
   let padPrevButtons = [];
   let padToastShown = false;
+  let padPrevStickDir = null;
+  // Cycle 210: top open UI layer for gamepad focus navigation.
+  // The back-button stack (boot-loader) already knows the order;
+  // fall back to visibility checks when it is unavailable. The
+  // death modal is a forced choice: focus/activate work, B does
+  // not dismiss it (mirrors the back-button exclusion).
+  function padTopLayer() {
+    const dialogs = document.querySelectorAll('dialog[open]');
+    if (dialogs.length) return { el: dialogs[dialogs.length - 1], forced: false };
+    if (deathModal && !deathModal.classList.contains('hidden')) {
+      return { el: deathModal, forced: true };
+    }
+    const byId = {
+      phone: phoneModal, dialogue: dlgModal, ougi: ougiModal,
+      'controls-panel': document.getElementById('controls-panel'),
+      'pet-quick-menu': document.getElementById('pet-quick-menu'),
+      chat: document.getElementById('mp-chat-panel')
+    };
+    try {
+      const stack = window.KotobaBackLayers
+        ? window.KotobaBackLayers.state().stack : [];
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const el = byId[stack[i]]
+          || (stack[i].indexOf('dialog:') === 0
+            ? document.getElementById(stack[i].slice(7)) : null);
+        if (el && !el.classList.contains('hidden')) return { el, forced: false };
+      }
+    } catch (e) { /* fall through to visibility checks */ }
+    for (const el of [byId.chat, byId['controls-panel'], ougiModal, dlgModal, phoneModal]) {
+      if (el && !el.classList.contains('hidden')) return { el, forced: false };
+    }
+    return null;
+  }
+  function padFocusables(root) {
+    const sel = 'button, a[href], input, select, textarea, summary, [tabindex]';
+    return Array.from(root.querySelectorAll(sel)).filter((el) => {
+      if (el.disabled || el.tabIndex < 0) return false;
+      if (el.type === 'hidden') return false;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return false;
+      const cs = window.getComputedStyle(el);
+      return cs.display !== 'none' && cs.visibility !== 'hidden';
+    });
+  }
+  function padMoveFocus(root, delta) {
+    const items = padFocusables(root);
+    if (!items.length) return;
+    const cur = items.indexOf(document.activeElement);
+    const next = items[padFocusStep(cur, items.length, delta)];
+    if (next) {
+      // Script focus does not reliably match :focus-visible, so
+      // pad navigation turns on an explicit focus ring (removed
+      // on the next pointer press, cycle 210).
+      document.body.classList.add('pad-ui-nav');
+      lastFocusModality = 'keyboard';
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  function padActivate(root) {
+    const items = padFocusables(root);
+    const el = document.activeElement;
+    if (!el || items.indexOf(el) < 0) { padMoveFocus(root, 1); return; }
+    // Text entry keeps focus; typing itself is keyboard/touch.
+    if (isTextEntryTarget(el.tagName, el.type, el.isContentEditable)) return;
+    el.click();
+  }
   function pollGamepad(dt) {
     let gp = null;
     try {
@@ -5820,7 +5928,7 @@
       if (state.pad.connected) {
         state.pad.connected = false;
         state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0;
-        padPrevButtons = [];
+        padPrevButtons = []; padPrevStickDir = null;
       }
       return;
     }
@@ -5832,23 +5940,50 @@
       }
     }
     const axes = gp.axes || [];
+    // Cycle 210: detect the UI layer before feeding the world, so
+    // neither stick moves the hero or camera behind an open window.
+    const layer = state.mode === 'title' ? null : padTopLayer();
     const left = gamepadStick(axes[0], axes[1]);
     state.pad.x = left.x; state.pad.y = left.y; state.pad.mag = left.mag;
     const right = gamepadStick(axes[2], axes[3]);
-    if (right.mag > 0 && dt > 0) {
+    if (!layer && right.mag > 0 && dt > 0) {
       // ~420px/sec drag equivalent at full tilt.
       applyCameraDelta(right.x * 420 * dt, right.y * 420 * dt);
     }
     const cur = (gp.buttons || []).map((b) => !!(b && (b.pressed || b.value > 0.5)));
     const edges = gamepadPressedEdges(padPrevButtons, cur);
     padPrevButtons = cur;
+    // Cycle 210: a UI layer is open -- the pad drives focus, not
+    // the world. Stick shoves move focus one step, D-pad too, A
+    // activates, B closes the top layer through the same history
+    // sentinel as Android back, Start toggles the note.
+    const stickDir = padStickDirection(axes[0], axes[1]);
+    const stickEdge = padDirectionEdge(padPrevStickDir, stickDir);
+    padPrevStickDir = stickDir;
+    if (layer) {
+      state.pad.x = 0; state.pad.y = 0; state.pad.mag = 0;
+      if (stickEdge === 'down' || stickEdge === 'right') padMoveFocus(layer.el, 1);
+      else if (stickEdge === 'up' || stickEdge === 'left') padMoveFocus(layer.el, -1);
+      for (const idx of edges) {
+        const ui = gamepadUiAction(idx);
+        if (!ui) continue;
+        if (ui === 'focus-next') padMoveFocus(layer.el, 1);
+        else if (ui === 'focus-prev') padMoveFocus(layer.el, -1);
+        else if (ui === 'activate') padActivate(layer.el);
+        else if (ui === 'back') {
+          if (!layer.forced) { try { window.history.back(); } catch (e) { /* nowhere */ } }
+        } else if (ui === 'phone-toggle') {
+          if (layer.el === phoneModal) closePhone();
+          else if (!layer.forced) { try { window.history.back(); } catch (e) { /* nowhere */ } }
+        }
+      }
+      return;
+    }
     if (!edges.length) return;
-    const modalOpen = !phoneModal.classList.contains('hidden') || !dlgModal.classList.contains('hidden') || !ougiModal.classList.contains('hidden') || (deathModal && !deathModal.classList.contains('hidden'));
     for (const idx of edges) {
       const action = gamepadButtonAction(idx);
       if (!action) continue;
       if (action === 'phone') { if (state.mode !== 'title') openPhone('home'); continue; }
-      if (modalOpen || document.querySelector('dialog[open]')) continue;
       if (state.mode === 'title') {
         if (action === 'interact-jump' || action === 'attack') startGame();
         continue;
@@ -5875,6 +6010,7 @@
   }, true);
   window.addEventListener('pointerdown', () => {
     lastFocusModality = 'pointer';
+    document.body.classList.remove('pad-ui-nav'); // cycle 210
   }, true);
   function focusedButtonInfo() {
     const el = document.activeElement;

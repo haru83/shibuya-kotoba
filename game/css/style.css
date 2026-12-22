@@ -2731,11 +2731,11 @@ button:active:not(:disabled) {
   scale: 0.98;
   filter: none;
 }
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-summary:focus-visible {
+/* Cycle 210: body.pad-ui-nav = gamepad focus ring (script focus
+   does not reliably match :focus-visible). */
+button:focus-visible, input:focus-visible, textarea:focus-visible,
+select:focus-visible, summary:focus-visible,
+body.pad-ui-nav :is(button, a[href], input, select, textarea, summary, [tabindex]):focus {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }

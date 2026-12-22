@@ -18636,4 +18636,8 @@ window.KotobaLocales.en = {
 "카메라": "camera",
 "대시": "Dash",
 "방향키": "D-pad",
+"창이 열리면": "In menus",
+"선택 이동": "move selection",
+"결정": "confirm",
+"뒤로": "back",
 };
