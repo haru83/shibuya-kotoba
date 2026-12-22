@@ -6061,10 +6061,51 @@
     }
   }
 
+  /*WHEEL-ZOOM-CORE-START*/
+  // Cycle 251: wheel deltaY is not pixels everywhere. Firefox
+  // reports lines (deltaMode 1, typically 3 per notch), so the old
+  // deltaY * 0.015 zoomed ~33x slower than Chrome's 100px notch;
+  // page mode (deltaMode 2) slammed straight into the clamp.
+  // Trackpad pinch arrives as ctrl+wheel with tiny deltas and
+  // barely moved the camera, and every event in a trackpad scroll
+  // stream synchronously wrote localStorage. Normalize to
+  // pixel-equivalents, cap one event's step, and debounce the save.
+  function wheelZoomDelta(deltaY, deltaMode, ctrlKey) {
+    const dy = Number(deltaY);
+    if (!Number.isFinite(dy) || dy === 0) return 0;
+    let px = dy;
+    if (deltaMode === 1) px = dy * 33;
+    else if (deltaMode === 2) px = dy * 400;
+    else if (ctrlKey) px = dy * 8;
+    px = Math.max(-120, Math.min(120, px));
+    return px * 0.015;
+  }
+  /*WHEEL-ZOOM-CORE-END*/
+  const wheelZoomStats = { events: 0, saves: 0 };
+  let controlsSaveTimer = null;
+  function scheduleControlsSave() {
+    if (controlsSaveTimer) clearTimeout(controlsSaveTimer);
+    controlsSaveTimer = setTimeout(() => {
+      controlsSaveTimer = null;
+      wheelZoomStats.saves++;
+      saveControlsSettings();
+    }, 400);
+  }
+  function flushControlsSave() {
+    if (!controlsSaveTimer) return;
+    clearTimeout(controlsSaveTimer);
+    controlsSaveTimer = null;
+    wheelZoomStats.saves++;
+    saveControlsSettings();
+  }
+  window.addEventListener('pagehide', flushControlsSave);
   renderer.domElement.addEventListener('wheel', (e) => {
     if (!pinchAllowedMode()) return;
-    setCamDist(getCamDist() + e.deltaY * 0.015);
-    if (state.mode === 'world') saveControlsSettings();
+    const delta = wheelZoomDelta(e.deltaY, e.deltaMode, !!e.ctrlKey);
+    if (!delta) return;
+    wheelZoomStats.events++;
+    setCamDist(getCamDist() + delta);
+    if (state.mode === 'world') scheduleControlsSave();
   }, { passive: true });
 
   // Cycle 205: is the focused element a button/link, and was it
@@ -9351,6 +9392,8 @@
     _fairShuffle: fairShuffle,
     _viewportResizeDecision: viewportResizeDecision,
     _viewportResizeStats: viewportResizeStats,
+    _wheelZoomDelta: wheelZoomDelta,
+    _wheelZoomStats: wheelZoomStats,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
     getTimeMode: () => currentTimeMode,

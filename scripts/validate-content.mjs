@@ -5755,6 +5755,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 250 viewport resize guard checked');
 }
 
+// Cycle 251: wheel zoom must normalize deltaMode (Firefox lines,
+// page mode, trackpad ctrl+wheel pinch) and debounce the controls
+// save instead of writing localStorage per scroll event.
+{
+  const src = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function wheelZoomDelta(deltaY, deltaMode, ctrlKey)',
+    '_wheelZoomDelta: wheelZoomDelta',
+    'scheduleControlsSave()',
+    "window.addEventListener('pagehide', flushControlsSave)"]) {
+    if (!src.includes(marker)) fatal.push(`game/js/game.js: cycle 251 marker missing ${marker}`);
+  }
+  if (src.includes('e.deltaY * 0.015')) {
+    fatal.push('game/js/game.js: cycle 251 raw deltaY zoom returned');
+  }
+  console.log('cycle 251 wheel zoom guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
