@@ -6,6 +6,21 @@
   const cache = new Map();       // name -> Promise<THREE.Group>
   const animatedHandles = [];    // { group, spinY, bobAmp, bobSpeed, baseY }
 
+  // Cycle 226: a transient load failure (tunnel, elevator, flaky
+  // mobile data at game start) used to resolve null and stay in the
+  // cache for the whole session, so the pet, a gear accessory or
+  // the torii stayed invisible until reload even after the network
+  // came back. Retry with backoff, wait for the online event when
+  // offline instead of burning attempts, and evict the cache entry
+  // after the final failure so a later mount tries again.
+  /*ASSET-RETRY-CORE-START*/
+  function assetRetryDecision(attempt, online) {
+    if (attempt >= 2) return 'evict';
+    if (!online) return 'wait-online';
+    return attempt === 0 ? 2000 : 6000;
+  }
+  /*ASSET-RETRY-CORE-END*/
+
   function stylizeLoadedGltf(root) {
     const grad = Toon && Toon.getToonGradient ? Toon.getToonGradient() : null;
     root.traverse((child) => {
@@ -64,18 +79,36 @@
     if (cache.has(name)) return cache.get(name);
     const url = `assets/models/${name}.glb`;
     const p = new Promise((resolve) => {
-      loader.load(
-        url,
-        (gltf) => {
-          const styled = stylizeLoadedGltf(gltf.scene);
-          resolve(styled);
-        },
-        undefined,
-        (err) => {
-          console.warn('[ShibuyaAssets] Failed to load', url, err);
-          resolve(null);
-        }
-      );
+      const attemptLoad = (attempt) => {
+        loader.load(
+          url,
+          (gltf) => {
+            const styled = stylizeLoadedGltf(gltf.scene);
+            resolve(styled);
+          },
+          undefined,
+          (err) => {
+            const online = typeof navigator === 'undefined'
+              || navigator.onLine !== false;
+            const decision = assetRetryDecision(attempt, online);
+            if (decision === 'evict') {
+              console.warn('[ShibuyaAssets] Failed to load', url, err);
+              // Cycle 226: do not cache the failure for the session.
+              if (cache.get(name) === p) cache.delete(name);
+              resolve(null);
+            } else if (decision === 'wait-online') {
+              // Hold the promise (and the empty holder) until the
+              // network returns, then retry the same attempt. The
+              // mount .then still attaches the model when it lands.
+              window.addEventListener('online', () => attemptLoad(attempt),
+                { once: true });
+            } else {
+              setTimeout(() => attemptLoad(attempt + 1), decision);
+            }
+          }
+        );
+      };
+      attemptLoad(0);
     });
     cache.set(name, p);
     return p;
@@ -134,6 +167,7 @@
     loadAsset,
     mount,
     update,
-    preloadAll
+    preloadAll,
+    _assetRetryDecision: assetRetryDecision
   };
 })();

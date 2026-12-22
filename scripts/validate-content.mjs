@@ -5249,6 +5249,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 225 audio context recovery guard checked');
 }
 
+// Cycle 226: model load retry — a transient GLB failure resolved
+// null and stayed cached for the session, so the pet / gear /
+// torii stayed invisible until reload. Guard: pure retry decision
+// + backoff + wait-online + cache eviction stay in asset-loader.js.
+{
+  const loader = readFileSync(join(root, 'game', 'js', 'asset-loader.js'), 'utf8');
+  for (const marker of ['assetRetryDecision',
+      'ASSET-RETRY-CORE-START',
+      "decision === 'wait-online'",
+      "addEventListener('online'",
+      'cache.delete(name)',
+      '_assetRetryDecision']) {
+    if (!loader.includes(marker)) {
+      fatal.push(`asset-loader.js: cycle 226 marker missing ${marker}`);
+    }
+  }
+  console.log('cycle 226 asset retry guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
