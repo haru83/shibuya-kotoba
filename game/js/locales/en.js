@@ -2757,6 +2757,7 @@ window.KotobaLocales.en = {
 "보호권은 하루 쉰 날을 자동으로 메웁니다": "A Streak Freeze automatically covers a missed day",
 "보호권이 있으면 하루 쉰 날까지는 지켜져요": "With a protection pass, one missed day is covered",
 "복사됐어요! 붙여넣어 공유하세요": "Copied! Paste to share",
+"복사에 실패했어요": "Copy failed",
 "복사에 실패했어요. 파일 내보내기를 이용해 주세요.": "Copy failed. Please use file export.",
 "복선 회수": "payoff of foreshadowing",
 "복습": "Review",

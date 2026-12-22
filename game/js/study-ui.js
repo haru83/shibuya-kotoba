@@ -4252,7 +4252,8 @@
       if (window.KotobaDaily && window.KotobaDaily.shareText) {
         window.KotobaDaily.shareText(text, shareBtn, 'ending');
       } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => toast('복사됐어요! 붙여넣어 공유하세요'));
+        navigator.clipboard.writeText(text).then(() => toast('복사됐어요! 붙여넣어 공유하세요'))
+          .catch(() => toast('복사에 실패했어요'));
       }
     });
     const contBtn = rpgDialogBody.querySelector('#ending-continue');

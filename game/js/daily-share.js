@@ -263,6 +263,27 @@
       return downloadFile(file, btn);
     });
   }
+  /*SHARE-CORE-START*/
+  // Cycle 220: share fallback decision. A rejected share sheet
+  // is only a user cancel when it is AbortError; every other
+  // rejection (NotAllowedError, no share target, insecure
+  // context) used to be swallowed as a cancel, so the tap did
+  // nothing at all. Those fall through to clipboard, and a
+  // rejected clipboard write reports failure instead of
+  // leaking an unhandled rejection with no feedback.
+  function shareFallbackStep(stage, hasShare, hasClipboard, errorName) {
+    if (stage === 'start') {
+      if (hasShare) return 'share';
+      return hasClipboard ? 'clipboard' : 'unsupported';
+    }
+    if (stage === 'share-error') {
+      if (errorName === 'AbortError') return 'cancelled';
+      return hasClipboard ? 'clipboard' : 'unsupported';
+    }
+    if (stage === 'clipboard-error') return 'failed';
+    return 'unsupported';
+  }
+  /*SHARE-CORE-END*/
   function shareText(text, btn, kind) {
     trackShare(kind || 'result');
     function toast(msg) {
@@ -271,15 +292,26 @@
       btn.textContent = msg;
       setTimeout(function () { btn.textContent = old; }, 1800);
     }
-    if (navigator.share) {
-      return navigator.share({ title: '시부야 코토바', text: text }).then(function () { toast('공유 완료!'); })
-        .catch(function () { /* 사용자가 취소 */ });
+    var hasClipboard = !!(navigator.clipboard && navigator.clipboard.writeText);
+    function copyFallback() {
+      return navigator.clipboard.writeText(text)
+        .then(function () { toast('복사됐어요! 붙여넣어 공유하세요'); return 'copied'; })
+        .catch(function () { toast('복사에 실패했어요'); return 'failed'; });
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () { toast('복사됐어요! 붙여넣어 공유하세요'); });
+    var first = shareFallbackStep('start', !!navigator.share, hasClipboard, '');
+    if (first === 'share') {
+      return navigator.share({ title: '시부야 코토바', text: text })
+        .then(function () { toast('공유 완료!'); return 'shared'; })
+        .catch(function (err) {
+          var next = shareFallbackStep('share-error', true, hasClipboard, err && err.name);
+          if (next === 'clipboard') return copyFallback();
+          if (next === 'unsupported') toast('공유를 지원하지 않는 브라우저예요');
+          return next;
+        });
     }
+    if (first === 'clipboard') return copyFallback();
     toast('공유를 지원하지 않는 브라우저예요');
-    return Promise.resolve();
+    return Promise.resolve('unsupported');
   }
 
   // ---------- UI ----------
@@ -661,6 +693,7 @@
   // 테스트/검증용 공개 API
   window.KotobaDaily = {
     shareText: shareText, shareFile: shareFile, downloadFile: downloadFile,
+    shareFallbackStep: shareFallbackStep,
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
     buildShareText: buildShareText, buildInviteText: buildInviteText, buildDailyGuide: buildDailyGuide,
     codexStats: codexStats,

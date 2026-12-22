@@ -5119,6 +5119,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 219 runtime crash banner checked');
 }
 
+// Cycle 220: share fallback chain — a non-Abort share rejection
+// was swallowed as a user cancel (tap did nothing) and a
+// rejected clipboard write leaked an unhandled rejection with
+// no feedback. Guard: the pure decision + fallback wiring stay
+// in daily-share, the ending-share clipboard catch stays in
+// study-ui, and the failure text stays in the English pack.
+{
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  const study = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const marker of ['shareFallbackStep', 'SHARE-CORE-START',
+      'copyFallback', "err && err.name", '복사에 실패했어요']) {
+    if (!daily.includes(marker)) {
+      fatal.push(`daily-share.js: cycle 220 marker missing ${marker}`);
+    }
+  }
+  if (daily.includes('/* 사용자가 취소 */')) {
+    fatal.push('daily-share.js: cycle 220 share rejection swallowed as cancel again');
+  }
+  if (!study.includes(".catch(() => toast('복사에 실패했어요'))")) {
+    fatal.push('study-ui.js: cycle 220 ending-share clipboard catch missing');
+  }
+  if (!en.includes('"복사에 실패했어요":')) {
+    fatal.push('en.js: cycle 220 pack entry missing copy-failed text');
+  }
+  console.log('cycle 220 share fallback chain checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
