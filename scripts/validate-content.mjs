@@ -6268,6 +6268,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 273 invert-camera-y guard checked');
 }
 
+// Cycle 274: about/credits with OSM attribution (ODbL).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function appVersionLabel(version)',
+    "document.getElementById('app-version-line')",
+    '_appVersionLabel: appVersionLabel']) {
+    if (!game.includes(marker)) fatal.push(`game/js/game.js: cycle 274 marker missing ${marker}`);
+  }
+  const indexHtml = readFileSync(join(root, 'game/index.html'), 'utf8');
+  if (!indexHtml.includes('id="app-version-line"')) {
+    fatal.push('game/index.html: cycle 274 app-version-line missing');
+  }
+  const osmLinks = indexHtml.split('https://www.openstreetmap.org/copyright').length - 1;
+  if (osmLinks < 2) {
+    fatal.push(`game/index.html: cycle 274 OSM copyright link count ${osmLinks} < 2 (controls + map dialog)`);
+  }
+  if (!indexHtml.includes('class="map-credit"')) {
+    fatal.push('game/index.html: cycle 274 map-credit missing');
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  for (const key of ['"정보"', '"지도 데이터"',
+    '"3D 엔진 Three.js (MIT) · 멀티플레이어 Supabase"']) {
+    if (!en.includes(key)) fatal.push(`game/js/locales/en.js: cycle 274 entry missing ${key}`);
+  }
+  console.log('cycle 274 about-credits guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

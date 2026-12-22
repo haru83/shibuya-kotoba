@@ -4479,7 +4479,7 @@ body .controls-toggle.active {
   border: 0;
 }
 body .controls-reset { color: var(--ink); background: #eee7da; text-align: center; }
-body .controls-hint { color: var(--ink-soft); font-weight: 600; line-height: 1.6; }
+body .controls-hint { color: var(--ink-soft); font-weight: 600; line-height: 1.6; } body .controls-credits a, body .map-credit a { color: var(--matcha-deep); } body .map-credit { padding: 8px 16px 12px; color: var(--ink-soft); font-size: calc(11px * var(--ui-font-scale)); font-weight: 600; }
 body .ougi-panel,
 body .death-panel {
   padding: 20px;

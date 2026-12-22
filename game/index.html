@@ -26,30 +26,30 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="css/style.css?v=c288">
-  <script defer src="js/lib/three.min.js?v=c288"></script>
-  <script defer src="js/locales/en.js?v=c288"></script>
-  <script defer src="js/i18n.js?v=c288"></script>
-  <script defer src="js/data.js?v=c288"></script>
-  <script defer src="js/voice-manifest.js?v=c288"></script>
-  <script defer src="js/audio.js?v=c288"></script>
-  <script defer src="js/save-sync.js?v=c288"></script>
-  <script defer src="js/avatar-gear.js?v=c288"></script>
-  <script defer src="js/study-engine.js?v=c288"></script>
+  <link rel="stylesheet" href="css/style.css?v=c289">
+  <script defer src="js/lib/three.min.js?v=c289"></script>
+  <script defer src="js/locales/en.js?v=c289"></script>
+  <script defer src="js/i18n.js?v=c289"></script>
+  <script defer src="js/data.js?v=c289"></script>
+  <script defer src="js/voice-manifest.js?v=c289"></script>
+  <script defer src="js/audio.js?v=c289"></script>
+  <script defer src="js/save-sync.js?v=c289"></script>
+  <script defer src="js/avatar-gear.js?v=c289"></script>
+  <script defer src="js/study-engine.js?v=c289"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c288"></script>
-  <script defer src="js/asset-loader.js?v=c288"></script>
-  <script defer src="js/shibuya-map.js?v=c288"></script>
-  <script defer src="js/shibuya-props.js?v=c288"></script>
-  <script defer src="js/npc-system.js?v=c288"></script>
-  <script defer src="js/game.js?v=c288"></script>
-  <script defer src="js/multiplayer-config.js?v=c288"></script>
-  <script defer src="js/multiplayer.js?v=c288"></script>
-  <script defer src="js/diary-feed.js?v=c288"></script>
-  <script defer src="js/board.js?v=c288"></script>
-  <script defer src="js/boot-loader.js?v=c288"></script>
-  <script defer src="js/pwa-install.js?v=c288"></script>
-  <script defer src="js/daily-share.js?v=c288"></script>
+  <script defer src="js/toon.js?v=c289"></script>
+  <script defer src="js/asset-loader.js?v=c289"></script>
+  <script defer src="js/shibuya-map.js?v=c289"></script>
+  <script defer src="js/shibuya-props.js?v=c289"></script>
+  <script defer src="js/npc-system.js?v=c289"></script>
+  <script defer src="js/game.js?v=c289"></script>
+  <script defer src="js/multiplayer-config.js?v=c289"></script>
+  <script defer src="js/multiplayer.js?v=c289"></script>
+  <script defer src="js/diary-feed.js?v=c289"></script>
+  <script defer src="js/board.js?v=c289"></script>
+  <script defer src="js/boot-loader.js?v=c289"></script>
+  <script defer src="js/pwa-install.js?v=c289"></script>
+  <script defer src="js/daily-share.js?v=c289"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -294,6 +294,10 @@
             <div id="save-restore-info" class="controls-hint"></div>
             <div id="save-transfer-status" class="controls-hint" role="status" aria-live="polite"></div>
             <button id="btn-controls-reset" class="controls-reset" type="button">기본값으로</button>
+            <div class="controls-title">정보</div>
+            <div class="controls-hint" id="app-version-line">시부야 코토바</div>
+            <div class="controls-hint controls-credits">지도 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors (ODbL)</div>
+            <div class="controls-hint controls-credits">3D 엔진 Three.js (MIT) · 멀티플레이어 Supabase</div>
           </div>
           <button type="button" class="quest-pill quest-pill-btn" id="hud-quest" title="RPG 퀘스트 · 가방 · 대장간 열기">
             <span class="q-dot"></span>
@@ -584,6 +588,7 @@
         </form>
       </div>
       <div id="map-dialog-body" class="dialog-body"></div>
+      <div class="map-credit">지도 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors (ODbL)</div>
     </dialog>
 
     <!-- NATIVE MODAL DIALOG: PHOTO / BOSS-CLEAR SHARE CARD (cycle 56) -->

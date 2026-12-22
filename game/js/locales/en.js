@@ -18724,4 +18724,7 @@ window.KotobaLocales.en = {
 "— 등": "— back",
 "방향키·왼쪽 스틱": "D-pad · Left stick",
 "문장 오의": "Sentence Secret Technique",
+"정보": "About",
+"지도 데이터": "Map data",
+"3D 엔진 Three.js (MIT) · 멀티플레이어 Supabase": "3D engine Three.js (MIT) · Multiplayer Supabase",
 };

@@ -985,6 +985,20 @@
     if (!Number.isFinite(n)) return 0;
     return invert ? -n : n;
   }
+  // Cycle 274: about/credits. The shipped building/road geometry is
+  // derived from OpenStreetMap (game/data/shibuya_osm.json meta says
+  // so), but no attribution was ever shown to players; ODbL requires
+  // it in the produced work. The controls panel now carries an info
+  // section (map credit with copyright link, engine/multiplayer
+  // credits) and the full-map dialog repeats the map credit. The
+  // version line also gives players something concrete to quote in
+  // bug reports; only a well-formed build tag is shown.
+  /*APP-INFO-CORE-START*/
+  function appVersionLabel(version) {
+    var v = typeof version === 'string' ? version.trim() : '';
+    return /^c\d{1,6}$/.test(v) ? '시부야 코토바 ' + v : '시부야 코토바';
+  }
+  /*APP-INFO-CORE-END*/
   // Effective reduced-motion: explicit choice wins, otherwise the OS.
   function motionReduced(setting, osReduced) {
     if (setting === true) return true;
@@ -7733,6 +7747,24 @@
     });
     voiceRateInput.addEventListener('change', () => Sound.ui());
   }
+  // boot-loader.js loads after game.js, so KotobaLazy.version is
+  // not ready yet here; fill once deferred scripts have all run.
+  function fillAppVersion() {
+    const appVersionLine = document.getElementById('app-version-line');
+    if (appVersionLine) {
+      appVersionLine.textContent = appVersionLabel(
+        window.KotobaLazy && window.KotobaLazy.version);
+    }
+  }
+  // Deferred scripts run with readyState 'interactive', before
+  // DOMContentLoaded and before boot-loader.js (later in defer
+  // order) defines KotobaLazy -- wait for the event unless the
+  // document is already fully loaded.
+  if (document.readyState === 'complete') {
+    fillAppVersion();
+  } else {
+    document.addEventListener('DOMContentLoaded', fillAppVersion);
+  }
   const btnControlsReset = document.getElementById('btn-controls-reset');
   if (btnControlsReset) {
     btnControlsReset.addEventListener('click', () => {
@@ -9960,6 +9992,7 @@
     setJoy: (x, y) => { state.joy.x = x; state.joy.y = y; updateJoyVisual(x, y); },
     orbit: (dx, dy) => applyCameraDelta(dx, dy),
     _cameraPitchDelta: cameraPitchDelta,
+    _appVersionLabel: appVersionLabel,
     _camPitch: () => state.cam.pitch,
     getPetInfo: () => ({
       breed: shibaPet.getBreed ? shibaPet.getBreed() : 'shiba',
