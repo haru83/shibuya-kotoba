@@ -1,6 +1,10 @@
 (function () {
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
+  // Cycle 191: canvas textures bypass the i18n DOM observer, so
+  // Korean canvas labels must go through KotobaI18n.t() at draw time
+  // (locale switch reloads the page, so creation-time is exact).
+  const tKo = (s) => (window.KotobaI18n ? window.KotobaI18n.t(String(s == null ? '' : s)) : String(s == null ? '' : s));
 
   let currentShop = null;
   let indoorNpcs = [];
@@ -239,7 +243,7 @@
     g.fillText(titleStr, 256, 60, 444);
     g.fillStyle = shop.accentHex || '#e63946';
     g.font = '800 20px sans-serif';
-    g.fillText(`いらっしゃいませ · ${shop.nameKo}`, 256, 102, 444);
+    g.fillText(`いらっしゃいませ · ${tKo(shop.nameKo)}`, 256, 102, 444);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;

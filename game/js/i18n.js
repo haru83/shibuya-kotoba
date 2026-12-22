@@ -33,7 +33,9 @@
   var SHORT_FRAGMENTS = { '진행': 1, '일기': 1, '학습': 1, '전액': 1, '활동': 1, '회복': 1, '남음': 1, '수령': 1, '전투': 1, '지금': 1, '맑음': 1, '겨울': 1, '주간': 1, '보스': 1, '강수': 1,
     // Cycle 184: diary category/level badges render concatenated
     // ("일상 / 초급"), so these two-char labels must fragment-match.
-    '일상': 1, '음식': 1, '여행': 1, '계절': 1, '감정': 1, '학교': 1, '직장': 1, '취미': 1, '쇼핑': 1, '건강': 1, '초급': 1, '중급': 1, '고급': 1, '어휘': 1, '단어': 1 };
+    '일상': 1, '음식': 1, '여행': 1, '계절': 1, '감정': 1, '학교': 1, '직장': 1, '취미': 1, '쇼핑': 1, '건강': 1, '초급': 1, '중급': 1, '고급': 1, '어휘': 1, '단어': 1,
+    // Cycle 191: photo-card stats/moment tokens (정화 42%, 노을 · 맑음).
+    '정화': 1, '노을': 1, '잠긴': 1 };
   var patterns = [];   // {re, names, template}
   var fragments = [];  // [ko, en] longest-first for concatenated strings
 
@@ -116,7 +118,9 @@
       .replace(/(\d)곳/g, '$1 places')
       .replace(/(\d)층/g, '$1F')
       .replace(/(\d)단계/g, 'stage $1')
-      .replace(/(\d)초/g, '$1s');
+      .replace(/(\d)초/g, '$1s')
+      .replace(/(\d)명/g, '$1 people')
+      .replace(/(\d)문제/g, '$1 questions');
     return result;
   }
 

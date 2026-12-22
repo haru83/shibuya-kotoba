@@ -4,6 +4,10 @@
   const Sound = window.KotobaSound;
   const Toon = window.KotobaToon;
   const Study = window.KotobaStudy;
+  // Cycle 191: canvas textures bypass the i18n DOM observer, so
+  // Korean canvas labels must go through KotobaI18n.t() at draw time
+  // (locale switch reloads the page, so creation-time is exact).
+  const tKo = (s) => (window.KotobaI18n ? window.KotobaI18n.t(String(s == null ? '' : s)) : String(s == null ? '' : s));
 
   const mount = document.getElementById('webgl-mount');
   const fxLayer = document.getElementById('world-fx-layer');
@@ -2202,15 +2206,19 @@
     return '시부야 거리';
   }
   function photoMomentLabel() {
-    const time = currentTimeMode === 'night' ? '밤'
-      : currentTimeMode === 'sunset' ? '노을' : '낮';
-    const weather = currentWeather === 'rain' ? '비'
-      : currentWeather === 'snow' ? '눈' : '맑음';
+    // Cycle 191: single-char tokens (낮/밤/비/눈) cannot fragment-match
+    // and 눈 would mistranslate as "Eyes", so label directly per locale.
+    const en = window.KotobaI18n && window.KotobaI18n.locale === 'en';
+    const time = currentTimeMode === 'night' ? (en ? 'Night' : '밤')
+      : currentTimeMode === 'sunset' ? (en ? 'Sunset' : '노을') : (en ? 'Day' : '낮');
+    const weather = currentWeather === 'rain' ? (en ? 'Rain' : '비')
+      : currentWeather === 'snow' ? (en ? 'Snow' : '눈') : (en ? 'Clear' : '맑음');
     return `${time} · ${weather}`;
   }
   function photoDateLabel() {
     try {
-      return new Date().toLocaleDateString('ko-KR', {
+      const en = window.KotobaI18n && window.KotobaI18n.locale === 'en';
+      return new Date().toLocaleDateString(en ? 'en-US' : 'ko-KR', {
         timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric'
       });
     } catch (e) {
@@ -2287,36 +2295,36 @@
 
     g.textBaseline = 'alphabetic';
     g.font = '900 25px system-ui, -apple-system, "Segoe UI", sans-serif';
-    const badgeW = Math.ceil(g.measureText(m.badge).width) + 42;
+    const badgeW = Math.ceil(g.measureText(tKo(m.badge)).width) + 42;
     g.fillStyle = m.kind === 'defeat' ? '#e0aa3e' : '#d96c75';
     roundedRectPath(g, 44, 40, badgeW, 48, 24);
     g.fill();
     g.fillStyle = m.kind === 'defeat' ? '#231b18' : '#ffffff';
-    g.fillText(m.badge, 65, 73);
+    g.fillText(tKo(m.badge), 65, 73);
 
     g.textAlign = 'right';
     g.font = '900 31px system-ui, -apple-system, "Segoe UI", sans-serif';
     g.fillStyle = '#ffffff';
     g.shadowColor = 'rgba(0,0,0,0.55)';
     g.shadowBlur = 10;
-    g.fillText('시부야 코토바', 1156, 72);
+    g.fillText(tKo('시부야 코토바'), 1156, 72);
     g.shadowBlur = 0;
     g.textAlign = 'left';
 
-    fitCanvasText(g, m.headline, 1050, 66, 900);
+    fitCanvasText(g, tKo(m.headline), 1050, 66, 900);
     g.fillStyle = '#ffffff';
     g.shadowColor = 'rgba(0,0,0,0.65)';
     g.shadowBlur = 14;
-    g.fillText(m.headline, 48, 500);
+    g.fillText(tKo(m.headline), 48, 500);
     g.shadowBlur = 0;
 
-    fitCanvasText(g, m.subline, 1050, 31, 800);
+    fitCanvasText(g, tKo(m.subline), 1050, 31, 800);
     g.fillStyle = '#c9f7ff';
-    g.fillText(m.subline, 50, 545);
+    g.fillText(tKo(m.subline), 50, 545);
 
     if (m.stats) {
       g.font = '800 25px system-ui, -apple-system, "Segoe UI", sans-serif';
-      const statsW = Math.ceil(g.measureText(m.stats).width) + 36;
+      const statsW = Math.ceil(g.measureText(tKo(m.stats)).width) + 36;
       g.fillStyle = 'rgba(5,8,24,0.72)';
       roundedRectPath(g, 48, 562, statsW, 42, 21);
       g.fill();
@@ -2324,7 +2332,7 @@
       g.lineWidth = 2;
       g.stroke();
       g.fillStyle = '#ffffff';
-      g.fillText(m.stats, 66, 591);
+      g.fillText(tKo(m.stats), 66, 591);
     }
 
     g.textAlign = 'right';
@@ -2371,7 +2379,7 @@
     if (!file.name) {
       try { Object.defineProperty(file, 'name', { value: fileName }); } catch (e) { /* download fallback names it */ }
     }
-    return { meta: m, blob, file, fileName, text: photoCardText(m) };
+    return { meta: m, blob, file, fileName, text: photoCardText(m).split('\n').map((ln) => tKo(ln)).join('\n') };
   }
   function setPhotoStatus(message) {
     if (photoStatus) photoStatus.textContent = message;

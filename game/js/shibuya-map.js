@@ -1,6 +1,10 @@
 (function () {
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
+  // Cycle 191: canvas textures bypass the i18n DOM observer, so
+  // Korean canvas labels must go through KotobaI18n.t() at draw time
+  // (locale switch reloads the page, so creation-time is exact).
+  const tKo = (s) => (window.KotobaI18n ? window.KotobaI18n.t(String(s == null ? '' : s)) : String(s == null ? '' : s));
 
   // Cycle 70 saturation budget: walls stay paper-like, windows stay sky-like,
   // and each district spends colour on one recognisable accent only.
@@ -2693,7 +2697,7 @@
         : (cfg.roof === 'tiled' ? 5.05 : 4.72);
       if (s.id !== 'shop_station') {
         const signAccent = s.id === 'shop_clinic' ? '#0284c7' : s.accentHex;
-        const signTex = makeCozySignTexture(s.nameJa, `OPEN · ${s.nameKo}`, signAccent);
+        const signTex = makeCozySignTexture(s.nameJa, `OPEN · ${tKo(s.nameKo)}`, signAccent);
         const headerSign = new THREE.Mesh(
           new THREE.BoxGeometry(w * 0.86, 1.16, 0.22),
           new THREE.MeshBasicMaterial({ map: signTex })

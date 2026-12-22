@@ -4313,6 +4313,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 190 avatar gear checked (slots, premium structure, presence gear)');
 }
 
+// Cycle 191: 3D canvas labels must localize. Canvas textures bypass
+// the i18n DOM observer, so shop signs / interior banner / share
+// photo card must route Korean text through KotobaI18n.t() (tKo),
+// and the en pack must carry every shop name + residual strings.
+{
+  const map = readFileSync(join(root, 'game', 'js', 'shibuya-map.js'), 'utf8');
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const pack = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  if (!map.includes('OPEN · ${tKo(s.nameKo)}')) {
+    fatal.push('shibuya-map.js: cycle 191 shop sign must translate nameKo via tKo');
+  }
+  if (!interior.includes('いらっしゃいませ · ${tKo(shop.nameKo)}')) {
+    fatal.push('interior-system.js: cycle 191 banner must translate nameKo via tKo');
+  }
+  if (!game.includes("tKo('시부야 코토바')") || !game.includes('tKo(m.headline)')) {
+    fatal.push('game.js: cycle 191 photo card must translate via tKo');
+  }
+  const shops = JSON.parse(readFileSync(join(root, 'game', 'data', 'shibuya_shops.json'), 'utf8'));
+  const shopList = Array.isArray(shops) ? shops : shops.shops;
+  for (const shop of shopList) {
+    if (!pack.includes(JSON.stringify(shop.nameKo) + ':')) {
+      fatal.push(`en.js: cycle 191 shop name missing from pack: ${shop.nameKo}`);
+    }
+  }
+  for (const key of ['미궁 제패 출구', '잠긴', '봉인 해제', '구매할 수 없는 아이템입니다.']) {
+    if (!pack.includes(JSON.stringify(key) + ':')) {
+      fatal.push(`en.js: cycle 191 residual string missing from pack: ${key}`);
+    }
+  }
+  console.log('cycle 191 canvas label i18n checked (shop signs, banner, photo card, pack coverage)');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

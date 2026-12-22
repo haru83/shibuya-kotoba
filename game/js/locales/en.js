@@ -18569,4 +18569,8 @@ window.KotobaLocales.en = {
 "불꽃 검기": "Flame Blade Aura",
 "번개 검기": "Thunder Blade Aura",
 "무지개 광검": "Rainbow Lightsaber",
+"미궁 제패 출구": "Dungeon Conquered Exit",
+"잠긴": "Locked",
+"봉인 해제": "Unseal",
+"구매할 수 없는 아이템입니다.": "This item cannot be purchased.",
 };
