@@ -6882,6 +6882,47 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 296 dungeon rooms+corridors guard checked');
 }
 
+// Cycle 297: dungeon camera/fog/stairs/chest/themes. Stairs visible in
+// the goal room from entry with a beacon, chest on every floor, a
+// distinct theme per floor, raised dungeon camera, soft-darkness fog.
+{
+  const src = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['function themeForFloor', 'addBeacon(holder, 0x8fc79b)',
+    'addBeacon(holder, 0xffd166)', 'spawnLadderAt(ladderPos[0], ladderPos[1])',
+    'lantern = new THREE.PointLight', 'opened: claimed']) {
+    if (!src.includes(token)) fatal.push(`dungeon-system.js: cycle 297 guard missing: ${token}`);
+  }
+  if (!gameSrc.includes('state.cam.pitch = info.isBossFloor ? 0.8 : 0.92')) {
+    fatal.push('game.js: cycle 297 dungeon camera pitch regressed');
+  }
+  if (!gameSrc.includes('scene.fog.near = 9') || !gameSrc.includes('scene.fog.far = 29')) {
+    fatal.push('game.js: cycle 297 dungeon fog regressed');
+  }
+  const savedWindow = globalThis.window;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null,
+      KotobaRpgData: { BALANCE: {} } };
+    eval(src);
+    const D = globalThis.window.ShibuyaDungeon;
+    const themes = new Set();
+    for (let f = 1; f <= 20; f++) {
+      const th = D.themeForFloor(f);
+      themes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
+      const L = D.generateLayout(f);
+      const goal = L && L.rooms[L.goalId];
+      const chestRoom = L && (L.rooms.find((r) => r.role === 'reward') || goal);
+      if (!goal || !chestRoom) fatal.push(`dungeon: cycle 297 floor ${f} goal/chest room missing`);
+    }
+    if (themes.size !== 20) fatal.push(`dungeon: cycle 297 themes not unique ${themes.size}/20`);
+  } catch (e) {
+    fatal.push(`dungeon: cycle 297 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+  }
+  console.log('cycle 297 dungeon camera/fog/stairs/chest/themes guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

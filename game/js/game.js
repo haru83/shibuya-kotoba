@@ -5723,23 +5723,25 @@
       petPos.x = state.player.x + 1.25;
       petPos.z = state.player.z + 0.6;
       state.cam.yaw = 0;
-      // Boss floor camera (cycle 6): pull back and lower the pitch so the
-      // boss, its telegraphs and the escape lane fit in one frame.
+      // Dungeon camera (cycle 297): raised pitch so walls/rooms behind
+      // the player read at a glance (0.66 was too low after the maze
+      // redesign). Boss floor stays a touch lower/wider for telegraphs.
       state.dungeonBossFloor = !!info.isBossFloor;
       state.dungeonBossPos = null;
-      state.cam.pitch = info.isBossFloor ? 0.57 : 0.66;
-      state.cam.dist = info.isBossFloor ? 15.8 : 12.2;
+      state.cam.pitch = info.isBossFloor ? 0.8 : 0.92;
+      state.cam.dist = info.isBossFloor ? 16.2 : 13.6;
 
-      scene.background.setHex(info.biome.fogColor);
-      scene.fog.color.setHex(info.biome.fogColor);
-      scene.fog.near = 16;
-      scene.fog.far = 46;
-      // Dungeon lighting: dim the daylight rig; biome point lights inside
-      // the room (dungeon-system) carry the mood.
-      hemiLight.intensity = 0.62;
-      dirLight.intensity = 0.55;
-      rimLight.intensity = 0.4;
-      signWarmLight.color.setHex(info.biome.accentColor);
+      const dTheme = info.theme || info.biome;
+      scene.background.setHex(dTheme.fog != null ? dTheme.fog : info.biome.fogColor);
+      scene.fog.color.setHex(dTheme.fog != null ? dTheme.fog : info.biome.fogColor);
+      // Cycle 297: soft darkness — bright near the player (lantern in
+      // dungeon-system), fading with distance, never pitch black.
+      scene.fog.near = 9;
+      scene.fog.far = 29;
+      hemiLight.intensity = 0.5;
+      dirLight.intensity = 0.42;
+      rimLight.intensity = 0.32;
+      signWarmLight.color.setHex(dTheme.accent != null ? dTheme.accent : info.biome.accentColor);
       signWarmLight.intensity = 26;
       signWarmLight.distance = 30;
       signRoseLight.color.setHex(0xffb36b);

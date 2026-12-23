@@ -29,6 +29,7 @@
   let templateId = 0;
   let healPad = null;
   let goldenRef = null;
+  let lantern = null; // cycle 297: player-following dungeon light
   let floorEvent = null; // cycle 8: 'storm' = yen drops x2 this floor
   // Cycle 12 balance: yen multipliers + repeat-farm decay for this visit.
   const BAL = (RpgData && RpgData.BALANCE) || {};
@@ -164,9 +165,56 @@
         const cx = Math.round(r.cx), cy = Math.round(r.cy);
         ascii[cy] = ascii[cy].substring(0, cx) + ch + ascii[cy].substring(cx + 1);
       }
-      return { floor, type, rooms, edges, grid, goalId: goal.id, ascii };
+      return { floor, type, rooms, edges, grid, goalId: goal.id, ascii, theme: themeForFloor(floor) };
     }
     return null;
+  }
+
+
+  // Cycle 297: every floor looks different. Biome (props/mobs) changes
+  // every 5 floors, but palette/wall height/floor pattern change every
+  // floor so consecutive floors never share a look.
+  const FLOOR_THEMES = [
+    { floor: 0x46545a, wall: 0x2b444a, accent: 0x8fb4c2, fog: 0x1d2f36, wallH: 2.2, pattern: 0 },
+    { floor: 0x4a4a52, wall: 0x33333d, accent: 0xf2c14e, fog: 0x23232b, wallH: 2.4, pattern: 1 },
+    { floor: 0x3f5248, wall: 0x2a3d34, accent: 0x7de8a8, fog: 0x1e2e26, wallH: 2.0, pattern: 2 },
+    { floor: 0x54463a, wall: 0x3d2f26, accent: 0xff9e5e, fog: 0x2e241c, wallH: 2.3, pattern: 1 },
+    { floor: 0x3d4a63, wall: 0x28324a, accent: 0x9fcddd, fog: 0x1f2739, wallH: 2.5, pattern: 0 },
+    { floor: 0x40584a, wall: 0x2b4237, accent: 0x8fc79b, fog: 0x22362d, wallH: 2.1, pattern: 2 },
+    { floor: 0x4c5a3a, wall: 0x36422a, accent: 0xd9e021, fog: 0x28301e, wallH: 2.4, pattern: 0 },
+    { floor: 0x37524f, wall: 0x24403d, accent: 0x2dd4bf, fog: 0x1a2e2c, wallH: 2.0, pattern: 1 },
+    { floor: 0x5a4a3a, wall: 0x42342a, accent: 0xe9b44c, fog: 0x33281e, wallH: 2.3, pattern: 2 },
+    { floor: 0x2f4a3a, wall: 0x1f3529, accent: 0xa7f3c9, fog: 0x182a20, wallH: 2.5, pattern: 1 },
+    { floor: 0x59413d, wall: 0x3d2c2e, accent: 0xd96c75, fog: 0x33262a, wallH: 2.2, pattern: 0 },
+    { floor: 0x5e3a2e, wall: 0x42281f, accent: 0xff7a59, fog: 0x36201a, wallH: 2.4, pattern: 2 },
+    { floor: 0x4a3348, wall: 0x332233, accent: 0xf0a6c8, fog: 0x2a1c2a, wallH: 2.0, pattern: 1 },
+    { floor: 0x63392e, wall: 0x472a22, accent: 0xffd166, fog: 0x38221c, wallH: 2.3, pattern: 0 },
+    { floor: 0x3d2c33, wall: 0x2a1f26, accent: 0xe86a92, fog: 0x241a20, wallH: 2.5, pattern: 2 },
+    { floor: 0x3d3a45, wall: 0x2a2833, accent: 0x9fcddd, fog: 0x24222d, wallH: 2.1, pattern: 1 },
+    { floor: 0x46355e, wall: 0x312447, accent: 0xc4b5fd, fog: 0x2a1f3d, wallH: 2.4, pattern: 0 },
+    { floor: 0x2e3d5e, wall: 0x1f2c47, accent: 0x7dd3fc, fog: 0x1a2438, wallH: 2.0, pattern: 2 },
+    { floor: 0x52303d, wall: 0x3a212c, accent: 0xfda4af, fog: 0x2e1c24, wallH: 2.3, pattern: 1 },
+    { floor: 0x2a2a33, wall: 0x1c1c24, accent: 0xffd700, fog: 0x16161d, wallH: 2.6, pattern: 0 }
+  ];
+  function themeForFloor(floor) {
+    const f = Math.max(1, Math.min(20, Number(floor) || 1));
+    return Object.assign({ floor: f }, FLOOR_THEMES[f - 1]);
+  }
+  // Cycle 297: glowing ring + light pillar so stairs/chest read at a
+  // glance even across a dark room (user could not find B2->B3 stairs).
+  function addBeacon(holder, color) {
+    const ring = new THREE.Mesh(
+      track(new THREE.RingGeometry(0.85, 1.15, 24)),
+      track(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }))
+    );
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.09;
+    const pillar = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.32, 0.55, 3.2, 12, 1, true)),
+      track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22,
+        side: THREE.DoubleSide, depthWrite: false }))
+    );
+    pillar.position.y = 1.6;
+    holder.add(ring, pillar);
   }
 
   function roomAt(wx, wz) {
@@ -534,6 +582,7 @@
     colliders = [];
     healPad = null;
     goldenRef = null;
+    lantern = null;
     if (labelLayer && labelLayer.parentNode) labelLayer.parentNode.removeChild(labelLayer);
     labelLayer = null;
     roomGroup = null;
@@ -563,6 +612,7 @@
       m.position.y = 0.1;
       holder.add(m);
     }
+    addBeacon(holder, 0x8fc79b);
     roomGroup.add(holder);
     const nextFloor = currentFloor + 1;
     const labelEl = makeLabel(
@@ -580,9 +630,11 @@
 
   function spawnChestAt(x, z, special) {
     if (chest || !roomGroup) return;
-    // Cycle 12: chest pays out once per floor per day.
-    if (window.KotobaRpg && window.KotobaRpg.isChestClaimedToday
-      && window.KotobaRpg.isChestClaimedToday(currentFloor)) return;
+    // Cycle 12: chest pays out once per floor per day. Cycle 297: the
+    // chest still renders after claiming (opened look) so players can
+    // see it exists on every floor instead of it vanishing.
+    const claimed = !!(window.KotobaRpg && window.KotobaRpg.isChestClaimedToday
+      && window.KotobaRpg.isChestClaimedToday(currentFloor));
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const holder = new THREE.Group();
     holder.position.set(x, 0, z);
@@ -593,6 +645,7 @@
       m.position.y = 0.35;
       holder.add(m);
     }
+    if (!claimed) addBeacon(holder, 0xffd166);
     roomGroup.add(holder);
     const labelEl = makeLabel(
       'world-marker interactive-marker shop-door-badge',
@@ -604,7 +657,7 @@
         window.KotobaGame.triggerInteract({ kind: 'dungeon_chest', special: chest.special, x: chest.x, z: chest.z });
       }
     });
-    chest = { x, z, holder, labelEl, opened: false, special: !!special };
+    chest = { x, z, holder, labelEl, opened: claimed, special: !!special };
   }
 
 
@@ -755,7 +808,8 @@
   // Cycle 296: render the carved layout — floor tiles, instanced walls
   // with accent trim, and props dressed along room walls by role instead
   // of ~52 pieces scattered across one hall.
-  function buildLayoutMeshes(group, biome, grad, wallMat, accentMat) {
+  function buildLayoutMeshes(group, biome, grad, wallMat, accentMat, theme) {
+    const th = theme || themeForFloor(currentFloor);
     if (!layout) return;
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();
@@ -773,19 +827,19 @@
       dummy.position.set(cellCX(x), 0.02, cellCX(y));
       dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
       tiles.setMatrixAt(i, dummy.matrix);
-      col.setHex(biome.floorColor || 0x8a7a68).multiplyScalar((x + y) % 2 ? 0.92 : 1.05);
+      col.setHex(th.floor).multiplyScalar(th.pattern === 0 ? ((x + y) % 2 ? 0.9 : 1.07) : th.pattern === 1 ? (y % 2 ? 0.88 : 1.08) : ((x % 3 === 0) ? 1.12 : 0.94));
       tiles.setColorAt(i, col);
     });
     tiles.instanceMatrix.needsUpdate = true;
     if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
     group.add(tiles);
-    const wallInst = new THREE.InstancedMesh(track(new THREE.BoxGeometry(2, 2.5, 2)), wallMat, walls.length);
+    const wallInst = new THREE.InstancedMesh(track(new THREE.BoxGeometry(2, th.wallH, 2)), wallMat, walls.length);
     const trimInst = new THREE.InstancedMesh(track(new THREE.BoxGeometry(2.04, 0.16, 2.04)), accentMat, walls.length);
     walls.forEach(([x, y], i) => {
       dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
-      dummy.position.set(cellCX(x), 1.25, cellCX(y)); dummy.updateMatrix();
+      dummy.position.set(cellCX(x), th.wallH / 2, cellCX(y)); dummy.updateMatrix();
       wallInst.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = 2.55; dummy.updateMatrix();
+      dummy.position.y = th.wallH + 0.05; dummy.updateMatrix();
       trimInst.setMatrixAt(i, dummy.matrix);
     });
     wallInst.instanceMatrix.needsUpdate = true;
@@ -795,7 +849,9 @@
 
   function buildRoomProps(group, biome, grad, rng, placed) {
     if (!layout) return 0;
-    const set = PROP_SETS[biome.id] || PROP_SETS.subway;
+    const baseSet = PROP_SETS[biome.id] || PROP_SETS.subway;
+    const rotBy = currentFloor % baseSet.length;
+    const set = baseSet.slice(rotBy).concat(baseSet.slice(0, rotBy));
     const placements = [];
     const perRole = { entrance: 2, elevator: 1, combat: 5, event: 4, reward: 3,
       treasure: 4, goal: 4, boss: 4, spring: 3 };
@@ -863,7 +919,7 @@
     if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : `${head} · 계단으로 내려가라`;
     if (ladder) return `${head} · 계단 발견! 내려가라`;
     if (floorType === 'treasure') return `${head} · 보물상자와 광석 ${aliveOre}개 · 수호 몹 ${aliveMobs}`;
-    return `${head} · 방 ${layout ? layout.rooms.length : 0}개 탐색 · 남은 몹 ${aliveMobs} · 계단 광석은 깊은 방에`;
+    return `${head} · 방 ${layout ? layout.rooms.length : 0}개 탐색 · 남은 몹 ${aliveMobs} · 계단·상자는 빛기둥을 따라 깊은 방에`;
   }
 
   function enterFloor(group, fxLayer, floorNum) {
@@ -881,6 +937,7 @@
     }
 
     const biome = RpgData.getBiomeForFloor(currentFloor);
+    const theme = themeForFloor(currentFloor);
     const grad = Toon.getToonGradient();
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const isBossFloor = currentFloor === 10 || currentFloor === 20;
@@ -899,8 +956,19 @@
     if (isElevatorFloor) placed.push({ x: -8, z: 10, r: 1.9 });
     // Chest lives in the goal/reward room (dead-end payoff), not a corner.
     const chestRoom = layout && (layout.rooms.find((r) => r.role === 'reward') || goalRoom);
-    const chestPos = chestRoom ? [chestRoom.wx, chestRoom.wz] : [8.2, -8.2];
+    // Cycle 297: stairs sit visibly at the goal-room center from entry
+    // (was hidden inside an ore the player had to guess-break); chest
+    // takes the reward room, or an offset cell if it shares the goal.
+    const ladderPos = goalRoom ? [goalRoom.wx, goalRoom.wz] : [0, -9.4];
+    let chestPos = chestRoom ? [chestRoom.wx, chestRoom.wz] : [8.2, -8.2];
+    if (Math.hypot(chestPos[0] - ladderPos[0], chestPos[1] - ladderPos[1]) < 2.4 && chestRoom) {
+      const alt = roomPoints(chestRoom, mulberry32(currentFloor * 31 + 7))
+        .sort((a, b) => Math.hypot(b.x - ladderPos[0], b.z - ladderPos[1])
+          - Math.hypot(a.x - ladderPos[0], a.z - ladderPos[1]))[0];
+      if (alt) chestPos = [alt.x, alt.z];
+    }
     placed.push({ x: chestPos[0], z: chestPos[1], r: 1.6 });
+    placed.push({ x: ladderPos[0], z: ladderPos[1], r: 1.7 });
     const springRoom = layout && layout.rooms.find((r) => r.role === 'spring');
     if (floorType === 'rest' && springRoom && goalRoom) {
       placed.push({ x: springRoom.wx, z: springRoom.wz, r: 2.0 }, { x: goalRoom.wx, z: goalRoom.wz, r: 1.8 });
@@ -912,7 +980,7 @@
     fxLayer.appendChild(labelLayer);
 
     // 1. Compact Stardew-style 26m x 26m Stone Room + Themed Perimeter Walls
-    const floorTex = track(makeFloorTexture(biome));
+    const floorTex = track(makeFloorTexture(Object.assign({}, biome, { floorColor: theme.floor, accentColor: theme.accent })));
     const floorMesh = new THREE.Mesh(
       track(new THREE.PlaneGeometry(26, 26)),
       track(new THREE.MeshToonMaterial({ map: floorTex, gradientMap: grad }))
@@ -920,15 +988,15 @@
     floorMesh.rotation.x = -Math.PI / 2;
     group.add(floorMesh);
 
-    const wallMat = track(new THREE.MeshToonMaterial({ color: biome.wallColor, gradientMap: grad }));
-    const accentMat = track(new THREE.MeshBasicMaterial({ color: biome.accentColor }));
+    const wallMat = track(new THREE.MeshToonMaterial({ color: theme.wall, gradientMap: grad }));
+    const accentMat = track(new THREE.MeshBasicMaterial({ color: theme.accent }));
     // Cycle 296: carved rooms + corridors, role-dressed props.
-    buildLayoutMeshes(group, biome, grad, wallMat, accentMat);
+    buildLayoutMeshes(group, biome, grad, wallMat, accentMat, theme);
     propCount = buildRoomProps(group, biome, grad, rng, placed);
     if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
-    [[goalRoom ? goalRoom.wx : -7, goalRoom ? goalRoom.wz : -6, biome.accentColor, 42],
+    [[goalRoom ? goalRoom.wx : -7, goalRoom ? goalRoom.wz : -6, theme.accent, 42],
      [0, 9.2, 0xffb36b, 30]].forEach(([lx, lz, lc, li]) => {
       const pl = new THREE.PointLight(lc, li, 24, 1.8);
       pl.position.set(lx, 3.4, lz);
@@ -937,6 +1005,12 @@
       orb.position.copy(pl.position);
       group.add(orb);
     });
+
+    // Cycle 297: player lantern — bright around the player, dimmer
+    // with distance (fog in game.js), never pitch black.
+    lantern = new THREE.PointLight(0xffd9a0, 55, 17, 1.7);
+    lantern.position.set(0, 3.2, 9.2);
+    group.add(lantern);
 
     // 2. South Escape Pad (return to Outskirts / Shibuya anytime!)
     const exitRing = new THREE.Mesh(
@@ -1023,17 +1097,24 @@
         z: rz,
         hp: isPot ? 22 : 34 + currentFloor * 2,
         alive: true,
-        hasLadder: !isBossFloor && floorType !== 'rest' && i === ladderHolderIdx,
+        hasLadder: false, // cycle 297: stairs are visible, not ore-hidden
         holder
       };
       breakables.push(brk);
       colliders.push({ x: rx, z: rz, r: 0.55, ref: brk });
     }
 
-    // 5. Treasure chest: guaranteed on treasure/rest floors, seeded corner.
-    if (!isBossFloor && (floorType === 'treasure' || floorType === 'rest' || currentFloor === 5 || currentFloor === 15 || currentFloor % 2 === 1)) {
+    // 5. Treasure chest on EVERY floor (cycle 297: it only spawned on
+    // odd/treasure floors, so half the floors looked chest-less).
+    if (!isBossFloor) {
       spawnChestAt(chestPos[0], chestPos[1], floorType === 'treasure' || currentFloor === 5 || currentFloor === 15);
       if (chest) colliders.push({ x: chestPos[0], z: chestPos[1], r: 0.7 });
+    }
+    // 5a. Stairs visible from entry in the goal room (cycle 297).
+    // Boss floors still reveal them after the boss falls.
+    if (!isBossFloor && floorType !== 'rest') {
+      spawnLadderAt(ladderPos[0], ladderPos[1]);
+      if (ladder) colliders.push({ x: ladderPos[0], z: ladderPos[1], r: 0.55 });
     }
 
     // 5b. Rest floor: healing spring + ladder already revealed, no mobs.
@@ -1060,7 +1141,7 @@
           window.KotobaGame.triggerInteract({ kind: 'dungeon_heal', x: healPad.x, z: healPad.z });
         }
       });
-      spawnLadderAt(goalRoom ? goalRoom.wx : 0, goalRoom ? goalRoom.wz : -9.4);
+      spawnLadderAt(ladderPos[0], ladderPos[1]);
     }
 
     // 6. Spawn Floor Monsters (or 10F/20F Boss!)
@@ -1200,6 +1281,7 @@
     return {
       floor: currentFloor,
       biome,
+      theme,
       isBossFloor,
       floorType,
       floorTypeLabel: FLOOR_TYPE_LABEL[floorType],
@@ -1560,6 +1642,7 @@
 
   function update(dt, time, player, petPos, projectToScreen, callbacks) {
     if (!active) return { nearest: null, boss: null };
+    if (lantern) lantern.position.set(player.x, 3.2, player.z);
     const Rpg = window.KotobaRpg;
     const stats = Rpg ? Rpg.getComputedStats() : { radar: false, healPer15s: 0 };
 
@@ -1604,7 +1687,7 @@
     if (chest && !chest.opened) {
       const d = Math.hypot(player.x - chest.x, player.z - chest.z);
       const sp = projectToScreen(new THREE.Vector3(chest.x, 1.4, chest.z));
-      chest.labelEl.style.display = sp.visible ? 'flex' : 'none';
+      chest.labelEl.style.display = sp.visible && d < 18 ? 'flex' : 'none';
       if (sp.visible) { chest.labelEl.style.left = sp.x + 'px'; chest.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         bestD = d;
@@ -1615,7 +1698,7 @@
     if (ladder) {
       const d = Math.hypot(player.x - ladder.x, player.z - ladder.z);
       const sp = projectToScreen(new THREE.Vector3(ladder.x, 1.5, ladder.z));
-      ladder.labelEl.style.display = sp.visible ? 'flex' : 'none';
+      ladder.labelEl.style.display = sp.visible && d < 18 ? 'flex' : 'none';
       if (sp.visible) { ladder.labelEl.style.left = sp.x + 'px'; ladder.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         bestD = d;
@@ -2501,6 +2584,7 @@
     }),
     getFloor: () => currentFloor,
     generateLayout,
+    themeForFloor,
     getLayout: () => layout,
     getFarmMult: () => farmMult,
     // Cycle 9: kind + coarse direction only (no exact coords / minimap ping).
