@@ -4574,12 +4574,16 @@
         state.activeDlg = item;
         hudLayer.classList.add('hidden');
         Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
-        window.KotobaUI.openKeigoModal(lesson, () => {
+        const restore = () => {
           state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
           state.mode = 'world';
           hudLayer.classList.remove('hidden');
           updateHudBars();
-        });
+        };
+        // Cycle 291: a modal render throw must not strand the player
+        // in dialogue mode with the HUD hidden.
+        try { window.KotobaUI.openKeigoModal(lesson, restore); }
+        catch (err) { console.error('Keigo modal failed', err); restore(); }
         return;
       }
     }
@@ -4593,11 +4597,13 @@
         state.activeDlg = item;
         hudLayer.classList.add('hidden');
         Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
-        window.KotobaUI.openAnimeModal(q, () => {
+        const restore = () => {
           state.mode = 'world';
           hudLayer.classList.remove('hidden');
           updateHudBars();
-        });
+        };
+        try { window.KotobaUI.openAnimeModal(q, restore); }
+        catch (err) { console.error('Anime modal failed', err); restore(); }
         return;
       }
     }
@@ -6752,18 +6758,26 @@
     };
 
     const openLesson = () => {
-      if (npc.type === 'keigo') {
-        const lesson = Study.db.keigo.find((l) => l.id === npc.refId);
-        if (lesson) {
-          window.KotobaUI.openKeigoModal(lesson, onDone);
-          return;
+      // Cycle 291: mode/HUD are already flipped to dialogue above, so
+      // a throw inside the modal render froze the screen with no way
+      // back. Any modal failure must restore the world via onDone.
+      try {
+        if (npc.type === 'keigo') {
+          const lesson = Study.db.keigo.find((l) => l.id === npc.refId);
+          if (lesson) {
+            window.KotobaUI.openKeigoModal(lesson, onDone);
+            return;
+          }
+        } else if (npc.type === 'anime') {
+          const quote = Study.db.animeQuotes.find((q) => q.id === npc.refId);
+          if (quote) {
+            window.KotobaUI.openAnimeModal(quote, onDone);
+            return;
+          }
         }
-      } else if (npc.type === 'anime') {
-        const quote = Study.db.animeQuotes.find((q) => q.id === npc.refId);
-        if (quote) {
-          window.KotobaUI.openAnimeModal(quote, onDone);
-          return;
-        }
+      } catch (err) {
+        console.error('NPC lesson modal failed', err);
+        showToast('대화를 불러오지 못했어요. 다시 말을 걸어 주세요.', 3600);
       }
       onDone();
     };

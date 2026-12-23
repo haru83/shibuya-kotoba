@@ -8,7 +8,11 @@
   // listening is a separate, explicitly labelled action.
   // Cycle 290: quiz questions/options/explanations get furigana on
   // their kanji (engine index), not just the headword prompt.
-  function quizHtml(text) {
+  // Cycle 291 (user freeze report): named quizTextHtml, NOT quizHtml
+  // — keigo/diary render() already declare a local `const quizHtml`
+  // string, which shadowed the helper in TDZ and threw on open,
+  // leaving mode='dialogue' with the HUD hidden (frozen screen).
+  function quizTextHtml(text) {
     return Study.annotateKanjiHtml
       ? Study.annotateKanjiHtml(text, Study.profile.pitchAccentOn)
       : Study.escapeHtml(text);
@@ -1488,10 +1492,10 @@
       const quizHtml = q ? `
         <section class="enc-section">
           <h2 class="enc-sec-title">${ico('target')} 실전 확인 퀴즈</h2>
-          <p class="enc-q-prompt">${quizHtml(q.question)}</p>
+          <p class="enc-q-prompt">${quizTextHtml(q.question)}</p>
           <div class="enc-q-opts">
             ${lessonQuizOpts.map((opt, idx) => `
-              <button type="button" class="enc-opt-btn" data-opt-idx="${idx}" ${quizAnswered ? 'disabled' : ''}>${quizHtml(opt)}</button>
+              <button type="button" class="enc-opt-btn" data-opt-idx="${idx}" ${quizAnswered ? 'disabled' : ''}>${quizTextHtml(opt)}</button>
             `).join('')}
           </div>
           <div id="keigo-quiz-result" class="enc-q-result" aria-live="polite"></div>
@@ -1586,7 +1590,7 @@
                 ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
                 : Study.awardReward({ xp: 5 });
               if (resEl) {
-                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${quizHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>`;
+                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${quizTextHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>`;
               }
               applyRewardFeedback(r, fullReward
                 ? `경어 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`
@@ -1596,7 +1600,7 @@
               btn.classList.add('wrong');
               Sound.hit();
               if (resEl) {
-                resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! ${quizHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>`;
+                resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! ${quizTextHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>`;
                 const retryBtn = resEl.querySelector('#btn-keigo-retry');
                 if (retryBtn) retryBtn.addEventListener('click', redrawQuiz);
               }
@@ -1661,9 +1665,9 @@
 
       <section class="enc-section">
         <h2 class="enc-sec-title">${ico('bolt')} 명대사 확인 퀴즈</h2>
-        <p class="enc-q-prompt">${quizHtml(quote.quiz.question)}</p>
+        <p class="enc-q-prompt">${quizTextHtml(quote.quiz.question)}</p>
         <div class="enc-q-opts">
-          ${animeQuiz.options.map((opt, idx) => `<button type="button" class="enc-opt-btn" data-idx="${idx}">${quizHtml(opt)}</button>`).join('')}
+          ${animeQuiz.options.map((opt, idx) => `<button type="button" class="enc-opt-btn" data-idx="${idx}">${quizTextHtml(opt)}</button>`).join('')}
         </div>
         <div id="anime-quiz-res" class="enc-q-result" aria-live="polite"></div>
       </section>
@@ -1730,7 +1734,7 @@
           const r = firstCompletion
             ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
             : Study.awardReward({ xp: 5 });
-          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizHtml(`${quote.quiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : ' (+5 XP)'}</div>`;
+          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizTextHtml(`${quote.quiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : ' (+5 XP)'}</div>`;
           applyRewardFeedback(r, firstCompletion
             ? `${quote.animeTitleKo} 명대사 정복! (+18 XP)`
             : `${quote.animeTitleKo} 명대사 복습 완료 (+5 XP)`);
@@ -1746,7 +1750,7 @@
             b.disabled = true;
             if (Number(b.dataset.idx) === animeQuiz.answerIndex) b.classList.add('correct');
           });
-          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${quizHtml(`${quote.quiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div>`;
+          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${quizTextHtml(`${quote.quiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div>`;
         }
       });
     });
@@ -1808,9 +1812,9 @@
         (entry) => Study.escapeHtml(entry.word), 'diary-grammar-row');
       const quizHtml = (diary.quiz || []).map((q, qi) => `
         <div class="diary-q-block">
-          <p class="enc-q-prompt">Q${qi + 1}. ${quizHtml(q.question)}</p>
+          <p class="enc-q-prompt">Q${qi + 1}. ${quizTextHtml(q.question)}</p>
           <div class="enc-q-opts">
-            ${diaryQuizOpts[qi].map((opt) => `<button type="button" class="enc-opt-btn diary-opt" data-qi="${qi}" data-opt="${Study.escapeHtml(opt)}" ${answeredSet.has(qi) ? 'disabled' : ''}>${quizHtml(opt)}</button>`).join('')}
+            ${diaryQuizOpts[qi].map((opt) => `<button type="button" class="enc-opt-btn diary-opt" data-qi="${qi}" data-opt="${Study.escapeHtml(opt)}" ${answeredSet.has(qi) ? 'disabled' : ''}>${quizTextHtml(opt)}</button>`).join('')}
           </div>
           <div id="dq-res-${qi}" class="enc-q-result" aria-live="polite"></div>
         </div>
@@ -1868,11 +1872,11 @@
             score++;
             btn.classList.add('correct');
             Sound.parryOk();
-            resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
+            resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizTextHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
           } else {
             btn.classList.add('wrong');
             Sound.hit();
-            resEl.innerHTML = `<div class="res-bad">${ico('x')} 정답: ${quizHtml(q.answer)} — ${quizHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
+            resEl.innerHTML = `<div class="res-bad">${ico('x')} 정답: ${quizTextHtml(q.answer)} — ${quizTextHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
           }
           encounterBody.querySelectorAll(`.diary-opt[data-qi="${qi}"]`).forEach((b) => { b.disabled = true; });
 
@@ -1960,7 +1964,7 @@
             <p class="lt-comment">${Study.escapeHtml(res.comment)}</p>
             ${res.breakdown ? `<div class="lt-breakdown">${Object.entries(res.breakdown).map(([dom, b]) => `<span class="lt-breakdown-chip">${Study.escapeHtml({ keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' }[dom] || dom)} ${b.correct}/${b.total}</span>`).join('')}</div>` : ''}
             ${res.tip ? `<p class="lt-tip">${Study.escapeHtml(res.tip)}</p>` : ''}
-            ${misses.length ? `<div class="lt-miss-list"><div class="lt-miss-head">틀린 문제 ${misses.length}개 — 다시 보기</div>${misses.map((m) => `<div class="lt-miss-item"><div class="lt-miss-q">${quizHtml(m.prompt)}</div><div class="lt-miss-line"><span class="lt-miss-picked">${ico('x')} ${quizHtml(m.picked)}</span><span class="lt-miss-answer">${ico('check')} ${quizHtml(m.answer)}</span></div>${m.explanation ? `<div class="lt-miss-exp">${quizHtml(m.explanation)}</div>` : ''}</div>`).join('')}</div>` : `<p class="lt-tip">틀린 문제가 없어요. 완벽해요!</p>`}
+            ${misses.length ? `<div class="lt-miss-list"><div class="lt-miss-head">틀린 문제 ${misses.length}개 — 다시 보기</div>${misses.map((m) => `<div class="lt-miss-item"><div class="lt-miss-q">${quizTextHtml(m.prompt)}</div><div class="lt-miss-line"><span class="lt-miss-picked">${ico('x')} ${quizTextHtml(m.picked)}</span><span class="lt-miss-answer">${ico('check')} ${quizTextHtml(m.answer)}</span></div>${m.explanation ? `<div class="lt-miss-exp">${quizTextHtml(m.explanation)}</div>` : ''}</div>`).join('')}</div>` : `<p class="lt-tip">틀린 문제가 없어요. 완벽해요!</p>`}
             <div class="lt-reward-pill">보상: +${res.reward.xp} XP, ${ico('paw')} +${res.reward.stamps}, +¥${res.reward.yen.toLocaleString()}</div>
             ${res.rewardNote ? `<p class="lt-tip">${Study.escapeHtml(res.rewardNote)}</p>` : ''}
             <div class="lt-actions">
@@ -1992,7 +1996,7 @@
         <div class="lt-prompt">${q.promptHtml}</div>
         ${q.sub ? `<div class="lt-sub">${Study.escapeHtml(q.sub)}</div>` : ''}
         <div class="enc-q-opts">
-          ${q.options.map((opt, oi) => `<button type="button" class="enc-opt-btn lt-opt" data-oi="${oi}">${quizHtml(opt)}</button>`).join('')}
+          ${q.options.map((opt, oi) => `<button type="button" class="enc-opt-btn lt-opt" data-oi="${oi}">${quizTextHtml(opt)}</button>`).join('')}
         </div>
         <div id="lt-exp" class="enc-q-result" aria-live="polite"></div>
       `;
@@ -2030,7 +2034,7 @@
           }
           const expEl = levelTestBody.querySelector('#lt-exp');
           expEl.innerHTML = `
-            <div class="${ok ? 'res-ok' : 'res-bad'}">${ok ? `${ico('check')} 정답!` : `${ico('x')} 오답!`} ${quizHtml(q.explanation)}</div>
+            <div class="${ok ? 'res-ok' : 'res-bad'}">${ok ? `${ico('check')} 정답!` : `${ico('x')} 오답!`} ${quizTextHtml(q.explanation)}</div>
             <button type="button" id="btn-lt-next" class="btn-primary-sm" style="margin-top:8px">${idx + 1 < questions.length ? `다음 문제 ${ico('chevron')}` : `${ico('trophy')} 결과 보기`}</button>
           `;
           expEl.querySelector('#btn-lt-next').addEventListener('click', () => {
@@ -3801,7 +3805,7 @@
         slot.innerHTML = `<div class="codex-quiz-box">
           <div class="codex-quiz-q">${quiz.questionHtml}</div>
           <div class="codex-quiz-opts">${quiz.options.map((opt, idx) =>
-            `<button type="button" class="dlg-choice-btn codex-quiz-opt" data-idx="${idx}"><span class="c-jp">${quizHtml(opt)}</span></button>`).join('')}</div>
+            `<button type="button" class="dlg-choice-btn codex-quiz-opt" data-idx="${idx}"><span class="c-jp">${quizTextHtml(opt)}</span></button>`).join('')}</div>
           <div class="codex-quiz-feedback" role="status" aria-live="polite"></div>
         </div>`;
         Sound.ui();
@@ -3817,7 +3821,7 @@
               optBtn.disabled = true;
               optBtn.classList.add('codex-quiz-wrong');
               Sound.ui();
-              if (fb) fb.innerHTML = `오답이에요. 힌트: ${quizHtml(quiz.hint)}`;
+              if (fb) fb.innerHTML = `오답이에요. 힌트: ${quizTextHtml(quiz.hint)}`;
               return;
             }
             slot.querySelectorAll('.codex-quiz-opt').forEach((b) => { b.disabled = true; });
@@ -3826,7 +3830,7 @@
             const rewardTxt = res && res.first && res.reward
               ? ` 완료! +${res.reward.xp} XP${res.reward.stamps ? ` · 스탬프 +${res.reward.stamps}` : ''}${res.reward.yen ? ` · ¥${res.reward.yen}` : ''} (${res.completedCount}개 완료)`
               : ' 이미 완료한 항목이에요.';
-            if (fb) fb.innerHTML = `정답! ${quizHtml(quiz.explanation)}${Study.escapeHtml(rewardTxt)}`;
+            if (fb) fb.innerHTML = `정답! ${quizTextHtml(quiz.explanation)}${Study.escapeHtml(rewardTxt)}`;
             btn.textContent = '퀴즈 다시';
             const head = card.querySelector('.card-jp');
             if (head && !head.querySelector('.codex-done-mark')) {
@@ -6377,7 +6381,7 @@
         </div>
         <div class="lt-prompt">${q.promptHtml || Study.escapeHtml(q.prompt || '')}</div>
         <div class="enc-q-opts">
-          ${q.options.map((opt, idx) => `<button type="button" class="enc-opt-btn dq-opt" data-idx="${idx}">${quizHtml(opt)}</button>`).join('')}
+          ${q.options.map((opt, idx) => `<button type="button" class="enc-opt-btn dq-opt" data-idx="${idx}">${quizTextHtml(opt)}</button>`).join('')}
         </div>
         <div id="dq-feedback" aria-live="polite"></div>
       `;
@@ -6402,13 +6406,13 @@
             passedCount++;
             btn.classList.add('correct');
             Sound.parryOk();
-            fb.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizHtml(q.explanation || '')}</div>`;
+            fb.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizTextHtml(q.explanation || '')}</div>`;
           } else {
             btn.classList.add('wrong');
             const corr = encounterBody.querySelector(`.dq-opt[data-idx="${q.answerIndex}"]`);
             if (corr) corr.classList.add('correct');
             Sound.hit();
-            fb.innerHTML = `<div class="res-bad">${ico('x')} 아쉽지만 다음 기회! ${quizHtml(q.explanation || '')}</div>`;
+            fb.innerHTML = `<div class="res-bad">${ico('x')} 아쉽지만 다음 기회! ${quizTextHtml(q.explanation || '')}</div>`;
           }
           // Cycle 80: the explanation used to auto-advance after
           // 750ms — too short to read a two-sentence explanation, so

@@ -6605,8 +6605,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 290 marker missing ${marker}`);
   }
   const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
-  if (!ui.includes('function quizHtml(text)')) {
-    fatal.push('game/js/study-ui.js: cycle 290 quizHtml helper missing');
+  if (!ui.includes('function quizTextHtml(text)')) {
+    fatal.push('game/js/study-ui.js: cycle 290 quizTextHtml helper missing');
   }
   const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
   if (!game.includes('Study.annotateKanjiHtml(ch.jp')) {
@@ -6617,6 +6617,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game/js/locales/en.js: cycle 290 entry missing 주요 단어');
   }
   console.log('cycle 290 quiz-furigana guard checked');
+}
+
+// Cycle 291: quizHtml helper/local shadowing froze keigo+diary modals
+// (TDZ ReferenceError after mode/HUD flip). The helper is quizTextHtml;
+// no call site may use the bare quizHtml name again, and NPC modal
+// opens must stay guarded so a render throw restores the world.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (/\bquizHtml\s*\(/.test(ui)) {
+    fatal.push('game/js/study-ui.js: cycle 291 bare quizHtml() call (shadowed by local const)');
+  }
+  if (!ui.includes('function quizTextHtml(text)')) {
+    fatal.push('game/js/study-ui.js: cycle 291 quizTextHtml helper missing');
+  }
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['NPC lesson modal failed', 'Keigo modal failed', 'Anime modal failed']) {
+    if (!game.includes(marker)) fatal.push(`game/js/game.js: cycle 291 modal guard missing ${marker}`);
+  }
+  console.log('cycle 291 modal-freeze guard checked');
 }
 
 if (warn.length) {
