@@ -1171,6 +1171,103 @@
     }
   });
 
+  // Phase 4: Osaka Dotonbori Town (오사카 마을) — locked until Kyoto Station
+  // Hankyu/Keihan ticket quest is completed; lazy-loaded via KotobaLazy.
+  register({
+    id: 'osaka',
+    kind: 'city',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 90,
+    unlockByDefault: false,
+    townId: 'osaka',
+    mpZone: 'city:osaka',
+    exitTo: { zone: 'kyoto', from: 'osaka' },
+    group: {
+      key: 'osaka',
+      create: 'lazy',
+      clear: { global: 'ShibuyaOsaka', method: 'clear' }
+    },
+    loader: {
+      module: 'osaka',
+      global: 'ShibuyaOsaka',
+      src: 'js/osaka-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.58,
+      dist: 17.2,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 74, far: 235, color: 0xf4e3da },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: true,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '오사카 도톤보리 운하 · 에비스바시 · 상점가 아케이드 & 쿠시카츠',
+      photoLabel: '오사카 도톤보리',
+      minimapLabel: 'OSAKA',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'city',
+      exitTitle: '한큐·게이한 전철로 교토로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '오사카 도톤보리에 도착했어요! 운하 다리와 네온 간판, 타코야키·시장 아케이드를 둘러보세요!'
+    },
+    spawn: {
+      x: 0,
+      z: 40,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#ff4d8d',
+        accent: '#00d2c8',
+        skyDay: '#f7e6de',
+        skySunset: '#f5a97f',
+        skyNight: '#161428',
+        fog: '#f4e3da'
+      },
+      pedVoicePoolId: 'osaka_dotonbori',
+      outfitSetId: 'osaka_merchant',
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 2 * 1024 * 1024,
+        maxLandmarkGlbBytes: 500 * 1024,
+        maxTexturePx: 512,
+        maxDrawCalls: 260,
+        maxParticles: 110
+      })
+    }
+  });
+
   function get(id) {
     return (typeof id === 'string' && DEFS[id]) ? DEFS[id] : null;
   }

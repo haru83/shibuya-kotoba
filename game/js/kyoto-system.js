@@ -28,6 +28,8 @@
 
   const STATION_EXIT = { x: 0, z: 46 };
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
+  const OSAKA_TICKET_POS = { x: -7.6, z: 43.2 };
+  const OSAKA_RETURN_SPAWN = { x: -5.4, z: 39.8, yaw: Math.PI };
   // Cycle 311: Fushimi Underground Corridor 15F dungeon entrance at north end of Senbon Torii tunnel
   const FUSHIMI_DUNGEON_ENTRANCE = { x: 0, z: -55.0 };
   const FUSHIMI_DUNGEON_RETURN = { x: 0, z: -50.0, yaw: 0 };
@@ -35,6 +37,9 @@
   function spawnFor(from) {
     if (from === 'dungeon' || from === 'fushimi') {
       return { x: FUSHIMI_DUNGEON_RETURN.x, z: FUSHIMI_DUNGEON_RETURN.z, yaw: FUSHIMI_DUNGEON_RETURN.yaw };
+    }
+    if (from === 'osaka') {
+      return { x: OSAKA_RETURN_SPAWN.x, z: OSAKA_RETURN_SPAWN.z, yaw: OSAKA_RETURN_SPAWN.yaw };
     }
     return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
   }
@@ -1195,6 +1200,31 @@
     group.add(st);
     boxColliders.push({ minX: -5.2, maxX: 5.2, minZ: 47.6, maxZ: 50.8 });
 
+    // --- Hankyu / Keihan Osaka Ticket Machine beside Kyoto Station (Phase 4, 3 meshes) ---
+    const osakaKiosk = new THREE.Group();
+    osakaKiosk.position.set(OSAKA_TICKET_POS.x, 0, OSAKA_TICKET_POS.z);
+    const kioskBody = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 2.35, 0.9),
+      new THREE.MeshToonMaterial({ color: 0x6b1d3a, gradientMap: grad })
+    );
+    kioskBody.position.y = 1.18;
+    const kioskSignTex = makeSignTexture('阪急・京阪 大阪行き', 'HANKYU / KEIHAN · 券売機', '#260b1d', '#fde047', '#00d2c8');
+    const kioskSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.0, 0.95),
+      new THREE.MeshBasicMaterial({ map: kioskSignTex, side: THREE.DoubleSide })
+    );
+    kioskSign.position.set(0, 1.55, -0.48);
+    kioskSign.rotation.y = Math.PI;
+    const kioskPad = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.42, 20),
+      new THREE.MeshBasicMaterial({ color: 0xff4d8d, side: THREE.DoubleSide })
+    );
+    kioskPad.rotation.x = -Math.PI / 2;
+    kioskPad.position.set(0, 0.07, -1.25);
+    osakaKiosk.add(kioskBody, kioskSign, kioskPad);
+    group.add(osakaKiosk);
+    colliders.push({ x: OSAKA_TICKET_POS.x, z: OSAKA_TICKET_POS.z, r: 1.15 });
+
     // --- Gion Hanamikoji Wooden Entry Arch (祇園 花見小路, z = 27) ---
     const gionGate = new THREE.Group();
     gionGate.position.set(GION_GATE_POS.x, 0, GION_GATE_POS.z);
@@ -2108,7 +2138,37 @@
         window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: kimonoTarget });
       }
     });
-    shopInteractables = [kimonoTarget];
+
+    // 5b. Hankyu/Keihan Osaka Ticket Kiosk interactable (Phase 4 unlock quest / fast travel)
+    const osakaUnlockedNow = !!(window.KotobaStudy && window.KotobaStudy.isZoneUnlocked
+      && window.KotobaStudy.isZoneUnlocked('osaka'));
+    const osakaKioskTarget = {
+      id: 'ky_osaka_ticket_machine',
+      x: OSAKA_TICKET_POS.x,
+      z: OSAKA_TICKET_POS.z - 1.2,
+      r: 3.8,
+      jpLabel: '阪急・京阪',
+      subLabel: osakaUnlockedNow ? '오사카 빠른 이동' : '오사카행 표 사기',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        osakaUnlockedNow
+          ? `<span class="nb-ico">${ico('door')}</span><span class="nb-name">阪急・京阪 大阪行き (오사카 빠른 이동)</span><span class="nb-title">빠른 이동</span>`
+          : `<span class="nb-ico">${ico('door')}</span><span class="nb-name">阪急・京阪 券売機 (오사카행 표 사기)</span><span class="nb-title">해금 퀘스트</span>`
+      ),
+      onInteract: () => {
+        if (window.KotobaGame && window.KotobaGame.triggerOsakaStation) {
+          window.KotobaGame.triggerOsakaStation();
+        }
+      }
+    };
+    osakaKioskTarget.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: osakaKioskTarget });
+      }
+    });
+    shopInteractables = [kimonoTarget, osakaKioskTarget];
 
     // 6. 12 Kyoto NPCs
     npcs = KYOTO_NPCS.map((def, idx) => {
@@ -2214,6 +2274,17 @@
       if (n.labelEl) {
         n.labelEl.classList.toggle('done', done);
         n.labelEl.innerHTML = `<span class="nb-name">${n.name} (${n.role})${done ? ' ✓' : ''}</span><span class="nb-title">${n.titleKo}</span>`;
+      }
+    }
+    const osakaKiosk = shopInteractables.find((s) => s.id === 'ky_osaka_ticket_machine');
+    if (osakaKiosk) {
+      const S = study || window.KotobaStudy;
+      const unlocked = !!(S && S.isZoneUnlocked && S.isZoneUnlocked('osaka'));
+      osakaKiosk.subLabel = unlocked ? '오사카 빠른 이동' : '오사카행 표 사기';
+      if (osakaKiosk.labelEl) {
+        osakaKiosk.labelEl.innerHTML = unlocked
+          ? `<span class="nb-ico">${ico('door')}</span><span class="nb-name">阪急・京阪 大阪行き (오사카 빠른 이동)</span><span class="nb-title">빠른 이동</span>`
+          : `<span class="nb-ico">${ico('door')}</span><span class="nb-name">阪急・京阪 券売機 (오사카행 표 사기)</span><span class="nb-title">해금 퀘스트</span>`;
       }
     }
   }
@@ -2459,6 +2530,7 @@
     showLabels,
     FUSHIMI_DUNGEON_ENTRANCE,
     FUSHIMI_DUNGEON_RETURN,
+    OSAKA_TICKET_POS,
     spawnFor,
     // Shinkansen unlock quest APIs (also stub-testable)
     SHINKANSEN_TICKET_LESSON,

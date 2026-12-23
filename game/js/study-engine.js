@@ -8659,19 +8659,24 @@
     hj_closet: ['clothing'],
     hj_ribbon: ['clothing'],
     ky_kimono_shop: ['clothing'],
+    os_fashion_shop: ['clothing'],
     shop_dojo: ['weapon'],
     shop_pharmacy: ['items'],
+    os_market_shop: ['items'],
     shop_ramen: ['ramen'],
+    os_takoyaki_shop: ['ramen'],
+    os_okonomiyaki_shop: ['ramen'],
+    os_kushikatsu_shop: ['ramen'],
     street_vending: ['vending']
   };
   const SHOP_CATEGORY_INFO = {
     clothing: {
       id: 'clothing',
       label: '옷가게',
-      shopIds: ['shop_109', 'shop_seibu', 'hj_closet', 'hj_ribbon', 'ky_kimono_shop'],
+      shopIds: ['shop_109', 'shop_seibu', 'hj_closet', 'hj_ribbon', 'ky_kimono_shop', 'os_fashion_shop'],
       primaryShopId: 'shop_109',
-      locationHint: '시부야 109 패션몰 · 세이부 백화점 · 하라주쿠 패션 상점 · 교토 기모노 대여점',
-      blockedMsg: '옷가게(시부야 109 패션몰·세이부 백화점·하라주쿠 패션 상점·교토 기모노 대여점)에 방문해야 구매할 수 있어요.'
+      locationHint: '시부야 109 패션몰 · 세이부 백화점 · 하라주쿠 패션 상점 · 교토 기모노 대여점 · 오사카 아케이드 의상점',
+      blockedMsg: '옷가게(시부야 109 패션몰·세이부 백화점·하라주쿠 패션 상점·교토 기모노 대여점·오사카 의상점)에 방문해야 구매할 수 있어요.'
     },
     weapon: {
       id: 'weapon',
@@ -8684,18 +8689,18 @@
     items: {
       id: 'items',
       label: '아이템 상점',
-      shopIds: ['shop_pharmacy'],
+      shopIds: ['shop_pharmacy', 'os_market_shop'],
       primaryShopId: 'shop_pharmacy',
-      locationHint: '시부야 약국',
-      blockedMsg: '아이템 상점(시부야 약국)에 방문해야 구매·판매·제작할 수 있어요.'
+      locationHint: '시부야 약국 · 오사카 쿠로몬풍 시장 상점',
+      blockedMsg: '아이템 상점(시부야 약국·오사카 시장 상점)에 방문해야 구매·판매·제작할 수 있어요.'
     },
     ramen: {
       id: 'ramen',
-      label: '라멘집',
-      shopIds: ['shop_ramen'],
+      label: '음식점',
+      shopIds: ['shop_ramen', 'os_takoyaki_shop', 'os_okonomiyaki_shop', 'os_kushikatsu_shop'],
       primaryShopId: 'shop_ramen',
-      locationHint: '시부야 라멘집 (一蘭)',
-      blockedMsg: '라멘집(시부야 라멘집)에 방문해야 주문할 수 있어요.'
+      locationHint: '시부야 라멘집 (一蘭) · 오사카 타코야키·오코노미야키·쿠시카츠 가게',
+      blockedMsg: '음식점(시부야 라멘집·오사카 타코야키/오코노미야키/쿠시카츠 가게)에 방문해야 주문할 수 있어요.'
     },
     vending: {
       id: 'vending',

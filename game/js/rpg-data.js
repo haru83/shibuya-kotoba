@@ -919,8 +919,45 @@
       dropPct: 15,
       durationSec: 300
     },
+    os_takoyaki_shop: {
+      title: '도톤보리 겉바속촉 타코야키 (8알)',
+      sub: 'HP 100% 회복 + 5분간 공격력 +15% · 드롭률 +20% (타코야키 버프)',
+      price: 1100,
+      buffName: '도톤보리 타코야키 버프',
+      atkPct: 15,
+      dropPct: 20,
+      durationSec: 300,
+      btnLabel: '타코야키 먹고 버프 받기',
+      msgPrefix: '갓 구운 도톤보리 타코야키 완식!'
+    },
+    os_okonomiyaki_shop: {
+      title: '오사카 철판 오코노미야키 정식',
+      sub: 'HP 100% 회복 + 5분간 공격력 +20% · 드롭률 +15% (오코노미야키 버프)',
+      price: 1200,
+      buffName: '철판 오코노미야키 버프',
+      atkPct: 20,
+      dropPct: 15,
+      durationSec: 300,
+      btnLabel: '오코노미야키 먹고 버프 받기',
+      msgPrefix: '철판 오코노미야키 완식!'
+    },
+    os_kushikatsu_shop: {
+      title: '오사카 바삭 쿠시카츠 모둠',
+      sub: 'HP 100% 회복 + 5분간 공격력 +18% · 드롭률 +18% (쿠시카츠 버프)',
+      price: 1150,
+      buffName: '바삭 쿠시카츠 버프',
+      atkPct: 18,
+      dropPct: 18,
+      durationSec: 300,
+      btnLabel: '쿠시카츠 먹고 버프 받기',
+      msgPrefix: '바삭한 쿠시카츠 완식!'
+    },
     shop_pharmacy: {
       title: '시부야 약국 포션 상점',
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+    },
+    os_market_shop: {
+      title: '오사카 난바 시장 상점',
       items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
     }
   };

@@ -181,6 +181,120 @@
     }
   ];
 
+  // Phase 4: 15 distinct neon arcade / canal tunnel / takoyaki vault themes for Dotonbori Underground Arcade
+  const DOTONBORI_FLOOR_THEMES = [
+    { floor: 0x3b2c44, wall: 0x521d46, accent: 0xff4d8d, fog: 0x1c1224, wallH: 2.2, pattern: 0 },
+    { floor: 0x353147, wall: 0x4a234c, accent: 0xff7a2f, fog: 0x1a1526, wallH: 2.4, pattern: 1 },
+    { floor: 0x2d3b46, wall: 0x1e404d, accent: 0x00d2c8, fog: 0x141d26, wallH: 2.1, pattern: 2 },
+    { floor: 0x42303c, wall: 0x5c2638, accent: 0xfde047, fog: 0x21151d, wallH: 2.3, pattern: 1 },
+    { floor: 0x392547, wall: 0x6b1d4a, accent: 0xff5ca8, fog: 0x1d1126, wallH: 2.5, pattern: 0 },
+    { floor: 0x263e4a, wall: 0x164454, accent: 0x2dd4bf, fog: 0x111f26, wallH: 2.2, pattern: 2 },
+    { floor: 0x2a384f, wall: 0x1e335c, accent: 0x38bdf8, fog: 0x131a29, wallH: 2.4, pattern: 0 },
+    { floor: 0x2c4242, wall: 0x1b4c4a, accent: 0xff8c42, fog: 0x122222, wallH: 2.0, pattern: 1 },
+    { floor: 0x36344a, wall: 0x2b2d59, accent: 0xf472b6, fog: 0x181726, wallH: 2.3, pattern: 2 },
+    { floor: 0x223b47, wall: 0x134e5e, accent: 0x5eead4, fog: 0x0f1d24, wallH: 2.5, pattern: 1 },
+    { floor: 0x45273e, wall: 0x6e1a44, accent: 0xff7a2f, fog: 0x241120, wallH: 2.2, pattern: 0 },
+    { floor: 0x482c32, wall: 0x73232c, accent: 0xfbbf24, fog: 0x261418, wallH: 2.4, pattern: 2 },
+    { floor: 0x35254a, wall: 0x521d6b, accent: 0x00d2c8, fog: 0x1a1126, wallH: 2.1, pattern: 1 },
+    { floor: 0x422a3a, wall: 0x661f42, accent: 0xf9a8d4, fog: 0x21131d, wallH: 2.3, pattern: 0 },
+    { floor: 0x2f182e, wall: 0x7a1242, accent: 0xffd700, fog: 0x190b19, wallH: 2.6, pattern: 2 }
+  ];
+
+  // Phase 4: Osaka / Dotonbori-specific monsters (7 regular + 15F Giant Octopus Guardian boss; 0 new GLBs)
+  const DOTONBORI_MONSTERS = {
+    tako_ko: {
+      id: 'tako_ko', nameJa: '小蛸', reading: 'こだこ', nameKo: '꼬마 문어 요괴',
+      descKo: '도톤보리 지하 상가를 톡톡 튀어 다니는 작은 문어 요괴. 蛸(たこ)=문어.',
+      model: 'mob_slime', weak: 'thunder', hp: 78, atk: 13, speed: 3.2,
+      xp: 21, yen: 620, dropId: 'kappa_no_sara', dropChance: 0.65,
+      behavior: 'pounce', scale: 0.94, radius: 0.7, color: 0xff4d8d, tint: 0xff4d8d,
+      floors: [1, 6], dungeonId: 'dotonbori'
+    },
+    neon_chochin: {
+      id: 'neon_chochin', nameJa: 'ネオン提灯', reading: 'ネオンちょうちん', nameKo: '네온 제등령',
+      descKo: '네온 빛을 쏘아 대는 상점가 등불 요괴. 提灯(ちょうちん)=초롱·등불.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 88, atk: 15, speed: 2.6,
+      xp: 24, yen: 700, dropId: 'hi_no_tane', dropChance: 0.68,
+      behavior: 'ranged', scale: 1.02, radius: 0.72, color: 0x00d2c8, tint: 0x00d2c8,
+      floors: [1, 10], dungeonId: 'dotonbori'
+    },
+    kushikatsu_oni: {
+      id: 'kushikatsu_oni', nameJa: '串カツ鬼', reading: 'くしカツおに', nameKo: '쿠시카츠 도깨비',
+      descKo: '꼬치를 휘두르며 방패 찍기로 길을 막는 먹자골목 도깨비. 串(くし)=꼬치.',
+      model: 'mob_golem', weak: 'fire', hp: 136, atk: 16, speed: 1.8,
+      xp: 30, yen: 880, dropId: 'kotodama_stone', dropChance: 0.72,
+      behavior: 'shield_slam', scale: 1.16, radius: 0.92, color: 0xff7a2f, tint: 0xff7a2f,
+      floors: [2, 10], dungeonId: 'dotonbori'
+    },
+    canal_kappa: {
+      id: 'canal_kappa', nameJa: '運河河童', reading: 'うんがかっぱ', nameKo: '운하 갓파',
+      descKo: '도톤보리 운하 수로에서 물보라를 일으키며 돌진하는 갓파. 運河(うんが)=운하.',
+      model: 'mob_tanuki', weak: 'thunder', hp: 124, atk: 18, speed: 3.1,
+      xp: 35, yen: 1080, dropId: 'kappa_no_sara', dropChance: 0.72,
+      behavior: 'splash_dash', scale: 1.06, radius: 0.78, color: 0x14b8a6, tint: 0x14b8a6,
+      floors: [6, 14], dungeonId: 'dotonbori'
+    },
+    manzai_kage: {
+      id: 'manzai_kage', nameJa: '漫才影', reading: 'まんざいかげ', nameKo: '만담 그림자',
+      descKo: '재빠르게 순간이동하며 츳코미 탄막을 날리는 극장 그림자. 漫才(まんざい)=만담.',
+      model: 'mob_fude', weak: 'wind', hp: 132, atk: 19, speed: 3.0,
+      xp: 36, yen: 1120, dropId: 'washi', dropChance: 0.72,
+      behavior: 'blink_shot', scale: 1.12, radius: 0.78, color: 0xec4899, tint: 0xec4899,
+      floors: [6, 14], dungeonId: 'dotonbori'
+    },
+    teppan_spirit: {
+      id: 'teppan_spirit', nameJa: '鉄板霊', reading: 'てっぱんれい', nameKo: '철판 불꽃령',
+      descKo: '달궈진 철판 열기로 연쇄 번개를 일으키는 불꽃 정령. 鉄板(てっぱん)=철판.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 168, atk: 22, speed: 3.15,
+      xp: 43, yen: 1400, dropId: 'kaminari_ishi', dropChance: 0.74,
+      behavior: 'chain_lightning', scale: 1.18, radius: 0.84, color: 0xf97316, tint: 0xf97316,
+      floors: [11, 14], dungeonId: 'dotonbori'
+    },
+    arcade_golem: {
+      id: 'arcade_golem', nameJa: '商店街番人', reading: 'しょうてんがいばんにん', nameKo: '상점가 수호골렘',
+      descKo: '지하 아케이드 최심부를 지키는 육중한 네온 석상. 商店街(しょうてんがい)=상점가.',
+      model: 'mob_oni', weak: 'wind', hp: 204, atk: 24, speed: 2.55,
+      xp: 47, yen: 1520, dropId: 'oni_horn', dropChance: 0.76,
+      behavior: 'heavy_slam', scale: 1.3, radius: 1.02, color: 0x9333ea, tint: 0x9333ea,
+      floors: [11, 14], dungeonId: 'dotonbori'
+    },
+    oodako_guardian: {
+      id: 'oodako_guardian', nameJa: '大蛸大王', reading: 'おおだこだいおう', nameKo: '15층 수호자 대문어 대왕',
+      descKo: '도톤보리 지하 상가 최심부를 지키는 거대 네온 문어 수호자. 大蛸(おおだこ)=거대 문어.',
+      model: 'mob_oni', weak: 'thunder', hp: 3000, atk: 26, speed: 2.85,
+      xp: 210, yen: 11800, dropId: 'kitsunebi_orb', dropChance: 1.0,
+      behavior: 'boss_oodako', scale: 1.78, radius: 1.38, color: 0xff4d8d, tint: 0xff4d8d,
+      isBoss: true, bossFloor: 15, dungeonId: 'dotonbori'
+    }
+  };
+
+  const DOTONBORI_BIOMES = [
+    {
+      id: 'dotonbori_arcade', minFloor: 1, maxFloor: 5,
+      nameJa: '道頓堀地下商店街', reading: 'どうとんぼりちかしょうてんがい', nameKo: '도톤보리 지하 상가',
+      floorColor: 0x3b2c44, wallColor: 0x521d46, accentColor: 0xff4d8d, fogColor: 0x1c1224,
+      oreColor: 0x6e3a5c, oreCrystal: 0xff7a2f,
+      mobs: ['tako_ko', 'neon_chochin', 'kushikatsu_oni', 'bake_chochin', 'bake_neko'],
+      jlptHint: 'N4'
+    },
+    {
+      id: 'dotonbori_canal', minFloor: 6, maxFloor: 10,
+      nameJa: 'ネオン運河トンネル', reading: 'ネオンうんがトンネル', nameKo: '네온 운하 터널',
+      floorColor: 0x263e4a, wallColor: 0x164454, accentColor: 0x00d2c8, fogColor: 0x111f26,
+      oreColor: 0x346978, oreCrystal: 0x5eead4,
+      mobs: ['kushikatsu_oni', 'neon_chochin', 'canal_kappa', 'manzai_kage', 'raiju', 'bake_chochin'],
+      jlptHint: 'N4~N3'
+    },
+    {
+      id: 'dotonbori_vault', minFloor: 11, maxFloor: 15,
+      nameJa: '大蛸のネオン深部', reading: 'おおだこのネオンしんぶ', nameKo: '대문어 네온 심층부',
+      floorColor: 0x45273e, wallColor: 0x7a1242, accentColor: 0xffd700, fogColor: 0x190b19,
+      oreColor: 0x7a2c54, oreCrystal: 0xffd700,
+      mobs: ['canal_kappa', 'manzai_kage', 'teppan_spirit', 'arcade_golem', 'raiju', 'shikigami'],
+      jlptHint: 'N3~N2'
+    }
+  ];
+
   const DUNGEONS = {
     shibuya: {
       id: 'shibuya',
@@ -241,6 +355,37 @@
         exitSpawn: { x: 0, z: -50.0, yaw: 0 },
         exitTitle: '교토 후시미 입구로 귀환',
         returnToast: '교토 후시미 도리이 터널 앞(던전 입구)으로 돌아왔습니다.'
+      }
+    },
+    dotonbori: {
+      id: 'dotonbori',
+      name: { ja: '道頓堀地下街', reading: 'どうとんぼりちかがい', ko: '도톤보리 지하 상가', shortKo: '도톤보리 지하' },
+      townId: 'osaka',
+      mpZone: 'dungeon:dotonbori',
+      floorCount: 15,
+      elevatorFloors: [1, 5, 10, 15],
+      bossFloors: { 15: 'oodako_guardian' },
+      boss: { finalFloor: 15, finalBossId: 'oodako_guardian' },
+      seedOffset: 15487,
+      lanternColor: 0xffb8d1,
+      themes: DOTONBORI_FLOOR_THEMES,
+      biomes: DOTONBORI_BIOMES,
+      mobPool: ['tako_ko', 'neon_chochin', 'kushikatsu_oni', 'canal_kappa', 'manzai_kage',
+        'teppan_spirit', 'arcade_golem', 'bake_chochin', 'bake_neko', 'raiju', 'shikigami'],
+      monsters: DOTONBORI_MONSTERS,
+      rewards: {
+        chestBaseYen: 2100, specialChestBaseYen: 5200, chestFloorYen: 270,
+        chestItem: 'kotodama_stone', specialBonusItem: 'genki_drink',
+        bossRewardXp: 190, bossRewardYen: 4800, bossRewardStamps: 5,
+        bossRewardItems: { kitsunebi_orb: 3, genki_drink: 1, omamori: 1 },
+        clearToast: '축하합니다! 오사카 도톤보리 지하 상가 15층을 모두 제패했습니다!'
+      },
+      entrance: {
+        zone: 'osaka', from: 'dungeon',
+        entrancePos: { x: 8.4, z: -18.8 },
+        exitSpawn: { x: 8.4, z: -14.2, yaw: 0 },
+        exitTitle: '오사카 도톤보리 입구로 귀환',
+        returnToast: '오사카 도톤보리 운하 다리 앞(던전 입구)으로 돌아왔습니다.'
       }
     }
   };
@@ -813,6 +958,25 @@
       const earR = new THREE.Mesh(earGeo, earMat);
       earR.position.set(0.26, 1.25, 0.05); earR.rotation.z = -0.25;
       modelHolder.add(haloRing, earL, earR);
+    } else if (def.behavior === 'boss_oodako') {
+      // Phase 4: procedural giant neon octopus crown & tentacle ring for Dotonbori 15F boss (3 meshes, 0 GLBs)
+      const takoHalo = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.76, 0.11, 8, 18)),
+        track(new THREE.MeshBasicMaterial({ color: 0x00d2c8 }))
+      );
+      takoHalo.rotation.x = Math.PI / 2;
+      takoHalo.position.set(0, 0.25, 0);
+      const crown = new THREE.Mesh(
+        track(new THREE.ConeGeometry(0.32, 0.44, 6)),
+        track(new THREE.MeshBasicMaterial({ color: 0xffd700 }))
+      );
+      crown.position.set(0, 1.48, 0);
+      const dome = new THREE.Mesh(
+        track(new THREE.SphereGeometry(0.46, 10, 8)),
+        track(new THREE.MeshToonMaterial({ color: 0xff4d8d, gradientMap: grad }))
+      );
+      dome.position.set(0, 1.05, 0);
+      modelHolder.add(takoHalo, crown, dome);
     }
 
     const flashMats = [];
@@ -1045,6 +1209,27 @@
       { geo: 'foxFireOrb', colors: [0xffd700, 0xff8c42] },
       { geo: 'offerBox', colors: [0x7c4a2d, 0x5c3721] },
       { geo: 'lanternStone', colors: [0xa8a29e, 0x8c857d] }
+    ],
+    dotonbori_arcade: [
+      { geo: 'sign', colors: [0xff4d8d, 0xff7a2f, 0x00d2c8] },
+      { geo: 'lanternBox', colors: [0xff5ca8, 0xff7a2f, 0xfde047] },
+      { geo: 'crate', colors: [0x4c2d4a, 0x6b3a54] },
+      { geo: 'barrel', colors: [0xd97706, 0xb45309] },
+      { geo: 'cone', colors: [0xff7a2f, 0xf43f5e] }
+    ],
+    dotonbori_canal: [
+      { geo: 'pipe', colors: [0x0f766e, 0x155e75, 0x334155] },
+      { geo: 'orb', colors: [0x00d2c8, 0x5eead4, 0xff4d8d] },
+      { geo: 'barrel', colors: [0x334155, 0x475569] },
+      { geo: 'sign', colors: [0x00d2c8, 0xff7a2f] },
+      { geo: 'crate', colors: [0x1e3a4c, 0x264653] }
+    ],
+    dotonbori_vault: [
+      { geo: 'sign', colors: [0xff4d8d, 0xffd700, 0x00d2c8] },
+      { geo: 'foxFireOrb', colors: [0xff4d8d, 0x00d2c8, 0xffd700] },
+      { geo: 'post', colors: [0x9d174d, 0x701a75] },
+      { geo: 'lanternBox', colors: [0xff7a2f, 0xff4d8d] },
+      { geo: 'sakeBarrel', colors: [0xfde68a, 0xf97316] }
     ]
   };
   function propGeometry(kind) {
@@ -1218,6 +1403,22 @@
     group.add(pL, pR, kasagi, cap);
   }
 
+  function buildDotonboriGoalArch(group, grad, gx, gz) {
+    const postMat = track(new THREE.MeshToonMaterial({ color: 0x261a36, gradientMap: grad }));
+    const neonPinkMat = track(new THREE.MeshBasicMaterial({ color: 0xff4d8d }));
+    const neonTealMat = track(new THREE.MeshBasicMaterial({ color: 0x00d2c8 }));
+    const pillarGeo = track(new THREE.BoxGeometry(0.28, 2.7, 0.28));
+    const pL = new THREE.Mesh(pillarGeo, postMat);
+    pL.position.set(gx - 1.3, 1.35, gz - 1.35);
+    const pR = new THREE.Mesh(pillarGeo, postMat);
+    pR.position.set(gx + 1.3, 1.35, gz - 1.35);
+    const topBar = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.26, 0.32)), neonPinkMat);
+    topBar.position.set(gx, 2.75, gz - 1.35);
+    const trim = new THREE.Mesh(track(new THREE.BoxGeometry(3.35, 0.12, 0.38)), neonTealMat);
+    trim.position.set(gx, 2.96, gz - 1.35);
+    group.add(pL, pR, topBar, trim);
+  }
+
   function getObjectiveText() {
     const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
     const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
@@ -1310,6 +1511,8 @@
     propCount = buildRoomProps(group, biome, grad, rng, placed);
     if (currentDungeonId === 'fushimi' && goalRoom) {
       buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
+    } else if (currentDungeonId === 'dotonbori' && goalRoom) {
+      buildDotonboriGoalArch(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
@@ -1337,7 +1540,9 @@
     exitRing.rotation.x = -Math.PI / 2;
     exitRing.position.set(0, 0.06, 10.6);
     group.add(exitRing);
-    const exitPadLabel = currentDungeonId === 'fushimi' ? '후시미 입구 귀환 출구' : '지상 귀환 출구';
+    const exitPadLabel = currentDungeonId === 'fushimi'
+      ? '후시미 입구 귀환 출구'
+      : (currentDungeonId === 'dotonbori' ? '도톤보리 입구 귀환 출구' : '지상 귀환 출구');
     exitPad = {
       x: 0, z: 10.6,
       labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`)
@@ -1994,7 +2199,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : '지상으로 귀환' }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : '지상으로 귀환') }; }
     }
 
     if (elevatorPad) {
@@ -2248,7 +2453,9 @@
           }
           const phase2 = m.bossPhase === 2;
           const isInariBoss = m.def.behavior === 'boss_inari';
-          const bossColor = isInariBoss ? 0xff7b29 : (currentFloor >= 20 ? 0xd96c75 : 0xffca28);
+          const isOodakoBoss = m.def.behavior === 'boss_oodako';
+          const bossColor = isInariBoss ? 0xff7b29
+            : (isOodakoBoss ? 0xff4d8d : (currentFloor >= 20 ? 0xd96c75 : 0xffca28));
           if (m.chargeTimer > 0) {
             // Locked charge dash: contact damage once, wall stops it.
             m.chargeTimer -= dt;
@@ -2390,7 +2597,8 @@
               } else if (kind === 'summon') {
                 const adds = mobs.filter((x) => x.alive && x.ownerId === m.id).length;
                 if (adds < 3) {
-                  const summonIds = isInariBoss ? ['kitsune_ko', 'byakko_spirit'] : ['bat', 'slime'];
+                  const summonIds = isInariBoss ? ['kitsune_ko', 'byakko_spirit']
+                    : (isOodakoBoss ? ['tako_ko', 'neon_chochin'] : ['bat', 'slime']);
                   for (let si = 0; si < 2; si++) {
                     const a = Math.random() * Math.PI * 2;
                     const sp = resolveCollision(m.x + Math.cos(a) * 2.4, m.z + Math.sin(a) * 2.4);
@@ -2412,15 +2620,18 @@
             }
             m.patternCd -= dt;
             if (m.patternCd <= 0) {
-              // Cycle 8/311: bosses fight differently. Tengu (10F) is a mobile
+              // Cycle 8/311/Phase 4: bosses fight differently. Tengu (10F) is a mobile
               // duelist; Overlord (20F) is a bullet sovereign; Inari Fox Deity
-              // (Fushimi 15F) weaves foxfire fans, rings, dives, and summons.
-              const isTengu = !isInariBoss && currentFloor < 20;
+              // (Fushimi 15F) weaves foxfire fans/rings/dives; Oodako Guardian
+              // (Dotonbori 15F) unleashes neon ink rings, charges, spirals & tako summons.
+              const isTengu = !isInariBoss && !isOodakoBoss && currentFloor < 20;
               const rotation = isInariBoss
                 ? (phase2 ? ['spiral', 'fan', 'dive', 'summon', 'ring'] : ['fan', 'ring', 'dive', 'zones'])
-                : isTengu
-                  ? (phase2 ? ['dive', 'fan', 'charge', 'dive', 'zones'] : ['fan', 'dive', 'charge', 'zones'])
-                  : (phase2 ? ['spiral', 'ring', 'summon', 'zones', 'fan'] : ['ring', 'fan', 'spiral', 'zones']);
+                : isOodakoBoss
+                  ? (phase2 ? ['ring', 'charge', 'summon', 'spiral', 'fan'] : ['ring', 'charge', 'fan', 'zones'])
+                  : isTengu
+                    ? (phase2 ? ['dive', 'fan', 'charge', 'dive', 'zones'] : ['fan', 'dive', 'charge', 'zones'])
+                    : (phase2 ? ['spiral', 'ring', 'summon', 'zones', 'fan'] : ['ring', 'fan', 'spiral', 'zones']);
               let kind = rotation[m.patternIdx % rotation.length];
               m.patternIdx++;
               if (kind === 'charge' && d < 3.2) kind = 'fan';

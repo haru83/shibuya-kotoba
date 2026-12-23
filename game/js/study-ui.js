@@ -2308,6 +2308,7 @@
         <button type="button" class="travel-btn" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span>약초·버섯·벚꽃잎 채집, 초급 몹 전투 & 신사 던전 입구</span></button>
         <button type="button" class="travel-btn" data-travel="asakusa"><strong>${ico('compass')} 浅草・雷門 (아사쿠사 전통 거리)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa') ? '긴자선 전철 빠른 이동 · 가미나리몬 · 나카미세 · 스카이트리' : '시부야역 긴자선 매표기에서 전철표 퀘스트 완료 시 해금'}</span></button>
         <button type="button" class="travel-btn" data-travel="kyoto"><strong>${ico('compass')} 京都・祇園 (교토 전통 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto') ? '신칸센 노조미 빠른 이동 · 기온 마치야 · 후시미 도리이 · 대나무 숲' : '시부야역 신칸센 매표기에서 표 사기 퀴즈 완료 시 해금'}</span></button>
+        <button type="button" class="travel-btn" data-travel="osaka"><strong>${ico('compass')} 大阪・道頓堀 (오사카 도톤보리 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('osaka') ? '한큐·신칸센 빠른 이동 · 도톤보리 운하 · 타코야키 · 간사이벤' : '교토역 한큐·게이한 매표기에서 표 사기 퀴즈 완료 시 해금'}</span></button>
         <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·몬스터 22종 (보스 2종 포함)</span></button>
         <button type="button" class="travel-btn" data-travel="combat"><strong>${ico('sword')} 스크램블 전투 아레나 (모지바케 4체)</strong><span>속성 약점을 노려 정화 · 오늘 전액 보상 4체까지, 이후 연습 보상</span></button>
         <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('compass')} 시부야 실제 지도 · 61명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
@@ -2386,6 +2387,7 @@
         else if (dest === 'outskirts') window.KotobaGame.enterOutskirts();
         else if (dest === 'asakusa') window.KotobaGame.travelToAsakusa();
         else if (dest === 'kyoto') window.KotobaGame.travelToKyoto();
+        else if (dest === 'osaka') window.KotobaGame.travelToOsaka();
         else if (dest === 'dungeon') openRpgHubModal('dungeon');
         else if (dest === 'fullmap') openFullMapModal();
         else if (dest === 'world') window.KotobaGame.returnToWorld();
@@ -6676,7 +6678,8 @@
       if (primaryCat === 'ramen') {
         const Rpg = window.KotobaRpg;
         const D = window.KotobaRpgData;
-        const ramen = D.SHOP_SERVICES.shop_ramen;
+        const ramen = (D.SHOP_SERVICES && D.SHOP_SERVICES[shop.id]) || D.SHOP_SERVICES.shop_ramen;
+        const orderLabel = ramen.btnLabel || '라멘 먹고 버프 받기';
         const st = Rpg.getComputedStats ? Rpg.getComputedStats() : null;
         const buffHtml = st && st.buff
           ? `<div class="rpg-card"><span class="card-ex">${ico('flame')} 현재 활성 버프: ${Study.escapeHtml(st.buff.name)} (${[st.buff.atkPct ? `공격 +${st.buff.atkPct}% ${st.buffAtkRemainingSec}초` : '', st.buff.dropPct ? `드롭 +${st.buff.dropPct}% ${st.buffDropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)</span></div>`
@@ -6686,7 +6689,7 @@
             <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
             <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
             ${yenNow < ramen.price ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${(ramen.price - yenNow).toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
-            <button type="button" id="btn-shop-order-ramen" class="btn-primary-sm" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `라멘 먹고 버프 받기 (¥${ramen.price.toLocaleString()})`}</button>
+            <button type="button" id="btn-shop-order-ramen" class="btn-primary-sm" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `${Study.escapeHtml(orderLabel)} (¥${ramen.price.toLocaleString()})`}</button>
           </div>`;
       }
       return '';
@@ -6801,7 +6804,7 @@
         if (ramenBtn) {
           ramenBtn.addEventListener('click', () => {
             const Rpg = window.KotobaRpg;
-            const res = Rpg.buyRamenBuff();
+            const res = Rpg.buyRamenBuff(shop.id);
             if (res.ok) {
               Sound.levelUp();
               if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(999, 999);

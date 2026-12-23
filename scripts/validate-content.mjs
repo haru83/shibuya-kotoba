@@ -8246,6 +8246,280 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 311 Fushimi underground corridor dungeon guard checked');
 }
 
+// Phase 4: Osaka Dotonbori Village (city:osaka), Hankyu/Keihan unlock quest &
+// Dotonbori Underground Arcade (15F) dungeon guard.
+// Note: Osaka voice lines use TTS fallback (audio: null) until recorded, so
+// unrecorded audio is intentionally NOT fatal here.
+{
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const studySrc = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const dngSrc = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const questSrc = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const osSrc = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
+  const kySrc = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  const asSrc = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+  const hjSrc = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const swSrc = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const keigoData = JSON.parse(readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8'));
+  const keigoById = new Map(keigoData.map((l) => [l.id, l]));
+
+  if (/function\s+enterOsaka\s*\(/.test(gameSrc)) {
+    fatal.push('game.js: Phase 4 must use generic enterZone("osaka"), not hardcoded enterOsaka()');
+  }
+  if (!gameSrc.includes("enterZone('osaka'")) {
+    fatal.push('game.js: Phase 4 Hankyu/Keihan unlock flow must call enterZone(\'osaka\', ...)');
+  }
+  if (htmlSrc.includes('osaka-system.js')) {
+    fatal.push('index.html: Phase 4 osaka-system.js must be lazy-loaded, not in boot HTML');
+  }
+  const swCoreBlock = swSrc.slice(swSrc.indexOf('var CORE_ASSETS'), swSrc.indexOf('var RUNTIME_PRECACHE'));
+  if (swCoreBlock.includes('osaka-system.js')) {
+    fatal.push('sw.js: Phase 4 osaka-system.js must not bloat CORE_ASSETS precache');
+  }
+  if (!osSrc.includes('new THREE.InstancedMesh')) {
+    fatal.push('osaka-system.js: Phase 4 repeating props must use InstancedMesh');
+  }
+  for (const shopReg of [
+    "os_takoyaki_shop: ['ramen']",
+    "os_okonomiyaki_shop: ['ramen']",
+    "os_kushikatsu_shop: ['ramen']",
+    "os_market_shop: ['items']",
+    "os_fashion_shop: ['clothing']"
+  ]) {
+    if (!studySrc.includes(shopReg)) {
+      fatal.push(`study-engine.js: Phase 4 Osaka shop category registration missing: ${shopReg}`);
+    }
+  }
+  for (const token of ['DOTONBORI_FLOOR_THEMES', 'DOTONBORI_MONSTERS', 'oodako_guardian', 'dotonbori:']) {
+    if (!dngSrc.includes(token)) fatal.push(`dungeon-system.js: Phase 4 Dotonbori dungeon missing: ${token}`);
+  }
+  if (!questSrc.includes('dotonbori:')) {
+    fatal.push('quest-system.js: Phase 4 dotonbori dungeonProgress limit/default missing');
+  }
+
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null, KotobaRpgData: { BALANCE: {}, MONSTERS: {} } };
+    eval(zoneSrc);
+    eval(dngSrc);
+    const Z = globalThis.window.KotobaZones;
+    const D = globalThis.window.ShibuyaDungeon;
+    const osDef = Z && Z.get('osaka');
+    if (!osDef || osDef.mpZone !== 'city:osaka'
+      || osDef.unlockByDefault !== false
+      || !osDef.loader || osDef.loader.src !== 'js/osaka-system.js'
+      || !osDef.exitTo || osDef.exitTo.zone !== 'kyoto'
+      || !osDef.theme || osDef.theme.pedVoicePoolId !== 'osaka_dotonbori') {
+      fatal.push('zone-registry.js: Phase 4 osaka declaration incomplete or malformed');
+    }
+    const mig = Z.sanitizeUnlockedZones(undefined);
+    if (mig.includes('osaka')) {
+      fatal.push('zone-registry.js: Phase 4 legacy save migration must keep osaka locked by default');
+    }
+
+    eval(hjSrc);
+    eval(asSrc);
+    eval(kySrc);
+    eval(osSrc);
+    const Hj = globalThis.window.ShibuyaHarajuku;
+    const As = globalThis.window.ShibuyaAsakusa;
+    const Ky = globalThis.window.ShibuyaKyoto;
+    const Os = globalThis.window.ShibuyaOsaka;
+    if (!Os || !Os.getMetadata || !Os.completeHankyuUnlock || !Os.getHankyuQuestStatus) {
+      throw new Error('ShibuyaOsaka APIs missing');
+    }
+    const meta = Os.getMetadata();
+    const hjMeta = Hj.getMetadata();
+    const asMeta = As.getMetadata();
+    const kyMeta = Ky.getMetadata();
+
+    if (meta.npcs.length < 10 || meta.npcs.length > 14) {
+      fatal.push(`osaka-system.js: Phase 4 expected 10-14 NPCs, got ${meta.npcs.length}`);
+    }
+    const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
+    if (cCount < 6) {
+      fatal.push(`osaka-system.js: Phase 4 expected >= 6 dedicated Kansai-ben NPC lessons, got ${cCount}`);
+    }
+    for (const npc of meta.npcs) {
+      if (npc.grade === 'B') {
+        const base = keigoById.get(npc.refId);
+        if (!base) {
+          fatal.push(`osaka-system.js: B-grade NPC ${npc.id} references missing keigo ${npc.refId}`);
+          continue;
+        }
+        const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
+        if (!mapped.includes(npc.role)) {
+          fatal.push(`osaka-system.js: B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
+        }
+        if (mapped.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`osaka-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else {
+        const l = npc.customLesson;
+        if (!l || l.completionKind !== 'zoneLessons' || !Array.isArray(l.dialogue) || l.dialogue.length < 2) {
+          fatal.push(`osaka-system.js: C-grade NPC ${npc.id} missing valid customLesson`);
+          continue;
+        }
+        const speakers = l.dialogue.map((d) => d.speaker);
+        if (!speakers.includes(npc.role)) {
+          fatal.push(`osaka-system.js: C-grade NPC ${npc.id} role '${npc.role}' not in dialogue speakers`);
+        }
+        if (speakers.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`osaka-system.js: C-grade NPC ${npc.id} uses bare 곰/토끼 speaker`);
+        }
+        if (!Array.isArray(l.quiz) || !l.quiz.length) {
+          fatal.push(`osaka-system.js: C-grade NPC ${npc.id} missing quiz`);
+        } else {
+          for (const q of l.quiz) {
+            checkQuiz(q.options, q.answer, `osaka ${l.id}`);
+          }
+        }
+        for (const turn of l.dialogue) {
+          if (!turn.text || !turn.pronunciation || !turn.translation) {
+            fatal.push(`osaka-system.js: C-grade NPC ${npc.id} turn missing text/pronunciation/translation`);
+          } else {
+            checkReading(turn.pronunciation, `osaka ${l.id}`);
+            if (!rubyAligns(turn.text, turn.pronunciation)) {
+              fatal.push(`osaka-system.js: C-grade NPC ${npc.id} ruby alignment fails for "${turn.text}" / "${turn.pronunciation}"`);
+            }
+          }
+        }
+      }
+    }
+
+    // Hankyu/Keihan unlock quest lesson & state transition check
+    const hq = meta.hankyuQuestLesson;
+    const hqText = (hq && Array.isArray(hq.dialogue)) ? hq.dialogue.map((d) => d.text).join(' ') : '';
+    for (const term of ['切符', '乗り換え', '行き', '準急', '特急']) {
+      if (!hqText.includes(term)) {
+        fatal.push(`osaka-system.js: Hankyu/Keihan unlock quest missing required term '${term}'`);
+      }
+    }
+    for (const turn of (hq && hq.dialogue) || []) {
+      checkReading(turn.pronunciation, 'osaka hankyu quest');
+      if (!rubyAligns(turn.text, turn.pronunciation)) {
+        fatal.push(`osaka-system.js: Hankyu quest ruby alignment fails for "${turn.text}"`);
+      }
+    }
+    for (const q of (hq && hq.quiz) || []) {
+      checkQuiz(q.options, q.answer, 'osaka hankyu quest');
+    }
+    const mockStudy = {
+      profile: { unlockedZones: ['world', 'outskirts', 'dungeon', 'interior', 'boss', 'purge', 'kyoto'], completed: { zoneLessons: [] } },
+      isZoneUnlocked(id) { return this.profile.unlockedZones.includes(id); },
+      unlockZone(id) {
+        if (this.profile.unlockedZones.includes(id)) return false;
+        this.profile.unlockedZones.push(id);
+        return true;
+      },
+      markCompleted(kind, id) {
+        if (!this.profile.completed[kind].includes(id)) this.profile.completed[kind].push(id);
+        return true;
+      },
+      updateTownProgress() {}
+    };
+    if (Os.getHankyuQuestStatus(mockStudy).action !== 'hankyu_quest') {
+      fatal.push('osaka-system.js: locked state must return hankyu_quest');
+    }
+    const uRes = Os.completeHankyuUnlock(mockStudy);
+    if (!uRes.ok || !uRes.newlyUnlocked || Os.getHankyuQuestStatus(mockStudy).action !== 'fast_travel') {
+      fatal.push('osaka-system.js: Hankyu/Keihan unlock transition failed');
+    }
+
+    // Pedestrian pool separation vs Shibuya, Harajuku, Asakusa, AND Kyoto (18 ped + 4 bump)
+    const shibuyaJp = new Set();
+    for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
+    const harajukuJp = new Set([...hjMeta.pedLines, ...hjMeta.bumpLines, ...hjMeta.cosplayPedLines].map((l) => l.jp));
+    const asakusaJp = new Set([...asMeta.pedLines, ...asMeta.bumpLines].map((l) => l.jp));
+    const kyotoJp = new Set([...kyMeta.pedLines, ...kyMeta.bumpLines].map((l) => l.jp));
+    if (meta.pedLines.length < 18 || meta.bumpLines.length < 4) {
+      fatal.push(`osaka-system.js: pedestrian pool too small (ped=${meta.pedLines.length}, bump=${meta.bumpLines.length})`);
+    }
+    const seenOsJp = new Set();
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      if (seenOsJp.has(line.jp)) fatal.push(`osaka-system.js: duplicate pedestrian line: ${line.jp}`);
+      seenOsJp.add(line.jp);
+      if (shibuyaJp.has(line.jp)) fatal.push(`osaka-system.js: pedestrian line overlaps Shibuya pool: ${line.jp}`);
+      if (harajukuJp.has(line.jp)) fatal.push(`osaka-system.js: pedestrian line overlaps Harajuku pool: ${line.jp}`);
+      if (asakusaJp.has(line.jp)) fatal.push(`osaka-system.js: pedestrian line overlaps Asakusa pool: ${line.jp}`);
+      if (kyotoJp.has(line.jp)) fatal.push(`osaka-system.js: pedestrian line overlaps Kyoto pool: ${line.jp}`);
+      checkReading(line.pronunciation, `osaka ${line.id}`);
+      if (!rubyAligns(line.jp, line.pronunciation)) {
+        fatal.push(`osaka-system.js: pedestrian line ruby alignment fails: "${line.jp}" / "${line.pronunciation}"`);
+      }
+      if (!enSrc.includes(JSON.stringify(line.ko) + ':')) {
+        fatal.push(`locales/en.js: missing English translation for Osaka ped line: ${line.ko}`);
+      }
+    }
+
+    // Dotonbori 15F dungeon connectivity, unique themes, boss, elevator, mpZone & return spawn
+    const doDef = D.getDungeonDef('dotonbori');
+    if (!doDef || doDef.floorCount !== 15 || !doDef.boss || doDef.boss.finalBossId !== 'oodako_guardian') {
+      fatal.push('dungeon-system.js: Phase 4 dotonbori definition incomplete');
+    }
+    const doThemes = new Set();
+    for (let f = 1; f <= 15; f++) {
+      const L = D.generateLayout(f, 'dotonbori');
+      if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 4 dotonbori ${f}F rooms ${L && L.rooms.length}`); continue; }
+      const seen = new Set(['6,11']);
+      const q = [[6, 11]];
+      while (q.length) {
+        const [x, y] = q.pop();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          seen.add(k); q.push([nx, ny]);
+        }
+      }
+      const carved = L.grid.filter(Boolean).length;
+      if (seen.size !== carved) fatal.push(`dungeon: Phase 4 dotonbori ${f}F connectivity ${seen.size}/${carved}`);
+      if (L.edges.length < L.rooms.length) fatal.push(`dungeon: Phase 4 dotonbori ${f}F missing loop edge`);
+      const th = D.themeForFloor(f, 'dotonbori');
+      doThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
+      const via = D.spawnPosForFloor(f, { dungeonId: 'dotonbori', viaElevator: true });
+      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+        fatal.push(`dungeon: Phase 4 dotonbori ${f}F elevator spawn invalid`);
+      }
+    }
+    if (doThemes.size !== 15) fatal.push(`dungeon: Phase 4 dotonbori themes not unique ${doThemes.size}/15`);
+
+    const mpDo = Z.mpZoneFor('dungeon', { dungeonFloor: 5, dungeonId: 'dotonbori' });
+    if (mpDo !== 'dungeon:dotonbori' || !Z.isValidMpZone(mpDo)) {
+      fatal.push(`zone-registry.js: Phase 4 dotonbori mpZone invalid (${mpDo})`);
+    }
+    const osRet = Os.spawnFor('dungeon');
+    const dist = Math.hypot(osRet.x - Os.DOTONBORI_DUNGEON_ENTRANCE.x, osRet.z - Os.DOTONBORI_DUNGEON_ENTRANCE.z);
+    if (!(dist >= 3.5 && dist <= 6.5)) {
+      fatal.push(`osaka-system.js: Phase 4 return spawn distance invalid (${dist})`);
+    }
+
+    for (const key of [
+      '오사카 도톤보리 운하 · 에비스바시 · 상점가 아케이드 & 쿠시카츠',
+      '교토 매표기: 한큐·게이한 오사카행 표 사기',
+      '도톤보리 지하 상가',
+      '도톤보리 지하 상가 엘리베이터',
+      '오사카 도톤보리 입구로 귀환',
+      '15층 수호자 대문어 대왕'
+    ]) {
+      if (!enSrc.includes(JSON.stringify(key) + ':')) {
+        fatal.push(`locales/en.js: Phase 4 missing key ${key}`);
+      }
+    }
+  } catch (e) {
+    fatal.push(`osaka: Phase 4 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('Phase 4 Osaka Dotonbori village, Hankyu/Keihan quest & 15F dungeon guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
