@@ -7443,8 +7443,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!gameSrc.includes("it.kind === 'zone_interact'")) {
     fatal.push('game.js: cycle 301 zone_interact dispatch missing');
   }
-  if (!studySrc.includes('function sanitizeHarajukuShrine(') || !studySrc.includes('harajukuShrine:')) {
-    fatal.push('study-engine.js: cycle 301 harajukuShrine save field/sanitizer missing');
+  if (!studySrc.includes('function sanitizeHarajukuShrine(') || !studySrc.includes('harajukuShrine:') || !studySrc.includes('wakaCollection')) {
+    fatal.push('study-engine.js: cycle 301 harajukuShrine save field/sanitizer/wakaCollection missing');
   }
 
   const savedWindow = globalThis.window;
@@ -7452,8 +7452,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     globalThis.window = { THREE: {}, KotobaToon: {} };
     eval(hjSrc);
     const Hj = globalThis.window.ShibuyaHarajuku;
-    if (!Hj || !Hj.getMetadata || !Hj.hangEmaWish || !Hj.drawOmikuji || !Hj.tieOmikuji) {
-      throw new Error('ShibuyaHarajuku cycle 301 APIs missing');
+    if (!Hj || !Hj.getMetadata || !Hj.hangEmaWish || !Hj.drawOmikuji || !Hj.pickWaka) {
+      throw new Error('ShibuyaHarajuku cycle 301 shrine APIs missing');
+    }
+    if (Hj.tieOmikuji) {
+      fatal.push('harajuku-system.js: legacy tieOmikuji should be removed under waka omigokoro system');
     }
     const meta = Hj.getMetadata();
 
@@ -7515,7 +7518,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
 
-    // 4. Ema wish list & Omikuji fortune table + en i18n
+    // 4. Ema wish list & Meiji Jingu 30-waka omigokoro table + en i18n
     if (!Array.isArray(meta.emaWishes) || meta.emaWishes.length < 3) {
       fatal.push(`harajuku-system.js: cycle 301 expected >= 3 emaWishes`);
     } else {
@@ -7528,23 +7531,76 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
       }
     }
-    const expectedGrades = ['大吉', '中吉', '小吉', '吉', '末吉', '凶'];
-    const actualGrades = (meta.omikujiTable || []).map((f) => f.gradeJp);
-    for (const g of expectedGrades) {
-      if (!actualGrades.includes(g)) {
-        fatal.push(`harajuku-system.js: cycle 301 omikuji table missing grade ${g}`);
+    const wakaList = meta.wakaTable || [];
+    if (!Array.isArray(wakaList) || wakaList.length !== 30) {
+      fatal.push(`harajuku-system.js: expected exactly 30 waka entries, got ${Array.isArray(wakaList) ? wakaList.length : 'missing'}`);
+    }
+    const seenWakaIds = new Set();
+    const requiredWakaFields = [
+      'id', 'poemJp', 'reading', 'authorJp', 'authorReading', 'authorKo',
+      'translationKo', 'translationEn', 'commentaryKo', 'commentaryEn'
+    ];
+    for (const w of wakaList) {
+      const wid = w && w.id ? w.id : '(missing id)';
+      if (!w || typeof w.id !== 'string' || !/^[a-z][a-z0-9_-]{0,39}$/.test(w.id)) {
+        fatal.push(`harajuku-system.js: waka invalid slug id "${wid}"`);
+      } else if (seenWakaIds.has(w.id)) {
+        fatal.push(`harajuku-system.js: duplicate waka id "${w.id}"`);
+      } else {
+        seenWakaIds.add(w.id);
+      }
+      for (const field of requiredWakaFields) {
+        if (!w || typeof w[field] !== 'string' || !w[field].trim()) {
+          fatal.push(`harajuku-system.js: waka ${wid} missing required field ${field}`);
+        }
+      }
+      const jpLines = String((w && w.poemJp) || '').split('\n');
+      const rdLines = String((w && w.reading) || '').split('\n');
+      if (jpLines.length !== 5 || rdLines.length !== 5 || jpLines.some((l) => !l.trim()) || rdLines.some((l) => !l.trim())) {
+        fatal.push(`harajuku-system.js: waka ${wid} poemJp/reading must each have 5 non-empty lines`);
+      } else {
+        for (let li = 0; li < 5; li++) {
+          checkReading(rdLines[li], `harajuku waka ${wid} line ${li + 1}`);
+          if (!rubyAligns(jpLines[li], rdLines[li])) {
+            fatal.push(`harajuku-system.js: waka ${wid} line ${li + 1} ruby alignment fails ("${jpLines[li]}" / "${rdLines[li]}")`);
+          }
+        }
+      }
+      if (w && w.authorReading) {
+        checkReading(w.authorReading, `harajuku waka ${wid} authorReading`);
+      }
+      if (!Array.isArray(w && w.vocab) || w.vocab.length < 2 || w.vocab.length > 3) {
+        fatal.push(`harajuku-system.js: waka ${wid} vocab must have 2-3 items`);
+      } else {
+        for (const v of w.vocab) {
+          if (!v || !v.word || !v.reading || !v.ko || !v.en
+            || !String(v.word).trim() || !String(v.reading).trim() || !String(v.ko).trim() || !String(v.en).trim()) {
+            fatal.push(`harajuku-system.js: waka ${wid} has incomplete vocab item`);
+          } else {
+            checkReading(v.reading, `harajuku waka ${wid} vocab ${v.word}`);
+            if (!rubyAligns(v.word, v.reading)) {
+              fatal.push(`harajuku-system.js: waka ${wid} vocab ruby alignment fails ("${v.word}" / "${v.reading}")`);
+            }
+          }
+        }
       }
     }
-    for (const f of meta.omikujiTable || []) {
-      if (!f.gradeReading || !f.gradeKo || !f.textJp || !f.textReading || !f.textKo || !f.vocabTip || !(f.weight > 0)) {
-        fatal.push(`harajuku-system.js: cycle 301 omikuji entry ${f.id} incomplete`);
-      }
-      if (!enSrc.includes(JSON.stringify(f.gradeKo)) || !enSrc.includes(JSON.stringify(f.textKo))) {
-        fatal.push(`locales/en.js: cycle 301 missing English translation for omikuji ${f.id}`);
+    for (const key of [
+      '메이지신궁의 오미쿠지에는 길흉 등급 대신 마음을 비추는 와카(和歌)와 풀이가 담겨 있어요. 하루 1회(KST 기준) 뽑아 30수의 와카를 모아보세요.',
+      '새로 모은 와카!',
+      '이미 모은 수예요',
+      '와카 도감 보기',
+      '오늘의 와카 뽑기',
+      '와카 듣기',
+      '해설 · 마음의 한마디',
+      '주요 어휘'
+    ]) {
+      if (!enSrc.includes(JSON.stringify(key))) {
+        fatal.push(`locales/en.js: missing English translation for Meiji Jingu waka UI: ${key}`);
       }
     }
 
-    // 5. Runtime logic stub: ema persistence + omikuji once-per-day + tie
+    // 5. Runtime logic stub: ema persistence + waka omikuji once-per-day + duplicate + legacy migration
     let saveCalls = 0;
     const mockStudy = { profile: {}, saveProfile: () => { saveCalls++; } };
     const e1 = Hj.hangEmaWish('goukaku', { study: mockStudy, dateStr: '2026-12-23' });
@@ -7552,18 +7608,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!e1.ok || e1.totalHung !== 1 || eBad.ok || saveCalls < 1) {
       fatal.push('harajuku-system.js: cycle 301 hangEmaWish logic failed');
     }
-    const o1 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-23', rng: () => 0.99 }); // 凶
-    const o2 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-23', rng: () => 0.01 }); // same day -> locked
-    const o3 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-24', rng: () => 0.01 }); // next day -> 大吉
-    if (!o1.ok || o1.alreadyToday || o1.fortune.gradeJp !== '凶'
-      || !o2.ok || !o2.alreadyToday || o2.fortune.id !== o1.fortune.id
-      || !o3.ok || o3.alreadyToday || o3.fortune.gradeJp !== '大吉') {
-      fatal.push('harajuku-system.js: cycle 301 drawOmikuji once-per-day logic failed');
+    const seqRng = (vals) => { let i = 0; return () => vals[Math.min(i++, vals.length - 1)]; };
+    const o1 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-23', rng: seqRng([0.1, 0.0]) });
+    const o2 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-23', rng: seqRng([0.1, 0.5]) });
+    const o3 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-24', rng: seqRng([0.9, 0.0]) }); // duplicate
+    const o4 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-25', rng: seqRng([0.1, 0.0]) }); // new #2
+    if (!o1.ok || o1.alreadyToday || !o1.isNew || !o1.waka || o1.collectionCount !== 1 || o1.totalCount !== 30
+      || !o2.ok || !o2.alreadyToday || !o2.waka || o2.waka.id !== o1.waka.id
+      || !o3.ok || o3.alreadyToday || o3.isNew || !o3.waka || o3.waka.id !== o1.waka.id || o3.collectionCount !== 1
+      || !o4.ok || o4.alreadyToday || !o4.isNew || !o4.waka || o4.collectionCount !== 2) {
+      fatal.push('harajuku-system.js: waka drawOmikuji once-per-day / collection logic failed');
     }
-    const tieRes = Hj.tieOmikuji({ study: mockStudy, dateStr: '2026-12-24' });
-    if (!tieRes.ok || !tieRes.tied || !mockStudy.profile.harajukuShrine.omikujiLast.tied) {
-      fatal.push('harajuku-system.js: cycle 301 tieOmikuji logic failed');
+    const legacyStudy = {
+      profile: { harajukuShrine: { emaWishes: [], omikujiDate: '2026-12-23', omikujiLast: { gradeId: 'daikichi', tied: true } } },
+      saveProfile() {}
+    };
+    const leg = Hj.drawOmikuji({ study: legacyStudy, dateStr: '2026-12-23', rng: () => 0.1 });
+    if (!leg.ok || !leg.alreadyToday || leg.waka !== null || leg.collectionCount !== 0) {
+      fatal.push('harajuku-system.js: legacy gradeId omikuji migration failed');
     }
+    console.log(`harajuku waka: ${wakaList.length} waka, 150 poem lines & vocab ruby alignment checked`);
   } catch (e) {
     fatal.push(`harajuku: cycle 301 guard threw ${e && e.message}`);
   } finally {

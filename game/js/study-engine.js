@@ -1927,8 +1927,8 @@
       // rewardedLevel, menuRewarded }
       shopRegular: {},
       // Cycle 301: Meiji Jingu (Harajuku) interactive shrine state
-      // (hung ema wishes + once-per-KST-day omikuji draw).
-      harajukuShrine: { emaWishes: [], omikujiDate: '', omikujiLast: null },
+      // (hung ema wishes + once-per-KST-day waka omikuji draw & collection).
+      harajukuShrine: { emaWishes: [], omikujiDate: '', omikujiLast: null, wakaCollection: {} },
       // Cycle 20 NPC affinity: per-shop representative relationship.
       // shopId -> { pts, talks, lastTalkDay, healDay, rewardedLevel }
       npcAffinity: {},
@@ -1993,7 +1993,7 @@
     return out;
   }
   function sanitizeHarajukuShrine(raw) {
-    const out = { emaWishes: [], omikujiDate: '', omikujiLast: null };
+    const out = { emaWishes: [], omikujiDate: '', omikujiLast: null, wakaCollection: {} };
     if (!isPlainObject(raw)) return out;
     if (Array.isArray(raw.emaWishes)) {
       for (const item of raw.emaWishes) {
@@ -2018,9 +2018,22 @@
       out.omikujiDate = raw.omikujiDate;
     }
     if (isPlainObject(raw.omikujiLast)) {
-      const gradeId = cleanSaveText(raw.omikujiLast.gradeId, 40);
-      if (gradeId) {
-        out.omikujiLast = { gradeId, tied: raw.omikujiLast.tied === true };
+      const wakaId = typeof raw.omikujiLast.wakaId === 'string' ? raw.omikujiLast.wakaId.trim() : '';
+      if (/^[a-z][a-z0-9_-]{0,39}$/.test(wakaId)) {
+        out.omikujiLast = { wakaId, isNew: raw.omikujiLast.isNew === true };
+      }
+      // Legacy saves with { gradeId, tied } intentionally leave omikujiLast as null
+      // while preserving omikujiDate (cannot redraw on the same KST day).
+    }
+    if (isPlainObject(raw.wakaCollection)) {
+      let count = 0;
+      for (const [k, v] of Object.entries(raw.wakaCollection)) {
+        if (count >= 30) break;
+        const id = typeof k === 'string' ? k.trim() : '';
+        if (!/^[a-z][a-z0-9_-]{0,39}$/.test(id)) continue;
+        if (typeof v !== 'string' || !parseDateStr(v)) continue;
+        out.wakaCollection[id] = v;
+        count++;
       }
     }
     return out;
