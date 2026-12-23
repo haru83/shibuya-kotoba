@@ -2002,7 +2002,16 @@
         const id = cleanSaveText(item.id, 60);
         if (!id) continue;
         const dateStr = typeof item.dateStr === 'string' && parseDateStr(item.dateStr) ? item.dateStr : '';
-        out.emaWishes.push({ id, dateStr });
+        const entry = { id, dateStr };
+        const text = cleanSaveText(item.text, 120);
+        if (text) entry.text = Array.from(text).slice(0, 60).join('');
+        const nickname = cleanSaveText(item.nickname, 24);
+        if (nickname) entry.nickname = Array.from(nickname).slice(0, 12).join('');
+        if (typeof item.remoteId === 'string'
+          && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.remoteId)) {
+          entry.remoteId = item.remoteId;
+        }
+        out.emaWishes.push(entry);
       }
     }
     if (typeof raw.omikujiDate === 'string' && parseDateStr(raw.omikujiDate)) {

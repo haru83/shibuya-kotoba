@@ -747,7 +747,554 @@
     return OMIKUJI_TABLE.find((f) => f.id === gradeId) || null;
   }
 
-  // Pure ema logic: appends wish (capped at 24), persists in save, updates 3D rack.
+  // Cycle 306: Shared Ema (絵馬) custom writing & Supabase board constants
+  const EMA_TEXT_MAX = 60;
+  const EMA_NICK_MAX = 12;
+  const EMA_PAGE_SIZE = 20;
+  const EMA_COOLDOWN_MS = 60 * 1000; // 1 per minute
+  const EMA_DAILY_CAP = 10; // per KST day
+  const EMA_TIMEOUT_MS = 10000;
+  const EMA_DEFAULT_NICK = '참배객';
+  const EMA_CUSTOM_ACCENTS = [0xf59e0b, 0xf472b6, 0x34d399, 0x60a5fa];
+  const EMA_TOKENS_KEY = 'kotoba_ema_tokens_v1';
+  const EMA_AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1';
+  const EMA_RATE_KEY = 'kotoba_ema_rate_v1';
+  const EMA_NICK_KEY = 'kotoba_ema_nick_v1';
+  const EMA_PROFANITY_WORDS = [
+    '씨발', '시발', '씨팔', '씨이발', '시이발', 'ㅅㅂ', '병신', '개새끼', '새끼야',
+    '좆', '지랄', '니미', '엠창', '썅', '보지', '자지', '섹스',
+    'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dickhead',
+    'pussy', 'nigger', 'faggot', 'whore', 'slut',
+    '死ね', '殺すぞ', 'くそったれ', 'ちくしょう', 'まんこ', 'ちんこ'
+  ];
+
+  let emaScriptVersion = '';
+  try {
+    const vm = typeof document !== 'undefined' && document.currentScript
+      && document.currentScript.src && document.currentScript.src.match(/[?&]v=([^&]+)/);
+    if (vm) emaScriptVersion = '?v=' + vm[1];
+  } catch (e) { /* unversioned */ }
+  let emaSdkPromise = null;
+  let emaSdkAttempt = 0;
+  let emaSupabaseClient = null;
+  let emaBoardClient = null;
+
+  function emaDfCore() {
+    return (window.KotobaDiaryFeed && window.KotobaDiaryFeed.core) || null;
+  }
+
+  function emaMpFilter() {
+    const mp = window.KotobaMultiplayer && window.KotobaMultiplayer.core;
+    return mp && typeof mp.filterProfanity === 'function' ? mp.filterProfanity : null;
+  }
+
+  function emaIsUuid(s) {
+    return typeof s === 'string'
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+  }
+
+  function emaClampGraphemes(s, max) {
+    const core = emaDfCore();
+    if (core && core.clampGraphemes) return core.clampGraphemes(s, max);
+    const str = String(s == null ? '' : s);
+    if (!(max > 0)) return '';
+    const cps = Array.from(str);
+    if (cps.length <= max) return str;
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      let out = '';
+      let used = 0;
+      for (const part of seg.segment(str)) {
+        const n = Array.from(part.segment).length;
+        if (used + n > max) break;
+        out += part.segment;
+        used += n;
+      }
+      return out;
+    }
+    return cps.slice(0, max).join('');
+  }
+
+  function emaMaxLengthUnits(max) {
+    return max > 0 ? Math.floor(max) * 2 : 0;
+  }
+
+  function emaCodePointLen(s) {
+    return Array.from(String(s == null ? '' : s)).length;
+  }
+
+  function emaNormalizeForCheck(raw) {
+    const str = String(raw == null ? '' : raw);
+    let out = '';
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      if ((code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e)
+        || code === 0x2060 || (code >= 0x2066 && code <= 0x2069) || code === 0xfeff) {
+        continue;
+      }
+      if (code >= 0xff01 && code <= 0xff5e) out += String.fromCharCode(code - 0xfee0);
+      else if (code === 0x3000) out += ' ';
+      else out += str[i];
+    }
+    return out.toLowerCase();
+  }
+
+  function emaHasLink(raw) {
+    const norm = emaNormalizeForCheck(raw);
+    if (!norm) return false;
+    if (/(https?:\/\/|www\.|javascript:|data:)/.test(norm)) return true;
+    return /[a-z0-9][a-z0-9-]*\.(com|net|org|io|kr|jp|xyz|top|click|link|site|online|co|me|gg|tv|app|dev|info|biz)([^a-z]|$)/.test(norm);
+  }
+
+  function emaCollapseRepeats(s) {
+    let out = '';
+    for (let i = 0; i < s.length; i++) {
+      if (!out || out[out.length - 1] !== s[i]) out += s[i];
+    }
+    return out;
+  }
+
+  function emaHasProfanity(raw, externalFilterFn) {
+    const str = String(raw == null ? '' : raw);
+    if (!str.trim()) return false;
+    const filterFn = typeof externalFilterFn === 'function' ? externalFilterFn : emaMpFilter();
+    if (filterFn && filterFn(str) !== str) return true;
+    const compact = emaCollapseRepeats(emaNormalizeForCheck(str).replace(/[\s.\-_~*]+/g, ''));
+    for (let i = 0; i < EMA_PROFANITY_WORDS.length; i++) {
+      const w = emaCollapseRepeats(EMA_PROFANITY_WORDS[i].toLowerCase());
+      if (w && compact.indexOf(w) !== -1) return true;
+    }
+    return false;
+  }
+
+  function emaMaskProfanity(raw, externalFilterFn) {
+    const str = String(raw == null ? '' : raw);
+    const filterFn = typeof externalFilterFn === 'function' ? externalFilterFn : emaMpFilter();
+    if (filterFn) return filterFn(str);
+    return emaHasProfanity(str) ? '***' : str;
+  }
+
+  function emaSanitizeText(raw) {
+    return String(raw == null ? '' : raw)
+      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function emaSanitizeNickname(raw) {
+    return String(raw == null ? '' : raw)
+      .replace(/[<>&"'`\\]/g, '')
+      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function validateEmaInput(input, opts) {
+    const cleanText = emaSanitizeText(input && input.text);
+    if (!cleanText) return { ok: false, reason: 'empty' };
+    const textLen = emaCodePointLen(cleanText);
+    if (textLen > EMA_TEXT_MAX) {
+      return { ok: false, reason: 'too_long', max: EMA_TEXT_MAX, length: textLen };
+    }
+    const rawNick = emaSanitizeNickname(input && input.nickname);
+    const cleanNick = rawNick ? emaClampGraphemes(rawNick, EMA_NICK_MAX).trim() : EMA_DEFAULT_NICK;
+    const filterFn = opts && opts.filterFn;
+    if (emaHasLink(cleanText) || emaHasLink(cleanNick)) {
+      return { ok: false, reason: 'link' };
+    }
+    if (emaHasProfanity(cleanText, filterFn) || emaHasProfanity(cleanNick, filterFn)) {
+      return { ok: false, reason: 'profanity' };
+    }
+    return { ok: true, text: cleanText, nickname: cleanNick || EMA_DEFAULT_NICK };
+  }
+
+  function checkEmaRateLimit(rateState, nowMs, dateStr) {
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+    const st = rateState && typeof rateState === 'object' ? rateState : {};
+    const lastAt = typeof st.lastAt === 'number' && Number.isFinite(st.lastAt) ? st.lastAt : 0;
+    const sameDay = st.dateStr === dateStr;
+    const count = sameDay && typeof st.count === 'number' && Number.isFinite(st.count) ? st.count : 0;
+    if (lastAt > 0 && now >= lastAt && now - lastAt < EMA_COOLDOWN_MS) {
+      return {
+        ok: false,
+        reason: 'cooldown',
+        retryAfterSec: Math.max(1, Math.ceil((EMA_COOLDOWN_MS - (now - lastAt)) / 1000))
+      };
+    }
+    if (count >= EMA_DAILY_CAP) {
+      return { ok: false, reason: 'daily_cap', limit: EMA_DAILY_CAP };
+    }
+    return { ok: true, count };
+  }
+
+  function recordEmaRate(rateState, nowMs, dateStr) {
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+    const st = rateState && typeof rateState === 'object' ? rateState : {};
+    const prevCount = st.dateStr === dateStr && typeof st.count === 'number' && Number.isFinite(st.count)
+      ? st.count : 0;
+    return { lastAt: now, dateStr, count: prevCount + 1 };
+  }
+
+  function emaLoadJson(key, fallback) {
+    try {
+      if (typeof localStorage === 'undefined') return fallback;
+      const v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v == null ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function emaSaveJson(key, value) {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) { /* private mode / quota */ }
+  }
+
+  function emaDefaultRateStore() {
+    return {
+      get: () => emaLoadJson(EMA_RATE_KEY, {}),
+      set: (val) => emaSaveJson(EMA_RATE_KEY, val)
+    };
+  }
+
+  function emaRandomToken() {
+    const core = emaDfCore();
+    if (core && core.randomToken) return core.randomToken();
+    const bytes = new Uint8Array(24);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 24; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(bytes).map((b) => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+  }
+
+  function emaSha256Hex(text) {
+    const core = emaDfCore();
+    if (core && core.sha256Hex) return core.sha256Hex(text);
+    const subtle = typeof crypto !== 'undefined' && crypto.subtle;
+    if (!subtle) return Promise.reject(new Error('crypto unavailable'));
+    return subtle.digest('SHA-256', new TextEncoder().encode(text))
+      .then((buf) => Array.from(new Uint8Array(buf))
+        .map((b) => ('0' + b.toString(16)).slice(-2)).join(''));
+  }
+
+  function emaGetAuthorSecret() {
+    let s = null;
+    try {
+      if (typeof localStorage !== 'undefined') s = localStorage.getItem(EMA_AUTHOR_SECRET_KEY);
+    } catch (e) { /* ignore */ }
+    if (!s || s.length < 16) {
+      s = emaRandomToken();
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(EMA_AUTHOR_SECRET_KEY, s);
+      } catch (e) { /* ignore */ }
+    }
+    return s;
+  }
+
+  function emaLoadOwnTokens() {
+    const m = emaLoadJson(EMA_TOKENS_KEY, {});
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  }
+
+  function emaSaveOwnToken(id, token) {
+    if (!emaIsUuid(id) || !token) return;
+    const m = emaLoadOwnTokens();
+    m[id] = token;
+    const keys = Object.keys(m);
+    if (keys.length > 200) {
+      keys.slice(0, keys.length - 200).forEach((k) => { delete m[k]; });
+    }
+    emaSaveJson(EMA_TOKENS_KEY, m);
+  }
+
+  function emaRemoveOwnToken(id) {
+    const m = emaLoadOwnTokens();
+    if (id in m) {
+      delete m[id];
+      emaSaveJson(EMA_TOKENS_KEY, m);
+    }
+  }
+
+  function emaGetDefaultNickname() {
+    if (window.KotobaMultiplayer && typeof window.KotobaMultiplayer.getNickname === 'function') {
+      const mpNick = emaSanitizeNickname(window.KotobaMultiplayer.getNickname());
+      if (mpNick) return emaClampGraphemes(mpNick, EMA_NICK_MAX).trim();
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = emaSanitizeNickname(localStorage.getItem(EMA_NICK_KEY));
+        if (saved) return emaClampGraphemes(saved, EMA_NICK_MAX).trim();
+      }
+    } catch (e) { /* ignore */ }
+    return EMA_DEFAULT_NICK;
+  }
+
+  function emaHasMpNickname() {
+    return !!(window.KotobaMultiplayer && typeof window.KotobaMultiplayer.getNickname === 'function'
+      && emaSanitizeNickname(window.KotobaMultiplayer.getNickname()));
+  }
+
+  function emaIsMissingSchema(error) {
+    const core = emaDfCore();
+    if (core && core.isMissingSchema) return core.isMissingSchema(error);
+    if (!error) return false;
+    const code = String(error.code || '');
+    const msg = String(error.message || '');
+    return code === '42P01' || code === 'PGRST205' || code === 'PGRST202'
+      || /does not exist|could not find the table|schema cache/i.test(msg);
+  }
+
+  function emaIsRateLimited(error) {
+    if (!error) return false;
+    return /rate_limited/i.test(String(error.message || ''));
+  }
+
+  function emaIsContentBlocked(error) {
+    if (!error) return false;
+    return /content_blocked/i.test(String(error.message || ''));
+  }
+
+  function emaWithTimeout(promise, ms) {
+    const core = emaDfCore();
+    if (core && core.withTimeout) return core.withTimeout(promise, ms);
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const e = new Error('timeout');
+        e.code = 'timeout';
+        reject(e);
+      }, ms);
+    });
+    return Promise.race([promise, timeout]).then(
+      (v) => { clearTimeout(timer); return v; },
+      (e) => { clearTimeout(timer); throw e; }
+    );
+  }
+
+  function emaIsTimeout(error) {
+    return !!(error && (error.code === 'timeout' || error.message === 'timeout'));
+  }
+
+  function emaValidCursor(cursor) {
+    return !!cursor && emaIsUuid(cursor.id)
+      && typeof cursor.createdAt === 'string'
+      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/.test(cursor.createdAt);
+  }
+
+  function emaCursorFilter(cursor) {
+    const core = emaDfCore();
+    if (core && core.cursorFilter) return core.cursorFilter(cursor);
+    if (!emaValidCursor(cursor)) return null;
+    const ts = '"' + cursor.createdAt + '"';
+    return 'created_at.lt.' + ts + ',and(created_at.eq.' + ts + ',id.lt.' + cursor.id + ')';
+  }
+
+  function emaMergePage(existing, page) {
+    const seen = {};
+    const out = [];
+    (existing || []).concat(page || []).forEach((row) => {
+      if (!row || !row.id || seen[row.id]) return;
+      seen[row.id] = 1;
+      out.push(row);
+    });
+    return out;
+  }
+
+  function emaDecodeRow(raw, filterFn) {
+    if (!raw || typeof raw !== 'object' || !emaIsUuid(raw.id)) return null;
+    const text = emaClampGraphemes(emaMaskProfanity(emaSanitizeText(raw.text), filterFn), EMA_TEXT_MAX).trim();
+    if (!text) return null;
+    const rawNick = emaSanitizeNickname(raw.nickname);
+    const nick = rawNick
+      ? emaClampGraphemes(emaMaskProfanity(rawNick, filterFn), EMA_NICK_MAX).trim()
+      : EMA_DEFAULT_NICK;
+    return {
+      id: raw.id,
+      text,
+      nickname: nick || EMA_DEFAULT_NICK,
+      createdAt: typeof raw.created_at === 'string' ? raw.created_at : ''
+    };
+  }
+
+  function EmaBoardClient(opts) {
+    const o = opts || {};
+    this.client = o.client;
+    this.hashFn = o.hashFn || emaSha256Hex;
+    this.filterFn = o.filterFn || null;
+    this.timeoutMs = o.timeoutMs || EMA_TIMEOUT_MS;
+    this.pageSize = o.pageSize || EMA_PAGE_SIZE;
+  }
+
+  EmaBoardClient.prototype._fail = function (error) {
+    if (emaIsTimeout(error)) return { ok: false, reason: 'timeout', error };
+    if (emaIsMissingSchema(error)) return { ok: false, reason: 'preparing', error };
+    if (emaIsRateLimited(error)) return { ok: false, reason: 'rate', error };
+    if (emaIsContentBlocked(error)) return { ok: false, reason: 'blocked', error };
+    return { ok: false, reason: 'error', error };
+  };
+
+  EmaBoardClient.prototype.fetchPage = function (cursor) {
+    const self = this;
+    if (!this.client) return Promise.resolve({ ok: false, reason: 'offline' });
+    let query;
+    try {
+      query = this.client.from('ema_board')
+        .select('id,text,nickname,created_at')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false });
+    } catch (e) {
+      return Promise.resolve(self._fail(e));
+    }
+    const filter = emaCursorFilter(cursor);
+    if (filter) query = query.or(filter);
+    return emaWithTimeout(
+      query.limit(this.pageSize + 1)
+        .then((res) => {
+          if (res.error) return self._fail(res.error);
+          const raw = res.data || [];
+          const hasMore = raw.length > self.pageSize;
+          const pageRows = raw.slice(0, self.pageSize);
+          const last = pageRows[pageRows.length - 1];
+          const nextCursor = last ? { createdAt: last.created_at, id: last.id } : null;
+          const items = pageRows.map((r) => emaDecodeRow(r, self.filterFn)).filter(Boolean);
+          return { ok: true, items, hasMore, nextCursor };
+        })
+        .catch((e) => self._fail(e)),
+      this.timeoutMs
+    ).catch((e) => self._fail(e));
+  };
+
+  EmaBoardClient.prototype.postEma = function (entry, authorToken) {
+    const self = this;
+    const v = validateEmaInput(entry, { filterFn: this.filterFn });
+    if (!v.ok) return Promise.resolve(v);
+    if (!authorToken || String(authorToken).length < 16) {
+      return Promise.resolve({ ok: false, reason: 'invalid' });
+    }
+    if (!this.client) return Promise.resolve({ ok: false, reason: 'offline' });
+    return emaWithTimeout(
+      Promise.resolve()
+        .then(() => self.hashFn(authorToken))
+        .then((hash) => self.client.from('ema_board').insert({
+          text: v.text,
+          nickname: v.nickname,
+          author_token_hash: hash
+        }).select('id,text,nickname,created_at').single())
+        .then((res) => {
+          if (res && res.error) return self._fail(res.error);
+          const item = emaDecodeRow(res && res.data, self.filterFn);
+          return { ok: true, item };
+        })
+        .catch((e) => self._fail(e)),
+      this.timeoutMs
+    ).catch((e) => self._fail(e));
+  };
+
+  EmaBoardClient.prototype.deleteEma = function (emaId, authorToken) {
+    const self = this;
+    if (!emaIsUuid(emaId) || !authorToken || String(authorToken).length < 16) {
+      return Promise.resolve({ ok: false, reason: 'invalid' });
+    }
+    if (!this.client) return Promise.resolve({ ok: false, reason: 'offline' });
+    return emaWithTimeout(
+      this.client.rpc('delete_ema', { p_id: emaId, p_token: authorToken })
+        .then((res) => {
+          if (res.error) return self._fail(res.error);
+          return { ok: true, removed: res.data === true };
+        })
+        .catch((e) => self._fail(e)),
+      this.timeoutMs
+    ).catch((e) => self._fail(e));
+  };
+
+  function emaLoadSupabaseSdk() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    if (emaSdkPromise) return emaSdkPromise;
+    if (typeof document === 'undefined' || !document.head) {
+      return Promise.reject(new Error('no dom'));
+    }
+    emaSdkPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      let settled = false;
+      const timer = setTimeout(() => fail(new Error('timeout')), EMA_TIMEOUT_MS);
+      function fail(err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        emaSdkPromise = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(err);
+      }
+      s.src = 'js/lib/supabase.min.js' + emaScriptVersion
+        + (emaSdkAttempt ? (emaScriptVersion ? '&r=' : '?r=') + emaSdkAttempt : '');
+      emaSdkAttempt++;
+      s.async = true;
+      s.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      s.onerror = () => fail(new Error('supabase sdk load failed'));
+      document.head.appendChild(s);
+    });
+    return emaSdkPromise;
+  }
+
+  function emaIsConfigured() {
+    const cfg = window.KotobaMultiplayerConfig || {};
+    return !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+  }
+
+  function ensureEmaBoardClient() {
+    if (emaBoardClient) return Promise.resolve(emaBoardClient);
+    if (!emaIsConfigured()) return Promise.reject(new Error('unconfigured'));
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return Promise.reject(new Error('offline'));
+    }
+    const cfg = window.KotobaMultiplayerConfig;
+    return emaLoadSupabaseSdk().then(() => {
+      if (!emaSupabaseClient) {
+        emaSupabaseClient = window.supabase.createClient(
+          cfg.supabaseUrl,
+          cfg.supabaseAnonKey,
+          { auth: { persistSession: false, autoRefreshToken: false } }
+        );
+      }
+      emaBoardClient = new EmaBoardClient({
+        client: emaSupabaseClient,
+        filterFn: emaMpFilter()
+      });
+      return emaBoardClient;
+    });
+  }
+
+  function resolveLocalEmaEntry(entry) {
+    if (!entry || typeof entry !== 'object') return null;
+    const wish = getWishById(entry.id);
+    const text = (typeof entry.text === 'string' && entry.text.trim())
+      ? entry.text.trim()
+      : (wish ? `${wish.jp} (${wish.ko})` : String(entry.id || ''));
+    if (!text) return null;
+    const nickname = (typeof entry.nickname === 'string' && entry.nickname.trim())
+      ? entry.nickname.trim()
+      : EMA_DEFAULT_NICK;
+    return {
+      id: entry.remoteId || `local-${entry.id}-${entry.dateStr || ''}`,
+      remoteId: entry.remoteId || null,
+      text,
+      nickname,
+      dateStr: entry.dateStr || '',
+      isLocal: true
+    };
+  }
+
+  // Pure ema logic: appends preset wish (capped at 24), persists in save, updates 3D rack.
+  // Preserved backward-compatibly for cycle 301 callers & tests.
   function hangEmaWish(wishId, opts) {
     const wish = getWishById(wishId);
     if (!wish) return { ok: false, error: 'unknown_wish' };
@@ -765,6 +1312,45 @@
       dateStr,
       totalHung: st.emaWishes.length,
       hungIds: st.emaWishes.map((e) => e.id)
+    };
+  }
+
+  // Cycle 306: custom free-text ema hang + validation + local rate limit + local save persist.
+  function hangCustomEma(input, opts) {
+    const o = opts || {};
+    const v = validateEmaInput(input, { filterFn: o.filterFn });
+    if (!v.ok) return v;
+    const nowMs = typeof o.now === 'number' && Number.isFinite(o.now) ? o.now : Date.now();
+    const dateStr = o.dateStr || getKstDateStr(nowMs);
+    const rateStore = o.rateStore || emaDefaultRateStore();
+    if (!o.skipRateLimit) {
+      const rateRes = checkEmaRateLimit(rateStore.get(), nowMs, dateStr);
+      if (!rateRes.ok) return rateRes;
+    }
+    const study = o.study ? o.study : window.KotobaStudy;
+    const st = getShrineState(study);
+    const preset = input && input.presetId ? getWishById(input.presetId) : null;
+    const entry = {
+      id: preset ? preset.id : 'custom',
+      dateStr,
+      text: v.text,
+      nickname: v.nickname
+    };
+    if (st.emaWishes.length >= 24) st.emaWishes.shift();
+    st.emaWishes.push(entry);
+    persistShrineState(study);
+    const newestIdx = st.emaWishes.length - 1;
+    syncPlayerEmaPlaques(st, newestIdx);
+    if (!o.skipRateLimit) {
+      rateStore.set(recordEmaRate(rateStore.get(), nowMs, dateStr));
+    }
+    return {
+      ok: true,
+      entry,
+      preset,
+      dateStr,
+      index: newestIdx,
+      totalHung: st.emaWishes.length
     };
   }
 
@@ -849,7 +1435,7 @@
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       emaDynamicMesh.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(wish ? wish.accent : 0xf472b6);
+      colTmp.setHex(wish ? wish.accent : EMA_CUSTOM_ACCENTS[i % EMA_CUSTOM_ACCENTS.length]);
       emaDynamicMesh.setColorAt(i, colTmp);
     }
     emaDynamicMesh.count = list.length;
@@ -867,6 +1453,118 @@
     omikujiTiedMesh.count = Math.min(24, omikujiTiedBaseCount + extra);
   }
 
+  function formatEmaDate(isoOrDate) {
+    if (!isoOrDate) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) return isoOrDate;
+    const d = new Date(isoOrDate);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(
+      window.KotobaI18n && window.KotobaI18n.locale === 'en' ? 'en-US' : 'ko-KR'
+    );
+  }
+
+  function emaReasonMessage(res) {
+    if (!res) return '';
+    if (res.reason === 'empty') return tKo('에마에 적을 소원을 입력해 주세요.');
+    if (res.reason === 'too_long') return tKo(`에마 소원은 최대 ${EMA_TEXT_MAX}자까지 적을 수 있어요.`);
+    if (res.reason === 'link') return tKo('링크(URL)는 입력할 수 없어요.');
+    if (res.reason === 'profanity' || res.reason === 'blocked') return tKo('부적절한 표현은 입력할 수 없어요.');
+    if (res.reason === 'cooldown') {
+      return tKo(`에마는 1분에 한 번 걸 수 있어요. (${res.retryAfterSec || 60}초 후 다시 시도해 주세요)`);
+    }
+    if (res.reason === 'daily_cap') return tKo(`하루 최대 ${EMA_DAILY_CAP}개의 에마를 걸 수 있어요.`);
+    if (res.reason === 'rate') return tKo('잠시 후 다시 시도해 주세요.');
+    return tKo('소원판에 연결하지 못했어요. 내 기기에만 저장되었습니다.');
+  }
+
+  // XSS-safe DOM builder for shared & local ema board cards (textContent only, never innerHTML).
+  function renderEmaBoardList(container, items, opts) {
+    if (!container) return;
+    const o = opts || {};
+    const ownTokens = o.ownTokens || {};
+    container.textContent = '';
+
+    if (o.notice) {
+      const noticeEl = document.createElement('div');
+      noticeEl.className = 'shrine-ema-notice';
+      noticeEl.textContent = tKo(o.notice);
+      container.appendChild(noticeEl);
+    }
+
+    if (o.loading) {
+      const loadEl = document.createElement('div');
+      loadEl.className = 'shrine-ema-empty';
+      loadEl.textContent = tKo('모두의 에마를 불러오는 중이에요…');
+      container.appendChild(loadEl);
+      return;
+    }
+
+    const list = Array.isArray(items) ? items : [];
+    if (!list.length) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'shrine-ema-empty';
+      emptyEl.textContent = tKo('아직 걸린 에마가 없어요. 첫 소원을 걸어보세요!');
+      container.appendChild(emptyEl);
+      return;
+    }
+
+    const cardsWrap = document.createElement('div');
+    cardsWrap.className = 'shrine-ema-board-cards';
+    for (const item of list) {
+      if (!item || !item.text) continue;
+      const card = document.createElement('div');
+      card.className = 'shrine-ema-card' + (item.isLocal ? ' is-local' : '');
+
+      const textEl = document.createElement('div');
+      textEl.className = 'shrine-ema-card-text';
+      textEl.textContent = item.text;
+      card.appendChild(textEl);
+
+      const meta = document.createElement('div');
+      meta.className = 'shrine-ema-card-meta';
+
+      const nickEl = document.createElement('span');
+      nickEl.className = 'shrine-ema-card-nick';
+      nickEl.textContent = item.nickname || EMA_DEFAULT_NICK;
+      meta.appendChild(nickEl);
+
+      if (item.isLocal) {
+        const localTag = document.createElement('span');
+        localTag.className = 'shrine-ema-card-tag';
+        localTag.textContent = tKo('내 기기');
+        meta.appendChild(localTag);
+      }
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'shrine-ema-card-date';
+      dateEl.textContent = formatEmaDate(item.createdAt || item.dateStr || '');
+      meta.appendChild(dateEl);
+
+      if (!item.isLocal && ownTokens[item.id] && typeof o.onDelete === 'function') {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'shrine-ema-del-btn';
+        delBtn.textContent = tKo('삭제');
+        delBtn.addEventListener('click', () => o.onDelete(item.id, ownTokens[item.id], delBtn));
+        meta.appendChild(delBtn);
+      }
+
+      card.appendChild(meta);
+      cardsWrap.appendChild(card);
+    }
+    container.appendChild(cardsWrap);
+
+    if (o.hasMore && typeof o.onLoadMore === 'function') {
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'shrine-action-btn shrine-ema-more-btn';
+      moreBtn.disabled = !!o.loadingMore;
+      moreBtn.textContent = o.loadingMore ? tKo('불러오는 중이에요…') : tKo('이전 에마 더 보기');
+      moreBtn.addEventListener('click', () => o.onLoadMore());
+      container.appendChild(moreBtn);
+    }
+  }
+
   function openEmaModal() {
     const dialog = document.getElementById('shrine-dialog');
     const titleEl = document.getElementById('shrine-dialog-title');
@@ -874,51 +1572,383 @@
     if (!dialog || !body) return;
     if (titleEl) titleEl.textContent = tKo('메이지신궁 · 에마 소원 걸기 (絵馬)');
 
-    const render = (justHung) => {
+    let selectedPresetId = null;
+    let boardSeq = 0;
+    const boardState = {
+      status: 'loading', // 'loading' | 'ready' | 'offline' | 'preparing'
+      items: [],
+      hasMore: false,
+      nextCursor: null,
+      loadingMore: false
+    };
+
+    body.textContent = '';
+
+    // 1. Intro note
+    const noteEl = document.createElement('p');
+    noteEl.className = 'shrine-note';
+    noteEl.textContent = tKo('나만의 소원을 나무판(絵馬・えま)에 직접 적어 걸어보세요. 아래 일본어 예시를 누르면 입력창에 채워지고 읽기와 뜻을 배울 수 있어요.');
+    body.appendChild(noteEl);
+
+    // 2. Preset learning templates (fill input + speak JP)
+    const presetLabel = document.createElement('div');
+    presetLabel.className = 'shrine-ema-section-label';
+    presetLabel.textContent = tKo('소원 표현 예시 (누르면 입력창에 채워져요)');
+    body.appendChild(presetLabel);
+
+    const presetList = document.createElement('div');
+    presetList.className = 'shrine-ema-list shrine-ema-presets';
+    for (const w of EMA_WISHES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shrine-ema-btn';
+      btn.dataset.wish = w.id;
+      const jpRuby = buildRubyText(w.jp, w.reading);
+      btn.innerHTML = `<span class="shrine-ema-main">`
+        + `<span class="shrine-ema-jp">${jpRuby}</span>`
+        + `<span class="shrine-ema-ko">${escHtml(tKo(w.ko))} (${escHtml(w.reading)})</span>`
+        + `<span class="shrine-ema-nuance">${escHtml(tKo(w.nuance))}</span>`
+        + `</span>`
+        + `<span class="shrine-ema-badge">${escHtml(tKo('예시 넣기'))}</span>`;
+      presetList.appendChild(btn);
+    }
+    body.appendChild(presetList);
+
+    // 3. Custom Ema writing form
+    const compose = document.createElement('div');
+    compose.className = 'shrine-ema-compose';
+
+    const textarea = document.createElement('textarea');
+    textarea.className = 'shrine-ema-input';
+    textarea.rows = 2;
+    textarea.maxLength = emaMaxLengthUnits(EMA_TEXT_MAX);
+    textarea.placeholder = tKo('소원을 자유롭게 적어보세요 (일본어·한국어·영어, 최대 60자)');
+    textarea.setAttribute('aria-label', tKo('에마 소원 입력'));
+    textarea.setAttribute('autocomplete', 'off');
+    textarea.setAttribute('spellcheck', 'false');
+    compose.appendChild(textarea);
+
+    const metaRow = document.createElement('div');
+    metaRow.className = 'shrine-ema-meta-row';
+
+    const nickWrap = document.createElement('label');
+    nickWrap.className = 'shrine-ema-nick-wrap';
+    const nickLbl = document.createElement('span');
+    nickLbl.className = 'shrine-ema-nick-label';
+    nickLbl.textContent = tKo('작성자');
+    nickWrap.appendChild(nickLbl);
+
+    const nickInput = document.createElement('input');
+    nickInput.type = 'text';
+    nickInput.className = 'shrine-ema-nick-input';
+    nickInput.maxLength = emaMaxLengthUnits(EMA_NICK_MAX);
+    nickInput.value = emaGetDefaultNickname();
+    nickInput.placeholder = tKo('닉네임 (최대 12자)');
+    nickInput.setAttribute('aria-label', tKo('닉네임'));
+    nickInput.setAttribute('autocomplete', 'off');
+    if (emaHasMpNickname()) {
+      nickInput.readOnly = true;
+      nickInput.classList.add('is-synced');
+    }
+    nickWrap.appendChild(nickInput);
+    metaRow.appendChild(nickWrap);
+
+    const counterEl = document.createElement('span');
+    counterEl.className = 'shrine-ema-counter';
+    counterEl.textContent = `0 / ${EMA_TEXT_MAX}`;
+    metaRow.appendChild(counterEl);
+    compose.appendChild(metaRow);
+
+    const privacyEl = document.createElement('p');
+    privacyEl.className = 'shrine-ema-privacy';
+    privacyEl.textContent = tKo('※ 이름·연락처 등 개인정보는 입력하지 마세요. 걸어둔 에마는 다른 방문객에게도 보입니다.');
+    compose.appendChild(privacyEl);
+
+    const feedbackEl = document.createElement('div');
+    feedbackEl.className = 'shrine-ema-feedback';
+    feedbackEl.style.display = 'none';
+    compose.appendChild(feedbackEl);
+
+    const submitRow = document.createElement('div');
+    submitRow.className = 'shrine-actions';
+    const hangBtn = document.createElement('button');
+    hangBtn.type = 'button';
+    hangBtn.className = 'shrine-action-btn primary';
+    hangBtn.textContent = tKo('에마 걸기');
+    submitRow.appendChild(hangBtn);
+    compose.appendChild(submitRow);
+    body.appendChild(compose);
+
+    // 4. Shared Ema Board section
+    const boardSection = document.createElement('div');
+    boardSection.className = 'shrine-ema-board';
+    const boardHead = document.createElement('div');
+    boardHead.className = 'shrine-ema-board-head';
+    const boardTitle = document.createElement('span');
+    boardTitle.className = 'shrine-ema-board-title';
+    boardTitle.textContent = tKo('모두의 에마 소원판');
+    boardHead.appendChild(boardTitle);
+
+    const refreshBtn = document.createElement('button');
+    refreshBtn.type = 'button';
+    refreshBtn.className = 'shrine-ema-refresh-btn';
+    refreshBtn.textContent = tKo('새로고침');
+    boardHead.appendChild(refreshBtn);
+    boardSection.appendChild(boardHead);
+
+    const boardListEl = document.createElement('div');
+    boardListEl.className = 'shrine-ema-board-list';
+    boardSection.appendChild(boardListEl);
+    body.appendChild(boardSection);
+
+    const footEl = document.createElement('p');
+    footEl.className = 'shrine-status-foot';
+    body.appendChild(footEl);
+
+    const updateFooter = () => {
       const st = getShrineState();
-      const hungSet = new Set((st.emaWishes || []).map((e) => e.id));
-      const note = justHung
-        ? `「${justHung.jp}」 에마를 소원판에 걸었어요! (${justHung.reading} · ${justHung.ko})`
-        : '소원을 담아 나무판(絵馬・えま)을 걸어보세요. 소원을 고르면 일본어 읽기와 뜻을 배울 수 있어요.';
+      footEl.textContent = st.emaWishes.length
+        ? tKo(`현재 걸어둔 에마: ${st.emaWishes.length}개`)
+        : tKo('아직 걸어둔 에마가 없어요. 첫 소원을 걸어보세요!');
+    };
 
-      const rows = EMA_WISHES.map((w) => {
-        const isHung = hungSet.has(w.id);
-        const jpRuby = buildRubyText(w.jp, w.reading);
-        const badge = isHung ? tKo('걸어둠 ✓') : tKo('소원 걸기');
-        return `<button type="button" class="shrine-ema-btn${isHung ? ' hung' : ''}" data-wish="${w.id}">`
-          + `<span class="shrine-ema-main">`
-          + `<span class="shrine-ema-jp">${jpRuby}</span>`
-          + `<span class="shrine-ema-ko">${escHtml(tKo(w.ko))} (${escHtml(w.reading)})</span>`
-          + `<span class="shrine-ema-nuance">${escHtml(tKo(w.nuance))}</span>`
-          + `</span>`
-          + `<span class="shrine-ema-badge">${escHtml(badge)}</span>`
-          + `</button>`;
-      }).join('');
+    const showFeedback = (msg, isError) => {
+      if (!msg) {
+        feedbackEl.style.display = 'none';
+        feedbackEl.textContent = '';
+        return;
+      }
+      feedbackEl.style.display = 'block';
+      feedbackEl.className = 'shrine-ema-feedback' + (isError ? ' is-error' : ' is-ok');
+      feedbackEl.textContent = msg;
+    };
 
-      const foot = st.emaWishes.length
-        ? `현재 걸어둔 에마: ${st.emaWishes.length}개`
-        : '아직 걸어둔 에마가 없어요. 첫 소원을 걸어보세요!';
+    const updateCounter = () => {
+      const len = emaCodePointLen(emaSanitizeText(textarea.value));
+      counterEl.textContent = `${len} / ${EMA_TEXT_MAX}`;
+      counterEl.classList.toggle('over', len > EMA_TEXT_MAX);
+    };
 
-      body.innerHTML = `<p class="shrine-note">${escHtml(tKo(note))}</p>`
-        + `<div class="shrine-ema-list">${rows}</div>`
-        + `<p class="shrine-status-foot">${escHtml(tKo(foot))}</p>`;
+    const getLocalFallbackItems = () => {
+      const st = getShrineState();
+      return (st.emaWishes || []).slice().reverse().map(resolveLocalEmaEntry).filter(Boolean);
+    };
 
-      body.querySelectorAll('.shrine-ema-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.wish;
-          const res = hangEmaWish(id);
-          if (!res.ok) return;
-          if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
-          speakJapanese(res.wish.jp, null);
-          if (window.KotobaGame && window.KotobaGame.showToast) {
-            window.KotobaGame.showToast(`에마 걸기 완료! ${res.wish.jp}(${res.wish.reading}) — ${res.wish.ko}`, 4200);
-          }
-          render(res.wish);
-        });
+    const renderBoard = () => {
+      updateFooter();
+      if (boardState.status === 'loading') {
+        renderEmaBoardList(boardListEl, [], { loading: true });
+        return;
+      }
+      if (boardState.status === 'offline' || boardState.status === 'preparing') {
+        const notice = boardState.status === 'preparing'
+          ? '공유 소원판을 준비 중이어서 내 기기에만 저장돼요.'
+          : '공유 소원판에 연결할 수 없어 내 기기에만 저장돼요.';
+        renderEmaBoardList(boardListEl, getLocalFallbackItems(), { notice });
+        return;
+      }
+      renderEmaBoardList(boardListEl, boardState.items, {
+        ownTokens: emaLoadOwnTokens(),
+        hasMore: boardState.hasMore,
+        loadingMore: boardState.loadingMore,
+        onLoadMore: loadMoreBoard,
+        onDelete: handleDeleteOwn
       });
     };
 
-    render(null);
+    const refreshBoard = () => {
+      const seq = ++boardSeq;
+      boardState.status = 'loading';
+      boardState.hasMore = false;
+      boardState.nextCursor = null;
+      boardState.loadingMore = false;
+      renderBoard();
+      ensureEmaBoardClient()
+        .then((client) => client.fetchPage())
+        .then((res) => {
+          if (seq !== boardSeq) return;
+          if (res.ok) {
+            boardState.status = 'ready';
+            boardState.items = res.items;
+            boardState.hasMore = !!res.hasMore;
+            boardState.nextCursor = res.nextCursor || null;
+          } else {
+            boardState.status = res.reason === 'preparing' ? 'preparing' : 'offline';
+            boardState.items = [];
+          }
+          renderBoard();
+        })
+        .catch(() => {
+          if (seq !== boardSeq) return;
+          boardState.status = 'offline';
+          boardState.items = [];
+          renderBoard();
+        });
+    };
+
+    const loadMoreBoard = () => {
+      if (boardState.loadingMore || !boardState.hasMore || !boardState.nextCursor) return;
+      boardState.loadingMore = true;
+      renderBoard();
+      const seq = boardSeq;
+      const cursor = boardState.nextCursor;
+      ensureEmaBoardClient()
+        .then((client) => client.fetchPage(cursor))
+        .then((res) => {
+          boardState.loadingMore = false;
+          if (seq !== boardSeq) return;
+          if (res.ok) {
+            boardState.items = emaMergePage(boardState.items, res.items);
+            boardState.hasMore = !!res.hasMore;
+            boardState.nextCursor = res.nextCursor || null;
+          } else if (window.KotobaGame && window.KotobaGame.showToast) {
+            window.KotobaGame.showToast(tKo('이전 에마를 불러오지 못했어요.'), 3200);
+          }
+          renderBoard();
+        })
+        .catch(() => {
+          boardState.loadingMore = false;
+          if (seq !== boardSeq) return;
+          renderBoard();
+        });
+    };
+
+    const handleDeleteOwn = (emaId, token, btnEl) => {
+      if (btnEl) btnEl.disabled = true;
+      ensureEmaBoardClient()
+        .then((client) => client.deleteEma(emaId, token))
+        .then((res) => {
+          if (res.ok && res.removed) {
+            emaRemoveOwnToken(emaId);
+            boardState.items = boardState.items.filter((it) => it.id !== emaId);
+            const st = getShrineState();
+            const idx = (st.emaWishes || []).findIndex((e) => e.remoteId === emaId);
+            if (idx >= 0) {
+              st.emaWishes.splice(idx, 1);
+              persistShrineState();
+              syncPlayerEmaPlaques(st);
+            }
+            if (window.KotobaGame && window.KotobaGame.showToast) {
+              window.KotobaGame.showToast(tKo('내 에마를 삭제했어요.'), 3000);
+            }
+            renderBoard();
+          } else {
+            if (btnEl) btnEl.disabled = false;
+            if (window.KotobaGame && window.KotobaGame.showToast) {
+              window.KotobaGame.showToast(tKo('에마를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'), 3200);
+            }
+          }
+        })
+        .catch(() => {
+          if (btnEl) btnEl.disabled = false;
+        });
+    };
+
+    // Event wiring
+    presetList.querySelectorAll('.shrine-ema-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const wish = getWishById(btn.dataset.wish);
+        if (!wish) return;
+        selectedPresetId = wish.id;
+        textarea.value = wish.jp;
+        updateCounter();
+        showFeedback('', false);
+        presetList.querySelectorAll('.shrine-ema-btn').forEach((b) => {
+          b.classList.toggle('selected', b === btn);
+        });
+        speakJapanese(wish.jp, null);
+        textarea.focus();
+      });
+    });
+
+    textarea.addEventListener('input', () => {
+      updateCounter();
+      showFeedback('', false);
+      if (selectedPresetId) {
+        const w = getWishById(selectedPresetId);
+        if (!w || textarea.value.trim() !== w.jp) {
+          selectedPresetId = null;
+          presetList.querySelectorAll('.shrine-ema-btn').forEach((b) => b.classList.remove('selected'));
+        }
+      }
+    });
+
+    nickInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault();
+        textarea.focus();
+      }
+    });
+
+    refreshBtn.addEventListener('click', () => refreshBoard());
+
+    hangBtn.addEventListener('click', () => {
+      const nickVal = nickInput.value;
+      if (!nickInput.readOnly) {
+        const cleanN = emaSanitizeNickname(nickVal);
+        if (cleanN) {
+          try { localStorage.setItem(EMA_NICK_KEY, emaClampGraphemes(cleanN, EMA_NICK_MAX).trim()); } catch (e) { /* ignore */ }
+        }
+      }
+      const res = hangCustomEma({
+        text: textarea.value,
+        nickname: nickVal,
+        presetId: selectedPresetId
+      });
+      if (!res.ok) {
+        showFeedback(emaReasonMessage(res), true);
+        return;
+      }
+
+      if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
+      if (/[\u3040-\u30ff\u3400-\u9fff]/.test(res.entry.text)) {
+        speakJapanese(res.entry.text, null);
+      }
+      if (window.KotobaGame && window.KotobaGame.showToast) {
+        window.KotobaGame.showToast(tKo(`에마를 걸었어요! 「${res.entry.text}」`), 4000);
+      }
+
+      showFeedback(tKo('에마를 소원판에 걸었어요!'), false);
+      textarea.value = '';
+      selectedPresetId = null;
+      presetList.querySelectorAll('.shrine-ema-btn').forEach((b) => b.classList.remove('selected'));
+      updateCounter();
+      updateFooter();
+      if (boardState.status === 'offline' || boardState.status === 'preparing') {
+        renderBoard();
+      }
+
+      // Fire-and-forget post to shared Supabase ema_board (local hang already succeeded)
+      const authorToken = emaGetAuthorSecret();
+      const localEntryRef = res.entry;
+      ensureEmaBoardClient()
+        .then((client) => client.postEma({ text: localEntryRef.text, nickname: localEntryRef.nickname }, authorToken))
+        .then((postRes) => {
+          if (postRes.ok && postRes.item) {
+            emaSaveOwnToken(postRes.item.id, authorToken);
+            localEntryRef.remoteId = postRes.item.id;
+            persistShrineState();
+            boardState.status = 'ready';
+            boardState.items = emaMergePage([postRes.item], boardState.items);
+            renderBoard();
+          } else if (postRes.reason === 'preparing' || postRes.reason === 'offline'
+            || postRes.reason === 'timeout' || postRes.reason === 'error') {
+            boardState.status = postRes.reason === 'preparing' ? 'preparing' : 'offline';
+            renderBoard();
+          } else if (postRes.reason === 'blocked' || postRes.reason === 'rate') {
+            if (window.KotobaGame && window.KotobaGame.showToast) {
+              window.KotobaGame.showToast(emaReasonMessage(postRes), 3500);
+            }
+          }
+        })
+        .catch(() => {
+          boardState.status = 'offline';
+          renderBoard();
+        });
+    });
+
+    updateFooter();
+    refreshBoard();
     if (!dialog.open) dialog.showModal();
   }
 
@@ -2858,6 +3888,27 @@
     tieOmikuji,
     openEmaModal,
     openOmikujiModal,
+    // Cycle 306: Custom Ema & shared Supabase board APIs (also stub-testable)
+    hangCustomEma,
+    validateEmaInput,
+    checkEmaRateLimit,
+    recordEmaRate,
+    resolveLocalEmaEntry,
+    renderEmaBoardList,
+    EmaBoardClient,
+    emaCore: {
+      TEXT_MAX: EMA_TEXT_MAX,
+      NICK_MAX: EMA_NICK_MAX,
+      PAGE_SIZE: EMA_PAGE_SIZE,
+      COOLDOWN_MS: EMA_COOLDOWN_MS,
+      DAILY_CAP: EMA_DAILY_CAP,
+      hasLink: emaHasLink,
+      hasProfanity: emaHasProfanity,
+      decodeRow: emaDecodeRow,
+      cursorFilter: emaCursorFilter,
+      mergePage: emaMergePage,
+      isMissingSchema: emaIsMissingSchema
+    },
     isActive: () => active,
     getStats: () => (buildStats ? { ...buildStats } : null),
     getMetadata: () => ({
