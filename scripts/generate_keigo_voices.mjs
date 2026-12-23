@@ -39,7 +39,15 @@
  * (never logged), ffmpeg loudnorm to 96k MP3.
  *
  *   node scripts/generate_keigo_voices.mjs [--dry-run] [--force]
- *        [--limit N] [--tier 0|1|2] [--concurrency N]
+ *        [--limit N] [--tier 0|1|2] [--concurrency N] [--missing-audio]
+ *
+ * --missing-audio (cycle 293): only turns whose keigo.json
+ * audioFiles entry is null (e.g. cycle 292 rewrote 22 duplicate
+ * lines and nulled their audio so stale recordings would not play
+ * the old sentence). Those turns are force-regenerated with the
+ * lesson's fixed speaker voice and audioFiles is relinked on
+ * success. Without this flag the manifest still says ok for the
+ * old recording, so a plain run skips them forever.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -61,6 +69,7 @@ const argVal = (name, dflt) => {
 };
 const DRY_RUN = args.includes("--dry-run");
 const FORCE = args.includes("--force");
+const MISSING_AUDIO = args.includes("--missing-audio");
 const LIMIT = Number(argVal("--limit", "0")) || 0;
 const TIER_ONLY = argVal("--tier", null);
 const CONCURRENCY = Math.max(1, Number(argVal("--concurrency", "4")) || 4);
@@ -134,6 +143,7 @@ function buildTasks(lessons) {
         voice: voices.get(turn.speaker),
         tier,
         text: turn.text,
+        audioMissing: !(lesson.audioFiles && lesson.audioFiles[i]),
         outPath: path.join(OUT, file),
       });
     });
@@ -301,6 +311,9 @@ async function main() {
     `(tier0=${byTier[0]}, tier1=${byTier[1]}, tier2=${byTier[2]}) model=${GEMINI_TTS_MODEL} ===`);
   console.log(`voice turns: ${Object.entries(byVoice).map(([v, n]) => `${v}=${n}`).join(", ")}`);
   if (DRY_RUN) {
+    const missing = tasks.filter((t) => t.audioMissing);
+    console.log(`missing-audio turns: ${missing.length}`);
+    for (const t of missing) console.log(`  ${t.file} ${t.speaker}->${t.voice} ${t.text}`);
     for (const lesson of lessons.slice(0, 3)) {
       console.log(lesson.id, [...assignVoices(lesson).entries()].map(([s, v]) => `${s}->${v}`).join(", "));
     }
@@ -312,13 +325,16 @@ async function main() {
     process.exit(1);
   }
   if (TIER_ONLY !== null) tasks = tasks.filter((t) => t.tier === Number(TIER_ONLY));
+  if (MISSING_AUDIO) tasks = tasks.filter((t) => t.audioMissing);
   fs.mkdirSync(OUT, { recursive: true });
 
   const queue = [];
   let skipped = 0;
   for (const task of tasks) {
     const prev = manifest.turns[task.file];
-    const done = !FORCE && prev?.status === "ok" && prev.voice === task.voice &&
+    // --missing-audio turns hold a stale recording of the old line:
+    // never treat them as done, always re-synthesize the new text.
+    const done = !FORCE && !MISSING_AUDIO && prev?.status === "ok" && prev.voice === task.voice &&
       fs.existsSync(task.outPath) && fs.statSync(task.outPath).size > 2500;
     if (done) skipped++;
     else queue.push(task);
@@ -339,6 +355,15 @@ async function main() {
         const bytes = await synth(task);
         generated++;
         record(task, "ok", { bytes });
+        if (MISSING_AUDIO) {
+          const lesson = lessons[task.lessonIdx];
+          if (!Array.isArray(lesson.audioFiles)) lesson.audioFiles = [];
+          lesson.audioFiles[task.turn] = `assets/audio/keigo/${task.file}`;
+          const tmpData = `${DATA}.tmp`;
+          // keigo.json ships compact (one line); keep that format.
+          fs.writeFileSync(tmpData, JSON.stringify(lessons));
+          fs.renameSync(tmpData, DATA);
+        }
       } catch (err) {
         failed++;
         record(task, "failed", { error: String(err.message).slice(0, 300) });

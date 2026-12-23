@@ -1069,18 +1069,24 @@
     const hasAudio = !isCat; // cycle 180: TTS fallback when no MP3
     el.className = 'ped-chat-bubble' + (isCat ? ' cat-bubble' : ' has-listen');
     const spkIco = window.KotobaIcon ? window.KotobaIcon('volume') : '🔊';
+    // Cycle 293: furigana on the sentence itself (engine index),
+    // consistent with quest/pet dialogue surfaces.
+    const Study = window.KotobaStudy;
+    const jpHtml = (Study && Study.annotateKanjiHtml)
+      ? Study.annotateKanjiHtml(line.jp, Study.profile.pitchAccentOn)
+      : line.jp;
     if (hasAudio) {
       el.innerHTML = `
         <div class="ped-bubble-row">
           <div class="ped-bubble-texts">
-            <span class="ped-chat-jp">${line.jp}</span>
+            <span class="ped-chat-jp">${jpHtml}</span>
             <span class="ped-chat-ko">${line.ko}</span>
           </div>
           <button type="button" class="ped-listen-btn" aria-label="성우 음성 듣기" title="성우 음성 듣기">${spkIco}</button>
         </div>
       `;
     } else {
-      el.innerHTML = `<span class="ped-chat-jp">${line.jp}</span><span class="ped-chat-ko">${line.ko}</span>`;
+      el.innerHTML = `<span class="ped-chat-jp">${jpHtml}</span><span class="ped-chat-ko">${line.ko}</span>`;
     }
     el.style.display = 'none';
     bubbleLayer.appendChild(el);

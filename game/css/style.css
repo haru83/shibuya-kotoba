@@ -285,12 +285,8 @@ ruby rt {
 }
 .psb-jp {
   font-size: 13px;
+  line-height: 1.8;
 }
-.psb-read {
-  font-size: 10px;
-  line-height: 1.2;
-}
-body:not(.furigana-on) .psb-read { display: none; }
 .psb-ko {
   font-size: 11px;
   line-height: 1.25;
@@ -311,7 +307,6 @@ body:not(.furigana-on) .psb-read { display: none; }
   border-bottom-color: #fbbf24;
 }
 .theme-night .psb-jp { color: #f8fafc; }
-.theme-night .psb-read { color: #fde047; }
 .theme-night .psb-ko { color: #cbd5e1; }
 .theme-night .psb-tip { background: rgba(251, 191, 36, 0.2); color: #fde68a; }
 
@@ -2236,8 +2231,7 @@ body:not(.theme-night) .rpg-passive-banner {
   padding: 3px 10px;
   border-radius: 999px;
 }
-.story-jp { margin: 2px 0 0; }
-.story-read { margin: 0; }
+.story-jp { margin: 2px 0 0; line-height: 1.9; }
 .story-ko { margin: 0; }
 .story-prompt { margin: 0; font-weight: 900; }
 .story-progress { font-weight: 800; }
@@ -4434,7 +4428,6 @@ body .story-choice {
   box-shadow: 0 3px 0 rgba(146, 116, 72, 0.18);
 }
 body .story-choice-jp { font-family: var(--font-jp); font-weight: 800; line-height: 1.5; }
-body .story-choice-read { color: var(--matcha-deep); font-weight: 700; }
 body .story-choice-ko { color: var(--ink-soft); line-height: 1.55; }
 body .ending-stats > div {
   background: var(--paper-2);

@@ -142,12 +142,23 @@
     if (bubbleEl) {
       const tipHtml = line.tip ? `<span class="psb-tip">${line.tip}</span>` : '';
       const spkIco = window.KotobaIcon ? window.KotobaIcon('volume') : '🔊';
+      // Cycle 293: reading as ruby on the sentence itself, not a
+      // duplicate reading line below (same as quest story scenes).
+      const Study = window.KotobaStudy;
+      // Pet readings cover only the key phrase, so exact alignment
+      // often fails; fall back to the engine kanji index annotator.
+      let jpHtml = line.ja;
+      if (Study && Study.buildRubyHtml && line.reading) {
+        jpHtml = Study.buildRubyHtml(line.ja, line.reading, Study.profile.pitchAccentOn);
+      }
+      if (Study && Study.annotateKanjiHtml && !jpHtml.includes('<ruby')) {
+        jpHtml = Study.annotateKanjiHtml(line.ja, Study.profile.pitchAccentOn);
+      }
       bubbleEl.innerHTML = `
         <div class="psb-top-row">
-          <span class="psb-jp">${line.ja}</span>
+          <span class="psb-jp">${jpHtml}</span>
           <button type="button" class="pet-listen-btn" aria-label="성우 음성 다시 듣기" title="다시 듣기">${spkIco}</button>
         </div>
-        <span class="psb-read">${line.reading || ''}</span>
         <span class="psb-ko">${line.ko}</span>
         ${tipHtml}
       `;

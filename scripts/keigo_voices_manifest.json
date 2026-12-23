@@ -302,12 +302,12 @@
   "meeting-room_2.mp3": {
    "lesson": "meeting-room",
    "turn": 2,
-   "speaker": "곰",
+   "speaker": "총무 직원 곰",
    "voice": "Charon",
    "tier": 0,
    "status": "ok",
-   "bytes": 47853,
-   "updatedAt": "2026-12-21T02:02:43.221Z"
+   "bytes": 57645,
+   "updatedAt": "2026-12-23T02:59:39.664Z"
   },
   "signature_0.mp3": {
    "lesson": "signature",
@@ -856,8 +856,8 @@
    "voice": "Charon",
    "tier": 0,
    "status": "ok",
-   "bytes": 47565,
-   "updatedAt": "2026-12-21T02:03:58.305Z"
+   "bytes": 59085,
+   "updatedAt": "2026-12-23T02:59:40.433Z"
   },
   "bank-transaction_4.mp3": {
    "lesson": "bank-transaction",
@@ -1126,8 +1126,8 @@
    "voice": "Leda",
    "tier": 0,
    "status": "ok",
-   "bytes": 44973,
-   "updatedAt": "2026-12-21T02:23:54.218Z"
+   "bytes": 46989,
+   "updatedAt": "2026-12-23T02:59:47.757Z"
   },
   "permission-request_4.mp3": {
    "lesson": "permission-request",
@@ -1206,8 +1206,8 @@
    "voice": "Charon",
    "tier": 0,
    "status": "ok",
-   "bytes": 76653,
-   "updatedAt": "2026-12-21T02:04:53.411Z"
+   "bytes": 39213,
+   "updatedAt": "2026-12-23T02:59:42.868Z"
   },
   "new-year-greeting_4.mp3": {
    "lesson": "new-year-greeting",
@@ -1366,8 +1366,8 @@
    "voice": "Leda",
    "tier": 0,
    "status": "ok",
-   "bytes": 44973,
-   "updatedAt": "2026-12-21T02:23:53.475Z"
+   "bytes": 56493,
+   "updatedAt": "2026-12-23T02:59:39.634Z"
   },
   "lost-property_0.mp3": {
    "lesson": "lost-property",
@@ -1422,12 +1422,12 @@
   "excuse-me-pass_2.mp3": {
    "lesson": "excuse-me-pass",
    "turn": 2,
-   "speaker": "곰",
+   "speaker": "통근객 곰",
    "voice": "Charon",
    "tier": 0,
    "status": "ok",
-   "bytes": 35469,
-   "updatedAt": "2026-12-21T02:05:13.824Z"
+   "bytes": 80973,
+   "updatedAt": "2026-12-23T02:59:45.001Z"
   },
   "excuse-me-pass_3.mp3": {
    "lesson": "excuse-me-pass",
@@ -1576,8 +1576,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 47853,
-   "updatedAt": "2026-12-21T02:05:27.084Z"
+   "bytes": 53325,
+   "updatedAt": "2026-12-23T02:59:44.450Z"
   },
   "client-visit_4.mp3": {
    "lesson": "client-visit",
@@ -1616,8 +1616,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 75789,
-   "updatedAt": "2026-12-21T02:05:31.172Z"
+   "bytes": 62253,
+   "updatedAt": "2026-12-23T02:59:47.029Z"
   },
   "client-visit_3.mp3": {
    "lesson": "client-visit",
@@ -1826,8 +1826,8 @@
    "voice": "Leda",
    "tier": 1,
    "status": "ok",
-   "bytes": 77229,
-   "updatedAt": "2026-12-21T02:05:50.756Z"
+   "bytes": 40365,
+   "updatedAt": "2026-12-23T02:59:57.684Z"
   },
   "farewell-party_1.mp3": {
    "lesson": "farewell-party",
@@ -1926,8 +1926,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 41229,
-   "updatedAt": "2026-12-21T02:05:58.729Z"
+   "bytes": 42669,
+   "updatedAt": "2026-12-23T02:59:48.672Z"
   },
   "meeting-scheduling_4.mp3": {
    "lesson": "meeting-scheduling",
@@ -2466,8 +2466,8 @@
    "voice": "Leda",
    "tier": 1,
    "status": "ok",
-   "bytes": 74925,
-   "updatedAt": "2026-12-21T02:07:06.487Z"
+   "bytes": 27693,
+   "updatedAt": "2026-12-23T02:59:58.477Z"
   },
   "client-feedback_4.mp3": {
    "lesson": "client-feedback",
@@ -2626,8 +2626,8 @@
    "voice": "Leda",
    "tier": 1,
    "status": "ok",
-   "bytes": 79245,
-   "updatedAt": "2026-12-21T02:07:24.770Z"
+   "bytes": 36333,
+   "updatedAt": "2026-12-23T02:59:51.493Z"
   },
   "post-office_0.mp3": {
    "lesson": "post-office",
@@ -2856,8 +2856,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 49869,
-   "updatedAt": "2026-12-21T02:07:59.445Z"
+   "bytes": 50445,
+   "updatedAt": "2026-12-23T02:59:55.552Z"
   },
   "car-rental_3.mp3": {
    "lesson": "car-rental",
@@ -3106,8 +3106,8 @@
    "voice": "Leda",
    "tier": 1,
    "status": "ok",
-   "bytes": 33165,
-   "updatedAt": "2026-12-21T02:24:06.355Z"
+   "bytes": 36909,
+   "updatedAt": "2026-12-23T02:59:51.962Z"
   },
   "clothing-alteration_2.mp3": {
    "lesson": "clothing-alteration",
@@ -3426,8 +3426,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 112365,
-   "updatedAt": "2026-12-21T02:09:04.021Z"
+   "bytes": 39213,
+   "updatedAt": "2026-12-23T02:59:55.540Z"
   },
   "tour-guide_1.mp3": {
    "lesson": "tour-guide",
@@ -3726,8 +3726,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 60813,
-   "updatedAt": "2026-12-21T02:09:28.178Z"
+   "bytes": 54189,
+   "updatedAt": "2026-12-23T02:59:59.467Z"
   },
   "graduation-congratulation_4.mp3": {
    "lesson": "graduation-congratulation",
@@ -3996,8 +3996,8 @@
    "voice": "Leda",
    "tier": 1,
    "status": "ok",
-   "bytes": 56205,
-   "updatedAt": "2026-12-21T02:09:48.303Z"
+   "bytes": 55629,
+   "updatedAt": "2026-12-23T03:00:08.631Z"
   },
   "tea-ceremony_3.mp3": {
    "lesson": "tea-ceremony",
@@ -4086,8 +4086,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 71469,
-   "updatedAt": "2026-12-21T02:09:56.540Z"
+   "bytes": 34893,
+   "updatedAt": "2026-12-23T03:00:01.268Z"
   },
   "reunion-greeting_0.mp3": {
    "lesson": "reunion-greeting",
@@ -4547,7 +4547,7 @@
    "tier": 1,
    "status": "ok",
    "bytes": 59949,
-   "updatedAt": "2026-12-21T02:10:44.138Z"
+   "updatedAt": "2026-12-23T03:00:04.782Z"
   },
   "parent-teacher_4.mp3": {
    "lesson": "parent-teacher",
@@ -4616,8 +4616,8 @@
    "voice": "Leda",
    "tier": 1,
    "status": "ok",
-   "bytes": 80685,
-   "updatedAt": "2026-12-21T02:10:53.282Z"
+   "bytes": 72045,
+   "updatedAt": "2026-12-23T03:00:06.288Z"
   },
   "training-request_2.mp3": {
    "lesson": "training-request",
@@ -4886,8 +4886,8 @@
    "voice": "Leda",
    "tier": 1,
    "status": "ok",
-   "bytes": 61389,
-   "updatedAt": "2026-12-21T02:24:18.845Z"
+   "bytes": 53325,
+   "updatedAt": "2026-12-23T03:00:02.371Z"
   },
   "charity-donation_1.mp3": {
    "lesson": "charity-donation",
@@ -4946,8 +4946,8 @@
    "voice": "Charon",
    "tier": 1,
    "status": "ok",
-   "bytes": 46413,
-   "updatedAt": "2026-12-21T02:11:31.471Z"
+   "bytes": 23085,
+   "updatedAt": "2026-12-23T03:00:04.760Z"
   },
   "neighbor-intro_1.mp3": {
    "lesson": "neighbor-intro",
@@ -13090,5 +13090,5 @@
    "updatedAt": "2026-12-21T02:22:46.971Z"
   }
  },
- "updatedAt": "2026-12-21T02:24:31.882Z"
+ "updatedAt": "2026-12-23T03:00:08.631Z"
 }

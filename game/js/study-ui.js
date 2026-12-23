@@ -17,6 +17,36 @@
       ? Study.annotateKanjiHtml(text, Study.profile.pitchAccentOn)
       : Study.escapeHtml(text);
   }
+  // Cycle 293 (user report): quest story lines showed the sentence
+  // plain, then the whole reading again in a separate block below.
+  // Put the reading on the sentence itself as ruby (exact authored
+  // reading via buildRubyHtml alignment), like keigo dialogue.
+  function sentenceRubyHtml(text, reading) {
+    if (reading && Study.buildRubyHtml) {
+      const html = Study.buildRubyHtml(text, reading, Study.profile.pitchAccentOn);
+      // Alignment can fail on a partial reading; fall back to the
+      // index annotator so kanji still get furigana.
+      if (html.includes('<ruby') || !/[一-龯㐀-䶿々ヶ]/.test(String(text || ''))) return html;
+    }
+    return quizTextHtml(text);
+  }
+  // Quest-board jpPrompt carries inline parenthetical readings
+  // (代々木公園(よよぎこうえん)); render those as ruby on the word
+  // instead of a bracketed second reading in the sentence.
+  function promptRubyHtml(text) {
+    const str = String(text == null ? '' : text);
+    const re = /([一-龯㐀-䶿々ヶぁ-んァ-ヶー]+)\(([ぁ-んァ-ヶー]+)\)/g;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      out += quizTextHtml(str.slice(last, m.index));
+      out += sentenceRubyHtml(m[1], m[2]);
+      last = m.index + m[0].length;
+    }
+    out += quizTextHtml(str.slice(last));
+    return out;
+  }
   // Cycle 292: explanation list rendering. quizExplanationExtras
   // emits structured lines (section title, then ・ items); render
   // them as a heading + list instead of one running line. Plain
@@ -4786,8 +4816,7 @@
           <div class="story-choices">
             ${choice.options.map((o, i) => `
               <button type="button" class="story-choice" data-i="${i}">
-                <span class="story-choice-jp">${Study.escapeHtml(o.jp)}</span>
-                <span class="story-choice-read">${Study.escapeHtml(o.reading || '')}</span>
+                <span class="story-choice-jp">${sentenceRubyHtml(o.jp, o.reading)}</span>
                 <span class="story-choice-ko">${Study.escapeHtml(o.ko || '')}</span>
               </button>`).join('')}
           </div>
@@ -4817,8 +4846,7 @@
         <div class="story-scene" role="group" aria-label="퀘스트 이야기">
           <div class="story-title">${Study.escapeHtml(opts.title || '')}</div>
           <div class="story-speaker">${Study.escapeHtml(line.speaker || '')}</div>
-          <p class="story-jp">${Study.escapeHtml(line.jp || '')}</p>
-          <p class="story-read">${Study.escapeHtml(line.reading || '')}</p>
+          <p class="story-jp">${sentenceRubyHtml(line.jp || '', line.reading)}</p>
           <p class="story-ko">${Study.escapeHtml(line.ko || '')}</p>
           <div class="story-btn-row">
             <button type="button" class="mini-pill-btn" id="story-tts">${ico('volume')} 듣기</button>
@@ -4982,7 +5010,7 @@
               <strong>${Study.escapeHtml(q.title)}</strong>
               <span class="mini-tag ${q.ready ? 'gold' : ''}">${typeLabel[q.type] || q.type} · ${q.ready ? '완료 가능' : '진행 중'}</span>
             </div>
-            <div class="rpg-jp-quote">${Study.escapeHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
+            <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
             <div class="card-ex">${Study.escapeHtml(q.descKo)}</div>
             <div class="rpg-obj-list">
               ${q.progress.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}
@@ -5024,7 +5052,7 @@
               <strong>${Study.escapeHtml(q.title)}</strong>
               <span class="mini-tag ${pv && pv.readyOnAccept ? 'gold' : ''}">${typeLabel[q.type] || q.type}${pv && pv.readyOnAccept ? ' · 즉시 완료 가능' : ''}</span>
             </div>
-            <div class="rpg-jp-quote">${Study.escapeHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
+            <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
             <div class="card-ex">${Study.escapeHtml(q.giverName)} — ${Study.escapeHtml(q.descKo)}</div>
             ${pv ? `<div class="rpg-obj-list">${pv.objectives.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}</div>` : ''}
             ${q.hintKo ? `<div class="card-ex quest-preview-line">${ico('star')} ${Study.escapeHtml(q.hintKo)}</div>` : ''}

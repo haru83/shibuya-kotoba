@@ -8,7 +8,7 @@
    Warnings (report only): stored answer-position bias (runtime
    shuffles every path since cycle 23), duplicate headwords/meanings
    (runtime distractor picker excludes both). */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6690,6 +6690,48 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game/js/study-engine.js: cycle 292 explanation list rows missing');
   }
   console.log('cycle 292 dialogue-coherence guard checked');
+}
+
+// Cycle 293: voiced dialogue + ruby-on-sentence (user report: the
+// cycle 292 rewritten commuter line had no studio voice, and quest
+// dialogue repeated the whole reading in a separate block below).
+// Every keigo turn must link an existing MP3 (null audioFiles was
+// the cycle 292 stopgap), and sentence surfaces must not render a
+// duplicate reading line (story-read / story-choice-read / psb-read).
+{
+  const keigo = JSON.parse(readFileSync(join(root, 'game/data/keigo.json'), 'utf8'));
+  for (const lesson of keigo) {
+    (lesson.dialogue || []).forEach((turn, i) => {
+      const audio = lesson.audioFiles && lesson.audioFiles[i];
+      if (!audio) {
+        fatal.push(`keigo.json: cycle 293 ${lesson.id} turn ${i} has no audio file`);
+      } else if (!existsSync(join(root, 'game', audio))) {
+        fatal.push(`keigo.json: cycle 293 ${lesson.id} turn ${i} audio missing on disk: ${audio}`);
+      }
+    });
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ['function sentenceRubyHtml(text, reading)',
+    'function promptRubyHtml(text)',
+    'sentenceRubyHtml(line.jp', 'sentenceRubyHtml(o.jp, o.reading)',
+    'promptRubyHtml(q.jpPrompt)']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 293 marker missing ${marker}`);
+  }
+  for (const banned of ['class="story-read"', 'class="story-choice-read"']) {
+    if (ui.includes(banned)) fatal.push(`game/js/study-ui.js: cycle 293 duplicate reading line ${banned}`);
+  }
+  const pet = readFileSync(join(root, 'game/js/pet-system.js'), 'utf8');
+  if (!pet.includes('Study.buildRubyHtml(line.ja, line.reading')) {
+    fatal.push('game/js/pet-system.js: cycle 293 pet bubble ruby missing');
+  }
+  if (pet.includes('class="psb-read"')) {
+    fatal.push('game/js/pet-system.js: cycle 293 duplicate reading line psb-read');
+  }
+  const gen = readFileSync(join(root, 'scripts/generate_keigo_voices.mjs'), 'utf8');
+  if (!gen.includes('--missing-audio')) {
+    fatal.push('scripts/generate_keigo_voices.mjs: cycle 293 --missing-audio missing');
+  }
+  console.log('cycle 293 voiced-dialogue + ruby guard checked');
 }
 
 if (warn.length) {
