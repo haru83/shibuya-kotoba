@@ -6734,6 +6734,99 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 293 voiced-dialogue + ruby guard checked');
 }
 
+// Cycle 294: wrong quiz-option furigana (user report: commuter quiz
+// option 少し通していただけますか showed 通=つう while the dialogue
+// above it read とお). First-wins indexing let one context-bound
+// reading claim a surface other data reads differently. Conflicting
+// surfaces now drop out of the index and okurigana stem entries
+// (通し=とおし, 分か=わか) carry the context reading. Run the real
+// engine against shipped data: the reported sentence and its
+// context-bound neighbours must annotate correctly, and the
+// authored-vs-auto mismatch audit must stay far below the
+// pre-fix 274 keigo lines.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['const ambiguous = new Set()',
+    'const addStem = (text, ruby, nextText)']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 294 marker missing ${marker}`);
+  }
+  const savedWindow = globalThis.window;
+  globalThis.window = globalThis;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.CustomEvent = class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } };
+  globalThis.addEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.document = { addEventListener: () => {}, hidden: false, visibilityState: 'visible' };
+  try {
+    eval(engine);
+    const S = globalThis.KotobaStudy;
+    const load = (p) => JSON.parse(readFileSync(join(root, 'game/data', p), 'utf8'));
+    S.db.vocab = load('vocab.json').words || [];
+    S.db.grammar = load('grammar.json').items || [];
+    S.db.idioms = load('idioms.json').items || [];
+    S.db.animeQuotes = load('anime_quotes.json').items || [];
+    S.db.keigo = load('keigo.json');
+    S.db.diaries = load('diaries.json');
+    const rubyOf = (html, surface) => {
+      const m = html.match(new RegExp(`<ruby[^>]*>${surface}<rt>([^<]+)</rt></ruby>`));
+      return m ? m[1] : null;
+    };
+    const cases = [
+      ['恐れ入りますが、少し通していただけますか？', '通', 'とお'],
+      ['分かりました', '分', 'わ'],
+      ['入れてください', '入', 'い'],
+      ['行います', '行', 'おこな'],
+      ['行きます', '行', 'い'],
+      ['降りる時は', '降', 'お'],
+      ['いつ頃から', '頃', 'ごろ'],
+      ['ご用意できます', '用意', 'ようい'],
+      ['何なりと', '何', 'なん'],
+      ['鋭い意見', '鋭', 'するど'],
+      ['私どもが', '私', 'わたくし'],
+      ['急いでおります', '急', 'いそ'],
+      ['急に', '急', 'きゅう'],
+      ['冷たい水', '水', 'みず'],
+      ['曲がってください', '曲', 'ま'],
+    ];
+    for (const [text, surface, reading] of cases) {
+      const got = rubyOf(S.annotateKanjiHtml(text, false), surface);
+      if (got !== reading) {
+        fatal.push(`study-engine: cycle 294 ${text} ${surface}=${got} want ${reading}`);
+      }
+    }
+    // 入りました must never read 入=い (はい is correct; plain is OK).
+    if (rubyOf(S.annotateKanjiHtml('入りました', false), '入') === 'い') {
+      fatal.push('study-engine: cycle 294 入りました read as い');
+    }
+    const rubyPairs = (html) => [...html.matchAll(/<ruby[^>]*>([^<]+)<rt>([^<]+)<\/rt><\/ruby>/g)]
+      .map((m) => [m[1], m[2]]);
+    let mismatch = 0;
+    for (const lesson of S.db.keigo) {
+      for (const line of lesson.dialogue || []) {
+        const authored = new Map();
+        for (const [t, r] of rubyPairs(S.buildRubyHtml(line.text, line.pronunciation, false))) {
+          if (!authored.has(t)) authored.set(t, new Set());
+          authored.get(t).add(r);
+        }
+        for (const [t, r] of rubyPairs(S.annotateKanjiHtml(line.text, false))) {
+          if (authored.has(t) && !authored.get(t).has(r)) { mismatch++; break; }
+        }
+      }
+    }
+    // Remaining mismatches are mostly authored-alignment artifacts
+    // (ruby carrying punctuation, お-prefix splits like 送=く vs
+    // おく, segmentation differences); 67 at cycle 294.
+    if (mismatch > 75) {
+      fatal.push(`study-engine: cycle 294 keigo authored-vs-auto mismatch ${mismatch} lines (>75, pre-fix 274)`);
+    }
+  } catch (e) {
+    fatal.push(`study-engine: cycle 294 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+  }
+  console.log('cycle 294 quiz-furigana reading guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

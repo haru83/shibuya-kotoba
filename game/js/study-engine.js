@@ -888,12 +888,59 @@
       return kanjiIndexCache.index;
     }
     const index = new Map();
+    // Cycle 294 (user report): the commuter quiz option
+    // 少し通していただけますか got 通=つう (from a diary token
+    // 交通-style reading) instead of とお, while the dialogue
+    // above it showed the authored reading. First-wins indexing
+    // let one context-bound reading claim a surface that other
+    // shipped data reads differently (通 = つう/とお/かよ,
+    // 分 = ぷん/わ, 入 = い/はい...). A surface with conflicting
+    // readings is ambiguous: drop it rather than guess (no
+    // furigana beats wrong furigana). The stem entries below
+    // (通し=とおし, 分か=わか) keep the common verb/adjective
+    // contexts covered with the reading their okurigana proves.
+    const ambiguous = new Set();
     const add = (word, reading) => {
       const w = String(word || '').trim();
       const r = String(reading || '').trim();
       if (!w || !r || w === r || !KANJI_RE.test(w)) return;
       if (!/^[ぁ-んァ-ヶー]+$/.test(r)) return;
-      if (!index.has(w)) index.set(w, r);
+      if (ambiguous.has(w)) return;
+      const prev = index.get(w);
+      if (prev === undefined) index.set(w, r);
+      else if (prev !== r) {
+        index.delete(w); ambiguous.add(w);
+        // A stem conflict (降り=おり/ふり, 張っ=はっ/ぱっ) proves
+        // the bare kanji is context-bound too: drop its entry so
+        // 降りる never falls back to 降=ふ.
+        const chars = [...w];
+        if (chars.length >= 2 && KANJI_RE.test(chars[0])
+          && /^[ぁ-んァ-ヶー]$/.test(chars[1])) {
+          index.delete(chars[0]);
+          ambiguous.add(chars[0]);
+        }
+      }
+    };
+    // Stem entry: kanji segment + the okurigana kana after it.
+    // The kana pins the reading (通して -> 通し=とおし,
+    // 分かります -> 分か=わか, 入りました -> 入り=はいり vs
+    // 入れて -> 入れ=いれ), so longest-match picks the reading
+    // this context actually uses. Two kana are added as well:
+    // one kana sometimes still collides (分かり vs 分かち,
+    // 降りる=おりる vs 降り出す=ふりだす) and the longer stem
+    // is the one the conjugation proves.
+    const addStem = (text, ruby, nextText) => {
+      // Only a leading kana run counts as okurigana.
+      const lead = [];
+      for (const c of [...String(nextText || '')]) {
+        if (lead.length >= 2 || !/^[ぁ-んァ-ヶー]$/.test(c)) break;
+        lead.push(c);
+      }
+      if (!lead.length) return;
+      add(text + lead[0], ruby + lead[0]);
+      if (lead.length === 2) {
+        add(text + lead.join(''), ruby + lead.join(''));
+      }
     };
     const addAligned = (text, pronunciation) => {
       if (!text || !pronunciation) return;
@@ -901,11 +948,14 @@
       if (!segs) return;
       // Segment-derived single-kanji readings are context-bound
       // (解 = と in 解く, かい in 了解): only multi-char segments
-      // are safe dictionary entries. Authored headwords below may
-      // still be single kanji.
-      for (const seg of segs) {
-        if (seg.ruby && [...seg.text].length >= 2) add(seg.text, seg.ruby);
-      }
+      // are safe bare entries; single kanji enter via their
+      // okurigana stem instead.
+      segs.forEach((seg, i) => {
+        if (!seg.ruby) return;
+        if ([...seg.text].length >= 2) add(seg.text, seg.ruby);
+        const next = segs[i + 1];
+        if (next && !next.ruby) addStem(seg.text, seg.ruby, next.text);
+      });
     };
     for (const v of db.vocab || []) {
       add(v.word, v.reading);
@@ -920,7 +970,16 @@
       for (const v of q.vocabulary || []) add(v.word, v.reading);
     }
     for (const d of db.diaries || []) {
-      for (const t of d.contentJp || []) if (t.ruby) add(t.text, t.ruby);
+      const tokens = d.contentJp || [];
+      tokens.forEach((t, i) => {
+        if (!t.ruby) return;
+        add(t.text, t.ruby);
+        // Diary tokens split okurigana into the next token
+        // (起|きました, 空|いて): the stem entry keeps the
+        // context reading after the bare kanji goes ambiguous.
+        const next = tokens[i + 1];
+        if (next && !next.ruby) addStem(t.text, t.ruby, next.text);
+      });
       for (const v of d.vocabulary || []) add(v.word, v.reading);
     }
     for (const g of db.grammar || []) {
@@ -966,9 +1025,22 @@
       '申す': 'もうす', '申し訳': 'もうしわけ', '紛失': 'ふんしつ',
       '出産': 'しゅっさん', '喰らう': 'くらう', '厳しい': 'きびしい',
       '申します': 'もうします', 'お先に': 'おさきに', '芸能人': 'げいのうじん',
-      '誠に': 'まことに', '喰らえ': 'くらえ'
+      '誠に': 'まことに', '喰らえ': 'くらえ',
+      // Rendaku / keigo contexts the index cannot prove alone:
+      // いつ頃 is always ごろ, 私ども always わたくしども, and
+      // 鋭い is するどい (わるい is 狡い, a different word).
+      'いつ頃': 'いつごろ', '私ども': 'わたくしども',
+      '鋭い': 'するどい', '何な': 'なんな',
+      // Alignment artifacts minted 用意い=よううい from
+      // ご用意いただく; pin the real reading at both lengths.
+      '用意': 'ようい', '用意い': 'よういい',
+      '用意いた': 'よういいた',
+      'ご用意いただく': 'ごよういいただく'
     };
-    for (const [w, r] of Object.entries(overrides)) index.set(w, r);
+    for (const [w, r] of Object.entries(overrides)) {
+      ambiguous.delete(w);
+      index.set(w, r);
+    }
     kanjiIndexCache = { pools, index };
     return index;
   }
