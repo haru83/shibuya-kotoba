@@ -14,7 +14,7 @@
 //     food ordering, bargaining expressions; 4 role-matched keigo lessons)
 //   - 18 Osaka-only pedestrian lines + 4 bump lines (zero overlap with Shibuya/Harajuku/Asakusa/Kyoto)
 //   - Hankyu/Keihan Kyoto -> Osaka Ticket Unlock Quest (切符/乗り換え/〜行き/準急/特急)
-//   - Audio uses TTS fallback (audio: null; voice recordings follow later)
+//   - Dedicated recorded Osaka voices (18 ped + 4 bump + 8 custom lessons + Hankyu/Keihan quest = 50 MP3s)
 //   - 0 new GLB files, canvas textures <= 512px, instanced repeating props <= 245 draw calls
 (function () {
   'use strict';
@@ -58,133 +58,133 @@
   const MARKET_COUNTER_POS = { x: 5.8, z: 5.0 };
 
   // 18 Dedicated Osaka-only Kansai-ben pedestrian chat lines (zero overlap with
-  // Shibuya, Harajuku, Asakusa, or Kyoto pools). audio: null -> TTS fallback.
+  // Shibuya, Harajuku, Asakusa, or Kyoto pools).
   const OSAKA_PED_LINES = [
     {
       id: 'os_ped_01',
       jp: '道頓堀のネオン、川に映ってめっちゃ綺麗やん！',
       pronunciation: 'どうとんぼりのネオン、かわにうつってめっちゃきれいやん！',
       ko: '도톤보리 네온이 강물에 비쳐서 엄청 예쁘잖아!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_01.mp3'
     },
     {
       id: 'os_ped_02',
       jp: 'たこ丸本舗のたこ焼き、外カリ中トロでほんま最高やで！',
       pronunciation: 'たこまるほんぽのたこやき、そとカリなかトロでほんまさいこうやで！',
       ko: '타코마루 본점 타코야키, 겉바속촉이라 진짜 최고야!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_02.mp3'
     },
     {
       id: 'os_ped_03',
       jp: '串カツのソース二度づけは絶対あかんねんで、気ぃつけてな！',
       pronunciation: 'くしカツのソースにどづけはぜったいあかんねんで、きぃつけてな！',
       ko: '쿠시카츠 소스 두 번 찍기는 절대 안 되는 거니까 조심해!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_03.mp3'
     },
     {
       id: 'os_ped_04',
       jp: 'おおきに！また商店街に遊びに来てや！',
       pronunciation: 'おおきに！またしょうてんがいにあそびにきてや！',
       ko: '고마워요! 또 상점가에 놀러 와요!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_04.mp3'
     },
     {
       id: 'os_ped_05',
       jp: 'なんでやねん！今さっきボケたばっかりやんか！',
       pronunciation: 'なんでやねん！いまさっきボケたばっかりやんか！',
       ko: '무슨 소리야! 방금 개그 쳤잖아!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_05.mp3'
     },
     {
       id: 'os_ped_06',
       jp: '大将、このお好み焼きもうちょっと安うしてくれへん？',
       pronunciation: 'たいしょう、このおこのみやきもうちょっとやすうしてくれへん？',
       ko: '사장님, 이 오코노미야키 조금만 싸게 해 주면 안 돼요?',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_06.mp3'
     },
     {
       id: 'os_ped_07',
       jp: '戎橋の上で記念写真撮ろうや、ネオンが光っとるで！',
       pronunciation: 'えびすばしのうえできねんしゃしんとろうや、ネオンがひかっとるで！',
       ko: '에비스바시 위에서 기념사진 찍자, 네온이 반짝이고 있어!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_07.mp3'
     },
     {
       id: 'os_ped_08',
       jp: '京都から阪急の特急に乗ったら、大阪までほんま早かったわ！',
       pronunciation: 'きょうとからはんきゅうのとっきゅうにのったら、おおさかまでほんまはやかったわ！',
       ko: '교토에서 한큐 특급을 타니까 오사카까지 진짜 금방 왔네!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_08.mp3'
     },
     {
       id: 'os_ped_09',
       jp: '黒門風の市場、活気があって見てるだけで飽きへんなあ。',
       pronunciation: 'くろもんふうのいちば、かっきがあってみてるだけであきへんなあ。',
       ko: '쿠로몬풍 시장은 활기가 넘쳐서 구경만 해도 질리지가 않네.',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_09.mp3'
     },
     {
       id: 'os_ped_10',
       jp: 'お姉ちゃん、まけてくれたん？めっちゃ嬉しいわ、おおきに！',
       pronunciation: 'おねえちゃん、まけてくれたん？めっちゃうれしいわ、おおきに！',
       ko: '아가씨, 깎아 준 거야? 엄청 기쁘네, 고마워!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_10.mp3'
     },
     {
       id: 'os_ped_11',
       jp: 'なにわ爆笑劇場の漫才、涙出るほど笑ってもうたわ！',
       pronunciation: 'なにわばくしょうげきじょうのまんざい、なみだでるほどわらってもうたわ！',
       ko: '나니와 폭소극장 만담, 눈물 날 정도로 웃어 버렸네!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_11.mp3'
     },
     {
       id: 'os_ped_12',
       jp: '遠くに大阪城の天守閣が見えてるで、立派やなあ！',
       pronunciation: 'とおくにおおさかじょうのてんしゅかくがみえてるで、りっぱやなあ！',
       ko: '저 멀리 오사카성 천수각이 보이네, 웅장하다!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_12.mp3'
     },
     {
       id: 'os_ped_13',
       jp: '運河の遊覧船から見上げるネオン看板、迫力あるやん！',
       pronunciation: 'うんがのゆうらんせんからみあげるネオンかんばん、はくりょくあるやん！',
       ko: '운하 유람선에서 올려다보는 네온 간판, 박력 넘치잖아!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_13.mp3'
     },
     {
       id: 'os_ped_14',
       jp: 'あかん、ソースの匂いに誘われてお腹ぺこぺこやわ！',
       pronunciation: 'あかん、ソースのにおいにさそわれておなかぺこぺこやわ！',
       ko: '안 되겠다, 소스 냄새에 이끌려서 배가 엄청 고프네!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_14.mp3'
     },
     {
       id: 'os_ped_15',
       jp: 'ほな、食べ歩きしてから地下街の入り口ものぞいてみよか！',
       pronunciation: 'ほな、たべあるきしてからちかがいのいりぐちものぞいてみよか！',
       ko: '그럼 길거리 음식 먹고 나서 지하 상가 입구도 구경해 볼까!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_15.mp3'
     },
     {
       id: 'os_ped_16',
       jp: 'まいど！今日はええタコ入っとるさかい食べていき！',
       pronunciation: 'まいど！きょうはええタコはいっとるさかいたべていき！',
       ko: '어서 와요! 오늘 좋은 문어가 들어왔으니 먹고 가요!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_16.mp3'
     },
     {
       id: 'os_ped_17',
       jp: 'アーケードの屋根があるから、雨が降っても濡れへんで！',
       pronunciation: 'アーケードのやねがあるから、あめがふってもぬれへんで！',
       ko: '아케이드 지붕이 있어서 비가 와도 안 젖어!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_17.mp3'
     },
     {
       id: 'os_ped_18',
       jp: '関西弁って標準語と違ってリズムがほんま面白いよな！',
       pronunciation: 'かんさいべんってひょうじゅんごとちがってリズムがほんまおもしろいよな！',
       ko: '간사이벤은 표준어랑 달라서 리듬이 진짜 재밌지 않아!',
-      audio: null
+      audio: 'assets/audio/osaka/os_ped_18.mp3'
     }
   ];
 
@@ -195,28 +195,28 @@
       jp: 'うわっ、ごめんな！ネオン看板見上げて歩いてたわ！',
       pronunciation: 'うわっ、ごめんな！ネオンかんばんみあげてあるいてたわ！',
       ko: '으악, 미안해! 네온 간판 올려다보면서 걷고 있었네!',
-      audio: null
+      audio: 'assets/audio/osaka/os_bump_01.mp3'
     },
     {
       id: 'os_bump_02',
       jp: 'おおっと、かんにんな！たこ焼き落とさへんかった？',
       pronunciation: 'おおっと、かんにんな！たこやきおとさへんかった？',
       ko: '어이쿠, 미안해! 타코야키 안 떨어뜨렸어?',
-      audio: null
+      audio: 'assets/audio/osaka/os_bump_02.mp3'
     },
     {
       id: 'os_bump_03',
       jp: 'すんません！人めっちゃ多くてぶつかってもうたわ！',
       pronunciation: 'すんません！ひとめっちゃおおくてぶつかってもうたわ！',
       ko: '죄송해요! 사람이 너무 많아서 부딪혀 버렸네요!',
-      audio: null
+      audio: 'assets/audio/osaka/os_bump_03.mp3'
     },
     {
       id: 'os_bump_04',
       jp: 'あかんあかん、よそ見してもうた！怪我してへん？',
       pronunciation: 'あかんあかん、よそみしてもうた！けがしてへん？',
       ko: '이런 이런, 한눈을 팔았네! 다치진 않았어?',
-      audio: null
+      audio: 'assets/audio/osaka/os_bump_04.mp3'
     }
   ];
 
@@ -228,7 +228,12 @@
     title: '교토 매표기: 한큐·게이한 오사카행 표 사기',
     category: 'hospitality',
     level: 2,
-    audioFiles: null,
+    audioFiles: [
+      'assets/audio/osaka/os_quest_hankyu_ticket_t1.mp3',
+      'assets/audio/osaka/os_quest_hankyu_ticket_t2.mp3',
+      'assets/audio/osaka/os_quest_hankyu_ticket_t3.mp3',
+      'assets/audio/osaka/os_quest_hankyu_ticket_t4.mp3'
+    ],
     dialogue: [
       {
         speaker: '승객',
@@ -298,7 +303,11 @@
       title: '타코마루 본점: 타코야키 주문과 めっちゃ · おおきに',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_takoyaki_order_t1.mp3',
+        'assets/audio/osaka/os_lesson_takoyaki_order_t2.mp3',
+        'assets/audio/osaka/os_lesson_takoyaki_order_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '타코야키 장인',
@@ -349,7 +358,11 @@
       title: '철판 후와리야: 오코노미야키 주문과 ほんま · 〜やん',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_okonomiyaki_yan_t1.mp3',
+        'assets/audio/osaka/os_lesson_okonomiyaki_yan_t2.mp3',
+        'assets/audio/osaka/os_lesson_okonomiyaki_yan_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '오코노미야키 주인',
@@ -400,7 +413,11 @@
       title: '쿠로몬풍 시장: 흥정 표현 「まけて · 安うして」',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_market_haggle_t1.mp3',
+        'assets/audio/osaka/os_lesson_market_haggle_t2.mp3',
+        'assets/audio/osaka/os_lesson_market_haggle_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '시장 상인',
@@ -456,7 +473,11 @@
       title: '쿠시후쿠 가게: 쿠시카츠 규칙과 あかん · 〜へん',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_kushikatsu_akan_t1.mp3',
+        'assets/audio/osaka/os_lesson_kushikatsu_akan_t2.mp3',
+        'assets/audio/osaka/os_lesson_kushikatsu_akan_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '쿠시카츠 직원',
@@ -507,7 +528,11 @@
       title: '오사카 아줌마의 정: 飴ちゃん와 おおきに · ほな',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_osaka_auntie_t1.mp3',
+        'assets/audio/osaka/os_lesson_osaka_auntie_t2.mp3',
+        'assets/audio/osaka/os_lesson_osaka_auntie_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '오사카 아줌마',
@@ -563,7 +588,11 @@
       title: '나니와 폭소극장: 만담 츳코미 「なんでやねん！」',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_comedy_tsukkomi_t1.mp3',
+        'assets/audio/osaka/os_lesson_comedy_tsukkomi_t2.mp3',
+        'assets/audio/osaka/os_lesson_comedy_tsukkomi_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '개그맨 지망생',
@@ -614,7 +643,11 @@
       title: '도톤보리 운하 뱃사공: 에비스바시와 부정형 「〜へん」',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_canal_boat_t1.mp3',
+        'assets/audio/osaka/os_lesson_canal_boat_t2.mp3',
+        'assets/audio/osaka/os_lesson_canal_boat_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '운하 뱃사공',
@@ -665,7 +698,11 @@
       title: '나니와 의상당: 간사이벤 「ちゃう · せやねん · 安うして」',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_arcade_bargain_t1.mp3',
+        'assets/audio/osaka/os_lesson_arcade_bargain_t2.mp3',
+        'assets/audio/osaka/os_lesson_arcade_bargain_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '아케이드 상점 직원',

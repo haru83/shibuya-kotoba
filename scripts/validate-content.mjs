@@ -8246,10 +8246,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 311 Fushimi underground corridor dungeon guard checked');
 }
 
-// Phase 4: Osaka Dotonbori Village (city:osaka), Hankyu/Keihan unlock quest &
-// Dotonbori Underground Arcade (15F) dungeon guard.
-// Note: Osaka voice lines use TTS fallback (audio: null) until recorded, so
-// unrecorded audio is intentionally NOT fatal here.
+// Phase 4: Osaka Dotonbori Village (city:osaka), Hankyu/Keihan unlock quest,
+// Dotonbori Underground Arcade (15F) dungeon, and Osaka voice audio wiring & MP3 guard.
 {
   const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
   const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
@@ -8510,6 +8508,67 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         fatal.push(`locales/en.js: Phase 4 missing key ${key}`);
       }
     }
+
+    // Osaka voice audio wiring guard (50 lines: 18 ped + 4 bump + 24 custom lesson turns +
+    // 4 Hankyu/Keihan unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
+    let osAudioTotal = 0;
+    let osAudioLinked = 0;
+    const osMissingFiles = [];
+    const checkOsMp3 = (audioPath) => {
+      const fullPath = join(root, 'game', audioPath);
+      if (!existsSync(fullPath)) {
+        osMissingFiles.push(audioPath);
+        fatal.push(`osaka-system.js: missing MP3 on disk: ${audioPath}`);
+      } else if (statSync(fullPath).size <= 2500) {
+        osMissingFiles.push(audioPath);
+        fatal.push(`osaka-system.js: MP3 file too small (<=2500 bytes): ${audioPath}`);
+      }
+    };
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      osAudioTotal++;
+      const expected = `assets/audio/osaka/${line.id}.mp3`;
+      if (!line.audio) {
+        fatal.push(`osaka-system.js: ${line.id} missing audio link (expected ${expected})`);
+      } else if (line.audio !== expected) {
+        fatal.push(`osaka-system.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
+      } else {
+        osAudioLinked++;
+        checkOsMp3(line.audio);
+      }
+    }
+    const checkOsLessonAudio = (lesson, label) => {
+      const turns = Array.isArray(lesson && lesson.dialogue) ? lesson.dialogue : [];
+      if (!Array.isArray(lesson && lesson.audioFiles) || lesson.audioFiles.length !== turns.length) {
+        fatal.push(`osaka-system.js: ${label} ${lesson && lesson.id} audioFiles length ${Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles.length : 'missing'} !== ${turns.length}`);
+      }
+      for (let i = 0; i < turns.length; i++) {
+        osAudioTotal++;
+        const expected = `assets/audio/osaka/${lesson.id}_t${i + 1}.mp3`;
+        const audio = Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles[i] : null;
+        if (!audio) {
+          fatal.push(`osaka-system.js: ${label} ${lesson.id} turn ${i + 1} missing audio link (expected ${expected})`);
+        } else if (audio !== expected) {
+          fatal.push(`osaka-system.js: ${label} ${lesson.id} turn ${i + 1} audio link "${audio}" !== "${expected}"`);
+        } else {
+          osAudioLinked++;
+          checkOsMp3(audio);
+        }
+      }
+    };
+    const seenOsLessons = new Set();
+    for (const npc of meta.npcs) {
+      const l = npc.customLesson;
+      if (!l || seenOsLessons.has(l.id)) continue;
+      seenOsLessons.add(l.id);
+      checkOsLessonAudio(l, 'custom lesson');
+    }
+    if (hq) {
+      checkOsLessonAudio(hq, 'Hankyu/Keihan quest lesson');
+    }
+    if (osAudioTotal !== 50) {
+      fatal.push(`osaka-system.js: expected 50 Osaka voice lines (18 ped + 4 bump + 24 lesson turns + 4 Hankyu/Keihan turns), got ${osAudioTotal}`);
+    }
+    console.log(`osaka voices: ${osAudioLinked}/${osAudioTotal} audio links checked (${osAudioLinked - osMissingFiles.length}/${osAudioTotal} MP3s on disk)`);
   } catch (e) {
     fatal.push(`osaka: Phase 4 guard threw ${e && e.message}`);
   } finally {
