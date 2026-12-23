@@ -6,6 +6,16 @@
 
   const WORLD_HALF = 76;     // 152m x 152m textured forest floor
   const PLAY_BOUND = 57.5;   // 115m x 115m playable field (nearly 5x larger area!)
+  const DUNGEON_ENTRANCE = { x: 0, z: -50 };
+  const SHIBUYA_GATE = { x: 0, z: 53 };
+
+  // Cycle 298: returning from the dungeon spawns right in front of the north
+  // dungeon entrance (facing south into the forest); entering from Shibuya
+  // spawns in front of the south Shibuya gate (facing north).
+  function spawnFor(from) {
+    if (from === 'dungeon') return { x: DUNGEON_ENTRANCE.x, z: DUNGEON_ENTRANCE.z + 5, yaw: 0 };
+    return { x: SHIBUYA_GATE.x, z: SHIBUYA_GATE.z - 5, yaw: Math.PI };
+  }
 
   let active = false;
   let labelLayer = null;
@@ -705,7 +715,7 @@
     questBeacon = null;
   }
 
-  function enter(group, fxLayer) {
+  function enter(group, fxLayer, opts) {
     clear(group);
     active = true;
     const grad = Toon.getToonGradient();
@@ -1132,7 +1142,8 @@
     ];
     mobs = mobSpecs.map((ms, idx) => spawnFieldMob(group, ms.mobId, ms.x, ms.z, idx));
 
-    return { spawnPos: { x: 0, z: 48 } };
+    const sp = spawnFor(opts && opts.from);
+    return { spawnPos: { x: sp.x, z: sp.z }, spawnYaw: sp.yaw };
   }
 
   function spawnFieldMob(group, mobId, hx, hz, idx) {
@@ -1934,6 +1945,8 @@
       }
     },
     isActive: () => active,
+    spawnFor,
+    DUNGEON_ENTRANCE,
     getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND })
   };
 })();

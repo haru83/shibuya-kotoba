@@ -18886,4 +18886,12 @@ window.KotobaLocales.en = {
 "바쁘신 와중에 시간을 내 주셔서 정말 감사합니다.": "Thank you very much for making time in your busy schedule.",
 "소개해 주셔서 정말 감사합니다. 잘 부탁드립니다.": "Thank you very much for the introduction. I look forward to working with you.",
 "어디에서 오셨나요?": "Where have you come from?",
+"지하 미궁 엘리베이터": "Dungeon Elevator",
+"엘리베이터 창 닫기": "Close elevator dialog",
+"이동할 층을 선택하세요. 해금한 엘리베이터 층으로 바로 내려갈 수 있어요.": "Choose a destination floor. You can ride straight down to any unlocked elevator floor.",
+"현재 ${plan.currentFloor}층 · 해금한 층이나 지상 입구로 이동할 수 있어요.": "Currently on ${plan.currentFloor}F · Travel to any unlocked floor or up to the surface entrance.",
+"현재 층": "Current floor",
+"지상 입구로 올라가기": "Go up to surface entrance",
+"지상 던전 입구로 귀환": "Return to dungeon entrance",
+"지상 던전 입구 앞(요요기 공원 숲길)으로 돌아왔습니다.": "Returned to the dungeon entrance (Yoyogi Park Forest Path).",
 };

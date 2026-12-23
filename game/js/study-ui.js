@@ -6069,7 +6069,10 @@
           rpgDialog.close();
           if (!window.KotobaGame) return;
           if (b.dataset.kind === 'outskirts') window.KotobaGame.enterOutskirts();
-          else window.KotobaGame.enterDungeon(Number(b.dataset.floor) || 1);
+          else {
+            const f = Number(b.dataset.floor) || 1;
+            window.KotobaGame.enterDungeon(f, f > 1 ? { viaElevator: true } : undefined);
+          }
         });
       });
       rpgDialogBody.querySelectorAll('.btn-mob-word').forEach((b) => {
@@ -6109,7 +6112,7 @@
         b.addEventListener('click', () => {
           const f = Number(b.dataset.f) || 1;
           rpgDialog.close();
-          if (window.KotobaGame) window.KotobaGame.enterDungeon(f);
+          if (window.KotobaGame) window.KotobaGame.enterDungeon(f, f > 1 ? { viaElevator: true } : undefined);
         });
       });
     }

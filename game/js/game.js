@@ -5614,11 +5614,102 @@
     });
   }
 
-  function enterOutskirts() {
+  const ELEVATOR_FLOORS = [1, 5, 10, 15, 20];
+  // Cycle 298: pure elevator floor-choice plan shared by the shrine entrance
+  // and in-dungeon elevator console. When no elevator floor beyond 1F is
+  // unlocked, entrance entry skips the prompt and enters 1F directly.
+  function elevatorChoicePlan(unlockedElevators, opts) {
+    const raw = Array.isArray(unlockedElevators) ? unlockedElevators : [1];
+    const unlockedSet = new Set([1]);
+    for (const v of raw) {
+      const n = Math.floor(Number(v));
+      if (ELEVATOR_FLOORS.includes(n)) unlockedSet.add(n);
+    }
+    const fromInside = Boolean(opts && opts.fromInside);
+    const currentFloor = fromInside ? Math.floor(Number(opts && opts.currentFloor) || 1) : null;
+    const hasUnlockedElevator = ELEVATOR_FLOORS.some((f) => f > 1 && unlockedSet.has(f));
+    const floors = ELEVATOR_FLOORS.map((f) => ({
+      floor: f,
+      unlocked: unlockedSet.has(f),
+      isCurrent: fromInside && currentFloor === f,
+      viaElevator: f > 1
+    }));
+    return {
+      shouldPromptOnEntrance: hasUnlockedElevator,
+      hasUnlockedElevator,
+      canReturnToSurface: fromInside,
+      currentFloor,
+      floors
+    };
+  }
+
+  function openDungeonElevatorModal(opts) {
+    const fromInside = Boolean(opts && opts.fromInside);
+    const currentFloor = fromInside ? (Number(opts && opts.currentFloor) || state.dungeonFloor || 1) : null;
+    if (ensureRpgThen(() => openDungeonElevatorModal(opts), true)) return;
+    const dialog = document.getElementById('elevator-dialog');
+    const body = document.getElementById('elevator-dialog-body');
+    if (!dialog || !body) {
+      enterDungeon(1);
+      return;
+    }
+    const unlocked = window.KotobaRpg && window.KotobaRpg.state
+      ? window.KotobaRpg.state.unlockedElevators : [1];
+    const plan = elevatorChoicePlan(unlocked, { fromInside, currentFloor });
+    const esc = (s) => (Study && Study.escapeHtml ? Study.escapeHtml(s) : String(s == null ? '' : s));
+    const getBiome = (f) => (window.KotobaRpgData && window.KotobaRpgData.getBiomeForFloor
+      ? window.KotobaRpgData.getBiomeForFloor(f) : { nameKo: '' });
+    const note = fromInside
+      ? `현재 ${plan.currentFloor}층 · 해금한 층이나 지상 입구로 이동할 수 있어요.`
+      : '이동할 층을 선택하세요. 해금한 엘리베이터 층으로 바로 내려갈 수 있어요.';
+    const rows = plan.floors.map((item) => {
+      const b = getBiome(item.floor);
+      const isBoss = item.floor === 10 || item.floor === 20;
+      const tag = item.isCurrent ? '현재 층'
+        : !item.unlocked ? '잠김'
+        : item.floor === 1 ? '입구'
+        : isBoss ? '보스층' : '엘리베이터 이동';
+      const disabled = !item.unlocked || item.isCurrent;
+      return `<button type="button" class="elevator-floor-btn${item.isCurrent ? ' current' : ''}" data-floor="${item.floor}"${disabled ? ' disabled' : ''}${item.isCurrent ? ' aria-current="true"' : ''}>`
+        + `<span class="elevator-floor-main"><span class="elevator-floor-num">${item.floor}F</span><span class="elevator-floor-biome">${esc(b.nameKo || '')}</span></span>`
+        + `<span class="elevator-floor-tag">${esc(tag)}</span>`
+        + '</button>';
+    }).join('');
+    const surfaceBtn = plan.canReturnToSurface
+      ? `<button type="button" class="btn-primary-sm elevator-surface-btn" data-action="surface">${ico('door')} 지상 입구로 올라가기</button>`
+      : '';
+    body.innerHTML = `<p class="elevator-dialog-note">${esc(note)}</p><div class="elevator-floor-list">${rows}</div>${surfaceBtn}`;
+    body.querySelectorAll('.elevator-floor-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const f = Number(btn.dataset.floor) || 1;
+        const entry = plan.floors.find((x) => x.floor === f);
+        if (!entry || !entry.unlocked || entry.isCurrent) return;
+        Sound.ui();
+        if (dialog.open) dialog.close();
+        enterDungeon(f, entry.viaElevator ? { viaElevator: true } : undefined);
+      });
+    });
+    const surf = body.querySelector('.elevator-surface-btn');
+    if (surf) {
+      surf.addEventListener('click', () => {
+        Sound.ui();
+        if (dialog.open) dialog.close();
+        enterOutskirts({ from: 'dungeon' });
+      });
+    }
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function enterOutskirts(opts) {
+    // Cycle 298: preserve from:'dungeon' across lazy loads and infer it when
+    // exiting dungeon mode so returning to the surface lands at the dungeon entrance.
+    const from = (opts && opts.from) || (state.mode === 'dungeon' ? 'dungeon' : 'shibuya');
+    const customToast = opts && opts.toast;
+    const nextOpts = customToast ? { from, toast: customToast } : { from };
     // rpg-data must exist before outskirts-system evaluates (top-level
     // capture), so the rpg gate runs before the module gate.
-    if (ensureRpgThen(() => enterOutskirts(), true)) return;
-    if (lazyGate('outskirts', 'ShibuyaOutskirts', () => enterOutskirts())) return;
+    if (ensureRpgThen(() => enterOutskirts(nextOpts), true)) return;
+    if (lazyGate('outskirts', 'ShibuyaOutskirts', () => enterOutskirts(nextOpts))) return;
     advanceOnboarding('zone'); // leaving for Yoyogi ends the script quietly
     runDoorFade(() => {
       clearCombatQuizState();
@@ -5645,19 +5736,30 @@
       ougiModal.classList.add('hidden');
       phoneModal.classList.add('hidden');
 
-      const built = window.ShibuyaOutskirts.enter(outskirtsGroup, fxLayer);
+      const built = window.ShibuyaOutskirts.enter(outskirtsGroup, fxLayer, nextOpts);
       state.mode = 'outskirts';
       state.activeShop = null;
       state.nearestInteract = null;
       state.player.x = built.spawnPos.x;
       state.player.z = built.spawnPos.z;
-      state.player.yaw = Math.PI;
+      state.player.yaw = built.spawnYaw != null ? built.spawnYaw : Math.PI;
       consumeSessionRestore('outskirts');
       petPos.x = state.player.x + 1.3;
       petPos.z = state.player.z + 0.8;
+      petPos.yaw = state.player.yaw;
+      hero.root.position.set(state.player.x, 0, state.player.z);
+      hero.root.rotation.y = state.player.yaw;
+      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
+      shibaPet.root.rotation.y = petPos.yaw;
       state.cam.yaw = 0;
       state.cam.pitch = 0.62;
       state.cam.dist = 18.5;
+      const ohDir = Math.cos(state.cam.pitch), ovDir = Math.sin(state.cam.pitch);
+      camera.position.set(
+        state.player.x + Math.sin(state.cam.yaw) * ohDir * state.cam.dist,
+        Math.max(5.5, 1.8 + ovDir * state.cam.dist),
+        state.player.z + Math.cos(state.cam.yaw) * ohDir * state.cam.dist
+      );
 
       hudLayer.classList.remove('hidden');
       minimapWrap.classList.remove('hidden');
@@ -5669,6 +5771,7 @@
       purgeCrosshair.classList.add('hidden');
       btnExitMode.innerHTML = ico('city');
       btnExitMode.title = '시부야 마을로 복귀';
+      btnExitMode.setAttribute('aria-label', '시부야 마을로 복귀');
       btnExitMode.classList.remove('hidden');
       attackJp.textContent = '斬';
       attackSub.textContent = 'SLASH';
@@ -5678,14 +5781,17 @@
       setTimeOfDay(currentTimeMode);
       renderKotobaDock();
       updateHudBars();
-      showToast('요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.');
+      showToast(customToast || (from === 'dungeon'
+        ? '지상 던전 입구 앞(요요기 공원 숲길)으로 돌아왔습니다.'
+        : '요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.'));
     });
   }
 
-  function enterDungeon(floorNum) {
-    if (ensureRpgThen(() => enterDungeon(floorNum), true)) return;
-    if (lazyGate('dungeon', 'ShibuyaDungeon', () => enterDungeon(floorNum))) return;
+  function enterDungeon(floorNum, opts) {
     const f = Math.max(1, Math.min(20, Number(floorNum) || 1));
+    const nextOpts = opts && opts.viaElevator ? { viaElevator: true } : undefined;
+    if (ensureRpgThen(() => enterDungeon(f, nextOpts), true)) return;
+    if (lazyGate('dungeon', 'ShibuyaDungeon', () => enterDungeon(f, nextOpts))) return;
     runDoorFade(() => {
       clearCombatQuizState();
       if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
@@ -5711,7 +5817,7 @@
       ougiModal.classList.add('hidden');
       phoneModal.classList.add('hidden');
 
-      const info = window.ShibuyaDungeon.enterFloor(dungeonGroup, fxLayer, f);
+      const info = window.ShibuyaDungeon.enterFloor(dungeonGroup, fxLayer, f, nextOpts);
       state.dungeonFloor = f;
       state.mode = 'dungeon';
       state.activeShop = null;
@@ -5722,6 +5828,11 @@
       consumeSessionRestore('dungeon');
       petPos.x = state.player.x + 1.25;
       petPos.z = state.player.z + 0.6;
+      petPos.yaw = state.player.yaw;
+      hero.root.position.set(state.player.x, 0, state.player.z);
+      hero.root.rotation.y = state.player.yaw;
+      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
+      shibaPet.root.rotation.y = petPos.yaw;
       state.cam.yaw = 0;
       // Dungeon camera (cycle 297): raised pitch so walls/rooms behind
       // the player read at a glance (0.66 was too low after the maze
@@ -5730,6 +5841,12 @@
       state.dungeonBossPos = null;
       state.cam.pitch = info.isBossFloor ? 0.8 : 0.92;
       state.cam.dist = info.isBossFloor ? 16.2 : 13.6;
+      const dhDir = Math.cos(state.cam.pitch), dvDir = Math.sin(state.cam.pitch);
+      camera.position.set(
+        state.player.x + Math.sin(state.cam.yaw) * dhDir * state.cam.dist,
+        Math.max(5.5, 1.8 + dvDir * state.cam.dist),
+        state.player.z + Math.cos(state.cam.yaw) * dhDir * state.cam.dist
+      );
 
       const dTheme = info.theme || info.biome;
       scene.background.setHex(dTheme.fog != null ? dTheme.fog : info.biome.fogColor);
@@ -5756,7 +5873,8 @@
       purgeCrosshair.classList.add('hidden');
       bossHud.classList.toggle('hidden', !info.isBossFloor);
       btnExitMode.innerHTML = ico('door');
-      btnExitMode.title = '던전 탈출 (시부야 마을)';
+      btnExitMode.title = '지상 던전 입구로 귀환';
+      btnExitMode.setAttribute('aria-label', '지상 던전 입구로 귀환');
       btnExitMode.classList.remove('hidden');
       attackJp.textContent = '斬';
       attackSub.textContent = 'SLASH';
@@ -7077,14 +7195,17 @@
       Sound.ui();
       if (it.portal.id === 'return_shibuya') returnToWorld();
       else if (it.portal.id === 'enter_dungeon') {
-        // Cycle 208 (user feedback): the shrine portal said 입장 but
-        // only opened the RPG hub, whose dungeon tab led with the
-        // forest guide -- the elevator buttons sat far below the
-        // fold, so pressing enter showed "another screen" and no
-        // way in. The physical entrance enters floor 1 directly;
-        // elevator floor choice stays in the hub / in-dungeon
-        // elevator.
-        enterDungeon(1);
+        // Cycle 298: if any elevator floor beyond 1F is unlocked, show a
+        // focused floor-choice modal so the player can ride directly down.
+        // If none are unlocked yet, enter floor 1 directly (no extra friction).
+        const unlocked = window.KotobaRpg && window.KotobaRpg.state
+          ? window.KotobaRpg.state.unlockedElevators : [1];
+        const plan = elevatorChoicePlan(unlocked, { fromInside: false });
+        if (plan.shouldPromptOnEntrance) {
+          openDungeonElevatorModal({ fromInside: false });
+        } else {
+          enterDungeon(1);
+        }
       } else if (it.portal.id === 'outskirts_camp') {
         healPlayer(state.maxHp, state.maxSp);
         Sound.reward();
@@ -7103,14 +7224,13 @@
     }
     if (it.kind === 'dungeon_exit') {
       Sound.ui();
-      enterOutskirts();
+      enterOutskirts({ from: 'dungeon' });
       return;
     }
     if (it.kind === 'dungeon_ladder') {
       Sound.ui();
       if (it.nextFloor > 20) {
-        returnToWorld();
-        showToast('축하합니다! 시부야 지하 미궁 20층을 모두 제패했습니다!');
+        enterOutskirts({ from: 'dungeon', toast: '축하합니다! 시부야 지하 미궁 20층을 모두 제패했습니다!' });
       } else {
         enterDungeon(it.nextFloor);
       }
@@ -7147,7 +7267,7 @@
     if (it.kind === 'dungeon_elevator') {
       Sound.ui();
       if (it.unlocked) {
-        withUI((ui) => ui.openRpgHubModal('dungeon'));
+        openDungeonElevatorModal({ fromInside: true, currentFloor: it.floor || state.dungeonFloor });
       } else {
         withUI((ui) => ui.openDungeonQuizModal({
           title: `${it.floor}층 엘리베이터 봉인 해제 (3문제)`,
@@ -7197,6 +7317,7 @@
   });
   btnExitMode.addEventListener('click', () => {
     if (state.mode === 'interior') exitShop();
+    else if (state.mode === 'dungeon') enterOutskirts({ from: 'dungeon' });
     else returnToWorld();
   });
   document.getElementById('btn-ougi-cancel').addEventListener('click', () => ougiModal.classList.add('hidden'));
@@ -9898,6 +10019,8 @@
     _padIdentityKey: padIdentityKey,
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
+    _elevatorChoicePlan: elevatorChoicePlan,
+    openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
     getTimeMode: () => currentTimeMode,

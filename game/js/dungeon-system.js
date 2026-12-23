@@ -170,6 +170,19 @@
     return null;
   }
 
+  // Cycle 298: riding the elevator to an elevator floor (5/10/15/20F) spawns
+  // inside that floor's elevator room; normal entry or floors without an
+  // elevator room use the entrance room spawn.
+  function spawnPosForFloor(floor, opts, layoutOverride) {
+    const f = Math.max(1, Math.min(20, Number(floor) || 1));
+    if (opts && opts.viaElevator) {
+      const L = layoutOverride || generateLayout(f);
+      const elevRoom = L && L.rooms && L.rooms.find((r) => r.role === 'elevator');
+      if (elevRoom) return { x: elevRoom.wx, z: elevRoom.wz - 1.4, room: 'elevator' };
+    }
+    return { x: 0, z: 9.2, room: 'entrance' };
+  }
+
 
   // Cycle 297: every floor looks different. Biome (props/mobs) changes
   // every 5 floors, but palette/wall height/floor pattern change every
@@ -922,7 +935,7 @@
     return `${head} · 방 ${layout ? layout.rooms.length : 0}개 탐색 · 남은 몹 ${aliveMobs} · 계단·상자는 빛기둥을 따라 깊은 방에`;
   }
 
-  function enterFloor(group, fxLayer, floorNum) {
+  function enterFloor(group, fxLayer, floorNum, opts) {
     clear(group);
     active = true;
     roomGroup = group;
@@ -946,6 +959,7 @@
     floorEvent = null;
     templateId = isBossFloor ? 1 : (currentFloor - 1) % 3;
     layout = generateLayout(currentFloor);
+    const spawnInfo = spawnPosForFloor(currentFloor, opts, layout);
     const goalRoom = layout ? layout.rooms[layout.goalId] : null;
     const rng = mulberry32((currentFloor * 2654435761 + 97) % 4294967296);
     // Reserved spots props/mobs must not overlap.
@@ -953,7 +967,10 @@
       { x: 0, z: 9.2, r: 2.4 },   // player spawn
       { x: 0, z: 10.6, r: 1.8 }   // exit pad
     ];
-    if (isElevatorFloor) placed.push({ x: -8, z: 10, r: 1.9 });
+    if (isElevatorFloor) {
+      placed.push({ x: -8, z: 10, r: 1.9 });
+      placed.push({ x: -8, z: 8.6, r: 1.6 }); // elevator arrival spawn
+    }
     // Chest lives in the goal/reward room (dead-end payoff), not a corner.
     const chestRoom = layout && (layout.rooms.find((r) => r.role === 'reward') || goalRoom);
     // Cycle 297: stairs sit visibly at the goal-room center from entry
@@ -1009,7 +1026,7 @@
     // Cycle 297: player lantern — bright around the player, dimmer
     // with distance (fog in game.js), never pitch black.
     lantern = new THREE.PointLight(0xffd9a0, 55, 17, 1.7);
-    lantern.position.set(0, 3.2, 9.2);
+    lantern.position.set(spawnInfo.x, 3.2, spawnInfo.z);
     group.add(lantern);
 
     // 2. South Escape Pad (return to Outskirts / Shibuya anytime!)
@@ -1041,10 +1058,10 @@
       pad.position.set(-8, 0.11, 10);
       group.add(pad);
       elevatorPad = {
-        x: -8, z: 10, floor: currentFloor, unlocked,
+        x: -8, z: 10, floor: currentFloor, unlocked, pad,
         labelEl: makeLabel(
           'world-marker interactive-marker shop-door-badge' + (unlocked ? ' done' : ''),
-          `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">${currentFloor}층 엘리베이터</span><span class="nb-title">${unlocked ? '해금 완료' : '봉인 해제 (3문제)'}</span>`
+          `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">${currentFloor}층 엘리베이터</span><span class="nb-title">${unlocked ? '엘리베이터 이동' : '봉인 해제 (3문제)'}</span>`
         )
       };
       elevatorPad.labelEl.addEventListener('pointerdown', (e) => {
@@ -1292,7 +1309,8 @@
         : null,
       templateId,
       objective: getObjectiveText(),
-      spawnPos: { x: 0, z: 9.2 }
+      spawnPos: { x: spawnInfo.x, z: spawnInfo.z },
+      spawnRoom: spawnInfo.room
     };
   }
 
@@ -1635,9 +1653,12 @@
   function markElevatorUnlocked() {
     if (!elevatorPad) return;
     elevatorPad.unlocked = true;
+    if (elevatorPad.pad && elevatorPad.pad.material && elevatorPad.pad.material.color) {
+      elevatorPad.pad.material.color.setHex(0x8fc79b);
+    }
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     elevatorPad.labelEl.classList.add('done');
-    elevatorPad.labelEl.innerHTML = `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">${elevatorPad.floor}층 엘리베이터</span><span class="nb-title">해금 완료</span>`;
+    elevatorPad.labelEl.innerHTML = `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">${elevatorPad.floor}층 엘리베이터</span><span class="nb-title">엘리베이터 이동</span>`;
   }
 
   function update(dt, time, player, petPos, projectToScreen, callbacks) {
@@ -2584,6 +2605,7 @@
     }),
     getFloor: () => currentFloor,
     generateLayout,
+    spawnPosForFloor,
     themeForFloor,
     getLayout: () => layout,
     getFarmMult: () => farmMult,

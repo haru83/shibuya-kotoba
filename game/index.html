@@ -26,30 +26,30 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="css/style.css?v=c312">
-  <script defer src="js/lib/three.min.js?v=c312"></script>
-  <script defer src="js/locales/en.js?v=c312"></script>
-  <script defer src="js/i18n.js?v=c312"></script>
-  <script defer src="js/data.js?v=c312"></script>
-  <script defer src="js/voice-manifest.js?v=c312"></script>
-  <script defer src="js/audio.js?v=c312"></script>
-  <script defer src="js/save-sync.js?v=c312"></script>
-  <script defer src="js/avatar-gear.js?v=c312"></script>
-  <script defer src="js/study-engine.js?v=c312"></script>
+  <link rel="stylesheet" href="css/style.css?v=c313">
+  <script defer src="js/lib/three.min.js?v=c313"></script>
+  <script defer src="js/locales/en.js?v=c313"></script>
+  <script defer src="js/i18n.js?v=c313"></script>
+  <script defer src="js/data.js?v=c313"></script>
+  <script defer src="js/voice-manifest.js?v=c313"></script>
+  <script defer src="js/audio.js?v=c313"></script>
+  <script defer src="js/save-sync.js?v=c313"></script>
+  <script defer src="js/avatar-gear.js?v=c313"></script>
+  <script defer src="js/study-engine.js?v=c313"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c312"></script>
-  <script defer src="js/asset-loader.js?v=c312"></script>
-  <script defer src="js/shibuya-map.js?v=c312"></script>
-  <script defer src="js/shibuya-props.js?v=c312"></script>
-  <script defer src="js/npc-system.js?v=c312"></script>
-  <script defer src="js/game.js?v=c312"></script>
-  <script defer src="js/multiplayer-config.js?v=c312"></script>
-  <script defer src="js/multiplayer.js?v=c312"></script>
-  <script defer src="js/diary-feed.js?v=c312"></script>
-  <script defer src="js/board.js?v=c312"></script>
-  <script defer src="js/boot-loader.js?v=c312"></script>
-  <script defer src="js/pwa-install.js?v=c312"></script>
-  <script defer src="js/daily-share.js?v=c312"></script>
+  <script defer src="js/toon.js?v=c313"></script>
+  <script defer src="js/asset-loader.js?v=c313"></script>
+  <script defer src="js/shibuya-map.js?v=c313"></script>
+  <script defer src="js/shibuya-props.js?v=c313"></script>
+  <script defer src="js/npc-system.js?v=c313"></script>
+  <script defer src="js/game.js?v=c313"></script>
+  <script defer src="js/multiplayer-config.js?v=c313"></script>
+  <script defer src="js/multiplayer.js?v=c313"></script>
+  <script defer src="js/diary-feed.js?v=c313"></script>
+  <script defer src="js/board.js?v=c313"></script>
+  <script defer src="js/boot-loader.js?v=c313"></script>
+  <script defer src="js/pwa-install.js?v=c313"></script>
+  <script defer src="js/daily-share.js?v=c313"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -632,6 +632,17 @@
         </form>
       </div>
       <div id="rpg-dialog-body" class="dialog-body"></div>
+    </dialog>
+
+    <!-- NATIVE MODAL DIALOG: DUNGEON ELEVATOR FLOOR CHOICE (cycle 298) -->
+    <dialog id="elevator-dialog" class="study-dialog elevator-dialog" closedby="any" aria-labelledby="elevator-dialog-title">
+      <div class="dialog-header">
+        <h1 id="elevator-dialog-title" class="dialog-title"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg> 지하 미궁 엘리베이터</h1>
+        <form method="dialog">
+          <button class="phone-close" value="cancel" aria-label="엘리베이터 창 닫기">✕</button>
+        </form>
+      </div>
+      <div id="elevator-dialog-body" class="dialog-body elevator-dialog-body"></div>
     </dialog>
   </div>
 </body>

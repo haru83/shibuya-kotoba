@@ -6923,6 +6923,73 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 297 dungeon camera/fog/stairs/chest/themes guard checked');
 }
 
+// Cycle 298: dungeon elevator floor choice from entrance/inside and
+// surface return spawn right in front of the north dungeon entrance
+// instead of the south Shibuya gate (0, 48).
+{
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const dngSrc = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const outSrc = readFileSync(join(root, 'game', 'js', 'outskirts-system.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  for (const token of ['function elevatorChoicePlan', 'function openDungeonElevatorModal',
+    'if (plan.shouldPromptOnEntrance)', 'openDungeonElevatorModal({ fromInside: true',
+    "enterOutskirts({ from: 'dungeon' })",
+    "else if (state.mode === 'dungeon') enterOutskirts({ from: 'dungeon' });",
+    '_elevatorChoicePlan: elevatorChoicePlan']) {
+    if (!gameSrc.includes(token)) fatal.push(`game.js: cycle 298 guard missing: ${token}`);
+  }
+  for (const token of ['function spawnPosForFloor', 'spawnPosForFloor,']) {
+    if (!dngSrc.includes(token)) fatal.push(`dungeon-system.js: cycle 298 guard missing: ${token}`);
+  }
+  for (const token of ['const DUNGEON_ENTRANCE = { x: 0, z: -50 }', 'function spawnFor(from)', 'spawnFor,']) {
+    if (!outSrc.includes(token)) fatal.push(`outskirts-system.js: cycle 298 guard missing: ${token}`);
+  }
+  for (const token of ['id="elevator-dialog"', 'id="elevator-dialog-body"']) {
+    if (!htmlSrc.includes(token)) fatal.push(`index.html: cycle 298 guard missing: ${token}`);
+  }
+  for (const token of ['"지하 미궁 엘리베이터"', '"지상 입구로 올라가기"', '"지상 던전 입구로 귀환"']) {
+    if (!enSrc.includes(token)) fatal.push(`locales/en.js: cycle 298 guard missing: ${token}`);
+  }
+  const savedWindow = globalThis.window;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null,
+      KotobaRpgData: { BALANCE: {} } };
+    eval(dngSrc);
+    const D = globalThis.window.ShibuyaDungeon;
+    for (let f = 1; f <= 20; f++) {
+      const normal = D.spawnPosForFloor(f);
+      const via = D.spawnPosForFloor(f, { viaElevator: true });
+      if (normal.room !== 'entrance' || normal.x !== 0 || normal.z !== 9.2) {
+        fatal.push(`dungeon: cycle 298 floor ${f} normal spawn regressed`);
+      }
+      if (f % 5 === 0) {
+        if (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6) {
+          fatal.push(`dungeon: cycle 298 floor ${f} elevator spawn regressed`);
+        }
+      } else if (via.room !== 'entrance' || via.x !== 0 || via.z !== 9.2) {
+        fatal.push(`dungeon: cycle 298 non-elevator floor ${f} should fall back to entrance spawn`);
+      }
+    }
+    eval(outSrc);
+    const O = globalThis.window.ShibuyaOutskirts;
+    const fromDng = O.spawnFor('dungeon');
+    const fromTown = O.spawnFor('shibuya');
+    const distToEntrance = Math.hypot(fromDng.x - O.DUNGEON_ENTRANCE.x, fromDng.z - O.DUNGEON_ENTRANCE.z);
+    if (!(distToEntrance > 3 && distToEntrance <= 6 && fromDng.z < -40)) {
+      fatal.push(`outskirts: cycle 298 dungeon return spawn (${fromDng.x}, ${fromDng.z}) not in front of dungeon entrance`);
+    }
+    if (fromTown.x !== 0 || fromTown.z !== 48) {
+      fatal.push(`outskirts: cycle 298 shibuya arrival spawn regressed (${fromTown.x}, ${fromTown.z})`);
+    }
+  } catch (e) {
+    fatal.push(`dungeon/outskirts: cycle 298 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+  }
+  console.log('cycle 298 dungeon elevator choice + return spawn guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
