@@ -52,6 +52,150 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+
+  // --- Cycle 296 dungeon redesign: rooms + corridors (Diablo/Stardew benchmark) ---
+  // The old floor was one 26x26 hall with ~52 props scattered at random.
+  // Now each floor is a seeded maze on a 13x13 grid of 2m tiles: an
+  // entrance room (spawn/exit), combat rooms, dead-end reward rooms, an
+  // event room, and a far goal room (ladder ore / treasure / boss arena),
+  // connected by L corridors (MST + a loop so it is never a pure tree).
+  // Same 26m footprint, spawn and bounds, so camera/save/multiplayer hold.
+  const TILE = 2;
+  const GRID = 13;
+  let layout = null;
+  const cellCX = (i) => (i - 6) * TILE;
+  const cellKey = (x, y) => y * GRID + x;
+
+  function generateLayout(floor) {
+    const type = floorTypeFor(floor);
+    const isElevator = floor % 5 === 0;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const rng = mulberry32((floor * 2654435761 + attempt * 40503) % 4294967296);
+      const rooms = [];
+      const addRoom = (x, y, w, h, role) => {
+        const r = { id: rooms.length, x, y, w, h, role: role || 'combat', depth: 0,
+          cx: x + (w - 1) / 2, cy: y + (h - 1) / 2 };
+        r.wx = cellCX(r.cx); r.wz = cellCX(r.cy);
+        rooms.push(r); return r;
+      };
+      const overlaps = (x, y, w, h) => rooms.some((r) =>
+        x - 1 < r.x + r.w && x + w + 1 > r.x && y - 1 < r.y + r.h && y + h + 1 > r.y);
+      addRoom(5, 10, 3, 3, 'entrance');
+      if (isElevator) addRoom(1, 10, 3, 3, 'elevator');
+      let target = 6;
+      if (type === 'boss') { addRoom(4, 1, 5, 5, 'boss'); target = 5; }
+      else if (type === 'rest') { addRoom(5, 6, 3, 3, 'spring'); addRoom(5, 1, 3, 3, 'goal'); target = 5; }
+      else target = 6 + (floor >= 11 ? 1 : 0) + (floor >= 16 ? 1 : 0);
+      let guard = 0;
+      while (rooms.length < target && guard++ < 400) {
+        const w = 2 + Math.floor(rng() * 3); // 2-4 cells (4-8m)
+        const h = 2 + Math.floor(rng() * 2); // 2-3 cells
+        const x = 1 + Math.floor(rng() * (GRID - 1 - w));
+        const y = 1 + Math.floor(rng() * (GRID - 2 - h));
+        if (!overlaps(x, y, w, h)) addRoom(x, y, w, h);
+      }
+      if (rooms.length < Math.min(target, 5)) continue;
+      // Connect: Prim MST over room centers + extra loop edges (deeper = more).
+      const edges = [];
+      const inTree = new Set([0]);
+      while (inTree.size < rooms.length) {
+        let best = null;
+        for (const a of inTree) for (let b = 0; b < rooms.length; b++) {
+          if (inTree.has(b)) continue;
+          const d = Math.hypot(rooms[a].cx - rooms[b].cx, rooms[a].cy - rooms[b].cy);
+          if (!best || d < best.d) best = { a, b, d };
+        }
+        edges.push([best.a, best.b]); inTree.add(best.b);
+      }
+      const loopWanted = floor >= 11 ? 2 : 1;
+      const pairs = [];
+      for (let a = 0; a < rooms.length; a++) for (let b = a + 1; b < rooms.length; b++) {
+        if (!edges.some(([u, v]) => (u === a && v === b) || (u === b && v === a))) {
+          pairs.push({ a, b, d: Math.hypot(rooms[a].cx - rooms[b].cx, rooms[a].cy - rooms[b].cy) });
+        }
+      }
+      pairs.sort((p, q) => p.d - q.d);
+      for (let i = 0; i < Math.min(loopWanted, pairs.length); i++) edges.push([pairs[i].a, pairs[i].b]);
+      // Carve rooms + L corridors into the grid.
+      const grid = new Array(GRID * GRID).fill(0);
+      const carve = (x, y) => { if (x >= 0 && y >= 0 && x < GRID && y < GRID) grid[cellKey(x, y)] = 1; };
+      for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) carve(x, y);
+      for (const [a, b] of edges) {
+        let x = Math.round(rooms[a].cx), y = Math.round(rooms[a].cy);
+        const tx = Math.round(rooms[b].cx), ty = Math.round(rooms[b].cy);
+        const horizFirst = rng() < 0.5;
+        const stepX = () => { while (x !== tx) { x += Math.sign(tx - x); carve(x, y); } };
+        const stepY = () => { while (y !== ty) { y += Math.sign(ty - y); carve(x, y); } };
+        carve(x, y);
+        if (horizFirst) { stepX(); stepY(); } else { stepY(); stepX(); }
+      }
+      // Room graph depth from entrance; farthest room is the goal,
+      // dead-end leaves become reward rooms, one mid room is the event room.
+      const adj = rooms.map(() => []);
+      edges.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+      const seen = new Set([0]); const queue = [0];
+      while (queue.length) {
+        const cur = queue.shift();
+        for (const n of adj[cur]) if (!seen.has(n)) {
+          seen.add(n); rooms[n].depth = rooms[cur].depth + 1; queue.push(n);
+        }
+      }
+      if (seen.size < rooms.length) continue;
+      let goal = rooms[1];
+      for (const r of rooms) if (r.id !== 0 && r.role !== 'elevator' && r.depth >= goal.depth) goal = r;
+      if (type === 'boss') goal = rooms.find((r) => r.role === 'boss');
+      if (type === 'rest') goal = rooms.find((r) => r.role === 'goal');
+      if (type !== 'boss' && type !== 'rest') goal.role = type === 'treasure' ? 'treasure' : 'goal';
+      for (const r of rooms) {
+        if (r.role === 'combat' && adj[r.id].length === 1 && r.depth >= 2) r.role = 'reward';
+      }
+      const mid = rooms.filter((r) => r.role === 'combat' && r.depth >= 1)
+        .sort((a, b) => a.depth - b.depth)[0];
+      if (mid && type !== 'boss') mid.role = 'event';
+      const ascii = [];
+      for (let y = 0; y < GRID; y++) {
+        let row = '';
+        for (let x = 0; x < GRID; x++) row += grid[cellKey(x, y)] ? '.' : '#';
+        ascii.push(row);
+      }
+      for (const r of rooms) {
+        const ch = { entrance: 'S', elevator: 'E', goal: 'G', treasure: 'T', boss: 'B',
+          spring: 'H', reward: 'R', event: '!', combat: 'C' }[r.role] || 'C';
+        const cx = Math.round(r.cx), cy = Math.round(r.cy);
+        ascii[cy] = ascii[cy].substring(0, cx) + ch + ascii[cy].substring(cx + 1);
+      }
+      return { floor, type, rooms, edges, grid, goalId: goal.id, ascii };
+    }
+    return null;
+  }
+
+  function roomAt(wx, wz) {
+    if (!layout) return -1;
+    const gx = Math.round(wx / TILE) + 6, gy = Math.round(wz / TILE) + 6;
+    for (const r of layout.rooms) {
+      if (gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h) return r.id;
+    }
+    return -1;
+  }
+  function isSolidAt(wx, wz) {
+    if (!layout) return false;
+    const gx = Math.round(wx / TILE) + 6, gy = Math.round(wz / TILE) + 6;
+    if (gx < 0 || gy < 0 || gx >= GRID || gy >= GRID) return true;
+    return !layout.grid[cellKey(gx, gy)];
+  }
+  // Interior points of a room (world coords), shuffled, for spawns/props.
+  function roomPoints(r, rng) {
+    const pts = [];
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+      pts.push({ x: cellCX(x), z: cellCX(y), gx: x, gy: y,
+        edge: x === r.x || y === r.y || x === r.x + r.w - 1 || y === r.y + r.h - 1 });
+    }
+    for (let i = pts.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]];
+    }
+    return pts;
+  }
+
   function track(obj) { if (obj) disposables.push(obj); return obj; }
   function fxBurst(x, y, z, color, count, speed) {
     if (window.KotobaFx) window.KotobaFx.burst(x, y, z, color, count, speed);
@@ -404,6 +548,7 @@
     elevatorPad = null;
     exitPad = null;
     bossRef = null;
+    layout = null;
   }
 
   function spawnLadderAt(x, z) {
@@ -514,6 +659,7 @@
       ownerId: o.ownerId || null,
       airY: null,
       homeX: mx, homeZ: mz,
+      roomId: o.roomId != null ? o.roomId : roomAt(mx, mz),
       aggro: false,
       spawnTimer: o.instant ? 0 : 0.6,
       hitFlash: 0,
@@ -589,9 +735,12 @@
   const PROP_LYING = { pipe: true, log: true, scroll: true };
 
   function sampleSpot(rng, placed, minGap, avoidPlayer) {
-    for (let t = 0; t < 90; t++) {
-      const x = (rng() - 0.5) * 21.4;
-      const z = -10.6 + rng() * 20.4;
+    // Cycle 296: sample only carved floor cells (rooms/corridors).
+    for (let t = 0; t < 120; t++) {
+      const gx = Math.floor(rng() * GRID), gy = Math.floor(rng() * GRID);
+      if (layout && !layout.grid[cellKey(gx, gy)]) continue;
+      const x = cellCX(gx) + (rng() - 0.5) * 0.8;
+      const z = cellCX(gy) + (rng() - 0.5) * 0.8;
       if (avoidPlayer && Math.hypot(x, z - 9.2) < 4.6) continue;
       let ok = true;
       for (const q of placed) {
@@ -602,131 +751,79 @@
     return null;
   }
 
-  function buildTemplate(group, biome, grad, wallMat, accentMat, placed) {
-    if (templateId === 0) {
-      // Pillar forest: 6 inner pillars break sightlines and movement.
-      const pilGeo = track(new THREE.CylinderGeometry(0.62, 0.78, 3.9, 9));
-      const ringGeo = track(new THREE.TorusGeometry(0.72, 0.07, 6, 16));
-      [[-5.6, -5.6], [5.6, -5.6], [-5.6, 0.4], [5.6, 0.4], [-5.6, 6.2], [5.6, 6.2]].forEach(([px, pz]) => {
-        const pil = new THREE.Mesh(pilGeo, wallMat);
-        pil.position.set(px, 1.95, pz);
-        const ring = new THREE.Mesh(ringGeo, accentMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.set(px, 2.9, pz);
-        group.add(pil, ring);
-        colliders.push({ x: px, z: pz, r: 0.85 });
-        placed.push({ x: px, z: pz, r: 1.1 });
-      });
-    } else if (templateId === 1) {
-      // Central altar with floating crystal + braziers.
-      const base = new THREE.Mesh(track(new THREE.CylinderGeometry(2.55, 2.85, 0.55, 18)), wallMat);
-      base.position.y = 0.28;
-      const top = new THREE.Mesh(track(new THREE.CylinderGeometry(1.65, 1.95, 0.4, 14)), wallMat);
-      top.position.y = 0.72;
-      const crystalMat = track(new THREE.MeshBasicMaterial({ color: biome.accentColor }));
-      const crystal = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.62, 0)), crystalMat);
-      crystal.position.y = 2.25;
-      crystal.name = 'altar-crystal';
-      const trim = new THREE.Mesh(track(new THREE.TorusGeometry(2.6, 0.06, 6, 36)), accentMat);
-      trim.rotation.x = Math.PI / 2;
-      trim.position.y = 0.58;
-      group.add(base, top, crystal, trim);
-      colliders.push({ x: 0, z: 0, r: 2.6 });
-      placed.push({ x: 0, z: 0, r: 3.2 });
-      const brazGeo = track(new THREE.CylinderGeometry(0.34, 0.24, 0.8, 8));
-      const flameGeo = track(new THREE.ConeGeometry(0.26, 0.62, 8));
-      const flameMat = track(new THREE.MeshBasicMaterial({ color: 0xffb36b }));
-      [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]].forEach(([px, pz]) => {
-        const b = new THREE.Mesh(brazGeo, wallMat);
-        b.position.set(px, 0.4, pz);
-        const f = new THREE.Mesh(flameGeo, flameMat);
-        f.position.set(px, 1.1, pz);
-        group.add(b, f);
-        colliders.push({ x: px, z: pz, r: 0.5 });
-        placed.push({ x: px, z: pz, r: 0.8 });
-      });
-    } else {
-      // Cross walls: two staggered partitions with a central gap.
-      const segs = [[-6.6, -3.6], [6.6, -3.6], [-6.6, 3.6], [6.6, 3.6]];
-      const segGeo = track(new THREE.BoxGeometry(7.2, 2.3, 0.72));
-      const trimGeo = track(new THREE.BoxGeometry(7.2, 0.14, 0.86));
-      segs.forEach(([px, pz]) => {
-        const w = new THREE.Mesh(segGeo, wallMat);
-        w.position.set(px, 1.15, pz);
-        const t = new THREE.Mesh(trimGeo, accentMat);
-        t.position.set(px, 2.36, pz);
-        group.add(w, t);
-        for (let k = -1; k <= 1; k++) colliders.push({ x: px + k * 2.4, z: pz, r: 0.78 });
-        placed.push({ x: px - 2.4, z: pz, r: 1.0 }, { x: px, z: pz, r: 1.0 }, { x: px + 2.4, z: pz, r: 1.0 });
-      });
+
+  // Cycle 296: render the carved layout — floor tiles, instanced walls
+  // with accent trim, and props dressed along room walls by role instead
+  // of ~52 pieces scattered across one hall.
+  function buildLayoutMeshes(group, biome, grad, wallMat, accentMat) {
+    if (!layout) return;
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    const floors = [], walls = [];
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+      if (layout.grid[cellKey(x, y)]) floors.push([x, y]);
+      else if ([[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => {
+        const nx = x + dx, ny = y + dy;
+        return nx >= 0 && ny >= 0 && nx < GRID && ny < GRID && layout.grid[cellKey(nx, ny)];
+      })) walls.push([x, y]);
     }
+    const tileMat = track(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }));
+    const tiles = new THREE.InstancedMesh(track(new THREE.BoxGeometry(1.94, 0.08, 1.94)), tileMat, floors.length);
+    floors.forEach(([x, y], i) => {
+      dummy.position.set(cellCX(x), 0.02, cellCX(y));
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      tiles.setMatrixAt(i, dummy.matrix);
+      col.setHex(biome.floorColor || 0x8a7a68).multiplyScalar((x + y) % 2 ? 0.92 : 1.05);
+      tiles.setColorAt(i, col);
+    });
+    tiles.instanceMatrix.needsUpdate = true;
+    if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
+    group.add(tiles);
+    const wallInst = new THREE.InstancedMesh(track(new THREE.BoxGeometry(2, 2.5, 2)), wallMat, walls.length);
+    const trimInst = new THREE.InstancedMesh(track(new THREE.BoxGeometry(2.04, 0.16, 2.04)), accentMat, walls.length);
+    walls.forEach(([x, y], i) => {
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+      dummy.position.set(cellCX(x), 1.25, cellCX(y)); dummy.updateMatrix();
+      wallInst.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 2.55; dummy.updateMatrix();
+      trimInst.setMatrixAt(i, dummy.matrix);
+    });
+    wallInst.instanceMatrix.needsUpdate = true;
+    trimInst.instanceMatrix.needsUpdate = true;
+    group.add(wallInst, trimInst);
   }
 
-  function buildProps(group, biome, grad, rng, placed) {
-    // Hero props (individual, collidable): lantern / bench / shelf / shrine box.
-    const heroKinds = ['lantern', 'bench', 'shelf', 'lantern', 'bench', 'shrine', 'shelf', 'lantern'];
-    const postMat = track(new THREE.MeshToonMaterial({ color: biome.wallColor, gradientMap: grad }));
-    const glowMat = track(new THREE.MeshBasicMaterial({ color: biome.accentColor }));
-    const woodMat = track(new THREE.MeshToonMaterial({ color: 0x8a6a42, gradientMap: grad }));
-    heroKinds.forEach((kind) => {
-      const spot = sampleSpot(rng, placed, 1.7, true);
-      if (!spot) return;
-      const g = new THREE.Group();
-      g.position.set(spot.x, 0, spot.z);
-      g.rotation.y = rng() * Math.PI * 2;
-      if (kind === 'lantern') {
-        const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.13, 0.17, 1.5, 7)), postMat);
-        post.position.y = 0.75;
-        const lamp = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 0.55, 0.5)), glowMat);
-        lamp.position.y = 1.75;
-        const cap = new THREE.Mesh(track(new THREE.ConeGeometry(0.48, 0.35, 4)), postMat);
-        cap.position.y = 2.18;
-        cap.rotation.y = Math.PI / 4;
-        g.add(post, lamp, cap);
-      } else if (kind === 'bench') {
-        const seat = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 0.14, 0.55)), woodMat);
-        seat.position.y = 0.52;
-        const back = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 0.55, 0.12)), woodMat);
-        back.position.set(0, 0.92, -0.24);
-        g.add(seat, back);
-        [-0.7, 0.7].forEach((lx) => {
-          const leg = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.52, 0.5)), postMat);
-          leg.position.set(lx, 0.26, 0);
-          g.add(leg);
-        });
-      } else if (kind === 'shelf') {
-        const body = new THREE.Mesh(track(new THREE.BoxGeometry(1.25, 1.8, 0.48)), postMat);
-        body.position.y = 0.9;
-        g.add(body);
-        for (let r = 0; r < 3; r++) {
-          const row = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 0.34, 0.1)), track(new THREE.MeshBasicMaterial({ color: [0xdb2777, 0x0891b2, 0xd97706][r] })));
-          row.position.set(0, 0.45 + r * 0.52, 0.27);
-          g.add(row);
-        }
-      } else {
-        const box = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.8, 0.7)), woodMat);
-        box.position.y = 0.4;
-        const roof = new THREE.Mesh(track(new THREE.ConeGeometry(0.85, 0.45, 4)), track(new THREE.MeshToonMaterial({ color: 0xb91c2e, gradientMap: grad })));
-        roof.position.y = 1.02;
-        roof.rotation.y = Math.PI / 4;
-        const glow = new THREE.Mesh(track(new THREE.BoxGeometry(0.4, 0.4, 0.08)), glowMat);
-        glow.position.set(0, 0.45, 0.38);
-        g.add(box, roof, glow);
-      }
-      group.add(g);
-      colliders.push({ x: spot.x, z: spot.z, r: 0.62 });
-      placed.push({ x: spot.x, z: spot.z, r: 1.0 });
-    });
-
-    // Instanced filler props: ~52 in 5 draw calls. Every 4th is destructible.
+  function buildRoomProps(group, biome, grad, rng, placed) {
+    if (!layout) return 0;
     const set = PROP_SETS[biome.id] || PROP_SETS.subway;
     const placements = [];
-    const target = floorType === 'boss' ? 44 : 52;
-    for (let i = 0; i < target; i++) {
-      const spot = sampleSpot(rng, placed, 1.05, false) || sampleSpot(rng, placed, 0.72, false);
-      if (!spot) continue;
-      placed.push({ x: spot.x, z: spot.z, r: 0.42 });
-      placements.push({ x: spot.x, z: spot.z, typeIdx: i % set.length, rot: rng() * Math.PI * 2, scale: 0.8 + rng() * 0.55, destructible: i % 4 === 1 });
+    const perRole = { entrance: 2, elevator: 1, combat: 5, event: 4, reward: 3,
+      treasure: 4, goal: 4, boss: 4, spring: 3 };
+    for (const r of layout.rooms) {
+      const want = perRole[r.role] || 3;
+      let done = 0;
+      for (const pt of roomPoints(r, rng)) {
+        if (done >= want) break;
+        if (!pt.edge) continue;
+        // Keep doorways clear: skip edge cells opening to a corridor.
+        const opens = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => {
+          const nx = pt.gx + dx, ny = pt.gy + dy;
+          const inRoom = nx >= r.x && nx < r.x + r.w && ny >= r.y && ny < r.y + r.h;
+          return !inRoom && nx >= 0 && ny >= 0 && nx < GRID && ny < GRID && layout.grid[cellKey(nx, ny)];
+        });
+        if (opens) continue;
+        // Hug the nearest wall, face the room center (90-degree snaps).
+        let ox = 0, oz = 0;
+        if (pt.gx === r.x) ox = -0.55; else if (pt.gx === r.x + r.w - 1) ox = 0.55;
+        if (pt.gy === r.y) oz = -0.55; else if (pt.gy === r.y + r.h - 1) oz = 0.55;
+        const x = pt.x + ox, z = pt.z + oz;
+        if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < 1.1 + (q.r || 0))) continue;
+        placed.push({ x, z, r: 0.45 });
+        const rot = Math.round(Math.atan2(r.wx - x, r.wz - z) / (Math.PI / 2)) * (Math.PI / 2);
+        placements.push({ x, z, typeIdx: placements.length % set.length, rot,
+          scale: 0.9 + rng() * 0.25, destructible: placements.length % 4 === 1 });
+        done++;
+      }
     }
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();
@@ -744,11 +841,9 @@
         col.setHex(type.colors[Math.floor(rng() * type.colors.length)]);
         inst.setColorAt(idx, col);
         if (pl.destructible) {
-          const brk = {
-            id: 'prop_' + typeIdx + '_' + idx, isProp: true, isPot: false,
+          const brk = { id: 'prop_' + typeIdx + '_' + idx, isProp: true, isPot: false,
             x: pl.x, z: pl.z, hp: 18, alive: true, hasLadder: false,
-            holder: null, inst: { mesh: inst, idx }
-          };
+            holder: null, inst: { mesh: inst, idx } };
           breakables.push(brk);
           colliders.push({ x: pl.x, z: pl.z, r: 0.45, ref: brk });
         }
@@ -768,7 +863,7 @@
     if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : `${head} · 계단으로 내려가라`;
     if (ladder) return `${head} · 계단 발견! 내려가라`;
     if (floorType === 'treasure') return `${head} · 보물상자와 광석 ${aliveOre}개 · 수호 몹 ${aliveMobs}`;
-    return `${head} · 남은 몹 ${aliveMobs} · 광석 ${aliveOre}개 중 계단 1개`;
+    return `${head} · 방 ${layout ? layout.rooms.length : 0}개 탐색 · 남은 몹 ${aliveMobs} · 계단 광석은 깊은 방에`;
   }
 
   function enterFloor(group, fxLayer, floorNum) {
@@ -793,18 +888,23 @@
     floorType = floorTypeFor(currentFloor);
     floorEvent = null;
     templateId = isBossFloor ? 1 : (currentFloor - 1) % 3;
-    const rng = mulberry32(currentFloor * 2654435761 % 4294967296);
+    layout = generateLayout(currentFloor);
+    const goalRoom = layout ? layout.rooms[layout.goalId] : null;
+    const rng = mulberry32((currentFloor * 2654435761 + 97) % 4294967296);
     // Reserved spots props/mobs must not overlap.
     const placed = [
       { x: 0, z: 9.2, r: 2.4 },   // player spawn
       { x: 0, z: 10.6, r: 1.8 }   // exit pad
     ];
-    if (isElevatorFloor) placed.push({ x: -8.5, z: 8.5, r: 1.9 });
-    const chestCorners = [[8.2, -8.2], [-8.2, -8.2], [8.2, 6.8], [-8.2, 6.8]]
-      .filter(([cx, cz]) => !(isElevatorFloor && cx < 0 && cz > 0));
-    const chestPos = chestCorners[Math.floor(rng() * chestCorners.length)];
+    if (isElevatorFloor) placed.push({ x: -8, z: 10, r: 1.9 });
+    // Chest lives in the goal/reward room (dead-end payoff), not a corner.
+    const chestRoom = layout && (layout.rooms.find((r) => r.role === 'reward') || goalRoom);
+    const chestPos = chestRoom ? [chestRoom.wx, chestRoom.wz] : [8.2, -8.2];
     placed.push({ x: chestPos[0], z: chestPos[1], r: 1.6 });
-    if (floorType === 'rest') placed.push({ x: 0, z: -6.2, r: 2.0 }, { x: 0, z: -9.4, r: 1.8 });
+    const springRoom = layout && layout.rooms.find((r) => r.role === 'spring');
+    if (floorType === 'rest' && springRoom && goalRoom) {
+      placed.push({ x: springRoom.wx, z: springRoom.wz, r: 2.0 }, { x: goalRoom.wx, z: goalRoom.wz, r: 1.8 });
+    }
 
     labelLayer = document.createElement('div');
     labelLayer.id = 'dungeon-label-layer';
@@ -822,44 +922,14 @@
 
     const wallMat = track(new THREE.MeshToonMaterial({ color: biome.wallColor, gradientMap: grad }));
     const accentMat = track(new THREE.MeshBasicMaterial({ color: biome.accentColor }));
-    [
-      [0, 2.2, -13.2, 27.2, 4.4, 0.8],
-      [0, 0.55, 13.2, 27.2, 1.1, 0.8],
-      [-13.2, 2.2, 0, 0.8, 4.4, 27.2],
-      [13.2, 2.2, 0, 0.8, 4.4, 27.2]
-    ].forEach(([wx, wy, wz, w, h, d]) => {
-      const wall = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), wallMat);
-      wall.position.set(wx, wy, wz);
-      group.add(wall);
-    });
-    // Accent trim lines so walls read as built space, not flat color.
-    [[0, -12.75, 25.6, 0.14], [-12.75, 0, 0.14, 25.6], [12.75, 0, 0.14, 25.6]].forEach(([tx, tz, tw, td]) => {
-      [0.32, 3.9].forEach((ty) => {
-        const trim = new THREE.Mesh(track(new THREE.BoxGeometry(tw, 0.13, td)), accentMat);
-        trim.position.set(tx, ty, tz);
-        group.add(trim);
-      });
-    });
-
-    // Corner glowing pillars + theme props
-    [[-11.5, -11.5], [11.5, -11.5], [-11.5, 11.5], [11.5, 11.5]].forEach(([px, pz]) => {
-      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 4.6, 8), wallMat);
-      pil.position.set(px, 2.3, pz);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.08, 6, 16), accentMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(px, 3.3, pz);
-      group.add(pil, ring);
-      colliders.push({ x: px, z: pz, r: 0.85 });
-      placed.push({ x: px, z: pz, r: 1.1 });
-    });
-    if (biome.id === 'shrine' && Assets) {
-      Assets.mount('dng_torii', group, { x: 0, y: 0, z: -11.2, scale: 1.0 });
+    // Cycle 296: carved rooms + corridors, role-dressed props.
+    buildLayoutMeshes(group, biome, grad, wallMat, accentMat);
+    propCount = buildRoomProps(group, biome, grad, rng, placed);
+    if (biome.id === 'shrine' && Assets && goalRoom) {
+      Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
-
-    // 1b. Room template + biome props + dungeon point lights (D-1/D-3/D-6).
-    buildTemplate(group, biome, grad, wallMat, accentMat, placed);
-    propCount = buildProps(group, biome, grad, rng, placed);
-    [[-7, -6, biome.accentColor, 42], [7, 2, 0xffb36b, 30]].forEach(([lx, lz, lc, li]) => {
+    [[goalRoom ? goalRoom.wx : -7, goalRoom ? goalRoom.wz : -6, biome.accentColor, 42],
+     [0, 9.2, 0xffb36b, 30]].forEach(([lx, lz, lc, li]) => {
       const pl = new THREE.PointLight(lc, li, 24, 1.8);
       pl.position.set(lx, 3.4, lz);
       group.add(pl);
@@ -894,10 +964,10 @@
         new THREE.CylinderGeometry(1.1, 1.25, 0.22, 16),
         new THREE.MeshBasicMaterial({ color: unlocked ? 0x8fc79b : 0x8fb4c2 })
       );
-      pad.position.set(-8.5, 0.11, 8.5);
+      pad.position.set(-8, 0.11, 10);
       group.add(pad);
       elevatorPad = {
-        x: -8.5, z: 8.5, floor: currentFloor, unlocked,
+        x: -8, z: 10, floor: currentFloor, unlocked,
         labelEl: makeLabel(
           'world-marker interactive-marker shop-door-badge' + (unlocked ? ' done' : ''),
           `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">${currentFloor}층 엘리베이터</span><span class="nb-title">${unlocked ? '해금 완료' : '봉인 해제 (3문제)'}</span>`
@@ -913,9 +983,22 @@
 
     // 4. Spawn Breakable Glitch Ores & Shrine Pots (Stardew Mines loop!)
     const breakCount = isBossFloor ? 4 : floorType === 'treasure' ? 14 : floorType === 'rest' ? 6 : 9 + (currentFloor % 3);
-    const ladderHolderIdx = Math.floor(rng() * breakCount);
+    // Cycle 296: ores cluster by room role; the ladder ore hides in the
+    // goal room so exploration, not random breaking, finds the way down.
+    const oreRooms = layout ? layout.rooms.filter((r) => r.role !== 'entrance' && r.role !== 'elevator')
+      .sort((a, b) => b.depth - a.depth) : [];
+    const ladderHolderIdx = 0;
     for (let i = 0; i < breakCount; i++) {
-      const spot = sampleSpot(rng, placed, 1.35, true) || { x: (rng() - 0.5) * 16, z: -6 + rng() * 8 };
+      const oreRoom = i === 0 && goalRoom ? goalRoom
+        : oreRooms.length ? oreRooms[i % oreRooms.length] : null;
+      let spot = null;
+      if (oreRoom) {
+        for (const pt of roomPoints(oreRoom, rng)) {
+          if (placed.some((q) => Math.hypot(pt.x - q.x, pt.z - q.z) < 1.2 + (q.r || 0))) continue;
+          spot = pt; break;
+        }
+      }
+      if (!spot) spot = sampleSpot(rng, placed, 1.35, true) || { x: 0, z: 9.2 };
       const rx = spot.x, rz = spot.z;
       placed.push({ x: rx, z: rz, r: 0.85 });
       const isPot = i % 3 === 0;
@@ -960,15 +1043,15 @@
         track(new THREE.MeshBasicMaterial({ color: 0x8fc79b, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }))
       );
       springRing.rotation.x = -Math.PI / 2;
-      springRing.position.set(0, 0.07, -6.2);
+      springRing.position.set(springRoom ? springRoom.wx : 0, 0.07, springRoom ? springRoom.wz : -6.2);
       const springCore = new THREE.Mesh(
         track(new THREE.CylinderGeometry(0.85, 1.05, 0.35, 14)),
         track(new THREE.MeshBasicMaterial({ color: 0x1d7a4d }))
       );
-      springCore.position.set(0, 0.18, -6.2);
+      springCore.position.set(springRoom ? springRoom.wx : 0, 0.18, springRoom ? springRoom.wz : -6.2);
       group.add(springRing, springCore);
       healPad = {
-        x: 0, z: -6.2, used: false, ring: springRing,
+        x: springRoom ? springRoom.wx : 0, z: springRoom ? springRoom.wz : -6.2, used: false, ring: springRing,
         labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">휴식의 샘</span><span class="nb-title">HP 50% 회복</span>`)
       };
       healPad.labelEl.addEventListener('pointerdown', (e) => {
@@ -977,7 +1060,7 @@
           window.KotobaGame.triggerInteract({ kind: 'dungeon_heal', x: healPad.x, z: healPad.z });
         }
       });
-      spawnLadderAt(0, -9.4);
+      spawnLadderAt(goalRoom ? goalRoom.wx : 0, goalRoom ? goalRoom.wz : -9.4);
     }
 
     // 6. Spawn Floor Monsters (or 10F/20F Boss!)
@@ -993,7 +1076,8 @@
         hp: Math.round(RpgData.MONSTERS[bId].hp * ngBoss.hpMult)
       });
       const vis = makeMobVisual(bDef);
-      vis.group.position.set(0, 0, -5.5);
+      const bossX = goalRoom ? goalRoom.wx : 0, bossZ = goalRoom ? goalRoom.wz : -5.5;
+      vis.group.position.set(bossX, 0, bossZ);
       group.add(vis.group);
       const weakEl = window.KotobaData.elements.find((e) => e.id === bDef.weak) || window.KotobaData.elements[0];
       const labelEl = makeLabel(
@@ -1005,7 +1089,7 @@
         mobId: bId,
         def: bDef,
         weakEl,
-        x: 0, z: -5.5,
+        x: bossX, z: bossZ,
         hp: bDef.hp,
         maxHp: bDef.hp,
         stagger: 0,
@@ -1017,9 +1101,9 @@
         stunTimer: 0,
         phase: 0,
         aiState: 'chase', aiTimer: 2, dashVx: 0, dashVz: 0,
-        targetX: 0, targetZ: -5.5, burstLeft: 0, burstTimer: 0,
+        targetX: bossX, targetZ: bossZ, burstLeft: 0, burstTimer: 0,
         healCd: 0, summonCd: 0, ownerId: null, airY: null,
-        homeX: 0, homeZ: -5.5, aggro: true, spawnTimer: 0.8,
+        homeX: bossX, homeZ: bossZ, roomId: goalRoom ? goalRoom.id : -1, aggro: false, spawnTimer: 0.8,
         hitFlash: 0, breakGauge: 0, kbVx: 0, kbVz: 0, dyingTimer: 0,
         golden: false, fleeTimer: 0,
         bossPhase: 1, patternCd: 3.2, patternIdx: 0, windup: null,
@@ -1041,11 +1125,23 @@
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
+      // Cycle 296: mobs belong to rooms and wake when the player enters.
+      const mobRooms = layout ? layout.rooms
+        .filter((r) => ['combat', 'event', 'goal', 'treasure'].includes(r.role))
+        .sort((a, b) => a.depth - b.depth) : [];
       for (let i = 0; i < mobCount; i++) {
         const mobId = pool[i % pool.length];
-        const spot = sampleSpot(rng, placed, 1.7, true) || { x: (rng() - 0.5) * 16, z: -7 + rng() * 8 };
+        const mr = mobRooms.length ? mobRooms[i % mobRooms.length] : null;
+        let spot = null;
+        if (mr) {
+          for (const pt of roomPoints(mr, rng)) {
+            if (placed.some((q) => Math.hypot(pt.x - q.x, pt.z - q.z) < 1.4 + (q.r || 0))) continue;
+            spot = pt; break;
+          }
+        }
+        if (!spot) spot = sampleSpot(rng, placed, 1.7, true) || { x: 0, z: 9.2 };
         placed.push({ x: spot.x, z: spot.z, r: 1.0 });
-        spawnDungeonMob(mobId, spot.x, spot.z);
+        spawnDungeonMob(mobId, spot.x, spot.z, { roomId: mr ? mr.id : -1 });
       }
       // Rare events (cycle 8 golden, cycle 9 split): one per-visit roll —
       // golden mob 10% (big payout) + kotodama wisp 6% (guaranteed new
@@ -1063,7 +1159,11 @@
       const rareAllowed = !window.KotobaRpg || !window.KotobaRpg.claimRareFloor
         || rareRoll >= 0.16 || window.KotobaRpg.claimRareFloor(currentFloor);
       if (rareAllowed && rareRoll < 0.16) {
-        const spot = sampleSpot(rng, placed, 1.7, true);
+        const rewardRoom = layout && layout.rooms.find((r) => r.role === 'reward');
+        const spot = rewardRoom
+          ? roomPoints(rewardRoom, rng).find((pt) =>
+              !placed.some((q) => Math.hypot(pt.x - q.x, pt.z - q.z) < 1.4 + (q.r || 0)))
+          : sampleSpot(rng, placed, 1.7, true);
         if (spot) {
           const rareId = pool[Math.floor(mulberry32(daySeed * 40503 % 4294967296)() * pool.length)] || 'slime';
           const base = RpgData.MONSTERS[rareId] || RpgData.MONSTERS.slime;
@@ -1127,6 +1227,37 @@
         if (d < 0.001) { x = c.x + minD; continue; }
         x = c.x + (dx / d) * minD;
         z = c.z + (dz / d) * minD;
+      }
+    }
+    // Cycle 296: push the circle out of solid wall cells (rooms/corridors).
+    if (layout) {
+      for (let pass = 0; pass < 3; pass++) {
+        const gx = Math.round(x / TILE) + 6, gy = Math.round(z / TILE) + 6;
+        let pushed = false;
+        for (let cy = gy - 1; cy <= gy + 1; cy++) for (let cx = gx - 1; cx <= gx + 1; cx++) {
+          const solid = cx < 0 || cy < 0 || cx >= GRID || cy >= GRID || !layout.grid[cellKey(cx, cy)];
+          if (!solid) continue;
+          const minX = cellCX(cx) - 1, maxX = cellCX(cx) + 1;
+          const minZ = cellCX(cy) - 1, maxZ = cellCX(cy) + 1;
+          const nearX = Math.max(minX, Math.min(maxX, x));
+          const nearZ = Math.max(minZ, Math.min(maxZ, z));
+          const dx = x - nearX, dz = z - nearZ;
+          const d2 = dx * dx + dz * dz;
+          if (d2 >= pr * pr) continue;
+          if (d2 > 0.0001) {
+            const d = Math.sqrt(d2);
+            x = nearX + (dx / d) * pr; z = nearZ + (dz / d) * pr;
+          } else {
+            // Center inside the wall cell: exit through the nearest face.
+            const faces = [
+              { v: x - minX, nx: minX - pr, nz: z }, { v: maxX - x, nx: maxX + pr, nz: z },
+              { v: z - minZ, nx: x, nz: minZ - pr }, { v: maxZ - z, nx: x, nz: maxZ + pr }
+            ].sort((a, b) => a.v - b.v);
+            x = faces[0].nx; z = faces[0].nz;
+          }
+          pushed = true;
+        }
+        if (!pushed) break;
       }
     }
     return {
@@ -1348,8 +1479,8 @@
         grantWispWord(m); // cycle 9: no-op unless this was the wisp
 
         if (m.def.isBoss) {
-          spawnChestAt(0, -6.5, true);
-          spawnLadderAt(0, -2.5);
+          spawnChestAt(m.homeX, m.homeZ - 3, true);
+          spawnLadderAt(m.homeX, m.homeZ + 3);
           if (callbacks && callbacks.onBossDefeated) callbacks.onBossDefeated(m.def, currentFloor);
         } else {
           // If all monsters cleared and ladder not yet revealed, reveal ladder!
@@ -1385,14 +1516,14 @@
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
         grantWispWord(m);
         if (m.def.isBoss) {
-          spawnChestAt(0, -6.5, true);
-          spawnLadderAt(0, -2.5);
+          spawnChestAt(m.homeX, m.homeZ - 3, true);
+          spawnLadderAt(m.homeX, m.homeZ + 3);
           if (callbacks && callbacks.onBossDefeated) callbacks.onBossDefeated(m.def, currentFloor);
         }
       }
     }
     if (!ladder && !bossRef && mobs.every((x) => !x.alive || x.golden)) {
-      spawnLadderAt(0, 0);
+      spawnLadderAt(layout ? layout.rooms[layout.goalId].wx : 0, layout ? layout.rooms[layout.goalId].wz : 9.2);
       if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);
     }
   }
@@ -1645,7 +1776,9 @@
           hideTelegraph(m);
         }
 
-        if (!m.aggro && (d < 10.5 || m.def.isBoss)) m.aggro = true;
+        // Cycle 296: room encounter — mobs wake when the player enters
+        // their room (or gets very close), not through walls at 10.5m.
+        if (!m.aggro && (d < 3.5 || (m.roomId >= 0 && roomAt(player.x, player.z) === m.roomId))) m.aggro = true;
         if (!m.alive) {
           // exploded this frame; skip movement/attacks
         } else if (m.golden) {
@@ -1664,7 +1797,7 @@
             }
           }
         } else if (!m.aggro) {
-          // Idle: drift around home until the player comes within 10.5m.
+          // Idle: drift around home until the player enters the room.
           const tx = m.homeX + Math.cos(time * 0.6 + m.phase) * 1.6;
           const tz = m.homeZ + Math.sin(time * 0.5 + m.phase) * 1.6;
           moveToward(tx, tz, 0.9);
@@ -2327,8 +2460,8 @@
       if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop, farmMult);
       grantWispWord(targetMob);
       if (targetMob.def.isBoss) {
-        spawnChestAt(0, -6.5, true);
-        spawnLadderAt(0, -2.5);
+        spawnChestAt(targetMob.homeX, targetMob.homeZ - 3, true);
+        spawnLadderAt(targetMob.homeX, targetMob.homeZ + 3);
         if (callbacks && callbacks.onBossDefeated) callbacks.onBossDefeated(targetMob.def, currentFloor);
       } else {
         const remMobs = mobs.filter((x) => x.alive && !x.golden).length;
@@ -2364,9 +2497,11 @@
       ore: breakables.filter((b) => b.alive && !b.isProp).length,
       props: propCount,
       colliders: colliders.length,
-      templateId, floorType
+      templateId, floorType, rooms: layout ? layout.rooms.length : 0
     }),
     getFloor: () => currentFloor,
+    generateLayout,
+    getLayout: () => layout,
     getFarmMult: () => farmMult,
     // Cycle 9: kind + coarse direction only (no exact coords / minimap ping).
     getRareHint: () => (goldenRef && goldenRef.alive

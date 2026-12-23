@@ -6842,6 +6842,46 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 295 vehicle pedestrian-zone guard checked');
 }
 
+// Cycle 296: dungeon floors are rooms + corridors, not one hall with
+// scattered props. Run the real generator for all 20 floors: every
+// carved cell must be reachable from the spawn cell, the goal room
+// must exist, and mobs must wake by room, not through walls.
+{
+  const src = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function generateLayout', 'function buildLayoutMeshes',
+    'function buildRoomProps', 'roomAt(player.x, player.z) === m.roomId']) {
+    if (!src.includes(token)) fatal.push(`dungeon-system.js: cycle 296 layout guard missing: ${token}`);
+  }
+  const savedWindow = globalThis.window;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null,
+      KotobaRpgData: { BALANCE: {} } };
+    eval(src);
+    const D = globalThis.window.ShibuyaDungeon;
+    for (let f = 1; f <= 20; f++) {
+      const L = D.generateLayout(f);
+      if (!L || L.rooms.length < 5) { fatal.push(`dungeon: cycle 296 floor ${f} rooms ${L && L.rooms.length}`); continue; }
+      const seen = new Set(['6,11']); const q = [[6, 11]];
+      while (q.length) {
+        const [x, y] = q.pop();
+        for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          seen.add(k); q.push([nx, ny]);
+        }
+      }
+      const carved = L.grid.filter(Boolean).length;
+      if (seen.size !== carved) fatal.push(`dungeon: cycle 296 floor ${f} connectivity ${seen.size}/${carved}`);
+      if (L.edges.length < L.rooms.length) fatal.push(`dungeon: cycle 296 floor ${f} has no loop`);
+    }
+  } catch (e) {
+    fatal.push(`dungeon: cycle 296 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+  }
+  console.log('cycle 296 dungeon rooms+corridors guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
