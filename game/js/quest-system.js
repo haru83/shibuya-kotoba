@@ -595,7 +595,16 @@
     };
   }
 
+  function requireShopCategory(category) {
+    if (window.KotobaStudy && typeof window.KotobaStudy.requireShopCategory === 'function') {
+      return window.KotobaStudy.requireShopCategory(category);
+    }
+    return { ok: false, reason: 'shop_required', category, msg: '해당 상점에 방문해야 이용할 수 있어요.' };
+  }
+
   function sellMaterial(itemId, qty) {
+    const gate = requireShopCategory('items');
+    if (!gate.ok) return gate;
     if (!D || !D.ITEMS[itemId]) return { ok: false, msg: '판매할 수 없는 아이템입니다.' };
     const it = D.ITEMS[itemId];
     if (it.category !== 'material' || !it.price) return { ok: false, msg: '재료 아이템만 판매할 수 있습니다.' };
@@ -620,6 +629,8 @@
 
   // --- SHOP SERVICES & WEAPON FORGE ---
   function buyShopItem(itemId, qty) {
+    const gate = requireShopCategory('items');
+    if (!gate.ok) return gate;
     if (!D || !D.ITEMS[itemId] || !window.KotobaStudy) return { ok: false, msg: '구매 불가' };
     const it = D.ITEMS[itemId];
     const n = Math.max(1, qty || 1);
@@ -634,6 +645,8 @@
   }
 
   function buyRamenBuff() {
+    const gate = requireShopCategory('ramen');
+    if (!gate.ok) return gate;
     if (!D || !window.KotobaStudy) return { ok: false, msg: '이용 불가' };
     const svc = D.SHOP_SERVICES.shop_ramen;
     if (window.KotobaStudy.profile.yen < svc.price) {
@@ -715,6 +728,8 @@
     if (w.grantOnly) {
       return { ok: false, msg: '10F 수호자 격파 보상으로만 얻을 수 있습니다.' };
     }
+    const gate = requireShopCategory('weapon');
+    if (!gate.ok) return gate;
     const pre = weaponPrerequisite(w.id);
     if (pre && !pre.owned) {
       const req = pre.weapon;
@@ -827,6 +842,8 @@
   }
 
   function craftRecipe(recipeId) {
+    const gate = requireShopCategory('items');
+    if (!gate.ok) return gate;
     const r = getCraftRecipes().find((x) => x.id === recipeId);
     if (!r || !r.outputItem) return { ok: false, msg: '제작법을 찾을 수 없습니다.' };
     const missing = r.mats.find((m) => m.have < m.need);
@@ -2116,6 +2133,8 @@
   // Vending drink: paid from yen, consumed on the spot (buff applied
   // here, heal amounts returned for the caller to apply to HP/SP).
   function buyVendingDrink(itemId) {
+    const gate = requireShopCategory('vending');
+    if (!gate.ok) return gate;
     const menu = (D && D.VENDING) || [];
     const entry = menu.find((v) => v.itemId === itemId);
     const it = D && D.ITEMS[itemId];

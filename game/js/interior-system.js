@@ -1583,9 +1583,17 @@
       });
       ring(bx, bz, 0xe9b44c);
       const [dx, dz] = layout.display;
+      const DISPLAY_SHOP_LABELS = {
+        shop_109: ['買い物 · 服屋', '옷가게 상점 열기 · 진열대'],
+        shop_seibu: ['買い物 · 服屋', '옷가게 상점 열기 · 진열대'],
+        shop_dojo: ['鍛冶 · 武器屋', '무기 가게 · 대장간 열기'],
+        shop_pharmacy: ['買い物 · アイテム屋', '아이템 상점 · 판매 · 공방'],
+        shop_ramen: ['注文 · ラーメン', '라멘 주문 · 진열대']
+      };
+      const dispLbl = DISPLAY_SHOP_LABELS[shop.id] || ['見る · 本日のおすすめ', '진열대 보기 · 오늘의 단어'];
       indoorProps.push({
         id: shop.id + '_display', kind: 'display', shopId: shop.id, x: dx, z: dz,
-        jpLabel: '見る · 本日のおすすめ', subLabel: '진열대 보기 · 오늘의 단어'
+        jpLabel: dispLbl[0], subLabel: dispLbl[1]
       });
       ring(dx, dz, 0x4dabf7);
       const [sx, sz, syaw, seatLabel, addChair] = layout.seat;

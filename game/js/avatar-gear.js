@@ -160,6 +160,12 @@
     if (it.acquire.type === 'premium') {
       return { ok: false, msg: '유료 아이템은 준비 중이에요.' };
     }
+    if (typeof window !== 'undefined' && window.KotobaStudy &&
+        typeof window.KotobaStudy.requireShopCategory === 'function') {
+      var shopCat = it.slot === 'weapon' ? 'weapon' : 'clothing';
+      var gate = window.KotobaStudy.requireShopCategory(shopCat);
+      if (!gate.ok) return { ok: false, reason: gate.reason, category: shopCat, msg: gate.msg };
+    }
     var level = profile.level || 1;
     if (it.acquire.level && level < it.acquire.level) {
       return { ok: false, msg: 'LV.' + it.acquire.level + ' 이상부터 구매할 수 있습니다!' };

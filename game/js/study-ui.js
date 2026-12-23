@@ -397,6 +397,44 @@
   const mapDialogBody = document.getElementById('map-dialog-body');
   const rpgDialog = document.getElementById('rpg-dialog');
   const rpgDialogBody = document.getElementById('rpg-dialog-body');
+  if (rpgDialog) {
+    rpgDialog.addEventListener('close', () => {
+      if (Study && Study.closeShopSession) Study.closeShopSession();
+    });
+  }
+
+  function shopCategoryLabelsFor(shopId) {
+    if (!Study || !Study.getShopCategories || !Study.getShopCategoryInfo) return [];
+    return Study.getShopCategories(shopId)
+      .map((cat) => {
+        const info = Study.getShopCategoryInfo(cat);
+        return info ? info.label : '';
+      })
+      .filter(Boolean);
+  }
+
+  function navigateToShop(shopId, fromModal) {
+    if (!Study || !Study.db || !Array.isArray(Study.db.shops)) {
+      toast('상점 위치 정보를 불러오는 중이에요.');
+      return;
+    }
+    const shop = Study.db.shops.find((s) => s.id === shopId);
+    if (!shop) {
+      toast('지도에서 해당 상점 위치를 확인해 보세요.');
+      return;
+    }
+    Sound.ui();
+    if (fromModal === 'phone' && window.KotobaGame && window.KotobaGame.closePhone) {
+      window.KotobaGame.closePhone();
+    } else if (fromModal === 'rpg' && rpgDialog && rpgDialog.open) {
+      rpgDialog.close();
+    }
+    if (window.KotobaGame && window.KotobaGame.setGpsShop) {
+      window.KotobaGame.setGpsShop(shop);
+    } else {
+      toast(`${shop.nameKo}으로 이동해 보세요!`);
+    }
+  }
 
   let activePhoneTab = 'home';
   // Cycle 283: armed postpone confirmation (survives tab re-renders).
@@ -1197,6 +1235,7 @@
             const g = guideById[s.id] || null;
             return {
               ...s,
+              shopRoleLabels: shopCategoryLabelsFor(s.id),
               members,
               doneCount,
               guide: g,
@@ -1205,7 +1244,7 @@
               dist: Math.round(Math.hypot(s.doorX - player.x, s.doorZ - player.z))
             };
           })
-          .filter((s) => mapMatch([s.nameKo, s.nameJa, s.zone,
+          .filter((s) => mapMatch([s.nameKo, s.nameJa, s.zone, ...(s.shopRoleLabels || []),
             ...s.members.map((m) => m.name)]))
           .sort((a, b) => {
             const tier = (s) => (s.guide && s.guide.menu.rewardClaimable ? 0
@@ -1233,7 +1272,7 @@
         listHtml = summaryHtml + (mapQ() ? '' : relHtml) + sortedShops.map((s) => `
           <div class="map-npc-row shop-guide-row ${s.allDone ? 'done' : ''}" data-shop="${s.id}">
             <div class="map-npc-info">
-              <strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)} <small>(${s.doneCount}/${s.members.length}명, ${s.dist}m)</small></strong>
+              <strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)} ${s.shopRoleLabels && s.shopRoleLabels.length ? `<span class="mini-tag gold">${Study.escapeHtml(s.shopRoleLabels.join(' · '))}</span> ` : ''}<small>(${s.doneCount}/${s.members.length}명, ${s.dist}m)</small></strong>
               <span>${Study.escapeHtml(s.nameJa)} — ${s.members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</span>
               ${guideLine(s.guide)}
             </div>
@@ -4349,11 +4388,8 @@
           ${owned
             ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-action="equip" data-id="${it.id}">${equipped ? `착용 중 ${ico('check')}` : '착용하기'}</button>`
             : locked
-              ? `<button type="button" class="shop-btn locked" disabled>LV.${it.requiredLevel} 해금</button>`
-              : `<div class="shop-buy-row">
-                  <button type="button" class="shop-btn buy" data-action="buy-stamp" data-id="${it.id}" ${cState.canBuyStamp ? '' : 'disabled'}>${ico('paw')} ${it.stampCost}${cState.canBuyStamp ? '' : ' 부족'}</button>
-                  <button type="button" class="shop-btn buy-yen" data-action="buy-yen" data-id="${it.id}" ${cState.canBuyYen ? '' : 'disabled'}>¥${(it.yenCost / 1000)}k${cState.canBuyYen ? '' : ' 부족'}</button>
-                </div>`
+              ? `<div class="shop-visit-note">LV.${it.requiredLevel} 해금 · ${ico('paw')} ${it.stampCost} / ¥${(it.yenCost / 1000)}k · 옷가게에서 구매할 수 있어요</div>`
+              : `<div class="shop-visit-note">${ico('paw')} ${it.stampCost}${cState.canBuyStamp ? '' : ' 부족'} / ¥${(it.yenCost / 1000)}k${cState.canBuyYen ? '' : ' 부족'} · 옷가게에서 구매할 수 있어요</div>`
           }
         </div>
       `;
@@ -4361,7 +4397,8 @@
 
 
     // Cycle 190: protagonist avatar gear — Diablo-style slot grid
-    // around a paper-doll preview + per-slot item list/shop.
+    // around a paper-doll preview + per-slot item list (equip here,
+    // purchase at clothing shop or weapon shop).
     const Gear = window.KotobaAvatarGear || null;
     let gearHtml = '';
     if (Gear && Study.getAvatarGear) {
@@ -4377,6 +4414,11 @@
         return eq ? `<span class="gear-doll-chip" title="${Study.escapeHtml(eq.name)}">${eq.icon}</span>` : '';
       }).join('');
       const gearItems = Gear.ITEMS.filter((it) => it.slot === gearSlotFilter);
+      const isWeaponSlot = gearSlotFilter === 'weapon';
+      const gearShopId = isWeaponSlot ? 'shop_dojo' : 'shop_109';
+      const gearShopHint = isWeaponSlot
+        ? '무기 가게(코토바 만화카페·도장)에서 구매할 수 있어요'
+        : '옷가게(시부야 109·세이부 백화점·하라주쿠 패션 상점)에서 구매할 수 있어요';
       const gearCards = gearItems.map((it) => {
         const owned = gear.owned.includes(it.id);
         const equipped = gear.equipped[it.slot] === it.id;
@@ -4386,12 +4428,13 @@
           action = `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-gear-action="equip" data-id="${it.id}">${equipped ? '착용 중 · 해제' : '착용하기'}</button>`;
         } else if (it.acquire.type === 'premium') {
           action = `<button type="button" class="shop-btn locked" disabled>💎 유료 · 준비 중${it.price && it.price.krw ? ` (₩${it.price.krw.toLocaleString()})` : ''}</button>`;
-        } else if (it.acquire.level && p.level < it.acquire.level) {
-          action = `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
-        } else if (it.acquire.type === 'yen') {
-          action = `<button type="button" class="shop-btn buy-yen" data-gear-action="buy" data-id="${it.id}" ${p.yen < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${p.yen < it.acquire.yen ? ' 부족' : ''}</button>`;
         } else {
-          action = `<button type="button" class="shop-btn buy" data-gear-action="buy" data-id="${it.id}" ${p.stamps < it.acquire.stamps ? 'disabled' : ''}>${ico('paw')} ${it.acquire.stamps}${p.stamps < it.acquire.stamps ? ' 부족' : ''}</button>`;
+          const lvTxt = it.acquire.level && p.level < it.acquire.level ? `LV.${it.acquire.level} 해금 · ` : '';
+          const costTxt = it.acquire.type === 'yen'
+            ? `¥${it.acquire.yen.toLocaleString()}`
+            : `${ico('paw')} ${it.acquire.stamps}`;
+          const whereTxt = it.slot === 'weapon' ? '무기 가게에서 구매할 수 있어요' : '옷가게에서 구매할 수 있어요';
+          action = `<div class="shop-visit-note">${lvTxt}${costTxt} · ${whereTxt}</div>`;
         }
         return `<div class="shop-item gear-item ${equipped ? 'equipped' : ''}" style="--rar:${rar.color}"><div class="shop-item-top"><span class="gear-item-icon">${it.icon}</span><div class="shop-meta"><strong>${Study.escapeHtml(it.name)}</strong><span class="gear-rarity">${rar.label}${it.acquire.type === 'premium' ? ' · 유료' : ''}</span></div></div>${action}</div>`;
       }).join('');
@@ -4402,7 +4445,10 @@
         <div class="gear-doll"><span class="gear-doll-face">🧑</span><span class="gear-doll-body">🧥</span><div class="gear-doll-chips">${dollIcons || '<span class="gear-doll-empty">장비를 착용해보세요</span>'}</div></div>
         <div class="gear-slots gear-slots-right">${Gear.SLOTS.slice(4).map(slotBtn).join('')}</div>
       </div>
-      <span class="shiba-stage-note">부위마다 하나씩 착용할 수 있고, 다른 플레이어 화면에도 보여요 · 💎 유료 아이템은 준비 중이에요</span>
+      <div class="shop-guide-banner">
+        <span class="shiba-stage-note">보유 장비는 여기서 바로 착용·해제할 수 있어요 · 미보유 장비는 ${gearShopHint} · 💎 유료 아이템은 준비 중이에요</span>
+        <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="${gearShopId}">${ico('compass')} ${isWeaponSlot ? '무기 가게 위치 안내' : '옷가게 위치 안내'}</button>
+      </div>
       <div class="shop-grid gear-grid">${gearCards}</div>`;
     }
     phoneBody.innerHTML = `
@@ -4456,8 +4502,11 @@
       ${g.rows.map((x) => `<div class="pet-skill-row${x.active ? ' active' : ''}"><span class="bond-row-main">${Study.escapeHtml(x.name)} ${Study.escapeHtml(x.skillKo)}(${Study.escapeHtml(x.skillJa)}) · 유대 Lv.${x.bondLevel} <span>(피해 ×${x.dmgMult} · 자동 약 ${x.autoDmg} · 명령 약 ${x.commandDmg} · 기절 ${x.stunSec}초${x.healHp ? ` · 회복 ${x.healHp}` : ''}${x.bonusYen ? ` · ¥+${x.bonusYen}` : ''} · 자동 주기 ${x.autoIntervalSec}초)</span></span><strong>${x.active ? '선택 중' : ''}</strong></div>`).join('')}`)}`; })()}
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
       <div class="char-pick-grid">${charCardsHtml}</div>
-      <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 상점 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
-      <span class="shiba-stage-note">슬롯(머리·목·귀·얼굴·몸통)마다 하나씩 착용할 수 있고 보너스는 합산돼요 · 착용 중 ${equippedIds.length}/5</span>
+      <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 옷장 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
+      <div class="shop-guide-banner">
+        <span class="shiba-stage-note">보유 코스튬은 여기서 바로 착용·해제할 수 있어요 · 새 코스튬은 옷가게(시부야 109·세이부 백화점·하라주쿠 패션 상점)에서 구매할 수 있어요 · 착용 중 ${equippedIds.length}/5</span>
+        <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_109">${ico('compass')} 옷가게 위치 안내</button>
+      </div>
       ${costumeGuide ? `
       <p class="card-ex costume-guide-summary">보유 ${costumeGuide.owned}/${costumeGuide.total} · 착용 ${costumeGuide.equippedCount}/${costumeGuide.slotCount}슬롯${costumeGuide.equippedLabel ? ` · 착용 보너스 ${Study.escapeHtml(costumeGuide.equippedLabel)}` : ' · 착용 보너스 없음'}<br>${costumeGuide.cheapest ? `지금 살 수 있는 가장 싼 코스튬 ${Study.escapeHtml(costumeGuide.cheapest.name)} (스탬프 ${costumeGuide.cheapest.stampCost} · ¥${costumeGuide.cheapest.yenCost.toLocaleString()}${costumeGuide.cheapest.bonusLabel ? ` · ${Study.escapeHtml(costumeGuide.cheapest.bonusLabel)}` : ''})` : '지금 살 수 있는 코스튬이 없어요'}${costumeGuide.nextUnlock ? ` · 다음 해금 Lv.${costumeGuide.nextUnlock.requiredLevel} ${Study.escapeHtml(costumeGuide.nextUnlock.name)}` : ''}</p>
       ${costumeGuide.slots.map((s) => `<div class="costume-slot-row"><span class="bond-row-main">${Study.escapeHtml(s.label)} 슬롯 <span>(${s.equippedName ? `${Study.escapeHtml(s.equippedName)} 착용 중${s.equippedBonusLabel ? ` · ${Study.escapeHtml(s.equippedBonusLabel)}` : ''}` : '빈 슬롯'})</span></span><strong>${s.owned}/${s.total} 보유</strong></div>`).join('')}` : ''}
@@ -4522,35 +4571,25 @@
         renderShibaTab();
       });
     });
-    phoneBody.querySelectorAll('[data-gear-action]').forEach((btn) => {
+    phoneBody.querySelectorAll('[data-gear-action="equip"]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.dataset.id;
-        if (btn.dataset.gearAction === 'equip') {
-          Study.toggleAvatarGear(id);
-          Sound.ui();
-        } else {
-          const res = Study.buyAvatarGear(id);
-          if (res.ok) Sound.levelUp(); else Sound.hit();
-          toast(res.msg);
-        }
+        Study.toggleAvatarGear(btn.dataset.id);
+        Sound.ui();
         renderShibaTab();
       });
     });
 
-    phoneBody.querySelectorAll('.shop-btn[data-action]').forEach((btn) => {
+    phoneBody.querySelectorAll('.shop-btn[data-action="equip"]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const act = btn.dataset.action;
-        const id = btn.dataset.id;
-        if (act === 'equip') {
-          Study.toggleEquipItem(id);
-          Sound.ui();
-          renderShibaTab();
-        } else {
-          const res = Study.buyWardrobeItem(id, act === 'buy-yen' ? 'yen' : 'stamp');
-          if (res.ok) Sound.levelUp(); else Sound.hit();
-          toast(res.msg);
-          renderShibaTab();
-        }
+        Study.toggleEquipItem(btn.dataset.id);
+        Sound.ui();
+        renderShibaTab();
+      });
+    });
+
+    phoneBody.querySelectorAll('.btn-goto-shop').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navigateToShop(btn.dataset.shopId, 'phone');
       });
     });
   }
@@ -4952,6 +4991,7 @@
       }
       return;
     }
+    if (Study && Study.closeShopSession) Study.closeShopSession();
     let tab = initialTab || 'quests';
     if (opts && opts.resetBagFilter) {
       bagCatFilter = 'all';
@@ -5207,7 +5247,7 @@
               <div>
                 ${forgeUse ? `<button type="button" class="mini-pill-btn btn-item-forge" data-forge-kind="${forgeUse.kind}" data-forge-id="${forgeUse.id}">${ico('sword')} 대장간에서 보기</button>` : ''}
                 ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}"${useCheck && !useCheck.ok ? ' disabled' : ''}>${useLabel}</button>` : ''}
-                ${it.category === 'material' ? `<button type="button" class="mini-pill-btn btn-item-sell" data-iid="${it.id}">1개 판매 (+¥${Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : it.price})</button>` : ''}
+                ${it.category === 'material' ? `<span class="shop-visit-inline">판매가 ¥${(Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : it.price).toLocaleString()} · 아이템 상점(시부야 약국)에서 판매할 수 있어요</span> <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_pharmacy">${ico('compass')} 약국 안내</button>` : ''}
               </div>
             </div>
           </div>
@@ -5249,7 +5289,7 @@
           <div class="cat-chip-bar bag-cat-bar">${bagChip('all', '전체', inv.length)}${bagChip('consumable', '소비 아이템', cons.length)}${bagChip('material', '재료', mats.length)}${bagChip('quest', '퀘스트 물품', keys.length)}</div>
           ${bagFiltering ? `<p class="card-ex bag-search-result">${bagQ ? `"${Study.escapeHtml(bagQuery.trim())}" ` : ''}검색 결과 ${bagShown}개 · 탭을 바꿔도 검색어는 유지돼요</p>` : ''}
           ${bagFiltering && !bagShown ? `<div class="rpg-card bag-search-empty"><span class="card-ex">${ico('search')} 조건에 맞는 아이템이 없어요. 검색어를 지우거나 분류를 바꿔 보세요.</span></div>` : ''}
-          ${bagSection('consumable', 'snack', '소비 아이템', cons, fCons, '소비 아이템이 없습니다. 대장간·상점 탭에서 구매하세요!')}
+          ${bagSection('consumable', 'snack', '소비 아이템', cons, fCons, '소비 아이템이 없습니다. 아이템 상점(시부야 약국)에서 구매할 수 있어요!')}
           ${bagSection('material', 'star', '채집 · 던전 재료', mats, fMats, '요요기 숲길과 20층 미궁에서 재료를 모아보세요!')}
           ${keys.length || bagCatFilter === 'quest' ? bagSection('quest', 'gift', '퀘스트 배달 물품', keys, fKeys, '배달 중인 퀘스트 물품이 없어요.') : ''}
         `;
@@ -5309,13 +5349,12 @@
             r.yenShort > 0 ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${r.yenShort.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()} / 필요 ¥${w.yenCost.toLocaleString()})</div>` : '',
             ...r.mats.filter((m) => m.missing > 0).map(sourceLine),
           ].join('') : '';
-          const forgeDisabled = eq || (!owned && !(r && r.canCraft));
-          const forgeLabel = eq ? '장착 중' : owned ? '장착하기'
-            : w.grantOnly ? '격파 보상' : preMissing ? '이전 티어 필요'
-            : r && r.canCraft ? '제련 & 장착'
-            : r && r.yenShort > 0 && r.mats.every((m) => !m.missing) ? '¥ 부족'
-            : '재료 부족';
           const wState = owned ? 'owned' : (r && r.canCraft ? 'ready' : 'blocked');
+          const weaponActionHtml = owned
+            ? `<button type="button" class="${eq ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${eq ? 'disabled' : ''}>${eq ? '장착 중' : '장착하기'}</button>`
+            : w.grantOnly
+              ? `<span class="shop-visit-inline">10F 수호자 격파 보상</span>`
+              : `<button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_dojo">${ico('compass')} 무기 가게(코토바 도장)에서 제련</button>`;
           return { kind: 'weapon', state: wState, html: `
             <div class="rpg-card forge-card ${eq ? 'equipped' : ''}" data-forge-key="weapon:${w.id}" data-forge-kind-card="weapon" data-forge-state-card="${wState}">
               <div class="rpg-card-head">
@@ -5326,9 +5365,7 @@
               ${missingHtml}
               <div class="rpg-btn-row">
                 <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${r.prerequisite.weapon ? r.prerequisite.weapon.nameJa + '(' + r.prerequisite.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
-                <button type="button" class="${eq || forgeDisabled ? 'mini-pill-btn' : 'btn-claim-quest'} btn-forge-w" data-wid="${w.id}" ${forgeDisabled ? 'disabled' : ''}>
-                  ${forgeLabel}
-                </button>
+                ${weaponActionHtml}
               </div>
             </div>
           ` };
@@ -5348,14 +5385,14 @@
               ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
               <div class="rpg-btn-row">
                 <span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
-                <button type="button" class="tool-pill-btn ${short ? '' : 'active'} btn-buy-pot" data-iid="${id}" ${short ? 'disabled' : ''}>${short ? '¥ 부족' : `구매 (¥${it.price.toLocaleString()})`}</button>
+                <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_pharmacy">${ico('compass')} 아이템 상점(시부야 약국)에서 구매</button>
               </div>
             </div>
           ` };
         });
 
-        // Cycle 107: material workshop — every material has a
-        // crafting sink here or in weapon tiers, not just selling.
+        // Cycle 107: material workshop catalog preview — crafting
+        // happens at the item shop (시부야 약국).
         const craftEntries = (Rpg.getCraftRecipes ? Rpg.getCraftRecipes() : []).map((r) => {
           const out = r.outputItem;
           if (!out) return null;
@@ -5375,7 +5412,7 @@
               ${missingHtml}
               <div class="rpg-btn-row">
                 <span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
-                <button type="button" class="${r.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${r.id}" ${r.canCraft ? '' : 'disabled'}>제작하기</button>
+                <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_pharmacy">${ico('compass')} 아이템 상점(시부야 약국)에서 제작</button>
               </div>
             </div>
           ` };
@@ -5388,7 +5425,10 @@
             <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
             <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
             ${yenNow < ramen.price ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${(ramen.price - yenNow).toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
-            <button type="button" id="btn-order-ramen" class="btn-primary-sm" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `라멘 먹고 버프 받기 (¥${ramen.price.toLocaleString()})`}</button>
+            <div class="rpg-btn-row">
+              <span class="card-ex">시부야 라멘집에 방문해 주문할 수 있어요</span>
+              <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_ramen">${ico('compass')} 라멘집 위치 안내</button>
+            </div>
           </div>` },
           ...weaponEntries, ...craftEntries, ...pharmacyEntries,
         ];
@@ -5405,6 +5445,9 @@
           return `<div class="phone-section-label">${ico(icon)} ${label}</div>${rows.map((e) => e.html).join('')}`;
         };
         bodyHtml = `
+          <div class="rpg-card shop-catalog-banner">
+            <span class="card-ex">보유한 무기는 여기서 바로 장착할 수 있어요. 무기 제련은 무기 가게(코토바 도장), 포션 구매·제작은 아이템 상점(시부야 약국), 라멘 버프는 라멘집에 방문해 이용하세요!</span>
+          </div>
           <div class="cat-chip-bar forge-kind-bar">${forgeKindChip('all', '전체')}${forgeKindChip('ramen', '라멘')}${forgeKindChip('weapon', '무기')}${forgeKindChip('craft', '재료 공방')}${forgeKindChip('pharmacy', '약국')}</div>
           <div class="cat-chip-bar forge-state-bar">${forgeStateChip('all', '전체 상태')}${forgeStateChip('ready', '지금 가능')}${forgeStateChip('owned', '보유·장착')}${forgeStateChip('blocked', '부족·잠김')}</div>
           ${forgeFiltering ? `<p class="card-ex forge-filter-result">조건에 맞는 카드 ${forgeShown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
@@ -6014,12 +6057,6 @@
           }
         });
       });
-      rpgDialogBody.querySelectorAll('.btn-item-sell').forEach((b) => {
-        b.addEventListener('click', () => {
-          const res = Rpg.sellMaterial(b.dataset.iid, 1);
-          if (res.ok) { Sound.ui(); toast(res.msg); render(); }
-        });
-      });
       rpgDialogBody.querySelectorAll('.btn-forge-w').forEach((b) => {
         b.addEventListener('click', () => {
           const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
@@ -6027,32 +6064,11 @@
           else { Sound.hit(); toast(res.msg); }
         });
       });
-      rpgDialogBody.querySelectorAll('.btn-craft-recipe').forEach((b) => {
+      rpgDialogBody.querySelectorAll('.btn-goto-shop').forEach((b) => {
         b.addEventListener('click', () => {
-          const res = Rpg.craftRecipe(b.dataset.rid);
-          if (res.ok) { Sound.levelUp(); toast(res.msg); render(); }
-          else { Sound.hit(); toast(res.msg); }
+          navigateToShop(b.dataset.shopId, 'rpg');
         });
       });
-      rpgDialogBody.querySelectorAll('.btn-buy-pot').forEach((b) => {
-        b.addEventListener('click', () => {
-          const res = Rpg.buyShopItem(b.dataset.iid, 1);
-          if (res.ok) { Sound.reward(); toast(res.msg); render(); }
-          else { Sound.hit(); toast(res.msg); }
-        });
-      });
-      const ramenBtn = rpgDialogBody.querySelector('#btn-order-ramen');
-      if (ramenBtn) {
-        ramenBtn.addEventListener('click', () => {
-          const res = Rpg.buyRamenBuff();
-          if (res.ok) {
-            Sound.levelUp();
-            if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(999, 999);
-            toast(res.msg);
-            render();
-          } else { Sound.hit(); toast(res.msg); }
-        });
-      }
       // Cycle 120: monster-codex actions. Habitat buttons reuse the
       // same travel entry points as the dungeon tab; the word button
       // opens deck management filtered to the kill-registered card
@@ -6167,6 +6183,7 @@
       }
       return;
     }
+    if (Study && Study.openShopSession) Study.openShopSession('street_vending');
     function render() {
       const p = Study ? Study.profile : { yen: 0 };
       const rows = D.VENDING.map((v) => {
@@ -6266,9 +6283,12 @@
   }
   function openShopBoardModal(shop) {
     if (!rpgDialog || !shop || !Study) return;
+    if (Study.closeShopSession) Study.closeShopSession();
     const layout = window.ShibuyaInteriors ? window.ShibuyaInteriors.getIndoorLayout(shop.id) : null;
     const menu = window.ShibuyaInteriors ? window.ShibuyaInteriors.getShopMenu(shop.id) : [];
     if (!layout) return;
+    const shopCats = Study.getShopCategories ? Study.getShopCategories(shop.id) : [];
+    const shopRoleLabels = shopCategoryLabelsFor(shop.id);
     // Cycle 182 (user feedback): 12 words per shop in topic groups
     // (board word + 11 menu items / 3 topics) instead of a flat 5.
     const items = [{ ...layout.word, price: 0, boardWord: true, topic: '안내판 단어' }]
@@ -6297,11 +6317,22 @@
         }).join('');
         return head + cards;
       }).join('');
+      const shopJumpHtml = shopCats.length
+        ? `<div class="rpg-card shop-catalog-banner"><div class="rpg-btn-row"><span class="card-ex">이 매장은 ${Study.escapeHtml(shopRoleLabels.join(' · '))} 카운터를 이용할 수 있어요!</span><button type="button" class="btn-claim-quest" id="btn-board-open-shop">${ico('bag')} 상점 카운터 열기</button></div></div>`
+        : '';
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('book')} ${Study.escapeHtml(layout.board[2])} (${Study.escapeHtml(layout.board[3])}) · ${Study.escapeHtml(shop.nameKo)} 메뉴 완성도 ${done}/${items.length}</div>
+        ${shopJumpHtml}
         ${regularLine(shop.id)}
         ${affinityLine(shop.id)}
         ${rows}`;
+      const jumpBtn = rpgDialogBody.querySelector('#btn-board-open-shop');
+      if (jumpBtn) {
+        jumpBtn.addEventListener('click', () => {
+          Sound.ui();
+          openShopDisplayModal(shop);
+        });
+      }
       rpgDialogBody.querySelectorAll('.btn-menu-item').forEach((b) => {
         b.addEventListener('click', () => {
           const it = items[Number(b.dataset.i)];
@@ -6333,6 +6364,32 @@
   function openShopDisplayModal(shop, opts) {
     if (!rpgDialog || !shop || !Study) return;
     const night = !!(opts && opts.night);
+    const shopOnly = !!(opts && opts.shopOnly);
+    const shopCats = Study.getShopCategories ? Study.getShopCategories(shop.id) : [];
+    const primaryCat = shopCats[0] || null;
+    const needsRpg = primaryCat === 'weapon' || primaryCat === 'items' || primaryCat === 'ramen';
+    if (needsRpg && (!window.KotobaRpg || !window.KotobaRpgData)) {
+      if (window.KotobaLazy) {
+        toast('불러오는 중…');
+        window.KotobaLazy.load('rpg')
+          .then(() => openShopDisplayModal(shop, opts))
+          .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
+      }
+      return;
+    }
+    if (primaryCat && Study.openShopSession) {
+      Study.openShopSession(shop.id);
+    } else if (Study.closeShopSession) {
+      Study.closeShopSession();
+    }
+
+    let viewTab = primaryCat ? 'store' : 'display';
+    let clothingSub = 'avatar';
+    let clothingAvatarSlot = 'all';
+    let clothingCostumeSlot = 'all';
+    let weaponSub = 'katana';
+    let itemsSub = 'buy';
+
     // Silhouette slot is fixed per shop per KST day (seeded pick), so
     // re-opening the display never rerolls the mystery word.
     function silhouetteWord() {
@@ -6345,7 +6402,400 @@
       const rng = () => { h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h >>> 0) % 100000) / 100000; };
       return Study.pickUncollectedWord(rng);
     }
+
+    function renderStoreBody() {
+      const p = Study.profile || { yen: 0, stamps: 0, level: 1, wardrobe: { owned: [], equipped: {} } };
+      const yenNow = p.yen || 0;
+      const stampsNow = p.stamps || 0;
+      const walletBar = `
+        <div class="rpg-stat-bar">
+          <div class="rpg-stat-chip"><span>보유 ¥</span><strong>¥${yenNow.toLocaleString()}</strong></div>
+          <div class="rpg-stat-chip"><span>보유 스탬프</span><strong>${ico('paw')} ${stampsNow}</strong></div>
+          <div class="rpg-stat-chip"><span>레벨</span><strong>LV.${p.level || 1}</strong></div>
+        </div>`;
+
+      if (primaryCat === 'clothing') {
+        const Gear = window.KotobaAvatarGear || null;
+        const activeChar = Study.getActiveCharacter ? Study.getActiveCharacter() : { id: 'shiba', name: '시바견' };
+        const SLOT_LABELS = { head: '머리', neck: '목', ear: '귀', face: '얼굴', body: '몸통' };
+        const subBar = `
+          <div class="sub-pill-bar">
+            <button type="button" class="sub-pill shop-sub-tab ${clothingSub === 'avatar' ? 'active' : ''}" data-sub="avatar">🧍 주인공 의상</button>
+            <button type="button" class="sub-pill shop-sub-tab ${clothingSub === 'costume' ? 'active' : ''}" data-sub="costume">🐶 ${Study.escapeHtml(activeChar.name)} 코스튬</button>
+          </div>`;
+        let contentHtml = '';
+        if (clothingSub === 'avatar' && Gear && Study.getAvatarGear) {
+          const gear = Study.getAvatarGear();
+          const clothSlots = Gear.SLOTS.filter((s) => s.id !== 'weapon');
+          const slotChips = `<div class="cat-chip-bar">
+            <button type="button" class="cat-chip shop-slot-chip ${clothingAvatarSlot === 'all' ? 'active' : ''}" data-slot="all">전체 부위</button>
+            ${clothSlots.map((s) => `<button type="button" class="cat-chip shop-slot-chip ${clothingAvatarSlot === s.id ? 'active' : ''}" data-slot="${s.id}">${s.icon} ${Study.escapeHtml(s.label)}</button>`).join('')}
+          </div>`;
+          const visible = Gear.ITEMS.filter((it) => it.slot !== 'weapon' && (clothingAvatarSlot === 'all' || it.slot === clothingAvatarSlot));
+          const cards = visible.map((it) => {
+            const owned = gear.owned.includes(it.id);
+            const equipped = gear.equipped[it.slot] === it.id;
+            const rar = Gear.RARITIES[it.rarity];
+            let action;
+            if (owned) {
+              action = `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-gear-act="equip" data-id="${it.id}">${equipped ? '착용 중 · 해제' : '착용하기'}</button>`;
+            } else if (it.acquire.type === 'premium') {
+              action = `<button type="button" class="shop-btn locked" disabled>💎 유료 · 준비 중${it.price && it.price.krw ? ` (₩${it.price.krw.toLocaleString()})` : ''}</button>`;
+            } else if (it.acquire.level && p.level < it.acquire.level) {
+              action = `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
+            } else if (it.acquire.type === 'yen') {
+              action = `<button type="button" class="shop-btn buy-yen" data-shop-gear-act="buy" data-id="${it.id}" ${yenNow < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${yenNow < it.acquire.yen ? ' 부족' : ''}</button>`;
+            } else {
+              action = `<button type="button" class="shop-btn buy" data-shop-gear-act="buy" data-id="${it.id}" ${stampsNow < it.acquire.stamps ? 'disabled' : ''}>${ico('paw')} ${it.acquire.stamps}${stampsNow < it.acquire.stamps ? ' 부족' : ''}</button>`;
+            }
+            const slotMeta = clothSlots.find((s) => s.id === it.slot);
+            return `<div class="shop-item gear-item ${equipped ? 'equipped' : ''}" style="--rar:${rar.color}"><div class="shop-item-top"><span class="gear-item-icon">${it.icon}</span><div class="shop-meta"><strong>${Study.escapeHtml(it.name)}</strong><span class="gear-rarity">${slotMeta ? Study.escapeHtml(slotMeta.label) + ' · ' : ''}${rar.label}${it.acquire.type === 'premium' ? ' · 유료' : ''}</span></div></div>${action}</div>`;
+          }).join('');
+          contentHtml = `
+            <div class="rpg-card"><span class="card-ex">옷가게에서 주인공 의상을 구매하고 바로 착용할 수 있어요. 무기 외형 스킨은 무기 가게(코토바 도장)에서 구매할 수 있어요.</span></div>
+            ${slotChips}
+            <div class="shop-grid gear-grid">${cards}</div>`;
+        } else {
+          const equippedIds = Study.getEquippedCostumeIds
+            ? Study.getEquippedCostumeIds()
+            : Object.values((p.wardrobe && p.wardrobe.equipped) || {}).filter(Boolean);
+          const costumeBonuses = (window.KotobaRpgData && window.KotobaRpgData.COSTUME_BONUSES) || null;
+          const costumeGuide = Study.getCostumeGuide
+            ? Study.getCostumeGuide({ bonuses: costumeBonuses || {} }) : null;
+          const bonusById = {};
+          if (costumeGuide) for (const i of costumeGuide.items) bonusById[i.id] = i.bonusLabel;
+          const slotChips = `<div class="cat-chip-bar">
+            <button type="button" class="cat-chip shop-costume-slot-chip ${clothingCostumeSlot === 'all' ? 'active' : ''}" data-slot="all">전체 슬롯</button>
+            ${Object.entries(SLOT_LABELS).map(([slot, label]) => `<button type="button" class="cat-chip shop-costume-slot-chip ${clothingCostumeSlot === slot ? 'active' : ''}" data-slot="${slot}">${label}</button>`).join('')}
+          </div>`;
+          const wardrobe = (Study.db && Study.db.wardrobe) || [];
+          const visible = wardrobe.filter((it) => clothingCostumeSlot === 'all' || it.slot === clothingCostumeSlot);
+          const cards = visible.map((it) => {
+            const owned = p.wardrobe.owned.includes(it.id);
+            const equipped = equippedIds.includes(it.id);
+            const locked = p.level < it.requiredLevel && !owned;
+            const canStamp = !owned && !locked && stampsNow >= it.stampCost;
+            const canYen = !owned && !locked && yenNow >= it.yenCost;
+            const thumbSrc = Study.getItemMascotSrc ? Study.getItemMascotSrc(it.id, activeChar.id) : it.mascot;
+            return `
+              <div class="shop-item ${equipped ? 'equipped' : ''} ${it.isRare ? 'rare' : ''}">
+                <div class="shop-item-top">
+                  <img src="${thumbSrc}" alt="${Study.escapeHtml(it.name)}" class="shop-thumb" style="width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.08);flex-shrink:0;">
+                  <div class="shop-meta">
+                    <strong>${Study.escapeHtml(it.name)} ${it.isRare ? ico('star', 'ico-gold') : ''}</strong>
+                    <span>Lv.${it.requiredLevel} / ${SLOT_LABELS[it.slot] || it.slot} 슬롯</span>
+                    ${bonusById[it.id] ? `<span class="shop-item-bonus">${Study.escapeHtml(bonusById[it.id])}</span>` : ''}
+                  </div>
+                </div>
+                ${owned
+                  ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-costume-act="equip" data-id="${it.id}">${equipped ? `착용 중 ${ico('check')}` : '착용하기'}</button>`
+                  : locked
+                    ? `<button type="button" class="shop-btn locked" disabled>LV.${it.requiredLevel} 해금</button>`
+                    : `<div class="shop-buy-row">
+                        <button type="button" class="shop-btn buy" data-shop-costume-act="buy-stamp" data-id="${it.id}" ${canStamp ? '' : 'disabled'}>${ico('paw')} ${it.stampCost}${canStamp ? '' : ' 부족'}</button>
+                        <button type="button" class="shop-btn buy-yen" data-shop-costume-act="buy-yen" data-id="${it.id}" ${canYen ? '' : 'disabled'}>¥${(it.yenCost / 1000)}k${canYen ? '' : ' 부족'}</button>
+                      </div>`
+                }
+              </div>`;
+          }).join('');
+          contentHtml = `
+            <div class="rpg-card"><span class="card-ex">펫 코스튬을 스탬프나 엔으로 구매하고 바로 착용할 수 있어요.</span></div>
+            ${slotChips}
+            <div class="shop-grid">${cards}</div>`;
+        }
+        return walletBar + subBar + contentHtml;
+      }
+
+      if (primaryCat === 'weapon') {
+        const Rpg = window.KotobaRpg;
+        const D = window.KotobaRpgData;
+        const Gear = window.KotobaAvatarGear || null;
+        const subBar = `
+          <div class="sub-pill-bar">
+            <button type="button" class="sub-pill shop-sub-tab ${weaponSub === 'katana' ? 'active' : ''}" data-sub="katana">${ico('sword')} 카타나 제련 (5티어)</button>
+            <button type="button" class="sub-pill shop-sub-tab ${weaponSub === 'skin' ? 'active' : ''}" data-sub="skin">🗡️ 무기 외형 스킨</button>
+          </div>`;
+        let contentHtml = '';
+        if (weaponSub === 'katana') {
+          const cards = D.WEAPONS.map((w) => {
+            const r = Rpg.getWeaponReadiness ? Rpg.getWeaponReadiness(w.id) : null;
+            const owned = r ? r.owned : Rpg.state.ownedWeapons.includes(w.id);
+            const eq = Rpg.state.equippedWeapon === w.id;
+            const preMissing = !owned && r && r.blockers.includes('prerequisite');
+            const matsTxt = Object.entries(w.materials || {}).map(([id, n]) => {
+              const it = D.ITEMS[id];
+              const have = Rpg.getItemCount(id);
+              return `${it ? it.nameJa : id} ${have}/${n}`;
+            }).join(', ');
+            const deltaTxt = !eq && r && r.atkDelta
+              ? ` · 장착 대비 ATK ${r.atkDelta > 0 ? '+' : ''}${r.atkDelta}${r.critDelta ? ` · 치명타 ${r.critDelta > 0 ? '+' : ''}${Math.round(r.critDelta * 100)}%` : ''}` : '';
+            const forgeDisabled = eq || (!owned && !(r && r.canCraft));
+            const forgeLabel = eq ? '장착 중' : owned ? '장착하기'
+              : w.grantOnly ? '격파 보상' : preMissing ? '이전 티어 필요'
+              : r && r.canCraft ? '제련 & 장착'
+              : r && r.yenShort > 0 && r.mats.every((m) => !m.missing) ? '¥ 부족'
+              : '재료 부족';
+            return `
+              <div class="rpg-card forge-card ${eq ? 'equipped' : ''}">
+                <div class="rpg-card-head">
+                  <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
+                  <span class="mini-tag gold">ATK ${w.atk}${Study.escapeHtml(deltaTxt)}</span>
+                </div>
+                <div class="card-ex">${Study.escapeHtml(w.descKo)}</div>
+                <div class="rpg-btn-row">
+                  <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${r.prerequisite.weapon ? r.prerequisite.weapon.nameJa + '(' + r.prerequisite.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
+                  <button type="button" class="${eq || forgeDisabled ? 'mini-pill-btn' : 'btn-claim-quest'} btn-shop-forge-w" data-wid="${w.id}" ${forgeDisabled ? 'disabled' : ''}>${forgeLabel}</button>
+                </div>
+              </div>`;
+          }).join('');
+          contentHtml = `<div class="rpg-card"><span class="card-ex">도장 대장간에서 재료와 엔으로 카타나를 제련하고 장착할 수 있어요.</span></div>${cards}`;
+        } else if (Gear && Study.getAvatarGear) {
+          const gear = Study.getAvatarGear();
+          const weaponSkins = Gear.ITEMS.filter((it) => it.slot === 'weapon');
+          const cards = weaponSkins.map((it) => {
+            const owned = gear.owned.includes(it.id);
+            const equipped = gear.equipped[it.slot] === it.id;
+            const rar = Gear.RARITIES[it.rarity];
+            let action;
+            if (owned) {
+              action = `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-gear-act="equip" data-id="${it.id}">${equipped ? '착용 중 · 해제' : '착용하기'}</button>`;
+            } else if (it.acquire.type === 'premium') {
+              action = `<button type="button" class="shop-btn locked" disabled>💎 유료 · 준비 중${it.price && it.price.krw ? ` (₩${it.price.krw.toLocaleString()})` : ''}</button>`;
+            } else if (it.acquire.level && p.level < it.acquire.level) {
+              action = `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
+            } else if (it.acquire.type === 'yen') {
+              action = `<button type="button" class="shop-btn buy-yen" data-shop-gear-act="buy" data-id="${it.id}" ${yenNow < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${yenNow < it.acquire.yen ? ' 부족' : ''}</button>`;
+            } else {
+              action = `<button type="button" class="shop-btn buy" data-shop-gear-act="buy" data-id="${it.id}" ${stampsNow < it.acquire.stamps ? 'disabled' : ''}>${ico('paw')} ${it.acquire.stamps}${stampsNow < it.acquire.stamps ? ' 부족' : ''}</button>`;
+            }
+            return `<div class="shop-item gear-item ${equipped ? 'equipped' : ''}" style="--rar:${rar.color}"><div class="shop-item-top"><span class="gear-item-icon">${it.icon}</span><div class="shop-meta"><strong>${Study.escapeHtml(it.name)}</strong><span class="gear-rarity">${rar.label}${it.acquire.type === 'premium' ? ' · 유료' : ''}</span></div></div>${action}</div>`;
+          }).join('');
+          contentHtml = `<div class="rpg-card"><span class="card-ex">무기 외형 스킨을 구매하고 장착할 수 있어요. 💎 유료 아이템은 준비 중이에요.</span></div><div class="shop-grid gear-grid">${cards}</div>`;
+        }
+        return walletBar + subBar + contentHtml;
+      }
+
+      if (primaryCat === 'items') {
+        const Rpg = window.KotobaRpg;
+        const D = window.KotobaRpgData;
+        const mats = Rpg.getInventoryList ? Rpg.getInventoryList('material') : [];
+        const subBar = `
+          <div class="sub-pill-bar">
+            <button type="button" class="sub-pill shop-sub-tab ${itemsSub === 'buy' ? 'active' : ''}" data-sub="buy">${ico('gift')} 아이템 구매</button>
+            <button type="button" class="sub-pill shop-sub-tab ${itemsSub === 'sell' ? 'active' : ''}" data-sub="sell">💰 재료 판매 (${mats.reduce((s, m) => s + m.count, 0)})</button>
+            <button type="button" class="sub-pill shop-sub-tab ${itemsSub === 'craft' ? 'active' : ''}" data-sub="craft">${ico('star')} 재료 공방</button>
+          </div>`;
+        let contentHtml = '';
+        if (itemsSub === 'buy') {
+          contentHtml = D.SHOP_SERVICES.shop_pharmacy.items.map((id) => {
+            const it = D.ITEMS[id];
+            const short = Math.max(0, it.price - yenNow);
+            return `
+              <div class="rpg-card forge-card">
+                <div class="rpg-card-head">
+                  <strong>${Study.escapeHtml(it.nameJa)} (${Study.escapeHtml(it.nameKo)})</strong>
+                  <span class="mini-tag">보유 ×${Rpg.getItemCount(id)}</span>
+                </div>
+                <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+                ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
+                <div class="rpg-btn-row">
+                  <span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
+                  <button type="button" class="tool-pill-btn ${short ? '' : 'active'} btn-shop-buy-pot" data-iid="${id}" ${short ? 'disabled' : ''}>${short ? '¥ 부족' : `구매 (¥${it.price.toLocaleString()})`}</button>
+                </div>
+              </div>`;
+          }).join('');
+        } else if (itemsSub === 'sell') {
+          if (!mats.length) {
+            contentHtml = `<div class="rpg-card"><span class="card-ex">판매할 재료가 없어요. 요요기 숲길이나 지하 미궁에서 재료를 모아오세요!</span></div>`;
+          } else {
+            contentHtml = mats.map((it) => {
+              const unitPrice = Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : Math.round((it.price || 0) * 0.35);
+              const uses = Rpg.getItemUses ? Rpg.getItemUses(it.id) : [];
+              const useHint = uses.length
+                ? `<div class="card-ex item-use-line">${ico('target')} 사용처 ${uses.length}곳 있음 — 판매 전 확인하세요</div>`
+                : `<div class="card-ex item-use-line">현재 퀘스트·제련·제작 사용처가 없어요</div>`;
+              return `
+                <div class="rpg-card">
+                  <div class="rpg-card-head">
+                    <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
+                    <span class="mini-tag gold">×${it.count}</span>
+                  </div>
+                  <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+                  ${useHint}
+                  <div class="rpg-btn-row">
+                    <span class="card-ex">1개당 ¥${unitPrice.toLocaleString()}</span>
+                    <div>
+                      <button type="button" class="mini-pill-btn btn-shop-sell" data-iid="${it.id}" data-qty="1">1개 판매 (+¥${unitPrice.toLocaleString()})</button>
+                      ${it.count > 1 ? `<button type="button" class="btn-claim-quest btn-shop-sell" data-iid="${it.id}" data-qty="${it.count}">전부 판매 (+¥${(unitPrice * it.count).toLocaleString()})</button>` : ''}
+                    </div>
+                  </div>
+                </div>`;
+            }).join('');
+          }
+        } else {
+          const recipes = Rpg.getCraftRecipes ? Rpg.getCraftRecipes() : [];
+          contentHtml = `<div class="rpg-card"><span class="card-ex">재료 공방에서 모은 재료를 소비 아이템으로 제작할 수 있어요.</span></div>` + recipes.map((r) => {
+            const out = r.outputItem;
+            if (!out) return '';
+            const matsTxt = r.mats.map((m) => `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}`).join(', ');
+            return `
+              <div class="rpg-card forge-card">
+                <div class="rpg-card-head">
+                  <strong>${Study.escapeHtml(out.nameJa)} (${Study.escapeHtml(out.nameKo)}) ×${r.outputQty || 1}</strong>
+                  <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
+                </div>
+                <div class="card-ex">${Study.escapeHtml(r.descKo)} ${Study.escapeHtml(out.descKo)}</div>
+                <div class="rpg-btn-row">
+                  <span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
+                  <button type="button" class="${r.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${r.id}" ${r.canCraft ? '' : 'disabled'}>제작하기</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+        return walletBar + subBar + contentHtml;
+      }
+
+      if (primaryCat === 'ramen') {
+        const Rpg = window.KotobaRpg;
+        const D = window.KotobaRpgData;
+        const ramen = D.SHOP_SERVICES.shop_ramen;
+        const st = Rpg.getComputedStats ? Rpg.getComputedStats() : null;
+        const buffHtml = st && st.buff
+          ? `<div class="rpg-card"><span class="card-ex">${ico('flame')} 현재 활성 버프: ${Study.escapeHtml(st.buff.name)} (${[st.buff.atkPct ? `공격 +${st.buff.atkPct}% ${st.buffAtkRemainingSec}초` : '', st.buff.dropPct ? `드롭 +${st.buff.dropPct}% ${st.buffDropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)</span></div>`
+          : '';
+        return walletBar + buffHtml + `
+          <div class="rpg-card forge-card">
+            <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
+            <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
+            ${yenNow < ramen.price ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${(ramen.price - yenNow).toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
+            <button type="button" id="btn-shop-order-ramen" class="btn-primary-sm" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `라멘 먹고 버프 받기 (¥${ramen.price.toLocaleString()})`}</button>
+          </div>`;
+      }
+      return '';
+    }
+
     function render() {
+      const catInfo = primaryCat && Study.getShopCategoryInfo ? Study.getShopCategoryInfo(primaryCat) : null;
+      const topTabsHtml = primaryCat && !shopOnly ? `
+        <div class="sub-pill-bar">
+          <button type="button" class="sub-pill shop-view-tab ${viewTab === 'store' ? 'active' : ''}" data-view="store">${ico('bag')} ${Study.escapeHtml(catInfo ? catInfo.label : '상점')} 카운터</button>
+          <button type="button" class="sub-pill shop-view-tab ${viewTab === 'display' ? 'active' : ''}" data-view="display">${ico('star')} 오늘의 진열대</button>
+        </div>` : '';
+
+      if (viewTab === 'store' && primaryCat) {
+        rpgDialogBody.innerHTML = `
+          <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(shop.nameKo)} · ${Study.escapeHtml(catInfo ? catInfo.label : '상점')}</div>
+          ${topTabsHtml}
+          ${!shopOnly ? affinityLine(shop.id) : ''}
+          ${renderStoreBody()}`;
+
+        rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
+          b.addEventListener('click', () => { viewTab = b.dataset.view || 'store'; Sound.ui(); render(); });
+        });
+        rpgDialogBody.querySelectorAll('.shop-sub-tab').forEach((b) => {
+          b.addEventListener('click', () => {
+            if (primaryCat === 'clothing') clothingSub = b.dataset.sub || 'avatar';
+            else if (primaryCat === 'weapon') weaponSub = b.dataset.sub || 'katana';
+            else if (primaryCat === 'items') itemsSub = b.dataset.sub || 'buy';
+            Sound.ui();
+            render();
+          });
+        });
+        rpgDialogBody.querySelectorAll('.shop-slot-chip').forEach((b) => {
+          b.addEventListener('click', () => { clothingAvatarSlot = b.dataset.slot || 'all'; Sound.ui(); render(); });
+        });
+        rpgDialogBody.querySelectorAll('.shop-costume-slot-chip').forEach((b) => {
+          b.addEventListener('click', () => { clothingCostumeSlot = b.dataset.slot || 'all'; Sound.ui(); render(); });
+        });
+        rpgDialogBody.querySelectorAll('[data-shop-gear-act]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const id = b.dataset.id;
+            if (b.dataset.shopGearAct === 'equip') {
+              Study.toggleAvatarGear(id);
+              Sound.ui();
+            } else {
+              const res = Study.buyAvatarGear(id);
+              if (res.ok) Sound.levelUp(); else Sound.hit();
+              toast(res.msg);
+            }
+            if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+            render();
+          });
+        });
+        rpgDialogBody.querySelectorAll('[data-shop-costume-act]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const act = b.dataset.shopCostumeAct;
+            const id = b.dataset.id;
+            if (act === 'equip') {
+              Study.toggleEquipItem(id);
+              Sound.ui();
+            } else {
+              const res = Study.buyWardrobeItem(id, act === 'buy-yen' ? 'yen' : 'stamp');
+              if (res.ok) Sound.levelUp(); else Sound.hit();
+              toast(res.msg);
+            }
+            if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+            render();
+          });
+        });
+        rpgDialogBody.querySelectorAll('.btn-shop-forge-w').forEach((b) => {
+          b.addEventListener('click', () => {
+            const Rpg = window.KotobaRpg;
+            const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
+            if (res.ok) { Sound.levelUp(); toast(res.msg); }
+            else { Sound.hit(); toast(res.msg); }
+            if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+            render();
+          });
+        });
+        rpgDialogBody.querySelectorAll('.btn-shop-buy-pot').forEach((b) => {
+          b.addEventListener('click', () => {
+            const Rpg = window.KotobaRpg;
+            const res = Rpg.buyShopItem(b.dataset.iid, 1);
+            if (res.ok) { Sound.reward(); toast(res.msg); }
+            else { Sound.hit(); toast(res.msg); }
+            if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+            render();
+          });
+        });
+        rpgDialogBody.querySelectorAll('.btn-shop-sell').forEach((b) => {
+          b.addEventListener('click', () => {
+            const Rpg = window.KotobaRpg;
+            const qty = Math.max(1, Number(b.dataset.qty) || 1);
+            const res = Rpg.sellMaterial(b.dataset.iid, qty);
+            if (res.ok) { Sound.ui(); toast(res.msg); }
+            else { Sound.hit(); toast(res.msg); }
+            if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+            render();
+          });
+        });
+        rpgDialogBody.querySelectorAll('.btn-craft-recipe').forEach((b) => {
+          b.addEventListener('click', () => {
+            const Rpg = window.KotobaRpg;
+            const res = Rpg.craftRecipe(b.dataset.rid);
+            if (res.ok) { Sound.levelUp(); toast(res.msg); }
+            else { Sound.hit(); toast(res.msg); }
+            if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+            render();
+          });
+        });
+        const ramenBtn = rpgDialogBody.querySelector('#btn-shop-order-ramen');
+        if (ramenBtn) {
+          ramenBtn.addEventListener('click', () => {
+            const Rpg = window.KotobaRpg;
+            const res = Rpg.buyRamenBuff();
+            if (res.ok) {
+              Sound.levelUp();
+              if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(999, 999);
+              if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
+              toast(res.msg);
+            } else { Sound.hit(); toast(res.msg); }
+            render();
+          });
+        }
+        return;
+      }
+
       const wotd = Study.getWordOfTheDay ? Study.getWordOfTheDay() : null;
       const due = Study.getDueReviews ? Study.getDueReviews() : [];
       const sil = silhouetteWord();
@@ -6376,9 +6826,13 @@
         : `<div class="rpg-card"><span class="card-ex">실루엣 슬롯이 비어 있어요. 도감을 전부 모았네요!</span></div>`;
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('star')} 本日のおすすめ 진열대 · ${Study.escapeHtml(shop.nameKo)}</div>
+        ${topTabsHtml}
         ${regularLine(shop.id)}
         ${affinityLine(shop.id)}
         ${slot1}${slot2}${slot3}`;
+      rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
+        b.addEventListener('click', () => { viewTab = b.dataset.view || 'display'; Sound.ui(); render(); });
+      });
       const btnNight = document.getElementById('btn-slot-night');
       if (btnNight) btnNight.addEventListener('click', () => {
         const added = Study.registerWord({

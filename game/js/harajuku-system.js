@@ -649,6 +649,7 @@
   let peds = [];
   let mangaReaders = [];
   let shrineInteractables = [];
+  let shopInteractables = [];
   let portals = [];
   let activeBubbles = [];
   let ambientPoints = null;
@@ -2216,6 +2217,7 @@
     peds = [];
     mangaReaders = [];
     shrineInteractables = [];
+    shopInteractables = [];
     portals = [];
     colliders = [];
     boxColliders = [];
@@ -2392,6 +2394,67 @@
       }
     });
     shrineInteractables = [emaTarget, omikujiTarget];
+
+    // 8b. Harajuku fashion shop storefront counters (zero extra 3D meshes)
+    const openHarajukuFashionShop = (shopCfg) => {
+      const openNow = () => {
+        if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+          window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
+        }
+      };
+      if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+        openNow();
+      } else if (window.KotobaLazy) {
+        window.KotobaLazy.load('study-ui').then(openNow).catch(() => {});
+      }
+    };
+    const hjFashionDefs = [
+      {
+        id: 'hj_closet',
+        nameKo: '파스텔 클로젯 (하라주쿠)',
+        nameJa: 'パステルクロゼット',
+        x: -6.2,
+        z: 4.5,
+        r: 4.0,
+        jpLabel: '買い物 · 服屋',
+        subLabel: '파스텔 클로젯 옷가게'
+      },
+      {
+        id: 'hj_ribbon',
+        nameKo: '리본 부티크 (하라주쿠)',
+        nameJa: 'リボンブティック',
+        x: 6.2,
+        z: 2.0,
+        r: 4.0,
+        jpLabel: '買い物 · 服屋',
+        subLabel: '리본 부티크 옷가게'
+      }
+    ];
+    shopInteractables = hjFashionDefs.map((cfg) => {
+      const target = {
+        id: cfg.id,
+        x: cfg.x,
+        z: cfg.z,
+        r: cfg.r,
+        jpLabel: cfg.jpLabel,
+        subLabel: cfg.subLabel,
+        labelEl: makeLabel(
+          'world-marker interactive-marker shop-door-badge',
+          `<span class="nb-name">🛍️ ${cfg.nameKo}</span><span class="nb-title">옷가게 · 의상 & 코스튬</span>`
+        ),
+        onInteract: () => openHarajukuFashionShop({
+          id: cfg.id, nameKo: cfg.nameKo, nameJa: cfg.nameJa, icon: '🛍️'
+        })
+      };
+      target.labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'zone_interact', target });
+        }
+      });
+      return target;
+    });
 
     // Compute exact mesh/instancedMesh draw-call metrics for §7.4 guardrail checks
     let meshCount = 0;
@@ -2681,11 +2744,26 @@
       }
     }
 
-    // 3c. Meiji Jingu interactive props (Ema rack & Omikuji stand) + new ema hang swing anim
+    // 3c. Meiji Jingu interactive props (Ema rack & Omikuji stand) + Harajuku fashion shops
     for (const s of shrineInteractables) {
       const d = Math.hypot(player.x - s.x, player.z - s.z);
       const sp = projectToScreen(new THREE.Vector3(s.x, 3.05, s.z));
       if (!labelsHidden && sp.visible && d < 32) {
+        s.labelEl.style.display = 'flex';
+        s.labelEl.style.left = sp.x + 'px';
+        s.labelEl.style.top = sp.y + 'px';
+      } else {
+        s.labelEl.style.display = 'none';
+      }
+      if (d < s.r && d < bestD) {
+        bestD = d;
+        nearest = { kind: 'zone_interact', target: s, jpLabel: s.jpLabel, subLabel: s.subLabel };
+      }
+    }
+    for (const s of shopInteractables) {
+      const d = Math.hypot(player.x - s.x, player.z - s.z);
+      const sp = projectToScreen(new THREE.Vector3(s.x, 2.75, s.z));
+      if (!labelsHidden && sp.visible && d < 26) {
         s.labelEl.style.display = 'flex';
         s.labelEl.style.left = sp.x + 'px';
         s.labelEl.style.top = sp.y + 'px';

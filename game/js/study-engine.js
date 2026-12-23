@@ -8628,7 +8628,119 @@
   function getEquippedCostumeIds() {
     return Object.values(normalizeWardrobeEquipped()).filter(Boolean);
   }
+  // --- SHOP COMMERCE REGISTRY & SESSION GUARD ---
+  // Purchases/sales/forging/crafting are only permitted while the matching
+  // physical shop modal is open; equipping/using owned items works anywhere.
+  const SHOP_CATEGORY_MAP = {
+    shop_109: ['clothing'],
+    shop_seibu: ['clothing'],
+    hj_closet: ['clothing'],
+    hj_ribbon: ['clothing'],
+    shop_dojo: ['weapon'],
+    shop_pharmacy: ['items'],
+    shop_ramen: ['ramen'],
+    street_vending: ['vending']
+  };
+  const SHOP_CATEGORY_INFO = {
+    clothing: {
+      id: 'clothing',
+      label: '옷가게',
+      shopIds: ['shop_109', 'shop_seibu', 'hj_closet', 'hj_ribbon'],
+      primaryShopId: 'shop_109',
+      locationHint: '시부야 109 패션몰 · 세이부 백화점 · 하라주쿠 패션 상점',
+      blockedMsg: '옷가게(시부야 109 패션몰·세이부 백화점·하라주쿠 패션 상점)에 방문해야 구매할 수 있어요.'
+    },
+    weapon: {
+      id: 'weapon',
+      label: '무기 가게',
+      shopIds: ['shop_dojo'],
+      primaryShopId: 'shop_dojo',
+      locationHint: '코토바 만화카페·도장 (대장간)',
+      blockedMsg: '무기 가게(코토바 만화카페·도장)에 방문해야 제련·구매할 수 있어요.'
+    },
+    items: {
+      id: 'items',
+      label: '아이템 상점',
+      shopIds: ['shop_pharmacy'],
+      primaryShopId: 'shop_pharmacy',
+      locationHint: '시부야 약국',
+      blockedMsg: '아이템 상점(시부야 약국)에 방문해야 구매·판매·제작할 수 있어요.'
+    },
+    ramen: {
+      id: 'ramen',
+      label: '라멘집',
+      shopIds: ['shop_ramen'],
+      primaryShopId: 'shop_ramen',
+      locationHint: '시부야 라멘집 (一蘭)',
+      blockedMsg: '라멘집(시부야 라멘집)에 방문해야 주문할 수 있어요.'
+    },
+    vending: {
+      id: 'vending',
+      label: '자동판매기',
+      shopIds: ['street_vending'],
+      primaryShopId: null,
+      locationHint: '시부야 거리 자동판매기',
+      blockedMsg: '거리 자동판매기 앞에서만 구매할 수 있어요.'
+    }
+  };
+  let activeShopSession = null;
+
+  function getShopCategories(shopId) {
+    const cats = SHOP_CATEGORY_MAP[shopId];
+    return cats ? [...cats] : [];
+  }
+  function getShopCategoryInfo(category) {
+    const info = SHOP_CATEGORY_INFO[category];
+    return info ? { ...info, shopIds: [...info.shopIds] } : null;
+  }
+  function openShopSession(shopId) {
+    const cats = SHOP_CATEGORY_MAP[shopId];
+    if (!cats || !cats.length) {
+      activeShopSession = null;
+      return null;
+    }
+    activeShopSession = { shopId, categories: [...cats], openedAt: Date.now() };
+    return { ...activeShopSession, categories: [...activeShopSession.categories] };
+  }
+  function closeShopSession(shopId) {
+    if (!shopId || (activeShopSession && activeShopSession.shopId === shopId)) {
+      activeShopSession = null;
+    }
+  }
+  function getActiveShopSession() {
+    return activeShopSession
+      ? { ...activeShopSession, categories: [...activeShopSession.categories] }
+      : null;
+  }
+  function isShopCategoryActive(category) {
+    return !!(activeShopSession && activeShopSession.categories.includes(category));
+  }
+  function requireShopCategory(category) {
+    if (isShopCategoryActive(category)) {
+      return { ok: true, session: getActiveShopSession() };
+    }
+    const info = SHOP_CATEGORY_INFO[category];
+    return {
+      ok: false,
+      reason: 'shop_required',
+      category,
+      msg: info ? info.blockedMsg : '해당 상점에 방문해야 이용할 수 있어요.'
+    };
+  }
+  function getGearShopCategory(itemOrId) {
+    let slot = null;
+    if (itemOrId && typeof itemOrId === 'object' && itemOrId.slot) {
+      slot = itemOrId.slot;
+    } else if (typeof itemOrId === 'string' && window.KotobaAvatarGear && window.KotobaAvatarGear.byId) {
+      const it = window.KotobaAvatarGear.byId(itemOrId);
+      if (it) slot = it.slot;
+    }
+    return slot === 'weapon' ? 'weapon' : 'clothing';
+  }
+
   function buyWardrobeItem(itemId, currency) {
+    const gate = requireShopCategory('clothing');
+    if (!gate.ok) return gate;
     const item = db.wardrobe.find((i) => i.id === itemId);
     if (!item) return { ok: false, msg: '아이템을 찾을 수 없습니다.' };
     if (profile.wardrobe.owned.includes(itemId)) return { ok: false, msg: '이미 보유 중인 아이템입니다.' };
@@ -8683,6 +8795,12 @@
   }
   function buyAvatarGear(itemId) {
     if (!window.KotobaAvatarGear) return { ok: false, msg: '장비 데이터를 불러오지 못했습니다.' };
+    const it = window.KotobaAvatarGear.byId ? window.KotobaAvatarGear.byId(itemId) : null;
+    if (it && it.acquire && it.acquire.type === 'premium') {
+      return { ok: false, msg: '유료 아이템은 준비 중이에요.' };
+    }
+    const gate = requireShopCategory(getGearShopCategory(it || itemId));
+    if (!gate.ok) return gate;
     const res = window.KotobaAvatarGear.buyGear(profile, itemId);
     if (res.ok) { saveProfile(); notifyAvatarGear(); }
     return res;
@@ -9289,6 +9407,14 @@
     getAvatarGear,
     buyAvatarGear,
     toggleAvatarGear,
+    getShopCategories,
+    getShopCategoryInfo,
+    openShopSession,
+    closeShopSession,
+    getActiveShopSession,
+    isShopCategoryActive,
+    requireShopCategory,
+    getGearShopCategory,
     getEquippedCostumeIds,
     buyStreakFreeze,
     buyPurificationOffering,

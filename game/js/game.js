@@ -5706,6 +5706,7 @@
       state.mode = def.id;
       state.zoneId = def.id;
       state.mpZone = plan.mpZone;
+      if (Study && Study.closeShopSession) Study.closeShopSession();
       if (def.id !== 'interior') state.activeShop = null;
       else if (o.shop) state.activeShop = o.shop;
       state.nearestInteract = null;
@@ -5847,10 +5848,15 @@
                 onFail: () => showToast('다시 말을 걸어 정중하게 배달해 보세요!')
               }));
             }, 420);
-          } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo') {
-            const svcHint = shop.id === 'shop_ramen' ? '상단 퀘스트 바 → 대장간·상점에서 一蘭 라멘 버프를 주문할 수 있습니다!'
-              : shop.id === 'shop_pharmacy' ? '상단 퀘스트 바 → 대장간·상점에서 회복약·주먹밥을 구매할 수 있습니다!'
-              : '상단 퀘스트 바 → 대장간·상점에서 카타나를 5티어까지 제련할 수 있습니다!';
+          } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo'
+            || shop.id === 'shop_109' || shop.id === 'shop_seibu') {
+            const svcHint = shop.id === 'shop_ramen'
+              ? '실내 파란 링(라멘 주문)에 다가가면 一蘭 라멘 버프를 주문할 수 있어요!'
+              : shop.id === 'shop_pharmacy'
+                ? '실내 파란 링(아이템 상점)에 다가가면 회복약 구매·재료 판매·제작을 할 수 있어요!'
+                : shop.id === 'shop_dojo'
+                  ? '실내 파란 링(무기 가게·대장간)에 다가가면 카타나 제련과 무기 스킨을 구매할 수 있어요!'
+                  : '실내 파란 링(옷가게 상점)에 다가가면 의상과 코스튬을 구매할 수 있어요!';
             setTimeout(() => showToast(svcHint), 1200);
           }
         }
