@@ -332,7 +332,133 @@
       "status": "ok",
       "bytes": 58509,
       "updatedAt": "2026-12-23T06:07:35.475Z"
+    },
+    "hj_cos_01.mp3": {
+      "id": "hj_cos_01",
+      "kind": "cosplay",
+      "speaker": "하라주쿠 코스프레 행인",
+      "voice": "Leda",
+      "text": "ウィッグの色、めっちゃ綺麗に撮れたよ！",
+      "status": "ok",
+      "bytes": 34029,
+      "updatedAt": "2026-12-23T11:49:28.944Z"
+    },
+    "hj_cos_02.mp3": {
+      "id": "hj_cos_02",
+      "kind": "cosplay",
+      "speaker": "하라주쿠 코스프레 행인",
+      "voice": "Aoede",
+      "text": "猫耳カチューシャ、竹下通りで見つけたんだ♪",
+      "status": "ok",
+      "bytes": 44973,
+      "updatedAt": "2026-12-23T11:49:31.414Z"
+    },
+    "hj_cos_05.mp3": {
+      "id": "hj_cos_05",
+      "kind": "cosplay",
+      "speaker": "하라주쿠 코스프레 행인",
+      "voice": "Leda",
+      "text": "「写真撮ってもいい？」って言われて嬉しい〜！",
+      "status": "ok",
+      "bytes": 37485,
+      "updatedAt": "2026-12-23T11:49:37.555Z"
+    },
+    "hj_cos_04.mp3": {
+      "id": "hj_cos_04",
+      "kind": "cosplay",
+      "speaker": "하라주쿠 코스프레 행인",
+      "voice": "Aoede",
+      "text": "メイド服のフリル、風に揺れるとかわいいよね！",
+      "status": "ok",
+      "bytes": 41229,
+      "updatedAt": "2026-12-23T11:49:38.863Z"
+    },
+    "hj_manga_01.mp3": {
+      "id": "hj_manga_01",
+      "kind": "manga",
+      "reader": "hj_reader_plaza",
+      "speaker": "하루(만화 독자)",
+      "voice": "Leda",
+      "text": "この漫画の展開、マジでアツい…！",
+      "status": "ok",
+      "bytes": 33453,
+      "updatedAt": "2026-12-23T11:49:41.823Z"
+    },
+    "hj_cos_03.mp3": {
+      "id": "hj_cos_03",
+      "kind": "cosplay",
+      "speaker": "하라주쿠 코스프레 행인",
+      "voice": "Leda",
+      "text": "推しキャラの衣装、やっと完成したの！",
+      "status": "ok",
+      "bytes": 32013,
+      "updatedAt": "2026-12-23T11:49:43.938Z"
+    },
+    "hj_manga_02.mp3": {
+      "id": "hj_manga_02",
+      "kind": "manga",
+      "reader": "hj_reader_plaza",
+      "speaker": "하루(만화 독자)",
+      "voice": "Leda",
+      "text": "次の巻が気になってベンチから動けないよ。",
+      "status": "ok",
+      "bytes": 38925,
+      "updatedAt": "2026-12-23T11:49:47.641Z"
+    },
+    "hj_cos_06.mp3": {
+      "id": "hj_cos_06",
+      "kind": "cosplay",
+      "speaker": "하라주쿠 코스프레 행인",
+      "voice": "Aoede",
+      "text": "今日はアニメの併せ撮影で原宿に来たんだ！",
+      "status": "ok",
+      "bytes": 40653,
+      "updatedAt": "2026-12-23T11:49:51.023Z"
+    },
+    "hj_manga_03.mp3": {
+      "id": "hj_manga_03",
+      "kind": "manga",
+      "reader": "hj_reader_alley",
+      "speaker": "렌(만화 팬)",
+      "voice": "Aoede",
+      "text": "新刊やっと買えた！ページめくる手が止まらないよ！",
+      "status": "ok",
+      "bytes": 45549,
+      "updatedAt": "2026-12-23T11:49:52.152Z"
+    },
+    "hj_manga_04.mp3": {
+      "id": "hj_manga_04",
+      "kind": "manga",
+      "reader": "hj_reader_alley",
+      "speaker": "렌(만화 팬)",
+      "voice": "Aoede",
+      "text": "原宿の路地で読むと、主人公になった気分だね♪",
+      "status": "ok",
+      "bytes": 44973,
+      "updatedAt": "2026-12-23T11:49:52.859Z"
+    },
+    "hj_manga_06.mp3": {
+      "id": "hj_manga_06",
+      "kind": "manga",
+      "reader": "hj_reader_shrine",
+      "speaker": "카나(산책 독자)",
+      "voice": "Leda",
+      "text": "鳥居の向こうから涼しい風が吹いてくるよ。",
+      "status": "ok",
+      "bytes": 40365,
+      "updatedAt": "2026-12-23T11:49:57.523Z"
+    },
+    "hj_manga_05.mp3": {
+      "id": "hj_manga_05",
+      "kind": "manga",
+      "reader": "hj_reader_shrine",
+      "speaker": "카나(산책 독자)",
+      "voice": "Leda",
+      "text": "木陰で漫画を読むの、最高に贅沢な時間だね。",
+      "status": "ok",
+      "bytes": 47853,
+      "updatedAt": "2026-12-23T11:49:59.367Z"
     }
   },
-  "updatedAt": "2026-12-23T06:07:35.475Z"
+  "updatedAt": "2026-12-23T11:49:59.367Z"
 }

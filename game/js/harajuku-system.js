@@ -54,50 +54,49 @@
     { id: 'hj_bump_04', jp: 'ごめんごめん、通りまーす！', ko: '미안 미안, 지나갈게~!', audio: 'assets/audio/harajuku/hj_bump_04.mp3' }
   ];
 
-  // Cycle 301: Dedicated cosplay pedestrian lines (TTS fallback; kept separate
-  // from the 30-line recorded Harajuku MP3 manifest).
+  // Cycle 301: Dedicated cosplay pedestrian lines (wired to recorded Harajuku MP3s).
   const COSPLAY_PED_LINES = [
     {
       id: 'hj_cos_01',
       jp: 'ウィッグの色、めっちゃ綺麗に撮れたよ！',
       pronunciation: 'ウィッグのいろ、めっちゃきれいにとれたよ！',
       ko: '가발 색깔 진짜 예쁘게 찍혔어!',
-      audio: null
+      audio: 'assets/audio/harajuku/hj_cos_01.mp3'
     },
     {
       id: 'hj_cos_02',
       jp: '猫耳カチューシャ、竹下通りで見つけたんだ♪',
       pronunciation: 'ねこみみカチューシャ、たけしたどおりでみつけたんだ♪',
       ko: '고양이 귀 머리띠 다케시타도리에서 찾았어♪',
-      audio: null
+      audio: 'assets/audio/harajuku/hj_cos_02.mp3'
     },
     {
       id: 'hj_cos_03',
       jp: '推しキャラの衣装、やっと完成したの！',
       pronunciation: 'おしキャラのいしょう、やっとかんせいしたの！',
       ko: '최애 캐릭터 의상 드디어 완성했어!',
-      audio: null
+      audio: 'assets/audio/harajuku/hj_cos_03.mp3'
     },
     {
       id: 'hj_cos_04',
       jp: 'メイド服のフリル、風に揺れるとかわいいよね！',
       pronunciation: 'メイドふくのフリル、かぜにゆれるとかわいいよね！',
       ko: '메이드복 프릴이 바람에 날리면 귀엽지!',
-      audio: null
+      audio: 'assets/audio/harajuku/hj_cos_04.mp3'
     },
     {
       id: 'hj_cos_05',
       jp: '「写真撮ってもいい？」って言われて嬉しい〜！',
       pronunciation: '「しゃしんとってもいい？」っていわれてうれしい〜！',
       ko: '"사진 찍어도 돼?"라고 물어봐 줘서 기뻐~!',
-      audio: null
+      audio: 'assets/audio/harajuku/hj_cos_05.mp3'
     },
     {
       id: 'hj_cos_06',
       jp: '今日はアニメの併せ撮影で原宿に来たんだ！',
       pronunciation: 'きょうはアニメのあわせさつえいではらじゅくにきたんだ！',
       ko: '오늘은 애니 코스프레 합동 촬영으로 하라주쿠에 왔어!',
-      audio: null
+      audio: 'assets/audio/harajuku/hj_cos_06.mp3'
     }
   ];
 
@@ -112,14 +111,18 @@
       benchColor: 0xfde2eb,
       lines: [
         {
+          id: 'hj_manga_01',
           jp: 'この漫画の展開、マジでアツい…！',
           pronunciation: 'このまんがのてんかい、マジでアツい…！',
-          ko: '이 만화 전개 진짜 뜨겁다…!'
+          ko: '이 만화 전개 진짜 뜨겁다…!',
+          audio: 'assets/audio/harajuku/hj_manga_01.mp3'
         },
         {
+          id: 'hj_manga_02',
           jp: '次の巻が気になってベンチから動けないよ。',
           pronunciation: 'つぎのまきがきになってベンチからうごけないよ。',
-          ko: '다음 권이 궁금해서 벤치에서 못 일어나겠어.'
+          ko: '다음 권이 궁금해서 벤치에서 못 일어나겠어.',
+          audio: 'assets/audio/harajuku/hj_manga_02.mp3'
         }
       ]
     },
@@ -132,14 +135,18 @@
       benchColor: 0xe0f2fe,
       lines: [
         {
+          id: 'hj_manga_03',
           jp: '新刊やっと買えた！ページめくる手が止まらないよ！',
           pronunciation: 'しんかんやっとかえた！ページめくるてがとまらないよ！',
-          ko: '신간 드디어 샀어! 책장 넘기는 손이 안 멈춰!'
+          ko: '신간 드디어 샀어! 책장 넘기는 손이 안 멈춰!',
+          audio: 'assets/audio/harajuku/hj_manga_03.mp3'
         },
         {
+          id: 'hj_manga_04',
           jp: '原宿の路地で読むと、主人公になった気分だね♪',
           pronunciation: 'はらじゅくのろじでよむと、しゅじんこうになったきぶんだね♪',
-          ko: '하라주쿠 골목에서 읽으니까 주인공이 된 기분이야♪'
+          ko: '하라주쿠 골목에서 읽으니까 주인공이 된 기분이야♪',
+          audio: 'assets/audio/harajuku/hj_manga_04.mp3'
         }
       ]
     },
@@ -152,14 +159,18 @@
       benchColor: 0xc8a477,
       lines: [
         {
+          id: 'hj_manga_05',
           jp: '木陰で漫画を読むの、最高に贅沢な時間だね。',
           pronunciation: 'こかげでまんがをよむの、さいこうにぜいたくなじかんだね。',
-          ko: '나무 그늘에서 만화 읽는 거 정말 호화로운 시간이야.'
+          ko: '나무 그늘에서 만화 읽는 거 정말 호화로운 시간이야.',
+          audio: 'assets/audio/harajuku/hj_manga_05.mp3'
         },
         {
+          id: 'hj_manga_06',
           jp: '鳥居の向こうから涼しい風が吹いてくるよ。',
           pronunciation: 'とりいのむこうからすずしいかぜがふいてくるよ。',
-          ko: '도리이 너머에서 시원한 바람이 불어와.'
+          ko: '도리이 너머에서 시원한 바람이 불어와.',
+          audio: 'assets/audio/harajuku/hj_manga_06.mp3'
         }
       ]
     }
@@ -3164,7 +3175,7 @@
           const line = def.lines[entry.lineIdx % def.lines.length];
           entry.lineIdx++;
           spawnTargetBubble(entry, line, `${def.id}_${entry.lineIdx}`);
-          speakJapanese(line.jp, null);
+          speakJapanese(line.jp, line.audio || null);
         }
       };
       labelEl.addEventListener('pointerdown', (e) => {

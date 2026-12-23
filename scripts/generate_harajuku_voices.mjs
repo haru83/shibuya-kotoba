@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generate Harajuku district voice MP3s (14 pedestrian lines + 4 bump lines +
- * 4 custom lessons x 3 turns = 30 lines) via Gemini TTS.
+ * 4 custom lessons x 3 turns + 6 cosplay pedestrian lines +
+ * 3 seated manga readers x 2 lines = 42 lines) via Gemini TTS.
  *
  * Lines are parsed dynamically from game/js/harajuku-system.js (no hardcoded
  * line tables); parse failure exits with a non-zero error.
@@ -14,7 +15,8 @@
  *   - Lessons: keigo rules (토끼=Leda, 곰=Charon, role slots Aoede/Orus/Kore
  *     with gender cues; female-context speakers draw from [Aoede, Kore, Leda,
  *     Sulafat, Gacrux] without repeating a voice within the same lesson).
- *   - Pedestrian / bump lines: alternate Leda / Aoede.
+ *   - Pedestrian / bump / cosplay lines: alternate Leda / Aoede.
+ *   - Seated manga readers: one fixed voice per reader (alternating Leda / Aoede).
  *
  * Resume: scripts/harajuku_voices_manifest.json records id -> voice/status.
  * A line is skipped only when the manifest says ok, the voice & text match,
@@ -152,14 +154,28 @@ function parseHarajukuSource() {
     throw new Error("Failed to extract CUSTOM_LESSONS from harajuku-system.js");
   }
 
+  if (!Array.isArray(meta.cosplayPedLines) || !meta.cosplayPedLines.length) {
+    throw new Error("Failed to extract COSPLAY_PED_LINES from harajuku-system.js");
+  }
+  if (!Array.isArray(meta.mangaReaders) || !meta.mangaReaders.length) {
+    throw new Error("Failed to extract MANGA_READERS from harajuku-system.js");
+  }
+  for (const reader of meta.mangaReaders) {
+    if (!reader?.id || !Array.isArray(reader.lines) || !reader.lines.length) {
+      throw new Error(`Malformed mangaReader entry: ${reader?.id || "unknown"}`);
+    }
+  }
+
   return {
     pedLines: meta.pedLines,
     bumpLines: meta.bumpLines,
     lessons,
+    cosplayPedLines: meta.cosplayPedLines,
+    mangaReaders: meta.mangaReaders,
   };
 }
 
-function buildTasks({ pedLines, bumpLines, lessons }) {
+function buildTasks({ pedLines, bumpLines, lessons, cosplayPedLines, mangaReaders }) {
   const tasks = [];
   const seenIds = new Set();
   const pushTask = (task) => {
@@ -224,6 +240,39 @@ function buildTasks({ pedLines, bumpLines, lessons }) {
     });
   });
 
+  cosplayPedLines.forEach((line, idx) => {
+    const id = line?.id;
+    const file = `${id}.mp3`;
+    pushTask({
+      id,
+      file,
+      kind: "cosplay",
+      speaker: "하라주쿠 코스프레 행인",
+      voice: PED_VOICES[idx % PED_VOICES.length],
+      text: line?.jp,
+      outPath: path.join(OUT, file),
+    });
+  });
+
+  mangaReaders.forEach((reader, readerIdx) => {
+    const voice = PED_VOICES[readerIdx % PED_VOICES.length];
+    const speaker = `${reader.name}(${reader.role})`;
+    reader.lines.forEach((line) => {
+      const id = line?.id;
+      const file = `${id}.mp3`;
+      pushTask({
+        id,
+        file,
+        kind: "manga",
+        readerId: reader.id,
+        speaker,
+        voice,
+        text: line?.jp,
+        outPath: path.join(OUT, file),
+      });
+    });
+  });
+
   return tasks;
 }
 
@@ -275,6 +324,7 @@ function record(task, status, extra = {}) {
     id: task.id,
     kind: task.kind,
     ...(task.lessonId ? { lesson: task.lessonId, turn: task.turn } : {}),
+    ...(task.readerId ? { reader: task.readerId } : {}),
     speaker: task.speaker,
     voice: task.voice,
     text: task.text,
@@ -315,6 +365,14 @@ function buildPrompt(task, attempt) {
     if (task.kind === "bump") {
       return `Act as ${persona}, a friendly passerby in Harajuku who just bumped into someone on Takeshita Street. ` +
         `Say ONLY the following short Japanese reaction naturally:\n\n${task.text}`;
+    }
+    if (task.kind === "cosplay") {
+      return `Act as ${persona}, an enthusiastic cosplayer walking along Takeshita Street in Harajuku. ` +
+        `Say ONLY the following casual Japanese line naturally:\n\n${task.text}`;
+    }
+    if (task.kind === "manga") {
+      return `Act as ${persona}, a relaxed manga fan sitting on a bench in Harajuku enjoying a comic book. ` +
+        `Say ONLY the following casual Japanese line naturally:\n\n${task.text}`;
     }
     return `Act as ${persona}, a cheerful passerby strolling down Takeshita Street in Harajuku. ` +
       `Say ONLY the following casual Japanese street line naturally:\n\n${task.text}`;
@@ -400,20 +458,24 @@ async function main() {
   const parsed = parseHarajukuSource();
   const tasks = buildTasks(parsed);
   const lessonTurnCount = tasks.filter((t) => t.kind === "lesson").length;
+  const cosplayCount = tasks.filter((t) => t.kind === "cosplay").length;
+  const mangaCount = tasks.filter((t) => t.kind === "manga").length;
   const byVoice = {};
   for (const t of tasks) byVoice[t.voice] = (byVoice[t.voice] || 0) + 1;
 
   console.log(
     `=== Harajuku voices: ${tasks.length} lines ` +
     `(ped=${parsed.pedLines.length}, bump=${parsed.bumpLines.length}, ` +
-    `lessons=${parsed.lessons.length}/${lessonTurnCount} turns) model=${GEMINI_TTS_MODEL} ===`
+    `lessons=${parsed.lessons.length}/${lessonTurnCount} turns, ` +
+    `cosplay=${cosplayCount}, manga=${parsed.mangaReaders.length}/${mangaCount} lines) ` +
+    `model=${GEMINI_TTS_MODEL} ===`
   );
   console.log(`voice counts: ${Object.entries(byVoice).map(([v, n]) => `${v}=${n}`).join(", ")}`);
 
   if (DRY_RUN) {
     tasks.forEach((t, i) => {
       const num = String(i + 1).padStart(2, " ");
-      const kind = t.kind.padEnd(6, " ");
+      const kind = t.kind.padEnd(7, " ");
       const file = t.file.padEnd(32, " ");
       const voice = t.voice.padEnd(6, " ");
       console.log(`  [${num}/${tasks.length}] ${kind} ${file} voice=${voice} (${t.speaker}) ${t.text}`);

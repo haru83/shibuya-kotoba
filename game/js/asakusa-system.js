@@ -34,7 +34,7 @@
   const BRIDGE_POS = { x: 38.0, z: 6.0 };
   const SKYTREE_POS = { x: 66.0, z: -18.0 };
 
-  // 18 Dedicated Asakusa-only pedestrian chat lines (TTS fallback; zero overlap
+  // 18 Dedicated Asakusa-only pedestrian chat lines (zero overlap
   // with Shibuya PED_CHAT_LINES/PED_BUMP_LINES or Harajuku pools).
   const ASAKUSA_PED_LINES = [
     {
@@ -42,126 +42,126 @@
       jp: '雷門の大提灯、近くで見るとすごい迫力だね！',
       pronunciation: 'かみなりもんのおおぢょうちん、ちかくでみるとすごいはくりょくだね！',
       ko: '가미나리몬 대형 제등, 가까이서 보니 엄청난 박력이네!',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_01.mp3'
     },
     {
       id: 'as_ped_02',
       jp: '仲見世通りから焼きたての人形焼きのいい匂いがするよ。',
       pronunciation: 'なかみせどおりからやきたてのにんぎょうやきのいいにおいがするよ。',
       ko: '나카미세 거리에서 갓 구운 닌교야키 좋은 냄새가 나네.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_02.mp3'
     },
     {
       id: 'as_ped_03',
       jp: '人力車に乗って下町を回ってみたいなあ。',
       pronunciation: 'じんりきしゃにのってしたまちをまわってみたいなあ。',
       ko: '인력거를 타고 시타마치를 둘러보고 싶다.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_03.mp3'
     },
     {
       id: 'as_ped_04',
       jp: '五重塔と赤い提灯の組み合わせが浅草らしいね。',
       pronunciation: 'ごじゅうのとうとあかいちょうちんのくみあわせがあさくさらしいね。',
       ko: '오층탑과 붉은 제등의 조화가 정말 아사쿠사답네.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_04.mp3'
     },
     {
       id: 'as_ped_05',
       jp: '隅田川の川沿いは風が涼しくて歩きやすいよ！',
       pronunciation: 'すみだがわのかわぞいはかぜがすずしくてあるきやすいよ！',
       ko: '스미다강 강변은 바람이 시원해서 걷기 좋네!',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_05.mp3'
     },
     {
       id: 'as_ped_06',
       jp: '川の向こうに東京スカイツリーがくっきり見えるね！',
       pronunciation: 'かわのむこうにとうきょうスカイツリーがくっきりみえるね！',
       ko: '강 너머로 도쿄 스카이트리가 또렷하게 보이네!',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_06.mp3'
     },
     {
       id: 'as_ped_07',
       jp: '着物姿で仲見世を歩くと、江戸時代にタイムスリップした気分！',
       pronunciation: 'きものすがたでなかみせをあるくと、えどじだいにタイムスリップしたきぶん！',
       ko: '기모노 차림으로 나카미세를 걸으니 에도 시대로 시간 여행 온 기분이야!',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_07.mp3'
     },
     {
       id: 'as_ped_08',
       jp: '常香炉の煙を頭に浴びると賢くなるんだって。',
       pronunciation: 'じょうこうろのけむりをあたまにあびるとかしこくなるんだって。',
       ko: '향로 연기를 머리에 쐬면 똑똑해진대.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_08.mp3'
     },
     {
       id: 'as_ped_09',
       jp: '展望台から東京の街を一望したら気持ちよさそうだね。',
       pronunciation: 'てんぼうだいからとうきょうのまちをいちぼうしたらきもちよさそうだね。',
       ko: '전망대에서 도쿄 시내를 한눈에 내려다보면 상쾌할 것 같아.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_09.mp3'
     },
     {
       id: 'as_ped_10',
       jp: 'お土産に雷おこしと扇子を買っていこうかな。',
       pronunciation: 'おみやげにかみなりおこしとせんすをかっていこうかな。',
       ko: '기념품으로 가미나리 오코시랑 부채를 사 갈까.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_10.mp3'
     },
     {
       id: 'as_ped_11',
       jp: '銀座線で渋谷から浅草まで乗り換えなしで行けるの便利だね！',
       pronunciation: 'ぎんざせんでしぶやからあさくさまでのりかえなしでいけるのべんりだね！',
       ko: '긴자선으로 시부야에서 아사쿠사까지 환승 없이 올 수 있어서 편하네!',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_11.mp3'
     },
     {
       id: 'as_ped_12',
       jp: '浅草寺の本堂、屋根のカーブがとても立派だね。',
       pronunciation: 'せんそうじのほんどう、やねのカーブがとてもりっぱだね。',
       ko: '센소지 본당, 지붕 곡선이 정말 웅장하네.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_12.mp3'
     },
     {
       id: 'as_ped_13',
       jp: '食べ歩きはマナーを守って、お店の横でいただこうね。',
       pronunciation: 'たべあるきはマナーをまもって、おみせのよこでいただこうね。',
       ko: '길거리 음식은 예절을 지켜서 가게 옆에서 먹자.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_13.mp3'
     },
     {
       id: 'as_ped_14',
       jp: '夕暮れの赤い橋と隅田川、絵葉書みたいにきれいだよ。',
       pronunciation: 'ゆうぐれのあかいはしとすみだがわ、えはがきみたいにきれいだよ。',
       ko: '해 질 녘 붉은 다리와 스미다강, 그림엽서처럼 예쁘다.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_14.mp3'
     },
     {
       id: 'as_ped_15',
       jp: '下町の人って気さくで道を聞いても親切だね。',
       pronunciation: 'したまちのひとってきさくでみちをきいてもしんせつだね。',
       ko: '시타마치 사람들은 소탈해서 길을 물어봐도 친절하네.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_15.mp3'
     },
     {
       id: 'as_ped_16',
       jp: '参拝のあとに抹茶だんごでひと休みしようよ！',
       pronunciation: 'さんぱいのあとにまっちゃだんごでひとやすみしようよ！',
       ko: '참배한 뒤에 말차 당고 먹으면서 잠깐 쉬자!',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_16.mp3'
     },
     {
       id: 'as_ped_17',
       jp: '橋を渡ってそのままスカイツリーまで散歩できそうだよ。',
       pronunciation: 'はしをわたってそのままスカイツリーまでさんぽできそうだよ。',
       ko: '다리를 건너서 그대로 스카이트리까지 산책할 수 있을 것 같아.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_17.mp3'
     },
     {
       id: 'as_ped_18',
       jp: '浅草の提灯に灯りがともると、ぐっと風情が増すね。',
       pronunciation: 'あさくさのちょうちんにあかりがともると、ぐっとふぜいがますね。',
       ko: '아사쿠사 제등에 불이 켜지면 운치가 훨씬 깊어지네.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_ped_18.mp3'
     }
   ];
 
@@ -172,28 +172,28 @@
       jp: 'おっと失礼！人形焼きの袋、大丈夫だった？',
       pronunciation: 'おっとしつれい！にんぎょうやきのふくろ、だいじょうぶだった？',
       ko: '어이쿠 실례! 닌교야키 봉지 괜찮았어?',
-      audio: null
+      audio: 'assets/audio/asakusa/as_bump_01.mp3'
     },
     {
       id: 'as_bump_02',
       jp: 'あ、ごめんなさい！雷門の写真を撮るのに夢中で。',
       pronunciation: 'あ、ごめんなさい！かみなりもんのしゃしんをとるのにむちゅうで。',
       ko: '앗, 죄송해요! 가미나리몬 사진 찍는 데 정신이 팔려서요.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_bump_02.mp3'
     },
     {
       id: 'as_bump_03',
       jp: 'すみません、仲見世はにぎやかですね！お気をつけて。',
       pronunciation: 'すみません、なかみせはにぎやかですね！おきをつけて。',
       ko: '죄송해요, 나카미세가 참 북적이네요! 조심하세요.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_bump_03.mp3'
     },
     {
       id: 'as_bump_04',
       jp: 'わっ、すみません！人力車が通りますよ。',
       pronunciation: 'わっ、すみません！じんりきしゃがとおりますよ。',
       ko: '앗, 죄송해요! 인력거가 지나갑니다.',
-      audio: null
+      audio: 'assets/audio/asakusa/as_bump_04.mp3'
     }
   ];
 
@@ -205,6 +205,12 @@
     title: '시부야역 개찰구: 아사쿠사행 전철표 사기',
     category: 'hospitality',
     level: 1,
+    audioFiles: [
+      'assets/audio/asakusa/as_quest_train_ticket_t1.mp3',
+      'assets/audio/asakusa/as_quest_train_ticket_t2.mp3',
+      'assets/audio/asakusa/as_quest_train_ticket_t3.mp3',
+      'assets/audio/asakusa/as_quest_train_ticket_t4.mp3'
+    ],
     dialogue: [
       {
         speaker: '승객',
@@ -279,6 +285,11 @@
       title: '아사쿠사 관광 안내: 가미나리몬과 나카미세 길 찾기',
       category: 'hospitality',
       level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_info_guide_t1.mp3',
+        'assets/audio/asakusa/as_lesson_info_guide_t2.mp3',
+        'assets/audio/asakusa/as_lesson_info_guide_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '여행객',
@@ -329,6 +340,11 @@
       title: '인력거 투어: 시타마치 명소 안내와 탑승 문의',
       category: 'hospitality',
       level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_rickshaw_t1.mp3',
+        'assets/audio/asakusa/as_lesson_rickshaw_t2.mp3',
+        'assets/audio/asakusa/as_lesson_rickshaw_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '인력거꾼',
@@ -384,6 +400,11 @@
       title: '나카미세 닌교야키: 갓 구운 간식 주문과 에티켓',
       category: 'hospitality',
       level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_ningyoyaki_t1.mp3',
+        'assets/audio/asakusa/as_lesson_ningyoyaki_t2.mp3',
+        'assets/audio/asakusa/as_lesson_ningyoyaki_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '닌교야키 노점 상인',
@@ -434,6 +455,11 @@
       title: '센소지 참배 예절: 향로 연기와 본당 합장',
       category: 'social',
       level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_sensoji_worship_t1.mp3',
+        'assets/audio/asakusa/as_lesson_sensoji_worship_t2.mp3',
+        'assets/audio/asakusa/as_lesson_sensoji_worship_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '여행객',
@@ -489,6 +515,11 @@
       title: '기모노 체험 관광객: 칭찬과 사진 촬영 부탁',
       category: 'social',
       level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_kimono_photo_t1.mp3',
+        'assets/audio/asakusa/as_lesson_kimono_photo_t2.mp3',
+        'assets/audio/asakusa/as_lesson_kimono_photo_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '기모노 체험 관광객',
@@ -544,6 +575,11 @@
       title: '스미다강 강변: 스카이트리 전망대 가는 길 안내',
       category: 'hospitality',
       level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_skytree_river_t1.mp3',
+        'assets/audio/asakusa/as_lesson_skytree_river_t2.mp3',
+        'assets/audio/asakusa/as_lesson_skytree_river_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '여행객',

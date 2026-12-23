@@ -7283,18 +7283,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
 
-    // Harajuku voice audio wiring guard (30 lines: 14 ped + 4 bump + 12 custom lesson turns).
-    // Missing audio links are fatal; MP3 files not yet generated on disk are warnings.
+    // Harajuku voice audio wiring guard (42 lines: 14 ped + 4 bump + 12 custom lesson turns +
+    // 6 cosplay ped + 6 manga reader lines). Missing audio links or missing/corrupt MP3s are fatal.
     if (!hjSrc.includes('playVoice(line.audio || null, line.jp')) {
       fatal.push('harajuku-system.js: ped listen button must call playVoice(line.audio || null, line.jp, ...)');
     }
     if (hjSrc.includes('playVoice(null, line.jp')) {
       fatal.push('harajuku-system.js: ped listen button still passes null instead of line.audio');
     }
+    if (hjSrc.includes('speakJapanese(line.jp, null)')) {
+      fatal.push('harajuku-system.js: manga reader interact still passes null instead of line.audio');
+    }
     let hjAudioTotal = 0;
     let hjAudioLinked = 0;
     const hjMissingFiles = [];
-    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+    const checkHjMp3 = (audioPath) => {
+      const fullPath = join(root, 'game', audioPath);
+      if (!existsSync(fullPath)) {
+        hjMissingFiles.push(audioPath);
+        fatal.push(`harajuku-system.js: missing MP3 on disk: ${audioPath}`);
+      } else if (statSync(fullPath).size <= 2500) {
+        hjMissingFiles.push(audioPath);
+        fatal.push(`harajuku-system.js: MP3 file too small (<=2500 bytes): ${audioPath}`);
+      }
+    };
+    for (const line of [...meta.pedLines, ...meta.bumpLines, ...(meta.cosplayPedLines || [])]) {
       hjAudioTotal++;
       const expected = `assets/audio/harajuku/${line.id}.mp3`;
       if (!line.audio) {
@@ -7303,7 +7316,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         fatal.push(`harajuku-system.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
       } else {
         hjAudioLinked++;
-        if (!existsSync(join(root, 'game', line.audio))) hjMissingFiles.push(line.audio);
+        checkHjMp3(line.audio);
+      }
+    }
+    for (const reader of meta.mangaReaders || []) {
+      for (const line of reader.lines || []) {
+        hjAudioTotal++;
+        if (!line.id) {
+          fatal.push(`harajuku-system.js: manga reader ${reader.id} line missing id`);
+          continue;
+        }
+        const expected = `assets/audio/harajuku/${line.id}.mp3`;
+        if (!line.audio) {
+          fatal.push(`harajuku-system.js: manga line ${line.id} missing audio link (expected ${expected})`);
+        } else if (line.audio !== expected) {
+          fatal.push(`harajuku-system.js: manga line ${line.id} audio link "${line.audio}" !== "${expected}"`);
+        } else {
+          hjAudioLinked++;
+          checkHjMp3(line.audio);
+        }
       }
     }
     const seenCustomLessons = new Set();
@@ -7325,15 +7356,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
           fatal.push(`harajuku-system.js: custom lesson ${l.id} turn ${i + 1} audio link "${audio}" !== "${expected}"`);
         } else {
           hjAudioLinked++;
-          if (!existsSync(join(root, 'game', audio))) hjMissingFiles.push(audio);
+          checkHjMp3(audio);
         }
       }
     }
-    if (hjAudioTotal !== 30) {
-      fatal.push(`harajuku-system.js: expected 30 Harajuku voice lines (14 ped + 4 bump + 12 lesson turns), got ${hjAudioTotal}`);
-    }
-    if (hjMissingFiles.length) {
-      warn.push(`harajuku audio: ${hjMissingFiles.length}/${hjAudioTotal} MP3 files missing on disk (${hjMissingFiles.slice(0, 3).join(', ')}${hjMissingFiles.length > 3 ? ', ...' : ''}) — run scripts/generate_harajuku_voices.mjs`);
+    if (hjAudioTotal !== 42) {
+      fatal.push(`harajuku-system.js: expected 42 Harajuku voice lines (14 ped + 4 bump + 12 lesson turns + 6 cosplay + 6 manga), got ${hjAudioTotal}`);
     }
     console.log(`harajuku voices: ${hjAudioLinked}/${hjAudioTotal} audio links checked (${hjAudioLinked - hjMissingFiles.length}/${hjAudioTotal} MP3s on disk)`);
   } catch (e) {
@@ -7429,7 +7457,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     }
     const meta = Hj.getMetadata();
 
-    // 1. Cosplay pedestrian lines (separate from 30-line recorded pool, zero Shibuya overlap, en i18n)
+    // 1. Cosplay pedestrian lines (zero Shibuya overlap, en i18n)
     const shibuyaJp = new Set();
     for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
     if (!Array.isArray(meta.cosplayPedLines) || meta.cosplayPedLines.length < 4) {
@@ -7580,6 +7608,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!asSrc.includes('playVoice(line.audio || null, line.jp')) {
     fatal.push('asakusa-system.js: ped listen button must call playVoice(line.audio || null, line.jp, ...)');
   }
+  if (asSrc.includes('playVoice(null, line.jp')) {
+    fatal.push('asakusa-system.js: ped listen button still passes null instead of line.audio');
+  }
 
   const savedWindow = globalThis.window;
   const savedZones = globalThis.KotobaZones;
@@ -7723,6 +7754,67 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         fatal.push(`locales/en.js: missing Phase 2 Asakusa key: ${key}`);
       }
     }
+
+    // Asakusa voice audio wiring guard (44 lines: 18 ped + 4 bump + 18 custom lesson turns +
+    // 4 train unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
+    let asAudioTotal = 0;
+    let asAudioLinked = 0;
+    const asMissingFiles = [];
+    const checkAsMp3 = (audioPath) => {
+      const fullPath = join(root, 'game', audioPath);
+      if (!existsSync(fullPath)) {
+        asMissingFiles.push(audioPath);
+        fatal.push(`asakusa-system.js: missing MP3 on disk: ${audioPath}`);
+      } else if (statSync(fullPath).size <= 2500) {
+        asMissingFiles.push(audioPath);
+        fatal.push(`asakusa-system.js: MP3 file too small (<=2500 bytes): ${audioPath}`);
+      }
+    };
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      asAudioTotal++;
+      const expected = `assets/audio/asakusa/${line.id}.mp3`;
+      if (!line.audio) {
+        fatal.push(`asakusa-system.js: ${line.id} missing audio link (expected ${expected})`);
+      } else if (line.audio !== expected) {
+        fatal.push(`asakusa-system.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
+      } else {
+        asAudioLinked++;
+        checkAsMp3(line.audio);
+      }
+    }
+    const checkAsLessonAudio = (lesson, label) => {
+      const turns = Array.isArray(lesson && lesson.dialogue) ? lesson.dialogue : [];
+      if (!Array.isArray(lesson && lesson.audioFiles) || lesson.audioFiles.length !== turns.length) {
+        fatal.push(`asakusa-system.js: ${label} ${lesson && lesson.id} audioFiles length ${Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles.length : 'missing'} !== ${turns.length}`);
+      }
+      for (let i = 0; i < turns.length; i++) {
+        asAudioTotal++;
+        const expected = `assets/audio/asakusa/${lesson.id}_t${i + 1}.mp3`;
+        const audio = Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles[i] : null;
+        if (!audio) {
+          fatal.push(`asakusa-system.js: ${label} ${lesson.id} turn ${i + 1} missing audio link (expected ${expected})`);
+        } else if (audio !== expected) {
+          fatal.push(`asakusa-system.js: ${label} ${lesson.id} turn ${i + 1} audio link "${audio}" !== "${expected}"`);
+        } else {
+          asAudioLinked++;
+          checkAsMp3(audio);
+        }
+      }
+    };
+    const seenAsLessons = new Set();
+    for (const npc of meta.npcs) {
+      const l = npc.customLesson;
+      if (!l || seenAsLessons.has(l.id)) continue;
+      seenAsLessons.add(l.id);
+      checkAsLessonAudio(l, 'custom lesson');
+    }
+    if (tq) {
+      checkAsLessonAudio(tq, 'train quest lesson');
+    }
+    if (asAudioTotal !== 44) {
+      fatal.push(`asakusa-system.js: expected 44 Asakusa voice lines (18 ped + 4 bump + 18 lesson turns + 4 train turns), got ${asAudioTotal}`);
+    }
+    console.log(`asakusa voices: ${asAudioLinked}/${asAudioTotal} audio links checked (${asAudioLinked - asMissingFiles.length}/${asAudioTotal} MP3s on disk)`);
   } catch (e) {
     fatal.push(`asakusa: Phase 2 guard threw ${e && e.message}`);
   } finally {
