@@ -67,6 +67,7 @@
   const ougiPct = document.getElementById('ougi-pct');
   const btnExitMode = document.getElementById('btn-exit-mode');
   const doorFade = document.getElementById('door-fade');
+  const trainTransitionEl = document.getElementById('train-transition');
 
   const ougiModal = document.getElementById('ougi-modal');
   const ougiMeaning = document.getElementById('ougi-meaning');
@@ -2230,9 +2231,13 @@
     const signPos = spots.signPos || window.ShibuyaMap.resolveCollision(13.5, -13.5, 2.0);
     const boardPos = spots.questBoardPos || window.ShibuyaMap.resolveCollision(-15.5, 13.5, 2.0);
     const northGatePos = spots.northGatePos || window.ShibuyaMap.resolveCollision(0, -24, 2.2);
+    const asakusaStationPos = spots.asakusaStationPos || window.ShibuyaMap.resolveCollision(48.5, 34.5, 2.2);
+    state.asakusaStationPos = asakusaStationPos;
+    const asakusaUnlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa'));
     specialWorldSpots = [
       { id: 'quest_board', kind: 'quest_board', action: 'rpg_hub', x: boardPos.x, z: boardPos.z, jpLabel: '依頼', subLabel: '퀘스트 게시판', marker: 'クエスト掲示板 (RPG 퀘스트 · 대장간)', color: '#ffd166' },
       { id: 'gate_outskirts', kind: 'outskirts_gate', action: 'outskirts', x: northGatePos.x, z: northGatePos.z, jpLabel: '森林', subLabel: '요요기 숲길 (외곽)', marker: '原宿・代々木公園 숲길 출구 (20층 미궁)', color: '#6fae7c' },
+      { id: 'gate_asakusa_train', kind: 'asakusa_station', action: 'asakusa_station', x: asakusaStationPos.x, z: asakusaStationPos.z, jpLabel: '銀座線', subLabel: asakusaUnlocked ? '아사쿠사 빠른 이동' : '아사쿠사행 표 사기', marker: asakusaUnlocked ? '銀座線 浅草行き (아사쿠사 빠른 이동)' : '銀座線 券売機 (아사쿠사행 표 사기)', color: '#eab308' },
       { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#5b9db8' },
       { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#d96c75' },
       { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: 'METRO OVERLORD (보스전)', color: '#d96c75' }
@@ -5452,6 +5457,131 @@
     }
   }
 
+  function runTrainTransition(direction, midFn) {
+    if (doorTransitioning) return;
+    doorTransitioning = true;
+    const toAsakusa = direction !== 'to_shibuya';
+    const reduced = isMotionReduced();
+    const T = (s) => (window.KotobaI18n && window.KotobaI18n.locale !== 'ko' && window.KotobaI18n.t)
+      ? window.KotobaI18n.t(s) : s;
+    if (trainTransitionEl) {
+      const route = toAsakusa
+        ? T('渋谷駅 (시부야역) → 浅草駅 (아사쿠사역)')
+        : T('浅草駅 (아사쿠사역) → 渋谷駅 (시부야역)');
+      const sub = toAsakusa
+        ? T('긴자선 전철로 아사쿠사로 이동 중…')
+        : T('긴자선 전철로 시부야역으로 이동 중…');
+      trainTransitionEl.innerHTML = `<div class="train-transition-track"><span class="train-transition-car" aria-hidden="true">🚃</span></div><div class="train-transition-route">${route}</div><div class="train-transition-sub">${sub}</div>`;
+      trainTransitionEl.setAttribute('aria-hidden', 'false');
+      trainTransitionEl.classList.add('active');
+      setTimeout(() => {
+        midFn();
+        setTimeout(() => {
+          trainTransitionEl.classList.remove('active');
+          trainTransitionEl.setAttribute('aria-hidden', 'true');
+          doorTransitioning = false;
+        }, reduced ? 120 : 480);
+      }, reduced ? 160 : 540);
+    } else {
+      midFn();
+      doorTransitioning = false;
+    }
+  }
+
+  function refreshAsakusaStationMarker() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa'));
+    const spot = specialWorldSpots.find((s) => s.id === 'gate_asakusa_train');
+    if (spot) {
+      spot.subLabel = unlocked ? '아사쿠사 빠른 이동' : '아사쿠사행 표 사기';
+      spot.marker = unlocked ? '銀座線 浅草行き (아사쿠사 빠른 이동)' : '銀座線 券売機 (아사쿠사행 표 사기)';
+    }
+    if (markerEls.gate_asakusa_train) {
+      markerEls.gate_asakusa_train.textContent = unlocked
+        ? '銀座線 浅草行き (아사쿠사 빠른 이동)'
+        : '銀座線 券売機 (아사쿠사행 표 사기)';
+    }
+  }
+
+  function triggerAsakusaStation() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa'));
+    if (unlocked) {
+      const goFast = () => runTrainTransition('to_asakusa', () => enterZone('asakusa', { from: 'world', useDoorFade: false }));
+      const asDef = getZoneDef('asakusa');
+      if (asDef && lazyGateZone(asDef, goFast)) return;
+      goFast();
+      return;
+    }
+    const asDef = getZoneDef('asakusa');
+    if (asDef && lazyGateZone(asDef, () => triggerAsakusaStation())) return;
+    if (!window.KotobaUI) { withUI(() => triggerAsakusaStation()); return; }
+    const As = window.ShibuyaAsakusa;
+    if (!As || !As.TRAIN_TICKET_LESSON) return;
+
+    const prevMode = state.mode;
+    state.prevMode = prevMode;
+    state.mode = 'dialogue';
+    hudLayer.classList.add('hidden');
+    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+    if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+    Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+
+    let unlockedNow = false;
+    const boardTrain = () => {
+      state.mode = prevMode === 'dialogue' ? 'world' : prevMode;
+      hudLayer.classList.remove('hidden');
+      refreshAsakusaStationMarker();
+      updateHudBars();
+      runTrainTransition('to_asakusa', () => enterZone('asakusa', { from: 'world', useDoorFade: false }));
+    };
+
+    window.KotobaUI.openKeigoModal(As.TRAIN_TICKET_LESSON, () => {
+      if (unlockedNow) {
+        boardTrain();
+        return;
+      }
+      state.mode = prevMode === 'dialogue' ? 'world' : prevMode;
+      hudLayer.classList.remove('hidden');
+      updateHudBars();
+      showToast('전철표 퀴즈를 맞히면 아사쿠사행 긴자선이 열려요!', 3800);
+    }, {
+      continueLabel: '🚃 아사쿠사행 전철 탑승하기',
+      onQuizPass: () => {
+        As.completeTrainUnlock(Study);
+        unlockedNow = true;
+        refreshAsakusaStationMarker();
+        Sound.levelUp();
+        showToast('긴자선 아사쿠사행 개통! 이제 시부야↔아사쿠사 빠른 이동이 가능해요!', 4200);
+      },
+      onContinue: boardTrain
+    });
+  }
+
+  function travelToAsakusa() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa'));
+    if (unlocked) {
+      triggerAsakusaStation();
+      return;
+    }
+    const pos = state.asakusaStationPos;
+    if (state.mode === 'world' && pos) {
+      const d = Math.hypot(state.player.x - pos.x, state.player.z - pos.z);
+      if (d <= 12) {
+        triggerAsakusaStation();
+        return;
+      }
+      if (window.ShibuyaNpcs && window.ShibuyaNpcs.setWaypoint) {
+        window.ShibuyaNpcs.setWaypoint({
+          id: 'gate_asakusa_train', x: pos.x, z: pos.z,
+          name: '긴자선 아사쿠사 매표기', zone: '시부야역'
+        });
+      }
+      showToast('시부야역 긴자선 매표기에서 전철표를 사면 아사쿠사가 열려요!', 4200);
+      return;
+    }
+    returnToWorld();
+    showToast('시부야역 긴자선 매표기에서 전철표를 사면 아사쿠사가 열려요!', 4200);
+  }
+
   // Cycle 10: lazy-module gates. First intent loads the system, then re-enters.
   function lazyGate(name, globalName, retry) {
     if (window[globalName]) return false;
@@ -6083,9 +6213,24 @@
     });
   }
 
-  function returnToWorld() {
+  function returnToWorld(opts) {
+    const o = opts || {};
+    const fromAsakusa = o.from === 'asakusa';
+    let spawnPos = o.spawnPos || null;
+    if (fromAsakusa && !spawnPos && state.asakusaStationPos) {
+      const bx = state.asakusaStationPos.x;
+      const bz = state.asakusaStationPos.z + 3.2;
+      spawnPos = (useOsmWorld && window.ShibuyaMap && window.ShibuyaMap.resolveCollision)
+        ? window.ShibuyaMap.resolveCollision(bx, bz, 1.5)
+        : { x: bx, z: bz };
+    }
     enterZone('world', {
       skipStandUp: true,
+      useDoorFade: o.useDoorFade,
+      spawnPos,
+      spawnYaw: fromAsakusa ? Math.PI : o.spawnYaw,
+      syncMeshPos: fromAsakusa,
+      toast: o.toast !== undefined ? o.toast : (fromAsakusa ? '긴자선 전철을 타고 시부야역으로 돌아왔어요!' : null),
       questLabel: useOsmWorld ? null : '시부야 간판 · 라멘집 · 1P 파괴 · 보스전',
       onBeforeClear: () => {
         // Cycle 63: leaving by any path invalidates a pending purge
@@ -6096,6 +6241,7 @@
         state.player.seated = null;
       },
       onAfterHud: () => {
+        refreshAsakusaStationMarker();
         if (useOsmWorld) updateNpcProgressHud();
       }
     });
@@ -7487,8 +7633,10 @@
       Sound.ui();
       const target = it.portal.targetZone;
       const from = it.portal.from || state.mode;
-      if (target === 'outskirts') enterOutskirts({ from });
-      else if (target === 'world') returnToWorld();
+      if (it.portal.trainTransition && target === 'world') {
+        runTrainTransition('to_shibuya', () => returnToWorld({ from, useDoorFade: false }));
+      } else if (target === 'outskirts') enterOutskirts({ from });
+      else if (target === 'world') returnToWorld({ from });
       else if (target) enterZone(target, { from });
       return;
     }
@@ -7510,6 +7658,7 @@
     Sound.ui();
     if (it.action === 'rpg_hub') withUI((ui) => ui.openRpgHubModal('quests'));
     else if (it.action === 'outskirts') enterOutskirts();
+    else if (it.action === 'asakusa_station') triggerAsakusaStation();
     else if (it.action === 'purge') enterPurgeMode();
     else if (it.action === 'boss') enterBossMode();
     else openDialogue(it);
@@ -7541,7 +7690,9 @@
       const def = getZoneDef(state.mode);
       if (def && def.exitTo) {
         if (def.exitTo.zone === 'outskirts') enterOutskirts({ from: def.exitTo.from || state.mode });
-        else if (def.exitTo.zone === 'world') returnToWorld();
+        else if (def.exitTo.zone === 'world' && def.id === 'asakusa') {
+          runTrainTransition('to_shibuya', () => returnToWorld({ from: 'asakusa', useDoorFade: false }));
+        } else if (def.exitTo.zone === 'world') returnToWorld({ from: def.exitTo.from || state.mode });
         else enterZone(def.exitTo.zone, { from: def.exitTo.from || state.mode });
       } else {
         returnToWorld();
@@ -10429,6 +10580,8 @@
     getZones: () => Zones,
     enterOutskirts,
     enterDungeon,
+    travelToAsakusa,
+    triggerAsakusaStation,
     healPlayer,
     showToast,
     handleStudyReward,

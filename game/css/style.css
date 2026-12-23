@@ -1895,6 +1895,7 @@ body.theme-night .item-pill-btn {
 .door-fade.active {
   opacity: 1;
 }
+/* Phase 2: Ginza Line train-ride transition overlay */ .train-transition { position: fixed; inset: 0; z-index: 68; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: radial-gradient(circle at center, #2d1814 0%, #171214 100%); color: #fef3c7; opacity: 0; pointer-events: none; transition: opacity 0.22s ease-in-out; } .train-transition.active { opacity: 1; pointer-events: auto; } .train-transition-track { position: relative; width: min(320px, 82vw); height: 44px; border-radius: 999px; background: rgba(254, 243, 199, 0.1); border: 2px solid #f59e0b; overflow: hidden; display: flex; align-items: center; } .train-transition-car { font-size: 26px; line-height: 1; padding: 0 12px; animation: trainGlide 0.95s ease-in-out infinite; } .train-transition-route { font-size: calc(18px * var(--ui-font-scale, 1)); font-weight: 900; letter-spacing: 0.04em; color: #fde68a; text-align: center; } .train-transition-sub { font-size: calc(13px * var(--ui-font-scale, 1)); font-weight: 700; color: #fed7aa; text-align: center; } @keyframes trainGlide { 0% { transform: translateX(0); } 100% { transform: translateX(min(240px, 60vw)); } } @media (prefers-reduced-motion: reduce) { .train-transition-car { animation: none; margin: 0 auto; } }
 
 .shop-door-badge {
   display: flex;

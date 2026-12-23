@@ -2305,7 +2305,41 @@
       addStaticCollider({ type: 'circle', x: northGatePos.x + px, z: northGatePos.z - 1.2, r: 0.42, label: 'north gate lantern' });
     }
 
-    return { purgePos, bossPos, hachikoPos, signPos, questBoardPos, northGatePos };
+    // 8) Phase 2: Ginza Line Asakusa Ticket Machine & Station Gate near Shibuya Station plaza
+    const asakusaStationPos = findSidewalkPos(48.5, 34.5, 10);
+    const asGate = new THREE.Group();
+    asGate.position.set(asakusaStationPos.x, 0, asakusaStationPos.z);
+    asGate.add(Toon.makeContactShadow(2.2, 0.7));
+    const kioskBase = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.3, 2.25, 0.95), 0xf8fafc, {}, 1.04);
+    kioskBase.position.y = 1.12;
+    const kioskStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(2.38, 0.34, 1.0),
+      Toon.toonMat(0xf59e0b) // Ginza Line orange-gold stripe
+    );
+    kioskStripe.position.y = 2.08;
+    const kioskScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.55, 0.82),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a })
+    );
+    kioskScreen.position.set(0, 1.38, 0.49);
+    const asTex = makeCozySignTexture('銀座線 · 浅草行き', 'ASAKUSA TICKET', '#c83e2b');
+    const asSign = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 1.25, 0.2),
+      new THREE.MeshBasicMaterial({ map: asTex })
+    );
+    Toon.addOutline(asSign, 1.04, 0x3b2f2f);
+    asSign.position.set(0, 3.05, 0);
+    const asRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.85, 2.2, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    asRing.rotation.x = -Math.PI / 2;
+    asRing.position.set(0, 0.07, 1.35);
+    asGate.add(kioskBase, kioskStripe, kioskScreen, asSign, asRing);
+    worldGroup.add(asGate);
+    addStaticCollider({ type: 'box', x: asakusaStationPos.x, z: asakusaStationPos.z, w: 2.5, d: 1.1, yaw: 0, label: 'asakusa ticket machine' });
+
+    return { purgePos, bossPos, hachikoPos, signPos, questBoardPos, northGatePos, asakusaStationPos };
   }
 
   function setTimeOfDayVisuals(mode) {

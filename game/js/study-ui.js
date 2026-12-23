@@ -1513,7 +1513,7 @@
 
   // 1. MULTI-TURN KEIGO CONVERSATION MODAL (Gemini TTS voices)
   // =========================================================================
-  function openKeigoModal(lesson, onClose) {
+  function openKeigoModal(lesson, onClose, opts) {
     if (!lesson || !encounterDialog) return;
     // Cycle 9 codex: lesson vocab is on screen -> "seen" (discovered),
     // even before the quiz collects it into the FSRS deck.
@@ -1715,7 +1715,21 @@
                 ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
                 : Study.awardReward({ xp: 5 });
               if (resEl) {
-                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>`;
+                const continueBtnHtml = (opts && opts.continueLabel && typeof opts.onContinue === 'function')
+                  ? `<div style="margin-top:10px;"><button type="button" class="tool-pill-btn primary-cta-btn" id="btn-keigo-continue">${Study.escapeHtml(opts.continueLabel)}</button></div>`
+                  : '';
+                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>${continueBtnHtml}`;
+                const contBtn = resEl.querySelector('#btn-keigo-continue');
+                if (contBtn) {
+                  contBtn.addEventListener('click', () => {
+                    onEncounterCloseCb = null;
+                    if (encounterDialog && encounterDialog.open) encounterDialog.close();
+                    opts.onContinue();
+                  });
+                }
+              }
+              if (opts && typeof opts.onQuizPass === 'function') {
+                opts.onQuizPass({ lesson, firstCompletion });
               }
               const lessonKindLabel = completionKind === 'zoneLessons' ? '회화' : '경어';
               applyRewardFeedback(r, fullReward
@@ -2292,6 +2306,7 @@
       <div class="travel-grid">
         <button type="button" class="travel-btn" data-travel="rpg-hub"><strong>${ico('sword')} 시부야 모험 길드 (퀘스트 · 가방 · 대장간)</strong><span>NPC 퀘스트 수주, 카타나 강화, 라멘 버프 & 포션 관리</span></button>
         <button type="button" class="travel-btn" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span>약초·버섯·벚꽃잎 채집, 초급 몹 전투 & 신사 던전 입구</span></button>
+        <button type="button" class="travel-btn" data-travel="asakusa"><strong>${ico('compass')} 浅草・雷門 (아사쿠사 전통 거리)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa') ? '긴자선 전철 빠른 이동 · 가미나리몬 · 나카미세 · 스카이트리' : '시부야역 긴자선 매표기에서 전철표 퀘스트 완료 시 해금'}</span></button>
         <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·몬스터 22종 (보스 2종 포함)</span></button>
         <button type="button" class="travel-btn" data-travel="combat"><strong>${ico('sword')} 스크램블 전투 아레나 (모지바케 4체)</strong><span>속성 약점을 노려 정화 · 오늘 전액 보상 4체까지, 이후 연습 보상</span></button>
         <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('compass')} 시부야 실제 지도 · 61명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
@@ -2368,6 +2383,7 @@
         window.KotobaGame.closePhone();
         if (dest === 'rpg-hub') openRpgHubModal('quests');
         else if (dest === 'outskirts') window.KotobaGame.enterOutskirts();
+        else if (dest === 'asakusa') window.KotobaGame.travelToAsakusa();
         else if (dest === 'dungeon') openRpgHubModal('dungeon');
         else if (dest === 'fullmap') openFullMapModal();
         else if (dest === 'world') window.KotobaGame.returnToWorld();

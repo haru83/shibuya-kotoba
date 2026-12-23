@@ -7544,6 +7544,195 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 301 Harajuku detail enrichment (cosplay, manga, Meiji Jingu ema/omikuji) guard checked');
 }
 
+// Phase 2 (cycle 307): Asakusa / Skytree adjacent district & train unlock quest guard.
+// Checks zone declaration (city:asakusa, locked by default), lazy-loading (not in
+// index.html or sw.js CORE_ASSETS), InstancedMesh usage, no hardcoded enterAsakusa,
+// 6-8 NPCs with cycle 292 speaker-role coherence, train unlock quest vocab/quiz,
+// zero pedestrian overlap with Shibuya & Harajuku, and English i18n coverage.
+{
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const asSrc = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+  const hjSrc = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const swSrc = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const keigoData = JSON.parse(readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8'));
+  const keigoById = new Map(keigoData.map((l) => [l.id, l]));
+
+  if (/function\s+enterAsakusa\s*\(/.test(gameSrc)) {
+    fatal.push('game.js: Phase 2 must use generic enterZone("asakusa"), not hardcoded enterAsakusa()');
+  }
+  if (!gameSrc.includes("enterZone('asakusa'")) {
+    fatal.push('game.js: Phase 2 Shibuya station must call enterZone(\'asakusa\', ...)');
+  }
+  if (htmlSrc.includes('asakusa-system.js')) {
+    fatal.push('index.html: Phase 2 asakusa-system.js must be lazy-loaded, not in boot HTML');
+  }
+  const swCoreBlock = swSrc.slice(swSrc.indexOf('var CORE_ASSETS'), swSrc.indexOf('var RUNTIME_PRECACHE'));
+  if (swCoreBlock.includes('asakusa-system.js')) {
+    fatal.push('sw.js: Phase 2 asakusa-system.js must not bloat CORE_ASSETS precache');
+  }
+  if (!asSrc.includes('new THREE.InstancedMesh')) {
+    fatal.push('asakusa-system.js: Phase 2 repeating props must use InstancedMesh');
+  }
+  if (!asSrc.includes('playVoice(line.audio || null, line.jp')) {
+    fatal.push('asakusa-system.js: ped listen button must call playVoice(line.audio || null, line.jp, ...)');
+  }
+
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {} };
+    eval(zoneSrc);
+    const Z = globalThis.window.KotobaZones;
+    const asDef = Z && Z.get('asakusa');
+    if (!asDef || asDef.mpZone !== 'city:asakusa'
+      || asDef.unlockByDefault !== false
+      || !asDef.loader || asDef.loader.src !== 'js/asakusa-system.js'
+      || !asDef.exitTo || asDef.exitTo.zone !== 'world'
+      || !asDef.theme || asDef.theme.pedVoicePoolId !== 'asakusa_shitamachi') {
+      fatal.push('zone-registry.js: Phase 2 asakusa declaration incomplete or malformed');
+    }
+    const mig = Z.sanitizeUnlockedZones(undefined);
+    if (mig.includes('asakusa')) {
+      fatal.push('zone-registry.js: Phase 2 legacy save migration must keep asakusa locked by default');
+    }
+
+    eval(hjSrc);
+    eval(asSrc);
+    const Hj = globalThis.window.ShibuyaHarajuku;
+    const As = globalThis.window.ShibuyaAsakusa;
+    if (!As || !As.getMetadata || !As.completeTrainUnlock || !As.getTrainQuestStatus) {
+      throw new Error('ShibuyaAsakusa APIs missing');
+    }
+    const meta = As.getMetadata();
+    const hjMeta = Hj.getMetadata();
+
+    if (meta.npcs.length < 6 || meta.npcs.length > 8) {
+      fatal.push(`asakusa-system.js: Phase 2 expected 6-8 NPCs, got ${meta.npcs.length}`);
+    }
+    const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
+    if (cCount < 4) {
+      fatal.push(`asakusa-system.js: Phase 2 expected >= 4 dedicated NPC lessons, got ${cCount}`);
+    }
+    for (const npc of meta.npcs) {
+      if (npc.grade === 'B') {
+        const base = keigoById.get(npc.refId);
+        if (!base) {
+          fatal.push(`asakusa-system.js: B-grade NPC ${npc.id} references missing keigo ${npc.refId}`);
+          continue;
+        }
+        const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
+        if (!mapped.includes(npc.role)) {
+          fatal.push(`asakusa-system.js: B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
+        }
+        if (mapped.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`asakusa-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else {
+        const l = npc.customLesson;
+        if (!l || l.completionKind !== 'zoneLessons' || !Array.isArray(l.dialogue) || l.dialogue.length < 2) {
+          fatal.push(`asakusa-system.js: C-grade NPC ${npc.id} missing valid customLesson`);
+          continue;
+        }
+        const speakers = l.dialogue.map((d) => d.speaker);
+        if (!speakers.includes(npc.role)) {
+          fatal.push(`asakusa-system.js: C-grade NPC ${npc.id} role '${npc.role}' not in dialogue speakers`);
+        }
+        if (speakers.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`asakusa-system.js: C-grade NPC ${npc.id} uses bare 곰/토끼 speaker`);
+        }
+        if (!Array.isArray(l.quiz) || !l.quiz.length || !l.quiz[0].options.includes(l.quiz[0].answer)) {
+          fatal.push(`asakusa-system.js: C-grade NPC ${npc.id} quiz answer not in options`);
+        }
+        for (const turn of l.dialogue) {
+          if (!turn.text || !turn.pronunciation || !turn.translation) {
+            fatal.push(`asakusa-system.js: C-grade NPC ${npc.id} turn missing text/pronunciation/translation`);
+          }
+        }
+      }
+    }
+
+    // Train unlock quest lesson & state transition check
+    const tq = meta.trainQuestLesson;
+    const tqText = (tq && Array.isArray(tq.dialogue)) ? tq.dialogue.map((d) => d.text).join(' ') : '';
+    for (const term of ['切符', '乗り換え', '何番線', '片道', '往復', 'ICカード']) {
+      if (!tqText.includes(term)) {
+        fatal.push(`asakusa-system.js: train unlock quest missing required term '${term}'`);
+      }
+    }
+    const mockStudy = {
+      profile: { unlockedZones: ['world', 'outskirts', 'dungeon', 'interior', 'boss', 'purge'], completed: { zoneLessons: [] } },
+      isZoneUnlocked(id) { return this.profile.unlockedZones.includes(id); },
+      unlockZone(id) {
+        if (this.profile.unlockedZones.includes(id)) return false;
+        this.profile.unlockedZones.push(id);
+        return true;
+      },
+      markCompleted(kind, id) {
+        if (!this.profile.completed[kind].includes(id)) this.profile.completed[kind].push(id);
+        return true;
+      },
+      updateTownProgress() {}
+    };
+    if (As.getTrainQuestStatus(mockStudy).action !== 'train_quest') {
+      fatal.push('asakusa-system.js: locked state must return train_quest');
+    }
+    const uRes = As.completeTrainUnlock(mockStudy);
+    if (!uRes.ok || !uRes.newlyUnlocked || As.getTrainQuestStatus(mockStudy).action !== 'fast_travel') {
+      fatal.push('asakusa-system.js: train unlock transition failed');
+    }
+
+    // Pedestrian pool separation vs Shibuya AND Harajuku
+    const shibuyaJp = new Set();
+    for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
+    const harajukuJp = new Set([...hjMeta.pedLines, ...hjMeta.bumpLines, ...hjMeta.cosplayPedLines].map((l) => l.jp));
+    if (meta.pedLines.length < 18 || meta.bumpLines.length < 4) {
+      fatal.push(`asakusa-system.js: pedestrian pool too small (ped=${meta.pedLines.length}, bump=${meta.bumpLines.length})`);
+    }
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      if (shibuyaJp.has(line.jp)) {
+        fatal.push(`asakusa-system.js: pedestrian line overlaps Shibuya pool: ${line.jp}`);
+      }
+      if (harajukuJp.has(line.jp)) {
+        fatal.push(`asakusa-system.js: pedestrian line overlaps Harajuku pool: ${line.jp}`);
+      }
+      if (!enSrc.includes(JSON.stringify(line.ko))) {
+        fatal.push(`locales/en.js: missing English translation for Asakusa ped line: ${line.ko}`);
+      }
+    }
+
+    // Entry/exit bounds & i18n spot checks
+    const { entrySpawn, exitPortal, bounds } = meta;
+    if (entrySpawn.x < bounds.minX || entrySpawn.x > bounds.maxX || entrySpawn.z < bounds.minZ || entrySpawn.z > bounds.maxZ) {
+      fatal.push('asakusa-system.js: entrySpawn out of playable bounds');
+    }
+    if (exitPortal.x < bounds.minX || exitPortal.x > bounds.maxX || exitPortal.z < bounds.minZ || exitPortal.z > bounds.maxZ) {
+      fatal.push('asakusa-system.js: exitPortal out of playable bounds');
+    }
+    for (const key of [
+      '아사쿠사 가미나리몬 · 나카미세 거리 & 스미다강 스카이트리',
+      '전철로 시부야역으로 돌아가기',
+      '아사쿠사에 도착했어요! 가미나리몬과 나카미세 거리, 스미다강 너머 스카이트리를 둘러보세요.',
+      '긴자선 전철을 타고 시부야역으로 돌아왔어요!',
+      '시부야역 개찰구: 아사쿠사행 전철표 사기'
+    ]) {
+      if (!enSrc.includes(JSON.stringify(key))) {
+        fatal.push(`locales/en.js: missing Phase 2 Asakusa key: ${key}`);
+      }
+    }
+  } catch (e) {
+    fatal.push(`asakusa: Phase 2 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('Phase 2 Asakusa/Skytree adjacent district & train unlock quest guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

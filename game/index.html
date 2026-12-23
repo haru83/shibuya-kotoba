@@ -26,31 +26,31 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="css/style.css?v=c321">
-  <script defer src="js/lib/three.min.js?v=c321"></script>
-  <script defer src="js/locales/en.js?v=c321"></script>
-  <script defer src="js/i18n.js?v=c321"></script>
-  <script defer src="js/data.js?v=c321"></script>
-  <script defer src="js/zone-registry.js?v=c321"></script>
-  <script defer src="js/voice-manifest.js?v=c321"></script>
-  <script defer src="js/audio.js?v=c321"></script>
-  <script defer src="js/save-sync.js?v=c321"></script>
-  <script defer src="js/avatar-gear.js?v=c321"></script>
-  <script defer src="js/study-engine.js?v=c321"></script>
+  <link rel="stylesheet" href="css/style.css?v=c322">
+  <script defer src="js/lib/three.min.js?v=c322"></script>
+  <script defer src="js/locales/en.js?v=c322"></script>
+  <script defer src="js/i18n.js?v=c322"></script>
+  <script defer src="js/data.js?v=c322"></script>
+  <script defer src="js/zone-registry.js?v=c322"></script>
+  <script defer src="js/voice-manifest.js?v=c322"></script>
+  <script defer src="js/audio.js?v=c322"></script>
+  <script defer src="js/save-sync.js?v=c322"></script>
+  <script defer src="js/avatar-gear.js?v=c322"></script>
+  <script defer src="js/study-engine.js?v=c322"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c321"></script>
-  <script defer src="js/asset-loader.js?v=c321"></script>
-  <script defer src="js/shibuya-map.js?v=c321"></script>
-  <script defer src="js/shibuya-props.js?v=c321"></script>
-  <script defer src="js/npc-system.js?v=c321"></script>
-  <script defer src="js/game.js?v=c321"></script>
-  <script defer src="js/multiplayer-config.js?v=c321"></script>
-  <script defer src="js/multiplayer.js?v=c321"></script>
-  <script defer src="js/diary-feed.js?v=c321"></script>
-  <script defer src="js/board.js?v=c321"></script>
-  <script defer src="js/boot-loader.js?v=c321"></script>
-  <script defer src="js/pwa-install.js?v=c321"></script>
-  <script defer src="js/daily-share.js?v=c321"></script>
+  <script defer src="js/toon.js?v=c322"></script>
+  <script defer src="js/asset-loader.js?v=c322"></script>
+  <script defer src="js/shibuya-map.js?v=c322"></script>
+  <script defer src="js/shibuya-props.js?v=c322"></script>
+  <script defer src="js/npc-system.js?v=c322"></script>
+  <script defer src="js/game.js?v=c322"></script>
+  <script defer src="js/multiplayer-config.js?v=c322"></script>
+  <script defer src="js/multiplayer.js?v=c322"></script>
+  <script defer src="js/diary-feed.js?v=c322"></script>
+  <script defer src="js/board.js?v=c322"></script>
+  <script defer src="js/boot-loader.js?v=c322"></script>
+  <script defer src="js/pwa-install.js?v=c322"></script>
+  <script defer src="js/daily-share.js?v=c322"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -111,6 +111,9 @@
 
     <!-- Smooth GTA Shop Door Transition Curtain -->
     <div id="door-fade" class="door-fade"></div>
+
+    <!-- Phase 2: Ginza Line Train-Ride Transition Overlay -->
+    <div id="train-transition" class="train-transition" aria-hidden="true"></div>
 
     <!-- 1P Purge Crosshair -->
     <div id="purge-crosshair" class="hidden">

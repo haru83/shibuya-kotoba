@@ -977,6 +977,103 @@
     }
   });
 
+  // Phase 2: Asakusa / Skytree adjacent district — locked until Shibuya Station
+  // Ginza Line train ticket quest is completed; lazy-loaded via KotobaLazy.
+  register({
+    id: 'asakusa',
+    kind: 'city',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 80,
+    unlockByDefault: false,
+    townId: 'asakusa',
+    mpZone: 'city:asakusa',
+    exitTo: { zone: 'world', from: 'asakusa' },
+    group: {
+      key: 'asakusa',
+      create: 'lazy',
+      clear: { global: 'ShibuyaAsakusa', method: 'clear' }
+    },
+    loader: {
+      module: 'asakusa',
+      global: 'ShibuyaAsakusa',
+      src: 'js/asakusa-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.58,
+      dist: 17.0,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 72, far: 230, color: 0xf6ece0 },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: true,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '아사쿠사 가미나리몬 · 나카미세 거리 & 스미다강 스카이트리',
+      photoLabel: '아사쿠사 전통 거리',
+      minimapLabel: 'ASAKUSA',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'city',
+      exitTitle: '전철로 시부야역으로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '아사쿠사에 도착했어요! 가미나리몬과 나카미세 거리, 스미다강 너머 스카이트리를 둘러보세요.'
+    },
+    spawn: {
+      x: 0,
+      z: 40,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#c83e2b',
+        accent: '#eab308',
+        skyDay: '#f7ece0',
+        skySunset: '#f0b889',
+        skyNight: '#1d1c2e',
+        fog: '#f6ece0'
+      },
+      pedVoicePoolId: 'asakusa_shitamachi',
+      outfitSetId: 'asakusa_traditional',
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 2 * 1024 * 1024,
+        maxLandmarkGlbBytes: 500 * 1024,
+        maxTexturePx: 512,
+        maxDrawCalls: 260,
+        maxParticles: 110
+      })
+    }
+  });
+
   function get(id) {
     return (typeof id === 'string' && DEFS[id]) ? DEFS[id] : null;
   }
