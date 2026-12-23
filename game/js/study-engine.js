@@ -8645,6 +8645,7 @@
     shop_seibu: ['clothing'],
     hj_closet: ['clothing'],
     hj_ribbon: ['clothing'],
+    ky_kimono_shop: ['clothing'],
     shop_dojo: ['weapon'],
     shop_pharmacy: ['items'],
     shop_ramen: ['ramen'],
@@ -8654,10 +8655,10 @@
     clothing: {
       id: 'clothing',
       label: '옷가게',
-      shopIds: ['shop_109', 'shop_seibu', 'hj_closet', 'hj_ribbon'],
+      shopIds: ['shop_109', 'shop_seibu', 'hj_closet', 'hj_ribbon', 'ky_kimono_shop'],
       primaryShopId: 'shop_109',
-      locationHint: '시부야 109 패션몰 · 세이부 백화점 · 하라주쿠 패션 상점',
-      blockedMsg: '옷가게(시부야 109 패션몰·세이부 백화점·하라주쿠 패션 상점)에 방문해야 구매할 수 있어요.'
+      locationHint: '시부야 109 패션몰 · 세이부 백화점 · 하라주쿠 패션 상점 · 교토 기모노 대여점',
+      blockedMsg: '옷가게(시부야 109 패션몰·세이부 백화점·하라주쿠 패션 상점·교토 기모노 대여점)에 방문해야 구매할 수 있어요.'
     },
     weapon: {
       id: 'weapon',

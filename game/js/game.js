@@ -2234,10 +2234,14 @@
     const asakusaStationPos = spots.asakusaStationPos || window.ShibuyaMap.resolveCollision(48.5, 34.5, 2.2);
     state.asakusaStationPos = asakusaStationPos;
     const asakusaUnlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa'));
+    const kyotoStationPos = spots.kyotoStationPos || window.ShibuyaMap.resolveCollision(42.5, 42.5, 2.2);
+    state.kyotoStationPos = kyotoStationPos;
+    const kyotoUnlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto'));
     specialWorldSpots = [
       { id: 'quest_board', kind: 'quest_board', action: 'rpg_hub', x: boardPos.x, z: boardPos.z, jpLabel: '依頼', subLabel: '퀘스트 게시판', marker: 'クエスト掲示板 (RPG 퀘스트 · 대장간)', color: '#ffd166' },
       { id: 'gate_outskirts', kind: 'outskirts_gate', action: 'outskirts', x: northGatePos.x, z: northGatePos.z, jpLabel: '森林', subLabel: '요요기 숲길 (외곽)', marker: '原宿・代々木公園 숲길 출구 (20층 미궁)', color: '#6fae7c' },
       { id: 'gate_asakusa_train', kind: 'asakusa_station', action: 'asakusa_station', x: asakusaStationPos.x, z: asakusaStationPos.z, jpLabel: '銀座線', subLabel: asakusaUnlocked ? '아사쿠사 빠른 이동' : '아사쿠사행 표 사기', marker: asakusaUnlocked ? '銀座線 浅草行き (아사쿠사 빠른 이동)' : '銀座線 券売機 (아사쿠사행 표 사기)', color: '#eab308' },
+      { id: 'gate_kyoto_shinkansen', kind: 'kyoto_station', action: 'kyoto_station', x: kyotoStationPos.x, z: kyotoStationPos.z, jpLabel: '新幹線', subLabel: kyotoUnlocked ? '교토 빠른 이동' : '교토행 신칸센 표 사기', marker: kyotoUnlocked ? '新幹線 京都行き (교토 빠른 이동)' : '新幹線 券売機 (교토행 표 사기)', color: '#3b82f6' },
       { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#5b9db8' },
       { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#d96c75' },
       { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: 'METRO OVERLORD (보스전)', color: '#d96c75' }
@@ -5460,18 +5464,31 @@
   function runTrainTransition(direction, midFn) {
     if (doorTransitioning) return;
     doorTransitioning = true;
-    const toAsakusa = direction !== 'to_shibuya';
     const reduced = isMotionReduced();
     const T = (s) => (window.KotobaI18n && window.KotobaI18n.locale !== 'ko' && window.KotobaI18n.t)
       ? window.KotobaI18n.t(s) : s;
     if (trainTransitionEl) {
-      const route = toAsakusa
-        ? T('渋谷駅 (시부야역) → 浅草駅 (아사쿠사역)')
-        : T('浅草駅 (아사쿠사역) → 渋谷駅 (시부야역)');
-      const sub = toAsakusa
-        ? T('긴자선 전철로 아사쿠사로 이동 중…')
-        : T('긴자선 전철로 시부야역으로 이동 중…');
-      trainTransitionEl.innerHTML = `<div class="train-transition-track"><span class="train-transition-car" aria-hidden="true">🚃</span></div><div class="train-transition-route">${route}</div><div class="train-transition-sub">${sub}</div>`;
+      let car = '🚃';
+      let route;
+      let sub;
+      if (direction === 'to_kyoto') {
+        car = '🚅';
+        route = T('東京・渋谷 (도쿄·시부야) → 京都駅 (교토역)');
+        sub = T('도카이도 신칸센 노조미호로 교토로 이동 중…');
+      } else if (direction === 'to_shibuya_from_kyoto') {
+        car = '🚅';
+        route = T('京都駅 (교토역) → 東京・渋谷 (도쿄·시부야)');
+        sub = T('도카이도 신칸센 노조미호로 시부야역으로 이동 중…');
+      } else {
+        const toAsakusa = direction !== 'to_shibuya';
+        route = toAsakusa
+          ? T('渋谷駅 (시부야역) → 浅草駅 (아사쿠사역)')
+          : T('浅草駅 (아사쿠사역) → 渋谷駅 (시부야역)');
+        sub = toAsakusa
+          ? T('긴자선 전철로 아사쿠사로 이동 중…')
+          : T('긴자선 전철로 시부야역으로 이동 중…');
+      }
+      trainTransitionEl.innerHTML = `<div class="train-transition-track"><span class="train-transition-car" aria-hidden="true">${car}</span></div><div class="train-transition-route">${route}</div><div class="train-transition-sub">${sub}</div>`;
       trainTransitionEl.setAttribute('aria-hidden', 'false');
       trainTransitionEl.classList.add('active');
       setTimeout(() => {
@@ -5580,6 +5597,100 @@
     }
     returnToWorld();
     showToast('시부야역 긴자선 매표기에서 전철표를 사면 아사쿠사가 열려요!', 4200);
+  }
+
+  function refreshKyotoStationMarker() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto'));
+    const spot = specialWorldSpots.find((s) => s.id === 'gate_kyoto_shinkansen');
+    if (spot) {
+      spot.subLabel = unlocked ? '교토 빠른 이동' : '교토행 신칸센 표 사기';
+      spot.marker = unlocked ? '新幹線 京都行き (교토 빠른 이동)' : '新幹線 券売機 (교토행 표 사기)';
+    }
+    if (markerEls.gate_kyoto_shinkansen) {
+      markerEls.gate_kyoto_shinkansen.textContent = unlocked
+        ? '新幹線 京都行き (교토 빠른 이동)'
+        : '新幹線 券売機 (교토행 표 사기)';
+    }
+  }
+
+  function triggerKyotoStation() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto'));
+    if (unlocked) {
+      const goFast = () => runTrainTransition('to_kyoto', () => enterZone('kyoto', { from: 'world', useDoorFade: false }));
+      const kyDef = getZoneDef('kyoto');
+      if (kyDef && lazyGateZone(kyDef, goFast)) return;
+      goFast();
+      return;
+    }
+    const kyDef = getZoneDef('kyoto');
+    if (kyDef && lazyGateZone(kyDef, () => triggerKyotoStation())) return;
+    if (!window.KotobaUI) { withUI(() => triggerKyotoStation()); return; }
+    const Ky = window.ShibuyaKyoto;
+    if (!Ky || !Ky.SHINKANSEN_TICKET_LESSON) return;
+
+    const prevMode = state.mode;
+    state.prevMode = prevMode;
+    state.mode = 'dialogue';
+    hudLayer.classList.add('hidden');
+    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+    if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+    Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+
+    let unlockedNow = false;
+    const boardShinkansen = () => {
+      state.mode = prevMode === 'dialogue' ? 'world' : prevMode;
+      hudLayer.classList.remove('hidden');
+      refreshKyotoStationMarker();
+      updateHudBars();
+      runTrainTransition('to_kyoto', () => enterZone('kyoto', { from: 'world', useDoorFade: false }));
+    };
+
+    window.KotobaUI.openKeigoModal(Ky.SHINKANSEN_TICKET_LESSON, () => {
+      if (unlockedNow) {
+        boardShinkansen();
+        return;
+      }
+      state.mode = prevMode === 'dialogue' ? 'world' : prevMode;
+      hudLayer.classList.remove('hidden');
+      updateHudBars();
+      showToast('신칸센 매표 퀴즈를 맞히면 교토행 노조미호가 열려요!', 3800);
+    }, {
+      continueLabel: '🚅 교토행 신칸센 탑승하기',
+      onQuizPass: () => {
+        Ky.completeShinkansenUnlock(Study);
+        unlockedNow = true;
+        refreshKyotoStationMarker();
+        Sound.levelUp();
+        showToast('도카이도 신칸센 교토행 개통! 이제 시부야↔교토 빠른 이동이 가능해요!', 4200);
+      },
+      onContinue: boardShinkansen
+    });
+  }
+
+  function travelToKyoto() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto'));
+    if (unlocked) {
+      triggerKyotoStation();
+      return;
+    }
+    const pos = state.kyotoStationPos;
+    if (state.mode === 'world' && pos) {
+      const d = Math.hypot(state.player.x - pos.x, state.player.z - pos.z);
+      if (d <= 12) {
+        triggerKyotoStation();
+        return;
+      }
+      if (window.ShibuyaNpcs && window.ShibuyaNpcs.setWaypoint) {
+        window.ShibuyaNpcs.setWaypoint({
+          id: 'gate_kyoto_shinkansen', x: pos.x, z: pos.z,
+          name: '신칸센 교토행 매표기', zone: '시부야역'
+        });
+      }
+      showToast('시부야역 신칸센 매표기에서 표 사기 퀴즈를 통과하면 교토가 열려요!', 4200);
+      return;
+    }
+    returnToWorld();
+    showToast('시부야역 신칸센 매표기에서 표 사기 퀴즈를 통과하면 교토가 열려요!', 4200);
   }
 
   // Cycle 10: lazy-module gates. First intent loads the system, then re-enters.
@@ -6216,6 +6327,7 @@
   function returnToWorld(opts) {
     const o = opts || {};
     const fromAsakusa = o.from === 'asakusa';
+    const fromKyoto = o.from === 'kyoto';
     let spawnPos = o.spawnPos || null;
     if (fromAsakusa && !spawnPos && state.asakusaStationPos) {
       const bx = state.asakusaStationPos.x;
@@ -6223,14 +6335,24 @@
       spawnPos = (useOsmWorld && window.ShibuyaMap && window.ShibuyaMap.resolveCollision)
         ? window.ShibuyaMap.resolveCollision(bx, bz, 1.5)
         : { x: bx, z: bz };
+    } else if (fromKyoto && !spawnPos && state.kyotoStationPos) {
+      const bx = state.kyotoStationPos.x;
+      const bz = state.kyotoStationPos.z + 3.2;
+      spawnPos = (useOsmWorld && window.ShibuyaMap && window.ShibuyaMap.resolveCollision)
+        ? window.ShibuyaMap.resolveCollision(bx, bz, 1.5)
+        : { x: bx, z: bz };
     }
+    const fromStation = fromAsakusa || fromKyoto;
+    const defaultReturnToast = fromKyoto
+      ? '신칸센 노조미호를 타고 시부야역으로 돌아왔어요!'
+      : (fromAsakusa ? '긴자선 전철을 타고 시부야역으로 돌아왔어요!' : null);
     enterZone('world', {
       skipStandUp: true,
       useDoorFade: o.useDoorFade,
       spawnPos,
-      spawnYaw: fromAsakusa ? Math.PI : o.spawnYaw,
-      syncMeshPos: fromAsakusa,
-      toast: o.toast !== undefined ? o.toast : (fromAsakusa ? '긴자선 전철을 타고 시부야역으로 돌아왔어요!' : null),
+      spawnYaw: fromStation ? Math.PI : o.spawnYaw,
+      syncMeshPos: fromStation,
+      toast: o.toast !== undefined ? o.toast : defaultReturnToast,
       questLabel: useOsmWorld ? null : '시부야 간판 · 라멘집 · 1P 파괴 · 보스전',
       onBeforeClear: () => {
         // Cycle 63: leaving by any path invalidates a pending purge
@@ -6242,6 +6364,7 @@
       },
       onAfterHud: () => {
         refreshAsakusaStationMarker();
+        refreshKyotoStationMarker();
         if (useOsmWorld) updateNpcProgressHud();
       }
     });
@@ -7633,7 +7756,9 @@
       Sound.ui();
       const target = it.portal.targetZone;
       const from = it.portal.from || state.mode;
-      if (it.portal.trainTransition && target === 'world') {
+      if (it.portal.shinkansenTransition && target === 'world') {
+        runTrainTransition('to_shibuya_from_kyoto', () => returnToWorld({ from, useDoorFade: false }));
+      } else if (it.portal.trainTransition && target === 'world') {
         runTrainTransition('to_shibuya', () => returnToWorld({ from, useDoorFade: false }));
       } else if (target === 'outskirts') enterOutskirts({ from });
       else if (target === 'world') returnToWorld({ from });
@@ -7659,6 +7784,7 @@
     if (it.action === 'rpg_hub') withUI((ui) => ui.openRpgHubModal('quests'));
     else if (it.action === 'outskirts') enterOutskirts();
     else if (it.action === 'asakusa_station') triggerAsakusaStation();
+    else if (it.action === 'kyoto_station') triggerKyotoStation();
     else if (it.action === 'purge') enterPurgeMode();
     else if (it.action === 'boss') enterBossMode();
     else openDialogue(it);
@@ -7692,6 +7818,8 @@
         if (def.exitTo.zone === 'outskirts') enterOutskirts({ from: def.exitTo.from || state.mode });
         else if (def.exitTo.zone === 'world' && def.id === 'asakusa') {
           runTrainTransition('to_shibuya', () => returnToWorld({ from: 'asakusa', useDoorFade: false }));
+        } else if (def.exitTo.zone === 'world' && def.id === 'kyoto') {
+          runTrainTransition('to_shibuya_from_kyoto', () => returnToWorld({ from: 'kyoto', useDoorFade: false }));
         } else if (def.exitTo.zone === 'world') returnToWorld({ from: def.exitTo.from || state.mode });
         else enterZone(def.exitTo.zone, { from: def.exitTo.from || state.mode });
       } else {
@@ -10582,6 +10710,8 @@
     enterDungeon,
     travelToAsakusa,
     triggerAsakusaStation,
+    travelToKyoto,
+    triggerKyotoStation,
     healPlayer,
     showToast,
     handleStudyReward,

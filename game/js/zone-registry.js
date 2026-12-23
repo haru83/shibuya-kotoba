@@ -1074,6 +1074,103 @@
     }
   });
 
+  // Phase 3: Kyoto Traditional Town (교토 마을) — locked until Shibuya Station
+  // Shinkansen ticket quest is completed; lazy-loaded via KotobaLazy.
+  register({
+    id: 'kyoto',
+    kind: 'city',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 90,
+    unlockByDefault: false,
+    townId: 'kyoto',
+    mpZone: 'city:kyoto',
+    exitTo: { zone: 'world', from: 'kyoto' },
+    group: {
+      key: 'kyoto',
+      create: 'lazy',
+      clear: { global: 'ShibuyaKyoto', method: 'clear' }
+    },
+    loader: {
+      module: 'kyoto',
+      global: 'ShibuyaKyoto',
+      src: 'js/kyoto-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.58,
+      dist: 17.2,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 74, far: 235, color: 0xe7e1d5 },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: true,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '교토 기온 마치야 · 후시미 도리이 & 료칸 · 대나무 숲',
+      photoLabel: '교토 기온 거리',
+      minimapLabel: 'KYOTO',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'city',
+      exitTitle: '신칸센으로 시부야역으로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '교토에 도착했어요! 기온 마치야 거리와 후시미 도리이 터널, 료칸과 대나무 숲을 둘러보세요.'
+    },
+    spawn: {
+      x: 0,
+      z: 40,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#6b4c35',
+        accent: '#4a7c59',
+        skyDay: '#ebe6dc',
+        skySunset: '#dfbfa0',
+        skyNight: '#1c2422',
+        fog: '#e7e1d5'
+      },
+      pedVoicePoolId: 'kyoto_gion',
+      outfitSetId: 'kyoto_machiya',
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 2 * 1024 * 1024,
+        maxLandmarkGlbBytes: 500 * 1024,
+        maxTexturePx: 512,
+        maxDrawCalls: 260,
+        maxParticles: 110
+      })
+    }
+  });
+
   function get(id) {
     return (typeof id === 'string' && DEFS[id]) ? DEFS[id] : null;
   }

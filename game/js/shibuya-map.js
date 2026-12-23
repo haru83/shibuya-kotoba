@@ -2339,7 +2339,41 @@
     worldGroup.add(asGate);
     addStaticCollider({ type: 'box', x: asakusaStationPos.x, z: asakusaStationPos.z, w: 2.5, d: 1.1, yaw: 0, label: 'asakusa ticket machine' });
 
-    return { purgePos, bossPos, hachikoPos, signPos, questBoardPos, northGatePos, asakusaStationPos };
+    // 9) Phase 3: Shinkansen Kyoto Ticket Machine & Transfer Kiosk at Shibuya Station plaza
+    const kyotoStationPos = findSidewalkPos(42.5, 42.5, 10);
+    const kyGate = new THREE.Group();
+    kyGate.position.set(kyotoStationPos.x, 0, kyotoStationPos.z);
+    kyGate.add(Toon.makeContactShadow(2.2, 0.7));
+    const kyBase = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.3, 2.25, 0.95), 0xf8fafc, {}, 1.04);
+    kyBase.position.y = 1.12;
+    const kyStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(2.38, 0.34, 1.0),
+      Toon.toonMat(0x1d4ed8) // Tokaido Shinkansen blue stripe
+    );
+    kyStripe.position.y = 2.08;
+    const kyScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.55, 0.82),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a })
+    );
+    kyScreen.position.set(0, 1.38, 0.49);
+    const kyTex = makeCozySignTexture('新幹線 · 京都行き', 'SHINKANSEN TICKET', '#1d4ed8');
+    const kySign = new THREE.Mesh(
+      new THREE.BoxGeometry(3.3, 1.25, 0.2),
+      new THREE.MeshBasicMaterial({ map: kyTex })
+    );
+    Toon.addOutline(kySign, 1.04, 0x3b2f2f);
+    kySign.position.set(0, 3.05, 0);
+    const kyRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.85, 2.2, 24),
+      new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    kyRing.rotation.x = -Math.PI / 2;
+    kyRing.position.set(0, 0.07, 1.35);
+    kyGate.add(kyBase, kyStripe, kyScreen, kySign, kyRing);
+    worldGroup.add(kyGate);
+    addStaticCollider({ type: 'box', x: kyotoStationPos.x, z: kyotoStationPos.z, w: 2.5, d: 1.1, yaw: 0, label: 'kyoto shinkansen ticket machine' });
+
+    return { purgePos, bossPos, hachikoPos, signPos, questBoardPos, northGatePos, asakusaStationPos, kyotoStationPos };
   }
 
   function setTimeOfDayVisuals(mode) {

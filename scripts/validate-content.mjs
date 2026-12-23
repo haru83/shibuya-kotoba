@@ -7825,6 +7825,208 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('Phase 2 Asakusa/Skytree adjacent district & train unlock quest guard checked');
 }
 
+// Phase 3: Kyoto Traditional Village (city:kyoto) & Shinkansen unlock quest guard.
+// Checks zone declaration (city:kyoto, locked by default), lazy-loading (not in
+// index.html or sw.js CORE_ASSETS), InstancedMesh usage, no hardcoded enterKyoto,
+// 10-14 NPCs with cycle 292 speaker-role coherence, Shinkansen unlock quest vocab/quiz,
+// cycle 305 kimono clothing shop registration, zero pedestrian overlap with Shibuya/
+// Harajuku/Asakusa, TTS fallback compatibility, and English i18n coverage.
+{
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const studySrc = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const kySrc = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  const asSrc = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+  const hjSrc = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const swSrc = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const keigoData = JSON.parse(readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8'));
+  const keigoById = new Map(keigoData.map((l) => [l.id, l]));
+
+  if (/function\s+enterKyoto\s*\(/.test(gameSrc)) {
+    fatal.push('game.js: Phase 3 must use generic enterZone("kyoto"), not hardcoded enterKyoto()');
+  }
+  if (!gameSrc.includes("enterZone('kyoto'")) {
+    fatal.push('game.js: Phase 3 Shinkansen station must call enterZone(\'kyoto\', ...)');
+  }
+  if (htmlSrc.includes('kyoto-system.js')) {
+    fatal.push('index.html: Phase 3 kyoto-system.js must be lazy-loaded, not in boot HTML');
+  }
+  const swCoreBlock = swSrc.slice(swSrc.indexOf('var CORE_ASSETS'), swSrc.indexOf('var RUNTIME_PRECACHE'));
+  if (swCoreBlock.includes('kyoto-system.js')) {
+    fatal.push('sw.js: Phase 3 kyoto-system.js must not bloat CORE_ASSETS precache');
+  }
+  if (!kySrc.includes('new THREE.InstancedMesh')) {
+    fatal.push('kyoto-system.js: Phase 3 repeating props must use InstancedMesh');
+  }
+  if (!kySrc.includes('playVoice(line.audio || null, line.jp')) {
+    fatal.push('kyoto-system.js: ped listen button must call playVoice(line.audio || null, line.jp, ...)');
+  }
+  if (!studySrc.includes("ky_kimono_shop: ['clothing']")) {
+    fatal.push('study-engine.js: Phase 3 Kyoto kimono shop (ky_kimono_shop) must be registered as clothing category');
+  }
+
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {} };
+    eval(zoneSrc);
+    const Z = globalThis.window.KotobaZones;
+    const kyDef = Z && Z.get('kyoto');
+    if (!kyDef || kyDef.mpZone !== 'city:kyoto'
+      || kyDef.unlockByDefault !== false
+      || !kyDef.loader || kyDef.loader.src !== 'js/kyoto-system.js'
+      || !kyDef.exitTo || kyDef.exitTo.zone !== 'world'
+      || !kyDef.theme || kyDef.theme.pedVoicePoolId !== 'kyoto_gion') {
+      fatal.push('zone-registry.js: Phase 3 kyoto declaration incomplete or malformed');
+    }
+    const mig = Z.sanitizeUnlockedZones(undefined);
+    if (mig.includes('kyoto')) {
+      fatal.push('zone-registry.js: Phase 3 legacy save migration must keep kyoto locked by default');
+    }
+
+    eval(hjSrc);
+    eval(asSrc);
+    eval(kySrc);
+    const Hj = globalThis.window.ShibuyaHarajuku;
+    const As = globalThis.window.ShibuyaAsakusa;
+    const Ky = globalThis.window.ShibuyaKyoto;
+    if (!Ky || !Ky.getMetadata || !Ky.completeShinkansenUnlock || !Ky.getShinkansenQuestStatus) {
+      throw new Error('ShibuyaKyoto APIs missing');
+    }
+    const meta = Ky.getMetadata();
+    const hjMeta = Hj.getMetadata();
+    const asMeta = As.getMetadata();
+
+    if (meta.npcs.length < 10 || meta.npcs.length > 14) {
+      fatal.push(`kyoto-system.js: Phase 3 expected 10-14 NPCs, got ${meta.npcs.length}`);
+    }
+    const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
+    if (cCount < 6) {
+      fatal.push(`kyoto-system.js: Phase 3 expected >= 6 dedicated NPC lessons, got ${cCount}`);
+    }
+    for (const npc of meta.npcs) {
+      if (npc.grade === 'B') {
+        const base = keigoById.get(npc.refId);
+        if (!base) {
+          fatal.push(`kyoto-system.js: B-grade NPC ${npc.id} references missing keigo ${npc.refId}`);
+          continue;
+        }
+        const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
+        if (!mapped.includes(npc.role)) {
+          fatal.push(`kyoto-system.js: B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
+        }
+        if (mapped.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`kyoto-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else {
+        const l = npc.customLesson;
+        if (!l || l.completionKind !== 'zoneLessons' || !Array.isArray(l.dialogue) || l.dialogue.length < 2) {
+          fatal.push(`kyoto-system.js: C-grade NPC ${npc.id} missing valid customLesson`);
+          continue;
+        }
+        const speakers = l.dialogue.map((d) => d.speaker);
+        if (!speakers.includes(npc.role)) {
+          fatal.push(`kyoto-system.js: C-grade NPC ${npc.id} role '${npc.role}' not in dialogue speakers`);
+        }
+        if (speakers.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`kyoto-system.js: C-grade NPC ${npc.id} uses bare 곰/토끼 speaker`);
+        }
+        if (!Array.isArray(l.quiz) || !l.quiz.length || !l.quiz[0].options.includes(l.quiz[0].answer)) {
+          fatal.push(`kyoto-system.js: C-grade NPC ${npc.id} quiz answer not in options`);
+        }
+        for (const turn of l.dialogue) {
+          if (!turn.text || !turn.pronunciation || !turn.translation) {
+            fatal.push(`kyoto-system.js: C-grade NPC ${npc.id} turn missing text/pronunciation/translation`);
+          }
+        }
+      }
+    }
+
+    // Shinkansen unlock quest lesson & state transition check
+    const sq = meta.shinkansenQuestLesson;
+    const sqText = (sq && Array.isArray(sq.dialogue)) ? sq.dialogue.map((d) => d.text).join(' ') : '';
+    for (const term of ['新幹線', 'のぞみ', '指定席', '自由席', '片道', '往復', '特急券']) {
+      if (!sqText.includes(term)) {
+        fatal.push(`kyoto-system.js: Shinkansen unlock quest missing required term '${term}'`);
+      }
+    }
+    const mockStudy = {
+      profile: { unlockedZones: ['world', 'outskirts', 'dungeon', 'interior', 'boss', 'purge'], completed: { zoneLessons: [] } },
+      isZoneUnlocked(id) { return this.profile.unlockedZones.includes(id); },
+      unlockZone(id) {
+        if (this.profile.unlockedZones.includes(id)) return false;
+        this.profile.unlockedZones.push(id);
+        return true;
+      },
+      markCompleted(kind, id) {
+        if (!this.profile.completed[kind].includes(id)) this.profile.completed[kind].push(id);
+        return true;
+      },
+      updateTownProgress() {}
+    };
+    if (Ky.getShinkansenQuestStatus(mockStudy).action !== 'shinkansen_quest') {
+      fatal.push('kyoto-system.js: locked state must return shinkansen_quest');
+    }
+    const uRes = Ky.completeShinkansenUnlock(mockStudy);
+    if (!uRes.ok || !uRes.newlyUnlocked || Ky.getShinkansenQuestStatus(mockStudy).action !== 'fast_travel') {
+      fatal.push('kyoto-system.js: Shinkansen unlock transition failed');
+    }
+
+    // Pedestrian pool separation vs Shibuya, Harajuku, AND Asakusa
+    const shibuyaJp = new Set();
+    for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
+    const harajukuJp = new Set([...hjMeta.pedLines, ...hjMeta.bumpLines, ...hjMeta.cosplayPedLines].map((l) => l.jp));
+    const asakusaJp = new Set([...asMeta.pedLines, ...asMeta.bumpLines].map((l) => l.jp));
+    if (meta.pedLines.length < 18 || meta.bumpLines.length < 4) {
+      fatal.push(`kyoto-system.js: pedestrian pool too small (ped=${meta.pedLines.length}, bump=${meta.bumpLines.length})`);
+    }
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      if (shibuyaJp.has(line.jp)) {
+        fatal.push(`kyoto-system.js: pedestrian line overlaps Shibuya pool: ${line.jp}`);
+      }
+      if (harajukuJp.has(line.jp)) {
+        fatal.push(`kyoto-system.js: pedestrian line overlaps Harajuku pool: ${line.jp}`);
+      }
+      if (asakusaJp.has(line.jp)) {
+        fatal.push(`kyoto-system.js: pedestrian line overlaps Asakusa pool: ${line.jp}`);
+      }
+      if (!enSrc.includes(JSON.stringify(line.ko))) {
+        fatal.push(`locales/en.js: missing English translation for Kyoto ped line: ${line.ko}`);
+      }
+    }
+
+    // Entry/exit bounds & i18n spot checks
+    const { entrySpawn, exitPortal, bounds } = meta;
+    if (entrySpawn.x < bounds.minX || entrySpawn.x > bounds.maxX || entrySpawn.z < bounds.minZ || entrySpawn.z > bounds.maxZ) {
+      fatal.push('kyoto-system.js: entrySpawn out of playable bounds');
+    }
+    if (exitPortal.x < bounds.minX || exitPortal.x > bounds.maxX || exitPortal.z < bounds.minZ || exitPortal.z > bounds.maxZ) {
+      fatal.push('kyoto-system.js: exitPortal out of playable bounds');
+    }
+    for (const key of [
+      '교토 기온 마치야 · 후시미 도리이 & 료칸 · 대나무 숲',
+      '신칸센으로 시부야역으로 돌아가기',
+      '교토에 도착했어요! 기온 마치야 거리와 후시미 도리이 터널, 료칸과 대나무 숲을 둘러보세요.',
+      '신칸센 노조미호를 타고 시부야역으로 돌아왔어요!',
+      '신칸센 매표소: 교토행 노조미 표 사기'
+    ]) {
+      if (!enSrc.includes(JSON.stringify(key))) {
+        fatal.push(`locales/en.js: missing Phase 3 Kyoto key: ${key}`);
+      }
+    }
+  } catch (e) {
+    fatal.push(`kyoto: Phase 3 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('Phase 3 Kyoto Traditional Village & Shinkansen unlock quest guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
