@@ -1261,7 +1261,8 @@
   }
 
   // Resolve multiplayer zone string from the table, matching multiplayer.js
-  // mpZoneOf(mode, shopId, dungeonFloor) for all legacy modes and supporting
+  // mpZoneOf(mode, shopId, dungeonFloor, dungeonId) for all legacy modes and
+  // supporting multi-dungeon zones (e.g. fushimi -> 'dungeon:fushimi') and
   // future zones (e.g. harajuku -> 'city:harajuku') automatically.
   function mpZoneFor(zoneId, ctx) {
     var d = get(zoneId);
@@ -1272,6 +1273,10 @@
       return d.mpZone + ':' + sid;
     }
     if (d.mpZoneParam === 'dungeonFloor') {
+      if (c.dungeonId && c.dungeonId !== 'shibuya') {
+        var safeDng = String(c.dungeonId).replace(/[^A-Za-z0-9_-]/g, '');
+        if (safeDng) return d.mpZone + ':' + safeDng;
+      }
       var fl = c.dungeonFloor || c.floor || 1;
       return d.mpZone + ':' + fl;
     }
@@ -1364,7 +1369,7 @@
       showPurgeCrosshair: hDef.showPurgeCrosshair,
       showExitBtn: hDef.showExitBtn,
       exitIcon: hDef.exitIcon,
-      exitTitle: hDef.exitTitle,
+      exitTitle: o.exitTitle !== undefined ? o.exitTitle : hDef.exitTitle,
       attackJp: hDef.attackJp,
       attackSub: hDef.attackSub,
       questLabel: o.questLabel !== undefined ? o.questLabel : hDef.questLabel,
@@ -1396,7 +1401,8 @@
       bgm: def.bgm,
       mpZone: mpZoneFor(def.id, {
         shopId: o.shopId || (o.shop && o.shop.id) || null,
-        dungeonFloor: o.dungeonFloor || o.floor || null
+        dungeonFloor: o.dungeonFloor || o.floor || null,
+        dungeonId: o.dungeonId || null
       }),
       loader: def.loader
     };

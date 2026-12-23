@@ -259,7 +259,12 @@ const meta = Ky.getMetadata();
 const hjMeta = Hj.getMetadata();
 const asMeta = As.getMetadata();
 
-assert.equal(meta.dungeonImplemented, false, 'Fushimi dungeon explicitly marked unimplemented (no fake entrance)');
+assert.equal(meta.dungeonImplemented, true, 'Fushimi underground corridor dungeon implemented in cycle 311');
+assert.ok(meta.fushimiDungeonEntrance && meta.fushimiDungeonReturn, 'Kyoto metadata exposes Fushimi dungeon entrance and return spawn');
+const returnSpawn = Ky.spawnFor('dungeon');
+assert.equal(returnSpawn.x, meta.fushimiDungeonReturn.x);
+assert.equal(returnSpawn.z, meta.fushimiDungeonReturn.z);
+assert.equal(returnSpawn.yaw, 0);
 assert.ok(meta.pedLines.length >= 18, `Expected >= 18 Kyoto ped lines, got ${meta.pedLines.length}`);
 assert.ok(meta.bumpLines.length >= 4, `Expected >= 4 Kyoto bump lines, got ${meta.bumpLines.length}`);
 

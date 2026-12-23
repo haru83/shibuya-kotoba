@@ -8091,6 +8091,97 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('Phase 3 Kyoto Traditional Village & Shinkansen unlock quest guard checked');
 }
 
+// Cycle 311: Parameterized multi-dungeon engine + Kyoto Fushimi Underground Corridor (15F).
+// Verifies dungeon definition table (shibuya 20F + fushimi 15F), all 15 Fushimi floor
+// connectivity/loops/unique themes/elevator spawns, Kyoto entrance + return spawn,
+// dungeon:fushimi multiplayer zone string, legacy RPG save migration, and en.js coverage.
+{
+  const dngSrc = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const kySrc = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  const questSrc = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const mpSrc = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+
+  for (const token of ['const DUNGEONS = {', 'FUSHIMI_FLOOR_THEMES', 'FUSHIMI_MONSTERS', 'inari_kitsune', 'getDungeonDef,']) {
+    if (!dngSrc.includes(token)) fatal.push(`dungeon-system.js: cycle 311 guard missing: ${token}`);
+  }
+  for (const token of ['FUSHIMI_DUNGEON_ENTRANCE', 'FUSHIMI_DUNGEON_RETURN', 'enter_fushimi_dungeon', 'function spawnFor(from)']) {
+    if (!kySrc.includes(token)) fatal.push(`kyoto-system.js: cycle 311 guard missing: ${token}`);
+  }
+  for (const token of ['dungeonProgress', 'function getDungeonProgress(', 'function recordDungeonBossDefeated(']) {
+    if (!questSrc.includes(token)) fatal.push(`quest-system.js: cycle 311 guard missing: ${token}`);
+  }
+  if (!mpSrc.includes('st.dungeonId')) {
+    fatal.push('multiplayer.js: cycle 311 must pass st.dungeonId to mpZoneOf');
+  }
+
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null, KotobaRpgData: { BALANCE: {}, MONSTERS: {} } };
+    eval(zoneSrc);
+    eval(dngSrc);
+    eval(kySrc);
+    const Z = globalThis.window.KotobaZones;
+    const D = globalThis.window.ShibuyaDungeon;
+    const Ky = globalThis.window.ShibuyaKyoto;
+
+    const fu = D.getDungeonDef('fushimi');
+    if (!fu || fu.floorCount !== 15 || !fu.boss || fu.boss.finalBossId !== 'inari_kitsune') {
+      fatal.push('dungeon-system.js: cycle 311 fushimi definition incomplete');
+    }
+    const fuThemes = new Set();
+    for (let f = 1; f <= 15; f++) {
+      const L = D.generateLayout(f, 'fushimi');
+      if (!L || L.rooms.length < 5) { fatal.push(`dungeon: cycle 311 fushimi ${f}F rooms ${L && L.rooms.length}`); continue; }
+      const seen = new Set(['6,11']);
+      const q = [[6, 11]];
+      while (q.length) {
+        const [x, y] = q.pop();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          seen.add(k); q.push([nx, ny]);
+        }
+      }
+      const carved = L.grid.filter(Boolean).length;
+      if (seen.size !== carved) fatal.push(`dungeon: cycle 311 fushimi ${f}F connectivity ${seen.size}/${carved}`);
+      if (L.edges.length < L.rooms.length) fatal.push(`dungeon: cycle 311 fushimi ${f}F missing loop edge`);
+      const th = D.themeForFloor(f, 'fushimi');
+      fuThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
+      const via = D.spawnPosForFloor(f, { dungeonId: 'fushimi', viaElevator: true });
+      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+        fatal.push(`dungeon: cycle 311 fushimi ${f}F elevator spawn invalid`);
+      }
+    }
+    if (fuThemes.size !== 15) fatal.push(`dungeon: cycle 311 fushimi themes not unique ${fuThemes.size}/15`);
+
+    const mpFu = Z.mpZoneFor('dungeon', { dungeonFloor: 5, dungeonId: 'fushimi' });
+    const mpSh = Z.mpZoneFor('dungeon', { dungeonFloor: 5 });
+    if (mpFu !== 'dungeon:fushimi' || !Z.isValidMpZone(mpFu) || mpSh !== 'dungeon:5') {
+      fatal.push(`zone-registry.js: cycle 311 mpZone mismatch (fushimi=${mpFu}, shibuya=${mpSh})`);
+    }
+    const kyRet = Ky.spawnFor('dungeon');
+    const dist = Math.hypot(kyRet.x - Ky.FUSHIMI_DUNGEON_ENTRANCE.x, kyRet.z - Ky.FUSHIMI_DUNGEON_ENTRANCE.z);
+    if (!(dist >= 3.5 && dist <= 6.5)) {
+      fatal.push(`kyoto-system.js: cycle 311 return spawn distance invalid (${dist})`);
+    }
+    for (const key of ['후시미 지하 회랑', '후시미 지하 회랑 엘리베이터', '교토 후시미 입구로 귀환', '15층 수호신 이나리 대여우신']) {
+      if (!enSrc.includes(JSON.stringify(key) + ':')) {
+        fatal.push(`locales/en.js: cycle 311 missing key ${key}`);
+      }
+    }
+  } catch (e) {
+    fatal.push(`dungeon/kyoto: cycle 311 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('cycle 311 Fushimi underground corridor dungeon guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

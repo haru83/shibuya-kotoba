@@ -96,14 +96,17 @@
   // floors only see players in the same place. Delegates to the Phase 0
   // zone table (KotobaZones) when loaded so future zones (e.g. city:harajuku)
   // work without editing multiplayer.js.
-  function mpZoneOf(mode, shopId, dungeonFloor) {
+  function mpZoneOf(mode, shopId, dungeonFloor, dungeonId) {
     if (typeof window !== 'undefined' && window.KotobaZones && window.KotobaZones.mpZoneFor) {
-      var z = window.KotobaZones.mpZoneFor(mode, { shopId: shopId, dungeonFloor: dungeonFloor });
+      var z = window.KotobaZones.mpZoneFor(mode, { shopId: shopId, dungeonFloor: dungeonFloor, dungeonId: dungeonId });
       if (z) return z;
     }
     if (mode === 'interior') return 'shop:' + (shopId || '?');
     if (mode === 'outskirts') return 'outskirts';
-    if (mode === 'dungeon') return 'dungeon:' + (dungeonFloor || 1);
+    if (mode === 'dungeon') {
+      if (dungeonId && dungeonId !== 'shibuya') return 'dungeon:' + dungeonId;
+      return 'dungeon:' + (dungeonFloor || 1);
+    }
     if (mode === 'purge') return 'purge';
     return 'city';
   }
@@ -1539,7 +1542,7 @@
     return {
       mode: st.mode,
       player: st.player,
-      zone: mpZoneOf(st.mode, st.activeShop && st.activeShop.id, st.dungeonFloor)
+      zone: mpZoneOf(st.mode, st.activeShop && st.activeShop.id, st.dungeonFloor, st.dungeonId)
     };
   }
   function frame(nowMs) {

@@ -4,6 +4,27 @@
   const Sync = (typeof window !== 'undefined' && window.KotobaSaveSync) || null;
   const D = window.KotobaRpgData;
 
+  const DUNGEON_LIMITS = {
+    shibuya: { maxFloor: 20, elevators: [1, 5, 10, 15, 20], townId: 'shibuya' },
+    fushimi: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'kyoto' }
+  };
+  function normalizeDungeonKey(dungeonId) {
+    if (typeof dungeonId === 'string') {
+      const k = dungeonId.trim();
+      if (DUNGEON_LIMITS[k] || /^[a-z][a-z0-9_-]{0,39}$/.test(k)) return k;
+    }
+    return 'shibuya';
+  }
+  function defaultDungeonProgressEntry() {
+    return { maxFloorReached: 0, unlockedElevators: [1], bossDefeated: false };
+  }
+  function defaultDungeonProgress() {
+    return {
+      shibuya: defaultDungeonProgressEntry(),
+      fushimi: defaultDungeonProgressEntry()
+    };
+  }
+
   function defaultState() {
     return {
       version: 2,
@@ -21,6 +42,7 @@
       trackedQuestId: 'm1_yoyogi_herbs',
       maxFloorReached: 0,
       unlockedElevators: [1],
+      dungeonProgress: defaultDungeonProgress(),
       activeBuff: null,
       // Cycle 13: landmark stamp rally + street furniture daily state.
       // stamps: spotId -> { first: ms, lastDay: 'YYYY-MM-DD' }
@@ -183,11 +205,44 @@
         kept++;
       }
     }
-    const unlockedElevators = Array.isArray(parsed.unlockedElevators)
-      ? [...new Set(parsed.unlockedElevators
-          .map((f) => Math.floor(Number(f)))
-          .filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))].sort((a, b) => a - b)
-      : [];
+    const sanitizeElevators = (rawList, maxFl) => {
+      const list = Array.isArray(rawList)
+        ? [...new Set(rawList
+            .map((f) => Math.floor(Number(f)))
+            .filter((f) => Number.isFinite(f) && f >= 1 && f <= maxFl))]
+        : [];
+      if (!list.includes(1)) list.push(1);
+      return list.sort((a, b) => a - b);
+    };
+    const legacyMaxFloor = Math.min(20, cleanStateCount(parsed.maxFloorReached, 20));
+    const legacyElevators = sanitizeElevators(parsed.unlockedElevators, 20);
+    // Cycle 311: per-dungeon progress with automatic legacy migration
+    // (old top-level maxFloorReached / unlockedElevators map to 'shibuya'
+    // and stay mirrored back to top-level for full backward compatibility).
+    const dungeonProgress = defaultDungeonProgress();
+    if (isPlainObject(parsed.dungeonProgress)) {
+      let keptDng = 0;
+      for (const [dk, dv] of Object.entries(parsed.dungeonProgress)) {
+        if (keptDng >= 16) break;
+        const id = cleanStateText(dk, 40);
+        if (!id || !/^[a-z][a-z0-9_-]{0,39}$/.test(id) || !isPlainObject(dv)) continue;
+        const lim = DUNGEON_LIMITS[id] ? DUNGEON_LIMITS[id].maxFloor : 100;
+        dungeonProgress[id] = {
+          maxFloorReached: Math.min(lim, cleanStateCount(dv.maxFloorReached, lim)),
+          unlockedElevators: sanitizeElevators(dv.unlockedElevators, lim),
+          bossDefeated: dv.bossDefeated === true
+        };
+        keptDng++;
+      }
+    }
+    // Merge legacy Shibuya fields so old saves never lose floor or elevator progress.
+    const shibuyaProg = dungeonProgress.shibuya || defaultDungeonProgressEntry();
+    shibuyaProg.maxFloorReached = Math.max(shibuyaProg.maxFloorReached, legacyMaxFloor);
+    shibuyaProg.unlockedElevators = sanitizeElevators(
+      shibuyaProg.unlockedElevators.concat(legacyElevators), 20
+    );
+    dungeonProgress.shibuya = shibuyaProg;
+    const unlockedElevators = shibuyaProg.unlockedElevators.slice();
     return {
       ...base,
       version: 2,
@@ -203,8 +258,9 @@
       activeQuests,
       completedQuests: cleanStateIdList(parsed.completedQuests, 1000),
       trackedQuestId: cleanStateText(parsed.trackedQuestId, 120) || base.trackedQuestId,
-      maxFloorReached: Math.min(20, cleanStateCount(parsed.maxFloorReached, 20)),
+      maxFloorReached: shibuyaProg.maxFloorReached,
       unlockedElevators: unlockedElevators.length ? unlockedElevators : [1],
+      dungeonProgress,
       stamps,
       street: {
         postboxDay: typeof (parsed.street && parsed.street.postboxDay) === 'string'
@@ -453,10 +509,15 @@
     }
     return log;
   }
+  function farmFloorKey(floor, dungeonId) {
+    const f = String(Math.max(1, Number(floor) || 1));
+    const dId = normalizeDungeonKey(dungeonId);
+    return dId === 'shibuya' ? f : `${dId}:${f}`;
+  }
   // Call once per dungeon floor entry; returns today's visit count (1-based).
-  function noteFloorVisit(floor) {
+  function noteFloorVisit(floor, dungeonId) {
     const log = farmLog();
-    const key = String(Math.max(1, Number(floor) || 1));
+    const key = farmFloorKey(floor, dungeonId);
     log.floors[key] = (Number(log.floors[key]) || 0) + 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return log.floors[key];
@@ -480,20 +541,20 @@
   // Cycle 42: rare mob (golden/wisp) was a per-visit roll, so
   // exit/re-enter rerolled until it spawned. One spawn chance per
   // floor per day; the roll itself is date+floor seeded in dungeon.
-  function claimRareFloor(floor) {
+  function claimRareFloor(floor, dungeonId) {
     const log = farmLog();
-    const key = String(Math.max(1, Number(floor) || 1));
+    const key = farmFloorKey(floor, dungeonId);
     if (log.rareFloors[key]) return false;
     log.rareFloors[key] = 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return true;
   }
-  function isChestClaimedToday(floor) {
-    return !!farmLog().chests[String(Math.max(1, Number(floor) || 1))];
+  function isChestClaimedToday(floor, dungeonId) {
+    return !!farmLog().chests[farmFloorKey(floor, dungeonId)];
   }
-  function noteChestOpened(floor) {
+  function noteChestOpened(floor, dungeonId) {
     const log = farmLog();
-    log.chests[String(Math.max(1, Number(floor) || 1))] = 1;
+    log.chests[farmFloorKey(floor, dungeonId)] = 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
   }
   // Returns the yen multiplier for completing this quest now and records it.
@@ -1829,7 +1890,7 @@
   }
 
   // --- PROGRESS RECORDERS ---
-  function recordKill(mobId) {
+  function recordKill(mobId, mobDefOverride) {
     state.stats.totalKills = (state.stats.totalKills || 0) + 1;
     // Cycle 33: kills feed the daily HUNT quest + weekly combat leg.
     if (window.KotobaStudy && window.KotobaStudy.recordCombatProgress) {
@@ -1859,14 +1920,16 @@
     }
     // Register the defeated monster's name word into the FSRS deck (like recordGather).
     const mob = D && D.MONSTERS[mobId];
-    if (mob && window.KotobaStudy && window.KotobaStudy.registerWord) {
+    const wordMob = mob || mobDefOverride || (window.ShibuyaDungeon && window.ShibuyaDungeon.getMonsterDef
+      ? window.ShibuyaDungeon.getMonsterDef(mobId) : null);
+    if (wordMob && wordMob.nameJa && window.KotobaStudy && window.KotobaStudy.registerWord) {
       window.KotobaStudy.registerWord({
-        word: mob.nameJa,
-        reading: mob.reading,
-        meaning: mob.nameKo,
-        exampleJa: `${mob.nameJa}を倒しました。`,
-        exampleKo: `${mob.nameKo}을(를) 처치했습니다.`,
-        source: '시부야 RPG 토벌'
+        word: wordMob.nameJa,
+        reading: wordMob.reading || '',
+        meaning: wordMob.nameKo || '',
+        exampleJa: `${wordMob.nameJa}を倒しました。`,
+        exampleKo: `${wordMob.nameKo || wordMob.nameJa}을(를) 처치했습니다.`,
+        source: wordMob.dungeonId === 'fushimi' ? '후시미 지하 회랑 토벌' : '시부야 RPG 토벌'
       });
     }
     if (isFirstDex && mob) {
@@ -1905,26 +1968,87 @@
     }
   }
 
-  function recordFloorReached(floor) {
-    const f = Math.max(1, Number(floor) || 1);
+  function ensureDungeonProgressEntry(dungeonId) {
+    const id = normalizeDungeonKey(dungeonId);
+    if (!isPlainObject(state.dungeonProgress)) state.dungeonProgress = defaultDungeonProgress();
+    if (!isPlainObject(state.dungeonProgress[id])) state.dungeonProgress[id] = defaultDungeonProgressEntry();
+    const entry = state.dungeonProgress[id];
+    if (!Array.isArray(entry.unlockedElevators) || !entry.unlockedElevators.includes(1)) {
+      entry.unlockedElevators = [1].concat(Array.isArray(entry.unlockedElevators) ? entry.unlockedElevators : []);
+      entry.unlockedElevators = [...new Set(entry.unlockedElevators)].sort((a, b) => a - b);
+    }
+    return entry;
+  }
+
+  function getDungeonProgress(dungeonId) {
+    const id = normalizeDungeonKey(dungeonId);
+    const entry = ensureDungeonProgressEntry(id);
+    if (id === 'shibuya') {
+      if (state.maxFloorReached > entry.maxFloorReached) entry.maxFloorReached = state.maxFloorReached;
+      const merged = [...new Set(entry.unlockedElevators.concat(state.unlockedElevators || [1]))].sort((a, b) => a - b);
+      entry.unlockedElevators = merged;
+    }
+    return {
+      dungeonId: id,
+      maxFloorReached: entry.maxFloorReached || 0,
+      unlockedElevators: entry.unlockedElevators.slice(),
+      bossDefeated: !!entry.bossDefeated
+    };
+  }
+
+  function recordFloorReached(floor, dungeonId) {
+    const id = normalizeDungeonKey(dungeonId);
+    const lim = DUNGEON_LIMITS[id] ? DUNGEON_LIMITS[id].maxFloor : 100;
+    const f = Math.max(1, Math.min(lim, Number(floor) || 1));
     // Cycle 33: distinct floors per day feed the DUNGEON quest.
     if (window.KotobaStudy && window.KotobaStudy.recordCombatProgress) {
-      window.KotobaStudy.recordCombatProgress('DUNGEON', 1, { floor: f });
+      window.KotobaStudy.recordCombatProgress('DUNGEON', 1, { floor: f, dungeonId: id });
     }
-    if (f > state.maxFloorReached) state.maxFloorReached = f;
-    state.stats.floorsCleared = Math.max(state.stats.floorsCleared || 0, f);
+    const entry = ensureDungeonProgressEntry(id);
+    if (f > entry.maxFloorReached) entry.maxFloorReached = f;
+    if (id === 'shibuya') {
+      if (f > state.maxFloorReached) state.maxFloorReached = f;
+      state.stats.floorsCleared = Math.max(state.stats.floorsCleared || 0, f);
+    }
+    const townId = DUNGEON_LIMITS[id] ? DUNGEON_LIMITS[id].townId : null;
+    if (townId && window.KotobaStudy && window.KotobaStudy.updateTownProgress) {
+      window.KotobaStudy.updateTownProgress(townId, { maxDungeonFloor: f });
+    }
     save();
   }
 
-  function unlockElevator(floor) {
-    const f = Number(floor);
-    if (!state.unlockedElevators.includes(f)) {
+  function unlockElevator(floor, dungeonId) {
+    const id = normalizeDungeonKey(dungeonId);
+    const lim = DUNGEON_LIMITS[id] ? DUNGEON_LIMITS[id].maxFloor : 100;
+    const f = Math.floor(Number(floor));
+    if (!Number.isFinite(f) || f < 1 || f > lim) return false;
+    const entry = ensureDungeonProgressEntry(id);
+    let changed = false;
+    if (!entry.unlockedElevators.includes(f)) {
+      entry.unlockedElevators.push(f);
+      entry.unlockedElevators.sort((a, b) => a - b);
+      changed = true;
+    }
+    if (id === 'shibuya' && !state.unlockedElevators.includes(f)) {
       state.unlockedElevators.push(f);
       state.unlockedElevators.sort((a, b) => a - b);
-      save();
-      return true;
+      changed = true;
     }
-    return false;
+    if (changed) save();
+    return changed;
+  }
+
+  function recordDungeonBossDefeated(dungeonId) {
+    const id = normalizeDungeonKey(dungeonId);
+    const entry = ensureDungeonProgressEntry(id);
+    const isFirst = !entry.bossDefeated;
+    entry.bossDefeated = true;
+    const townId = DUNGEON_LIMITS[id] ? DUNGEON_LIMITS[id].townId : null;
+    if (townId && window.KotobaStudy && window.KotobaStudy.updateTownProgress) {
+      window.KotobaStudy.updateTownProgress(townId, { bossDefeated: true });
+    }
+    save();
+    return isFirst;
   }
 
   function recordLessonCompleted() {
@@ -2377,8 +2501,11 @@
     getMobDex,
     seedMobDexFromDeck,
     recordGather,
+    DUNGEON_LIMITS,
+    getDungeonProgress,
     recordFloorReached,
     unlockElevator,
+    recordDungeonBossDefeated,
     recordLessonCompleted,
     recordShopVisit,
     getPendingDeliveryForShop,

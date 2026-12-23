@@ -5,6 +5,7 @@
   const RpgData = window.KotobaRpgData;
 
   let active = false;
+  let currentDungeonId = 'shibuya';
   let currentFloor = 1;
   let labelLayer = null;
   let roomGroup = null;
@@ -37,10 +38,254 @@
   let propCount = 0;
 
   const FLOOR_TYPE_LABEL = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
-  function floorTypeFor(f) {
-    if (f === 10 || f === 20) return 'boss';
-    if (f % 5 === 4) return 'rest';      // 4, 9, 14, 19 — breather before elevator/boss
-    if (f % 5 === 3) return 'treasure';  // 3, 8, 13, 18
+
+  // --- Cycle 311: Parameterized Dungeon Definition Table ---
+  // Existing Shibuya 20F labyrinth is 'shibuya'; Kyoto Fushimi Underground
+  // Corridor 15F is 'fushimi'. Each entry owns floor count, themes/palettes,
+  // biome bands, mob pool & dungeon-specific monsters, boss config, rewards,
+  // entrance/exit spawn metadata, elevator unlock floors, and mpZone.
+  const SHIBUYA_FLOOR_THEMES = [
+    { floor: 0x46545a, wall: 0x2b444a, accent: 0x8fb4c2, fog: 0x1d2f36, wallH: 2.2, pattern: 0 },
+    { floor: 0x4a4a52, wall: 0x33333d, accent: 0xf2c14e, fog: 0x23232b, wallH: 2.4, pattern: 1 },
+    { floor: 0x3f5248, wall: 0x2a3d34, accent: 0x7de8a8, fog: 0x1e2e26, wallH: 2.0, pattern: 2 },
+    { floor: 0x54463a, wall: 0x3d2f26, accent: 0xff9e5e, fog: 0x2e241c, wallH: 2.3, pattern: 1 },
+    { floor: 0x3d4a63, wall: 0x28324a, accent: 0x9fcddd, fog: 0x1f2739, wallH: 2.5, pattern: 0 },
+    { floor: 0x40584a, wall: 0x2b4237, accent: 0x8fc79b, fog: 0x22362d, wallH: 2.1, pattern: 2 },
+    { floor: 0x4c5a3a, wall: 0x36422a, accent: 0xd9e021, fog: 0x28301e, wallH: 2.4, pattern: 0 },
+    { floor: 0x37524f, wall: 0x24403d, accent: 0x2dd4bf, fog: 0x1a2e2c, wallH: 2.0, pattern: 1 },
+    { floor: 0x5a4a3a, wall: 0x42342a, accent: 0xe9b44c, fog: 0x33281e, wallH: 2.3, pattern: 2 },
+    { floor: 0x2f4a3a, wall: 0x1f3529, accent: 0xa7f3c9, fog: 0x182a20, wallH: 2.5, pattern: 1 },
+    { floor: 0x59413d, wall: 0x3d2c2e, accent: 0xd96c75, fog: 0x33262a, wallH: 2.2, pattern: 0 },
+    { floor: 0x5e3a2e, wall: 0x42281f, accent: 0xff7a59, fog: 0x36201a, wallH: 2.4, pattern: 2 },
+    { floor: 0x4a3348, wall: 0x332233, accent: 0xf0a6c8, fog: 0x2a1c2a, wallH: 2.0, pattern: 1 },
+    { floor: 0x63392e, wall: 0x472a22, accent: 0xffd166, fog: 0x38221c, wallH: 2.3, pattern: 0 },
+    { floor: 0x3d2c33, wall: 0x2a1f26, accent: 0xe86a92, fog: 0x241a20, wallH: 2.5, pattern: 2 },
+    { floor: 0x3d3a45, wall: 0x2a2833, accent: 0x9fcddd, fog: 0x24222d, wallH: 2.1, pattern: 1 },
+    { floor: 0x46355e, wall: 0x312447, accent: 0xc4b5fd, fog: 0x2a1f3d, wallH: 2.4, pattern: 0 },
+    { floor: 0x2e3d5e, wall: 0x1f2c47, accent: 0x7dd3fc, fog: 0x1a2438, wallH: 2.0, pattern: 2 },
+    { floor: 0x52303d, wall: 0x3a212c, accent: 0xfda4af, fog: 0x2e1c24, wallH: 2.3, pattern: 1 },
+    { floor: 0x2a2a33, wall: 0x1c1c24, accent: 0xffd700, fog: 0x16161d, wallH: 2.6, pattern: 0 }
+  ];
+
+  // 15 distinct vermilion torii / fox / lantern themes for Fushimi Underground Corridor
+  const FUSHIMI_FLOOR_THEMES = [
+    { floor: 0x5b3b34, wall: 0x7a241d, accent: 0xf59e0b, fog: 0x2b1614, wallH: 2.2, pattern: 0 },
+    { floor: 0x523a35, wall: 0x6b2822, accent: 0xfb923c, fog: 0x281815, wallH: 2.4, pattern: 1 },
+    { floor: 0x4c4238, wall: 0x782c1e, accent: 0xfde047, fog: 0x251b14, wallH: 2.1, pattern: 2 },
+    { floor: 0x454a3d, wall: 0x633228, accent: 0x86efac, fog: 0x1f241c, wallH: 2.3, pattern: 1 },
+    { floor: 0x5c362e, wall: 0x8c2318, accent: 0xfbbf24, fog: 0x301612, wallH: 2.5, pattern: 0 },
+    { floor: 0x4c363b, wall: 0x6e2329, accent: 0xff8c42, fog: 0x271519, wallH: 2.2, pattern: 2 },
+    { floor: 0x563d30, wall: 0x702d1f, accent: 0xfcd34d, fog: 0x2c1c14, wallH: 2.4, pattern: 0 },
+    { floor: 0x44423b, wall: 0x5c2e24, accent: 0x67e8f9, fog: 0x201d19, wallH: 2.0, pattern: 1 },
+    { floor: 0x3e4b40, wall: 0x543129, accent: 0xa7f3d0, fog: 0x1b241d, wallH: 2.3, pattern: 2 },
+    { floor: 0x5a2f32, wall: 0x871d22, accent: 0xfef08a, fog: 0x2e1316, wallH: 2.5, pattern: 1 },
+    { floor: 0x4e323c, wall: 0x6a1f2c, accent: 0xfdba74, fog: 0x26141b, wallH: 2.2, pattern: 0 },
+    { floor: 0x54382c, wall: 0x7d291a, accent: 0xfde68a, fog: 0x2a1811, wallH: 2.4, pattern: 2 },
+    { floor: 0x453545, wall: 0x632136, accent: 0xf9a8d4, fog: 0x221622, wallH: 2.1, pattern: 1 },
+    { floor: 0x4a4536, wall: 0x6e2f1d, accent: 0xd9f99d, fog: 0x241e16, wallH: 2.3, pattern: 0 },
+    { floor: 0x3d2424, wall: 0x8f1d18, accent: 0xffd700, fog: 0x210f0f, wallH: 2.6, pattern: 2 }
+  ];
+
+  // Kyoto / Fushimi-specific monsters & 15F Fox Deity boss (reuses existing GLBs + tints; 0 new GLBs)
+  const FUSHIMI_MONSTERS = {
+    kitsune_ko: {
+      id: 'kitsune_ko', nameJa: '子狐', reading: 'こぎつね', nameKo: '새끼 여우 요괴',
+      descKo: '주홍 도리이 사이를 날쌔게 덮치는 작은 여우 요괴. 狐(きつね)=여우.',
+      model: 'mob_tanuki', weak: 'ice', hp: 74, atk: 12, speed: 3.3,
+      xp: 20, yen: 580, dropId: 'kitsunebi_orb', dropChance: 0.65,
+      behavior: 'pounce', scale: 0.92, radius: 0.68, color: 0xd94826, tint: 0xd94826,
+      floors: [1, 6], dungeonId: 'fushimi'
+    },
+    chochin_bi: {
+      id: 'chochin_bi', nameJa: '鳥居提灯', reading: 'とりいちょうちん', nameKo: '도리이 제등불',
+      descKo: '도리이에 매달린 등불이 요괴가 되어 불꽃탄을 쏜다. 鳥居(とりい)=도리이.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 84, atk: 14, speed: 2.5,
+      xp: 23, yen: 680, dropId: 'hi_no_tane', dropChance: 0.68,
+      behavior: 'ranged', scale: 1.0, radius: 0.72, color: 0xc83726, tint: 0xc83726,
+      floors: [1, 10], dungeonId: 'fushimi'
+    },
+    koke_komainu: {
+      id: 'koke_komainu', nameJa: '苔狛犬', reading: 'こけこまいぬ', nameKo: '이끼 고마이누',
+      descKo: '이끼 낀 신사 수호석상. 단단한 방패 찍기로 길을 막는다. 狛犬(こまいぬ)=신사 수호견.',
+      model: 'mob_golem', weak: 'fire', hp: 130, atk: 15, speed: 1.75,
+      xp: 28, yen: 840, dropId: 'kotodama_stone', dropChance: 0.72,
+      behavior: 'shield_slam', scale: 1.15, radius: 0.92, color: 0x4f7a5a, tint: 0x4f7a5a,
+      floors: [2, 10], dungeonId: 'fushimi'
+    },
+    maiko_kage: {
+      id: 'maiko_kage', nameJa: '舞妓影', reading: 'まいこかげ', nameKo: '마이코 그림자',
+      descKo: '부채를 흩뿌리며 순간이동하는 기온의 그림자. 舞妓(まいこ)=마이코.',
+      model: 'mob_fude', weak: 'thunder', hp: 128, atk: 18, speed: 2.9,
+      xp: 34, yen: 1050, dropId: 'washi', dropChance: 0.72,
+      behavior: 'blink_shot', scale: 1.12, radius: 0.78, color: 0xe11d48, tint: 0xe11d48,
+      floors: [6, 14], dungeonId: 'fushimi'
+    },
+    take_tengu: {
+      id: 'take_tengu', nameJa: '竹烏天狗', reading: 'たけからすてんぐ', nameKo: '대나무 까마귀텐구',
+      descKo: '대나무 숲에서 내려와 급강하하는 교토의 텐구. 竹(たけ)=대나무.',
+      model: 'mob_bat', weak: 'wind', hp: 118, atk: 18, speed: 3.5,
+      xp: 35, yen: 1100, dropId: 'take', dropChance: 0.72,
+      behavior: 'dive_bomb', scale: 1.06, radius: 0.74, color: 0x2f855a, tint: 0x2f855a,
+      floors: [6, 14], dungeonId: 'fushimi'
+    },
+    byakko_spirit: {
+      id: 'byakko_spirit', nameJa: '白狐霊', reading: 'びゃっこれい', nameKo: '백호 영혼',
+      descKo: '신성한 백여우의 영혼. 연쇄 번개 술법으로 침입자를 시험한다. 白狐(びゃっこ)=백여우.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 162, atk: 21, speed: 3.1,
+      xp: 42, yen: 1360, dropId: 'suzu', dropChance: 0.74,
+      behavior: 'chain_lightning', scale: 1.16, radius: 0.82, color: 0xfef3c7, tint: 0xfef3c7,
+      floors: [11, 14], dungeonId: 'fushimi'
+    },
+    kyoto_oni: {
+      id: 'kyoto_oni', nameJa: '朱門鬼', reading: 'しゅもんおに', nameKo: '주홍문 오니',
+      descKo: '주홍 신사 문을 지키는 붉은 오니. 무거운 일격에 주의. 朱門(しゅもん)=주홍문.',
+      model: 'mob_oni', weak: 'wind', hp: 196, atk: 23, speed: 2.5,
+      xp: 45, yen: 1480, dropId: 'momiji', dropChance: 0.76,
+      behavior: 'heavy_slam', scale: 1.28, radius: 1.0, color: 0xb91c1c, tint: 0xb91c1c,
+      floors: [11, 14], dungeonId: 'fushimi'
+    },
+    inari_kitsune: {
+      id: 'inari_kitsune', nameJa: '稲荷大狐神', reading: 'いなりだいこしん', nameKo: '15층 수호신 이나리 대여우신',
+      descKo: '후시미 지하 회랑 최심부를 지키는 황금 여우신. 稲荷(いなり)=이나리 신사.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 2850, atk: 25, speed: 2.9,
+      xp: 200, yen: 11000, dropId: 'kitsunebi_orb', dropChance: 1.0,
+      behavior: 'boss_inari', scale: 1.72, radius: 1.35, color: 0xf59e0b, tint: 0xf59e0b,
+      isBoss: true, bossFloor: 15, dungeonId: 'fushimi'
+    }
+  };
+
+  const FUSHIMI_BIOMES = [
+    {
+      id: 'fushimi_torii', minFloor: 1, maxFloor: 5,
+      nameJa: '千本鳥居の地下道', reading: 'せんぼんとりいのちかどう', nameKo: '천본 도리이 지하길',
+      floorColor: 0x5b3b34, wallColor: 0x7a241d, accentColor: 0xf59e0b, fogColor: 0x2b1614,
+      oreColor: 0x8a5244, oreCrystal: 0xfbbf24,
+      mobs: ['kitsune_ko', 'chochin_bi', 'koke_komainu', 'karakasa', 'bake_neko'],
+      jlptHint: 'N4'
+    },
+    {
+      id: 'fushimi_lantern', minFloor: 6, maxFloor: 10,
+      nameJa: '狐火の灯籠回廊', reading: 'きつねびのとうろうかいろう', nameKo: '여우불 등롱 회랑',
+      floorColor: 0x4c363b, wallColor: 0x6e2329, accentColor: 0xff8c42, fogColor: 0x271519,
+      oreColor: 0x7c4a3d, oreCrystal: 0xffb36b,
+      mobs: ['koke_komainu', 'chochin_bi', 'maiko_kage', 'take_tengu', 'kitsunebi', 'bake_chochin'],
+      jlptHint: 'N4~N3'
+    },
+    {
+      id: 'fushimi_sanctum', minFloor: 11, maxFloor: 15,
+      nameJa: '稲荷奥の院・神域', reading: 'いなりおくのいん・しんいき', nameKo: '이나리 오쿠노인 신역',
+      floorColor: 0x4e323c, wallColor: 0x8f1d18, accentColor: 0xffd700, fogColor: 0x210f0f,
+      oreColor: 0x8c3b32, oreCrystal: 0xffd700,
+      mobs: ['maiko_kage', 'take_tengu', 'byakko_spirit', 'kyoto_oni', 'kitsunebi', 'shikigami'],
+      jlptHint: 'N3~N2'
+    }
+  ];
+
+  const DUNGEONS = {
+    shibuya: {
+      id: 'shibuya',
+      name: { ja: '渋谷地下迷宮', reading: 'しぶやちかめいきゅう', ko: '시부야 지하 미궁', shortKo: '지하 미궁' },
+      townId: 'shibuya',
+      mpZone: null, // legacy 'dungeon:<floor>' preserved for Shibuya presence
+      floorCount: 20,
+      elevatorFloors: [1, 5, 10, 15, 20],
+      bossFloors: { 10: 'tengu', 20: 'overlord' },
+      boss: { finalFloor: 20, finalBossId: 'overlord', midBossFloor: 10, midBossId: 'tengu' },
+      seedOffset: 0,
+      lanternColor: 0xffd9a0,
+      themes: SHIBUYA_FLOOR_THEMES,
+      biomes: null, // resolves via RpgData.getBiomeForFloor
+      mobPool: ['slime', 'bat', 'tanuki', 'mushroom', 'fude', 'golem', 'kitsunebi', 'oni',
+        'karasu', 'kodama', 'yuki_onna', 'raiju', 'bake_chochin', 'nopperabo', 'rokurokubi',
+        'jorogumo', 'bake_neko', 'karakasa', 'shikigami'],
+      monsters: {},
+      rewards: {
+        chestBaseYen: 1800, specialChestBaseYen: 4500, chestFloorYen: 250,
+        chestItem: 'kotodama_stone', specialBonusItem: 'kaifuku_yaku',
+        clearToast: '축하합니다! 시부야 지하 미궁 20층을 모두 제패했습니다!'
+      },
+      entrance: {
+        zone: 'outskirts', from: 'dungeon',
+        entrancePos: { x: 0, z: -50 },
+        exitSpawn: { x: 0, z: -45, yaw: 0 },
+        exitTitle: '지상 던전 입구로 귀환',
+        returnToast: '지상 던전 입구 앞(요요기 공원 숲길)으로 돌아왔습니다.'
+      }
+    },
+    fushimi: {
+      id: 'fushimi',
+      name: { ja: '伏見地下回廊', reading: 'ふしみちかかいろう', ko: '후시미 지하 회랑', shortKo: '후시미 회랑' },
+      townId: 'kyoto',
+      mpZone: 'dungeon:fushimi',
+      floorCount: 15,
+      elevatorFloors: [1, 5, 10, 15],
+      bossFloors: { 15: 'inari_kitsune' },
+      boss: { finalFloor: 15, finalBossId: 'inari_kitsune' },
+      seedOffset: 7919,
+      lanternColor: 0xffc77d,
+      themes: FUSHIMI_FLOOR_THEMES,
+      biomes: FUSHIMI_BIOMES,
+      mobPool: ['kitsune_ko', 'chochin_bi', 'koke_komainu', 'maiko_kage', 'take_tengu',
+        'byakko_spirit', 'kyoto_oni', 'karakasa', 'bake_neko', 'kitsunebi', 'bake_chochin', 'shikigami'],
+      monsters: FUSHIMI_MONSTERS,
+      rewards: {
+        chestBaseYen: 2000, specialChestBaseYen: 5000, chestFloorYen: 260,
+        chestItem: 'kitsunebi_orb', specialBonusItem: 'matcha_elixir',
+        bossRewardXp: 180, bossRewardYen: 4500, bossRewardStamps: 5,
+        bossRewardItems: { kitsunebi_orb: 3, omamori: 1, matcha_elixir: 1 },
+        clearToast: '축하합니다! 교토 후시미 지하 회랑 15층을 모두 제패했습니다!'
+      },
+      entrance: {
+        zone: 'kyoto', from: 'dungeon',
+        entrancePos: { x: 0, z: -55.0 },
+        exitSpawn: { x: 0, z: -50.0, yaw: 0 },
+        exitTitle: '교토 후시미 입구로 귀환',
+        returnToast: '교토 후시미 도리이 터널 앞(던전 입구)으로 돌아왔습니다.'
+      }
+    }
+  };
+
+  function normalizeDungeonId(dungeonId) {
+    return (typeof dungeonId === 'string' && DUNGEONS[dungeonId]) ? dungeonId : 'shibuya';
+  }
+  function getDungeonDef(dungeonId) {
+    return DUNGEONS[normalizeDungeonId(dungeonId)];
+  }
+  function listDungeons() {
+    return Object.keys(DUNGEONS).map((k) => DUNGEONS[k]);
+  }
+  function getBiomeForDungeonFloor(floor, dungeonId) {
+    const def = getDungeonDef(dungeonId);
+    const f = Math.max(1, Math.min(def.floorCount, Number(floor) || 1));
+    if (Array.isArray(def.biomes) && def.biomes.length) {
+      return def.biomes.find((b) => f >= b.minFloor && f <= b.maxFloor) || def.biomes[0];
+    }
+    if (RpgData && RpgData.getBiomeForFloor) return RpgData.getBiomeForFloor(f);
+    return { id: 'subway', minFloor: 1, maxFloor: 5, nameJa: '廃駅トンネル', nameKo: '지하철 폐역 터널', floorColor: 0x46545a, wallColor: 0x2b444a, accentColor: 0x8fb4c2, fogColor: 0x20343a, oreColor: 0x7a8580, mobs: ['slime'] };
+  }
+  function getMonsterDef(mobId, dungeonId) {
+    if (dungeonId) {
+      const def = getDungeonDef(dungeonId);
+      if (def.monsters && def.monsters[mobId]) return def.monsters[mobId];
+    }
+    for (const d of Object.values(DUNGEONS)) {
+      if (d.monsters && d.monsters[mobId]) return d.monsters[mobId];
+    }
+    return (RpgData && RpgData.MONSTERS && RpgData.MONSTERS[mobId]) || null;
+  }
+  function getAllDungeonMonsters() {
+    const out = {};
+    for (const d of Object.values(DUNGEONS)) {
+      if (d.monsters) Object.assign(out, d.monsters);
+    }
+    return out;
+  }
+
+  function floorTypeFor(f, dungeonId) {
+    const def = getDungeonDef(dungeonId);
+    if (def.bossFloors && def.bossFloors[f]) return 'boss';
+    if (f % 5 === 4) return 'rest';      // 4, 9, 14, (19) — breather before elevator/boss
+    if (f % 5 === 3) return 'treasure';  // 3, 8, 13, (18)
     return 'combat';
   }
   // Deterministic per-floor RNG so a floor keeps its layout between visits.
@@ -67,11 +312,15 @@
   const cellCX = (i) => (i - 6) * TILE;
   const cellKey = (x, y) => y * GRID + x;
 
-  function generateLayout(floor) {
-    const type = floorTypeFor(floor);
-    const isElevator = floor % 5 === 0;
+  function generateLayout(floor, dungeonId) {
+    const dId = normalizeDungeonId(dungeonId);
+    const dDef = DUNGEONS[dId];
+    const f = Math.max(1, Math.min(dDef.floorCount, Number(floor) || 1));
+    const type = floorTypeFor(f, dId);
+    const isElevator = dDef.elevatorFloors.includes(f) && f > 1;
+    const seedBase = (f + (dDef.seedOffset || 0)) * 2654435761;
     for (let attempt = 0; attempt < 40; attempt++) {
-      const rng = mulberry32((floor * 2654435761 + attempt * 40503) % 4294967296);
+      const rng = mulberry32((seedBase + attempt * 40503) % 4294967296);
       const rooms = [];
       const addRoom = (x, y, w, h, role) => {
         const r = { id: rooms.length, x, y, w, h, role: role || 'combat', depth: 0,
@@ -86,7 +335,7 @@
       let target = 6;
       if (type === 'boss') { addRoom(4, 1, 5, 5, 'boss'); target = 5; }
       else if (type === 'rest') { addRoom(5, 6, 3, 3, 'spring'); addRoom(5, 1, 3, 3, 'goal'); target = 5; }
-      else target = 6 + (floor >= 11 ? 1 : 0) + (floor >= 16 ? 1 : 0);
+      else target = 6 + (f >= 11 ? 1 : 0) + (f >= 16 ? 1 : 0);
       let guard = 0;
       while (rooms.length < target && guard++ < 400) {
         const w = 2 + Math.floor(rng() * 3); // 2-4 cells (4-8m)
@@ -108,7 +357,7 @@
         }
         edges.push([best.a, best.b]); inTree.add(best.b);
       }
-      const loopWanted = floor >= 11 ? 2 : 1;
+      const loopWanted = f >= 11 ? 2 : 1;
       const pairs = [];
       for (let a = 0; a < rooms.length; a++) for (let b = a + 1; b < rooms.length; b++) {
         if (!edges.some(([u, v]) => (u === a && v === b) || (u === b && v === a))) {
@@ -165,53 +414,33 @@
         const cx = Math.round(r.cx), cy = Math.round(r.cy);
         ascii[cy] = ascii[cy].substring(0, cx) + ch + ascii[cy].substring(cx + 1);
       }
-      return { floor, type, rooms, edges, grid, goalId: goal.id, ascii, theme: themeForFloor(floor) };
+      return { floor: f, dungeonId: dId, type, rooms, edges, grid, goalId: goal.id, ascii, theme: themeForFloor(f, dId) };
     }
     return null;
   }
 
-  // Cycle 298: riding the elevator to an elevator floor (5/10/15/20F) spawns
+  // Cycle 298 / 311: riding the elevator to an elevator floor spawns
   // inside that floor's elevator room; normal entry or floors without an
   // elevator room use the entrance room spawn.
   function spawnPosForFloor(floor, opts, layoutOverride) {
-    const f = Math.max(1, Math.min(20, Number(floor) || 1));
+    const dId = normalizeDungeonId(opts && opts.dungeonId);
+    const dDef = DUNGEONS[dId];
+    const f = Math.max(1, Math.min(dDef.floorCount, Number(floor) || 1));
     if (opts && opts.viaElevator) {
-      const L = layoutOverride || generateLayout(f);
+      const L = layoutOverride || generateLayout(f, dId);
       const elevRoom = L && L.rooms && L.rooms.find((r) => r.role === 'elevator');
       if (elevRoom) return { x: elevRoom.wx, z: elevRoom.wz - 1.4, room: 'elevator' };
     }
     return { x: 0, z: 9.2, room: 'entrance' };
   }
 
-
-  // Cycle 297: every floor looks different. Biome (props/mobs) changes
-  // every 5 floors, but palette/wall height/floor pattern change every
-  // floor so consecutive floors never share a look.
-  const FLOOR_THEMES = [
-    { floor: 0x46545a, wall: 0x2b444a, accent: 0x8fb4c2, fog: 0x1d2f36, wallH: 2.2, pattern: 0 },
-    { floor: 0x4a4a52, wall: 0x33333d, accent: 0xf2c14e, fog: 0x23232b, wallH: 2.4, pattern: 1 },
-    { floor: 0x3f5248, wall: 0x2a3d34, accent: 0x7de8a8, fog: 0x1e2e26, wallH: 2.0, pattern: 2 },
-    { floor: 0x54463a, wall: 0x3d2f26, accent: 0xff9e5e, fog: 0x2e241c, wallH: 2.3, pattern: 1 },
-    { floor: 0x3d4a63, wall: 0x28324a, accent: 0x9fcddd, fog: 0x1f2739, wallH: 2.5, pattern: 0 },
-    { floor: 0x40584a, wall: 0x2b4237, accent: 0x8fc79b, fog: 0x22362d, wallH: 2.1, pattern: 2 },
-    { floor: 0x4c5a3a, wall: 0x36422a, accent: 0xd9e021, fog: 0x28301e, wallH: 2.4, pattern: 0 },
-    { floor: 0x37524f, wall: 0x24403d, accent: 0x2dd4bf, fog: 0x1a2e2c, wallH: 2.0, pattern: 1 },
-    { floor: 0x5a4a3a, wall: 0x42342a, accent: 0xe9b44c, fog: 0x33281e, wallH: 2.3, pattern: 2 },
-    { floor: 0x2f4a3a, wall: 0x1f3529, accent: 0xa7f3c9, fog: 0x182a20, wallH: 2.5, pattern: 1 },
-    { floor: 0x59413d, wall: 0x3d2c2e, accent: 0xd96c75, fog: 0x33262a, wallH: 2.2, pattern: 0 },
-    { floor: 0x5e3a2e, wall: 0x42281f, accent: 0xff7a59, fog: 0x36201a, wallH: 2.4, pattern: 2 },
-    { floor: 0x4a3348, wall: 0x332233, accent: 0xf0a6c8, fog: 0x2a1c2a, wallH: 2.0, pattern: 1 },
-    { floor: 0x63392e, wall: 0x472a22, accent: 0xffd166, fog: 0x38221c, wallH: 2.3, pattern: 0 },
-    { floor: 0x3d2c33, wall: 0x2a1f26, accent: 0xe86a92, fog: 0x241a20, wallH: 2.5, pattern: 2 },
-    { floor: 0x3d3a45, wall: 0x2a2833, accent: 0x9fcddd, fog: 0x24222d, wallH: 2.1, pattern: 1 },
-    { floor: 0x46355e, wall: 0x312447, accent: 0xc4b5fd, fog: 0x2a1f3d, wallH: 2.4, pattern: 0 },
-    { floor: 0x2e3d5e, wall: 0x1f2c47, accent: 0x7dd3fc, fog: 0x1a2438, wallH: 2.0, pattern: 2 },
-    { floor: 0x52303d, wall: 0x3a212c, accent: 0xfda4af, fog: 0x2e1c24, wallH: 2.3, pattern: 1 },
-    { floor: 0x2a2a33, wall: 0x1c1c24, accent: 0xffd700, fog: 0x16161d, wallH: 2.6, pattern: 0 }
-  ];
-  function themeForFloor(floor) {
-    const f = Math.max(1, Math.min(20, Number(floor) || 1));
-    return Object.assign({ floor: f }, FLOOR_THEMES[f - 1]);
+  // Cycle 297 / 311: every floor looks different per dungeon.
+  const FLOOR_THEMES = SHIBUYA_FLOOR_THEMES;
+  function themeForFloor(floor, dungeonId) {
+    const dDef = getDungeonDef(dungeonId);
+    const list = (dDef && Array.isArray(dDef.themes) && dDef.themes.length) ? dDef.themes : FLOOR_THEMES;
+    const f = Math.max(1, Math.min(list.length, Number(floor) || 1));
+    return Object.assign({ floor: f, dungeonId: dDef.id }, list[f - 1]);
   }
   // Cycle 297: glowing ring + light pillar so stairs/chest read at a
   // glance even across a dark room (user could not find B2->B3 stairs).
@@ -570,6 +799,22 @@
     modelHolder.scale.setScalar(def.scale || 1.0);
     group.add(modelHolder);
 
+    // Cycle 311: procedural fox-deity shrine halo for Fushimi 15F boss (0 new GLBs, 3 meshes)
+    if (def.behavior === 'boss_inari') {
+      const haloRing = new THREE.Mesh(
+        track(new THREE.RingGeometry(0.65, 0.82, 20)),
+        track(new THREE.MeshBasicMaterial({ color: 0xffd700, side: THREE.DoubleSide, transparent: true, opacity: 0.82 }))
+      );
+      haloRing.position.set(0, 1.35, -0.35);
+      const earGeo = track(new THREE.ConeGeometry(0.16, 0.36, 5));
+      const earMat = track(new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad }));
+      const earL = new THREE.Mesh(earGeo, earMat);
+      earL.position.set(-0.26, 1.25, 0.05); earL.rotation.z = 0.25;
+      const earR = new THREE.Mesh(earGeo, earMat);
+      earR.position.set(0.26, 1.25, 0.05); earR.rotation.z = -0.25;
+      modelHolder.add(haloRing, earL, earR);
+    }
+
     const flashMats = [];
     if (fb.material.emissive) flashMats.push({ mat: fb.material, hex: fb.material.emissive.getHex(), inten: 1 });
     if (Assets && def.model) {
@@ -627,15 +872,20 @@
     }
     addBeacon(holder, 0x8fc79b);
     roomGroup.add(holder);
+    const dDef = getDungeonDef(currentDungeonId);
     const nextFloor = currentFloor + 1;
+    const isFinalFloor = currentFloor >= dDef.floorCount;
+    const exitLabel = isFinalFloor
+      ? (currentDungeonId === 'shibuya' ? '미궁 제패 출구' : `${dDef.name.shortKo} 제패 출구`)
+      : `${nextFloor}층 계단 발견!`;
     const labelEl = makeLabel(
       'world-marker interactive-marker shop-door-badge done',
-      `<span class="nb-ico">${ico('chevron')}</span><span class="nb-name">${currentFloor >= 20 ? '미궁 제패 출구' : `${nextFloor}층 계단 발견!`}</span>`
+      `<span class="nb-ico">${ico('chevron')}</span><span class="nb-name">${exitLabel}</span>`
     );
     labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-        window.KotobaGame.triggerInteract({ kind: 'dungeon_ladder', nextFloor, x, z });
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_ladder', dungeonId: currentDungeonId, nextFloor, x, z });
       }
     });
     ladder = { x, z, holder, labelEl };
@@ -647,7 +897,7 @@
     // chest still renders after claiming (opened look) so players can
     // see it exists on every floor instead of it vanishing.
     const claimed = !!(window.KotobaRpg && window.KotobaRpg.isChestClaimedToday
-      && window.KotobaRpg.isChestClaimedToday(currentFloor));
+      && window.KotobaRpg.isChestClaimedToday(currentFloor, currentDungeonId));
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const holder = new THREE.Group();
     holder.position.set(x, 0, z);
@@ -681,7 +931,7 @@
 
   function spawnDungeonMob(mobId, mx, mz, opts) {
     const o = opts || {};
-    const baseDef = o.defOverride || RpgData.MONSTERS[mobId];
+    const baseDef = o.defOverride || getMonsterDef(mobId, currentDungeonId);
     if (!baseDef || !roomGroup) return null;
     // Clone before scaling ATK: MONSTERS defs are shared, so writing atk
     // back would compound on every re-entry.
@@ -774,6 +1024,27 @@
       { geo: 'scroll', colors: [0xf5f0e6, 0xe7e0cf] },
       { geo: 'orb', colors: [0x9be7ff, 0xc4b5fd] },
       { geo: 'crate', colors: [0x4a3b63, 0x3b2f52] }
+    ],
+    fushimi_torii: [
+      { geo: 'toriiMini', colors: [0xc83726, 0xb91c1c, 0xd94826] },
+      { geo: 'lanternStone', colors: [0x9ca3af, 0xa8a29e] },
+      { geo: 'foxStatue', colors: [0xd6d3d1, 0xa8a29e, 0xe7e5e4] },
+      { geo: 'sakeBarrel', colors: [0xf5f0e6, 0xe7d8b9, 0xd4a373] },
+      { geo: 'charm', colors: [0xfef3c7, 0xfca5a5] }
+    ],
+    fushimi_lantern: [
+      { geo: 'lanternStone', colors: [0x9ca3af, 0x78716c] },
+      { geo: 'foxFireOrb', colors: [0xff9e5e, 0xfde047, 0xff6b2b] },
+      { geo: 'toriiMini', colors: [0xb91c1c, 0x991b1b] },
+      { geo: 'emaRack', colors: [0xb48454, 0x9c6644] },
+      { geo: 'rock', colors: [0x5c6b58, 0x4b5949] }
+    ],
+    fushimi_sanctum: [
+      { geo: 'toriiMini', colors: [0xd9381e, 0xb91c1c] },
+      { geo: 'foxStatue', colors: [0xf5f5f4, 0xfde68a] },
+      { geo: 'foxFireOrb', colors: [0xffd700, 0xff8c42] },
+      { geo: 'offerBox', colors: [0x7c4a2d, 0x5c3721] },
+      { geo: 'lanternStone', colors: [0xa8a29e, 0x8c857d] }
     ]
   };
   function propGeometry(kind) {
@@ -794,10 +1065,17 @@
       case 'shelf': return track(new THREE.BoxGeometry(1.15, 1.7, 0.5));
       case 'books': return track(new THREE.BoxGeometry(0.62, 0.5, 0.45));
       case 'scroll': return track(new THREE.CylinderGeometry(0.17, 0.17, 1.15, 8));
+      case 'toriiMini': return track(new THREE.CylinderGeometry(0.15, 0.19, 1.85, 8));
+      case 'lanternStone': return track(new THREE.BoxGeometry(0.52, 1.18, 0.52));
+      case 'foxStatue': return track(new THREE.ConeGeometry(0.36, 1.25, 6));
+      case 'sakeBarrel': return track(new THREE.CylinderGeometry(0.38, 0.4, 0.82, 10));
+      case 'emaRack': return track(new THREE.BoxGeometry(1.05, 1.2, 0.22));
+      case 'offerBox': return track(new THREE.BoxGeometry(1.05, 0.78, 0.68));
+      case 'foxFireOrb': return track(new THREE.OctahedronGeometry(0.32, 0));
       default: return track(new THREE.BoxGeometry(0.6, 0.6, 0.6));
     }
   }
-  const PROP_Y = { crate: 0.36, barrel: 0.43, cone: 0.4, sign: 0.58, pipe: 0.22, shroom: 0.43, rock: 0.34, fern: 0.53, orb: 0.34, log: 0.28, lanternBox: 0.53, post: 0.85, charm: 0.45, shelf: 0.85, books: 0.25, scroll: 0.2 };
+  const PROP_Y = { crate: 0.36, barrel: 0.43, cone: 0.4, sign: 0.58, pipe: 0.22, shroom: 0.43, rock: 0.34, fern: 0.53, orb: 0.34, log: 0.28, lanternBox: 0.53, post: 0.85, charm: 0.45, shelf: 0.85, books: 0.25, scroll: 0.2, toriiMini: 0.92, lanternStone: 0.59, foxStatue: 0.62, sakeBarrel: 0.41, emaRack: 0.6, offerBox: 0.39, foxFireOrb: 0.72 };
   const PROP_LYING = { pipe: true, log: true, scroll: true };
 
   function sampleSpot(rng, placed, minGap, avoidPlayer) {
@@ -924,10 +1202,28 @@
     return placements.length;
   }
 
+  function buildFushimiGoalTorii(group, grad, gx, gz) {
+    // Code-generated vermilion torii gate framing Fushimi goal/boss rooms (4 meshes, 0 GLBs)
+    const vermMat = track(new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad }));
+    const capMat = track(new THREE.MeshToonMaterial({ color: 0x1f2428, gradientMap: grad }));
+    const pillarGeo = track(new THREE.CylinderGeometry(0.12, 0.15, 2.7, 8));
+    const pL = new THREE.Mesh(pillarGeo, vermMat);
+    pL.position.set(gx - 1.25, 1.35, gz - 1.35);
+    const pR = new THREE.Mesh(pillarGeo, vermMat);
+    pR.position.set(gx + 1.25, 1.35, gz - 1.35);
+    const kasagi = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.24, 0.34)), vermMat);
+    kasagi.position.set(gx, 2.75, gz - 1.35);
+    const cap = new THREE.Mesh(track(new THREE.BoxGeometry(3.55, 0.12, 0.4)), capMat);
+    cap.position.set(gx, 2.92, gz - 1.35);
+    group.add(pL, pR, kasagi, cap);
+  }
+
   function getObjectiveText() {
     const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
     const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
-    const head = `미궁 ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]${floorEvent === 'storm' ? ' ⚡언령 폭풍 ¥×2' : ''}`;
+    const dDef = getDungeonDef(currentDungeonId);
+    const prefix = currentDungeonId === 'shibuya' ? '미궁' : dDef.name.shortKo;
+    const head = `${prefix} ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]${floorEvent === 'storm' ? ' ⚡언령 폭풍 ¥×2' : ''}`;
     if (floorType === 'rest') return `${head} · 샘에서 회복하고 계단으로`;
     if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : `${head} · 계단으로 내려가라`;
     if (ladder) return `${head} · 계단 발견! 내려가라`;
@@ -939,29 +1235,31 @@
     clear(group);
     active = true;
     roomGroup = group;
-    currentFloor = Math.max(1, Math.min(20, Number(floorNum) || 1));
+    currentDungeonId = normalizeDungeonId(opts && opts.dungeonId);
+    const dDef = DUNGEONS[currentDungeonId];
+    currentFloor = Math.max(1, Math.min(dDef.floorCount, Number(floorNum) || 1));
     parryTimer = 11;
     pomHealTimer = 0;
 
-    if (window.KotobaRpg) window.KotobaRpg.recordFloorReached(currentFloor);
+    if (window.KotobaRpg) window.KotobaRpg.recordFloorReached(currentFloor, currentDungeonId);
     farmMult = 1;
     if (window.KotobaRpg && window.KotobaRpg.noteFloorVisit) {
-      farmMult = window.KotobaRpg.farmMultForVisits(window.KotobaRpg.noteFloorVisit(currentFloor));
+      farmMult = window.KotobaRpg.farmMultForVisits(window.KotobaRpg.noteFloorVisit(currentFloor, currentDungeonId));
     }
 
-    const biome = RpgData.getBiomeForFloor(currentFloor);
-    const theme = themeForFloor(currentFloor);
+    const biome = getBiomeForDungeonFloor(currentFloor, currentDungeonId);
+    const theme = themeForFloor(currentFloor, currentDungeonId);
     const grad = Toon.getToonGradient();
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
-    const isBossFloor = currentFloor === 10 || currentFloor === 20;
-    const isElevatorFloor = currentFloor % 5 === 0;
-    floorType = floorTypeFor(currentFloor);
+    const isBossFloor = !!(dDef.bossFloors && dDef.bossFloors[currentFloor]);
+    const isElevatorFloor = dDef.elevatorFloors.includes(currentFloor) && currentFloor > 1;
+    floorType = floorTypeFor(currentFloor, currentDungeonId);
     floorEvent = null;
     templateId = isBossFloor ? 1 : (currentFloor - 1) % 3;
-    layout = generateLayout(currentFloor);
-    const spawnInfo = spawnPosForFloor(currentFloor, opts, layout);
+    layout = generateLayout(currentFloor, currentDungeonId);
+    const spawnInfo = spawnPosForFloor(currentFloor, Object.assign({}, opts, { dungeonId: currentDungeonId }), layout);
     const goalRoom = layout ? layout.rooms[layout.goalId] : null;
-    const rng = mulberry32((currentFloor * 2654435761 + 97) % 4294967296);
+    const rng = mulberry32(((currentFloor + (dDef.seedOffset || 0)) * 2654435761 + 97) % 4294967296);
     // Reserved spots props/mobs must not overlap.
     const placed = [
       { x: 0, z: 9.2, r: 2.4 },   // player spawn
@@ -1010,7 +1308,9 @@
     // Cycle 296: carved rooms + corridors, role-dressed props.
     buildLayoutMeshes(group, biome, grad, wallMat, accentMat, theme);
     propCount = buildRoomProps(group, biome, grad, rng, placed);
-    if (biome.id === 'shrine' && Assets && goalRoom) {
+    if (currentDungeonId === 'fushimi' && goalRoom) {
+      buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
+    } else if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
     [[goalRoom ? goalRoom.wx : -7, goalRoom ? goalRoom.wz : -6, theme.accent, 42],
@@ -1025,11 +1325,11 @@
 
     // Cycle 297: player lantern — bright around the player, dimmer
     // with distance (fog in game.js), never pitch black.
-    lantern = new THREE.PointLight(0xffd9a0, 55, 17, 1.7);
+    lantern = new THREE.PointLight(dDef.lanternColor || 0xffd9a0, 55, 17, 1.7);
     lantern.position.set(spawnInfo.x, 3.2, spawnInfo.z);
     group.add(lantern);
 
-    // 2. South Escape Pad (return to Outskirts / Shibuya anytime!)
+    // 2. South Escape Pad (return to dungeon surface entrance anytime!)
     const exitRing = new THREE.Mesh(
       new THREE.RingGeometry(1.1, 1.45, 22),
       new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
@@ -1037,20 +1337,24 @@
     exitRing.rotation.x = -Math.PI / 2;
     exitRing.position.set(0, 0.06, 10.6);
     group.add(exitRing);
+    const exitPadLabel = currentDungeonId === 'fushimi' ? '후시미 입구 귀환 출구' : '지상 귀환 출구';
     exitPad = {
       x: 0, z: 10.6,
-      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">지상 귀환 출구</span>`)
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`)
     };
     exitPad.labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-        window.KotobaGame.triggerInteract({ kind: 'dungeon_exit', x: exitPad.x, z: exitPad.z });
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z });
       }
     });
 
-    // 3. Elevator Console on every 5th floor (5F, 10F, 15F, 20F)
+    // 3. Elevator Console on every elevator floor (Shibuya 5/10/15/20F, Fushimi 5/10/15F)
     if (isElevatorFloor) {
-      const unlocked = window.KotobaRpg && window.KotobaRpg.state.unlockedElevators.includes(currentFloor);
+      const unlockedList = (window.KotobaRpg && window.KotobaRpg.getDungeonProgress)
+        ? window.KotobaRpg.getDungeonProgress(currentDungeonId).unlockedElevators
+        : (window.KotobaRpg && window.KotobaRpg.state ? window.KotobaRpg.state.unlockedElevators : [1]);
+      const unlocked = Array.isArray(unlockedList) && unlockedList.includes(currentFloor);
       const pad = new THREE.Mesh(
         new THREE.CylinderGeometry(1.1, 1.25, 0.22, 16),
         new THREE.MeshBasicMaterial({ color: unlocked ? 0x8fc79b : 0x8fb4c2 })
@@ -1067,7 +1371,7 @@
       elevatorPad.labelEl.addEventListener('pointerdown', (e) => {
         e.stopPropagation(); e.preventDefault();
         if (elevatorPad && window.KotobaGame && window.KotobaGame.triggerInteract) {
-          window.KotobaGame.triggerInteract({ kind: 'dungeon_elevator', floor: elevatorPad.floor, unlocked: elevatorPad.unlocked, x: elevatorPad.x, z: elevatorPad.z });
+          window.KotobaGame.triggerInteract({ kind: 'dungeon_elevator', dungeonId: currentDungeonId, floor: elevatorPad.floor, unlocked: elevatorPad.unlocked, x: elevatorPad.x, z: elevatorPad.z });
         }
       });
     }
@@ -1161,17 +1465,18 @@
       spawnLadderAt(ladderPos[0], ladderPos[1]);
     }
 
-    // 6. Spawn Floor Monsters (or 10F/20F Boss!)
+    // 6. Spawn Floor Monsters (or Dungeon Boss!)
     if (isBossFloor) {
-      const bId = currentFloor === 10 ? 'tengu' : 'overlord';
+      const bId = (dDef.bossFloors && dDef.bossFloors[currentFloor]) || (currentFloor === 10 ? 'tengu' : 'overlord');
+      const baseBoss = getMonsterDef(bId, currentDungeonId);
       // Clone: boss ATK scales +2%/floor without mutating shared data.
       // Cycle 44: NG+ multiplies boss HP/ATK too (parry % damage and
       // ougi scale with it, so the fight length grows, not just risk).
       const ngBoss = window.KotobaRpg && window.KotobaRpg.getEnemyScale
         ? window.KotobaRpg.getEnemyScale() : { hpMult: 1, atkMult: 1 };
-      const bDef = Object.assign({}, RpgData.MONSTERS[bId], {
-        atk: Math.round(RpgData.MONSTERS[bId].atk * (1 + (currentFloor - 1) * (BAL.BOSS_ATK_SCALE_PER_FLOOR || 0.02)) * ngBoss.atkMult),
-        hp: Math.round(RpgData.MONSTERS[bId].hp * ngBoss.hpMult)
+      const bDef = Object.assign({}, baseBoss, {
+        atk: Math.round(baseBoss.atk * (1 + (currentFloor - 1) * (BAL.BOSS_ATK_SCALE_PER_FLOOR || 0.02)) * ngBoss.atkMult),
+        hp: Math.round(baseBoss.hp * ngBoss.hpMult)
       });
       const vis = makeMobVisual(bDef);
       const bossX = goalRoom ? goalRoom.wx : 0, bossZ = goalRoom ? goalRoom.wz : -5.5;
@@ -1215,7 +1520,7 @@
       // Floor-filter the biome pool (each def carries its floor range), then
       // shuffle so the widened pool actually rotates through spawns.
       const eligible = biome.mobs.filter((id) => {
-        const d = RpgData.MONSTERS[id];
+        const d = getMonsterDef(id, currentDungeonId);
         return d && (!d.floors || (currentFloor >= d.floors[0] && currentFloor <= d.floors[1]));
       });
       const pool = (eligible.length ? eligible : biome.mobs).slice();
@@ -1252,10 +1557,10 @@
       // Cycle 127: KST date seed, matching claimRareFloor's farmLog
       // day — a device-local seed rerolled the rare spawn at a
       // different midnight than the once-per-day claim reset.
-      const daySeed = (() => { const d = new Date(Date.now() + 9 * 60 * 60 * 1000); return (d.getUTCFullYear() * 372 + (d.getUTCMonth() + 1) * 31 + d.getUTCDate()) * 131 + currentFloor; })();
+      const daySeed = (() => { const d = new Date(Date.now() + 9 * 60 * 60 * 1000); return (d.getUTCFullYear() * 372 + (d.getUTCMonth() + 1) * 31 + d.getUTCDate()) * 131 + currentFloor + (dDef.seedOffset || 0); })();
       const rareRoll = mulberry32(daySeed * 2654435761 % 4294967296)();
       const rareAllowed = !window.KotobaRpg || !window.KotobaRpg.claimRareFloor
-        || rareRoll >= 0.16 || window.KotobaRpg.claimRareFloor(currentFloor);
+        || rareRoll >= 0.16 || window.KotobaRpg.claimRareFloor(currentFloor, currentDungeonId);
       if (rareAllowed && rareRoll < 0.16) {
         const rewardRoom = layout && layout.rooms.find((r) => r.role === 'reward');
         const spot = rewardRoom
@@ -1264,7 +1569,7 @@
           : sampleSpot(rng, placed, 1.7, true);
         if (spot) {
           const rareId = pool[Math.floor(mulberry32(daySeed * 40503 % 4294967296)() * pool.length)] || 'slime';
-          const base = RpgData.MONSTERS[rareId] || RpgData.MONSTERS.slime;
+          const base = getMonsterDef(rareId, currentDungeonId) || RpgData.MONSTERS.slime;
           const Study = window.KotobaStudy;
           const wispWord = rareRoll >= 0.10 && Study && Study.pickUncollectedWord
             ? Study.pickUncollectedWord() : null;
@@ -1296,7 +1601,11 @@
     }
 
     return {
+      dungeonId: currentDungeonId,
+      dungeonDef: dDef,
+      dungeonNameKo: dDef.name.shortKo,
       floor: currentFloor,
+      floorCount: dDef.floorCount,
       biome,
       theme,
       isBossFloor,
@@ -1574,7 +1883,7 @@
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
-        if (Rpg) Rpg.recordKill(m.mobId);
+        if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
         grantWispWord(m); // cycle 9: no-op unless this was the wisp
 
@@ -1612,7 +1921,7 @@
         startDeath(m, m.golden ? rareColor(m) : 0xe9b44c);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
-        if (Rpg) Rpg.recordKill(m.mobId);
+        if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
         grantWispWord(m);
         if (m.def.isBoss) {
@@ -1685,7 +1994,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: '지상으로 귀환' }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : '지상으로 귀환' }; }
     }
 
     if (elevatorPad) {
@@ -1696,7 +2005,7 @@
       if (d < 3.4 && d < bestD) {
         bestD = d;
         nearest = {
-          kind: 'dungeon_elevator', x: elevatorPad.x, z: elevatorPad.z,
+          kind: 'dungeon_elevator', dungeonId: currentDungeonId, x: elevatorPad.x, z: elevatorPad.z,
           floor: elevatorPad.floor,
           unlocked: elevatorPad.unlocked,
           jpLabel: elevatorPad.unlocked ? '昇降' : '封印',
@@ -1712,7 +2021,7 @@
       if (sp.visible) { chest.labelEl.style.left = sp.x + 'px'; chest.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         bestD = d;
-        nearest = { kind: 'dungeon_chest', special: chest.special, x: chest.x, z: chest.z, jpLabel: '開錠', subLabel: '보물상자 퀴즈' };
+        nearest = { kind: 'dungeon_chest', dungeonId: currentDungeonId, special: chest.special, x: chest.x, z: chest.z, jpLabel: '開錠', subLabel: '보물상자 퀴즈' };
       }
     }
 
@@ -1722,12 +2031,14 @@
       ladder.labelEl.style.display = sp.visible && d < 18 ? 'flex' : 'none';
       if (sp.visible) { ladder.labelEl.style.left = sp.x + 'px'; ladder.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
+        const dDef = getDungeonDef(currentDungeonId);
+        const isFinal = currentFloor >= dDef.floorCount;
         bestD = d;
         nearest = {
-          kind: 'dungeon_ladder', x: ladder.x, z: ladder.z,
+          kind: 'dungeon_ladder', dungeonId: currentDungeonId, x: ladder.x, z: ladder.z,
           nextFloor: currentFloor + 1,
-          jpLabel: currentFloor >= 20 ? '凱旋' : '降下',
-          subLabel: currentFloor >= 20 ? '20층 제패 귀환' : `${currentFloor + 1}층으로 내려가기`
+          jpLabel: isFinal ? '凱旋' : '降下',
+          subLabel: isFinal ? `${dDef.floorCount}층 제패 귀환` : `${currentFloor + 1}층으로 내려가기`
         };
       }
     }
@@ -1936,7 +2247,8 @@
             if (callbacks && callbacks.onBossPhase) callbacks.onBossPhase(m.def, 2);
           }
           const phase2 = m.bossPhase === 2;
-          const bossColor = currentFloor >= 20 ? 0xd96c75 : 0xffca28;
+          const isInariBoss = m.def.behavior === 'boss_inari';
+          const bossColor = isInariBoss ? 0xff7b29 : (currentFloor >= 20 ? 0xd96c75 : 0xffca28);
           if (m.chargeTimer > 0) {
             // Locked charge dash: contact damage once, wall stops it.
             m.chargeTimer -= dt;
@@ -2078,10 +2390,11 @@
               } else if (kind === 'summon') {
                 const adds = mobs.filter((x) => x.alive && x.ownerId === m.id).length;
                 if (adds < 3) {
+                  const summonIds = isInariBoss ? ['kitsune_ko', 'byakko_spirit'] : ['bat', 'slime'];
                   for (let si = 0; si < 2; si++) {
                     const a = Math.random() * Math.PI * 2;
                     const sp = resolveCollision(m.x + Math.cos(a) * 2.4, m.z + Math.sin(a) * 2.4);
-                    const summoned = spawnDungeonMob(si === 0 ? 'bat' : 'slime', sp.x, sp.z, { ownerId: m.id, hpMult: 0.8 });
+                    const summoned = spawnDungeonMob(summonIds[si], sp.x, sp.z, { ownerId: m.id, hpMult: 0.8 });
                     if (summoned && callbacks && callbacks.onHit) callbacks.onHit(summoned.x, summoned.z, 0, 'normal', '召喚!');
                   }
                 }
@@ -2099,13 +2412,15 @@
             }
             m.patternCd -= dt;
             if (m.patternCd <= 0) {
-              // Cycle 8: bosses fight differently. Tengu (10F) is a mobile
-              // duelist — sky-dive + charge; Overlord (20F) is a bullet
-              // sovereign — spiral + ring + summon. Shared: fan/zones.
-              const isTengu = currentFloor < 20;
-              const rotation = isTengu
-                ? (phase2 ? ['dive', 'fan', 'charge', 'dive', 'zones'] : ['fan', 'dive', 'charge', 'zones'])
-                : (phase2 ? ['spiral', 'ring', 'summon', 'zones', 'fan'] : ['ring', 'fan', 'spiral', 'zones']);
+              // Cycle 8/311: bosses fight differently. Tengu (10F) is a mobile
+              // duelist; Overlord (20F) is a bullet sovereign; Inari Fox Deity
+              // (Fushimi 15F) weaves foxfire fans, rings, dives, and summons.
+              const isTengu = !isInariBoss && currentFloor < 20;
+              const rotation = isInariBoss
+                ? (phase2 ? ['spiral', 'fan', 'dive', 'summon', 'ring'] : ['fan', 'ring', 'dive', 'zones'])
+                : isTengu
+                  ? (phase2 ? ['dive', 'fan', 'charge', 'dive', 'zones'] : ['fan', 'dive', 'charge', 'zones'])
+                  : (phase2 ? ['spiral', 'ring', 'summon', 'zones', 'fan'] : ['ring', 'fan', 'spiral', 'zones']);
               let kind = rotation[m.patternIdx % rotation.length];
               m.patternIdx++;
               if (kind === 'charge' && d < 3.2) kind = 'fan';
@@ -2560,7 +2875,7 @@
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
-      if (Rpg) Rpg.recordKill(targetMob.mobId);
+      if (Rpg) Rpg.recordKill(targetMob.mobId, targetMob.def);
       if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop, farmMult);
       grantWispWord(targetMob);
       if (targetMob.def.isBoss) {
@@ -2604,6 +2919,16 @@
       templateId, floorType, rooms: layout ? layout.rooms.length : 0
     }),
     getFloor: () => currentFloor,
+    getDungeonId: () => currentDungeonId,
+    getActiveDungeonId: () => currentDungeonId,
+    getActiveDungeonDef: () => getDungeonDef(currentDungeonId),
+    DUNGEONS,
+    getDungeonDef,
+    listDungeons,
+    getBiomeForFloor: getBiomeForDungeonFloor,
+    getMonsterDef,
+    getAllDungeonMonsters,
+    floorTypeFor,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,

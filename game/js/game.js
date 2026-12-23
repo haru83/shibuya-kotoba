@@ -1526,6 +1526,7 @@
     combo: 0,
     comboTimer: 0,
     dead: false,
+    dungeonId: 'shibuya',
     dungeonFloor: 1,
     focusActive: false,
     hitstop: 0,
@@ -2812,7 +2813,11 @@
     if (state.mode === 'interior' && state.activeShop) {
       return state.activeShop.nameKo || state.activeShop.nameJa || '시부야 상점';
     }
-    if (state.mode === 'dungeon') return `지하 미궁 ${state.dungeonFloor || 1}층`;
+    if (state.mode === 'dungeon') {
+      return state.dungeonId === 'fushimi'
+        ? `후시미 지하 회랑 ${state.dungeonFloor || 1}층`
+        : `지하 미궁 ${state.dungeonFloor || 1}층`;
+    }
     if (state.mode === 'world' && state.arena.active) return '스크램블 전투 아레나';
     const def = getZoneDef(state.mode);
     if (def && def.hud && def.hud.photoLabel) return def.hud.photoLabel;
@@ -3849,6 +3854,8 @@
       sp: clamp(v.sp, 0, 9999, 100),
       ougi: clamp(v.ougi, 0, 100, 45),
       floor: Math.max(1, Math.min(20, Math.floor(v.floor) || 1)),
+      dungeonId: (typeof v.dungeonId === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(v.dungeonId.trim()))
+        ? v.dungeonId.trim() : 'shibuya',
       shopId: (v.zone === 'interior' && typeof v.shopId === 'string' && v.shopId)
         ? v.shopId.slice(0, 60) : null,
       unlockedZones: sanitizeSessionUnlockedZones(v.unlockedZones),
@@ -3871,6 +3878,7 @@
       yaw: s.player.yaw,
       hp: s.hp, sp: s.sp, ougi: s.ougi,
       floor: s.dungeonFloor || 1,
+      dungeonId: zone === 'dungeon' ? (s.dungeonId || 'shibuya') : 'shibuya',
       shopId: zone === 'interior' && s.activeShop ? s.activeShop.id : null,
       unlockedZones: s.unlockedZones || (prof && prof.unlockedZones),
       townProgress: s.townProgress || (prof && prof.townProgress),
@@ -3952,7 +3960,10 @@
   }
   function buildDeathQuiz(sourceName) {
     const D = window.KotobaRpgData;
-    const mobs = D && D.MONSTERS ? Object.values(D.MONSTERS) : [];
+    const baseMobs = D && D.MONSTERS ? Object.values(D.MONSTERS) : [];
+    const extraMobs = (window.ShibuyaDungeon && window.ShibuyaDungeon.getAllDungeonMonsters)
+      ? Object.values(window.ShibuyaDungeon.getAllDungeonMonsters()) : [];
+    const mobs = baseMobs.concat(extraMobs);
     const killer = mobs.find((m) => m.nameJa === sourceName);
     if (killer && mobs.length >= 4) {
       const others = fairShuffle(mobs.filter((m) => m.id !== killer.id)).slice(0, 3);
@@ -3991,6 +4002,7 @@
     const mode = restored ? restored.mode : state.mode;
     deathCtx = restored || {
       mode,
+      dungeonId: state.dungeonId || 'shibuya',
       floor: state.dungeonFloor || 1,
       source: sourceName || '몬스터',
       fee: Study ? deathFeeFor(Study.profile.yen) : 0,
@@ -4090,7 +4102,7 @@
     state.player.invuln = 1.2;
     state.combo = 0;
     if (retry && ctx.mode === 'dungeon') {
-      enterDungeon(ctx.floor);
+      enterDungeon(ctx.floor, { dungeonId: ctx.dungeonId || 'shibuya' });
       showToast(`치료비 ¥${fee.toLocaleString()} — ${ctx.floor}층 입구에서 다시 도전!`);
     } else if (retry && ctx.mode === 'boss') {
       enterBossMode();
@@ -4159,10 +4171,31 @@
   function handleDungeonBossDefeated(def, floor) {
     Sound.levelUp();
     bossHud.classList.add('hidden');
-    if (floor === 10 && window.KotobaRpg) {
+    const dId = state.dungeonId || 'shibuya';
+    if (window.KotobaRpg && window.KotobaRpg.recordDungeonBossDefeated) {
+      window.KotobaRpg.recordDungeonBossDefeated(dId);
+    }
+    if (dId === 'fushimi' && floor === 15) {
+      const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+        ? window.ShibuyaDungeon.getDungeonDef('fushimi') : null;
+      const rew = (dDef && dDef.rewards) || {};
+      if (Study) {
+        Study.awardReward({
+          xp: rew.bossRewardXp || 180,
+          yen: rew.bossRewardYen || 4500,
+          stamps: rew.bossRewardStamps || 5
+        });
+      }
+      if (window.KotobaRpg && rew.bossRewardItems) {
+        for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
+          window.KotobaRpg.addItem(itemId, qty);
+        }
+      }
+      showToast(`15층 수호신 ${def.nameJa}(이나리 대여우신) 격파! 후시미 지하 회랑 완전 제패!`);
+    } else if (dId === 'shibuya' && floor === 10 && window.KotobaRpg) {
       const gotNew = window.KotobaRpg.grantWeaponDirectly('kagura_silver');
       showToast(`10층 수호자 ${def.nameJa} 격파!${gotNew ? ' [銀の神楽刀(은빛 카구라 도)] 획득!' : ''}`);
-    } else if (floor === 20) {
+    } else if (dId === 'shibuya' && floor === 20) {
       showToast('20층 언령대마왕 격파! 시부야 지하 미궁 완전 제패!');
     } else {
       showToast(`${floor}층 보스 ${def.nameJa} 격파! 보물상자를 열어보세요!`);
@@ -6174,20 +6207,31 @@
   }
 
   const ELEVATOR_FLOORS = [1, 5, 10, 15, 20];
-  // Cycle 298: pure elevator floor-choice plan shared by the shrine entrance
-  // and in-dungeon elevator console. When no elevator floor beyond 1F is
+  const FUSHIMI_ELEVATOR_FLOORS = [1, 5, 10, 15];
+  function elevatorFloorsForDungeon(dungeonId) {
+    if (window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef) {
+      const d = window.ShibuyaDungeon.getDungeonDef(dungeonId);
+      if (d && Array.isArray(d.elevatorFloors) && d.elevatorFloors.length) return d.elevatorFloors;
+    }
+    return dungeonId === 'fushimi' ? FUSHIMI_ELEVATOR_FLOORS : ELEVATOR_FLOORS;
+  }
+  // Cycle 298 / 311: pure elevator floor-choice plan shared by dungeon entrances
+  // and in-dungeon elevator consoles. When no elevator floor beyond 1F is
   // unlocked, entrance entry skips the prompt and enters 1F directly.
   function elevatorChoicePlan(unlockedElevators, opts) {
+    const allowedFloors = (opts && Array.isArray(opts.elevatorFloors) && opts.elevatorFloors.length)
+      ? opts.elevatorFloors
+      : (opts && opts.dungeonId ? elevatorFloorsForDungeon(opts.dungeonId) : ELEVATOR_FLOORS);
     const raw = Array.isArray(unlockedElevators) ? unlockedElevators : [1];
     const unlockedSet = new Set([1]);
     for (const v of raw) {
       const n = Math.floor(Number(v));
-      if (ELEVATOR_FLOORS.includes(n)) unlockedSet.add(n);
+      if (allowedFloors.includes(n)) unlockedSet.add(n);
     }
     const fromInside = Boolean(opts && opts.fromInside);
     const currentFloor = fromInside ? Math.floor(Number(opts && opts.currentFloor) || 1) : null;
-    const hasUnlockedElevator = ELEVATOR_FLOORS.some((f) => f > 1 && unlockedSet.has(f));
-    const floors = ELEVATOR_FLOORS.map((f) => ({
+    const hasUnlockedElevator = allowedFloors.some((f) => f > 1 && unlockedSet.has(f));
+    const floors = allowedFloors.map((f) => ({
       floor: f,
       unlocked: unlockedSet.has(f),
       isCurrent: fromInside && currentFloor === f,
@@ -6202,28 +6246,59 @@
     };
   }
 
+  function returnFromDungeon(opts) {
+    const o = opts || {};
+    const dungeonId = o.dungeonId || state.dungeonId || 'shibuya';
+    if (dungeonId === 'fushimi') {
+      const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+        ? window.ShibuyaDungeon.getDungeonDef('fushimi') : null;
+      const defaultToast = (dDef && dDef.entrance && dDef.entrance.returnToast)
+        || '교토 후시미 도리이 터널 앞(던전 입구)으로 돌아왔습니다.';
+      enterZone('kyoto', { from: 'dungeon', toast: o.toast || defaultToast });
+      return;
+    }
+    enterOutskirts(o.toast ? { from: 'dungeon', toast: o.toast } : { from: 'dungeon' });
+  }
+
   function openDungeonElevatorModal(opts) {
     const fromInside = Boolean(opts && opts.fromInside);
+    const dungeonId = (opts && opts.dungeonId) || (fromInside ? state.dungeonId : 'shibuya') || 'shibuya';
     const currentFloor = fromInside ? (Number(opts && opts.currentFloor) || state.dungeonFloor || 1) : null;
     if (ensureRpgThen(() => openDungeonElevatorModal(opts), true)) return;
+    if (dungeonId !== 'shibuya' && !window.ShibuyaDungeon) {
+      const dZone = getZoneDef('dungeon');
+      if (dZone && lazyGateZone(dZone, () => openDungeonElevatorModal(opts))) return;
+    }
     const dialog = document.getElementById('elevator-dialog');
     const body = document.getElementById('elevator-dialog-body');
     if (!dialog || !body) {
-      enterDungeon(1);
+      enterDungeon(1, { dungeonId });
       return;
     }
-    const unlocked = window.KotobaRpg && window.KotobaRpg.state
-      ? window.KotobaRpg.state.unlockedElevators : [1];
-    const plan = elevatorChoicePlan(unlocked, { fromInside, currentFloor });
+    const titleEl = dialog.querySelector('h2, .dialog-title, header strong, header span');
+    if (titleEl) {
+      titleEl.textContent = dungeonId === 'fushimi' ? '후시미 지하 회랑 엘리베이터' : '지하 미궁 엘리베이터';
+    }
+    const unlocked = window.KotobaRpg && window.KotobaRpg.getDungeonProgress
+      ? window.KotobaRpg.getDungeonProgress(dungeonId).unlockedElevators
+      : (window.KotobaRpg && window.KotobaRpg.state ? window.KotobaRpg.state.unlockedElevators : [1]);
+    const elevFloors = elevatorFloorsForDungeon(dungeonId);
+    const plan = elevatorChoicePlan(unlocked, { fromInside, currentFloor, elevatorFloors: elevFloors, dungeonId });
     const esc = (s) => (Study && Study.escapeHtml ? Study.escapeHtml(s) : String(s == null ? '' : s));
-    const getBiome = (f) => (window.KotobaRpgData && window.KotobaRpgData.getBiomeForFloor
-      ? window.KotobaRpgData.getBiomeForFloor(f) : { nameKo: '' });
+    const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+      ? window.ShibuyaDungeon.getDungeonDef(dungeonId) : null;
+    const getBiome = (f) => (window.ShibuyaDungeon && window.ShibuyaDungeon.getBiomeForFloor
+      ? window.ShibuyaDungeon.getBiomeForFloor(f, dungeonId)
+      : (window.KotobaRpgData && window.KotobaRpgData.getBiomeForFloor
+        ? window.KotobaRpgData.getBiomeForFloor(f) : { nameKo: '' }));
     const note = fromInside
       ? `현재 ${plan.currentFloor}층 · 해금한 층이나 지상 입구로 이동할 수 있어요.`
       : '이동할 층을 선택하세요. 해금한 엘리베이터 층으로 바로 내려갈 수 있어요.';
     const rows = plan.floors.map((item) => {
       const b = getBiome(item.floor);
-      const isBoss = item.floor === 10 || item.floor === 20;
+      const isBoss = dDef && dDef.bossFloors
+        ? !!dDef.bossFloors[item.floor]
+        : (dungeonId === 'fushimi' ? item.floor === 15 : (item.floor === 10 || item.floor === 20));
       const tag = item.isCurrent ? '현재 층'
         : !item.unlocked ? '잠김'
         : item.floor === 1 ? '입구'
@@ -6234,8 +6309,9 @@
         + `<span class="elevator-floor-tag">${esc(tag)}</span>`
         + '</button>';
     }).join('');
+    const surfaceLabel = dungeonId === 'fushimi' ? '후시미 입구로 올라가기' : '지상 입구로 올라가기';
     const surfaceBtn = plan.canReturnToSurface
-      ? `<button type="button" class="btn-primary-sm elevator-surface-btn" data-action="surface">${ico('door')} 지상 입구로 올라가기</button>`
+      ? `<button type="button" class="btn-primary-sm elevator-surface-btn" data-action="surface">${ico('door')} ${surfaceLabel}</button>`
       : '';
     body.innerHTML = `<p class="elevator-dialog-note">${esc(note)}</p><div class="elevator-floor-list">${rows}</div>${surfaceBtn}`;
     body.querySelectorAll('.elevator-floor-btn').forEach((btn) => {
@@ -6245,7 +6321,7 @@
         if (!entry || !entry.unlocked || entry.isCurrent) return;
         Sound.ui();
         if (dialog.open) dialog.close();
-        enterDungeon(f, entry.viaElevator ? { viaElevator: true } : undefined);
+        enterDungeon(f, { dungeonId, viaElevator: !!entry.viaElevator });
       });
     });
     const surf = body.querySelector('.elevator-surface-btn');
@@ -6253,7 +6329,8 @@
       surf.addEventListener('click', () => {
         Sound.ui();
         if (dialog.open) dialog.close();
-        enterOutskirts({ from: 'dungeon' });
+        if (dungeonId === 'shibuya') enterOutskirts({ from: 'dungeon' });
+        else returnFromDungeon({ dungeonId });
       });
     }
     if (!dialog.open) dialog.showModal();
@@ -6287,32 +6364,41 @@
   }
 
   function enterDungeon(floorNum, opts) {
-    const f = Math.max(1, Math.min(20, Number(floorNum) || 1));
-    const nextOpts = opts && opts.viaElevator ? { viaElevator: true } : undefined;
+    const dungeonId = (opts && opts.dungeonId) || 'shibuya';
+    const maxFl = dungeonId === 'fushimi' ? 15 : 20;
+    const f = Math.max(1, Math.min(maxFl, Number(floorNum) || 1));
+    const nextOpts = { dungeonId, viaElevator: !!(opts && opts.viaElevator) };
     enterZone('dungeon', {
+      dungeonId,
       dungeonFloor: f,
       build: (grp) => {
         const info = window.ShibuyaDungeon.enterFloor(grp, fxLayer, f, nextOpts);
-        state.dungeonFloor = f;
+        state.dungeonId = info.dungeonId || dungeonId;
+        state.dungeonFloor = info.floor || f;
         state.dungeonBossFloor = !!info.isBossFloor;
         state.dungeonBossPos = null;
         const dTheme = info.theme || info.biome;
+        const dTitle = info.dungeonNameKo || '지하 미궁';
+        const exitTitle = (info.dungeonDef && info.dungeonDef.entrance && info.dungeonDef.entrance.exitTitle)
+          || '지상 던전 입구로 귀환';
         return {
           info,
           spawnPos: info.spawnPos,
           spawnYaw: Math.PI,
           overrides: {
-            dungeonFloor: f,
+            dungeonId: state.dungeonId,
+            dungeonFloor: state.dungeonFloor,
             bossFloor: !!info.isBossFloor,
             showBossHud: !!info.isBossFloor,
+            exitTitle,
             lighting: {
               fogColor: dTheme.fog != null ? dTheme.fog : info.biome.fogColor,
               signWarmColor: dTheme.accent != null ? dTheme.accent : info.biome.accentColor
             },
-            questLabel: info.objective || `지하 미궁 ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})`,
+            questLabel: info.objective || `${dTitle} ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})`,
             toast: info.floorEvent === 'storm'
               ? `언령 폭풍! 이 층은 ¥ 드롭 2배 — ${info.objective || ''}`
-              : `지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`,
+              : `${dTitle} ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`,
             toastDuration: 3600
           }
         };
@@ -7203,7 +7289,7 @@
       state.ougi = sessionSnap.ougi;
       pendingSessionRestore = sessionSnap;
       if (sessionSnap.zone === 'outskirts') { returnToWorld(); enterOutskirts(); }
-      else if (sessionSnap.zone === 'dungeon') { returnToWorld(); enterDungeon(sessionSnap.floor); }
+      else if (sessionSnap.zone === 'dungeon') { returnToWorld(); enterDungeon(sessionSnap.floor, { dungeonId: sessionSnap.dungeonId || 'shibuya' }); }
       else if (sessionSnap.zone === 'interior') {
         const shop = Study && Study.db && Study.db.shops
           ? Study.db.shops.find((sh) => sh.id === sessionSnap.shopId) : null;
@@ -7692,20 +7778,33 @@
     }
     if (it.kind === 'dungeon_exit') {
       Sound.ui();
-      enterOutskirts({ from: 'dungeon' });
+      if (state.dungeonId && state.dungeonId !== 'shibuya') returnFromDungeon();
+      else enterOutskirts({ from: 'dungeon' });
       return;
     }
     if (it.kind === 'dungeon_ladder') {
       Sound.ui();
-      if (it.nextFloor > 20) {
-        enterOutskirts({ from: 'dungeon', toast: '축하합니다! 시부야 지하 미궁 20층을 모두 제패했습니다!' });
+      const dId = it.dungeonId || state.dungeonId || 'shibuya';
+      const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+        ? window.ShibuyaDungeon.getDungeonDef(dId) : null;
+      const maxFl = (dDef && dDef.floorCount) || (dId === 'fushimi' ? 15 : 20);
+      if (it.nextFloor > maxFl) {
+        if (dId !== 'shibuya') {
+          returnFromDungeon({
+            dungeonId: dId,
+            toast: (dDef && dDef.rewards && dDef.rewards.clearToast) || '축하합니다! 교토 후시미 지하 회랑 15층을 모두 제패했습니다!'
+          });
+        } else {
+          enterOutskirts({ from: 'dungeon', toast: '축하합니다! 시부야 지하 미궁 20층을 모두 제패했습니다!' });
+        }
       } else {
-        enterDungeon(it.nextFloor);
+        enterDungeon(it.nextFloor, { dungeonId: dId });
       }
       return;
     }
     if (it.kind === 'dungeon_chest') {
       Sound.ui();
+      const dId = it.dungeonId || state.dungeonId || 'shibuya';
       withUI((ui) => ui.openDungeonQuizModal({
         title: it.special ? '보스 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
         icon: 'gift',
@@ -7713,19 +7812,29 @@
         onSuccess: () => {
           if (window.ShibuyaDungeon) window.ShibuyaDungeon.markChestOpened();
           const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
+          const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+            ? window.ShibuyaDungeon.getDungeonDef(dId) : null;
+          const rew = (dDef && dDef.rewards) || {};
           const chestMult = ((window.KotobaRpgData && window.KotobaRpgData.BALANCE
             && window.KotobaRpgData.BALANCE.CHEST_YEN_MULT) || 0.4)
             * (window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult ? window.ShibuyaDungeon.getFarmMult() : 1);
-          const yenBonus = Math.round(((it.special ? 4500 : 1800) + floor * 250) * chestMult);
+          const rawChestYen = dId === 'shibuya'
+            ? ((it.special ? 4500 : 1800) + floor * 250)
+            : ((it.special ? (rew.specialChestBaseYen || 5000) : (rew.chestBaseYen || 2000)) + floor * (rew.chestFloorYen || 260));
+          const yenBonus = Math.round(rawChestYen * chestMult);
+          const mainItem = rew.chestItem || 'kotodama_stone';
+          const bonusItem = rew.specialBonusItem || 'kaifuku_yaku';
           if (Study) Study.awardReward({ xp: 25, stamps: 1, yen: yenBonus });
           if (window.KotobaRpg) {
-            window.KotobaRpg.recordGather('kotodama_stone', it.special ? 3 : 1);
+            window.KotobaRpg.recordGather(mainItem, it.special ? 3 : 1);
             // Cycle 12: recovery potion only from special (boss/treasure) chests.
-            if (it.special) window.KotobaRpg.addItem('kaifuku_yaku', 1);
-            if (window.KotobaRpg.noteChestOpened) window.KotobaRpg.noteChestOpened(floor);
+            if (it.special) window.KotobaRpg.addItem(bonusItem, 1);
+            if (window.KotobaRpg.noteChestOpened) window.KotobaRpg.noteChestOpened(floor, dId);
           }
+          const mainMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[mainItem];
+          const bonusMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[bonusItem];
           Sound.levelUp();
-          showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · 言霊石${it.special ? ' · 回復薬' : ''} 획득!`);
+          showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · ${(mainMeta && mainMeta.nameJa) || '言霊石'}${it.special ? ` · ${(bonusMeta && bonusMeta.nameJa) || '回復薬'}` : ''} 획득!`);
           updateHudBars();
         },
         onFail: () => showToast('상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요!')
@@ -7734,15 +7843,16 @@
     }
     if (it.kind === 'dungeon_elevator') {
       Sound.ui();
+      const dId = it.dungeonId || state.dungeonId || 'shibuya';
       if (it.unlocked) {
-        openDungeonElevatorModal({ fromInside: true, currentFloor: it.floor || state.dungeonFloor });
+        openDungeonElevatorModal({ fromInside: true, currentFloor: it.floor || state.dungeonFloor, dungeonId: dId });
       } else {
         withUI((ui) => ui.openDungeonQuizModal({
           title: `${it.floor}층 엘리베이터 봉인 해제 (3문제)`,
           icon: 'bolt',
           count: 3,
           onSuccess: () => {
-            if (window.KotobaRpg) window.KotobaRpg.unlockElevator(it.floor);
+            if (window.KotobaRpg) window.KotobaRpg.unlockElevator(it.floor, dId);
             if (window.ShibuyaDungeon) window.ShibuyaDungeon.markElevatorUnlocked();
             Sound.levelUp();
             showToast(`${it.floor}층 엘리베이터 영구 해금 완료! 이제 언제든 ${it.floor}층으로 직통 이동할 수 있습니다!`);
@@ -7756,6 +7866,20 @@
       Sound.ui();
       const target = it.portal.targetZone;
       const from = it.portal.from || state.mode;
+      if (target === 'dungeon') {
+        const dId = it.portal.dungeonId || 'shibuya';
+        if (ensureRpgThen(() => triggerInteract(it), true)) return;
+        const unlocked = window.KotobaRpg && window.KotobaRpg.getDungeonProgress
+          ? window.KotobaRpg.getDungeonProgress(dId).unlockedElevators
+          : (window.KotobaRpg && window.KotobaRpg.state ? window.KotobaRpg.state.unlockedElevators : [1]);
+        const plan = elevatorChoicePlan(unlocked, { fromInside: false, dungeonId: dId, elevatorFloors: elevatorFloorsForDungeon(dId) });
+        if (plan.shouldPromptOnEntrance) {
+          openDungeonElevatorModal({ fromInside: false, dungeonId: dId });
+        } else {
+          enterDungeon(1, { dungeonId: dId });
+        }
+        return;
+      }
       if (it.portal.shinkansenTransition && target === 'world') {
         runTrainTransition('to_shibuya_from_kyoto', () => returnToWorld({ from, useDoorFade: false }));
       } else if (it.portal.trainTransition && target === 'world') {
@@ -7811,6 +7935,7 @@
   });
   btnExitMode.addEventListener('click', () => {
     if (state.mode === 'interior') exitShop();
+    else if (state.mode === 'dungeon' && state.dungeonId && state.dungeonId !== 'shibuya') returnFromDungeon();
     else if (state.mode === 'dungeon') enterOutskirts({ from: 'dungeon' });
     else {
       const def = getZoneDef(state.mode);
@@ -10708,6 +10833,7 @@
     getZones: () => Zones,
     enterOutskirts,
     enterDungeon,
+    returnFromDungeon,
     travelToAsakusa,
     triggerAsakusaStation,
     travelToKyoto,

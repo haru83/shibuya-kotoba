@@ -2,8 +2,8 @@
 // Lazy-loaded via KotobaZones + KotobaLazy when unlocking/entering zone 'kyoto'.
 // Features:
 //   - Landmarks: Gion Machiya wooden lattice street (6 virtual shops, zero real brands),
-//     Fushimi Inari red Senbon Torii tunnel entrance + fox statues (scenic shrine landmark;
-//     Fushimi Underground Corridor 15F dungeon is NOT implemented in Phase 3),
+//     Fushimi Inari red Senbon Torii tunnel entrance + fox statues + Fushimi Underground Corridor
+//     (후시미 지하 회랑 15F dungeon portal at the north end of the torii tunnel, cycle 311),
 //     Kagetsu Ryokan & East Moss Garden brook footbridge, Uji Matcha Tea House,
 //     Kotoba Kimono Rental (cycle 305 clothing shop category), Arashiyama-inspired Bamboo Forest
 //   - Calm wood brown / moss green / evening lantern amber palette (distinct from Shibuya/Harajuku/Asakusa)
@@ -28,6 +28,16 @@
 
   const STATION_EXIT = { x: 0, z: 46 };
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
+  // Cycle 311: Fushimi Underground Corridor 15F dungeon entrance at north end of Senbon Torii tunnel
+  const FUSHIMI_DUNGEON_ENTRANCE = { x: 0, z: -55.0 };
+  const FUSHIMI_DUNGEON_RETURN = { x: 0, z: -50.0, yaw: 0 };
+
+  function spawnFor(from) {
+    if (from === 'dungeon' || from === 'fushimi') {
+      return { x: FUSHIMI_DUNGEON_RETURN.x, z: FUSHIMI_DUNGEON_RETURN.z, yaw: FUSHIMI_DUNGEON_RETURN.yaw };
+    }
+    return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
+  }
 
   // Landmark reference coordinates
   const GION_GATE_POS = { x: 0, z: 27 };
@@ -1926,7 +1936,7 @@
     }
   }
 
-  function enter(group, fxLayer) {
+  function enter(group, fxLayer, opts) {
     clear(group);
     active = true;
 
@@ -2012,6 +2022,53 @@
       }
     });
     portals.push(pShibuya);
+
+    // 4b. North Fushimi Underground Corridor 15F Dungeon Portal (cycle 311; 5 meshes, 0 GLBs)
+    const dngBaseMat = new THREE.MeshToonMaterial({ color: 0x261717, gradientMap: grad });
+    const dngRimMat = new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad });
+    const dngStairMesh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 2.2), dngBaseMat);
+    dngStairMesh.position.set(FUSHIMI_DUNGEON_ENTRANCE.x, 0.11, FUSHIMI_DUNGEON_ENTRANCE.z);
+    const dngArchL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.4, 0.42), dngRimMat);
+    dngArchL.position.set(FUSHIMI_DUNGEON_ENTRANCE.x - 1.45, 1.2, FUSHIMI_DUNGEON_ENTRANCE.z - 0.6);
+    const dngArchR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.4, 0.42), dngRimMat);
+    dngArchR.position.set(FUSHIMI_DUNGEON_ENTRANCE.x + 1.45, 1.2, FUSHIMI_DUNGEON_ENTRANCE.z - 0.6);
+    const dngPad = new THREE.Mesh(
+      new THREE.CircleGeometry(1.85, 24),
+      new THREE.MeshBasicMaterial({ color: 0xd94826, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+    );
+    dngPad.rotation.x = -Math.PI / 2;
+    dngPad.position.set(FUSHIMI_DUNGEON_ENTRANCE.x, 0.07, FUSHIMI_DUNGEON_ENTRANCE.z + 0.5);
+    const dngRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.65, 2.02, 26),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+    );
+    dngRing.rotation.x = -Math.PI / 2;
+    dngRing.position.set(FUSHIMI_DUNGEON_ENTRANCE.x, 0.09, FUSHIMI_DUNGEON_ENTRANCE.z + 0.5);
+    group.add(dngStairMesh, dngArchL, dngArchR, dngPad, dngRing);
+
+    const pFushimiDungeon = {
+      id: 'enter_fushimi_dungeon',
+      targetZone: 'dungeon',
+      dungeonId: 'fushimi',
+      from: 'kyoto',
+      x: FUSHIMI_DUNGEON_ENTRANCE.x,
+      z: FUSHIMI_DUNGEON_ENTRANCE.z,
+      r: 4.0,
+      jpLabel: '地下回廊',
+      subLabel: '후시미 지하 회랑 (15층)',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('flame')}</span><span class="nb-name">伏見地下回廊 (후시미 지하 회랑 15F)</span><span class="nb-title">교토 던전 입장</span>`
+      )
+    };
+    pFushimiDungeon.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pFushimiDungeon });
+      }
+    });
+    portals.push(pFushimiDungeon);
 
     // 5. Kyoto Kimono Rental Clothing Shop Counter (cycle 305 clothing shop category; 0 extra 3D meshes)
     const openKyotoClothingShop = (shopCfg) => {
@@ -2109,9 +2166,10 @@
       maxTexturePx: 512
     };
 
+    const sp = spawnFor(opts && opts.from);
     return {
-      spawnPos: { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z },
-      spawnYaw: ENTRY_SPAWN.yaw
+      spawnPos: { x: sp.x, z: sp.z },
+      spawnYaw: sp.yaw
     };
   }
 
@@ -2208,9 +2266,9 @@
       (27 / (WORLD_HALF_Z * 2)) * h
     );
 
-    // Return Shinkansen station portal
+    // Portals (Shinkansen station blue, Fushimi dungeon vermilion-gold)
     for (const p of portals) {
-      ctx.fillStyle = '#1d4ed8';
+      ctx.fillStyle = p.id === 'enter_fushimi_dungeon' ? '#ea580c' : '#1d4ed8';
       ctx.strokeStyle = '#fde68a';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -2399,6 +2457,9 @@
     getCompletedNpcCount,
     hideLabels,
     showLabels,
+    FUSHIMI_DUNGEON_ENTRANCE,
+    FUSHIMI_DUNGEON_RETURN,
+    spawnFor,
     // Shinkansen unlock quest APIs (also stub-testable)
     SHINKANSEN_TICKET_LESSON,
     isKyotoUnlocked,
@@ -2409,6 +2470,8 @@
     getMetadata: () => ({
       entrySpawn: { ...ENTRY_SPAWN },
       exitPortal: { ...STATION_EXIT },
+      fushimiDungeonEntrance: { ...FUSHIMI_DUNGEON_ENTRANCE },
+      fushimiDungeonReturn: { ...FUSHIMI_DUNGEON_RETURN },
       bounds: { minX: PLAY_MIN_X, maxX: PLAY_MAX_X, minZ: PLAY_MIN_Z, maxZ: PLAY_MAX_Z },
       landmarks: {
         gionGate: { ...GION_GATE_POS },
@@ -2420,7 +2483,7 @@
       },
       shops: KYOTO_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
       clothingShopIds: ['ky_kimono_shop'],
-      dungeonImplemented: false,
+      dungeonImplemented: true,
       npcs: KYOTO_NPCS.map((n) => ({
         id: n.id, grade: n.grade, name: n.name, role: n.role, titleKo: n.titleKo,
         x: n.x, z: n.z,
