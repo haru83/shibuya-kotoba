@@ -11,7 +11,7 @@
 //     tea ceremony, kimono fitting, Kyoto euphemisms + explanations; 4 role-matched keigo lessons)
 //   - 18 Kyoto-only pedestrian lines + 4 bump lines (zero overlap with Shibuya/Harajuku/Asakusa)
 //   - Shinkansen Ticket Unlock Quest (指定席/自由席/のぞみ/片道/往復/特急券) & pure unlock helpers
-//   - Audio uses TTS fallback (audio: null / audioFiles: null) ready for future voice recording
+//   - Dedicated recorded Kyoto voices (18 ped + 4 bump + 8 custom lessons + Shinkansen quest = 50 MP3s)
 //   - 0 new GLB files, canvas textures <= 512px, instanced repeating props within draw-call budget
 (function () {
   'use strict';
@@ -38,133 +38,133 @@
   const KIMONO_COUNTER_POS = { x: -5.6, z: 3.6 };
 
   // 18 Dedicated Kyoto-only pedestrian chat lines (zero overlap with
-  // Shibuya, Harajuku, or Asakusa pools). Audio uses TTS fallback (null).
+  // Shibuya, Harajuku, or Asakusa pools).
   const KYOTO_PED_LINES = [
     {
       id: 'ky_ped_01',
       jp: '祇園の石畳に夕方の行灯がともると、とても落ち着いた雰囲気ですね。',
       pronunciation: 'ぎおんのいしだたみにゆうがたのあんどんがともると、とてもおちついたふんいきですね。',
       ko: '기온 돌바닥에 저녁 등롱이 켜지면 참 차분한 분위기가 나네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_01.mp3'
     },
     {
       id: 'ky_ped_02',
       jp: '伏見稲荷の赤い千本鳥居、奥までずっと続いていて圧巻ですね！',
       pronunciation: 'ふしみいなりのあかいせんぼんとりい、おくまでずっとつづいていてあっかんですね！',
       ko: '후시미이나리의 붉은 천본 도리이, 안쪽까지 끝없이 이어져 있어서 압권이네요!',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_02.mp3'
     },
     {
       id: 'ky_ped_03',
       jp: '京都の町家は木の格子が細かくて、見るだけで心が和みます。',
       pronunciation: 'きょうとのまちやはきのこうしがこまかくて、みるだけでこころがなごみます。',
       ko: '교토 마치야는 나무 격자가 섬세해서 보기만 해도 마음이 편안해져요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_03.mp3'
     },
     {
       id: 'ky_ped_04',
       jp: '西の竹林からサラサラと葉が揺れる音が聞こえて心地よいですね。',
       pronunciation: 'にしのちくりんからサラサラとはがゆれるおとがきこえてここちよいですね。',
       ko: '서쪽 대나무 숲에서 사각사각 잎사귀 흔들리는 소리가 들려서 기분이 좋네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_04.mp3'
     },
     {
       id: 'ky_ped_05',
       jp: '宇治抹茶と季節の和菓子をいただきながら、苔庭を眺めたいです。',
       pronunciation: 'うじまっちゃときせつのわがしをいただきながら、こけにわをながめたいです。',
       ko: '우지 말차와 계절 화과자를 먹으면서 이끼 정원을 바라보고 싶어요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_05.mp3'
     },
     {
       id: 'ky_ped_06',
       jp: '東京からのぞみ号に乗ったら、京都まであっという間でしたね！',
       pronunciation: 'とうきょうからのぞみごうにのったら、きょうとまであっというまでしたね！',
       ko: '도쿄에서 노조미호를 타니 교토까지 금세 도착했네요!',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_06.mp3'
     },
     {
       id: 'ky_ped_07',
       jp: '花見小路で舞妓さんをお見かけしても、静かに見守るのがマナーですよ。',
       pronunciation: 'はなみこうじでまいこさんをおみかけしても、しずかにみまもるのがマナーですよ。',
       ko: '하나미코지에서 마이코를 마주쳐도 조용히 지켜보는 게 예절이에요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_07.mp3'
     },
     {
       id: 'ky_ped_08',
       jp: '老舗旅館の女将さんは、本当に美しい敬語でお迎えくださいますね。',
       pronunciation: 'しにせりょかんのおかみさんは、ほんとうにうつくしいけいごでおむかえくださいますね。',
       ko: '노포 료칸의 오카미님은 정말 아름다운 경어로 맞이해 주시네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_08.mp3'
     },
     {
       id: 'ky_ped_09',
       jp: '京都の言葉はやわらかくて、「おこしやす」と聞くと旅の実感が湧きます。',
       pronunciation: 'きょうとのことばはやわらかくて、「おこしやす」ときくとたびのじっかんがわきます。',
       ko: '교토 말씨는 부드러워서 "오코시야스"라고 들으면 여행 온 실감이 나요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_09.mp3'
     },
     {
       id: 'ky_ped_10',
       jp: '小川に架かる木の橋と苔の緑が、京都らしい静けさですね。',
       pronunciation: 'おがわにかかるきのはしとこけのみどりが、きょうとらしいしずけさですね。',
       ko: '개울 위에 놓인 나무 다리와 이끼 초록빛이 교토다운 고즈넉함이네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_10.mp3'
     },
     {
       id: 'ky_ped_11',
       jp: '茶道庵でお茶を一服いただく前に、一礼する所作が素敵ですね。',
       pronunciation: 'さどうあんでおちゃをいっぷくいただくまえに、いちれいするしょさがすてきですね。',
       ko: '다도암에서 차 한 잔을 받기 전에 가볍게 인사하는 몸가짐이 멋지네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_11.mp3'
     },
     {
       id: 'ky_ped_12',
       jp: '落ち着いた色合いの着物を借りて、竹林の小道を散歩しましょうか。',
       pronunciation: 'おちついたいろあいのきものをかりて、ちくりんのこみちをさんぽしましょうか。',
       ko: '차분한 색감의 기모노를 빌려서 대나무 숲 오솔길을 산책해 볼까요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_12.mp3'
     },
     {
       id: 'ky_ped_13',
       jp: '伏見の狐の像には、赤い前掛けが丁寧に結ばれていますね。',
       pronunciation: 'ふしみのきつねのぞうには、あかいまえかけがていねいにむすばれていますね。',
       ko: '후시미 여우 석상에는 붉은 턱받이가 정성스레 묶여 있네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_13.mp3'
     },
     {
       id: 'ky_ped_14',
       jp: '京都の甘味処で、わらび餅とほうじ茶を味わって帰りたいなあ。',
       pronunciation: 'きょうとのかんみどころで、わらびもちとほうじちゃをあじわってかえりたいなあ。',
       ko: '교토 화과자점에서 와라비모치와 호지차를 맛보고 돌아가고 싶네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_14.mp3'
     },
     {
       id: 'ky_ped_15',
       jp: '古い京扇子や清水焼を眺めていると、職人の技に感心しますね。',
       pronunciation: 'ふるいきょうせんすやきよみずやきをながめていると、しょくにんのわざにかんしんしますね。',
       ko: '고풍스러운 교토 부채와 기요미즈 도자기를 구경하니 장인의 솜씨에 감탄하게 돼요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_15.mp3'
     },
     {
       id: 'ky_ped_16',
       jp: '京都では遠回しな言い方にも、相手を気遣う心が込められているそうです。',
       pronunciation: 'きょうとではとおまわしないいかたにも、あいてをきづかうこころがこめられているそうです。',
       ko: '교토에서는 완곡한 말투에도 상대를 배려하는 마음이 담겨 있다고 해요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_16.mp3'
     },
     {
       id: 'ky_ped_17',
       jp: '帰りの新幹線は指定席を取っておいたので、窓側でゆっくり休めます。',
       pronunciation: 'かえりのしんかんせんはしていせきをとっておいたので、まどがわでゆっくりやすめます。',
       ko: '돌아가는 신칸센은 지정석을 잡아 두어서 창가에서 느긋하게 쉴 수 있어요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_17.mp3'
     },
     {
       id: 'ky_ped_18',
       jp: '苔むした石灯籠に灯る明かりが、古都の夕暮れを優しく照らしています。',
       pronunciation: 'こけむしたいしどうろうにともるあかりが、ことのゆうぐれをやさしくてらしています。',
       ko: '이끼 낀 석등에 켜진 불빛이 고도의 저녁놀을 부드럽게 비추고 있어요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_ped_18.mp3'
     }
   ];
 
@@ -175,28 +175,28 @@
       jp: 'あら、すみません！祇園の格子戸に見とれてしまいました。',
       pronunciation: 'あら、すみません！ぎおんのこうしどにみとれてしまいました。',
       ko: '어머, 죄송합니다! 기온 격자문에 넋을 잃고 보고 있었네요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_bump_01.mp3'
     },
     {
       id: 'ky_bump_02',
       jp: '大変失礼いたしました。お怪我はございませんか？',
       pronunciation: 'たいへんしつれいいたしました。おけがはございませんか？',
       ko: '대단히 실례했습니다. 다치신 곳은 없으신가요?',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_bump_02.mp3'
     },
     {
       id: 'ky_bump_03',
       jp: 'あっ、申し訳ありません！抹茶の包み、無事でしたか？',
       pronunciation: 'あっ、もうしわけありません！まっちゃのつつみ、ぶじでしたか？',
       ko: '앗, 죄송합니다! 말차 꾸러미는 무사한가요?',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_bump_03.mp3'
     },
     {
       id: 'ky_bump_04',
       jp: '失礼いたしました！石畳は少し滑りやすいのでお気をつけくださいね。',
       pronunciation: 'しつれいいたしました！いしだたみはすこしすべりやすいのでおきをつけくださいね。',
       ko: '실례했습니다! 돌바닥이 조금 미끄러우니 조심하세요.',
-      audio: null
+      audio: 'assets/audio/kyoto/ky_bump_04.mp3'
     }
   ];
 
@@ -208,7 +208,12 @@
     title: '신칸센 매표소: 교토행 노조미 표 사기',
     category: 'hospitality',
     level: 2,
-    audioFiles: null,
+    audioFiles: [
+      'assets/audio/kyoto/ky_quest_shinkansen_ticket_t1.mp3',
+      'assets/audio/kyoto/ky_quest_shinkansen_ticket_t2.mp3',
+      'assets/audio/kyoto/ky_quest_shinkansen_ticket_t3.mp3',
+      'assets/audio/kyoto/ky_quest_shinkansen_ticket_t4.mp3'
+    ],
     dialogue: [
       {
         speaker: '승객',
@@ -273,7 +278,6 @@
   // 8 Dedicated Kyoto Custom Lessons (advanced keigo sonkeigo/kenjougo,
   // ryokan hospitality, tea ceremony, kimono rental, Kyoto euphemisms + explanations,
   // Fushimi shrine worship, Uji matcha tea house, bamboo forest seasons).
-  // audioFiles: null -> TTS fallback until dedicated Kyoto voice recording pass.
   const CUSTOM_LESSONS = {
     ky_lesson_ryokan_okami: {
       id: 'ky_lesson_ryokan_okami',
@@ -281,7 +285,11 @@
       title: '카게츠 료칸: 오카미의 영접과 존경어·겸양어 심화',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_ryokan_okami_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_ryokan_okami_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_ryokan_okami_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '료칸 오카미',
@@ -337,7 +345,11 @@
       title: '정심 다도암: 一期一会와 다실의 예절 표현',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_tea_ceremony_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_tea_ceremony_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_tea_ceremony_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '다도 선생',
@@ -388,7 +400,11 @@
       title: '코토바 기모노 대여점: 기모노 선택과 존경어 「お召しになる」',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_kimono_rental_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_kimono_rental_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_kimono_rental_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '기모노 대여 직원',
@@ -439,7 +455,11 @@
       title: '기온의 마이코: 교토 완곡 표현 「ぶぶ漬け」 맛보기와 해설',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_maiko_euphemism_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_maiko_euphemism_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_maiko_euphemism_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '마이코',
@@ -495,7 +515,11 @@
       title: '후시미 신사 무녀: 천본 도리이 참배와 신사 경어',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_fushimi_miko_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_fushimi_miko_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_fushimi_miko_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '후시미 신사 무녀',
@@ -551,7 +575,11 @@
       title: '이끼정원 찻집: 우지 말차 주문과 겸양어 「拝見·頂戴·申し上げる」',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_teahouse_kenjougo_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_teahouse_kenjougo_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_teahouse_kenjougo_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '찻집 주인',
@@ -607,7 +635,11 @@
       title: '교토 인력거: 대나무 숲과 사계절 풍정 안내',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_kyoto_rickshaw_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_kyoto_rickshaw_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_kyoto_rickshaw_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '교토 인력거꾼',
@@ -663,7 +695,11 @@
       title: '대나무 숲 쉼터: 교토 완곡 표현 심화와 배려의 말투',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_bamboo_euphemism_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_bamboo_euphemism_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_bamboo_euphemism_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '교토 지역 어르신',

@@ -7830,7 +7830,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // index.html or sw.js CORE_ASSETS), InstancedMesh usage, no hardcoded enterKyoto,
 // 10-14 NPCs with cycle 292 speaker-role coherence, Shinkansen unlock quest vocab/quiz,
 // cycle 305 kimono clothing shop registration, zero pedestrian overlap with Shibuya/
-// Harajuku/Asakusa, TTS fallback compatibility, and English i18n coverage.
+// Harajuku/Asakusa, Kyoto voice audio wiring & MP3 guard, and English i18n coverage.
 {
   const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
   const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
@@ -7863,6 +7863,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
   if (!kySrc.includes('playVoice(line.audio || null, line.jp')) {
     fatal.push('kyoto-system.js: ped listen button must call playVoice(line.audio || null, line.jp, ...)');
+  }
+  if (kySrc.includes('playVoice(null, line.jp')) {
+    fatal.push('kyoto-system.js: ped listen button still passes null instead of line.audio');
   }
   if (!studySrc.includes("ky_kimono_shop: ['clothing']")) {
     fatal.push('study-engine.js: Phase 3 Kyoto kimono shop (ky_kimono_shop) must be registered as clothing category');
@@ -8017,6 +8020,67 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         fatal.push(`locales/en.js: missing Phase 3 Kyoto key: ${key}`);
       }
     }
+
+    // Kyoto voice audio wiring guard (50 lines: 18 ped + 4 bump + 24 custom lesson turns +
+    // 4 Shinkansen unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
+    let kyAudioTotal = 0;
+    let kyAudioLinked = 0;
+    const kyMissingFiles = [];
+    const checkKyMp3 = (audioPath) => {
+      const fullPath = join(root, 'game', audioPath);
+      if (!existsSync(fullPath)) {
+        kyMissingFiles.push(audioPath);
+        fatal.push(`kyoto-system.js: missing MP3 on disk: ${audioPath}`);
+      } else if (statSync(fullPath).size <= 2500) {
+        kyMissingFiles.push(audioPath);
+        fatal.push(`kyoto-system.js: MP3 file too small (<=2500 bytes): ${audioPath}`);
+      }
+    };
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      kyAudioTotal++;
+      const expected = `assets/audio/kyoto/${line.id}.mp3`;
+      if (!line.audio) {
+        fatal.push(`kyoto-system.js: ${line.id} missing audio link (expected ${expected})`);
+      } else if (line.audio !== expected) {
+        fatal.push(`kyoto-system.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
+      } else {
+        kyAudioLinked++;
+        checkKyMp3(line.audio);
+      }
+    }
+    const checkKyLessonAudio = (lesson, label) => {
+      const turns = Array.isArray(lesson && lesson.dialogue) ? lesson.dialogue : [];
+      if (!Array.isArray(lesson && lesson.audioFiles) || lesson.audioFiles.length !== turns.length) {
+        fatal.push(`kyoto-system.js: ${label} ${lesson && lesson.id} audioFiles length ${Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles.length : 'missing'} !== ${turns.length}`);
+      }
+      for (let i = 0; i < turns.length; i++) {
+        kyAudioTotal++;
+        const expected = `assets/audio/kyoto/${lesson.id}_t${i + 1}.mp3`;
+        const audio = Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles[i] : null;
+        if (!audio) {
+          fatal.push(`kyoto-system.js: ${label} ${lesson.id} turn ${i + 1} missing audio link (expected ${expected})`);
+        } else if (audio !== expected) {
+          fatal.push(`kyoto-system.js: ${label} ${lesson.id} turn ${i + 1} audio link "${audio}" !== "${expected}"`);
+        } else {
+          kyAudioLinked++;
+          checkKyMp3(audio);
+        }
+      }
+    };
+    const seenKyLessons = new Set();
+    for (const npc of meta.npcs) {
+      const l = npc.customLesson;
+      if (!l || seenKyLessons.has(l.id)) continue;
+      seenKyLessons.add(l.id);
+      checkKyLessonAudio(l, 'custom lesson');
+    }
+    if (sq) {
+      checkKyLessonAudio(sq, 'Shinkansen quest lesson');
+    }
+    if (kyAudioTotal !== 50) {
+      fatal.push(`kyoto-system.js: expected 50 Kyoto voice lines (18 ped + 4 bump + 24 lesson turns + 4 Shinkansen turns), got ${kyAudioTotal}`);
+    }
+    console.log(`kyoto voices: ${kyAudioLinked}/${kyAudioTotal} audio links checked (${kyAudioLinked - kyMissingFiles.length}/${kyAudioTotal} MP3s on disk)`);
   } catch (e) {
     fatal.push(`kyoto: Phase 3 guard threw ${e && e.message}`);
   } finally {

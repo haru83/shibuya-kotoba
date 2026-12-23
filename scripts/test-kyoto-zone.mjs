@@ -271,7 +271,7 @@ const seenKyotoJp = new Set();
 
 for (const line of [...meta.pedLines, ...meta.bumpLines]) {
   assert.ok(line.id && line.jp && line.pronunciation && line.ko, `Ped line ${line.id} incomplete`);
-  assert.equal(line.audio, null, `Ped line ${line.id} uses TTS fallback (audio: null)`);
+  assert.equal(line.audio, `assets/audio/kyoto/${line.id}.mp3`, `Ped line ${line.id} wired to recorded Kyoto MP3`);
   assert.ok(!seenKyotoJp.has(line.jp), `Duplicate Kyoto ped line: ${line.jp}`);
   seenKyotoJp.add(line.jp);
   assert.ok(!shibuyaJp.has(line.jp), `Ped line overlaps Shibuya: ${line.jp}`);
@@ -292,7 +292,10 @@ assert.ok(dedicatedNpcs.length >= 6, `Expected >= 6 dedicated NPC lessons, got $
 function assertValidCustomLesson(l, expectedSpeaker) {
   assert.ok(l && l.id && l.title && l.completionKind === 'zoneLessons', `Lesson ${l && l.id} invalid`);
   assert.ok(Array.isArray(l.dialogue) && l.dialogue.length >= 3, `Lesson ${l.id} needs >= 3 turns`);
-  assert.equal(l.audioFiles, null, `Lesson ${l.id} uses TTS fallback (audioFiles: null)`);
+  assert.ok(Array.isArray(l.audioFiles) && l.audioFiles.length === l.dialogue.length, `Lesson ${l.id} audioFiles length must match dialogue turns`);
+  l.dialogue.forEach((_, idx) => {
+    assert.equal(l.audioFiles[idx], `assets/audio/kyoto/${l.id}_t${idx + 1}.mp3`, `Lesson ${l.id} turn ${idx + 1} audio link mismatch`);
+  });
   const speakers = l.dialogue.map((d) => d.speaker);
   if (expectedSpeaker) {
     assert.ok(speakers.includes(expectedSpeaker), `Lesson ${l.id} missing speaker role '${expectedSpeaker}'`);
