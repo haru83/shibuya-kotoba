@@ -6596,6 +6596,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 289 speaking-practice guard checked');
 }
 
+// Cycle 290: quiz furigana + explanation enrichment (user feedback).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const marker of ['function annotateKanjiHtml(text, showPitch)',
+    'function quizExplanationExtras(words, grammarPoints)',
+    'annotateKanjiHtml,', 'quizExplanationExtras,']) {
+    if (!engine.includes(marker)) fatal.push(`game/js/study-engine.js: cycle 290 marker missing ${marker}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!ui.includes('function quizHtml(text)')) {
+    fatal.push('game/js/study-ui.js: cycle 290 quizHtml helper missing');
+  }
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes('Study.annotateKanjiHtml(ch.jp')) {
+    fatal.push('game/js/game.js: cycle 290 choice annotation missing');
+  }
+  const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+  if (!en.includes('"주요 단어": "Key words"')) {
+    fatal.push('game/js/locales/en.js: cycle 290 entry missing 주요 단어');
+  }
+  console.log('cycle 290 quiz-furigana guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

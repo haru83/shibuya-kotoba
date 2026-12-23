@@ -18831,4 +18831,6 @@ window.KotobaLocales.en = {
 "거의 맞았어요. 들린 말:": "Almost. I heard:",
 "다르게 들렸어요:": "I heard something different:",
 "다시 해보세요.": "Try again.",
+"주요 단어": "Key words",
+"직역": "Literal",
 };

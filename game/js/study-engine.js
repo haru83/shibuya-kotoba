@@ -867,6 +867,202 @@
     }).join('');
   }
 
+
+  // Cycle 290 (user feedback): quiz surfaces rendered options,
+  // questions and explanations as plain text, so kanji in them had
+  // no furigana even though the headword prompts did (grammar
+  // options 276/400, keigo options 1,578, diary questions 617,
+  // anime options 78 carry kanji). Build a word->reading index
+  // from every aligned pair the game already ships (vocab/idiom/
+  // anime/diary headwords and examples, keigo dialogue alignment,
+  // grammar mono-ruby tokens) and annotate plain quiz text with
+  // longest-match ruby. Unknown kanji stay plain: no furigana
+  // beats wrong furigana (cycle 41 rule). Reading-test surfaces
+  // (review card front before reveal) never call this.
+  let kanjiIndexCache = null;
+  function kanjiReadingIndex() {
+    const pools = [db.vocab, db.idioms, db.grammar, db.keigo,
+      db.animeQuotes, db.diaries];
+    if (kanjiIndexCache
+      && kanjiIndexCache.pools.every((pool, i) => pool === pools[i])) {
+      return kanjiIndexCache.index;
+    }
+    const index = new Map();
+    const add = (word, reading) => {
+      const w = String(word || '').trim();
+      const r = String(reading || '').trim();
+      if (!w || !r || w === r || !KANJI_RE.test(w)) return;
+      if (!/^[ぁ-んァ-ヶー]+$/.test(r)) return;
+      if (!index.has(w)) index.set(w, r);
+    };
+    const addAligned = (text, pronunciation) => {
+      if (!text || !pronunciation) return;
+      const segs = alignRubySegments(text, pronunciation);
+      if (!segs) return;
+      // Segment-derived single-kanji readings are context-bound
+      // (解 = と in 解く, かい in 了解): only multi-char segments
+      // are safe dictionary entries. Authored headwords below may
+      // still be single kanji.
+      for (const seg of segs) {
+        if (seg.ruby && [...seg.text].length >= 2) add(seg.text, seg.ruby);
+      }
+    };
+    for (const v of db.vocab || []) {
+      add(v.word, v.reading);
+      addAligned(v.exampleJa, v.exampleReading);
+    }
+    for (const i of db.idioms || []) {
+      add(i.idiom, i.reading);
+      addAligned(i.exampleJa, i.exampleReading);
+    }
+    for (const q of db.animeQuotes || []) {
+      addAligned(q.quoteJa, q.quoteReading);
+      for (const v of q.vocabulary || []) add(v.word, v.reading);
+    }
+    for (const d of db.diaries || []) {
+      for (const t of d.contentJp || []) if (t.ruby) add(t.text, t.ruby);
+      for (const v of d.vocabulary || []) add(v.word, v.reading);
+    }
+    for (const g of db.grammar || []) {
+      const texts = [g.quiz && g.quiz.question,
+        ...(g.comparisonPoints || []).map((c) => c.exampleJa)];
+      for (const text of texts) {
+        for (const m of String(text || '')
+          .matchAll(/\[([^|\]]+)\|([^|\]\n]+)(?:\|(?:high|low))?\]/g)) {
+          add(m[1], m[2]);
+        }
+      }
+    }
+    for (const lesson of db.keigo || []) {
+      for (const line of lesson.dialogue || []) {
+        addAligned(line.text, line.pronunciation);
+      }
+      for (const v of lesson.vocab || []) {
+        add(v.word, v.reading || deriveKeigoReading(lesson, v));
+      }
+    }
+    // Authored word(reading) glosses inside quiz text itself
+    // (diary explanations are full of them) are exact entries.
+    const glossTexts = [];
+    for (const g of db.grammar || []) {
+      if (g.quiz) glossTexts.push(g.quiz.question, g.quiz.explanation);
+    }
+    for (const q of db.animeQuotes || []) {
+      if (q.quiz) glossTexts.push(q.quiz.question, q.quiz.explanation);
+    }
+    for (const d of db.diaries || []) {
+      for (const q of d.quiz || []) glossTexts.push(q.question, q.explanation);
+    }
+    for (const text of glossTexts) {
+      for (const m of String(text || '')
+        .matchAll(/([一-龯㐀-䶿々ヶぁ-んァ-ヶー]{1,10})\(([ぁ-んァ-ヶー]+)\)/g)) {
+        if ([...m[1]].length >= 2) add(m[1], m[2]);
+      }
+    }
+    // Standard readings for compounds the shipped data never
+    // aligns as a unit (quiz options are their only appearance).
+    const overrides = {
+      'お疲れ様': 'おつかれさま', '了解': 'りょうかい', '天才': 'てんさい',
+      '申す': 'もうす', '申し訳': 'もうしわけ', '紛失': 'ふんしつ',
+      '出産': 'しゅっさん', '喰らう': 'くらう', '厳しい': 'きびしい',
+      '申します': 'もうします', 'お先に': 'おさきに', '芸能人': 'げいのうじん',
+      '誠に': 'まことに', '喰らえ': 'くらえ'
+    };
+    for (const [w, r] of Object.entries(overrides)) index.set(w, r);
+    kanjiIndexCache = { pools, index };
+    return index;
+  }
+  function annotatePlainKanji(text, showPitch) {
+    const index = kanjiReadingIndex();
+    let out = '';
+    let i = 0;
+    while (i < text.length) {
+      let matched = null;
+      // Match may start with kana (お疲れ様, ご提案): try every
+      // position, but the candidate must contain kanji.
+      for (let len = Math.min(10, text.length - i); len >= 1; len--) {
+        const cand = text.slice(i, i + len);
+        if (!KANJI_RE.test(cand)) continue;
+        const reading = index.get(cand);
+        if (reading) { matched = { cand, reading }; break; }
+      }
+      if (matched) {
+        // Reading already spelled out right after, e.g. 渋谷(しぶや).
+        const after = text.slice(i + matched.cand.length,
+          i + matched.cand.length + matched.reading.length + 2);
+        if (after === `(${matched.reading})`
+          || after === `（${matched.reading}）`) {
+          out += escapeHtml(matched.cand);
+        } else {
+          out += buildRubyHtml(matched.cand, matched.reading, showPitch);
+        }
+        i += matched.cand.length;
+      } else {
+        out += escapeHtml(text[i]);
+        i++;
+      }
+    }
+    return out;
+  }
+  // Annotate plain quiz text (question / option / explanation).
+  // Mono-ruby markup [漢字|よみ] keeps its authored reading; the
+  // unmarked remainder gets index-based furigana.
+  function annotateKanjiHtml(text, showPitch) {
+    const str = String(text == null ? '' : text);
+    if (!KANJI_RE.test(str)) return escapeHtml(str);
+    const parts = str.split(/(\[[^|\]]+\|[^|\]\n]+(?:\|(?:high|low))?\])/g);
+    return parts.map((part) => {
+      if (/^\[[^|\]]+\|/.test(part)) return parseMonoRubyHtml(part, showPitch);
+      return annotatePlainKanji(part, showPitch);
+    }).join('');
+  }
+  // Cycle 290: explanation enrichment. Every quiz explanation now
+  // names the key words in the question (word + reading + meaning)
+  // and the grammar point it tests, assembled from the content
+  // data instead of hand-writing thousands of explanations.
+  function quizKeyWords(words, limit) {
+    const seen = new Set();
+    const rows = [];
+    for (const w of words || []) {
+      if (!w || !w.word || seen.has(w.word)) continue;
+      seen.add(w.word);
+      const reading = w.reading
+        || kanjiReadingIndex().get(String(w.word).trim()) || '';
+      rows.push(`${w.word}${reading && reading !== w.word ? `(${reading})` : ''}`
+        + `${w.meaning ? ` = ${w.meaning}` : ''}`);
+      if (rows.length >= (limit || 3)) break;
+    }
+    return rows;
+  }
+  function quizExplanationExtras(words, grammarPoints) {
+    const T = (str) => (typeof window !== 'undefined' && window.KotobaI18n)
+      ? window.KotobaI18n.t(str) : str;
+    const parts = [];
+    const keyWords = quizKeyWords(words, 3);
+    if (keyWords.length) {
+      parts.push(`${T('주요 단어')}: ${keyWords.join(' · ')}`);
+    }
+    for (const g of (grammarPoints || []).slice(0, 2)) {
+      if (!g) continue;
+      const rule = g.rule || g.pattern || g.title || '';
+      const expl = g.explanation || g.meaning || g.summary || '';
+      if (rule && expl) parts.push(`${T('문법 포인트')}: ${rule} — ${T(expl)}`);
+      else if (expl) parts.push(`${T('문법 포인트')}: ${T(expl)}`);
+    }
+    return parts.join(' ');
+  }
+  // Vocab entries from the global deck whose headword appears in
+  // the given texts (grammar questions name their key words but
+  // carry no vocab list of their own).
+  function vocabInTexts(texts, limit) {
+    const hay = (texts || []).filter(Boolean).join('\n');
+    if (!hay) return [];
+    return (db.vocab || [])
+      .filter((v) => v.word && v.word.length >= 2 && hay.includes(v.word))
+      .sort((a, b) => b.word.length - a.word.length)
+      .slice(0, limit || 3);
+  }
+
   function renderRubySegmentsHtml(segments, showPitch) {
     if (!Array.isArray(segments)) return '';
     let idx = 0;
@@ -7061,6 +7257,17 @@
       const g = lesson.grammarPoints[0];
       parts.push(T(`이 레슨의 핵심 표현 ${g.rule} — ${T(g.explanation)}`));
     }
+    // Cycle 290: always close with the lesson's key words (reading
+    // derived like the vocab chips) and grammar points, so the
+    // explanation teaches the words/grammar behind the answer.
+    const extras = quizExplanationExtras(
+      (lesson.vocab || []).map((v) => ({
+        word: v.word,
+        reading: v.reading || deriveKeigoReading(lesson, v),
+        meaning: v.meaning
+      })),
+      (lesson.grammarPoints || []).filter((g) => !(best && g === best)));
+    if (extras) parts.push(extras);
     return parts.join(' ');
   }
 
@@ -7087,7 +7294,7 @@
     // first, example translation only after a wrong pick — 69% of
     // example translations contain the answer meaning verbatim).
     const choices = shuffle([
-      { jp: target.meaning, kr: target.categoryLabel, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning} (복습 덱 등록!)` },
+      { jp: target.meaning, kr: target.categoryLabel, correct: true, reply: `해독 완료! 「${target.word}(${target.reading})」 = ${target.meaning}${target.exampleJa ? ` 예문: ${target.exampleJa} (${target.exampleKo})` : ''} (복습 덱 등록!)` },
       // Cycle 31: wrong reply must not reveal the answer (it made
       // click-anything -> read answer -> click answer a guaranteed
       // 3-click farm). The explanation stays on the correct reply.
@@ -7138,14 +7345,14 @@
         kr: '선택지',
         correct: idx === g.quiz.answerIndex,
         reply: idx === g.quiz.answerIndex
-          ? `정확합니다! ${g.quiz.explanation}`
+          ? `정확합니다! ${g.quiz.explanation} ${quizExplanationExtras(vocabInTexts([g.quiz.question, g.quiz.options[g.quiz.answerIndex]]), [{ rule: g.title, explanation: g.coreDifference || g.summary }])}`
           : '아쉬워요! 힌트를 보고 다시 골라 보세요.'
       }));
       return {
         kind: 'billboard',
         speaker: `GRAMMAR SCAN // ${g.level} · ${g.title}`,
         hint: g.tip || g.summary,
-        jpHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
+        jpHtml: annotateKanjiHtml(g.quiz.question, showPitch),
         tts: (g.quiz.question || '').replace(/\[([^|]+)\|([^\]]+)\]/g, '$2'),
         kr: g.summary,
         choices: shuffle(choices),
@@ -7165,7 +7372,7 @@
       const idm = pickRandom(db.idioms);
       const distractors = pickIdiomDistractors(idm, 3);
       const choices = shuffle([
-        { jp: idm.actualMeaning, kr: idm.categoryLabel, correct: true, reply: `관용구 정화 완료! 「${idm.idiom}」 = ${idm.actualMeaning}` },
+        { jp: idm.actualMeaning, kr: idm.categoryLabel, correct: true, reply: `관용구 정화 완료! 「${idm.idiom}(${idm.reading})」 = ${idm.actualMeaning} (직역: ${idm.literalMeaning})${idm.exampleJa ? ` 예문: ${idm.exampleJa} (${idm.exampleKo})` : ''}` },
         ...distractors.map((d) => ({ jp: d.actualMeaning, kr: d.categoryLabel, correct: false, reply: '오답! 직역 힌트를 보고 다시 골라 보세요.' }))
       ]);
       return {
@@ -7398,7 +7605,7 @@
         kr: `${q.quoteKo} — Q: ${q.quiz.question}`,
         tts: q.quoteJa,
         audio: q.audio,
-        explanation: q.quiz.explanation,
+        explanation: `${q.quiz.explanation} ${quizExplanationExtras(q.vocabulary, q.grammarPoints)}`,
         choices: shuffle(opts),
         srsWords: (q.vocabulary || []).map((v) => ({
           word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
@@ -7531,7 +7738,7 @@
       const mixed = shuffledOptions(q.options, q.options.indexOf(q.answer));
       questions.push({
         category: '경어', domain: 'keigo', band,
-        promptHtml: escapeHtml(q.question),
+        promptHtml: annotateKanjiHtml(q.question, showPitch),
         sub: l.title,
         options: mixed.options,
         answerIndex: mixed.answerIndex,
@@ -7553,11 +7760,11 @@
       const mixed = shuffledOptions(g.quiz.options, g.quiz.answerIndex);
       questions.push({
         category: `문법 (${g.level})`, domain: 'grammar', band,
-        promptHtml: parseMonoRubyHtml(g.quiz.question, showPitch),
+        promptHtml: annotateKanjiHtml(g.quiz.question, showPitch),
         sub: g.title,
         options: mixed.options,
         answerIndex: mixed.answerIndex,
-        explanation: g.quiz.explanation,
+        explanation: `${g.quiz.explanation} ${quizExplanationExtras(vocabInTexts([g.quiz.question, g.quiz.options[g.quiz.answerIndex]]), [{ rule: g.title, explanation: g.coreDifference || g.summary }])}`,
         srsWord: { word: g.title, reading: g.level, meaning: g.summary, source: '헷갈리는 문법', cardType: 'grammar' }
       });
     }
@@ -7575,7 +7782,7 @@
         sub: `직역: ${idm.literalMeaning}`,
         options: opts,
         answerIndex: opts.indexOf(idm.actualMeaning),
-        explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning}`,
+        explanation: `${idm.idiom}(${idm.reading}) = ${idm.actualMeaning} (직역: ${idm.literalMeaning})${idm.exampleJa ? ` 예문: ${idm.exampleJa} (${idm.exampleKo})` : ''}`,
         srsWord: { word: idm.idiom, reading: idm.reading, meaning: idm.actualMeaning,
           exampleJa: idm.exampleJa, exampleReading: idm.exampleReading || '',
           exampleKo: idm.exampleKo, source: `관용구 (${idm.categoryLabel})`, cardType: 'idiom' }
@@ -7597,7 +7804,7 @@
         sub: v.topicLabel || v.categoryLabel,
         options: opts,
         answerIndex: opts.indexOf(v.meaning),
-        explanation: `${v.word}(${v.reading}) = ${v.meaning}`,
+        explanation: `${v.word}(${v.reading}) = ${v.meaning}${v.exampleJa ? ` 예문: ${v.exampleJa} (${v.exampleKo})` : ''}`,
         srsWord: { word: v.word, reading: v.reading, meaning: v.meaning, senseKey: senseKeyOf(v),
           exampleJa: v.exampleJa, exampleReading: v.exampleReading || '',
           exampleKo: v.exampleKo, source: `단어 (${v.categoryLabel})`,
@@ -8575,10 +8782,10 @@
       if (!g || !g.quiz || !Array.isArray(g.quiz.options)) return null;
       const mixed = shuffledOptions(g.quiz.options, g.quiz.answerIndex);
       return { kind, id: g.id, title: g.title,
-        questionHtml: parseMonoRubyHtml(g.quiz.question, profile.pitchAccentOn),
+        questionHtml: annotateKanjiHtml(g.quiz.question, profile.pitchAccentOn),
         options: mixed.options, answerIndex: mixed.answerIndex,
         hint: g.tip ? String(g.tip).replace(/^💡\s*/, '') : g.summary,
-        explanation: g.quiz.explanation || g.coreDifference || '',
+        explanation: `${g.quiz.explanation || ''} ${quizExplanationExtras(vocabInTexts([g.quiz.question, g.quiz.options[g.quiz.answerIndex]]), [{ rule: g.title, explanation: g.coreDifference || g.summary }])}`.trim(),
         done: (profile.completed.grammar || []).includes(g.id),
         srsWord: grammarSrsWord(g) };
     }
@@ -8593,7 +8800,7 @@
         questionHtml: `${buildRubyHtml(i.idiom, i.reading, profile.pitchAccentOn)}의 실제 의미는?`,
         options: mixed.options, answerIndex: mixed.answerIndex,
         hint: `직역 힌트: "${i.literalMeaning}"`,
-        explanation: `「${i.idiom}」 = ${i.actualMeaning}${i.originOrTip ? ` — ${i.originOrTip}` : ''}`,
+        explanation: `「${i.idiom}(${i.reading})」 = ${i.actualMeaning} (직역: ${i.literalMeaning})${i.originOrTip ? ` — ${i.originOrTip}` : ''}${i.exampleJa ? ` 예문: ${i.exampleJa} (${i.exampleKo})` : ''}`,
         done: (profile.completed.idioms || []).includes(i.id),
         srsWord: idiomSrsWord(i) };
     }
@@ -8654,6 +8861,9 @@
     parseMonoRubyHtml,
     buildRubyHtml,
     renderRubySegmentsHtml,
+    annotateKanjiHtml,
+    quizExplanationExtras,
+    vocabInTexts,
     calculateFSRS,
     getFSRSPreviewIntervals,
     normalizeFsrsRetention,

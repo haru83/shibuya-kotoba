@@ -3887,7 +3887,7 @@
         : '퀴즈는 이미 풀었어요.';
     }
     if (qEl && choicesEl && quiz) {
-      qEl.textContent = quiz.question;
+      qEl.innerHTML = Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(quiz.question, Study.profile.pitchAccentOn) : quiz.question;
       choicesEl.innerHTML = '';
       quiz.choices.forEach((ch) => {
         const b = document.createElement('button');
@@ -3912,9 +3912,12 @@
             try { Study.registerWord(quiz.word); } catch (e) { /* word shape guard */ }
           }
           if (resultEl) {
-            resultEl.textContent = ch.correct
-              ? `정답! 「${quiz.word.word}」(${quiz.word.reading}) = ${quiz.word.meaning} — 도감에 등록했어요.`
-              : `아쉬워요. 「${quiz.word.word}」(${quiz.word.reading}) = ${quiz.word.meaning} — 도감에 등록했으니 다음엔 맞혀봐요.`;
+            resultEl.innerHTML = Study && Study.annotateKanjiHtml
+              ? Study.annotateKanjiHtml(ch.correct
+                ? `정답! 「${quiz.word.word}」(${quiz.word.reading}) = ${quiz.word.meaning}${quiz.explain ? ` — ${quiz.explain}` : ''} 도감에 등록했어요.`
+                : `아쉬워요. 「${quiz.word.word}」(${quiz.word.reading}) = ${quiz.word.meaning}${quiz.explain ? ` — ${quiz.explain}` : ''} 도감에 등록했으니 다음엔 맞혀봐요.`,
+                Study.profile.pitchAccentOn)
+              : (ch.correct ? '정답!' : '아쉬워요.');
           }
           if (ch.correct) Sound.reward(); else Sound.hit();
           renderFee();
@@ -4629,7 +4632,7 @@
     const hintBtn = document.getElementById('btn-dlg-hint');
     if (hintBtn) { hintBtn.textContent = '힌트 보기'; hintBtn.setAttribute('aria-expanded', 'false'); }
     dlgJp.innerHTML = payload.jpHtml || '';
-    dlgKr.textContent = payload.kr || '';
+    dlgKr.innerHTML = Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(payload.kr || '', Study.profile.pitchAccentOn) : (payload.kr || '');
     if (dlgFeedback) { dlgFeedback.textContent = ''; dlgFeedback.classList.add('hidden'); }
     dlgChoices.innerHTML = '';
     // Cycle 23: static NPC/sign choices store the correct answer
@@ -4645,7 +4648,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'dlg-choice-btn';
-      b.innerHTML = `<span class="c-jp">${Study ? Study.escapeHtml(ch.jp) : ch.jp}</span>`
+      b.innerHTML = `<span class="c-jp">${Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(ch.jp, Study.profile.pitchAccentOn) : (Study ? Study.escapeHtml(ch.jp) : ch.jp)}</span>`
         + (sharedChoiceSub || !ch.kr ? '' : `<span class="c-kr">${Study ? Study.escapeHtml(ch.kr) : ch.kr}</span>`);
       b.addEventListener('click', () => {
         if (ch.correct) {
@@ -4700,7 +4703,7 @@
           // Cycle 34: the HUD is hidden during dialogue, so a toast
           // here was invisible. Show the reply inside the modal.
           if (dlgFeedback) {
-            dlgFeedback.textContent = ch.reply || '아쉬워요! 힌트를 보고 다시 골라 보세요.';
+            dlgFeedback.innerHTML = Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(ch.reply || '아쉬워요! 힌트를 보고 다시 골라 보세요.', Study.profile.pitchAccentOn) : (ch.reply || '아쉬워요! 힌트를 보고 다시 골라 보세요.');
             dlgFeedback.classList.remove('hidden');
           } else {
             showToast(ch.reply);
@@ -5218,7 +5221,7 @@
     state.boss.parryData = pData;
 
     parryBossLine.innerHTML = pData.bossHtml;
-    parryBossKr.textContent = pData.kr;
+    parryBossKr.innerHTML = Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(pData.kr || '', Study.profile.pitchAccentOn) : (pData.kr || '');
     parryChoices.innerHTML = '';
     // Cycle 23: shuffle at render so the built-in fallback parries
     // (correct first in data.js) are covered too.
@@ -5231,7 +5234,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'parry-btn';
-      b.innerHTML = `<span class="p-tag">${Study ? Study.escapeHtml(ch.tag) : ch.tag}</span><span class="p-jp">${Study ? Study.escapeHtml(ch.jp) : ch.jp}</span>`;
+      b.innerHTML = `<span class="p-tag">${Study ? Study.escapeHtml(ch.tag) : ch.tag}</span><span class="p-jp">${Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(ch.jp, Study.profile.pitchAccentOn) : (Study ? Study.escapeHtml(ch.jp) : ch.jp)}</span>`;
       b.addEventListener('click', () => resolveParry(ch.correct));
       parryChoices.appendChild(b);
     });
