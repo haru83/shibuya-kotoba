@@ -19053,5 +19053,8 @@ window.KotobaLocales.en = {
 "積み重ねる(つみかさねる) = 차곡차곡 쌓다": "積み重ねる (つみかさねる) = build up steadily",
 "흉 (조심해야 할 운)": "Misfortune (Take Care)",
 "무리는 금물. 오미쿠지를 묶어두고 마음을 새롭게 다잡아 보세요.": "Avoid overdoing it. Tie the slip at the shrine and start fresh.",
-"禁物(きんもつ) = 금물 · 結ぶ(むすぶ) = 묶다": "禁物 (きんもつ) = taboo/to avoid · 結ぶ (むすぶ) = tie"
+"禁物(きんもつ) = 금물 · 結ぶ(むすぶ) = 묶다": "禁物 (きんもつ) = taboo/to avoid · 結ぶ (むすぶ) = tie",
+"HP 가득": "HP Full",
+"보유 없음": "None Owned",
+"가방 열기 (회복 아이템 선택)": "Open Bag (choose recovery item)"
 };

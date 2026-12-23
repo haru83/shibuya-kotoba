@@ -4938,7 +4938,7 @@
   // =========================================================================
   // 6. ACTION RPG HUB MODAL (QUEST BOARD · BAG · FORGE & SHOPS · 20F ELEVATOR)
   // =========================================================================
-  function openRpgHubModal(initialTab) {
+  function openRpgHubModal(initialTab, opts) {
     const Rpg = window.KotobaRpg;
     const D = window.KotobaRpgData;
     if (!rpgDialog) return;
@@ -4947,15 +4947,22 @@
       if (window.KotobaLazy) {
         toast('불러오는 중…');
         window.KotobaLazy.load('rpg')
-          .then(() => openRpgHubModal(initialTab))
+          .then(() => openRpgHubModal(initialTab, opts))
           .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
       }
       return;
     }
     let tab = initialTab || 'quests';
+    if (opts && opts.resetBagFilter) {
+      bagCatFilter = 'all';
+      bagQuery = '';
+    }
 
     function render() {
       const st = Rpg.getComputedStats();
+      const gs = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
+      const curHp = gs && typeof gs.hp === 'number' ? Math.ceil(gs.hp) : st.maxHp;
+      const maxHp = gs && typeof gs.maxHp === 'number' && gs.maxHp > 0 ? gs.maxHp : st.maxHp;
       const activeQ = Rpg.getActiveQuests();
       const availQ = Rpg.getAvailableQuests();
       const inv = Rpg.getInventoryList();
@@ -4964,7 +4971,7 @@
       const headerStats = `
         <div class="rpg-stat-bar">
           <div class="rpg-stat-chip"><span>공격력</span><strong>${st.atk}</strong></div>
-          <div class="rpg-stat-chip"><span>최대 HP</span><strong>${st.maxHp}</strong></div>
+          <div class="rpg-stat-chip"><span>HP</span><strong>${curHp}/${maxHp}</strong></div>
           <div class="rpg-stat-chip"><span>보유 ¥</span><strong>¥${(p.yen || 0).toLocaleString()}</strong></div>
           <div class="rpg-stat-chip"><span>최고 층</span><strong>${Rpg.state.maxFloorReached || 0}F</strong></div>
         </div>
@@ -5180,6 +5187,12 @@
           const uses = it.category === 'material' && Rpg.getItemUses
             ? Rpg.getItemUses(it.id) : [];
           const forgeUse = uses.find((u) => u.kind === 'weapon' || u.kind === 'recipe');
+          const useCheck = it.category === 'consumable'
+            ? (Rpg.canUseConsumable ? Rpg.canUseConsumable(it.id, curHp, maxHp) : { ok: it.count > 0 })
+            : null;
+          const useLabel = useCheck && !useCheck.ok
+            ? (useCheck.reason === 'hp_full' ? 'HP 가득' : '보유 없음')
+            : '사용하기';
           return `
           <div class="rpg-card">
             <div class="rpg-card-head">
@@ -5193,7 +5206,7 @@
               <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(it.reading || it.nameJa)}">${ico('volume')} 발음</button>
               <div>
                 ${forgeUse ? `<button type="button" class="mini-pill-btn btn-item-forge" data-forge-kind="${forgeUse.kind}" data-forge-id="${forgeUse.id}">${ico('sword')} 대장간에서 보기</button>` : ''}
-                ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}">사용하기</button>` : ''}
+                ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}"${useCheck && !useCheck.ok ? ' disabled' : ''}>${useLabel}</button>` : ''}
                 ${it.category === 'material' ? `<button type="button" class="mini-pill-btn btn-item-sell" data-iid="${it.id}">1개 판매 (+¥${Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : it.price})</button>` : ''}
               </div>
             </div>
@@ -5974,7 +5987,8 @@
       });
       rpgDialogBody.querySelectorAll('.btn-item-use').forEach((b) => {
         b.addEventListener('click', () => {
-          const res = Rpg.useConsumable(b.dataset.iid);
+          const live = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
+          const res = Rpg.useConsumable(b.dataset.iid, live ? { hp: live.hp, maxHp: live.maxHp } : undefined);
           if (res.ok) {
             Sound.reward();
             if (Sound.playItemVoice) Sound.playItemVoice(b.dataset.iid, 'use', res.item ? res.item.reading : null);
@@ -6541,6 +6555,13 @@
   if (hudQuestBtn) hudQuestBtn.addEventListener('click', () => {
     Sound.ui();
     openRpgHubModal('quests');
+  });
+
+  const btnItemBag = document.getElementById('btn-item-bag');
+  if (btnItemBag) btnItemBag.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    Sound.ui();
+    openRpgHubModal('bag', { resetBagFilter: true });
   });
 
   const btnItemRpg = document.getElementById('btn-item-rpg');

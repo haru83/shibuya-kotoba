@@ -6,9 +6,28 @@
 
   const WORLD_HALF = 76;     // 152m x 152m textured forest floor
   const PLAY_BOUND = 57.5;   // 115m x 115m playable field (nearly 5x larger area!)
+  const PLAYER_RADIUS = 0.55;
+  const DEFAULT_MOB_RADIUS = 0.72;
+  const SPAWN_CLEARANCE = 0.35;
   const DUNGEON_ENTRANCE = { x: 0, z: -50 };
   const SHIBUYA_GATE = { x: 0, z: 53 };
   const HARAJUKU_GATE = { x: 52, z: 6 };
+
+  // Sculpted mossy hillocks (real 3D elevation & terrain silhouette) —
+  // shared by scene build and solid elliptical collision helpers.
+  const HILLOCKS = [
+    [-46, 28, 10, 3.6, 9, true],
+    [-48, -10, 11, 4.2, 10, true],
+    [48, 34, 10, 3.4, 9, true],
+    [49, -12, 10, 3.8, 10, true],
+    [-20, -48, 10, 3.5, 8, true],
+    [22, -48, 10, 3.5, 8, true],
+    [45, -42, 11, 2.8, 10, true] // Scenic NE backdrop knoll behind Rest Pavilion
+  ];
+
+  function makeHillCollider(hx, hz, rx, rz) {
+    return { kind: 'ellipse', x: hx, z: hz, rx, rz };
+  }
 
   // Cycle 298: returning from the dungeon spawns right in front of the north
   // dungeon entrance (facing south into the forest); entering from Shibuya
@@ -748,17 +767,29 @@
     group.add(outerSkirt);
 
     // Distant scenic rolling green/blue-tinted forest hills ringing the horizon
+    // (kept strictly outside PLAY_BOUND so none protrude uncollided into the field)
     const hillCols = [0x4c9a57, 0x3d8b52, 0x5aa662, 0x62af6a];
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * Math.PI * 2;
-      const dist = 94 + (i % 3) * 22;
-      const hx = Math.cos(a) * dist;
-      const hz = Math.sin(a) * dist;
+      const rx = 28 + (i % 4) * 10;
+      const ry = 12 + (i % 5) * 4.5;
+      const rz = 24 + (i % 3) * 9;
+      let dist = 94 + (i % 3) * 22;
+      let hx = Math.cos(a) * dist;
+      let hz = Math.sin(a) * dist;
+      while (true) {
+        const cx = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, hx));
+        const cz = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, hz));
+        if (Math.hypot((cx - hx) / rx, (cz - hz) / rz) >= 1.04) break;
+        dist += 6;
+        hx = Math.cos(a) * dist;
+        hz = Math.sin(a) * dist;
+      }
       const hill = new THREE.Mesh(
         new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
         new THREE.MeshToonMaterial({ color: hillCols[i % hillCols.length], gradientMap: grad })
       );
-      hill.scale.set(28 + (i % 4) * 10, 12 + (i % 5) * 4.5, 24 + (i % 3) * 9);
+      hill.scale.set(rx, ry, rz);
       hill.position.set(hx, -0.3, hz);
       group.add(hill);
     }
@@ -832,19 +863,10 @@
     }
 
     // 6. Raised Sculpted Hillocks, Cliff Boulders, Ruins, Bamboo Grove & Sakura Rest Pavilion!
-    // Sculpted mossy hillocks (real 3D elevation & terrain silhouette!)
-    const hillocks = [
-      [-46, 28, 10, 3.6, 9, true],
-      [-48, -10, 11, 4.2, 10, true],
-      [48, 34, 10, 3.4, 9, true],
-      [49, -12, 10, 3.8, 10, true],
-      [-20, -48, 10, 3.5, 8, true],
-      [22, -48, 10, 3.5, 8, true],
-      [45, -42, 11, 2.8, 10, true] // Scenic NE backdrop knoll behind Rest Pavilion
-    ];
-    hillocks.forEach(([hx, hz, rx, ry, rz, cliff]) => {
+    // Every hillock registers a full elliptical solid collider matching its visual footprint.
+    HILLOCKS.forEach(([hx, hz, rx, ry, rz, cliff]) => {
       group.add(makeHillMound(hx, hz, rx, ry, rz, grad, cliff));
-      if (cliff) colliders.push({ x: hx, z: hz, r: Math.min(rx, rz) * 0.72 });
+      colliders.push(makeHillCollider(hx, hz, rx, rz));
     });
 
     // Northeast Wooden Rest Pavilion (東屋) cleanly grounded beside the scenic trail!
@@ -1122,7 +1144,7 @@
       { itemId: 'sakura_ha', x: 9, z: 3 },
       { itemId: 'sakura_ha', x: -9, z: 15 },
       { itemId: 'sakura_ha', x: 32, z: -26 },
-      { itemId: 'sakura_ha', x: 42, z: -36 },
+      { itemId: 'sakura_ha', x: 32, z: -34 },
       // West Bamboo Grove Shoots (take)
       { itemId: 'take', x: -26, z: 12 },
       { itemId: 'take', x: -34, z: 4 },
@@ -1134,7 +1156,7 @@
       { itemId: 'momiji', x: -11, z: 25 },
       { itemId: 'momiji', x: -41, z: -25 },
       { itemId: 'ichigo', x: -18, z: 42 },
-      { itemId: 'ichigo', x: 40, z: 32 },
+      { itemId: 'ichigo', x: 39, z: 24 },
       { itemId: 'kuri', x: -30, z: 36 },
       { itemId: 'kuri', x: 47, z: 21 },
       { itemId: 'hachimitsu', x: -12, z: -2 },
@@ -1193,9 +1215,9 @@
       { mobId: 'slime', x: 41, z: 17 },
       // West Bamboo Grove
       { mobId: 'tanuki', x: -31, z: 8 },
-      { mobId: 'tanuki', x: -32, z: -10 },
+      { mobId: 'tanuki', x: -34, z: -10 },
       // East Stream & Bridge Glade
-      { mobId: 'tanuki', x: 41, z: -16 },
+      { mobId: 'tanuki', x: 36, z: -16 },
       { mobId: 'bat', x: 16, z: -16 },
       // NW Ruins & NE Sakura Knoll
       { mobId: 'bat', x: -34, z: -24 },
@@ -1205,14 +1227,14 @@
       { mobId: 'mushroom', x: 14, z: -36 },
       // Cycle 2: kappa on the stream banks, karasu in the canopy, kodama in
       // the deep forest, bake_neko prowling the meadows
-      { mobId: 'kappa', x: 28.5, z: 34 },
-      { mobId: 'kappa', x: 24.5, z: -24 },
+      { mobId: 'kappa', x: 26.5, z: 34 },
+      { mobId: 'kappa', x: 26, z: -24 },
       { mobId: 'karasu', x: -20, z: 38 },
-      { mobId: 'karasu', x: 38, z: -34 },
+      { mobId: 'karasu', x: 29, z: -34 },
       { mobId: 'kodama', x: -24, z: -18 },
-      { mobId: 'kodama', x: 20, z: -32 },
+      { mobId: 'kodama', x: 15, z: -32 },
       { mobId: 'bake_neko', x: -16, z: 14 },
-      { mobId: 'bake_neko', x: 42, z: 12 }
+      { mobId: 'bake_neko', x: 43, z: 10 }
     ];
     mobs = mobSpecs.map((ms, idx) => spawnFieldMob(group, ms.mobId, ms.x, ms.z, idx));
 
@@ -1230,8 +1252,12 @@
     // Cycle 12: normal-mob HP x1.9 also in the outskirts (~3-hit TTK).
     const hpMult = (RpgData.BALANCE && RpgData.BALANCE.NORMAL_HP_MULT) || 1.9;
     const maxHp = Math.round(def.hp * hpMult * ng.hpMult);
+    const mobRadius = def.radius || DEFAULT_MOB_RADIUS;
+    const safeSpawn = findSafeSpawnPos(hx, hz, mobRadius, colliders);
+    const sx = safeSpawn.x;
+    const sz = safeSpawn.z;
     const vis = makeMobVisual(def);
-    vis.group.position.set(hx, 0, hz);
+    vis.group.position.set(sx, 0, sz);
     group.add(vis.group);
     const weakEl = window.KotobaData.elements.find((e) => e.id === def.weak) || window.KotobaData.elements[0];
     const labelEl = makeLabel(
@@ -1243,10 +1269,10 @@
       mobId,
       def,
       weakEl,
-      homeX: hx,
-      homeZ: hz,
-      x: hx,
-      z: hz,
+      homeX: sx,
+      homeZ: sz,
+      x: sx,
+      z: sz,
       hp: maxHp,
       maxHp,
       alive: true,
@@ -1261,7 +1287,7 @@
       aiState: 'chase',
       aiTimer: 1.4 + Math.random() * 1.6,
       dashVx: 0, dashVz: 0,
-      targetX: hx, targetZ: hz,
+      targetX: sx, targetZ: sz,
       healCd: 2.4,
       airY: null,
       phase: Math.random() * Math.PI * 2,
@@ -1270,29 +1296,156 @@
     };
   }
 
-  function resolveCollision(nx, nz) {
+  function isInsideCollider(x, z, c, entityRadius) {
+    const r = Math.max(0, Number(entityRadius) || 0);
+    if (c.kind === 'ellipse') {
+      const ex = (c.rx || 0) + r;
+      const ez = (c.rz || 0) + r;
+      if (ex <= 0 || ez <= 0) return false;
+      const u = (x - c.x) / ex;
+      const v = (z - c.z) / ez;
+      return (u * u + v * v) < 1;
+    }
+    const er = (c.r || 0) + r;
+    const dx = x - c.x;
+    const dz = z - c.z;
+    return (dx * dx + dz * dz) < (er * er);
+  }
+
+  function isPointBlocked(x, z, entityRadius, colliderList) {
+    const r = Math.max(0, Number(entityRadius) || 0);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return true;
+    if (Math.abs(x) > PLAY_BOUND || Math.abs(z) > PLAY_BOUND) return true;
+    if (!isOnBridge(x, z) && Math.abs(x - streamCenterX(z)) < 3.4 + r) return true;
+    const list = colliderList || colliders;
+    for (const c of list) {
+      if (isInsideCollider(x, z, c, r)) return true;
+    }
+    return false;
+  }
+
+  function resolveOutskirtsCollision(nx, nz, entityRadius, colliderList) {
+    const r = entityRadius == null ? PLAYER_RADIUS : Math.max(0, Number(entityRadius) || 0);
+    const list = colliderList || colliders;
     let x = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, nx));
     let z = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, nz));
 
-    // Stream banks keep players on dry land except across the two arched wooden bridges!
-    if (!isOnBridge(x, z)) {
-      const sx = streamCenterX(z);
-      const dxS = x - sx;
-      if (Math.abs(dxS) < 3.4) {
-        x = sx + (dxS >= 0 ? 3.4 : -3.4);
-      }
-    }
+    for (let pass = 0; pass < 4; pass++) {
+      let pushed = false;
 
-    for (const c of colliders) {
-      const dx = x - c.x;
-      const dz = z - c.z;
-      const d = Math.hypot(dx, dz);
-      if (d < c.r && d > 0.001) {
-        x = c.x + (dx / d) * c.r;
-        z = c.z + (dz / d) * c.r;
+      // Stream banks keep entities on dry land except across the two arched wooden bridges!
+      if (!isOnBridge(x, z)) {
+        const sx = streamCenterX(z);
+        const dxS = x - sx;
+        const minStream = 3.4 + r;
+        if (Math.abs(dxS) < minStream) {
+          x = sx + (dxS >= 0 ? minStream : -minStream);
+          pushed = true;
+        }
       }
+
+      for (const c of list) {
+        if (c.kind === 'ellipse') {
+          const ex = (c.rx || 0) + r;
+          const ez = (c.rz || 0) + r;
+          if (ex <= 0 || ez <= 0) continue;
+          const u = (x - c.x) / ex;
+          const v = (z - c.z) / ez;
+          const n2 = u * u + v * v;
+          if (n2 < 1) {
+            if (n2 < 1e-8) {
+              // Exact center: push toward map interior so it stays in bounds.
+              const ix = -c.x;
+              const iz = -c.z;
+              const id = Math.hypot(ix, iz) || 1;
+              x = c.x + (ix / id) * (ex + 1e-3);
+              z = c.z + (iz / id) * (ez + 1e-3);
+            } else {
+              const n = Math.sqrt(n2);
+              x = c.x + (u / n) * (ex + 1e-3);
+              z = c.z + (v / n) * (ez + 1e-3);
+            }
+            pushed = true;
+          }
+        } else {
+          const er = (c.r || 0) + r;
+          const dx = x - c.x;
+          const dz = z - c.z;
+          const d = Math.hypot(dx, dz);
+          if (d < er) {
+            if (d < 1e-4) {
+              const ix = -c.x;
+              const iz = -c.z;
+              const id = Math.hypot(ix, iz) || 1;
+              x = c.x + (ix / id) * (er + 1e-3);
+              z = c.z + (iz / id) * (er + 1e-3);
+            } else {
+              x = c.x + (dx / d) * (er + 1e-3);
+              z = c.z + (dz / d) * (er + 1e-3);
+            }
+            pushed = true;
+          }
+        }
+      }
+
+      const cx = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, x));
+      const cz = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, z));
+      if (cx !== x || cz !== z) { x = cx; z = cz; pushed = true; }
+      if (!pushed) break;
     }
     return { x, z };
+  }
+
+  function moveEntityWithCollision(fromX, fromZ, toX, toZ, entityRadius, colliderList) {
+    const r = entityRadius == null ? PLAYER_RADIUS : Math.max(0, Number(entityRadius) || 0);
+    const list = colliderList || colliders;
+    const dx = toX - fromX;
+    const dz = toZ - fromZ;
+    const dist = Math.hypot(dx, dz);
+    if (dist <= 0.75) {
+      return resolveOutskirtsCollision(toX, toZ, r, list);
+    }
+    const steps = Math.min(24, Math.ceil(dist / 0.75));
+    const stepX = dx / steps;
+    const stepZ = dz / steps;
+    let curX = fromX;
+    let curZ = fromZ;
+    for (let i = 0; i < steps; i++) {
+      const next = resolveOutskirtsCollision(curX + stepX, curZ + stepZ, r, list);
+      curX = next.x;
+      curZ = next.z;
+    }
+    return { x: curX, z: curZ };
+  }
+
+  function findSafeSpawnPos(hx, hz, entityRadius, colliderList, rng) {
+    const r = entityRadius == null ? DEFAULT_MOB_RADIUS : Math.max(0, Number(entityRadius) || 0);
+    const list = colliderList || colliders;
+    const checkR = r + SPAWN_CLEARANCE;
+    if (!isPointBlocked(hx, hz, checkR, list)) {
+      return { x: hx, z: hz, resampled: false };
+    }
+    const baseAngle = typeof rng === 'function' ? rng() * Math.PI * 2 : Math.atan2(-hz, -hx);
+    for (let ring = 1.5; ring <= 21; ring += 1.5) {
+      for (let i = 0; i < 16; i++) {
+        const ang = baseAngle + (i / 16) * Math.PI * 2;
+        const cx = hx + Math.cos(ang) * ring;
+        const cz = hz + Math.sin(ang) * ring;
+        if (!isPointBlocked(cx, cz, checkR, list)) {
+          return { x: cx, z: cz, resampled: true };
+        }
+      }
+    }
+    const resolved = resolveOutskirtsCollision(hx, hz, checkR, list);
+    return { x: resolved.x, z: resolved.z, resampled: true };
+  }
+
+  function resolveCollision(nx, nz, radius, prev) {
+    const r = radius == null ? PLAYER_RADIUS : radius;
+    if (prev && Number.isFinite(prev.x) && Number.isFinite(prev.z)) {
+      return moveEntityWithCollision(prev.x, prev.z, nx, nz, r, colliders);
+    }
+    return resolveOutskirtsCollision(nx, nz, r, colliders);
   }
 
   function makeOrbVisual(isItem) {
@@ -1718,8 +1871,9 @@
           m.vis.modelHolder.scale.setScalar(m.def.scale || 1);
           m.vis.modelHolder.rotation.y = 0;
           m.vis.group.position.y = 0;
-          m.x = m.homeX;
-          m.z = m.homeZ;
+          const safeRespawn = findSafeSpawnPos(m.homeX, m.homeZ, m.def.radius || DEFAULT_MOB_RADIUS, colliders);
+          m.x = safeRespawn.x;
+          m.z = safeRespawn.z;
           m.vis.group.position.set(m.x, 0, m.z);
           m.vis.group.visible = true;
           m.labelEl.innerHTML = `<span class="nb-name">${m.def.nameJa}</span><span class="nb-title">弱:${m.weakEl.kanji} · HP ${m.hp}</span>`;
@@ -1735,9 +1889,14 @@
           if (m.hitFlash <= 0) for (const f of m.vis.flashMats) { f.mat.emissive.setHex(f.hex); f.mat.emissiveIntensity = f.inten; }
         }
       } else if (m.hitFlash > 0) m.hitFlash -= dt;
+      const mobR = m.def.radius || DEFAULT_MOB_RADIUS;
+      const moveMobTo = (nx, nz) => {
+        const safe = moveEntityWithCollision(m.x, m.z, nx, nz, mobR, colliders);
+        m.x = safe.x;
+        m.z = safe.z;
+      };
       if (Math.abs(m.kbVx) > 0.05 || Math.abs(m.kbVz) > 0.05) {
-        const safeKb = resolveCollision(m.x + m.kbVx * dt, m.z + m.kbVz * dt);
-        m.x = safeKb.x; m.z = safeKb.z;
+        moveMobTo(m.x + m.kbVx * dt, m.z + m.kbVz * dt);
         const decay = Math.exp(-7 * dt);
         m.kbVx *= decay; m.kbVz *= decay;
       }
@@ -1762,9 +1921,7 @@
           const vz = tz - m.z;
           const vd = Math.hypot(vx, vz);
           if (vd < 0.001) return;
-          const safe = resolveCollision(m.x + (vx / vd) * spd * dt, m.z + (vz / vd) * spd * dt);
-          m.x = safe.x;
-          m.z = safe.z;
+          moveMobTo(m.x + (vx / vd) * spd * dt, m.z + (vz / vd) * spd * dt);
           m.vis.group.rotation.y = Math.atan2(vx, vz);
         };
         const contactHit = (range, mult) => {
@@ -1781,16 +1938,13 @@
           m.airY = beh === 'dive_bomb' ? 1.6 + Math.sin(time * 4 + m.phase) * 0.2 : null;
           const tx = m.homeX + Math.cos(time * 0.65 + m.phase) * 3.0;
           const tz = m.homeZ + Math.sin(time * 0.55 + m.phase) * 3.0;
-          const safe = resolveCollision(m.x + (tx - m.x) * Toon.rateDampFactor(1.4, dt), m.z + (tz - m.z) * Toon.rateDampFactor(1.4, dt));
-          m.x = safe.x;
-          m.z = safe.z;
+          moveMobTo(m.x + (tx - m.x) * Toon.rateDampFactor(1.4, dt), m.z + (tz - m.z) * Toon.rateDampFactor(1.4, dt));
           m.vis.group.rotation.y = Math.atan2(tx - m.x, tz - m.z);
           m.vis.teleMat.opacity = 0;
         } else if (beh === 'splash_dash' || beh === 'pounce' || beh === 'roll_charge') {
           // Wind-up telegraph -> locked dash/leap -> recover.
           if (m.aiState === 'dash') {
-            const safe = resolveCollision(m.x + m.dashVx * dt, m.z + m.dashVz * dt);
-            m.x = safe.x; m.z = safe.z;
+            moveMobTo(m.x + m.dashVx * dt, m.z + m.dashVz * dt);
             m.vis.group.rotation.y = Math.atan2(m.dashVx, m.dashVz);
             m.airY = beh === 'pounce' ? Math.sin(Math.max(0, m.aiTimer) / 0.42 * Math.PI) * 1.1 : 0.1;
             contactHit(1.6, beh === 'roll_charge' ? 1.2 : 1.0);
@@ -1837,8 +1991,7 @@
             m.airY = 1.55 + Math.sin(time * 4.2 + m.phase) * 0.22;
             const orbitA = Math.atan2(m.z - player.z, m.x - player.x) + dt * 0.85;
             const orbitR = d > 6.5 ? d - dt * 2.4 : Math.max(4.2, d);
-            const safe = resolveCollision(player.x + Math.cos(orbitA) * orbitR, player.z + Math.sin(orbitA) * orbitR);
-            m.x = safe.x; m.z = safe.z;
+            moveMobTo(player.x + Math.cos(orbitA) * orbitR, player.z + Math.sin(orbitA) * orbitR);
             m.vis.group.rotation.y = Math.atan2(dx, dz);
             m.vis.teleMat.opacity = m.aiTimer <= 0.45 ? 0.5 : 0;
             if (aggro && m.aiTimer <= 0) {
@@ -2009,6 +2162,23 @@
     update,
     drawMinimap,
     resolveCollision,
+    makeHillCollider,
+    isInsideCollider,
+    isPointBlocked,
+    resolveOutskirtsCollision,
+    moveEntityWithCollision,
+    findSafeSpawnPos,
+    getHillocks: () => HILLOCKS.map(([x, z, rx, ry, rz, cliff]) => ({ x, z, rx, ry, rz, cliff })),
+    getColliders: () => colliders.slice(),
+    getMobs: () => mobs.map((m) => ({
+      id: m.id,
+      mobId: m.mobId,
+      x: m.x,
+      z: m.z,
+      homeX: m.homeX,
+      homeZ: m.homeZ,
+      radius: m.def.radius || DEFAULT_MOB_RADIUS
+    })),
     playerAttack,
     findNearestMob,
     applyPetDamage,

@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c318';
+  var VERSION = 'c319';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -803,6 +803,7 @@
   // If study-ui is already up, its own handler runs and openRpgHubModal
   // gates on rpg itself.
   bindLazy('hud-quest', 'click', function (ui) { ui.openRpgHubModal('quests'); }, ['rpg']);
+  bindLazy('btn-item-bag', 'pointerdown', function (ui) { ui.openRpgHubModal('bag', { resetBagFilter: true }); }, ['rpg']);
   bindLazy('btn-item-rpg', 'pointerdown', function (ui) { ui.openRpgHubModal('quests'); }, ['rpg']);
   var shibaBtn = document.getElementById('hud-shiba-btn');
   if (shibaBtn) shibaBtn.addEventListener('click', function () {

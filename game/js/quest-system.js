@@ -537,21 +537,60 @@
       .filter((it) => !categoryFilter || it.category === categoryFilter);
   }
 
-  function useConsumable(itemId) {
-    if (!D || !D.ITEMS[itemId]) return { ok: false, msg: '아이템을 찾을 수 없습니다.' };
+  function canUseConsumable(itemId, hp, maxHp) {
+    if (!D || !D.ITEMS[itemId]) return { ok: false, reason: 'missing', msg: '아이템을 찾을 수 없습니다.' };
     const it = D.ITEMS[itemId];
-    if (it.category !== 'consumable') return { ok: false, msg: '소비 아이템이 아닙니다.' };
-    if (getItemCount(itemId) <= 0) return { ok: false, msg: `${it.nameKo}이(가) 부족합니다.` };
+    if (it.category !== 'consumable') return { ok: false, reason: 'not_consumable', msg: '소비 아이템이 아닙니다.' };
+    const count = getItemCount(itemId);
+    if (count <= 0) return { ok: false, reason: 'empty', msg: `${it.nameKo}이(가) 부족합니다.` };
+    const hasBuff = !!(it.buffAtkPct || it.buffDropPct);
+    const hasHpBounds = typeof hp === 'number' && typeof maxHp === 'number' && maxHp > 0;
+    if (hasHpBounds && hp >= maxHp && (it.healHp || 0) > 0 && !hasBuff) {
+      return { ok: false, reason: 'hp_full', msg: 'HP가 이미 가득해요.' };
+    }
+    return { ok: true, reason: 'ok', count, hasBuff };
+  }
+
+  function getFieldHealingItems(opts) {
+    const o = opts || {};
+    const hp = typeof o.hp === 'number' ? o.hp : null;
+    const maxHp = typeof o.maxHp === 'number' ? o.maxHp : null;
+    return getInventoryList('consumable')
+      .filter((it) => (it.healHp || 0) > 0 && it.count > 0)
+      .map((it) => {
+        const check = canUseConsumable(it.id, hp, maxHp);
+        return {
+          ...it,
+          hasBuff: !!(it.buffAtkPct || it.buffDropPct),
+          usable: check.ok,
+          disabledReason: check.ok ? null : check.reason
+        };
+      })
+      .sort((a, b) => (a.hasBuff ? 1 : 0) - (b.hasBuff ? 1 : 0) || (a.price || 0) - (b.price || 0));
+  }
+
+  function useConsumable(itemId, opts) {
+    const o = opts || {};
+    const check = canUseConsumable(itemId, o.hp, o.maxHp);
+    if (!check.ok) return { ok: false, reason: check.reason, msg: check.msg };
+    const it = D.ITEMS[itemId];
     removeItem(itemId, 1);
     let buffNote = '';
     if ((it.buffAtkPct || it.buffDropPct) && it.buffDurationSec) {
       buffNote = applyBuff(it.nameKo, it.buffAtkPct || 0, it.buffDropPct || 0, it.buffDurationSec).note;
     }
+    const healHp = it.healHp || 0;
+    const healSp = it.healSp || 0;
+    const healedHp = (typeof o.hp === 'number' && typeof o.maxHp === 'number' && o.maxHp > 0)
+      ? Math.max(0, Math.min(o.maxHp, o.hp + healHp) - o.hp)
+      : healHp;
     return {
       ok: true,
       item: it,
-      healHp: it.healHp || 0,
-      healSp: it.healSp || 0,
+      healHp,
+      healSp,
+      healedHp,
+      remaining: getItemCount(itemId),
       msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}${buffNote}`
     };
   }
@@ -2261,6 +2300,8 @@
     addItem,
     removeItem,
     getInventoryList,
+    canUseConsumable,
+    getFieldHealingItems,
     useConsumable,
     sellMaterial,
     getSellPrice,

@@ -1814,9 +1814,7 @@ dialog.map-dialog {
    SIMPLIFIED COZY EXPLORATION HUD (Hides Element Dock & Combat Clutter)
    ========================================================================= */
 
-#hud-layer:not(.explore-hud) .cozy-item-bar {
-  display: none;
-}
+#hud-layer:not(.explore-hud) #btn-item-snack, #hud-layer:not(.explore-hud) #btn-item-pet, #hud-layer.purge-hud .cozy-item-bar { display: none; }
 
 #hud-layer.explore-hud .center-dock-zone,
 #hud-layer.explore-hud #btn-attack,
@@ -3387,7 +3385,7 @@ body .item-pill-btn {
   border-radius: var(--r-chip);
 }
 @media (hover: hover) and (pointer: fine) { body .item-pill-btn:hover { background: rgba(247, 234, 210, 0.9); color: var(--ink); } }
-body .item-pill-btn .it-lbl { font-weight: 800; }
+body .item-pill-btn .it-lbl { font-weight: 800; } body .item-pill-btn:disabled { opacity: 0.44; cursor: not-allowed; }
 body .potion-pill-btn.low-hp {
   color: #9c4238;
   background: #fbe9e4;
@@ -4100,6 +4098,7 @@ body .btn-claim-quest {
   box-shadow: 0 3px 0 var(--matcha-deep);
   font-weight: 800;
 }
+body .btn-claim-quest:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 body .quest-rew { color: #9a6a1c; font-weight: 800; font-variant-numeric: tabular-nums; }
 body .quest-claimed { color: var(--matcha-deep); font-weight: 800; }
 body .quest-diff { border-radius: var(--r-chip); font-weight: 800; }

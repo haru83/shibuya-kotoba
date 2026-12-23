@@ -3548,6 +3548,7 @@
     const isCombatMode = state.mode === 'boss' || state.mode === 'purge' || state.mode === 'outskirts' || state.mode === 'dungeon' || state.enemies.length > 0;
     const isPeacefulExplore = !isCombatMode;
     hudLayer.classList.toggle('explore-hud', isPeacefulExplore);
+    hudLayer.classList.toggle('purge-hud', state.mode === 'purge');
     if (hero && hero.katanaGroup) {
       hero.katanaGroup.visible = !isPeacefulExplore;
     }
@@ -3599,11 +3600,15 @@
     if (lowHpVignette) lowHpVignette.classList.toggle('hidden', !lowHp || state.dead);
     const potionBtn = document.getElementById('btn-item-potion');
     if (potionBtn) {
-      potionBtn.classList.toggle('low-hp', lowHp);
+      const rpgLoaded = !!(window.KotobaRpg && window.KotobaRpg.getInventoryList);
+      const healingList = rpgLoaded ? getOwnedHealingList() : [];
+      const totalRecovery = healingList.reduce((s, it) => s + (it.count || 0), 0);
+      const hpFull = state.maxHp > 0 && state.hp >= state.maxHp;
+      potionBtn.classList.toggle('low-hp', lowHp && totalRecovery > 0);
+      potionBtn.disabled = rpgLoaded && (totalRecovery <= 0 || hpFull);
       const lbl = document.getElementById('potion-lbl');
       if (lbl) {
-        const pick = pickQuickPotion();
-        lbl.textContent = pick ? `회복 ×${pick.count}` : '회복';
+        lbl.textContent = totalRecovery > 0 ? `회복 ×${totalRecovery}` : '회복';
       }
     }
 
@@ -7626,14 +7631,20 @@
   }
   // Cycle 25: quick potion — cheapest owned heal consumable first
   // (buff items saved for last), usable mid-combat from HUD / H key.
-  function pickQuickPotion() {
+  function getOwnedHealingList() {
     const Rpg = window.KotobaRpg;
-    if (!Rpg || !Rpg.getInventoryList) return null;
-    const list = Rpg.getInventoryList('consumable')
+    if (!Rpg) return [];
+    if (Rpg.getFieldHealingItems) {
+      return Rpg.getFieldHealingItems({ hp: state.hp, maxHp: state.maxHp });
+    }
+    if (!Rpg.getInventoryList) return [];
+    return Rpg.getInventoryList('consumable')
       .filter((it) => (it.healHp || 0) > 0 && it.count > 0)
       .sort((a, b) => ((a.buffAtkPct || a.buffDropPct) ? 1 : 0) - ((b.buffAtkPct || b.buffDropPct) ? 1 : 0)
         || (a.price || 0) - (b.price || 0));
-    return list[0] || null;
+  }
+  function pickQuickPotion() {
+    return getOwnedHealingList()[0] || null;
   }
   function useQuickPotion() {
     if (state.dead || state.mode === 'title') return;
@@ -7645,7 +7656,7 @@
       showToast('회복 아이템이 없습니다! 약국 상점이나 자판기에서 사 두세요.');
       return;
     }
-    const res = window.KotobaRpg.useConsumable(pick.id);
+    const res = window.KotobaRpg.useConsumable(pick.id, { hp: state.hp, maxHp: state.maxHp });
     if (!res || !res.ok) { showToast((res && res.msg) || '사용할 수 없습니다.'); return; }
     healPlayer(res.healHp || 0, res.healSp || 0);
     Sound.reward();
@@ -9592,7 +9603,10 @@
         );
         state.player.x = res.x; state.player.z = res.z;
       } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
-        const res = window.ShibuyaOutskirts.resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
+        const res = window.ShibuyaOutskirts.resolveCollision(
+          state.player.x + moveX * step, state.player.z + moveZ * step,
+          undefined, { x: state.player.x, z: state.player.z }
+        );
         state.player.x = res.x; state.player.z = res.z;
       } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         const res = window.ShibuyaDungeon.resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
