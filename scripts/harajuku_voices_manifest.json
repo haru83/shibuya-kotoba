@@ -1,0 +1,338 @@
+{
+  "version": 1,
+  "model": "gemini-2.5-flash-preview-tts",
+  "voices": {
+    "rabbit": "Leda",
+    "bear": "Charon",
+    "roleA": "Aoede",
+    "roleB": "Orus",
+    "roleC": "Kore"
+  },
+  "items": {
+    "hj_ped_04.mp3": {
+      "id": "hj_ped_04",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Aoede",
+      "text": "プリクラ撮ってからカフェ行こうよ！",
+      "status": "ok",
+      "bytes": 28269,
+      "updatedAt": "2026-12-23T06:06:48.536Z"
+    },
+    "hj_ped_03.mp3": {
+      "id": "hj_ped_03",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Leda",
+      "text": "あのリボン、マジで可愛すぎない？",
+      "status": "ok",
+      "bytes": 34893,
+      "updatedAt": "2026-12-23T06:06:49.070Z"
+    },
+    "hj_ped_01.mp3": {
+      "id": "hj_ped_01",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Leda",
+      "text": "このクレープ、めっちゃ映えるじゃん！",
+      "status": "ok",
+      "bytes": 31149,
+      "updatedAt": "2026-12-23T06:06:51.921Z"
+    },
+    "hj_ped_05.mp3": {
+      "id": "hj_ped_05",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Leda",
+      "text": "そのパステルコーデ、めっちゃ似合ってる！",
+      "status": "ok",
+      "bytes": 30573,
+      "updatedAt": "2026-12-23T06:06:52.140Z"
+    },
+    "hj_ped_02.mp3": {
+      "id": "hj_ped_02",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Aoede",
+      "text": "竹下通り、今日もカラフルでテンション上がる〜！",
+      "status": "ok",
+      "bytes": 44973,
+      "updatedAt": "2026-12-23T06:06:52.825Z"
+    },
+    "hj_ped_06.mp3": {
+      "id": "hj_ped_06",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Aoede",
+      "text": "明治神宮の森、涼しくてエモい雰囲気だね",
+      "status": "ok",
+      "bytes": 46125,
+      "updatedAt": "2026-12-23T06:06:55.643Z"
+    },
+    "hj_ped_09.mp3": {
+      "id": "hj_ped_09",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Leda",
+      "text": "原宿の路地って宝探しみたいでワクワクする！",
+      "status": "ok",
+      "bytes": 43533,
+      "updatedAt": "2026-12-23T06:06:58.821Z"
+    },
+    "hj_ped_10.mp3": {
+      "id": "hj_ped_10",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Aoede",
+      "text": "やばい、限定スイーツ売り切れちゃうかも！",
+      "status": "ok",
+      "bytes": 37485,
+      "updatedAt": "2026-12-23T06:07:00.708Z"
+    },
+    "hj_ped_08.mp3": {
+      "id": "hj_ped_08",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Aoede",
+      "text": "推し色のバッグ見つけちゃった♪",
+      "status": "ok",
+      "bytes": 33453,
+      "updatedAt": "2026-12-23T06:07:02.879Z"
+    },
+    "hj_ped_11.mp3": {
+      "id": "hj_ped_11",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Leda",
+      "text": "鳥居の向こう、急に静かになるのが不思議だね",
+      "status": "ok",
+      "bytes": 39789,
+      "updatedAt": "2026-12-23T06:07:04.758Z"
+    },
+    "hj_ped_12.mp3": {
+      "id": "hj_ped_12",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Aoede",
+      "text": "ワンちゃんも原宿ファッション似合いそう！",
+      "status": "ok",
+      "bytes": 34893,
+      "updatedAt": "2026-12-23T06:07:05.065Z"
+    },
+    "hj_ped_07.mp3": {
+      "id": "hj_ped_07",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Leda",
+      "text": "新作のいちごラテ、バズってるらしいよ！",
+      "status": "ok",
+      "bytes": 37485,
+      "updatedAt": "2026-12-23T06:07:05.730Z"
+    },
+    "hj_ped_13.mp3": {
+      "id": "hj_ped_13",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Leda",
+      "text": "バイト先の敬語と友達言葉、切り替えムズいよね",
+      "status": "ok",
+      "bytes": 51309,
+      "updatedAt": "2026-12-23T06:07:08.709Z"
+    },
+    "hj_bump_02.mp3": {
+      "id": "hj_bump_02",
+      "kind": "bump",
+      "speaker": "하라주쿠 행인(충돌)",
+      "voice": "Aoede",
+      "text": "わっ、クレープ落とすとこだった！",
+      "status": "ok",
+      "bytes": 27693,
+      "updatedAt": "2026-12-23T06:07:08.791Z"
+    },
+    "hj_ped_14.mp3": {
+      "id": "hj_ped_14",
+      "kind": "ped",
+      "speaker": "하라주쿠 행인",
+      "voice": "Aoede",
+      "text": "代々木公園から歩いて来られるの最高じゃん！",
+      "status": "ok",
+      "bytes": 40365,
+      "updatedAt": "2026-12-23T06:07:09.084Z"
+    },
+    "hj_bump_01.mp3": {
+      "id": "hj_bump_01",
+      "kind": "bump",
+      "speaker": "하라주쿠 행인(충돌)",
+      "voice": "Leda",
+      "text": "おっと、ごめんね！大丈夫？",
+      "status": "ok",
+      "bytes": 29709,
+      "updatedAt": "2026-12-23T06:07:09.476Z"
+    },
+    "hj_bump_04.mp3": {
+      "id": "hj_bump_04",
+      "kind": "bump",
+      "speaker": "하라주쿠 행인(충돌)",
+      "voice": "Aoede",
+      "text": "ごめんごめん、通りまーす！",
+      "status": "ok",
+      "bytes": 24525,
+      "updatedAt": "2026-12-23T06:07:11.207Z"
+    },
+    "hj_bump_03.mp3": {
+      "id": "hj_bump_03",
+      "kind": "bump",
+      "speaker": "하라주쿠 행인(충돌)",
+      "voice": "Leda",
+      "text": "あ、びっくりした〜！気をつけてね！",
+      "status": "ok",
+      "bytes": 33453,
+      "updatedAt": "2026-12-23T06:07:12.462Z"
+    },
+    "hj_lesson_crepe_t1.mp3": {
+      "id": "hj_lesson_crepe_t1",
+      "kind": "lesson",
+      "lesson": "hj_lesson_crepe",
+      "turn": 1,
+      "speaker": "크레페 직원",
+      "voice": "Aoede",
+      "text": "いらっしゃいませ！いちごクレープ、今すごくバズってますよ！",
+      "status": "ok",
+      "bytes": 53613,
+      "updatedAt": "2026-12-23T06:07:13.955Z"
+    },
+    "hj_lesson_crepe_t3.mp3": {
+      "id": "hj_lesson_crepe_t3",
+      "kind": "lesson",
+      "lesson": "hj_lesson_crepe",
+      "turn": 3,
+      "speaker": "크레페 직원",
+      "voice": "Aoede",
+      "text": "かしこまりました！少々お待ちくださいませ。",
+      "status": "ok",
+      "bytes": 34605,
+      "updatedAt": "2026-12-23T06:07:14.659Z"
+    },
+    "hj_lesson_crepe_t2.mp3": {
+      "id": "hj_lesson_crepe_t2",
+      "kind": "lesson",
+      "lesson": "hj_lesson_crepe",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Orus",
+      "text": "わあ、めっちゃ美味しそう！すみません、いちごクレープを一ついただけますか？",
+      "status": "ok",
+      "bytes": 70605,
+      "updatedAt": "2026-12-23T06:07:15.007Z"
+    },
+    "hj_lesson_cafe_order_t1.mp3": {
+      "id": "hj_lesson_cafe_order_t1",
+      "kind": "lesson",
+      "lesson": "hj_lesson_cafe_order",
+      "turn": 1,
+      "speaker": "카페 직원",
+      "voice": "Aoede",
+      "text": "いらっしゃいませ！新作の抹茶ラテ、写真映えすると人気ですよ。",
+      "status": "ok",
+      "bytes": 54765,
+      "updatedAt": "2026-12-23T06:07:16.367Z"
+    },
+    "hj_lesson_cafe_order_t3.mp3": {
+      "id": "hj_lesson_cafe_order_t3",
+      "kind": "lesson",
+      "lesson": "hj_lesson_cafe_order",
+      "turn": 3,
+      "speaker": "카페 직원",
+      "voice": "Aoede",
+      "text": "はい、承知いたしました。氷の量もお選びいただけます。",
+      "status": "ok",
+      "bytes": 45549,
+      "updatedAt": "2026-12-23T06:07:20.433Z"
+    },
+    "hj_lesson_cafe_order_t2.mp3": {
+      "id": "hj_lesson_cafe_order_t2",
+      "kind": "lesson",
+      "lesson": "hj_lesson_cafe_order",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Orus",
+      "text": "おすすめを教えていただけますか？甘さ控えめはできますか？",
+      "status": "ok",
+      "bytes": 63693,
+      "updatedAt": "2026-12-23T06:07:20.462Z"
+    },
+    "hj_lesson_fashion_slang_t2.mp3": {
+      "id": "hj_lesson_fashion_slang_t2",
+      "kind": "lesson",
+      "lesson": "hj_lesson_fashion_slang",
+      "turn": 2,
+      "speaker": "나",
+      "voice": "Orus",
+      "text": "ありがとう！原宿の路地で見つけたんだ。",
+      "status": "ok",
+      "bytes": 38349,
+      "updatedAt": "2026-12-23T06:07:27.346Z"
+    },
+    "hj_lesson_fashion_slang_t1.mp3": {
+      "id": "hj_lesson_fashion_slang_t1",
+      "kind": "lesson",
+      "lesson": "hj_lesson_fashion_slang",
+      "turn": 1,
+      "speaker": "패션 학생",
+      "voice": "Aoede",
+      "text": "ねえ、そのコーデめっちゃエモいね！どこで買ったの？",
+      "status": "ok",
+      "bytes": 46413,
+      "updatedAt": "2026-12-23T06:07:28.251Z"
+    },
+    "hj_lesson_photo_slang_t1.mp3": {
+      "id": "hj_lesson_photo_slang_t1",
+      "kind": "lesson",
+      "lesson": "hj_lesson_photo_slang",
+      "turn": 1,
+      "speaker": "포토 부스 친구",
+      "voice": "Aoede",
+      "text": "ねえ、一緒にプリ撮ろうよ！この機種、めっちゃ盛れるんだって！",
+      "status": "ok",
+      "bytes": 50733,
+      "updatedAt": "2026-12-23T06:07:28.288Z"
+    },
+    "hj_lesson_fashion_slang_t3.mp3": {
+      "id": "hj_lesson_fashion_slang_t3",
+      "kind": "lesson",
+      "lesson": "hj_lesson_fashion_slang",
+      "turn": 3,
+      "speaker": "패션 학생",
+      "voice": "Aoede",
+      "text": "まじで？お店の人に聞くときは「とても素敵ですね」って言うと丁寧だよ！",
+      "status": "ok",
+      "bytes": 75213,
+      "updatedAt": "2026-12-23T06:07:28.346Z"
+    },
+    "hj_lesson_photo_slang_t2.mp3": {
+      "id": "hj_lesson_photo_slang_t2",
+      "kind": "lesson",
+      "lesson": "hj_lesson_photo_slang",
+      "turn": 2,
+      "speaker": "나",
+      "voice": "Orus",
+      "text": "いいね！あ、お店のスタッフさんにはどう頼めばいい？",
+      "status": "ok",
+      "bytes": 49293,
+      "updatedAt": "2026-12-23T06:07:31.765Z"
+    },
+    "hj_lesson_photo_slang_t3.mp3": {
+      "id": "hj_lesson_photo_slang_t3",
+      "kind": "lesson",
+      "lesson": "hj_lesson_photo_slang",
+      "turn": 3,
+      "speaker": "포토 부스 친구",
+      "voice": "Aoede",
+      "text": "「写真を撮ってもよろしいですか」って丁寧に聞けばバッチリだよ！",
+      "status": "ok",
+      "bytes": 58509,
+      "updatedAt": "2026-12-23T06:07:35.475Z"
+    }
+  },
+  "updatedAt": "2026-12-23T06:07:35.475Z"
+}

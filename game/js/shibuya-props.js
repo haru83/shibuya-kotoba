@@ -75,25 +75,25 @@
     { id: 'chat_34', jp: '薬局でリップ買っていかなきゃ', ko: '약국에서 립밤 사 가야지', audio: 'assets/audio/ped/chat_34.mp3' },
     { id: 'chat_35', jp: 'お買い物、たくさん歩いたな〜', ko: '쇼핑하느라 많이 걸었네~', audio: 'assets/audio/ped/chat_35.mp3' },
     { id: 'chat_36', jp: '夜の渋谷もネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!', audio: 'assets/audio/ped/chat_36.mp3', when: { modes: ['sunset', 'night'] } },
-    // Cycle 180: context lines (season/weather/time). No recorded
-    // MP3 yet — the bubble listen button falls back to browser TTS
-    // via playVoice(null, jp), same path as other unrecorded lines.
-    { id: 'chat_37', jp: '寒いね！コート着てきてよかった', ko: '춥다! 코트 입고 오길 잘했어', when: { seasons: ['winter'] } },
-    { id: 'chat_38', jp: '温かい飲み物が恋しい季節だね', ko: '따뜻한 음료가 그리운 계절이네', when: { seasons: ['winter'] } },
-    { id: 'chat_39', jp: 'イルミネーションがきれいだね', ko: '일루미네이션이 예쁘네', when: { seasons: ['winter'], modes: ['sunset', 'night'] } },
-    { id: 'chat_40', jp: 'メリークリスマス！素敵な一日を！', ko: '메리 크리스마스! 멋진 하루 보내세요!', when: { christmasWeek: true } },
-    { id: 'chat_41', jp: '暑いね〜、アイス食べたいな', ko: '덥다~, 아이스크림 먹고 싶네', when: { seasons: ['summer'] } },
-    { id: 'chat_42', jp: '夏祭りの季節だね、楽しみ！', ko: '여름 축제 시즌이네, 기대돼!', when: { seasons: ['summer'] } },
-    { id: 'chat_43', jp: '紅葉がきれいな季節だね', ko: '단풍이 예쁜 계절이네', when: { seasons: ['autumn'] } },
-    { id: 'chat_44', jp: '秋の風が気持ちいいね', ko: '가을바람이 기분 좋네', when: { seasons: ['autumn'], weathers: ['clear'] } },
-    { id: 'chat_45', jp: '雨だね、傘持ってきてよかった', ko: '비 오네, 우산 챙겨 오길 잘했어', when: { weathers: ['rain'] } },
-    { id: 'chat_46', jp: '雨の渋谷も雰囲気あるよね', ko: '비 오는 시부야도 분위기 있지', when: { weathers: ['rain'] } },
-    { id: 'chat_47', jp: '雪だ！真っ白できれいだね', ko: '눈이다! 새하얗고 예쁘네', when: { weathers: ['snow'] } },
-    { id: 'chat_48', jp: '雪で滑るから足元に気をつけて', ko: '눈 때문에 미끄러우니 발밑 조심해', when: { weathers: ['snow'] } },
-    { id: 'chat_49', jp: 'こんばんは！夜の散歩ですか？', ko: '안녕하세요! 밤 산책 중이세요?', when: { modes: ['night'] } },
-    { id: 'chat_50', jp: '夕焼けがきれいだね〜', ko: '노을이 예쁘네~', when: { modes: ['sunset'], weathers: ['clear'] } },
-    { id: 'chat_51', jp: '星が見えるかな？', ko: '별이 보일까?', when: { modes: ['night'], weathers: ['clear'] } },
-    { id: 'chat_52', jp: '今日もいい一日になりそう！', ko: '오늘도 좋은 하루가 될 것 같아!', when: { modes: ['day'], weathers: ['clear'] } }
+    // Cycle 180: context lines (season/weather/time). Recorded MP3s
+    // live under assets/audio/ped/chat_37..52.mp3 (generated via
+    // scripts/generate_ped_voices.mjs).
+    { id: 'chat_37', jp: '寒いね！コート着てきてよかった', ko: '춥다! 코트 입고 오길 잘했어', audio: 'assets/audio/ped/chat_37.mp3', when: { seasons: ['winter'] } },
+    { id: 'chat_38', jp: '温かい飲み物が恋しい季節だね', ko: '따뜻한 음료가 그리운 계절이네', audio: 'assets/audio/ped/chat_38.mp3', when: { seasons: ['winter'] } },
+    { id: 'chat_39', jp: 'イルミネーションがきれいだね', ko: '일루미네이션이 예쁘네', audio: 'assets/audio/ped/chat_39.mp3', when: { seasons: ['winter'], modes: ['sunset', 'night'] } },
+    { id: 'chat_40', jp: 'メリークリスマス！素敵な一日を！', ko: '메리 크리스마스! 멋진 하루 보내세요!', audio: 'assets/audio/ped/chat_40.mp3', when: { christmasWeek: true } },
+    { id: 'chat_41', jp: '暑いね〜、アイス食べたいな', ko: '덥다~, 아이스크림 먹고 싶네', audio: 'assets/audio/ped/chat_41.mp3', when: { seasons: ['summer'] } },
+    { id: 'chat_42', jp: '夏祭りの季節だね、楽しみ！', ko: '여름 축제 시즌이네, 기대돼!', audio: 'assets/audio/ped/chat_42.mp3', when: { seasons: ['summer'] } },
+    { id: 'chat_43', jp: '紅葉がきれいな季節だね', ko: '단풍이 예쁜 계절이네', audio: 'assets/audio/ped/chat_43.mp3', when: { seasons: ['autumn'] } },
+    { id: 'chat_44', jp: '秋の風が気持ちいいね', ko: '가을바람이 기분 좋네', audio: 'assets/audio/ped/chat_44.mp3', when: { seasons: ['autumn'], weathers: ['clear'] } },
+    { id: 'chat_45', jp: '雨だね、傘持ってきてよかった', ko: '비 오네, 우산 챙겨 오길 잘했어', audio: 'assets/audio/ped/chat_45.mp3', when: { weathers: ['rain'] } },
+    { id: 'chat_46', jp: '雨の渋谷も雰囲気あるよね', ko: '비 오는 시부야도 분위기 있지', audio: 'assets/audio/ped/chat_46.mp3', when: { weathers: ['rain'] } },
+    { id: 'chat_47', jp: '雪だ！真っ白できれいだね', ko: '눈이다! 새하얗고 예쁘네', audio: 'assets/audio/ped/chat_47.mp3', when: { weathers: ['snow'] } },
+    { id: 'chat_48', jp: '雪で滑るから足元に気をつけて', ko: '눈 때문에 미끄러우니 발밑 조심해', audio: 'assets/audio/ped/chat_48.mp3', when: { weathers: ['snow'] } },
+    { id: 'chat_49', jp: 'こんばんは！夜の散歩ですか？', ko: '안녕하세요! 밤 산책 중이세요?', audio: 'assets/audio/ped/chat_49.mp3', when: { modes: ['night'] } },
+    { id: 'chat_50', jp: '夕焼けがきれいだね〜', ko: '노을이 예쁘네~', audio: 'assets/audio/ped/chat_50.mp3', when: { modes: ['sunset'], weathers: ['clear'] } },
+    { id: 'chat_51', jp: '星が見えるかな？', ko: '별이 보일까?', audio: 'assets/audio/ped/chat_51.mp3', when: { modes: ['night'], weathers: ['clear'] } },
+    { id: 'chat_52', jp: '今日もいい一日になりそう！', ko: '오늘도 좋은 하루가 될 것 같아!', audio: 'assets/audio/ped/chat_52.mp3', when: { modes: ['day'], weathers: ['clear'] } }
   ];
 
   const CAT_LINES = [

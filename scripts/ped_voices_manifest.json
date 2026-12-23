@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "model": "gemini-2.5-flash-preview-tts",
+  "voices": [
+    "Leda",
+    "Aoede"
+  ],
+  "items": {
+    "chat_39.mp3": {
+      "id": "chat_39",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "イルミネーションがきれいだね",
+      "status": "ok",
+      "bytes": 26829,
+      "updatedAt": "2026-12-23T06:12:34.887Z"
+    },
+    "chat_38.mp3": {
+      "id": "chat_38",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "温かい飲み物が恋しい季節だね",
+      "status": "ok",
+      "bytes": 32013,
+      "updatedAt": "2026-12-23T06:12:35.170Z"
+    },
+    "chat_37.mp3": {
+      "id": "chat_37",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "寒いね！コート着てきてよかった",
+      "status": "ok",
+      "bytes": 31725,
+      "updatedAt": "2026-12-23T06:12:36.104Z"
+    },
+    "chat_40.mp3": {
+      "id": "chat_40",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "メリークリスマス！素敵な一日を！",
+      "status": "ok",
+      "bytes": 32013,
+      "updatedAt": "2026-12-23T06:12:37.240Z"
+    },
+    "chat_41.mp3": {
+      "id": "chat_41",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "暑いね〜、アイス食べたいな",
+      "status": "ok",
+      "bytes": 34029,
+      "updatedAt": "2026-12-23T06:12:38.221Z"
+    },
+    "chat_42.mp3": {
+      "id": "chat_42",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "夏祭りの季節だね、楽しみ！",
+      "status": "ok",
+      "bytes": 33165,
+      "updatedAt": "2026-12-23T06:12:38.466Z"
+    },
+    "chat_43.mp3": {
+      "id": "chat_43",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "紅葉がきれいな季節だね",
+      "status": "ok",
+      "bytes": 26253,
+      "updatedAt": "2026-12-23T06:12:38.935Z"
+    },
+    "chat_44.mp3": {
+      "id": "chat_44",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "秋の風が気持ちいいね",
+      "status": "ok",
+      "bytes": 25965,
+      "updatedAt": "2026-12-23T06:12:39.951Z"
+    },
+    "chat_45.mp3": {
+      "id": "chat_45",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "雨だね、傘持ってきてよかった",
+      "status": "ok",
+      "bytes": 29709,
+      "updatedAt": "2026-12-23T06:12:41.176Z"
+    },
+    "chat_46.mp3": {
+      "id": "chat_46",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "雨の渋谷も雰囲気あるよね",
+      "status": "ok",
+      "bytes": 29133,
+      "updatedAt": "2026-12-23T06:12:41.529Z"
+    },
+    "chat_48.mp3": {
+      "id": "chat_48",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "雪で滑るから足元に気をつけて",
+      "status": "ok",
+      "bytes": 36333,
+      "updatedAt": "2026-12-23T06:12:43.120Z"
+    },
+    "chat_50.mp3": {
+      "id": "chat_50",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "夕焼けがきれいだね〜",
+      "status": "ok",
+      "bytes": 22509,
+      "updatedAt": "2026-12-23T06:12:43.860Z"
+    },
+    "chat_47.mp3": {
+      "id": "chat_47",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "雪だ！真っ白できれいだね",
+      "status": "ok",
+      "bytes": 33165,
+      "updatedAt": "2026-12-23T06:12:44.328Z"
+    },
+    "chat_51.mp3": {
+      "id": "chat_51",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "星が見えるかな？",
+      "status": "ok",
+      "bytes": 23085,
+      "updatedAt": "2026-12-23T06:12:45.544Z"
+    },
+    "chat_49.mp3": {
+      "id": "chat_49",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Leda",
+      "text": "こんばんは！夜の散歩ですか？",
+      "status": "ok",
+      "bytes": 30573,
+      "updatedAt": "2026-12-23T06:12:45.831Z"
+    },
+    "chat_52.mp3": {
+      "id": "chat_52",
+      "kind": "chat",
+      "speaker": "시부야 행인",
+      "voice": "Aoede",
+      "text": "今日もいい一日になりそう！",
+      "status": "ok",
+      "bytes": 24813,
+      "updatedAt": "2026-12-23T06:12:46.551Z"
+    }
+  },
+  "updatedAt": "2026-12-23T06:12:46.551Z"
+}

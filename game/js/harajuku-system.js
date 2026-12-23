@@ -24,27 +24,27 @@
 
   // Dedicated Harajuku youth-slang pedestrian lines (zero overlap with Shibuya).
   const HARAJUKU_PED_LINES = [
-    { id: 'hj_ped_01', jp: 'このクレープ、めっちゃ映えるじゃん！', ko: '이 크레페 완전 사진 잘 나오네!' },
-    { id: 'hj_ped_02', jp: '竹下通り、今日もカラフルでテンション上がる〜！', ko: '다케시타도리 오늘도 알록달록해서 텐션 올라가~!' },
-    { id: 'hj_ped_03', jp: 'あのリボン、マジで可愛すぎない？', ko: '저 리본 진짜 너무 귀엽지 않아?' },
-    { id: 'hj_ped_04', jp: 'プリクラ撮ってからカフェ行こうよ！', ko: '스티커 사진 찍고 카페 가자!' },
-    { id: 'hj_ped_05', jp: 'そのパステルコーデ、めっちゃ似合ってる！', ko: '그 파스텔 코디 완전 잘 어울려!' },
-    { id: 'hj_ped_06', jp: '明治神宮の森、涼しくてエモい雰囲気だね', ko: '메이지신궁 숲 시원하고 감성적인 분위기네' },
-    { id: 'hj_ped_07', jp: '新作のいちごラテ、バズってるらしいよ！', ko: '신메뉴 딸기 라떼 요즘 엄청 유행이래!' },
-    { id: 'hj_ped_08', jp: '推し色のバッグ見つけちゃった♪', ko: '최애 컬러 가방 찾아버렸어♪' },
-    { id: 'hj_ped_09', jp: '原宿の路地って宝探しみたいでワクワクする！', ko: '하라주쿠 골목은 보물찾기 같아서 설레!' },
-    { id: 'hj_ped_10', jp: 'やばい、限定スイーツ売り切れちゃうかも！', ko: '큰일났다, 한정 디저트 품절될지도!' },
-    { id: 'hj_ped_11', jp: '鳥居の向こう、急に静かになるのが不思議だね', ko: '도리이 너머는 갑자기 조용해지는 게 신기하네' },
-    { id: 'hj_ped_12', jp: 'ワンちゃんも原宿ファッション似合いそう！', ko: '강아지도 하라주쿠 패션 잘 어울릴 것 같아!' },
-    { id: 'hj_ped_13', jp: 'バイト先の敬語と友達言葉、切り替えムズいよね', ko: '알바 경어랑 친구 말투 전환하기 어렵지' },
-    { id: 'hj_ped_14', jp: '代々木公園から歩いて来られるの最高じゃん！', ko: '요요기 공원에서 걸어올 수 있어서 최고다!' }
+    { id: 'hj_ped_01', jp: 'このクレープ、めっちゃ映えるじゃん！', ko: '이 크레페 완전 사진 잘 나오네!', audio: 'assets/audio/harajuku/hj_ped_01.mp3' },
+    { id: 'hj_ped_02', jp: '竹下通り、今日もカラフルでテンション上がる〜！', ko: '다케시타도리 오늘도 알록달록해서 텐션 올라가~!', audio: 'assets/audio/harajuku/hj_ped_02.mp3' },
+    { id: 'hj_ped_03', jp: 'あのリボン、マジで可愛すぎない？', ko: '저 리본 진짜 너무 귀엽지 않아?', audio: 'assets/audio/harajuku/hj_ped_03.mp3' },
+    { id: 'hj_ped_04', jp: 'プリクラ撮ってからカフェ行こうよ！', ko: '스티커 사진 찍고 카페 가자!', audio: 'assets/audio/harajuku/hj_ped_04.mp3' },
+    { id: 'hj_ped_05', jp: 'そのパステルコーデ、めっちゃ似合ってる！', ko: '그 파스텔 코디 완전 잘 어울려!', audio: 'assets/audio/harajuku/hj_ped_05.mp3' },
+    { id: 'hj_ped_06', jp: '明治神宮の森、涼しくてエモい雰囲気だね', ko: '메이지신궁 숲 시원하고 감성적인 분위기네', audio: 'assets/audio/harajuku/hj_ped_06.mp3' },
+    { id: 'hj_ped_07', jp: '新作のいちごラテ、バズってるらしいよ！', ko: '신메뉴 딸기 라떼 요즘 엄청 유행이래!', audio: 'assets/audio/harajuku/hj_ped_07.mp3' },
+    { id: 'hj_ped_08', jp: '推し色のバッグ見つけちゃった♪', ko: '최애 컬러 가방 찾아버렸어♪', audio: 'assets/audio/harajuku/hj_ped_08.mp3' },
+    { id: 'hj_ped_09', jp: '原宿の路地って宝探しみたいでワクワクする！', ko: '하라주쿠 골목은 보물찾기 같아서 설레!', audio: 'assets/audio/harajuku/hj_ped_09.mp3' },
+    { id: 'hj_ped_10', jp: 'やばい、限定スイーツ売り切れちゃうかも！', ko: '큰일났다, 한정 디저트 품절될지도!', audio: 'assets/audio/harajuku/hj_ped_10.mp3' },
+    { id: 'hj_ped_11', jp: '鳥居の向こう、急に静かになるのが不思議だね', ko: '도리이 너머는 갑자기 조용해지는 게 신기하네', audio: 'assets/audio/harajuku/hj_ped_11.mp3' },
+    { id: 'hj_ped_12', jp: 'ワンちゃんも原宿ファッション似合いそう！', ko: '강아지도 하라주쿠 패션 잘 어울릴 것 같아!', audio: 'assets/audio/harajuku/hj_ped_12.mp3' },
+    { id: 'hj_ped_13', jp: 'バイト先の敬語と友達言葉、切り替えムズいよね', ko: '알바 경어랑 친구 말투 전환하기 어렵지', audio: 'assets/audio/harajuku/hj_ped_13.mp3' },
+    { id: 'hj_ped_14', jp: '代々木公園から歩いて来られるの最高じゃん！', ko: '요요기 공원에서 걸어올 수 있어서 최고다!', audio: 'assets/audio/harajuku/hj_ped_14.mp3' }
   ];
 
   const HARAJUKU_BUMP_LINES = [
-    { id: 'hj_bump_01', jp: 'おっと、ごめんね！大丈夫？', ko: '어이쿠, 미안해! 괜찮아?' },
-    { id: 'hj_bump_02', jp: 'わっ、クレープ落とすとこだった！', ko: '앗, 크레페 떨어뜨릴 뻔했어!' },
-    { id: 'hj_bump_03', jp: 'あ、びっくりした〜！気をつけてね！', ko: '앗, 깜짝이야~! 조심해!' },
-    { id: 'hj_bump_04', jp: 'ごめんごめん、通りまーす！', ko: '미안 미안, 지나갈게~!' }
+    { id: 'hj_bump_01', jp: 'おっと、ごめんね！大丈夫？', ko: '어이쿠, 미안해! 괜찮아?', audio: 'assets/audio/harajuku/hj_bump_01.mp3' },
+    { id: 'hj_bump_02', jp: 'わっ、クレープ落とすとこだった！', ko: '앗, 크레페 떨어뜨릴 뻔했어!', audio: 'assets/audio/harajuku/hj_bump_02.mp3' },
+    { id: 'hj_bump_03', jp: 'あ、びっくりした〜！気をつけてね！', ko: '앗, 깜짝이야~! 조심해!', audio: 'assets/audio/harajuku/hj_bump_03.mp3' },
+    { id: 'hj_bump_04', jp: 'ごめんごめん、通りまーす！', ko: '미안 미안, 지나갈게~!', audio: 'assets/audio/harajuku/hj_bump_04.mp3' }
   ];
 
   // 4 C-grade dedicated Harajuku lessons (youth slang vs polite Japanese contrast).
@@ -57,7 +57,11 @@
       title: '크레페 가게: 젊은이 말 vs 정중한 주문',
       category: 'hospitality',
       level: 1,
-      audioFiles: [],
+      audioFiles: [
+        'assets/audio/harajuku/hj_lesson_crepe_t1.mp3',
+        'assets/audio/harajuku/hj_lesson_crepe_t2.mp3',
+        'assets/audio/harajuku/hj_lesson_crepe_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '크레페 직원',
@@ -108,7 +112,11 @@
       title: '패션 학생: 「エモい・コーデ」와 정중한 칭찬',
       category: 'social',
       level: 1,
-      audioFiles: [],
+      audioFiles: [
+        'assets/audio/harajuku/hj_lesson_fashion_slang_t1.mp3',
+        'assets/audio/harajuku/hj_lesson_fashion_slang_t2.mp3',
+        'assets/audio/harajuku/hj_lesson_fashion_slang_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '패션 학생',
@@ -159,7 +167,11 @@
       title: '포토 부스: 줄임말 「プリ・盛れる」와 정중한 허가',
       category: 'social',
       level: 1,
-      audioFiles: [],
+      audioFiles: [
+        'assets/audio/harajuku/hj_lesson_photo_slang_t1.mp3',
+        'assets/audio/harajuku/hj_lesson_photo_slang_t2.mp3',
+        'assets/audio/harajuku/hj_lesson_photo_slang_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '포토 부스 친구',
@@ -210,7 +222,11 @@
       title: '베리 카페: 유행어 「映える」 vs 정중한 메뉴 질문',
       category: 'hospitality',
       level: 1,
-      audioFiles: [],
+      audioFiles: [
+        'assets/audio/harajuku/hj_lesson_cafe_order_t1.mp3',
+        'assets/audio/harajuku/hj_lesson_cafe_order_t2.mp3',
+        'assets/audio/harajuku/hj_lesson_cafe_order_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '카페 직원',
@@ -1107,7 +1123,7 @@
         e.stopPropagation();
         e.preventDefault();
         if (window.KotobaSound && window.KotobaSound.playVoice) {
-          window.KotobaSound.playVoice(null, line.jp, null, 2);
+          window.KotobaSound.playVoice(line.audio || null, line.jp, null, 2);
         } else if (window.KotobaSound && window.KotobaSound.speakJP) {
           window.KotobaSound.speakJP(line.jp, null, 2);
         }

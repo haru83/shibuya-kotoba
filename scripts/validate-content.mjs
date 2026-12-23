@@ -7277,6 +7277,60 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         fatal.push(`locales/en.js: missing Phase 1 Harajuku key: ${key}`);
       }
     }
+
+    // Harajuku voice audio wiring guard (30 lines: 14 ped + 4 bump + 12 custom lesson turns).
+    // Missing audio links are fatal; MP3 files not yet generated on disk are warnings.
+    if (!hjSrc.includes('playVoice(line.audio || null, line.jp')) {
+      fatal.push('harajuku-system.js: ped listen button must call playVoice(line.audio || null, line.jp, ...)');
+    }
+    if (hjSrc.includes('playVoice(null, line.jp')) {
+      fatal.push('harajuku-system.js: ped listen button still passes null instead of line.audio');
+    }
+    let hjAudioTotal = 0;
+    let hjAudioLinked = 0;
+    const hjMissingFiles = [];
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      hjAudioTotal++;
+      const expected = `assets/audio/harajuku/${line.id}.mp3`;
+      if (!line.audio) {
+        fatal.push(`harajuku-system.js: ${line.id} missing audio link (expected ${expected})`);
+      } else if (line.audio !== expected) {
+        fatal.push(`harajuku-system.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
+      } else {
+        hjAudioLinked++;
+        if (!existsSync(join(root, 'game', line.audio))) hjMissingFiles.push(line.audio);
+      }
+    }
+    const seenCustomLessons = new Set();
+    for (const npc of meta.npcs) {
+      const l = npc.customLesson;
+      if (!l || seenCustomLessons.has(l.id)) continue;
+      seenCustomLessons.add(l.id);
+      const turns = Array.isArray(l.dialogue) ? l.dialogue : [];
+      if (!Array.isArray(l.audioFiles) || l.audioFiles.length !== turns.length) {
+        fatal.push(`harajuku-system.js: custom lesson ${l.id} audioFiles length ${Array.isArray(l.audioFiles) ? l.audioFiles.length : 'missing'} !== ${turns.length}`);
+      }
+      for (let i = 0; i < turns.length; i++) {
+        hjAudioTotal++;
+        const expected = `assets/audio/harajuku/${l.id}_t${i + 1}.mp3`;
+        const audio = Array.isArray(l.audioFiles) ? l.audioFiles[i] : null;
+        if (!audio) {
+          fatal.push(`harajuku-system.js: custom lesson ${l.id} turn ${i + 1} missing audio link (expected ${expected})`);
+        } else if (audio !== expected) {
+          fatal.push(`harajuku-system.js: custom lesson ${l.id} turn ${i + 1} audio link "${audio}" !== "${expected}"`);
+        } else {
+          hjAudioLinked++;
+          if (!existsSync(join(root, 'game', audio))) hjMissingFiles.push(audio);
+        }
+      }
+    }
+    if (hjAudioTotal !== 30) {
+      fatal.push(`harajuku-system.js: expected 30 Harajuku voice lines (14 ped + 4 bump + 12 lesson turns), got ${hjAudioTotal}`);
+    }
+    if (hjMissingFiles.length) {
+      warn.push(`harajuku audio: ${hjMissingFiles.length}/${hjAudioTotal} MP3 files missing on disk (${hjMissingFiles.slice(0, 3).join(', ')}${hjMissingFiles.length > 3 ? ', ...' : ''}) — run scripts/generate_harajuku_voices.mjs`);
+    }
+    console.log(`harajuku voices: ${hjAudioLinked}/${hjAudioTotal} audio links checked (${hjAudioLinked - hjMissingFiles.length}/${hjAudioTotal} MP3s on disk)`);
   } catch (e) {
     fatal.push(`harajuku: Phase 1 guard threw ${e && e.message}`);
   } finally {
@@ -7285,6 +7339,59 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     else globalThis.KotobaZones = savedZones;
   }
   console.log('Phase 1 Harajuku adjacent district guard checked');
+}
+
+// Shibuya pedestrian voice audio wiring guard (60 lines: 8 bump + 52 chat,
+// including cycle 180 context lines chat_37..chat_52). Missing or mismatched
+// audio links are fatal; MP3 files not yet generated on disk are warnings.
+{
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  if (!propsSrc.includes('playVoice(line.audio || null, line.jp')) {
+    fatal.push('shibuya-props.js: ped listen button must call playVoice(line.audio || null, line.jp, ...)');
+  }
+  if (propsSrc.includes('playVoice(null, line.jp')) {
+    fatal.push('shibuya-props.js: ped listen button still passes null instead of line.audio');
+  }
+  const parsePedArray = (constName) => {
+    const m = propsSrc.match(new RegExp(`const\\s+${constName}\\s*=\\s*(\\[[\\s\\S]*?\\n\\s*\\]);`));
+    if (!m) {
+      fatal.push(`shibuya-props.js: ${constName} not found for ped audio guard`);
+      return [];
+    }
+    try {
+      const arr = new Function(`return (${m[1]});`)();
+      if (!Array.isArray(arr)) throw new Error('not an array');
+      return arr;
+    } catch (e) {
+      fatal.push(`shibuya-props.js: failed to parse ${constName}: ${e && e.message}`);
+      return [];
+    }
+  };
+  const bumpLines = parsePedArray('PED_BUMP_LINES');
+  const chatLines = parsePedArray('PED_CHAT_LINES');
+  const allPedLines = [...bumpLines, ...chatLines];
+  let pedAudioTotal = 0;
+  let pedAudioLinked = 0;
+  const pedMissingFiles = [];
+  for (const line of allPedLines) {
+    pedAudioTotal++;
+    const expected = `assets/audio/ped/${line.id}.mp3`;
+    if (!line.audio) {
+      fatal.push(`shibuya-props.js: ${line.id} missing audio link (expected ${expected})`);
+    } else if (line.audio !== expected) {
+      fatal.push(`shibuya-props.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
+    } else {
+      pedAudioLinked++;
+      if (!existsSync(join(root, 'game', line.audio))) pedMissingFiles.push(line.audio);
+    }
+  }
+  if (bumpLines.length !== 8 || chatLines.length !== 52) {
+    fatal.push(`shibuya-props.js: expected 8 bump + 52 chat ped lines, got bump=${bumpLines.length}, chat=${chatLines.length}`);
+  }
+  if (pedMissingFiles.length) {
+    warn.push(`shibuya ped audio: ${pedMissingFiles.length}/${pedAudioTotal} MP3 files missing on disk (${pedMissingFiles.slice(0, 3).join(', ')}${pedMissingFiles.length > 3 ? ', ...' : ''}) — run scripts/generate_ped_voices.mjs`);
+  }
+  console.log(`shibuya ped voices: ${pedAudioLinked}/${pedAudioTotal} audio links checked (${pedAudioLinked - pedMissingFiles.length}/${pedAudioTotal} MP3s on disk)`);
 }
 
 if (warn.length) {
