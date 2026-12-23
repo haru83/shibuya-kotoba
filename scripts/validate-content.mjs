@@ -6638,6 +6638,60 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 291 modal-freeze guard checked');
 }
 
+// Cycle 292: NPC/dialogue situation coherence (user report: bench
+// commuter labelled 승객/직원, staff line repeated). Venue pools
+// must only hold lessons that fit the place, NPC lesson speakers
+// must carry the NPC's role, and no consecutive same-speaker pair
+// may be a paraphrase duplicate.
+{
+  const keigo = JSON.parse(readFileSync(join(root, 'game/data/keigo.json'), 'utf8'));
+  const byId = new Map(keigo.map((l) => [l.id, l]));
+  const pools = { ramen: ['restaurant-order', 'food-allergy'],
+    konbini: ['gift-shop', 'item-return'],
+    office: ['apology-delay', 'business-card', 'client-visit', 'greeting-boss', 'meeting-room', 'phone-call'],
+    station: ['lost-property', 'train-seat'] };
+  for (const [venue, ids] of Object.entries(pools)) {
+    const got = keigo.filter((l) => l.venue === venue).map((l) => l.id).sort();
+    if (JSON.stringify(got) !== JSON.stringify([...ids].sort())) {
+      fatal.push(`keigo.json: cycle 292 venue pool ${venue} = ${got.join(',')}`);
+    }
+  }
+  const npcs = JSON.parse(readFileSync(join(root, 'game/data/shibuya_npcs.json'), 'utf8'));
+  for (const npc of npcs.filter((n) => n.type === 'keigo')) {
+    const lesson = byId.get(npc.refId);
+    if (!lesson) { fatal.push(`shibuya_npcs.json: cycle 292 missing lesson ${npc.refId}`); continue; }
+    const speakers = [...new Set(lesson.dialogue.map((d) => d.speaker))];
+    if (speakers.some((s) => s === '곰')) {
+      fatal.push(`keigo.json: cycle 292 NPC lesson ${npc.refId} has bare 곰 speaker`);
+    }
+  }
+  const norm = (s) => s.replace(/[\s。、！？!?・…]/g, '');
+  for (const lesson of keigo) {
+    const d = lesson.dialogue || [];
+    for (let i = 0; i + 1 < d.length; i++) {
+      if (d[i].speaker !== d[i + 1].speaker) continue;
+      const a = norm(d[i].text); const b = norm(d[i + 1].text);
+      const setA = new Set(a); const setB = new Set(b);
+      const overlap = [...setA].filter((c) => setB.has(c)).length
+        / Math.max(1, Math.min(setA.size, setB.size));
+      if (a === b || a.includes(b) || b.includes(a) || overlap > 0.72) {
+        fatal.push(`keigo.json: cycle 292 paraphrase duplicate ${lesson.id} lines ${i}/${i + 1}`);
+      }
+    }
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const marker of ["[/양해|지나가/, '나', '통근객']", "[/길 안내|방향/, '나', '행인']",
+    "keigo-line ${sideCls}${cont ? ' cont' : ''}", 'function explanationHtml(text)',
+    'class="expl-list"', 'explanationHtml(explain)']) {
+    if (!ui.includes(marker)) fatal.push(`game/js/study-ui.js: cycle 292 marker missing ${marker}`);
+  }
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  if (!engine.includes("parts.push(`・${row}`)")) {
+    fatal.push('game/js/study-engine.js: cycle 292 explanation list rows missing');
+  }
+  console.log('cycle 292 dialogue-coherence guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

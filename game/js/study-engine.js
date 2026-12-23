@@ -1029,7 +1029,7 @@
       const reading = w.reading
         || kanjiReadingIndex().get(String(w.word).trim()) || '';
       rows.push(`${w.word}${reading && reading !== w.word ? `(${reading})` : ''}`
-        + `${w.meaning ? ` = ${w.meaning}` : ''}`);
+        + `${w.meaning ? ` — ${w.meaning}` : ''}`);
       if (rows.length >= (limit || 3)) break;
     }
     return rows;
@@ -1037,19 +1037,29 @@
   function quizExplanationExtras(words, grammarPoints) {
     const T = (str) => (typeof window !== 'undefined' && window.KotobaI18n)
       ? window.KotobaI18n.t(str) : str;
+    // Cycle 292: structured lines, not one running sentence —
+    // the explanation renderer turns the section titles into
+    // headings and each ・ line into a list item (user feedback:
+    // a single line of words/grammar was fatiguing to read).
     const parts = [];
     const keyWords = quizKeyWords(words, 3);
     if (keyWords.length) {
-      parts.push(`${T('주요 단어')}: ${keyWords.join(' · ')}`);
+      parts.push(T('주요 단어'));
+      for (const row of keyWords) parts.push(`・${row}`);
     }
+    const grammarRows = [];
     for (const g of (grammarPoints || []).slice(0, 2)) {
       if (!g) continue;
       const rule = g.rule || g.pattern || g.title || '';
       const expl = g.explanation || g.meaning || g.summary || '';
-      if (rule && expl) parts.push(`${T('문법 포인트')}: ${rule} — ${T(expl)}`);
-      else if (expl) parts.push(`${T('문법 포인트')}: ${T(expl)}`);
+      if (rule && expl) grammarRows.push(`・${rule} — ${T(expl)}`);
+      else if (expl) grammarRows.push(`・${T(expl)}`);
     }
-    return parts.join(' ');
+    if (grammarRows.length) {
+      parts.push(T('문법 포인트'));
+      parts.push(...grammarRows);
+    }
+    return parts.length ? `\n${parts.join('\n')}` : '';
   }
   // Vocab entries from the global deck whose headword appears in
   // the given texts (grammar questions name their key words but

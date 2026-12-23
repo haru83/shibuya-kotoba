@@ -3895,7 +3895,7 @@ body .story-scene {
 body .phone-card { padding: 13px 14px; }
 body .quest-row,
 body .map-npc-row { padding: 11px 12px; }
-body .keigo-line { padding: 12px 14px; }
+body .keigo-line { padding: 12px 14px; } body .keigo-line.cont { margin-top: -6px; border-top-style: dashed; }
 body .keigo-line.right { background: #eef5f1; border-color: rgba(95, 158, 110, 0.35); }
 body .keigo-line.speaking {
   border-color: var(--amber);
@@ -4238,7 +4238,7 @@ body .res-ok {
   border: 0;
   border-radius: var(--r-control);
   line-height: 1.6;
-}
+} body .expl-head { margin-top: 10px; font-weight: 800; } body .expl-list { margin: 4px 0 2px; padding-left: 18px; line-height: 1.65; } body .expl-list li { margin: 2px 0; overflow-wrap: anywhere; } body .expl-body { margin-top: 4px; }
 body .res-bad,
 body .tutor-err {
   color: #8c3b32;

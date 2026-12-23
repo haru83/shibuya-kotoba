@@ -253,6 +253,11 @@
     if (vignetteType === 'stall') return { kind: 'counter', motion: 'stir' };
     if (vignetteType === 'shop') return { kind: 'counter', motion: 'fold' };
     if (vignetteType === 'cafe') return { kind: ['sit_coffee', 'sit_read', 'stand_chat', 'sit_phone'][h % 4] };
+    // Cycle 292: the commuter you ask to let you pass and the
+    // passerby you ask for directions are on their feet in the
+    // street — sitting them on the station bench contradicted
+    // the conversation (user report).
+    if (/excuse-me|direction|tour-guide/.test(cfg.refId || '')) return { kind: 'stand_phone' };
     if (vignetteType === 'station') return { kind: ['sit_phone', 'stand_phone', 'sit_call', 'stand_lean'][h % 4] };
     if (vignetteType === 'bench_reader') return { kind: ['sit_read', 'sit_phone', 'sit_coffee', 'sit_call'][h % 4] };
     return { kind: ['stand_photo', 'stand_chat', 'stand_lean', 'stand_stretch', 'stand_phone'][h % 5] };

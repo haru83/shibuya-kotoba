@@ -17,6 +17,35 @@
       ? Study.annotateKanjiHtml(text, Study.profile.pitchAccentOn)
       : Study.escapeHtml(text);
   }
+  // Cycle 292: explanation list rendering. quizExplanationExtras
+  // emits structured lines (section title, then ・ items); render
+  // them as a heading + list instead of one running line. Plain
+  // explanation text before the first section stays inline.
+  const EXPL_SECTIONS = ['주요 단어', '문법 포인트', 'Key words', 'Grammar Point'];
+  function explanationHtml(text) {
+    const lines = String(text == null ? '' : text).split('\n');
+    if (!lines.some((l) => EXPL_SECTIONS.includes(l.trim()))) {
+      return quizTextHtml(text);
+    }
+    let html = '';
+    let inList = false;
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (EXPL_SECTIONS.includes(line)) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += `<div class="expl-head">${quizTextHtml(line)}</div>`;
+      } else if (line.startsWith('・')) {
+        if (!inList) { html += '<ul class="expl-list">'; inList = true; }
+        html += `<li>${quizTextHtml(line.slice(1))}</li>`;
+      } else {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += `<div class="expl-body">${quizTextHtml(line)}</div>`;
+      }
+    }
+    if (inList) html += '</ul>';
+    return html;
+  }
   function wordTtsText(word, reading) {
     return (reading && /[ぁ-んァ-ヶー]/.test(reading)) ? reading : (word || reading || '');
   }
@@ -170,7 +199,29 @@
     return (s === '토끼' || s === '곰') ? '' : s;
   }
   // [title pattern, learner-side role, counterpart role]
+  // Cycle 292: scene patterns are situation-first. The old table
+  // labelled a bench commuter 승객/직원 (venue=station) and a
+  // passerby 역무원 (길 안내 matched 역), a resident 승객 (지역
+  // matched 역), an airport passenger 투숙객 (체크인 matched the
+  // hotel scene first) and a ferry passenger 관람객 (티켓 matched
+  // the cinema scene). Specific situations now win over venue and
+  // generic keywords, and 역 only matches as a station word.
   const SPEAKER_SCENES = [
+    [/양해|지나가/, '나', '통근객'],
+    [/길 안내|방향/, '나', '행인'],
+    [/지역 행사|주민회/, '주민', '주민회 회장'],
+    [/관광 안내|관광 가이드/, '관광객', '가이드'],
+    [/봉사/, '참가자', '봉사 담당'],
+    [/취미 소개/, '나', '동호인'],
+    [/초대.*거절|거절.*초대/, '나', '선배'],
+    [/회의실/, '사원', '총무 직원'],
+    [/분실물/, '승객', '역무원'],
+    [/동호회/, '회원', '회장'],
+    [/멘토링|연장자/, '후배', '선배'],
+    [/경비 정산/, '사원', '경리'],
+    [/어른께/, '나', '할아버지'],
+    [/공항|항공|비행|승무원/, '승객', '객실 승무원'],
+    [/페리|배편|선박/, '승객', '직원'],
     [/약국|약사/, '손님', '약사'],
     [/병원|진료|의사|치과/, '환자', '의사'],
     [/호텔|료칸|숙박|체크인|체크아웃|콘시어지|프론트/, '투숙객', '호텔 직원'],
@@ -183,13 +234,12 @@
     [/식당|라멘|카페|레스토랑|주문|메뉴/, '손님', '점원'],
     [/편의점|마트|상점|가게|쇼핑|계산|백화점/, '손님', '점원'],
     [/택시|버스|기사/, '승객', '기사'],
-    [/역|전철|기차|길 안내|방향|환승/, '승객', '역무원'],
+    [/(^|[^지])역($|[^사])|전철|기차|환승/, '승객', '역무원'],
     [/은행|계좌|송금/, '고객', '은행원'],
     [/우체국|택배|배송|소포/, '고객', '직원'],
     [/렌터카|렌트|자동차/, '고객', '직원'],
     [/스파|온천|마사지|사우나/, '손님', '직원'],
     [/결혼|신랑|신부|하객/, '하객', '신랑'],
-    [/공항|항공|비행|승무원/, '승객', '객실 승무원'],
     [/부동산|집|이사|계약.*방|방.*계약/, '고객', '부동산 직원']
   ];
   const SPEAKER_VENUES = {
@@ -1460,10 +1510,15 @@
         const tagCls = String.fromCharCode(97 + slot);
         const activeCls = playingLine === i ? ' speaking' : '';
         const speakerLabel = speakerLabels.get(line.speaker || '') || line.speaker || '';
+        // Cycle 292: a speaker continuing for a second line is one
+        // turn, not the same person starting to talk again — drop
+        // the repeated name header on continuation lines.
+        const prev = i > 0 ? lesson.dialogue[i - 1] : null;
+        const cont = prev && (prev.speaker || '') === (line.speaker || '');
         return `
-          <div class="keigo-line ${sideCls}${activeCls}" data-line-idx="${i}">
+          <div class="keigo-line ${sideCls}${cont ? ' cont' : ''}${activeCls}" data-line-idx="${i}">
             <div class="k-line-head">
-              <span class="k-speaker"><span class="speaker-tag ${tagCls}">${Study.escapeHtml(speakerTag(speakerLabel, slot))}</span> ${Study.escapeHtml(speakerLabel)}</span>
+              ${cont ? '<span class="k-speaker"></span>' : `<span class="k-speaker"><span class="speaker-tag ${tagCls}">${Study.escapeHtml(speakerTag(speakerLabel, slot))}</span> ${Study.escapeHtml(speakerLabel)}</span>`}
               <button type="button" class="mini-pill-btn btn-play-line" data-idx="${i}" aria-label="대사 듣기">${ico('volume')}</button>
             </div>
             <div class="k-jp">${Study.buildRubyHtml(line.text, line.pronunciation, showPitch)}</div>
@@ -1590,7 +1645,7 @@
                 ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
                 : Study.awardReward({ xp: 5 });
               if (resEl) {
-                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${quizTextHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>`;
+                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>`;
               }
               applyRewardFeedback(r, fullReward
                 ? `경어 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`
@@ -1600,7 +1655,7 @@
               btn.classList.add('wrong');
               Sound.hit();
               if (resEl) {
-                resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! ${quizTextHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>`;
+                resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! ${explanationHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>`;
                 const retryBtn = resEl.querySelector('#btn-keigo-retry');
                 if (retryBtn) retryBtn.addEventListener('click', redrawQuiz);
               }
@@ -1734,7 +1789,7 @@
           const r = firstCompletion
             ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
             : Study.awardReward({ xp: 5 });
-          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizTextHtml(`${quote.quiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : ' (+5 XP)'}</div>`;
+          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${quote.quiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : ' (+5 XP)'}</div>`;
           applyRewardFeedback(r, firstCompletion
             ? `${quote.animeTitleKo} 명대사 정복! (+18 XP)`
             : `${quote.animeTitleKo} 명대사 복습 완료 (+5 XP)`);
@@ -1750,7 +1805,7 @@
             b.disabled = true;
             if (Number(b.dataset.idx) === animeQuiz.answerIndex) b.classList.add('correct');
           });
-          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${quizTextHtml(`${quote.quiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div>`;
+          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${explanationHtml(`${quote.quiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div>`;
         }
       });
     });
@@ -1872,11 +1927,11 @@
             score++;
             btn.classList.add('correct');
             Sound.parryOk();
-            resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizTextHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
+            resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
           } else {
             btn.classList.add('wrong');
             Sound.hit();
-            resEl.innerHTML = `<div class="res-bad">${ico('x')} 정답: ${quizTextHtml(q.answer)} — ${quizTextHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
+            resEl.innerHTML = `<div class="res-bad">${ico('x')} 정답: ${quizTextHtml(q.answer)} — ${explanationHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
           }
           encounterBody.querySelectorAll(`.diary-opt[data-qi="${qi}"]`).forEach((b) => { b.disabled = true; });
 
@@ -1964,7 +2019,7 @@
             <p class="lt-comment">${Study.escapeHtml(res.comment)}</p>
             ${res.breakdown ? `<div class="lt-breakdown">${Object.entries(res.breakdown).map(([dom, b]) => `<span class="lt-breakdown-chip">${Study.escapeHtml({ keigo: '경어', grammar: '문법', idiom: '관용구', vocab: '단어' }[dom] || dom)} ${b.correct}/${b.total}</span>`).join('')}</div>` : ''}
             ${res.tip ? `<p class="lt-tip">${Study.escapeHtml(res.tip)}</p>` : ''}
-            ${misses.length ? `<div class="lt-miss-list"><div class="lt-miss-head">틀린 문제 ${misses.length}개 — 다시 보기</div>${misses.map((m) => `<div class="lt-miss-item"><div class="lt-miss-q">${quizTextHtml(m.prompt)}</div><div class="lt-miss-line"><span class="lt-miss-picked">${ico('x')} ${quizTextHtml(m.picked)}</span><span class="lt-miss-answer">${ico('check')} ${quizTextHtml(m.answer)}</span></div>${m.explanation ? `<div class="lt-miss-exp">${quizTextHtml(m.explanation)}</div>` : ''}</div>`).join('')}</div>` : `<p class="lt-tip">틀린 문제가 없어요. 완벽해요!</p>`}
+            ${misses.length ? `<div class="lt-miss-list"><div class="lt-miss-head">틀린 문제 ${misses.length}개 — 다시 보기</div>${misses.map((m) => `<div class="lt-miss-item"><div class="lt-miss-q">${quizTextHtml(m.prompt)}</div><div class="lt-miss-line"><span class="lt-miss-picked">${ico('x')} ${quizTextHtml(m.picked)}</span><span class="lt-miss-answer">${ico('check')} ${quizTextHtml(m.answer)}</span></div>${m.explanation ? `<div class="lt-miss-exp">${explanationHtml(m.explanation)}</div>` : ''}</div>`).join('')}</div>` : `<p class="lt-tip">틀린 문제가 없어요. 완벽해요!</p>`}
             <div class="lt-reward-pill">보상: +${res.reward.xp} XP, ${ico('paw')} +${res.reward.stamps}, +¥${res.reward.yen.toLocaleString()}</div>
             ${res.rewardNote ? `<p class="lt-tip">${Study.escapeHtml(res.rewardNote)}</p>` : ''}
             <div class="lt-actions">
@@ -2034,7 +2089,7 @@
           }
           const expEl = levelTestBody.querySelector('#lt-exp');
           expEl.innerHTML = `
-            <div class="${ok ? 'res-ok' : 'res-bad'}">${ok ? `${ico('check')} 정답!` : `${ico('x')} 오답!`} ${quizTextHtml(q.explanation)}</div>
+            <div class="${ok ? 'res-ok' : 'res-bad'}">${ok ? `${ico('check')} 정답!` : `${ico('x')} 오답!`} ${explanationHtml(q.explanation)}</div>
             <button type="button" id="btn-lt-next" class="btn-primary-sm" style="margin-top:8px">${idx + 1 < questions.length ? `다음 문제 ${ico('chevron')}` : `${ico('trophy')} 결과 보기`}</button>
           `;
           expEl.querySelector('#btn-lt-next').addEventListener('click', () => {
@@ -3830,7 +3885,7 @@
             const rewardTxt = res && res.first && res.reward
               ? ` 완료! +${res.reward.xp} XP${res.reward.stamps ? ` · 스탬프 +${res.reward.stamps}` : ''}${res.reward.yen ? ` · ¥${res.reward.yen}` : ''} (${res.completedCount}개 완료)`
               : ' 이미 완료한 항목이에요.';
-            if (fb) fb.innerHTML = `정답! ${quizTextHtml(quiz.explanation)}${Study.escapeHtml(rewardTxt)}`;
+            if (fb) fb.innerHTML = `정답! ${explanationHtml(quiz.explanation)}${Study.escapeHtml(rewardTxt)}`;
             btn.textContent = '퀴즈 다시';
             const head = card.querySelector('.card-jp');
             if (head && !head.querySelector('.codex-done-mark')) {
@@ -6406,13 +6461,13 @@
             passedCount++;
             btn.classList.add('correct');
             Sound.parryOk();
-            fb.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${quizTextHtml(q.explanation || '')}</div>`;
+            fb.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(q.explanation || '')}</div>`;
           } else {
             btn.classList.add('wrong');
             const corr = encounterBody.querySelector(`.dq-opt[data-idx="${q.answerIndex}"]`);
             if (corr) corr.classList.add('correct');
             Sound.hit();
-            fb.innerHTML = `<div class="res-bad">${ico('x')} 아쉽지만 다음 기회! ${quizTextHtml(q.explanation || '')}</div>`;
+            fb.innerHTML = `<div class="res-bad">${ico('x')} 아쉽지만 다음 기회! ${explanationHtml(q.explanation || '')}</div>`;
           }
           // Cycle 80: the explanation used to auto-advance after
           // 750ms — too short to read a two-sentence explanation, so
