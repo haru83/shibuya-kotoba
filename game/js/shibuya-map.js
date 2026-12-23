@@ -203,6 +203,26 @@
     return cleanRoadsCache;
   }
 
+  // Pedestrian-only ground painted OVER the asphalt (cycle 295): the
+  // scramble disc is the start village (spawn, NPCs, zebra paint) and
+  // the Hachiko mosaic circle is a plaza, yet the raw 神宮通り vehicle
+  // routes run straight through both (28m across the scramble, past
+  // the spawn point, and 21m across the plaza). Vehicle routes are
+  // cut at these zones in shibuya-props clearRuns. Plaza footprints /
+  // plaza polys are painted UNDER the roads, so they are not zones.
+  const PEDESTRIAN_ZONES = [
+    { x: 0, z: 0, r: 17 },        // scramble crossing / start village
+    { x: 18, z: 46, r: 12.5 }     // Hachiko Square mosaic plaza
+  ];
+
+  function isPedestrianZone(x, z, margin) {
+    const m = margin || 0;
+    for (const zone of PEDESTRIAN_ZONES) {
+      if (Math.hypot(x - zone.x, z - zone.z) < zone.r + m) return true;
+    }
+    return false;
+  }
+
   function isOnVehicularRoad(x, z, extraPad) {
     const pad = extraPad !== undefined ? extraPad : 0.9;
     // Scramble Crossing plaza asphalt core
@@ -1229,9 +1249,9 @@
       g.restore();
 
       // Stepping-stone mosaic plaza circle at Hachiko Square!
-      const hx = toPx(18), hz = toPx(46);
+      const hx = toPx(PEDESTRIAN_ZONES[1].x), hz = toPx(PEDESTRIAN_ZONES[1].z);
       g.fillStyle = isNight ? '#354b52' : '#f4e6cf';
-      g.beginPath(); g.arc(hx, hz, 12.5 * scale, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(hx, hz, PEDESTRIAN_ZONES[1].r * scale, 0, Math.PI * 2); g.fill();
       g.strokeStyle = isNight ? '#e0aa3e' : '#d4a373';
       g.lineWidth = 3;
       g.stroke();
@@ -3053,6 +3073,7 @@
     resolveCollision,
     isPointClear,
     isOnVehicularRoad,
+    isPedestrianZone,
     findSidewalkPos,
     addStaticCollider,
     clearStaticColliders,

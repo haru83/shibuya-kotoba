@@ -22,7 +22,7 @@ const pure = src.slice(src.indexOf('const CELL_SIZE'), src.indexOf('function ren
 const ctx = vm.createContext({ console });
 const api = vm.runInContext(pure + `
 ;({ sanitizeBuildings, buildSpatialIndex, cleanAndAnalyzeRoads, resolveCollision,
-    isPointClear, addStaticCollider, heroColliderSpecs, shopColliderSpecs,
+    isPointClear, isPedestrianZone, addStaticCollider, heroColliderSpecs, shopColliderSpecs,
     planPedestrianRoutes, facadeDecorPlan, pointInPoly, polyLength, clearRuns,
     getPlaza: () => plazaFootprints, getRoadClip: () => roadClipStats,
     setActive: (b) => { activeBuildings = b; } })`, ctx);
@@ -251,6 +251,106 @@ out.resolveFailure = { r115: resolveFailure(1.15), r062: resolveFailure(0.62) };
     edgeStampsReachable: [[-128, -128], [-128, 82], [138, -138], [110, 120]]
       .map(([x, z]) => reachableNear(x, z, 3))
   };
+}
+
+// Vehicle routes (cycle 295): replicate shibuya-props buildVehicleRoute
+// (clip to box, 2.0m left-lane offset, cut into building-clear +
+// pedestrian-zone-clear runs, longest run wins) for the 6 spawned
+// vehicles and assert no chosen route enters a pedestrian zone
+// (scramble start village / Hachiko plaza) or a building.
+{
+  const routeLimit = 175 - 6.5;
+  const clipChainToBox = (pts, lim) => {
+    const chains = [];
+    let cur = null;
+    const pushPt = (pt) => {
+      if (!cur) { cur = [pt]; chains.push(cur); return; }
+      const last = cur[cur.length - 1];
+      if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) > 0.01) cur.push(pt);
+    };
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, az] = pts[k], [bx, bz] = pts[k + 1];
+      const dx = bx - ax, dz = bz - az;
+      let t0 = 0, t1 = 1;
+      const clip = (p, q) => {
+        if (Math.abs(p) < 1e-9) return q >= 0;
+        const t = q / p;
+        if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+        else { if (t < t0) return false; if (t < t1) t1 = t; }
+        return true;
+      };
+      const ok = clip(-dx, ax + lim) && clip(dx, lim - ax) && clip(-dz, az + lim) && clip(dz, lim - az);
+      if (!ok || t1 < t0) { cur = null; continue; }
+      const startPt = [ax + dx * t0, az + dz * t0];
+      if (cur) {
+        const last = cur[cur.length - 1];
+        if (Math.hypot(startPt[0] - last[0], startPt[1] - last[1]) > 0.05) cur = null;
+      }
+      pushPt(startPt);
+      pushPt([ax + dx * t1, az + dz * t1]);
+      if (t1 < 1) cur = null;
+    }
+    return chains.filter((c) => c.length >= 2);
+  };
+  const offsetChain = (pts, lane) => {
+    const segN = [];
+    for (let k = 0; k < pts.length - 1; k++) {
+      const dx = pts[k + 1][0] - pts[k][0], dz = pts[k + 1][1] - pts[k][1];
+      const len = Math.max(0.001, Math.hypot(dx, dz));
+      segN.push([dz / len, -dx / len]);
+    }
+    return pts.map((pt, k) => {
+      const n0 = segN[Math.max(0, k - 1)], n1 = segN[Math.min(segN.length - 1, k)];
+      let nx = n0[0] + n1[0], nz = n0[1] + n1[1];
+      const nl = Math.hypot(nx, nz);
+      if (nl < 0.01) { nx = n1[0]; nz = n1[1]; } else { nx /= nl; nz /= nl; }
+      const miter = Math.min(1.38, 1 / Math.max(0.72, nx * n1[0] + nz * n1[1]));
+      return [pt[0] + nx * lane * miter, pt[1] + nz * lane * miter];
+    });
+  };
+  const clearRuns = (pts) => {
+    const runs = [];
+    let cur = [];
+    const flush = () => { if (cur.length >= 2) runs.push(cur); cur = []; };
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, az] = pts[k], [bx, bz] = pts[k + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const steps = Math.max(1, Math.ceil(len / 1.0));
+      for (let sIdx = k === 0 ? 0 : 1; sIdx <= steps; sIdx++) {
+        const t = sIdx / steps;
+        const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        const clear = api.isPointClear(x, z, 0.9, 'building') && !api.isPedestrianZone(x, z, 1.0);
+        if (clear) cur.push([x, z]); else flush();
+      }
+    }
+    flush();
+    return runs;
+  };
+  const longRoutes = osm.vehicleRoutes || [];
+  const vehicles = [];
+  for (let i = 0; i < Math.min(6, longRoutes.length * 2); i++) {
+    const base = longRoutes[i % longRoutes.length];
+    const rawPts = i < longRoutes.length ? base.pts : base.pts.slice().reverse();
+    let best = null, bestLen = 0;
+    for (const chain of clipChainToBox(rawPts, routeLimit)) {
+      for (const run of clearRuns(offsetChain(chain, 2.0))) {
+        let len = 0;
+        for (let k = 1; k < run.length; k++) len += Math.hypot(run[k][0] - run[k - 1][0], run[k][1] - run[k - 1][1]);
+        if (len > bestLen) { bestLen = len; best = run; }
+      }
+    }
+    const pedPts = best ? best.filter(([x, z]) => api.isPedestrianZone(x, z, 0)).length : -1;
+    vehicles.push({ route: base.name, dir: i < longRoutes.length ? 'fwd' : 'rev',
+      len: Math.round(bestLen), pedZonePts: pedPts,
+      start: best ? best[0].map((v) => Math.round(v)) : null,
+      end: best ? best[best.length - 1].map((v) => Math.round(v)) : null });
+  }
+  out.vehicles = vehicles;
+  const bad = vehicles.filter((v) => v.len < 28 || v.pedZonePts !== 0);
+  if (bad.length) {
+    console.error('vehicle route audit FAILED:', JSON.stringify(bad));
+    process.exitCode = 1;
+  }
 }
 
 if (process.argv.includes('--json')) {

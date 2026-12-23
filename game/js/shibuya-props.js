@@ -1687,6 +1687,11 @@
     // jump at vertices), then cut into building-clear runs; the longest
     // run becomes the drivable route. End of route hides the vehicle and
     // respawn is gated on distance / off-camera instead of wrap-teleport.
+    // Cycle 295: runs are also cut at pedestrian-only ground painted
+    // over the asphalt (scramble start village, Hachiko plaza) — the
+    // 神宮通り routes drove 28m across the scramble past the spawn
+    // point and 21m across the plaza. The longest remaining run still
+    // clears the 28m minimum for every vehicle.
     const longRoutes = (osm.vehicleRoutes && osm.vehicleRoutes.length)
       ? osm.vehicleRoutes
       : vehRoads.filter((r) => (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary') && r.pts && r.pts.length >= 6);
@@ -1756,7 +1761,8 @@
         for (let sIdx = k === 0 ? 0 : 1; sIdx <= steps; sIdx++) {
           const t = sIdx / steps;
           const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-          const clear = !mapApi || mapApi.isPointClear(x, z, 0.9, 'building');
+          const clear = (!mapApi || mapApi.isPointClear(x, z, 0.9, 'building'))
+            && !(mapApi && mapApi.isPedestrianZone && mapApi.isPedestrianZone(x, z, 1.0));
           if (clear) cur.push([x, z]);
           else flush();
         }

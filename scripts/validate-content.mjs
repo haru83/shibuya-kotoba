@@ -6827,6 +6827,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 294 quiz-furigana reading guard checked');
 }
 
+// Cycle 295: vehicle routes must stay out of pedestrian-only ground
+// (scramble start village / Hachiko plaza). The 神宮通り OSM routes
+// drove through both because clearRuns only cut at buildings.
+{
+  const mapSrc = readFileSync(join(root, 'game', 'js', 'shibuya-map.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  for (const token of ['PEDESTRIAN_ZONES', 'function isPedestrianZone', 'isPedestrianZone,']) {
+    if (!mapSrc.includes(token)) fatal.push(`shibuya-map.js: cycle 295 pedestrian-zone guard missing: ${token}`);
+  }
+  if (!propsSrc.includes('mapApi.isPedestrianZone(x, z, 1.0)')) {
+    fatal.push('shibuya-props.js: cycle 295 vehicle clearRuns no longer cuts at pedestrian zones');
+  }
+  console.log('cycle 295 vehicle pedestrian-zone guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
