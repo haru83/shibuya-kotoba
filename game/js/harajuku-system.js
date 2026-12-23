@@ -12,15 +12,22 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  const WORLD_HALF_X = 32;
-  const WORLD_HALF_Z = 48;
-  const PLAY_MIN_X = -22;
-  const PLAY_MAX_X = 22;
-  const PLAY_MIN_Z = -38;
+  const WORLD_HALF_X = 36;
+  const WORLD_HALF_Z = 68;
+  const PLAY_MIN_X = -26;
+  const PLAY_MAX_X = 24;
+  const PLAY_MIN_Z = -60;
   const PLAY_MAX_Z = 42;
 
   const OUTSKIRTS_EXIT = { x: 0, z: 40 };
   const ENTRY_SPAWN = { x: 0, z: 34, yaw: Math.PI };
+
+  // Cycle 301: Meiji Jingu interactive coordinates (inside widened northern precinct).
+  const SHRINE_EMA_POS = { x: 3.5, z: -43.5, yaw: -0.35 };
+  const SHRINE_OMIKUJI_POS = { x: 4.5, z: -49.5, yaw: -0.42 };
+  const SHRINE_HAIDEN_POS = { x: -6.0, z: -56.8 };
+  const SHRINE_TEMIZUYA_POS = { x: -14.5, z: -38.5 };
+  const SHRINE_TORII_POS = { x: -6.0, z: -30.0, yaw: 0.22 };
 
   // Dedicated Harajuku youth-slang pedestrian lines (zero overlap with Shibuya).
   const HARAJUKU_PED_LINES = [
@@ -45,6 +52,235 @@
     { id: 'hj_bump_02', jp: 'わっ、クレープ落とすとこだった！', ko: '앗, 크레페 떨어뜨릴 뻔했어!', audio: 'assets/audio/harajuku/hj_bump_02.mp3' },
     { id: 'hj_bump_03', jp: 'あ、びっくりした〜！気をつけてね！', ko: '앗, 깜짝이야~! 조심해!', audio: 'assets/audio/harajuku/hj_bump_03.mp3' },
     { id: 'hj_bump_04', jp: 'ごめんごめん、通りまーす！', ko: '미안 미안, 지나갈게~!', audio: 'assets/audio/harajuku/hj_bump_04.mp3' }
+  ];
+
+  // Cycle 301: Dedicated cosplay pedestrian lines (TTS fallback; kept separate
+  // from the 30-line recorded Harajuku MP3 manifest).
+  const COSPLAY_PED_LINES = [
+    {
+      id: 'hj_cos_01',
+      jp: 'ウィッグの色、めっちゃ綺麗に撮れたよ！',
+      pronunciation: 'ウィッグのいろ、めっちゃきれいにとれたよ！',
+      ko: '가발 색깔 진짜 예쁘게 찍혔어!',
+      audio: null
+    },
+    {
+      id: 'hj_cos_02',
+      jp: '猫耳カチューシャ、竹下通りで見つけたんだ♪',
+      pronunciation: 'ねこみみカチューシャ、たけしたどおりでみつけたんだ♪',
+      ko: '고양이 귀 머리띠 다케시타도리에서 찾았어♪',
+      audio: null
+    },
+    {
+      id: 'hj_cos_03',
+      jp: '推しキャラの衣装、やっと完成したの！',
+      pronunciation: 'おしキャラのいしょう、やっとかんせいしたの！',
+      ko: '최애 캐릭터 의상 드디어 완성했어!',
+      audio: null
+    },
+    {
+      id: 'hj_cos_04',
+      jp: 'メイド服のフリル、風に揺れるとかわいいよね！',
+      pronunciation: 'メイドふくのフリル、かぜにゆれるとかわいいよね！',
+      ko: '메이드복 프릴이 바람에 날리면 귀엽지!',
+      audio: null
+    },
+    {
+      id: 'hj_cos_05',
+      jp: '「写真撮ってもいい？」って言われて嬉しい〜！',
+      pronunciation: '「しゃしんとってもいい？」っていわれてうれしい〜！',
+      ko: '"사진 찍어도 돼?"라고 물어봐 줘서 기뻐~!',
+      audio: null
+    },
+    {
+      id: 'hj_cos_06',
+      jp: '今日はアニメの併せ撮影で原宿に来たんだ！',
+      pronunciation: 'きょうはアニメのあわせさつえいではらじゅくにきたんだ！',
+      ko: '오늘은 애니 코스프레 합동 촬영으로 하라주쿠에 왔어!',
+      audio: null
+    }
+  ];
+
+  // Cycle 301: Seated manga-reading ambient NPCs tucked along benches/edges.
+  const MANGA_READERS = [
+    {
+      id: 'hj_reader_plaza',
+      name: '하루',
+      role: '만화 독자',
+      x: -4.8, z: 23.6, yaw: Math.PI * 0.48,
+      outfit: 0x60a5fa, pants: 0x334155, hair: 0x27272a, bookColor: 0xf43f5e,
+      benchColor: 0xfde2eb,
+      lines: [
+        {
+          jp: 'この漫画の展開、マジでアツい…！',
+          pronunciation: 'このまんがのてんかい、マジでアツい…！',
+          ko: '이 만화 전개 진짜 뜨겁다…!'
+        },
+        {
+          jp: '次の巻が気になってベンチから動けないよ。',
+          pronunciation: 'つぎのまきがきになってベンチからうごけないよ。',
+          ko: '다음 권이 궁금해서 벤치에서 못 일어나겠어.'
+        }
+      ]
+    },
+    {
+      id: 'hj_reader_alley',
+      name: '렌',
+      role: '만화 팬',
+      x: 5.1, z: -4.8, yaw: -Math.PI * 0.5,
+      outfit: 0xfb7185, pants: 0x312e81, hair: 0x9b66e8, bookColor: 0x38bdf8,
+      benchColor: 0xe0f2fe,
+      lines: [
+        {
+          jp: '新刊やっと買えた！ページめくる手が止まらないよ！',
+          pronunciation: 'しんかんやっとかえた！ページめくるてがとまらないよ！',
+          ko: '신간 드디어 샀어! 책장 넘기는 손이 안 멈춰!'
+        },
+        {
+          jp: '原宿の路地で読むと、主人公になった気分だね♪',
+          pronunciation: 'はらじゅくのろじでよむと、しゅじんこうになったきぶんだね♪',
+          ko: '하라주쿠 골목에서 읽으니까 주인공이 된 기분이야♪'
+        }
+      ]
+    },
+    {
+      id: 'hj_reader_shrine',
+      name: '카나',
+      role: '산책 독자',
+      x: 2.4, z: -26.2, yaw: -Math.PI * 0.68,
+      outfit: 0x86efac, pants: 0x475569, hair: 0x5c3a21, bookColor: 0xf59e0b,
+      benchColor: 0xc8a477,
+      lines: [
+        {
+          jp: '木陰で漫画を読むの、最高に贅沢な時間だね。',
+          pronunciation: 'こかげでまんがをよむの、さいこうにぜいたくなじかんだね。',
+          ko: '나무 그늘에서 만화 읽는 거 정말 호화로운 시간이야.'
+        },
+        {
+          jp: '鳥居の向こうから涼しい風が吹いてくるよ。',
+          pronunciation: 'とりいのむこうからすずしいかぜがふいてくるよ。',
+          ko: '도리이 너머에서 시원한 바람이 불어와.'
+        }
+      ]
+    }
+  ];
+
+  // Cycle 301: Meiji Jingu Ema (絵馬) wish plaque choices (4 expressions).
+  const EMA_WISHES = [
+    {
+      id: 'goukaku',
+      jp: '合格祈願',
+      reading: 'ごうかくきがん',
+      ko: '합격 기원',
+      nuance: '시험·자격증·입시에 합격하기를 비는 대표적인 소원 표현이에요.',
+      accent: 0xf472b6
+    },
+    {
+      id: 'kenkou',
+      jp: '健康祈願',
+      reading: 'けんこうきがん',
+      ko: '건강 기원',
+      nuance: '가족과 자신의 몸과 마음이 건강하기를 비는 표현이에요.',
+      accent: 0x34d399
+    },
+    {
+      id: 'ryouen',
+      jp: '良縁祈願',
+      reading: 'りょうえんきがん',
+      ko: '좋은 인연 기원',
+      nuance: '좋은 사람·친구·소중한 인연을 만나기를 비는 표현이에요.',
+      accent: 0xfb7185
+    },
+    {
+      id: 'shoubai',
+      jp: '商売繁盛',
+      reading: 'しょうばいはんじょう',
+      ko: '사업 번창',
+      nuance: '하는 일이나 가게가 번성하고 잘 풀리기를 비는 사자성어예요.',
+      accent: 0xf59e0b
+    }
+  ];
+
+  // Cycle 301: Meiji Jingu Omikuji (おみくじ) fortune table (6 grades, weights sum to 100).
+  const OMIKUJI_TABLE = [
+    {
+      id: 'daikichi',
+      gradeJp: '大吉',
+      gradeReading: 'だいきち',
+      gradeKo: '대길 (최고의 길운)',
+      weight: 16,
+      isBad: false,
+      canTie: false,
+      textJp: '願い事は叶い、学びの道も大きく開けるでしょう。',
+      textReading: 'ねがいごとはかない、まなびのみちもおおきくひらけるでしょう。',
+      textKo: '소원이 이루어지고, 배움의 길도 크게 열릴 것입니다.',
+      vocabTip: '叶う(かなう) = 이루어지다 · 開ける(ひらける) = 열리다'
+    },
+    {
+      id: 'chukichi',
+      gradeJp: '中吉',
+      gradeReading: 'ちゅうきち',
+      gradeKo: '중길 (좋은 운세)',
+      weight: 22,
+      isBad: false,
+      canTie: false,
+      textJp: '焦らず続ければ、嬉しい知らせが届きます。',
+      textReading: 'あせらずつづければ、うれしいしらせがとどきます。',
+      textKo: '서두르지 않고 계속하면 기쁜 소식이 찾아옵니다.',
+      vocabTip: '焦る(あせる) = 초조해하다 · 知らせ(しらせ) = 소식'
+    },
+    {
+      id: 'shokichi',
+      gradeJp: '小吉',
+      gradeReading: 'しょうきち',
+      gradeKo: '소길 (소소한 행운)',
+      weight: 22,
+      isBad: false,
+      canTie: false,
+      textJp: '小さな発見が、大きな実りにつながります。',
+      textReading: 'ちいさなはっけんが、おおきなみのりにつながります。',
+      textKo: '작은 발견이 큰 결실로 이어집니다.',
+      vocabTip: '実り(みのり) = 결실 · つながる = 이어지다'
+    },
+    {
+      id: 'kichi',
+      gradeJp: '吉',
+      gradeReading: 'きち',
+      gradeKo: '길 (평온한 길운)',
+      weight: 18,
+      isBad: false,
+      canTie: false,
+      textJp: '穏やかな一日。身近な人への感謝を忘れずに。',
+      textReading: 'おだやかないちにち。みぢかなひとへのかんしゃをわすれずに。',
+      textKo: '평온한 하루. 가까운 사람에게 감사하는 마음을 잊지 마세요.',
+      vocabTip: '穏やか(おだやか) = 평온함 · 感謝(かんしゃ) = 감사'
+    },
+    {
+      id: 'suekichi',
+      gradeJp: '末吉',
+      gradeReading: 'すえきち',
+      gradeKo: '말길 (나중에 트이는 운)',
+      weight: 12,
+      isBad: false,
+      canTie: true,
+      textJp: '今は準備の時。コツコツ積み重ねれば運が開けます。',
+      textReading: 'いまはじゅんびのとき。コツコツつみかさねればうんがひらけます。',
+      textKo: '지금은 준비의 시간. 차근차근 쌓아가면 운이 트입니다.',
+      vocabTip: '積み重ねる(つみかさねる) = 차곡차곡 쌓다'
+    },
+    {
+      id: 'kyo',
+      gradeJp: '凶',
+      gradeReading: 'きょう',
+      gradeKo: '흉 (조심해야 할 운)',
+      weight: 10,
+      isBad: true,
+      canTie: true,
+      textJp: '無理は禁物。おみくじを結んで気持ちを切り替えましょう。',
+      textReading: 'むりはきんもつ。おみくじをむすんできもちをきりかえましょう。',
+      textKo: '무리는 금물. 오미쿠지를 묶어두고 마음을 새롭게 다잡아 보세요.',
+      vocabTip: '禁物(きんもつ) = 금물 · 結ぶ(むすぶ) = 묶다'
+    }
   ];
 
   // 4 C-grade dedicated Harajuku lessons (youth slang vs polite Japanese contrast).
@@ -354,7 +590,7 @@
       name: '아오이',
       role: '무녀',
       titleKo: '메이지신궁 숲 입구 · 신사 참배 예절',
-      x: -4.8, z: -27.5, yaw: 0.45,
+      x: -1.4, z: -46.2, yaw: -0.42,
       outfit: 0xf8fafc, pantsColor: 0xdc2626, hair: 0x1e1b2e, hat: null,
       type: 'keigo',
       refId: 'shrine-visit',
@@ -411,16 +647,362 @@
   let boxColliders = [];
   let npcs = [];
   let peds = [];
+  let mangaReaders = [];
+  let shrineInteractables = [];
   let portals = [];
   let activeBubbles = [];
   let ambientPoints = null;
   let pedDeckIdx = 0;
+  let cosDeckIdx = 0;
   let bumpDeckIdx = 0;
   let buildStats = null;
   let labelsHidden = false;
+  // Cycle 301: 3D references for dynamic ema plaque hanging & omikuji tying visuals
+  let emaDynamicMesh = null;
+  let emaRackGroup = null;
+  let emaHangAnim = null;
+  let omikujiTiedMesh = null;
+  let omikujiTiedBaseCount = 12;
+  let fallbackShrineState = { emaWishes: [], omikujiDate: '', omikujiLast: null };
 
   function ico(name) {
     return window.KotobaIcon ? window.KotobaIcon(name) : '';
+  }
+
+  function escHtml(s) {
+    if (window.KotobaStudy && window.KotobaStudy.escapeHtml) {
+      return window.KotobaStudy.escapeHtml(s);
+    }
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function tKo(str) {
+    return (window.KotobaI18n && window.KotobaI18n.locale !== 'ko' && window.KotobaI18n.t)
+      ? window.KotobaI18n.t(str) : str;
+  }
+
+  function buildRubyText(text, reading) {
+    const S = window.KotobaStudy;
+    const showPitch = !!(S && S.profile && S.profile.pitchAccentOn);
+    if (S && S.buildRubyHtml && reading) {
+      return S.buildRubyHtml(text, reading, showPitch);
+    }
+    if (S && S.annotateKanjiHtml) {
+      return S.annotateKanjiHtml(text, showPitch);
+    }
+    return reading ? `<ruby>${escHtml(text)}<rt>${escHtml(reading)}</rt></ruby>` : escHtml(text);
+  }
+
+  function speakJapanese(text, audioPath) {
+    if (window.KotobaSound && window.KotobaSound.playVoice) {
+      window.KotobaSound.playVoice(audioPath || null, text, null, 2);
+    } else if (window.KotobaSound && window.KotobaSound.speakJP) {
+      window.KotobaSound.speakJP(text, null, 2);
+    }
+  }
+
+  function getKstDateStr(now) {
+    const d = now instanceof Date ? now : (now ? new Date(now) : new Date());
+    if (window.KotobaStudy && typeof window.KotobaStudy.toDateStr === 'function') {
+      return window.KotobaStudy.toDateStr(d);
+    }
+    const shifted = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+    const y = shifted.getUTCFullYear();
+    const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(shifted.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getShrineState(study) {
+    const S = study || window.KotobaStudy;
+    if (S && S.profile) {
+      if (!S.profile.harajukuShrine || typeof S.profile.harajukuShrine !== 'object') {
+        S.profile.harajukuShrine = { emaWishes: [], omikujiDate: '', omikujiLast: null };
+      }
+      if (!Array.isArray(S.profile.harajukuShrine.emaWishes)) {
+        S.profile.harajukuShrine.emaWishes = [];
+      }
+      return S.profile.harajukuShrine;
+    }
+    return fallbackShrineState;
+  }
+
+  function persistShrineState(study) {
+    const S = study || window.KotobaStudy;
+    if (S && typeof S.saveProfile === 'function') {
+      S.saveProfile();
+    }
+  }
+
+  function getWishById(wishId) {
+    return EMA_WISHES.find((w) => w.id === wishId) || null;
+  }
+
+  function getFortuneById(gradeId) {
+    return OMIKUJI_TABLE.find((f) => f.id === gradeId) || null;
+  }
+
+  // Pure ema logic: appends wish (capped at 24), persists in save, updates 3D rack.
+  function hangEmaWish(wishId, opts) {
+    const wish = getWishById(wishId);
+    if (!wish) return { ok: false, error: 'unknown_wish' };
+    const study = opts && opts.study ? opts.study : window.KotobaStudy;
+    const dateStr = (opts && opts.dateStr) || getKstDateStr(opts && opts.now);
+    const st = getShrineState(study);
+    if (st.emaWishes.length >= 24) st.emaWishes.shift();
+    st.emaWishes.push({ id: wish.id, dateStr });
+    persistShrineState(study);
+    const newestIdx = st.emaWishes.length - 1;
+    syncPlayerEmaPlaques(st, newestIdx);
+    return {
+      ok: true,
+      wish,
+      dateStr,
+      totalHung: st.emaWishes.length,
+      hungIds: st.emaWishes.map((e) => e.id)
+    };
+  }
+
+  // Pure weighted omikuji draw (injectable rng for deterministic tests).
+  function pickOmikuji(rng) {
+    const fn = typeof rng === 'function' ? rng : Math.random;
+    let total = 0;
+    for (const f of OMIKUJI_TABLE) total += f.weight;
+    const r = Math.max(0, Math.min(0.999999, Number(fn()) || 0)) * total;
+    let acc = 0;
+    for (const f of OMIKUJI_TABLE) {
+      acc += f.weight;
+      if (r < acc) return f;
+    }
+    return OMIKUJI_TABLE[OMIKUJI_TABLE.length - 1];
+  }
+
+  // Pure once-per-KST-day omikuji draw logic.
+  function drawOmikuji(opts) {
+    const study = opts && opts.study ? opts.study : window.KotobaStudy;
+    const dateStr = (opts && opts.dateStr) || getKstDateStr(opts && opts.now);
+    const st = getShrineState(study);
+    if (st.omikujiDate === dateStr && st.omikujiLast && st.omikujiLast.gradeId) {
+      const existing = getFortuneById(st.omikujiLast.gradeId) || OMIKUJI_TABLE[0];
+      return {
+        ok: true,
+        alreadyToday: true,
+        dateStr,
+        fortune: existing,
+        tied: st.omikujiLast.tied === true
+      };
+    }
+    const fortune = pickOmikuji(opts && opts.rng);
+    st.omikujiDate = dateStr;
+    st.omikujiLast = { gradeId: fortune.id, tied: false };
+    persistShrineState(study);
+    return {
+      ok: true,
+      alreadyToday: false,
+      dateStr,
+      fortune,
+      tied: false
+    };
+  }
+
+  // Tie today's omikuji at the shrine tying rack ("結んで帰る").
+  function tieOmikuji(opts) {
+    const study = opts && opts.study ? opts.study : window.KotobaStudy;
+    const dateStr = (opts && opts.dateStr) || getKstDateStr(opts && opts.now);
+    const st = getShrineState(study);
+    if (st.omikujiDate !== dateStr || !st.omikujiLast || !st.omikujiLast.gradeId) {
+      return { ok: false, error: 'not_drawn_today' };
+    }
+    const alreadyTied = st.omikujiLast.tied === true;
+    st.omikujiLast.tied = true;
+    persistShrineState(study);
+    syncOmikujiTiedStrips(st);
+    const fortune = getFortuneById(st.omikujiLast.gradeId);
+    return { ok: true, tied: true, alreadyTied, fortune };
+  }
+
+  function emaSlotTransform(index) {
+    const row = Math.floor(index / 8) % 3;
+    const col = index % 8;
+    const x = -1.25 + col * 0.36;
+    const y = 1.98 - row * 0.44;
+    const z = (index % 2 === 0 ? 0.16 : -0.16);
+    return { x, y, z };
+  }
+
+  function syncPlayerEmaPlaques(shrineState, animateIdx) {
+    if (!emaDynamicMesh || !THREE || !THREE.Object3D) return;
+    const st = shrineState || getShrineState();
+    const list = Array.isArray(st.emaWishes) ? st.emaWishes.slice(0, 24) : [];
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+    for (let i = 0; i < list.length; i++) {
+      const slot = emaSlotTransform(i);
+      const wish = getWishById(list[i].id);
+      dummy.position.set(slot.x, slot.y, slot.z);
+      dummy.rotation.set(0, 0, ((i % 3) - 1) * 0.05);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      emaDynamicMesh.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(wish ? wish.accent : 0xf472b6);
+      emaDynamicMesh.setColorAt(i, colTmp);
+    }
+    emaDynamicMesh.count = list.length;
+    emaDynamicMesh.instanceMatrix.needsUpdate = true;
+    if (emaDynamicMesh.instanceColor) emaDynamicMesh.instanceColor.needsUpdate = true;
+    if (typeof animateIdx === 'number' && animateIdx >= 0 && animateIdx < list.length) {
+      emaHangAnim = { idx: animateIdx, t: 0, slot: emaSlotTransform(animateIdx) };
+    }
+  }
+
+  function syncOmikujiTiedStrips(shrineState) {
+    if (!omikujiTiedMesh) return;
+    const st = shrineState || getShrineState();
+    const extra = (st && st.omikujiLast && st.omikujiLast.tied) ? 1 : 0;
+    omikujiTiedMesh.count = Math.min(24, omikujiTiedBaseCount + extra);
+  }
+
+  function openEmaModal() {
+    const dialog = document.getElementById('shrine-dialog');
+    const titleEl = document.getElementById('shrine-dialog-title');
+    const body = document.getElementById('shrine-dialog-body');
+    if (!dialog || !body) return;
+    if (titleEl) titleEl.textContent = tKo('메이지신궁 · 에마 소원 걸기 (絵馬)');
+
+    const render = (justHung) => {
+      const st = getShrineState();
+      const hungSet = new Set((st.emaWishes || []).map((e) => e.id));
+      const note = justHung
+        ? `「${justHung.jp}」 에마를 소원판에 걸었어요! (${justHung.reading} · ${justHung.ko})`
+        : '소원을 담아 나무판(絵馬・えま)을 걸어보세요. 소원을 고르면 일본어 읽기와 뜻을 배울 수 있어요.';
+
+      const rows = EMA_WISHES.map((w) => {
+        const isHung = hungSet.has(w.id);
+        const jpRuby = buildRubyText(w.jp, w.reading);
+        const badge = isHung ? tKo('걸어둠 ✓') : tKo('소원 걸기');
+        return `<button type="button" class="shrine-ema-btn${isHung ? ' hung' : ''}" data-wish="${w.id}">`
+          + `<span class="shrine-ema-main">`
+          + `<span class="shrine-ema-jp">${jpRuby}</span>`
+          + `<span class="shrine-ema-ko">${escHtml(tKo(w.ko))} (${escHtml(w.reading)})</span>`
+          + `<span class="shrine-ema-nuance">${escHtml(tKo(w.nuance))}</span>`
+          + `</span>`
+          + `<span class="shrine-ema-badge">${escHtml(badge)}</span>`
+          + `</button>`;
+      }).join('');
+
+      const foot = st.emaWishes.length
+        ? `현재 걸어둔 에마: ${st.emaWishes.length}개`
+        : '아직 걸어둔 에마가 없어요. 첫 소원을 걸어보세요!';
+
+      body.innerHTML = `<p class="shrine-note">${escHtml(tKo(note))}</p>`
+        + `<div class="shrine-ema-list">${rows}</div>`
+        + `<p class="shrine-status-foot">${escHtml(tKo(foot))}</p>`;
+
+      body.querySelectorAll('.shrine-ema-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.wish;
+          const res = hangEmaWish(id);
+          if (!res.ok) return;
+          if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
+          speakJapanese(res.wish.jp, null);
+          if (window.KotobaGame && window.KotobaGame.showToast) {
+            window.KotobaGame.showToast(`에마 걸기 완료! ${res.wish.jp}(${res.wish.reading}) — ${res.wish.ko}`, 4200);
+          }
+          render(res.wish);
+        });
+      });
+    };
+
+    render(null);
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function openOmikujiModal() {
+    const dialog = document.getElementById('shrine-dialog');
+    const titleEl = document.getElementById('shrine-dialog-title');
+    const body = document.getElementById('shrine-dialog-body');
+    if (!dialog || !body) return;
+    if (titleEl) titleEl.textContent = tKo('메이지신궁 · 오미쿠지 (おみくじ)');
+
+    const renderResult = (res) => {
+      const f = res.fortune;
+      const gradeRuby = buildRubyText(f.gradeJp, f.gradeReading);
+      const textRuby = buildRubyText(f.textJp, f.textReading);
+      const statusMsg = res.alreadyToday
+        ? '오늘의 오미쿠지를 이미 뽑았어요. 내일 자정(KST)에 다시 뽑을 수 있어요.'
+        : '오늘의 운세를 뽑았어요! 하루에 한 번(KST 기준) 뽑을 수 있어요.';
+      const showTie = (f.canTie || f.isBad) && !res.tied;
+      const tiedBadge = res.tied
+        ? `<p class="shrine-status-foot">${escHtml(tKo('신사 매듭대에 묶어두고 왔어요 (結んで帰る · 액운 털어내기 완료)'))}</p>`
+        : '';
+
+      body.innerHTML = `<p class="shrine-note">${escHtml(tKo(statusMsg))}</p>`
+        + `<div class="shrine-omikuji-card${f.isBad ? ' grade-bad' : ''}">`
+        + `<div class="shrine-omikuji-grade">${gradeRuby}</div>`
+        + `<div class="shrine-omikuji-ko-grade">${escHtml(tKo(f.gradeKo))}</div>`
+        + `<div class="shrine-omikuji-jp">${textRuby}</div>`
+        + `<div class="shrine-omikuji-ko">${escHtml(tKo(f.textKo))}</div>`
+        + `<div class="shrine-omikuji-tip">${escHtml(tKo(f.vocabTip))}</div>`
+        + `<div class="shrine-actions">`
+        + `<button type="button" class="shrine-action-btn" data-action="listen">${ico('volume')} ${escHtml(tKo('운세 듣기'))}</button>`
+        + (showTie
+          ? `<button type="button" class="shrine-action-btn tie" data-action="tie">${buildRubyText('結んで帰る', 'むすんでかえる')} · ${escHtml(tKo('신사에 묶어두고 가기'))}</button>`
+          : '')
+        + `</div>`
+        + `</div>`
+        + tiedBadge;
+
+      const listenBtn = body.querySelector('[data-action="listen"]');
+      if (listenBtn) {
+        listenBtn.addEventListener('click', () => {
+          speakJapanese(`${f.gradeJp}。${f.textJp}`, null);
+        });
+      }
+      const tieBtn = body.querySelector('[data-action="tie"]');
+      if (tieBtn) {
+        tieBtn.addEventListener('click', () => {
+          const tiedRes = tieOmikuji();
+          if (tiedRes.ok) {
+            if (window.KotobaSound && window.KotobaSound.ui) window.KotobaSound.ui();
+            speakJapanese('結んで帰る', null);
+            if (window.KotobaGame && window.KotobaGame.showToast) {
+              window.KotobaGame.showToast('오미쿠지를 신사에 묶어두고 왔어요! (結んで帰る)', 3800);
+            }
+            renderResult({ ...res, tied: true });
+          }
+        });
+      }
+    };
+
+    const today = getKstDateStr();
+    const st = getShrineState();
+    if (st.omikujiDate === today && st.omikujiLast && st.omikujiLast.gradeId) {
+      const existing = getFortuneById(st.omikujiLast.gradeId) || OMIKUJI_TABLE[0];
+      renderResult({ ok: true, alreadyToday: true, dateStr: today, fortune: existing, tied: st.omikujiLast.tied === true });
+    } else {
+      body.innerHTML = `<p class="shrine-note">${escHtml(tKo('나무 통을 흔들어 오늘의 운세(おみくじ)를 뽑아보세요. 하루 1회(KST 기준) 뽑을 수 있어요.'))}</p>`
+        + `<div class="shrine-omikuji-card">`
+        + `<div class="shrine-omikuji-grade">${buildRubyText('御神籤', 'おみくじ')}</div>`
+        + `<div class="shrine-omikuji-ko">${escHtml(tKo('大吉 · 中吉 · 小吉 · 吉 · 末吉 · 凶'))}</div>`
+        + `<div class="shrine-actions">`
+        + `<button type="button" class="shrine-action-btn primary" data-action="draw">${escHtml(tKo('오미쿠지 뽑기'))}</button>`
+        + `</div></div>`;
+      const drawBtn = body.querySelector('[data-action="draw"]');
+      if (drawBtn) {
+        drawBtn.addEventListener('click', () => {
+          const res = drawOmikuji();
+          if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
+          speakJapanese(`${res.fortune.gradeJp}。${res.fortune.textJp}`, null);
+          renderResult(res);
+        });
+      }
+    }
+
+    if (!dialog.open) dialog.showModal();
   }
 
   function makeLabel(className, html) {
@@ -490,19 +1072,19 @@
     ctx.fillStyle = '#f6edf2';
     ctx.fillRect(0, 0, size, size);
 
-    // 2. Meiji Jingu Forest Shade (North-West & North edge)
-    const forestGrad = ctx.createRadialGradient(toX(-12), toZ(-34), 8, toX(-12), toZ(-34), 26 * scX);
-    forestGrad.addColorStop(0, '#3e7d5c');
-    forestGrad.addColorStop(0.65, '#68a982');
-    forestGrad.addColorStop(1, 'rgba(104, 169, 130, 0)');
+    // 2. Meiji Jingu Forest Shade (Expanded Northern Precinct: z < -25)
+    const forestGrad = ctx.createRadialGradient(toX(-6), toZ(-45), 10, toX(-6), toZ(-45), 34 * scX);
+    forestGrad.addColorStop(0, '#366f51');
+    forestGrad.addColorStop(0.7, '#5a9c76');
+    forestGrad.addColorStop(1, 'rgba(90, 156, 118, 0)');
     ctx.fillStyle = forestGrad;
     ctx.beginPath();
-    ctx.arc(toX(-12), toZ(-34), 26 * scX, 0, Math.PI * 2);
+    ctx.arc(toX(-6), toZ(-45), 34 * scX, 0, Math.PI * 2);
     ctx.fill();
 
-    // Northern cedar edge strip
-    ctx.fillStyle = 'rgba(58, 122, 88, 0.72)';
-    ctx.fillRect(0, 0, size, toZ(-29));
+    // Northern deep cedar canopy floor
+    ctx.fillStyle = 'rgba(46, 102, 73, 0.78)';
+    ctx.fillRect(0, 0, size, toZ(-27));
 
     // 3. Narrow Takeshita-dori central pastel cobblestone alley (x: -6..+6, z: -26..+36)
     ctx.fillStyle = '#fdf4f7';
@@ -531,21 +1113,60 @@
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // 5. Gravel shrine path (参道) from alley north end into Meiji Jingu Torii (-8, -32)
-    ctx.strokeStyle = '#dfd8c8';
-    ctx.lineWidth = 6.2 * scX;
+    // 5. Expanded Meiji Jingu gravel approach (参道) & wide shrine courtyard
+    // Outer stone curbing along the approach path
+    ctx.strokeStyle = '#a7a093';
+    ctx.lineWidth = 8.4 * scX;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(toX(0), toZ(-24));
-    ctx.lineTo(toX(-8), toZ(-32));
-    ctx.lineTo(toX(-10), toZ(-40));
+    ctx.lineTo(toX(-6), toZ(-30));
+    ctx.lineTo(toX(-6), toZ(-54));
     ctx.stroke();
 
-    // Stone plaza circle around Meiji Jingu Torii entrance
-    ctx.fillStyle = '#e7e2d4';
+    // Inner bright raked gravel approach
+    ctx.strokeStyle = '#e2dccb';
+    ctx.lineWidth = 6.8 * scX;
     ctx.beginPath();
-    ctx.arc(toX(-8), toZ(-30), 6.2 * scX, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(toX(0), toZ(-24));
+    ctx.lineTo(toX(-6), toZ(-30));
+    ctx.lineTo(toX(-6), toZ(-54));
+    ctx.stroke();
+
+    // Wide Meiji Jingu Shrine Courtyard (x: -18..+7, z: -34..-56)
+    ctx.fillStyle = '#dfd8c7';
+    ctx.fillRect(toX(-18), toZ(-56), 25 * scX, 22 * scZ);
+    ctx.strokeStyle = '#9f988a';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(toX(-18), toZ(-56), 25 * scX, 22 * scZ);
+
+    // Subtle gravel pebble texture speckles inside shrine precinct
+    ctx.fillStyle = 'rgba(130, 122, 108, 0.28)';
+    for (let gx = -17; gx <= 6; gx += 1.6) {
+      for (let gz = -55; gz <= -31; gz += 1.8) {
+        const jx = ((gx * 13 + gz * 7) % 5) * 0.14;
+        const jz = ((gx * 5 + gz * 11) % 5) * 0.14;
+        ctx.fillRect(toX(gx + jx), toZ(gz + jz), 1.6, 1.6);
+      }
+    }
+
+    // Central stone flagstone path (参道石畳) straight to the Haiden steps
+    ctx.fillStyle = '#cdc7ba';
+    ctx.fillRect(toX(-8.2), toZ(-54), 4.4 * scX, 23 * scZ);
+    ctx.strokeStyle = 'rgba(110, 104, 94, 0.35)';
+    ctx.lineWidth = 1;
+    for (let sz = -53; sz <= -32; sz += 2.2) {
+      ctx.beginPath();
+      ctx.moveTo(toX(-8.2), toZ(sz));
+      ctx.lineTo(toX(-3.8), toZ(sz));
+      ctx.stroke();
+    }
+
+    // Stone pads under Temizuya (west), Ema rack & Omikuji stand (east)
+    ctx.fillStyle = '#c8c3b6';
+    ctx.fillRect(toX(-17.2), toZ(-41.2), 5.4 * scX, 5.4 * scZ);
+    ctx.fillRect(toX(1.2), toZ(-46.0), 4.8 * scX, 5.0 * scZ);
+    ctx.fillRect(toX(2.0), toZ(-52.2), 5.2 * scX, 5.2 * scZ);
 
     minimapCanvas = c;
     const tex = new THREE.CanvasTexture(c);
@@ -628,55 +1249,67 @@
     group.add(arch);
   }
 
-  // Landmark 2: Meiji Jingu Forest Entrance Motif (unpainted Hinoki cypress Otorii + cedar grove)
+  // Landmark 2: Expanded Meiji Jingu Precinct (Otorii, gravel sando, 8 instanced stone
+  // lanterns, Temizuya water pavilion, Haiden main hall with shimenawa, Ema rack,
+  // Omikuji stand & tying rack, and 48 instanced cedar trees).
   function buildMeijiForestEntrance(group, grad) {
-    const tx = -8;
-    const tz = -32;
+    const tx = SHRINE_TORII_POS.x;
+    const tz = SHRINE_TORII_POS.z;
+    const tyaw = SHRINE_TORII_POS.yaw;
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+
+    // Shared shrine materials (low draw calls & texture-free code geometry)
+    const woodColor = 0xb5895a;
+    const hinokiMat = new THREE.MeshToonMaterial({ color: woodColor, gradientMap: grad });
+    const darkWoodMat = new THREE.MeshToonMaterial({ color: 0x6f4e32, gradientMap: grad });
+    const copperRoofMat = new THREE.MeshToonMaterial({ color: 0x3b6054, gradientMap: grad });
+    const bronzeMat = new THREE.MeshToonMaterial({ color: 0x3b332b, gradientMap: grad });
+    const stoneMat = new THREE.MeshToonMaterial({ color: 0xbdb9ad, gradientMap: grad });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xe9b44c });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe4a3 });
+    const paperMat = new THREE.MeshBasicMaterial({ color: 0xfffdf7, side: THREE.DoubleSide });
+    const ropeMat = new THREE.MeshToonMaterial({ color: 0xd9b86c, gradientMap: grad });
+
+    // 1. Grand unpainted Hinoki cypress Otorii
     const torii = new THREE.Group();
     torii.position.set(tx, 0, tz);
-    torii.rotation.y = 0.58; // Angled gracefully toward the alley junction
-
-    // Authentic Meiji Jingu unpainted cypress hinoki wood + dark bronze bands
-    const woodColor = 0xb5895a;
-    const bronzeMat = new THREE.MeshToonMaterial({ color: 0x3b332b, gradientMap: grad });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xe9b44c });
-
-    for (const sx of [-3.4, 3.4]) {
+    torii.rotation.y = tyaw;
+    for (const sx of [-3.6, 3.6]) {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 0.9, 10), bronzeMat);
       base.position.set(sx, 0.45, 0);
       const pillar = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.38, 0.48, 7.6, 10), woodColor, {}, 1.04);
       pillar.position.set(sx, 4.3, 0);
       pillar.rotation.z = sx < 0 ? -0.04 : 0.04;
       torii.add(base, pillar);
-      const wx = tx + Math.cos(0.58) * sx;
-      const wz = tz - Math.sin(0.58) * sx;
+      const wx = tx + Math.cos(tyaw) * sx;
+      const wz = tz - Math.sin(tyaw) * sx;
       colliders.push({ x: wx, z: wz, r: 0.85 });
     }
-    // Kasagi (top lintel) + Shimaki + Nuki (lower tie beam) + Chrysanthemum crest emblem
-    const kasagi = Toon.makeOutlinedMesh(new THREE.BoxGeometry(9.8, 0.72, 0.95), woodColor, {}, 1.03);
+    const kasagi = Toon.makeOutlinedMesh(new THREE.BoxGeometry(10.2, 0.72, 0.95), woodColor, {}, 1.03);
     kasagi.position.set(0, 8.15, 0);
-    const kasagiCap = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 1.05), bronzeMat);
+    const kasagiCap = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.22, 1.05), bronzeMat);
     kasagiCap.position.set(0, 8.58, 0);
-    const nuki = Toon.makeOutlinedMesh(new THREE.BoxGeometry(8.6, 0.46, 0.56), woodColor, {}, 1.03);
+    const nuki = Toon.makeOutlinedMesh(new THREE.BoxGeometry(9.0, 0.46, 0.56), woodColor, {}, 1.03);
     nuki.position.set(0, 6.45, 0);
-    const gakuzuka = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 0.52), woodColor);
+    const gakuzuka = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 0.52), hinokiMat);
     gakuzuka.position.set(0, 7.3, 0);
-    const crest = new THREE.Mesh(new THREE.CircleGeometry(0.32, 14), goldMat);
+    const crest = new THREE.Mesh(new THREE.CircleGeometry(0.34, 14), goldMat);
     crest.position.set(0, 7.32, 0.28);
     torii.add(kasagi, kasagiCap, nuki, gakuzuka, crest);
     group.add(torii);
 
-    // Traditional wooden shrine noticeboard beside the forest path
+    // 2. Traditional wooden shrine noticeboard beside the approach
     const board = new THREE.Group();
-    board.position.set(-1.6, 0, -29.4);
-    board.rotation.y = 0.28;
+    board.position.set(-0.2, 0, -28.6);
+    board.rotation.y = 0.24;
     const bPostL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 6), bronzeMat);
     bPostL.position.set(-1.1, 1.1, 0);
     const bPostR = bPostL.clone();
     bPostR.position.x = 1.1;
-    const bRoof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.8, 0.2, 0.72), 0x4b5563, {}, 1.04);
+    const bRoof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.2, 0.72), copperRoofMat);
     bRoof.position.set(0, 2.32, 0);
-    const bTex = makeSignTexture('明治神宮の森', 'MEIJI JINGU FOREST', '#f5f0e4', '#1f4d36', '#8b6a46');
+    const bTex = makeSignTexture('明治神宮', 'MEIJI JINGU SHRINE', '#f5f0e4', '#1f4d36', '#8b6a46');
     const bPanel = new THREE.Mesh(
       new THREE.PlaneGeometry(2.2, 1.05),
       new THREE.MeshBasicMaterial({ map: bTex, side: THREE.DoubleSide })
@@ -684,35 +1317,245 @@
     bPanel.position.set(0, 1.65, 0.04);
     board.add(bPostL, bPostR, bRoof, bPanel);
     group.add(board);
-    colliders.push({ x: -1.6, z: -29.4, r: 1.0 });
+    colliders.push({ x: -0.2, z: -28.6, r: 0.95 });
 
-    // Pair of stone lanterns framing the gravel approach
-    const stoneMat = new THREE.MeshToonMaterial({ color: 0xbdb9ad, gradientMap: grad });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe4a3 });
-    for (const [lx, lz] of [[-11.8, -26.8], [-2.8, -24.5]]) {
-      const ln = new THREE.Group();
-      ln.position.set(lx, 0, lz);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.4, 6), stoneMat);
-      base.position.y = 0.2;
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 1.25, 6), stoneMat);
-      shaft.position.y = 1.0;
-      const fireBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.46), glowMat);
-      fireBox.position.y = 1.85;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.66, 0.44, 6), stoneMat);
-      roof.position.y = 2.3;
-      ln.add(base, shaft, fireBox, roof);
-      group.add(ln);
-      colliders.push({ x: lx, z: lz, r: 0.7 });
+    // 3. 8 Instanced Stone Lanterns (石灯籠) lining the sando & courtyard (4 draw calls total!)
+    const lanternSpots = [
+      [-11.2, -28.2], [-1.0, -25.6],
+      [-11.6, -34.2], [-0.4, -34.2],
+      [-12.4, -44.2], [0.6, -40.2],
+      [-12.6, -51.4], [0.6, -51.8]
+    ];
+    const lnCount = lanternSpots.length;
+    const lnBaseInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.48, 0.4, 6), stoneMat, lnCount);
+    const lnShaftInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.24, 1.25, 6), stoneMat, lnCount);
+    const lnFireInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.48, 0.46), glowMat, lnCount);
+    const lnRoofInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.68, 0.46, 6), stoneMat, lnCount);
+    lanternSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0.2, lz); dummy.updateMatrix(); lnBaseInst.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 1.0, lz); dummy.updateMatrix(); lnShaftInst.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 1.85, lz); dummy.updateMatrix(); lnFireInst.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 2.32, lz); dummy.updateMatrix(); lnRoofInst.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.68 });
+    });
+    lnBaseInst.instanceMatrix.needsUpdate = true;
+    lnShaftInst.instanceMatrix.needsUpdate = true;
+    lnFireInst.instanceMatrix.needsUpdate = true;
+    lnRoofInst.instanceMatrix.needsUpdate = true;
+    group.add(lnBaseInst, lnShaftInst, lnFireInst, lnRoofInst);
+
+    // 4. Temizuya (手水舎 — Water Purification Pavilion with ladles, west courtyard)
+    const tem = new THREE.Group();
+    tem.position.set(SHRINE_TEMIZUYA_POS.x, 0, SHRINE_TEMIZUYA_POS.z);
+    const temPillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 8), hinokiMat, 4);
+    [[-1.6, -1.3], [1.6, -1.3], [-1.6, 1.3], [1.6, 1.3]].forEach(([px, pz], i) => {
+      dummy.position.set(px, 1.6, pz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      temPillars.setMatrixAt(i, dummy.matrix);
+    });
+    temPillars.instanceMatrix.needsUpdate = true;
+    const temRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.35, 4), copperRoofMat);
+    temRoof.rotation.y = Math.PI / 4;
+    temRoof.position.y = 3.85;
+    const basin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 1.25), stoneMat);
+    basin.position.y = 0.45;
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.75, 0.92),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.92;
+    const bambooMat = new THREE.MeshToonMaterial({ color: 0x6ba368, gradientMap: grad });
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), bambooMat);
+    spout.rotation.z = Math.PI / 2;
+    spout.position.set(0, 1.06, -0.45);
+    // 2 instanced wooden hishaku ladles resting on the basin rail (1 draw call)
+    const ladleCup = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.07, 0.11, 7), hinokiMat, 2);
+    const ladleHandle = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 5), hinokiMat, 2);
+    [-0.48, 0.48].forEach((lx, i) => {
+      dummy.position.set(lx, 0.98, 0.18); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); ladleCup.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 0.98, -0.1); dummy.rotation.set(Math.PI / 2, 0, 0); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); ladleHandle.setMatrixAt(i, dummy.matrix);
+    });
+    ladleCup.instanceMatrix.needsUpdate = true;
+    ladleHandle.instanceMatrix.needsUpdate = true;
+    tem.add(temPillars, temRoof, basin, water, spout, ladleCup, ladleHandle);
+    group.add(tem);
+    boxColliders.push({
+      minX: SHRINE_TEMIZUYA_POS.x - 1.9, maxX: SHRINE_TEMIZUYA_POS.x + 1.9,
+      minZ: SHRINE_TEMIZUYA_POS.z - 1.6, maxZ: SHRINE_TEMIZUYA_POS.z + 1.6
+    });
+
+    // 5. Haiden (拝殿 — Main Shrine Hall silhouette at north end of courtyard)
+    const haiden = new THREE.Group();
+    haiden.position.set(SHRINE_HAIDEN_POS.x, 0, SHRINE_HAIDEN_POS.z);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.85, 7.6), stoneMat);
+    plinth.position.y = 0.42;
+    const steps = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.55, 1.5), hinokiMat);
+    steps.position.set(0, 0.28, 4.45);
+    const hallBody = new THREE.Mesh(new THREE.BoxGeometry(14.2, 4.6, 5.2), darkWoodMat);
+    hallBody.position.set(0, 3.15, -0.4);
+    // 6 stout unpainted hinoki facade pillars (1 instanced draw call)
+    const hallPillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.28, 4.8, 8), hinokiMat, 6);
+    [-6.6, -4.0, -1.6, 1.6, 4.0, 6.6].forEach((px, i) => {
+      dummy.position.set(px, 3.2, 2.75);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      hallPillars.setMatrixAt(i, dummy.matrix);
+    });
+    hallPillars.instanceMatrix.needsUpdate = true;
+    // Double-tier copper-green traditional roof + ridge + katsuogi roof beams
+    const roofLow = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.55, 8.8), copperRoofMat);
+    roofLow.position.set(0, 5.75, 0.35);
+    const roofHigh = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 6.8, 3.1, 4), copperRoofMat);
+    roofHigh.rotation.y = Math.PI / 4;
+    roofHigh.scale.set(1.9, 1.0, 0.92);
+    roofHigh.position.set(0, 7.55, -0.2);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.42, 0.52), bronzeMat);
+    ridge.position.set(0, 9.05, -0.2);
+    const katsuogi = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 6), goldMat, 5);
+    [-4.2, -2.1, 0, 2.1, 4.2].forEach((kx, i) => {
+      dummy.position.set(kx, 9.35, -0.2);
+      dummy.rotation.set(Math.PI / 2, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      katsuogi.setMatrixAt(i, dummy.matrix);
+    });
+    katsuogi.instanceMatrix.needsUpdate = true;
+    // Sacred Shimenawa (注連縄) straw rope & 5 instanced white Shide (紙垂) zigzag papers
+    const shimenawa = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.22, 8, 20, Math.PI), ropeMat);
+    shimenawa.rotation.z = Math.PI;
+    shimenawa.scale.set(1.5, 0.35, 1.0);
+    shimenawa.position.set(0, 5.15, 2.95);
+    const shideInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.28, 0.68), paperMat, 5);
+    [-3.2, -1.6, 0, 1.6, 3.2].forEach((sx, i) => {
+      const sag = Math.cos((sx / 3.6) * 1.1) * 0.45;
+      dummy.position.set(sx, 4.35 - sag * 0.4, 3.05);
+      dummy.rotation.set(0, 0, (i % 2 === 0 ? 0.14 : -0.14));
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      shideInst.setMatrixAt(i, dummy.matrix);
+    });
+    shideInst.instanceMatrix.needsUpdate = true;
+    // Saisenbako offering box + hanging bell rope + gold shrine crest
+    const saisen = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.05), darkWoodMat);
+    saisen.position.set(0, 1.32, 3.35);
+    const bellRope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.4, 7), new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: grad }));
+    bellRope.position.set(0, 3.45, 3.3);
+    const hallCrest = new THREE.Mesh(new THREE.CircleGeometry(0.46, 14), goldMat);
+    hallCrest.position.set(0, 6.45, 3.85);
+    haiden.add(plinth, steps, hallBody, hallPillars, roofLow, roofHigh, ridge, katsuogi, shimenawa, shideInst, saisen, bellRope, hallCrest);
+    group.add(haiden);
+    boxColliders.push({
+      minX: SHRINE_HAIDEN_POS.x - 8.6, maxX: SHRINE_HAIDEN_POS.x + 8.6,
+      minZ: SHRINE_HAIDEN_POS.z - 4.4, maxZ: SHRINE_HAIDEN_POS.z + 4.4
+    });
+
+    // 6. Ema Rack (絵馬掛け, east courtyard) — interactive wish plaque display
+    emaRackGroup = new THREE.Group();
+    emaRackGroup.position.set(SHRINE_EMA_POS.x, 0, SHRINE_EMA_POS.z);
+    emaRackGroup.rotation.y = SHRINE_EMA_POS.yaw;
+    const emaPosts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.1, 2.65, 7), hinokiMat, 2);
+    [-1.65, 1.65].forEach((px, i) => {
+      dummy.position.set(px, 1.32, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); emaPosts.setMatrixAt(i, dummy.matrix);
+    });
+    emaPosts.instanceMatrix.needsUpdate = true;
+    const emaRoof = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.24, 1.05), copperRoofMat);
+    emaRoof.position.y = 2.68;
+    const emaRails = new THREE.InstancedMesh(new THREE.BoxGeometry(3.3, 0.08, 0.08), darkWoodMat, 3);
+    [2.18, 1.74, 1.3].forEach((ry, i) => {
+      dummy.position.set(0, ry, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); emaRails.setMatrixAt(i, dummy.matrix);
+    });
+    emaRails.instanceMatrix.needsUpdate = true;
+    // 18 pre-hung decorative wooden ema plaques (1 instanced draw call)
+    const emaGeo = new THREE.BoxGeometry(0.24, 0.19, 0.03);
+    const preEma = new THREE.InstancedMesh(emaGeo, new THREE.MeshToonMaterial({ color: 0xf4dca9, gradientMap: grad }), 18);
+    for (let i = 0; i < 18; i++) {
+      const row = Math.floor(i / 6);
+      const col = i % 6;
+      dummy.position.set(-1.18 + col * 0.47, 1.98 - row * 0.44, (i % 2 === 0 ? 0.09 : -0.09));
+      dummy.rotation.set(0, 0, ((i % 3) - 1) * 0.06);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      preEma.setMatrixAt(i, dummy.matrix);
     }
+    preEma.instanceMatrix.needsUpdate = true;
+    // Dynamic player-hung ema plaques (1 instanced draw call, grows as player hangs wishes)
+    emaDynamicMesh = new THREE.InstancedMesh(emaGeo, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), 24);
+    emaDynamicMesh.count = 0;
+    emaRackGroup.add(emaPosts, emaRoof, emaRails, preEma, emaDynamicMesh);
+    group.add(emaRackGroup);
+    syncPlayerEmaPlaques(getShrineState());
+    colliders.push({ x: SHRINE_EMA_POS.x, z: SHRINE_EMA_POS.z, r: 1.45 });
 
-    // Instanced Meiji Jingu Cedar & Deep-Forest Canopy Grove (28 trees in 3 draw calls!)
+    // 7. Omikuji Stand (おみくじ授与所) & Tying Rack (結び所, east-north courtyard)
+    const omi = new THREE.Group();
+    omi.position.set(SHRINE_OMIKUJI_POS.x, 0, SHRINE_OMIKUJI_POS.z);
+    omi.rotation.y = SHRINE_OMIKUJI_POS.yaw;
+    const omiCounter = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 1.3), hinokiMat);
+    omiCounter.position.y = 0.52;
+    const omiBack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.35, 0.18), new THREE.MeshToonMaterial({ color: 0xf8f3e6, gradientMap: grad }));
+    omiBack.position.set(0, 1.5, -0.55);
+    const omiRoof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 1.85), copperRoofMat);
+    omiRoof.position.y = 2.85;
+    const omiValance = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.34, 0.12), new THREE.MeshToonMaterial({ color: 0xb91c1c, gradientMap: grad }));
+    omiValance.position.set(0, 2.52, 0.62);
+    const omiTex = makeSignTexture('おみくじ', 'FORTUNE · 運勢', '#fffbf0', '#991b1b', '#c59b5f');
+    const omiSign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.72), new THREE.MeshBasicMaterial({ map: omiTex, side: THREE.DoubleSide }));
+    omiSign.position.set(0, 2.02, 0.66);
+    // Hexagonal fortune shaker box (みくじ筒) on counter
+    const shaker = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.44, 6), darkWoodMat);
+    shaker.position.set(0.42, 1.26, 0.18);
+    // Small omikuji tying rack right beside the stand
+    const tieFrame = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 0.08), darkWoodMat);
+    tieFrame.position.set(-2.35, 1.42, 0.15);
+    const tiePosts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 6), darkWoodMat, 2);
+    [-3.12, -1.58].forEach((txp, i) => {
+      dummy.position.set(txp, 0.75, 0.15); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); tiePosts.setMatrixAt(i, dummy.matrix);
+    });
+    tiePosts.instanceMatrix.needsUpdate = true;
+    // Instanced tied white paper fortunes (結びおみくじ, 1 draw call)
+    omikujiTiedMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.08, 0.26), paperMat, 24);
+    for (let i = 0; i < 24; i++) {
+      const row = i < 12 ? 0 : 1;
+      const col = i % 12;
+      dummy.position.set(-2.98 + col * 0.115, 1.28 - row * 0.26, 0.17 + (i % 2) * 0.03);
+      dummy.rotation.set(0, 0, ((i % 3) - 1) * 0.08);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      omikujiTiedMesh.setMatrixAt(i, dummy.matrix);
+    }
+    omikujiTiedMesh.instanceMatrix.needsUpdate = true;
+    syncOmikujiTiedStrips(getShrineState());
+    omi.add(omiCounter, omiBack, omiRoof, omiValance, omiSign, shaker, tieFrame, tiePosts, omikujiTiedMesh);
+    group.add(omi);
+    colliders.push({ x: SHRINE_OMIKUJI_POS.x, z: SHRINE_OMIKUJI_POS.z, r: 1.55 });
+
+    // 8. Instanced Meiji Jingu Cedar & Deep-Forest Canopy Grove (48 trees in 3 draw calls!)
     const treeSpots = [
-      [-18, -36, 1.35], [-13, -38, 1.4], [-6, -39, 1.3], [1, -38, 1.25], [8, -37, 1.2], [15, -35, 1.15],
-      [-21, -30, 1.3], [-16, -29, 1.2], [6, -30, 1.15], [14, -29, 1.2], [20, -28, 1.15],
-      [-22, -22, 1.25], [-18, -21, 1.1], [19, -20, 1.1],
-      [-22, -10, 1.15], [-21, 4, 1.1], [-22, 18, 1.15], [-20, 30, 1.1],
-      [21, -8, 1.1], [21, 8, 1.15], [21, 24, 1.1], [18, 34, 1.05],
-      [-14, 38, 1.1], [13, 38, 1.1], [-16, -34, 1.15], [-1, -35, 1.25], [11, -33, 1.15], [-20, -35, 1.2]
+      // Far northern cedar wall behind Haiden
+      [-26, -63, 1.45], [-20, -64, 1.5], [-13, -64, 1.45], [-6, -65, 1.55], [1, -64, 1.45], [8, -63, 1.4], [15, -62, 1.35], [22, -59, 1.3],
+      // West Meiji Jingu forest border
+      [-26, -55, 1.4], [-24, -48, 1.35], [-25, -41, 1.35], [-22, -35, 1.3], [-21, -29, 1.3], [-17, -28, 1.2],
+      [-22, -59, 1.4], [-19, -53, 1.25], [-20, -44, 1.2],
+      // East Meiji Jingu forest border
+      [14, -56, 1.35], [19, -51, 1.35], [15, -45, 1.25], [20, -40, 1.3], [13, -36, 1.2], [19, -32, 1.25], [11, -30, 1.2], [17, -26, 1.15],
+      [10, -59, 1.35], [16, -54, 1.3], [11, -48, 1.2],
+      // Mid & South Harajuku framing trees
+      [-23, -22, 1.25], [-18, -21, 1.1], [20, -20, 1.15],
+      [-24, -10, 1.15], [-23, 4, 1.1], [-24, 18, 1.15], [-21, 30, 1.1],
+      [22, -8, 1.1], [22, 8, 1.15], [22, 24, 1.1], [19, 34, 1.05],
+      [-14, 38, 1.1], [13, 38, 1.1], [-16, -33, 1.15], [7, -33, 1.15], [24, -46, 1.35], [-27, -34, 1.35],
+      [23, -55, 1.3], [-27, -47, 1.4], [24, -36, 1.25]
     ];
     const n = treeSpots.length;
     const trunkMesh = new THREE.InstancedMesh(
@@ -730,8 +1573,8 @@
       new THREE.MeshToonMaterial({ color: 0x3f8463, gradientMap: grad }),
       n
     );
-    const dummy = new THREE.Object3D();
     treeSpots.forEach(([x, z, sc], i) => {
+      dummy.rotation.set(0, 0, 0);
       dummy.position.set(x, 1.8 * sc, z);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
@@ -748,7 +1591,7 @@
       canopyHigh.setMatrixAt(i, dummy.matrix);
 
       if (x >= PLAY_MIN_X - 1 && x <= PLAY_MAX_X + 1 && z >= PLAY_MIN_Z - 1 && z <= PLAY_MAX_Z + 1) {
-        colliders.push({ x, z, r: 1.1 * sc });
+        colliders.push({ x, z, r: 1.05 * sc });
       }
     });
     trunkMesh.instanceMatrix.needsUpdate = true;
@@ -971,18 +1814,29 @@
     group.add(boxInst, bushInst);
   }
 
-  // Shared NPC & pedestrian geometry cache
+  // Shared NPC, cosplay pedestrian & manga reader geometry cache
   let CHAR_GEO = null;
   function getCharGeo() {
     if (CHAR_GEO) return CHAR_GEO;
     CHAR_GEO = {
       leg: new THREE.CylinderGeometry(0.09, 0.1, 0.66, 7),
+      seatedLeg: new THREE.BoxGeometry(0.14, 0.14, 0.48),
       torso: new THREE.CylinderGeometry(0.25, 0.33, 0.8, 9),
+      dress: new THREE.ConeGeometry(0.46, 0.86, 10),
+      apron: new THREE.BoxGeometry(0.36, 0.56, 0.08),
+      cape: new THREE.BoxGeometry(0.54, 0.72, 0.07),
       arm: new THREE.CapsuleGeometry(0.08, 0.3, 4, 6),
       head: new THREE.SphereGeometry(0.29, 10, 8),
       hair: new THREE.SphereGeometry(0.315, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      twintail: new THREE.SphereGeometry(0.14, 7, 6),
+      catEar: new THREE.ConeGeometry(0.09, 0.2, 4),
+      headband: new THREE.TorusGeometry(0.27, 0.035, 6, 14, Math.PI),
+      bowWing: new THREE.ConeGeometry(0.12, 0.22, 4),
       cap: new THREE.CylinderGeometry(0.24, 0.29, 0.14, 10),
       glasses: new THREE.BoxGeometry(0.38, 0.1, 0.08),
+      bookCover: new THREE.BoxGeometry(0.46, 0.04, 0.32),
+      bookPage: new THREE.BoxGeometry(0.21, 0.025, 0.29),
+      pageLeaf: new THREE.PlaneGeometry(0.2, 0.28),
       ring: new THREE.RingGeometry(0.75, 0.94, 20),
       gem: new THREE.OctahedronGeometry(0.18, 0)
     };
@@ -1057,66 +1911,263 @@
 
   function buildPedestrians(group) {
     const G = getCharGeo();
+    // 4 vivid cosplay pedestrians walking Takeshita alley + 6 regular Harajuku fashion pedestrians
     const routes = [
-      { ax: -2.4, az: 22, bx: -2.4, bz: -18, outfit: 0xff8fab, hair: 0x3d2c2e, speed: 1.55 },
-      { ax: 2.4, az: -18, bx: 2.4, bz: 22, outfit: 0x8ee3c8, hair: 0x7c4a2d, speed: 1.45 },
-      { ax: -1.1, az: -12, bx: -1.1, bz: 20, outfit: 0xc084fc, hair: 0xfcd34d, speed: 1.65 },
-      { ax: 1.3, az: 19, bx: 1.3, bz: -15, outfit: 0xfde047, hair: 0x4b3621, speed: 1.5 },
+      // Cosplay 1: Cat-ear Maid (magenta wig, black dress + white apron, cat-ear headband)
+      {
+        ax: -2.3, az: 22, bx: -2.3, bz: -18,
+        outfit: 0x1f2937, hair: 0xf472b6, speed: 1.48,
+        cosplay: 'maid', propColor: 0xfff8fb, accentColor: 0xf472b6
+      },
+      // Cosplay 2: Neon Idol (electric cyan twin-tail wig, lavender flared dress, star headband)
+      {
+        ax: 2.3, az: -17, bx: 2.3, bz: 21,
+        outfit: 0xc084fc, hair: 0x38bdf8, speed: 1.52,
+        cosplay: 'idol', propColor: 0xfde047, accentColor: 0x38bdf8
+      },
+      // Cosplay 3: Gothic Lolita (vivid violet wig, crimson flared dress, giant bow headband)
+      {
+        ax: -1.1, az: -13, bx: -1.1, bz: 19,
+        outfit: 0x9f1239, hair: 0x9b66e8, speed: 1.42,
+        cosplay: 'lolita', propColor: 0xff8fab, accentColor: 0xfef2f2
+      },
+      // Cosplay 4: Anime Hero (emerald spiky wig, royal tunic + crimson cape, headband)
+      {
+        ax: 1.4, az: 18, bx: 1.4, bz: -15,
+        outfit: 0x2563eb, hair: 0x34d399, speed: 1.58,
+        cosplay: 'hero', propColor: 0xef4444, accentColor: 0xfacc15
+      },
+      // 6 Regular Harajuku fashion pedestrians (including shrine approach stroller)
       { ax: -3.2, az: 14, bx: -3.2, bz: -14, outfit: 0x93c5fd, hair: 0x1e293b, speed: 1.35 },
       { ax: 3.1, az: -8, bx: 3.1, bz: 17, outfit: 0xfda4af, hair: 0x5c3a21, speed: 1.4 },
-      { ax: -1.8, az: -23, bx: -7.5, bz: -30, outfit: 0xa7f3d0, hair: 0x2d2424, speed: 1.25 },
-      { ax: -4.2, az: 31, bx: 4.2, bz: 31, outfit: 0xf9a8d4, hair: 0x6b4226, speed: 1.3 }
+      { ax: -1.8, az: -23, bx: -5.8, bz: -36, outfit: 0xa7f3d0, hair: 0x2d2424, speed: 1.2 },
+      { ax: -4.2, az: 31, bx: 4.2, bz: 31, outfit: 0xf9a8d4, hair: 0x6b4226, speed: 1.3 },
+      { ax: -9.2, az: -39, bx: -1.6, bz: -39, outfit: 0xfde047, hair: 0x4b3621, speed: 1.1 },
+      { ax: 0.4, az: 24, bx: 0.4, bz: -19, outfit: 0x8ee3c8, hair: 0x7c4a2d, speed: 1.45 }
     ];
+    const legMat = Toon.toonMat(0x475569);
+    const skinMat = Toon.toonMat(0xffe1c6);
+
     peds = routes.map((r, idx) => {
       const root = new THREE.Group();
-      const t0 = (idx * 0.23) % 1;
+      const t0 = (idx * 0.21) % 1;
       const x = r.ax + (r.bx - r.ax) * t0;
       const z = r.az + (r.bz - r.az) * t0;
       root.position.set(x, 0, z);
       root.add(Toon.makeContactShadow(0.5, 0.52));
 
-      const legMat = Toon.toonMat(0x475569);
       const legL = new THREE.Mesh(G.leg, legMat);
       legL.position.set(-0.11, 0.33, 0);
       const legR = new THREE.Mesh(G.leg, legMat);
       legR.position.set(0.11, 0.33, 0);
-      const torso = new THREE.Mesh(G.torso, Toon.toonMat(r.outfit));
-      torso.position.y = 1.02;
-      const head = new THREE.Mesh(G.head, Toon.toonMat(0xffe1c6));
+
+      const outfitMat = Toon.toonMat(r.outfit);
+      const isDress = r.cosplay === 'maid' || r.cosplay === 'idol' || r.cosplay === 'lolita';
+      const torso = new THREE.Mesh(isDress ? G.dress : G.torso, outfitMat);
+      torso.position.y = isDress ? 0.98 : 1.02;
+
+      const head = new THREE.Mesh(G.head, skinMat);
       head.position.y = 1.66;
-      const hair = new THREE.Mesh(G.hair, Toon.toonMat(r.hair));
+      const hairMat = Toon.toonMat(r.hair);
+      const hair = new THREE.Mesh(G.hair, hairMat);
       hair.position.y = 1.7;
       root.add(legL, legR, torso, head, hair);
+
+      // Cosplay costume silhouettes & head props (reusing shared G.* geometries)
+      if (r.cosplay === 'maid') {
+        const apron = new THREE.Mesh(G.apron, Toon.toonMat(r.propColor));
+        apron.position.set(0, 0.92, 0.27);
+        const earMat = Toon.toonMat(r.accentColor);
+        const earL = new THREE.Mesh(G.catEar, earMat);
+        earL.position.set(-0.16, 1.98, 0.02);
+        earL.rotation.z = 0.24;
+        const earR = new THREE.Mesh(G.catEar, earMat);
+        earR.position.set(0.16, 1.98, 0.02);
+        earR.rotation.z = -0.24;
+        root.add(apron, earL, earR);
+      } else if (r.cosplay === 'idol') {
+        const band = new THREE.Mesh(G.headband, Toon.toonMat(r.propColor));
+        band.position.set(0, 1.74, 0.02);
+        const bunL = new THREE.Mesh(G.twintail, hairMat);
+        bunL.position.set(-0.34, 1.68, -0.06);
+        const bunR = new THREE.Mesh(G.twintail, hairMat);
+        bunR.position.set(0.34, 1.68, -0.06);
+        root.add(band, bunL, bunR);
+      } else if (r.cosplay === 'lolita') {
+        const bowMat = Toon.toonMat(r.propColor);
+        const bowL = new THREE.Mesh(G.bowWing, bowMat);
+        bowL.position.set(-0.14, 1.99, 0.04);
+        bowL.rotation.z = Math.PI / 2;
+        const bowR = new THREE.Mesh(G.bowWing, bowMat);
+        bowR.position.set(0.14, 1.99, 0.04);
+        bowR.rotation.z = -Math.PI / 2;
+        const lace = new THREE.Mesh(G.apron, Toon.toonMat(r.accentColor));
+        lace.scale.set(0.75, 0.65, 1);
+        lace.position.set(0, 0.98, 0.26);
+        root.add(bowL, bowR, lace);
+      } else if (r.cosplay === 'hero') {
+        const cape = new THREE.Mesh(G.cape, Toon.toonMat(r.propColor));
+        cape.position.set(0, 1.04, -0.32);
+        cape.rotation.x = 0.22;
+        const visor = new THREE.Mesh(G.headband, Toon.toonMat(r.accentColor));
+        visor.position.set(0, 1.76, 0.04);
+        root.add(cape, visor);
+      }
+
       group.add(root);
 
       return {
         root, legL, legR, x, z,
         ax: r.ax, az: r.az, bx: r.bx, bz: r.bz,
+        cosplay: r.cosplay || null,
         dir: idx % 2 === 0 ? 1 : -1,
         t: t0, speed: r.speed,
         phase: idx * 1.3,
-        bubbleCd: 2.5 + idx * 1.1
+        bubbleCd: 2.2 + idx * 0.95
       };
     });
   }
 
-  function spawnPedBubble(ped, isBump) {
-    if (!bubbleLayer || labelsHidden || activeBubbles.length >= 2) return;
-    const pool = isBump ? HARAJUKU_BUMP_LINES : HARAJUKU_PED_LINES;
-    const idx = isBump ? (bumpDeckIdx++ % pool.length) : (pedDeckIdx++ % pool.length);
-    const line = pool[idx];
-    if (!line || activeBubbles.some((b) => b.lineId === line.id)) return;
+  // Cycle 301: 3 seated manga-reading NPCs on instanced benches holding code-generated open manga.
+  function buildMangaReaders(group, grad) {
+    const G = getCharGeo();
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
 
+    // Shared instanced benches (2 draw calls total for all 3 benches!)
+    const benchCount = MANGA_READERS.length;
+    const benchSeatInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.55, 0.14, 0.62),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      benchCount
+    );
+    const benchLegInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.3, 0.42, 0.48),
+      new THREE.MeshToonMaterial({ color: 0x64748b, gradientMap: grad }),
+      benchCount
+    );
+    MANGA_READERS.forEach((def, i) => {
+      dummy.position.set(def.x, 0.46, def.z);
+      dummy.rotation.set(0, def.yaw || 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      benchSeatInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(def.benchColor || 0xfde2eb);
+      benchSeatInst.setColorAt(i, colTmp);
+
+      dummy.position.set(def.x, 0.21, def.z);
+      dummy.updateMatrix();
+      benchLegInst.setMatrixAt(i, dummy.matrix);
+    });
+    benchSeatInst.instanceMatrix.needsUpdate = true;
+    if (benchSeatInst.instanceColor) benchSeatInst.instanceColor.needsUpdate = true;
+    benchLegInst.instanceMatrix.needsUpdate = true;
+    group.add(benchSeatInst, benchLegInst);
+
+    const pageMat = new THREE.MeshBasicMaterial({ color: 0xfffdf7, side: THREE.DoubleSide });
+    const skinMat = Toon.toonMat(0xffe1c6);
+
+    mangaReaders = MANGA_READERS.map((def, idx) => {
+      const root = new THREE.Group();
+      root.position.set(def.x, 0, def.z);
+      root.rotation.y = def.yaw || 0;
+
+      const pantsMat = Toon.toonMat(def.pants || 0x475569);
+      const legL = new THREE.Mesh(G.seatedLeg, pantsMat);
+      legL.position.set(-0.13, 0.56, 0.24);
+      const legR = new THREE.Mesh(G.seatedLeg, pantsMat);
+      legR.position.set(0.13, 0.56, 0.24);
+
+      const outfitMat = Toon.toonMat(def.outfit || 0x60a5fa);
+      const torso = new THREE.Mesh(G.torso, outfitMat);
+      torso.scale.set(0.95, 0.88, 0.95);
+      torso.position.set(0, 0.96, 0);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.54, 0.04);
+      headGroup.rotation.x = 0.26; // Looking down at manga
+      const head = new THREE.Mesh(G.head, skinMat);
+      const hair = new THREE.Mesh(G.hair, Toon.toonMat(def.hair || 0x2d2424));
+      hair.position.y = 0.04;
+      headGroup.add(head, hair);
+
+      // Open manga book held in front of chest with animated page-flip leaf
+      const bookGroup = new THREE.Group();
+      bookGroup.position.set(0, 1.05, 0.44);
+      bookGroup.rotation.x = -0.58;
+      const cover = new THREE.Mesh(G.bookCover, Toon.toonMat(def.bookColor || 0xf43f5e));
+      const pageL = new THREE.Mesh(G.bookPage, pageMat);
+      pageL.position.set(-0.11, 0.032, 0);
+      pageL.rotation.z = 0.14;
+      const pageR = new THREE.Mesh(G.bookPage, pageMat);
+      pageR.position.set(0.11, 0.032, 0);
+      pageR.rotation.z = -0.14;
+      const flipPivot = new THREE.Group();
+      flipPivot.position.set(0, 0.048, 0);
+      const pageLeaf = new THREE.Mesh(G.pageLeaf, pageMat);
+      pageLeaf.rotation.x = -Math.PI / 2;
+      pageLeaf.position.set(0.1, 0, 0);
+      flipPivot.add(pageLeaf);
+      bookGroup.add(cover, pageL, pageR, flipPivot);
+
+      root.add(legL, legR, torso, headGroup, bookGroup);
+      group.add(root);
+      colliders.push({ x: def.x, z: def.z, r: 0.95 });
+
+      const labelEl = makeLabel(
+        'world-marker npc-bubble interactive-marker',
+        `<span class="nb-name">${def.name} (${def.role})</span><span class="nb-title">만화 읽는 중</span>`
+      );
+      const entry = {
+        ...def,
+        r: 3.4,
+        jpLabel: '読書',
+        subLabel: `${def.name} (${def.role})`,
+        lineIdx: 0,
+        phase: idx * 1.7,
+        root,
+        headGroup,
+        flipPivot,
+        labelEl,
+        onInteract: () => {
+          const line = def.lines[entry.lineIdx % def.lines.length];
+          entry.lineIdx++;
+          spawnTargetBubble(entry, line, `${def.id}_${entry.lineIdx}`);
+          speakJapanese(line.jp, null);
+        }
+      };
+      labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: entry });
+        }
+      });
+      return entry;
+    });
+  }
+
+  function spawnTargetBubble(anchor, line, uniqueId) {
+    if (!bubbleLayer || labelsHidden || !line) return;
+    // Remove older bubble from same speaker if present
+    for (let i = activeBubbles.length - 1; i >= 0; i--) {
+      if (activeBubbles[i].ped === anchor) {
+        if (activeBubbles[i].el && activeBubbles[i].el.parentNode) {
+          activeBubbles[i].el.parentNode.removeChild(activeBubbles[i].el);
+        }
+        activeBubbles.splice(i, 1);
+      }
+    }
     const el = document.createElement('div');
     el.className = 'ped-chat-bubble has-listen';
-    const esc = (s) => (window.KotobaStudy && window.KotobaStudy.escapeHtml ? window.KotobaStudy.escapeHtml(s) : String(s || ''));
-    const jpHtml = (window.KotobaStudy && window.KotobaStudy.annotateKanjiHtml)
-      ? window.KotobaStudy.annotateKanjiHtml(line.jp, window.KotobaStudy.profile && window.KotobaStudy.profile.pitchAccentOn)
-      : esc(line.jp);
-    const koText = (window.KotobaI18n && window.KotobaI18n.locale !== 'ko')
-      ? window.KotobaI18n.t(line.ko) : line.ko;
+    const jpHtml = line.pronunciation
+      ? buildRubyText(line.jp, line.pronunciation)
+      : ((window.KotobaStudy && window.KotobaStudy.annotateKanjiHtml)
+        ? window.KotobaStudy.annotateKanjiHtml(line.jp, window.KotobaStudy.profile && window.KotobaStudy.profile.pitchAccentOn)
+        : escHtml(line.jp));
+    const koText = tKo(line.ko);
 
-    el.innerHTML = `<div class="ped-bubble-row"><div class="ped-bubble-texts"><div class="ped-jp">${jpHtml}</div><div class="ped-ko">${esc(koText)}</div></div><button type="button" class="ped-listen-btn" aria-label="대사 듣기">${ico('volume')}</button></div>`;
+    el.innerHTML = `<div class="ped-bubble-row"><div class="ped-bubble-texts"><div class="ped-jp">${jpHtml}</div><div class="ped-ko">${escHtml(koText)}</div></div><button type="button" class="ped-listen-btn" aria-label="대사 듣기">${ico('volume')}</button></div>`;
     const btn = el.querySelector('.ped-listen-btn');
     if (btn) {
       btn.addEventListener('pointerdown', (e) => {
@@ -1130,7 +2181,20 @@
       });
     }
     bubbleLayer.appendChild(el);
-    activeBubbles.push({ el, ped, lineId: line.id, life: 4.4 });
+    activeBubbles.push({ el, ped: anchor, lineId: uniqueId || line.id, life: 4.8 });
+  }
+
+  function spawnPedBubble(ped, isBump) {
+    if (!bubbleLayer || labelsHidden || activeBubbles.length >= 2) return;
+    const pool = isBump
+      ? HARAJUKU_BUMP_LINES
+      : (ped.cosplay ? COSPLAY_PED_LINES : HARAJUKU_PED_LINES);
+    const idx = isBump
+      ? (bumpDeckIdx++ % pool.length)
+      : (ped.cosplay ? (cosDeckIdx++ % pool.length) : (pedDeckIdx++ % pool.length));
+    const line = pool[idx];
+    if (!line || activeBubbles.some((b) => b.lineId === line.id)) return;
+    spawnTargetBubble(ped, line, line.id);
   }
 
   function clearBubbles() {
@@ -1150,10 +2214,16 @@
     bubbleLayer = null;
     npcs = [];
     peds = [];
+    mangaReaders = [];
+    shrineInteractables = [];
     portals = [];
     colliders = [];
     boxColliders = [];
     ambientPoints = null;
+    emaDynamicMesh = null;
+    emaRackGroup = null;
+    emaHangAnim = null;
+    omikujiTiedMesh = null;
     buildStats = null;
     if (group) {
       while (group.children.length) group.remove(group.children[0]);
@@ -1197,9 +2267,9 @@
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 44;
+      pPos[i * 3] = (Math.random() - 0.5) * 48;
       pPos[i * 3 + 1] = 1.0 + Math.random() * 9.5;
-      pPos[i * 3 + 2] = -36 + Math.random() * 76;
+      pPos[i * 3 + 2] = -58 + Math.random() * 98;
     }
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
     ambientPoints = new THREE.Points(
@@ -1273,8 +2343,55 @@
       return entry;
     });
 
-    // 6. 8 Strolling Harajuku Pedestrians
+    // 6. 10 Strolling Harajuku Pedestrians (4 cosplay variants + 6 fashion peds)
     buildPedestrians(group);
+
+    // 7. 3 Seated Manga Readers on benches/edges
+    buildMangaReaders(group, grad);
+
+    // 8. Meiji Jingu interactive props: Ema Rack & Omikuji Stand
+    const emaTarget = {
+      id: 'hj_ema_rack',
+      x: SHRINE_EMA_POS.x,
+      z: SHRINE_EMA_POS.z,
+      r: 4.0,
+      jpLabel: '絵馬',
+      subLabel: '에마 소원 걸기',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-name">絵馬掛け (에마 소원판)</span><span class="nb-title">소원 걸기</span>`
+      ),
+      onInteract: () => openEmaModal()
+    };
+    emaTarget.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: emaTarget });
+      }
+    });
+
+    const omikujiTarget = {
+      id: 'hj_omikuji_stand',
+      x: SHRINE_OMIKUJI_POS.x,
+      z: SHRINE_OMIKUJI_POS.z,
+      r: 4.0,
+      jpLabel: '運勢',
+      subLabel: '오미쿠지 뽑기',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-name">おみくじ (오미쿠지)</span><span class="nb-title">오늘의 운세 뽑기</span>`
+      ),
+      onInteract: () => openOmikujiModal()
+    };
+    omikujiTarget.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: omikujiTarget });
+      }
+    });
+    shrineInteractables = [emaTarget, omikujiTarget];
 
     // Compute exact mesh/instancedMesh draw-call metrics for §7.4 guardrail checks
     let meshCount = 0;
@@ -1294,8 +2411,13 @@
       approxDrawCalls: meshCount + instancedCount + pointsCount,
       npcCount: npcs.length,
       pedCount: peds.length,
+      cosplayPedCount: peds.filter((p) => p.cosplay).length,
+      mangaReaderCount: mangaReaders.length,
       pedLineCount: HARAJUKU_PED_LINES.length,
+      cosplayPedLineCount: COSPLAY_PED_LINES.length,
       bumpLineCount: HARAJUKU_BUMP_LINES.length,
+      emaWishCount: EMA_WISHES.length,
+      omikujiGradeCount: OMIKUJI_TABLE.length,
       particleCount: pCount,
       glbBytes: 0,
       maxTexturePx: 512
@@ -1393,14 +2515,32 @@
       ctx.fillRect(rx, rz, rw, rd);
     }
 
-    // Meiji Jingu Torii marker
+    // Meiji Jingu Haiden footprint & Torii marker
+    ctx.fillStyle = '#3b6054';
+    ctx.fillRect(
+      toMx(SHRINE_HAIDEN_POS.x - 8.4),
+      toMz(SHRINE_HAIDEN_POS.z - 3.8),
+      (16.8 / (WORLD_HALF_X * 2)) * w,
+      (7.6 / (WORLD_HALF_Z * 2)) * h
+    );
     ctx.fillStyle = '#3f8463';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(toMx(-8), toMz(-32), 4.2, 0, Math.PI * 2);
+    ctx.arc(toMx(SHRINE_TORII_POS.x), toMz(SHRINE_TORII_POS.z), 3.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Shrine interactive markers (Ema amber, Omikuji crimson)
+    for (const st of shrineInteractables) {
+      ctx.fillStyle = st.id === 'hj_ema_rack' ? '#d97706' : '#dc2626';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(toMx(st.x), toMz(st.z), 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Exit portal back to Yoyogi
     for (const p of portals) {
@@ -1456,8 +2596,8 @@
         arr[i + 1] -= 0.42 * dt;
         if (arr[i + 1] < 0.4) {
           arr[i + 1] = 10 + Math.random() * 2;
-          arr[i] = (Math.random() - 0.5) * 40;
-          arr[i + 2] = -34 + Math.random() * 72;
+          arr[i] = (Math.random() - 0.5) * 46;
+          arr[i + 2] = -58 + Math.random() * 96;
         }
       }
       ambientPoints.geometry.attributes.position.needsUpdate = true;
@@ -1514,6 +2654,63 @@
         bestD = d;
         nearest = { kind: 'zone_npc', npc: n, jpLabel: '会話', subLabel: `${n.name} (${n.role})` };
       }
+    }
+
+    // 3b. Seated manga readers: cheap head-bob + periodic page-flip + proximity interact
+    for (const r of mangaReaders) {
+      const t = time + r.phase;
+      r.headGroup.rotation.x = 0.26 + Math.sin(t * 1.4) * 0.05;
+      r.headGroup.rotation.y = Math.sin(t * 0.55) * 0.08;
+      // Smooth occasional page turn every ~4.2s
+      const cyc = (t % 4.2);
+      const flip = cyc < 0.65 ? Math.sin((cyc / 0.65) * Math.PI) * 2.4 : 0;
+      r.flipPivot.rotation.z = flip;
+
+      const d = Math.hypot(player.x - r.x, player.z - r.z);
+      const sp = projectToScreen(new THREE.Vector3(r.x, 2.25, r.z));
+      if (!labelsHidden && sp.visible && d < 24) {
+        r.labelEl.style.display = 'flex';
+        r.labelEl.style.left = sp.x + 'px';
+        r.labelEl.style.top = sp.y + 'px';
+      } else {
+        r.labelEl.style.display = 'none';
+      }
+      if (d < r.r && d < bestD) {
+        bestD = d;
+        nearest = { kind: 'zone_interact', target: r, jpLabel: r.jpLabel, subLabel: r.subLabel };
+      }
+    }
+
+    // 3c. Meiji Jingu interactive props (Ema rack & Omikuji stand) + new ema hang swing anim
+    for (const s of shrineInteractables) {
+      const d = Math.hypot(player.x - s.x, player.z - s.z);
+      const sp = projectToScreen(new THREE.Vector3(s.x, 3.05, s.z));
+      if (!labelsHidden && sp.visible && d < 32) {
+        s.labelEl.style.display = 'flex';
+        s.labelEl.style.left = sp.x + 'px';
+        s.labelEl.style.top = sp.y + 'px';
+      } else {
+        s.labelEl.style.display = 'none';
+      }
+      if (d < s.r && d < bestD) {
+        bestD = d;
+        nearest = { kind: 'zone_interact', target: s, jpLabel: s.jpLabel, subLabel: s.subLabel };
+      }
+    }
+
+    if (emaHangAnim && emaDynamicMesh) {
+      emaHangAnim.t += dt;
+      const p = Math.min(1, emaHangAnim.t / 1.1);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const swing = Math.sin(emaHangAnim.t * 14) * (1 - p) * 0.42;
+      const dummy = new THREE.Object3D();
+      dummy.position.set(emaHangAnim.slot.x, emaHangAnim.slot.y + (1 - ease) * 0.55, emaHangAnim.slot.z);
+      dummy.rotation.set(swing, 0, swing * 0.5);
+      dummy.scale.setScalar(0.65 + 0.35 * ease);
+      dummy.updateMatrix();
+      emaDynamicMesh.setMatrixAt(emaHangAnim.idx, dummy.matrix);
+      emaDynamicMesh.instanceMatrix.needsUpdate = true;
+      if (p >= 1) emaHangAnim = null;
     }
 
     // 4. Strolling Harajuku pedestrians + dedicated youth-slang speech bubbles
@@ -1574,6 +2771,15 @@
     getCompletedNpcCount,
     hideLabels,
     showLabels,
+    // Cycle 301: Meiji Jingu interactive shrine APIs (also stub-testable)
+    getKstDateStr,
+    getShrineState,
+    hangEmaWish,
+    pickOmikuji,
+    drawOmikuji,
+    tieOmikuji,
+    openEmaModal,
+    openOmikujiModal,
     isActive: () => active,
     getStats: () => (buildStats ? { ...buildStats } : null),
     getMetadata: () => ({
@@ -1587,7 +2793,21 @@
         customLesson: n.customLesson || null
       })),
       pedLines: HARAJUKU_PED_LINES.slice(),
-      bumpLines: HARAJUKU_BUMP_LINES.slice()
+      bumpLines: HARAJUKU_BUMP_LINES.slice(),
+      cosplayPedLines: COSPLAY_PED_LINES.slice(),
+      mangaReaders: MANGA_READERS.map((r) => ({
+        id: r.id, name: r.name, role: r.role, x: r.x, z: r.z,
+        lines: r.lines.slice()
+      })),
+      emaWishes: EMA_WISHES.slice(),
+      omikujiTable: OMIKUJI_TABLE.slice(),
+      shrine: {
+        torii: { ...SHRINE_TORII_POS },
+        temizuya: { ...SHRINE_TEMIZUYA_POS },
+        haiden: { ...SHRINE_HAIDEN_POS },
+        emaRack: { ...SHRINE_EMA_POS },
+        omikujiStand: { ...SHRINE_OMIKUJI_POS }
+      }
     })
   };
 })();

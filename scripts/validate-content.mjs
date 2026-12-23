@@ -7394,6 +7394,151 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`shibuya ped voices: ${pedAudioLinked}/${pedAudioTotal} audio links checked (${pedAudioLinked - pedMissingFiles.length}/${pedAudioTotal} MP3s on disk)`);
 }
 
+// Cycle 301: Harajuku detail enrichment guard (cosplay peds, manga readers,
+// expanded Meiji Jingu precinct, interactive Ema & Omikuji + save migration).
+{
+  const hjSrc = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const studySrc = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+
+  for (const token of ['id="shrine-dialog"', 'id="shrine-dialog-body"', 'id="shrine-dialog-title"']) {
+    if (!htmlSrc.includes(token)) fatal.push(`index.html: cycle 301 shrine dialog token missing: ${token}`);
+  }
+  if (!gameSrc.includes("it.kind === 'zone_interact'")) {
+    fatal.push('game.js: cycle 301 zone_interact dispatch missing');
+  }
+  if (!studySrc.includes('function sanitizeHarajukuShrine(') || !studySrc.includes('harajukuShrine:')) {
+    fatal.push('study-engine.js: cycle 301 harajukuShrine save field/sanitizer missing');
+  }
+
+  const savedWindow = globalThis.window;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {} };
+    eval(hjSrc);
+    const Hj = globalThis.window.ShibuyaHarajuku;
+    if (!Hj || !Hj.getMetadata || !Hj.hangEmaWish || !Hj.drawOmikuji || !Hj.tieOmikuji) {
+      throw new Error('ShibuyaHarajuku cycle 301 APIs missing');
+    }
+    const meta = Hj.getMetadata();
+
+    // 1. Cosplay pedestrian lines (separate from 30-line recorded pool, zero Shibuya overlap, en i18n)
+    const shibuyaJp = new Set();
+    for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
+    if (!Array.isArray(meta.cosplayPedLines) || meta.cosplayPedLines.length < 4) {
+      fatal.push(`harajuku-system.js: cycle 301 expected >= 4 cosplayPedLines, got ${meta.cosplayPedLines ? meta.cosplayPedLines.length : 0}`);
+    } else {
+      for (const line of meta.cosplayPedLines) {
+        if (!line.jp || !line.pronunciation || !line.ko) {
+          fatal.push(`harajuku-system.js: cycle 301 cosplay line ${line.id} missing jp/pronunciation/ko`);
+        }
+        if (shibuyaJp.has(line.jp)) {
+          fatal.push(`harajuku-system.js: cycle 301 cosplay line overlaps Shibuya: ${line.jp}`);
+        }
+        if (!enSrc.includes(JSON.stringify(line.ko))) {
+          fatal.push(`locales/en.js: cycle 301 missing English translation for cosplay line: ${line.ko}`);
+        }
+      }
+    }
+
+    // 2. Seated manga readers (2-3 readers inside bounds + dialogue + en i18n)
+    if (!Array.isArray(meta.mangaReaders) || meta.mangaReaders.length < 2) {
+      fatal.push(`harajuku-system.js: cycle 301 expected >= 2 mangaReaders, got ${meta.mangaReaders ? meta.mangaReaders.length : 0}`);
+    } else {
+      for (const r of meta.mangaReaders) {
+        if (r.x < meta.bounds.minX || r.x > meta.bounds.maxX || r.z < meta.bounds.minZ || r.z > meta.bounds.maxZ) {
+          fatal.push(`harajuku-system.js: cycle 301 manga reader ${r.id} out of playable bounds`);
+        }
+        if (!Array.isArray(r.lines) || !r.lines.length) {
+          fatal.push(`harajuku-system.js: cycle 301 manga reader ${r.id} missing dialogue lines`);
+        } else {
+          for (const ln of r.lines) {
+            if (!ln.jp || !ln.pronunciation || !ln.ko) {
+              fatal.push(`harajuku-system.js: cycle 301 manga reader ${r.id} line missing jp/pronunciation/ko`);
+            }
+            if (!enSrc.includes(JSON.stringify(ln.ko))) {
+              fatal.push(`locales/en.js: cycle 301 missing English translation for manga line: ${ln.ko}`);
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Expanded Meiji Jingu precinct bounds & landmarks
+    if (!(meta.bounds && meta.bounds.minZ <= -50)) {
+      fatal.push(`harajuku-system.js: cycle 301 Meiji Jingu northern bound not expanded (minZ=${meta.bounds && meta.bounds.minZ})`);
+    }
+    const sh = meta.shrine || {};
+    for (const k of ['torii', 'temizuya', 'haiden', 'emaRack', 'omikujiStand']) {
+      if (!sh[k] || typeof sh[k].x !== 'number' || typeof sh[k].z !== 'number') {
+        fatal.push(`harajuku-system.js: cycle 301 missing Meiji Jingu landmark ${k}`);
+      }
+    }
+    for (const k of ['emaRack', 'omikujiStand']) {
+      if (sh[k] && (sh[k].x < meta.bounds.minX || sh[k].x > meta.bounds.maxX || sh[k].z < meta.bounds.minZ || sh[k].z > meta.bounds.maxZ)) {
+        fatal.push(`harajuku-system.js: cycle 301 interactive shrine landmark ${k} out of playable bounds`);
+      }
+    }
+
+    // 4. Ema wish list & Omikuji fortune table + en i18n
+    if (!Array.isArray(meta.emaWishes) || meta.emaWishes.length < 3) {
+      fatal.push(`harajuku-system.js: cycle 301 expected >= 3 emaWishes`);
+    } else {
+      for (const w of meta.emaWishes) {
+        if (!w.id || !w.jp || !w.reading || !w.ko || !w.nuance) {
+          fatal.push(`harajuku-system.js: cycle 301 ema wish ${w.id} incomplete`);
+        }
+        if (!enSrc.includes(JSON.stringify(w.ko)) || !enSrc.includes(JSON.stringify(w.nuance))) {
+          fatal.push(`locales/en.js: cycle 301 missing English translation for ema wish ${w.id}`);
+        }
+      }
+    }
+    const expectedGrades = ['大吉', '中吉', '小吉', '吉', '末吉', '凶'];
+    const actualGrades = (meta.omikujiTable || []).map((f) => f.gradeJp);
+    for (const g of expectedGrades) {
+      if (!actualGrades.includes(g)) {
+        fatal.push(`harajuku-system.js: cycle 301 omikuji table missing grade ${g}`);
+      }
+    }
+    for (const f of meta.omikujiTable || []) {
+      if (!f.gradeReading || !f.gradeKo || !f.textJp || !f.textReading || !f.textKo || !f.vocabTip || !(f.weight > 0)) {
+        fatal.push(`harajuku-system.js: cycle 301 omikuji entry ${f.id} incomplete`);
+      }
+      if (!enSrc.includes(JSON.stringify(f.gradeKo)) || !enSrc.includes(JSON.stringify(f.textKo))) {
+        fatal.push(`locales/en.js: cycle 301 missing English translation for omikuji ${f.id}`);
+      }
+    }
+
+    // 5. Runtime logic stub: ema persistence + omikuji once-per-day + tie
+    let saveCalls = 0;
+    const mockStudy = { profile: {}, saveProfile: () => { saveCalls++; } };
+    const e1 = Hj.hangEmaWish('goukaku', { study: mockStudy, dateStr: '2026-12-23' });
+    const eBad = Hj.hangEmaWish('nonexistent', { study: mockStudy, dateStr: '2026-12-23' });
+    if (!e1.ok || e1.totalHung !== 1 || eBad.ok || saveCalls < 1) {
+      fatal.push('harajuku-system.js: cycle 301 hangEmaWish logic failed');
+    }
+    const o1 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-23', rng: () => 0.99 }); // 凶
+    const o2 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-23', rng: () => 0.01 }); // same day -> locked
+    const o3 = Hj.drawOmikuji({ study: mockStudy, dateStr: '2026-12-24', rng: () => 0.01 }); // next day -> 大吉
+    if (!o1.ok || o1.alreadyToday || o1.fortune.gradeJp !== '凶'
+      || !o2.ok || !o2.alreadyToday || o2.fortune.id !== o1.fortune.id
+      || !o3.ok || o3.alreadyToday || o3.fortune.gradeJp !== '大吉') {
+      fatal.push('harajuku-system.js: cycle 301 drawOmikuji once-per-day logic failed');
+    }
+    const tieRes = Hj.tieOmikuji({ study: mockStudy, dateStr: '2026-12-24' });
+    if (!tieRes.ok || !tieRes.tied || !mockStudy.profile.harajukuShrine.omikujiLast.tied) {
+      fatal.push('harajuku-system.js: cycle 301 tieOmikuji logic failed');
+    }
+  } catch (e) {
+    fatal.push(`harajuku: cycle 301 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+  }
+  console.log('cycle 301 Harajuku detail enrichment (cosplay, manga, Meiji Jingu ema/omikuji) guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

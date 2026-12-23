@@ -1918,6 +1918,9 @@
       // shopId -> { board, display, seat, lastDay: {kind: dateStr},
       // rewardedLevel, menuRewarded }
       shopRegular: {},
+      // Cycle 301: Meiji Jingu (Harajuku) interactive shrine state
+      // (hung ema wishes + once-per-KST-day omikuji draw).
+      harajukuShrine: { emaWishes: [], omikujiDate: '', omikujiLast: null },
       // Cycle 20 NPC affinity: per-shop representative relationship.
       // shopId -> { pts, talks, lastTalkDay, healDay, rewardedLevel }
       npcAffinity: {},
@@ -1981,6 +1984,31 @@
     }
     return out;
   }
+  function sanitizeHarajukuShrine(raw) {
+    const out = { emaWishes: [], omikujiDate: '', omikujiLast: null };
+    if (!isPlainObject(raw)) return out;
+    if (Array.isArray(raw.emaWishes)) {
+      for (const item of raw.emaWishes) {
+        if (out.emaWishes.length >= 24) break;
+        if (!isPlainObject(item)) continue;
+        const id = cleanSaveText(item.id, 60);
+        if (!id) continue;
+        const dateStr = typeof item.dateStr === 'string' && parseDateStr(item.dateStr) ? item.dateStr : '';
+        out.emaWishes.push({ id, dateStr });
+      }
+    }
+    if (typeof raw.omikujiDate === 'string' && parseDateStr(raw.omikujiDate)) {
+      out.omikujiDate = raw.omikujiDate;
+    }
+    if (isPlainObject(raw.omikujiLast)) {
+      const gradeId = cleanSaveText(raw.omikujiLast.gradeId, 40);
+      if (gradeId) {
+        out.omikujiLast = { gradeId, tied: raw.omikujiLast.tied === true };
+      }
+    }
+    return out;
+  }
+
   function sanitizeTownProgress(raw) {
     if (window.KotobaZones && window.KotobaZones.sanitizeTownProgress) {
       return window.KotobaZones.sanitizeTownProgress(raw);
@@ -2666,6 +2694,7 @@
     merged.npcAffinity = sanitizeNpcAffinity(parsed.npcAffinity);
     merged.unlockedZones = sanitizeUnlockedZones(parsed.unlockedZones);
     merged.townProgress = sanitizeTownProgress(parsed.townProgress);
+    merged.harajukuShrine = sanitizeHarajukuShrine(parsed.harajukuShrine);
     merged.level = calculateLevel(merged.xp || 0);
     merged.petBond = sanitizePetBond(parsed.petBond);
     return merged;
@@ -9269,6 +9298,7 @@
     unlockZone,
     getTownProgress,
     updateTownProgress,
+    toDateStr,
     sanitizeProfile
   };
 })();

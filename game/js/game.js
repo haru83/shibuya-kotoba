@@ -7183,6 +7183,15 @@
     } else if (it.kind === 'outskirts_portal' && it.portal) {
       x = it.portal.x; z = it.portal.z; radius = (it.portal.r || 4.2) + 1.6;
       modes = ['outskirts']; name = it.portal.subLabel;
+    } else if (it.kind === 'zone_portal' && it.portal) {
+      x = it.portal.x; z = it.portal.z; radius = (it.portal.r || 4.2) + 1.6;
+      name = it.portal.subLabel;
+    } else if (it.kind === 'zone_npc' && it.npc) {
+      x = it.npc.x; z = it.npc.z; radius = 6.0;
+      name = it.npc.name;
+    } else if (it.kind === 'zone_interact' && it.target) {
+      x = it.target.x; z = it.target.z; radius = (it.target.r || 4.0) + 1.8;
+      name = it.target.subLabel || it.subLabel;
     } else if (it.kind === 'dungeon_exit') {
       x = it.x; z = it.z; radius = 4.4; modes = ['dungeon']; name = '지상 귀환 출구';
     } else if (it.kind === 'dungeon_ladder' || it.kind === 'dungeon_chest'
@@ -7474,6 +7483,13 @@
     }
     if (it.kind === 'zone_npc' && it.npc) {
       interactWithNpc(it.npc);
+      return;
+    }
+    if (it.kind === 'zone_interact' && it.target) {
+      Sound.ui();
+      if (typeof it.target.onInteract === 'function') {
+        it.target.onInteract(it.target);
+      }
       return;
     }
     if (it.refId && (it.type === 'keigo' || it.type === 'anime')) {
