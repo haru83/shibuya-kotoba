@@ -1668,7 +1668,8 @@
               // Cycle 30: full reward only for a first completion on
               // the first try; repeats/retry completions get XP only
               // (reopening a finished lesson farmed ¥1,000 + stamps).
-              const firstCompletion = Study.markCompleted('keigo', lesson.id);
+              const completionKind = lesson.completionKind || 'keigo';
+              const firstCompletion = Study.markCompleted(completionKind, lesson.id);
               const fullReward = firstCompletion && quizWrongCount === 0;
               if (firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
               const r = fullReward
@@ -1677,9 +1678,10 @@
               if (resEl) {
                 resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>`;
               }
+              const lessonKindLabel = completionKind === 'zoneLessons' ? '회화' : '경어';
               applyRewardFeedback(r, fullReward
-                ? `경어 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`
-                : `경어 「${lesson.title}」 복습 완료 (+5 XP)`);
+                ? `${lessonKindLabel} 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`
+                : `${lessonKindLabel} 「${lesson.title}」 복습 완료 (+5 XP)`);
             } else {
               quizWrongCount += 1;
               btn.classList.add('wrong');

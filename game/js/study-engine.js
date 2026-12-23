@@ -1892,7 +1892,7 @@
       // due today (KST date-scoped, cap NEW_CARD_DAILY_LIMIT).
       newCardPromotion: { dateStr: '', count: 0 },
       bookmarks: [],
-      completed: { keigo: [], diaries: [], quotes: [], grammar: [], idioms: [], signs: 0, parries: 0, writings: 0 },
+      completed: { keigo: [], diaries: [], quotes: [], grammar: [], idioms: [], zoneLessons: [], signs: 0, parries: 0, writings: 0 },
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0, HUNT: 0, DUNGEON: 0, GATHER: 0 }, floors: [], claimed: {} },
       wardrobe: { owned: [], equipped: {}, activeItemId: null },
       // Cycle 190: protagonist avatar gear (per-slot equip).
@@ -1931,8 +1931,81 @@
       // Cycle 28 repeat-reward cooldown counters (KST date-scoped);
       // later cycles add sign/purge/boss/chant/arena/parry/codexQuiz
       // counters additively.
-      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 }
+      rewardCooldowns: { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 },
+      // Phase 0 world expansion: unlocked zones + per-town progress.
+      // Additive fields — legacy saves migrate cleanly to Shibuya defaults.
+      unlockedZones: defaultUnlockedZones(),
+      townProgress: defaultTownProgress()
     };
+  }
+
+  function defaultUnlockedZones() {
+    if (window.KotobaZones && window.KotobaZones.defaultUnlockedZones) {
+      return window.KotobaZones.defaultUnlockedZones();
+    }
+    return ['world', 'outskirts', 'dungeon', 'interior', 'boss', 'purge'];
+  }
+  function defaultTownProgress() {
+    if (window.KotobaZones && window.KotobaZones.defaultTownProgress) {
+      return window.KotobaZones.defaultTownProgress();
+    }
+    return {
+      shibuya: {
+        unlocked: true,
+        visited: true,
+        waypointUnlocked: true,
+        questsDone: 0,
+        npcsMet: 0,
+        maxDungeonFloor: 0,
+        bossDefeated: false
+      }
+    };
+  }
+  function sanitizeUnlockedZones(raw) {
+    if (window.KotobaZones && window.KotobaZones.sanitizeUnlockedZones) {
+      return window.KotobaZones.sanitizeUnlockedZones(raw);
+    }
+    const defaults = defaultUnlockedZones();
+    const seen = new Set(defaults);
+    const out = defaults.slice();
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (out.length >= 64) break;
+        const z = typeof item === 'string' ? item.trim() : '';
+        if (!z || seen.has(z)) continue;
+        if (/^[a-z][a-z0-9_-]{0,39}$/.test(z) || /^[a-z]+(:[A-Za-z0-9_-]+)?$/.test(z)) {
+          seen.add(z);
+          out.push(z);
+        }
+      }
+    }
+    return out;
+  }
+  function sanitizeTownProgress(raw) {
+    if (window.KotobaZones && window.KotobaZones.sanitizeTownProgress) {
+      return window.KotobaZones.sanitizeTownProgress(raw);
+    }
+    const out = defaultTownProgress();
+    if (!isPlainObject(raw)) return out;
+    let count = 1;
+    for (const [k, entry] of Object.entries(raw)) {
+      const id = typeof k === 'string' ? k.trim() : '';
+      if (!/^[a-z][a-z0-9_-]{0,39}$/.test(id)) continue;
+      if (id !== 'shibuya' && count >= 32) break;
+      if (!isPlainObject(entry)) continue;
+      const isShibuya = id === 'shibuya';
+      out[id] = {
+        unlocked: isShibuya ? true : entry.unlocked === true,
+        visited: isShibuya ? true : entry.visited === true,
+        waypointUnlocked: isShibuya ? true : entry.waypointUnlocked === true,
+        questsDone: cleanSaveCount(entry.questsDone, 10000),
+        npcsMet: cleanSaveCount(entry.npcsMet, 10000),
+        maxDungeonFloor: cleanSaveCount(entry.maxDungeonFloor, 100),
+        bossDefeated: entry.bossDefeated === true
+      };
+      if (!isShibuya) count++;
+    }
+    return out;
   }
 
   function calculateLevel(xp) {
@@ -2549,6 +2622,7 @@
         quotes: sanitizeIdList(parsed.completed && parsed.completed.quotes, 1000),
         grammar: sanitizeIdList(parsed.completed && parsed.completed.grammar, 1000),
         idioms: sanitizeIdList(parsed.completed && parsed.completed.idioms, 1000),
+        zoneLessons: sanitizeIdList(parsed.completed && parsed.completed.zoneLessons, 1000),
         signs: cleanSaveCount(parsed.completed && parsed.completed.signs, 1000000),
         parries: cleanSaveCount(parsed.completed && parsed.completed.parries, 1000000),
         writings: cleanSaveCount(parsed.completed && parsed.completed.writings, 1000000)
@@ -2590,9 +2664,53 @@
     merged.weeklyGoal = sanitizeWeeklyGoal(parsed.weeklyGoal);
     merged.shopRegular = sanitizeShopRegular(parsed.shopRegular);
     merged.npcAffinity = sanitizeNpcAffinity(parsed.npcAffinity);
+    merged.unlockedZones = sanitizeUnlockedZones(parsed.unlockedZones);
+    merged.townProgress = sanitizeTownProgress(parsed.townProgress);
     merged.level = calculateLevel(merged.xp || 0);
     merged.petBond = sanitizePetBond(parsed.petBond);
     return merged;
+  }
+
+  function isZoneUnlocked(zoneId) {
+    const id = typeof zoneId === 'string' ? zoneId.trim() : '';
+    if (!id) return false;
+    return Array.isArray(profile.unlockedZones) && profile.unlockedZones.includes(id);
+  }
+  function unlockZone(zoneId) {
+    const id = typeof zoneId === 'string' ? zoneId.trim() : '';
+    if (!id || !(/^[a-z][a-z0-9_-]{0,39}$/.test(id) || /^[a-z]+(:[A-Za-z0-9_-]+)?$/.test(id))) return false;
+    if (!Array.isArray(profile.unlockedZones)) profile.unlockedZones = defaultUnlockedZones();
+    if (profile.unlockedZones.includes(id)) return false;
+    profile.unlockedZones.push(id);
+    saveProfile();
+    return true;
+  }
+  function getTownProgress(townId) {
+    const id = typeof townId === 'string' ? townId.trim() : '';
+    if (!id) return null;
+    if (!isPlainObject(profile.townProgress)) profile.townProgress = defaultTownProgress();
+    if (profile.townProgress[id]) return { ...profile.townProgress[id] };
+    return {
+      unlocked: false, visited: false, waypointUnlocked: false,
+      questsDone: 0, npcsMet: 0, maxDungeonFloor: 0, bossDefeated: false
+    };
+  }
+  function updateTownProgress(townId, patch) {
+    const id = typeof townId === 'string' ? townId.trim() : '';
+    if (!id || !/^[a-z][a-z0-9_-]{0,39}$/.test(id) || !isPlainObject(patch)) return null;
+    if (!isPlainObject(profile.townProgress)) profile.townProgress = defaultTownProgress();
+    const cur = getTownProgress(id);
+    const next = { ...cur };
+    if (patch.unlocked === true) next.unlocked = true;
+    if (patch.visited === true) next.visited = true;
+    if (patch.waypointUnlocked === true) next.waypointUnlocked = true;
+    if (patch.bossDefeated === true) next.bossDefeated = true;
+    if (Number.isFinite(patch.questsDone)) next.questsDone = Math.max(cur.questsDone, cleanSaveCount(patch.questsDone, 10000));
+    if (Number.isFinite(patch.npcsMet)) next.npcsMet = Math.max(cur.npcsMet, cleanSaveCount(patch.npcsMet, 10000));
+    if (Number.isFinite(patch.maxDungeonFloor)) next.maxDungeonFloor = Math.max(cur.maxDungeonFloor, cleanSaveCount(patch.maxDungeonFloor, 100));
+    profile.townProgress[id] = next;
+    saveProfile();
+    return { ...next };
   }
 
   function loadProfile() {
@@ -9146,6 +9264,11 @@
     markCompleted,
     getCodexQuiz,
     answerCodexQuiz,
-    CODEX_QUIZ_FULL_REWARD_PER_DAY
+    CODEX_QUIZ_FULL_REWARD_PER_DAY,
+    isZoneUnlocked,
+    unlockZone,
+    getTownProgress,
+    updateTownProgress,
+    sanitizeProfile
   };
 })();

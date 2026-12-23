@@ -817,12 +817,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!ougiBoss.includes('if (state.boss.hp <= 0) handleBossVictory();')) {
     fatal.push('game.js: ougi boss branch missing victory check');
   }
-  // Every mode-boundary function clears combat-quiz state.
+  // Every mode-boundary function clears combat-quiz state (either directly
+  // or via the Phase 0 centralized enterZone transitioner).
+  const enterZoneStart = game.indexOf('function enterZone(');
+  const enterZoneBody = enterZoneStart >= 0 ? game.slice(enterZoneStart, enterZoneStart + 900) : '';
+  if (!enterZoneBody.includes('clearCombatQuizState()')) {
+    fatal.push('game.js: enterZone must clear combat-quiz state at the mode boundary');
+  }
   for (const fn of ['enterPurgeMode', 'enterBossMode', 'enterShop', 'exitShop',
     'enterOutskirts', 'enterDungeon', 'returnToWorld']) {
     const start = game.indexOf(`function ${fn}(`);
-    const body = start >= 0 ? game.slice(start, start + 900) : '';
-    if (!body.includes('clearCombatQuizState()')) {
+    const body = start >= 0 ? game.slice(start, start + 1200) : '';
+    if (!body.includes('clearCombatQuizState()') && !body.includes('enterZone(')) {
       fatal.push(`game.js: ${fn} must clear combat-quiz state at the mode boundary`);
     }
   }
@@ -6893,11 +6899,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'lantern = new THREE.PointLight', 'opened: claimed']) {
     if (!src.includes(token)) fatal.push(`dungeon-system.js: cycle 297 guard missing: ${token}`);
   }
-  if (!gameSrc.includes('state.cam.pitch = info.isBossFloor ? 0.8 : 0.92')) {
-    fatal.push('game.js: cycle 297 dungeon camera pitch regressed');
+  const zoneRegSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  if (!gameSrc.includes('bossFloor: !!info.isBossFloor')
+    || !zoneRegSrc.includes('pitch: 0.92') || !zoneRegSrc.includes('bossPitch: 0.8')) {
+    fatal.push('game.js/zone-registry.js: cycle 297 dungeon camera pitch regressed');
   }
-  if (!gameSrc.includes('scene.fog.near = 9') || !gameSrc.includes('scene.fog.far = 29')) {
-    fatal.push('game.js: cycle 297 dungeon fog regressed');
+  if (!zoneRegSrc.includes('fog: { near: 9, far: 29')
+    || !gameSrc.includes('scene.fog.near = lgtPlan.fog.near')
+    || !gameSrc.includes('scene.fog.far = lgtPlan.fog.far')) {
+    fatal.push('game.js/zone-registry.js: cycle 297 dungeon fog regressed');
   }
   const savedWindow = globalThis.window;
   try {
@@ -6988,6 +6998,293 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     globalThis.window = savedWindow;
   }
   console.log('cycle 298 dungeon elevator choice + return spawn guard checked');
+}
+
+// Phase 0: world expansion zone-system abstraction guard.
+// Every state.mode in game.js must be declared in zone-registry.js with
+// camera/lighting/HUD/spawn/BGM/mpZone/theme metadata, all zone transitions
+// must route through enterZone referencing the table, multiplayer mpZone
+// strings must obey MP_ZONE_RE, and saves/sessions must migrate
+// unlockedZones + townProgress cleanly for legacy saves.
+{
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const engineSrc = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const bootSrc = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  const mpSrc = readFileSync(join(root, 'game', 'js', 'multiplayer.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const swSrc = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+
+  if (!htmlSrc.includes('js/zone-registry.js?v=')) {
+    fatal.push('index.html: Phase 0 zone-registry.js script tag missing');
+  }
+  if (!swSrc.includes("'js/zone-registry.js?v=' + VERSION")) {
+    fatal.push('sw.js: Phase 0 zone-registry.js precache entry missing');
+  }
+  if (!bootSrc.includes('registerModule: registerModule')) {
+    fatal.push('boot-loader.js: Phase 0 KotobaLazy.registerModule missing');
+  }
+  if (!mpSrc.includes('window.KotobaZones.mpZoneFor')) {
+    fatal.push('multiplayer.js: Phase 0 mpZoneOf no longer delegates to KotobaZones');
+  }
+  for (const token of ['unlockedZones: defaultUnlockedZones()', 'townProgress: defaultTownProgress()',
+    'sanitizeUnlockedZones(parsed.unlockedZones)', 'sanitizeTownProgress(parsed.townProgress)']) {
+    if (!engineSrc.includes(token)) fatal.push(`study-engine.js: Phase 0 save migration missing: ${token}`);
+  }
+  for (const token of ['function enterZone(id, opts)', 'Zones.resolveZoneTransition(id,',
+    'function lazyGateZone(def, retry)', 'unlockedZones: sanitizeSessionUnlockedZones(',
+    'townProgress: sanitizeSessionTownProgress(']) {
+    if (!gameSrc.includes(token)) fatal.push(`game.js: Phase 0 zone abstraction wiring missing: ${token}`);
+  }
+  for (const fn of ['enterPurgeMode', 'enterBossMode', 'enterShop', 'exitShop',
+    'enterOutskirts', 'enterDungeon', 'returnToWorld']) {
+    const start = gameSrc.indexOf(`function ${fn}(`);
+    const body = start >= 0 ? gameSrc.slice(start, start + 1200) : '';
+    if (!body.includes('enterZone(')) {
+      fatal.push(`game.js: Phase 0 wrapper ${fn} no longer delegates to enterZone()`);
+    }
+  }
+
+  // Evaluate zone-registry.js in isolation and check every state.mode in game.js.
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = {};
+    eval(zoneSrc);
+    const Z = globalThis.window.KotobaZones;
+    if (!Z) throw new Error('KotobaZones not exported');
+
+    const modeLiterals = new Set();
+    for (const m of gameSrc.matchAll(/state\.mode\s*(?:===|!==|=)\s*'([a-z0-9_-]+)'/g)) {
+      modeLiterals.add(m[1]);
+    }
+    for (const mode of modeLiterals) {
+      if (!Z.has(mode)) {
+        fatal.push(`zone-registry.js: state.mode '${mode}' referenced in game.js is not declared in zone table`);
+      }
+    }
+    for (const def of Z.list()) {
+      for (const req of ['id', 'group', 'camera', 'lighting', 'hud', 'spawn', 'mpZone', 'theme']) {
+        if (def[req] === undefined) {
+          fatal.push(`zone-registry.js: zone '${def.id}' missing field '${req}'`);
+        }
+      }
+      if (!Z.MP_ZONE_RE.test(def.mpZone)) {
+        fatal.push(`zone-registry.js: zone '${def.id}' mpZone '${def.mpZone}' violates MP_ZONE_RE`);
+      }
+      const sampleMp = Z.mpZoneFor(def.id, { shopId: 'shop_ramen', dungeonFloor: 5 });
+      if (!Z.MP_ZONE_RE.test(sampleMp)) {
+        fatal.push(`zone-registry.js: zone '${def.id}' resolved mpZone '${sampleMp}' violates MP_ZONE_RE`);
+      }
+      if (!def.theme.palette || !def.theme.assetBudget) {
+        fatal.push(`zone-registry.js: zone '${def.id}' theme missing palette/assetBudget`);
+      }
+      if (def.playable) {
+        const plan = Z.resolveZoneTransition(def.id, { controlsCamDist: 22, dungeonFloor: 5, shopId: 'shop_ramen' });
+        if (!plan || plan.visibleGroupKey !== def.group.key) {
+          fatal.push(`zone-registry.js: resolveZoneTransition failed for playable zone '${def.id}'`);
+        }
+      }
+    }
+    // Check dungeon cycle 297 invariants through the live table.
+    const dng = Z.get('dungeon');
+    if (dng.camera.pitch !== 0.92 || dng.camera.bossPitch !== 0.8
+      || dng.camera.dist !== 13.6 || dng.camera.bossDist !== 16.2
+      || dng.lighting.fog.near !== 9 || dng.lighting.fog.far !== 29) {
+      fatal.push('zone-registry.js: dungeon camera/fog defaults drifted from cycle 297');
+    }
+    // Verify 1-call future zone registration (Harajuku contract).
+    const hDef = Z.register({
+      id: 'harajuku',
+      kind: 'city',
+      townId: 'harajuku',
+      mpZone: 'city:harajuku',
+      loader: { module: 'harajuku', global: 'ShibuyaHarajuku', src: 'js/harajuku-system.js' }
+    });
+    const hPlan = Z.resolveZoneTransition('harajuku', {});
+    if (!hDef || !hPlan || hPlan.mpZone !== 'city:harajuku' || hPlan.visibleGroupKey !== 'harajuku'
+      || !Z.MP_ZONE_RE.test(hPlan.mpZone)) {
+      fatal.push('zone-registry.js: 1-call zone registration contract failed for harajuku');
+    }
+    // Verify legacy save migration helpers.
+    const uz = Z.sanitizeUnlockedZones(undefined);
+    const tp = Z.sanitizeTownProgress(undefined);
+    if (!uz.includes('world') || !uz.includes('outskirts') || !uz.includes('dungeon')
+      || !tp.shibuya || tp.shibuya.unlocked !== true) {
+      fatal.push('zone-registry.js: legacy save migration defaults incomplete');
+    }
+  } catch (e) {
+    fatal.push(`zone-registry.js: Phase 0 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('Phase 0 zone-system abstraction guard checked');
+}
+
+// Phase 1: Harajuku adjacent district guard.
+// Checks zone declaration, walking gate connection & spawns, no hardcoded
+// enterHarajuku, 6-8 NPCs with cycle 292 speaker-role coherence, C-grade
+// lesson ruby/quiz integrity, zero pedestrian-line overlap with Shibuya,
+// English i18n coverage, and §7.4 lazy-loading / instancing guardrails.
+{
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const outSrc = readFileSync(join(root, 'game', 'js', 'outskirts-system.js'), 'utf8');
+  const hjSrc = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const swSrc = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const keigoData = JSON.parse(readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8'));
+  const keigoById = new Map(keigoData.map((l) => [l.id, l]));
+
+  if (/function\s+enterHarajuku\s*\(/.test(gameSrc)) {
+    fatal.push('game.js: Phase 1 must use generic enterZone("harajuku"), not hardcoded enterHarajuku()');
+  }
+  if (!gameSrc.includes("enterZone('harajuku'")) {
+    fatal.push('game.js: Phase 1 outskirts->harajuku portal must call enterZone(\'harajuku\', ...)');
+  }
+  if (htmlSrc.includes('harajuku-system.js')) {
+    fatal.push('index.html: Phase 1 harajuku-system.js must be lazy-loaded, not in boot HTML (§7.4)');
+  }
+  const swCoreBlock = swSrc.slice(swSrc.indexOf('var CORE_ASSETS'), swSrc.indexOf('var RUNTIME_PRECACHE'));
+  if (swCoreBlock.includes('harajuku-system.js')) {
+    fatal.push('sw.js: Phase 1 harajuku-system.js must not bloat CORE_ASSETS precache (§7.4)');
+  }
+  if (!hjSrc.includes('new THREE.InstancedMesh')) {
+    fatal.push('harajuku-system.js: Phase 1 repeating props must use InstancedMesh (§7.4 draw-call guardrail)');
+  }
+
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null, KotobaRpgData: { ITEMS: {}, MONSTERS: {} } };
+    eval(zoneSrc);
+    const Z = globalThis.window.KotobaZones;
+    const hjDef = Z && Z.get('harajuku');
+    if (!hjDef || hjDef.mpZone !== 'city:harajuku'
+      || !hjDef.loader || hjDef.loader.src !== 'js/harajuku-system.js'
+      || !hjDef.exitTo || hjDef.exitTo.zone !== 'outskirts'
+      || !hjDef.theme || hjDef.theme.pedVoicePoolId !== 'harajuku_youth'
+      || hjDef.theme.outfitSetId !== 'harajuku_fashion') {
+      fatal.push('zone-registry.js: Phase 1 harajuku declaration incomplete or malformed');
+    }
+
+    // Outskirts walking gate & return spawn check (must not break cycle 298 dungeon/shibuya spawns)
+    eval(outSrc);
+    const Out = globalThis.window.ShibuyaOutskirts;
+    if (!Out || !Out.HARAJUKU_GATE || !Out.spawnFor) {
+      fatal.push('outskirts-system.js: Phase 1 HARAJUKU_GATE missing');
+    } else {
+      const fromHj = Out.spawnFor('harajuku');
+      const fromDng = Out.spawnFor('dungeon');
+      const fromSh = Out.spawnFor('shibuya');
+      const distGate = Math.hypot(fromHj.x - Out.HARAJUKU_GATE.x, fromHj.z - Out.HARAJUKU_GATE.z);
+      if (!(distGate >= 3 && distGate <= 8)) {
+        fatal.push(`outskirts-system.js: Phase 1 harajuku return spawn (${fromHj.x},${fromHj.z}) too far/close to gate`);
+      }
+      if (fromDng.x !== 0 || fromDng.z !== -45 || fromSh.x !== 0 || fromSh.z !== 48) {
+        fatal.push('outskirts-system.js: Phase 1 regressed dungeon/shibuya spawnFor coordinates');
+      }
+    }
+
+    // Harajuku metadata, NPC speaker coherence, C-grade lesson quality, ped pool separation
+    eval(hjSrc);
+    const Hj = globalThis.window.ShibuyaHarajuku;
+    if (!Hj || !Hj.getMetadata) throw new Error('ShibuyaHarajuku.getMetadata missing');
+    const meta = Hj.getMetadata();
+
+    if (meta.npcs.length < 6 || meta.npcs.length > 8) {
+      fatal.push(`harajuku-system.js: Phase 1 expected 6-8 NPCs, got ${meta.npcs.length}`);
+    }
+    const bCount = meta.npcs.filter((n) => n.grade === 'B').length;
+    const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
+    if (bCount < 2 || cCount < 3) {
+      fatal.push(`harajuku-system.js: Phase 1 expected B+C grade mix, got B=${bCount} C=${cCount}`);
+    }
+
+    for (const npc of meta.npcs) {
+      if (npc.grade === 'B') {
+        const base = keigoById.get(npc.refId);
+        if (!base) {
+          fatal.push(`harajuku-system.js: B-grade NPC ${npc.id} references missing keigo ${npc.refId}`);
+          continue;
+        }
+        const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
+        if (!mapped.includes(npc.role)) {
+          fatal.push(`harajuku-system.js: B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers [${mapped.join(',')}]`);
+        }
+        if (mapped.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`harajuku-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else {
+        const l = npc.customLesson;
+        if (!l || l.completionKind !== 'zoneLessons' || !Array.isArray(l.dialogue) || l.dialogue.length < 2) {
+          fatal.push(`harajuku-system.js: C-grade NPC ${npc.id} missing valid customLesson`);
+          continue;
+        }
+        const speakers = l.dialogue.map((d) => d.speaker);
+        if (!speakers.includes(npc.role)) {
+          fatal.push(`harajuku-system.js: C-grade NPC ${npc.id} role '${npc.role}' not in dialogue speakers`);
+        }
+        if (speakers.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`harajuku-system.js: C-grade NPC ${npc.id} uses bare 곰/토끼 speaker`);
+        }
+        if (!Array.isArray(l.quiz) || !l.quiz.length || !l.quiz[0].options.includes(l.quiz[0].answer)) {
+          fatal.push(`harajuku-system.js: C-grade NPC ${npc.id} quiz answer not in options`);
+        }
+        for (const turn of l.dialogue) {
+          if (!turn.text || !turn.pronunciation || !turn.translation) {
+            fatal.push(`harajuku-system.js: C-grade NPC ${npc.id} turn missing text/pronunciation/translation`);
+          }
+        }
+      }
+    }
+
+    // Pedestrian pool separation vs Shibuya PED_CHAT_LINES & PED_BUMP_LINES
+    const shibuyaJp = new Set();
+    for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
+    if (meta.pedLines.length < 10 || meta.bumpLines.length < 3) {
+      fatal.push(`harajuku-system.js: pedestrian pool too small (ped=${meta.pedLines.length}, bump=${meta.bumpLines.length})`);
+    }
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      if (shibuyaJp.has(line.jp)) {
+        fatal.push(`harajuku-system.js: pedestrian line overlaps Shibuya pool: ${line.jp}`);
+      }
+      if (!enSrc.includes(JSON.stringify(line.ko))) {
+        fatal.push(`locales/en.js: missing English translation for Harajuku ped line: ${line.ko}`);
+      }
+    }
+
+    // Entry/exit bounds & i18n spot checks
+    const { entrySpawn, exitPortal, bounds } = meta;
+    if (entrySpawn.x < bounds.minX || entrySpawn.x > bounds.maxX || entrySpawn.z < bounds.minZ || entrySpawn.z > bounds.maxZ) {
+      fatal.push('harajuku-system.js: entrySpawn out of playable bounds');
+    }
+    if (exitPortal.x < bounds.minX || exitPortal.x > bounds.maxX || exitPortal.z < bounds.minZ || exitPortal.z > bounds.maxZ) {
+      fatal.push('harajuku-system.js: exitPortal out of playable bounds');
+    }
+    for (const key of [
+      '하라주쿠 다케시타도리 · 패션 골목 & 메이지신궁 숲 입구',
+      '요요기 숲길로 돌아가기',
+      '하라주쿠에 도착했어요! 다케시타도리 아치와 메이지신궁 숲 입구를 둘러보세요.',
+      '하라주쿠에서 요요기 공원 숲길로 돌아왔습니다.',
+      '原宿・竹下通り (하라주쿠)'
+    ]) {
+      if (!enSrc.includes(JSON.stringify(key))) {
+        fatal.push(`locales/en.js: missing Phase 1 Harajuku key: ${key}`);
+      }
+    }
+  } catch (e) {
+    fatal.push(`harajuku: Phase 1 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('Phase 1 Harajuku adjacent district guard checked');
 }
 
 if (warn.length) {

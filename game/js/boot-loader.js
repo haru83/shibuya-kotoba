@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c313';
+  var VERSION = 'c314';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -141,9 +141,32 @@
     }, 10);
   }
 
+  function registerModule(name, spec) {
+    if (!name || !spec || !spec.global || (!spec.src && !(Array.isArray(spec.srcs) && spec.srcs.length))) {
+      return false;
+    }
+    if (!MODULES[name]) {
+      MODULES[name] = spec.srcs
+        ? { srcs: spec.srcs.slice(), global: spec.global }
+        : { src: spec.src, global: spec.global };
+    }
+    return true;
+  }
+
+  // Phase 0: register any lazy zone modules declared in KotobaZones.
+  if (window.KotobaZones && window.KotobaZones.list) {
+    window.KotobaZones.list().forEach(function (def) {
+      if (def && def.loader && def.loader.module && def.loader.global && (def.loader.src || def.loader.srcs)) {
+        registerModule(def.loader.module, def.loader);
+      }
+    });
+  }
+
   window.KotobaLazy = {
     version: VERSION,
     load: load,
+    registerModule: registerModule,
+    hasModule: function (name) { return !!MODULES[name]; },
     scheduleIdle: scheduleIdle,
     _idleConnectionBlocked: idleConnectionBlocked,
     isLoaded: function (name) { return !!loaded[name] || !!(MODULES[name] && window[MODULES[name].global]); },

@@ -485,6 +485,20 @@
     if (window.ShibuyaProps && window.ShibuyaProps.setTimeOfDay) {
       window.ShibuyaProps.setTimeOfDay(currentTimeMode, currentWeather, seasonState); // cycle 180: ped chat context
     }
+    const activeZoneSys = getCustomZoneSystem(state.mode);
+    if (activeZoneSys && typeof activeZoneSys.setTimeOfDay === 'function') {
+      activeZoneSys.setTimeOfDay(currentTimeMode, currentWeather, seasonState);
+    }
+    const curDef = getZoneDef(state.mode);
+    if (curDef && curDef.id !== 'world' && curDef.id !== 'outskirts'
+      && curDef.lighting && curDef.lighting.mode === 'timeOfDay' && curDef.lighting.fog) {
+      if (currentTimeMode === 'day' && curDef.lighting.fog.color != null && currentWeather !== 'rain') {
+        scene.background.setHex(curDef.lighting.fog.color);
+        scene.fog.color.setHex(curDef.lighting.fog.color);
+      }
+      if (curDef.lighting.fog.near != null) scene.fog.near = curDef.lighting.fog.near;
+      if (curDef.lighting.fog.far != null) scene.fog.far = curDef.lighting.fog.far;
+    }
     const btnT = document.getElementById('btn-time');
     if (btnT) {
       btnT.innerHTML = ico(TIME_ICON_NAMES[currentTimeMode] || 'sun');
@@ -494,8 +508,10 @@
         : '시간대 고정 중 · 눌러서 전환 (자동 순환 포함)';
     }
     if (Sound.setRain) {
-      Sound.setRain(currentWeather === 'rain'
-        && ['world', 'outskirts', 'boss'].includes(state.mode));
+      const zDef = getZoneDef(state.mode);
+      const allowRain = zDef && zDef.lighting ? !!zDef.lighting.rainAudio
+        : ['world', 'outskirts', 'boss'].includes(state.mode);
+      Sound.setRain(currentWeather === 'rain' && allowRain);
     }
   }
 
@@ -735,6 +751,38 @@
   dungeonGroup.visible = false;
   purgeGroup.visible = false;
   bossGroup.visible = false;
+
+  // Phase 0: Zone table & Three.js group registry (single active zone rendered).
+  const Zones = window.KotobaZones || null;
+  const zoneGroups = {
+    world: worldGroup,
+    interior: interiorGroup,
+    outskirts: outskirtsGroup,
+    dungeon: dungeonGroup,
+    purge: purgeGroup,
+    boss: bossGroup
+  };
+  function getZoneDef(id) {
+    return Zones && Zones.get ? Zones.get(id) : null;
+  }
+  function getCustomZoneSystem(zoneId) {
+    const def = getZoneDef(zoneId);
+    if (!def || !def.loader || !def.loader.global) return null;
+    if (def.id === 'outskirts' || def.id === 'dungeon' || def.id === 'interior') return null;
+    return window[def.loader.global] || null;
+  }
+  function getZoneGroup(key, createIfMissing) {
+    if (!key) return null;
+    if (zoneGroups[key]) return zoneGroups[key];
+    if (createIfMissing) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      scene.add(grp);
+      zoneGroups[key] = grp;
+      return grp;
+    }
+    return null;
+  }
 
   const colliders = [];
 
@@ -1461,6 +1509,8 @@
 
   const state = {
     mode: 'title',
+    zoneId: 'title',
+    mpZone: 'city',
     prevMode: 'world',
     time: 0,
     frames: 0,
@@ -2754,11 +2804,9 @@
       return state.activeShop.nameKo || state.activeShop.nameJa || '시부야 상점';
     }
     if (state.mode === 'dungeon') return `지하 미궁 ${state.dungeonFloor || 1}층`;
-    if (state.mode === 'outskirts') return '요요기 숲길';
-    if (state.mode === 'boss') return 'METRO OVERLORD 결전';
-    if (state.mode === 'purge') return '시부야역 봉인 정화';
     if (state.mode === 'world' && state.arena.active) return '스크램블 전투 아레나';
-    if (state.mode === 'dialogue') return '시부야 회화';
+    const def = getZoneDef(state.mode);
+    if (def && def.hud && def.hud.photoLabel) return def.hud.photoLabel;
     return '시부야 거리';
   }
   function photoMomentLabel() {
@@ -3698,14 +3746,81 @@
   const SESSION_KEY = 'kotoba_session_v1';
   const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
   const SESSION_ZONES = ['world', 'outskirts', 'dungeon', 'interior'];
+  function isSessionZoneId(z) {
+    if (SESSION_ZONES.includes(z)) return true;
+    return !!(typeof window !== 'undefined' && window.KotobaZones
+      && window.KotobaZones.isSessionZone && window.KotobaZones.isSessionZone(z));
+  }
+  function sessionZoneBound(z) {
+    if (typeof window !== 'undefined' && window.KotobaZones && window.KotobaZones.get) {
+      const def = window.KotobaZones.get(z);
+      if (def && Number.isFinite(def.sessionBound)) return def.sessionBound;
+    }
+    return (z === 'world' || z === 'outskirts') ? 175 : 40;
+  }
+  function sanitizeSessionUnlockedZones(raw) {
+    if (typeof window !== 'undefined' && window.KotobaZones && window.KotobaZones.sanitizeUnlockedZones) {
+      return window.KotobaZones.sanitizeUnlockedZones(raw);
+    }
+    const defaults = ['world', 'outskirts', 'dungeon', 'interior', 'boss', 'purge'];
+    const seen = new Set(defaults);
+    const out = defaults.slice();
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (out.length >= 64) break;
+        const z = typeof item === 'string' ? item.trim() : '';
+        if (!z || seen.has(z)) continue;
+        if (/^[a-z][a-z0-9_-]{0,39}$/.test(z) || /^[a-z]+(:[A-Za-z0-9_-]+)?$/.test(z)) {
+          seen.add(z);
+          out.push(z);
+        }
+      }
+    }
+    return out;
+  }
+  function sanitizeSessionTownProgress(raw) {
+    if (typeof window !== 'undefined' && window.KotobaZones && window.KotobaZones.sanitizeTownProgress) {
+      return window.KotobaZones.sanitizeTownProgress(raw);
+    }
+    const out = {
+      shibuya: {
+        unlocked: true, visited: true, waypointUnlocked: true,
+        questsDone: 0, npcsMet: 0, maxDungeonFloor: 0, bossDefeated: false
+      }
+    };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    let count = 1;
+    for (const [k, entry] of Object.entries(raw)) {
+      const id = typeof k === 'string' ? k.trim() : '';
+      if (!/^[a-z][a-z0-9_-]{0,39}$/.test(id)) continue;
+      if (id !== 'shibuya' && count >= 32) break;
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const isShibuya = id === 'shibuya';
+      const cnt = (n, hi) => {
+        const m = Math.floor(Number(n));
+        return Number.isFinite(m) && m > 0 ? Math.min(hi, m) : 0;
+      };
+      out[id] = {
+        unlocked: isShibuya ? true : entry.unlocked === true,
+        visited: isShibuya ? true : entry.visited === true,
+        waypointUnlocked: isShibuya ? true : entry.waypointUnlocked === true,
+        questsDone: cnt(entry.questsDone, 10000),
+        npcsMet: cnt(entry.npcsMet, 10000),
+        maxDungeonFloor: cnt(entry.maxDungeonFloor, 100),
+        bossDefeated: entry.bossDefeated === true
+      };
+      if (!isShibuya) count++;
+    }
+    return out;
+  }
   function sessionZoneForMode(mode, prevMode) {
-    if (SESSION_ZONES.includes(mode)) return mode;
-    if ((mode === 'phone' || mode === 'dialogue') && SESSION_ZONES.includes(prevMode)) return prevMode;
+    if (isSessionZoneId(mode)) return mode;
+    if ((mode === 'phone' || mode === 'dialogue') && isSessionZoneId(prevMode)) return prevMode;
     return 'world';
   }
   function sanitizeSession(v, now) {
-    if (!v || typeof v !== 'object' || !SESSION_ZONES.includes(v.zone)) return null;
-    const bound = (v.zone === 'world' || v.zone === 'outskirts') ? 175 : 40;
+    if (!v || typeof v !== 'object' || !isSessionZoneId(v.zone)) return null;
+    const bound = sessionZoneBound(v.zone);
     if (!Number.isFinite(v.x) || !Number.isFinite(v.z)
       || Math.abs(v.x) > bound || Math.abs(v.z) > bound) return null;
     if (!Number.isFinite(v.hp) || v.hp <= 0) return null;
@@ -3722,6 +3837,8 @@
       floor: Math.max(1, Math.min(20, Math.floor(v.floor) || 1)),
       shopId: (v.zone === 'interior' && typeof v.shopId === 'string' && v.shopId)
         ? v.shopId.slice(0, 60) : null,
+      unlockedZones: sanitizeSessionUnlockedZones(v.unlockedZones),
+      townProgress: sanitizeSessionTownProgress(v.townProgress),
       savedAt: v.savedAt
     };
   }
@@ -3732,6 +3849,7 @@
     // the world spawn instead of dropping the player at arena coords.
     const arena = zone === 'world' && s.mode !== 'world'
       && s.mode !== 'phone' && s.mode !== 'dialogue';
+    const prof = (typeof Study !== 'undefined' && Study && Study.profile) ? Study.profile : null;
     return sanitizeSession({
       zone,
       x: arena ? 0 : s.player.x,
@@ -3740,6 +3858,8 @@
       hp: s.hp, sp: s.sp, ougi: s.ougi,
       floor: s.dungeonFloor || 1,
       shopId: zone === 'interior' && s.activeShop ? s.activeShop.id : null,
+      unlockedZones: s.unlockedZones || (prof && prof.unlockedZones),
+      townProgress: s.townProgress || (prof && prof.townProgress),
       savedAt: now
     }, now);
   }
@@ -4814,31 +4934,12 @@
   }
 
   function enterPurgeMode() {
-    clearCombatQuizState();
-    state.mode = 'purge';
-    worldGroup.visible = false;
-    bossGroup.visible = false;
-    hero.root.visible = false;
-    shibaPet.root.visible = false;
-    purgeGroup.visible = true;
-    gauntlet.group.visible = true;
-    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
-    buildPurgeArena();
-
-    hudLayer.classList.remove('hidden');
-    minimapWrap.classList.add('hidden');
-    joystickZone.classList.add('hidden');
-    bossHud.classList.add('hidden');
-    purgeHud.classList.remove('hidden');
-    purgeCrosshair.classList.remove('hidden');
-    btnContext.classList.add('hidden');
-    btnExitMode.classList.remove('hidden');
-    attackJp.textContent = '撃';
-    attackSub.textContent = 'FIRE';
-    hudQuestText.textContent = '드래그 조준 · 撃 버튼으로 3D [閉] 봉인 파괴!';
-    renderKotobaDock();
-    updatePurgeHud();
-    updateHudBars();
+    enterZone('purge', {
+      skipStandUp: true,
+      skipClear: ['interior', 'outskirts', 'dungeon'],
+      build: () => { buildPurgeArena(); },
+      onAfterHud: () => { updatePurgeHud(); }
+    });
   }
 
   function updatePurgeHud() {
@@ -5155,62 +5256,38 @@
   }
 
   function enterBossMode() {
-    clearCombatQuizState();
     // Parry challenges draw from deferred anime/keigo data; fetch in the
     // background now so the first parry is not the built-in fallback.
     if (Study && Study.ensureData) Study.ensureData('anime', 'keigo');
-    state.mode = 'boss';
-    worldGroup.visible = false;
-    purgeGroup.visible = false;
-    gauntlet.group.visible = false;
-    bossGroup.visible = true;
-    hero.root.visible = true;
-    shibaPet.root.visible = true;
-    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
-
-    buildBossArena();
-    state.player.x = -1.2;
-    state.player.z = 7.2;
-    state.player.yaw = Math.PI;
-    state.cam.yaw = 0;
-    state.cam.pitch = 0.14;
-
-    state.boss.maxHp = Math.round(600 * enemyScale().hpMult);
-    state.boss.hp = state.boss.maxHp;
-    state.boss.stagger = 0;
-    state.boss.staggeredTimer = 0;
-    state.boss.x = 0;
-    state.boss.z = -4.5;
-    state.boss.attackTimer = 1.6;
-    state.boss.parryTimer = 6.5;
-    state.boss.parryActive = false;
-    bossVictoryDone = false;
-    // Cycle 31: snapshot repeat-day at entry so parry rewards decay
-    // with the victory reward on same-day repeats, while the killing
-    // parry of the day's first clear still pays full.
-    state.boss.repeatDay = !!(Study && Study.rewardSlotCount
-      && Study.rewardSlotCount('boss') >= (Study.BOSS_FULL_REWARD_PER_DAY || 1));
-    state.boss.phase = 1;
-    state.boss.patternIdx = 0;
-    state.boss.spiralLeft = 0;
-    state.boss.spiralTimer = 0;
-    state.boss.spiralAngle = 0;
-    state.boss.windup = null;
-
-    hudLayer.classList.remove('hidden');
-    minimapWrap.classList.add('hidden');
-    joystickZone.classList.remove('hidden');
-    purgeHud.classList.add('hidden');
-    purgeCrosshair.classList.add('hidden');
-    btnContext.classList.add('hidden');
-    bossHud.classList.remove('hidden');
-    btnExitMode.classList.remove('hidden');
-    attackJp.textContent = '斬';
-    attackSub.textContent = 'SLASH';
-    hudQuestText.textContent = '탄막 회피 후 회화 패링(言霊波)으로 그로기 유발!';
-    renderKotobaDock();
-    updateBossHud();
-    updateHudBars();
+    enterZone('boss', {
+      skipStandUp: true,
+      skipClear: ['interior', 'outskirts', 'dungeon'],
+      build: () => {
+        buildBossArena();
+        state.boss.maxHp = Math.round(600 * enemyScale().hpMult);
+        state.boss.hp = state.boss.maxHp;
+        state.boss.stagger = 0;
+        state.boss.staggeredTimer = 0;
+        state.boss.x = 0;
+        state.boss.z = -4.5;
+        state.boss.attackTimer = 1.6;
+        state.boss.parryTimer = 6.5;
+        state.boss.parryActive = false;
+        bossVictoryDone = false;
+        // Cycle 31: snapshot repeat-day at entry so parry rewards decay
+        // with the victory reward on same-day repeats, while the killing
+        // parry of the day's first clear still pays full.
+        state.boss.repeatDay = !!(Study && Study.rewardSlotCount
+          && Study.rewardSlotCount('boss') >= (Study.BOSS_FULL_REWARD_PER_DAY || 1));
+        state.boss.phase = 1;
+        state.boss.patternIdx = 0;
+        state.boss.spiralLeft = 0;
+        state.boss.spiralTimer = 0;
+        state.boss.spiralAngle = 0;
+        state.boss.windup = null;
+      },
+      onAfterHud: () => { updateBossHud(); }
+    });
   }
 
   function triggerBossParry() {
@@ -5411,157 +5488,388 @@
     return false;
   }
 
-  function enterShop(shop, autoTalkNpc) {
-    if (!shop) return;
-    if (ensureRpgThen(() => enterShop(shop, autoTalkNpc))) return;
-    if (lazyGate('interior', 'ShibuyaInteriors', () => enterShop(shop, autoTalkNpc))) return;
-    if (Sound.shopBell) Sound.shopBell();
-    else Sound.ui();
+  // Phase 0: common zone transition helpers (driven by window.KotobaZones).
+  function lazyGateZone(def, retry) {
+    if (!def || !def.loader) return false;
+    const ld = def.loader;
+    if (ld.requiresRpg && ensureRpgThen(retry, !!ld.rpgRequired)) return true;
+    if (ld.module && ld.global) {
+      if (window.KotobaLazy && window.KotobaLazy.registerModule && (ld.src || ld.srcs)) {
+        window.KotobaLazy.registerModule(ld.module, ld);
+      }
+      if (lazyGate(ld.module, ld.global, retry)) return true;
+    }
+    return false;
+  }
 
-    runDoorFade(() => {
-      clearCombatQuizState();
-      worldGroup.visible = false;
-      outskirtsGroup.visible = false;
-      dungeonGroup.visible = false;
-      purgeGroup.visible = false;
-      bossGroup.visible = false;
-      interiorGroup.visible = true;
-      if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
-      if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
-      gauntlet.group.visible = false;
-      hero.root.visible = true;
-      shibaPet.root.visible = true;
-
-      if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
-      if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
-      standUpFromSeat();
-      Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
-
-      const built = window.ShibuyaInteriors.buildInterior(
-        interiorGroup, fxLayer, shop, (Study && Study.db && Study.db.npcs) || [], Study
-      );
-
-      state.mode = 'interior';
-      state.activeShop = shop;
-      state.nearestInteract = null;
-      state.player.x = built.spawnPos.x;
-      state.player.z = built.spawnPos.z;
-      state.player.yaw = Math.PI;
-      consumeSessionRestore('interior');
-      petPos.x = state.player.x + 1.25;
-      petPos.z = state.player.z + 0.45;
-      petPos.yaw = Math.PI;
-      hero.root.position.set(state.player.x, 0, state.player.z);
-      hero.root.rotation.y = state.player.yaw;
-      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
-      shibaPet.root.rotation.y = petPos.yaw;
-
-      // Reset & snap free-orbit interior camera cleanly around player!
-      state.interiorCam = { yaw: 0, pitch: 0.56, dist: 14.5 };
-      const ic = state.interiorCam;
-      const tX = state.player.x * 0.65;
-      const tZ = state.player.z * 0.65 - 0.6;
+  function applyZoneCamera(camPlan) {
+    if (!camPlan || camPlan.keep || camPlan.mode === 'inherit' || camPlan.mode === 'firstPerson') return;
+    if (camPlan.mode === 'interior') {
+      state.interiorCam = {
+        yaw: camPlan.yaw != null ? camPlan.yaw : 0,
+        pitch: camPlan.pitch != null ? camPlan.pitch : 0.56,
+        dist: camPlan.dist != null ? camPlan.dist : 14.5
+      };
+      if (camPlan.snap) {
+        const ic = state.interiorCam;
+        const tX = state.player.x * 0.65;
+        const tZ = state.player.z * 0.65 - 0.6;
+        camera.position.set(
+          tX + Math.sin(ic.yaw) * Math.cos(ic.pitch) * ic.dist,
+          1.35 + Math.sin(ic.pitch) * ic.dist,
+          tZ + Math.cos(ic.yaw) * Math.cos(ic.pitch) * ic.dist
+        );
+        camera.lookAt(tX, 1.35, tZ);
+      }
+      if (window.ShibuyaInteriors && window.ShibuyaInteriors.updateWallCutaway) {
+        window.ShibuyaInteriors.updateWallCutaway(camera.position);
+      }
+      return;
+    }
+    if (camPlan.yaw != null) state.cam.yaw = camPlan.yaw;
+    if (camPlan.pitch != null) state.cam.pitch = camPlan.pitch;
+    if (camPlan.dist != null) state.cam.dist = camPlan.dist;
+    if (camPlan.snap) {
+      const hDir = Math.cos(state.cam.pitch), vDir = Math.sin(state.cam.pitch);
       camera.position.set(
-        tX + Math.sin(ic.yaw) * Math.cos(ic.pitch) * ic.dist,
-        1.35 + Math.sin(ic.pitch) * ic.dist,
-        tZ + Math.cos(ic.yaw) * Math.cos(ic.pitch) * ic.dist
+        state.player.x + Math.sin(state.cam.yaw) * hDir * state.cam.dist,
+        Math.max(5.5, 1.8 + vDir * state.cam.dist),
+        state.player.z + Math.cos(state.cam.yaw) * hDir * state.cam.dist
       );
-      camera.lookAt(tX, 1.35, tZ);
-      if (window.ShibuyaInteriors.updateWallCutaway) window.ShibuyaInteriors.updateWallCutaway(camera.position);
+    }
+  }
 
-      hudLayer.classList.remove('hidden');
-      minimapWrap.classList.add('hidden');
-      joystickZone.classList.remove('hidden');
-      bossHud.classList.add('hidden');
-      purgeHud.classList.add('hidden');
-      purgeCrosshair.classList.add('hidden');
-      btnContext.classList.add('hidden');
-      if (gpsBanner) gpsBanner.classList.add('hidden');
-      btnExitMode.innerHTML = ico('door');
-      btnExitMode.title = '시부야 거리로 나가기';
-      btnExitMode.setAttribute('aria-label', '시부야 거리로 나가기');
-      btnExitMode.classList.remove('hidden');
-      hudQuestText.textContent = `${shop.nameKo} 실내 (드래그로 360° 시점 회전)`;
-      updateHudBars();
-      // Cycle 18: owner greeting swaps with time of day / weather.
-      const greet = currentWeather === 'rain'
-        ? 'いらっしゃいませ。雨の中、ありがとうございます！ (비 오는데 와주셔서 감사해요)'
-        : currentWeather === 'snow'
-          ? 'いらっしゃいませ。雪の中、ありがとうございます！ (눈 오는데 와주셔서 감사해요)'
-        : currentTimeMode === 'night'
-          ? 'いらっしゃいませ。夜も営業中です！ (밤에도 영업 중이에요)'
-          : currentTimeMode === 'sunset'
-            ? 'いらっしゃいませ。夕方はゆっくりどうぞ。 (저녁엔 천천히 쉬세요)'
-            : 'いらっしゃいませ！ (어서 오세요)';
-      showToast(`${shop.nameKo}에 입장했습니다! ${greet}`, 4600);
-
-      // RPG Quest Hooks: Find-NPC clue visits, Deliveries, and Shop RPG Services!
-      if (window.KotobaRpg) {
-        const foundQ = window.KotobaRpg.recordShopVisit(shop.id);
-        if (foundQ) {
-          Sound.levelUp();
-          showToast(`단서 발견! [${foundQ.title}] 목표 달성 — 모험 길드에서 보상을 받으세요!`);
+  function applyZoneLighting(lgtPlan) {
+    if (!lgtPlan) return;
+    if (skyDome && lgtPlan.skyVisible !== null && lgtPlan.skyVisible !== undefined) {
+      skyDome.visible = !!lgtPlan.skyVisible;
+    }
+    if (lgtPlan.mode === 'timeOfDay') {
+      setTimeOfDay(currentTimeMode);
+      if (lgtPlan.fog && state.mode !== 'world' && state.mode !== 'outskirts') {
+        if (currentTimeMode === 'day' && lgtPlan.fog.color != null && currentWeather !== 'rain') {
+          scene.background.setHex(lgtPlan.fog.color);
+          scene.fog.color.setHex(lgtPlan.fog.color);
         }
-        const pendingDel = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
-        if (pendingDel) {
-          setTimeout(() => {
-            withUI((ui) => ui.openDungeonQuizModal({
-              title: `배달 완료: ${pendingDel.title}`,
-              icon: 'gift',
-              count: 1,
-              customQuestion: pendingDel.deliveryQuiz ? {
-                category: '실전 배달 경어',
-                prompt: pendingDel.deliveryQuiz.prompt,
-                options: pendingDel.deliveryQuiz.options,
-                answerIndex: pendingDel.deliveryQuiz.answerIndex,
-                explanation: '정중한 일본어 인사로 무사히 배달을 마쳤습니다!',
-                // Cycle 58: record the tested expression. Options may
-                // carry a Korean gloss, so the signal is assisted.
-                srsWord: {
-                  word: String(pendingDel.deliveryQuiz.options[pendingDel.deliveryQuiz.answerIndex] || '')
-                    .split('(')[0].trim(),
-                  reading: '',
-                  meaning: pendingDel.deliveryQuiz.prompt,
-                  source: '배달 경어',
-                  cardType: 'keigo'
-                },
-                signalExposure: 'assisted'
-              } : null,
-              onSuccess: () => {
-                window.KotobaRpg.markDelivered(pendingDel.id);
-                Sound.levelUp();
-                showToast(`배달 성공! [${pendingDel.title}] 완료 가능 — 상단 퀘스트 바를 탭해 보상 수령!`);
-              },
-              onFail: () => showToast('다시 말을 걸어 정중하게 배달해 보세요!')
-            }));
-          }, 420);
-        } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo') {
-          const svcHint = shop.id === 'shop_ramen' ? '상단 퀘스트 바 → 대장간·상점에서 一蘭 라멘 버프를 주문할 수 있습니다!'
-            : shop.id === 'shop_pharmacy' ? '상단 퀘스트 바 → 대장간·상점에서 회복약·주먹밥을 구매할 수 있습니다!'
-            : '상단 퀘스트 바 → 대장간·상점에서 카타나를 5티어까지 제련할 수 있습니다!';
-          setTimeout(() => showToast(svcHint), 1200);
+        if (lgtPlan.fog.near != null) scene.fog.near = lgtPlan.fog.near;
+        if (lgtPlan.fog.far != null) scene.fog.far = lgtPlan.fog.far;
+      }
+      return;
+    }
+    if (lgtPlan.mode === 'override') {
+      if (lgtPlan.fog) {
+        if (lgtPlan.fog.color != null) {
+          scene.background.setHex(lgtPlan.fog.color);
+          scene.fog.color.setHex(lgtPlan.fog.color);
+        }
+        if (lgtPlan.fog.near != null) scene.fog.near = lgtPlan.fog.near;
+        if (lgtPlan.fog.far != null) scene.fog.far = lgtPlan.fog.far;
+      }
+      if (lgtPlan.lights) {
+        const L = lgtPlan.lights;
+        if (L.hemiIntensity != null) hemiLight.intensity = L.hemiIntensity;
+        if (L.dirIntensity != null) dirLight.intensity = L.dirIntensity;
+        if (L.rimIntensity != null) rimLight.intensity = L.rimIntensity;
+        if (L.signWarm) {
+          if (L.signWarm.color != null) signWarmLight.color.setHex(L.signWarm.color);
+          if (L.signWarm.intensity != null) signWarmLight.intensity = L.signWarm.intensity;
+          if (L.signWarm.distance != null) signWarmLight.distance = L.signWarm.distance;
+        }
+        if (L.signRose) {
+          if (L.signRose.color != null) signRoseLight.color.setHex(L.signRose.color);
+          if (L.signRose.intensity != null) signRoseLight.intensity = L.signRose.intensity;
+          if (L.signRose.distance != null) signRoseLight.distance = L.signRose.distance;
+        }
+      }
+      if (lgtPlan.forceNightTheme) document.body.classList.add('theme-night');
+    }
+  }
+
+  function applyZoneHud(hudPlan) {
+    if (!hudPlan) return;
+    if (hudPlan.closeModals) {
+      parryModal.classList.add('hidden');
+      dlgModal.classList.add('hidden');
+      ougiModal.classList.add('hidden');
+      phoneModal.classList.add('hidden');
+    }
+    if (hudPlan.showHud) hudLayer.classList.remove('hidden');
+    minimapWrap.classList.toggle('hidden', !hudPlan.showMinimap);
+    if (hudPlan.minimapLabel != null) {
+      const mmLbl = document.getElementById('minimap-label');
+      if (mmLbl) mmLbl.textContent = hudPlan.minimapLabel;
+    }
+    joystickZone.classList.toggle('hidden', !hudPlan.showJoystick);
+    bossHud.classList.toggle('hidden', !hudPlan.showBossHud);
+    purgeHud.classList.toggle('hidden', !hudPlan.showPurgeHud);
+    purgeCrosshair.classList.toggle('hidden', !hudPlan.showPurgeCrosshair);
+    if (hudPlan.hideContextBtn) btnContext.classList.add('hidden');
+    if (hudPlan.hideGpsBanner && gpsBanner) gpsBanner.classList.add('hidden');
+    if (hudPlan.exitIcon) btnExitMode.innerHTML = ico(hudPlan.exitIcon);
+    if (hudPlan.exitTitle) {
+      btnExitMode.title = hudPlan.exitTitle;
+      btnExitMode.setAttribute('aria-label', hudPlan.exitTitle);
+    }
+    btnExitMode.classList.toggle('hidden', !hudPlan.showExitBtn);
+    if (hudPlan.attackJp != null) attackJp.textContent = hudPlan.attackJp;
+    if (hudPlan.attackSub != null) attackSub.textContent = hudPlan.attackSub;
+    if (hudPlan.questLabel != null) hudQuestText.textContent = hudPlan.questLabel;
+  }
+
+  function enterZone(id, opts) {
+    const def = getZoneDef(id);
+    if (!def || !def.playable || !Zones) return false;
+    const o = opts || {};
+    if (!o.skipLoader && lazyGateZone(def, () => enterZone(id, o))) return false;
+    if (o.onBeforeFade) o.onBeforeFade(def);
+
+    const runTransition = () => {
+      const basePlan = Zones.resolveZoneTransition(id, {
+        ...o,
+        controlsCamDist: controlsSettings.camDist
+      });
+      if (!basePlan) return;
+
+      clearCombatQuizState();
+      if (o.onBeforeClear) o.onBeforeClear(def);
+
+      for (const ct of basePlan.clearTargets) {
+        if (o.skipClear && o.skipClear.includes(ct.zoneId)) continue;
+        const sys = window[ct.global];
+        const grp = getZoneGroup(ct.groupKey, false);
+        if (sys && typeof sys[ct.method] === 'function' && grp) {
+          sys[ct.method](grp);
         }
       }
 
-      if (autoTalkNpc) {
-        const target = built.npcs.find((n) => n.id === autoTalkNpc.id);
-        if (target) {
-          state.player.x = Math.max(-7.0, Math.min(7.0, target.x));
-          state.player.z = Math.min(5.0, target.z + 2.1);
-          // Cycle 17: furniture colliders — if the landing spot is
-          // inside a counter/table box, step toward the exit until
-          // clear so the player is never wedged after the dialogue.
-          if (window.ShibuyaInteriors && window.ShibuyaInteriors.isInteriorBlocked) {
-            let guard = 0;
-            while (window.ShibuyaInteriors.isInteriorBlocked(state.player.x, state.player.z)
-              && state.player.z < 5.4 && guard++ < 40) {
-              state.player.z += 0.1;
-            }
+      if (basePlan.hud.hideNpcLabels && window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+      if (basePlan.hud.hideChatBubbles && window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) {
+        window.ShibuyaProps.hideChatBubbles();
+      }
+      if (!o.skipStandUp) standUpFromSeat();
+      if (basePlan.hud.hideWorldMarkers) {
+        Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+      }
+
+      for (const hk of basePlan.hideGroupKeys) {
+        const hGrp = getZoneGroup(hk, false);
+        if (hGrp) hGrp.visible = false;
+      }
+      for (const gk of Object.keys(zoneGroups)) {
+        if (gk !== basePlan.visibleGroupKey && zoneGroups[gk]) {
+          zoneGroups[gk].visible = false;
+        }
+      }
+      const activeGroup = getZoneGroup(basePlan.visibleGroupKey, def.group.create === 'lazy');
+      if (activeGroup) activeGroup.visible = true;
+
+      gauntlet.group.visible = !!basePlan.hud.showGauntlet;
+      hero.root.visible = !!basePlan.hud.showHero;
+      shibaPet.root.visible = !!basePlan.hud.showPet;
+
+      if (basePlan.hud.closeModals) {
+        parryModal.classList.add('hidden');
+        dlgModal.classList.add('hidden');
+        ougiModal.classList.add('hidden');
+        phoneModal.classList.add('hidden');
+      }
+
+      let built = null;
+      if (o.build) {
+        built = o.build(activeGroup, def);
+      } else if (def.loader && def.loader.global) {
+        const sys = window[def.loader.global];
+        if (sys && typeof sys.enter === 'function') {
+          const res = sys.enter(activeGroup, fxLayer, o);
+          built = res ? {
+            built: res,
+            spawnPos: res.spawnPos || null,
+            spawnYaw: res.spawnYaw,
+            overrides: res.overrides || null
+          } : null;
+        }
+      }
+      const runtimeOverrides = (built && built.overrides) ? built.overrides : null;
+      const plan = runtimeOverrides
+        ? Zones.resolveZoneTransition(id, {
+            ...o,
+            ...runtimeOverrides,
+            controlsCamDist: controlsSettings.camDist
+          })
+        : basePlan;
+
+      state.mode = def.id;
+      state.zoneId = def.id;
+      state.mpZone = plan.mpZone;
+      if (def.id !== 'interior') state.activeShop = null;
+      else if (o.shop) state.activeShop = o.shop;
+      state.nearestInteract = null;
+      if (Study && def.playable && def.id !== 'world') {
+        if (Study.unlockZone) Study.unlockZone(def.id);
+        if (Study.updateTownProgress && def.townId && def.townId !== 'shibuya') {
+          Study.updateTownProgress(def.townId, { unlocked: true, visited: true });
+        }
+      }
+
+      if (!o.skipDefaultSpawn) {
+        const spawnPos = (built && built.spawnPos) || o.spawnPos || def.spawn;
+        if (spawnPos) {
+          let sx = spawnPos.x;
+          let sz = spawnPos.z;
+          if (def.spawn.resolveCollision && useOsmWorld && window.ShibuyaMap && !o.spawnPos && !(built && built.spawnPos)) {
+            const safe = window.ShibuyaMap.resolveCollision(sx, sz, 1.5);
+            sx = safe.x;
+            sz = safe.z;
+          } else if (def.id === 'world' && !useOsmWorld && def.spawn.fallbackX != null && !o.spawnPos && !(built && built.spawnPos)) {
+            sx = def.spawn.fallbackX;
+            sz = def.spawn.fallbackZ;
           }
-          state.player.yaw = Math.atan2(target.x - state.player.x, target.z - state.player.z);
+          state.player.x = sx;
+          state.player.z = sz;
+          const syaw = (built && built.spawnYaw != null) ? built.spawnYaw
+            : (o.spawnYaw != null ? o.spawnYaw : def.spawn.yaw);
+          if (syaw != null) state.player.yaw = syaw;
+        }
+        if (o.consumeRestore) o.consumeRestore();
+        else if (def.sessionPersist && def.id !== 'world') consumeSessionRestore(def.id);
+
+        if (def.spawn.petOffset && (built || o.syncMeshPos)) {
+          petPos.x = state.player.x + def.spawn.petOffset.x;
+          petPos.z = state.player.z + def.spawn.petOffset.z;
+          petPos.yaw = state.player.yaw;
           hero.root.position.set(state.player.x, 0, state.player.z);
           hero.root.rotation.y = state.player.yaw;
-          setTimeout(() => interactWithNpc(target), 200);
+          shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
+          shibaPet.root.rotation.y = petPos.yaw;
+        }
+      }
+
+      applyZoneCamera(plan.camera);
+      applyZoneLighting(plan.lighting);
+      applyZoneHud(plan.hud);
+
+      if (!o.skipRenderDock && def.id !== 'interior') renderKotobaDock();
+      if (o.onAfterHud) o.onAfterHud(built, plan);
+      updateHudBars();
+
+      if (plan.toast && plan.toast.text) {
+        showToast(plan.toast.text, plan.toast.duration);
+      }
+      if (o.onAfterEnter) o.onAfterEnter(built, plan);
+    };
+
+    const useFade = o.useDoorFade !== undefined ? !!o.useDoorFade : !!def.hud.useDoorFade;
+    if (useFade) runDoorFade(runTransition);
+    else runTransition();
+    return true;
+  }
+
+  function enterShop(shop, autoTalkNpc) {
+    if (!shop) return;
+    // Cycle 18: owner greeting swaps with time of day / weather.
+    const buildGreet = () => (currentWeather === 'rain'
+      ? 'いらっしゃいませ。雨の中、ありがとうございます！ (비 오는데 와주셔서 감사해요)'
+      : currentWeather === 'snow'
+        ? 'いらっしゃいませ。雪の中、ありがとうございます！ (눈 오는데 와주셔서 감사해요)'
+      : currentTimeMode === 'night'
+        ? 'いらっしゃいませ。夜も営業中です！ (밤에도 영업 중이에요)'
+        : currentTimeMode === 'sunset'
+          ? 'いらっしゃいませ。夕方はゆっくりどうぞ。 (저녁엔 천천히 쉬세요)'
+          : 'いらっしゃいませ！ (어서 오세요)');
+
+    enterZone('interior', {
+      shop,
+      shopId: shop.id,
+      onBeforeFade: () => {
+        if (Sound.shopBell) Sound.shopBell();
+        else Sound.ui();
+      },
+      build: (grp) => {
+        const built = window.ShibuyaInteriors.buildInterior(
+          grp, fxLayer, shop, (Study && Study.db && Study.db.npcs) || [], Study
+        );
+        return {
+          built,
+          spawnPos: built.spawnPos,
+          spawnYaw: Math.PI,
+          overrides: {
+            questLabel: `${shop.nameKo} 실내 (드래그로 360° 시점 회전)`,
+            toast: `${shop.nameKo}에 입장했습니다! ${buildGreet()}`,
+            toastDuration: 4600
+          }
+        };
+      },
+      consumeRestore: () => consumeSessionRestore('interior'),
+      onAfterEnter: (res) => {
+        const built = res && res.built;
+        // RPG Quest Hooks: Find-NPC clue visits, Deliveries, and Shop RPG Services!
+        if (window.KotobaRpg) {
+          const foundQ = window.KotobaRpg.recordShopVisit(shop.id);
+          if (foundQ) {
+            Sound.levelUp();
+            showToast(`단서 발견! [${foundQ.title}] 목표 달성 — 모험 길드에서 보상을 받으세요!`);
+          }
+          const pendingDel = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
+          if (pendingDel) {
+            setTimeout(() => {
+              withUI((ui) => ui.openDungeonQuizModal({
+                title: `배달 완료: ${pendingDel.title}`,
+                icon: 'gift',
+                count: 1,
+                customQuestion: pendingDel.deliveryQuiz ? {
+                  category: '실전 배달 경어',
+                  prompt: pendingDel.deliveryQuiz.prompt,
+                  options: pendingDel.deliveryQuiz.options,
+                  answerIndex: pendingDel.deliveryQuiz.answerIndex,
+                  explanation: '정중한 일본어 인사로 무사히 배달을 마쳤습니다!',
+                  // Cycle 58: record the tested expression. Options may
+                  // carry a Korean gloss, so the signal is assisted.
+                  srsWord: {
+                    word: String(pendingDel.deliveryQuiz.options[pendingDel.deliveryQuiz.answerIndex] || '')
+                      .split('(')[0].trim(),
+                    reading: '',
+                    meaning: pendingDel.deliveryQuiz.prompt,
+                    source: '배달 경어',
+                    cardType: 'keigo'
+                  },
+                  signalExposure: 'assisted'
+                } : null,
+                onSuccess: () => {
+                  window.KotobaRpg.markDelivered(pendingDel.id);
+                  Sound.levelUp();
+                  showToast(`배달 성공! [${pendingDel.title}] 완료 가능 — 상단 퀘스트 바를 탭해 보상 수령!`);
+                },
+                onFail: () => showToast('다시 말을 걸어 정중하게 배달해 보세요!')
+              }));
+            }, 420);
+          } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo') {
+            const svcHint = shop.id === 'shop_ramen' ? '상단 퀘스트 바 → 대장간·상점에서 一蘭 라멘 버프를 주문할 수 있습니다!'
+              : shop.id === 'shop_pharmacy' ? '상단 퀘스트 바 → 대장간·상점에서 회복약·주먹밥을 구매할 수 있습니다!'
+              : '상단 퀘스트 바 → 대장간·상점에서 카타나를 5티어까지 제련할 수 있습니다!';
+            setTimeout(() => showToast(svcHint), 1200);
+          }
+        }
+
+        if (autoTalkNpc && built && Array.isArray(built.npcs)) {
+          const target = built.npcs.find((n) => n.id === autoTalkNpc.id);
+          if (target) {
+            state.player.x = Math.max(-7.0, Math.min(7.0, target.x));
+            state.player.z = Math.min(5.0, target.z + 2.1);
+            // Cycle 17: furniture colliders — if the landing spot is
+            // inside a counter/table box, step toward the exit until
+            // clear so the player is never wedged after the dialogue.
+            if (window.ShibuyaInteriors && window.ShibuyaInteriors.isInteriorBlocked) {
+              let guard = 0;
+              while (window.ShibuyaInteriors.isInteriorBlocked(state.player.x, state.player.z)
+                && state.player.z < 5.4 && guard++ < 40) {
+                state.player.z += 0.1;
+              }
+            }
+            state.player.yaw = Math.atan2(target.x - state.player.x, target.z - state.player.z);
+            hero.root.position.set(state.player.x, 0, state.player.z);
+            hero.root.rotation.y = state.player.yaw;
+            setTimeout(() => interactWithNpc(target), 200);
+          }
         }
       }
     });
@@ -5573,44 +5881,43 @@
     // (exit label / exit button bypass the context-button stand_up).
     standUpFromSeat();
     const shop = state.activeShop;
-    if (Sound.shopBell) Sound.shopBell();
-    else Sound.ui();
+    enterZone('world', {
+      useDoorFade: true,
+      keepCamera: true,
+      skipTimeOfDay: true,
+      skipModalClose: true,
+      skipRenderDock: true,
+      skipDefaultSpawn: true,
+      skipStandUp: true,
+      skipClear: ['outskirts', 'dungeon'],
+      questLabel: null,
+      onBeforeFade: () => {
+        if (Sound.shopBell) Sound.shopBell();
+        else Sound.ui();
+      },
+      onAfterHud: () => {
+        if (shop) {
+          const outX = shop.doorX + Math.sin(shop.yaw) * 1.4;
+          const outZ = shop.doorZ + Math.cos(shop.yaw) * 1.4;
+          const safe = resolveWorldCollision(outX, outZ);
+          state.player.x = safe.x;
+          state.player.z = safe.z;
+          state.player.yaw = shop.yaw;
+          petPos.x = safe.x + 1.1;
+          petPos.z = safe.z + 0.6;
+          hero.root.position.set(safe.x, 0, safe.z);
+          shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
 
-    runDoorFade(() => {
-      clearCombatQuizState();
-      if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
-      interiorGroup.visible = false;
-      worldGroup.visible = true;
-      state.mode = 'world';
-      state.activeShop = null;
-      state.nearestInteract = null;
-
-      if (shop) {
-        const outX = shop.doorX + Math.sin(shop.yaw) * 1.4;
-        const outZ = shop.doorZ + Math.cos(shop.yaw) * 1.4;
-        const safe = resolveWorldCollision(outX, outZ);
-        state.player.x = safe.x;
-        state.player.z = safe.z;
-        state.player.yaw = shop.yaw;
-        petPos.x = safe.x + 1.1;
-        petPos.z = safe.z + 0.6;
-        hero.root.position.set(safe.x, 0, safe.z);
-        shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
-
-        // Snap bird's-eye camera directly above the shop exit
-        const hDir = Math.cos(state.cam.pitch), vDir = Math.sin(state.cam.pitch);
-        camera.position.set(
-          safe.x + Math.sin(state.cam.yaw) * hDir * state.cam.dist,
-          Math.max(5.5, 1.8 + vDir * state.cam.dist),
-          safe.z + Math.cos(state.cam.yaw) * hDir * state.cam.dist
-        );
+          // Snap bird's-eye camera directly above the shop exit
+          const hDir = Math.cos(state.cam.pitch), vDir = Math.sin(state.cam.pitch);
+          camera.position.set(
+            safe.x + Math.sin(state.cam.yaw) * hDir * state.cam.dist,
+            Math.max(5.5, 1.8 + vDir * state.cam.dist),
+            safe.z + Math.cos(state.cam.yaw) * hDir * state.cam.dist
+          );
+        }
+        updateNpcProgressHud();
       }
-
-      minimapWrap.classList.remove('hidden');
-      btnExitMode.classList.add('hidden');
-      btnExitMode.innerHTML = ico('door');
-      updateNpcProgressHud();
-      updateHudBars();
     });
   }
 
@@ -5706,245 +6013,81 @@
     const from = (opts && opts.from) || (state.mode === 'dungeon' ? 'dungeon' : 'shibuya');
     const customToast = opts && opts.toast;
     const nextOpts = customToast ? { from, toast: customToast } : { from };
-    // rpg-data must exist before outskirts-system evaluates (top-level
-    // capture), so the rpg gate runs before the module gate.
-    if (ensureRpgThen(() => enterOutskirts(nextOpts), true)) return;
-    if (lazyGate('outskirts', 'ShibuyaOutskirts', () => enterOutskirts(nextOpts))) return;
-    advanceOnboarding('zone'); // leaving for Yoyogi ends the script quietly
-    runDoorFade(() => {
-      clearCombatQuizState();
-      if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
-      if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
-      if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
-      if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
-      standUpFromSeat();
-      Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
-
-      worldGroup.visible = false;
-      interiorGroup.visible = false;
-      dungeonGroup.visible = false;
-      purgeGroup.visible = false;
-      bossGroup.visible = false;
-      outskirtsGroup.visible = true;
-      if (skyDome) skyDome.visible = true;
-      gauntlet.group.visible = false;
-      hero.root.visible = true;
-      shibaPet.root.visible = true;
-
-      parryModal.classList.add('hidden');
-      dlgModal.classList.add('hidden');
-      ougiModal.classList.add('hidden');
-      phoneModal.classList.add('hidden');
-
-      const built = window.ShibuyaOutskirts.enter(outskirtsGroup, fxLayer, nextOpts);
-      state.mode = 'outskirts';
-      state.activeShop = null;
-      state.nearestInteract = null;
-      state.player.x = built.spawnPos.x;
-      state.player.z = built.spawnPos.z;
-      state.player.yaw = built.spawnYaw != null ? built.spawnYaw : Math.PI;
-      consumeSessionRestore('outskirts');
-      petPos.x = state.player.x + 1.3;
-      petPos.z = state.player.z + 0.8;
-      petPos.yaw = state.player.yaw;
-      hero.root.position.set(state.player.x, 0, state.player.z);
-      hero.root.rotation.y = state.player.yaw;
-      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
-      shibaPet.root.rotation.y = petPos.yaw;
-      state.cam.yaw = 0;
-      state.cam.pitch = 0.62;
-      state.cam.dist = 18.5;
-      const ohDir = Math.cos(state.cam.pitch), ovDir = Math.sin(state.cam.pitch);
-      camera.position.set(
-        state.player.x + Math.sin(state.cam.yaw) * ohDir * state.cam.dist,
-        Math.max(5.5, 1.8 + ovDir * state.cam.dist),
-        state.player.z + Math.cos(state.cam.yaw) * ohDir * state.cam.dist
-      );
-
-      hudLayer.classList.remove('hidden');
-      minimapWrap.classList.remove('hidden');
-      const mmLbl = document.getElementById('minimap-label');
-      if (mmLbl) mmLbl.textContent = 'YOYOGI PARK';
-      joystickZone.classList.remove('hidden');
-      bossHud.classList.add('hidden');
-      purgeHud.classList.add('hidden');
-      purgeCrosshair.classList.add('hidden');
-      btnExitMode.innerHTML = ico('city');
-      btnExitMode.title = '시부야 마을로 복귀';
-      btnExitMode.setAttribute('aria-label', '시부야 마을로 복귀');
-      btnExitMode.classList.remove('hidden');
-      attackJp.textContent = '斬';
-      attackSub.textContent = 'SLASH';
-      hudQuestText.textContent = '요요기 공원 숲길 · 채집 & 초급 몹 전투 · 북쪽 신사 20층 미궁';
-      // Cycle 17: keep the chosen time of day (reapply only restores
-      // visuals after a dungeon visit overrode the light rig).
-      setTimeOfDay(currentTimeMode);
-      renderKotobaDock();
-      updateHudBars();
-      showToast(customToast || (from === 'dungeon'
+    enterZone('outskirts', {
+      onBeforeFade: () => {
+        advanceOnboarding('zone'); // leaving for Yoyogi ends the script quietly
+      },
+      build: (grp) => {
+        const built = window.ShibuyaOutskirts.enter(grp, fxLayer, nextOpts);
+        return {
+          built,
+          spawnPos: built.spawnPos,
+          spawnYaw: built.spawnYaw != null ? built.spawnYaw : Math.PI
+        };
+      },
+      consumeRestore: () => consumeSessionRestore('outskirts'),
+      toast: customToast || (from === 'dungeon'
         ? '지상 던전 입구 앞(요요기 공원 숲길)으로 돌아왔습니다.'
-        : '요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.'));
+        : from === 'harajuku'
+          ? '하라주쿠에서 요요기 공원 숲길로 돌아왔습니다.'
+          : '요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.')
     });
   }
 
   function enterDungeon(floorNum, opts) {
     const f = Math.max(1, Math.min(20, Number(floorNum) || 1));
     const nextOpts = opts && opts.viaElevator ? { viaElevator: true } : undefined;
-    if (ensureRpgThen(() => enterDungeon(f, nextOpts), true)) return;
-    if (lazyGate('dungeon', 'ShibuyaDungeon', () => enterDungeon(f, nextOpts))) return;
-    runDoorFade(() => {
-      clearCombatQuizState();
-      if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
-      if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
-      if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
-      if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
-      standUpFromSeat();
-      Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
-
-      worldGroup.visible = false;
-      interiorGroup.visible = false;
-      outskirtsGroup.visible = false;
-      purgeGroup.visible = false;
-      bossGroup.visible = false;
-      dungeonGroup.visible = true;
-      if (skyDome) skyDome.visible = false;
-      gauntlet.group.visible = false;
-      hero.root.visible = true;
-      shibaPet.root.visible = true;
-
-      parryModal.classList.add('hidden');
-      dlgModal.classList.add('hidden');
-      ougiModal.classList.add('hidden');
-      phoneModal.classList.add('hidden');
-
-      const info = window.ShibuyaDungeon.enterFloor(dungeonGroup, fxLayer, f, nextOpts);
-      state.dungeonFloor = f;
-      state.mode = 'dungeon';
-      state.activeShop = null;
-      state.nearestInteract = null;
-      state.player.x = info.spawnPos.x;
-      state.player.z = info.spawnPos.z;
-      state.player.yaw = Math.PI;
-      consumeSessionRestore('dungeon');
-      petPos.x = state.player.x + 1.25;
-      petPos.z = state.player.z + 0.6;
-      petPos.yaw = state.player.yaw;
-      hero.root.position.set(state.player.x, 0, state.player.z);
-      hero.root.rotation.y = state.player.yaw;
-      shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
-      shibaPet.root.rotation.y = petPos.yaw;
-      state.cam.yaw = 0;
-      // Dungeon camera (cycle 297): raised pitch so walls/rooms behind
-      // the player read at a glance (0.66 was too low after the maze
-      // redesign). Boss floor stays a touch lower/wider for telegraphs.
-      state.dungeonBossFloor = !!info.isBossFloor;
-      state.dungeonBossPos = null;
-      state.cam.pitch = info.isBossFloor ? 0.8 : 0.92;
-      state.cam.dist = info.isBossFloor ? 16.2 : 13.6;
-      const dhDir = Math.cos(state.cam.pitch), dvDir = Math.sin(state.cam.pitch);
-      camera.position.set(
-        state.player.x + Math.sin(state.cam.yaw) * dhDir * state.cam.dist,
-        Math.max(5.5, 1.8 + dvDir * state.cam.dist),
-        state.player.z + Math.cos(state.cam.yaw) * dhDir * state.cam.dist
-      );
-
-      const dTheme = info.theme || info.biome;
-      scene.background.setHex(dTheme.fog != null ? dTheme.fog : info.biome.fogColor);
-      scene.fog.color.setHex(dTheme.fog != null ? dTheme.fog : info.biome.fogColor);
-      // Cycle 297: soft darkness — bright near the player (lantern in
-      // dungeon-system), fading with distance, never pitch black.
-      scene.fog.near = 9;
-      scene.fog.far = 29;
-      hemiLight.intensity = 0.5;
-      dirLight.intensity = 0.42;
-      rimLight.intensity = 0.32;
-      signWarmLight.color.setHex(dTheme.accent != null ? dTheme.accent : info.biome.accentColor);
-      signWarmLight.intensity = 26;
-      signWarmLight.distance = 30;
-      signRoseLight.color.setHex(0xffb36b);
-      signRoseLight.intensity = 18;
-      signRoseLight.distance = 30;
-      document.body.classList.add('theme-night');
-
-      hudLayer.classList.remove('hidden');
-      minimapWrap.classList.add('hidden');
-      joystickZone.classList.remove('hidden');
-      purgeHud.classList.add('hidden');
-      purgeCrosshair.classList.add('hidden');
-      bossHud.classList.toggle('hidden', !info.isBossFloor);
-      btnExitMode.innerHTML = ico('door');
-      btnExitMode.title = '지상 던전 입구로 귀환';
-      btnExitMode.setAttribute('aria-label', '지상 던전 입구로 귀환');
-      btnExitMode.classList.remove('hidden');
-      attackJp.textContent = '斬';
-      attackSub.textContent = 'SLASH';
-      hudQuestText.textContent = info.objective || `지하 미궁 ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})`;
-      dungeonObjectiveShown = hudQuestText.textContent;
-      renderKotobaDock();
-      updateHudBars();
-      showToast(info.floorEvent === 'storm' ? `언령 폭풍! 이 층은 ¥ 드롭 2배 — ${info.objective || ''}` : `지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`, 3600);
+    enterZone('dungeon', {
+      dungeonFloor: f,
+      build: (grp) => {
+        const info = window.ShibuyaDungeon.enterFloor(grp, fxLayer, f, nextOpts);
+        state.dungeonFloor = f;
+        state.dungeonBossFloor = !!info.isBossFloor;
+        state.dungeonBossPos = null;
+        const dTheme = info.theme || info.biome;
+        return {
+          info,
+          spawnPos: info.spawnPos,
+          spawnYaw: Math.PI,
+          overrides: {
+            dungeonFloor: f,
+            bossFloor: !!info.isBossFloor,
+            showBossHud: !!info.isBossFloor,
+            lighting: {
+              fogColor: dTheme.fog != null ? dTheme.fog : info.biome.fogColor,
+              signWarmColor: dTheme.accent != null ? dTheme.accent : info.biome.accentColor
+            },
+            questLabel: info.objective || `지하 미궁 ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})`,
+            toast: info.floorEvent === 'storm'
+              ? `언령 폭풍! 이 층은 ¥ 드롭 2배 — ${info.objective || ''}`
+              : `지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}`,
+            toastDuration: 3600
+          }
+        };
+      },
+      consumeRestore: () => consumeSessionRestore('dungeon'),
+      onAfterHud: () => {
+        dungeonObjectiveShown = hudQuestText.textContent;
+      }
     });
   }
 
   function returnToWorld() {
-    // Cycle 67: parry/chant/ougi state and any pending boss-victory
-    // return timer die at the mode boundary.
-    clearCombatQuizState();
-    // Cycle 63: leaving by any path invalidates a pending purge
-    // exit timer from the run being left.
-    if (state.purge) state.purge.runId = (state.purge.runId || 0) + 1;
-    // Teleport home: drop any seated state instead of snapping back
-    // to a seat in another zone on the next movement tick.
-    state.player.seated = null;
-    if (window.ShibuyaInteriors) window.ShibuyaInteriors.clearInterior(interiorGroup);
-    if (window.ShibuyaOutskirts) window.ShibuyaOutskirts.clear(outskirtsGroup);
-    if (window.ShibuyaDungeon) window.ShibuyaDungeon.clear(dungeonGroup);
-    interiorGroup.visible = false;
-    outskirtsGroup.visible = false;
-    dungeonGroup.visible = false;
-    state.activeShop = null;
-    btnExitMode.innerHTML = ico('door');
-    state.mode = 'world';
-    worldGroup.visible = true;
-    if (skyDome) skyDome.visible = true;
-    // Cycle 17: no forced day reset — the chosen time of day survives
-    // dungeon/outskirts trips (reapply restores the light rig).
-    setTimeOfDay(currentTimeMode);
-    purgeGroup.visible = false;
-    bossGroup.visible = false;
-    gauntlet.group.visible = false;
-    hero.root.visible = true;
-    shibaPet.root.visible = true;
-
-    parryModal.classList.add('hidden');
-    dlgModal.classList.add('hidden');
-    ougiModal.classList.add('hidden');
-    phoneModal.classList.add('hidden');
-
-    hudLayer.classList.remove('hidden');
-    minimapWrap.classList.remove('hidden');
-    joystickZone.classList.remove('hidden');
-    bossHud.classList.add('hidden');
-    purgeHud.classList.add('hidden');
-    purgeCrosshair.classList.add('hidden');
-    btnExitMode.classList.add('hidden');
-    attackJp.textContent = '斬';
-    attackSub.textContent = 'SLASH';
-    if (useOsmWorld) {
-      const startPos = window.ShibuyaMap.resolveCollision(0, 6, 1.5);
-      state.player.x = startPos.x;
-      state.player.z = startPos.z;
-      updateNpcProgressHud();
-    } else {
-      hudQuestText.textContent = '시부야 간판 · 라멘집 · 1P 파괴 · 보스전';
-      state.player.x = 0;
-      state.player.z = 12;
-    }
-    state.cam.yaw = 0.22;
-    state.cam.pitch = 0.64;
-    state.cam.dist = controlsSettings.camDist;
-    renderKotobaDock();
-    updateHudBars();
+    enterZone('world', {
+      skipStandUp: true,
+      questLabel: useOsmWorld ? null : '시부야 간판 · 라멘집 · 1P 파괴 · 보스전',
+      onBeforeClear: () => {
+        // Cycle 63: leaving by any path invalidates a pending purge
+        // exit timer from the run being left.
+        if (state.purge) state.purge.runId = (state.purge.runId || 0) + 1;
+        // Teleport home: drop any seated state instead of snapping back
+        // to a seat in another zone on the next movement tick.
+        state.player.seated = null;
+      },
+      onAfterHud: () => {
+        if (useOsmWorld) updateNpcProgressHud();
+      }
+    });
   }
 
   // Cycle 34: one phone-close path. Esc used to hide the modal but
@@ -6116,9 +6259,10 @@
   // the player while the other hand pinches.
   const pinch = { active: false, idA: null, idB: null, ax: 0, ay: 0, bx: 0, by: 0, startPinch: 0, startDist: 0, suppressId: null };
   function camDistRange() {
-    if (state.mode === 'interior') return [7.5, 22];
-    if (state.mode === 'dungeon') return [9, 24];
-    if (state.mode === 'outskirts') return [10, 30];
+    const def = getZoneDef(state.mode);
+    if (def && def.camera && Array.isArray(def.camera.distRange)) {
+      return def.camera.distRange;
+    }
     return [14, 38];
   }
   function getCamDist() {
@@ -6786,6 +6930,9 @@
         returnToWorld();
         if (shop) enterShop(shop);
         else pendingSessionRestore = null;
+      } else if (sessionSnap.zone && sessionSnap.zone !== 'world' && getZoneDef(sessionSnap.zone)) {
+        returnToWorld();
+        enterZone(sessionSnap.zone);
       } else {
         returnToWorld();
         if (consumeSessionRestore('world') && useOsmWorld && window.ShibuyaMap) {
@@ -6823,6 +6970,8 @@
     if (!window.KotobaUI) { withUI(() => interactWithNpc(npc)); return; }
     Sound.ui();
     const cameFromInterior = state.mode === 'interior';
+    const returnMode = state.mode;
+    const returnZoneSys = getCustomZoneSystem(returnMode);
     state.prevMode = state.mode;
     state.mode = 'dialogue';
     state.activeDlg = { ...npc, kind: 'osm_npc' };
@@ -6832,6 +6981,7 @@
     if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
     if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
     if (window.ShibuyaPet && window.ShibuyaPet.hideBubble) window.ShibuyaPet.hideBubble();
+    if (returnZoneSys && returnZoneSys.hideLabels) returnZoneSys.hideLabels();
     standUpFromSeat();
     if (cameFromInterior && window.ShibuyaInteriors) window.ShibuyaInteriors.hideLabels();
 
@@ -6869,6 +7019,20 @@
           window.ShibuyaInteriors.refreshIndoorCompletion(Study);
         }
         if (window.ShibuyaNpcs) window.ShibuyaNpcs.refreshCompletionStates(Study);
+      } else if (returnMode && returnMode !== 'world' && getZoneDef(returnMode)) {
+        state.mode = returnMode;
+        if (returnZoneSys) {
+          if (returnZoneSys.showLabels) returnZoneSys.showLabels();
+          if (returnZoneSys.refreshCompletionStates) returnZoneSys.refreshCompletionStates(Study);
+          const zDef = getZoneDef(returnMode);
+          if (Study && Study.updateTownProgress && zDef && zDef.townId && returnZoneSys.getCompletedNpcCount) {
+            Study.updateTownProgress(zDef.townId, {
+              unlocked: true,
+              visited: true,
+              npcsMet: returnZoneSys.getCompletedNpcCount(Study)
+            });
+          }
+        }
       } else {
         state.mode = 'world';
         updateNpcProgressHud();
@@ -6882,9 +7046,22 @@
       // a throw inside the modal render froze the screen with no way
       // back. Any modal failure must restore the world via onDone.
       try {
+        if (npc.customLesson) {
+          window.KotobaUI.openKeigoModal(npc.customLesson, onDone);
+          return;
+        }
         if (npc.type === 'keigo') {
-          const lesson = Study.db.keigo.find((l) => l.id === npc.refId);
-          if (lesson) {
+          const baseLesson = Study.db.keigo.find((l) => l.id === npc.refId);
+          if (baseLesson) {
+            const lesson = (npc.speakerMap && typeof npc.speakerMap === 'object')
+              ? {
+                  ...baseLesson,
+                  dialogue: (baseLesson.dialogue || []).map((ln) => ({
+                    ...ln,
+                    speaker: npc.speakerMap[ln.speaker] || ln.speaker
+                  }))
+                }
+              : baseLesson;
             window.KotobaUI.openKeigoModal(lesson, onDone);
             return;
           }
@@ -6903,7 +7080,7 @@
     };
     // Lesson datasets are deferred (cycle 7); wait for the needed one
     // instead of silently ending the conversation.
-    const need = npc.type === 'keigo' ? 'keigo' : npc.type === 'anime' ? 'anime' : null;
+    const need = npc.customLesson ? null : (npc.type === 'keigo' ? 'keigo' : npc.type === 'anime' ? 'anime' : null);
     if (need && Study.ensureData && !Study.isDataLoaded(need)) {
       showToast('회화 자료를 불러오는 중…');
       Study.ensureData(need).then(openLesson);
@@ -7194,7 +7371,9 @@
     if (it.kind === 'outskirts_portal' && it.portal) {
       Sound.ui();
       if (it.portal.id === 'return_shibuya') returnToWorld();
-      else if (it.portal.id === 'enter_dungeon') {
+      else if (it.portal.id === 'enter_harajuku') {
+        enterZone('harajuku', { from: 'outskirts' });
+      } else if (it.portal.id === 'enter_dungeon') {
         // Cycle 298: if any elevator floor beyond 1F is unlocked, show a
         // focused floor-choice modal so the player can ride directly down.
         // If none are unlocked yet, enter floor 1 directly (no extra friction).
@@ -7284,6 +7463,19 @@
       }
       return;
     }
+    if (it.kind === 'zone_portal' && it.portal) {
+      Sound.ui();
+      const target = it.portal.targetZone;
+      const from = it.portal.from || state.mode;
+      if (target === 'outskirts') enterOutskirts({ from });
+      else if (target === 'world') returnToWorld();
+      else if (target) enterZone(target, { from });
+      return;
+    }
+    if (it.kind === 'zone_npc' && it.npc) {
+      interactWithNpc(it.npc);
+      return;
+    }
     if (it.refId && (it.type === 'keigo' || it.type === 'anime')) {
       interactWithNpc(it);
       return;
@@ -7318,7 +7510,16 @@
   btnExitMode.addEventListener('click', () => {
     if (state.mode === 'interior') exitShop();
     else if (state.mode === 'dungeon') enterOutskirts({ from: 'dungeon' });
-    else returnToWorld();
+    else {
+      const def = getZoneDef(state.mode);
+      if (def && def.exitTo) {
+        if (def.exitTo.zone === 'outskirts') enterOutskirts({ from: def.exitTo.from || state.mode });
+        else if (def.exitTo.zone === 'world') returnToWorld();
+        else enterZone(def.exitTo.zone, { from: def.exitTo.from || state.mode });
+      } else {
+        returnToWorld();
+      }
+    }
   });
   document.getElementById('btn-ougi-cancel').addEventListener('click', () => ougiModal.classList.add('hidden'));
   document.querySelectorAll('.ougi-mode-btn').forEach((btn) => {
@@ -8973,8 +9174,8 @@
     // the mood cannot change while a reading layer is open.
     if (state.frames % 30 === 0 && state.mode !== 'title') updateBuffHud();
     if (state.frames % 30 === 0 && Sound.setMood) {
-      Sound.setMood(state.mode === 'boss' || state.mode === 'purge' ? 'boss'
-        : state.mode === 'dungeon' || state.mode === 'outskirts' ? 'dungeon' : 'explore');
+      const zDef = getZoneDef(state.mode);
+      Sound.setMood((zDef && zDef.bgm) || 'explore');
     }
     updateTimeCycle(rawDt);
     updateRain(rawDt);
@@ -9225,11 +9426,37 @@
       }
     } else if (state.mode === 'purge') {
       updatePurgeMode(dt, rawDt);
+    } else {
+      const zSys = getCustomZoneSystem(state.mode);
+      if (zSys && typeof zSys.update === 'function') {
+        updatePlayerMovement(dt);
+        const zRes = zSys.update(dt, state.time, state.player, petPos, projectToScreen, {
+          timeMode: currentTimeMode,
+          weather: currentWeather,
+          season: seasonState
+        }) || {};
+        state.nearestInteract = zRes.nearest || null;
+        if (zRes.nearest) {
+          btnContext.classList.remove('hidden');
+          setCtxLabel(zRes.nearest.jpLabel, zRes.nearest.subLabel);
+        } else {
+          btnContext.classList.add('hidden');
+        }
+        updateThirdPersonCamera(rawDt);
+        if (zSys.drawMinimap && minimapDue()) {
+          zSys.drawMinimap(minimapCtx, minimapCanvas.width, minimapCanvas.height, state.player, state.cam.yaw);
+        }
+      }
     }
 
     if (state.mode === 'world' || state.mode === 'outskirts'
       || state.mode === 'dungeon' || state.mode === 'interior') {
       declutterWorldLabels();
+    } else {
+      const activeDefForDeclutter = getZoneDef(state.mode);
+      if (activeDefForDeclutter && activeDefForDeclutter.playable && activeDefForDeclutter.kind === 'city') {
+        declutterWorldLabels();
+      }
     }
     // Cycle 243: title orbit capped at ~30fps (see
     // ambientRenderDecision); gameplay renders every frame.
@@ -9353,6 +9580,9 @@
         state.player.x = res.x; state.player.z = res.z;
       } else if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         const res = window.ShibuyaDungeon.resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
+        state.player.x = res.x; state.player.z = res.z;
+      } else if (getCustomZoneSystem(state.mode) && getCustomZoneSystem(state.mode).resolveCollision) {
+        const res = getCustomZoneSystem(state.mode).resolveCollision(state.player.x + moveX * step, state.player.z + moveZ * step);
         state.player.x = res.x; state.player.z = res.z;
       } else if (state.mode === 'world') {
         // Substep (<=0.4m, so dash cannot tunnel thin shopfronts/props)
@@ -10158,6 +10388,9 @@
     triggerInteract,
     showBootStatus,
     hideBootStatus,
+    enterZone,
+    getZoneDef,
+    getZones: () => Zones,
     enterOutskirts,
     enterDungeon,
     healPlayer,
@@ -10233,8 +10466,11 @@
     _arenaProgressOf: arenaProgressOf,
     _arenaStartDecision: arenaStartDecision,
     _enemyScale: enemyScale,
-    startGame, enterPurgeMode, firePurgeBolt, enterBossMode,
+    startGame, enterZone, getZoneDef, enterPurgeMode, firePurgeBolt, enterBossMode,
     enterShop, exitShop, enterOutskirts, enterDungeon, healPlayer,
+    getRenderStats: () => (renderer && renderer.info && renderer.info.render
+      ? { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory && renderer.info.memory.geometries, textures: renderer.info.memory && renderer.info.memory.textures }
+      : null),
     teleportToShopDoor: (shopId) => {
       const shop = (Study && Study.db && Study.db.shops || []).find((s) => s.id === shopId);
       if (shop) window.KotobaGame.teleportToShopDoor(shop);

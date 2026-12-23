@@ -8,12 +8,16 @@
   const PLAY_BOUND = 57.5;   // 115m x 115m playable field (nearly 5x larger area!)
   const DUNGEON_ENTRANCE = { x: 0, z: -50 };
   const SHIBUYA_GATE = { x: 0, z: 53 };
+  const HARAJUKU_GATE = { x: 52, z: 6 };
 
   // Cycle 298: returning from the dungeon spawns right in front of the north
   // dungeon entrance (facing south into the forest); entering from Shibuya
   // spawns in front of the south Shibuya gate (facing north).
+  // Phase 1: returning from Harajuku spawns in front of the east Harajuku gate
+  // (facing west back into Yoyogi forest).
   function spawnFor(from) {
     if (from === 'dungeon') return { x: DUNGEON_ENTRANCE.x, z: DUNGEON_ENTRANCE.z + 5, yaw: 0 };
+    if (from === 'harajuku') return { x: HARAJUKU_GATE.x - 5, z: HARAJUKU_GATE.z, yaw: -Math.PI / 2 };
     return { x: SHIBUYA_GATE.x, z: SHIBUYA_GATE.z - 5, yaw: Math.PI };
   }
 
@@ -112,7 +116,9 @@
       // Central Sacred Tree -> East Bridge 1 -> East Pond Meadow -> East Bridge 2 -> NE Pavilion -> North Sanctuary
       [[0, 24], [18, 24], [38, 24], [44, 6], [42, -14], [24, -14], [34, -28], [16, -42], [0, -44]],
       // Central East-West Connector
-      [[-32, 8], [-14, 8], [0, 8], [16, 8]]
+      [[-32, 8], [-14, 8], [0, 8], [16, 8]],
+      // Phase 1: East Forest Path -> Harajuku Walking Gate
+      [[44, 6], [53, 6]]
     ];
     for (const tr of trails) {
       drawTrail(tr, 5.2, '#d5c7a3');
@@ -143,6 +149,12 @@
     drawStoneCircle(0, -48, 10.5);
     drawStoneCircle(0, 52, 8.2);
     drawStoneCircle(-22, 32, 6.5);
+    // Phase 1: Harajuku East Gate forecourt
+    ctx.fillStyle = '#f6dfe7';
+    ctx.beginPath(); ctx.arc(toPx(HARAJUKU_GATE.x), toPx(HARAJUKU_GATE.z), 6.2 * sc, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d89ab0';
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
     // 5. East Crystal Stream & Multi-Lobed Koi Pond sandy pebble banks
     ctx.lineCap = 'round';
@@ -882,6 +894,7 @@
       const tx = Math.cos(a) * dist;
       const tz = Math.sin(a) * dist;
       if (Math.abs(tx) < 7.5 && (tz > 50 || tz < -50)) continue;
+      if (tx > 50 && Math.abs(tz - HARAJUKU_GATE.z) < 8.5) continue;
       group.add(makeLushTree(tx, tz, treeKinds[i % treeKinds.length], 1.1 + (i % 4) * 0.16, grad));
     }
 
@@ -998,6 +1011,67 @@
       }
     });
     portals.push(pCamp);
+
+    // Phase 1: East Walking Gate to Harajuku (52, +6)
+    makePad(HARAJUKU_GATE.x, HARAJUKU_GATE.z, 0xff8fab, 2.6);
+    {
+      const arch = new THREE.Group();
+      arch.position.set(HARAJUKU_GATE.x + 1.8, 0, HARAJUKU_GATE.z);
+      const pinkMat = Toon.toonMat(0xf4a7c1);
+      const mintMat = Toon.toonMat(0x8ee3c8);
+      const creamMat = Toon.toonMat(0xfff5f8);
+      for (const sz of [-2.4, 2.4]) {
+        const post = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.28, 4.4, 8), 0xfff5f8, {}, 1.05);
+        post.position.set(0, 2.2, sz);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), pinkMat);
+        cap.position.set(0, 4.55, sz);
+        arch.add(post, cap);
+      }
+      const beam = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.55, 0.72, 5.8), 0xf4a7c1, {}, 1.04);
+      beam.position.set(0, 4.35, 0);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 5.9), mintMat);
+      trim.position.set(0, 3.92, 0);
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 256;
+      signCanvas.height = 96;
+      const sctx = signCanvas.getContext('2d');
+      sctx.fillStyle = '#fff5f8';
+      sctx.fillRect(0, 0, 256, 96);
+      sctx.strokeStyle = '#f472b6';
+      sctx.lineWidth = 6;
+      sctx.strokeRect(4, 4, 248, 88);
+      sctx.fillStyle = '#db2777';
+      sctx.font = 'bold 34px sans-serif';
+      sctx.textAlign = 'center';
+      sctx.fillText('原宿 · 竹下通り', 128, 48);
+      sctx.fillStyle = '#0d9488';
+      sctx.font = 'bold 20px sans-serif';
+      sctx.fillText('HARAJUKU  →', 128, 78);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.colorSpace = THREE.SRGBColorSpace;
+      const signBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.2, 1.45),
+        new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+      );
+      signBoard.position.set(-0.34, 4.42, 0);
+      signBoard.rotation.y = -Math.PI / 2;
+      arch.add(beam, trim, signBoard);
+      group.add(arch);
+      colliders.push({ x: HARAJUKU_GATE.x + 1.8, z: HARAJUKU_GATE.z - 2.4, r: 0.7 });
+      colliders.push({ x: HARAJUKU_GATE.x + 1.8, z: HARAJUKU_GATE.z + 2.4, r: 0.7 });
+    }
+    const pHarajuku = {
+      id: 'enter_harajuku', x: HARAJUKU_GATE.x, z: HARAJUKU_GATE.z, r: 4.2,
+      jpLabel: '原宿', subLabel: '하라주쿠 거리',
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('map')}</span><span class="nb-name">原宿・竹下通り (하라주쿠)</span><span class="nb-title">도보 이동</span>`)
+    };
+    pHarajuku.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'outskirts_portal', portal: pHarajuku });
+      }
+    });
+    portals.push(pHarajuku);
 
     // 9b. Cycle 13: landmark destinations (stamp rally). The visuals
     // already existed as decoration; now each is a place to go, with a
@@ -1116,7 +1190,7 @@
       // South-Central Meadows
       { mobId: 'slime', x: -12, z: 24 },
       { mobId: 'slime', x: 14, z: 22 },
-      { mobId: 'slime', x: 40, z: 6 },
+      { mobId: 'slime', x: 41, z: 17 },
       // West Bamboo Grove
       { mobId: 'tanuki', x: -31, z: 8 },
       { mobId: 'tanuki', x: -32, z: -10 },
@@ -1390,9 +1464,12 @@
     const span = WORLD_HALF * 2;
     const toM = (v) => ((v + WORLD_HALF) / span) * w;
 
-    // Portals (Dungeon cyan, Camp green, Shibuya gold)
+    // Portals (Dungeon cyan, Camp green, Harajuku pastel pink, Shibuya gold)
     for (const p of portals) {
-      ctx.fillStyle = p.id === 'enter_dungeon' ? '#5b9db8' : p.id === 'outskirts_camp' ? '#6fae7c' : '#ffd166';
+      ctx.fillStyle = p.id === 'enter_dungeon' ? '#5b9db8'
+        : p.id === 'outskirts_camp' ? '#6fae7c'
+        : p.id === 'enter_harajuku' ? '#ff8fab'
+        : '#ffd166';
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -1947,6 +2024,7 @@
     isActive: () => active,
     spawnFor,
     DUNGEON_ENTRANCE,
+    HARAJUKU_GATE,
     getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND })
   };
 })();

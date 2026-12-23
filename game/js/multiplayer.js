@@ -93,8 +93,14 @@
   }
   // Zone groups share one coordinate space. City modes (world, boss,
   // dialogue, phone) see each other; interiors/outskirts/dungeon
-  // floors only see players in the same place.
+  // floors only see players in the same place. Delegates to the Phase 0
+  // zone table (KotobaZones) when loaded so future zones (e.g. city:harajuku)
+  // work without editing multiplayer.js.
   function mpZoneOf(mode, shopId, dungeonFloor) {
+    if (typeof window !== 'undefined' && window.KotobaZones && window.KotobaZones.mpZoneFor) {
+      var z = window.KotobaZones.mpZoneFor(mode, { shopId: shopId, dungeonFloor: dungeonFloor });
+      if (z) return z;
+    }
     if (mode === 'interior') return 'shop:' + (shopId || '?');
     if (mode === 'outskirts') return 'outskirts';
     if (mode === 'dungeon') return 'dungeon:' + (dungeonFloor || 1);
