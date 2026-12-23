@@ -6793,6 +6793,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       ['急に', '急', 'きゅう'],
       ['冷たい水', '水', 'みず'],
       ['曲がってください', '曲', 'ま'],
+      // Cycle 303: Meiji Jingu shrine-visit quiz vocabulary
+      ['初詣', '初詣', 'はつもうで'],
+      ['神社参拝', '神社', 'じんじゃ'],
+      ['巫女', '巫女', 'みこ'],
+      ['作法', '作法', 'さほう'],
     ];
     for (const [text, surface, reading] of cases) {
       const got = rubyOf(S.annotateKanjiHtml(text, false), surface);

@@ -1035,7 +1035,15 @@
       // ご用意いただく; pin the real reading at both lengths.
       '用意': 'ようい', '用意い': 'よういい',
       '用意いた': 'よういいた',
-      'ご用意いただく': 'ごよういいただく'
+      'ご用意いただく': 'ごよういいただく',
+      // Cycle 303 (user report): Meiji Jingu shrine-visit quiz
+      // option 初詣 fell back to 初=はじ + bare 詣 because the
+      // vocab example alignment (初詣=はつもう, 神社=でじんじゃ)
+      // conflicted with keigo (初詣=はつもうで) and marked 初詣
+      // ambiguous. Pin shrine vocabulary readings here so they
+      // stay stable and cannot regress.
+      '初詣': 'はつもうで', '神社': 'じんじゃ',
+      '巫女': 'みこ', '作法': 'さほう', '参拝': 'さんぱい'
     };
     for (const [w, r] of Object.entries(overrides)) {
       ambiguous.delete(w);
