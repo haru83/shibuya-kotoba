@@ -320,30 +320,84 @@
     if (cachedArchTex) return cachedArchTex;
     const c = document.createElement('canvas');
     c.width = 512;
-    c.height = 128;
+    c.height = 160;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 512, 0);
-    grad.addColorStop(0, '#ff5c8a');
-    grad.addColorStop(0.5, '#f59e0b');
-    grad.addColorStop(1, '#0ea5e9');
+    grad.addColorStop(0, '#c94f42');
+    grad.addColorStop(0.5, '#e07a5f');
+    grad.addColorStop(1, '#5b9db8');
     g.fillStyle = grad;
-    g.fillRect(0, 0, 512, 128);
+    g.fillRect(0, 0, 512, 160);
+    // Illuminated warm paper marquee field with crimson-gold double frame
     g.fillStyle = '#fffdf7';
-    g.fillRect(10, 12, 492, 104);
-    g.strokeStyle = '#ff5c8a';
+    g.fillRect(10, 12, 492, 136);
+    g.strokeStyle = '#c94f42';
     g.lineWidth = 6;
-    g.strokeRect(14, 16, 484, 96);
+    g.strokeRect(16, 18, 480, 124);
+    g.strokeStyle = '#f59e0b';
+    g.lineWidth = 2.5;
+    g.strokeRect(23, 25, 466, 110);
+    // Decorative corner marquee stars
+    g.fillStyle = '#f59e0b';
+    for (const [sx, sy] of [[38, 42], [474, 42], [38, 118], [474, 118]]) {
+      g.beginPath(); g.arc(sx, sy, 6, 0, Math.PI * 2); g.fill();
+    }
+    // Bold iconic Japanese Center Gai title
     g.fillStyle = '#1e293b';
-    g.font = '900 44px "Hiragino Sans", "Noto Sans JP", sans-serif';
+    g.font = '900 46px "Hiragino Sans", "Noto Sans JP", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('渋谷センター街', 256, 54, 440);
-    g.fillStyle = '#ff5c8a';
+    g.fillText('渋谷センター街', 256, 66, 420);
+    g.fillStyle = '#c94f42';
     g.font = '900 18px sans-serif';
-    g.fillText('SHIBUYA CENTER-GAI · SHOPPING STREET', 256, 94, 440);
+    g.fillText('SHIBUYA CENTER-GAI · カフェ · 音楽 · グルメ', 256, 114, 420);
     cachedArchTex = new THREE.CanvasTexture(c);
     cachedArchTex.colorSpace = THREE.SRGBColorSpace;
     return cachedArchTex;
+  }
+
+  let cachedArchCrestTex = null;
+  function getCenterGaiCrestTexture() {
+    if (cachedArchCrestTex) return cachedArchCrestTex;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#1e293b';
+    g.fillRect(0, 0, 256, 64);
+    g.strokeStyle = '#ffd166';
+    g.lineWidth = 5;
+    g.strokeRect(4, 4, 248, 56);
+    g.fillStyle = '#ffd166';
+    g.font = '900 22px "Hiragino Sans", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('ようこそ センター街', 128, 33, 232);
+    cachedArchCrestTex = new THREE.CanvasTexture(c);
+    cachedArchCrestTex.colorSpace = THREE.SRGBColorSpace;
+    return cachedArchCrestTex;
+  }
+
+  let cachedScramblePlacardTex = null;
+  function getScramblePlacardTexture() {
+    if (cachedScramblePlacardTex) return cachedScramblePlacardTex;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 256, 64);
+    g.strokeStyle = '#0284c7';
+    g.lineWidth = 6;
+    g.strokeRect(4, 4, 248, 56);
+    g.fillStyle = '#0f172a';
+    g.font = '900 26px "Hiragino Sans", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('歩車分離 · 渋谷', 128, 34, 230);
+    cachedScramblePlacardTex = new THREE.CanvasTexture(c);
+    cachedScramblePlacardTex.colorSpace = THREE.SRGBColorSpace;
+    return cachedScramblePlacardTex;
   }
 
   // Shared geometries for ultra-fast mobile rendering
@@ -429,42 +483,58 @@
     pedHairs: [0x2d2424, 0x5c3a21, 0x1e293b, 0x8d5524, 0x4a3222].map((c) => Toon.toonMat(c))
   };
 
+  // Static prop batch collector used during populate() to turn ~3,400 repeated
+  // individual meshes into ~45 InstancedMeshes with 100% identical colliders/seats/props.
+  let staticBatch = null;
+  function beginStaticBatch() {
+    staticBatch = {
+      trees: [], flowers: [], planters: [], benches: [], guardrails: [],
+      postboxes: [], vendings: [], bikes: [], parasols: [], lamps: [],
+      bandLog: []
+    };
+  }
+  function logBandProp(kind, x, z) {
+    if (staticBatch) staticBatch.bandLog.push({ kind, x, z });
+  }
+
   function makeTree(x, z, isSakura, scale) {
+    const s = scale || 1.0;
+    addPropCollider({ type: 'circle', x, z, r: 0.55 * s, label: 'tree' });
+    if (staticBatch) {
+      staticBatch.trees.push({ x, z, isSakura: !!isSakura, s });
+      logBandProp('tree', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    const s = scale || 1.0;
     g.scale.setScalar(s);
     g.add(Toon.makeContactShadow(1.75, 0.65));
-
     const curb = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 1.15), MAT.brick);
     curb.position.y = 0.08;
     const dirt = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.92), MAT.soil);
     dirt.position.y = 0.09;
     g.add(curb, dirt);
-
     const trunk = new THREE.Mesh(GEO.trunk, MAT.trunk);
     trunk.position.y = 1.18;
     g.add(trunk);
-
     const m1 = isSakura ? MAT.sakura1 : MAT.leaf1;
     const m2 = isSakura ? MAT.sakura2 : MAT.leaf2;
     const m3 = isSakura ? MAT.sakura3 : MAT.leaf3;
-
-    const p1 = new THREE.Mesh(GEO.puffLg, m1);
-    p1.position.set(0, 2.95, 0);
-    const p2 = new THREE.Mesh(GEO.puffMd, m2);
-    p2.position.set(0.85, 2.55, 0.45);
-    const p3 = new THREE.Mesh(GEO.puffMd, m3);
-    p3.position.set(-0.82, 2.6, -0.35);
-    const p4 = new THREE.Mesh(GEO.puffSm, m2);
-    p4.position.set(0.1, 3.85, -0.2);
+    const p1 = new THREE.Mesh(GEO.puffLg, m1); p1.position.set(0, 2.95, 0);
+    const p2 = new THREE.Mesh(GEO.puffMd, m2); p2.position.set(0.85, 2.55, 0.45);
+    const p3 = new THREE.Mesh(GEO.puffMd, m3); p3.position.set(-0.82, 2.6, -0.35);
+    const p4 = new THREE.Mesh(GEO.puffSm, m2); p4.position.set(0.1, 3.85, -0.2);
     g.add(p1, p2, p3, p4);
     g.userData.propKind = 'tree';
-    addPropCollider({ type: 'circle', x, z, r: 0.55 * s, label: 'tree' });
     return g;
   }
 
   function makeFlowerCluster(x, z, seed) {
+    if (staticBatch) {
+      staticBatch.flowers.push({ x, z, seed });
+      logBandProp('flower', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     const bush = new THREE.Mesh(GEO.bush, seed % 2 === 0 ? MAT.leaf1 : MAT.leaf2);
@@ -482,6 +552,13 @@
   }
 
   function makePlanterBox(x, z, yaw, seed) {
+    registerStreetProp('planter', x, z, yaw);
+    addPropCollider({ type: 'box', x, z, w: 2.3, d: 0.95, yaw: yaw || 0, label: 'planter' });
+    if (staticBatch) {
+      staticBatch.planters.push({ x, z, yaw: yaw || 0, seed: seed || 0 });
+      logBandProp('planter', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
@@ -492,7 +569,6 @@
     const soil = new THREE.Mesh(GEO.planterSoil, MAT.soil);
     soil.position.y = 0.56;
     g.add(box, soil);
-    registerStreetProp('planter', x, z, yaw);
     for (let i = -1; i <= 1; i++) {
       const b = new THREE.Mesh(GEO.bush, (seed + i) % 2 === 0 ? MAT.leaf1 : MAT.leaf2);
       b.scale.set(0.82, 0.68, 0.72);
@@ -503,11 +579,17 @@
       g.add(fl);
     }
     g.userData.propKind = 'planter';
-    addPropCollider({ type: 'box', x, z, w: 2.3, d: 0.95, yaw: yaw || 0, label: 'planter' });
     return g;
   }
 
   function makePostbox(x, z, yaw) {
+    registerStreetProp('postbox', x, z, yaw);
+    addPropCollider({ type: 'circle', x, z, r: 0.36, label: 'postbox' });
+    if (staticBatch) {
+      staticBatch.postboxes.push({ x, z, yaw: yaw || 0 });
+      logBandProp('postbox', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
@@ -520,13 +602,17 @@
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.04), MAT.white);
     slot.position.set(0, 1.15, 0.24);
     g.add(body, cap, slot);
-    registerStreetProp('postbox', x, z, yaw);
     g.userData.propKind = 'postbox';
-    addPropCollider({ type: 'circle', x, z, r: 0.36, label: 'postbox' });
     return g;
   }
 
   function makeStreetLamp(x, z, yaw, bannerIdx) {
+    addPropCollider({ type: 'circle', x, z, r: 0.3, label: 'street lamp' });
+    if (staticBatch) {
+      staticBatch.lamps.push({ x, z, yaw: yaw || 0, bannerIdx });
+      logBandProp('lamp', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
@@ -543,14 +629,12 @@
     lampGlowMats.push(glowMat);
     const globe = new THREE.Mesh(GEO.lampGlobe, glowMat);
     globe.position.set(0, 4.35, 0.85);
-
     if (bannerIdx !== undefined && bannerIdx >= 0) {
       const flag = new THREE.Mesh(GEO.lampFlag, MAT.banners[bannerIdx % MAT.banners.length]);
       flag.position.set(0, 3.45, 0.34);
       flag.rotation.y = Math.PI / 2;
       g.add(flag);
     }
-
     const poolMat = new THREE.MeshBasicMaterial({
       map: getLampPoolTexture(),
       transparent: true,
@@ -564,63 +648,85 @@
     pool.position.set(0, 0.07, 0.5);
     g.add(base, pole, arm, shade, globe, pool);
     g.userData.propKind = 'lamp';
-    addPropCollider({ type: 'circle', x, z, r: 0.3, label: 'street lamp' });
     return g;
   }
 
-  function makeTrafficLight(x, z, yaw, phaseOffset) {
+  function makeTrafficLight(x, z, yaw, phaseOffset, isScramble) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
     g.add(Toon.makeContactShadow(0.6, 0.55));
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 5.4, 8), MAT.iron);
-    pole.position.y = 2.7;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 2.3), MAT.iron);
-    arm.position.set(0, 5.15, 1.1);
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 1.38), MAT.iron);
-    Toon.addOutline(box, 1.05, 0x0f172a);
-    box.position.set(0, 5.05, 1.65);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 5.6, 8), MAT.iron);
+    pole.position.y = 2.8;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 2.5), MAT.iron);
+    arm.position.set(0, 5.25, 1.18);
+    // Vehicle 3-aspect horizontal signal housing + hood visors
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 1.52), MAT.iron);
+    box.position.set(0, 5.15, 1.75);
 
     const redMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const yelMat = new THREE.MeshBasicMaterial({ color: 0x52525b });
     const grnMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-    const lensGeo = new THREE.SphereGeometry(0.13, 8, 6);
-    const lRed = new THREE.Mesh(lensGeo, redMat); lRed.position.set(0.17, 5.05, 1.25);
-    const lYel = new THREE.Mesh(lensGeo, yelMat); lYel.position.set(0.17, 5.05, 1.65);
-    const lGrn = new THREE.Mesh(lensGeo, grnMat); lGrn.position.set(0.17, 5.05, 2.05);
+    const pedRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const pedGrnMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const lensGeo = new THREE.SphereGeometry(0.135, 8, 6);
+    const lRed = new THREE.Mesh(lensGeo, redMat); lRed.position.set(0.18, 5.15, 1.28);
+    const lYel = new THREE.Mesh(lensGeo, yelMat); lYel.position.set(0.18, 5.15, 1.75);
+    const lGrn = new THREE.Mesh(lensGeo, grnMat); lGrn.position.set(0.18, 5.15, 2.22);
 
-    const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.68, 0.28), MAT.iron);
-    pedBox.position.set(0, 3.05, 0.22);
-    const pedLamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), grnMat);
-    pedLamp.position.set(0, 2.88, 0.36);
+    // Dual-aspect Japanese pedestrian signal box (Red standing / Green walking)
+    const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.82, 0.30), MAT.iron);
+    pedBox.position.set(0, 3.12, 0.24);
+    const pedRedLamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.06), pedRedMat);
+    pedRedLamp.position.set(0, 3.30, 0.39);
+    const pedGrnLamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.06), pedGrnMat);
+    pedGrnLamp.position.set(0, 2.94, 0.39);
 
-    g.add(pole, arm, box, lRed, lYel, lGrn, pedBox, pedLamp);
-    trafficSignals.push({ redMat, yelMat, grnMat, phase: phaseOffset || 0 });
+    g.add(pole, arm, box, lRed, lYel, lGrn, pedBox, pedRedLamp, pedGrnLamp);
+    if (isScramble) {
+      // Iconic Japanese Scramble Crossing (歩車分離) placard under the signal arm
+      const placard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.36, 1.38),
+        new THREE.MeshBasicMaterial({ map: getScramblePlacardTexture() })
+      );
+      placard.position.set(0.06, 4.56, 1.72);
+      g.add(placard);
+    }
+    trafficSignals.push({ redMat, yelMat, grnMat, pedRedMat, pedGrnMat, phase: phaseOffset || 0, isScramble: !!isScramble });
     g.userData.propKind = 'traffic';
     addPropCollider({ type: 'circle', x, z, r: 0.3, label: 'traffic light' });
     return g;
   }
 
   function makeGuardrail(x, z, yaw) {
+    addPropCollider({ type: 'box', x, z, w: 3.2, d: 0.22, yaw: yaw || 0, label: 'guardrail' });
+    if (staticBatch) {
+      staticBatch.guardrails.push({ x, z, yaw: yaw || 0 });
+      logBandProp('guardrail', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
-    const topRail = new THREE.Mesh(GEO.guardRail, MAT.guardWhite);
-    topRail.position.y = 0.78;
-    const midRail = new THREE.Mesh(GEO.guardRail, MAT.guardWhite);
-    midRail.position.y = 0.44;
+    const topRail = new THREE.Mesh(GEO.guardRail, MAT.guardWhite); topRail.position.y = 0.78;
+    const midRail = new THREE.Mesh(GEO.guardRail, MAT.guardWhite); midRail.position.y = 0.44;
     for (const px of [-1.45, 0, 1.45]) {
-      const p = new THREE.Mesh(GEO.guardPost, MAT.guardWhite);
-      p.position.set(px, 0.41, 0);
-      g.add(p);
+      const p = new THREE.Mesh(GEO.guardPost, MAT.guardWhite); p.position.set(px, 0.41, 0); g.add(p);
     }
     g.add(topRail, midRail);
     g.userData.propKind = 'guardrail';
-    addPropCollider({ type: 'box', x, z, w: 3.2, d: 0.22, yaw: yaw || 0, label: 'guardrail' });
     return g;
   }
 
   function makeCozyVendingMachine(x, z, yaw, colorHex) {
+    registerStreetProp('vending', x, z, yaw);
+    const [vx, vz] = localOffset(x, z, yaw, 0.3, 0);
+    addPropCollider({ type: 'box', x: vx, z: vz, w: 1.95, d: 0.85, yaw: yaw || 0, label: 'vending machine' });
+    if (staticBatch) {
+      staticBatch.vendings.push({ x, z, yaw: yaw || 0, colorHex: colorHex || 0xff6b6b });
+      logBandProp('vending', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
@@ -638,10 +744,7 @@
     const binLid = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.14, 0.50), Toon.toonMat(0x0ea5e9));
     binLid.position.set(0.88, 0.96, 0.05);
     g.add(body, glass, slot, bin, binLid);
-    registerStreetProp('vending', x, z, yaw);
     g.userData.propKind = 'vending';
-    const [vx, vz] = localOffset(x, z, yaw, 0.3, 0);
-    addPropCollider({ type: 'box', x: vx, z: vz, w: 1.95, d: 0.85, yaw: yaw || 0, label: 'vending machine' });
     return g;
   }
 
@@ -687,6 +790,13 @@
   }
 
   function makeParkBench(x, z, yaw) {
+    registerSeat(x, z, yaw, '벤치에 앉기');
+    addPropCollider({ type: 'box', x, z, w: 1.9, d: 0.6, yaw: yaw || 0, label: 'bench' });
+    if (staticBatch) {
+      staticBatch.benches.push({ x, z, yaw: yaw || 0 });
+      logBandProp('bench', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
@@ -699,13 +809,21 @@
     l1.position.set(-0.75, 0.24, 0);
     const l2 = l1.clone(); l2.position.x = 0.75;
     g.add(seat, back, l1, l2);
-    registerSeat(x, z, yaw, '벤치에 앉기');
     g.userData.propKind = 'bench';
-    addPropCollider({ type: 'box', x, z, w: 1.9, d: 0.6, yaw: yaw || 0, label: 'bench' });
     return g;
   }
 
   function makeCafeParasol(x, z, colorHex) {
+    for (const sx of [-0.92, 0.92]) {
+      registerSeat(x + sx, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2, '카페 의자에 앉기');
+      addPropCollider({ type: 'circle', x: x + sx, z, r: 0.3, label: 'cafe chair' });
+    }
+    addPropCollider({ type: 'circle', x, z, r: 0.72, label: 'cafe table' });
+    if (staticBatch) {
+      staticBatch.parasols.push({ x, z, colorHex: colorHex || 0xd98aa0 });
+      logBandProp('parasol', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.add(Toon.makeContactShadow(1.5, 0.55));
@@ -722,11 +840,8 @@
       const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.46, 8), MAT.wood);
       ch.position.set(sx, 0.23, 0);
       g.add(ch);
-      registerSeat(x + sx, z, sx > 0 ? -Math.PI / 2 : Math.PI / 2, '카페 의자에 앉기');
-      addPropCollider({ type: 'circle', x: x + sx, z, r: 0.3, label: 'cafe chair' });
     }
     g.userData.propKind = 'parasol';
-    addPropCollider({ type: 'circle', x, z, r: 0.72, label: 'cafe table' });
     return g;
   }
 
@@ -773,6 +888,13 @@
   }
 
   function makeBikeRack(x, z, yaw) {
+    registerStreetProp('bike', x, z, yaw);
+    addPropCollider({ type: 'box', x, z, w: 2.5, d: 0.95, yaw: yaw || 0, label: 'bike rack' });
+    if (staticBatch) {
+      staticBatch.bikes.push({ x, z, yaw: yaw || 0 });
+      logBandProp('bike', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
@@ -790,9 +912,7 @@
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.06), MAT.iron); bar.position.set(bx, 0.92, 0.35);
       g.add(w1, w2, frame, bar);
     }
-    registerStreetProp('bike', x, z, yaw);
     g.userData.propKind = 'bike';
-    addPropCollider({ type: 'box', x, z, w: 2.5, d: 0.95, yaw: yaw || 0, label: 'bike rack' });
     return g;
   }
 
@@ -800,24 +920,261 @@
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
+    // Upgraded multi-layered Shibuya Center Gai entrance arch (exact pillar positions sx=±3.6 & r=0.36 colliders!)
+    const steelMat = Toon.toonMat(0x334155);
+    const accentMat = Toon.toonMat(0xc94f42);
+    const glowTrimMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+    const plinthMat = Toon.toonMat(0x64748b);
     for (const sx of [-3.6, 3.6]) {
-      const p = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.28, 5.6, 10), 0xff5c8a, {}, 1.05);
-      p.position.set(sx, 2.8, 0);
-      g.add(p);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.72, 10), plinthMat);
+      base.position.set(sx, 0.36, 0);
+      const p = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.26, 5.7, 10), 0xc94f42, {}, 1.04);
+      p.position.set(sx, 3.05, 0);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.28, 10), glowTrimMat);
+      collar.position.set(sx, 4.35, 0);
+      g.add(base, p, collar);
     }
+    // Steel header truss beam + illuminated underside soffit + arched crest pediment
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.32, 0.62), steelMat);
+    truss.position.set(0, 4.62, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.26, 0.58), accentMat);
+    topBar.position.set(0, 6.48, 0);
     const sign = new THREE.Mesh(
-      new THREE.BoxGeometry(7.8, 1.65, 0.45),
+      new THREE.BoxGeometry(7.9, 1.78, 0.46),
       new THREE.MeshBasicMaterial({ map: getCenterGaiArchTexture() })
     );
     Toon.addOutline(sign, 1.03, 0x1e293b);
-    sign.position.set(0, 5.4, 0);
-    g.add(sign);
+    sign.position.set(0, 5.55, 0);
+    const crest = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.82, 0.36),
+      new THREE.MeshBasicMaterial({ map: getCenterGaiCrestTexture() })
+    );
+    crest.position.set(0, 6.96, 0);
+    // Warm marquee festoon light bar along underside of arch (1 draw call!)
+    const bulbBar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.14, 0.22), glowTrimMat);
+    bulbBar.position.set(0, 4.44, 0);
+    g.add(truss, topBar, sign, crest, bulbBar);
     g.userData.propKind = 'arch';
     for (const sx of [-3.6, 3.6]) {
       const [ax, az] = localOffset(x, z, yaw, sx, 0);
       addPropCollider({ type: 'circle', x: ax, z: az, r: 0.36, label: 'centergai arch pillar' });
     }
     return g;
+  }
+
+  // Flush all queued static repeated street props into InstancedMeshes (~45 draw calls instead of ~3,400!)
+  function flushStaticBatch(group) {
+    if (!staticBatch) return;
+    const b = staticBatch;
+    staticBatch = null;
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    const whiteToon = Toon.toonMat(0xffffff);
+    const whiteBasic = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const shadowGeo = new THREE.PlaneGeometry(1, 1);
+    const shadowMat = Toon.makeContactShadow(1, 0.58).material;
+
+    const addInst = (geo, mat, items, applyFn, withColor) => {
+      if (!items.length) return null;
+      const inst = new THREE.InstancedMesh(geo, mat, items.length);
+      for (let i = 0; i < items.length; i++) {
+        applyFn(items[i], i, dummy, col);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        if (withColor) inst.setColorAt(i, col);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (withColor && inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      group.add(inst);
+      return inst;
+    };
+
+    const placeLocal = (x, z, yaw, lx, ly, lz, rx, ry, rz, sx, sy, sz) => {
+      const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
+      dummy.position.set(x + lx * c + lz * s, ly, z - lx * s + lz * c);
+      dummy.rotation.set(rx || 0, (yaw || 0) + (ry || 0), rz || 0);
+      dummy.scale.set(sx !== undefined ? sx : 1, sy !== undefined ? sy : 1, sz !== undefined ? sz : 1);
+    };
+
+    // 1) Trees (curb, dirt, trunk, shadow, 3 foliage tiers -> 7 draw calls for ALL ~117 trees!)
+    if (b.trees.length) {
+      addInst(shadowGeo, shadowMat, b.trees, (t) => {
+        placeLocal(t.x, t.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 3.5 * t.s, 3.5 * t.s, 1);
+      });
+      addInst(new THREE.BoxGeometry(1.15, 0.16, 1.15), MAT.brick, b.trees, (t) => {
+        placeLocal(t.x, t.z, 0, 0, 0.08 * t.s, 0, 0, 0, 0, t.s, t.s, t.s);
+      });
+      addInst(new THREE.BoxGeometry(0.92, 0.18, 0.92), MAT.soil, b.trees, (t) => {
+        placeLocal(t.x, t.z, 0, 0, 0.09 * t.s, 0, 0, 0, 0, t.s, t.s, t.s);
+      });
+      addInst(GEO.trunk, MAT.trunk, b.trees, (t) => {
+        placeLocal(t.x, t.z, 0, 0, 1.18 * t.s, 0, 0, 0, 0, t.s, t.s, t.s);
+      });
+      addInst(GEO.puffLg, whiteToon, b.trees, (t) => {
+        placeLocal(t.x, t.z, 0, 0, 2.95 * t.s, 0, 0, 0, 0, t.s, t.s, t.s);
+        col.setHex(t.isSakura ? 0xe8a7b8 : 0x7fb98e);
+      }, true);
+      const mdEntries = [];
+      for (const t of b.trees) {
+        mdEntries.push({ x: t.x, z: t.z, s: t.s, ox: 0.85, oy: 2.55, oz: 0.45, hex: t.isSakura ? 0xf3c6c0 : 0xa8d5b5 });
+        mdEntries.push({ x: t.x, z: t.z, s: t.s, ox: -0.82, oy: 2.6, oz: -0.35, hex: t.isSakura ? 0xd98aa0 : 0x5f9e6e });
+      }
+      addInst(GEO.puffMd, whiteToon, mdEntries, (m) => {
+        placeLocal(m.x, m.z, 0, m.ox * m.s, m.oy * m.s, m.oz * m.s, 0, 0, 0, m.s, m.s, m.s);
+        col.setHex(m.hex);
+      }, true);
+      addInst(GEO.puffSm, whiteToon, b.trees, (t) => {
+        placeLocal(t.x, t.z, 0, 0.1 * t.s, 3.85 * t.s, -0.2 * t.s, 0, 0, 0, t.s, t.s, t.s);
+        col.setHex(t.isSakura ? 0xf3c6c0 : 0xa8d5b5);
+      }, true);
+    }
+
+    // 2) Flower clusters + Planter bushes & blooms combined (2 draw calls for ALL bushes + blooms!)
+    const flowerHexes = [0xd98aa0, 0xffd166, 0xffffff, 0xc8b6ff, 0x90e0ef];
+    const allBushes = [];
+    const allHeads = [];
+    for (const f of b.flowers) {
+      allBushes.push({ x: f.x, z: f.z, yaw: 0, lx: 0, ly: 0.25, lz: 0, sx: 1.3, sy: 0.65, sz: 1.2, hex: f.seed % 2 === 0 ? 0x7fb98e : 0xa8d5b5 });
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + f.seed;
+        allHeads.push({ x: f.x, z: f.z, yaw: 0, lx: Math.cos(ang) * 0.45, ly: 0.42 + (i % 2) * 0.08, lz: Math.sin(ang) * 0.45, hex: flowerHexes[(f.seed + i) % flowerHexes.length] });
+      }
+    }
+    for (const p of b.planters) {
+      for (let i = -1; i <= 1; i++) {
+        allBushes.push({ x: p.x, z: p.z, yaw: p.yaw, lx: i * 0.68, ly: 0.78, lz: 0, sx: 0.82, sy: 0.68, sz: 0.72, hex: (p.seed + i) % 2 === 0 ? 0x7fb98e : 0xa8d5b5 });
+        allHeads.push({ x: p.x, z: p.z, yaw: p.yaw, lx: i * 0.68 + 0.14, ly: 1.05, lz: 0.12, hex: flowerHexes[(p.seed + i + 4) % flowerHexes.length] });
+      }
+    }
+    addInst(GEO.bush, whiteToon, allBushes, (u) => {
+      placeLocal(u.x, u.z, u.yaw, u.lx, u.ly, u.lz, 0, 0, 0, u.sx, u.sy, u.sz);
+      col.setHex(u.hex);
+    }, true);
+    addInst(GEO.flowerHead, whiteToon, allHeads, (u) => {
+      placeLocal(u.x, u.z, u.yaw, u.lx, u.ly, u.lz);
+      col.setHex(u.hex);
+    }, true);
+
+    // 3) Planter boxes (brick box + soil -> 2 draw calls!)
+    if (b.planters.length) {
+      addInst(GEO.planterBox, MAT.brick, b.planters, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.29, 0); });
+      addInst(GEO.planterSoil, MAT.soil, b.planters, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.56, 0); });
+    }
+
+    // 4) Park benches (seat, back, legs -> 3 draw calls!)
+    if (b.benches.length) {
+      addInst(GEO.benchSeat, MAT.wood, b.benches, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.48, 0); });
+      addInst(GEO.benchBack, MAT.wood, b.benches, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.78, -0.24); });
+      const bLegs = [];
+      for (const p of b.benches) {
+        bLegs.push({ x: p.x, z: p.z, yaw: p.yaw, lx: -0.75 }, { x: p.x, z: p.z, yaw: p.yaw, lx: 0.75 });
+      }
+      addInst(GEO.benchLeg, MAT.iron, bLegs, (l) => { placeLocal(l.x, l.z, l.yaw, l.lx, 0.24, 0); });
+    }
+
+    // 5) Guardrails (rails + posts -> 2 draw calls!)
+    if (b.guardrails.length) {
+      const rails = [], posts = [];
+      for (const g of b.guardrails) {
+        rails.push({ x: g.x, z: g.z, yaw: g.yaw, ly: 0.78 }, { x: g.x, z: g.z, yaw: g.yaw, ly: 0.44 });
+        for (const px of [-1.45, 0, 1.45]) posts.push({ x: g.x, z: g.z, yaw: g.yaw, lx: px });
+      }
+      addInst(GEO.guardRail, MAT.guardWhite, rails, (r) => { placeLocal(r.x, r.z, r.yaw, 0, r.ly, 0); });
+      addInst(GEO.guardPost, MAT.guardWhite, posts, (p) => { placeLocal(p.x, p.z, p.yaw, p.lx, 0.41, 0); });
+    }
+
+    // 6) Postboxes (body, cap, slot -> 3 draw calls!)
+    if (b.postboxes.length) {
+      addInst(GEO.postBody, MAT.postRed, b.postboxes, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.72, 0); });
+      addInst(GEO.postCap, MAT.postRed, b.postboxes, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 1.42, 0); });
+      addInst(new THREE.BoxGeometry(0.32, 0.06, 0.04), MAT.white, b.postboxes, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 1.15, 0.24); });
+    }
+
+    // 7) Vending machines + recycle bins (5 draw calls!)
+    if (b.vendings.length) {
+      addInst(GEO.vendBody, whiteToon, b.vendings, (v) => {
+        placeLocal(v.x, v.z, v.yaw, 0, 1.05, 0);
+        col.setHex(v.colorHex);
+      }, true);
+      addInst(GEO.vendGlass, new THREE.MeshBasicMaterial({ map: getVendingTexture() }), b.vendings, (v) => {
+        placeLocal(v.x, v.z, v.yaw, 0, 1.32, 0.405);
+      });
+      addInst(new THREE.BoxGeometry(0.75, 0.28, 0.05), MAT.iron, b.vendings, (v) => {
+        placeLocal(v.x, v.z, v.yaw, 0, 0.42, 0.405);
+      });
+      addInst(GEO.binBody, MAT.white, b.vendings, (v) => {
+        placeLocal(v.x, v.z, v.yaw, 0.88, 0.46, 0.05);
+      });
+      addInst(new THREE.BoxGeometry(0.50, 0.14, 0.50), Toon.toonMat(0x0ea5e9), b.vendings, (v) => {
+        placeLocal(v.x, v.z, v.yaw, 0.88, 0.96, 0.05);
+      });
+    }
+
+    // 8) Bike racks (base, wheels, frames, bars -> 4 draw calls!)
+    if (b.bikes.length) {
+      const bikeCols = [0xef4444, 0x38bdf8, 0xf59e0b];
+      const whs = [], frms = [], bars = [];
+      for (const rk of b.bikes) {
+        for (let i = 0; i < 3; i++) {
+          const bx = -0.8 + i * 0.8;
+          whs.push({ x: rk.x, z: rk.z, yaw: rk.yaw, lx: bx, lz: -0.45 }, { x: rk.x, z: rk.z, yaw: rk.yaw, lx: bx, lz: 0.45 });
+          frms.push({ x: rk.x, z: rk.z, yaw: rk.yaw, lx: bx, hex: bikeCols[i] });
+          bars.push({ x: rk.x, z: rk.z, yaw: rk.yaw, lx: bx });
+        }
+      }
+      addInst(new THREE.BoxGeometry(2.5, 0.08, 0.75), MAT.ironLight, b.bikes, (rk) => { placeLocal(rk.x, rk.z, rk.yaw, 0, 0.04, 0); });
+      addInst(new THREE.TorusGeometry(0.28, 0.04, 6, 12), MAT.iron, whs, (w) => { placeLocal(w.x, w.z, w.yaw, w.lx, 0.3, w.lz, 0, Math.PI / 2, 0); });
+      addInst(new THREE.BoxGeometry(0.08, 0.42, 0.92), whiteToon, frms, (f) => {
+        placeLocal(f.x, f.z, f.yaw, f.lx, 0.58, 0);
+        col.setHex(f.hex);
+      }, true);
+      addInst(new THREE.BoxGeometry(0.45, 0.06, 0.06), MAT.iron, bars, (br) => { placeLocal(br.x, br.z, br.yaw, br.lx, 0.92, 0.35); });
+    }
+
+    // 9) Cafe parasols (pole, table, umbrella, chairs -> 4 draw calls!)
+    if (b.parasols.length) {
+      addInst(new THREE.CylinderGeometry(0.05, 0.06, 2.45, 8), MAT.wood, b.parasols, (p) => { placeLocal(p.x, p.z, 0, 0, 1.22, 0); });
+      addInst(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 12), MAT.white, b.parasols, (p) => { placeLocal(p.x, p.z, 0, 0, 0.78, 0); });
+      addInst(new THREE.ConeGeometry(1.55, 0.62, 10), whiteToon, b.parasols, (p) => {
+        placeLocal(p.x, p.z, 0, 0, 2.48, 0);
+        col.setHex(p.colorHex);
+      }, true);
+      const chairs = [];
+      for (const p of b.parasols) {
+        chairs.push({ x: p.x - 0.92, z: p.z }, { x: p.x + 0.92, z: p.z });
+      }
+      addInst(new THREE.CylinderGeometry(0.26, 0.22, 0.46, 8), MAT.wood, chairs, (c) => { placeLocal(c.x, c.z, 0, 0, 0.23, 0); });
+    }
+
+    // 10) Street lamps (base, pole, arm, shade, shared glowMat globe, shared poolMat pool, banner flags -> 7 draw calls!)
+    if (b.lamps.length) {
+      const sharedGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+      lampGlowMats.push(sharedGlowMat);
+      const sharedPoolMat = new THREE.MeshBasicMaterial({
+        map: getLampPoolTexture(),
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      lampPoolMats.push(sharedPoolMat);
+      addInst(GEO.lampBase, MAT.iron, b.lamps, (l) => { placeLocal(l.x, l.z, l.yaw, 0, 0.22, 0); });
+      addInst(GEO.lampPole, MAT.iron, b.lamps, (l) => { placeLocal(l.x, l.z, l.yaw, 0, 2.4, 0); });
+      addInst(GEO.lampArm, MAT.iron, b.lamps, (l) => { placeLocal(l.x, l.z, l.yaw, 0, 4.68, 0.42); });
+      addInst(GEO.lampShade, MAT.iron, b.lamps, (l) => { placeLocal(l.x, l.z, l.yaw, 0, 4.55, 0.85); });
+      addInst(GEO.lampGlobe, sharedGlowMat, b.lamps, (l) => { placeLocal(l.x, l.z, l.yaw, 0, 4.35, 0.85); });
+      addInst(new THREE.PlaneGeometry(10.5, 10.5), sharedPoolMat, b.lamps, (l) => {
+        placeLocal(l.x, l.z, l.yaw, 0, 0.07, 0.5, -Math.PI / 2, 0, 0);
+      });
+      const bannerHexes = [0xd96c75, 0x38bdf8, 0xf59e0b, 0x5f9e6e];
+      const flagged = b.lamps.filter((l) => l.bannerIdx !== undefined && l.bannerIdx >= 0);
+      addInst(GEO.lampFlag, whiteBasic, flagged, (l) => {
+        placeLocal(l.x, l.z, l.yaw, 0, 3.45, 0.34, 0, Math.PI / 2, 0);
+        col.setHex(bannerHexes[l.bannerIdx % bannerHexes.length]);
+      }, true);
+    }
+
+    return b.bandLog;
   }
 
   function makeBirdMesh(species) {
@@ -1149,6 +1506,8 @@
     const mapApi = window.ShibuyaMap;
     if (mapApi && mapApi.clearStaticColliders) mapApi.clearStaticColliders('props');
     cullChunks = new Map();
+    beginStaticBatch();
+    const addIf = (obj) => { if (obj) propGroup.add(obj); };
     const cleanData = mapApi && mapApi.getCleanRoads ? mapApi.getCleanRoads() : null;
     const vehRoads = cleanData ? cleanData.vehRoads : [];
     const walkRoads = cleanData ? cleanData.walkRoads : [];
@@ -1241,7 +1600,7 @@
       return out;
     }
 
-    // 1) Iconic Shibuya Scramble Crossing 4 Corner Traffic Lights
+    // 1) Iconic Shibuya Scramble Crossing 4 Corner Traffic Lights (all pedestrian lights green simultaneously!)
     const scrambleCorners = [
       { x: -16.2, z: -14.8, yaw: Math.PI * 0.25 },
       { x: 16.4, z: -15.2, yaw: -Math.PI * 0.25 },
@@ -1250,7 +1609,7 @@
     ];
     scrambleCorners.forEach((sc, idx) => {
       if (mapApi && mapApi.isPointClear(sc.x, sc.z, 1.0)) {
-        propGroup.add(makeTrafficLight(sc.x, sc.z, sc.yaw, idx % 2 === 0 ? 0 : 1));
+        propGroup.add(makeTrafficLight(sc.x, sc.z, sc.yaw, idx % 2 === 0 ? 0 : 1, true));
         occupied.push([sc.x, sc.z]);
       }
     });
@@ -1291,7 +1650,7 @@
       for (const [ox, oz] of offsets) {
         const px = x + ox, pz = z + oz;
         if (canPlace(px, pz, minClear, roadPad, clearMargin)) {
-          propGroup.add(make(px, pz));
+          addIf(make(px, pz));
           occupied.push([px, pz]);
           return true;
         }
@@ -1333,7 +1692,7 @@
         for (const c of segmentCandidates(seg, hw + 1.15, 1)) {
           if (c.len < 9.0) break;
           if (canPlace(c.x, c.z, 6.5, 0.2, 0.9)) {
-            propGroup.add(makeGuardrail(c.x, c.z, segYaw + Math.PI / 2));
+            addIf(makeGuardrail(c.x, c.z, segYaw + Math.PI / 2));
             occupied.push([c.x, c.z]);
             railCount++;
             placed = true;
@@ -1345,7 +1704,7 @@
         for (const c of segmentCandidates(seg, hw + 1.7, -1)) {
           if (canPlace(c.x, c.z, 10.0, 0.5, 0.9)) {
             const faceRoadYaw = Math.atan2(-c.nx * c.side, -c.nz * c.side);
-            propGroup.add(makeStreetLamp(c.x, c.z, faceRoadYaw, lampCount));
+            addIf(makeStreetLamp(c.x, c.z, faceRoadYaw, lampCount));
             occupied.push([c.x, c.z]);
             lampCount++;
             placed = true;
@@ -1364,7 +1723,7 @@
         if (c.len < 4) return false;
         if (canPlace(c.x, c.z, 8.8, 1.3, 1.35)) {
           const isSakura = (treeCount % 3 !== 0);
-          propGroup.add(makeTree(c.x, c.z, isSakura, 0.92 + (treeCount % 4) * 0.14));
+          addIf(makeTree(c.x, c.z, isSakura, 0.92 + (treeCount % 4) * 0.14));
           occupied.push([c.x, c.z]);
           treeCount++;
           return true;
@@ -1379,7 +1738,7 @@
     ];
     parkSpots.forEach(([px, pz], idx) => {
       if (canPlace(px, pz, 5.5, 1.2)) {
-        propGroup.add(makeTree(px, pz, idx % 2 === 0, 1.05 + (idx % 3) * 0.12));
+        addIf(makeTree(px, pz, idx % 2 === 0, 1.05 + (idx % 3) * 0.12));
         occupied.push([px, pz]);
       }
     });
@@ -1399,7 +1758,7 @@
     ];
     for (const [bx, bz, byaw] of heroBenches) {
       if (canPlace(bx, bz, 3.0, 0.8)) {
-        propGroup.add(makeParkBench(bx, bz, byaw));
+        addIf(makeParkBench(bx, bz, byaw));
         occupied.push([bx, bz]);
       }
     }
@@ -1413,8 +1772,8 @@
     ];
     for (const [kind, hx, hz, hyaw] of heroProps) {
       if (!canPlace(hx, hz, 3.0, 0.8)) continue;
-      if (kind === 'vending') propGroup.add(makeCozyVendingMachine(hx, hz, hyaw, 0xff6b6b));
-      else propGroup.add(makePostbox(hx, hz, hyaw));
+      if (kind === 'vending') addIf(makeCozyVendingMachine(hx, hz, hyaw, 0xff6b6b));
+      else addIf(makePostbox(hx, hz, hyaw));
       occupied.push([hx, hz]);
     }
 
@@ -1429,20 +1788,20 @@
         const faceRoadYaw = Math.atan2(-c.nx * c.side, -c.nz * c.side);
         const kind = furnCount % 7;
         if (kind === 0 || kind === 3) {
-          propGroup.add(makePlanterBox(c.x, c.z, faceRoadYaw, furnCount));
+          addIf(makePlanterBox(c.x, c.z, faceRoadYaw, furnCount));
         } else if (kind === 1) {
-          propGroup.add(makeCozyVendingMachine(c.x, c.z, faceRoadYaw, vendColors[furnCount % vendColors.length]));
+          addIf(makeCozyVendingMachine(c.x, c.z, faceRoadYaw, vendColors[furnCount % vendColors.length]));
         } else if (kind === 2) {
-          propGroup.add(makeParkBench(c.x, c.z, faceRoadYaw));
+          addIf(makeParkBench(c.x, c.z, faceRoadYaw));
         } else if (kind === 4) {
-          propGroup.add(makeBikeRack(c.x, c.z, faceRoadYaw));
+          addIf(makeBikeRack(c.x, c.z, faceRoadYaw));
         } else if (kind === 5 && busCount < 8 && (r.t === 'tertiary' || r.t === 'secondary')) {
           propGroup.add(makeBusShelter(c.x, c.z, faceRoadYaw));
           busCount++;
         } else if (kind === 6) {
-          propGroup.add(makePostbox(c.x, c.z, faceRoadYaw));
+          addIf(makePostbox(c.x, c.z, faceRoadYaw));
         } else {
-          propGroup.add(makeCafeParasol(c.x, c.z, parasolCols[furnCount % parasolCols.length]));
+          addIf(makeCafeParasol(c.x, c.z, parasolCols[furnCount % parasolCols.length]));
         }
         occupied.push([c.x, c.z]);
         furnCount++;
@@ -1458,9 +1817,9 @@
     ];
     plazaFurniture.forEach(([fx, fz, kind], idx) => {
       if (!canPlace(fx, fz, 3.6, 0.8)) return;
-      if (kind === 'parasol') propGroup.add(makeCafeParasol(fx, fz, parasolCols[idx % parasolCols.length]));
-      else if (kind === 'bench') propGroup.add(makeParkBench(fx, fz, idx * 0.9));
-      else propGroup.add(makePlanterBox(fx, fz, idx * 0.6, idx));
+      if (kind === 'parasol') addIf(makeCafeParasol(fx, fz, parasolCols[idx % parasolCols.length]));
+      else if (kind === 'bench') addIf(makeParkBench(fx, fz, idx * 0.9));
+      else addIf(makePlanterBox(fx, fz, idx * 0.6, idx));
       occupied.push([fx, fz]);
     });
 
@@ -1496,11 +1855,14 @@
       const fx = Math.cos(ang) * rad;
       const fz = 6 + Math.sin(ang) * rad;
       if (canPlace(fx, fz, 4.2, 1.1, 0.9)) {
-        propGroup.add(makeFlowerCluster(fx, fz, i));
+        addIf(makeFlowerCluster(fx, fz, i));
         occupied.push([fx, fz]);
         flowerCount++;
       }
     }
+
+    // Flush all queued static props into InstancedMeshes (massive draw-call reduction!)
+    const batchedBandLog = flushStaticBatch(propGroup) || [];
 
     // 7) Solo Flying & Plaza-Hopping Sparrows (참새) & Pigeons (비둘기)!
     // 10 solo soaring birds on wide varied individual loops across Shibuya!
@@ -1854,7 +2216,12 @@
     const keepFar = new Set(['tree', 'lamp', 'traffic', 'arch']);
     const bandCounts = {};
     let meshCount = 0;
-    propGroup.traverse((o) => { if (o.isMesh) meshCount++; });
+    propGroup.traverse((o) => { if (o.isMesh || o.isInstancedMesh) meshCount++; });
+    for (const item of batchedBandLog) {
+      const band = bandOf(item.x, item.z);
+      if (!bandCounts[item.kind]) bandCounts[item.kind] = [0, 0, 0, 0];
+      bandCounts[item.kind][band]++;
+    }
     for (const child of propGroup.children) {
       const kind = child.userData && child.userData.propKind;
       if (!kind) continue;
@@ -1926,21 +2293,44 @@
         }
       }
     }
+    // Animate Shibuya landmark dynamics (elevated station commuter train)
+    if (window.ShibuyaMap && window.ShibuyaMap.updateLandmarks) {
+      window.ShibuyaMap.updateLandmarks(dt, time);
+    }
+
     // Drift clouds gently
     for (const c of clouds) {
       c.mesh.position.x += c.speed * dt;
       if (c.mesh.position.x > 180) c.mesh.position.x = -180;
     }
 
-    // Cycle Tokyo Traffic Lights
+    // Cycle Tokyo Traffic Lights — Scramble Crossing runs authentic 1973
+    // synchronized all-pedestrian-green phase (all 4 corners ped green while all vehicles red!)
     const sigCycle = time % 12;
     for (const s of trafficSignals) {
-      const localT = (sigCycle + s.phase * 6) % 12;
-      const isGreen = localT < 5.2;
-      const isYellow = localT >= 5.2 && localT < 6.4;
-      s.grnMat.color.setHex(isGreen ? 0x22c55e : 0x1e293b);
-      s.yelMat.color.setHex(isYellow ? 0xfacc15 : 0x1e293b);
-      s.redMat.color.setHex(!isGreen && !isYellow ? 0xef4444 : 0x1e293b);
+      if (s.isScramble) {
+        const pedAllGreen = sigCycle < 4.8;
+        const pedBlink = sigCycle >= 4.8 && sigCycle < 6.0;
+        const blinkOn = Math.floor(time * 5) % 2 === 0;
+        const vehWindow = sigCycle >= 6.0;
+        const vehMyTurn = vehWindow && ((s.phase === 0 && sigCycle < 9.0) || (s.phase !== 0 && sigCycle >= 9.0));
+        const vehYel = vehMyTurn && ((s.phase === 0 && sigCycle >= 8.3) || (s.phase !== 0 && sigCycle >= 11.3));
+        const vehGrn = vehMyTurn && !vehYel;
+        s.grnMat.color.setHex(vehGrn ? 0x22c55e : 0x1e293b);
+        s.yelMat.color.setHex(vehYel ? 0xfacc15 : 0x1e293b);
+        s.redMat.color.setHex(!vehGrn && !vehYel ? 0xef4444 : 0x1e293b);
+        if (s.pedGrnMat) s.pedGrnMat.color.setHex(pedAllGreen || (pedBlink && blinkOn) ? 0x22c55e : 0x1e293b);
+        if (s.pedRedMat) s.pedRedMat.color.setHex(!pedAllGreen && !pedBlink ? 0xef4444 : 0x1e293b);
+      } else {
+        const localT = (sigCycle + s.phase * 6) % 12;
+        const isGreen = localT < 5.2;
+        const isYellow = localT >= 5.2 && localT < 6.4;
+        s.grnMat.color.setHex(isGreen ? 0x22c55e : 0x1e293b);
+        s.yelMat.color.setHex(isYellow ? 0xfacc15 : 0x1e293b);
+        s.redMat.color.setHex(!isGreen && !isYellow ? 0xef4444 : 0x1e293b);
+        if (s.pedGrnMat) s.pedGrnMat.color.setHex(isGreen ? 0x22c55e : 0x1e293b);
+        if (s.pedRedMat) s.pedRedMat.color.setHex(!isGreen ? 0xef4444 : 0x1e293b);
+      }
     }
 
     // Animate Solo Flying & Plaza-Hopping Sparrows / Pigeons!

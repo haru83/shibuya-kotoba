@@ -1086,20 +1086,29 @@
         g.lineWidth = Math.max(3.5, (r.w + 1.2) * scale);
         g.stroke();
       }
-      // Pass 2: Pedestrian / footway cobblestone walkways (Center-gai gets warm terracotta shopping street paving!)
+      // Pass 2: Pedestrian / footway cobblestone walkways (Center-gai gets intimate brick-interlock youth shopping paving!)
       for (const r of walkRoads) {
         const isCenterGai = r.name === '渋谷センター街';
         traceRoad(r);
         g.strokeStyle = isCenterGai
-          ? (isNight ? '#4a3d47' : '#e6cbb0')
+          ? (isNight ? '#3c313b' : '#cfa885')
           : (isNight ? '#394f55' : '#e8dac2');
         g.lineWidth = Math.max(2.4, Math.max(r.w, isCenterGai ? 6.6 : 3.6) * scale);
         g.stroke();
         if (isCenterGai) {
+          // Inner terracotta brick lane + contrasting stone border + transverse paver dashes
+          traceRoad(r);
+          g.strokeStyle = isNight ? '#4f3f4a' : '#e4c2a1';
+          g.lineWidth = Math.max(2.0, 5.4 * scale);
+          g.stroke();
           g.save();
-          g.setLineDash([4, 6]);
-          g.strokeStyle = isNight ? 'rgba(255,213,102,0.28)' : 'rgba(180,120,76,0.35)';
-          g.lineWidth = Math.max(2, 4.6 * scale);
+          g.setLineDash([2.5, 4.5]);
+          g.strokeStyle = isNight ? 'rgba(245, 200, 120, 0.30)' : 'rgba(148, 92, 54, 0.36)';
+          g.lineWidth = Math.max(1.8, 4.6 * scale);
+          g.stroke();
+          g.setLineDash([1.6, 5.4]);
+          g.strokeStyle = isNight ? 'rgba(255, 240, 210, 0.22)' : 'rgba(255, 250, 240, 0.55)';
+          g.lineWidth = Math.max(1.0, 0.55 * scale);
           g.stroke();
           g.restore();
         }
@@ -1233,32 +1242,86 @@
         g.restore();
       };
 
-      // 4 Perimeter Scramble Crosswalks + 2 Famous Diagonal Crosswalks!
-      paintZebra(-9.5, -10.5, 9.5, -10.5, 3.1); // North (QFRONT)
-      paintZebra(-9.5, 10.5, 9.5, 10.5, 3.1);   // South (Station/Hachiko)
-      paintZebra(-10.8, -8.8, -10.8, 8.8, 2.9); // West (109/Dogenzaka)
-      paintZebra(10.8, -8.8, 10.8, 8.8, 2.9);   // East (Jingudori)
-      paintZebra(-9.2, -9.2, 9.2, 9.2, 2.3);    // Diagonal NW-SE
-      paintZebra(-9.2, 9.2, 9.2, -9.2, 2.3);    // Diagonal SW-NE
+      // 5 Authentic Shibuya Scramble Crosswalks: 4 Perimeter + ONE Famous Diagonal Crosswalk (Hachiko Square SE <-> Media-Facade/Center-Gai NW)!
+      paintZebra(-9.8, -10.6, 9.8, -10.6, 3.2);  // North (Media-Facade / Center-Gai corner)
+      paintZebra(-9.8, 10.6, 9.8, 10.6, 3.2);    // South (Station / Hachiko Square)
+      paintZebra(-11.0, -9.0, -11.0, 9.0, 3.0);  // West (Dogenzaka / Fashion Tower)
+      paintZebra(11.0, -9.0, 11.0, 9.0, 3.0);    // East (Station Viaduct / Jingudori)
+      paintZebra(-10.8, -10.8, 10.8, 10.8, 3.1); // Iconic ONE Diagonal Crosswalk (NW <-> SE, ~31m)
+
+      // Crisp white vehicle stop lines (停止線) & crosswalk-ahead diamond markings (◇) on 5 approach arms
+      g.fillStyle = isNight ? 'rgba(241, 245, 249, 0.70)' : 'rgba(255, 253, 247, 0.90)';
+      g.fillRect(-5.6 * scale, -13.9 * scale, 5.4 * scale, 0.45 * scale); // North approach stop line
+      g.fillRect(0.2 * scale, 13.45 * scale, 5.4 * scale, 0.45 * scale);  // South approach stop line
+      g.fillRect(-14.2 * scale, 0.2 * scale, 0.45 * scale, 5.2 * scale);  // West approach stop line
+      g.fillRect(13.75 * scale, -5.4 * scale, 0.45 * scale, 5.2 * scale); // East approach stop line
+      // 5th arm (NW Center-Gai / Inokashira approach stop bar)
+      g.save();
+      g.translate(-12.6 * scale, -12.6 * scale);
+      g.rotate(Math.PI * 0.25);
+      g.fillRect(-2.4 * scale, -0.22 * scale, 4.8 * scale, 0.42 * scale);
+      g.restore();
+
+      // Japanese crosswalk-ahead diamond road markings (◇) on the 4 main avenues
+      g.strokeStyle = isNight ? 'rgba(241, 245, 249, 0.52)' : 'rgba(255, 253, 247, 0.78)';
+      g.lineWidth = Math.max(1.2, 0.22 * scale);
+      for (const [dx, dz, ang] of [[0, -16.8, 0], [0, 16.8, 0], [-16.8, 0, Math.PI / 2], [16.8, 0, Math.PI / 2]]) {
+        g.save();
+        g.translate(dx * scale, dz * scale);
+        g.rotate(ang);
+        g.beginPath();
+        g.moveTo(0, -1.35 * scale);
+        g.lineTo(0.65 * scale, 0);
+        g.lineTo(0, 1.35 * scale);
+        g.lineTo(-0.65 * scale, 0);
+        g.closePath();
+        g.stroke();
+        g.restore();
+      }
 
       // Crisp yellow Japanese tactile paving blocks (点字ブロック) at the 4 pedestrian corners!
-      g.fillStyle = isNight ? 'rgba(233, 180, 76, 0.52)' : '#e9b44c';
+      g.fillStyle = isNight ? 'rgba(233, 180, 76, 0.56)' : '#e9b44c';
       for (const [bx, bz] of [[-13.4, -13.2], [13.4, -13.2], [-13.4, 13.2], [13.4, 13.2]]) {
         g.fillRect((bx - 1.6) * scale, (bz - 0.55) * scale, 3.2 * scale, 1.1 * scale);
       }
       g.restore();
 
-      // Stepping-stone mosaic plaza circle at Hachiko Square!
+      // Detailed Granite & Sandstone Interlocking Paving Plaza at Hachiko Square!
       const hx = toPx(PEDESTRIAN_ZONES[1].x), hz = toPx(PEDESTRIAN_ZONES[1].z);
-      g.fillStyle = isNight ? '#354b52' : '#f4e6cf';
-      g.beginPath(); g.arc(hx, hz, PEDESTRIAN_ZONES[1].r * scale, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = isNight ? '#e0aa3e' : '#d4a373';
-      g.lineWidth = 3;
-      g.stroke();
-      g.beginPath(); g.arc(hx, hz, 7.5 * scale, 0, Math.PI * 2);
-      g.strokeStyle = isNight ? 'rgba(224,170,62,0.35)' : 'rgba(212,163,115,0.5)';
-      g.lineWidth = 2;
-      g.stroke();
+      const hr = PEDESTRIAN_ZONES[1].r * scale;
+      g.save();
+      g.translate(hx, hz);
+      g.fillStyle = isNight ? '#354b52' : '#f1e4ce';
+      g.beginPath(); g.arc(0, 0, hr, 0, Math.PI * 2); g.fill();
+      // Concentric interlocking granite paver bands
+      g.fillStyle = isNight ? '#3d555d' : '#e5d4b8';
+      g.beginPath(); g.arc(0, 0, 9.4 * scale, 0, Math.PI * 2); g.fill();
+      g.fillStyle = isNight ? '#344950' : '#f3e8d5';
+      g.beginPath(); g.arc(0, 0, 6.2 * scale, 0, Math.PI * 2); g.fill();
+      g.fillStyle = isNight ? '#445c64' : '#ddd0ba';
+      g.beginPath(); g.arc(0, 0, 3.0 * scale, 0, Math.PI * 2); g.fill();
+      // Radial paving spokes around Hachiko statue
+      g.strokeStyle = isNight ? 'rgba(224, 170, 62, 0.24)' : 'rgba(164, 136, 102, 0.38)';
+      g.lineWidth = Math.max(1.2, 0.16 * scale);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * 3.0 * scale, Math.sin(a) * 3.0 * scale);
+        g.lineTo(Math.cos(a) * hr, Math.sin(a) * hr);
+        g.stroke();
+      }
+      // Crisp outer granite curb ring + inner medallion rings
+      g.strokeStyle = isNight ? '#e0aa3e' : '#bfa07a';
+      g.lineWidth = Math.max(2.5, 0.45 * scale);
+      g.beginPath(); g.arc(0, 0, hr, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = isNight ? 'rgba(224,170,62,0.42)' : 'rgba(182,146,102,0.55)';
+      g.lineWidth = Math.max(1.5, 0.22 * scale);
+      g.beginPath(); g.arc(0, 0, 9.4 * scale, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(0, 0, 6.2 * scale, 0, Math.PI * 2); g.stroke();
+      // Yellow tactile guide strip leading from Hachiko Square toward Shibuya Station Hachiko Exit (east)
+      g.fillStyle = isNight ? 'rgba(233, 180, 76, 0.48)' : 'rgba(233, 180, 76, 0.85)';
+      g.fillRect(3.4 * scale, -0.45 * scale, 8.8 * scale, 0.9 * scale);
+      g.restore();
     }
 
     // 4) Building footprints (opaque fill on ground so road paint never
@@ -1313,6 +1376,129 @@
     }
 
     return c;
+  }
+
+  let stationTrainGroup = null;
+  let stationTrainWinMat = null;
+  let centerGaiLanternMat = null;
+  let scrambleScreenMats = [];
+  let stationTrainTime = 0;
+
+  // Shared procedural BufferGeometry builder (merges static landmark & street
+  // details by material so rich architecture adds minimal draw calls).
+  function createGeoBuilder() {
+    const pos = [];
+    const norm = [];
+    const uv = [];
+
+    function pushVert(x, y, z, nx, ny, nz, u, v) {
+      pos.push(x, y, z);
+      norm.push(nx, ny, nz);
+      uv.push(u, v);
+    }
+
+    function tri(ax, ay, az, bx, by, bz, cx, cy, cz, ua, va, ub, vb, uc, vc) {
+      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+      const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      pushVert(ax, ay, az, nx, ny, nz, ua || 0, va || 0);
+      pushVert(bx, by, bz, nx, ny, nz, ub || 0, vb || 0);
+      pushVert(cx, cy, cz, nx, ny, nz, uc || 0, vc || 0);
+    }
+
+    function quad(p0, p1, p2, p3, u0, v0, u1, v1) {
+      const a0 = u0 || 0, b0 = v0 || 0, a1 = u1 !== undefined ? u1 : 1, b1 = v1 !== undefined ? v1 : 1;
+      tri(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], a0, b0, a1, b0, a1, b1);
+      tri(p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], a0, b0, a1, b1, a0, b1);
+    }
+
+    function makeXform(cx, cy, cz, rx, ry, rz) {
+      const cX = Math.cos(rx || 0), sX = Math.sin(rx || 0);
+      const cY = Math.cos(ry || 0), sY = Math.sin(ry || 0);
+      const cZ = Math.cos(rz || 0), sZ = Math.sin(rz || 0);
+      return {
+        pt(x, y, z) {
+          const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+          const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+          const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+          return [cx + x3, cy + y3, cz + z2];
+        }
+      };
+    }
+
+    function box(cx, cy, cz, w, h, d, rx, ry, rz, uvScale) {
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+      const us = uvScale || 0.25;
+      const v = [
+        xf.pt(-hx, -hy, hz), xf.pt(hx, -hy, hz), xf.pt(hx, hy, hz), xf.pt(-hx, hy, hz),
+        xf.pt(hx, -hy, -hz), xf.pt(-hx, -hy, -hz), xf.pt(-hx, hy, -hz), xf.pt(hx, hy, -hz)
+      ];
+      quad(v[0], v[1], v[2], v[3], 0, 0, w * us, h * us);
+      quad(v[4], v[5], v[6], v[7], 0, 0, w * us, h * us);
+      quad(v[1], v[4], v[7], v[2], 0, 0, d * us, h * us);
+      quad(v[5], v[0], v[3], v[6], 0, 0, d * us, h * us);
+      quad(v[3], v[2], v[7], v[6], 0, 0, w * us, d * us);
+      quad(v[5], v[4], v[1], v[0], 0, 0, w * us, d * us);
+    }
+
+    function uvBox(cx, cy, cz, w, h, d, rx, ry, rz, u0, v0, u1, v1) {
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+      const v = [
+        xf.pt(-hx, -hy, hz), xf.pt(hx, -hy, hz), xf.pt(hx, hy, hz), xf.pt(-hx, hy, hz),
+        xf.pt(hx, -hy, -hz), xf.pt(-hx, -hy, -hz), xf.pt(-hx, hy, -hz), xf.pt(hx, hy, -hz)
+      ];
+      quad(v[0], v[1], v[2], v[3], u0, v0, u1, v1);
+      quad(v[4], v[5], v[6], v[7], u0, v0, u1, v1);
+      quad(v[1], v[4], v[7], v[2], u0, v0, u1, v1);
+      quad(v[5], v[0], v[3], v[6], u0, v0, u1, v1);
+      quad(v[3], v[2], v[7], v[6], u0, v0, u1, v1);
+      quad(v[5], v[4], v[1], v[0], u0, v0, u1, v1);
+    }
+
+    function uvPanel(cx, cy, cz, w, h, rx, ry, rz, u0, v0, u1, v1, doubleSided) {
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hx = w * 0.5, hy = h * 0.5;
+      const p0 = xf.pt(-hx, -hy, 0), p1 = xf.pt(hx, -hy, 0);
+      const p2 = xf.pt(hx, hy, 0), p3 = xf.pt(-hx, hy, 0);
+      quad(p0, p1, p2, p3, u0, v0, u1, v1);
+      if (doubleSided) quad(p1, p0, p3, p2, u0, v0, u1, v1);
+    }
+
+    function cyl(cx, cy, cz, rt, rb, h, segs, rx, ry, rz) {
+      const s = segs || 8;
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hy = h * 0.5;
+      const topC = xf.pt(0, hy, 0), botC = xf.pt(0, -hy, 0);
+      for (let i = 0; i < s; i++) {
+        const a0 = (i / s) * Math.PI * 2;
+        const a1 = ((i + 1) / s) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const b0 = xf.pt(c0 * rb, -hy, s0 * rb);
+        const b1 = xf.pt(c1 * rb, -hy, s1 * rb);
+        const t0 = xf.pt(c0 * rt, hy, s0 * rt);
+        const t1 = xf.pt(c1 * rt, hy, s1 * rt);
+        quad(b0, b1, t1, t0, i / s, 0, (i + 1) / s, 1);
+        if (rt > 0.001) tri(topC[0], topC[1], topC[2], t0[0], t0[1], t0[2], t1[0], t1[1], t1[2], 0.5, 0.5, 0, 0, 1, 0);
+        if (rb > 0.001) tri(botC[0], botC[1], botC[2], b1[0], b1[1], b1[2], b0[0], b0[1], b0[2], 0.5, 0.5, 0, 0, 1, 0);
+      }
+    }
+
+    function toGeometry() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(norm), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      return geo;
+    }
+
+    return { box, uvBox, uvPanel, cyl, quad, tri, toGeometry, get empty() { return pos.length === 0; } };
   }
 
   function makeCozySignTexture(title, sub, accentHex) {
@@ -1536,36 +1722,93 @@
     c.height = 320;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 512, 320);
-    grad.addColorStop(0, '#a8c8d8');
-    grad.addColorStop(0.5, '#e8dcc4');
-    grad.addColorStop(1, '#e5b7b0');
+    grad.addColorStop(0, '#5b9db8');
+    grad.addColorStop(0.5, '#d98d5f');
+    grad.addColorStop(1, '#d96c75');
     g.fillStyle = grad;
     g.fillRect(0, 0, 512, 320);
-    // Stylish Shibuya broadcast graphics
+    // Stylish Shibuya broadcast graphics (animated-look rings & scanlines)
     g.fillStyle = 'rgba(255,255,255,0.16)';
     g.beginPath(); g.arc(410, 90, 110, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.arc(90, 260, 85, 0, Math.PI * 2); g.fill();
-    // Header bar
+    g.fillStyle = 'rgba(15, 23, 42, 0.08)';
+    for (let y = 50; y < 270; y += 8) g.fillRect(0, y, 512, 2);
+    // Header bar (fictional Shibuya Vision — no real brands)
     g.fillStyle = '#0f172a';
     g.fillRect(0, 0, 512, 48);
     g.fillStyle = '#ffd166';
     g.font = '900 21px sans-serif';
     g.textAlign = 'center';
-    g.fillText('LIVE ● QFRONT SHIBUYA VISION', 256, 32, 430);
-    // Big vibrant Japanese broadcast title (generous 44px horizontal safe margin!)
+    g.fillText('LIVE ● 渋谷クロスビジョン · SHIBUYA VISION', 256, 31, 440);
+    // Big vibrant Japanese broadcast title
     g.fillStyle = '#ffffff';
     g.font = '900 54px "Hiragino Sans", "Noto Sans JP", sans-serif';
     g.textAlign = 'center';
-    g.fillText('渋谷スクランブル', 256, 150, 410);
+    g.fillText('渋谷スクランブル', 256, 148, 420);
     g.fillStyle = '#fef08a';
-    g.font = '900 26px sans-serif';
-    g.fillText('KOTOBA TOWN · TSUTAYA · 2F CAFE', 256, 218, 410);
+    g.font = '900 25px "Hiragino Sans", sans-serif';
+    g.fillText('カフェ · 音楽 · ファッション · 2F ラウンジ', 256, 214, 420);
     // Bottom news ticker
     g.fillStyle = '#1e293b';
-    g.fillRect(0, 274, 512, 46);
+    g.fillRect(0, 272, 512, 48);
     g.fillStyle = '#38bdf8';
     g.font = '900 18px "Hiragino Sans", sans-serif';
-    g.fillText('☀️ 渋谷快晴 · 15店舗でお店の人と話そう！', 256, 304, 410);
+    g.fillText('☀ 渋谷快晴 · 歩車分離 全方位スクランブル信号', 256, 302, 430);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeScrambleBillboardTexture(variant) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const specs = [
+      { bg1: '#1e3a5f', bg2: '#5b9db8', bar: '#ffd166', top: 'SHIBUYA TREND · SEASON COLLECTION', title: 'ファッション', sub: '新作スタイル · 渋谷通り', chip: '#d96c75' },
+      { bg1: '#4a1d3a', bg2: '#b85068', bar: '#fef08a', top: 'LIVE SOUND · 24H STUDIO', title: 'カラオケ · 音楽', sub: '最新ヒット · ライブ会場', chip: '#f59e0b' },
+      { bg1: '#1c3b2e', bg2: '#4f8a5f', bar: '#fde047', top: 'SHIBUYA ARCADE · PLAY NOW', title: 'ゲーム · 音楽', sub: '駅前エンタメ · センター街', chip: '#38bdf8' },
+      { bg1: '#5c2618', bg2: '#c96f5a', bar: '#ffe8a3', top: 'SHIBUYA GOURMET · OPEN DAILY', title: 'ラーメン · グルメ', sub: '名物一杯 · 喫茶 · 居酒屋', chip: '#f59e0b' },
+      { bg1: '#1e293b', bg2: '#3b5b6e', bar: '#84cc16', top: 'STATION INFO · 渋谷駅案内', title: 'カフェ · 書店', sub: '駅前ラウンジ · ハチ公口', chip: '#65a30d' }
+    ];
+    const sp = specs[variant % specs.length];
+    const grad = g.createLinearGradient(0, 0, 512, 256);
+    grad.addColorStop(0, sp.bg1);
+    grad.addColorStop(1, sp.bg2);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 256);
+    g.fillStyle = 'rgba(255,255,255,0.12)';
+    g.beginPath(); g.arc(430, 72, 92, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(76, 206, 70, 0, Math.PI * 2); g.fill();
+    // Subtle LED scanlines
+    g.fillStyle = 'rgba(0,0,0,0.10)';
+    for (let y = 40; y < 220; y += 6) g.fillRect(0, y, 512, 2);
+    // Header & ticker bands
+    g.fillStyle = '#0f172a';
+    g.fillRect(0, 0, 512, 38);
+    g.fillStyle = sp.chip;
+    g.fillRect(14, 9, 14, 20);
+    g.fillStyle = sp.bar;
+    g.font = '900 18px sans-serif';
+    g.textAlign = 'left';
+    g.fillText(sp.top, 38, 25, 456);
+    // Main bold Japanese billboard copy
+    g.textAlign = 'center';
+    g.fillStyle = '#ffffff';
+    g.font = '900 54px "Hiragino Sans", "Noto Sans JP", sans-serif';
+    g.fillText(sp.title, 256, 134, 444);
+    g.fillStyle = sp.bar;
+    g.font = '900 24px "Hiragino Sans", sans-serif';
+    g.fillText(sp.sub, 256, 192, 440);
+    // Bottom LED frame edge
+    g.fillStyle = '#0f172a';
+    g.fillRect(0, 224, 512, 32);
+    g.fillStyle = '#e2e8f0';
+    g.font = '800 15px sans-serif';
+    g.fillText('SHIBUYA CROSSING · SCRAMBLE MEDIA WALL', 256, 245, 440);
+    g.strokeStyle = '#334155';
+    g.lineWidth = 8;
+    g.strokeRect(4, 4, 504, 248);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -1582,10 +1825,13 @@
     g.fillRect(0, 0, 256, 26);
     g.fillRect(0, 230, 256, 26);
     g.fillStyle = '#d96c75';
-    g.font = '900 104px sans-serif';
+    g.font = '900 66px "Hiragino Sans", "Noto Sans JP", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('109', 128, 132, 224);
+    g.fillText('渋谷', 128, 108, 224);
+    g.fillStyle = '#4a3b32';
+    g.font = '900 32px sans-serif';
+    g.fillText('FASHION', 128, 174, 224);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.repeat.set(4, 1);
@@ -1600,9 +1846,9 @@
     const g = c.getContext('2d');
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, 512, 128);
-    g.fillStyle = '#84cc16'; // Iconic JR Yamanote Line lime green!
+    g.fillStyle = '#78b833'; // Commuter loop line fresh leaf green band
     g.fillRect(0, 82, 512, 46);
-    // JY20 Square Badge
+    // Station code badge (generic S20 — no real railway brand logo)
     g.fillStyle = '#ffffff';
     g.strokeStyle = '#65a30d';
     g.lineWidth = 8;
@@ -1611,14 +1857,155 @@
     g.fillStyle = '#1e293b';
     g.font = '900 26px sans-serif';
     g.textAlign = 'center';
-    g.fillText('JY20', 57, 54);
-    // Station Name
+    g.fillText('S20', 57, 54);
+    // Generic Shibuya Station Exit signage
     g.textAlign = 'left';
-    g.font = '900 44px "Hiragino Sans", "Noto Sans JP", sans-serif';
-    g.fillText('JR 渋谷駅', 114, 58);
+    g.font = '900 42px "Hiragino Sans", "Noto Sans JP", sans-serif';
+    g.fillText('渋谷駅 ハチ公口', 112, 58, 384);
     g.fillStyle = '#ffffff';
-    g.font = '900 26px sans-serif';
-    g.fillText('SHIBUYA STATION · YAMANOTE LINE', 24, 113, 468);
+    g.font = '900 24px sans-serif';
+    g.fillText('SHIBUYA STATION · HACHIKO EXIT', 24, 113, 468);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeHachikoPlaqueTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#3e3328';
+    g.fillRect(0, 0, 256, 128);
+    g.strokeStyle = '#c89b52';
+    g.lineWidth = 8;
+    g.strokeRect(6, 6, 244, 116);
+    g.fillStyle = '#cfa358';
+    for (const [rx, ry] of [[18, 18], [238, 18], [18, 110], [238, 110]]) {
+      g.beginPath(); g.arc(rx, ry, 4, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#f5dfb0';
+    g.font = '900 38px "Hiragino Sans", "Noto Sans JP", serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('忠犬ハチ公', 128, 52, 220);
+    g.fillStyle = '#d6b472';
+    g.font = '800 16px sans-serif';
+    g.fillText('HACHIKO · SHIBUYA 1948', 128, 94, 220);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeCenterGaiShopAtlasTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const cells = [
+      { title: 'カフェ', bg: '#fff3d6', frame: '#8d5524', accent: '#c97a4e', kind: 'cafe' },
+      { title: '音楽レコード', bg: '#e0f2fe', frame: '#1e3a5f', accent: '#38bdf8', kind: 'music' },
+      { title: 'ラーメン', bg: '#fef2f2', frame: '#7f1d1d', accent: '#c94f42', kind: 'ramen' },
+      { title: 'ファッション', bg: '#fdf2f8', frame: '#9d174d', accent: '#d96c75', kind: 'fashion' },
+      { title: 'ゲーム', bg: '#1e293b', frame: '#334155', accent: '#f59e0b', kind: 'arcade' },
+      { title: '書店 · 漫画', bg: '#fefce8', frame: '#713f12', accent: '#d97706', kind: 'books' },
+      { title: 'カラオケ', bg: '#1e1b3a', frame: '#4c1d95', accent: '#38bdf8', kind: 'karaoke' },
+      { title: 'クレープ', bg: '#fff7ed', frame: '#9a3412', accent: '#e07a5f', kind: 'crepe' }
+    ];
+    cells.forEach((cell, idx) => {
+      const col = idx % 4, row = Math.floor(idx / 4);
+      const x0 = col * 128, y0 = row * 128;
+      g.fillStyle = cell.bg;
+      g.fillRect(x0, y0, 128, 128);
+      // Warm interior window showcase silhouettes
+      g.fillStyle = cell.kind === 'arcade' || cell.kind === 'karaoke' ? '#2c3e58' : '#ffe8b8';
+      g.fillRect(x0 + 10, y0 + 36, 108, 78);
+      // Display goods shelves / racks inside showcase window
+      g.fillStyle = cell.accent;
+      for (let i = 0; i < 4; i++) {
+        g.fillRect(x0 + 18 + i * 24, y0 + 52 + (i % 2) * 12, 16, 48 - (i % 2) * 12);
+      }
+      g.fillStyle = 'rgba(255,255,255,0.28)';
+      g.beginPath(); g.moveTo(x0 + 10, y0 + 36); g.lineTo(x0 + 58, y0 + 36); g.lineTo(x0 + 10, y0 + 90); g.closePath(); g.fill();
+      // Header sign fascia
+      g.fillStyle = cell.frame;
+      g.fillRect(x0 + 4, y0 + 4, 120, 28);
+      g.fillStyle = '#fffdf7';
+      g.font = '900 18px "Hiragino Sans", "Noto Sans JP", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(cell.title, x0 + 64, y0 + 18, 110);
+      g.strokeStyle = cell.frame;
+      g.lineWidth = 4;
+      g.strokeRect(x0 + 2, y0 + 2, 124, 124);
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeCenterGaiBladeAtlasTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext('2d');
+    const items = [
+      ['カフェ', '#fffdf7', '#8d5524'], ['カラオケ', '#1e293b', '#ffd166'],
+      ['音楽', '#0284c7', '#ffffff'], ['ラーメン', '#b91c1c', '#fffdf7'],
+      ['ファッション', '#fce7f3', '#be185d'], ['ゲーム', '#1e3a5f', '#38bdf8'],
+      ['書店', '#fef3c7', '#78350f'], ['珈琲', '#4a2c17', '#fef3c7'],
+      ['居酒屋', '#7f1d1d', '#fde047'], ['雑貨', '#dcfce7', '#166534'],
+      ['クレープ', '#ffedd5', '#c2410c'], ['レコード', '#0f172a', '#f59e0b'],
+      ['写真', '#e0f2fe', '#0369a1'], ['古着', '#fef9c3', '#854d0e'],
+      ['喫茶', '#f5ebe0', '#5c3a21'], ['餃子', '#c94f42', '#ffffff']
+    ];
+    items.forEach(([word, bg, fg], idx) => {
+      const col = idx % 8, row = Math.floor(idx / 8);
+      const x0 = col * 64, y0 = row * 256;
+      g.fillStyle = bg;
+      g.fillRect(x0, y0, 64, 256);
+      g.strokeStyle = '#2d2424';
+      g.lineWidth = 4;
+      g.strokeRect(x0 + 2, y0 + 2, 60, 252);
+      g.fillStyle = fg;
+      g.font = '900 32px "Hiragino Sans", "Noto Sans JP", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const arr = Array.from(word);
+      const step = 220 / Math.max(1, arr.length);
+      arr.forEach((ch, ci) => {
+        g.fillText(ch, x0 + 32, y0 + 18 + step * (ci + 0.5));
+      });
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeCenterGaiAwningAtlasTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const bands = [
+      { c1: '#c94f42', c2: '#fffdf7', label: 'ラーメン · 食堂' },
+      { c1: '#5b9db8', c2: '#fffdf7', label: 'カフェ · 音楽' },
+      { c1: '#d96c75', c2: '#fffdf7', label: 'ファッション' },
+      { c1: '#5f9e6e', c2: '#fffdf7', label: '喫茶 · 雑貨' }
+    ];
+    bands.forEach((b, row) => {
+      const y0 = row * 64;
+      for (let i = 0; i < 16; i++) {
+        g.fillStyle = i % 2 === 0 ? b.c1 : b.c2;
+        g.fillRect(i * 32, y0, 32, 46);
+      }
+      g.fillStyle = b.c1;
+      g.fillRect(0, y0 + 44, 512, 20);
+      g.fillStyle = '#fffdf7';
+      g.font = '900 14px "Hiragino Sans", sans-serif';
+      g.textAlign = 'center';
+      g.fillText(b.label, 256, y0 + 59);
+    });
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -1654,60 +2041,104 @@
     // Solid heroes register colliders (109 turret, Hikarie base) — they
     // used to be walk-through because their host buildings were dropped.
     for (const spec of heroColliderSpecs()) addStaticCollider(spec);
-    // 1) QFRONT Iconic Curved Mega LED Screen — Pure Flush Curved Cylindrical Shell Hugging Real QFRONT Wall (z=-29)!
-    // ZERO flat-box corners poking through the screen, ZERO protruding dark planks at street level!
+    scrambleScreenMats = [];
+    stationTrainGroup = null;
+    stationTrainWinMat = null;
+
+    // 1) SCRAMBLE CROSSING VERTICAL AMPHITHEATRE — 6 Large Glowing Fictional Video Screens + Steel Frames
+    // Screen 1: Iconic Curved Mega LED Screen Hugging North Media-Facade Wall (z=-29, zero real brands)
     const qfrontGroup = new THREE.Group();
     qfrontGroup.position.set(-2.5, 0, -44.2);
     const qScreenTex = makeQfrontScreenTexture();
-    // Thin curved dark-navy backing shell cleanly behind the screen (radius 15.85, wider by 0.025 rad each side!)
+    const qScreenMat = new THREE.MeshBasicMaterial({ map: qScreenTex, side: THREE.FrontSide });
+    scrambleScreenMats.push(qScreenMat);
     const qBackShell = new THREE.Mesh(
-      new THREE.CylinderGeometry(15.85, 15.85, 14.2, 28, 1, true, -0.38, 0.76),
+      new THREE.CylinderGeometry(15.85, 15.85, 14.4, 28, 1, true, -0.39, 0.78),
       Toon.toonMat(0x1e293b, { side: THREE.FrontSide })
     );
     qBackShell.position.set(0, 12.2, 0);
-    // Curved glowing LED screen sits cleanly 0.25m IN FRONT of the curved backing (radius 16.10, FrontSide ONLY!)
     const qScreen = new THREE.Mesh(
       new THREE.CylinderGeometry(16.10, 16.10, 13.0, 28, 1, true, -0.35, 0.70),
-      new THREE.MeshBasicMaterial({ map: qScreenTex, side: THREE.FrontSide })
+      qScreenMat
     );
     qScreen.position.set(0, 12.2, 0);
-    // Sleek dark-steel top & bottom LED bezel rims matching exact arc
     const qBezelTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(16.16, 16.16, 0.55, 28, 1, true, -0.38, 0.76),
+      new THREE.CylinderGeometry(16.18, 16.18, 0.62, 28, 1, true, -0.39, 0.78),
       Toon.toonMat(0x0f172a, { side: THREE.FrontSide })
     );
-    qBezelTop.position.set(0, 18.95, 0);
+    qBezelTop.position.set(0, 19.0, 0);
     const qBezelBot = qBezelTop.clone();
-    qBezelBot.position.y = 5.45;
-    // Glowing 2F Starbucks panoramic window ribbon neatly nested directly under the bottom bezel!
+    qBezelBot.position.y = 5.42;
+    // Glowing 2F panoramic cafe window ribbon cleanly nested under the bottom bezel
     const qCafeWin = new THREE.Mesh(
-      new THREE.CylinderGeometry(16.02, 16.02, 2.35, 28, 1, true, -0.37, 0.74),
+      new THREE.CylinderGeometry(16.02, 16.02, 2.45, 28, 1, true, -0.37, 0.74),
       new THREE.MeshBasicMaterial({ color: 0xffe8a3, side: THREE.FrontSide })
     );
-    qCafeWin.position.set(0, 4.02, 0);
+    qCafeWin.position.set(0, 4.0, 0);
     qfrontGroup.add(qBackShell, qScreen, qBezelTop, qBezelBot, qCafeWin);
     worldGroup.add(qfrontGroup);
 
-    // 2) SHIBUYA 109 Iconic Cylindrical Tower — Positioned Cleanly at West Corner (-79.5, -24.5), ZERO Signboard Clipping!
+    // Screens 2..6: Surrounding 360° Scramble Crossing Video Billboards (all mounted >=6m flush on existing building walls)
+    const frameGeo = createGeoBuilder();
+    const mullionGeo = createGeoBuilder();
+    // Vertical glass mullions on 2F panoramic window + rooftop broadcast truss above Screen 1
+    for (let i = -3; i <= 3; i++) {
+      const ang = i * 0.11;
+      const mx = -2.5 + Math.sin(ang) * 16.08;
+      const mz = -44.2 + Math.cos(ang) * 16.08;
+      mullionGeo.box(mx, 4.0, mz, 0.14, 2.5, 0.18, 0, ang, 0);
+      frameGeo.box(mx, 20.1, mz, 0.22, 1.8, 0.22, 0, ang, 0);
+    }
+    frameGeo.box(-2.5, 21.0, -28.2, 11.4, 0.28, 0.35, 0, 0, 0);
+
+    const surroundingScreens = [
+      // Screen 2: North-east corner tall vertical companion screen on building 136691386
+      { x: 10.6, y: 12.2, z: -29.1, w: 6.4, h: 7.4, yaw: 0.34, variant: 4 },
+      // Screen 3: East-northeast lower mega billboard on building 116806281 facing SW into crossing
+      { x: 34.4, y: 11.4, z: -21.5, w: 11.4, h: 5.8, yaw: -Math.PI * 0.44, variant: 0 },
+      // Screen 4: East-northeast upper mega billboard stacked above Screen 3
+      { x: 34.4, y: 18.0, z: -21.5, w: 10.6, h: 5.2, yaw: -Math.PI * 0.44, variant: 1 },
+      // Screen 5: Northwest corner billboard on building 136690966 facing SE into crossing
+      { x: -23.1, y: 12.2, z: -20.4, w: 10.4, h: 5.6, yaw: Math.PI * 0.25, variant: 2 },
+      // Screen 6: Southwest corner billboard on building 60739635 facing NE into crossing
+      { x: -26.8, y: 13.0, z: 14.5, w: 11.0, h: 5.8, yaw: Math.PI * 0.62, variant: 3 }
+    ];
+    for (const sc of surroundingScreens) {
+      const tex = makeScrambleBillboardTexture(sc.variant);
+      const sMat = new THREE.MeshBasicMaterial({ map: tex });
+      scrambleScreenMats.push(sMat);
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.h), sMat);
+      const nx = Math.sin(sc.yaw), nz = Math.cos(sc.yaw);
+      panel.position.set(sc.x + nx * 0.36, sc.y, sc.z + nz * 0.36);
+      panel.rotation.y = sc.yaw;
+      worldGroup.add(panel);
+      // Dark steel backing box + top/bottom truss framing (batched into 1 mesh!)
+      frameGeo.box(sc.x, sc.y, sc.z, sc.w + 0.72, sc.h + 0.72, 0.58, 0, sc.yaw, 0);
+      frameGeo.box(sc.x + nx * 0.22, sc.y + sc.h * 0.5 + 0.48, sc.z + nz * 0.22, sc.w + 0.9, 0.26, 0.42, 0, sc.yaw, 0);
+      frameGeo.box(sc.x + nx * 0.22, sc.y - sc.h * 0.5 - 0.48, sc.z + nz * 0.22, sc.w + 0.9, 0.26, 0.42, 0, sc.yaw, 0);
+    }
+    worldGroup.add(new THREE.Mesh(frameGeo.toGeometry(), Toon.toonMat(0x1e293b)));
+    worldGroup.add(new THREE.Mesh(mullionGeo.toGeometry(), Toon.toonMat(0x334155)));
+
+    // 2) West Cylindrical Fashion Tower — Positioned Cleanly at West Corner (-79.5, -24.5), Batched Ribs/Rings
     const drumTex = make109DrumTexture();
-    const build109Turret = (x, z, r, h) => {
+    const buildFashionTurret = (x, z, r, h) => {
       const g = new THREE.Group();
       g.position.set(x, 0, z);
       const cyl = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(r, r * 1.02, h, 28), 0xfff5f8, {}, 1.02);
       cyl.position.y = h / 2;
       g.add(cyl);
+      const ribGeo = createGeoBuilder();
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.62, h - 3.2, 0.35), new THREE.MeshBasicMaterial({ color: 0x9fcddd }));
-        rib.position.set(Math.sin(a) * (r + 0.06), h * 0.48, Math.cos(a) * (r + 0.06));
-        rib.rotation.y = a;
-        g.add(rib);
+        ribGeo.box(Math.sin(a) * (r + 0.06), h * 0.48, Math.cos(a) * (r + 0.06), 0.62, h - 3.2, 0.35, 0, a, 0);
       }
+      g.add(new THREE.Mesh(ribGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0x9fcddd })));
+      const ringGeo = createGeoBuilder();
       for (const ry of [h * 0.35, h * 0.68]) {
-        const ring = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.16, r + 0.16, 0.36, 28), Toon.toonMat(0xd98a94));
-        ring.position.y = ry;
-        g.add(ring);
+        ringGeo.cyl(0, ry, 0, r + 0.16, r + 0.16, 0.36, 20, 0, 0, 0);
       }
+      g.add(new THREE.Mesh(ringGeo.toGeometry(), Toon.toonMat(0xd98a94)));
       const crown = new THREE.Mesh(
         new THREE.CylinderGeometry(r + 0.38, r + 0.38, 3.8, 32, 1, true),
         new THREE.MeshBasicMaterial({ map: drumTex, side: THREE.FrontSide })
@@ -1718,9 +2149,9 @@
       g.add(crown, cap);
       worldGroup.add(g);
     };
-    build109Turret(-79.5, -24.5, 5.4, 23.0);
+    buildFashionTurret(-79.5, -24.5, 5.4, 23.0);
 
-    // 3) SHIBUYA HIKARIE Iconic Stacked Offset Glass-Curtain Volumes (Nikken Sekkei style!)
+    // 3) East Stacked Offset Glass-Curtain Tower (exact existing footprint/collider at 96, 24)
     const hikarie = new THREE.Group();
     hikarie.position.set(96, 0, 24);
     const hikGlassTex1 = createArchetypeFacadeTexture('glass_tower', '#dbeafe', '#0284c7', '#7dd3fc', false);
@@ -1737,6 +2168,8 @@
       { w: 10.5, h: 6.0, d: 10.5, ox: -0.6, oz: 0.4, mat: hikMatCool, band: 0x7fa8bc }
     ];
     let cy = 0;
+    const hikBandGeo = createGeoBuilder();
+    const hikTerraceGeo = createGeoBuilder();
     for (const st of strata) {
       const box = new THREE.Mesh(
         new THREE.BoxGeometry(st.w, st.h, st.d),
@@ -1744,14 +2177,16 @@
       );
       Toon.addOutline(box, 1.015, 0x3b2f2f);
       box.position.set(st.ox, cy + st.h / 2, st.oz);
-      const glowBand = new THREE.Mesh(new THREE.BoxGeometry(st.w + 0.25, 0.5, st.d + 0.25), new THREE.MeshBasicMaterial({ color: st.band }));
-      glowBand.position.set(st.ox, cy + st.h - 0.32, st.oz);
-      const terraceGlow = new THREE.Mesh(new THREE.BoxGeometry(st.w + 0.16, 0.28, st.d + 0.16), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
-      terraceGlow.position.set(st.ox, cy + 0.25, st.oz);
-      hikarie.add(box, glowBand, terraceGlow);
+      hikBandGeo.box(st.ox, cy + st.h - 0.32, st.oz, st.w + 0.25, 0.5, st.d + 0.25);
+      hikTerraceGeo.box(st.ox, cy + 0.25, st.oz, st.w + 0.16, 0.28, st.d + 0.16);
+      hikarie.add(box);
       cy += st.h;
     }
-    const hikSignTex = makeCozySignTexture('渋谷ヒカリエ', 'SHIBUYA Hikarie', '#0284c7');
+    hikarie.add(
+      new THREE.Mesh(hikBandGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })),
+      new THREE.Mesh(hikTerraceGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }))
+    );
+    const hikSignTex = makeCozySignTexture('渋谷東タワー', 'SHIBUYA EAST TOWER', '#0284c7');
     const hikSign = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.5, 0.45), new THREE.MeshBasicMaterial({ map: hikSignTex }));
     Toon.addOutline(hikSign, 1.03, 0x1e293b);
     hikSign.position.set(-0.6, cy + 1.5, 5.2);
@@ -1759,46 +2194,501 @@
     hikarie.add(hikSign);
     worldGroup.add(hikarie);
 
-    // 4) Iconic JR SHIBUYA STATION Rooftop Architectural Crown cleanly ATOP Building 155538676 (Zero clipping!)
-    const jrGroup = new THREE.Group();
-    jrGroup.position.set(44.5, 6.6, 45.2);
-    jrGroup.rotation.y = -Math.PI * 0.22;
-    const jrBandTex = makeJrStationBandTexture();
-    const canopyRoof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(15.2, 0.55, 3.2), 0xf8fafc, {}, 1.02);
-    canopyRoof.position.set(0, 0.55, 0);
-    const limeBand = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.58, 3.35), new THREE.MeshBasicMaterial({ color: 0x7fae6d }));
-    limeBand.position.set(0, 0.2, 0);
-    const jrSign = new THREE.Mesh(
-      new THREE.BoxGeometry(14.6, 3.3, 0.45),
-      new THREE.MeshBasicMaterial({ map: jrBandTex })
-    );
-    Toon.addOutline(jrSign, 1.03, 0x3b2f2f);
-    jrSign.position.set(0, 2.65, 0);
-    for (const sx of [-5.2, 5.2]) {
-      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.1, 8), Toon.toonMat(0x475569));
-      strut.position.set(sx, 0.9, 0);
-      jrGroup.add(strut);
-    }
-    jrGroup.add(canopyRoof, limeBand, jrSign);
-    worldGroup.add(jrGroup);
+    // 4) SHIBUYA STATION SILHOUETTE + ELEVATED VIADUCT + COMMUTER TRAIN + GENERIC STATION TOWER BEHIND
+    buildStationComplex(worldGroup);
 
-    // 5) Distant Low-Poly Tokyo Skyline Horizon Ring (gives Hikarie & Scramble vistas rich urban depth!)
-    // Muted blue-grey and pushed out so it reads as unreachable backdrop
-    // beyond the hedge boundary, not as white walk-through buildings.
+    // 5) Distant Low-Poly Tokyo Skyline Horizon Ring (batched into 1 InstancedMesh; preserves playable-square guard!)
     const skyColors = [0xb9c9dd, 0xc3cfdd, 0xb4c4d6, 0xcdbfae, 0xaec6d8];
+    const validTowers = [];
     for (const tower of skylineTowerPlan(halfSize)) {
       // Never render a backdrop tower inside the playable square: it has
       // no collider, so it reads as a plain grey building blocking the
       // road that the player walks straight through.
       if (tower.intersectsPlayable) continue;
-      const bgTower = new THREE.Mesh(
-        new THREE.BoxGeometry(tower.w, tower.h, tower.d),
-        Toon.toonMat(skyColors[tower.index % skyColors.length])
+      validTowers.push(tower);
+    }
+    if (validTowers.length) {
+      const skyInst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        Toon.toonMat(0xffffff),
+        validTowers.length
       );
-      bgTower.position.set(tower.x, tower.h / 2 - 0.15, tower.z);
-      bgTower.rotation.y = tower.yaw;
-      bgTower.userData.isSkylineBackdrop = true;
-      worldGroup.add(bgTower);
+      const dummy = new THREE.Object3D();
+      const tmpCol = new THREE.Color();
+      validTowers.forEach((tower, idx) => {
+        dummy.position.set(tower.x, tower.h / 2 - 0.15, tower.z);
+        dummy.rotation.set(0, tower.yaw, 0);
+        dummy.scale.set(tower.w, tower.h, tower.d);
+        dummy.updateMatrix();
+        skyInst.setMatrixAt(idx, dummy.matrix);
+        tmpCol.setHex(skyColors[tower.index % skyColors.length]);
+        skyInst.setColorAt(idx, tmpCol);
+      });
+      skyInst.instanceMatrix.needsUpdate = true;
+      if (skyInst.instanceColor) skyInst.instanceColor.needsUpdate = true;
+      skyInst.userData.isSkylineBackdrop = true;
+      worldGroup.add(skyInst);
+    }
+  }
+
+  // Shibuya Station complex: layered station hall atop 155538676, elevated
+  // railway viaduct (x=63..73, y=8.4m) with V-shaped platform canopy, catenary
+  // gantries & overhead wires, animated 4-car generic commuter train, skywalk
+  // deck, and tall generic skyscraper silhouette inside existing solid 904652318.
+  function buildStationComplex(worldGroup) {
+    const steelDark = createGeoBuilder();
+    const steelLight = createGeoBuilder();
+    const concrete = createGeoBuilder();
+    const accentGreen = createGeoBuilder();
+    const warmLight = createGeoBuilder();
+    const glassPanels = createGeoBuilder();
+
+    // A) Station Building Upper Concourse & Layered Decks atop 155538676 (x∈[36..52], z∈[38..54], roof y=6.2)
+    concrete.box(44.2, 8.8, 45.6, 14.4, 5.2, 13.8);
+    // Layered concourse terrace cornice & projecting Hachiko Exit canopy
+    steelLight.box(44.2, 6.65, 45.6, 15.6, 0.45, 15.0);
+    steelLight.box(44.2, 11.45, 45.6, 15.4, 0.48, 14.6);
+    // Clerestory station skylight ridge + rooftop mechanical vents
+    steelDark.box(44.2, 12.4, 45.6, 9.6, 1.35, 7.6);
+    glassPanels.box(44.2, 12.35, 45.6, 9.8, 0.85, 7.8);
+    // Station hall wrap-around horizontal ribbon glazing
+    glassPanels.box(44.2, 8.95, 45.6, 14.62, 2.35, 14.02);
+    // Vertical steel window mullions on station upper facade
+    for (let ox = -6.0; ox <= 6.0; ox += 2.4) {
+      steelDark.box(44.2 + ox, 8.95, 38.55, 0.16, 2.5, 0.22);
+      steelDark.box(44.2 + ox, 8.95, 52.65, 0.16, 2.5, 0.22);
+    }
+    for (let oz = -5.4; oz <= 5.4; oz += 2.7) {
+      steelDark.box(36.9, 8.95, 45.6 + oz, 0.22, 2.5, 0.16);
+      steelDark.box(51.5, 8.95, 45.6 + oz, 0.22, 2.5, 0.16);
+    }
+    // Commuter green station fascia stripe
+    accentGreen.box(44.2, 6.95, 45.6, 15.72, 0.42, 15.12);
+
+    // Hachiko Exit signboard facing NW toward Hachiko Square & Scramble Crossing
+    const stBandTex = makeJrStationBandTexture();
+    const stSign = new THREE.Mesh(
+      new THREE.BoxGeometry(14.8, 3.2, 0.42),
+      new THREE.MeshBasicMaterial({ map: stBandTex })
+    );
+    Toon.addOutline(stSign, 1.03, 0x3b2f2f);
+    stSign.position.set(42.0, 9.5, 40.6);
+    stSign.rotation.y = -Math.PI * 0.24;
+    worldGroup.add(stSign);
+
+    // Elevated Enclosed Pedestrian Skywalk Deck spanning from Station Building (x=51) east to Viaduct/East Deck (x=76) at y=7.6m (completely overhead!)
+    concrete.box(63.2, 7.25, 46.0, 24.4, 0.55, 5.2);
+    steelLight.box(63.2, 10.05, 46.0, 24.6, 0.35, 5.5);
+    glassPanels.box(63.2, 8.65, 46.0, 24.0, 2.15, 4.9);
+    for (let sx = 53; sx <= 73; sx += 4.0) {
+      steelDark.box(sx, 8.65, 43.45, 0.18, 2.6, 0.22);
+      steelDark.box(sx, 8.65, 48.55, 0.18, 2.6, 0.22);
+    }
+
+    // B) Elevated Railway Viaduct Deck (x=63..73, y=8.4m, spanning N-S z=-48..122 over street!)
+    const vx = 68.0;
+    const vy = 8.4;
+    const zMin = -48, zMax = 122, vLen = zMax - zMin, vMid = (zMin + zMax) * 0.5;
+    // Main steel box-girder bridge deck + noise barrier side walls + ballast slab
+    steelDark.box(vx, vy - 0.55, vMid, 10.6, 1.1, vLen);
+    concrete.box(vx, vy + 0.12, vMid, 10.2, 0.28, vLen);
+    // Raised concrete/steel sound-barrier parapets along both sides of viaduct
+    steelLight.box(vx - 5.15, vy + 0.62, vMid, 0.32, 0.95, vLen);
+    steelLight.box(vx + 5.15, vy + 0.62, vMid, 0.32, 0.95, vLen);
+    // Commuter green bridge stripe along viaduct outer fascia (iconic elevated crossing look over street!)
+    accentGreen.box(vx - 5.34, vy - 0.52, vMid, 0.14, 0.42, vLen);
+    accentGreen.box(vx + 5.34, vy - 0.52, vMid, 0.14, 0.42, vLen);
+    // Steel vertical stiffener ribs along viaduct girder sides
+    for (let rz = zMin + 4; rz <= zMax - 4; rz += 6) {
+      steelDark.box(vx - 5.32, vy - 0.55, rz, 0.22, 1.05, 0.24);
+      steelDark.box(vx + 5.32, vy - 0.55, rz, 0.22, 1.05, 0.24);
+    }
+    // Twin elevated tracks (westbound track x=65.2, eastbound track x=70.8) — continuous steel rails + crossties
+    for (const tx of [65.2, 70.8]) {
+      steelDark.box(tx - 0.55, vy + 0.32, vMid, 0.10, 0.12, vLen);
+      steelDark.box(tx + 0.55, vy + 0.32, vMid, 0.10, 0.12, vLen);
+    }
+    for (let tz = zMin + 2; tz <= zMax - 2; tz += 2.2) {
+      concrete.box(65.2, vy + 0.24, tz, 1.8, 0.08, 0.26);
+      concrete.box(70.8, vy + 0.24, tz, 1.8, 0.08, 0.26);
+    }
+
+    // Viaduct cantilevered steel support brackets anchored strictly into EXISTING solid footprints (ZERO street piers!)
+    // 1) Anchored into 155538676 east roof edge (x=51.5, z=40..52)
+    for (const pz of [40.5, 51.5]) {
+      steelDark.box(57.5, 6.9, pz, 13.0, 0.55, 0.85, 0, 0, 0.14);
+      steelDark.box(51.4, 7.0, pz, 0.9, 1.8, 0.95);
+    }
+    // 2) Anchored into existing solid podium 904652318 (x∈[75..136], z∈[82..124], h=2.2)
+    for (const pz of [86, 102, 118]) {
+      concrete.box(76.2, 5.2, pz, 1.6, 6.2, 1.6);
+      steelDark.box(72.0, 7.8, pz, 9.6, 0.65, 1.1);
+    }
+    // 3) Anchored into existing solid building 116806281 east edge (x=60, z=-44..-16)
+    for (const pz of [-42, -28, -14]) {
+      steelDark.box(64.0, 7.7, pz, 8.8, 0.65, 1.0);
+    }
+
+    // C) Elevated Station Island Platform & V-Shaped Canopy Roof (z=22..78, y=8.5..13.2m)
+    const platZ0 = 22, platZ1 = 78, platLen = platZ1 - platZ0, platMid = (platZ0 + platZ1) * 0.5;
+    // Center island platform slab between the two tracks (x=68.0, width 3.4m)
+    concrete.box(vx, vy + 0.65, platMid, 3.4, 0.95, platLen);
+    // Yellow platform safety tactile edge strips
+    warmLight.box(vx - 1.56, vy + 1.15, platMid, 0.24, 0.06, platLen);
+    warmLight.box(vx + 1.56, vy + 1.15, platMid, 0.24, 0.06, platLen);
+    // V-shaped cantilevered platform canopy roof (two angled wings) + centerline support columns + warm fluorescent lights
+    steelLight.box(vx - 2.6, vy + 4.35, platMid, 5.4, 0.22, platLen + 2.0, 0, 0, -0.14);
+    steelLight.box(vx + 2.6, vy + 4.35, platMid, 5.4, 0.22, platLen + 2.0, 0, 0, 0.14);
+    steelDark.box(vx, vy + 4.02, platMid, 0.65, 0.42, platLen + 2.0);
+    warmLight.box(vx - 1.5, vy + 3.98, platMid, 0.34, 0.10, platLen - 4.0);
+    warmLight.box(vx + 1.5, vy + 3.98, platMid, 0.34, 0.10, platLen - 4.0);
+    for (let cz = platZ0 + 4; cz <= platZ1 - 4; cz += 9) {
+      steelDark.box(vx, vy + 2.55, cz, 0.38, 3.1, 0.38);
+    }
+    // Generic platform station nameplate hanging under canopy
+    const platSignTex = makeCozySignTexture('渋谷 SHIBUYA', '1・2番線 環状ホーム', '#65a30d');
+    const platSign = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.95, 3.4),
+      new THREE.MeshBasicMaterial({ map: platSignTex })
+    );
+    platSign.position.set(vx - 1.75, vy + 3.15, 44.0);
+    worldGroup.add(platSign);
+
+    // D) Overhead Catenary Steel H-Frame Gantries & Contact/Messenger Wires (10 portals along full viaduct)
+    for (let gz = zMin + 5; gz <= zMax - 5; gz += 17) {
+      steelDark.box(vx - 5.05, vy + 3.25, gz, 0.26, 6.0, 0.26);
+      steelDark.box(vx + 5.05, vy + 3.25, gz, 0.26, 6.0, 0.26);
+      steelDark.box(vx, vy + 6.1, gz, 10.5, 0.28, 0.24);
+      steelLight.box(vx, vy + 5.55, gz, 10.2, 0.12, 0.12);
+      // Insulator drop arms above both tracks
+      steelLight.box(65.2, vy + 5.45, gz, 0.14, 0.72, 0.14);
+      steelLight.box(70.8, vy + 5.45, gz, 0.14, 0.72, 0.14);
+    }
+    // Continuous overhead contact & messenger wires over both tracks
+    for (const tx of [65.2, 70.8]) {
+      steelDark.box(tx, vy + 5.08, vMid, 0.05, 0.05, vLen);
+      steelDark.box(tx, vy + 5.72, vMid, 0.04, 0.04, vLen);
+    }
+
+    // E) Tall Generic Station Skyscraper Silhouette Behind (strictly inside existing solid 904652318 [75..136, 82..124])
+    const tx = 104, tz = 103;
+    const tw = 24, td = 19, th = 54;
+    // Stepped lower & upper curtain-wall shaft (y=2.2..56.2m)
+    glassPanels.box(tx, 2.2 + th * 0.5, tz, tw, th, td);
+    // Horizontal floor spandrel bands + crisp vertical structural aluminum fins
+    for (let fy = 6; fy <= 54; fy += 4.5) {
+      steelLight.box(tx, fy, tz, tw + 0.35, 0.42, td + 0.35);
+    }
+    for (let fx = -tw * 0.45; fx <= tw * 0.45; fx += 4.0) {
+      steelDark.box(tx + fx, 2.2 + th * 0.5, tz - td * 0.5 - 0.14, 0.32, th, 0.28);
+      steelDark.box(tx + fx, 2.2 + th * 0.5, tz + td * 0.5 + 0.14, 0.32, th, 0.28);
+    }
+    for (let fz = -td * 0.42; fz <= td * 0.42; fz += 4.0) {
+      steelDark.box(tx - tw * 0.5 - 0.14, 2.2 + th * 0.5, tz + fz, 0.28, th, 0.32);
+      steelDark.box(tx + tw * 0.5 + 0.14, 2.2 + th * 0.5, tz + fz, 0.28, th, 0.32);
+    }
+    // Stepped observation roof deck & crown parapet (no real name!)
+    steelLight.box(tx, 57.6, tz, tw * 0.72, 2.8, td * 0.72);
+    steelDark.box(tx, 59.3, tz, tw * 0.76, 0.55, td * 0.76);
+    warmLight.box(tx, 56.3, tz, tw + 0.48, 0.36, td + 0.48);
+
+    // Flush batched static Station + Viaduct + Tower geometry (only 6 draw calls!)
+    worldGroup.add(
+      new THREE.Mesh(steelDark.toGeometry(), Toon.toonMat(0x334155)),
+      new THREE.Mesh(steelLight.toGeometry(), Toon.toonMat(0x94a3b8)),
+      new THREE.Mesh(concrete.toGeometry(), Toon.toonMat(0xd6d1c7)),
+      new THREE.Mesh(accentGreen.toGeometry(), new THREE.MeshBasicMaterial({ color: 0x78b833 })),
+      new THREE.Mesh(warmLight.toGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe8a3 })),
+      new THREE.Mesh(glassPanels.toGeometry(), Toon.toonMat(0x8bb8cc))
+    );
+
+    // F) Animated 4-Car Generic Commuter Train gliding on elevated track (x=65.2, y=8.95)
+    const trainGroup = new THREE.Group();
+    trainGroup.position.set(65.2, vy + 0.55, 48.0);
+    const bodyGeo = createGeoBuilder();
+    const stripeGeo = createGeoBuilder();
+    const winGeo = createGeoBuilder();
+    const darkGeo = createGeoBuilder();
+    const lampGeo = createGeoBuilder();
+
+    const carCount = 4;
+    const carLen = 10.6;
+    const carGap = 0.45;
+    const totalLen = carCount * carLen + (carCount - 1) * carGap;
+    for (let ci = 0; ci < carCount; ci++) {
+      const cz = -totalLen * 0.5 + carLen * 0.5 + ci * (carLen + carGap);
+      // Silver-aluminum commuter car shell
+      bodyGeo.box(0, 1.72, cz, 2.55, 2.55, carLen);
+      // Roof crown + AC units
+      bodyGeo.box(0, 3.12, cz, 2.25, 0.24, carLen - 0.4);
+      darkGeo.box(0, 3.36, cz - 1.6, 1.35, 0.32, 2.4);
+      darkGeo.box(0, 3.36, cz + 1.6, 1.35, 0.32, 2.4);
+      // Fresh leaf-green commuter horizontal livery stripes (generic, zero real brand logo)
+      stripeGeo.box(0, 1.15, cz, 2.61, 0.34, carLen + 0.02);
+      stripeGeo.box(0, 2.72, cz, 2.61, 0.16, carLen + 0.02);
+      // Side passenger windows + sliding doors
+      for (let wz = -carLen * 0.36; wz <= carLen * 0.36; wz += 2.35) {
+        winGeo.box(0, 1.98, cz + wz, 2.62, 0.92, 1.45);
+      }
+      // Underframe skirt + bogies
+      darkGeo.box(0, 0.32, cz, 2.22, 0.52, carLen - 0.6);
+      darkGeo.box(0, 0.18, cz - 3.2, 2.35, 0.44, 1.8);
+      darkGeo.box(0, 0.18, cz + 3.2, 2.35, 0.44, 1.8);
+      // Inter-car rubber gangway bellows
+      if (ci < carCount - 1) {
+        darkGeo.box(0, 1.62, cz + carLen * 0.5 + carGap * 0.5, 1.95, 2.1, carGap + 0.08);
+      }
+      // Diamond roof pantograph on cars 1 & 2 touching the overhead contact wire
+      if (ci === 1 || ci === 2) {
+        darkGeo.box(0, 3.72, cz - 0.35, 0.12, 0.85, 0.12, 0.42, 0, 0);
+        darkGeo.box(0, 3.72, cz + 0.35, 0.12, 0.85, 0.12, -0.42, 0, 0);
+        darkGeo.box(0, 4.18, cz, 1.35, 0.08, 0.22);
+      }
+      // Front & rear cab windshields + warm headlights
+      if (ci === 0 || ci === carCount - 1) {
+        const endSign = ci === 0 ? -1 : 1;
+        const endZ = cz + endSign * (carLen * 0.5 + 0.03);
+        winGeo.box(0, 2.02, endZ, 2.12, 1.05, 0.12);
+        stripeGeo.box(0, 1.15, endZ, 2.48, 0.36, 0.12);
+        lampGeo.box(-0.78, 0.82, endZ + endSign * 0.03, 0.34, 0.22, 0.08);
+        lampGeo.box(0.78, 0.82, endZ + endSign * 0.03, 0.34, 0.22, 0.08);
+      }
+    }
+
+    stationTrainWinMat = new THREE.MeshBasicMaterial({ color: 0x334e68 });
+    trainGroup.add(
+      new THREE.Mesh(bodyGeo.toGeometry(), Toon.toonMat(0xe2e8f0)),
+      new THREE.Mesh(stripeGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0x78b833 })),
+      new THREE.Mesh(winGeo.toGeometry(), stationTrainWinMat),
+      new THREE.Mesh(darkGeo.toGeometry(), Toon.toonMat(0x2d3748)),
+      new THREE.Mesh(lampGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }))
+    );
+    trainGroup.userData.isStationTrain = true;
+    worldGroup.add(trainGroup);
+    stationTrainGroup = trainGroup;
+  }
+
+  // Detailed 1948 Bronze Akita Hachiko Monument strictly inside existing r=2.0m collider
+  function buildHachikoMonument(pos) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, 0, pos.z);
+    g.add(Toon.makeContactShadow(2.4, 0.65));
+
+    const graniteDark = createGeoBuilder();
+    const graniteLight = createGeoBuilder();
+    const bronzeBody = createGeoBuilder();
+    const bronzeShiny = createGeoBuilder(); // polished shiny paws & muzzle from touching!
+
+    // Low touchable stone pedestal (~1.16m tall, max radius 1.88m <= 2.0m collider)
+    graniteDark.cyl(0, 0.12, 0, 1.82, 1.88, 0.24, 8);
+    graniteLight.cyl(0, 0.32, 0, 1.48, 1.56, 0.20, 8);
+    // Chamfered main granite plinth block (touchable waist height)
+    graniteLight.box(0, 0.72, 0, 1.52, 0.66, 1.72, 0, Math.PI * 0.48, 0);
+    graniteDark.box(0, 1.09, 0, 1.66, 0.14, 1.86, 0, Math.PI * 0.48, 0);
+
+    // Detailed sitting bronze Akita statue (faces Shibuya Station: yaw = Math.PI * 0.48)
+    const fy = Math.PI * 0.48;
+    const sinY = Math.sin(fy), cosY = Math.cos(fy);
+    const dogPt = (lx, ly, lz) => [lx * cosY + lz * sinY, 1.16 + ly, -lx * sinY + lz * cosY];
+    const addBronzePart = (builder, lx, ly, lz, w, h, d, rx, ry, rz) => {
+      const [wx, wy, wz] = dogPt(lx, ly, lz);
+      builder.box(wx, wy, wz, w, h, d, rx || 0, fy + (ry || 0), rz || 0);
+    };
+    const addBronzeCyl = (builder, lx, ly, lz, rt, rb, h, segs, rx, ry, rz) => {
+      const [wx, wy, wz] = dogPt(lx, ly, lz);
+      builder.cyl(wx, wy, wz, rt, rb, h, segs || 8, rx || 0, fy + (ry || 0), rz || 0);
+    };
+
+    // Sitting Akita torso (upright proud chest + sloping back toward sitting haunches)
+    addBronzeCyl(bronzeBody, 0, 0.56, -0.02, 0.27, 0.34, 0.72, 10, 0.30, 0, 0);
+    // Broad Akita chest
+    addBronzePart(bronzeBody, 0, 0.66, 0.20, 0.46, 0.46, 0.34, 0.16, 0, 0);
+    // Folded sitting hindquarters / haunches
+    addBronzePart(bronzeBody, 0, 0.24, -0.22, 0.54, 0.42, 0.52, -0.1, 0, 0);
+    addBronzeCyl(bronzeBody, -0.24, 0.24, -0.12, 0.14, 0.16, 0.42, 8, 0.65, 0, 0);
+    addBronzeCyl(bronzeBody, 0.24, 0.24, -0.12, 0.14, 0.16, 0.42, 8, 0.65, 0, 0);
+    // Rear paws tucked cleanly on pedestal
+    addBronzePart(bronzeBody, -0.24, 0.08, 0.08, 0.14, 0.11, 0.24);
+    addBronzePart(bronzeBody, 0.24, 0.08, 0.08, 0.14, 0.11, 0.24);
+    // Sturdy straight Akita front legs planted proudly forward
+    addBronzeCyl(bronzeBody, -0.17, 0.36, 0.30, 0.085, 0.095, 0.58, 8, -0.06, 0, 0);
+    addBronzeCyl(bronzeBody, 0.17, 0.36, 0.30, 0.085, 0.095, 0.58, 8, -0.06, 0, 0);
+    // POLISHED SHINY FRONT PAWS (worn gleaming golden-bronze from generations of visitors touching!)
+    addBronzePart(bronzeShiny, -0.17, 0.08, 0.38, 0.16, 0.12, 0.24);
+    addBronzePart(bronzeShiny, 0.17, 0.08, 0.38, 0.16, 0.12, 0.24);
+    addBronzePart(bronzeShiny, -0.17, 0.16, 0.33, 0.13, 0.12, 0.14);
+    addBronzePart(bronzeShiny, 0.17, 0.16, 0.33, 0.13, 0.12, 0.14);
+    // Neck ruff & classic leather-style bronze collar
+    addBronzeCyl(bronzeBody, 0, 0.94, 0.20, 0.20, 0.25, 0.26, 10, 0.18, 0, 0);
+    addBronzeCyl(bronzeShiny, 0, 0.89, 0.21, 0.24, 0.24, 0.07, 10, 0.18, 0, 0);
+    // Broad Akita head (slightly tilted up watching Shibuya Station!)
+    addBronzePart(bronzeBody, 0, 1.15, 0.28, 0.38, 0.34, 0.38, -0.12, 0, 0);
+    addBronzePart(bronzeBody, 0, 1.24, 0.26, 0.34, 0.16, 0.34, -0.10, 0, 0);
+    // POLISHED SHINY MUZZLE & SNOUT (gleaming warm golden-bronze contrast!)
+    addBronzePart(bronzeShiny, 0, 1.10, 0.53, 0.21, 0.18, 0.24, -0.08, 0, 0);
+    addBronzePart(bronzeShiny, 0, 1.15, 0.62, 0.11, 0.09, 0.08);
+    // Iconic Akita pointed ears: right ear alert & forward, left ear slightly bent/drooped (Hachiko's famous signature!)
+    addBronzeCyl(bronzeBody, 0.14, 1.38, 0.25, 0.02, 0.085, 0.24, 6, 0.24, 0, -0.18);
+    addBronzeCyl(bronzeBody, -0.15, 1.35, 0.27, 0.02, 0.085, 0.22, 6, 0.45, 0, 0.42);
+    // Thick curled Akita tail resting over the back haunches (3-segment curl)
+    addBronzeCyl(bronzeBody, 0, 0.40, -0.48, 0.08, 0.10, 0.34, 8, -0.75, 0, 0);
+    addBronzeCyl(bronzeBody, 0, 0.62, -0.49, 0.09, 0.085, 0.32, 8, 0.35, 0, 0);
+    addBronzeCyl(bronzeBody, 0.04, 0.68, -0.34, 0.065, 0.085, 0.24, 8, 1.25, 0, 0);
+
+    // Recessed bronze inscription plaque (忠犬ハチ公) on pedestal front face
+    const plaqueTex = makeHachikoPlaqueTexture();
+    const plaque = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.98, 0.46),
+      new THREE.MeshBasicMaterial({ map: plaqueTex })
+    );
+    const [px, py, pz] = dogPt(0, -0.44, 0.875);
+    plaque.position.set(px, py, pz);
+    plaque.rotation.y = fy;
+
+    g.add(
+      new THREE.Mesh(graniteDark.toGeometry(), Toon.toonMat(0x6b6760)),
+      new THREE.Mesh(graniteLight.toGeometry(), Toon.toonMat(0xc9c0b1)),
+      new THREE.Mesh(bronzeBody.toGeometry(), Toon.toonMat(0x5c4a38)),
+      new THREE.Mesh(bronzeShiny.toGeometry(), Toon.toonMat(0xd4a652, { emissive: 0x3a280a, emissiveIntensity: 0.24 })),
+      plaque
+    );
+    g.userData.isHachikoMonument = true;
+    return g;
+  }
+
+  // Center Gai (渋谷センター街): continuous small youth-culture shop row on BOTH sides
+  // of the narrow pedestrian lane, dense projecting sode-kanban blade signs, striped
+  // awnings & noren curtains, illuminated display windows, and overhead lantern strings.
+  // Every element sits flush on existing OSM building walls or overhead (y>=5.4m): ZERO new colliders!
+  function buildCenterGaiDetail(worldGroup) {
+    const shopGeo = createGeoBuilder();
+    const awningGeo = createGeoBuilder();
+    const bladeGeo = createGeoBuilder();
+    const trimGeo = createGeoBuilder();
+    const wireGeo = createGeoBuilder();
+    const lanternPositions = [];
+
+    // 4 real OSM building wall segments flanking the Center Gai pedestrian street
+    const wallRuns = [
+      { ax: -23.2, az: -29.3, bx: -49.8, bz: -55.9, skipPt: [-36.39, -42.71], skipR: 5.8 }, // SW wall (skips shop_ramen cleanly)
+      { ax: -7.6,  az: -29.7, bx: -21.1, bz: -43.1 }, // NE wall 1 (behind media facade)
+      { ax: -22.2, az: -44.2, bx: -28.9, bz: -49.6 }, // NE wall 2
+      { ax: -31.9, az: -52.0, bx: -48.5, bz: -69.0 }  // NE wall 3
+    ];
+
+    let shopIdx = 0;
+    let bladeIdx = 0;
+    for (const run of wallRuns) {
+      const dx = run.bx - run.ax, dz = run.bz - run.az;
+      const len = Math.hypot(dx, dz);
+      // Outward normal facing the Center Gai street centerline around (-26, -40)
+      let nx = -dz / len, nz = dx / len;
+      const midX = (run.ax + run.bx) * 0.5, midZ = (run.az + run.bz) * 0.5;
+      if (nx * (-26 - midX) + nz * (-40 - midZ) < 0) { nx = -nx; nz = -nz; }
+      const yaw = Math.atan2(nx, nz);
+
+      const bayW = 4.15;
+      const count = Math.max(1, Math.floor((len - 1.2) / bayW));
+      for (let i = 0; i < count; i++) {
+        const t = (i + 0.5) / count;
+        const cx = run.ax + dx * t;
+        const cz = run.az + dz * t;
+        if (run.skipPt && Math.hypot(cx - run.skipPt[0], cz - run.skipPt[1]) < run.skipR) continue;
+
+        // 1) Illuminated ground-floor small youth-culture shop display window & fascia (flush 0.14m proud)
+        const col = shopIdx % 4, row = Math.floor((shopIdx % 8) / 4);
+        const u0 = col * 0.25, u1 = (col + 1) * 0.25;
+        const v0 = 1 - (row + 1) * 0.5, v1 = 1 - row * 0.5;
+        shopGeo.uvPanel(cx + nx * 0.18, 1.85, cz + nz * 0.18, bayW - 0.34, 3.1, 0, yaw, 0, u0, v0, u1, v1, false);
+        // Dark storefront frame pilasters & sill
+        trimGeo.box(cx + nx * 0.10, 1.85, cz + nz * 0.10, bayW - 0.16, 3.3, 0.14, 0, yaw, 0);
+
+        // 2) Striped awning or hanging noren curtain (alternating for dense Shibuya lane character!)
+        const awBand = shopIdx % 4;
+        const av0 = 1 - (awBand + 1) * 0.25, av1 = 1 - awBand * 0.25;
+        if (shopIdx % 3 === 0) {
+          // Hanging noren cloth panels under timber eave
+          trimGeo.box(cx + nx * 0.42, 3.32, cz + nz * 0.42, bayW - 0.35, 0.12, 0.65, 0, yaw, 0);
+          awningGeo.uvPanel(cx + nx * 0.62, 2.86, cz + nz * 0.62, bayW - 0.62, 0.78, 0, yaw, 0, 0, av0, 1, av1, true);
+        } else {
+          // Angled striped canvas shop awning
+          awningGeo.uvBox(cx + nx * 0.52, 3.38, cz + nz * 0.52, bayW - 0.32, 0.12, 1.02, 0.32, yaw, 0, 0, av0, 1, av1);
+        }
+
+        // 3) Dense projecting vertical sode-kanban blade signs (2 per storefront at 2F & 3F!)
+        for (let tier = 0; tier < 2; tier++) {
+          const bCol = bladeIdx % 8, bRow = Math.floor((bladeIdx % 16) / 8);
+          const bu0 = bCol * 0.125, bu1 = (bCol + 1) * 0.125;
+          const bv0 = 1 - (bRow + 1) * 0.5, bv1 = 1 - bRow * 0.5;
+          const bY = tier === 0 ? 4.85 : 7.55;
+          const bH = tier === 0 ? 2.15 : 2.35;
+          const bOff = tier === 0 ? 0.88 : 1.02;
+          const signYaw = yaw + Math.PI * 0.5;
+          // Steel mounting bracket bar
+          trimGeo.box(cx + nx * (bOff * 0.5), bY + bH * 0.36, cz + nz * (bOff * 0.5), 0.08, 0.08, bOff, 0, yaw, 0);
+          trimGeo.box(cx + nx * (bOff * 0.5), bY - bH * 0.36, cz + nz * (bOff * 0.5), 0.08, 0.08, bOff, 0, yaw, 0);
+          // Double-sided glowing vertical blade signboard
+          bladeGeo.uvBox(cx + nx * bOff, bY, cz + nz * bOff, 0.92, bH, 0.16, 0, signYaw, 0, bu0, bv0, bu1, bv1);
+          bladeIdx++;
+        }
+        shopIdx++;
+      }
+    }
+
+    // 4) Overhead Center Gai Lantern / String-Light Spans (6 festoon spans high across the lane at y=5.5..6.0m)
+    const spanCenters = [
+      [-16.2, -29.8], [-21.5, -35.0], [-27.0, -40.4], [-32.5, -45.8], [-38.5, -51.6], [-44.5, -57.2]
+    ];
+    const perpX = 0.707, perpZ = -0.707; // perpendicular to NW-SE Center Gai axis
+    const halfSpan = 5.1;
+    for (const [sx, sz] of spanCenters) {
+      const lx = sx - perpX * halfSpan, lz = sz - perpZ * halfSpan;
+      const rx = sx + perpX * halfSpan, rz = sz + perpZ * halfSpan;
+      const spanYaw = Math.atan2(rx - lx, rz - lz);
+      wireGeo.box(sx, 5.82, sz, 0.05, 0.05, halfSpan * 2, 0, spanYaw, 0);
+      for (let k = 0; k < 7; k++) {
+        const u = (k + 0.5) / 7;
+        const px = lx + (rx - lx) * u;
+        const pz = lz + (rz - lz) * u;
+        const sag = Math.sin(u * Math.PI) * 0.55;
+        lanternPositions.push([px, 5.65 - sag, pz, k]);
+      }
+    }
+
+    const shopAtlas = makeCenterGaiShopAtlasTexture();
+    const awningAtlas = makeCenterGaiAwningAtlasTexture();
+    const bladeAtlas = makeCenterGaiBladeAtlasTexture();
+    worldGroup.add(
+      new THREE.Mesh(shopGeo.toGeometry(), new THREE.MeshBasicMaterial({ map: shopAtlas })),
+      new THREE.Mesh(awningGeo.toGeometry(), new THREE.MeshToonMaterial({ map: awningAtlas, gradientMap: Toon.getToonGradient(), side: THREE.DoubleSide })),
+      new THREE.Mesh(bladeGeo.toGeometry(), new THREE.MeshBasicMaterial({ map: bladeAtlas })),
+      new THREE.Mesh(trimGeo.toGeometry(), Toon.toonMat(0x2d2424)),
+      new THREE.Mesh(wireGeo.toGeometry(), Toon.toonMat(0x1e293b))
+    );
+
+    if (lanternPositions.length) {
+      centerGaiLanternMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const lInst = new THREE.InstancedMesh(
+        new THREE.SphereGeometry(0.22, 8, 6),
+        centerGaiLanternMat,
+        lanternPositions.length
+      );
+      const dummy = new THREE.Object3D();
+      const col = new THREE.Color();
+      const lCols = [0xffd166, 0xffe8a3, 0xe07a5f, 0xffd166, 0xf4a261, 0xffe8a3, 0xd96c75];
+      lanternPositions.forEach(([px, py, pz, k], idx) => {
+        dummy.position.set(px, py, pz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(0.85, 1.32, 0.85);
+        dummy.updateMatrix();
+        lInst.setMatrixAt(idx, dummy.matrix);
+        col.setHex(lCols[k % lCols.length]);
+        lInst.setColorAt(idx, col);
+      });
+      lInst.instanceMatrix.needsUpdate = true;
+      if (lInst.instanceColor) lInst.instanceColor.needsUpdate = true;
+      lInst.userData.isCenterGaiLanterns = true;
+      worldGroup.add(lInst);
     }
   }
 
@@ -2078,9 +2968,9 @@
         if (roofBoxFits(b, ax, az, w, 0.9, ang)) {
           signCount++;
           const pal = DISTRICT_PALETTE[dKey];
-          const rawLabel = (b.name || '渋谷').replace(/SHIBUYA/i, '109').trim();
-          const label = rawLabel.length > 9 ? rawLabel.slice(0, 9) : rawLabel;
-          const signTex = makeCozySignTexture(label, dKey.toUpperCase(), pal.accentHex);
+          const roofLabels = ['渋谷タワー', 'ファッション', '音楽館', 'カフェビル', '渋谷プラザ', '書店ビル', 'グルメ館', 'カラオケ'];
+          const label = roofLabels[(signCount - 1) % roofLabels.length];
+          const signTex = makeCozySignTexture(label, 'SHIBUYA DISTRICT', pal.accentHex);
           const sh = w * 0.36;
           const roofSign = new THREE.Mesh(
             new THREE.BoxGeometry(w, sh, 0.32),
@@ -2105,8 +2995,9 @@
       }
     }
 
-    // 2.5) Mount Iconic Real Shibuya Architectural Hero Landmarks (QFRONT, 109, Hikarie, JR Station)!
+    // 2.5) Mount Iconic Shibuya Architectural Hero Landmarks (Scramble Amphitheatre, Station Viaduct & Train, Center Gai Shop Row)
     buildHeroLandmarks(worldGroup);
+    buildCenterGaiDetail(worldGroup);
 
     // 2.6) 神宮通り arcade over the corridor cut through block 355250634:
     // a bridge slab + sign spanning the gap so the avenue reads as a
@@ -2175,23 +3066,9 @@
       worldGroup.add(posts);
     }
 
-    // 3) Iconic Cozy Hachiko Statue & Sakura Plaza (Hachiko Square!)
+    // 3) Iconic 1948 Bronze Akita Hachiko Statue & Pedestal (strictly inside existing r=2.0m collider!)
     const hachikoPos = resolveCollision(18, 46, 2.2);
-    const hachiGroup = new THREE.Group();
-    hachiGroup.position.set(hachikoPos.x, 0, hachikoPos.z);
-    hachiGroup.add(Toon.makeContactShadow(2.8, 0.7));
-    const ped = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(1.7, 2.0, 1.2, 12), 0xe6ccb2, {}, 1.04);
-    ped.position.y = 0.6;
-    hachiGroup.add(ped);
-    const bronzeDog = Toon.buildShibaCompanion3D();
-    bronzeDog.root.scale.setScalar(1.7);
-    bronzeDog.root.position.y = 1.2;
-    hachiGroup.add(bronzeDog.root);
-    const hSignTex = makeCozySignTexture('ハチ公広場', 'HACHIKO SQUARE', '#e07a5f');
-    const hSign = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.5), new THREE.MeshBasicMaterial({ map: hSignTex, side: THREE.DoubleSide }));
-    hSign.position.set(0, 4.1, 0);
-    hachiGroup.add(hSign);
-    worldGroup.add(hachiGroup);
+    worldGroup.add(buildHachikoMonument(hachikoPos));
     addStaticCollider({ type: 'circle', x: hachikoPos.x, z: hachikoPos.z, r: 2.0, label: 'hachiko pedestal' });
 
     // 4) Opt-In Challenge Gates (Subway Purge & Boss Arena — styled cleanly like Japanese torii/station signs!)
@@ -2392,6 +3269,32 @@
         m.material = [pair.roofMat, sideMat];
       }
     }
+    if (stationTrainWinMat && stationTrainWinMat.color) {
+      stationTrainWinMat.color.setHex(isNight ? 0xffe082 : 0x334e68);
+    }
+  }
+
+  // Smoothly animate the elevated commuter train gliding into Shibuya Station,
+  // pausing briefly at the platform, and departing along the viaduct.
+  function updateLandmarks(dt, time) {
+    if (!stationTrainGroup) return;
+    stationTrainTime = (time !== undefined ? time : stationTrainTime + (dt || 0.016));
+    const period = 24.0;
+    const phase = ((stationTrainTime % period) + period) % period;
+    // 0..9.5s: glide south into platform (-46 -> 48), 9.5..14.5s: station dwell at 48, 14.5..24s: depart south (48 -> 122)
+    let tz = 48.0;
+    if (phase < 9.5) {
+      const u = phase / 9.5;
+      const ease = 1 - Math.pow(1 - u, 2.2);
+      tz = -46 + (48 - -46) * ease;
+    } else if (phase < 14.5) {
+      tz = 48.0;
+    } else {
+      const u = (phase - 14.5) / 9.5;
+      const ease = Math.pow(u, 2.0);
+      tz = 48 + (122 - 48) * ease;
+    }
+    stationTrainGroup.position.z = tz;
   }
 
   function makeStripedAwningTexture(accentHex) {
@@ -3079,6 +3982,8 @@
       const plan = facadeDecorPlan(
         activeBuildings.length ? activeBuildings : (osmData ? osmData.buildings : []), shops);
 
+      const decoFrameGeo = createGeoBuilder();
+      const decoGlowGeo = createGeoBuilder();
       plan.awnings.forEach((cd, decoCount) => {
         const yaw = Math.atan2(cd.nx, cd.nz);
         const awW = Math.min(cd.len - 1.2, 7.0);
@@ -3092,22 +3997,17 @@
         aw.rotation.order = 'YXZ'; // tilt around the awning's own width axis
         aw.rotation.y = yaw;
         aw.rotation.x = 0.24;
-        // Lit storefront frame+glow at every distance (was <82m only,
-        // which left edge streets dark at night).
-        const frame = new THREE.Mesh(
-          new THREE.BoxGeometry(awW * 0.92, 2.6, 0.1),
-          Toon.toonMat(0x4a3b32)
-        );
-        frame.position.set(cd.mx + cd.nx * 0.12, 1.5, cd.mz + cd.nz * 0.12);
-        frame.rotation.y = yaw;
-        const glow = new THREE.Mesh(
-          new THREE.PlaneGeometry(awW * 0.84, 2.3),
-          new THREE.MeshBasicMaterial({ color: glowCols[decoCount % glowCols.length] })
-        );
-        glow.position.set(cd.mx + cd.nx * 0.19, 1.5, cd.mz + cd.nz * 0.19);
-        glow.rotation.y = yaw;
-        worldGroup.add(aw, frame, glow);
+        // Batched lit storefront frame+glow at every distance (saves ~78 draw calls!)
+        decoFrameGeo.box(cd.mx + cd.nx * 0.12, 1.5, cd.mz + cd.nz * 0.12, awW * 0.92, 2.6, 0.1, 0, yaw, 0);
+        decoGlowGeo.uvPanel(cd.mx + cd.nx * 0.19, 1.5, cd.mz + cd.nz * 0.19, awW * 0.84, 2.3, 0, yaw, 0, 0, 0, 1, 1, false);
+        worldGroup.add(aw);
       });
+      if (!decoFrameGeo.empty) {
+        worldGroup.add(
+          new THREE.Mesh(decoFrameGeo.toGeometry(), Toon.toonMat(0x4a3b32)),
+          new THREE.Mesh(decoGlowGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe8a3 }))
+        );
+      }
 
       plan.signs.forEach((cd, vertSignCount) => {
         const arch = pickArchetype(cd.b);
@@ -3138,6 +4038,7 @@
     buildWorldFromOsm,
     buildShopfronts,
     setTimeOfDayVisuals,
+    updateLandmarks,
     resolveCollision,
     isPointClear,
     isOnVehicularRoad,
