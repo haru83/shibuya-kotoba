@@ -1070,32 +1070,645 @@
     return el;
   }
 
-  // Canvas textures (strictly <= 512px)
-  function makeSignTexture(mainText, subText, bg, fg, border) {
-    const cv = document.createElement('canvas');
-    cv.width = 256;
-    cv.height = 128;
-    const ctx = cv.getContext('2d');
+  // Shared procedural geometry batcher (merges static props by material to keep draw calls low)
+  function createGeoBuilder() {
+    const pos = [];
+    const norm = [];
+    const uv = [];
+
+    function pushVert(x, y, z, nx, ny, nz, u, v) {
+      pos.push(x, y, z);
+      norm.push(nx, ny, nz);
+      uv.push(u, v);
+    }
+
+    function tri(ax, ay, az, bx, by, bz, cx, cy, cz, ua, va, ub, vb, uc, vc) {
+      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+      const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      pushVert(ax, ay, az, nx, ny, nz, ua || 0, va || 0);
+      pushVert(bx, by, bz, nx, ny, nz, ub || 0, vb || 0);
+      pushVert(cx, cy, cz, nx, ny, nz, uc || 0, vc || 0);
+    }
+
+    function quad(p0, p1, p2, p3, u0, v0, u1, v1) {
+      const a0 = u0 || 0, b0 = v0 || 0, a1 = u1 !== undefined ? u1 : 1, b1 = v1 !== undefined ? v1 : 1;
+      tri(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], a0, b0, a1, b0, a1, b1);
+      tri(p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], a0, b0, a1, b1, a0, b1);
+    }
+
+    function makeXform(cx, cy, cz, rx, ry, rz) {
+      const cX = Math.cos(rx || 0), sX = Math.sin(rx || 0);
+      const cY = Math.cos(ry || 0), sY = Math.sin(ry || 0);
+      const cZ = Math.cos(rz || 0), sZ = Math.sin(rz || 0);
+      return {
+        pt(x, y, z) {
+          const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+          const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+          const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+          return [cx + x3, cy + y3, cz + z2];
+        },
+        dir(x, y, z) {
+          const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+          const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+          const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+          const l = Math.hypot(x3, y3, z2) || 1;
+          return [x3 / l, y3 / l, z2 / l];
+        }
+      };
+    }
+
+    function box(cx, cy, cz, w, h, d, rx, ry, rz, uvScale) {
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+      const us = uvScale || 0.25;
+      const v = [
+        xf.pt(-hx, -hy, hz), xf.pt(hx, -hy, hz), xf.pt(hx, hy, hz), xf.pt(-hx, hy, hz),
+        xf.pt(hx, -hy, -hz), xf.pt(-hx, -hy, -hz), xf.pt(-hx, hy, -hz), xf.pt(hx, hy, -hz)
+      ];
+      quad(v[0], v[1], v[2], v[3], 0, 0, w * us, h * us);
+      quad(v[4], v[5], v[6], v[7], 0, 0, w * us, h * us);
+      quad(v[1], v[4], v[7], v[2], 0, 0, d * us, h * us);
+      quad(v[5], v[0], v[3], v[6], 0, 0, d * us, h * us);
+      quad(v[3], v[2], v[7], v[6], 0, 0, w * us, d * us);
+      quad(v[5], v[4], v[1], v[0], 0, 0, w * us, d * us);
+    }
+
+    function slopedBox(cx, y0, y1, cz, w0, d0, w1, d1, ry, uvScale) {
+      const xf = makeXform(cx, 0, cz, 0, ry || 0, 0);
+      const us = uvScale || 0.2;
+      const h = y1 - y0;
+      const hw0 = w0 * 0.5, hd0 = d0 * 0.5, hw1 = w1 * 0.5, hd1 = d1 * 0.5;
+      const b0 = xf.pt(-hw0, y0, hd0), b1 = xf.pt(hw0, y0, hd0);
+      const b2 = xf.pt(hw0, y0, -hd0), b3 = xf.pt(-hw0, y0, -hd0);
+      const t0 = xf.pt(-hw1, y1, hd1), t1 = xf.pt(hw1, y1, hd1);
+      const t2 = xf.pt(hw1, y1, -hd1), t3 = xf.pt(-hw1, y1, -hd1);
+      quad(b0, b1, t1, t0, 0, 0, w0 * us, h * us);
+      quad(b2, b3, t3, t2, 0, 0, w0 * us, h * us);
+      quad(b1, b2, t2, t1, 0, 0, d0 * us, h * us);
+      quad(b3, b0, t0, t3, 0, 0, d0 * us, h * us);
+      quad(t0, t1, t2, t3, 0, 0, w1 * us, d1 * us);
+    }
+
+    function cyl(cx, cy, cz, rt, rb, h, segs, rx, ry, rz) {
+      const s = segs || 8;
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hy = h * 0.5;
+      const slopeY = (rb - rt) / (h || 1);
+      const topC = xf.pt(0, hy, 0), botC = xf.pt(0, -hy, 0);
+      const nTop = xf.dir(0, 1, 0), nBot = xf.dir(0, -1, 0);
+      for (let i = 0; i < s; i++) {
+        const t0 = (i / s) * Math.PI * 2;
+        const t1 = ((i + 1) / s) * Math.PI * 2;
+        const s0 = Math.sin(t0), c0 = Math.cos(t0);
+        const s1 = Math.sin(t1), c1 = Math.cos(t1);
+        const b0 = xf.pt(rb * s0, -hy, rb * c0);
+        const b1 = xf.pt(rb * s1, -hy, rb * c1);
+        const u0 = xf.pt(rt * s0, hy, rt * c0);
+        const u1 = xf.pt(rt * s1, hy, rt * c1);
+        const n0 = xf.dir(s0, slopeY, c0);
+        const n1 = xf.dir(s1, slopeY, c1);
+        const uv0 = i / s, uv1 = (i + 1) / s;
+        pushVert(b0[0], b0[1], b0[2], n0[0], n0[1], n0[2], uv0, 0);
+        pushVert(b1[0], b1[1], b1[2], n1[0], n1[1], n1[2], uv1, 0);
+        pushVert(u1[0], u1[1], u1[2], n1[0], n1[1], n1[2], uv1, 1);
+        pushVert(b0[0], b0[1], b0[2], n0[0], n0[1], n0[2], uv0, 0);
+        pushVert(u1[0], u1[1], u1[2], n1[0], n1[1], n1[2], uv1, 1);
+        pushVert(u0[0], u0[1], u0[2], n0[0], n0[1], n0[2], uv0, 1);
+        if (rt > 0.001) {
+          pushVert(topC[0], topC[1], topC[2], nTop[0], nTop[1], nTop[2], 0.5, 0.5);
+          pushVert(u0[0], u0[1], u0[2], nTop[0], nTop[1], nTop[2], 0, 0);
+          pushVert(u1[0], u1[1], u1[2], nTop[0], nTop[1], nTop[2], 1, 0);
+        }
+        if (rb > 0.001) {
+          pushVert(botC[0], botC[1], botC[2], nBot[0], nBot[1], nBot[2], 0.5, 0.5);
+          pushVert(b1[0], b1[1], b1[2], nBot[0], nBot[1], nBot[2], 1, 0);
+          pushVert(b0[0], b0[1], b0[2], nBot[0], nBot[1], nBot[2], 0, 0);
+        }
+      }
+    }
+
+    function ellipsoid(cx, cy, cz, rx, ry, rz, wSegs, hSegs) {
+      const ws = wSegs || 8, hs = hSegs || 6;
+      for (let j = 0; j < hs; j++) {
+        const p0 = (j / hs) * Math.PI, p1 = ((j + 1) / hs) * Math.PI;
+        const sp0 = Math.sin(p0), cp0 = Math.cos(p0);
+        const sp1 = Math.sin(p1), cp1 = Math.cos(p1);
+        for (let i = 0; i < ws; i++) {
+          const t0 = (i / ws) * Math.PI * 2, t1 = ((i + 1) / ws) * Math.PI * 2;
+          const st0 = Math.sin(t0), ct0 = Math.cos(t0);
+          const st1 = Math.sin(t1), ct1 = Math.cos(t1);
+          const pt = (sp, cp, st, ct) => [cx + rx * sp * st, cy + ry * cp, cz + rz * sp * ct];
+          const nm = (sp, cp, st, ct) => {
+            const nx = (sp * st) / (rx || 1), ny = cp / (ry || 1), nz = (sp * ct) / (rz || 1);
+            const l = Math.hypot(nx, ny, nz) || 1;
+            return [nx / l, ny / l, nz / l];
+          };
+          const a = pt(sp0, cp0, st0, ct0), b = pt(sp1, cp1, st0, ct0);
+          const c = pt(sp1, cp1, st1, ct1), d = pt(sp0, cp0, st1, ct1);
+          const na = nm(sp0, cp0, st0, ct0), nb = nm(sp1, cp1, st0, ct0);
+          const nc = nm(sp1, cp1, st1, ct1), nd = nm(sp0, cp0, st1, ct1);
+          if (j > 0) {
+            pushVert(a[0], a[1], a[2], na[0], na[1], na[2], 0, 0);
+            pushVert(b[0], b[1], b[2], nb[0], nb[1], nb[2], 0, 1);
+            pushVert(c[0], c[1], c[2], nc[0], nc[1], nc[2], 1, 1);
+          }
+          if (j < hs - 1) {
+            pushVert(a[0], a[1], a[2], na[0], na[1], na[2], 0, 0);
+            pushVert(c[0], c[1], c[2], nc[0], nc[1], nc[2], 1, 1);
+            pushVert(d[0], d[1], d[2], nd[0], nd[1], nd[2], 1, 0);
+          }
+        }
+      }
+    }
+
+    function strut(p0, p1, thick) {
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+      const len = Math.hypot(dx, dy, dz);
+      if (len < 0.001) return;
+      const ux = dx / len, uy = dy / len, uz = dz / len;
+      let px = 0, py = 1, pz = 0;
+      if (Math.abs(uy) > 0.92) { px = 1; py = 0; pz = 0; }
+      let sx = uy * pz - uz * py, sy = uz * px - ux * pz, sz = ux * py - uy * px;
+      const sl = Math.hypot(sx, sy, sz) || 1;
+      sx /= sl; sy /= sl; sz /= sl;
+      const tx = uy * sz - uz * sy, ty = uz * sx - ux * sz, tz = ux * sy - uy * sx;
+      const r = thick * 0.5;
+      const ring = (x, y, z) => [
+        [x + (sx + tx) * r, y + (sy + ty) * r, z + (sz + tz) * r],
+        [x + (-sx + tx) * r, y + (-sy + ty) * r, z + (-sz + tz) * r],
+        [x + (-sx - tx) * r, y + (-sy - ty) * r, z + (-sz - tz) * r],
+        [x + (sx - tx) * r, y + (sy - ty) * r, z + (sz - tz) * r]
+      ];
+      const a = ring(p0[0], p0[1], p0[2]);
+      const b = ring(p1[0], p1[1], p1[2]);
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        quad(a[i], a[j], b[j], b[i], 0, 0, 1, 1);
+      }
+      quad(a[0], a[3], a[2], a[1], 0, 0, 1, 1);
+      quad(b[0], b[1], b[2], b[3], 0, 0, 1, 1);
+    }
+
+    function signQuad(cx, cy, cz, w, h, facing, u0, v0, u1, v1) {
+      const hw = w * 0.5, hh = h * 0.5;
+      if (facing === '+z') {
+        quad([cx - hw, cy - hh, cz], [cx + hw, cy - hh, cz], [cx + hw, cy + hh, cz], [cx - hw, cy + hh, cz], u0, v0, u1, v1);
+      } else if (facing === '-z') {
+        quad([cx + hw, cy - hh, cz], [cx - hw, cy - hh, cz], [cx - hw, cy + hh, cz], [cx + hw, cy + hh, cz], u0, v0, u1, v1);
+      } else if (facing === '+x') {
+        quad([cx, cy - hh, cz + hw], [cx, cy - hh, cz - hw], [cx, cy + hh, cz - hw], [cx, cy + hh, cz + hw], u0, v0, u1, v1);
+      } else {
+        quad([cx, cy - hh, cz - hw], [cx, cy - hh, cz + hw], [cx, cy + hh, cz + hw], [cx, cy + hh, cz - hw], u0, v0, u1, v1);
+      }
+    }
+
+    function count() { return pos.length; }
+
+    function build() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(norm), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      return geo;
+    }
+
+    return { tri, quad, box, slopedBox, cyl, ellipsoid, strut, signQuad, count, build };
+  }
+
+  function addBuiltMesh(parent, builder, mat) {
+    if (!builder || builder.count() === 0) return null;
+    const m = new THREE.Mesh(builder.build(), mat);
+    parent.add(m);
+    return m;
+  }
+
+  // UV helper for pixel rect (px, py, pw, ph) inside W x H canvas
+  function uvCell(px, py, pw, ph, W, H) {
+    const epsX = 1 / W, epsY = 1 / H;
+    return [
+      px / W + epsX,
+      1 - (py + ph) / H + epsY,
+      (px + pw) / W - epsX,
+      1 - py / H - epsY
+    ];
+  }
+
+  // Draw one stylized sign cell onto a 2D canvas (Node-mock-safe Canvas2D APIs only)
+  function drawSignCell(ctx, px, py, pw, ph, mainText, subText, bg, fg, border, mainPx, subPx) {
     ctx.fillStyle = bg || '#0c1e33';
-    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillRect(px, py, pw, ph);
     ctx.strokeStyle = border || '#7cc4e8';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, 244, 116);
+    ctx.lineWidth = Math.max(4, Math.round(pw * 0.024));
+    ctx.strokeRect(px + 4, py + 4, pw - 8, ph - 8);
     ctx.strokeStyle = fg || '#fde047';
     ctx.lineWidth = 2;
-    ctx.strokeRect(14, 14, 228, 100);
+    ctx.strokeRect(px + 10, py + 10, pw - 20, ph - 20);
     ctx.fillStyle = fg || '#fde047';
-    ctx.font = 'bold 23px sans-serif';
+    ctx.font = `bold ${mainPx || 22}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(mainText, 128, 58);
+    ctx.fillText(mainText, px + pw * 0.5, py + ph * (subText ? 0.48 : 0.58));
     if (subText) {
-      ctx.font = 'bold 12px sans-serif';
+      ctx.font = `bold ${subPx || 11}px sans-serif`;
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(subText, 128, 96);
+      ctx.fillText(subText, px + pw * 0.5, py + ph * 0.8);
+    }
+  }
+
+  // Canvas textures (strictly <= 512px)
+  // 512x512 Master Sign Atlas: 6 Susukino shops + Airport + Odori Arch + Clock Tower 1881 Dial + TV Tower Clock + Ramen Yokocho Arch + Odori Info Map
+  function makeSapporoSignAtlas() {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0c1e33';
+    ctx.fillRect(0, 0, 512, 512);
+    const uvs = {};
+
+    // Rows 0..2 (y = 0..288): 6 Susukino virtual shop signs (256 x 96 each)
+    SAPPORO_SHOPS.forEach((sh, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const px = col * 256, py = row * 96;
+      drawSignCell(ctx, px, py, 256, 96, sh.signJa, sh.signSub, sh.signBg, sh.signFg, sh.signBorder, 21, 10);
+      uvs[sh.id] = uvCell(px, py, 256, 96, 512, 512);
+    });
+
+    // Row 3 (y = 288..376): Airport Gate & Odori Snow Festival Arch (256 x 88 each)
+    drawSignCell(ctx, 0, 288, 256, 88, '新千歳空港ゲート', '那覇(沖縄) / 羽田(渋谷) フライト', '#0c1e33', '#fde047', '#7cc4e8', 21, 11);
+    uvs.airport = uvCell(0, 288, 256, 88, 512, 512);
+    drawSignCell(ctx, 256, 288, 256, 88, 'さっぽろ大通・雪まつり', 'ODORI SNOW FESTIVAL · なまら綺麗！', '#0c1e33', '#bae6fd', '#f6a84c', 19, 10);
+    uvs.odoriArch = uvCell(256, 288, 256, 88, 512, 512);
+
+    // Row 4 Left (0, 376, 136, 136): Sapporo Clock Tower 1881 Boston 4-Faced Clock Dial
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 376, 136, 136);
+    const ccx = 68, ccy = 444, cr = 56;
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath();
+    ctx.arc(ccx, ccy, cr + 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fefce8';
+    ctx.beginPath();
+    ctx.arc(ccx, ccy, cr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(ccx, ccy, cr - 2, 0, Math.PI * 2);
+    ctx.stroke();
+    // 12 crisp clock hour ticks
+    for (let h = 0; h < 12; h++) {
+      const a = (h / 12) * Math.PI * 2 - Math.PI / 2;
+      const rIn = (h % 3 === 0) ? cr - 15 : cr - 10;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = (h % 3 === 0) ? 4 : 2;
+      ctx.beginPath();
+      ctx.moveTo(ccx + Math.cos(a) * rIn, ccy + Math.sin(a) * rIn);
+      ctx.lineTo(ccx + Math.cos(a) * (cr - 4), ccy + Math.sin(a) * (cr - 4));
+      ctx.stroke();
+    }
+    // Clock hands (classic 10:10 silhouette)
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(ccx, ccy);
+    ctx.lineTo(ccx - 24, ccy - 18);
+    ctx.stroke();
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(ccx, ccy);
+    ctx.lineTo(ccx + 32, ccy - 22);
+    ctx.stroke();
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath();
+    ctx.arc(ccx, ccy, 5, 0, Math.PI * 2);
+    ctx.fill();
+    uvs.clockDial = uvCell(0, 376, 136, 136, 512, 512);
+
+    // Row 4 Mid-Top (136, 376, 180, 68): Sapporo TV Tower Illuminated Clock
+    ctx.fillStyle = '#09111f';
+    ctx.fillRect(136, 376, 180, 68);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(139, 379, 174, 62);
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('19:30', 226, 418);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('さっぽろテレビ塔', 226, 435);
+    uvs.tvClock = uvCell(136, 376, 180, 68, 512, 512);
+
+    // Row 4 Mid-Bottom (136, 444, 180, 68): Fictional Ramen Yokocho Alley Arch Sign
+    drawSignCell(ctx, 136, 444, 180, 68, 'さっぽろ ラーメン横丁', '味噌ラーメン・十七軒', '#291008', '#fde047', '#ef4444', 15, 10);
+    uvs.ramenArch = uvCell(136, 444, 180, 68, 512, 512);
+
+    // Row 4 Right (316, 376, 196, 136): Odori Park Festival Info Map Board
+    ctx.fillStyle = '#0c1e33';
+    ctx.fillRect(316, 376, 196, 136);
+    ctx.strokeStyle = '#7cc4e8';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(320, 380, 188, 128);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('大通雪まつり 会場案内', 414, 400);
+    // Mini linear park schematic
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(334, 412, 160, 44);
+    ctx.fillStyle = '#0284c7';
+    for (let k = 0; k < 4; k++) {
+      ctx.fillRect(342 + k * 38, 420, 26, 26);
+    }
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(474, 418, 14, 30);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('雪の城 · 柴犬 · フクロウ · 白鳥', 414, 476);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText('ライトアップ 22:00まで', 414, 496);
+    uvs.infoBoard = uvCell(316, 376, 196, 136, 512, 512);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex, uvs };
+  }
+
+  // 512x512 Susukino Neon Blade Signs + Fictional Crossing Billboard + Menu Board + Festival Banner + Noren Curtains
+  // STRICTLY fictional generic Japanese winter/food terms (zero real brands/logos!)
+  function makeNeonAndNorenAtlas() {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0c1628';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Top half (y = 0..256): 8 Vertical Susukino Sode-Kanban Blade Signs (64 x 256 each)
+    const blades = [
+      { chars: 'すすきの', bg: '#581c5c', fg: '#fef08a', bd: '#f472b6' },
+      { chars: '味噌拉麺', bg: '#991b1b', fg: '#fde047', bd: '#fb923c' },
+      { chars: '雪まつり', bg: '#0c4a6e', fg: '#bae6fd', bd: '#38bdf8' },
+      { chars: '北の温泉', bg: '#312e81', fg: '#e0e7ff', bd: '#818cf8' },
+      { chars: '雪見酒場', bg: '#134e4a', fg: '#5eead4', bd: '#2dd4bf' },
+      { chars: '北海海鮮', bg: '#78350f', fg: '#fde68a', bd: '#f59e0b' },
+      { chars: '雪灯り堂', bg: '#881337', fg: '#fbcfe8', bd: '#fb7185' },
+      { chars: '札幌名物', bg: '#0f172a', fg: '#7dd3fc', bd: '#38bdf8' }
+    ];
+    const bladeUvs = [];
+    blades.forEach((b, i) => {
+      const px = i * 64;
+      ctx.fillStyle = b.bg;
+      ctx.fillRect(px, 0, 64, 256);
+      ctx.strokeStyle = b.bd;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(px + 3, 3, 58, 250);
+      ctx.fillStyle = b.fg;
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      for (let c = 0; c < b.chars.length; c++) {
+        ctx.fillText(b.chars[c], px + 32, 54 + c * 56);
+      }
+      bladeUvs.push(uvCell(px, 0, 64, 256, 512, 512));
+    });
+
+    // Bottom-Left (0, 256, 256, 256): Giant Fictional Susukino Crossing Billboard (snow crystal + ramen bowl motif, NO real brands)
+    ctx.fillStyle = '#091529';
+    ctx.fillRect(0, 256, 256, 256);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(6, 262, 244, 244);
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(14, 270, 228, 228);
+    // Decorative neon header bar
+    ctx.fillStyle = '#ec4899';
+    ctx.fillRect(20, 276, 216, 26);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SAPPORO WINTER NIGHT', 128, 295);
+    // Stylized geometric 6-spoke snowflake (left)
+    const sx = 72, sy = 356;
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 4;
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(a) * 32, sy + Math.sin(a) * 32);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    // Stylized steaming miso ramen bowl icon (right)
+    const rx = 182, ry = 368;
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(rx, ry, 28, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(rx - 26, ry - 5, 52, 8);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 3;
+    for (let st = -14; st <= 14; st += 14) {
+      ctx.beginPath();
+      ctx.moveTo(rx + st, ry - 12);
+      ctx.lineTo(rx + st + 4, ry - 32);
+      ctx.stroke();
+    }
+    // Bold fictional Susukino typography
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText('すすきの', 128, 444);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('雪と味噌ラーメンの街', 128, 480);
+    const billboardUv = uvCell(0, 256, 256, 256, 512, 512);
+
+    // Bottom-Right Top-Left (256, 256, 128, 128): Ramen Yokocho Wooden Menu Board
+    ctx.fillStyle = '#432616';
+    ctx.fillRect(256, 256, 128, 128);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(260, 260, 120, 120);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('お品書き', 320, 284);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('濃厚味噌 900円', 320, 310);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('バターコーン', 320, 334);
+    ctx.fillText('辛みそ・焼豚', 320, 358);
+    const menuUv = uvCell(256, 256, 128, 128, 512, 512);
+
+    // Bottom-Right Top-Right (384, 256, 128, 128): Odori Snow Festival Banner Flag
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(384, 256, 128, 128);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(389, 261, 118, 118);
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('さっぽろ', 448, 296);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('雪まつり', 448, 334);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('ODORI PARK', 448, 364);
+    const bannerUv = uvCell(384, 256, 128, 128, 512, 512);
+
+    // Bottom-Right Bottom (256..512, 384..512): 4 Split Noren Curtain Panels (64 x 128 each)
+    const norens = [
+      { k: '拉', bg: '#1e3a5f', fg: '#fef3c7' },
+      { k: '麺', bg: '#991b1b', fg: '#fde047' },
+      { k: '味', bg: '#7c2d12', fg: '#fef3c7' },
+      { k: '雪', bg: '#0c4a6e', fg: '#bae6fd' }
+    ];
+    const norenUvs = [];
+    norens.forEach((nr, i) => {
+      const px = 256 + i * 64;
+      ctx.fillStyle = nr.bg;
+      ctx.fillRect(px, 384, 64, 128);
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.fillRect(px, 384, 64, 12);
+      ctx.strokeStyle = 'rgba(255,255,255,0.48)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px + 32, 452, 21, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = nr.fg;
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(nr.k, px + 32, 462);
+      norenUvs.push(uvCell(px, 384, 64, 128, 512, 512));
+    });
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex, bladeUvs, billboardUv, menuUv, bannerUv, norenUvs };
+  }
+
+  // 256x256 Sapporo Clock Tower Horizontal White Clapboard Siding Texture
+  function makeClapboardTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 16) {
+      ctx.fillStyle = (y % 32 === 0) ? '#ffffff' : '#f1f5f9';
+      ctx.fillRect(0, y, 256, 13);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, y + 13, 256, 3);
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
     return tex;
+  }
+
+  // 256x256 Susukino Multi-Storey Winter Entertainment Building Window Grid Texture
+  function makeSusukinoTowerTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#182234';
+    ctx.fillRect(0, 0, 256, 256);
+    const winCols = ['#fde68a', '#38bdf8', '#fb923c', '#1e293b', '#f472b6', '#bae6fd', '#ffcf87', '#0f172a'];
+    for (let r = 0; r < 4; r++) {
+      const fy = r * 64;
+      // Floor concrete slab + dusted snow ledge
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, fy, 256, 8);
+      ctx.fillStyle = '#e2eef8';
+      ctx.fillRect(0, fy + 8, 256, 3);
+      for (let c = 0; c < 4; c++) {
+        const wx = 12 + c * 62;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(wx - 2, fy + 16, 48, 38);
+        ctx.fillStyle = winCols[(r * 5 + c * 3) % winCols.length];
+        ctx.fillRect(wx, fy + 18, 44, 34);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(wx + 21, fy + 18, 2, 34);
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  // Custom Barrel Chochin Lantern Geometry for Ramen Yokocho
+  function makeChochinGeo(rMid, rEnd, h, rSegs, vSegs) {
+    const b = createGeoBuilder();
+    const rs = rSegs || 8, vs = vSegs || 5;
+    for (let j = 0; j < vs; j++) {
+      const t0 = j / vs, t1 = (j + 1) / vs;
+      const y0 = (t0 - 0.5) * h, y1 = (t1 - 0.5) * h;
+      const rad0 = rEnd + (rMid - rEnd) * Math.sin(t0 * Math.PI);
+      const rad1 = rEnd + (rMid - rEnd) * Math.sin(t1 * Math.PI);
+      for (let i = 0; i < rs; i++) {
+        const a0 = (i / rs) * Math.PI * 2, a1 = ((i + 1) / rs) * Math.PI * 2;
+        const p0 = [rad0 * Math.sin(a0), y0, rad0 * Math.cos(a0)];
+        const p1 = [rad0 * Math.sin(a1), y0, rad0 * Math.cos(a1)];
+        const p2 = [rad1 * Math.sin(a1), y1, rad1 * Math.cos(a1)];
+        const p3 = [rad1 * Math.sin(a0), y1, rad1 * Math.cos(a0)];
+        b.quad(p0, p1, p2, p3, 0, 0, 1, 1);
+      }
+    }
+    return b.build();
+  }
+
+  // Custom Small Citizen Snow Statue Geometry (for Odori Park citizen statues row — 1 instanced DC!)
+  function makeCitizenSnowmanGeo() {
+    const b = createGeoBuilder();
+    // Low carved snow plinth block
+    b.box(0, 0.22, 0, 1.15, 0.44, 1.15);
+    // Tiered sculpted snow statue silhouette (plump body + round head + side ears/wings)
+    b.ellipsoid(0, 0.88, 0, 0.46, 0.48, 0.46, 8, 5);
+    b.ellipsoid(0, 1.54, 0, 0.34, 0.34, 0.34, 8, 5);
+    b.cyl(-0.18, 1.92, 0, 0.04, 0.12, 0.26, 5, 0, 0, 0.2);
+    b.cyl(0.18, 1.92, 0, 0.04, 0.12, 0.26, 5, 0, 0, -0.2);
+    return b.build();
+  }
+
+  // Helper: Authentic 5-pointed Goryo Red Star (五稜星) emblem for Sapporo Clock Tower (17 stars!)
+  function addRedStar(b, cx, cy, cz, r, facing) {
+    const rIn = r * 0.42;
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = (i % 2 === 0) ? r : rIn;
+      const u = Math.cos(a) * rad;
+      const v = Math.sin(a) * rad;
+      if (facing === '+x') pts.push([cx, cy + v, cz - u]);
+      else if (facing === '-x') pts.push([cx, cy + v, cz + u]);
+      else if (facing === '+z') pts.push([cx + u, cy + v, cz]);
+      else pts.push([cx - u, cy + v, cz]);
+    }
+    const center = [cx, cy, cz];
+    for (let i = 0; i < 10; i++) {
+      const p1 = pts[i], p2 = pts[(i + 1) % 10];
+      b.tri(center[0], center[1], center[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+    }
   }
 
   function makeSapporoGroundTexture() {
@@ -1114,23 +1727,62 @@
     ctx.fillStyle = '#f4f9fd';
     ctx.fillRect(toPx(-32), toPz(-44), toPx(32) - toPx(-32), toPz(52) - toPz(-44));
 
-    // Susukino & Odori Cleared Ice-Blue Stone Boulevard (x = -6.4..6.4, z = -34..48)
-    ctx.fillStyle = '#cfe4f2';
-    ctx.fillRect(toPx(-6.4), toPz(-34), toPx(6.4) - toPx(-6.4), toPz(48) - toPz(-34));
-    ctx.fillStyle = '#dcecf7';
-    ctx.fillRect(toPx(-3.0), toPz(-34), toPx(3.0) - toPx(-3.0), toPz(46) - toPz(-34));
-
     // Odori Park Snow Festival Plaza (z = 22..34) & North TV Tower Plaza (z = -34..-15)
     ctx.fillStyle = '#d7ecf8';
-    ctx.fillRect(toPx(-22), toPz(22), toPx(22) - toPx(-22), toPz(34) - toPz(22));
-    ctx.fillRect(toPx(-22), toPz(-32), toPx(22) - toPx(-22), toPz(-15) - toPz(-32));
+    ctx.fillRect(toPx(-23), toPz(22), toPx(23) - toPx(-23), toPz(35) - toPz(22));
+    ctx.fillRect(toPx(-23), toPz(-34), toPx(23) - toPx(-23), toPz(-15) - toPz(-34));
 
-    // West Clock Tower Courtyard (x = -24..-13, z = -4..12)
+    // Footprint-packed snow paths connecting Odori sculptures & TV Tower axis
+    ctx.fillStyle = '#c8dfee';
+    ctx.fillRect(toPx(-18), toPz(24.2), toPx(18) - toPx(-18), toPz(26.6) - toPz(24.2));
+    ctx.fillRect(toPx(-18), toPz(-24.0), toPx(18) - toPx(-18), toPz(-21.2) - toPz(-24.0));
+
+    // Susukino Cleared Winter Asphalt Boulevard (x = -6.4..6.4, z = -16..24) & Crossing (z = -15..-11.2)
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(toPx(-6.2), toPz(-15.2), toPx(6.2) - toPx(-6.2), toPz(24.2) - toPz(-15.2));
+    ctx.fillRect(toPx(-36), toPz(-15.0), toPx(36) - toPx(-36), toPz(-11.4) - toPz(-15.0));
+    // Snow-dusted icy curb banks hugging Susukino sidewalks
+    ctx.fillStyle = '#d8eaf6';
+    ctx.fillRect(toPx(-6.6), toPz(-12.0), toPx(-5.1) - toPx(-6.6), toPz(23.6) - toPz(-12.0));
+    ctx.fillRect(toPx(5.1), toPz(-12.0), toPx(6.6) - toPx(5.1), toPz(23.6) - toPz(-12.0));
+
+    // Odori Cleared Stone Axis (north & south of Susukino)
+    ctx.fillStyle = '#cfe4f2';
+    ctx.fillRect(toPx(-6.4), toPz(24.2), toPx(6.4) - toPx(-6.4), toPz(48) - toPz(24.2));
+    ctx.fillRect(toPx(-6.4), toPz(-34), toPx(6.4) - toPx(-6.4), toPz(-15.2) - toPz(-34));
+    ctx.fillStyle = '#dcecf7';
+    ctx.fillRect(toPx(-3.0), toPz(24.2), toPx(3.0) - toPx(-3.0), toPz(46) - toPz(24.2));
+    ctx.fillRect(toPx(-3.0), toPz(-34), toPx(3.0) - toPx(-3.0), toPz(-15.2) - toPz(-34));
+
+    // Susukino Crossing Zebra Crosswalk Stripes (crisp white in snow!)
+    ctx.fillStyle = '#f8fafc';
+    for (let sx = -4.6; sx <= 4.6; sx += 1.15) {
+      ctx.fillRect(toPx(sx - 0.34), toPz(-11.6), toPx(sx + 0.34) - toPx(sx - 0.34), toPz(-9.8) - toPz(-11.6));
+      ctx.fillRect(toPx(sx - 0.34), toPz(-16.0), toPx(sx + 0.34) - toPx(sx - 0.34), toPz(-14.6) - toPz(-16.0));
+      ctx.fillRect(toPx(sx - 0.34), toPz(21.4), toPx(sx + 0.34) - toPx(sx - 0.34), toPz(23.0) - toPz(21.4));
+    }
+    // East/West tramway crosswalk stripes flanking Susukino crossing
+    for (let sz = -14.5; sz <= -11.9; sz += 0.85) {
+      ctx.fillRect(toPx(-8.2), toPz(sz - 0.24), toPx(-6.4) - toPx(-8.2), toPz(sz + 0.24) - toPz(sz - 0.24));
+      ctx.fillRect(toPx(6.4), toPz(sz - 0.24), toPx(8.2) - toPx(6.4), toPz(sz + 0.24) - toPz(sz - 0.24));
+    }
+    // Tramway trackbed paving strip along z = -13.2
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(toPx(-36), toPz(-13.85), toPx(36) - toPx(-36), toPz(-12.55) - toPz(-13.85));
+
+    // West Clock Tower Courtyard & Snowy Path (x = -24..-13, z = -4..12)
     ctx.fillStyle = '#dbeaf5';
     ctx.fillRect(toPx(-24), toPz(-4), toPx(-13) - toPx(-24), toPz(12) - toPz(-4));
+    ctx.fillStyle = '#c5dceb';
+    ctx.fillRect(toPx(-15.8), toPz(-4), toPx(-13.6) - toPx(-15.8), toPz(12) - toPz(-4));
 
-    // Subtle icy tile bands & warm lantern glow hints along Susukino
-    ctx.strokeStyle = 'rgba(124, 196, 232, 0.34)';
+    // Ramen Yokocho Narrow Alley Flagstone Paving (west cross-lane & rear lane)
+    ctx.fillStyle = '#4a3d38';
+    ctx.fillRect(toPx(-13.2), toPz(9.4), toPx(-6.2) - toPx(-13.2), toPz(12.6) - toPz(9.4));
+    ctx.fillRect(toPx(-26.0), toPz(12.2), toPx(-12.8) - toPx(-26.0), toPz(21.8) - toPz(12.2));
+
+    // Subtle icy tile bands along Odori & Susukino
+    ctx.strokeStyle = 'rgba(124, 196, 232, 0.30)';
     ctx.lineWidth = 1.4;
     for (let z = -30; z <= 46; z += 4) {
       const py = toPz(z);
@@ -1146,163 +1798,509 @@
     return tex;
   }
 
-  // 1. New Chitose Airport Arrival Gate, Odori Snow Festival Arch & 4 Procedural Snow Sculptures
-  function buildAirportAndSnowFestival(group, grad) {
+  // Shared environment batching context (keeps draw calls below 242 baseline while delivering rich photo-accurate Sapporo!)
+  function createSapporoEnvContext(grad) {
+    const signAtlas = makeSapporoSignAtlas();
+    const neonAtlas = makeNeonAndNorenAtlas();
+    return {
+      grad,
+      signAtlas,
+      neonAtlas,
+      snowB: createGeoBuilder(),
+      snowShadeB: createGeoBuilder(),
+      iceB: createGeoBuilder(),
+      whiteClapboardB: createGeoBuilder(),
+      redRoofB: createGeoBuilder(),
+      steelRedB: createGeoBuilder(),
+      steelWhiteB: createGeoBuilder(),
+      darkSteelB: createGeoBuilder(),
+      woodWarmB: createGeoBuilder(),
+      greenBaseB: createGeoBuilder(),
+      towerFacadeB: createGeoBuilder(),
+      signAtlasB: createGeoBuilder(),
+      neonBladeAtlasB: createGeoBuilder(),
+      glowWarmB: createGeoBuilder(),
+      floodConeB: createGeoBuilder(),
+      steamB: createGeoBuilder(),
+      neonRects: [],
+      chochins: [],
+      stools: [],
+      sleepers: [],
+      miniStatues: []
+    };
+  }
+
+  // Add a 3-panel split cloth noren curtain into env.neonBladeAtlasB
+  function addNorenCurtain(env, cx, yTop, cz, totalW, h, facing, kanjiStartIdx) {
+    const uvs = env.neonAtlas.norenUvs;
+    const panels = 3;
+    const gap = 0.06;
+    const pw = (totalW - gap * (panels - 1)) / panels;
+    const cy = yTop - h * 0.5;
+    for (let i = 0; i < panels; i++) {
+      const uv = uvs[(kanjiStartIdx + i) % uvs.length];
+      const off = -totalW * 0.5 + pw * 0.5 + i * (pw + gap);
+      if (facing === '+x' || facing === '-x') {
+        env.neonBladeAtlasB.signQuad(cx, cy, cz + off, pw, h, facing, uv[0], uv[1], uv[2], uv[3]);
+      } else {
+        env.neonBladeAtlasB.signQuad(cx + off, cy, cz, pw, h, facing, uv[0], uv[1], uv[2], uv[3]);
+      }
+    }
+    if (facing === '+x' || facing === '-x') {
+      env.woodWarmB.box(cx, yTop + 0.03, cz, 0.06, 0.06, totalW + 0.14);
+    } else {
+      env.woodWarmB.box(cx, yTop + 0.03, cz, totalW + 0.14, 0.06, 0.06);
+    }
+  }
+
+  // Add a tiny Ramen Yokocho miso-ramen stall front flush onto a wall (zero extra draw calls!)
+  function addRamenYokochoStall(env, wx, wz, facing, idx, withStools) {
+    const dirX = facing === '+x' ? 1 : (facing === '-x' ? -1 : 0);
+    const dirZ = facing === '+z' ? 1 : (facing === '-z' ? -1 : 0);
+    const isX = dirX !== 0;
+    const w = 2.55;
+    // Cedar timber doorframe & lower wainscot backing
+    env.woodWarmB.box(
+      wx + dirX * 0.08, 1.55, wz + dirZ * 0.08,
+      isX ? 0.16 : w, 3.1, isX ? w : 0.16
+    );
+    // Warm glowing sliding shoji/glass interior window
+    env.glowWarmB.box(
+      wx + dirX * 0.16, 1.62, wz + dirZ * 0.16,
+      isX ? 0.05 : 1.72, 1.55, isX ? 1.72 : 0.05
+    );
+    // Vertical timber lattice bars over warm window
+    for (let m = -0.55; m <= 0.56; m += 0.55) {
+      env.woodWarmB.box(
+        wx + dirX * 0.20 + (isX ? 0 : m), 1.62, wz + dirZ * 0.20 + (isX ? m : 0),
+        0.05, 1.56, 0.05
+      );
+    }
+    // Sloped low timber eave + fresh white snow cap on the eave
+    env.woodWarmB.box(
+      wx + dirX * 0.36, 2.86, wz + dirZ * 0.36,
+      isX ? 0.64 : w + 0.12, 0.14, isX ? w + 0.12 : 0.64,
+      isX ? 0 : dirZ * 0.18, 0, isX ? -dirX * 0.18 : 0
+    );
+    env.snowB.box(
+      wx + dirX * 0.38, 2.98, wz + dirZ * 0.38,
+      isX ? 0.60 : w + 0.08, 0.13, isX ? w + 0.08 : 0.60,
+      isX ? 0 : dirZ * 0.18, 0, isX ? -dirX * 0.18 : 0
+    );
+    // Split cloth noren curtain (ラーメン / 味噌 / 雪)
+    addNorenCurtain(env, wx + dirX * 0.42, 2.58, wz + dirZ * 0.42, 1.68, 0.68, facing, idx);
+    // Wooden menu board beside door
+    const menuUv = env.neonAtlas.menuUv;
+    env.neonBladeAtlasB.signQuad(
+      wx + dirX * 0.22 + (isX ? 0 : 0.96),
+      1.68,
+      wz + dirZ * 0.22 + (isX ? 0.96 : 0),
+      0.56, 0.78, facing, menuUv[0], menuUv[1], menuUv[2], menuUv[3]
+    );
+    // Hanging warm chochin lantern under eave corner
+    env.chochins.push({
+      x: wx + dirX * 0.50 + (isX ? 0 : -0.92),
+      y: 2.52,
+      z: wz + dirZ * 0.50 + (isX ? -0.92 : 0),
+      s: 0.62,
+      col: (idx % 2 === 0) ? 0xef4444 : 0xfef3c7
+    });
+    // Rising steam puffs rolling out from warm doorway into cold Sapporo night air
+    const sx = wx + dirX * 0.55, sz = wz + dirZ * 0.55;
+    env.steamB.ellipsoid(sx, 2.35, sz, 0.34, 0.26, 0.34, 6, 5);
+    env.steamB.ellipsoid(sx + dirX * 0.18, 2.95, sz + dirZ * 0.18, 0.44, 0.34, 0.44, 6, 5);
+    env.steamB.ellipsoid(sx + dirX * 0.28, 3.55, sz + dirZ * 0.28, 0.52, 0.36, 0.52, 6, 5);
+
+    // Exterior timber counter ledge & tucked counter stools (inside existing collider margin!)
+    if (withStools) {
+      env.woodWarmB.box(
+        wx + dirX * 0.28, 0.88, wz + dirZ * 0.28,
+        isX ? 0.28 : 1.5, 0.08, isX ? 1.5 : 0.28
+      );
+      [-0.44, 0.44].forEach((off) => {
+        env.stools.push({
+          x: wx + dirX * 0.38 + (isX ? 0 : off),
+          z: wz + dirZ * 0.38 + (isX ? off : 0),
+          col: (idx % 2 === 0) ? 0xb91c1c : 0x78350f
+        });
+      });
+    }
+  }
+
+  // Flush all merged static builders & instanced arrays into the scene group
+  function flushSapporoEnvContext(group, env) {
+    const g = env.grad;
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
-    const snowMat = new THREE.MeshToonMaterial({ color: 0xf4f9fd, gradientMap: grad });
-    const iceMat = new THREE.MeshToonMaterial({ color: 0x7cc4e8, gradientMap: grad });
-    const deepBlueMat = new THREE.MeshToonMaterial({ color: 0x1e3a5f, gradientMap: grad });
-    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-    const iceGlowMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
 
-    // --- New Chitose Airport Flight Gate Canopy (z = 49.0) ---
-    const ap = new THREE.Group();
-    ap.position.set(0, 0, 49.0);
-    const apWall = new THREE.Mesh(new THREE.BoxGeometry(11.8, 4.4, 2.2), deepBlueMat);
-    apWall.position.y = 2.2;
-    const apIceBand = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.52, 2.35), iceMat);
-    apIceBand.position.y = 4.1;
-    const apWarmBand = new THREE.Mesh(new THREE.BoxGeometry(11.9, 0.24, 2.35), lanternMat);
-    apWarmBand.position.y = 3.55;
-    const apRoof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.58, 3.6), snowMat);
-    apRoof.position.y = 4.68;
-    const apSignTex = makeSignTexture('新千歳空港ゲート', '那覇(沖縄) / 羽田(渋谷) フライト', '#0c1e33', '#fde047', '#7cc4e8');
-    const apSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.4, 1.55),
-      new THREE.MeshBasicMaterial({ map: apSignTex, side: THREE.DoubleSide })
-    );
-    apSign.position.set(0, 2.55, -1.18);
-    apSign.rotation.y = Math.PI;
-    ap.add(apWall, apIceBand, apWarmBand, apRoof, apSign);
-    group.add(ap);
+    addBuiltMesh(group, env.snowB, new THREE.MeshToonMaterial({ color: 0xf4f9fd, gradientMap: g }));
+    addBuiltMesh(group, env.snowShadeB, new THREE.MeshToonMaterial({ color: 0xcbe3f6, gradientMap: g }));
+    addBuiltMesh(group, env.iceB, new THREE.MeshToonMaterial({ color: 0x7cc4e8, gradientMap: g }));
+    addBuiltMesh(group, env.whiteClapboardB, new THREE.MeshToonMaterial({ map: makeClapboardTexture(), gradientMap: g }));
+    addBuiltMesh(group, env.redRoofB, new THREE.MeshToonMaterial({ color: 0xb91c1c, gradientMap: g }));
+    addBuiltMesh(group, env.steelRedB, new THREE.MeshToonMaterial({ color: 0xdc2626, gradientMap: g }));
+    addBuiltMesh(group, env.steelWhiteB, new THREE.MeshToonMaterial({ color: 0xe2e8f0, gradientMap: g }));
+    addBuiltMesh(group, env.darkSteelB, new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: g }));
+    addBuiltMesh(group, env.woodWarmB, new THREE.MeshToonMaterial({ color: 0x5c3824, gradientMap: g }));
+    addBuiltMesh(group, env.greenBaseB, new THREE.MeshToonMaterial({ color: 0x0f766e, gradientMap: g }));
+    addBuiltMesh(group, env.towerFacadeB, new THREE.MeshToonMaterial({ map: makeSusukinoTowerTexture(), gradientMap: g }));
+    addBuiltMesh(group, env.signAtlasB, new THREE.MeshBasicMaterial({ map: env.signAtlas.tex, side: THREE.DoubleSide }));
+    addBuiltMesh(group, env.neonBladeAtlasB, new THREE.MeshBasicMaterial({ map: env.neonAtlas.tex, side: THREE.DoubleSide }));
+    addBuiltMesh(group, env.glowWarmB, new THREE.MeshBasicMaterial({ color: 0xffe4a3, side: THREE.DoubleSide }));
+    addBuiltMesh(group, env.floodConeB, new THREE.MeshBasicMaterial({
+      color: 0xbae6fd, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false
+    }));
+    addBuiltMesh(group, env.steamB, new THREE.MeshBasicMaterial({
+      color: 0xf8fafc, transparent: true, opacity: 0.30, depthWrite: false
+    }));
+
+    // 1. Layered Susukino Neon Bars, LED Dots, Traffic Signals & TV Tower Accents (1 instanced DC)
+    if (env.neonRects.length > 0) {
+      const neonInst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        env.neonRects.length
+      );
+      env.neonRects.forEach((nr, i) => {
+        dummy.rotation.set(0, nr.ry || 0, 0);
+        dummy.scale.set(nr.sx, nr.sy, nr.sz);
+        dummy.position.set(nr.x, nr.y, nr.z);
+        dummy.updateMatrix();
+        neonInst.setMatrixAt(i, dummy.matrix);
+        colTmp.setHex(nr.col);
+        neonInst.setColorAt(i, colTmp);
+      });
+      neonInst.instanceMatrix.needsUpdate = true;
+      if (neonInst.instanceColor) neonInst.instanceColor.needsUpdate = true;
+      group.add(neonInst);
+    }
+
+    // 2. Ramen Yokocho & Alley Barrel Chochin Lanterns + Caps (2 instanced DCs)
+    if (env.chochins.length > 0) {
+      const n = env.chochins.length;
+      const bodyInst = new THREE.InstancedMesh(
+        makeChochinGeo(0.26, 0.13, 0.56, 8, 5),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        n
+      );
+      const capInst = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.06, 7),
+        new THREE.MeshToonMaterial({ color: 0x18141c, gradientMap: g }),
+        n * 2
+      );
+      env.chochins.forEach((c, i) => {
+        const sc = c.s || 1;
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(sc);
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.updateMatrix();
+        bodyInst.setMatrixAt(i, dummy.matrix);
+        colTmp.setHex(c.col);
+        bodyInst.setColorAt(i, colTmp);
+
+        dummy.position.set(c.x, c.y + 0.28 * sc, c.z);
+        dummy.updateMatrix();
+        capInst.setMatrixAt(i * 2, dummy.matrix);
+        dummy.position.set(c.x, c.y - 0.28 * sc, c.z);
+        dummy.updateMatrix();
+        capInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+      });
+      bodyInst.instanceMatrix.needsUpdate = true;
+      capInst.instanceMatrix.needsUpdate = true;
+      if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
+      group.add(bodyInst, capInst);
+    }
+
+    // 3. Ramen Yokocho Wooden/Red Counter Stools (1 instanced DC)
+    if (env.stools.length > 0) {
+      const stoolInst = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.20, 0.15, 0.54, 7),
+        new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: g }),
+        env.stools.length
+      );
+      env.stools.forEach((st, i) => {
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.position.set(st.x, 0.27, st.z);
+        dummy.updateMatrix();
+        stoolInst.setMatrixAt(i, dummy.matrix);
+        colTmp.setHex(st.col);
+        stoolInst.setColorAt(i, colTmp);
+      });
+      stoolInst.instanceMatrix.needsUpdate = true;
+      if (stoolInst.instanceColor) stoolInst.instanceColor.needsUpdate = true;
+      group.add(stoolInst);
+    }
+
+    // 4. Sapporo Shiden Streetcar Tramway Paving Sleepers (1 instanced DC)
+    if (env.sleepers.length > 0) {
+      const slInst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.24, 0.03, 1.65),
+        new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: g }),
+        env.sleepers.length
+      );
+      env.sleepers.forEach((sl, i) => {
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.position.set(sl.x, 0.02, sl.z);
+        dummy.updateMatrix();
+        slInst.setMatrixAt(i, dummy.matrix);
+      });
+      slInst.instanceMatrix.needsUpdate = true;
+      group.add(slInst);
+    }
+
+    // 5. Odori Park Citizen Snow Statues Row (1 instanced DC)
+    if (env.miniStatues.length > 0) {
+      const stInst = new THREE.InstancedMesh(
+        makeCitizenSnowmanGeo(),
+        new THREE.MeshToonMaterial({ color: 0xf4f9fd, gradientMap: g }),
+        env.miniStatues.length
+      );
+      env.miniStatues.forEach((ms, i) => {
+        dummy.rotation.set(0, ms.ry || 0, 0);
+        dummy.scale.setScalar(ms.s || 1);
+        dummy.position.set(ms.x, 0, ms.z);
+        dummy.updateMatrix();
+        stInst.setMatrixAt(i, dummy.matrix);
+      });
+      stInst.instanceMatrix.needsUpdate = true;
+      group.add(stInst);
+    }
+  }
+
+  // 1. New Chitose Airport Arrival Gate, Odori Snow Festival Arch & 4 Detailed Odori Snow Sculptures
+  function buildAirportAndSnowFestival(group, grad, env) {
+    const uvs = env.signAtlas.uvs;
+    const bannerUv = env.neonAtlas.bannerUv;
+
+    // --- New Chitose Airport Flight Gate Canopy (z = 49.0, exact boxCollider preserved) ---
+    env.darkSteelB.box(0, 2.2, 49.0, 11.8, 4.4, 2.2);
+    env.iceB.box(0, 4.1, 49.0, 12.0, 0.52, 2.35);
+    env.neonRects.push({ x: 0, y: 3.55, z: 47.82, sx: 11.9, sy: 0.24, sz: 0.14, ry: 0, col: 0xfbbf24 });
+    env.snowB.box(0, 4.68, 49.0, 12.8, 0.62, 3.6);
+    env.glowWarmB.box(-4.2, 1.65, 47.85, 2.1, 2.4, 0.08);
+    env.glowWarmB.box(4.2, 1.65, 47.85, 2.1, 2.4, 0.08);
+    env.signAtlasB.signQuad(0, 2.65, 47.80, 6.4, 1.55, '-z', uvs.airport[0], uvs.airport[1], uvs.airport[2], uvs.airport[3]);
     boxColliders.push({ minX: -6.2, maxX: 6.2, minZ: 47.6, maxZ: 50.8 });
 
-    // --- Odori Park Snow Festival Entrance Arch (大通雪まつり アーチ, z = 25) ---
-    const arch = new THREE.Group();
-    arch.position.set(ODORI_ARCH_POS.x, 0, ODORI_ARCH_POS.z);
-    const archPostInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.58, 6.2, 0.58), snowMat, 2);
-    const archTrimInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 5.2, 0.64), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2);
-    [-1, 1].forEach((side, i) => {
-      dummy.position.set(side * 6.0, 3.1, 0);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      archPostInst.setMatrixAt(i, dummy.matrix);
-      archTrimInst.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(side < 0 ? 0x7cc4e8 : 0xf6a84c);
-      archTrimInst.setColorAt(i, colTmp);
-      colliders.push({ x: side * 6.0, z: ODORI_ARCH_POS.z, r: 0.64 });
+    // --- Odori Park Snow Festival Entrance Arch (大通雪まつり アーチ, z = 25, exact colliders preserved) ---
+    const az = ODORI_ARCH_POS.z;
+    [-1, 1].forEach((side) => {
+      const px = side * 6.0;
+      // Stepped carved ice-block pedestal + snow tower column + illuminated light strip
+      env.iceB.box(px, 0.45, az, 1.05, 0.9, 1.05);
+      env.snowB.box(px, 3.4, az, 0.66, 5.8, 0.66);
+      env.snowShadeB.box(px, 6.45, az, 0.88, 0.4, 0.88);
+      env.neonRects.push({ x: px, y: 3.3, z: az + 0.36, sx: 0.20, sy: 5.1, sz: 0.10, ry: 0, col: side < 0 ? 0x7cc4e8 : 0xf6a84c });
+      env.neonRects.push({ x: px, y: 3.3, z: az - 0.36, sx: 0.20, sy: 5.1, sz: 0.10, ry: 0, col: side < 0 ? 0x7cc4e8 : 0xf6a84c });
+      colliders.push({ x: px, z: az, r: 0.64 });
     });
-    archPostInst.instanceMatrix.needsUpdate = true;
-    archTrimInst.instanceMatrix.needsUpdate = true;
-    if (archTrimInst.instanceColor) archTrimInst.instanceColor.needsUpdate = true;
-    arch.add(archPostInst, archTrimInst);
-    const aBeam = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.72, 0.72), iceMat);
-    aBeam.position.set(0, 6.2, 0);
-    const aSignTex = makeSignTexture('さっぽろ大通・雪まつり', 'ODORI SNOW FESTIVAL · なまら綺麗！', '#0c1e33', '#bae6fd', '#f6a84c');
-    const aSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 1.5),
-      new THREE.MeshBasicMaterial({ map: aSignTex, side: THREE.DoubleSide })
-    );
-    aSign.position.set(0, 5.25, 0.4);
-    arch.add(aBeam, aSign);
-    group.add(arch);
+    // Double-tiered sculpted snow & ice festival beam + illuminated double-sided marquee
+    env.iceB.box(0, 6.25, az, 13.6, 0.72, 0.78);
+    env.snowB.box(0, 6.72, az, 13.9, 0.34, 0.96);
+    env.neonRects.push({ x: 0, y: 6.60, z: az + 0.44, sx: 13.0, sy: 0.14, sz: 0.10, ry: 0, col: 0xbae6fd });
+    env.signAtlasB.signQuad(0, 5.30, az + 0.40, 5.8, 1.55, '+z', uvs.odoriArch[0], uvs.odoriArch[1], uvs.odoriArch[2], uvs.odoriArch[3]);
+    env.signAtlasB.signQuad(0, 5.30, az - 0.40, 5.8, 1.55, '-z', uvs.odoriArch[0], uvs.odoriArch[1], uvs.odoriArch[2], uvs.odoriArch[3]);
 
-    // --- 4 Procedural Odori Snow Sculptures (instanced shared plinths + sculpted forms!) ---
+    // --- Odori Festival Banners/Flags & Illuminated Park Info Boards (tucked near existing props, 0 walk blockage) ---
+    [
+      [-7.2, 29.0], [7.2, 29.0], [-7.2, 21.0], [7.2, 21.0],
+      [-7.2, -21.0], [7.2, -21.0], [-7.2, -29.0], [7.2, -29.0]
+    ].forEach(([fx, fz]) => {
+      const side = fx < 0 ? 1 : -1;
+      env.steelWhiteB.cyl(fx, 2.3, fz, 0.045, 0.06, 4.6, 6);
+      env.steelWhiteB.box(fx + side * 0.48, 4.15, fz, 0.95, 0.05, 0.05);
+      env.neonBladeAtlasB.signQuad(fx + side * 0.48, 3.25, fz, 0.88, 1.65, '+z', bannerUv[0], bannerUv[1], bannerUv[2], bannerUv[3]);
+      env.neonBladeAtlasB.signQuad(fx + side * 0.48, 3.25, fz, 0.88, 1.65, '-z', bannerUv[0], bannerUv[1], bannerUv[2], bannerUv[3]);
+    });
+    // 2 Odori Park Info Map Boards beside the festival entrance corners
+    [[-7.5, 22.8, '+z'], [7.5, 22.8, '+z']].forEach(([ix, iz, f]) => {
+      env.woodWarmB.box(ix - 0.82, 1.15, iz, 0.12, 2.3, 0.12);
+      env.woodWarmB.box(ix + 0.82, 1.15, iz, 0.12, 2.3, 0.12);
+      env.woodWarmB.box(ix, 1.65, iz, 1.82, 1.28, 0.14);
+      env.snowB.box(ix, 2.38, iz, 2.02, 0.22, 0.44);
+      env.signAtlasB.signQuad(ix, 1.65, iz + 0.09, 1.64, 1.12, f, uvs.infoBoard[0], uvs.infoBoard[1], uvs.infoBoard[2], uvs.infoBoard[3]);
+    });
+
+    // --- Odori Park Snow-Block Path Edging & Citizen Snow Statues Row (perimeter fringes, zero path obstruction) ---
+    for (let sx = -20; sx <= 20; sx += 4.0) {
+      if (Math.abs(sx) < 7.2) continue;
+      // Low carved snow-block edging along Odori north-park & south-park plaza borders
+      env.snowB.box(sx, 0.18, 34.8, 3.6, 0.36, 0.48);
+      env.snowB.box(sx, 0.18, -32.8, 3.6, 0.36, 0.48);
+    }
+    // 22 Instanced Citizen Snow Statues lining the Odori Snow Festival fringes
+    const citizenSpots = [
+      [-19.5, 35.6, 0.2, 0.95], [-16.2, 35.6, -0.1, 1.05], [-12.5, 35.6, 0.3, 0.9], [-9.2, 35.6, -0.2, 1.0],
+      [9.2, 35.6, 0.2, 1.0], [12.5, 35.6, -0.3, 0.92], [16.2, 35.6, 0.1, 1.08], [19.5, 35.6, -0.2, 0.94],
+      [-23.2, 28.5, 1.4, 1.0], [-23.2, 25.0, 1.5, 0.92], [23.2, 28.5, -1.4, 1.0], [23.2, 25.0, -1.5, 0.92],
+      [-23.2, -16.5, 1.5, 0.98], [-23.2, -20.0, 1.3, 0.9], [23.2, -16.5, -1.5, 0.98], [23.2, -20.0, -1.3, 0.9],
+      [-19.0, -30.0, 0.3, 0.92], [-15.2, -30.5, 0.1, 1.02], [15.2, -30.5, -0.1, 1.02], [19.0, -30.0, -0.3, 0.92],
+      [-24.2, 31.8, 1.2, 0.88], [24.2, 31.8, -1.2, 0.88]
+    ];
+    citizenSpots.forEach(([cx, cz, ry, s]) => {
+      env.miniStatues.push({ x: cx, z: cz, ry, s });
+    });
+
+    // --- 4 Detailed Procedural Odori Snow Sculptures (exact coords & r = 2.8 colliders preserved!) ---
     const sculptureCoords = [
       SNOW_SCULPTURE_CASTLE,
       SNOW_SCULPTURE_SHIBA,
       SNOW_SCULPTURE_OWL,
       SNOW_SCULPTURE_SWAN
     ];
-    const plinthInst = new THREE.InstancedMesh(new THREE.BoxGeometry(4.6, 0.75, 4.6), iceMat, 4);
-    sculptureCoords.forEach((sc, i) => {
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.position.set(sc.x, 0.38, sc.z);
-      dummy.updateMatrix();
-      plinthInst.setMatrixAt(i, dummy.matrix);
+    sculptureCoords.forEach((sc, idx) => {
+      // Multi-tiered carved ice/snow projection-mapping stage plinth
+      env.iceB.box(sc.x, 0.26, sc.z, 5.1, 0.52, 5.1);
+      env.snowB.box(sc.x, 0.66, sc.z, 4.5, 0.36, 4.5);
+      env.snowShadeB.box(sc.x, 0.88, sc.z, 4.15, 0.12, 4.15);
+      // 4 Corner stage floodlights + upward translucent illumination cones
+      [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([ox, oz]) => {
+        env.darkSteelB.box(sc.x + ox, 0.62, sc.z + oz, 0.24, 0.24, 0.28);
+        env.neonRects.push({
+          x: sc.x + ox * 0.95, y: 0.74, z: sc.z + oz * 0.95,
+          sx: 0.18, sy: 0.12, sz: 0.18, ry: 0,
+          col: (idx % 2 === 0) ? 0xbae6fd : 0xfde68a
+        });
+      });
+      // Soft upward light wash cone illuminating the giant snow sculpture
+      env.floodConeB.cyl(sc.x, 3.0, sc.z, 2.55, 1.55, 4.5, 10);
       colliders.push({ x: sc.x, z: sc.z, r: 2.8 });
     });
-    plinthInst.instanceMatrix.needsUpdate = true;
-    group.add(plinthInst);
 
-    // Sculpture 1: Giant Snow Castle (雪の城 at -14.5, 28.5)
-    const castle = new THREE.Group();
-    castle.position.set(SNOW_SCULPTURE_CASTLE.x, 0.75, SNOW_SCULPTURE_CASTLE.z);
-    const cKeep = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.0, 2.4), snowMat);
-    cKeep.position.y = 1.5;
-    const cRoof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.8, 4), iceGlowMat);
-    cRoof.rotation.y = Math.PI / 4;
-    cRoof.position.y = 3.9;
-    const cTowerInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.52, 3.4, 8), snowMat, 2);
-    [-1.45, 1.45].forEach((tx, i) => {
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.position.set(tx, 1.7, 0.8);
-      dummy.updateMatrix();
-      cTowerInst.setMatrixAt(i, dummy.matrix);
-    });
-    cTowerInst.instanceMatrix.needsUpdate = true;
-    castle.add(cKeep, cRoof, cTowerInst);
-    group.add(castle);
+    // Sculpture 1: Giant Odori Snow Castle Replica (雪の城 at -14.5, 28.5 — tiered keep, 4 towers, arches, stairs, relief)
+    {
+      const cx = SNOW_SCULPTURE_CASTLE.x, cz = SNOW_SCULPTURE_CASTLE.z, y0 = 0.92;
+      // Wide lower palace hall with horizontal cornice bands
+      env.snowB.box(cx, y0 + 1.15, cz, 3.6, 2.3, 2.8);
+      env.snowShadeB.box(cx, y0 + 2.32, cz, 3.76, 0.18, 2.96);
+      // Grand carved front staircase & recessed arched castle portal facing +z
+      for (let st = 0; st < 4; st++) {
+        env.snowB.box(cx, y0 + 0.12 + st * 0.18, cz + 1.85 - st * 0.18, 1.5 - st * 0.12, 0.18, 0.34);
+      }
+      env.snowShadeB.box(cx, y0 + 1.05, cz + 1.42, 0.92, 1.35, 0.14);
+      env.snowB.box(cx - 0.62, y0 + 1.15, cz + 1.44, 0.24, 2.2, 0.24);
+      env.snowB.box(cx + 0.62, y0 + 1.15, cz + 1.44, 0.24, 2.2, 0.24);
+      // Recessed gothic arched window relief bays across front & sides
+      [-1.15, 1.15].forEach((wx) => {
+        env.snowShadeB.box(cx + wx, y0 + 1.45, cz + 1.41, 0.42, 0.92, 0.12);
+        env.snowShadeB.box(cx + wx, y0 + 1.45, cz - 1.41, 0.42, 0.92, 0.12);
+      });
+      // Mid stepped palace tier + parapet crenellations
+      env.snowB.box(cx, y0 + 3.15, cz, 2.45, 1.65, 2.05);
+      for (let m = -1.0; m <= 1.01; m += 0.5) {
+        env.snowB.box(cx + m, y0 + 4.08, cz + 0.98, 0.28, 0.26, 0.22);
+        env.snowB.box(cx + m, y0 + 4.08, cz - 0.98, 0.28, 0.26, 0.22);
+      }
+      // Upper central belfry keep + ice-blue steep spire
+      env.snowB.box(cx, y0 + 4.55, cz, 1.45, 1.25, 1.45);
+      env.snowShadeB.box(cx, y0 + 4.55, cz + 0.74, 0.46, 0.72, 0.10);
+      env.iceB.cyl(cx, y0 + 6.05, cz, 0.04, 1.12, 1.85, 4, 0, Math.PI / 4, 0);
+      // 4 Corner cylindrical castle turrets with conical ice spires
+      [[-1.62, 1.12, 4.1], [1.62, 1.12, 4.1], [-1.62, -1.12, 3.6], [1.62, -1.12, 3.6]].forEach(([tx, tz, th]) => {
+        env.snowB.cyl(cx + tx, y0 + th * 0.5, cz + tz, 0.44, 0.52, th, 8);
+        env.snowShadeB.cyl(cx + tx, y0 + th + 0.08, cz + tz, 0.50, 0.50, 0.16, 8);
+        env.iceB.cyl(cx + tx, y0 + th + 0.78, cz + tz, 0.03, 0.54, 1.28, 8);
+      });
+    }
 
-    // Sculpture 2: Giant Shiba Snow Sculpture (柴犬雪像 at +14.5, 28.5)
-    const shiba = new THREE.Group();
-    shiba.position.set(SNOW_SCULPTURE_SHIBA.x, 0.75, SNOW_SCULPTURE_SHIBA.z);
-    const sBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.7, 2.6), snowMat);
-    sBody.position.y = 0.9;
-    const sHead = new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 8), snowMat);
-    sHead.position.set(0, 2.35, 0.65);
-    const sEarInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.32, 0.75, 5), iceMat, 2);
-    [-0.58, 0.58].forEach((ex, i) => {
-      dummy.rotation.set(0, 0, ex < 0 ? 0.2 : -0.2);
-      dummy.scale.setScalar(1);
-      dummy.position.set(ex, 3.3, 0.6);
-      dummy.updateMatrix();
-      sEarInst.setMatrixAt(i, dummy.matrix);
-    });
-    sEarInst.instanceMatrix.needsUpdate = true;
-    const sScarf = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.22, 6, 14), lanternMat);
-    sScarf.rotation.x = Math.PI / 2;
-    sScarf.position.set(0, 1.65, 0.5);
-    shiba.add(sBody, sHead, sEarInst, sScarf);
-    group.add(shiba);
+    // Sculpture 2: Giant Shiba Inu Snow Sculpture (柴犬雪像 at +14.5, 28.5 — carved fur relief, snout, tail, scarf)
+    {
+      const sx = SNOW_SCULPTURE_SHIBA.x, sz = SNOW_SCULPTURE_SHIBA.z, y0 = 0.92;
+      // Seated body & rounded haunches + tucked front paws
+      env.snowB.ellipsoid(sx, y0 + 1.15, sz - 0.25, 1.25, 1.18, 1.42, 10, 7);
+      env.snowB.ellipsoid(sx, y0 + 1.35, sz + 0.58, 0.96, 1.05, 0.92, 9, 6);
+      env.snowB.cyl(sx - 0.52, y0 + 0.68, sz + 1.12, 0.28, 0.34, 1.28, 8);
+      env.snowB.cyl(sx + 0.52, y0 + 0.68, sz + 1.12, 0.28, 0.34, 1.28, 8);
+      env.snowShadeB.ellipsoid(sx - 0.52, y0 + 0.18, sz + 1.35, 0.32, 0.18, 0.38, 7, 5);
+      env.snowShadeB.ellipsoid(sx + 0.52, y0 + 0.18, sz + 1.35, 0.32, 0.18, 0.38, 7, 5);
+      // Iconic curled fluffy Shiba donut tail at back
+      env.snowB.ellipsoid(sx, y0 + 1.78, sz - 1.52, 0.48, 0.62, 0.46, 8, 6);
+      env.snowShadeB.ellipsoid(sx, y0 + 1.85, sz - 1.32, 0.24, 0.28, 0.22, 6, 5);
+      // Expressive Shiba head, broad cheeks, tapered snout, carved button nose & eyes
+      env.snowB.ellipsoid(sx, y0 + 2.85, sz + 0.58, 1.12, 0.98, 1.02, 10, 8);
+      env.snowB.ellipsoid(sx, y0 + 2.66, sz + 1.44, 0.44, 0.34, 0.46, 8, 6);
+      env.darkSteelB.ellipsoid(sx, y0 + 2.74, sz + 1.86, 0.14, 0.11, 0.10, 6, 5);
+      env.darkSteelB.ellipsoid(sx - 0.42, y0 + 3.02, sz + 1.46, 0.11, 0.10, 0.08, 6, 5);
+      env.darkSteelB.ellipsoid(sx + 0.42, y0 + 3.02, sz + 1.46, 0.11, 0.10, 0.08, 6, 5);
+      // Upright triangular Shiba ears with carved inner-ear ice facets
+      [-0.62, 0.62].forEach((ex) => {
+        const tilt = ex < 0 ? 0.22 : -0.22;
+        env.snowB.cyl(sx + ex, y0 + 3.88, sz + 0.52, 0.04, 0.36, 0.92, 5, 0.1, 0, tilt);
+        env.iceB.cyl(sx + ex * 0.96, y0 + 3.82, sz + 0.68, 0.02, 0.20, 0.62, 4, 0.1, 0, tilt);
+      });
+      // Festive sculpted amber-red winter scarf wrapped around neck + dangling scarf end
+      env.redRoofB.cyl(sx, y0 + 2.02, sz + 0.58, 0.98, 1.04, 0.36, 12);
+      env.redRoofB.box(sx + 0.72, y0 + 1.42, sz + 1.15, 0.38, 1.12, 0.18, 0.15, 0.2, -0.15);
+      env.glowWarmB.box(sx + 0.72, y0 + 0.95, sz + 1.24, 0.36, 0.12, 0.12);
+    }
 
-    // Sculpture 3: Hokkaido Fish Owl (シマフクロウ雪像 at -15.5, -16.5)
-    const owl = new THREE.Group();
-    owl.position.set(SNOW_SCULPTURE_OWL.x, 0.75, SNOW_SCULPTURE_OWL.z);
-    const oBody = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 2.6, 10), snowMat);
-    oBody.position.y = 1.3;
-    const oHead = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), snowMat);
-    oHead.position.y = 2.85;
-    const oBeak = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 5), lanternMat);
-    oBeak.rotation.x = Math.PI / 2;
-    oBeak.position.set(0, 2.75, 0.95);
-    owl.add(oBody, oHead, oBeak);
-    group.add(owl);
+    // Sculpture 3: Hokkaido Fish Owl / Shima-Fukuro (シマフクロウ雪像 at -15.5, -16.5 — feathered relief, ear tufts, talons)
+    {
+      const ox = SNOW_SCULPTURE_OWL.x, oz = SNOW_SCULPTURE_OWL.z, y0 = 0.92;
+      // Carved snow stump perch
+      env.snowShadeB.cyl(ox, y0 + 0.35, oz, 1.28, 1.45, 0.70, 10);
+      // Broad upright owl torso + layered carved folded wings
+      env.snowB.ellipsoid(ox, y0 + 1.95, oz, 1.18, 1.52, 1.08, 10, 8);
+      [-1, 1].forEach((side) => {
+        env.snowShadeB.ellipsoid(ox + side * 1.05, y0 + 1.85, oz - 0.12, 0.42, 1.25, 0.85, 8, 6);
+        env.snowB.ellipsoid(ox + side * 1.14, y0 + 2.15, oz - 0.08, 0.28, 0.82, 0.68, 7, 5);
+        // Perched talons gripping snow stump
+        env.iceB.box(ox + side * 0.42, y0 + 0.72, oz + 0.85, 0.34, 0.18, 0.44);
+      });
+      // Carved breast feather chevron ridges
+      for (let fr = 0; fr < 3; fr++) {
+        env.snowShadeB.box(ox, y0 + 1.35 + fr * 0.42, oz + 1.02 - fr * 0.04, 1.15 - fr * 0.14, 0.10, 0.12);
+      }
+      // Large rounded owl head + iconic Hokkaido Fish Owl ear-tufts (羽角)
+      env.snowB.ellipsoid(ox, y0 + 3.55, oz + 0.08, 1.02, 0.88, 0.94, 10, 8);
+      [-1, 1].forEach((side) => {
+        env.snowB.cyl(ox + side * 0.78, y0 + 4.35, oz + 0.12, 0.04, 0.30, 0.95, 5, 0, 0, -side * 0.58);
+        // Carved facial discs + glowing amber owl eyes
+        env.snowShadeB.cyl(ox + side * 0.42, y0 + 3.58, oz + 0.88, 0.36, 0.36, 0.14, 10, Math.PI / 2, 0, 0);
+        env.glowWarmB.ellipsoid(ox + side * 0.40, y0 + 3.58, oz + 0.98, 0.17, 0.17, 0.09, 7, 5);
+        env.darkSteelB.ellipsoid(ox + side * 0.40, y0 + 3.58, oz + 1.05, 0.08, 0.08, 0.06, 6, 4);
+      });
+      // Curved golden-amber beak
+      env.glowWarmB.cyl(ox, y0 + 3.32, oz + 1.12, 0.03, 0.24, 0.56, 5, Math.PI * 0.56, 0, 0);
+    }
 
-    // Sculpture 4: Ice Swan (氷の白鳥像 at +15.5, -16.5)
-    const swan = new THREE.Group();
-    swan.position.set(SNOW_SCULPTURE_SWAN.x, 0.75, SNOW_SCULPTURE_SWAN.z);
-    const wBody = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), iceGlowMat);
-    wBody.scale.set(1.0, 0.75, 1.45);
-    wBody.position.y = 0.95;
-    const wNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.9, 8), snowMat);
-    wNeck.position.set(0, 2.1, 0.85);
-    wNeck.rotation.x = -0.22;
-    const wHead = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 7), snowMat);
-    wHead.position.set(0, 3.05, 1.08);
-    swan.add(wBody, wNeck, wHead);
-    group.add(swan);
+    // Sculpture 4: Ice Swan (氷の白鳥像 at +15.5, -16.5 — sculpted wave base, double-tiered arched wings, S-curved neck)
+    {
+      const wx = SNOW_SCULPTURE_SWAN.x, wz = SNOW_SCULPTURE_SWAN.z, y0 = 0.92;
+      // Sculpted frozen wave crest base
+      env.iceB.ellipsoid(wx, y0 + 0.35, wz, 1.75, 0.42, 1.95, 10, 6);
+      // Graceful ice-crystal swan body + upturned carved tail feathers
+      env.snowB.ellipsoid(wx, y0 + 1.15, wz - 0.10, 1.12, 0.82, 1.62, 10, 7);
+      env.iceB.slopedBox(wx, y0 + 1.15, y0 + 2.15, wz - 1.55, 0.85, 0.65, 0.25, 0.22);
+      // Sweeping outspread double-tiered feathered wings curving up & back
+      [-1, 1].forEach((side) => {
+        for (let f = 0; f < 4; f++) {
+          const lx = wx + side * (0.92 + f * 0.24);
+          const ly = y0 + 1.55 + f * 0.46;
+          const lz = wz - 0.15 - f * 0.32;
+          env.snowB.box(lx, ly, lz, 0.22, 0.85 + f * 0.18, 1.35 - f * 0.14, 0.24, side * -0.18, -side * (0.45 + f * 0.12));
+          env.iceB.box(lx + side * 0.06, ly + 0.18, lz - 0.12, 0.14, 0.72, 1.12 - f * 0.12, 0.24, side * -0.18, -side * (0.45 + f * 0.12));
+        }
+      });
+      // Elegant S-curved segmented neck rising to poised head + ice crown + amber beak
+      env.snowB.cyl(wx, y0 + 1.85, wz + 1.12, 0.28, 0.38, 1.05, 8, 0.32, 0, 0);
+      env.snowB.cyl(wx, y0 + 2.68, wz + 1.24, 0.23, 0.28, 1.05, 8, -0.18, 0, 0);
+      env.snowB.cyl(wx, y0 + 3.42, wz + 1.12, 0.20, 0.24, 0.82, 8, 0.28, 0, 0);
+      env.snowB.ellipsoid(wx, y0 + 3.78, wz + 1.34, 0.38, 0.34, 0.52, 8, 6);
+      env.iceB.cyl(wx, y0 + 4.18, wz + 1.28, 0.03, 0.18, 0.36, 5);
+      env.glowWarmB.cyl(wx, y0 + 3.68, wz + 1.88, 0.03, 0.16, 0.48, 5, Math.PI * 0.54, 0, 0);
+    }
   }
 
-  // 2. Susukino Neon Street (6 Virtual Shops), Clock Tower Motif, Snow Pines & Snow Lanterns
-  function buildShopsClockAndFlora(group, grad) {
+  // 2. Susukino Neon Crossing + Tramway + Ramen Yokocho + Sapporo Clock Tower + Snow Pines & Snow Lanterns
+  function buildShopsClockAndFlora(group, grad, env) {
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
     const n = SAPPORO_SHOPS.length;
+    const uvs = env.signAtlas.uvs;
+    const blades = env.neonAtlas.bladeUvs;
 
     const wallInst = new THREE.InstancedMesh(
       new THREE.BoxGeometry(6.4, 5.8, 8.6),
@@ -1319,15 +2317,14 @@
       new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
       n
     );
-    const neonTrimInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.2, 0.28, 8.4),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      n
-    );
+
+    const upperHeights = [6.4, 7.6, 8.8, 6.8, 7.4, 9.2]; // Varied 3F-5F Susukino tower heights above 5.8m base!
+    const neonColors = [0xf59e0b, 0xf97316, 0x38bdf8, 0x0ea5e9, 0x818cf8, 0xec4899];
 
     SAPPORO_SHOPS.forEach((sh, i) => {
       const faceDir = sh.side === 'west' ? 1 : -1;
       const frontX = sh.x + faceDir * (sh.w / 2);
+      const facing = faceDir > 0 ? '+x' : '-x';
 
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);
@@ -1336,32 +2333,60 @@
       dummy.updateMatrix();
       wallInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(sh.x, 6.05, sh.z);
+      // Snow-covered setback parapet above the multi-storey tower top
+      const topY = 5.8 + upperHeights[i];
+      dummy.position.set(sh.x, topY + 0.28, sh.z);
       dummy.updateMatrix();
       snowRoofInst.setMatrixAt(i, dummy.matrix);
 
       dummy.rotation.set(0, 0, faceDir * -0.22);
-      dummy.position.set(frontX + faceDir * 0.65, 3.1, sh.z);
+      if (sh.id === 'sp_miso_ramen_shop') {
+        dummy.scale.set(0.55, 0.85, 1.0);
+        dummy.position.set(frontX + faceDir * 0.42, 3.55, sh.z);
+      } else {
+        dummy.scale.setScalar(1);
+        dummy.position.set(frontX + faceDir * 0.65, 3.1, sh.z);
+      }
       dummy.updateMatrix();
       awningInst.setMatrixAt(i, dummy.matrix);
       colTmp.setHex(sh.awningColor);
       awningInst.setColorAt(i, colTmp);
 
-      dummy.rotation.set(0, 0, 0);
-      dummy.position.set(frontX + faceDir * 0.16, 5.45, sh.z);
-      dummy.updateMatrix();
-      neonTrimInst.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(sh.awningColor);
-      neonTrimInst.setColorAt(i, colTmp);
+      // Multi-storey Susukino upper entertainment tower (2F-5F window grid) directly on shop footprint!
+      env.towerFacadeB.box(sh.x, 5.8 + upperHeights[i] * 0.5, sh.z, 6.2, upperHeights[i], 8.3, 0, 0, 0, 0.17);
+      // Warm ground-floor storefront window glow + snow bank along curb edge (inside shop collider!)
+      if (sh.id !== 'sp_miso_ramen_shop') {
+        env.glowWarmB.box(frontX + faceDir * 0.08, 1.55, sh.z, 0.08, 1.85, 5.8);
+      }
+      env.snowB.box(frontX + faceDir * 0.34, 0.22, sh.z, 0.56, 0.44, 8.2);
 
-      const sTex = makeSignTexture(sh.signJa, sh.signSub, sh.signBg, sh.signFg, sh.signBorder);
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(5.2, 1.45),
-        new THREE.MeshBasicMaterial({ map: sTex })
-      );
-      sign.position.set(frontX + faceDir * 0.22, 4.35, sh.z);
-      sign.rotation.y = faceDir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      group.add(sign);
+      // Main horizontal shop marquee sign (packed into single 512x512 master atlas!)
+      const sUv = uvs[sh.id];
+      env.signAtlasB.signQuad(frontX + faceDir * 0.24, 4.35, sh.z, 5.2, 1.45, facing, sUv[0], sUv[1], sUv[2], sUv[3]);
+      // Layered neon horizontal trim bars (eave + mid-tower + rooftop crown)
+      env.neonRects.push({ x: frontX + faceDir * 0.16, y: 5.45, z: sh.z, sx: 0.20, sy: 0.26, sz: 8.4, ry: 0, col: sh.awningColor });
+      env.neonRects.push({ x: frontX + faceDir * 0.12, y: topY - 0.35, z: sh.z, sx: 0.18, sy: 0.24, sz: 8.1, ry: 0, col: neonColors[(i + 2) % neonColors.length] });
+
+      // 4 Protruding Vertical Susukino Sode-Kanban Neon Blade Signs per building (24 layered blades!)
+      [-3.1, -1.0, 1.1, 3.1].forEach((zOff, bi) => {
+        const bH = 2.6 + ((i + bi) % 3) * 0.85;
+        const bY = 6.2 + ((i * 2 + bi) % 3) * 2.1;
+        const bOut = 0.88 + (bi % 2) * 0.34;
+        const bx = frontX + faceDir * bOut;
+        const bz = sh.z + zOff;
+        const bUv = blades[(i * 3 + bi) % blades.length];
+        // Mounting bracket & neon frame
+        env.darkSteelB.box(frontX + faceDir * (bOut * 0.5), bY, bz, bOut, 0.12, 0.12);
+        env.darkSteelB.box(bx, bY, bz, 0.88, bH + 0.14, 0.16);
+        env.neonBladeAtlasB.signQuad(bx, bY, bz + 0.10, 0.80, bH, '+z', bUv[0], bUv[1], bUv[2], bUv[3]);
+        env.neonBladeAtlasB.signQuad(bx, bY, bz - 0.10, 0.80, bH, '-z', bUv[0], bUv[1], bUv[2], bUv[3]);
+        // Glowing vertical neon edge accent along outer blade rim
+        env.neonRects.push({
+          x: bx + faceDir * 0.46, y: bY, z: bz,
+          sx: 0.10, sy: bH, sz: 0.18, ry: 0,
+          col: neonColors[(i + bi) % neonColors.length]
+        });
+      });
 
       boxColliders.push({
         minX: sh.x - sh.w / 2 - 0.65,
@@ -1374,38 +2399,321 @@
     wallInst.instanceMatrix.needsUpdate = true;
     snowRoofInst.instanceMatrix.needsUpdate = true;
     awningInst.instanceMatrix.needsUpdate = true;
-    neonTrimInst.instanceMatrix.needsUpdate = true;
     if (awningInst.instanceColor) awningInst.instanceColor.needsUpdate = true;
-    if (neonTrimInst.instanceColor) neonTrimInst.instanceColor.needsUpdate = true;
-    group.add(wallInst, snowRoofInst, awningInst, neonTrimInst);
+    group.add(wallInst, snowRoofInst, awningInst);
 
-    // --- Sapporo Clock Tower Motif (時計台モチーフ at x = -19.5, z = 4) ---
-    const ct = new THREE.Group();
-    ct.position.set(CLOCK_TOWER_POS.x, 0, CLOCK_TOWER_POS.z);
-    const whiteWoodMat = new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: grad });
-    const redRoofMat = new THREE.MeshToonMaterial({ color: 0xb91c1c, gradientMap: grad });
-    const ctBody = new THREE.Mesh(new THREE.BoxGeometry(6.8, 5.0, 9.2), whiteWoodMat);
-    ctBody.position.y = 2.5;
-    const ctRoof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.8, 4), redRoofMat);
-    ctRoof.rotation.y = Math.PI / 4;
-    ctRoof.position.y = 6.35;
-    const ctTurret = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 2.6), whiteWoodMat);
-    ctTurret.position.set(0, 8.0, 0);
-    const ctSpire = new THREE.Mesh(new THREE.ConeGeometry(1.9, 2.4, 4), redRoofMat);
-    ctSpire.rotation.y = Math.PI / 4;
-    ctSpire.position.set(0, 11.0, 0);
-    const clockFaceTex = makeSignTexture('時計台 12:00', 'SAPPORO CLOCK TOWER', '#fefce8', '#991b1b', '#b91c1c');
-    const ctFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.0, 1.5),
-      new THREE.MeshBasicMaterial({ map: clockFaceTex, side: THREE.DoubleSide })
-    );
-    ctFace.position.set(1.36, 8.2, 0);
-    ctFace.rotation.y = Math.PI / 2;
-    ct.add(ctBody, ctRoof, ctTurret, ctSpire, ctFace);
-    group.add(ct);
+    // --- Susukino Crossing Giant Fictional Corner Neon Billboards (strictly fictional winter/ramen motifs, zero real brands) ---
+    // Mounted high atop the crossing corner buildings (z = -7, facing the Susukino intersection!)
+    const bbUv = env.neonAtlas.billboardUv;
+    [
+      { x: 9.6, z: -11.35, y: 10.2, f: '-z', w: 5.6, h: 4.8 },
+      { x: -9.6, z: -11.35, y: 9.8, f: '-z', w: 5.4, h: 4.6 },
+      { x: 6.25, z: -7.0, y: 9.6, f: '-x', w: 5.2, h: 4.4 }
+    ].forEach((bb, bi) => {
+      const isX = bb.f === '+x' || bb.f === '-x';
+      env.darkSteelB.box(bb.x, bb.y, bb.z, isX ? 0.28 : bb.w + 0.4, bb.h + 0.4, isX ? bb.w + 0.4 : 0.28);
+      env.neonBladeAtlasB.signQuad(
+        bb.x + (bb.f === '-x' ? -0.18 : 0),
+        bb.y,
+        bb.z + (bb.f === '-z' ? -0.18 : 0),
+        bb.w, bb.h, bb.f, bbUv[0], bbUv[1], bbUv[2], bbUv[3]
+      );
+      // Glowing neon frame bars around the big crossing billboard
+      const cA = bi % 2 === 0 ? 0x38bdf8 : 0xec4899;
+      const cB = bi % 2 === 0 ? 0xfde047 : 0x38bdf8;
+      env.neonRects.push({
+        x: bb.x + (bb.f === '-x' ? -0.18 : 0), y: bb.y + bb.h * 0.5 + 0.22, z: bb.z + (bb.f === '-z' ? -0.18 : 0),
+        sx: isX ? 0.16 : bb.w + 0.4, sy: 0.22, sz: isX ? bb.w + 0.4 : 0.16, ry: 0, col: cA
+      });
+      env.neonRects.push({
+        x: bb.x + (bb.f === '-x' ? -0.18 : 0), y: bb.y - bb.h * 0.5 - 0.22, z: bb.z + (bb.f === '-z' ? -0.18 : 0),
+        sx: isX ? 0.16 : bb.w + 0.4, sy: 0.22, sz: isX ? bb.w + 0.4 : 0.16, ry: 0, col: cB
+      });
+    });
+
+    // --- Susukino Winter Skyline Backdrop Towers (strictly outside PLAY_MIN_X/MAX_X/MIN_Z — 0 collider conflict!) ---
+    const bgTowers = [
+      [-32.5, -26.0, 8.2, 18.0, 9.0], [-33.0, -10.0, 8.0, 16.5, 11.0], [-33.0, 28.0, 8.5, 15.0, 10.0],
+      [32.5, -26.0, 8.2, 19.0, 9.0], [33.0, -2.0, 8.0, 17.5, 11.0], [33.0, 14.0, 8.0, 16.0, 11.0],
+      [33.0, 28.0, 8.5, 15.5, 10.0], [-24.0, -46.5, 9.0, 17.0, 7.0], [24.0, -46.5, 9.0, 18.0, 7.0]
+    ];
+    bgTowers.forEach(([tx, tz, tw, th, td], bi) => {
+      env.towerFacadeB.box(tx, th * 0.5, tz, tw, th, td, 0, 0, 0, 0.15);
+      env.snowB.box(tx, th + 0.35, tz, tw + 0.4, 0.70, td + 0.4);
+      env.neonRects.push({
+        x: tx + (tx < 0 ? tw * 0.5 + 0.1 : -tw * 0.5 - 0.1),
+        y: th - 1.2, z: tz,
+        sx: 0.20, sy: 0.45, sz: td * 0.72, ry: 0,
+        col: neonColors[bi % neonColors.length]
+      });
+    });
+
+    // --- Susukino Crossing Cantilevered Traffic Lights (poles inside shop corner colliders, arms overhead!) ---
+    [
+      [-6.25, -11.35, 1, 0x22c55e],
+      [6.25, -11.35, -1, 0xef4444],
+      [-6.25, 12.6, 1, 0x22c55e],
+      [6.25, 12.6, -1, 0xef4444]
+    ].forEach(([tx, tz, dir, litCol]) => {
+      env.steelWhiteB.cyl(tx, 2.8, tz, 0.10, 0.13, 5.6, 7);
+      env.steelWhiteB.box(tx + dir * 1.9, 5.25, tz, 3.8, 0.12, 0.12);
+      // Horizontal Japanese traffic signal head + snowy visor + red/yellow/green lenses
+      const hx = tx + dir * 2.55;
+      env.darkSteelB.box(hx, 5.18, tz, 1.38, 0.46, 0.34);
+      env.snowB.box(hx, 5.45, tz, 1.40, 0.12, 0.36);
+      [-0.40, 0, 0.40].forEach((ox, li) => {
+        const col = li === 0 ? 0x22c55e : (li === 1 ? 0xfbbf24 : 0xef4444);
+        env.neonRects.push({
+          x: hx + ox, y: 5.18, z: tz + (tz < 0 ? -0.18 : 0.18),
+          sx: 0.24, sy: 0.24, sz: 0.08, ry: 0,
+          col: (col === litCol || li === 1) ? col : 0x334155
+        });
+      });
+    });
+
+    // --- Sapporo Shiden Streetcar Tramway (Tracks + Sleepers + Overhead Catenary + Low-Floor Polaris Tram Car!) ---
+    const tz = -13.2;
+    // Flush steel double rails running E-W across Susukino crossing (y = 0.03, fully walkable!)
+    env.darkSteelB.box(0, 0.03, tz - 0.56, 74.0, 0.04, 0.09);
+    env.darkSteelB.box(0, 0.03, tz + 0.56, 74.0, 0.04, 0.09);
+    for (let rx = -34; rx <= 34; rx += 1.4) {
+      env.sleepers.push({ x: rx, z: tz });
+    }
+    // Overhead catenary contact wire spanning across Susukino crossing (y = 5.45m, supported outside playable bounds)
+    env.darkSteelB.box(0, 5.45, tz, 72.0, 0.05, 0.05);
+    [-26.8, 26.8].forEach((cx) => {
+      env.steelWhiteB.cyl(cx, 3.0, tz - 1.65, 0.11, 0.14, 6.0, 7);
+      env.steelWhiteB.box(cx, 5.55, tz - 0.8, 0.10, 0.10, 1.9);
+    });
+    // Detailed Low-Floor Sapporo Shiden Tram Car (Polaris-style 2-section articulated tram at east crossing approach, x = 26.2..34.4, facing -x!)
+    {
+      const tx = 30.3; // front nose sits at x = 26.15 (just outside PLAY_MAX_X = 26 -> zero walk blockage!)
+      // Bogies & dark charcoal low-floor skirt
+      env.darkSteelB.box(tx, 0.38, tz, 8.0, 0.52, 2.08);
+      // Articulated 2-section white/silver body + Sapporo winter teal-green lower accent band
+      env.steelWhiteB.box(tx - 2.05, 1.55, tz, 3.85, 2.05, 2.18);
+      env.steelWhiteB.box(tx + 2.05, 1.55, tz, 3.85, 2.05, 2.18);
+      env.darkSteelB.box(tx, 1.55, tz, 0.42, 1.95, 1.98); // flexible bellows joint
+      env.greenBaseB.box(tx, 0.85, tz, 8.15, 0.46, 2.24);
+      // Sleek sloped aerodynamic Polaris front nose facing West (-x) toward Susukino crossing
+      env.darkSteelB.slopedBox(tx - 4.02, 0.55, 2.48, tz, 0.52, 2.12, 0.18, 1.95);
+      // Warm glowing panoramic passenger windows along both sides + front driver windshield
+      [-3.15, -2.05, -0.95, 0.95, 2.05, 3.15].forEach((wx) => {
+        env.glowWarmB.box(tx + wx, 1.72, tz + 1.11, 0.84, 1.02, 0.05);
+        env.glowWarmB.box(tx + wx, 1.72, tz - 1.11, 0.84, 1.02, 0.05);
+      });
+      env.glowWarmB.box(tx - 4.18, 1.76, tz, 0.08, 1.04, 1.72);
+      // Dual warm LED headlights + glowing amber destination board (すすきの 循環)
+      env.neonRects.push({ x: tx - 4.28, y: 0.92, z: tz - 0.62, sx: 0.12, sy: 0.22, sz: 0.28, ry: 0, col: 0xfef9c3 });
+      env.neonRects.push({ x: tx - 4.28, y: 0.92, z: tz + 0.62, sx: 0.12, sy: 0.22, sz: 0.28, ry: 0, col: 0xfef9c3 });
+      env.neonRects.push({ x: tx - 4.15, y: 2.38, z: tz, sx: 0.10, sy: 0.22, sz: 1.25, ry: 0, col: 0xf97316 });
+      // Fresh snow cap piled along the tram roof + HVAC unit
+      env.snowB.box(tx, 2.74, tz, 7.75, 0.28, 2.04);
+      env.steelWhiteB.box(tx + 1.6, 2.96, tz, 1.8, 0.26, 1.35);
+      // Diamond steel pantograph reaching from roof up to catenary wire at y = 5.45m
+      const px = tx - 1.6;
+      env.darkSteelB.strut([px, 2.86, tz], [px + 0.72, 4.12, tz], 0.07);
+      env.darkSteelB.strut([px, 2.86, tz], [px - 0.72, 4.12, tz], 0.07);
+      env.darkSteelB.strut([px + 0.72, 4.12, tz], [px, 5.42, tz], 0.07);
+      env.darkSteelB.strut([px - 0.72, 4.12, tz], [px, 5.42, tz], 0.07);
+      env.steelWhiteB.box(px, 5.44, tz, 0.18, 0.07, 1.35);
+      // Tram headlight snow-wash cone onto crossing tracks
+      env.floodConeB.cyl(tx - 5.6, 0.75, tz, 0.95, 0.38, 2.8, 8, 0, 0, Math.PI / 2);
+      // Covered Sapporo Shiden tram stop shelter beside platform (outside PLAY_MAX_X = 26)
+      env.darkSteelB.box(27.8, 1.45, tz + 2.05, 3.2, 2.9, 0.14);
+      env.steelWhiteB.box(27.8, 2.88, tz + 1.65, 3.4, 0.16, 1.15);
+      env.snowB.box(27.8, 3.04, tz + 1.65, 3.45, 0.16, 1.18);
+      env.neonRects.push({ x: 26.25, y: 2.35, z: tz + 1.65, sx: 0.12, sy: 0.55, sz: 0.92, ry: 0, col: 0x38bdf8 });
+    }
+    // Snow-dusted Sapporo winter taxi paused at West crossing signal (outside PLAY_MIN_X = -26, zero collider impact!)
+    {
+      const cx = -28.4, cz = -11.85;
+      env.darkSteelB.box(cx, 0.62, cz, 3.6, 0.68, 1.62);
+      env.steelWhiteB.box(cx - 0.15, 1.22, cz, 1.95, 0.62, 1.48);
+      env.glowWarmB.box(cx + 0.84, 1.20, cz, 0.06, 0.44, 1.28);
+      env.snowB.box(cx - 0.15, 1.58, cz, 1.85, 0.14, 1.38);
+      env.neonRects.push({ x: cx - 0.15, y: 1.72, z: cz, sx: 0.36, sy: 0.22, sz: 0.44, ry: 0, col: 0xfbbf24 }); // taxi roof lamp
+      env.neonRects.push({ x: cx + 1.82, y: 0.68, z: cz - 0.52, sx: 0.08, sy: 0.18, sz: 0.24, ry: 0, col: 0xfef9c3 });
+      env.neonRects.push({ x: cx + 1.82, y: 0.68, z: cz + 0.52, sx: 0.08, sy: 0.18, sz: 0.24, ry: 0, col: 0xfef9c3 });
+    }
+
+    // --- 4. Ganso Sapporo Ramen Yokocho (17 Tiny Miso-Ramen Shops, Narrow Alley, Noren, Chochin, Steam, Stools!) ---
+    // (a) Main Street Showcase Front of sp_miso_ramen_shop (3 tiny stalls at x = -6.4, z = 14.1 / 17.0 / 19.9)
+    [14.1, 17.0, 19.9].forEach((rz, ri) => {
+      addRamenYokochoStall(env, -6.4, rz, '+x', ri, true);
+    });
+    // (b) Rear West Wall of sp_miso_ramen_shop (3 tiny stalls at x = -12.8, z = 14.1 / 17.0 / 19.9)
+    [14.1, 17.0, 19.9].forEach((rz, ri) => {
+      addRamenYokochoStall(env, -12.8, rz, '-x', ri + 3, true);
+    });
+    // (c) Narrow Two-Sided Ramen Yokocho Cross-Alley between Miso Ramen (z = 12.7) & Jingisukan (z = 9.3)!
+    // Both walls ALREADY collided — 2 tiny stalls on north side + 2 tiny stalls on south side + overhead chochin strings!
+    [-11.2, -8.2].forEach((rx, ri) => {
+      addRamenYokochoStall(env, rx, 12.7, '-z', ri + 6, true);
+      addRamenYokochoStall(env, rx, 9.3, '+z', ri + 8, true);
+    });
+    // (d) North End of sp_miso_ramen_shop facing Odori Plaza (2 tiny stalls at z = 21.3)
+    [-11.2, -8.2].forEach((rx, ri) => {
+      addRamenYokochoStall(env, rx, 21.3, '+z', ri + 10, false);
+    });
+    // (e) Outer West Ramen Yokocho Row along PLAY_MIN_X = -26.2 (5 tiny shops at z = 12.4..23.2 -> 17 stalls total!)
+    // Placed strictly outside PLAY_MIN_X = -26 so boundary acts as natural wall with zero extra colliders!
+    env.woodWarmB.box(-27.8, 2.6, 17.8, 3.2, 5.2, 13.8);
+    env.snowB.box(-27.8, 5.42, 17.8, 3.6, 0.56, 14.2);
+    [12.4, 15.1, 17.8, 20.5, 23.2].forEach((rz, ri) => {
+      addRamenYokochoStall(env, -26.2, rz, '+x', ri + 12, true);
+    });
+    // Overhead Ramen Yokocho Entrance Arch (spanning narrow cross-alley at x = -8.6, z = 9.3..12.7 + overhead corner arch!)
+    env.woodWarmB.box(-8.6, 3.95, 11.0, 0.36, 0.42, 3.5);
+    env.snowB.box(-8.6, 4.24, 11.0, 0.44, 0.18, 3.6);
+    env.signAtlasB.signQuad(-8.40, 3.85, 11.0, 2.85, 0.88, '+x', uvs.ramenArch[0], uvs.ramenArch[1], uvs.ramenArch[2], uvs.ramenArch[3]);
+    env.signAtlasB.signQuad(-8.80, 3.85, 11.0, 2.85, 0.88, '-x', uvs.ramenArch[0], uvs.ramenArch[1], uvs.ramenArch[2], uvs.ramenArch[3]);
+    // Second glowing Ramen Yokocho Alley Arch framing the west ramen entrance at z = 21.5, x = -15.6..-13.0 (high overhead y = 3.85)
+    env.woodWarmB.box(-14.3, 4.15, 21.5, 3.2, 0.36, 0.34);
+    env.snowB.box(-14.3, 4.42, 21.5, 3.4, 0.18, 0.44);
+    env.signAtlasB.signQuad(-14.3, 3.85, 21.70, 2.85, 0.88, '+z', uvs.ramenArch[0], uvs.ramenArch[1], uvs.ramenArch[2], uvs.ramenArch[3]);
+    env.signAtlasB.signQuad(-14.3, 3.85, 21.30, 2.85, 0.88, '-z', uvs.ramenArch[0], uvs.ramenArch[1], uvs.ramenArch[2], uvs.ramenArch[3]);
+    // Overhead festoon strings of glowing red & white chochin lanterns crisscrossing Ramen Yokocho
+    [-12.2, -10.6, -9.2, -7.8].forEach((lx, li) => {
+      env.darkSteelB.box(lx, 3.55, 11.0, 0.04, 0.04, 3.4);
+      [-0.75, 0.75].forEach((oz, oi) => {
+        env.chochins.push({ x: lx, y: 3.30, z: 11.0 + oz, s: 0.68, col: (li + oi) % 2 === 0 ? 0xef4444 : 0xfef3c7 });
+      });
+    });
+
+    // --- Sapporo Clock Tower (1878 Former Agricultural College Drill Hall at x = -19.5, z = 4, exact collider preserved!) ---
+    {
+      const cx = CLOCK_TOWER_POS.x, cz = CLOCK_TOWER_POS.z;
+      const bw = 6.2, bh = 5.1, bd = 8.8; // sits cleanly inside collider [-23.4..-15.6, -1.0..9.0]
+      // Low gray stone foundation plinth
+      env.darkSteelB.box(cx, 0.22, cz, bw + 0.3, 0.44, bd + 0.3);
+      // 2-Storey White Horizontal Clapboard Wooden Hall
+      env.whiteClapboardB.box(cx, 0.44 + bh * 0.5, cz, bw, bh, bd, 0, 0, 0, 0.42);
+      // Crisp vertical corner pilasters & horizontal mid-storey belt cornice
+      [[-bw * 0.5, -bd * 0.5], [bw * 0.5, -bd * 0.5], [-bw * 0.5, bd * 0.5], [bw * 0.5, bd * 0.5]].forEach(([ox, oz]) => {
+        env.steelWhiteB.box(cx + ox, 0.44 + bh * 0.5, cz + oz, 0.22, bh + 0.06, 0.22);
+      });
+      env.steelWhiteB.box(cx, 3.02, cz, bw + 0.18, 0.14, bd + 0.18);
+      env.steelWhiteB.box(cx, 5.56, cz, bw + 0.32, 0.18, bd + 0.32);
+
+      // Steep RED Gable Roof (ridge along Z) + White Soffit + White Gable Pediments + Thick Snow Cap!
+      const ry0 = 5.54, ryTop = 8.45, rhw = bw * 0.5 + 0.48, rhd = bd * 0.5 + 0.38;
+      env.steelWhiteB.box(cx, ry0 - 0.05, cz, rhw * 2.0, 0.12, rhd * 2.0); // solid underside eave soffit
+      // East (+x) & West (-x) steep red pitched roof slopes
+      env.redRoofB.quad([cx + rhw, ry0, cz + rhd], [cx + rhw, ry0, cz - rhd], [cx, ryTop, cz - rhd], [cx, ryTop, cz + rhd]);
+      env.redRoofB.quad([cx - rhw, ry0, cz - rhd], [cx - rhw, ry0, cz + rhd], [cx, ryTop, cz + rhd], [cx, ryTop, cz - rhd]);
+      // Thick white winter snow cap resting over both steep red roof slopes (leaving vibrant red eaves visible!)
+      env.snowB.quad([cx + rhw * 0.88, ry0 + 0.44, cz + rhd * 0.96], [cx + rhw * 0.88, ry0 + 0.44, cz - rhd * 0.96], [cx + 0.08, ryTop + 0.24, cz - rhd * 0.96], [cx + 0.08, ryTop + 0.24, cz + rhd * 0.96]);
+      env.snowB.quad([cx - rhw * 0.88, ry0 + 0.44, cz - rhd * 0.96], [cx - rhw * 0.88, ry0 + 0.44, cz + rhd * 0.96], [cx - 0.08, ryTop + 0.24, cz + rhd * 0.96], [cx - 0.08, ryTop + 0.24, cz - rhd * 0.96]);
+      env.snowB.box(cx, ryTop + 0.18, cz, 0.42, 0.26, rhd * 1.94); // snow ridge drift
+      // White clapboard triangular North (+z) & South (-z) gable walls + red bargeboards
+      env.whiteClapboardB.tri(cx - bw * 0.5, ry0, cz + bd * 0.5, cx + bw * 0.5, ry0, cz + bd * 0.5, cx, ryTop, cz + bd * 0.5, 0, 0, 2, 0, 1, 1.2);
+      env.whiteClapboardB.tri(cx + bw * 0.5, ry0, cz - bd * 0.5, cx - bw * 0.5, ry0, cz - bd * 0.5, cx, ryTop, cz - bd * 0.5, 0, 0, 2, 0, 1, 1.2);
+      env.redRoofB.strut([cx - rhw, ry0, cz + rhd], [cx, ryTop + 0.05, cz + rhd], 0.18);
+      env.redRoofB.strut([cx + rhw, ry0, cz + rhd], [cx, ryTop + 0.05, cz + rhd], 0.18);
+      env.redRoofB.strut([cx - rhw, ry0, cz - rhd], [cx, ryTop + 0.05, cz - rhd], 0.18);
+      env.redRoofB.strut([cx + rhw, ry0, cz - rhd], [cx, ryTop + 0.05, cz - rhd], 0.18);
+
+      // Tall Plain 2-Storey Wooden Windows with Warm Interior Glow & Peaked Lintels (East, West, North, South)
+      [-2.8, -0.95, 0.95, 2.8].forEach((wz, wi) => {
+        [1.75, 4.15].forEach((wy, floorIdx) => {
+          // Skip East 1F center where entrance porch sits
+          if (!(floorIdx === 0 && (wi === 1 || wi === 2))) {
+            env.darkSteelB.box(cx + bw * 0.5 + 0.04, wy, cz + wz, 0.08, 1.48, 0.88);
+            env.glowWarmB.box(cx + bw * 0.5 + 0.08, wy, cz + wz, 0.04, 1.32, 0.74);
+            env.steelWhiteB.box(cx + bw * 0.5 + 0.10, wy, cz + wz, 0.04, 1.34, 0.05);
+            env.steelWhiteB.box(cx + bw * 0.5 + 0.10, wy, cz + wz, 0.04, 0.05, 0.76);
+            env.steelWhiteB.box(cx + bw * 0.5 + 0.08, wy + 0.80, cz + wz, 0.14, 0.10, 0.98);
+          }
+          // West wall windows
+          env.darkSteelB.box(cx - bw * 0.5 - 0.04, wy, cz + wz, 0.08, 1.48, 0.88);
+          env.glowWarmB.box(cx - bw * 0.5 - 0.08, wy, cz + wz, 0.04, 1.32, 0.74);
+          env.steelWhiteB.box(cx - bw * 0.5 - 0.10, wy, cz + wz, 0.04, 1.34, 0.05);
+        });
+      });
+      // North & South end windows (2F + 1F)
+      [-1.55, 0, 1.55].forEach((wx) => {
+        [1.75, 4.15].forEach((wy) => {
+          [bd * 0.5 + 0.04, -bd * 0.5 - 0.04].forEach((oz) => {
+            const sgn = oz > 0 ? 1 : -1;
+            env.darkSteelB.box(cx + wx, wy, cz + oz, 0.84, 1.44, 0.08);
+            env.glowWarmB.box(cx + wx, wy, cz + oz + sgn * 0.04, 0.70, 1.28, 0.04);
+            env.steelWhiteB.box(cx + wx, wy, cz + oz + sgn * 0.06, 0.05, 1.30, 0.04);
+          });
+        });
+      });
+
+      // Covered Front Entrance Porch & 3 Steps facing East (+x, strictly inside maxX = -15.6!)
+      const px = cx + bw * 0.5 + 0.42;
+      env.darkSteelB.box(px, 0.36, cz, 0.78, 0.24, 2.5);
+      env.snowB.box(px + 0.26, 0.18, cz, 0.32, 0.16, 2.2);
+      env.snowB.box(px + 0.44, 0.08, cz, 0.24, 0.12, 2.0);
+      env.woodWarmB.box(cx + bw * 0.5 + 0.06, 1.48, cz, 0.12, 2.1, 1.32); // warm double front door
+      [-1.08, 1.08].forEach((pz) => {
+        env.steelWhiteB.box(px + 0.22, 1.65, cz + pz, 0.18, 2.45, 0.18);
+      });
+      // Mini steep red gable porch roof (outward/upward normals!) + white snow cap + soffit
+      env.steelWhiteB.box(px, 2.91, cz, 0.92, 0.10, 2.70);
+      env.redRoofB.quad([px + 0.46, 2.95, cz + 1.35], [px + 0.46, 3.88, cz], [px - 0.46, 3.88, cz], [px - 0.46, 2.95, cz + 1.35]);
+      env.redRoofB.quad([px - 0.46, 2.95, cz - 1.35], [px - 0.46, 3.88, cz], [px + 0.46, 3.88, cz], [px + 0.46, 2.95, cz - 1.35]);
+      env.snowB.quad([px + 0.40, 3.16, cz + 1.15], [px + 0.40, 3.98, cz], [px - 0.40, 3.98, cz], [px - 0.40, 3.16, cz + 1.15]);
+      env.snowB.quad([px - 0.40, 3.16, cz - 1.15], [px - 0.40, 3.98, cz], [px + 0.40, 3.98, cz], [px + 0.40, 3.16, cz - 1.15]);
+      env.whiteClapboardB.tri(px + 0.38, 2.95, cz + 1.25, px + 0.38, 2.95, cz - 1.25, px + 0.38, 3.82, cz, 0, 0, 1, 0, 0.5, 0.5);
+      env.snowB.box(px, 3.96, cz, 0.86, 0.14, 0.28);
+
+      // Central Square Belfry / 4-Faced Boston 1881 Clock Tower rising from roof ridge
+      const tx = cx + 0.35; // slight front offset like real Clock Tower!
+      env.whiteClapboardB.box(tx, 9.75, cz, 2.35, 3.6, 2.35, 0, 0, 0, 0.5);
+      env.steelWhiteB.box(tx, 11.58, cz, 2.65, 0.20, 2.65);
+      env.steelWhiteB.box(tx, 8.65, cz, 2.55, 0.16, 2.55);
+      // 4 Readable Circular Boston 1881 Clock Faces on ALL 4 sides (+x, -x, +z, -z)!
+      const cdUv = uvs.clockDial;
+      env.signAtlasB.signQuad(tx + 1.21, 10.18, cz, 1.62, 1.62, '+x', cdUv[0], cdUv[1], cdUv[2], cdUv[3]);
+      env.signAtlasB.signQuad(tx - 1.21, 10.18, cz, 1.62, 1.62, '-x', cdUv[0], cdUv[1], cdUv[2], cdUv[3]);
+      env.signAtlasB.signQuad(tx, 10.18, cz + 1.21, 1.62, 1.62, '+z', cdUv[0], cdUv[1], cdUv[2], cdUv[3]);
+      env.signAtlasB.signQuad(tx, 10.18, cz - 1.21, 1.62, 1.62, '-z', cdUv[0], cdUv[1], cdUv[2], cdUv[3]);
+      // Steep Red Pyramidal Spire + Snow Drifts + Wrought-Iron Weathervane Finial
+      env.redRoofB.cyl(tx, 12.95, cz, 0.05, 1.92, 2.72, 4, 0, Math.PI / 4, 0);
+      env.snowB.cyl(tx, 13.38, cz, 0.06, 1.22, 1.68, 4, 0, Math.PI / 4, 0);
+      env.darkSteelB.cyl(tx, 14.75, cz, 0.04, 0.06, 1.15, 6);
+      env.redRoofB.box(tx, 14.95, cz, 0.72, 0.08, 0.08);
+
+      // Authentic 17 Red Five-Pointed Goryo Star (五稜星) Emblems across Gables, Belfry & Facades!
+      addRedStar(env.redRoofB, px + 0.42, 3.36, cz, 0.24, '+x'); // 1: Front porch pediment
+      addRedStar(env.redRoofB, cx, 6.75, cz + bd * 0.5 + 0.06, 0.44, '+z'); // 2: North main gable
+      addRedStar(env.redRoofB, cx, 6.75, cz - bd * 0.5 - 0.06, 0.44, '-z'); // 3: South main gable
+      // 4-7: 4 sides of belfry below clock dials
+      addRedStar(env.redRoofB, tx + 1.21, 9.05, cz, 0.22, '+x');
+      addRedStar(env.redRoofB, tx - 1.21, 9.05, cz, 0.22, '-x');
+      addRedStar(env.redRoofB, tx, 9.05, cz + 1.21, 0.22, '+z');
+      addRedStar(env.redRoofB, tx, 9.05, cz - 1.21, 0.22, '-z');
+      // 8-13: East & West cornice frieze stars (3 each side)
+      [-2.8, 0, 2.8].forEach((sz) => {
+        addRedStar(env.redRoofB, cx + bw * 0.5 + 0.08, 5.25, cz + sz, 0.18, '+x');
+        addRedStar(env.redRoofB, cx - bw * 0.5 - 0.08, 5.25, cz + sz, 0.18, '-x');
+      });
+      // 14-17: North & South cornice flanking stars (2 each side)
+      [-1.7, 1.7].forEach((sx) => {
+        addRedStar(env.redRoofB, cx + sx, 5.25, cz + bd * 0.5 + 0.08, 0.18, '+z');
+        addRedStar(env.redRoofB, cx + sx, 5.25, cz - bd * 0.5 - 0.08, 0.18, '-z');
+      });
+
+      // Low Snow-Dusted Decorative Perimeter Fence hugging exact collider boundary (open at front steps!)
+      env.darkSteelB.box(cx, 0.52, cz + 4.85, 7.4, 0.08, 0.08);
+      env.darkSteelB.box(cx, 0.52, cz - 4.85, 7.4, 0.08, 0.08);
+      env.darkSteelB.box(cx - 3.7, 0.52, cz, 0.08, 0.08, 9.7);
+      env.darkSteelB.box(cx + 3.7, 0.52, cz + 3.25, 0.08, 0.08, 3.2);
+      env.darkSteelB.box(cx + 3.7, 0.52, cz - 3.25, 0.08, 0.08, 3.2);
+      [-3.7, 0, 3.7].forEach((fx) => {
+        env.steelWhiteB.box(cx + fx, 0.42, cz + 4.85, 0.16, 0.84, 0.16);
+        env.steelWhiteB.box(cx + fx, 0.42, cz - 4.85, 0.16, 0.84, 0.16);
+      });
+      env.snowB.box(cx, 0.18, cz + 4.7, 7.0, 0.36, 0.58);
+      env.snowB.box(cx, 0.18, cz - 4.7, 7.0, 0.36, 0.58);
+    }
     boxColliders.push({ minX: -23.4, maxX: -15.6, minZ: -1.0, maxZ: 9.0 });
 
-    // --- Instanced Snow-Laden Hokkaido Pines (18 pines = 3 draw calls!) ---
+    // --- Instanced Snow-Laden Hokkaido Pines (18 pines, richer 2-tier spruce silhouette = 3 draw calls!) ---
     const pineSpots = [
       [-13.5, 38], [13.5, 38], [-21.5, 34], [21.5, 34],
       [-5.9, 11], [5.9, 11], [-5.9, -1], [5.9, -1],
@@ -1419,14 +2727,14 @@
       pineSpots.length
     );
     const pFoliageInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(2.1, 4.8, 7),
+      new THREE.ConeGeometry(2.1, 3.8, 7),
       new THREE.MeshToonMaterial({ color: 0x1e5631, gradientMap: grad }),
-      pineSpots.length
+      pineSpots.length * 2
     );
     const pSnowCapInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(1.55, 2.0, 7),
+      new THREE.ConeGeometry(1.65, 1.85, 7),
       new THREE.MeshToonMaterial({ color: 0xf4f9fd, gradientMap: grad }),
-      pineSpots.length
+      pineSpots.length * 2
     );
     pineSpots.forEach(([px, pz], i) => {
       dummy.rotation.set(0, i * 0.6, 0);
@@ -1435,13 +2743,26 @@
       dummy.updateMatrix();
       pTrunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(px, 4.4, pz);
+      // Lower & upper Hokkaido spruce bough tiers with layered snow caps
+      dummy.scale.set(1.05, 1.0, 1.05);
+      dummy.position.set(px, 3.7, pz);
       dummy.updateMatrix();
-      pFoliageInst.setMatrixAt(i, dummy.matrix);
+      pFoliageInst.setMatrixAt(i * 2, dummy.matrix);
 
-      dummy.position.set(px, 6.0, pz);
+      dummy.scale.set(0.76, 0.92, 0.76);
+      dummy.position.set(px, 5.65, pz);
       dummy.updateMatrix();
-      pSnowCapInst.setMatrixAt(i, dummy.matrix);
+      pFoliageInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+
+      dummy.scale.set(1.06, 0.95, 1.06);
+      dummy.position.set(px, 4.65, pz);
+      dummy.updateMatrix();
+      pSnowCapInst.setMatrixAt(i * 2, dummy.matrix);
+
+      dummy.scale.set(0.75, 0.92, 0.75);
+      dummy.position.set(px, 6.62, pz);
+      dummy.updateMatrix();
+      pSnowCapInst.setMatrixAt(i * 2 + 1, dummy.matrix);
 
       colliders.push({ x: px, z: pz, r: 0.56 });
     });
@@ -1483,49 +2804,126 @@
     group.add(lBaseInst, lGlowInst);
   }
 
-  // 3. Sapporo TV Tower Silhouette (さっぽろテレビ塔, north focal point at z = -34)
-  function buildTvTower(group, grad) {
-    const dummy = new THREE.Object3D();
-    const tower = new THREE.Group();
-    tower.position.set(TV_TOWER_POS.x, 0, TV_TOWER_POS.z);
+  // 3. Sapporo TV Tower Steel Lattice Silhouette (さっぽろテレビ塔, north focal point at z = -34, walkable underpass!)
+  function buildTvTower(group, grad, env) {
+    const tx = TV_TOWER_POS.x, tz = TV_TOWER_POS.z;
+    const uvs = env.signAtlas.uvs;
 
-    const redSteelMat = new THREE.MeshToonMaterial({ color: 0xdc2626, gradientMap: grad });
-    const greenBaseMat = new THREE.MeshToonMaterial({ color: 0x0f766e, gradientMap: grad });
-    const deckMat = new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: grad });
-    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-
-    // 4 slanted steel legs (1 instanced draw call; wide enough to walk beneath!)
-    const legInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.44, 12.5, 6), redSteelMat, 4);
-    [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]].forEach(([lx, lz], i) => {
-      dummy.position.set(lx, 5.8, lz);
-      dummy.rotation.set(lz > 0 ? -0.18 : 0.18, 0, lx > 0 ? 0.18 : -0.18);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      legInst.setMatrixAt(i, dummy.matrix);
-      colliders.push({ x: TV_TOWER_POS.x + lx, z: TV_TOWER_POS.z + lz, r: 0.72 });
+    // Exact 4-leg ground colliders preserved (center (0, -34) wide open & walkable!)
+    [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]].forEach(([lx, lz]) => {
+      colliders.push({ x: tx + lx, z: tz + lz, r: 0.72 });
+      // Concrete snow-dusted anchor footings
+      env.darkSteelB.box(tx + lx, 0.45, tz + lz, 1.05, 0.9, 1.05);
+      env.snowB.box(tx + lx, 0.96, tz + lz, 1.12, 0.16, 1.12);
     });
-    legInst.instanceMatrix.needsUpdate = true;
 
-    const lowerDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.4, 6.8), greenBaseMat);
-    lowerDeck.position.y = 7.4;
-    const upperShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 12.0, 6), redSteelMat);
-    upperShaft.position.y = 16.5;
-    const obsDeck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.2, 5.6), deckMat);
-    obsDeck.position.y = 22.8;
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.9, 9.5, 6), redSteelMat);
-    spire.position.y = 28.6;
-    const tipBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), beaconMat);
-    tipBeacon.position.y = 33.5;
+    // Tapered 4-Leg Steel Lattice Profile from ground (y = 0) up to Observation Deck (y = 22.8)
+    const levels = [
+      { y: 0.2, r: 3.2 },
+      { y: 5.6, r: 2.55 },
+      { y: 9.2, r: 2.15 },
+      { y: 13.0, r: 1.72 },
+      { y: 16.8, r: 1.38 },
+      { y: 20.2, r: 1.12 },
+      { y: 22.8, r: 0.98 }
+    ];
+    const cornerSigns = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
-    const clockTex = makeSignTexture('19:30', 'SAPPORO TV TOWER', '#0f172a', '#ef4444', '#f6a84c');
-    const clockFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.4, 1.65),
-      new THREE.MeshBasicMaterial({ map: clockTex, side: THREE.DoubleSide })
-    );
-    clockFace.position.set(0, 12.2, 2.4);
+    for (let li = 0; li < levels.length - 1; li++) {
+      const a = levels[li], b = levels[li + 1];
+      const legThick = li < 2 ? 0.42 : (li < 4 ? 0.34 : 0.28);
+      const braceThick = li < 2 ? 0.16 : 0.13;
+      const aPts = cornerSigns.map(([sx, sz]) => [tx + sx * a.r, a.y, tz + sz * a.r]);
+      const bPts = cornerSigns.map(([sx, sz]) => [tx + sx * b.r, b.y, tz + sz * b.r]);
 
-    tower.add(legInst, lowerDeck, upperShaft, obsDeck, spire, tipBeacon, clockFace);
-    group.add(tower);
+      // 4 Tapered Main Steel Corner Legs
+      for (let c = 0; c < 4; c++) {
+        env.steelRedB.strut(aPts[c], bPts[c], legThick);
+      }
+      // Horizontal Steel Ring Girders & Cross-Bracing X-Trusses on all 4 faces (keep y < 5.6 arch open to walk under!)
+      for (let c = 0; c < 4; c++) {
+        const cn = (c + 1) % 4;
+        const ringBuilder = (li % 2 === 1) ? env.steelWhiteB : env.steelRedB;
+        ringBuilder.strut(bPts[c], bPts[cn], 0.20);
+        if (li >= 1) {
+          env.steelRedB.strut(aPts[c], bPts[cn], braceThick);
+          env.steelRedB.strut(aPts[cn], bPts[c], braceThick);
+        } else {
+          // Graceful high arch collar bracing above headroom (y = 3.8..5.6)
+          const midA = [
+            tx + cornerSigns[c][0] * 2.8, 3.8, tz + cornerSigns[c][1] * 2.8
+          ];
+          const midB = [
+            tx + cornerSigns[cn][0] * 2.8, 3.8, tz + cornerSigns[cn][1] * 2.8
+          ];
+          env.steelRedB.strut(midA, bPts[cn], 0.16);
+          env.steelRedB.strut(midB, bPts[c], 0.16);
+        }
+      }
+      // Warm & red architectural tower illumination accents along main lattice joints
+      if (li >= 1) {
+        env.neonRects.push({
+          x: tx, y: b.y, z: tz + b.r + 0.08,
+          sx: b.r * 1.9, sy: 0.16, sz: 0.14, ry: 0,
+          col: (li % 2 === 0) ? 0xfbbf24 : 0xef4444
+        });
+      }
+    }
+
+    // Iconic Dark-Teal Lower Base Pavilion Deck (y = 6.2..8.2, clears walk underpass underneath!)
+    env.greenBaseB.box(tx, 7.2, tz, 6.2, 1.9, 6.2);
+    env.glowWarmB.box(tx, 7.25, tz + 3.13, 5.2, 0.85, 0.06);
+    env.glowWarmB.box(tx, 7.25, tz - 3.13, 5.2, 0.85, 0.06);
+    env.glowWarmB.box(tx + 3.13, 7.25, tz, 0.06, 0.85, 5.2);
+    env.glowWarmB.box(tx - 3.13, 7.25, tz, 0.06, 0.85, 5.2);
+    env.snowB.box(tx, 8.26, tz, 6.5, 0.24, 6.5);
+
+    // Famous Illuminated Digital Clock Displays (19:30) mounted prominently at y = 12.6 on South, East & West faces!
+    const ckUv = uvs.tvClock;
+    env.darkSteelB.box(tx, 12.6, tz + 2.02, 4.7, 1.95, 0.36);
+    env.signAtlasB.signQuad(tx, 12.6, tz + 2.24, 4.4, 1.68, '+z', ckUv[0], ckUv[1], ckUv[2], ckUv[3]);
+    env.darkSteelB.box(tx + 2.02, 12.6, tz, 0.36, 1.95, 4.2);
+    env.signAtlasB.signQuad(tx + 2.24, 12.6, tz, 3.9, 1.60, '+x', ckUv[0], ckUv[1], ckUv[2], ckUv[3]);
+    env.darkSteelB.box(tx - 2.02, 12.6, tz, 0.36, 1.95, 4.2);
+    env.signAtlasB.signQuad(tx - 2.24, 12.6, tz, 3.9, 1.60, '-x', ckUv[0], ckUv[1], ckUv[2], ckUv[3]);
+
+    // Panoramic Observation Deck (~90m scale -> y = 22.8..25.4) with warm illuminated windows, mullions & snow cap
+    env.darkSteelB.box(tx, 23.0, tz, 5.8, 0.45, 5.8);
+    env.glowWarmB.box(tx, 24.05, tz, 5.3, 1.65, 5.3);
+    // Vertical steel window mullions framing the panoramic glass observation deck
+    [-2.5, -1.25, 0, 1.25, 2.5].forEach((m) => {
+      env.darkSteelB.box(tx + m, 24.05, tz + 2.68, 0.14, 1.72, 0.12);
+      env.darkSteelB.box(tx + m, 24.05, tz - 2.68, 0.14, 1.72, 0.12);
+      env.darkSteelB.box(tx + 2.68, 24.05, tz + m, 0.12, 1.72, 0.14);
+      env.darkSteelB.box(tx - 2.68, 24.05, tz + m, 0.12, 1.72, 0.14);
+    });
+    env.steelWhiteB.box(tx, 25.05, tz, 6.2, 0.42, 6.2);
+    env.snowB.box(tx, 25.38, tz, 6.0, 0.24, 6.0);
+    env.neonRects.push({ x: tx, y: 22.78, z: tz + 2.95, sx: 5.9, sy: 0.18, sz: 0.14, ry: 0, col: 0xfbbf24 });
+
+    // Upper Tapered Red-and-White Steel Lattice Antenna Spire (y = 25.4..35.4) + Summit Aviation Beacon
+    const spireLevels = [
+      { y: 25.4, r: 0.92 },
+      { y: 28.4, r: 0.62 },
+      { y: 31.4, r: 0.34 },
+      { y: 34.0, r: 0.14 }
+    ];
+    for (let si = 0; si < spireLevels.length - 1; si++) {
+      const a = spireLevels[si], b = spireLevels[si + 1];
+      const aP = cornerSigns.map(([sx, sz]) => [tx + sx * a.r, a.y, tz + sz * a.r]);
+      const bP = cornerSigns.map(([sx, sz]) => [tx + sx * b.r, b.y, tz + sz * b.r]);
+      const segB = (si % 2 === 0) ? env.steelRedB : env.steelWhiteB;
+      for (let c = 0; c < 4; c++) {
+        const cn = (c + 1) % 4;
+        segB.strut(aP[c], bP[c], 0.16);
+        segB.strut(bP[c], bP[cn], 0.12);
+        segB.strut(aP[c], bP[cn], 0.09);
+      }
+    }
+    env.steelWhiteB.cyl(tx, 34.9, tz, 0.06, 0.12, 1.9, 6);
+    env.neonRects.push({ x: tx, y: 35.95, z: tz, sx: 0.46, sy: 0.46, sz: 0.46, ry: 0, col: 0xef4444 });
+    // Warm upward illumination halo at tower base
+    env.floodConeB.cyl(tx, 12.5, tz, 1.8, 3.4, 15.0, 8);
   }
 
   // Shared NPC & pedestrian geometry cache
@@ -1761,10 +3159,12 @@
     ground.rotation.x = -Math.PI / 2;
     group.add(ground);
 
-    // 2. Airport Plaza, Odori Snow Festival + 4 Snow Sculptures, Susukino Shops, Clock Tower & TV Tower
-    buildAirportAndSnowFestival(group, grad);
-    buildShopsClockAndFlora(group, grad);
-    buildTvTower(group, grad);
+    // 2. Airport Plaza, Odori Snow Festival + 4 Snow Sculptures, Susukino Neon Crossing + Tram + Ramen Yokocho, Clock Tower & TV Tower
+    const env = createSapporoEnvContext(grad);
+    buildAirportAndSnowFestival(group, grad, env);
+    buildShopsClockAndFlora(group, grad, env);
+    buildTvTower(group, grad, env);
+    flushSapporoEnvContext(group, env);
 
     // 3. Gently Falling Snowflakes (96 particles <= 110 budget)
     const pCount = 96;
