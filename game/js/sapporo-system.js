@@ -845,14 +845,14 @@
       id: 'sp_ski_reception',
       grade: 'B',
       name: '쇼타',
-      role: '스키장 안내원',
-      titleKo: 'TV타워 광장 · 겨울 스포츠 시설 예약 응대',
+      role: '스포츠 시설 안내원',
+      titleKo: 'TV타워 광장 · 실내 스포츠 시설 예약 응대',
       x: 4.8, z: -26.5, yaw: -Math.PI * 0.25,
       outfit: 0x0369a1, apronColor: 0xbae6fd, pantsColor: 0x1e293b, hair: 0x18181b,
       apron: false, hat: 'cap',
       type: 'keigo',
       refId: 'sports-venue',
-      speakerMap: { '직원 곰': '스키장 안내원', '토끼': '이용객' }
+      speakerMap: { '직원 곰': '스포츠 시설 안내원', '토끼': '이용객' }
     },
     {
       id: 'sp_winter_tourist',
@@ -2303,11 +2303,53 @@
     return { nearest };
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    return {
+      titleKo: '삿포로 오도리 · 스스키노 지도',
+      subtitleKo: '오도리 눈 축제 · TV타워 · 시계탑 · 빙설 지하 회랑',
+      bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
+      baseCanvas: minimapCanvas,
+      bgColor: '#e7f2fa',
+      rects: SAPPORO_SHOPS.map((sh) => ({
+        x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(30, 58, 95, 0.78)'
+      })),
+      landmarks: [
+        { x: TV_TOWER_POS.x, z: TV_TOWER_POS.z, label: '삿포로 TV타워', kind: 'landmark', color: '#dc2626' },
+        { x: ICE_DUNGEON_ENTRANCE.x, z: ICE_DUNGEON_ENTRANCE.z, label: '빙설 지하 회랑 (던전)', kind: 'dungeon', color: '#0ea5e9' },
+        { x: CLOCK_TOWER_POS.x, z: CLOCK_TOWER_POS.z, label: '삿포로 시계탑', kind: 'landmark', color: '#b91c1c' },
+        { x: 0, z: 0, label: '오도리 눈 조각 광장', kind: 'landmark', color: '#2563eb' },
+        { x: ODORI_ARCH_POS.x, z: ODORI_ARCH_POS.z, label: '오도리 아치 입구', kind: 'landmark', color: '#f59e0b' },
+        ...portals.filter((p) => p.id !== 'enter_ice_dungeon').map((p) => ({
+          x: p.x, z: p.z,
+          label: p.id === 'sapporo_to_road_sapporo_snow' ? '삿포로 설원길 입구'
+            : p.id === 'return_okinawa_flight' ? '오키나와행 항공편'
+            : p.id === 'return_shibuya_flight' ? '시부야행 항공편'
+            : (p.subLabel || '포털'),
+          kind: 'portal',
+          color: p.id === 'sapporo_to_road_sapporo_snow' ? '#f59e0b' : '#0284c7'
+        }))
+      ],
+      npcs: npcs.map((n) => ({
+        x: n.x, z: n.z, name: n.name, role: n.role, done: !!n.done,
+        color: n.done ? '#38bdf8' : (n.grade === 'C' ? '#f6a84c' : '#818cf8')
+      })),
+      legend: [
+        { label: '빙설 던전', color: '#0ea5e9' },
+        { label: '공항·길 포털', color: '#f59e0b' },
+        { label: '삿포로 명소', color: '#dc2626' },
+        { label: '미완료 NPC', color: '#f6a84c' },
+        { label: '완료 NPC', color: '#38bdf8' }
+      ]
+    };
+  }
+
   window.ShibuyaSapporo = {
     enter,
     clear,
     update,
     drawMinimap,
+    getMapOverview,
     resolveCollision,
     refreshCompletionStates,
     getCompletedNpcCount,

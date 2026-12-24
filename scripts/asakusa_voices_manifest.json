@@ -416,10 +416,10 @@
       "turn": 3,
       "speaker": "기모노 체험 관광객",
       "voice": "Aoede",
-      "text": "ありがとうございます！仲見世の近くでレンタルしたんです。はい、チーズ！",
+      "text": "ありがとうございます！仲見世の近くでレンタルしたんです。準備できました、お願いします！",
       "status": "ok",
-      "bytes": 67725,
-      "updatedAt": "2026-12-23T11:48:51.922Z"
+      "bytes": 68013,
+      "updatedAt": "2026-12-24T02:21:49.973Z"
     },
     "as_lesson_skytree_river_t2.mp3": {
       "id": "as_lesson_skytree_river_t2",
@@ -494,5 +494,5 @@
       "updatedAt": "2026-12-23T11:49:15.045Z"
     }
   },
-  "updatedAt": "2026-12-23T11:49:15.045Z"
+  "updatedAt": "2026-12-24T02:21:49.973Z"
 }

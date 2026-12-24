@@ -2560,11 +2560,54 @@
     return { nearest };
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    return {
+      titleKo: '교토 기온 · 후시미 지도',
+      subtitleKo: '하나미코지 · 대나무 숲 · 이끼정원 · 천본 도리이',
+      bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
+      baseCanvas: minimapCanvas,
+      bgColor: '#cfd2c1',
+      rects: [
+        ...KYOTO_SHOPS.map((sh) => ({
+          x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(92, 61, 40, 0.78)'
+        })),
+        { x: 0, z: -44.5, w: 5.2, d: 27, color: '#c83726' }
+      ],
+      landmarks: [
+        { x: FUSHIMI_DUNGEON_ENTRANCE.x, z: FUSHIMI_DUNGEON_ENTRANCE.z, label: '후시미 지하 회랑 (던전)', kind: 'dungeon', color: '#ea580c' },
+        { x: FUSHIMI_TORII_POS.x, z: FUSHIMI_TORII_POS.z, label: '천본 도리이', kind: 'landmark', color: '#dc2626' },
+        { x: BAMBOO_PATH_POS.x, z: BAMBOO_PATH_POS.z, label: '대나무 숲길', kind: 'landmark', color: '#15803d' },
+        { x: MOSS_GARDEN_POS.x, z: MOSS_GARDEN_POS.z, label: '이끼 정원', kind: 'landmark', color: '#4d7c0f' },
+        { x: GION_GATE_POS.x, z: GION_GATE_POS.z, label: '기온 하나미코지', kind: 'landmark', color: '#b45309' },
+        ...portals.filter((p) => p.id !== 'enter_fushimi_dungeon').map((p) => ({
+          x: p.x, z: p.z,
+          label: p.id === 'kyoto_to_road_kaido' ? '옛 가도 입구'
+            : (p.id === 'osaka_ticket_kiosk' ? '오사카행 매표기' : '교토역 (시부야 복귀)'),
+          kind: 'portal',
+          color: '#2563eb'
+        }))
+      ],
+      npcs: npcs.map((n) => ({
+        x: n.x, z: n.z, name: n.name, role: n.role, done: !!n.done,
+        color: n.done ? '#22c55e' : (n.grade === 'C' ? '#c86b3c' : '#4a7c59')
+      })),
+      legend: [
+        { label: '후시미 던전', color: '#ea580c' },
+        { label: '역·길 포털', color: '#2563eb' },
+        { label: '교토 명소', color: '#15803d' },
+        { label: '미완료 NPC', color: '#c86b3c' },
+        { label: '완료 NPC', color: '#22c55e' }
+      ]
+    };
+  }
+
   window.ShibuyaKyoto = {
     enter,
     clear,
     update,
     drawMinimap,
+    getMapOverview,
     resolveCollision,
     refreshCompletionStates,
     getCompletedNpcCount,

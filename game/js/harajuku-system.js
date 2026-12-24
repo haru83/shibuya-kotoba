@@ -4540,11 +4540,49 @@
     return { nearest };
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    return {
+      titleKo: '하라주쿠 · 메이지신궁 지도',
+      subtitleKo: '다케시타 거리 · 에마·오미쿠지 · 메이지신궁',
+      bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
+      baseCanvas: minimapCanvas,
+      bgColor: '#f6edf2',
+      rects: [
+        ...HARAJUKU_SHOPS.map((sh) => ({
+          x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(244, 167, 193, 0.78)'
+        })),
+        { x: SHRINE_HAIDEN_POS.x, z: SHRINE_HAIDEN_POS.z, w: 16.8, d: 7.6, color: '#3b6054' }
+      ],
+      landmarks: [
+        { x: SHRINE_HAIDEN_POS.x, z: SHRINE_HAIDEN_POS.z, label: '메이지신궁 배전', kind: 'landmark', color: '#15803d' },
+        { x: SHRINE_TORII_POS.x, z: SHRINE_TORII_POS.z, label: '신궁 도리이', kind: 'landmark', color: '#16a34a' },
+        { x: SHRINE_EMA_POS.x, z: SHRINE_EMA_POS.z, label: '에마 소원판', kind: 'landmark', color: '#d97706' },
+        { x: SHRINE_OMIKUJI_POS.x, z: SHRINE_OMIKUJI_POS.z, label: '와카 오미쿠지', kind: 'landmark', color: '#dc2626' },
+        { x: 0, z: 6, label: '다케시타 거리', kind: 'landmark', color: '#ec4899' },
+        ...portals.map((p) => ({
+          x: p.x, z: p.z, label: '요요기 숲길 복귀', kind: 'portal', color: '#22c55e'
+        }))
+      ],
+      npcs: npcs.map((n) => ({
+        x: n.x, z: n.z, name: n.name, role: n.role, done: !!n.done,
+        color: n.done ? '#22c55e' : (n.grade === 'C' ? '#ec4899' : '#eab308')
+      })),
+      legend: [
+        { label: '신사·명소', color: '#15803d' },
+        { label: '출구 포털', color: '#22c55e' },
+        { label: '미완료 NPC', color: '#ec4899' },
+        { label: '완료 NPC', color: '#22c55e' }
+      ]
+    };
+  }
+
   window.ShibuyaHarajuku = {
     enter,
     clear,
     update,
     drawMinimap,
+    getMapOverview,
     resolveCollision,
     refreshCompletionStates,
     getCompletedNpcCount,

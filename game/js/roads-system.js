@@ -1721,6 +1721,52 @@
     ctx.restore();
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    const B = ROAD_BOUNDS[activeZoneId] || ROAD_BOUNDS.road_asakusa;
+    const titles = {
+      road_asakusa: ['스미다강 강변 산책로 지도', '요요기 숲길 ↔ 아사쿠사 연결 길'],
+      road_kaido: ['도카이도 · 사이고쿠 옛 가도 지도', '요요기 ↔ 교토 · 오사카 · 항구 · 설원길 갈림길'],
+      road_okinawa_port: ['오키나와 항구길 · 선착장 지도', '옛 가도 · 오사카 ↔ 오키나와 페리 부두'],
+      road_sapporo_snow: ['삿포로 설원길 지도', '옛 가도 ↔ 삿포로 눈 마을 연결 길']
+    };
+    const [titleKo, subtitleKo] = titles[activeZoneId] || ['마을로 가는 길 지도', '구역 연결 도로'];
+    const spots = [];
+    for (const p of portals) {
+      const unlocked = !p.requiresUnlock || isZoneUnlockedInStudy(p.requiresUnlock);
+      spots.push({
+        x: p.x, z: p.z,
+        label: p.titleKo || p.subLabel || p.jpLabel || p.id,
+        kind: 'portal',
+        color: (p.requiresUnlock && !unlocked) ? '#e11d48' : '#f59e0b',
+        locked: !!(p.requiresUnlock && !unlocked)
+      });
+    }
+    for (const sp of signposts) {
+      spots.push({
+        x: sp.x, z: sp.z,
+        label: sp.titleKo || sp.subLabel || sp.jpLabel || '이정표',
+        kind: 'landmark',
+        color: '#16a34a'
+      });
+    }
+    return {
+      titleKo,
+      subtitleKo,
+      bounds: { halfX: B.halfX, halfZ: B.halfZ },
+      baseCanvas: minimapCanvas,
+      bgColor: activeZoneId === 'road_sapporo_snow' ? '#e5f1fa' : '#d8e8dc',
+      rects: [],
+      landmarks: spots,
+      npcs: [],
+      legend: [
+        { label: '열린 관문·포털', color: '#f59e0b' },
+        { label: '잠긴 관문', color: '#e11d48' },
+        { label: '이정표·쉼터', color: '#16a34a' }
+      ]
+    };
+  }
+
   window.ShibuyaRoads = {
     ROAD_IDS,
     UNLOCK_GATES,
@@ -1733,6 +1779,7 @@
     update,
     resolveCollision,
     drawMinimap,
+    getMapOverview,
     hideLabels,
     showLabels,
     refreshUnlockStates,

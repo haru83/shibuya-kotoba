@@ -956,10 +956,30 @@
     }
 
     const px = toPx(player.x), py = toPx(player.z);
+    ctx.save();
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.28)';
+    ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#0ea5e9';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '800 13px system-ui, -apple-system, sans-serif';
+    const meTxt = (window.KotobaI18n && window.KotobaI18n.t) ? window.KotobaI18n.t('나') : '나';
+    const tw = ctx.measureText(meTxt).width;
+    const bw = tw + 12, bh = 20;
+    const bx = Math.max(6, Math.min(w - bw - 6, px - bw / 2));
+    const by = Math.max(6, py - bh - 10);
+    ctx.fillStyle = '#0284c7';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 10) : ctx.rect(bx, by, bw, bh);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(meTxt, bx + bw / 2, by + bh / 2 + 0.5);
+    ctx.restore();
   }
 
   function findNpcAtMapClick(canvas, clientX, clientY) {

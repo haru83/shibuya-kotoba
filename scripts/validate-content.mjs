@@ -9287,6 +9287,165 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('Phase 6 Sapporo village, Winter flight quest, Snow road & 15F Ice Cave dungeon guard checked');
 }
 
+// Cycle 320: Large Zone Map Overlay on minimap tap + full yomigana audit
+// (Asakusa incense sentence 常香炉/お線香/煙/柏手, regional compounds,
+// poisoned readings 氷=こおり / 人形焼=にんぎょうやき / 町並=まちな /
+// 落ち着いた=おちついた / 通って=とおって, zero partial-compound splits).
+{
+  const html = readFileSync(join(root, 'game/index.html'), 'utf8');
+  for (const marker of ['id="zone-map-dialog"', 'closedby="any"', 'id="zone-map-canvas"', 'id="zone-map-close"']) {
+    if (!html.includes(marker)) fatal.push(`game/index.html: cycle 320 zone map marker missing ${marker}`);
+  }
+  const gameJs = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const marker of ['function openZoneMapModal()', 'function renderZoneMapCanvas(', 'getActiveZoneMapOverview']) {
+    if (!gameJs.includes(marker)) fatal.push(`game/js/game.js: cycle 320 zone map marker missing ${marker}`);
+  }
+  const mapZones = [
+    'outskirts-system.js', 'harajuku-system.js', 'asakusa-system.js',
+    'kyoto-system.js', 'osaka-system.js', 'okinawa-system.js',
+    'sapporo-system.js', 'roads-system.js'
+  ];
+  for (const f of mapZones) {
+    const src = readFileSync(join(root, 'game/js', f), 'utf8');
+    if (!src.includes('function getMapOverview()') || !src.includes('getMapOverview,')) {
+      fatal.push(`game/js/${f}: cycle 320 getMapOverview() export missing`);
+    }
+  }
+
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const savedWindow = globalThis.window;
+  globalThis.window = globalThis;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.CustomEvent = class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } };
+  globalThis.addEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.document = { addEventListener: () => {}, hidden: false, visibilityState: 'visible' };
+  try {
+    eval(engine);
+    const S = globalThis.KotobaStudy;
+    const load = (p) => JSON.parse(readFileSync(join(root, 'game/data', p), 'utf8'));
+    S.db.vocab = load('vocab.json').words || [];
+    S.db.grammar = load('grammar.json').items || [];
+    S.db.idioms = load('idioms.json').items || [];
+    S.db.animeQuotes = load('anime_quotes.json').items || [];
+    S.db.keigo = load('keigo.json');
+    S.db.diaries = load('diaries.json');
+
+    const rubyOf = (htmlStr, surface) => {
+      const m = htmlStr.match(new RegExp(`<ruby[^>]*>${surface}<rt>([^<]+)</rt></ruby>`));
+      return m ? m[1] : null;
+    };
+    const yomiCases = [
+      // Asakusa incense & Senso-ji worship
+      ['常香炉の煙を頭に浴びると賢くなるんだって。', '常香炉', 'じょうこうろ'],
+      ['常香炉の煙を頭に浴びると賢くなるんだって。', '煙', 'けむり'],
+      ['常香炉の煙を頭に浴びると賢くなるんだって。', '頭', 'あたま'],
+      ['常香炉の煙を頭に浴びると賢くなるんだって。', '浴', 'あ'],
+      ['常香炉の煙を頭に浴びると賢くなるんだって。', '賢', 'かしこ'],
+      ['浅草寺を参拝するのが初めてなんです。お線香の煙はどうするんですか？', '浅草寺', 'せんそうじ'],
+      ['浅草寺を参拝するのが初めてなんです。お線香の煙はどうするんですか？', '線香', 'せんこう'],
+      ['お寺の本堂では柏手を打たずに、静かに手を合わせてお祈りします。', '本堂', 'ほんどう'],
+      ['お寺の本堂では柏手を打たずに、静かに手を合わせてお祈りします。', '柏手', 'かしわで'],
+      ['五重塔を背景に一枚写真を撮っていただけますか？', '五重塔', 'ごじゅうのとう'],
+      // Poisoned/rendaku/regional pins
+      ['氷の量もお選びいただけます。', '氷', 'こおり'],
+      ['焼きたての人形焼き', '人形焼', 'にんぎょうや'],
+      ['落ち着いた苔色か紺色を探しています。', '着', 'つ'],
+      ['落ち着いた苔色か紺色を探しています。', '苔色', 'こけいろ'],
+      ['明治神宮の森、涼しくてエモい雰囲気だね', '明治神宮', 'めいじじんぐう'],
+      ['原宿の路地って宝探しみたいでワクワクする！', '原宿', 'はらじゅく'],
+      ['代々木公園から歩いて来られるの最高じゃん！', '代々木公園', 'よよぎこうえん'],
+      ['二階の保安検査を通ってから、七番搭乗口へお進みください。', '保安検査', 'ほあんけんさ'],
+      ['二階の保安検査を通ってから、七番搭乗口へお進みください。', '通', 'とお'],
+      ['出口のゴミ箱になげてくださいね。', '箱', 'ばこ'],
+      ['時計台は西の通り沿いです！', '時計台', 'とけいだい'],
+      ['時計台は西の通り沿いです！', '沿', 'ぞ'],
+      ['白い雪像がライトアップ', '雪像', 'せつぞう'],
+      ['外はだいぶ吹雪いてきましたね。', '吹雪', 'ふぶ'],
+      ['除雪', '除雪', 'じょせつ'],
+      ['那覇空港 · 島唄', '那覇空港', 'なはくうこう'],
+      ['関西空港 · 祇園祭', '関西空港', 'かんさいくうこう'],
+      ['関西空港 · 祇園祭', '祇園祭', 'ぎおんまつり']
+    ];
+    for (const [text, surface, reading] of yomiCases) {
+      const got = rubyOf(S.annotateKanjiHtml(text, false), surface);
+      if (got !== reading) {
+        fatal.push(`study-engine: cycle 320 yomigana ${text} ${surface}=${got} want ${reading}`);
+      }
+    }
+
+    // Algorithmic invariant across all 6 regional zones:
+    // 1) Zero <rt> starting with mora-only kana (ん/っ/small kana/ー)
+    // 2) Zero single-kanji <ruby> splitting an adjacent kanji compound
+    // 3) Zero authored-vs-auto non-punctuation mismatches in custom/quest lessons
+    const rubyPairs = (h) => [...h.matchAll(/<ruby[^>]*>([^<]+)<rt>([^<]+)<\/rt><\/ruby>/g)].map((m) => [m[1], m[2]]);
+    const regionalFiles = [
+      'harajuku-system.js', 'asakusa-system.js', 'kyoto-system.js',
+      'osaka-system.js', 'okinawa-system.js', 'sapporo-system.js'
+    ];
+    let badStart = 0;
+    let partialSplits = 0;
+    let regionalMismatch = 0;
+    let regionalAlignFail = 0;
+    const checkAuto = (text) => {
+      if (!/[一-龯々ヶ]/.test(text || '')) return;
+      const autoHtml = S.annotateKanjiHtml(text, false);
+      for (const [, r] of rubyPairs(autoHtml)) {
+        if (/^[んっゃゅょぁぃぅぇぉー]/.test(r)) badStart++;
+      }
+      const stripped = autoHtml.replace(/<rt>[^<]*<\/rt>/g, '');
+      if (/<ruby[^>]*>[一-龯々ヶ]<\/ruby>[一-龯々ヶ]|[一-龯々ヶ]<ruby[^>]*>[一-龯々ヶ]<\/ruby>/.test(stripped)) {
+        partialSplits++;
+      }
+    };
+    for (const f of regionalFiles) {
+      const s = readFileSync(join(root, 'game/js', f), 'utf8');
+      const lessons = [];
+      const m1 = s.match(/const CUSTOM_LESSONS\s*=\s*\{([\s\S]*?)\n  \};/);
+      if (m1) lessons.push(...Object.values(eval('({' + m1[1] + '\n})')));
+      const m2 = s.match(/const\s+(\w+_TICKET_LESSON)\s*=\s*\{([\s\S]*?)\n  \};/);
+      if (m2) lessons.push(eval('({' + m2[2] + '\n})'));
+      for (const l of lessons) {
+        for (const line of l.dialogue || []) {
+          checkAuto(line.text);
+          if (/[一-龯々ヶ]/.test(line.text || '')) {
+            const authHtml = S.buildRubyHtml(line.text, line.pronunciation, false);
+            if (!authHtml.includes('<ruby')) {
+              regionalAlignFail++;
+              continue;
+            }
+            const authMap = new Map();
+            for (const [t, r] of rubyPairs(authHtml)) {
+              const clean = r.replace(/[、。！？「」]/g, '');
+              if (!authMap.has(t)) authMap.set(t, new Set());
+              authMap.get(t).add(clean);
+            }
+            for (const [t, r] of rubyPairs(S.annotateKanjiHtml(line.text, false))) {
+              if (authMap.has(t) && !authMap.get(t).has(r)) {
+                regionalMismatch++;
+                break;
+              }
+            }
+          }
+        }
+        for (const q of l.quiz || []) {
+          for (const opt of q.options || []) checkAuto(opt);
+        }
+      }
+      for (const m of s.matchAll(/jp:\s*'([^']+)'/g)) checkAuto(m[1]);
+    }
+    if (badStart > 0) fatal.push(`study-engine: cycle 320 mora-initial ruby readings ${badStart}`);
+    if (partialSplits > 0) fatal.push(`study-engine: cycle 320 single-kanji compound splits ${partialSplits}`);
+    if (regionalAlignFail > 0) fatal.push(`study-engine: cycle 320 regional lesson ruby align fails ${regionalAlignFail}`);
+    if (regionalMismatch > 0) fatal.push(`study-engine: cycle 320 regional authored-vs-auto mismatches ${regionalMismatch}`);
+  } catch (e) {
+    fatal.push(`cycle 320 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+  }
+  console.log('cycle 320 large zone map overlay + full yomigana audit guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

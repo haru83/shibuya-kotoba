@@ -2289,11 +2289,71 @@
     return true;
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    const spots = [];
+    for (const p of portals) {
+      const label = p.id === 'enter_dungeon' ? '지하 미궁 입구'
+        : p.id === 'outskirts_camp' ? '모닥불 야영지'
+        : p.id === 'enter_harajuku' ? '하라주쿠 입구'
+        : p.id === 'enter_road_asakusa' ? '스미다강 산책로'
+        : p.id === 'enter_road_kaido' ? '옛 가도 입구'
+        : '시부야 복귀';
+      const color = p.id === 'enter_dungeon' ? '#0ea5e9'
+        : p.id === 'outskirts_camp' ? '#16a34a'
+        : p.id === 'enter_harajuku' ? '#ec4899'
+        : '#f59e0b';
+      spots.push({
+        x: p.x, z: p.z, label,
+        kind: p.id === 'enter_dungeon' ? 'dungeon' : 'portal',
+        color
+      });
+    }
+    for (const lm of landmarks) {
+      const done = !!(window.KotobaRpg && window.KotobaRpg.isStamped && window.KotobaRpg.isStamped(lm.spot.id));
+      spots.push({
+        x: lm.x, z: lm.z,
+        label: lm.spot.nameKo || lm.spot.nameJa,
+        kind: 'stamp',
+        color: done ? '#10b981' : '#f43f5e',
+        done
+      });
+    }
+    return {
+      titleKo: '요요기 공원 숲길 지도',
+      subtitleKo: '채집 · 야생 몬스터 · 지하 미궁 · 인근 마을 연결',
+      bounds: { halfX: WORLD_HALF, halfZ: WORLD_HALF },
+      baseCanvas: minimapCanvas,
+      bgColor: '#79c572',
+      rects: [],
+      landmarks: spots,
+      npcs: [],
+      dots: [
+        ...nodes.filter((n) => n.respawnTimer <= 0).map((n) => ({
+          x: n.curX, z: n.curZ,
+          color: questHighlightIds.has(n.itemId) ? '#e11d48' : (n.golden ? '#facc15' : '#fde047'),
+          r: questHighlightIds.has(n.itemId) || n.golden ? 4.5 : 3
+        })),
+        ...mobs.filter((m) => m.alive).map((m) => ({
+          x: m.x, z: m.z, color: '#fb7185', r: 3.4
+        }))
+      ],
+      legend: [
+        { label: '포털·관문', color: '#f59e0b' },
+        { label: '던전 입구', color: '#0ea5e9' },
+        { label: '명소 도장', color: '#f43f5e' },
+        { label: '채집물', color: '#facc15' },
+        { label: '몬스터', color: '#fb7185' }
+      ]
+    };
+  }
+
   window.ShibuyaOutskirts = {
     enter,
     clear,
     update,
     drawMinimap,
+    getMapOverview,
     resolveCollision,
     makeHillCollider,
     isInsideCollider,

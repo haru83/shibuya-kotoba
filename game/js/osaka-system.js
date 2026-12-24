@@ -889,13 +889,13 @@
       grade: 'B',
       name: '마사토',
       role: '오사카 역무원',
-      titleKo: '오사카·우메다역 광장 · 관광 및 환승 안내',
+      titleKo: '오사카·우메다역 광장 · 분실물 접수 및 안내',
       x: 4.5, z: 34.0, yaw: -Math.PI * 0.6,
       outfit: 0x1d4ed8, apronColor: 0xfacc15, pantsColor: 0x1e293b, hair: 0x1c1917,
       apron: false, hat: 'cap',
       type: 'keigo',
-      refId: 'tour-guide',
-      speakerMap: { '가이드 곰': '오사카 역무원', '토끼': '승객' }
+      refId: 'lost-property',
+      speakerMap: { '역무원 곰': '오사카 역무원', '토끼': '승객' }
     },
     {
       id: 'os_gift_clerk',
@@ -2568,11 +2568,54 @@
     return { nearest };
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    return {
+      titleKo: '오사카 도톤보리 지도',
+      subtitleKo: '에비스바시 · 도톤보리 운하 · 아케이드 상점가 · 지하 던전',
+      bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
+      baseCanvas: minimapCanvas,
+      bgColor: '#393245',
+      rects: OSAKA_SHOPS.map((sh) => ({
+        x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(255, 77, 141, 0.75)'
+      })),
+      landmarks: [
+        { x: OSAKA_CASTLE_POS.x, z: OSAKA_CASTLE_POS.z, label: '오사카성 전망', kind: 'landmark', color: '#f59e0b' },
+        { x: EBISUBASHI_POS.x, z: EBISUBASHI_POS.z, label: '에비스바시 · 도톤보리 운하', kind: 'landmark', color: '#06b6d4' },
+        { x: DOTONBORI_DUNGEON_ENTRANCE.x, z: DOTONBORI_DUNGEON_ENTRANCE.z, label: '도톤보리 지하 던전', kind: 'dungeon', color: '#ff4d8d' },
+        { x: ARCADE_ARCH_POS.x, z: ARCADE_ARCH_POS.z, label: '도톤보리 아케이드', kind: 'landmark', color: '#f97316' },
+        ...portals.filter((p) => p.id !== 'enter_dotonbori_dungeon').map((p) => ({
+          x: p.x, z: p.z,
+          label: p.id === 'return_kyoto_hankyu' ? '교토행 한큐·게이한'
+            : p.id === 'return_shibuya_station' ? '시부야 복귀역'
+            : p.id === 'osaka_okinawa_airport' ? '오키나와 공항 카운터'
+            : p.id === 'osaka_to_road_kaido' ? '옛 가도 입구'
+            : p.id === 'osaka_to_road_port' ? '오키나와 항구길'
+            : (p.subLabel || '포털'),
+          kind: 'portal',
+          color: p.id === 'return_kyoto_hankyu' ? '#9d174d' : '#2563eb'
+        }))
+      ],
+      npcs: npcs.map((n) => ({
+        x: n.x, z: n.z, name: n.name, role: n.role, done: !!n.done,
+        color: n.done ? '#00d2c8' : (n.grade === 'C' ? '#ff4d8d' : '#ff7a2f')
+      })),
+      legend: [
+        { label: '도톤보리 던전', color: '#ff4d8d' },
+        { label: '역·항구 포털', color: '#2563eb' },
+        { label: '오사카 명소', color: '#06b6d4' },
+        { label: '미완료 NPC', color: '#ff7a2f' },
+        { label: '완료 NPC', color: '#00d2c8' }
+      ]
+    };
+  }
+
   window.ShibuyaOsaka = {
     enter,
     clear,
     update,
     drawMinimap,
+    getMapOverview,
     resolveCollision,
     refreshCompletionStates,
     getCompletedNpcCount,

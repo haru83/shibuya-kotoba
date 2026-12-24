@@ -4953,4 +4953,29 @@ body.reduce-motion .quiz-confetti-piece { display: none; } body.reduce-motion .q
 @media (hover: hover) and (pointer: fine) { body .shrine-waka-slot.is-collected:hover { background: #fef3c7; border-color: #b45309; } }
 body .title-copyright { margin-top: 8px; text-align: center; color: var(--ink-soft); font-size: 11px; font-weight: 600; line-height: 1.4; letter-spacing: 0.01em; }
 /* Physical shop commerce hints & catalog banners */ body .shop-visit-note { margin-top: 6px; padding: 6px 8px; border-radius: 10px; background: rgba(148, 163, 184, 0.14); color: var(--ink-soft); font-size: calc(11.5px * var(--ui-font-scale, 1)); font-weight: 700; line-height: 1.4; text-align: center; } body .shop-visit-inline { display: inline-block; color: var(--ink-soft); font-size: calc(11.5px * var(--ui-font-scale, 1)); font-weight: 700; line-height: 1.4; margin-right: 4px; } body .shop-guide-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0 8px; } body .shop-catalog-banner { background: rgba(233, 180, 76, 0.12); border-color: rgba(217, 154, 53, 0.35); }
+/* Cycle 320: Large Zone Map Overlay (minimap tap across all outdoor/road zones, mobile-optimized) */
+dialog.zone-map-dialog { width: min(560px, 94vw); max-height: 90dvh; }
+dialog.zone-map-dialog .zone-map-head-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+dialog.zone-map-dialog .zone-map-subtitle { font-size: calc(11.5px * var(--ui-font-scale, 1)); color: var(--ink-soft); font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog.zone-map-dialog .zone-map-body { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+dialog.zone-map-dialog .zone-map-canvas-wrap { width: min(460px, 100%, 54dvh); aspect-ratio: 1 / 1; margin: 0 auto; border-radius: 16px; overflow: hidden; border: 2px solid var(--paper-edge, rgba(140, 110, 60, 0.35)); background: #0f172a; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16); flex-shrink: 0; }
+#zone-map-canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+dialog.zone-map-dialog .zone-map-legend { gap: 6px 10px; font-size: calc(11px * var(--ui-font-scale, 1)); }
+dialog.zone-map-dialog .zone-map-places { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 132px; overflow-y: auto; padding: 2px 0; }
+dialog.zone-map-dialog .zone-map-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--paper-2, #f7efdd); border: 1px solid var(--paper-edge, rgba(226, 208, 178, 0.9)); color: var(--ink); font-size: calc(11.5px * var(--ui-font-scale, 1)); font-weight: 800; line-height: 1.25; }
+dialog.zone-map-dialog .zone-map-chip-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; border: 1px solid rgba(15, 23, 42, 0.35); }
+dialog.zone-map-dialog .zone-map-chip-dist { font-size: calc(10.5px * var(--ui-font-scale, 1)); font-weight: 700; color: var(--ink-soft); }
+dialog.zone-map-dialog .zone-map-chip.is-done { opacity: 0.72; }
+dialog.zone-map-dialog .zone-map-chip.is-locked { border-style: dashed; opacity: 0.82; }
+body.theme-night dialog.zone-map-dialog .zone-map-chip { background: rgba(52, 46, 68, 0.9); border-color: rgba(255, 255, 255, 0.16); color: #f8fafc; }
+body.theme-night dialog.zone-map-dialog .zone-map-chip-dist { color: #cbd5e1; }
+@media (max-width: 640px) {
+  dialog.zone-map-dialog { width: 95vw; }
+  dialog.zone-map-dialog .zone-map-canvas-wrap { width: min(100%, 50dvh); border-radius: 14px; }
+  dialog.zone-map-dialog .zone-map-places { max-height: 112px; }
+}
+@media (max-height: 680px) {
+  dialog.zone-map-dialog .zone-map-canvas-wrap { width: min(100%, 44dvh); }
+  dialog.zone-map-dialog .zone-map-places { max-height: 84px; }
+}
 

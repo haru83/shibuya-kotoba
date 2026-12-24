@@ -6249,6 +6249,12 @@
     if (hudPlan.minimapLabel != null) {
       const mmLbl = document.getElementById('minimap-label');
       if (mmLbl) mmLbl.textContent = hudPlan.minimapLabel;
+      const tip = `${hudPlan.minimapLabel} 전체 지도 열기`;
+      minimapWrap.title = tip;
+      minimapWrap.setAttribute('aria-label', tip);
+    } else if (hudPlan.showMinimap) {
+      minimapWrap.title = '시부야 전체 지도 & 61명 NPC GPS 열기';
+      minimapWrap.setAttribute('aria-label', '시부야 전체 지도 & 61명 NPC GPS 열기');
     }
     joystickZone.classList.toggle('hidden', !hudPlan.showJoystick);
     bossHud.classList.toggle('hidden', !hudPlan.showBossHud);
@@ -9740,12 +9746,320 @@
   if (Study && Study.db && Study.db.loaded) {
     initOsmShibuyaWorld();
   }
+  // Cycle 320: Large Zone Map Overlay on minimap tap across all outdoor/road zones.
+  const zoneMapDialog = document.getElementById('zone-map-dialog');
+  const zoneMapTitle = document.getElementById('zone-map-title');
+  const zoneMapSubtitle = document.getElementById('zone-map-subtitle');
+  const zoneMapCanvas = document.getElementById('zone-map-canvas');
+  const zoneMapLegend = document.getElementById('zone-map-legend');
+  const zoneMapPlaces = document.getElementById('zone-map-places');
+
+  // Safari fallback for <dialog closedby="any"> even before study-ui lazy-loads.
+  if (zoneMapDialog && !('closedBy' in HTMLDialogElement.prototype) && !zoneMapDialog.dataset.zmapOutsideBound) {
+    zoneMapDialog.dataset.zmapOutsideBound = '1';
+    let zmapPressedOut = false;
+    let zmapOpenedAt = 0;
+    const isOutsideDialog = (e) => {
+      const r = zoneMapDialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    new MutationObserver(() => {
+      if (zoneMapDialog.open) { zmapOpenedAt = performance.now(); zmapPressedOut = false; }
+    }).observe(zoneMapDialog, { attributes: true, attributeFilter: ['open'] });
+    zoneMapDialog.addEventListener('pointerdown', (e) => {
+      zmapPressedOut = isOutsideDialog(e) && performance.now() > zmapOpenedAt;
+    });
+    zoneMapDialog.addEventListener('pointerup', (e) => {
+      if (zmapPressedOut && isOutsideDialog(e)) zoneMapDialog.close();
+    });
+  }
+
+  function getActiveZoneMapOverview() {
+    if (state.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.getMapOverview) {
+      return window.ShibuyaOutskirts.getMapOverview();
+    }
+    const zSys = getCustomZoneSystem(state.mode);
+    if (zSys && typeof zSys.getMapOverview === 'function') {
+      return zSys.getMapOverview();
+    }
+    return null;
+  }
+
+  function renderZoneMapCanvas(canvas, info, player, camYaw) {
+    if (!canvas || !info) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const pad = 22;
+    const drawW = w - pad * 2;
+    const drawH = h - pad * 2;
+    const halfX = (info.bounds && info.bounds.halfX) || 50;
+    const halfZ = (info.bounds && info.bounds.halfZ) || 70;
+    const toX = (x) => pad + ((x + halfX) / (halfX * 2)) * drawW;
+    const toY = (z) => pad + ((z + halfZ) / (halfZ * 2)) * drawH;
+
+    // 1. Background & Full Zone Base Map (unclipped square framing)
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = info.bgColor || '#1e293b';
+    ctx.fillRect(0, 0, w, h);
+    if (info.baseCanvas) {
+      ctx.drawImage(info.baseCanvas, pad, pad, drawW, drawH);
+    }
+
+    // Subtle frame border around playable zone canvas
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pad, pad, drawW, drawH);
+
+    // 2. Shop / building footprints
+    for (const r of info.rects || []) {
+      const rx = toX(r.x - r.w / 2);
+      const ry = toY(r.z - r.d / 2);
+      const rw = (r.w / (halfX * 2)) * drawW;
+      const rd = (r.d / (halfZ * 2)) * drawH;
+      ctx.fillStyle = r.color || 'rgba(100, 116, 139, 0.7)';
+      ctx.fillRect(rx, ry, rw, rd);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(rx, ry, rw, rd);
+    }
+
+    // 3. Optional extra dots (Yoyogi gather nodes / mobs)
+    for (const d of info.dots || []) {
+      ctx.fillStyle = d.color || '#fde047';
+      ctx.beginPath();
+      ctx.arc(toX(d.x), toY(d.z), d.r || 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. NPC dots
+    for (const n of info.npcs || []) {
+      const nx = toX(n.x), ny = toY(n.z);
+      ctx.fillStyle = n.color || (n.done ? '#22c55e' : '#f59e0b');
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(nx, ny, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (n.done) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(nx - 2.6, ny + 0.2);
+        ctx.lineTo(nx - 0.6, ny + 2.4);
+        ctx.lineTo(nx + 3.0, ny - 2.2);
+        ctx.stroke();
+      }
+    }
+
+    // 5. Landmark & portal markers + collision-free pill labels
+    const T = (s) => (window.KotobaI18n && window.KotobaI18n.t) ? window.KotobaI18n.t(s) : s;
+    const placedBoxes = [];
+    const drawPillLabel = (cx, cy, text, bg, fg, priority) => {
+      ctx.save();
+      ctx.font = priority ? '800 17px system-ui, -apple-system, sans-serif' : '700 15px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(text).width;
+      const bw = tw + 16;
+      const bh = priority ? 26 : 23;
+      const candidates = [
+        [cx - bw / 2, cy - bh - 12],
+        [cx - bw / 2, cy + 12],
+        [cx + 12, cy - bh / 2],
+        [cx - bw - 12, cy - bh / 2],
+        [cx - bw / 2, cy - bh - 34],
+        [cx - bw / 2, cy + 34]
+      ];
+      let bx = candidates[0][0], by = candidates[0][1];
+      for (const [tx, ty] of candidates) {
+        const clampedX = Math.max(8, Math.min(w - bw - 8, tx));
+        const clampedY = Math.max(8, Math.min(h - bh - 8, ty));
+        const overlaps = placedBoxes.some((b) =>
+          clampedX < b.x + b.w + 4 && clampedX + bw + 4 > b.x &&
+          clampedY < b.y + b.h + 3 && clampedY + bh + 3 > b.y
+        );
+        if (!overlaps) { bx = clampedX; by = clampedY; break; }
+      }
+      bx = Math.max(8, Math.min(w - bw - 8, bx));
+      by = Math.max(8, Math.min(h - bh - 8, by));
+      placedBoxes.push({ x: bx, y: by, w: bw, h: bh });
+
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.6;
+      const rad = bh / 2;
+      ctx.beginPath();
+      ctx.moveTo(bx + rad, by);
+      ctx.lineTo(bx + bw - rad, by);
+      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rad);
+      ctx.lineTo(bx + bw, by + bh - rad);
+      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - rad, by + bh);
+      ctx.lineTo(bx + rad, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - rad);
+      ctx.lineTo(bx, by + rad);
+      ctx.quadraticCurveTo(bx, by, bx + rad, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+      ctx.restore();
+    };
+
+    // Reserve compass box in top-right so labels never collide with it
+    placedBoxes.push({ x: w - 58, y: 8, w: 50, h: 50 });
+
+    for (const lm of info.landmarks || []) {
+      const lx = toX(lm.x), ly = toY(lm.z);
+      ctx.save();
+      ctx.fillStyle = lm.color || '#f59e0b';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4;
+      if (lm.kind === 'dungeon') {
+        // Diamond for dungeon entrance
+        ctx.beginPath();
+        ctx.moveTo(lx, ly - 10);
+        ctx.lineTo(lx + 10, ly);
+        ctx.lineTo(lx, ly + 10);
+        ctx.lineTo(lx - 10, ly);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (lm.kind === 'portal') {
+        // Rounded ring circle for portal
+        ctx.beginPath();
+        ctx.arc(lx, ly, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(lx, ly, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 6. Player position (halo ring + directional chevron + "나" badge)
+    const px = toX(player.x), py = toY(player.z);
+    ctx.save();
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.28)';
+    ctx.beginPath();
+    ctx.arc(px, py, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(px, py, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.translate(px, py);
+    ctx.rotate(-(camYaw || 0));
+    ctx.fillStyle = '#0ea5e9';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.lineTo(9.5, 10);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-9.5, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawPillLabel(px, py, T('나'), '#0284c7', '#ffffff', true);
+
+    // Draw landmark labels after player label so player always claims prime spot
+    for (const lm of info.landmarks || []) {
+      const lx = toX(lm.x), ly = toY(lm.z);
+      const label = T(lm.label || '');
+      if (!label) continue;
+      const bg = lm.kind === 'dungeon' ? 'rgba(153, 27, 27, 0.92)'
+        : lm.kind === 'portal' ? 'rgba(15, 23, 42, 0.90)'
+        : 'rgba(30, 41, 59, 0.86)';
+      drawPillLabel(lx, ly, lm.locked ? `🔒 ${label}` : label, bg, '#ffffff', false);
+    }
+
+    // 7. Compass N badge (top-right)
+    ctx.save();
+    const cx = w - 34, cy = 34;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f87171';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 12);
+    ctx.lineTo(cx + 4.5, cy - 2);
+    ctx.lineTo(cx - 4.5, cy - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 12px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', cx, cy + 7);
+    ctx.restore();
+  }
+
+  function openZoneMapModal() {
+    if (!zoneMapDialog) return false;
+    const info = getActiveZoneMapOverview();
+    if (!info) return false;
+    const T = (s) => (window.KotobaI18n && window.KotobaI18n.t) ? window.KotobaI18n.t(s) : s;
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    if (zoneMapTitle) {
+      zoneMapTitle.innerHTML = `<svg class="ui-ico" aria-hidden="true"><use href="#k-ico-map"></use></svg> ${esc(T(info.titleKo || '구역 전체 지도'))}`;
+    }
+    if (zoneMapSubtitle) {
+      const npcList = info.npcs || [];
+      const doneNpc = npcList.filter((n) => n.done).length;
+      const npcSummary = npcList.length ? ` · NPC ${doneNpc}/${npcList.length}` : '';
+      zoneMapSubtitle.textContent = `${T(info.subtitleKo || '')}${npcSummary}`;
+    }
+    renderZoneMapCanvas(zoneMapCanvas, info, state.player, state.cam.yaw);
+
+    if (zoneMapLegend) {
+      const items = [
+        { label: '내 위치', color: '#0ea5e9' },
+        ...(info.legend || [])
+      ];
+      zoneMapLegend.innerHTML = items.map((it) =>
+        `<span><i class="legend-swatch" style="background:${esc(it.color)}"></i> ${esc(T(it.label))}</span>`
+      ).join('');
+    }
+    if (zoneMapPlaces) {
+      const sorted = (info.landmarks || []).slice().map((lm) => ({
+        ...lm,
+        dist: Math.round(Math.hypot(lm.x - state.player.x, lm.z - state.player.z))
+      })).sort((a, b) => a.dist - b.dist);
+      zoneMapPlaces.innerHTML = sorted.map((lm) => {
+        const cls = `zone-map-chip${lm.done ? ' is-done' : ''}${lm.locked ? ' is-locked' : ''}`;
+        const labelTxt = `${lm.locked ? '🔒 ' : ''}${T(lm.label)}${lm.done ? ' ✓' : ''}`;
+        return `<span class="${cls}"><i class="zone-map-chip-dot" style="background:${esc(lm.color || '#f59e0b')}"></i><span>${esc(labelTxt)}</span><span class="zone-map-chip-dist">${lm.dist}m</span></span>`;
+      }).join('');
+    }
+    if (!zoneMapDialog.open) zoneMapDialog.showModal();
+    return true;
+  }
+
   if (minimapWrap) {
     minimapWrap.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (state.mode !== 'world') return;
-      Sound.ui();
-      withUI((ui) => ui.openFullMapModal());
+      if (state.mode === 'world') {
+        Sound.ui();
+        withUI((ui) => ui.openFullMapModal());
+        return;
+      }
+      if (getActiveZoneMapOverview()) {
+        Sound.ui();
+        openZoneMapModal();
+      }
     });
   }
   if (btnGpsClear) {

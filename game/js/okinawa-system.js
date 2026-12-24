@@ -889,7 +889,7 @@
       grade: 'B',
       name: '사부로',
       role: '오키나와 어르신',
-      titleKo: '슈리성 붉은 문 광장 · 어르신께 정중히 여쭙기',
+      titleKo: '슈리성 붉은 문 광장 · 어르신 짐 들어 드리기',
       x: -4.8, z: -15.5, yaw: Math.PI * 0.3,
       outfit: 0x0f766e, apronColor: 0xf5e6cc, pantsColor: 0x475569, hair: 0xd6d3d1,
       apron: false, hat: 'glasses',
@@ -2452,11 +2452,54 @@
     return { nearest };
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    return {
+      titleKo: '오키나와 국제거리 · 산호해변 지도',
+      subtitleKo: '국제거리 · 슈리성 붉은 문 · 산호 잔교 · 산호 동굴 던전',
+      bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
+      baseCanvas: minimapCanvas,
+      bgColor: '#d8c9ae',
+      rects: OKINAWA_SHOPS.map((sh) => ({
+        x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(255, 107, 129, 0.75)'
+      })),
+      landmarks: [
+        { x: BEACH_PIER_POS.x, z: BEACH_PIER_POS.z, label: '에메랄드 해변 · 산호 잔교', kind: 'landmark', color: '#06b6d4' },
+        { x: CORAL_DUNGEON_ENTRANCE.x, z: CORAL_DUNGEON_ENTRANCE.z, label: '산호 동굴 던전', kind: 'dungeon', color: '#00b8c8' },
+        { x: SHURI_GATE_POS.x, z: SHURI_GATE_POS.z, label: '슈리성 붉은 문', kind: 'landmark', color: '#dc2626' },
+        { x: MAKISHI_MARKET_POS.x, z: MAKISHI_MARKET_POS.z, label: '마키시 시장', kind: 'landmark', color: '#f97316' },
+        { x: KOKUSAI_ARCH_POS.x, z: KOKUSAI_ARCH_POS.z, label: '국제거리 입구', kind: 'landmark', color: '#ec4899' },
+        ...portals.filter((p) => p.id !== 'enter_coral_dungeon').map((p) => ({
+          x: p.x, z: p.z,
+          label: p.id === 'return_osaka_flight' ? '오사카행 항공편'
+            : p.id === 'return_shibuya_flight' ? '시부야행 항공편'
+            : p.id === 'okinawa_sapporo_airport' ? '삿포로행 공항 카운터'
+            : p.id === 'okinawa_pier_to_road_port' ? '항구 페리 선착장'
+            : (p.subLabel || '포털'),
+          kind: 'portal',
+          color: p.id === 'return_osaka_flight' ? '#ff6b81' : '#0284c7'
+        }))
+      ],
+      npcs: npcs.map((n) => ({
+        x: n.x, z: n.z, name: n.name, role: n.role, done: !!n.done,
+        color: n.done ? '#00b8c8' : (n.grade === 'C' ? '#ff6b81' : '#f97316')
+      })),
+      legend: [
+        { label: '산호 던전', color: '#00b8c8' },
+        { label: '공항·선착장', color: '#0284c7' },
+        { label: '오키나와 명소', color: '#dc2626' },
+        { label: '미완료 NPC', color: '#ff6b81' },
+        { label: '완료 NPC', color: '#00b8c8' }
+      ]
+    };
+  }
+
   window.ShibuyaOkinawa = {
     enter,
     clear,
     update,
     drawMinimap,
+    getMapOverview,
     resolveCollision,
     refreshCompletionStates,
     getCompletedNpcCount,

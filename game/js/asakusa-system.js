@@ -544,9 +544,9 @@
         },
         {
           speaker: '기모노 체험 관광객',
-          text: 'ありがとうございます！仲見世の近くでレンタルしたんです。はい、チーズ！',
-          pronunciation: 'ありがとうございます！なかみせのちかくでレンタルしたんです。はい、チーズ！',
-          translation: '감사합니다! 나카미세 근처에서 대여했어요. 자, 치즈!'
+          text: 'ありがとうございます！仲見世の近くでレンタルしたんです。準備できました、お願いします！',
+          pronunciation: 'ありがとうございます！なかみせのちかくでレンタルしたんです。じゅんびできました、おねがいします！',
+          translation: '감사합니다! 나카미세 근처에서 대여했어요. 준비됐어요, 부탁드립니다!'
         }
       ],
       grammarPoints: [
@@ -727,7 +727,7 @@
       grade: 'B',
       name: '시게루',
       role: '아사쿠사 어르신',
-      titleKo: '나카미세 북쪽 쉼터 · 어르신께 정중히 말하기',
+      titleKo: '나카미세 북쪽 쉼터 · 어르신 짐 들어 드리기',
       x: -5.8, z: -14.5, yaw: Math.PI * 0.45,
       outfit: 0x475569, pantsColor: 0x1e293b, hair: 0xd4d4d8, hat: 'glasses',
       type: 'keigo',
@@ -2270,11 +2270,54 @@
     return { nearest };
   }
 
+  function getMapOverview() {
+    if (!active) return null;
+    return {
+      titleKo: '아사쿠사 · 스카이트리 지도',
+      subtitleKo: '가미나리몬 · 나카미세 · 센소지 · 스미다강',
+      bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
+      baseCanvas: minimapCanvas,
+      bgColor: '#e8dfd1',
+      rects: [
+        ...ASAKUSA_SHOPS.map((sh) => ({
+          x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(185, 28, 28, 0.72)'
+        })),
+        { x: SENSOJI_POS.x, z: SENSOJI_POS.z, w: 22, d: 10, color: '#991b1b' },
+        { x: PAGODA_POS.x, z: PAGODA_POS.z, w: 7.2, d: 7.2, color: '#b91c1c' }
+      ],
+      landmarks: [
+        { x: SENSOJI_POS.x, z: SENSOJI_POS.z, label: '센소지 본당', kind: 'landmark', color: '#b91c1c' },
+        { x: PAGODA_POS.x, z: PAGODA_POS.z, label: '오층탑', kind: 'landmark', color: '#dc2626' },
+        { x: JOKORO_POS.x, z: JOKORO_POS.z, label: '상향로 (향로)', kind: 'landmark', color: '#d97706' },
+        { x: 0, z: 0, label: '나카미세 거리', kind: 'landmark', color: '#ea580c' },
+        { x: KAMINARIMON_POS.x, z: KAMINARIMON_POS.z, label: '가미나리몬', kind: 'landmark', color: '#dc2626' },
+        { x: Math.min(WORLD_HALF_X - 4, BRIDGE_POS.x), z: BRIDGE_POS.z, label: '스미다강 · 스카이트리', kind: 'landmark', color: '#0284c7' },
+        ...portals.map((p) => ({
+          x: p.x, z: p.z,
+          label: p.id === 'asakusa_to_road_asakusa' ? '스미다강 산책로' : '아사쿠사역 (복귀)',
+          kind: 'portal',
+          color: '#eab308'
+        }))
+      ],
+      npcs: npcs.map((n) => ({
+        x: n.x, z: n.z, name: n.name, role: n.role, done: !!n.done,
+        color: n.done ? '#22c55e' : (n.grade === 'C' ? '#dc2626' : '#eab308')
+      })),
+      legend: [
+        { label: '명소·사찰', color: '#dc2626' },
+        { label: '역·길 포털', color: '#eab308' },
+        { label: '미완료 NPC', color: '#dc2626' },
+        { label: '완료 NPC', color: '#22c55e' }
+      ]
+    };
+  }
+
   window.ShibuyaAsakusa = {
     enter,
     clear,
     update,
     drawMinimap,
+    getMapOverview,
     resolveCollision,
     refreshCompletionStates,
     getCompletedNpcCount,
