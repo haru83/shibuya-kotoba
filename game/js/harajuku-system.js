@@ -2741,18 +2741,786 @@
     const ctx = c.getContext('2d');
     ctx.fillStyle = bg || '#fff0f5';
     ctx.fillRect(0, 0, 256, 128);
+    // Soft pastel top/bottom accent stripes
+    ctx.fillStyle = accent || fg || '#db2777';
+    ctx.fillRect(0, 0, 256, 10);
+    ctx.fillRect(0, 118, 256, 10);
     ctx.strokeStyle = accent || fg || '#db2777';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, 244, 116);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(8, 12, 240, 104);
+    // Decorative corner dots (Harajuku pop-kawaii border)
+    ctx.fillStyle = accent || fg || '#db2777';
+    for (const [dx, dy] of [[20, 24], [236, 24], [20, 104], [236, 104]]) {
+      ctx.beginPath();
+      ctx.arc(dx, dy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = fg || '#db2777';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 25px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(title, 128, 60);
+    ctx.fillText(title, 128, 62);
     ctx.fillStyle = '#475569';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(sub || '', 128, 96);
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(sub || '', 128, 94);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Lightweight procedural BufferGeometry builder (merges parts per material -> low draw calls,
+  // 100% compatible with custom three.min.js and Node mock tests).
+  function createGeoBuilder() {
+    const pos = [];
+    const norm = [];
+    const uv = [];
+
+    function pushVert(x, y, z, nx, ny, nz, u, v) {
+      pos.push(x, y, z);
+      norm.push(nx, ny, nz);
+      uv.push(u, v);
+    }
+
+    function tri(ax, ay, az, bx, by, bz, cx, cy, cz, ua, va, ub, vb, uc, vc) {
+      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+      const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      pushVert(ax, ay, az, nx, ny, nz, ua || 0, va || 0);
+      pushVert(bx, by, bz, nx, ny, nz, ub || 0, vb || 0);
+      pushVert(cx, cy, cz, nx, ny, nz, uc || 0, vc || 0);
+    }
+
+    function quad(p0, p1, p2, p3, u0, v0, u1, v1) {
+      const a0 = u0 || 0, b0 = v0 || 0, a1 = u1 !== undefined ? u1 : 1, b1 = v1 !== undefined ? v1 : 1;
+      tri(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], a0, b0, a1, b0, a1, b1);
+      tri(p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], a0, b0, a1, b1, a0, b1);
+    }
+
+    function makeXform(cx, cy, cz, rx, ry, rz) {
+      const cX = Math.cos(rx || 0), sX = Math.sin(rx || 0);
+      const cY = Math.cos(ry || 0), sY = Math.sin(ry || 0);
+      const cZ = Math.cos(rz || 0), sZ = Math.sin(rz || 0);
+      return {
+        pt(x, y, z) {
+          const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+          const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+          const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+          return [cx + x3, cy + y3, cz + z2];
+        },
+        dir(x, y, z) {
+          const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+          const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+          const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+          const l = Math.hypot(x3, y3, z2) || 1;
+          return [x3 / l, y3 / l, z2 / l];
+        }
+      };
+    }
+
+    function box(cx, cy, cz, w, h, d, rx, ry, rz, uvScale) {
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+      const us = uvScale || 0.35;
+      const v = [
+        xf.pt(-hx, -hy, hz), xf.pt(hx, -hy, hz), xf.pt(hx, hy, hz), xf.pt(-hx, hy, hz),
+        xf.pt(hx, -hy, -hz), xf.pt(-hx, -hy, -hz), xf.pt(-hx, hy, -hz), xf.pt(hx, hy, -hz)
+      ];
+      quad(v[0], v[1], v[2], v[3], 0, 0, w * us, h * us);
+      quad(v[4], v[5], v[6], v[7], 0, 0, w * us, h * us);
+      quad(v[1], v[4], v[7], v[2], 0, 0, d * us, h * us);
+      quad(v[5], v[0], v[3], v[6], 0, 0, d * us, h * us);
+      quad(v[3], v[2], v[7], v[6], 0, 0, w * us, d * us);
+      quad(v[5], v[4], v[1], v[0], 0, 0, w * us, d * us);
+    }
+
+    function cyl(cx, cy, cz, rt, rb, h, segs, rx, ry, rz) {
+      const s = segs || 8;
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hy = h * 0.5;
+      const slopeY = (rb - rt) / (h || 1);
+      const topC = xf.pt(0, hy, 0), botC = xf.pt(0, -hy, 0);
+      const nTop = xf.dir(0, 1, 0), nBot = xf.dir(0, -1, 0);
+      for (let i = 0; i < s; i++) {
+        const t0 = (i / s) * Math.PI * 2;
+        const t1 = ((i + 1) / s) * Math.PI * 2;
+        const s0 = Math.sin(t0), c0 = Math.cos(t0);
+        const s1 = Math.sin(t1), c1 = Math.cos(t1);
+        const b0 = xf.pt(rb * s0, -hy, rb * c0);
+        const b1 = xf.pt(rb * s1, -hy, rb * c1);
+        const u0 = xf.pt(rt * s0, hy, rt * c0);
+        const u1 = xf.pt(rt * s1, hy, rt * c1);
+        const n0 = xf.dir(s0, slopeY, c0);
+        const n1 = xf.dir(s1, slopeY, c1);
+        const uv0 = i / s, uv1 = (i + 1) / s;
+        pushVert(b0[0], b0[1], b0[2], n0[0], n0[1], n0[2], uv0, 0);
+        pushVert(b1[0], b1[1], b1[2], n1[0], n1[1], n1[2], uv1, 0);
+        pushVert(u1[0], u1[1], u1[2], n1[0], n1[1], n1[2], uv1, 1);
+        pushVert(b0[0], b0[1], b0[2], n0[0], n0[1], n0[2], uv0, 0);
+        pushVert(u1[0], u1[1], u1[2], n1[0], n1[1], n1[2], uv1, 1);
+        pushVert(u0[0], u0[1], u0[2], n0[0], n0[1], n0[2], uv0, 1);
+        if (rt > 0.001) {
+          pushVert(topC[0], topC[1], topC[2], nTop[0], nTop[1], nTop[2], 0.5, 0.5);
+          pushVert(u0[0], u0[1], u0[2], nTop[0], nTop[1], nTop[2], 0.5 + 0.45 * s0, 0.5 + 0.45 * c0);
+          pushVert(u1[0], u1[1], u1[2], nTop[0], nTop[1], nTop[2], 0.5 + 0.45 * s1, 0.5 + 0.45 * c1);
+        }
+        if (rb > 0.001) {
+          pushVert(botC[0], botC[1], botC[2], nBot[0], nBot[1], nBot[2], 0.5, 0.5);
+          pushVert(b1[0], b1[1], b1[2], nBot[0], nBot[1], nBot[2], 0.5 + 0.45 * s1, 0.5 + 0.45 * c1);
+          pushVert(b0[0], b0[1], b0[2], nBot[0], nBot[1], nBot[2], 0.5 + 0.45 * s0, 0.5 + 0.45 * c0);
+        }
+      }
+    }
+
+    function ellipsoid(cx, cy, cz, rx, ry, rz, wSegs, hSegs) {
+      const ws = wSegs || 8, hs = hSegs || 6;
+      for (let j = 0; j < hs; j++) {
+        const p0 = (j / hs) * Math.PI, p1 = ((j + 1) / hs) * Math.PI;
+        const sp0 = Math.sin(p0), cp0 = Math.cos(p0);
+        const sp1 = Math.sin(p1), cp1 = Math.cos(p1);
+        for (let i = 0; i < ws; i++) {
+          const t0 = (i / ws) * Math.PI * 2, t1 = ((i + 1) / ws) * Math.PI * 2;
+          const st0 = Math.sin(t0), ct0 = Math.cos(t0);
+          const st1 = Math.sin(t1), ct1 = Math.cos(t1);
+          const pt = (sp, cp, st, ct) => [cx + rx * sp * st, cy + ry * cp, cz + rz * sp * ct];
+          const nm = (sp, cp, st, ct) => {
+            const nx = (sp * st) / (rx || 1), ny = cp / (ry || 1), nz = (sp * ct) / (rz || 1);
+            const l = Math.hypot(nx, ny, nz) || 1;
+            return [nx / l, ny / l, nz / l];
+          };
+          const a = pt(sp0, cp0, st0, ct0), b = pt(sp1, cp1, st0, ct0);
+          const c = pt(sp1, cp1, st1, ct1), d = pt(sp0, cp0, st1, ct1);
+          const na = nm(sp0, cp0, st0, ct0), nb = nm(sp1, cp1, st0, ct0);
+          const nc = nm(sp1, cp1, st1, ct1), nd = nm(sp0, cp0, st1, ct1);
+          if (j > 0) {
+            pushVert(a[0], a[1], a[2], na[0], na[1], na[2], 0, 0);
+            pushVert(b[0], b[1], b[2], nb[0], nb[1], nb[2], 0, 1);
+            pushVert(c[0], c[1], c[2], nc[0], nc[1], nc[2], 1, 1);
+          }
+          if (j < hs - 1) {
+            pushVert(a[0], a[1], a[2], na[0], na[1], na[2], 0, 0);
+            pushVert(c[0], c[1], c[2], nc[0], nc[1], nc[2], 1, 1);
+            pushVert(d[0], d[1], d[2], nd[0], nd[1], nd[2], 1, 0);
+          }
+        }
+      }
+    }
+
+    function curvedBeam(cx, cy, cz, spanW, h, d, endLift, segs, endTaper) {
+      const n = segs || 12;
+      const taper = endTaper || 0;
+      const sec = (t) => {
+        const s = -1 + t * 2; // -1..+1
+        const x = cx + s * (spanW * 0.5);
+        const sori = endLift * Math.pow(Math.abs(s), 2.25);
+        const y = cy + sori;
+        const hh = h * 0.5 * (1 + taper * Math.abs(s));
+        const hd = d * 0.5 * (1 + taper * 0.35 * Math.abs(s));
+        // Slight outward slant on top edges (authentic Myojin kasagi cross-section)
+        const flare = hd * 0.16;
+        return [
+          [x, y - hh, cz + hd],          // 0: bottom-front
+          [x, y + hh, cz + hd + flare],  // 1: top-front
+          [x, y + hh, cz - hd - flare],  // 2: top-back
+          [x, y - hh, cz - hd]           // 3: bottom-back
+        ];
+      };
+      let prev = sec(0);
+      // Left end cap (-X)
+      quad(prev[3], prev[0], prev[1], prev[2], 0, 0, 1, 1);
+      for (let i = 1; i <= n; i++) {
+        const t0 = (i - 1) / n, t1 = i / n;
+        const cur = sec(t1);
+        quad(prev[0], cur[0], cur[1], prev[1], t0 * 4, 0, t1 * 4, 1); // front (+Z)
+        quad(prev[1], cur[1], cur[2], prev[2], t0 * 4, 0, t1 * 4, 1); // top (+Y)
+        quad(prev[2], cur[2], cur[3], prev[3], t0 * 4, 0, t1 * 4, 1); // back (-Z)
+        quad(prev[3], cur[3], cur[0], prev[0], t0 * 4, 0, t1 * 4, 1); // bottom (-Y)
+        prev = cur;
+      }
+      // Right end cap (+X)
+      quad(prev[0], prev[3], prev[2], prev[1], 0, 0, 1, 1);
+    }
+
+    function count() { return pos.length; }
+
+    function build() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(norm), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      return geo;
+    }
+
+    return { tri, quad, box, cyl, ellipsoid, curvedBeam, count, build };
+  }
+
+  function addBuiltMesh(parent, builder, mat) {
+    if (!builder || builder.count() === 0) return null;
+    const m = new THREE.Mesh(builder.build(), mat);
+    parent.add(m);
+    return m;
+  }
+
+  // Authentic Japanese Irimoya (hip-and-gable) roof with sweeping concave eaves, upturned corners,
+  // gable tympanums, optional Shinto chigi crossed rafters & katsuogi ridge logs.
+  function addIrimoyaRoof(roofB, woodB, whiteB, goldB, darkB, opts) {
+    const yBase = opts.yBase;
+    const eW = opts.eaveW, eD = opts.eaveD;
+    const gW = opts.gableW, gD = opts.gableD;
+    const rW = opts.ridgeW || (gW + 0.5);
+    const hSkirt = opts.hSkirt;
+    const hGable = opts.hGable;
+    const lift = opts.cornerLift || 0.38;
+    const zOff = opts.zOff || 0;
+    const yShoulder = yBase + hSkirt;
+    const yTop = yShoulder + hGable;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const eaveThick = opts.eaveThick || 0.22;
+
+    if (darkB) {
+      darkB.box(0, yBase - eaveThick * 0.45, zOff, eW - 0.5, eaveThick, eD - 0.5);
+    }
+
+    const vSteps = 3, uSteps = 4;
+    const ringPt = (side, t, s) => {
+      const hw = lerp(eW * 0.5, gW * 0.5, t);
+      const hd = lerp(eD * 0.5, gD * 0.5, t);
+      const yCurve = yBase + hSkirt * Math.pow(t, 1.45);
+      const sori = lift * Math.pow(1 - t, 1.8) * (s * s);
+      const y = yCurve + sori;
+      if (side === 0) return [s * hw, y, zOff + hd];
+      if (side === 1) return [-s * hw, y, zOff - hd];
+      if (side === 2) return [hw, y, zOff - s * hd];
+      return [-hw, y, zOff + s * hd];
+    };
+
+    for (let side = 0; side < 4; side++) {
+      const span = (side < 2 ? eW : eD) * 0.28;
+      for (let j = 0; j < vSteps; j++) {
+        const t0 = j / vSteps, t1 = (j + 1) / vSteps;
+        for (let i = 0; i < uSteps; i++) {
+          const s0 = -1 + (i / uSteps) * 2;
+          const s1 = -1 + ((i + 1) / uSteps) * 2;
+          const p00 = ringPt(side, t0, s0);
+          const p10 = ringPt(side, t0, s1);
+          const p11 = ringPt(side, t1, s1);
+          const p01 = ringPt(side, t1, s0);
+          roofB.quad(p00, p10, p11, p01, i * span * 0.25, t0 * 1.4, (i + 1) * span * 0.25, t1 * 1.4);
+          if (j === 0) {
+            const b0 = [p00[0], p00[1] - eaveThick, p00[2]];
+            const b1 = [p10[0], p10[1] - eaveThick, p10[2]];
+            (woodB || roofB).quad(b0, b1, p10, p00, 0, 0, 1, 0.25);
+          }
+        }
+      }
+    }
+
+    const gSteps = 3;
+    const gablePt = (isNorth, t, s) => {
+      const hw = lerp(gW * 0.5, rW * 0.5, t);
+      const zAbs = lerp(gD * 0.5, 0.22, t);
+      const y = yShoulder + hGable * Math.pow(t, 1.2);
+      return isNorth ? [-s * hw, y, zOff - zAbs] : [s * hw, y, zOff + zAbs];
+    };
+    for (const isNorth of [false, true]) {
+      for (let j = 0; j < gSteps; j++) {
+        const t0 = j / gSteps, t1 = (j + 1) / gSteps;
+        const p00 = gablePt(isNorth, t0, -1);
+        const p10 = gablePt(isNorth, t0, 1);
+        const p11 = gablePt(isNorth, t1, 1);
+        const p01 = gablePt(isNorth, t1, -1);
+        roofB.quad(p00, p10, p11, p01, 0, t0 * 1.5, gW * 0.35, t1 * 1.5);
+      }
+    }
+
+    const tsumaX = gW * 0.5 - 0.28;
+    const gHalfD = gD * 0.5 - 0.12;
+    if (whiteB) {
+      whiteB.tri(tsumaX, yShoulder - 0.05, zOff + gHalfD, tsumaX, yShoulder - 0.05, zOff - gHalfD, tsumaX, yTop - 0.1, zOff);
+      whiteB.tri(-tsumaX, yShoulder - 0.05, zOff - gHalfD, -tsumaX, yShoulder - 0.05, zOff + gHalfD, -tsumaX, yTop - 0.1, zOff);
+    }
+
+    const slopeLen = Math.hypot(gD * 0.5, hGable);
+    const slopeAng = Math.atan2(hGable, gD * 0.5);
+    for (const side of [-1, 1]) {
+      const gx = side * (gW * 0.5 + 0.04);
+      for (const zSign of [-1, 1]) {
+        const midZ = zOff + zSign * (gD * 0.25);
+        const midY = yShoulder + hGable * 0.5;
+        (woodB || roofB).box(gx, midY, midZ, 0.32, 0.28, slopeLen + 0.3, zSign * slopeAng, 0, 0);
+      }
+      if (goldB) {
+        goldB.box(side * (tsumaX + 0.14), yTop - 0.55, zOff, 0.22, 0.62, 0.38);
+      }
+    }
+
+    // Main ridge beam + metallic ridge caps
+    (darkB || roofB).box(0, yTop + 0.2, zOff, rW + 0.25, 0.44, 0.56);
+    if (goldB) {
+      goldB.box(0, yTop + 0.44, zOff, rW + 0.35, 0.14, 0.44);
+    }
+    for (const side of [-1, 1]) {
+      const ox = side * (rW * 0.5 + 0.24);
+      (darkB || roofB).box(ox, yTop + 0.46, zOff, 0.38, 0.72, 0.56, 0, 0, -side * 0.14);
+      if (goldB) {
+        goldB.cyl(ox + side * 0.1, yTop + 0.5, zOff, 0.17, 0.17, 0.22, 8, 0, 0, Math.PI / 2);
+      }
+    }
+
+    // Optional Shinto Chigi crossed gable rafters
+    if (opts.chigi && woodB) {
+      for (const side of [-1, 1]) {
+        const cx = side * (rW * 0.44);
+        woodB.box(cx, yTop + 0.78, zOff - 0.28, 0.16, 1.55, 0.22, 0.48, 0, 0);
+        woodB.box(cx, yTop + 0.78, zOff + 0.28, 0.16, 1.55, 0.22, -0.48, 0, 0);
+        if (goldB) {
+          goldB.box(cx, yTop + 1.38, zOff - 0.56, 0.19, 0.24, 0.25, 0.48, 0, 0);
+          goldB.box(cx, yTop + 1.38, zOff + 0.56, 0.19, 0.24, 0.25, -0.48, 0, 0);
+        }
+      }
+    }
+
+    // Diagonal hip ridges
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const x0 = sx * gW * 0.5, y0 = yShoulder + 0.06, z0 = zOff + sz * gD * 0.5;
+        const x1 = sx * eW * 0.5, y1 = yBase + lift + 0.05, z1 = zOff + sz * eD * 0.5;
+        const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        const len = Math.hypot(dx, dy, dz);
+        const horiz = Math.hypot(dx, dz) || 1;
+        roofB.box((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 0.05, (z0 + z1) * 0.5, 0.22, 0.22, len, -Math.atan2(dy, horiz), Math.atan2(dx, dz), 0);
+      }
+    }
+  }
+
+  // Procedural canvas textures (all <= 512px, zero photo textures, zero real brands)
+  function makeTakeshitaArchSignTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff9fc';
+    ctx.fillRect(0, 0, 512, 192);
+    // Pastel rainbow top & bottom ribbon stripes
+    const stripes = ['#ff6b9d', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#9b6ee6'];
+    const sw = 512 / stripes.length;
+    stripes.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(i * sw, 0, sw + 1, 14);
+      ctx.fillRect(i * sw, 178, sw + 1, 14);
+    });
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 18, 496, 156);
+
+    // Rainbow TAKESHITA block lettering (iconic Harajuku entrance silhouette)
+    const letters = 'TAKESHITA';
+    const rainbow = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#f43f5e'];
+    ctx.font = 'bold 58px sans-serif';
+    ctx.textAlign = 'center';
+    const startX = 64;
+    const stepX = 48;
+    for (let i = 0; i < letters.length; i++) {
+      const lx = startX + i * stepX;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(letters[i], lx + 2, 92);
+      ctx.fillStyle = rainbow[i % rainbow.length];
+      ctx.fillText(letters[i], lx, 89);
+    }
+    // Subtitle bar: 竹下通り · HARAJUKU STREET
+    ctx.fillStyle = '#fdf2f8';
+    ctx.fillRect(58, 114, 396, 44);
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(58, 114, 396, 44);
+    ctx.fillStyle = '#be185d';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('竹下通り  ·  STREET', 256, 145);
+
+    // Decorative pastel bubbles at corners
+    const dots = [[30, 44, '#ff8fab'], [482, 44, '#5eead4'], [30, 148, '#fde047'], [482, 148, '#c084fc']];
+    for (const [dx, dy, dc] of dots) {
+      ctx.fillStyle = dc;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeArchLedTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    // Deep matte-black LED screen housing
+    ctx.fillStyle = '#11131a';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 504, 120);
+    // Subtle dark LED pixel grid scanlines
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    for (let y = 12; y < 118; y += 6) ctx.fillRect(10, y, 492, 2);
+    // Neon glowing welcome message & pixel accents
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(20, 18, 472, 4);
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(20, 106, 472, 4);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✿ WELCOME TO HARAJUKU ✿', 256, 62);
+    ctx.fillStyle = '#5eead4';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('SWEETS · KAWAII FASHION · WALK LANE', 256, 94);
+    // Glowing corner status LEDs
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#f472b6' : '#5eead4';
+      ctx.beginPath();
+      ctx.arc(32 + i * 12, 34, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(480 - i * 12, 34, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeArchPillarFlowerTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff9fc';
+    ctx.fillRect(0, 0, 128, 512);
+    // Vertical pastel trim edges
+    ctx.fillStyle = '#f9a8d4';
+    ctx.fillRect(0, 0, 10, 512);
+    ctx.fillRect(118, 0, 10, 512);
+    ctx.fillStyle = '#5eead4';
+    ctx.fillRect(10, 0, 4, 512);
+    ctx.fillRect(114, 0, 4, 512);
+
+    // 5-petal flower cutouts / decals climbing the entrance pillars
+    const flowerSpecs = [
+      [64, 72, 26, '#ff8fab', '#fde047'],
+      [64, 174, 24, '#5eead4', '#fffbeb'],
+      [64, 274, 27, '#c084fc', '#fde047'],
+      [64, 374, 24, '#facc15', '#ff8fab'],
+      [64, 462, 22, '#60a5fa', '#fff8fb']
+    ];
+    for (const [fx, fy, fr, petalCol, centerCol] of flowerSpecs) {
+      // Subtle recessed cutout shadow halo
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.22)';
+      ctx.beginPath();
+      ctx.arc(fx + 2, fy + 3, fr + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = petalCol;
+      for (let p = 0; p < 5; p++) {
+        const ang = (p / 5) * Math.PI * 2 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(ang) * (fr * 0.56), fy + Math.sin(ang) * (fr * 0.56), fr * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = centerCol;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeHinokiWoodTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    // Unpainted natural Japanese hinoki cypress honey-tan base
+    ctx.fillStyle = '#c49b6c';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 4) {
+      const h = (x * 37) % 19;
+      ctx.fillStyle = h < 6 ? 'rgba(148, 106, 62, 0.24)' : (h > 13 ? 'rgba(232, 206, 168, 0.22)' : 'rgba(176, 134, 88, 0.14)');
+      ctx.fillRect(x, 0, 3, 256);
+    }
+    // Fine vertical wood grain fibers
+    ctx.strokeStyle = 'rgba(112, 78, 44, 0.22)';
+    ctx.lineWidth = 1.2;
+    for (let x = 8; x < 256; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + ((x % 28 === 8) ? 3 : -3), 128);
+      ctx.lineTo(x, 256);
+      ctx.stroke();
+    }
+    // Subtle weathering bands
+    ctx.fillStyle = 'rgba(92, 68, 42, 0.1)';
+    ctx.fillRect(0, 0, 256, 18);
+    ctx.fillRect(0, 238, 256, 18);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (THREE.RepeatWrapping) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    }
+    return tex;
+  }
+
+  function makeCopperRoofTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    // Meiji Jingu patinated verdigris-copper roof sheeting
+    ctx.fillStyle = '#3b6658';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 16) {
+      ctx.fillStyle = '#2c4f44';
+      ctx.fillRect(x, 0, 3, 256);
+      ctx.fillStyle = '#4e8372';
+      ctx.fillRect(x + 3, 0, 4, 256);
+      ctx.fillStyle = '#3e6d5e';
+      ctx.fillRect(x + 7, 0, 9, 256);
+    }
+    // Horizontal copper sheet overlap seams & patina variation
+    ctx.fillStyle = 'rgba(26, 46, 40, 0.34)';
+    for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 3);
+    ctx.fillStyle = 'rgba(130, 198, 174, 0.14)';
+    for (let i = 0; i < 24; i++) {
+      ctx.fillRect((i * 43) % 236, (i * 67) % 236, 18, 10);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (THREE.RepeatWrapping) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    }
+    return tex;
+  }
+
+  function makeKikumonTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    // Dark weathered cypress/bronze backing disc
+    ctx.fillStyle = '#4a3520';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#2d2219';
+    ctx.beginPath();
+    ctx.arc(64, 64, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // 16-petal golden imperial chrysanthemum crest (Kikumon)
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const px = 64 + Math.cos(ang) * 30;
+      const py = 64 + Math.sin(ang) * 30;
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(64 + Math.cos(ang) * 10, 64 + Math.sin(ang) * 10);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(64, 64, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeSakeBarrelTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    // Straw-wrapped komodaru sake barrel face & side pattern (zero real brewery brands)
+    ctx.fillStyle = '#e5cfa0';
+    ctx.fillRect(0, 0, 256, 256);
+    // Woven rice-straw horizontal striations
+    ctx.strokeStyle = 'rgba(146, 114, 64, 0.42)';
+    ctx.lineWidth = 2;
+    for (let y = 8; y < 256; y += 10) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
+    }
+    // Braided hemp rope binding bands top & bottom
+    ctx.fillStyle = '#8b683c';
+    ctx.fillRect(0, 22, 256, 14);
+    ctx.fillRect(0, 220, 256, 14);
+    // Festive auspicious circular sake emblem in center (寿 / 奉納)
+    ctx.fillStyle = '#fffaf0';
+    ctx.beginPath();
+    ctx.arc(128, 128, 72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#b91c1c';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(128, 128, 60, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#1f2937';
+    ctx.font = 'bold 58px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('寿', 128, 146);
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = 'bold 18px serif';
+    ctx.fillText('奉納清酒', 128, 92);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeWineBarrelTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    // Aged French oak wine barrel staves + dark iron hoops (zero real winery brands)
+    ctx.fillStyle = '#6c4930';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 24) {
+      ctx.fillStyle = (x % 48 === 0) ? '#7c5539' : '#5e3e27';
+      ctx.fillRect(x, 0, 22, 256);
+      ctx.fillStyle = '#3b2416';
+      ctx.fillRect(x + 22, 0, 2, 256);
+    }
+    // Iron barrel hoops
+    ctx.fillStyle = '#1f242c';
+    ctx.fillRect(0, 18, 256, 16);
+    ctx.fillRect(0, 222, 256, 16);
+    // Subtle burgundy crest stamp on barrel head
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.arc(128, 128, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 28px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('VIN', 128, 126);
+    ctx.font = 'bold 16px serif';
+    ctx.fillText('奉納葡萄酒', 128, 152);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeSodeKanbanTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    // 4 generic Harajuku vertical sode-kanban sign panels packed into 1 atlas (no real brands)
+    const strips = [
+      { bg: '#fff1f5', border: '#ec4899', fg: '#be185d', chars: ['ク', 'レ', 'ー', 'プ'] },
+      { bg: '#ecfdf5', border: '#14b8a6', fg: '#0f766e', chars: ['雑', '貨', '２', 'Ｆ'] },
+      { bg: '#faf5ff', border: '#9b6ee6', fg: '#6b21a8', chars: ['写', '真', '館', '★'] },
+      { bg: '#fefce8', border: '#f59e0b', fg: '#b45309', chars: ['カ', 'フ', 'ェ', '♪'] }
+    ];
+    strips.forEach((s, idx) => {
+      const x0 = idx * 64;
+      ctx.fillStyle = s.bg;
+      ctx.fillRect(x0, 0, 64, 256);
+      ctx.strokeStyle = s.border;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(x0 + 3, 4, 58, 248);
+      ctx.fillStyle = s.fg;
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      s.chars.forEach((ch, ci) => {
+        ctx.fillText(ch, x0 + 32, 54 + ci * 54);
+      });
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeOverheadBannerTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff5f8';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = '#ff8fab';
+    ctx.fillRect(0, 0, 256, 18);
+    ctx.fillStyle = '#5eead4';
+    ctx.fillRect(0, 110, 256, 18);
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(8, 22, 240, 84);
+    ctx.fillStyle = '#db2777';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✿ 原宿 · 竹下通り ✿', 128, 62);
+    ctx.fillStyle = '#0f766e';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('KAWAII WALK · SWEETS & FASHION', 128, 92);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeFlagshipGlassTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    // Omotesando contemporary low-rise architectural curtain wall glass
+    ctx.fillStyle = '#9bb5c9';
+    ctx.fillRect(0, 0, 256, 256);
+    // Warm sunlit gallery interior glow behind ground & upper glass panes
+    ctx.fillStyle = 'rgba(255, 244, 214, 0.34)';
+    ctx.fillRect(10, 148, 236, 98);
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.36)';
+    ctx.fillRect(10, 16, 236, 112);
+    // Diagonal subtle sky reflection bands
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(28, 20, 44, 220);
+    ctx.fillRect(164, 20, 32, 220);
+    // Sleek charcoal architectural steel mullions & floor slab spandrel
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 126, 256, 16);
+    ctx.fillRect(0, 0, 256, 10);
+    ctx.fillRect(0, 246, 256, 10);
+    for (let x = 0; x <= 256; x += 64) {
+      ctx.fillRect(Math.min(250, x), 0, 6, 256);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (THREE.RepeatWrapping) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    }
     return tex;
   }
 
@@ -2770,55 +3538,106 @@
     const scX = size / spanX;
     const scZ = size / spanZ;
 
-    // 1. Base pastel blush/cream urban ground
-    ctx.fillStyle = '#f6edf2';
+    // 1. Base Harajuku urban stone-blush ground
+    ctx.fillStyle = '#ede5ea';
     ctx.fillRect(0, 0, size, size);
 
-    // 2. Meiji Jingu Forest Shade (Expanded Northern Precinct: z < -25)
-    const forestGrad = ctx.createRadialGradient(toX(-6), toZ(-45), 10, toX(-6), toZ(-45), 34 * scX);
-    forestGrad.addColorStop(0, '#366f51');
-    forestGrad.addColorStop(0.7, '#5a9c76');
-    forestGrad.addColorStop(1, 'rgba(90, 156, 118, 0)');
+    // 2. Meiji Jingu 70ha Evergreen Forest Floor (Northern & Western Precinct: z < -24)
+    const forestGrad = ctx.createRadialGradient(toX(-6), toZ(-45), 14, toX(-6), toZ(-45), 38 * scX);
+    forestGrad.addColorStop(0, '#27523a');
+    forestGrad.addColorStop(0.68, '#3d7455');
+    forestGrad.addColorStop(1, 'rgba(61, 116, 85, 0)');
     ctx.fillStyle = forestGrad;
     ctx.beginPath();
-    ctx.arc(toX(-6), toZ(-45), 34 * scX, 0, Math.PI * 2);
+    ctx.arc(toX(-6), toZ(-45), 38 * scX, 0, Math.PI * 2);
     ctx.fill();
 
-    // Northern deep cedar canopy floor
-    ctx.fillStyle = 'rgba(46, 102, 73, 0.78)';
-    ctx.fillRect(0, 0, size, toZ(-27));
+    // Dense northern cedar/evergreen forest carpet
+    ctx.fillStyle = 'rgba(34, 78, 54, 0.84)';
+    ctx.fillRect(0, 0, toX(18), toZ(-26));
+    ctx.fillStyle = 'rgba(42, 86, 61, 0.56)';
+    ctx.fillRect(0, toZ(-26), toX(-14), toZ(38) - toZ(-26));
 
-    // 3. Narrow Takeshita-dori central pastel cobblestone alley (x: -6..+6, z: -26..+36)
-    ctx.fillStyle = '#fdf4f7';
-    ctx.fillRect(toX(-6.4), toZ(-26), 12.8 * scX, 62 * scZ);
-
-    // Pastel pink & mint sidewalk curb stripes
-    ctx.fillStyle = '#f4a7c1';
-    ctx.fillRect(toX(-6.4), toZ(-24), 0.7 * scX, 52 * scZ);
-    ctx.fillRect(toX(5.7), toZ(-24), 0.7 * scX, 52 * scZ);
-    ctx.fillStyle = '#8ee3c8';
-    ctx.fillRect(toX(-5.5), toZ(-24), 0.45 * scX, 52 * scZ);
-    ctx.fillRect(toX(5.05), toZ(-24), 0.45 * scX, 52 * scZ);
-
-    // Subtle pastel diamond paving rhythm along the street
-    for (let wz = -22; wz <= 30; wz += 4) {
-      ctx.fillStyle = (wz % 8 === 0) ? 'rgba(244, 167, 193, 0.25)' : 'rgba(142, 227, 200, 0.25)';
-      ctx.fillRect(toX(-3.6), toZ(wz), 7.2 * scX, 1.8 * scZ);
+    // 3. Omotesando Keyaki Boulevard (East flank x: +14.5..+36, z: -26..+44 + South connector)
+    // Wide granite-tiled sidewalks on both sides of the avenue
+    ctx.fillStyle = '#d8d5cf';
+    ctx.fillRect(toX(14.0), toZ(-26), 22.0 * scX, 72 * scZ);
+    // South station promenade linking Harajuku Station / Takeshita Plaza to Omotesando
+    ctx.fillStyle = '#e0dcd5';
+    ctx.fillRect(toX(-22), toZ(28.5), 56 * scX, 15.5 * scZ);
+    // Sleek charcoal-asphalt Omotesando carriageway (x: 17.6..22.6)
+    ctx.fillStyle = '#4c525c';
+    ctx.fillRect(toX(17.6), toZ(-26), 5.0 * scX, 70 * scZ);
+    // Crisp stone curb lines & central landscaped median strip
+    ctx.fillStyle = '#a3a098';
+    ctx.fillRect(toX(17.2), toZ(-26), 0.45 * scX, 70 * scZ);
+    ctx.fillRect(toX(22.55), toZ(-26), 0.45 * scX, 70 * scZ);
+    ctx.fillStyle = '#5c7c5a';
+    ctx.fillRect(toX(19.75), toZ(-22), 0.7 * scX, 58 * scZ);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1;
+    for (let oz = -22; oz <= 38; oz += 4.5) {
+      ctx.beginPath();
+      ctx.moveTo(toX(18.7), toZ(oz));
+      ctx.lineTo(toX(18.7), toZ(oz + 2.2));
+      ctx.moveTo(toX(21.5), toZ(oz));
+      ctx.lineTo(toX(21.5), toZ(oz + 2.2));
+      ctx.stroke();
+    }
+    // Granite paving grid on Omotesando sidewalks
+    ctx.strokeStyle = 'rgba(100, 104, 112, 0.25)';
+    ctx.lineWidth = 0.8;
+    for (let oz = -24; oz <= 42; oz += 3.0) {
+      const py = toZ(oz);
+      ctx.beginPath();
+      ctx.moveTo(toX(14.2), py);
+      ctx.lineTo(toX(17.2), py);
+      ctx.moveTo(toX(23.0), py);
+      ctx.lineTo(toX(28.0), py);
+      ctx.stroke();
     }
 
-    // 4. South Entry Plaza (around Takeshita entrance & Yoyogi exit)
-    ctx.fillStyle = '#fff5f8';
-    ctx.beginPath();
-    ctx.arc(toX(0), toZ(35), 9.5 * scX, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#f4a7c1';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    // 4. Takeshita-dori narrow paved cobblestone pedestrian lane (x: -6.8..+6.8, z: -26..+32)
+    ctx.fillStyle = '#f8eff3';
+    ctx.fillRect(toX(-6.8), toZ(-26), 13.6 * scX, 58 * scZ);
+    // Procedural staggered cobblestone / interlocking brick texture
+    let cobRow = 0;
+    for (let wz = -25; wz < 31; wz += 1.6) {
+      const y0 = toZ(wz);
+      const rh = Math.max(1.5, 1.5 * scZ);
+      const off = (cobRow % 2) * 0.9;
+      for (let wx = -5.6; wx < 5.6; wx += 1.8) {
+        const h = ((cobRow * 17 + Math.floor((wx + 8) * 5)) % 5);
+        ctx.fillStyle = h === 0 ? '#f4dde6' : (h === 1 ? '#ebe4ec' : (h === 2 ? '#e2f1ed' : '#f7edf1'));
+        ctx.fillRect(toX(wx + off * 0.4), y0 + 0.5, 1.65 * scX, rh - 1);
+      }
+      cobRow++;
+    }
+    // Subtle dark-rose drainage gutters & pastel sidewalk border strips along shopfronts
+    ctx.fillStyle = '#e5a4bd';
+    ctx.fillRect(toX(-6.8), toZ(-25), 0.75 * scX, 54 * scZ);
+    ctx.fillRect(toX(6.05), toZ(-25), 0.75 * scX, 54 * scZ);
+    ctx.fillStyle = '#86dbc4';
+    ctx.fillRect(toX(-5.9), toZ(-25), 0.35 * scX, 54 * scZ);
+    ctx.fillRect(toX(5.55), toZ(-25), 0.35 * scX, 54 * scZ);
 
-    // 5. Expanded Meiji Jingu gravel approach (参道) & wide shrine courtyard
-    // Outer stone curbing along the approach path
-    ctx.strokeStyle = '#a7a093';
-    ctx.lineWidth = 8.4 * scX;
+    // 5. South Entry Plaza (Station end around Takeshita arch & Yoyogi exit)
+    ctx.fillStyle = '#f8f2f5';
+    ctx.beginPath();
+    ctx.arc(toX(0), toZ(34.5), 9.6 * scX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e89bb8';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    // Subtle zebra crosswalk hint in front of Takeshita arch
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    for (let cx = -4.5; cx <= 4.5; cx += 1.5) {
+      ctx.fillRect(toX(cx - 0.35), toZ(28.5), 0.7 * scX, 2.6 * scZ);
+    }
+
+    // 6. Meiji Jingu Wide Gravel Sando (参道) & Sanctuary Courtyard
+    ctx.strokeStyle = '#928c80';
+    ctx.lineWidth = 9.4 * scX;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(toX(0), toZ(-24));
@@ -2826,47 +3645,48 @@
     ctx.lineTo(toX(-6), toZ(-54));
     ctx.stroke();
 
-    // Inner bright raked gravel approach
-    ctx.strokeStyle = '#e2dccb';
-    ctx.lineWidth = 6.8 * scX;
+    // Inner bright raked pale-gray/buff shrine gravel (tamajari)
+    ctx.strokeStyle = '#e0d9c8';
+    ctx.lineWidth = 7.8 * scX;
     ctx.beginPath();
     ctx.moveTo(toX(0), toZ(-24));
     ctx.lineTo(toX(-6), toZ(-30));
     ctx.lineTo(toX(-6), toZ(-54));
     ctx.stroke();
 
-    // Wide Meiji Jingu Shrine Courtyard (x: -18..+7, z: -34..-56)
-    ctx.fillStyle = '#dfd8c7';
-    ctx.fillRect(toX(-18), toZ(-56), 25 * scX, 22 * scZ);
-    ctx.strokeStyle = '#9f988a';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(toX(-18), toZ(-56), 25 * scX, 22 * scZ);
+    // Wide Meiji Jingu Shrine Courtyard (x: -18.5..+7.5, z: -33..-56)
+    ctx.fillStyle = '#dcd5c4';
+    ctx.fillRect(toX(-18.5), toZ(-56.5), 26.0 * scX, 23.5 * scZ);
+    ctx.strokeStyle = '#8f887a';
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(toX(-18.5), toZ(-56.5), 26.0 * scX, 23.5 * scZ);
 
-    // Subtle gravel pebble texture speckles inside shrine precinct
-    ctx.fillStyle = 'rgba(130, 122, 108, 0.28)';
-    for (let gx = -17; gx <= 6; gx += 1.6) {
-      for (let gz = -55; gz <= -31; gz += 1.8) {
-        const jx = ((gx * 13 + gz * 7) % 5) * 0.14;
-        const jz = ((gx * 5 + gz * 11) % 5) * 0.14;
-        ctx.fillRect(toX(gx + jx), toZ(gz + jz), 1.6, 1.6);
+    // Deterministic raked gravel pebble speckles across sando & courtyard
+    for (let gx = -17.5; gx <= 6.8; gx += 1.4) {
+      for (let gz = -55.5; gz <= -27; gz += 1.5) {
+        const hash = Math.abs(Math.floor(gx * 17 + gz * 31)) % 7;
+        ctx.fillStyle = hash < 2 ? 'rgba(110, 102, 90, 0.32)' : (hash > 4 ? 'rgba(255, 252, 245, 0.42)' : 'rgba(155, 148, 134, 0.22)');
+        ctx.fillRect(toX(gx + (hash % 3) * 0.16), toZ(gz + ((hash * 2) % 3) * 0.16), 1.6, 1.6);
       }
     }
 
-    // Central stone flagstone path (参道石畳) straight to the Haiden steps
-    ctx.fillStyle = '#cdc7ba';
-    ctx.fillRect(toX(-8.2), toZ(-54), 4.4 * scX, 23 * scZ);
-    ctx.strokeStyle = 'rgba(110, 104, 94, 0.35)';
+    // Central granite flagstone strip (参道石畳) through Otorii & Shinmon to Haiden steps
+    ctx.fillStyle = '#c8c2b5';
+    ctx.fillRect(toX(-8.2), toZ(-54.5), 4.4 * scX, 25.5 * scZ);
+    ctx.strokeStyle = 'rgba(92, 86, 76, 0.42)';
     ctx.lineWidth = 1;
-    for (let sz = -53; sz <= -32; sz += 2.2) {
+    for (let sz = -54; sz <= -29.5; sz += 2.0) {
       ctx.beginPath();
       ctx.moveTo(toX(-8.2), toZ(sz));
       ctx.lineTo(toX(-3.8), toZ(sz));
       ctx.stroke();
     }
 
-    // Stone pads under Temizuya (west), Ema rack & Omikuji stand (east)
-    ctx.fillStyle = '#c8c3b6';
+    // Stone pads under Temizuya, Sake/Wine barrel racks, Ema rack, and Omikuji stand
+    ctx.fillStyle = '#bfb9ab';
     ctx.fillRect(toX(-17.2), toZ(-41.2), 5.4 * scX, 5.4 * scZ);
+    ctx.fillRect(toX(-15.0), toZ(-36.0), 4.6 * scX, 4.8 * scZ);
+    ctx.fillRect(toX(-0.8), toZ(-37.4), 5.0 * scX, 5.2 * scZ);
     ctx.fillRect(toX(1.2), toZ(-46.0), 4.8 * scX, 5.0 * scZ);
     ctx.fillRect(toX(2.0), toZ(-52.2), 5.2 * scX, 5.2 * scZ);
 
@@ -2876,290 +3696,622 @@
     return tex;
   }
 
-  // Landmark 1: Iconic Takeshita-dori Balloon Arch Entrance (z = 26)
+  // Landmark 1: Photo-accurate Takeshita-dori Entrance Arch (z = 26)
+  // Substantial twin pillars with flower cutouts/decals, rainbow TAKESHITA STREET top sign,
+  // dark LED screen beneath lettering, green/pastel balloon sphere clusters, seasonal garland.
+  // Fully walkable central opening; colliders strictly on the two pillars.
   function buildTakeshitaArch(group, grad) {
     const arch = new THREE.Group();
     arch.position.set(0, 0, 26);
-    const whiteMat = new THREE.MeshToonMaterial({ color: 0xfff8fb, gradientMap: grad });
-    const pinkMat = new THREE.MeshToonMaterial({ color: 0xf472b6, gradientMap: grad });
-    const mintMat = new THREE.MeshToonMaterial({ color: 0x5eead4, gradientMap: grad });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
 
-    // Twin left/right striped gate pillars (clear 12.6m central opening!)
+    const frameB = createGeoBuilder(); // Crisp white architectural structure
+    const pinkB = createGeoBuilder();  // Pastel coral-pink trim & floral reliefs
+    const mintB = createGeoBuilder();  // Pastel mint-green & teal accents
+    const darkB = createGeoBuilder();  // Dark LED screen frame & truss supports
+    const goldB = createGeoBuilder();  // Warm yellow flower centers & finials
+
+    // 1. Two substantial square-profile architectural pillars (clear ~11.6m central passage!)
+    const flowerTex = makeArchPillarFlowerTexture();
+    const flowerMat = new THREE.MeshBasicMaterial({ map: flowerTex, side: THREE.DoubleSide });
     for (const sx of [-6.9, 6.9]) {
-      const base = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.58, 0.7, 0.8, 10), 0xf4a7c1, {}, 1.04);
-      base.position.set(sx, 0.4, 0);
-      const col = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.42, 0.48, 5.8, 10), 0xfff8fb, {}, 1.04);
-      col.position.set(sx, 3.6, 0);
-      const band1 = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.45, 10), pinkMat);
-      band1.position.set(sx, 2.2, 0);
-      const band2 = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.45, 10), mintMat);
-      band2.position.set(sx, 4.4, 0);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), goldMat);
-      finial.position.set(sx, 6.85, 0);
-      arch.add(base, col, band1, band2, finial);
-      colliders.push({ x: sx, z: 26, r: 0.95 });
+      // Heavy stepped pedestal plinth
+      pinkB.box(sx, 0.35, 0, 1.65, 0.7, 1.65);
+      mintB.box(sx, 0.78, 0, 1.48, 0.18, 1.48);
+      // Substantial rectangular pillar core (1.18m x 5.8m x 1.18m)
+      frameB.box(sx, 3.75, 0, 1.18, 5.8, 1.18);
+      // Stepped pillar capital + decorative top cap
+      pinkB.box(sx, 6.76, 0, 1.48, 0.28, 1.48);
+      frameB.box(sx, 7.12, 0, 1.32, 0.44, 1.32);
+      goldB.ellipsoid(sx, 7.62, 0, 0.42, 0.42, 0.42, 8, 6);
+
+      // 3D sculpted flower-cutout relief rings protruding from pillar faces
+      for (const fy of [2.1, 4.0, 5.7]) {
+        for (const fz of [0.61, -0.61]) {
+          for (let p = 0; p < 5; p++) {
+            const a = (p / 5) * Math.PI * 2;
+            const bTarget = fy === 4.0 ? mintB : pinkB;
+            bTarget.ellipsoid(sx + Math.cos(a) * 0.22, fy + Math.sin(a) * 0.22, fz, 0.14, 0.14, 0.05, 6, 4);
+          }
+          goldB.ellipsoid(sx, fy, fz + (fz > 0 ? 0.02 : -0.02), 0.12, 0.12, 0.05, 6, 4);
+        }
+      }
+      colliders.push({ x: sx, z: 26, r: 0.98 });
     }
 
-    // Overhead arched truss & ribbon beams
-    const topBeam = Toon.makeOutlinedMesh(new THREE.BoxGeometry(14.8, 0.55, 0.72), 0xf4a7c1, {}, 1.03);
-    topBeam.position.set(0, 6.2, 0);
-    const subBeam = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.24, 0.8), mintMat);
-    subBeam.position.set(0, 5.75, 0);
-    const crownArc = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.16, 8, 22, Math.PI), pinkMat);
-    crownArc.position.set(0, 6.2, 0);
-    arch.add(topBeam, subBeam, crownArc);
+    // Flower cutout/decal panels wrapping front & back of both pillars (1 merged BufferGeometry)
+    const decalB = createGeoBuilder();
+    for (const sx of [-6.9, 6.9]) {
+      const hw = 0.57;
+      // Front (+Z)
+      decalB.quad([sx - hw, 0.9, 0.605], [sx + hw, 0.9, 0.605], [sx + hw, 6.6, 0.605], [sx - hw, 6.6, 0.605], 0, 0, 1, 1);
+      // Rear (-Z)
+      decalB.quad([sx + hw, 0.9, -0.605], [sx - hw, 0.9, -0.605], [sx - hw, 6.6, -0.605], [sx + hw, 6.6, -0.605], 0, 0, 1, 1);
+      // Inner alley-facing side
+      const inX = sx < 0 ? sx + 0.605 : sx - 0.605;
+      if (sx < 0) {
+        decalB.quad([inX, 0.9, 0.57], [inX, 0.9, -0.57], [inX, 6.6, -0.57], [inX, 6.6, 0.57], 0, 0, 1, 1);
+      } else {
+        decalB.quad([inX, 0.9, -0.57], [inX, 0.9, 0.57], [inX, 6.6, 0.57], [inX, 6.6, -0.57], 0, 0, 1, 1);
+      }
+    }
+    addBuiltMesh(arch, decalB, flowerMat);
 
-    // Instanced iconic Takeshita-dori pastel balloons crowning the arch (1 draw call!)
-    const balloonColors = [0xff8fab, 0x8ee3c8, 0xfde047, 0xc084fc, 0x93c5fd];
-    const balloonGeo = new THREE.SphereGeometry(0.46, 10, 8);
+    // 2. Overhead Arch Truss, Top Sign Board Backing & Dark LED Screen Housing
+    frameB.box(0, 6.85, 0, 14.9, 0.55, 0.82);
+    mintB.box(0, 6.46, 0, 14.5, 0.2, 0.88);
+    pinkB.box(0, 7.22, 0, 14.5, 0.22, 0.88);
+    // Top sign board structural casing (width 9.4m x height 2.75m, y = 7.4..10.15)
+    frameB.box(0, 8.75, 0, 9.5, 2.75, 0.52);
+    pinkB.box(0, 10.22, 0, 9.8, 0.26, 0.62);
+    // Dark recessed LED screen housing directly under TAKESHITA lettering (y = 5.45..6.45)
+    darkB.box(0, 5.92, 0, 8.2, 1.18, 0.58);
+    // Side brace struts tying arch truss to pillars (high overhead y = 5.2..6.5)
+    for (const side of [-1, 1]) {
+      frameB.box(side * 5.65, 5.85, 0, 1.4, 0.24, 0.45, 0, 0, side * 0.62);
+      // Seasonal greenery garland vine swags hanging gently beneath side spans
+      for (let g = 0; g < 6; g++) {
+        const gt = g / 5;
+        const gx = side * (4.15 + gt * 2.15);
+        const sag = Math.sin(gt * Math.PI) * 0.42;
+        mintB.ellipsoid(gx, 5.45 - sag, 0.24, 0.24, 0.16, 0.16, 6, 4);
+        mintB.ellipsoid(gx, 5.45 - sag, -0.24, 0.24, 0.16, 0.16, 6, 4);
+      }
+    }
+
+    addBuiltMesh(arch, frameB, new THREE.MeshToonMaterial({ color: 0xfff9fc, gradientMap: grad }));
+    addBuiltMesh(arch, pinkB, new THREE.MeshToonMaterial({ color: 0xf472b6, gradientMap: grad }));
+    addBuiltMesh(arch, mintB, new THREE.MeshToonMaterial({ color: 0x4ade80, gradientMap: grad }));
+    addBuiltMesh(arch, darkB, new THREE.MeshToonMaterial({ color: 0x1e2430, gradientMap: grad }));
+    addBuiltMesh(arch, goldB, new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+
+    // 3. Double-sided Rainbow TAKESHITA STREET Top Sign (1 merged mesh)
+    const signB = createGeoBuilder();
+    signB.quad([-4.55, 7.52, 0.28], [4.55, 7.52, 0.28], [4.55, 9.98, 0.28], [-4.55, 9.98, 0.28], 0, 0, 1, 1);
+    signB.quad([4.55, 7.52, -0.28], [-4.55, 7.52, -0.28], [-4.55, 9.98, -0.28], [4.55, 9.98, -0.28], 0, 0, 1, 1);
+    addBuiltMesh(arch, signB, new THREE.MeshBasicMaterial({ map: makeTakeshitaArchSignTexture(), side: THREE.DoubleSide }));
+
+    // 4. Double-sided Dark LED Screen Panel directly below the lettering (1 merged mesh)
+    const ledB = createGeoBuilder();
+    ledB.quad([-3.92, 5.42, 0.31], [3.92, 5.42, 0.31], [3.92, 6.42, 0.31], [-3.92, 6.42, 0.31], 0, 0, 1, 1);
+    ledB.quad([3.92, 5.42, -0.31], [-3.92, 5.42, -0.31], [-3.92, 6.42, -0.31], [3.92, 6.42, -0.31], 0, 0, 1, 1);
+    addBuiltMesh(arch, ledB, new THREE.MeshBasicMaterial({ map: makeArchLedTexture(), side: THREE.DoubleSide }));
+
+    // 5. Iconic Balloon Sculptures & Green/Pastel Sphere Clusters crowning the arch (1 InstancedMesh = 1 draw call!)
+    const sphereSpecs = [];
+    const greenAndPop = [0x4ade80, 0x86efac, 0x22c55e, 0xff8fab, 0xfde047, 0x60a5fa, 0xc084fc, 0x5eead4];
+    // Lush balloon cluster arch crowning above top signboard (18 spheres)
+    for (let i = 0; i < 18; i++) {
+      const t = i / 17;
+      const ang = Math.PI * (0.04 + t * 0.92);
+      const bx = -Math.cos(ang) * 5.25;
+      const by = 9.95 + Math.sin(ang) * 2.15 + (i % 2 === 0 ? 0.18 : -0.14);
+      const bz = (i % 3 - 1) * 0.24;
+      const r = 0.42 + (i % 3) * 0.14;
+      // Emphasize iconic Harajuku bright-green balloon spheres mixed with pastel pop accents
+      const col = (i % 3 === 0) ? 0x4ade80 : greenAndPop[i % greenAndPop.length];
+      sphereSpecs.push([bx, by, bz, r, r * 1.06, r, col]);
+    }
+    // Dense left & right balloon sculpture clusters flanking the signboard & pillar tops (20 spheres)
+    for (const side of [-1, 1]) {
+      const offsets = [
+        [5.15, 7.65, 0.28, 0.54, 0x4ade80],
+        [5.75, 8.25, -0.16, 0.62, 0x86efac],
+        [6.35, 7.75, 0.24, 0.48, 0xff8fab],
+        [5.45, 8.95, 0.18, 0.46, 0xfde047],
+        [6.15, 8.75, -0.22, 0.44, 0x22c55e],
+        [6.85, 8.3, 0.15, 0.52, 0x5eead4],
+        [4.85, 9.55, 0.05, 0.42, 0xc084fc],
+        [5.95, 7.25, -0.32, 0.40, 0x60a5fa],
+        [6.65, 7.2, 0.34, 0.38, 0x86efac],
+        [5.1, 6.75, 0.42, 0.34, 0xff8fab]
+      ];
+      for (const [ox, oy, oz, r, col] of offsets) {
+        sphereSpecs.push([side * ox, oy, oz, r, r * 1.05, r, col]);
+      }
+    }
+    const balloonGeo = new THREE.SphereGeometry(1, 10, 8);
     const balloonMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
-    const balloons = new THREE.InstancedMesh(balloonGeo, balloonMat, 11);
+    const balloons = new THREE.InstancedMesh(balloonGeo, balloonMat, sphereSpecs.length);
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
-    for (let i = 0; i < 11; i++) {
-      const t = i / 10;
-      const ang = Math.PI * (0.08 + t * 0.84);
-      const bx = -Math.cos(ang) * 4.55;
-      const by = 6.35 + Math.sin(ang) * 4.25;
-      const sc = 0.85 + (i % 3) * 0.18;
-      dummy.position.set(bx, by, (i % 2 === 0 ? 0.18 : -0.18));
-      dummy.scale.set(sc, sc * 1.12, sc);
+    sphereSpecs.forEach(([bx, by, bz, sx, sy, sz, hex], i) => {
+      dummy.position.set(bx, by, bz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
       balloons.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(balloonColors[i % balloonColors.length]);
+      colTmp.setHex(hex);
       balloons.setColorAt(i, colTmp);
-    }
+    });
     balloons.instanceMatrix.needsUpdate = true;
     if (balloons.instanceColor) balloons.instanceColor.needsUpdate = true;
     arch.add(balloons);
 
-    // Central bright signboard: 竹下通り · TAKESHITA STREET
-    const signTex = makeSignTexture('竹下通り', 'TAKESHITA STREET · HARAJUKU', '#fff0f6', '#db2777', '#5eead4');
-    const signBack = Toon.makeOutlinedMesh(new THREE.BoxGeometry(7.2, 2.05, 0.34), 0xfff8fb, {}, 1.03);
-    signBack.position.set(0, 6.9, 0);
-    const signFront = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.8, 1.8),
-      new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+    // 6. Seasonal Garland Blossoms along side swags (1 InstancedMesh, count 24 != 12)
+    const garlandColors = [0xff8fab, 0xfde047, 0xffffff, 0xc084fc, 0x5eead4];
+    const garlandInst = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      24
     );
-    signFront.position.set(0, 6.9, 0.2);
-    const signRear = signFront.clone();
-    signRear.position.set(0, 6.9, -0.2);
-    signRear.rotation.y = Math.PI;
-    arch.add(signBack, signFront, signRear);
+    let gi = 0;
+    for (const side of [-1, 1]) {
+      for (const fz of [0.36, -0.36]) {
+        for (let k = 0; k < 6; k++) {
+          const t = k / 5;
+          const gx = side * (4.15 + t * 2.15);
+          const sag = Math.sin(t * Math.PI) * 0.42;
+          dummy.position.set(gx, 5.36 - sag, fz);
+          dummy.rotation.set(0, k * 0.5, k * 0.3);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          garlandInst.setMatrixAt(gi, dummy.matrix);
+          colTmp.setHex(garlandColors[gi % garlandColors.length]);
+          garlandInst.setColorAt(gi, colTmp);
+          gi++;
+        }
+      }
+    }
+    garlandInst.instanceMatrix.needsUpdate = true;
+    if (garlandInst.instanceColor) garlandInst.instanceColor.needsUpdate = true;
+    arch.add(garlandInst);
 
     group.add(arch);
   }
 
-  // Landmark 2: Expanded Meiji Jingu Precinct (Otorii, gravel sando, 8 instanced stone
-  // lanterns, Temizuya water pavilion, Haiden main hall with shimenawa, Ema rack,
-  // Omikuji stand & tying rack, and 48 instanced cedar trees).
+  // Landmark 2: Photo-accurate Meiji Jingu Precinct
+  // - Grand Myojin-style Hinoki Otorii (height:width ~12:17.1, curved kasagi & shimaki, nuki, gakuzuka, kikumon)
+  // - Wide gravel forest sando lined by Sake barrels (kazaridaru, east) & Wine barrels (west)
+  // - Stone lanterns, Temizuya with copper irimoya roof, Shinmon inner gate (walkable center),
+  //   Haiden main hall with irimoya copper roof + chigi/katsuogi + lattice doors + shimenawa,
+  //   interactive Ema rack & Omikuji stand (preserved), and dense 70ha evergreen forest canopy walls.
   function buildMeijiForestEntrance(group, grad) {
     const tx = SHRINE_TORII_POS.x;
     const tz = SHRINE_TORII_POS.z;
     const tyaw = SHRINE_TORII_POS.yaw;
     const dummy = new THREE.Object3D();
-    const colTmp = new THREE.Color();
 
-    // Shared shrine materials (low draw calls & texture-free code geometry)
-    const woodColor = 0xb5895a;
-    const hinokiMat = new THREE.MeshToonMaterial({ color: woodColor, gradientMap: grad });
-    const darkWoodMat = new THREE.MeshToonMaterial({ color: 0x6f4e32, gradientMap: grad });
-    const copperRoofMat = new THREE.MeshToonMaterial({ color: 0x3b6054, gradientMap: grad });
-    const bronzeMat = new THREE.MeshToonMaterial({ color: 0x3b332b, gradientMap: grad });
-    const stoneMat = new THREE.MeshToonMaterial({ color: 0xbdb9ad, gradientMap: grad });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xe9b44c });
+    // Shared procedural shrine materials (low draw calls, zero photo textures)
+    const hinokiTex = makeHinokiWoodTexture();
+    const copperTex = makeCopperRoofTexture();
+    const kikumonTex = makeKikumonTexture();
+    const hinokiMat = new THREE.MeshToonMaterial({ map: hinokiTex, color: 0xf4e3cc, gradientMap: grad });
+    const darkWoodMat = new THREE.MeshToonMaterial({ color: 0x62452b, gradientMap: grad });
+    const copperRoofMat = new THREE.MeshToonMaterial({ map: copperTex, color: 0xcbe8dc, gradientMap: grad });
+    const bronzeMat = new THREE.MeshToonMaterial({ color: 0x332c25, gradientMap: grad });
+    const stoneMat = new THREE.MeshToonMaterial({ color: 0xbcb7aa, gradientMap: grad });
+    const plasterMat = new THREE.MeshToonMaterial({ color: 0xf5f1e6, gradientMap: grad });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xebb948 });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe4a3 });
     const paperMat = new THREE.MeshBasicMaterial({ color: 0xfffdf7, side: THREE.DoubleSide });
     const ropeMat = new THREE.MeshToonMaterial({ color: 0xd9b86c, gradientMap: grad });
+    const kikumonMat = new THREE.MeshBasicMaterial({ map: kikumonTex, side: THREE.DoubleSide });
 
-    // 1. Grand unpainted Hinoki cypress Otorii
+    // 1. Grand Meiji Jingu Otorii (Myojin style, height ~10.2m, width ~14.5m -> exact 12:17.1 ratio!)
     const torii = new THREE.Group();
     torii.position.set(tx, 0, tz);
     torii.rotation.y = tyaw;
-    for (const sx of [-3.6, 3.6]) {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 0.9, 10), bronzeMat);
-      base.position.set(sx, 0.45, 0);
-      const pillar = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.38, 0.48, 7.6, 10), woodColor, {}, 1.04);
-      pillar.position.set(sx, 4.3, 0);
-      pillar.rotation.z = sx < 0 ? -0.04 : 0.04;
-      torii.add(base, pillar);
+    const tWoodB = createGeoBuilder();
+    const tBronzeB = createGeoBuilder();
+    const tDarkB = createGeoBuilder();
+
+    // Stout tapered unpainted cypress pillars (scaled 1.2m dia -> ~1.04m dia, slight korobi inward lean)
+    for (const sx of [-4.35, 4.35]) {
+      const lean = sx < 0 ? -0.042 : 0.042;
+      // Dark bronze/charred-wood root protective sheath (nemaki) + stone footing
+      tBronzeB.cyl(sx, 0.55, 0, 0.58, 0.68, 1.1, 12);
+      tBronzeB.cyl(sx, 1.18, 0, 0.56, 0.59, 0.18, 12);
+      // Tapered unpainted hinoki shaft
+      tWoodB.cyl(sx * 0.96, 4.95, 0, 0.45, 0.54, 7.9, 12, 0, 0, lean);
+      // Daiwa collar ring at top of pillar beneath shimaki
+      tBronzeB.cyl(sx * 0.92, 8.78, 0, 0.56, 0.56, 0.28, 12);
+      // Nuki piercing wedges (kusabi) on both inner/outer faces of pillar
+      tDarkB.box(sx * 0.94, 7.02, 0, 1.38, 0.26, 0.72);
       const wx = tx + Math.cos(tyaw) * sx;
       const wz = tz - Math.sin(tyaw) * sx;
-      colliders.push({ x: wx, z: wz, r: 0.85 });
+      colliders.push({ x: wx, z: wz, r: 0.92 });
     }
-    const kasagi = Toon.makeOutlinedMesh(new THREE.BoxGeometry(10.2, 0.72, 0.95), woodColor, {}, 1.03);
-    kasagi.position.set(0, 8.15, 0);
-    const kasagiCap = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.22, 1.05), bronzeMat);
-    kasagiCap.position.set(0, 8.58, 0);
-    const nuki = Toon.makeOutlinedMesh(new THREE.BoxGeometry(9.0, 0.46, 0.56), woodColor, {}, 1.03);
-    nuki.position.set(0, 6.45, 0);
-    const gakuzuka = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 0.52), hinokiMat);
-    gakuzuka.position.set(0, 7.3, 0);
-    const crest = new THREE.Mesh(new THREE.CircleGeometry(0.34, 14), goldMat);
-    crest.position.set(0, 7.32, 0.28);
-    torii.add(kasagi, kasagiCap, nuki, gakuzuka, crest);
+    // Curved upper lintel (kasagi: 14.5m span, graceful upward sori ends) + copper/bronze cap
+    tWoodB.curvedBeam(0, 9.48, 0, 14.5, 0.68, 1.14, 0.72, 14, 0.14);
+    tBronzeB.curvedBeam(0, 9.9, 0, 14.8, 0.2, 1.26, 0.74, 14, 0.14);
+    // Secondary curved sub-lintel (shimaki) nestled under kasagi
+    tWoodB.curvedBeam(0, 8.98, 0, 13.6, 0.4, 0.88, 0.56, 14, 0.1);
+    // Horizontal tie beam (nuki) piercing both pillars with protruding beveled ends
+    tWoodB.box(0, 7.02, 0, 12.1, 0.56, 0.54);
+    // Central strut (gakuzuka) with carved side brackets between nuki and shimaki
+    tWoodB.box(0, 8.0, 0, 0.96, 1.62, 0.62);
+    tBronzeB.box(0, 8.74, 0, 1.16, 0.16, 0.74);
+
+    addBuiltMesh(torii, tWoodB, hinokiMat);
+    addBuiltMesh(torii, tBronzeB, bronzeMat);
+    addBuiltMesh(torii, tDarkB, darkWoodMat);
+
+    // 16-petal Golden Chrysanthemum Crest (Kikumon) on both front & back of gakuzuka (1 merged mesh)
+    const crestB = createGeoBuilder();
+    crestB.quad([-0.44, 7.56, 0.34], [0.44, 7.56, 0.34], [0.44, 8.44, 0.34], [-0.44, 8.44, 0.34], 0, 0, 1, 1);
+    crestB.quad([0.44, 7.56, -0.34], [-0.44, 7.56, -0.34], [-0.44, 8.44, -0.34], [0.44, 8.44, -0.34], 0, 0, 1, 1);
+    addBuiltMesh(torii, crestB, kikumonMat);
     group.add(torii);
 
-    // 2. Traditional wooden shrine noticeboard beside the approach
+    // 2. Traditional Wooden Shrine Noticeboard beside approach (merged)
     const board = new THREE.Group();
     board.position.set(-0.2, 0, -28.6);
     board.rotation.y = 0.24;
-    const bPostL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 6), bronzeMat);
-    bPostL.position.set(-1.1, 1.1, 0);
-    const bPostR = bPostL.clone();
-    bPostR.position.x = 1.1;
-    const bRoof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.2, 0.72), copperRoofMat);
-    bRoof.position.set(0, 2.32, 0);
+    const bWood = createGeoBuilder();
+    const bRoof = createGeoBuilder();
+    bWood.cyl(-1.1, 1.15, 0, 0.09, 0.1, 2.3, 6);
+    bWood.cyl(1.1, 1.15, 0, 0.09, 0.1, 2.3, 6);
+    bWood.box(0, 1.65, 0, 2.32, 1.15, 0.12);
+    bRoof.box(0, 2.42, 0, 2.9, 0.18, 0.85);
+    bRoof.box(0, 2.58, 0, 2.6, 0.16, 0.38);
+    addBuiltMesh(board, bWood, hinokiMat);
+    addBuiltMesh(board, bRoof, copperRoofMat);
     const bTex = makeSignTexture('明治神宮', 'MEIJI JINGU SHRINE', '#f5f0e4', '#1f4d36', '#8b6a46');
     const bPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, 1.05),
+      new THREE.PlaneGeometry(2.16, 1.02),
       new THREE.MeshBasicMaterial({ map: bTex, side: THREE.DoubleSide })
     );
-    bPanel.position.set(0, 1.65, 0.04);
-    board.add(bPostL, bPostR, bRoof, bPanel);
+    bPanel.position.set(0, 1.65, 0.08);
+    board.add(bPanel);
     group.add(board);
     colliders.push({ x: -0.2, z: -28.6, r: 0.95 });
 
-    // 3. 8 Instanced Stone Lanterns (石灯籠) lining the sando & courtyard (4 draw calls total!)
+    // 2b. Iconic Meiji Jingu Offering Barrels along the Sando:
+    //     East side: Straw-wrapped Sake Barrels (Kazaridaru, 3 tiers x 6 = 18 barrels)
+    //     West side opposite: Oak Wine Barrels (Bourgogne motif, 3 tiers x 4 = 12 barrels)
+    {
+      const sakeGrp = new THREE.Group();
+      sakeGrp.position.set(1.6, 0, -34.8);
+      sakeGrp.rotation.y = -Math.PI * 0.56;
+      const srWood = createGeoBuilder();
+      const srRoof = createGeoBuilder();
+      const srBarrels = createGeoBuilder();
+      // Timber shelter posts, horizontal cross-beams & sloped copper eaves roof
+      for (const px of [-2.45, 0, 2.45]) {
+        srWood.cyl(px, 1.55, -0.45, 0.1, 0.11, 3.1, 7);
+        srWood.cyl(px, 1.4, 0.45, 0.09, 0.1, 2.8, 7);
+      }
+      srWood.box(0, 0.22, 0, 5.1, 0.22, 0.95);
+      srWood.box(0, 2.95, 0, 5.2, 0.16, 1.05);
+      srRoof.box(0, 3.22, 0.04, 5.65, 0.18, 1.55, 0.16, 0, 0);
+      // 3 stacked tiers x 6 straw-wrapped sake barrels (horizontal cylinders facing the sando)
+      for (let tier = 0; tier < 3; tier++) {
+        const by = 0.72 + tier * 0.72;
+        for (let col = 0; col < 6; col++) {
+          const bx = -1.95 + col * 0.78;
+          srBarrels.cyl(bx, by, 0, 0.34, 0.34, 0.68, 10, Math.PI / 2, 0, 0);
+        }
+      }
+      addBuiltMesh(sakeGrp, srWood, hinokiMat);
+      addBuiltMesh(sakeGrp, srRoof, copperRoofMat);
+      addBuiltMesh(sakeGrp, srBarrels, new THREE.MeshToonMaterial({ map: makeSakeBarrelTexture(), gradientMap: grad }));
+      group.add(sakeGrp);
+      boxColliders.push({ minX: 0.4, maxX: 2.8, minZ: -37.5, maxZ: -32.1 });
+
+      const wineGrp = new THREE.Group();
+      wineGrp.position.set(-12.9, 0, -33.6);
+      wineGrp.rotation.y = Math.PI * 0.48;
+      const wrWood = createGeoBuilder();
+      const wrRoof = createGeoBuilder();
+      const wrBarrels = createGeoBuilder();
+      for (const px of [-1.75, 0, 1.75]) {
+        wrWood.cyl(px, 1.5, -0.45, 0.1, 0.11, 3.0, 7);
+        wrWood.cyl(px, 1.35, 0.45, 0.09, 0.1, 2.7, 7);
+      }
+      wrWood.box(0, 0.22, 0, 3.7, 0.22, 0.95);
+      wrWood.box(0, 2.88, 0, 3.85, 0.16, 1.05);
+      wrRoof.box(0, 3.14, 0.04, 4.25, 0.18, 1.55, 0.16, 0, 0);
+      // 3 stacked tiers x 4 oak wine barrels facing the sando
+      for (let tier = 0; tier < 3; tier++) {
+        const by = 0.7 + tier * 0.72;
+        for (let col = 0; col < 4; col++) {
+          const bx = -1.2 + col * 0.8;
+          wrBarrels.cyl(bx, by, 0, 0.33, 0.33, 0.74, 10, Math.PI / 2, 0, 0);
+        }
+      }
+      addBuiltMesh(wineGrp, wrWood, darkWoodMat);
+      addBuiltMesh(wineGrp, wrRoof, copperRoofMat);
+      addBuiltMesh(wineGrp, wrBarrels, new THREE.MeshToonMaterial({ map: makeWineBarrelTexture(), gradientMap: grad }));
+      group.add(wineGrp);
+      boxColliders.push({ minX: -14.1, maxX: -11.7, minZ: -35.8, maxZ: -31.4 });
+    }
+
+    // 3. 8 Instanced Detailed Stone Lanterns (石灯籠, merged stone body + glowing firebox -> 2 draw calls!)
     const lanternSpots = [
-      [-11.2, -28.2], [-1.0, -25.6],
-      [-11.6, -34.2], [-0.4, -34.2],
-      [-12.4, -44.2], [0.6, -40.2],
+      [-11.8, -28.0], [-0.8, -25.4],
+      [-11.0, -37.2], [-1.0, -37.4],
+      [-11.4, -46.8], [0.6, -40.2],
       [-12.6, -51.4], [0.6, -51.8]
     ];
+    const lnStoneB = createGeoBuilder();
+    lnStoneB.cyl(0, 0.16, 0, 0.48, 0.56, 0.32, 6);     // hexagonal plinth
+    lnStoneB.cyl(0, 0.38, 0, 0.36, 0.44, 0.16, 6);     // lower lotus collar
+    lnStoneB.cyl(0, 1.04, 0, 0.2, 0.24, 1.18, 8);      // shaft
+    lnStoneB.cyl(0, 1.66, 0, 0.42, 0.3, 0.18, 6);      // middle platform (chudai)
+    // 4 slim corner stone mullions around firebox
+    for (const mx of [-0.21, 0.21]) {
+      for (const mz of [-0.21, 0.21]) {
+        lnStoneB.box(mx, 1.98, mz, 0.07, 0.46, 0.07);
+      }
+    }
+    lnStoneB.cyl(0, 2.38, 0, 0.14, 0.72, 0.42, 6);     // hexagonal flared umbrella roof (kasa)
+    lnStoneB.ellipsoid(0, 2.66, 0, 0.14, 0.18, 0.14, 6, 4); // lotus jewel finial (hoju)
+
     const lnCount = lanternSpots.length;
-    const lnBaseInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.48, 0.4, 6), stoneMat, lnCount);
-    const lnShaftInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.24, 1.25, 6), stoneMat, lnCount);
-    const lnFireInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.48, 0.46), glowMat, lnCount);
-    const lnRoofInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.68, 0.46, 6), stoneMat, lnCount);
+    const lnStoneInst = new THREE.InstancedMesh(lnStoneB.build(), stoneMat, lnCount);
+    const lnFireInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.38, 0.42, 0.38), glowMat, lnCount);
     lanternSpots.forEach(([lx, lz], i) => {
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);
-      dummy.position.set(lx, 0.2, lz); dummy.updateMatrix(); lnBaseInst.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(lx, 1.0, lz); dummy.updateMatrix(); lnShaftInst.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(lx, 1.85, lz); dummy.updateMatrix(); lnFireInst.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(lx, 2.32, lz); dummy.updateMatrix(); lnRoofInst.setMatrixAt(i, dummy.matrix);
-      colliders.push({ x: lx, z: lz, r: 0.68 });
+      dummy.position.set(lx, 0, lz); dummy.updateMatrix(); lnStoneInst.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 1.98, lz); dummy.updateMatrix(); lnFireInst.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.65 });
     });
-    lnBaseInst.instanceMatrix.needsUpdate = true;
-    lnShaftInst.instanceMatrix.needsUpdate = true;
+    lnStoneInst.instanceMatrix.needsUpdate = true;
     lnFireInst.instanceMatrix.needsUpdate = true;
-    lnRoofInst.instanceMatrix.needsUpdate = true;
-    group.add(lnBaseInst, lnShaftInst, lnFireInst, lnRoofInst);
+    group.add(lnStoneInst, lnFireInst);
 
-    // 4. Temizuya (手水舎 — Water Purification Pavilion with ladles, west courtyard)
+    // 4. Temizuya (手水舎 — Hinoki Pavilion with Copper Irimoya Roof, Granite Basin & Ladles)
     const tem = new THREE.Group();
     tem.position.set(SHRINE_TEMIZUYA_POS.x, 0, SHRINE_TEMIZUYA_POS.z);
-    const temPillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 8), hinokiMat, 4);
-    [[-1.6, -1.3], [1.6, -1.3], [-1.6, 1.3], [1.6, 1.3]].forEach(([px, pz], i) => {
-      dummy.position.set(px, 1.6, pz);
+    const temPillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.18, 3.25, 8), hinokiMat, 4);
+    [[-1.65, -1.35], [1.65, -1.35], [-1.65, 1.35], [1.65, 1.35]].forEach(([px, pz], i) => {
+      dummy.position.set(px, 1.62, pz);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       temPillars.setMatrixAt(i, dummy.matrix);
     });
     temPillars.instanceMatrix.needsUpdate = true;
-    const temRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.35, 4), copperRoofMat);
-    temRoof.rotation.y = Math.PI / 4;
-    temRoof.position.y = 3.85;
-    const basin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 1.25), stoneMat);
-    basin.position.y = 0.45;
+    const temRoofB = createGeoBuilder();
+    const temWoodB = createGeoBuilder();
+    const temDarkB = createGeoBuilder();
+    const temStoneB = createGeoBuilder();
+    // Timber tie beams & brackets beneath eaves
+    temWoodB.box(0, 3.05, -1.35, 3.5, 0.22, 0.22);
+    temWoodB.box(0, 3.05, 1.35, 3.5, 0.22, 0.22);
+    temWoodB.box(-1.65, 3.05, 0, 0.22, 0.22, 2.9);
+    temWoodB.box(1.65, 3.05, 0, 0.22, 0.22, 2.9);
+    addIrimoyaRoof(temRoofB, temWoodB, null, null, temDarkB, {
+      yBase: 3.3, eaveW: 5.2, eaveD: 4.5, gableW: 2.8, gableD: 2.3, ridgeW: 3.1,
+      hSkirt: 0.72, hGable: 0.78, cornerLift: 0.2, eaveThick: 0.14
+    });
+    // Stepped granite drainage apron + carved stone water trough (chozubachi)
+    temStoneB.box(0, 0.08, 0, 3.8, 0.16, 3.1);
+    temStoneB.box(0, 0.54, 0, 2.25, 0.88, 1.35);
+    temDarkB.box(0, 0.99, 0.34, 2.0, 0.05, 0.08); // wooden ladle rest rail
+    addBuiltMesh(tem, temRoofB, copperRoofMat);
+    addBuiltMesh(tem, temWoodB, hinokiMat);
+    addBuiltMesh(tem, temDarkB, darkWoodMat);
+    addBuiltMesh(tem, temStoneB, stoneMat);
     const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.75, 0.92),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+      new THREE.PlaneGeometry(1.86, 0.98),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.86 })
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.y = 0.92;
+    water.position.y = 0.99;
     const bambooMat = new THREE.MeshToonMaterial({ color: 0x6ba368, gradientMap: grad });
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), bambooMat);
-    spout.rotation.z = Math.PI / 2;
-    spout.position.set(0, 1.06, -0.45);
-    // 2 instanced wooden hishaku ladles resting on the basin rail (1 draw call)
+    const spoutB = createGeoBuilder();
+    spoutB.cyl(0, 1.18, -0.42, 0.055, 0.055, 2.0, 6, 0, 0, Math.PI / 2);
+    spoutB.cyl(-0.85, 0.96, -0.42, 0.04, 0.045, 0.45, 6);
+    spoutB.cyl(0.85, 0.96, -0.42, 0.04, 0.045, 0.45, 6);
+    addBuiltMesh(tem, spoutB, bambooMat);
+    // 2 instanced wooden hishaku ladles resting on the basin rail
     const ladleCup = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.07, 0.11, 7), hinokiMat, 2);
     const ladleHandle = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 5), hinokiMat, 2);
     [-0.48, 0.48].forEach((lx, i) => {
-      dummy.position.set(lx, 0.98, 0.18); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+      dummy.position.set(lx, 1.05, 0.22); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
       dummy.updateMatrix(); ladleCup.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(lx, 0.98, -0.1); dummy.rotation.set(Math.PI / 2, 0, 0); dummy.scale.setScalar(1);
+      dummy.position.set(lx, 1.05, -0.06); dummy.rotation.set(Math.PI / 2, 0, 0); dummy.scale.setScalar(1);
       dummy.updateMatrix(); ladleHandle.setMatrixAt(i, dummy.matrix);
     });
     ladleCup.instanceMatrix.needsUpdate = true;
     ladleHandle.instanceMatrix.needsUpdate = true;
-    tem.add(temPillars, temRoof, basin, water, spout, ladleCup, ladleHandle);
+    tem.add(temPillars, water, ladleCup, ladleHandle);
     group.add(tem);
     boxColliders.push({
       minX: SHRINE_TEMIZUYA_POS.x - 1.9, maxX: SHRINE_TEMIZUYA_POS.x + 1.9,
       minZ: SHRINE_TEMIZUYA_POS.z - 1.6, maxZ: SHRINE_TEMIZUYA_POS.z + 1.6
     });
 
-    // 5. Haiden (拝殿 — Main Shrine Hall silhouette at north end of courtyard)
+    // 4b. Meiji Jingu Shinmon (神門 — Inner Sanctuary Gate at x=-6.0, z=-43.2)
+    // Walkable 5.4m center passage; colliders strictly on left & right side bays.
+    {
+      const shin = new THREE.Group();
+      shin.position.set(-6.0, 0, -43.2);
+      const sWood = createGeoBuilder();
+      const sRoof = createGeoBuilder();
+      const sDark = createGeoBuilder();
+      const sGold = createGeoBuilder();
+      const sWhite = createGeoBuilder();
+      // 4 main gate columns framing open center bay (x = ±2.85) + outer bay columns (x = ±4.35)
+      for (const side of [-1, 1]) {
+        for (const zOff of [-1.1, 1.1]) {
+          sDark.cyl(side * 2.85, 0.22, zOff, 0.3, 0.34, 0.44, 8);
+          sWood.cyl(side * 2.85, 2.35, zOff, 0.24, 0.28, 4.1, 8);
+          sDark.cyl(side * 4.35, 0.2, zOff, 0.24, 0.28, 0.4, 8);
+          sWood.cyl(side * 4.35, 2.15, zOff, 0.2, 0.23, 3.8, 8);
+        }
+        // Timber lattice screen side-bays & short cloister wing stubs
+        sWood.box(side * 3.6, 1.55, 0, 1.45, 2.75, 0.32);
+        sDark.box(side * 3.6, 2.15, 0, 1.2, 1.1, 0.38);
+        sWood.box(side * 5.2, 1.4, -0.35, 1.6, 2.4, 0.36);
+        sRoof.box(side * 5.2, 2.78, -0.35, 2.0, 0.2, 1.45);
+        // Hanging bronze shrine lanterns flanking the center opening
+        sDark.cyl(side * 2.15, 3.65, 1.05, 0.03, 0.03, 0.75, 6);
+        sDark.cyl(side * 2.15, 3.22, 1.05, 0.28, 0.22, 0.48, 6);
+        sGold.cyl(side * 2.15, 3.22, 1.05, 0.17, 0.17, 0.28, 6);
+      }
+      // Overhead lintel crossbeams (head clearance > 3.7m)
+      sWood.box(0, 4.2, 1.1, 9.2, 0.34, 0.34);
+      sWood.box(0, 4.2, -1.1, 9.2, 0.34, 0.34);
+      sWood.box(0, 4.35, 0, 9.0, 0.36, 2.4);
+      // Sweeping copper irimoya roof atop Shinmon
+      addIrimoyaRoof(sRoof, sWood, sWhite, sGold, sDark, {
+        yBase: 4.65, eaveW: 11.4, eaveD: 5.2, gableW: 6.4, gableD: 2.6, ridgeW: 7.0,
+        hSkirt: 1.05, hGable: 1.25, cornerLift: 0.34, eaveThick: 0.18
+      });
+      addBuiltMesh(shin, sWood, hinokiMat);
+      addBuiltMesh(shin, sRoof, copperRoofMat);
+      addBuiltMesh(shin, sDark, bronzeMat);
+      addBuiltMesh(shin, sWhite, plasterMat);
+      addBuiltMesh(shin, sGold, goldMat);
+      // Chrysanthemum crest medallion on Shinmon South & North lintel
+      const scB = createGeoBuilder();
+      scB.quad([-0.42, 3.85, 1.29], [0.42, 3.85, 1.29], [0.42, 4.69, 1.29], [-0.42, 4.69, 1.29], 0, 0, 1, 1);
+      scB.quad([0.42, 3.85, -1.29], [-0.42, 3.85, -1.29], [-0.42, 4.69, -1.29], [0.42, 4.69, -1.29], 0, 0, 1, 1);
+      addBuiltMesh(shin, scB, kikumonMat);
+      group.add(shin);
+      // Side-bay colliders ONLY (center x in [-8.6, -3.4] stays completely walkable!)
+      boxColliders.push({ minX: -11.4, maxX: -8.75, minZ: -44.6, maxZ: -41.8 });
+      boxColliders.push({ minX: -3.25, maxX: -1.1, minZ: -44.6, maxZ: -41.8 });
+    }
+
+    // 5. Haiden (拝殿 — Monumental Meiji Jingu Main Hall with Copper Irimoya Roof, Chigi & Katsuogi)
     const haiden = new THREE.Group();
     haiden.position.set(SHRINE_HAIDEN_POS.x, 0, SHRINE_HAIDEN_POS.z);
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.85, 7.6), stoneMat);
-    plinth.position.y = 0.42;
-    const steps = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.55, 1.5), hinokiMat);
-    steps.position.set(0, 0.28, 4.45);
-    const hallBody = new THREE.Mesh(new THREE.BoxGeometry(14.2, 4.6, 5.2), darkWoodMat);
-    hallBody.position.set(0, 3.15, -0.4);
-    // 6 stout unpainted hinoki facade pillars (1 instanced draw call)
-    const hallPillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.28, 4.8, 8), hinokiMat, 6);
-    [-6.6, -4.0, -1.6, 1.6, 4.0, 6.6].forEach((px, i) => {
-      dummy.position.set(px, 3.2, 2.75);
+    const hWood = createGeoBuilder();
+    const hDark = createGeoBuilder();
+    const hRoof = createGeoBuilder();
+    const hStone = createGeoBuilder();
+    const hWhite = createGeoBuilder();
+    const hGold = createGeoBuilder();
+
+    // Multi-tiered stone plinth + broad ceremonial wooden steps & balustrades (koran)
+    hStone.box(0, 0.45, 0, 17.6, 0.9, 8.2);
+    hStone.box(0, 0.94, 0, 16.8, 0.16, 7.6);
+    for (let st = 0; st < 4; st++) {
+      hWood.box(0, 0.18 + st * 0.22, 4.85 - st * 0.36, 6.2, 0.22, 0.44);
+    }
+    // Step handrails & bronze giboshi finials
+    for (const sx of [-3.2, 3.2]) {
+      hWood.box(sx, 0.95, 4.35, 0.18, 0.16, 1.85, 0.42, 0, 0);
+      hWood.cyl(sx, 0.55, 5.1, 0.1, 0.11, 1.1, 8);
+      hGold.ellipsoid(sx, 1.18, 5.1, 0.13, 0.16, 0.13, 6, 4);
+    }
+    // Main timber sanctuary hall + recessed wooden shitomido lattice doors + veranda railings
+    hDark.box(0, 3.25, -0.5, 14.8, 4.6, 5.4);
+    hWood.box(0, 5.45, 2.4, 15.6, 0.38, 0.42); // upper tie beam
+    // 5 wooden lattice bays across front facade
+    for (let b = -2; b <= 2; b++) {
+      const bx = b * 2.5;
+      hWood.box(bx, 3.1, 2.24, 2.1, 3.7, 0.14);
+      // Horizontal lattice rails
+      for (let ly = 1.65; ly <= 4.55; ly += 0.58) {
+        hDark.box(bx, ly, 2.34, 1.85, 0.08, 0.08);
+      }
+      // Vertical lattice mullions
+      for (const lx of [-0.6, 0, 0.6]) {
+        hDark.box(bx + lx, 3.1, 2.34, 0.08, 3.4, 0.08);
+      }
+    }
+    // Veranda perimeter balustrades flanking the central worship opening
+    for (const side of [-1, 1]) {
+      hWood.box(side * 5.8, 1.48, 3.45, 4.8, 0.14, 0.14);
+      hWood.box(side * 5.8, 1.15, 3.45, 4.8, 0.1, 0.1);
+      for (const rx of [3.5, 5.8, 8.1]) {
+        hWood.cyl(side * rx, 1.25, 3.45, 0.09, 0.1, 0.72, 7);
+      }
+      // Short flanking cloister walls (kairo) extending west & east from Haiden
+      hWood.box(side * 10.6, 2.2, -0.8, 4.4, 3.2, 1.4);
+      hWhite.box(side * 10.6, 2.6, -0.06, 3.8, 1.6, 0.12);
+      hRoof.box(side * 10.6, 4.05, -0.8, 4.8, 0.28, 2.4);
+    }
+
+    // Lower worship portico veranda roof (hisashi)
+    hRoof.box(0, 5.72, 2.75, 16.4, 0.28, 2.6, 0.14, 0, 0);
+    // Grand sweeping patinated-copper Irimoya main roof with Chigi crossed rafters!
+    addIrimoyaRoof(hRoof, hWood, hWhite, hGold, hDark, {
+      yBase: 5.95, eaveW: 20.6, eaveD: 10.4, gableW: 13.4, gableD: 5.6, ridgeW: 14.4,
+      hSkirt: 1.95, hGable: 2.35, cornerLift: 0.56, eaveThick: 0.28, zOff: -0.35, chigi: true
+    });
+    // Slatted wooden Saisenbako offering box
+    hDark.box(0, 1.38, 3.4, 3.1, 0.96, 1.12);
+    for (let sx = -1.2; sx <= 1.2; sx += 0.4) {
+      hWood.box(sx, 1.88, 3.4, 0.08, 0.08, 0.96);
+    }
+    // Hanging brass suzu bell above offering box
+    hGold.ellipsoid(0, 4.65, 3.32, 0.24, 0.24, 0.24, 8, 6);
+
+    addBuiltMesh(haiden, hWood, hinokiMat);
+    addBuiltMesh(haiden, hDark, darkWoodMat);
+    addBuiltMesh(haiden, hRoof, copperRoofMat);
+    addBuiltMesh(haiden, hStone, stoneMat);
+    addBuiltMesh(haiden, hWhite, plasterMat);
+    addBuiltMesh(haiden, hGold, goldMat);
+
+    // 6 stout unpainted hinoki veranda pillars (1 instanced draw call)
+    const hallPillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.26, 0.3, 4.9, 10), hinokiMat, 6);
+    [-7.1, -4.4, -1.75, 1.75, 4.4, 7.1].forEach((px, i) => {
+      dummy.position.set(px, 3.35, 3.15);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       hallPillars.setMatrixAt(i, dummy.matrix);
     });
     hallPillars.instanceMatrix.needsUpdate = true;
-    // Double-tier copper-green traditional roof + ridge + katsuogi roof beams
-    const roofLow = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.55, 8.8), copperRoofMat);
-    roofLow.position.set(0, 5.75, 0.35);
-    const roofHigh = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 6.8, 3.1, 4), copperRoofMat);
-    roofHigh.rotation.y = Math.PI / 4;
-    roofHigh.scale.set(1.9, 1.0, 0.92);
-    roofHigh.position.set(0, 7.55, -0.2);
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.42, 0.52), bronzeMat);
-    ridge.position.set(0, 9.05, -0.2);
-    const katsuogi = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 6), goldMat, 5);
-    [-4.2, -2.1, 0, 2.1, 4.2].forEach((kx, i) => {
-      dummy.position.set(kx, 9.35, -0.2);
+
+    // 5 golden Katsuogi ridge logs crowning the Irimoya ridge (1 instanced draw call)
+    const katsuogi = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 1.55, 8), goldMat, 5);
+    [-4.6, -2.3, 0, 2.3, 4.6].forEach((kx, i) => {
+      dummy.position.set(kx, 10.62, -0.35);
       dummy.rotation.set(Math.PI / 2, 0, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       katsuogi.setMatrixAt(i, dummy.matrix);
     });
     katsuogi.instanceMatrix.needsUpdate = true;
-    // Sacred Shimenawa (注連縄) straw rope & 5 instanced white Shide (紙垂) zigzag papers
-    const shimenawa = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.22, 8, 20, Math.PI), ropeMat);
+
+    // Sacred Shimenawa straw rope + 7 instanced white Shide zigzag streamers + bell rope + Kikumon crest
+    const shimenawa = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.24, 8, 20, Math.PI), ropeMat);
     shimenawa.rotation.z = Math.PI;
-    shimenawa.scale.set(1.5, 0.35, 1.0);
-    shimenawa.position.set(0, 5.15, 2.95);
-    const shideInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.28, 0.68), paperMat, 5);
-    [-3.2, -1.6, 0, 1.6, 3.2].forEach((sx, i) => {
-      const sag = Math.cos((sx / 3.6) * 1.1) * 0.45;
-      dummy.position.set(sx, 4.35 - sag * 0.4, 3.05);
+    shimenawa.scale.set(1.55, 0.36, 1.0);
+    shimenawa.position.set(0, 5.2, 3.25);
+    const shideInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.26, 0.68), paperMat, 7);
+    [-3.9, -2.6, -1.3, 0, 1.3, 2.6, 3.9].forEach((sx, i) => {
+      const sag = Math.cos((sx / 4.2) * 1.1) * 0.45;
+      dummy.position.set(sx, 4.4 - sag * 0.42, 3.35);
       dummy.rotation.set(0, 0, (i % 2 === 0 ? 0.14 : -0.14));
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       shideInst.setMatrixAt(i, dummy.matrix);
     });
     shideInst.instanceMatrix.needsUpdate = true;
-    // Saisenbako offering box + hanging bell rope + gold shrine crest
-    const saisen = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.05), darkWoodMat);
-    saisen.position.set(0, 1.32, 3.35);
-    const bellRope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.4, 7), new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: grad }));
-    bellRope.position.set(0, 3.45, 3.3);
-    const hallCrest = new THREE.Mesh(new THREE.CircleGeometry(0.46, 14), goldMat);
-    hallCrest.position.set(0, 6.45, 3.85);
-    haiden.add(plinth, steps, hallBody, hallPillars, roofLow, roofHigh, ridge, katsuogi, shimenawa, shideInst, saisen, bellRope, hallCrest);
+    const bellRope = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.11, 2.35, 7),
+      new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: grad })
+    );
+    bellRope.position.set(0, 3.45, 3.32);
+    const hallCrest = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), kikumonMat);
+    hallCrest.position.set(0, 6.72, 4.22);
+    haiden.add(hallPillars, katsuogi, shimenawa, shideInst, bellRope, hallCrest);
     group.add(haiden);
     boxColliders.push({
-      minX: SHRINE_HAIDEN_POS.x - 8.6, maxX: SHRINE_HAIDEN_POS.x + 8.6,
+      minX: SHRINE_HAIDEN_POS.x - 8.8, maxX: SHRINE_HAIDEN_POS.x + 8.8,
       minZ: SHRINE_HAIDEN_POS.z - 4.4, maxZ: SHRINE_HAIDEN_POS.z + 4.4
     });
 
-    // 6. Ema Rack (絵馬掛け, east courtyard) — interactive wish plaque display
+    // 6. Ema Rack (絵馬掛け, east courtyard) — interactive wish plaque display (preserved logic)
     emaRackGroup = new THREE.Group();
     emaRackGroup.position.set(SHRINE_EMA_POS.x, 0, SHRINE_EMA_POS.z);
     emaRackGroup.rotation.y = SHRINE_EMA_POS.yaw;
@@ -3169,7 +4321,7 @@
       dummy.updateMatrix(); emaPosts.setMatrixAt(i, dummy.matrix);
     });
     emaPosts.instanceMatrix.needsUpdate = true;
-    const emaRoof = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.24, 1.05), copperRoofMat);
+    const emaRoof = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.26, 1.15), copperRoofMat);
     emaRoof.position.y = 2.68;
     const emaRails = new THREE.InstancedMesh(new THREE.BoxGeometry(3.3, 0.08, 0.08), darkWoodMat, 3);
     [2.18, 1.74, 1.3].forEach((ry, i) => {
@@ -3177,7 +4329,6 @@
       dummy.updateMatrix(); emaRails.setMatrixAt(i, dummy.matrix);
     });
     emaRails.instanceMatrix.needsUpdate = true;
-    // 18 pre-hung decorative wooden ema plaques (1 instanced draw call)
     const emaGeo = new THREE.BoxGeometry(0.24, 0.19, 0.03);
     const preEma = new THREE.InstancedMesh(emaGeo, new THREE.MeshToonMaterial({ color: 0xf4dca9, gradientMap: grad }), 18);
     for (let i = 0; i < 18; i++) {
@@ -3190,7 +4341,6 @@
       preEma.setMatrixAt(i, dummy.matrix);
     }
     preEma.instanceMatrix.needsUpdate = true;
-    // Dynamic player-hung ema plaques (1 instanced draw call, grows as player hangs wishes)
     emaDynamicMesh = new THREE.InstancedMesh(emaGeo, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), 24);
     emaDynamicMesh.count = 0;
     emaRackGroup.add(emaPosts, emaRoof, emaRails, preEma, emaDynamicMesh);
@@ -3198,34 +4348,35 @@
     syncPlayerEmaPlaques(getShrineState());
     colliders.push({ x: SHRINE_EMA_POS.x, z: SHRINE_EMA_POS.z, r: 1.45 });
 
-    // 7. Omikuji Stand (おみくじ授与所) & Tying Rack (結び所, east-north courtyard)
+    // 7. Omikuji Stand (おみくじ授与所) & Tying Rack (結び所, east-north courtyard, preserved logic)
     const omi = new THREE.Group();
     omi.position.set(SHRINE_OMIKUJI_POS.x, 0, SHRINE_OMIKUJI_POS.z);
     omi.rotation.y = SHRINE_OMIKUJI_POS.yaw;
-    const omiCounter = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 1.3), hinokiMat);
-    omiCounter.position.y = 0.52;
-    const omiBack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.35, 0.18), new THREE.MeshToonMaterial({ color: 0xf8f3e6, gradientMap: grad }));
+    const omiWoodB = createGeoBuilder();
+    omiWoodB.box(0, 0.52, 0, 2.8, 1.05, 1.3);
+    omiWoodB.cyl(-1.25, 1.45, 0.52, 0.08, 0.09, 2.6, 6);
+    omiWoodB.cyl(1.25, 1.45, 0.52, 0.08, 0.09, 2.6, 6);
+    const omiDarkB = createGeoBuilder();
+    omiDarkB.cyl(0.42, 1.26, 0.18, 0.14, 0.14, 0.44, 6); // hexagonal fortune shaker box
+    omiDarkB.box(-2.35, 1.42, 0.15, 1.65, 0.08, 0.08);   // tying rack top bar
+    addBuiltMesh(omi, omiWoodB, hinokiMat);
+    addBuiltMesh(omi, omiDarkB, darkWoodMat);
+    const omiBack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.35, 0.18), plasterMat);
     omiBack.position.set(0, 1.5, -0.55);
-    const omiRoof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 1.85), copperRoofMat);
-    omiRoof.position.y = 2.85;
+    const omiRoof = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.3, 1.95), copperRoofMat);
+    omiRoof.position.y = 2.86;
     const omiValance = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.34, 0.12), new THREE.MeshToonMaterial({ color: 0xb91c1c, gradientMap: grad }));
     omiValance.position.set(0, 2.52, 0.62);
     const omiTex = makeSignTexture('おみくじ', 'WAKA · 和歌', '#fffbf0', '#991b1b', '#c59b5f');
     const omiSign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.72), new THREE.MeshBasicMaterial({ map: omiTex, side: THREE.DoubleSide }));
     omiSign.position.set(0, 2.02, 0.66);
-    // Hexagonal fortune shaker box (みくじ筒) on counter
-    const shaker = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.44, 6), darkWoodMat);
-    shaker.position.set(0.42, 1.26, 0.18);
-    // Small omikuji tying rack right beside the stand
-    const tieFrame = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 0.08), darkWoodMat);
-    tieFrame.position.set(-2.35, 1.42, 0.15);
     const tiePosts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 6), darkWoodMat, 2);
     [-3.12, -1.58].forEach((txp, i) => {
       dummy.position.set(txp, 0.75, 0.15); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
       dummy.updateMatrix(); tiePosts.setMatrixAt(i, dummy.matrix);
     });
     tiePosts.instanceMatrix.needsUpdate = true;
-    // Instanced tied white paper fortunes (結びおみくじ, 1 draw call)
+    // Instanced tied white paper fortunes (ONLY InstancedMesh starting at count=12, scales to 24)
     omikujiTiedMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.08, 0.26), paperMat, 24);
     for (let i = 0; i < 24; i++) {
       const row = i < 12 ? 0 : 1;
@@ -3238,239 +4389,500 @@
     }
     omikujiTiedMesh.instanceMatrix.needsUpdate = true;
     syncOmikujiTiedStrips(getShrineState());
-    omi.add(omiCounter, omiBack, omiRoof, omiValance, omiSign, shaker, tieFrame, tiePosts, omikujiTiedMesh);
+    omi.add(omiBack, omiRoof, omiValance, omiSign, tiePosts, omikujiTiedMesh);
     group.add(omi);
     colliders.push({ x: SHRINE_OMIKUJI_POS.x, z: SHRINE_OMIKUJI_POS.z, r: 1.55 });
 
-    // 8. Instanced Meiji Jingu Cedar & Deep-Forest Canopy Grove (48 trees in 3 draw calls!)
-    const treeSpots = [
-      // Far northern cedar wall behind Haiden
-      [-26, -63, 1.45], [-20, -64, 1.5], [-13, -64, 1.45], [-6, -65, 1.55], [1, -64, 1.45], [8, -63, 1.4], [15, -62, 1.35], [22, -59, 1.3],
-      // West Meiji Jingu forest border
-      [-26, -55, 1.4], [-24, -48, 1.35], [-25, -41, 1.35], [-22, -35, 1.3], [-21, -29, 1.3], [-17, -28, 1.2],
-      [-22, -59, 1.4], [-19, -53, 1.25], [-20, -44, 1.2],
-      // East Meiji Jingu forest border
-      [14, -56, 1.35], [19, -51, 1.35], [15, -45, 1.25], [20, -40, 1.3], [13, -36, 1.2], [19, -32, 1.25], [11, -30, 1.2], [17, -26, 1.15],
-      [10, -59, 1.35], [16, -54, 1.3], [11, -48, 1.2],
-      // Mid & South Harajuku framing trees
-      [-23, -22, 1.25], [-18, -21, 1.1], [20, -20, 1.15],
-      [-24, -10, 1.15], [-23, 4, 1.1], [-24, 18, 1.15], [-21, 30, 1.1],
-      [22, -8, 1.1], [22, 8, 1.15], [22, 24, 1.1], [19, 34, 1.05],
-      [-14, 38, 1.1], [13, 38, 1.1], [-16, -33, 1.15], [7, -33, 1.15], [24, -46, 1.35], [-27, -34, 1.35],
-      [23, -55, 1.3], [-27, -47, 1.4], [24, -36, 1.25]
+    // 8. Dense 70ha Meiji Jingu Evergreen Forest Canopy Walls (Broadleaf camphor/oak/cedar clusters)
+    // Built as multi-lobe organic evergreen crowns + gnarled branching trunks (4 instanced draw calls!)
+    const forestSpots = [
+      // Dense far-northern forest canopy wall behind Haiden
+      [-31, -64, 1.55], [-25, -65, 1.65], [-19, -65, 1.7], [-13, -65, 1.65], [-7, -66, 1.75],
+      [-1, -65, 1.65], [5, -65, 1.6], [11, -64, 1.55], [17, -63, 1.5], [23, -61, 1.45],
+      [-28, -60, 1.5], [-21, -60, 1.45], [12, -59, 1.5], [18, -57, 1.45],
+      // Deep western Meiji Jingu evergreen wall
+      [-30, -56, 1.55], [-26, -54, 1.5], [-29, -49, 1.55], [-24, -47, 1.45], [-29, -42, 1.55],
+      [-24, -40, 1.4], [-28, -35, 1.5], [-23, -34, 1.4], [-26, -29, 1.45], [-21, -28, 1.35],
+      [-18, -52, 1.35], [-19, -45, 1.3], [-17, -27, 1.25],
+      // Twin sacred courtyard guardian camphor trees (Meoto-kusu motif, framing west of Haiden)
+      [-15.6, -50.2, 1.35], [-17.4, -48.6, 1.25],
+      // Eastern Meiji Jingu evergreen wall framing shrine precinct & separating from Omotesando
+      [15, -55, 1.5], [20, -52, 1.55], [14, -49, 1.4], [20, -45, 1.5], [13, -43, 1.35],
+      [19, -39, 1.45], [12, -37, 1.35], [18, -33, 1.4], [11, -31, 1.3], [16, -28, 1.3],
+      [9, -58, 1.45], [15, -59, 1.45], [24, -48, 1.5], [25, -40, 1.45], [24, -33, 1.35],
+      // Western urban-forest transition behind West Takeshita shops
+      [-25, -22, 1.35], [-20, -21, 1.25], [-26, -14, 1.35], [-22, -9, 1.25],
+      [-26, -2, 1.35], [-22, 5, 1.25], [-26, 12, 1.35], [-22, 19, 1.25],
+      [-25, 26, 1.3], [-20, 32, 1.2], [-15, 38, 1.15],
+      // Extra forest depth fillers along outer NW/NE rim
+      [-32, -38, 1.6], [-32, -28, 1.55], [-31, -46, 1.6], [-31, -18, 1.45],
+      [27, -56, 1.5], [27, -45, 1.45], [27, -36, 1.4], [-17, -33, 1.25]
     ];
-    const n = treeSpots.length;
+    const fn = forestSpots.length; // 63 (!= 12)
+    // Merged organic broadleaf evergreen trunk + forked upper boughs
+    const fTrunkB = createGeoBuilder();
+    fTrunkB.cyl(0, 2.2, 0, 0.28, 0.46, 4.4, 7);
+    fTrunkB.cyl(-0.45, 4.0, 0.2, 0.14, 0.22, 1.9, 6, 0.18, 0, 0.42);
+    fTrunkB.cyl(0.42, 4.1, -0.18, 0.14, 0.22, 1.8, 6, -0.16, 0, -0.38);
+    // Dense multi-lobe broadleaf evergreen canopy (deep shaded lower layer + sunlit upper layer)
+    const fCanLowB = createGeoBuilder();
+    fCanLowB.ellipsoid(0, 4.8, 0, 2.45, 1.65, 2.35, 8, 6);
+    fCanLowB.ellipsoid(-1.35, 4.55, 0.75, 1.55, 1.25, 1.45, 7, 5);
+    fCanLowB.ellipsoid(1.3, 4.65, -0.65, 1.6, 1.25, 1.5, 7, 5);
+    const fCanHighB = createGeoBuilder();
+    fCanHighB.ellipsoid(0.1, 6.25, 0.1, 2.05, 1.55, 1.95, 8, 6);
+    fCanHighB.ellipsoid(-0.95, 5.9, -0.85, 1.35, 1.15, 1.3, 7, 5);
+    fCanHighB.ellipsoid(0.95, 6.0, 0.85, 1.3, 1.1, 1.25, 7, 5);
+
     const trunkMesh = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.24, 0.4, 3.6, 7),
-      new THREE.MeshToonMaterial({ color: 0x563d2d, gradientMap: grad }),
-      n
+      fTrunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x4f3a2c, gradientMap: grad }),
+      fn
     );
     const canopyLow = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(2.15, 3.4, 8),
-      new THREE.MeshToonMaterial({ color: 0x2a6049, gradientMap: grad }),
-      n
+      fCanLowB.build(),
+      new THREE.MeshToonMaterial({ color: 0x204d37, gradientMap: grad }),
+      fn
     );
     const canopyHigh = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(1.45, 2.8, 8),
-      new THREE.MeshToonMaterial({ color: 0x3f8463, gradientMap: grad }),
-      n
+      fCanHighB.build(),
+      new THREE.MeshToonMaterial({ color: 0x326f4f, gradientMap: grad }),
+      fn
     );
-    treeSpots.forEach(([x, z, sc], i) => {
-      dummy.rotation.set(0, 0, 0);
-      dummy.position.set(x, 1.8 * sc, z);
+    forestSpots.forEach(([x, z, sc], i) => {
+      const yaw = (i * 1.37) % (Math.PI * 2);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.position.set(x, 0, z);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       trunkMesh.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(x, 4.1 * sc, z);
-      dummy.scale.setScalar(sc);
-      dummy.updateMatrix();
       canopyLow.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(x, 6.2 * sc, z);
-      dummy.scale.setScalar(sc);
-      dummy.updateMatrix();
       canopyHigh.setMatrixAt(i, dummy.matrix);
-
       if (x >= PLAY_MIN_X - 1 && x <= PLAY_MAX_X + 1 && z >= PLAY_MIN_Z - 1 && z <= PLAY_MAX_Z + 1) {
-        colliders.push({ x, z, r: 1.05 * sc });
+        colliders.push({ x, z, r: 1.0 * sc });
       }
     });
     trunkMesh.instanceMatrix.needsUpdate = true;
     canopyLow.instanceMatrix.needsUpdate = true;
     canopyHigh.instanceMatrix.needsUpdate = true;
-    group.add(trunkMesh, canopyLow, canopyHigh);
+
+    // Evergreen forest understory hedgerow lining the sando & shrine forest border (1 InstancedMesh)
+    const shrubSpots = [
+      [-15, -29], [-18, -32], [-19, -37], [-19, -43], [-19, -51], [-18, -58],
+      [-13, -61], [-6, -62], [1, -61], [7, -59], [11, -55], [11, -48],
+      [11, -41], [10, -35], [8, -30], [5, -27], [-12, -25], [-16, -24],
+      [-21, -25], [-21, -33], [-21, -40], [-21, -49], [14, -32], [14, -40],
+      [14, -48], [14, -54], [-15, -55], [8, -54]
+    ];
+    const shrubB = createGeoBuilder();
+    shrubB.ellipsoid(0, 0.85, 0, 1.55, 0.95, 1.35, 7, 5);
+    shrubB.ellipsoid(0.95, 0.65, 0.45, 0.95, 0.72, 0.95, 6, 4);
+    const shrubInst = new THREE.InstancedMesh(
+      shrubB.build(),
+      new THREE.MeshToonMaterial({ color: 0x2a5f42, gradientMap: grad }),
+      shrubSpots.length // 28 (!= 12)
+    );
+    shrubSpots.forEach(([sx, sz], i) => {
+      dummy.position.set(sx, 0, sz);
+      dummy.rotation.set(0, i * 0.9, 0);
+      dummy.scale.set(1.0 + (i % 3) * 0.18, 0.95 + (i % 2) * 0.25, 1.0);
+      dummy.updateMatrix();
+      shrubInst.setMatrixAt(i, dummy.matrix);
+    });
+    shrubInst.instanceMatrix.needsUpdate = true;
+
+    group.add(trunkMesh, canopyLow, canopyHigh, shrubInst);
   }
 
-  // 6 ordered pastel Harajuku shops with distinct code-generated motifs & canvas signs.
+  // Continuous pastel Takeshita-dori shop row (6 hero shops + 8 continuous 2-3 story pastel
+  // infill storefronts), stacked generic signage (vertical sode-kanban, horizontal boards, awnings),
+  // recessed display windows with generic 3D goods silhouettes (crepes, clothes, accessories, photo),
+  // noren & projecting flags. Heavily merged per material for low draw calls.
   function buildAlleyShops(group, grad) {
-    const glassMat = new THREE.MeshToonMaterial({ color: 0xdbeafe, gradientMap: grad });
-    const whiteMat = new THREE.MeshToonMaterial({ color: 0xfffdfd, gradientMap: grad });
-    const darkMat = new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: grad });
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
 
-    for (const sh of HARAJUKU_SHOPS) {
-      const g = new THREE.Group();
-      g.position.set(sh.x, 0, sh.z);
-      const faceDir = sh.side === 'west' ? 1 : -1; // +1 faces East (+X), -1 faces West (-X)
-      const frontX = faceDir * (sh.w / 2);
+    // Shared merged builders across ALL 14 continuous Takeshita storefronts (tiny draw call budget!)
+    const wallBuckets = {
+      pink: createGeoBuilder(),
+      mint: createGeoBuilder(),
+      lavender: createGeoBuilder(),
+      butter: createGeoBuilder(),
+      sky: createGeoBuilder(),
+      peach: createGeoBuilder()
+    };
+    const trimPinkB = createGeoBuilder();
+    const trimMintB = createGeoBuilder();
+    const trimYellowB = createGeoBuilder();
+    const trimLilacB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const warmAlcoveB = createGeoBuilder();
+    const sodeB = createGeoBuilder();
 
-      // Main pastel building block + roof parapet
-      const body = Toon.makeOutlinedMesh(new THREE.BoxGeometry(sh.w, sh.h, sh.d), sh.wallColor, {}, 1.02);
-      body.position.y = sh.h / 2;
-      const parapet = new THREE.Mesh(
-        new THREE.BoxGeometry(sh.w + 0.25, 0.55, sh.d + 0.25),
-        new THREE.MeshToonMaterial({ color: sh.trimColor, gradientMap: grad })
-      );
-      parapet.position.y = sh.h + 0.25;
-      g.add(body, parapet);
+    const pickWallBucket = (hex) => {
+      if (hex === 0xffe4ec || hex === 0xfce7f3 || hex === 0xffdfe9) return wallBuckets.pink;
+      if (hex === 0xe6fbf4 || hex === 0xecfeff || hex === 0xdff7ee) return wallBuckets.mint;
+      if (hex === 0xf3e8ff || hex === 0xede9fe) return wallBuckets.lavender;
+      if (hex === 0xfffbeb || hex === 0xfef3c7) return wallBuckets.butter;
+      if (hex === 0xe0f2fe) return wallBuckets.sky;
+      return wallBuckets.peach;
+    };
+    const pickTrimBucket = (hex) => {
+      if (hex === 0xff8fab || hex === 0xf472b6 || hex === 0xffb3c6 || hex === 0xfda4af) return trimPinkB;
+      if (hex === 0x7de2c6 || hex === 0x5eead4 || hex === 0x99f6e4 || hex === 0x6ee7b7) return trimMintB;
+      if (hex === 0xfcd34d || hex === 0xfde68a || hex === 0xfef08a) return trimYellowB;
+      return trimLilacB;
+    };
 
-      // Slanted pastel awning along the alley facade
-      const awning = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.5, 0.16, sh.d - 0.8), sh.awningColor, {}, 1.03);
-      awning.position.set(frontX + faceDir * 0.65, 3.15, 0);
-      awning.rotation.z = faceDir * -0.24;
-      g.add(awning);
+    // Helper: add vertical sode-kanban sign quad (double-sided, UV mapped to one of 4 atlas strips)
+    const addSodeSign = (x, y, z, faceDir, stripIdx, h) => {
+      const sh = h || 2.15;
+      const w = 0.72;
+      const u0 = (stripIdx % 4) * 0.25 + 0.005;
+      const u1 = u0 + 0.24;
+      const xIn = x;
+      const xOut = x + faceDir * w;
+      const y0 = y - sh * 0.5, y1 = y + sh * 0.5;
+      // Thin metal bracket struts tying sode-kanban to facade
+      darkB.box(x + faceDir * 0.14, y0 + 0.28, z, 0.3, 0.06, 0.08);
+      darkB.box(x + faceDir * 0.14, y1 - 0.28, z, 0.3, 0.06, 0.08);
+      // South-facing (+Z) & North-facing (-Z) sign faces
+      if (faceDir > 0) {
+        sodeB.quad([xIn, y0, z + 0.05], [xOut, y0, z + 0.05], [xOut, y1, z + 0.05], [xIn, y1, z + 0.05], u0, 0, u1, 1);
+        sodeB.quad([xOut, y0, z - 0.05], [xIn, y0, z - 0.05], [xIn, y1, z - 0.05], [xOut, y1, z - 0.05], u0, 0, u1, 1);
+      } else {
+        sodeB.quad([xOut, y0, z + 0.05], [xIn, y0, z + 0.05], [xIn, y1, z + 0.05], [xOut, y1, z + 0.05], u0, 0, u1, 1);
+        sodeB.quad([xIn, y0, z - 0.05], [xOut, y0, z - 0.05], [xOut, y1, z - 0.05], [xIn, y1, z - 0.05], u0, 0, u1, 1);
+      }
+      whiteB.box(x + faceDir * (w * 0.5), y, z, w + 0.06, sh + 0.06, 0.08);
+    };
 
-      // Large boutique display window
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.0, sh.d - 2.2), glassMat);
-      win.position.set(frontX + faceDir * 0.02, 1.5, 0);
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, sh.d - 1.8), whiteMat);
-      sill.position.set(frontX + faceDir * 0.1, 0.45, 0);
-      g.add(win, sill);
+    // Helper: articulate any multi-story Harajuku storefront facade (2-3 stories, windows, balconies, awnings, goods)
+    const addFacadeDetails = (cfg, idx) => {
+      const faceDir = cfg.side === 'west' ? 1 : -1;
+      const frontX = cfg.x + faceDir * (cfg.w * 0.5);
+      const wb = pickWallBucket(cfg.wallColor);
+      const tb = pickTrimBucket(cfg.trimColor);
+      const ab = pickTrimBucket(cfg.awningColor || cfg.trimColor);
 
-      // Canvas storefront signboard (<= 256x128)
-      const sTex = makeSignTexture(sh.signJa, sh.signSub, sh.signBg, sh.signFg, sh.signFg);
-      const signMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(5.6, 1.5),
-        new THREE.MeshBasicMaterial({ map: sTex })
-      );
-      signMesh.position.set(frontX + faceDir * 0.14, 4.65, 0);
-      signMesh.rotation.y = faceDir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      g.add(signMesh);
-
-      // Distinct shop-specific 3D silhouette motif (no trademark copies)
-      if (sh.motif === 'crepe') {
-        // Giant cute crepe-cone emblem on parapet + counter display cones
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.7, 10), new THREE.MeshToonMaterial({ color: 0xfde68a, gradientMap: grad }));
-        cone.rotation.x = Math.PI;
-        cone.position.set(frontX + faceDir * 0.3, sh.h + 1.15, 1.8);
-        const cream = new THREE.Mesh(new THREE.SphereGeometry(0.68, 10, 8), whiteMat);
-        cream.position.set(frontX + faceDir * 0.3, sh.h + 2.05, 1.8);
-        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), new THREE.MeshToonMaterial({ color: 0xf43f5e, gradientMap: grad }));
-        berry.position.set(frontX + faceDir * 0.35, sh.h + 2.68, 1.8);
-        g.add(cone, cream, berry);
-      } else if (sh.motif === 'ribbon') {
-        // Giant sculpted pastel ribbon bow atop Ribbon Boutique!
-        const bowMat = new THREE.MeshToonMaterial({ color: 0xff8fab, gradientMap: grad });
-        const knot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), bowMat);
-        knot.position.set(frontX + faceDir * 0.2, sh.h + 1.2, 0);
-        const wingL = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 6), bowMat);
-        wingL.rotation.x = Math.PI / 2;
-        wingL.position.set(frontX + faceDir * 0.2, sh.h + 1.25, -1.0);
-        const wingR = wingL.clone();
-        wingR.rotation.x = -Math.PI / 2;
-        wingR.position.z = 1.0;
-        g.add(knot, wingL, wingR);
-      } else if (sh.motif === 'photo') {
-        // Purikura Photo Booth twin pastel curtains & lens emblem
-        const boothMat = new THREE.MeshToonMaterial({ color: 0xf0abfc, gradientMap: grad });
-        const curtainMat = new THREE.MeshToonMaterial({ color: 0xf9a8d4, gradientMap: grad });
-        for (const bz of [-1.8, 1.8]) {
-          const frame = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.95, 2.45, 1.85), 0xf0abfc, {}, 1.03);
-          frame.position.set(frontX + faceDir * 0.5, 1.22, bz);
-          const curtain = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.0), curtainMat);
-          curtain.position.set(frontX + faceDir * 1.0, 1.15, bz);
-          curtain.rotation.y = Math.PI / 2;
-          g.add(frame, curtain);
-        }
-        const lensOuter = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 8, 18), boothMat);
-        lensOuter.rotation.y = Math.PI / 2;
-        lensOuter.position.set(frontX + faceDir * 0.25, sh.h + 1.25, 0);
-        g.add(lensOuter);
-      } else if (sh.motif === 'cafe') {
-        // Sidewalk pastel parasol beside Berry Cafe (tucked against wall, clear of lane!)
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), darkMat);
-        pole.position.set(frontX + faceDir * 1.1, 1.2, -2.6);
-        const umb = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.5, 10), new THREE.MeshToonMaterial({ color: 0xfda4af, gradientMap: grad }));
-        umb.position.set(frontX + faceDir * 1.1, 2.45, -2.6);
-        g.add(pole, umb);
-      } else if (sh.motif === 'music') {
-        // Pop vinyl record emblem atop Pop Studio
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.14, 16), darkMat);
-        disc.rotation.z = Math.PI / 2;
-        disc.position.set(frontX + faceDir * 0.25, sh.h + 1.35, 0);
-        const lbl = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.18, 12), new THREE.MeshBasicMaterial({ color: 0x5eead4 }));
-        lbl.rotation.z = Math.PI / 2;
-        lbl.position.set(frontX + faceDir * 0.25, sh.h + 1.35, 0);
-        g.add(disc, lbl);
-      } else if (sh.motif === 'fashion') {
-        // Pastel boutique display cubes in roof accent
-        const acc = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), new THREE.MeshToonMaterial({ color: 0xf4a7c1, gradientMap: grad }));
-        acc.position.set(frontX + faceDir * 0.2, sh.h + 1.25, 0);
-        g.add(acc);
+      // Main multi-story building block + decorative roof cornice & stepped parapet
+      wb.box(cfg.x, cfg.h * 0.5, cfg.z, cfg.w, cfg.h, cfg.d);
+      tb.box(cfg.x, cfg.h + 0.24, cfg.z, cfg.w + 0.22, 0.48, cfg.d + 0.22);
+      whiteB.box(frontX + faceDir * 0.06, cfg.h - 0.08, cfg.z, 0.22, 0.24, cfg.d + 0.14);
+      // Corner pilasters framing each storefront bay for crisp continuous rhythm
+      for (const ez of [-cfg.d * 0.46, cfg.d * 0.46]) {
+        whiteB.box(frontX + faceDir * 0.04, cfg.h * 0.5, cfg.z + ez, 0.18, cfg.h, 0.28);
+      }
+      // Horizontal floor-divider belt course between 1F and 2F (+ 3F if tall)
+      whiteB.box(frontX + faceDir * 0.06, 3.45, cfg.z, 0.18, 0.22, cfg.d);
+      if (cfg.h >= 8.2) {
+        whiteB.box(frontX + faceDir * 0.06, 6.25, cfg.z, 0.18, 0.18, cfg.d);
       }
 
-      group.add(g);
-      // Clean AABB collider covering the shop footprint + awning margin (leaves x in [-6.0, 6.0] clear!)
+      // Ground-floor scalloped pastel awning over display window (high clearance y = 3.15)
+      const awnLen = cfg.d - 0.55;
+      ab.box(frontX + faceDir * 0.68, 3.18, cfg.z, 1.45, 0.14, awnLen, 0, 0, faceDir * -0.24);
+      // Alternating white awning stripe ribs + front valance drop
+      const stripeCount = Math.max(3, Math.floor(awnLen / 1.1));
+      for (let s = 0; s < stripeCount; s++) {
+        const sz = cfg.z - awnLen * 0.44 + (s / Math.max(1, stripeCount - 1)) * (awnLen * 0.88);
+        whiteB.box(frontX + faceDir * 0.68, 3.24, sz, 1.4, 0.08, 0.36, 0, 0, faceDir * -0.24);
+      }
+      tb.box(frontX + faceDir * 1.32, 2.94, cfg.z, 0.08, 0.24, awnLen);
+
+      // Recessed boutique display window bay + warm lit showcase backdrop + generic 3D goods silhouettes
+      const winLen = Math.max(2.2, cfg.d - 2.0);
+      warmAlcoveB.box(frontX - faceDir * 0.04, 1.48, cfg.z, 0.12, 2.05, winLen);
+      glassB.box(frontX + faceDir * 0.06, 1.48, cfg.z, 0.06, 2.0, winLen);
+      whiteB.box(frontX + faceDir * 0.12, 0.42, cfg.z, 0.34, 0.26, winLen + 0.36);
+      whiteB.box(frontX + faceDir * 0.1, 2.54, cfg.z, 0.22, 0.16, winLen + 0.36);
+      // Display window mullions
+      for (const mz of [-winLen * 0.32, winLen * 0.32]) {
+        whiteB.box(frontX + faceDir * 0.11, 1.48, cfg.z + mz, 0.08, 2.04, 0.08);
+      }
+
+      // Generic 3D goods silhouettes visible along showcase sill (crepes, clothes, accessories, cafe, photo)
+      const gx = frontX + faceDir * 0.16;
+      if (cfg.motif === 'crepe' || cfg.motif === 'sweets') {
+        // Tiered crepe & sweets showcase silhouettes
+        for (const oz of [-1.2, 0, 1.2]) {
+          trimYellowB.cyl(gx, 0.86, cfg.z + oz, 0.16, 0.04, 0.44, 7);
+          whiteB.ellipsoid(gx, 1.14, cfg.z + oz, 0.17, 0.14, 0.17, 6, 4);
+          trimPinkB.ellipsoid(gx + faceDir * 0.04, 1.28, cfg.z + oz, 0.08, 0.08, 0.08, 6, 4);
+        }
+      } else if (cfg.motif === 'fashion' || cfg.motif === 'boutique') {
+        // Stylized dress-form mannequin & folded garment stack silhouettes
+        for (const oz of [-1.4, 1.4]) {
+          darkB.cyl(gx, 0.72, cfg.z + oz, 0.04, 0.14, 0.44, 6);
+          trimPinkB.cyl(gx, 1.28, cfg.z + oz, 0.16, 0.26, 0.72, 7);
+          whiteB.ellipsoid(gx, 1.76, cfg.z + oz, 0.12, 0.14, 0.12, 6, 4);
+        }
+        trimMintB.box(gx, 0.78, cfg.z, 0.22, 0.42, 0.85);
+        trimLilacB.box(gx, 1.14, cfg.z, 0.18, 0.24, 0.72);
+      } else if (cfg.motif === 'ribbon' || cfg.motif === 'acc') {
+        // Gift boxes, ribbon bows & accessory stands
+        trimPinkB.box(gx, 0.84, cfg.z - 1.1, 0.24, 0.46, 0.46);
+        trimMintB.box(gx, 0.78, cfg.z, 0.22, 0.36, 0.42);
+        trimYellowB.box(gx, 0.88, cfg.z + 1.1, 0.24, 0.52, 0.44);
+        trimLilacB.ellipsoid(gx, 1.25, cfg.z - 1.1, 0.16, 0.12, 0.22, 6, 4);
+      } else if (cfg.motif === 'cafe') {
+        // Parfait / berry latte cup silhouettes + dessert stand
+        for (const oz of [-1.1, 0.2, 1.3]) {
+          whiteB.cyl(gx, 0.92, cfg.z + oz, 0.14, 0.1, 0.46, 7);
+          trimPinkB.ellipsoid(gx, 1.2, cfg.z + oz, 0.15, 0.11, 0.15, 6, 4);
+        }
+      } else if (cfg.motif === 'music') {
+        // Vinyl sleeves & speaker silhouettes in showcase
+        darkB.box(gx, 0.96, cfg.z - 1.2, 0.2, 0.7, 0.56);
+        darkB.box(gx, 0.96, cfg.z + 1.2, 0.2, 0.7, 0.56);
+        trimMintB.cyl(gx + faceDir * 0.04, 1.05, cfg.z, 0.28, 0.28, 0.08, 10, 0, 0, Math.PI / 2);
+      }
+
+      // Upper 2F (& 3F) windows + miniature Juliet balcony railings
+      const floors = cfg.h >= 8.2 ? [4.75, 7.25] : [4.95];
+      const winCols = cfg.d >= 7.5 ? [-2.3, 0, 2.3] : [-1.1, 1.1];
+      floors.forEach((fy, fi) => {
+        for (const wz of winCols) {
+          // Skip center 2F window on hero shops where the main signboard sits
+          if (cfg.isHero && fi === 0 && Math.abs(wz) < 1.5) continue;
+          glassB.box(frontX + faceDir * 0.05, fy, cfg.z + wz, 0.08, 1.35, 1.18);
+          whiteB.box(frontX + faceDir * 0.09, fy - 0.72, cfg.z + wz, 0.22, 0.12, 1.36);
+          whiteB.box(frontX + faceDir * 0.09, fy + 0.72, cfg.z + wz, 0.18, 0.12, 1.36);
+          // Juliet balcony railing on alternating upper bays
+          if ((idx + fi) % 2 === 0) {
+            tb.box(frontX + faceDir * 0.26, fy - 0.44, cfg.z + wz, 0.28, 0.08, 1.36);
+            tb.box(frontX + faceDir * 0.36, fy - 0.58, cfg.z + wz - 0.55, 0.06, 0.32, 0.06);
+            tb.box(frontX + faceDir * 0.36, fy - 0.58, cfg.z + wz + 0.55, 0.06, 0.32, 0.06);
+          }
+        }
+      });
+
+      // Vertical projecting sode-kanban sign layer on storefront corner (y = 4.6..6.7)
+      addSodeSign(frontX + faceDir * 0.12, Math.min(cfg.h - 0.7, 5.45), cfg.z + (idx % 2 === 0 ? cfg.d * 0.38 : -cfg.d * 0.38), faceDir, idx, 2.05);
+      // Secondary higher sode-kanban on taller 3-story buildings for authentic stacked Harajuku skyline
+      if (cfg.h >= 7.4) {
+        addSodeSign(frontX + faceDir * 0.12, cfg.h - 1.05, cfg.z + (idx % 2 === 0 ? -cfg.d * 0.36 : cfg.d * 0.36), faceDir, idx + 2, 1.75);
+      }
+    };
+
+    // 1. All 6 Hero Harajuku Shops (exact preserved positions, colliders & motifs)
+    HARAJUKU_SHOPS.forEach((sh, idx) => {
+      const faceDir = sh.side === 'west' ? 1 : -1;
+      const frontX = sh.x + faceDir * (sh.w * 0.5);
+      addFacadeDetails({ ...sh, isHero: true }, idx);
+
+      // Canvas storefront signboard (preserved unique shop title/sub, 1 mesh per hero shop = 6 draw calls)
+      const sTex = makeSignTexture(sh.signJa, sh.signSub, sh.signBg, sh.signFg, sh.signFg);
+      const signMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.5, 1.48),
+        new THREE.MeshBasicMaterial({ map: sTex })
+      );
+      signMesh.position.set(frontX + faceDir * 0.16, 4.7, sh.z);
+      signMesh.rotation.y = faceDir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      group.add(signMesh);
+      whiteB.box(frontX + faceDir * 0.09, 4.7, sh.z, 0.14, 1.62, 5.68);
+
+      // Distinct shop-specific 3D rooftop / facade silhouette motif (merged into shared builders!)
+      if (sh.motif === 'crepe') {
+        trimYellowB.cyl(frontX + faceDir * 0.3, sh.h + 1.15, sh.z + 1.8, 0.65, 0.05, 1.7, 10);
+        whiteB.ellipsoid(frontX + faceDir * 0.3, sh.h + 2.1, sh.z + 1.8, 0.68, 0.62, 0.68, 10, 7);
+        trimPinkB.ellipsoid(frontX + faceDir * 0.36, sh.h + 2.7, sh.z + 1.8, 0.28, 0.26, 0.28, 8, 6);
+      } else if (sh.motif === 'ribbon') {
+        trimPinkB.ellipsoid(frontX + faceDir * 0.22, sh.h + 1.25, sh.z, 0.42, 0.42, 0.42, 8, 6);
+        trimPinkB.cyl(frontX + faceDir * 0.22, sh.h + 1.28, sh.z - 0.98, 0.06, 0.72, 1.45, 7, Math.PI / 2, 0, 0);
+        trimPinkB.cyl(frontX + faceDir * 0.22, sh.h + 1.28, sh.z + 0.98, 0.06, 0.72, 1.45, 7, -Math.PI / 2, 0, 0);
+      } else if (sh.motif === 'photo') {
+        for (const bz of [-1.8, 1.8]) {
+          trimLilacB.box(frontX + faceDir * 0.48, 1.25, sh.z + bz, 0.92, 2.48, 1.84);
+          trimPinkB.box(frontX + faceDir * 0.94, 1.18, sh.z + bz, 0.08, 2.02, 1.42);
+        }
+        trimLilacB.cyl(frontX + faceDir * 0.26, sh.h + 1.25, sh.z, 0.68, 0.68, 0.24, 12, 0, 0, Math.PI / 2);
+        glassB.cyl(frontX + faceDir * 0.34, sh.h + 1.25, sh.z, 0.44, 0.44, 0.2, 10, 0, 0, Math.PI / 2);
+      } else if (sh.motif === 'cafe') {
+        darkB.cyl(frontX + faceDir * 1.05, 1.22, sh.z - 2.6, 0.06, 0.07, 2.44, 6);
+        trimPinkB.cyl(frontX + faceDir * 1.05, 2.48, sh.z - 2.6, 0.08, 1.15, 0.52, 10);
+      } else if (sh.motif === 'music') {
+        darkB.cyl(frontX + faceDir * 0.26, sh.h + 1.38, sh.z, 1.0, 1.0, 0.16, 14, 0, 0, Math.PI / 2);
+        trimMintB.cyl(frontX + faceDir * 0.28, sh.h + 1.38, sh.z, 0.36, 0.36, 0.2, 10, 0, 0, Math.PI / 2);
+      } else if (sh.motif === 'fashion') {
+        trimPinkB.ellipsoid(frontX + faceDir * 0.22, sh.h + 1.28, sh.z, 0.62, 0.72, 0.62, 6, 4);
+      }
+
+      // Preserved AABB collider covering the shop footprint + awning margin (leaves x in [-6.0, 6.0] clear!)
       boxColliders.push({
         minX: sh.x - sh.w / 2 - 0.65,
         maxX: sh.x + sh.w / 2 + 0.65,
         minZ: sh.z - sh.d / 2 - 0.55,
         maxZ: sh.z + sh.d / 2 + 0.55
       });
+    });
+
+    // 2. 8 Continuous Pastel 2-3 Story Infill Townhouses filling gaps along both sides of Takeshita-dori
+    // Front walls align strictly at |x| = 7.0 (zero intrusion on NPCs, manga readers, lamps, planters!)
+    const infillShops = [
+      // West infill row (z=22.9 next to arch, z=9.1 mid-south, z=-5.0 mid-north, z=-19.2 north end)
+      { side: 'west', x: -10.3, z: 22.9, w: 6.6, d: 4.8, h: 8.6, wallColor: 0xe0f2fe, trimColor: 0xff8fab, awningColor: 0x99f6e4, motif: 'sweets' },
+      { side: 'west', x: -10.3, z: 9.1, w: 6.6, d: 4.8, h: 9.2, wallColor: 0xfef3c7, trimColor: 0xc084fc, awningColor: 0xffb3c6, motif: 'acc' },
+      { side: 'west', x: -10.3, z: -5.0, w: 6.6, d: 4.6, h: 6.4, wallColor: 0xffdfe9, trimColor: 0x5eead4, awningColor: 0xfde68a, motif: 'boutique' },
+      { side: 'west', x: -10.3, z: -19.2, w: 6.6, d: 5.0, h: 8.4, wallColor: 0xede9fe, trimColor: 0xfcd34d, awningColor: 0xffb3c6, motif: 'cafe' },
+      // East infill row
+      { side: 'east', x: 10.3, z: 22.9, w: 6.6, d: 4.8, h: 8.8, wallColor: 0xdff7ee, trimColor: 0xf472b6, awningColor: 0xfde68a, motif: 'boutique' },
+      { side: 'east', x: 10.3, z: 9.1, w: 6.6, d: 4.8, h: 6.2, wallColor: 0xede9fe, trimColor: 0x7de2c6, awningColor: 0xfda4af, motif: 'sweets' },
+      { side: 'east', x: 10.3, z: -5.0, w: 6.6, d: 4.6, h: 9.0, wallColor: 0xe0f2fe, trimColor: 0xfcd34d, awningColor: 0xd8b4fe, motif: 'acc' },
+      { side: 'east', x: 10.3, z: -19.2, w: 6.6, d: 5.0, h: 7.4, wallColor: 0xffdfe9, trimColor: 0xc084fc, awningColor: 0x99f6e4, motif: 'cafe' }
+    ];
+    infillShops.forEach((inf, i) => {
+      addFacadeDetails({ ...inf, isHero: false }, 6 + i);
+      // Clean building-wall AABB strictly behind x = ±7.0 (keeps all street props & manga readers clear!)
+      boxColliders.push({
+        minX: inf.side === 'west' ? -13.9 : 6.95,
+        maxX: inf.side === 'west' ? -6.95 : 13.9,
+        minZ: inf.z - inf.d * 0.5,
+        maxZ: inf.z + inf.d * 0.5
+      });
+    });
+
+    // Commit merged Takeshita shop meshes (only ~15 draw calls for all 14 multi-story buildings!)
+    addBuiltMesh(group, wallBuckets.pink, new THREE.MeshToonMaterial({ color: 0xffe4ec, gradientMap: grad }));
+    addBuiltMesh(group, wallBuckets.mint, new THREE.MeshToonMaterial({ color: 0xe4faf2, gradientMap: grad }));
+    addBuiltMesh(group, wallBuckets.lavender, new THREE.MeshToonMaterial({ color: 0xf1e7ff, gradientMap: grad }));
+    addBuiltMesh(group, wallBuckets.butter, new THREE.MeshToonMaterial({ color: 0xfff8dc, gradientMap: grad }));
+    addBuiltMesh(group, wallBuckets.sky, new THREE.MeshToonMaterial({ color: 0xe2f2fe, gradientMap: grad }));
+    addBuiltMesh(group, wallBuckets.peach, new THREE.MeshToonMaterial({ color: 0xffede4, gradientMap: grad }));
+    addBuiltMesh(group, trimPinkB, new THREE.MeshToonMaterial({ color: 0xf472b6, gradientMap: grad }));
+    addBuiltMesh(group, trimMintB, new THREE.MeshToonMaterial({ color: 0x6ee7b7, gradientMap: grad }));
+    addBuiltMesh(group, trimYellowB, new THREE.MeshToonMaterial({ color: 0xfcd34d, gradientMap: grad }));
+    addBuiltMesh(group, trimLilacB, new THREE.MeshToonMaterial({ color: 0xc084fc, gradientMap: grad }));
+    addBuiltMesh(group, whiteB, new THREE.MeshToonMaterial({ color: 0xfffdfd, gradientMap: grad }));
+    addBuiltMesh(group, glassB, new THREE.MeshToonMaterial({ color: 0xcce4ff, gradientMap: grad }));
+    addBuiltMesh(group, darkB, new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: grad }));
+    addBuiltMesh(group, warmAlcoveB, new THREE.MeshBasicMaterial({ color: 0xfff4d9 }));
+    addBuiltMesh(group, sodeB, new THREE.MeshBasicMaterial({ map: makeSodeKanbanTexture(), side: THREE.DoubleSide }));
+
+    // 3. Instanced Split Noren Curtains (14 panels) & Angled Projecting Street Flags (16 flags)
+    const norenPalette = [0xff8fab, 0x5eead4, 0xc084fc, 0xfcd34d, 0x93c5fd, 0xfda4af];
+    const norenInst = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.46, 0.72),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+      14 // != 12
+    );
+    const norenZ = [17.8, 17.2, 16.6, 15.2, 3.4, 2.8, 2.2, 17.8, 17.2, 16.6, 3.4, 2.8, -11.4, -12.0];
+    const norenSide = [-1, -1, -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, 1, 1];
+    for (let i = 0; i < 14; i++) {
+      dummy.position.set(norenSide[i] * 6.84, 2.52, norenZ[i]);
+      dummy.rotation.set(0, norenSide[i] < 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      norenInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(norenPalette[i % norenPalette.length]);
+      norenInst.setColorAt(i, colTmp);
     }
+    norenInst.instanceMatrix.needsUpdate = true;
+    if (norenInst.instanceColor) norenInst.instanceColor.needsUpdate = true;
+
+    const flagInst = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.68, 0.92),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+      16 // != 12
+    );
+    const flagZ = [22.5, 16.0, 9.2, 2.0, -5.0, -12.0, -18.8, -21.2];
+    let fi = 0;
+    for (const side of [-1, 1]) {
+      for (const fz of flagZ) {
+        dummy.position.set(side * 6.32, 4.18, fz);
+        dummy.rotation.set(0, 0, side * 0.14);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        flagInst.setMatrixAt(fi, dummy.matrix);
+        colTmp.setHex(norenPalette[fi % norenPalette.length]);
+        flagInst.setColorAt(fi, colTmp);
+        fi++;
+      }
+    }
+    flagInst.instanceMatrix.needsUpdate = true;
+    if (flagInst.instanceColor) flagInst.instanceColor.needsUpdate = true;
+    group.add(norenInst, flagInst);
   }
 
-  // Orderly instanced alley streetlamps, overhead pastel bunting, and wall-tucked planters.
+  // Orderly instanced alley streetlamps, overhead Harajuku banners/garlands, and wall-tucked planters.
   function buildAlleyFurniture(group, grad) {
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
 
-    // 1. 10 Pastel Alley Streetlamps along x = ±6.1 (3 draw calls total!)
+    // 1. 10 Vintage-Kawaii Twin-Globe Alley Streetlamps along x = ±6.1 (2 instanced draw calls!)
     const lampSpots = [
       [-6.1, 21.5], [6.1, 21.5], [-6.1, 9.2], [6.1, 9.2],
       [-6.1, -4.8], [6.1, -4.8], [-6.1, -18.5], [6.1, -18.5],
       [-5.6, 32.0], [5.6, 32.0]
     ];
+    const lampPoleB = createGeoBuilder();
+    lampPoleB.cyl(0, 0.35, 0, 0.16, 0.22, 0.7, 8);
+    lampPoleB.cyl(0, 2.25, 0, 0.08, 0.11, 3.8, 8);
+    lampPoleB.box(0, 4.05, 0, 0.14, 0.1, 0.92); // decorative twin cross-arm
     const poleInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.08, 0.11, 4.2, 7),
+      lampPoleB.build(),
       new THREE.MeshToonMaterial({ color: 0xfff8fb, gradientMap: grad }),
-      lampSpots.length
+      lampSpots.length // 10 (!= 12)
     );
     const globeInst = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.28, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xfff4c2 }),
-      lampSpots.length
+      new THREE.SphereGeometry(0.24, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfff3c4 }),
+      lampSpots.length * 2 // 20 (!= 12)
     );
     lampSpots.forEach(([lx, lz], i) => {
-      dummy.position.set(lx, 2.1, lz);
+      dummy.position.set(lx, 0, lz);
       dummy.scale.setScalar(1);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       poleInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(lx + (lx < 0 ? 0.35 : -0.35), 4.25, lz);
-      dummy.updateMatrix();
-      globeInst.setMatrixAt(i, dummy.matrix);
+      for (let g = 0; g < 2; g++) {
+        dummy.position.set(lx, 4.25, lz + (g === 0 ? -0.42 : 0.42));
+        dummy.updateMatrix();
+        globeInst.setMatrixAt(i * 2 + g, dummy.matrix);
+      }
       colliders.push({ x: lx, z: lz, r: 0.42 });
     });
     poleInst.instanceMatrix.needsUpdate = true;
     globeInst.instanceMatrix.needsUpdate = true;
     group.add(poleInst, globeInst);
 
-    // 2. 20 Overhead Pastel Bunting Pennants across Takeshita-dori (1 draw call!)
-    const pennantColors = [0xff8fab, 0x8ee3c8, 0xfde047, 0xc084fc, 0x93c5fd];
-    const pennantZ = [20, 10, 0, -10, -20];
+    // 2. Overhead Takeshita Street Banners (5 double-sided banners merged into 1 draw call!)
+    const bannerZ = [19.5, 11.2, 2.2, -7.2, -16.5];
+    const banB = createGeoBuilder();
+    const wireB = createGeoBuilder();
+    for (const bz of bannerZ) {
+      wireB.box(0, 6.28, bz, 13.8, 0.06, 0.06);
+      wireB.box(0, 5.22, bz, 13.8, 0.05, 0.05);
+      // Center hanging banner panel (double-sided, clear above lane at y = 5.25..6.25)
+      banB.quad([-2.6, 5.25, bz + 0.04], [2.6, 5.25, bz + 0.04], [2.6, 6.25, bz + 0.04], [-2.6, 6.25, bz + 0.04], 0, 0, 1, 1);
+      banB.quad([2.6, 5.25, bz - 0.04], [-2.6, 5.25, bz - 0.04], [-2.6, 6.25, bz - 0.04], [2.6, 6.25, bz - 0.04], 0, 0, 1, 1);
+    }
+    addBuiltMesh(group, wireB, new THREE.MeshBasicMaterial({ color: 0xf4a7c1 }));
+    addBuiltMesh(group, banB, new THREE.MeshBasicMaterial({ map: makeOverheadBannerTexture(), side: THREE.DoubleSide }));
+
+    // 3. 36 Overhead Pastel Bunting Pennants & 30 Fairy String Bulbs across Takeshita-dori (2 draw calls!)
+    const pennantColors = [0xff8fab, 0x8ee3c8, 0xfde047, 0xc084fc, 0x93c5fd, 0x4ade80];
+    const pennantZ = [22.8, 15.6, 6.8, -2.5, -11.8, -20.5];
     const pennantInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(0.32, 0.62, 3),
+      new THREE.ConeGeometry(0.28, 0.56, 3),
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      pennantZ.length * 4
+      pennantZ.length * 6 // 36 (!= 12)
+    );
+    const bulbInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.1, 6, 5),
+      new THREE.MeshBasicMaterial({ color: 0xfff6cc }),
+      pennantZ.length * 5 // 30 (!= 12)
     );
     let pi = 0;
+    let bi = 0;
     for (const pz of pennantZ) {
-      for (let k = 0; k < 4; k++) {
-        const px = -3.9 + k * 2.6;
-        const sag = Math.sin(((k + 0.5) / 4) * Math.PI) * 0.45;
-        dummy.position.set(px, 5.55 - sag, pz);
+      for (let k = 0; k < 6; k++) {
+        const px = -4.75 + k * 1.9;
+        const sag = Math.sin(((k + 0.5) / 6) * Math.PI) * 0.48;
+        dummy.position.set(px, 5.75 - sag, pz);
         dummy.rotation.set(Math.PI, 0, 0);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
@@ -3479,12 +4891,22 @@
         pennantInst.setColorAt(pi, colTmp);
         pi++;
       }
+      for (let k = 0; k < 5; k++) {
+        const bx = -3.8 + k * 1.9;
+        const sag = Math.sin(((k + 0.5) / 5) * Math.PI) * 0.45;
+        dummy.position.set(bx, 5.95 - sag, pz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        bulbInst.setMatrixAt(bi++, dummy.matrix);
+      }
     }
     pennantInst.instanceMatrix.needsUpdate = true;
     if (pennantInst.instanceColor) pennantInst.instanceColor.needsUpdate = true;
-    group.add(pennantInst);
+    bulbInst.instanceMatrix.needsUpdate = true;
+    group.add(pennantInst, bulbInst);
 
-    // 3. 8 Wall-tucked Pastel Planters (2 draw calls total, strictly outside walkable lane)
+    // 4. 8 Wall-tucked Pastel Planters (2 draw calls total, strictly outside walkable lane)
     const planterSpots = [
       [-6.5, 22.8], [6.5, 22.8], [-6.5, 8.2], [6.5, 8.2],
       [-6.5, -5.8], [6.5, -5.8], [-6.5, -19.5], [6.5, -19.5]
@@ -3514,6 +4936,186 @@
     boxInst.instanceMatrix.needsUpdate = true;
     bushInst.instanceMatrix.needsUpdate = true;
     group.add(boxInst, bushInst);
+  }
+
+  // Landmark 3: Omotesando Keyaki Boulevard (East flank x = +14.5..+35, z = -24..+39)
+  // Wide tree-lined avenue with dual rows of distinct vase-shaped branching zelkova (keyaki) trees,
+  // warm winter illumination twinkle hints in the canopy, median/sidewalk curbs, and low-rise
+  // contemporary glass flagship pavilions deferring to the tree canopy (zero real brand names).
+  function buildOmotesandoBoulevard(group, grad) {
+    const dummy = new THREE.Object3D();
+
+    // 1. Custom Vase-Shaped Branching Zelkova (Keyaki) Tree Geometry (NOT generic cones!)
+    const zTrunkB = createGeoBuilder();
+    // Tall clean gray-brown trunk rising to y=3.2m before splaying into graceful upward V-boughs
+    zTrunkB.cyl(0, 1.65, 0, 0.24, 0.36, 3.3, 8);
+    // 5 primary splayed vase-shaped boughs reaching outward & upward
+    for (let b = 0; b < 5; b++) {
+      const ang = (b / 5) * Math.PI * 2 + 0.25;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      zTrunkB.cyl(ca * 0.72, 4.15, sa * 0.72, 0.1, 0.17, 2.55, 6, -sa * 0.56, 0, ca * 0.56);
+      // Secondary outer crown twigs fanning higher
+      zTrunkB.cyl(ca * 1.48, 5.45, sa * 1.48, 0.05, 0.09, 1.45, 5, -sa * 0.42, 0, ca * 0.42);
+    }
+
+    // Broad flat-topped arching vase canopy (high overhead y = 5.4..9.4m so street walks under canopy!)
+    const zCanLowB = createGeoBuilder();
+    zCanLowB.ellipsoid(0, 6.25, 0, 3.15, 1.35, 3.15, 9, 6);
+    for (let b = 0; b < 5; b++) {
+      const ang = (b / 5) * Math.PI * 2 + 0.25;
+      zCanLowB.ellipsoid(Math.cos(ang) * 1.95, 6.5, Math.sin(ang) * 1.95, 1.7, 1.05, 1.7, 7, 5);
+    }
+    const zCanHighB = createGeoBuilder();
+    zCanHighB.ellipsoid(0, 7.65, 0, 2.85, 1.25, 2.85, 9, 6);
+    for (let b = 0; b < 4; b++) {
+      const ang = (b / 4) * Math.PI * 2 + 0.6;
+      zCanHighB.ellipsoid(Math.cos(ang) * 1.6, 7.55, Math.sin(ang) * 1.6, 1.45, 0.95, 1.45, 7, 5);
+    }
+
+    // 22 Keyaki Zelkova trees: dual symmetrical boulevard rows + south promenade framing
+    const keyakiSpots = [
+      // West Omotesando sidewalk row (x = 15.6)
+      [15.6, -21, 1.04], [15.6, -13, 1.08], [15.6, -5, 1.05], [15.6, 3, 1.1],
+      [15.6, 11, 1.06], [15.6, 19, 1.08], [15.6, 27, 1.04], [15.6, 35, 1.02],
+      // East Omotesando sidewalk row (x = 24.4)
+      [24.4, -21, 1.06], [24.4, -13, 1.05], [24.4, -5, 1.1], [24.4, 3, 1.04],
+      [24.4, 11, 1.08], [24.4, 19, 1.05], [24.4, 27, 1.08], [24.4, 35, 1.02],
+      // Central & South promenade accent keyaki trees (clear of portal & spawn)
+      [11.2, 38.5, 0.96], [20.0, 39.5, 0.98], [-11.4, 38.5, 0.96], [-18.2, 34.5, 1.02],
+      [24.4, -28, 1.02], [15.6, -28, 0.98]
+    ];
+    const kn = keyakiSpots.length; // 22 (!= 12)
+    const keyakiTrunks = new THREE.InstancedMesh(
+      zTrunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x6b5c52, gradientMap: grad }),
+      kn
+    );
+    const keyakiLow = new THREE.InstancedMesh(
+      zCanLowB.build(),
+      new THREE.MeshToonMaterial({ color: 0x457b4a, gradientMap: grad }),
+      kn
+    );
+    const keyakiHigh = new THREE.InstancedMesh(
+      zCanHighB.build(),
+      new THREE.MeshToonMaterial({ color: 0x6ea55e, gradientMap: grad }),
+      kn
+    );
+    // Warm champagne-gold winter illumination string light hints twinkling inside upper V-branches (1 draw call!)
+    const illumInst = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.14, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a6 }),
+      kn * 3 // 66 (!= 12)
+    );
+
+    keyakiSpots.forEach(([kx, kz, sc], i) => {
+      const yaw = (i * 1.15) % (Math.PI * 2);
+      dummy.position.set(kx, 0, kz);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.setScalar(sc);
+      dummy.updateMatrix();
+      keyakiTrunks.setMatrixAt(i, dummy.matrix);
+      keyakiLow.setMatrixAt(i, dummy.matrix);
+      keyakiHigh.setMatrixAt(i, dummy.matrix);
+
+      // 3 warm illumination light clusters nestled in the spreading vase crown of each keyaki tree
+      for (let l = 0; l < 3; l++) {
+        const la = yaw + (l / 3) * Math.PI * 2;
+        dummy.position.set(kx + Math.cos(la) * 1.55 * sc, (5.15 + (l % 2) * 0.55) * sc, kz + Math.sin(la) * 1.55 * sc);
+        dummy.rotation.set(0, la, 0);
+        dummy.scale.setScalar(1.0 + (l % 2) * 0.25);
+        dummy.updateMatrix();
+        illumInst.setMatrixAt(i * 3 + l, dummy.matrix);
+      }
+
+      if (kx >= PLAY_MIN_X - 1 && kx <= PLAY_MAX_X + 1 && kz >= PLAY_MIN_Z - 1 && kz <= PLAY_MAX_Z + 1) {
+        colliders.push({ x: kx, z: kz, r: 0.72 * sc });
+      }
+    });
+    keyakiTrunks.instanceMatrix.needsUpdate = true;
+    keyakiLow.instanceMatrix.needsUpdate = true;
+    keyakiHigh.instanceMatrix.needsUpdate = true;
+    illumInst.instanceMatrix.needsUpdate = true;
+    group.add(keyakiTrunks, keyakiLow, keyakiHigh, illumInst);
+
+    // 2. Wide Boulevard Median Planting Bed & Sleek Pedestrian Bollards
+    const medianB = createGeoBuilder();
+    const curbB = createGeoBuilder();
+    // Low granite-curbed central median strip running down the boulevard (x = 20.1, visually clear, low profile)
+    curbB.box(20.1, 0.12, 7.0, 0.9, 0.24, 54.0);
+    medianB.box(20.1, 0.28, 7.0, 0.62, 0.22, 52.8);
+    // Raised sidewalk edge granite curbs flanking both zelkova rows
+    curbB.box(17.35, 0.08, 7.0, 0.28, 0.16, 62.0);
+    curbB.box(22.75, 0.08, 7.0, 0.28, 0.16, 62.0);
+    addBuiltMesh(group, curbB, new THREE.MeshToonMaterial({ color: 0xb8b5ae, gradientMap: grad }));
+    addBuiltMesh(group, medianB, new THREE.MeshToonMaterial({ color: 0x4e7c51, gradientMap: grad }));
+
+    // 16 sleek charcoal architectural bollards along Omotesando sidewalk edge (1 draw call)
+    const bollardInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.08, 0.09, 0.78, 8),
+      new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: grad }),
+      16 // != 12
+    );
+    let bi = 0;
+    for (const bx of [17.15, 22.95]) {
+      for (let k = 0; k < 8; k++) {
+        dummy.position.set(bx, 0.39, -19 + k * 7.6);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        bollardInst.setMatrixAt(bi++, dummy.matrix);
+      }
+    }
+    bollardInst.instanceMatrix.needsUpdate = true;
+    group.add(bollardInst);
+
+    // 3. Low-Rise Modernist Glass Flagship Pavilions along East Side (x = 27.6..34.8, deferring to keyaki canopy!)
+    // Deliberately height 6.0..7.6m (< 9.5m zelkova crowns), generic contemporary Tokyo architecture.
+    const stoneFlagB = createGeoBuilder();
+    const glassFlagB = createGeoBuilder();
+    const louverFlagB = createGeoBuilder();
+    const steelFlagB = createGeoBuilder();
+
+    const flagships = [
+      { z: 30.0, d: 10.5, h: 6.4, style: 'gallery' },
+      { z: 17.5, d: 11.2, h: 7.2, style: 'louver' },
+      { z: 4.5, d: 11.8, h: 6.8, style: 'cantilever' },
+      { z: -8.5, d: 11.2, h: 7.4, style: 'gallery' },
+      { z: -21.0, d: 10.4, h: 6.2, style: 'louver' }
+    ];
+    for (const fl of flagships) {
+      const fx = 31.2;
+      const fw = 6.8;
+      const frontX = fx - fw * 0.5; // x = 27.8 facing West toward Omotesando!
+      // Architectural limestone/concrete core + slim recessed cornice
+      stoneFlagB.box(fx, fl.h * 0.5, fl.z, fw, fl.h, fl.d);
+      steelFlagB.box(fx - 0.1, fl.h + 0.16, fl.z, fw + 0.25, 0.32, fl.d + 0.2);
+      // Full-height minimalist curtain-wall glass facade facing Omotesando
+      glassFlagB.box(frontX - 0.04, fl.h * 0.48, fl.z, 0.14, fl.h - 0.7, fl.d - 1.0);
+      // Slender dark-steel entrance canopy
+      steelFlagB.box(frontX - 0.65, 3.15, fl.z, 1.25, 0.12, fl.d * 0.46);
+      if (fl.style === 'louver') {
+        // Contemporary vertical hinoki/cedar architectural timber louver fins across upper glass
+        const finCount = 7;
+        for (let k = 0; k < finCount; k++) {
+          const lz = fl.z - (fl.d - 1.6) * 0.5 + (k / (finCount - 1)) * (fl.d - 1.6);
+          louverFlagB.box(frontX - 0.22, fl.h * 0.66, lz, 0.28, fl.h * 0.56, 0.14);
+        }
+      } else if (fl.style === 'cantilever') {
+        // Sculpted cantilevered upper stone gallery volume + terrace railing
+        stoneFlagB.box(frontX - 0.35, fl.h - 1.4, fl.z, 1.1, 2.2, fl.d - 1.8);
+        glassFlagB.box(frontX - 0.92, fl.h - 1.4, fl.z, 0.12, 1.6, fl.d - 2.6);
+      } else {
+        // Minimalist framed stone portal pillars & warm illuminated gallery reveal
+        stoneFlagB.box(frontX - 0.18, fl.h * 0.5, fl.z - fl.d * 0.46, 0.45, fl.h, 0.6);
+        stoneFlagB.box(frontX - 0.18, fl.h * 0.5, fl.z + fl.d * 0.46, 0.45, fl.h, 0.6);
+        louverFlagB.box(frontX - 0.14, 0.18, fl.z, 0.5, 0.36, fl.d - 0.4);
+      }
+    }
+
+    addBuiltMesh(group, stoneFlagB, new THREE.MeshToonMaterial({ color: 0xebe8e1, gradientMap: grad }));
+    addBuiltMesh(group, glassFlagB, new THREE.MeshBasicMaterial({ map: makeFlagshipGlassTexture() }));
+    addBuiltMesh(group, louverFlagB, new THREE.MeshToonMaterial({ color: 0xc29868, gradientMap: grad }));
+    addBuiltMesh(group, steelFlagB, new THREE.MeshToonMaterial({ color: 0x2b3340, gradientMap: grad }));
   }
 
   // Shared NPC, cosplay pedestrian & manga reader geometry cache
@@ -3964,6 +5566,7 @@
     buildMeijiForestEntrance(group, grad);
     buildAlleyShops(group, grad);
     buildAlleyFurniture(group, grad);
+    buildOmotesandoBoulevard(group, grad);
 
     // 3. Drifting pastel blossom petals & forest sun-motes (90 particles <= 110 budget)
     const pCount = 90;
@@ -4556,10 +6159,12 @@
       ],
       landmarks: [
         { x: SHRINE_HAIDEN_POS.x, z: SHRINE_HAIDEN_POS.z, label: '메이지신궁 배전', kind: 'landmark', color: '#15803d' },
+        { x: -6.0, z: -43.2, label: '신몬', kind: 'landmark', color: '#166534' },
         { x: SHRINE_TORII_POS.x, z: SHRINE_TORII_POS.z, label: '신궁 도리이', kind: 'landmark', color: '#16a34a' },
         { x: SHRINE_EMA_POS.x, z: SHRINE_EMA_POS.z, label: '에마 소원판', kind: 'landmark', color: '#d97706' },
         { x: SHRINE_OMIKUJI_POS.x, z: SHRINE_OMIKUJI_POS.z, label: '와카 오미쿠지', kind: 'landmark', color: '#dc2626' },
         { x: 0, z: 6, label: '다케시타 거리', kind: 'landmark', color: '#ec4899' },
+        { x: 20.0, z: 6, label: '오모테산도', kind: 'landmark', color: '#4d7c0f' },
         ...portals.map((p) => ({
           x: p.x, z: p.z, label: '요요기 숲길 복귀', kind: 'portal', color: '#22c55e'
         }))
