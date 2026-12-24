@@ -24,6 +24,7 @@
   let decks = {};
   let bubbleEl = null;
   let bubbleTimer = 0;
+  let bubbleCategory = null;
 
   let autoAtkCd = 2.8;
   let commandCd = 0;
@@ -132,19 +133,38 @@
     return `assets/audio/pet/${valid}/${line.id}.mp3`;
   }
 
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function translatePetLine(line) {
+    const i18n = window.KotobaI18n;
+    const locale = (i18n && i18n.locale) || 'ko';
+    const raw = (locale === 'en' && line.en) ? line.en : (line.ko || '');
+    return (i18n && i18n.t && raw) ? i18n.t(raw) : raw;
+  }
+
+  // Cycle 330: pet speaks automatically (no replay/listen button).
+  // Attack speech renders a compact passerby-style bubble with ONLY
+  // the Japanese line (ruby-annotated) + Korean/English translation
+  // (no tip pill or word card). Study/feed bubbles stay compact too.
   function speakLine(category, opts) {
     const deck = decks[category] || decks.study;
     const line = deck ? deck.next() : null;
     if (!line) return null;
 
+    const isAttack = category === 'attack';
     const audioUrl = getBreedAudioUrl(line);
-    const showDuration = (opts && opts.duration) || (category === 'study' ? 5.6 : 4.2);
+    const showDuration = (opts && opts.duration)
+      || (category === 'study' ? 5.2 : (isAttack ? 2.8 : 3.8));
     if (bubbleEl) {
-      const tipHtml = line.tip ? `<span class="psb-tip">${line.tip}</span>` : '';
-      const spkIco = window.KotobaIcon ? window.KotobaIcon('volume') : '🔊';
+      const Study = window.KotobaStudy;
       // Cycle 293: reading as ruby on the sentence itself, not a
       // duplicate reading line below (same as quest story scenes).
-      const Study = window.KotobaStudy;
       // Pet readings cover only the key phrase, so exact alignment
       // often fails; fall back to the engine kanji index annotator.
       let jpHtml = line.ja;
@@ -154,46 +174,36 @@
       if (Study && Study.annotateKanjiHtml && !jpHtml.includes('<ruby')) {
         jpHtml = Study.annotateKanjiHtml(line.ja, Study.profile.pitchAccentOn);
       }
-      bubbleEl.innerHTML = `
-        <div class="psb-top-row">
-          <span class="psb-jp">${jpHtml}</span>
-          <button type="button" class="pet-listen-btn" aria-label="성우 음성 다시 듣기" title="다시 듣기">${spkIco}</button>
-        </div>
-        <span class="psb-ko">${line.ko}</span>
-        ${tipHtml}
-      `;
-      const replayBtn = bubbleEl.querySelector('.pet-listen-btn');
-      if (replayBtn) {
-        replayBtn.addEventListener('pointerdown', (e) => {
-          e.stopPropagation();
-          e.preventDefault();
-          bubbleTimer = Math.max(bubbleTimer, 4.6);
-          replayBtn.classList.add('playing');
-          if (window.KotobaSound) {
-            window.KotobaSound.playVoice(audioUrl, line.ja, () => {
-              replayBtn.classList.remove('playing');
-            });
-          }
-        });
-      }
+      const transText = translatePetLine(line);
+      const tipText = (!isAttack && line.tip)
+        ? ((window.KotobaI18n && window.KotobaI18n.t) ? window.KotobaI18n.t(line.tip) : line.tip)
+        : '';
+      const tipHtml = tipText ? `<span class="psb-tip">${escHtml(tipText)}</span>` : '';
+      bubbleEl.innerHTML = `<span class="psb-jp">${jpHtml}</span><span class="psb-ko">${escHtml(transText)}</span>${tipHtml}`;
+      bubbleEl.classList.toggle('pet-attack-bubble', isAttack);
       bubbleEl.classList.remove('hidden');
       bubbleEl.style.opacity = '1';
       bubbleTimer = showDuration;
+      bubbleCategory = category || 'study';
     }
 
     if (window.KotobaSound && (!opts || opts.playAudio !== false)) {
-      const replayBtn = bubbleEl ? bubbleEl.querySelector('.pet-listen-btn') : null;
-      if (replayBtn) replayBtn.classList.add('playing');
-      window.KotobaSound.playVoice(audioUrl, line.ja, () => {
-        if (replayBtn) replayBtn.classList.remove('playing');
-      });
+      window.KotobaSound.playVoice(audioUrl, line.ja);
     }
     return { ...line, audio: audioUrl };
   }
 
   function hideBubble() {
     bubbleTimer = 0;
-    if (bubbleEl) bubbleEl.classList.add('hidden');
+    bubbleCategory = null;
+    if (bubbleEl) {
+      bubbleEl.classList.add('hidden');
+      bubbleEl.classList.remove('pet-attack-bubble');
+    }
+  }
+
+  function isAttackBubbleActive() {
+    return !!(bubbleTimer > 0 && bubbleCategory === 'attack');
   }
 
   function computePetDamage(isSpecial) {
@@ -227,7 +237,7 @@
     const target = hooks && hooks.findTarget ? hooks.findTarget(19.0) : null;
     commandCd = 4.2;
 
-    const line = speakLine('attack', { duration: 3.6 });
+    const line = speakLine('attack', { duration: 2.8 });
 
     if (target) {
       const dmg = computePetDamage(true);
@@ -282,7 +292,7 @@
           });
           // Occasionally cheer with a recorded voice line (30% chance if no bubble active)
           if (bubbleTimer <= 0 && Math.random() < 0.32) {
-            speakLine('attack', { duration: 3.0 });
+            speakLine('attack', { duration: 2.4 });
           }
         } else {
           autoAtkCd = 0.8;
@@ -325,18 +335,21 @@
       }
     }
 
-    // 3. Position & fade floating Pet Study Speech Bubble cleanly above the 3D pet!
+    // 3. Position & fade floating Pet Speech Bubble cleanly above the 3D pet!
     if (bubbleEl && bubbleTimer > 0) {
       bubbleTimer -= dt;
       if (bubbleTimer <= 0) {
+        bubbleCategory = null;
         bubbleEl.classList.add('hidden');
+        bubbleEl.classList.remove('pet-attack-bubble');
       } else if (projectToScreen) {
         const sp = projectToScreen(new THREE.Vector3(petPos.x, (petPos.y || 0) + 1.65, petPos.z));
         if (sp.visible) {
+          const clampX = Math.min(104, Math.round(window.innerWidth * 0.27));
           bubbleEl.style.display = 'flex';
-          bubbleEl.style.left = Math.max(110, Math.min(window.innerWidth - 110, sp.x)) + 'px';
-          bubbleEl.style.top = Math.max(96, Math.min(window.innerHeight - 130, sp.y)) + 'px';
-          bubbleEl.style.opacity = bubbleTimer < 0.5 ? String(Math.max(0, bubbleTimer / 0.5)) : '1';
+          bubbleEl.style.left = Math.max(clampX, Math.min(window.innerWidth - clampX, sp.x)) + 'px';
+          bubbleEl.style.top = Math.max(84, Math.min(window.innerHeight - 150, sp.y)) + 'px';
+          bubbleEl.style.opacity = bubbleTimer < 0.45 ? String(Math.max(0, bubbleTimer / 0.45)) : '1';
         } else {
           bubbleEl.style.display = 'none';
         }
@@ -359,6 +372,7 @@
     talkStudy,
     speakLine,
     hideBubble,
+    isAttackBubbleActive,
     getSkill,
     getBondLevel,
     bondDamageMult,
@@ -369,7 +383,9 @@
       feedBuffTimer: +feedBuffTimer.toFixed(1),
       lunging: !!lunge,
       voiceCount: voiceLines.length,
-      bubbleVisible: !!(bubbleEl && !bubbleEl.classList.contains('hidden'))
+      bubbleVisible: !!(bubbleEl && !bubbleEl.classList.contains('hidden')),
+      bubbleCategory,
+      isAttackBubble: isAttackBubbleActive()
     })
   };
 })();

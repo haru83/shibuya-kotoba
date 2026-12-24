@@ -184,37 +184,10 @@ ruby rt {
 .ped-chat-bubble.has-listen { pointer-events: auto; cursor: pointer; padding: 7px 9px 7px 12px; }
 .ped-bubble-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
 .ped-bubble-texts { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 auto; text-align: left; }
-.ped-listen-btn,
-.pet-listen-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  padding: 0;
-  pointer-events: auto;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-.ped-listen-btn .ui-ico,
-.pet-listen-btn .ui-ico {
-  width: 14px;
-  height: 14px;
-}
-@media (hover: hover) and (pointer: fine) { .ped-listen-btn:hover, .pet-listen-btn:hover { transform: scale(1.1); } }
-.ped-listen-btn:active,
-.pet-listen-btn:active {
-  transform: scale(0.92);
-}
-
-.psb-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
+.ped-listen-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; cursor: pointer; padding: 0; pointer-events: auto; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.ped-listen-btn .ui-ico { width: 14px; height: 14px; }
+@media (hover: hover) and (pointer: fine) { .ped-listen-btn:hover { transform: scale(1.1); } }
+.ped-listen-btn:active { transform: scale(0.92); }
 .ped-chat-jp, .ped-jp { font-size: 16px; line-height: 1.45; overflow-wrap: break-word; }
 .ped-chat-ko, .ped-ko { font-size: 13px; line-height: 1.35; word-break: keep-all; overflow-wrap: break-word; }
 .theme-night .ped-chat-bubble { background: rgba(22, 27, 51, 0.94); border-color: #38bdf8; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
@@ -222,44 +195,13 @@ ruby rt {
 .theme-night .ped-chat-jp, .theme-night .ped-jp { color: #f8fafc; }
 .theme-night .ped-chat-ko, .theme-night .ped-ko { color: #94a3b8; }
 
-/* Companion Pet Learning Speech Bubble */
-.pet-study-bubble {
-  position: absolute;
-  transform: translate(-50%, -100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  max-width: 268px;
-  padding: 8px 13px;
-  text-align: center;
-  pointer-events: auto;
-  z-index: 9;
-  animation: pedPopIn 0.22s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
-}
-.pet-study-bubble::after {
-  content: '';
-  position: absolute;
-  bottom: -8px;
-  left: 50%;
-  transform: translateX(-50%) rotate(45deg);
-  width: 11px;
-  height: 11px;
-}
-.psb-jp {
-  font-size: 13px;
-  line-height: 1.8;
-}
-.psb-ko {
-  font-size: 11px;
-  line-height: 1.25;
-}
-.psb-tip {
-  margin-top: 2px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-}
+/* Companion Pet Speech Bubble (Cycle 330: compact passerby-style, no replay button) */
+.pet-study-bubble { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: min(72vw, 224px); width: max-content; padding: 5px 10px; text-align: center; pointer-events: none; z-index: 9; animation: pedPopIn 0.22s cubic-bezier(0.22, 1.3, 0.36, 1) forwards; }
+.pet-study-bubble::after { content: ''; position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 8px; height: 8px; }
+.pet-study-bubble.pet-attack-bubble { max-width: min(64vw, 200px); padding: 4px 9px; gap: 1px; }
+.psb-jp { font-size: 12.5px; line-height: 1.45; overflow-wrap: break-word; }
+.psb-ko { font-size: 10.5px; line-height: 1.25; word-break: keep-all; overflow-wrap: break-word; }
+.psb-tip { margin-top: 1px; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; line-height: 1.25; }
 .theme-night .pet-study-bubble {
   background: rgba(18, 24, 48, 0.95);
   border-color: #fbbf24;
@@ -3489,7 +3431,11 @@ body .ped-chat-bubble.cat-bubble::after {
   border-right-color: rgba(217, 154, 53, 0.42);
   border-bottom-color: rgba(217, 154, 53, 0.42);
 }
-body .pet-study-bubble { border-color: rgba(217, 154, 53, 0.5); }
+body .pet-study-bubble {
+  border-color: rgba(217, 154, 53, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(47, 42, 37, 0.14);
+}
 body .pet-study-bubble::after {
   border-right-color: rgba(217, 154, 53, 0.5);
   border-bottom-color: rgba(217, 154, 53, 0.5);
@@ -3498,21 +3444,18 @@ body .ped-chat-jp, body .ped-jp, body .psb-jp {
   color: var(--ink); font-family: var(--font-jp); font-weight: 800; line-height: 1.45;
 }
 body .ped-chat-ko, body .ped-ko, body .psb-ko { color: var(--ink-soft); font-weight: 700; }
-body .psb-read { color: var(--matcha-deep); font-family: var(--font-jp); font-weight: 800; }
 body .psb-tip {
   color: #7c5510;
   background: #fbf0d3;
   font-weight: 800;
 }
-body .ped-listen-btn,
-body .pet-listen-btn {
+body .ped-listen-btn {
   color: #fffdf7;
   background: var(--matcha-strong);
   border: 0;
   box-shadow: 0 3px 0 var(--matcha-deep);
 }
-body .ped-listen-btn.playing,
-body .pet-listen-btn.playing {
+body .ped-listen-btn.playing {
   color: #fffdf7;
   background: #6fa8bd;
   box-shadow: 0 3px 0 #4d7f92;
@@ -4978,4 +4921,7 @@ body.theme-night dialog.zone-map-dialog .zone-map-chip-dist { color: #cbd5e1; }
   dialog.zone-map-dialog .zone-map-canvas-wrap { width: min(100%, 44dvh); }
   dialog.zone-map-dialog .zone-map-places { max-height: 84px; }
 }
+/* Cycle 330: compact mobile pet speech bubble + top-anchored non-overlapping combat toast */
+@media (max-width: 640px) { body .pet-study-bubble { max-width: min(62vw, 200px); padding: 4px 8px; border-radius: 12px; } body .pet-study-bubble.pet-attack-bubble { max-width: min(56vw, 184px); padding: 3px 8px; } body .psb-jp { font-size: 11.5px; line-height: 1.38; } body .psb-ko { font-size: 10px; line-height: 1.2; } body .psb-tip { font-size: 9px; padding: 1px 5px; } body .toast-banner { top: calc(104px + env(safe-area-inset-top)); bottom: auto; max-width: min(276px, 78vw); padding: 5px 11px; font-size: calc(11px * var(--ui-font-scale)); line-height: 1.35; } }
+@media (max-height: 620px) and (orientation: landscape) { body .pet-study-bubble { max-width: min(44vw, 192px); padding: 3px 8px; } body .toast-banner { top: calc(62px + env(safe-area-inset-top)); bottom: auto; max-width: min(300px, 56vw); padding: 4px 10px; font-size: calc(11px * var(--ui-font-scale)); line-height: 1.3; } }
 

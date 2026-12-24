@@ -2205,13 +2205,21 @@
     const msg = progress && !progress.complete
       ? `${prefix}${enemy.name} 정화! 아레나 ${progress.defeated}/${progress.total} · ${rewardText}`
       : `${prefix}${enemy.name} 정화 완료! (${rewardText})`;
+    const killToastOpts = {
+      priority: 'normal',
+      combat: true,
+      kind: 'kill',
+      label: enemy.name,
+      xp: reward.xp,
+      yen: full ? reward.yen : 0
+    };
     if (Study) {
       const res = Study.awardReward({ ...reward, questType: 'HUNT' });
-      handleStudyReward(res, msg);
+      handleStudyReward(res, msg, killToastOpts);
     } else {
       state.yen += reward.yen;
       state.purifiedPct = Math.min(100, state.purifiedPct + reward.purified);
-      showToast(msg);
+      showToast(msg, undefined, killToastOpts);
     }
     if (progress && progress.complete) {
       showToast(`전투 아레나 제패! 모지바케 ${progress.total}체를 모두 정화했어요.`, 4600, { priority: 'high' });
@@ -2456,6 +2464,67 @@
     if ((Number(durMs) || 0) >= 3400) return 1;
     return /(레벨업|업적|퀘스트 완료|보상 .*수령|주간 목표 달성|목표 달성|단골 Lv\..*달성|정화 \d+단계 달성|스트릭 복구|격파!|제패|영구 해금|저장|실패했어요|새 버전|해설|온보딩 완료|첫 목표:|목표: 빛나는)/.test(String(msg || '')) ? 1 : 0;
   }
+  // Cycle 330: coalesce rapid ordinary combat toasts (loot/kill/pet)
+  // in-place instead of queueing a backlog that lingers over mobile HUD.
+  function mergeCombatToast(prev, next) {
+    if (!prev || !next || !prev.combat || !next.combat) return null;
+    if (!prev.kind || prev.kind !== next.kind) return null;
+    if (prev.kind === 'loot') {
+      const count = (prev.mergeCount || 1) + (next.mergeCount || 1);
+      const totalQty = (prev.qty || 1) + (next.qty || 1);
+      const totalYen = (prev.yen || 0) + (next.yen || 0);
+      const sameLabel = !!(prev.label && next.label && prev.label === next.label && !prev.mixedLabels);
+      const prefix = next.prefix || prev.prefix || '전리품 획득!';
+      const label = next.label || prev.label || '';
+      const yenPart = totalYen > 0 ? ` +¥${totalYen}` : '';
+      const msg = label
+        ? (sameLabel
+          ? `${prefix} ${label} ×${totalQty}${yenPart}`
+          : `${prefix} ${label} 외 ${count - 1}건${yenPart}`)
+        : next.msg;
+      return {
+        ...next,
+        msg,
+        dur: Math.min(next.dur, 1600),
+        prefix,
+        label,
+        qty: totalQty,
+        yen: totalYen,
+        mergeCount: count,
+        mixedLabels: !sameLabel
+      };
+    }
+    if (prev.kind === 'kill') {
+      const count = (prev.mergeCount || 1) + (next.mergeCount || 1);
+      const totalXp = (prev.xp || 0) + (next.xp || 0);
+      const totalYen = (prev.yen || 0) + (next.yen || 0);
+      const label = next.label || prev.label || '';
+      const sameLabel = !!(prev.label && next.label && prev.label === next.label && !prev.mixedLabels);
+      const rewardParts = [];
+      if (totalXp > 0) rewardParts.push(`+${totalXp} XP`);
+      if (totalYen > 0) rewardParts.push(`¥${totalYen}`);
+      const rewardStr = rewardParts.length ? ` (${rewardParts.join(', ')})` : '';
+      const msg = label
+        ? (sameLabel
+          ? `${label} ×${count} 처치!${rewardStr}`
+          : `${label} 외 ${count - 1}체 처치!${rewardStr}`)
+        : next.msg;
+      return {
+        ...next,
+        msg,
+        dur: Math.min(next.dur, 1600),
+        label,
+        xp: totalXp,
+        yen: totalYen,
+        mergeCount: count,
+        mixedLabels: !sameLabel
+      };
+    }
+    if (prev.kind === 'pet') {
+      return { ...next, dur: Math.min(next.dur, 1400) };
+    }
+    return null;
+  }
   function createToastQueue(hooks) {
     const show = hooks.show;
     const hide = hooks.hide;
@@ -2522,16 +2591,30 @@
       if (next) display(next);
       else { current = null; hide(); }
     }
-    function enqueue(msg, durMs, priority) {
+    function enqueue(msg, durMs, priority, meta) {
       const text = String(msg || '');
       if (!text) return false;
       const high = priority ? 1 : 0;
+      const combat = !high && !!(meta && meta.combat);
+      const defaultDur = high ? 3200 : (combat ? 1500 : 2200);
       const item = {
         msg: text,
-        dur: high ? Math.max(3200, Number(durMs) || 3200) : (Number(durMs) || 2200),
-        priority: high
+        dur: high ? Math.max(3200, Number(durMs) || 3200) : (Number(durMs) || defaultDur),
+        priority: high,
+        combat,
+        kind: combat ? (meta.kind || 'combat') : null,
+        prefix: combat ? (meta.prefix || '') : '',
+        label: combat ? (meta.label || '') : '',
+        qty: combat ? (Number(meta.qty) || 1) : 1,
+        xp: combat ? (Number(meta.xp) || 0) : 0,
+        yen: combat ? (Number(meta.yen) || 0) : 0,
+        mergeCount: 1,
+        mixedLabels: false
       };
-      if ((current && current.msg === text) || queue.some((q) => q.msg === text)) return false;
+      const coalesceable = combat && (item.kind === 'loot' || item.kind === 'kill');
+      if (!coalesceable && ((current && current.msg === text) || queue.some((q) => q.msg === text))) {
+        return false;
+      }
       if (!current) { display(item); return true; }
       const elapsed = Math.max(0, (paused ? pausedAt : now()) - current.shownAt);
       if (item.priority) {
@@ -2555,10 +2638,43 @@
         return true;
       }
       // Ordinary toast: never interrupt an important one. Keep only
-      // the latest ordinary message behind the important queue.
+      // one trailing ordinary message behind the important queue,
+      // coalescing rapid combat loot/kill bursts into that slot.
       if (current.priority || queue.some((q) => q.priority)) {
-        queue = queue.filter((q) => q.priority);
-        queue.push(item);
+        const trailingIdx = queue.findIndex((q) => !q.priority);
+        if (trailingIdx >= 0) {
+          const mergedQueued = mergeCombatToast(queue[trailingIdx], item);
+          queue = queue.filter((q) => q.priority);
+          queue.push(mergedQueued || item);
+        } else {
+          queue = queue.filter((q) => q.priority);
+          queue.push(item);
+        }
+        return true;
+      }
+      // Cycle 330: coalesce/replace rapid ordinary combat toasts so
+      // overlapping kill/loot bursts stay a single brief notification.
+      if (current.combat && item.combat) {
+        const merged = mergeCombatToast(current, item);
+        if (merged) {
+          queue = [];
+          display(merged);
+          return true;
+        }
+        if (current.kind === 'pet') {
+          queue = [];
+          display(item);
+          return true;
+        }
+        if (elapsed >= 450) {
+          queue = [];
+          display(item);
+          return true;
+        }
+        const pending = queue[0];
+        const mergedPending = pending ? mergeCombatToast(pending, item) : null;
+        queue = [mergedPending || item];
+        schedule(450 - elapsed);
         return true;
       }
       if (elapsed >= 1100) { display(item); return true; }
@@ -2652,7 +2768,7 @@
     hide: () => toastBanner.classList.add('hidden')
   });
   function showToast(msg, durMs, opts) {
-    return toastQueue.enqueue(msg, durMs, toastPriority(msg, durMs, opts));
+    return toastQueue.enqueue(msg, durMs, toastPriority(msg, durMs, opts), opts);
   }
   // Cycle 238: freeze toast dwell while the page is hidden so
   // important lines survive a phone call / app switch. pageshow
@@ -3142,14 +3258,39 @@
       pumpWordCard();
     }, 1400);
   }
+  // Cycle 330: suppress the bottom #word-card popup during pet attack
+  // impacts and while the pet's attack speech bubble is active in combat
+  // so mobile screens are not stacked with speech bubble + word card +
+  // combat toasts. Words still register silently into the FSRS deck;
+  // dialogue, shop, and study word cards are unaffected.
+  let petAttackImpactActive = false;
+  function shouldSuppressWordCard(ctx) {
+    if (!ctx) return false;
+    if (ctx.mode === 'title') return true;
+    if (ctx.mode === 'dialogue' || ctx.mode === 'interior') return false;
+    if (ctx.petImpact) return true;
+    const combatMode = ctx.mode === 'outskirts' || ctx.mode === 'dungeon'
+      || ctx.mode === 'boss' || (ctx.mode === 'world' && ctx.hasEnemies);
+    if (combatMode && ctx.petAttackBubble) return true;
+    return false;
+  }
+  function isWordCardSuppressed() {
+    return shouldSuppressWordCard({
+      mode: state.mode,
+      hasEnemies: !!(state.enemies && state.enemies.length > 0),
+      petImpact: petAttackImpactActive,
+      petAttackBubble: !!(window.ShibuyaPet && window.ShibuyaPet.isAttackBubbleActive
+        && window.ShibuyaPet.isAttackBubbleActive())
+    });
+  }
   window.addEventListener('kotoba:new-word', (e) => {
-    if (!e.detail || state.mode === 'title') return;
+    if (!e.detail || isWordCardSuppressed()) return;
     if (wordCardQueue.length < 4) wordCardQueue.push(e.detail);
     pumpWordCard();
   });
   // Cycle 23: first kill of a species queues one codex line card.
   window.addEventListener('kotoba:mob-dex', (e) => {
-    if (!e.detail || state.mode === 'title') return;
+    if (!e.detail || isWordCardSuppressed()) return;
     if (wordCardQueue.length < 4) {
       wordCardQueue.push({
         word: `몬스터 도감 등록 ${e.detail.found}/${e.detail.total}`,
@@ -3435,7 +3576,7 @@
     levelUpBannerDwell.start(1900);
   }
 
-  function handleStudyReward(res, customMsg) {
+  function handleStudyReward(res, customMsg, toastOpts) {
     if (!res) return;
     if (Study) {
       state.yen = Study.profile.yen;
@@ -3459,7 +3600,7 @@
     } else if (res.streakInfo && res.streakInfo.freezeUsed) {
       showToast(`스트릭 보호권 사용! 연속 ${Study.profile.streakDays}일 유지`);
     } else if (customMsg) {
-      showToast(customMsg);
+      showToast(customMsg, undefined, toastOpts);
     }
     // Cycle 38: purification tier-up and level-up stamp bonus get
     // their own delayed toast so they are not swallowed by the
@@ -4170,9 +4311,15 @@
     if (!Study) return;
     const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1)));
     const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+    // Cycle 330: regular dungeon mob kills use the coalesced ordinary
+    // combat toast channel instead of high-priority FIFO queuing;
+    // rare golden kills keep high-priority celebration treatment.
+    const toastOpts = def.isGolden
+      ? undefined
+      : { priority: 'normal', combat: true, kind: 'kill', label: `${def.nameJa}(${def.nameKo})`, xp: xpGain, yen: 0 };
     handleStudyReward(r, def.isGolden
       ? `${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
-      : `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`);
+      : `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`, toastOpts);
   }
   function handleDungeonBossDefeated(def, floor) {
     Sound.levelUp();
@@ -4297,7 +4444,10 @@
           onKill: (def, yenDrop, farmMult) => {
             if (Study) {
               const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
-              handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`);
+              handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`, {
+                priority: 'normal', combat: true, kind: 'kill',
+                label: `${def.nameJa}(${def.nameKo})`, xp: xpGain, yen: yenDrop
+              });
             }
           }
         },
@@ -8591,42 +8741,53 @@
           spawnFloatingText(new THREE.Vector3(petPos.x, 1.8, petPos.z), `+¥${skill.bonusYen}`, 'crit');
         }
 
-        if (target.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.applyPetDamage) {
-          window.ShibuyaOutskirts.applyPetDamage(outskirtsGroup, target.mob, dmg, isSpecial ? skill.stunSec : 0, {
-            onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), lbl, kind),
-            onKill: (def, yenDrop, farmMult) => {
-              if (Study) {
-                const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
-                handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`);
+        // Cycle 330: pet hit/kill still registers mob/wisp words silently
+        // into FSRS, but suppresses the #word-card popup during pet attack.
+        petAttackImpactActive = true;
+        wordCardQueue.length = 0;
+        try {
+          if (target.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.applyPetDamage) {
+            window.ShibuyaOutskirts.applyPetDamage(outskirtsGroup, target.mob, dmg, isSpecial ? skill.stunSec : 0, {
+              onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), lbl, kind),
+              onKill: (def, yenDrop, farmMult) => {
+                if (Study) {
+                  const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+                  handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`, {
+                    priority: 'normal', combat: true, kind: 'kill',
+                    label: `${def.nameJa}(${def.nameKo})`, xp: xpGain, yen: yenDrop
+                  });
+                }
               }
+            });
+          } else if (target.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.applyPetDamage) {
+            window.ShibuyaDungeon.applyPetDamage(target.mob, dmg, isSpecial ? skill.stunSec : 0, {
+              onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.1, hz), lbl, kind),
+              onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult, '파트너가 '),
+              onLadderFound: (nextF) => {
+                Sound.levelUp();
+                showToast(`다음 ${nextF}층으로 내려가는 계단을 발견했습니다!`);
+              },
+              onBossDefeated: handleDungeonBossDefeated
+            });
+          } else if (target.mode === 'boss') {
+            state.boss.hp = Math.max(0, state.boss.hp - dmg);
+            state.boss.stagger = Math.min(100, state.boss.stagger + (isSpecial ? 14 : 6));
+            spawnFloatingText(new THREE.Vector3(state.boss.x, 3.0, state.boss.z), `${dmg}`, 'crit');
+            checkBossStagger();
+            updateBossHud();
+            if (state.boss.hp <= 0) handleBossVictory();
+          } else if (target.mode === 'world' && target.enemy) {
+            target.enemy.hp -= dmg;
+            target.enemy.hitFlash = 0.2;
+            spawnFloatingText(new THREE.Vector3(target.enemy.x, 2.2, target.enemy.z), `${dmg}`, 'crit');
+            if (target.enemy.hp <= 0) {
+              if (target.enemy.model.group.parent) target.enemy.model.group.parent.remove(target.enemy.model.group);
+              state.enemies = state.enemies.filter((x) => x !== target.enemy);
+              handleWorldEnemyDefeated(target.enemy, '파트너가');
             }
-          });
-        } else if (target.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.applyPetDamage) {
-          window.ShibuyaDungeon.applyPetDamage(target.mob, dmg, isSpecial ? skill.stunSec : 0, {
-            onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.1, hz), lbl, kind),
-            onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult, '파트너가 '),
-            onLadderFound: (nextF) => {
-              Sound.levelUp();
-              showToast(`다음 ${nextF}층으로 내려가는 계단을 발견했습니다!`);
-            },
-            onBossDefeated: handleDungeonBossDefeated
-          });
-        } else if (target.mode === 'boss') {
-          state.boss.hp = Math.max(0, state.boss.hp - dmg);
-          state.boss.stagger = Math.min(100, state.boss.stagger + (isSpecial ? 14 : 6));
-          spawnFloatingText(new THREE.Vector3(state.boss.x, 3.0, state.boss.z), `${dmg}`, 'crit');
-          checkBossStagger();
-          updateBossHud();
-          if (state.boss.hp <= 0) handleBossVictory();
-        } else if (target.mode === 'world' && target.enemy) {
-          target.enemy.hp -= dmg;
-          target.enemy.hitFlash = 0.2;
-          spawnFloatingText(new THREE.Vector3(target.enemy.x, 2.2, target.enemy.z), `${dmg}`, 'crit');
-          if (target.enemy.hp <= 0) {
-            if (target.enemy.model.group.parent) target.enemy.model.group.parent.remove(target.enemy.model.group);
-            state.enemies = state.enemies.filter((x) => x !== target.enemy);
-            handleWorldEnemyDefeated(target.enemy, '파트너가');
           }
+        } finally {
+          petAttackImpactActive = false;
         }
         updateHudBars();
       },
@@ -8663,9 +8824,13 @@
     }
     petJoyTimer = 1.0;
     if (res.hasTarget) {
-      showToast(`왕왕이 [${res.skill.nameKo}] 발동! (${res.dmg} DMG)`);
+      showToast(`왕왕이 [${res.skill.nameKo}] 발동! (${res.dmg} DMG)`, 1300, {
+        priority: 'normal', combat: true, kind: 'pet'
+      });
     } else {
-      showToast(`왕왕이가 [${res.skill.nameKo}] 연습 대시를 선보입니다!`);
+      showToast(`왕왕이가 [${res.skill.nameKo}] 연습 대시를 선보입니다!`, 1600, {
+        priority: 'normal', combat: true, kind: 'pet'
+      });
     }
   }
 
@@ -10489,7 +10654,10 @@
         onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
         onGather: (item, nx, nz, qty) => {
           spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `+${qty || 1} ${item.nameJa}`, 'break');
-          showToast(`${qty > 1 ? '황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1}`);
+          showToast(`${qty > 1 ? '황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1}`, 1500, {
+            priority: 'normal', combat: true, kind: 'loot',
+            prefix: '채집 획득!', label: `${item.nameJa}(${item.nameKo})`, qty: qty || 1
+          });
           updateHudBars();
         },
         onPickup: (yen, itemId) => {
@@ -10505,7 +10673,10 @@
             if (it) Sound.playItemVoice(itemId, 'pickup', it.reading || it.nameJa);
             if (it) {
               spawnFloatingText(new THREE.Vector3(state.player.x, 2.5, state.player.z), `+1 ${it.nameJa}`, 'break');
-              showToast(`전리품 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+              showToast(`전리품 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`, 1500, {
+                priority: 'normal', combat: true, kind: 'loot',
+                prefix: '전리품 획득!', label: `${it.nameJa}(${it.nameKo})`, yen: yen || 0
+              });
             }
           }
           updateHudBars();
@@ -10566,7 +10737,10 @@
             if (it) Sound.playItemVoice(itemId, 'pickup', it.reading || it.nameJa);
             if (it) {
               spawnFloatingText(new THREE.Vector3(state.player.x, 2.5, state.player.z), `+1 ${it.nameJa}`, 'break');
-              showToast(`드롭 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`);
+              showToast(`드롭 획득! ${it.nameJa}(${it.nameKo})${yen ? ` +¥${yen}` : ''}`, 1500, {
+                priority: 'normal', combat: true, kind: 'loot',
+                prefix: '드롭 획득!', label: `${it.nameJa}(${it.nameKo})`, yen: yen || 0
+              });
             }
           }
           updateHudBars();
@@ -11662,6 +11836,7 @@
     _toastPriority: toastPriority,
     _createToastQueue: createToastQueue,
     _toastRemainingMs: toastRemainingMs,
+    _shouldSuppressWordCard: shouldSuppressWordCard,
     _createVisibleDwellTimer: createVisibleDwellTimer,
     _levelUpBannerDwell: () => levelUpBannerDwell.snapshot(),
     _showLevelUpBanner: showLevelUpBanner,
