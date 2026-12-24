@@ -3,11 +3,16 @@
   const Toon = window.KotobaToon;
 
   let propGroup = null;
+  const _animDummy = new THREE.Object3D();
   let clouds = [];
+  let cloudsInst = null;
   let vehicles = [];
   let pedestrians = [];
+  let pedInst = null;
   let birds = [];
+  let birdInst = null;
   let cats = [];
+  let catInst = null;
   let seats = [];
   let streetProps = []; // cycle 13: interactable street furniture
   let trafficSignals = [];
@@ -403,11 +408,11 @@
   // Shared geometries for ultra-fast mobile rendering
   const GEO = {
     trunk: new THREE.CylinderGeometry(0.18, 0.28, 2.3, 7),
-    puffLg: new THREE.DodecahedronGeometry(1.45, 1),
-    puffMd: new THREE.DodecahedronGeometry(1.05, 1),
-    puffSm: new THREE.DodecahedronGeometry(0.75, 1),
+    puffLg: new THREE.DodecahedronGeometry(1.45, 0),
+    puffMd: new THREE.DodecahedronGeometry(1.05, 0),
+    puffSm: new THREE.DodecahedronGeometry(0.75, 0),
     flowerHead: new THREE.SphereGeometry(0.16, 6, 5),
-    bush: new THREE.DodecahedronGeometry(0.55, 1),
+    bush: new THREE.DodecahedronGeometry(0.55, 0),
     lampBase: new THREE.CylinderGeometry(0.18, 0.24, 0.45, 8),
     lampPole: new THREE.CylinderGeometry(0.075, 0.11, 4.6, 8),
     lampArm: new THREE.BoxGeometry(0.09, 0.09, 0.95),
@@ -429,7 +434,7 @@
     // Strolling pedestrians
     pedLeg: new THREE.CylinderGeometry(0.11, 0.12, 0.62, 6),
     pedTorso: new THREE.CylinderGeometry(0.22, 0.26, 0.74, 8),
-    pedHead: new THREE.SphereGeometry(0.24, 10, 8),
+    pedHead: new THREE.SphereGeometry(0.24, 8, 6),
     pedHair: new THREE.SphereGeometry(0.26, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58),
     pedBag: new THREE.BoxGeometry(0.26, 0.34, 0.12),
     pedArm: new THREE.CapsuleGeometry(0.07, 0.26, 4, 6),
@@ -440,14 +445,155 @@
     birdHead: new THREE.SphereGeometry(0.12, 7, 6),
     birdBeak: new THREE.ConeGeometry(0.045, 0.12, 5),
     birdWing: new THREE.BoxGeometry(0.32, 0.035, 0.16),
+    birdWingL: new THREE.BoxGeometry(0.32, 0.035, 0.16).translate(-0.15, 0, 0),
+    birdWingR: new THREE.BoxGeometry(0.32, 0.035, 0.16).translate(0.15, 0, 0),
     birdTail: new THREE.BoxGeometry(0.12, 0.03, 0.18),
     // Neighborhood Cats
-    catBody: new THREE.CapsuleGeometry(0.16, 0.34, 5, 8),
-    catHead: new THREE.SphereGeometry(0.17, 9, 7),
+    catBody: new THREE.CapsuleGeometry(0.16, 0.34, 4, 7),
+    catHead: new THREE.SphereGeometry(0.17, 8, 6),
     catEar: new THREE.ConeGeometry(0.06, 0.13, 4),
     catLeg: new THREE.CylinderGeometry(0.042, 0.036, 0.22, 6),
-    catTail: new THREE.CylinderGeometry(0.028, 0.036, 0.36, 6)
+    catTail: new THREE.CylinderGeometry(0.028, 0.036, 0.36, 6).rotateX(-0.45).translate(0, 0.16, -0.06),
+    shadowPlane: new THREE.PlaneGeometry(1, 1)
   };
+
+  // Compact vertex-colored BufferGeometry builder for merged rigid props/vehicles/animals
+  const _propCol = new THREE.Color();
+  function propHexRgb(hex) {
+    const h = typeof hex === 'number' ? hex : 0xffffff;
+    if (typeof _propCol.setHex === 'function' && typeof _propCol.r === 'number') {
+      _propCol.setHex(h);
+      return [_propCol.r, _propCol.g, _propCol.b];
+    }
+    return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
+  }
+
+  function createPropGeoBuilder() {
+    const pos = [], norm = [], col = [];
+    let cr = 1, cg = 1, cb = 1;
+    function setColor(hex) {
+      const rgb = propHexRgb(hex);
+      cr = rgb[0]; cg = rgb[1]; cb = rgb[2];
+    }
+    function pushV(x, y, z, nx, ny, nz) {
+      pos.push(x, y, z); norm.push(nx, ny, nz); col.push(cr, cg, cb);
+    }
+    function tri(a, b, c) {
+      const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+      const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+      let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      pushV(a[0], a[1], a[2], nx, ny, nz);
+      pushV(b[0], b[1], b[2], nx, ny, nz);
+      pushV(c[0], c[1], c[2], nx, ny, nz);
+    }
+    function quad(p0, p1, p2, p3) { tri(p0, p1, p2); tri(p0, p2, p3); }
+    function makeXf(cx, cy, cz, rx, ry, rz) {
+      const cX = Math.cos(rx || 0), sX = Math.sin(rx || 0);
+      const cY = Math.cos(ry || 0), sY = Math.sin(ry || 0);
+      const cZ = Math.cos(rz || 0), sZ = Math.sin(rz || 0);
+      return (x, y, z) => {
+        const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+        const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+        const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+        return [cx + x3, cy + y3, cz + z2];
+      };
+    }
+    function box(cx, cy, cz, w, h, d, rx, ry, rz) {
+      const xf = makeXf(cx, cy, cz, rx, ry, rz);
+      const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+      const v = [
+        xf(-hx, -hy, hz), xf(hx, -hy, hz), xf(hx, hy, hz), xf(-hx, hy, hz),
+        xf(hx, -hy, -hz), xf(-hx, -hy, -hz), xf(-hx, hy, -hz), xf(hx, hy, -hz)
+      ];
+      quad(v[0], v[1], v[2], v[3]); quad(v[4], v[5], v[6], v[7]);
+      quad(v[1], v[4], v[7], v[2]); quad(v[5], v[0], v[3], v[6]);
+      quad(v[3], v[2], v[7], v[6]); quad(v[5], v[4], v[1], v[0]);
+    }
+    function cyl(cx, cy, cz, rt, rb, h, segs, rx, ry, rz) {
+      const s = segs || 8, hy = h * 0.5;
+      const xf = makeXf(cx, cy, cz, rx, ry, rz);
+      const topC = xf(0, hy, 0), botC = xf(0, -hy, 0);
+      for (let i = 0; i < s; i++) {
+        const a0 = (i / s) * Math.PI * 2, a1 = ((i + 1) / s) * Math.PI * 2;
+        const b0 = xf(Math.cos(a0) * rb, -hy, Math.sin(a0) * rb);
+        const b1 = xf(Math.cos(a1) * rb, -hy, Math.sin(a1) * rb);
+        const t0 = xf(Math.cos(a0) * rt, hy, Math.sin(a0) * rt);
+        const t1 = xf(Math.cos(a1) * rt, hy, Math.sin(a1) * rt);
+        quad(b0, b1, t1, t0);
+        if (rt > 0.001) tri(topC, t0, t1);
+        if (rb > 0.001) tri(botC, b1, b0);
+      }
+    }
+    function sphere(cx, cy, cz, rxR, ryR, rzR, sw, sh) {
+      const wSeg = sw || 7, hSeg = sh || 5;
+      const rx = rxR, ry = ryR !== undefined ? ryR : rxR, rz = rzR !== undefined ? rzR : rxR;
+      for (let j = 0; j < hSeg; j++) {
+        const t0 = (j / hSeg) * Math.PI, t1 = ((j + 1) / hSeg) * Math.PI;
+        const y0 = Math.cos(t0), r0 = Math.sin(t0), y1 = Math.cos(t1), r1 = Math.sin(t1);
+        for (let i = 0; i < wSeg; i++) {
+          const p0 = (i / wSeg) * Math.PI * 2, p1 = ((i + 1) / wSeg) * Math.PI * 2;
+          const a = [cx + Math.cos(p0) * r0 * rx, cy + y0 * ry, cz + Math.sin(p0) * r0 * rz];
+          const b = [cx + Math.cos(p1) * r0 * rx, cy + y0 * ry, cz + Math.sin(p1) * r0 * rz];
+          const c = [cx + Math.cos(p1) * r1 * rx, cy + y1 * ry, cz + Math.sin(p1) * r1 * rz];
+          const d = [cx + Math.cos(p0) * r1 * rx, cy + y1 * ry, cz + Math.sin(p0) * r1 * rz];
+          if (j > 0) tri(a, c, b);
+          if (j < hSeg - 1) tri(a, d, c);
+        }
+      }
+    }
+    function toGeometry() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(norm), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+      if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+      return geo;
+    }
+    return { setColor, box, cyl, sphere, toGeometry };
+  }
+
+  function buildBirdBodyGeo(isPigeon) {
+    const b = createPropGeoBuilder();
+    const s = isPigeon ? 1.25 : 0.88;
+    b.setColor(isPigeon ? 0x94a3b8 : 0x8d5b3c);
+    b.sphere(0, 0, 0, 0.18 * 0.85 * s, 0.18 * 0.78 * s, 0.18 * 1.35 * s, 7, 5);
+    if (!isPigeon) {
+      b.setColor(0xf5ebe0);
+      b.sphere(0, -0.05 * s, 0, 0.18 * 0.75 * s, 0.18 * 0.65 * s, 0.18 * 1.15 * s, 6, 4);
+    } else {
+      b.setColor(0x14b8a6);
+      b.cyl(0, 0.07 * s, 0.16 * s, 0.085 * s, 0.11 * s, 0.08 * s, 6);
+    }
+    b.setColor(isPigeon ? 0x475569 : 0x8d5b3c);
+    b.sphere(0, 0.13 * s, 0.21 * s, 0.12 * s, 0.12 * s, 0.12 * s, 6, 5);
+    b.setColor(0xf59e0b);
+    b.cyl(0, 0.11 * s, 0.35 * s, 0.002, 0.045 * s, 0.12 * s, 5, Math.PI / 2, 0, 0);
+    b.setColor(isPigeon ? 0x475569 : 0x8d5b3c);
+    b.box(0, 0.04 * s, -0.27 * s, 0.12 * s, 0.03 * s, 0.18 * s, 0.22, 0, 0);
+    return b.toGeometry();
+  }
+
+  function buildCatHeadGeo() {
+    const b = createPropGeoBuilder();
+    b.setColor(0xffffff);
+    b.sphere(0, 0, 0, 0.17, 0.17, 0.17, 7, 5);
+    b.cyl(-0.1, 0.16, 0.02, 0.004, 0.06, 0.13, 4, 0, 0, 0.22);
+    b.cyl(0.1, 0.16, 0.02, 0.004, 0.06, 0.13, 4, 0, 0, -0.22);
+    b.setColor(0x1e293b);
+    b.sphere(-0.065, 0.03, 0.15, 0.026, 0.026, 0.026, 5, 4);
+    b.sphere(0.065, 0.03, 0.15, 0.026, 0.026, 0.026, 5, 4);
+    b.setColor(0xf472b6);
+    b.sphere(0, -0.01, 0.165, 0.02, 0.02, 0.02, 4, 3);
+    b.setColor(0xef4444);
+    b.cyl(0, -0.1, -0.04, 0.115, 0.115, 0.04, 8);
+    return b.toGeometry();
+  }
+
+  GEO.sparrowBody = buildBirdBodyGeo(false);
+  GEO.pigeonBody = buildBirdBodyGeo(true);
+  GEO.catHeadFull = buildCatHeadGeo();
 
   const MAT = {
     trunk: Toon.toonMat(0x8d6346),
@@ -490,6 +636,7 @@
     staticBatch = {
       trees: [], flowers: [], planters: [], benches: [], guardrails: [],
       postboxes: [], vendings: [], bikes: [], parasols: [], lamps: [],
+      traffic: [], buses: [],
       bandLog: []
     };
   }
@@ -652,6 +799,12 @@
   }
 
   function makeTrafficLight(x, z, yaw, phaseOffset, isScramble) {
+    addPropCollider({ type: 'circle', x, z, r: 0.3, label: 'traffic light' });
+    if (staticBatch) {
+      staticBatch.traffic.push({ x, z, yaw: yaw || 0, phase: phaseOffset || 0, isScramble: !!isScramble });
+      logBandProp('traffic', x, z);
+      return null;
+    }
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
@@ -660,10 +813,8 @@
     pole.position.y = 2.8;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 2.5), MAT.iron);
     arm.position.set(0, 5.25, 1.18);
-    // Vehicle 3-aspect horizontal signal housing + hood visors
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 1.52), MAT.iron);
     box.position.set(0, 5.15, 1.75);
-
     const redMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const yelMat = new THREE.MeshBasicMaterial({ color: 0x52525b });
     const grnMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
@@ -673,18 +824,14 @@
     const lRed = new THREE.Mesh(lensGeo, redMat); lRed.position.set(0.18, 5.15, 1.28);
     const lYel = new THREE.Mesh(lensGeo, yelMat); lYel.position.set(0.18, 5.15, 1.75);
     const lGrn = new THREE.Mesh(lensGeo, grnMat); lGrn.position.set(0.18, 5.15, 2.22);
-
-    // Dual-aspect Japanese pedestrian signal box (Red standing / Green walking)
     const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.82, 0.30), MAT.iron);
     pedBox.position.set(0, 3.12, 0.24);
     const pedRedLamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.06), pedRedMat);
     pedRedLamp.position.set(0, 3.30, 0.39);
     const pedGrnLamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.06), pedGrnMat);
     pedGrnLamp.position.set(0, 2.94, 0.39);
-
     g.add(pole, arm, box, lRed, lYel, lGrn, pedBox, pedRedLamp, pedGrnLamp);
     if (isScramble) {
-      // Iconic Japanese Scramble Crossing (歩車分離) placard under the signal arm
       const placard = new THREE.Mesh(
         new THREE.BoxGeometry(0.08, 0.36, 1.38),
         new THREE.MeshBasicMaterial({ map: getScramblePlacardTexture() })
@@ -694,7 +841,6 @@
     }
     trafficSignals.push({ redMat, yelMat, grnMat, pedRedMat, pedGrnMat, phase: phaseOffset || 0, isScramble: !!isScramble });
     g.userData.propKind = 'traffic';
-    addPropCollider({ type: 'circle', x, z, r: 0.3, label: 'traffic light' });
     return g;
   }
 
@@ -846,44 +992,24 @@
   }
 
   function makeBusShelter(x, z, yaw) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = yaw || 0;
-    g.add(Toon.makeContactShadow(2.2, 0.55));
-    const roof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.8, 0.16, 1.55), 0x0284c7, {}, 1.03);
-    roof.position.set(0, 2.55, 0);
-    const backGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(3.5, 2.1, 0.08),
-      new THREE.MeshToonMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65, gradientMap: Toon.getToonGradient() })
-    );
-    backGlass.position.set(0, 1.32, -0.64);
-    for (const px of [-1.72, 1.72]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.5, 8), MAT.iron);
-      p.position.set(px, 1.25, -0.62);
-      g.add(p);
-    }
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.46), MAT.wood);
-    bench.position.set(-0.2, 0.52, -0.25);
-    const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.35, 8), MAT.white);
-    signPole.position.set(2.15, 1.18, 0.25);
-    const disk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.08, 16),
-      new THREE.MeshBasicMaterial({ map: getBusSignTexture() })
-    );
-    disk.rotation.x = Math.PI / 2;
-    disk.position.set(2.15, 2.25, 0.25);
-    g.add(roof, backGlass, bench, signPole, disk);
-    // Register bus shelter bench as sittable!
     const cosY = Math.cos(yaw || 0), sinY = Math.sin(yaw || 0);
     registerSeat(x - 0.2 * cosY - 0.25 * sinY, z + 0.2 * sinY - 0.25 * cosY, yaw, '정류장 벤치에 앉기');
     registerStreetProp('bus', x + 2.15 * cosY + 0.25 * sinY, z - 2.15 * sinY + 0.25 * cosY, yaw);
-    g.userData.propKind = 'bus';
     const [bgx, bgz] = localOffset(x, z, yaw, 0, -0.64);
     addPropCollider({ type: 'box', x: bgx, z: bgz, w: 3.5, d: 0.22, yaw: yaw || 0, label: 'bus shelter glass' });
     const [bbx, bbz] = localOffset(x, z, yaw, -0.2, -0.25);
     addPropCollider({ type: 'box', x: bbx, z: bbz, w: 2.4, d: 0.46, yaw: yaw || 0, label: 'bus shelter bench' });
     const [bpx, bpz] = localOffset(x, z, yaw, 2.15, 0.25);
     addPropCollider({ type: 'circle', x: bpx, z: bpz, r: 0.22, label: 'bus sign pole' });
+    if (staticBatch) {
+      staticBatch.buses.push({ x, z, yaw: yaw || 0 });
+      logBandProp('bus', x, z);
+      return null;
+    }
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = yaw || 0;
+    g.userData.propKind = 'bus';
     return g;
   }
 
@@ -920,40 +1046,37 @@
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = yaw || 0;
-    // Upgraded multi-layered Shibuya Center Gai entrance arch (exact pillar positions sx=±3.6 & r=0.36 colliders!)
-    const steelMat = Toon.toonMat(0x334155);
-    const accentMat = Toon.toonMat(0xc94f42);
-    const glowTrimMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
-    const plinthMat = Toon.toonMat(0x64748b);
+    // Batched multi-layered Shibuya Center Gai entrance arch (3 draw calls instead of 14!)
+    const solid = createPropGeoBuilder();
     for (const sx of [-3.6, 3.6]) {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.72, 10), plinthMat);
-      base.position.set(sx, 0.36, 0);
-      const p = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.26, 5.7, 10), 0xc94f42, {}, 1.04);
-      p.position.set(sx, 3.05, 0);
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.28, 10), glowTrimMat);
-      collar.position.set(sx, 4.35, 0);
-      g.add(base, p, collar);
+      solid.setColor(0x64748b);
+      solid.cyl(sx, 0.36, 0, 0.32, 0.36, 0.72, 8);
+      solid.setColor(0xc94f42);
+      solid.cyl(sx, 3.05, 0, 0.22, 0.26, 5.7, 8);
+      solid.setColor(0xffd166);
+      solid.cyl(sx, 4.35, 0, 0.29, 0.29, 0.28, 8);
     }
-    // Steel header truss beam + illuminated underside soffit + arched crest pediment
-    const truss = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.32, 0.62), steelMat);
-    truss.position.set(0, 4.62, 0);
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.26, 0.58), accentMat);
-    topBar.position.set(0, 6.48, 0);
+    solid.setColor(0x334155);
+    solid.box(0, 4.62, 0, 8.1, 0.32, 0.62);
+    solid.setColor(0xc94f42);
+    solid.box(0, 6.48, 0, 8.2, 0.26, 0.58);
+    solid.setColor(0xffd166);
+    solid.box(0, 4.44, 0, 6.8, 0.14, 0.22);
+    const frameMesh = new THREE.Mesh(
+      solid.toGeometry(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: Toon.getToonGradient() })
+    );
     const sign = new THREE.Mesh(
       new THREE.BoxGeometry(7.9, 1.78, 0.46),
       new THREE.MeshBasicMaterial({ map: getCenterGaiArchTexture() })
     );
-    Toon.addOutline(sign, 1.03, 0x1e293b);
     sign.position.set(0, 5.55, 0);
     const crest = new THREE.Mesh(
       new THREE.BoxGeometry(4.2, 0.82, 0.36),
       new THREE.MeshBasicMaterial({ map: getCenterGaiCrestTexture() })
     );
     crest.position.set(0, 6.96, 0);
-    // Warm marquee festoon light bar along underside of arch (1 draw call!)
-    const bulbBar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.14, 0.22), glowTrimMat);
-    bulbBar.position.set(0, 4.44, 0);
-    g.add(truss, topBar, sign, crest, bulbBar);
+    g.add(frameMesh, sign, crest);
     g.userData.propKind = 'arch';
     for (const sx of [-3.6, 3.6]) {
       const [ax, az] = localOffset(x, z, yaw, sx, 0);
@@ -1174,6 +1297,69 @@
       }, true);
     }
 
+    // 11) Traffic lights (batched poles/housings + 4 shared phase-group signal materials!)
+    if (b.traffic.length) {
+      addInst(new THREE.CylinderGeometry(0.1, 0.13, 5.6, 7), MAT.iron, b.traffic, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 2.8, 0); });
+      addInst(new THREE.BoxGeometry(0.11, 0.11, 2.5), MAT.iron, b.traffic, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 5.25, 1.18); });
+      addInst(new THREE.BoxGeometry(0.38, 0.56, 1.52), MAT.iron, b.traffic, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 5.15, 1.75); });
+      addInst(new THREE.BoxGeometry(0.34, 0.82, 0.30), MAT.iron, b.traffic, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 3.12, 0.24); });
+      const scrambleList = b.traffic.filter((t) => t.isScramble);
+      if (scrambleList.length) {
+        addInst(new THREE.BoxGeometry(0.08, 0.36, 1.38), new THREE.MeshBasicMaterial({ map: getScramblePlacardTexture() }), scrambleList, (t) => {
+          placeLocal(t.x, t.z, t.yaw, 0.06, 4.56, 1.72);
+        });
+      }
+      const lensGeo = new THREE.SphereGeometry(0.135, 6, 5);
+      const pedLampGeo = new THREE.BoxGeometry(0.22, 0.24, 0.06);
+      const buckets = new Map();
+      for (const t of b.traffic) {
+        const key = (t.isScramble ? 'S' : 'R') + (t.phase ? '1' : '0');
+        if (!buckets.has(key)) buckets.set(key, { isScramble: t.isScramble, phase: t.phase ? 1 : 0, items: [] });
+        buckets.get(key).items.push(t);
+      }
+      let sharedScramblePedRed = null;
+      let sharedScramblePedGrn = null;
+      for (const bk of buckets.values()) {
+        const redMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        const yelMat = new THREE.MeshBasicMaterial({ color: 0x52525b });
+        const grnMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+        let pedRedMat, pedGrnMat;
+        if (bk.isScramble) {
+          if (!sharedScramblePedRed) sharedScramblePedRed = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+          if (!sharedScramblePedGrn) sharedScramblePedGrn = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+          pedRedMat = sharedScramblePedRed;
+          pedGrnMat = sharedScramblePedGrn;
+        } else {
+          pedRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+          pedGrnMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+        }
+        addInst(lensGeo, redMat, bk.items, (t) => { placeLocal(t.x, t.z, t.yaw, 0.18, 5.15, 1.28); });
+        addInst(lensGeo, yelMat, bk.items, (t) => { placeLocal(t.x, t.z, t.yaw, 0.18, 5.15, 1.75); });
+        addInst(lensGeo, grnMat, bk.items, (t) => { placeLocal(t.x, t.z, t.yaw, 0.18, 5.15, 2.22); });
+        if (!bk.isScramble) {
+          addInst(pedLampGeo, pedRedMat, bk.items, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 3.30, 0.39); });
+          addInst(pedLampGeo, pedGrnMat, bk.items, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 2.94, 0.39); });
+        }
+        trafficSignals.push({ redMat, yelMat, grnMat, pedRedMat, pedGrnMat, phase: bk.phase, isScramble: bk.isScramble });
+      }
+      if (scrambleList.length && sharedScramblePedRed && sharedScramblePedGrn) {
+        addInst(pedLampGeo, sharedScramblePedRed, scrambleList, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 3.30, 0.39); });
+        addInst(pedLampGeo, sharedScramblePedGrn, scrambleList, (t) => { placeLocal(t.x, t.z, t.yaw, 0, 2.94, 0.39); });
+      }
+    }
+
+    // 12) Bus shelters (6 draw calls total for all shelters!)
+    if (b.buses.length) {
+      addInst(new THREE.BoxGeometry(3.8, 0.16, 1.55), Toon.toonMat(0x0284c7), b.buses, (bs) => { placeLocal(bs.x, bs.z, bs.yaw, 0, 2.55, 0); });
+      addInst(new THREE.BoxGeometry(3.5, 2.1, 0.08), new THREE.MeshToonMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65, gradientMap: Toon.getToonGradient() }), b.buses, (bs) => { placeLocal(bs.x, bs.z, bs.yaw, 0, 1.32, -0.64); });
+      const bPoles = [];
+      for (const bs of b.buses) bPoles.push({ x: bs.x, z: bs.z, yaw: bs.yaw, lx: -1.72 }, { x: bs.x, z: bs.z, yaw: bs.yaw, lx: 1.72 });
+      addInst(new THREE.CylinderGeometry(0.07, 0.07, 2.5, 7), MAT.iron, bPoles, (p) => { placeLocal(p.x, p.z, p.yaw, p.lx, 1.25, -0.62); });
+      addInst(new THREE.BoxGeometry(2.4, 0.12, 0.46), MAT.wood, b.buses, (bs) => { placeLocal(bs.x, bs.z, bs.yaw, -0.2, 0.52, -0.25); });
+      addInst(new THREE.CylinderGeometry(0.05, 0.06, 2.35, 7), MAT.white, b.buses, (bs) => { placeLocal(bs.x, bs.z, bs.yaw, 2.15, 1.18, 0.25); });
+      addInst(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 12), new THREE.MeshBasicMaterial({ map: getBusSignTexture() }), b.buses, (bs) => { placeLocal(bs.x, bs.z, bs.yaw, 2.15, 2.25, 0.25, Math.PI / 2, 0, 0); });
+    }
+
     return b.bandLog;
   }
 
@@ -1302,61 +1488,48 @@
   }
 
   function makeMiniVehicle(style) {
+    // Merged rigid vehicle body (2 draws & 2 materials per vehicle instead of 11!)
     const g = new THREE.Group();
-    g.add(Toon.makeContactShadow(style === 'bus' ? 2.4 : 1.65, 0.65));
+    const shadow = Toon.makeContactShadow(style === 'bus' ? 2.4 : 1.65, 0.65);
+    if (shadow.material && shadow.material.clone) shadow.material = shadow.material.clone();
+    g.add(shadow);
+
     const isBus = style === 'bus';
     const colors = { bus: 0x7fb98e, taxi: 0xffd166, van: 0x90e0ef, pink: 0xe8a7b8 };
-    const bodyMat = Toon.toonMat(colors[style] || 0xffd166);
-
     const len = isBus ? 4.8 : 3.0;
     const wid = isBus ? 1.85 : 1.55;
     const h = isBus ? 1.95 : 1.05;
 
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(wid, h, len), bodyMat);
-    Toon.addOutline(lower, 1.04, 0x3b2f2f);
-    lower.position.y = 0.35 + h / 2;
-    g.add(lower);
-
+    const b = createPropGeoBuilder();
+    b.setColor(colors[style] || 0xffd166);
+    b.box(0, 0.35 + h / 2, 0, wid, h, len);
     if (!isBus) {
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.86, 0.75, len * 0.54), MAT.white);
-      Toon.addOutline(cabin, 1.05, 0x3b2f2f);
-      cabin.position.set(0, 1.65, -0.1);
-      g.add(cabin);
+      b.setColor(0xfffdf7);
+      b.box(0, 1.65, -0.1, wid * 0.86, 0.75, len * 0.54);
       if (style === 'taxi') {
-        const sign = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.24), Toon.toonMat(0xff5c8a));
-        sign.position.set(0, 2.1, 0.1);
-        g.add(sign);
+        b.setColor(0xff5c8a);
+        b.box(0, 2.1, 0.1, 0.45, 0.2, 0.24);
       }
     } else {
-      const winBand = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.05, 0.62, len * 0.84), Toon.toonMat(0x8ecae6));
-      winBand.position.set(0, 1.68, 0.1);
-      g.add(winBand);
+      b.setColor(0x8ecae6);
+      b.box(0, 1.68, 0.1, wid + 0.05, 0.62, len * 0.84);
     }
-
-    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
-    const hl1 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), hlMat);
-    hl1.position.set(-wid * 0.32, 0.75, len / 2 + 0.02);
-    const hl2 = hl1.clone(); hl2.position.x = wid * 0.32;
-    g.add(hl1, hl2);
-
-    const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10);
-    wheelGeo.rotateZ(Math.PI / 2);
+    b.setColor(0xfff3b0);
+    b.sphere(-wid * 0.32, 0.75, len / 2 + 0.02, 0.14, 0.14, 0.14, 6, 4);
+    b.sphere(wid * 0.32, 0.75, len / 2 + 0.02, 0.14, 0.14, 0.14, 6, 4);
+    b.setColor(0x334155);
     const wheelOffsets = [[-wid * 0.48, 0.32, len * 0.3], [wid * 0.48, 0.32, len * 0.3], [-wid * 0.48, 0.32, -len * 0.3], [wid * 0.48, 0.32, -len * 0.3]];
     wheelOffsets.forEach(([wx, wy, wz]) => {
-      const wh = new THREE.Mesh(wheelGeo, MAT.iron);
-      wh.position.set(wx, wy, wz);
-      g.add(wh);
+      b.cyl(wx, wy, wz, 0.32, 0.32, 0.22, 8, 0, 0, Math.PI / 2);
     });
 
-    // Per-vehicle material clones so respawn / despawn fading never
-    // touches shared prop materials.
-    g.userData.isVehicle = true;
-    g.traverse((o) => {
-      if (!o.material) return;
-      o.material = Array.isArray(o.material)
-        ? o.material.map((m) => (m.clone ? m.clone() : m))
-        : (o.material.clone ? o.material.clone() : o.material);
+    const bodyMat = new THREE.MeshToonMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      gradientMap: Toon.getToonGradient()
     });
+    g.add(new THREE.Mesh(b.toGeometry(), bodyMat));
+    g.userData.isVehicle = true;
     return g;
   }
 
@@ -1489,10 +1662,14 @@
     }
 
     clouds = [];
+    cloudsInst = null;
     vehicles = [];
     pedestrians = [];
+    pedInst = null;
     birds = [];
+    birdInst = null;
     cats = [];
+    catInst = null;
     seats = [];
     streetProps = [];
     activeBubbles = [];
@@ -1609,7 +1786,7 @@
     ];
     scrambleCorners.forEach((sc, idx) => {
       if (mapApi && mapApi.isPointClear(sc.x, sc.z, 1.0)) {
-        propGroup.add(makeTrafficLight(sc.x, sc.z, sc.yaw, idx % 2 === 0 ? 0 : 1, true));
+        addIf(makeTrafficLight(sc.x, sc.z, sc.yaw, idx % 2 === 0 ? 0 : 1, true));
         occupied.push([sc.x, sc.z]);
       }
     });
@@ -1621,7 +1798,7 @@
       const sx = ix.x + Math.cos(ix.ang1 + 0.78) * off;
       const sz = ix.z + Math.sin(ix.ang1 + 0.78) * off;
       if (canPlace(sx, sz, 6.5, 0.3)) {
-        propGroup.add(makeTrafficLight(sx, sz, Math.atan2(ix.x - sx, ix.z - sz), sigCount % 2));
+        addIf(makeTrafficLight(sx, sz, Math.atan2(ix.x - sx, ix.z - sz), sigCount % 2));
         occupied.push([sx, sz]);
         sigCount++;
       }
@@ -1796,7 +1973,7 @@
         } else if (kind === 4) {
           addIf(makeBikeRack(c.x, c.z, faceRoadYaw));
         } else if (kind === 5 && busCount < 8 && (r.t === 'tertiary' || r.t === 'secondary')) {
-          propGroup.add(makeBusShelter(c.x, c.z, faceRoadYaw));
+          addIf(makeBusShelter(c.x, c.z, faceRoadYaw));
           busCount++;
         } else if (kind === 6) {
           addIf(makePostbox(c.x, c.z, faceRoadYaw));
@@ -1864,8 +2041,7 @@
     // Flush all queued static props into InstancedMeshes (massive draw-call reduction!)
     const batchedBandLog = flushStaticBatch(propGroup) || [];
 
-    // 7) Solo Flying & Plaza-Hopping Sparrows (참새) & Pigeons (비둘기)!
-    // 10 solo soaring birds on wide varied individual loops across Shibuya!
+    // 7) Solo Flying & Plaza-Hopping Sparrows (참새) & Pigeons (비둘기) — batched into 4 InstancedMeshes!
     const skyBirdSpecs = [
       { species: 'sparrow', cx: 0, cz: 0, rx: 32, rz: 24, alt: 6.2, speed: 0.42, phase: 0.0 },
       { species: 'pigeon',  cx: 12, cz: -18, rx: 46, rz: 36, alt: 9.0, speed: -0.32, phase: 1.3 },
@@ -1878,13 +2054,18 @@
       { species: 'sparrow', cx: 8, cz: -60, rx: 44, rz: 30, alt: 6.6, speed: 0.46, phase: 5.4 },
       { species: 'pigeon',  cx: -15, cz: 55, rx: 50, rz: 36, alt: 9.6, speed: 0.33, phase: 4.2 }
     ];
+    let spIdx = 0, pgIdx = 0;
     for (const sp of skyBirdSpecs) {
-      const vis = makeBirdMesh(sp.species);
-      propGroup.add(vis.group);
-      birds.push({ ...vis, mode: 'fly', ...sp });
+      const isPigeon = sp.species === 'pigeon';
+      birds.push({
+        mode: 'fly', ...sp,
+        isPigeon, scale: isPigeon ? 1.25 : 0.88,
+        bodyIdx: isPigeon ? pgIdx++ : spIdx++,
+        wingIdx: birds.length,
+        x: sp.cx, y: sp.alt, z: sp.cz, yaw: 0, flap: 0.1
+      });
     }
 
-    // 5 individual plaza birds (hopping/pecking on sidewalks & taking flight gracefully when approached!)
     const groundBirdAnchors = [
       [-12.5, -16.5, 'pigeon'],
       [15.0, 44.5, 'pigeon'],
@@ -1897,25 +2078,48 @@
     ];
     groundBirdAnchors.forEach(([bx, bz, species], idx) => {
       const safe = mapApi && mapApi.findSidewalkPos ? mapApi.findSidewalkPos(bx, bz, 8) : { x: bx, z: bz };
-      const vis = makeBirdMesh(species);
-      vis.group.position.set(safe.x, 0.14, safe.z);
-      propGroup.add(vis.group);
+      const isPigeon = species === 'pigeon';
       birds.push({
-        ...vis,
-        species,
+        species, isPigeon, scale: isPigeon ? 1.25 : 0.88,
+        bodyIdx: isPigeon ? pgIdx++ : spIdx++,
+        wingIdx: birds.length,
         mode: 'ground',
-        homeX: safe.x,
-        homeZ: safe.z,
-        x: safe.x,
-        y: 0.14,
-        z: safe.z,
-        yaw: idx * 1.4,
-        scaredTimer: 0,
-        hopPhase: idx * 1.7
+        homeX: safe.x, homeZ: safe.z,
+        x: safe.x, y: 0.14, z: safe.z,
+        yaw: idx * 1.4, flap: 0.08,
+        scaredTimer: 0, hopPhase: idx * 1.7
       });
     });
 
-    // 8) 8 Neighborhood Shibuya Cats (고양이) spotted occasionally along cozy sidewalks & plazas!
+    if (birds.length) {
+      const vcToonMat = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: Toon.getToonGradient() });
+      const whiteWingMat = Toon.toonMat(0xffffff);
+      const sparrowMesh = spIdx ? new THREE.InstancedMesh(GEO.sparrowBody, vcToonMat, spIdx) : null;
+      const pigeonMesh = pgIdx ? new THREE.InstancedMesh(GEO.pigeonBody, vcToonMat, pgIdx) : null;
+      const wingLMesh = new THREE.InstancedMesh(GEO.birdWingL, whiteWingMat, birds.length);
+      const wingRMesh = new THREE.InstancedMesh(GEO.birdWingR, whiteWingMat, birds.length);
+      const tmpC = new THREE.Color();
+      for (const b of birds) {
+        tmpC.setHex(b.isPigeon ? 0x475569 : 0x8d5b3c);
+        wingLMesh.setColorAt(b.wingIdx, tmpC);
+        wingRMesh.setColorAt(b.wingIdx, tmpC);
+      }
+      if (wingLMesh.instanceColor) wingLMesh.instanceColor.needsUpdate = true;
+      if (wingRMesh.instanceColor) wingRMesh.instanceColor.needsUpdate = true;
+      if (sparrowMesh) propGroup.add(sparrowMesh);
+      if (pigeonMesh) propGroup.add(pigeonMesh);
+      propGroup.add(wingLMesh, wingRMesh);
+      birdInst = { sparrow: sparrowMesh, pigeon: pigeonMesh, wingL: wingLMesh, wingR: wingRMesh };
+    }
+
+    // 8) 12 Neighborhood Shibuya Cats (고양이) — batched into 5 InstancedMeshes!
+    const catPalettes = {
+      calico: { body: 0xfff8f0, head: 0xfff8f0, leg: 0xfff8f0, tail: 0x2d2424 },
+      tabby:  { body: 0xf4a261, head: 0xf4a261, leg: 0xf4a261, tail: 0xf4a261 },
+      tuxedo: { body: 0x1e293b, head: 0x1e293b, leg: 0xfffdf7, tail: 0x1e293b },
+      black:  { body: 0x222636, head: 0x222636, leg: 0x222636, tail: 0x222636 },
+      white:  { body: 0xfffdf7, head: 0xfffdf7, leg: 0xfffdf7, tail: 0xfffdf7 }
+    };
     const catSpecs = [
       { coat: 'calico', x: -20.8, z: 12.2, stroll: true },
       { coat: 'tabby',  x: 15.2,  z: -16.8, stroll: false },
@@ -1932,25 +2136,74 @@
     ];
     catSpecs.forEach((cs, idx) => {
       const safe = mapApi && mapApi.findSidewalkPos ? mapApi.findSidewalkPos(cs.x, cs.z, 12) : { x: cs.x, z: cs.z };
-      const vis = makeCatMesh(cs.coat);
-      vis.group.position.set(safe.x, 0, safe.z);
-      vis.group.rotation.y = idx * 1.1;
-      propGroup.add(vis.group);
+      const anchor = new THREE.Object3D();
+      anchor.position.set(safe.x, 0, safe.z);
+      anchor.rotation.y = idx * 1.1;
+      propGroup.add(anchor);
       cats.push({
-        ...vis,
+        group: anchor,
+        idx,
+        pal: catPalettes[cs.coat] || catPalettes.calico,
         coat: cs.coat,
-        homeX: safe.x,
-        homeZ: safe.z,
-        x: safe.x,
-        z: safe.z,
+        homeX: safe.x, homeZ: safe.z,
+        x: safe.x, z: safe.z,
         yaw: idx * 1.1,
-        stroll: cs.stroll,
-        phase: idx * 1.5,
-        chatCd: 0
+        headRx: 0, tailRz: 0, legSw: 0,
+        stroll: cs.stroll, phase: idx * 1.5, chatCd: 0
       });
     });
+    if (cats.length) {
+      const nC = cats.length;
+      const whiteToon = Toon.toonMat(0xffffff);
+      const vcHeadMat = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: Toon.getToonGradient() });
+      const shMat = Toon.makeContactShadow(1, 0.52).material;
+      const cShadow = new THREE.InstancedMesh(GEO.shadowPlane, shMat, nC);
+      const cBody = new THREE.InstancedMesh(GEO.catBody, whiteToon, nC);
+      const cHead = new THREE.InstancedMesh(GEO.catHeadFull, vcHeadMat, nC);
+      const cLegs = new THREE.InstancedMesh(GEO.catLeg, whiteToon, nC * 4);
+      const cTail = new THREE.InstancedMesh(GEO.catTail, whiteToon, nC);
+      const tmpC = new THREE.Color();
+      cats.forEach((c, i) => {
+        tmpC.setHex(c.pal.body); cBody.setColorAt(i, tmpC);
+        tmpC.setHex(c.pal.head); cHead.setColorAt(i, tmpC);
+        tmpC.setHex(c.pal.tail); cTail.setColorAt(i, tmpC);
+        tmpC.setHex(c.pal.leg);
+        for (let l = 0; l < 4; l++) cLegs.setColorAt(i * 4 + l, tmpC);
+      });
+      if (cBody.instanceColor) cBody.instanceColor.needsUpdate = true;
+      if (cHead.instanceColor) cHead.instanceColor.needsUpdate = true;
+      if (cLegs.instanceColor) cLegs.instanceColor.needsUpdate = true;
+      if (cTail.instanceColor) cTail.instanceColor.needsUpdate = true;
+      propGroup.add(cShadow, cBody, cHead, cLegs, cTail);
+      catInst = { shadow: cShadow, body: cBody, head: cHead, legs: cLegs, tail: cTail };
+    }
 
-    // 9) 28 Animated Strolling Shibuya Pedestrians (reacting with unique speech bubbles when player approaches/bumps!)
+    // 9) Strolling Shibuya Pedestrians — batched into 8 InstancedMeshes!
+    const pedOutfitHexes = [0xff6b8b, 0x38bdf8, 0xf59e0b, 0x7fb98e, 0x83759a, 0x1e293b, 0xf472b6, 0x0ea5e9, 0xec4899, 0x64748b];
+    const pedHairHexes = [0x2d2424, 0x5c3a21, 0x1e293b, 0x8d5524, 0x4a3222];
+    const flowerHexes = [0xd98aa0, 0xffd166, 0xffffff, 0xc8b6ff, 0x90e0ef];
+    const pedHabits = ['swing', 'phone', 'coffee', 'bag', 'swing', 'call'];
+    const registerPed = (styleIdx, extra) => {
+      const anchor = new THREE.Object3D();
+      propGroup.add(anchor);
+      const habit = pedHabits[styleIdx % 6];
+      const ped = {
+        group: anchor,
+        idx: pedestrians.length,
+        habit,
+        pantsHex: styleIdx % 2 === 0 ? 0x334155 : 0x3b5998,
+        outfitHex: pedOutfitHexes[styleIdx % pedOutfitHexes.length],
+        hairHex: pedHairHexes[styleIdx % pedHairHexes.length],
+        propHex: habit === 'bag' ? flowerHexes[styleIdx % flowerHexes.length] : 0x2d2424,
+        propSlot: -1,
+        legSw: 0, armLRx: 0, armRRx: 0, armLRz: 0.12, armRRz: -0.12,
+        torsoY: 0.96, headRx: 0, headRy: 0, headRz: 0,
+        propX: 0.34, propY: 0.72, propZ: 0.05,
+        ...extra
+      };
+      pedestrians.push(ped);
+    };
+
     const scramblePaths = [
       [[-14, -11], [14, -11]],
       [[14, 11], [-14, 11]],
@@ -1960,8 +2213,6 @@
       [[12, -12], [-12, 12]],
       [[-13, -10], [12, -10]],
       [[13, 10], [-12, 10]],
-      // Perimeter sidewalk loops + connectors (north side especially was
-      // empty: QFRONT frontage, Center-gai mouth, Hachiko approach).
       [[-13, -17.2], [15, -17.2]],
       [[18, -16], [18, 16]],
       [[15, 18], [-14, 18]],
@@ -1971,33 +2222,20 @@
       [[6, -14], [4.5, -19.5]]
     ];
     for (let i = 0; i < scramblePaths.length; i++) {
-      const ped = makeStrollingPedestrian(i);
-      const pts = scramblePaths[i];
-      propGroup.add(ped.group);
-      pedestrians.push({
-        ...ped,
-        pts,
-        seg: 0,
-        dir: 1,
+      registerPed(i, {
+        pts: scramblePaths[i],
+        seg: 0, dir: 1,
         t: (i * 0.19) % 0.9,
         speed: 1.85 + (i % 3) * 0.35,
         phase: i * 1.1,
-        chatCd: 0,
-        reactTimer: 0
+        chatCd: 0, reactTimer: 0
       });
     }
 
-    // Band-stratified footway + sidewalk routes (cycle 29): the old
-    // nearest-to-spawn pick kept all 20 walkers within 60m and let two
-    // routes cross buildings. planPedestrianRoutes returns only
-    // building-clear runs, quota'd 5/7/8/8 across distance bands.
     const pedPlan = (mapApi && mapApi.planPedestrianRoutes)
       ? mapApi.planPedestrianRoutes(walkRoads, vehRoads) : [];
     pedPlan.forEach((route, i) => {
-      const ped = makeStrollingPedestrian(i + 8);
-      propGroup.add(ped.group);
-      pedestrians.push({
-        ...ped,
+      registerPed(i + 8, {
         pts: route.pts,
         band: route.band,
         source: route.source,
@@ -2006,19 +2244,77 @@
         t: (i * 0.23) % 0.95,
         speed: 1.7 + (i % 4) * 0.3,
         phase: i * 0.9,
-        chatCd: 0,
-        reactTimer: 0
+        chatCd: 0, reactTimer: 0
       });
     });
 
-    // 10) Fluffy 3D Drifting Clouds across the spring sky
+    if (pedestrians.length) {
+      const nP = pedestrians.length;
+      const whiteToon = Toon.toonMat(0xffffff);
+      const pShMat = Toon.makeContactShadow(1, 0.5).material;
+      const pShadow = new THREE.InstancedMesh(GEO.shadowPlane, pShMat, nP);
+      const pLeg = new THREE.InstancedMesh(GEO.pedLeg, whiteToon, nP * 2);
+      const pTorso = new THREE.InstancedMesh(GEO.pedTorso, whiteToon, nP);
+      const pArm = new THREE.InstancedMesh(GEO.pedArm, whiteToon, nP * 2);
+      const pHead = new THREE.InstancedMesh(GEO.pedHead, MAT.skin, nP);
+      const pHair = new THREE.InstancedMesh(GEO.pedHair, whiteToon, nP);
+      const boxProps = [];
+      const cupProps = [];
+      const tmpC = new THREE.Color();
+      pedestrians.forEach((p, i) => {
+        tmpC.setHex(p.pantsHex); pLeg.setColorAt(i * 2, tmpC); pLeg.setColorAt(i * 2 + 1, tmpC);
+        tmpC.setHex(p.outfitHex); pTorso.setColorAt(i, tmpC); pArm.setColorAt(i * 2, tmpC); pArm.setColorAt(i * 2 + 1, tmpC);
+        tmpC.setHex(p.hairHex); pHair.setColorAt(i, tmpC);
+        if (p.habit === 'phone' || p.habit === 'call' || p.habit === 'bag') {
+          p.propSlot = boxProps.length;
+          boxProps.push(p);
+        } else if (p.habit === 'coffee') {
+          p.propSlot = cupProps.length;
+          cupProps.push(p);
+        }
+      });
+      if (pLeg.instanceColor) pLeg.instanceColor.needsUpdate = true;
+      if (pTorso.instanceColor) pTorso.instanceColor.needsUpdate = true;
+      if (pArm.instanceColor) pArm.instanceColor.needsUpdate = true;
+      if (pHair.instanceColor) pHair.instanceColor.needsUpdate = true;
+      const pPropBox = boxProps.length ? new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), whiteToon, boxProps.length) : null;
+      if (pPropBox) {
+        boxProps.forEach((p, bi) => { tmpC.setHex(p.propHex); pPropBox.setColorAt(bi, tmpC); });
+        if (pPropBox.instanceColor) pPropBox.instanceColor.needsUpdate = true;
+      }
+      const pPropCup = cupProps.length ? new THREE.InstancedMesh(GEO.pedCup, MAT.white, cupProps.length) : null;
+      propGroup.add(pShadow, pLeg, pTorso, pArm, pHead, pHair);
+      if (pPropBox) propGroup.add(pPropBox);
+      if (pPropCup) propGroup.add(pPropCup);
+      pedInst = { shadow: pShadow, leg: pLeg, torso: pTorso, arm: pArm, head: pHead, hair: pHair, propBox: pPropBox, propCup: pPropCup };
+    }
+
+    // 10) Fluffy 3D Drifting Clouds — batched into 1 InstancedMesh (56 puffs -> 1 draw call!)
+    const cloudOffsets = [[0, 0, 0, 4.2], [3.6, -0.5, 0.8, 3.1], [-3.4, -0.4, -0.6, 3.0], [1.4, 1.4, -0.3, 2.7]];
     for (let i = 0; i < 14; i++) {
-      const cx = (i * 53 % 320) - 160;
-      const cy = 48 + (i % 4) * 7;
-      const cz = (i * 89 % 320) - 160;
-      const cl = makeCloud(cx, cy, cz, 0.9 + (i % 3) * 0.35);
-      propGroup.add(cl);
-      clouds.push({ mesh: cl, speed: 1.2 + (i % 3) * 0.5 });
+      clouds.push({
+        x: (i * 53 % 320) - 160,
+        y: 48 + (i % 4) * 7,
+        z: (i * 89 % 320) - 160,
+        scale: 0.9 + (i % 3) * 0.35,
+        speed: 1.2 + (i % 3) * 0.5
+      });
+    }
+    cloudsInst = new THREE.InstancedMesh(GEO.puffMd, MAT.cloud, clouds.length * cloudOffsets.length);
+    propGroup.add(cloudsInst);
+    {
+      const dm = new THREE.Object3D();
+      let ci = 0;
+      for (const c of clouds) {
+        for (const [ox, oy, oz, r] of cloudOffsets) {
+          dm.position.set(c.x + ox * c.scale, c.y + oy * c.scale, c.z + oz * c.scale);
+          dm.rotation.set(0, 0, 0);
+          dm.scale.setScalar((r / 1.05) * c.scale);
+          dm.updateMatrix();
+          cloudsInst.setMatrixAt(ci++, dm.matrix);
+        }
+      }
+      cloudsInst.instanceMatrix.needsUpdate = true;
     }
 
     // 11) Drifting Pink Sakura Petals
@@ -2248,6 +2544,8 @@
       }, {}),
       vehicles: vehicles.map((v) => Math.round(v.route.total))
     };
+    // Initialize instanced matrices for birds, cats, and pedestrians on frame 0
+    update(0, 0, null, null);
   }
 
   function findNearestSeat(px, pz, maxD) {
@@ -2298,10 +2596,34 @@
       window.ShibuyaMap.updateLandmarks(dt, time);
     }
 
-    // Drift clouds gently
-    for (const c of clouds) {
-      c.mesh.position.x += c.speed * dt;
-      if (c.mesh.position.x > 180) c.mesh.position.x = -180;
+    // Reusable Object3D for zero-alloc per-frame InstancedMesh updates
+    const dm = _animDummy;
+    const setPart = (inst, idx, x, y, z, yaw, lx, ly, lz, rx, lry, rz, sx, sy, sz) => {
+      const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      dm.position.set(x + lx * cY + lz * sY, y + ly, z - lx * sY + lz * cY);
+      dm.rotation.order = 'YXZ';
+      dm.rotation.set(rx || 0, yaw + (lry || 0), rz || 0);
+      dm.scale.set(sx !== undefined ? sx : 1, sy !== undefined ? sy : 1, sz !== undefined ? sz : 1);
+      dm.updateMatrix();
+      inst.setMatrixAt(idx, dm.matrix);
+    };
+
+    // Drift clouds gently (single InstancedMesh!)
+    if (cloudsInst && clouds.length) {
+      const cloudOffsets = [[0, 0, 0, 4.2], [3.6, -0.5, 0.8, 3.1], [-3.4, -0.4, -0.6, 3.0], [1.4, 1.4, -0.3, 2.7]];
+      let ci = 0;
+      for (const c of clouds) {
+        c.x += c.speed * dt;
+        if (c.x > 180) c.x = -180;
+        for (const [ox, oy, oz, r] of cloudOffsets) {
+          dm.position.set(c.x + ox * c.scale, c.y + oy * c.scale, c.z + oz * c.scale);
+          dm.rotation.set(0, 0, 0);
+          dm.scale.setScalar((r / 1.05) * c.scale);
+          dm.updateMatrix();
+          cloudsInst.setMatrixAt(ci++, dm.matrix);
+        }
+      }
+      cloudsInst.instanceMatrix.needsUpdate = true;
     }
 
     // Cycle Tokyo Traffic Lights — Scramble Crossing runs authentic 1973
@@ -2333,195 +2655,224 @@
       }
     }
 
-    // Animate Solo Flying & Plaza-Hopping Sparrows / Pigeons!
-    for (const b of birds) {
-      if (b.mode === 'fly') {
-        const ang = time * b.speed + b.phase;
-        const nx = b.cx + Math.cos(ang) * b.rx;
-        const nz = b.cz + Math.sin(ang) * b.rz + Math.sin(ang * 2) * 5.0;
-        const ny = b.alt + Math.sin(time * 1.4 + b.phase) * 1.25;
-        const vx = -Math.sin(ang) * b.rx * b.speed;
-        const vz = (Math.cos(ang) * b.rz + Math.cos(ang * 2) * 10.0) * b.speed;
-        b.group.position.set(nx, ny, nz);
-        b.group.rotation.y = Math.atan2(vx, vz);
-        // Alternate brisk flaps & graceful glides
-        const glideWindow = Math.sin(time * 1.8 + b.phase);
-        const flap = glideWindow > -0.25 ? Math.sin(time * (b.species === 'sparrow' ? 22 : 14) + b.phase) * 0.72 : 0.12;
-        b.wingL.rotation.z = flap;
-        b.wingR.rotation.z = -flap;
-      } else {
-        // Ground-pecking plaza bird that flutters up & arcs away if player walks close!
-        const distP = player ? Math.hypot(b.x - player.x, b.z - player.z) : 99;
-        if (b.scaredTimer <= 0 && distP < 4.0) {
-          b.scaredTimer = 4.2;
-          b.escapeAng = Math.atan2(b.x - player.x, b.z - player.z);
-        }
-        if (b.scaredTimer > 0) {
-          b.scaredTimer -= dt;
-          const prog = 1 - b.scaredTimer / 4.2; // 0 -> 1
-          const arcY = Math.sin(prog * Math.PI) * 5.8 + 0.14;
-          const orbit = prog * Math.PI * 2;
-          b.x = b.homeX + Math.sin(b.escapeAng + orbit) * Math.sin(prog * Math.PI) * 7.5;
-          b.z = b.homeZ + Math.cos(b.escapeAng + orbit) * Math.sin(prog * Math.PI) * 7.5;
-          b.y = arcY;
-          b.group.position.set(b.x, b.y, b.z);
-          b.group.rotation.y = b.escapeAng + orbit + Math.PI * 0.5;
-          const flap = Math.sin(time * 24 + b.hopPhase) * 0.8;
-          b.wingL.rotation.z = flap;
-          b.wingR.rotation.z = -flap;
+    // Animate Solo Flying & Plaza-Hopping Sparrows / Pigeons (4 InstancedMeshes!)
+    if (birdInst && birds.length) {
+      for (const b of birds) {
+        if (b.mode === 'fly') {
+          const ang = time * b.speed + b.phase;
+          const nx = b.cx + Math.cos(ang) * b.rx;
+          const nz = b.cz + Math.sin(ang) * b.rz + Math.sin(ang * 2) * 5.0;
+          const ny = b.alt + Math.sin(time * 1.4 + b.phase) * 1.25;
+          const vx = -Math.sin(ang) * b.rx * b.speed;
+          const vz = (Math.cos(ang) * b.rz + Math.cos(ang * 2) * 10.0) * b.speed;
+          b.x = nx; b.y = ny; b.z = nz;
+          b.yaw = Math.atan2(vx, vz);
+          const glideWindow = Math.sin(time * 1.8 + b.phase);
+          b.flap = glideWindow > -0.25 ? Math.sin(time * (b.species === 'sparrow' ? 22 : 14) + b.phase) * 0.72 : 0.12;
         } else {
-          // Gentle hopping & pecking around home spot
-          const hopT = Math.abs(Math.sin(time * 3.8 + b.hopPhase));
-          const wanderA = time * 0.45 + b.hopPhase;
-          b.x = b.homeX + Math.cos(wanderA) * 1.25;
-          b.z = b.homeZ + Math.sin(wanderA * 0.8) * 1.25;
-          b.y = 0.14 + (hopT > 0.72 ? (hopT - 0.72) * 0.45 : 0);
-          b.group.position.set(b.x, b.y, b.z);
-          b.group.rotation.y = wanderA + Math.PI * 0.5;
-          b.wingL.rotation.z = 0.08;
-          b.wingR.rotation.z = -0.08;
+          const distP = player ? Math.hypot(b.x - player.x, b.z - player.z) : 99;
+          if (b.scaredTimer <= 0 && distP < 4.0) {
+            b.scaredTimer = 4.2;
+            b.escapeAng = Math.atan2(b.x - player.x, b.z - player.z);
+          }
+          if (b.scaredTimer > 0) {
+            b.scaredTimer -= dt;
+            const prog = 1 - b.scaredTimer / 4.2;
+            const arcY = Math.sin(prog * Math.PI) * 5.8 + 0.14;
+            const orbit = prog * Math.PI * 2;
+            b.x = b.homeX + Math.sin(b.escapeAng + orbit) * Math.sin(prog * Math.PI) * 7.5;
+            b.z = b.homeZ + Math.cos(b.escapeAng + orbit) * Math.sin(prog * Math.PI) * 7.5;
+            b.y = arcY;
+            b.yaw = b.escapeAng + orbit + Math.PI * 0.5;
+            b.flap = Math.sin(time * 24 + b.hopPhase) * 0.8;
+          } else {
+            const hopT = Math.abs(Math.sin(time * 3.8 + b.hopPhase));
+            const wanderA = time * 0.45 + b.hopPhase;
+            b.x = b.homeX + Math.cos(wanderA) * 1.25;
+            b.z = b.homeZ + Math.sin(wanderA * 0.8) * 1.25;
+            b.y = 0.14 + (hopT > 0.72 ? (hopT - 0.72) * 0.45 : 0);
+            b.yaw = wanderA + Math.PI * 0.5;
+            b.flap = 0.08;
+          }
         }
+        const bodyMesh = b.isPigeon ? birdInst.pigeon : birdInst.sparrow;
+        if (bodyMesh) setPart(bodyMesh, b.bodyIdx, b.x, b.y, b.z, b.yaw, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+        const sc = b.scale;
+        setPart(birdInst.wingL, b.wingIdx, b.x, b.y, b.z, b.yaw, -0.12 * sc, 0.05 * sc, 0.02 * sc, 0, 0, b.flap, sc, sc, sc);
+        setPart(birdInst.wingR, b.wingIdx, b.x, b.y, b.z, b.yaw, 0.12 * sc, 0.05 * sc, 0.02 * sc, 0, 0, -b.flap, sc, sc, sc);
       }
+      if (birdInst.sparrow) birdInst.sparrow.instanceMatrix.needsUpdate = true;
+      if (birdInst.pigeon) birdInst.pigeon.instanceMatrix.needsUpdate = true;
+      birdInst.wingL.instanceMatrix.needsUpdate = true;
+      birdInst.wingR.instanceMatrix.needsUpdate = true;
     }
 
     // Active bubble keys set for duplicate prevention
     const activeKeys = new Set(activeBubbles.map((ab) => ab.textKey));
 
-    // Animate Neighborhood Shibuya Cats!
-    for (const c of cats) {
-      if (c.chatCd > 0) c.chatCd -= dt;
-      c.tailPivot.rotation.z = Math.sin(time * 3.4 + c.phase) * 0.42;
+    // Animate Neighborhood Shibuya Cats (5 InstancedMeshes!)
+    if (catInst && cats.length) {
+      const catLegOffsets = [[-0.09, 0.12, 0.16], [0.09, 0.12, 0.16], [-0.09, 0.12, -0.16], [0.09, 0.12, -0.16]];
+      for (const c of cats) {
+        if (c.chatCd > 0) c.chatCd -= dt;
+        c.tailRz = Math.sin(time * 3.4 + c.phase) * 0.42;
 
-      const distP = player ? Math.hypot(c.x - player.x, c.z - player.z) : 99;
-      if (distP < 4.5 && player) {
-        // Cat pauses, turns head toward player, and meows uniquely!
-        const targetYaw = Math.atan2(player.x - c.x, player.z - c.z);
-        c.group.rotation.y += (targetYaw - c.group.rotation.y) * Toon.rateDampFactor(6, dt);
-        c.headGroup.rotation.x = -0.18 + Math.sin(time * 5 + c.phase) * 0.08;
-        const legSettle = Toon.decayFactor(0.85, dt);
-        c.legs.forEach((lg) => { lg.rotation.x *= legSettle; });
-        if (c.chatCd <= 0 && projectToScreen) {
-          c.chatCd = 14.0;
-          const line = catDeck.next(activeKeys);
-          activeKeys.add(line.jp);
-          showSpeechBubble(c.group, line, 1.05, true);
+        const distP = player ? Math.hypot(c.x - player.x, c.z - player.z) : 99;
+        if (distP < 4.5 && player) {
+          const targetYaw = Math.atan2(player.x - c.x, player.z - c.z);
+          c.yaw += (targetYaw - c.yaw) * Toon.rateDampFactor(6, dt);
+          c.headRx = -0.18 + Math.sin(time * 5 + c.phase) * 0.08;
+          c.legSw *= Toon.decayFactor(0.85, dt);
+          if (c.chatCd <= 0 && projectToScreen) {
+            c.chatCd = 14.0;
+            const line = catDeck.next(activeKeys);
+            activeKeys.add(line.jp);
+            showSpeechBubble(c.group, line, 1.05, true);
+          }
+        } else {
+          c.headRx = Math.sin(time * 1.8 + c.phase) * 0.08;
+          if (c.stroll) {
+            const a = time * 0.35 + c.phase;
+            const nx = c.homeX + Math.cos(a) * 2.1;
+            const nz = c.homeZ + Math.sin(a * 0.7) * 2.1;
+            const dx = nx - c.x, dz = nz - c.z;
+            c.x = nx; c.z = nz;
+            if (Math.hypot(dx, dz) > 0.001) c.yaw = Math.atan2(dx, dz);
+            c.legSw = Math.sin(time * 6.5 + c.phase) * 0.35;
+          }
         }
-      } else {
-        c.headGroup.rotation.x = Math.sin(time * 1.8 + c.phase) * 0.08;
-        if (c.stroll) {
-          const a = time * 0.35 + c.phase;
-          const nx = c.homeX + Math.cos(a) * 2.1;
-          const nz = c.homeZ + Math.sin(a * 0.7) * 2.1;
-          const dx = nx - c.x, dz = nz - c.z;
-          c.x = nx;
-          c.z = nz;
-          c.group.position.set(c.x, 0, c.z);
-          if (Math.hypot(dx, dz) > 0.001) c.group.rotation.y = Math.atan2(dx, dz);
-          const sw = Math.sin(time * 6.5 + c.phase) * 0.35;
-          c.legs[0].rotation.x = sw;
-          c.legs[3].rotation.x = sw;
-          c.legs[1].rotation.x = -sw;
-          c.legs[2].rotation.x = -sw;
+        c.group.position.set(c.x, 0, c.z);
+        c.group.rotation.y = c.yaw;
+        setPart(catInst.shadow, c.idx, c.x, 0, c.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 0.84, 0.84, 1);
+        setPart(catInst.body, c.idx, c.x, 0, c.z, c.yaw, 0, 0.28, 0, Math.PI / 2, 0, 0, 1, 1, 1);
+        setPart(catInst.head, c.idx, c.x, 0, c.z, c.yaw, 0, 0.44, 0.28, c.headRx, 0, 0, 1, 1, 1);
+        setPart(catInst.tail, c.idx, c.x, 0, c.z, c.yaw, 0, 0.32, -0.26, 0, 0, c.tailRz, 1, 1, 1);
+        for (let l = 0; l < 4; l++) {
+          const [lx, ly, lz] = catLegOffsets[l];
+          const sw = (l === 0 || l === 3) ? c.legSw : -c.legSw;
+          setPart(catInst.legs, c.idx * 4 + l, c.x, 0, c.z, c.yaw, lx, ly, lz, sw, 0, 0, 1, 1, 1);
         }
       }
+      catInst.shadow.instanceMatrix.needsUpdate = true;
+      catInst.body.instanceMatrix.needsUpdate = true;
+      catInst.head.instanceMatrix.needsUpdate = true;
+      catInst.legs.instanceMatrix.needsUpdate = true;
+      catInst.tail.instanceMatrix.needsUpdate = true;
     }
 
-    // Animate 28 Strolling Shibuya Pedestrians + Unique Proximity/Bump Speech Bubbles!
-    for (const p of pedestrians) {
-      if (p.chatCd > 0) p.chatCd -= dt;
-      if (p.reactTimer > 0) p.reactTimer -= dt;
+    // Animate Strolling Shibuya Pedestrians (8 InstancedMeshes!)
+    if (pedInst && pedestrians.length) {
+      for (const p of pedestrians) {
+        if (p.chatCd > 0) p.chatCd -= dt;
+        if (p.reactTimer > 0) p.reactTimer -= dt;
 
-      const a = p.pts[p.seg];
-      const b = p.pts[p.seg + 1];
-      if (!a || !b) {
-        p.seg = 0;
-        p.t = 0;
-        continue;
-      }
-      const dx = b[0] - a[0];
-      const dz = b[1] - a[1];
-      const segLen = Math.max(0.5, Math.hypot(dx, dz));
-      const curX = a[0] + dx * p.t;
-      const curZ = a[1] + dz * p.t;
-      const distPlayer = player ? Math.hypot(curX - player.x, curZ - player.z) : 99;
+        const a = p.pts[p.seg];
+        const b = p.pts[p.seg + 1];
+        if (!a || !b) { p.seg = 0; p.t = 0; continue; }
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const segLen = Math.max(0.5, Math.hypot(dx, dz));
+        const curX = a[0] + dx * p.t;
+        const curZ = a[1] + dz * p.t;
+        const distPlayer = player ? Math.hypot(curX - player.x, curZ - player.z) : 99;
 
-      // Trigger non-repeating reaction speech bubble when player approaches or bumps!
-      if (player && projectToScreen && distPlayer < 3.9 && p.chatCd <= 0) {
-        const isBump = distPlayer < 2.1;
-        const line = isBump ? bumpDeck.next(activeKeys) : drawPedChatLine(activeKeys);
-        activeKeys.add(line.jp);
-        showSpeechBubble(p.group, line, 2.25, false);
-        p.chatCd = 13.0;
-        p.reactTimer = isBump ? 1.4 : 0.9;
-      }
-
-      if (distPlayer > 2.2 && p.reactTimer <= 0) {
-        p.t += p.dir * (p.speed / segLen) * dt;
-        if (p.t >= 1) {
-          if (p.seg < p.pts.length - 2) { p.seg++; p.t = 0; }
-          else { p.t = 1; p.dir = -1; }
-        } else if (p.t <= 0) {
-          if (p.seg > 0) { p.seg--; p.t = 1; }
-          else { p.t = 0; p.dir = 1; }
+        if (player && projectToScreen && distPlayer < 3.9 && p.chatCd <= 0) {
+          const isBump = distPlayer < 2.1;
+          const line = isBump ? bumpDeck.next(activeKeys) : drawPedChatLine(activeKeys);
+          activeKeys.add(line.jp);
+          showSpeechBubble(p.group, line, 2.25, false);
+          p.chatCd = 13.0;
+          p.reactTimer = isBump ? 1.4 : 0.9;
         }
-        const walkSwing = Math.sin(time * 7.5 + p.phase) * 0.45;
-        p.legL.rotation.x = walkSwing;
-        p.legR.rotation.x = -walkSwing;
-        p.torso.position.y = 0.96 + Math.abs(Math.cos(time * 7.5 + p.phase)) * 0.035;
-        // Arms counter-swing; phone/coffee/call habits pin one arm.
-        p.armL.rotation.x = -walkSwing * 0.8;
-        p.armR.rotation.x = walkSwing * 0.8;
-        p.armL.rotation.z = 0.12;
-        p.armR.rotation.z = -0.12;
-        p.headGroup.rotation.x = Math.sin(time * 3.75 + p.phase) * 0.04;
-        p.headGroup.rotation.y = Math.sin(time * 0.5 + p.phase) * 0.3;
-        if (p.habit === 'phone') {
-          p.armR.rotation.x = -1.0;
-          p.headGroup.rotation.x = 0.42;
-          if (p.prop) p.prop.position.set(0.16, 1.08, 0.34);
-        } else if (p.habit === 'call') {
-          p.armR.rotation.x = -2.3;
-          p.armR.rotation.z = -0.5;
-          p.headGroup.rotation.z = 0.1;
-          if (p.prop) p.prop.position.set(0.27, 1.52, 0.05);
-        } else if (p.habit === 'coffee') {
-          const sip = Math.max(0, Math.sin(time * 0.55 + p.phase)) ** 6;
-          p.armR.rotation.x = -0.55 - sip * 1.15;
-          p.headGroup.rotation.x = 0.08 - sip * 0.3;
-          if (p.prop) p.prop.position.set(0.3, 0.78 + sip * 0.62, 0.3 - sip * 0.08);
-        } else if (p.habit === 'bag') {
-          p.armR.rotation.x = walkSwing * 0.25;
-          if (p.prop) p.prop.position.y = 0.72 + Math.abs(Math.cos(time * 7.5 + p.phase)) * 0.03;
-        }
-        const x = a[0] + dx * p.t;
-        const z = a[1] + dz * p.t;
-        p.group.position.set(x, 0, z);
-        p.group.rotation.y = Math.atan2(dx * p.dir, dz * p.dir);
-      } else {
-        // Politely stop, turn toward player, and give a subtle greeting bounce!
-        const legSettle = Toon.decayFactor(0.82, dt);
-        const armSettle = Toon.decayFactor(0.85, dt);
-        p.legL.rotation.x *= legSettle;
-        p.legR.rotation.x *= legSettle;
-        p.armL.rotation.x *= armSettle;
-        if (p.reactTimer > 0) {
-          p.armR.rotation.x = 2.2 + Math.sin(time * 10 + p.phase) * 0.3; // wave
-          p.armR.rotation.z = -0.3;
+
+        let px = curX, pz = curZ, pyaw = p.group.rotation.y || 0;
+        if (distPlayer > 2.2 && p.reactTimer <= 0) {
+          p.t += p.dir * (p.speed / segLen) * dt;
+          if (p.t >= 1) {
+            if (p.seg < p.pts.length - 2) { p.seg++; p.t = 0; }
+            else { p.t = 1; p.dir = -1; }
+          } else if (p.t <= 0) {
+            if (p.seg > 0) { p.seg--; p.t = 1; }
+            else { p.t = 0; p.dir = 1; }
+          }
+          const walkSwing = Math.sin(time * 7.5 + p.phase) * 0.45;
+          p.legSw = walkSwing;
+          p.torsoY = 0.96 + Math.abs(Math.cos(time * 7.5 + p.phase)) * 0.035;
+          p.armLRx = -walkSwing * 0.8;
+          p.armRRx = walkSwing * 0.8;
+          p.armLRz = 0.12;
+          p.armRRz = -0.12;
+          p.headRx = Math.sin(time * 3.75 + p.phase) * 0.04;
+          p.headRy = Math.sin(time * 0.5 + p.phase) * 0.3;
+          p.headRz = 0;
+          if (p.habit === 'phone') {
+            p.armRRx = -1.0; p.headRx = 0.42;
+            p.propX = 0.16; p.propY = 1.08; p.propZ = 0.34;
+          } else if (p.habit === 'call') {
+            p.armRRx = -2.3; p.armRRz = -0.5; p.headRz = 0.1;
+            p.propX = 0.27; p.propY = 1.52; p.propZ = 0.05;
+          } else if (p.habit === 'coffee') {
+            const sip = Math.max(0, Math.sin(time * 0.55 + p.phase)) ** 6;
+            p.armRRx = -0.55 - sip * 1.15; p.headRx = 0.08 - sip * 0.3;
+            p.propX = 0.3; p.propY = 0.78 + sip * 0.62; p.propZ = 0.3 - sip * 0.08;
+          } else if (p.habit === 'bag') {
+            p.armRRx = walkSwing * 0.25;
+            p.propX = 0.34; p.propY = 0.72 + Math.abs(Math.cos(time * 7.5 + p.phase)) * 0.03; p.propZ = 0.05;
+          }
+          px = a[0] + dx * p.t;
+          pz = a[1] + dz * p.t;
+          pyaw = Math.atan2(dx * p.dir, dz * p.dir);
         } else {
-          p.armR.rotation.x *= armSettle;
+          const legSettle = Toon.decayFactor(0.82, dt);
+          const armSettle = Toon.decayFactor(0.85, dt);
+          p.legSw *= legSettle;
+          p.armLRx *= armSettle;
+          if (p.reactTimer > 0) {
+            p.armRRx = 2.2 + Math.sin(time * 10 + p.phase) * 0.3;
+            p.armRRz = -0.3;
+          } else {
+            p.armRRx *= armSettle;
+          }
+          p.headRx *= armSettle;
+          p.headRz = 0;
+          p.torsoY = 0.96 + (p.reactTimer > 0 ? Math.abs(Math.sin(time * 12)) * 0.08 : 0);
+          if (player) {
+            const faceYaw = Math.atan2(player.x - curX, player.z - curZ);
+            let diff = faceYaw - pyaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            pyaw += diff * Toon.rateDampFactor(8, dt);
+          }
         }
-        p.headGroup.rotation.x *= armSettle;
-        p.headGroup.rotation.z = 0;
-        p.torso.position.y = 0.96 + (p.reactTimer > 0 ? Math.abs(Math.sin(time * 12)) * 0.08 : 0);
-        p.group.position.set(curX, 0, curZ);
-        if (player) {
-          const faceYaw = Math.atan2(player.x - curX, player.z - curZ);
-          let diff = faceYaw - p.group.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          p.group.rotation.y += diff * Toon.rateDampFactor(8, dt);
+        p.group.position.set(px, 0, pz);
+        p.group.rotation.y = pyaw;
+
+        setPart(pedInst.shadow, p.idx, px, 0, pz, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 0.96, 0.96, 1);
+        setPart(pedInst.leg, p.idx * 2, px, 0, pz, pyaw, -0.11, 0.32, 0, p.legSw, 0, 0, 1, 1, 1);
+        setPart(pedInst.leg, p.idx * 2 + 1, px, 0, pz, pyaw, 0.11, 0.32, 0, -p.legSw, 0, 0, 1, 1, 1);
+        setPart(pedInst.torso, p.idx, px, 0, pz, pyaw, 0, p.torsoY, 0, 0, 0, 0, 1, 1, 1);
+        setPart(pedInst.arm, p.idx * 2, px, 0, pz, pyaw, -0.28, 1.05, 0, p.armLRx, 0, p.armLRz, 1, 1, 1);
+        setPart(pedInst.arm, p.idx * 2 + 1, px, 0, pz, pyaw, 0.28, 1.05, 0, p.armRRx, 0, p.armRRz, 1, 1, 1);
+        setPart(pedInst.head, p.idx, px, 0, pz, pyaw, 0, 1.54, 0, p.headRx, p.headRy, p.headRz, 1, 1, 1);
+        setPart(pedInst.hair, p.idx, px, 0, pz, pyaw, 0, 1.58, 0, p.headRx, p.headRy, p.headRz, 1, 1, 1);
+        if (p.propSlot >= 0) {
+          if (p.habit === 'coffee' && pedInst.propCup) {
+            setPart(pedInst.propCup, p.propSlot, px, 0, pz, pyaw, p.propX, p.propY, p.propZ, 0, 0, 0, 1, 1, 1);
+          } else if (pedInst.propBox) {
+            const isBag = p.habit === 'bag';
+            setPart(pedInst.propBox, p.propSlot, px, 0, pz, pyaw, p.propX, p.propY, p.propZ, 0, 0, 0,
+              isBag ? 0.26 : 0.14, isBag ? 0.34 : 0.24, isBag ? 0.12 : 0.03);
+          }
         }
       }
+      pedInst.shadow.instanceMatrix.needsUpdate = true;
+      pedInst.leg.instanceMatrix.needsUpdate = true;
+      pedInst.torso.instanceMatrix.needsUpdate = true;
+      pedInst.arm.instanceMatrix.needsUpdate = true;
+      pedInst.head.instanceMatrix.needsUpdate = true;
+      pedInst.hair.instanceMatrix.needsUpdate = true;
+      if (pedInst.propBox) pedInst.propBox.instanceMatrix.needsUpdate = true;
+      if (pedInst.propCup) pedInst.propCup.instanceMatrix.needsUpdate = true;
     }
 
     // Update & project active speech bubbles cleanly

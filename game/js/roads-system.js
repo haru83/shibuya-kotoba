@@ -1644,10 +1644,11 @@
           const lx = p.labelX != null ? p.labelX : p.x;
           const ly = p.labelY != null ? p.labelY : 3.2;
           const lz = p.labelZ != null ? p.labelZ : p.z;
-          const sp = projectToScreen(lx, ly, lz);
+          const sp = projectToScreen(new THREE.Vector3(lx, ly, lz));
           if (sp && sp.visible) {
-            p.labelEl.style.display = 'flex';
-            p.labelEl.style.transform = `translate3d(${sp.x}px, ${sp.y}px, 0) translate(-50%, -100%)`;
+            p.labelEl.style.display = 'block';
+            p.labelEl.style.left = sp.x + 'px';
+            p.labelEl.style.top = sp.y + 'px';
           } else {
             p.labelEl.style.display = 'none';
           }
@@ -1665,10 +1666,11 @@
         if (labelsHidden || d > 28) {
           s.labelEl.style.display = 'none';
         } else {
-          const sp = projectToScreen(s.x, 3.6, s.z);
+          const sp = projectToScreen(new THREE.Vector3(s.x, 3.6, s.z));
           if (sp && sp.visible) {
-            s.labelEl.style.display = 'flex';
-            s.labelEl.style.transform = `translate3d(${sp.x}px, ${sp.y}px, 0) translate(-50%, -100%)`;
+            s.labelEl.style.display = 'block';
+            s.labelEl.style.left = sp.x + 'px';
+            s.labelEl.style.top = sp.y + 'px';
           } else {
             s.labelEl.style.display = 'none';
           }

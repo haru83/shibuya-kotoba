@@ -37,14 +37,19 @@
   }
 
   const sharedShadowGeo = new THREE.PlaneGeometry(1, 1);
+  const shadowMatCache = {};
   function makeContactShadow(radius, opacity) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: getContactShadowTexture(),
-      transparent: true,
-      opacity: opacity !== undefined ? opacity : 0.85,
-      depthWrite: false
-    });
-    const m = new THREE.Mesh(sharedShadowGeo, mat);
+    const op = opacity !== undefined ? opacity : 0.85;
+    const key = String(Math.round(op * 100));
+    if (!shadowMatCache[key]) {
+      shadowMatCache[key] = new THREE.MeshBasicMaterial({
+        map: getContactShadowTexture(),
+        transparent: true,
+        opacity: op,
+        depthWrite: false
+      });
+    }
+    const m = new THREE.Mesh(sharedShadowGeo, shadowMatCache[key]);
     m.rotation.x = -Math.PI / 2;
     m.scale.set(radius * 2, radius * 2, 1);
     m.position.y = 0.04;

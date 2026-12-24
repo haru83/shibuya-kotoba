@@ -1386,15 +1386,42 @@
 
   // Shared procedural BufferGeometry builder (merges static landmark & street
   // details by material so rich architecture adds minimal draw calls).
-  function createGeoBuilder() {
+  const _tmpCol = new THREE.Color();
+  function hexToRgb(hex) {
+    let h = typeof hex === 'number' ? hex : 0xffffff;
+    if (typeof hex === 'string') {
+      const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+      if (m) h = parseInt(m[1], 16);
+    } else if (hex && typeof hex.getHex === 'function') {
+      h = hex.getHex();
+    } else if (hex && typeof hex.hex === 'number') {
+      h = hex.hex;
+    }
+    if (typeof _tmpCol.setHex === 'function' && typeof _tmpCol.r === 'number') {
+      _tmpCol.setHex(h);
+      return [_tmpCol.r, _tmpCol.g, _tmpCol.b];
+    }
+    return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
+  }
+
+  function createGeoBuilder(withColors) {
     const pos = [];
     const norm = [];
     const uv = [];
+    const col = withColors ? [] : null;
+    let curR = 1, curG = 1, curB = 1;
+
+    function setColor(hex) {
+      if (!withColors) return;
+      const rgb = hexToRgb(hex);
+      curR = rgb[0]; curG = rgb[1]; curB = rgb[2];
+    }
 
     function pushVert(x, y, z, nx, ny, nz, u, v) {
       pos.push(x, y, z);
       norm.push(nx, ny, nz);
       uv.push(u, v);
+      if (col) col.push(curR, curG, curB);
     }
 
     function tri(ax, ay, az, bx, by, bz, cx, cy, cz, ua, va, ub, vb, uc, vc) {
@@ -1490,15 +1517,221 @@
       }
     }
 
+    function sphere(cx, cy, cz, rxR, ryR, rzR, segsW, segsH) {
+      const sw = segsW || 8, sh = segsH || 6;
+      const rx = rxR, ry = ryR !== undefined ? ryR : rxR, rz = rzR !== undefined ? rzR : rxR;
+      for (let j = 0; j < sh; j++) {
+        const t0 = (j / sh) * Math.PI;
+        const t1 = ((j + 1) / sh) * Math.PI;
+        const y0 = Math.cos(t0), r0 = Math.sin(t0);
+        const y1 = Math.cos(t1), r1 = Math.sin(t1);
+        for (let i = 0; i < sw; i++) {
+          const p0 = (i / sw) * Math.PI * 2;
+          const p1 = ((i + 1) / sw) * Math.PI * 2;
+          const a = [cx + Math.cos(p0) * r0 * rx, cy + y0 * ry, cz + Math.sin(p0) * r0 * rz];
+          const b = [cx + Math.cos(p1) * r0 * rx, cy + y0 * ry, cz + Math.sin(p1) * r0 * rz];
+          const c = [cx + Math.cos(p1) * r1 * rx, cy + y1 * ry, cz + Math.sin(p1) * r1 * rz];
+          const d = [cx + Math.cos(p0) * r1 * rx, cy + y1 * ry, cz + Math.sin(p0) * r1 * rz];
+          if (j > 0) tri(a[0], a[1], a[2], c[0], c[1], c[2], b[0], b[1], b[2], 0, 0, 1, 1, 1, 0);
+          if (j < sh - 1) tri(a[0], a[1], a[2], d[0], d[1], d[2], c[0], c[1], c[2], 0, 0, 0, 1, 1, 1);
+        }
+      }
+    }
+
+    function disc(cx, cy, cz, innerR, outerR, segs, doubleSided) {
+      const s = segs || 20;
+      for (let i = 0; i < s; i++) {
+        const a0 = (i / s) * Math.PI * 2;
+        const a1 = ((i + 1) / s) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        if (innerR <= 0.0001) {
+          tri(cx, cy, cz, cx + c1 * outerR, cy, cz + s1 * outerR, cx + c0 * outerR, cy, cz + s0 * outerR, 0.5, 0.5, 1, 0, 0, 0);
+          if (doubleSided) tri(cx, cy, cz, cx + c0 * outerR, cy, cz + s0 * outerR, cx + c1 * outerR, cy, cz + s1 * outerR, 0.5, 0.5, 0, 0, 1, 0);
+        } else {
+          const p0 = [cx + c0 * innerR, cy, cz + s0 * innerR];
+          const p1 = [cx + c0 * outerR, cy, cz + s0 * outerR];
+          const p2 = [cx + c1 * outerR, cy, cz + s1 * outerR];
+          const p3 = [cx + c1 * innerR, cy, cz + s1 * innerR];
+          quad(p0, p3, p2, p1, 0, 0, 1, 1);
+          if (doubleSided) quad(p0, p1, p2, p3, 0, 0, 1, 1);
+        }
+      }
+    }
+
+    function appendGeometry(geo, xform, colorHex, groupIndex) {
+      if (!geo || !geo.attributes || !geo.attributes.position || !geo.attributes.position.array) return;
+      if (colorHex !== undefined) setColor(colorHex);
+      const pArr = geo.attributes.position.array;
+      const nArr = geo.attributes.normal ? geo.attributes.normal.array : null;
+      const uArr = geo.attributes.uv ? geo.attributes.uv.array : null;
+      const idxAttr = geo.index;
+      const sx = (xform && xform.sx !== undefined) ? xform.sx : 1;
+      const sy = (xform && xform.sy !== undefined) ? xform.sy : 1;
+      const sz = (xform && xform.sz !== undefined) ? xform.sz : 1;
+      const tx = (xform && xform.tx) || 0;
+      const ty = (xform && xform.ty) || 0;
+      const tz = (xform && xform.tz) || 0;
+      const ranges = [];
+      if (groupIndex !== undefined && geo.groups && geo.groups.length) {
+        for (const grp of geo.groups) {
+          if (grp.materialIndex === groupIndex) ranges.push([grp.start, grp.start + grp.count]);
+        }
+      } else {
+        const total = idxAttr ? idxAttr.count : pArr.length / 3;
+        ranges.push([0, total]);
+      }
+      for (const [start, end] of ranges) {
+        for (let i = start; i < end; i++) {
+          const vi = idxAttr ? idxAttr.array[i] : i;
+          const p3 = vi * 3;
+          const u2 = vi * 2;
+          const x = pArr[p3] * sx + tx;
+          const y = pArr[p3 + 1] * sy + ty;
+          const z = pArr[p3 + 2] * sz + tz;
+          let nx = nArr ? nArr[p3] : 0;
+          let ny = nArr ? nArr[p3 + 1] : 1;
+          let nz = nArr ? nArr[p3 + 2] : 0;
+          if (nArr && (sx !== 1 || sy !== 1 || sz !== 1)) {
+            nx /= (sx || 1); ny /= (sy || 1); nz /= (sz || 1);
+            const nl = Math.hypot(nx, ny, nz) || 1;
+            nx /= nl; ny /= nl; nz /= nl;
+          }
+          pushVert(x, y, z, nx, ny, nz, uArr ? uArr[u2] : 0, uArr ? uArr[u2 + 1] : 0);
+        }
+      }
+    }
+
     function toGeometry() {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(norm), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      if (col) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+      if (geo.computeBoundingSphere) geo.computeBoundingSphere();
       return geo;
     }
 
-    return { box, uvBox, uvPanel, cyl, quad, tri, toGeometry, get empty() { return pos.length === 0; } };
+    return {
+      setColor, box, uvBox, uvPanel, cyl, sphere, disc, quad, tri, appendGeometry, toGeometry,
+      get empty() { return pos.length === 0; }
+    };
+  }
+
+  function createLineBuilder() {
+    const pos = [];
+    function appendEdges(edgesGeo) {
+      if (!edgesGeo || !edgesGeo.attributes || !edgesGeo.attributes.position || !edgesGeo.attributes.position.array) return;
+      const arr = edgesGeo.attributes.position.array;
+      for (let i = 0; i < arr.length; i++) pos.push(arr[i]);
+    }
+    function toGeometry() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+      return geo;
+    }
+    return { appendEdges, toGeometry, get empty() { return pos.length === 0; } };
+  }
+
+  // Packed canvas texture atlas builder (keeps all generated atlases <= 512x512).
+  function createGridAtlas(width, height, cols, rows) {
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    const g = c.getContext('2d');
+    const cellW = width / cols;
+    const cellH = height / rows;
+    const padU = 1 / width;
+    const padV = 1 / height;
+    let nextSlot = 0;
+    const slotCache = new Map();
+    function alloc(key, drawFn) {
+      if (key && slotCache.has(key)) return slotCache.get(key);
+      const idx = Math.min(nextSlot++, cols * rows - 1);
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x0 = col * cellW;
+      const y0 = row * cellH;
+      g.save();
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x0 + cellW, y0);
+      g.lineTo(x0 + cellW, y0 + cellH);
+      g.lineTo(x0, y0 + cellH);
+      g.closePath();
+      g.clip();
+      g.translate(x0, y0);
+      drawFn(g, cellW, cellH);
+      g.restore();
+      const uv = [
+        col / cols + padU,
+        1 - (row + 1) / rows + padV,
+        (col + 1) / cols - padU,
+        1 - row / rows - padV
+      ];
+      if (key) slotCache.set(key, uv);
+      return uv;
+    }
+    function toTexture() {
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    return { alloc, toTexture, get count() { return nextSlot; } };
+  }
+
+  function drawCozySignInRect(g, w, h, title, sub, accentHex) {
+    g.fillStyle = '#fffdf7';
+    g.fillRect(0, 0, w, h);
+    const barH = Math.max(4, Math.round(h * 0.13));
+    g.fillStyle = accentHex || '#ff6b8b';
+    g.fillRect(0, 0, w, barH);
+    g.fillRect(0, h - barH, w, barH);
+    g.strokeStyle = '#3b2f2f';
+    g.lineWidth = Math.max(3, Math.round(h * 0.045));
+    g.strokeRect(2, 2, w - 4, h - 4);
+    g.fillStyle = '#2d2424';
+    g.font = `900 ${Math.round(h * 0.30)}px "Hiragino Sans", "Noto Sans JP", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(title, w * 0.5, h * 0.46, w * 0.88);
+    g.fillStyle = accentHex || '#ff6b8b';
+    g.font = `900 ${Math.round(h * 0.14)}px sans-serif`;
+    g.fillText(sub || 'SHIBUYA TOWN', w * 0.5, h * 0.75, w * 0.88);
+  }
+
+  function drawVerticalSignInRect(g, w, h, chars, bgHex, fgHex) {
+    g.fillStyle = bgHex || '#fffdf7';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#3b2f2f';
+    g.lineWidth = Math.max(2, Math.round(w * 0.06));
+    g.strokeRect(2, 2, w - 4, h - 4);
+    g.fillStyle = fgHex || '#2d2424';
+    const arr = Array.from(chars || '渋谷').slice(0, 5);
+    const fontSize = Math.max(12, Math.round(Math.min(w * 0.58, (h * 0.84) / Math.max(1, arr.length))));
+    g.font = `900 ${fontSize}px "Hiragino Sans", "Noto Sans JP", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const step = (h * 0.86) / Math.max(1, arr.length);
+    arr.forEach((ch, idx) => {
+      g.fillText(ch, w * 0.5, h * 0.07 + step * (idx + 0.5));
+    });
+  }
+
+  function drawSubwayExitInRect(g, w, h) {
+    g.fillStyle = '#16a34a';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffffff';
+    g.fillRect(4, 4, w - 8, Math.round(h * 0.30));
+    g.fillStyle = '#15803d';
+    g.font = `900 ${Math.round(h * 0.20)}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('METRO EXIT A8', w * 0.5, Math.round(h * 0.19), w - 12);
+    g.fillStyle = '#ffffff';
+    g.font = `900 ${Math.round(h * 0.34)}px "Hiragino Sans", "Noto Sans JP", sans-serif`;
+    g.fillText('渋谷駅 地下出口', w * 0.5, Math.round(h * 0.68), w - 12);
   }
 
   function makeCozySignTexture(title, sub, accentHex) {
@@ -1506,22 +1739,7 @@
     c.width = 512;
     c.height = 220;
     const g = c.getContext('2d');
-    g.fillStyle = '#fffdf7';
-    g.fillRect(0, 0, 512, 220);
-    g.fillStyle = accentHex || '#ff6b8b';
-    g.fillRect(0, 0, 512, 28);
-    g.fillRect(0, 192, 512, 28);
-    g.strokeStyle = '#3b2f2f';
-    g.lineWidth = 10;
-    g.strokeRect(5, 5, 502, 210);
-    g.fillStyle = '#2d2424';
-    g.font = '900 58px "Hiragino Sans", "Noto Sans JP", sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(title, 256, 102, 460);
-    g.fillStyle = accentHex || '#ff6b8b';
-    g.font = '900 24px sans-serif';
-    g.fillText(sub || 'SHIBUYA TOWN', 256, 162, 460);
+    drawCozySignInRect(g, 512, 220, title, sub, accentHex);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -2152,43 +2370,41 @@
     buildFashionTurret(-79.5, -24.5, 5.4, 23.0);
 
     // 3) East Stacked Offset Glass-Curtain Tower (exact existing footprint/collider at 96, 24)
+    // Reuses shared archetype facade materials & merges strata geometry to save textures/draws!
     const hikarie = new THREE.Group();
     hikarie.position.set(96, 0, 24);
-    const hikGlassTex1 = createArchetypeFacadeTexture('glass_tower', '#dbeafe', '#0284c7', '#7dd3fc', false);
-    hikGlassTex1.repeat.set(0.14, 0.14);
-    const hikGlassTex2 = createArchetypeFacadeTexture('modern_terrace', '#fef3c7', '#f59e0b', '#93c5fd', false);
-    hikGlassTex2.repeat.set(0.14, 0.14);
-    const hikMatCool = new THREE.MeshToonMaterial({ map: hikGlassTex1, gradientMap: Toon.getToonGradient() });
-    const hikMatWarm = new THREE.MeshToonMaterial({ map: hikGlassTex2, gradientMap: Toon.getToonGradient() });
-    const hikRoof = Toon.toonMat(0x94a3b8);
+    const hikMatCool = (buildingMatPairs.glass_tower && buildingMatPairs.glass_tower.dayMat)
+      || new THREE.MeshToonMaterial({ map: createArchetypeFacadeTexture('glass_tower', '#dbeafe', '#0284c7', '#7dd3fc', false), gradientMap: Toon.getToonGradient() });
+    const hikMatWarm = (buildingMatPairs.modern_terrace && buildingMatPairs.modern_terrace.dayMat)
+      || new THREE.MeshToonMaterial({ map: createArchetypeFacadeTexture('modern_terrace', '#fef3c7', '#f59e0b', '#93c5fd', false), gradientMap: Toon.getToonGradient() });
     const strata = [
-      { w: 18.5, h: 8.5, d: 16.5, ox: 0, oz: 0, mat: hikMatCool, band: 0x0284c7 },
-      { w: 15.5, h: 7.5, d: 14.5, ox: -2.2, oz: -1.4, mat: hikMatCool, band: 0x38bdf8 },
-      { w: 13.5, h: 7.0, d: 13.5, ox: 1.8, oz: 1.6, mat: hikMatWarm, band: 0xf59e0b },
-      { w: 10.5, h: 6.0, d: 10.5, ox: -0.6, oz: 0.4, mat: hikMatCool, band: 0x7fa8bc }
+      { w: 18.5, h: 8.5, d: 16.5, ox: 0, oz: 0, warm: false },
+      { w: 15.5, h: 7.5, d: 14.5, ox: -2.2, oz: -1.4, warm: false },
+      { w: 13.5, h: 7.0, d: 13.5, ox: 1.8, oz: 1.6, warm: true },
+      { w: 10.5, h: 6.0, d: 10.5, ox: -0.6, oz: 0.4, warm: false }
     ];
     let cy = 0;
-    const hikBandGeo = createGeoBuilder();
-    const hikTerraceGeo = createGeoBuilder();
+    const hikCoolGeo = createGeoBuilder(true);
+    const hikWarmGeo = createGeoBuilder(true);
+    const hikAccentGeo = createGeoBuilder(true);
+    hikCoolGeo.setColor(0xffffff);
+    hikWarmGeo.setColor(0xffffff);
     for (const st of strata) {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(st.w, st.h, st.d),
-        [st.mat, st.mat, hikRoof, hikRoof, st.mat, st.mat]
-      );
-      Toon.addOutline(box, 1.015, 0x3b2f2f);
-      box.position.set(st.ox, cy + st.h / 2, st.oz);
-      hikBandGeo.box(st.ox, cy + st.h - 0.32, st.oz, st.w + 0.25, 0.5, st.d + 0.25);
-      hikTerraceGeo.box(st.ox, cy + 0.25, st.oz, st.w + 0.16, 0.28, st.d + 0.16);
-      hikarie.add(box);
+      const targetGeo = st.warm ? hikWarmGeo : hikCoolGeo;
+      targetGeo.box(st.ox, cy + st.h / 2, st.oz, st.w, st.h, st.d, 0, 0, 0, 1.0);
+      hikAccentGeo.setColor(0x38bdf8);
+      hikAccentGeo.box(st.ox, cy + st.h - 0.32, st.oz, st.w + 0.25, 0.5, st.d + 0.25);
+      hikAccentGeo.setColor(0xfff3c4);
+      hikAccentGeo.box(st.ox, cy + 0.25, st.oz, st.w + 0.16, 0.28, st.d + 0.16);
       cy += st.h;
     }
     hikarie.add(
-      new THREE.Mesh(hikBandGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })),
-      new THREE.Mesh(hikTerraceGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }))
+      new THREE.Mesh(hikCoolGeo.toGeometry(), hikMatCool),
+      new THREE.Mesh(hikWarmGeo.toGeometry(), hikMatWarm),
+      new THREE.Mesh(hikAccentGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }))
     );
     const hikSignTex = makeCozySignTexture('渋谷東タワー', 'SHIBUYA EAST TOWER', '#0284c7');
     const hikSign = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.5, 0.45), new THREE.MeshBasicMaterial({ map: hikSignTex }));
-    Toon.addOutline(hikSign, 1.03, 0x1e293b);
     hikSign.position.set(-0.6, cy + 1.5, 5.2);
     hikSign.rotation.y = -0.35;
     hikarie.add(hikSign);
@@ -2743,39 +2959,56 @@
     minimapBaseCanvas = renderMapCanvas(osm, 512, 'radar');
     fullMapBaseCanvas = renderMapCanvas(osm, 640, 'fullmap');
 
-    // 2) Extrude 163 Real OSM Buildings with 6 Distinct Tokyo Architectural Archetypes + Rooftop Details!
+    // 2) Extrude Real OSM Buildings with 6 Distinct Tokyo Architectural Archetypes
+    // Merged by archetype + vertex-colored roofs/parapets/rooftops/gates so the
+    // entire city skyline renders in ~15 draw calls instead of ~850!
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x4a3f3a, transparent: true, opacity: 0.42 });
 
-    // Pre-build Day/Night material pairs per (district × archetype)
-    for (const [dKey, pal] of Object.entries(DISTRICT_PALETTE)) {
-      for (const arch of ARCHETYPES) {
-        const pairKey = `${dKey}_${arch}`;
-        const dayTex = createArchetypeFacadeTexture(arch, pal.wall, pal.accentHex, pal.win, false);
-        const nightTex = createArchetypeFacadeTexture(arch, '#2b444a', pal.accentHex, '#20343a', true);
-        const roofCol = arch === 'traditional_machiya' ? 0x334155
-          : arch === 'glass_tower' ? 0x94a3b8
-          : arch === 'brick_boutique' ? 0xc26d53
-          : arch === 'modern_terrace' ? 0xe5e0d8
-          : pal.roof;
-        buildingMatPairs[pairKey] = {
-          dayMat: new THREE.MeshToonMaterial({ map: dayTex, gradientMap: Toon.getToonGradient() }),
-          nightMat: new THREE.MeshToonMaterial({ map: nightTex, gradientMap: Toon.getToonGradient() }),
-          roofMat: Toon.toonMat(roofCol),
-          meshes: []
-        };
-      }
+    // Pre-build 6 shared archetype day materials (night textures built lazily on first night switch)
+    const archDefaults = {
+      glass_tower:         { wall: '#dbeafe', accent: '#0284c7', win: '#7dd3fc' },
+      tokyo_pencil:        { wall: '#f8f4ec', accent: '#e07a5f', win: '#9fcddd' },
+      brick_boutique:      { wall: '#e09f7d', accent: '#c26d53', win: '#8ecae6' },
+      modern_terrace:      { wall: '#faf7f0', accent: '#f59e0b', win: '#9fcddd' },
+      traditional_machiya: { wall: '#7f5539', accent: '#8d6346', win: '#fff3c4' },
+      department_grand:    { wall: '#f3ead8', accent: '#e9c46a', win: '#98c1d9' }
+    };
+    const wallBuilders = {};
+    for (const arch of ARCHETYPES) {
+      const def = archDefaults[arch] || archDefaults.tokyo_pencil;
+      const dayTex = createArchetypeFacadeTexture(arch, def.wall, def.accent, def.win, false);
+      buildingMatPairs[arch] = {
+        arch,
+        def,
+        dayMat: new THREE.MeshToonMaterial({ map: dayTex, gradientMap: Toon.getToonGradient(), vertexColors: true }),
+        nightMat: null,
+        meshes: []
+      };
+      wallBuilders[arch] = createGeoBuilder(true);
     }
 
+    const roofAndTrimGeo = createGeoBuilder(true);
+    const edgesBuilder = createLineBuilder();
+    const worldSolidGeo = createGeoBuilder(true);
+    const worldBasicGeo = createGeoBuilder(true);
+    const worldGlassGeo = createGeoBuilder(true);
+    const worldSignGeo = createGeoBuilder(false);
+    const worldSignAtlas = createGridAtlas(512, 512, 2, 9);
+    const terraceHedges = [];
+
+    const addWorldSign = (key, title, sub, accentHex, cx, cy, cz, w, h, d, ry, customDraw) => {
+      const uv = worldSignAtlas.alloc(key, (g, cw, ch) => {
+        if (customDraw) customDraw(g, cw, ch);
+        else drawCozySignInRect(g, cw, ch, title, sub, accentHex);
+      });
+      if (d > 0.01) worldSignGeo.uvBox(cx, cy, cz, w, h, d, 0, ry || 0, 0, uv[0], uv[1], uv[2], uv[3]);
+      else worldSignGeo.uvPanel(cx, cy, cz, w, h, 0, ry || 0, 0, uv[0], uv[1], uv[2], uv[3], true);
+    };
+
     const Assets = window.ShibuyaAssets;
-    const vertWords = ['渋谷', '喫茶', '書店', '音楽', '居酒屋', '花屋', '時計', '定食', '写真', '洋菓子'];
-    const vertCols = [
-      ['#fffdf7', '#e63946'], ['#fef3c7', '#b45309'], ['#e0f2fe', '#0284c7'],
-      ['#fce7f3', '#db2777'], ['#dcfce7', '#15803d'], ['#ede9fe', '#6d28d9']
-    ];
     let signCount = 0;
     let waterTankCount = 0;
     let acUnitCount = 0;
-    let vertSignCount = 0;
 
     for (let bi = 0; bi < activeBuildings.length; bi++) {
       const b = activeBuildings[bi];
@@ -2786,23 +3019,16 @@
       shape.closePath();
 
       const dKey = DISTRICT_PALETTE[b.district] ? b.district : 'scramble';
+      const pal = DISTRICT_PALETTE[dKey];
       const arch = pickArchetype(b);
-      const pair = buildingMatPairs[`${dKey}_${arch}`];
       const bw = b.bbox[2] - b.bbox[0];
       const bd = b.bbox[3] - b.bbox[1];
       const minDim = Math.min(bw, bd);
 
-      // Tiny Scramble Plaza OSM structures -> Detailed Tokyo Metro Glass Subway Entrances (with Stairs, Railings & Sign)!
+      // Tiny Scramble Plaza OSM structures -> Detailed Tokyo Metro Glass Subway Entrances (batched!)
       const isSubwayKiosk = minDim < 5.5 && Math.max(bw, bd) < 10.5 && Math.hypot(b.cx, b.cz) < 34;
       if (isSubwayKiosk) {
         const kH = 2.45;
-        // Align the visual box to the footprint's long axis instead of
-        // the world axes: these OSM polygons sit 5-9° off-axis, so the
-        // old axis-aligned glass box stuck out past the collision
-        // polygon at the corners (26-34% of its area was walk-through,
-        // user feedback 2026-12-21) while polygon corners were
-        // invisible walls. Project the footprint onto its long axis
-        // and register a collider for the exact visual box as well.
         let longAng = 0, longLen = -1;
         for (let i = 0; i < b.pts.length; i++) {
           const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
@@ -2822,114 +3048,92 @@
         const kd = (vMax - vMin) * 0.98;
         const kcx = b.cx + ux * (uMin + uMax) / 2 + vx * (vMin + vMax) / 2;
         const kcz = b.cz + uz * (uMin + uMax) / 2 + vz * (vMin + vMax) / 2;
-        // THREE rotation.y: local +x maps to world (cos, -sin), so the
-        // long axis (angle longAng in xz) needs yaw = -longAng.
         const yaw = -longAng;
-        const subGroup = new THREE.Group();
-        subGroup.position.set(kcx, 0, kcz);
-        subGroup.rotation.y = yaw;
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const kPt = (lx, ly, lz) => [kcx + lx * cosY + lz * sinY, ly, kcz - lx * sinY + lz * cosY];
         addStaticCollider({ type: 'box', x: kcx, z: kcz, w: kw, d: kd, yaw, label: 'subway kiosk' });
-        // Dark recessed stairwell opening + glazed side walls + steel corner posts
-        const darkCore = new THREE.Mesh(new THREE.BoxGeometry(kw - 0.35, kH - 0.35, kd - 0.35), Toon.toonMat(0x1e293b));
-        darkCore.position.y = (kH - 0.35) / 2;
-        const glassShell = new THREE.Mesh(
-          new THREE.BoxGeometry(kw, kH - 0.2, kd),
-          new THREE.MeshToonMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55, gradientMap: Toon.getToonGradient() })
-        );
-        glassShell.position.y = (kH - 0.2) / 2;
-        const roofSlab = Toon.makeOutlinedMesh(new THREE.BoxGeometry(kw + 0.35, 0.38, kd + 0.35), 0x16a34a, {}, 1.03);
-        roofSlab.position.y = kH;
+
+        worldSolidGeo.setColor(0x1e293b);
+        worldSolidGeo.box(kcx, (kH - 0.35) / 2, kcz, kw - 0.35, kH - 0.35, kd - 0.35, 0, yaw, 0);
+        worldGlassGeo.setColor(0xbae6fd);
+        worldGlassGeo.box(kcx, (kH - 0.2) / 2, kcz, kw, kH - 0.2, kd, 0, yaw, 0);
+        worldSolidGeo.setColor(0x16a34a);
+        worldSolidGeo.box(kcx, kH, kcz, kw + 0.35, 0.38, kd + 0.35, 0, yaw, 0);
+        worldSolidGeo.setColor(0x475569);
         for (const px of [-kw * 0.48, 0, kw * 0.48]) {
           for (const pz of [-kd * 0.48, kd * 0.48]) {
-            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, kH, 8), Toon.toonMat(0x475569));
-            post.position.set(px, kH / 2, pz);
-            subGroup.add(post);
+            const [wx, wy, wz] = kPt(px, kH / 2, pz);
+            worldSolidGeo.cyl(wx, wy, wz, 0.07, 0.07, kH, 6);
           }
         }
-        const subTex = makeSubwayExitSignTex();
-        const subSign = new THREE.Mesh(new THREE.BoxGeometry(Math.min(kw * 0.78, 3.6), 0.92, 0.16), new THREE.MeshBasicMaterial({ map: subTex }));
-        Toon.addOutline(subSign, 1.04, 0x0f172a);
-        subSign.position.set(0, kH + 0.62, kd * 0.46);
-        subGroup.add(darkCore, glassShell, roofSlab, subSign);
-        worldGroup.add(subGroup);
+        const [sx, sy, sz] = kPt(0, kH + 0.62, kd * 0.46);
+        addWorldSign('subway_exit', '', '', '#16a34a', sx, sy, sz, Math.min(kw * 0.78, 3.6), 0.92, 0.16, yaw, drawSubwayExitInRect);
         continue;
       }
 
       // Varied building heights per archetype so skyline has rich natural rhythm!
-      // Infra / concourse outlines render as low podiums instead of blocks.
       const hBoost = arch === 'glass_tower' ? 3.5 : arch === 'traditional_machiya' ? -2.0 : 0;
       const h = b._podiumH || Math.min(23, Math.max(6.2, b.h * 0.52 + hBoost));
       const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
 
-      const mesh = new THREE.Mesh(geo, [pair.roofMat, pair.dayMat]);
-      worldGroup.add(mesh);
-      pair.meshes.push(mesh);
-      allBuildingMeshes.push(mesh);
+      const roofCol = arch === 'traditional_machiya' ? 0x334155
+        : arch === 'glass_tower' ? 0x94a3b8
+        : arch === 'brick_boutique' ? 0xc26d53
+        : arch === 'modern_terrace' ? 0xe5e0d8
+        : pal.roof;
+      const wallTint = arch === 'tokyo_pencil' ? pal.wall : 0xffffff;
+      roofAndTrimGeo.appendGeometry(geo, null, roofCol, 0);
+      wallBuilders[arch].appendGeometry(geo, null, wallTint, 1);
 
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), edgeMat);
-      worldGroup.add(edges);
+      const edgesGeo = new THREE.EdgesGeometry(geo, 35);
+      edgesBuilder.appendEdges(edgesGeo);
+      if (edgesGeo.dispose) edgesGeo.dispose();
+      if (geo.dispose) geo.dispose();
 
-      // Architectural Parapet / Cornice Trim. Scaled out by a 0.16m lip
-      // about the centroid so its walls are never coplanar with the facade
-      // below (the old same-footprint extrusion z-fought along every wall).
+      // Architectural Parapet / Cornice Trim merged into roofAndTrimGeo
       if (!b._podiumH) {
         const trimGeo = new THREE.ExtrudeGeometry(shape, { depth: arch === 'traditional_machiya' ? 0.7 : 0.48, bevelEnabled: false });
         trimGeo.rotateX(-Math.PI / 2);
         const trimColor = arch === 'traditional_machiya' ? 0x1e293b
           : arch === 'department_grand' ? 0xe9c46a
-          : DISTRICT_PALETTE[dKey].accent;
-        const trim = new THREE.Mesh(trimGeo, Toon.toonMat(trimColor));
+          : pal.accent;
         const lipX = 1 + 0.32 / Math.max(bw, 1);
         const lipZ = 1 + 0.32 / Math.max(bd, 1);
-        trim.scale.set(lipX, 1, lipZ);
-        trim.position.set(b.cx * (1 - lipX), h - 0.06, b.cz * (1 - lipZ));
-        worldGroup.add(trim);
+        roofAndTrimGeo.appendGeometry(trimGeo, {
+          sx: lipX, sy: 1, sz: lipZ,
+          tx: b.cx * (1 - lipX), ty: h - 0.06, tz: b.cz * (1 - lipZ)
+        }, trimColor);
+        if (trimGeo.dispose) trimGeo.dispose();
       } else {
-        // Podiums are solid low blocks: a hedge rail along the top edge
-        // makes "low wall you cannot climb" read intentionally.
-        const hedgeMat = Toon.toonMat(0x40916c);
+        worldSolidGeo.setColor(0x40916c);
         for (let i = 0; i < b.pts.length; i++) {
           const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
           const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
           if (len < 1.2) continue;
-          const hedge = new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.5), hedgeMat);
-          hedge.position.set((a[0] + c[0]) / 2, h + 0.27, (a[1] + c[1]) / 2);
-          hedge.rotation.y = Math.atan2(-(c[1] - a[1]), c[0] - a[0]);
-          worldGroup.add(hedge);
+          worldSolidGeo.box((a[0] + c[0]) / 2, h + 0.27, (a[1] + c[1]) / 2, len, 0.55, 0.5, 0, Math.atan2(-(c[1] - a[1]), c[0] - a[0]), 0);
         }
       }
 
-      // Rooftop Architectural Silhouettes (skip JR Station building 155538676 so JR rooftop crown never clips!)
-      // Every rooftop box is corner-checked against the real footprint at an
-      // interior anchor point, shrunk until it fits, or skipped — concave
-      // footprints used to leave box corners hanging over the street.
+      // Rooftop Architectural Silhouettes (batched into worldSolidGeo / wallBuilders / terraceHedges!)
       if (minDim > 5.5 && b.id !== 155538676 && !b._podiumH) {
         const [ax, az, anchorClear] = roofAnchor(b);
         if (arch === 'traditional_machiya') {
           const fit = fitRoofBox(b, ax, az, Math.min(bw * 0.56, 9.0), Math.min(bd * 0.56, 9.0));
           if (fit) {
-            const ridge = Toon.makeOutlinedMesh(new THREE.BoxGeometry(fit[0], 1.15, fit[1]), 0x1e293b, {}, 1.03);
-            ridge.position.set(ax, h + 0.58, az);
-            worldGroup.add(ridge);
+            worldSolidGeo.setColor(0x1e293b);
+            worldSolidGeo.box(ax, h + 0.58, az, fit[0], 1.15, fit[1]);
             if (roofBoxFits(b, ax, az, fit[0] * 0.85, 0.45)) {
-              const capBeam = Toon.makeOutlinedMesh(new THREE.BoxGeometry(fit[0] * 0.85, 0.32, 0.45), 0x475569, {}, 1.04);
-              capBeam.position.set(ax, h + 1.28, az);
-              worldGroup.add(capBeam);
+              worldSolidGeo.setColor(0x475569);
+              worldSolidGeo.box(ax, h + 1.28, az, fit[0] * 0.85, 0.32, 0.45);
             }
           }
         } else if ((arch === 'glass_tower' || arch === 'department_grand') && minDim > 11.0) {
-          // Compact louvered mechanical penthouse (textured with architectural facade, never a blank beige box!)
           const fit = fitRoofBox(b, ax, az, Math.min(bw * 0.34, 6.4), Math.min(bd * 0.34, 6.4));
           if (fit) {
             const ph = 1.85;
-            const pent = new THREE.Mesh(
-              new THREE.BoxGeometry(fit[0], ph, fit[1]),
-              [pair.dayMat, pair.dayMat, pair.roofMat, pair.roofMat, pair.dayMat, pair.dayMat]
-            );
-            Toon.addOutline(pent, 1.02, 0x3b2f2f);
-            pent.position.set(ax, h + ph / 2, az);
-            worldGroup.add(pent);
+            wallBuilders[arch].setColor(0xffffff);
+            wallBuilders[arch].box(ax, h + ph / 2, az, fit[0], ph, fit[1], 0, 0, 0, 1.0);
             if (Assets && acUnitCount < 42 && bi % 2 === 0 && roofBoxFits(b, ax + fit[0] * 0.18, az, 1.6, 1.6)) {
               acUnitCount++;
               Assets.mount('prop_ac_unit', worldGroup, { x: ax + fit[0] * 0.18, y: h + ph, z: az, rotY: (bi % 4) * 1.57, scale: 0.95 });
@@ -2938,11 +3142,9 @@
         } else if (arch === 'modern_terrace') {
           const fit = fitRoofBox(b, ax, az, Math.min(bw * 0.42, 6.2), Math.min(bd * 0.42, 6.2));
           if (fit && anchorClear >= 0.8) {
-            const planter = Toon.makeOutlinedMesh(new THREE.BoxGeometry(fit[0], 0.65, fit[1]), 0xb08968, {}, 1.04);
-            planter.position.set(ax, h + 0.33, az);
-            const hedge = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(1.2, 1), bi % 2 === 0 ? 0x74c69d : 0xffb7c5, {}, 1.04);
-            hedge.position.set(ax, h + 1.35, az);
-            worldGroup.add(planter, hedge);
+            worldSolidGeo.setColor(0xb08968);
+            worldSolidGeo.box(ax, h + 0.33, az, fit[0], 0.65, fit[1]);
+            terraceHedges.push({ x: ax, y: h + 1.35, z: az, hex: bi % 2 === 0 ? 0x74c69d : 0xffb7c5 });
           }
         } else if (Assets && waterTankCount < 38 && (bi % 2 === 0) && anchorClear >= 1.15) {
           waterTankCount++;
@@ -2959,7 +3161,7 @@
         }
       }
 
-      // Grounded Rooftop Building Signs (skip QFRONT & SHIBUYA 109 so ZERO crown collisions!)
+      // Grounded Rooftop Building Signs (batched into worldSignAtlas + worldSolidGeo!)
       if ((b.landmark || (b.name && h >= 14)) && signCount < 8 && minDim > 8.5 && !b._podiumH && b.name !== 'QFRONT' && b.name !== 'SHIBUYA 109') {
         const [ax, az] = roofAnchor(b);
         const ang = Math.atan2(-ax, -az);
@@ -2967,92 +3169,102 @@
         if (!roofBoxFits(b, ax, az, w, 0.9, ang)) w *= 0.72;
         if (roofBoxFits(b, ax, az, w, 0.9, ang)) {
           signCount++;
-          const pal = DISTRICT_PALETTE[dKey];
           const roofLabels = ['渋谷タワー', 'ファッション', '音楽館', 'カフェビル', '渋谷プラザ', '書店ビル', 'グルメ館', 'カラオケ'];
           const label = roofLabels[(signCount - 1) % roofLabels.length];
-          const signTex = makeCozySignTexture(label, 'SHIBUYA DISTRICT', pal.accentHex);
           const sh = w * 0.36;
-          const roofSign = new THREE.Mesh(
-            new THREE.BoxGeometry(w, sh, 0.32),
-            new THREE.MeshBasicMaterial({ map: signTex })
-          );
-          Toon.addOutline(roofSign, 1.03, 0x2d2424);
-          // Clear the rooftop structure sharing this anchor (machiya
-          // ridge top h+1.44, penthouse h+1.85, terrace hedge ~h+2.55):
-          // the sign bottom sits above all of them on full-height struts
-          // instead of intersecting the ridge/penthouse.
           const baseY = h + 2.75;
-          roofSign.position.set(ax, baseY + sh * 0.5, az);
-          roofSign.rotation.y = ang;
+          addWorldSign('roof_' + signCount, label, 'SHIBUYA DISTRICT', pal.accentHex, ax, baseY + sh * 0.5, az, w, sh, 0.32, ang);
+          worldSolidGeo.setColor(0x475569);
           for (const sx of [-w * 0.34, w * 0.34]) {
             const strutH = baseY - h + 0.2;
-            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, strutH, 8), Toon.toonMat(0x475569));
-            strut.position.set(ax + Math.cos(ang) * sx, h + strutH * 0.5, az - Math.sin(ang) * sx);
-            worldGroup.add(strut);
+            worldSolidGeo.cyl(ax + Math.cos(ang) * sx, h + strutH * 0.5, az - Math.sin(ang) * sx, 0.12, 0.14, strutH, 6);
           }
-          worldGroup.add(roofSign);
         }
       }
+    }
+
+    // Flush merged building walls (6 draw calls), merged roofs+parapets (1 draw call), merged edges (1 draw call)
+    const roofTrimMesh = new THREE.Mesh(
+      roofAndTrimGeo.toGeometry(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: Toon.getToonGradient() })
+    );
+    worldGroup.add(roofTrimMesh);
+    allBuildingMeshes.push(roofTrimMesh);
+
+    for (const arch of ARCHETYPES) {
+      const pair = buildingMatPairs[arch];
+      const wb = wallBuilders[arch];
+      const wallMesh = new THREE.Mesh(wb.toGeometry(), pair.dayMat);
+      worldGroup.add(wallMesh);
+      pair.meshes.push(wallMesh);
+      allBuildingMeshes.push(wallMesh);
+    }
+
+    worldGroup.add(new THREE.LineSegments(edgesBuilder.toGeometry(), edgeMat));
+
+    if (terraceHedges.length) {
+      const hInst = new THREE.InstancedMesh(
+        new THREE.DodecahedronGeometry(1.2, 0),
+        Toon.toonMat(0xffffff),
+        terraceHedges.length
+      );
+      const dummy = new THREE.Object3D();
+      const tmpC = new THREE.Color();
+      terraceHedges.forEach((th, idx) => {
+        dummy.position.set(th.x, th.y, th.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        hInst.setMatrixAt(idx, dummy.matrix);
+        tmpC.setHex(th.hex);
+        hInst.setColorAt(idx, tmpC);
+      });
+      hInst.instanceMatrix.needsUpdate = true;
+      if (hInst.instanceColor) hInst.instanceColor.needsUpdate = true;
+      worldGroup.add(hInst);
     }
 
     // 2.5) Mount Iconic Shibuya Architectural Hero Landmarks (Scramble Amphitheatre, Station Viaduct & Train, Center Gai Shop Row)
     buildHeroLandmarks(worldGroup);
     buildCenterGaiDetail(worldGroup);
 
-    // 2.6) 神宮通り arcade over the corridor cut through block 355250634:
-    // a bridge slab + sign spanning the gap so the avenue reads as a
-    // covered arcade, with columns (colliders) at the gap corners.
+    // 2.6) 神宮通り arcade over the corridor cut through block 355250634 (batched!)
     {
-      const bridge = Toon.makeOutlinedMesh(new THREE.BoxGeometry(11.6, 4.6, 30.5), 0xf3e5cf, {}, 1.01);
-      bridge.position.set(1.0, 7.6, 81.5);
-      const arcadeSignTex = makeCozySignTexture('神宮通り', 'JINGU-DORI ARCADE', '#e07a5f');
-      const arcadeSign = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.7, 0.35),
-        new THREE.MeshBasicMaterial({ map: arcadeSignTex }));
-      Toon.addOutline(arcadeSign, 1.03, 0x3b2f2f);
-      arcadeSign.position.set(1.0, 5.1, 66.1);
-      const arcadeSign2 = arcadeSign.clone();
-      arcadeSign2.position.z = 96.9;
-      arcadeSign2.rotation.y = Math.PI;
-      worldGroup.add(bridge, arcadeSign, arcadeSign2);
+      worldSolidGeo.setColor(0xf3e5cf);
+      worldSolidGeo.box(1.0, 7.6, 81.5, 11.6, 4.6, 30.5);
+      addWorldSign('jingu_arcade', '神宮通り', 'JINGU-DORI ARCADE', '#e07a5f', 1.0, 5.1, 66.1, 8.6, 1.7, 0.35, 0);
+      addWorldSign('jingu_arcade', '神宮通り', 'JINGU-DORI ARCADE', '#e07a5f', 1.0, 5.1, 96.9, 8.6, 1.7, 0.35, Math.PI);
+      worldSolidGeo.setColor(0xe07a5f);
       for (const [px, pz] of [[-4.2, 67.2], [6.2, 67.2], [-4.2, 95.8], [6.2, 95.8]]) {
-        const col = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.34, 0.4, 5.4, 10), 0xe07a5f, {}, 1.05);
-        col.position.set(px, 2.7, pz);
-        worldGroup.add(col);
+        worldSolidGeo.cyl(px, 2.7, pz, 0.34, 0.4, 5.4, 8);
         addStaticCollider({ type: 'circle', x: px, z: pz, r: 0.32, label: 'arcade column' });
       }
     }
 
-    // 2.7) Hikarie plaza slab + hedges on the restored station footprint.
+    // 2.7) Hikarie plaza slab + hedges on the restored station footprint (batched!)
     {
-      const slab = Toon.makeOutlinedMesh(new THREE.BoxGeometry(24, 0.45, 22), 0xe9dcc0, {}, 1.01);
-      slab.position.set(96, 0.22, 24);
-      worldGroup.add(slab);
+      worldSolidGeo.setColor(0xe9dcc0);
+      worldSolidGeo.box(96, 0.22, 24, 24, 0.45, 22);
+      worldSolidGeo.setColor(0x40916c);
       for (const hx of [88.5, 103.5]) {
-        const hedge = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.5, 0.9, 0.8), 0x40916c, {}, 1.03);
-        hedge.position.set(hx, 0.9, 34.6);
-        worldGroup.add(hedge);
+        worldSolidGeo.box(hx, 0.9, 34.6, 6.5, 0.9, 0.8);
         addStaticCollider({ type: 'box', x: hx, z: 34.6, w: 6.5, d: 0.8, yaw: 0, label: 'hikarie hedge' });
       }
     }
 
-    // 2.8) Boundary hedge ring at the player limit (±169): the map edge
-    // is a planted border with posts, not an invisible wall in front of
-    // painted roads and white skyline boxes.
+    // 2.8) Boundary hedge ring at the player limit (±169)
     {
       const bound = halfSize - 6 + 0.65;
-      const hedgeMat = Toon.toonMat(0x2f7d4f);
-      const postMat = Toon.toonMat(0x8d6346);
+      worldSolidGeo.setColor(0x2f7d4f);
       for (const [x, z, w, d] of [
         [0, -bound, bound * 2 + 1.4, 0.9], [0, bound, bound * 2 + 1.4, 0.9],
         [-bound, 0, 0.9, bound * 2 + 1.4], [bound, 0, 0.9, bound * 2 + 1.4]
       ]) {
-        const hedge = new THREE.Mesh(new THREE.BoxGeometry(w, 1.15, d), hedgeMat);
-        hedge.position.set(x, 0.57, z);
-        worldGroup.add(hedge);
+        worldSolidGeo.box(x, 0.57, z, w, 1.15, d);
       }
       const postGeo = new THREE.CylinderGeometry(0.14, 0.17, 1.7, 7);
       const perSide = 25;
-      const posts = new THREE.InstancedMesh(postGeo, postMat, perSide * 4);
+      const posts = new THREE.InstancedMesh(postGeo, Toon.toonMat(0x8d6346), perSide * 4);
       const m4 = new THREE.Matrix4();
       let pi = 0;
       for (let i = 0; i < perSide; i++) {
@@ -3071,109 +3283,73 @@
     worldGroup.add(buildHachikoMonument(hachikoPos));
     addStaticCollider({ type: 'circle', x: hachikoPos.x, z: hachikoPos.z, r: 2.0, label: 'hachiko pedestal' });
 
-    // 4) Opt-In Challenge Gates (Subway Purge & Boss Arena — styled cleanly like Japanese torii/station signs!)
+    // 4) Opt-In Challenge Gates (Subway Purge & Boss Arena — batched into worldSolidGeo + worldSignAtlas!)
     const purgePos = resolveCollision(38, 56, 3.0);
-    const sealGroup = new THREE.Group();
-    sealGroup.position.set(purgePos.x, 0, purgePos.z);
-    sealGroup.add(Toon.makeContactShadow(2.4, 0.7));
-    const sealTex = makeCozySignTexture('渋谷駅 浄化', '1P VOXEL CHALLENGE', '#d98a94');
-    const sealSlab = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.4), new THREE.MeshBasicMaterial({ map: sealTex }));
-    Toon.addOutline(sealSlab, 1.05, 0x3b2f2f);
-    sealSlab.position.y = 2.6;
-    const pPost1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.14, 0.14, 2.8, 8), 0xe07a5f, {}, 1.08);
-    pPost1.position.set(-1.6, 1.4, 0);
-    const pPost2 = pPost1.clone(); pPost2.position.x = 1.6;
-    sealGroup.add(pPost1, pPost2, sealSlab);
-    worldGroup.add(sealGroup);
+    worldSolidGeo.setColor(0xe07a5f);
+    worldSolidGeo.cyl(purgePos.x - 1.6, 1.4, purgePos.z, 0.14, 0.14, 2.8, 8);
+    worldSolidGeo.cyl(purgePos.x + 1.6, 1.4, purgePos.z, 0.14, 0.14, 2.8, 8);
+    addWorldSign('seal_gate', '渋谷駅 浄化', '1P VOXEL CHALLENGE', '#d98a94', purgePos.x, 2.6, purgePos.z, 4.2, 2.2, 0.4, 0);
     for (const px of [-1.6, 1.6]) {
       addStaticCollider({ type: 'circle', x: purgePos.x + px, z: purgePos.z, r: 0.24, label: 'seal gate post' });
     }
 
     const bossPos = resolveCollision(28, 16, 3.2);
-    const bossGate = new THREE.Group();
-    bossGate.position.set(bossPos.x, 0, bossPos.z);
-    bossGate.add(Toon.makeContactShadow(3.4, 0.7));
-    // Japanese Torii-inspired Challenge Arch!
-    const tL = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.28, 5.2, 10), 0xe63946, {}, 1.06);
-    tL.position.set(-2.6, 2.6, 0);
-    const tR = tL.clone(); tR.position.x = 2.6;
-    const tTop = Toon.makeOutlinedMesh(new THREE.BoxGeometry(6.8, 0.55, 0.65), 0xe63946, {}, 1.05);
-    tTop.position.set(0, 5.1, 0);
-    const tSub = Toon.makeOutlinedMesh(new THREE.BoxGeometry(5.6, 0.32, 0.42), 0xd62828, {}, 1.05);
-    tSub.position.set(0, 4.15, 0);
-    const bSignTex = makeCozySignTexture('決戦ゲート', 'BOSS ARENA', '#e63946');
-    const bSign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), new THREE.MeshBasicMaterial({ map: bSignTex, side: THREE.DoubleSide }));
-    bSign.position.set(0, 3.1, 0);
-    bossGate.add(tL, tR, tTop, tSub, bSign);
-    worldGroup.add(bossGate);
+    worldSolidGeo.setColor(0xe63946);
+    worldSolidGeo.cyl(bossPos.x - 2.6, 2.6, bossPos.z, 0.24, 0.28, 5.2, 8);
+    worldSolidGeo.cyl(bossPos.x + 2.6, 2.6, bossPos.z, 0.24, 0.28, 5.2, 8);
+    worldSolidGeo.box(bossPos.x, 5.1, bossPos.z, 6.8, 0.55, 0.65);
+    worldSolidGeo.setColor(0xd62828);
+    worldSolidGeo.box(bossPos.x, 4.15, bossPos.z, 5.6, 0.32, 0.42);
+    addWorldSign('boss_gate', '決戦ゲート', 'BOSS ARENA', '#e63946', bossPos.x, 3.1, bossPos.z, 3.4, 1.3, 0, 0);
     for (const px of [-2.6, 2.6]) {
       addStaticCollider({ type: 'circle', x: bossPos.x + px, z: bossPos.z, r: 0.36, label: 'boss gate post' });
     }
 
-    // 5) Cozy Japanese Wooden Bulletin Board (掲示板) for Scramble Sign Quizzes!
+    // 5) Cozy Japanese Wooden Bulletin Board (掲示板)
     const signPos = findSidewalkPos(13.5, -13.5, 8);
-    const boardGroup = new THREE.Group();
-    boardGroup.position.set(signPos.x, 0, signPos.z);
-    boardGroup.rotation.y = -Math.PI * 0.22;
-    boardGroup.add(Toon.makeContactShadow(1.4, 0.55));
-    const bp1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 7), 0x8d6346, {}, 1.08);
-    bp1.position.set(-1.1, 1.1, 0);
-    const bp2 = bp1.clone(); bp2.position.x = 1.1;
-    const bTex = makeCozySignTexture('渋谷 掲示板', 'DAILY QUIZ BOARD', '#7fa8bc');
-    const bPanel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.35, 0.16), new THREE.MeshBasicMaterial({ map: bTex }));
-    Toon.addOutline(bPanel, 1.05, 0x3b2f2f);
-    bPanel.position.y = 1.7;
-    const bRoof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.85, 0.18, 0.72), 0x7f5539, {}, 1.05);
-    bRoof.position.set(0, 2.48, 0);
-    boardGroup.add(bp1, bp2, bPanel, bRoof);
-    worldGroup.add(boardGroup);
+    {
+      const yaw = -Math.PI * 0.22;
+      const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      worldSolidGeo.setColor(0x8d6346);
+      worldSolidGeo.cyl(signPos.x - 1.1 * cY, 1.1, signPos.z + 1.1 * sY, 0.08, 0.09, 2.2, 6);
+      worldSolidGeo.cyl(signPos.x + 1.1 * cY, 1.1, signPos.z - 1.1 * sY, 0.08, 0.09, 2.2, 6);
+      worldSolidGeo.setColor(0x7f5539);
+      worldSolidGeo.box(signPos.x, 2.48, signPos.z, 2.85, 0.18, 0.72, 0, yaw, 0);
+      addWorldSign('bulletin_board', '渋谷 掲示板', 'DAILY QUIZ BOARD', '#7fa8bc', signPos.x, 1.7, signPos.z, 2.5, 1.35, 0.16, yaw);
+    }
     addStaticCollider({ type: 'box', x: signPos.x, z: signPos.z, w: 2.6, d: 0.4, yaw: -Math.PI * 0.22, label: 'bulletin board' });
 
-    // 6) Dedicated 3D RPG Quest Bulletin Board (クエスト掲示板) on Southwest Scramble Sidewalk Plaza!
+    // 6) Dedicated 3D RPG Quest Bulletin Board (クエスト掲示板)
     const questBoardPos = findSidewalkPos(-15.5, 13.5, 8);
-    const qBoard = new THREE.Group();
-    qBoard.position.set(questBoardPos.x, 0, questBoardPos.z);
-    qBoard.rotation.y = Math.PI * 0.25;
-    qBoard.add(Toon.makeContactShadow(1.9, 0.6));
-    const qp1 = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.11, 0.13, 2.75, 8), 0x6f4528, {}, 1.07);
-    qp1.position.set(-1.35, 1.38, 0);
-    const qp2 = qp1.clone(); qp2.position.x = 1.35;
-    const qTex = makeCozySignTexture('クエスト掲示板', 'QUEST · FORGE · BAG', '#f59e0b');
-    const qPanel = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.62, 0.22), new THREE.MeshBasicMaterial({ map: qTex }));
-    Toon.addOutline(qPanel, 1.04, 0x3b2f2f);
-    qPanel.position.y = 1.9;
-    const qRoof = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.35, 0.26, 0.96), 0x4a2c17, {}, 1.04);
-    qRoof.position.set(0, 2.86, 0);
-    // Decorative pinned quest scrolls & warm hanging lantern
-    const flyerCols = [0xfef3c7, 0xffe4e6, 0xdbeafe];
-    flyerCols.forEach((fc, idx) => {
-      const fl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.04), Toon.toonMat(fc));
-      fl.position.set(-0.78 + idx * 0.78, 1.55, 0.14);
-      fl.rotation.z = (idx - 1) * 0.08;
-      qBoard.add(fl);
-    });
-    const qLant = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-    qLant.scale.set(0.85, 1.25, 0.85);
-    qLant.position.set(1.52, 2.35, 0.2);
-    qBoard.add(qp1, qp2, qPanel, qRoof, qLant);
-    worldGroup.add(qBoard);
+    {
+      const yaw = Math.PI * 0.25;
+      const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      const qPt = (lx, ly, lz) => [questBoardPos.x + lx * cY + lz * sY, ly, questBoardPos.z - lx * sY + lz * cY];
+      worldSolidGeo.setColor(0x6f4528);
+      for (const lx of [-1.35, 1.35]) {
+        const [wx, wy, wz] = qPt(lx, 1.38, 0);
+        worldSolidGeo.cyl(wx, wy, wz, 0.11, 0.13, 2.75, 7);
+      }
+      worldSolidGeo.setColor(0x4a2c17);
+      worldSolidGeo.box(questBoardPos.x, 2.86, questBoardPos.z, 3.35, 0.26, 0.96, 0, yaw, 0);
+      addWorldSign('quest_board', 'クエスト掲示板', 'QUEST · FORGE · BAG', '#f59e0b', questBoardPos.x, 1.9, questBoardPos.z, 2.9, 1.62, 0.22, yaw);
+      [0xfef3c7, 0xffe4e6, 0xdbeafe].forEach((fc, idx) => {
+        const [wx, wy, wz] = qPt(-0.78 + idx * 0.78, 1.55, 0.14);
+        worldSolidGeo.setColor(fc);
+        worldSolidGeo.box(wx, wy, wz, 0.42, 0.52, 0.04, 0, yaw, (idx - 1) * 0.08);
+      });
+      const [lx, ly, lz] = qPt(1.52, 2.35, 0.2);
+      worldBasicGeo.setColor(0xffd166);
+      worldBasicGeo.sphere(lx, ly, lz, 0.19, 0.28, 0.19, 7, 5);
+    }
     addStaticCollider({ type: 'box', x: questBoardPos.x, z: questBoardPos.z, w: 3.0, d: 0.45, yaw: Math.PI * 0.25, label: 'quest board' });
 
-    // 7) Framed North Yoyogi Outskirts Sanctuary Gate (stone apron + twin lanterns + guide sign)
+    // 7) Framed North Yoyogi Outskirts Sanctuary Gate
     const northGatePos = resolveCollision(0, -24, 2.2);
-    const nApron = new THREE.Mesh(
-      new THREE.CircleGeometry(3.8, 20),
-      new THREE.MeshBasicMaterial({ color: 0xe6dec8, side: THREE.DoubleSide })
-    );
-    nApron.rotation.x = -Math.PI / 2;
-    nApron.position.set(northGatePos.x, 0.05, northGatePos.z - 0.8);
-    const nGlow = new THREE.Mesh(
-      new THREE.RingGeometry(2.1, 2.45, 24),
-      new THREE.MeshBasicMaterial({ color: 0x8fc79b, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
-    );
-    nGlow.rotation.x = -Math.PI / 2;
-    nGlow.position.set(northGatePos.x, 0.07, northGatePos.z - 0.8);
-    worldGroup.add(nApron, nGlow);
+    worldBasicGeo.setColor(0xe6dec8);
+    worldBasicGeo.disc(northGatePos.x, 0.05, northGatePos.z - 0.8, 0, 3.8, 20, true);
+    worldBasicGeo.setColor(0x8fc79b);
+    worldBasicGeo.disc(northGatePos.x, 0.07, northGatePos.z - 0.8, 2.1, 2.45, 24, true);
     if (Assets) {
       Assets.mount('prop_stone_lantern', worldGroup, { x: northGatePos.x - 3.3, y: 0, z: northGatePos.z - 1.2, scale: 0.92 });
       Assets.mount('prop_stone_lantern', worldGroup, { x: northGatePos.x + 3.3, y: 0, z: northGatePos.z - 1.2, scale: 0.92 });
@@ -3182,73 +3358,57 @@
       addStaticCollider({ type: 'circle', x: northGatePos.x + px, z: northGatePos.z - 1.2, r: 0.42, label: 'north gate lantern' });
     }
 
-    // 8) Phase 2: Ginza Line Asakusa Ticket Machine & Station Gate near Shibuya Station plaza
+    // 8) Phase 2: Ginza Line Asakusa Ticket Machine & Station Gate
     const asakusaStationPos = findSidewalkPos(48.5, 34.5, 10);
-    const asGate = new THREE.Group();
-    asGate.position.set(asakusaStationPos.x, 0, asakusaStationPos.z);
-    asGate.add(Toon.makeContactShadow(2.2, 0.7));
-    const kioskBase = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.3, 2.25, 0.95), 0xf8fafc, {}, 1.04);
-    kioskBase.position.y = 1.12;
-    const kioskStripe = new THREE.Mesh(
-      new THREE.BoxGeometry(2.38, 0.34, 1.0),
-      Toon.toonMat(0xf59e0b) // Ginza Line orange-gold stripe
-    );
-    kioskStripe.position.y = 2.08;
-    const kioskScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.55, 0.82),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a })
-    );
-    kioskScreen.position.set(0, 1.38, 0.49);
-    const asTex = makeCozySignTexture('銀座線 · 浅草行き', 'ASAKUSA TICKET', '#c83e2b');
-    const asSign = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 1.25, 0.2),
-      new THREE.MeshBasicMaterial({ map: asTex })
-    );
-    Toon.addOutline(asSign, 1.04, 0x3b2f2f);
-    asSign.position.set(0, 3.05, 0);
-    const asRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.85, 2.2, 24),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-    );
-    asRing.rotation.x = -Math.PI / 2;
-    asRing.position.set(0, 0.07, 1.35);
-    asGate.add(kioskBase, kioskStripe, kioskScreen, asSign, asRing);
-    worldGroup.add(asGate);
+    worldSolidGeo.setColor(0xf8fafc);
+    worldSolidGeo.box(asakusaStationPos.x, 1.12, asakusaStationPos.z, 2.3, 2.25, 0.95);
+    worldSolidGeo.setColor(0xf59e0b);
+    worldSolidGeo.box(asakusaStationPos.x, 2.08, asakusaStationPos.z, 2.38, 0.34, 1.0);
+    worldBasicGeo.setColor(0x0f172a);
+    worldBasicGeo.uvPanel(asakusaStationPos.x, 1.38, asakusaStationPos.z + 0.49, 1.55, 0.82, 0, 0, 0, 0, 0, 1, 1, false);
+    worldBasicGeo.setColor(0xf59e0b);
+    worldBasicGeo.disc(asakusaStationPos.x, 0.07, asakusaStationPos.z + 1.35, 1.85, 2.2, 24, true);
+    addWorldSign('asakusa_ticket', '銀座線 · 浅草行き', 'ASAKUSA TICKET', '#c83e2b', asakusaStationPos.x, 3.05, asakusaStationPos.z, 3.2, 1.25, 0.2, 0);
     addStaticCollider({ type: 'box', x: asakusaStationPos.x, z: asakusaStationPos.z, w: 2.5, d: 1.1, yaw: 0, label: 'asakusa ticket machine' });
 
-    // 9) Phase 3: Shinkansen Kyoto Ticket Machine & Transfer Kiosk at Shibuya Station plaza
+    // 9) Phase 3: Shinkansen Kyoto Ticket Machine & Transfer Kiosk
     const kyotoStationPos = findSidewalkPos(42.5, 42.5, 10);
-    const kyGate = new THREE.Group();
-    kyGate.position.set(kyotoStationPos.x, 0, kyotoStationPos.z);
-    kyGate.add(Toon.makeContactShadow(2.2, 0.7));
-    const kyBase = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.3, 2.25, 0.95), 0xf8fafc, {}, 1.04);
-    kyBase.position.y = 1.12;
-    const kyStripe = new THREE.Mesh(
-      new THREE.BoxGeometry(2.38, 0.34, 1.0),
-      Toon.toonMat(0x1d4ed8) // Tokaido Shinkansen blue stripe
-    );
-    kyStripe.position.y = 2.08;
-    const kyScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.55, 0.82),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a })
-    );
-    kyScreen.position.set(0, 1.38, 0.49);
-    const kyTex = makeCozySignTexture('新幹線 · 京都行き', 'SHINKANSEN TICKET', '#1d4ed8');
-    const kySign = new THREE.Mesh(
-      new THREE.BoxGeometry(3.3, 1.25, 0.2),
-      new THREE.MeshBasicMaterial({ map: kyTex })
-    );
-    Toon.addOutline(kySign, 1.04, 0x3b2f2f);
-    kySign.position.set(0, 3.05, 0);
-    const kyRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.85, 2.2, 24),
-      new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-    );
-    kyRing.rotation.x = -Math.PI / 2;
-    kyRing.position.set(0, 0.07, 1.35);
-    kyGate.add(kyBase, kyStripe, kyScreen, kySign, kyRing);
-    worldGroup.add(kyGate);
+    worldSolidGeo.setColor(0xf8fafc);
+    worldSolidGeo.box(kyotoStationPos.x, 1.12, kyotoStationPos.z, 2.3, 2.25, 0.95);
+    worldSolidGeo.setColor(0x1d4ed8);
+    worldSolidGeo.box(kyotoStationPos.x, 2.08, kyotoStationPos.z, 2.38, 0.34, 1.0);
+    worldBasicGeo.setColor(0x0f172a);
+    worldBasicGeo.uvPanel(kyotoStationPos.x, 1.38, kyotoStationPos.z + 0.49, 1.55, 0.82, 0, 0, 0, 0, 0, 1, 1, false);
+    worldBasicGeo.setColor(0x3b82f6);
+    worldBasicGeo.disc(kyotoStationPos.x, 0.07, kyotoStationPos.z + 1.35, 1.85, 2.2, 24, true);
+    addWorldSign('kyoto_ticket', '新幹線 · 京都行き', 'SHINKANSEN TICKET', '#1d4ed8', kyotoStationPos.x, 3.05, kyotoStationPos.z, 3.3, 1.25, 0.2, 0);
     addStaticCollider({ type: 'box', x: kyotoStationPos.x, z: kyotoStationPos.z, w: 2.5, d: 1.1, yaw: 0, label: 'kyoto shinkansen ticket machine' });
+
+    // Flush batched static world geometry (4 draw calls total!)
+    if (!worldSolidGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        worldSolidGeo.toGeometry(),
+        new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: Toon.getToonGradient() })
+      ));
+    }
+    if (!worldBasicGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        worldBasicGeo.toGeometry(),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide })
+      ));
+    }
+    if (!worldGlassGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        worldGlassGeo.toGeometry(),
+        new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.55, gradientMap: Toon.getToonGradient() })
+      ));
+    }
+    if (!worldSignGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        worldSignGeo.toGeometry(),
+        new THREE.MeshBasicMaterial({ map: worldSignAtlas.toTexture(), side: THREE.DoubleSide })
+      ));
+    }
 
     return { purgePos, bossPos, hachikoPos, signPos, questBoardPos, northGatePos, asakusaStationPos, kyotoStationPos };
   }
@@ -3264,9 +3424,13 @@
       }
     }
     for (const pair of Object.values(buildingMatPairs)) {
-      const sideMat = isNight ? pair.nightMat : pair.dayMat;
+      if (isNight && !pair.nightMat) {
+        const nightTex = createArchetypeFacadeTexture(pair.arch, '#2b444a', pair.def.accent, '#20343a', true);
+        pair.nightMat = new THREE.MeshToonMaterial({ map: nightTex, gradientMap: Toon.getToonGradient(), vertexColors: true });
+      }
+      const mat = isNight ? pair.nightMat : pair.dayMat;
       for (const m of pair.meshes) {
-        m.material = [pair.roofMat, sideMat];
+        m.material = mat;
       }
     }
     if (stationTrainWinMat && stationTrainWinMat.color) {
@@ -3527,36 +3691,175 @@
     shopfrontEntries = [];
     clearStaticColliders('shop');
     const Assets = window.ShibuyaAssets;
-    const glassWarm = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.92 });
-    const glassCool = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.9 });
-    const handleGold = new THREE.MeshBasicMaterial({ color: 0xffd166 });
 
-    const tex109Win = new THREE.MeshBasicMaterial({ map: makeShowcaseWindowTexture('fashion_109') });
-    const texSeibuWin = new THREE.MeshBasicMaterial({ map: makeShowcaseWindowTexture('fashion_seibu') });
-    const texClinicWin = new THREE.MeshBasicMaterial({ map: makeShowcaseWindowTexture('clinic_glass') });
-    const texBicWin = new THREE.MeshBasicMaterial({ map: makeShowcaseWindowTexture('bic_tv') });
-    const texHikWin = new THREE.MeshBasicMaterial({ map: makeShowcaseWindowTexture('hikarie_glass') });
-    const texSalonWin = new THREE.MeshBasicMaterial({ map: makeShowcaseWindowTexture('salon_window') });
-    const texMangaRack = new THREE.MeshBasicMaterial({ map: makeShowcaseWindowTexture('manga_rack') });
+    // Pack all 15 bespoke shopfronts + decorative awnings/signs into 5 shared atlases
+    // (<= 512x512) and 8 batched static meshes (~23 draw calls instead of 550, 5 textures instead of 91!)
+    const headerAtlas = createGridAtlas(512, 512, 2, 7);
+    const vertAtlas = createGridAtlas(512, 512, 8, 4);
+    const showcaseAtlas = createGridAtlas(512, 512, 4, 2);
+    const plaqueAtlas = createGridAtlas(512, 512, 4, 3);
+    const awningAtlas = createGridAtlas(256, 256, 1, 8);
 
-    // Per-shop visual architecture config — 15 UNMISTAKABLY DISTINCT FACADES!
-    const SHOP_ARCH = {
-      shop_ramen:    { wall: 0x5c3a21, frame: 0x3b2314, door: 0x7f5539, glass: glassWarm,    roof: 'tiled',    vert: 'ラーメン', vBg: '#b91c1c', vFg: '#fffdf7' },
-      shop_ryokan:   { wall: 0xf7f2e7, frame: 0x4a3222, door: 0x7f5539, glass: glassWarm,    roof: 'tiled',    vert: '桜旅館',   vBg: '#881337', vFg: '#fffdf7' },
-      shop_bank:     { wall: 0xf1ece1, frame: 0x1e3a8a, door: 0x1d4ed8, glass: glassCool,    roof: 'pediment', vert: '銀行ATM',  vBg: '#1d4ed8', vFg: '#ffffff' },
-      shop_pharmacy: { wall: 0xffffff, frame: 0x16a34a, door: 0x22c55e, glass: glassCool,    roof: 'flat_col', vert: '薬ドラッグ', vBg: '#16a34a', vFg: '#ffffff' },
-      shop_salon:    { wall: 0xfff1f5, frame: 0xec4899, door: 0xf472b6, glass: texSalonWin,  roof: 'awning',   vert: '美容室',   vBg: '#fff1f5', vFg: '#db2777' },
-      shop_cinema:   { wall: 0x271822, frame: 0xf59e0b, door: 0xbe123c, glass: glassWarm,    roof: 'marquee',  vert: '映画館',   vBg: '#be123c', vFg: '#ffd166' },
-      shop_markcity: { wall: 0xb07546, frame: 0x4a2c17, door: 0x6f4528, glass: glassWarm,    roof: 'awning',   vert: '珈琲店',   vBg: '#4a2c17', vFg: '#fef3c7' },
-      shop_bic:      { wall: 0xf8fafc, frame: 0xe11d48, door: 0x0284c7, glass: texBicWin,    roof: 'flat_col', vert: '家電カメラ', vBg: '#e11d48', vFg: '#fef08a' },
-      shop_109:      { wall: 0xfff0f6, frame: 0xd96c75, door: 0xd98a94, glass: tex109Win,    roof: 'canopy',   vert: '109',      vBg: '#d96c75', vFg: '#ffffff' },
-      shop_seibu:    { wall: 0xfffaf0, frame: 0xd97706, door: 0xb45309, glass: texSeibuWin,  roof: 'canopy',   vert: '西武百貨', vBg: '#fffdf7', vFg: '#b45309' },
-      shop_hotel:    { wall: 0x3b1838, frame: 0xf59e0b, door: 0x78350f, glass: glassWarm,    roof: 'portico',  vert: 'ホテル',   vBg: '#3b1838', vFg: '#ffd166' },
-      shop_clinic:   { wall: 0xf0f9ff, frame: 0x0284c7, door: 0x7fa8bc, glass: texClinicWin, roof: 'canopy',   vert: 'クリニック', vBg: '#0284c7', vFg: '#ffffff' },
-      shop_hikarie:  { wall: 0xdbeafe, frame: 0x1e3a8a, door: 0x0284c7, glass: texHikWin,    roof: 'canopy',   vert: 'ヒカリエ', vBg: '#1e3a8a', vFg: '#ffffff' },
-      shop_station:  { wall: 0xf8fafc, frame: 0x65a30d, door: 0x1d4ed8, glass: glassCool,    roof: 'jr_band',  vert: 'JR渋谷駅', vBg: '#65a30d', vFg: '#ffffff' },
-      shop_dojo:     { wall: 0x3b1e6d, frame: 0xf59e0b, door: 0x6d28d9, glass: texMangaRack, roof: 'tiled',    vert: '漫画道場', vBg: '#4c1d95', vFg: '#fef08a' }
+    const shopSolidGeo = createGeoBuilder(true);
+    const shopBasicGeo = createGeoBuilder(true);
+    const shopGlassGeo = createGeoBuilder(true);
+    const shopHeaderGeo = createGeoBuilder(false);
+    const shopVertGeo = createGeoBuilder(false);
+    const shopShowcaseGeo = createGeoBuilder(false);
+    const shopPlaqueGeo = createGeoBuilder(false);
+    const shopAwningGeo = createGeoBuilder(false);
+
+    const drawShowcaseInCell = (kind) => showcaseAtlas.alloc(kind, (g, cw, ch) => {
+      const tmp = makeShowcaseWindowTexture(kind);
+      if (tmp && tmp.image && g.drawImage) g.drawImage(tmp.image, 0, 0, cw, ch);
+      else {
+        g.fillStyle = '#e0f2fe';
+        g.fillRect(0, 0, cw, ch);
+      }
+    });
+    // Wait: don't create extra CanvasTextures via makeShowcaseWindowTexture; draw directly into atlas cell!
+    const drawShowcaseDirect = (g, cw, ch, kind) => {
+      g.save();
+      if (g.scale) g.scale(cw / 256, ch / 256);
+      if (kind === 'fashion_109') {
+        const grad = g.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, '#ffe4ec'); grad.addColorStop(1, '#f9a8d4');
+        g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+        g.strokeStyle = '#db2777'; g.lineWidth = 6;
+        g.beginPath(); g.moveTo(26, 76); g.lineTo(230, 76); g.stroke();
+        ['#d96c75', '#38bdf8', '#fbbf24', '#83759a'].forEach((col, i) => {
+          g.fillStyle = col; g.fillRect(38 + i * 48, 86, 34, 108);
+          g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(42 + i * 48, 92, 10, 96);
+        });
+        g.strokeStyle = '#d96c75'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
+      } else if (kind === 'fashion_seibu') {
+        const grad = g.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, '#fffbeb'); grad.addColorStop(1, '#f3e1c0');
+        g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+        g.fillStyle = '#e7d5b8'; g.fillRect(28, 178, 200, 62);
+        g.fillStyle = '#b45309'; g.fillRect(28, 174, 200, 8);
+        g.fillStyle = '#ffffff'; g.fillRect(46, 114, 68, 60);
+        g.fillStyle = '#e11d48'; g.fillRect(74, 114, 12, 60); g.fillRect(46, 138, 68, 12);
+        g.fillStyle = '#d97706'; g.fillRect(142, 102, 64, 72);
+        g.fillStyle = '#78350f'; g.font = '900 22px serif'; g.textAlign = 'center';
+        g.fillText('SEIBU LUXURY', 128, 56);
+        g.strokeStyle = '#d97706'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
+      } else if (kind === 'clinic_glass') {
+        g.fillStyle = '#e0f2fe'; g.fillRect(0, 0, 256, 256);
+        g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(0, 92, 256, 72);
+        g.fillStyle = '#0284c7'; g.fillRect(0, 90, 256, 6); g.fillRect(0, 162, 256, 6);
+        g.fillStyle = '#0369a1'; g.font = '900 26px "Hiragino Sans", sans-serif'; g.textAlign = 'center';
+        g.fillText('内科・小児科', 128, 126);
+        g.font = '800 18px sans-serif'; g.fillText('9:00 - 18:00', 128, 152);
+      } else if (kind === 'bic_tv') {
+        g.fillStyle = '#0f172a'; g.fillRect(0, 0, 256, 256);
+        const tvs = [
+          [18, 22, 102, 92, '#38bdf8', '4K TV'], [136, 22, 102, 92, '#f43f5e', 'CAMERA'],
+          [18, 134, 102, 92, '#22c55e', 'PC・GAME'], [136, 134, 102, 92, '#f59e0b', 'TAX FREE']
+        ];
+        for (const [x, y, ww, hh, col, txt] of tvs) {
+          g.fillStyle = col; g.fillRect(x, y, ww, hh);
+          g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.strokeRect(x, y, ww, hh);
+          g.fillStyle = '#ffffff'; g.font = '900 18px sans-serif'; g.textAlign = 'center';
+          g.fillText(txt, x + ww / 2, y + hh / 2 + 6);
+        }
+      } else if (kind === 'hikarie_glass') {
+        const grad = g.createLinearGradient(0, 0, 256, 256);
+        grad.addColorStop(0, '#bae6fd'); grad.addColorStop(0.5, '#e0f2fe'); grad.addColorStop(1, '#7dd3fc');
+        g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+        g.strokeStyle = '#475569'; g.lineWidth = 8; g.strokeRect(4, 4, 248, 248);
+        g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+      } else if (kind === 'salon_window') {
+        const grad = g.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, '#fff5f8'); grad.addColorStop(1, '#fce7f3');
+        g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+        g.fillStyle = '#e0f2fe'; g.fillRect(58, 36, 140, 168);
+        g.strokeStyle = '#ec4899'; g.lineWidth = 8; g.strokeRect(58, 36, 140, 168);
+        g.fillStyle = '#db2777'; g.font = '900 22px sans-serif'; g.textAlign = 'center';
+        g.fillText('CUT & COLOR', 128, 232);
+      } else if (kind === 'manga_rack') {
+        g.fillStyle = '#4c1d95'; g.fillRect(0, 0, 256, 256);
+        const colors = ['#ef4444', '#38bdf8', '#fbbf24', '#22c55e', '#f472b6', '#83759a', '#fb923c', '#ffffff'];
+        for (let r = 0; r < 3; r++) {
+          g.fillStyle = '#2e1065'; g.fillRect(8, 12 + r * 80, 240, 68);
+          for (let i = 0; i < 8; i++) {
+            g.fillStyle = colors[(r * 3 + i) % colors.length];
+            g.fillRect(14 + i * 29, 18 + r * 80, 24, 56);
+          }
+        }
+      }
+      g.restore();
     };
+    const getShowcaseUv = (kind) => showcaseAtlas.alloc(kind, (g, cw, ch) => drawShowcaseDirect(g, cw, ch, kind));
+    const getAwningUv = (accentHex) => awningAtlas.alloc(accentHex || '#d98a94', (g, cw, ch) => {
+      const sw = cw / 8;
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = i % 2 === 0 ? (accentHex || '#d98a94') : '#fffdf7';
+        g.fillRect(i * sw, 0, sw, ch);
+      }
+      g.fillStyle = 'rgba(0,0,0,0.12)';
+      g.fillRect(0, ch * 0.84, cw, ch * 0.16);
+    });
+    const getPlaqueUv = (key, lines, bg, border, fg) => plaqueAtlas.alloc(key, (g, cw, ch) => {
+      g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+      g.strokeStyle = border; g.lineWidth = 6; g.strokeRect(3, 3, cw - 6, ch - 6);
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+      lines.forEach((ln, idx) => {
+        g.font = idx === 0 ? '900 18px "Hiragino Sans", sans-serif' : '800 14px "Hiragino Sans", sans-serif';
+        g.fillText(ln, cw * 0.5, ch * 0.18 + idx * (ch * 0.21), cw - 14);
+      });
+    });
+    const getPosterUv = (key, title, sub, bg1, bg2) => plaqueAtlas.alloc(key, (g, cw, ch) => {
+      const gr = g.createLinearGradient(0, 0, cw, ch);
+      gr.addColorStop(0, bg1); gr.addColorStop(1, bg2);
+      g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      g.beginPath(); g.arc(cw * 0.5, ch * 0.40, Math.min(cw, ch) * 0.28, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffd166'; g.lineWidth = 4; g.strokeRect(3, 3, cw - 6, ch - 6);
+      g.fillStyle = '#ffffff'; g.font = '900 18px "Hiragino Sans", sans-serif'; g.textAlign = 'center';
+      g.fillText(title, cw * 0.5, ch * 0.74, cw - 12);
+      g.fillStyle = '#fef08a'; g.font = '900 12px sans-serif';
+      g.fillText(sub, cw * 0.5, ch * 0.88, cw - 12);
+    });
+    const getNorenUv = (key, label, bgHex, fgHex) => plaqueAtlas.alloc(key, (g, cw, ch) => {
+      g.fillStyle = bgHex || '#b91c1c'; g.fillRect(0, 0, cw, ch);
+      g.strokeStyle = fgHex || '#fffdf7'; g.lineWidth = 4; g.strokeRect(5, 5, cw - 10, ch - 10);
+      g.fillStyle = fgHex || '#fffdf7';
+      g.font = '900 24px "Hiragino Sans", "Noto Sans JP", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(label || '暖簾', cw * 0.5, ch * 0.52, cw - 12);
+    });
+    const getJrBandUv = () => plaqueAtlas.alloc('jr_station_band', (g, cw, ch) => {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
+      g.fillStyle = '#78b833'; g.fillRect(0, ch * 0.62, cw, ch * 0.38);
+      g.fillStyle = '#1e293b'; g.font = '900 22px "Hiragino Sans", "Noto Sans JP", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('渋谷駅', cw * 0.5, ch * 0.34, cw - 12);
+      g.fillStyle = '#ffffff'; g.font = '900 13px sans-serif';
+      g.fillText('HACHIKO EXIT', cw * 0.5, ch * 0.81, cw - 10);
+    });
+    void drawShowcaseInCell;
+
+    const SHOP_ARCH = {
+      shop_ramen:    { wall: 0x5c3a21, frame: 0x3b2314, door: 0x7f5539, glassHex: 0xfff3c4, glassKind: null,            roof: 'tiled',    vert: 'ラーメン', vBg: '#b91c1c', vFg: '#fffdf7' },
+      shop_ryokan:   { wall: 0xf7f2e7, frame: 0x4a3222, door: 0x7f5539, glassHex: 0xfff3c4, glassKind: null,            roof: 'tiled',    vert: '桜旅館',   vBg: '#881337', vFg: '#fffdf7' },
+      shop_bank:     { wall: 0xf1ece1, frame: 0x1e3a8a, door: 0x1d4ed8, glassHex: 0xdbeafe, glassKind: null,            roof: 'pediment', vert: '銀行ATM',  vBg: '#1d4ed8', vFg: '#ffffff' },
+      shop_pharmacy: { wall: 0xffffff, frame: 0x16a34a, door: 0x22c55e, glassHex: 0xdbeafe, glassKind: null,            roof: 'flat_col', vert: '薬ドラッグ', vBg: '#16a34a', vFg: '#ffffff' },
+      shop_salon:    { wall: 0xfff1f5, frame: 0xec4899, door: 0xf472b6, glassHex: 0xfff3c4, glassKind: 'salon_window',  roof: 'awning',   vert: '美容室',   vBg: '#fff1f5', vFg: '#db2777' },
+      shop_cinema:   { wall: 0x271822, frame: 0xf59e0b, door: 0xbe123c, glassHex: 0xfff3c4, glassKind: null,            roof: 'marquee',  vert: '映画館',   vBg: '#be123c', vFg: '#ffd166' },
+      shop_markcity: { wall: 0xb07546, frame: 0x4a2c17, door: 0x6f4528, glassHex: 0xfff3c4, glassKind: null,            roof: 'awning',   vert: '珈琲店',   vBg: '#4a2c17', vFg: '#fef3c7' },
+      shop_bic:      { wall: 0xf8fafc, frame: 0xe11d48, door: 0x0284c7, glassHex: 0xdbeafe, glassKind: 'bic_tv',        roof: 'flat_col', vert: '家電カメラ', vBg: '#e11d48', vFg: '#fef08a' },
+      shop_109:      { wall: 0xfff0f6, frame: 0xd96c75, door: 0xd98a94, glassHex: 0xfff3c4, glassKind: 'fashion_109',   roof: 'canopy',   vert: '109',      vBg: '#d96c75', vFg: '#ffffff' },
+      shop_seibu:    { wall: 0xfffaf0, frame: 0xd97706, door: 0xb45309, glassHex: 0xfff3c4, glassKind: 'fashion_seibu', roof: 'canopy',   vert: '西武百貨', vBg: '#fffdf7', vFg: '#b45309' },
+      shop_hotel:    { wall: 0x3b1838, frame: 0xf59e0b, door: 0x78350f, glassHex: 0xfff3c4, glassKind: null,            roof: 'portico',  vert: 'ホテル',   vBg: '#3b1838', vFg: '#ffd166' },
+      shop_clinic:   { wall: 0xf0f9ff, frame: 0x0284c7, door: 0x7fa8bc, glassHex: 0xdbeafe, glassKind: 'clinic_glass',  roof: 'canopy',   vert: 'クリニック', vBg: '#0284c7', vFg: '#ffffff' },
+      shop_hikarie:  { wall: 0xdbeafe, frame: 0x1e3a8a, door: 0x0284c7, glassHex: 0xdbeafe, glassKind: 'hikarie_glass', roof: 'canopy',   vert: 'ヒカリエ', vBg: '#1e3a8a', vFg: '#ffffff' },
+      shop_station:  { wall: 0xf8fafc, frame: 0x65a30d, door: 0x1d4ed8, glassHex: 0xdbeafe, glassKind: null,            roof: 'jr_band',  vert: 'JR渋谷駅', vBg: '#65a30d', vFg: '#ffffff' },
+      shop_dojo:     { wall: 0x3b1e6d, frame: 0xf59e0b, door: 0x6d28d9, glassHex: 0xfff3c4, glassKind: 'manga_rack',    roof: 'tiled',    vert: '漫画道場', vBg: '#4c1d95', vFg: '#fef08a' }
+    };
+
+    const sharedRingGeo = new THREE.RingGeometry(1.15, 1.42, 24);
+    const sharedRingMat = new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
 
     for (const s of shops || []) {
       const cfg = SHOP_ARCH[s.id] || SHOP_ARCH.shop_seibu;
@@ -3564,175 +3867,127 @@
       g.position.set(s.wx, 0, s.wz);
       g.rotation.y = s.yaw;
 
+      const cosY = Math.cos(s.yaw), sinY = Math.sin(s.yaw);
+      const pt = (lx, ly, lz) => [s.wx + lx * cosY + lz * sinY, ly, s.wz - lx * sinY + lz * cosY];
+      const sBox = (b, colHex, lx, ly, lz, bw, bh, bd, rx, ry, rz) => {
+        const [wx, wy, wz] = pt(lx, ly, lz);
+        if (colHex !== null && colHex !== undefined) b.setColor(colHex);
+        b.box(wx, wy, wz, bw, bh, bd, rx || 0, s.yaw + (ry || 0), rz || 0);
+      };
+      const sUvBox = (b, uv, lx, ly, lz, bw, bh, bd, rx, ry, rz) => {
+        const [wx, wy, wz] = pt(lx, ly, lz);
+        b.uvBox(wx, wy, wz, bw, bh, bd, rx || 0, s.yaw + (ry || 0), rz || 0, uv[0], uv[1], uv[2], uv[3]);
+      };
+      const sCyl = (b, colHex, lx, ly, lz, rt, rb, ch, segs, rx, ry, rz) => {
+        const [wx, wy, wz] = pt(lx, ly, lz);
+        if (colHex !== null && colHex !== undefined) b.setColor(colHex);
+        b.cyl(wx, wy, wz, rt, rb, ch, segs || 8, rx || 0, s.yaw + (ry || 0), rz || 0);
+      };
+      const sSphere = (b, colHex, lx, ly, lz, rxR, ryR, rzR, sw, sh) => {
+        const [wx, wy, wz] = pt(lx, ly, lz);
+        if (colHex !== null && colHex !== undefined) b.setColor(colHex);
+        b.sphere(wx, wy, wz, rxR, ryR, rzR, sw || 7, sh || 5);
+      };
+
       const w = Math.min(7.6, Math.max(5.8, s.wallWidth || 6.4));
-      // Shell + front props are solid (door apron stays open). This is
-      // what stops shop_109 / shop_hikarie facades being walk-through.
       for (const spec of shopColliderSpecs(s, w)) addStaticCollider(spec);
-      const frameMat = Toon.toonMat(cfg.frame);
-      const doorMat = Toon.toonMat(cfg.door);
 
       // 1) Bespoke Ground-Floor Storefront Shell flush against OSM Building
-      const surround = Toon.makeOutlinedMesh(new THREE.BoxGeometry(w, 4.4, 0.56), cfg.wall, {}, 1.03);
-      surround.position.set(0, 2.2, 0.14);
-      g.add(surround);
+      sBox(shopSolidGeo, cfg.wall, 0, 2.2, 0.14, w, 4.4, 0.56);
 
-      // Left & Right Display Windows (with shop-matched showcase textures & sills!)
+      // Left & Right Display Windows
       const winW = (w - 2.35) * 0.44;
       if (winW > 0.65) {
-        const wL = new THREE.Mesh(new THREE.BoxGeometry(winW, 2.15, 0.14), cfg.glass);
-        wL.position.set(-(1.18 + winW * 0.5), 1.78, 0.44);
-        const wR = wL.clone();
-        wR.position.x = 1.18 + winW * 0.5;
-        const sillL = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.18, 0.2, 0.34), frameMat);
-        sillL.position.set(wL.position.x, 0.65, 0.52);
-        const sillR = sillL.clone(); sillR.position.x = wR.position.x;
-        g.add(wL, wR, sillL, sillR);
+        const wxOff = 1.18 + winW * 0.5;
+        if (cfg.glassKind) {
+          const wUv = getShowcaseUv(cfg.glassKind);
+          sUvBox(shopShowcaseGeo, wUv, -wxOff, 1.78, 0.44, winW, 2.15, 0.14);
+          sUvBox(shopShowcaseGeo, wUv, wxOff, 1.78, 0.44, winW, 2.15, 0.14);
+        } else {
+          sBox(shopGlassGeo, cfg.glassHex, -wxOff, 1.78, 0.44, winW, 2.15, 0.14);
+          sBox(shopGlassGeo, cfg.glassHex, wxOff, 1.78, 0.44, winW, 2.15, 0.14);
+        }
+        sBox(shopSolidGeo, cfg.frame, -wxOff, 0.65, 0.52, winW + 0.18, 0.2, 0.34);
+        sBox(shopSolidGeo, cfg.frame, wxOff, 0.65, 0.52, winW + 0.18, 0.2, 0.34);
       }
 
-      // Center Entrance Door (Double glass doors for modern venues, Wood/Lattice for traditional!)
+      // Center Entrance Door
       const isModernGlass = /bank|pharmacy|bic|109|hikarie|clinic|station/.test(s.id);
-      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.05, 3.0, 0.24), frameMat);
-      doorFrame.position.set(0, 1.5, 0.42);
-      g.add(doorFrame);
+      sBox(shopSolidGeo, cfg.frame, 0, 1.5, 0.42, 2.05, 3.0, 0.24);
       if (isModernGlass) {
-        const dGlassMat = s.id === 'shop_clinic' ? glassCool : (s.id === 'shop_109' ? glassWarm : glassCool);
-        const glassDoorL = new THREE.Mesh(new THREE.BoxGeometry(0.86, 2.75, 0.1), dGlassMat);
-        glassDoorL.position.set(-0.46, 1.4, 0.52);
-        const glassDoorR = glassDoorL.clone(); glassDoorR.position.x = 0.46;
-        const barL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.65, 6), handleGold);
-        barL.position.set(-0.1, 1.32, 0.6);
-        const barR = barL.clone(); barR.position.x = 0.1;
-        g.add(glassDoorL, glassDoorR, barL, barR);
+        const dGlassHex = s.id === 'shop_109' ? 0xfff3c4 : 0xdbeafe;
+        sBox(shopGlassGeo, dGlassHex, -0.46, 1.4, 0.52, 0.86, 2.75, 0.1);
+        sBox(shopGlassGeo, dGlassHex, 0.46, 1.4, 0.52, 0.86, 2.75, 0.1);
+        sCyl(shopBasicGeo, 0xffd166, -0.1, 1.32, 0.6, 0.035, 0.035, 0.65, 6);
+        sCyl(shopBasicGeo, 0xffd166, 0.1, 1.32, 0.6, 0.035, 0.035, 0.65, 6);
       } else {
-        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.74, 2.74, 0.14), doorMat);
-        doorLeaf.position.set(0, 1.38, 0.52);
-        const doorGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.38), glassWarm);
-        doorGlass.position.set(0, 1.86, 0.61);
-        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.36, 6), handleGold);
-        handle.position.set(0.58, 1.28, 0.65);
-        g.add(doorLeaf, doorGlass, handle);
+        sBox(shopSolidGeo, cfg.door, 0, 1.38, 0.52, 1.74, 2.74, 0.14);
+        const [gx, gy, gz] = pt(0, 1.86, 0.61);
+        shopGlassGeo.setColor(0xfff3c4);
+        shopGlassGeo.uvPanel(gx, gy, gz, 1.18, 1.38, 0, s.yaw, 0, 0, 0, 1, 1, false);
+        sCyl(shopBasicGeo, 0xffd166, 0.58, 1.28, 0.65, 0.04, 0.04, 0.36, 6);
         if (s.id === 'shop_ryokan' || s.id === 'shop_ramen') {
           for (let lx = -0.45; lx <= 0.45; lx += 0.22) {
-            const slat = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.38, 0.04), frameMat);
-            slat.position.set(lx, 1.86, 0.62);
-            g.add(slat);
+            sBox(shopSolidGeo, cfg.frame, lx, 1.86, 0.62, 0.05, 1.38, 0.04);
           }
         }
       }
 
-      // 2) Roof / Canopy / Portico Architecture — COMPLETELY DIFFERENT BY SHOP TYPE!
+      // 2) Roof / Canopy / Portico Architecture
       if (cfg.roof === 'tiled' && Assets) {
         Assets.mount('prop_ryokan_roof', g, { x: 0, y: 3.15, z: 1.05, scale: w / 7.2 });
       } else if (cfg.roof === 'pediment' && Assets) {
         Assets.mount('prop_bank_columns', g, { x: 0, y: 0, z: 1.12, scale: w / 7.2 });
       } else if (cfg.roof === 'marquee') {
-        const marq = Toon.makeOutlinedMesh(new THREE.BoxGeometry(w + 0.7, 0.88, 2.2), 0xbe123c, {}, 1.03);
-        marq.position.set(0, 3.82, 1.35);
-        const goldBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.78, 0.14, 2.28), handleGold);
-        goldBand.position.set(0, 3.44, 1.35);
-        g.add(marq, goldBand);
-        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+        sBox(shopSolidGeo, 0xbe123c, 0, 3.82, 1.35, w + 0.7, 0.88, 2.2);
+        sBox(shopBasicGeo, 0xffd166, 0, 3.44, 1.35, w + 0.78, 0.14, 2.28);
         for (let bx = -w * 0.46; bx <= w * 0.46; bx += 0.68) {
-          const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), bulbMat);
-          b1.position.set(bx, 3.82, 2.48);
-          g.add(b1);
+          sSphere(shopBasicGeo, 0xfff3b0, bx, 3.82, 2.48, 0.095, 0.095, 0.095, 6, 4);
         }
       } else if (cfg.roof === 'portico') {
         const portCol = s.id === 'shop_seibu' ? 0x581c4f : 0x3b1838;
-        const canopy = Toon.makeOutlinedMesh(new THREE.BoxGeometry(w + 0.25, 0.65, 2.6), portCol, {}, 1.03);
-        canopy.position.set(0, 3.72, 1.5);
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.16, 2.68), handleGold);
-        trim.position.set(0, 3.40, 1.5);
-        g.add(canopy, trim);
+        sBox(shopSolidGeo, portCol, 0, 3.72, 1.5, w + 0.25, 0.65, 2.6);
+        sBox(shopBasicGeo, 0xffd166, 0, 3.40, 1.5, w + 0.35, 0.16, 2.68);
         for (const px of [-w * 0.46, w * 0.46]) {
-          const col = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.14, 0.16, 3.4, 12), 0xf59e0b, {}, 1.06);
-          col.position.set(px, 1.7, 2.52);
-          g.add(col);
+          sCyl(shopSolidGeo, 0xf59e0b, px, 1.7, 2.52, 0.14, 0.16, 3.4, 8);
         }
       } else if (cfg.roof === 'jr_band') {
-        const jrTex = makeJrStationBandTexture();
-        const jrCanopy = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 1.15, 2.0), new THREE.MeshBasicMaterial({ map: jrTex }));
-        Toon.addOutline(jrCanopy, 1.03, 0x3b2f2f);
-        jrCanopy.position.set(0, 3.82, 1.25);
-        g.add(jrCanopy);
+        sUvBox(shopPlaqueGeo, getJrBandUv(), 0, 3.82, 1.25, w + 0.5, 1.15, 2.0);
       } else if (cfg.roof === 'flat_col') {
-        const flatCanopy = Toon.makeOutlinedMesh(new THREE.BoxGeometry(w + 0.45, 0.56, 1.85), cfg.frame, {}, 1.03);
-        flatCanopy.position.set(0, 3.68, 1.15);
-        const whiteTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.12, 1.9), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        whiteTrim.position.set(0, 3.96, 1.15);
-        g.add(flatCanopy, whiteTrim);
+        sBox(shopSolidGeo, cfg.frame, 0, 3.68, 1.15, w + 0.45, 0.56, 1.85);
+        sBox(shopBasicGeo, 0xffffff, 0, 3.96, 1.15, w + 0.5, 0.12, 1.9);
       } else if (cfg.roof === 'canopy') {
-        const glassCan = new THREE.Mesh(
-          new THREE.BoxGeometry(w + 0.4, 0.18, 2.1),
-          new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.78 })
-        );
-        glassCan.position.set(0, 3.62, 1.3);
-        const edgeBar = Toon.makeOutlinedMesh(new THREE.BoxGeometry(w + 0.48, 0.24, 0.2), cfg.frame, {}, 1.04);
-        edgeBar.position.set(0, 3.62, 2.34);
-        g.add(glassCan, edgeBar);
+        sBox(shopGlassGeo, 0xbae6fd, 0, 3.62, 1.3, w + 0.4, 0.18, 2.1);
+        sBox(shopSolidGeo, cfg.frame, 0, 3.62, 2.34, w + 0.48, 0.24, 0.2);
       } else {
-        const awningTex = makeStripedAwningTexture(s.accentHex);
-        const awning = new THREE.Mesh(
-          new THREE.BoxGeometry(w + 0.4, 0.24, 1.85),
-          new THREE.MeshToonMaterial({ map: awningTex, gradientMap: Toon.getToonGradient() })
-        );
-        Toon.addOutline(awning, 1.03, 0x3b2f2f);
-        awning.position.set(0, 3.62, 1.15);
-        awning.rotation.x = 0.28;
-        g.add(awning);
+        sUvBox(shopAwningGeo, getAwningUv(s.accentHex), 0, 3.62, 1.15, w + 0.4, 0.24, 1.85, 0.28, 0, 0);
       }
 
-      // 3) Crisp Header Signboard — ZERO OBSTRUCTION BY HERO PROPS!
-      // On shop_station, the unified JY20 JR 渋谷駅 lime-green canopy IS the main sign (no duplicate overlapping sign behind it!)
-      const signY = cfg.roof === 'pediment' ? 6.85
-        : (cfg.roof === 'tiled' ? 5.05 : 4.72);
+      // 3) Crisp Header Signboard + Outboard Vertical Sign (batched into atlases!)
+      const signY = cfg.roof === 'pediment' ? 6.85 : (cfg.roof === 'tiled' ? 5.05 : 4.72);
       if (s.id !== 'shop_station') {
         const signAccent = s.id === 'shop_clinic' ? '#0284c7' : s.accentHex;
-        const signTex = makeCozySignTexture(s.nameJa, `OPEN · ${tKo(s.nameKo)}`, signAccent);
-        const headerSign = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 0.86, 1.16, 0.22),
-          new THREE.MeshBasicMaterial({ map: signTex })
-        );
-        Toon.addOutline(headerSign, 1.04, 0x3b2f2f);
-        headerSign.position.set(0, signY, 0.53);
-        g.add(headerSign);
+        const hUv = headerAtlas.alloc(s.id, (ctx, cw, ch) => {
+          drawCozySignInRect(ctx, cw, ch, s.nameJa, `OPEN · ${tKo(s.nameKo)}`, signAccent);
+        });
+        sUvBox(shopHeaderGeo, hUv, 0, signY, 0.53, w * 0.86, 1.16, 0.22);
       }
 
-      const vTex = makeVerticalSignTexture(cfg.vert, cfg.vBg, cfg.vFg);
-      const sideSign = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 2.4, 0.96),
-        new THREE.MeshBasicMaterial({ map: vTex })
-      );
-      Toon.addOutline(sideSign, 1.04, 0x3b2f2f);
-      // Hangs outboard of every canopy/awning/marquee slab (widest is
-      // marquee at w/2+0.35, tiled roof GLB ~w/2+0.37; sign inner edge
-      // is w/2+0.51) on two brackets, top (6.15) below the lowest host
-      // rooflines (salon/ryokan ~6.2) instead of spearing the roof slab.
-      sideSign.position.set(w * 0.5 + 0.62, 4.95, 0.95);
-      g.add(sideSign);
+      const vUv = vertAtlas.alloc(cfg.vert + cfg.vBg + cfg.vFg, (ctx, cw, ch) => {
+        drawVerticalSignInRect(ctx, cw, ch, cfg.vert, cfg.vBg, cfg.vFg);
+      });
+      sUvBox(shopVertGeo, vUv, w * 0.5 + 0.62, 4.95, 0.95, 0.22, 2.4, 0.96);
       for (const by of [4.1, 5.8]) {
-        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.09, 0.09), frameMat);
-        bracket.position.set(w * 0.5 + 0.28, by, 0.95);
-        g.add(bracket);
+        sBox(shopSolidGeo, cfg.frame, w * 0.5 + 0.28, by, 0.95, 0.72, 0.09, 0.09);
       }
 
-      // 4) UNMISTAKABLE SHOP-SPECIFIC BLENDER .GLB HERO PROPS — SEATED DIRECTLY ATOP SIGNBOARD FOR 100% VISIBILITY!
-      const crownY = signY + 0.58; // Rests flush directly atop the header signboard frame!
-
+      // 4) Shop-Specific Hero Props + Batched Outdoor Props
+      const crownY = signY + 0.58;
       if (s.id === 'shop_ramen') {
         if (Assets) Assets.mount('prop_ramen_bowl', g, { x: 0, y: crownY, z: 0.85, scale: 0.88, spinY: 0.35 });
-        const norenTex = makeNorenTexture('ラーメン', '#b91c1c', '#fffdf7');
-        for (const nx of [-0.62, 0, 0.62]) {
-          const flap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.86, 0.05), new THREE.MeshBasicMaterial({ map: norenTex }));
-          flap.position.set(nx, 2.75, 1.05);
-          g.add(flap);
-        }
-        for (const lx of [-1.45, 1.45]) {
-          const lant = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-          lant.scale.set(0.85, 1.35, 0.85);
-          lant.position.set(lx, 2.65, 1.05);
-          g.add(lant);
-        }
+        const nUv = getNorenUv('noren_ramen', 'ラーメン', '#b91c1c', '#fffdf7');
+        for (const nx of [-0.62, 0, 0.62]) sUvBox(shopPlaqueGeo, nUv, nx, 2.75, 1.05, 0.56, 0.86, 0.05);
+        for (const lx of [-1.45, 1.45]) sSphere(shopBasicGeo, 0xef4444, lx, 2.65, 1.05, 0.24, 0.38, 0.24, 7, 5);
       } else if (s.id === 'shop_bank') {
         if (Assets) {
           Assets.mount('prop_bank_atm', g, { x: -w * 0.37, y: 0, z: 1.85, scale: 0.95 });
@@ -3740,20 +3995,11 @@
         }
       } else if (s.id === 'shop_pharmacy') {
         if (Assets) Assets.mount('prop_pharmacy_cross', g, { x: 0, y: crownY, z: 0.82, scale: 0.92, bobAmp: 0.06, bobSpeed: 2.0 });
-        // Stocked 3-tier colorful medicine & cosmetics street display racks!
         for (const bx of [-w * 0.36, w * 0.36]) {
-          const rack = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.25, 1.05, 0.65), 0xf8fafc, {}, 1.05);
-          rack.position.set(bx, 0.52, 1.18);
-          g.add(rack);
+          sBox(shopSolidGeo, 0xf8fafc, bx, 0.52, 1.18, 1.25, 1.05, 0.65);
           const boxCols = [0xef4444, 0x22c55e, 0x38bdf8, 0xf59e0b];
-          for (let i = 0; i < 4; i++) {
-            const mb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.24), Toon.toonMat(boxCols[i]));
-            mb.position.set(bx - 0.38 + i * 0.25, 1.18, 1.18);
-            g.add(mb);
-          }
-          const tag = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-          tag.position.set(bx, 0.82, 1.54);
-          g.add(tag);
+          for (let i = 0; i < 4; i++) sBox(shopSolidGeo, boxCols[i], bx - 0.38 + i * 0.25, 1.18, 1.18, 0.24, 0.28, 0.24);
+          sBox(shopBasicGeo, 0xef4444, bx, 0.82, 1.54, 0.95, 0.24, 0.06);
         }
       } else if (s.id === 'shop_salon') {
         if (Assets) {
@@ -3763,72 +4009,34 @@
         }
       } else if (s.id === 'shop_cinema') {
         if (Assets) Assets.mount('prop_cinema_marquee', g, { x: 0, y: crownY, z: 0.85, scale: 0.95 });
-        const carpet = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.35, 3.2),
-          new THREE.MeshBasicMaterial({ color: 0xbe123c, side: THREE.DoubleSide })
-        );
-        carpet.rotation.x = -Math.PI / 2;
-        carpet.position.set(0, 0.06, 2.0);
-        g.add(carpet);
-        const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.14), new THREE.MeshBasicMaterial({ map: makePosterTexture('渋谷大冒険', 'NOW SHOWING', '#c96f5e', '#7a5a6e') }));
-        p1.position.set(-w * 0.34, 1.78, 0.56);
-        const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 0.14), new THREE.MeshBasicMaterial({ map: makePosterTexture('言霊の剣', 'IMAX 3D', '#6e93a8', '#3e5a68') }));
-        p2.position.set(w * 0.34, 1.78, 0.56);
-        g.add(p1, p2);
+        sBox(shopBasicGeo, 0xbe123c, 0, 0.06, 2.0, 2.35, 0.02, 3.2);
+        sUvBox(shopPlaqueGeo, getPosterUv('poster_1', '渋谷大冒険', 'NOW SHOWING', '#c96f5e', '#7a5a6e'), -w * 0.34, 1.78, 0.56, 1.3, 1.9, 0.14);
+        sUvBox(shopPlaqueGeo, getPosterUv('poster_2', '言霊の剣', 'IMAX 3D', '#6e93a8', '#3e5a68'), w * 0.34, 1.78, 0.56, 1.3, 1.9, 0.14);
       } else if (s.id === 'shop_markcity') {
         if (Assets) Assets.mount('prop_cafe_cup', g, { x: 0, y: crownY, z: 0.82, scale: 0.86, spinY: 0.28 });
-        // Handwritten Cafe Menu Chalkboard A-Frame!
-        const menuTex = makeMiniPlaqueTexture(['☕ MENU', '珈琲 ¥450', '抹茶ラテ ¥520', 'ケーキ ¥600'], '#1e293b', '#b45309', '#fef3c7');
-        const board = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.24, 0.12), new THREE.MeshBasicMaterial({ map: menuTex }));
-        Toon.addOutline(board, 1.05, 0x3b2f2f);
-        board.position.set(-w * 0.36, 0.62, 1.55);
-        board.rotation.x = -0.15;
-        // Outdoor Cafe Bistro Table + 2 Chairs + Porcelain Cup!
+        sUvBox(shopPlaqueGeo, getPlaqueUv('cafe_menu', ['☕ MENU', '珈琲 ¥450', '抹茶ラテ ¥520', 'ケーキ ¥600'], '#1e293b', '#b45309', '#fef3c7'), -w * 0.36, 0.62, 1.55, 0.82, 1.24, 0.12, -0.15, 0, 0);
         const tx = w * 0.34, tz = 1.55;
-        const tLeg = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.12, 0.78, 8), 0x3b2f2f, {}, 1.06);
-        tLeg.position.set(tx, 0.39, tz);
-        const tTop = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.56, 0.56, 0.08, 14), 0xfff8eb, {}, 1.05);
-        tTop.position.set(tx, 0.80, tz);
-        const miniCup = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.10, 0.08, 0.15, 10), 0xffffff, {}, 1.06);
-        miniCup.position.set(tx, 0.91, tz);
-        g.add(board, tLeg, tTop, miniCup);
+        sCyl(shopSolidGeo, 0x3b2f2f, tx, 0.39, tz, 0.06, 0.12, 0.78, 7);
+        sCyl(shopSolidGeo, 0xfff8eb, tx, 0.80, tz, 0.56, 0.56, 0.08, 10);
+        sCyl(shopSolidGeo, 0xffffff, tx, 0.91, tz, 0.10, 0.08, 0.15, 8);
         for (const cx of [-0.62, 0.62]) {
-          const seat = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 10), 0xd97706, {}, 1.06);
-          seat.position.set(tx + cx, 0.48, tz);
-          const leg = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.48, 8), 0x3b2f2f, {}, 1.06);
-          leg.position.set(tx + cx, 0.24, tz);
-          const back = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.06, 0.42, 0.38), 0xd97706, {}, 1.06);
-          back.position.set(tx + cx + (cx > 0 ? 0.2 : -0.2), 0.70, tz);
-          g.add(seat, leg, back);
+          sCyl(shopSolidGeo, 0xd97706, tx + cx, 0.48, tz, 0.24, 0.24, 0.06, 8);
+          sCyl(shopSolidGeo, 0x3b2f2f, tx + cx, 0.24, tz, 0.04, 0.05, 0.48, 6);
+          sBox(shopSolidGeo, 0xd97706, tx + cx + (cx > 0 ? 0.2 : -0.2), 0.70, tz, 0.06, 0.42, 0.38);
         }
       } else if (s.id === 'shop_ryokan') {
         if (Assets) {
           Assets.mount('prop_stone_lantern', g, { x: -w * 0.42, y: 0, z: 1.65, scale: 0.95 });
           Assets.mount('prop_stone_lantern', g, { x: w * 0.42, y: 0, z: 1.65, scale: 0.95 });
         }
-        const norenTex = makeNorenTexture('♨ 桜旅館', '#881337', '#fffdf7');
-        for (const nx of [-0.58, 0.58]) {
-          const flap = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.88, 0.05), new THREE.MeshBasicMaterial({ map: norenTex }));
-          flap.position.set(nx, 2.75, 1.05);
-          g.add(flap);
-        }
-        const trunk = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.12, 0.18, 2.0, 7), 0x5c3a21, {}, 1.06);
-        trunk.position.set(-w * 0.59, 1.0, 1.45);
-        const crown = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(0.88, 1), 0xffb7c5, {}, 1.04);
-        crown.position.set(-w * 0.59, 2.25, 1.45);
-        g.add(trunk, crown);
+        const nUv = getNorenUv('noren_ryokan', '♨ 桜旅館', '#881337', '#fffdf7');
+        for (const nx of [-0.58, 0.58]) sUvBox(shopPlaqueGeo, nUv, nx, 2.75, 1.05, 0.82, 0.88, 0.05);
+        sCyl(shopSolidGeo, 0x5c3a21, -w * 0.59, 1.0, 1.45, 0.12, 0.18, 2.0, 6);
+        sSphere(shopSolidGeo, 0xffb7c5, -w * 0.59, 2.25, 1.45, 0.88, 0.88, 0.88, 7, 5);
       } else if (s.id === 'shop_bic') {
         if (Assets) Assets.mount('prop_bic_camera', g, { x: 0, y: crownY, z: 0.85, scale: 0.95 });
-        // Bold Red & Yellow Vertical Japanese Electronics Sale Banners (のぼり / 懸垂幕)!
-        const banTexL = makeMiniPlaqueTexture(['カメラ', '一眼レフ', '大特価', 'SALE!'], '#e11d48', '#fde047', '#ffffff');
-        const banTexR = makeMiniPlaqueTexture(['最新家電', 'ゲーム', '免税', 'TAX FREE'], '#0284c7', '#fde047', '#fef08a');
-        const bL = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.95, 0.12), new THREE.MeshBasicMaterial({ map: banTexL }));
-        Toon.addOutline(bL, 1.04, 0x1e293b);
-        bL.position.set(-w * 0.44, 1.25, 1.45);
-        const bR = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.95, 0.12), new THREE.MeshBasicMaterial({ map: banTexR }));
-        Toon.addOutline(bR, 1.04, 0x1e293b);
-        bR.position.set(w * 0.44, 1.25, 1.45);
-        g.add(bL, bR);
+        sUvBox(shopPlaqueGeo, getPlaqueUv('bic_l', ['カメラ', '一眼レフ', '大特価', 'SALE!'], '#e11d48', '#fde047', '#ffffff'), -w * 0.44, 1.25, 1.45, 0.92, 1.95, 0.12);
+        sUvBox(shopPlaqueGeo, getPlaqueUv('bic_r', ['最新家電', 'ゲーム', '免税', 'TAX FREE'], '#0284c7', '#fde047', '#fef08a'), w * 0.44, 1.25, 1.45, 0.92, 1.95, 0.12);
       } else if (s.id === 'shop_109') {
         if (Assets) {
           Assets.mount('prop_fashion_mannequin', g, { x: -w * 0.36, y: 0, z: 1.42, scale: 1.15 });
@@ -3839,136 +4047,58 @@
           Assets.mount('prop_seibu_crown', g, { x: 0, y: crownY, z: 0.82, scale: 0.90 });
           Assets.mount('prop_fashion_mannequin', g, { x: -w * 0.33, y: 0, z: 1.45, scale: 1.12 });
         }
-        // Luxury Department Store Stacked Gold-Ribbon Gift Boxes + Plush Champagne Carpet!
-        const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.8), new THREE.MeshBasicMaterial({ color: 0xd97706, side: THREE.DoubleSide }));
-        carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.06, 1.85);
-        const gb1 = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.88, 0.72, 0.88), 0xf59e0b, {}, 1.05);
-        gb1.position.set(w * 0.33, 0.36, 1.42);
-        const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.74, 0.16), new THREE.MeshBasicMaterial({ color: 0xbe123c }));
-        rib1.position.copy(gb1.position);
-        const gb2 = Toon.makeOutlinedMesh(new THREE.BoxGeometry(0.60, 0.52, 0.60), 0xbe123c, {}, 1.05);
-        gb2.position.set(w * 0.33, 0.98, 1.42);
-        gb2.rotation.y = 0.35;
-        const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.54, 0.14), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-        rib2.position.copy(gb2.position); rib2.rotation.y = 0.35;
-        g.add(carpet, gb1, rib1, gb2, rib2);
+        sBox(shopBasicGeo, 0xd97706, 0, 0.06, 1.85, 2.2, 0.02, 2.8);
+        sBox(shopSolidGeo, 0xf59e0b, w * 0.33, 0.36, 1.42, 0.88, 0.72, 0.88);
+        sBox(shopBasicGeo, 0xbe123c, w * 0.33, 0.36, 1.42, 0.92, 0.74, 0.16);
+        sBox(shopSolidGeo, 0xbe123c, w * 0.33, 0.98, 1.42, 0.60, 0.52, 0.60, 0, 0.35, 0);
+        sBox(shopBasicGeo, 0xffd166, w * 0.33, 0.98, 1.42, 0.64, 0.54, 0.14, 0, 0.35, 0);
       } else if (s.id === 'shop_hotel') {
-        // Shift golden trolley cleanly clear of the right portico pillar + Add 4 Glowing Golden Hotel Stars atop signboard!
         if (Assets) Assets.mount('prop_hotel_trolley', g, { x: w * 0.28, y: 0, z: 1.65, rotY: -0.3, scale: 0.92 });
         for (const sx of [-1.2, -0.4, 0.4, 1.2]) {
-          const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-          Toon.addOutline(star, 1.12, 0x78350f);
-          star.position.set(sx, crownY + 0.32, 0.72);
-          g.add(star);
+          sSphere(shopBasicGeo, 0xfde047, sx, crownY + 0.32, 0.72, 0.26, 0.26, 0.26, 4, 3);
         }
-        const carpet = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.2, 3.0),
-          new THREE.MeshBasicMaterial({ color: 0x881337, side: THREE.DoubleSide })
-        );
-        carpet.rotation.x = -Math.PI / 2;
-        carpet.position.set(0, 0.06, 1.85);
-        const urn = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.22, 0.55, 10), 0xe6ccb2, {}, 1.06);
-        urn.position.set(-w * 0.32, 0.28, 1.6);
-        const topiary = Toon.makeOutlinedMesh(new THREE.SphereGeometry(0.48, 10, 8), 0x40916c, {}, 1.06);
-        topiary.position.set(-w * 0.32, 0.95, 1.6);
-        // Warm brass wall sconces on hotel pillars
-        for (const sx of [-1.25, 1.25]) {
-          const sconce = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
-          sconce.position.set(sx, 2.55, 0.62);
-          g.add(sconce);
-        }
-        g.add(carpet, urn, topiary);
+        sBox(shopBasicGeo, 0x881337, 0, 0.06, 1.85, 2.2, 0.02, 3.0);
+        sCyl(shopSolidGeo, 0xe6ccb2, -w * 0.32, 0.28, 1.6, 0.32, 0.22, 0.55, 8);
+        sSphere(shopSolidGeo, 0x40916c, -w * 0.32, 0.95, 1.6, 0.48, 0.48, 0.48, 7, 5);
+        for (const sx of [-1.25, 1.25]) sSphere(shopBasicGeo, 0xfff3b0, sx, 2.55, 0.62, 0.18, 0.18, 0.18, 6, 4);
       } else if (s.id === 'shop_clinic') {
         if (Assets) Assets.mount('prop_clinic_emblem', g, { x: 0, y: crownY, z: 0.8, scale: 0.95 });
-        const hrsTex = makeMiniPlaqueTexture(['🏥 診療案内', '月-土 9:00-18:00', '内科・小児科', '予約OK'], '#ffffff', '#0284c7', '#0369a1');
-        const hrsSign = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.28, 0.12), new THREE.MeshBasicMaterial({ map: hrsTex }));
-        Toon.addOutline(hrsSign, 1.05, 0x0369a1);
-        hrsSign.position.set(-w * 0.38, 0.72, 1.45);
-        g.add(hrsSign);
-        const pot = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.30, 0.24, 0.46, 8), 0xffffff, {}, 1.06);
-        pot.position.set(w * 0.38, 0.23, 1.35);
-        const leaf = Toon.makeOutlinedMesh(new THREE.DodecahedronGeometry(0.46, 1), 0x52b788, {}, 1.06);
-        leaf.position.set(w * 0.38, 0.74, 1.35);
-        g.add(pot, leaf);
+        sUvBox(shopPlaqueGeo, getPlaqueUv('clinic_hrs', ['🏥 診療案内', '月-土 9:00-18:00', '内科・小児科', '予約OK'], '#ffffff', '#0284c7', '#0369a1'), -w * 0.38, 0.72, 1.45, 0.86, 1.28, 0.12);
+        sCyl(shopSolidGeo, 0xffffff, w * 0.38, 0.23, 1.35, 0.30, 0.24, 0.46, 7);
+        sSphere(shopSolidGeo, 0x52b788, w * 0.38, 0.74, 1.35, 0.46, 0.46, 0.46, 6, 4);
       } else if (s.id === 'shop_station') {
-        // Place scaled-up IC ticket gate cleanly clear of the right storefront edge!
         if (Assets) Assets.mount('prop_station_gate', g, { x: w * 0.32, y: 0, z: 2.15, scale: 1.08 });
-        // Glowing LED Train Departure Board on left!
-        const depTex = makeMiniPlaqueTexture(['🚉 渋谷駅 発車標', '▶ 山手線 内 2分', '▶ 山手線 外 4分', '▶ 湘南新宿 6分'], '#0f172a', '#84cc16', '#4ade80');
-        const depBoard = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.48, 0.14), new THREE.MeshBasicMaterial({ map: depTex }));
-        Toon.addOutline(depBoard, 1.04, 0x3b2f2f);
-        depBoard.position.set(-w * 0.36, 1.65, 1.35);
-        const clock = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 18), 0xffffff, {}, 1.06);
-        clock.rotation.x = Math.PI / 2;
-        clock.position.set(-w * 0.36, 2.9, 0.72);
-        g.add(depBoard, clock);
+        sUvBox(shopPlaqueGeo, getPlaqueUv('station_dep', ['🚉 渋谷駅 発車標', '▶ 山手線 内 2分', '▶ 山手線 外 4分', '▶ 湘南新宿 6分'], '#0f172a', '#84cc16', '#4ade80'), -w * 0.36, 1.65, 1.35, 1.25, 1.48, 0.14);
+        sCyl(shopSolidGeo, 0xffffff, -w * 0.36, 2.9, 0.72, 0.42, 0.42, 0.14, 10, Math.PI / 2, 0, 0);
       } else if (s.id === 'shop_dojo') {
         if (Assets) Assets.mount('prop_dojo_books', g, { x: 0, y: crownY, z: 0.9, scale: 0.96, spinY: 0.25 });
-        // Two Colorful Outdoor Manga Display Stands + Carved Dojo Plaque!
-        for (const rx of [-w * 0.38, w * 0.38]) {
-          const stand = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.55, 0.38), texMangaRack);
-          Toon.addOutline(stand, 1.04, 0x2e1065);
-          stand.position.set(rx, 0.78, 1.35);
-          g.add(stand);
-        }
-        const plaqueTex = makeMiniPlaqueTexture(['言霊道場', '漫画 5万冊', '24H 営業', '読破歓迎'], '#78350f', '#fbbf24', '#fef3c7');
-        const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.15, 0.12), new THREE.MeshBasicMaterial({ map: plaqueTex }));
-        plaque.position.set(-1.32, 2.2, 0.62);
-        g.add(plaque);
-        for (const lx of [-1.25, 1.25]) {
-          const lant = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-          lant.scale.set(0.85, 1.3, 0.85);
-          lant.position.set(lx, 2.85, 1.08);
-          g.add(lant);
-        }
+        const mUv = getShowcaseUv('manga_rack');
+        for (const rx of [-w * 0.38, w * 0.38]) sUvBox(shopShowcaseGeo, mUv, rx, 0.78, 1.35, 1.05, 1.55, 0.38);
+        sUvBox(shopPlaqueGeo, getPlaqueUv('dojo_plaque', ['言霊道場', '漫画 5万冊', '24H 営業', '読破歓迎'], '#78350f', '#fbbf24', '#fef3c7'), -1.32, 2.2, 0.62, 0.65, 1.15, 0.12);
+        for (const lx of [-1.25, 1.25]) sSphere(shopBasicGeo, 0xffd166, lx, 2.85, 1.08, 0.24, 0.36, 0.24, 7, 5);
       } else if (s.id === 'shop_hikarie') {
-        // Bold High-Contrast Dark-Navy Architectural Backing + Large Glowing Blender 3D Hikarie Skyscraper Crest!
-        const crestPlinth = Toon.makeOutlinedMesh(new THREE.BoxGeometry(3.2, 0.24, 0.72), 0x0f172a, {}, 1.04);
-        crestPlinth.position.set(0, crownY + 0.08, 0.85);
-        const crestBack = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.6, 2.2, 0.18), 0x0f172a, {}, 1.04);
-        crestBack.position.set(0, crownY + 1.2, 0.48);
-        g.add(crestPlinth, crestBack);
+        sBox(shopSolidGeo, 0x0f172a, 0, crownY + 0.08, 0.85, 3.2, 0.24, 0.72);
+        sBox(shopSolidGeo, 0x0f172a, 0, crownY + 1.2, 0.48, 2.6, 2.2, 0.18);
         if (Assets) Assets.mount('prop_hikarie_emblem', g, { x: 0, y: crownY + 0.18, z: 0.92, scale: 1.24 });
-        // Illuminated Corporate Glass Directory Monolith + Twin Corporate Reception Glass Bollards!
-        const dirTex = makeMiniPlaqueTexture(['Hikarie', '11F ロビー', '20F オフィス', '34F スカイ'], '#0f172a', '#38bdf8', '#e0f2fe');
-        const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.65, 0.34), new THREE.MeshBasicMaterial({ map: dirTex }));
-        Toon.addOutline(pylon, 1.04, 0x1e3a8a);
-        pylon.position.set(-w * 0.40, 1.32, 1.55);
-        // Sleek Architectural Bamboo Planter + Illuminated Office Tower Plaque on right
-        const plan = Toon.makeOutlinedMesh(new THREE.BoxGeometry(1.25, 0.62, 0.58), 0x1e293b, {}, 1.05);
-        plan.position.set(w * 0.38, 0.31, 1.48);
-        const cyanBar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.16, 0.24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-        cyanBar.position.set(0, 3.82, 2.38);
-        g.add(pylon, plan, cyanBar);
-        for (const bx of [-0.32, 0, 0.32]) {
-          const stalk = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.07, 1.95, 8), 0x22c55e, {}, 1.06);
-          stalk.position.set(w * 0.38 + bx, 1.4, 1.48);
-          g.add(stalk);
-        }
+        sUvBox(shopPlaqueGeo, getPlaqueUv('hikarie_dir', ['Hikarie', '11F ロビー', '20F オフィス', '34F スカイ'], '#0f172a', '#38bdf8', '#e0f2fe'), -w * 0.40, 1.32, 1.55, 1.15, 2.65, 0.34);
+        sBox(shopSolidGeo, 0x1e293b, w * 0.38, 0.31, 1.48, 1.25, 0.62, 0.58);
+        sBox(shopBasicGeo, 0x38bdf8, 0, 3.82, 2.38, w + 0.55, 0.16, 0.24);
+        for (const bx of [-0.32, 0, 0.32]) sCyl(shopSolidGeo, 0x22c55e, w * 0.38 + bx, 1.4, 1.48, 0.06, 0.07, 1.95, 6);
       }
 
-      // 5) Glowing Welcome Mat right at doorX, doorZ (tells player "Enter Here!")
-      const matColor = new THREE.Color(s.accentHex || '#ffb703');
-      const matMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.1, 1.35),
-        new THREE.MeshBasicMaterial({ color: matColor, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-      );
-      matMesh.rotation.x = -Math.PI / 2;
-      matMesh.position.set(0, 0.07, 1.95);
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.42, 24), ringMat);
+      // 5) Glowing Welcome Mat (batched) + Entrance Ring (shared geo & mat!)
+      sBox(shopGlassGeo, s.accentHex || '#ffb703', 0, 0.07, 1.95, 2.1, 0.02, 1.35);
+      const ring = new THREE.Mesh(sharedRingGeo, sharedRingMat);
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(0, 0.09, 2.35);
-      g.add(matMesh, ring);
+      g.add(ring);
 
       worldGroup.add(g);
-      shopfrontEntries.push({ shop: s, group: g, ring, ringMat });
+      shopfrontEntries.push({ shop: s, group: g, ring, ringMat: sharedRingMat });
     }
 
-    // Decorative facades (striped awnings + lit storefronts + projecting
-    // vertical signs 袖看板). Selection is band-quota'd with no distance
-    // cap (facadeDecorPlan), so 100m+ streets get lit fake storefronts
-    // too; textures are cached per colour/word.
+    // Decorative facades (striped awnings + lit storefronts + projecting vertical signs)
+    // Batched straight into shopAwningGeo, shopSolidGeo, shopBasicGeo, and shopVertGeo!
     {
       const vertWords = ['渋谷', '喫茶', '書店', '音楽', '居酒屋', '花屋', '時計', '定食', '写真', '洋菓子'];
       const vertCols = [
@@ -3976,38 +4106,20 @@
         ['#fce7f3', '#db2777'], ['#dcfce7', '#15803d'], ['#ede9fe', '#6d28d9']
       ];
       const decoColors = ['#e8a7b8', '#74c69d', '#ffb703', '#38bdf8', '#c084fc', '#e07a5f'];
-      const glowCols = [0xffe8a3, 0xffd6e0, 0xd6f0ff, 0xfff3c4];
-      const awningTexCache = new Map();
-      const vertTexCache = new Map();
       const plan = facadeDecorPlan(
         activeBuildings.length ? activeBuildings : (osmData ? osmData.buildings : []), shops);
 
-      const decoFrameGeo = createGeoBuilder();
-      const decoGlowGeo = createGeoBuilder();
       plan.awnings.forEach((cd, decoCount) => {
         const yaw = Math.atan2(cd.nx, cd.nz);
         const awW = Math.min(cd.len - 1.2, 7.0);
         const col = decoColors[decoCount % decoColors.length];
-        if (!awningTexCache.has(col)) awningTexCache.set(col, makeStripedAwningTexture(col));
-        const aw = new THREE.Mesh(
-          new THREE.BoxGeometry(awW, 0.22, 1.45),
-          new THREE.MeshToonMaterial({ map: awningTexCache.get(col), gradientMap: Toon.getToonGradient() })
-        );
-        aw.position.set(cd.mx + cd.nx * 0.85, 3.2, cd.mz + cd.nz * 0.85);
-        aw.rotation.order = 'YXZ'; // tilt around the awning's own width axis
-        aw.rotation.y = yaw;
-        aw.rotation.x = 0.24;
-        // Batched lit storefront frame+glow at every distance (saves ~78 draw calls!)
-        decoFrameGeo.box(cd.mx + cd.nx * 0.12, 1.5, cd.mz + cd.nz * 0.12, awW * 0.92, 2.6, 0.1, 0, yaw, 0);
-        decoGlowGeo.uvPanel(cd.mx + cd.nx * 0.19, 1.5, cd.mz + cd.nz * 0.19, awW * 0.84, 2.3, 0, yaw, 0, 0, 0, 1, 1, false);
-        worldGroup.add(aw);
+        const aUv = getAwningUv(col);
+        shopAwningGeo.uvBox(cd.mx + cd.nx * 0.85, 3.2, cd.mz + cd.nz * 0.85, awW, 0.22, 1.45, 0.24, yaw, 0, aUv[0], aUv[1], aUv[2], aUv[3]);
+        shopSolidGeo.setColor(0x4a3b32);
+        shopSolidGeo.box(cd.mx + cd.nx * 0.12, 1.5, cd.mz + cd.nz * 0.12, awW * 0.92, 2.6, 0.1, 0, yaw, 0);
+        shopBasicGeo.setColor(0xffe8a3);
+        shopBasicGeo.uvPanel(cd.mx + cd.nx * 0.19, 1.5, cd.mz + cd.nz * 0.19, awW * 0.84, 2.3, 0, yaw, 0, 0, 0, 1, 1, false);
       });
-      if (!decoFrameGeo.empty) {
-        worldGroup.add(
-          new THREE.Mesh(decoFrameGeo.toGeometry(), Toon.toonMat(0x4a3b32)),
-          new THREE.Mesh(decoGlowGeo.toGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe8a3 }))
-        );
-      }
 
       plan.signs.forEach((cd, vertSignCount) => {
         const arch = pickArchetype(cd.b);
@@ -4015,20 +4127,51 @@
         const rh = Math.min(23, Math.max(6.2, (cd.b.h || 10) * 0.52 + hBoost));
         const [bg, fg] = vertCols[vertSignCount % vertCols.length];
         const word = vertWords[vertSignCount % vertWords.length];
-        const key = word + bg + fg;
-        if (!vertTexCache.has(key)) vertTexCache.set(key, makeVerticalSignTexture(word, bg, fg));
-        // Bottom edge stays above awning height (3.2) and the top below
-        // the roofline: the old center formula let short buildings'
-        // signs run 2.1..5.9, spearing through awnings and trim.
+        const vUv = vertAtlas.alloc('deco_' + word + bg + fg, (ctx, cw, ch) => {
+          drawVerticalSignInRect(ctx, cw, ch, word, bg, fg);
+        });
         const signH = Math.max(1.6, Math.min(3.4, rh - 4.1));
         const signBottom = Math.min(rh - 0.35 - signH, Math.max(3.65, rh * 0.42));
-        const vSign = new THREE.Mesh(new THREE.BoxGeometry(0.22, signH, 1.3),
-          new THREE.MeshBasicMaterial({ map: vertTexCache.get(key) }));
-        Toon.addOutline(vSign, 1.04, 0x3b2f2f);
-        vSign.position.set(cd.mx + cd.nx * 0.85, signBottom + signH * 0.5, cd.mz + cd.nz * 0.85);
-        vSign.rotation.y = Math.atan2(cd.nx, cd.nz);
-        worldGroup.add(vSign);
+        shopVertGeo.uvBox(cd.mx + cd.nx * 0.85, signBottom + signH * 0.5, cd.mz + cd.nz * 0.85, 0.22, signH, 1.3, 0, Math.atan2(cd.nx, cd.nz), 0, vUv[0], vUv[1], vUv[2], vUv[3]);
       });
+    }
+
+    // Flush all batched shopfront geometry (8 draw calls + 5 atlas textures total!)
+    if (!shopSolidGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        shopSolidGeo.toGeometry(),
+        new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: Toon.getToonGradient() })
+      ));
+    }
+    if (!shopBasicGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        shopBasicGeo.toGeometry(),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide })
+      ));
+    }
+    if (!shopGlassGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        shopGlassGeo.toGeometry(),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.86, side: THREE.DoubleSide })
+      ));
+    }
+    if (!shopHeaderGeo.empty) {
+      worldGroup.add(new THREE.Mesh(shopHeaderGeo.toGeometry(), new THREE.MeshBasicMaterial({ map: headerAtlas.toTexture() })));
+    }
+    if (!shopVertGeo.empty) {
+      worldGroup.add(new THREE.Mesh(shopVertGeo.toGeometry(), new THREE.MeshBasicMaterial({ map: vertAtlas.toTexture() })));
+    }
+    if (!shopShowcaseGeo.empty) {
+      worldGroup.add(new THREE.Mesh(shopShowcaseGeo.toGeometry(), new THREE.MeshBasicMaterial({ map: showcaseAtlas.toTexture() })));
+    }
+    if (!shopPlaqueGeo.empty) {
+      worldGroup.add(new THREE.Mesh(shopPlaqueGeo.toGeometry(), new THREE.MeshBasicMaterial({ map: plaqueAtlas.toTexture() })));
+    }
+    if (!shopAwningGeo.empty) {
+      worldGroup.add(new THREE.Mesh(
+        shopAwningGeo.toGeometry(),
+        new THREE.MeshToonMaterial({ map: awningAtlas.toTexture(), gradientMap: Toon.getToonGradient() })
+      ));
     }
 
     return shopfrontEntries;
