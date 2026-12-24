@@ -1076,32 +1076,853 @@
     return el;
   }
 
-  // Canvas textures (strictly <= 512px)
-  function makeSignTexture(mainText, subText, bg, fg, border) {
-    const cv = document.createElement('canvas');
-    cv.width = 256;
-    cv.height = 128;
-    const ctx = cv.getContext('2d');
+  // Procedural BufferGeometry builder (merges static geometry per material -> low draw calls,
+  // 100% compatible with three.min.js bundle and Node stub tests).
+  function createGeoBuilder() {
+    const pos = [];
+    const norm = [];
+    const uv = [];
+
+    function pushVert(x, y, z, nx, ny, nz, u, v) {
+      pos.push(x, y, z);
+      norm.push(nx, ny, nz);
+      uv.push(u, v);
+    }
+
+    function tri(ax, ay, az, bx, by, bz, cx, cy, cz, ua, va, ub, vb, uc, vc) {
+      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+      const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+      let nx = e1y * e2z - e1z * e2y;
+      let ny = e1z * e2x - e1x * e2z;
+      let nz = e1x * e2y - e1y * e2x;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      pushVert(ax, ay, az, nx, ny, nz, ua || 0, va || 0);
+      pushVert(bx, by, bz, nx, ny, nz, ub || 0, vb || 0);
+      pushVert(cx, cy, cz, nx, ny, nz, uc || 0, vc || 0);
+    }
+
+    function quad(p0, p1, p2, p3, u0, v0, u1, v1) {
+      const a0 = u0 || 0, b0 = v0 || 0, a1 = u1 !== undefined ? u1 : 1, b1 = v1 !== undefined ? v1 : 1;
+      tri(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], a0, b0, a1, b0, a1, b1);
+      tri(p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2], a0, b0, a1, b1, a0, b1);
+    }
+
+    function makeXform(cx, cy, cz, rx, ry, rz) {
+      const cX = Math.cos(rx || 0), sX = Math.sin(rx || 0);
+      const cY = Math.cos(ry || 0), sY = Math.sin(ry || 0);
+      const cZ = Math.cos(rz || 0), sZ = Math.sin(rz || 0);
+      return {
+        pt(x, y, z) {
+          const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+          const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+          const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+          return [cx + x3, cy + y3, cz + z2];
+        },
+        dir(x, y, z) {
+          const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
+          const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+          const x3 = x2 * cZ - y1 * sZ, y3 = x2 * sZ + y1 * cZ;
+          const l = Math.hypot(x3, y3, z2) || 1;
+          return [x3 / l, y3 / l, z2 / l];
+        }
+      };
+    }
+
+    function box(cx, cy, cz, w, h, d, rx, ry, rz, uvScale) {
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hx = w * 0.5, hy = h * 0.5, hz = d * 0.5;
+      const us = uvScale || 0.25;
+      const v = [
+        xf.pt(-hx, -hy, hz), xf.pt(hx, -hy, hz), xf.pt(hx, hy, hz), xf.pt(-hx, hy, hz),
+        xf.pt(hx, -hy, -hz), xf.pt(-hx, -hy, -hz), xf.pt(-hx, hy, -hz), xf.pt(hx, hy, -hz)
+      ];
+      quad(v[0], v[1], v[2], v[3], 0, 0, w * us, h * us);
+      quad(v[4], v[5], v[6], v[7], 0, 0, w * us, h * us);
+      quad(v[1], v[4], v[7], v[2], 0, 0, d * us, h * us);
+      quad(v[5], v[0], v[3], v[6], 0, 0, d * us, h * us);
+      quad(v[3], v[2], v[7], v[6], 0, 0, w * us, d * us);
+      quad(v[5], v[4], v[1], v[0], 0, 0, w * us, d * us);
+    }
+
+    function slopedBox(cx, y0, y1, cz, w0, d0, w1, d1, ry, uvScale) {
+      const xf = makeXform(cx, 0, cz, 0, ry || 0, 0);
+      const us = uvScale || 0.16;
+      const h = y1 - y0;
+      const hw0 = w0 * 0.5, hd0 = d0 * 0.5, hw1 = w1 * 0.5, hd1 = d1 * 0.5;
+      const b0 = xf.pt(-hw0, y0, hd0), b1 = xf.pt(hw0, y0, hd0);
+      const b2 = xf.pt(hw0, y0, -hd0), b3 = xf.pt(-hw0, y0, -hd0);
+      const t0 = xf.pt(-hw1, y1, hd1), t1 = xf.pt(hw1, y1, hd1);
+      const t2 = xf.pt(hw1, y1, -hd1), t3 = xf.pt(-hw1, y1, -hd1);
+      quad(b0, b1, t1, t0, 0, 0, w0 * us, h * us);
+      quad(b2, b3, t3, t2, 0, 0, w0 * us, h * us);
+      quad(b1, b2, t2, t1, 0, 0, d0 * us, h * us);
+      quad(b3, b0, t0, t3, 0, 0, d0 * us, h * us);
+      quad(t0, t1, t2, t3, 0, 0, w1 * us, d1 * us);
+    }
+
+    function cyl(cx, cy, cz, rt, rb, h, segs, rx, ry, rz) {
+      const s = segs || 8;
+      const xf = makeXform(cx, cy, cz, rx, ry, rz);
+      const hy = h * 0.5;
+      const slopeY = (rb - rt) / (h || 1);
+      const topC = xf.pt(0, hy, 0), botC = xf.pt(0, -hy, 0);
+      const nTop = xf.dir(0, 1, 0), nBot = xf.dir(0, -1, 0);
+      for (let i = 0; i < s; i++) {
+        const t0 = (i / s) * Math.PI * 2;
+        const t1 = ((i + 1) / s) * Math.PI * 2;
+        const s0 = Math.sin(t0), c0 = Math.cos(t0);
+        const s1 = Math.sin(t1), c1 = Math.cos(t1);
+        const b0 = xf.pt(rb * s0, -hy, rb * c0);
+        const b1 = xf.pt(rb * s1, -hy, rb * c1);
+        const u0 = xf.pt(rt * s0, hy, rt * c0);
+        const u1 = xf.pt(rt * s1, hy, rt * c1);
+        const n0 = xf.dir(s0, slopeY, c0);
+        const n1 = xf.dir(s1, slopeY, c1);
+        const uv0 = i / s, uv1 = (i + 1) / s;
+        pushVert(b0[0], b0[1], b0[2], n0[0], n0[1], n0[2], uv0, 0);
+        pushVert(b1[0], b1[1], b1[2], n1[0], n1[1], n1[2], uv1, 0);
+        pushVert(u1[0], u1[1], u1[2], n1[0], n1[1], n1[2], uv1, 1);
+        pushVert(b0[0], b0[1], b0[2], n0[0], n0[1], n0[2], uv0, 0);
+        pushVert(u1[0], u1[1], u1[2], n1[0], n1[1], n1[2], uv1, 1);
+        pushVert(u0[0], u0[1], u0[2], n0[0], n0[1], n0[2], uv0, 1);
+        if (rt > 0.001) {
+          pushVert(topC[0], topC[1], topC[2], nTop[0], nTop[1], nTop[2], 0.5, 0.5);
+          pushVert(u0[0], u0[1], u0[2], nTop[0], nTop[1], nTop[2], 0, 0);
+          pushVert(u1[0], u1[1], u1[2], nTop[0], nTop[1], nTop[2], 1, 0);
+        }
+        if (rb > 0.001) {
+          pushVert(botC[0], botC[1], botC[2], nBot[0], nBot[1], nBot[2], 0.5, 0.5);
+          pushVert(b1[0], b1[1], b1[2], nBot[0], nBot[1], nBot[2], 1, 0);
+          pushVert(b0[0], b0[1], b0[2], nBot[0], nBot[1], nBot[2], 0, 0);
+        }
+      }
+    }
+
+    function ellipsoid(cx, cy, cz, rx, ry, rz, wSegs, hSegs) {
+      const ws = wSegs || 8, hs = hSegs || 6;
+      for (let j = 0; j < hs; j++) {
+        const p0 = (j / hs) * Math.PI, p1 = ((j + 1) / hs) * Math.PI;
+        const sp0 = Math.sin(p0), cp0 = Math.cos(p0);
+        const sp1 = Math.sin(p1), cp1 = Math.cos(p1);
+        for (let i = 0; i < ws; i++) {
+          const t0 = (i / ws) * Math.PI * 2, t1 = ((i + 1) / ws) * Math.PI * 2;
+          const st0 = Math.sin(t0), ct0 = Math.cos(t0);
+          const st1 = Math.sin(t1), ct1 = Math.cos(t1);
+          const pt = (sp, cp, st, ct) => [cx + rx * sp * st, cy + ry * cp, cz + rz * sp * ct];
+          const nm = (sp, cp, st, ct) => {
+            const nx = (sp * st) / (rx || 1), ny = cp / (ry || 1), nz = (sp * ct) / (rz || 1);
+            const l = Math.hypot(nx, ny, nz) || 1;
+            return [nx / l, ny / l, nz / l];
+          };
+          const a = pt(sp0, cp0, st0, ct0), b = pt(sp1, cp1, st0, ct0);
+          const c = pt(sp1, cp1, st1, ct1), d = pt(sp0, cp0, st1, ct1);
+          const na = nm(sp0, cp0, st0, ct0), nb = nm(sp1, cp1, st0, ct0);
+          const nc = nm(sp1, cp1, st1, ct1), nd = nm(sp0, cp0, st1, ct1);
+          if (j > 0) {
+            pushVert(a[0], a[1], a[2], na[0], na[1], na[2], 0, 0);
+            pushVert(b[0], b[1], b[2], nb[0], nb[1], nb[2], 0, 1);
+            pushVert(c[0], c[1], c[2], nc[0], nc[1], nc[2], 1, 1);
+          }
+          if (j < hs - 1) {
+            pushVert(a[0], a[1], a[2], na[0], na[1], na[2], 0, 0);
+            pushVert(c[0], c[1], c[2], nc[0], nc[1], nc[2], 1, 1);
+            pushVert(d[0], d[1], d[2], nd[0], nd[1], nd[2], 1, 0);
+          }
+        }
+      }
+    }
+
+    function strut(p0, p1, thick) {
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+      const len = Math.hypot(dx, dy, dz);
+      if (len < 0.001) return;
+      const ux = dx / len, uy = dy / len, uz = dz / len;
+      let px = 0, py = 1, pz = 0;
+      if (Math.abs(uy) > 0.92) { px = 1; py = 0; pz = 0; }
+      let sx = uy * pz - uz * py, sy = uz * px - ux * pz, sz = ux * py - uy * px;
+      const sl = Math.hypot(sx, sy, sz) || 1;
+      sx /= sl; sy /= sl; sz /= sl;
+      const tx = uy * sz - uz * sy, ty = uz * sx - ux * sz, tz = ux * sy - uy * sx;
+      const r = thick * 0.5;
+      const ring = (x, y, z) => [
+        [x + (sx + tx) * r, y + (sy + ty) * r, z + (sz + tz) * r],
+        [x + (-sx + tx) * r, y + (-sy + ty) * r, z + (-sz + tz) * r],
+        [x + (-sx - tx) * r, y + (-sy - ty) * r, z + (-sz - tz) * r],
+        [x + (sx - tx) * r, y + (sy - ty) * r, z + (sz - tz) * r]
+      ];
+      const a = ring(p0[0], p0[1], p0[2]);
+      const b = ring(p1[0], p1[1], p1[2]);
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        quad(a[i], a[j], b[j], b[i], 0, 0, 1, 1);
+      }
+      quad(a[0], a[3], a[2], a[1], 0, 0, 1, 1);
+      quad(b[0], b[1], b[2], b[3], 0, 0, 1, 1);
+    }
+
+    function signQuad(cx, cy, cz, w, h, facing, u0, v0, u1, v1) {
+      const hw = w * 0.5, hh = h * 0.5;
+      if (facing === '+z') {
+        quad([cx - hw, cy - hh, cz], [cx + hw, cy - hh, cz], [cx + hw, cy + hh, cz], [cx - hw, cy + hh, cz], u0, v0, u1, v1);
+      } else if (facing === '-z') {
+        quad([cx + hw, cy - hh, cz], [cx - hw, cy - hh, cz], [cx - hw, cy + hh, cz], [cx + hw, cy + hh, cz], u0, v0, u1, v1);
+      } else if (facing === '+x') {
+        quad([cx, cy - hh, cz + hw], [cx, cy - hh, cz - hw], [cx, cy + hh, cz - hw], [cx, cy + hh, cz + hw], u0, v0, u1, v1);
+      } else {
+        quad([cx, cy - hh, cz - hw], [cx, cy - hh, cz + hw], [cx, cy + hh, cz + hw], [cx, cy + hh, cz - hw], u0, v0, u1, v1);
+      }
+    }
+
+    function count() { return pos.length; }
+
+    function build() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(norm), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      return geo;
+    }
+
+    return { tri, quad, box, slopedBox, cyl, ellipsoid, strut, signQuad, count, build };
+  }
+
+  function addBuiltMesh(parent, builder, mat) {
+    if (!builder || builder.count() === 0) return null;
+    const m = new THREE.Mesh(builder.build(), mat);
+    parent.add(m);
+    return m;
+  }
+
+  // UV helper for pixel rect (px, py, pw, ph) inside W x H canvas (1px inset prevents bleed)
+  function uvCell(px, py, pw, ph, W, H) {
+    const epsX = 1 / W, epsY = 1 / H;
+    return [
+      px / W + epsX,
+      1 - (py + ph) / H + epsY,
+      (px + pw) / W - epsX,
+      1 - py / H - epsY
+    ];
+  }
+
+  // Draw one stylized sign cell onto a 2D canvas (uses ONLY Node-mock-safe Canvas2D APIs!)
+  function drawSignCell(ctx, px, py, pw, ph, mainText, subText, bg, fg, border, mainPx, subPx) {
     ctx.fillStyle = bg || '#0c2730';
-    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillRect(px, py, pw, ph);
     ctx.strokeStyle = border || '#ff6b81';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, 244, 116);
+    ctx.lineWidth = Math.max(4, Math.round(pw * 0.024));
+    ctx.strokeRect(px + 4, py + 4, pw - 8, ph - 8);
     ctx.strokeStyle = fg || '#5eead4';
     ctx.lineWidth = 2;
-    ctx.strokeRect(14, 14, 228, 100);
+    ctx.strokeRect(px + 10, py + 10, pw - 20, ph - 20);
     ctx.fillStyle = fg || '#fde047';
-    ctx.font = 'bold 24px sans-serif';
+    ctx.font = `bold ${mainPx || 22}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(mainText, 128, 58);
+    ctx.fillText(mainText, px + pw * 0.5, py + ph * (subText ? 0.48 : 0.58));
     if (subText) {
-      ctx.font = 'bold 13px sans-serif';
+      ctx.font = `bold ${subPx || 12}px sans-serif`;
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(subText, 128, 96);
+      ctx.fillText(subText, px + pw * 0.5, py + ph * 0.8);
+    }
+  }
+
+  // 512x512 Master Horizontal Sign Atlas (6 Kokusai shops + Airport + Kokusai Arch + Shureimon Plaque + Makishi Arcade)
+  function makeOkinawaSignAtlas() {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0c2730';
+    ctx.fillRect(0, 0, 512, 512);
+    const uvs = {};
+    const cellW = 256, cellH = 112;
+    OKINAWA_SHOPS.forEach((sh, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const px = col * cellW, py = row * cellH;
+      drawSignCell(ctx, px, py, cellW, cellH, sh.signJa, sh.signSub, sh.signBg, sh.signFg, sh.signBorder, 22, 11);
+      uvs[sh.id] = uvCell(px, py, cellW, cellH, 512, 512);
+    });
+    // Row 4 (y = 336..424): Airport Gate & Kokusai-dori Entrance Arch
+    drawSignCell(ctx, 0, 336, 256, 88, '那覇空港ゲート', '関西(大阪) / 羽田(渋谷) フライト', '#0c2730', '#fde047', '#00b8c8', 21, 11);
+    uvs.airport = uvCell(0, 336, 256, 88, 512, 512);
+    drawSignCell(ctx, 256, 336, 256, 88, '国際通り・サンゴ商店街', 'KOKUSAI STREET · めんそーれ！', '#2e1420', '#ffd166', '#ff6b81', 19, 11);
+    uvs.kokusaiArch = uvCell(256, 336, 256, 88, 512, 512);
+    // Row 5 (y = 424..512): Shureimon Plaque (守礼之邦 style generic) & Makishi Arcade Sign
+    drawSignCell(ctx, 0, 424, 256, 88, '守礼のことば門', 'SHURI RED GATE · 琉球王国風', '#5c0e14', '#fde047', '#facc15', 22, 11);
+    uvs.shuriPlaque = uvCell(0, 424, 256, 88, 512, 512);
+    drawSignCell(ctx, 256, 424, 256, 88, '牧志ことば市場通り', 'MAKISHI MARKET ARCADE · 平和通風', '#11423e', '#fde047', '#ff6b81', 20, 11);
+    uvs.makishiArch = uvCell(256, 424, 256, 88, 512, 512);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex, uvs };
+  }
+
+  // 512x512 Sode-Kanban Vertical Blade Signs, Makishi Hanging Banners, Noren Curtains & Shisa Pedestal Inscription
+  function makeBladeAndNorenAtlas() {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#18202c';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Top half (y = 0..256): 8 vertical Kokusai-dori sode-kanban blade signs (64 x 256 each, fictional only)
+    const blades = [
+      { chars: '紅芋菓子', bg: '#581c5c', fg: '#fde047', bd: '#ff6b81' },
+      { chars: '沖縄そば', bg: '#991b1b', fg: '#fef08a', bd: '#fb923c' },
+      { chars: '琉球硝子', bg: '#0c4a6e', fg: '#7dd3fc', bd: '#00b8c8' },
+      { chars: '黒糖本舗', bg: '#78350f', fg: '#fde047', bd: '#f59e0b' },
+      { chars: '泡盛蔵元', bg: '#1e293b', fg: '#5eead4', bd: '#ff6b81' },
+      { chars: '島唄三線', bg: '#881337', fg: '#fef3c7', bd: '#f43f5e' },
+      { chars: '南国果実', bg: '#b45309', fg: '#ffffff', bd: '#facc15' },
+      { chars: 'かりゆし', bg: '#0f766e', fg: '#fde047', bd: '#ff6b81' }
+    ];
+    const bladeUvs = [];
+    blades.forEach((b, i) => {
+      const px = i * 64;
+      ctx.fillStyle = b.bg;
+      ctx.fillRect(px, 0, 64, 256);
+      ctx.strokeStyle = b.bd;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(px + 3, 3, 58, 250);
+      ctx.fillStyle = b.fg;
+      ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'center';
+      for (let c = 0; c < b.chars.length; c++) {
+        ctx.fillText(b.chars[c], px + 32, 54 + c * 56);
+      }
+      bladeUvs.push(uvCell(px, 0, 64, 256, 512, 512));
+    });
+
+    // Row 3 (y = 256..384): 4 Makishi Market Hanging Banners (128 x 128 each)
+    const banners = [
+      { t: '島魚直売', s: 'イラブチャー鮮魚', bg: '#0e4c64', fg: '#7dd3fc', bd: '#00b8c8' },
+      { t: '海ぶどう', s: '南国珍味・特産', bg: '#14532d', fg: '#bbf7d0', bd: '#22c55e' },
+      { t: '紅芋・黒糖', s: '島のお土産処', bg: '#581c5c', fg: '#fde047', bd: '#ff6b81' },
+      { t: '島豚・果物', s: 'マンゴー・パイン', bg: '#9a3412', fg: '#fef08a', bd: '#fb923c' }
+    ];
+    const bannerUvs = [];
+    banners.forEach((bn, i) => {
+      const px = i * 128;
+      drawSignCell(ctx, px, 256, 128, 128, bn.t, bn.s, bn.bg, bn.fg, bn.bd, 20, 11);
+      bannerUvs.push(uvCell(px, 256, 128, 128, 512, 512));
+    });
+
+    // Row 4 (y = 384..512): 4 Noren panels (64x128 each) + Awning stripes (128x128) + Shisa inscription (128x128)
+    const norens = [
+      { k: '琉', bg: '#1e3a5f', fg: '#fef3c7' },
+      { k: '美', bg: '#be123c', fg: '#fef08a' },
+      { k: '島', bg: '#0f766e', fg: '#ffffff' },
+      { k: '味', bg: '#9a3412', fg: '#fde68a' }
+    ];
+    const norenUvs = [];
+    norens.forEach((nr, i) => {
+      const px = i * 64;
+      ctx.fillStyle = nr.bg;
+      ctx.fillRect(px, 384, 64, 128);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(px, 384, 64, 12);
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px + 32, 452, 21, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = nr.fg;
+      ctx.font = 'bold 28px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(nr.k, px + 32, 462);
+      norenUvs.push(uvCell(px, 384, 64, 128, 512, 512));
+    });
+
+    // Awning stripes cell (x = 256..384, y = 384..512)
+    const stripeCols = ['#ff6b81', '#fff7ed', '#00b8c8', '#fff7ed', '#f59e0b', '#fff7ed', '#ff6b81', '#fff7ed'];
+    for (let s = 0; s < 8; s++) {
+      ctx.fillStyle = stripeCols[s];
+      ctx.fillRect(256 + s * 16, 384, 16, 128);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(256, 496, 128, 16);
+    const awningStripeUv = uvCell(256, 384, 128, 128, 512, 512);
+
+    // Shisa Pedestal Stone Inscription (x = 384..512, y = 384..512)
+    ctx.fillStyle = '#e7dfd0';
+    ctx.fillRect(384, 384, 128, 128);
+    ctx.strokeStyle = '#9c8c74';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(390, 390, 116, 116);
+    ctx.strokeStyle = '#c23b2b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(398, 398, 100, 100);
+    ctx.fillStyle = '#4a3728';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('魔除け', 448, 434);
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('阿吽シーサー', 448, 466);
+    ctx.fillStyle = '#6b5b47';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('RYUKYU GUARDIAN', 448, 492);
+    const shisaPlaqueUv = uvCell(384, 384, 128, 128, 512, 512);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex, bladeUvs, bannerUvs, norenUvs, awningStripeUv, shisaPlaqueUv };
+  }
+
+  // 256x256 Ryukyu Akagawara Red Clay Tile Roof with Crisp White Shikkui Lime-Mortar Ribs
+  function makeRyukyuTileTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#b83227';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 24) {
+      // Curved red terracotta channel
+      ctx.fillStyle = '#9e261d';
+      ctx.fillRect(x, 0, 6, 256);
+      ctx.fillStyle = '#cf3f2e';
+      ctx.fillRect(x + 6, 0, 11, 256);
+      // Iconic Okinawan white shikkui mortar rib sealing each tile row
+      ctx.fillStyle = '#f5efe6';
+      ctx.fillRect(x + 18, 0, 5, 256);
+    }
+    // Horizontal overlapping tile courses
+    ctx.strokeStyle = 'rgba(72, 16, 12, 0.35)';
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 256; y += 22) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
     return tex;
+  }
+
+  // 256x256 Ryukyu Limestone Aikata-zumi Dry-Stone Masonry (pale gray-cream fitted blocks)
+  function makeAikataStoneTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#b6ada0';
+    ctx.fillRect(0, 0, 256, 256);
+    const tones = ['#dfd7c8', '#d5ccbc', '#e7dfd1', '#cbc1b0', '#dcd3c2'];
+    let y = 0;
+    let row = 0;
+    while (y < 256) {
+      const rh = 24 + ((row * 9) % 14);
+      let x = -((row * 17) % 30);
+      let col = 0;
+      while (x < 256) {
+        const rw = 32 + (((row * 3 + col * 5) * 11) % 26);
+        ctx.fillStyle = tones[(row * 5 + col * 3) % tones.length];
+        ctx.fillRect(x + 2, y + 2, rw - 3, rh - 3);
+        ctx.strokeStyle = '#8b8173';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, rw - 2, rh - 2);
+        x += rw;
+        col++;
+      }
+      y += rh;
+      row++;
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  // 256x256 Okinawa Kokusai-dori 2-4F Concrete & Coral-Stucco Building Facade with Window Grids & Hana-Block Strips
+  function makeOkinawaFacadeTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#f5ebdc';
+    ctx.fillRect(0, 0, 256, 256);
+    // Floor slab balcony ledges & coral-limestone bands
+    for (let r = 0; r < 4; r++) {
+      const fy = r * 64;
+      ctx.fillStyle = '#e6d6be';
+      ctx.fillRect(0, fy, 256, 10);
+      // Iconic Okinawan perforated hana-block balcony balustrade band
+      ctx.fillStyle = '#d9c5aa';
+      ctx.fillRect(0, fy + 48, 256, 14);
+      ctx.fillStyle = '#9e8d77';
+      for (let bx = 6; bx < 256; bx += 16) {
+        ctx.fillRect(bx, fy + 52, 8, 6);
+      }
+      // Window grid per floor
+      const winCols = ['#264653', '#38bdf8', '#fde68a', '#1e3a5f', '#7dd3fc', '#ffcf87'];
+      for (let c = 0; c < 4; c++) {
+        const wx = 12 + c * 62;
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(wx - 2, fy + 14, 48, 32);
+        ctx.fillStyle = winCols[(r * 3 + c * 5) % winCols.length];
+        ctx.fillRect(wx, fy + 16, 44, 28);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(wx + 21, fy + 16, 2, 28);
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  // 128x128 Striped Awning Texture (white-tinted so instanceColor tints coral/teal/orange/yellow cleanly)
+  function makeAwningStripeTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 128;
+    cv.height = 128;
+    const ctx = cv.getContext('2d');
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f4e6d4';
+      ctx.fillRect(i * 16, 0, 16, 128);
+      if (i % 2 === 1) {
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.fillRect(i * 16, 0, 16, 128);
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  // Custom Realistic Multi-Frond Arching Palm Crown Geometry (9 arching fronds + coconuts)
+  function makePalmCrownGeo() {
+    const b = createGeoBuilder();
+    const fronds = 9;
+    for (let i = 0; i < fronds; i++) {
+      const ang = (i / fronds) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const px = -sa, pz = ca;
+      const lift = (i % 2 === 0) ? 0.55 : 0.28;
+      const len = (i % 2 === 0) ? 2.55 : 2.25;
+      const pts = [
+        [0, 0.1, 0],
+        [ca * len * 0.36, lift + 0.32, sa * len * 0.36],
+        [ca * len * 0.72, lift + 0.05, sa * len * 0.72],
+        [ca * len, lift - 0.58, sa * len]
+      ];
+      const widths = [0.16, 0.42, 0.34, 0.05];
+      for (let s = 0; s < 3; s++) {
+        const p0 = pts[s], p1 = pts[s + 1];
+        const w0 = widths[s], w1 = widths[s + 1];
+        const drop0 = w0 * 0.25, drop1 = w1 * 0.25;
+        const l0 = [p0[0] + px * w0, p0[1] - drop0, p0[2] + pz * w0];
+        const r0 = [p0[0] - px * w0, p0[1] - drop0, p0[2] - pz * w0];
+        const l1 = [p1[0] + px * w1, p1[1] - drop1, p1[2] + pz * w1];
+        const r1 = [p1[0] - px * w1, p1[1] - drop1, p1[2] - pz * w1];
+        // Both sides of V-folded palm frond so visible from below and above
+        b.quad(p0, l0, l1, p1);
+        b.quad(p0, p1, r1, r0);
+        b.quad(p1, l1, l0, p0);
+        b.quad(r0, r1, p1, p0);
+      }
+    }
+    return b.build();
+  }
+
+  // Custom Makishi / Heiwa-dori Vaulted Lattice Steel Arch Rib Geometry
+  function makeMarketArchRibGeo(halfSpan, springY, riseY) {
+    const b = createGeoBuilder();
+    const segs = 12;
+    const outer = [], inner = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      outer.push([-ca * halfSpan, springY + sa * riseY, 0]);
+      inner.push([-ca * (halfSpan - 0.34), springY + sa * (riseY - 0.34), 0]);
+    }
+    for (let i = 0; i < segs; i++) {
+      b.strut(outer[i], outer[i + 1], 0.16);
+      b.strut(inner[i], inner[i + 1], 0.11);
+      b.strut(outer[i], inner[i], 0.08);
+      b.strut(outer[i], inner[i + 1], 0.07);
+    }
+    b.strut(outer[segs], inner[segs], 0.08);
+    b.box(-halfSpan, springY - 0.35, 0, 0.26, 0.72, 0.26);
+    b.box(halfSpan, springY - 0.35, 0, 0.26, 0.72, 0.26);
+    return b.build();
+  }
+
+  // Custom Bright Reef Parrotfish (Irabucha) Geometry for Makishi Market Seafood Stalls
+  function makeParrotfishGeo() {
+    const b = createGeoBuilder();
+    b.ellipsoid(0, 0, 0, 0.28, 0.12, 0.09, 8, 5);
+    // Forked tail fin
+    b.tri(0.24, 0, 0, 0.42, 0.12, 0, 0.35, 0, 0);
+    b.tri(0.24, 0, 0, 0.35, 0, 0, 0.42, -0.12, 0);
+    b.tri(0.24, 0, 0, 0.35, 0, 0, 0.42, 0.12, 0);
+    b.tri(0.24, 0, 0, 0.42, -0.12, 0, 0.35, 0, 0);
+    // Dorsal ridge fin
+    b.box(-0.02, 0.12, 0, 0.28, 0.06, 0.03);
+    return b.build();
+  }
+
+  // Custom 4-Legged Coastal Wave-Breaker Tetrapod Geometry
+  function makeTetrapodGeo() {
+    const b = createGeoBuilder();
+    const dirs = [
+      [0, 1, 0],
+      [0.94, -0.33, 0],
+      [-0.47, -0.33, 0.82],
+      [-0.47, -0.33, -0.82]
+    ];
+    b.ellipsoid(0, 0, 0, 0.36, 0.36, 0.36, 6, 5);
+    for (const d of dirs) {
+      b.strut([0, 0, 0], [d[0] * 0.92, d[1] * 0.92, d[2] * 0.92], 0.36);
+    }
+    return b.build();
+  }
+
+  // Architectural Helper: Authentic Okinawan Irimoya (Hip-and-Gable) Akagawara Roof with Upturned Eaves & Shikkui Ridges
+  function addIrimoyaRoof(tileB, ridgeB, cx, baseY, cz, w, d, h, yaw) {
+    const xf = (x, y, z) => {
+      const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
+      return [cx + x * c + z * s, baseY + y, cz - x * s + z * c];
+    };
+    const hw = w * 0.5, hd = d * 0.5;
+    const skirtH = h * 0.52;
+    const mw = hw * 0.72, md = hd * 0.52;
+    const rw = hw * 0.58;
+    const sori = h * 0.14; // upturned corner eaves
+    // Eave corner points (lifted at corners for Ryukyu upward sweep)
+    const eFL = xf(-hw, sori, hd), eFR = xf(hw, sori, hd);
+    const eBR = xf(hw, sori, -hd), eBL = xf(-hw, sori, -hd);
+    const eFC = xf(0, 0, hd * 1.03), eBC = xf(0, 0, -hd * 1.03);
+    // Mid skirt hip transition points
+    const mFL = xf(-mw, skirtH, md), mFR = xf(mw, skirtH, md);
+    const mBR = xf(mw, skirtH, -md), mBL = xf(-mw, skirtH, -md);
+    const mFC = xf(0, skirtH, md), mBC = xf(0, skirtH, -md);
+    // Main upper gable ridge points
+    const rL = xf(-rw, h, 0), rR = xf(rw, h, 0);
+
+    // Lower hipped akagawara skirt (front & back split at center for authentic concave sweep)
+    tileB.quad(eFL, eFC, mFC, mFL, 0, 0, hw * 0.35, 1);
+    tileB.quad(eFC, eFR, mFR, mFC, 0, 0, hw * 0.35, 1);
+    tileB.quad(eBR, eBC, mBC, mBR, 0, 0, hw * 0.35, 1);
+    tileB.quad(eBC, eBL, mBL, mBC, 0, 0, hw * 0.35, 1);
+    // Left & right hipped end skirts
+    tileB.quad(eBL, eFL, mFL, mBL, 0, 0, d * 0.3, 1);
+    tileB.quad(eFR, eBR, mBR, mFR, 0, 0, d * 0.3, 1);
+    // Underside soffit so looking up from below is solid
+    tileB.quad(eBL, eBR, eFR, eFL, 0, 0, 1, 1);
+
+    // Upper irimoya gabled roof slopes (front & back)
+    const gFL = xf(-rw * 1.08, skirtH - 0.05, md * 1.05), gFR = xf(rw * 1.08, skirtH - 0.05, md * 1.05);
+    const gBR = xf(rw * 1.08, skirtH - 0.05, -md * 1.05), gBL = xf(-rw * 1.08, skirtH - 0.05, -md * 1.05);
+    tileB.quad(gFL, gFR, rR, rL, 0, 0, w * 0.35, 1);
+    tileB.quad(gBR, gBL, rL, rR, 0, 0, w * 0.35, 1);
+    // Gable triangular walls
+    ridgeB.tri(mBL[0], mBL[1], mBL[2], mFL[0], mFL[1], mFL[2], rL[0], rL[1], rL[2], 0, 0, 1, 0, 0.5, 1);
+    ridgeB.tri(mFR[0], mFR[1], mFR[2], mBR[0], mBR[1], mBR[2], rR[0], rR[1], rR[2], 0, 0, 1, 0, 0.5, 1);
+
+    // Crisp white shikkui mortar main ridge, hip corner ridges & gable bargeboards
+    ridgeB.strut(rL, rR, 0.22);
+    ridgeB.strut(eFL, mFL, 0.14);
+    ridgeB.strut(eFR, mFR, 0.14);
+    ridgeB.strut(eBL, mBL, 0.14);
+    ridgeB.strut(eBR, mBR, 0.14);
+    ridgeB.strut(gFL, rL, 0.14);
+    ridgeB.strut(gBL, rL, 0.14);
+    ridgeB.strut(gFR, rR, 0.14);
+    ridgeB.strut(gBR, rR, 0.14);
+  }
+
+  // Architectural Helper: Seiden Curved Karahafu (Cusped Royal Gable)
+  function addKarahafuGable(tileB, ridgeB, crimsonB, goldB, cx, baseY, cz, w, depth, rise, yaw) {
+    const xf = (x, y, z) => {
+      const c = Math.cos(yaw || 0), s = Math.sin(yaw || 0);
+      return [cx + x * c + z * s, baseY + y, cz - x * s + z * c];
+    };
+    const segs = 10;
+    const hw = w * 0.5;
+    const fPts = [], bPts = [], basePts = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = (i / segs) * 2 - 1; // -1..1
+      // Iconic cusped bell profile: rises steeply near center, flares gently at eaves
+      const y = rise * Math.pow(Math.cos(u * Math.PI * 0.5), 1.35) + (1 - Math.abs(u)) * 0.15;
+      fPts.push(xf(u * hw, y, depth));
+      bPts.push(xf(u * hw, y * 0.96, 0));
+      basePts.push(xf(u * hw, 0, depth - 0.18));
+    }
+    for (let i = 0; i < segs; i++) {
+      // Top & underside of curved akagawara karahafu canopy
+      tileB.quad(fPts[i], fPts[i + 1], bPts[i + 1], bPts[i], 0, 0, 0.6, 1);
+      tileB.quad(bPts[i], bPts[i + 1], fPts[i + 1], fPts[i], 0, 0, 0.6, 1);
+      ridgeB.strut(fPts[i], fPts[i + 1], 0.16);
+      // Recessed vermilion gable tympanum fill
+      const fIn0 = xf(((i / segs) * 2 - 1) * hw, (fPts[i][1] - baseY) * 0.94, depth - 0.18);
+      const fIn1 = xf((((i + 1) / segs) * 2 - 1) * hw, (fPts[i + 1][1] - baseY) * 0.94, depth - 0.18);
+      crimsonB.quad(basePts[i], basePts[i + 1], fIn1, fIn0);
+    }
+    // Golden royal crest medallion & gilded bargeboard crest inside the karahafu gable
+    const mid = xf(0, rise * 0.48, depth - 0.08);
+    goldB.ellipsoid(mid[0], mid[1], mid[2], 0.62, 0.44, 0.16, 8, 5);
+    const crest = xf(0, rise + 0.25, depth);
+    goldB.ellipsoid(crest[0], crest[1], crest[2], 0.24, 0.36, 0.22, 6, 5);
+  }
+
+  // Architectural Helper: Gently Curving Dry-Stone Ryukyu Limestone Aikata Castle Wall (battered profile)
+  function addCurvedCastleWall(stoneB, capB, pts, hArr, baseThick, topThick) {
+    const n = pts.length;
+    if (n < 2) return;
+    const dirs = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[Math.min(n - 1, i + 1)];
+      const dx = p1[0] - p0[0], dz = p1[1] - p0[1];
+      const l = Math.hypot(dx, dz) || 1;
+      dirs.push([-dz / l, dx / l]); // outward normal in XZ
+    }
+    const hb = baseThick * 0.5, ht = topThick * 0.5;
+    for (let i = 0; i < n - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const na = dirs[i], nb = dirs[i + 1];
+      const ha = Array.isArray(hArr) ? hArr[i] : hArr;
+      const hbH = Array.isArray(hArr) ? hArr[i + 1] : hArr;
+      const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const us = segLen * 0.22;
+      const aBL = [a[0] + na[0] * hb, 0, a[1] + na[1] * hb];
+      const aBR = [a[0] - na[0] * hb, 0, a[1] - na[1] * hb];
+      const bBL = [b[0] + nb[0] * hb, 0, b[1] + nb[1] * hb];
+      const bBR = [b[0] - nb[0] * hb, 0, b[1] - nb[1] * hb];
+      const aTL = [a[0] + na[0] * ht, ha, a[1] + na[1] * ht];
+      const aTR = [a[0] - na[0] * ht, ha, a[1] - na[1] * ht];
+      const bTL = [b[0] + nb[0] * ht, hbH, b[1] + nb[1] * ht];
+      const bTR = [b[0] - nb[0] * ht, hbH, b[1] - nb[1] * ht];
+      stoneB.quad(aBL, bBL, bTL, aTL, 0, 0, us, ha * 0.28);
+      stoneB.quad(bBR, aBR, aTR, bTR, 0, 0, us, ha * 0.28);
+      stoneB.quad(aTL, bTL, bTR, aTR, 0, 0, us, 0.5);
+      // Rounded pale limestone coping crest along top
+      capB.strut([a[0], ha + 0.08, a[1]], [b[0], hbH + 0.08, b[1]], topThick * 0.78);
+    }
+    // End caps
+    const f0 = pts[0], n0 = dirs[0], h0 = Array.isArray(hArr) ? hArr[0] : hArr;
+    stoneB.quad(
+      [f0[0] - n0[0] * hb, 0, f0[1] - n0[1] * hb],
+      [f0[0] + n0[0] * hb, 0, f0[1] + n0[1] * hb],
+      [f0[0] + n0[0] * ht, h0, f0[1] + n0[1] * ht],
+      [f0[0] - n0[0] * ht, h0, f0[1] - n0[1] * ht]
+    );
+    const fl = pts[n - 1], nl = dirs[n - 1], hl = Array.isArray(hArr) ? hArr[n - 1] : hArr;
+    stoneB.quad(
+      [fl[0] + nl[0] * hb, 0, fl[1] + nl[1] * hb],
+      [fl[0] - nl[0] * hb, 0, fl[1] - nl[1] * hb],
+      [fl[0] - nl[0] * ht, hl, fl[1] - nl[1] * ht],
+      [fl[0] + nl[0] * ht, hl, fl[1] + nl[1] * ht]
+    );
+  }
+
+  // Detailed Asymmetric Ah-Un Shisa Sculptor (open mouth male / closed mouth female, mane curls, ears, curled tail)
+  function addDetailedShisa(terraB, maneB, creamB, x, baseY, z, isOpenMouth, scale) {
+    const sc = scale || 1.0;
+    const s = (v) => v * sc;
+    // Crouching lion-dog torso & haunches
+    terraB.ellipsoid(x, baseY + s(0.34), z - s(0.18), s(0.34), s(0.32), s(0.38), 8, 6);
+    terraB.ellipsoid(x, baseY + s(0.56), z + s(0.12), s(0.36), s(0.34), s(0.34), 8, 6);
+    // Muscular front forelegs & rear paws
+    [-1, 1].forEach((side) => {
+      terraB.cyl(x + side * s(0.26), baseY + s(0.28), z + s(0.26), s(0.11), s(0.13), s(0.54), 7);
+      terraB.ellipsoid(x + side * s(0.28), baseY + s(0.08), z + s(0.34), s(0.14), s(0.09), s(0.16), 6, 4);
+      terraB.ellipsoid(x + side * s(0.28), baseY + s(0.11), z - s(0.22), s(0.16), s(0.11), s(0.20), 6, 4);
+      // Cream front claws
+      creamB.box(x + side * s(0.28), baseY + s(0.05), z + s(0.47), s(0.16), s(0.05), s(0.06));
+    });
+    // Head & expressive brow ridge
+    const hy = baseY + s(0.95), hz = z + s(0.22);
+    terraB.ellipsoid(x, hy, hz, s(0.36), s(0.32), s(0.34), 9, 7);
+    terraB.box(x, hy + s(0.16), hz + s(0.22), s(0.48), s(0.11), s(0.18));
+    // Broad nose bridge & nostrils
+    terraB.ellipsoid(x, hy + s(0.03), hz + s(0.34), s(0.16), s(0.12), s(0.14), 6, 5);
+    // Pointed upright ears
+    [-1, 1].forEach((side) => {
+      terraB.cyl(x + side * s(0.31), hy + s(0.28), hz - s(0.02), s(0.02), s(0.12), s(0.28), 5, 0, 0, side * -0.35);
+    });
+    // Open mouth (male Ah) vs Closed mouth (female Un)
+    if (isOpenMouth) {
+      // Upper & lower open roaring jaws
+      terraB.box(x, hy - s(0.05), hz + s(0.36), s(0.38), s(0.12), s(0.24), -0.18, 0, 0);
+      terraB.box(x, hy - s(0.25), hz + s(0.32), s(0.34), s(0.11), s(0.24), 0.32, 0, 0);
+      // Visible cream fangs/teeth!
+      [-0.12, 0.12].forEach((fx) => {
+        creamB.cyl(x + s(fx), hy - s(0.11), hz + s(0.44), s(0.035), s(0.01), s(0.10), 5);
+        creamB.cyl(x + s(fx), hy - s(0.19), hz + s(0.41), s(0.01), s(0.035), s(0.09), 5);
+      });
+      creamB.box(x, hy - s(0.09), hz + s(0.44), s(0.16), s(0.045), s(0.04));
+      creamB.box(x, hy - s(0.20), hz + s(0.40), s(0.14), s(0.045), s(0.04));
+    } else {
+      // Firm closed protective jaw
+      terraB.box(x, hy - s(0.12), hz + s(0.34), s(0.38), s(0.17), s(0.24));
+      creamB.box(x, hy - s(0.13), hz + s(0.47), s(0.28), s(0.035), s(0.03));
+    }
+    // Layered curly mane tufts around face & shoulders
+    for (let m = 0; m < 10; m++) {
+      const a = (m / 10) * Math.PI * 2;
+      const mx = x + Math.sin(a) * s(0.38);
+      const my = hy + Math.cos(a) * s(0.33);
+      const mz = hz - s(0.05) + Math.abs(Math.sin(a)) * s(0.06);
+      maneB.ellipsoid(mx, my, mz, s(0.14), s(0.14), s(0.13), 6, 5);
+    }
+    // Shoulder mane curls
+    [-1, 1].forEach((side) => {
+      maneB.ellipsoid(x + side * s(0.38), baseY + s(0.62), z + s(0.02), s(0.16), s(0.17), s(0.18), 6, 5);
+    });
+    // Upturned curled flame tail sweeping behind the rump
+    const tailPts = [
+      [x, baseY + s(0.42), z - s(0.48), s(0.13)],
+      [x, baseY + s(0.66), z - s(0.58), s(0.14)],
+      [x, baseY + s(0.92), z - s(0.50), s(0.16)],
+      [x, baseY + s(1.06), z - s(0.34), s(0.13)]
+    ];
+    for (const tp of tailPts) {
+      terraB.ellipsoid(tp[0], tp[1], tp[2], tp[3], tp[3] * 1.1, tp[3], 6, 5);
+    }
+    maneB.ellipsoid(x, baseY + s(1.08), z - s(0.42), s(0.15), s(0.16), s(0.15), 6, 5);
+  }
+
+  // Shared visual assets bundle built once per enter() cycle (canvas textures strictly <= 512px)
+  let zoneVisualAssets = null;
+  function createOkinawaVisualAssets(grad) {
+    const signAtlas = makeOkinawaSignAtlas();
+    const bladeAtlas = makeBladeAndNorenAtlas();
+    const akagawaraTex = makeRyukyuTileTexture();
+    const aikataTex = makeAikataStoneTexture();
+    const facadeTex = makeOkinawaFacadeTexture();
+    const awningStripeTex = makeAwningStripeTexture();
+    return {
+      signAtlas,
+      bladeAtlas,
+      signAtlasMat: new THREE.MeshBasicMaterial({ map: signAtlas.tex, side: THREE.DoubleSide }),
+      bladeNorenMat: new THREE.MeshBasicMaterial({ map: bladeAtlas.tex, side: THREE.DoubleSide }),
+      akagawaraMat: new THREE.MeshToonMaterial({ map: akagawaraTex, gradientMap: grad }),
+      aikataMat: new THREE.MeshToonMaterial({ map: aikataTex, gradientMap: grad }),
+      facadeMat: new THREE.MeshToonMaterial({ map: facadeTex, gradientMap: grad }),
+      awningStripeMat: new THREE.MeshToonMaterial({ color: 0xffffff, map: awningStripeTex, gradientMap: grad }),
+      limestoneMat: new THREE.MeshToonMaterial({ color: 0xf2e6d0, gradientMap: grad }),
+      terracottaMat: new THREE.MeshToonMaterial({ color: 0xd6643c, gradientMap: grad }),
+      coralMat: new THREE.MeshToonMaterial({ color: 0xff5c77, gradientMap: grad }),
+      tealMat: new THREE.MeshToonMaterial({ color: 0x00b4c6, gradientMap: grad }),
+      creamMat: new THREE.MeshToonMaterial({ color: 0xfbf7ef, gradientMap: grad }),
+      crimsonMat: new THREE.MeshToonMaterial({ color: 0xc82626, gradientMap: grad }),
+      goldMat: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+      woodMat: new THREE.MeshToonMaterial({ color: 0xc4905c, gradientMap: grad }),
+      trimMat: new THREE.MeshToonMaterial({ color: 0xe7dfd0, gradientMap: grad })
+    };
   }
 
   function makeOkinawaGroundTexture() {
@@ -1112,51 +1933,120 @@
     const toPx = (x) => ((x + WORLD_HALF_X) / (WORLD_HALF_X * 2)) * 512;
     const toPz = (z) => ((z + WORLD_HALF_Z) / (WORLD_HALF_Z * 2)) * 512;
 
-    // Warm limestone & tropical sand base
-    ctx.fillStyle = '#d8c9ae';
+    // Warm pale Ryukyu coral-limestone base
+    ctx.fillStyle = '#ddd1bc';
     ctx.fillRect(0, 0, 512, 512);
 
-    // West Makishi Market Alley paving
-    ctx.fillStyle = '#e5d5bc';
-    ctx.fillRect(toPx(-25), toPz(-16), toPx(-14) - toPx(-25), toPz(24) - toPz(-16));
+    // West Makishi / Heiwa-dori covered arcade tiled floor (x = -24..-12.8, z = -15..22)
+    ctx.fillStyle = '#e7d9c2';
+    ctx.fillRect(toPx(-24.5), toPz(-15), toPx(-12.8) - toPx(-24.5), toPz(22) - toPz(-15));
+    ctx.fillStyle = '#d9c5a9';
+    for (let z = -14; z < 21; z += 3) {
+      for (let x = -22; x < -13; x += 3) {
+        if ((Math.floor(x) + Math.floor(z)) % 2 === 0) {
+          ctx.fillRect(toPx(x), toPz(z), toPx(x + 2.8) - toPx(x), toPz(z + 2.8) - toPz(z));
+        }
+      }
+    }
 
-    // Kokusai-dori Central Coral-Sand Boulevard (x = -6.4..6.4, z = -22..48)
-    ctx.fillStyle = '#f2e3cc';
-    ctx.fillRect(toPx(-6.4), toPz(-22), toPx(6.4) - toPx(-6.4), toPz(48) - toPz(-22));
-    ctx.fillStyle = '#f7ede0';
-    ctx.fillRect(toPx(-3.0), toPz(-22), toPx(3.0) - toPx(-3.0), toPz(46) - toPz(-22));
+    // Kokusai-dori wide Miracle Mile boulevard (pale Ryukyu limestone sidewalks + warm roadbed)
+    ctx.fillStyle = '#f3eadb';
+    ctx.fillRect(toPx(-6.8), toPz(-12), toPx(6.8) - toPx(-6.8), toPz(48) - toPz(-12));
+    // Coral-limestone decorative sidewalk curb bands
+    ctx.fillStyle = '#e4cbb2';
+    ctx.fillRect(toPx(-4.7), toPz(-12), toPx(4.7) - toPx(-4.7), toPz(47) - toPz(-12));
+    ctx.fillStyle = '#e5dcd0';
+    ctx.fillRect(toPx(-4.1), toPz(-12), toPx(4.1) - toPx(-4.1), toPz(47) - toPz(-12));
 
-    // Cross lanes to Makishi Market & Shuri Gate plaza
-    ctx.fillStyle = '#ebd9be';
+    // Cross lanes to Makishi Market & Shuri Plaza
+    ctx.fillStyle = '#eee2ce';
     ctx.fillRect(toPx(-24), toPz(22), toPx(24) - toPx(-24), toPz(29) - toPz(22));
-    ctx.fillRect(toPx(-24), toPz(-23), toPx(24) - toPx(-24), toPz(-14) - toPz(-23));
+    ctx.fillRect(toPx(-24), toPz(-22), toPx(26) - toPx(-24), toPz(-11.5) - toPz(-22));
 
-    // White Coral Sand Beach (z = -36..-23)
-    ctx.fillStyle = '#f8ecd4';
-    ctx.fillRect(0, toPz(-36), 512, toPz(-23) - toPz(-36));
-
-    // Shallow Turquoise Surf Foam Band (z = -40..-35.5)
-    ctx.fillStyle = '#38d9d9';
-    ctx.fillRect(0, toPz(-40), 512, toPz(-35.5) - toPz(-40));
-
-    // Deep Emerald-Turquoise Okinawa Ocean (z = -76..-39.5)
-    ctx.fillStyle = '#009eb3';
-    ctx.fillRect(0, 0, 512, toPz(-39.5));
-
-    // Wooden Beach Pier Deck extending into emerald sea (x = -4.8..4.8, z = -46..-34)
-    ctx.fillStyle = '#c89666';
-    ctx.fillRect(toPx(-4.8), toPz(-46), toPx(4.8) - toPx(-4.8), toPz(-34) - toPz(-46));
-
-    // Subtle coral tile bands along Kokusai-dori
-    ctx.strokeStyle = 'rgba(255, 107, 129, 0.24)';
-    ctx.lineWidth = 1.4;
-    for (let z = -18; z <= 46; z += 4) {
+    // Kinjo-cho style Ryukyu limestone slab approach to Shureimon (x = -6.5..6.5, z = -22..-11.5)
+    ctx.fillStyle = '#ece4d4';
+    ctx.fillRect(toPx(-6.6), toPz(-22.5), toPx(6.6) - toPx(-6.6), toPz(-11.5) - toPz(-22.5));
+    ctx.strokeStyle = 'rgba(138, 126, 108, 0.45)';
+    ctx.lineWidth = 1.2;
+    for (let z = -22; z <= -12; z += 1.6) {
       const py = toPz(z);
       ctx.beginPath();
-      ctx.moveTo(toPx(-6.4), py);
-      ctx.lineTo(toPx(6.4), py);
+      ctx.moveTo(toPx(-6.6), py);
+      ctx.lineTo(toPx(6.6), py);
       ctx.stroke();
     }
+    for (let x = -6; x <= 6; x += 2.2) {
+      const px = toPx(x);
+      ctx.beginPath();
+      ctx.moveTo(px, toPz(-22.5));
+      ctx.lineTo(px, toPz(-11.5));
+      ctx.stroke();
+    }
+
+    // Shuri Castle Ceremonial Una Courtyard (alternating pale limestone & terracotta-red stripes, x = 6.6..26, z = -20..-11.5)
+    ctx.fillStyle = '#f2e8d8';
+    ctx.fillRect(toPx(6.6), toPz(-20), toPx(26) - toPx(6.6), toPz(-11.5) - toPz(-20));
+    ctx.fillStyle = '#d47c6a';
+    for (let z = -19.5; z < -12; z += 2.2) {
+      ctx.fillRect(toPx(7.2), toPz(z), toPx(25.2) - toPx(7.2), toPz(z + 0.9) - toPz(z));
+    }
+
+    // Subtle limestone paving bands & crosswalk stripes along Kokusai-dori
+    ctx.strokeStyle = 'rgba(214, 110, 96, 0.28)';
+    ctx.lineWidth = 1.3;
+    for (let z = -10; z <= 46; z += 3.5) {
+      const py = toPz(z);
+      ctx.beginPath();
+      ctx.moveTo(toPx(-6.6), py);
+      ctx.lineTo(toPx(6.6), py);
+      ctx.stroke();
+    }
+    // Crosswalk bars near Kokusai arch
+    ctx.fillStyle = '#fbf7f0';
+    for (let x = -3.4; x <= 3.4; x += 1.1) {
+      ctx.fillRect(toPx(x), toPz(26.2), toPx(x + 0.55) - toPx(x), toPz(28.2) - toPz(26.2));
+    }
+
+    // White Coral Sand Beach (z = -36..-22.5) with warm damp shoreline band
+    ctx.fillStyle = '#fbf2e0';
+    ctx.fillRect(0, toPz(-36), 512, toPz(-22.5) - toPz(-36));
+    ctx.fillStyle = '#efe0c4';
+    ctx.fillRect(0, toPz(-36.2), 512, toPz(-34.2) - toPz(-36.2));
+
+    // Emerald-to-Deep-Blue Okinawa Sea Gradient (multi-band Kerama blue progression)
+    const seaBands = [
+      { z0: -37.2, z1: -35.6, col: '#99f6e4' }, // foamy pale surf edge
+      { z0: -39.5, z1: -37.2, col: '#34e0d8' }, // luminous emerald shallows
+      { z0: -43.0, z1: -39.5, col: '#0ec5cc' }, // vibrant turquoise reef shelf
+      { z0: -48.5, z1: -43.0, col: '#00a3bf' }, // tropical aquamarine
+      { z0: -56.0, z1: -48.5, col: '#007fa8' }, // rich reef drop-off blue
+      { z0: -65.0, z1: -56.0, col: '#005d94' }, // deep Kerama cobalt
+      { z0: -76.0, z1: -65.0, col: '#004278' }  // deep Pacific sapphire
+    ];
+    for (const sb of seaBands) {
+      ctx.fillStyle = sb.col;
+      ctx.fillRect(0, toPz(sb.z0), 512, toPz(sb.z1) - toPz(sb.z0) + 1);
+    }
+
+    // Visible submerged coral reef patches in emerald shallows
+    const subReefs = [
+      [-18, -41, 14], [-10, -43, 12], [10, -42, 13], [18, -44, 15],
+      [-23, -49, 16], [14, -49, 14], [-15, -38.5, 9], [15, -38.5, 9]
+    ];
+    for (const [rx, rz, rr] of subReefs) {
+      ctx.fillStyle = 'rgba(13, 94, 118, 0.34)';
+      ctx.beginPath();
+      ctx.arc(toPx(rx), toPz(rz), rr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 138, 156, 0.22)';
+      ctx.beginPath();
+      ctx.arc(toPx(rx) + 2, toPz(rz) - 1, rr * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Wooden Beach Pier Deck footprint for minimap (x = -4.8..4.8, z = -46..-34)
+    ctx.fillStyle = '#c89666';
+    ctx.fillRect(toPx(-4.8), toPz(-46), toPx(4.8) - toPx(-4.8), toPz(-34) - toPz(-46));
 
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
@@ -1164,178 +2054,227 @@
     return tex;
   }
 
-  // 1. Naha Airport Arrival Gate, Kokusai-dori Arch & Pair of Shisa Guardian Statues
+  // 1. Naha Airport Arrival Gate, Kokusai-dori Arch (akagawara hip roof + roof shisa) & Detailed Ah-Un Shisa Pair
+  // Draw calls: 1 InstancedMesh + 8 Mesh = 9 (reduced from 7 InstancedMesh + 7 Mesh = 14)
   function buildSouthPlazaAndShisa(group, grad) {
+    zoneVisualAssets = createOkinawaVisualAssets(grad);
+    const A = zoneVisualAssets;
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
-    const coralMat = new THREE.MeshToonMaterial({ color: 0xff6b81, gradientMap: grad });
-    const tealMat = new THREE.MeshToonMaterial({ color: 0x00b8c8, gradientMap: grad });
-    const limestoneMat = new THREE.MeshToonMaterial({ color: 0xf5e6cc, gradientMap: grad });
-    const roofTileMat = new THREE.MeshToonMaterial({ color: 0xc23b2b, gradientMap: grad });
-    const terracottaMat = new THREE.MeshToonMaterial({ color: 0xd96b43, gradientMap: grad });
+
+    const limeB = createGeoBuilder();
+    const tileB = createGeoBuilder();
+    const terraB = createGeoBuilder();
+    const coralB = createGeoBuilder();
+    const tealB = createGeoBuilder();
+    const creamB = createGeoBuilder();
+    const signB = createGeoBuilder();
+    const plaqueB = createGeoBuilder();
 
     // --- Naha Airport Flight Gate Canopy (z = 49.0) ---
-    const ap = new THREE.Group();
-    ap.position.set(0, 0, 49.0);
-    const apWall = new THREE.Mesh(new THREE.BoxGeometry(11.8, 4.4, 2.2), limestoneMat);
-    apWall.position.y = 2.2;
-    const apTeal = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.52, 2.35), tealMat);
-    apTeal.position.y = 4.1;
-    const apCoral = new THREE.Mesh(new THREE.BoxGeometry(11.9, 0.28, 2.35), coralMat);
-    apCoral.position.y = 3.55;
-    const apRoof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.55, 3.6), roofTileMat);
-    apRoof.position.y = 4.65;
-    const apSignTex = makeSignTexture('那覇空港ゲート', '関西(大阪) / 羽田(渋谷) フライト', '#0c2730', '#fde047', '#00b8c8');
-    const apSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.4, 1.55),
-      new THREE.MeshBasicMaterial({ map: apSignTex, side: THREE.DoubleSide })
-    );
-    apSign.position.set(0, 2.55, -1.18);
-    apSign.rotation.y = Math.PI;
-    ap.add(apWall, apTeal, apCoral, apRoof, apSign);
-    group.add(ap);
+    const az = 49.0;
+    limeB.box(0, 2.2, az, 11.8, 4.4, 2.2, 0, 0, 0, 0.25);
+    // Airport flanking columns & hana-block decorative piers
+    [-5.6, -3.2, 3.2, 5.6].forEach((cx) => {
+      limeB.box(cx, 2.2, az - 1.18, 0.64, 4.4, 0.42);
+      limeB.box(cx, 0.28, az - 1.18, 0.88, 0.56, 0.64);
+    });
+    tealB.box(0, 4.18, az, 12.1, 0.48, 2.48);
+    coralB.box(0, 3.62, az, 12.0, 0.26, 2.45);
+    // Authentic Ryukyu akagawara hip-and-gable roof cap on Naha Airport Gate
+    addIrimoyaRoof(tileB, creamB, 0, 4.42, az, 13.8, 4.4, 1.85, 0);
+    // Airport signboard facing north into South Plaza (-Z)
+    const apUv = A.signAtlas.uvs.airport;
+    signB.signQuad(0, 2.55, az - 1.24, 6.4, 1.55, '-z', apUv[0], apUv[1], apUv[2], apUv[3]);
     boxColliders.push({ minX: -6.2, maxX: 6.2, minZ: 47.6, maxZ: 50.8 });
 
-    // --- Kokusai-dori Entrance Arch (国際通り アーチ, z = 25) ---
-    const arch = new THREE.Group();
-    arch.position.set(KOKUSAI_ARCH_POS.x, 0, KOKUSAI_ARCH_POS.z);
-    const archPostInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 6.2, 0.56), limestoneMat, 2);
-    const archTrimInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 5.2, 0.62), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2);
-    [-1, 1].forEach((side, i) => {
-      dummy.position.set(side * 6.0, 3.1, 0);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      archPostInst.setMatrixAt(i, dummy.matrix);
-      archTrimInst.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(side < 0 ? 0xff6b81 : 0x00b8c8);
-      archTrimInst.setColorAt(i, colTmp);
-      colliders.push({ x: side * 6.0, z: KOKUSAI_ARCH_POS.z, r: 0.64 });
+    // --- Kokusai-dori Entrance Arch (国際通り アーチ, z = 25) with Akagawara Hip Roof Cap & Roof Shisa ---
+    const kz = KOKUSAI_ARCH_POS.z;
+    [-1, 1].forEach((side) => {
+      const px = side * 6.0;
+      // Stepped Ryukyu limestone plinth + main column + capital bracket
+      limeB.box(px, 0.45, kz, 1.18, 0.9, 1.18);
+      limeB.box(px, 3.3, kz, 0.72, 5.4, 0.72);
+      limeB.box(px, 5.95, kz, 1.05, 0.36, 1.05);
+      // Coral (west) & Teal (east) inlaid tropical stripe columns
+      if (side < 0) coralB.box(px, 3.3, kz, 0.24, 4.6, 0.82);
+      else tealB.box(px, 3.3, kz, 0.24, 4.6, 0.82);
+      colliders.push({ x: px, z: kz, r: 0.64 });
     });
-    archPostInst.instanceMatrix.needsUpdate = true;
-    archTrimInst.instanceMatrix.needsUpdate = true;
-    if (archTrimInst.instanceColor) archTrimInst.instanceColor.needsUpdate = true;
-    arch.add(archPostInst, archTrimInst);
-    const aBeam = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.72, 0.72), roofTileMat);
-    aBeam.position.set(0, 6.2, 0);
-    const aSignTex = makeSignTexture('国際通り・サンゴ商店街', 'KOKUSAI STREET · めんそーれ！', '#2e1420', '#ffd166', '#ff6b81');
-    const aSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 1.5),
-      new THREE.MeshBasicMaterial({ map: aSignTex, side: THREE.DoubleSide })
-    );
-    aSign.position.set(0, 5.25, 0.4);
-    arch.add(aBeam, aSign);
-    group.add(arch);
+    // Vermilion crossbeams & bracket braces
+    coralB.box(0, 6.05, kz, 13.4, 0.66, 0.76);
+    coralB.box(0, 5.25, kz, 12.2, 0.24, 0.42);
+    tealB.box(0, 5.65, kz, 12.6, 0.18, 0.56);
+    // Ryukyu red-tile (akagawara) hip roof cap crowning Kokusai Arch
+    addIrimoyaRoof(tileB, creamB, 0, 6.36, kz, 15.2, 3.2, 1.75, 0);
+    // Pair of perched miniature roof-Shisa ornaments atop the arch ridge ends!
+    addDetailedShisa(terraB, coralB, creamB, -3.9, 8.05, kz, true, 0.42);
+    addDetailedShisa(terraB, coralB, creamB, 3.9, 8.05, kz, false, 0.42);
+    // Double-sided Kokusai-dori Entrance Signboard (readable from both south & north!)
+    const kaUv = A.signAtlas.uvs.kokusaiArch;
+    signB.signQuad(0, 5.2, kz + 0.42, 6.0, 1.55, '+z', kaUv[0], kaUv[1], kaUv[2], kaUv[3]);
+    signB.signQuad(0, 5.2, kz - 0.42, 6.0, 1.55, '-z', kaUv[0], kaUv[1], kaUv[2], kaUv[3]);
 
-    // --- Pair of Shisa Guardian Statues (シーサー像 一対, instanced parts = 5 draw calls!) ---
-    const shisaSpots = [SHISA_LEFT_POS, SHISA_RIGHT_POS];
-    const sPedInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.35, 1.15, 1.35), limestoneMat, 2);
-    const sBodyInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.88, 0.78, 1.02), terracottaMat, 2);
-    const sHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.46, 9, 8), terracottaMat, 2);
-    const sManeInst = new THREE.InstancedMesh(new THREE.TorusGeometry(0.42, 0.14, 6, 12), coralMat, 2);
-    const sEyeInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfde047 }), 4);
-    shisaSpots.forEach((sp, i) => {
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.position.set(sp.x, 0.58, sp.z);
-      dummy.updateMatrix();
-      sPedInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(sp.x, 1.54, sp.z);
-      dummy.updateMatrix();
-      sBodyInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(sp.x, 2.08, sp.z + 0.16);
-      dummy.scale.set(1.05, 0.96, 1.0);
-      dummy.updateMatrix();
-      sHeadInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(sp.x, 2.06, sp.z + 0.08);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      sManeInst.setMatrixAt(i, dummy.matrix);
-
-      [-0.16, 0.16].forEach((ex, ei) => {
-        dummy.position.set(sp.x + ex, 2.15, sp.z + 0.54);
-        dummy.scale.setScalar(1);
-        dummy.updateMatrix();
-        sEyeInst.setMatrixAt(i * 2 + ei, dummy.matrix);
+    // --- Limestone Sidewalk Curbs & South Plaza Stone Bollards ---
+    [-4.65, 4.65].forEach((cx) => {
+      limeB.box(cx, 0.1, 6.0, 0.36, 0.2, 34.0);
+      limeB.box(cx, 0.1, 36.5, 0.36, 0.2, 14.5);
+    });
+    // Decorative Ryukyu limestone bollards flanking South Plaza approach
+    [30.5, 34.5, 38.5, 42.5].forEach((bz) => {
+      [-5.1, 5.1].forEach((bx) => {
+        limeB.cyl(bx, 0.42, bz, 0.18, 0.22, 0.84, 7);
+        creamB.ellipsoid(bx, 0.86, bz, 0.16, 0.11, 0.16, 6, 4);
       });
-      colliders.push({ x: sp.x, z: sp.z, r: 0.92 });
     });
-    sPedInst.instanceMatrix.needsUpdate = true;
-    sBodyInst.instanceMatrix.needsUpdate = true;
-    sHeadInst.instanceMatrix.needsUpdate = true;
-    sManeInst.instanceMatrix.needsUpdate = true;
-    sEyeInst.instanceMatrix.needsUpdate = true;
-    group.add(sPedInst, sBodyInst, sHeadInst, sManeInst, sEyeInst);
+
+    // --- Detailed Asymmetric Ah-Un Shisa Guardian Pair (シーサー像 一対) ---
+    const shisaSpots = [
+      { pos: SHISA_LEFT_POS, openMouth: true },  // Left: Male "Ah" (open mouth roaring)
+      { pos: SHISA_RIGHT_POS, openMouth: false } // Right: Female "Un" (closed mouth guarding)
+    ];
+    const spUv = A.bladeAtlas.shisaPlaqueUv;
+    const glowSpots = [];
+    shisaSpots.forEach(({ pos, openMouth }) => {
+      // Stepped Ryukyu limestone pedestal with cap & carved front inscription plaque
+      limeB.box(pos.x, 0.14, pos.z, 1.62, 0.28, 1.62);
+      limeB.box(pos.x, 0.66, pos.z, 1.36, 0.86, 1.36);
+      limeB.box(pos.x, 1.15, pos.z, 1.54, 0.16, 1.54);
+      // Front carved inscription plaque facing south (+Z)
+      plaqueB.signQuad(pos.x, 0.68, pos.z + 0.70, 0.86, 0.64, '+z', spUv[0], spUv[1], spUv[2], spUv[3]);
+      // Sculpted Shisa on top of pedestal
+      addDetailedShisa(terraB, coralB, creamB, pos.x, 1.23, pos.z, openMouth, 1.0);
+      // Glowing amber eyes (2 per Shisa)
+      glowSpots.push({ x: pos.x - 0.15, y: 2.25, z: pos.z + 0.54, sx: 0.08, sy: 0.08, sz: 0.08, col: 0xfde047 });
+      glowSpots.push({ x: pos.x + 0.15, y: 2.25, z: pos.z + 0.54, sx: 0.08, sy: 0.08, sz: 0.08, col: 0xfde047 });
+      colliders.push({ x: pos.x, z: pos.z, r: 0.92 });
+    });
+
+    // Glowing entrance lanterns hanging under Kokusai Arch beam (4 lanterns)
+    [-4.6, -3.4, 3.4, 4.6].forEach((lx, i) => {
+      glowSpots.push({ x: lx, y: 4.9, z: kz, sx: 0.22, sy: 0.32, sz: 0.22, col: i % 2 === 0 ? 0xff758f : 0xfde047 });
+    });
+
+    const plazaGlowInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 7, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      glowSpots.length
+    );
+    glowSpots.forEach((gs, i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(gs.x, gs.y, gs.z);
+      dummy.scale.set(gs.sx, gs.sy, gs.sz);
+      dummy.updateMatrix();
+      plazaGlowInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(gs.col);
+      plazaGlowInst.setColorAt(i, colTmp);
+    });
+    plazaGlowInst.instanceMatrix.needsUpdate = true;
+    if (plazaGlowInst.instanceColor) plazaGlowInst.instanceColor.needsUpdate = true;
+
+    addBuiltMesh(group, limeB, A.limestoneMat);
+    addBuiltMesh(group, tileB, A.akagawaraMat);
+    addBuiltMesh(group, terraB, A.terracottaMat);
+    addBuiltMesh(group, coralB, A.coralMat);
+    addBuiltMesh(group, tealB, A.tealMat);
+    addBuiltMesh(group, creamB, A.creamMat);
+    addBuiltMesh(group, signB, A.signAtlasMat);
+    addBuiltMesh(group, plaqueB, A.bladeNorenMat);
+    group.add(plazaGlowInst);
   }
 
-  // 2. Kokusai-dori 6 Virtual Shops, Makishi Market Alley, Palm Trees & Bougainvillea (instanced!)
+  // 2. Kokusai-dori Continuous 2-4F Miracle Mile, Sode-Kanban Blades, Display Goods, Makishi Covered Arcade & Flora
+  // Draw calls: 11 InstancedMesh + 6 Mesh = 17 (before: 10 InstancedMesh + 6 Mesh = 16)
   function buildShopsMarketAndFlora(group, grad) {
+    if (!zoneVisualAssets) zoneVisualAssets = createOkinawaVisualAssets(grad);
+    const A = zoneVisualAssets;
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
-    const n = OKINAWA_SHOPS.length;
 
-    const wallInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(6.4, 5.8, 8.6),
-      new THREE.MeshToonMaterial({ color: 0xf7efe2, gradientMap: grad }),
-      n
-    );
-    const tileRoofInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(6.9, 0.56, 9.0),
-      new THREE.MeshToonMaterial({ color: 0xc23b2b, gradientMap: grad }),
-      n
-    );
-    const awningInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1.55, 0.34, 8.4),
-      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
-      n
-    );
-    const trimInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.18, 0.24, 8.4),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      n
-    );
+    const facadeB = createGeoBuilder();
+    const tileB = createGeoBuilder();
+    const arcadeRoofB = createGeoBuilder();
+    const signB = createGeoBuilder();
+    const bladeNorenB = createGeoBuilder();
+    const trimB = createGeoBuilder();
 
+    const awningSpecs = [];
+    const crateSpecs = [];
+    const goodsSpecs = [];
+    const bottleSpecs = [];
+    const fishSpecs = [];
+    const lanternSpecs = [];
+
+    // --- Kokusai-dori 6 Hero Virtual Shops + Upper 2-4F Stories + Noren + Blades + Display Crates ---
+    const upperHeights = [3.6, 5.2, 3.0, 4.6, 5.8, 3.4];
     OKINAWA_SHOPS.forEach((sh, i) => {
       const faceDir = sh.side === 'west' ? 1 : -1;
       const frontX = sh.x + faceDir * (sh.w / 2);
+      const faceStr = faceDir > 0 ? '+x' : '-x';
+      const upH = upperHeights[i % upperHeights.length];
 
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
+      // Ground-floor shop body + upper 2-4F continuous Miracle Mile stories
+      facadeB.box(sh.x, sh.h * 0.5, sh.z, sh.w, sh.h, sh.d, 0, 0, 0, 0.22);
+      facadeB.box(sh.x - faceDir * 0.28, sh.h + upH * 0.5, sh.z, sh.w - 0.5, upH, sh.d - 0.1, 0, 0, 0, 0.24);
+      // Projecting 2F/3F balcony slab & railing along street front
+      trimB.box(frontX + faceDir * 0.18, sh.h + 0.14, sh.z, 0.55, 0.18, sh.d - 0.3);
+      trimB.box(frontX + faceDir * 0.42, sh.h + 0.58, sh.z, 0.08, 0.72, sh.d - 0.4);
+      // Sloped Ryukyu akagawara red-tile eave hood above 1F & hip roof atop upper floor
+      tileB.slopedBox(sh.x, sh.h - 0.05, sh.h + 0.62, sh.z, sh.w + 0.85, sh.d + 0.4, sh.w - 0.1, sh.d - 0.2, 0, 0.32);
+      trimB.box(frontX + faceDir * 0.38, sh.h + 0.02, sh.z, 0.16, 0.16, sh.d + 0.35);
+      // Rooftop parapet trim
+      trimB.box(sh.x - faceDir * 0.28, sh.h + upH + 0.18, sh.z, sh.w - 0.35, 0.36, sh.d, 0, 0, 0, 0.2);
 
-      dummy.position.set(sh.x, 2.9, sh.z);
-      dummy.updateMatrix();
-      wallInst.setMatrixAt(i, dummy.matrix);
+      // Striped colorful shop awning
+      awningSpecs.push({
+        x: frontX + faceDir * 0.72, y: 3.12, z: sh.z,
+        sx: 1.65, sy: 0.22, sz: 8.35, rz: faceDir * -0.24, col: sh.awningColor
+      });
 
-      dummy.position.set(sh.x, 6.0, sh.z);
-      dummy.updateMatrix();
-      tileRoofInst.setMatrixAt(i, dummy.matrix);
+      // Main shop signboard (merged into 1 signAtlas Mesh!)
+      const sUv = A.signAtlas.uvs[sh.id];
+      signB.signQuad(frontX + faceDir * 0.22, 4.45, sh.z, 5.4, 1.5, faceStr, sUv[0], sUv[1], sUv[2], sUv[3]);
 
-      dummy.rotation.set(0, 0, faceDir * -0.22);
-      dummy.position.set(frontX + faceDir * 0.65, 3.1, sh.z);
-      dummy.updateMatrix();
-      awningInst.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(sh.awningColor);
-      awningInst.setColorAt(i, colTmp);
+      // 3 Hanging Noren cloth curtains along shop entrance eaves
+      const nUv = A.bladeAtlas.norenUvs[i % A.bladeAtlas.norenUvs.length];
+      [-1.3, 0, 1.3].forEach((nz) => {
+        bladeNorenB.signQuad(frontX + faceDir * 0.92, 2.55, sh.z + nz, 0.92, 0.78, faceStr, nUv[0], nUv[1], nUv[2], nUv[3]);
+      });
 
-      dummy.rotation.set(0, 0, 0);
-      dummy.position.set(frontX + faceDir * 0.16, 5.45, sh.z);
-      dummy.updateMatrix();
-      trimInst.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(sh.awningColor);
-      trimInst.setColorAt(i, colTmp);
+      // 3 Dense colorful vertical sode-kanban blade signs projecting from 2F-3F facades
+      [-3.1, 0.2, 3.2].forEach((bz, bi) => {
+        const bUv = A.bladeAtlas.bladeUvs[(i * 3 + bi) % A.bladeAtlas.bladeUvs.length];
+        const bY = 6.3 + (bi % 2) * 1.45;
+        const bH = 2.6 + (bi === 1 ? 0.6 : 0);
+        const bX = frontX + faceDir * 0.85;
+        // Double-sided vertical blade facing both south (+z) and north (-z) down Kokusai-dori!
+        bladeNorenB.signQuad(bX, bY, sh.z + bz + 0.03, 0.92, bH, '+z', bUv[0], bUv[1], bUv[2], bUv[3]);
+        bladeNorenB.signQuad(bX, bY, sh.z + bz - 0.03, 0.92, bH, '-z', bUv[0], bUv[1], bUv[2], bUv[3]);
+        // Mounting steel brackets
+        trimB.box(frontX + faceDir * 0.36, bY + bH * 0.34, sh.z + bz, 0.65, 0.08, 0.08);
+        trimB.box(frontX + faceDir * 0.36, bY - bH * 0.34, sh.z + bz, 0.65, 0.08, 0.08);
+      });
 
-      const sTex = makeSignTexture(sh.signJa, sh.signSub, sh.signBg, sh.signFg, sh.signBorder);
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(5.2, 1.45),
-        new THREE.MeshBasicMaterial({ map: sTex })
-      );
-      sign.position.set(frontX + faceDir * 0.22, 4.35, sh.z);
-      sign.rotation.y = faceDir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      group.add(sign);
+      // Spilling-out souvenir display crates & island goods (purple beni-imo tarts, brown sugar, awamori bottles)
+      [-2.9, 2.9].forEach((cz, ci) => {
+        const cx = frontX + faceDir * 0.28;
+        const gz = sh.z + cz;
+        crateSpecs.push({ x: cx, y: 0.42, z: gz, sx: 0.62, sy: 0.84, sz: 1.45, ry: 0, col: 0xb88655 });
+        // Stacked souvenir boxes (beni-imo purple sweet potato tarts, amber brown sugar, coral gift packs)
+        goodsSpecs.push({ x: cx, y: 0.96, z: gz - 0.38, sx: 0.42, sy: 0.26, sz: 0.46, ry: 0.08, col: 0x9333ea });
+        goodsSpecs.push({ x: cx, y: 0.96, z: gz + 0.16, sx: 0.40, sy: 0.24, sz: 0.42, ry: -0.06, col: 0xb45309 });
+        goodsSpecs.push({ x: cx, y: 1.19, z: gz - 0.32, sx: 0.32, sy: 0.20, sz: 0.34, ry: 0.12, col: ci % 2 === 0 ? 0xff6b81 : 0xfacc15 });
+        // Awamori bottles / Ryukyu glass cylinders
+        bottleSpecs.push({ x: cx + faceDir * 0.08, y: 1.02, z: gz + 0.52, sx: 0.09, sy: 0.38, sz: 0.09, col: 0x0ea5e9 });
+        bottleSpecs.push({ x: cx - faceDir * 0.08, y: 1.00, z: gz + 0.36, sx: 0.08, sy: 0.34, sz: 0.08, col: 0x14b8a6 });
+      });
 
+      // Warm glowing lanterns hanging under shop eaves
+      [-3.2, 3.2].forEach((lz, li) => {
+        lanternSpecs.push({ x: frontX + faceDir * 1.15, y: 2.78, z: sh.z + lz, sx: 0.18, sy: 0.26, sz: 0.18, col: li === 0 ? 0xfde047 : 0xff758f });
+      });
+
+      // Exact preserved shop box collider
       boxColliders.push({
         minX: sh.x - sh.w / 2 - 0.65,
         maxX: sh.x + sh.w / 2 + 0.65,
@@ -1344,95 +2283,305 @@
       });
     });
 
-    wallInst.instanceMatrix.needsUpdate = true;
-    tileRoofInst.instanceMatrix.needsUpdate = true;
-    awningInst.instanceMatrix.needsUpdate = true;
-    trimInst.instanceMatrix.needsUpdate = true;
-    if (awningInst.instanceColor) awningInst.instanceColor.needsUpdate = true;
-    if (trimInst.instanceColor) trimInst.instanceColor.needsUpdate = true;
-    group.add(wallInst, tileRoofInst, awningInst, trimInst);
+    // --- Continuous 2-4F Infill Shop Facades between the 6 Shops (z = 11 and z = -1) + South Flank Buildings ---
+    const infillSpecs = [
+      { x: -9.8, z: 11.0, w: 6.0, d: 3.3, h: 9.2, faceDir: 1, col: 0xfacc15 },
+      { x: 9.8, z: 11.0, w: 6.0, d: 3.3, h: 10.6, faceDir: -1, col: 0xff6b81 },
+      { x: -9.8, z: -1.0, w: 6.0, d: 3.3, h: 10.2, faceDir: 1, col: 0x00b8c8 },
+      { x: 9.8, z: -1.0, w: 6.0, d: 3.3, h: 8.8, faceDir: -1, col: 0xf97316 },
+      // South-plaza flanking 3-4F Naha resort/souvenir buildings framing the Miracle Mile entrance
+      { x: -17.8, z: 36.0, w: 7.4, d: 13.0, h: 10.4, faceDir: 1, col: 0x00b8c8 },
+      { x: 17.8, z: 36.0, w: 7.4, d: 13.0, h: 11.2, faceDir: -1, col: 0xff6b81 }
+    ];
+    infillSpecs.forEach((inf, idx) => {
+      const fx = inf.x + inf.faceDir * (inf.w * 0.5);
+      facadeB.box(inf.x, inf.h * 0.5, inf.z, inf.w, inf.h, inf.d, 0, 0, 0, 0.24);
+      trimB.box(inf.x, inf.h + 0.2, inf.z, inf.w + 0.2, 0.4, inf.d + 0.2);
+      // Projecting 2F & 3F balcony rails
+      trimB.box(fx + inf.faceDir * 0.25, 4.2, inf.z, 0.5, 0.16, inf.d - 0.3);
+      trimB.box(fx + inf.faceDir * 0.25, 7.2, inf.z, 0.5, 0.16, inf.d - 0.3);
+      awningSpecs.push({
+        x: fx + inf.faceDir * 0.58, y: 2.95, z: inf.z,
+        sx: 1.35, sy: 0.20, sz: inf.d - 0.3, rz: inf.faceDir * -0.22, col: inf.col
+      });
+      // Vertical blade signs on the 4 Kokusai-dori infill buildings
+      if (idx < 4) {
+        const bUv = A.bladeAtlas.bladeUvs[(idx + 2) % A.bladeAtlas.bladeUvs.length];
+        bladeNorenB.signQuad(fx + inf.faceDir * 0.72, 6.2, inf.z + 0.03, 0.88, 2.8, '+z', bUv[0], bUv[1], bUv[2], bUv[3]);
+        bladeNorenB.signQuad(fx + inf.faceDir * 0.72, 6.2, inf.z - 0.03, 0.88, 2.8, '-z', bUv[0], bUv[1], bUv[2], bUv[3]);
+        trimB.box(fx + inf.faceDir * 0.32, 7.1, inf.z, 0.55, 0.08, 0.08);
+        trimB.box(fx + inf.faceDir * 0.32, 5.3, inf.z, 0.55, 0.08, 0.08);
+      }
+    });
 
-    // Makishi Public Market Motif Alley (5 instanced stalls at x = -22.5, z = 14..-10)
-    const marketZs = [14, 8, 2, -4, -10];
-    const mBoothInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(3.8, 3.4, 4.8),
-      new THREE.MeshToonMaterial({ color: 0xf2e3cc, gradientMap: grad }),
-      marketZs.length
+    // --- Makishi Public Market / Heiwa-dori Covered Arcade (x = -24.5..-12.8, z = -13..17) ---
+    const arcadeCX = -16.8, arcadeHalfSpan = 4.0, arcadeSpringY = 4.5, arcadeRiseY = 2.55;
+    const arcadeZ0 = -13.2, arcadeZ1 = 17.2;
+    // Arched translucent barrel-vault skylight canopy spanning the narrow alley
+    const vaultSegs = 10;
+    for (let s = 0; s < vaultSegs; s++) {
+      const a0 = (s / vaultSegs) * Math.PI, a1 = ((s + 1) / vaultSegs) * Math.PI;
+      const x0 = arcadeCX - Math.cos(a0) * arcadeHalfSpan, y0 = arcadeSpringY + Math.sin(a0) * arcadeRiseY;
+      const x1 = arcadeCX - Math.cos(a1) * arcadeHalfSpan, y1 = arcadeSpringY + Math.sin(a1) * arcadeRiseY;
+      arcadeRoofB.quad([x0, y0, arcadeZ0], [x1, y1, arcadeZ0], [x1, y1, arcadeZ1], [x0, y0, arcadeZ1]);
+      arcadeRoofB.quad([x0, y0, arcadeZ1], [x1, y1, arcadeZ1], [x1, y1, arcadeZ0], [x0, y0, arcadeZ0]);
+    }
+    // Longitudinal arcade roof purlins & lantern festoon wires
+    [0.2, 0.5, 0.8].forEach((f) => {
+      const a = f * Math.PI;
+      const px = arcadeCX - Math.cos(a) * (arcadeHalfSpan - 0.15);
+      const py = arcadeSpringY + Math.sin(a) * (arcadeRiseY - 0.15);
+      trimB.box(px, py, (arcadeZ0 + arcadeZ1) * 0.5, 0.12, 0.12, arcadeZ1 - arcadeZ0);
+    });
+    // South & North Makishi Arcade Entrance Arch Signboards
+    const mkUv = A.signAtlas.uvs.makishiArch;
+    signB.signQuad(arcadeCX, 4.95, arcadeZ1 + 0.08, 6.2, 1.35, '+z', mkUv[0], mkUv[1], mkUv[2], mkUv[3]);
+    signB.signQuad(arcadeCX, 4.95, arcadeZ1 - 0.08, 6.2, 1.35, '-z', mkUv[0], mkUv[1], mkUv[2], mkUv[3]);
+    signB.signQuad(arcadeCX, 4.95, arcadeZ0 - 0.08, 6.2, 1.35, '-z', mkUv[0], mkUv[1], mkUv[2], mkUv[3]);
+    signB.signQuad(arcadeCX, 4.95, arcadeZ0 + 0.08, 6.2, 1.35, '+z', mkUv[0], mkUv[1], mkUv[2], mkUv[3]);
+
+    // 11 Instanced Vaulted Steel Lattice Arch Ribs along Makishi / Heiwa-dori Arcade
+    const ribCount = 11;
+    const archRibInst = new THREE.InstancedMesh(
+      makeMarketArchRibGeo(arcadeHalfSpan, arcadeSpringY, arcadeRiseY),
+      new THREE.MeshToonMaterial({ color: 0x64748b, gradientMap: grad }),
+      ribCount
     );
-    const mCanopyInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(4.4, 0.32, 5.0),
-      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
-      marketZs.length
-    );
-    const marketCols = [0xff6b81, 0x00b8c8, 0xf97316, 0x14b8a6, 0xf43f5e];
-    marketZs.forEach((mz, i) => {
+    for (let i = 0; i < ribCount; i++) {
+      const rz = arcadeZ0 + (i / (ribCount - 1)) * (arcadeZ1 - arcadeZ0);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);
-      dummy.position.set(-22.5, 1.7, mz);
+      dummy.position.set(arcadeCX, 0, rz);
       dummy.updateMatrix();
-      mBoothInst.setMatrixAt(i, dummy.matrix);
-      dummy.rotation.set(0, 0, -0.15);
-      dummy.position.set(-22.0, 3.55, mz);
-      dummy.updateMatrix();
-      mCanopyInst.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(marketCols[i % marketCols.length]);
-      mCanopyInst.setColorAt(i, colTmp);
+      archRibInst.setMatrixAt(i, dummy.matrix);
+    }
+    archRibInst.instanceMatrix.needsUpdate = true;
+
+    // Makishi Market Stalls (5 West stalls + 5 East alley stalls, vibrant produce, parrotfish, noren, banners, lanterns!)
+    const marketZs = [14, 8, 2, -4, -10];
+    const marketCols = [0xff6b81, 0x00b8c8, 0xf97316, 0x14b8a6, 0xf43f5e];
+    marketZs.forEach((mz, i) => {
+      // West stall booth + red-tile eave + colored canopy + display counter table
+      facadeB.box(-22.5, 1.75, mz, 3.8, 3.5, 4.9, 0, 0, 0, 0.25);
+      tileB.slopedBox(-22.4, 3.45, 4.05, mz, 4.4, 5.1, 3.8, 4.7, 0, 0.35);
+      awningSpecs.push({ x: -20.2, y: 3.15, z: mz, sx: 1.45, sy: 0.18, sz: 4.8, rz: -0.22, col: marketCols[i % marketCols.length] });
+      // West stall tilted market display counter & ice tray at x = -20.0
+      crateSpecs.push({ x: -20.0, y: 0.48, z: mz, sx: 0.95, sy: 0.92, sz: 4.2, ry: 0, col: i === 0 || i === 3 ? 0xe0f2fe : 0xc4905c });
+      // East stall shallow counter & awning against West-Kokusai back wall (x = -13.5, leaves alley wide open!)
+      crateSpecs.push({ x: -13.5, y: 0.46, z: mz, sx: 0.85, sy: 0.88, sz: 4.0, ry: 0, col: 0xb88655 });
+      awningSpecs.push({ x: -13.55, y: 3.15, z: mz, sx: 1.35, sy: 0.18, sz: 4.6, rz: 0.22, col: marketCols[(i + 2) % marketCols.length] });
+
+      // Noren curtains hanging on both west & east stalls
+      const nUvW = A.bladeAtlas.norenUvs[i % 4];
+      const nUvE = A.bladeAtlas.norenUvs[(i + 2) % 4];
+      [-1.1, 0, 1.1].forEach((nz) => {
+        bladeNorenB.signQuad(-19.8, 2.55, mz + nz, 0.86, 0.76, '+x', nUvW[0], nUvW[1], nUvW[2], nUvW[3]);
+        bladeNorenB.signQuad(-13.85, 2.55, mz + nz, 0.86, 0.76, '-x', nUvE[0], nUvE[1], nUvE[2], nUvE[3]);
+      });
+
+      // Colorful hanging market banners suspended down the center of the arcade
+      const bnUv = A.bladeAtlas.bannerUvs[i % A.bladeAtlas.bannerUvs.length];
+      bladeNorenB.signQuad(arcadeCX, 4.35, mz + 0.03, 2.6, 1.05, '+z', bnUv[0], bnUv[1], bnUv[2], bnUv[3]);
+      bladeNorenB.signQuad(arcadeCX, 4.35, mz - 0.03, 2.6, 1.05, '-z', bnUv[0], bnUv[1], bnUv[2], bnUv[3]);
+
+      // Vivid Okinawan Market Display Goods:
+      // Bright blue parrotfish (irabucha) & coral reef snapper on seafood stalls!
+      if (i === 0 || i === 3) {
+        [-1.3, -0.65, 0, 0.65, 1.3].forEach((fz, fi) => {
+          fishSpecs.push({
+            x: -19.95, y: 1.04, z: mz + fz,
+            ry: 0.15 + (fi % 2) * 0.25,
+            col: fi % 3 === 0 ? 0x00b4d8 : (fi % 3 === 1 ? 0x0284c7 : 0xf43f5e)
+          });
+        });
+      } else {
+        // Sea grapes (vivid emerald), purple sweet potatoes (deep violet), pork cuts (pink-red), mangoes & pineapples!
+        const produceCols = [0x16a34a, 0x7e22ce, 0xfb7185, 0xf59e0b, 0xfacc15];
+        [-1.4, -0.7, 0, 0.7, 1.4].forEach((pz, pi) => {
+          goodsSpecs.push({
+            x: -19.95, y: 1.08, z: mz + pz,
+            sx: 0.56, sy: 0.30, sz: 0.52, ry: (pi % 2) * 0.18,
+            col: produceCols[(i + pi) % produceCols.length]
+          });
+        });
+      }
+      // East counter produce piles (tropical mangoes, pineapples, purple beni-imo, brown sugar, sea grapes)
+      [-1.2, 0, 1.2].forEach((pz, pi) => {
+        const eCols = [0xf59e0b, 0x9333ea, 0x22c55e, 0xf43f5e, 0xfacc15];
+        goodsSpecs.push({
+          x: -13.55, y: 1.04, z: mz + pz,
+          sx: 0.52, sy: 0.28, sz: 0.66, ry: 0.1,
+          col: eCols[(i * 2 + pi) % eCols.length]
+        });
+      });
+
+      // Festoon lantern strings across the lively arcade alley
+      trimB.box(arcadeCX, 3.88, mz + 2.6, 6.2, 0.04, 0.04);
+      [-2.1, -0.7, 0.7, 2.1].forEach((lx, li) => {
+        lanternSpecs.push({
+          x: arcadeCX + lx, y: 3.68 - (1 - Math.abs(lx) * 0.32) * 0.16, z: mz + 2.6,
+          sx: 0.19, sy: 0.27, sz: 0.19,
+          col: [0xff6b81, 0xfde047, 0x38bdf8, 0xfb923c][(i + li) % 4]
+        });
+      });
+
+      // Exact preserved Makishi booth box collider
       boxColliders.push({ minX: -25.0, maxX: -20.1, minZ: mz - 2.6, maxZ: mz + 2.6 });
     });
-    mBoothInst.instanceMatrix.needsUpdate = true;
-    mCanopyInst.instanceMatrix.needsUpdate = true;
-    if (mCanopyInst.instanceColor) mCanopyInst.instanceColor.needsUpdate = true;
-    group.add(mBoothInst, mCanopyInst);
 
-    // Instanced Tropical Palm Trees (18 palms = 2 draw calls!)
-    const palmSpots = [
+    // Build instanced meshes for awnings, crates, goods, bottles, parrotfish & lanterns
+    const awningInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), A.awningStripeMat, awningSpecs.length);
+    awningSpecs.forEach((a, i) => {
+      dummy.position.set(a.x, a.y, a.z);
+      dummy.rotation.set(0, 0, a.rz);
+      dummy.scale.set(a.sx, a.sy, a.sz);
+      dummy.updateMatrix();
+      awningInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(a.col);
+      awningInst.setColorAt(i, colTmp);
+    });
+    awningInst.instanceMatrix.needsUpdate = true;
+    if (awningInst.instanceColor) awningInst.instanceColor.needsUpdate = true;
+
+    const crateInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      crateSpecs.length
+    );
+    crateSpecs.forEach((c, i) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(0, c.ry, 0);
+      dummy.scale.set(c.sx, c.sy, c.sz);
+      dummy.updateMatrix();
+      crateInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(c.col);
+      crateInst.setColorAt(i, colTmp);
+    });
+    crateInst.instanceMatrix.needsUpdate = true;
+    if (crateInst.instanceColor) crateInst.instanceColor.needsUpdate = true;
+
+    const goodsInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      goodsSpecs.length
+    );
+    goodsSpecs.forEach((g, i) => {
+      dummy.position.set(g.x, g.y, g.z);
+      dummy.rotation.set(0, g.ry, 0);
+      dummy.scale.set(g.sx, g.sy, g.sz);
+      dummy.updateMatrix();
+      goodsInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(g.col);
+      goodsInst.setColorAt(i, colTmp);
+    });
+    goodsInst.instanceMatrix.needsUpdate = true;
+    if (goodsInst.instanceColor) goodsInst.instanceColor.needsUpdate = true;
+
+    const bottleInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.65, 1, 1, 7),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      bottleSpecs.length
+    );
+    bottleSpecs.forEach((bt, i) => {
+      dummy.position.set(bt.x, bt.y, bt.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(bt.sx, bt.sy, bt.sz);
+      dummy.updateMatrix();
+      bottleInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(bt.col);
+      bottleInst.setColorAt(i, colTmp);
+    });
+    bottleInst.instanceMatrix.needsUpdate = true;
+    if (bottleInst.instanceColor) bottleInst.instanceColor.needsUpdate = true;
+
+    const fishInst = new THREE.InstancedMesh(
+      makeParrotfishGeo(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      fishSpecs.length
+    );
+    fishSpecs.forEach((f, i) => {
+      dummy.position.set(f.x, f.y, f.z);
+      dummy.rotation.set(0, f.ry, 0);
+      dummy.scale.setScalar(1.0);
+      dummy.updateMatrix();
+      fishInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(f.col);
+      fishInst.setColorAt(i, colTmp);
+    });
+    fishInst.instanceMatrix.needsUpdate = true;
+    if (fishInst.instanceColor) fishInst.instanceColor.needsUpdate = true;
+
+    const lanternInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      lanternSpecs.length
+    );
+    lanternSpecs.forEach((lt, i) => {
+      dummy.position.set(lt.x, lt.y, lt.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(lt.sx, lt.sy, lt.sz);
+      dummy.updateMatrix();
+      lanternInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(lt.col);
+      lanternInst.setColorAt(i, colTmp);
+    });
+    lanternInst.instanceMatrix.needsUpdate = true;
+    if (lanternInst.instanceColor) lanternInst.instanceColor.needsUpdate = true;
+
+    // --- Instanced Tropical Palm Trees in Two Rows along Kokusai-dori + Beach/Plaza (30 palms = 2 draw calls!) ---
+    const origPalmSpots = [
       [-13.5, 34], [13.5, 34], [-13.5, 25], [13.5, 25],
       [-5.9, 11], [5.9, 11], [-5.9, -1], [5.9, -1],
       [-15.0, -16], [15.0, -16], [-19.5, -26], [19.5, -26],
       [-12.5, -28], [-7.2, -30], [7.2, -30], [18.5, -31],
       [-23.0, 26], [21.0, 12]
     ];
+    // Additional palms completing the twin Kokusai-dori sidewalk rows & South Plaza palm avenue
+    const extraPalmSpots = [
+      [-6.8, 29.5], [6.8, 29.5], [-6.8, 35.5], [6.8, 35.5],
+      [-6.8, 41.5], [6.8, 41.5], [-7.2, 22.0], [7.2, 22.0],
+      [-5.9, -12.8], [5.9, -12.8], [-11.5, -24.5], [22.8, -28.0]
+    ];
+    const palmSpots = origPalmSpots.concat(extraPalmSpots);
     const pTrunkInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.18, 0.28, 5.4, 7),
+      new THREE.CylinderGeometry(0.16, 0.30, 5.6, 7),
       new THREE.MeshToonMaterial({ color: 0x9c6b43, gradientMap: grad }),
       palmSpots.length
     );
     const pCrownInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(2.2, 1.4, 7),
+      makePalmCrownGeo(),
       new THREE.MeshToonMaterial({ color: 0x22c55e, gradientMap: grad }),
-      palmSpots.length * 2
+      palmSpots.length
     );
     palmSpots.forEach(([px, pz], i) => {
-      dummy.rotation.set(0, i * 0.7, (i % 2 === 0 ? 1 : -1) * 0.08);
-      dummy.scale.setScalar(1);
-      dummy.position.set(px, 2.7, pz);
+      const lean = (i % 2 === 0 ? 1 : -1) * 0.08;
+      const hScale = 0.92 + (i % 3) * 0.11;
+      dummy.rotation.set(0, i * 0.7, lean);
+      dummy.scale.set(1, hScale, 1);
+      dummy.position.set(px, 2.8 * hScale, pz);
       dummy.updateMatrix();
       pTrunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.rotation.set(0, i * 0.9, 0);
-      dummy.scale.set(1.05, 0.9, 1.05);
-      dummy.position.set(px, 5.4, pz);
+      dummy.rotation.set(0, i * 0.95, lean * 0.5);
+      dummy.scale.setScalar(0.96 + (i % 3) * 0.08);
+      dummy.position.set(px - Math.sin(lean) * 2.6 * hScale, 5.55 * hScale, pz);
       dummy.updateMatrix();
-      pCrownInst.setMatrixAt(i * 2, dummy.matrix);
+      pCrownInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.rotation.set(0, i * 0.9 + 0.5, 0);
-      dummy.scale.set(0.82, 0.8, 0.82);
-      dummy.position.set(px, 6.05, pz);
-      dummy.updateMatrix();
-      pCrownInst.setMatrixAt(i * 2 + 1, dummy.matrix);
-
-      colliders.push({ x: px, z: pz, r: 0.45 });
+      // Preserve exact original 18 palm colliders
+      if (i < origPalmSpots.length) {
+        colliders.push({ x: px, z: pz, r: 0.45 });
+      }
     });
     pTrunkInst.instanceMatrix.needsUpdate = true;
     pCrownInst.instanceMatrix.needsUpdate = true;
-    group.add(pTrunkInst, pCrownInst);
 
-    // Instanced Bougainvillea Floral Bushes (20 bushes = 2 draw calls!)
+    // --- Instanced Bougainvillea Floral Bushes (20 lush magenta/coral bushes = 2 draw calls!) ---
     const flowerSpots = [
       [-9.5, 36], [9.5, 36], [-11.5, 24], [11.5, 24],
-      [-14.6, 15], [-14.6, 5], [-14.6, -5], [-14.6, -13],
-      [-9.5, -18], [9.5, -18], [-16.0, -23], [16.0, -23],
-      [-7.8, 28], [7.8, 28], [-18.5, 19], [16.5, 19],
+      [-14.5, 19.5], [-21.5, 19.5], [-14.5, -15.5], [-21.5, -15.5],
+      [-9.5, -18], [9.5, -18], [-16.0, -23], [12.4, -23.6],
+      [-7.8, 28], [7.8, 28], [-18.5, 21.5], [16.5, 19],
       [-18.5, -16], [16.5, -10], [16.5, 2], [16.5, 14]
     ];
     const bLeafInst = new THREE.InstancedMesh(
@@ -1441,20 +2590,20 @@
       flowerSpots.length
     );
     const bBloomInst = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(0.62, 0),
+      new THREE.DodecahedronGeometry(0.64, 0),
       new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
       flowerSpots.length
     );
     const bloomCols = [0xff4d8d, 0xff6b81, 0xf43f5e, 0xe879f9];
     flowerSpots.forEach(([fx, fz], i) => {
       dummy.rotation.set(0, i * 0.8, 0);
-      dummy.scale.set(1.1, 0.78, 1.1);
+      dummy.scale.set(1.12, 0.78, 1.12);
       dummy.position.set(fx, 0.65, fz);
       dummy.updateMatrix();
       bLeafInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.scale.set(1.0, 0.85, 1.0);
-      dummy.position.set(fx, 1.2, fz);
+      dummy.scale.set(1.04, 0.86, 1.04);
+      dummy.position.set(fx, 1.22, fz);
       dummy.updateMatrix();
       bBloomInst.setMatrixAt(i, dummy.matrix);
       colTmp.setHex(bloomCols[i % bloomCols.length]);
@@ -1463,115 +2612,231 @@
     bLeafInst.instanceMatrix.needsUpdate = true;
     bBloomInst.instanceMatrix.needsUpdate = true;
     if (bBloomInst.instanceColor) bBloomInst.instanceColor.needsUpdate = true;
-    group.add(bLeafInst, bBloomInst);
+
+    addBuiltMesh(group, facadeB, A.facadeMat);
+    addBuiltMesh(group, tileB, A.akagawaraMat);
+    addBuiltMesh(group, arcadeRoofB, new THREE.MeshToonMaterial({
+      color: 0xdcf7fc, gradientMap: grad, transparent: true, opacity: 0.42, depthWrite: false
+    }));
+    addBuiltMesh(group, signB, A.signAtlasMat);
+    addBuiltMesh(group, bladeNorenB, A.bladeNorenMat);
+    addBuiltMesh(group, trimB, A.trimMat);
+    group.add(
+      awningInst, crateInst, goodsInst, bottleInst, fishInst,
+      archRibInst, lanternInst, pTrunkInst, pCrownInst, bLeafInst, bBloomInst
+    );
   }
 
-  // 3. Shuri Castle Red Gate Motif, Beach Pier, Shimmering Emerald Sea & Coral Reefs
+  // 3. Shureimon Double-Roofed Gate, Curved Aikata Walls, Seiden 2-Storey Hall, Emerald Beach, Wooden Pier & Coastal Props
+  // Draw calls: 6 InstancedMesh + 10 Mesh = 16 (before: 5 InstancedMesh + 8 Mesh = 13)
   function buildShuriGateAndBeach(group, grad) {
+    if (!zoneVisualAssets) zoneVisualAssets = createOkinawaVisualAssets(grad);
+    const A = zoneVisualAssets;
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
-    const crimsonMat = new THREE.MeshToonMaterial({ color: 0xc92a2a, gradientMap: grad });
-    const tileRoofMat = new THREE.MeshToonMaterial({ color: 0xa61e22, gradientMap: grad });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    const stoneMat = new THREE.MeshToonMaterial({ color: 0xe7dfd1, gradientMap: grad });
-    const woodMat = new THREE.MeshToonMaterial({ color: 0xc89666, gradientMap: grad });
 
-    // --- Shuri Castle Red Gate Motif (首里城 赤門 / 守礼門 モチーフ, z = -20, walkable center!) ---
-    const gate = new THREE.Group();
-    gate.position.set(SHURI_GATE_POS.x, 0, SHURI_GATE_POS.z);
-    const gPostInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.36, 5.4, 9), crimsonMat, 4);
-    const gBaseInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.95, 0.7, 0.95), stoneMat, 4);
-    [-5.8, -4.4, 4.4, 5.8].forEach((px, i) => {
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.position.set(px, 2.8, 0);
-      dummy.updateMatrix();
-      gPostInst.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(px, 0.35, 0);
-      dummy.updateMatrix();
-      gBaseInst.setMatrixAt(i, dummy.matrix);
-      colliders.push({ x: SHURI_GATE_POS.x + px, z: SHURI_GATE_POS.z, r: 0.56 });
+    const crimsonB = createGeoBuilder();
+    const tileB = createGeoBuilder();
+    const stoneB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const signB = createGeoBuilder();
+    const pierWoodB = createGeoBuilder();
+
+    // --- Shureimon Vermilion Double-Roofed Gate (守礼門, z = -20, walkable center!) ---
+    const gx = SHURI_GATE_POS.x, gz = SHURI_GATE_POS.z;
+    const gateCols = [-5.8, -4.4, 4.4, 5.8];
+    gateCols.forEach((px, i) => {
+      const isMain = (i === 1 || i === 2);
+      const colH = isMain ? 6.1 : 4.8;
+      // Stepped Ryukyu limestone column plinth (soko-ishi)
+      stoneB.box(gx + px, 0.34, gz, 1.05, 0.68, 1.05);
+      stoneB.box(gx + px, 0.76, gz, 0.86, 0.18, 0.86);
+      // Vermilion main & flank columns
+      crimsonB.cyl(gx + px, 0.8 + colH * 0.5, gz, isMain ? 0.30 : 0.24, isMain ? 0.35 : 0.28, colH, 9);
+      // Supporting timber bracket arms (tokyō)
+      crimsonB.box(gx + px, 0.72 + colH, gz, 0.42, 0.32, 1.35);
+      colliders.push({ x: gx + px, z: gz, r: 0.56 });
     });
-    gPostInst.instanceMatrix.needsUpdate = true;
-    gBaseInst.instanceMatrix.needsUpdate = true;
+    // Vermilion upper & lower horizontal tie beams (nuki) & side bay lattices
+    crimsonB.box(gx, 4.75, gz, 12.6, 0.38, 0.48);
+    crimsonB.box(gx, 5.85, gz, 10.2, 0.42, 0.56);
+    crimsonB.box(gx, 6.72, gz, 9.6, 0.36, 0.58);
+    // Crisp white shikkui plaster infill panels between upper tie beams (signature Shureimon look!)
+    whiteB.box(gx, 6.28, gz, 8.6, 0.52, 0.34);
+    whiteB.box(gx - 5.1, 4.98, gz, 1.25, 0.46, 0.30);
+    whiteB.box(gx + 5.1, 4.98, gz, 1.25, 0.46, 0.30);
+    // Double-tiered Irimoya Ryukyu red-tile (akagawara) roofs!
+    addIrimoyaRoof(tileB, whiteB, gx - 5.1, 5.05, gz, 4.2, 3.0, 1.15, 0);
+    addIrimoyaRoof(tileB, whiteB, gx + 5.1, 5.05, gz, 4.2, 3.0, 1.15, 0);
+    addIrimoyaRoof(tileB, whiteB, gx, 6.82, gz, 12.6, 3.9, 2.35, 0);
+    // Golden ridge crest ornaments on Shureimon upper roof
+    goldB.box(gx, 9.24, gz, 7.6, 0.18, 0.26);
+    [-3.7, 3.7].forEach((fx) => {
+      goldB.ellipsoid(gx + fx, 9.48, gz, 0.24, 0.36, 0.18, 6, 5);
+    });
+    // Traditional crimson-and-gold plaque (守礼のことば門, double-sided)
+    const shUv = A.signAtlas.uvs.shuriPlaque;
+    signB.signQuad(gx, 5.32, gz + 0.34, 3.9, 1.12, '+z', shUv[0], shUv[1], shUv[2], shUv[3]);
+    signB.signQuad(gx, 5.32, gz - 0.34, 3.9, 1.12, '-z', shUv[0], shUv[1], shUv[2], shUv[3]);
+    goldB.box(gx, 5.92, gz, 4.05, 0.10, 0.44);
+    goldB.box(gx, 4.72, gz, 4.05, 0.10, 0.44);
 
-    const lowerRoof = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.65, 2.8), tileRoofMat);
-    lowerRoof.position.set(0, 5.55, 0);
-    const upperRoof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.72, 2.2), tileRoofMat);
-    upperRoof.position.set(0, 6.95, 0);
-    const goldRidge = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.22, 0.36), goldMat);
-    goldRidge.position.set(0, 7.42, 0);
-    const gPlaqueTex = makeSignTexture('守礼のことば門', 'SHURI RED GATE MOTIF', '#5c0e14', '#fde047', '#facc15');
-    const gPlaque = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.8, 1.15),
-      new THREE.MeshBasicMaterial({ map: gPlaqueTex, side: THREE.DoubleSide })
+    // --- Gently Curving Dry-Stone Ryukyu Limestone Castle Walls (Aikata Masonry) ---
+    // West sweeping curved wall from Shureimon west pier to west coastal bastion
+    addCurvedCastleWall(
+      stoneB, whiteB,
+      [[-6.3, -20.0], [-10.0, -20.6], [-14.2, -20.2], [-18.5, -21.2], [-22.8, -22.0], [-26.2, -21.2]],
+      [3.2, 3.5, 3.3, 3.6, 3.8, 3.4],
+      1.65, 1.05
     );
-    gPlaque.position.set(0, 4.65, 0.5);
-    gate.add(gPostInst, gBaseInst, lowerRoof, upperRoof, goldRidge, gPlaque);
-    group.add(gate);
-
-    // --- Wooden Beach Pier into the Emerald Sea (x = -4.8..4.8, z = -34..-46, walkable!) ---
-    const pier = new THREE.Group();
-    pier.position.set(BEACH_PIER_POS.x, 0, BEACH_PIER_POS.z);
-    const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.24, 12.2), woodMat);
-    pierDeck.position.y = 0.14;
-    const pierPostInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.16, 1.35, 7), woodMat, 8);
-    [-4.5, 4.5].forEach((px, si) => {
-      [-5.2, -1.8, 1.8, 5.2].forEach((pz, zi) => {
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(1);
-        dummy.position.set(px, 0.68, pz);
-        dummy.updateMatrix();
-        pierPostInst.setMatrixAt(si * 4 + zi, dummy.matrix);
-      });
+    // East sweeping curved wall linking Shureimon east pier around Una Courtyard to Seiden terrace
+    addCurvedCastleWall(
+      stoneB, whiteB,
+      [[6.3, -20.0], [9.4, -20.5], [12.4, -20.1], [14.2, -19.2]],
+      [3.2, 3.5, 3.4, 3.0],
+      1.65, 1.05
+    );
+    // Kinjo-cho style limestone slab curb borders flanking the Shureimon stone approach
+    [-6.5, 6.5].forEach((sx) => {
+      stoneB.box(sx, 0.14, -15.5, 0.55, 0.28, 7.2, 0, 0, 0, 0.3);
     });
-    pierPostInst.instanceMatrix.needsUpdate = true;
-    pier.add(pierDeck, pierPostInst);
-    group.add(pier);
 
-    // Ocean water colliders keep player on beach & wooden pier (cannot wade into deep water)
+    // --- Shuri Castle Seiden Main Hall Silhouette (2-Storey Vermilion, Irimoya + Karahafu Gable, Dragon Pillars, Gold Accents) ---
+    const sx = 19.6, sz = -21.0, syaw = -0.22;
+    const sXf = (x, y, z) => {
+      const c = Math.cos(syaw), s = Math.sin(syaw);
+      return [sx + x * c + z * s, y, sz - x * s + z * c];
+    };
+    // Battered Ryukyu limestone fortress terrace foundation (y = 0..2.2)
+    stoneB.slopedBox(sx, 0, 2.2, sz, 13.8, 8.2, 12.6, 7.2, syaw, 0.18);
+    // Central ceremonial stone stairs descending from terrace to Una Courtyard
+    for (let st = 0; st < 5; st++) {
+      const sp = sXf(0, 0.22 + st * 0.42, 4.65 - st * 0.34);
+      stoneB.box(sp[0], sp[1], sp[2], 3.4, 0.44, 0.62, 0, syaw, 0, 0.3);
+    }
+    // Stair cheek walls
+    [-1.9, 1.9].forEach((bx) => {
+      const bp = sXf(bx, 1.15, 4.0);
+      stoneB.box(bp[0], bp[1], bp[2], 0.42, 2.1, 2.2, 0, syaw, 0, 0.3);
+    });
+
+    // 1st-Storey Vermilion Palace Hall (y = 2.2..5.5)
+    const p1 = sXf(0, 3.85, 0);
+    crimsonB.box(p1[0], p1[1], p1[2], 11.4, 3.3, 6.0, 0, syaw, 0);
+    // 1st-Storey front vermilion colonnade & Twin Grand Dragon Pillars (O-ryu-chu)
+    [-5.2, -3.5, -1.65, 1.65, 3.5, 5.2].forEach((px, pi) => {
+      const isDragon = (pi === 2 || pi === 3);
+      const cp = sXf(px, 3.9, 3.25);
+      crimsonB.cyl(cp[0], cp[1], cp[2], isDragon ? 0.26 : 0.20, isDragon ? 0.30 : 0.22, 3.3, 8);
+      if (isDragon) {
+        // Golden coiled dragon ornament rings & finials on the iconic Seiden dragon pillars!
+        [2.9, 3.7, 4.5].forEach((dy) => {
+          const dp = sXf(px, dy, 3.28);
+          goldB.ellipsoid(dp[0], dp[1], dp[2], 0.38, 0.18, 0.36, 7, 4);
+        });
+        const cap = sXf(px, 5.2, 3.35);
+        goldB.ellipsoid(cap[0], cap[1], cap[2], 0.30, 0.26, 0.32, 6, 5);
+      }
+    });
+    // 1F skirt roof (mokoshi) wrapping Seiden
+    addIrimoyaRoof(tileB, whiteB, sx, 5.45, sz, 13.4, 7.8, 1.35, syaw);
+
+    // 2nd-Storey Vermilion Palace Hall (y = 6.2..9.4) with ceremonial royal balcony & gold accents
+    const p2 = sXf(0, 7.8, -0.1);
+    crimsonB.box(p2[0], p2[1], p2[2], 9.8, 3.2, 5.0, 0, syaw, 0);
+    // 2F balcony balustrade & gold cornice trim
+    const bal = sXf(0, 6.7, 2.75);
+    crimsonB.box(bal[0], bal[1], bal[2], 9.8, 0.72, 0.22, 0, syaw, 0);
+    const gCornice = sXf(0, 9.25, 2.55);
+    goldB.box(gCornice[0], gCornice[1], gCornice[2], 10.0, 0.22, 0.24, 0, syaw, 0);
+    // 2F white shikkui lintel panels & gold royal emblems
+    [-3.2, 0, 3.2].forEach((wx) => {
+      const wp = sXf(wx, 8.2, 2.48);
+      whiteB.box(wp[0], wp[1], wp[2], 1.65, 0.75, 0.12, 0, syaw, 0);
+      const gp = sXf(wx, 7.35, 2.52);
+      goldB.box(gp[0], gp[1], gp[2], 1.4, 0.14, 0.14, 0, syaw, 0);
+    });
+
+    // Grand Main Irimoya Red-Tile Roof crowning Seiden (y = 9.3..13.2)
+    addIrimoyaRoof(tileB, whiteB, sx, 9.3, sz, 13.8, 7.8, 3.6, syaw);
+    // Iconic Seiden Curved Central Karahafu Gable projecting over the royal entrance!
+    const khPos = sXf(0, 6.1, 2.45);
+    addKarahafuGable(tileB, whiteB, crimsonB, goldB, khPos[0], khPos[1], khPos[2], 4.8, 2.25, 2.15, syaw);
+    // Golden Dragon-Tail Ridge Finials (Shibi) & central golden royal crest on Seiden roof peak
+    const ridgePeak = sXf(0, 13.02, 0);
+    goldB.box(ridgePeak[0], ridgePeak[1], ridgePeak[2], 8.2, 0.22, 0.28, 0, syaw, 0);
+    [-4.0, 0, 4.0].forEach((rx, ri) => {
+      const fp = sXf(rx, ri === 1 ? 13.38 : 13.45, 0);
+      goldB.ellipsoid(fp[0], fp[1], fp[2], ri === 1 ? 0.36 : 0.26, 0.48, 0.22, 6, 5);
+    });
+
+    // --- Detailed Wooden Beach Pier / Jetty (x = -4.8..4.8, z = -34..-46, walkable!) ---
+    const px0 = BEACH_PIER_POS.x, pz0 = BEACH_PIER_POS.z;
+    // Main timber stringer beams & individual deck planks (visual gaps between planks!)
+    pierWoodB.box(px0 - 4.2, 0.08, pz0, 0.34, 0.26, 12.2);
+    pierWoodB.box(px0 + 4.2, 0.08, pz0, 0.34, 0.26, 12.2);
+    pierWoodB.box(px0, 0.08, pz0, 0.34, 0.26, 12.2);
+    for (let pi = 0; pi < 22; pi++) {
+      const zPlank = pz0 - 5.9 + pi * 0.56;
+      pierWoodB.box(px0, 0.22, zPlank, 9.4, 0.12, 0.46);
+    }
+    // Weathered wooden pilings, upright rail posts, horizontal side railings & mooring bollards
+    [-4.55, 4.55].forEach((sideX) => {
+      [-5.6, -2.8, 0.0, 2.8, 5.6].forEach((postZ) => {
+        pierWoodB.cyl(px0 + sideX, 0.55, pz0 + postZ, 0.14, 0.17, 1.85, 7);
+      });
+      // Top & mid wooden safety rails along both pier sides (leaves south & north tips open!)
+      pierWoodB.box(px0 + sideX, 1.28, pz0, 0.14, 0.12, 11.4);
+      pierWoodB.box(px0 + sideX, 0.78, pz0, 0.10, 0.09, 11.4);
+    });
+
+    // Preserve exact ocean water colliders (beach & wooden pier walkable, deep sea blocked)
     boxColliders.push({ minX: -54, maxX: -4.9, minZ: -54, maxZ: -36.2 });
     boxColliders.push({ minX: 4.9, maxX: 54, minZ: -54, maxZ: -36.2 });
 
-    // --- Emerald Sea Shimmering Wave Bands (1 instanced draw call, 24 bands!) ---
-    const waveCount = 24;
+    // --- Emerald Sea Shimmering Wave & White Shoreline Surf Foam Bands (36 instanced bands!) ---
+    const waveCount = 36;
     const waveInst = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(3.4, 0.45),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.58, side: THREE.DoubleSide }),
+      new THREE.PlaneGeometry(3.8, 0.48),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.64, side: THREE.DoubleSide }),
       waveCount
     );
-    const waveCols = [0x99f6e4, 0x5eead4, 0xe0f2fe, 0x38bdf8];
+    const waveCols = [0xffffff, 0xcffafe, 0x99f6e4, 0x5eead4, 0x38bdf8];
     for (let i = 0; i < waveCount; i++) {
-      const wx = -26 + (i % 12) * 4.8 + (i % 2) * 0.7;
-      const wz = -38.0 - Math.floor(i / 12) * 7.5 - (i % 3) * 1.4;
+      const row = Math.floor(i / 12);
+      const col = i % 12;
+      const wx = -27 + col * 5.0 + (row % 2) * 1.1;
+      const wz = row === 0 ? (-36.1 - (col % 2) * 0.55) : (-39.0 - row * 6.5 - (col % 3) * 1.4);
       dummy.rotation.set(-Math.PI / 2, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.position.set(wx, 0.08, wz);
+      dummy.scale.set(row === 0 ? 1.25 : 1.0, row === 0 ? 1.35 : 0.95, 1);
+      dummy.position.set(wx, 0.07, wz);
       dummy.updateMatrix();
       waveInst.setMatrixAt(i, dummy.matrix);
-      colTmp.setHex(waveCols[i % waveCols.length]);
+      colTmp.setHex(row === 0 ? 0xffffff : waveCols[(i % 4) + 1]);
       waveInst.setColorAt(i, colTmp);
     }
     waveInst.instanceMatrix.needsUpdate = true;
     if (waveInst.instanceColor) waveInst.instanceColor.needsUpdate = true;
-    group.add(waveInst);
 
-    // --- Shallow Coral Reef Clusters peeking out of the emerald water (1 instanced draw call!) ---
+    // --- Shallow Coral Reef Patches visible in the Emerald Shallows (18 instanced coral clusters!) ---
     const reefSpots = [
       [-16, -40], [-9.5, -42], [9.5, -41], [17, -43],
       [-21, -48], [-11, -51], [11, -50], [21, -47],
-      [14.5, -38.5], [-14.5, -38.5]
+      [14.5, -38.5], [-14.5, -38.5], [-7.2, -38.8], [7.4, -38.6],
+      [-19.5, -43.5], [13.2, -45.5], [-13.8, -46.2], [22.5, -41.0],
+      [-24.0, -39.5], [19.5, -39.2]
     ];
     const reefInst = new THREE.InstancedMesh(
       new THREE.DodecahedronGeometry(1.15, 0),
       new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
       reefSpots.length
     );
-    const reefCols = [0xff6b81, 0xfb7185, 0x00b8c8, 0xfbbf24, 0xf472b6];
+    const reefCols = [0xff6b81, 0xfb7185, 0x00b8c8, 0xfbbf24, 0xf472b6, 0x2dd4bf];
     reefSpots.forEach(([rx, rz], i) => {
       dummy.rotation.set(0, i * 0.9, 0);
-      dummy.scale.set(1.2, 0.72, 1.0);
-      dummy.position.set(rx, 0.35, rz);
+      dummy.scale.set(1.1 + (i % 3) * 0.25, 0.45 + (i % 2) * 0.28, 0.95 + (i % 2) * 0.3);
+      dummy.position.set(rx, 0.26, rz);
       dummy.updateMatrix();
       reefInst.setMatrixAt(i, dummy.matrix);
       colTmp.setHex(reefCols[i % reefCols.length]);
@@ -1579,25 +2844,146 @@
     });
     reefInst.instanceMatrix.needsUpdate = true;
     if (reefInst.instanceColor) reefInst.instanceColor.needsUpdate = true;
-    group.add(reefInst);
 
-    // --- Island Glass-Bottom Boat floating gently off the pier ---
+    // --- Colorful Beach Umbrellas on White Coral Sand (6 umbrellas) ---
+    const umbrellaSpots = [
+      { x: -10.8, z: -32.2, col: 0xff6b81 },
+      { x: -16.2, z: -30.5, col: 0x00b8c8 },
+      { x: -20.5, z: -33.0, col: 0xfacc15 },
+      { x: 6.2, z: -33.0, col: 0xf97316 },
+      { x: 16.5, z: -33.4, col: 0x0ea5e9 },
+      { x: 21.8, z: -31.8, col: 0xf43f5e }
+    ];
+    const umbrellaInst = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1.65, 0.68, 8),
+      A.awningStripeMat,
+      umbrellaSpots.length
+    );
+    umbrellaSpots.forEach((u, i) => {
+      dummy.position.set(u.x, 2.25, u.z);
+      dummy.rotation.set(0.08, i * 0.7, (i % 2 === 0 ? 1 : -1) * 0.12);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      umbrellaInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(u.col);
+      umbrellaInst.setColorAt(i, colTmp);
+    });
+    umbrellaInst.instanceMatrix.needsUpdate = true;
+    if (umbrellaInst.instanceColor) umbrellaInst.instanceColor.needsUpdate = true;
+
+    // --- Fukugi Windbreak & Pandan (Adan) Coastal Trees lining the Shore Flanks (14 trees) ---
+    const fukugiSpots = [
+      [-23.5, -24.5], [-21.5, -28.0], [-17.5, -24.0], [-14.0, -25.2],
+      [-24.2, -31.5], [-22.5, -34.2], [-18.2, -33.8],
+      [15.2, -27.5], [17.8, -28.6], [22.2, -25.5], [24.2, -29.0],
+      [24.5, -33.5], [20.5, -34.2], [14.8, -34.6]
+    ];
+    const fukugiCrownInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(1.45, 0),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      fukugiSpots.length
+    );
+    fukugiSpots.forEach(([fx, fz], i) => {
+      const isPandan = (i % 3 === 0);
+      dummy.position.set(fx, isPandan ? 1.85 : 2.75, fz);
+      dummy.rotation.set(0, i * 0.85, 0);
+      dummy.scale.set(isPandan ? 1.1 : 1.05, isPandan ? 0.78 : 1.22, isPandan ? 1.1 : 1.05);
+      dummy.updateMatrix();
+      fukugiCrownInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(isPandan ? 0x4d7c0f : 0x15803d);
+      fukugiCrownInst.setColorAt(i, colTmp);
+    });
+    fukugiCrownInst.instanceMatrix.needsUpdate = true;
+    if (fukugiCrownInst.instanceColor) fukugiCrownInst.instanceColor.needsUpdate = true;
+
+    // Shared poles/trunks for Fukugi/Pandan trees + Beach Umbrellas (1 instanced draw call!)
+    const coastalPoleInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.10, 0.16, 1, 6),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      fukugiSpots.length + umbrellaSpots.length
+    );
+    fukugiSpots.forEach(([fx, fz], i) => {
+      const h = (i % 3 === 0) ? 1.7 : 2.5;
+      dummy.position.set(fx, h * 0.5, fz);
+      dummy.rotation.set(0, 0, (i % 2 === 0 ? 1 : -1) * 0.06);
+      dummy.scale.set(1.5, h, 1.5);
+      dummy.updateMatrix();
+      coastalPoleInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(0x6b4f35);
+      coastalPoleInst.setColorAt(i, colTmp);
+    });
+    umbrellaSpots.forEach((u, i) => {
+      dummy.position.set(u.x, 1.12, u.z);
+      dummy.rotation.set(0.08, 0, (i % 2 === 0 ? 1 : -1) * 0.12);
+      dummy.scale.set(0.45, 2.25, 0.45);
+      dummy.updateMatrix();
+      coastalPoleInst.setMatrixAt(fukugiSpots.length + i, dummy.matrix);
+      colTmp.setHex(0xe2e8f0);
+      coastalPoleInst.setColorAt(fukugiSpots.length + i, colTmp);
+    });
+    coastalPoleInst.instanceMatrix.needsUpdate = true;
+    if (coastalPoleInst.instanceColor) coastalPoleInst.instanceColor.needsUpdate = true;
+
+    // --- Coastal Ryukyu Limestone Rocks & 4-Legged Wave-Breaker Tetrapods along Shore Flanks (16 instances!) ---
+    const shoreRockSpots = [
+      [-25.0, -36.4], [-22.8, -36.8], [-20.4, -36.2], [-18.2, -37.0],
+      [-15.6, -36.6], [-12.2, -36.8], [-9.2, -36.5], [-6.8, -36.9],
+      [7.2, -36.8], [10.4, -36.6], [13.8, -36.9], [16.8, -36.4],
+      [19.6, -36.8], [22.0, -36.3], [24.2, -36.9], [25.8, -36.2]
+    ];
+    const tetrapodRockInst = new THREE.InstancedMesh(
+      makeTetrapodGeo(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      shoreRockSpots.length
+    );
+    const rockCols = [0xd6cfc2, 0xc8c0b2, 0xe2dcd0, 0xbab1a2];
+    shoreRockSpots.forEach(([rx, rz], i) => {
+      dummy.position.set(rx, 0.46, rz);
+      dummy.rotation.set(i * 0.5, i * 1.1, i * 0.35);
+      dummy.scale.setScalar(0.85 + (i % 3) * 0.22);
+      dummy.updateMatrix();
+      tetrapodRockInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(rockCols[i % rockCols.length]);
+      tetrapodRockInst.setColorAt(i, colTmp);
+    });
+    tetrapodRockInst.instanceMatrix.needsUpdate = true;
+    if (tetrapodRockInst.instanceColor) tetrapodRockInst.instanceColor.needsUpdate = true;
+
+    // --- Upgraded Island Glass-Bottom Boat floating gently off the pier (3 merged Meshes inside glassBoat!) ---
     glassBoat = new THREE.Group();
     glassBoat.position.set(GLASS_BOAT_POS.x, 0.24, GLASS_BOAT_POS.z);
-    const hull = new THREE.Mesh(
-      new THREE.BoxGeometry(5.2, 0.65, 2.2),
-      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad })
-    );
-    hull.position.y = 0.25;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.22, 2.26), new THREE.MeshBasicMaterial({ color: 0xff6b81 }));
-    stripe.position.y = 0.42;
-    const canopy = new THREE.Mesh(
-      new THREE.BoxGeometry(3.4, 0.16, 2.0),
-      new THREE.MeshToonMaterial({ color: 0x00b8c8, gradientMap: grad })
-    );
-    canopy.position.y = 1.65;
-    glassBoat.add(hull, stripe, canopy);
+    const boatHullB = createGeoBuilder();
+    const boatStripeB = createGeoBuilder();
+    const boatCanopyB = createGeoBuilder();
+    // Tapered white boat hull with pointed prow, benches & steel canopy stanchions
+    boatHullB.slopedBox(0, 0.0, 0.68, 0, 4.4, 1.8, 5.1, 2.25, 0);
+    // Pointed bow wedge (+X)
+    boatHullB.slopedBox(2.8, 0.06, 0.72, 0, 1.2, 1.75, 1.5, 0.25, 0);
+    // Interior passenger benches & gunwale rail
+    boatHullB.box(-0.3, 0.68, -0.78, 3.4, 0.22, 0.34);
+    boatHullB.box(-0.3, 0.68, 0.78, 3.4, 0.22, 0.34);
+    // Canopy support poles
+    [-1.7, 1.5].forEach((bx) => {
+      [-0.95, 0.95].forEach((bz) => {
+        boatHullB.cyl(bx, 1.18, bz, 0.045, 0.045, 1.12, 5);
+      });
+    });
+    // Coral hull stripe & turquoise sun-shade canopy roof
+    boatStripeB.box(0.05, 0.44, 0, 5.2, 0.18, 2.30);
+    boatCanopyB.box(-0.1, 1.74, 0, 3.6, 0.14, 2.15);
+    addBuiltMesh(glassBoat, boatHullB, A.creamMat);
+    addBuiltMesh(glassBoat, boatStripeB, A.coralMat);
+    addBuiltMesh(glassBoat, boatCanopyB, A.tealMat);
     group.add(glassBoat);
+
+    addBuiltMesh(group, crimsonB, A.crimsonMat);
+    addBuiltMesh(group, tileB, A.akagawaraMat);
+    addBuiltMesh(group, stoneB, A.aikataMat);
+    addBuiltMesh(group, goldB, A.goldMat);
+    addBuiltMesh(group, whiteB, A.creamMat);
+    addBuiltMesh(group, signB, A.signAtlasMat);
+    addBuiltMesh(group, pierWoodB, A.woodMat);
+    group.add(waveInst, reefInst, umbrellaInst, fukugiCrownInst, coastalPoleInst, tetrapodRockInst);
   }
 
   // Shared NPC & pedestrian geometry cache
