@@ -1,0 +1,308 @@
+{
+  "version": 1,
+  "model": "gemini-2.5-flash-preview-tts",
+  "voice": "Aoede",
+  "items": {
+    "waga_sono_ni.mp3": {
+      "id": "waga_sono_ni",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "わがそのに、\nうめのはなちる、\nひさかたの、\nあめよりゆきの、\nながれくるかも",
+      "status": "ok",
+      "bytes": 127053,
+      "updatedAt": "2026-12-24T00:27:24.128Z"
+    },
+    "miwataseba.mp3": {
+      "id": "miwataseba",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "みわたせば、\nやなぎさくらを、\nこきまぜて、\nみやこぞはるの、\nにしきなりける",
+      "status": "ok",
+      "bytes": 127917,
+      "updatedAt": "2026-12-24T00:27:24.915Z"
+    },
+    "tago_no_ura.mp3": {
+      "id": "tago_no_ura",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "たごのうらに、\nうちいでてみれば、\nしろたえの、\nふじのたかねに、\nゆきはふりつつ",
+      "status": "ok",
+      "bytes": 142317,
+      "updatedAt": "2026-12-24T00:27:26.615Z"
+    },
+    "takasago_no.mp3": {
+      "id": "takasago_no",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "たかさごの、\nおのえのさくら、\nさきにけり、\nとやまのかすみ、\nたたずもあらなむ",
+      "status": "ok",
+      "bytes": 120429,
+      "updatedAt": "2026-12-24T00:27:32.335Z"
+    },
+    "kimi_ga_tame.mp3": {
+      "id": "kimi_ga_tame",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "きみがため、\nはるののにいでて、\nわかなつむ、\nわがころもでに、\nゆきはふりつつ",
+      "status": "ok",
+      "bytes": 149805,
+      "updatedAt": "2026-12-24T00:27:36.343Z"
+    },
+    "natsu_no_yo_wa.mp3": {
+      "id": "natsu_no_yo_wa",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "なつのよは、\nまだよいながら、\nあけぬるを、\nくものいづこに、\nつきやどるらむ",
+      "status": "ok",
+      "bytes": 118701,
+      "updatedAt": "2026-12-24T00:27:47.096Z"
+    },
+    "michi_no_be_ni.mp3": {
+      "id": "michi_no_be_ni",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "みちのべに、\nしみずながるる、\nやなぎかげ、\nしばしとてこそ、\nたちどまりつれ",
+      "status": "ok",
+      "bytes": 131373,
+      "updatedAt": "2026-12-24T00:27:56.307Z"
+    },
+    "hototogisu.mp3": {
+      "id": "hototogisu",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "ほととぎす、\nなきつるかたを、\nながむれば、\nただありあけの、\nつきぞのこれる",
+      "status": "ok",
+      "bytes": 134253,
+      "updatedAt": "2026-12-24T00:27:58.491Z"
+    },
+    "kaze_soyogu.mp3": {
+      "id": "kaze_soyogu",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "かぜそよぐ、\nならのおがわの、\nゆうぐれは、\nみそぎぞなつの、\nしるしなりける",
+      "status": "ok",
+      "bytes": 126765,
+      "updatedAt": "2026-12-24T00:28:00.342Z"
+    },
+    "aki_kinu_to.mp3": {
+      "id": "aki_kinu_to",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "あききぬと、\nめにはさやかに、\nみえねども、\nかぜのおとにぞ、\nおどろかれぬる",
+      "status": "ok",
+      "bytes": 125325,
+      "updatedAt": "2026-12-24T00:28:05.079Z"
+    },
+    "aki_no_ta.mp3": {
+      "id": "aki_no_ta",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "あきのたの、\nかりほのいおの、\nとまをあらみ、\nわがころもでは、\nつゆにぬれつつ",
+      "status": "ok",
+      "bytes": 127341,
+      "updatedAt": "2026-12-24T00:28:10.276Z"
+    },
+    "shiratsuyu_ni.mp3": {
+      "id": "shiratsuyu_ni",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "しらつゆに、\nかぜのふきしく、\nあきののは、\nつらぬきとめぬ、\nたまぞちりける",
+      "status": "ok",
+      "bytes": 127917,
+      "updatedAt": "2026-12-24T00:28:47.249Z"
+    },
+    "arashi_fuku.mp3": {
+      "id": "arashi_fuku",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "あらしふく、\nみむろのやまの、\nもみじばは、\nたつたのかわの、\nにしきなりけり",
+      "status": "ok",
+      "bytes": 127917,
+      "updatedAt": "2026-12-24T00:28:56.189Z"
+    },
+    "tsuki_mireba.mp3": {
+      "id": "tsuki_mireba",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "つきみれば、\nちぢにものこそ、\nかなしけれ、\nわがみひとつの、\nあきにはあらねど",
+      "status": "ok",
+      "bytes": 132237,
+      "updatedAt": "2026-12-24T00:29:02.125Z"
+    },
+    "sabishisa_ni.mp3": {
+      "id": "sabishisa_ni",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "さびしさに、\nやどをたちいでて、\nながむれば、\nいづこもおなじ、\nあきのゆうぐれ",
+      "status": "ok",
+      "bytes": 137997,
+      "updatedAt": "2026-12-24T00:29:07.597Z"
+    },
+    "yuusareba.mp3": {
+      "id": "yuusareba",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "ゆうされば、\nかどたのいなば、\nおとづれて、\nあしのまろやに、\nあきかぜぞふく",
+      "status": "ok",
+      "bytes": 133677,
+      "updatedAt": "2026-12-24T00:29:22.443Z"
+    },
+    "akikaze_ni.mp3": {
+      "id": "akikaze_ni",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "あきかぜに、\nたなびくくもの、\nたえまより、\nもれいづるつきの、\nかげのさやけさ",
+      "status": "ok",
+      "bytes": 142317,
+      "updatedAt": "2026-12-24T00:29:29.616Z"
+    },
+    "murasame_no.mp3": {
+      "id": "murasame_no",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "むらさめの、\nつゆもまだひぬ、\nまきのはに、\nきりたちのぼる、\nあきのゆうぐれ",
+      "status": "ok",
+      "bytes": 125613,
+      "updatedAt": "2026-12-24T00:29:33.465Z"
+    },
+    "asaborake_yoshino.mp3": {
+      "id": "asaborake_yoshino",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "あさぼらけ、\nありあけのつきと、\nみるまでに、\nよしののさとに、\nふれるしらゆき",
+      "status": "ok",
+      "bytes": 136557,
+      "updatedAt": "2026-12-24T00:29:44.419Z"
+    },
+    "ama_no_hara.mp3": {
+      "id": "ama_no_hara",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "あまのはら、\nふりさけみれば、\nかすがなる、\nみかさのやまに、\nいでしつきかも",
+      "status": "ok",
+      "bytes": 121005,
+      "updatedAt": "2026-12-24T00:29:50.424Z"
+    },
+    "kasasagi_no.mp3": {
+      "id": "kasasagi_no",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "かささぎの、\nわたせるはしに、\nおくしもの、\nしろきをみれば、\nよぞふけにける",
+      "status": "ok",
+      "bytes": 133101,
+      "updatedAt": "2026-12-24T00:32:00.610Z"
+    },
+    "haru_sugite.mp3": {
+      "id": "haru_sugite",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "はるすぎて、\nなつきたるらし、\nしろたえの、\nころもほしたり、\nあめのかぐやま",
+      "status": "ok",
+      "bytes": 125037,
+      "updatedAt": "2026-12-24T00:32:01.066Z"
+    },
+    "oeyama.mp3": {
+      "id": "oeyama",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "おおえやま、\nいくののみちの、\nとおければ、\nまだふみもみず、\nあまのはしだて",
+      "status": "ok",
+      "bytes": 142029,
+      "updatedAt": "2026-12-24T00:32:53.138Z"
+    },
+    "tare_wo_kamo.mp3": {
+      "id": "tare_wo_kamo",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "たれをかも、\nしるひとにせむ、\nたかさごの、\nまつもむかしの、\nともならなくに",
+      "status": "ok",
+      "bytes": 127629,
+      "updatedAt": "2026-12-24T00:33:28.412Z"
+    },
+    "yo_no_naka_wa.mp3": {
+      "id": "yo_no_naka_wa",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "よのなかは、\nつねにもがもな、\nなぎさこぐ、\nあまのおぶねの、\nつなでかなしも",
+      "status": "ok",
+      "bytes": 118125,
+      "updatedAt": "2026-12-24T00:34:25.189Z"
+    },
+    "okuyama_ni.mp3": {
+      "id": "okuyama_ni",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "おくやまに、\nもみじふみわけ、\nなくしかの、\nこえきくときぞ、\nあきはかなしき",
+      "status": "ok",
+      "bytes": 131949,
+      "updatedAt": "2026-12-24T00:37:38.171Z"
+    },
+    "hisakata_no.mp3": {
+      "id": "hisakata_no",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "ひさかたの、\nひかりのどけき、\nはるのひに、\nしずごころなく、\nはなのちるらむ",
+      "status": "ok",
+      "bytes": 142317,
+      "updatedAt": "2026-12-24T00:37:39.293Z"
+    },
+    "wada_no_hara.mp3": {
+      "id": "wada_no_hara",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "わたのはら、\nやそしまかけて、\nこぎいでぬと、\nひとにはつげよ、\nあまのつりぶね",
+      "status": "ok",
+      "bytes": 134829,
+      "updatedAt": "2026-12-24T00:37:47.817Z"
+    },
+    "chihayaburu.mp3": {
+      "id": "chihayaburu",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "ちはやぶる、\nかみよもきかず、\nたつたがわ、\nからくれないに、\nみずくくるとは",
+      "status": "ok",
+      "bytes": 142893,
+      "updatedAt": "2026-12-24T00:42:27.554Z"
+    },
+    "hana_no_iro.mp3": {
+      "id": "hana_no_iro",
+      "kind": "waka",
+      "speaker": "메이지신궁 와카 낭독",
+      "voice": "Aoede",
+      "text": "はなのいろは、\nうつりにけりな、\nいたづらに、\nわがみよにふる、\nながめせしまに",
+      "status": "ok",
+      "bytes": 128205,
+      "updatedAt": "2026-12-24T00:44:46.274Z"
+    }
+  },
+  "updatedAt": "2026-12-24T00:44:46.274Z"
+}

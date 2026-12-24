@@ -169,45 +169,21 @@ ruby rt {
   transform: translate(-50%, -98%) scale(0.96);
 }
 
-/* Living Shibuya Pedestrian & Cat Speech Bubbles */
+/* Living Shibuya & Zone Pedestrian / Cat Speech Bubbles */
 .ped-chat-bubble {
-  position: absolute;
-  transform: translate(-50%, -100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 6px 11px;
-  white-space: nowrap;
-  pointer-events: none;
+  position: absolute; transform: translate(-50%, -100%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  max-width: min(86vw, 340px); width: max-content;
+  padding: 7px 12px; white-space: normal; pointer-events: none;
   animation: pedPopIn 0.22s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
 }
 .ped-chat-bubble::after {
-  content: '';
-  position: absolute;
-  bottom: -7px;
-  left: 50%;
-  transform: translateX(-50%) rotate(45deg);
-  width: 10px;
-  height: 10px;
+  content: ''; position: absolute; bottom: -7px; left: 50%;
+  transform: translateX(-50%) rotate(45deg); width: 10px; height: 10px;
 }
-
-.ped-chat-bubble.has-listen {
-  pointer-events: auto;
-  cursor: pointer;
-  padding: 6px 8px 6px 11px;
-}
-.ped-bubble-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ped-bubble-texts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-}
+.ped-chat-bubble.has-listen { pointer-events: auto; cursor: pointer; padding: 7px 9px 7px 12px; }
+.ped-bubble-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.ped-bubble-texts { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 auto; text-align: left; }
 .ped-listen-btn,
 .pet-listen-btn {
   display: inline-flex;
@@ -239,25 +215,12 @@ ruby rt {
   justify-content: center;
   gap: 7px;
 }
-.ped-chat-jp {
-  font-size: 12px;
-}
-.ped-chat-ko {
-  font-size: 10px;
-  line-height: 1.2;
-}
-.theme-night .ped-chat-bubble {
-  background: rgba(22, 27, 51, 0.94);
-  border-color: #38bdf8;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-}
-.theme-night .ped-chat-bubble::after {
-  background: rgba(22, 27, 51, 0.94);
-  border-right-color: #38bdf8;
-  border-bottom-color: #38bdf8;
-}
-.theme-night .ped-chat-jp { color: #f8fafc; }
-.theme-night .ped-chat-ko { color: #94a3b8; }
+.ped-chat-jp, .ped-jp { font-size: 16px; line-height: 1.45; overflow-wrap: break-word; }
+.ped-chat-ko, .ped-ko { font-size: 13px; line-height: 1.35; word-break: keep-all; overflow-wrap: break-word; }
+.theme-night .ped-chat-bubble { background: rgba(22, 27, 51, 0.94); border-color: #38bdf8; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+.theme-night .ped-chat-bubble::after { background: rgba(22, 27, 51, 0.94); border-right-color: #38bdf8; border-bottom-color: #38bdf8; }
+.theme-night .ped-chat-jp, .theme-night .ped-jp { color: #f8fafc; }
+.theme-night .ped-chat-ko, .theme-night .ped-ko { color: #94a3b8; }
 
 /* Companion Pet Learning Speech Bubble */
 .pet-study-bubble {
@@ -3531,15 +3494,10 @@ body .pet-study-bubble::after {
   border-right-color: rgba(217, 154, 53, 0.5);
   border-bottom-color: rgba(217, 154, 53, 0.5);
 }
-body .ped-chat-jp,
-body .psb-jp {
-  color: var(--ink);
-  font-family: var(--font-jp);
-  font-weight: 800;
-  line-height: 1.45;
+body .ped-chat-jp, body .ped-jp, body .psb-jp {
+  color: var(--ink); font-family: var(--font-jp); font-weight: 800; line-height: 1.45;
 }
-body .ped-chat-ko,
-body .psb-ko { color: var(--ink-soft); font-weight: 700; }
+body .ped-chat-ko, body .ped-ko, body .psb-ko { color: var(--ink-soft); font-weight: 700; }
 body .psb-read { color: var(--matcha-deep); font-family: var(--font-jp); font-weight: 800; }
 body .psb-tip {
   color: #7c5510;

@@ -7628,6 +7628,46 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       fatal.push('harajuku-system.js: legacy gradeId omikuji migration failed');
     }
     console.log(`harajuku waka: ${wakaList.length} waka, 150 poem lines & vocab ruby alignment checked`);
+
+    // Meiji Jingu waka voice audio wiring guard (30 waka poems).
+    // Missing playback wiring or missing/corrupt MP3s on disk are fatal.
+    if (hjSrc.includes("speakJapanese(res.waka.reading.replace(/\\n/g, '、'), null)")
+      || hjSrc.includes("speakJapanese(activeWaka.reading.replace(/\\n/g, '、'), null)")) {
+      fatal.push('harajuku-system.js: waka speakJapanese call site still passes null instead of recorded audio path');
+    }
+    if (!hjSrc.includes('getWakaAudioPath(res.waka)') || !hjSrc.includes('getWakaAudioPath(activeWaka)')) {
+      fatal.push('harajuku-system.js: waka draw/listen handlers must pass getWakaAudioPath(...) to speakJapanese');
+    }
+    let wakaAudioTotal = 0;
+    let wakaAudioLinked = 0;
+    const wakaMissingFiles = [];
+    const checkWakaMp3 = (audioPath) => {
+      const fullPath = join(root, 'game', audioPath);
+      if (!existsSync(fullPath)) {
+        wakaMissingFiles.push(audioPath);
+        fatal.push(`harajuku-system.js: missing waka MP3 on disk: ${audioPath}`);
+      } else if (statSync(fullPath).size <= 2500) {
+        wakaMissingFiles.push(audioPath);
+        fatal.push(`harajuku-system.js: waka MP3 file too small (<=2500 bytes): ${audioPath}`);
+      }
+    };
+    for (const w of wakaList) {
+      wakaAudioTotal++;
+      const expected = `assets/audio/waka/${w.id}.mp3`;
+      const audio = Hj.getWakaAudioPath ? Hj.getWakaAudioPath(w) : null;
+      if (!audio) {
+        fatal.push(`harajuku-system.js: waka ${w.id} missing audio link (expected ${expected})`);
+      } else if (audio !== expected) {
+        fatal.push(`harajuku-system.js: waka ${w.id} audio link "${audio}" !== "${expected}"`);
+      } else {
+        wakaAudioLinked++;
+        checkWakaMp3(audio);
+      }
+    }
+    if (wakaAudioTotal !== 30) {
+      fatal.push(`harajuku-system.js: expected 30 waka voice files, got ${wakaAudioTotal}`);
+    }
+    console.log(`harajuku waka voices: ${wakaAudioLinked}/${wakaAudioTotal} audio links checked (${wakaAudioLinked - wakaMissingFiles.length}/${wakaAudioTotal} MP3s on disk)`);
   } catch (e) {
     fatal.push(`harajuku: cycle 301 guard threw ${e && e.message}`);
   } finally {

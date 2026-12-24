@@ -1235,6 +1235,10 @@
     return WAKA_TABLE.find((w) => w.id === wakaId) || null;
   }
 
+  function getWakaAudioPath(waka) {
+    return waka && waka.id ? `assets/audio/waka/${waka.id}.mp3` : null;
+  }
+
   function getWakaCollectionCount(shrineState) {
     const col = shrineState && shrineState.wakaCollection;
     if (!col || typeof col !== 'object') return 0;
@@ -2671,7 +2675,7 @@
           lastDrawRes = res;
           if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
           if (res.waka) {
-            speakJapanese(res.waka.reading.replace(/\n/g, '、'), null);
+            speakJapanese(res.waka.reading.replace(/\n/g, '、'), getWakaAudioPath(res.waka));
           }
           mode = 'daily';
           render();
@@ -2682,7 +2686,7 @@
         const activeWaka = mode === 'reread' ? rereadWaka : daily.waka;
         if (activeWaka) {
           listenBtn.addEventListener('click', () => {
-            speakJapanese(activeWaka.reading.replace(/\n/g, '、'), null);
+            speakJapanese(activeWaka.reading.replace(/\n/g, '、'), getWakaAudioPath(activeWaka));
           });
         }
       }
@@ -4550,6 +4554,7 @@
     getKstDateStr,
     getShrineState,
     getWakaById,
+    getWakaAudioPath,
     getWakaCollectionCount,
     hangEmaWish,
     pickWaka,
