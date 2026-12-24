@@ -8962,7 +8962,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 
 // Phase 6: Sapporo winter village (city:sapporo), Winter Airport flight ticket unlock quest,
 // Snow Trail road (road_sapporo_snow), shop category compliance, Hokkaido dialect contrast
-// quizzes, pedestrian 0-overlap (vs all 6 earlier zones), 15F Ice Cave dungeon, and TTS fallback.
+// quizzes, pedestrian 0-overlap (vs all 6 earlier zones), 15F Ice Cave dungeon, and
+// Sapporo voice audio wiring & MP3 guard.
 {
   const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
   const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
@@ -9201,13 +9202,6 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       if (!enSrc.includes(JSON.stringify(line.ko) + ':')) {
         fatal.push(`locales/en.js: missing English translation for Sapporo ped line: ${line.ko}`);
       }
-      // TTS fallback allowed (audio === null); if an audio path is provided, verify it exists on disk
-      if (line.audio !== null && line.audio !== undefined) {
-        const fullPath = join(root, 'game', line.audio);
-        if (!existsSync(fullPath) || statSync(fullPath).size <= 2500) {
-          fatal.push(`sapporo-system.js: invalid MP3 on disk: ${line.audio}`);
-        }
-      }
     }
 
     // 15F Ice Cave dungeon connectivity, unique themes, boss, elevator, mpZone & return spawn
@@ -9265,18 +9259,66 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
 
-    // TTS fallback count check (50 total Sapporo lines: 18 ped + 4 bump + 24 lesson turns + 4 flight quest turns)
-    let spTtsLines = meta.pedLines.length + meta.bumpLines.length;
-    for (const npc of meta.npcs) {
-      if (npc.customLesson && Array.isArray(npc.customLesson.dialogue)) {
-        spTtsLines += npc.customLesson.dialogue.length;
+    // Sapporo voice audio wiring guard (50 lines: 18 ped + 4 bump + 24 custom lesson turns +
+    // 4 Airport Counter winter flight unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
+    let spAudioTotal = 0;
+    let spAudioLinked = 0;
+    const spMissingFiles = [];
+    const checkSpMp3 = (audioPath) => {
+      const fullPath = join(root, 'game', audioPath);
+      if (!existsSync(fullPath)) {
+        spMissingFiles.push(audioPath);
+        fatal.push(`sapporo-system.js: missing MP3 on disk: ${audioPath}`);
+      } else if (statSync(fullPath).size <= 2500) {
+        spMissingFiles.push(audioPath);
+        fatal.push(`sapporo-system.js: MP3 file too small (<=2500 bytes): ${audioPath}`);
+      }
+    };
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      spAudioTotal++;
+      const expected = `assets/audio/sapporo/${line.id}.mp3`;
+      if (!line.audio) {
+        fatal.push(`sapporo-system.js: ${line.id} missing audio link (expected ${expected})`);
+      } else if (line.audio !== expected) {
+        fatal.push(`sapporo-system.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
+      } else {
+        spAudioLinked++;
+        checkSpMp3(line.audio);
       }
     }
-    if (fq && Array.isArray(fq.dialogue)) spTtsLines += fq.dialogue.length;
-    if (spTtsLines !== 50) {
-      fatal.push(`sapporo-system.js: expected 50 Sapporo voice lines (TTS fallback), got ${spTtsLines}`);
+    const checkSpLessonAudio = (lesson, label) => {
+      const turns = Array.isArray(lesson && lesson.dialogue) ? lesson.dialogue : [];
+      if (!Array.isArray(lesson && lesson.audioFiles) || lesson.audioFiles.length !== turns.length) {
+        fatal.push(`sapporo-system.js: ${label} ${lesson && lesson.id} audioFiles length ${Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles.length : 'missing'} !== ${turns.length}`);
+      }
+      for (let i = 0; i < turns.length; i++) {
+        spAudioTotal++;
+        const expected = `assets/audio/sapporo/${lesson.id}_t${i + 1}.mp3`;
+        const audio = Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles[i] : null;
+        if (!audio) {
+          fatal.push(`sapporo-system.js: ${label} ${lesson.id} turn ${i + 1} missing audio link (expected ${expected})`);
+        } else if (audio !== expected) {
+          fatal.push(`sapporo-system.js: ${label} ${lesson.id} turn ${i + 1} audio link "${audio}" !== "${expected}"`);
+        } else {
+          spAudioLinked++;
+          checkSpMp3(audio);
+        }
+      }
+    };
+    const seenSpLessons = new Set();
+    for (const npc of meta.npcs) {
+      const l = npc.customLesson;
+      if (!l || seenSpLessons.has(l.id)) continue;
+      seenSpLessons.add(l.id);
+      checkSpLessonAudio(l, 'custom lesson');
     }
-    console.log(`sapporo voices: ${spTtsLines}/50 lines verified (TTS fallback mode)`);
+    if (fq) {
+      checkSpLessonAudio(fq, 'Airport winter flight quest lesson');
+    }
+    if (spAudioTotal !== 50) {
+      fatal.push(`sapporo-system.js: expected 50 Sapporo voice lines (18 ped + 4 bump + 24 lesson turns + 4 Airport flight turns), got ${spAudioTotal}`);
+    }
+    console.log(`sapporo voices: ${spAudioLinked}/${spAudioTotal} audio links checked (${spAudioLinked - spMissingFiles.length}/${spAudioTotal} MP3s on disk)`);
   } catch (e) {
     fatal.push(`sapporo: Phase 6 guard threw ${e && e.message}`);
   } finally {

@@ -14,8 +14,9 @@
 //     Hokkaido dialect taste なまら/しばれる/したっけ/なげる/めんこい/そだねー + standard
 //     Japanese contrast quizzes; 4 role-matched keigo lessons)
 //   - 18 Sapporo-only pedestrian lines + 4 bump lines (zero overlap with all earlier zones,
-//     cycle 317 unified speech bubbles, TTS fallback with audio: null)
+//     cycle 317 unified speech bubbles)
 //   - Airport Counter Flight Ticket Unlock Quest (新千歳/雪まつり/欠航/遅延/防寒着/搭乗口)
+//   - Dedicated recorded Sapporo voices (18 ped + 4 bump + 8 custom lessons + Airport flight quest = 50 MP3s)
 //   - 0 new GLB files, canvas textures <= 512px, instanced repeating props <= 255 draw calls
 (function () {
   'use strict';
@@ -65,178 +66,183 @@
   const MARKET_COUNTER_POS = { x: 5.8, z: 17.0 };
 
   // 18 Dedicated Sapporo-only pedestrian chat lines (zero overlap with
-  // Shibuya, Harajuku, Asakusa, Kyoto, Osaka, or Okinawa pools). TTS fallback (audio: null).
+  // Shibuya, Harajuku, Asakusa, Kyoto, Osaka, or Okinawa pools).
   const SAPPORO_PED_LINES = [
     {
       id: 'sp_ped_01',
       jp: '大通公園の雪まつり、白い雪像がライトアップされてなまら綺麗だね！',
       pronunciation: 'おおどおりこうえんのゆきまつり、しろいせつぞうがライトアップされてなまらきれいだね！',
       ko: '오도리 공원 눈 축제, 하얀 눈 조각이 조명 받아서 엄청 예쁘네!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_01.mp3'
     },
     {
       id: 'sp_ped_02',
       jp: '今日は冷え込んでしばれるねえ！手袋とマフラーを忘れずにね！',
       pronunciation: 'きょうはひえこんでしばれるねえ！てぶくろとマフラーをわすれずにね！',
       ko: '오늘은 기온이 뚝 떨어져서 몹시 춥네! 장갑이랑 목도리 잊지 마!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_02.mp3'
     },
     {
       id: 'sp_ped_03',
       jp: 'さっぽろテレビ塔の時計、雪景色の中で温かく光っているよ！',
       pronunciation: 'さっぽろテレビとうのとけい、ゆきげしきのなかであたたかくひかっているよ！',
       ko: '삿포로 TV타워 시계가 설경 속에서 따뜻하게 빛나고 있어!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_03.mp3'
     },
     {
       id: 'sp_ped_04',
       jp: '時計台モチーフの白い木造館、赤い屋根に雪が積もって絵みたいだね！',
       pronunciation: 'とけいだいモチーフのしろいもくぞうかん、あかいやねにゆきがつもってえみたいだね！',
       ko: '시계탑 모티프 하얀 목조관, 빨간 지붕에 눈이 쌓여서 그림 같네!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_04.mp3'
     },
     {
       id: 'sp_ped_05',
       jp: 'ススキノのネオン街、寒い夜でも灯りがにぎやかでワクワクするよ！',
       pronunciation: 'ススキノのネオンがい、さむいよるでもあかりがにぎやかでワクワクするよ！',
       ko: '스스키노 네온 거리, 추운 밤에도 불빛이 활기차서 설레네!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_05.mp3'
     },
     {
       id: 'sp_ped_06',
       jp: 'ラーメン横丁の味噌ラーメン、バターとコーンをのせると最高だよ！',
       pronunciation: 'ラーメンよこちょうのみそラーメン、バターとコーンをのせるとさいこうだよ！',
       ko: '라멘 골목의 미소라멘, 버터랑 옥수수를 올리면 최고야!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_06.mp3'
     },
     {
       id: 'sp_ped_07',
       jp: 'ジンギスカンの香ばしい匂いがしてきて、お腹が鳴っちゃったよ！',
       pronunciation: 'ジンギスカンのこうばしいにおいがしてきて、おなかがなっちゃったよ！',
       ko: '징기스칸의 고소한 냄새가 풍겨 와서 배에서 꼬르륵 소리가 났어!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_07.mp3'
     },
     {
       id: 'sp_ped_08',
       jp: '大きな柴犬の雪像、なまらめんこいから記念写真を撮っていこう！',
       pronunciation: 'おおきなしばいぬのせつぞう、なまらめんこいからきねんしゃしんをとっていこう！',
       ko: '커다란 시바견 눈 조각이 너무 귀여우니까 기념사진 찍고 가자!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_08.mp3'
     },
     {
       id: 'sp_ped_09',
       jp: '新千歳空港から無事に来られてよかった！雪の遅延もなかったよ！',
       pronunciation: 'しんちとせくうこうからぶじにこられてよかった！ゆきのちえんもなかったよ！',
       ko: '신치토세 공항에서 무사히 도착해서 다행이야! 폭설 지연도 없었어!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_09.mp3'
     },
     {
       id: 'sp_ped_10',
       jp: 'パウダースノーのゲレンデでスキーを滑ったあとの温泉、格別だよ！',
       pronunciation: 'パウダースノーのゲレンデでスキーをすべったあとのおんせん、かくべつだよ！',
       ko: '파우더 스노우 슬로프에서 스키 탄 뒤에 들어가는 온천은 정말 각별해!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_10.mp3'
     },
     {
       id: 'sp_ped_11',
       jp: '雪見露天風呂に浸かると、冷えた体の芯までぽかぽか温まるね！',
       pronunciation: 'ゆきみろてんぶろにつかると、ひえたからだのしんまでぽかぽかあたたまるね！',
       ko: '눈 구경 노천온천에 몸을 담그면 식은 몸 속까지 따끈따끈해지네!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_11.mp3'
     },
     {
       id: 'sp_ped_12',
       jp: '路面凍結で滑りやすいから、ペンギン歩きでゆっくり進もうね！',
       pronunciation: 'ろめんとうけつですべりやすいから、ペンギンあるきでゆっくりすすもうね！',
       ko: '도로 결빙으로 미끄러우니까 펭귄 걸음으로 천천히 걷자!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_12.mp3'
     },
     {
       id: 'sp_ped_13',
       jp: '雪灯籠のオレンジ色の明かり、氷の青さとすごくよく似合うよ！',
       pronunciation: 'ゆきどうろうのオレンジいろのあかり、こおりのあおさとすごくよくにあうよ！',
       ko: '눈 등롱의 주황빛 불빛이 얼음의 푸른빛과 정말 잘 어울려!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_13.mp3'
     },
     {
       id: 'sp_ped_14',
       jp: '二条風の市場で甘いとうもろこしと蟹をお土産に買っていこうかな！',
       pronunciation: 'にじょうふうのいちばであまいとうもろこしとかにをおみやげにかっていこうかな！',
       ko: '니조풍 시장에서 달콤한 옥수수랑 게를 선물로 사 갈까!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_14.mp3'
     },
     {
       id: 'sp_ped_15',
       jp: '北海道の白い雪原、歩くたびにキュッキュッと雪が鳴る音が好きだよ！',
       pronunciation: 'ほっかいどうのしろいせつげん、あるくたびにキュッキュッとゆきがなるおとがすきだよ！',
       ko: '홋카이도의 하얀 설원, 걸을 때마다 뽀드득 눈 밟는 소리가 좋아!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_15.mp3'
     },
     {
       id: 'sp_ped_16',
       jp: '東の広場の奥に、青く輝く氷雪地下回廊の入り口があるみたいだよ！',
       pronunciation: 'ひがしのひろばのおくに、あおくかがやくひょうせつちかかいろうのいりぐちがあるみたいだよ！',
       ko: '동쪽 광장 안쪽에 푸르게 빛나는 빙설 지하 회랑 입구가 있는 것 같아!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_16.mp3'
     },
     {
       id: 'sp_ped_17',
       jp: '寒い日は熱いスープカレーや味噌ラーメンを食べるのが一番だね！',
       pronunciation: 'さむいひはあついスープカレーやみそラーメンをたべるのがいちばんだね！',
       ko: '추운 날에는 뜨거운 수프 카레나 미소라멘을 먹는 게 최고지!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_17.mp3'
     },
     {
       id: 'sp_ped_18',
       jp: 'したっけ、また明日の雪まつり会場で会おうね！温かくして帰ってね！',
       pronunciation: 'したっけ、またあしたのゆきまつりかいじょうであおうね！あたたかくしてかえってね！',
       ko: '그럼 내일 눈 축제 행사장에서 또 만나자! 따뜻하게 입고 들어가!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_ped_18.mp3'
     }
   ];
 
-  // 4 Sapporo-only pedestrian bump lines (zero overlap with all earlier zones). TTS fallback (audio: null).
+  // 4 Sapporo-only pedestrian bump lines (zero overlap with all earlier zones).
   const SAPPORO_BUMP_LINES = [
     {
       id: 'sp_bump_01',
       jp: 'うわっ、ごめんね！氷の道でつるっと滑っちゃったよ！',
       pronunciation: 'うわっ、ごめんね！こおりのみちでつるっとすべっちゃったよ！',
       ko: '으악, 미안해! 빙판길에서 쭈르륵 미끄러져 버렸어!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_bump_01.mp3'
     },
     {
       id: 'sp_bump_02',
       jp: 'おっと失礼！大きな雪像を見上げていて気づかなかったよ！',
       pronunciation: 'おっとしつれい！おおきなせつぞうをみあげていてきづかなかったよ！',
       ko: '어이쿠 실례했어요! 큰 눈 조각을 올려다보느라 못 봤네요!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_bump_02.mp3'
     },
     {
       id: 'sp_bump_03',
       jp: 'すみません！吹雪でフードを深くかぶっていてぶつかっちゃいました！',
       pronunciation: 'すみません！ふぶきでフードをふかくかぶっていてぶつかっちゃいました！',
       ko: '죄송해요! 눈보라 때문에 모자를 푹 눌러쓰고 있어서 부딪혔네요!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_bump_03.mp3'
     },
     {
       id: 'sp_bump_04',
       jp: 'あっ、ごめんなさい！厚手のスノーブーツが雪に取られちゃったよ！',
       pronunciation: 'あっ、ごめんなさい！あつでのスノーブーツがゆきにとられちゃったよ！',
       ko: '앗, 죄송해요! 두꺼운 방한 부츠가 눈에 걸려 버렸네요!',
-      audio: null
+      audio: 'assets/audio/sapporo/sp_bump_04.mp3'
     }
   ];
 
   // Airport Counter Flight Ticket Unlock Quest Lesson (Okinawa Naha / Haneda -> Sapporo New Chitose)
   // Covers required winter aviation terms: 新千歳, 雪まつり, 欠航, 遅延, 防寒着, 搭乗口.
-  // 4 turns + 2 quizzes. TTS fallback (audioFiles: null).
+  // 4 turns + 2 quizzes.
   const FLIGHT_TICKET_LESSON = {
     id: 'sp_quest_flight_ticket',
     completionKind: 'zoneLessons',
     title: '공항 카운터: 삿포로행 비행기 표 사기 · 겨울 항공 수속',
     category: 'hospitality',
     level: 2,
-    audioFiles: null,
+    audioFiles: [
+      'assets/audio/sapporo/sp_quest_flight_ticket_t1.mp3',
+      'assets/audio/sapporo/sp_quest_flight_ticket_t2.mp3',
+      'assets/audio/sapporo/sp_quest_flight_ticket_t3.mp3',
+      'assets/audio/sapporo/sp_quest_flight_ticket_t4.mp3'
+    ],
     dialogue: [
       {
         speaker: '승객',
@@ -302,7 +308,7 @@
     ]
   };
 
-  // 8 Dedicated Sapporo Custom Lessons (TTS fallback: audioFiles: null):
+  // 8 Dedicated Sapporo Custom Lessons:
   // Winter & weather expressions, advanced food ordering, snow festival & winter shopping,
   // and Hokkaido dialect taste (なまら, しばれる, したっけ, なげる, めんこい, そだねー)
   // + standard Japanese contrast quizzes (표준어 대조 퀴즈).
@@ -313,7 +319,11 @@
       title: '오도리 눈 축제: 눈 조각 감상과 방언 「なまら」',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_sculptor_namara_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_sculptor_namara_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_sculptor_namara_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '눈 조각가',
@@ -364,7 +374,11 @@
       title: '라멘 골목: 삿포로 미소라멘 주문 심화',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_miso_ramen_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_miso_ramen_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_miso_ramen_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '라멘 장인',
@@ -420,7 +434,11 @@
       title: '징기스칸 가게: 주문·굽는 법과 방언 「したっけ」',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_jingisukan_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_jingisukan_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_jingisukan_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '징기스칸 가게 주인',
@@ -471,7 +489,11 @@
       title: '설원 스키 안내: 겨울 날씨와 방언 「しばれる」',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_ski_shibareru_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_ski_shibareru_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_ski_shibareru_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '스키 강사',
@@ -522,7 +544,11 @@
       title: '눈 구경 온천: 노천탕 예절과 방언 「なげる」',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_onsen_nageru_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_onsen_nageru_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_onsen_nageru_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '온천 안내원',
@@ -573,7 +599,11 @@
       title: '눈 축제 안내소: 야간 조명 안내와 방언 「めんこい」',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_festival_menkoi_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_festival_menkoi_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_festival_menkoi_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '눈 축제 안내원',
@@ -624,7 +654,11 @@
       title: '니조풍 시장: 홋카이도 해산물 선물과 「そだねー」',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_market_sodane_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_market_sodane_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_market_sodane_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '북쪽 시장 상인',
@@ -675,7 +709,11 @@
       title: '백은 방한 의상점: 겨울옷 쇼핑과 빙판길 주의',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/sapporo/sp_lesson_winter_wear_t1.mp3',
+        'assets/audio/sapporo/sp_lesson_winter_wear_t2.mp3',
+        'assets/audio/sapporo/sp_lesson_winter_wear_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '방한 의상점 점원',
@@ -1637,7 +1675,7 @@
     });
   }
 
-  // Cycle 317 unified pedestrian speech bubble with TTS fallback (audio: null)
+  // Cycle 317 unified pedestrian speech bubble (recorded audio with TTS fallback)
   function spawnPedBubble(ped, isBump) {
     if (!bubbleLayer || labelsHidden || activeBubbles.length >= 2) return;
     const pool = isBump ? SAPPORO_BUMP_LINES : SAPPORO_PED_LINES;
