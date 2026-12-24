@@ -17,7 +17,7 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  const ROAD_IDS = Object.freeze(['road_asakusa', 'road_kaido', 'road_okinawa_port']);
+  const ROAD_IDS = Object.freeze(['road_asakusa', 'road_kaido', 'road_okinawa_port', 'road_sapporo_snow']);
 
   // Unlock gate definitions for every village reachable via roads.
   // Preserves existing unlockedZones quest progression and guides the player to the exact kiosk/counter.
@@ -53,6 +53,14 @@
       questDescKo: '비행기 표 사기 퀴즈',
       lockedToast: '🔒 오키나와 항로 잠김! 오사카역 공항 카운터에서 비행기 표 사기 퀴즈를 완료하면 배를 타고 출항할 수 있어요.',
       lockedSubLabel: '잠김 · 오사카역 공항 카운터 퀘스트 필요'
+    }),
+    sapporo: Object.freeze({
+      zoneId: 'sapporo',
+      townNameKo: '삿포로',
+      questLocationKo: '오키나와 나하 공항 카운터',
+      questDescKo: '삿포로행 비행기 표 사기 퀴즈',
+      lockedToast: '🔒 삿포로 눈길 관문 잠김! 오키나와 나하 공항 카운터에서 삿포로행 비행기 표 사기 퀴즈를 완료하면 통행할 수 있어요.',
+      lockedSubLabel: '잠김 · 오키나와 나하 공항 카운터 퀘스트 필요'
     })
   });
 
@@ -65,13 +73,16 @@
     { from: 'road_kaido', to: 'osaka', requiresUnlock: 'osaka', portalId: 'road_kaido_to_osaka', returnPortalId: 'osaka_to_road_kaido' },
     { from: 'road_kaido', to: 'road_okinawa_port', requiresUnlock: null, portalId: 'road_kaido_to_port', returnPortalId: 'road_port_to_kaido' },
     { from: 'osaka', to: 'road_okinawa_port', requiresUnlock: 'osaka', portalId: 'osaka_to_road_port', returnPortalId: 'road_port_to_osaka', unlockOnReturnOnly: true },
-    { from: 'road_okinawa_port', to: 'okinawa', requiresUnlock: 'okinawa', portalId: 'road_port_boat_to_okinawa', returnPortalId: 'okinawa_pier_to_road_port', viaBoat: true }
+    { from: 'road_okinawa_port', to: 'okinawa', requiresUnlock: 'okinawa', portalId: 'road_port_boat_to_okinawa', returnPortalId: 'okinawa_pier_to_road_port', viaBoat: true },
+    { from: 'road_kaido', to: 'road_sapporo_snow', requiresUnlock: null, portalId: 'road_kaido_to_sapporo_snow', returnPortalId: 'road_sapporo_snow_to_kaido' },
+    { from: 'road_sapporo_snow', to: 'sapporo', requiresUnlock: 'sapporo', portalId: 'road_sapporo_snow_to_sapporo', returnPortalId: 'sapporo_to_road_sapporo_snow' }
   ]);
 
   const ROAD_BOUNDS = Object.freeze({
     road_asakusa: Object.freeze({ halfX: 48, halfZ: 68, minX: -16, maxX: 13.5, minZ: -56, maxZ: 56 }),
-    road_kaido: Object.freeze({ halfX: 66, halfZ: 68, minX: -55, maxX: 22, minZ: -56, maxZ: 56 }),
-    road_okinawa_port: Object.freeze({ halfX: 52, halfZ: 68, minX: -22, maxX: 22, minZ: -45.5, maxZ: 54 })
+    road_kaido: Object.freeze({ halfX: 66, halfZ: 68, minX: -55, maxX: 55, minZ: -56, maxZ: 56 }),
+    road_okinawa_port: Object.freeze({ halfX: 52, halfZ: 68, minX: -22, maxX: 22, minZ: -45.5, maxZ: 54 }),
+    road_sapporo_snow: Object.freeze({ halfX: 48, halfZ: 68, minX: -16, maxX: 16, minZ: -56, maxZ: 56 })
   });
 
   function isZoneUnlockedInStudy(zoneId, study) {
@@ -110,12 +121,17 @@
       if (from === 'kyoto') return { x: 0, z: -45.5, yaw: 0 };
       if (from === 'osaka') return { x: -43.5, z: 0, yaw: Math.PI / 2 };
       if (from === 'road_okinawa_port') return { x: -37.5, z: 32, yaw: Math.PI / 2 };
+      if (from === 'road_sapporo_snow') return { x: 37.5, z: -18, yaw: -Math.PI / 2 };
       return { x: 0, z: 45.5, yaw: Math.PI };
     }
     if (zoneId === 'road_okinawa_port') {
       if (from === 'okinawa') return { x: 0, z: -38.0, yaw: 0 };
       if (from === 'osaka') return { x: -10, z: 42.0, yaw: Math.PI };
       return { x: 10, z: 42.0, yaw: Math.PI };
+    }
+    if (zoneId === 'road_sapporo_snow') {
+      if (from === 'sapporo') return { x: 0, z: -45.5, yaw: 0 };
+      return { x: 0, z: 45.5, yaw: Math.PI };
     }
     return { x: 0, z: 45, yaw: Math.PI };
   }
@@ -658,7 +674,8 @@
     const paths = [
       [[0, 56], [0, -56]],          // Main North-South Tokaido (Outskirts <-> Kyoto)
       [[0, 0], [-54, 0]],           // West Saigoku Kaido (Junction <-> Osaka)
-      [[0, 22], [-18, 28], [-46, 34]] // South-West Harbor Branch (-> Okinawa Port)
+      [[0, 22], [-18, 28], [-46, 34]], // South-West Harbor Branch (-> Okinawa Port)
+      [[0, -14], [22, -16], [48, -18]] // North-East Snow Branch (-> Sapporo Snow Trail)
     ];
     for (const p of paths) {
       drawRoad(p, 11.2, '#b89f7d');
@@ -814,6 +831,14 @@
       signBg: '#ecfeff', signBorder: '#0284c7', signTitleCol: '#0c4a6e', signSubCol: '#0e7490'
     }, grad);
 
+    // North-East -> Sapporo Snow Trail Road
+    addGateArch(group, {
+      x: 46.5, z: -18, yaw: -Math.PI / 2,
+      pillarColor: 0x1e3a5f, beamColor: 0x7cc4e8, trimColor: 0xf4f9fd,
+      signLines: ['北国 · 札幌雪原の道', 'SAPPORO SNOW →'],
+      signBg: '#f0f9ff', signBorder: '#0284c7', signTitleCol: '#0c4a6e', signSubCol: '#0369a1'
+    }, grad);
+
     // South -> Yoyogi Outskirts
     addGateArch(group, {
       x: 0, z: 53.5, yaw: Math.PI,
@@ -826,6 +851,7 @@
       { x: 0, z: -50.5, fill: 0x6b4c35, ring: 0xe6a95b },
       { x: -49.5, z: 0, fill: 0xff4d8d, ring: 0xfde047 },
       { x: -43.5, z: 34, fill: 0x00b8c8, ring: 0xffd166 },
+      { x: 43.5, z: -18, fill: 0x7cc4e8, ring: 0xf6a84c },
       { x: 0, z: 50.5, fill: 0x52b788, ring: 0xfde047 }
     ]);
 
@@ -862,6 +888,17 @@
       jpLabel: '沖縄港',
       titleHtml: '南港・沖縄フェリー港 (오키나와 항구 길)',
       unlockedSubLabel: '도보 이동 · 항구 부두 방면'
+    });
+
+    registerPortal({
+      id: 'road_kaido_to_sapporo_snow',
+      targetZone: 'road_sapporo_snow',
+      from: 'road_kaido',
+      x: 43.5, z: -18, r: 4.4,
+      icon: 'compass',
+      jpLabel: '雪道',
+      titleHtml: '北国・白樺雪道 (삿포로 설원 눈길)',
+      unlockedSubLabel: '도보 이동 · 삿포로 눈길 방면'
     });
 
     registerPortal({
@@ -1193,6 +1230,225 @@
     addAmbientParticles(group, 60, 0x99f6e4, 62, 110);
   }
 
+  // =========================================================================
+  // 4. ROAD_SAPPORO_SNOW: Hokkaido Birch Snow Trail & Frozen Creek (삿포로 설원 눈길)
+  // =========================================================================
+  function buildSapporoSnowRoad(group, grad) {
+    const B = ROAD_BOUNDS.road_sapporo_snow;
+
+    // Ground Texture (512x512)
+    const size = 512;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const toPxX = (x) => ((x + B.halfX) / (B.halfX * 2)) * size;
+    const toPxZ = (z) => ((z + B.halfZ) / (B.halfZ * 2)) * size;
+    const scX = size / (B.halfX * 2);
+    const scZ = size / (B.halfZ * 2);
+
+    // Deep winter snowfield base
+    ctx.fillStyle = '#e7f2fa';
+    ctx.fillRect(0, 0, size, size);
+    // Shimmering frozen ice creek cutting across midway (z = -6..+4)
+    ctx.fillStyle = '#7cc4e8';
+    ctx.fillRect(0, toPxZ(-5.5), size, 9.0 * scZ);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(0, toPxZ(-3.2), size, 4.4 * scZ);
+    // Cleared central snow trail (x = -7.5..+7.5)
+    ctx.fillStyle = '#f4f9fd';
+    ctx.fillRect(toPxX(-7.5), toPxZ(-58), 15.0 * scX, 116 * scZ);
+    // Wooden bridge deck over frozen creek
+    ctx.fillStyle = '#9c6644';
+    ctx.fillRect(toPxX(-5.2), toPxZ(-6.5), 10.4 * scX, 11.5 * scZ);
+    // North & South Gate Plazas
+    for (const [px, pz, col] of [[0, -52, '#dbeafe'], [0, 52, '#fef3c7']]) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(toPxX(px), toPxZ(pz), 7.5 * scX, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    minimapCanvas = c;
+
+    const gTex = new THREE.CanvasTexture(c);
+    gTex.colorSpace = THREE.SRGBColorSpace;
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(B.halfX * 2, B.halfZ * 2),
+      new THREE.MeshToonMaterial({ map: gTex, gradientMap: grad })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    group.add(ground);
+
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+
+    // Wooden Snow Bridge across the frozen ice creek (x = -5.2..5.2, z = -6.5..5.0)
+    const woodMat = new THREE.MeshToonMaterial({ color: 0x8b5a2b, gradientMap: grad });
+    const snowMat = new THREE.MeshToonMaterial({ color: 0xf4f9fd, gradientMap: grad });
+    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.28, 11.5), woodMat);
+    bridgeDeck.position.set(0, 0.16, -0.8);
+    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.95, 11.5), woodMat);
+    railL.position.set(-5.1, 0.65, -0.8);
+    const railR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.95, 11.5), woodMat);
+    railR.position.set(5.1, 0.65, -0.8);
+    group.add(bridgeDeck, railL, railR);
+
+    // Keep player on the bridge when crossing the frozen creek (side creek banks blocked)
+    boxColliders.push({ minX: -48, maxX: -5.2, minZ: -5.8, maxZ: 3.8 });
+    boxColliders.push({ minX: 5.2, maxX: 48, minZ: -5.8, maxZ: 3.8 });
+
+    // Instanced White Birch & Snow-Capped Hokkaido Pines lining the trail (3 draw calls!)
+    const treeSpots = [];
+    for (let z = -44; z <= 44; z += 11) {
+      if (Math.abs(z) < 8) continue;
+      treeSpots.push([-12.5, z, 1.05, 0x1e5631]);
+      treeSpots.push([12.5, z, 1.05, 0x2d6a4f]);
+      treeSpots.push([-22.0, z + 4, 1.2, 0x1e5631]);
+      treeSpots.push([22.0, z + 4, 1.2, 0x1e5631]);
+    }
+    const trunkInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.2, 0.3, 3.6, 7),
+      new THREE.MeshToonMaterial({ color: 0xe2e8f0, gradientMap: grad }),
+      treeSpots.length
+    );
+    const pineInst = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(2.2, 5.0, 7),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }),
+      treeSpots.length
+    );
+    const capInst = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1.6, 2.2, 7),
+      snowMat,
+      treeSpots.length
+    );
+    treeSpots.forEach(([tx, tz, sc, hex], i) => {
+      dummy.rotation.set(0, i * 0.6, 0);
+      dummy.scale.setScalar(sc);
+      dummy.position.set(tx, 1.8 * sc, tz);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(tx, 4.5 * sc, tz);
+      dummy.updateMatrix();
+      pineInst.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(hex);
+      pineInst.setColorAt(i, colTmp);
+
+      dummy.position.set(tx, 6.2 * sc, tz);
+      dummy.updateMatrix();
+      capInst.setMatrixAt(i, dummy.matrix);
+
+      if (tx >= B.minX - 1 && tx <= B.maxX + 1) {
+        colliders.push({ x: tx, z: tz, r: 0.72 * sc });
+      }
+    });
+    trunkInst.instanceMatrix.needsUpdate = true;
+    pineInst.instanceMatrix.needsUpdate = true;
+    capInst.instanceMatrix.needsUpdate = true;
+    if (pineInst.instanceColor) pineInst.instanceColor.needsUpdate = true;
+    group.add(trunkInst, pineInst, capInst);
+
+    // Instanced Warm Snow Lanterns (雪灯籠) along the snow trail (2 draw calls)
+    const lanternZs = [-40, -24, -12, 12, 24, 40];
+    const lBaseInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.4, 0.48, 1.1, 8),
+      new THREE.MeshToonMaterial({ color: 0xdbeafe, gradientMap: grad }),
+      lanternZs.length * 2
+    );
+    const lGlowInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.26, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xf6a84c }),
+      lanternZs.length * 2
+    );
+    lanternZs.forEach((lz, i) => {
+      [-7.2, 7.2].forEach((lx, si) => {
+        const idx = i * 2 + si;
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.position.set(lx, 0.55, lz);
+        dummy.updateMatrix();
+        lBaseInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(lx, 1.25, lz);
+        dummy.updateMatrix();
+        lGlowInst.setMatrixAt(idx, dummy.matrix);
+        colliders.push({ x: lx, z: lz, r: 0.42 });
+      });
+    });
+    lBaseInst.instanceMatrix.needsUpdate = true;
+    lGlowInst.instanceMatrix.needsUpdate = true;
+    group.add(lBaseInst, lGlowInst);
+
+    // Distant Snowy Mountain Range backdrop (north-west & north-east, 2 cones)
+    const peakMat = new THREE.MeshToonMaterial({ color: 0xdbeafe, gradientMap: grad });
+    const peakL = new THREE.Mesh(new THREE.ConeGeometry(16, 24, 6), peakMat);
+    peakL.position.set(-28, 12, -58);
+    const peakR = new THREE.Mesh(new THREE.ConeGeometry(18, 28, 6), peakMat);
+    peakR.position.set(28, 14, -60);
+    group.add(peakL, peakR);
+
+    // Gates & Signpost
+    addGateArch(group, {
+      x: 0, z: -53.5, yaw: 0,
+      pillarColor: 0x1e3a5f, beamColor: 0x7cc4e8, trimColor: 0xf6a84c,
+      signLines: ['札幌 · 大通雪原関所', 'SAPPORO ↑'],
+      signBg: '#f0f9ff', signBorder: '#0284c7', signTitleCol: '#0c4a6e', signSubCol: '#b45309',
+      requiresUnlock: 'sapporo'
+    }, grad);
+
+    addGateArch(group, {
+      x: 0, z: 53.5, yaw: Math.PI,
+      pillarColor: 0x5c3d28, beamColor: 0x4a7c59, trimColor: 0xe6a95b,
+      signLines: ['旧街道 · 京都大阪方面', '↓ OLD KAIDO'],
+      signBg: '#f6f1e6', signBorder: '#6b4c35', signTitleCol: '#3f2a1d', signSubCol: '#2d6a4f'
+    }, grad);
+
+    addSignpostProp(group, -7.2, 8.5, Math.PI / 5, ['↑ 札幌 (삿포로)', '↓ 旧街道 (옛 가도)'], grad, {
+      wood: 0x1e3a5f, bg: '#f0f9ff', border: '#0284c7', title: '#0c4a6e', sub: '#854d0e'
+    });
+
+    // Portal Pads
+    addInstancedPads(group, [
+      { x: 0, z: -50.5, fill: 0x7cc4e8, ring: 0xf6a84c },
+      { x: 0, z: 50.5, fill: 0x6b4c35, ring: 0xe6a95b }
+    ]);
+
+    registerPortal({
+      id: 'road_sapporo_snow_to_sapporo',
+      targetZone: 'sapporo',
+      from: 'road_sapporo_snow',
+      requiresUnlock: 'sapporo',
+      x: 0, z: -50.5, r: 4.4,
+      icon: 'map',
+      jpLabel: '札幌',
+      titleHtml: '札幌・大通雪まつり (삿포로 진입)',
+      unlockedSubLabel: '도보 이동 · 삿포로 입장'
+    });
+
+    registerPortal({
+      id: 'road_sapporo_snow_to_kaido',
+      targetZone: 'road_kaido',
+      from: 'road_sapporo_snow',
+      x: 0, z: 50.5, r: 4.4,
+      icon: 'door',
+      jpLabel: '街道',
+      titleHtml: '旧街道 (교토·오사카 옛 가도)',
+      unlockedSubLabel: '도보 이동 · 옛 가도 복귀'
+    });
+
+    registerSignpost({
+      id: 'sign_sapporo_snow_trail',
+      x: -7.2, z: 8.5, r: 3.6,
+      jpLabel: '道標',
+      subLabel: '설원 눈길 이정표 읽기',
+      titleHtml: '白樺雪道 이정표',
+      subHtml: '↑ 삿포로 · ↓ 옛 가도',
+      toastText: '🧭 삿포로 설원 눈길: 북쪽 끝 관문 → 삿포로(오키나와 나하 공항 카운터 퀘스트로 해금) · 남쪽 → 옛 가도'
+    });
+
+    // Ambient falling snowflakes (72 <= 90 budget)
+    addAmbientParticles(group, 72, 0xffffff, 48, 118);
+  }
+
   function addAmbientParticles(group, count, colorHex, spanX, spanZ) {
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(count * 3);
@@ -1259,6 +1515,7 @@
     if (zoneId === 'road_asakusa') buildAsakusaRoad(group, grad);
     else if (zoneId === 'road_kaido') buildKaidoRoad(group, grad);
     else if (zoneId === 'road_okinawa_port') buildOkinawaPortRoad(group, grad);
+    else if (zoneId === 'road_sapporo_snow') buildSapporoSnowRoad(group, grad);
 
     let meshCount = 0;
     let instancedCount = 0;

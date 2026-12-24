@@ -1655,6 +1655,202 @@
     }
   });
 
+  // Phase 6: Sapporo Odori Snow Festival & Susukino Winter Village (삿포로 마을 · city:sapporo).
+  // Locked by default in unlockedZones until the Naha/Osaka Airport Counter winter flight ticket
+  // quest is completed; lazy-loaded via KotobaLazy.
+  register({
+    id: 'sapporo',
+    kind: 'city',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 76,
+    unlockByDefault: false,
+    townId: 'sapporo',
+    mpZone: 'city:sapporo',
+    exitTo: { zone: 'okinawa', from: 'sapporo' },
+    group: {
+      key: 'sapporo',
+      create: 'lazy',
+      clear: { global: 'ShibuyaSapporo', method: 'clear' }
+    },
+    loader: {
+      module: 'sapporo',
+      global: 'ShibuyaSapporo',
+      src: 'js/sapporo-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.56,
+      dist: 17.5,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 78, far: 245, color: 0xe6f2fa },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: false,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '삿포로 오도리 눈 축제 · TV타워 · 스스키노 네온 · 라멘 골목 & 시계탑',
+      photoLabel: '삿포로 오도리·스스키노',
+      minimapLabel: 'SAPPORO',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'city',
+      exitTitle: '비행기로 오키나와로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '겨울 삿포로에 도착했어요! 오도리 공원 눈 조각, TV타워, 스스키노 네온과 라멘 골목을 둘러보세요!'
+    },
+    spawn: {
+      x: 0,
+      z: 40,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#7cc4e8',
+        accent: '#f6a84c',
+        snow: '#f4f9fd',
+        skyDay: '#e6f3fb',
+        skySunset: '#f0b89e',
+        skyNight: '#0e1d30',
+        fog: '#e6f2fa'
+      },
+      pedVoicePoolId: 'sapporo_odori',
+      outfitSetId: 'sapporo_winter',
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 2 * 1024 * 1024,
+        maxLandmarkGlbBytes: 500 * 1024,
+        maxTexturePx: 512,
+        maxDrawCalls: 255,
+        maxParticles: 110
+      })
+    }
+  });
+
+  // Phase 6: Sapporo Snow Trail Road (삿포로 설원 눈길 · field:road_sapporo_snow).
+  // Branches east from Old Kaido (road_kaido) to Sapporo's snow gate (unlock gate enforced).
+  register({
+    id: 'road_sapporo_snow',
+    kind: 'field',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 76,
+    unlockByDefault: true,
+    townId: 'shibuya',
+    mpZone: 'field:road_sapporo_snow',
+    exitTo: { zone: 'road_kaido', from: 'road_sapporo_snow' },
+    group: {
+      key: 'road_sapporo_snow',
+      create: 'lazy',
+      clear: { global: 'ShibuyaRoads', method: 'clear' }
+    },
+    loader: {
+      module: 'roads',
+      global: 'ShibuyaRoads',
+      src: 'js/roads-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.58,
+      dist: 17.8,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 74, far: 235, color: 0xe8f3fb },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: false,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '삿포로 설원 눈길 · 자작나무 눈숲과 얼음 개울을 지나 삿포로로',
+      photoLabel: '삿포로 설원 눈길',
+      minimapLabel: 'SNOW TRAIL',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'door',
+      exitTitle: '옛 가도로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '눈이 소복이 쌓인 삿포로 설원 길에 들어섰어요! 북쪽 설원 관문에서 삿포로로 이어집니다.'
+    },
+    spawn: {
+      x: 0,
+      z: 46,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#93c5fd',
+        accent: '#f6a84c',
+        skyDay: '#e8f3fb',
+        skySunset: '#f0c4a8',
+        skyNight: '#0f1d32',
+        fog: '#e8f3fb'
+      },
+      pedVoicePoolId: null,
+      outfitSetId: null,
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 0,
+        maxLandmarkGlbBytes: 0,
+        maxTexturePx: 512,
+        maxDrawCalls: 140,
+        maxParticles: 90
+      })
+    }
+  });
+
   function get(id) {
     return (typeof id === 'string' && DEFS[id]) ? DEFS[id] : null;
   }

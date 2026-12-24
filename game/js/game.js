@@ -2820,7 +2820,9 @@
           ? `도톤보리 지하 상가 ${state.dungeonFloor || 1}층`
           : (state.dungeonId === 'okinawa'
             ? `산호 동굴 ${state.dungeonFloor || 1}층`
-            : `지하 미궁 ${state.dungeonFloor || 1}층`));
+            : (state.dungeonId === 'sapporo'
+              ? `빙설 지하 회랑 ${state.dungeonFloor || 1}층`
+              : `지하 미궁 ${state.dungeonFloor || 1}층`)));
     }
     if (state.mode === 'world' && state.arena.active) return '스크램블 전투 아레나';
     const def = getZoneDef(state.mode);
@@ -4230,6 +4232,23 @@
         }
       }
       showToast(`12층 수호신 ${def.nameJa}(류구 산호룡) 격파! 산호 동굴 완전 제패!`);
+    } else if (dId === 'sapporo' && floor === 15) {
+      const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+        ? window.ShibuyaDungeon.getDungeonDef('sapporo') : null;
+      const rew = (dDef && dDef.rewards) || {};
+      if (Study) {
+        Study.awardReward({
+          xp: rew.bossRewardXp || 230,
+          yen: rew.bossRewardYen || 5500,
+          stamps: rew.bossRewardStamps || 6
+        });
+      }
+      if (window.KotobaRpg && rew.bossRewardItems) {
+        for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
+          window.KotobaRpg.addItem(itemId, qty);
+        }
+      }
+      showToast(`15층 수호신 ${def.nameJa}(설신 여제) 격파! 빙설 지하 회랑 완전 제패!`);
     } else if (dId === 'shibuya' && floor === 10 && window.KotobaRpg) {
       const gotNew = window.KotobaRpg.grantWeaponDirectly('kagura_silver');
       showToast(`10층 수호자 ${def.nameJa} 격파!${gotNew ? ' [銀の神楽刀(은빛 카구라 도)] 획득!' : ''}`);
@@ -5582,6 +5601,22 @@
         car = '✈️';
         route = T('那覇空港 (오키나와 나하) → 羽田・渋谷 (도쿄·시부야)');
         sub = T('국내선 항공편으로 도쿄·시부야로 돌아가는 중…');
+      } else if (direction === 'to_sapporo_from_okinawa') {
+        car = '✈️';
+        route = T('那覇空港 (오키나와 나하) → 新千歳空港 (삿포로 신치토세)');
+        sub = T('국내선 항공편으로 눈의 도시 삿포로로 비행 중…');
+      } else if (direction === 'to_okinawa_from_sapporo') {
+        car = '✈️';
+        route = T('新千歳空港 (삿포로 신치토세) → 那覇空港 (오키나와 나하)');
+        sub = T('국내선 항공편으로 오키나와로 비행 중…');
+      } else if (direction === 'to_sapporo') {
+        car = '✈️';
+        route = T('羽田空港 (도쿄 하네다) → 新千歳空港 (삿포로 신치토세)');
+        sub = T('국내선 항공편으로 눈의 도시 삿포로로 비행 중…');
+      } else if (direction === 'to_shibuya_from_sapporo') {
+        car = '✈️';
+        route = T('新千歳空港 (삿포로 신치토세) → 羽田・渋谷 (도쿄·시부야)');
+        sub = T('국내선 항공편으로 도쿄·시부야로 돌아가는 중…');
       } else {
         const toAsakusa = direction !== 'to_shibuya';
         route = toAsakusa
@@ -5972,6 +6007,95 @@
       return;
     }
     showToast('먼저 오사카를 해금한 뒤, 오사카역 공항 카운터에서 오키나와행 비행기 표를 사세요!', 4200);
+  }
+
+  function triggerSapporoAirport() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('sapporo'));
+    if (unlocked) {
+      const fromOkinawa = state.mode === 'okinawa';
+      const dir = fromOkinawa ? 'to_sapporo_from_okinawa' : 'to_sapporo';
+      const fromKey = fromOkinawa ? 'okinawa' : 'world';
+      const goFast = () => runTrainTransition(dir, () => enterZone('sapporo', { from: fromKey, useDoorFade: false }));
+      const spDef = getZoneDef('sapporo');
+      if (spDef && lazyGateZone(spDef, goFast)) return;
+      goFast();
+      return;
+    }
+    const spDef = getZoneDef('sapporo');
+    if (spDef && lazyGateZone(spDef, () => triggerSapporoAirport())) return;
+    if (!window.KotobaUI) { withUI(() => triggerSapporoAirport()); return; }
+    const Sp = window.ShibuyaSapporo;
+    if (!Sp || !Sp.FLIGHT_TICKET_LESSON) return;
+
+    const prevMode = state.mode;
+    state.prevMode = prevMode;
+    state.mode = 'dialogue';
+    hudLayer.classList.add('hidden');
+    if (window.ShibuyaOkinawa && window.ShibuyaOkinawa.hideLabels) window.ShibuyaOkinawa.hideLabels();
+    if (window.ShibuyaNpcs) window.ShibuyaNpcs.hideAllLabels();
+    if (window.ShibuyaProps && window.ShibuyaProps.hideChatBubbles) window.ShibuyaProps.hideChatBubbles();
+    Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
+
+    let unlockedNow = false;
+    const boardFlight = () => {
+      state.mode = prevMode === 'dialogue' ? 'okinawa' : prevMode;
+      hudLayer.classList.remove('hidden');
+      if (window.ShibuyaOkinawa && window.ShibuyaOkinawa.refreshCompletionStates) {
+        window.ShibuyaOkinawa.refreshCompletionStates(Study);
+      }
+      updateHudBars();
+      runTrainTransition('to_sapporo_from_okinawa', () => enterZone('sapporo', { from: 'okinawa', useDoorFade: false }));
+    };
+
+    window.KotobaUI.openKeigoModal(Sp.FLIGHT_TICKET_LESSON, () => {
+      if (unlockedNow) {
+        boardFlight();
+        return;
+      }
+      state.mode = prevMode === 'dialogue' ? 'okinawa' : prevMode;
+      hudLayer.classList.remove('hidden');
+      if (state.mode === 'okinawa' && window.ShibuyaOkinawa && window.ShibuyaOkinawa.showLabels) {
+        window.ShibuyaOkinawa.showLabels();
+      }
+      updateHudBars();
+      showToast('공항 카운터 겨울 항공 수속 퀴즈를 맞히면 삿포로행 항공편이 열려요!', 3800);
+    }, {
+      continueLabel: '✈️ 삿포로 신치토세행 항공편 탑승하기',
+      onQuizPass: () => {
+        Sp.completeFlightUnlock(Study);
+        unlockedNow = true;
+        if (window.ShibuyaOkinawa && window.ShibuyaOkinawa.refreshCompletionStates) {
+          window.ShibuyaOkinawa.refreshCompletionStates(Study);
+        }
+        Sound.levelUp();
+        showToast('삿포로 항공편 개통! 이제 삿포로↔오키나와·시부야 빠른 이동이 가능해요!', 4200);
+      },
+      onContinue: boardFlight
+    });
+  }
+
+  function travelToSapporo() {
+    const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('sapporo'));
+    if (unlocked) {
+      triggerSapporoAirport();
+      return;
+    }
+    if (state.mode === 'okinawa') {
+      const ap = window.ShibuyaOkinawa && window.ShibuyaOkinawa.SAPPORO_AIRPORT_POS;
+      if (ap && Math.hypot(state.player.x - ap.x, state.player.z - ap.z) <= 14) {
+        triggerSapporoAirport();
+        return;
+      }
+      showToast('오키나와 나하 공항 카운터에서 삿포로행 비행기 표 사기 퀴즈를 통과하면 삿포로가 열려요!', 4200);
+      return;
+    }
+    const okinawaUnlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('okinawa'));
+    if (okinawaUnlocked) {
+      triggerOkinawaAirport();
+      showToast('오키나와 나하 공항 카운터에서 삿포로행 비행기 표 사기 퀴즈를 완료하세요!', 4200);
+      return;
+    }
+    showToast('먼저 오키나와를 해금한 뒤, 오키나와 나하 공항 카운터에서 삿포로행 비행기 표를 사세요!', 4200);
   }
 
   // Cycle 10: lazy-module gates. First intent loads the system, then re-enters.
@@ -6458,6 +6582,7 @@
   const FUSHIMI_ELEVATOR_FLOORS = [1, 5, 10, 15];
   const DOTONBORI_ELEVATOR_FLOORS = [1, 5, 10, 15];
   const OKINAWA_ELEVATOR_FLOORS = [1, 4, 8, 12];
+  const SAPPORO_ELEVATOR_FLOORS = [1, 5, 10, 15];
   function elevatorFloorsForDungeon(dungeonId) {
     if (window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef) {
       const d = window.ShibuyaDungeon.getDungeonDef(dungeonId);
@@ -6466,6 +6591,7 @@
     if (dungeonId === 'fushimi') return FUSHIMI_ELEVATOR_FLOORS;
     if (dungeonId === 'dotonbori') return DOTONBORI_ELEVATOR_FLOORS;
     if (dungeonId === 'okinawa') return OKINAWA_ELEVATOR_FLOORS;
+    if (dungeonId === 'sapporo') return SAPPORO_ELEVATOR_FLOORS;
     return ELEVATOR_FLOORS;
   }
   // Cycle 298 / 311: pure elevator floor-choice plan shared by dungeon entrances
@@ -6526,6 +6652,14 @@
       enterZone('okinawa', { from: 'dungeon', toast: o.toast || defaultToast });
       return;
     }
+    if (dungeonId === 'sapporo') {
+      const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+        ? window.ShibuyaDungeon.getDungeonDef('sapporo') : null;
+      const defaultToast = (dDef && dDef.entrance && dDef.entrance.returnToast)
+        || '삿포로 동쪽 설원 광장(빙설 지하 회랑 입구)으로 돌아왔습니다.';
+      enterZone('sapporo', { from: 'dungeon', toast: o.toast || defaultToast });
+      return;
+    }
     enterOutskirts(o.toast ? { from: 'dungeon', toast: o.toast } : { from: 'dungeon' });
   }
 
@@ -6550,7 +6684,9 @@
         ? '후시미 지하 회랑 엘리베이터'
         : (dungeonId === 'dotonbori'
           ? '도톤보리 지하 상가 엘리베이터'
-          : (dungeonId === 'okinawa' ? '산호 동굴 엘리베이터' : '지하 미궁 엘리베이터'));
+          : (dungeonId === 'okinawa'
+            ? '산호 동굴 엘리베이터'
+            : (dungeonId === 'sapporo' ? '빙설 지하 회랑 엘리베이터' : '지하 미궁 엘리베이터')));
     }
     const unlocked = window.KotobaRpg && window.KotobaRpg.getDungeonProgress
       ? window.KotobaRpg.getDungeonProgress(dungeonId).unlockedElevators
@@ -6573,7 +6709,7 @@
         ? !!dDef.bossFloors[item.floor]
         : (dungeonId === 'okinawa'
           ? item.floor === 12
-          : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori') ? item.floor === 15 : (item.floor === 10 || item.floor === 20)));
+          : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? item.floor === 15 : (item.floor === 10 || item.floor === 20)));
       const tag = item.isCurrent ? '현재 층'
         : !item.unlocked ? '잠김'
         : item.floor === 1 ? '입구'
@@ -6588,7 +6724,9 @@
       ? '후시미 입구로 올라가기'
       : (dungeonId === 'dotonbori'
         ? '도톤보리 입구로 올라가기'
-        : (dungeonId === 'okinawa' ? '산호 동굴 입구로 올라가기' : '지상 입구로 올라가기'));
+        : (dungeonId === 'okinawa'
+          ? '산호 동굴 입구로 올라가기'
+          : (dungeonId === 'sapporo' ? '빙설 회랑 입구로 올라가기' : '지상 입구로 올라가기')));
     const surfaceBtn = plan.canReturnToSurface
       ? `<button type="button" class="btn-primary-sm elevator-surface-btn" data-action="surface">${ico('door')} ${surfaceLabel}</button>`
       : '';
@@ -6648,7 +6786,7 @@
 
   function enterDungeon(floorNum, opts) {
     const dungeonId = (opts && opts.dungeonId) || 'shibuya';
-    const maxFl = dungeonId === 'okinawa' ? 12 : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori') ? 15 : 20);
+    const maxFl = dungeonId === 'okinawa' ? 12 : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? 15 : 20);
     const f = Math.max(1, Math.min(maxFl, Number(floorNum) || 1));
     const nextOpts = { dungeonId, viaElevator: !!(opts && opts.viaElevator) };
     enterZone('dungeon', {
@@ -6694,6 +6832,7 @@
   }
 
   const RETURN_WORLD_TOAST = {
+    sapporo: '국내선 항공편을 타고 삿포로에서 시부야역으로 돌아왔어요!',
     okinawa: '국내선 항공편을 타고 오키나와에서 시부야역으로 돌아왔어요!',
     osaka: '신칸센 노조미호를 타고 오사카에서 시부야역으로 돌아왔어요!',
     kyoto: '신칸센 노조미호를 타고 시부야역으로 돌아왔어요!',
@@ -6704,7 +6843,7 @@
     const o = opts || {};
     const from = o.from || '';
     const stationPos = from === 'asakusa' ? state.asakusaStationPos
-      : ((from === 'kyoto' || from === 'osaka' || from === 'okinawa') ? state.kyotoStationPos : null);
+      : ((from === 'kyoto' || from === 'osaka' || from === 'okinawa' || from === 'sapporo') ? state.kyotoStationPos : null);
     let spawnPos = o.spawnPos || null;
     if (!spawnPos && stationPos) {
       const bx = stationPos.x;
@@ -8182,6 +8321,10 @@
       }
       if (it.portal.flightTransition && target === 'osaka') {
         runTrainTransition('to_osaka_from_okinawa', () => enterZone('osaka', { from: 'okinawa', useDoorFade: false }));
+      } else if (it.portal.flightTransition && target === 'okinawa') {
+        runTrainTransition('to_okinawa_from_sapporo', () => enterZone('okinawa', { from: 'sapporo', useDoorFade: false }));
+      } else if (it.portal.flightTransition && target === 'world' && from === 'sapporo') {
+        runTrainTransition('to_shibuya_from_sapporo', () => returnToWorld({ from: 'sapporo', useDoorFade: false }));
       } else if (it.portal.flightTransition && target === 'world') {
         runTrainTransition('to_shibuya_from_okinawa', () => returnToWorld({ from: 'okinawa', useDoorFade: false }));
       } else if (it.portal.hankyuTransition && target === 'kyoto') {
@@ -8259,6 +8402,8 @@
           runTrainTransition('to_kyoto_from_osaka', () => enterZone('kyoto', { from: 'osaka', useDoorFade: false }));
         } else if (def.exitTo.zone === 'osaka' && def.id === 'okinawa') {
           runTrainTransition('to_osaka_from_okinawa', () => enterZone('osaka', { from: 'okinawa', useDoorFade: false }));
+        } else if (def.exitTo.zone === 'okinawa' && def.id === 'sapporo') {
+          runTrainTransition('to_okinawa_from_sapporo', () => enterZone('okinawa', { from: 'sapporo', useDoorFade: false }));
         } else if (def.exitTo.zone === 'world') returnToWorld({ from: def.exitTo.from || state.mode });
         else enterZone(def.exitTo.zone, { from: def.exitTo.from || state.mode });
       } else {
@@ -11156,6 +11301,8 @@
     travelToOsaka,
     triggerOkinawaAirport,
     travelToOkinawa,
+    triggerSapporoAirport,
+    travelToSapporo,
     triggerKyotoStation,
     healPlayer,
     showToast,

@@ -2310,6 +2310,7 @@
         <button type="button" class="travel-btn" data-travel="kyoto"><strong>${ico('compass')} 京都・祇園 (교토 전통 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto') ? '신칸센 노조미 빠른 이동 · 기온 마치야 · 후시미 도리이 · 대나무 숲' : '시부야역 신칸센 매표기에서 표 사기 퀴즈 완료 시 해금'}</span></button>
         <button type="button" class="travel-btn" data-travel="osaka"><strong>${ico('compass')} 大阪・道頓堀 (오사카 도톤보리 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('osaka') ? '한큐·신칸센 빠른 이동 · 도톤보리 운하 · 타코야키 · 간사이벤' : '교토역 한큐·게이한 매표기에서 표 사기 퀴즈 완료 시 해금'}</span></button>
         <button type="button" class="travel-btn" data-travel="okinawa"><strong>${ico('compass')} 沖縄・国際通り (오키나와 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('okinawa') ? '항공편 빠른 이동 · 국제거리 · 슈리성 붉은 문 · 해변 · 산호 동굴' : '오사카역 공항 카운터에서 비행기 표 사기 퀴즈 완료 시 해금'}</span></button>
+        <button type="button" class="travel-btn" data-travel="sapporo"><strong>${ico('compass')} 札幌・大通公園 (삿포로 눈 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('sapporo') ? '항공편 빠른 이동 · 오도리 눈 축제 · TV타워 · 스스키노 · 빙설 회랑' : '오키나와 나하 공항 카운터에서 삿포로행 비행기 표 사기 퀴즈 완료 시 해금'}</span></button>
         <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·몬스터 22종 (보스 2종 포함)</span></button>
         <button type="button" class="travel-btn" data-travel="combat"><strong>${ico('sword')} 스크램블 전투 아레나 (모지바케 4체)</strong><span>속성 약점을 노려 정화 · 오늘 전액 보상 4체까지, 이후 연습 보상</span></button>
         <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('compass')} 시부야 실제 지도 · 61명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
@@ -2390,6 +2391,7 @@
         else if (dest === 'kyoto') window.KotobaGame.travelToKyoto();
         else if (dest === 'osaka') window.KotobaGame.travelToOsaka();
         else if (dest === 'okinawa') window.KotobaGame.travelToOkinawa();
+        else if (dest === 'sapporo') window.KotobaGame.travelToSapporo();
         else if (dest === 'dungeon') openRpgHubModal('dungeon');
         else if (dest === 'fullmap') openFullMapModal();
         else if (dest === 'world') window.KotobaGame.returnToWorld();

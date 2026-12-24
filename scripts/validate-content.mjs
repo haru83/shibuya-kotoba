@@ -8960,6 +8960,333 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('Phase 5 Okinawa village, Airport flight quest & 12F Coral Cave dungeon guard checked');
 }
 
+// Phase 6: Sapporo winter village (city:sapporo), Winter Airport flight ticket unlock quest,
+// Snow Trail road (road_sapporo_snow), shop category compliance, Hokkaido dialect contrast
+// quizzes, pedestrian 0-overlap (vs all 6 earlier zones), 15F Ice Cave dungeon, and TTS fallback.
+{
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const studySrc = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const questSrc = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const dngSrc = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const roadsSrc = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+  const hjSrc = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  const asSrc = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+  const kySrc = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  const osSrc = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
+  const okSrc = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
+  const spSrc = readFileSync(join(root, 'game', 'js', 'sapporo-system.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const swSrc = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const keigoData = JSON.parse(readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8'));
+  const keigoById = new Map(keigoData.map((l) => [l.id, l]));
+
+  if (/function\s+enterSapporo\s*\(/.test(gameSrc)) {
+    fatal.push('game.js: Phase 6 must use generic enterZone("sapporo"), not hardcoded enterSapporo()');
+  }
+  if (!gameSrc.includes("enterZone('sapporo'")) {
+    fatal.push('game.js: Phase 6 flight unlock flow must call enterZone(\'sapporo\', ...)');
+  }
+  if (htmlSrc.includes('sapporo-system.js')) {
+    fatal.push('index.html: Phase 6 sapporo-system.js must be lazy-loaded, not in boot HTML');
+  }
+  const swCoreBlock = swSrc.slice(swSrc.indexOf('var CORE_ASSETS'), swSrc.indexOf('var RUNTIME_PRECACHE'));
+  if (swCoreBlock.includes('sapporo-system.js')) {
+    fatal.push('sw.js: Phase 6 sapporo-system.js must not bloat CORE_ASSETS precache');
+  }
+  if (!spSrc.includes('new THREE.InstancedMesh')) {
+    fatal.push('sapporo-system.js: Phase 6 repeating props must use InstancedMesh');
+  }
+  for (const shopReg of [
+    "sp_miso_ramen_shop: ['ramen']",
+    "sp_jingisukan_shop: ['ramen']",
+    "sp_snow_market_shop: ['items']",
+    "sp_winter_wear_shop: ['clothing']"
+  ]) {
+    if (!studySrc.includes(shopReg)) {
+      fatal.push(`study-engine.js: Phase 6 Sapporo shop category registration missing: ${shopReg}`);
+    }
+  }
+  for (const token of ['SAPPORO_FLOOR_THEMES', 'SAPPORO_MONSTERS', 'yuki_kami_queen', 'sapporo:']) {
+    if (!dngSrc.includes(token)) fatal.push(`dungeon-system.js: Phase 6 Ice Cave dungeon missing: ${token}`);
+  }
+  if (!questSrc.includes('sapporo:')) {
+    fatal.push('quest-system.js: Phase 6 sapporo dungeonProgress limit/default missing');
+  }
+  if (!roadsSrc.includes('road_sapporo_snow')) {
+    fatal.push('roads-system.js: Phase 6 road_sapporo_snow missing');
+  }
+
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null, KotobaRpgData: { BALANCE: {}, MONSTERS: {} } };
+    eval(zoneSrc);
+    eval(dngSrc);
+    eval(roadsSrc);
+    const Z = globalThis.window.KotobaZones;
+    const D = globalThis.window.ShibuyaDungeon;
+    const R = globalThis.window.ShibuyaRoads;
+    const spDef = Z && Z.get('sapporo');
+    if (!spDef || spDef.mpZone !== 'city:sapporo'
+      || spDef.unlockByDefault !== false
+      || !spDef.loader || spDef.loader.src !== 'js/sapporo-system.js'
+      || !spDef.exitTo || spDef.exitTo.zone !== 'okinawa'
+      || !spDef.theme || spDef.theme.pedVoicePoolId !== 'sapporo_odori') {
+      fatal.push('zone-registry.js: Phase 6 sapporo declaration incomplete or malformed');
+    }
+    const snowRoadDef = Z && Z.get('road_sapporo_snow');
+    if (!snowRoadDef || snowRoadDef.mpZone !== 'field:road_sapporo_snow' || snowRoadDef.unlockByDefault !== true) {
+      fatal.push('zone-registry.js: Phase 6 road_sapporo_snow declaration incomplete or malformed');
+    }
+    const mig = Z.sanitizeUnlockedZones(undefined);
+    if (mig.includes('sapporo')) {
+      fatal.push('zone-registry.js: Phase 6 legacy save migration must keep sapporo locked by default');
+    }
+    if (!R || !R.UNLOCK_GATES || !R.UNLOCK_GATES.sapporo) {
+      fatal.push('roads-system.js: Phase 6 sapporo unlock gate missing');
+    }
+
+    eval(hjSrc);
+    eval(asSrc);
+    eval(kySrc);
+    eval(osSrc);
+    eval(okSrc);
+    eval(spSrc);
+    const Hj = globalThis.window.ShibuyaHarajuku;
+    const As = globalThis.window.ShibuyaAsakusa;
+    const Ky = globalThis.window.ShibuyaKyoto;
+    const Os = globalThis.window.ShibuyaOsaka;
+    const Ok = globalThis.window.ShibuyaOkinawa;
+    const Sp = globalThis.window.ShibuyaSapporo;
+    if (!Sp || !Sp.getMetadata || !Sp.completeFlightUnlock || !Sp.getFlightQuestStatus) {
+      throw new Error('ShibuyaSapporo APIs missing');
+    }
+    const meta = Sp.getMetadata();
+    const hjMeta = Hj.getMetadata();
+    const asMeta = As.getMetadata();
+    const kyMeta = Ky.getMetadata();
+    const osMeta = Os.getMetadata();
+    const okMeta = Ok.getMetadata();
+
+    if (meta.npcs.length !== 12) {
+      fatal.push(`sapporo-system.js: Phase 6 expected 12 NPCs, got ${meta.npcs.length}`);
+    }
+    const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
+    if (cCount !== 8) {
+      fatal.push(`sapporo-system.js: Phase 6 expected 8 dedicated Sapporo NPC lessons, got ${cCount}`);
+    }
+    for (const npc of meta.npcs) {
+      if (npc.grade === 'B') {
+        const base = keigoById.get(npc.refId);
+        if (!base) {
+          fatal.push(`sapporo-system.js: B-grade NPC ${npc.id} references missing keigo ${npc.refId}`);
+          continue;
+        }
+        const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
+        if (!mapped.includes(npc.role)) {
+          fatal.push(`sapporo-system.js: B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
+        }
+        if (mapped.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`sapporo-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else {
+        const l = npc.customLesson;
+        if (!l || l.completionKind !== 'zoneLessons' || !Array.isArray(l.dialogue) || l.dialogue.length < 3) {
+          fatal.push(`sapporo-system.js: C-grade NPC ${npc.id} missing valid customLesson`);
+          continue;
+        }
+        const speakers = l.dialogue.map((d) => d.speaker);
+        if (!speakers.includes(npc.role)) {
+          fatal.push(`sapporo-system.js: C-grade NPC ${npc.id} role '${npc.role}' not in dialogue speakers`);
+        }
+        if (speakers.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`sapporo-system.js: C-grade NPC ${npc.id} uses bare 곰/토끼 speaker`);
+        }
+        if (!Array.isArray(l.quiz) || !l.quiz.length) {
+          fatal.push(`sapporo-system.js: C-grade NPC ${npc.id} missing quiz`);
+        } else {
+          for (const q of l.quiz) {
+            checkQuiz(q.options, q.answer, `sapporo ${l.id}`);
+          }
+        }
+        for (const turn of l.dialogue) {
+          if (!turn.text || !turn.pronunciation || !turn.translation) {
+            fatal.push(`sapporo-system.js: C-grade NPC ${npc.id} turn missing text/pronunciation/translation`);
+          } else {
+            checkReading(turn.pronunciation, `sapporo ${l.id}`);
+            if (!rubyAligns(turn.text, turn.pronunciation)) {
+              fatal.push(`sapporo-system.js: C-grade NPC ${npc.id} ruby alignment fails for "${turn.text}" / "${turn.pronunciation}"`);
+            }
+          }
+        }
+      }
+    }
+
+    // Winter Airport Counter flight unlock quest lesson & state transition check
+    const fq = meta.flightQuestLesson;
+    const fqText = (fq && Array.isArray(fq.dialogue)) ? fq.dialogue.map((d) => d.text).join(' ') : '';
+    if (!fq || !Array.isArray(fq.dialogue) || fq.dialogue.length !== 4) {
+      fatal.push('sapporo-system.js: Flight unlock quest must have 4 dialogue turns');
+    }
+    for (const term of ['新千歳', '雪まつり', '欠航', '遅延']) {
+      if (!fqText.includes(term)) {
+        fatal.push(`sapporo-system.js: Flight unlock quest missing required term '${term}'`);
+      }
+    }
+    for (const turn of (fq && fq.dialogue) || []) {
+      checkReading(turn.pronunciation, 'sapporo flight quest');
+      if (!rubyAligns(turn.text, turn.pronunciation)) {
+        fatal.push(`sapporo-system.js: Flight quest ruby alignment fails for "${turn.text}"`);
+      }
+    }
+    for (const q of (fq && fq.quiz) || []) {
+      checkQuiz(q.options, q.answer, 'sapporo flight quest');
+    }
+    const mockStudy = {
+      profile: { unlockedZones: ['world', 'outskirts', 'dungeon', 'interior', 'boss', 'purge', 'okinawa'], completed: { zoneLessons: [] } },
+      isZoneUnlocked(id) { return this.profile.unlockedZones.includes(id); },
+      unlockZone(id) {
+        if (this.profile.unlockedZones.includes(id)) return false;
+        this.profile.unlockedZones.push(id);
+        return true;
+      },
+      markCompleted(kind, id) {
+        if (!this.profile.completed[kind].includes(id)) this.profile.completed[kind].push(id);
+        return true;
+      },
+      updateTownProgress() {}
+    };
+    if (Sp.getFlightQuestStatus(mockStudy).action !== 'flight_quest') {
+      fatal.push('sapporo-system.js: locked state must return flight_quest');
+    }
+    if (R.evaluateUnlockGate('sapporo', mockStudy).allowed !== false) {
+      fatal.push('roads-system.js: locked sapporo must be blocked by road gate');
+    }
+    const uRes = Sp.completeFlightUnlock(mockStudy);
+    if (!uRes.ok || !uRes.newlyUnlocked || Sp.getFlightQuestStatus(mockStudy).action !== 'fast_travel') {
+      fatal.push('sapporo-system.js: Flight unlock transition failed');
+    }
+    if (R.evaluateUnlockGate('sapporo', mockStudy).allowed !== true) {
+      fatal.push('roads-system.js: unlocked sapporo must pass road gate');
+    }
+
+    // Pedestrian pool separation vs Shibuya, Harajuku, Asakusa, Kyoto, Osaka, AND Okinawa (18 ped + 4 bump)
+    const shibuyaJp = new Set();
+    for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
+    const harajukuJp = new Set([...hjMeta.pedLines, ...hjMeta.bumpLines, ...hjMeta.cosplayPedLines].map((l) => l.jp));
+    const asakusaJp = new Set([...asMeta.pedLines, ...asMeta.bumpLines].map((l) => l.jp));
+    const kyotoJp = new Set([...kyMeta.pedLines, ...kyMeta.bumpLines].map((l) => l.jp));
+    const osakaJp = new Set([...osMeta.pedLines, ...osMeta.bumpLines].map((l) => l.jp));
+    const okinawaJp = new Set([...okMeta.pedLines, ...okMeta.bumpLines].map((l) => l.jp));
+    if (meta.pedLines.length < 18 || meta.bumpLines.length < 4) {
+      fatal.push(`sapporo-system.js: pedestrian pool too small (ped=${meta.pedLines.length}, bump=${meta.bumpLines.length})`);
+    }
+    const seenSpJp = new Set();
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      if (seenSpJp.has(line.jp)) fatal.push(`sapporo-system.js: duplicate pedestrian line: ${line.jp}`);
+      seenSpJp.add(line.jp);
+      if (shibuyaJp.has(line.jp)) fatal.push(`sapporo-system.js: pedestrian line overlaps Shibuya pool: ${line.jp}`);
+      if (harajukuJp.has(line.jp)) fatal.push(`sapporo-system.js: pedestrian line overlaps Harajuku pool: ${line.jp}`);
+      if (asakusaJp.has(line.jp)) fatal.push(`sapporo-system.js: pedestrian line overlaps Asakusa pool: ${line.jp}`);
+      if (kyotoJp.has(line.jp)) fatal.push(`sapporo-system.js: pedestrian line overlaps Kyoto pool: ${line.jp}`);
+      if (osakaJp.has(line.jp)) fatal.push(`sapporo-system.js: pedestrian line overlaps Osaka pool: ${line.jp}`);
+      if (okinawaJp.has(line.jp)) fatal.push(`sapporo-system.js: pedestrian line overlaps Okinawa pool: ${line.jp}`);
+      checkReading(line.pronunciation, `sapporo ${line.id}`);
+      if (!rubyAligns(line.jp, line.pronunciation)) {
+        fatal.push(`sapporo-system.js: pedestrian line ruby alignment fails: "${line.jp}" / "${line.pronunciation}"`);
+      }
+      if (!enSrc.includes(JSON.stringify(line.ko) + ':')) {
+        fatal.push(`locales/en.js: missing English translation for Sapporo ped line: ${line.ko}`);
+      }
+      // TTS fallback allowed (audio === null); if an audio path is provided, verify it exists on disk
+      if (line.audio !== null && line.audio !== undefined) {
+        const fullPath = join(root, 'game', line.audio);
+        if (!existsSync(fullPath) || statSync(fullPath).size <= 2500) {
+          fatal.push(`sapporo-system.js: invalid MP3 on disk: ${line.audio}`);
+        }
+      }
+    }
+
+    // 15F Ice Cave dungeon connectivity, unique themes, boss, elevator, mpZone & return spawn
+    const spDngDef = D.getDungeonDef('sapporo');
+    if (!spDngDef || spDngDef.floorCount !== 15 || !spDngDef.boss || spDngDef.boss.finalBossId !== 'yuki_kami_queen') {
+      fatal.push('dungeon-system.js: Phase 6 sapporo Ice Cave definition incomplete');
+    }
+    const spThemes = new Set();
+    for (let f = 1; f <= 15; f++) {
+      const L = D.generateLayout(f, 'sapporo');
+      if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 6 sapporo ${f}F rooms ${L && L.rooms.length}`); continue; }
+      const seen = new Set(['6,11']);
+      const q = [[6, 11]];
+      while (q.length) {
+        const [x, y] = q.pop();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          seen.add(k); q.push([nx, ny]);
+        }
+      }
+      const carved = L.grid.filter(Boolean).length;
+      if (seen.size !== carved) fatal.push(`dungeon: Phase 6 sapporo ${f}F connectivity ${seen.size}/${carved}`);
+      if (L.edges.length < L.rooms.length) fatal.push(`dungeon: Phase 6 sapporo ${f}F missing loop edge`);
+      const th = D.themeForFloor(f, 'sapporo');
+      spThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
+      const via = D.spawnPosForFloor(f, { dungeonId: 'sapporo', viaElevator: true });
+      if ((f === 5 || f === 10 || f === 15) && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+        fatal.push(`dungeon: Phase 6 sapporo ${f}F elevator spawn invalid`);
+      }
+    }
+    if (spThemes.size !== 15) fatal.push(`dungeon: Phase 6 sapporo themes not unique ${spThemes.size}/15`);
+
+    const mpSp = Z.mpZoneFor('dungeon', { dungeonFloor: 5, dungeonId: 'sapporo' });
+    if (mpSp !== 'dungeon:sapporo' || !Z.isValidMpZone(mpSp)) {
+      fatal.push(`zone-registry.js: Phase 6 sapporo mpZone invalid (${mpSp})`);
+    }
+    const spRet = Sp.spawnFor('dungeon');
+    const dist = Math.hypot(spRet.x - Sp.ICE_DUNGEON_ENTRANCE.x, spRet.z - Sp.ICE_DUNGEON_ENTRANCE.z);
+    if (!(dist >= 3.5 && dist <= 6.5)) {
+      fatal.push(`sapporo-system.js: Phase 6 return spawn distance invalid (${dist})`);
+    }
+
+    for (const key of [
+      '삿포로 오도리 눈 축제 · TV타워 · 스스키노 네온 · 라멘 골목 & 시계탑',
+      '공항 카운터: 삿포로행 비행기 표 사기 · 겨울 항공 수속',
+      '빙설 지하 회랑',
+      '빙설 지하 회랑 엘리베이터',
+      '삿포로 빙설 회랑 입구로 귀환',
+      '15층 수호신 설신 여제',
+      '삿포로 설원 눈길'
+    ]) {
+      if (!enSrc.includes(JSON.stringify(key) + ':')) {
+        fatal.push(`locales/en.js: Phase 6 missing key ${key}`);
+      }
+    }
+
+    // TTS fallback count check (50 total Sapporo lines: 18 ped + 4 bump + 24 lesson turns + 4 flight quest turns)
+    let spTtsLines = meta.pedLines.length + meta.bumpLines.length;
+    for (const npc of meta.npcs) {
+      if (npc.customLesson && Array.isArray(npc.customLesson.dialogue)) {
+        spTtsLines += npc.customLesson.dialogue.length;
+      }
+    }
+    if (fq && Array.isArray(fq.dialogue)) spTtsLines += fq.dialogue.length;
+    if (spTtsLines !== 50) {
+      fatal.push(`sapporo-system.js: expected 50 Sapporo voice lines (TTS fallback), got ${spTtsLines}`);
+    }
+    console.log(`sapporo voices: ${spTtsLines}/50 lines verified (TTS fallback mode)`);
+  } catch (e) {
+    fatal.push(`sapporo: Phase 6 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('Phase 6 Sapporo village, Winter flight quest, Snow road & 15F Ice Cave dungeon guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

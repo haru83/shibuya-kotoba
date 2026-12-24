@@ -974,6 +974,28 @@
       btnLabel: '섬 정식 먹고 버프 받기',
       msgPrefix: '오키나와 섬 정식 완식!'
     },
+    sp_miso_ramen_shop: {
+      title: '삿포로 버터콘 미소라멘 특선',
+      sub: 'HP 100% 회복 + 5분간 공격력 +20% · 드롭률 +20% (미소라멘 버프)',
+      price: 1200,
+      buffName: '삿포로 미소라멘 버프',
+      atkPct: 20,
+      dropPct: 20,
+      durationSec: 300,
+      btnLabel: '미소라멘 먹고 버프 받기',
+      msgPrefix: '뜨끈한 버터콘 미소라멘 완식!'
+    },
+    sp_jingisukan_shop: {
+      title: '홋카이도 생 양고기 징기스칸 정식',
+      sub: 'HP 100% 회복 + 5분간 공격력 +22% · 드롭률 +18% (징기스칸 버프)',
+      price: 1250,
+      buffName: '홋카이도 징기스칸 버프',
+      atkPct: 22,
+      dropPct: 18,
+      durationSec: 300,
+      btnLabel: '징기스칸 먹고 버프 받기',
+      msgPrefix: '고소한 징기스칸 완식!'
+    },
     shop_pharmacy: {
       title: '시부야 약국 포션 상점',
       items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
@@ -984,6 +1006,10 @@
     },
     ok_market_shop: {
       title: '오키나와 마키시풍 시장 상점',
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+    },
+    sp_snow_market_shop: {
+      title: '삿포로 니조풍 시장 상점',
       items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
     }
   };

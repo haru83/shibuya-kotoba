@@ -18,6 +18,7 @@ const asSrc = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8'
 const kySrc = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
 const osSrc = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
 const okSrc = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
+const spSrc = readFileSync(join(root, 'game', 'js', 'sapporo-system.js'), 'utf8');
 const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
 const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
 
@@ -149,6 +150,7 @@ new Function('window', asSrc)(globalThis.window);
 new Function('window', kySrc)(globalThis.window);
 new Function('window', osSrc)(globalThis.window);
 new Function('window', okSrc)(globalThis.window);
+new Function('window', spSrc)(globalThis.window);
 
 const Zones = globalThis.window.KotobaZones;
 const Study = globalThis.window.KotobaStudy;
@@ -158,14 +160,15 @@ const As = globalThis.window.ShibuyaAsakusa;
 const Ky = globalThis.window.ShibuyaKyoto;
 const Os = globalThis.window.ShibuyaOsaka;
 const Ok = globalThis.window.ShibuyaOkinawa;
+const Sp = globalThis.window.ShibuyaSapporo;
 const enPack = globalThis.window.KotobaLocales && globalThis.window.KotobaLocales.en;
 
-assert.ok(Zones && Study && Roads && Out && As && Ky && Os && Ok && enPack, 'All required modules should mount');
+assert.ok(Zones && Study && Roads && Out && As && Ky && Os && Ok && Sp && enPack, 'All required modules should mount');
 
 // ---------------------------------------------------------------------------
 // 1. ROAD ZONE REGISTRATION & MP_ZONE FORMAT
 // ---------------------------------------------------------------------------
-for (const roadId of ['road_asakusa', 'road_kaido', 'road_okinawa_port']) {
+for (const roadId of ['road_asakusa', 'road_kaido', 'road_okinawa_port', 'road_sapporo_snow']) {
   const def = Zones.get(roadId);
   assert.ok(def, `${roadId} must be registered in KotobaZones`);
   assert.equal(def.kind, 'field', `${roadId} must have kind 'field'`);
@@ -204,7 +207,8 @@ assert.equal(StudyMigrated.profile.xp, 1800, 'legacy XP preserved');
 assert.equal(StudyMigrated.isZoneUnlocked('road_asakusa'), true, 'road_asakusa unlocked on migrated save');
 assert.equal(StudyMigrated.isZoneUnlocked('road_kaido'), true, 'road_kaido unlocked on migrated save');
 assert.equal(StudyMigrated.isZoneUnlocked('road_okinawa_port'), true, 'road_okinawa_port unlocked on migrated save');
-for (const lockedTown of ['asakusa', 'kyoto', 'osaka', 'okinawa']) {
+assert.equal(StudyMigrated.isZoneUnlocked('road_sapporo_snow'), true, 'road_sapporo_snow unlocked on migrated save');
+for (const lockedTown of ['asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
   assert.equal(StudyMigrated.isZoneUnlocked(lockedTown), false, `legacy save must keep ${lockedTown} locked`);
 }
 
@@ -215,13 +219,15 @@ const expectedLocations = {
   asakusa: '시부야역 긴자선 키오스크',
   kyoto: '시부야역 신칸센 매표기',
   osaka: '교토역 한큐·게이한 매표기',
-  okinawa: '오사카역 공항 카운터'
+  okinawa: '오사카역 공항 카운터',
+  sapporo: '오키나와 나하 공항 카운터'
 };
 
 // Open zones are never blocked
 assert.equal(Roads.evaluateUnlockGate('outskirts', StudyMigrated).allowed, true);
 assert.equal(Roads.evaluateUnlockGate('road_kaido', StudyMigrated).allowed, true);
 assert.equal(Roads.evaluateUnlockGate('road_okinawa_port', StudyMigrated).allowed, true);
+assert.equal(Roads.evaluateUnlockGate('road_sapporo_snow', StudyMigrated).allowed, true);
 
 for (const [townId, locText] of Object.entries(expectedLocations)) {
   const blocked = Roads.evaluateUnlockGate(townId, StudyMigrated);
@@ -309,8 +315,14 @@ assert.ok(kaidoTargets.includes('outskirts'), 'road_kaido must connect back to o
 assert.ok(kaidoTargets.includes('kyoto'), 'road_kaido must connect to kyoto');
 assert.ok(kaidoTargets.includes('osaka'), 'road_kaido must connect to osaka');
 assert.ok(kaidoTargets.includes('road_okinawa_port'), 'road_kaido must connect to road_okinawa_port');
+assert.ok(kaidoTargets.includes('road_sapporo_snow'), 'road_kaido must connect to road_sapporo_snow');
 assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'kyoto').requiresUnlock, 'kyoto');
 assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'osaka').requiresUnlock, 'osaka');
+
+const snowRoadTargets = roadPortalMap.road_sapporo_snow.map((p) => p.targetZone);
+assert.ok(snowRoadTargets.includes('road_kaido'), 'road_sapporo_snow must connect back to road_kaido');
+assert.ok(snowRoadTargets.includes('sapporo'), 'road_sapporo_snow must connect to sapporo');
+assert.equal(roadPortalMap.road_sapporo_snow.find((p) => p.targetZone === 'sapporo').requiresUnlock, 'sapporo');
 
 const portTargets = roadPortalMap.road_okinawa_port.map((p) => p.targetZone);
 assert.ok(portTargets.includes('okinawa'), 'road_okinawa_port must connect to okinawa');
@@ -339,6 +351,9 @@ assert.notEqual(Os.spawnFor('road_okinawa_port').x, Os.spawnFor('world').x);
 
 assert.ok(Ok.PIER_BOAT_EXIT, 'okinawa must expose PIER_BOAT_EXIT');
 assert.ok(Ok.spawnFor('road_okinawa_port').z < -30, 'okinawa spawnFor(road_okinawa_port) must land on beach pier');
+
+assert.ok(Sp.SNOW_ROAD_EXIT, 'sapporo must expose SNOW_ROAD_EXIT');
+assert.notEqual(Sp.spawnFor('road_sapporo_snow').x, Sp.spawnFor('world').x, 'sapporo spawnFor(road_sapporo_snow) must land at snow trail exit');
 
 // Verify every declared connection in ROAD_CONNECTIONS has valid spawns on both ends
 for (const edge of Roads.ROAD_CONNECTIONS) {

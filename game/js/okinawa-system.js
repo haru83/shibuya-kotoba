@@ -33,6 +33,7 @@
 
   const AIRPORT_EXIT_OSAKA = { x: -4.2, z: 46 };
   const AIRPORT_EXIT_SHIBUYA = { x: 4.2, z: 46 };
+  const SAPPORO_AIRPORT_POS = { x: 0, z: 45.8 };
   const PIER_BOAT_EXIT = { x: 0, z: -42.5 };
   const PIER_BOAT_RETURN_SPAWN = { x: 0, z: -37.2, yaw: 0 };
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
@@ -46,6 +47,9 @@
     }
     if (from === 'road_okinawa_port') {
       return { x: PIER_BOAT_RETURN_SPAWN.x, z: PIER_BOAT_RETURN_SPAWN.z, yaw: PIER_BOAT_RETURN_SPAWN.yaw };
+    }
+    if (from === 'sapporo') {
+      return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
     }
     return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
   }
@@ -2073,6 +2077,37 @@
       return target;
     });
 
+    // 5b. Phase 6: Sapporo Airport Counter interactable at Naha Airport Gate (0 extra 3D meshes!)
+    const sapporoUnlockedNow = !!(window.KotobaStudy && window.KotobaStudy.isZoneUnlocked
+      && window.KotobaStudy.isZoneUnlocked('sapporo'));
+    const sapporoCounterTarget = {
+      id: 'ok_sapporo_airport_counter',
+      x: SAPPORO_AIRPORT_POS.x,
+      z: SAPPORO_AIRPORT_POS.z,
+      r: 3.8,
+      jpLabel: '新千歳便',
+      subLabel: sapporoUnlockedNow ? '삿포로 빠른 이동' : '삿포로행 비행기 표 사기',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        sapporoUnlockedNow
+          ? `<span class="nb-ico">${ico('door')}</span><span class="nb-name">札幌行き 航空便 (삿포로 빠른 이동)</span><span class="nb-title">빠른 이동</span>`
+          : `<span class="nb-ico">${ico('door')}</span><span class="nb-name">那覇空港カウンター (삿포로행 비행기 표 사기)</span><span class="nb-title">해금 퀘스트</span>`
+      ),
+      onInteract: () => {
+        if (window.KotobaGame && window.KotobaGame.triggerSapporoAirport) {
+          window.KotobaGame.triggerSapporoAirport();
+        }
+      }
+    };
+    sapporoCounterTarget.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: sapporoCounterTarget });
+      }
+    });
+    shopInteractables.push(sapporoCounterTarget);
+
     // 6. 12 Okinawa NPCs
     npcs = OKINAWA_NPCS.map((def, idx) => {
       const done = isNpcDone(def);
@@ -2179,6 +2214,17 @@
       if (n.labelEl) {
         n.labelEl.classList.toggle('done', done);
         n.labelEl.innerHTML = `<span class="nb-name">${n.name} (${n.role})${done ? ' ✓' : ''}</span><span class="nb-title">${n.titleKo}</span>`;
+      }
+    }
+    const spCounter = shopInteractables.find((s) => s.id === 'ok_sapporo_airport_counter');
+    if (spCounter) {
+      const S = study || window.KotobaStudy;
+      const unlocked = !!(S && S.isZoneUnlocked && S.isZoneUnlocked('sapporo'));
+      spCounter.subLabel = unlocked ? '삿포로 빠른 이동' : '삿포로행 비행기 표 사기';
+      if (spCounter.labelEl) {
+        spCounter.labelEl.innerHTML = unlocked
+          ? `<span class="nb-ico">${ico('door')}</span><span class="nb-name">札幌行き 航空便 (삿포로 빠른 이동)</span><span class="nb-title">빠른 이동</span>`
+          : `<span class="nb-ico">${ico('door')}</span><span class="nb-name">那覇空港カウンター (삿포로행 비행기 표 사기)</span><span class="nb-title">해금 퀘스트</span>`;
       }
     }
   }
@@ -2419,6 +2465,7 @@
     CORAL_DUNGEON_ENTRANCE,
     CORAL_DUNGEON_RETURN,
     PIER_BOAT_EXIT,
+    SAPPORO_AIRPORT_POS,
     spawnFor,
     // Airport Flight Ticket unlock quest APIs (also stub-testable)
     FLIGHT_TICKET_LESSON,

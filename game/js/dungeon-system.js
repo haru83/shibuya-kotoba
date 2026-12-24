@@ -406,6 +406,120 @@
     }
   ];
 
+  // Phase 6: 15 distinct frost / glacier / aurora ice-cave themes for Sapporo Ice Underground Corridor
+  const SAPPORO_FLOOR_THEMES = [
+    { floor: 0x344c5e, wall: 0x1d3b54, accent: 0x7cc4e8, fog: 0x111f2e, wallH: 2.2, pattern: 0 },
+    { floor: 0x3b5366, wall: 0x224461, accent: 0xbae6fd, fog: 0x132433, wallH: 2.4, pattern: 1 },
+    { floor: 0x2e4a59, wall: 0x1a3d52, accent: 0x38bdf8, fog: 0x0f202c, wallH: 2.1, pattern: 2 },
+    { floor: 0x3f5463, wall: 0x2a4b66, accent: 0xf6a84c, fog: 0x162430, wallH: 2.3, pattern: 1 },
+    { floor: 0x2c475c, wall: 0x163957, accent: 0x93c5fd, fog: 0x0e1d2e, wallH: 2.5, pattern: 0 },
+    { floor: 0x264359, wall: 0x14385c, accent: 0x67e8f9, fog: 0x0b1b2b, wallH: 2.2, pattern: 2 },
+    { floor: 0x2c4966, wall: 0x1b3c63, accent: 0x7dd3fc, fog: 0x0e1e33, wallH: 2.4, pattern: 0 },
+    { floor: 0x284552, wall: 0x153b4a, accent: 0x5eead4, fog: 0x0d1f29, wallH: 2.0, pattern: 1 },
+    { floor: 0x314563, wall: 0x1f365e, accent: 0xc4b5fd, fog: 0x111b30, wallH: 2.3, pattern: 2 },
+    { floor: 0x213d57, wall: 0x103254, accent: 0x38bdf8, fog: 0x091829, wallH: 2.5, pattern: 1 },
+    { floor: 0x2d3a5e, wall: 0x1e2c5c, accent: 0x818cf8, fog: 0x0e142e, wallH: 2.2, pattern: 0 },
+    { floor: 0x253e59, wall: 0x153459, accent: 0x34d399, fog: 0x0b1a2b, wallH: 2.4, pattern: 2 },
+    { floor: 0x33355c, wall: 0x262659, accent: 0xa78bfa, fog: 0x12132b, wallH: 2.1, pattern: 1 },
+    { floor: 0x293f61, wall: 0x19315e, accent: 0x67e8f9, fog: 0x0d182e, wallH: 2.3, pattern: 0 },
+    { floor: 0x1f2b4d, wall: 0x162454, accent: 0xfef08a, fog: 0x091024, wallH: 2.6, pattern: 2 }
+  ];
+
+  // Phase 6: Sapporo Ice Cave monsters (7 regular + 15F Snow Goddess Queen boss; 0 new GLBs)
+  const SAPPORO_MONSTERS = {
+    yuki_daruma: {
+      id: 'yuki_daruma', nameJa: '雪達磨', reading: 'ゆきだるま', nameKo: '눈사람 요괴',
+      descKo: '빙설 지하 회랑을 데굴데굴 굴러 덮치는 장난꾸러기 눈사람. 雪達磨(ゆきだるま)=눈사람.',
+      model: 'mob_slime', weak: 'fire', hp: 82, atk: 13, speed: 3.1,
+      xp: 22, yen: 650, dropId: 'kappa_no_sara', dropChance: 0.65,
+      behavior: 'pounce', scale: 0.96, radius: 0.72, color: 0xe0f2fe, tint: 0xe0f2fe,
+      floors: [1, 6], dungeonId: 'sapporo'
+    },
+    tsurara_bat: {
+      id: 'tsurara_bat', nameJa: '氷柱蝙蝠', reading: 'つららこうもり', nameKo: '고드름 박쥐',
+      descKo: '얼음 동굴 천장에서 차가운 고드름탄을 쏘는 박쥐. 氷柱(つらら)=고드름.',
+      model: 'mob_bat', weak: 'fire', hp: 92, atk: 15, speed: 3.2,
+      xp: 25, yen: 730, dropId: 'hi_no_tane', dropChance: 0.68,
+      behavior: 'ranged', scale: 1.02, radius: 0.72, color: 0x7cc4e8, tint: 0x7cc4e8,
+      floors: [1, 10], dungeonId: 'sapporo'
+    },
+    hyoga_golem: {
+      id: 'hyoga_golem', nameJa: '氷河岩', reading: 'ひょうがいわ', nameKo: '빙하 거인',
+      descKo: '만년설과 빙하로 뭉쳐진 단단한 얼음 골렘. 氷河(ひょうが)=빙하.',
+      model: 'mob_golem', weak: 'fire', hp: 142, atk: 17, speed: 1.85,
+      xp: 32, yen: 920, dropId: 'kotodama_stone', dropChance: 0.72,
+      behavior: 'shield_slam', scale: 1.18, radius: 0.94, color: 0x38bdf8, tint: 0x38bdf8,
+      floors: [2, 10], dungeonId: 'sapporo'
+    },
+    fubuki_kitsune: {
+      id: 'fubuki_kitsune', nameJa: '吹雪狐', reading: 'ふぶきぎつね', nameKo: '눈보라 여우',
+      descKo: '하얀 눈보라를 휘몰아치며 돌진하는 북녘의 은여우. 吹雪(ふぶき)=눈보라.',
+      model: 'mob_tanuki', weak: 'fire', hp: 132, atk: 19, speed: 3.15,
+      xp: 36, yen: 1120, dropId: 'kitsunebi_orb', dropChance: 0.72,
+      behavior: 'splash_dash', scale: 1.06, radius: 0.78, color: 0xbae6fd, tint: 0xbae6fd,
+      floors: [6, 14], dungeonId: 'sapporo'
+    },
+    shimo_kage: {
+      id: 'shimo_kage', nameJa: '霜影', reading: 'しもかげ', nameKo: '서리 그림자',
+      descKo: '서리 안개 사이로 순간이동하며 냉기탄을 쏘는 정령. 霜(しも)=서리.',
+      model: 'mob_fude', weak: 'thunder', hp: 136, atk: 20, speed: 3.05,
+      xp: 38, yen: 1160, dropId: 'washi', dropChance: 0.72,
+      behavior: 'blink_shot', scale: 1.12, radius: 0.78, color: 0x818cf8, tint: 0x818cf8,
+      floors: [6, 14], dungeonId: 'sapporo'
+    },
+    aurora_spirit: {
+      id: 'aurora_spirit', nameJa: '極光霊', reading: 'きょっこうれい', nameKo: '오로라 정령',
+      descKo: '극야의 오로라 빛으로 연쇄 번개를 일으키는 신비한 정령. 極光(きょっこう)=오로라.',
+      model: 'mob_kitsunebi', weak: 'wind', hp: 172, atk: 22, speed: 3.15,
+      xp: 44, yen: 1420, dropId: 'kaminari_ishi', dropChance: 0.74,
+      behavior: 'chain_lightning', scale: 1.18, radius: 0.84, color: 0x34d399, tint: 0x34d399,
+      floors: [11, 14], dungeonId: 'sapporo'
+    },
+    kita_oni: {
+      id: 'kita_oni', nameJa: '北氷鬼', reading: 'ほくひょうおに', nameKo: '북방 빙귀',
+      descKo: '빙설 지하 회랑 최심부를 지키는 육중한 얼음 도깨비. 北氷(ほくひょう)=북녘 얼음.',
+      model: 'mob_oni', weak: 'fire', hp: 208, atk: 24, speed: 2.55,
+      xp: 48, yen: 1560, dropId: 'oni_horn', dropChance: 0.76,
+      behavior: 'heavy_slam', scale: 1.3, radius: 1.02, color: 0x0284c7, tint: 0x0284c7,
+      floors: [11, 14], dungeonId: 'sapporo'
+    },
+    yuki_kami_queen: {
+      id: 'yuki_kami_queen', nameJa: '雪神女帝', reading: 'ゆきがみじょてい', nameKo: '15층 수호신 설신 여제',
+      descKo: '삿포로 빙설 지하 회랑 최심부 15층을 다스리는 오로라와 눈보라의 여제. 雪神(ゆきがみ)=눈의 신.',
+      model: 'mob_kitsunebi', weak: 'fire', hp: 3100, atk: 26, speed: 2.9,
+      xp: 230, yen: 12500, dropId: 'kitsunebi_orb', dropChance: 1.0,
+      behavior: 'boss_ice_queen', scale: 1.8, radius: 1.38, color: 0x7cc4e8, tint: 0x7cc4e8,
+      isBoss: true, bossFloor: 15, dungeonId: 'sapporo'
+    }
+  };
+
+  const SAPPORO_BIOMES = [
+    {
+      id: 'sapporo_frost', minFloor: 1, maxFloor: 5,
+      nameJa: '樹氷の雪洞', reading: 'じゅひょうのせつどう', nameKo: '상고대 눈동굴',
+      floorColor: 0x344c5e, wallColor: 0x1d3b54, accentColor: 0x7cc4e8, fogColor: 0x111f2e,
+      oreColor: 0x487696, oreCrystal: 0xbae6fd,
+      mobs: ['yuki_daruma', 'tsurara_bat', 'hyoga_golem', 'yuki_onna', 'slime'],
+      jlptHint: 'N4'
+    },
+    {
+      id: 'sapporo_glacier', minFloor: 6, maxFloor: 10,
+      nameJa: '青氷の氷河回廊', reading: 'あおごおりのひょうがかいろう', nameKo: '푸른 빙하 회랑',
+      floorColor: 0x264359, wallColor: 0x14385c, accentColor: 0x38bdf8, fogColor: 0x0b1b2b,
+      oreColor: 0x2e648c, oreCrystal: 0x67e8f9,
+      mobs: ['tsurara_bat', 'hyoga_golem', 'fubuki_kitsune', 'shimo_kage', 'yuki_onna'],
+      jlptHint: 'N4~N3'
+    },
+    {
+      id: 'sapporo_aurora', minFloor: 11, maxFloor: 15,
+      nameJa: '極光氷宮・最深部', reading: 'きょっこうひょうぐう・さいしんぶ', nameKo: '오로라 얼음궁 최심부',
+      floorColor: 0x2d3a5e, wallColor: 0x162454, accentColor: 0x818cf8, fogColor: 0x091024,
+      oreColor: 0x424a8c, oreCrystal: 0x34d399,
+      mobs: ['fubuki_kitsune', 'shimo_kage', 'aurora_spirit', 'kita_oni', 'shikigami'],
+      jlptHint: 'N3~N2'
+    }
+  ];
+
   const DUNGEONS = {
     shibuya: {
       id: 'shibuya',
@@ -528,6 +642,37 @@
         exitSpawn: { x: 11.2, z: -26.8, yaw: 0 },
         exitTitle: '오키나와 산호 동굴 입구로 귀환',
         returnToast: '오키나와 에메랄드 해변(산호 동굴 입구)으로 돌아왔습니다.'
+      }
+    },
+    sapporo: {
+      id: 'sapporo',
+      name: { ja: '氷雪地下回廊', reading: 'ひょうせつちかかいろう', ko: '빙설 지하 회랑', shortKo: '빙설 회랑' },
+      townId: 'sapporo',
+      mpZone: 'dungeon:sapporo',
+      floorCount: 15,
+      elevatorFloors: [1, 5, 10, 15],
+      bossFloors: { 15: 'yuki_kami_queen' },
+      boss: { finalFloor: 15, finalBossId: 'yuki_kami_queen' },
+      seedOffset: 31337,
+      lanternColor: 0xbae6fd,
+      themes: SAPPORO_FLOOR_THEMES,
+      biomes: SAPPORO_BIOMES,
+      mobPool: ['yuki_daruma', 'tsurara_bat', 'hyoga_golem', 'fubuki_kitsune', 'shimo_kage',
+        'aurora_spirit', 'kita_oni', 'yuki_onna', 'slime', 'shikigami'],
+      monsters: SAPPORO_MONSTERS,
+      rewards: {
+        chestBaseYen: 2250, specialChestBaseYen: 5600, chestFloorYen: 290,
+        chestItem: 'kotodama_stone', specialBonusItem: 'genki_drink',
+        bossRewardXp: 230, bossRewardYen: 5500, bossRewardStamps: 6,
+        bossRewardItems: { kitsunebi_orb: 3, matcha_elixir: 1, genki_drink: 1, omamori: 1 },
+        clearToast: '축하합니다! 삿포로 빙설 지하 회랑 15층을 모두 제패했습니다!'
+      },
+      entrance: {
+        zone: 'sapporo', from: 'dungeon',
+        entrancePos: { x: 12.2, z: -26.8 },
+        exitSpawn: { x: 12.2, z: -21.8, yaw: 0 },
+        exitTitle: '삿포로 빙설 회랑 입구로 귀환',
+        returnToast: '삿포로 동쪽 설원 광장(빙설 지하 회랑 입구)으로 돌아왔습니다.'
       }
     }
   };
@@ -1144,6 +1289,26 @@
       );
       pearl.position.set(0, 1.56, 0.1);
       modelHolder.add(seaHalo, hornL, hornR, pearl);
+    } else if (def.behavior === 'boss_ice_queen') {
+      // Phase 6: procedural aurora halo, twin frost crystals & ice crown for 15F Snow Goddess Queen (4 meshes, 0 GLBs)
+      const auroraHalo = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.84, 0.1, 8, 20)),
+        track(new THREE.MeshBasicMaterial({ color: 0x34d399 }))
+      );
+      auroraHalo.rotation.x = Math.PI / 2;
+      auroraHalo.position.set(0, 0.28, 0);
+      const crystalGeo = track(new THREE.OctahedronGeometry(0.22, 0));
+      const crystalMat = track(new THREE.MeshBasicMaterial({ color: 0x7cc4e8 }));
+      const crysL = new THREE.Mesh(crystalGeo, crystalMat);
+      crysL.position.set(-0.48, 1.18, 0);
+      const crysR = new THREE.Mesh(crystalGeo, crystalMat);
+      crysR.position.set(0.48, 1.18, 0);
+      const iceCrown = new THREE.Mesh(
+        track(new THREE.ConeGeometry(0.32, 0.56, 6)),
+        track(new THREE.MeshBasicMaterial({ color: 0xe0f2fe }))
+      );
+      iceCrown.position.set(0, 1.62, 0);
+      modelHolder.add(auroraHalo, crysL, crysR, iceCrown);
     }
 
     const flashMats = [];
@@ -1418,6 +1583,27 @@
       { geo: 'lanternStone', colors: [0x5eead4, 0xffd700] },
       { geo: 'post', colors: [0xc92a2a, 0x00b8c8] },
       { geo: 'offerBox', colors: [0x9d174d, 0x0e7490] }
+    ],
+    sapporo_frost: [
+      { geo: 'rock', colors: [0xe0f2fe, 0xbae6fd, 0x7cc4e8] },
+      { geo: 'cone', colors: [0x7cc4e8, 0x38bdf8, 0xf4f9fd] },
+      { geo: 'lanternStone', colors: [0xdbeafe, 0xf6a84c] },
+      { geo: 'orb', colors: [0xbae6fd, 0x7dd3fc] },
+      { geo: 'log', colors: [0x6b4c35, 0x8b5a2b] }
+    ],
+    sapporo_glacier: [
+      { geo: 'cone', colors: [0x38bdf8, 0x0284c7, 0x67e8f9] },
+      { geo: 'rock', colors: [0x1e3a5f, 0x0ea5e9, 0x7cc4e8] },
+      { geo: 'orb', colors: [0x67e8f9, 0x93c5fd, 0xc4b5fd] },
+      { geo: 'post', colors: [0x1e3a5f, 0x38bdf8] },
+      { geo: 'crate', colors: [0x1e293b, 0x334155] }
+    ],
+    sapporo_aurora: [
+      { geo: 'foxFireOrb', colors: [0x34d399, 0x818cf8, 0x67e8f9] },
+      { geo: 'cone', colors: [0x7cc4e8, 0xa78bfa, 0x34d399] },
+      { geo: 'lanternStone', colors: [0xbae6fd, 0xfef08a] },
+      { geo: 'post', colors: [0x312e81, 0x38bdf8] },
+      { geo: 'rock', colors: [0x1e293b, 0x3730a3] }
     ]
   };
   function propGeometry(kind) {
@@ -1623,6 +1809,22 @@
     group.add(pL, pR, topBar, crest);
   }
 
+  function buildSapporoGoalIceArch(group, grad, gx, gz) {
+    const iceMat = track(new THREE.MeshToonMaterial({ color: 0x7cc4e8, gradientMap: grad }));
+    const auroraGlowMat = track(new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+    const snowCapMat = track(new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+    const pillarGeo = track(new THREE.ConeGeometry(0.28, 2.8, 6));
+    const pL = new THREE.Mesh(pillarGeo, iceMat);
+    pL.position.set(gx - 1.35, 1.4, gz - 1.35);
+    const pR = new THREE.Mesh(pillarGeo, iceMat);
+    pR.position.set(gx + 1.35, 1.4, gz - 1.35);
+    const topBar = new THREE.Mesh(track(new THREE.BoxGeometry(3.3, 0.28, 0.34)), auroraGlowMat);
+    topBar.position.set(gx, 2.75, gz - 1.35);
+    const crystal = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.24, 0)), snowCapMat);
+    crystal.position.set(gx, 3.12, gz - 1.35);
+    group.add(pL, pR, topBar, crystal);
+  }
+
   function getObjectiveText() {
     const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
     const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
@@ -1719,6 +1921,8 @@
       buildDotonboriGoalArch(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'okinawa' && goalRoom) {
       buildOkinawaGoalCoralArch(group, grad, goalRoom.wx, goalRoom.wz);
+    } else if (currentDungeonId === 'sapporo' && goalRoom) {
+      buildSapporoGoalIceArch(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
@@ -1750,7 +1954,9 @@
       ? '후시미 입구 귀환 출구'
       : (currentDungeonId === 'dotonbori'
         ? '도톤보리 입구 귀환 출구'
-        : (currentDungeonId === 'okinawa' ? '산호 동굴 입구 귀환 출구' : '지상 귀환 출구'));
+        : (currentDungeonId === 'okinawa'
+          ? '산호 동굴 입구 귀환 출구'
+          : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구 귀환 출구' : '지상 귀환 출구')));
     exitPad = {
       x: 0, z: 10.6,
       labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`)
@@ -2407,7 +2613,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : '지상으로 귀환')) }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구로 귀환' : '지상으로 귀환'))) }; }
     }
 
     if (elevatorPad) {
@@ -2663,9 +2869,11 @@
           const isInariBoss = m.def.behavior === 'boss_inari';
           const isOodakoBoss = m.def.behavior === 'boss_oodako';
           const isCoralBoss = m.def.behavior === 'boss_coral_dragon';
+          const isIceBoss = m.def.behavior === 'boss_ice_queen';
           const bossColor = isInariBoss ? 0xff7b29
             : (isOodakoBoss ? 0xff4d8d
-              : (isCoralBoss ? 0x00d2d3 : (currentFloor >= 20 ? 0xd96c75 : 0xffca28)));
+              : (isCoralBoss ? 0x00d2d3
+                : (isIceBoss ? 0x7cc4e8 : (currentFloor >= 20 ? 0xd96c75 : 0xffca28))));
           if (m.chargeTimer > 0) {
             // Locked charge dash: contact damage once, wall stops it.
             m.chargeTimer -= dt;
