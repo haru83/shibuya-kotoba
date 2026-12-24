@@ -295,6 +295,117 @@
     }
   ];
 
+  // Phase 5: 12 distinct coral reef / bioluminescent sea cave / Ryugu sanctum themes for Okinawa Coral Cave
+  const OKINAWA_FLOOR_THEMES = [
+    { floor: 0x264852, wall: 0x175c6e, accent: 0x00d2d3, fog: 0x0e242b, wallH: 2.2, pattern: 0 },
+    { floor: 0x2b4b57, wall: 0x1d6678, accent: 0xff6b81, fog: 0x102830, wallH: 2.4, pattern: 1 },
+    { floor: 0x2f4d52, wall: 0x226b6e, accent: 0xfde047, fog: 0x12292d, wallH: 2.1, pattern: 2 },
+    { floor: 0x364454, wall: 0x2b5876, accent: 0x5eead4, fog: 0x13202e, wallH: 2.5, pattern: 0 },
+    { floor: 0x1e3f52, wall: 0x125270, accent: 0x38bdf8, fog: 0x0b1f2b, wallH: 2.3, pattern: 1 },
+    { floor: 0x234457, wall: 0x165e7a, accent: 0xff8fab, fog: 0x0d212e, wallH: 2.2, pattern: 2 },
+    { floor: 0x1a3b4f, wall: 0x0f4c69, accent: 0x2dd4bf, fog: 0x091c28, wallH: 2.4, pattern: 0 },
+    { floor: 0x263b57, wall: 0x1b4775, accent: 0xf472b6, fog: 0x0f1b2d, wallH: 2.6, pattern: 1 },
+    { floor: 0x2c2e4f, wall: 0x243b6e, accent: 0x00b8c8, fog: 0x101429, wallH: 2.2, pattern: 2 },
+    { floor: 0x332b4c, wall: 0x452b6b, accent: 0xff6b81, fog: 0x141126, wallH: 2.4, pattern: 0 },
+    { floor: 0x26354d, wall: 0x1c496e, accent: 0x99f6e4, fog: 0x0d1826, wallH: 2.3, pattern: 1 },
+    { floor: 0x222647, wall: 0x5e1d44, accent: 0xffd700, fog: 0x0d1024, wallH: 2.7, pattern: 2 }
+  ];
+
+  // Phase 5: Okinawa Coral Cave monsters (7 regular + 12F Ryugu Coral Dragon boss; 0 new GLBs)
+  const OKINAWA_MONSTERS = {
+    sango_slime: {
+      id: 'sango_slime', nameJa: '珊瑚精', reading: 'さんごせい', nameKo: '산호 정령',
+      descKo: '얕은 산호 동굴을 통통 튀어 다니는 분홍빛 산호 정령. 珊瑚(さんご)=산호.',
+      model: 'mob_slime', weak: 'thunder', hp: 80, atk: 13, speed: 3.1,
+      xp: 22, yen: 640, dropId: 'kappa_no_sara', dropChance: 0.65,
+      behavior: 'pounce', scale: 0.96, radius: 0.72, color: 0xff6b81, tint: 0xff6b81,
+      floors: [1, 5], dungeonId: 'okinawa'
+    },
+    kurage_hi: {
+      id: 'kurage_hi', nameJa: '海月灯', reading: 'くらげび', nameKo: '야광 해파리',
+      descKo: '동굴 천장 아래를 떠다니며 푸른 빛탄을 쏘는 야광 해파리. 海月(くらげ)=해파리.',
+      model: 'mob_kitsunebi', weak: 'wind', hp: 90, atk: 15, speed: 2.6,
+      xp: 25, yen: 720, dropId: 'hi_no_tane', dropChance: 0.68,
+      behavior: 'ranged', scale: 1.04, radius: 0.72, color: 0x00d2d3, tint: 0x00d2d3,
+      floors: [1, 8], dungeonId: 'okinawa'
+    },
+    yadokari_golem: {
+      id: 'yadokari_golem', nameJa: '宿借岩', reading: 'やどかりいわ', nameKo: '소라게 바위',
+      descKo: '단단한 석회암 껍질로 방패 찍기를 날리는 해저 소라게. 岩(いわ)=바위.',
+      model: 'mob_golem', weak: 'fire', hp: 138, atk: 16, speed: 1.85,
+      xp: 31, yen: 900, dropId: 'kotodama_stone', dropChance: 0.72,
+      behavior: 'shield_slam', scale: 1.16, radius: 0.92, color: 0xf59e0b, tint: 0xf59e0b,
+      floors: [2, 8], dungeonId: 'okinawa'
+    },
+    habu_kage: {
+      id: 'habu_kage', nameJa: '波布影', reading: 'はぶかげ', nameKo: '하부 그림자뱀',
+      descKo: '바위 그늘에서 순식간에 이동하며 독탄을 날리는 그림자 뱀. 影(かげ)=그림자.',
+      model: 'mob_fude', weak: 'ice', hp: 126, atk: 18, speed: 3.15,
+      xp: 35, yen: 1060, dropId: 'washi', dropChance: 0.72,
+      behavior: 'blink_shot', scale: 1.1, radius: 0.76, color: 0x10b981, tint: 0x10b981,
+      floors: [5, 11], dungeonId: 'okinawa'
+    },
+    shisa_spirit: {
+      id: 'shisa_spirit', nameJa: '獅子霊', reading: 'ししれい', nameKo: '동굴 시사령',
+      descKo: '해저 수로를 지키는 야생 시사 영혼. 물보라를 일으키며 돌진한다. 獅子(しし)=사자·시사.',
+      model: 'mob_tanuki', weak: 'thunder', hp: 134, atk: 19, speed: 3.0,
+      xp: 37, yen: 1140, dropId: 'kappa_no_sara', dropChance: 0.72,
+      behavior: 'splash_dash', scale: 1.08, radius: 0.8, color: 0xf43f5e, tint: 0xf43f5e,
+      floors: [5, 11], dungeonId: 'okinawa'
+    },
+    umi_oni: {
+      id: 'umi_oni', nameJa: '海鬼', reading: 'うみおに', nameKo: '심해 파도귀',
+      descKo: '심해 산호궁의 입구를 막아서는 거대한 바다 도깨비. 海(うみ)=바다.',
+      model: 'mob_oni', weak: 'wind', hp: 192, atk: 23, speed: 2.55,
+      xp: 45, yen: 1460, dropId: 'oni_horn', dropChance: 0.76,
+      behavior: 'heavy_slam', scale: 1.28, radius: 1.0, color: 0x0284c7, tint: 0x0284c7,
+      floors: [9, 11], dungeonId: 'okinawa'
+    },
+    kijimuna_spark: {
+      id: 'kijimuna_spark', nameJa: '樹精火', reading: 'きじむなび', nameKo: '키지무나 도깨비불',
+      descKo: '오키나와 전설의 정령 불빛으로 연쇄 번개를 일으키는 정령. 火(ひ)=불.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 164, atk: 21, speed: 3.15,
+      xp: 42, yen: 1360, dropId: 'kaminari_ishi', dropChance: 0.74,
+      behavior: 'chain_lightning', scale: 1.16, radius: 0.82, color: 0xff7a2f, tint: 0xff7a2f,
+      floors: [9, 11], dungeonId: 'okinawa'
+    },
+    ryugu_coral_dragon: {
+      id: 'ryugu_coral_dragon', nameJa: '琉球珊瑚龍', reading: 'りゅうきゅうさんごりゅう', nameKo: '12층 수호신 류구 산호룡',
+      descKo: '산호 동굴 최심부 12층을 수호하는 빛나는 바다의 용신. 珊瑚龍(さんごりゅう)=산호룡.',
+      model: 'mob_oni', weak: 'thunder', hp: 2800, atk: 25, speed: 2.85,
+      xp: 220, yen: 12000, dropId: 'kitsunebi_orb', dropChance: 1.0,
+      behavior: 'boss_coral_dragon', scale: 1.78, radius: 1.38, color: 0x00b8c8, tint: 0x00b8c8,
+      isBoss: true, bossFloor: 12, dungeonId: 'okinawa'
+    }
+  };
+
+  const OKINAWA_BIOMES = [
+    {
+      id: 'okinawa_reef', minFloor: 1, maxFloor: 4,
+      nameJa: '浅瀬の珊瑚洞', reading: 'あさせのさんごどう', nameKo: '얕은 산호초 동굴',
+      floorColor: 0x264852, wallColor: 0x175c6e, accentColor: 0x00d2d3, fogColor: 0x0e242b,
+      oreColor: 0x357a8a, oreCrystal: 0xff6b81,
+      mobs: ['sango_slime', 'kurage_hi', 'yadokari_golem', 'slime', 'bat'],
+      jlptHint: 'N4'
+    },
+    {
+      id: 'okinawa_tide', minFloor: 5, maxFloor: 8,
+      nameJa: '夜光潮の海窟', reading: 'やこうしおのかいくつ', nameKo: '야광 조수 해저굴',
+      floorColor: 0x1e3f52, wallColor: 0x125270, accentColor: 0x38bdf8, fogColor: 0x0b1f2b,
+      oreColor: 0x266380, oreCrystal: 0x5eead4,
+      mobs: ['kurage_hi', 'yadokari_golem', 'habu_kage', 'shisa_spirit', 'raiju'],
+      jlptHint: 'N4~N3'
+    },
+    {
+      id: 'okinawa_ryugu', minFloor: 9, maxFloor: 12,
+      nameJa: '琉球珊瑚の深宮', reading: 'りゅうきゅうさんごのしんぐう', nameKo: '류구 심해 산호궁',
+      floorColor: 0x2c2e4f, wallColor: 0x452b6b, accentColor: 0xffd700, fogColor: 0x101429,
+      oreColor: 0x5b3478, oreCrystal: 0xffd700,
+      mobs: ['habu_kage', 'shisa_spirit', 'umi_oni', 'kijimuna_spark', 'shikigami'],
+      jlptHint: 'N3~N2'
+    }
+  ];
+
   const DUNGEONS = {
     shibuya: {
       id: 'shibuya',
@@ -387,6 +498,37 @@
         exitTitle: '오사카 도톤보리 입구로 귀환',
         returnToast: '오사카 도톤보리 운하 다리 앞(던전 입구)으로 돌아왔습니다.'
       }
+    },
+    okinawa: {
+      id: 'okinawa',
+      name: { ja: '珊瑚洞窟', reading: 'さんごどうくつ', ko: '산호 동굴', shortKo: '산호 동굴' },
+      townId: 'okinawa',
+      mpZone: 'dungeon:okinawa',
+      floorCount: 12,
+      elevatorFloors: [1, 4, 8, 12],
+      bossFloors: { 12: 'ryugu_coral_dragon' },
+      boss: { finalFloor: 12, finalBossId: 'ryugu_coral_dragon' },
+      seedOffset: 24593,
+      lanternColor: 0x99f6e4,
+      themes: OKINAWA_FLOOR_THEMES,
+      biomes: OKINAWA_BIOMES,
+      mobPool: ['sango_slime', 'kurage_hi', 'yadokari_golem', 'habu_kage', 'shisa_spirit',
+        'umi_oni', 'kijimuna_spark', 'slime', 'bat', 'raiju', 'shikigami'],
+      monsters: OKINAWA_MONSTERS,
+      rewards: {
+        chestBaseYen: 2150, specialChestBaseYen: 5400, chestFloorYen: 280,
+        chestItem: 'kotodama_stone', specialBonusItem: 'matcha_elixir',
+        bossRewardXp: 200, bossRewardYen: 5000, bossRewardStamps: 5,
+        bossRewardItems: { kitsunebi_orb: 3, matcha_elixir: 1, omamori: 1 },
+        clearToast: '축하합니다! 오키나와 산호 동굴 12층을 모두 제패했습니다!'
+      },
+      entrance: {
+        zone: 'okinawa', from: 'dungeon',
+        entrancePos: { x: 11.2, z: -31.8 },
+        exitSpawn: { x: 11.2, z: -26.8, yaw: 0 },
+        exitTitle: '오키나와 산호 동굴 입구로 귀환',
+        returnToast: '오키나와 에메랄드 해변(산호 동굴 입구)으로 돌아왔습니다.'
+      }
     }
   };
 
@@ -429,6 +571,11 @@
   function floorTypeFor(f, dungeonId) {
     const def = getDungeonDef(dungeonId);
     if (def.bossFloors && def.bossFloors[f]) return 'boss';
+    if (def.id === 'okinawa') {
+      if (f === 3 || f === 7 || f === 11) return 'rest';      // breather before elevator/boss (4/8/12F)
+      if (f === 2 || f === 6 || f === 10) return 'treasure';
+      return 'combat';
+    }
     if (f % 5 === 4) return 'rest';      // 4, 9, 14, (19) — breather before elevator/boss
     if (f % 5 === 3) return 'treasure';  // 3, 8, 13, (18)
     return 'combat';
@@ -977,6 +1124,26 @@
       );
       dome.position.set(0, 1.05, 0);
       modelHolder.add(takoHalo, crown, dome);
+    } else if (def.behavior === 'boss_coral_dragon') {
+      // Phase 5: procedural turquoise sea halo, twin coral horns & pearl crest for Coral Cave 12F boss (4 meshes, 0 GLBs)
+      const seaHalo = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.82, 0.1, 8, 20)),
+        track(new THREE.MeshBasicMaterial({ color: 0x00d2d3 }))
+      );
+      seaHalo.rotation.x = Math.PI / 2;
+      seaHalo.position.set(0, 0.28, 0);
+      const hornGeo = track(new THREE.ConeGeometry(0.14, 0.54, 6));
+      const hornMat = track(new THREE.MeshToonMaterial({ color: 0xff6b81, gradientMap: grad }));
+      const hornL = new THREE.Mesh(hornGeo, hornMat);
+      hornL.position.set(-0.28, 1.38, 0.05); hornL.rotation.z = 0.34;
+      const hornR = new THREE.Mesh(hornGeo, hornMat);
+      hornR.position.set(0.28, 1.38, 0.05); hornR.rotation.z = -0.34;
+      const pearl = new THREE.Mesh(
+        track(new THREE.SphereGeometry(0.22, 8, 7)),
+        track(new THREE.MeshBasicMaterial({ color: 0xffd700 }))
+      );
+      pearl.position.set(0, 1.56, 0.1);
+      modelHolder.add(seaHalo, hornL, hornR, pearl);
     }
 
     const flashMats = [];
@@ -1230,6 +1397,27 @@
       { geo: 'post', colors: [0x9d174d, 0x701a75] },
       { geo: 'lanternBox', colors: [0xff7a2f, 0xff4d8d] },
       { geo: 'sakeBarrel', colors: [0xfde68a, 0xf97316] }
+    ],
+    okinawa_reef: [
+      { geo: 'rock', colors: [0xff6b81, 0xfb7185, 0x00b8c8] },
+      { geo: 'orb', colors: [0x5eead4, 0x38bdf8, 0xfde047] },
+      { geo: 'fern', colors: [0x14b8a6, 0x2dd4bf] },
+      { geo: 'shroom', colors: [0xff8fab, 0xf43f5e] },
+      { geo: 'barrel', colors: [0xc89666, 0x9c6b43] }
+    ],
+    okinawa_tide: [
+      { geo: 'orb', colors: [0x00d2d3, 0x38bdf8, 0xff6b81] },
+      { geo: 'rock', colors: [0x165e7a, 0x1e40af, 0x00b8c8] },
+      { geo: 'pipe', colors: [0x0f766e, 0x0e7490] },
+      { geo: 'fern', colors: [0x06b6d4, 0x22d3ee] },
+      { geo: 'crate', colors: [0x1e3a5f, 0x155e75] }
+    ],
+    okinawa_ryugu: [
+      { geo: 'foxFireOrb', colors: [0x00d2d3, 0xff6b81, 0xffd700] },
+      { geo: 'rock', colors: [0x452b6b, 0x9d174d, 0x00b8c8] },
+      { geo: 'lanternStone', colors: [0x5eead4, 0xffd700] },
+      { geo: 'post', colors: [0xc92a2a, 0x00b8c8] },
+      { geo: 'offerBox', colors: [0x9d174d, 0x0e7490] }
     ]
   };
   function propGeometry(kind) {
@@ -1419,6 +1607,22 @@
     group.add(pL, pR, topBar, trim);
   }
 
+  function buildOkinawaGoalCoralArch(group, grad, gx, gz) {
+    const coralMat = track(new THREE.MeshToonMaterial({ color: 0xff6b81, gradientMap: grad }));
+    const aquaGlowMat = track(new THREE.MeshBasicMaterial({ color: 0x00d2d3 }));
+    const goldMat = track(new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+    const pillarGeo = track(new THREE.CylinderGeometry(0.2, 0.3, 2.7, 7));
+    const pL = new THREE.Mesh(pillarGeo, coralMat);
+    pL.position.set(gx - 1.35, 1.35, gz - 1.35);
+    const pR = new THREE.Mesh(pillarGeo, coralMat);
+    pR.position.set(gx + 1.35, 1.35, gz - 1.35);
+    const topBar = new THREE.Mesh(track(new THREE.BoxGeometry(3.3, 0.28, 0.34)), aquaGlowMat);
+    topBar.position.set(gx, 2.75, gz - 1.35);
+    const crest = new THREE.Mesh(track(new THREE.SphereGeometry(0.22, 8, 7)), goldMat);
+    crest.position.set(gx, 3.05, gz - 1.35);
+    group.add(pL, pR, topBar, crest);
+  }
+
   function getObjectiveText() {
     const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
     const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
@@ -1513,6 +1717,8 @@
       buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'dotonbori' && goalRoom) {
       buildDotonboriGoalArch(group, grad, goalRoom.wx, goalRoom.wz);
+    } else if (currentDungeonId === 'okinawa' && goalRoom) {
+      buildOkinawaGoalCoralArch(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
@@ -1542,7 +1748,9 @@
     group.add(exitRing);
     const exitPadLabel = currentDungeonId === 'fushimi'
       ? '후시미 입구 귀환 출구'
-      : (currentDungeonId === 'dotonbori' ? '도톤보리 입구 귀환 출구' : '지상 귀환 출구');
+      : (currentDungeonId === 'dotonbori'
+        ? '도톤보리 입구 귀환 출구'
+        : (currentDungeonId === 'okinawa' ? '산호 동굴 입구 귀환 출구' : '지상 귀환 출구'));
     exitPad = {
       x: 0, z: 10.6,
       labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`)
@@ -2199,7 +2407,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : '지상으로 귀환') }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : '지상으로 귀환')) }; }
     }
 
     if (elevatorPad) {
@@ -2454,8 +2662,10 @@
           const phase2 = m.bossPhase === 2;
           const isInariBoss = m.def.behavior === 'boss_inari';
           const isOodakoBoss = m.def.behavior === 'boss_oodako';
+          const isCoralBoss = m.def.behavior === 'boss_coral_dragon';
           const bossColor = isInariBoss ? 0xff7b29
-            : (isOodakoBoss ? 0xff4d8d : (currentFloor >= 20 ? 0xd96c75 : 0xffca28));
+            : (isOodakoBoss ? 0xff4d8d
+              : (isCoralBoss ? 0x00d2d3 : (currentFloor >= 20 ? 0xd96c75 : 0xffca28)));
           if (m.chargeTimer > 0) {
             // Locked charge dash: contact damage once, wall stops it.
             m.chargeTimer -= dt;
@@ -2598,7 +2808,8 @@
                 const adds = mobs.filter((x) => x.alive && x.ownerId === m.id).length;
                 if (adds < 3) {
                   const summonIds = isInariBoss ? ['kitsune_ko', 'byakko_spirit']
-                    : (isOodakoBoss ? ['tako_ko', 'neon_chochin'] : ['bat', 'slime']);
+                    : (isOodakoBoss ? ['tako_ko', 'neon_chochin']
+                      : (isCoralBoss ? ['sango_slime', 'kurage_hi'] : ['bat', 'slime']));
                   for (let si = 0; si < 2; si++) {
                     const a = Math.random() * Math.PI * 2;
                     const sp = resolveCollision(m.x + Math.cos(a) * 2.4, m.z + Math.sin(a) * 2.4);
@@ -2624,14 +2835,16 @@
               // duelist; Overlord (20F) is a bullet sovereign; Inari Fox Deity
               // (Fushimi 15F) weaves foxfire fans/rings/dives; Oodako Guardian
               // (Dotonbori 15F) unleashes neon ink rings, charges, spirals & tako summons.
-              const isTengu = !isInariBoss && !isOodakoBoss && currentFloor < 20;
+              const isTengu = !isInariBoss && !isOodakoBoss && !isCoralBoss && currentFloor < 20;
               const rotation = isInariBoss
                 ? (phase2 ? ['spiral', 'fan', 'dive', 'summon', 'ring'] : ['fan', 'ring', 'dive', 'zones'])
                 : isOodakoBoss
                   ? (phase2 ? ['ring', 'charge', 'summon', 'spiral', 'fan'] : ['ring', 'charge', 'fan', 'zones'])
-                  : isTengu
-                    ? (phase2 ? ['dive', 'fan', 'charge', 'dive', 'zones'] : ['fan', 'dive', 'charge', 'zones'])
-                    : (phase2 ? ['spiral', 'ring', 'summon', 'zones', 'fan'] : ['ring', 'fan', 'spiral', 'zones']);
+                  : isCoralBoss
+                    ? (phase2 ? ['spiral', 'dive', 'summon', 'ring', 'fan'] : ['fan', 'zones', 'ring', 'dive'])
+                    : isTengu
+                      ? (phase2 ? ['dive', 'fan', 'charge', 'dive', 'zones'] : ['fan', 'dive', 'charge', 'zones'])
+                      : (phase2 ? ['spiral', 'ring', 'summon', 'zones', 'fan'] : ['ring', 'fan', 'spiral', 'zones']);
               let kind = rotation[m.patternIdx % rotation.length];
               m.patternIdx++;
               if (kind === 'charge' && d < 3.2) kind = 'fan';

@@ -7,7 +7,8 @@
   const DUNGEON_LIMITS = {
     shibuya: { maxFloor: 20, elevators: [1, 5, 10, 15, 20], townId: 'shibuya' },
     fushimi: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'kyoto' },
-    dotonbori: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'osaka' }
+    dotonbori: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'osaka' },
+    okinawa: { maxFloor: 12, elevators: [1, 4, 8, 12], townId: 'okinawa' }
   };
   function normalizeDungeonKey(dungeonId) {
     if (typeof dungeonId === 'string') {
@@ -23,7 +24,8 @@
     return {
       shibuya: defaultDungeonProgressEntry(),
       fushimi: defaultDungeonProgressEntry(),
-      dotonbori: defaultDungeonProgressEntry()
+      dotonbori: defaultDungeonProgressEntry(),
+      okinawa: defaultDungeonProgressEntry()
     };
   }
 
@@ -1935,7 +1937,9 @@
         exampleKo: `${wordMob.nameKo || wordMob.nameJa}을(를) 처치했습니다.`,
         source: wordMob.dungeonId === 'fushimi'
           ? '후시미 지하 회랑 토벌'
-          : (wordMob.dungeonId === 'dotonbori' ? '도톤보리 지하 상가 토벌' : '시부야 RPG 토벌')
+          : (wordMob.dungeonId === 'dotonbori'
+            ? '도톤보리 지하 상가 토벌'
+            : (wordMob.dungeonId === 'okinawa' ? '산호 동굴 토벌' : '시부야 RPG 토벌'))
       });
     }
     if (isFirstDex && mob) {

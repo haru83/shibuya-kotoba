@@ -31,6 +31,8 @@
 
   const STATION_EXIT_KYOTO = { x: -4.2, z: 46 };
   const STATION_EXIT_SHIBUYA = { x: 4.2, z: 46 };
+  const OKINAWA_AIRPORT_POS = { x: -8.6, z: 43.2 };
+  const OKINAWA_RETURN_SPAWN = { x: -6.2, z: 39.8, yaw: Math.PI };
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
   // Dotonbori Underground Arcade 15F dungeon entrance beside the canal bridge
   const DOTONBORI_DUNGEON_ENTRANCE = { x: 8.4, z: -18.8 };
@@ -39,6 +41,9 @@
   function spawnFor(from) {
     if (from === 'dungeon' || from === 'dotonbori') {
       return { x: DOTONBORI_DUNGEON_RETURN.x, z: DOTONBORI_DUNGEON_RETURN.z, yaw: DOTONBORI_DUNGEON_RETURN.yaw };
+    }
+    if (from === 'okinawa') {
+      return { x: OKINAWA_RETURN_SPAWN.x, z: OKINAWA_RETURN_SPAWN.z, yaw: OKINAWA_RETURN_SPAWN.yaw };
     }
     return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
   }
@@ -1233,6 +1238,31 @@
     group.add(st);
     boxColliders.push({ minX: -6.2, maxX: 6.2, minZ: 47.6, maxZ: 50.8 });
 
+    // --- Kansai Airport Okinawa Counter beside Osaka Station (Phase 5, 3 meshes) ---
+    const airCounter = new THREE.Group();
+    airCounter.position.set(OKINAWA_AIRPORT_POS.x, 0, OKINAWA_AIRPORT_POS.z);
+    const counterBody = new THREE.Mesh(
+      new THREE.BoxGeometry(2.3, 2.35, 0.9),
+      new THREE.MeshToonMaterial({ color: 0x008b99, gradientMap: grad })
+    );
+    counterBody.position.y = 1.18;
+    const counterSignTex = makeNeonSignTexture('沖縄行き 空港カウンター', 'KANSAI → NAHA · 搭乗手続き', '#0c2730', '#fde047', '#ff6b81');
+    const counterSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 0.95),
+      new THREE.MeshBasicMaterial({ map: counterSignTex, side: THREE.DoubleSide })
+    );
+    counterSign.position.set(0, 1.55, -0.48);
+    counterSign.rotation.y = Math.PI;
+    const counterPad = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.42, 20),
+      new THREE.MeshBasicMaterial({ color: 0x00b8c8, side: THREE.DoubleSide })
+    );
+    counterPad.rotation.x = -Math.PI / 2;
+    counterPad.position.set(0, 0.07, -1.25);
+    airCounter.add(counterBody, counterSign, counterPad);
+    group.add(airCounter);
+    colliders.push({ x: OKINAWA_AIRPORT_POS.x, z: OKINAWA_AIRPORT_POS.z, r: 1.15 });
+
     // --- Dotonbori Shotengai Neon Entry Arch (道頓堀商店街, z = 25) ---
     const arch = new THREE.Group();
     arch.position.set(ARCADE_ARCH_POS.x, 0, ARCADE_ARCH_POS.z);
@@ -2091,6 +2121,37 @@
       return target;
     });
 
+    // 5b. Okinawa Airport Counter interactable (Phase 5 unlock quest / fast travel)
+    const okinawaUnlockedNow = !!(window.KotobaStudy && window.KotobaStudy.isZoneUnlocked
+      && window.KotobaStudy.isZoneUnlocked('okinawa'));
+    const okinawaCounterTarget = {
+      id: 'os_okinawa_airport_counter',
+      x: OKINAWA_AIRPORT_POS.x,
+      z: OKINAWA_AIRPORT_POS.z - 1.2,
+      r: 3.8,
+      jpLabel: '空港カウンター',
+      subLabel: okinawaUnlockedNow ? '오키나와 빠른 이동' : '오키나와행 비행기 표 사기',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        okinawaUnlockedNow
+          ? `<span class="nb-ico">${ico('door')}</span><span class="nb-name">沖縄行き 航空便 (오키나와 빠른 이동)</span><span class="nb-title">빠른 이동</span>`
+          : `<span class="nb-ico">${ico('door')}</span><span class="nb-name">空港カウンター (오키나와행 비행기 표 사기)</span><span class="nb-title">해금 퀘스트</span>`
+      ),
+      onInteract: () => {
+        if (window.KotobaGame && window.KotobaGame.triggerOkinawaAirport) {
+          window.KotobaGame.triggerOkinawaAirport();
+        }
+      }
+    };
+    okinawaCounterTarget.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: okinawaCounterTarget });
+      }
+    });
+    shopInteractables.push(okinawaCounterTarget);
+
     // 6. 12 Osaka NPCs
     npcs = OSAKA_NPCS.map((def, idx) => {
       const done = isNpcDone(def);
@@ -2195,6 +2256,17 @@
       if (n.labelEl) {
         n.labelEl.classList.toggle('done', done);
         n.labelEl.innerHTML = `<span class="nb-name">${n.name} (${n.role})${done ? ' ✓' : ''}</span><span class="nb-title">${n.titleKo}</span>`;
+      }
+    }
+    const okCounter = shopInteractables.find((s) => s.id === 'os_okinawa_airport_counter');
+    if (okCounter) {
+      const S = study || window.KotobaStudy;
+      const unlocked = !!(S && S.isZoneUnlocked && S.isZoneUnlocked('okinawa'));
+      okCounter.subLabel = unlocked ? '오키나와 빠른 이동' : '오키나와행 비행기 표 사기';
+      if (okCounter.labelEl) {
+        okCounter.labelEl.innerHTML = unlocked
+          ? `<span class="nb-ico">${ico('door')}</span><span class="nb-name">沖縄行き 航空便 (오키나와 빠른 이동)</span><span class="nb-title">빠른 이동</span>`
+          : `<span class="nb-ico">${ico('door')}</span><span class="nb-name">空港カウンター (오키나와행 비행기 표 사기)</span><span class="nb-title">해금 퀘스트</span>`;
       }
     }
   }
@@ -2434,6 +2506,7 @@
     showLabels,
     DOTONBORI_DUNGEON_ENTRANCE,
     DOTONBORI_DUNGEON_RETURN,
+    OKINAWA_AIRPORT_POS,
     spawnFor,
     // Hankyu/Keihan unlock quest APIs (also stub-testable)
     HANKYU_TICKET_LESSON,

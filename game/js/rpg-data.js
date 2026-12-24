@@ -952,12 +952,38 @@
       btnLabel: '쿠시카츠 먹고 버프 받기',
       msgPrefix: '바삭한 쿠시카츠 완식!'
     },
+    ok_soba_shop: {
+      title: '오키나와 소바 특선 (삼겹살·가쓰오 육수)',
+      sub: 'HP 100% 회복 + 5분간 공격력 +18% · 드롭률 +20% (오키나와 소바 버프)',
+      price: 1150,
+      buffName: '오키나와 소바 버프',
+      atkPct: 18,
+      dropPct: 20,
+      durationSec: 300,
+      btnLabel: '오키나와 소바 먹고 버프 받기',
+      msgPrefix: '따끈한 오키나와 소바 완식!'
+    },
+    ok_taco_rice_shop: {
+      title: '산호 식당 타코라이스·고야찬푸루 정식',
+      sub: 'HP 100% 회복 + 5분간 공격력 +20% · 드롭률 +18% (섬 식당 버프)',
+      price: 1200,
+      buffName: '오키나와 섬 식당 버프',
+      atkPct: 20,
+      dropPct: 18,
+      durationSec: 300,
+      btnLabel: '섬 정식 먹고 버프 받기',
+      msgPrefix: '오키나와 섬 정식 완식!'
+    },
     shop_pharmacy: {
       title: '시부야 약국 포션 상점',
       items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
     },
     os_market_shop: {
       title: '오사카 난바 시장 상점',
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+    },
+    ok_market_shop: {
+      title: '오키나와 마키시풍 시장 상점',
       items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
     }
   };

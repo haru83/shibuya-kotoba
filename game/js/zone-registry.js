@@ -1268,6 +1268,104 @@
     }
   });
 
+  // Phase 5: Okinawa Kokusai-dori & Emerald Beach Town (오키나와 마을) — locked until
+  // Airport Counter flight ticket quest is completed; lazy-loaded via KotobaLazy.
+  register({
+    id: 'okinawa',
+    kind: 'city',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 90,
+    unlockByDefault: false,
+    townId: 'okinawa',
+    mpZone: 'city:okinawa',
+    exitTo: { zone: 'osaka', from: 'okinawa' },
+    group: {
+      key: 'okinawa',
+      create: 'lazy',
+      clear: { global: 'ShibuyaOkinawa', method: 'clear' }
+    },
+    loader: {
+      module: 'okinawa',
+      global: 'ShibuyaOkinawa',
+      src: 'js/okinawa-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.58,
+      dist: 17.4,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 78, far: 245, color: 0xe2f5f5 },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: true,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '오키나와 국제거리 · 슈리성 붉은 문 · 마키시 시장 & 에메랄드 해변',
+      photoLabel: '오키나와 국제거리·해변',
+      minimapLabel: 'OKINAWA',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'city',
+      exitTitle: '비행기로 오사카로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '멘소레! 오키나와에 도착했어요! 국제거리, 시사상, 슈리성 붉은 문과 에메랄드 바다를 둘러보세요!'
+    },
+    spawn: {
+      x: 0,
+      z: 40,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#ff6b81',
+        accent: '#00b8c8',
+        sand: '#f5e6cc',
+        skyDay: '#d8f4f8',
+        skySunset: '#ff9f7f',
+        skyNight: '#102338',
+        fog: '#e2f5f5'
+      },
+      pedVoicePoolId: 'okinawa_kokusai',
+      outfitSetId: 'okinawa_kariyushi',
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 2 * 1024 * 1024,
+        maxLandmarkGlbBytes: 500 * 1024,
+        maxTexturePx: 512,
+        maxDrawCalls: 250,
+        maxParticles: 110
+      })
+    }
+  });
+
   function get(id) {
     return (typeof id === 'string' && DEFS[id]) ? DEFS[id] : null;
   }

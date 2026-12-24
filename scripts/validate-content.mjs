@@ -8579,6 +8579,288 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('Phase 4 Osaka Dotonbori village, Hankyu/Keihan quest & 15F dungeon guard checked');
 }
 
+// Phase 5: Okinawa Village (city:okinawa), Airport Counter flight unlock quest &
+// Coral Cave (12F) dungeon guard.
+// Note: Okinawa voice lines use TTS fallback (audio: null / audioFiles: null)
+// until recorded, so unrecorded audio is intentionally NOT fatal here.
+{
+  const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const studySrc = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const dngSrc = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const questSrc = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const okSrc = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
+  const osSrc = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
+  const kySrc = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  const asSrc = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+  const hjSrc = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  const propsSrc = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const htmlSrc = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const swSrc = readFileSync(join(root, 'game', 'sw.js'), 'utf8');
+  const keigoData = JSON.parse(readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8'));
+  const keigoById = new Map(keigoData.map((l) => [l.id, l]));
+
+  if (/function\s+enterOkinawa\s*\(/.test(gameSrc)) {
+    fatal.push('game.js: Phase 5 must use generic enterZone("okinawa"), not hardcoded enterOkinawa()');
+  }
+  if (!gameSrc.includes("enterZone('okinawa'")) {
+    fatal.push('game.js: Phase 5 flight unlock flow must call enterZone(\'okinawa\', ...)');
+  }
+  if (htmlSrc.includes('okinawa-system.js')) {
+    fatal.push('index.html: Phase 5 okinawa-system.js must be lazy-loaded, not in boot HTML');
+  }
+  const swCoreBlock = swSrc.slice(swSrc.indexOf('var CORE_ASSETS'), swSrc.indexOf('var RUNTIME_PRECACHE'));
+  if (swCoreBlock.includes('okinawa-system.js')) {
+    fatal.push('sw.js: Phase 5 okinawa-system.js must not bloat CORE_ASSETS precache');
+  }
+  if (!okSrc.includes('new THREE.InstancedMesh')) {
+    fatal.push('okinawa-system.js: Phase 5 repeating props must use InstancedMesh');
+  }
+  for (const shopReg of [
+    "ok_soba_shop: ['ramen']",
+    "ok_taco_rice_shop: ['ramen']",
+    "ok_market_shop: ['items']",
+    "ok_kariyushi_shop: ['clothing']"
+  ]) {
+    if (!studySrc.includes(shopReg)) {
+      fatal.push(`study-engine.js: Phase 5 Okinawa shop category registration missing: ${shopReg}`);
+    }
+  }
+  for (const token of ['OKINAWA_FLOOR_THEMES', 'OKINAWA_MONSTERS', 'ryugu_coral_dragon', 'okinawa:']) {
+    if (!dngSrc.includes(token)) fatal.push(`dungeon-system.js: Phase 5 Coral Cave dungeon missing: ${token}`);
+  }
+  if (!questSrc.includes('okinawa:')) {
+    fatal.push('quest-system.js: Phase 5 okinawa dungeonProgress limit/default missing');
+  }
+
+  const savedWindow = globalThis.window;
+  const savedZones = globalThis.KotobaZones;
+  try {
+    globalThis.window = { THREE: {}, KotobaToon: {}, ShibuyaAssets: null, KotobaRpgData: { BALANCE: {}, MONSTERS: {} } };
+    eval(zoneSrc);
+    eval(dngSrc);
+    const Z = globalThis.window.KotobaZones;
+    const D = globalThis.window.ShibuyaDungeon;
+    const okDef = Z && Z.get('okinawa');
+    if (!okDef || okDef.mpZone !== 'city:okinawa'
+      || okDef.unlockByDefault !== false
+      || !okDef.loader || okDef.loader.src !== 'js/okinawa-system.js'
+      || !okDef.exitTo || okDef.exitTo.zone !== 'osaka'
+      || !okDef.theme || okDef.theme.pedVoicePoolId !== 'okinawa_kokusai') {
+      fatal.push('zone-registry.js: Phase 5 okinawa declaration incomplete or malformed');
+    }
+    const mig = Z.sanitizeUnlockedZones(undefined);
+    if (mig.includes('okinawa')) {
+      fatal.push('zone-registry.js: Phase 5 legacy save migration must keep okinawa locked by default');
+    }
+
+    eval(hjSrc);
+    eval(asSrc);
+    eval(kySrc);
+    eval(osSrc);
+    eval(okSrc);
+    const Hj = globalThis.window.ShibuyaHarajuku;
+    const As = globalThis.window.ShibuyaAsakusa;
+    const Ky = globalThis.window.ShibuyaKyoto;
+    const Os = globalThis.window.ShibuyaOsaka;
+    const Ok = globalThis.window.ShibuyaOkinawa;
+    if (!Ok || !Ok.getMetadata || !Ok.completeFlightUnlock || !Ok.getFlightQuestStatus) {
+      throw new Error('ShibuyaOkinawa APIs missing');
+    }
+    const meta = Ok.getMetadata();
+    const hjMeta = Hj.getMetadata();
+    const asMeta = As.getMetadata();
+    const kyMeta = Ky.getMetadata();
+    const osMeta = Os.getMetadata();
+
+    if (meta.npcs.length !== 12) {
+      fatal.push(`okinawa-system.js: Phase 5 expected 12 NPCs, got ${meta.npcs.length}`);
+    }
+    const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
+    if (cCount !== 8) {
+      fatal.push(`okinawa-system.js: Phase 5 expected 8 dedicated Okinawa NPC lessons, got ${cCount}`);
+    }
+    for (const npc of meta.npcs) {
+      if (npc.grade === 'B') {
+        const base = keigoById.get(npc.refId);
+        if (!base) {
+          fatal.push(`okinawa-system.js: B-grade NPC ${npc.id} references missing keigo ${npc.refId}`);
+          continue;
+        }
+        const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
+        if (!mapped.includes(npc.role)) {
+          fatal.push(`okinawa-system.js: B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
+        }
+        if (mapped.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`okinawa-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else {
+        const l = npc.customLesson;
+        if (!l || l.completionKind !== 'zoneLessons' || !Array.isArray(l.dialogue) || l.dialogue.length < 3) {
+          fatal.push(`okinawa-system.js: C-grade NPC ${npc.id} missing valid customLesson`);
+          continue;
+        }
+        const speakers = l.dialogue.map((d) => d.speaker);
+        if (!speakers.includes(npc.role)) {
+          fatal.push(`okinawa-system.js: C-grade NPC ${npc.id} role '${npc.role}' not in dialogue speakers`);
+        }
+        if (speakers.some((s) => s === '곰' || s === '토끼')) {
+          fatal.push(`okinawa-system.js: C-grade NPC ${npc.id} uses bare 곰/토끼 speaker`);
+        }
+        if (!Array.isArray(l.quiz) || !l.quiz.length) {
+          fatal.push(`okinawa-system.js: C-grade NPC ${npc.id} missing quiz`);
+        } else {
+          for (const q of l.quiz) {
+            checkQuiz(q.options, q.answer, `okinawa ${l.id}`);
+          }
+        }
+        for (const turn of l.dialogue) {
+          if (!turn.text || !turn.pronunciation || !turn.translation) {
+            fatal.push(`okinawa-system.js: C-grade NPC ${npc.id} turn missing text/pronunciation/translation`);
+          } else {
+            checkReading(turn.pronunciation, `okinawa ${l.id}`);
+            if (!rubyAligns(turn.text, turn.pronunciation)) {
+              fatal.push(`okinawa-system.js: C-grade NPC ${npc.id} ruby alignment fails for "${turn.text}" / "${turn.pronunciation}"`);
+            }
+          }
+        }
+      }
+    }
+
+    // Airport Counter flight unlock quest lesson & state transition check
+    const fq = meta.flightQuestLesson;
+    const fqText = (fq && Array.isArray(fq.dialogue)) ? fq.dialogue.map((d) => d.text).join(' ') : '';
+    if (!fq || !Array.isArray(fq.dialogue) || fq.dialogue.length !== 4) {
+      fatal.push('okinawa-system.js: Flight unlock quest must have 4 dialogue turns');
+    }
+    for (const term of ['搭乗券', '保安検査', '搭乗口', '窓側', '通路側', '預け荷物']) {
+      if (!fqText.includes(term)) {
+        fatal.push(`okinawa-system.js: Flight unlock quest missing required term '${term}'`);
+      }
+    }
+    for (const turn of (fq && fq.dialogue) || []) {
+      checkReading(turn.pronunciation, 'okinawa flight quest');
+      if (!rubyAligns(turn.text, turn.pronunciation)) {
+        fatal.push(`okinawa-system.js: Flight quest ruby alignment fails for "${turn.text}"`);
+      }
+    }
+    for (const q of (fq && fq.quiz) || []) {
+      checkQuiz(q.options, q.answer, 'okinawa flight quest');
+    }
+    const mockStudy = {
+      profile: { unlockedZones: ['world', 'outskirts', 'dungeon', 'interior', 'boss', 'purge', 'osaka'], completed: { zoneLessons: [] } },
+      isZoneUnlocked(id) { return this.profile.unlockedZones.includes(id); },
+      unlockZone(id) {
+        if (this.profile.unlockedZones.includes(id)) return false;
+        this.profile.unlockedZones.push(id);
+        return true;
+      },
+      markCompleted(kind, id) {
+        if (!this.profile.completed[kind].includes(id)) this.profile.completed[kind].push(id);
+        return true;
+      },
+      updateTownProgress() {}
+    };
+    if (Ok.getFlightQuestStatus(mockStudy).action !== 'flight_quest') {
+      fatal.push('okinawa-system.js: locked state must return flight_quest');
+    }
+    const uRes = Ok.completeFlightUnlock(mockStudy);
+    if (!uRes.ok || !uRes.newlyUnlocked || Ok.getFlightQuestStatus(mockStudy).action !== 'fast_travel') {
+      fatal.push('okinawa-system.js: Flight unlock transition failed');
+    }
+
+    // Pedestrian pool separation vs Shibuya, Harajuku, Asakusa, Kyoto, AND Osaka (18 ped + 4 bump)
+    const shibuyaJp = new Set();
+    for (const m of propsSrc.matchAll(/jp:\s*'([^']+)'/g)) shibuyaJp.add(m[1]);
+    const harajukuJp = new Set([...hjMeta.pedLines, ...hjMeta.bumpLines, ...hjMeta.cosplayPedLines].map((l) => l.jp));
+    const asakusaJp = new Set([...asMeta.pedLines, ...asMeta.bumpLines].map((l) => l.jp));
+    const kyotoJp = new Set([...kyMeta.pedLines, ...kyMeta.bumpLines].map((l) => l.jp));
+    const osakaJp = new Set([...osMeta.pedLines, ...osMeta.bumpLines].map((l) => l.jp));
+    if (meta.pedLines.length < 18 || meta.bumpLines.length < 4) {
+      fatal.push(`okinawa-system.js: pedestrian pool too small (ped=${meta.pedLines.length}, bump=${meta.bumpLines.length})`);
+    }
+    const seenOkJp = new Set();
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      if (seenOkJp.has(line.jp)) fatal.push(`okinawa-system.js: duplicate pedestrian line: ${line.jp}`);
+      seenOkJp.add(line.jp);
+      if (shibuyaJp.has(line.jp)) fatal.push(`okinawa-system.js: pedestrian line overlaps Shibuya pool: ${line.jp}`);
+      if (harajukuJp.has(line.jp)) fatal.push(`okinawa-system.js: pedestrian line overlaps Harajuku pool: ${line.jp}`);
+      if (asakusaJp.has(line.jp)) fatal.push(`okinawa-system.js: pedestrian line overlaps Asakusa pool: ${line.jp}`);
+      if (kyotoJp.has(line.jp)) fatal.push(`okinawa-system.js: pedestrian line overlaps Kyoto pool: ${line.jp}`);
+      if (osakaJp.has(line.jp)) fatal.push(`okinawa-system.js: pedestrian line overlaps Osaka pool: ${line.jp}`);
+      checkReading(line.pronunciation, `okinawa ${line.id}`);
+      if (!rubyAligns(line.jp, line.pronunciation)) {
+        fatal.push(`okinawa-system.js: pedestrian line ruby alignment fails: "${line.jp}" / "${line.pronunciation}"`);
+      }
+      if (!enSrc.includes(JSON.stringify(line.ko) + ':')) {
+        fatal.push(`locales/en.js: missing English translation for Okinawa ped line: ${line.ko}`);
+      }
+    }
+
+    // Coral Cave 12F dungeon connectivity, unique themes, boss, elevator, mpZone & return spawn
+    const okDngDef = D.getDungeonDef('okinawa');
+    if (!okDngDef || okDngDef.floorCount !== 12 || !okDngDef.boss || okDngDef.boss.finalBossId !== 'ryugu_coral_dragon') {
+      fatal.push('dungeon-system.js: Phase 5 okinawa Coral Cave definition incomplete');
+    }
+    const okThemes = new Set();
+    for (let f = 1; f <= 12; f++) {
+      const L = D.generateLayout(f, 'okinawa');
+      if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 5 okinawa ${f}F rooms ${L && L.rooms.length}`); continue; }
+      const seen = new Set(['6,11']);
+      const q = [[6, 11]];
+      while (q.length) {
+        const [x, y] = q.pop();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          seen.add(k); q.push([nx, ny]);
+        }
+      }
+      const carved = L.grid.filter(Boolean).length;
+      if (seen.size !== carved) fatal.push(`dungeon: Phase 5 okinawa ${f}F connectivity ${seen.size}/${carved}`);
+      if (L.edges.length < L.rooms.length) fatal.push(`dungeon: Phase 5 okinawa ${f}F missing loop edge`);
+      const th = D.themeForFloor(f, 'okinawa');
+      okThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
+      const via = D.spawnPosForFloor(f, { dungeonId: 'okinawa', viaElevator: true });
+      if ((f === 4 || f === 8 || f === 12) && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+        fatal.push(`dungeon: Phase 5 okinawa ${f}F elevator spawn invalid`);
+      }
+    }
+    if (okThemes.size !== 12) fatal.push(`dungeon: Phase 5 okinawa themes not unique ${okThemes.size}/12`);
+
+    const mpOk = Z.mpZoneFor('dungeon', { dungeonFloor: 4, dungeonId: 'okinawa' });
+    if (mpOk !== 'dungeon:okinawa' || !Z.isValidMpZone(mpOk)) {
+      fatal.push(`zone-registry.js: Phase 5 okinawa mpZone invalid (${mpOk})`);
+    }
+    const okRet = Ok.spawnFor('dungeon');
+    const dist = Math.hypot(okRet.x - Ok.CORAL_DUNGEON_ENTRANCE.x, okRet.z - Ok.CORAL_DUNGEON_ENTRANCE.z);
+    if (!(dist >= 3.5 && dist <= 6.5)) {
+      fatal.push(`okinawa-system.js: Phase 5 return spawn distance invalid (${dist})`);
+    }
+
+    for (const key of [
+      '오키나와 국제거리 · 슈리성 붉은 문 · 마키시 시장 & 에메랄드 해변',
+      '공항 카운터: 오키나와행 비행기 표 사기 · 탑승 수속',
+      '산호 동굴',
+      '산호 동굴 엘리베이터',
+      '오키나와 산호 동굴 입구로 귀환',
+      '12층 수호신 류구 산호룡'
+    ]) {
+      if (!enSrc.includes(JSON.stringify(key) + ':')) {
+        fatal.push(`locales/en.js: Phase 5 missing key ${key}`);
+      }
+    }
+  } catch (e) {
+    fatal.push(`okinawa: Phase 5 guard threw ${e && e.message}`);
+  } finally {
+    globalThis.window = savedWindow;
+    if (savedZones === undefined) delete globalThis.KotobaZones;
+    else globalThis.KotobaZones = savedZones;
+  }
+  console.log('Phase 5 Okinawa village, Airport flight quest & 12F Coral Cave dungeon guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
