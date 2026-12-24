@@ -8579,10 +8579,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('Phase 4 Osaka Dotonbori village, Hankyu/Keihan quest & 15F dungeon guard checked');
 }
 
-// Phase 5: Okinawa Village (city:okinawa), Airport Counter flight unlock quest &
-// Coral Cave (12F) dungeon guard.
-// Note: Okinawa voice lines use TTS fallback (audio: null / audioFiles: null)
-// until recorded, so unrecorded audio is intentionally NOT fatal here.
+// Phase 5: Okinawa Village (city:okinawa), Airport Counter flight unlock quest,
+// Coral Cave (12F) dungeon, and Okinawa voice audio wiring & MP3 guard.
 {
   const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
   const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
@@ -8851,6 +8849,67 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         fatal.push(`locales/en.js: Phase 5 missing key ${key}`);
       }
     }
+
+    // Okinawa voice audio wiring guard (50 lines: 18 ped + 4 bump + 24 custom lesson turns +
+    // 4 Airport Counter flight unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
+    let okAudioTotal = 0;
+    let okAudioLinked = 0;
+    const okMissingFiles = [];
+    const checkOkMp3 = (audioPath) => {
+      const fullPath = join(root, 'game', audioPath);
+      if (!existsSync(fullPath)) {
+        okMissingFiles.push(audioPath);
+        fatal.push(`okinawa-system.js: missing MP3 on disk: ${audioPath}`);
+      } else if (statSync(fullPath).size <= 2500) {
+        okMissingFiles.push(audioPath);
+        fatal.push(`okinawa-system.js: MP3 file too small (<=2500 bytes): ${audioPath}`);
+      }
+    };
+    for (const line of [...meta.pedLines, ...meta.bumpLines]) {
+      okAudioTotal++;
+      const expected = `assets/audio/okinawa/${line.id}.mp3`;
+      if (!line.audio) {
+        fatal.push(`okinawa-system.js: ${line.id} missing audio link (expected ${expected})`);
+      } else if (line.audio !== expected) {
+        fatal.push(`okinawa-system.js: ${line.id} audio link "${line.audio}" !== "${expected}"`);
+      } else {
+        okAudioLinked++;
+        checkOkMp3(line.audio);
+      }
+    }
+    const checkOkLessonAudio = (lesson, label) => {
+      const turns = Array.isArray(lesson && lesson.dialogue) ? lesson.dialogue : [];
+      if (!Array.isArray(lesson && lesson.audioFiles) || lesson.audioFiles.length !== turns.length) {
+        fatal.push(`okinawa-system.js: ${label} ${lesson && lesson.id} audioFiles length ${Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles.length : 'missing'} !== ${turns.length}`);
+      }
+      for (let i = 0; i < turns.length; i++) {
+        okAudioTotal++;
+        const expected = `assets/audio/okinawa/${lesson.id}_t${i + 1}.mp3`;
+        const audio = Array.isArray(lesson && lesson.audioFiles) ? lesson.audioFiles[i] : null;
+        if (!audio) {
+          fatal.push(`okinawa-system.js: ${label} ${lesson.id} turn ${i + 1} missing audio link (expected ${expected})`);
+        } else if (audio !== expected) {
+          fatal.push(`okinawa-system.js: ${label} ${lesson.id} turn ${i + 1} audio link "${audio}" !== "${expected}"`);
+        } else {
+          okAudioLinked++;
+          checkOkMp3(audio);
+        }
+      }
+    };
+    const seenOkLessons = new Set();
+    for (const npc of meta.npcs) {
+      const l = npc.customLesson;
+      if (!l || seenOkLessons.has(l.id)) continue;
+      seenOkLessons.add(l.id);
+      checkOkLessonAudio(l, 'custom lesson');
+    }
+    if (fq) {
+      checkOkLessonAudio(fq, 'Airport flight quest lesson');
+    }
+    if (okAudioTotal !== 50) {
+      fatal.push(`okinawa-system.js: expected 50 Okinawa voice lines (18 ped + 4 bump + 24 lesson turns + 4 Airport flight turns), got ${okAudioTotal}`);
+    }
+    console.log(`okinawa voices: ${okAudioLinked}/${okAudioTotal} audio links checked (${okAudioLinked - okMissingFiles.length}/${okAudioTotal} MP3s on disk)`);
   } catch (e) {
     fatal.push(`okinawa: Phase 5 guard threw ${e && e.message}`);
   } finally {

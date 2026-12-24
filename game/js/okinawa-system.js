@@ -16,7 +16,7 @@
 //     にふぇーでーびる + standard Japanese contrast quizzes; 4 role-matched keigo lessons)
 //   - 18 Okinawa-only pedestrian lines + 4 bump lines (zero overlap with all earlier zones)
 //   - Airport Counter Flight Ticket Unlock Quest (搭乗券/保安検査/搭乗口/窓側・通路側/預け荷物)
-//   - TTS fallback voices (audio: null / audioFiles: null)
+//   - Dedicated recorded Okinawa voices (18 ped + 4 bump + 8 custom lessons + Airport flight quest = 50 MP3s)
 //   - 0 new GLB files, canvas textures <= 512px, instanced repeating props <= 250 draw calls
 (function () {
   'use strict';
@@ -61,178 +61,183 @@
   const MARKET_COUNTER_POS = { x: 5.8, z: 17.0 };
 
   // 18 Dedicated Okinawa-only pedestrian chat lines (zero overlap with
-  // Shibuya, Harajuku, Asakusa, Kyoto, or Osaka pools; TTS fallback audio: null).
+  // Shibuya, Harajuku, Asakusa, Kyoto, or Osaka pools).
   const OKINAWA_PED_LINES = [
     {
       id: 'ok_ped_01',
       jp: 'はいさい！国際通りの海風、今日も気持ちいいね！',
       pronunciation: 'はいさい！こくさいどおりのうみかぜ、きょうもきもちいいね！',
       ko: '하이사이! 국제거리 바닷바람이 오늘도 기분 좋네!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_01.mp3'
     },
     {
       id: 'ok_ped_02',
       jp: 'めんそーれ！沖縄の青い海へようこそ！',
       pronunciation: 'めんそーれ！おきなわのあおいうみへようこそ！',
       ko: '멘소레! 오키나와의 푸른 바다에 오신 걸 환영해요!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_02.mp3'
     },
     {
       id: 'ok_ped_03',
       jp: 'にふぇーでーびる！親切に道を教えてくれてありがとう！',
       pronunciation: 'にふぇーでーびる！しんせつにみちをおしえてくれてありがとう！',
       ko: '니훼데비루! 친절하게 길을 알려 줘서 고마워요!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_03.mp3'
     },
     {
       id: 'ok_ped_04',
       jp: '首里城モチーフの赤い門、白い空にすごく映えるね！',
       pronunciation: 'しゅりじょうモチーフのあかいもん、しろいそらにすごくはえるね！',
       ko: '슈리성 모티프 붉은 문이 맑은 하늘에 정말 잘 어울리네!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_04.mp3'
     },
     {
       id: 'ok_ped_05',
       jp: '入り口のシーサー像、口を開けた方と閉じた方が一対なんだよ！',
       pronunciation: 'いりぐちのシーサーぞう、くちをあけたほうととじたほうがいっついなんだよ！',
       ko: '입구의 시사상은 입을 벌린 쪽과 다문 쪽이 한 쌍이야!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_05.mp3'
     },
     {
       id: 'ok_ped_06',
       jp: '牧志風の市場で、南国のマンゴーとパインを買おうかな！',
       pronunciation: 'まきしふうのいちばで、なんごくのマンゴーとパインをかおうかな！',
       ko: '마키시풍 시장에서 남국 망고랑 파인애플을 사 볼까!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_06.mp3'
     },
     {
       id: 'ok_ped_07',
       jp: '美らそば屋の沖縄そば、かつお出汁が優しくて最高だよ！',
       pronunciation: 'ちゅらそばやのおきなわそば、かつおだしがやさしくてさいこうだよ！',
       ko: '추라소바 가게의 오키나와 소바, 가쓰오 육수가 부드럽고 최고야!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_07.mp3'
     },
     {
       id: 'ok_ped_08',
       jp: '琉球ガラスのコップ、太陽の光に透けてエメラルド色だね！',
       pronunciation: 'りゅうきゅうガラスのコップ、たいようのひかりにすけてエメラルドいろだね！',
       ko: '류큐 유리컵이 햇빛에 비쳐서 에메랄드빛이네!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_08.mp3'
     },
     {
       id: 'ok_ped_09',
       jp: '三線の音色が聞こえると、島の時間がゆっくり流れる気がするよ。',
       pronunciation: 'さんしんのねいろがきこえると、しまのじかんがゆっくりながれるきがするよ。',
       ko: '산신 소리가 들리면 섬의 시간이 느긋하게 흐르는 기분이 들어.',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_09.mp3'
     },
     {
       id: 'ok_ped_10',
       jp: 'かりゆしシャツに着替えたら、気分もすっかり南国旅行だね！',
       pronunciation: 'かりゆしシャツにきがえたら、きぶんもすっかりなんごくりょこうだね！',
       ko: '카리유시 셔츠로 갈아입으니 기분도 완전히 남국 여행이네!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_10.mp3'
     },
     {
       id: 'ok_ped_11',
       jp: 'エメラルドの海が透き通っていて、浅瀬の珊瑚まで見えるよ！',
       pronunciation: 'エメラルドのうみがすきとおっていて、あさせのさんごまでみえるよ！',
       ko: '에메랄드 바다가 투명해서 얕은 곳의 산호까지 보여!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_11.mp3'
     },
     {
       id: 'ok_ped_12',
       jp: 'ヤシの木とブーゲンビリアの花が鮮やかで、写真映えするね！',
       pronunciation: 'ヤシのきとブーゲンビリアのはながあざやかで、しゃしんばえするね！',
       ko: '야자수랑 부겐빌레아 꽃이 선명해서 사진이 정말 잘 나오네!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_12.mp3'
     },
     {
       id: 'ok_ped_13',
       jp: '午後はダイビング体験に参加して、熱帯魚と一緒に泳ぐんだ！',
       pronunciation: 'ごごはダイビングたいけんにさんかして、ねったいぎょといっしょにおよぐんだ！',
       ko: '오후에는 다이빙 체험에 참가해서 열대어와 함께 헤엄칠 거야!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_13.mp3'
     },
     {
       id: 'ok_ped_14',
       jp: '砂浜の東側に、青い光が漏れる珊瑚洞窟の入り口があるらしいよ！',
       pronunciation: 'すなはまのひがしがわに、あおいひかりがもれるさんごどうくつのいりぐちがあるらしいよ！',
       ko: '모래사장 동쪽에 푸른 빛이 새어 나오는 산호 동굴 입구가 있대!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_14.mp3'
     },
     {
       id: 'ok_ped_15',
       jp: '飛行機の窓側の席から見た沖縄の島々、宝石みたいに綺麗だったよ！',
       pronunciation: 'ひこうきのまどがわのせきからみたおきなわのしまじま、ほうせきみたいにきれいだったよ！',
       ko: '비행기 창가 좌석에서 본 오키나와 섬들이 보석처럼 예뻤어!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_15.mp3'
     },
     {
       id: 'ok_ped_16',
       jp: 'ゴーヤーチャンプルーとタコライス、どっちも食べたくて迷うなあ！',
       pronunciation: 'ゴーヤーチャンプルーとタコライス、どっちもたべたくてまようなあ！',
       ko: '고야찬푸루랑 타코라이스, 둘 다 먹고 싶어서 고민되네!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_16.mp3'
     },
     {
       id: 'ok_ped_17',
       jp: '沖縄の日差しは強いから、帽子と水分補給を忘れないでね！',
       pronunciation: 'おきなわのひざしはつよいから、ぼうしとすいぶんほきゅうをわすれないでね！',
       ko: '오키나와 햇볕은 강하니까 모자랑 수분 보충을 잊지 마!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_17.mp3'
     },
     {
       id: 'ok_ped_18',
       jp: 'なんくるないさ！慌てずに海の景色をのんびり楽しもうよ！',
       pronunciation: 'なんくるないさ！あわてずにうみのけしきをのんびりたのしもうよ！',
       ko: '난쿠루나이사! 서두르지 말고 바다 풍경을 느긋하게 즐기자!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_ped_18.mp3'
     }
   ];
 
-  // 4 Okinawa-only pedestrian bump lines (zero overlap with all earlier zones; audio: null).
+  // 4 Okinawa-only pedestrian bump lines (zero overlap with all earlier zones).
   const OKINAWA_BUMP_LINES = [
     {
       id: 'ok_bump_01',
       jp: 'わっ、ごめんね！ヤシの木を見上げて歩いてたよ！',
       pronunciation: 'わっ、ごめんね！ヤシのきをみあげてあるいてたよ！',
       ko: '앗, 미안해! 야자수를 올려다보면서 걷고 있었어!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_bump_01.mp3'
     },
     {
       id: 'ok_bump_02',
       jp: 'おっと失礼！琉球ガラスのお土産、割れてないかな？',
       pronunciation: 'おっとしつれい！りゅうきゅうガラスのおみやげ、われてないかな？',
       ko: '어이쿠 실례했어요! 류큐 유리 기념품 안 깨졌을까요?',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_bump_02.mp3'
     },
     {
       id: 'ok_bump_03',
       jp: 'すみません！海風に気を取られてぶつかっちゃいました！',
       pronunciation: 'すみません！うみかぜにきをとられてぶつかっちゃいました！',
       ko: '죄송해요! 바닷바람에 정신이 팔려서 부딪혀 버렸네요!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_bump_03.mp3'
     },
     {
       id: 'ok_bump_04',
       jp: 'あわわ、ごめんなさい！ビーチサンダルが滑っちゃったよ！',
       pronunciation: 'あわわ、ごめんなさい！ビーチサンダルがすべっちゃったよ！',
       ko: '아이쿠, 죄송해요! 비치 샌들이 미끄러져 버렸네요!',
-      audio: null
+      audio: 'assets/audio/okinawa/ok_bump_04.mp3'
     }
   ];
 
   // Airport Counter Flight Ticket Unlock Quest Lesson (Osaka/Tokyo -> Okinawa Naha)
   // Covers required terms: 搭乗券, 保安検査, 搭乗口, 窓側, 通路側, 預け荷物.
-  // 4 turns + 2 quizzes, TTS fallback (audioFiles: null).
+  // 4 turns + 2 quizzes.
   const FLIGHT_TICKET_LESSON = {
     id: 'ok_quest_flight_ticket',
     completionKind: 'zoneLessons',
     title: '공항 카운터: 오키나와행 비행기 표 사기 · 탑승 수속',
     category: 'hospitality',
     level: 2,
-    audioFiles: null,
+    audioFiles: [
+      'assets/audio/okinawa/ok_quest_flight_ticket_t1.mp3',
+      'assets/audio/okinawa/ok_quest_flight_ticket_t2.mp3',
+      'assets/audio/okinawa/ok_quest_flight_ticket_t3.mp3',
+      'assets/audio/okinawa/ok_quest_flight_ticket_t4.mp3'
+    ],
     dialogue: [
       {
         speaker: '승객',
@@ -309,7 +314,11 @@
       title: '추라소바 가게: 오키나와 소바 주문과 めんそーれ',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_soba_mensore_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_soba_mensore_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_soba_mensore_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '오키나와 소바 주인',
@@ -360,7 +369,11 @@
       title: '마키시풍 시장: 남국 과일 흥정과 にふぇーでーびる',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_market_nifee_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_market_nifee_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_market_nifee_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '시장 상인',
@@ -411,7 +424,11 @@
       title: '에메랄드 해변: 다이빙 안전 수칙과 수중 수신호',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_diving_safety_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_diving_safety_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_diving_safety_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '다이빙 강사',
@@ -462,7 +479,11 @@
       title: '류큐 유리 공방: 여행 기념품과 美ら (ちゅら)',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_ryukyu_glass_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_ryukyu_glass_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_ryukyu_glass_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '류큐 유리 장인',
@@ -513,7 +534,11 @@
       title: '산신·시마우타당: 샤미센 연주와 인사 「はいさい」',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_sanshin_haisai_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_sanshin_haisai_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_sanshin_haisai_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '샤미센 연주자',
@@ -564,7 +589,11 @@
       title: '카리유시 의상점: 남국 셔츠 시착과 여행 쇼핑',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_kariyushi_shop_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_kariyushi_shop_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_kariyushi_shop_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '카리유시 점원',
@@ -615,7 +644,11 @@
       title: '산호 식당: 고야찬푸루·타코라이스 추천과 계산',
       category: 'hospitality',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_island_diner_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_island_diner_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_island_diner_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '섬 식당 요리사',
@@ -671,7 +704,11 @@
       title: '에메랄드 해변: 여행 회화와 なんくるないさ',
       category: 'social',
       level: 2,
-      audioFiles: null,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_beach_nankuru_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_beach_nankuru_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_beach_nankuru_t3.mp3'
+      ],
       dialogue: [
         {
           speaker: '해변 가이드',
