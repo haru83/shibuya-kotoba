@@ -12,6 +12,8 @@
   const DUNGEON_ENTRANCE = { x: 0, z: -50 };
   const SHIBUYA_GATE = { x: 0, z: 53 };
   const HARAJUKU_GATE = { x: 52, z: 6 };
+  const ASAKUSA_ROAD_GATE = { x: 16, z: 50 };
+  const KAIDO_ROAD_GATE = { x: -50, z: 8 };
 
   // Sculpted mossy hillocks (real 3D elevation & terrain silhouette) —
   // shared by scene build and solid elliptical collision helpers.
@@ -37,6 +39,8 @@
   function spawnFor(from) {
     if (from === 'dungeon') return { x: DUNGEON_ENTRANCE.x, z: DUNGEON_ENTRANCE.z + 5, yaw: 0 };
     if (from === 'harajuku') return { x: HARAJUKU_GATE.x - 5, z: HARAJUKU_GATE.z, yaw: -Math.PI / 2 };
+    if (from === 'road_asakusa') return { x: ASAKUSA_ROAD_GATE.x, z: ASAKUSA_ROAD_GATE.z - 5, yaw: Math.PI };
+    if (from === 'road_kaido') return { x: KAIDO_ROAD_GATE.x + 5, z: KAIDO_ROAD_GATE.z, yaw: Math.PI / 2 };
     return { x: SHIBUYA_GATE.x, z: SHIBUYA_GATE.z - 5, yaw: Math.PI };
   }
 
@@ -134,10 +138,12 @@
       [[0, 34], [-14, 34], [-22, 30], [-30, 16], [-34, 0], [-34, -28], [-18, -38], [0, -40]],
       // Central Sacred Tree -> East Bridge 1 -> East Pond Meadow -> East Bridge 2 -> NE Pavilion -> North Sanctuary
       [[0, 24], [18, 24], [38, 24], [44, 6], [42, -14], [24, -14], [34, -28], [16, -42], [0, -44]],
-      // Central East-West Connector
-      [[-32, 8], [-14, 8], [0, 8], [16, 8]],
+      // Central East-West Connector + Cycle 318 West Kaido extension
+      [[-53, 8], [-32, 8], [-14, 8], [0, 8], [16, 8]],
       // Phase 1: East Forest Path -> Harajuku Walking Gate
-      [[44, 6], [53, 6]]
+      [[44, 6], [53, 6]],
+      // Cycle 318: South-East Riverbank Path -> Asakusa Road Gate
+      [[0, 48], [16, 50]]
     ];
     for (const tr of trails) {
       drawTrail(tr, 5.2, '#d5c7a3');
@@ -172,6 +178,17 @@
     ctx.fillStyle = '#f6dfe7';
     ctx.beginPath(); ctx.arc(toPx(HARAJUKU_GATE.x), toPx(HARAJUKU_GATE.z), 6.2 * sc, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#d89ab0';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Cycle 318: Asakusa Riverbank Road & Old Kaido Road forecourts
+    ctx.fillStyle = '#fde6dc';
+    ctx.beginPath(); ctx.arc(toPx(ASAKUSA_ROAD_GATE.x), toPx(ASAKUSA_ROAD_GATE.z), 5.6 * sc, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#c83e2b';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#efe5cf';
+    ctx.beginPath(); ctx.arc(toPx(KAIDO_ROAD_GATE.x), toPx(KAIDO_ROAD_GATE.z), 5.8 * sc, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7c5a3c';
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -917,6 +934,7 @@
       const tz = Math.sin(a) * dist;
       if (Math.abs(tx) < 7.5 && (tz > 50 || tz < -50)) continue;
       if (tx > 50 && Math.abs(tz - HARAJUKU_GATE.z) < 8.5) continue;
+      if (tx < -50 && Math.abs(tz - KAIDO_ROAD_GATE.z) < 8.5) continue;
       group.add(makeLushTree(tx, tz, treeKinds[i % treeKinds.length], 1.1 + (i % 4) * 0.16, grad));
     }
 
@@ -1094,6 +1112,121 @@
       }
     });
     portals.push(pHarajuku);
+
+    // Cycle 318: South-East Riverbank Trail Gate -> Asakusa Road (16, 50)
+    makePad(ASAKUSA_ROAD_GATE.x, ASAKUSA_ROAD_GATE.z, 0xc83e2b, 2.5);
+    {
+      const arch = new THREE.Group();
+      arch.position.set(ASAKUSA_ROAD_GATE.x, 0, ASAKUSA_ROAD_GATE.z + 1.8);
+      const redMat = Toon.toonMat(0xc83e2b);
+      const goldMat = Toon.toonMat(0xeab308);
+      for (const sx of [-2.2, 2.2]) {
+        const post = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.26, 4.1, 8), 0xc83e2b, {}, 1.04);
+        post.position.set(sx, 2.05, 0);
+        arch.add(post);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.58, 0.5), redMat);
+      beam.position.set(0, 4.1, 0);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 0.58), goldMat);
+      trim.position.set(0, 4.44, 0);
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 256;
+      signCanvas.height = 96;
+      const sctx = signCanvas.getContext('2d');
+      sctx.fillStyle = '#fff5ea';
+      sctx.fillRect(0, 0, 256, 96);
+      sctx.strokeStyle = '#c83e2b';
+      sctx.lineWidth = 6;
+      sctx.strokeRect(4, 4, 248, 88);
+      sctx.fillStyle = '#991b1b';
+      sctx.font = 'bold 30px sans-serif';
+      sctx.textAlign = 'center';
+      sctx.fillText('隅田川 · 浅草道', 128, 46);
+      sctx.fillStyle = '#0369a1';
+      sctx.font = 'bold 19px sans-serif';
+      sctx.fillText('ASAKUSA ROAD →', 128, 76);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.colorSpace = THREE.SRGBColorSpace;
+      const signBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.9, 1.35),
+        new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+      );
+      signBoard.position.set(0, 3.65, -0.34);
+      arch.add(beam, trim, signBoard);
+      group.add(arch);
+      colliders.push({ x: ASAKUSA_ROAD_GATE.x - 2.2, z: ASAKUSA_ROAD_GATE.z + 1.8, r: 0.65 });
+      colliders.push({ x: ASAKUSA_ROAD_GATE.x + 2.2, z: ASAKUSA_ROAD_GATE.z + 1.8, r: 0.65 });
+    }
+    const pRoadAsakusa = {
+      id: 'enter_road_asakusa', x: ASAKUSA_ROAD_GATE.x, z: ASAKUSA_ROAD_GATE.z, r: 4.2,
+      jpLabel: '浅草道', subLabel: '아사쿠사 강변길',
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('map')}</span><span class="nb-name">隅田川遊歩道 (아사쿠사 가는 길)</span><span class="nb-title">강변 산책로 · 도보 이동</span>`)
+    };
+    pRoadAsakusa.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'outskirts_portal', portal: pRoadAsakusa });
+      }
+    });
+    portals.push(pRoadAsakusa);
+
+    // Cycle 318: West Old Kaido Highway Gate -> Kyoto / Osaka / Okinawa Port (-50, +8)
+    makePad(KAIDO_ROAD_GATE.x, KAIDO_ROAD_GATE.z, 0x7c5a3c, 2.6);
+    {
+      const arch = new THREE.Group();
+      arch.position.set(KAIDO_ROAD_GATE.x - 1.8, 0, KAIDO_ROAD_GATE.z);
+      const woodMat = Toon.toonMat(0x5c3d28);
+      const mossMat = Toon.toonMat(0x4a7c59);
+      for (const sz of [-2.4, 2.4]) {
+        const post = Toon.makeOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.28, 4.3, 8), 0x5c3d28, {}, 1.04);
+        post.position.set(0, 2.15, sz);
+        arch.add(post);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 5.8), woodMat);
+      beam.position.set(0, 4.25, 0);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 6.2), mossMat);
+      roof.position.set(0, 4.65, 0);
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 256;
+      signCanvas.height = 96;
+      const sctx = signCanvas.getContext('2d');
+      sctx.fillStyle = '#f8f0df';
+      sctx.fillRect(0, 0, 256, 96);
+      sctx.strokeStyle = '#6b4c35';
+      sctx.lineWidth = 6;
+      sctx.strokeRect(4, 4, 248, 88);
+      sctx.fillStyle = '#3f2a1d';
+      sctx.font = 'bold 30px sans-serif';
+      sctx.textAlign = 'center';
+      sctx.fillText('旧街道 · 京都大阪', 128, 46);
+      sctx.fillStyle = '#2d6a4f';
+      sctx.font = 'bold 18px sans-serif';
+      sctx.fillText('← KYOTO · OSAKA · PORT', 128, 76);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.colorSpace = THREE.SRGBColorSpace;
+      const signBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.2, 1.45),
+        new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+      );
+      signBoard.position.set(0.34, 3.7, 0);
+      signBoard.rotation.y = Math.PI / 2;
+      arch.add(beam, roof, signBoard);
+      group.add(arch);
+      colliders.push({ x: KAIDO_ROAD_GATE.x - 1.8, z: KAIDO_ROAD_GATE.z - 2.4, r: 0.7 });
+      colliders.push({ x: KAIDO_ROAD_GATE.x - 1.8, z: KAIDO_ROAD_GATE.z + 2.4, r: 0.7 });
+    }
+    const pRoadKaido = {
+      id: 'enter_road_kaido', x: KAIDO_ROAD_GATE.x, z: KAIDO_ROAD_GATE.z, r: 4.2,
+      jpLabel: '旧街道', subLabel: '교토·오사카 옛 가도',
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('compass')}</span><span class="nb-name">東海道・旧街道 (교토·오사카·항구 길)</span><span class="nb-title">옛 가도 · 도보 이동</span>`)
+    };
+    pRoadKaido.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'outskirts_portal', portal: pRoadKaido });
+      }
+    });
+    portals.push(pRoadKaido);
 
     // 9b. Cycle 13: landmark destinations (stamp rally). The visuals
     // already existed as decoration; now each is a place to go, with a
@@ -2195,6 +2328,8 @@
     spawnFor,
     DUNGEON_ENTRANCE,
     HARAJUKU_GATE,
+    ASAKUSA_ROAD_GATE,
+    KAIDO_ROAD_GATE,
     getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND })
   };
 })();

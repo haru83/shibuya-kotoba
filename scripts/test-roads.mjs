@@ -1,0 +1,377 @@
+#!/usr/bin/env node
+// Cycle 318 standalone Node stub test for Roads to Villages (마을로 가는 길):
+// verifies zone registration (field:<id>), legacy save migration compatibility,
+// unlock gate blocking/allowing with quest location guidance, bidirectional portal
+// graph & spawns across outskirts/roads/villages, Okinawa port ferry boat & pier
+// collision, mock-THREE draw-call budgets (<= 140), and English i18n coverage.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const zoneSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+const studySrc = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+const roadsSrc = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+const outSrc = readFileSync(join(root, 'game', 'js', 'outskirts-system.js'), 'utf8');
+const asSrc = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+const kySrc = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+const osSrc = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
+const okSrc = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
+const gameSrc = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+const enSrc = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+
+class MockVec3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  setScalar(s) { this.x = s; this.y = s; this.z = s; return this; }
+}
+class MockObj {
+  constructor() {
+    this.children = [];
+    this.position = new MockVec3();
+    this.rotation = new MockVec3();
+    this.scale = new MockVec3(1, 1, 1);
+    this.matrix = {};
+    this.visible = true;
+  }
+  add(...items) { this.children.push(...items); return this; }
+  remove(item) { const i = this.children.indexOf(item); if (i >= 0) this.children.splice(i, 1); }
+  clone() { return new MockObj(); }
+  updateMatrix() {}
+  traverse(fn) { fn(this); for (const c of this.children) if (c && c.traverse) c.traverse(fn); }
+}
+class MockMesh extends MockObj {
+  constructor(geo, mat) { super(); this.geometry = geo; this.material = mat; this.isMesh = true; }
+  clone() { return new MockMesh(this.geometry, this.material); }
+}
+class MockInstancedMesh extends MockObj {
+  constructor(geo, mat, count) {
+    super();
+    this.geometry = geo; this.material = mat; this.count = count;
+    this.isInstancedMesh = true;
+    this.instanceMatrix = { needsUpdate: false };
+    this.instanceColor = { needsUpdate: false };
+  }
+  setMatrixAt() {}
+  setColorAt() {}
+}
+class MockPoints extends MockObj {
+  constructor(geo, mat) { super(); this.geometry = geo; this.material = mat; this.isPoints = true; }
+}
+class MockGeo {
+  constructor() { this.attributes = {}; }
+  setAttribute(name, attr) { this.attributes[name] = attr; }
+}
+const mockCtx = {
+  fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', font: '', textAlign: '',
+  fillRect() {}, strokeRect() {}, clearRect() {}, drawImage() {},
+  beginPath() {}, closePath() {}, arc() {}, fill() {}, stroke() {},
+  moveTo() {}, lineTo() {}, fillText() {}, save() {}, restore() {}, translate() {}, rotate() {},
+  createRadialGradient: () => ({ addColorStop() {} })
+};
+const mockEl = () => ({
+  style: {}, className: '', innerHTML: '', width: 0, height: 0,
+  children: [], parentNode: null,
+  appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+  removeChild(c) {
+    const idx = this.children.indexOf(c);
+    if (idx >= 0) this.children.splice(idx, 1);
+    c.parentNode = null;
+  },
+  addEventListener() {},
+  getContext: () => mockCtx,
+  classList: { toggle() {} }
+});
+
+const storage = new Map();
+const localStorageStub = {
+  getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+  setItem: (k, v) => { storage.set(k, String(v)); },
+  removeItem: (k) => { storage.delete(k); }
+};
+
+globalThis.document = { createElement: () => mockEl() };
+globalThis.localStorage = localStorageStub;
+globalThis.CustomEvent = class CustomEvent {
+  constructor(type, init) { this.type = type; this.detail = init ? init.detail : null; }
+};
+globalThis.window = {
+  localStorage: localStorageStub,
+  addEventListener() {},
+  removeEventListener() {},
+  dispatchEvent() {},
+  THREE: {
+    Group: MockObj,
+    Object3D: MockObj,
+    Mesh: MockMesh,
+    InstancedMesh: MockInstancedMesh,
+    Points: MockPoints,
+    Color: class { setHex() { return this; } },
+    Vector3: MockVec3,
+    BufferGeometry: MockGeo,
+    BufferAttribute: class { constructor(array) { this.array = array; this.needsUpdate = false; } },
+    PlaneGeometry: MockGeo,
+    BoxGeometry: MockGeo,
+    CylinderGeometry: MockGeo,
+    SphereGeometry: MockGeo,
+    ConeGeometry: MockGeo,
+    TorusGeometry: MockGeo,
+    CircleGeometry: MockGeo,
+    RingGeometry: MockGeo,
+    OctahedronGeometry: MockGeo,
+    DodecahedronGeometry: MockGeo,
+    CapsuleGeometry: MockGeo,
+    MeshToonMaterial: class {},
+    MeshBasicMaterial: class {},
+    PointsMaterial: class {},
+    CanvasTexture: class { constructor() { this.colorSpace = ''; } },
+    DoubleSide: 2,
+    SRGBColorSpace: 'srgb'
+  },
+  KotobaToon: {
+    getToonGradient: () => ({}),
+    toonMat: () => ({}),
+    makeContactShadow: () => new MockMesh(new MockGeo(), {}),
+    addOutline: (m) => { const o = new MockMesh(m.geometry, {}); m.add(o); return o; },
+    makeOutlinedMesh: (geo) => { const m = new MockMesh(geo, {}); m.add(new MockMesh(geo, {})); return m; }
+  },
+  KotobaRpgData: { ITEMS: {}, MONSTERS: {}, STAMP_SPOTS: [] }
+};
+
+// Load modules in browser order
+new Function('window', enSrc)(globalThis.window);
+new Function('window', zoneSrc)(globalThis.window);
+new Function('window', studySrc)(globalThis.window);
+new Function('window', roadsSrc)(globalThis.window);
+new Function('window', outSrc)(globalThis.window);
+new Function('window', asSrc)(globalThis.window);
+new Function('window', kySrc)(globalThis.window);
+new Function('window', osSrc)(globalThis.window);
+new Function('window', okSrc)(globalThis.window);
+
+const Zones = globalThis.window.KotobaZones;
+const Study = globalThis.window.KotobaStudy;
+const Roads = globalThis.window.ShibuyaRoads;
+const Out = globalThis.window.ShibuyaOutskirts;
+const As = globalThis.window.ShibuyaAsakusa;
+const Ky = globalThis.window.ShibuyaKyoto;
+const Os = globalThis.window.ShibuyaOsaka;
+const Ok = globalThis.window.ShibuyaOkinawa;
+const enPack = globalThis.window.KotobaLocales && globalThis.window.KotobaLocales.en;
+
+assert.ok(Zones && Study && Roads && Out && As && Ky && Os && Ok && enPack, 'All required modules should mount');
+
+// ---------------------------------------------------------------------------
+// 1. ROAD ZONE REGISTRATION & MP_ZONE FORMAT
+// ---------------------------------------------------------------------------
+for (const roadId of ['road_asakusa', 'road_kaido', 'road_okinawa_port']) {
+  const def = Zones.get(roadId);
+  assert.ok(def, `${roadId} must be registered in KotobaZones`);
+  assert.equal(def.kind, 'field', `${roadId} must have kind 'field'`);
+  assert.equal(def.playable, true, `${roadId} must be playable`);
+  assert.equal(def.sessionPersist, true, `${roadId} must persist session`);
+  assert.equal(def.unlockByDefault, true, `${roadId} must be walkable by default`);
+  assert.equal(def.townId, 'shibuya', `${roadId} must keep townId 'shibuya' so walking a road does not unlock destination town`);
+  assert.equal(def.mpZone, `field:${roadId}`, `${roadId} mpZone must follow field:<id> format`);
+  assert.ok(Zones.MP_ZONE_RE.test(def.mpZone), `${roadId} mpZone must match MP_ZONE_RE`);
+  assert.equal(def.loader.module, 'roads');
+  assert.equal(def.loader.global, 'ShibuyaRoads');
+  assert.equal(def.loader.src, 'js/roads-system.js');
+  assert.equal(def.group.key, roadId);
+  assert.equal(def.group.clear.global, 'ShibuyaRoads');
+  assert.equal(def.group.clear.method, 'clear');
+
+  const plan = Zones.resolveZoneTransition(roadId, {});
+  assert.ok(plan, `resolveZoneTransition must succeed for ${roadId}`);
+  assert.equal(plan.mpZone, `field:${roadId}`);
+  assert.equal(plan.visibleGroupKey, roadId);
+}
+
+// ---------------------------------------------------------------------------
+// 2. LEGACY SAVE MIGRATION COMPATIBILITY
+// ---------------------------------------------------------------------------
+const legacySave = {
+  xp: 1800,
+  yen: 6500,
+  stamps: 9,
+  completed: { keigo: ['greeting-boss'], zoneLessons: [], diaries: [], quotes: [], grammar: [], idioms: [] }
+};
+storage.set('kotoba_shibuya_profile_v1', JSON.stringify(legacySave));
+new Function('window', studySrc)(globalThis.window);
+const StudyMigrated = globalThis.window.KotobaStudy;
+assert.equal(StudyMigrated.profile.xp, 1800, 'legacy XP preserved');
+assert.equal(StudyMigrated.isZoneUnlocked('road_asakusa'), true, 'road_asakusa unlocked on migrated save');
+assert.equal(StudyMigrated.isZoneUnlocked('road_kaido'), true, 'road_kaido unlocked on migrated save');
+assert.equal(StudyMigrated.isZoneUnlocked('road_okinawa_port'), true, 'road_okinawa_port unlocked on migrated save');
+for (const lockedTown of ['asakusa', 'kyoto', 'osaka', 'okinawa']) {
+  assert.equal(StudyMigrated.isZoneUnlocked(lockedTown), false, `legacy save must keep ${lockedTown} locked`);
+}
+
+// ---------------------------------------------------------------------------
+// 3. UNLOCK GATE LOGIC (LOCKED -> BLOCKED WITH QUEST GUIDANCE; UNLOCKED -> ALLOWED)
+// ---------------------------------------------------------------------------
+const expectedLocations = {
+  asakusa: '시부야역 긴자선 키오스크',
+  kyoto: '시부야역 신칸센 매표기',
+  osaka: '교토역 한큐·게이한 매표기',
+  okinawa: '오사카역 공항 카운터'
+};
+
+// Open zones are never blocked
+assert.equal(Roads.evaluateUnlockGate('outskirts', StudyMigrated).allowed, true);
+assert.equal(Roads.evaluateUnlockGate('road_kaido', StudyMigrated).allowed, true);
+assert.equal(Roads.evaluateUnlockGate('road_okinawa_port', StudyMigrated).allowed, true);
+
+for (const [townId, locText] of Object.entries(expectedLocations)) {
+  const blocked = Roads.evaluateUnlockGate(townId, StudyMigrated);
+  assert.equal(blocked.allowed, false, `${townId} must be blocked when locked`);
+  assert.ok(blocked.message && blocked.message.includes(locText),
+    `${townId} locked message must mention '${locText}', got: ${blocked.message}`);
+  assert.equal(blocked.questLocationKo, locText);
+
+  // Unlock via Study and confirm passage opens
+  StudyMigrated.unlockZone(townId);
+  const allowed = Roads.evaluateUnlockGate(townId, StudyMigrated);
+  assert.equal(allowed.allowed, true, `${townId} must allow passage once unlocked in unlockedZones`);
+}
+
+// Reset study to fresh locked state for scene verification
+storage.clear();
+new Function('window', studySrc)(globalThis.window);
+const StudyLocked = globalThis.window.KotobaStudy;
+
+// ---------------------------------------------------------------------------
+// 4. SCENE BUILD, PORTALS, DRAW-CALL BUDGET, COLLISION & BIDIRECTIONAL GRAPH
+// ---------------------------------------------------------------------------
+const fxLayer = mockEl();
+const roadPortalMap = {};
+const roadStats = {};
+
+for (const roadId of Roads.ROAD_IDS) {
+  const grp = new MockObj();
+  const res = Roads.enter(grp, fxLayer, { zoneId: roadId, from: 'outskirts' });
+  assert.ok(res && res.spawnPos && Number.isFinite(res.spawnPos.x) && Number.isFinite(res.spawnPos.z),
+    `${roadId} enter() must return finite spawnPos`);
+
+  const stats = Roads.getStats();
+  roadStats[roadId] = stats;
+  assert.equal(stats.glbBytes, 0, `${roadId} must use 0 GLB bytes`);
+  assert.ok(stats.maxTexturePx <= 512, `${roadId} textures must be <= 512px`);
+  assert.ok(stats.approxDrawCalls <= 140,
+    `${roadId} draw calls (${stats.approxDrawCalls}) must stay <= 140 (well below town budgets)`);
+
+  const portals = Roads.getPortals();
+  roadPortalMap[roadId] = portals;
+  assert.ok(portals.length >= 2, `${roadId} must have at least 2 portals`);
+
+  // Verify update() detects nearest portal when standing right on it
+  const p0 = portals[0];
+  const upd = Roads.update(0.016, 1.0, { x: p0.x, z: p0.z }, { x: p0.x + 1, z: p0.z }, () => ({ visible: true, x: 100, y: 100 }));
+  assert.ok(upd.nearest && upd.nearest.kind === 'zone_portal' && upd.nearest.portal.id === p0.id,
+    `${roadId} update() must surface nearest portal ${p0.id}`);
+
+  // Verify refreshUnlockStates updates locked label -> unlocked label
+  const gated = portals.find((p) => p.requiresUnlock);
+  if (gated) {
+    Roads.refreshUnlockStates(StudyLocked);
+    assert.ok(gated.labelEl.innerHTML.includes('🔒'), `${gated.id} badge should show lock while locked`);
+    StudyLocked.unlockZone(gated.requiresUnlock);
+    Roads.refreshUnlockStates(StudyLocked);
+    assert.ok(!gated.labelEl.innerHTML.includes('🔒'), `${gated.id} badge should clear lock once unlocked`);
+  }
+
+  // Verify minimap draw does not throw
+  Roads.drawMinimap(mockCtx, 144, 144, { x: res.spawnPos.x, z: res.spawnPos.z }, 0);
+
+  // Verify ocean water collision on Okinawa Port keeps player off deep water
+  if (roadId === 'road_okinawa_port') {
+    const clamped = Roads.resolveCollision(16, -32);
+    assert.ok(clamped.z >= -17.6 || Math.abs(clamped.x) <= 5.2,
+      `Okinawa Port water collision must keep player on land/pier, got (${clamped.x}, ${clamped.z})`);
+    const onPier = Roads.resolveCollision(0, -40);
+    assert.equal(onPier.x, 0);
+    assert.equal(onPier.z, -40);
+  }
+
+  Roads.clear(grp);
+  assert.equal(grp.children.length, 0, `${roadId} clear() must remove all meshes`);
+}
+
+// Verify specific portals in each road zone
+const asakusaRoadTargets = roadPortalMap.road_asakusa.map((p) => p.targetZone);
+assert.ok(asakusaRoadTargets.includes('outskirts'), 'road_asakusa must connect back to outskirts');
+assert.ok(asakusaRoadTargets.includes('asakusa'), 'road_asakusa must connect to asakusa');
+assert.equal(roadPortalMap.road_asakusa.find((p) => p.targetZone === 'asakusa').requiresUnlock, 'asakusa');
+
+const kaidoTargets = roadPortalMap.road_kaido.map((p) => p.targetZone);
+assert.ok(kaidoTargets.includes('outskirts'), 'road_kaido must connect back to outskirts');
+assert.ok(kaidoTargets.includes('kyoto'), 'road_kaido must connect to kyoto');
+assert.ok(kaidoTargets.includes('osaka'), 'road_kaido must connect to osaka');
+assert.ok(kaidoTargets.includes('road_okinawa_port'), 'road_kaido must connect to road_okinawa_port');
+assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'kyoto').requiresUnlock, 'kyoto');
+assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'osaka').requiresUnlock, 'osaka');
+
+const portTargets = roadPortalMap.road_okinawa_port.map((p) => p.targetZone);
+assert.ok(portTargets.includes('okinawa'), 'road_okinawa_port must connect to okinawa');
+assert.ok(portTargets.includes('osaka'), 'road_okinawa_port must connect back to osaka');
+assert.ok(portTargets.includes('road_kaido'), 'road_okinawa_port must connect back to road_kaido');
+const boatPortal = roadPortalMap.road_okinawa_port.find((p) => p.targetZone === 'okinawa');
+assert.equal(boatPortal.isBoat, true, 'Okinawa harbor portal must be the ferry boat');
+assert.equal(boatPortal.requiresUnlock, 'okinawa', 'Okinawa ferry boat must enforce okinawa unlock');
+assert.equal(roadPortalMap.road_okinawa_port.find((p) => p.targetZone === 'osaka').requiresUnlock, 'osaka',
+  'Okinawa port -> Osaka gate must enforce osaka unlock (no bypass from kaido)');
+
+// Verify bidirectional return spawns & exports on outskirts + all 4 villages
+assert.ok(Out.ASAKUSA_ROAD_GATE && Out.KAIDO_ROAD_GATE, 'outskirts must expose road gates');
+assert.notEqual(Out.spawnFor('road_asakusa').x, Out.spawnFor('shibuya').x, 'outskirts spawnFor(road_asakusa) must land at Asakusa road gate');
+assert.notEqual(Out.spawnFor('road_kaido').x, Out.spawnFor('shibuya').x, 'outskirts spawnFor(road_kaido) must land at Kaido road gate');
+
+assert.ok(As.RIVER_ROAD_EXIT && typeof As.spawnFor === 'function', 'asakusa must expose RIVER_ROAD_EXIT and spawnFor');
+assert.notEqual(As.spawnFor('road_asakusa').x, As.spawnFor('world').x, 'asakusa spawnFor(road_asakusa) must land at riverbank road exit');
+
+assert.ok(Ky.KAIDO_ROAD_EXIT, 'kyoto must expose KAIDO_ROAD_EXIT');
+assert.notEqual(Ky.spawnFor('road_kaido').x, Ky.spawnFor('world').x, 'kyoto spawnFor(road_kaido) must land at kaido exit');
+
+assert.ok(Os.KAIDO_ROAD_EXIT && Os.PORT_ROAD_EXIT, 'osaka must expose KAIDO_ROAD_EXIT and PORT_ROAD_EXIT');
+assert.notEqual(Os.spawnFor('road_kaido').x, Os.spawnFor('world').x);
+assert.notEqual(Os.spawnFor('road_okinawa_port').x, Os.spawnFor('world').x);
+
+assert.ok(Ok.PIER_BOAT_EXIT, 'okinawa must expose PIER_BOAT_EXIT');
+assert.ok(Ok.spawnFor('road_okinawa_port').z < -30, 'okinawa spawnFor(road_okinawa_port) must land on beach pier');
+
+// Verify every declared connection in ROAD_CONNECTIONS has valid spawns on both ends
+for (const edge of Roads.ROAD_CONNECTIONS) {
+  assert.ok(edge.from && edge.to && edge.portalId && edge.returnPortalId, 'ROAD_CONNECTIONS edge complete');
+  if (Roads.ROAD_IDS.includes(edge.to)) {
+    const sp = Roads.spawnFor(edge.to, edge.from);
+    assert.ok(Number.isFinite(sp.x) && Number.isFinite(sp.z), `spawnFor(${edge.to}, ${edge.from}) finite`);
+  }
+  if (Roads.ROAD_IDS.includes(edge.from)) {
+    const sp = Roads.spawnFor(edge.from, edge.to);
+    assert.ok(Number.isFinite(sp.x) && Number.isFinite(sp.z), `spawnFor(${edge.from}, ${edge.to}) finite`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. GAME.JS WIRING & ENGLISH I18N COVERAGE
+// ---------------------------------------------------------------------------
+assert.ok(gameSrc.includes('{ ...o, zoneId: def.id }'), 'game.js enterZone must pass zoneId to zone system');
+assert.ok(gameSrc.includes('it.portal.requiresUnlock'), 'game.js must enforce portal requiresUnlock gate');
+assert.ok(gameSrc.includes('ShibuyaRoads.evaluateUnlockGate'), 'game.js must delegate unlock gate check to ShibuyaRoads');
+assert.ok(gameSrc.includes("enterZone('road_asakusa'"), 'game.js must dispatch outskirts -> road_asakusa');
+assert.ok(gameSrc.includes("enterZone('road_kaido'"), 'game.js must dispatch outskirts -> road_kaido');
+
+for (const gate of Object.values(Roads.UNLOCK_GATES)) {
+  assert.ok(enPack[gate.lockedToast], `Missing English i18n for lockedToast of ${gate.zoneId}`);
+  assert.ok(enPack[gate.lockedSubLabel], `Missing English i18n for lockedSubLabel of ${gate.zoneId}`);
+}
+for (const roadId of Roads.ROAD_IDS) {
+  const def = Zones.get(roadId);
+  assert.ok(enPack[def.hud.questLabel], `Missing English i18n for ${roadId} questLabel`);
+  assert.ok(enPack[def.hud.photoLabel], `Missing English i18n for ${roadId} photoLabel`);
+  assert.ok(enPack[def.hud.defaultToast], `Missing English i18n for ${roadId} defaultToast`);
+}
+
+console.log('test-roads: PASS');
+console.log('road scene stats:', JSON.stringify(roadStats));

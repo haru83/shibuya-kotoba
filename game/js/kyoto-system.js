@@ -30,6 +30,8 @@
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
   const OSAKA_TICKET_POS = { x: -7.6, z: 43.2 };
   const OSAKA_RETURN_SPAWN = { x: -5.4, z: 39.8, yaw: Math.PI };
+  const KAIDO_ROAD_EXIT = { x: 12.5, z: 43.0 };
+  const KAIDO_ROAD_SPAWN = { x: 10.5, z: 40.2, yaw: Math.PI };
   // Cycle 311: Fushimi Underground Corridor 15F dungeon entrance at north end of Senbon Torii tunnel
   const FUSHIMI_DUNGEON_ENTRANCE = { x: 0, z: -55.0 };
   const FUSHIMI_DUNGEON_RETURN = { x: 0, z: -50.0, yaw: 0 };
@@ -40,6 +42,9 @@
     }
     if (from === 'osaka') {
       return { x: OSAKA_RETURN_SPAWN.x, z: OSAKA_RETURN_SPAWN.z, yaw: OSAKA_RETURN_SPAWN.yaw };
+    }
+    if (from === 'road_kaido') {
+      return { x: KAIDO_ROAD_SPAWN.x, z: KAIDO_ROAD_SPAWN.z, yaw: KAIDO_ROAD_SPAWN.yaw };
     }
     return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
   }
@@ -2053,6 +2058,43 @@
     });
     portals.push(pShibuya);
 
+    // 4a-2. Cycle 318: Old Kaido Road return entrance (2 draw calls -> stays <= 260 budget)
+    const kaidoRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.9, 2.3, 24),
+      new THREE.MeshBasicMaterial({ color: 0xe6a95b, side: THREE.DoubleSide })
+    );
+    kaidoRing.rotation.x = -Math.PI / 2;
+    kaidoRing.position.set(KAIDO_ROAD_EXIT.x, 0.08, KAIDO_ROAD_EXIT.z);
+    const kaidoPost = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 2.6, 0.32),
+      new THREE.MeshToonMaterial({ color: 0x5c3d28, gradientMap: grad })
+    );
+    kaidoPost.position.set(KAIDO_ROAD_EXIT.x + 2.1, 1.3, KAIDO_ROAD_EXIT.z);
+    group.add(kaidoRing, kaidoPost);
+
+    const pKaidoRoad = {
+      id: 'kyoto_to_road_kaido',
+      targetZone: 'road_kaido',
+      from: 'kyoto',
+      x: KAIDO_ROAD_EXIT.x,
+      z: KAIDO_ROAD_EXIT.z,
+      r: 4.0,
+      jpLabel: '旧街道',
+      subLabel: '옛 가도 (오사카·시부야 방면)',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('compass')}</span><span class="nb-name">東海道・旧街道 (교토·오사카 옛 가도)</span><span class="nb-title">도보 이동 · 오사카·시부야 방면</span>`
+      )
+    };
+    pKaidoRoad.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pKaidoRoad });
+      }
+    });
+    portals.push(pKaidoRoad);
+
     // 4b. North Fushimi Underground Corridor 15F Dungeon Portal (cycle 311; 5 meshes, 0 GLBs)
     const dngBaseMat = new THREE.MeshToonMaterial({ color: 0x261717, gradientMap: grad });
     const dngRimMat = new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad });
@@ -2531,6 +2573,7 @@
     FUSHIMI_DUNGEON_ENTRANCE,
     FUSHIMI_DUNGEON_RETURN,
     OSAKA_TICKET_POS,
+    KAIDO_ROAD_EXIT,
     spawnFor,
     // Shinkansen unlock quest APIs (also stub-testable)
     SHINKANSEN_TICKET_LESSON,

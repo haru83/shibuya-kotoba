@@ -6207,7 +6207,7 @@
       } else if (def.loader && def.loader.global) {
         const sys = window[def.loader.global];
         if (sys && typeof sys.enter === 'function') {
-          const res = sys.enter(activeGroup, fxLayer, o);
+          const res = sys.enter(activeGroup, fxLayer, { ...o, zoneId: def.id });
           built = res ? {
             built: res,
             spawnPos: res.spawnPos || null,
@@ -6638,7 +6638,11 @@
         ? '지상 던전 입구 앞(요요기 공원 숲길)으로 돌아왔습니다.'
         : from === 'harajuku'
           ? '하라주쿠에서 요요기 공원 숲길로 돌아왔습니다.'
-          : '요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.')
+          : from === 'road_asakusa'
+            ? '아사쿠사 강변길에서 요요기 공원 숲길로 돌아왔습니다.'
+            : from === 'road_kaido'
+              ? '옛 가도에서 요요기 공원 숲길로 돌아왔습니다.'
+              : '요요기 공원 숲길에 도착했습니다! 약초·버섯을 채집하고 북쪽 던전으로 향하세요.')
     });
   }
 
@@ -8026,6 +8030,10 @@
       if (it.portal.id === 'return_shibuya') returnToWorld();
       else if (it.portal.id === 'enter_harajuku') {
         enterZone('harajuku', { from: 'outskirts' });
+      } else if (it.portal.id === 'enter_road_asakusa') {
+        enterZone('road_asakusa', { from: 'outskirts' });
+      } else if (it.portal.id === 'enter_road_kaido') {
+        enterZone('road_kaido', { from: 'outskirts' });
       } else if (it.portal.id === 'enter_dungeon') {
         // Cycle 298: if any elevator floor beyond 1F is unlocked, show a
         // focused floor-choice modal so the player can ride directly down.
@@ -8144,6 +8152,20 @@
       Sound.ui();
       const target = it.portal.targetZone;
       const from = it.portal.from || state.mode;
+      // Cycle 318: Road unlock gate enforcement (preserves ticket-quest unlockedZones progression).
+      if (it.portal.requiresUnlock) {
+        const reqZone = it.portal.requiresUnlock;
+        const gateRes = window.ShibuyaRoads && window.ShibuyaRoads.evaluateUnlockGate
+          ? window.ShibuyaRoads.evaluateUnlockGate(reqZone, Study)
+          : {
+              allowed: !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked(reqZone)),
+              message: it.portal.lockedMessage || '아직 해금되지 않은 마을입니다.'
+            };
+        if (!gateRes.allowed) {
+          showToast(gateRes.message || it.portal.lockedMessage || '아직 해금되지 않은 마을입니다.', 5200);
+          return;
+        }
+      }
       if (target === 'dungeon') {
         const dId = it.portal.dungeonId || 'shibuya';
         if (ensureRpgThen(() => triggerInteract(it), true)) return;
@@ -8172,7 +8194,9 @@
         runTrainTransition('to_shibuya', () => returnToWorld({ from, useDoorFade: false }));
       } else if (target === 'outskirts') enterOutskirts({ from });
       else if (target === 'world') returnToWorld({ from });
-      else if (target) enterZone(target, { from });
+      else if (target && it.portal.isBoat) {
+        enterZone(target, { from, toast: '⛵ 페리를 타고 오키나와 해변 부두에 도착했어요!' });
+      } else if (target) enterZone(target, { from });
       return;
     }
     if (it.kind === 'zone_npc' && it.npc) {
@@ -10181,7 +10205,8 @@
       declutterWorldLabels();
     } else {
       const activeDefForDeclutter = getZoneDef(state.mode);
-      if (activeDefForDeclutter && activeDefForDeclutter.playable && activeDefForDeclutter.kind === 'city') {
+      if (activeDefForDeclutter && activeDefForDeclutter.playable
+        && (activeDefForDeclutter.kind === 'city' || activeDefForDeclutter.kind === 'field')) {
         declutterWorldLabels();
       }
     }

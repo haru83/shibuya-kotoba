@@ -33,6 +33,8 @@
 
   const AIRPORT_EXIT_OSAKA = { x: -4.2, z: 46 };
   const AIRPORT_EXIT_SHIBUYA = { x: 4.2, z: 46 };
+  const PIER_BOAT_EXIT = { x: 0, z: -42.5 };
+  const PIER_BOAT_RETURN_SPAWN = { x: 0, z: -37.2, yaw: 0 };
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
   // Coral Cave 12F dungeon entrance on the east beach cove
   const CORAL_DUNGEON_ENTRANCE = { x: 11.2, z: -31.8 };
@@ -41,6 +43,9 @@
   function spawnFor(from) {
     if (from === 'dungeon' || from === 'okinawa' || from === 'coral') {
       return { x: CORAL_DUNGEON_RETURN.x, z: CORAL_DUNGEON_RETURN.z, yaw: CORAL_DUNGEON_RETURN.yaw };
+    }
+    if (from === 'road_okinawa_port') {
+      return { x: PIER_BOAT_RETURN_SPAWN.x, z: PIER_BOAT_RETURN_SPAWN.z, yaw: PIER_BOAT_RETURN_SPAWN.yaw };
     }
     return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
   }
@@ -1968,7 +1973,42 @@
         window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pCoralDungeon });
       }
     });
-    portals.push(pOsaka, pShibuya, pCoralDungeon);
+    // 4c. Cycle 318: Beach Pier Ferry return portal to Okinawa Port Road (2 draw calls -> 236 <= 250!)
+    const pierRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.75, 2.15, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+    );
+    pierRing.rotation.x = -Math.PI / 2;
+    pierRing.position.set(PIER_BOAT_EXIT.x, 0.29, PIER_BOAT_EXIT.z);
+    const pierSignPost = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 2.4, 0.28),
+      new THREE.MeshToonMaterial({ color: 0x0284c7, gradientMap: grad })
+    );
+    pierSignPost.position.set(PIER_BOAT_EXIT.x + 3.4, 1.35, PIER_BOAT_EXIT.z - 1.0);
+    group.add(pierRing, pierSignPost);
+
+    const pPierBoat = {
+      id: 'okinawa_pier_to_road_port',
+      targetZone: 'road_okinawa_port',
+      from: 'okinawa',
+      x: PIER_BOAT_EXIT.x,
+      z: PIER_BOAT_EXIT.z,
+      r: 4.4,
+      jpLabel: 'フェリー',
+      subLabel: '배 타고 오키나와 항구로 돌아가기',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('map')}</span><span class="nb-name">⛵ 那覇フェリー桟橋 (항구로 돌아가는 배)</span><span class="nb-title">배 타고 오키나와 항구 길로</span>`
+      )
+    };
+    pPierBoat.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pPierBoat });
+      }
+    });
+    portals.push(pOsaka, pShibuya, pCoralDungeon, pPierBoat);
 
     // 5. Physical Shop Counters (cycle 305 category rules — 0 extra 3D meshes!)
     const openOkinawaShop = (shopCfg) => {
@@ -2378,6 +2418,7 @@
     showLabels,
     CORAL_DUNGEON_ENTRANCE,
     CORAL_DUNGEON_RETURN,
+    PIER_BOAT_EXIT,
     spawnFor,
     // Airport Flight Ticket unlock quest APIs (also stub-testable)
     FLIGHT_TICKET_LESSON,

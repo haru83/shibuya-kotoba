@@ -33,6 +33,10 @@
   const STATION_EXIT_SHIBUYA = { x: 4.2, z: 46 };
   const OKINAWA_AIRPORT_POS = { x: -8.6, z: 43.2 };
   const OKINAWA_RETURN_SPAWN = { x: -6.2, z: 39.8, yaw: Math.PI };
+  const KAIDO_ROAD_EXIT = { x: 13.5, z: 43.0 };
+  const KAIDO_ROAD_SPAWN = { x: 11.5, z: 40.0, yaw: Math.PI };
+  const PORT_ROAD_EXIT = { x: -15.5, z: 43.0 };
+  const PORT_ROAD_SPAWN = { x: -13.5, z: 40.0, yaw: Math.PI };
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
   // Dotonbori Underground Arcade 15F dungeon entrance beside the canal bridge
   const DOTONBORI_DUNGEON_ENTRANCE = { x: 8.4, z: -18.8 };
@@ -44,6 +48,12 @@
     }
     if (from === 'okinawa') {
       return { x: OKINAWA_RETURN_SPAWN.x, z: OKINAWA_RETURN_SPAWN.z, yaw: OKINAWA_RETURN_SPAWN.yaw };
+    }
+    if (from === 'road_kaido') {
+      return { x: KAIDO_ROAD_SPAWN.x, z: KAIDO_ROAD_SPAWN.z, yaw: KAIDO_ROAD_SPAWN.yaw };
+    }
+    if (from === 'road_okinawa_port') {
+      return { x: PORT_ROAD_SPAWN.x, z: PORT_ROAD_SPAWN.z, yaw: PORT_ROAD_SPAWN.yaw };
     }
     return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
   }
@@ -1931,7 +1941,9 @@
     const padSpecs = [
       { x: STATION_EXIT_KYOTO.x, z: STATION_EXIT_KYOTO.z, s: 1.0, fill: 0x831843, ring: 0xfde047 },
       { x: STATION_EXIT_SHIBUYA.x, z: STATION_EXIT_SHIBUYA.z, s: 1.0, fill: 0x1d4ed8, ring: 0x00d2c8 },
-      { x: DOTONBORI_DUNGEON_ENTRANCE.x, z: DOTONBORI_DUNGEON_ENTRANCE.z + 0.5, s: 0.88, fill: 0xff4d8d, ring: 0x00d2c8 }
+      { x: DOTONBORI_DUNGEON_ENTRANCE.x, z: DOTONBORI_DUNGEON_ENTRANCE.z + 0.5, s: 0.88, fill: 0xff4d8d, ring: 0x00d2c8 },
+      { x: KAIDO_ROAD_EXIT.x, z: KAIDO_ROAD_EXIT.z, s: 0.92, fill: 0x6b4c35, ring: 0xe6a95b },
+      { x: PORT_ROAD_EXIT.x, z: PORT_ROAD_EXIT.z, s: 0.92, fill: 0x0284c7, ring: 0x00d2c8 }
     ];
     const padDummy = new THREE.Object3D();
     const padCol = new THREE.Color();
@@ -2050,7 +2062,69 @@
         window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pDotonboriDungeon });
       }
     });
-    portals.push(pKyoto, pShibuya, pDotonboriDungeon);
+    // 4c. Cycle 318: Instanced road signpost posts for Old Kaido & Okinawa Port exits (1 draw call -> 241 <= 245!)
+    const roadPostInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.32, 2.6, 0.32),
+      new THREE.MeshToonMaterial({ color: 0x6b4c35, gradientMap: grad }),
+      2
+    );
+    [
+      [KAIDO_ROAD_EXIT.x + 2.1, KAIDO_ROAD_EXIT.z],
+      [PORT_ROAD_EXIT.x - 2.1, PORT_ROAD_EXIT.z]
+    ].forEach(([rx, rz], i) => {
+      padDummy.rotation.set(0, 0, 0);
+      padDummy.scale.setScalar(1);
+      padDummy.position.set(rx, 1.3, rz);
+      padDummy.updateMatrix();
+      roadPostInst.setMatrixAt(i, padDummy.matrix);
+    });
+    roadPostInst.instanceMatrix.needsUpdate = true;
+    group.add(roadPostInst);
+
+    const pKaidoRoad = {
+      id: 'osaka_to_road_kaido',
+      targetZone: 'road_kaido',
+      from: 'osaka',
+      x: KAIDO_ROAD_EXIT.x,
+      z: KAIDO_ROAD_EXIT.z,
+      r: 3.8,
+      jpLabel: '西国街道',
+      subLabel: '옛 가도 (교토·시부야 방면)',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('compass')}</span><span class="nb-name">西国街道 (교토·시부야 옛 가도)</span><span class="nb-title">도보 이동 · 교토 방면</span>`
+      )
+    };
+    pKaidoRoad.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pKaidoRoad });
+      }
+    });
+
+    const pPortRoad = {
+      id: 'osaka_to_road_port',
+      targetZone: 'road_okinawa_port',
+      from: 'osaka',
+      x: PORT_ROAD_EXIT.x,
+      z: PORT_ROAD_EXIT.z,
+      r: 3.8,
+      jpLabel: '沖縄港',
+      subLabel: '오키나와 항구 길 (페리 부두)',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('map')}</span><span class="nb-name">南港・沖縄港への道 (오키나와 항구 길)</span><span class="nb-title">도보 이동 · 페리 부두 방면</span>`
+      )
+    };
+    pPortRoad.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pPortRoad });
+      }
+    });
+    portals.push(pKyoto, pShibuya, pDotonboriDungeon, pKaidoRoad, pPortRoad);
 
     // 5. Physical Shop Counters (cycle 305 category rules — 0 extra 3D meshes!)
     const openOsakaShop = (shopCfg) => {
@@ -2507,6 +2581,8 @@
     DOTONBORI_DUNGEON_ENTRANCE,
     DOTONBORI_DUNGEON_RETURN,
     OKINAWA_AIRPORT_POS,
+    KAIDO_ROAD_EXIT,
+    PORT_ROAD_EXIT,
     spawnFor,
     // Hankyu/Keihan unlock quest APIs (also stub-testable)
     HANKYU_TICKET_LESSON,

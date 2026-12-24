@@ -1366,6 +1366,295 @@
     }
   });
 
+  // Cycle 318: Roads to Villages (마을로 가는 길 — Sumida Riverbank, Old Kaido, Okinawa Port).
+  // All three road field zones share the lazy-loaded ShibuyaRoads module (js/roads-system.js),
+  // use mpZone 'field:<id>', remain walkable by default (townId: 'shibuya' so walking a road
+  // never auto-unlocks a locked destination village), and enforce unlockedZones gates at each end.
+  register({
+    id: 'road_asakusa',
+    kind: 'field',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 76,
+    unlockByDefault: true,
+    townId: 'shibuya',
+    mpZone: 'field:road_asakusa',
+    exitTo: { zone: 'outskirts', from: 'road_asakusa' },
+    group: {
+      key: 'road_asakusa',
+      create: 'lazy',
+      clear: { global: 'ShibuyaRoads', method: 'clear' }
+    },
+    loader: {
+      module: 'roads',
+      global: 'ShibuyaRoads',
+      src: 'js/roads-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.60,
+      dist: 17.5,
+      distRange: [10, 29],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 74, far: 235, color: 0xe6f2f5 },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: true,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '스미다강 강변 산책로 · 벚꽃 가로수길을 따라 아사쿠사로',
+      photoLabel: '아사쿠사 강변길',
+      minimapLabel: 'SUMIDA ROAD',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'door',
+      exitTitle: '요요기 숲길로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '스미다강 강변 산책로에 들어섰어요! 북쪽 끝 관문에서 아사쿠사로 이어집니다.'
+    },
+    spawn: {
+      x: 0,
+      z: 46,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#4aa3c8',
+        accent: '#f4a7c1',
+        skyDay: '#e6f2f5',
+        skySunset: '#f4c09a',
+        skyNight: '#1c2a3a',
+        fog: '#e6f2f5'
+      },
+      pedVoicePoolId: null,
+      outfitSetId: null,
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 0,
+        maxLandmarkGlbBytes: 0,
+        maxTexturePx: 512,
+        maxDrawCalls: 140,
+        maxParticles: 90
+      })
+    }
+  });
+
+  register({
+    id: 'road_kaido',
+    kind: 'field',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 78,
+    unlockByDefault: true,
+    townId: 'shibuya',
+    mpZone: 'field:road_kaido',
+    exitTo: { zone: 'outskirts', from: 'road_kaido' },
+    group: {
+      key: 'road_kaido',
+      create: 'lazy',
+      clear: { global: 'ShibuyaRoads', method: 'clear' }
+    },
+    loader: {
+      module: 'roads',
+      global: 'ShibuyaRoads',
+      src: 'js/roads-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.60,
+      dist: 17.8,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 74, far: 235, color: 0xebe4d6 },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: true,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '도카이도·사이고쿠 옛 가도 · 교토 · 오사카 · 항구 갈림길',
+      photoLabel: '교토·오사카 옛 가도',
+      minimapLabel: 'OLD KAIDO',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'door',
+      exitTitle: '요요기 숲길로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '삼나무가 늘어선 옛 가도(街道)에 들어섰어요! 이정표를 따라 교토·오사카·항구로 향하세요.'
+    },
+    spawn: {
+      x: 0,
+      z: 46,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#7c5a3c',
+        accent: '#d97736',
+        skyDay: '#ebe4d6',
+        skySunset: '#e3b48c',
+        skyNight: '#1d2624',
+        fog: '#ebe4d6'
+      },
+      pedVoicePoolId: null,
+      outfitSetId: null,
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 0,
+        maxLandmarkGlbBytes: 0,
+        maxTexturePx: 512,
+        maxDrawCalls: 140,
+        maxParticles: 90
+      })
+    }
+  });
+
+  register({
+    id: 'road_okinawa_port',
+    kind: 'field',
+    playable: true,
+    sessionPersist: true,
+    sessionBound: 76,
+    unlockByDefault: true,
+    townId: 'shibuya',
+    mpZone: 'field:road_okinawa_port',
+    exitTo: { zone: 'road_kaido', from: 'road_okinawa_port' },
+    group: {
+      key: 'road_okinawa_port',
+      create: 'lazy',
+      clear: { global: 'ShibuyaRoads', method: 'clear' }
+    },
+    loader: {
+      module: 'roads',
+      global: 'ShibuyaRoads',
+      src: 'js/roads-system.js',
+      requiresRpg: false,
+      rpgRequired: false
+    },
+    camera: {
+      mode: 'orbit',
+      yaw: 0,
+      pitch: 0.58,
+      dist: 17.8,
+      distRange: [10, 30],
+      snap: true
+    },
+    lighting: {
+      mode: 'timeOfDay',
+      skyVisible: true,
+      fog: { near: 78, far: 245, color: 0xdff4f7 },
+      lights: null,
+      forceNightTheme: false,
+      rainAudio: true,
+      timeCycle: true
+    },
+    hud: {
+      questLabel: '오키나와 항구 길 · 등대 & 페리 부두 · 배를 타고 오키나와로',
+      photoLabel: '오키나와 항구 부두',
+      minimapLabel: 'OKINAWA PORT',
+      showHud: true,
+      showMinimap: true,
+      showJoystick: true,
+      showBossHud: false,
+      showPurgeHud: false,
+      showPurgeCrosshair: false,
+      showExitBtn: true,
+      exitIcon: 'door',
+      exitTitle: '옛 가도로 돌아가기',
+      attackJp: '斬',
+      attackSub: 'SLASH',
+      showHero: true,
+      showPet: true,
+      showGauntlet: false,
+      hideNpcLabels: true,
+      hideChatBubbles: true,
+      hideWorldMarkers: true,
+      hideContextBtn: false,
+      hideGpsBanner: false,
+      closeModals: true,
+      useDoorFade: true,
+      defaultToast: '바닷바람이 부는 오키나와 항구에 도착했어요! 등대 옆 부두에서 오키나와행 페리를 타세요.'
+    },
+    spawn: {
+      x: 10,
+      z: 42,
+      yaw: Math.PI,
+      resolveCollision: false,
+      petOffset: { x: 1.2, z: 0.7 }
+    },
+    bgm: 'explore',
+    theme: {
+      palette: {
+        primary: '#0284c7',
+        accent: '#ff6b81',
+        skyDay: '#dff4f7',
+        skySunset: '#f7ad86',
+        skyNight: '#12243a',
+        fog: '#dff4f7'
+      },
+      pedVoicePoolId: null,
+      outfitSetId: null,
+      assetBudget: cloneAssetBudget({
+        maxGlbBytes: 0,
+        maxLandmarkGlbBytes: 0,
+        maxTexturePx: 512,
+        maxDrawCalls: 140,
+        maxParticles: 90
+      })
+    }
+  });
+
   function get(id) {
     return (typeof id === 'string' && DEFS[id]) ? DEFS[id] : null;
   }

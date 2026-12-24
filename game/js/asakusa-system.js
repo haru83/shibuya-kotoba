@@ -24,6 +24,15 @@
 
   const STATION_EXIT = { x: 0, z: 46 };
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
+  const RIVER_ROAD_EXIT = { x: 14.5, z: 43.0 };
+  const RIVER_ROAD_SPAWN = { x: 11.5, z: 40.5, yaw: -Math.PI * 0.75 };
+
+  function spawnFor(from) {
+    if (from === 'road_asakusa') {
+      return { x: RIVER_ROAD_SPAWN.x, z: RIVER_ROAD_SPAWN.z, yaw: RIVER_ROAD_SPAWN.yaw };
+    }
+    return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
+  }
 
   // Landmark reference coordinates
   const KAMINARIMON_POS = { x: 0, z: 30 };
@@ -1803,7 +1812,7 @@
     }
   }
 
-  function enter(group, fxLayer) {
+  function enter(group, fxLayer, opts) {
     clear(group);
     active = true;
 
@@ -1890,6 +1899,43 @@
     });
     portals.push(pShibuya);
 
+    // 4b. Cycle 318: Sumida Riverbank Road return entrance (2 draw calls -> stays <= 260 budget)
+    const roadRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.9, 2.3, 24),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+    );
+    roadRing.rotation.x = -Math.PI / 2;
+    roadRing.position.set(RIVER_ROAD_EXIT.x, 0.08, RIVER_ROAD_EXIT.z);
+    const roadPost = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 2.5, 0.32),
+      new THREE.MeshToonMaterial({ color: 0xc83e2b, gradientMap: grad })
+    );
+    roadPost.position.set(RIVER_ROAD_EXIT.x + 2.2, 1.25, RIVER_ROAD_EXIT.z);
+    group.add(roadRing, roadPost);
+
+    const pRiverRoad = {
+      id: 'asakusa_to_road_asakusa',
+      targetZone: 'road_asakusa',
+      from: 'asakusa',
+      x: RIVER_ROAD_EXIT.x,
+      z: RIVER_ROAD_EXIT.z,
+      r: 4.0,
+      jpLabel: '遊歩道',
+      subLabel: '스미다강 강변길 (요요기 방면)',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('map')}</span><span class="nb-name">隅田川遊歩道 (아사쿠사 강변길)</span><span class="nb-title">도보 이동 · 요요기 숲길 방면</span>`
+      )
+    };
+    pRiverRoad.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pRiverRoad });
+      }
+    });
+    portals.push(pRiverRoad);
+
     // 5. 8 Asakusa NPCs
     npcs = ASAKUSA_NPCS.map((def, idx) => {
       const done = isNpcDone(def);
@@ -1946,9 +1992,10 @@
       maxTexturePx: 512
     };
 
+    const sp = spawnFor(opts && opts.from);
     return {
-      spawnPos: { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z },
-      spawnYaw: ENTRY_SPAWN.yaw
+      spawnPos: { x: sp.x, z: sp.z },
+      spawnYaw: sp.yaw
     };
   }
 
@@ -2233,6 +2280,8 @@
     getCompletedNpcCount,
     hideLabels,
     showLabels,
+    RIVER_ROAD_EXIT,
+    spawnFor,
     // Train unlock quest APIs (also stub-testable)
     TRAIN_TICKET_LESSON,
     isAsakusaUnlocked,
