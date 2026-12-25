@@ -3417,6 +3417,22 @@ body .shop-door-badge .nb-title {
 }
 body .shop-door-badge.done { background: #eef5f1; border-color: rgba(95, 158, 110, 0.48); }
 body .shop-door-badge.done .nb-title { color: var(--matcha-deep); background: #dcecdf; }
+/* Cycle 400: night contrast for done badges. The paper-material
+   done background above has the same specificity as the early
+   night badge rule and comes later, so at night a completed
+   landmark/shop/elevator badge kept its light background while
+   the night rule turned the name white -- white on white. Give
+   done badges a dark green night surface instead. */
+body.theme-night .shop-door-badge.done {
+  background: rgba(18, 40, 30, 0.95);
+  border-color: rgba(95, 158, 110, 0.7);
+  color: #ffffff;
+}
+body.theme-night .shop-door-badge.done .nb-name { color: #ffffff; }
+body.theme-night .shop-door-badge.done .nb-title {
+  background: rgba(95, 158, 110, 0.28);
+  color: #c9ecd2;
+}
 body .ped-chat-bubble,
 body .pet-study-bubble {
   color: var(--ink);

@@ -10502,6 +10502,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 399 NG+ VFX checked');
 }
 
+// Cycle 400: night label contrast (done badges white-on-white fix).
+{
+  const css = readFileSync(join(root, 'game/css/style.css'), 'utf8');
+  const paperDone = css.indexOf('body .shop-door-badge.done {');
+  const nightDone = css.indexOf('body.theme-night .shop-door-badge.done {');
+  if (!(nightDone > paperDone && paperDone >= 0)) {
+    fatal.push('style.css: cycle 400 night done-badge rule missing or before paper rule');
+  }
+  if (!css.includes('body.theme-night .shop-door-badge.done .nb-name')) {
+    fatal.push('style.css: cycle 400 night done-badge name rule missing');
+  }
+  console.log('cycle 400 night label contrast checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
