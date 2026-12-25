@@ -1652,6 +1652,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 372 kyoto expansion checked');
 }
 
+// Cycle 373 (user feedback): Osaka Shinsekai east expansion.
+{
+  const os = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
+  for (const token of ['PLAY_MAX_X = 56', 'buildShinsekaiDistrict(group, grad)',
+    'os_lesson_shinsekai_tower', 'os_lesson_retro_game', 'os_lesson_maneki',
+    '通天閣']) {
+    if (!os.includes(token)) fatal.push(`osaka-system.js: cycle 373 expansion missing: ${token}`);
+  }
+  console.log('cycle 373 osaka expansion checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {
@@ -8973,8 +8984,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const asMeta = As.getMetadata();
     const kyMeta = Ky.getMetadata();
 
-    if (meta.npcs.length < 10 || meta.npcs.length > 14) {
-      fatal.push(`osaka-system.js: Phase 4 expected 10-14 NPCs, got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 15) {
+      fatal.push(`osaka-system.js: expected 15 NPCs (cycle 373 Shinsekai), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 6) {
@@ -9202,8 +9213,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (hq) {
       checkOsLessonAudio(hq, 'Hankyu/Keihan quest lesson');
     }
-    if (osAudioTotal !== 50) {
-      fatal.push(`osaka-system.js: expected 50 Osaka voice lines (18 ped + 4 bump + 24 lesson turns + 4 Hankyu/Keihan turns), got ${osAudioTotal}`);
+    if (osAudioTotal !== 59) {
+      fatal.push(`osaka-system.js: expected 59 Osaka voice lines (18 ped + 4 bump + 33 lesson turns + 4 Hankyu/Keihan turns), got ${osAudioTotal}`);
     }
     console.log(`osaka voices: ${osAudioLinked}/${osAudioTotal} audio links checked (${osAudioLinked - osMissingFiles.length}/${osAudioTotal} MP3s on disk)`);
   } catch (e) {

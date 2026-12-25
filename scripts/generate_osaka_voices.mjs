@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generate Osaka Dotonbori village voice MP3s (18 pedestrian lines + 4 bump
- * lines + 8 custom lessons x 3 turns + 1 Hankyu/Keihan unlock quest lesson
- * x 4 turns = 50 lines) via Gemini TTS.
+ * lines + 11 custom lessons x 3 turns + 1 Hankyu/Keihan unlock quest lesson
+ * x 4 turns = 59 lines) via Gemini TTS.
  *
  * Lines are parsed dynamically from game/js/osaka-system.js (no hardcoded
  * line tables); parse failure exits with a non-zero error.

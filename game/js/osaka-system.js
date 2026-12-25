@@ -10,7 +10,9 @@
 //   - Shop category compliance (cycle 305): food shops (os_takoyaki_shop / os_okonomiyaki_shop /
 //     os_kushikatsu_shop) for food buffs, os_market_shop for items/craft/sell,
 //     os_fashion_shop for clothing/costumes
-//   - 12 Osaka NPCs (8 dedicated lessons: full Kansai-ben + standard Japanese comparison quizzes,
+//   - Cycle 373: east Shinsekai district (Tsutenkaku-motif tower, Janjan
+//     alley stalls, retro game center, maneki-neko lesson NPC) — playable x to 56
+//   - 15 Osaka NPCs (11 dedicated lessons: full Kansai-ben + standard Japanese comparison quizzes,
 //     food ordering, bargaining expressions; 4 role-matched keigo lessons)
 //   - 18 Osaka-only pedestrian lines + 4 bump lines (zero overlap with Shibuya/Harajuku/Asakusa/Kyoto)
 //   - Hankyu/Keihan Kyoto -> Osaka Ticket Unlock Quest (切符/乗り換え/〜行き/準急/特急)
@@ -22,10 +24,10 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  const WORLD_HALF_X = 54;
+  const WORLD_HALF_X = 70; // cycle 373: Shinsekai east expansion
   const WORLD_HALF_Z = 76;
   const PLAY_MIN_X = -26;
-  const PLAY_MAX_X = 26;
+  const PLAY_MAX_X = 56; // cycle 373
   const PLAY_MIN_Z = -56;
   const PLAY_MAX_Z = 50;
 
@@ -64,6 +66,8 @@
   const CANAL_BOAT_POS = { x: -13.5, z: -26 };
   const NEON_WALL_POS = { x: 0, z: -33.2 };
   const OSAKA_CASTLE_POS = { x: 0, z: -61 };
+  const SHINSEKAI_POS = { x: 41, z: 4 };
+  const TSUTENKAKU_POS = { x: 50, z: 35 };
 
   // Shop counter positions (cycle 305 physical shop commerce)
   const TAKOYAKI_COUNTER_POS = { x: -5.8, z: 17.0 };
@@ -761,10 +765,175 @@
           explanation: '간사이벤 「ちゃう」는 표준어 「違う(ちがう, 다르다/아니야)」에 해당합니다.\n주요 단어\n・ちゃう: 아니야 (표준어: 違う)\n・安うして(やすうして): 싸게 해 줘 (표준어: 安くして)\n・派手(はで): 화려함'
         }
       ]
+    },
+    os_lesson_shinsekai_tower: {
+      id: 'os_lesson_shinsekai_tower',
+      completionKind: 'zoneLessons',
+      title: '신세카이 전망탑: 간사이벤 「めっちゃ見えるで · ほな」',
+      category: 'hospitality',
+      level: 2,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_shinsekai_tower_t1.mp3',
+        'assets/audio/osaka/os_lesson_shinsekai_tower_t2.mp3',
+        'assets/audio/osaka/os_lesson_shinsekai_tower_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '전망탑 안내원',
+          text: 'まいど！新世界の通天閣やで。展望台からは大阪の街がめっちゃ見えるで！',
+          pronunciation: 'まいど！しんせかいのつうてんかくやで。てんぼうだいからはおおさかのまちがめっちゃみえるで！',
+          translation: '어서 와요! 신세카이의 츠텐카쿠예요. 전망대에서는 오사카 거리가 엄청 잘 보여요!'
+        },
+        {
+          speaker: '여행객',
+          text: '展望台へはどうやって行きますか？',
+          pronunciation: 'てんぼうだいへはどうやっていきますか？',
+          translation: '전망대에는 어떻게 가나요?'
+        },
+        {
+          speaker: '전망탑 안내원',
+          text: 'エレベーターで上がってや。ほな、ええ景色を楽しんでな！',
+          pronunciation: 'エレベーターであがってや。ほな、ええけしきをたのしんでな！',
+          translation: '엘리베이터로 올라가세요. 그럼 좋은 경치 즐기세요!'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '간사이벤 vs 표준어: めっちゃ見えるで = とてもよく見えるよ',
+          explanation: '「めっちゃ」는 「とても」, 문장 끝 「〜で」는 표준어 「〜よ」에 해당하는 간사이벤 표현입니다.'
+        },
+        {
+          rule: 'ほな (간사이벤)',
+          explanation: '「ほな」는 표준어 「それじゃ」에 해당하는 말로, 헤어질 때나 이야기를 바꿀 때 씁니다.'
+        }
+      ],
+      vocab: [
+        { word: '通天閣', reading: 'つうてんかく', meaning: '츠텐카쿠 (신세카이 전망탑)' },
+        { word: '展望台', reading: 'てんぼうだい', meaning: '전망대' },
+        { word: '景色', reading: 'けしき', meaning: '경치' }
+      ],
+      quiz: [
+        {
+          question: '[표준어 대조] 안내원이 말한 간사이벤 「ほな」와 같은 뜻의 표준어는?',
+          options: ['それじゃ', 'ありがとう', 'ごめんなさい', 'おはよう'],
+          answer: 'それじゃ',
+          explanation: '간사이벤 「ほな」는 표준어 「それじゃ(그럼)」에 해당합니다.\n주요 단어\n・ほな: 그럼 (표준어: それじゃ)\n・通天閣(つうてんかく): 츠텐카쿠\n・展望台(てんぼうだい): 전망대'
+        }
+      ]
+    },
+    os_lesson_retro_game: {
+      id: 'os_lesson_retro_game',
+      completionKind: 'zoneLessons',
+      title: '신세카이 레트로 게임센터: 간사이벤 「懐かしいやろ · 得意やねん」',
+      category: 'hospitality',
+      level: 2,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_retro_game_t1.mp3',
+        'assets/audio/osaka/os_lesson_retro_game_t2.mp3',
+        'assets/audio/osaka/os_lesson_retro_game_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '게임센터 직원',
+          text: 'いらっしゃい！このレトロゲーム、懐かしいやろ？',
+          pronunciation: 'いらっしゃい！このレトロゲーム、なつかしいやろ？',
+          translation: '어서 오세요! 이 레트로 게임, 그립죠?'
+        },
+        {
+          speaker: '손님',
+          text: '画面が小さいですね。操作は難しいですか？',
+          pronunciation: 'がめんがちいさいですね。そうさはむずかしいですか？',
+          translation: '화면이 작네요. 조작은 어렵나요?'
+        },
+        {
+          speaker: '게임센터 직원',
+          text: 'ボタン二つだけやから簡単やで。わしはこのゲームが得意やねん！',
+          pronunciation: 'ボタンふたつだけやからかんたんやで。わしはこのゲームがとくいやねん！',
+          translation: '버튼 두 개뿐이라 쉬워요. 저는 이 게임을 잘해요!'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '간사이벤 vs 표준어: 懐かしいやろ = 懐かしいでしょう',
+          explanation: '문장 끝 「〜やろ」는 표준어 「〜でしょう」에 해당하는 간사이벤 표현입니다.'
+        },
+        {
+          rule: '간사이벤 vs 표준어: 得意やねん = 得意なんだ',
+          explanation: '「〜やねん」은 표준어 「〜なんだ」에 해당하는 간사이벤 설명 표현입니다.'
+        }
+      ],
+      vocab: [
+        { word: '懐かしい', reading: 'なつかしい', meaning: '그립다, 향수를 느끼다' },
+        { word: '操作', reading: 'そうさ', meaning: '조작' },
+        { word: '得意', reading: 'とくい', meaning: '잘함, 특기' }
+      ],
+      quiz: [
+        {
+          question: '[표준어 대조] 직원이 말한 간사이벤 「得意やねん」의 표준어 표현은?',
+          options: ['得意なんだ', '得意じゃない', '得意になりたい', '得意でした'],
+          answer: '得意なんだ',
+          explanation: '간사이벤 「〜やねん」은 표준어 「〜なんだ」에 해당합니다.\n주요 단어\n・得意(とくい): 잘함\n・懐かしい(なつかしい): 그립다\n・操作(そうさ): 조작'
+        }
+      ]
+    },
+    os_lesson_maneki: {
+      id: 'os_lesson_maneki',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 장장요코초의 마네키네코',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_maneki_t1.mp3',
+        'assets/audio/osaka/os_lesson_maneki_t2.mp3',
+        'assets/audio/osaka/os_lesson_maneki_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '마네키네코',
+          text: 'にゃん。ジャンジャン横丁は福を招く猫の縄張りやで。',
+          pronunciation: 'にゃん。ジャンジャンよこちょうはふくをまねくねこのなわばりやで。',
+          translation: '냥. 장장요코초는 복을 부르는 고양이의 영역이야.'
+        },
+        {
+          speaker: '여행객',
+          text: '通ってもいい？言葉を教えてくれたら嬉しいな。',
+          pronunciation: 'とおってもいい？ことばをおしえてくれたらうれしいな。',
+          translation: '지나가도 돼? 단어를 가르쳐 주면 기쁘겠어.'
+        },
+        {
+          speaker: '마네키네코',
+          text: 'ええよ。「招く」は手で呼ぶという意味やにゃん。',
+          pronunciation: 'ええよ。「まねく」はてでよぶといういみやにゃん。',
+          translation: '좋아. 「招く」는 손으로 부른다는 뜻이다냥.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '招き猫 (まねきねこ)',
+          explanation: '「招き猫」는 앞발을 들어 손님과 복을 부른다고 여겨지는 고양이 장식품입니다.'
+        },
+        {
+          rule: '横丁 (よこちょう)',
+          explanation: '「横丁」는 큰길에서 갈라진 좁은 골목을 뜻하며, 음식점이 늘어선 골목 이름에 자주 쓰입니다.'
+        }
+      ],
+      vocab: [
+        { word: '招く', reading: 'まねく', meaning: '부르다, 초대하다' },
+        { word: '福', reading: 'ふく', meaning: '복' },
+        { word: '横丁', reading: 'よこちょう', meaning: '골목' }
+      ],
+      quiz: [
+        {
+          question: '[표준어 대조] 마네키네코가 말한 「招く」의 뜻으로 맞는 것은?',
+          options: ['招く', '温める', '乗る', '渡る'],
+          answer: '招く',
+          explanation: '「招く(まねく)」는 손으로 부른다는 뜻입니다.\n주요 단어\n・招く(まねく): 부르다\n・福(ふく): 복\n・横丁(よこちょう): 골목'
+        }
+      ]
     }
   };
 
-  // 12 Osaka NPCs: 8 C-grade (dedicated Kansai-ben / food / bargaining lessons)
+  // 15 Osaka NPCs: 11 C-grade (dedicated Kansai-ben / food / bargaining lessons)
   // + 4 B-grade (role-matched keigo.json lessons with coherent speakerMap).
   const OSAKA_NPCS = [
     {
@@ -922,6 +1091,45 @@
       type: 'keigo',
       refId: 'restaurant-order',
       speakerMap: { '점원 곰': '식당 점원', '토끼': '손님' }
+    },
+    {
+      id: 'os_tower_guide',
+      grade: 'C',
+      name: '사키',
+      role: '전망탑 안내원',
+      titleKo: '신세카이 전망탑 · めっちゃ見えるで·ほな',
+      x: 44.6, z: 34.0, yaw: Math.PI / 2,
+      outfit: 0xf59e0b, apronColor: 0x1e293b, pantsColor: 0x334155, hair: 0x292524,
+      apron: false, hat: 'cap',
+      type: 'zone_custom',
+      refId: 'os_lesson_shinsekai_tower',
+      customLesson: CUSTOM_LESSONS.os_lesson_shinsekai_tower
+    },
+    {
+      id: 'os_game_staff',
+      grade: 'C',
+      name: '다이키',
+      role: '게임센터 직원',
+      titleKo: '신세카이 레트로 게임센터 · 懐かしいやろ·得意やねん',
+      x: 44.7, z: 5.0, yaw: Math.PI / 2,
+      outfit: 0x06b6d4, apronColor: 0xff4d8d, pantsColor: 0x1e293b, hair: 0x18181b,
+      apron: true, hat: null,
+      type: 'zone_custom',
+      refId: 'os_lesson_retro_game',
+      customLesson: CUSTOM_LESSONS.os_lesson_retro_game
+    },
+    {
+      id: 'os_maneki',
+      grade: 'C',
+      name: '마네키네코',
+      role: '마네키네코',
+      titleKo: '장장요코초 몬스터 · 단어 대결',
+      x: 41.0, z: -36.5, yaw: 0,
+      outfit: 0xf8fafc, apronColor: 0xdc2626, pantsColor: 0xf59e0b, hair: 0xf8fafc,
+      apron: false, hat: null,
+      type: 'zone_custom',
+      refId: 'os_lesson_maneki',
+      customLesson: CUSTOM_LESSONS.os_lesson_maneki
     }
   ];
 
@@ -978,7 +1186,7 @@
   let bumpDeckIdx = 0;
   let buildStats = null;
   let labelsHidden = false;
-  // Cycle 335: Instanced character pools (12 NPCs, 9 pedestrians)
+  // Cycle 335/373: Instanced character pools (15 NPCs, 15 pedestrians)
   let npcInst = null;
   let pedInst = null;
   let _animDummy = null;
@@ -1879,6 +2087,29 @@
       ctx.stroke();
     }
 
+    // Cycle 373: Shinsekai east district — lane, connectors, plazas, bridge.
+    ctx.fillStyle = '#5c4a5e';
+    ctx.fillRect(toPx(37), toPz(-40), toPx(45) - toPx(37), toPz(40) - toPz(-40)); // Shinsekai lane
+    ctx.fillStyle = '#625263';
+    ctx.fillRect(toPx(13), toPz(22), toPx(45) - toPx(13), toPz(29) - toPz(22)); // south connector
+    ctx.fillRect(toPx(13), toPz(-20), toPx(45) - toPx(13), toPz(-13) - toPz(-20)); // north connector
+    ctx.fillStyle = '#6e5c6b';
+    ctx.fillRect(toPx(37), toPz(29), toPx(56) - toPx(37), toPz(40) - toPz(29)); // tower plaza
+    ctx.fillRect(toPx(37), toPz(-40), toPx(53) - toPx(37), toPz(-31) - toPz(-40)); // north plaza
+    ctx.fillStyle = '#c4a894';
+    ctx.fillRect(toPx(36.4), toPz(-31.5), toPx(45.6) - toPx(36.4), toPz(-20.5) - toPz(-31.5)); // canal bridge
+    ctx.fillStyle = '#4e3f52';
+    ctx.fillRect(toPx(45), toPz(-32), toPx(52.6) - toPx(45), toPz(29) - toPz(-32)); // east shop apron
+    ctx.fillRect(toPx(30.4), toPz(-12), toPx(37) - toPx(30.4), toPz(21) - toPz(-12)); // west shop apron
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.25)';
+    for (let z = -38; z <= 38; z += 4) {
+      const py = toPz(z);
+      ctx.beginPath();
+      ctx.moveTo(toPx(37), py);
+      ctx.lineTo(toPx(45), py);
+      ctx.stroke();
+    }
+
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -2737,7 +2968,9 @@
 
     // Canal bank colliders keep player out of canal water except across Ebisubashi bridge! (UNCHANGED)
     boxColliders.push({ minX: -54, maxX: -5.3, minZ: -31.2, maxZ: -20.8 });
-    boxColliders.push({ minX: 5.3, maxX: 54, minZ: -31.2, maxZ: -20.8 });
+    // Cycle 373: east canal collider split at the Shinsekai bridge (x 36..46)
+    boxColliders.push({ minX: 5.3, maxX: 36.0, minZ: -31.2, maxZ: -20.8 });
+    boxColliders.push({ minX: 46.0, maxX: 70, minZ: -31.2, maxZ: -20.8 });
 
     // --- (b) Ebisubashi Bridge (cambered paved deck, balusters, lamp globes, pylons, bridge plaque) ---
     const bzCenter = EBISUBASHI_POS.z;
@@ -3205,6 +3438,240 @@
   }
 
   // Cycle 335: Batch all 12 Osaka NPCs (shadow, legs, torso, aprons, arms, head, hair, 4 hat types, rings, gems) into 13 InstancedMeshes!
+
+  // Cycle 373 (user feedback): Osaka playable width was only x -26..26,
+  // far smaller than Shibuya. East expands to x 56: Shinsekai main lane
+  // (x 37..45, z -40..40) with shop rows, Tsutenkaku-motif tower plaza,
+  // Janjan alley stalls, canal bridge and neon lantern rows. Virtual shop
+  // names only; merged builders + instancing keep draw calls inside the
+  // <=150 zone budget. Bosses stay dungeon-only (maneki-neko is a field
+  // word-battle NPC).
+  function buildShinsekaiDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallPink = createGeoBuilder();
+    const wallTeal = createGeoBuilder();
+    const wallAmber = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const neonPinkB = createGeoBuilder();
+    const neonTealB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const redB = createGeoBuilder();
+    const steelB = createGeoBuilder();
+    const walls = [wallPink, wallTeal, wallAmber];
+    const neonCols = [neonPinkB, neonTealB, goldB, redB];
+
+    // Shop rows: east row faces west (-x), west row faces east (+x).
+    // West row leaves the south (z22..29) and north (z-20..-13)
+    // connectors open; east row leaves the tower plaza (z29..40) open.
+    const rows = [];
+    for (const z of [25, 15, 5, -5, -15, -25]) rows.push({ x: 49.2, z, face: -1, h: 6.2 + (Math.abs(z) % 3) * 0.6 });
+    for (const z of [12, 2, -8]) rows.push({ x: 33.8, z, face: 1, h: 6.0 + (Math.abs(z) % 2) * 0.6 });
+    rows.forEach((r, idx) => {
+      const wb = walls[idx % walls.length];
+      const frontX = r.x + r.face * 3.2;
+      wb.box(r.x, r.h * 0.5, r.z, 6.4, r.h, 8.6);
+      darkB.box(r.x, r.h + 0.3, r.z, 7.0, 0.6, 9.2); // roof slab
+      const nb = neonCols[idx % neonCols.length];
+      nb.box(frontX + r.face * 0.12, r.h - 0.7, r.z, 0.24, 1.0, 7.6); // neon sign band
+      glassB.box(frontX + r.face * 0.06, 1.5, r.z - 1.7, 0.12, 2.7, 4.4);
+      darkB.box(frontX + r.face * 0.06, 1.35, r.z + 2.3, 0.12, 2.7, 1.5);
+      for (let i = 0; i < 3; i++) nb.box(frontX + r.face * 0.22, 2.45, r.z + 1.75 + i * 0.55, 0.1, 1.15, 0.48); // noren
+      nb.box(frontX + r.face * 0.7, 3.05, r.z - 1.2, 1.5, 0.12, 6.0, 0, 0, r.face * -0.2); // awning
+      // Giant fictional food sign silhouette (kushikatsu skewer) on two shops
+      if (idx === 0 || idx === 6) {
+        goldB.cyl(frontX + r.face * 0.55, 5.4, r.z + 2.6, 0.07, 0.07, 3.4, 6);
+        for (let i = 0; i < 3; i++) goldB.ellipsoid(frontX + r.face * 0.55, 4.5 + i * 0.85, r.z + 2.6, 0.42, 0.4, 0.42, 8, 6);
+      }
+      for (const wz of [-2.6, 0, 2.6]) {
+        glassB.box(frontX + r.face * 0.06, 4.5, r.z + wz, 0.12, 1.05, 1.45);
+        whiteB.box(frontX + r.face * 0.03, 3.92, r.z + wz, 0.1, 0.12, 1.65);
+      }
+      boxColliders.push({ minX: r.x - 3.2, maxX: r.x + 3.2, minZ: r.z - 4.3, maxZ: r.z + 4.3 });
+    });
+
+    // Tsutenkaku-motif tower (south plaza x50 z35): tapered lattice legs,
+    // observation deck, spire. Virtual motif, no real signage.
+    for (const [lx, lz] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]]) {
+      steelB.strut([50 + lx, 0, 35 + lz], [50 + lx * 0.42, 11.5, 35 + lz * 0.42], 0.34);
+    }
+    for (const ry of [3.2, 6.4, 9.4]) {
+      const half = 2.6 - (ry / 11.5) * 1.5;
+      steelB.box(50, ry, 35 - half, half * 2, 0.22, 0.22);
+      steelB.box(50, ry, 35 + half, half * 2, 0.22, 0.22);
+      steelB.box(50 - half, ry, 35, 0.22, 0.22, half * 2);
+      steelB.box(50 + half, ry, 35, 0.22, 0.22, half * 2);
+    }
+    wallAmber.box(50, 12.6, 35, 3.6, 2.2, 3.6); // observation deck
+    glassB.box(50, 12.9, 35, 3.72, 1.0, 3.72);
+    darkB.box(50, 14.0, 35, 4.1, 0.5, 4.1);
+    steelB.cyl(50, 16.2, 35, 0.09, 0.3, 4.0, 6); // spire
+    goldB.ellipsoid(50, 18.4, 35, 0.42, 0.42, 0.42, 8, 6);
+    neonPinkB.box(50, 11.35, 35, 2.9, 0.35, 2.9); // neon ring under deck
+    boxColliders.push({ minX: 46.9, maxX: 53.1, minZ: 31.9, maxZ: 38.1 });
+
+    // Lucky-cat statue silhouette by the tower plaza (fictional mascot).
+    whiteB.ellipsoid(46.2, 0.85, 38.6, 0.62, 0.85, 0.55, 9, 7);
+    whiteB.ellipsoid(46.2, 1.95, 38.6, 0.48, 0.44, 0.44, 9, 7);
+    whiteB.cyl(45.75, 2.75, 38.6, 0.09, 0.16, 0.85, 6, 0, 0, 0.5); // raised paw
+    redB.box(46.2, 1.52, 38.6, 0.72, 0.2, 0.72); // collar
+    goldB.ellipsoid(46.2, 1.05, 38.05, 0.3, 0.38, 0.12, 8, 6); // coin
+    colliders.push({ x: 46.2, z: 38.6, r: 0.95 });
+
+    // Canal bridge deck + rails at the lane crossing (z -31..-21).
+    darkB.box(41, 0.42, -26, 9.2, 0.5, 11.0);
+    for (const rx of [36.7, 45.3]) {
+      steelB.box(rx, 1.35, -26, 0.16, 0.16, 11.0);
+      steelB.box(rx, 0.95, -26, 0.12, 0.12, 11.0);
+      for (let pz = -31; pz <= -21; pz += 1.9) steelB.box(rx, 0.95, pz, 0.18, 1.05, 0.18);
+      boxColliders.push({ minX: rx - 0.32, maxX: rx + 0.32, minZ: -31.4, maxZ: -20.6 });
+    }
+
+    // Janjan alley food stalls along lane edges and plazas.
+    const stallSpots = [
+      [45.8, 19, -1], [45.8, -2, -1], [36.2, 16, 1],
+      [36.2, -6, 1], [45.8, -36, -1], [36.2, 33, 1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      darkB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      redB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      goldB.box(sx + face * 0.78, 1.25, sz, 0.1, 0.5, 2.4);
+      for (let i = 0; i < 3; i++) neonPinkB.ellipsoid(sx + face * 0.95, 1.95, sz - 0.9 + i * 0.9, 0.2, 0.26, 0.2, 7, 5);
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Benches + planters filling lane edges, connectors and plazas.
+    const benchSpots = [
+      [44.4, 28], [37.6, 10], [44.4, 0], [37.6, -16], [44.4, -19],
+      [41, 38.8], [41, -38.6], [27, 27.8], [27, -18.8]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.8 || bz === -38.6;
+      redB.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 6; i++) { planterSpots.push([44.6, 31 - i * 11]); planterSpots.push([37.4, 27 - i * 11]); }
+    for (let i = 0; i < 4; i++) planterSpots.push([24.5, 24 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      darkB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallPink, new THREE.MeshToonMaterial({ color: 0xf3d9e2, gradientMap: grad }));
+    addB(wallTeal, new THREE.MeshToonMaterial({ color: 0xcfe8e2, gradientMap: grad }));
+    addB(wallAmber, new THREE.MeshToonMaterial({ color: 0xf3e3c2, gradientMap: grad }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x3a2c3f, gradientMap: grad }));
+    addB(whiteB, new THREE.MeshToonMaterial({ color: 0xfffdf7, gradientMap: grad }));
+    addB(glassB, new THREE.MeshBasicMaterial({ color: 0xbfe6f2 }));
+    addB(neonPinkB, new THREE.MeshBasicMaterial({ color: 0xff4d8d }));
+    addB(neonTealB, new THREE.MeshBasicMaterial({ color: 0x00d2c8 }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xe6b95c, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x4e7d4a, gradientMap: grad }));
+    addB(redB, new THREE.MeshToonMaterial({ color: 0xc23b2e, gradientMap: grad }));
+    addB(steelB, new THREE.MeshToonMaterial({ color: 0x8d93a6, gradientMap: grad }));
+
+    // Street trees (instanced, two canopy tones via color).
+    const treeSpots = [];
+    for (let i = 0; i < 5; i++) { treeSpots.push([44.8, 26 - i * 13]); treeSpots.push([37.2, 19 - i * 13]); }
+    treeSpots.push([39, 37], [52, -36], [39, -36], [20, 27]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.5, 0, 0.17, 0.26, 3.0, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 4.1, 0, 1.8, 1.3, 1.8, 9, 6);
+    canopyB.ellipsoid(0.95, 3.5, 0.4, 1.05, 0.82, 1.05, 7, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x5c4632, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), treeSpots.length);
+    const colTmp = new THREE.Color();
+    const canopyCols = [0x4a7c59, 0x5d9054, 0xf2a7bb, 0x4e7d4a];
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(canopyCols[i % canopyCols.length]);
+      canopies.setColorAt(i, colTmp);
+      colliders.push({ x: tx, z: tz, r: 0.58 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    // Neon street lamps (instanced poles + warm bulbs).
+    const lampSpots = [];
+    for (let i = 0; i < 6; i++) { lampSpots.push([43.8, 34 - i * 12]); lampSpots.push([38.2, 28 - i * 12]); }
+    lampSpots.push([24, 27.6], [24, -18.6], [54, 37.8], [54, 32.2]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.6, 0, 0.09, 0.14, 3.2, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x4b4257, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 3.35, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.4 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Lantern rows strung across the lane (instanced chochin bodies).
+    const lanternSpots = [];
+    for (const lz of [30, 18, 6, -6, -18, -34]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([37.8 + i * 1.65, 4.5 - Math.abs(i - 2) * 0.2, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(makeChochinGeo(0.32, 0.15, 0.68, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual district signs (no real shop names).
+    const signs = [
+      { x: 45.9, z: 5, ry: -Math.PI / 2, title: 'ことば横丁', sub: 'KOTOBA YOKOCHO · 串カツ', bg: '#2b0d1f', fg: '#ffb347', bd: '#ff4d8d' },
+      { x: 36.9, z: 2, ry: Math.PI / 2, title: '新世界レトロ堂', sub: 'SHINSEKAI RETRO GAME', bg: '#0c2329', fg: '#5eead4', bd: '#00d2c8' },
+      { x: 41, z: 39.6, ry: 0, title: '新世界 · 通天閣', sub: 'SHINSEKAI · TSUTENKAKU', bg: '#26140c', fg: '#fde047', bd: '#ff7a2f' }
+    ];
+    for (const sg of signs) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      drawSignCell(ctx, 0, 0, 512, 128, sg.title, sg.sub, sg.bg, sg.fg, sg.bd, 44, 24);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.0, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
   function buildOsakaNpcs(group, grad) {
     const G = getCharGeo();
     const nN = OSAKA_NPCS.length;
@@ -3343,7 +3810,7 @@
     }
   }
 
-  // Cycle 335: Batch all 9 strolling Osaka pedestrians into 5 InstancedMeshes!
+  // Cycle 335/373: Batch all 15 strolling Osaka pedestrians into instanced pools!
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -3356,7 +3823,14 @@
       { ax: -10.5, az: -36, bx: 10.5, bz: -36, outfit: 0xf97316, hair: 0x1e293b, speed: 1.26 },
       { ax: -6.5, az: 26, bx: 6.5, bz: 26, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.25 },
       // Cycle 348 (G3 edge life): east canal promenade stroller (z=-36, beyond Ebisubashi)
-      { ax: 12.0, az: -36, bx: 22.0, bz: -36, outfit: 0xa3e635, hair: 0x292524, speed: 1.2 }
+      { ax: 12.0, az: -36, bx: 22.0, bz: -36, outfit: 0xa3e635, hair: 0x292524, speed: 1.2 },
+      // Cycle 373: Shinsekai lane / connector / bridge strollers
+      { ax: 43.6, az: 36, bx: 43.6, bz: -36, outfit: 0xff4d8d, hair: 0x1c1917, speed: 1.26 },
+      { ax: 38.6, az: -35, bx: 38.6, bz: 35, outfit: 0x00d2c8, hair: 0x3b271c, speed: 1.3 },
+      { ax: 41.2, az: 22, bx: 41.2, bz: -18, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.24 },
+      { ax: 18, az: 25.8, bx: 42, bz: 25.8, outfit: 0xec4899, hair: 0x1e293b, speed: 1.22 },
+      { ax: 42, az: -15.4, bx: 18, bz: -15.4, outfit: 0x38bdf8, hair: 0x292524, speed: 1.2 },
+      { ax: 41.2, az: -20, bx: 41.2, bz: -34, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.18 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3507,13 +3981,14 @@
     buildArcadeStreet(group, grad, env);
     buildCanalNeonAndCastle(group, grad, env);
     flushOsakaEnvContext(group, env);
+    buildShinsekaiDistrict(group, grad); // cycle 373 east expansion
 
     // 3. Drifting neon pink/teal/orange festival sparkles (84 particles <= 110 budget)
     const pCount = 84;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 52;
+      pPos[i * 3] = 13 + (Math.random() - 0.5) * 78; // cycle 373: spread over Shinsekai too
       pPos[i * 3 + 1] = 0.8 + Math.random() * 9.0;
       pPos[i * 3 + 2] = -46 + Math.random() * 92;
     }
@@ -3955,6 +4430,14 @@
       ctx.fillRect(rx, rz, rw, rd);
     }
 
+    // Cycle 373: Shinsekai shop rows + tower
+    ctx.fillStyle = 'rgba(255, 179, 71, 0.78)';
+    for (const [rx, rz] of [[49.2, 25], [49.2, 15], [49.2, 5], [49.2, -5], [49.2, -15], [49.2, -25], [33.8, 12], [33.8, 2], [33.8, -8]]) {
+      ctx.fillRect(toMx(rx - 3.2), toMz(rz - 4.3), (6.4 / (WORLD_HALF_X * 2)) * w, (8.6 / (WORLD_HALF_Z * 2)) * h);
+    }
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(toMx(46.9), toMz(31.9), (6.2 / (WORLD_HALF_X * 2)) * w, (6.2 / (WORLD_HALF_Z * 2)) * h);
+
     // Portals (dungeon neon pink, Kyoto maroon, Shibuya blue)
     for (const p of portals) {
       ctx.fillStyle = p.id === 'enter_dotonbori_dungeon' ? '#ff4d8d'
@@ -3967,7 +4450,7 @@
       ctx.stroke();
     }
 
-    // 12 NPC dots
+    // 15 NPC dots
     for (const n of npcs) {
       ctx.fillStyle = n.done ? '#00d2c8' : (n.grade === 'C' ? '#ff4d8d' : '#ff7a2f');
       ctx.strokeStyle = '#ffffff';
@@ -4163,18 +4646,25 @@
     if (!active) return null;
     return {
       titleKo: '오사카 도톤보리 지도',
-      subtitleKo: '에비스바시 · 도톤보리 운하 · 아케이드 상점가 · 지하 던전',
+      subtitleKo: '에비스바시 · 도톤보리 운하 · 아케이드 상점가 · 신세카이 · 전망탑',
       bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
       baseCanvas: minimapCanvas,
       bgColor: '#393245',
-      rects: OSAKA_SHOPS.map((sh) => ({
-        x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(255, 77, 141, 0.75)'
-      })),
+      rects: [
+        ...OSAKA_SHOPS.map((sh) => ({
+          x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(255, 77, 141, 0.75)'
+        })),
+        ...[25, 15, 5, -5, -15, -25].map((z) => ({ x: 49.2, z, w: 6.4, d: 8.6, color: 'rgba(255, 179, 71, 0.78)' })),
+        ...[12, 2, -8].map((z) => ({ x: 33.8, z, w: 6.4, d: 8.6, color: 'rgba(255, 179, 71, 0.78)' })),
+        { x: 50, z: 35, w: 6.2, d: 6.2, color: '#f59e0b' }
+      ],
       landmarks: [
         { x: OSAKA_CASTLE_POS.x, z: OSAKA_CASTLE_POS.z, label: '오사카성 전망', kind: 'landmark', color: '#f59e0b' },
         { x: EBISUBASHI_POS.x, z: EBISUBASHI_POS.z, label: '에비스바시 · 도톤보리 운하', kind: 'landmark', color: '#06b6d4' },
         { x: DOTONBORI_DUNGEON_ENTRANCE.x, z: DOTONBORI_DUNGEON_ENTRANCE.z, label: '도톤보리 지하 던전', kind: 'dungeon', color: '#ff4d8d' },
         { x: ARCADE_ARCH_POS.x, z: ARCADE_ARCH_POS.z, label: '도톤보리 아케이드', kind: 'landmark', color: '#f97316' },
+        { x: SHINSEKAI_POS.x, z: SHINSEKAI_POS.z, label: '신세카이 장장요코초', kind: 'landmark', color: '#ffb347' },
+        { x: TSUTENKAKU_POS.x, z: TSUTENKAKU_POS.z, label: '츠텐카쿠 전망탑', kind: 'landmark', color: '#f59e0b' },
         ...portals.filter((p) => p.id !== 'enter_dotonbori_dungeon').map((p) => ({
           x: p.x, z: p.z,
           label: p.id === 'return_kyoto_hankyu' ? '교토행 한큐·게이한'
@@ -4237,7 +4727,9 @@
         ebisubashi: { ...EBISUBASHI_POS },
         canalBoat: { ...CANAL_BOAT_POS },
         neonWall: { ...NEON_WALL_POS },
-        osakaCastle: { ...OSAKA_CASTLE_POS }
+        osakaCastle: { ...OSAKA_CASTLE_POS },
+        shinsekai: { ...SHINSEKAI_POS },
+        tsutenkaku: { ...TSUTENKAKU_POS }
       },
       shops: OSAKA_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
       foodShopIds: ['os_takoyaki_shop', 'os_okonomiyaki_shop', 'os_kushikatsu_shop'],

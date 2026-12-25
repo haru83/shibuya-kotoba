@@ -400,11 +400,11 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 }
 
 // ---------------------------------------------------------------------------
-// 6. 12 NPCs, KANSAI-BEN COMPARISON QUIZZES & HANKYU UNLOCK QUEST VALIDITY
+// 6. 15 NPCs, KANSAI-BEN COMPARISON QUIZZES & HANKYU UNLOCK QUEST VALIDITY
 // ---------------------------------------------------------------------------
-assert.equal(meta.npcs.length, 12, `Expected 12 Osaka NPCs, got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 15, `Expected 15 Osaka NPCs, got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
-assert.equal(dedicatedNpcs.length, 8, `Expected 8 dedicated Kansai-ben NPC lessons, got ${dedicatedNpcs.length}`);
+assert.equal(dedicatedNpcs.length, 11, `Expected 11 dedicated Kansai-ben NPC lessons, got ${dedicatedNpcs.length}`);
 
 function assertValidCustomLesson(l, expectedSpeaker, expectComparison) {
   assert.ok(l && l.id && l.title && l.completionKind === 'zoneLessons', `Lesson ${l && l.id} invalid`);
@@ -600,8 +600,8 @@ assert.equal(Os.isActive(), true);
 
 const stats = Os.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.pedCount, 9, 'Cycle 348: east canal edge stroller (9 peds)');
-assert.equal(stats.npcCount, 12);
+assert.equal(stats.pedCount, 15, 'Cycle 373: Shinsekai strollers (15 peds)');
+assert.equal(stats.npcCount, 15);
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
