@@ -5119,6 +5119,48 @@
     }
     spawnEmaHungVfx(plan);
   });
+  /*REST-VFX-CORE-START*/
+  function restVfxPlan(detail) {
+    const d = detail || {};
+    const missingPct = Math.max(0, Math.min(1, Number(d.missingPct) || 0));
+    const missingSp = Math.max(0, Number(d.missingSp) || 0);
+    if (missingPct <= 0 && missingSp <= 0) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const campfire = d.kind === 'campfire';
+    const grand = campfire && missingPct >= 0.5;
+    return {
+      show: true, campfire, grand, missingPct,
+      color: campfire ? '#ff8c42' : '#4fc3a1',
+      circleSize: grand ? 6.0 : (campfire ? 5.0 : 4.4),
+      roseSize: grand ? 1.9 : (campfire ? 1.5 : 1.3),
+      arrowRain: grand,
+      bursts: grand ? 4 : (campfire || missingPct >= 0.5 ? 3 : 2)
+    };
+  }
+  /*REST-VFX-CORE-END*/
+  // Cycle 472: campfire full rest and dungeon spring heal were a
+  // toast + reward blip (spring had a ring), unlike meal-buff (467).
+  // Fire-orange / spring-teal circle + rose bursts scaled by how
+  // much was actually restored, crackle applause, haptic, floating
+  // label. Already-full rests stay quiet.
+  function spawnRestVfx(kind, missingHp, missingSp) {
+    const plan = restVfxPlan({
+      kind,
+      missingPct: state.maxHp > 0 ? missingHp / state.maxHp : 0,
+      missingSp
+    });
+    if (!plan.show) { Sound.reward(); return; }
+    spawnMomentVfx(plan, 'rest-' + kind);
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'rest-' + kind + '-' + i), i * 380);
+    }
+    if (Sound.restCelebration) Sound.restCelebration(plan.grand, plan.campfire);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '\ud479 \uc26c\uc5c8\ub2e4!', 'crit');
+  }
   /*ARENA-CLEAR-VFX-CORE-START*/
   function arenaClearVfxPlan(detail) {
     const d = detail || {};
@@ -10571,14 +10613,14 @@
           enterDungeon(1);
         }
       } else if (it.portal.id === 'outskirts_camp') {
+        spawnRestVfx('campfire', state.maxHp - state.hp, state.maxSp - state.sp);
         healPlayer(state.maxHp, state.maxSp);
-        Sound.reward();
         showToast('요요기 모닥불에서 휴식해 HP/SP가 100% 회복되었습니다!');
       }
       return;
     }
     if (it.kind === 'dungeon_heal') {
-      Sound.reward();
+      spawnRestVfx('spring', state.maxHp - state.hp, state.maxSp - state.sp);
       healPlayer(Math.round(state.maxHp * 0.5), state.maxSp);
       if (window.ShibuyaDungeon && window.ShibuyaDungeon.markHealUsed) window.ShibuyaDungeon.markHealUsed();
       spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0x8fc79b, 4.0);

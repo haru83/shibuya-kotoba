@@ -1223,6 +1223,34 @@
     [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*REST-CELEBRATION-CORE-START*/
+  function restCelebrationPlan(grand) {
+    return grand
+      ? { crackles: 14, notes: 9, claps: 20, durationMs: 1600, grand: true }
+      : { crackles: 9, notes: 7, claps: 12, durationMs: 1200, grand: false };
+  }
+  /*REST-CELEBRATION-CORE-END*/
+  // Cycle 472: rest celebration. Fire crackle (or spring droplets)
+  // + warm arpeggio + crowd applause. No asset.
+  function restCelebrationSound(grand, campfire) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = restCelebrationPlan(grand);
+    for (let i = 0; i < plan.crackles; i++) {
+      const t = Math.random() * plan.durationMs * 0.7;
+      noiseBurst(t, campfire ? 300 + Math.random() * 500 : 1400 + Math.random() * 900,
+        0.05 + Math.random() * 0.06, 30 + Math.random() * 30);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.22, 'triangle', 0.11), 200 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 420 + (plan.durationMs - 540) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [523, 784, 1047, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*ARENA-CLEAR-CORE-START*/
   function arenaClearPlan(grand) {
     return grand
@@ -1557,6 +1585,8 @@
     omikujiDraw: omikujiDrawSound,
     _emaHungPlan: emaHungPlan,
     emaHung: emaHungSound,
+    _restCelebrationPlan: restCelebrationPlan,
+    restCelebration: restCelebrationSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,

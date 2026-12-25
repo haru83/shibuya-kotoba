@@ -4920,6 +4920,7 @@ window.KotobaLocales.en = {
 "맛있게 먹었어요!": "Yum, that was tasty!",
 "오늘의 와카!": "Today's waka!",
 "소원 성취!": "Wish granted!",
+"푹 쉬었다!": "Fully rested!",
 "아레나 제패!": "Arena cleared!",
 "보스 격파!": "Boss defeated!",
 "던전 완전 제패!": "Dungeon conquered!",
