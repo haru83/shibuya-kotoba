@@ -827,8 +827,11 @@
     refreshBtn.addEventListener('click', function () { refreshBoard(); });
     head.appendChild(refreshBtn);
     boardRoot.appendChild(head);
-    boardRoot.appendChild(el('div', 'diary-feed-policy',
+    var policy = el('details', 'rpg-head-details social-policy-fold');
+    policy.appendChild(el('summary', '', '자세히'));
+    policy.appendChild(el('div', 'diary-feed-policy',
       '일본어 문장을 올리면 다른 학습자가 첨삭해 줘요. 내 글은 삭제할 수 있어요.'));
+    boardRoot.appendChild(policy);
     boardRoot.appendChild(composeCard(draftSentence, draftNote, boardState.draftRestored));
     var chips = el('div', 'board-filter-chips');
     [['all', '전체'], ['correction', '첨삭 요청'], ['question', '질문']].forEach(function (pair) {
@@ -970,19 +973,31 @@
     return card;
   }
   function postCard(post) {
-    var card = el('div', 'phone-card diary-feed-card board-post-card');
-    var head = el('div', 'phone-card-head');
-    head.appendChild(el('span', 'mini-tag' + (post.kind === 'question' ? '' : ' gold'),
+    // Cycle 509 (UI overhaul stage 19): one-line pill row; full
+    // sentence, note, actions and answers in the expanded detail.
+    var card = el('details', 'social-row-wrap diary-feed-card board-post-card');
+    var row = el('summary', 'quest-row social-row board-row');
+    row.appendChild(el('span', 'quest-row-dot'));
+    var main = el('span', 'quest-row-main');
+    main.appendChild(el('strong', '', post.sentence));
+    main.appendChild(el('span', '', post.nickname + ' · ' + fmtDate(post.createdAt)));
+    row.appendChild(main);
+    row.appendChild(el('span', 'mini-tag' + (post.kind === 'question' ? '' : ' gold'),
       kindLabel(post.kind)));
-    head.appendChild(el('span', 'diary-feed-nick', post.nickname));
     if (post.acceptedAnswerId) {
-      head.appendChild(el('span', 'mini-tag board-solved-tag', '✅ 해결됨'));
+      row.appendChild(el('span', 'mini-tag board-solved-tag', '✅ 해결됨'));
     }
+    row.appendChild(el('span', 'mini-tag', '💬 ' + post.answerCount));
+    row.appendChild(el('span', 'quest-row-chevron', '⌄'));
+    card.appendChild(row);
+    var detail = el('div', 'forge-row-detail social-row-detail');
+    var head = el('div', 'phone-card-head');
+    head.appendChild(el('span', 'diary-feed-nick', post.nickname));
     head.appendChild(el('small', 'diary-feed-date', fmtDate(post.createdAt)));
-    card.appendChild(head);
-    card.appendChild(el('div', 'card-jp diary-feed-text', post.sentence));
+    detail.appendChild(head);
+    detail.appendChild(el('div', 'card-jp diary-feed-text', post.sentence));
     if (post.note) {
-      card.appendChild(el('div', 'board-note-text', '궁금한 점: ' + post.note));
+      detail.appendChild(el('div', 'board-note-text', '궁금한 점: ' + post.note));
     }
     var actions = el('div', 'writing-history-actions diary-feed-actions');
     var answerBtn = el('button', 'tool-pill-btn board-answer-btn',
@@ -1007,9 +1022,10 @@
       });
       actions.appendChild(delBtn);
     }
-    card.appendChild(actions);
+    detail.appendChild(actions);
     var answerBox = el('div', 'diary-comments hidden');
-    card.appendChild(answerBox);
+    detail.appendChild(answerBox);
+    card.appendChild(detail);
     answerBtn.addEventListener('click', function () {
       if (!answerBox.classList.contains('hidden')) {
         answerBox.classList.add('hidden');

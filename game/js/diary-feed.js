@@ -1118,8 +1118,11 @@
     refreshBtn.addEventListener('click', function () { refreshFeed(); });
     head.appendChild(refreshBtn);
     feedRoot.appendChild(head);
-    feedRoot.appendChild(el('div', 'diary-feed-policy',
+    var policy = el('details', 'rpg-head-details social-policy-fold');
+    policy.appendChild(el('summary', '', '자세히'));
+    policy.appendChild(el('div', 'diary-feed-policy',
       '공유한 일기는 누구나 볼 수 있어요. 내 일기는 공유 취소로 지울 수 있어요.'));
+    feedRoot.appendChild(policy);
     var body = el('div', 'diary-feed-body');
     feedRoot.appendChild(body);
     if (feedState.status === 'loading') {
@@ -1157,19 +1160,27 @@
     }
   }
   function diaryCard(diary) {
-    var card = el('div', 'phone-card diary-feed-card');
-    var head = el('div', 'phone-card-head');
-    head.appendChild(el('span', 'diary-feed-nick', diary.nickname));
+    // Cycle 509 (UI overhaul stage 19): one-line pill row; full
+    // diary, actions and comments live in the expanded detail.
+    var card = el('details', 'social-row-wrap diary-feed-card');
+    var row = el('summary', 'quest-row social-row diary-row');
+    row.appendChild(el('span', 'quest-row-dot'));
+    var main = el('span', 'quest-row-main');
+    main.appendChild(el('strong', '', diary.prompt || diary.body));
+    main.appendChild(el('span', '', diary.nickname + ' · ' + fmtDate(diary.createdAt)));
+    row.appendChild(main);
     if (diary.score !== null) {
-      head.appendChild(el('span', 'mini-tag gold', diary.score + '점'));
+      row.appendChild(el('span', 'mini-tag gold', diary.score + '점'));
     }
-    var date = el('small', 'diary-feed-date', fmtDate(diary.createdAt));
-    head.appendChild(date);
-    card.appendChild(head);
+    row.appendChild(el('span', 'mini-tag', '♥ ' + diary.likeCount));
+    row.appendChild(el('span', 'mini-tag', '💬 ' + diary.commentCount));
+    row.appendChild(el('span', 'quest-row-chevron', '⌄'));
+    card.appendChild(row);
+    var detail = el('div', 'forge-row-detail social-row-detail');
     if (diary.prompt) {
-      card.appendChild(el('div', 'writing-history-prompt', '주제: ' + diary.prompt));
+      detail.appendChild(el('div', 'writing-history-prompt', '주제: ' + diary.prompt));
     }
-    card.appendChild(el('div', 'card-jp diary-feed-text', diary.body));
+    detail.appendChild(el('div', 'card-jp diary-feed-text', diary.body));
     var actions = el('div', 'writing-history-actions diary-feed-actions');
     var likeBtn = el('button', 'tool-pill-btn diary-like-btn' + (diary.likedByMe ? ' active' : ''),
       (diary.likedByMe ? '♥' : '♡') + ' 좋아요 ' + diary.likeCount);
@@ -1201,9 +1212,10 @@
       });
       actions.appendChild(delBtn);
     }
-    card.appendChild(actions);
+    detail.appendChild(actions);
     var commentBox = el('div', 'diary-comments hidden');
-    card.appendChild(commentBox);
+    detail.appendChild(commentBox);
+    card.appendChild(detail);
     commentBtn.addEventListener('click', function () {
       var open = !commentBox.classList.contains('hidden');
       if (open) { commentBox.classList.add('hidden'); return; }
