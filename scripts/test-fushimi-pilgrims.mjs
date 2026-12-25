@@ -42,7 +42,7 @@ for (let z = -26; z >= -54; z -= 4) {
 }
 // Tunnel pilgrims stay inside the walkable corridor x in [-2, 2]
 // (box colliders flank it from z=-33.5) and clear of the entrance.
-const tunnel = ky.filter((r) => r.az <= -36 && r.bz <= -36);
+const tunnel = ky.filter((r) => r.az <= -36 && r.bz <= -36 && Math.abs(r.ax) <= 2 && Math.abs(r.bx) <= 2);
 assert.equal(tunnel.length, 2, 'two tunnel pilgrim lanes');
 for (const r of tunnel) {
   assert.ok(Math.abs(r.ax) <= 1.5 && Math.abs(r.bx) <= 1.5, 'tunnel lane inside corridor');

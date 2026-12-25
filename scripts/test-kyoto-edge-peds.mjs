@@ -5,6 +5,10 @@
 // north/east edges 6.4-9m, the east Fushimi approach 17m and the
 // Arashiyama north garden plaza 5.2m.
 import assert from 'node:assert/strict';
+// Cycle 535: tied fewest again at 29 vs 30-33 elsewhere; station plaza
+// centre 10.2m, Arashiyama south plaza east 8.6m, Yasaka south-east
+// 5.2m, Kiyomizu south 5.1m, north garden south-east 4.8m and south
+// connector north edge 3.8m, so six more lanes bring it to 35.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
 const routes = [...src.matchAll(/\{\s*ax:\s*(-?[\d.]+),\s*az:\s*(-?[\d.]+),\s*bx:\s*(-?[\d.]+),\s*bz:\s*(-?[\d.]+),/g)]
   .map((m) => ({ ax: +m[1], az: +m[2], bx: +m[3], bz: +m[4] }));
-assert.equal(routes.length, 29, '29 kyoto pedestrians incl. cycle 529 edge lanes 6');
+assert.equal(routes.length, 35, '35 kyoto pedestrians incl. cycle 535 edge lanes 6');
 
 const distSeg = (x, z, r) => {
   const dx = r.bx - r.ax, dz = r.bz - r.az, L = dx * dx + dz * dz;
@@ -32,6 +36,12 @@ for (const [name, x, z, max] of [
   ['east fushimi approach mid', 20, -32, 4],
   ['east fushimi approach south', 20, -42, 4],
   ['arashiyama north garden', -38, -29, 4],
+  ['station plaza centre', 0, 46, 4],
+  ['arashiyama south plaza east', -30, 35, 4],
+  ['yasaka plaza south-east', 50, 39.5, 4],
+  ['kiyomizu plaza south', 42, -39, 4],
+  ['north garden south-east', -30, -33, 4],
+  ['south connector north edge', -30, 22, 4],
 ]) {
   const d = nearest(x, z);
   assert.ok(d <= max, `${name} ped coverage ${d.toFixed(1)}m <= ${max}m`);
@@ -49,6 +59,15 @@ const obstacles = [
   [16.5, -28, 1.7, 'approach tree'], [18.5, -16, 1.7, 'moss tree'],
   [-35, -31, 1.6, 'north garden bamboo'], [-30, -31, 1.4, 'north garden tree'],
   [-37.4, -24, 1.2, 'north garden planter'],
+  // Cycle 535 lane obstacles.
+  [-7.6, 43.2, 1.4, 'osaka ticket kiosk'],
+  [-32.5, 34.5, 1.7, 'arashiyama rickshaw'], [-30, 37, 0.8, 'south plaza tree'],
+  [54, 37.8, 0.7, 'yasaka lamp'], [45.9, 36.5, 0.7, 'yasaka stone lantern'],
+  [41, -33.2, 1.0, 'kiyomizu bench'], [36.6, -33.5, 1.4, 'kiyomizu tree'],
+  [-41, -33.2, 1.0, 'north garden bench'], [-31, -31, 1.1, 'north garden rock'],
+  [-35, -31, 1.2, 'north garden bamboo'],
+  [-26.5, 24, 1.0, 'south connector planter'], [-27, 27.8, 1.0, 'south connector bench'],
+  [-24, 27.6, 0.6, 'south connector lamp'], [-37.2, 26, 1.0, 'south connector tree'],
 ];
 for (const r of routes.slice(-6)) {
   for (let t = 0; t <= 1.001; t += 0.02) {
@@ -62,7 +81,14 @@ for (const r of routes.slice(-6)) {
       'lane clears pagoda box');
     assert.ok(!(x >= 21.6 && x <= 28.5 && z >= -44 && z <= 2),
       'lane clears brook box');
+    // Cycle 535 boxes: station, Yasaka pagoda and Kiyomizu backdrop.
+    assert.ok(!(x >= -5.2 && x <= 5.2 && z >= 47.6 && z <= 50.8),
+      'lane clears station box');
+    assert.ok(!(x >= 46.4 && x <= 53.6 && z >= 31.4 && z <= 38.6),
+      'lane clears yasaka pagoda box');
+    assert.ok(!(x >= 44 && x <= 60 && z >= -46.5 && z <= -29.5),
+      'lane clears kiyomizu backdrop box');
     assert.ok(x >= -56 && x <= 56 && z >= -56 && z <= 50, 'lane inside play bounds');
   }
 }
-console.log('test-kyoto-edge-peds: PASS (29 peds, station plaza + yasaka plaza + east approach + north garden covered)');
+console.log('test-kyoto-edge-peds: PASS (35 peds, station centre + plaza + connector edges covered)');

@@ -4279,7 +4279,23 @@
       { ax: 44, az: 29.6, bx: 54, bz: 29.6, outfit: 0xb84232, hair: 0x1f1924, kimono: true, obi: 0xfde68a, speed: 1.1 },
       { ax: 55.2, az: 30, bx: 55.2, bz: 39, outfit: 0x4a7c59, hair: 0x3b271c, kimono: false, speed: 1.18 },
       { ax: 20.2, az: -20, bx: 20.2, bz: -44, outfit: 0x6b4c35, hair: 0x1c1917, kimono: true, obi: 0xe6a95b, speed: 1.08 },
-      { ax: -44, az: -28.6, bx: -32, bz: -28.6, outfit: 0x3b4d61, hair: 0x27272a, kimono: false, speed: 1.16 }
+      { ax: -44, az: -28.6, bx: -32, bz: -28.6, outfit: 0x3b4d61, hair: 0x27272a, kimono: false, speed: 1.16 },
+      // Cycle 535 (G2/G3): Kyoto tied Asakusa for fewest village
+      // pedestrians again (29 vs 30-33 elsewhere). Measured nearest-
+      // route distance: station plaza centre 10.2m, Arashiyama south
+      // plaza east edge 8.6m, Yasaka plaza south-east 5.2m, Kiyomizu
+      // plaza south edge 5.1m, north garden south-east 4.8m and the
+      // Arashiyama south connector north edge 3.8m. Six lanes reuse
+      // the instanced pools, so draw calls are unchanged. Lanes clear
+      // the ticket kiosk/station box, rickshaw/tree, pagoda box/lamp,
+      // Kiyomizu backdrop box, garden bench/rock/bamboo and the
+      // connector planter/bench/lamp.
+      { ax: -8, az: 45.8, bx: 8, bz: 45.8, outfit: 0x8f3a4a, hair: 0x1c1917, kimono: true, obi: 0xf3c677, speed: 1.12 },
+      { ax: -29.8, az: 30, bx: -29.8, bz: 35.5, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.18 },
+      { ax: 44, az: 39.4, bx: 54, bz: 39.4, outfit: 0xb84232, hair: 0x1f1924, kimono: true, obi: 0xfde68a, speed: 1.1 },
+      { ax: 37.8, az: -38.6, bx: 43.4, bz: -38.6, outfit: 0x4a7c59, hair: 0x292524, kimono: false, speed: 1.14 },
+      { ax: -39, az: -32.8, bx: -31, bz: -32.8, outfit: 0x6b4c35, hair: 0x1c1917, kimono: true, obi: 0xe6a95b, speed: 1.08 },
+      { ax: -42, az: 22.2, bx: -20, bz: 22.2, outfit: 0x5d4c6b, hair: 0x1e293b, kimono: false, speed: 1.2 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
