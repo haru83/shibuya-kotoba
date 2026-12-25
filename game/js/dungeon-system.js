@@ -21,6 +21,7 @@
   let eventShrine = null; // cycle 358: event-room blessing shrine
   let clearedRooms = new Set(); // cycle 360: rooms already paid this visit
   let trapState = null; // cycle 361: telegraphed spike-trap room
+  let doorState = null; // cycle 364: animated doorway panels (presentation only)
   let elevatorPad = null;
   let exitPad = null;
   let bossRef = null;
@@ -984,6 +985,95 @@
     if (isBoss || isGolden) return false;
     return distToPlayer > 17;
   }
+
+  // Cycle 364 (G9): doorways were bare gaps in the wall — rooms read
+  // as one open hall. Every corridor cell touching a room now gets a
+  // framed double sliding door that opens as the player (or a mob)
+  // approaches and closes behind them. Presentation only: doors add
+  // no colliders, so movement, mob pathfinding and leashing are
+  // untouched and nobody can ever be trapped by a closed door.
+  function doorwayCells(layoutIn) {
+    if (!layoutIn || !Array.isArray(layoutIn.grid) || !Array.isArray(layoutIn.rooms)) return [];
+    const inRoom = (x, y) => layoutIn.rooms.some((r) =>
+      x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+    const doors = [];
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+      if (!layoutIn.grid[cellKey(x, y)] || inRoom(x, y)) continue;
+      // The room side decides the door plane: room east/west means the
+      // panels span (and slide along) z; room north/south spans x.
+      let axis = null;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (inRoom(x + dx, y + dy)) { axis = dx !== 0 ? 'z' : 'x'; break; }
+      }
+      if (axis) doors.push({ gx: x, gy: y, x: cellCX(x), z: cellCX(y), axis, open: 0 });
+    }
+    return doors;
+  }
+  function doorOpenAmount(current, dist, dt) {
+    const target = dist < 3.4 ? 1 : 0;
+    const rate = target > current ? 2.4 : 1.5; // opens fast, closes gently
+    const step = rate * Math.max(0, Number(dt) || 0);
+    const next = target > current ? Math.min(target, current + step)
+      : Math.max(target, current - step);
+    return Math.max(0, Math.min(1, next));
+  }
+  function buildDoors(group, grad, theme) {
+    const doors = doorwayCells(layout);
+    if (!doors.length) { doorState = null; return 0; }
+    const dummy = new THREE.Object3D();
+    const panelMat = track(new THREE.MeshToonMaterial({ color: 0x6b4a2f, gradientMap: grad }));
+    const panels = new THREE.InstancedMesh(
+      track(new THREE.BoxGeometry(0.95, 1.95, 0.12)), panelMat, doors.length * 2);
+    const glowMat = track(new THREE.MeshBasicMaterial({ color: theme.accent }));
+    const glows = new THREE.InstancedMesh(
+      track(new THREE.BoxGeometry(0.1, 1.7, 0.05)), glowMat, doors.length * 2);
+    const frameMat = track(new THREE.MeshToonMaterial({ color: theme.wall, gradientMap: grad }));
+    const frames = new THREE.InstancedMesh(
+      track(new THREE.BoxGeometry(0.22, 2.15, 0.3)), frameMat, doors.length * 3);
+    doors.forEach((door, i) => {
+      const rotY = door.axis === 'z' ? Math.PI / 2 : 0;
+      // Two posts + lintel (lintel reuses the post box, rotated flat).
+      [[-1, 1.07, 0], [1, 1.07, 0]].forEach(([side, py], k) => {
+        dummy.position.set(
+          door.x + (door.axis === 'x' ? side * 1.0 : 0), py,
+          door.z + (door.axis === 'z' ? side * 1.0 : 0));
+        dummy.rotation.set(0, rotY, 0); dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix(); frames.setMatrixAt(i * 3 + k, dummy.matrix);
+      });
+      dummy.position.set(door.x, 2.2, door.z);
+      dummy.rotation.set(0, rotY, Math.PI / 2); dummy.scale.set(1, 1.05, 1);
+      dummy.updateMatrix(); frames.setMatrixAt(i * 3 + 2, dummy.matrix);
+    });
+    frames.instanceMatrix.needsUpdate = true;
+    group.add(frames, panels, glows);
+    doorState = { doors, panels, glows };
+    syncDoorPanels();
+    return doors.length;
+  }
+  function syncDoorPanels() {
+    if (!doorState) return;
+    const dummy = new THREE.Object3D();
+    doorState.doors.forEach((door, i) => {
+      const rotY = door.axis === 'z' ? Math.PI / 2 : 0;
+      [-1, 1].forEach((side, k) => {
+        const slide = side * (0.48 + door.open * 0.82);
+        const px = door.x + (door.axis === 'x' ? slide : 0);
+        const pz = door.z + (door.axis === 'z' ? slide : 0);
+        dummy.position.set(px, 0.98, pz);
+        dummy.rotation.set(0, rotY, 0); dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix(); doorState.panels.setMatrixAt(i * 2 + k, dummy.matrix);
+        // Accent strip on the meeting edge of each panel.
+        const edge = side * (0.06 + door.open * 0.82);
+        dummy.position.set(
+          door.x + (door.axis === 'x' ? edge : 0), 0.98,
+          door.z + (door.axis === 'z' ? edge : 0));
+        dummy.updateMatrix(); doorState.glows.setMatrixAt(i * 2 + k, dummy.matrix);
+      });
+    });
+    doorState.panels.instanceMatrix.needsUpdate = true;
+    doorState.glows.instanceMatrix.needsUpdate = true;
+  }
+
   // Deterministic per-floor RNG so a floor keeps its layout between visits.
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -1641,6 +1731,7 @@
     eventShrine = null;
     clearedRooms = new Set();
     trapState = null;
+    doorState = null;
     elevatorPad = null;
     exitPad = null;
     bossRef = null;
@@ -2317,6 +2408,7 @@
     const accentMat = track(new THREE.MeshBasicMaterial({ color: theme.accent }));
     // Cycle 296: carved rooms + corridors, role-dressed props.
     buildLayoutMeshes(group, biome, grad, wallMat, accentMat, theme);
+    buildDoors(group, grad, theme); // cycle 364
     propCount = buildRoomProps(group, biome, grad, rng, placed);
     if (currentDungeonId === 'fushimi' && goalRoom) {
       buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
@@ -3086,6 +3178,28 @@
         trapState.labelEl.style.left = trapSp.x + 'px';
         trapState.labelEl.style.top = trapSp.y + 'px';
       }
+    }
+
+
+    // Cycle 364: sliding doors open for the player or any live mob
+    // nearby (so chasers never clip through a closed panel), then
+    // close gently. No colliders — presentation only.
+    if (doorState) {
+      let dirty = false;
+      for (const door of doorState.doors) {
+        let dist = Math.hypot(player.x - door.x, player.z - door.z);
+        if (dist >= 3.4) {
+          for (const m of mobs) {
+            if (!m.alive) continue;
+            const md = Math.hypot(m.x - door.x, m.z - door.z);
+            if (md < dist) dist = md;
+            if (dist < 3.4) break;
+          }
+        }
+        const next = doorOpenAmount(door.open, dist, dt);
+        if (next !== door.open) { door.open = next; dirty = true; }
+      }
+      if (dirty) syncDoorPanels();
     }
 
     let nearest = null;
@@ -4076,6 +4190,8 @@
     trapPlatePositions,
     findPathCells,
     leashDecision,
+    doorwayCells,
+    doorOpenAmount,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,

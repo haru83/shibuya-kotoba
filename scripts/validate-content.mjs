@@ -1538,6 +1538,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 363 mob pathfinding checked');
 }
 
+// Cycle 364: G9 animated sliding doors on dungeon doorways
+// (presentation only — no colliders, pathfinding untouched).
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function doorwayCells', 'function doorOpenAmount',
+    'function buildDoors', 'buildDoors(group, grad, theme)',
+    'doorOpenAmount(door.open, dist, dt)']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 364 doors missing: ${token}`);
+  }
+  console.log('cycle 364 dungeon doors checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
