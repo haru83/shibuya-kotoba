@@ -1749,6 +1749,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 493 simple quest list checked');
 }
 
+// Cycle 494 (user feedback, UI overhaul stage 4): hub header cleanup.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['rpg-chip-strip', 'rpg-head-chip', 'rpg-head-details']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 494 hub header missing: ${token}`);
+  }
+  if (ui.indexOf('rpg-chip-strip') > ui.indexOf('rpg-passive-banner')) {
+    fatal.push('study-ui.js: cycle 494 passive banner must stay behind details');
+  }
+  console.log('cycle 494 hub header cleanup checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

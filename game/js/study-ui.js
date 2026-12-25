@@ -4662,8 +4662,6 @@
             <button type="button" id="btn-offering-stamp" class="mini-pill-btn" ${p.stamps < (Study.OFFERING?.stamps ?? 20) ? 'disabled' : ''}>공물 (${ico('paw')} 20)</button>
             <button type="button" id="btn-offering-yen" class="mini-pill-btn" ${p.yen < (Study.OFFERING?.yen ?? 20000) ? 'disabled' : ''}>공물 (¥20,000)</button>
           </div>
-          <span class="shiba-stage-note">스트릭 보호권은 하루 쉬어도 연속 기록을 지켜줘요 · 자동 사용</span>
-          <span class="shiba-stage-note">언령 공물은 정화 +10으로 교환돼요</span>
         </div>
       </div>
       ${(() => { const g = Study.getLevelGuide ? Study.getLevelGuide() : null; if (!g) return ''; return `
@@ -5215,13 +5213,21 @@
           <div class="rpg-stat-chip"><span>보유 ¥</span><strong>¥${(p.yen || 0).toLocaleString()}</strong></div>
           <div class="rpg-stat-chip"><span>최고 층</span><strong>${Rpg.state.maxFloorReached || 0}F</strong></div>
         </div>
-        <div class="rpg-passive-banner">
-          <strong>${ico('dog')} 파트너 특성: ${Study.escapeHtml(st.dogPassive.name)}</strong> (${Study.escapeHtml(st.dogPassive.desc)})
-          ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<br><span>♥ 왕왕이 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'})</span>` : ''; })()}
-          ${st.costumeBonus ? `<br><span>${ico('star')} 착용 코스튬 보너스: ${Study.escapeHtml(st.costumeBonus.label)}</span>` : ''}
-          ${st.buff ? `<br><span>${ico('flame')} 활성 버프: ${Study.escapeHtml(st.buff.name)} (${[st.buff.atkPct ? `공격 +${st.buff.atkPct}% ${st.buffAtkRemainingSec}초` : '', st.buff.dropPct ? `드롭 +${st.buff.dropPct}% ${st.buffDropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)</span>` : ''}
-          ${(() => { const a = window.KotobaAchievements ? window.KotobaAchievements.getSummary() : null; return a && a.equippedTitle ? `<br><span>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(a.equippedTitle)}」</span>` : ''; })()}
+        <div class="rpg-chip-strip">
+          <span class="rpg-head-chip">${ico('dog')} ${Study.escapeHtml(st.dogPassive.name)}</span>
+          ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<span class="rpg-head-chip">♥ Lv.${b.level}${b.nextAt ? ` · ${b.toNext}pt` : ' · MAX'}</span>` : ''; })()}
+          ${st.buff ? `<span class="rpg-head-chip">${ico('flame')} ${Study.escapeHtml(st.buff.name)}</span>` : ''}
+          ${(() => { const a = window.KotobaAchievements ? window.KotobaAchievements.getSummary() : null; return a && a.equippedTitle ? `<span class="rpg-head-chip">${ico('trophy')} 「${Study.escapeHtml(a.equippedTitle)}」</span>` : ''; })()}
         </div>
+        <details class="rpg-head-details">
+          <summary>자세히</summary>
+          <div class="rpg-passive-banner">
+            <strong>${ico('dog')} 파트너 특성: ${Study.escapeHtml(st.dogPassive.name)}</strong> (${Study.escapeHtml(st.dogPassive.desc)})
+            ${(() => { const b = Study.getPetBond ? Study.getPetBond() : null; return b ? `<br><span>♥ 왕왕이 유대 Lv.${b.level}${b.title ? ` · ${b.title}` : ''} (${b.pts}pt${b.nextAt ? ` · 다음 레벨까지 ${b.toNext}pt` : ' · MAX'})</span>` : ''; })()}
+            ${st.costumeBonus ? `<br><span>${ico('star')} 착용 코스튬 보너스: ${Study.escapeHtml(st.costumeBonus.label)}</span>` : ''}
+            ${st.buff ? `<br><span>${ico('flame')} 활성 버프: ${Study.escapeHtml(st.buff.name)} (${[st.buff.atkPct ? `공격 +${st.buff.atkPct}% ${st.buffAtkRemainingSec}초` : '', st.buff.dropPct ? `드롭 +${st.buff.dropPct}% ${st.buffDropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)</span>` : ''}
+          </div>
+        </details>
         <div class="sub-pill-bar">
           <button type="button" class="sub-pill rpg-tab ${tab === 'quests' ? 'active' : ''}" data-t="quests">${ico('list')} 퀘스트 (${activeQ.length})</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'bag' ? 'active' : ''}" data-t="bag">${ico('bag')} 가방 (${inv.reduce((s, x) => s + x.count, 0)})</button>
