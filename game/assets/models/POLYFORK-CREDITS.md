@@ -74,3 +74,8 @@ connector), cafe table x2 (tower plaza / north plaza), park bench x2
 Cycle 444 Asakusa Denpoin placement (existing credited GLBs reused):
 park bench x2 (Rokku west lane edge), street lamp x1 (north connector
 plaza). 5 mounts total in Asakusa; 12 expected primitive draws.
+
+Cycle 445 Kyoto Arashiyama placement (existing credited GLBs reused):
+stone lantern x2 (lane west edge / north connector east edge), park
+bench x2 (lane west edge), cherry tree x1 (bridge plaza).
+8 mounts total in Kyoto; 33 expected primitive draws.

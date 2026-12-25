@@ -3892,7 +3892,23 @@
       { file: 'pf_bamboo-clump', src: 'bamboo-grove-clump-7c747d', bytes: 170116, tris: 833, prims: 13, r: 1.0,
         mounts: [{ x: -35, z: -31, scale: 1.1, rotY: 0.4 }, { x: -47, z: 38, scale: 1.1, rotY: 2.0 }] },
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
-        mounts: [{ x: 5.3, z: -11, scale: 1, rotY: 1.57 }] }
+        mounts: [{ x: 5.3, z: -11, scale: 1, rotY: 1.57 }] },
+      // Cycle 445: Kyoto was the sparsest village left (3 mounts) and
+      // the Arashiyama lane itself had no Polyfork props (the bamboo
+      // clumps sit in the north garden / bridge plaza). Five 1-prim
+      // mounts of already-credited GLBs dress the lane edges and the
+      // bridge plaza inside the 141->146 draw budget. Spots clear the
+      // lane routes (x -43.6/-41.2/-38.6), connectors (z 25.8/-15.4),
+      // bridge route (z 36.4), stalls, benches, planters, trees, lamps
+      // and shop fronts.
+      { file: 'pf_stone-lantern', src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, r: 0.45,
+        mounts: [{ x: -45.9, z: 30, scale: 1, rotY: 0.4 },
+          { x: -36.4, z: -22, scale: 1, rotY: -0.3 }] },
+      { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+        mounts: [{ x: -45.9, z: 2, scale: 1, rotY: Math.PI / 2 },
+          { x: -45.9, z: -16, scale: 1, rotY: Math.PI / 2 }] },
+      { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
+        mounts: [{ x: -40, z: 40.5, scale: 1, rotY: 0.8 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
