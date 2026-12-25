@@ -10126,6 +10126,9 @@
   }
 
   function getActiveZoneMapOverview() {
+    if (state.mode === 'dungeon' && window.ShibuyaDungeon && window.ShibuyaDungeon.getMapOverview) {
+      return window.ShibuyaDungeon.getMapOverview();
+    }
     if (state.mode === 'outskirts' && window.ShibuyaOutskirts && window.ShibuyaOutskirts.getMapOverview) {
       return window.ShibuyaOutskirts.getMapOverview();
     }
@@ -10955,6 +10958,9 @@
         btnContext.classList.add('hidden');
       }
       updateThirdPersonCamera(rawDt);
+      if (window.ShibuyaDungeon.drawMinimap && minimapDue()) {
+        window.ShibuyaDungeon.drawMinimap(minimapCtx, minimapCanvas.width, minimapCanvas.height, state.player, state.cam.yaw);
+      }
     } else if (state.mode === 'interior') {
       updatePlayerMovement(dt);
       updateInteriorMode(dt);

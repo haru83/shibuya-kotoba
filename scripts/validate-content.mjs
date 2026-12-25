@@ -1550,6 +1550,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 364 dungeon doors checked');
 }
 
+// Cycle 365: G9 dungeon minimap with fog of war (explored rooms only,
+// special-room markers after entry, tap opens explored-floor overview).
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const zones = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
+  for (const token of ['function revealExploredCells', 'function dungeonMinimapModel',
+    'function drawMinimap', 'function getMapOverview',
+    'exploredByFloor.set(exploredKey, exploredCells)']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 365 minimap missing: ${token}`);
+  }
+  if (!game.includes('window.ShibuyaDungeon.drawMinimap(minimapCtx')) {
+    fatal.push('game.js: cycle 365 dungeon minimap draw missing');
+  }
+  if (!zones.includes("minimapLabel: 'DUNGEON'")) {
+    fatal.push('zone-registry.js: cycle 365 dungeon minimap HUD missing');
+  }
+  console.log('cycle 365 dungeon minimap checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

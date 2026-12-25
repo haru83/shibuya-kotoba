@@ -21300,5 +21300,9 @@ window.KotobaLocales.en = {
 "언령 제단 퀴즈 축복": "Kotodama shrine quiz blessing",
 "방 정리 완료! +¥": "Room cleared! +¥",
 "가시 함정방 · 붉어지면 발판에서 벗어나라": "Spike trap room · Leave the plate when it turns red",
-"가시 함정": "Spike trap"
+"가시 함정": "Spike trap",
+"계단": "Stairs",
+"언령 제단": "Kotodama Shrine",
+"던전 탐색 지도": "Dungeon Exploration Map",
+"탐색한 방": "Explored rooms"
 };

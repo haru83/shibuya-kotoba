@@ -273,9 +273,9 @@
       hud: {
         questLabel: '지하 미궁',
         photoLabel: '지하 미궁',
-        minimapLabel: null,
+        minimapLabel: 'DUNGEON',
         showHud: true,
-        showMinimap: false,
+        showMinimap: true, // cycle 365: explored-room fog-of-war minimap
         showJoystick: true,
         showBossHud: false, // dynamic: toggled per floor isBossFloor
         showPurgeHud: false,

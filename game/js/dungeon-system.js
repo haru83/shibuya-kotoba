@@ -22,6 +22,8 @@
   let clearedRooms = new Set(); // cycle 360: rooms already paid this visit
   let trapState = null; // cycle 361: telegraphed spike-trap room
   let doorState = null; // cycle 364: animated doorway panels (presentation only)
+  let exploredCells = new Set(); // cycle 365: explored minimap cells, current floor
+  const exploredByFloor = new Map(); // cycle 365: dungeon:floor -> explored Set (session)
   let elevatorPad = null;
   let exitPad = null;
   let bossRef = null;
@@ -1255,6 +1257,153 @@
     }
     return -1;
   }
+  // Cycle 365 (G9): dungeon minimap with fog of war. The dungeon HUD
+  // hid the minimap entirely, so the room+corridor maze (cycle 296)
+  // could not be read at all — players re-walked cleared rooms and
+  // lost the way back to the entrance. Explored rooms/corridors now
+  // draw on the shared minimap; unvisited rooms stay hidden, and a
+  // special room's marker only appears once the player has entered
+  // it, so exploration (and the rare-mob direction hint) still matters.
+  const MINIMAP_ROLE_LABEL = {
+    entrance: '입구', elevator: '엘리베이터', goal: '계단', treasure: '계단',
+    boss: '보스', spring: '샘', reward: '보물상자', event: '언령 제단', trap: '가시 함정'
+  };
+  const MINIMAP_ROLE_COLOR = {
+    entrance: '#8fc79b', elevator: '#7dd3fc', goal: '#8fc79b', treasure: '#ffd166',
+    boss: '#f87171', spring: '#2dd4bf', reward: '#ffd166', event: '#c4b5fd', trap: '#ff8c42'
+  };
+  function revealExploredCells(layoutIn, explored, wx, wz) {
+    if (!layoutIn || !Array.isArray(layoutIn.grid) || !explored) return 0;
+    const gx = Math.round((Number(wx) || 0) / TILE) + 6;
+    const gy = Math.round((Number(wz) || 0) / TILE) + 6;
+    let added = 0;
+    const add = (x, y) => {
+      if (x < 0 || y < 0 || x >= GRID || y >= GRID) return;
+      if (!layoutIn.grid[cellKey(x, y)] || explored.has(cellKey(x, y))) return;
+      explored.add(cellKey(x, y)); added++;
+    };
+    const room = (layoutIn.rooms || []).find((r) =>
+      gx >= r.x && gx < r.x + r.w && gy >= r.y && gy < r.y + r.h);
+    if (room) {
+      // Whole room plus the corridor mouths touching it, so exits read
+      // on the map without revealing the next room.
+      for (let y = room.y - 1; y < room.y + room.h + 1; y++) {
+        for (let x = room.x - 1; x < room.x + room.w + 1; x++) add(x, y);
+      }
+    } else {
+      for (let y = gy - 1; y <= gy + 1; y++) {
+        for (let x = gx - 1; x <= gx + 1; x++) add(x, y);
+      }
+    }
+    return added;
+  }
+  function dungeonMinimapModel(layoutIn, explored, player) {
+    if (!layoutIn || !Array.isArray(layoutIn.grid)) return null;
+    const seen = explored || new Set();
+    const roleAt = (x, y) => {
+      const room = (layoutIn.rooms || []).find((r) =>
+        x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+      return room ? room.role : null;
+    };
+    const cells = [];
+    let totalCarved = 0;
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+      if (!layoutIn.grid[cellKey(x, y)]) continue;
+      totalCarved++;
+      if (seen.has(cellKey(x, y))) cells.push({ gx: x, gy: y, role: roleAt(x, y) });
+    }
+    const markers = [];
+    for (const room of layoutIn.rooms || []) {
+      if (!MINIMAP_ROLE_LABEL[room.role]) continue;
+      const entered = seen.has(cellKey(Math.round(room.cx), Math.round(room.cy)));
+      if (!entered) continue;
+      markers.push({
+        role: room.role, label: MINIMAP_ROLE_LABEL[room.role],
+        color: MINIMAP_ROLE_COLOR[room.role], x: room.wx, z: room.wz
+      });
+    }
+    return {
+      cells, markers, totalCarved, exploredCount: cells.length,
+      playerCell: player ? {
+        gx: Math.round((Number(player.x) || 0) / TILE) + 6,
+        gy: Math.round((Number(player.z) || 0) / TILE) + 6
+      } : null
+    };
+  }
+  function drawMinimap(ctx, w, h, player, camYaw) {
+    if (!active || !layout || !ctx) return;
+    revealExploredCells(layout, exploredCells, player.x, player.z);
+    const model = dungeonMinimapModel(layout, exploredCells, player);
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#10141f';
+    ctx.fillRect(0, 0, w, h);
+    const pad = 7;
+    const cell = (Math.min(w, h) - pad * 2) / GRID;
+    const ox = (w - cell * GRID) / 2, oy = (h - cell * GRID) / 2;
+    for (const c of model.cells) {
+      ctx.fillStyle = c.role ? 'rgba(148, 184, 205, 0.92)' : 'rgba(100, 124, 148, 0.85)';
+      ctx.fillRect(ox + c.gx * cell + 0.5, oy + c.gy * cell + 0.5, cell - 1, cell - 1);
+    }
+    for (const m of model.markers) {
+      const mx = ox + (m.x / TILE + 6.5) * cell;
+      const my = oy + (m.z / TILE + 6.5) * cell;
+      ctx.fillStyle = m.color;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(mx, my, Math.max(3, cell * 0.34), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    const px = ox + (player.x / TILE + 6.5) * cell;
+    const py = oy + (player.z / TILE + 6.5) * cell;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-(camYaw || 0));
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4.5, 5);
+    ctx.lineTo(0, 2.5);
+    ctx.lineTo(-4.5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+  function getMapOverview() {
+    if (!active || !layout) return null;
+    const model = dungeonMinimapModel(layout, exploredCells, null);
+    const dDef = getDungeonDef(currentDungeonId);
+    return {
+      titleKo: '던전 탐색 지도',
+      subtitleKo: `${dDef.name.shortKo} ${currentFloor}F · 탐색 ${model.exploredCount}/${model.totalCarved}`,
+      bounds: { halfX: 13, halfZ: 13 },
+      bgColor: '#10141f',
+      rects: model.cells.map((c) => ({
+        x: cellCX(c.gx), z: cellCX(c.gy), w: TILE, d: TILE,
+        color: c.role ? 'rgba(148, 184, 205, 0.92)' : 'rgba(100, 124, 148, 0.85)'
+      })),
+      landmarks: model.markers.map((m) => ({
+        x: m.x, z: m.z, label: m.label,
+        kind: m.role === 'boss' ? 'dungeon' : 'portal', color: m.color
+      })),
+      npcs: [],
+      legend: [
+        { label: '탐색한 방', color: '#94b8cd' },
+        { label: '계단', color: '#8fc79b' },
+        { label: '보물상자', color: '#ffd166' },
+        { label: '보스', color: '#f87171' }
+      ]
+    };
+  }
   function isSolidAt(wx, wz) {
     if (!layout) return false;
     const gx = Math.round(wx / TILE) + 6, gy = Math.round(wz / TILE) + 6;
@@ -2354,6 +2503,11 @@
     templateId = isBossFloor ? 1 : (currentFloor - 1) % 3;
     layout = generateLayout(currentFloor, currentDungeonId);
     const spawnInfo = spawnPosForFloor(currentFloor, Object.assign({}, opts, { dungeonId: currentDungeonId }), layout);
+    // Cycle 365: explored minimap cells persist per floor for the session.
+    const exploredKey = `${currentDungeonId}:${currentFloor}`;
+    exploredCells = exploredByFloor.get(exploredKey) || new Set();
+    exploredByFloor.set(exploredKey, exploredCells);
+    revealExploredCells(layout, exploredCells, spawnInfo.x, spawnInfo.z);
     const goalRoom = layout ? layout.rooms[layout.goalId] : null;
     const rng = mulberry32(((currentFloor + (dDef.seedOffset || 0)) * 2654435761 + 97) % 4294967296);
     // Reserved spots props/mobs must not overlap.
@@ -3131,6 +3285,7 @@
 
   function update(dt, time, player, petPos, projectToScreen, callbacks) {
     if (!active) return { nearest: null, boss: null };
+    revealExploredCells(layout, exploredCells, player.x, player.z); // cycle 365 minimap
     if (lantern) lantern.position.set(player.x, 3.2, player.z);
     const Rpg = window.KotobaRpg;
     const stats = Rpg ? Rpg.getComputedStats() : { radar: false, healPer15s: 0 };
@@ -4192,6 +4347,10 @@
     leashDecision,
     doorwayCells,
     doorOpenAmount,
+    revealExploredCells,
+    dungeonMinimapModel,
+    drawMinimap,
+    getMapOverview,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,
