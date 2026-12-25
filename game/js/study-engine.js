@@ -4139,6 +4139,17 @@
     };
   }
 
+  // Cycle 543: important alerts only. The note badge counted the
+  // whole due-review session, so it sat at "9+" forever and trained
+  // the player to ignore it. Only time-sensitive, one-tap items
+  // count now: claimable rewards and a pending streak repair.
+  // Collection progress (deck, beginner words, lessons) and the
+  // review backlog never raise the badge.
+  function getImportantAlertCount() {
+    const plan = getTodayPlan();
+    return plan.claimableCount + (profile.brokenStreak ? 1 : 0);
+  }
+
   // --- PET BOND (cycle 16) ---
   // Level is derived from pts, never stored, so thresholds can be tuned
   // without a save migration. Lv1..6 at [0,30,80,150,250,400].
@@ -9719,6 +9730,7 @@
     toggleBookmark,
     getTodayQuests,
     getTodayPlan,
+    getImportantAlertCount,
     claimClaimableQuests,
     awardReward,
     claimQuestReward,

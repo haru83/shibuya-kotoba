@@ -106,6 +106,15 @@
         marker: '⛔ [閉] 지하철 봉인 (1P 파괴)',
         action: 'purge'
       },
+      {
+        id: 'scramble_arena',
+        kind: 'arena',
+        x: -13, z: -6,
+        jpLabel: '闘技',
+        subLabel: '스크램블 전투 아레나',
+        marker: '闘技場 스크램블 전투 아레나',
+        action: 'combat_arena'
+      },
     ],
 
     // element = the enemy's own element (body/projectile color);

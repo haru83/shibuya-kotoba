@@ -1000,11 +1000,11 @@
       { head: `던전 최종 보스 보상 · ${todayText(g.boss.today)}`,
         detail: `전액 ${g.boss.fullReward} · 같은 날 재격파는 ${g.boss.decayedReward}이고 패링 보상도 처음부터 감쇠돼요` },
       { head: `지하철 봉인 정화 · ${g.purge.timerSec}초 안에 ${g.purge.clearPct}% 파괴`,
-        detail: `시부야역 봉인 입구/빠른 이동으로 입장 · 복셀 ${g.purge.totalVoxels}개 중 ${g.purge.clearVoxels}개를 부수면 완료 · 코어 ${g.purge.coreScore}점/일반 ${g.purge.normalScore}점 · 무기 슬롯 ${g.purge.slots.map((s) => `${s.kanji} ${s.label} 반경 ${s.radius}`).join(' · ')}` },
+        detail: `시부야역 봉인 입구에서 입장 · 복셀 ${g.purge.totalVoxels}개 중 ${g.purge.clearVoxels}개를 부수면 완료 · 코어 ${g.purge.coreScore}점/일반 ${g.purge.normalScore}점 · 무기 슬롯 ${g.purge.slots.map((s) => `${s.kanji} ${s.label} 반경 ${s.radius}`).join(' · ')}` },
       { head: `봉인 정화 보상 · ${todayText(g.purge.today)}`,
         detail: `전액 ${g.purge.fullReward} · 이후 ${g.purge.decayedReward} · ${g.purge.partialNote}` },
       { head: `스크램블 전투 아레나 · 모지바케 ${g.arena.enemies}체`,
-        detail: `빠른 이동으로 시작 · 체력 ${g.arena.enemyHp.join('/')} · 약점 속성으로 BREAK를 노려요 · ${g.arena.resumeNote} · ${g.arena.blockNote}` },
+        detail: `스크램블 아레나 표지에서 시작 · 체력 ${g.arena.enemyHp.join('/')} · 약점 속성으로 BREAK를 노려요 · ${g.arena.resumeNote} · ${g.arena.blockNote}` },
       { head: `아레나 보상 · ${todayText(g.arena.today)}`,
         detail: `전액 1체당 ${g.arena.fullPerKill} (하루 ${g.arena.today.cap}체 = 한 판 분량) · 이후 1체당 ${g.arena.decayedPerKill} · 반복 연습도 일일 퀘스트 사냥 진행은 올라요` },
     ].map((row) => guideRowHtml('special-row',
@@ -2380,7 +2380,9 @@
     else if (activePhoneTab === 'test') renderTestSettingsTab();
   }
 
-  // --- TAB 1: HOME (Guided CTA + WOTD + Daily Quests + Fast Travel) ---
+  // --- TAB 1: HOME (Guided CTA + Today Plan + WOTD + Daily Quests;
+  // Cycle 543 user feedback: fast-travel section removed from the
+  // note, guide info grouped under one 안내 fold) ---
   function renderHomeTab() {
     const p = Study.profile;
     // Cycle 92: compute the today plan once and share it with the
@@ -2431,16 +2433,6 @@
 
       ${todayPlanHtml(plan)}
 
-      ${dailyRewardGuideHtml()}
-
-      ${weatherGuideHtml()}
-
-      ${rareGuideHtml()}
-
-      ${specialGuideHtml()}
-
-      ${streetGuideHtml()}
-
       ${p.brokenStreak ? `
         <details class="home-repair-wrap">
           <summary class="quest-row home-repair-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('flame')} ${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트</strong><span>${p.brokenStreak.repairedCount}/${p.brokenStreak.needed}</span></span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
@@ -2450,26 +2442,21 @@
 
       ${wotdHtml}
 
-      ${dailyQuestGuideHtml(plan)}
-
       <div class="phone-section-label">${ico('list')} 오늘의 일일 퀘스트</div>
       <div class="quest-list">${questsHtml}</div>
 
-      <div class="phone-section-label">${ico('sword')} 액션 RPG 모험 · 필드 & 20층 미궁</div>
-      <div class="travel-grid">
-        <button type="button" class="travel-btn travel-line" data-travel="rpg-hub"><strong>${ico('sword')} 시부야 모험 길드</strong>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길</strong>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="asakusa"><strong>${ico('compass')} <ruby>浅草<rt>あさくさ</rt></ruby>・<ruby>雷門<rt>かみなりもん</rt></ruby> 아사쿠사</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="kyoto"><strong>${ico('compass')} <ruby>京都<rt>きょうと</rt></ruby>・<ruby>祇園<rt>ぎおん</rt></ruby> 교토</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="osaka"><strong>${ico('compass')} <ruby>大阪<rt>おおさか</rt></ruby>・<ruby>道頓堀<rt>どうとんぼり</rt></ruby> 오사카</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('osaka') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="okinawa"><strong>${ico('compass')} <ruby>沖縄<rt>おきなわ</rt></ruby>・<ruby>国際通り<rt>こくさいどおり</rt></ruby> 오키나와</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('okinawa') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="sapporo"><strong>${ico('compass')} <ruby>札幌<rt>さっぽろ</rt></ruby>・<ruby>大通公園<rt>おおどおりこうえん</rt></ruby> 삿포로</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('sapporo') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층)</strong>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="combat"><strong>${ico('sword')} 스크램블 전투 아레나</strong>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="fullmap"><strong>${ico('compass')} 시부야 지도 · NPC GPS</strong>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="world"><strong>${ico('city')} 시부야 시작의 마을</strong>${ico('chevron')}</button>
-        <button type="button" class="travel-btn travel-line" data-travel="purge"><strong>${ico('ban')} <ruby>渋谷駅<rt>しぶやえき</rt></ruby> 봉인 정화</strong>${ico('chevron')}</button>
-      </div>
+      <details class="home-info-wrap">
+        <summary class="quest-row home-info-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('book')} 안내</strong></span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="home-info-detail">
+          ${dailyRewardGuideHtml()}
+          ${weatherGuideHtml()}
+          ${rareGuideHtml()}
+          ${specialGuideHtml()}
+          ${streetGuideHtml()}
+          ${dailyQuestGuideHtml(plan)}
+        </div>
+      </details>
+
     `;
 
     bindTodayPlan(renderHomeTab);
@@ -2537,27 +2524,6 @@
       });
     });
 
-    phoneBody.querySelectorAll('.travel-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const dest = btn.dataset.travel;
-        Sound.ui();
-        window.KotobaGame.closePhone();
-        if (dest === 'rpg-hub') openRpgHubModal('quests');
-        else if (dest === 'outskirts') window.KotobaGame.enterOutskirts();
-        else if (dest === 'asakusa') window.KotobaGame.travelToAsakusa();
-        else if (dest === 'kyoto') window.KotobaGame.travelToKyoto();
-        else if (dest === 'osaka') window.KotobaGame.travelToOsaka();
-        else if (dest === 'okinawa') window.KotobaGame.travelToOkinawa();
-        else if (dest === 'sapporo') window.KotobaGame.travelToSapporo();
-        else if (dest === 'dungeon') openRpgHubModal('dungeon');
-        else if (dest === 'fullmap') openFullMapModal();
-        else if (dest === 'world') window.KotobaGame.returnToWorld();
-        else if (dest === 'combat') window.KotobaGame.startCombatArena();
-        else if (dest === 'purge') window.KotobaGame.enterPurgeMode();
-        else if (dest === 'boss') openRpgHubModal('dungeon'); // Cycle 349: bosses are in dungeons only
-        else window.KotobaGame.travelToInteractable(dest);
-      });
-    });
   }
 
 

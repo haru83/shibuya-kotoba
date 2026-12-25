@@ -453,15 +453,14 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // previously dead code: handler and dispatch existed, button did not.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
-  if (!studyUi.includes('data-travel="combat"')) {
-    fatal.push('study-ui.js: combat arena travel button missing (data-travel="combat")');
+  // Cycle 543: note fast-travel removed; arena entry is the world
+  // marker at the scramble's west edge (both world builders).
+  const data = readFileSync(join(root, 'game', 'js', 'data.js'), 'utf8');
+  if (!game.includes("id: 'scramble_arena'") || !data.includes("id: 'scramble_arena'")) {
+    fatal.push('combat arena world marker missing (scramble_arena)');
   }
-  if (!studyUi.includes("dest === 'combat'") || !studyUi.includes('startCombatArena()')) {
-    fatal.push('study-ui.js: combat arena dispatch missing');
-  }
-  if (!game.includes('스크램블 전투 아레나 (모지바케 4체)')
-    || !game.includes('startCombatArena();')) {
-    fatal.push('game.js: fallback travel list is missing the combat arena entry');
+  if (!game.includes("it.action === 'combat_arena') startCombatArena();")) {
+    fatal.push('game.js: combat arena dispatch missing');
   }
   if (!studyEngine.includes('ARENA_FULL_REWARD_PER_DAY = 4')
     || !studyEngine.includes("'arena'")) {
@@ -1914,11 +1913,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // one-line rows, ruby village names, WOTD example ruby.
 {
   const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
-  for (const token of ['travel-btn travel-line',
-    '<ruby>浅草<rt>あさくさ</rt></ruby>',
-    "'빠른 이동' : '해금 필요'",
-    '<div class="card-ex">${quizTextHtml(wotd.exampleJa)}</div>']) {
+  // Cycle 543 supersedes 504: home fast-travel rows removed.
+  for (const token of ['<div class="card-ex">${quizTextHtml(wotd.exampleJa)}</div>']) {
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 504 home travel lines missing: ${token}`);
+  }
+  for (const gone of ['travel-btn travel-line', "'빠른 이동' : '해금 필요'"]) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 543 fast-travel must stay removed: ${gone}`);
   }
   for (const gone of ['NPC 퀘스트 수주, 카타나 강화',
     '스타듀밸리식 층별 채굴']) {
@@ -11523,6 +11523,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!asakusa.includes(token)) fatal.push(`asakusa-system.js: cycle 542 corner lane missing: ${token}`);
   }
   console.log('cycle 542 asakusa corner peds checked');
+}
+
+// Cycle 543: Kotoba note cleanup (no fast travel, guides in one fold).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (ui.includes('data-travel=')) fatal.push('study-ui.js: cycle 543 travel button back in note');
+  if (!ui.includes('home-info-wrap')) fatal.push('study-ui.js: cycle 543 info fold missing');
+  if (!game.includes("id: 'scramble_arena'")) fatal.push('game.js: cycle 543 arena world marker missing');
+  console.log('cycle 543 home note cleanup checked');
 }
 
 if (warn.length) {

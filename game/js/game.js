@@ -2308,6 +2308,10 @@
       { id: 'gate_kyoto_shinkansen', kind: 'kyoto_station', action: 'kyoto_station', x: kyotoStationPos.x, z: kyotoStationPos.z, jpLabel: '新幹線', subLabel: kyotoUnlocked ? '교토 빠른 이동' : '교토행 신칸센 표 사기', marker: kyotoUnlocked ? '新幹線 京都行き (교토 빠른 이동)' : '新幹線 券売機 (교토행 표 사기)', color: '#3b82f6' },
       { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#5b9db8' },
       { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#d96c75' },
+      // Cycle 543: combat arena entry moved out of the Kotoba note
+      // (user feedback: no fast-travel list in the note) to a world
+      // marker on the scramble west edge.
+      { id: 'scramble_arena', kind: 'arena', action: 'combat_arena', x: -13, z: -6, jpLabel: '闘技', subLabel: '스크램블 전투 아레나', marker: '闘技場 스크램블 전투 아레나', color: '#d95d4e' },
     ];
     if (window.ShibuyaAssets) {
       window.ShibuyaAssets.mount('dng_torii', worldGroup, { x: northGatePos.x, y: 0, z: northGatePos.z - 1.5, scale: 1.15 });
@@ -6420,17 +6424,12 @@
       if (hudAvatarSlot) hudAvatarSlot.innerHTML = Study.renderShibaAvatarHtml(36, 'hud-shiba');
       syncPetAppearance(false);
       if (phoneBadge) {
-        // Cycle 36: badge = today's bounded session + claimable
-        // rewards (daily quests + weekly), not the raw due backlog —
-        // a returning player saw "9+" forever with no way to clear it.
-        let total;
-        if (Study.getTodayPlan) {
-          const plan = Study.getTodayPlan();
-          total = plan.sessionCount + plan.claimableCount;
-        } else {
-          total = Study.getDueReviewCount ? Study.getDueReviewCount() : Study.getDueReviews().length
-            + Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;
-        }
+        // Cycle 543: badge = important alerts only (claimable
+        // rewards + streak repair). Counting the review session
+        // kept it at "9+" forever; collection/backlog never badges.
+        const total = Study.getImportantAlertCount
+          ? Study.getImportantAlertCount()
+          : Study.getTodayQuests().filter((q) => q.done && !q.claimed).length;
         phoneBadge.textContent = total > 9 ? '9+' : String(total);
         phoneBadge.classList.toggle('hidden', total === 0);
       }
@@ -9957,7 +9956,7 @@
     if (window.KotobaUI && window.KotobaUI.renderPhoneTab) {
       window.KotobaUI.renderPhoneTab(tab || 'home');
     } else {
-      renderPhoneTab(tab || 'travel');
+      renderPhoneTab(tab || 'home');
       withUI((ui) => { if (state.mode === 'phone') ui.renderPhoneTab(tab || 'home'); });
     }
     phoneModal.classList.remove('hidden');
@@ -9968,28 +9967,13 @@
   function renderPhoneTab(tab) {
     document.querySelectorAll('.p-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
     phoneBody.innerHTML = '';
-    if (tab === 'travel') {
-      const spots = [
-        { title: '시부야 스크램블 교차로 (3P 오픈월드)', sub: '탐색 · 모지바케 전투 · 간판 해독', fn: () => returnToWorld() },
-        { title: '一蘭 라멘집 거리 (실전 회화)', sub: '大将 NPC와 OTS 일본어 주문 대화', fn: () => { returnToWorld(); state.player.x = -12; state.player.z = 13; openDialogue(Data.interactables[1]); } },
-        { title: '渋谷駅 [閉] 봉인 (1P 3D 복셀 파괴)', sub: 'Aftershock 스타일 1인칭 물리 파괴', fn: () => { phoneModal.classList.add('hidden'); enterPurgeMode(); } },
-        { title: '스크램블 전투 아레나 (모지바케 4체)', sub: '속성 약점을 노려 정화 · 오늘 전액 보상 4체까지', fn: () => { phoneModal.classList.add('hidden'); startCombatArena(); } },
-        { title: '시부야 지하 미궁 20층 보스방', sub: '언령대마왕 격파 후 METRO OVERLORD 최종 보스전', fn: () => { phoneModal.classList.add('hidden'); openDungeonElevatorModal({ fromInside: false }); } }
-      ];
-      // Cycle 514 (UI overhaul stage 24): the fallback phone
-      // renderer (study-ui not yet loaded) still used two-line
-      // travel cards and always-open word/grammar text cards
-      // with parenthetical readings. One-line pill rows now,
-      // detail in the fold / aria-label, readings as ruby.
-      spots.forEach((sp) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'travel-btn travel-line';
-        b.setAttribute('aria-label', sp.title + ' — ' + sp.sub);
-        b.innerHTML = `<strong>${Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(sp.title) : sp.title}</strong><span aria-hidden="true">›</span>`;
-        b.addEventListener('click', () => { Sound.ui(); phoneModal.classList.add('hidden'); sp.fn(); });
-        phoneBody.appendChild(b);
-      });
+    if (tab === 'travel' || tab === 'home') {
+      // Cycle 543: no fast-travel list in the Kotoba note; the
+      // fallback only bridges until study-ui renders the home tab.
+      const d = document.createElement('div');
+      d.className = 'quest-empty-row';
+      d.textContent = '코토바 노트 불러오는 중…';
+      phoneBody.appendChild(d);
     } else {
       const items = tab === 'words' ? Data.codexWords : Data.codexGrammar;
       items.forEach((w) => {
@@ -11485,6 +11469,7 @@
     else if (it.action === 'asakusa_station') triggerAsakusaStation();
     else if (it.action === 'kyoto_station') triggerKyotoStation();
     else if (it.action === 'purge') enterPurgeMode();
+    else if (it.action === 'combat_arena') startCombatArena();
     else if (it.action === 'boss') { showToast('보스는 던전 안에 있어요. 시부야 지하 미궁 20층 보스방에서 도전하세요.', 4200); openDungeonElevatorModal({ fromInside: false }); }
     else openDialogue(it);
   }

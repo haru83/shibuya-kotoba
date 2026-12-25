@@ -3,6 +3,8 @@
 // one LOCALES entry in js/i18n.js. Template keys keep ${...}.
 window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
+"闘技場 스크램블 전투 아레나": "Arena · Scramble Battle Arena",
+"코토바 노트 불러오는 중…": "Loading Kotoba Note…",
 "명대사": "Quote",
 "자세히": "Details",
 "관용구 퀴즈 완료": "Idiom quiz complete",

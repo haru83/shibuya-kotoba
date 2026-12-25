@@ -409,8 +409,8 @@
   window.addEventListener('kotoba:profile-updated', render);
   window.addEventListener('kotoba:study-ready', render);
 
-  // Cycle 270: keep the tab title and the installed icon badge in
-  // step with waiting reviews. The title works in any tab; the
+  // Cycle 270/543: keep the tab title and the installed icon badge
+  // in step with important alerts only (not the review backlog). The title works in any tab; the
   // Badging API only applies to the installed app, so it is gated
   // on standalone display (a browser tab call just rejects).
   var lastBadgeApplied = null;
@@ -418,8 +418,8 @@
     var due = dueOverride;
     if (due === undefined) {
       try {
-        due = (window.KotobaStudy && window.KotobaStudy.getDueReviewCount)
-          ? window.KotobaStudy.getDueReviewCount() : null;
+        due = (window.KotobaStudy && window.KotobaStudy.getImportantAlertCount)
+          ? window.KotobaStudy.getImportantAlertCount() : null;
       } catch (e) { due = null; }
     }
     var nextTitle = dueBadgeTitle(document.title, due);
