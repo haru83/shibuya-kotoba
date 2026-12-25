@@ -4124,6 +4124,46 @@
     spawnSocialVfx(queued);
   }
 
+  // Cycle 399: NG+ start VFX. Starting a new run (after the ending)
+  // was toast/sound only inside the RPG dialog, despite being the
+  // rarest milestone in the game. Gold circle + rose + arrow rain,
+  // slightly larger each cycle (capped); queues while the RPG dialog
+  // or phone modal is open and plays at the player on close.
+  function ngPlusVfxPlan(detail) {
+    const cycle = Math.floor(Number(detail && detail.cycle) || 0);
+    if (cycle < 1) return { show: false, cycle, arrowRain: false };
+    return {
+      show: true, cycle, grand: true, color: '#e9b44c',
+      circleSize: Math.min(4.4, 4.0 + cycle * 0.2),
+      roseSize: Math.min(1.35, 1.2 + cycle * 0.05),
+      arrowRain: true
+    };
+  }
+  let pendingNgPlusVfx = null;
+  function spawnNgPlusVfx(plan) { spawnMomentVfx(plan, 'ngplus-start'); }
+  function flushNgPlusVfx() {
+    if (!pendingNgPlusVfx) return;
+    const queued = pendingNgPlusVfx;
+    pendingNgPlusVfx = null;
+    spawnNgPlusVfx(queued);
+  }
+  window.addEventListener('kotoba:ngplus-start', (e) => {
+    const plan = ngPlusVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.getElementById('rpg-dialog');
+    const modalOpen = (dlg && dlg.open)
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingNgPlusVfx = plan;
+      if (dlg && !dlg.__ngPlusVfxHook) {
+        dlg.__ngPlusVfxHook = true;
+        dlg.addEventListener('close', flushNgPlusVfx);
+      }
+      return;
+    }
+    spawnNgPlusVfx(plan);
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7807,6 +7847,7 @@
     }
     flushRewardClaimVfx();
     flushSocialVfx();
+    flushNgPlusVfx();
   }
 
   function openPhone(tab) {
@@ -12452,6 +12493,7 @@
     _affinityVfxPlan: affinityVfxPlan,
     _rewardClaimVfxPlan: rewardClaimVfxPlan,
     _socialVfxPlan: socialVfxPlan,
+    _ngPlusVfxPlan: ngPlusVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

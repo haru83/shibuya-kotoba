@@ -10485,6 +10485,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 398 social VFX checked');
 }
 
+// Cycle 399: NG+ start VFX.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  for (const token of [
+    'function ngPlusVfxPlan(detail)',
+    "window.addEventListener('kotoba:ngplus-start'",
+    'pendingNgPlusVfx = plan',
+    'flushNgPlusVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 399 NG+ VFX missing: ${token}`);
+  }
+  if (!quest.includes("new CustomEvent('kotoba:ngplus-start'")) {
+    fatal.push('quest-system.js: cycle 399 NG+ dispatch missing');
+  }
+  console.log('cycle 399 NG+ VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

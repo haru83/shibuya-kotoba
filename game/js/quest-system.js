@@ -2543,6 +2543,14 @@
       state.trackedQuestId = first.id;
     }
     save();
+    // Cycle 399: NG+ start is the rarest milestone in the game;
+    // announce it so game.js can celebrate (queued until the RPG
+    // dialog closes). Only on the success path, after save().
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:ngplus-start', {
+        detail: { cycle: state.ngPlus.cycle }
+      }));
+    } catch (e) { /* non-browser harness */ }
     const scale = getEnemyScale();
     return { ok: true, cycle: state.ngPlus.cycle, msg: `${state.ngPlus.cycle + 1}회차 시작! 메인 퀘스트 보상 +${state.ngPlus.cycle * 25}% · 적 HP +${Math.round((scale.hpMult - 1) * 100)}% / 공격 +${Math.round((scale.atkMult - 1) * 100)}% · 도감·장비·호감도는 그대로예요.` };
   }
