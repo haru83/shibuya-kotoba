@@ -564,7 +564,115 @@
       "status": "ok",
       "bytes": 108333,
       "updatedAt": "2026-12-24T03:02:05.626Z"
+    },
+    "sp_lesson_moiwa_view_t1.mp3": {
+      "id": "sp_lesson_moiwa_view_t1",
+      "kind": "lesson",
+      "lesson": "sp_lesson_moiwa_view",
+      "turn": 1,
+      "speaker": "전망 안내원",
+      "voice": "Aoede",
+      "text": "藻岩山の展望台からは、札幌の夜景がきれいだべさ。",
+      "status": "ok",
+      "bytes": 55053,
+      "updatedAt": "2026-12-25T09:12:22.874Z"
+    },
+    "sp_lesson_nijo_crab_t1.mp3": {
+      "id": "sp_lesson_nijo_crab_t1",
+      "kind": "lesson",
+      "lesson": "sp_lesson_nijo_crab",
+      "turn": 1,
+      "speaker": "해산물 상인",
+      "voice": "Aoede",
+      "text": "いらっしゃい！二条の蟹は今朝届いたばかりだよ。",
+      "status": "ok",
+      "bytes": 47565,
+      "updatedAt": "2026-12-25T09:12:41.236Z"
+    },
+    "sp_lesson_moiwa_view_t2.mp3": {
+      "id": "sp_lesson_moiwa_view_t2",
+      "kind": "lesson",
+      "lesson": "sp_lesson_moiwa_view",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "ロープウェイで登れますか？",
+      "status": "ok",
+      "bytes": 25389,
+      "updatedAt": "2026-12-25T09:12:52.941Z"
+    },
+    "sp_lesson_moiwa_view_t3.mp3": {
+      "id": "sp_lesson_moiwa_view_t3",
+      "kind": "lesson",
+      "lesson": "sp_lesson_moiwa_view",
+      "turn": 3,
+      "speaker": "전망 안내원",
+      "voice": "Aoede",
+      "text": "登れるよ。雪の街が宝石みたいに光るんだ。",
+      "status": "ok",
+      "bytes": 50733,
+      "updatedAt": "2026-12-25T09:12:55.490Z"
+    },
+    "sp_lesson_nijo_crab_t2.mp3": {
+      "id": "sp_lesson_nijo_crab_t2",
+      "kind": "lesson",
+      "lesson": "sp_lesson_nijo_crab",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Kore",
+      "text": "この蟹は新鮮ですか？",
+      "status": "ok",
+      "bytes": 26829,
+      "updatedAt": "2026-12-25T09:12:56.335Z"
+    },
+    "sp_lesson_nijo_crab_t3.mp3": {
+      "id": "sp_lesson_nijo_crab_t3",
+      "kind": "lesson",
+      "lesson": "sp_lesson_nijo_crab",
+      "turn": 3,
+      "speaker": "해산물 상인",
+      "voice": "Aoede",
+      "text": "もちろん！身がぎっしり詰まって、わやうまいよ。",
+      "status": "ok",
+      "bytes": 49293,
+      "updatedAt": "2026-12-25T09:13:00.037Z"
+    },
+    "sp_lesson_crab_monster_t1.mp3": {
+      "id": "sp_lesson_crab_monster_t1",
+      "kind": "lesson",
+      "lesson": "sp_lesson_crab_monster",
+      "turn": 1,
+      "speaker": "게 눈조각",
+      "voice": "Aoede",
+      "text": "がさがさ。俺は二条通りの蟹の雪像だ。",
+      "status": "ok",
+      "bytes": 51885,
+      "updatedAt": "2026-12-25T09:13:05.847Z"
+    },
+    "sp_lesson_crab_monster_t3.mp3": {
+      "id": "sp_lesson_crab_monster_t3",
+      "kind": "lesson",
+      "lesson": "sp_lesson_crab_monster",
+      "turn": 3,
+      "speaker": "게 눈조각",
+      "voice": "Aoede",
+      "text": "いいよ。はさみで雪を挟んで、言葉を守るんだ。",
+      "status": "ok",
+      "bytes": 53325,
+      "updatedAt": "2026-12-25T09:13:12.870Z"
+    },
+    "sp_lesson_crab_monster_t2.mp3": {
+      "id": "sp_lesson_crab_monster_t2",
+      "kind": "lesson",
+      "lesson": "sp_lesson_crab_monster",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "大きなはさみだね。触ってもいい？",
+      "status": "ok",
+      "bytes": 40365,
+      "updatedAt": "2026-12-25T09:13:21.785Z"
     }
   },
-  "updatedAt": "2026-12-24T03:02:05.626Z"
+  "updatedAt": "2026-12-25T09:13:21.785Z"
 }
