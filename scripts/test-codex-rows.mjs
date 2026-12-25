@@ -12,8 +12,8 @@ const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
 const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
 for (const token of ['codex-row-wrap', 'quest-row vocab-row codex-row',
   'bookmark-row-wrap', "btn.closest('.codex-row-wrap, .phone-card')",
-  'deck-head-details"><summary>자세히</summary><div class="card-ex">카드 아래 퀴즈',
-  'deck-head-details"><summary>자세히</summary><div class="card-ex">미완료 레슨']) {
+  'codexHeadRow(\'문법 퀴즈 완료\'',
+  'codexHeadRow(\'경어 레슨 완료\'']) {
   assert.ok(ui.includes(token), `codex row token: ${token}`);
 }
 for (const id of ['btn-grammar-srs', 'btn-idiom-srs', 'btn-codex-quiz',

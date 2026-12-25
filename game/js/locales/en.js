@@ -5,6 +5,9 @@ window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
 "명대사": "Quote",
 "자세히": "Details",
+"관용구 퀴즈 완료": "Idiom quiz complete",
+"애니 명대사 완료": "Anime quotes complete",
+"일기 완료": "Diaries complete",
 "수집 ${collectionGuide.collected}개 · 발견만 ${collectionGuide.seenOnly}개 · 미발견 ${collectionGuide.unseen}개": "Collected ${collectionGuide.collected} · Seen only ${collectionGuide.seenOnly} · Unseen ${collectionGuide.unseen}",
 "모든 카테고리를 완성했어요.": "All categories complete.",
 "${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트": "${p.brokenStreak.previousDays}-day Streak recovery Quest",

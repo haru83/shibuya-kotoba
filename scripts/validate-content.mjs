@@ -2819,9 +2819,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('study-engine.js: cycle 109 generic keigo fallback returned');
   }
   for (const token of ['openNextLesson(rec.lessonKind, rec.lessonId)',
-    '일기 완료 ${p.completed.diaries.length}',
-    '경어 레슨 완료 ${p.completed.keigo.length}',
-    '애니 명대사 완료 ${p.completed.quotes.length}']) {
+    "codexHeadRow('일기 완료', p.completed.diaries.length",
+    "codexHeadRow('경어 레슨 완료', p.completed.keigo.length",
+    "codexHeadRow('애니 명대사 완료', p.completed.quotes.length"]) {
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 109 next-lesson wiring missing: ${token}`);
   }
   console.log('cycle 109 next-lesson discovery checked');

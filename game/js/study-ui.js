@@ -3510,6 +3510,21 @@
       }).join('')}</div>`;
     };
 
+    // Cycle 512 (UI overhaul stage 22): grammar/idiom/keigo/anime/
+    // diary codex heads were always-expanded text cards above the
+    // rows. One-line pill row like the vocab head; progress bar and
+    // explanation in the fold.
+    const codexHeadRow = (label, done, total, detail) => {
+      const pctDone = Math.round(done / Math.max(1, total) * 100);
+      return `<details class="vocab-head-wrap codex-head-wrap">
+          <summary class="quest-row vocab-head-row codex-head-row${done >= total && total > 0 ? ' done' : ' available'}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${label} ${done} / ${total}</strong></span><span class="mini-tag gold">${pctDone}%</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail vocab-head-detail">
+            <div class="codex-bar"><span style="width:${pctDone}%"></span></div>
+            <div class="card-ex">${detail}</div>
+          </div>
+        </details>`;
+    };
+
     if (activeLearnSub === 'vocab') {
       // Cycle 9 three-stage codex: unseen (silhouette) -> seen (word +
       // reading only, meaning/example/TTS locked) -> collected (full card).
@@ -3697,7 +3712,7 @@
         || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
           || (c.meaning || '').toLowerCase().includes(qLower))));
       learnItems = filtered;
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리·JLPT 레벨 칩으로 한 분류만 모아 볼 수 있어요.</div></details></div>`
+      listHeadHtml = codexHeadRow('문법 퀴즈 완료', (p.completed.grammar || []).length, Study.db.grammar.length, `카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리·JLPT 레벨 칩으로 한 분류만 모아 볼 수 있어요.`)
         + codexCatChipBar(Study.db.grammarCategories, Study.db.grammar, (g) => g.category, doneIds)
         + levelChipBar(Study.db.grammar, (g) => g.level, doneIds, (key) => (key === p.jlptLevel ? `${key} 목표` : key));
       learnItemHtml = (g) => {
@@ -3744,7 +3759,7 @@
         || (i.originOrTip || '').toLowerCase().includes(qLower)
         || (i.categoryLabel || '').includes(qLower)));
       learnItems = filtered;
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>관용구 퀴즈 완료 ${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.idioms || []).length / Math.max(1, Study.db.idioms.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리 칩으로 한 분류만 모아 볼 수 있어요.</div></details></div>`
+      listHeadHtml = codexHeadRow('관용구 퀴즈 완료', (p.completed.idioms || []).length, Study.db.idioms.length, `카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리 칩으로 한 분류만 모아 볼 수 있어요.`)
         + codexCatChipBar(Study.db.idiomCategories, Study.db.idioms, (i) => i.category, doneIds);
       learnItemHtml = (i) => {
         const done = (p.completed.idioms || []).includes(i.id);
@@ -3790,7 +3805,7 @@
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.keigo.includes(a.id) ? 1 : 0) - (p.completed.keigo.includes(b.id) ? 1 : 0))
         || ((a.level || 0) - (b.level || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">미완료 레슨이 레벨 순으로 먼저 보여요. 레벨·카테고리 칩으로 한 단계나 한 장면만 모아 볼 수 있어요.</div></details></div>`
+      listHeadHtml = codexHeadRow('경어 레슨 완료', p.completed.keigo.length, Study.db.keigo.length, '미완료 레슨이 레벨 순으로 먼저 보여요. 레벨·카테고리 칩으로 한 단계나 한 장면만 모아 볼 수 있어요.')
         + levelChipBar(Study.db.keigo, (l) => l.level, doneIds, (key) => `Lv.${key}`)
         + codexCatChipBar(KEIGO_CATEGORIES, Study.db.keigo, (l) => l.category, doneIds);
       learnItemHtml = (l) => {
@@ -3818,7 +3833,7 @@
       const filtered = Study.db.animeQuotes.filter((a) => (!bmOnly || bmIds.has(a.id)) && (!doneOnly || doneIds.has(a.id)) && (learnCodexCatFilter === 'all' || a.animeId === learnCodexCatFilter) && (!qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         (p.completed.quotes.includes(a.id) ? 1 : 0) - (p.completed.quotes.includes(b.id) ? 1 : 0));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">미완료 명대사가 먼저 보여요. 캐릭터 유형 칩으로 한 유형만 모아 볼 수 있어요.</div></details></div>`
+      listHeadHtml = codexHeadRow('애니 명대사 완료', p.completed.quotes.length, Study.db.animeQuotes.length, '미완료 명대사가 먼저 보여요. 캐릭터 유형 칩으로 한 유형만 모아 볼 수 있어요.')
         + codexCatChipBar(Study.db.animeCategories, Study.db.animeQuotes, (a) => a.animeId, doneIds);
       learnItemHtml = (a) => {
         const done = p.completed.quotes.includes(a.id);
@@ -3843,7 +3858,7 @@
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.diaries.includes(a.id) ? 1 : 0) - (p.completed.diaries.includes(b.id) ? 1 : 0))
         || ((a.numLevel || 0) - (b.numLevel || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">미완료 일기가 먼저 보여요. 난이도·카테고리 칩으로 한 단계나 한 주제만 모아 볼 수 있어요.</div></details></div>`
+      listHeadHtml = codexHeadRow('일기 완료', p.completed.diaries.length, Study.db.diaries.length, '미완료 일기가 먼저 보여요. 난이도·카테고리 칩으로 한 단계나 한 주제만 모아 볼 수 있어요.')
         + levelChipBar(Study.db.diaries, (d) => d.level, doneIds, (key) => key)
         + codexCatChipBar(diaryCategories, Study.db.diaries, (d) => d.category, doneIds);
       learnItemHtml = (d) => {
