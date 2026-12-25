@@ -653,7 +653,7 @@ assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
 assert.ok(stats.maxTexturePx <= 512, 'Canvas textures <= 512px');
 assert.ok(stats.particleCount <= 110, 'Particle budget <= 110');
 assert.ok(stats.instancedCount >= 14, `Expected >= 14 instanced meshes, got ${stats.instancedCount}`);
-assert.ok(stats.approxDrawCalls <= 255, `Expected <= 255 approx draw calls, got ${stats.approxDrawCalls}`);
+assert.ok(stats.approxDrawCalls <= 150, `Expected <= 150 approx draw calls, got ${stats.approxDrawCalls}`);
 
 // Collision: clamping, shop push-out, Clock Tower push-out, Odori arch center & TV Tower center walkable
 const clampedEast = Sp.resolveCollision(999, 0);
