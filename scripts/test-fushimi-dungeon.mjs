@@ -384,6 +384,8 @@ let instCount = 0;
 let meshCount = 0;
 dngGroup.traverse((o) => {
   if (o.isPointLight && o.distance === 17) hasLantern = true;
+  // Cycle 410: hidden telegraph meshes cost no draw call; count visible only.
+  if (o.visible === false) return;
   if (o.isInstancedMesh) instCount++;
   else if (o.isMesh) meshCount++;
 });

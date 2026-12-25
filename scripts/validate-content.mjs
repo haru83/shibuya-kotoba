@@ -10652,6 +10652,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 409 combat set pieces checked');
 }
 
+// Cycle 410: pack encounters (every mob room >= 2, guardian pairs).
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  for (const token of ['Math.max(mobRooms.length * 2, 14)',
+    'Math.max(mobRooms.length * 2, Math.min(18,',
+    'guardianPool[(gi * 2 + k) % guardianPool.length]']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 410 missing: ${token}`);
+  }
+  console.log('cycle 410 pack encounters checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

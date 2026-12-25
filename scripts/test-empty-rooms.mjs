@@ -23,11 +23,11 @@ const fake = (type, roles) => ({ type, floor: 8, rooms: roles.map((role, id) => 
 assert.equal(D.floorMobPlan(fake('boss', ['entrance', 'boss', 'combat'])).count, 0, 'boss uses guardians');
 {
   const plan = D.floorMobPlan(fake('rest', ['entrance', 'spring', 'goal', 'event', 'combat', 'combat']));
-  assert.deepEqual([...plan.roomIds], [4, 5], 'rest guards side combat rooms only');
+  assert.deepEqual([...plan.roomIds], [4, 5, 4, 5], 'cycle 410: rest side rooms hold guardian pairs');
 }
 {
   const plan = D.floorMobPlan(fake('treasure', ['entrance', 'event', 'combat', 'combat', 'combat', 'combat', 'combat', 'combat', 'treasure']));
-  assert.equal(plan.count, 9, 'treasure scales with mob rooms');
+  assert.equal(plan.count, 16, 'cycle 410: treasure mob rooms hold pairs');
   assert.equal(new Set(plan.roomIds).size, 8, 'every treasure mob room guarded');
 }
 

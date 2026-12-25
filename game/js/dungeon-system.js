@@ -1060,16 +1060,25 @@
     const byDepth = (a, b) => (a.depth || 0) - (b.depth || 0) || a.id - b.id;
     if (type === 'rest') {
       const side = layoutIn.rooms.filter((r) => r.role === 'combat').sort(byDepth);
-      return { count: side.length, roomIds: side.map((r) => r.id) };
+      // Cycle 410: pack encounters — side rooms hold a pair, like every
+      // other mob room (the safe spring/goal/event path is unchanged).
+      const roomIds = [];
+      for (let i = 0; i < side.length * 2; i++) roomIds.push(side[i % side.length].id);
+      return { count: roomIds.length, roomIds };
     }
     const mobRooms = layoutIn.rooms
       .filter((r) => ['combat', 'event', 'trap', 'goal', 'treasure'].includes(r.role))
       .sort(byDepth);
     if (!mobRooms.length) return { count: 0, roomIds: [] };
     const floor = layoutIn.floor || 1;
+    // Cycle 410 (G9): rooms doubled in cycle 403 (combat rooms average
+    // 196m2) but the plan still left 171 of 413 mob rooms with a single
+    // mob — and single-mob rooms can never pay the >=2 room-clear bonus.
+    // Every mob room now holds at least a pair; deeper floors add a
+    // third mob to the shallowest rooms first (round-robin order).
     const count = type === 'treasure'
-      ? Math.max(7, mobRooms.length + 1)
-      : Math.max(mobRooms.length, Math.min(14, 9 + Math.floor((floor - 1) / 3)));
+      ? Math.max(mobRooms.length * 2, 14)
+      : Math.max(mobRooms.length * 2, Math.min(18, 12 + Math.floor((floor - 1) / 3)));
     const roomIds = [];
     for (let i = 0; i < count; i++) roomIds.push(mobRooms[i % mobRooms.length].id);
     return { count, roomIds };
@@ -1956,6 +1965,19 @@
     });
   }
 
+  // Cycle 410: telegraph meshes start at opacity 0 but still cost a
+  // draw call each (5 per mob). Hide them until a telegraph is live;
+  // synced from opacity so every existing show/hide site keeps working.
+  function syncTeleVisibility(m) {
+    if (!m || !m.vis) return;
+    const v = m.vis;
+    if (v.tele) v.tele.visible = v.teleMat.opacity > 0.001;
+    if (v.teleDisc) v.teleDisc.visible = v.teleDiscMat.opacity > 0.001;
+    if (v.teleLane) v.teleLane.visible = v.teleLaneMat.opacity > 0.001;
+    if (v.teleFan) v.teleFan.visible = v.teleFanMat.opacity > 0.001;
+    if (v.teleFanFill) v.teleFanFill.visible = v.teleFanFillMat.opacity > 0.001;
+  }
+
   function makeMobVisual(def) {
     const group = new THREE.Group();
     const grad = Toon.getToonGradient();
@@ -1980,6 +2002,7 @@
     const tele = new THREE.Mesh(new THREE.RingGeometry(0.4, teleRadius, 28), teleMat);
     tele.rotation.x = -Math.PI / 2;
     tele.position.y = 0.06;
+    tele.visible = false; // cycle 410
     group.add(tele);
     // Cycle 8: fill disc grows 0->full over the wind-up so the player can
     // read *when* it fires; counter-translated each frame to stay locked
@@ -1989,12 +2012,14 @@
     teleDisc.rotation.x = -Math.PI / 2;
     teleDisc.position.y = 0.045;
     teleDisc.scale.setScalar(0.001);
+    teleDisc.visible = false; // cycle 410
     group.add(teleDisc);
     // Charge lane: locked direction rectangle (boss charge / tengu dive path).
     const teleLaneMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleLane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 10), teleLaneMat);
     teleLane.rotation.x = -Math.PI / 2;
     teleLane.position.y = 0.05;
+    teleLane.visible = false; // cycle 410
     group.add(teleLane);
     // Cycle 9: fan sector (boss fan/ring, blink_shot) sharing one arc
     // geometry between the full-radius outline and the progress fill.
@@ -2004,6 +2029,7 @@
     teleFan.position.y = 0.05;
     teleFan.renderOrder = 2;
     teleFan.frustumCulled = false;
+    teleFan.visible = false; // cycle 410
     group.add(teleFan);
     const teleFanFillMat = new THREE.MeshBasicMaterial({ color: 0xd96c75, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, alphaMap: teleAlphaMap() });
     const teleFanFill = new THREE.Mesh(teleFanGeo, teleFanFillMat);
@@ -2011,6 +2037,7 @@
     teleFanFill.renderOrder = 3;
     teleFanFill.frustumCulled = false;
     teleFanFill.scale.setScalar(0.001);
+    teleFanFill.visible = false; // cycle 410
     group.add(teleFanFill);
 
     const modelHolder = new THREE.Group();
@@ -3885,11 +3912,15 @@
         });
       bossGuardianRooms(layout ? layout.rooms : []).forEach((gr, gi) => {
         if (!guardianPool.length) return;
-        const spot = roomPoints(gr, rng).find((pt) =>
-          !placed.some((q) => Math.hypot(pt.x - q.x, pt.z - q.z) < 1.4 + (q.r || 0)));
-        if (!spot) return;
-        placed.push({ x: spot.x, z: spot.z, r: 1.0 });
-        spawnDungeonMob(guardianPool[gi % guardianPool.length], spot.x, spot.z, { roomId: gr.id });
+        // Cycle 410: guardian pairs, matching the pack plan — one mob
+        // alone in a 12-20m combat room read as empty.
+        for (let k = 0; k < 2; k++) {
+          const spot = roomPoints(gr, rng).find((pt) =>
+            !placed.some((q) => Math.hypot(pt.x - q.x, pt.z - q.z) < 1.4 + (q.r || 0)));
+          if (!spot) return;
+          placed.push({ x: spot.x, z: spot.z, r: 1.0 });
+          spawnDungeonMob(guardianPool[(gi * 2 + k) % guardianPool.length], spot.x, spot.z, { roomId: gr.id });
+        }
       });
     } else {
       const mobPlan = floorMobPlan(layout); // cycle 405: no empty mob rooms
@@ -4555,6 +4586,7 @@
         m.labelEl.style.display = sp0.visible ? 'flex' : 'none';
         if (sp0.visible) { m.labelEl.style.left = sp0.x + 'px'; m.labelEl.style.top = sp0.y + 'px'; }
         if (m.spawnTimer <= 0) { m.vis.teleMat.opacity = 0; m.vis.modelHolder.position.y = 0; }
+        syncTeleVisibility(m); // cycle 410
         continue;
       }
       if (m.staggeredTimer > 0) m.staggeredTimer -= dt;
@@ -5200,6 +5232,7 @@
       } else {
         m.labelEl.style.display = 'none';
       }
+      syncTeleVisibility(m); // cycle 410
     }
 
     // 3. Projectiles
