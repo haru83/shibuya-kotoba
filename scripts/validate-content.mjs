@@ -1857,6 +1857,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 500 deck rows checked');
 }
 
+// Cycle 501 (user feedback, UI overhaul stage 11): word codex
+// compact tap rows, guide notes folded, ruby collection queue.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['vocab-row-wrap', 'quest-row vocab-row',
+    "row('codex-seen'", "row('codex-silhouette'",
+    'sentenceRubyHtml(w.word, w.reading)', 'btn-codex-reveal']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 501 vocab rows missing: ${token}`);
+  }
+  for (const gone of ['phone-card codex-seen', 'phone-card codex-silhouette',
+    '${Study.escapeHtml(w.word)}(${Study.escapeHtml(w.reading)})']) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 501 text card must stay removed: ${gone}`);
+  }
+  console.log('cycle 501 vocab codex rows checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

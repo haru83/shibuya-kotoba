@@ -22055,4 +22055,8 @@ window.KotobaLocales.en = {
 "<details class=\"rpg-head-details\"><summary>자세히</summary><div class=\"card-ex\">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</div></details>": "<details class=\"rpg-head-details\"><summary>Details</summary><div class=\"card-ex\">Reach the gold tier to unlock a title. Equip it as your featured title to show it in the Guild header. (No ¥/XP reward — economy protection)</div></details>",
 "<div class=\"card-ex\">이 조건의 업적이 없어요. 다른 카테고리나 상태를 골라 보세요.</div>": "<div class=\"card-ex\">No achievements match this filter. Try another category or status.</div>",
 "<span class=\"mini-tag\">자주 잊음</span>": "<span class=\"mini-tag\">Often forgotten</span>",
+"발견</span>": "Seen</span>",
+"미발견</span>": "Unseen</span>",
+"수집</span>": "Collected</span>",
+"미수집</span>": "Not collected</span>",
 };

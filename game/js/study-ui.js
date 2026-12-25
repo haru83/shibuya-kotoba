@@ -3562,7 +3562,7 @@
           <div class="phone-card-head"><strong>단어 도감 수집 ${ownedTotal} / ${Study.db.vocab.length} · 발견 ${seenTotal}</strong>
           <button type="button" class="mini-pill-btn" id="btn-codex-reveal">${codexRevealAll ? '도감 보기' : '전체 보기(학습)'}</button></div>
           <div class="codex-bar"><span class="codex-bar-seen" style="width:${pct(seenTotal)}%"></span><span style="width:${pct(ownedTotal)}%"></span></div>
-          <small class="card-muted-note">${codexRevealAll ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</small>
+          <details class="deck-head-details"><summary>자세히</summary><div class="card-ex">${codexRevealAll ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</div></details>
         </div>`;
       const beginner = Study.getBeginnerTrack ? Study.getBeginnerTrack() : null;
       const beginnerCard = beginner && beginner.total > 0 ? `
@@ -3586,8 +3586,8 @@
       const collectionGuideHtml = collectionGuide && collectionGuide.total ? `
         <div class="phone-card word-collection-guide-summary">
           <div class="phone-card-head"><strong>단어 수집 안내</strong><span class="mini-tag gold">${collectionGuide.collected}/${collectionGuide.total}</span></div>
-          <div class="card-ex">수집 ${collectionGuide.collected}개 · 발견만 ${collectionGuide.seenOnly}개 · 미발견 ${collectionGuide.unseen}개예요.${collectionGuide.nearestCategory ? ` 완성에 가장 가까운 카테고리는 <strong>${Study.escapeHtml(collectionGuide.nearestCategory.label)}</strong> ${collectionGuide.nearestCategory.collected}/${collectionGuide.nearestCategory.total}개로 ${collectionGuide.nearestCategory.remaining}개 남았어요.` : ' 모든 카테고리를 완성했어요.'}</div>
-          ${collectionGuide.nextSeen.length ? `<div class="card-ex">다음 수집 대기: ${collectionGuide.nextSeen.map((w) => `${Study.escapeHtml(w.word)}(${Study.escapeHtml(w.reading)})`).join(' · ')}</div>
+          <details class="deck-head-details"><summary>자세히</summary><div class="card-ex">수집 ${collectionGuide.collected}개 · 발견만 ${collectionGuide.seenOnly}개 · 미발견 ${collectionGuide.unseen}개예요.${collectionGuide.nearestCategory ? ` 완성에 가장 가까운 카테고리는 <strong>${Study.escapeHtml(collectionGuide.nearestCategory.label)}</strong> ${collectionGuide.nearestCategory.collected}/${collectionGuide.nearestCategory.total}개로 ${collectionGuide.nearestCategory.remaining}개 남았어요.` : ' 모든 카테고리를 완성했어요.'}</div></details>
+          ${collectionGuide.nextSeen.length ? `<div class="card-ex">다음 수집 대기: ${collectionGuide.nextSeen.map((w) => sentenceRubyHtml(w.word, w.reading)).join(' · ')}</div>
           <button type="button" id="btn-seen-words-add" class="btn-primary-sm" style="margin-top:8px">발견한 단어 다음 ${collectionGuide.nextSeen.length}개 복습 덱에 추가</button>` : ''}
         </div>
         <details class="phone-card word-collection-guide-details"><summary><strong>단어 발견 경로 ${collectionGuide.rows.length}가지</strong></summary>
@@ -3604,56 +3604,41 @@
             : '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'}</div>` : '';
       listHeadHtml = codexHead + beginnerCard + collectionGuideHtml + stateBar + catBar + topicBar + stateEmpty;
       learnItems = filtered;
+      // Cycle 501 (UI overhaul stage 11): one-line tap rows like the
+      // deck/dex lists; example and actions in the fold. Seen and
+      // silhouette stages keep their locks (no meaning leak).
       learnItemHtml = (w) => {
         const codexSt = stateById.get(w.id);
         const owned = codexSt === 'collected';
         const seen = codexSt === 'seen';
+        const row = (cls, title, sub, tag, detail) => `
+          <details class="vocab-row-wrap ${cls}">
+            <summary class="quest-row vocab-row${owned ? ' done' : seen ? ' available' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${title}</strong><span>${sub}</span></span><span class="mini-tag${owned ? ' gold' : ''}">${tag}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+            <div class="forge-row-detail">${detail}</div>
+          </details>`;
         if (seen && !reveal) {
-          // Seen stage: word + reading only. No meaning/example/TTS and no
-          // bookmark button (its data attributes would leak the meaning).
-          return `
-          <div class="phone-card codex-seen" aria-label="발견한 단어">
-            <div class="phone-card-head">
-              <span class="card-jp">${Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn)}</span>
-              <div class="card-actions">
-                <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
-              </div>
-            </div>
-            <div class="card-kr codex-hint">발견한 단어 · <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small></div>
-            <div class="card-ex codex-hint">뜻과 예문은 수집하면 열려요. +복습으로 복습 덱에 넣으세요.</div>
-          </div>
-        `;
+          return row('codex-seen', Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn),
+            Study.escapeHtml(w.categoryLabel), '발견',
+            `<div class="card-ex codex-hint">뜻과 예문은 수집하면 열려요. +복습으로 복습 덱에 넣으세요.</div>
+             <div class="rpg-btn-row"><button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button></div>`);
         }
         if (!owned && !reveal) {
           const hint = (w.reading || '').slice(0, 1);
-          return `
-          <div class="phone-card codex-silhouette" aria-label="미수집 단어">
-            <div class="phone-card-head">
-              <span class="card-jp codex-q">？？？</span>
-              <div class="card-actions">
-                <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
-              </div>
-            </div>
-            <div class="card-kr codex-hint">「${Study.escapeHtml(hint)}…」로 시작 · <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small></div>
-            <div class="card-ex codex-hint">아직 만나지 못한 단어예요.</div>
-          </div>
-        `;
+          return row('codex-silhouette', '？？？',
+            `「${Study.escapeHtml(hint)}…」로 시작 · ${Study.escapeHtml(w.categoryLabel)}`, '미발견',
+            `<div class="card-ex codex-hint">아직 만나지 못한 단어예요.</div>
+             <div class="rpg-btn-row"><button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button></div>`);
         }
-        return `
-          <div class="phone-card">
-            <div class="phone-card-head">
-              <span class="card-jp">${Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn)}</span>
-              <div class="card-actions">
-                <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(w.word, w.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
-                <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
-                ${bookmarkBtnHtml({ type: 'vocab', id: w.id, title: w.word,
-                  reading: w.reading || '', sub: w.meaning, exampleJa: w.exampleJa || '' })}
-              </div>
-            </div>
-            <div class="card-kr">${Study.escapeHtml(w.meaning)} <small class="card-cat-tag">${Study.escapeHtml(w.categoryLabel)}</small>${w.topicLabel ? ` <small class="card-cat-tag">${Study.escapeHtml(w.topicLabel)}</small>` : ''}${owned ? '' : ` <small class="card-muted-note">${seen ? '발견 · 미수집' : '미수집'}</small>`}</div>
-            <div class="card-ex">${Study.escapeHtml(w.exampleJa)}<br>${Study.escapeHtml(w.exampleKo)}</div>
-          </div>
-        `;
+        return row('codex-collected', Study.buildRubyHtml(w.word, w.reading, p.pitchAccentOn),
+          `${Study.escapeHtml(w.meaning)} · ${Study.escapeHtml(w.categoryLabel)}${w.topicLabel ? ` · ${Study.escapeHtml(w.topicLabel)}` : ''}`,
+          owned ? '수집' : seen ? '발견' : '미수집',
+          `<div class="card-ex">${Study.escapeHtml(w.exampleJa)}<br>${Study.escapeHtml(w.exampleKo)}</div>
+           <div class="rpg-btn-row">
+             <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(w.word, w.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
+             <button type="button" class="mini-pill-btn btn-srs-quick" data-wid="${w.id}">+복습</button>
+             ${bookmarkBtnHtml({ type: 'vocab', id: w.id, title: w.word,
+               reading: w.reading || '', sub: w.meaning, exampleJa: w.exampleJa || '' })}
+           </div>`);
       };
     } else if (activeLearnSub === 'grammar') {
       // Cycle 81: the card rendered only summary/coreDifference and
