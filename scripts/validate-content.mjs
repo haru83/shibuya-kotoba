@@ -10663,6 +10663,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 410 pack encounters checked');
 }
 
+// Cycle 411: Fushimi pilgrim pedestrians on the torii approach.
+{
+  const kyoto = readFileSync(join(root, 'game/js/kyoto-system.js'), 'utf8');
+  for (const token of ['Cycle 411 (G2/G3): Fushimi pilgrims',
+    '{ ax: -1.1, az: -36, bx: -1.1, bz: -52,',
+    '{ ax: 1.1, az: -52, bx: 1.1, bz: -36,',
+    '{ ax: -1.6, az: -25, bx: -1.6, bz: -35,']) {
+    if (!kyoto.includes(token)) fatal.push(`kyoto-system.js: cycle 411 missing: ${token}`);
+  }
+  console.log('cycle 411 fushimi pilgrims checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

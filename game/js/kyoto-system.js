@@ -3881,7 +3881,7 @@
     }
   }
 
-  // Cycle 332/372: Batch all 14 strolling Kyoto pedestrians into instanced pools!
+  // Cycle 332/372/411: Batch all 17 strolling Kyoto pedestrians into instanced pools!
 
   // Cycle 374: Polyfork free GLB props in the village (user feedback:
   // apply Polyfork more widely). GLB only, CC BY 4.0 / Polyfork license;
@@ -3928,7 +3928,17 @@
       { ax: -41.2, az: 22, bx: -41.2, bz: -18, outfit: 0xd97706, hair: 0x27272a, kimono: false, speed: 1.2 },
       { ax: -18, az: 25.8, bx: -42, bz: 25.8, outfit: 0x4a7c59, hair: 0x1e293b, kimono: true, obi: 0xf3c677, speed: 1.18 },
       { ax: -42, az: -15.4, bx: -18, bz: -15.4, outfit: 0x8f3a4a, hair: 0x292524, kimono: true, obi: 0xe6c17a, speed: 1.14 },
-      { ax: -54, az: 36.4, bx: -40, bz: 36.4, outfit: 0x5d4c6b, hair: 0x1c1917, kimono: false, speed: 1.12 }
+      { ax: -54, az: 36.4, bx: -40, bz: 36.4, outfit: 0x5d4c6b, hair: 0x1c1917, kimono: false, speed: 1.12 },
+      // Cycle 411 (G2/G3): Fushimi pilgrims. The Senbon Torii tunnel
+      // approach (z -24..-55) was the emptiest walked path in any
+      // village: nearest ped route 31m from the dungeon entrance
+      // (next worst village 10m). Two kimono pilgrims walk the tunnel
+      // lanes (corridor walkable x in [-2, 2]) and one walks the
+      // approach through the front torii. Same instanced pools, so
+      // draw calls are unchanged; bubbles reuse the Kyoto ped pool.
+      { ax: -1.1, az: -36, bx: -1.1, bz: -52, outfit: 0x8f3a4a, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.08 },
+      { ax: 1.1, az: -52, bx: 1.1, bz: -36, outfit: 0x3b6647, hair: 0x292524, kimono: true, obi: 0xf3c677, speed: 1.1 },
+      { ax: -1.6, az: -25, bx: -1.6, bz: -35, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.18 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
