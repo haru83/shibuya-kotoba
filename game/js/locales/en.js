@@ -4163,6 +4163,7 @@ window.KotobaLocales.en = {
 "왕왕이 유대 Lv.": "Wangwang Bond Lv.",
 "왕왕이 유대 · 언령 파트너": "Wangwang Bond · Kotodama Partner",
 "왕왕이 유대 레벨 업": "Wangwang Bond Level Up",
+"레벨 업!": "Level Up!",
 "왕왕이가 [": "Wangwang [",
 "왕왕이가 [${res.skill.nameKo}] 연습 대시를 선보입니다!": "Wangwang shows off a practice dash: [${res.skill.nameKo}]!",
 "왕왕이를 불러오는 중…": "Loading Wangwang…",

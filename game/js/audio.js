@@ -1215,6 +1215,33 @@
     [1319, 1568, 1976, 2637].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.52, 'triangle', 0.09), plan.durationMs - 230));
   }
 
+  /*PLAYER-LEVELUP-CORE-START*/
+  function playerLevelUpPlan(level) {
+    const lv = Math.floor(Number(level) || 0);
+    if (lv % 10 === 0 && lv >= 10) return { notes: 11, claps: 30, durationMs: 1850, level: lv, grand: true };
+    if (lv % 5 === 0 && lv >= 5) return { notes: 9, claps: 20, durationMs: 1550, level: lv, grand: true };
+    return { notes: 8, claps: 12, durationMs: 1300, level: lv, grand: false };
+  }
+  /*PLAYER-LEVELUP-CORE-END*/
+  // Cycle 442: player level-up fanfare — rising arpeggio + applause,
+  // grandest every 10th level.
+  function playerLevelUpSound(level) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = playerLevelUpPlan(level);
+    [523, 659, 784, 1047].forEach((f, i) => {
+      setTimeout(() => tone(f, f * 1.01, 0.32, 'triangle', 0.11), i * 100);
+    });
+    const scale = [784, 988, 1175, 1319, 1568, 1976, 2349, 2637, 3136, 3951, 4186];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 420 + i * 62);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 460 + (plan.durationMs - 600) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [1047, 1319, 1568, 2093].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.55, 'triangle', 0.1), plan.durationMs - 240));
+  }
+
   /*QUEST-PROGRESS-CORE-START*/
   function questProgressPlan(delivery) {
     return delivery
@@ -1357,6 +1384,8 @@
     comboMilestone: comboMilestoneSound,
     _petBondPlan: petBondPlan,
     petBond: petBondSound,
+    _playerLevelUpPlan: playerLevelUpPlan,
+    playerLevelUp: playerLevelUpSound,
     _questProgressPlan: questProgressPlan,
     questProgress: questProgressSound,
     _levelTestCompletePlan: levelTestCompletePlan,

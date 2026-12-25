@@ -4025,6 +4025,36 @@
     }
   }
   function spawnRegularVfx(plan) { spawnMomentVfx(plan, 'regular-level'); }
+  /*PLAYER-LEVELUP-VFX-CORE-START*/
+  function playerLevelUpVfxPlan(level) {
+    const lv = Math.floor(Number(level) || 0);
+    if (lv < 2) return { show: false, level: lv, arrowRain: false, bursts: 0 };
+    const decade = lv % 10 === 0;
+    const half = lv % 5 === 0;
+    return {
+      show: true, level: lv, decade, grand: decade,
+      color: decade ? '#e9b44c' : (half ? '#f4c95d' : '#ffd166'),
+      circleSize: decade ? 6.2 : (half ? 5.4 : 4.8),
+      roseSize: decade ? 2.0 : (half ? 1.8 : 1.6),
+      arrowRain: half,
+      bursts: decade ? 4 : (half ? 3 : 2)
+    };
+  }
+  /*PLAYER-LEVELUP-VFX-CORE-END*/
+  // Cycle 442: player level-up is the core reward moment but only had
+  // banner + pooled particles + the plain levelUp blip, weaker than
+  // pet bond (441) / combo (440). Gold moment VFX bursts scale with
+  // level; every 5th level adds arrow rain, every 10th is grand.
+  function spawnPlayerLevelUpVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'player-levelup');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'player-levelup-' + i), i * 380);
+    }
+    if (Sound.playerLevelUp) Sound.playerLevelUp(plan.level); else Sound.levelUp();
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '레벨 업!', 'crit');
+  }
   /*PET-BOND-VFX-CORE-START*/
   function petBondVfxPlan(level) {
     const lv = Math.floor(Number(level) || 0);
@@ -5228,7 +5258,8 @@
     if (res.leveledUp) {
       // Cycle 14: level-up is the core reward moment — banner + pooled
       // particle volleys + staggered rings + haptic, all on one frame.
-      Sound.levelUp();
+      // Cycle 442: fanfare+applause sound and moment VFX bursts.
+      spawnPlayerLevelUpVfx(playerLevelUpVfxPlan(res.newLevel));
       showLevelUpBanner(res.newLevel, Study.getLevelTitle(res.newLevel));
       haptic([35, 45, 35]);
       spawnHitParticles(state.player.x, 1.3, state.player.z, 0xe9b44c, 42, 5.4);
