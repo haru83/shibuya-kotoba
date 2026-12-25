@@ -106,15 +106,6 @@
         marker: '⛔ [閉] 지하철 봉인 (1P 파괴)',
         action: 'purge'
       },
-      {
-        id: 'gate_boss',
-        kind: 'boss_gate',
-        x: 0, z: -28,
-        jpLabel: '決戦',
-        subLabel: '보스전 입장',
-        marker: '🔥 METRO OVERLORD (보스전)',
-        action: 'boss'
-      }
     ],
 
     // element = the enemy's own element (body/projectile color);

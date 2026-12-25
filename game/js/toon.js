@@ -1093,7 +1093,84 @@
     return 1 - Math.pow(1 - rate / 60, dt * 60);
   }
 
+
+  // Cycle 349 (G2 NPC life): village NPCs all shared one bob/head/wave
+  // idle while Shibuya NPCs had role activities. This pure pose helper
+  // gives every village NPC a deterministic, role-aware activity using
+  // only the existing instanced arm/head parts (zero new draw calls).
+  // Activities: bow, serve, read, photo, chat, stretch.
+  function villageNpcActivityKind(index, role) {
+    const r = String(role || '');
+    const i = Math.abs(Math.floor(Number(index) || 0));
+    if (/관광객|사진|여행자|유학생/.test(r)) return i % 2 ? 'chat' : 'photo';
+    if (/요리|셰프|타코야키|라멘|시장|상인|판매|점원|주인|직원|오카미|안내원/.test(r)) {
+      return i % 2 ? 'bow' : 'serve';
+    }
+    if (/선생|무녀|어르신|시인|작가|학생/.test(r)) return i % 2 ? 'chat' : 'read';
+    return ['bow', 'serve', 'read', 'photo', 'chat', 'stretch'][i % 6];
+  }
+
+  function villageNpcActivityPose(index, role, time, phase, attending) {
+    const kind = villageNpcActivityKind(index, role);
+    const t = (Number(time) || 0) + (Number(phase) || 0) * 1.37;
+    const pulse = (period, from, to) => {
+      const u = (((t % period) + period) % period) / period;
+      if (u < from || u > to) return 0;
+      return Math.sin(((u - from) / (to - from)) * Math.PI);
+    };
+    const pose = {
+      kind, armLx: 0.08, armLz: 0.14, armRx: 0.08, armRz: -0.14,
+      headX: 0, headY: Math.sin(t * 0.55) * 0.2, bob: 0
+    };
+    if (kind === 'bow') {
+      const bow = pulse(7, 0.55, 0.9);
+      pose.armLx = -0.45 - bow * 0.25; pose.armRx = -0.45 - bow * 0.25;
+      pose.armLz = 0.28; pose.armRz = -0.28;
+      pose.headX = 0.12 + bow * 0.42; pose.headY *= 0.35;
+      pose.bob = -bow * 0.035;
+    } else if (kind === 'serve') {
+      pose.armLx = -0.72; pose.armLz = 0.34;
+      pose.armRx = -0.9 + Math.sin(t * 3.2) * 0.24;
+      pose.armRz = -0.3 + Math.cos(t * 3.2) * 0.24;
+      pose.headX = 0.3; pose.headY = Math.sin(t * 0.7) * 0.24;
+    } else if (kind === 'read') {
+      pose.armLx = -0.9; pose.armRx = -0.9;
+      pose.armLz = 0.34; pose.armRz = -0.34;
+      pose.headX = 0.44; pose.headY = Math.sin(t * 0.8) * 0.13;
+      pose.armRx -= pulse(6.5, 0.85, 1) * 0.5;
+    } else if (kind === 'photo') {
+      const shot = pulse(7.5, 0.3, 0.75);
+      pose.armLx = -0.35 - shot * 1.2; pose.armRx = -0.35 - shot * 1.2;
+      pose.armLz = 0.3; pose.armRz = -0.3;
+      pose.headX = 0.14 - shot * 0.18;
+      pose.headY = Math.sin(t * 0.45) * 0.38;
+    } else if (kind === 'chat') {
+      const g = Math.sin(t * 2.3);
+      pose.armLx = -0.35 - Math.max(0, g) * 0.55;
+      pose.armRx = -0.35 - Math.max(0, -g) * 0.55;
+      pose.armLz = 0.42; pose.armRz = -0.42;
+      pose.headY = Math.sin(t * 1.15) * 0.3;
+      pose.bob = Math.abs(Math.sin(t * 4.6)) * 0.018;
+    } else { // stretch / look around
+      const stretch = pulse(11, 0.78, 1);
+      pose.armLx = -0.2 - stretch * 2.2; pose.armRx = -0.2 - stretch * 2.2;
+      pose.armLz = 0.45; pose.armRz = -0.45;
+      pose.headX = -stretch * 0.22;
+      pose.headY = Math.sin(t * 0.4) * 0.45;
+    }
+    if (attending) {
+      // Greeting wave wins on the right arm; the activity remains
+      // readable in the left arm and head instead of snapping to idle.
+      pose.armRx = 0.08;
+      pose.armRz = -1.95 + Math.sin(t * 6.5) * 0.3;
+      pose.headY *= 0.25;
+    }
+    return pose;
+  }
+
   window.KotobaToon = {
+    villageNpcActivityKind,
+    villageNpcActivityPose,
     decayFactor,
     rateDampFactor,
     getToonGradient,

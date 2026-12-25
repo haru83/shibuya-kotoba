@@ -5108,27 +5108,27 @@
     inst.setMatrixAt(idx, dm.matrix);
   }
 
-  function syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy) {
+  function syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy, pose) {
     if (!npcInst) return;
     const headYaw = yaw + headRy;
     setInstPart(npcInst.leg, i * 2, n.x, 0, n.z, yaw, -0.12, 0.33, 0, 0, 0, 0);
     setInstPart(npcInst.leg, i * 2 + 1, n.x, 0, n.z, yaw, 0.12, 0.33, 0, 0, 0, 0);
     setInstPart(npcInst.torso, i, n.x, bodyY, n.z, yaw, 0, 0, 0, 0, 0, 0);
     setInstPart(npcInst.torsoOut, i, n.x, bodyY, n.z, yaw, 0, 0, 0, 0, 0, 0, 1.06, 1.06, 1.06);
-    setInstPart(npcInst.arm, i * 2, n.x, bodyY, n.z, yaw, -0.33, 0.08, 0, 0, 0, 0);
-    setInstPart(npcInst.arm, i * 2 + 1, n.x, bodyY, n.z, yaw, 0.33, 0.08, 0, 0, 0, armRRz);
-    setInstPart(npcInst.head, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0, 0, 0, 0, 0);
+    setInstPart(npcInst.arm, i * 2, n.x, bodyY, n.z, yaw, -0.33, 0.08, 0, pose ? pose.armLx : 0, 0, pose ? pose.armLz : 0);
+    setInstPart(npcInst.arm, i * 2 + 1, n.x, bodyY, n.z, yaw, 0.33, 0.08, 0, pose ? pose.armRx : 0, 0, pose ? pose.armRz : armRRz);
+    setInstPart(npcInst.head, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0, 0, pose ? pose.headX : 0, 0, 0);
     setInstPart(npcInst.headOut, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0, 0, 0, 0, 0, 1.06, 1.06, 1.06);
-    setInstPart(npcInst.hair, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.04, 0, 0, 0, 0);
+    setInstPart(npcInst.hair, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.04, 0, pose ? pose.headX : 0, 0, 0);
     if (n.capSlot >= 0 && npcInst.cap) {
       if (n.hat === 'beret') {
-        setInstPart(npcInst.cap, n.capSlot, n.x, bodyY + 0.66, n.z, headYaw, 0.05, 0.29, 0, 0, 0, -0.2);
+        setInstPart(npcInst.cap, n.capSlot, n.x, bodyY + 0.66, n.z, headYaw, 0.05, 0.29, 0, pose ? pose.headX : 0, 0, -0.2);
       } else {
-        setInstPart(npcInst.cap, n.capSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.27, 0, 0, 0, 0);
+        setInstPart(npcInst.cap, n.capSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.27, 0, pose ? pose.headX : 0, 0, 0);
       }
     }
     if (n.glassesSlot >= 0 && npcInst.glasses) {
-      setInstPart(npcInst.glasses, n.glassesSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.02, 0.27, 0, 0, 0);
+      setInstPart(npcInst.glasses, n.glassesSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.02, 0.27, pose ? pose.headX : 0, 0, 0);
     }
     setInstPart(npcInst.gem, i, n.x, 0, n.z, 0, 0, gemY, 0, 0, gemRy, 0);
   }
@@ -6093,17 +6093,14 @@
       const dz = player.z - n.z;
       const d = Math.hypot(dx, dz);
       const t = time + n.phase;
-      const bodyY = 1.02 + Math.sin(t * 2.4) * 0.025;
-      const headRy = Math.sin(t * 0.7) * 0.18;
-      let armRRz = -0.14;
+      // Cycle 349 (G2 NPC life): role-aware activity pose, greeting wave when near.
+      const pose = Toon.villageNpcActivityPose(i, n.role, time, n.phase, d < 6.0);
+      const bodyY = 1.02 + Math.sin(t * 2.3) * 0.024 + pose.bob;
       let yaw = n.yaw || 0;
-      if (d < 6.0) {
-        armRRz = -2.1 + Math.sin(time * 7 + n.phase) * 0.35;
-        yaw = Math.atan2(dx, dz);
-      }
+      if (d < 6.0) yaw = Math.atan2(dx, dz);
       const gemY = 2.65 + Math.sin(t * 3.0) * 0.12;
       const gemRy = t * 1.4;
-      syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy);
+      syncNpcPose(n, i, yaw, bodyY, pose.headY, pose.armRz, gemY, gemRy, pose);
 
       const sp = projectToScreen(new THREE.Vector3(n.x, 2.55, n.z));
       if (!labelsHidden && sp.visible && d < 28) {

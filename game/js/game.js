@@ -2265,7 +2265,6 @@
       { id: 'gate_kyoto_shinkansen', kind: 'kyoto_station', action: 'kyoto_station', x: kyotoStationPos.x, z: kyotoStationPos.z, jpLabel: '新幹線', subLabel: kyotoUnlocked ? '교토 빠른 이동' : '교토행 신칸센 표 사기', marker: kyotoUnlocked ? '新幹線 京都行き (교토 빠른 이동)' : '新幹線 券売機 (교토행 표 사기)', color: '#3b82f6' },
       { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#5b9db8' },
       { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#d96c75' },
-      { id: 'gate_boss', kind: 'boss_gate', action: 'boss', x: spots.bossPos.x, z: spots.bossPos.z, jpLabel: '決戦', subLabel: '보스전 입장', marker: 'METRO OVERLORD (보스전)', color: '#d96c75' }
     ];
     if (window.ShibuyaAssets) {
       window.ShibuyaAssets.mount('dng_torii', worldGroup, { x: northGatePos.x, y: 0, z: northGatePos.z - 1.5, scale: 1.15 });
@@ -5590,6 +5589,16 @@
   }
 
   function enterBossMode() {
+    // Cycle 349: bosses live in dungeons only. The METRO OVERLORD
+    // chamber opens from the Shibuya dungeon 20F ladder (after the
+    // floor boss falls) or as a death retry inside the chamber.
+    const fromDungeonFinal = state.mode === 'dungeon'
+      && (state.dungeonId || 'shibuya') === 'shibuya' && state.dungeonFloor === 20;
+    if (!fromDungeonFinal && state.mode !== 'boss') {
+      showToast('보스는 던전 안에 있어요. 시부야 지하 미궁 20층 보스방에서 도전하세요.', 4200);
+      openDungeonElevatorModal({ fromInside: false });
+      return;
+    }
     // Parry challenges draw from deferred anime/keigo data; fetch in the
     // background now so the first parry is not the built-in fallback.
     if (Study && Study.ensureData) Study.ensureData('anime', 'keigo');
@@ -7181,7 +7190,7 @@
         { title: '一蘭 라멘집 거리 (실전 회화)', sub: '大将 NPC와 OTS 일본어 주문 대화', fn: () => { returnToWorld(); state.player.x = -12; state.player.z = 13; openDialogue(Data.interactables[1]); } },
         { title: '渋谷駅 [閉] 봉인 (1P 3D 복셀 파괴)', sub: 'Aftershock 스타일 1인칭 물리 파괴', fn: () => { phoneModal.classList.add('hidden'); enterPurgeMode(); } },
         { title: '스크램블 전투 아레나 (모지바케 4체)', sub: '속성 약점을 노려 정화 · 오늘 전액 보상 4체까지', fn: () => { phoneModal.classList.add('hidden'); startCombatArena(); } },
-        { title: 'METRO OVERLORD (3D 보스전 & 패링)', sub: '탄막 회피 + 슬로우모션 회화 패링 QTE', fn: () => { phoneModal.classList.add('hidden'); enterBossMode(); } }
+        { title: '시부야 지하 미궁 20층 보스방', sub: '언령대마왕 격파 후 METRO OVERLORD 최종 보스전', fn: () => { phoneModal.classList.add('hidden'); openDungeonElevatorModal({ fromInside: false }); } }
       ];
       spots.forEach((sp) => {
         const b = document.createElement('button');
@@ -8483,7 +8492,10 @@
             toast: (dDef && dDef.rewards && dDef.rewards.clearToast) || '축하합니다! 교토 후시미 지하 회랑 15층을 모두 제패했습니다!'
           });
         } else {
-          enterOutskirts({ from: 'dungeon', toast: '축하합니다! 시부야 지하 미궁 20층을 모두 제패했습니다!' });
+          // Cycle 349: METRO OVERLORD moved from the village gate into
+          // the Shibuya dungeon — the 20F ladder now opens its boss
+          // chamber instead of exiting (exit pad still leaves).
+          enterBossMode();
         }
       } else {
         enterDungeon(it.nextFloor, { dungeonId: dId });
@@ -8618,7 +8630,7 @@
     else if (it.action === 'asakusa_station') triggerAsakusaStation();
     else if (it.action === 'kyoto_station') triggerKyotoStation();
     else if (it.action === 'purge') enterPurgeMode();
-    else if (it.action === 'boss') enterBossMode();
+    else if (it.action === 'boss') { showToast('보스는 던전 안에 있어요. 시부야 지하 미궁 20층 보스방에서 도전하세요.', 4200); openDungeonElevatorModal({ fromInside: false }); }
     else openDialogue(it);
   }
 

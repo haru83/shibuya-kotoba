@@ -1302,6 +1302,53 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 348 G3 edge pedestrian routes checked');
 }
 
+
+// Cycle 349: G2 village NPC activity diversity + bosses in dungeons only.
+// Village NPCs shared one idle; now a role-aware pose helper drives all
+// six zones. The METRO OVERLORD village gate/fast-travel entry is gone;
+// its chamber opens only from the Shibuya dungeon 20F ladder.
+{
+  const toon = readFileSync(join(root, 'game', 'js', 'toon.js'), 'utf8');
+  for (const token of ['villageNpcActivityKind', 'villageNpcActivityPose',
+    "'bow', 'serve', 'read', 'photo', 'chat', 'stretch'"]) {
+    if (!toon.includes(token)) fatal.push(`toon.js: cycle 349 NPC activity missing: ${token}`);
+  }
+  for (const file of ['harajuku-system.js', 'asakusa-system.js', 'kyoto-system.js',
+    'osaka-system.js', 'okinawa-system.js', 'sapporo-system.js']) {
+    const src = readFileSync(join(root, 'game', 'js', file), 'utf8');
+    if (!src.includes('Toon.villageNpcActivityPose(i, n.role, time, n.phase, d < 6.0)')) {
+      fatal.push(`${file}: cycle 349 NPC activity wiring missing`);
+    }
+    if (!src.includes('pose ? pose.headX : 0')) {
+      fatal.push(`${file}: cycle 349 NPC head pose missing`);
+    }
+  }
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const map = readFileSync(join(root, 'game', 'js', 'shibuya-map.js'), 'utf8');
+  const data = readFileSync(join(root, 'game', 'js', 'data.js'), 'utf8');
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  if (map.includes('BOSS ARENA') || map.includes('決戦ゲート')) {
+    fatal.push('shibuya-map.js: cycle 349 village boss gate returned');
+  }
+  if (data.includes("id: 'gate_boss'") || game.includes("id: 'gate_boss'")) {
+    fatal.push('cycle 349 village boss gate interactable returned');
+  }
+  for (const token of ['fromDungeonFinal', "state.dungeonFloor === 20",
+    '보스는 던전 안에 있어요']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 349 dungeon boss guard missing: ${token}`);
+  }
+  if (!dungeon.includes('최종 보스방 입구')) {
+    fatal.push('dungeon-system.js: cycle 349 final boss chamber label missing');
+  }
+  // Every isBoss monster def must carry a dungeon boss floor.
+  const rpg = readFileSync(join(root, 'game', 'js', 'rpg-data.js'), 'utf8');
+  const bossDefs = (rpg + dungeon).match(/isBoss: true[^\n]*/g) || [];
+  for (const line of bossDefs) {
+    if (!/bossFloor: \d+/.test(line)) fatal.push(`cycle 349 boss without dungeon floor: ${line}`);
+  }
+  console.log('cycle 349 NPC activity + dungeon-only bosses checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

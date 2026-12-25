@@ -853,11 +853,11 @@
       ? '오늘 전액 보상 소진 · 감쇠 보상'
       : `오늘 전액 ${t.left}/${t.cap}회 남음`;
     const rows = [
-      { head: `월드 보스 ${g.boss.name} · 체력 ${g.boss.hp.toLocaleString()}`,
-        detail: `스크램블 북쪽 결전 게이트/빠른 이동으로 입장 · 약점은 ${g.boss.startWeak}부터 시작해 그로기가 끝날 때마다 바뀌어요 · 패턴은 ${g.boss.patterns.map((p) => `${p.label} ${p.shots[0]}발`).join(' → ')} 순환 · 체력 ${g.boss.phase2AtPct}% 이하 페이즈 2 (탄막 ${g.boss.patterns[0].shots[1]}발·주기 단축)${g.boss.ngCycle ? ` · ${g.boss.ngCycle + 1}회차라 체력 +${g.boss.ngHpPctPerCycle * g.boss.ngCycle}%` : ` · 회차가 오르면 체력 +${g.boss.ngHpPctPerCycle}%/회차`}` },
+      { head: `던전 최종 보스 ${g.boss.name} · 체력 ${g.boss.hp.toLocaleString()}`,
+        detail: `시부야 지하 미궁 20층에서 언령대마왕을 격파한 뒤 최종 보스방으로 입장 · 약점은 ${g.boss.startWeak}부터 시작해 그로기가 끝날 때마다 바뀌어요 · 패턴은 ${g.boss.patterns.map((p) => `${p.label} ${p.shots[0]}발`).join(' → ')} 순환 · 체력 ${g.boss.phase2AtPct}% 이하 페이즈 2 (탄막 ${g.boss.patterns[0].shots[1]}발·주기 단축)${g.boss.ngCycle ? ` · ${g.boss.ngCycle + 1}회차라 체력 +${g.boss.ngHpPctPerCycle * g.boss.ngCycle}%` : ` · 회차가 오르면 체력 +${g.boss.ngHpPctPerCycle}%/회차`}` },
       { head: '보스 경어 패링',
         detail: `입장 ${g.boss.parryFirstSec}초 뒤 첫 패링, 이후 ${g.boss.parryIntervalSec[0]}초마다 (페이즈 2는 ${g.boss.parryIntervalSec[1]}초) · 정답이면 최대 체력의 ${g.boss.parryDamagePct.perfect}%(PERFECT)/${g.boss.parryDamagePct.good}%(GOOD) 피해 + 그로기 ${g.boss.parryStaggerSec.perfect}초/${g.boss.parryStaggerSec.good}초 · 그로기 중 피해 ×1.8` },
-      { head: `월드 보스 보상 · ${todayText(g.boss.today)}`,
+      { head: `던전 최종 보스 보상 · ${todayText(g.boss.today)}`,
         detail: `전액 ${g.boss.fullReward} · 같은 날 재격파는 ${g.boss.decayedReward}이고 패링 보상도 처음부터 감쇠돼요` },
       { head: `지하철 봉인 정화 · ${g.purge.timerSec}초 안에 ${g.purge.clearPct}% 파괴`,
         detail: `시부야역 봉인 입구/빠른 이동으로 입장 · 복셀 ${g.purge.totalVoxels}개 중 ${g.purge.clearVoxels}개를 부수면 완료 · 코어 ${g.purge.coreScore}점/일반 ${g.purge.normalScore}점 · 무기 슬롯 ${g.purge.slots.map((s) => `${s.kanji} ${s.label} 반경 ${s.radius}`).join(' · ')}` },
@@ -2398,7 +2398,7 @@
         else if (dest === 'world') window.KotobaGame.returnToWorld();
         else if (dest === 'combat') window.KotobaGame.startCombatArena();
         else if (dest === 'purge') window.KotobaGame.enterPurgeMode();
-        else if (dest === 'boss') window.KotobaGame.enterBossMode();
+        else if (dest === 'boss') openRpgHubModal('dungeon'); // Cycle 349: bosses are in dungeons only
         else window.KotobaGame.travelToInteractable(dest);
       });
     });
@@ -5830,7 +5830,7 @@
             ${row('경어 패링', `보스가 경어 문제를 내면 ${cg.parryTime}초 안에 답하세요. 처음 ${cg.parryPerfectWindow}초 안에 맞히면 PERFECT로 ${cg.parryPerfectStaggerSec}초, 그 뒤에 맞히면 GOOD으로 ${cg.parryGoodStaggerSec}초 그로기예요.`)}
             ${row('영창', `오의 영창은 ${cg.chantTime}초 제한이에요. 틀리면 시간이 ${cg.chantPenalty}초 줄어요. 복습 예정 단어가 영창에 나와 전투 회상으로 기록돼요.`)}`)}
             ${(() => { const eg = Rpg.getElementGuide ? Rpg.getElementGuide() : null; if (!eg) return ''; const erow = (title, desc) => `<div class="rpg-card element-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
-            ${collapsibleGuideHtml('flame', '속성 약점 안내', 'element-guide-summary', `<strong>몬스터 ${eg.totalSpecies}종 중 도감 등록 ${eg.registeredSpecies}종</strong><div class="card-ex">적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고 약점 공격은 피해 ×${eg.weakMult}예요. 월드 보스는 雷 번개부터 시작해 그로기가 끝날 때마다 ${eg.bossRotation.join(' → ')} 순으로 약점이 바뀌어요.</div>`, `            ${eg.elements.map((el) => erow(`${el.kanji} ${el.label} (${el.kana}) 약점 ${el.total}종 · 등록 ${el.registered}/${el.total}`, el.species.map((s) => `${Study.escapeHtml(s.nameJa)}(${Study.escapeHtml(s.nameKo)}${s.isBoss ? ` · ${s.bossFloor}F 보스` : ''})${s.registered ? ' ✓' : ''}`).join(' · '))).join('')}
+            ${collapsibleGuideHtml('flame', '속성 약점 안내', 'element-guide-summary', `<strong>몬스터 ${eg.totalSpecies}종 중 도감 등록 ${eg.registeredSpecies}종</strong><div class="card-ex">적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고 약점 공격은 피해 ×${eg.weakMult}예요. 던전 최종 보스는 雷 번개부터 시작해 그로기가 끝날 때마다 ${eg.bossRotation.join(' → ')} 순으로 약점이 바뀌어요.</div>`, `            ${eg.elements.map((el) => erow(`${el.kanji} ${el.label} (${el.kana}) 약점 ${el.total}종 · 등록 ${el.registered}/${el.total}`, el.species.map((s) => `${Study.escapeHtml(s.nameJa)}(${Study.escapeHtml(s.nameKo)}${s.isBoss ? ` · ${s.bossFloor}F 보스` : ''})${s.registered ? ' ✓' : ''}`).join(' · '))).join('')}
             `)}`; })()}
             ${(() => { const bg = Rpg.getBuffGuide ? Rpg.getBuffGuide() : null; if (!bg) return ''; const mins = (s) => (s % 60 === 0 ? `${s / 60}분` : `${s}초`); const pct = (a, d) => [a ? `공격 +${a}%` : '', d ? `드롭 +${d}%` : ''].filter(Boolean).join(' · '); const brow = (title, desc) => `<div class="rpg-card buff-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
             ${collapsibleGuideHtml('flame', '버프 안내', 'buff-guide-summary', `<strong>${bg.active ? `활성 버프: ${Study.escapeHtml(bg.active.name)} (${[bg.active.atkPct ? `공격 +${bg.active.atkPct}% ${bg.active.atkRemainingSec}초` : '', bg.active.dropPct ? `드롭 +${bg.active.dropPct}% ${bg.active.dropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)` : '지금 활성 버프가 없어요'}</strong><div class="card-ex">버프는 능력치별로 따로 계산돼요. 더 강한 쪽이 남고, 같은 수치면 더 늦게 끝나는 쪽으로 연장돼요 (시간이 합쳐지지는 않아요). 약한 버프를 써도 강한 버프가 사라지지 않아요. 메뉴·대화 중에는 버프 시간이 멈춰요.</div>`, `            ${bg.ramen ? brow(`${Study.escapeHtml(bg.ramen.title)} (¥${bg.ramen.price.toLocaleString()})`, `HP 100% 회복 + ${mins(bg.ramen.durationSec)}간 ${pct(bg.ramen.atkPct, bg.ramen.dropPct)}예요. 라멘집에서 먹을 수 있어요.`) : ''}

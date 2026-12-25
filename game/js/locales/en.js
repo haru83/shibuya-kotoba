@@ -21273,5 +21273,18 @@ window.KotobaLocales.en = {
 "스미다 수로 입구로 귀환": "Return to Sumida Channel entrance",
 "스미다강 지하 수로 엘리베이터": "Sumida Underground Channel Elevator",
 "스미다 수로 입구로 올라가기": "Go up to Sumida Channel entrance",
-"스미다강 지하 수로 토벌": "Sumida Underground Channel hunt"
+"스미다강 지하 수로 토벌": "Sumida Underground Channel hunt",
+"보스는 던전 안에 있어요. 시부야 지하 미궁 20층 보스방에서 도전하세요.": "Bosses live inside dungeons. Challenge it in the boss chamber on floor 20 of the Shibuya Underground Labyrinth.",
+"시부야 지하 미궁 20층 보스방": "Shibuya Underground Labyrinth 20F Boss Chamber",
+"언령대마왕 격파 후 METRO OVERLORD 최종 보스전": "METRO OVERLORD final boss battle after defeating the Kotodama Overlord",
+"최종 보스방 입구": "Final boss chamber entrance",
+"METRO OVERLORD 최종 보스방 입장": "Enter the METRO OVERLORD final boss chamber",
+"던전 최종 보스 보상": "Dungeon final boss rewards",
+"미궁 20층 METRO OVERLORD 결전": "Labyrinth 20F METRO OVERLORD Showdown",
+"던전 최종 보스 격파": "Dungeon final boss defeated",
+"봉인 정화 · 던전 최종 보스 격파": "Seal purification · Dungeon final boss defeated",
+"봉인 정화 · 던전 최종 보스 · 아레나": "Seal purification · Dungeon final boss · Arena",
+"봉인 정화 · 던전 최종 보스 · 보물상자": "Seal purification · Dungeon final boss · Treasure chest",
+"던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상": "Parries on dungeon final boss repeat days pay decayed rewards from the start",
+"시부야 간판 · 라멘집 · 1P 파괴": "Shibuya signs · Ramen shop · 1P destruction"
 };

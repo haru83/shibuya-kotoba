@@ -1514,7 +1514,7 @@
     const nextFloor = currentFloor + 1;
     const isFinalFloor = currentFloor >= dDef.floorCount;
     const exitLabel = isFinalFloor
-      ? (currentDungeonId === 'shibuya' ? '미궁 제패 출구' : `${dDef.name.shortKo} 제패 출구`)
+      ? (currentDungeonId === 'shibuya' ? '최종 보스방 입구' : `${dDef.name.shortKo} 제패 출구`)
       : `${nextFloor}층 계단 발견!`;
     const labelEl = makeLabel(
       'world-marker interactive-marker shop-door-badge done',
@@ -2013,7 +2013,7 @@
     const prefix = currentDungeonId === 'shibuya' ? '미궁' : dDef.name.shortKo;
     const head = `${prefix} ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]${floorEvent === 'storm' ? ' ⚡언령 폭풍 ¥×2' : ''}`;
     if (floorType === 'rest') return `${head} · 샘에서 회복하고 계단으로`;
-    if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : `${head} · 계단으로 내려가라`;
+    if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : (dungeonIdIsShibuyaFinal() ? `${head} · 최종 보스방으로 들어가라` : `${head} · 계단으로 내려가라`);
     if (ladder) return `${head} · 계단 발견! 내려가라`;
     if (floorType === 'treasure') return `${head} · 보물상자와 광석 ${aliveOre}개 · 수호 몹 ${aliveMobs}`;
     return `${head} · 방 ${layout ? layout.rooms.length : 0}개 탐색 · 남은 몹 ${aliveMobs} · 계단·상자는 빛기둥을 따라 깊은 방에`;
@@ -2772,6 +2772,8 @@
     elevatorPad.labelEl.innerHTML = `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">${elevatorPad.floor}층 엘리베이터</span><span class="nb-title">엘리베이터 이동</span>`;
   }
 
+  function dungeonIdIsShibuyaFinal() { return currentDungeonId === 'shibuya' && currentFloor >= 20; }
+
   function update(dt, time, player, petPos, projectToScreen, callbacks) {
     if (!active) return { nearest: null, boss: null };
     if (lantern) lantern.position.set(player.x, 3.2, player.z);
@@ -2840,7 +2842,7 @@
           kind: 'dungeon_ladder', dungeonId: currentDungeonId, x: ladder.x, z: ladder.z,
           nextFloor: currentFloor + 1,
           jpLabel: isFinal ? '凱旋' : '降下',
-          subLabel: isFinal ? `${dDef.floorCount}층 제패 귀환` : `${currentFloor + 1}층으로 내려가기`
+          subLabel: isFinal ? (dungeonIdIsShibuyaFinal() ? 'METRO OVERLORD 최종 보스방 입장' : `${dDef.floorCount}층 제패 귀환`) : `${currentFloor + 1}층으로 내려가기`
         };
       }
     }

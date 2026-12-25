@@ -7,7 +7,7 @@
 //    outside the measured range: core 191 + NPC 316 = 507 actual).
 //    Full scene incl. NPCs must stay <= 200 draws, uniqueMaterials
 //    <= 150, uniqueTextures <= 60, non-ground textures <= 512px,
-//    zero NaN vertices/matrices, intact colliders (498), vehicle routes,
+//    zero NaN vertices/matrices, intact colliders (496), vehicle routes,
 //    day/night transitions, camera raycast, and 60 frames of real projectToScreen.
 // 3. Verifies Asakusa -> road_asakusa (and all 4 road zones) enter/update/clear
 //    with real THREE.PerspectiveCamera + real projectToScreen(vec3) (vec3.clone())
@@ -279,8 +279,8 @@ assert.equal(postUpdateStats.badVals, 0, 'Zero NaN positions/matrices after 60+ 
 
 // Verify colliders & Cycle 295 vehicle routes remain untouched
 const colStats = MapApi.getColliderStats();
-assert.equal(colStats.total, 498, `Collider total must remain 498 (got ${colStats.total})`);
-assert.equal(colStats.byGroup.world, 22, `World colliders must remain 22 (got ${colStats.byGroup.world})`);
+assert.equal(colStats.total, 496, `Collider total must remain 496 (got ${colStats.total})`);
+assert.equal(colStats.byGroup.world, 20, `World colliders must remain 20 (got ${colStats.byGroup.world})`);
 assert.equal(colStats.byGroup.shop, 49, `Shop colliders must remain 49 (got ${colStats.byGroup.shop})`);
 assert.equal(colStats.byGroup.props, 427, `Prop colliders must remain 427 (got ${colStats.byGroup.props})`);
 assert.deepEqual(PropsApi.getPopulateStats().vehicles, [168, 97, 163, 120, 166, 94], 'Cycle 295 vehicle routes untouched');

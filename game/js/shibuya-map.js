@@ -3293,17 +3293,8 @@
       addStaticCollider({ type: 'circle', x: purgePos.x + px, z: purgePos.z, r: 0.24, label: 'seal gate post' });
     }
 
-    const bossPos = resolveCollision(28, 16, 3.2);
-    worldSolidGeo.setColor(0xe63946);
-    worldSolidGeo.cyl(bossPos.x - 2.6, 2.6, bossPos.z, 0.24, 0.28, 5.2, 8);
-    worldSolidGeo.cyl(bossPos.x + 2.6, 2.6, bossPos.z, 0.24, 0.28, 5.2, 8);
-    worldSolidGeo.box(bossPos.x, 5.1, bossPos.z, 6.8, 0.55, 0.65);
-    worldSolidGeo.setColor(0xd62828);
-    worldSolidGeo.box(bossPos.x, 4.15, bossPos.z, 5.6, 0.32, 0.42);
-    addWorldSign('boss_gate', '決戦ゲート', 'BOSS ARENA', '#e63946', bossPos.x, 3.1, bossPos.z, 3.4, 1.3, 0, 0);
-    for (const px of [-2.6, 2.6]) {
-      addStaticCollider({ type: 'circle', x: bossPos.x + px, z: bossPos.z, r: 0.36, label: 'boss gate post' });
-    }
+    // Cycle 349: no boss gate in the village — every boss lives in a dungeon.
+    const bossPos = null;
 
     // 5) Cozy Japanese Wooden Bulletin Board (掲示板)
     const signPos = findSidewalkPos(13.5, -13.5, 8);

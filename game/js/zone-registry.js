@@ -84,7 +84,7 @@
         timeCycle: true
       },
       hud: {
-        questLabel: '시부야 간판 · 라멘집 · 1P 파괴 · 보스전',
+        questLabel: '시부야 간판 · 라멘집 · 1P 파괴',
         photoLabel: '시부야 거리',
         minimapLabel: null, // dynamic: updateNpcProgressHud() writes MAP · N NPC
         showHud: true,
@@ -439,7 +439,7 @@
       },
       hud: {
         questLabel: '탄막 회피 후 회화 패링(言霊波)으로 그로기 유발!',
-        photoLabel: 'METRO OVERLORD 결전',
+        photoLabel: '미궁 20층 METRO OVERLORD 결전',
         minimapLabel: null,
         showHud: true,
         showMinimap: false,
@@ -472,7 +472,7 @@
         petOffset: null
       },
       bgm: 'boss',
-      mpZone: 'city',
+      mpZone: 'dungeon:shibuya',
       mpZoneParam: null,
       theme: {
         palette: {

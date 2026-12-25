@@ -51,7 +51,7 @@
   const LEVEL_TEST_BAND_WEIGHTS = { easy: 1, mid: 2, hard: 3 };
   const LEVEL_TEST_FULL_REWARD_PER_DAY = 1;
   const DIARY_FULL_REWARD_PER_DAY = 3;
-  // Cycle 31: sign quiz / purge / world boss full-reward caps per KST
+  // Cycle 31: sign quiz / purge / dungeon final boss full-reward caps per KST
   // day. Beyond the cap the activity still plays (and still teaches)
   // but pays decayed XP only, so the yen/stamp economy cannot be
   // farmed by repeating the fastest loop.
@@ -2229,7 +2229,7 @@
       canAffordStamp: (Number(profile.stamps) || 0) >= OFFERING.stamps,
       canAffordYen: (Number(profile.yen) || 0) >= OFFERING.yen,
       gains: [
-        { kind: 'boss', label: '월드 보스 격파', amount: '+20', note: `오늘 첫 격파 전액 · 재격파 +8` },
+        { kind: 'boss', label: '던전 최종 보스 격파', amount: '+20', note: `오늘 첫 격파 전액 · 재격파 +8` },
         { kind: 'purge', label: '지하철 봉인 정화', amount: '+18', note: `하루 전액 ${PURGE_FULL_REWARD_PER_DAY}회` },
         { kind: 'sign', label: '간판 퀴즈 정답', amount: '+6', note: `하루 전액 ${SIGN_FULL_REWARD_PER_DAY}회 · 이후 없음` },
         { kind: 'lesson', label: '레슨 첫 완료', amount: '+4~6', note: '경어 +6 · 애니 +5 · 일기 +4 · 재완료 없음' },
@@ -3504,7 +3504,7 @@
       { kind: 'weekly', label: '주간 목표 달성 보상', note: '활동 4일·복습 30개·전투 20회, 주 1회 수령', amount: `+${WEEKLY_REWARD.stamps}` },
       { kind: 'lesson', label: '레슨·일기·작문 완료', note: '경어 +2 · 애니/일기 +1 · 작문 +2 (전액 보상 상한 안에서)', amount: '+1~2' },
       { kind: 'field', label: '간판 퀴즈·영창·패링·보물상자', note: '전액 보상 하루 상한 안에서는 각각 +1', amount: '+1' },
-      { kind: 'boss', label: '봉인 정화 · 월드 보스 격파', note: '하루 첫 성공 전액 · 재격파는 스탬프 없음', amount: '+2 / +4' },
+      { kind: 'boss', label: '봉인 정화 · 던전 최종 보스 격파', note: '하루 첫 성공 전액 · 재격파는 스탬프 없음', amount: '+2 / +4' },
       { kind: 'quest', label: '의뢰(퀘스트) 완료', note: '기본 +2 · 메인 의뢰는 더 많이 · 같은 날 반복은 없음', amount: '+2~' },
       { kind: 'level', label: '레벨업 · 정화 단계 달성', note: `레벨업 +3 (5의 배수 +10) · 정화 단계 +${PURIFICATION_TIER_REWARD.stamps}`, amount: '+3~10' },
     ];
@@ -3567,7 +3567,7 @@
       { kind: 'drop', label: '몬스터 처치 드롭', note: '표시 ¥의 40% 지급 · 코스튬 ¥ 보너스 적용 · 황금 몬스터 ×6 · 언령 폭풍 층 ×2 · 같은 날 반복 ×0.4', amount: '기본×0.4' },
       { kind: 'chest', label: '미궁 보물상자 · 파괴 오브젝트', note: '상자 (¥1,800, 보스 상자 ¥4,500 + 층×¥250)의 40% · 같은 층 재방문 ×0.4', amount: '¥720~' },
       { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '전액 보상 하루 상한 안에서 간판 ¥1,000 · 패링 ¥800 · 영창 ¥320', amount: '¥320~1,000' },
-      { kind: 'boss', label: '봉인 정화 · 월드 보스 · 아레나', note: '봉인 ¥2,000 · 보스 첫 격파 ¥6,000 (재격파 ¥2,400) · 아레나 1체 ¥192 하루 4체', amount: '¥192~6,000' },
+      { kind: 'boss', label: '봉인 정화 · 던전 최종 보스 · 아레나', note: '봉인 ¥2,000 · 보스 첫 격파 ¥6,000 (재격파 ¥2,400) · 아레나 1체 ¥192 하루 4체', amount: '¥192~6,000' },
       { kind: 'daily', label: '일일 퀘스트 · 주간 목표', note: `쉬움 ¥800~1,000 · 보통 ¥1,600~1,800 · 어려움 ¥2,800~3,200 · 주간 ¥${WEEKLY_REWARD.yen.toLocaleString()}`, amount: '¥800~3,200' },
       { kind: 'quest', label: '의뢰(퀘스트) 완료 · 정화 단계', note: `의뢰 기본 ¥800 · 정화 단계 달성 ¥${PURIFICATION_TIER_REWARD.yen.toLocaleString()}`, amount: '¥800~' },
       { kind: 'sell', label: '재료 판매', note: '가방에서 정가의 35%로 판매 · 제작·제련 사용처를 먼저 확인하세요', amount: '정가×0.35' },
@@ -3635,7 +3635,7 @@
       { kind: 'level-test', label: '레벨 테스트(진단)', note: '25 + 점수×3 (최대 +55) · 하루 전액 1회, 이후 +5', amount: '+25~55' },
       { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '간판 +15 · 패링 +20 · 영창 +10 (전액 하루 상한 뒤 간판/영창 +5 · 패링 +8)', amount: '+10~20' },
       { kind: 'hunt', label: '몬스터 처치 · 아레나', note: '일반 몬스터 +12~48 (같은 날 반복 감쇠) · 아레나 1체 +12, 연습 보상 +3', amount: '+12~48' },
-      { kind: 'boss', label: '봉인 정화 · 월드 보스 · 보물상자', note: '봉인 +35 · 보스 첫 격파 +60 (재격파 +24) · 미궁 상자 퀴즈 +25', amount: '+25~60' },
+      { kind: 'boss', label: '봉인 정화 · 던전 최종 보스 · 보물상자', note: '봉인 +35 · 보스 첫 격파 +60 (재격파 +24) · 미궁 상자 퀴즈 +25', amount: '+25~60' },
       { kind: 'quest', label: '의뢰(퀘스트) · 명소 도장', note: '의뢰 기본 +30 (메인 의뢰는 +40~350) · 명소 첫 수집 +15, 마일스톤 +40~180, 재방문 사진 +3', amount: '+30~' },
     ];
     return {
@@ -8191,7 +8191,7 @@
     return full;
   }
   // Cycle 31: today's claimed count for a kind, without claiming.
-  // Lets the world boss snapshot "repeat day" at entry so parry
+  // Lets the dungeon final boss snapshot "repeat day" at entry so parry
   // rewards decay together with the victory reward.
   function rewardSlotCount(kind) {
     const rc = sanitizeRewardCooldowns(profile.rewardCooldowns);
@@ -8223,13 +8223,13 @@
         note: '작문 오의와 영창 스트립이 같은 횟수를 써요' },
       { kind: 'parry', group: '전투', label: '경어 패링', cap: PARRY_FULL_REWARD_PER_DAY,
         fullReward: '+20 XP · 스탬프 1 · ¥800 · 정화 +5', decayedReward: '+8 XP · ¥320 · 정화 +2',
-        note: '월드 보스 재격파일의 패링은 처음부터 감쇠 보상' },
+        note: '던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상' },
       { kind: 'arena', group: '전투', label: '전투 아레나', cap: ARENA_FULL_REWARD_PER_DAY,
         fullReward: '1체당 +12 XP · ¥192 · 정화 +2', decayedReward: '1체당 +3 XP' },
       { kind: 'purge', group: '전투', label: '지하철 봉인 정화', cap: PURGE_FULL_REWARD_PER_DAY,
         fullReward: '+35 XP · 스탬프 2 · ¥2,000 · 정화 +18', decayedReward: '+5 XP',
         note: '시간 종료 부분 보상도 같은 횟수를 써요' },
-      { kind: 'boss', group: '전투', label: '월드 보스 격파', cap: BOSS_FULL_REWARD_PER_DAY,
+      { kind: 'boss', group: '전투', label: '던전 최종 보스 격파', cap: BOSS_FULL_REWARD_PER_DAY,
         fullReward: '+60 XP · 스탬프 4 · ¥6,000 · 정화 +20', decayedReward: '+24 XP · ¥2,400 · 정화 +8' },
     ];
     const rows = defs.map((def) => {
@@ -8410,7 +8410,7 @@
     };
   }
 
-  // Cycle 144: special-mode guide. The world boss, subway purge
+  // Cycle 144: special-mode guide. The dungeon final boss, subway purge
   // and scramble arena rules — boss HP/patterns/phase 2/parry
   // cadence, purge 120s/72% clear/partial payoff, arena one-bout
   // full rewards and resume — lived in game.js/data.js only, so

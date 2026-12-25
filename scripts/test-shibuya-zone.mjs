@@ -317,8 +317,8 @@ PropsApi.setTimeOfDay('day', 'clear');
 // 3. HARD CONSTRAINTS: COLLIDERS & CYCLE 295 VEHICLE ROUTES UNTOUCHED
 // ---------------------------------------------------------------------------
 const colStats = MapApi.getColliderStats();
-assert.equal(colStats.total, 498, `Collider total must remain 498 (got ${colStats.total})`);
-assert.equal(colStats.byGroup.world, 22, `World colliders must remain 22 (got ${colStats.byGroup.world})`);
+assert.equal(colStats.total, 496, `Collider total must remain 496 (got ${colStats.total})`);
+assert.equal(colStats.byGroup.world, 20, `World colliders must remain 20 (got ${colStats.byGroup.world})`);
 assert.equal(colStats.byGroup.shop, 49, `Shop colliders must remain 49 (got ${colStats.byGroup.shop})`);
 assert.equal(colStats.byGroup.props, 427, `Prop colliders must remain 427 (got ${colStats.byGroup.props})`);
 
