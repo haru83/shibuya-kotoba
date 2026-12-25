@@ -1223,6 +1223,33 @@
     [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*CONSUMABLE-USE-CORE-START*/
+  function consumableUsePlan(grand) {
+    return grand
+      ? { gulps: 5, notes: 9, claps: 20, durationMs: 1600, grand: true }
+      : { gulps: 3, notes: 7, claps: 12, durationMs: 1200, grand: false };
+  }
+  /*CONSUMABLE-USE-CORE-END*/
+  // Cycle 473: consumable use. Gulp bubbles + rising arpeggio +
+  // crowd applause. No asset.
+  function consumableUseSound(grand, buff) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = consumableUsePlan(grand);
+    for (let i = 0; i < plan.gulps; i++) {
+      setTimeout(() => tone(buff ? 392 + i * 98 : 330 + i * 82,
+        buff ? 587 + i * 98 : 494 + i * 82, 0.16, 'sine', 0.13), i * 110);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.22, 'triangle', 0.11), 260 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 460 + (plan.durationMs - 580) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [523, 784, 1047, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*REST-CELEBRATION-CORE-START*/
   function restCelebrationPlan(grand) {
     return grand
@@ -1586,6 +1613,8 @@
     _emaHungPlan: emaHungPlan,
     emaHung: emaHungSound,
     _restCelebrationPlan: restCelebrationPlan,
+    _consumableUsePlan: consumableUsePlan,
+    consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,

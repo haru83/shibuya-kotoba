@@ -6113,7 +6113,17 @@
           const res = Rpg.useConsumable(b.dataset.iid, live
             ? { hp: live.hp, maxHp: live.maxHp, inDungeon } : undefined);
           if (res.ok) {
-            Sound.reward();
+            if (res.effect !== 'dungeon_return') {
+              window.dispatchEvent(new CustomEvent('kotoba:consumable-used', {
+                detail: {
+                  healedPct: live && live.maxHp > 0 ? (res.healedHp || 0) / live.maxHp : 0,
+                  healSp: res.healSp || 0,
+                  buff: !!(res.item && (res.item.buffAtkPct || res.item.buffDropPct))
+                }
+              }));
+            } else {
+              Sound.reward();
+            }
             if (Sound.playItemVoice) Sound.playItemVoice(b.dataset.iid, 'use', res.item ? res.item.reading : null);
             if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(res.healHp, res.healSp);
             toast(res.msg);

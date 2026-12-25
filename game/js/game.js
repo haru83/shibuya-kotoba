@@ -5119,6 +5119,66 @@
     }
     spawnEmaHungVfx(plan);
   });
+  /*CONSUMABLE-VFX-CORE-START*/
+  function consumableVfxPlan(detail) {
+    const d = detail || {};
+    const healedPct = Math.max(0, Math.min(1, Number(d.healedPct) || 0));
+    const healSp = Math.max(0, Number(d.healSp) || 0);
+    const buff = !!d.buff;
+    if (healedPct <= 0 && healSp <= 0 && !buff) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const grand = healedPct >= 0.5 || (buff && healedPct >= 0.25);
+    return {
+      show: true, buff, grand, healedPct,
+      color: grand ? '#e9b44c' : (buff ? '#9b7ede' : '#57c785'),
+      circleSize: grand ? 5.8 : (buff || healedPct >= 0.25 ? 4.8 : 4.2),
+      roseSize: grand ? 1.8 : (buff ? 1.45 : 1.3),
+      arrowRain: grand,
+      bursts: grand ? 4 : (buff || healedPct >= 0.25 ? 3 : 2)
+    };
+  }
+  /*CONSUMABLE-VFX-CORE-END*/
+  // Cycle 473: using a consumable (HUD onigiri, quick potion, bag
+  // item) was a toast + reward blip, unlike rest (472) and meal-buff
+  // (467). Heal-green / buff-violet circle + rose bursts scaled by
+  // the HP actually restored, gulp applause, haptic, floating
+  // label; bag use queues until the dialog closes. Return charms
+  // and no-effect uses never dispatch, so they stay quiet.
+  let pendingConsumableVfx = null;
+  function spawnConsumableVfx(plan) {
+    spawnMomentVfx(plan, 'consumable-used');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'consumable-used-' + i), i * 380);
+    }
+    if (Sound.consumableUse) Sound.consumableUse(plan.grand, plan.buff);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '회복 완료!', 'crit');
+  }
+  function flushConsumableVfx() {
+    if (!pendingConsumableVfx) return;
+    const queued = pendingConsumableVfx;
+    pendingConsumableVfx = null;
+    spawnConsumableVfx(queued);
+  }
+  window.addEventListener('kotoba:consumable-used', (e) => {
+    const plan = consumableVfxPlan(e && e.detail);
+    if (!plan.show) { Sound.reward(); return; }
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingConsumableVfx = plan;
+      if (dlg && !dlg.__consumableVfxHook) {
+        dlg.__consumableVfxHook = true;
+        dlg.addEventListener('close', flushConsumableVfx);
+      }
+      return;
+    }
+    spawnConsumableVfx(plan);
+  });
   /*REST-VFX-CORE-START*/
   function restVfxPlan(detail) {
     const d = detail || {};
@@ -10954,9 +11014,13 @@
       showToast('주먹밥이 없습니다! 약국 상점에서 구매하거나 항아리에서 얻으세요.');
       return;
     }
+    const snackHealedPct = state.maxHp > 0
+      ? Math.min(45, Math.max(0, state.maxHp - state.hp)) / state.maxHp : 0;
     healPlayer(45, 60);
     petJoyTimer = 1.1;
-    Sound.reward();
+    window.dispatchEvent(new CustomEvent('kotoba:consumable-used', {
+      detail: { healedPct: snackHealedPct, healSp: 60, buff: false }
+    }));
     Sound.playItemVoice('onigiri', 'use', 'おにぎり、おいしい！');
     const left = Rpg.getItemCount ? Rpg.getItemCount('onigiri') : 0;
     showToast(`주먹밥을 먹었습니다. HP +45 · SP +60 (남은 주먹밥 ${left}개)`);
@@ -10998,7 +11062,13 @@
     const res = window.KotobaRpg.useConsumable(pick.id, { hp: state.hp, maxHp: state.maxHp });
     if (!res || !res.ok) { showToast((res && res.msg) || '사용할 수 없습니다.'); return; }
     healPlayer(res.healHp || 0, res.healSp || 0);
-    Sound.reward();
+    window.dispatchEvent(new CustomEvent('kotoba:consumable-used', {
+      detail: {
+        healedPct: state.maxHp > 0 ? (res.healedHp || 0) / state.maxHp : 0,
+        healSp: res.healSp || 0,
+        buff: !!(res.item && (res.item.buffAtkPct || res.item.buffDropPct))
+      }
+    }));
     if (res.item) Sound.playItemVoice(res.item.id, 'use', res.item.reading || res.item.nameJa);
     showToast(res.msg);
     updateHudBars();

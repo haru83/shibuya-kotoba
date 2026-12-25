@@ -4921,6 +4921,7 @@ window.KotobaLocales.en = {
 "오늘의 와카!": "Today's waka!",
 "소원 성취!": "Wish granted!",
 "푹 쉬었다!": "Fully rested!",
+"회복 완료!": "Recovered!",
 "아레나 제패!": "Arena cleared!",
 "보스 격파!": "Boss defeated!",
 "던전 완전 제패!": "Dungeon conquered!",
