@@ -4961,6 +4961,43 @@
       typeof plan.z === 'number' ? plan.z : state.player.z),
       '\ud3b8\uc9c0 \ub3c4\ucc29!', 'crit');
   }
+  /*PET-FEED-VFX-CORE-START*/
+  function petFeedVfxPlan(detail) {
+    const d = detail || {};
+    const price = Math.floor(Number(d.price) || 0);
+    if (!d.fed || price < 1) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const grand = price >= 800;
+    return {
+      show: true, price, grand,
+      color: grand ? '#e9b44c' : '#ff8fab',
+      circleSize: grand ? 5.2 : 4.2,
+      roseSize: grand ? 1.6 : 1.3,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*PET-FEED-VFX-CORE-END*/
+  // Cycle 469: pet feeding (snack + 90s ATK buff + bond) was a
+  // reward blip + one ring at the pet, unlike meal-buff/postbox
+  // moments. Heart-pink circle + rose at the pet, premium snacks
+  // (\u00a5800+) grand gold + arrow rain, munch applause, haptic,
+  // floating label. Bond level-up keeps its own VFX (cycle 441).
+  function spawnPetFeedVfx(detail) {
+    const plan = petFeedVfxPlan(detail);
+    if (!plan.show) return;
+    plan.x = petPos.x; plan.z = petPos.z;
+    spawnMomentVfx(plan, 'pet-feed');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'pet-feed-' + i), i * 380);
+    }
+    if (Sound.petFeed) Sound.petFeed(plan.grand);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(petPos.x, 2.3, petPos.z),
+      '\ub9db\uc788\uac8c \uba39\uc5c8\uc5b4\uc694!', 'crit');
+  }
   /*ARENA-CLEAR-VFX-CORE-START*/
   function arenaClearVfxPlan(detail) {
     const d = detail || {};
@@ -10965,7 +11002,7 @@
     if (petPos.y <= 0.05) petPos.vy = 6.5;
     window.ShibuyaPet.feedPet({
       onFeed: (line) => {
-        Sound.reward();
+        spawnPetFeedVfx({ fed: true, price: snack.item.price });
         // Cycle 12: pet feeding keeps the ATK buff but no longer heals.
         spawnShockRing(new THREE.Vector3(petPos.x, 0.4, petPos.z), 0xe9b44c, 3.2);
         spawnFloatingText(new THREE.Vector3(petPos.x, 1.5, petPos.z), 'ATK +30% · ♥', 'break');

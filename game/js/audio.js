@@ -1135,6 +1135,33 @@
     [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*PET-FEED-CORE-START*/
+  function petFeedPlan(grand) {
+    return grand
+      ? { munches: 5, notes: 9, claps: 20, durationMs: 1500, grand: true }
+      : { munches: 4, notes: 7, claps: 12, durationMs: 1150, grand: false };
+  }
+  /*PET-FEED-CORE-END*/
+  // Cycle 469: pet-feeding celebration. Happy munches + bright
+  // arpeggio + crowd applause, grand for premium snacks. No asset.
+  function petFeedSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = petFeedPlan(grand);
+    for (let i = 0; i < plan.munches; i++) {
+      noiseBurst(i * 120, 900 + i * 220, 0.11, 60);
+      setTimeout(() => tone(523 + i * 65, 392 + i * 65, 0.12, 'sine', 0.09), i * 120);
+    }
+    const scale = [784, 988, 1175, 1568, 1976, 2349, 3136, 3951, 4699];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 320 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 380 + (plan.durationMs - 500) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 1175, 1568, 2349].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*ARENA-CLEAR-CORE-START*/
   function arenaClearPlan(grand) {
     return grand
@@ -1463,6 +1490,8 @@
     mealBuff: mealBuffSound,
     _postboxLetterPlan: postboxLetterPlan,
     postboxLetter: postboxLetterSound,
+    _petFeedPlan: petFeedPlan,
+    petFeed: petFeedSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,

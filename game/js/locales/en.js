@@ -4917,6 +4917,7 @@ window.KotobaLocales.en = {
 "제작 완료!": "Crafted!",
 "완식! 버프 획득!": "Meal finished! Buff gained!",
 "편지 도착!": "Letter arrived!",
+"맛있게 먹었어요!": "Yum, that was tasty!",
 "아레나 제패!": "Arena cleared!",
 "보스 격파!": "Boss defeated!",
 "던전 완전 제패!": "Dungeon conquered!",
