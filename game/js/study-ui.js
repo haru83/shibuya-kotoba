@@ -2606,8 +2606,11 @@
     const suspended = Study.getSuspendedCount ? Study.getSuspendedCount() : 0;
     const leeches = Study.getLeechCount ? Study.getLeechCount() : 0;
     const chip = (id, label) => `<button type="button" class="cat-chip deck-filter-chip ${deckFilter === id ? 'active' : ''}" data-dfilter="${id}" aria-pressed="${deckFilter === id}">${label}</button>`;
-    return `<div class="phone-card deck-manage">
-      <button type="button" id="btn-deck-manage" class="tool-pill-btn" aria-expanded="${deckManageOpen}">덱 관리 · 카드 ${total}장${suspended ? ` · 보류 ${suspended}장` : ''} ${deckManageOpen ? '접기' : '열기'}</button>
+    // Cycle 524 (UI overhaul stage 34): deck manager header was
+    // a phone-card with a full-width tool button; one-line pill
+    // row now (title + count tags + chevron), handler kept.
+    return `<div class="deck-manage">
+      <button type="button" id="btn-deck-manage" class="quest-row deck-manage-row${deckManageOpen ? ' active' : ''}" aria-expanded="${deckManageOpen}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>덱 관리</strong></span><span class="mini-tag">카드 ${total}장</span>${suspended ? `<span class="mini-tag">보류 ${suspended}장</span>` : ''}<span class="quest-row-chevron" aria-hidden="true">${deckManageOpen ? '▴' : '▾'}</span></button>
       ${deckManageOpen ? `
       <details class="deck-head-details"><summary>자세히</summary><div class="card-ex">보류한 카드는 복습·승격에서 빠지고, 재개하면 일정 그대로 돌아와요.${leeches ? ' 자주 잊는 카드는 잠시 보류하거나 예문을 다시 보고 돌아오는 것도 방법이에요.' : ''} 게임 밖에서 만난 단어도 직접 넣을 수 있어요. 단어와 뜻은 필수, 읽기는 가나로 적어주세요. 내가 넣은 단어는 목록에서 수정·삭제할 수 있어요. 단어 목록을 한 줄에 하나씩 붙여넣어 한 번에 넣을 수도 있어요. 탭·쉼표로 나눠 단어, 읽기(가나), 뜻, 예문 순서로 적거나 단어와 뜻만 적어주세요. 한 번에 100개까지예요. 모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.</div></details>
       <search>
@@ -2936,9 +2939,8 @@
     if (reviewSession.complete) {
       const moreDue = Study.getDueReviewCount();
       phoneBody.innerHTML = `
-        <div class="phone-card empty-state">
-          <div class="empty-ico">${ico('trophy')}</div>
-          <strong>오늘의 복습 세션 완료! (${reviewSession.done}/${reviewSession.goal})</strong>
+        <div class="review-done">
+          <div class="quest-row done review-done-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>오늘의 복습 세션 완료!</strong></span><span class="mini-tag gold">${reviewSession.done}/${reviewSession.goal}</span></div>
           <div class="review-done-chips"><span class="mini-tag">${moreDue > 0 ? `남은 복습 ${moreDue}개` : '예정 복습 완료'}</span>${waiting > 0 ? `<span class="mini-tag">새 단어 대기 ${waiting}개</span>` : ''}${reviewSession.bondResult ? `<span class="mini-tag gold">♥ 유대 +${reviewSession.bondResult.gained}pt · Lv.${reviewSession.bondResult.level}</span>` : ''}</div>
           <details class="deck-head-details review-detail-fold"><summary>자세히</summary><p>${moreDue > 0
             ? '아직 복습이 남아 있지만, 오늘 세션은 여기까지 해도 충분해요. 내일 또 만나요!'
@@ -2982,9 +2984,8 @@
         ? `+ 입문 기초 다음 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가`
         : '+ 추천 단어 5개 복습 덱에 추가';
       phoneBody.innerHTML = `
-        <div class="phone-card empty-state">
-          <div class="empty-ico">${ico('check')}</div>
-          <strong>오늘 예정된 FSRS 복습 완료!</strong>
+        <div class="review-done">
+          <div class="quest-row done review-done-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>오늘 예정된 FSRS 복습 완료!</strong></span><span class="mini-tag gold">완료</span></div>
           <div class="review-done-chips"><span class="mini-tag">복습 덱 ${allCount}개</span>${waiting > 0 ? `<span class="mini-tag">새 단어 대기 ${waiting}개</span>` : ''}</div>
           <details class="deck-head-details review-detail-fold"><summary>자세히</summary><p>시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록돼요.${waiting > 0 ? '대기 단어는 여유가 생기면 중요한 것부터 승격돼요.' : ''}</p></details>
           <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">${seedLabel}</button>

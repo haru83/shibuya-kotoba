@@ -22097,4 +22097,8 @@ window.KotobaLocales.en = {
 "다른 주제": "New topic",
 "10문제": "10 questions",
 "최근 ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})": "Last ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})",
+"덱 관리": "Deck management",
+"카드 ${total}장": "${total} cards",
+"보류 ${suspended}장": "Suspended ${suspended}",
+"오늘의 복습 세션 완료!": "Today's Review session complete!",
 };
