@@ -64,3 +64,9 @@ Dotonbori, palm/rowboat/bench in Okinawa, snowman/pine/bench in
 Sapporo, rowboat/cherry/stone lantern in Sumida, cherry/stone
 lantern/bench in Meiji). 291 planned mounts, at most 8 primitive
 draws per floor; doorway mouths and room centres stay clear.
+
+Cycle 443 Osaka Shinsekai placement (existing credited GLBs reused):
+yatai stall +1 (north plaza west), vending machine +1 (south
+connector), cafe table x2 (tower plaza / north plaza), park bench x2
+(north plaza / south connector), street lamp x1 (north plaza).
+9 mounts total in Osaka; 19 expected primitive draws.

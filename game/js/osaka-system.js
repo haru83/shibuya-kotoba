@@ -3845,11 +3845,27 @@
   // credits in game/assets/models/POLYFORK-CREDITS.md + in-game credits.
   // Async mount via ShibuyaAssets; failure keeps the procedural scene.
   // glbDraws (prims x mounts) counted in stats for the <=150 budget.
+  // Cycle 443 (G3 + Polyfork expansion): Osaka had the sparsest
+  // Polyfork dressing of any village (2 mounts) and the most draw
+  // headroom (96/150), while the Shinsekai expansion plazas and
+  // connectors had none. Seven extra mounts of already-credited GLBs
+  // dress the tower plaza, north plaza and south connector; lane
+  // centre and pedestrian routes stay clear. +13 primitive draws.
   const POLYFORK_VILLAGE_PROPS = Object.freeze([
       { file: 'pf_yatai-stall', src: 'ramen-yatai-stall-53974b', bytes: 104104, tris: 886, prims: 4, r: 1.2,
-        mounts: [{ x: 44.6, z: -36, scale: 1, rotY: -1.57 }] },
+        mounts: [{ x: 44.6, z: -36, scale: 1, rotY: -1.57 },
+          { x: 35.2, z: -34, scale: 1, rotY: 1.57 }] },
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
-        mounts: [{ x: 37.6, z: 33, scale: 1, rotY: 1.57 }] }
+        mounts: [{ x: 37.6, z: 33, scale: 1, rotY: 1.57 },
+          { x: 35.8, z: 23, scale: 1, rotY: 1.57 }] },
+      { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
+        mounts: [{ x: 52.5, z: 30.2, scale: 1, rotY: 0.5 },
+          { x: 48.5, z: -34.5, scale: 1, rotY: -0.7 }] },
+      { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+        mounts: [{ x: 52.5, z: -30.5, scale: 1, rotY: Math.PI },
+          { x: 29, z: 23.5, scale: 1, rotY: 0 }] },
+      { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
+        mounts: [{ x: 54, z: -34, scale: 1, rotY: -0.6 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
