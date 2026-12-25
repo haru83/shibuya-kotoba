@@ -897,6 +897,17 @@
         ${body}
       </details>`;
   }
+  // Cycle 520 (UI overhaul stage 30): guide rows inside the home
+  // and review-schedule folds were two-line text rows (head +
+  // always-open detail). One-line pill rows now; the detail lives
+  // in the row fold, opened only when wanted.
+  function guideRowHtml(cls, headHtml, tagHtml, detailHtml) {
+    return `
+      <details class="guide-row-wrap">
+        <summary class="quest-row guide-row daily-reward-row ${cls}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${headHtml}</strong></span>${tagHtml || ''}<span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="forge-row-detail guide-row-detail"><div class="daily-reward-detail">${detailHtml}</div></div>
+      </details>`;
+  }
   function homeGuideHtml(icon, label, summaryCls, summaryHtml, cardCls, rows) {
     return collapsibleGuideHtml(icon, label, summaryCls, summaryHtml,
       `<div class="phone-card daily-reward-guide ${cardCls}">${rows}</div>`);
@@ -908,14 +919,11 @@
   function dailyRewardGuideHtml() {
     if (!Study.getDailyRewardGuide) return '';
     const guide = Study.getDailyRewardGuide();
-    const rows = guide.rows.map((row) => `
-      <div class="daily-reward-row${row.exhausted ? ' exhausted' : ''}">
-        <div class="daily-reward-head">
-          <strong>${Study.escapeHtml(row.group)} · ${Study.escapeHtml(row.label)}</strong>
-          <span>${row.exhausted ? '전액 소진' : `전액 ${row.left}/${row.cap}회 남음`}</span>
-        </div>
-        <div class="daily-reward-detail">전액 ${Study.escapeHtml(row.fullReward)} · 이후 ${Study.escapeHtml(row.decayedReward)}${row.note ? `<br>${Study.escapeHtml(row.note)}` : ''}</div>
-      </div>`).join('');
+    const rows = guide.rows.map((row) => guideRowHtml(
+      row.exhausted ? 'exhausted' : '',
+      `${Study.escapeHtml(row.group)} · ${Study.escapeHtml(row.label)}`,
+      `<span class="mini-tag${row.exhausted ? '' : ' gold'}">${row.exhausted ? '전액 소진' : `전액 ${row.left}/${row.cap}회 남음`}</span>`,
+      `전액 ${Study.escapeHtml(row.fullReward)} · 이후 ${Study.escapeHtml(row.decayedReward)}${row.note ? `<br>${Study.escapeHtml(row.note)}` : ''}`)).join('');
     return homeGuideHtml('gift', '오늘 전액 보상', '',
       `<strong>전액 보상 ${guide.totalLeft}/${guide.totalCap}회 남음</strong><span>활동 ${guide.availableCount}종 가능 · ${guide.exhaustedCount}종 소진 · KST 자정 초기화</span>`,
       '', rows);
@@ -941,11 +949,8 @@
       { head: '시즌 단어', detail: g.words.map((w) => `${w.word}(${w.reading}) ${w.when}`).join(' · ')
         + ' — 처음 만날 때 복습 덱에 등록돼요' },
       { head: '시작 시간대', detail: '기기 시각 6~16시 낮 · 16~19시 노을 · 그 외 밤으로 시작해요 (고정한 시간대는 저장돼요)' },
-    ].map((row) => `
-      <div class="daily-reward-row weather-row">
-        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
-        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
-      </div>`).join('');
+    ].map((row) => guideRowHtml('weather-row',
+      Study.escapeHtml(row.head), '', Study.escapeHtml(row.detail))).join('');
     return homeGuideHtml('sun', '날씨·시간·계절', 'weather-guide-summary',
       `<strong>지금 ${modeLabel[g.mode]} · ${weatherLabel[g.weather]} · ${seasonLabel[g.season]}${g.christmasWeek ? ' · 크리스마스 주간' : ''}</strong><span>${g.auto ? `자동 순환 중 · 다음은 ${modeLabel[g.nextMode]}` : '시간대 고정 중 · 시간 버튼으로 자동 순환 복귀'}</span>`,
       'weather-guide', rows);
@@ -966,11 +971,8 @@
         detail: `요요기 숲길 입장마다 채집 노드 1개가 황금으로 빛나요 · 전액 보상 구간이면 수확 ×${g.goldenNode.qtyMult}개, 같은 아이템 반복 감쇠 중이면 ×1개예요` },
       { head: '굴림 규칙',
         detail: '미궁 굴림은 날짜(KST)+층으로 고정돼요 · 나갔다 들어와도 다시 굴리지 않고, 황금/위습 기회는 층마다 하루 1번만 써요 · 보스층·휴식층에는 나오지 않아요' },
-    ].map((row) => `
-      <div class="daily-reward-row rare-row">
-        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
-        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
-      </div>`).join('');
+    ].map((row) => guideRowHtml('rare-row',
+      Study.escapeHtml(row.head), '', Study.escapeHtml(row.detail))).join('');
     return homeGuideHtml('star', '희귀 이벤트', 'rare-guide-summary',
       `<strong>오늘 미궁 희귀 기회 ${g.unclaimedCount}/${g.eligibleFloors.length}층 남음</strong><span>${g.claimedCount ? `사용한 층: ${g.claimedFloors.map((f) => f + 'F').join(' · ')}` : '아직 사용한 층이 없어요'} · KST 자정 초기화</span>`,
       'rare-guide', rows);
@@ -1005,11 +1007,8 @@
         detail: `빠른 이동으로 시작 · 체력 ${g.arena.enemyHp.join('/')} · 약점 속성으로 BREAK를 노려요 · ${g.arena.resumeNote} · ${g.arena.blockNote}` },
       { head: `아레나 보상 · ${todayText(g.arena.today)}`,
         detail: `전액 1체당 ${g.arena.fullPerKill} (하루 ${g.arena.today.cap}체 = 한 판 분량) · 이후 1체당 ${g.arena.decayedPerKill} · 반복 연습도 일일 퀘스트 사냥 진행은 올라요` },
-    ].map((row) => `
-      <div class="daily-reward-row special-row">
-        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
-        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
-      </div>`).join('');
+    ].map((row) => guideRowHtml('special-row',
+      Study.escapeHtml(row.head), '', Study.escapeHtml(row.detail))).join('');
     const leftModes = [g.boss, g.purge, g.arena].filter((m) => !m.today.exhausted).length;
     return homeGuideHtml('sword', '특수 모드', 'special-guide-summary',
       `<strong>오늘 전액 보상 남은 모드 ${leftModes}/3종</strong><span>보스 ${g.boss.today.left}/${g.boss.today.cap} · 봉인 ${g.purge.today.left}/${g.purge.today.cap} · 아레나 ${g.arena.today.left}/${g.arena.today.cap}체 · KST 자정 초기화</span>`,
@@ -1031,11 +1030,8 @@
       }
     } catch (e) { street = {}; }
     const g = Study.getStreetGuide(street);
-    const rows = g.rows.map((row) => `
-      <div class="daily-reward-row street-row">
-        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
-        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
-      </div>`).join('');
+    const rows = g.rows.map((row) => guideRowHtml('street-row',
+      Study.escapeHtml(row.head), '', Study.escapeHtml(row.detail))).join('');
     return homeGuideHtml('city', '거리 가구 안내', 'street-guide-summary',
       `<strong>${g.postbox.doneToday ? '오늘 우체통 편지 확인 완료' : '오늘 우체통 편지 확인 가능'}</strong><span>자판기 누적 ${g.vending.buys}회 · 편지는 KST 자정 초기화</span>`,
       'street-guide', rows);
@@ -1063,11 +1059,8 @@
         detail: `${legText('활동일', w.active, '일')} · ${legText('복습', w.reviews, '개')} · ${legText('전투·탐험', w.combat, '회')} · ${g.weeklyNote}` },
       { head: w.claimed ? '주간 보상 수령 완료' : w.claimable ? '주간 보상 지금 수령 가능' : '주간 보상',
         detail: `세 목표를 모두 채우면 스탬프 ${w.reward.stamps} · ¥${w.reward.yen.toLocaleString()}를 한 번 수령해요. 주가 바뀌면 진행도와 미수령 보상은 초기화돼요` },
-    ].map((row) => `
-      <div class="daily-reward-row daily-quest-row">
-        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
-        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
-      </div>`).join('');
+    ].map((row) => guideRowHtml('daily-quest-row',
+      Study.escapeHtml(row.head), '', Study.escapeHtml(row.detail))).join('');
     return homeGuideHtml('list', '일일 퀘스트 · 주간 목표 안내', 'daily-quest-guide-summary',
       `<strong>오늘 퀘스트 완료 ${g.doneCount}/${g.total} · 수령 가능 ${g.claimableCount}개</strong><span>수령 완료 ${g.claimedCount}개 · 주간 목표 ${w.legsDone}/3 달성 · KST 자정/월요일 초기화</span>`,
       'daily-quest-guide', rows);
@@ -2859,11 +2852,8 @@
         detail: g.intervalNote },
       { head: '평가 상한 · 오답 다시 / 힌트·느린 정답 어려움 / 빠른 정답만 쉬움',
         detail: g.ratingNote },
-    ].map((row) => `
-      <div class="daily-reward-row review-schedule-row">
-        <div class="daily-reward-head"><strong>${Study.escapeHtml(row.head)}</strong></div>
-        <div class="daily-reward-detail">${Study.escapeHtml(row.detail)}</div>
-      </div>`).join('');
+    ].map((row) => guideRowHtml('review-schedule-row',
+      Study.escapeHtml(row.head), '', Study.escapeHtml(row.detail))).join('');
     // Cycle 170: collapsed like the home/mascot/combat guides;
     // summary numbers stay visible, 6 rule rows expand on tap.
     return collapsibleGuideHtml('repeat', '복습 스케줄 안내', 'review-schedule-guide-summary',
