@@ -21307,6 +21307,7 @@ window.KotobaLocales.en = {
 "퀴즈 1문제 · HP 30% 회복 + 보상": "1 quiz · restore 30% HP + reward",
 "언령 제단 · 퀴즈 1문제 HP 회복": "Kotodama shrine · 1 quiz, HP restore",
 "방 정리 완료!": "Room cleared!",
+"온보딩 완료!": "Onboarding complete!",
 "방 정리 완료! +¥": "Room cleared! +¥",
 "가시 함정방 · 붉어지면 발판에서 벗어나라": "Spike trap room · Leave the plate when it turns red",
 "가시 함정": "Spike trap",

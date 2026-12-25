@@ -890,6 +890,28 @@
     [659, 784, 1046].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.09), plan.durationMs - 200));
   }
 
+  /*ONBOARDING-COMPLETE-CORE-START*/
+  function onboardingCompletePlan() {
+    return { notes: 8, claps: 18, durationMs: 1350, grand: true };
+  }
+  /*ONBOARDING-COMPLETE-CORE-END*/
+  // Cycle 421: onboarding completion applause. Warm victory arpeggio
+  // + crowd claps for the first word/conversation/kill payoff. No
+  // asset; respects enabled/hidden/sfx like other celebrations.
+  function onboardingCompleteSound() {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = onboardingCompletePlan();
+    const scale = [523, 659, 784, 1046, 1318, 1568, 2093, 2637];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.13), i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 120 + (plan.durationMs - 240) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1100 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [659, 784, 1046, 1318].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -935,6 +957,8 @@
     goldenGather: goldenGatherSound,
     _roomClearPlan: roomClearPlan,
     roomClear: roomClearSound,
+    _onboardingCompletePlan: onboardingCompletePlan,
+    onboardingComplete: onboardingCompleteSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

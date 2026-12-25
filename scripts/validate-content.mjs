@@ -10804,6 +10804,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 420 room clear checked');
 }
 
+// Cycle 421: onboarding completion celebration VFX + sound.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  for (const token of ['function onboardingCompleteVfxPlan(quiet)', 'function spawnOnboardingCompleteVfx()', 'spawnOnboardingCompleteVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 421 onboarding complete missing: ${token}`);
+  }
+  for (const token of ['function onboardingCompleteSound()', 'onboardingComplete: onboardingCompleteSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 421 onboarding complete missing: ${token}`);
+  }
+  console.log('cycle 421 onboarding complete checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

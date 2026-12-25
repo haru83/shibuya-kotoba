@@ -1,0 +1,25 @@
+// Cycle 421: onboarding completion celebration VFX + sound wiring.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
+const m = game.match(/\/\*ONBOARDING-COMPLETE-VFX-CORE-START\*\/([\s\S]*?)\/\*ONBOARDING-COMPLETE-VFX-CORE-END\*\//);
+assert.ok(m, 'onboardingCompleteVfxPlan core present');
+const plan = new Function(m[1] + '\nreturn onboardingCompleteVfxPlan;')();
+assert.equal(plan(true).show, false, 'quiet zone-skip stays silent');
+const done = plan(false);
+assert.ok(done.show && done.grand && done.arrowRain && done.bursts === 3, 'completion is grand');
+assert.ok(done.circleSize >= 5 && done.roseSize >= 1.5);
+const a = audio.match(/\/\*ONBOARDING-COMPLETE-CORE-START\*\/([\s\S]*?)\/\*ONBOARDING-COMPLETE-CORE-END\*\//);
+assert.ok(a, 'onboardingCompletePlan core present');
+const splan = new Function(a[1] + '\nreturn onboardingCompletePlan;')();
+assert.ok(splan().claps >= 16 && splan().notes >= 8 && splan().grand);
+for (const token of ['function onboardingCompleteSound()', 'onboardingComplete: onboardingCompleteSound', '_onboardingCompletePlan: onboardingCompletePlan']) assert.ok(audio.includes(token), `audio token: ${token}`);
+for (const token of ['function spawnOnboardingCompleteVfx()', "spawnMomentVfx(plan, 'onboarding-complete')", 'if (Sound.onboardingComplete) Sound.onboardingComplete(); else Sound.levelUp();', 'spawnOnboardingCompleteVfx();']) assert.ok(game.includes(token), `game token: ${token}`);
+assert.ok(game.indexOf('spawnOnboardingCompleteVfx();') < game.indexOf("showToast('온보딩 완료!"), 'celebration fires with completion toast');
+assert.ok(en.includes('"온보딩 완료!": "Onboarding complete!"'), 'en floating label');
+console.log('test-onboarding-complete-vfx: PASS');

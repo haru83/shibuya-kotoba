@@ -1980,6 +1980,7 @@
       if (cur && String(cur.id || '').startsWith('onboarding:')) window.ShibuyaNpcs.setWaypoint(null);
     }
     if (!quiet) {
+      spawnOnboardingCompleteVfx();
       showToast('온보딩 완료! 단어 수집·대화·전투를 익혔어요. 이제 첫 퀘스트로!', 4600);
       const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
         ? window.KotobaRpg.getTrackedQuest() : null;
@@ -4439,6 +4440,33 @@
     haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
       '방 정리 완료!', 'crit');
+  }
+  /*ONBOARDING-COMPLETE-VFX-CORE-START*/
+  function onboardingCompleteVfxPlan(quiet) {
+    if (quiet) return { show: false, arrowRain: false, bursts: 0 };
+    return {
+      show: true, grand: true,
+      color: '#e9b44c', circleSize: 5.2, roseSize: 1.6,
+      arrowRain: true, bursts: 3
+    };
+  }
+  /*ONBOARDING-COMPLETE-VFX-CORE-END*/
+  // Cycle 421: onboarding completion celebration. The first-30-seconds
+  // payoff (word -> NPC -> first kill) was toast-only, unlike quest,
+  // chest and room-clear moments. Gold circle + rose + arrow rain in
+  // three bursts, synthesized applause, haptic and a floating label.
+  // The quiet zone-skip path stays silent.
+  function spawnOnboardingCompleteVfx() {
+    const plan = onboardingCompleteVfxPlan(false);
+    if (!plan.show) return;
+    spawnMomentVfx(plan, 'onboarding-complete');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'onboarding-complete-' + i), i * 380);
+    }
+    if (Sound.onboardingComplete) Sound.onboardingComplete(); else Sound.levelUp();
+    haptic([50, 40, 90]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '온보딩 완료!', 'crit');
   }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
