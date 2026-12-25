@@ -21923,4 +21923,18 @@ window.KotobaLocales.en = {
 "옛 가도로는 이 길이 지름길이에요.": "This path is a shortcut to the old Kaido road.",
 "벚나무 그늘에서 조금 쉬어요.": "Let us rest a while in the cherry tree shade.",
 "방문객": "Visitors",
+"메뉴·안내판": "Menu / Guide Board",
+" 점주": " Owner",
+"마을 거리로": "To the village street",
+"휴게 의자에 앉기": "Sit on the rest chair",
+"이 가게 분위기가 좋네요.": "This shop has a nice atmosphere.",
+"추천 메뉴를 물어봐요.": "Let us ask for a recommendation.",
+"천천히 둘러볼게요.": "I will take my time looking around.",
+"점주": "Owner",
+"매운맛 정도": "spice level",
+"따뜻한": "warm",
+"차가운": "cold",
+"더치페이": "splitting the bill",
+"기념품을 샀어요.": "I bought a souvenir.",
+"추천 메뉴는 뭐예요?": "What do you recommend?"
 };

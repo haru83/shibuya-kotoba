@@ -56,7 +56,7 @@ assert.equal((I.INDOOR_GUESTS.shop_clinic || []).length, 3, 'clinic was sparsest
 
 // Ambient guests must not look interactable: no ring/gem/label wiring.
 assert.ok(src.includes('if (!cfg.ambient)'), 'ambient marker skip');
-assert.ok(src.includes('indoorGuests = (INDOOR_GUESTS[shop.id] || [])'), 'guest spawn wiring');
+assert.ok(src.includes('indoorGuests = (INDOOR_GUESTS[shop.id] || villageGuestsFor(shop))'), 'guest spawn wiring');
 assert.ok(src.includes('const dist = animateIndoorNpc(g, dt, time, player)'), 'guest animation wiring');
 assert.ok(src.includes('indoorGuests = [];'), 'guest clear wiring');
 

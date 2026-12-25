@@ -135,6 +135,47 @@
     shop_station: [['定期券', 'ていきけん', '정기권', 8000, '승차권'], ['切符', 'きっぷ', '표', 200, '승차권'], ['乗り換え', 'のりかえ', '환승', 0, '승차권'], ['改札', 'かいさつ', '개찰구', 0, '승차권'], ['ICカード', 'あいしーかーど', '교통카드', 0, '승차권'], ['ホーム', 'ほーむ', '승강장', 0, '안내'], ['発車時刻', 'はっしゃじこく', '출발 시각', 0, '안내'], ['遅延', 'ちえん', '지연', 0, '안내'], ['コインロッカー', 'こいんろっかー', '코인 로커', 0, '시설'], ['駅員さん', 'えきいんさん', '역무원', 0, '시설'], ['出口', 'でぐち', '출구', 0, '시설']],
     shop_dojo: [['新刊', 'しんかん', '신간', 0, '만화·책'], ['個室', 'こしつ', '개인실', 1200, '만화·책'], ['飲み放題', 'のみほうだい', '음료 무한리필', 0, '만화·책'], ['延長', 'えんちょう', '연장', 300, '만화·책'], ['続き', 'つづき', '다음 권(이어서)', 0, '만화·책'], ['会員証', 'かいいんしょう', '회원증', 0, '이용'], ['料金', 'りょうきん', '요금', 0, '이용'], ['時間制', 'じかんせい', '시간제', 0, '이용'], ['シャワー', 'しゃわー', '샤워', 0, '시설'], ['毛布', 'もうふ', '담요', 0, '시설'], ['静かに', 'しずかに', '조용히', 0, '시설']]
   };
+  // Cycle 456 (user feedback): village shops were street counters
+  // that only opened a modal. They now enter a real interior like
+  // Shibuya shops: generic layout by shop category (board/display/
+  // seat/colliders), an owner NPC behind the counter, ambient guests
+  // with speech bubbles, and a category menu board.
+  const VILLAGE_SHOP_MENUS = {
+    clothing: [['試着', 'しちゃく', '피팅(입어보기)', 0, '피팅·구매'], ['サイズ', 'さいず', '사이즈', 0, '피팅·구매'], ['色違い', 'いろちがい', '다른 색상', 0, '피팅·구매'], ['新作', 'しんさく', '신상품', 6900, '상품'], ['帽子', 'ぼうし', '모자', 2900, '상품'], ['バッグ', 'ばっぐ', '가방', 5900, '상품'], ['セール', 'せーる', '세일', 0, '계산·혜택'], ['返品', 'へんぴん', '반품', 0, '계산·혜택']],
+    items: [['お土産', 'おみやげ', '기념품', 1200, '상품'], ['贈り物', 'おくりもの', '선물', 2500, '상품'], ['在庫', 'ざいこ', '재고', 0, '구매 상담'], ['値引き', 'ねびき', '할인', 0, '구매 상담'], ['包装', 'ほうそう', '포장', 0, '서비스'], ['配送', 'はいそう', '배송', 0, '서비스'], ['領収書', 'りょうしゅうしょ', '영수증', 0, '계산'], ['現金', 'げんきん', '현금', 0, '계산']],
+    ramen: [['おすすめ', 'おすすめ', '추천 메뉴', 0, '주문'], ['大盛り', 'おおもり', '곱빼기', 150, '주문'], ['持ち帰り', 'もちかえり', '포장(테이크아웃)', 0, '주문'], ['辛さ', 'からさ', '매운맛 정도', 0, '주문'], ['温かい', 'あたたかい', '따뜻한', 0, '메뉴'], ['冷たい', 'つめたい', '차가운', 0, '메뉴'], ['会計', 'かいけい', '계산', 0, '계산'], ['割り勘', 'わりかん', '더치페이', 0, '계산']]
+  };
+  const VILLAGE_GUEST_LINES = [
+    { jp: 'この店、雰囲気がいいですね。', ko: '이 가게 분위기가 좋네요.' },
+    { jp: 'おすすめを聞いてみましょう。', ko: '추천 메뉴를 물어봐요.' },
+    { jp: 'ゆっくり見て回ります。', ko: '천천히 둘러볼게요.' }
+  ];
+  function villageShopCategory(shop) {
+    if (shop && shop.category) return shop.category;
+    const study = window.KotobaStudy;
+    const cats = study && study.getShopCategories && shop ? study.getShopCategories(shop.id) : [];
+    return cats[0] || 'items';
+  }
+  function villageLayoutFor(shop) {
+    const cat = villageShopCategory(shop);
+    const words = {
+      clothing: { word: '試着室', reading: 'しちゃくしつ', meaning: '피팅룸', exampleJa: '試着室はあちらです。', exampleKo: '피팅룸은 저쪽입니다.' },
+      items: { word: 'お土産', reading: 'おみやげ', meaning: '기념품', exampleJa: 'お土産を買いました。', exampleKo: '기념품을 샀어요.' },
+      ramen: { word: 'おすすめ', reading: 'おすすめ', meaning: '추천', exampleJa: 'おすすめは何ですか。', exampleKo: '추천 메뉴는 뭐예요?' }
+    };
+    return {
+      board: [-2.6, -1.55, 'お品書き', '메뉴·안내판'], display: [2.6, -1.55],
+      seat: [-5.8, 2.6, Math.PI / 2, '휴게 의자에 앉기', 1],
+      colliders: [[0, -2.9, 6.8, 1.15], [-5.8, 0.4, 2.5, 1.0], [5.8, 0.4, 2.5, 1.0]],
+      word: words[cat] || words.items
+    };
+  }
+  function villageGuestsFor(shop) {
+    return [
+      { ix: -4.6, iz: 1.8, iyaw: 0.5, pose: 'stand', outfit: 0x4dabf7, hat: 'none' },
+      { ix: 4.8, iz: 2.6, iyaw: -0.6, pose: 'stand', outfit: 0xff8fab, hat: 'beret' }
+    ];
+  }
   let indoorProps = [];
   let indoorSeats = [];
   let indoorColliders = [];
@@ -1781,7 +1822,7 @@
     indoorSeats = [];
     indoorColliders = [];
     indoorPropRings = [];
-    const layout = INDOOR_LAYOUTS[shop.id];
+    const layout = INDOOR_LAYOUTS[shop.id] || villageLayoutFor(shop);
     if (layout) {
       indoorColliders = layout.colliders.map(([cx, cz, w, d]) => ({ cx, cz, w, d }));
       const ring = (x, z, color) => {
@@ -1854,7 +1895,7 @@
     const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
     const exitLabel = document.createElement('div');
     exitLabel.className = 'world-marker interactive-marker';
-    exitLabel.innerHTML = `${ico('door')} 나가기 (시부야 거리)`;
+    exitLabel.innerHTML = `${ico('door')} 나가기`;
     exitLabel.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
@@ -1863,7 +1904,16 @@
     });
     indoorLabelLayer.appendChild(exitLabel);
 
-    const shopNpcs = (allNpcs || []).filter((n) => n.shopId === shop.id);
+    let shopNpcs = (allNpcs || []).filter((n) => n.shopId === shop.id);
+    if (!shopNpcs.length) {
+      // Cycle 456: village shop owner behind the counter.
+      shopNpcs = [{
+        id: shop.id + '_owner', shopId: shop.id, kind: 'village_shop_owner',
+        name: shop.ownerName || '店主さん', title: (shop.nameKo || '상점') + ' 점주',
+        type: 'owner', ix: 0, iz: -4.3, iyaw: 0, pose: 'stand',
+        outfit: 0x2a9d8f, hat: 'none'
+      }];
+    }
     indoorNpcs = shopNpcs.map((cfg, idx) => {
       const done = study && study.profile && study.profile.completed && (
         cfg.type === 'keigo'
@@ -1892,7 +1942,7 @@
     // Cycle 382: each guest also gets a non-interactive speech bubble
     // (see INDOOR_GUEST_LINES); it lives in the label layer and is
     // positioned in updateInterior, one guest at a time.
-    indoorGuests = (INDOOR_GUESTS[shop.id] || []).map((g, idx) => {
+    indoorGuests = (INDOOR_GUESTS[shop.id] || villageGuestsFor(shop)).map((g, idx) => {
       const cfg = { ...g, id: `guest_${shop.id}_${idx}`, ambient: true, type: 'guest' };
       const model = buildIndoorNpcModel(cfg, false,
         pickIndoorActivity(cfg, idx + shopNpcs.length, shop.id), shop.id);
@@ -1971,7 +2021,7 @@
 
     // Cycle 382: guest speech bubbles — scheduled one at a time,
     // hidden with the other labels (dialogue/combat overlays).
-    const guestLines = currentShop ? (INDOOR_GUEST_LINES[currentShop.id] || []) : [];
+    const guestLines = currentShop ? (INDOOR_GUEST_LINES[currentShop.id] || VILLAGE_GUEST_LINES) : [];
     indoorGuests.forEach((g, idx) => {
       const dist = animateIndoorNpc(g, dt, time, player);
       if (!g.bubbleEl) return;
@@ -2123,9 +2173,12 @@
     getIndoorProps: () => indoorProps,
     getIndoorSeats: () => indoorSeats,
     getIndoorColliders: () => indoorColliders,
-    getIndoorLayout: (shopId) => INDOOR_LAYOUTS[shopId] || null,
-    getShopMenu: (shopId) => SHOP_MENUS[shopId] || [],
+    getIndoorLayout: (shopId) => INDOOR_LAYOUTS[shopId] || villageLayoutFor({ id: shopId }),
+    getShopMenu: (shopId) => SHOP_MENUS[shopId] || VILLAGE_SHOP_MENUS[villageShopCategory({ id: shopId })] || [],
     INDOOR_LAYOUTS,
-    SHOP_MENUS
+    SHOP_MENUS,
+    villageLayoutFor,
+    villageGuestsFor,
+    VILLAGE_SHOP_MENUS
   };
 })();

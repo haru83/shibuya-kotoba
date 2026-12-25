@@ -8532,12 +8532,60 @@
     });
   }
 
+  // Cycle 456 (user feedback): village shops enter a real interior
+  // (owner + guests inside) instead of only opening a street modal.
+  // The return zone/position is captured here so exitShop can put
+  // the player back in front of the village counter.
+  function enterVillageShop(shopCfg, returnZone) {
+    if (!shopCfg || !shopCfg.id) return false;
+    const cats = Study && Study.getShopCategories ? Study.getShopCategories(shopCfg.id) : [];
+    const category = cats[0] || 'items';
+    const shop = {
+      ...shopCfg,
+      category,
+      theme: shopCfg.theme || (category === 'ramen' ? 'cafe' : 'shop'),
+      accentHex: shopCfg.accentHex || (category === 'clothing' ? '#ff8fab' : category === 'ramen' ? '#e76f51' : '#2a9d8f'),
+      village: true
+    };
+    state.shopReturn = {
+      zone: returnZone || state.mode,
+      x: state.player.x, z: state.player.z, yaw: state.player.yaw
+    };
+    enterShop(shop);
+    return true;
+  }
+
   function exitShop() {
     if (state.mode !== 'interior') { returnToWorld(); return; }
     // Cycle 17 (P0): never carry the seated state out to the street
     // (exit label / exit button bypass the context-button stand_up).
     standUpFromSeat();
     const shop = state.activeShop;
+    const ret = state.shopReturn;
+    state.shopReturn = null;
+    if (ret && ret.zone && ret.zone !== 'world') {
+      enterZone(ret.zone, {
+        useDoorFade: true,
+        walkEntry: true,
+        skipDefaultSpawn: true,
+        skipStandUp: true,
+        onBeforeFade: () => {
+          if (Sound.shopBell) Sound.shopBell();
+          else Sound.ui();
+        },
+        onAfterHud: () => {
+          state.player.x = ret.x;
+          state.player.z = ret.z;
+          state.player.yaw = ret.yaw;
+          petPos.x = ret.x + 1.1;
+          petPos.z = ret.z + 0.6;
+          hero.root.position.set(ret.x, 0, ret.z);
+          hero.root.rotation.y = ret.yaw;
+          if (shibaPet) shibaPet.root.position.set(petPos.x, petPos.y || 0, petPos.z);
+        }
+      });
+      return;
+    }
     enterZone('world', {
       useDoorFade: true,
       keepCamera: true,
@@ -10012,6 +10060,8 @@
       name = it.shop.nameKo; waypoint = true;
     } else if (it.kind === 'shop_exit') {
       x = it.x; z = it.z; radius = 3.6; modes = ['interior']; name = '나가기';
+    } else if (it.kind === 'village_shop_owner') {
+      x = it.x; z = it.z; radius = 5.5; modes = ['interior']; name = it.name || '점주';
     } else if (it.kind === 'gather_node' && it.node) {
       x = it.node.curX !== undefined ? it.node.curX : it.node.homeX;
       z = it.node.curZ !== undefined ? it.node.curZ : it.node.homeZ;
@@ -10205,6 +10255,15 @@
     }
     if (it.kind === 'shop_door' && it.shop) {
       enterShop(it.shop);
+      return;
+    }
+    if (it.kind === 'village_shop_owner') {
+      // Cycle 456: talking to the village shop owner opens the shop
+      // counter (same modal the street counter used to open).
+      Sound.ui();
+      if (Sound.speakJP) Sound.speakJP('いらっしゃいませ。ゆっくり見てください。', null, 2);
+      const shop = state.activeShop;
+      if (shop) withUI((ui) => { if (ui.openShopDisplayModal) ui.openShopDisplayModal(shop, { shopOnly: true }); });
       return;
     }
     if (it.kind === 'shop_exit') {
@@ -13242,7 +13301,10 @@
       btnContext.classList.add('hidden');
     } else if (nearest.kind === 'shop_exit') {
       btnContext.classList.remove('hidden');
-      setCtxLabel(`${ico('door')} 나가기`, '시부야 거리로', true);
+      setCtxLabel(`${ico('door')} 나가기`, state.shopReturn ? '마을 거리로' : '시부야 거리로', true);
+    } else if (nearest.kind === 'village_shop_owner') {
+      btnContext.classList.remove('hidden');
+      setCtxLabel('買い物', `${nearest.name} · 상점 카운터 열기`);
     } else if (nearest.refId) {
       btnContext.classList.remove('hidden');
       setCtxLabel(nearest.completed ? '再会話' : '会話', `${nearest.name} (${nearest.title.slice(0, 10)})`);
@@ -13616,6 +13678,7 @@
     getSeason: () => ({ ...seasonState }),
     returnToWorld,
     enterShop,
+    enterVillageShop,
     exitShop,
     enterPurgeMode,
     enterBossMode,

@@ -3843,7 +3843,11 @@
     // Asakusa previously had shopfronts but no commerce counters.
     const openAsakusaShop = (shopCfg) => {
       const openNow = () => {
-        if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+        // Cycle 456: enter the shop interior (owner + guests inside);
+        // modal-only fallback if the game bridge is unavailable.
+        if (window.KotobaGame && window.KotobaGame.enterVillageShop) {
+          window.KotobaGame.enterVillageShop(shopCfg, 'asakusa');
+        } else if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
           window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
         }
       };

@@ -4124,7 +4124,11 @@
     // 5. Physical Shop Counters (cycle 305 category rules — 0 extra 3D meshes!)
     const openOkinawaShop = (shopCfg) => {
       const openNow = () => {
-        if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+        // Cycle 456: enter the shop interior (owner + guests inside);
+        // modal-only fallback if the game bridge is unavailable.
+        if (window.KotobaGame && window.KotobaGame.enterVillageShop) {
+          window.KotobaGame.enterVillageShop(shopCfg, 'okinawa');
+        } else if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
           window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
         }
       };

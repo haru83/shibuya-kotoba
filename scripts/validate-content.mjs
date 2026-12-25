@@ -10437,6 +10437,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 455 village dash/jump checked');
 }
 
+// Cycle 456: village shop interiors (owner + guests, village return).
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  for (const token of ['function enterVillageShop(shopCfg, returnZone)', 'state.shopReturn']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 456 village shop interior missing: ${token}`);
+  }
+  for (const token of ['villageLayoutFor', 'village_shop_owner', 'villageGuestsFor']) {
+    if (!interior.includes(token)) fatal.push(`interior-system.js: cycle 456 village shop interior missing: ${token}`);
+  }
+  console.log('cycle 456 village shop interior checked');
+}
+
 // Cycle 393: regular-customer level-up + purification tier VFX.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
