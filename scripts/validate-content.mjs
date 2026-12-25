@@ -10817,6 +10817,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 421 onboarding complete checked');
 }
 
+// Cycle 422: road pedestrian density + bubble cap.
+{
+  const roads = readFileSync(join(root, 'game/js/roads-system.js'), 'utf8');
+  for (const token of ['pedCount: 14, // cycle 422', 'pedCount: 10, // cycle 422',
+    'const pedTotal = Math.max(1, Math.min(20, content.pedCount || 6));',
+    'bubbleSlots.has(c.slot)']) {
+    if (!roads.includes(token)) fatal.push(`roads-system.js: cycle 422 road ped density missing: ${token}`);
+  }
+  if ((roads.match(/pedCount: 12, \/\/ cycle 422/g) || []).length !== 2) {
+    fatal.push('roads-system.js: cycle 422 port+snow pedCount 12 expected');
+  }
+  console.log('cycle 422 road ped density checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

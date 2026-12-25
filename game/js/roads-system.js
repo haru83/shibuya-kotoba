@@ -1491,6 +1491,7 @@
 
   const ROAD_LIFE = {
     road_asakusa: {
+      pedCount: 14, // cycle 422
       pedLanes: [-4.2, 3.8],
       // Cycle 369 (G2/G3): the last road without pedRoutes — peds only
       // used centre lanes to z=+-44, leaving both gate plazas, the
@@ -1553,6 +1554,7 @@
       ]
     },
     road_kaido: {
+      pedCount: 10, // cycle 422
       pedLanes: [-4.5, 4.5],
       // Cycle 367 (G3/G2): pedestrians used to walk only the main
       // north-south lane, leaving the Osaka / harbour / snow branches
@@ -1612,6 +1614,7 @@
       ]
     },
     road_okinawa_port: {
+      pedCount: 12, // cycle 422
       pedLanes: [-4.5, 4.5],
       // Cycle 368 (G2/G3): port pedestrians walked straight lanes at
       // x=+-4.5 (pier edge, through the bollards) and never used the
@@ -1673,6 +1676,7 @@
       ]
     },
     road_sapporo_snow: {
+      pedCount: 12, // cycle 422
       pedLanes: [-4.2, 4.2],
       // Cycle 368 (G2/G3): snow pedestrians only used the centre
       // lanes and stopped at z=+-44, leaving gate plazas and both
@@ -1796,8 +1800,16 @@
     const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
 
     const pedDefs = [];
-    const pedColors = [0x2563eb, 0xdb2777, 0x059669, 0xd97706, 0x7c3aed, 0x0891b2];
-    for (let i = 0; i < 6; i++) {
+    // Cycle 422 (G2/G3): road crowds were far thinner than villages
+    // (40-91 route-metres per ped vs 23-31 in towns). Counts scale
+    // with total route length; extra walkers share the proven routes
+    // at staggered offsets in the same instanced pools (0 new draws).
+    const pedColors = [0x2563eb, 0xdb2777, 0x059669, 0xd97706, 0x7c3aed, 0x0891b2,
+      0xdc2626, 0x65a30d, 0x9333ea, 0x0d9488, 0xea580c, 0x4f46e5, 0xbe185d, 0x15803d];
+    const pedPants = [0x334155, 0x3b5998, 0x44403c, 0x365314, 0x1e3a8a, 0x57534e];
+    const pedHair = [0x292524, 0x5c3a21, 0x1e293b, 0x8d5524, 0x78716c, 0x111827];
+    const pedTotal = Math.max(1, Math.min(20, content.pedCount || 6));
+    for (let i = 0; i < pedTotal; i++) {
       const lane = content.pedLanes[i % content.pedLanes.length];
       // Cycle 367: branch roads define explicit pedRoutes; linear
       // roads keep the full-length vertical lane as a 2-point route.
@@ -1812,7 +1824,8 @@
         id: `${zoneId}_ped_${i}`, isPed: true,
         x: start.x, z: start.z, laneX: lane, route, routeDist, routeTotal,
         dir: i % 2 === 0 ? 1 : -1, speed: 1.5 + (i % 3) * 0.35,
-        phase: i * 1.37, outfit: pedColors[i], pants: 0x334155, hair: 0x292524,
+        phase: i * 1.37, outfit: pedColors[i % pedColors.length],
+        pants: pedPants[i % pedPants.length], hair: pedHair[i % pedHair.length],
         lineIdx: i % content.pedLines.length, bubbleCd: 2 + i * 1.3
       });
     }
@@ -1972,6 +1985,13 @@
   function updateRoadLife(dt, time, player, projectToScreen) {
     if (!lifeInst) return null;
     const content = ROAD_LIFE[activeZoneId];
+    // Cycle 422: with denser road crowds, cap speech bubbles to the
+    // three nearest pedestrians so the mobile screen stays readable.
+    const bubbleSlots = new Set(player
+      ? lifeChars.filter((c) => c.isPed)
+        .map((c) => ({ slot: c.slot, d: Math.hypot(player.x - c.x, player.z - c.z) }))
+        .sort((a, b) => a.d - b.d).slice(0, 3).map((e) => e.slot)
+      : []);
     let nearest = null;
     let nearestDist = Infinity;
     for (const c of lifeChars) {
@@ -2026,7 +2046,7 @@
           c.bubbleCd = 5 + (c.phase % 3);
           c.lineIdx = (c.lineIdx + 1) % (content ? content.pedLines.length : 1);
         }
-        if (!labelsHidden && d < 15 && projectToScreen && content) {
+        if (!labelsHidden && d < 15 && bubbleSlots.has(c.slot) && projectToScreen && content) {
           const line = content.pedLines[c.lineIdx % content.pedLines.length];
           const html = `<div class="ped-jp">${line.jp}</div><div class="ped-ko">${tr(line.ko)}</div>`;
           if (c.bubbleEl.innerHTML !== html) c.bubbleEl.innerHTML = html;

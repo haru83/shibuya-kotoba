@@ -262,7 +262,7 @@ for (const roadId of Roads.ROAD_IDS) {
 
   // Cycle 338: road life content (NPC/ped/monster/rest/story).
   assert.equal(stats.npcCount, 2, `${roadId} must have 2 roadside NPCs`);
-  assert.equal(stats.pedCount, 6, `${roadId} must have 6 pedestrians`);
+  assert.equal(stats.pedCount, Roads.ROAD_LIFE[roadId].pedCount, `${roadId} ped density count (cycle 422)`);
   assert.equal(stats.monsterCount, 3, `${roadId} must have 3 monsters`);
   assert.equal(stats.restCount, 1, `${roadId} must have a rest stall`);
   assert.equal(stats.storyCount, 2, `${roadId} must have 2 story spots`);
@@ -476,7 +476,7 @@ for (const roadId of Roads.ROAD_IDS) {
   const grp = new MockObj();
   Roads.enter(grp, fxLayer, { zoneId: 'road_kaido', from: 'outskirts' });
   const peds = Roads.getLifeChars().filter((c) => c.isPed);
-  assert.equal(peds.length, 6, 'kaido ped count');
+  assert.equal(peds.length, 10, 'kaido ped count (cycle 422)');
   const before = peds.map((p) => ({ x: p.x, z: p.z }));
   for (let s = 0; s < 120; s++) {
     Roads.update(0.1, s * 0.1, { x: 0, z: 40 }, { x: 1, z: 40 },
@@ -557,7 +557,7 @@ for (const roadId of Roads.ROAD_IDS) {
     const grp = new MockObj();
     Roads.enter(grp, fxLayer, { zoneId, from: 'road_kaido' });
     const peds = Roads.getLifeChars().filter((c) => c.isPed);
-    assert.equal(peds.length, 6, `${zoneId} ped count`);
+    assert.equal(peds.length, 12, `${zoneId} ped count (cycle 422)`);
     const before = peds.map((p) => ({ x: p.x, z: p.z }));
     const maxTravel = peds.map(() => 0);
     for (let step = 0; step < 120; step++) {
@@ -619,7 +619,7 @@ for (const roadId of Roads.ROAD_IDS) {
   const grp = new MockObj();
   Roads.enter(grp, fxLayer, { zoneId: 'road_asakusa', from: 'outskirts' });
   const peds = Roads.getLifeChars().filter((c) => c.isPed);
-  assert.equal(peds.length, 6, 'asakusa road ped count');
+  assert.equal(peds.length, 14, 'asakusa road ped count (cycle 422)');
   const before = peds.map((p) => ({ x: p.x, z: p.z }));
   const maxTravel = peds.map(() => 0);
   for (let step = 0; step < 120; step++) {
@@ -635,6 +635,23 @@ for (const roadId of Roads.ROAD_IDS) {
     assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z), `asakusa ped ${i} finite`);
     assert.ok(maxTravel[i] > 3, `asakusa ped ${i} travelled`);
   });
+  Roads.clear(grp);
+}
+
+// Cycle 422: denser crowds, bubbles capped to nearest 3.
+{
+  const grp = new MockObj();
+  Roads.enter(grp, fxLayer, { zoneId: 'road_asakusa', from: 'outskirts' });
+  const peds = Roads.getLifeChars().filter((c) => c.isPed);
+  assert.equal(peds.length, 14, 'asakusa dense crowd');
+  const c0 = peds[0];
+  for (let s = 0; s < 3; s++) {
+    Roads.update(0.016, s, { x: c0.x, z: c0.z }, { x: c0.x + 1, z: c0.z },
+      () => ({ visible: true, x: 100, y: 100 }));
+  }
+  const visible = peds.filter((c) => c.bubbleEl && c.bubbleEl.style.display === 'block');
+  assert.ok(visible.length >= 1 && visible.length <= 3,
+    `visible ped bubbles capped at 3 (got ${visible.length})`);
   Roads.clear(grp);
 }
 
