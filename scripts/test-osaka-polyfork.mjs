@@ -30,15 +30,15 @@ for (const def of defs) {
   draws += def.prims * def.mounts.length;
   mounts += def.mounts.length;
   for (const m of def.mounts) {
-    // Every mount sits in the Shinsekai expansion (x >= 29) and
-    // clear of the lane centre (x 41) pedestrian routes use.
-    assert.ok(m.x >= 29 && m.x <= 56, `mount in Shinsekai: ${def.file} ${m.x},${m.z}`);
-    assert.ok(Math.abs(m.x - 41) > 3, `mount clear of lane centre: ${def.file} ${m.x},${m.z}`);
+    // Mounts sit in the Shinsekai (x >= 29) or Kuromon (x <= -29,
+    // cycle 458) expansion, clear of lane centres (x +-41).
+    assert.ok((m.x >= 29 && m.x <= 56) || (m.x <= -29 && m.x >= -56), `mount in expansion: ${def.file} ${m.x},${m.z}`);
+    assert.ok(Math.abs(Math.abs(m.x) - 41) > 3, `mount clear of lane centre: ${def.file} ${m.x},${m.z}`);
     assert.ok(Math.abs(m.z) <= 40, `mount inside district: ${def.file} ${m.x},${m.z}`);
   }
 }
-assert.equal(mounts, 9, '9 mounts (2 original + 7 cycle 443)');
-assert.equal(draws, 19, '19 expected primitive draws (Osaka budget 150)');
+assert.equal(mounts, 12, '12 mounts (9 + 3 Kuromon cycle 458)');
+assert.equal(draws, 22, '22 expected primitive draws (Osaka budget 150)');
 assert.equal(bytes, 377060, 'unique GLB bytes');
 assert.ok(credits.includes('Cycle 443 Osaka Shinsekai placement'), 'placement recorded in credits');
 assert.ok(src.includes('buildPolyforkVillageProps(group)'), 'mount wiring present');

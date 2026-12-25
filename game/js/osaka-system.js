@@ -26,7 +26,7 @@
 
   const WORLD_HALF_X = 70; // cycle 373: Shinsekai east expansion
   const WORLD_HALF_Z = 76;
-  const PLAY_MIN_X = -26;
+  const PLAY_MIN_X = -56; // cycle 458: Kuromon west expansion
   const PLAY_MAX_X = 56; // cycle 373
   const PLAY_MIN_Z = -56;
   const PLAY_MAX_Z = 50;
@@ -68,6 +68,9 @@
   const OSAKA_CASTLE_POS = { x: 0, z: -61 };
   const SHINSEKAI_POS = { x: 41, z: 4 };
   const TSUTENKAKU_POS = { x: 50, z: 35 };
+  const KUROMON_POS = { x: -41, z: 4 }; // cycle 458
+  const HOZENJI_POS = { x: -41, z: -36 }; // cycle 458
+  const SANKAKU_POS = { x: -47, z: 35 }; // cycle 458
 
   // Shop counter positions (cycle 305 physical shop commerce)
   const TAKOYAKI_COUNTER_POS = { x: -5.8, z: 17.0 };
@@ -2138,6 +2141,29 @@
       ctx.stroke();
     }
 
+    // Cycle 458: Kuromon west district — lane, connectors, plazas, bridge.
+    ctx.fillStyle = '#4a5568';
+    ctx.fillRect(toPx(-45), toPz(-40), toPx(-37) - toPx(-45), toPz(40) - toPz(-40)); // Kuromon lane
+    ctx.fillStyle = '#55606e';
+    ctx.fillRect(toPx(-45), toPz(22), toPx(-13) - toPx(-45), toPz(29) - toPz(22)); // south connector
+    ctx.fillRect(toPx(-45), toPz(-20), toPx(-13) - toPx(-45), toPz(-13) - toPz(-20)); // north connector
+    ctx.fillStyle = '#5d6b5a';
+    ctx.fillRect(toPx(-56), toPz(29), toPx(-37) - toPx(-56), toPz(40) - toPz(29)); // Sankaku park plaza
+    ctx.fillRect(toPx(-53), toPz(-40), toPx(-37) - toPx(-53), toPz(-31) - toPz(-40)); // Hozenji plaza
+    ctx.fillStyle = '#c4a894';
+    ctx.fillRect(toPx(-45.6), toPz(-31.5), toPx(-36.4) - toPx(-45.6), toPz(-20.5) - toPz(-31.5)); // canal bridge
+    ctx.fillStyle = '#3f4a57';
+    ctx.fillRect(toPx(-52.6), toPz(-32), toPx(-45) - toPx(-52.6), toPz(29) - toPz(-32)); // west shop apron
+    ctx.fillRect(toPx(-37), toPz(-12), toPx(-30.4) - toPx(-37), toPz(21) - toPz(-12)); // east shop apron
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.25)';
+    for (let z = -38; z <= 38; z += 4) {
+      const py = toPz(z);
+      ctx.beginPath();
+      ctx.moveTo(toPx(-45), py);
+      ctx.lineTo(toPx(-37), py);
+      ctx.stroke();
+    }
+
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -2995,7 +3021,8 @@
     });
 
     // Canal bank colliders keep player out of canal water except across Ebisubashi bridge! (UNCHANGED)
-    boxColliders.push({ minX: -54, maxX: -5.3, minZ: -31.2, maxZ: -20.8 });
+    boxColliders.push({ minX: -70, maxX: -46.0, minZ: -31.2, maxZ: -20.8 }); // cycle 458 west bridge gap
+    boxColliders.push({ minX: -36.0, maxX: -5.3, minZ: -31.2, maxZ: -20.8 });
     // Cycle 373: east canal collider split at the Shinsekai bridge (x 36..46)
     boxColliders.push({ minX: 5.3, maxX: 36.0, minZ: -31.2, maxZ: -20.8 });
     boxColliders.push({ minX: 46.0, maxX: 70, minZ: -31.2, maxZ: -20.8 });
@@ -3700,6 +3727,260 @@
     }
   }
 
+
+  // Cycle 458 (user feedback): Osaka still read as one straight street
+  // with an east spur. West expands to x -56 as a loop: Kuromon market
+  // lane (seafood stalls, covered arcade feel), Hozenji Yokocho stone
+  // alley with a moss-covered guardian statue plaza north, and the
+  // Amerikamura Sankaku (triangle) park plaza south — benchmarked on
+  // the real Namba districts, virtual shop names only. Two connectors
+  // plus a canal bridge make it a walkable loop, not a dead end.
+  function buildKuromonDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallBlue = createGeoBuilder();
+    const wallSand = createGeoBuilder();
+    const wallMint = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const neonTealB = createGeoBuilder();
+    const neonPinkB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const mossB = createGeoBuilder();
+    const redB = createGeoBuilder();
+    const steelB = createGeoBuilder();
+    const stoneB = createGeoBuilder();
+    const walls = [wallBlue, wallSand, wallMint];
+    const neonCols = [neonTealB, neonPinkB, goldB, redB];
+
+    // Market shop rows: west row faces east (+x), east row faces west.
+    // East row leaves both connectors open; west row leaves the Sankaku
+    // park (z29..40) and Hozenji plaza (z-40..-31) open.
+    const rows = [];
+    for (const z of [25, 15, 5, -5, -15, -25]) rows.push({ x: -49.2, z, face: 1, h: 6.2 + (Math.abs(z) % 3) * 0.6 });
+    for (const z of [12, 2, -8]) rows.push({ x: -33.8, z, face: -1, h: 6.0 + (Math.abs(z) % 2) * 0.6 });
+    rows.forEach((r, idx) => {
+      const wb = walls[idx % walls.length];
+      const frontX = r.x + r.face * 3.2;
+      wb.box(r.x, r.h * 0.5, r.z, 6.4, r.h, 8.6);
+      darkB.box(r.x, r.h + 0.3, r.z, 7.0, 0.6, 9.2);
+      const nb = neonCols[idx % neonCols.length];
+      nb.box(frontX + r.face * 0.12, r.h - 0.7, r.z, 0.24, 1.0, 7.6);
+      glassB.box(frontX + r.face * 0.06, 1.5, r.z - 1.7, 0.12, 2.7, 4.4);
+      darkB.box(frontX + r.face * 0.06, 1.35, r.z + 2.3, 0.12, 2.7, 1.5);
+      for (let i = 0; i < 3; i++) nb.box(frontX + r.face * 0.22, 2.45, r.z + 1.75 + i * 0.55, 0.1, 1.15, 0.48);
+      nb.box(frontX + r.face * 0.7, 3.05, r.z - 1.2, 1.5, 0.12, 6.0, 0, 0, r.face * -0.2);
+      // Giant fictional seafood sign silhouette (crab) on two shops.
+      if (idx === 1 || idx === 7) {
+        redB.ellipsoid(frontX + r.face * 0.55, 5.0, r.z + 2.6, 0.34, 0.5, 0.85, 8, 6);
+        for (const sgn of [-1, 1]) {
+          redB.ellipsoid(frontX + r.face * 0.55, 5.7, r.z + 2.6 + sgn * 1.05, 0.3, 0.36, 0.42, 7, 5);
+          for (let i = 0; i < 3; i++) {
+            redB.strut([frontX + r.face * 0.55, 4.8, r.z + 2.6 + sgn * (0.5 + i * 0.28)],
+              [frontX + r.face * 0.55, 4.0, r.z + 2.6 + sgn * (1.0 + i * 0.3)], 0.07);
+          }
+        }
+      }
+      for (const wz of [-2.6, 0, 2.6]) {
+        glassB.box(frontX + r.face * 0.06, 4.5, r.z + wz, 0.12, 1.05, 1.45);
+        whiteB.box(frontX + r.face * 0.03, 3.92, r.z + wz, 0.1, 0.12, 1.65);
+      }
+      boxColliders.push({ minX: r.x - 3.2, maxX: r.x + 3.2, minZ: r.z - 4.3, maxZ: r.z + 4.3 });
+    });
+
+    // Sankaku (triangle) park plaza south: stepped triangle stage,
+    // street-art wall, skate rails — Amerikamura motif.
+    stoneB.box(-47, 0.25, 35, 9.0, 0.5, 7.0);
+    stoneB.box(-47, 0.65, 35, 6.4, 0.35, 4.8);
+    neonPinkB.box(-47, 0.95, 35, 3.6, 0.25, 2.6);
+    boxColliders.push({ minX: -51.5, maxX: -42.5, minZ: 31.5, maxZ: 38.5 });
+    wallBlue.box(-54.6, 2.6, 35, 1.2, 5.2, 10.0); // street-art wall
+    neonTealB.box(-53.95, 3.4, 33.2, 0.12, 2.6, 3.2);
+    neonPinkB.box(-53.95, 2.8, 36.8, 0.12, 3.4, 2.6);
+    goldB.box(-53.95, 4.3, 35, 0.12, 1.2, 1.8);
+    boxColliders.push({ minX: -55.2, maxX: -54.0, minZ: 30.0, maxZ: 40.0 });
+    for (const rz of [31.2, 38.8]) {
+      steelB.box(-41.5, 0.55, rz, 4.6, 0.12, 0.12);
+      for (const rx of [-43.4, -39.6]) steelB.box(rx, 0.28, rz, 0.12, 0.55, 0.12);
+      colliders.push({ x: -41.5, z: rz, r: 1.4 });
+    }
+
+    // Hozenji Yokocho north plaza: moss guardian statue, water basin,
+    // stone lanterns, narrow stone-alley walls.
+    stoneB.box(-47, 0.5, -36, 4.4, 1.0, 3.4); // shrine platform
+    mossB.ellipsoid(-47, 2.1, -36, 0.95, 1.35, 0.8, 9, 7); // moss statue body
+    mossB.ellipsoid(-47, 3.75, -36, 0.55, 0.6, 0.52, 8, 6); // head
+    greenB.ellipsoid(-47.5, 2.9, -35.6, 0.5, 0.4, 0.45, 7, 5); // moss patches
+    greenB.ellipsoid(-46.4, 1.7, -36.5, 0.45, 0.35, 0.4, 7, 5);
+    boxColliders.push({ minX: -49.2, maxX: -44.8, minZ: -37.7, maxZ: -34.3 });
+    stoneB.box(-43.8, 0.45, -36, 1.7, 0.9, 1.1); // water basin
+    glassB.box(-43.8, 0.92, -36, 1.45, 0.08, 0.85);
+    colliders.push({ x: -43.8, z: -36, r: 1.0 });
+    for (const [lx, lz] of [[-51.5, -33.5], [-51.5, -38.5], [-42.5, -33.5], [-42.5, -38.5]]) {
+      stoneB.cyl(lx, 0.8, lz, 0.16, 0.22, 1.6, 6);
+      goldB.box(lx, 1.85, lz, 0.55, 0.5, 0.55);
+      stoneB.box(lx, 2.3, lz, 0.85, 0.18, 0.85);
+      colliders.push({ x: lx, z: lz, r: 0.55 });
+    }
+    // Stone-alley side walls framing the plaza entry.
+    stoneB.box(-52.8, 1.6, -35, 0.5, 3.2, 8.0);
+    boxColliders.push({ minX: -53.05, maxX: -52.55, minZ: -39.0, maxZ: -31.0 });
+
+    // Canal bridge deck + rails at the lane crossing (z -31..-21).
+    darkB.box(-41, 0.42, -26, 9.2, 0.5, 11.0);
+    for (const rx of [-45.3, -36.7]) {
+      steelB.box(rx, 1.35, -26, 0.16, 0.16, 11.0);
+      steelB.box(rx, 0.95, -26, 0.12, 0.12, 11.0);
+      for (let pz = -31; pz <= -21; pz += 1.9) steelB.box(rx, 0.95, pz, 0.18, 1.05, 0.18);
+      boxColliders.push({ minX: rx - 0.32, maxX: rx + 0.32, minZ: -31.4, maxZ: -20.6 });
+    }
+
+    // Market seafood stalls with crates along lane edges and plazas.
+    const stallSpots = [
+      [-45.8, 19, 1], [-45.8, -2, 1], [-36.2, 16, -1],
+      [-36.2, -6, -1], [-45.8, -36, 1], [-36.2, 33, -1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      darkB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      neonTealB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      glassB.box(sx + face * 0.78, 1.25, sz, 0.1, 0.5, 2.4);
+      for (let i = 0; i < 3; i++) goldB.box(sx + face * 0.95, 0.35, sz - 0.9 + i * 0.9, 0.55, 0.7, 0.7);
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Benches + planters on lane edges, connectors and plazas.
+    const benchSpots = [
+      [-44.4, 28], [-37.6, 10], [-44.4, 0], [-37.6, -16], [-44.4, -19],
+      [-41, 38.8], [-41, -38.6], [-27, 27.8], [-27, -18.8]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.8 || bz === -38.6;
+      redB.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 6; i++) { planterSpots.push([-44.6, 31 - i * 11]); planterSpots.push([-37.4, 27 - i * 11]); }
+    for (let i = 0; i < 4; i++) planterSpots.push([-24.5, 24 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      darkB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallBlue, new THREE.MeshToonMaterial({ color: 0xd6e4f0, gradientMap: grad }));
+    addB(wallSand, new THREE.MeshToonMaterial({ color: 0xf0e2c8, gradientMap: grad }));
+    addB(wallMint, new THREE.MeshToonMaterial({ color: 0xd8efe0, gradientMap: grad }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x2f3a45, gradientMap: grad }));
+    addB(whiteB, new THREE.MeshToonMaterial({ color: 0xfffdf7, gradientMap: grad }));
+    addB(glassB, new THREE.MeshBasicMaterial({ color: 0xbfe6f2 }));
+    addB(neonTealB, new THREE.MeshBasicMaterial({ color: 0x00d2c8 }));
+    addB(neonPinkB, new THREE.MeshBasicMaterial({ color: 0xff4d8d }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xe6b95c, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x4e7d4a, gradientMap: grad }));
+    addB(mossB, new THREE.MeshToonMaterial({ color: 0x5d8a4e, gradientMap: grad }));
+    addB(redB, new THREE.MeshToonMaterial({ color: 0xc23b2e, gradientMap: grad }));
+    addB(steelB, new THREE.MeshToonMaterial({ color: 0x8d93a6, gradientMap: grad }));
+    addB(stoneB, new THREE.MeshToonMaterial({ color: 0x9aa0a8, gradientMap: grad }));
+
+    // Street trees (instanced, two canopy tones via color).
+    const treeSpots = [];
+    for (let i = 0; i < 5; i++) { treeSpots.push([-44.8, 26 - i * 13]); treeSpots.push([-37.2, 19 - i * 13]); }
+    treeSpots.push([-39, 37], [-52, -36], [-39, -36], [-20, 27]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.5, 0, 0.17, 0.26, 3.0, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 4.1, 0, 1.8, 1.3, 1.8, 9, 6);
+    canopyB.ellipsoid(0.95, 3.5, 0.4, 1.05, 0.82, 1.05, 7, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x5c4632, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), treeSpots.length);
+    const colTmp = new THREE.Color();
+    const canopyCols = [0x4a7c59, 0x5d9054, 0xf2a7bb, 0x4e7d4a];
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(canopyCols[i % canopyCols.length]);
+      canopies.setColorAt(i, colTmp);
+      colliders.push({ x: tx, z: tz, r: 0.58 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    // Neon street lamps (instanced poles + warm bulbs).
+    const lampSpots = [];
+    for (let i = 0; i < 6; i++) { lampSpots.push([-43.8, 34 - i * 12]); lampSpots.push([-38.2, 28 - i * 12]); }
+    lampSpots.push([-24, 27.6], [-24, -18.6], [-54, 37.8], [-54, 32.2]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.6, 0, 0.09, 0.14, 3.2, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x4b4257, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 3.35, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.4 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Lantern rows strung across the market lane.
+    const lanternSpots = [];
+    for (const lz of [30, 18, 6, -6, -18, -34]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([-44.2 + i * 1.65, 4.5 - Math.abs(i - 2) * 0.2, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(makeChochinGeo(0.32, 0.15, 0.68, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xc8f4ec }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual district signs (no real shop names).
+    const signs = [
+      { x: -45.9, z: 5, ry: Math.PI / 2, title: 'くろもん市場', sub: 'KUROMON MARKET · 海鮮', bg: '#0c2329', fg: '#5eead4', bd: '#00d2c8' },
+      { x: -36.9, z: 2, ry: -Math.PI / 2, title: '法善寺横丁', sub: 'HOZENJI YOKOCHO', bg: '#14261a', fg: '#a7f3c8', bd: '#4ade80' },
+      { x: -41, z: 39.6, ry: 0, title: '三角公園', sub: 'SANKAKU PARK · アメ村', bg: '#2b0d1f', fg: '#f9a8d4', bd: '#ff4d8d' }
+    ];
+    for (const sg of signs) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      drawSignCell(ctx, 0, 0, 512, 128, sg.title, sg.sub, sg.bg, sg.fg, sg.bd, 44, 24);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.0, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
   function buildOsakaNpcs(group, grad) {
     const G = getCharGeo();
     const nN = OSAKA_NPCS.length;
@@ -3863,9 +4144,12 @@
           { x: 48.5, z: -34.5, scale: 1, rotY: -0.7 }] },
       { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
         mounts: [{ x: 52.5, z: -30.5, scale: 1, rotY: Math.PI },
-          { x: 29, z: 23.5, scale: 1, rotY: 0 }] },
+          { x: 29, z: 23.5, scale: 1, rotY: 0 },
+          { x: -52.5, z: 30.2, scale: 1, rotY: -0.5 }] },
       { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
-        mounts: [{ x: 54, z: -34, scale: 1, rotY: -0.6 }] }
+        mounts: [{ x: 54, z: -34, scale: 1, rotY: -0.6 },
+          { x: -54, z: -34, scale: 1, rotY: 0.6 },
+          { x: -52.5, z: -30.5, scale: 1, rotY: 0 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
@@ -3908,7 +4192,14 @@
       // (counter at x=-8.6,z=43.2 was 11.4m from the nearest route)
       { ax: -11.4, az: 34, bx: -11.4, bz: 41.5, outfit: 0x0ea5e9, hair: 0x27272a, speed: 1.24 },
       { ax: -5.8, az: 41.5, bx: -5.8, bz: 34, outfit: 0xf43f5e, hair: 0x3b271c, speed: 1.28 },
-      { ax: -5.0, az: 44, bx: 5.0, bz: 44, outfit: 0x84cc16, hair: 0x1f1924, speed: 1.22 }
+      { ax: -5.0, az: 44, bx: 5.0, bz: 44, outfit: 0x84cc16, hair: 0x1f1924, speed: 1.22 },
+      // Cycle 458: Kuromon lane / connector / bridge strollers
+      { ax: -43.6, az: 36, bx: -43.6, bz: -36, outfit: 0x0ea5e9, hair: 0x1c1917, speed: 1.26 },
+      { ax: -38.6, az: -35, bx: -38.6, bz: 35, outfit: 0xf43f5e, hair: 0x3b271c, speed: 1.3 },
+      { ax: -41.2, az: 22, bx: -41.2, bz: -18, outfit: 0x14b8a6, hair: 0x27272a, speed: 1.24 },
+      { ax: -18, az: 25.8, bx: -42, bz: 25.8, outfit: 0xf59e0b, hair: 0x1e293b, speed: 1.22 },
+      { ax: -42, az: -15.4, bx: -18, bz: -15.4, outfit: 0xec4899, hair: 0x292524, speed: 1.2 },
+      { ax: -41.2, az: -20, bx: -41.2, bz: -34, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.18 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -4076,13 +4367,14 @@
     buildCanalNeonAndCastle(group, grad, env);
     flushOsakaEnvContext(group, env);
     buildShinsekaiDistrict(group, grad); // cycle 373 east expansion
+    buildKuromonDistrict(group, grad); // cycle 458 west expansion
 
     // 3. Drifting neon pink/teal/orange festival sparkles (84 particles <= 110 budget)
     const pCount = 84;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = 13 + (Math.random() - 0.5) * 78; // cycle 373: spread over Shinsekai too
+      pPos[i * 3] = (Math.random() - 0.5) * 104; // cycle 458: spread over both districts
       pPos[i * 3 + 1] = 0.8 + Math.random() * 9.0;
       pPos[i * 3 + 2] = -46 + Math.random() * 92;
     }
@@ -4771,7 +5063,9 @@
         })),
         ...[25, 15, 5, -5, -15, -25].map((z) => ({ x: 49.2, z, w: 6.4, d: 8.6, color: 'rgba(255, 179, 71, 0.78)' })),
         ...[12, 2, -8].map((z) => ({ x: 33.8, z, w: 6.4, d: 8.6, color: 'rgba(255, 179, 71, 0.78)' })),
-        { x: 50, z: 35, w: 6.2, d: 6.2, color: '#f59e0b' }
+        { x: 50, z: 35, w: 6.2, d: 6.2, color: '#f59e0b' },
+        ...[25, 15, 5, -5, -15, -25].map((z) => ({ x: -49.2, z, w: 6.4, d: 8.6, color: 'rgba(94, 234, 212, 0.78)' })),
+        ...[12, 2, -8].map((z) => ({ x: -33.8, z, w: 6.4, d: 8.6, color: 'rgba(94, 234, 212, 0.78)' }))
       ],
       landmarks: [
         { x: OSAKA_CASTLE_POS.x, z: OSAKA_CASTLE_POS.z, label: '오사카성 전망', kind: 'landmark', color: '#f59e0b' },
@@ -4780,6 +5074,9 @@
         { x: ARCADE_ARCH_POS.x, z: ARCADE_ARCH_POS.z, label: '도톤보리 아케이드', kind: 'landmark', color: '#f97316' },
         { x: SHINSEKAI_POS.x, z: SHINSEKAI_POS.z, label: '신세카이 장장요코초', kind: 'landmark', color: '#ffb347' },
         { x: TSUTENKAKU_POS.x, z: TSUTENKAKU_POS.z, label: '츠텐카쿠 전망탑', kind: 'landmark', color: '#f59e0b' },
+        { x: KUROMON_POS.x, z: KUROMON_POS.z, label: '구로몬 시장 골목', kind: 'landmark', color: '#5eead4' },
+        { x: HOZENJI_POS.x, z: HOZENJI_POS.z, label: '호젠지 요코초', kind: 'landmark', color: '#4ade80' },
+        { x: SANKAKU_POS.x, z: SANKAKU_POS.z, label: '아메리카무라 삼각공원', kind: 'landmark', color: '#f472b6' },
         ...portals.filter((p) => p.id !== 'enter_dotonbori_dungeon').map((p) => ({
           x: p.x, z: p.z,
           label: p.id === 'return_kyoto_hankyu' ? '교토행 한큐·게이한'
@@ -4844,7 +5141,10 @@
         neonWall: { ...NEON_WALL_POS },
         osakaCastle: { ...OSAKA_CASTLE_POS },
         shinsekai: { ...SHINSEKAI_POS },
-        tsutenkaku: { ...TSUTENKAKU_POS }
+        tsutenkaku: { ...TSUTENKAKU_POS },
+        kuromon: { ...KUROMON_POS },
+        hozenji: { ...HOZENJI_POS },
+        sankaku: { ...SANKAKU_POS }
       },
       shops: OSAKA_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
       foodShopIds: ['os_takoyaki_shop', 'os_okonomiyaki_shop', 'os_kushikatsu_shop'],
