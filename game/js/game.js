@@ -4320,11 +4320,12 @@
     if (d.kind === 'chest') {
       const special = !!d.special;
       return {
-        show: true, kind: d.kind, special, grand: special,
+        show: true, kind: d.kind, special, grand: true, applause: true,
+        bursts: special ? 4 : 3, confetti: special ? 72 : 48,
         color: special ? '#e9b44c' : '#ffd166',
-        circleSize: special ? 4.4 : 3.8,
-        roseSize: special ? 1.35 : 1.15,
-        arrowRain: special
+        circleSize: special ? 6.0 : 5.2,
+        roseSize: special ? 1.9 : 1.6,
+        arrowRain: true
       };
     }
     if (d.kind === 'shrine') {
@@ -4336,7 +4337,47 @@
     return { show: false, arrowRain: false };
   }
   let pendingDungeonRewardVfx = null;
-  function spawnDungeonRewardVfx(plan) { spawnMomentVfx(plan, 'dungeon-reward'); }
+  function spawnChestApplauseOverlay(plan) {
+    // Cycle 418 (user feedback): unmistakable applause moment --
+    // big clapping badge + gold confetti rain (reuses cycle 181
+    // quiz-celebration CSS), pointer-transparent, auto-removed.
+    try {
+      const old = document.querySelector('.chest-applause');
+      if (old) old.remove();
+      const wrap = document.createElement('div');
+      wrap.className = 'quiz-celebration chest-applause';
+      wrap.setAttribute('aria-hidden', 'true');
+      const badge = document.createElement('div');
+      badge.className = 'quiz-celebration-badge chest-applause-badge';
+      badge.textContent = plan.special ? '👏👏👏 짝짝짝! 특별 보물상자!' : '👏👏👏 짝짝짝! 보물상자 개봉!';
+      wrap.appendChild(badge);
+      const colors = ['#e9b44c', '#ffd166', '#ff8fab', '#2ec4b6', '#fff3c4'];
+      for (let i = 0; i < (plan.confetti || 48); i++) {
+        const piece = document.createElement('span');
+        piece.className = 'quiz-confetti-piece';
+        piece.style.background = colors[i % colors.length];
+        piece.style.setProperty('--cx', `${(Math.random() * 2 - 1) * 46}vw`);
+        piece.style.setProperty('--cy', `${(Math.random() * 2 - 0.6) * 52}vh`);
+        piece.style.setProperty('--cr', `${Math.random() * 720 - 360}deg`);
+        piece.style.animationDelay = `${Math.random() * 0.35}s`;
+        wrap.appendChild(piece);
+      }
+      document.body.appendChild(wrap);
+      setTimeout(() => wrap.remove(), 2100);
+    } catch (e) { /* overlay is decoration only */ }
+  }
+  function spawnDungeonRewardVfx(plan) {
+    spawnMomentVfx(plan, 'dungeon-reward');
+    if (!plan || !plan.applause) return;
+    spawnChestApplauseOverlay(plan);
+    haptic([60, 40, 60, 40, 120]);
+    // Repeated celebration bursts around the player so the moment
+    // reads even if the first burst is behind the toast.
+    const bursts = plan.bursts || 3;
+    for (let i = 1; i < bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'dungeon-reward-' + i), i * 380);
+    }
+  }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -9433,7 +9474,7 @@
           }
           const mainMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[mainItem];
           const bonusMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[bonusItem];
-          Sound.levelUp();
+          if (Sound.chestOpen) Sound.chestOpen(!!it.special); else Sound.levelUp();
           showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · ${(mainMeta && mainMeta.nameJa) || '言霊石'}${it.special ? ` · ${(bonusMeta && bonusMeta.nameJa) || '回復薬'}` : ''} 획득!`);
           window.dispatchEvent(new CustomEvent('kotoba:dungeon-reward', {
             detail: { kind: 'chest', special: !!it.special }

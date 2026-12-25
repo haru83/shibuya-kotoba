@@ -19,11 +19,14 @@ assert.equal(special.color, '#e9b44c');
 // Plain chest: warm amber, no arrow rain, smaller than special.
 const plain = plan({ kind: 'chest' });
 assert.equal(plain.show, true);
-assert.equal(plain.grand, false);
-assert.equal(plain.arrowRain, false);
+assert.equal(plain.grand, true);
+assert.equal(plain.arrowRain, true);
+assert.equal(plain.applause, true);
+assert.ok(plain.confetti >= 48 && special.confetti > plain.confetti);
+assert.ok(plain.bursts >= 3 && special.bursts > plain.bursts);
 assert.equal(plain.color, '#ffd166');
 assert.ok(plain.circleSize < special.circleSize, 'plain smaller than special');
-assert.equal(plan({ kind: 'chest', special: false }).grand, false);
+assert.equal(plan({ kind: 'chest', special: false }).applause, true);
 // Shrine blessing: teal heal, no arrow rain.
 const shrine = plan({ kind: 'shrine' });
 assert.equal(shrine.show, true);

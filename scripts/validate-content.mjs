@@ -10763,6 +10763,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 417 dungeon-reward VFX checked');
 }
 
+// Cycle 418: chest applause VFX + chest-open sound (user feedback).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  for (const token of ['spawnChestApplauseOverlay', 'chest-applause-badge', 'Sound.chestOpen(!!it.special)']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 418 chest applause missing: ${token}`);
+  }
+  for (const token of ['function chestApplausePlan(special)', 'function chestOpenSound(special)', 'chestOpen: chestOpenSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 418 chest sound missing: ${token}`);
+  }
+  console.log('cycle 418 chest applause checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

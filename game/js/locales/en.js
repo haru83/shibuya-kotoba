@@ -2707,6 +2707,8 @@ window.KotobaLocales.en = {
 "보물 추적자": "Treasure Tracker",
 "보물상자": "Treasure Chest",
 "보물상자 개봉! +¥": "Treasure chest opened! +¥",
+"👏👏👏 짝짝짝! 특별 보물상자!": "👏👏👏 Bravo! Special treasure chest!",
+"👏👏👏 짝짝짝! 보물상자 개봉!": "👏👏👏 Bravo! Treasure chest opened!",
 "보물상자 개봉! +¥${yenBonus.toLocaleString()} · 言霊石${it.special ? ' · 回復薬' : ''} 획득!": "Treasure chest opened! +¥${yenBonus.toLocaleString()} · 言霊石${it.special ? ' · 回復薬' : ''} obtained!",
 "보물상자 퀴즈": "Treasure Chest Quiz",
 "보물층": "Treasure Floor",

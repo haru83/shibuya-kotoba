@@ -792,6 +792,55 @@
     g.gain.linearRampToValueAtTime(0.045 * sfxVol, c.currentTime + 1.2);
   }
 
+  /*CHEST-APPLAUSE-CORE-START*/
+  function chestApplausePlan(special) {
+    return special
+      ? { claps: 34, durationMs: 1900, coins: 10, creakMs: 420 }
+      : { claps: 24, durationMs: 1500, coins: 7, creakMs: 340 };
+  }
+  /*CHEST-APPLAUSE-CORE-END*/
+  // Cycle 418 (user feedback): synthesized applause = many short
+  // band-passed noise bursts with random timing/pitch, like a crowd
+  // clapping. No audio asset needed; respects enabled/hidden/sfx.
+  function noiseBurst(delayMs, freq, vol, durMs) {
+    const c = ensureCtx();
+    if (!c || !enabled || isDocumentHidden()) return;
+    const start = c.currentTime + Math.max(0, delayMs) / 1000;
+    const len = Math.max(1, Math.floor(c.sampleRate * durMs / 1000));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const filt = c.createBiquadFilter(); filt.type = 'bandpass';
+    filt.frequency.value = freq; filt.Q.value = 1.1;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(vol, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + durMs / 1000);
+    src.connect(filt); filt.connect(gain); gain.connect(sfxGain || c.destination);
+    src.start(start); src.stop(start + durMs / 1000 + 0.02);
+  }
+  function chestOpenSound(special) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = chestApplausePlan(special);
+    // Latch click + wooden lid creak + thud.
+    noiseBurst(0, 2600, 0.22, 45);
+    tone(190, 85, plan.creakMs / 1000, 'sawtooth', 0.07);
+    setTimeout(() => tone(120, 55, 0.16, 'square', 0.16), 120);
+    // Coin sparkle arpeggio.
+    const scale = [1046, 1318, 1568, 2093, 2637, 3136, 2093, 2637, 3136, 4186];
+    for (let i = 0; i < plan.coins; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.18, 'triangle', 0.13), 180 + i * 75);
+    }
+    // Crowd applause: dense claps swelling then tapering.
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 150 + (plan.durationMs - 300) * Math.pow(Math.random(), 0.8);
+      const swell = Math.sin(Math.PI * Math.min(1, t / plan.durationMs));
+      noiseBurst(t, 1100 + Math.random() * 1600, 0.10 + 0.16 * swell, 55 + Math.random() * 45);
+    }
+    // Final cheer chord.
+    [523, 659, 784, 1046].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.10), plan.durationMs - 250));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -831,6 +880,8 @@
     _voiceWatchdogAction: voiceWatchdogAction,
     _bgmScheduleDecision: bgmScheduleDecision,
     _sfxToneDecision: sfxToneDecision,
+    _chestApplausePlan: chestApplausePlan,
+    chestOpen: chestOpenSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
