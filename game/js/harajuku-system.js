@@ -5776,7 +5776,21 @@
       { ax: -20, az: 36.5, bx: -6, bz: 36.5, outfit: 0xf59e0b, hair: 0x292524, speed: 1.22 },
       { ax: 6, az: 36.8, bx: 24, bz: 36.8, outfit: 0x8b5cf6, hair: 0x111827, speed: 1.3 },
       { ax: -10.8, az: -36, bx: -10.8, bz: -51, outfit: 0x0f766e, hair: 0x334155, speed: 1.08 },
-      { ax: 16.6, az: -15, bx: 16.6, bz: -27, outfit: 0xdb2777, hair: 0x5c3a21, speed: 1.26 }
+      { ax: 16.6, az: -15, bx: 16.6, bz: -27, outfit: 0xdb2777, hair: 0x5c3a21, speed: 1.26 },
+      // Cycle 534 (G2/G3): Harajuku again had the fewest village
+      // pedestrians (27 vs 29-31 elsewhere). Measured nearest-route
+      // distance: shrine courtyard east edge 5.1m and west edge
+      // 5.4m, south promenade north-west edge 6.0m and south-west
+      // edge 5.0m, Cat Street connector far edges 2.7m. Six lanes
+      // reuse the instanced pools, so draw calls are unchanged.
+      // Lanes clear the ema/omikuji colliders, temizuya, guardian
+      // camphor trees, accent keyaki trees and Cat Street shops.
+      { ax: 6.6, az: -36, bx: 6.6, bz: -51, outfit: 0xbe185d, hair: 0x1c1917, speed: 1.08 },
+      { ax: -17.2, az: -36, bx: -17.2, bz: -46, outfit: 0x0284c7, hair: 0x3b271c, speed: 1.06 },
+      { ax: -18, az: 30.5, bx: -8, bz: 30.5, outfit: 0x65a30d, hair: 0x27272a, speed: 1.24 },
+      { ax: 6, az: 41.5, bx: -18, bz: 41.5, outfit: 0xec4899, hair: 0x1e293b, speed: 1.22 },
+      { ax: 28, az: 41.2, bx: 48, bz: 41.2, outfit: 0x0f766e, hair: 0x292524, speed: 1.3 },
+      { ax: 45.5, az: -33.2, bx: 39.5, bz: -33.2, outfit: 0xf59e0b, hair: 0x451a03, speed: 1.26 }
     ];
     const nP = routes.length; // 11
     const legMat = Toon.toonMat(0x475569);

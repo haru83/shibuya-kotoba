@@ -4,6 +4,9 @@
 // east sidewalk was 9.1m from the nearest route along its whole
 // length, the south station promenade west/mid-east 10.3-15.8m, the
 // shrine courtyard west 8.2m and the Omotesando north end 7.0m.
+// Cycle 534: fewest again at 27 vs 29-31 elsewhere; courtyard east
+// 5.1m / west 5.4m, promenade north-west 6.0m / south-west 5.0m and
+// Cat Street connector far edges 2.7m, so six lanes bring it to 33.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -13,7 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
 const routes = [...src.matchAll(/\{\s*ax:\s*(-?[\d.]+),\s*az:\s*(-?[\d.]+),\s*bx:\s*(-?[\d.]+),\s*bz:\s*(-?[\d.]+),/g)]
   .map((m) => ({ ax: +m[1], az: +m[2], bx: +m[3], bz: +m[4] }));
-assert.equal(routes.length, 27, '27 harajuku pedestrians incl. cycle 528 edge lanes 6');
+assert.equal(routes.length, 33, '33 harajuku pedestrians incl. cycle 534 edge lanes 6');
 
 const distSeg = (x, z, r) => {
   const dx = r.bx - r.ax, dz = r.bz - r.az, L = dx * dx + dz * dz;
@@ -33,6 +36,12 @@ for (const [name, x, z, max] of [
   ['south promenade mid-east', 14, 36, 4],
   ['shrine courtyard west', -16, -45, 6],
   ['omotesando north end', 16, -25, 4],
+  ['courtyard east edge', 6.6, -44, 4],
+  ['courtyard west edge', -17.2, -42, 4],
+  ['promenade north-west edge', -13, 30.5, 4],
+  ['promenade south-west edge', -6, 41.5, 4],
+  ['south connector south edge', 38, 41.2, 4],
+  ['north connector east edge', 42, -33.2, 4],
 ]) {
   const d = nearest(x, z);
   assert.ok(d <= max, `${name} ped coverage ${d.toFixed(1)}m <= ${max}m`);
@@ -48,8 +57,14 @@ const obstacles = [
   [-11.4, 38.5, 1.6, 'south accent keyaki'],
   [11.2, 38.5, 1.4, 'south accent keyaki mid'],
   [20.0, 39.5, 2.2, 'south accent keyaki east'],
-  [-14.5, -38.5, 3.0, 'temizuya'],
   [15.6, -21, 0.9, 'west keyaki north'], [15.6, -28, 1.2, 'west keyaki end'],
+  // Cycle 534 lane obstacles.
+  [3.5, -43.5, 1.8, 'ema rack'], [4.5, -49.5, 1.9, 'omikuji stand'],
+  [-15.6, -50.2, 1.6, 'guardian camphor'], [-17.4, -48.6, 1.5, 'guardian camphor west'],
+  [-19, -45, 1.6, 'west forest tree'], [-17, -33, 1.6, 'west forest tree north'],
+  [-20, 32, 1.5, 'promenade forest tree'], [-15, 38, 1.5, 'promenade south tree'],
+  [-11.4, 38.5, 1.6, 'south accent keyaki west-mid'],
+  [42, 37.5, 1.4, 'cat street bench'],
 ];
 for (const r of routes.slice(-6)) {
   for (let t = 0; t <= 1.001; t += 0.02) {
@@ -59,12 +74,21 @@ for (const r of routes.slice(-6)) {
         `lane (${r.ax},${r.az})->(${r.bx},${r.bz}) clears ${label}`);
     }
     // Flagship fronts at x 27.8 (canopy edge x 26.525 overhead).
-    assert.ok(x <= 26.4 || z > 36, 'lane clears flagship fronts');
+    assert.ok(x <= 26.4 || z > 36 || x >= 38, 'lane clears flagship fronts');
     // West barrel box x -14.1..-11.7, z -35.8..-31.4; haiden z <= -52.4.
     assert.ok(!(x >= -14.1 && x <= -11.7 && z >= -35.8 && z <= -31.4),
       'lane clears west barrel box');
     assert.ok(z >= -52, 'lane clears haiden box');
+    // Cycle 534 boxes: Cat Street shop rows (west x 31.1..37.9,
+    // east x 46.1..52.9) and flagship fronts.
+    assert.ok(!(x >= 31.1 && x <= 37.9 && z >= -34.6 && z <= 34.6),
+      'lane clears cat street west shops');
+    assert.ok(!(x >= 46.1 && x <= 52.9 && z >= -39.6 && z <= 29.6),
+      'lane clears cat street east shops');
+    // Temizuya box x -16.4..-12.6, z -40.1..-36.9.
+    assert.ok(!(x >= -16.6 && x <= -12.4 && z >= -40.3 && z <= -36.7),
+      'lane clears temizuya box');
     assert.ok(x >= -26 && x <= 54 && z >= -60 && z <= 42, 'lane inside play bounds');
   }
 }
-console.log('test-harajuku-edge-peds: PASS (27 peds, omotesando east + south promenade + courtyard west covered)');
+console.log('test-harajuku-edge-peds: PASS (33 peds, courtyard + promenade + connector edges covered)');

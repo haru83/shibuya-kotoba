@@ -21,7 +21,7 @@ const distSeg = (x, z, r) => {
 };
 const nearest = (x, z) => Math.min(...routes.map((r) => distSeg(x, z, r)));
 
-assert.equal(routes.length, 27, '27 harajuku pedestrians incl. Meiji pilgrims 4 + edge lanes 6');
+assert.equal(routes.length, 33, '33 harajuku pedestrians incl. Meiji pilgrims 4 + edge lanes 6');
 const landmarks = {
   dungeon: [-12, -22], torii: [-6, -30], temizuya: [-14.5, -38.5],
   ema: [3.5, -43.5], omikuji: [4.5, -49.5], haiden: [-6, -52],
