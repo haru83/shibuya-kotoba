@@ -4,6 +4,13 @@
 window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
 "자세히": "Details",
+"해금 필요": "Unlock needed",
+"시부야 모험 길드": "Shibuya Adventure Guild",
+"요요기 공원 숲길": "Yoyogi Park Forest Path",
+"시부야 지하 미궁 (20층)": "Shibuya Underground Labyrinth (20F)",
+"시부야 지도 · NPC GPS": "Shibuya Map · NPC GPS",
+"시부야 시작의 마을": "Shibuya Starting Town",
+"봉인 정화": "Seal Purge",
 "\n              <div class=\"rpg-card mobdex-card missing\">\n                <div class=\"rpg-card-head\"><strong>？？？</strong><span class=\"mini-tag\">미등록</span></div>\n                <div class=\"card-ex\">서식 힌트: ${Study.escapeHtml(habitat(m))} — 처치하면 도감에 등록돼요.</div>\n                <div class=\"rpg-btn-row mobdex-actions\">${actions}</div>\n              </div>": "\n              <div class=\"rpg-card mobdex-card missing\">\n                <div class=\"rpg-card-head\"><strong>？？？</strong><span class=\"mini-tag\">Not Registered</span></div>\n                <div class=\"card-ex\">Habitat hint: ${Study.escapeHtml(habitat(m))} — defeat it to register it in the Codex.</div>\n                <div class=\"rpg-btn-row mobdex-actions\">${actions}</div>\n              </div>",
 "\n            ${collapsibleGuideHtml('flame', '버프 안내', 'buff-guide-summary', ": "\n            ${collapsibleGuideHtml('flame', 'Buff Guide', 'buff-guide-summary', ",
 "\n            ${collapsibleGuideHtml('flame', '회복 안내', 'recovery-guide-summary', ": "\n            ${collapsibleGuideHtml('flame', 'Recovery Guide', 'recovery-guide-summary', ",

@@ -1910,6 +1910,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 503 setting rows checked');
 }
 
+// Cycle 504 (user feedback, UI overhaul stage 14): home fast-travel
+// one-line rows, ruby village names, WOTD example ruby.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['travel-btn travel-line',
+    '<ruby>浅草<rt>あさくさ</rt></ruby>',
+    "'빠른 이동' : '해금 필요'",
+    '<div class="card-ex">${quizTextHtml(wotd.exampleJa)}</div>']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 504 home travel lines missing: ${token}`);
+  }
+  for (const gone of ['NPC 퀘스트 수주, 카타나 강화',
+    '스타듀밸리식 층별 채굴']) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 504 description card must stay removed: ${gone}`);
+  }
+  console.log('cycle 504 home travel lines checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

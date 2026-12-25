@@ -2387,7 +2387,8 @@
         </div>
         <div class="card-jp" style="margin-top:4px">${Study.buildRubyHtml(wotd.word, wotd.reading, p.pitchAccentOn)}</div>
         <div class="card-kr">${Study.escapeHtml(wotd.meaning)}</div>
-        <div class="card-ex">${Study.escapeHtml(wotd.exampleJa)} (${Study.escapeHtml(wotd.exampleKo)})</div>
+        <div class="card-ex">${quizTextHtml(wotd.exampleJa)}</div>
+        <div class="card-ex">${Study.escapeHtml(wotd.exampleKo)}</div>
         <button type="button" id="btn-wotd-srs" class="mini-pill-btn" style="margin-top:6px">+ FSRS 복습 덱에 추가</button>
       </div>
     ` : '';
@@ -2441,18 +2442,18 @@
 
       <div class="phone-section-label">${ico('sword')} 액션 RPG 모험 · 필드 & 20층 미궁</div>
       <div class="travel-grid">
-        <button type="button" class="travel-btn" data-travel="rpg-hub"><strong>${ico('sword')} 시부야 모험 길드 (퀘스트 · 가방 · 대장간)</strong><span>NPC 퀘스트 수주, 카타나 강화, 라멘 버프 & 포션 관리</span></button>
-        <button type="button" class="travel-btn" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span>약초·버섯·벚꽃잎 채집, 초급 몹 전투 & 신사 던전 입구</span></button>
-        <button type="button" class="travel-btn" data-travel="asakusa"><strong>${ico('compass')} 浅草・雷門 (아사쿠사 전통 거리)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa') ? '긴자선 전철 빠른 이동 · 가미나리몬 · 나카미세 · 스카이트리' : '시부야역 긴자선 매표기에서 전철표 퀘스트 완료 시 해금'}</span></button>
-        <button type="button" class="travel-btn" data-travel="kyoto"><strong>${ico('compass')} 京都・祇園 (교토 전통 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto') ? '신칸센 노조미 빠른 이동 · 기온 마치야 · 후시미 도리이 · 대나무 숲' : '시부야역 신칸센 매표기에서 표 사기 퀴즈 완료 시 해금'}</span></button>
-        <button type="button" class="travel-btn" data-travel="osaka"><strong>${ico('compass')} 大阪・道頓堀 (오사카 도톤보리 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('osaka') ? '한큐·신칸센 빠른 이동 · 도톤보리 운하 · 타코야키 · 간사이벤' : '교토역 한큐·게이한 매표기에서 표 사기 퀴즈 완료 시 해금'}</span></button>
-        <button type="button" class="travel-btn" data-travel="okinawa"><strong>${ico('compass')} 沖縄・国際通り (오키나와 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('okinawa') ? '항공편 빠른 이동 · 국제거리 · 슈리성 붉은 문 · 해변 · 산호 동굴' : '오사카역 공항 카운터에서 비행기 표 사기 퀴즈 완료 시 해금'}</span></button>
-        <button type="button" class="travel-btn" data-travel="sapporo"><strong>${ico('compass')} 札幌・大通公園 (삿포로 눈 마을)</strong><span>${Study.isZoneUnlocked && Study.isZoneUnlocked('sapporo') ? '항공편 빠른 이동 · 오도리 눈 축제 · TV타워 · 스스키노 · 빙설 회랑' : '오키나와 나하 공항 카운터에서 삿포로행 비행기 표 사기 퀴즈 완료 시 해금'}</span></button>
-        <button type="button" class="travel-btn" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층 던전 엘리베이터)</strong><span>스타듀밸리식 층별 채굴·보물상자·몬스터 22종 (보스 2종 포함)</span></button>
-        <button type="button" class="travel-btn" data-travel="combat"><strong>${ico('sword')} 스크램블 전투 아레나 (모지바케 4체)</strong><span>속성 약점을 노려 정화 · 오늘 전액 보상 4체까지, 이후 연습 보상</span></button>
-        <button type="button" class="travel-btn" data-travel="fullmap"><strong>${ico('compass')} 시부야 실제 지도 · 61명 NPC GPS</strong><span>OSM 3D 시부야에서 원하는 성우 NPC 찾기 및 길안내</span></button>
-        <button type="button" class="travel-btn" data-travel="world"><strong>${ico('city')} 시부야 시작의 마을 복귀</strong><span>15개 상점 · 하치코 퀘스트 게시판 · 자유 탐험</span></button>
-        <button type="button" class="travel-btn" data-travel="purge"><strong>${ico('ban')} 渋谷駅 [閉] 봉인 (1P 파괴)</strong><span>1인칭 3D 복셀 물리 파괴</span></button>
+        <button type="button" class="travel-btn travel-line" data-travel="rpg-hub"><strong>${ico('sword')} 시부야 모험 길드</strong>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="outskirts"><strong>${ico('map')} 요요기 공원 숲길</strong>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="asakusa"><strong>${ico('compass')} <ruby>浅草<rt>あさくさ</rt></ruby>・<ruby>雷門<rt>かみなりもん</rt></ruby> 아사쿠사</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="kyoto"><strong>${ico('compass')} <ruby>京都<rt>きょうと</rt></ruby>・<ruby>祇園<rt>ぎおん</rt></ruby> 교토</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="osaka"><strong>${ico('compass')} <ruby>大阪<rt>おおさか</rt></ruby>・<ruby>道頓堀<rt>どうとんぼり</rt></ruby> 오사카</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('osaka') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="okinawa"><strong>${ico('compass')} <ruby>沖縄<rt>おきなわ</rt></ruby>・<ruby>国際通り<rt>こくさいどおり</rt></ruby> 오키나와</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('okinawa') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="sapporo"><strong>${ico('compass')} <ruby>札幌<rt>さっぽろ</rt></ruby>・<ruby>大通公園<rt>おおどおりこうえん</rt></ruby> 삿포로</strong><span class="mini-tag">${Study.isZoneUnlocked && Study.isZoneUnlocked('sapporo') ? '빠른 이동' : '해금 필요'}</span>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="dungeon"><strong>${ico('flame')} 시부야 지하 미궁 (20층)</strong>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="combat"><strong>${ico('sword')} 스크램블 전투 아레나</strong>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="fullmap"><strong>${ico('compass')} 시부야 지도 · NPC GPS</strong>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="world"><strong>${ico('city')} 시부야 시작의 마을</strong>${ico('chevron')}</button>
+        <button type="button" class="travel-btn travel-line" data-travel="purge"><strong>${ico('ban')} <ruby>渋谷駅<rt>しぶやえき</rt></ruby> 봉인 정화</strong>${ico('chevron')}</button>
       </div>
     `;
 
