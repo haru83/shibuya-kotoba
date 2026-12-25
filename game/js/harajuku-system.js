@@ -993,9 +993,9 @@
         'assets/audio/harajuku/hj_lesson_vintage_t3.mp3'
       ],
       dialogue: [
-        { speaker: '빈티지숍 직원', text: 'いらっしゃいませ。キャットストリートの古着屋です。', pronunciation: 'いらっしゃいませ。キャットストリートのふるぎやです。', translation: '어서 오세요. 캣스트리트의 빈티지 옷 가게입니다.' },
+        { speaker: '빈티지숍 직원', text: 'いらっしゃいませ。キャットストリートの古着のお店です。', pronunciation: 'いらっしゃいませ。キャットストリートのふるぎのおみせです。', translation: '어서 오세요. 캣스트리트의 빈티지 옷 가게입니다.' },
         { speaker: '손님', text: 'このジャケット、試着してもよろしいですか？', pronunciation: 'このジャケット、しちゃくしてもよろしいですか？', translation: '이 재킷, 입어 봐도 될까요?' },
-        { speaker: '빈티지숍 직원', text: 'どうぞ。試着室は奥にございます。', pronunciation: 'どうぞ。しちゃくしつはおくにございます。', translation: '그러세요. 피팅룸은 안쪽에 있습니다.' }
+        { speaker: '빈티지숍 직원', text: 'どうぞ。試着ルームは奥にございます。', pronunciation: 'どうぞ。しちゃくルームはおくにございます。', translation: '그러세요. 피팅룸은 안쪽에 있습니다.' }
       ],
       grammarPoints: [
         { rule: '試着してもよろしいですか', explanation: '「試着する」는 옷을 입어 본다는 뜻이고, 「〜てもよろしいですか」는 정중하게 허락을 구하는 표현입니다.' }
@@ -1051,7 +1051,7 @@
       dialogue: [
         { speaker: '네코마타', text: 'にゃあ。キャットストリートは私の縄張りだよ。', pronunciation: 'にゃあ。キャットストリートはわたしのなわばりだよ。', translation: '냐아. 캣스트리트는 내 영역이야.' },
         { speaker: '여행객', text: '通ってもいい？言葉を教えてくれたら嬉しいな。', pronunciation: 'とおってもいい？ことばをおしえてくれたらうれしいな。', translation: '지나가도 돼? 단어를 가르쳐 주면 기쁘겠어.' },
-        { speaker: '네코마타', text: 'いいよ。「路地」は細い道のことだにゃ。', pronunciation: 'いいよ。「ろじ」はほそいみちのことだにゃ。', translation: '좋아. 「路地」는 좁은 골목이라는 뜻이다냥.' }
+        { speaker: '네코마타', text: 'いいよ。「路地」は狭い道のことだにゃ。', pronunciation: 'いいよ。「ろじ」はせまいみちのことだにゃ。', translation: '좋아. 「路地」는 좁은 골목이라는 뜻이다냥.' }
       ],
       grammarPoints: [
         { rule: '路地 (ろじ)', explanation: '「路地」는 건물 사이의 좁은 골목길을 뜻합니다. 캣스트리트 같은 뒷골목 거리를 말할 때 씁니다.' }
@@ -1059,7 +1059,7 @@
       vocab: [
         { word: '路地', reading: 'ろじ', meaning: '골목' },
         { word: '縄張り', reading: 'なわばり', meaning: '영역, 세력권' },
-        { word: '細い', reading: 'ほそい', meaning: '좁다, 가늘다' }
+        { word: '狭い', reading: 'せまい', meaning: '좁다' }
       ],
       quiz: [
         { question: '좁은 골목을 뜻하는 단어는?', options: ['路地', '大通り', '広場', '橋'], answer: '路地', explanation: '「路地(ろじ)」는 좁은 골목입니다.' }
