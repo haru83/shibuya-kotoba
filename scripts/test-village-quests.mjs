@@ -86,4 +86,22 @@ assert.ok(questSrc.includes('function questMobDef'), 'mob name helper');
 assert.ok(questSrc.includes('getMonsterDef(mobId)'), 'dungeon mob fallback');
 assert.ok(questSrc.includes('questsDone: (prog ? prog.questsDone || 0 : 0) + 1'),
   'town questsDone increment');
+// Cycle 541 (user feedback): repeatable quests are exactly the 12
+// village side quests. Main + Shibuya side quests are one-time, so
+// getAvailableQuests/acceptQuest hide/refuse them after completion
+// (e.g. s1_pharmacy_deliver no longer reappears on the board).
+const repeatable = D.QUESTS.filter((q) => q.repeatable);
+assert.equal(repeatable.length, 12, 'only village quests repeatable');
+assert.ok(repeatable.every((q) => q.town), 'repeatable quests all village (town set)');
+for (const qid of ['s1_pharmacy_deliver', 's2_sakura_gather', 's3_bat_hunt',
+  's4_decode_keigo', 's5_find_fashion', 's6_deep_golem_hunt']) {
+  const q = D.QUESTS.find((x) => x.id === qid);
+  assert.ok(q && !q.repeatable, qid + ' one-time');
+}
+assert.ok(D.QUESTS.filter((q) => q.chain === 'main').every((q) => !q.repeatable),
+  'main quests one-time');
+assert.ok(questSrc.includes('if (!q.repeatable && state.completedQuests.includes(q.id)) return false;'),
+  'available list hides completed one-time quests');
+assert.ok(questSrc.includes("if (!def.repeatable && state.completedQuests.includes(qid)) return { ok: false, msg: '이미 완료한 퀘스트입니다.' };"),
+  'accept refuses completed one-time quests');
 console.log('test-village-quests: PASS');

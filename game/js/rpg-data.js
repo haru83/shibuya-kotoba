@@ -674,9 +674,12 @@
       rewards: { xp: 350, yen: 10000, stamps: 10, items: { kotodama_stone: 5 } }
     },
 
-    // --- SIDE & REPEATABLE QUESTS (All 5 Types!) ---
+    // --- SIDE QUESTS (All 5 Types!) ---
+    // Cycle 541 (user feedback): Shibuya side quests are one-time --
+    // once completed they leave the board for good. Only the village
+    // side quests below (town set) stay repeatable.
     {
-      id: 's1_pharmacy_deliver', chain: 'side', repeatable: true, type: 'deliver',
+      id: 's1_pharmacy_deliver', chain: 'side', repeatable: false, type: 'deliver',
       giverName: '시부야 약국', giverShopId: 'shop_pharmacy',
       title: '[배달] 도겐자카 클리닉에 처방 수첩 전달',
       jpPrompt: '「お薬手帳(おくすりてちょう)」を道玄坂クリニックの先生に渡してください。',
@@ -693,7 +696,7 @@
       rewards: { xp: 35, yen: 960, stamps: 2, items: { kaifuku_yaku: 1 } }
     },
     {
-      id: 's2_sakura_gather', chain: 'side', repeatable: true, type: 'gather',
+      id: 's2_sakura_gather', chain: 'side', repeatable: false, type: 'gather',
       giverName: '사쿠라 전통 료칸 여주인', giverShopId: 'shop_ryokan',
       title: '[수집] 봄맞이 벚꽃잎과 대나무 모으기',
       jpPrompt: '旅館の飾りに「桜の葉(さくらのは)」3枚と「竹(たけ)」2本をお願いできますか？',
@@ -705,7 +708,7 @@
       rewards: { xp: 45, yen: 1280, stamps: 2, items: { onigiri: 2 } }
     },
     {
-      id: 's3_bat_hunt', chain: 'side', repeatable: true, type: 'hunt',
+      id: 's3_bat_hunt', chain: 'side', repeatable: false, type: 'hunt',
       giverName: '코토바 도장 사범', giverShopId: 'shop_dojo',
       title: '[토벌] 가나 박쥐 & 요괴 너구리 소탕',
       jpPrompt: '仮名コウモリ3体と化け狸2体を浄化して、修行の成果を見せよ！',
@@ -716,7 +719,7 @@
       rewards: { xp: 60, yen: 1600, stamps: 3 }
     },
     {
-      id: 's4_decode_keigo', chain: 'side', repeatable: true, type: 'decode',
+      id: 's4_decode_keigo', chain: 'side', repeatable: false, type: 'decode',
       giverName: '히카리에 오피스 부장님', giverShopId: 'shop_hikarie',
       title: '[해독] 시부야 실전 회화 2회 완수',
       jpPrompt: '渋谷の街で2人のNPCと実戦会話(じっせんかいわ)を完了してください！',
@@ -737,7 +740,7 @@
       rewards: { xp: 45, yen: 1280, stamps: 2, items: { matcha_elixir: 1 } }
     },
     {
-      id: 's6_deep_golem_hunt', chain: 'side', repeatable: true, type: 'hunt',
+      id: 's6_deep_golem_hunt', chain: 'side', repeatable: false, type: 'hunt',
       giverName: '세이부 백화점 감정사', giverShopId: 'shop_seibu',
       title: '[토벌] 심층 한자 골렘 & 언령석 채굴',
       jpPrompt: '11階以降の「漢字ゴーレム」を2体倒し、「言霊石(ことだまいし)」を3個集めてください！',

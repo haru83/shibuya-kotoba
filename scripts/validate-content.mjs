@@ -11502,6 +11502,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 540 harajuku edge peds checked');
 }
 
+// Cycle 541: Shibuya side quests one-time; only village quests repeat.
+{
+  const rpg = readFileSync(join(root, 'game/js/rpg-data.js'), 'utf8');
+  for (const qid of ['s1_pharmacy_deliver', 's2_sakura_gather', 's3_bat_hunt',
+    's4_decode_keigo', 's6_deep_golem_hunt']) {
+    if (!rpg.includes(`id: '${qid}', chain: 'side', repeatable: false,`)) {
+      fatal.push(`rpg-data.js: cycle 541 one-time side quest missing: ${qid}`);
+    }
+  }
+  console.log('cycle 541 one-time side quests checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
