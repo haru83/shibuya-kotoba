@@ -70,3 +70,7 @@ yatai stall +1 (north plaza west), vending machine +1 (south
 connector), cafe table x2 (tower plaza / north plaza), park bench x2
 (north plaza / south connector), street lamp x1 (north plaza).
 9 mounts total in Osaka; 19 expected primitive draws.
+
+Cycle 444 Asakusa Denpoin placement (existing credited GLBs reused):
+park bench x2 (Rokku west lane edge), street lamp x1 (north connector
+plaza). 5 mounts total in Asakusa; 12 expected primitive draws.

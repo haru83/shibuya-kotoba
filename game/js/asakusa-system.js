@@ -3468,7 +3468,17 @@
       { file: 'pf_spirit-lantern', src: 'spirit-lantern-8d1bfc', bytes: 96612, tris: 732, prims: 7, r: 0.5,
         mounts: [{ x: 22.5, z: 2.5, scale: 1, rotY: 0 }] },
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
-        mounts: [{ x: 5.0, z: 19.8, scale: 1, rotY: 1.57 }] }
+        mounts: [{ x: 5.0, z: 19.8, scale: 1, rotY: 1.57 }] },
+      // Cycle 444: Denpoin/Rokku west district had no Polyfork props
+      // (Asakusa was the sparsest village at 2 mounts). Bench/lamp are
+      // 1-prim GLBs, so 3 mounts fit the 147->150 draw budget exactly.
+      // Spots clear the lane routes (x -40.2..-44.2), stalls, planters,
+      // trees, lamps, carousel collider and west shop boxes.
+      { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+        mounts: [{ x: -46.3, z: 20, scale: 1, rotY: Math.PI / 2 },
+          { x: -46.3, z: -8.5, scale: 1, rotY: Math.PI / 2 }] },
+      { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
+        mounts: [{ x: -36.5, z: -34.5, scale: 1, rotY: 0.6 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
