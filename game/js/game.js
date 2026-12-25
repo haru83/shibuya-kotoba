@@ -3693,7 +3693,8 @@
       try { old.dispose(); } catch (e) { /* already gone */ }
       vfxActive.splice(i, 1);
     }
-    const px = state.player.x, pz = state.player.z;
+    const px = typeof plan.x === 'number' ? plan.x : state.player.x;
+    const pz = typeof plan.z === 'number' ? plan.z : state.player.z;
     spawnVfx('spell-indicator-circle',
       { color: plan.color, size: plan.circleSize, warningDuration: 1.1 },
       (g) => g.position.set(px, 0.07, pz), 'achievement');
@@ -4024,6 +4025,35 @@
     }
   }
   function spawnRegularVfx(plan) { spawnMomentVfx(plan, 'regular-level'); }
+  /*PET-BOND-VFX-CORE-START*/
+  function petBondVfxPlan(level) {
+    const lv = Math.floor(Number(level) || 0);
+    if (lv < 2 || lv > 6) return { show: false, level: lv, arrowRain: false, bursts: 0 };
+    const maxed = lv === 6;
+    return {
+      show: true, level: lv, maxed, grand: maxed || lv >= 5,
+      color: maxed ? '#e9b44c' : ['#ffb3c6', '#ff8fab', '#fb6f92', '#f06292'][lv - 2],
+      circleSize: 4.4 + lv * 0.45,
+      roseSize: 1.3 + lv * 0.16,
+      arrowRain: lv >= 5,
+      bursts: maxed ? 4 : (lv >= 5 ? 3 : 2)
+    };
+  }
+  /*PET-BOND-VFX-CORE-END*/
+  // Cycle 441: pet-bond level-up had banner + pooled particles +
+  // levelUp blip only, unlike NPC affinity (cycle 394) which got
+  // moment VFX. Heart pink deepens per level; Lv.5+ arrow rain,
+  // max Lv.6 '언령 파트너' gold grand. Bursts play at the pet.
+  function spawnPetBondVfx(plan) {
+    if (!plan || !plan.show) return;
+    if (petPos) { plan.x = petPos.x; plan.z = petPos.z; }
+    spawnMomentVfx(plan, 'pet-bond');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'pet-bond-' + i), i * 380);
+    }
+    if (Sound.petBond) Sound.petBond(plan.level); else Sound.levelUp();
+  }
+
   function spawnPurificationVfx(plan) { spawnMomentVfx(plan, 'purification-tier'); }
 
   // Cycle 394: shop-representative affinity level-up VFX. Levels
@@ -5251,7 +5281,7 @@
   window.addEventListener('kotoba:pet-bond', (e) => {
     const d = e && e.detail;
     if (!d || !d.leveledUp) return;
-    Sound.levelUp();
+    spawnPetBondVfx(petBondVfxPlan(d.level));
     showLevelUpBanner(d.level, d.level >= 6 ? '왕왕이 유대 · 언령 파트너' : '왕왕이 유대 레벨 업', 'PET BOND UP!');
     haptic([30, 40, 30]);
     if (petPos) {

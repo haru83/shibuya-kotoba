@@ -1187,6 +1187,34 @@
     [1319, 1568, 2093, 2637].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+
+  /*PET-BOND-CORE-START*/
+  function petBondPlan(level) {
+    const lv = Math.floor(Number(level) || 0);
+    if (lv >= 6) return { notes: 10, claps: 28, durationMs: 1750, level: lv, grand: true };
+    if (lv >= 5) return { notes: 9, claps: 20, durationMs: 1500, level: lv, grand: true };
+    return { notes: 7 + Math.max(0, lv - 2), claps: 10 + Math.max(0, lv - 2) * 3, durationMs: 1150 + Math.max(0, lv - 2) * 100, level: lv, grand: false };
+  }
+  /*PET-BOND-CORE-END*/
+  // Cycle 441: pet-bond fanfare — warm rising arpeggio + applause,
+  // biggest at max Lv.6.
+  function petBondSound(level) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = petBondPlan(level);
+    [659, 784, 988, 1319].forEach((f, i) => {
+      setTimeout(() => tone(f, f * 1.01, 0.3, 'triangle', 0.1), i * 105);
+    });
+    const scale = [784, 988, 1175, 1319, 1568, 1976, 2349, 2637, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 430 + i * 65);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 470 + (plan.durationMs - 610) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [1319, 1568, 1976, 2637].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.52, 'triangle', 0.09), plan.durationMs - 230));
+  }
+
   /*QUEST-PROGRESS-CORE-START*/
   function questProgressPlan(delivery) {
     return delivery
@@ -1327,6 +1355,8 @@
     bossParry: bossParrySound,
     _comboMilestonePlan: comboMilestonePlan,
     comboMilestone: comboMilestoneSound,
+    _petBondPlan: petBondPlan,
+    petBond: petBondSound,
     _questProgressPlan: questProgressPlan,
     questProgress: questProgressSound,
     _levelTestCompletePlan: levelTestCompletePlan,
