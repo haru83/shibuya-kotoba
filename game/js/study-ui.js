@@ -2574,13 +2574,17 @@
     if (!card.nextReviewAt || ms <= Date.now()) return '오늘 예정';
     return Study.formatNextReview ? Study.formatNextReview(card) : '예정';
   }
+  // Cycle 522 (UI overhaul stage 32): remaining empty/loading
+  // text cards (deck, costume, bag, forge, forest, dungeon,
+  // mobdex, achievements, shop) become dashed pill rows like
+  // the quest/social empties; wording and handlers unchanged.
   function deckListHtml() {
     if (!Study.searchDeck) return '';
     const { total, cards } = Study.searchDeck(deckQuery, deckFilter, 30);
     if (!cards.length) {
-      return `<p class="deck-empty">${deckQuery
+      return `<div class="quest-empty-row deck-empty">${deckQuery
         ? '검색 결과가 없어요. 다른 단어로 찾아보세요.'
-        : '이 조건의 카드가 없어요.'}</p>`;
+        : '이 조건의 카드가 없어요.'}</div>`;
     }
     // Cycle 500 (UI overhaul stage 10): one-line tap rows like the
     // dex/quest lists; reps/leech/example and actions in the fold.
@@ -2595,7 +2599,7 @@
       </details>`;
     }).join('');
     return rows + (total > cards.length
-      ? `<p class="deck-empty">${total}개 중 ${cards.length}개 표시 중이에요. 검색으로 좁혀보세요.</p>` : '');
+      ? `<div class="quest-empty-row deck-empty">${total}개 중 ${cards.length}개 표시 중이에요. 검색으로 좁혀보세요.</div>` : '');
   }
   function deckManageHtml() {
     const total = Study.getAllDeckWords().length;
@@ -4732,7 +4736,7 @@
       <div class="slot-section-head"><span>착용 중 ${equippedIds.length}/5</span><button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_109">${ico('compass')} 옷가게</button></div>
       ${costumeChipsHtml}
       ${costumeVisible.length ? itemsHtml
-        : '<div class="rpg-card costume-filter-empty"><span class="card-ex">이 슬롯·상태에 맞는 코스튬이 없어요. 다른 칩을 골라보세요.</span></div>'}
+        : '<div class="quest-empty-row costume-filter-empty">이 슬롯·상태에 맞는 코스튬이 없어요. 다른 칩을 골라보세요.</div>'}
     `;
 
     phoneBody.querySelectorAll('.char-pick-card').forEach((btn) => {
@@ -5591,7 +5595,7 @@
           </form>
           <div class="cat-chip-bar bag-cat-bar">${bagChip('all', '전체', inv.length)}${bagChip('consumable', '소비 아이템', cons.length)}${bagChip('material', '재료', mats.length)}${bagChip('quest', '퀘스트 물품', keys.length)}</div>
           ${bagFiltering && !shownItems.length
-            ? `<div class="rpg-card bag-search-empty"><span class="card-ex">${ico('search')} 조건에 맞는 아이템이 없어요. 검색어를 지우거나 분류를 바꿔 보세요.</span></div>`
+            ? `<div class="quest-empty-row bag-search-empty">${ico('search')} 조건에 맞는 아이템이 없어요. 검색어를 지우거나 분류를 바꿔 보세요.</div>`
             : `<div class="bag-panel">
                 <div class="bag-grid" role="group" aria-label="가방 슬롯">
                   ${shownItems.map(slotHtml).join('')}
@@ -5780,7 +5784,7 @@
           <div class="cat-chip-bar forge-kind-bar">${forgeKindChip('all', '전체')}${forgeKindChip('ramen', '라멘')}${forgeKindChip('weapon', '무기')}${forgeKindChip('craft', '재료 공방')}${forgeKindChip('pharmacy', '약국')}</div>
           <div class="cat-chip-bar forge-state-bar">${forgeStateChip('all', '전체 상태')}${forgeStateChip('ready', '지금 가능')}${forgeStateChip('owned', '보유·장착')}${forgeStateChip('blocked', '부족·잠김')}</div>
           ${forgeFiltering ? `<p class="card-ex forge-filter-result">${forgeShown.length}개</p>` : ''}
-          ${forgeFiltering && !forgeShown.length ? `<div class="forge-filter-empty"><span class="card-ex">${ico('search')} 없어요</span></div>` : ''}
+          ${forgeFiltering && !forgeShown.length ? `<div class="quest-empty-row forge-filter-empty">${ico('search')} 없어요</div>` : ''}
           ${forgeSection('ramen', 'flame', '라멘 버프')}
           ${forgeSection('weapon', 'sword', '카타나 대장간')}
           ${forgeSection('craft', 'star', '재료 공방')}
@@ -5876,7 +5880,7 @@
               <div class="cat-chip-bar forest-state-bar">${stateChip('all', '전체 상태')}${stateChip('full', '전액 보상 남음')}${stateChip('decayed', '소진')}</div>
               ${filtering ? `<p class="card-ex forest-filter-result">조건에 맞는 항목 ${shown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
               ${shown.length ? shown.map((e) => forestRow(e.title, e.sub, e.x)).join('')
-                : `<div class="forest-filter-empty"><span class="card-ex">${ico('search')} 조건에 맞는 항목이 없어요. 종류나 상태 칩을 바꿔 보세요.</span></div>`}`;
+                : `<div class="quest-empty-row forest-filter-empty">${ico('search')} 조건에 맞는 항목이 없어요. 종류나 상태 칩을 바꿔 보세요.</div>`}`;
             })()}`
             : '<div class="card-ex">채집 · 초급 몹 · 신사 던전 입구</div>'}
             <button type="button" id="btn-go-outskirts" class="btn-primary-sm">${ico('map')} 요요기 숲길로 출발</button>
@@ -5909,7 +5913,7 @@
             <div class="cat-chip-bar dungeon-state-bar">${stateChip('all', '전체 상태')}${stateChip('chest', '오늘 상자 남음')}${stateChip('rare', '희귀 기회 남음')}${stateChip('decayed', '감쇠 중')}${stateChip('unreached', '미도달')}</div>
             ${filtering ? `<p class="card-ex dungeon-filter-result">조건에 맞는 층 ${shown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
             ${shown.length ? `<div class="rpg-card">${shown.map(floorRow).join('')}</div>`
-              : `<div class="rpg-card dungeon-filter-empty"><span class="card-ex">${ico('search')} 조건에 맞는 층이 없어요. 타입이나 상태 칩을 바꿔 보세요.</span></div>`}`;
+              : `<div class="quest-empty-row dungeon-filter-empty">${ico('search')} 조건에 맞는 층이 없어요. 타입이나 상태 칩을 바꿔 보세요.</div>`}`;
           })()}` : ''}
         `;
       } else if (tab === 'mobdex') {
@@ -6040,14 +6044,14 @@
           ${dex.total && dex.found >= dex.total
             ? `<div class="rpg-chip-strip"><span class="rpg-head-chip">${ico('trophy')} 칭호: 시부야 생태학자</span></div>`
             : `<details class="rpg-head-details"><summary>자세히</summary><div class="card-ex mobdex-guide">미등록 종은 서식지로 바로 이동하고, 등록 종은 이름 단어의 복습 상태를 확인할 수 있어요. 약점 칩은 등록한 종만 보여줘요.</div></details>`}
-          <div class="quest-row-list mobdex-row-list">${cards || '<div class="card-ex mobdex-filter-empty">조건에 맞는 몬스터가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</div>'}</div>
+          <div class="quest-row-list mobdex-row-list">${cards || '<div class="quest-empty-row mobdex-filter-empty">조건에 맞는 몬스터가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</div>'}</div>
         `;
       } else if (tab === 'achievements') {
         // Cycle 24 achievements: 30 kinds x 동/은/금, title-only reward.
         // Conditions are fully public — the tab doubles as a goal list.
         const Ach = window.KotobaAchievements;
         if (!Ach) {
-          bodyHtml = '<div class="rpg-card"><span class="card-ex">업적을 불러오는 중이에요. 잠시 후 다시 열어 주세요.</span></div>';
+          bodyHtml = '<div class="quest-empty-row">업적을 불러오는 중이에요. 잠시 후 다시 열어 주세요.</div>';
         } else {
           Ach.evaluate();
           const sum = Ach.getSummary();
@@ -6844,7 +6848,7 @@
         const Gear = window.KotobaAvatarGear;
         const sel = items.find((it) => it.id === shopSelId)
           || items.find((it) => gear.equipped[it.slot] === it.id) || items[0] || null;
-        if (!sel) return '<div class="rpg-card"><span class="card-ex">표시할 상품이 없어요.</span></div>';
+        if (!sel) return '<div class="quest-empty-row shop-empty-row">표시할 상품이 없어요.</div>';
         const slots = items.map((it) => {
           const owned = gear.owned.includes(it.id);
           const equipped = gear.equipped[it.slot] === it.id;
@@ -6900,7 +6904,7 @@
           const sel = visible.find((it) => it.id === shopSelId)
             || visible.find((it) => equippedIds.includes(it.id)) || visible[0] || null;
           if (!sel) {
-            contentHtml = slotChips + '<div class="rpg-card"><span class="card-ex">표시할 상품이 없어요.</span></div>';
+            contentHtml = slotChips + '<div class="quest-empty-row shop-empty-row">표시할 상품이 없어요.</div>';
           } else {
             const slots = visible.map((it) => {
               const owned = p.wardrobe.owned.includes(it.id);
@@ -7015,7 +7019,7 @@
           contentHtml = `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="구매 슬롯">${slots}</div><div class="bag-selected-label">${Study.escapeHtml(it.nameKo)}</div></div>${detail}`;
         } else if (itemsSub === 'sell') {
           if (!mats.length) {
-            contentHtml = `<div class="rpg-card"><span class="card-ex">판매할 재료가 없어요. 요요기 숲길이나 지하 미궁에서 재료를 모아오세요!</span></div>`;
+            contentHtml = `<div class="quest-empty-row shop-empty-row">판매할 재료가 없어요. 요요기 숲길이나 지하 미궁에서 재료를 모아오세요!</div>`;
           } else {
             const sel = mats.find((m) => m.id === shopSelId) || mats[0];
             const slots = mats.map((it) => `<button type="button" class="bag-slot shop-slot ${it.id === sel.id ? 'selected' : ''}" data-shop-sel="${it.id}" aria-pressed="${it.id === sel.id}" aria-label="${Study.escapeHtml(it.nameKo)} ${it.count}개">${itemArtHtml(it)}<span class="bag-slot-count">${it.count}</span></button>`).join('');
@@ -7053,7 +7057,7 @@
           }
           contentHtml = valid.length
             ? `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="제작 슬롯">${slots}</div>${sel ? `<div class="bag-selected-label">${Study.escapeHtml(sel.outputItem.nameKo)}</div>` : ''}</div>${detail}`
-            : `<div class="rpg-card"><span class="card-ex">제작할 수 있는 레시피가 없어요.</span></div>`;
+            : `<div class="quest-empty-row shop-empty-row">제작할 수 있는 레시피가 없어요.</div>`;
         }
         return walletBar + subBar + contentHtml;
       }

@@ -14,7 +14,9 @@ assert.ok(ui.includes('quest-empty-row codex-state-empty'), 'codex empty row');
 assert.ok(!ui.includes('phone-card empty-state map-search-empty'), 'no map empty card');
 assert.ok(!ui.includes('phone-card codex-state-empty'), 'no codex empty card');
 assert.ok(!ui.includes('<div class="phone-card">${ico('), 'no icon empty cards');
-assert.equal((ui.match(/quest-empty-row/g) || []).length, 11, 'eleven empty/loading rows');
+// Cycle 522 added 13 more pill empties (deck/costume/bag/forge/
+// forest/dungeon/mobdex/achievements/shop).
+assert.equal((ui.match(/quest-empty-row/g) || []).length, 24, 'empty/loading rows');
 assert.ok(ui.includes('학습 자료를 불러오는 중…'), 'loading text kept');
 assert.ok(ui.includes('북마크한 항목이 아직 없습니다'), 'bookmark text kept');
 console.log('test-empty-state-rows: PASS');
