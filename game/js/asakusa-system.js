@@ -3574,7 +3574,21 @@
       { ax: -51, az: -36, bx: -39, bz: -36, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.18 },
       { ax: -50.5, az: 31, bx: -50.5, bz: 39.5, outfit: 0x0284c7, hair: 0x3b271c, kimono: false, speed: 1.22 },
       { ax: -25, az: 33.5, bx: -13.5, bz: 33.5, outfit: 0x65a30d, hair: 0x27272a, kimono: true, obi: 0xfde68a, speed: 1.2 },
-      { ax: 7.5, az: 23, bx: 16.5, bz: 23, outfit: 0xbe185d, hair: 0x1f1924, kimono: false, speed: 1.26 }
+      { ax: 7.5, az: 23, bx: 16.5, bz: 23, outfit: 0xbe185d, hair: 0x1f1924, kimono: false, speed: 1.26 },
+      // Cycle 542 (G2/G3): Asakusa tied Kyoto for fewest village
+      // pedestrians (35 vs 36-39 elsewhere). Painted-ground audit:
+      // NW temple-garden corner 14.1m, SW south strip 11.9m, SE
+      // promenade south end ~5.5m and NE courtyard corner ~4.7m
+      // from the nearest route. Six lanes reuse the instanced
+      // pools, so the 150 draw-call budget is unchanged. Lanes
+      // clear the pagoda box, garden pines, plaza bench and the
+      // courtyard pine/lamp.
+      { ax: -23.5, az: -45, bx: -23.5, bz: -37, outfit: 0x7c2d12, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.12 },
+      { ax: -25.5, az: -38, bx: -25.5, bz: -29, outfit: 0x0f766e, hair: 0x334155, kimono: false, speed: 1.18 },
+      { ax: -54, az: 47.5, bx: -44, bz: 47.5, outfit: 0xbe185d, hair: 0x3b271c, kimono: true, obi: 0x67e8f9, speed: 1.2 },
+      { ax: -42, az: 47.5, bx: -30, bz: 47.5, outfit: 0x0284c7, hair: 0x1f1924, kimono: false, speed: 1.24 },
+      { ax: 24.5, az: 38, bx: 24.5, bz: 47, outfit: 0x65a30d, hair: 0x27272a, kimono: false, speed: 1.26 },
+      { ax: 17.5, az: -45, bx: 17.5, bz: -39, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.14 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

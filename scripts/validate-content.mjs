@@ -11514,6 +11514,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 541 one-time side quests checked');
 }
 
+// Cycle 542: Asakusa corner edge peds (35 -> 41).
+{
+  const asakusa = readFileSync(join(root, 'game/js/asakusa-system.js'), 'utf8');
+  for (const token of ['ax: -23.5, az: -45', 'ax: -25.5, az: -38',
+    'ax: -54, az: 47.5', 'ax: -42, az: 47.5', 'ax: 24.5, az: 38',
+    'ax: 17.5, az: -45']) {
+    if (!asakusa.includes(token)) fatal.push(`asakusa-system.js: cycle 542 corner lane missing: ${token}`);
+  }
+  console.log('cycle 542 asakusa corner peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
