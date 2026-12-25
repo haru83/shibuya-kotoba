@@ -3871,15 +3871,19 @@
   // celebrates the fast-travel unlock.
   function routeUnlockVfxPlan(zone) {
     const routes = {
-      asakusa: { color: '#ff6b4a', transport: 'train', circleSize: 3.6, roseSize: 1.05, arrowRain: false },
-      kyoto: { color: '#9b7ede', transport: 'shinkansen', circleSize: 3.9, roseSize: 1.15, arrowRain: false },
-      osaka: { color: '#ffb020', transport: 'train', circleSize: 3.8, roseSize: 1.1, arrowRain: false },
-      okinawa: { color: '#2ec4b6', transport: 'flight', circleSize: 4.0, roseSize: 1.2, arrowRain: false },
-      sapporo: { color: '#7dd3fc', transport: 'flight', circleSize: 4.3, roseSize: 1.3, arrowRain: true }
+      asakusa: { color: '#ff6b4a', transport: 'train', circleSize: 4.4, roseSize: 1.3, arrowRain: false },
+      kyoto: { color: '#9b7ede', transport: 'shinkansen', circleSize: 4.7, roseSize: 1.4, arrowRain: false },
+      osaka: { color: '#ffb020', transport: 'train', circleSize: 4.6, roseSize: 1.35, arrowRain: false },
+      okinawa: { color: '#2ec4b6', transport: 'flight', circleSize: 4.8, roseSize: 1.45, arrowRain: false },
+      sapporo: { color: '#7dd3fc', transport: 'flight', circleSize: 5.2, roseSize: 1.6, arrowRain: true }
     };
     const route = routes[zone];
-    if (!route) return { show: false, zone: zone || null, arrowRain: false };
-    return { show: true, zone, ...route };
+    if (!route) return { show: false, zone: zone || null, arrowRain: false, bursts: 0 };
+    // Cycle 453: permanent unlocks get the full celebration
+    // (bursts + applause + haptic + floating label), like boss /
+    // quest moments. Sapporo completes the network: grand.
+    const grand = zone === 'sapporo';
+    return { show: true, zone, ...route, grand, bursts: grand ? 4 : 3 };
   }
   let pendingRouteUnlockVfx = null;
   function queueRouteUnlockVfx(zone) {
@@ -3887,11 +3891,10 @@
     pendingRouteUnlockVfx = plan.show ? plan : null;
     return pendingRouteUnlockVfx;
   }
-  function spawnRouteUnlockVfx(plan) {
-    if (!plan || !plan.show) return;
+  function spawnRouteUnlockBurst(plan, meta) {
     for (let i = vfxActive.length - 1; i >= 0; i--) {
       const old = vfxActive[i];
-      if (old.__meta !== 'route-unlock') continue;
+      if (old.__meta !== meta) continue;
       if (old.group && old.group.parent) old.group.parent.remove(old.group);
       try { old.dispose(); } catch (e) { /* already gone */ }
       vfxActive.splice(i, 1);
@@ -3899,17 +3902,29 @@
     const px = state.player.x, pz = state.player.z, yaw = state.player.yaw;
     spawnVfx('spell-indicator-circle',
       { color: plan.color, size: plan.circleSize, warningDuration: 1.15 },
-      (g) => g.position.set(px, 0.07, pz), 'route-unlock');
+      (g) => g.position.set(px, 0.07, pz), meta);
     spawnVfx('spell-indicator-sector',
       { color: plan.color, size: 2.8, length: 6.2, width: 3.0, warningDuration: 1.15 },
-      (g) => { g.position.set(px, 0.08, pz); g.rotation.y = yaw; }, 'route-unlock');
+      (g) => { g.position.set(px, 0.08, pz); g.rotation.y = yaw; }, meta);
     spawnVfx('watercolor-rose',
       { color: plan.color, size: plan.roseSize, speed: 1 },
-      (g) => g.position.set(px, 0.4, pz), 'route-unlock');
+      (g) => g.position.set(px, 0.4, pz), meta);
     if (plan.arrowRain) {
       spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
-        (g) => g.position.set(px, 0.1, pz), 'route-unlock');
+        (g) => g.position.set(px, 0.1, pz), meta);
     }
+  }
+  function spawnRouteUnlockVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnRouteUnlockBurst(plan, 'route-unlock');
+    for (let i = 1; i < (plan.bursts || 1); i++) {
+      setTimeout(() => spawnRouteUnlockBurst(plan, 'route-unlock-' + i), i * 380);
+    }
+    if (Sound.unlockCelebration) Sound.unlockCelebration('route', plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      plan.grand ? '전 노선 개통!' : '노선 개통!', 'crit');
   }
   function takePendingRouteUnlockVfx() {
     const plan = pendingRouteUnlockVfx;
@@ -3937,22 +3952,22 @@
     const dungeon = dungeons[dungeonId];
     const f = Math.floor(Number(floor) || 0);
     if (!dungeon || f <= 1 || !dungeon.floors.includes(f)) {
-      return { show: false, dungeonId: dungeonId || null, floor: f, arrowRain: false };
+      return { show: false, dungeonId: dungeonId || null, floor: f, arrowRain: false, bursts: 0 };
     }
     const deepest = f === dungeon.floors[dungeon.floors.length - 1];
     return {
-      show: true, dungeonId, floor: f, deepest,
+      show: true, dungeonId, floor: f, deepest, grand: deepest,
       color: deepest ? '#e9b44c' : dungeon.color,
-      circleSize: deepest ? 4.3 : 3.6,
-      roseSize: deepest ? 1.3 : 1.05,
-      arrowRain: deepest
+      circleSize: deepest ? 5.2 : 4.4,
+      roseSize: deepest ? 1.6 : 1.3,
+      arrowRain: deepest,
+      bursts: deepest ? 4 : 3
     };
   }
-  function spawnElevatorUnlockVfx(plan) {
-    if (!plan || !plan.show) return;
+  function spawnElevatorUnlockBurst(plan, meta) {
     for (let i = vfxActive.length - 1; i >= 0; i--) {
       const old = vfxActive[i];
-      if (old.__meta !== 'elevator-unlock') continue;
+      if (old.__meta !== meta) continue;
       if (old.group && old.group.parent) old.group.parent.remove(old.group);
       try { old.dispose(); } catch (e) { /* already gone */ }
       vfxActive.splice(i, 1);
@@ -3960,17 +3975,29 @@
     const px = state.player.x, pz = state.player.z, yaw = state.player.yaw;
     spawnVfx('spell-indicator-circle',
       { color: plan.color, size: plan.circleSize, warningDuration: 1.15 },
-      (g) => g.position.set(px, 0.07, pz), 'elevator-unlock');
+      (g) => g.position.set(px, 0.07, pz), meta);
     spawnVfx('spell-indicator-sector',
       { color: plan.color, size: 2.8, length: 6.2, width: 3.0, warningDuration: 1.15 },
-      (g) => { g.position.set(px, 0.08, pz); g.rotation.y = yaw; }, 'elevator-unlock');
+      (g) => { g.position.set(px, 0.08, pz); g.rotation.y = yaw; }, meta);
     spawnVfx('watercolor-rose',
       { color: plan.color, size: plan.roseSize, speed: 1 },
-      (g) => g.position.set(px, 0.4, pz), 'elevator-unlock');
+      (g) => g.position.set(px, 0.4, pz), meta);
     if (plan.arrowRain) {
       spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
-        (g) => g.position.set(px, 0.1, pz), 'elevator-unlock');
+        (g) => g.position.set(px, 0.1, pz), meta);
     }
+  }
+  function spawnElevatorUnlockVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnElevatorUnlockBurst(plan, 'elevator-unlock');
+    for (let i = 1; i < (plan.bursts || 1); i++) {
+      setTimeout(() => spawnElevatorUnlockBurst(plan, 'elevator-unlock-' + i), i * 380);
+    }
+    if (Sound.unlockCelebration) Sound.unlockCelebration('elevator', plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      plan.grand ? '최심 엘리베이터 해금!' : '엘리베이터 해금!', 'crit');
   }
 
   // Cycle 393: regular-customer level-up + purification tier VFX.
@@ -7643,7 +7670,6 @@
         As.completeTrainUnlock(Study);
         unlockedNow = true;
         refreshAsakusaStationMarker();
-        Sound.levelUp();
         queueRouteUnlockVfx('asakusa');
         showToast('긴자선 아사쿠사행 개통! 이제 시부야↔아사쿠사 빠른 이동이 가능해요!', 4200);
       },
@@ -7738,7 +7764,6 @@
         Ky.completeShinkansenUnlock(Study);
         unlockedNow = true;
         refreshKyotoStationMarker();
-        Sound.levelUp();
         queueRouteUnlockVfx('kyoto');
         showToast('도카이도 신칸센 교토행 개통! 이제 시부야↔교토 빠른 이동이 가능해요!', 4200);
       },
@@ -7830,7 +7855,6 @@
         if (window.ShibuyaKyoto && window.ShibuyaKyoto.refreshCompletionStates) {
           window.ShibuyaKyoto.refreshCompletionStates(Study);
         }
-        Sound.levelUp();
         queueRouteUnlockVfx('osaka');
         showToast('한큐·게이한 오사카행 개통! 이제 오사카↔교토·시부야 빠른 이동이 가능해요!', 4200);
       },
@@ -7920,7 +7944,6 @@
         if (window.ShibuyaOsaka && window.ShibuyaOsaka.refreshCompletionStates) {
           window.ShibuyaOsaka.refreshCompletionStates(Study);
         }
-        Sound.levelUp();
         queueRouteUnlockVfx('okinawa');
         showToast('오키나와 항공편 개통! 이제 오키나와↔오사카·시부야 빠른 이동이 가능해요!', 4200);
       },
@@ -8010,7 +8033,6 @@
         if (window.ShibuyaOkinawa && window.ShibuyaOkinawa.refreshCompletionStates) {
           window.ShibuyaOkinawa.refreshCompletionStates(Study);
         }
-        Sound.levelUp();
         queueRouteUnlockVfx('sapporo');
         showToast('삿포로 항공편 개통! 이제 삿포로↔오키나와·시부야 빠른 이동이 가능해요!', 4200);
       },
@@ -10356,7 +10378,6 @@
             if (window.KotobaRpg) window.KotobaRpg.unlockElevator(it.floor, dId);
             if (window.ShibuyaDungeon) window.ShibuyaDungeon.markElevatorUnlocked();
             spawnElevatorUnlockVfx(elevatorUnlockVfxPlan(dId, it.floor));
-            Sound.levelUp();
             showToast(`${it.floor}층 엘리베이터 영구 해금 완료! 이제 언제든 ${it.floor}층으로 직통 이동할 수 있습니다!`);
           },
           onFail: () => showToast('3문제 중 2문제 이상 맞히면 엘리베이터 봉인이 풀립니다. 다시 도전해 보세요!')

@@ -40,7 +40,7 @@ assert.equal((game.match(/takePendingRouteUnlockVfx\)/g) || []).length, 5,
 for (const token of [
   'function runTrainTransition(direction, midFn, onArrive)',
   'if (onArrive) onArrive();',
-  "old.__meta !== 'route-unlock'",
+  "old.__meta !== meta",
   "spawnVfx('spell-indicator-sector'",
   '_routeUnlockVfxPlan: routeUnlockVfxPlan'
 ]) {

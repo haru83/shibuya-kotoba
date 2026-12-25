@@ -917,6 +917,35 @@
     [784, 988, 1318].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.09), plan.durationMs - 200));
   }
 
+  /*UNLOCK-CELEBRATION-CORE-START*/
+  function unlockCelebrationPlan(kind, grand) {
+    const g = !!grand;
+    return g
+      ? { notes: 9, claps: 22, durationMs: 1550, grand: true, kind: kind || 'route' }
+      : { notes: 7, claps: 14, durationMs: 1150, grand: false, kind: kind || 'route' };
+  }
+  /*UNLOCK-CELEBRATION-CORE-END*/
+  // Cycle 453: permanent-unlock applause (route opening /
+  // elevator seal). Departure-bell arpeggio + crowd claps; the
+  // elevator variant starts on a ding-like high pair. Bigger for
+  // the final route / deepest elevator. No asset; respects
+  // enabled/hidden/sfx like other celebrations.
+  function unlockCelebrationSound(kind, grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = unlockCelebrationPlan(kind, grand);
+    const scale = plan.kind === 'elevator'
+      ? [1318, 1568, 784, 988, 1175, 1568, 1976, 2349, 3136]
+      : [659, 784, 988, 1318, 1568, 1976, 2349, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.22, 'triangle', 0.13), i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 120 + (plan.durationMs - 240) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1100 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 1046, 1318].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*ONBOARDING-COMPLETE-CORE-START*/
   function onboardingCompletePlan() {
     return { notes: 8, claps: 18, durationMs: 1350, grand: true };
@@ -1362,6 +1391,8 @@
     roomClear: roomClearSound,
     _ladderFoundPlan: ladderFoundPlan,
     ladderFound: ladderFoundSound,
+    _unlockCelebrationPlan: unlockCelebrationPlan,
+    unlockCelebration: unlockCelebrationSound,
     _onboardingCompletePlan: onboardingCompletePlan,
     onboardingComplete: onboardingCompleteSound,
     _reviewSessionCompletePlan: reviewSessionCompletePlan,

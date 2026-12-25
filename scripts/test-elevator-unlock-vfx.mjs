@@ -34,7 +34,7 @@ assert.equal(planFn('shibuya', 'x').show, false);
 
 for (const token of [
   'spawnElevatorUnlockVfx(elevatorUnlockVfxPlan(dId, it.floor))',
-  "old.__meta !== 'elevator-unlock'",
+  "old.__meta !== meta",
   "spawnVfx('spell-indicator-sector'",
   '_elevatorUnlockVfxPlan: elevatorUnlockVfxPlan'
 ]) {

@@ -10351,7 +10351,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
   for (const token of ['routeUnlockVfxPlan', 'queueRouteUnlockVfx',
-    'takePendingRouteUnlockVfx', "old.__meta !== 'route-unlock'",
+    'takePendingRouteUnlockVfx', "old.__meta !== meta",
     '_routeUnlockVfxPlan: routeUnlockVfxPlan']) {
     if (!game.includes(token)) fatal.push(`game.js: cycle 389 route-unlock VFX missing: ${token}`);
   }
@@ -10367,12 +10367,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
   for (const token of ['elevatorUnlockVfxPlan', 'spawnElevatorUnlockVfx',
-    "old.__meta !== 'elevator-unlock'",
+    "old.__meta !== meta",
     'spawnElevatorUnlockVfx(elevatorUnlockVfxPlan(dId, it.floor))',
     '_elevatorUnlockVfxPlan: elevatorUnlockVfxPlan']) {
     if (!game.includes(token)) fatal.push(`game.js: cycle 390 elevator-unlock VFX missing: ${token}`);
   }
   console.log('cycle 390 elevator-unlock VFX checked');
+}
+
+// Cycle 453: unlock celebration bursts + applause (route/elevator).
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game', 'js', 'audio.js'), 'utf8');
+  for (const token of ['spawnRouteUnlockBurst', 'spawnElevatorUnlockBurst',
+    "Sound.unlockCelebration('route', plan.grand)",
+    "Sound.unlockCelebration('elevator', plan.grand)"]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 453 unlock celebration missing: ${token}`);
+  }
+  for (const token of ['unlockCelebrationPlan', 'unlockCelebration: unlockCelebrationSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 453 unlock celebration missing: ${token}`);
+  }
+  console.log('cycle 453 unlock celebration checked');
 }
 
 // Cycle 391: Yoyogi visitors + Polyfork props in the largest field.
