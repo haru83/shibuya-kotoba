@@ -5505,6 +5505,12 @@
     const key = deckKeyForEntry(enriched);
     let existing = cardForEntry(enriched);
     if (!existing) {
+      // Cycle 478: remember whether this registration can finish
+      // the 40-word beginner curriculum. Checking the transition
+      // here covers the phone batch, seed-more, lessons, signs and
+      // every other registration path exactly once.
+      const beginnerBefore = beginnerWords().some((w) => w.word === word)
+        ? getBeginnerTrack() : null;
       // Collecting implies seen; record it in the same save.
       if (!profile.seenWords || typeof profile.seenWords !== 'object') profile.seenWords = {};
       if (!profile.seenWords[key]) profile.seenWords[key] = Date.now();
@@ -5555,6 +5561,23 @@
         } catch (e) { /* card is cosmetic; never break registration */ }
       }
       promoteQueuedWords();
+      if (beginnerBefore && !beginnerBefore.complete
+        && beginnerBefore.remaining === 1) {
+        const beginnerAfter = getBeginnerTrack();
+        if (beginnerAfter.complete) {
+          try {
+            window.dispatchEvent(new CustomEvent('kotoba:beginner-track-complete', {
+              detail: {
+                completed: true,
+                collected: beginnerAfter.collected,
+                total: beginnerAfter.total,
+                stageTotal: beginnerAfter.stageTotal,
+                word
+              }
+            }));
+          } catch (e) { /* celebration is cosmetic; never break registration */ }
+        }
+      }
       return true;
     }
     // Already collected: backfill the seen mark once (identity key).

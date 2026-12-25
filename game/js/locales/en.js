@@ -22001,5 +22001,6 @@ window.KotobaLocales.en = {
 "추천 메뉴는 뭐예요?": "What do you recommend?",
 "새 단어 발견!": "New word discovered!",
 "단어 수집 마일스톤!": "Word collection milestone!",
-"일기 완료!": "Diary complete!"
+"일기 완료!": "Diary complete!",
+"입문 기초 완성!": "Beginner basics complete!"
 };

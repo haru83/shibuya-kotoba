@@ -5349,6 +5349,63 @@
     }
     spawnDiaryCompleteVfx(plan);
   });
+  /*BEGINNER-TRACK-COMPLETE-VFX-CORE-START*/
+  function beginnerTrackCompleteVfxPlan(detail) {
+    const d = detail || {};
+    const collected = Math.floor(Number(d.collected) || 0);
+    const total = Math.floor(Number(d.total) || 0);
+    if (!d.completed || total <= 0 || collected < total) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    return {
+      show: true, grand: true, collected, total,
+      stageTotal: Math.max(0, Math.floor(Number(d.stageTotal) || 0)),
+      color: '#e9b44c', circleSize: 6.2, roseSize: 2.0,
+      arrowRain: true, bursts: 4
+    };
+  }
+  /*BEGINNER-TRACK-COMPLETE-VFX-CORE-END*/
+  // Cycle 478: collecting the final beginner-curriculum word was
+  // only a phone toast + reward blip, although it completes the
+  // 40-word / five-stage starter course. The engine dispatches
+  // only on the incomplete -> complete registration transition,
+  // so batch and world paths celebrate once; queued until the
+  // phone/dialog closes. Gold grand circle + roses + arrow rain,
+  // five-bell applause, haptic and floating label.
+  let pendingBeginnerTrackCompleteVfx = null;
+  function spawnBeginnerTrackCompleteVfx(plan) {
+    spawnMomentVfx(plan, 'beginner-track-complete');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'beginner-track-complete-' + i), i * 380);
+    }
+    if (Sound.beginnerTrackComplete) Sound.beginnerTrackComplete();
+    else Sound.reward();
+    haptic([50, 40, 90]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '입문 기초 완성!', 'crit');
+  }
+  function flushBeginnerTrackCompleteVfx() {
+    if (!pendingBeginnerTrackCompleteVfx) return;
+    const queued = pendingBeginnerTrackCompleteVfx;
+    pendingBeginnerTrackCompleteVfx = null;
+    spawnBeginnerTrackCompleteVfx(queued);
+  }
+  window.addEventListener('kotoba:beginner-track-complete', (e) => {
+    const plan = beginnerTrackCompleteVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingBeginnerTrackCompleteVfx = plan;
+      if (dlg && !dlg.__beginnerTrackCompleteVfxHook) {
+        dlg.__beginnerTrackCompleteVfxHook = true;
+        dlg.addEventListener('close', flushBeginnerTrackCompleteVfx);
+      }
+      return;
+    }
+    spawnBeginnerTrackCompleteVfx(plan);
+  });
   /*CONSUMABLE-VFX-CORE-START*/
   function consumableVfxPlan(detail) {
     const d = detail || {};
@@ -9584,6 +9641,7 @@
     flushSilhouetteDiscoveryVfx();
     flushDeckMilestoneVfx();
     flushDiaryCompleteVfx();
+    flushBeginnerTrackCompleteVfx();
   }
 
   function openPhone(tab) {

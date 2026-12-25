@@ -1328,6 +1328,32 @@
     [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*BEGINNER-TRACK-COMPLETE-CORE-START*/
+  function beginnerTrackCompletePlan() {
+    return { pages: 5, bells: 5, notes: 9, claps: 24, durationMs: 1800, grand: true };
+  }
+  /*BEGINNER-TRACK-COMPLETE-CORE-END*/
+  // Cycle 478: finishing the 40-word beginner curriculum. Five
+  // page flips / stage bells (one per curriculum stage), rising
+  // arpeggio and crowd applause. No asset.
+  function beginnerTrackCompleteSound() {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = beginnerTrackCompletePlan();
+    for (let i = 0; i < plan.pages; i++) {
+      noiseBurst(i * 110, 1900 + i * 260, 0.09, 42 + i * 5);
+      setTimeout(() => tone(784 + i * 196, 790 + i * 198, 0.34, 'sine', 0.12), i * 110);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.11), 560 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 760 + (plan.durationMs - 900) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [523, 784, 1047, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1726,6 +1752,8 @@
     deckMilestone: deckMilestoneSound,
     _diaryCompletePlan: diaryCompletePlan,
     diaryComplete: diaryCompleteSound,
+    _beginnerTrackCompletePlan: beginnerTrackCompletePlan,
+    beginnerTrackComplete: beginnerTrackCompleteSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,
