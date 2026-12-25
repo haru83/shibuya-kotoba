@@ -10249,6 +10249,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 380 indoor ambient guests checked');
 }
 
+
+// Cycle 381: G9/G3 dungeon corridor dressing + Polyfork entrance lantern.
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['corridorDressingPlacements', 'buildCorridorDressing(group, biome, grad, theme)',
+    "Assets.mount('pf_spirit-lantern'", 'Math.hypot(o.x - c.x, o.z - c.z) < 3.6']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 381 corridor dressing missing: ${token}`);
+  }
+  console.log('cycle 381 dungeon corridor dressing checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

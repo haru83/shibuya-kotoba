@@ -2566,6 +2566,86 @@
     return placements.length;
   }
 
+  // Cycle 381 (G9/G3): corridor dressing. Room props stopped at room
+  // walls, so the carved corridors between encounters read as bare
+  // tunnels. Pure placement: corridor cells only (carved, outside every
+  // room), never on a doorway cell touching a room, spaced along the
+  // walk so sconces alternate walls instead of lining every tile.
+  function corridorDressingPlacements(layoutIn) {
+    if (!layoutIn || !layoutIn.grid || !layoutIn.rooms) return [];
+    const inRoom = (x, y) => layoutIn.rooms.some((r) =>
+      x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+    const carved = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID &&
+      !!layoutIn.grid[cellKey(x, y)];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const candidates = [];
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+      if (!carved(x, y) || inRoom(x, y)) continue;
+      const walls = dirs.filter(([dx, dy]) => !carved(x + dx, y + dy));
+      if (!walls.length) continue;
+      const [dx, dy] = walls[(x + y) % walls.length];
+      candidates.push({ gx: x, gy: y, x: cellCX(x), z: cellCX(y),
+        wallX: cellCX(x) + dx * 0.74, wallZ: cellCX(y) + dy * 0.74,
+        rot: Math.atan2(-dx, -dy),
+        doorway: dirs.some(([ddx, ddy]) => inRoom(x + ddx, y + ddy)) });
+    }
+    // Corridors are short (5-22 cells/floor measured), so a fixed
+    // every-third-tile rule left some floors with none. Greedy spread:
+    // deterministic hash order, sconces at least 3.6m apart, doorway
+    // cells last (wall-mounted, so cycle 364 doors stay clear).
+    candidates.sort((a, b) =>
+      (a.doorway - b.doorway) ||
+      (((a.gx * 7 + a.gy * 13) % 17) - ((b.gx * 7 + b.gy * 13) % 17)));
+    const out = [];
+    for (const c of candidates) {
+      if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 3.6)) continue;
+      out.push(c);
+    }
+    return out.sort((a, b) => (a.gy - b.gy) || (a.gx - b.gx));
+  }
+
+  // Instanced sconce bracket + glowing biome orb + floor rune: three
+  // draw calls total however long the corridors are, no colliders (the
+  // 2m corridor stays fully walkable for player and mob pathfinding).
+  function buildCorridorDressing(group, biome, grad, theme) {
+    const spots = corridorDressingPlacements(layout);
+    if (!spots.length) return 0;
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    const set = PROP_SETS[biome.id] || PROP_SETS.subway;
+    const glowColors = set.flatMap((t) => t.colors);
+    const brackets = new THREE.InstancedMesh(
+      track(new THREE.BoxGeometry(0.16, 0.62, 0.16)),
+      track(new THREE.MeshToonMaterial({ color: 0x3a3230, gradientMap: grad })), spots.length);
+    const glows = new THREE.InstancedMesh(
+      track(new THREE.OctahedronGeometry(0.21, 0)),
+      track(new THREE.MeshBasicMaterial({ color: 0xffffff })), spots.length);
+    const runes = new THREE.InstancedMesh(
+      track(new THREE.RingGeometry(0.34, 0.46, 18)),
+      track(new THREE.MeshBasicMaterial({ color: theme.accent, transparent: true,
+        opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })), spots.length);
+    spots.forEach((sp, i) => {
+      dummy.rotation.set(0, sp.rot, 0); dummy.scale.setScalar(1);
+      dummy.position.set(sp.wallX, 1.42, sp.wallZ); dummy.updateMatrix();
+      brackets.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(sp.x + (sp.wallX - sp.x) * 0.9, 1.86,
+        sp.z + (sp.wallZ - sp.z) * 0.9); dummy.updateMatrix();
+      glows.setMatrixAt(i, dummy.matrix);
+      col.setHex(glowColors[i % glowColors.length]);
+      glows.setColorAt(i, col);
+      dummy.rotation.set(-Math.PI / 2, 0, sp.rot);
+      dummy.position.set(sp.x + (sp.wallX - sp.x) * 0.55, 0.075,
+        sp.z + (sp.wallZ - sp.z) * 0.55); dummy.updateMatrix();
+      runes.setMatrixAt(i, dummy.matrix);
+    });
+    for (const inst of [brackets, glows, runes]) {
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      group.add(inst);
+    }
+    return spots.length;
+  }
+
   function buildFushimiGoalTorii(group, grad, gx, gz) {
     // Code-generated vermilion torii gate framing Fushimi goal/boss rooms (4 meshes, 0 GLBs)
     const vermMat = track(new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad }));
@@ -2767,6 +2847,7 @@
     buildLayoutMeshes(group, biome, grad, wallMat, accentMat, theme);
     buildDoors(group, grad, theme); // cycle 364
     propCount = buildRoomProps(group, biome, grad, rng, placed);
+    propCount += buildCorridorDressing(group, biome, grad, theme); // cycle 381
     if (currentDungeonId === 'fushimi' && goalRoom) {
       buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'dotonbori' && goalRoom) {
@@ -2781,6 +2862,13 @@
       buildMeijiGoalGate(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
+    }
+    // Cycle 381: Polyfork spirit lantern (GLB only, CC BY 4.0 /
+    // Polyfork license, credit in POLYFORK-CREDITS.md) marking the
+    // entrance room in every dungeon; 7 primitives, one mount.
+    if (Assets && Assets.mount) {
+      Assets.mount('pf_spirit-lantern', group, { x: -1.7, y: 0, z: 10.6, scale: 0.72, rotY: 0.5 });
+      colliders.push({ x: -1.7, z: 10.6, r: 0.45 });
     }
     [[goalRoom ? goalRoom.wx : -7, goalRoom ? goalRoom.wz : -6, theme.accent, 42],
      [0, 9.2, 0xffb36b, 30]].forEach(([lx, lz, lc, li]) => {
@@ -4552,6 +4640,7 @@
     findPathCells,
     leashDecision,
     doorwayCells,
+    corridorDressingPlacements,
     doorOpenAmount,
     revealExploredCells,
     dungeonMinimapModel,
