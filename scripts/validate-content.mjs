@@ -1641,6 +1641,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 371 asakusa expansion checked');
 }
 
+// Cycle 372 (user feedback): Kyoto Arashiyama west expansion.
+{
+  const ky = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  for (const token of ['PLAY_MIN_X = -56', 'buildArashiyamaDistrict(group, grad)',
+    'ky_lesson_arashiyama_boat', 'ky_lesson_arashiyama_tofu', 'ky_lesson_kitsune',
+    '渡月橋']) {
+    if (!ky.includes(token)) fatal.push(`kyoto-system.js: cycle 372 expansion missing: ${token}`);
+  }
+  console.log('cycle 372 kyoto expansion checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {
@@ -8593,8 +8604,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const hjMeta = Hj.getMetadata();
     const asMeta = As.getMetadata();
 
-    if (meta.npcs.length < 10 || meta.npcs.length > 14) {
-      fatal.push(`kyoto-system.js: Phase 3 expected 10-14 NPCs, got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 15) {
+      fatal.push(`kyoto-system.js: expected 15 NPCs (cycle 372 Arashiyama), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 6) {
@@ -8711,7 +8722,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
 
-    // Kyoto voice audio wiring guard (50 lines: 18 ped + 4 bump + 24 custom lesson turns +
+    // Kyoto voice audio wiring guard (59 lines: 18 ped + 4 bump + 33 custom lesson turns +
     // 4 Shinkansen unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
     let kyAudioTotal = 0;
     let kyAudioLinked = 0;
@@ -8767,8 +8778,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (sq) {
       checkKyLessonAudio(sq, 'Shinkansen quest lesson');
     }
-    if (kyAudioTotal !== 50) {
-      fatal.push(`kyoto-system.js: expected 50 Kyoto voice lines (18 ped + 4 bump + 24 lesson turns + 4 Shinkansen turns), got ${kyAudioTotal}`);
+    if (kyAudioTotal !== 59) {
+      fatal.push(`kyoto-system.js: expected 59 Kyoto voice lines (18 ped + 4 bump + 33 lesson turns + 4 Shinkansen turns), got ${kyAudioTotal}`);
     }
     console.log(`kyoto voices: ${kyAudioLinked}/${kyAudioTotal} audio links checked (${kyAudioLinked - kyMissingFiles.length}/${kyAudioTotal} MP3s on disk)`);
   } catch (e) {

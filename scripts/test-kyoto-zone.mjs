@@ -3,7 +3,7 @@
 // verifies zone registration & transition plan, legacy save migration defaults (kyoto locked),
 // Shinkansen unlock quest state transitions & bidirectional fast-travel readiness,
 // shop category rule compliance (ky_kimono_shop clothing-only, menu purchase blocked),
-// pedestrian pool 0 overlap vs Shibuya/Harajuku/Asakusa, 12 NPCs & lesson/quiz/ruby validity,
+// pedestrian pool 0 overlap vs Shibuya/Harajuku/Asakusa, 15 NPCs & lesson/quiz/ruby validity,
 // English i18n coverage, and mock-THREE scene draw-call budget & collision behavior.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -288,9 +288,9 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 }
 
 // ---------------------------------------------------------------------------
-// 6. 12 NPCs & LESSON DATA VALIDITY (including Shinkansen quest + ruby + i18n)
+// 6. 15 NPCs & LESSON DATA VALIDITY (including Shinkansen quest + ruby + i18n)
 // ---------------------------------------------------------------------------
-assert.equal(meta.npcs.length, 12, `Expected 12 Kyoto NPCs, got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 15, `Expected 15 Kyoto NPCs (cycle 372 Arashiyama), got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
 assert.ok(dedicatedNpcs.length >= 6, `Expected >= 6 dedicated NPC lessons, got ${dedicatedNpcs.length}`);
 
@@ -360,7 +360,8 @@ assert.equal(Ky.isActive(), true);
 
 const stats = Ky.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.npcCount, 12);
+assert.equal(stats.npcCount, 15);
+assert.equal(stats.pedCount, 14, 'Cycle 372: Arashiyama strollers (14 peds)');
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');

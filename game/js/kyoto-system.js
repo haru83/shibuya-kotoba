@@ -7,7 +7,9 @@
 //     Kagetsu Ryokan & East Moss Garden brook footbridge, Uji Matcha Tea House,
 //     Kotoba Kimono Rental (cycle 305 clothing shop category), Arashiyama-inspired Bamboo Forest
 //   - Calm wood brown / moss green / evening lantern amber palette (distinct from Shibuya/Harajuku/Asakusa)
-//   - 12 Kyoto NPCs (8 dedicated lessons: advanced keigo sonkeigo/kenjougo, ryokan hospitality,
+//   - Cycle 372: west Arashiyama district (Togetsukyo bridge, Katsura river,
+//     machiya shop rows, tofu/boat/kitsune lesson NPCs) — playable x to -56
+//   - 15 Kyoto NPCs (11 dedicated lessons: advanced keigo sonkeigo/kenjougo, ryokan hospitality,
 //     tea ceremony, kimono fitting, Kyoto euphemisms + explanations; 4 role-matched keigo lessons)
 //   - 18 Kyoto-only pedestrian lines + 4 bump lines (zero overlap with Shibuya/Harajuku/Asakusa)
 //   - Shinkansen Ticket Unlock Quest (指定席/自由席/のぞみ/片道/往復/特急券) & pure unlock helpers
@@ -19,9 +21,9 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  const WORLD_HALF_X = 54;
+  const WORLD_HALF_X = 70; // cycle 372: Arashiyama west expansion
   const WORLD_HALF_Z = 76;
-  const PLAY_MIN_X = -26;
+  const PLAY_MIN_X = -56; // cycle 372
   const PLAY_MAX_X = 26;
   const PLAY_MIN_Z = -56;
   const PLAY_MAX_Z = 50;
@@ -58,6 +60,8 @@
   const KIMONO_COUNTER_POS = { x: -5.6, z: 3.6 };
   const KIYOMIZU_POS = { x: 38.0, z: -8.0 };
   const KIYOMIZU_PAGODA_POS = { x: 35.0, z: -26.0 };
+  const ARASHIYAMA_POS = { x: -41, z: 4 };
+  const TOGETSUKYO_POS = { x: -50, z: 35 };
 
   // 18 Dedicated Kyoto-only pedestrian chat lines (zero overlap with
   // Shibuya, Harajuku, or Asakusa pools).
@@ -770,10 +774,176 @@
           explanation: '자신이 모른다는 뜻의 겸양어는 「存じません / 存じ上げません」이며, 「ご存じ」는 상대에게 쓰는 존경어입니다.\n주요 단어\n・ご存じ(ごぞんじ): 아심(존경어)\n・存じ上げる(ぞんじあげる): 알고 있다(겸양어)\n・おおきに: 고맙습니다(교토·간사이)'
         }
       ]
+    },
+    ky_lesson_arashiyama_boat: {
+      id: 'ky_lesson_arashiyama_boat',
+      completionKind: 'zoneLessons',
+      title: '아라시야마 가쓰라강: 뱃놀이와 안전 안내',
+      category: 'hospitality',
+      level: 2,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_arashiyama_boat_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_arashiyama_boat_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_arashiyama_boat_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '가쓰라강 뱃사공',
+          text: '渡月橋のたもとへようこそ。川下りの舟にご案内いたします。',
+          pronunciation: 'とげつきょうのたもとへようこそ。かわくだりのふねにごあんないいたします。',
+          translation: '도게쓰교 다리 밑에 잘 오셨습니다. 강을 따라 내려가는 배로 안내해 드리겠습니다.'
+        },
+        {
+          speaker: '여행객',
+          text: '舟に乗る前に、注意することはありますか？',
+          pronunciation: 'ふねにのるまえに、ちゅういすることはありますか？',
+          translation: '배에 타기 전에 주의할 점이 있나요?'
+        },
+        {
+          speaker: '가쓰라강 뱃사공',
+          text: '救命胴衣をお召しになって、手すりにつかまってくださいませ。',
+          pronunciation: 'きゅうめいどういをおめしになって、てすりにつかまってくださいませ。',
+          translation: '구명조끼를 입으시고 손잡이를 잡아 주시기 바랍니다.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '渡月橋 (とげつきょう) · 川下り (かわくだり)',
+          explanation: '「渡月橋」는 아라시야마 가쓰라강의 상징적인 다리이고, 배를 타고 강을 따라 내려가는 체험을 「川下り」라고 합니다.'
+        },
+        {
+          rule: '〜前に (〜まえに)',
+          explanation: '「舟に乗る前に」처럼 동사 기본형에 「前に」를 붙이면 "타기 전에"라는 뜻이 됩니다.'
+        }
+      ],
+      vocab: [
+        { word: '渡月橋', reading: 'とげつきょう', meaning: '도게쓰교 (아라시야마의 다리)' },
+        { word: '川下り', reading: 'かわくだり', meaning: '강을 따라 내려가는 뱃놀이' },
+        { word: '救命胴衣', reading: 'きゅうめいどうい', meaning: '구명조끼' }
+      ],
+      quiz: [
+        {
+          question: '배를 타고 강을 따라 내려가는 체험을 뜻하는 단어는?',
+          options: ['川下り', '渡月橋', '救命胴衣', '竹林'],
+          answer: '川下り',
+          explanation: '「川下り(かわくだり)」는 강을 따라 내려가는 뱃놀이입니다.\n주요 단어\n・川下り(かわくだり): 뱃놀이\n・渡月橋(とげつきょう): 도게쓰교\n・救命胴衣(きゅうめいどうい): 구명조끼'
+        }
+      ]
+    },
+    ky_lesson_arashiyama_tofu: {
+      id: 'ky_lesson_arashiyama_tofu',
+      completionKind: 'zoneLessons',
+      title: '아라시야마 두부 요리: 유바와 두부 정식 주문',
+      category: 'hospitality',
+      level: 2,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_arashiyama_tofu_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_arashiyama_tofu_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_arashiyama_tofu_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '두부 요리 점원',
+          text: 'いらっしゃいませ。嵐山の湯豆腐と湯葉の御膳でございます。',
+          pronunciation: 'いらっしゃいませ。あらしやまのゆどうふとゆばのごぜんでございます。',
+          translation: '어서 오세요. 아라시야마의 유도후와 유바 정식입니다.'
+        },
+        {
+          speaker: '손님',
+          text: '湯葉はどのような食べ物ですか？',
+          pronunciation: 'ゆばはどのようなたべものですか？',
+          translation: '유바는 어떤 음식인가요?'
+        },
+        {
+          speaker: '두부 요리 점원',
+          text: '豆乳を温めたときにできる薄い膜で、やさしい甘みがございます。',
+          pronunciation: 'とうにゅうをあたためたときにできるうすいまくで、やさしいあまみがございます。',
+          translation: '두유를 데울 때 생기는 얇은 막으로, 부드러운 단맛이 있습니다.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '湯豆腐 (ゆどうふ) · 湯葉 (ゆば)',
+          explanation: '「湯豆腐」는 다시 국물에 두부를 데워 먹는 교토 명물이고, 「湯葉」는 두유 표면에 생기는 얇은 막입니다.'
+        },
+        {
+          rule: 'どのような〜ですか',
+          explanation: '「どのような食べ物ですか」는 "어떤 음식인가요?"라고 정중하게 묻는 표현입니다.'
+        }
+      ],
+      vocab: [
+        { word: '湯豆腐', reading: 'ゆどうふ', meaning: '유도후 (국물에 데운 두부 요리)' },
+        { word: '湯葉', reading: 'ゆば', meaning: '유바 (두유 막)' },
+        { word: '豆乳', reading: 'とうにゅう', meaning: '두유' }
+      ],
+      quiz: [
+        {
+          question: '두유를 데울 때 표면에 생기는 얇은 막을 뜻하는 단어는?',
+          options: ['湯葉', '湯豆腐', '豆乳', '抹茶'],
+          answer: '湯葉',
+          explanation: '「湯葉(ゆば)」는 두유 표면의 얇은 막입니다.\n주요 단어\n・湯葉(ゆば): 유바\n・湯豆腐(ゆどうふ): 유도후\n・豆乳(とうにゅう): 두유'
+        }
+      ]
+    },
+    ky_lesson_kitsune: {
+      id: 'ky_lesson_kitsune',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 아라시야마의 여우',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_kitsune_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_kitsune_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_kitsune_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '여우',
+          text: 'こんこん。嵐山の竹林は私の縄張りだよ。',
+          pronunciation: 'こんこん。あらしやまのちくりんはわたしのなわばりだよ。',
+          translation: '콩콩. 아라시야마 대나무 숲은 내 영역이야.'
+        },
+        {
+          speaker: '여행객',
+          text: '通ってもいい？言葉を教えてくれたら嬉しいな。',
+          pronunciation: 'とおってもいい？ことばをおしえてくれたらうれしいな。',
+          translation: '지나가도 돼? 단어를 가르쳐 주면 기쁘겠어.'
+        },
+        {
+          speaker: '여우',
+          text: 'いいよ。「化ける」は姿を変えるという意味だこん。',
+          pronunciation: 'いいよ。「ばける」はすがたをかえるといういみだこん。',
+          translation: '좋아. 「化ける」는 모습을 바꾼다는 뜻이다콩.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '化ける (ばける)',
+          explanation: '「化ける」는 여우나 너구리가 다른 모습으로 변신한다는 뜻으로, 옛이야기에서 자주 쓰입니다.'
+        },
+        {
+          rule: '縄張り (なわばり)',
+          explanation: '「縄張り」는 동물이나 사람이 차지한 영역을 뜻합니다.'
+        }
+      ],
+      vocab: [
+        { word: '化ける', reading: 'ばける', meaning: '변신하다, 모습을 바꾸다' },
+        { word: '縄張り', reading: 'なわばり', meaning: '영역, 세력권' },
+        { word: '嵐山', reading: 'あらしやま', meaning: '아라시야마' }
+      ],
+      quiz: [
+        {
+          question: '여우가 다른 모습으로 변신한다는 뜻의 단어는?',
+          options: ['化ける', '渡る', '温める', '乗る'],
+          answer: '化ける',
+          explanation: '「化ける(ばける)」는 모습을 바꾼다는 뜻입니다.\n주요 단어\n・化ける(ばける): 변신하다\n・縄張り(なわばり): 영역\n・嵐山(あらしやま): 아라시야마'
+        }
+      ]
     }
+
   };
 
-  // 12 Kyoto NPCs: 8 dedicated C-grade custom Kyoto lessons + 4 B-grade role-matched keigo lessons.
+  // 15 Kyoto NPCs: 11 dedicated C-grade custom Kyoto lessons + 4 B-grade role-matched keigo lessons.
   // Every NPC role appears in its lesson's speaker list (cycle 292 coherence).
   const KYOTO_NPCS = [
     {
@@ -931,7 +1101,47 @@
       type: 'keigo',
       refId: 'tour-guide',
       speakerMap: { '가이드 곰': '기온 문화 해설사', '토끼': '여행객' }
+    },
+    {
+      id: 'ky_boatman',
+      grade: 'C',
+      name: '료타',
+      role: '가쓰라강 뱃사공',
+      titleKo: '도게쓰교 · 가쓰라강 뱃놀이 안내',
+      x: -44.6, z: 34.0, yaw: Math.PI / 2,
+      outfit: 0x2c5f6b, obiColor: 0xd4a359, pantsColor: 0x243b42, hair: 0x292524,
+      kimono: false, hat: 'cap',
+      type: 'zone_custom',
+      refId: 'ky_lesson_arashiyama_boat',
+      customLesson: CUSTOM_LESSONS.ky_lesson_arashiyama_boat
+    },
+    {
+      id: 'ky_tofu_staff',
+      grade: 'C',
+      name: '미오',
+      role: '두부 요리 점원',
+      titleKo: '아라시야마 두부 요리 · 유바 정식',
+      x: -44.7, z: 5.0, yaw: Math.PI / 2,
+      outfit: 0xe8e0cc, obiColor: 0x7a9a5b, pantsColor: 0x5c4a36, hair: 0x271c19,
+      kimono: true, hat: 'kanzashi',
+      type: 'zone_custom',
+      refId: 'ky_lesson_arashiyama_tofu',
+      customLesson: CUSTOM_LESSONS.ky_lesson_arashiyama_tofu
+    },
+    {
+      id: 'ky_kitsune',
+      grade: 'C',
+      name: '여우',
+      role: '여우',
+      titleKo: '아라시야마 몬스터 · 단어 대결',
+      x: -41.0, z: -28.5, yaw: 0,
+      outfit: 0xd97706, obiColor: 0xf8fafc, pantsColor: 0x7c2d12, hair: 0x9a3412,
+      kimono: false, hat: null,
+      type: 'zone_custom',
+      refId: 'ky_lesson_kitsune',
+      customLesson: CUSTOM_LESSONS.ky_lesson_kitsune
     }
+
   ];
 
   // 6 Fictional Gion Machiya traditional shops/facilities (strictly virtual names — zero real brands).
@@ -2000,6 +2210,30 @@
       ctx.fillRect(toPx(-2.4), sy, toPx(2.4) - toPx(-2.4), 1.1);
     }
 
+    // 6. Cycle 372: Arashiyama west district — Katsura river, Togetsukyo
+    // bridge deck, main lane, south/north connectors and plazas.
+    ctx.fillStyle = '#3e6f7d';
+    ctx.fillRect(0, 0, toPx(-53), 512); // Katsura river west strip
+    ctx.fillStyle = 'rgba(176, 224, 234, 0.30)';
+    for (let bz = -68; bz <= 68; bz += 7) {
+      ctx.fillRect(toPx(-66 + (Math.abs(bz) % 3) * 3.2), toPz(bz), 3.2 * scX, 2.0);
+    }
+    ctx.fillStyle = '#8a7a63';
+    ctx.fillRect(toPx(-53.6), 0, toPx(-52.4) - toPx(-53.6), 512); // riverbank
+    ctx.fillStyle = '#b8ab90';
+    ctx.fillRect(toPx(-56), toPz(32.6), toPx(-44) - toPx(-56), toPz(37.4) - toPz(32.6)); // bridge deck
+    ctx.fillStyle = '#c9bda2';
+    ctx.fillRect(toPx(-45), toPz(-32), toPx(-37) - toPx(-45), toPz(40) - toPz(-32)); // Arashiyama lane
+    ctx.fillRect(toPx(-45), toPz(21.5), toPx(-16) - toPx(-45), toPz(29) - toPz(21.5)); // south connector
+    ctx.fillRect(toPx(-45), toPz(-20), toPx(-16) - toPx(-45), toPz(-12) - toPz(-20)); // north connector
+    ctx.fillRect(toPx(-45), toPz(29), toPx(-29) - toPx(-45), toPz(40) - toPz(29)); // south plaza
+    ctx.fillRect(toPx(-45), toPz(-34), toPx(-29) - toPx(-45), toPz(-20) - toPz(-34)); // north garden plaza
+    ctx.fillStyle = 'rgba(120, 104, 78, 0.55)';
+    for (let z = -31; z < 40; z += 2.4) ctx.fillRect(toPx(-45), toPz(z), toPx(-37) - toPx(-45), 1.1);
+    ctx.fillStyle = '#a89a7d';
+    ctx.fillRect(toPx(-52.6), toPz(-34), toPx(-45) - toPx(-52.6), toPz(32) - toPz(-34)); // west shop apron
+    ctx.fillRect(toPx(-37), toPz(-20), toPx(-30.4) - toPx(-37), toPz(20) - toPz(-20)); // east shop apron
+
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -2611,6 +2845,15 @@
       }
     }
 
+    // Cycle 372: clear bamboo from the Arashiyama district footprint and
+    // its two east-west connectors; the grove remains east of the shops.
+    for (let i = bambooSpots.length - 1; i >= 0; i--) {
+      const [bx, bz] = bambooSpots[i];
+      const inDistrict = bx < -31.5 && bz > -36 && bz < 42;
+      const inSouth = bx < -15 && bz > 20.5 && bz < 30;
+      const inNorth = bx < -15 && bz > -21 && bz < -11;
+      if (inDistrict || inSouth || inNorth) bambooSpots.splice(i, 1);
+    }
     const bn = bambooSpots.length;
     const stalkInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.11, 0.16, 1, 7),
@@ -2665,7 +2908,9 @@
     const gardenWood = createGeoBuilder();
     const fenceRuns = [
       // West side of bamboo path (x = -21.7)
-      { x: -21.7, z0: -25.5, z1: 26.5 },
+      // Cycle 372: west fence split at south (z21.5..29) / north (z-20..-12) Arashiyama connectors
+      { x: -21.7, z0: -25.5, z1: -20.6 },
+      { x: -21.7, z0: -11.2, z1: 21.2 },
       // East side of bamboo path (x = -15.85), broken cleanly at the two east-west connectors
       { x: -15.85, z0: -25.5, z1: -20.6 },
       { x: -15.85, z0: -11.2, z1: 21.2 }
@@ -3166,6 +3411,233 @@
     boxColliders.push({ minX: KIYOMIZU_PAGODA_POS.x - 3.6, maxX: KIYOMIZU_PAGODA_POS.x + 3.6, minZ: KIYOMIZU_PAGODA_POS.z - 3.6, maxZ: KIYOMIZU_PAGODA_POS.z + 3.6 });
   }
 
+
+  // Cycle 372 (user feedback): Kyoto playable width was only x -26..26,
+  // far smaller than Shibuya. West expands to x -56: Arashiyama main lane
+  // (x -45..-37, z -32..40) with machiya shop rows, Togetsukyo bridge over
+  // the Katsura river, north temple-garden gate, stalls and lantern rows.
+  // Virtual shop names only; merged builders + instancing keep draw calls
+  // inside the <=150 zone budget. Bosses stay dungeon-only (kitsune is a
+  // field word-battle NPC).
+  function buildArashiyamaDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallCream = createGeoBuilder();
+    const wallWood = createGeoBuilder();
+    const wallSage = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const vermB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const pinkB = createGeoBuilder();
+    const stoneB = createGeoBuilder();
+    const walls = [wallCream, wallWood, wallSage];
+    const norenCols = [vermB, greenB, goldB, pinkB];
+
+    // Machiya shop rows: west row faces east (+x), east row faces west.
+    // East row leaves the south (z21.5..29) and north (z-20..-12)
+    // connectors open; west row leaves the bridge plaza (z32..40) open.
+    const rows = [];
+    for (const z of [25, 15, 5, -5, -15, -25]) rows.push({ x: -49.2, z, face: 1, h: 5.8 + (Math.abs(z) % 3) * 0.5 });
+    for (const z of [12, 2, -8]) rows.push({ x: -33.8, z, face: -1, h: 5.6 + (Math.abs(z) % 2) * 0.6 });
+    rows.forEach((r, idx) => {
+      const wb = walls[idx % walls.length];
+      const frontX = r.x + r.face * 3.2;
+      wb.box(r.x, r.h * 0.5, r.z, 6.4, r.h, 8.6);
+      darkB.box(r.x, r.h + 0.28, r.z, 7.0, 0.56, 9.2); // kawara roof slab
+      darkB.box(r.x, r.h + 0.72, r.z, 5.4, 0.4, 7.4); // roof cap
+      whiteB.box(frontX + r.face * 0.05, 3.15, r.z, 0.16, 0.2, 8.4);
+      glassB.box(frontX + r.face * 0.06, 1.45, r.z - 1.7, 0.12, 2.6, 4.4);
+      darkB.box(frontX + r.face * 0.06, 1.3, r.z + 2.3, 0.12, 2.6, 1.5);
+      // Lattice slats + noren curtain strips over the doorway
+      for (let i = 0; i < 5; i++) darkB.box(frontX + r.face * 0.1, 1.45, r.z - 3.5 + i * 0.9, 0.08, 2.6, 0.14);
+      const nb = norenCols[idx % norenCols.length];
+      for (let i = 0; i < 3; i++) nb.box(frontX + r.face * 0.22, 2.35, r.z + 1.75 + i * 0.55, 0.1, 1.15, 0.48);
+      nb.box(frontX + r.face * 0.7, 2.95, r.z - 1.2, 1.5, 0.12, 6.0, 0, 0, r.face * -0.2); // awning
+      for (const wz of [-2.6, 0, 2.6]) {
+        glassB.box(frontX + r.face * 0.06, 4.35, r.z + wz, 0.12, 1.05, 1.45);
+        whiteB.box(frontX + r.face * 0.03, 3.78, r.z + wz, 0.1, 0.12, 1.65);
+      }
+      boxColliders.push({ minX: r.x - 3.2, maxX: r.x + 3.2, minZ: r.z - 4.3, maxZ: r.z + 4.3 });
+    });
+
+    // Togetsukyo bridge (south plaza, z=35): deck, rails, piers over the
+    // Katsura river; walkable to the west viewpoint at x=-55.5.
+    darkB.box(-50, 0.42, 35, 12.5, 0.5, 4.6);
+    for (const rz of [32.9, 37.1]) {
+      darkB.box(-50, 1.35, rz, 12.5, 0.16, 0.16);
+      darkB.box(-50, 0.95, rz, 12.5, 0.12, 0.12);
+      for (let px = -55.8; px <= -44.2; px += 1.9) darkB.box(px, 0.95, rz, 0.18, 1.05, 0.18);
+      boxColliders.push({ minX: -56.4, maxX: -43.6, minZ: rz - 0.32, maxZ: rz + 0.32 });
+    }
+    for (const px of [-54.5, -50, -45.5]) stoneB.box(px, 0.1, 35, 1.1, 1.4, 4.2);
+    // Riverbanks block the water except at the bridge crossing.
+    boxColliders.push({ minX: -70, maxX: -53, minZ: -76, maxZ: 32.6 });
+    boxColliders.push({ minX: -70, maxX: -53, minZ: 37.4, maxZ: 76 });
+    // Sightseeing boat moored on the river (visible from bridge/lane).
+    darkB.ellipsoid(-58.5, 0.35, 16, 1.15, 0.5, 3.4, 8, 5);
+    whiteB.box(-58.5, 1.05, 16, 1.7, 0.14, 3.4);
+    for (const pz of [14.6, 17.4]) for (const px of [-59.2, -57.8]) darkB.cyl(px, 0.72, pz, 0.06, 0.06, 0.75, 5);
+    goldB.ellipsoid(-58.5, 0.62, 19.1, 0.3, 0.34, 0.3, 7, 5);
+
+    // North temple-garden gate (virtual name) + garden rocks.
+    for (const gx of [-35.2, -30.8]) {
+      darkB.cyl(gx, 2.1, -27, 0.3, 0.36, 4.2, 8);
+      colliders.push({ x: gx, z: -27, r: 0.55 });
+    }
+    darkB.box(-33, 4.45, -27, 6.6, 0.5, 1.7);
+    darkB.box(-33, 5.05, -27, 5.2, 0.42, 1.3);
+    whiteB.box(-33, 3.85, -27, 4.6, 0.7, 0.24);
+    for (const [rx, rz, rs] of [[-31, -31, 1.1], [-35.5, -30.5, 0.9], [-30.5, -23.5, 0.85], [-36, -22.5, 1.0]]) {
+      stoneB.ellipsoid(rx, 0.4 * rs, rz, rs, rs * 0.62, rs * 0.85, 7, 5);
+      colliders.push({ x: rx, z: rz, r: 0.8 * rs });
+    }
+
+    // Food / craft stalls along lane edges and plazas.
+    const stallSpots = [
+      [-36.2, 17, -1], [-36.2, -3, -1], [-45.8, 20, 1],
+      [-45.8, -10, 1], [-36.2, 33, -1], [-33, -18.5, -1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      darkB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      vermB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      goldB.box(sx + face * 0.78, 1.25, sz, 0.1, 0.5, 2.4);
+      for (let i = 0; i < 3; i++) pinkB.ellipsoid(sx + face * 0.95, 1.95, sz - 0.9 + i * 0.9, 0.2, 0.26, 0.2, 7, 5);
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Rickshaw stand silhouette on the south plaza.
+    darkB.box(-32.5, 0.85, 34.5, 1.7, 0.5, 2.4);
+    vermB.box(-32.5, 1.75, 33.9, 1.8, 0.14, 1.5, 0.5, 0, 0);
+    for (const wx of [-33.5, -31.5]) darkB.torus(wx, 0.62, 34.5, 0.58, 0.09, 6, 14, 0, Math.PI / 2, 0);
+    darkB.box(-32.5, 0.62, 36.6, 0.12, 0.12, 2.0);
+    colliders.push({ x: -32.5, z: 34.5, r: 1.5 });
+
+    // Benches + planters filling lane edges, connectors and plazas.
+    const benchSpots = [
+      [-37.6, 28], [-44.4, 11], [-37.6, -1], [-44.4, -19], [-37.6, -24],
+      [-41, 38.8], [-41, -33.2], [-27, 27.8], [-27, -18.8]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.8 || bz === -33.2;
+      vermB.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 6; i++) { planterSpots.push([-37.4, 31 - i * 11]); planterSpots.push([-44.6, 27 - i * 11]); }
+    for (let i = 0; i < 4; i++) planterSpots.push([-26.5, 24 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      darkB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallCream, new THREE.MeshToonMaterial({ color: 0xf3ead8, gradientMap: grad }));
+    addB(wallWood, new THREE.MeshToonMaterial({ color: 0xc9a87c, gradientMap: grad }));
+    addB(wallSage, new THREE.MeshToonMaterial({ color: 0xd8dfc8, gradientMap: grad }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x4a3626, gradientMap: grad }));
+    addB(whiteB, new THREE.MeshToonMaterial({ color: 0xfffdf7, gradientMap: grad }));
+    addB(glassB, new THREE.MeshBasicMaterial({ color: 0xcfe8dd }));
+    addB(vermB, new THREE.MeshToonMaterial({ color: 0xb23a2a, gradientMap: grad }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xe6b95c, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x4e7d4a, gradientMap: grad }));
+    addB(pinkB, new THREE.MeshToonMaterial({ color: 0xf2a7bb, gradientMap: grad }));
+    addB(stoneB, new THREE.MeshToonMaterial({ color: 0x9c9a92, gradientMap: grad }));
+
+    // Maple / pine street trees (instanced, two canopy tones via color).
+    const treeSpots = [];
+    for (let i = 0; i < 5; i++) { treeSpots.push([-37.2, 26 - i * 13]); treeSpots.push([-44.8, 19 - i * 13]); }
+    treeSpots.push([-30, 37], [-30, -31], [-52, 30], [-52, -30]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.5, 0, 0.17, 0.26, 3.0, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 4.1, 0, 1.8, 1.3, 1.8, 9, 6);
+    canopyB.ellipsoid(0.95, 3.5, 0.4, 1.05, 0.82, 1.05, 7, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x5c4632, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), treeSpots.length);
+    const colTmp = new THREE.Color();
+    const canopyCols = [0xb84232, 0x4a7c59, 0xc95a32, 0x5d9054];
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(canopyCols[i % canopyCols.length]);
+      canopies.setColorAt(i, colTmp);
+      colliders.push({ x: tx, z: tz, r: 0.58 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    // Stone-lantern style lamps (instanced poles + warm bulbs).
+    const lampSpots = [];
+    for (let i = 0; i < 6; i++) { lampSpots.push([-38.2, 34 - i * 12]); lampSpots.push([-43.8, 28 - i * 12]); }
+    lampSpots.push([-24, 27.6], [-24, -18.6], [-52, 37.8], [-52, 32.2]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.15, 0, 0.14, 0.2, 2.3, 6);
+    poleB.cyl(0, 2.62, 0, 0.1, 0.52, 0.34, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x8d8a80, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 0.4, 0.36),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 2.18, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.4 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Lantern rows strung across the lane (instanced chochin bodies).
+    const lanternSpots = [];
+    for (const lz of [30, 18, 6, -6, -18, -28]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([-44.2 + i * 1.65, 4.5 - Math.abs(i - 2) * 0.2, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(makeChochinGeo(0.32, 0.15, 0.68, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual shop / district signs (no real shop names).
+    const signs = [
+      { x: -45.9, z: 5, ry: Math.PI / 2, title: 'ことば湯豆腐', sub: 'KOTOBA YUDOFU · 湯葉', bg: '#f7f3e8', fg: '#5c4632' },
+      { x: -36.9, z: 2, ry: -Math.PI / 2, title: '嵐山竹細工', sub: 'ARASHIYAMA BAMBOO CRAFT', bg: '#eef5e9', fg: '#2f5233' },
+      { x: -41, z: 39.6, ry: 0, title: '嵐山 · 渡月橋', sub: 'ARASHIYAMA · TOGETSUKYO', bg: '#fdf6ec', fg: '#7c4a21' }
+    ];
+    for (const sg of signs) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(sg.title, sg.sub, sg.bg, sg.fg, '#7c4a21'), side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.0, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
   // Shared NPC & pedestrian geometry cache
   let CHAR_GEO = null;
   function getCharGeo() {
@@ -3381,7 +3853,7 @@
     }
   }
 
-  // Cycle 332: Batch all 8 strolling Kyoto pedestrians into 7 InstancedMeshes!
+  // Cycle 332/372: Batch all 14 strolling Kyoto pedestrians into instanced pools!
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -3392,7 +3864,14 @@
       { ax: -3.2, az: 35, bx: 3.2, bz: 35, outfit: 0x5d4c6b, hair: 0x1e293b, kimono: true, obi: 0xe6c17a, speed: 1.12 },
       { ax: -18.5, az: 16, bx: -18.5, bz: -14, outfit: 0x3b6647, hair: 0x292524, kimono: true, obi: 0xc9b07a, speed: 1.1 },
       { ax: 16.5, az: 18, bx: 16.5, bz: -12, outfit: 0x7c5c43, hair: 0x57534e, kimono: false, speed: 1.16 },
-      { ax: -6.5, az: -24, bx: 6.5, bz: -24, outfit: 0xa63429, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.14 }
+      { ax: -6.5, az: -24, bx: 6.5, bz: -24, outfit: 0xa63429, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.14 },
+      // Cycle 372: Arashiyama lane / connector / bridge strollers
+      { ax: -43.6, az: 36, bx: -43.6, bz: -26, outfit: 0xb84232, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.16 },
+      { ax: -38.6, az: -25, bx: -38.6, bz: 35, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.26 },
+      { ax: -41.2, az: 22, bx: -41.2, bz: -18, outfit: 0xd97706, hair: 0x27272a, kimono: false, speed: 1.2 },
+      { ax: -18, az: 25.8, bx: -42, bz: 25.8, outfit: 0x4a7c59, hair: 0x1e293b, kimono: true, obi: 0xf3c677, speed: 1.18 },
+      { ax: -42, az: -15.4, bx: -18, bz: -15.4, outfit: 0x8f3a4a, hair: 0x292524, kimono: true, obi: 0xe6c17a, speed: 1.14 },
+      { ax: -54, az: 36.4, bx: -40, bz: 36.4, outfit: 0x5d4c6b, hair: 0x1c1917, kimono: false, speed: 1.12 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3562,6 +4041,7 @@
     buildFushimiToriiEntrance(group, grad, shared);
     buildBambooAndMossGarden(group, grad);
     buildKiyomizuLandmark(group, grad, shared);
+    buildArashiyamaDistrict(group, grad); // cycle 372 west expansion
     shared.kawaraB.clearOrigin();
     shared.goldB.clearOrigin();
     addBuiltMesh(group, shared.kawaraB, shared.kawaraMat);
@@ -3572,7 +4052,7 @@
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 52;
+      pPos[i * 3] = -13 + (Math.random() - 0.5) * 78; // cycle 372: spread over Arashiyama too
       pPos[i * 3 + 1] = 0.7 + Math.random() * 8.5;
       pPos[i * 3 + 2] = -52 + Math.random() * 98;
     }
@@ -3776,10 +4256,10 @@
     });
     shopInteractables = [kimonoTarget, osakaKioskTarget];
 
-    // 6. 12 Kyoto NPCs (instanced pool)
+    // 6. 15 Kyoto NPCs (instanced pool)
     buildKyotoNpcs(group, grad);
 
-    // 7. 8 Strolling Kyoto Pedestrians (instanced pool)
+    // 7. 14 Strolling Kyoto Pedestrians (instanced pool)
     buildPedestrians(group, grad);
 
     // Compute exact mesh/instancedMesh draw-call metrics
@@ -3943,6 +4423,14 @@
       (6.4 / (WORLD_HALF_Z * 2)) * h
     );
 
+    // Cycle 372: Arashiyama shop rows + Togetsukyo bridge
+    ctx.fillStyle = 'rgba(92, 70, 44, 0.78)';
+    for (const [rx, rz] of [[-49.2, 25], [-49.2, 15], [-49.2, 5], [-49.2, -5], [-49.2, -15], [-49.2, -25], [-33.8, 12], [-33.8, 2], [-33.8, -8]]) {
+      ctx.fillRect(toMx(rx - 3.2), toMz(rz - 4.3), (6.4 / (WORLD_HALF_X * 2)) * w, (8.6 / (WORLD_HALF_Z * 2)) * h);
+    }
+    ctx.fillStyle = '#8a6a44';
+    ctx.fillRect(toMx(-56), toMz(32.6), (12 / (WORLD_HALF_X * 2)) * w, (4.8 / (WORLD_HALF_Z * 2)) * h);
+
     // Portals (Shinkansen station blue, Fushimi dungeon vermilion-gold)
     for (const p of portals) {
       ctx.fillStyle = p.id === 'enter_fushimi_dungeon' ? '#ea580c' : '#1d4ed8';
@@ -3954,7 +4442,7 @@
       ctx.stroke();
     }
 
-    // 12 NPC dots
+    // 15 NPC dots
     for (const n of npcs) {
       ctx.fillStyle = n.done ? '#5f9e6e' : (n.grade === 'C' ? '#c86b3c' : '#4a7c59');
       ctx.strokeStyle = '#ffffff';
@@ -3997,7 +4485,7 @@
         arr[i + 1] += 0.24 * dt;
         if (arr[i + 1] > 10.0) {
           arr[i + 1] = 0.6 + Math.random() * 1.4;
-          arr[i] = (Math.random() - 0.5) * 50;
+          arr[i] = -13 + (Math.random() - 0.5) * 76;
           arr[i + 2] = -52 + Math.random() * 98;
         }
       }
@@ -4041,7 +4529,7 @@
       }
     }
 
-    // 3. 12 Kyoto NPCs idle animation, greeting bow/wave, and label projection (instanced pool)
+    // 3. 15 Kyoto NPCs idle animation, greeting bow/wave, and label projection (instanced pool)
     npcs.forEach((n, i) => {
       const dx = player.x - n.x;
       const dz = player.z - n.z;
@@ -4143,7 +4631,7 @@
     if (!active) return null;
     return {
       titleKo: '교토 기온 · 후시미 지도',
-      subtitleKo: '하나미코지 · 대나무 숲 · 이끼정원 · 천본 도리이',
+      subtitleKo: '하나미코지 · 대나무 숲 · 아라시야마 · 도게쓰교 · 천본 도리이',
       bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
       baseCanvas: minimapCanvas,
       bgColor: '#cfd2c1',
@@ -4153,7 +4641,10 @@
         })),
         { x: 0, z: -44.5, w: 5.2, d: 27, color: '#c83726' },
         { x: KIYOMIZU_POS.x + 1, z: KIYOMIZU_POS.z, w: 14, d: 16, color: 'rgba(110, 62, 34, 0.82)' },
-        { x: KIYOMIZU_PAGODA_POS.x, z: KIYOMIZU_PAGODA_POS.z, w: 6.4, d: 6.4, color: '#c83726' }
+        { x: KIYOMIZU_PAGODA_POS.x, z: KIYOMIZU_PAGODA_POS.z, w: 6.4, d: 6.4, color: '#c83726' },
+        ...[25, 15, 5, -5, -15, -25].map((z) => ({ x: -49.2, z, w: 6.4, d: 8.6, color: 'rgba(92, 70, 44, 0.78)' })),
+        ...[12, 2, -8].map((z) => ({ x: -33.8, z, w: 6.4, d: 8.6, color: 'rgba(92, 70, 44, 0.78)' })),
+        { x: -50, z: 35, w: 12, d: 4.8, color: '#8a6a44' }
       ],
       landmarks: [
         { x: FUSHIMI_DUNGEON_ENTRANCE.x, z: FUSHIMI_DUNGEON_ENTRANCE.z, label: '후시미 지하 회랑 (던전)', kind: 'dungeon', color: '#ea580c' },
@@ -4162,6 +4653,8 @@
         { x: MOSS_GARDEN_POS.x, z: MOSS_GARDEN_POS.z, label: '이끼 정원', kind: 'landmark', color: '#4d7c0f' },
         { x: KIYOMIZU_POS.x, z: KIYOMIZU_POS.z, label: '기요미즈데라 무대', kind: 'landmark', color: '#9a3412' },
         { x: GION_GATE_POS.x, z: GION_GATE_POS.z, label: '기온 하나미코지', kind: 'landmark', color: '#b45309' },
+        { x: ARASHIYAMA_POS.x, z: ARASHIYAMA_POS.z, label: '아라시야마 거리', kind: 'landmark', color: '#b84232' },
+        { x: TOGETSUKYO_POS.x, z: TOGETSUKYO_POS.z, label: '도게쓰교 · 가쓰라강', kind: 'landmark', color: '#2c5f6b' },
         ...portals.filter((p) => p.id !== 'enter_fushimi_dungeon').map((p) => ({
           x: p.x, z: p.z,
           label: p.id === 'kyoto_to_road_kaido' ? '옛 가도 입구'
@@ -4221,6 +4714,8 @@
         kiyomizuStage: { ...KIYOMIZU_POS },
         kiyomizuPagoda: { ...KIYOMIZU_PAGODA_POS },
         rickshaw: { ...RICKSHAW_POS },
+        arashiyama: { ...ARASHIYAMA_POS },
+        togetsukyo: { ...TOGETSUKYO_POS },
         kimonoShop: { ...KIMONO_COUNTER_POS }
       },
       shops: KYOTO_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),

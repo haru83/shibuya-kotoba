@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generate Kyoto village voice MP3s (18 pedestrian lines + 4 bump lines +
- * 8 custom lessons x 3 turns + 1 Shinkansen unlock quest lesson x 4 turns =
- * 50 lines) via Gemini TTS.
+ * 11 custom lessons x 3 turns + 1 Shinkansen unlock quest lesson x 4 turns =
+ * 59 lines) via Gemini TTS.
  *
  * Lines are parsed dynamically from game/js/kyoto-system.js (no hardcoded
  * line tables); parse failure exits with a non-zero error.
@@ -70,7 +70,7 @@ const MALE_POOL = ["Orus", "Alnilam", "Fenrir", "Puck"];
 const PED_VOICES = ["Leda", "Aoede"];
 
 const FEMALE_CUE = /신부|여주인|오카미|나카이|어머니|할머니|부인|아내|아가씨|누나|언니|여동생|무녀|마이코|다도\s*선생|기모노\s*대여\s*직원|교토\s*지역\s*어르신|관광\s*안내원|참배객|기모노(\s*체험)?\s*관광객|여행객|손님|여(사장|대표|직원|선생|교수|의사|회장|이사|승무원|점원|고객)/;
-const MALE_CUE = /신랑|부친|아버지|할아버지|신사|청년|아저씨|남성|형님|오빠|아들|인력거꾼|찻집\s*주인|닌교야키\s*노점\s*상인|노점\s*상인|스카이트리\s*안내원|역무원|남(직원|선생|교수|의사|점원)/;
+const MALE_CUE = /신랑|부친|아버지|할아버지|신사|청년|아저씨|남성|형님|오빠|아들|인력거꾼|뱃사공|찻집\s*주인|닌교야키\s*노점\s*상인|노점\s*상인|스카이트리\s*안내원|역무원|남(직원|선생|교수|의사|점원)/;
 
 const PERSONA = {
   Leda: "a warm, cheerful young Japanese woman in her twenties strolling through historic Kyoto, bright and polite, speaking clear standard Japanese",
@@ -94,6 +94,9 @@ const LESSON_SCENE = {
   ky_lesson_teahouse_kenjougo: "a calm, formal hospitality conversation ordering Uji matcha and seasonal wagashi at a moss-garden teahouse in Kyoto",
   ky_lesson_kyoto_rickshaw: "a friendly sightseeing rickshaw conversation through Gion and toward the Kyoto bamboo grove",
   ky_lesson_bamboo_euphemism: "a tranquil, cultured conversation along the bamboo grove path in Kyoto about polite indirect expressions",
+  ky_lesson_arashiyama_boat: "a courteous boatman conversation at Togetsukyo Bridge in Arashiyama, Kyoto",
+  ky_lesson_arashiyama_tofu: "a gentle tofu restaurant conversation about yudofu and yuba in Arashiyama, Kyoto",
+  ky_lesson_kitsune: "a playful fox monster word-battle conversation in the Arashiyama bamboo grove in Kyoto",
   ky_quest_shinkansen_ticket: "a polite Shinkansen ticket-counter conversation about buying Nozomi reserved-seat tickets to Kyoto",
 };
 
