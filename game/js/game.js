@@ -4389,18 +4389,23 @@
     if (window.KotobaRpg && window.KotobaRpg.recordDungeonBossDefeated) {
       window.KotobaRpg.recordDungeonBossDefeated(dId);
     }
+    // Cycle 350 (G9): first boss clear of the day pays full; repeat
+    // kills decay (yen/XP x farm mult, no stamps/items).
+    const bossClaim = (window.KotobaRpg && window.KotobaRpg.claimBossReward)
+      ? window.KotobaRpg.claimBossReward(dId, floor)
+      : { firstToday: true, mult: 1, stamps: true, items: true };
     if (dId === 'fushimi' && floor === 15) {
       const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
         ? window.ShibuyaDungeon.getDungeonDef('fushimi') : null;
       const rew = (dDef && dDef.rewards) || {};
       if (Study) {
         Study.awardReward({
-          xp: rew.bossRewardXp || 180,
-          yen: rew.bossRewardYen || 4500,
-          stamps: rew.bossRewardStamps || 5
+          xp: Math.round((rew.bossRewardXp || 180) * bossClaim.mult),
+          yen: Math.round((rew.bossRewardYen || 4500) * bossClaim.mult),
+          stamps: bossClaim.stamps ? (rew.bossRewardStamps || 5) : 0
         });
       }
-      if (window.KotobaRpg && rew.bossRewardItems) {
+      if (window.KotobaRpg && rew.bossRewardItems && bossClaim.items) {
         for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
           window.KotobaRpg.addItem(itemId, qty);
         }
@@ -4412,12 +4417,12 @@
       const rew = (dDef && dDef.rewards) || {};
       if (Study) {
         Study.awardReward({
-          xp: rew.bossRewardXp || 190,
-          yen: rew.bossRewardYen || 4800,
-          stamps: rew.bossRewardStamps || 5
+          xp: Math.round((rew.bossRewardXp || 190) * bossClaim.mult),
+          yen: Math.round((rew.bossRewardYen || 4800) * bossClaim.mult),
+          stamps: bossClaim.stamps ? (rew.bossRewardStamps || 5) : 0
         });
       }
-      if (window.KotobaRpg && rew.bossRewardItems) {
+      if (window.KotobaRpg && rew.bossRewardItems && bossClaim.items) {
         for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
           window.KotobaRpg.addItem(itemId, qty);
         }
@@ -4429,12 +4434,12 @@
       const rew = (dDef && dDef.rewards) || {};
       if (Study) {
         Study.awardReward({
-          xp: rew.bossRewardXp || 200,
-          yen: rew.bossRewardYen || 5000,
-          stamps: rew.bossRewardStamps || 5
+          xp: Math.round((rew.bossRewardXp || 200) * bossClaim.mult),
+          yen: Math.round((rew.bossRewardYen || 5000) * bossClaim.mult),
+          stamps: bossClaim.stamps ? (rew.bossRewardStamps || 5) : 0
         });
       }
-      if (window.KotobaRpg && rew.bossRewardItems) {
+      if (window.KotobaRpg && rew.bossRewardItems && bossClaim.items) {
         for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
           window.KotobaRpg.addItem(itemId, qty);
         }
@@ -4446,12 +4451,12 @@
       const rew = (dDef && dDef.rewards) || {};
       if (Study) {
         Study.awardReward({
-          xp: rew.bossRewardXp || 230,
-          yen: rew.bossRewardYen || 5500,
-          stamps: rew.bossRewardStamps || 6
+          xp: Math.round((rew.bossRewardXp || 230) * bossClaim.mult),
+          yen: Math.round((rew.bossRewardYen || 5500) * bossClaim.mult),
+          stamps: bossClaim.stamps ? (rew.bossRewardStamps || 6) : 0
         });
       }
-      if (window.KotobaRpg && rew.bossRewardItems) {
+      if (window.KotobaRpg && rew.bossRewardItems && bossClaim.items) {
         for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
           window.KotobaRpg.addItem(itemId, qty);
         }
@@ -4463,12 +4468,12 @@
       const rew = (dDef && dDef.rewards) || {};
       if (Study) {
         Study.awardReward({
-          xp: rew.bossRewardXp || 150,
-          yen: rew.bossRewardYen || 4000,
-          stamps: rew.bossRewardStamps || 4
+          xp: Math.round((rew.bossRewardXp || 150) * bossClaim.mult),
+          yen: Math.round((rew.bossRewardYen || 4000) * bossClaim.mult),
+          stamps: bossClaim.stamps ? (rew.bossRewardStamps || 4) : 0
         });
       }
-      if (window.KotobaRpg && rew.bossRewardItems) {
+      if (window.KotobaRpg && rew.bossRewardItems && bossClaim.items) {
         for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
           window.KotobaRpg.addItem(itemId, qty);
         }

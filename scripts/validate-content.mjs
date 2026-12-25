@@ -1349,6 +1349,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 349 NPC activity + dungeon-only bosses checked');
 }
 
+// Cycle 350: G9 dungeon boss reward repeat-farm decay. First clear of
+// the day pays full; repeats decay and drop stamps/items.
+{
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ['bossRewardDecision', 'claimBossReward', 'log.bosses']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 350 boss reward decay missing: ${token}`);
+  }
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if ((game.match(/bossClaim\.mult/g) || []).length !== 10) {
+    fatal.push('game.js: cycle 350 boss xp/yen scaling missing');
+  }
+  if ((game.match(/bossClaim\.items/g) || []).length !== 5) {
+    fatal.push('game.js: cycle 350 boss item gating missing');
+  }
+  const study = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  if (!study.includes('bosses: sanitizeCountMap(raw.bosses, 64)')) {
+    fatal.push('study-engine.js: cycle 350 farmLog bosses sanitize missing');
+  }
+  console.log('cycle 350 G9 boss reward decay checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

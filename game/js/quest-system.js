@@ -488,7 +488,7 @@
   // out once per floor per day. Repeat side quests decay the same way.
   // The log lives on the study profile so it survives with the save;
   // a missing/corrupt log is rebuilt empty (migration-safe).
-  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {} };
+  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {} };
   function farmTodayStr() {
     // Cycle 127: KST date, same rule as study-engine toDateStr and
     // daily-share todayStr. The device-local date reset farm decay
@@ -503,16 +503,16 @@
     const Study = window.KotobaStudy;
     let log = Study && Study.profile ? Study.profile.farmLog : farmFallback;
     if (!log || typeof log !== 'object' || Array.isArray(log)) {
-      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {} };
+      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {} };
       if (Study && Study.profile) Study.profile.farmLog = log; else farmFallback = log;
     }
-    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors'].forEach((k) => {
+    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors', 'bosses'].forEach((k) => {
       if (!log[k] || typeof log[k] !== 'object' || Array.isArray(log[k])) log[k] = {};
     });
     const today = farmTodayStr();
     if (log.dateStr !== today) {
       log.dateStr = today;
-      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {};
+      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {}; log.bosses = {};
       if (Study && Study.saveProfile) Study.saveProfile();
     }
     return log;
@@ -564,6 +564,23 @@
     const log = farmLog();
     log.chests[farmFloorKey(floor, dungeonId)] = 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+  }
+  // Cycle 350 (G9): dungeon boss clear rewards paid in full on every
+  // kill, so elevator-to-boss-floor repeat kills farmed yen/items
+  // forever. First clear of the day pays full; repeats decay like
+  // other repeat farming and drop stamps/items.
+  function bossRewardDecision(killsToday) {
+    const first = !(Number(killsToday) > 0);
+    return { firstToday: first, mult: first ? 1 : farmMultForVisits(2),
+      stamps: first, items: first };
+  }
+  function claimBossReward(dungeonId, floor) {
+    const log = farmLog();
+    const key = farmFloorKey(floor, dungeonId);
+    const decision = bossRewardDecision(log.bosses[key]);
+    log.bosses[key] = (Number(log.bosses[key]) || 0) + 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return decision;
   }
   // Returns the yen multiplier for completing this quest now and records it.
   function sideQuestYenMult(def) {
@@ -2575,6 +2592,8 @@
     recordFloorReached,
     unlockElevator,
     recordDungeonBossDefeated,
+    bossRewardDecision,
+    claimBossReward,
     recordLessonCompleted,
     recordShopVisit,
     getPendingDeliveryForShop,
