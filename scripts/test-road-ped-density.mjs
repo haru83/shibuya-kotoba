@@ -38,11 +38,11 @@ for (const [id, count] of Object.entries(expected)) {
 }
 
 // Build loop honours the per-road count with palette wraparound, and
-// bubbles are capped to the nearest three pedestrians.
+// bubbles are capped to the nearest two pedestrians (cycle 435).
 for (const token of [
   'const pedTotal = Math.max(1, Math.min(20, content.pedCount || 6));',
   'outfit: pedColors[i % pedColors.length]',
-  '.sort((a, b) => a.d - b.d).slice(0, 3)',
+  '.sort((a, b) => a.d - b.d).slice(0, 2)',
   'bubbleSlots.has(c.slot)',
 ]) {
   assert.ok(roads.includes(token), `roads token: ${token}`);

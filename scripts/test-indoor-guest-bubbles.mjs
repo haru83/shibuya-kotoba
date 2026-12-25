@@ -73,7 +73,7 @@ assert.equal(I.guestBubbleDecision({
 const rotated = new Set();
 for (let round = 0; round < 3; round++) {
   const d = I.guestBubbleDecision({
-    time: 1.1 + round * 12, guestIndex: 0, guestCount: 1, distance: 3, lineCount: 3
+    time: 1.1 + round * 24, guestIndex: 0, guestCount: 1, distance: 3, lineCount: 3 // cycle 435 period
   });
   assert.ok(d.visible, `round ${round} visible`);
   rotated.add(d.lineIndex);

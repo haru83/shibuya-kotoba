@@ -1623,7 +1623,7 @@
   function showSpeechBubble(targetObj, line, offsetY, isCat, owner) {
     if (!bubbleLayer || !line) return null;
     // Cycle 434: never evict a bubble whose voice is being listened to.
-    while (activeBubbles.length >= 3) {
+    while (activeBubbles.length >= 2) { // cycle 435: at most two bubbles
       const idx = activeBubbles.findIndex((b) => !b.hold);
       if (idx < 0) break;
       const old = activeBubbles.splice(idx, 1)[0];
@@ -2794,7 +2794,7 @@
           c.headRx = -0.18 + Math.sin(time * 5 + c.phase) * 0.08;
           c.legSw *= Toon.decayFactor(0.85, dt);
           if (c.chatCd <= 0 && projectToScreen) {
-            c.chatCd = 14.0;
+            c.chatCd = 24.0; // cycle 435
             const line = catDeck.next(activeKeys);
             activeKeys.add(line.jp);
             showSpeechBubble(c.group, line, 1.05, true);
@@ -2848,10 +2848,14 @@
 
         if (player && projectToScreen && distPlayer < 3.9 && p.chatCd <= 0) {
           const isBump = distPlayer < 2.1;
-          const line = isBump ? bumpDeck.next(activeKeys) : drawPedChatLine(activeKeys);
-          activeKeys.add(line.jp);
-          showSpeechBubble(p.group, line, 2.25, false, p);
-          p.chatCd = 13.0;
+          // Cycle 435: intermittent speech — bump always speaks,
+          // passing by only 40%, then a long cooldown.
+          if (isBump || Math.random() < 0.4) {
+            const line = isBump ? bumpDeck.next(activeKeys) : drawPedChatLine(activeKeys);
+            activeKeys.add(line.jp);
+            showSpeechBubble(p.group, line, 2.25, false, p);
+            p.chatCd = 28.0;
+          } else p.chatCd = 9.0;
           p.reactTimer = isBump ? 1.4 : 0.9;
         }
 

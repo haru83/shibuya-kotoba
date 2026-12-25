@@ -420,16 +420,17 @@
       { jp: '露天風呂は星が見えるそうです。', ko: '노천탕에서는 별이 보인다고 해요.' }
     ]
   };
-  // Pure schedule: guests take turns in 6s slots (4.8s visible),
-  // only while the player is in the room's near half. The line
-  // rotates every full cycle so a long stay hears all three.
+  // Pure schedule: guests take turns in 12s slots (4.8s visible,
+  // cycle 435 — half the old duty cycle so rooms stay quiet), only
+  // while the player is in the room's near half. The line rotates
+  // every full cycle so a long stay hears all three.
   function guestBubbleDecision(opts) {
     const o = opts || {};
     const count = Math.max(1, o.guestCount || 1);
     const idx = Math.max(0, Math.min(count - 1, o.guestIndex || 0));
     const lineCount = Math.max(1, o.lineCount || 1);
-    const period = 12 + (count - 1) * 6;
-    const start = 1 + idx * 6;
+    const period = 24 + (count - 1) * 12;
+    const start = 1 + idx * 12;
     const t = Math.max(0, o.time || 0);
     const local = ((t - start) % period + period) % period;
     const visible = (o.distance == null || o.distance <= 7.5) && local < 4.8;

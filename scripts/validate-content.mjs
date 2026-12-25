@@ -10899,6 +10899,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 434 ped bubble ruby + listen hold checked');
 }
 
+// Cycle 435: intermittent ped speech (probability/cooldown/caps).
+{
+  for (const v of ['harajuku', 'asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+    const src = readFileSync(join(root, 'game/js', `${v}-system.js`), 'utf8');
+    if (!src.includes('Math.random() < 0.45') || src.includes('p.bubbleCd = 7.5')) {
+      fatal.push(`${v}-system.js: cycle 435 chattiness tuning missing`);
+    }
+  }
+  for (const f of ['roads-system.js', 'outskirts-system.js']) {
+    const src = readFileSync(join(root, 'game/js', f), 'utf8');
+    if (!src.includes('talkT = 4.5;')) fatal.push(`${f}: cycle 435 talk window missing`);
+  }
+  console.log('cycle 435 ped chattiness checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

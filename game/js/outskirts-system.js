@@ -177,7 +177,7 @@
         dir, speed: 1.35 + (i % 3) * 0.22, phase: i * 1.37,
         x: start.x, z: start.z, yaw: start.yaw,
         outfit: outfits[i], pants: pants[i], hair: hairs[i],
-        lineIdx: i % VISITOR_LINES.length, bubbleCd: 2 + i * 1.15,
+        lineIdx: i % VISITOR_LINES.length, bubbleCd: 4 + i * 3.1, talkT: 0,
         bubbleEl: makeLabel('ped-chat-bubble outskirts-visitor-bubble', '')
       };
     });
@@ -212,6 +212,11 @@
 
   function updateOutskirtsVisitors(dt, time, player, projectToScreen) {
     if (!visitorInst) return;
+    // Cycle 435: at most two visitor bubbles on screen.
+    const bubbleSlots = new Set(player
+      ? visitors.map((v) => ({ slot: v.slot, d: Math.hypot(player.x - v.x, player.z - v.z) }))
+        .sort((a, b) => a.d - b.d).slice(0, 2).map((e) => e.slot)
+      : []);
     for (const v of visitors) {
       v.routeDist += v.dir * v.speed * dt;
       if (v.routeDist > v.routeTotal) { v.routeDist = v.routeTotal; v.dir = -1; }
@@ -236,12 +241,17 @@
       setVisitorPart(visitorInst.hair, i, v.x, y, v.z, v.yaw, 0, 1.86, -0.05, pose.headX, pose.headY, 0, 1, 0.72, 1);
       if (v.bubbleEl) {
         const d = player ? Math.hypot(player.x - v.x, player.z - v.z) : Infinity;
+        // Cycle 435: intermittent speech (see roads-system).
         v.bubbleCd -= dt;
+        if (v.talkT > 0) v.talkT -= dt;
         if (v.bubbleCd <= 0) {
-          v.bubbleCd = 5.5 + (v.phase % 3);
-          v.lineIdx = (v.lineIdx + 1) % VISITOR_LINES.length;
+          v.bubbleCd = 18 + (v.phase % 8);
+          if (Math.random() < 0.5) {
+            v.talkT = 4.5;
+            v.lineIdx = (v.lineIdx + 1) % VISITOR_LINES.length;
+          }
         }
-        if (d < 13 && projectToScreen) {
+        if (v.talkT > 0 && d < 11 && bubbleSlots.has(v.slot) && projectToScreen) {
           const line = VISITOR_LINES[v.lineIdx % VISITOR_LINES.length];
           const html = `<div class="ped-jp">${buildRubyText(line.jp, line.pronunciation)}</div><div class="ped-ko">${tr(line.ko)}</div>`;
           if (v.bubbleEl.innerHTML !== html) v.bubbleEl.innerHTML = html;

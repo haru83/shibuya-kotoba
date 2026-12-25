@@ -1844,7 +1844,7 @@
         dir: i % 2 === 0 ? 1 : -1, speed: 1.5 + (i % 3) * 0.35,
         phase: i * 1.37, outfit: pedColors[i % pedColors.length],
         pants: pedPants[i % pedPants.length], hair: pedHair[i % pedHair.length],
-        lineIdx: i % content.pedLines.length, bubbleCd: 2 + i * 1.3
+        lineIdx: i % content.pedLines.length, bubbleCd: 3 + i * 2.9, talkT: 0
       });
     }
     const charDefs = [
@@ -2008,7 +2008,7 @@
     const bubbleSlots = new Set(player
       ? lifeChars.filter((c) => c.isPed)
         .map((c) => ({ slot: c.slot, d: Math.hypot(player.x - c.x, player.z - c.z) }))
-        .sort((a, b) => a.d - b.d).slice(0, 3).map((e) => e.slot)
+        .sort((a, b) => a.d - b.d).slice(0, 2).map((e) => e.slot) // cycle 435
       : []);
     let nearest = null;
     let nearestDist = Infinity;
@@ -2059,12 +2059,19 @@
       // Ped speech bubble near player.
       if (c.isPed && c.bubbleEl) {
         const d = player ? Math.hypot(player.x - c.x, player.z - c.z) : Infinity;
+        // Cycle 435: intermittent speech — a 4.5s talk window every
+        // ~18-26s (50% chance per window), silent the rest of the
+        // time instead of a bubble permanently over every walker.
         c.bubbleCd -= dt;
+        if (c.talkT > 0) c.talkT -= dt;
         if (c.bubbleCd <= 0) {
-          c.bubbleCd = 5 + (c.phase % 3);
-          c.lineIdx = (c.lineIdx + 1) % (content ? content.pedLines.length : 1);
+          c.bubbleCd = 18 + (c.phase % 8);
+          if (Math.random() < 0.5) {
+            c.talkT = 4.5;
+            c.lineIdx = (c.lineIdx + 1) % (content ? content.pedLines.length : 1);
+          }
         }
-        if (!labelsHidden && d < 15 && bubbleSlots.has(c.slot) && projectToScreen && content) {
+        if (!labelsHidden && c.talkT > 0 && d < 12 && bubbleSlots.has(c.slot) && projectToScreen && content) {
           const line = content.pedLines[c.lineIdx % content.pedLines.length];
           const html = `<div class="ped-jp">${buildRubyText(line.jp, line.pronunciation)}</div><div class="ped-ko">${tr(line.ko)}</div>`;
           if (c.bubbleEl.innerHTML !== html) c.bubbleEl.innerHTML = html;

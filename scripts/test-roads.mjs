@@ -638,20 +638,21 @@ for (const roadId of Roads.ROAD_IDS) {
   Roads.clear(grp);
 }
 
-// Cycle 422: denser crowds, bubbles capped to nearest 3.
+// Cycle 422/435: denser crowds, intermittent bubbles capped to nearest 2.
 {
   const grp = new MockObj();
   Roads.enter(grp, fxLayer, { zoneId: 'road_asakusa', from: 'outskirts' });
   const peds = Roads.getLifeChars().filter((c) => c.isPed);
   assert.equal(peds.length, 14, 'asakusa dense crowd');
   const c0 = peds[0];
+  peds.forEach((c) => { c.talkT = 4.5; c.bubbleCd = 99; }); // cycle 435 talk window
   for (let s = 0; s < 3; s++) {
     Roads.update(0.016, s, { x: c0.x, z: c0.z }, { x: c0.x + 1, z: c0.z },
       () => ({ visible: true, x: 100, y: 100 }));
   }
   const visible = peds.filter((c) => c.bubbleEl && c.bubbleEl.style.display === 'block');
-  assert.ok(visible.length >= 1 && visible.length <= 3,
-    `visible ped bubbles capped at 3 (got ${visible.length})`);
+  assert.ok(visible.length >= 1 && visible.length <= 2,
+    `visible ped bubbles capped at 2 (got ${visible.length})`);
   Roads.clear(grp);
 }
 

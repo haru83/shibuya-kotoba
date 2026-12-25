@@ -4008,7 +4008,7 @@
   }
 
   function spawnPedBubble(ped, isBump) {
-    if (!bubbleLayer || labelsHidden || activeBubbles.length >= 2) return;
+    if (!bubbleLayer || labelsHidden || activeBubbles.length >= 1) return; // cycle 435: one bubble at a time
     const pool = isBump ? KYOTO_BUMP_LINES : KYOTO_PED_LINES;
     const idx = isBump ? (bumpDeckIdx++ % pool.length) : (pedDeckIdx++ % pool.length);
     const line = pool[idx];
@@ -4710,9 +4710,14 @@
 
       p.bubbleCd -= dt;
       const dp = Math.hypot(player.x - p.x, player.z - p.z);
-      if (p.bubbleCd <= 0 && dp < 7.2) {
-        spawnPedBubble(p, dp < 1.7);
-        p.bubbleCd = 7.5 + Math.random() * 4.0;
+      // Cycle 435: peds were too chatty — intermittent speech only.
+      // Bump reactions always speak; passing by speaks 45% of the
+      // time, then a long 18-30s cooldown (silent retry in 6-10s).
+      if (p.bubbleCd <= 0 && dp < 6.0) {
+        if (dp < 1.7 || Math.random() < 0.45) {
+          spawnPedBubble(p, dp < 1.7);
+          p.bubbleCd = 18 + Math.random() * 12.0;
+        } else p.bubbleCd = 6 + Math.random() * 4.0;
       }
     });
     if (pedInst) {
