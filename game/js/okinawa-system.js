@@ -3207,6 +3207,35 @@
   }
 
   // Cycle 334: Batch all 9 strolling Okinawa pedestrians into 5 InstancedMeshes!
+
+  // Cycle 374: Polyfork free GLB props in the village (user feedback:
+  // apply Polyfork more widely). GLB only, CC BY 4.0 / Polyfork license;
+  // credits in game/assets/models/POLYFORK-CREDITS.md + in-game credits.
+  // Async mount via ShibuyaAssets; failure keeps the procedural scene.
+  // glbDraws (prims x mounts) counted in stats for the <=150 budget.
+  const POLYFORK_VILLAGE_PROPS = Object.freeze([
+      { file: 'pf_palm-tree', src: 'palm-tree-a307da', bytes: 75992, tris: 645, prims: 2, r: 0.7,
+        mounts: [{ x: 20, z: -34, scale: 1.2, rotY: 0.4 }, { x: -20, z: -34, scale: 1.2, rotY: 2.2 }, { x: 22, z: 14, scale: 1.1, rotY: 1.1 }] },
+      { file: 'pf_spirit-lantern', src: 'spirit-lantern-8d1bfc', bytes: 96612, tris: 732, prims: 7, r: 0.5,
+        mounts: [{ x: 9.2, z: -29.5, scale: 1, rotY: 0 }] }
+  ]);
+  let polyforkGlbDraws = 0;
+  function buildPolyforkVillageProps(group) {
+    let draws = 0;
+    const Assets = (typeof window !== 'undefined' && window.ShibuyaAssets) || null;
+    for (const def of POLYFORK_VILLAGE_PROPS) {
+      for (const m of def.mounts) {
+        draws += def.prims;
+        colliders.push({ x: m.x, z: m.z, r: def.r });
+        if (Assets && Assets.mount) {
+          Assets.mount(def.file, group, { x: m.x, y: 0, z: m.z, rotY: m.rotY || 0, scale: m.scale || 1 });
+        }
+      }
+    }
+    polyforkGlbDraws = draws;
+    return draws;
+  }
+
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -3643,6 +3672,7 @@
 
     // 7. 9 Strolling Okinawa Pedestrians (instanced pool)
     buildPedestrians(group, grad);
+    buildPolyforkVillageProps(group); // cycle 374
 
     // Compute exact mesh/instancedMesh draw-call metrics
     let meshCount = 0;
@@ -3659,7 +3689,7 @@
       meshCount,
       instancedCount,
       pointsCount,
-      approxDrawCalls: meshCount + instancedCount + pointsCount,
+      approxDrawCalls: meshCount + instancedCount + pointsCount + polyforkGlbDraws,
       npcCount: npcs.length,
       pedCount: peds.length,
       pedLineCount: OKINAWA_PED_LINES.length,

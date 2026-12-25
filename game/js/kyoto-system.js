@@ -3854,6 +3854,33 @@
   }
 
   // Cycle 332/372: Batch all 14 strolling Kyoto pedestrians into instanced pools!
+
+  // Cycle 374: Polyfork free GLB props in the village (user feedback:
+  // apply Polyfork more widely). GLB only, CC BY 4.0 / Polyfork license;
+  // credits in game/assets/models/POLYFORK-CREDITS.md + in-game credits.
+  // Async mount via ShibuyaAssets; failure keeps the procedural scene.
+  // glbDraws (prims x mounts) counted in stats for the <=150 budget.
+  const POLYFORK_VILLAGE_PROPS = Object.freeze([
+      { file: 'pf_bamboo-clump', src: 'bamboo-grove-clump-7c747d', bytes: 170116, tris: 833, prims: 13, r: 1.0,
+        mounts: [{ x: -35, z: -31, scale: 1.1, rotY: 0.4 }, { x: -47, z: 38, scale: 1.1, rotY: 2.0 }] }
+  ]);
+  let polyforkGlbDraws = 0;
+  function buildPolyforkVillageProps(group) {
+    let draws = 0;
+    const Assets = (typeof window !== 'undefined' && window.ShibuyaAssets) || null;
+    for (const def of POLYFORK_VILLAGE_PROPS) {
+      for (const m of def.mounts) {
+        draws += def.prims;
+        colliders.push({ x: m.x, z: m.z, r: def.r });
+        if (Assets && Assets.mount) {
+          Assets.mount(def.file, group, { x: m.x, y: 0, z: m.z, rotY: m.rotY || 0, scale: m.scale || 1 });
+        }
+      }
+    }
+    polyforkGlbDraws = draws;
+    return draws;
+  }
+
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -4261,6 +4288,7 @@
 
     // 7. 14 Strolling Kyoto Pedestrians (instanced pool)
     buildPedestrians(group, grad);
+    buildPolyforkVillageProps(group); // cycle 374
 
     // Compute exact mesh/instancedMesh draw-call metrics
     let meshCount = 0;
@@ -4277,7 +4305,7 @@
       meshCount,
       instancedCount,
       pointsCount,
-      approxDrawCalls: meshCount + instancedCount + pointsCount,
+      approxDrawCalls: meshCount + instancedCount + pointsCount + polyforkGlbDraws,
       npcCount: npcs.length,
       pedCount: peds.length,
       pedLineCount: KYOTO_PED_LINES.length,

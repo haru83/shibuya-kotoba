@@ -5598,6 +5598,35 @@
   }
 
   // Cycle 331: Batch all 11 strolling Harajuku pedestrians (4 cosplay + 6 fashion) into 12 InstancedMeshes!
+
+  // Cycle 374: Polyfork free GLB props in the village (user feedback:
+  // apply Polyfork more widely). GLB only, CC BY 4.0 / Polyfork license;
+  // credits in game/assets/models/POLYFORK-CREDITS.md + in-game credits.
+  // Async mount via ShibuyaAssets; failure keeps the procedural scene.
+  // glbDraws (prims x mounts) counted in stats for the <=150 budget.
+  const POLYFORK_VILLAGE_PROPS = Object.freeze([
+      { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
+        mounts: [{ x: 44.5, z: 28, scale: 1, rotY: 0.4 }, { x: 39.5, z: -24, scale: 1, rotY: -0.6 }] },
+      { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
+        mounts: [{ x: 44.8, z: 2, scale: 1, rotY: -1.57 }] }
+  ]);
+  let polyforkGlbDraws = 0;
+  function buildPolyforkVillageProps(group) {
+    let draws = 0;
+    const Assets = (typeof window !== 'undefined' && window.ShibuyaAssets) || null;
+    for (const def of POLYFORK_VILLAGE_PROPS) {
+      for (const m of def.mounts) {
+        draws += def.prims;
+        colliders.push({ x: m.x, z: m.z, r: def.r });
+        if (Assets && Assets.mount) {
+          Assets.mount(def.file, group, { x: m.x, y: 0, z: m.z, rotY: m.rotY || 0, scale: m.scale || 1 });
+        }
+      }
+    }
+    polyforkGlbDraws = draws;
+    return draws;
+  }
+
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     // 4 vivid cosplay pedestrians walking Takeshita alley + 6 regular Harajuku fashion pedestrians
@@ -6062,6 +6091,7 @@
 
     // 6. 10 Strolling Harajuku Pedestrians (4 cosplay variants + 6 fashion peds, instanced pool)
     buildPedestrians(group, grad);
+    buildPolyforkVillageProps(group); // cycle 374
 
     // 7. 3 Seated Manga Readers on benches/edges (instanced pool + page-flip leaf)
     buildMangaReaders(group, grad);
@@ -6186,7 +6216,7 @@
       meshCount,
       instancedCount,
       pointsCount,
-      approxDrawCalls: meshCount + instancedCount + pointsCount,
+      approxDrawCalls: meshCount + instancedCount + pointsCount + polyforkGlbDraws,
       npcCount: npcs.length,
       pedCount: peds.length,
       cosplayPedCount: peds.filter((p) => p.cosplay).length,

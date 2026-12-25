@@ -2232,6 +2232,7 @@
         clearWorldProjectiles();
         Sound.levelUp();
         spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 10.0);
+        spawnCelebrationVfx('quest'); // cycle 374
         spawnHitParticles(state.player.x, 1.4, state.player.z, 0xe9b44c, 36, 5.0);
       }
     }
@@ -3579,6 +3580,30 @@
       (g) => { g.position.set(px, 1.2, pz); g.rotation.y = yaw + Math.PI; });
   }
 
+  // Cycle 374: 00GameDevs VFX wider application (user feedback).
+  // Low-load small modules only: watercolor-rose (heal/celebration),
+  // celestial-arrow-rain (level-up / boss defeat), ice-pillar-skill
+  // (ice ougi), spell-indicator-sector (boss telegraph). Same lazy
+  // load + reduced-motion skip + failure fallback as cycle 341.
+  function spawnCelebrationVfx(kind) {
+    const px = state.player.x, pz = state.player.z, yaw = state.player.yaw;
+    if (kind === 'levelup' || kind === 'boss') {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.1, pz));
+      spawnVfx('watercolor-rose', { color: '#e9b44c', size: 1.2, speed: 1 },
+        (g) => g.position.set(px, 0.4, pz));
+    } else if (kind === 'heal' || kind === 'quest' || kind === 'omikuji') {
+      spawnVfx('watercolor-rose', { color: kind === 'heal' ? '#7fd08c' : '#ff8fab', size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.4, pz));
+    } else if (kind === 'ice') {
+      spawnVfx('ice-pillar-skill', { size: 1, speed: 1 },
+        (g) => { g.position.set(px + Math.sin(yaw) * 3.2, 0.05, pz + Math.cos(yaw) * 3.2); });
+    } else if (kind === 'telegraph') {
+      spawnVfx('spell-indicator-sector', { color: '#ff4d4d', size: 3, length: 7, width: 3.4, warningDuration: 1.0 },
+        (g) => { g.position.set(px, 0.06, pz); g.rotation.y = yaw; });
+    }
+  }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -3678,6 +3703,7 @@
       spawnHitParticles(state.player.x, 0.8, state.player.z, 0x8fb4c2, 28, 4.2);
       spawnHitParticles(state.player.x, 1.8, state.player.z, 0xd96c75, 22, 3.4);
       spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 10.0);
+      spawnCelebrationVfx('levelup'); // cycle 374
       setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0x8fb4c2, 7.0), 180);
       setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 13.0), 360);
     } else if (res.streakRepaired) {
@@ -3905,6 +3931,7 @@
   }
 
   function healPlayer(hpAmt, spAmt) {
+    if ((hpAmt || 0) >= 20) spawnCelebrationVfx('heal'); // cycle 374
     state.hp = Math.min(state.maxHp, state.hp + (hpAmt || 0));
     state.sp = Math.min(state.maxSp, state.sp + (spAmt || 0));
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), `HP +${hpAmt || 0}`, 'break');
@@ -4394,6 +4421,7 @@
   // funnel is presentation + the floor weapon/share, paid once.
   function handleDungeonKill(def, yenDrop, farmMult, prefix) {
     if (def.isGolden && Sound.golden) Sound.golden();
+    if (def.isBoss || def.isGolden) spawnCelebrationVfx('boss'); // cycle 374
     if (!Study) return;
     const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1)));
     const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
@@ -4758,6 +4786,7 @@
     state.shake = 0.48;
     spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 14.0);
     spawnOugiVfx();
+    spawnCelebrationVfx('ice'); // cycle 374: ice pillar alongside flame bolt
     const stats = combatStats();
     const slashBase = stats.slashBase || stats.atk + 6;
     const dmgWorld = Math.round((90 + slashBase * 0.9) * damageScale);

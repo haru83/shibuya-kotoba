@@ -1663,6 +1663,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 373 osaka expansion checked');
 }
 
+// Cycle 374 (user feedback): Polyfork village props + 00GameDevs VFX wider use.
+{
+  for (const f of ['harajuku', 'asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+    const src = readFileSync(join(root, 'game', 'js', f + '-system.js'), 'utf8');
+    if (!src.includes('POLYFORK_VILLAGE_PROPS') || !src.includes('buildPolyforkVillageProps(group)')) {
+      fatal.push(f + '-system.js: cycle 374 Polyfork village props missing');
+    }
+  }
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['spawnCelebrationVfx', 'celestial-arrow-rain', 'watercolor-rose', 'ice-pillar-skill']) {
+    if (!game.includes(token)) fatal.push('game.js: cycle 374 VFX missing: ' + token);
+  }
+  console.log('cycle 374 polyfork/vfx wider application checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {

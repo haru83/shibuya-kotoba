@@ -19,5 +19,19 @@ Downloaded 2026-12-25 from `https://polyfork.dev/cdn/{id}.glb`.
 | pf_pine-tree.glb | pine-tree-3ea075 | 70 | 9,668 |
 | pf_street-lamp.glb | street-lamp-b4fa26 | 422 | 49,772 |
 
+| pf_bamboo-clump.glb | bamboo-grove-clump-7c747d | 833 | 170,116 |
+| pf_yatai-stall.glb | ramen-yatai-stall-53974b | 886 | 104,104 |
+| pf_spirit-lantern.glb | spirit-lantern-8d1bfc | 732 | 96,612 |
+| pf_palm-tree.glb | palm-tree-a307da | 645 | 75,992 |
+| pf_cafe-table.glb | cafe-table-set-1868d1 | 540 | 63,772 |
+| pf_vending-machine.glb | vending-machine-471c29 | 692 | 81,448 |
+
+Cycle 374 village placement: spirit lantern (Asakusa Sumida dungeon entrance; ferris-wheel
+candidate rejected: 22 scene meshes would break the draw budget),
+bamboo clump (Kyoto Arashiyama), yatai stall + vending machine
+(Osaka Shinsekai), cafe table + vending machine (Harajuku Cat Street),
+palm trees + spirit lantern (Okinawa beach/dungeon entrance),
+spirit lanterns + vending machine (Sapporo ice dungeon entrance).
+
 Asset pages: `https://polyfork.dev/asset/{id}`.
 In-game credit: settings/about credits line in `game/index.html`.

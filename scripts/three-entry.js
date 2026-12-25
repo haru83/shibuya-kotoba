@@ -3,7 +3,7 @@
 // across game/js, excluding lib/) plus GLTFLoader. Internal three
 // dependencies are pulled in by the bundler automatically.
 // Rebuild: see scripts/build-three.mjs (pinned three@0.178.0, r178).
-// Cycle 341: +7 symbols for vendored 00GameDevs VFX modules
+// Cycle 341/374: +17 symbols for vendored 00GameDevs VFX modules
 // (game/js/vfx/, MIT) which import 'three' via importmap shim.
 // If game code starts using a new THREE.* symbol, add it here and
 // rebuild — validate-content guards the symbol list against the code.
@@ -21,7 +21,9 @@ window.THREE = {
   CapsuleGeometry: T.CapsuleGeometry,
   CircleGeometry: T.CircleGeometry,
   Color: T.Color,
+  ColorManagement: T.ColorManagement,
   ConeGeometry: T.ConeGeometry,
+  CubicBezierCurve3: T.CubicBezierCurve3,
   CylinderGeometry: T.CylinderGeometry,
   DataTexture: T.DataTexture,
   DirectionalLight: T.DirectionalLight,
@@ -29,17 +31,23 @@ window.THREE = {
   DoubleSide: T.DoubleSide,
   DynamicDrawUsage: T.DynamicDrawUsage,
   EdgesGeometry: T.EdgesGeometry,
+  Euler: T.Euler,
   ExtrudeGeometry: T.ExtrudeGeometry,
+  Float32BufferAttribute: T.Float32BufferAttribute,
   Fog: T.Fog,
   FrontSide: T.FrontSide,
   GridHelper: T.GridHelper,
   Group: T.Group,
   HemisphereLight: T.HemisphereLight,
+  IcosahedronGeometry: T.IcosahedronGeometry,
   InstancedBufferAttribute: T.InstancedBufferAttribute,
+  InstancedBufferGeometry: T.InstancedBufferGeometry,
   InstancedMesh: T.InstancedMesh,
   LineBasicMaterial: T.LineBasicMaterial,
   LineSegments: T.LineSegments,
   LinearFilter: T.LinearFilter,
+  LinearMipMapLinearFilter: T.LinearMipMapLinearFilter,
+  LinearSRGBColorSpace: T.LinearSRGBColorSpace,
   MathUtils: T.MathUtils,
   Matrix4: T.Matrix4,
   Mesh: T.Mesh,
@@ -63,9 +71,11 @@ window.THREE = {
   Scene: T.Scene,
   ShaderMaterial: T.ShaderMaterial,
   Shape: T.Shape,
+  Sphere: T.Sphere,
   SphereGeometry: T.SphereGeometry,
   Sprite: T.Sprite,
   SpriteMaterial: T.SpriteMaterial,
+  Texture: T.Texture,
   TorusGeometry: T.TorusGeometry,
   Vector2: T.Vector2,
   Vector3: T.Vector3,
