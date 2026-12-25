@@ -10425,6 +10425,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 454 Shibuya edge Polyfork checked');
 }
 
+// Cycle 455: dash/jump in villages and walking roads.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['function isMoveActionMode(mode)',
+    'return !!(def && def.playable);']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 455 village dash/jump missing: ${token}`);
+  }
+  const gates = (game.match(/if \(!isMoveActionMode\(\)\) return;/g) || []).length;
+  if (gates !== 2) fatal.push(`game.js: cycle 455 move-action gates must be 2 (got ${gates})`);
+  console.log('cycle 455 village dash/jump checked');
+}
+
 // Cycle 393: regular-customer level-up + purification tier VFX.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');

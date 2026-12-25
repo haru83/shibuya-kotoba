@@ -784,6 +784,17 @@
     const def = getZoneDef(m);
     return !!(def && def.playable && def.camera && def.camera.mode === 'orbit');
   }
+  // Cycle 455: dash/jump allowlisted only world/boss/interior/
+  // outskirts/dungeon, so every village and walking road (custom zone
+  // modes) silently ignored dash and jump input. Any playable zone
+  // accepts move actions; title/dialogue/phone overlays do not.
+  function isMoveActionMode(mode) {
+    const m = mode || state.mode;
+    if (m === 'world' || m === 'boss' || m === 'interior'
+      || m === 'outskirts' || m === 'dungeon') return true;
+    const def = getZoneDef(m);
+    return !!(def && def.playable);
+  }
   function getZoneGroup(key, createIfMissing) {
     if (!key) return null;
     if (zoneGroups[key]) return zoneGroups[key];
@@ -6348,7 +6359,7 @@
   }
 
   function performJump() {
-    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'interior' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
+    if (!isMoveActionMode()) return;
     if (state.player.seated) standUpFromSeat();
     if (!state.player.grounded && state.player.y > 0.14) return;
     state.player.vy = 9.4;
@@ -6363,7 +6374,7 @@
   // cooldown 0.9s, costs 20 SP (reviving the dead SP resource).
   const DASH_SP_COST = 20;
   function performDash(fromBuffer) {
-    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'interior' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
+    if (!isMoveActionMode()) return;
     if (state.player.dashCd > 0 || state.sp < DASH_SP_COST) {
       if (!fromBuffer) state.inputBuffer.dash = 0.1;
       return;
