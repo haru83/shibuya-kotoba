@@ -10732,6 +10732,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 415 sapporo approach strollers checked');
 }
 
+// Cycle 416: quest completion VFX.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  for (const token of [
+    'function questCompleteVfxPlan(detail)',
+    "window.addEventListener('kotoba:quest-complete'",
+    'pendingQuestCompleteVfx = plan',
+    'flushQuestCompleteVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 416 quest-complete VFX missing: ${token}`);
+  }
+  if (!quest.includes("new CustomEvent('kotoba:quest-complete'")) {
+    fatal.push('quest-system.js: cycle 416 quest-complete dispatch missing');
+  }
+  console.log('cycle 416 quest-complete VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -4256,6 +4256,56 @@
     spawnMenuCompleteVfx(plan);
   });
 
+  // Cycle 416: quest completion VFX. Turning in a quest (the only
+  // path is the phone quest tab) was toast/sound only, unlike every
+  // other celebration moment. Main-story quests are grand (gold +
+  // arrow rain, ending quest largest); side quests get warm amber;
+  // same-day decayed repeats stay small and muted so farming the
+  // repeatable board does not spam grand effects. Queues while a
+  // dialog or the phone modal is open and plays at the player on
+  // close (same pattern as menu completion).
+  function questCompleteVfxPlan(detail) {
+    const d = detail || {};
+    if (d.chain !== 'main' && d.chain !== 'side') {
+      return { show: false, arrowRain: false };
+    }
+    const main = d.chain === 'main';
+    const decayed = !!d.decayed;
+    const ending = main && !!d.ending;
+    const grand = main && !decayed;
+    return {
+      show: true, chain: d.chain, main, decayed, ending, grand,
+      color: decayed ? '#adb5bd' : (grand ? '#e9b44c' : '#ffd166'),
+      circleSize: decayed ? 3.0 : (ending ? 4.4 : (main ? 4.2 : 3.7)),
+      roseSize: decayed ? 0.9 : (ending ? 1.35 : (main ? 1.25 : 1.1)),
+      arrowRain: grand
+    };
+  }
+  let pendingQuestCompleteVfx = null;
+  function spawnQuestCompleteVfx(plan) { spawnMomentVfx(plan, 'quest-complete'); }
+  function flushQuestCompleteVfx() {
+    if (!pendingQuestCompleteVfx) return;
+    const queued = pendingQuestCompleteVfx;
+    pendingQuestCompleteVfx = null;
+    spawnQuestCompleteVfx(queued);
+  }
+  window.addEventListener('kotoba:quest-complete', (e) => {
+    const plan = questCompleteVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingQuestCompleteVfx = plan;
+      if (dlg && !dlg.__questCompleteVfxHook) {
+        dlg.__questCompleteVfxHook = true;
+        dlg.addEventListener('close', flushQuestCompleteVfx);
+      }
+      return;
+    }
+    spawnQuestCompleteVfx(plan);
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7942,6 +7992,7 @@
     flushNgPlusVfx();
     flushStreakVfx();
     flushMenuCompleteVfx();
+    flushQuestCompleteVfx();
   }
 
   function openPhone(tab) {
@@ -12595,6 +12646,7 @@
     _ngPlusVfxPlan: ngPlusVfxPlan,
     _streakVfxPlan: streakVfxPlan,
     _menuCompleteVfxPlan: menuCompleteVfxPlan,
+    _questCompleteVfxPlan: questCompleteVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

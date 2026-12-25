@@ -1954,6 +1954,19 @@
       state.trackedQuestId = rem[0] || null;
     }
     save();
+    // Cycle 416: quest completion VFX (game.js listens; main grand,
+    // side amber, decayed repeat muted). Dispatched only on the
+    // success path, after rewards are paid and state is saved.
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      window.dispatchEvent(new CustomEvent('kotoba:quest-complete', {
+        detail: {
+          chain: def.chain,
+          decayed: questDecayed,
+          ending: !!(def.story && def.story.ending),
+          ngCycle
+        }
+      }));
+    }
     return {
       ok: true,
       quest: def,
