@@ -1202,6 +1202,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 344 study/multiplayer i18n checked (${checked} strings)`);
 }
 
+// Cycle 345: final English i18n sweep across every game/js file.
+// After cycles 342-344 (roads, villages, study-ui, multiplayer), the
+// remaining gaps were game.js/dungeon/study-engine and small files.
+// This guard covers ALL js files so no Korean literal can ship
+// without an en pack entry (blocklist excluded, empty-string counter
+// entries count as present). Template-literal fragments are covered
+// by their own pack entries where rendered.
+{
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const sandbox = { window: {} };
+  new Function('window', en)(sandbox.window);
+  const pack = sandbox.window.KotobaLocales.en;
+  const blocklist = new Set(['씨발', '시발', '씨팔', '씨이발', '시이발',
+    '병신', '개새끼', '새끼야', '좆', '지랄', '니미', '엠창', '썅',
+    '보지', '자지', '섹스']);
+  let checked = 0;
+  for (const file of readdirSync(join(root, 'game', 'js')).filter((f) => f.endsWith('.js'))) {
+    const src = readFileSync(join(root, 'game', 'js', file), 'utf8');
+    const koStrings = new Set();
+    for (const m of src.matchAll(/'([^'\\\n]*(?:\\.[^'\\\n]*)*)'/g)) {
+      if (/[가-힣]/.test(m[1])) koStrings.add(m[1].replace(/\\n/g, '\n'));
+    }
+    for (const s of koStrings) {
+      if (blocklist.has(s)) continue;
+      checked++;
+      if (!(s in pack)) fatal.push(`en.js: cycle 345 ${file} string missing English entry: ${s}`);
+    }
+  }
+  console.log(`cycle 345 full i18n sweep checked (${checked} strings)`);
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
