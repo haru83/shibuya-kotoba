@@ -4050,7 +4050,8 @@
       try { old.dispose(); } catch (e) { /* already gone */ }
       vfxActive.splice(i, 1);
     }
-    const px = state.player.x, pz = state.player.z;
+    const px = typeof plan.x === 'number' ? plan.x : state.player.x;
+    const pz = typeof plan.z === 'number' ? plan.z : state.player.z;
     spawnVfx('spell-indicator-circle',
       { color: plan.color, size: plan.circleSize, warningDuration: 1.15 },
       (g) => g.position.set(px, 0.07, pz), meta);
@@ -4917,6 +4918,49 @@
     }
     spawnMealBuffVfx(plan);
   });
+  /*POSTBOX-LETTER-VFX-CORE-START*/
+  function postboxLetterVfxPlan(detail) {
+    const d = detail || {};
+    if (!d.opened) return { show: false, arrowRain: false, bursts: 0 };
+    const collected = Math.max(0, Math.floor(Number(d.postalCollected) || 0));
+    const total = Math.max(0, Math.floor(Number(d.postalTotal) || 0));
+    const postalComplete = !!d.postalAdded && total > 0 && collected >= total;
+    const grand = postalComplete || (!!d.wordFound && !!d.postalAdded);
+    return {
+      show: true, grand, postalComplete,
+      wordFound: !!d.wordFound, postalAdded: !!d.postalAdded,
+      color: grand ? '#e9b44c' : '#e63946',
+      circleSize: grand ? 5.6 : 4.6,
+      roseSize: grand ? 1.7 : 1.4,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*POSTBOX-LETTER-VFX-CORE-END*/
+  // Cycle 468: the once-a-day postbox letter (word discovery + postal
+  // word + yen) was toast + reward blip + one floating glyph, unlike
+  // other daily moments. Postbox-red circle + rose at the postbox,
+  // gold grand + arrow rain when both words land / the postal set
+  // completes, mailbox applause, haptic, floating label. The
+  // already-today path stays quiet.
+  function spawnPostboxLetterVfx(detail, prop) {
+    const plan = postboxLetterVfxPlan(detail);
+    if (!plan.show) return;
+    if (prop && typeof prop.x === 'number' && typeof prop.z === 'number') {
+      plan.x = prop.x; plan.z = prop.z;
+    }
+    spawnMomentVfx(plan, 'postbox-letter');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'postbox-letter-' + i), i * 380);
+    }
+    if (Sound.postboxLetter) Sound.postboxLetter(plan.grand);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(
+      typeof plan.x === 'number' ? plan.x : state.player.x, 2.4,
+      typeof plan.z === 'number' ? plan.z : state.player.z),
+      '\ud3b8\uc9c0 \ub3c4\ucc29!', 'crit');
+  }
   /*ARENA-CLEAR-VFX-CORE-START*/
   function arenaClearVfxPlan(detail) {
     const d = detail || {};
@@ -10215,7 +10259,7 @@
         withUI((ui) => ui.openVendingModal());
       } else if (prop.kind === 'postbox') {
         const res = Rpg && Rpg.openPostboxLetter ? Rpg.openPostboxLetter() : null;
-        if (res && !res.alreadyToday) { Sound.reward(); spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), '手紙', 'break'); }
+        if (res && !res.alreadyToday) spawnPostboxLetterVfx(res.letter, prop);
         else Sound.ui();
         showToast(res ? res.msg : '우체통이다. (郵便ポスト)', 4200);
         updateHudBars();

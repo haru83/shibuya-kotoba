@@ -2537,6 +2537,10 @@
       ? ` 우편 단어 ${postal.word}(${postal.reading}) = ${postal.meaning} 등록 (${postal.collected}/${postal.total})`
       : '';
     return { ok: true, word,
+      letter: { opened: true, wordFound: !!word,
+        postalAdded: !!(postal && postal.added),
+        postalCollected: postal ? postal.collected : 0,
+        postalTotal: postal ? postal.total : 0 },
       msg: (word
         ? `편지 도착! 새 단어 발견: ${word.word}(${word.reading}) — 도감에서 확인하세요. +¥50`
         : '편지 도착! 응원의 메시지 +¥50') + postalNote };

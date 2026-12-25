@@ -1106,6 +1106,35 @@
     [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*POSTBOX-LETTER-CORE-START*/
+  function postboxLetterPlan(grand) {
+    return grand
+      ? { rustles: 4, notes: 9, claps: 20, durationMs: 1500, grand: true }
+      : { rustles: 3, notes: 7, claps: 12, durationMs: 1150, grand: false };
+  }
+  /*POSTBOX-LETTER-CORE-END*/
+  // Cycle 468: daily postbox letter celebration. Mailbox clank +
+  // paper rustles + bright arpeggio + crowd applause, grand when a
+  // new postal word completes the set. No asset.
+  function postboxLetterSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = postboxLetterPlan(grand);
+    tone(1180, 760, 0.12, 'triangle', 0.12);
+    setTimeout(() => tone(1760, 1320, 0.16, 'sine', 0.1), 90);
+    for (let i = 0; i < plan.rustles; i++) {
+      noiseBurst(140 + i * 105, 2400 + i * 350, 0.1, 65);
+    }
+    const scale = [659, 784, 988, 1175, 1568, 1976, 2349, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 300 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 360 + (plan.durationMs - 480) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*ARENA-CLEAR-CORE-START*/
   function arenaClearPlan(grand) {
     return grand
@@ -1432,6 +1461,8 @@
     itemCrafted: itemCraftedSound,
     _mealBuffPlan: mealBuffPlan,
     mealBuff: mealBuffSound,
+    _postboxLetterPlan: postboxLetterPlan,
+    postboxLetter: postboxLetterSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,
