@@ -10363,6 +10363,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 389 route-unlock VFX checked');
 }
 
+// Cycle 390: elevator permanent-unlock VFX (deepest floor arrow rain).
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['elevatorUnlockVfxPlan', 'spawnElevatorUnlockVfx',
+    "old.__meta !== 'elevator-unlock'",
+    'spawnElevatorUnlockVfx(elevatorUnlockVfxPlan(dId, it.floor))',
+    '_elevatorUnlockVfxPlan: elevatorUnlockVfxPlan']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 390 elevator-unlock VFX missing: ${token}`);
+  }
+  console.log('cycle 390 elevator-unlock VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

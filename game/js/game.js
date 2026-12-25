@@ -3915,6 +3915,62 @@
     spawnRouteUnlockVfx(plan);
   }
 
+  // Cycle 390: elevator permanent-unlock VFX. Breaking an elevator
+  // seal (3-question quiz) permanently opens a dungeon shortcut, but
+  // the moment was only a pad recolour + toast, unlike route opening
+  // (cycle 389). The quiz dialog closes before onSuccess, so the
+  // celebration can play immediately at the pad. Each dungeon gets
+  // its theme colour; unlocking the deepest elevator also gets
+  // arrow rain. Floor 1 / non-elevator floors stay quiet.
+  function elevatorUnlockVfxPlan(dungeonId, floor) {
+    const dungeons = {
+      shibuya: { color: '#ffd700', floors: [1, 5, 10, 15, 20] },
+      fushimi: { color: '#f59e0b', floors: [1, 5, 10, 15] },
+      dotonbori: { color: '#ff4d8d', floors: [1, 5, 10, 15] },
+      okinawa: { color: '#2ec4b6', floors: [1, 4, 8, 12] },
+      sapporo: { color: '#7dd3fc', floors: [1, 5, 10, 15] },
+      sumida: { color: '#38bdf8', floors: [1, 5, 10] },
+      meiji: { color: '#7de8a8', floors: [1, 5, 10] }
+    };
+    const dungeon = dungeons[dungeonId];
+    const f = Math.floor(Number(floor) || 0);
+    if (!dungeon || f <= 1 || !dungeon.floors.includes(f)) {
+      return { show: false, dungeonId: dungeonId || null, floor: f, arrowRain: false };
+    }
+    const deepest = f === dungeon.floors[dungeon.floors.length - 1];
+    return {
+      show: true, dungeonId, floor: f, deepest,
+      color: deepest ? '#e9b44c' : dungeon.color,
+      circleSize: deepest ? 4.3 : 3.6,
+      roseSize: deepest ? 1.3 : 1.05,
+      arrowRain: deepest
+    };
+  }
+  function spawnElevatorUnlockVfx(plan) {
+    if (!plan || !plan.show) return;
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== 'elevator-unlock') continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    const px = state.player.x, pz = state.player.z, yaw = state.player.yaw;
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: 1.15 },
+      (g) => g.position.set(px, 0.07, pz), 'elevator-unlock');
+    spawnVfx('spell-indicator-sector',
+      { color: plan.color, size: 2.8, length: 6.2, width: 3.0, warningDuration: 1.15 },
+      (g) => { g.position.set(px, 0.08, pz); g.rotation.y = yaw; }, 'elevator-unlock');
+    spawnVfx('watercolor-rose',
+      { color: plan.color, size: plan.roseSize, speed: 1 },
+      (g) => g.position.set(px, 0.4, pz), 'elevator-unlock');
+    if (plan.arrowRain) {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.1, pz), 'elevator-unlock');
+    }
+  }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -9016,6 +9072,7 @@
           onSuccess: () => {
             if (window.KotobaRpg) window.KotobaRpg.unlockElevator(it.floor, dId);
             if (window.ShibuyaDungeon) window.ShibuyaDungeon.markElevatorUnlocked();
+            spawnElevatorUnlockVfx(elevatorUnlockVfxPlan(dId, it.floor));
             Sound.levelUp();
             showToast(`${it.floor}층 엘리베이터 영구 해금 완료! 이제 언제든 ${it.floor}층으로 직통 이동할 수 있습니다!`);
           },
@@ -12225,6 +12282,7 @@
     _dailyWordsVfxPlan: dailyWordsVfxPlan,
     _mobDexVfxPlan: mobDexVfxPlan,
     _routeUnlockVfxPlan: routeUnlockVfxPlan,
+    _elevatorUnlockVfxPlan: elevatorUnlockVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
