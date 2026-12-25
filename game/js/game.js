@@ -4048,6 +4048,46 @@
     spawnAffinityVfx(affinityVfxPlan(d.level));
   });
 
+  // Cycle 397: daily-quest reward claim + weekly-goal VFX. Both
+  // claims live in the phone plan tab and were toast/sound only,
+  // unlike quest/achievement/stamp moments. The effect queues while
+  // the phone modal is open and plays at the player on closePhone,
+  // so the modal never hides it. Weekly goal (once a week) gets
+  // gold + arrow rain; daily claims scale with count (3+ grand).
+  function rewardClaimVfxPlan(detail) {
+    const d = detail || {};
+    if (d.kind === 'weekly-goal') {
+      return { show: true, kind: d.kind, grand: true, color: '#e9b44c',
+        circleSize: 4.4, roseSize: 1.35, arrowRain: true };
+    }
+    if (d.kind !== 'daily-quests') return { show: false, arrowRain: false };
+    const count = Math.max(0, Math.floor(Number(d.count) || 0));
+    if (count < 1) return { show: false, arrowRain: false };
+    const grand = count >= 3;
+    return { show: true, kind: d.kind, count, grand,
+      color: grand ? '#e9b44c' : '#4cc9f0',
+      circleSize: Math.min(4.4, 3.3 + count * 0.3),
+      roseSize: Math.min(1.35, 1.0 + count * 0.1),
+      arrowRain: grand };
+  }
+  let pendingRewardClaimVfx = null;
+  function spawnRewardClaimVfx(plan) { spawnMomentVfx(plan, 'reward-claim'); }
+  window.addEventListener('kotoba:reward-claim', (e) => {
+    const plan = rewardClaimVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    if (phoneModal && !phoneModal.classList.contains('hidden')) {
+      pendingRewardClaimVfx = plan;
+      return;
+    }
+    spawnRewardClaimVfx(plan);
+  });
+  function flushRewardClaimVfx() {
+    if (!pendingRewardClaimVfx) return;
+    const queued = pendingRewardClaimVfx;
+    pendingRewardClaimVfx = null;
+    spawnRewardClaimVfx(queued);
+  }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7729,6 +7769,7 @@
       const back = state.prevMode;
       state.mode = (back && back !== 'phone' && back !== 'title') ? back : 'world';
     }
+    flushRewardClaimVfx();
   }
 
   function openPhone(tab) {
@@ -12372,6 +12413,7 @@
     _regularVfxPlan: regularVfxPlan,
     _purificationVfxPlan: purificationVfxPlan,
     _affinityVfxPlan: affinityVfxPlan,
+    _rewardClaimVfxPlan: rewardClaimVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

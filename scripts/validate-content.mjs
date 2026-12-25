@@ -10447,6 +10447,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 396 dungeon Polyfork checked');
 }
 
+// Cycle 397: daily-quest / weekly-goal reward claim VFX.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function rewardClaimVfxPlan(detail)',
+    "window.addEventListener('kotoba:reward-claim'",
+    'pendingRewardClaimVfx = plan',
+    'flushRewardClaimVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 397 reward-claim VFX missing: ${token}`);
+  }
+  for (const token of ["kind: 'daily-quests', count: res.count", "kind: 'weekly-goal'"]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 397 reward-claim dispatch missing: ${token}`);
+  }
+  console.log('cycle 397 reward-claim VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

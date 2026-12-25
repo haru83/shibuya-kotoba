@@ -968,6 +968,7 @@
         if (res) {
           Sound.reward();
           toast(`일일 퀘스트 보상 ${res.count}개 수령! (+${res.xp} XP, 스탬프 +${res.stamps})`);
+          window.dispatchEvent(new CustomEvent('kotoba:reward-claim', { detail: { kind: 'daily-quests', count: res.count } }));
         }
         rerender();
       });
@@ -982,6 +983,7 @@
       if (res) {
         Sound.reward();
         toast(`주간 목표 달성! 스탬프 ${res.goal.reward.stamps}개 · ¥${res.goal.reward.yen.toLocaleString()} 받았어요.`);
+        window.dispatchEvent(new CustomEvent('kotoba:reward-claim', { detail: { kind: 'weekly-goal' } }));
       }
       rerender();
     });
