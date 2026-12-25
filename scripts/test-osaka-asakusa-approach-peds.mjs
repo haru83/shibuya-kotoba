@@ -41,7 +41,7 @@ for (const r of osaka.slice(-3)) {
 }
 
 const asakusa = routesOf('asakusa-system.js');
-assert.equal(asakusa.length, 29, '29 asakusa pedestrians incl. cycle 533 edge lanes 6');
+assert.equal(asakusa.length, 35, '35 asakusa pedestrians incl. cycle 536 edge lanes 6');
 const asakusaReport = {};
 for (const [name, [x, z]] of Object.entries({
   hallFront: [0, -45.2], jokoro: [0, -34], hozomon: [0, -27],
@@ -52,7 +52,7 @@ for (const [name, [x, z]] of Object.entries({
 }
 // New lanes clear the jokoro collider (0,-34,r=1.75) and hall box
 // (z<=-45.2), and stay inside the open centre past Hozomon.
-for (const r of asakusa.slice(-14, -12)) { // sensoji lanes, before cycle 527/533 edge lanes
+for (const r of asakusa.slice(-20, -18)) { // sensoji lanes, before cycle 527/533/536 edge lanes
   for (let t = 0; t <= 1.001; t += 0.05) {
     const x = r.ax + (r.bx - r.ax) * t, z = r.az + (r.bz - r.az) * t;
     assert.ok(Math.hypot(x, z + 34) >= 2.2, 'jokoro collider clear');

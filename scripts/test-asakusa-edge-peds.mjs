@@ -6,6 +6,10 @@
 // Cycle 533: still fewest at 23 vs 27-31 elsewhere; south plaza edges,
 // courtyard side walks, Rokku back alley and Denpoin back lane were
 // 4.6-9.8m from the nearest route, so six more lanes bring it to 29.
+// Cycle 536: still fewest at 29 vs 30-35 elsewhere; south plaza south
+// strip, east back lane, Denpoin south apron, Rokku NW apron, SW
+// garden connector and east cross-walkway gap were 5.5-10m from the
+// nearest route, so six more lanes bring it to 35.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,7 +19,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
 const routes = [...src.matchAll(/\{\s*ax:\s*(-?[\d.]+),\s*az:\s*(-?[\d.]+),\s*bx:\s*(-?[\d.]+),\s*bz:\s*(-?[\d.]+),/g)]
   .map((m) => ({ ax: +m[1], az: +m[2], bx: +m[3], bz: +m[4] }));
-assert.equal(routes.length, 29, '29 asakusa pedestrians incl. cycle 533 edge lanes 6');
+assert.equal(routes.length, 35, '35 asakusa pedestrians incl. cycle 536 edge lanes 6');
 
 const distSeg = (x, z, r) => {
   const dx = r.bx - r.ax, dz = r.bz - r.az, L = dx * dx + dz * dz;
@@ -40,6 +44,14 @@ for (const [name, x, z, max] of [
   ['courtyard west walk', -11, -33, 4],
   ['rokku back alley', -54, 0, 4],
   ['denpoin back lane', -27, 0, 4],
+  // Cycle 536 lanes.
+  ['south plaza south strip', 0, 46, 4],
+  ['east back lane mid', 15, 0, 4],
+  ['east back lane north', 14, -24, 4],
+  ['denpoin south apron', -45, -38, 4],
+  ['rokku NW apron', -51, 39, 4],
+  ['SW garden connector', -22, 33, 4],
+  ['east cross-walkway gap', 9, 24, 4],
 ]) {
   const d = nearest(x, z);
   assert.ok(d <= max, `${name} ped coverage ${d.toFixed(1)}m <= ${max}m`);
@@ -74,6 +86,24 @@ const obstacles = [
   [-28.6, 14, 1.2, 'back lane bench'],
   [-28.6, -12, 1.2, 'back lane bench south'],
   [-28.6, 2, 1.0, 'back lane planter'],
+  // Cycle 536 lane obstacles.
+  [-15, 42, 1.5, 'south plaza west tree 536'],
+  [15, 42, 1.5, 'south plaza east tree 536'],
+  [-19, 44, 1.3, 'south bench SW'],
+  [20, 45, 1.3, 'south bench SE'],
+  [17.5, 16, 1.0, 'east back lane lamp'],
+  [17.5, -2, 1.0, 'east back lane lamp south'],
+  [18.2, -26, 1.5, 'NE riverbank tree'],
+  [5, 19.8, 1.2, 'vending machine'],
+  [-42, -33.4, 1.3, 'denpoin south bench'],
+  [-45.6, -34, 1.1, 'denpoin south planter'],
+  [-52.5, -30, 1.2, 'rokku south tree 536'],
+  [-36.5, -34.5, 1.0, 'polyfork lamp'],
+  [-52.5, 36, 1.2, 'rokku NW tree'],
+  [-46.7, 33, 1.6, 'rokku NW stall'],
+  [-22, 36, 1.6, 'garden pine south'],
+  [-24, 38.2, 1.0, 'connector lamp'],
+  [6, 26, 1.0, 'south plaza east lamp'],
 ];
 for (const r of routes.slice(-6)) {
   for (let t = 0; t <= 1.001; t += 0.02) {
@@ -100,4 +130,4 @@ for (const r of routes.slice(-6)) {
     assert.ok(x >= -56 && x <= 26 && z >= -58 && z <= 50, 'lane inside play bounds');
   }
 }
-console.log('test-asakusa-edge-peds: PASS (29 peds, plaza + courtyard + back lanes covered)');
+console.log('test-asakusa-edge-peds: PASS (35 peds, plaza + courtyard + back lanes covered)');

@@ -11447,6 +11447,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 535 kyoto edge peds checked');
 }
 
+// Cycle 536: Asakusa plaza/back-lane/apron edge peds (29 -> 35).
+{
+  const asakusa = readFileSync(join(root, 'game/js/asakusa-system.js'), 'utf8');
+  for (const token of ['ax: -10, az: 44.5', 'ax: 15.5, az: -22',
+    'ax: -51, az: -36', 'ax: -50.5, az: 31', 'ax: -25, az: 33.5',
+    'ax: 7.5, az: 23']) {
+    if (!asakusa.includes(token)) fatal.push(`asakusa-system.js: cycle 536 edge lane missing: ${token}`);
+  }
+  console.log('cycle 536 asakusa edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
