@@ -657,12 +657,17 @@
       .filter((it) => !categoryFilter || it.category === categoryFilter);
   }
 
-  function canUseConsumable(itemId, hp, maxHp) {
+  function canUseConsumable(itemId, hp, maxHp, opts) {
     if (!D || !D.ITEMS[itemId]) return { ok: false, reason: 'missing', msg: '아이템을 찾을 수 없습니다.' };
     const it = D.ITEMS[itemId];
     if (it.category !== 'consumable') return { ok: false, reason: 'not_consumable', msg: '소비 아이템이 아닙니다.' };
     const count = getItemCount(itemId);
     if (count <= 0) return { ok: false, reason: 'empty', msg: `${it.nameKo}이(가) 부족합니다.` };
+    // Cycle 424: return charm only works inside a dungeon; never
+    // consume it on the surface by misclick.
+    if (it.effect === 'dungeon_return' && !(opts && opts.inDungeon)) {
+      return { ok: false, reason: 'not_in_dungeon', msg: '귀환의 부적은 던전 안에서만 사용할 수 있어요.' };
+    }
     const hasBuff = !!(it.buffAtkPct || it.buffDropPct);
     const hasHpBounds = typeof hp === 'number' && typeof maxHp === 'number' && maxHp > 0;
     if (hasHpBounds && hp >= maxHp && (it.healHp || 0) > 0 && !hasBuff) {
@@ -691,7 +696,7 @@
 
   function useConsumable(itemId, opts) {
     const o = opts || {};
-    const check = canUseConsumable(itemId, o.hp, o.maxHp);
+    const check = canUseConsumable(itemId, o.hp, o.maxHp, o);
     if (!check.ok) return { ok: false, reason: check.reason, msg: check.msg };
     const it = D.ITEMS[itemId];
     removeItem(itemId, 1);
@@ -707,11 +712,12 @@
     return {
       ok: true,
       item: it,
+      effect: it.effect || null,
       healHp,
       healSp,
       healedHp,
       remaining: getItemCount(itemId),
-      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}${buffNote}`
+      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.effect === 'dungeon_return' ? '지상 입구로 귀환합니다!' : ''}${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}${buffNote}`
     };
   }
 

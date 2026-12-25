@@ -1336,6 +1336,28 @@
   const SPAWN = { x: 0, z: 22 };
   const EXIT_PAD = { x: 0, z: 26.5 };
   const ELEVATOR_PAD = { x: -22, z: 22 };
+  /*STAIR-PLAN-CORE-START*/
+  // Cycle 424 (user feedback): every floor had a surface-return pad
+  // in the entrance room and only a down stair in the goal room, so
+  // 5F showed elevator + down-to-6F + straight-to-surface but no
+  // stair back to 4F. Stairs now connect adjacent floors both ways:
+  // entrance room = up stair (floor 1 only: surface entrance), goal
+  // room = down stair. Surface return from deep floors is the
+  // elevator (surface button) or the return-charm portal item.
+  function stairPlanForFloor(floor, floorCount) {
+    const count = Math.max(1, Math.floor(Number(floorCount) || 1));
+    const f = Math.max(1, Math.min(count, Math.floor(Number(floor) || 1)));
+    return {
+      floor: f, floorCount: count,
+      up: f <= 1
+        ? { kind: 'surface', targetFloor: 0 }
+        : { kind: 'floor', targetFloor: f - 1 },
+      down: f >= count
+        ? { kind: 'final', targetFloor: count + 1 }
+        : { kind: 'floor', targetFloor: f + 1 }
+    };
+  }
+  /*STAIR-PLAN-CORE-END*/
   let layout = null;
   const cellCX = (i) => (i - HALF) * TILE;
   const cellKey = (x, y) => y * GRID + x;
@@ -1482,6 +1504,14 @@
       const elevRoom = L && L.rooms && L.rooms.find((r) => r.role === 'elevator');
       if (elevRoom) return { x: elevRoom.wx, z: elevRoom.wz - 1.4, room: 'elevator' };
     }
+    // Cycle 424: climbing the up stair from floor f+1 arrives beside
+    // this floor's down stair (goal room), so the two stairs read as
+    // one connected staircase instead of teleporting to the entrance.
+    if (opts && opts.viaStairsUp) {
+      const L = layoutOverride || generateLayout(f, dId);
+      const goalRoom = L && L.rooms && L.rooms[L.goalId];
+      if (goalRoom) return { x: goalRoom.wx, z: goalRoom.wz + 2.4, room: 'goal' };
+    }
     return { x: SPAWN.x, z: SPAWN.z, room: 'entrance' };
   }
 
@@ -1526,7 +1556,7 @@
   // special room's marker only appears once the player has entered
   // it, so exploration (and the rare-mob direction hint) still matters.
   const MINIMAP_ROLE_LABEL = {
-    entrance: '입구', elevator: '엘리베이터', goal: '계단', treasure: '계단',
+    entrance: '위 계단', elevator: '엘리베이터', goal: '아래 계단', treasure: '아래 계단',
     boss: '보스', spring: '샘', reward: '보물상자', event: '언령 제단', trap: '가시 함정'
   };
   const MINIMAP_ROLE_COLOR = {
@@ -3691,29 +3721,51 @@
     lantern.position.set(spawnInfo.x, 3.2, spawnInfo.z);
     group.add(lantern);
 
-    // 2. South Escape Pad (return to dungeon surface entrance anytime!)
+    // 2. Entrance-room up stair (cycle 424, user feedback). This
+    // used to be a surface-return pad on every floor, so deep floors
+    // had elevator + down stair + straight-to-surface but no stair
+    // back to the floor above. Now floor 1 keeps the surface
+    // entrance; deeper floors climb to the previous floor. Surface
+    // return from depth is the elevator or a return-charm item.
+    const stairPlan = stairPlanForFloor(currentFloor, dDef.floorCount);
+    const upStair = stairPlan.up;
     const exitRing = new THREE.Mesh(
       new THREE.RingGeometry(1.1, 1.45, 22),
-      new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: upStair.kind === 'surface' ? 0xffd166 : 0x8fc79b, side: THREE.DoubleSide })
     );
     exitRing.rotation.x = -Math.PI / 2;
     exitRing.position.set(EXIT_PAD.x, 0.06, EXIT_PAD.z);
     group.add(exitRing);
-    const exitPadLabel = currentDungeonId === 'fushimi'
-      ? '후시미 입구 귀환 출구'
-      : (currentDungeonId === 'dotonbori'
-        ? '도톤보리 입구 귀환 출구'
-        : (currentDungeonId === 'okinawa'
-          ? '산호 동굴 입구 귀환 출구'
-          : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구 귀환 출구' : (currentDungeonId === 'sumida' ? '스미다 수로 입구 귀환 출구' : (currentDungeonId === 'meiji' ? '메이지 지하전 입구 귀환 출구' : '지상 귀환 출구')))));
+    // Three ascending steps so it reads as a staircase, not a pad.
+    for (let i = 0; i < 3; i++) {
+      const step = new THREE.Mesh(
+        track(new THREE.BoxGeometry(2.2 - i * 0.35, 0.22 + i * 0.2, 0.62)),
+        wallMat
+      );
+      step.position.set(EXIT_PAD.x, 0.11 + i * 0.1, EXIT_PAD.z + 0.55 - i * 0.55);
+      group.add(step);
+    }
+    const exitPadLabel = upStair.kind === 'surface'
+      ? (currentDungeonId === 'fushimi' ? '후시미 입구로 나가기'
+        : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 나가기'
+          : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 나가기'
+            : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구로 나가기'
+              : (currentDungeonId === 'sumida' ? '스미다 수로 입구로 나가기'
+                : (currentDungeonId === 'meiji' ? '메이지신궁 숲 입구로 나가기' : '지상 입구로 나가기'))))))
+      : `${upStair.targetFloor}층으로 올라가는 계단`;
     exitPad = {
       x: EXIT_PAD.x, z: EXIT_PAD.z,
-      labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`)
+      upKind: upStair.kind, targetFloor: upStair.targetFloor,
+      labelEl: makeLabel('world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`
+        + (upStair.kind === 'surface' ? '' : '<span class="nb-title">귀환은 엘리베이터·귀환의 부적</span>'))
     };
     exitPad.labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-        window.KotobaGame.triggerInteract({ kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z });
+        window.KotobaGame.triggerInteract(exitPad.upKind === 'surface'
+          ? { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z }
+          : { kind: 'dungeon_stairs_up', dungeonId: currentDungeonId, targetFloor: exitPad.targetFloor, x: exitPad.x, z: exitPad.z });
       }
     });
 
@@ -4470,7 +4522,12 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구로 귀환' : (currentDungeonId === 'sumida' ? '스미다 수로 입구로 귀환' : (currentDungeonId === 'meiji' ? '메이지 지하전 입구로 귀환' : '지상으로 귀환'))))) }; }
+      if (d < 3.2 && d < bestD) {
+        bestD = d;
+        nearest = exitPad.upKind === 'surface'
+          ? { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '出口', subLabel: '지상 입구로 나가기' }
+          : { kind: 'dungeon_stairs_up', dungeonId: currentDungeonId, targetFloor: exitPad.targetFloor, x: exitPad.x, z: exitPad.z, jpLabel: '上昇', subLabel: `${exitPad.targetFloor}층으로 올라가기` };
+      }
     }
 
     if (elevatorPad) {
@@ -5469,6 +5526,7 @@
     getMapOverview,
     generateLayout,
     spawnPosForFloor,
+    stairPlanForFloor,
     themeForFloor,
     getLayout: () => layout,
     getFarmMult: () => farmMult,

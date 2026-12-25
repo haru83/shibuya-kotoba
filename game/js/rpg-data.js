@@ -146,6 +146,12 @@
       healHp: 40, healSp: 60, buffAtkPct: 20, buffDropPct: 10, buffDurationSec: 180,
       descKo: 'HP +40, SP +60 회복 + 3분간 공격력 +20% · 드롭률 +10% 버프!'
     },
+    kikan_fuda: {
+      id: 'kikan_fuda', nameJa: '帰還の札', reading: 'きかんのふだ', nameKo: '귀환의 부적',
+      category: 'consumable', price: 1200, icon: 'door',
+      effect: 'dungeon_return',
+      descKo: '던전 안에서 사용하면 지상 입구로 즉시 귀환하는 포털 부적. 던전 밖에서는 소모되지 않아요.'
+    },
     omamori: {
       id: 'omamori', nameJa: 'お守り', reading: 'おまもり', nameKo: '부적',
       category: 'consumable', price: 2600, icon: 'star',
@@ -1031,31 +1037,31 @@
     },
     shop_pharmacy: {
       title: '시부야 약국 포션 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori', 'kikan_fuda']
     },
     hj_photo: {
       title: '하라주쿠 캔디 포토 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori', 'kikan_fuda']
     },
     as_souvenir: {
       title: '아사쿠사 에도 기념품 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori', 'kikan_fuda']
     },
     ky_craft: {
       title: '교토 기온 공예 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori', 'kikan_fuda']
     },
     os_market_shop: {
       title: '오사카 난바 시장 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori', 'kikan_fuda']
     },
     ok_market_shop: {
       title: '오키나와 마키시풍 시장 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori', 'kikan_fuda']
     },
     sp_snow_market_shop: {
       title: '삿포로 니조풍 시장 상점',
-      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori', 'kikan_fuda']
     }
   };
 

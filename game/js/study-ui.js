@@ -5273,11 +5273,16 @@
           const uses = it.category === 'material' && Rpg.getItemUses
             ? Rpg.getItemUses(it.id) : [];
           const forgeUse = uses.find((u) => u.kind === 'weapon' || u.kind === 'recipe');
+          const liveState = window.KotobaGame && window.KotobaGame.getState
+            ? window.KotobaGame.getState() : null;
+          const inDungeonNow = !!(liveState && liveState.dungeonId
+            && (liveState.mode === 'dungeon' || liveState.prevMode === 'dungeon'));
           const useCheck = it.category === 'consumable'
-            ? (Rpg.canUseConsumable ? Rpg.canUseConsumable(it.id, curHp, maxHp) : { ok: it.count > 0 })
+            ? (Rpg.canUseConsumable ? Rpg.canUseConsumable(it.id, curHp, maxHp, { inDungeon: inDungeonNow }) : { ok: it.count > 0 })
             : null;
           const useLabel = useCheck && !useCheck.ok
-            ? (useCheck.reason === 'hp_full' ? 'HP 가득' : '보유 없음')
+            ? (useCheck.reason === 'hp_full' ? 'HP 가득'
+              : useCheck.reason === 'not_in_dungeon' ? '던전 전용' : '보유 없음')
             : '사용하기';
           return `
           <div class="rpg-card">
@@ -6094,12 +6099,25 @@
       rpgDialogBody.querySelectorAll('.btn-item-use').forEach((b) => {
         b.addEventListener('click', () => {
           const live = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
-          const res = Rpg.useConsumable(b.dataset.iid, live ? { hp: live.hp, maxHp: live.maxHp } : undefined);
+          const inDungeon = !!(live && live.dungeonId
+            && (live.mode === 'dungeon' || live.prevMode === 'dungeon'));
+          const res = Rpg.useConsumable(b.dataset.iid, live
+            ? { hp: live.hp, maxHp: live.maxHp, inDungeon } : undefined);
           if (res.ok) {
             Sound.reward();
             if (Sound.playItemVoice) Sound.playItemVoice(b.dataset.iid, 'use', res.item ? res.item.reading : null);
             if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(res.healHp, res.healSp);
             toast(res.msg);
+            // Cycle 424: return-charm portal — close bag/phone and
+            // return to the dungeon surface entrance.
+            if (res.effect === 'dungeon_return' && window.KotobaGame) {
+              const dId = live.dungeonId || 'shibuya';
+              if (rpgDialog && rpgDialog.open) rpgDialog.close();
+              if (window.KotobaGame.closePhone) window.KotobaGame.closePhone();
+              if (dId === 'shibuya') window.KotobaGame.enterOutskirts({ from: 'dungeon' });
+              else window.KotobaGame.returnFromDungeon({ dungeonId: dId });
+              return;
+            }
             render();
           } else { Sound.hit(); toast(res.msg); }
         });

@@ -10846,6 +10846,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 423 review session checked');
 }
 
+// Cycle 424: adjacent-floor stairs; surface return via elevator/item.
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const rpgData = readFileSync(join(root, 'game/js/rpg-data.js'), 'utf8');
+  for (const token of ['function stairPlanForFloor(floor, floorCount)', "kind: 'dungeon_stairs_up'", 'viaStairsUp']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 424 stairs missing: ${token}`);
+  }
+  if (dungeon.includes('귀환 출구')) fatal.push('dungeon-system.js: cycle 424 surface pad label remains');
+  if (!game.includes("it.kind === 'dungeon_stairs_up'")) fatal.push('game.js: cycle 424 stairs-up handler missing');
+  if (!rpgData.includes("id: 'kikan_fuda'")) fatal.push('rpg-data.js: cycle 424 return charm missing');
+  console.log('cycle 424 dungeon stairs checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

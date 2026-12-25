@@ -8120,7 +8120,7 @@
     const dungeonId = (opts && opts.dungeonId) || 'shibuya';
     const maxFl = (dungeonId === 'sumida' || dungeonId === 'meiji') ? 10 : (dungeonId === 'okinawa' ? 12 : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? 15 : 20));
     const f = Math.max(1, Math.min(maxFl, Number(floorNum) || 1));
-    const nextOpts = { dungeonId, viaElevator: !!(opts && opts.viaElevator) };
+    const nextOpts = { dungeonId, viaElevator: !!(opts && opts.viaElevator), viaStairsUp: !!(opts && opts.viaStairsUp) };
     const fromDungeon = state.mode === 'dungeon' && state.dungeonId === dungeonId;
     enterZone('dungeon', {
       dungeonId,
@@ -9336,8 +9336,9 @@
     } else if (it.kind === 'zone_interact' && it.target) {
       x = it.target.x; z = it.target.z; radius = (it.target.r || 4.0) + 1.8;
       name = it.target.subLabel || it.subLabel;
-    } else if (it.kind === 'dungeon_exit') {
-      x = it.x; z = it.z; radius = 4.4; modes = ['dungeon']; name = '지상 귀환 출구';
+    } else if (it.kind === 'dungeon_exit' || it.kind === 'dungeon_stairs_up') {
+      x = it.x; z = it.z; radius = 4.4; modes = ['dungeon'];
+      name = it.kind === 'dungeon_exit' ? '지상 입구 계단' : '위층 계단';
     } else if (it.kind === 'dungeon_ladder' || it.kind === 'dungeon_chest'
       || it.kind === 'dungeon_elevator' || it.kind === 'dungeon_heal'
       || it.kind === 'dungeon_event_shrine') {
@@ -9566,7 +9567,21 @@
       showToast('휴식의 샘에서 HP 50% · SP 전량 회복!');
       return;
     }
+    if (it.kind === 'dungeon_stairs_up') {
+      // Cycle 424: adjacent-floor up stair; arrive beside the upper
+      // floor's down stair (viaStairsUp spawn in dungeon-system).
+      Sound.ui();
+      const dId = it.dungeonId || state.dungeonId || 'shibuya';
+      enterDungeon(Math.max(1, Number(it.targetFloor) || 1), { dungeonId: dId, viaStairsUp: true });
+      return;
+    }
     if (it.kind === 'dungeon_exit') {
+      // Cycle 424: surface exit only from floor 1. Deep-floor return
+      // is the elevator surface button or a return-charm item.
+      if ((state.dungeonFloor || 1) > 1) {
+        showToast('지상 귀환은 엘리베이터나 귀환의 부적을 사용하세요. 계단은 위층으로 이어져요.');
+        return;
+      }
       Sound.ui();
       if (state.dungeonId && state.dungeonId !== 'shibuya') returnFromDungeon();
       else enterOutskirts({ from: 'dungeon' });
