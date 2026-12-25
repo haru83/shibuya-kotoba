@@ -881,6 +881,16 @@
     if (floorTypeFor(f, dungeonId) === 'treasure') return true;
     return !!(def.bossFloors && def.bossFloors[f + 1]);
   }
+  // Cycle 355 (G9): boss floors generated 2 combat rooms but spawned
+  // only the boss, so the approach to every boss was two empty rooms.
+  // One guardian per combat room (cap 2) makes the approach an
+  // encounter; the boss stays in its arena (bosses only in dungeons,
+  // guardians never in the boss/entrance/elevator rooms).
+  function bossGuardianRooms(rooms) {
+    if (!Array.isArray(rooms)) return [];
+    return rooms.filter((r) => r && r.role === 'combat')
+      .slice().sort((a, b) => (a.depth || 0) - (b.depth || 0)).slice(0, 2);
+  }
   // Deterministic per-floor RNG so a floor keeps its layout between visits.
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -2027,7 +2037,7 @@
     const prefix = currentDungeonId === 'shibuya' ? '미궁' : dDef.name.shortKo;
     const head = `${prefix} ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]${floorEvent === 'storm' ? ' ⚡언령 폭풍 ¥×2' : ''}`;
     if (floorType === 'rest') return `${head} · 샘에서 회복하고 계단으로`;
-    if (floorType === 'boss') return aliveMobs > 0 ? `${head} · 수호자를 격파하라!` : (dungeonIdIsShibuyaFinal() ? `${head} · 최종 보스방으로 들어가라` : `${head} · 계단으로 내려가라`);
+    if (floorType === 'boss') return (bossRef && bossRef.alive) ? `${head} · 수호자를 격파하라!` : (dungeonIdIsShibuyaFinal() ? `${head} · 최종 보스방으로 들어가라` : `${head} · 계단으로 내려가라`);
     if (ladder) return `${head} · 계단 발견! 내려가라`;
     if (floorType === 'treasure') return `${head} · 보물상자와 광석 ${aliveOre}개 · 수호 몹 ${aliveMobs}`;
     return `${head} · 방 ${layout ? layout.rooms.length : 0}개 탐색 · 남은 몹 ${aliveMobs} · 계단·상자는 빛기둥을 따라 깊은 방에`;
@@ -2331,6 +2341,27 @@
         labelEl
       };
       mobs.push(bossRef);
+      // Cycle 355: guardians in the boss floor's combat rooms.
+      // Village biome mobs cap below the boss floor, so mirror the
+      // normal spawn fallback: floor-eligible first, else whole pool.
+      const guardianEligible = biome.mobs.filter((id) => {
+        const d = getMonsterDef(id, currentDungeonId);
+        return d && !d.isBoss && id !== bId
+          && (!d.floors || (currentFloor >= d.floors[0] && currentFloor <= d.floors[1]));
+      });
+      const guardianPool = guardianEligible.length ? guardianEligible
+        : biome.mobs.filter((id) => {
+          const d = getMonsterDef(id, currentDungeonId);
+          return d && !d.isBoss && id !== bId;
+        });
+      bossGuardianRooms(layout ? layout.rooms : []).forEach((gr, gi) => {
+        if (!guardianPool.length) return;
+        const spot = roomPoints(gr, rng).find((pt) =>
+          !placed.some((q) => Math.hypot(pt.x - q.x, pt.z - q.z) < 1.4 + (q.r || 0)));
+        if (!spot) return;
+        placed.push({ x: spot.x, z: spot.z, r: 1.0 });
+        spawnDungeonMob(guardianPool[gi % guardianPool.length], spot.x, spot.z, { roomId: gr.id });
+      });
     } else if (floorType !== 'rest') {
       const mobCount = floorType === 'treasure' ? 2 : Math.min(8, 4 + Math.floor((currentFloor - 1) / 3));
       // Floor-filter the biome pool (each def carries its floor range), then
@@ -3762,6 +3793,7 @@
     getAllDungeonMonsters,
     floorTypeFor,
     isSpecialChestFloor,
+    bossGuardianRooms,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,

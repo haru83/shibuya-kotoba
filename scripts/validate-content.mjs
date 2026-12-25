@@ -1419,6 +1419,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 354 onboarding move hint checked');
 }
 
+// Cycle 355: boss-floor guardians in combat rooms (G9 empty approach).
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function bossGuardianRooms',
+    'bossGuardianRooms(layout ? layout.rooms : [])',
+    '(bossRef && bossRef.alive)']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 355 boss guardians missing: ${token}`);
+  }
+  console.log('cycle 355 boss guardians checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
