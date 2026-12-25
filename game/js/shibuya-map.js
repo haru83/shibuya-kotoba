@@ -709,7 +709,7 @@
   // - near-identical duplicate footprints keep only the best one
   //   (landmark > named > taller), ending triple-stacked extrusions.
   function sanitizeBuildings(buildings) {
-    const stats = { input: (buildings || []).length, kept: 0, excludedHero: [], excludedInfra: [], podium: [], duplicates: [], corridor: [] };
+    const stats = { input: (buildings || []).length, kept: 0, excludedHero: [], excludedInfra: [], excludedKiosk: [], podium: [], duplicates: [], corridor: [] };
     plazaFootprints = [];
     const kept = [];
     for (const raw of buildings || []) {
@@ -724,6 +724,13 @@
         b._heroPodium = true;
         stats.podium.push(b.id);
         kept.push(b);
+        continue;
+      }
+      // Cycle 488 (user feedback): tiny subway-entrance structures around
+      // the scramble crossing blocked movement; only the big station
+      // building stays. Excluding here drops visual + building collider.
+      if (Math.min(bw, bd) < 5.5 && Math.max(bw, bd) < 10.5 && Math.hypot(b.cx, b.cz) < 34) {
+        stats.excludedKiosk.push(b.id);
         continue;
       }
       if (pointInPoly(96, 24, b.pts) || /デッキ|deck/i.test(name) || (b._area > 6000 && !b.landmark)) {
@@ -1723,21 +1730,6 @@
     arr.forEach((ch, idx) => {
       g.fillText(ch, w * 0.5, h * 0.07 + step * (idx + 0.5));
     });
-  }
-
-  function drawSubwayExitInRect(g, w, h) {
-    g.fillStyle = '#16a34a';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffffff';
-    g.fillRect(4, 4, w - 8, Math.round(h * 0.30));
-    g.fillStyle = '#15803d';
-    g.font = `900 ${Math.round(h * 0.20)}px sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('METRO EXIT A8', w * 0.5, Math.round(h * 0.19), w - 12);
-    g.fillStyle = '#ffffff';
-    g.font = `900 ${Math.round(h * 0.34)}px "Hiragino Sans", "Noto Sans JP", sans-serif`;
-    g.fillText('渋谷駅 地下出口', w * 0.5, Math.round(h * 0.68), w - 12);
   }
 
   function makeCozySignTexture(title, sub, accentHex) {
@@ -3030,52 +3022,6 @@
       const bw = b.bbox[2] - b.bbox[0];
       const bd = b.bbox[3] - b.bbox[1];
       const minDim = Math.min(bw, bd);
-
-      // Tiny Scramble Plaza OSM structures -> Detailed Tokyo Metro Glass Subway Entrances (batched!)
-      const isSubwayKiosk = minDim < 5.5 && Math.max(bw, bd) < 10.5 && Math.hypot(b.cx, b.cz) < 34;
-      if (isSubwayKiosk) {
-        const kH = 2.45;
-        let longAng = 0, longLen = -1;
-        for (let i = 0; i < b.pts.length; i++) {
-          const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
-          const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-          if (L > longLen) { longLen = L; longAng = Math.atan2(c[1] - a[1], c[0] - a[0]); }
-        }
-        const ux = Math.cos(longAng), uz = Math.sin(longAng);
-        const vx = -uz, vz = ux;
-        let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
-        for (const p of b.pts) {
-          const du = (p[0] - b.cx) * ux + (p[1] - b.cz) * uz;
-          const dv = (p[0] - b.cx) * vx + (p[1] - b.cz) * vz;
-          uMin = Math.min(uMin, du); uMax = Math.max(uMax, du);
-          vMin = Math.min(vMin, dv); vMax = Math.max(vMax, dv);
-        }
-        const kw = (uMax - uMin) * 0.98;
-        const kd = (vMax - vMin) * 0.98;
-        const kcx = b.cx + ux * (uMin + uMax) / 2 + vx * (vMin + vMax) / 2;
-        const kcz = b.cz + uz * (uMin + uMax) / 2 + vz * (vMin + vMax) / 2;
-        const yaw = -longAng;
-        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-        const kPt = (lx, ly, lz) => [kcx + lx * cosY + lz * sinY, ly, kcz - lx * sinY + lz * cosY];
-        addStaticCollider({ type: 'box', x: kcx, z: kcz, w: kw, d: kd, yaw, label: 'subway kiosk' });
-
-        worldSolidGeo.setColor(0x1e293b);
-        worldSolidGeo.box(kcx, (kH - 0.35) / 2, kcz, kw - 0.35, kH - 0.35, kd - 0.35, 0, yaw, 0);
-        worldGlassGeo.setColor(0xbae6fd);
-        worldGlassGeo.box(kcx, (kH - 0.2) / 2, kcz, kw, kH - 0.2, kd, 0, yaw, 0);
-        worldSolidGeo.setColor(0x16a34a);
-        worldSolidGeo.box(kcx, kH, kcz, kw + 0.35, 0.38, kd + 0.35, 0, yaw, 0);
-        worldSolidGeo.setColor(0x475569);
-        for (const px of [-kw * 0.48, 0, kw * 0.48]) {
-          for (const pz of [-kd * 0.48, kd * 0.48]) {
-            const [wx, wy, wz] = kPt(px, kH / 2, pz);
-            worldSolidGeo.cyl(wx, wy, wz, 0.07, 0.07, kH, 6);
-          }
-        }
-        const [sx, sy, sz] = kPt(0, kH + 0.62, kd * 0.46);
-        addWorldSign('subway_exit', '', '', '#16a34a', sx, sy, sz, Math.min(kw * 0.78, 3.6), 0.92, 0.16, yaw, drawSubwayExitInRect);
-        continue;
-      }
 
       // Varied building heights per archetype so skyline has rich natural rhythm!
       const hBoost = arch === 'glass_tower' ? 3.5 : arch === 'traditional_machiya' ? -2.0 : 0;

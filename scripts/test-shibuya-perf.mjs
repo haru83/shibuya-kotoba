@@ -279,10 +279,10 @@ assert.equal(postUpdateStats.badVals, 0, 'Zero NaN positions/matrices after 60+ 
 
 // Verify colliders & Cycle 295 vehicle routes remain untouched
 const colStats = MapApi.getColliderStats();
-assert.equal(colStats.total, 506, `Collider total must remain 506 (496 + 10 Polyfork, cycle 454) (got ${colStats.total})`);
-assert.equal(colStats.byGroup.world, 20, `World colliders must remain 20 (got ${colStats.byGroup.world})`);
+assert.equal(colStats.total, 509, `Collider total must remain 509 (506 - 3 subway kiosks + 6 props in freed space, cycle 488) (got ${colStats.total})`);
+assert.equal(colStats.byGroup.world, 17, `World colliders must remain 17 (20 - 3 subway kiosks, cycle 488) (got ${colStats.byGroup.world})`);
 assert.equal(colStats.byGroup.shop, 49, `Shop colliders must remain 49 (got ${colStats.byGroup.shop})`);
-assert.equal(colStats.byGroup.props, 437, `Prop colliders must remain 437 (427 + 10 Polyfork, cycle 454) (got ${colStats.byGroup.props})`);
+assert.equal(colStats.byGroup.props, 443, `Prop colliders must remain 443 (437 + 6 in freed kiosk space, cycle 488) (got ${colStats.byGroup.props})`);
 assert.deepEqual(PropsApi.getPopulateStats().vehicles, [168, 97, 163, 120, 166, 94], 'Cycle 295 vehicle routes untouched');
 // Cycle 433 (G2/G3): 350x350m Shibuya had only 28 route pedestrians
 // outside the scramble, eight in each outer band, while ~82m villages
