@@ -19,7 +19,8 @@ const defs = eval(tableMatch[1]);
 assert.equal(defs.length, 7, '7 unique Polyfork GLBs reused');
 
 const NEW = [[36.4, -24], [45.9, 16], [40.5, 34.5], [48.5, -34.6],
-  [24, 30], [24, -21], [36.4, 21.5]];
+  [24, 30], [24, -21], [36.4, 21.5],
+  [-38.2, 33.5], [-36.4, -24], [-45.9, 16], [-36.4, 21.5]]; // cycle 490 west
 const FIXED = [
   [45.8, 19], [45.8, -2], [36.2, 16], [36.2, -6], [45.8, -27], [36.2, 33], // stalls
   [44.4, 28], [37.6, 10], [44.4, 0], [37.6, -16], [44.4, -19],
@@ -46,7 +47,7 @@ for (const def of defs) {
   draws += def.prims * def.mounts.length;
   mounts += def.mounts.length;
   for (const m of def.mounts) {
-    assert.ok(m.x >= -26 && m.x <= 56, `mount inside playable x: ${def.file} ${m.x},${m.z}`);
+    assert.ok(m.x >= -56 && m.x <= 56, `mount inside playable x: ${def.file} ${m.x},${m.z}`);
     assert.ok(m.z >= -46 && m.z <= 50, `mount inside playable z: ${def.file} ${m.x},${m.z}`);
     if (m.x > 30) eastMounts++;
     if (NEW.some(([nx, nz]) => nx === m.x && nz === m.z)) {
@@ -81,11 +82,12 @@ for (const def of defs) {
     }
   }
 }
-assert.equal(mounts, 16, '16 mounts (9 original + 7 cycle 448)');
+assert.equal(mounts, 20, '20 mounts (9 original + 7 cycle 448 + 4 cycle 490)');
 assert.equal(eastMounts, 11, '11 mounts in Nijo east district');
-assert.equal(draws, 43, '43 expected primitive draws (Sapporo 113 -> 123 of 150)');
+assert.equal(draws, 48, '48 expected primitive draws (cycle 490 west mounts +5)');
 assert.equal(bytes, 96612 + 81448 + 87820 + 147156 + 77964 + 63772 + 49772, 'unique GLB bytes');
 assert.ok(credits.includes('Cycle 448 Sapporo Nijo placement'), 'placement recorded in credits');
+assert.ok(credits.includes('Cycle 490 Sapporo Tanukikoji placement'), 'west placement recorded in credits');
 assert.ok(src.includes('buildPolyforkVillageProps(group)'), 'mount wiring present');
 
 console.log('test-sapporo-polyfork: PASS', JSON.stringify({ bytes, draws, mounts }));

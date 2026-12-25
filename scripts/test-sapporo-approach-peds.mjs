@@ -20,7 +20,7 @@ const distSeg = (x, z, r) => {
 };
 const nearest = (x, z) => Math.min(...routes.map((r) => distSeg(x, z, r)));
 
-assert.equal(routes.length, 19, '19 sapporo pedestrians incl. approach 4');
+assert.equal(routes.length, 25, '25 sapporo pedestrians incl. approach 4 + Tanukikoji 6');
 const report = {};
 for (const [name, [x, z]] of Object.entries({
   entrySpawn: [0, 40], airportGate: [0, 47.6], tvTower: [0, -34],
@@ -32,7 +32,7 @@ for (const [name, [x, z]] of Object.entries({
 }
 // New lanes clear the airport gate box (z>=47.6), the snow-block edging
 // rows (z=34.8/-32.8, |x|>=7.2) and stay off the dungeon portal pad.
-for (const r of routes.slice(-4)) {
+for (const r of routes.slice(15, 19)) { // cycle 490: approach lanes precede Tanukikoji routes
   for (let t = 0; t <= 1.001; t += 0.05) {
     const x = r.ax + (r.bx - r.ax) * t, z = r.az + (r.bz - r.az) * t;
     assert.ok(z <= 46, 'approach lane clear of airport gate box z>=47.6');

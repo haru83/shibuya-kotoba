@@ -97,7 +97,10 @@ Cycle 448 Sapporo Nijo placement (existing credited GLBs reused):
 park bench x2 (lane west/east edges), cafe table x2 (crab plaza /
 Moiwa deck approach), vending machine x1 (south connector), street
 lamp x2 (north connector / lane west edge).
-16 mounts total in Sapporo; 43 expected primitive draws.
+Cycle 490 Sapporo Tanukikoji placement (existing credited GLBs reused):
+snowman x1 (tanuki plaza), park bench x2 (arcade lane edges),
+street lamp x1 (south connector).
+20 mounts total in Sapporo; 48 expected primitive draws.
 
 Cycle 449 Okinawa port road placement (existing credited GLBs reused):
 rowboat x3 (harbour water west/east, beached west shore),

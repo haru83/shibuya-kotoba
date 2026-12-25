@@ -1700,6 +1700,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 376 sapporo expansion checked');
 }
 
+// Cycle 490 (G2/G3): Sapporo Tanukikoji west expansion (last one-sided village).
+{
+  const sp = readFileSync(join(root, 'game', 'js', 'sapporo-system.js'), 'utf8');
+  for (const token of ['PLAY_MIN_X = -56', 'buildTanukikojiDistrict(group, grad)',
+    'TANUKI_POS', 'NAKAJIMA_POS', '狸小路']) {
+    if (!sp.includes(token)) fatal.push(`sapporo-system.js: cycle 490 expansion missing: ${token}`);
+  }
+  console.log('cycle 490 sapporo tanukikoji expansion checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

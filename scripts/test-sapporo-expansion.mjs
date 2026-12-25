@@ -272,7 +272,7 @@ const near = (pts, x, z, r = 2.5) => pts.some((p) => Math.hypot(p.x - x, p.z - z
 const { pts, stats } = zonePoints(Sp);
 assert.ok(stats.approxDrawCalls <= 150, `draw calls ${stats.approxDrawCalls} <= 150`);
 assert.equal(stats.npcCount, 17, '17 NPCs incl. quote 2');
-assert.equal(stats.pedCount, 19, '19 pedestrians incl. Nijo 6 + approach 4');
+assert.equal(stats.pedCount, 25, '25 pedestrians incl. Nijo 6 + approach 4 + Tanukikoji 6');
 // District content exists across the new street, not just at its mouth
 for (const [x, z] of [[44.8, 26], [37.2, 19], [44.6, 9], [37.4, -5], [44.8, -26], [38, -33], [41, 38.8]]) {
   assert.ok(near(pts, x, z, 3), `nijo prop instance near (${x},${z})`);
@@ -297,6 +297,29 @@ const tram = Sp.resolveCollision(30.3, -13.2);
 assert.ok(Math.hypot(tram.x - 30.3, tram.z + 13.2) > 0.5, 'tram car blocks movement (cycle 376)');
 const clamped = Sp.resolveCollision(80, 0);
 assert.ok(clamped.x <= 56, 'east bound clamps at 56');
+// Cycle 490: Tanukikoji west district mirrors the Nijo loop grammar
+assert.equal(meta.bounds.minX, -56, 'playable minX expanded to -56');
+for (const [x, z] of [[-44.8, 26], [-37.2, 19], [-44.6, 9], [-37.4, -5], [-44.8, -26], [-38, -33], [-41, 38.8]]) {
+  assert.ok(near(pts, x, z, 3), `tanukikoji prop instance near (${x},${z})`);
+}
+const wLane = Sp.resolveCollision(-41, 0);
+assert.ok(Math.abs(wLane.x + 41) < 0.01 && Math.abs(wLane.z) < 0.01, 'tanukikoji lane centre walkable');
+const wSouth = Sp.resolveCollision(-28, 25.5);
+assert.ok(Math.abs(wSouth.x + 28) < 0.01, 'west south connector walkable');
+const wNorth = Sp.resolveCollision(-41, -16);
+assert.ok(Math.abs(wNorth.x + 41) < 0.01, 'west north connector / tram crossing walkable in lane');
+const pond = Sp.resolveCollision(-44.5, -31.5);
+assert.ok(Math.abs(pond.x + 44.5) < 0.01 && Math.abs(pond.z + 31.5) < 0.01, 'nakajima frozen pond walkable');
+const wWall = Sp.resolveCollision(-49.2, 5);
+assert.ok(Math.hypot(wWall.x + 49.2, wWall.z - 5) > 1, 'west shopfront row blocks movement');
+const tanuki = Sp.resolveCollision(-50, 35);
+assert.ok(Math.hypot(tanuki.x + 50, tanuki.z - 35) > 1, 'tanuki snow sculpture blocks movement');
+const taxi = Sp.resolveCollision(-28.4, -11.85);
+assert.ok(Math.hypot(taxi.x + 28.4, taxi.z + 11.85) > 0.5, 'west taxi blocks movement (cycle 490)');
+const ramenWall = Sp.resolveCollision(-27.8, 17.8);
+assert.ok(Math.hypot(ramenWall.x + 27.8, ramenWall.z - 17.8) > 0.5, 'outer ramen row blocks movement (cycle 490)');
+const wClamped = Sp.resolveCollision(-80, 0);
+assert.ok(wClamped.x >= -56, 'west bound clamps at -56');
 const ids = meta.npcs.map((n) => n.id);
 for (const id of ['sp_crab_merchant', 'sp_moiwa_guide', 'sp_crab_guardian']) {
   assert.ok(ids.includes(id), `npc ${id} registered`);

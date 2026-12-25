@@ -28,7 +28,7 @@
 
   const WORLD_HALF_X = 70; // cycle 376: Nijo east expansion
   const WORLD_HALF_Z = 76;
-  const PLAY_MIN_X = -26;
+  const PLAY_MIN_X = -56; // cycle 490: Tanukikoji west expansion
   const PLAY_MAX_X = 56; // cycle 376
   const PLAY_MIN_Z = -40;
   const PLAY_MAX_Z = 50;
@@ -63,6 +63,9 @@
   const NIJO_POS = { x: 41, z: 4 };
   const SNOW_CRAB_POS = { x: 50, z: 35 };
   const MOIWA_DECK_POS = { x: 44, z: -31 };
+  const TANUKI_POS = { x: -41, z: 4 }; // cycle 490
+  const TANUKI_SNOW_POS = { x: -50, z: 35 }; // cycle 490
+  const NAKAJIMA_POS = { x: -47, z: -32 }; // cycle 490
 
   // Shop counter positions (cycle 305 physical shop commerce)
   const RAMEN_COUNTER_POS = { x: -5.8, z: 17.0 };
@@ -2009,7 +2012,7 @@
     }
     // Tramway trackbed paving strip along z = -13.2
     ctx.fillStyle = '#475569';
-    ctx.fillRect(toPx(-36), toPz(-13.85), toPx(56) - toPx(-36), toPz(-12.55) - toPz(-13.85)); // cycle 376: tramway crosses Nijo street
+    ctx.fillRect(toPx(-56), toPz(-13.85), toPx(56) - toPx(-56), toPz(-12.55) - toPz(-13.85)); // cycle 376: tramway crosses Nijo street
 
     // West Clock Tower Courtyard & Snowy Path (x = -24..-13, z = -4..12)
     ctx.fillStyle = '#dbeaf5';
@@ -2052,6 +2055,29 @@
       ctx.beginPath();
       ctx.moveTo(toPx(37), py);
       ctx.lineTo(toPx(45), py);
+      ctx.stroke();
+    }
+
+    // Cycle 490: Tanukikoji west district — arcade lane, connectors,
+    // Susukino tanuki plaza, Nakajima frozen-pond promenade.
+    ctx.fillStyle = '#d9e9f4';
+    ctx.fillRect(toPx(-45), toPz(-32), toPx(-37) - toPx(-45), toPz(40) - toPz(-32)); // arcade lane
+    ctx.fillStyle = '#e2eff8';
+    ctx.fillRect(toPx(-45), toPz(22), toPx(-13) - toPx(-45), toPz(29) - toPz(22)); // south connector
+    ctx.fillRect(toPx(-45), toPz(-20), toPx(-13) - toPx(-45), toPz(-13) - toPz(-20)); // north connector (tram crossing)
+    ctx.fillStyle = '#eef6fb';
+    ctx.fillRect(toPx(-56), toPz(29), toPx(-37) - toPx(-56), toPz(40) - toPz(29)); // tanuki plaza
+    ctx.fillRect(toPx(-53), toPz(-35), toPx(-37) - toPx(-53), toPz(-29) - toPz(-35)); // Nakajima promenade
+    ctx.fillStyle = '#c9dfee';
+    ctx.fillRect(toPx(-52.6), toPz(-29), toPx(-45) - toPx(-52.6), toPz(29) - toPz(-29)); // west shop apron
+    ctx.fillRect(toPx(-37), toPz(-12), toPx(-30.4) - toPx(-37), toPz(21) - toPz(-12)); // east shop apron
+    ctx.strokeStyle = 'rgba(219, 39, 119, 0.30)';
+    ctx.lineWidth = 1.2;
+    for (let z = -30; z <= 38; z += 4) {
+      const py = toPz(z);
+      ctx.beginPath();
+      ctx.moveTo(toPx(-45), py);
+      ctx.lineTo(toPx(-37), py);
       ctx.stroke();
     }
 
@@ -2696,7 +2722,7 @@
 
     // --- Susukino Winter Skyline Backdrop Towers (strictly outside PLAY_MIN_X/MAX_X/MIN_Z — 0 collider conflict!) ---
     const bgTowers = [
-      [-32.5, -26.0, 8.2, 18.0, 9.0], [-33.0, -10.0, 8.0, 16.5, 11.0], [-33.0, 28.0, 8.5, 15.0, 10.0],
+      [-62.5, -26.0, 8.2, 18.0, 9.0], [-63.0, -10.0, 8.0, 16.5, 11.0], [-63.0, 28.0, 8.5, 15.0, 10.0], // cycle 490: west towers beyond PLAY_MIN_X = -56
       [62.5, -26.0, 8.2, 19.0, 9.0], [63.0, -2.0, 8.0, 17.5, 11.0], [63.0, 14.0, 8.0, 16.0, 11.0],
       [63.0, 28.0, 8.5, 15.5, 10.0], // cycle 376: east towers beyond PLAY_MAX_X = 56 [-24.0, -46.5, 9.0, 17.0, 7.0], [24.0, -46.5, 9.0, 18.0, 7.0]
     ];
@@ -2737,17 +2763,17 @@
     // --- Sapporo Shiden Streetcar Tramway (Tracks + Sleepers + Overhead Catenary + Low-Floor Polaris Tram Car!) ---
     const tz = -13.2;
     // Flush steel double rails running E-W across Susukino crossing (y = 0.03, fully walkable!)
-    env.darkSteelB.box(10, 0.03, tz - 0.56, 94.0, 0.04, 0.09); // cycle 376: rails cross Nijo street
-    env.darkSteelB.box(10, 0.03, tz + 0.56, 94.0, 0.04, 0.09);
-    for (let rx = -34; rx <= 55; rx += 1.4) {
+    env.darkSteelB.box(0, 0.03, tz - 0.56, 114.0, 0.04, 0.09); // cycle 490: rails cross Tanukikoji too
+    env.darkSteelB.box(0, 0.03, tz + 0.56, 114.0, 0.04, 0.09);
+    for (let rx = -55; rx <= 55; rx += 1.4) { // cycle 490
       env.sleepers.push({ x: rx, z: tz });
     }
     // Overhead catenary contact wire spanning across Susukino crossing (y = 5.45m, supported outside playable bounds)
-    env.darkSteelB.box(10, 5.45, tz, 92.0, 0.05, 0.05);
-    [-26.8, 26.8, 54.5].forEach((cx) => {
+    env.darkSteelB.box(0, 5.45, tz, 112.0, 0.05, 0.05); // cycle 490
+    [-54.5, -26.8, 26.8, 54.5].forEach((cx) => { // cycle 490
       env.steelWhiteB.cyl(cx, 3.0, tz - 1.65, 0.11, 0.14, 6.0, 7);
       env.steelWhiteB.box(cx, 5.55, tz - 0.8, 0.10, 0.10, 1.9);
-      if (cx > 0) colliders.push({ x: cx, z: tz - 1.65, r: 0.42 }); // cycle 376: poles now inside play area
+      colliders.push({ x: cx, z: tz - 1.65, r: 0.42 }); // cycle 490: all poles inside play area
     });
     // Detailed Low-Floor Sapporo Shiden Tram Car (Polaris-style 2-section articulated tram at east crossing approach, x = 26.2..34.4, facing -x!)
     {
@@ -2792,7 +2818,7 @@
       boxColliders.push({ minX: 26.1, maxX: 34.5, minZ: tz - 1.15, maxZ: tz + 1.15 });
       boxColliders.push({ minX: 26.2, maxX: 29.4, minZ: tz + 1.1, maxZ: tz + 2.2 });
     }
-    // Snow-dusted Sapporo winter taxi paused at West crossing signal (outside PLAY_MIN_X = -26, zero collider impact!)
+    // Snow-dusted Sapporo winter taxi paused at West crossing signal (cycle 490: inside Tanukikoji expansion, collided)
     {
       const cx = -28.4, cz = -11.85;
       env.darkSteelB.box(cx, 0.62, cz, 3.6, 0.68, 1.62);
@@ -2802,6 +2828,7 @@
       env.neonRects.push({ x: cx - 0.15, y: 1.72, z: cz, sx: 0.36, sy: 0.22, sz: 0.44, ry: 0, col: 0xfbbf24 }); // taxi roof lamp
       env.neonRects.push({ x: cx + 1.82, y: 0.68, z: cz - 0.52, sx: 0.08, sy: 0.18, sz: 0.24, ry: 0, col: 0xfef9c3 });
       env.neonRects.push({ x: cx + 1.82, y: 0.68, z: cz + 0.52, sx: 0.08, sy: 0.18, sz: 0.24, ry: 0, col: 0xfef9c3 });
+      boxColliders.push({ minX: cx - 1.9, maxX: cx + 1.9, minZ: cz - 0.9, maxZ: cz + 0.9 }); // cycle 490: taxi inside play area
     }
 
     // --- 4. Ganso Sapporo Ramen Yokocho (17 Tiny Miso-Ramen Shops, Narrow Alley, Noren, Chochin, Steam, Stools!) ---
@@ -2824,9 +2851,10 @@
       addRamenYokochoStall(env, rx, 21.3, '+z', ri + 10, false);
     });
     // (e) Outer West Ramen Yokocho Row along PLAY_MIN_X = -26.2 (5 tiny shops at z = 12.4..23.2 -> 17 stalls total!)
-    // Placed strictly outside PLAY_MIN_X = -26 so boundary acts as natural wall with zero extra colliders!
+    // Cycle 490: now inside the Tanukikoji expansion; explicit collider above.
     env.woodWarmB.box(-27.8, 2.6, 17.8, 3.2, 5.2, 13.8);
     env.snowB.box(-27.8, 5.42, 17.8, 3.6, 0.56, 14.2);
+    boxColliders.push({ minX: -29.4, maxX: -26.2, minZ: 10.9, maxZ: 24.7 }); // cycle 490: outer ramen row inside play area
     [12.4, 15.1, 17.8, 20.5, 23.2].forEach((rz, ri) => {
       addRamenYokochoStall(env, -26.2, rz, '+x', ri + 12, true);
     });
@@ -3532,6 +3560,264 @@
     }
   }
 
+  // Cycle 490 (G2/G3): Sapporo was the last village still expanded on
+  // one side only (playable x -26..56 vs 112m for Osaka/Kyoto/Okinawa;
+  // Harajuku/Asakusa are at the 150 draw-call cap, Sapporo had 27 to
+  // spare). West expands to x -56 as a loop mirroring Nijo: Tanukikoji
+  // covered shopping arcade lane, Susukino giant tanuki snow-sculpture
+  // plaza south, Nakajima Park frozen-pond promenade north — real
+  // Sapporo place motifs, virtual shop names only. Merged/instanced
+  // dressing keeps the zone within the 150 draw-call budget.
+  function buildTanukikojiDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallB = createGeoBuilder();
+    const snowB = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const pinkB = createGeoBuilder();
+    const tealB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const woodB = createGeoBuilder();
+    const signCols = [pinkB, tealB, goldB, pinkB];
+
+    // Shop rows: west row faces east (+x), east row faces west (-x).
+    // East row leaves both connectors open; west row leaves both
+    // plazas open (same loop grammar as the Nijo east district).
+    const rows = [];
+    for (const z of [25, 15, 5, -5, -15, -25]) rows.push({ x: -49.2, z, face: 1, h: 5.6 + (Math.abs(z) % 3) * 0.5 });
+    for (const z of [12, 2, -8]) rows.push({ x: -33.8, z, face: -1, h: 5.4 + (Math.abs(z) % 2) * 0.5 });
+    rows.forEach((r, idx) => {
+      const frontX = r.x + r.face * 3.2;
+      wallB.box(r.x, r.h * 0.5, r.z, 6.4, r.h, 8.6);
+      darkB.slopedBox(r.x, r.h, r.h + 1.2, r.z, 7.2, 9.4, 4.4, 6.6);
+      snowB.slopedBox(r.x, r.h + 0.32, r.h + 1.42, r.z, 6.9, 9.1, 4.2, 6.4);
+      snowB.cyl(r.x, r.h + 1.5, r.z, 0.24, 0.24, 6.4, 7, Math.PI / 2, 0, 0);
+      const sb = signCols[idx % signCols.length];
+      sb.box(frontX + r.face * 0.12, r.h - 0.7, r.z, 0.24, 1.0, 7.6); // sign band
+      glassB.box(frontX + r.face * 0.06, 1.5, r.z - 1.7, 0.12, 2.7, 4.4);
+      darkB.box(frontX + r.face * 0.06, 1.35, r.z + 2.3, 0.12, 2.7, 1.5);
+      for (let i = 0; i < 3; i++) sb.box(frontX + r.face * 0.22, 2.45, r.z + 1.75 + i * 0.55, 0.1, 1.15, 0.48); // noren
+      snowB.box(frontX + r.face * 0.7, 3.12, r.z - 1.2, 1.5, 0.16, 6.0, 0, 0, r.face * -0.2); // snowy awning
+      // Souvenir sweet crates displayed in front of every shop
+      for (const cz of [-3.4, 3.6]) {
+        woodB.box(frontX + r.face * 0.85, 0.4, r.z + cz, 1.1, 0.8, 1.3);
+        snowB.box(frontX + r.face * 0.85, 0.86, r.z + cz, 1.0, 0.14, 1.2);
+        goldB.ellipsoid(frontX + r.face * 0.85, 1.05, r.z + cz - 0.25, 0.34, 0.2, 0.42, 8, 6);
+        tealB.ellipsoid(frontX + r.face * 0.85, 1.05, r.z + cz + 0.3, 0.3, 0.18, 0.36, 8, 6);
+        colliders.push({ x: frontX + r.face * 0.85, z: r.z + cz, r: 0.72 });
+      }
+      for (const wz of [-2.6, 0, 2.6]) {
+        glassB.box(frontX + r.face * 0.06, 4.3, r.z + wz, 0.12, 1.05, 1.45);
+        snowB.box(frontX + r.face * 0.03, 3.72, r.z + wz, 0.1, 0.12, 1.65);
+      }
+      boxColliders.push({ minX: r.x - 3.2, maxX: r.x + 3.2, minZ: r.z - 4.3, maxZ: r.z + 4.3 });
+    });
+
+    // Covered arcade roof over the lane (Tanukikoji motif): paired
+    // sloped glass slabs on dark supports, snow along the ridge.
+    for (let z = -28; z <= 32; z += 10) {
+      glassB.box(-43.4, 5.55, z, 4.9, 0.12, 9.2, 0, 0, 0.16);
+      glassB.box(-38.6, 5.55, z, 4.9, 0.12, 9.2, 0, 0, -0.16);
+      snowB.box(-41, 5.98, z, 0.7, 0.16, 9.2);
+      for (const sx of [-45.2, -36.8]) {
+        darkB.cyl(sx, 2.6, z - 4.4, 0.13, 0.17, 5.2, 6);
+        colliders.push({ x: sx, z: z - 4.4, r: 0.38 });
+      }
+    }
+
+    // Giant tanuki snow sculpture (south plaza x-50 z35): snow body,
+    // round belly, ears, snout, big tail, pink festival scarf.
+    // Fictional festival sculpture, monster-shaped like the crab.
+    snowB.box(-50, 0.45, 35, 5.6, 0.9, 4.6); // snow plinth
+    tealB.box(-50, 0.98, 35, 5.9, 0.18, 4.9);
+    snowB.ellipsoid(-50.4, 2.1, 35, 1.7, 1.5, 1.5, 10, 7); // body
+    snowB.ellipsoid(-49.2, 1.9, 35, 0.85, 1.05, 1.0, 9, 7); // round belly (east)
+    snowB.ellipsoid(-50.2, 3.85, 35, 1.05, 0.9, 1.0, 10, 7); // head
+    snowB.ellipsoid(-49.3, 3.6, 35, 0.55, 0.42, 0.55, 8, 6); // snout
+    darkB.ellipsoid(-48.85, 3.72, 35, 0.16, 0.14, 0.16, 7, 5); // nose
+    for (const sgn of [-1, 1]) {
+      snowB.cyl(-50.4, 4.85, 35 + sgn * 0.62, 0.08, 0.34, 0.75, 7); // ears
+      darkB.ellipsoid(-49.45, 4.05, 35 + sgn * 0.42, 0.15, 0.18, 0.15, 7, 5); // eyes
+      snowB.strut([-50.2, 2.7, 35 + sgn * 1.25], [-49.3, 1.7, 35 + sgn * 1.75], 0.34); // arms
+      snowB.ellipsoid(-50.1, 1.05, 35 + sgn * 1.15, 0.75, 0.4, 0.55, 8, 6); // feet
+    }
+    snowB.ellipsoid(-52.1, 1.6, 35, 0.85, 1.15, 0.8, 9, 7); // big tail (west)
+    pinkB.box(-50.2, 3.18, 35, 1.15, 0.4, 1.9); // festival scarf band
+    pinkB.box(-49.6, 2.6, 35.8, 0.34, 0.9, 0.4); // scarf tail
+    boxColliders.push({ minX: -53.0, maxX: -47.0, minZ: 32.5, maxZ: 37.5 });
+
+    // Nakajima frozen pond (north end): walkable ice ellipse with a
+    // snow ring, concert-hall silhouette and snow lanterns west.
+    snowB.ellipsoid(-44.5, 0.0, -31.5, 3.9, 0.1, 2.6, 18, 5); // snow ring
+    tealB.ellipsoid(-44.5, 0.05, -31.5, 3.6, 0.12, 2.3, 18, 5); // frozen pond ice
+    wallB.box(-51.5, 2.2, -31.5, 4.4, 4.4, 5.6); // concert hall
+    darkB.slopedBox(-51.5, 4.4, 5.6, -31.5, 5.2, 6.4, 3.2, 4.8);
+    snowB.slopedBox(-51.5, 4.72, 5.92, -31.5, 4.9, 6.1, 3.0, 4.6);
+    glassB.box(-49.25, 1.9, -31.5, 0.12, 2.6, 3.6);
+    goldB.box(-49.2, 3.9, -31.5, 0.14, 0.5, 4.2);
+    boxColliders.push({ minX: -53.7, maxX: -49.3, minZ: -34.3, maxZ: -28.7 });
+    for (const [lx, lz] of [[-48.6, -34.6], [-48.6, -28.4], [-40.6, -34.6]]) {
+      snowB.cyl(lx, 0.55, lz, 0.34, 0.44, 1.1, 7); // snow lantern body
+      goldB.box(lx, 1.3, lz, 0.5, 0.42, 0.5); // warm light chamber
+      snowB.cyl(lx, 1.68, lz, 0.08, 0.5, 0.4, 7); // snow cap
+      colliders.push({ x: lx, z: lz, r: 0.55 });
+    }
+
+    // Souvenir stalls along lane edges and plazas.
+    const stallSpots = [
+      [-45.8, 19, 1], [-45.8, -2, 1], [-36.2, 16, -1],
+      [-36.2, -6, -1], [-45.8, -27, 1], [-36.2, 33, -1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      woodB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      pinkB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      snowB.box(sx + face * 0.35, 2.48, sz, 2.2, 0.12, 2.9, 0, 0, face * -0.18);
+      glassB.box(sx + face * 0.55, 1.55, sz, 0.8, 0.22, 2.3); // display case
+      for (let i = 0; i < 3; i++) {
+        goldB.ellipsoid(sx + face * 0.55, 1.78, sz - 0.75 + i * 0.75, 0.3, 0.2, 0.34, 7, 5); // sweets
+        tealB.ellipsoid(sx + face * 0.55, 1.72, sz - 0.38 + i * 0.75, 0.16, 0.12, 0.34, 7, 5);
+      }
+      for (let i = 0; i < 3; i++) pinkB.ellipsoid(sx + face * 0.95, 1.98, sz - 0.9 + i * 0.9, 0.2, 0.26, 0.2, 7, 5);
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Benches + snow planters filling lane edges and connectors.
+    const benchSpots = [
+      [-44.4, 28], [-37.6, 10], [-44.4, 0], [-37.6, -16], [-44.4, -19],
+      [-41, 38.8], [-41.4, -34.6], [-27, 27.8], [-27, -18.8]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.8 || bz === -34.6;
+      woodB.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      snowB.box(bx, 0.62, bz, alongX ? 2.1 : 0.55, 0.1, alongX ? 0.55 : 2.1);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 6; i++) { planterSpots.push([-44.6, 31 - i * 11]); planterSpots.push([-37.4, 27 - i * 11]); }
+    for (let i = 0; i < 4; i++) planterSpots.push([-24.5, 24 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      snowB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      snowB.ellipsoid(px, 1.26, pz, 0.42, 0.28, 0.42, 8, 6); // snow cap
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallB, new THREE.MeshToonMaterial({ color: 0xf3ead8, gradientMap: grad }));
+    addB(snowB, new THREE.MeshToonMaterial({ color: 0xf4f9fd, gradientMap: grad }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: grad }));
+    addB(glassB, new THREE.MeshBasicMaterial({ color: 0xffe4a3 }));
+    addB(pinkB, new THREE.MeshBasicMaterial({ color: 0xec4899 }));
+    addB(tealB, new THREE.MeshToonMaterial({ color: 0x7cc4e8, gradientMap: grad }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xe6b95c, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x1e5631, gradientMap: grad }));
+    addB(woodB, new THREE.MeshToonMaterial({ color: 0x5c3824, gradientMap: grad }));
+
+    // Snow-laden pines (instanced, two canopy tones via color).
+    const treeSpots = [];
+    for (let i = 0; i < 5; i++) { treeSpots.push([-44.8, 26 - i * 13]); treeSpots.push([-37.2, 19 - i * 13]); }
+    treeSpots.push([-39, 37], [-54, -33], [-38, -33], [-20, 27]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.5, 0, 0.17, 0.26, 3.0, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.cyl(0, 3.9, 0, 0.25, 1.7, 3.4, 8);
+    canopyB.cyl(0, 5.6, 0, 0.12, 1.15, 2.6, 8);
+    const snowCapB = createGeoBuilder();
+    snowCapB.cyl(0, 4.7, 0, 0.3, 1.35, 2.2, 8);
+    snowCapB.cyl(0, 6.35, 0, 0.14, 0.85, 1.7, 8);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x5c3d28, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), treeSpots.length);
+    const snowCaps = new THREE.InstancedMesh(snowCapB.build(),
+      new THREE.MeshToonMaterial({ color: 0xf4f9fd, gradientMap: grad }), treeSpots.length);
+    const colTmp = new THREE.Color();
+    const canopyCols = [0x1e5631, 0x256b45, 0x1e6b3c, 0x2e7d4f];
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      snowCaps.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(canopyCols[i % canopyCols.length]);
+      canopies.setColorAt(i, colTmp);
+      colliders.push({ x: tx, z: tz, r: 0.58 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    snowCaps.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    group.add(trunks, canopies, snowCaps);
+
+    // Street lamps (instanced poles + warm bulbs).
+    const lampSpots = [];
+    for (let i = 0; i < 6; i++) { lampSpots.push([-43.8, 34 - i * 12]); lampSpots.push([-38.2, 28 - i * 12]); }
+    lampSpots.push([-24, 27.6], [-24, -18.6], [-54, 37.8], [-54, 32.2]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.6, 0, 0.09, 0.14, 3.2, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 3.35, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.4 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Chochin lantern rows strung across the arcade lane (instanced).
+    const lanternSpots = [];
+    for (const lz of [30, 18, 6, -6, -18, -29]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([-44.2 + i * 1.65, 4.5 - Math.abs(i - 2) * 0.2, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1.25, 1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual district signs (no real shop names).
+    const signs = [
+      { x: -45.9, z: 5, ry: Math.PI / 2, title: '狸小路ことば商店街', sub: 'TANUKIKOJI ARCADE · お土産', bg: '#2b0d1e', fg: '#f9a8d4', bd: '#ec4899' },
+      { x: -36.9, z: 2, ry: -Math.PI / 2, title: '雪まつりお土産横丁', sub: 'SNOW FESTIVAL SOUVENIR ALLEY', bg: '#0c1e33', fg: '#bae6fd', bd: '#0ea5e9' },
+      { x: -41, z: 39.6, ry: 0, title: 'すすきの · 狸雪像広場', sub: 'SUSUKINO · TANUKI SNOW PLAZA', bg: '#26140c', fg: '#fde047', bd: '#f59e0b' }
+    ];
+    for (const sg of signs) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      drawSignCell(ctx, 0, 0, 512, 128, sg.title, sg.sub, sg.bg, sg.fg, sg.bd, 44, 24);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.0, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
   // Cycle 336/376: Batch all 15 Sapporo NPCs (shadow, legs, torso, aprons, arms, head, hair, 5 hat types, rings, gems) into 14 InstancedMeshes!
   function buildSapporoNpcs(group, grad) {
     const G = getCharGeo();
@@ -3695,7 +3981,8 @@
       // Cycle 376: Nijo district Polyfork props (snowman reused from roads,
       // seafood ice platter new GLB; CC BY 4.0 credits in POLYFORK-CREDITS.md)
       { file: 'pf_snowman', src: 'snowman-18c02d', bytes: 87820, tris: 727, prims: 2, r: 0.6,
-        mounts: [{ x: 38.5, z: 36, scale: 1.2, rotY: 0.8 }, { x: 43.5, z: -32.5, scale: 1.1, rotY: 2.4 }] },
+        mounts: [{ x: 38.5, z: 36, scale: 1.2, rotY: 0.8 }, { x: 43.5, z: -32.5, scale: 1.1, rotY: 2.4 },
+          { x: -38.2, z: 33.5, scale: 1.2, rotY: 2.2 }] }, // cycle 490 tanuki plaza
       { file: 'pf_seafood-platter', src: 'seafood-ice-platter-625a4f', bytes: 147156, tris: 1268, prims: 2, r: 0.7,
         mounts: [{ x: 44.9, z: 8.5, scale: 2.2, rotY: 0.4 }, { x: 37.6, z: -10, scale: 2.2, rotY: 1.9 }] },
       // Cycle 448: Sapporo was the last village in the Polyfork
@@ -3706,11 +3993,13 @@
       // (z 25.8/-15.4), deck route (z -32.5), stalls, planters,
       // trees, crab sculpture, deck and west shop row.
       { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
-        mounts: [{ x: 36.4, z: -24, scale: 1, rotY: Math.PI / 2 }, { x: 45.9, z: 16, scale: 1, rotY: -Math.PI / 2 }] },
+        mounts: [{ x: 36.4, z: -24, scale: 1, rotY: Math.PI / 2 }, { x: 45.9, z: 16, scale: 1, rotY: -Math.PI / 2 },
+          { x: -36.4, z: -24, scale: 1, rotY: -Math.PI / 2 }, { x: -45.9, z: 16, scale: 1, rotY: Math.PI / 2 }] }, // cycle 490
       { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
         mounts: [{ x: 40.5, z: 34.5, scale: 1, rotY: 0.4 }, { x: 48.5, z: -34.6, scale: 1, rotY: 1.9 }] },
       { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
-        mounts: [{ x: 24, z: -21, scale: 1, rotY: 0 }, { x: 36.4, z: 21.5, scale: 1, rotY: 0 }] }
+        mounts: [{ x: 24, z: -21, scale: 1, rotY: 0 }, { x: 36.4, z: 21.5, scale: 1, rotY: 0 },
+          { x: -36.4, z: 21.5, scale: 1, rotY: 0 }] } // cycle 490
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
@@ -3755,7 +4044,14 @@
       { ax: -2.2, az: 45.5, bx: -2.2, bz: 34.5, outfit: 0x0ea5e9, hair: 0x292524, speed: 1.18 },
       { ax: 2.2, az: 34.5, bx: 2.2, bz: 45.5, outfit: 0xf43f5e, hair: 0x1c1917, speed: 1.2 },
       { ax: -6.0, az: -30.5, bx: 6.0, bz: -30.5, outfit: 0x14b8a6, hair: 0x3b271c, speed: 1.14 },
-      { ax: 9.2, az: -24.5, bx: 15.2, bz: -24.5, outfit: 0xf59e0b, hair: 0x1f1924, speed: 1.16 }
+      { ax: 9.2, az: -24.5, bx: 15.2, bz: -24.5, outfit: 0xf59e0b, hair: 0x1f1924, speed: 1.16 },
+      // Cycle 490: Tanukikoji lane / connector / pond strollers
+      { ax: -43.6, az: 36, bx: -43.6, bz: -26, outfit: 0xec4899, hair: 0x1c1917, speed: 1.24 },
+      { ax: -38.6, az: -27, bx: -38.6, bz: 35, outfit: 0x0ea5e9, hair: 0x3b271c, speed: 1.28 },
+      { ax: -41.2, az: 22, bx: -41.2, bz: -18, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.22 },
+      { ax: -18, az: 25.8, bx: -42, bz: 25.8, outfit: 0x38bdf8, hair: 0x1e293b, speed: 1.2 },
+      { ax: -42, az: -15.4, bx: -18, bz: -15.4, outfit: 0xa3e635, hair: 0x292524, speed: 1.18 },
+      { ax: -39.5, az: -32.5, bx: -45, bz: -32.5, outfit: 0xf43f5e, hair: 0x1c1917, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3921,6 +4217,7 @@
     buildShopsClockAndFlora(group, grad, env);
     buildTvTower(group, grad, env);
     buildNijoDistrict(group, grad); // cycle 376 east expansion
+    buildTanukikojiDistrict(group, grad); // cycle 490 west expansion
     flushSapporoEnvContext(group, env);
 
     // 3. Gently Falling Snowflakes (96 particles <= 110 budget)
@@ -3928,7 +4225,7 @@
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = 13 + (Math.random() - 0.5) * 84; // cycle 376: snow over Nijo too
+      pPos[i * 3] = (Math.random() - 0.5) * 104; // cycle 490: snow over both districts
       pPos[i * 3 + 1] = 0.6 + Math.random() * 14.0;
       pPos[i * 3 + 2] = -40 + Math.random() * 90;
     }
@@ -4315,6 +4612,15 @@
     ctx.fillRect(toMx(47.0), toMz(32.5), (6.0 / (WORLD_HALF_X * 2)) * w, (5.0 / (WORLD_HALF_Z * 2)) * h);
     ctx.fillStyle = '#0284c7';
     ctx.fillRect(toMx(46.8), toMz(-34.2), (5.8 / (WORLD_HALF_X * 2)) * w, (5.4 / (WORLD_HALF_Z * 2)) * h);
+    // Cycle 490: Tanukikoji shop rows + tanuki plaza + Nakajima hall
+    ctx.fillStyle = 'rgba(219, 39, 119, 0.72)';
+    for (const [rx, rz] of [[-49.2, 25], [-49.2, 15], [-49.2, 5], [-49.2, -5], [-49.2, -15], [-49.2, -25], [-33.8, 12], [-33.8, 2], [-33.8, -8]]) {
+      ctx.fillRect(toMx(rx - 3.2), toMz(rz - 4.3), (6.4 / (WORLD_HALF_X * 2)) * w, (8.6 / (WORLD_HALF_Z * 2)) * h);
+    }
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(toMx(-53.0), toMz(32.5), (6.0 / (WORLD_HALF_X * 2)) * w, (5.0 / (WORLD_HALF_Z * 2)) * h);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(toMx(-53.7), toMz(-34.3), (4.4 / (WORLD_HALF_X * 2)) * w, (5.6 / (WORLD_HALF_Z * 2)) * h);
 
     // Portals (ice dungeon cyan, snow road amber, Okinawa coral, Shibuya blue)
     for (const p of portals) {
@@ -4535,7 +4841,7 @@
     if (!active) return null;
     return {
       titleKo: '삿포로 오도리 · 스스키노 지도',
-      subtitleKo: '오도리 눈 축제 · TV타워 · 시계탑 · 니조 해산물 거리 · 대게 눈조각',
+      subtitleKo: '오도리 눈 축제 · TV타워 · 시계탑 · 니조 해산물 거리 · 타누키코지 상점가',
       bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
       baseCanvas: minimapCanvas,
       bgColor: '#e7f2fa',
@@ -4546,7 +4852,11 @@
         ...[25, 15, 5, -5, -15, -25].map((z) => ({ x: 49.2, z, w: 6.4, d: 8.6, color: 'rgba(220, 38, 38, 0.72)' })),
         ...[12, 2, -8].map((z) => ({ x: 33.8, z, w: 6.4, d: 8.6, color: 'rgba(220, 38, 38, 0.72)' })),
         { x: 50, z: 35, w: 6.0, d: 5.0, color: '#f97316' },
-        { x: 49.7, z: -31.5, w: 5.8, d: 5.4, color: '#0284c7' }
+        { x: 49.7, z: -31.5, w: 5.8, d: 5.4, color: '#0284c7' },
+        ...[25, 15, 5, -5, -15, -25].map((z) => ({ x: -49.2, z, w: 6.4, d: 8.6, color: 'rgba(219, 39, 119, 0.72)' })),
+        ...[12, 2, -8].map((z) => ({ x: -33.8, z, w: 6.4, d: 8.6, color: 'rgba(219, 39, 119, 0.72)' })),
+        { x: -50, z: 35, w: 6.0, d: 5.0, color: '#f59e0b' },
+        { x: -51.5, z: -31.5, w: 4.4, d: 5.6, color: '#0ea5e9' }
       ],
       landmarks: [
         { x: TV_TOWER_POS.x, z: TV_TOWER_POS.z, label: '삿포로 TV타워', kind: 'landmark', color: '#dc2626' },
@@ -4557,6 +4867,9 @@
         { x: NIJO_POS.x, z: NIJO_POS.z, label: '니조 해산물 거리', kind: 'landmark', color: '#dc2626' },
         { x: SNOW_CRAB_POS.x, z: SNOW_CRAB_POS.z, label: '대게 눈조각 광장', kind: 'landmark', color: '#f97316' },
         { x: MOIWA_DECK_POS.x, z: MOIWA_DECK_POS.z, label: '모이와 전망 데크', kind: 'landmark', color: '#0284c7' },
+        { x: TANUKI_POS.x, z: TANUKI_POS.z, label: '타누키코지 상점가', kind: 'landmark', color: '#ec4899' },
+        { x: TANUKI_SNOW_POS.x, z: TANUKI_SNOW_POS.z, label: '타누키 눈조각 광장', kind: 'landmark', color: '#f59e0b' },
+        { x: NAKAJIMA_POS.x, z: NAKAJIMA_POS.z, label: '나카지마 얼음 연못', kind: 'landmark', color: '#0ea5e9' },
         ...portals.filter((p) => p.id !== 'enter_ice_dungeon').map((p) => ({
           x: p.x, z: p.z,
           label: p.id === 'sapporo_to_road_sapporo_snow' ? '삿포로 설원길 입구'
@@ -4618,6 +4931,9 @@
         nijo: { ...NIJO_POS },
         snowCrab: { ...SNOW_CRAB_POS },
         moiwaDeck: { ...MOIWA_DECK_POS },
+        tanukikoji: { ...TANUKI_POS },
+        tanukiSnow: { ...TANUKI_SNOW_POS },
+        nakajimaPond: { ...NAKAJIMA_POS },
         snowSculptures: [
           { ...SNOW_SCULPTURE_CASTLE },
           { ...SNOW_SCULPTURE_SHIBA },
