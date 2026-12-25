@@ -367,7 +367,7 @@ assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
 assert.ok(stats.maxTexturePx <= 512, 'Canvas textures <= 512px');
 assert.ok(stats.particleCount <= 110, 'Particle budget <= 110');
 assert.ok(stats.instancedCount >= 18, `Expected >= 18 instanced meshes, got ${stats.instancedCount}`);
-assert.ok(stats.approxDrawCalls <= 260, `Expected <= 260 approx draw calls, got ${stats.approxDrawCalls}`);
+assert.ok(stats.approxDrawCalls <= 150, `Expected Kyoto approxDrawCalls <= 150 (cycle 332 batched to 93), got ${stats.approxDrawCalls}`);
 
 // Verify collision clamping, Machiya shop push-out, and Fushimi torii corridor walkthrough
 const clamped = Ky.resolveCollision(999, -999);

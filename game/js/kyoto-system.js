@@ -985,6 +985,10 @@
   let bumpDeckIdx = 0;
   let buildStats = null;
   let labelsHidden = false;
+  // Cycle 332: Instanced character pools (12 NPCs, 8 pedestrians)
+  let npcInst = null;
+  let pedInst = null;
+  let _animDummy = null;
 
   function ico(name) {
     return window.KotobaIcon ? window.KotobaIcon(name) : '';
@@ -1090,10 +1094,32 @@
     const pos = [];
     const norm = [];
     const uv = [];
+    let hasOrigin = false;
+    let ox = 0, oy = 0, oz = 0, cO = 1, sO = 0;
+
+    function setOrigin(x, y, z, yaw) {
+      ox = x || 0;
+      oy = y || 0;
+      oz = z || 0;
+      const yw = yaw || 0;
+      cO = Math.cos(yw);
+      sO = Math.sin(yw);
+      hasOrigin = ox !== 0 || oy !== 0 || oz !== 0 || yw !== 0;
+    }
+
+    function clearOrigin() {
+      hasOrigin = false;
+      ox = 0; oy = 0; oz = 0; cO = 1; sO = 0;
+    }
 
     function pushVert(x, y, z, nx, ny, nz, u, v) {
-      pos.push(x, y, z);
-      norm.push(nx, ny, nz);
+      if (hasOrigin) {
+        pos.push(ox + x * cO + z * sO, oy + y, oz - x * sO + z * cO);
+        norm.push(nx * cO + nz * sO, ny, -nx * sO + nz * cO);
+      } else {
+        pos.push(x, y, z);
+        norm.push(nx, ny, nz);
+      }
       uv.push(u, v);
     }
 
@@ -1294,7 +1320,7 @@
       return geo;
     }
 
-    return { tri, quad, box, cyl, ellipsoid, torus, curvedBeam, count, build };
+    return { tri, quad, box, cyl, ellipsoid, torus, curvedBeam, setOrigin, clearOrigin, count, build };
   }
 
   function addBuiltMesh(parent, builder, mat) {
@@ -1981,32 +2007,33 @@
   }
 
   // 1. Kyoto Station Shinkansen Concourse, Refined Machiya-Style Gion Gate & Kyoto Rickshaw
-  function buildSouthPlaza(group, grad) {
-    const kawaraTex = makeKawaraRoofTexture();
+  function buildSouthPlaza(group, grad, shared) {
     const chochinTex = makeGionChochinTexture();
     const darkWoodMat = new THREE.MeshToonMaterial({ color: 0x3b261a, gradientMap: grad });
-    const kawaraMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: kawaraTex, gradientMap: grad });
     const plasterMat = new THREE.MeshToonMaterial({ color: 0xefe7da, gradientMap: grad });
     const stoneMat = new THREE.MeshToonMaterial({ color: 0x8c8780, gradientMap: grad });
     const shinkansenBlueMat = new THREE.MeshToonMaterial({ color: 0x1d4ed8, gradientMap: grad });
     const chochinMat = new THREE.MeshBasicMaterial({ map: chochinTex });
     const mossMat = new THREE.MeshToonMaterial({ color: 0x4a7c59, gradientMap: grad });
 
-    // --- Kyoto Station Shinkansen Concourse Canopy (z = 49.0, merged -> 4 draw calls) ---
+    // Shared dark-wood builder across Station, Gion Gate & Rickshaw (exact same 0x3b261a material -> 1 draw call)
+    const spWood = createGeoBuilder();
+
+    // --- Kyoto Station Shinkansen Concourse Canopy (z = 49.0) ---
     const st = new THREE.Group();
     st.position.set(0, 0, 49.0);
     const stPlaster = createGeoBuilder();
-    const stWood = createGeoBuilder();
+    spWood.setOrigin(0, 0, 49.0, 0);
+    shared.kawaraB.setOrigin(0, 0, 49.0, 0);
     stPlaster.box(0, 2.15, 0, 9.6, 4.3, 2.2);
-    stWood.box(0, 4.15, 0, 9.8, 0.52, 2.4);
+    spWood.box(0, 4.15, 0, 9.8, 0.52, 2.4);
     // Subtle vertical timber louvers framing station facade
     for (const lx of [-4.2, -3.5, 3.5, 4.2]) {
-      stWood.box(lx, 2.15, -1.14, 0.14, 3.8, 0.14);
+      spWood.box(lx, 2.15, -1.14, 0.14, 3.8, 0.14);
     }
     const stBlueBand = new THREE.Mesh(new THREE.BoxGeometry(9.7, 0.34, 2.35), shinkansenBlueMat);
     stBlueBand.position.y = 3.65;
-    const stRoof = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.55, 3.6), kawaraMat);
-    stRoof.position.y = 4.65;
+    shared.kawaraB.box(0, 4.65, 0, 10.8, 0.55, 3.6);
     const stSignTex = makeSignTexture('京都駅 · 東海道新幹線', 'KYOTO STA. · 東京・渋谷行き', '#eff6ff', '#1e3a8a', '#1d4ed8');
     const stSign = new THREE.Mesh(
       new THREE.PlaneGeometry(5.6, 1.45),
@@ -2015,8 +2042,7 @@
     stSign.position.set(0, 2.75, -1.18);
     stSign.rotation.y = Math.PI;
     addBuiltMesh(st, stPlaster, plasterMat);
-    addBuiltMesh(st, stWood, darkWoodMat);
-    st.add(stBlueBand, stRoof, stSign);
+    st.add(stBlueBand, stSign);
     group.add(st);
     boxColliders.push({ minX: -5.2, maxX: 5.2, minZ: 47.6, maxZ: 50.8 });
 
@@ -2048,37 +2074,35 @@
     // --- Refined Machiya-Style Gion Hanamikoji Gate (祇園 花見小路, z = 27, fully walkable!) ---
     const gionGate = new THREE.Group();
     gionGate.position.set(GION_GATE_POS.x, 0, GION_GATE_POS.z);
-    const gWood = createGeoBuilder();
-    const gRoof = createGeoBuilder();
+    spWood.setOrigin(GION_GATE_POS.x, 0, GION_GATE_POS.z, 0);
+    shared.kawaraB.setOrigin(GION_GATE_POS.x, 0, GION_GATE_POS.z, 0);
     const gStone = createGeoBuilder();
     for (const side of [-1, 1]) {
       const sx = side * 5.6;
       // Dressed granite column base + stout dark-cedar machiya post + flanking brace struts
       gStone.box(sx, 0.34, 0, 0.72, 0.68, 0.72);
-      gWood.box(sx, 2.85, 0, 0.44, 4.9, 0.44);
-      gWood.box(sx, 2.15, 0.42, 0.22, 3.2, 0.26);
-      gWood.box(sx, 2.15, -0.42, 0.22, 3.2, 0.26);
+      spWood.box(sx, 2.85, 0, 0.44, 4.9, 0.44);
+      spWood.box(sx, 2.15, 0.42, 0.22, 3.2, 0.26);
+      spWood.box(sx, 2.15, -0.42, 0.22, 3.2, 0.26);
       // Lantern bracket arm & black chochin caps
-      gWood.box(sx, 4.18, 0.48, 0.14, 0.12, 0.52);
-      gWood.cyl(sx, 3.92, 0.66, 0.22, 0.24, 0.1, 10);
-      gWood.cyl(sx, 3.16, 0.66, 0.24, 0.22, 0.1, 10);
+      spWood.box(sx, 4.18, 0.48, 0.14, 0.12, 0.52);
+      spWood.cyl(sx, 3.92, 0.66, 0.22, 0.24, 0.1, 10);
+      spWood.cyl(sx, 3.16, 0.66, 0.24, 0.22, 0.1, 10);
       colliders.push({ x: sx, z: GION_GATE_POS.z, r: 0.55 });
     }
     // Overhead dark-timber lintel (kabuki-mon crossbeam) + bracket blocks + rafters
-    gWood.box(0, 5.05, 0, 12.6, 0.48, 0.58);
-    gWood.box(0, 4.56, 0, 11.4, 0.24, 0.34);
+    spWood.box(0, 5.05, 0, 12.6, 0.48, 0.58);
+    spWood.box(0, 4.56, 0, 11.4, 0.24, 0.34);
     for (let rx = -5.6; rx <= 5.61; rx += 1.4) {
-      gWood.box(rx, 5.38, 0, 0.16, 0.22, 1.85);
+      spWood.box(rx, 5.38, 0, 0.16, 0.22, 1.85);
     }
     // Sloped Kawara tiled gate roof + prominent ridge cap + gable end tiles
-    gRoof.box(0, 5.76, 0.58, 13.6, 0.22, 1.32, 0.28, 0, 0);
-    gRoof.box(0, 5.76, -0.58, 13.6, 0.22, 1.32, -0.28, 0, 0);
-    gRoof.box(0, 6.12, 0, 13.8, 0.34, 0.46);
-    gRoof.box(-6.85, 6.26, 0, 0.26, 0.48, 0.56);
-    gRoof.box(6.85, 6.26, 0, 0.26, 0.48, 0.56);
+    shared.kawaraB.box(0, 5.76, 0.58, 13.6, 0.22, 1.32, 0.28, 0, 0);
+    shared.kawaraB.box(0, 5.76, -0.58, 13.6, 0.22, 1.32, -0.28, 0, 0);
+    shared.kawaraB.box(0, 6.12, 0, 13.8, 0.34, 0.46);
+    shared.kawaraB.box(-6.85, 6.26, 0, 0.26, 0.48, 0.56);
+    shared.kawaraB.box(6.85, 6.26, 0, 0.26, 0.48, 0.56);
 
-    addBuiltMesh(gionGate, gWood, darkWoodMat);
-    addBuiltMesh(gionGate, gRoof, kawaraMat);
     addBuiltMesh(gionGate, gStone, stoneMat);
 
     // Pair of warm glowing red Gion paper chochin lanterns flanking the gate
@@ -2103,24 +2127,26 @@
     gionGate.add(gateLanternInst, gSign);
     group.add(gionGate);
 
-    // --- Kyoto Wooden Rickshaw (人力車) parked at South Gion Plaza (merged -> 2 draw calls) ---
+    // --- Kyoto Wooden Rickshaw (人力車) parked at South Gion Plaza ---
     const rick = new THREE.Group();
     rick.position.set(RICKSHAW_POS.x, 0, RICKSHAW_POS.z);
     rick.rotation.y = -0.4;
-    const rWood = createGeoBuilder();
-    rWood.torus(-0.78, 0.74, 0, 0.74, 0.07, 6, 14, 0, Math.PI / 2, 0);
-    rWood.torus(0.78, 0.74, 0, 0.74, 0.07, 6, 14, 0, Math.PI / 2, 0);
+    spWood.setOrigin(RICKSHAW_POS.x, 0, RICKSHAW_POS.z, -0.4);
+    spWood.torus(-0.78, 0.74, 0, 0.74, 0.07, 6, 14, 0, Math.PI / 2, 0);
+    spWood.torus(0.78, 0.74, 0, 0.74, 0.07, 6, 14, 0, Math.PI / 2, 0);
     // Wheel spokes + axle + shafts + carriage body
     for (const wx of [-0.78, 0.78]) {
       for (let sp = 0; sp < 4; sp++) {
-        rWood.cyl(wx, 0.74, 0, 0.025, 0.025, 1.42, 4, (sp / 4) * Math.PI, 0, 0);
+        spWood.cyl(wx, 0.74, 0, 0.025, 0.025, 1.42, 4, (sp / 4) * Math.PI, 0, 0);
       }
     }
-    rWood.cyl(0, 0.74, 0, 0.05, 0.05, 1.56, 6, 0, 0, Math.PI / 2);
-    rWood.box(0, 1.1, 0, 1.18, 0.84, 1.08);
-    rWood.cyl(-0.42, 0.74, 1.42, 0.04, 0.04, 1.85, 6, Math.PI / 2, 0, 0);
-    rWood.cyl(0.42, 0.74, 1.42, 0.04, 0.04, 1.85, 6, Math.PI / 2, 0, 0);
-    addBuiltMesh(rick, rWood, darkWoodMat);
+    spWood.cyl(0, 0.74, 0, 0.05, 0.05, 1.56, 6, 0, 0, Math.PI / 2);
+    spWood.box(0, 1.1, 0, 1.18, 0.84, 1.08);
+    spWood.cyl(-0.42, 0.74, 1.42, 0.04, 0.04, 1.85, 6, Math.PI / 2, 0, 0);
+    spWood.cyl(0.42, 0.74, 1.42, 0.04, 0.04, 1.85, 6, Math.PI / 2, 0, 0);
+    spWood.clearOrigin();
+    shared.kawaraB.clearOrigin();
+    addBuiltMesh(group, spWood, darkWoodMat);
     const hood = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.88, 0.74), mossMat);
     hood.position.set(0, 1.82, -0.2);
     rick.add(hood);
@@ -2132,18 +2158,16 @@
   // Preserves all 6 virtual shops + adds 4 infill machiya townhouses for seamless dark-timber
   // frontage, bengara-goshi fine lattice with warm glow, inuyarai curved bamboo fences,
   // split noren curtains, red paper Gion chochin lanterns, unified low eaves & kawara roofs.
-  function buildMachiyaStreet(group, grad) {
+  function buildMachiyaStreet(group, grad, shared) {
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
 
-    const kawaraTex = makeKawaraRoofTexture();
     const koshiTex = makeKoshiLatticeTexture();
     const upperTex = makeUpperMachiyaTexture();
     const chochinTex = makeGionChochinTexture();
 
     const darkTimberMat = new THREE.MeshToonMaterial({ color: 0x382218, gradientMap: grad });
     const bengaraMat = new THREE.MeshToonMaterial({ color: 0x5c2b20, gradientMap: grad });
-    const kawaraMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: kawaraTex, gradientMap: grad });
     const koshiMat = new THREE.MeshBasicMaterial({ map: koshiTex });
     const upperPlasterMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: upperTex, gradientMap: grad });
     const bambooSkirtMat = new THREE.MeshToonMaterial({ color: 0x8f754c, gradientMap: grad });
@@ -2171,7 +2195,8 @@
     // Merged static builders for continuous machiya timber structure, kawara roofs & koshi lattice
     const timberB = createGeoBuilder();
     const bengaraB = createGeoBuilder();
-    const roofB = createGeoBuilder();
+    const roofB = shared.kawaraB;
+    roofB.clearOrigin();
     const koshiB = createGeoBuilder();
 
     // Continuous unified 2-storey kawara tiled roofs & 1F overhanging eaves along BOTH sides (z = -11.6..+21.6)
@@ -2357,13 +2382,12 @@
 
     addBuiltMesh(group, timberB, darkTimberMat);
     addBuiltMesh(group, bengaraB, bengaraMat);
-    addBuiltMesh(group, roofB, kawaraMat);
     addBuiltMesh(group, koshiB, koshiMat);
     group.add(upperInst, inuyaraiInst, norenInst, chochinInst, andonGlowInst);
   }
 
   // 3. Fushimi Inari Dense Senbon Torii Myojin Tunnel, Kitsune Fox Statues & Small Shrine Altars
-  function buildFushimiToriiEntrance(group, grad) {
+  function buildFushimiToriiEntrance(group, grad, shared) {
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
     const vermilionMat = new THREE.MeshToonMaterial({ color: 0xcc3422, gradientMap: grad });
@@ -2371,34 +2395,39 @@
     const darkBaseMat = new THREE.MeshToonMaterial({ color: 0x1c1e22, gradientMap: grad });
     const stoneMat = new THREE.MeshToonMaterial({ color: 0xa49e96, gradientMap: grad });
     const bibMat = new THREE.MeshToonMaterial({ color: 0xdc2626, gradientMap: grad });
-    const goldMat = new THREE.MeshToonMaterial({ color: 0xeab308, gradientMap: grad });
     const frontInscMat = new THREE.MeshBasicMaterial({ map: makeToriiInscriptionTexture(false), side: THREE.DoubleSide });
     const backInscMat = new THREE.MeshBasicMaterial({ map: makeToriiInscriptionTexture(true), side: THREE.DoubleSide });
 
-    // --- Grand Front Myojin Inari Torii at z = -31 (merged -> 4 draw calls) ---
+    // Shared vermilion & stone builders across Front Torii, Kitsune Statues & Otsuka Altars
+    const fushimiVerm = createGeoBuilder();
+    const fushimiStone = createGeoBuilder();
+
+    // --- Grand Front Myojin Inari Torii at z = -31 ---
     const front = new THREE.Group();
     front.position.set(FUSHIMI_TORII_POS.x, 0, FUSHIMI_TORII_POS.z);
-    const fVerm = createGeoBuilder();
+    fushimiVerm.setOrigin(FUSHIMI_TORII_POS.x, 0, FUSHIMI_TORII_POS.z, 0);
+    shared.goldB.setOrigin(FUSHIMI_TORII_POS.x, 0, FUSHIMI_TORII_POS.z, 0);
     const fDark = createGeoBuilder();
-    const fGold = createGeoBuilder();
     for (const side of [-1, 1]) {
       const sx = side * 3.6;
       const lean = side < 0 ? -0.032 : 0.032;
       // Stone footing + black-painted nemaki pillar base + tapered Inari-nuri pillar + daiwa collar ring
       fDark.cyl(sx, 0.62, 0, 0.44, 0.52, 1.24, 12);
-      fVerm.cyl(sx * 0.97, 4.05, 0, 0.31, 0.39, 6.2, 12, 0, 0, lean);
+      fushimiVerm.cyl(sx * 0.97, 4.05, 0, 0.31, 0.39, 6.2, 12, 0, 0, lean);
       fDark.cyl(sx * 0.94, 7.05, 0, 0.4, 0.4, 0.24, 12);
       // Kusabi black wedges piercing pillars at nuki joint
       fDark.box(sx * 0.96, 5.75, 0, 1.05, 0.22, 0.56);
       colliders.push({ x: sx, z: FUSHIMI_TORII_POS.z, r: 0.6 });
     }
     // Curved Myojin kasagi (with upward sori upturn), black kasagi cap, curved shimaki, nuki, gakuzuka
-    fVerm.curvedBeam(0, 7.62, 0, 10.6, 0.54, 0.84, 0.52, 12, 0.14);
+    fushimiVerm.curvedBeam(0, 7.62, 0, 10.6, 0.54, 0.84, 0.52, 12, 0.14);
     fDark.curvedBeam(0, 7.96, 0, 10.9, 0.18, 0.94, 0.54, 12, 0.14);
-    fVerm.curvedBeam(0, 7.22, 0, 9.8, 0.32, 0.66, 0.4, 12, 0.1);
-    fVerm.box(0, 5.75, 0, 8.8, 0.44, 0.42);
-    fVerm.box(0, 6.48, 0, 0.72, 1.24, 0.46);
-    fGold.box(0, 7.06, 0, 0.88, 0.14, 0.56);
+    fushimiVerm.curvedBeam(0, 7.22, 0, 9.8, 0.32, 0.66, 0.4, 12, 0.1);
+    fushimiVerm.box(0, 5.75, 0, 8.8, 0.44, 0.42);
+    fushimiVerm.box(0, 6.48, 0, 0.72, 1.24, 0.46);
+    shared.goldB.box(0, 7.06, 0, 0.88, 0.14, 0.56);
+    fushimiVerm.clearOrigin();
+    shared.goldB.clearOrigin();
 
     const plaqueTex = makeSignTexture('伏見稲荷', 'SENBON TORII', '#181412', '#facc15', '#c83726');
     const plaque = new THREE.Mesh(
@@ -2406,9 +2435,7 @@
       new THREE.MeshBasicMaterial({ map: plaqueTex, side: THREE.DoubleSide })
     );
     plaque.position.set(0, 6.48, 0.34);
-    addBuiltMesh(front, fVerm, vermilionMat);
     addBuiltMesh(front, fDark, darkBaseMat);
-    addBuiltMesh(front, fGold, goldMat);
     front.add(plaque);
     group.add(front);
 
@@ -2476,10 +2503,7 @@
     boxColliders.push({ minX: 2.0, maxX: 3.2, minZ: -59, maxZ: -33.5 });
 
     // --- Twin Sculpted Guardian Kitsune Fox Statues (狐像) with Pointed Ears, Red Bib & Key/Scroll ---
-    // Merged across both statues -> only 3 draw calls total!
-    const foxStone = createGeoBuilder();
     const foxBib = createGeoBuilder();
-    const foxGold = createGeoBuilder();
     for (const side of [-1, 1]) {
       const fx = side * 5.6;
       const fz = -29.2;
@@ -2488,31 +2512,31 @@
       const pt = (lx, ly, lz) => [fx + lx * cy + lz * sy, ly, fz - lx * sy + lz * cy];
 
       // Stepped carved stone plinth
-      foxStone.box(fx, 0.22, fz, 1.52, 0.44, 1.52, 0, yaw, 0);
-      foxStone.box(fx, 0.72, fz, 1.24, 0.62, 1.24, 0, yaw, 0);
-      foxStone.box(fx, 1.08, fz, 1.38, 0.14, 1.38, 0, yaw, 0);
+      fushimiStone.box(fx, 0.22, fz, 1.52, 0.44, 1.52, 0, yaw, 0);
+      fushimiStone.box(fx, 0.72, fz, 1.24, 0.62, 1.24, 0, yaw, 0);
+      fushimiStone.box(fx, 1.08, fz, 1.38, 0.14, 1.38, 0, yaw, 0);
       // Sitting kitsune haunches + slender arched chest + upright front forelegs
       const haunch = pt(0, 1.42, -0.12);
-      foxStone.ellipsoid(haunch[0], haunch[1], haunch[2], 0.34, 0.32, 0.38, 8, 6);
+      fushimiStone.ellipsoid(haunch[0], haunch[1], haunch[2], 0.34, 0.32, 0.38, 8, 6);
       const chest = pt(0, 1.78, 0.05);
-      foxStone.cyl(chest[0], chest[1], chest[2], 0.22, 0.3, 0.72, 8, 0.16, yaw, 0);
+      fushimiStone.cyl(chest[0], chest[1], chest[2], 0.22, 0.3, 0.72, 8, 0.16, yaw, 0);
       for (const lx of [-0.15, 0.15]) {
         const leg = pt(lx, 1.44, 0.24);
-        foxStone.cyl(leg[0], leg[1], leg[2], 0.075, 0.085, 0.64, 6, 0, yaw, 0);
+        fushimiStone.cyl(leg[0], leg[1], leg[2], 0.075, 0.085, 0.64, 6, 0, yaw, 0);
       }
       // Iconic sweeping upright bushy kitsune tail curving gracefully behind the back
       const tailLow = pt(0, 1.62, -0.46);
-      foxStone.ellipsoid(tailLow[0], tailLow[1], tailLow[2], 0.2, 0.38, 0.2, 7, 5);
+      fushimiStone.ellipsoid(tailLow[0], tailLow[1], tailLow[2], 0.2, 0.38, 0.2, 7, 5);
       const tailTop = pt(0, 2.08, -0.42);
-      foxStone.cyl(tailTop[0], tailTop[1], tailTop[2], 0.06, 0.2, 0.64, 7, -0.18, yaw, 0);
+      fushimiStone.cyl(tailTop[0], tailTop[1], tailTop[2], 0.06, 0.2, 0.64, 7, -0.18, yaw, 0);
       // Sculpted fox head + long tapered snout + tall alert pointed ears
       const head = pt(0, 2.24, 0.12);
-      foxStone.ellipsoid(head[0], head[1], head[2], 0.22, 0.2, 0.24, 8, 6);
+      fushimiStone.ellipsoid(head[0], head[1], head[2], 0.22, 0.2, 0.24, 8, 6);
       const snout = pt(0, 2.2, 0.36);
-      foxStone.cyl(snout[0], snout[1], snout[2], 0.06, 0.14, 0.34, 7, Math.PI * 0.48, yaw, 0);
+      fushimiStone.cyl(snout[0], snout[1], snout[2], 0.06, 0.14, 0.34, 7, Math.PI * 0.48, yaw, 0);
       for (const ex of [-0.14, 0.14]) {
         const ear = pt(ex, 2.52, 0.06);
-        foxStone.cyl(ear[0], ear[1], ear[2], 0.02, 0.085, 0.34, 6, -0.08, yaw, ex < 0 ? 0.14 : -0.14);
+        fushimiStone.cyl(ear[0], ear[1], ear[2], 0.02, 0.085, 0.34, 6, -0.08, yaw, ex < 0 ? 0.14 : -0.14);
       }
       // Vermilion votive cloth bib (yodarekake) draped neatly across chest + neck tie
       const bib = pt(0, 1.84, 0.29);
@@ -2522,37 +2546,33 @@
       // Sacred Inari treasure held in mouth: West fox holds Granary Key (kagi), East holds Scroll (makimono)
       const mouth = pt(0, 2.16, 0.52);
       if (side < 0) {
-        foxGold.cyl(mouth[0], mouth[1], mouth[2], 0.035, 0.035, 0.44, 6, 0, yaw, Math.PI / 2);
+        shared.goldB.cyl(mouth[0], mouth[1], mouth[2], 0.035, 0.035, 0.44, 6, 0, yaw, Math.PI / 2);
         const keyRing = pt(-0.22, 2.16, 0.52);
-        foxGold.torus(keyRing[0], keyRing[1], keyRing[2], 0.1, 0.03, 5, 10, 0, yaw, 0);
+        shared.goldB.torus(keyRing[0], keyRing[1], keyRing[2], 0.1, 0.03, 5, 10, 0, yaw, 0);
       } else {
-        foxGold.cyl(mouth[0], mouth[1], mouth[2], 0.055, 0.055, 0.46, 7, 0, yaw, Math.PI / 2);
+        shared.goldB.cyl(mouth[0], mouth[1], mouth[2], 0.055, 0.055, 0.46, 7, 0, yaw, Math.PI / 2);
       }
       colliders.push({ x: fx, z: fz, r: 0.95 });
     }
-    addBuiltMesh(group, foxStone, stoneMat);
     addBuiltMesh(group, foxBib, bibMat);
-    addBuiltMesh(group, foxGold, goldMat);
 
     // --- Small Fushimi Shrine Mound Altars (Otsuka / お塚) & Miniature Votive Torii flanking tunnel ---
-    const altarStone = createGeoBuilder();
-    const altarVerm = createGeoBuilder();
     const altarSpots = [
       [-6.2, -39.5, 0.35], [6.2, -39.5, -0.35],
       [-6.2, -48.5, 0.28], [6.2, -48.5, -0.28]
     ];
     for (const [ax, az, ayaw] of altarSpots) {
-      altarStone.box(ax, 0.24, az, 1.5, 0.48, 1.15, 0, ayaw, 0);
-      altarStone.box(ax, 0.95, az, 0.56, 1.05, 0.28, 0, ayaw, 0);
+      fushimiStone.box(ax, 0.24, az, 1.5, 0.48, 1.15, 0, ayaw, 0);
+      fushimiStone.box(ax, 0.95, az, 0.56, 1.05, 0.28, 0, ayaw, 0);
       // Miniature vermilion votive torii in front of altar stele
       const offX = ax < 0 ? 0.65 : -0.65;
-      altarVerm.cyl(ax + offX, 0.58, az - 0.38, 0.05, 0.06, 1.16, 6);
-      altarVerm.cyl(ax + offX, 0.58, az + 0.38, 0.05, 0.06, 1.16, 6);
-      altarVerm.box(ax + offX, 1.18, az, 0.16, 0.12, 1.18);
-      altarVerm.box(ax + offX, 0.96, az, 0.1, 0.09, 1.02);
+      fushimiVerm.cyl(ax + offX, 0.58, az - 0.38, 0.05, 0.06, 1.16, 6);
+      fushimiVerm.cyl(ax + offX, 0.58, az + 0.38, 0.05, 0.06, 1.16, 6);
+      fushimiVerm.box(ax + offX, 1.18, az, 0.16, 0.12, 1.18);
+      fushimiVerm.box(ax + offX, 0.96, az, 0.1, 0.09, 1.02);
     }
-    addBuiltMesh(group, altarStone, stoneMat);
-    addBuiltMesh(group, altarVerm, vermilionMat);
+    addBuiltMesh(group, fushimiStone, stoneMat);
+    addBuiltMesh(group, fushimiVerm, vermilionMat);
   }
 
   // 4. Arashiyama Bamboo Grove (Segmented Culms, Takegaki Fences, Dappled Light),
@@ -2639,10 +2659,10 @@
     if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
     group.add(stalkInst, leafInst);
 
-    // --- Arashiyama Bamboo Fences (Takegaki / 竹垣) edging both sides of bamboo path (2 draw calls) ---
+    // --- Arashiyama Bamboo Fences (Takegaki / 竹垣) edging both sides of bamboo path ---
     // Clean openings left at south (z=21.5..29) and north (z=-20..-11.5) cross-connectors!
     const fenceBrushB = createGeoBuilder();
-    const fenceFrameB = createGeoBuilder();
+    const gardenWood = createGeoBuilder();
     const fenceRuns = [
       // West side of bamboo path (x = -21.7)
       { x: -21.7, z0: -25.5, z1: 26.5 },
@@ -2656,12 +2676,12 @@
       // Split-bamboo woven brush panel
       fenceBrushB.box(run.x, 0.62, midZ, 0.12, 1.18, len);
       // Horizontal split-bamboo binder poles & top coping rail
-      fenceFrameB.box(run.x, 1.24, midZ, 0.2, 0.1, len + 0.1);
-      fenceFrameB.box(run.x, 0.88, midZ, 0.18, 0.07, len);
-      fenceFrameB.box(run.x, 0.34, midZ, 0.18, 0.07, len);
+      gardenWood.box(run.x, 1.24, midZ, 0.2, 0.1, len + 0.1);
+      gardenWood.box(run.x, 0.88, midZ, 0.18, 0.07, len);
+      gardenWood.box(run.x, 0.34, midZ, 0.18, 0.07, len);
       // Upright cedar posts every 3.6m
       for (let pz = run.z0; pz <= run.z1 + 0.05; pz += 3.6) {
-        fenceFrameB.cyl(run.x, 0.68, pz, 0.07, 0.08, 1.38, 6);
+        gardenWood.cyl(run.x, 0.68, pz, 0.07, 0.08, 1.38, 6);
       }
       boxColliders.push({
         minX: run.x - 0.32, maxX: run.x + 0.32,
@@ -2669,7 +2689,6 @@
       });
     }
     addBuiltMesh(group, fenceBrushB, new THREE.MeshToonMaterial({ color: 0x8d7b56, gradientMap: grad }));
-    addBuiltMesh(group, fenceFrameB, darkWoodMat);
 
     // --- Soft Dappled Sunlight Shafts & Floor Light Discs in Bamboo Grove (2 instanced draw calls) ---
     const shaftMat = new THREE.MeshBasicMaterial({
@@ -2715,25 +2734,26 @@
     discInst.instanceMatrix.needsUpdate = true;
     group.add(shaftInst, discInst);
 
-    // --- East Brook Cambered Wooden Footbridge at (24.4, 4.0) (merged -> 2 draw calls!) ---
+    // --- East Brook Cambered Wooden Footbridge at (24.4, 4.0) (wood merged with fence frames!) ---
     const bridge = new THREE.Group();
     bridge.position.set(24.4, 0, MOSS_GARDEN_POS.z);
-    const brWood = createGeoBuilder();
+    gardenWood.setOrigin(24.4, 0, MOSS_GARDEN_POS.z, 0);
     const brGold = createGeoBuilder();
     // Gently arched wooden plank deck + under-arch stringers
-    brWood.box(-2.1, 0.48, 0, 2.6, 0.28, 3.2, 0, 0, 0.16);
-    brWood.box(0, 0.74, 0, 2.4, 0.28, 3.2);
-    brWood.box(2.1, 0.48, 0, 2.6, 0.28, 3.2, 0, 0, -0.16);
+    gardenWood.box(-2.1, 0.48, 0, 2.6, 0.28, 3.2, 0, 0, 0.16);
+    gardenWood.box(0, 0.74, 0, 2.4, 0.28, 3.2);
+    gardenWood.box(2.1, 0.48, 0, 2.6, 0.28, 3.2, 0, 0, -0.16);
     for (const pz of [-1.45, 1.45]) {
-      brWood.box(-2.1, 1.34, pz, 2.6, 0.14, 0.14, 0, 0, 0.16);
-      brWood.box(0, 1.6, pz, 2.4, 0.14, 0.14);
-      brWood.box(2.1, 1.34, pz, 2.6, 0.14, 0.14, 0, 0, -0.16);
+      gardenWood.box(-2.1, 1.34, pz, 2.6, 0.14, 0.14, 0, 0, 0.16);
+      gardenWood.box(0, 1.6, pz, 2.4, 0.14, 0.14);
+      gardenWood.box(2.1, 1.34, pz, 2.6, 0.14, 0.14, 0, 0, -0.16);
       for (const [px, py] of [[-2.9, 0.92], [-1.1, 1.18], [1.1, 1.18], [2.9, 0.92]]) {
-        brWood.box(px, py, pz, 0.18, 1.12, 0.18);
+        gardenWood.box(px, py, pz, 0.18, 1.12, 0.18);
         brGold.cyl(px, py + 0.64, pz, 0.1, 0.12, 0.2, 8);
       }
     }
-    addBuiltMesh(bridge, brWood, darkWoodMat);
+    gardenWood.clearOrigin();
+    addBuiltMesh(group, gardenWood, darkWoodMat);
     addBuiltMesh(bridge, brGold, goldMat);
     group.add(bridge);
     // Keep player safely on west bank of brook (x <= 21.5)
@@ -2947,19 +2967,18 @@
   // - Hinoki plank overhanging stage floor + perimeter wooden balustrade railing
   // - Main Hall (Hondo) with monumental sweeping Kawara Irimoya hip-and-gable roof
   // - Vermilion Three-Storey Pagoda (Sanjunoto) with curved tiled roofs & golden Sorin spire
-  function buildKiyomizuLandmark(group, grad) {
+  function buildKiyomizuLandmark(group, grad, shared) {
     const dummy = new THREE.Object3D();
-    const kawaraTex = makeKawaraRoofTexture();
     const hinokiTex = makeHinokiPlankTexture();
 
     const zelkovaMat = new THREE.MeshToonMaterial({ color: 0x4b3222, gradientMap: grad });
     const hinokiDeckMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: hinokiTex, gradientMap: grad });
-    const kawaraMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: kawaraTex, gradientMap: grad });
     const vermilionMat = new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad });
     const whitePlasterMat = new THREE.MeshToonMaterial({ color: 0xf0e9dc, gradientMap: grad });
-    const goldMat = new THREE.MeshToonMaterial({ color: 0xeab308, gradientMap: grad });
     const hillMossMat = new THREE.MeshToonMaterial({ color: 0x486b42, gradientMap: grad });
     const stoneWallMat = new THREE.MeshToonMaterial({ color: 0x868178, gradientMap: grad });
+
+    const kiyoStone = createGeoBuilder();
 
     // --- Kiyomizu-dera Stage & Main Hall (Hondo) perched on east wooded slope at (38, -8) ---
     const kiyo = new THREE.Group();
@@ -2971,9 +2990,8 @@
     hillB.ellipsoid(3.5, 0.5, -16.5, 9.5, 3.2, 10.5, 8, 5);
     addBuiltMesh(kiyo, hillB, hillMossMat);
 
-    const kStone = createGeoBuilder();
-    kStone.box(5.6, 3.6, 0, 6.2, 7.2, 15.8); // heavy stone retaining wall anchoring Main Hall into hillside
-    addBuiltMesh(kiyo, kStone, stoneWallMat);
+    kiyoStone.setOrigin(KIYOMIZU_POS.x, 0, KIYOMIZU_POS.z, 0);
+    kiyoStone.box(5.6, 3.6, 0, 6.2, 7.2, 15.8); // heavy stone retaining wall anchoring Main Hall into hillside
 
     // 18 Tall Zelkova (Keyaki) Stage Support Pillars (3 rows in X x 6 bays in Z, instanced!)
     // Rising ~9.8m above the sloped valley to hold up the iconic overhanging kake-zukuri deck
@@ -3027,9 +3045,9 @@
 
     // Main Hall (Hondo) Dark Timber Structure, Stage Perimeter Balustrade Railing & Sweeping Hip Roof
     const kWood = createGeoBuilder();
-    const kRoof = createGeoBuilder();
     const kWhite = createGeoBuilder();
-    const kGold = createGeoBuilder();
+    shared.kawaraB.setOrigin(KIYOMIZU_POS.x, 0, KIYOMIZU_POS.z, 0);
+    shared.goldB.setOrigin(KIYOMIZU_POS.x, 0, KIYOMIZU_POS.z, 0);
 
     // Stage perimeter wooden balustrade railing (kōran) along West front & North/South flanks
     kWood.box(-5.68, stageY + 1.25, 0, 0.18, 0.16, 15.7); // front top rail
@@ -3053,10 +3071,10 @@
     kWood.box(0.65, stageY + 5.25, 0, 0.56, 0.46, 14.8);
     // Warm sanctuary upper plaster clerestory frieze
     kWhite.box(1.02, stageY + 4.85, 0, 0.16, 0.75, 13.6);
-    kGold.box(0.85, stageY + 4.45, 0, 0.22, 0.14, 14.0);
+    shared.goldB.box(0.85, stageY + 4.45, 0, 0.22, 0.14, 14.0);
 
     // Monumental Sweeping Kawara Irimoya Hip-and-Gable Roof (ridge along Z facing West!)
-    addIrimoyaRoof(kRoof, kWood, kWhite, kGold, kWood, {
+    addIrimoyaRoof(shared.kawaraB, kWood, kWhite, shared.goldB, kWood, {
       yBase: stageY + 5.65,
       xOff: 3.1,
       zOff: 0,
@@ -3069,11 +3087,10 @@
       eaveThick: 0.34,
       ridgeAlongZ: true
     });
+    shared.kawaraB.clearOrigin();
 
     addBuiltMesh(kiyo, kWood, zelkovaMat);
-    addBuiltMesh(kiyo, kRoof, kawaraMat);
     addBuiltMesh(kiyo, kWhite, whitePlasterMat);
-    addBuiltMesh(kiyo, kGold, goldMat);
     kiyo.add(pillarInst, nukiInst, stageFloor);
     group.add(kiyo);
 
@@ -3081,11 +3098,12 @@
     const pag = new THREE.Group();
     pag.position.set(KIYOMIZU_PAGODA_POS.x, 0, KIYOMIZU_PAGODA_POS.z);
 
-    // Double-tiered stone plinth + ornate golden Sorin spire (2 static meshes)
-    const pPlinthB = createGeoBuilder();
-    pPlinthB.box(0, 0.9, 0, 6.8, 1.8, 6.8);
-    pPlinthB.box(0, 2.05, 0, 5.6, 0.52, 5.6);
-    addBuiltMesh(pag, pPlinthB, stoneWallMat);
+    // Double-tiered stone plinth merged with Kiyomizu retaining wall
+    kiyoStone.setOrigin(KIYOMIZU_PAGODA_POS.x, 0, KIYOMIZU_PAGODA_POS.z, 0);
+    kiyoStone.box(0, 0.9, 0, 6.8, 1.8, 6.8);
+    kiyoStone.box(0, 2.05, 0, 5.6, 0.52, 5.6);
+    kiyoStone.clearOrigin();
+    addBuiltMesh(group, kiyoStone, stoneWallMat);
 
     // Unit vermilion tier core + perimeter balustrade railing (instanced 3x!)
     const pCoreB = createGeoBuilder();
@@ -3098,7 +3116,7 @@
     }
     const tierCoreInst = new THREE.InstancedMesh(pCoreB.build(), vermilionMat, 3);
     const tierWhiteInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.38, 1), whitePlasterMat, 3);
-    const tierRoofInst = new THREE.InstancedMesh(makePagodaRoofGeo(), kawaraMat, 3);
+    const tierRoofInst = new THREE.InstancedMesh(makePagodaRoofGeo(), shared.kawaraMat, 3);
 
     for (let t = 0; t < 3; t++) {
       const yBase = 2.3 + t * 4.35;
@@ -3125,18 +3143,18 @@
     tierWhiteInst.instanceMatrix.needsUpdate = true;
     tierRoofInst.instanceMatrix.needsUpdate = true;
 
-    // Crowning Golden Sorin Spire (with 9 kurin rings & sacred jewel reaching ~24.5m!)
-    const sorinB = createGeoBuilder();
+    // Crowning Golden Sorin Spire (with 9 kurin rings & sacred jewel reaching ~24.5m!) merged into shared gold
+    shared.goldB.setOrigin(KIYOMIZU_PAGODA_POS.x, 0, KIYOMIZU_PAGODA_POS.z, 0);
     const sY = 16.05;
-    sorinB.box(0, sY, 0, 0.92, 0.44, 0.92);
-    sorinB.cyl(0, sY + 3.2, 0, 0.09, 0.19, 6.2, 8);
+    shared.goldB.box(0, sY, 0, 0.92, 0.44, 0.92);
+    shared.goldB.cyl(0, sY + 3.2, 0, 0.09, 0.19, 6.2, 8);
     for (let r = 0; r < 9; r++) {
-      sorinB.torus(0, sY + 0.85 + r * 0.4, 0, 0.42 - r * 0.015, 0.075, 5, 10, Math.PI / 2, 0, 0);
+      shared.goldB.torus(0, sY + 0.85 + r * 0.4, 0, 0.42 - r * 0.015, 0.075, 5, 10, Math.PI / 2, 0, 0);
     }
-    sorinB.box(0, sY + 5.1, 0, 0.82, 0.72, 0.1);
-    sorinB.box(0, sY + 5.1, 0, 0.1, 0.72, 0.82);
-    sorinB.ellipsoid(0, sY + 6.1, 0, 0.24, 0.36, 0.24, 7, 5);
-    addBuiltMesh(pag, sorinB, goldMat);
+    shared.goldB.box(0, sY + 5.1, 0, 0.82, 0.72, 0.1);
+    shared.goldB.box(0, sY + 5.1, 0, 0.1, 0.72, 0.82);
+    shared.goldB.ellipsoid(0, sY + 6.1, 0, 0.24, 0.36, 0.24, 7, 5);
+    shared.goldB.clearOrigin();
 
     pag.add(tierCoreInst, tierWhiteInst, tierRoofInst);
     group.add(pag);
@@ -3151,6 +3169,7 @@
   function getCharGeo() {
     if (CHAR_GEO) return CHAR_GEO;
     CHAR_GEO = {
+      shadowPlane: new THREE.PlaneGeometry(1, 1),
       leg: new THREE.CylinderGeometry(0.09, 0.1, 0.66, 7),
       torso: new THREE.CylinderGeometry(0.25, 0.33, 0.8, 9),
       kimono: new THREE.ConeGeometry(0.42, 1.38, 10),
@@ -3167,79 +3186,193 @@
     return CHAR_GEO;
   }
 
-  function buildKyotoNpcMesh(def, done) {
-    const G = getCharGeo();
-    const root = new THREE.Group();
-    root.position.set(def.x, 0, def.z);
-    root.rotation.y = def.yaw || 0;
-    root.add(Toon.makeContactShadow(0.65, 0.65));
-
-    const outfitMat = Toon.toonMat(def.outfit || 0x5c3d28);
-
-    const bodyGroup = new THREE.Group();
-    bodyGroup.position.y = 1.02;
-    root.add(bodyGroup);
-
-    if (def.kimono) {
-      const robe = new THREE.Mesh(G.kimono, outfitMat);
-      robe.position.y = -0.32;
-      bodyGroup.add(robe);
-      const obi = new THREE.Mesh(G.obi, Toon.toonMat(def.obiColor || 0xd4a359));
-      obi.position.y = 0.04;
-      bodyGroup.add(obi);
-    } else {
-      const pantsMat = Toon.toonMat(def.pantsColor || 0x334155);
-      const legL = new THREE.Mesh(G.leg, pantsMat);
-      legL.position.set(-0.12, 0.33, 0);
-      const legR = new THREE.Mesh(G.leg, pantsMat);
-      legR.position.set(0.12, 0.33, 0);
-      root.add(legL, legR);
-      const torso = new THREE.Mesh(G.torso, outfitMat);
-      bodyGroup.add(torso);
-    }
-
-    const armL = new THREE.Mesh(G.arm, outfitMat);
-    armL.position.set(-0.33, 0.08, 0);
-    const armR = new THREE.Mesh(G.arm, outfitMat);
-    armR.position.set(0.33, 0.08, 0);
-    bodyGroup.add(armL, armR);
-
-    const headGroup = new THREE.Group();
-    headGroup.position.y = 0.66;
-    bodyGroup.add(headGroup);
-    const head = new THREE.Mesh(G.head, Toon.toonMat(def.id === 'ky_maiko' ? 0xfff5ee : 0xffe1c6));
-    const hair = new THREE.Mesh(G.hair, Toon.toonMat(def.hair || 0x27272a));
-    hair.position.y = 0.04;
-    headGroup.add(head, hair);
-
-    if (def.hat === 'cap') {
-      const cap = new THREE.Mesh(G.cap, Toon.toonMat(0x1e293b));
-      cap.position.y = 0.27;
-      headGroup.add(cap);
-    } else if (def.hat === 'bun' || def.hat === 'kanzashi') {
-      const bun = new THREE.Mesh(G.bun, Toon.toonMat(def.hat === 'kanzashi' ? 0xe11d48 : (def.hair || 0x1c1917)));
-      bun.position.set(def.hat === 'kanzashi' ? 0.22 : 0, 0.26, def.hat === 'kanzashi' ? 0.08 : -0.14);
-      headGroup.add(bun);
-    } else if (def.hat === 'glasses') {
-      const gl = new THREE.Mesh(G.glasses, Toon.toonMat(0x2d2424));
-      gl.position.set(0, 0.02, 0.27);
-      headGroup.add(gl);
-    }
-
-    const ringColor = done ? 0x5f9e6e : (def.grade === 'C' ? 0xc86b3c : 0x4a7c59);
-    const ringMat = new THREE.MeshBasicMaterial({ color: ringColor, side: THREE.DoubleSide, transparent: true, opacity: 0.62 });
-    const ring = new THREE.Mesh(G.ring, ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.06;
-    const gemMat = new THREE.MeshBasicMaterial({ color: ringColor });
-    const gem = new THREE.Mesh(G.gem, gemMat);
-    gem.position.y = 2.62;
-    root.add(ring, gem);
-
-    return { root, bodyGroup, headGroup, armL, armR, ringMat, gem, gemMat };
+  function setInstPart(inst, idx, x, y, z, yaw, lx, ly, lz, rx, lry, rz, sx, sy, sz) {
+    if (!_animDummy) _animDummy = new THREE.Object3D();
+    const dm = _animDummy;
+    const cY = Math.cos(yaw), sY = Math.sin(yaw);
+    dm.position.set(x + lx * cY + lz * sY, y + ly, z - lx * sY + lz * cY);
+    dm.rotation.order = 'YXZ';
+    dm.rotation.set(rx || 0, yaw + (lry || 0), rz || 0);
+    dm.scale.set(sx !== undefined ? sx : 1, sy !== undefined ? sy : 1, sz !== undefined ? sz : 1);
+    dm.updateMatrix();
+    inst.setMatrixAt(idx, dm.matrix);
   }
 
-  function buildPedestrians(group) {
+  function syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy) {
+    if (!npcInst) return;
+    const headYaw = yaw + headRy;
+    if (n.kimonoSlot >= 0) {
+      if (npcInst.kimono) setInstPart(npcInst.kimono, n.kimonoSlot, n.x, bodyY, n.z, yaw, 0, -0.32, 0, 0, 0, 0);
+      if (npcInst.obi) setInstPart(npcInst.obi, n.kimonoSlot, n.x, bodyY, n.z, yaw, 0, 0.04, 0, 0, 0, 0);
+    } else if (n.torsoSlot >= 0) {
+      if (npcInst.leg) {
+        setInstPart(npcInst.leg, n.torsoSlot * 2, n.x, 0, n.z, yaw, -0.12, 0.33, 0, 0, 0, 0);
+        setInstPart(npcInst.leg, n.torsoSlot * 2 + 1, n.x, 0, n.z, yaw, 0.12, 0.33, 0, 0, 0, 0);
+      }
+      if (npcInst.torso) setInstPart(npcInst.torso, n.torsoSlot, n.x, bodyY, n.z, yaw, 0, 0, 0, 0, 0, 0);
+    }
+    setInstPart(npcInst.arm, i * 2, n.x, bodyY, n.z, yaw, -0.33, 0.08, 0, 0, 0, 0);
+    setInstPart(npcInst.arm, i * 2 + 1, n.x, bodyY, n.z, yaw, 0.33, 0.08, 0, 0, 0, armRRz);
+    setInstPart(npcInst.head, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0, 0, 0, 0, 0);
+    setInstPart(npcInst.hair, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.04, 0, 0, 0, 0);
+    if (n.capSlot >= 0 && npcInst.cap) {
+      setInstPart(npcInst.cap, n.capSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.27, 0, 0, 0, 0);
+    }
+    if (n.bunSlot >= 0 && npcInst.bun) {
+      if (n.hat === 'kanzashi') {
+        setInstPart(npcInst.bun, n.bunSlot, n.x, bodyY + 0.66, n.z, headYaw, 0.22, 0.26, 0.08, 0, 0, 0);
+      } else {
+        setInstPart(npcInst.bun, n.bunSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.26, -0.14, 0, 0, 0);
+      }
+    }
+    if (n.glassesSlot >= 0 && npcInst.glasses) {
+      setInstPart(npcInst.glasses, n.glassesSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.02, 0.27, 0, 0, 0);
+    }
+    setInstPart(npcInst.gem, i, n.x, 0, n.z, 0, 0, gemY, 0, 0, gemRy, 0);
+  }
+
+  // Cycle 332: Batch all 12 Kyoto NPCs (kimono + non-kimono, hats, rings, gems) into 13 InstancedMeshes!
+  function buildKyotoNpcs(group, grad) {
+    const G = getCharGeo();
+    const nN = KYOTO_NPCS.length;
+    const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
+    const shadowMat = Toon.makeContactShadow(0.65, 0.65).material;
+    const capMat = Toon.toonMat(0x1e293b);
+    const glassesMat = Toon.toonMat(0x2d2424);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.62 });
+    const gemMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    let kimonoCount = 0;
+    let torsoCount = 0;
+    let capCount = 0;
+    let bunCount = 0;
+    let glassesCount = 0;
+
+    npcs = KYOTO_NPCS.map((def, idx) => {
+      const done = isNpcDone(def);
+      const kimonoSlot = def.kimono ? kimonoCount++ : -1;
+      const torsoSlot = def.kimono ? -1 : torsoCount++;
+      const capSlot = def.hat === 'cap' ? capCount++ : -1;
+      const bunSlot = (def.hat === 'bun' || def.hat === 'kanzashi') ? bunCount++ : -1;
+      const glassesSlot = def.hat === 'glasses' ? glassesCount++ : -1;
+
+      colliders.push({ x: def.x, z: def.z, r: 0.72 });
+      const labelEl = makeLabel(
+        'world-marker npc-bubble interactive-marker' + (done ? ' done' : ''),
+        `<span class="nb-name">${def.name} (${def.role})${done ? ' ✓' : ''}</span><span class="nb-title">${def.titleKo}</span>`
+      );
+      const entry = {
+        ...def,
+        done,
+        phase: idx * 1.07,
+        kimonoSlot,
+        torsoSlot,
+        capSlot,
+        bunSlot,
+        glassesSlot,
+        labelEl
+      };
+      labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'zone_npc', npc: entry });
+        }
+      });
+      return entry;
+    });
+
+    const nShadow = new THREE.InstancedMesh(G.shadowPlane, shadowMat, nN);
+    const nKimono = kimonoCount ? new THREE.InstancedMesh(G.kimono, whiteToon, kimonoCount) : null;
+    const nObi = kimonoCount ? new THREE.InstancedMesh(G.obi, whiteToon, kimonoCount) : null;
+    const nLeg = torsoCount ? new THREE.InstancedMesh(G.leg, whiteToon, torsoCount * 2) : null;
+    const nTorso = torsoCount ? new THREE.InstancedMesh(G.torso, whiteToon, torsoCount) : null;
+    const nArm = new THREE.InstancedMesh(G.arm, whiteToon, nN * 2);
+    const nHead = new THREE.InstancedMesh(G.head, whiteToon, nN);
+    const nHair = new THREE.InstancedMesh(G.hair, whiteToon, nN);
+    const nCap = capCount ? new THREE.InstancedMesh(G.cap, capMat, capCount) : null;
+    const nBun = bunCount ? new THREE.InstancedMesh(G.bun, whiteToon, bunCount) : null;
+    const nGlasses = glassesCount ? new THREE.InstancedMesh(G.glasses, glassesMat, glassesCount) : null;
+    const nRing = new THREE.InstancedMesh(G.ring, ringMat, nN);
+    const nGem = new THREE.InstancedMesh(G.gem, gemMat, nN);
+
+    npcInst = {
+      shadow: nShadow, kimono: nKimono, obi: nObi, leg: nLeg, torso: nTorso,
+      arm: nArm, head: nHead, hair: nHair, cap: nCap, bun: nBun, glasses: nGlasses,
+      ring: nRing, gem: nGem
+    };
+
+    const colTmp = new THREE.Color();
+    npcs.forEach((n, i) => {
+      setInstPart(nShadow, i, n.x, 0, n.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 1.3, 1.3, 1);
+      setInstPart(nRing, i, n.x, 0, n.z, 0, 0, 0.06, 0, -Math.PI / 2, 0, 0);
+
+      const outfitCol = n.outfit || 0x5c3d28;
+      if (n.kimonoSlot >= 0) {
+        if (nKimono) { colTmp.setHex(outfitCol); nKimono.setColorAt(n.kimonoSlot, colTmp); }
+        if (nObi) { colTmp.setHex(n.obiColor || 0xd4a359); nObi.setColorAt(n.kimonoSlot, colTmp); }
+      } else if (n.torsoSlot >= 0) {
+        if (nLeg) {
+          colTmp.setHex(n.pantsColor || 0x334155);
+          nLeg.setColorAt(n.torsoSlot * 2, colTmp);
+          nLeg.setColorAt(n.torsoSlot * 2 + 1, colTmp);
+        }
+        if (nTorso) { colTmp.setHex(outfitCol); nTorso.setColorAt(n.torsoSlot, colTmp); }
+      }
+
+      colTmp.setHex(outfitCol);
+      nArm.setColorAt(i * 2, colTmp);
+      nArm.setColorAt(i * 2 + 1, colTmp);
+
+      colTmp.setHex(n.id === 'ky_maiko' ? 0xfff5ee : 0xffe1c6);
+      nHead.setColorAt(i, colTmp);
+
+      colTmp.setHex(n.hair || 0x27272a);
+      nHair.setColorAt(i, colTmp);
+
+      if (n.bunSlot >= 0 && nBun) {
+        colTmp.setHex(n.hat === 'kanzashi' ? 0xe11d48 : (n.hair || 0x1c1917));
+        nBun.setColorAt(n.bunSlot, colTmp);
+      }
+
+      const ringColor = n.done ? 0x5f9e6e : (n.grade === 'C' ? 0xc86b3c : 0x4a7c59);
+      colTmp.setHex(ringColor);
+      nRing.setColorAt(i, colTmp);
+      nGem.setColorAt(i, colTmp);
+
+      syncNpcPose(n, i, n.yaw || 0, 1.02, 0, -0.14, 2.62, 0);
+    });
+
+    const allNpcMeshes = [nShadow, nKimono, nObi, nLeg, nTorso, nArm, nHead, nHair, nCap, nBun, nGlasses, nRing, nGem];
+    for (const m of allNpcMeshes) {
+      if (!m) continue;
+      m.frustumCulled = false;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      group.add(m);
+    }
+  }
+
+  function syncPedPose(p, i, sw) {
+    if (!pedInst) return;
+    const yaw = p.yaw;
+    setInstPart(pedInst.shadow, i, p.x, 0, p.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 1.0, 1.0, 1);
+    if (p.kimonoSlot >= 0) {
+      if (pedInst.kimono) setInstPart(pedInst.kimono, p.kimonoSlot, p.x, 0, p.z, yaw, 0, 0.7, 0, 0, 0, 0);
+      if (pedInst.obi) setInstPart(pedInst.obi, p.kimonoSlot, p.x, 0, p.z, yaw, 0, 1.04, 0, 0, 0, 0);
+    } else if (p.torsoSlot >= 0) {
+      if (pedInst.leg) {
+        setInstPart(pedInst.leg, p.torsoSlot * 2, p.x, 0, p.z, yaw, -0.11, 0.33, 0, sw, 0, 0);
+        setInstPart(pedInst.leg, p.torsoSlot * 2 + 1, p.x, 0, p.z, yaw, 0.11, 0.33, 0, -sw, 0, 0);
+      }
+      if (pedInst.torso) setInstPart(pedInst.torso, p.torsoSlot, p.x, 0, p.z, yaw, 0, 1.02, 0, 0, 0, 0);
+    }
+    setInstPart(pedInst.head, i, p.x, 0, p.z, yaw, 0, 1.66, 0, 0, 0, 0);
+    setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
+  }
+
+  // Cycle 332: Batch all 8 strolling Kyoto pedestrians into 7 InstancedMeshes!
+  function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
       { ax: -2.0, az: 22, bx: -2.0, bz: -20, outfit: 0x6b4c35, hair: 0x1c1917, kimono: true, obi: 0xe6a95b, speed: 1.15 },
@@ -3251,52 +3384,69 @@
       { ax: 16.5, az: 18, bx: 16.5, bz: -12, outfit: 0x7c5c43, hair: 0x57534e, kimono: false, speed: 1.16 },
       { ax: -6.5, az: -24, bx: 6.5, bz: -24, outfit: 0xa63429, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.14 }
     ];
+    const nP = routes.length;
+    const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
     const legMat = Toon.toonMat(0x334155);
     const skinMat = Toon.toonMat(0xffe1c6);
+    const shadowMat = Toon.makeContactShadow(0.5, 0.52).material;
+
+    let kimonoCount = 0;
+    let torsoCount = 0;
 
     peds = routes.map((r, idx) => {
-      const root = new THREE.Group();
       const t0 = (idx * 0.17) % 1;
       const x = r.ax + (r.bx - r.ax) * t0;
       const z = r.az + (r.bz - r.az) * t0;
-      root.position.set(x, 0, z);
-      root.add(Toon.makeContactShadow(0.5, 0.52));
-
-      let legL = null;
-      let legR = null;
-      if (r.kimono) {
-        const robe = new THREE.Mesh(G.kimono, Toon.toonMat(r.outfit));
-        robe.position.y = 0.7;
-        const obi = new THREE.Mesh(G.obi, Toon.toonMat(r.obi || 0xe6a95b));
-        obi.position.y = 1.04;
-        root.add(robe, obi);
-      } else {
-        legL = new THREE.Mesh(G.leg, legMat);
-        legL.position.set(-0.11, 0.33, 0);
-        legR = new THREE.Mesh(G.leg, legMat);
-        legR.position.set(0.11, 0.33, 0);
-        const torso = new THREE.Mesh(G.torso, Toon.toonMat(r.outfit));
-        torso.position.y = 1.02;
-        root.add(legL, legR, torso);
-      }
-
-      const head = new THREE.Mesh(G.head, skinMat);
-      head.position.y = 1.66;
-      const hair = new THREE.Mesh(G.hair, Toon.toonMat(r.hair));
-      hair.position.y = 1.7;
-      root.add(head, hair);
-
-      group.add(root);
+      const dir = idx % 2 === 0 ? 1 : -1;
+      const yaw = Math.atan2((r.bx - r.ax) * dir, (r.bz - r.az) * dir);
 
       return {
-        root, legL, legR, x, z,
+        x, z, yaw,
         ax: r.ax, az: r.az, bx: r.bx, bz: r.bz,
-        dir: idx % 2 === 0 ? 1 : -1,
-        t: t0, speed: r.speed,
+        outfit: r.outfit, hair: r.hair,
+        kimono: !!r.kimono, obi: r.obi || 0xe6a95b,
+        kimonoSlot: r.kimono ? kimonoCount++ : -1,
+        torsoSlot: r.kimono ? -1 : torsoCount++,
+        dir, t: t0, speed: r.speed,
         phase: idx * 1.35,
         bubbleCd: 2.0 + idx * 0.9
       };
     });
+
+    const pShadow = new THREE.InstancedMesh(G.shadowPlane, shadowMat, nP);
+    const pKimono = kimonoCount ? new THREE.InstancedMesh(G.kimono, whiteToon, kimonoCount) : null;
+    const pObi = kimonoCount ? new THREE.InstancedMesh(G.obi, whiteToon, kimonoCount) : null;
+    const pLeg = torsoCount ? new THREE.InstancedMesh(G.leg, legMat, torsoCount * 2) : null;
+    const pTorso = torsoCount ? new THREE.InstancedMesh(G.torso, whiteToon, torsoCount) : null;
+    const pHead = new THREE.InstancedMesh(G.head, skinMat, nP);
+    const pHair = new THREE.InstancedMesh(G.hair, whiteToon, nP);
+
+    pedInst = {
+      shadow: pShadow, kimono: pKimono, obi: pObi,
+      leg: pLeg, torso: pTorso, head: pHead, hair: pHair
+    };
+
+    const colTmp = new THREE.Color();
+    peds.forEach((p, i) => {
+      if (p.kimonoSlot >= 0) {
+        if (pKimono) { colTmp.setHex(p.outfit); pKimono.setColorAt(p.kimonoSlot, colTmp); }
+        if (pObi) { colTmp.setHex(p.obi); pObi.setColorAt(p.kimonoSlot, colTmp); }
+      } else if (p.torsoSlot >= 0) {
+        if (pTorso) { colTmp.setHex(p.outfit); pTorso.setColorAt(p.torsoSlot, colTmp); }
+      }
+      colTmp.setHex(p.hair);
+      pHair.setColorAt(i, colTmp);
+      syncPedPose(p, i, 0);
+    });
+
+    const allPedMeshes = [pShadow, pKimono, pObi, pLeg, pTorso, pHead, pHair];
+    for (const m of allPedMeshes) {
+      if (!m) continue;
+      m.frustumCulled = false;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      group.add(m);
+    }
   }
 
   function spawnPedBubble(ped, isBump) {
@@ -3352,6 +3502,8 @@
     colliders = [];
     boxColliders = [];
     ambientPoints = null;
+    npcInst = null;
+    pedInst = null;
     buildStats = null;
     if (group) {
       while (group.children.length) group.remove(group.children[0]);
@@ -3385,11 +3537,23 @@
     group.add(ground);
 
     // 2. South Kyoto Station & Gion Arch, Machiya Street, Fushimi Torii Tunnel, Bamboo & Moss Garden, Kiyomizu Stage
-    buildSouthPlaza(group, grad);
-    buildMachiyaStreet(group, grad);
-    buildFushimiToriiEntrance(group, grad);
+    const kawaraTex = makeKawaraRoofTexture();
+    const shared = {
+      kawaraTex,
+      kawaraMat: new THREE.MeshToonMaterial({ color: 0xffffff, map: kawaraTex, gradientMap: grad }),
+      kawaraB: createGeoBuilder(),
+      goldMat: new THREE.MeshToonMaterial({ color: 0xeab308, gradientMap: grad }),
+      goldB: createGeoBuilder()
+    };
+    buildSouthPlaza(group, grad, shared);
+    buildMachiyaStreet(group, grad, shared);
+    buildFushimiToriiEntrance(group, grad, shared);
     buildBambooAndMossGarden(group, grad);
-    buildKiyomizuLandmark(group, grad);
+    buildKiyomizuLandmark(group, grad, shared);
+    shared.kawaraB.clearOrigin();
+    shared.goldB.clearOrigin();
+    addBuiltMesh(group, shared.kawaraB, shared.kawaraMat);
+    addBuiltMesh(group, shared.goldB, shared.goldMat);
 
     // 3. Drifting warm evening lantern motes & soft moss fireflies (80 particles <= 110 budget)
     const pCount = 80;
@@ -3483,15 +3647,14 @@
     });
     portals.push(pKaidoRoad);
 
-    // 4b. North Fushimi Underground Corridor 15F Dungeon Portal (cycle 311; 5 meshes, 0 GLBs)
+    // 4b. North Fushimi Underground Corridor 15F Dungeon Portal (cycle 311; arch pillars merged -> 4 meshes, 0 GLBs)
     const dngBaseMat = new THREE.MeshToonMaterial({ color: 0x261717, gradientMap: grad });
     const dngRimMat = new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad });
     const dngStairMesh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 2.2), dngBaseMat);
     dngStairMesh.position.set(FUSHIMI_DUNGEON_ENTRANCE.x, 0.11, FUSHIMI_DUNGEON_ENTRANCE.z);
-    const dngArchL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.4, 0.42), dngRimMat);
-    dngArchL.position.set(FUSHIMI_DUNGEON_ENTRANCE.x - 1.45, 1.2, FUSHIMI_DUNGEON_ENTRANCE.z - 0.6);
-    const dngArchR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.4, 0.42), dngRimMat);
-    dngArchR.position.set(FUSHIMI_DUNGEON_ENTRANCE.x + 1.45, 1.2, FUSHIMI_DUNGEON_ENTRANCE.z - 0.6);
+    const dngArchB = createGeoBuilder();
+    dngArchB.box(FUSHIMI_DUNGEON_ENTRANCE.x - 1.45, 1.2, FUSHIMI_DUNGEON_ENTRANCE.z - 0.6, 0.42, 2.4, 0.42);
+    dngArchB.box(FUSHIMI_DUNGEON_ENTRANCE.x + 1.45, 1.2, FUSHIMI_DUNGEON_ENTRANCE.z - 0.6, 0.42, 2.4, 0.42);
     const dngPad = new THREE.Mesh(
       new THREE.CircleGeometry(1.85, 24),
       new THREE.MeshBasicMaterial({ color: 0xd94826, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
@@ -3504,7 +3667,8 @@
     );
     dngRing.rotation.x = -Math.PI / 2;
     dngRing.position.set(FUSHIMI_DUNGEON_ENTRANCE.x, 0.09, FUSHIMI_DUNGEON_ENTRANCE.z + 0.5);
-    group.add(dngStairMesh, dngArchL, dngArchR, dngPad, dngRing);
+    addBuiltMesh(group, dngArchB, dngRimMat);
+    group.add(dngStairMesh, dngPad, dngRing);
 
     const pFushimiDungeon = {
       id: 'enter_fushimi_dungeon',
@@ -3600,35 +3764,11 @@
     });
     shopInteractables = [kimonoTarget, osakaKioskTarget];
 
-    // 6. 12 Kyoto NPCs
-    npcs = KYOTO_NPCS.map((def, idx) => {
-      const done = isNpcDone(def);
-      const model = buildKyotoNpcMesh(def, done);
-      group.add(model.root);
-      colliders.push({ x: def.x, z: def.z, r: 0.72 });
-      const labelEl = makeLabel(
-        'world-marker npc-bubble interactive-marker' + (done ? ' done' : ''),
-        `<span class="nb-name">${def.name} (${def.role})${done ? ' ✓' : ''}</span><span class="nb-title">${def.titleKo}</span>`
-      );
-      const entry = {
-        ...def,
-        done,
-        phase: idx * 1.07,
-        model,
-        labelEl
-      };
-      labelEl.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-          window.KotobaGame.triggerInteract({ kind: 'zone_npc', npc: entry });
-        }
-      });
-      return entry;
-    });
+    // 6. 12 Kyoto NPCs (instanced pool)
+    buildKyotoNpcs(group, grad);
 
-    // 7. 8 Strolling Kyoto Pedestrians
-    buildPedestrians(group);
+    // 7. 8 Strolling Kyoto Pedestrians (instanced pool)
+    buildPedestrians(group, grad);
 
     // Compute exact mesh/instancedMesh draw-call metrics
     let meshCount = 0;
@@ -3695,16 +3835,24 @@
   }
 
   function refreshCompletionStates(study) {
-    for (const n of npcs) {
+    const colTmp = THREE && THREE.Color ? new THREE.Color() : null;
+    npcs.forEach((n, i) => {
       const done = isNpcDone(n, study);
       n.done = done;
       const col = done ? 0x5f9e6e : (n.grade === 'C' ? 0xc86b3c : 0x4a7c59);
-      if (n.model && n.model.ringMat) n.model.ringMat.color.setHex(col);
-      if (n.model && n.model.gemMat) n.model.gemMat.color.setHex(col);
+      if (npcInst && colTmp) {
+        colTmp.setHex(col);
+        npcInst.ring.setColorAt(i, colTmp);
+        npcInst.gem.setColorAt(i, colTmp);
+      }
       if (n.labelEl) {
         n.labelEl.classList.toggle('done', done);
         n.labelEl.innerHTML = `<span class="nb-name">${n.name} (${n.role})${done ? ' ✓' : ''}</span><span class="nb-title">${n.titleKo}</span>`;
       }
+    });
+    if (npcInst) {
+      if (npcInst.ring.instanceColor) npcInst.ring.instanceColor.needsUpdate = true;
+      if (npcInst.gem.instanceColor) npcInst.gem.instanceColor.needsUpdate = true;
     }
     const osakaKiosk = shopInteractables.find((s) => s.id === 'ky_osaka_ticket_machine');
     if (osakaKiosk) {
@@ -3881,24 +4029,23 @@
       }
     }
 
-    // 3. 12 Kyoto NPCs idle animation, greeting bow/wave, and label projection
-    for (const n of npcs) {
-      const m = n.model;
+    // 3. 12 Kyoto NPCs idle animation, greeting bow/wave, and label projection (instanced pool)
+    npcs.forEach((n, i) => {
       const dx = player.x - n.x;
       const dz = player.z - n.z;
       const d = Math.hypot(dx, dz);
       const t = time + n.phase;
-      m.bodyGroup.position.y = 1.02 + Math.sin(t * 2.1) * 0.022;
-      m.headGroup.rotation.y = Math.sin(t * 0.6) * 0.16;
+      const bodyY = 1.02 + Math.sin(t * 2.1) * 0.022;
+      const headRy = Math.sin(t * 0.6) * 0.16;
+      let armRRz = -0.14;
+      let yaw = n.yaw || 0;
       if (d < 6.0) {
-        m.armR.rotation.z = -1.9 + Math.sin(time * 6 + n.phase) * 0.28;
-        m.root.rotation.y = Math.atan2(dx, dz);
-      } else {
-        m.armR.rotation.z = -0.14;
-        m.root.rotation.y = n.yaw || 0;
+        armRRz = -1.9 + Math.sin(time * 6 + n.phase) * 0.28;
+        yaw = Math.atan2(dx, dz);
       }
-      m.gem.position.y = 2.62 + Math.sin(t * 2.8) * 0.11;
-      m.gem.rotation.y = t * 1.3;
+      const gemY = 2.62 + Math.sin(t * 2.8) * 0.11;
+      const gemRy = t * 1.3;
+      syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy);
 
       const sp = projectToScreen(new THREE.Vector3(n.x, 2.55, n.z));
       if (!labelsHidden && sp.visible && d < 28) {
@@ -3912,10 +4059,23 @@
         bestD = d;
         nearest = { kind: 'zone_npc', npc: n, jpLabel: '会話', subLabel: `${n.name} (${n.role})` };
       }
+    });
+    if (npcInst) {
+      if (npcInst.kimono) npcInst.kimono.instanceMatrix.needsUpdate = true;
+      if (npcInst.obi) npcInst.obi.instanceMatrix.needsUpdate = true;
+      if (npcInst.leg) npcInst.leg.instanceMatrix.needsUpdate = true;
+      if (npcInst.torso) npcInst.torso.instanceMatrix.needsUpdate = true;
+      npcInst.arm.instanceMatrix.needsUpdate = true;
+      npcInst.head.instanceMatrix.needsUpdate = true;
+      npcInst.hair.instanceMatrix.needsUpdate = true;
+      npcInst.gem.instanceMatrix.needsUpdate = true;
+      if (npcInst.cap) npcInst.cap.instanceMatrix.needsUpdate = true;
+      if (npcInst.bun) npcInst.bun.instanceMatrix.needsUpdate = true;
+      if (npcInst.glasses) npcInst.glasses.instanceMatrix.needsUpdate = true;
     }
 
-    // 4. Strolling Kyoto pedestrians + dedicated Gion speech bubbles
-    for (const p of peds) {
+    // 4. Strolling Kyoto pedestrians + dedicated Gion speech bubbles (instanced pool)
+    peds.forEach((p, i) => {
       const segLen = Math.max(1, Math.hypot(p.bx - p.ax, p.bz - p.az));
       p.t += (p.dir * p.speed * dt) / segLen;
       if (p.t >= 1) { p.t = 1; p.dir = -1; }
@@ -3926,13 +4086,9 @@
       const vz = nz - p.z;
       p.x = nx;
       p.z = nz;
-      p.root.position.set(p.x, 0, p.z);
-      if (Math.hypot(vx, vz) > 0.0001) p.root.rotation.y = Math.atan2(vx, vz);
-      if (p.legL && p.legR) {
-        const sw = Math.sin(time * 5.8 + p.phase) * 0.38;
-        p.legL.rotation.x = sw;
-        p.legR.rotation.x = -sw;
-      }
+      if (Math.hypot(vx, vz) > 0.0001) p.yaw = Math.atan2(vx, vz);
+      const sw = Math.sin(time * 5.8 + p.phase) * 0.38;
+      syncPedPose(p, i, sw);
 
       p.bubbleCd -= dt;
       const dp = Math.hypot(player.x - p.x, player.z - p.z);
@@ -3940,6 +4096,15 @@
         spawnPedBubble(p, dp < 1.7);
         p.bubbleCd = 7.5 + Math.random() * 4.0;
       }
+    });
+    if (pedInst) {
+      pedInst.shadow.instanceMatrix.needsUpdate = true;
+      if (pedInst.kimono) pedInst.kimono.instanceMatrix.needsUpdate = true;
+      if (pedInst.obi) pedInst.obi.instanceMatrix.needsUpdate = true;
+      if (pedInst.leg) pedInst.leg.instanceMatrix.needsUpdate = true;
+      if (pedInst.torso) pedInst.torso.instanceMatrix.needsUpdate = true;
+      pedInst.head.instanceMatrix.needsUpdate = true;
+      pedInst.hair.instanceMatrix.needsUpdate = true;
     }
 
     // 5. Project active speech bubbles
