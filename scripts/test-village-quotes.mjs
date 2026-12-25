@@ -279,7 +279,7 @@ for (const q of villageQuotes) {
 }
 const villages = [
   ['harajuku', Hj, 12], ['asakusa', As, 13], ['kyoto', Ky, 17],
-  ['osaka', Os, 17], ['okinawa', Ok, 17], ['sapporo', Sp, 17]
+  ['osaka', Os, 18], ['okinawa', Ok, 17], ['sapporo', Sp, 17]
 ];
 for (const [name, Z, npcTotal] of villages) {
   const meta = Z.getMetadata();

@@ -672,7 +672,43 @@
       "status": "ok",
       "bytes": 44109,
       "updatedAt": "2026-12-25T08:56:07.445Z"
+    },
+    "os_lesson_kuromon_crab_t1.mp3": {
+      "id": "os_lesson_kuromon_crab_t1",
+      "kind": "lesson",
+      "lesson": "os_lesson_kuromon_crab",
+      "turn": 1,
+      "speaker": "대게",
+      "voice": "Aoede",
+      "text": "カニカニ。くろもん市場は新鮮な海の幸の宝庫やで。",
+      "status": "ok",
+      "bytes": 63693,
+      "updatedAt": "2026-12-25T13:40:24.457047Z"
+    },
+    "os_lesson_kuromon_crab_t2.mp3": {
+      "id": "os_lesson_kuromon_crab_t2",
+      "kind": "lesson",
+      "lesson": "os_lesson_kuromon_crab",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "大きな爪だね。市場ではどうやって買えばいいの？",
+      "status": "ok",
+      "bytes": 48429,
+      "updatedAt": "2026-12-25T13:40:24.457047Z"
+    },
+    "os_lesson_kuromon_crab_t3.mp3": {
+      "id": "os_lesson_kuromon_crab_t3",
+      "kind": "lesson",
+      "lesson": "os_lesson_kuromon_crab",
+      "turn": 3,
+      "speaker": "대게",
+      "voice": "Aoede",
+      "text": "「値段を聞く」から始めるんや。笑顔で聞いたら安うなるかもやで。",
+      "status": "ok",
+      "bytes": 65709,
+      "updatedAt": "2026-12-25T13:40:24.457047Z"
     }
   },
-  "updatedAt": "2026-12-25T08:56:07.445Z"
+  "updatedAt": "2026-12-25T13:40:24.457047Z"
 }
