@@ -1718,7 +1718,7 @@
         Study.keigoVocabEntry ? Study.keigoVocabEntry(lesson, v) : v);
       const vocabHtml = vocabEntries.map((v, vi) => `
         <div class="enc-vocab-chip">
-          <span><strong>${Study.escapeHtml(v.word)}</strong> ${v.reading ? `(${Study.escapeHtml(v.reading)})` : ''} — ${Study.escapeHtml(v.meaning)}</span>
+          <span><strong>${sentenceRubyHtml(v.word, v.reading)}</strong> — ${Study.escapeHtml(v.meaning)}</span>
           <button type="button" class="mini-pill-btn btn-say-word" data-text="${Study.escapeHtml(wordTtsText(v.word, v.reading))}" aria-label="단어 발음 듣기">${ico('volume')}</button>
           <button type="button" class="mini-pill-btn btn-add-srs" data-vi="${vi}">+복습</button>
         </div>
@@ -1888,7 +1888,7 @@
 
     const vocabHtml = (quote.vocabulary || []).map((v) => `
       <div class="enc-vocab-chip">
-        <span><strong>${Study.escapeHtml(v.word)}</strong> (${Study.escapeHtml(v.reading)}) — ${Study.escapeHtml(v.meaning)} ${v.jlptLevel ? `<em class="mini-tag">${v.jlptLevel}</em>` : ''}</span>
+        <span><strong>${sentenceRubyHtml(v.word, v.reading)}</strong> — ${Study.escapeHtml(v.meaning)} ${v.jlptLevel ? `<em class="mini-tag">${v.jlptLevel}</em>` : ''}</span>
         <button type="button" class="mini-pill-btn btn-say-word" data-text="${Study.escapeHtml(wordTtsText(v.word, v.reading))}" aria-label="단어 발음 듣기">${ico('volume')}</button>
       </div>
     `).join('');
@@ -2562,18 +2562,17 @@
         ? '검색 결과가 없어요. 다른 단어로 찾아보세요.'
         : '이 조건의 카드가 없어요.'}</p>`;
     }
+    // Cycle 500 (UI overhaul stage 10): one-line tap rows like the
+    // dex/quest lists; reps/leech/example and actions in the fold.
     const rows = cards.map((card) => {
       const key = Study.cardKeyOf ? Study.cardKeyOf(card) : card.word;
-      return `<div class="deck-row${card.suspended ? ' suspended' : ''}">
-        <div class="deck-row-main">
-          <strong>${Study.escapeHtml(card.word)}</strong>
-          ${card.reading && card.reading !== card.word ? `<span class="deck-reading">${Study.escapeHtml(card.reading)}</span>` : ''}
-          <span class="deck-meaning">${Study.escapeHtml(card.meaning || '')}</span>
-          <span class="deck-state">${Study.escapeHtml(deckStateLabel(card))} · 복습 ${card.reps || 0}회${Study.leechDecision && Study.leechDecision(card).leech ? ` · 자주 잊음 · 망각 ${Study.leechDecision(card).lapses}회` : ''}</span>
-        </div>
-        ${Study.customCardDecision && Study.customCardDecision(card) ? `<button type="button" class="mini-pill-btn btn-deck-edit" data-key="${Study.escapeHtml(key)}">수정</button><button type="button" class="mini-pill-btn btn-deck-delete" data-key="${Study.escapeHtml(key)}">${customDeleteKey === key ? '정말 삭제' : '삭제'}</button>` : ''}
-        <button type="button" class="mini-pill-btn btn-deck-suspend" data-key="${Study.escapeHtml(key)}" aria-pressed="${!!card.suspended}">${card.suspended ? '재개' : '보류'}</button>
-      </div>`;
+      const state = deckStateLabel(card);
+      const leech = Study.leechDecision && Study.leechDecision(card).leech;
+      return `<details class="deck-row-wrap${card.suspended ? ' suspended' : ''}">
+        <summary class="quest-row deck-row${state === '오늘 예정' ? ' ready' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${sentenceRubyHtml(card.word, card.reading)}</strong><span>${Study.escapeHtml(card.meaning || '')}</span></span>${leech ? '<span class="mini-tag">자주 잊음</span>' : ''}<span class="mini-tag${state === '오늘 예정' ? ' gold' : ''}">${Study.escapeHtml(state)}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="forge-row-detail"><div class="card-ex">복습 ${card.reps || 0}회${leech ? ` · 망각 ${Study.leechDecision(card).lapses}회` : ''}${card.exampleJa ? ` · ${quizTextHtml(card.exampleJa)}` : ''}</div>
+        <div class="rpg-btn-row">${Study.customCardDecision && Study.customCardDecision(card) ? `<button type="button" class="mini-pill-btn btn-deck-edit" data-key="${Study.escapeHtml(key)}">수정</button><button type="button" class="mini-pill-btn btn-deck-delete" data-key="${Study.escapeHtml(key)}">${customDeleteKey === key ? '정말 삭제' : '삭제'}</button>` : ''}<button type="button" class="mini-pill-btn btn-deck-suspend" data-key="${Study.escapeHtml(key)}" aria-pressed="${!!card.suspended}">${card.suspended ? '재개' : '보류'}</button></div></div>
+      </details>`;
     }).join('');
     return rows + (total > cards.length
       ? `<p class="deck-empty">${total}개 중 ${cards.length}개 표시 중이에요. 검색으로 좁혀보세요.</p>` : '');
@@ -2586,7 +2585,7 @@
     return `<div class="phone-card deck-manage">
       <button type="button" id="btn-deck-manage" class="tool-pill-btn" aria-expanded="${deckManageOpen}">덱 관리 · 카드 ${total}장${suspended ? ` · 보류 ${suspended}장` : ''} ${deckManageOpen ? '접기' : '열기'}</button>
       ${deckManageOpen ? `
-      <p class="deck-note">보류한 카드는 복습·승격에서 빠지고, 재개하면 일정 그대로 돌아와요.${leeches ? ' 자주 잊는 카드는 잠시 보류하거나 예문을 다시 보고 돌아오는 것도 방법이에요.' : ''}</p>
+      <details class="deck-head-details"><summary>자세히</summary><div class="card-ex">보류한 카드는 복습·승격에서 빠지고, 재개하면 일정 그대로 돌아와요.${leeches ? ' 자주 잊는 카드는 잠시 보류하거나 예문을 다시 보고 돌아오는 것도 방법이에요.' : ''} 게임 밖에서 만난 단어도 직접 넣을 수 있어요. 단어와 뜻은 필수, 읽기는 가나로 적어주세요. 내가 넣은 단어는 목록에서 수정·삭제할 수 있어요. 단어 목록을 한 줄에 하나씩 붙여넣어 한 번에 넣을 수도 있어요. 탭·쉼표로 나눠 단어, 읽기(가나), 뜻, 예문 순서로 적거나 단어와 뜻만 적어주세요. 한 번에 100개까지예요. 모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.</div></details>
       <search>
         <label for="deck-search-input" class="visually-hidden">복습 덱 검색</label>
         <input id="deck-search-input" name="q" type="search" class="jp-input sm" placeholder="단어·읽기·뜻 검색..." value="${Study.escapeHtml(deckQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
@@ -2594,7 +2593,6 @@
       <div class="cat-chip-bar">${chip('all', '전체')}${chip('due', '오늘 예정')}${chip('waiting', '대기 중')}${chip('suspended', `보류 중 (${suspended})`)}${leeches ? chip('leech', `자주 잊음 (${leeches})`) : ''}</div>
       <div id="deck-list">${deckListHtml()}</div>
       ${sharedWordNotice ? '<p class="deck-note">공유받은 내용을 채워뒀어요. 뜻을 적고 추가해 주세요.</p>' : ''}
-      <p class="deck-note">게임 밖에서 만난 단어도 직접 넣을 수 있어요. 단어와 뜻은 필수, 읽기는 가나로 적어주세요. 내가 넣은 단어는 목록에서 수정·삭제할 수 있어요.</p>
       <div class="custom-word-form">
         <label class="visually-hidden" for="custom-word-input">추가할 일본어 단어</label>
         <input id="custom-word-input" type="text" class="jp-input sm" placeholder="단어 (예: 図書館)" value="${Study.escapeHtml(customWordDraft.word)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" lang="ja" enterkeyhint="next" ${customEditKey ? 'readonly' : ''}>
@@ -2607,13 +2605,11 @@
         <button type="button" id="btn-custom-word-add" class="tool-pill-btn">${customEditKey ? '수정 저장하기' : '내 단어 추가하기'}</button>
         ${customEditKey ? '<button type="button" id="btn-custom-word-cancel" class="tool-pill-btn">수정 취소</button>' : ''}
       </div>
-      <p class="deck-note">단어 목록을 한 줄에 하나씩 붙여넣어 한 번에 넣을 수도 있어요. 탭·쉼표로 나눠 단어, 읽기(가나), 뜻, 예문 순서로 적거나 단어와 뜻만 적어주세요. 한 번에 100개까지예요.</p>
       <div class="custom-word-form">
         <label class="visually-hidden" for="custom-list-input">단어 목록 붙여넣기</label>
         <textarea id="custom-list-input" class="jp-input sm custom-list-input" rows="4" placeholder="図書館,としょかん,도서관&#10;駅,역" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${Study.escapeHtml(customListDraft)}</textarea>
         <button type="button" id="btn-custom-list-add" class="tool-pill-btn">목록 한 번에 추가하기</button>
       </div>
-      <p class="deck-note">모은 카드를 Anki에서 가져올 수 있는 파일로 내보낼 수 있어요. 보류·자주 잊는 카드는 태그로 표시돼요.</p>
       <button type="button" id="btn-anki-export" class="tool-pill-btn" ${total ? '' : 'disabled'}>Anki용 TSV 내보내기 · 카드 ${total}장</button>` : ''}
     </div>`;
   }
