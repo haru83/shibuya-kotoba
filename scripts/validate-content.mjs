@@ -1430,6 +1430,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 355 boss guardians checked');
 }
 
+// Cycle 356: G7 touch targets reach 44px (ped replay disc stays 26px).
+{
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  for (const token of ['.ped-listen-btn::after { content: \'\'; position: absolute; inset: -9px; }',
+    'body .shrine-ema-del-btn { min-height: 44px;',
+    'body .shrine-ema-refresh-btn { min-height: 44px;',
+    'body .shrine-waka-book-btn { min-height: 44px;']) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 356 touch target missing: ${token}`);
+  }
+  console.log('cycle 356 touch targets checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
