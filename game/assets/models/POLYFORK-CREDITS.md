@@ -55,3 +55,12 @@ Cycle 392 Shibuya placement (existing credited GLBs reused): cafe table x1
 (Center-gai), street lamp x2 (scramble corners), cherry tree x1 (Hachiko
 Square), park bench x1 (scramble corner). Unique bytes 263,840; 5 mounts;
 6 expected primitive draws.
+
+Cycle 396 dungeon-room placement (existing credited GLBs reused):
+three themed hero props in special-room corners on every one of the
+97 dungeon floors (bookcase/vending/stone lantern in Shibuya, torii/
+stone lantern/bench in Fushimi, yatai/vending/cafe table in
+Dotonbori, palm/rowboat/bench in Okinawa, snowman/pine/bench in
+Sapporo, rowboat/cherry/stone lantern in Sumida, cherry/stone
+lantern/bench in Meiji). 291 planned mounts, at most 8 primitive
+draws per floor; doorway mouths and room centres stay clear.

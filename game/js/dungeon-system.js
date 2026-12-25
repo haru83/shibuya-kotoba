@@ -1535,7 +1535,7 @@
     return {
       titleKo: '던전 탐색 지도',
       subtitleKo: `${dDef.name.shortKo} ${currentFloor}F · 탐색 ${model.exploredCount}/${model.totalCarved}`,
-      bounds: { halfX: 13, halfZ: 13 },
+      bounds: { halfX: 19, halfZ: 19 }, // cycle 396: 38m floor (was stale 26m)
       bgColor: '#10141f',
       rects: model.cells.map((c) => ({
         x: cellCX(c.gx), z: cellCX(c.gy), w: TILE, d: TILE,
@@ -2652,6 +2652,105 @@
     return spots.length;
   }
 
+  // Cycle 396 (G3/G9 + Polyfork expansion): after cycle 395 enlarged
+  // every dungeon floor to 38m, the only Polyfork prop inside a dungeon
+  // was still the entrance spirit lantern. The bigger special rooms
+  // therefore read as procedural wall dressing around an empty middle.
+  // Add at most three already-credited, low-primitive GLB hero props
+  // per floor, themed by dungeon and tucked into room corners. The
+  // pure plan rejects doorway-adjacent corners and reserved centres
+  // (chest/ladder/shrine/spring/boss), so combat space and every
+  // doorway stay clear. GLB only; CC BY 4.0 / Polyfork license,
+  // credits in game/assets/models/POLYFORK-CREDITS.md.
+  const DUNGEON_POLYFORK_DEFS = Object.freeze({
+    'pf_bookcase': { src: 'alcove-bookcase-83894d', bytes: 62284, tris: 520, prims: 4, scale: 1.05, r: 0.72 },
+    'pf_vending-machine': { src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, scale: 0.95, r: 0.66 },
+    'pf_stone-lantern': { src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, scale: 0.95, r: 0.45 },
+    'pf_torii-gate': { src: 'torii-gate-402f30', bytes: 51796, tris: 440, prims: 1, scale: 0.72, r: 0.82 },
+    'pf_park-bench': { src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, scale: 0.92, r: 0.76 },
+    'pf_yatai-stall': { src: 'ramen-yatai-stall-53974b', bytes: 104104, tris: 886, prims: 4, scale: 0.82, r: 1.0 },
+    'pf_cafe-table': { src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, scale: 0.9, r: 0.85 },
+    'pf_palm-tree': { src: 'palm-tree-a307da', bytes: 75992, tris: 645, prims: 2, scale: 0.92, r: 0.66 },
+    'pf_rowboat': { src: 'rowboat-c42d85', bytes: 82540, tris: 694, prims: 3, scale: 0.82, r: 0.95 },
+    'pf_snowman': { src: 'snowman-18c02d', bytes: 87820, tris: 727, prims: 2, scale: 1.0, r: 0.58 },
+    'pf_pine-tree': { src: 'pine-tree-3ea075', bytes: 9668, tris: 70, prims: 1, scale: 1.65, r: 0.62 },
+    'pf_cherry-tree': { src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, scale: 0.92, r: 0.74 }
+  });
+  const DUNGEON_POLYFORK_BY_ID = Object.freeze({
+    shibuya: ['pf_bookcase', 'pf_vending-machine', 'pf_stone-lantern'],
+    fushimi: ['pf_torii-gate', 'pf_stone-lantern', 'pf_park-bench'],
+    dotonbori: ['pf_yatai-stall', 'pf_vending-machine', 'pf_cafe-table'],
+    okinawa: ['pf_palm-tree', 'pf_rowboat', 'pf_park-bench'],
+    sapporo: ['pf_snowman', 'pf_pine-tree', 'pf_park-bench'],
+    sumida: ['pf_rowboat', 'pf_cherry-tree', 'pf_stone-lantern'],
+    meiji: ['pf_cherry-tree', 'pf_stone-lantern', 'pf_park-bench']
+  });
+  function dungeonPolyforkPlan(layoutIn, dungeonId, floor, reserved) {
+    if (!layoutIn || !Array.isArray(layoutIn.rooms) || !Array.isArray(layoutIn.grid)) return [];
+    const dId = normalizeDungeonId(dungeonId);
+    const files = DUNGEON_POLYFORK_BY_ID[dId] || DUNGEON_POLYFORK_BY_ID.shibuya;
+    const f = Math.max(1, Number(floor) || 1);
+    const roleRank = { spring: 0, event: 1, reward: 2, treasure: 3, goal: 4, boss: 5, combat: 6 };
+    const rooms = layoutIn.rooms
+      .filter((r) => Object.prototype.hasOwnProperty.call(roleRank, r.role))
+      .slice()
+      .sort((a, b) => (roleRank[a.role] - roleRank[b.role]) ||
+        ((b.depth || 0) - (a.depth || 0)) || (a.id - b.id));
+    const carved = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID &&
+      !!layoutIn.grid[cellKey(x, y)];
+    const blocked = (reserved || []).slice();
+    const out = [];
+    for (const room of rooms) {
+      if (out.length >= 3) break;
+      const corners = [
+        [room.x, room.y], [room.x + room.w - 1, room.y],
+        [room.x, room.y + room.h - 1], [room.x + room.w - 1, room.y + room.h - 1]
+      ];
+      // Rotate the preferred corner by floor/room so repeated floors do
+      // not all dress the same corner, while staying deterministic.
+      const start = (f + room.id) % corners.length;
+      for (let k = 0; k < corners.length; k++) {
+        const [gx, gy] = corners[(start + k) % corners.length];
+        // A corner touching a carved cell outside the room is a doorway
+        // mouth; never put a collider there.
+        const doorway = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+          const nx = gx + dx, ny = gy + dy;
+          const inRoom = nx >= room.x && nx < room.x + room.w &&
+            ny >= room.y && ny < room.y + room.h;
+          return !inRoom && carved(nx, ny);
+        });
+        if (doorway) continue;
+        const x = cellCX(gx) + (gx === room.x ? -0.42 : 0.42);
+        const z = cellCX(gy) + (gy === room.y ? -0.42 : 0.42);
+        if (Math.hypot(x - room.wx, z - room.wz) < 2.35) continue;
+        if (blocked.some((q) => Math.hypot(x - q.x, z - q.z) < 1.55 + (q.r || 0))) continue;
+        const file = files[(f - 1 + out.length) % files.length];
+        const def = DUNGEON_POLYFORK_DEFS[file];
+        const item = {
+          file, src: def.src, bytes: def.bytes, tris: def.tris,
+          prims: def.prims, scale: def.scale, r: def.r,
+          x, z, gx, gy, roomId: room.id, role: room.role,
+          rotY: Math.atan2(room.wx - x, room.wz - z)
+        };
+        out.push(item);
+        blocked.push({ x, z, r: def.r });
+        break;
+      }
+    }
+    return out;
+  }
+  function buildDungeonPolyforkProps(group, plan) {
+    let draws = 0;
+    for (const m of plan || []) {
+      draws += m.prims;
+      colliders.push({ x: m.x, z: m.z, r: m.r });
+      if (Assets && Assets.mount) {
+        Assets.mount(m.file, group, { x: m.x, y: 0, z: m.z, rotY: m.rotY, scale: m.scale });
+      }
+    }
+    return draws;
+  }
+
   function buildFushimiGoalTorii(group, grad, gx, gz) {
     // Code-generated vermilion torii gate framing Fushimi goal/boss rooms (4 meshes, 0 GLBs)
     const vermMat = track(new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad }));
@@ -2833,6 +2932,11 @@
       for (const pos of trapPlatePositions(trapRoom)) placed.push({ x: pos.x, z: pos.z, r: 1.05 });
     }
 
+    // Cycle 396: reserve hero-prop corners before procedural room
+    // props sample the walls, so the two dressing layers never overlap.
+    const polyforkPlan = dungeonPolyforkPlan(layout, currentDungeonId, currentFloor, placed);
+    for (const m of polyforkPlan) placed.push({ x: m.x, z: m.z, r: m.r + 0.25 });
+
     labelLayer = document.createElement('div');
     labelLayer.id = 'dungeon-label-layer';
     labelLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden;';
@@ -2854,6 +2958,7 @@
     buildDoors(group, grad, theme); // cycle 364
     propCount = buildRoomProps(group, biome, grad, rng, placed);
     propCount += buildCorridorDressing(group, biome, grad, theme); // cycle 381
+    propCount += buildDungeonPolyforkProps(group, polyforkPlan); // cycle 396
     if (currentDungeonId === 'fushimi' && goalRoom) {
       buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'dotonbori' && goalRoom) {
@@ -4483,8 +4588,10 @@
 
       if (!o.pulling && (o.y > 0.36 || o.vy > 0)) {
         o.vy -= 14.5 * dt;
-        o.x = Math.max(-11.4, Math.min(11.4, o.x + o.vx * dt));
-        o.z = Math.max(-11.4, Math.min(11.4, o.z + o.vz * dt));
+        // Cycle 396: loot physics follows the enlarged 38m floor;
+        // the old +/-11.4m clamp teleported edge-room drops inward.
+        o.x = Math.max(-17.8, Math.min(17.8, o.x + o.vx * dt));
+        o.z = Math.max(-17.8, Math.min(17.8, o.z + o.vz * dt));
         o.y += o.vy * dt;
         const orbFriction = Toon.decayFactor(0.92, dt);
         o.vx *= orbFriction;
@@ -4647,6 +4754,7 @@
     leashDecision,
     doorwayCells,
     corridorDressingPlacements,
+    dungeonPolyforkPlan,
     doorOpenAmount,
     revealExploredCells,
     dungeonMinimapModel,

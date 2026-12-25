@@ -10430,6 +10430,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
 }
 
+// Cycle 396: Polyfork hero props inside enlarged dungeon rooms.
+{
+  const dng = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['DUNGEON_POLYFORK_DEFS', 'DUNGEON_POLYFORK_BY_ID',
+    'function dungeonPolyforkPlan', 'function buildDungeonPolyforkProps',
+    'const polyforkPlan = dungeonPolyforkPlan(layout, currentDungeonId, currentFloor, placed);',
+    'propCount += buildDungeonPolyforkProps(group, polyforkPlan); // cycle 396',
+    'bounds: { halfX: 19, halfZ: 19 }',
+    'o.x = Math.max(-17.8, Math.min(17.8, o.x + o.vx * dt));']) {
+    if (!dng.includes(token)) fatal.push(`dungeon-system.js: cycle 396 dungeon Polyfork missing: ${token}`);
+  }
+  if (dng.includes('Math.max(-11.4')) {
+    fatal.push('dungeon-system.js: cycle 396 stale 26m loot clamp returned');
+  }
+  console.log('cycle 396 dungeon Polyfork checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
