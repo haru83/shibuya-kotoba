@@ -1788,6 +1788,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 496 clothing shop slot grid checked');
 }
 
+// Cycle 497 (user feedback, UI overhaul stage 7): board menu + display
+// shelf rows; regular/affinity status as chips with a details fold.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function shopStatusHtml', 'quest-row menu-row btn-menu-item',
+    'const shelfRow =', 'shelf-row-btn', 'btn-slot-wotd',
+    'sentenceRubyHtml(it.word, it.reading)']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 497 board/shelf rows missing: ${token}`);
+  }
+  for (const gone of ['function regularLine(', 'function affinityLine(',
+    '탭하면 발음과 함께 도감에 등록돼요', '시부야 거리 자판기 특가']) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 497 text card must stay removed: ${gone}`);
+  }
+  console.log('cycle 497 board/shelf rows checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

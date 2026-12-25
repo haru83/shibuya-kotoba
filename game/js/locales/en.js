@@ -22037,5 +22037,12 @@ window.KotobaLocales.en = {
 "칭호 획득!": "Title earned!",
 "오늘의 단어 퍼펙트!": "Daily words perfect!",
 "몬스터 도감 등록!": "Monster registered in the dex!",
-"몬스터 도감 완성!": "Monster dex complete!"
+"몬스터 도감 완성!": "Monster dex complete!",
+"밤의 추천": "Tonight's pick",
+" · 도감 등록 완료": " · in the dex",
+"오늘의 단어를 불러오는 중이에요…": "Loading today's word…",
+"복습 기한인 단어가 없어요": "No words due for review",
+"발견한 단어 · 뜻은 도감에서": "Discovered · meaning in the dex",
+"전부 모았어요!": "All collected!",
+"도감을 전부 모았네요": "You've collected the whole dex"
 };

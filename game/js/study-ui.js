@@ -6502,44 +6502,34 @@
     }
     function render() {
       const p = Study ? Study.profile : { yen: 0 };
+      // Cycle 497: vending drinks/words as compact rows, no explainer
+      // cards. Buy/word handler classes + data attrs unchanged.
       const rows = D.VENDING.map((v) => {
         const it = D.ITEMS[v.itemId];
         if (!it) return '';
         const afford = (p.yen || 0) >= v.price;
         return `
-          <div class="rpg-card">
-            <div class="rpg-card-head">
-              <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
-              <span class="mini-tag gold">¥${v.price.toLocaleString()}</span>
-            </div>
-            <div class="card-ex">${quizTextHtml(it.descKo)}</div>
-            <div class="rpg-btn-row">
-              <span class="card-ex">그 자리에서 바로 마시기 · 약국 정가 ¥${it.price.toLocaleString()}</span>
-              <button type="button" class="btn-claim-quest btn-vending-buy" data-iid="${it.id}" ${afford ? '' : 'disabled'}>사서 마시기 (¥${v.price.toLocaleString()})</button>
-            </div>
+          <div class="quest-row shelf-row ${afford ? 'available' : 'done'}">
+            <span class="vending-art" aria-hidden="true">${itemArtHtml(it)}</span>
+            <span class="quest-row-main"><strong>${sentenceRubyHtml(it.nameJa, it.reading)}</strong><span>${Study.escapeHtml(it.nameKo)} · 약국 정가 ¥${it.price.toLocaleString()}</span></span>
+            <button type="button" class="btn-claim-quest shelf-row-btn btn-vending-buy" data-iid="${it.id}" ${afford ? '' : 'disabled'}>사서 마시기 ¥${v.price.toLocaleString()}</button>
           </div>`;
       }).join('');
       const vendingDone = VENDING_WORDS.filter(([word, reading, meaning]) => Study.codexState({ word, reading, meaning }) === 'collected').length;
       const wordRows = VENDING_WORDS.map(([word, reading, meaning], i) => {
         const collected = Study.codexState({ word, reading, meaning }) === 'collected';
         return `
-          <div class="rpg-card">
-            <div class="rpg-card-head">
-              <strong>${collected ? '✓' : '・'} ${Study.escapeHtml(word)} <small>(${Study.escapeHtml(reading)}) — ${Study.escapeHtml(meaning)}</small></strong>
-              <span class="mini-tag gold">자판기 단어</span>
-            </div>
-            <div class="rpg-btn-row">
-              <span class="card-ex">${collected ? '도감 등록 완료' : '탭하면 발음과 함께 도감에 등록돼요'}</span>
-              <button type="button" class="btn-claim-quest btn-vending-word" data-i="${i}">${collected ? '발음 듣기' : '읽고 등록'}</button>
-            </div>
-          </div>`;
+          <button type="button" class="quest-row menu-row btn-vending-word ${collected ? 'done' : 'available'}" data-i="${i}" aria-label="${Study.escapeHtml(word)} ${Study.escapeHtml(meaning)}">
+            <span class="quest-row-dot" aria-hidden="true"></span>
+            <span class="quest-row-main"><strong>${sentenceRubyHtml(word, reading)}</strong><span>${Study.escapeHtml(meaning)}</span></span>
+            <span class="quest-row-chevron" aria-hidden="true">${collected ? '♪' : '＋'}</span>
+          </button>`;
       }).join('');
       rpgDialogBody.innerHTML = `
-        <div class="phone-section-label">${ico('snack')} 自動販売機 (자동판매기) · 보유 ¥${(p.yen || 0).toLocaleString()}</div>
-        <div class="rpg-card"><span class="card-ex">시부야 거리 자판기 특가! 음료는 그 자리에서 바로 마셔요. 단어 <ruby>自動販売機<rt>じどうはんばいき</rt></ruby>도 도감에 등록됩니다.</span></div>
-        ${rows}
+        <div class="phone-section-label">${ico('snack')} <ruby>自動販売機<rt>じどうはんばいき</rt></ruby> 자판기 · 보유 ¥${(p.yen || 0).toLocaleString()}</div>
+        <div class="quest-row-list">${rows}</div>
         <div class="phone-section-label board-topic-label">${ico('book')} 자판기에서 쓰는 단어 ${vendingDone}/${VENDING_WORDS.length}</div>
-        ${wordRows}`;
+        <div class="quest-row-list">${wordRows}</div>`;
       rpgDialogBody.querySelectorAll('.btn-vending-word').forEach((b) => {
         b.addEventListener('click', () => {
           const [word, reading, meaning, exampleJa, exampleKo] = VENDING_WORDS[Number(b.dataset.i)];
@@ -6576,28 +6566,51 @@
   // the board word). Display = today's word / due word / silhouette.
   // Regular-customer stamp status rides along in both modals.
   // =========================================================================
-  function regularLine(shopId) {
+  // Cycle 497 (UI overhaul stage 7): regular/affinity status was two
+  // full text cards above every board/display modal. Now one chip
+  // strip; the greeting + numbers fold into a details toggle.
+  function regularChip(shopId) {
+    if (!Study || !Study.getShopRegular) return '';
+    const r = Study.getShopRegular(shopId);
+    const stars = '★'.repeat(r.level) + '☆'.repeat(3 - r.level);
+    return `<span class="rpg-head-chip">단골 ${stars} Lv.${r.level}</span>`;
+  }
+  function regularDetail(shopId) {
     if (!Study || !Study.getShopRegular) return '';
     const r = Study.getShopRegular(shopId);
     const next = r.thresholds[r.level];
-    const stars = '★'.repeat(r.level) + '☆'.repeat(3 - r.level);
-    return `<div class="rpg-card"><span class="card-ex">단골 도장 ${stars} Lv.${r.level} · 소품 사용 ${r.total}회`
-      + `${next ? ` (다음 단계까지 ${next - r.total}회 · 종류별 하루 1회)` : ' · 최고 단골!'}</span></div>`;
+    return `단골 도장 · 소품 사용 ${r.total}회`
+      + `${next ? ` (다음 단계까지 ${next - r.total}회 · 종류별 하루 1회)` : ' · 최고 단골!'}`;
   }
-  // Cycle 20: representative affinity line (hearts + level + greeting).
-  function affinityLine(shopId) {
+  function affinityChip(shopId) {
     if (!Study || !Study.getNpcAffinity) return '';
     const rep = window.KotobaRpgData && window.KotobaRpgData.SHOP_REPS
       ? window.KotobaRpgData.SHOP_REPS[shopId] : null;
     if (!rep) return '';
     const a = Study.getNpcAffinity(shopId);
     const hearts = '♥'.repeat(a.level) + '♡'.repeat(4 - a.level);
+    return `<span class="rpg-head-chip">${Study.escapeHtml(rep.name)} ${hearts} Lv.${a.level}</span>`;
+  }
+  function affinityDetail(shopId) {
+    if (!Study || !Study.getNpcAffinity) return '';
+    const rep = window.KotobaRpgData && window.KotobaRpgData.SHOP_REPS
+      ? window.KotobaRpgData.SHOP_REPS[shopId] : null;
+    if (!rep) return '';
+    const a = Study.getNpcAffinity(shopId);
     const line = rep.lines[Math.min(a.level, rep.lines.length - 1)];
-    return `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(rep.name)} <small>(${Study.escapeHtml(rep.titleJa)} ${Study.escapeHtml(rep.reading)})</small></strong>`
-      + `<span class="mini-tag gold">${hearts} Lv.${a.level} ${Study.escapeHtml(a.title)}</span></div>`
-      + `<div class="card-ex">「${Study.escapeHtml(line)}」</div>`
-      + `<span class="card-ex">호감도 ${a.pts}pt${a.nextAt ? ` · 다음 단계까지 ${a.nextAt - a.pts}pt` : ' · 최고 단계!'}`
-      + ` · 대화 회복 하루 1회 ${Math.round(a.healPct * 100)}%${a.questYenPct ? ` · 의뢰 보상 ¥+${a.questYenPct}%` : ''}</span></div>`;
+    return `${Study.escapeHtml(rep.name)} (${sentenceRubyHtml(rep.titleJa, rep.reading)}) ${Study.escapeHtml(a.title)}`
+      + `<br>「${quizTextHtml(line)}」`
+      + `<br>호감도 ${a.pts}pt${a.nextAt ? ` · 다음 단계까지 ${a.nextAt - a.pts}pt` : ' · 최고 단계!'}`
+      + ` · 대화 회복 하루 1회 ${Math.round(a.healPct * 100)}%${a.questYenPct ? ` · 의뢰 보상 ¥+${a.questYenPct}%` : ''}`;
+  }
+  function shopStatusHtml(shopId, opts) {
+    const chips = ((opts && opts.regular === false) ? '' : regularChip(shopId))
+      + affinityChip(shopId);
+    if (!chips) return '';
+    const details = [((opts && opts.regular === false) ? '' : regularDetail(shopId)),
+      affinityDetail(shopId)].filter(Boolean).join('<br>');
+    return `<div class="rpg-chip-strip">${chips}</div>`
+      + (details ? `<details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">${details}</div></details>` : '');
   }
   function openShopBoardModal(shop) {
     if (!rpgDialog || !shop || !Study) return;
@@ -6619,30 +6632,27 @@
         const group = items.map((it, i) => ({ it, i })).filter((x) => x.it.topic === topic);
         const groupDone = group.filter((x) => Study.codexState(x.it) === 'collected').length;
         const head = `<div class="phone-section-label board-topic-label">${ico('book')} ${Study.escapeHtml(topic)} ${groupDone}/${group.length}</div>`;
+        // Cycle 497: menu board rows — tap the row itself to register
+        // the word / hear it; no per-item explanation card.
         const cards = group.map(({ it, i }) => {
           const collected = Study.codexState(it) === 'collected';
           return `
-          <div class="rpg-card">
-            <div class="rpg-card-head">
-              <strong>${collected ? '✓' : '・'} ${Study.escapeHtml(it.word)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.meaning)}</small></strong>
-              <span class="mini-tag gold">${it.price ? '¥' + it.price.toLocaleString() : (it.boardWord ? '안내판' : '—')}</span>
-            </div>
-            <div class="rpg-btn-row">
-              <span class="card-ex">${collected ? '도감 등록 완료' : '탭하면 발음과 함께 도감에 등록돼요'}</span>
-              <button type="button" class="btn-claim-quest btn-menu-item" data-i="${i}">${collected ? '발음 듣기' : '읽고 등록'}</button>
-            </div>
-          </div>`;
+          <button type="button" class="quest-row menu-row btn-menu-item ${collected ? 'done' : 'available'}" data-i="${i}" aria-label="${Study.escapeHtml(it.word)} ${Study.escapeHtml(it.meaning)}">
+            <span class="quest-row-dot" aria-hidden="true"></span>
+            <span class="quest-row-main"><strong>${sentenceRubyHtml(it.word, it.reading)}</strong><span>${Study.escapeHtml(it.meaning)}</span></span>
+            <span class="mini-tag gold">${it.price ? '¥' + it.price.toLocaleString() : (it.boardWord ? '안내판' : '—')}</span>
+            <span class="quest-row-chevron" aria-hidden="true">${collected ? '♪' : '＋'}</span>
+          </button>`;
         }).join('');
-        return head + cards;
+        return head + `<div class="quest-row-list">${cards}</div>`;
       }).join('');
       const shopJumpHtml = shopCats.length
-        ? `<div class="rpg-card shop-catalog-banner"><div class="rpg-btn-row"><span class="card-ex">이 매장은 ${Study.escapeHtml(shopRoleLabels.join(' · '))} 카운터를 이용할 수 있어요!</span><button type="button" class="btn-claim-quest" id="btn-board-open-shop">${ico('bag')} 상점 카운터 열기</button></div></div>`
+        ? `<div class="quest-row-list"><button type="button" class="quest-row ready" id="btn-board-open-shop"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('bag')} 상점 카운터 열기</strong><span>${Study.escapeHtml(shopRoleLabels.join(' · '))}</span></span><span class="quest-row-chevron" aria-hidden="true">▸</span></button></div>`
         : '';
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('book')} ${Study.escapeHtml(layout.board[2])} (${Study.escapeHtml(layout.board[3])}) · ${Study.escapeHtml(shop.nameKo)} 메뉴 완성도 ${done}/${items.length}</div>
         ${shopJumpHtml}
-        ${regularLine(shop.id)}
-        ${affinityLine(shop.id)}
+        ${shopStatusHtml(shop.id)}
         ${rows}`;
       const jumpBtn = rpgDialogBody.querySelector('#btn-board-open-shop');
       if (jumpBtn) {
@@ -7004,7 +7014,7 @@
         rpgDialogBody.innerHTML = `
           <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(shop.nameKo)} · ${Study.escapeHtml(catInfo ? catInfo.label : '상점')}</div>
           ${topTabsHtml}
-          ${!shopOnly ? affinityLine(shop.id) : ''}
+          ${!shopOnly ? shopStatusHtml(shop.id, { regular: false }) : ''}
           ${renderStoreBody()}`;
 
         rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
@@ -7122,37 +7132,40 @@
       const wotd = Study.getWordOfTheDay ? Study.getWordOfTheDay() : null;
       const due = Study.getDueReviews ? Study.getDueReviews() : [];
       const sil = silhouetteWord();
+      // Cycle 497: display shelf = three compact rows, no explainer
+      // cards. Action button ids/handlers unchanged.
+      const shelfRow = (tag, mainHtml, sub, btnId, btnLabel, state) => `
+        <div class="quest-row shelf-row ${state || 'available'}">
+          <span class="quest-row-dot" aria-hidden="true"></span>
+          <span class="quest-row-main"><strong>${mainHtml}</strong><span>${sub}</span></span>
+          <span class="mini-tag gold">${tag}</span>
+          ${btnId ? `<button type="button" class="btn-claim-quest shelf-row-btn" id="${btnId}">${btnLabel}</button>` : ''}
+        </div>`;
       const slot1 = night
-        ? `<div class="rpg-card"><div class="rpg-card-head"><strong>夜のおすすめ <small>(よるのおすすめ) — 밤의 추천</small></strong><span class="mini-tag gold">밤 슬롯</span></div>
-           <div class="card-ex">밤에만 보이는 추천 메뉴예요. <ruby>夜<rt>よる</rt></ruby> = 밤</div>
-           <div class="rpg-btn-row"><span class="card-ex">탭하면 발음과 함께 등록돼요</span>
-           <button type="button" class="btn-claim-quest" id="btn-slot-night">읽고 등록</button></div></div>`
+        ? shelfRow('밤 슬롯', sentenceRubyHtml('夜のおすすめ', 'よるのおすすめ'), '밤의 추천', 'btn-slot-night', '읽고 등록', 'ready')
         : (wotd
-          ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(wotd.word)} <small>(${Study.escapeHtml(wotd.reading)}) — ${Study.escapeHtml(wotd.meaning)}</small></strong><span class="mini-tag gold">오늘의 단어</span></div>
-             <div class="card-ex">${Study.escapeHtml(wotd.exampleJa || '')}</div>
-             <div class="rpg-btn-row"><span class="card-ex">${Study.codexState(wotd) === 'collected' ? '도감 등록 완료' : '오늘의 추천 단어예요'}</span>
-             <button type="button" class="btn-claim-quest" id="btn-slot-wotd">${Study.codexState(wotd) === 'collected' ? '발음 듣기' : '읽고 등록'}</button></div></div>`
-          : `<div class="rpg-card"><span class="card-ex">本日のおすすめ — 오늘의 단어를 불러오는 중이에요…</span></div>`);
+          ? shelfRow('오늘의 단어', sentenceRubyHtml(wotd.word, wotd.reading),
+              Study.escapeHtml(wotd.meaning) + (Study.codexState(wotd) === 'collected' ? ' · 도감 등록 완료' : ''),
+              'btn-slot-wotd', Study.codexState(wotd) === 'collected' ? '발음 듣기' : '읽고 등록',
+              Study.codexState(wotd) === 'collected' ? 'done' : 'ready')
+          : shelfRow('오늘의 단어', '本日のおすすめ', '오늘의 단어를 불러오는 중이에요…', null, '', ''));
       const slot2 = due.length
-        ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${Study.escapeHtml(due[0].word)} <small>(${Study.escapeHtml(due[0].reading || '')}) — ${Study.escapeHtml(due[0].meaning || '')}</small></strong><span class="mini-tag gold">복습 기한 ${due.length}개</span></div>
-           <div class="card-ex">복습할 때가 된 단어가 진열돼 있어요.</div>
-           <div class="rpg-btn-row"><span class="card-ex">지금 복습하면 기억이 오래가요</span>
-           <button type="button" class="btn-claim-quest" id="btn-slot-due">복습하러 가기</button></div></div>`
-        : `<div class="rpg-card"><div class="rpg-card-head"><strong>復習 <small>(ふくしゅう) — 복습</small></strong><span class="mini-tag gold">복습 슬롯</span></div>
-           <div class="card-ex">지금은 복습 기한이 된 단어가 없어요. 새 단어를 모아보세요.</div></div>`;
+        ? shelfRow(`복습 기한 ${due.length}개`, sentenceRubyHtml(due[0].word, due[0].reading || ''),
+            Study.escapeHtml(due[0].meaning || ''), 'btn-slot-due', '복습하러 가기', 'active')
+        : shelfRow('복습 슬롯', sentenceRubyHtml('復習', 'ふくしゅう'), '복습 기한인 단어가 없어요', null, '', 'done');
       const silSeen = sil && Study.codexState(sil) === 'seen';
       const slot3 = sil
-        ? `<div class="rpg-card"><div class="rpg-card-head"><strong>${silSeen ? Study.escapeHtml(sil.word) + ' <small>(' + Study.escapeHtml(sil.reading || '') + ')</small>' : '？？？ <small>첫 소리 「' + Study.escapeHtml((sil.reading || '?').charAt(0)) + '」</small>'}</strong><span class="mini-tag gold">실루엣 슬롯</span></div>
-           <div class="card-ex">${silSeen ? '발견한 단어예요. 뜻은 도감에서 수집하면 열려요.' : '아직 모르는 단어가 진열돼 있어요. 카테고리: ' + Study.escapeHtml(sil.categoryLabel || sil.category || '일본어')}</div>
-           <div class="rpg-btn-row"><span class="card-ex">${silSeen ? '도감에서 수집해 보세요' : '탭하면 발견 단계가 돼요 (뜻은 아직 비밀)'}</span>
-           <button type="button" class="btn-claim-quest" id="btn-slot-sil">${silSeen ? '발음 듣기' : '살펴보기'}</button></div></div>`
-        : `<div class="rpg-card"><span class="card-ex">실루엣 슬롯이 비어 있어요. 도감을 전부 모았네요!</span></div>`;
+        ? shelfRow('실루엣 슬롯',
+            silSeen ? sentenceRubyHtml(sil.word, sil.reading || '')
+              : `？？？ <small>첫 소리 「${Study.escapeHtml((sil.reading || '?').charAt(0))}」</small>`,
+            silSeen ? '발견한 단어 · 뜻은 도감에서' : Study.escapeHtml(sil.categoryLabel || sil.category || '일본어'),
+            'btn-slot-sil', silSeen ? '발음 듣기' : '살펴보기', silSeen ? 'done' : 'available')
+        : shelfRow('실루엣 슬롯', '전부 모았어요!', '도감을 전부 모았네요', null, '', 'done');
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('star')} 本日のおすすめ 진열대 · ${Study.escapeHtml(shop.nameKo)}</div>
         ${topTabsHtml}
-        ${regularLine(shop.id)}
-        ${affinityLine(shop.id)}
-        ${slot1}${slot2}${slot3}`;
+        ${shopStatusHtml(shop.id)}
+        <div class="quest-row-list">${slot1}${slot2}${slot3}</div>`;
       rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
         b.addEventListener('click', () => { viewTab = b.dataset.view || 'display'; Sound.ui(); render(); });
       });
