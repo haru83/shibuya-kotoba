@@ -934,9 +934,65 @@
         }
       ]
     }
+    ,
+    ok_lesson_heiwa_kijimuna: {
+      id: 'ok_lesson_heiwa_kijimuna',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 헤이와도리의 키지무나',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_heiwa_kijimuna_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_heiwa_kijimuna_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_heiwa_kijimuna_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '키지무나',
+          text: 'はいさい！泊の港は魚が新鮮でまーさんよ。',
+          pronunciation: 'はいさい！とまりのみなとはさかながしんせんでまーさんよ。',
+          translation: '하이사이! 토마리 항구는 생선이 신선하고 맛있어.'
+        },
+        {
+          speaker: '여행객',
+          text: '平和通りでお土産も買いたいな。',
+          pronunciation: 'へいわどおりでおみやげもかいたいな。',
+          translation: '헤이와도리에서 기념품도 사고 싶어.'
+        },
+        {
+          speaker: '키지무나',
+          text: '「港」は船が出入りする場所さあ。朝の市場は活気があるよ。',
+          pronunciation: '「みなと」はふねがでいりするばしょさあ。あさのいちばはかっきがあるよ。',
+          translation: '「港」는 배가 드나드는 장소야. 아침 시장은 활기가 넘쳐.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '港 (みなと)',
+          explanation: '「港」는 배가 드나드는 항구를 뜻하며, 토마리 어시장은 나하의 대표적인 항구 시장입니다.'
+        },
+        {
+          rule: '活気 (かっき)',
+          explanation: '「活気」는 활기, 생기를 뜻하며 「活気がある」는 활기가 넘친다는 표현입니다.'
+        }
+      ],
+      vocab: [
+        { word: '港', reading: 'みなと', meaning: '항구' },
+        { word: '魚', reading: 'さかな', meaning: '생선' },
+        { word: '活気', reading: 'かっき', meaning: '활기' }
+      ],
+      quiz: [
+        {
+          question: '키지무나가 말한 항구를 뜻하는 단어는?',
+          options: ['港', '焼く', '炒める', '渡る'],
+          answer: '港',
+          explanation: '「港(みなと)」는 배가 드나드는 항구입니다.\n주요 단어\n・港(みなと): 항구\n・魚(さかな): 생선\n・活気(かっき): 활기'
+        }
+      ]
+    }
   };
 
-  // 15 Okinawa NPCs: 11 C-grade (dedicated Okinawa travel/food/market/diving/dialect lessons)
+  // 16 Okinawa NPCs (cycle 464: Heiwa kijimuna): 11 C-grade (dedicated Okinawa travel/food/market/diving/dialect lessons)
   // + 4 B-grade (role-matched keigo.json lessons with coherent speakerMap).
   const OKINAWA_NPCS = [
     {
@@ -1133,6 +1189,19 @@
       type: 'zone_custom',
       refId: 'ok_lesson_shisa_monster',
       customLesson: CUSTOM_LESSONS.ok_lesson_shisa_monster
+    },
+    {
+      id: 'ok_heiwa_kijimuna',
+      grade: 'C',
+      name: '키지무나',
+      role: '키지무나',
+      titleKo: '헤이와도리 몬스터 · 단어 대결',
+      x: -41.0, z: 32.0, yaw: Math.PI,
+      outfit: 0x16a34a, apronColor: 0xfde047, pantsColor: 0x14532d, hair: 0xdc2626,
+      apron: false, hat: null,
+      type: 'zone_custom',
+      refId: 'ok_lesson_heiwa_kijimuna',
+      customLesson: CUSTOM_LESSONS.ok_lesson_heiwa_kijimuna
     },
     // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
     {

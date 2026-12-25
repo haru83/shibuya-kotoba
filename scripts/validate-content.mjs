@@ -9430,12 +9430,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const kyMeta = Ky.getMetadata();
     const osMeta = Os.getMetadata();
 
-    if (meta.npcs.length !== 17) {
-      fatal.push(`okinawa-system.js: expected 17 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 18) {
+      fatal.push(`okinawa-system.js: expected 18 NPCs (cycle 464 Heiwa kijimuna), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
-    if (cCount !== 11) {
-      fatal.push(`okinawa-system.js: expected 11 dedicated Okinawa NPC lessons, got ${cCount}`);
+    if (cCount !== 12) {
+      fatal.push(`okinawa-system.js: expected 12 dedicated Okinawa NPC lessons, got ${cCount}`);
     }
     for (const npc of meta.npcs) {
       if (npc.grade === 'B') {
@@ -9668,8 +9668,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (fq) {
       checkOkLessonAudio(fq, 'Airport flight quest lesson');
     }
-    if (okAudioTotal !== 59) {
-      fatal.push(`okinawa-system.js: expected 59 Okinawa voice lines (18 ped + 4 bump + 33 lesson turns + 4 Airport flight turns), got ${okAudioTotal}`);
+    if (okAudioTotal !== 62) {
+      fatal.push(`okinawa-system.js: expected 62 Okinawa voice lines (18 ped + 4 bump + 36 lesson turns + 4 Airport flight turns), got ${okAudioTotal}`);
     }
     console.log(`okinawa voices: ${okAudioLinked}/${okAudioTotal} audio links checked (${okAudioLinked - okMissingFiles.length}/${okAudioTotal} MP3s on disk)`);
   } catch (e) {
@@ -10511,6 +10511,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!kyoto.includes(needle)) fatal.push(`kyoto-system.js: cycle 463 missing ${needle}`);
   }
   console.log('cycle 463 kyoto higashiyama tanuki checked');
+}
+
+// Cycle 464: Okinawa Heiwa kijimuna monster NPC lesson.
+{
+  const okinawa = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
+  for (const needle of ['ok_lesson_heiwa_kijimuna', 'ok_heiwa_kijimuna']) {
+    if (!okinawa.includes(needle)) fatal.push(`okinawa-system.js: cycle 464 missing ${needle}`);
+  }
+  console.log('cycle 464 okinawa heiwa kijimuna checked');
 }
 
 // Cycle 393: regular-customer level-up + purification tier VFX.

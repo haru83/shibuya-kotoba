@@ -410,9 +410,9 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 // ---------------------------------------------------------------------------
 // 6. 15 NPCs, OKINAWA DIALECT & TRAVEL LESSONS, AND FLIGHT UNLOCK QUEST
 // ---------------------------------------------------------------------------
-assert.equal(meta.npcs.length, 17, `Expected 17 Okinawa NPCs, got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 18, `Expected 18 Okinawa NPCs, got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
-assert.equal(dedicatedNpcs.length, 11, `Expected 11 dedicated Okinawa NPC lessons, got ${dedicatedNpcs.length}`);
+assert.equal(dedicatedNpcs.length, 12, `Expected 12 dedicated Okinawa NPC lessons, got ${dedicatedNpcs.length}`);
 
 function assertValidCustomLesson(l, expectedSpeaker) {
   assert.ok(l && l.id && l.title && l.completionKind === 'zoneLessons', `Lesson ${l && l.id} invalid`);
@@ -620,7 +620,7 @@ assert.equal(Ok.isActive(), true);
 const stats = Ok.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
 assert.equal(stats.pedCount, 25, 'Cycle 460: Heiwa strollers (25 peds)');
-assert.equal(stats.npcCount, 17);
+assert.equal(stats.npcCount, 18);
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
 assert.equal(stats.shopCount, 6);

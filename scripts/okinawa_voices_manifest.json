@@ -672,7 +672,43 @@
       "status": "ok",
       "bytes": 85869,
       "updatedAt": "2026-12-25T09:05:00.316Z"
+    },
+    "ok_lesson_heiwa_kijimuna_t1.mp3": {
+      "id": "ok_lesson_heiwa_kijimuna_t1",
+      "kind": "lesson",
+      "lesson": "ok_lesson_heiwa_kijimuna",
+      "turn": 1,
+      "speaker": "키지무나",
+      "voice": "Aoede",
+      "text": "はいさい！泊の港は魚が新鮮でまーさんよ。",
+      "status": "ok",
+      "bytes": 55053,
+      "updatedAt": "2026-12-25T13:45:39.093265Z"
+    },
+    "ok_lesson_heiwa_kijimuna_t2.mp3": {
+      "id": "ok_lesson_heiwa_kijimuna_t2",
+      "kind": "lesson",
+      "lesson": "ok_lesson_heiwa_kijimuna",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "平和通りでお土産も買いたいな。",
+      "status": "ok",
+      "bytes": 33165,
+      "updatedAt": "2026-12-25T13:45:39.093265Z"
+    },
+    "ok_lesson_heiwa_kijimuna_t3.mp3": {
+      "id": "ok_lesson_heiwa_kijimuna_t3",
+      "kind": "lesson",
+      "lesson": "ok_lesson_heiwa_kijimuna",
+      "turn": 3,
+      "speaker": "키지무나",
+      "voice": "Aoede",
+      "text": "「港」は船が出入りする場所さあ。朝の市場は活気があるよ。",
+      "status": "ok",
+      "bytes": 63693,
+      "updatedAt": "2026-12-25T13:45:39.093265Z"
     }
   },
-  "updatedAt": "2026-12-25T09:05:00.316Z"
+  "updatedAt": "2026-12-25T13:45:39.093265Z"
 }

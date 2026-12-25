@@ -1105,6 +1105,8 @@
       // Cycle 462: Kuromon crab lesson — 市場 is the food market
       // (いちば), not the stock market (しじょう); 海の幸 is a set phrase.
       '市場': 'いちば', '海の幸': 'うみのさち',
+      // Cycle 464: Heiwa kijimuna lesson — Tomari port, Heiwa-dori.
+      '泊': 'とまり', '平和通り': 'へいわどおり', '船': 'ふね',
       // Okinawa
       '那覇': 'なは', '那覇空港': 'なはくうこう', '羽田空港': 'はねだくうこう',
       '国際通り': 'こくさいどおり', '首里城': 'しゅりじょう',
