@@ -1601,6 +1601,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 367 kaido branch life checked');
 }
 
+// Cycle 368: G2/G3 harbour + snow edge life (port fork/harbourfront/
+// pier-centre routes, snow gate-plaza/side-edge routes, edge props in
+// existing instanced pools).
+{
+  const roads = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+  for (const token of ['Cycle 368 (G2/G3): port pedestrians',
+    '[[-10, 46], [-7.5, 30], [-4, 20], [-1.8, -8], [-1.8, -38]]',
+    '[[-19, -15.5], [-6, -15.5], [6, -15.5], [19, -15.5]]',
+    'Cycle 368 (G2/G3): snow pedestrians',
+    '[[-10.5, -44], [-10.5, -24], [-10.5, -10]]',
+    'const lanternZs = [-48, -40, -24, -12, 12, 24, 40, 48];',
+    '[-30, 38], [30, 38], [-30, 20], [30, 20]']) {
+    if (!roads.includes(token)) fatal.push(`roads-system.js: cycle 368 edge life missing: ${token}`);
+  }
+  console.log('cycle 368 harbour/snow edge life checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

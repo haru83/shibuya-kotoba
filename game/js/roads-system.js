@@ -993,6 +993,10 @@
     for (let px = -20; px <= 20; px += 6) {
       if (Math.abs(px) > 6) pilingCoords.push([px, -17.4]);
     }
+    // Cycle 368 (G3): seawall ends were bare past |x|=20; extend the
+    // same bollard pool to both harbour corners (zero new draw calls).
+    pilingCoords.push([-26, -17.4], [-32, -17.4], [-38, -17.4],
+      [26, -17.4], [32, -17.4], [38, -17.4]);
     const pilingInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.18, 0.22, 1.35, 7),
       new THREE.MeshToonMaterial({ color: 0x6f4e37, gradientMap: grad }),
@@ -1035,7 +1039,11 @@
     const palmSpots = [
       [-17, 38], [17, 38], [-17, 24], [17, 24], [-17, 10], [17, 10],
       [-17, -4], [17, -4], [-19, -14], [19, -14], [-24, 30], [24, 30],
-      [-24, 14], [24, 14], [-24, -2], [24, -2]
+      [-24, 14], [24, 14], [-24, -2], [24, -2],
+      // Cycle 368 (G3): fill the far east/west land edges and the
+      // north gate corners in the same palm pools.
+      [-30, 38], [30, 38], [-30, 20], [30, 20], [-30, 2], [30, 2],
+      [-14, 46], [14, 46], [-28, -12], [28, -12]
     ];
     const pTrunkInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.18, 0.28, 5.2, 7),
@@ -1293,6 +1301,13 @@
       treeSpots.push([-22.0, z + 4, 1.2, 0x1e5631]);
       treeSpots.push([22.0, z + 4, 1.2, 0x1e5631]);
     }
+    // Cycle 368 (G3): far-edge and gate-end pines in the same pools.
+    treeSpots.push([-30, -38, 1.35, 0x1e5631], [30, -38, 1.35, 0x2d6a4f],
+      [-30, -14, 1.3, 0x2d6a4f], [30, -14, 1.3, 0x1e5631],
+      [-30, 14, 1.3, 0x1e5631], [30, 14, 1.3, 0x2d6a4f],
+      [-30, 38, 1.35, 0x2d6a4f], [30, 38, 1.35, 0x1e5631],
+      [-15, -50, 1.1, 0x1e5631], [15, -50, 1.1, 0x2d6a4f],
+      [-15, 50, 1.1, 0x2d6a4f], [15, 50, 1.1, 0x1e5631]);
     const trunkInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.2, 0.3, 3.6, 7),
       new THREE.MeshToonMaterial({ color: 0xe2e8f0, gradientMap: grad }),
@@ -1336,7 +1351,9 @@
     group.add(trunkInst, pineInst, capInst);
 
     // Instanced Warm Snow Lanterns (雪灯籠) along the snow trail (2 draw calls)
-    const lanternZs = [-40, -24, -12, 12, 24, 40];
+    // Cycle 368 (G3): gate plazas (z=+-52) had no lanterns and the
+    // trail ends went dark past z=+-40; extend the same pools.
+    const lanternZs = [-48, -40, -24, -12, 12, 24, 40, 48];
     const lBaseInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.4, 0.48, 1.1, 8),
       new THREE.MeshToonMaterial({ color: 0xdbeafe, gradientMap: grad }),
@@ -1578,6 +1595,19 @@
     },
     road_okinawa_port: {
       pedLanes: [-4.5, 4.5],
+      // Cycle 368 (G2/G3): port pedestrians walked straight lanes at
+      // x=+-4.5 (pier edge, through the bollards) and never used the
+      // two north gate forks or the harbourfront. Routes now follow
+      // the promenade forks, the land-side harbourfront (z=-15.5,
+      // clear of the water colliders) and the pier centre.
+      pedRoutes: [
+        [[-10, 46], [-7.5, 30], [-4, 20], [-1.8, -8], [-1.8, -38]],
+        [[10, 46], [7.5, 30], [4, 20], [1.8, -8], [1.8, -38]],
+        [[-19, -15.5], [-6, -15.5], [6, -15.5], [19, -15.5]],
+        [[19, -13.5], [6, -13.5], [-6, -13.5], [-19, -13.5]],
+        [[-10, 46], [-4, 34], [4, 34], [10, 46]],
+        [[0, 40], [0, 12], [0, -16], [0, -40]]
+      ],
       pedLines: [
         { jp: '海の色がきれいですね。', ko: '바다 색이 예쁘네요.' },
         { jp: '船がもうすぐ出ます。', ko: '배가 곧 출발해요.' },
@@ -1626,6 +1656,19 @@
     },
     road_sapporo_snow: {
       pedLanes: [-4.2, 4.2],
+      // Cycle 368 (G2/G3): snow pedestrians only used the centre
+      // lanes and stopped at z=+-44, leaving gate plazas and both
+      // side edges lifeless. Side routes stay on their own side of
+      // the frozen creek (blocked banks x beyond +-5.2, z -5.8..3.8);
+      // centre routes cross on the bridge and reach the gate plazas.
+      pedRoutes: [
+        [[-2.2, -47], [-2.2, -12], [-2.2, 12], [-2.2, 47]],
+        [[2.2, 47], [2.2, 12], [2.2, -12], [2.2, -47]],
+        [[-10.5, -44], [-10.5, -24], [-10.5, -10]],
+        [[10.5, -10], [10.5, -24], [10.5, -44]],
+        [[-10.5, 8], [-10.5, 24], [-10.5, 44]],
+        [[10.5, 44], [10.5, 24], [10.5, 8]]
+      ],
       pedLines: [
         { jp: '雪がふわふわですね。', ko: '눈이 폭신폭신하네요.' },
         { jp: '寒いけど、きれいです。', ko: '춥지만 예뻐요.' },

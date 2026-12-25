@@ -495,5 +495,94 @@ for (const roadId of Roads.ROAD_IDS) {
   Roads.clear(grp);
 }
 
+// Cycle 368: G2/G3 harbour + snow edge life — port pedestrians follow
+// the gate forks / harbourfront / pier centre instead of pier-edge
+// straight lanes; snow pedestrians reach gate plazas and side edges
+// without crossing the blocked creek banks. Edge props reuse the
+// existing instanced pools, so draw calls must not grow.
+{
+  const sampleRoute = (route) => {
+    const total = Roads.pedestrianRoutePose(route, 0, 1).total;
+    const pts = [];
+    for (let d = 0; d <= total; d += 0.5) {
+      pts.push(Roads.pedestrianRoutePose(route, d, 1));
+    }
+    pts.push(Roads.pedestrianRoutePose(route, total, 1));
+    return pts;
+  };
+
+  const portRoutes = Roads.ROAD_LIFE.road_okinawa_port.pedRoutes;
+  assert.equal(portRoutes.length, 6, 'port defines 6 ped routes');
+  assert.equal(roadStats.road_okinawa_port.pedRouteCount, 6);
+  assert.ok(roadStats.road_okinawa_port.approxDrawCalls <= 69,
+    `port draw calls (${roadStats.road_okinawa_port.approxDrawCalls}) unchanged by edge fill`);
+  const portPts = portRoutes.flatMap(sampleRoute);
+  for (const pt of portPts) {
+    // South of the seawall the only walkable ground is the pier
+    // (x -5.2..5.2); keep peds near its centre, off the bollards.
+    if (pt.z < -17.6) {
+      assert.ok(Math.abs(pt.x) <= 2.6, `port ped on pier centre (${pt.x},${pt.z})`);
+    }
+    assert.ok(pt.x >= -22 && pt.x <= 22 && pt.z >= -45.5 && pt.z <= 54,
+      `port ped in bounds (${pt.x},${pt.z})`);
+  }
+  assert.ok(portPts.some((pt) => pt.x <= -9 && pt.z >= 44), 'port route reaches NW gate fork');
+  assert.ok(portPts.some((pt) => pt.x >= 9 && pt.z >= 44), 'port route reaches NE gate fork');
+  assert.ok(portPts.some((pt) => Math.abs(pt.x) >= 17 && pt.z > -17 && pt.z < -12),
+    'port route walks the harbourfront edges');
+  assert.ok(portPts.some((pt) => pt.z <= -38), 'port route reaches the pier end');
+
+  const snowRoutes = Roads.ROAD_LIFE.road_sapporo_snow.pedRoutes;
+  assert.equal(snowRoutes.length, 6, 'snow defines 6 ped routes');
+  assert.equal(roadStats.road_sapporo_snow.pedRouteCount, 6);
+  assert.ok(roadStats.road_sapporo_snow.approxDrawCalls <= 52,
+    `snow draw calls (${roadStats.road_sapporo_snow.approxDrawCalls}) unchanged by edge fill`);
+  const snowPts = snowRoutes.flatMap(sampleRoute);
+  for (const pt of snowPts) {
+    // Frozen-creek banks are blocked for |x|>5.2, z -5.8..3.8; only
+    // the bridge lanes may cross that band.
+    if (pt.z > -5.8 && pt.z < 3.8) {
+      assert.ok(Math.abs(pt.x) <= 3.0, `snow ped crosses creek on bridge (${pt.x},${pt.z})`);
+    }
+    assert.ok(pt.x >= -16 && pt.x <= 16 && pt.z >= -56 && pt.z <= 56,
+      `snow ped in bounds (${pt.x},${pt.z})`);
+  }
+  assert.ok(snowPts.some((pt) => pt.z <= -46), 'snow route reaches north gate plaza');
+  assert.ok(snowPts.some((pt) => pt.z >= 46), 'snow route reaches south gate plaza');
+  assert.ok(snowPts.some((pt) => pt.x <= -10 && pt.z < -8), 'snow route walks NW side edge');
+  assert.ok(snowPts.some((pt) => pt.x >= 10 && pt.z > 6), 'snow route walks SE side edge');
+
+  // Live movement in both zones: peds travel and stay on walkable ground.
+  for (const zoneId of ['road_okinawa_port', 'road_sapporo_snow']) {
+    const grp = new MockObj();
+    Roads.enter(grp, fxLayer, { zoneId, from: 'road_kaido' });
+    const peds = Roads.getLifeChars().filter((c) => c.isPed);
+    assert.equal(peds.length, 6, `${zoneId} ped count`);
+    const before = peds.map((p) => ({ x: p.x, z: p.z }));
+    const maxTravel = peds.map(() => 0);
+    for (let step = 0; step < 120; step++) {
+      Roads.update(0.1, step * 0.1, { x: 0, z: 40 }, { x: 1, z: 40 },
+        () => ({ visible: true, x: 100, y: 100 }));
+      peds.forEach((p, i) => {
+        maxTravel[i] = Math.max(maxTravel[i],
+          Math.hypot(p.x - before[i].x, p.z - before[i].z));
+        if (zoneId === 'road_okinawa_port' && p.z < -17.6) {
+          assert.ok(Math.abs(p.x) <= 3.0, `live port ped on pier (${p.x},${p.z})`);
+        }
+        if (zoneId === 'road_sapporo_snow' && p.z > -5.8 && p.z < 3.8) {
+          assert.ok(Math.abs(p.x) <= 3.4, `live snow ped on bridge (${p.x},${p.z})`);
+        }
+      });
+    }
+    peds.forEach((p, i) => {
+      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z), `${zoneId} ped ${i} finite`);
+      assert.ok(maxTravel[i] > 3,
+        `${zoneId} ped ${i} travelled`);
+    });
+    Roads.clear(grp);
+  }
+}
+
+
 console.log('test-roads: PASS');
 console.log('road scene stats:', JSON.stringify(roadStats));
