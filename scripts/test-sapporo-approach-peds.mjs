@@ -20,7 +20,7 @@ const distSeg = (x, z, r) => {
 };
 const nearest = (x, z) => Math.min(...routes.map((r) => distSeg(x, z, r)));
 
-assert.equal(routes.length, 25, '25 sapporo pedestrians incl. approach 4 + Tanukikoji 6');
+assert.equal(routes.length, 31, '31 sapporo pedestrians incl. approach 4 + Tanukikoji 6 + edge 6');
 const report = {};
 for (const [name, [x, z]] of Object.entries({
   entrySpawn: [0, 40], airportGate: [0, 47.6], tvTower: [0, -34],

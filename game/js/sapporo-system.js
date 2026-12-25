@@ -4051,7 +4051,17 @@
       { ax: -41.2, az: 22, bx: -41.2, bz: -18, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.22 },
       { ax: -18, az: 25.8, bx: -42, bz: 25.8, outfit: 0x38bdf8, hair: 0x1e293b, speed: 1.2 },
       { ax: -42, az: -15.4, bx: -18, bz: -15.4, outfit: 0xa3e635, hair: 0x292524, speed: 1.18 },
-      { ax: -39.5, az: -32.5, bx: -45, bz: -32.5, outfit: 0xf43f5e, hair: 0x1c1917, speed: 1.16 }
+      { ax: -39.5, az: -32.5, bx: -45, bz: -32.5, outfit: 0xf43f5e, hair: 0x1c1917, speed: 1.16 },
+      // Cycle 532 (G2/G3): Sapporo fewest village peds (25). Crab/
+      // Tanukikoji plaza outer edges and both shop-row back alleys
+      // were 4-10m+ from nearest route; lanes clear sculpture boxes,
+      // crates, lamps, benches and snow pines.
+      { ax: 55.2, az: 29, bx: 55.2, bz: 39, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.14 },
+      { ax: 37.5, az: 39.8, bx: 44.5, bz: 39.8, outfit: 0xf43f5e, hair: 0x292524, speed: 1.12 },
+      { ax: -55.2, az: 39, bx: -55.2, bz: 29, outfit: 0xf59e0b, hair: 0x1f1924, speed: 1.14 },
+      { ax: -44.5, az: 39.8, bx: -37.5, bz: 39.8, outfit: 0x14b8a6, hair: 0x3b271c, speed: 1.12 },
+      { ax: 54.8, az: -20, bx: 54.8, bz: 20, outfit: 0x818cf8, hair: 0x27272a, speed: 1.18 },
+      { ax: -54.8, az: 20, bx: -54.8, bz: -20, outfit: 0xec4899, hair: 0x1e293b, speed: 1.18 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
