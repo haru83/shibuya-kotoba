@@ -4405,6 +4405,41 @@
     haptic([50, 40, 90]);
     spawnFloatingText(new THREE.Vector3(nx, 2.6, nz), '황금 채집!', 'crit');
   }
+  /*ROOM-CLEAR-VFX-CORE-START*/
+  function roomClearVfxPlan(mobCount, floor) {
+    const count = Math.max(0, Math.floor(Number(mobCount) || 0));
+    if (count < 2) return { show: false, count, arrowRain: false, bursts: 0 };
+    const deep = Math.max(1, Math.floor(Number(floor) || 1)) >= 10;
+    const grand = count >= 3 || deep;
+    return {
+      show: true, count, deep, grand,
+      color: grand ? '#e9b44c' : '#51cf66',
+      circleSize: grand ? 5.0 : 4.2,
+      roseSize: grand ? 1.55 : 1.25,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*ROOM-CLEAR-VFX-CORE-END*/
+  // Cycle 420: dungeon room-clear celebration. Clearing a pack room
+  // (the dungeon's most frequent reward, once per room per day) was
+  // toast + generic reward blip only, unlike chest/shrine/boss
+  // moments. Green clear ring for a pair, gold + arrow rain for a
+  // 3+ pack or a deep floor, synthesized applause, haptic, floating
+  // label. Only fires on the claimed path, so repeat clears of an
+  // already-claimed room stay quiet.
+  function spawnRoomClearVfx(mobCount, floor) {
+    const plan = roomClearVfxPlan(mobCount, floor);
+    if (!plan.show) return;
+    spawnMomentVfx(plan, 'room-clear');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'room-clear-' + i), i * 380);
+    }
+    if (Sound.roomClear) Sound.roomClear(mobCount, floor); else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '방 정리 완료!', 'crit');
+  }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -5273,7 +5308,7 @@
     const rew = window.KotobaRpg && window.KotobaRpg.roomClearReward
       ? window.KotobaRpg.roomClearReward(floor, mobCount) : { yen: 145 * mobCount, xp: 4 * mobCount };
     if (Study) Study.awardReward({ xp: rew.xp, yen: rew.yen });
-    Sound.reward();
+    spawnRoomClearVfx(mobCount, floor);
     showToast(`방 정리 완료! +¥${rew.yen.toLocaleString()} · +${rew.xp} XP`);
     updateHudBars();
   }
@@ -12779,6 +12814,7 @@
     _menuCompleteVfxPlan: menuCompleteVfxPlan,
     _questCompleteVfxPlan: questCompleteVfxPlan,
     _dungeonRewardVfxPlan: dungeonRewardVfxPlan,
+    _roomClearVfxPlan: roomClearVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

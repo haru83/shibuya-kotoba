@@ -864,6 +864,32 @@
     [784, 1046, 1318].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.09), plan.durationMs - 200));
   }
 
+  /*ROOM-CLEAR-CORE-START*/
+  function roomClearPlan(mobCount, floor) {
+    const count = Math.max(0, Math.floor(Number(mobCount) || 0));
+    const grand = count >= 3 || Math.floor(Number(floor) || 1) >= 10;
+    return grand
+      ? { notes: 8, claps: 16, durationMs: 1250, grand: true }
+      : { notes: 6, claps: 10, durationMs: 950, grand: false };
+  }
+  /*ROOM-CLEAR-CORE-END*/
+  // Cycle 420: room-clear applause. Victory arpeggio + crowd claps,
+  // bigger for a 3+ pack or deep floor. No asset; respects
+  // enabled/hidden/sfx like the chest/golden celebrations.
+  function roomClearSound(mobCount, floor) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = roomClearPlan(mobCount, floor);
+    const scale = [784, 988, 1175, 1568, 1976, 2349, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.13), i * 75);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 110 + (plan.durationMs - 220) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [659, 784, 1046].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.09), plan.durationMs - 200));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -907,6 +933,8 @@
     chestOpen: chestOpenSound,
     _goldenGatherPlan: goldenGatherPlan,
     goldenGather: goldenGatherSound,
+    _roomClearPlan: roomClearPlan,
+    roomClear: roomClearSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

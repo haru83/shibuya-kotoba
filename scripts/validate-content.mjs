@@ -10791,6 +10791,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 419 golden gather checked');
 }
 
+// Cycle 420: dungeon room-clear celebration VFX + sound.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  for (const token of ['function roomClearVfxPlan(mobCount, floor)', 'function spawnRoomClearVfx(mobCount, floor)', 'spawnRoomClearVfx(mobCount, floor);']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 420 room clear missing: ${token}`);
+  }
+  for (const token of ['function roomClearSound(mobCount, floor)', 'roomClear: roomClearSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 420 room clear missing: ${token}`);
+  }
+  console.log('cycle 420 room clear checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
