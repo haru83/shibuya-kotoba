@@ -1723,6 +1723,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 491 bag slot grid checked');
 }
 
+// Cycle 492 (user feedback, UI overhaul stage 2): wardrobe + gear slot grid.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function gearArtHtml', 'data-costume-item', 'data-gear-item',
+    'gear-slot-chip', 'costumeSelectedId', 'gearSelectedId']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 492 wardrobe/gear slot grid missing: ${token}`);
+  }
+  if (ui.includes('gear-doll') || ui.includes('costume-guide-summary')) {
+    fatal.push('study-ui.js: cycle 492 old doll/guide text surfaces must stay removed');
+  }
+  console.log('cycle 492 wardrobe/gear slot grid checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {
@@ -3902,9 +3915,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!engine.includes('function getCostumeGuide(') || !engine.includes('getCostumeGuide,')) {
     fatal.push('study-engine.js: cycle 155 getCostumeGuide missing or not exported');
   }
-  if (!studyUi.includes('costume-guide-summary') || !studyUi.includes('costume-slot-row')
+  // Cycle 492: guide summary rows replaced by slot detail panel; the
+  // bonus label now lives there (shop-item-bonus) via getCostumeGuide.
+  if (!studyUi.includes('data-costume-item') || !studyUi.includes('costumeSelectedId')
     || !studyUi.includes('shop-item-bonus') || !studyUi.includes('Study.getCostumeGuide')) {
-    fatal.push('study-ui.js: cycle 155 costume guide missing from mascot tab');
+    fatal.push('study-ui.js: cycle 155/492 costume bonus missing from mascot tab');
   }
   const bonusBlock = rpgData.slice(rpgData.indexOf('const COSTUME_BONUSES'), rpgData.indexOf('const QUESTS'));
   for (const it of wardrobe) {
