@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// Cycle 364 (G9): dungeon doorways were bare gaps. Every corridor
-// cell touching a room gets a framed sliding door that opens on
-// approach and closes behind; presentation only, no colliders.
+// Cycle 364/403 (G9): dungeon doorways were bare gaps, then doors
+// on every corridor cell touching a room overlapped along edges,
+// met perpendicular at corners and hung on narrow wall stubs. A
+// door now needs a clean wall segment (one room neighbour, corridor
+// straight through, solid span sides) and doors stay 3+ cells
+// apart; presentation only, no colliders.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -34,7 +37,7 @@ for (const d of D.listDungeons()) {
     const doors = D.doorwayCells(layout);
     floors++;
     totalDoors += doors.length;
-    assert.ok(doors.length >= 3, `${d.id} ${floor}F has doors (${doors.length})`);
+    assert.ok(doors.length >= 2, `${d.id} ${floor}F has doors (${doors.length})`);
     const inRoom = (x, y) => layout.rooms.some((r) =>
       x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     const seen = new Set();
@@ -46,10 +49,28 @@ for (const d of D.listDungeons()) {
       const key = door.gx + ',' + door.gy;
       assert.ok(!seen.has(key), 'no duplicate door cell');
       seen.add(key);
+      // Clean wall segment: exactly one room neighbour (no corner /
+      // perpendicular meeting), corridor through, solid span sides.
+      const roomDirs = [[1,0],[-1,0],[0,1],[0,-1]]
+        .filter(([dx, dy]) => inRoom(door.gx + dx, door.gy + dy));
+      assert.equal(roomDirs.length, 1, 'door has one room side');
+      const [rdx, rdy] = roomDirs[0];
+      assert.ok(layout.grid[(door.gy - rdy) * layout.gridSize + (door.gx - rdx)],
+        'corridor passes through door');
+      const span = rdx !== 0 ? [[0,1],[0,-1]] : [[1,0],[-1,0]];
+      for (const [sx, sy] of span) {
+        const nx = door.gx + sx, ny = door.gy + sy;
+        assert.ok(!(nx >= 0 && ny >= 0 && nx < layout.gridSize && ny < layout.gridSize
+          && layout.grid[ny * layout.gridSize + nx]), 'door span side is solid wall');
+      }
+    }
+    for (let i = 0; i < doors.length; i++) for (let j = i + 1; j < doors.length; j++) {
+      assert.ok(Math.hypot(doors[i].gx - doors[j].gx, doors[i].gy - doors[j].gy) >= 3,
+        'doors never overlap (3+ cells apart)');
     }
   }
 }
-assert.ok(totalDoors / floors >= 8, `door density (${totalDoors}/${floors} floors)`);
+assert.ok(totalDoors / floors >= 4, `door density (${totalDoors}/${floors} floors)`);
 // Presentation only: doors must never add colliders or block paths.
 assert.ok(!/doorState[^;]*colliders\.push/.test(dungeonSrc), 'doors add no colliders');
 assert.ok(dungeonSrc.includes('buildDoors(group, grad, theme)'), 'doors built per floor');

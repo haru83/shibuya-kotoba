@@ -25,8 +25,8 @@ for (const d of D.listDungeons()) {
   for (let floor = 1; floor <= d.floorCount; floor++) {
     const layout = D.generateLayout(floor, d.id);
     const reserved = [
-      { x: 0, z: 15, r: 2.4 },
-      { x: 0, z: 16.8, r: 1.8 },
+      { x: 0, z: 22, r: 2.4 },
+      { x: 0, z: 26.5, r: 1.8 },
       ...layout.rooms
         .filter((r) => ['goal', 'treasure', 'reward', 'spring', 'event', 'boss'].includes(r.role))
         .map((r) => ({ x: r.wx, z: r.wz, r: 1.8 }))
@@ -58,8 +58,8 @@ for (const d of D.listDungeons()) {
         const ny = m.gy + dy;
         const inRoom = nx >= room.x && nx < room.x + room.w &&
           ny >= room.y && ny < room.y + room.h;
-        if (!inRoom && nx >= 0 && ny >= 0 && nx < 19 && ny < 19) {
-          assert.equal(layout.grid[ny * 19 + nx], 0,
+        if (!inRoom && nx >= 0 && ny >= 0 && nx < layout.gridSize && ny < layout.gridSize) {
+          assert.equal(layout.grid[ny * layout.gridSize + nx], 0,
             `${d.id} ${floor}F doorway mouth clear`);
         }
       }
@@ -77,8 +77,8 @@ assert.ok(files.size >= 10, `themed variety across dungeons (${files.size} files
 for (const needle of [
   'const polyforkPlan = dungeonPolyforkPlan(layout, currentDungeonId, currentFloor, placed);',
   'propCount += buildDungeonPolyforkProps(group, polyforkPlan); // cycle 396',
-  'bounds: { halfX: 19, halfZ: 19 }',
-  'o.x = Math.max(-17.8, Math.min(17.8, o.x + o.vx * dt));'
+  'bounds: { halfX: 31, halfZ: 31 }',
+  'o.x = Math.max(-29.8, Math.min(29.8, o.x + o.vx * dt));'
 ]) assert.ok(dungeonSrc.includes(needle), `wiring: ${needle}`);
 assert.ok(!dungeonSrc.includes('Math.max(-11.4'), 'stale loot clamp removed');
 

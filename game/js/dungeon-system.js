@@ -1129,7 +1129,7 @@
   }
   function leashDecision(isBoss, isGolden, distToPlayer) {
     if (isBoss || isGolden) return false;
-    return distToPlayer > 17;
+    return distToPlayer > 26; // cycle 403: rooms doubled, leash follows
   }
 
   // Cycle 364 (G9): doorways were bare gaps in the wall — rooms read
@@ -1142,16 +1142,33 @@
     if (!layoutIn || !Array.isArray(layoutIn.grid) || !Array.isArray(layoutIn.rooms)) return [];
     const inRoom = (x, y) => layoutIn.rooms.some((r) =>
       x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
-    const doors = [];
+    const carved = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID &&
+      !!layoutIn.grid[cellKey(x, y)];
+    // Cycle 403 (user feedback): every corridor cell touching a room
+    // used to get a door, so doors overlapped along room edges, met
+    // perpendicular at corners, and hung on wall stubs narrower than
+    // the frame. A door now needs a clean wall segment: exactly one
+    // room neighbour (no corner), carved corridor straight through
+    // the opposite side, and solid wall on both span sides where the
+    // posts land. Contiguous candidates along one opening collapse
+    // to the middle one, and kept doors stay 3+ cells apart.
+    const candidates = [];
     for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
-      if (!layoutIn.grid[cellKey(x, y)] || inRoom(x, y)) continue;
-      // The room side decides the door plane: room east/west means the
-      // panels span (and slide along) z; room north/south spans x.
-      let axis = null;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (inRoom(x + dx, y + dy)) { axis = dx !== 0 ? 'z' : 'x'; break; }
-      }
-      if (axis) doors.push({ gx: x, gy: y, x: cellCX(x), z: cellCX(y), axis, open: 0 });
+      if (!carved(x, y) || inRoom(x, y)) continue;
+      const roomDirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+        .filter(([dx, dy]) => inRoom(x + dx, y + dy));
+      if (roomDirs.length !== 1) continue;
+      const [dx, dy] = roomDirs[0];
+      if (!carved(x - dx, y - dy)) continue; // corridor must pass through
+      const span = dx !== 0 ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
+      if (span.some(([sx, sy]) => carved(x + sx, y + sy))) continue;
+      candidates.push({ gx: x, gy: y, x: cellCX(x), z: cellCX(y),
+        axis: dx !== 0 ? 'z' : 'x', open: 0 });
+    }
+    const doors = [];
+    for (const c of candidates) {
+      if (doors.some((d) => Math.hypot(d.gx - c.gx, d.gy - c.gy) < 3)) continue;
+      doors.push(c);
     }
     return doors;
   }
@@ -1237,15 +1254,17 @@
   // entrance room (spawn/exit), combat rooms, dead-end reward rooms, an
   // event room, and a far goal room (ladder ore / treasure / boss arena),
   // connected by L corridors (MST + a loop so it is never a pure tree).
-  // Cycle 395 (user feedback): rooms felt cramped and the view blocked,
-  // so the footprint grew 26m -> 38m and rooms grew with it (combat
-  // 6-10m x 6-8m, boss 14m x 12m) instead of only stretching corridors.
+  // Cycle 403 (user feedback): rooms still felt small, so room
+  // dimensions doubled again — combat 12-20m x 12-16m, boss
+  // 26m x 22m — on a 31x31 grid (62m floor) instead of only
+  // stretching corridors. Entrance/elevator/spring/goal rooms
+  // doubled with them; spawn/pads follow the entrance room centre.
   const TILE = 2;
-  const GRID = 19;
-  const HALF = (GRID - 1) / 2; // 9
-  const SPAWN = { x: 0, z: 15 };
-  const EXIT_PAD = { x: 0, z: 16.8 };
-  const ELEVATOR_PAD = { x: -13, z: 15 };
+  const GRID = 31;
+  const HALF = (GRID - 1) / 2; // 15
+  const SPAWN = { x: 0, z: 22 };
+  const EXIT_PAD = { x: 0, z: 26.5 };
+  const ELEVATOR_PAD = { x: -22, z: 22 };
   let layout = null;
   const cellCX = (i) => (i - HALF) * TILE;
   const cellKey = (x, y) => y * GRID + x;
@@ -1268,16 +1287,16 @@
       };
       const overlaps = (x, y, w, h) => rooms.some((r) =>
         x - 1 < r.x + r.w && x + w + 1 > r.x && y - 1 < r.y + r.h && y + h + 1 > r.y);
-      addRoom(7, 15, 5, 4, 'entrance');
-      if (isElevator) addRoom(1, 15, 4, 4, 'elevator');
+      addRoom(11, 23, 9, 7, 'entrance');
+      if (isElevator) addRoom(1, 23, 7, 7, 'elevator');
       let target = 6;
-      if (type === 'boss') { addRoom(6, 1, 7, 6, 'boss'); target = 6; }
-      else if (type === 'rest') { addRoom(7, 8, 5, 4, 'spring'); addRoom(7, 1, 5, 4, 'goal'); target = 6; }
+      if (type === 'boss') { addRoom(9, 1, 13, 11, 'boss'); target = 6; }
+      else if (type === 'rest') { addRoom(11, 13, 9, 7, 'spring'); addRoom(11, 1, 9, 7, 'goal'); target = 6; }
       else target = 8 + (f >= 11 ? 1 : 0) + (f >= 16 ? 1 : 0);
       let guard = 0;
-      while (rooms.length < target && guard++ < 400) {
-        const w = 3 + Math.floor(rng() * 3); // 3-5 cells (6-10m)
-        const h = 3 + Math.floor(rng() * 2); // 3-4 cells (6-8m)
+      while (rooms.length < target && guard++ < 1600) {
+        const w = (3 + Math.floor(rng() * 3)) * 2; // 6-10 cells (12-20m)
+        const h = (3 + Math.floor(rng() * 2)) * 2; // 6-8 cells (12-16m)
         const x = 1 + Math.floor(rng() * (GRID - 1 - w));
         const y = 1 + Math.floor(rng() * (GRID - 2 - h));
         if (!overlaps(x, y, w, h)) addRoom(x, y, w, h);
@@ -1329,7 +1348,10 @@
         }
       }
       if (seen.size < rooms.length) continue;
-      let goal = rooms[1];
+      // Cycle 403: never seed goal with the elevator room — when it
+      // was the deepest room, the treasure/goal role overwrote it and
+      // the elevator spawn vanished (Okinawa 8F).
+      let goal = rooms.find((r) => r.id !== 0 && r.role !== 'elevator') || rooms[1];
       for (const r of rooms) if (r.id !== 0 && r.role !== 'elevator' && r.depth >= goal.depth) goal = r;
       if (type === 'boss') goal = rooms.find((r) => r.role === 'boss');
       if (type === 'rest') goal = rooms.find((r) => r.role === 'goal');
@@ -1535,7 +1557,7 @@
     return {
       titleKo: '던전 탐색 지도',
       subtitleKo: `${dDef.name.shortKo} ${currentFloor}F · 탐색 ${model.exploredCount}/${model.totalCarved}`,
-      bounds: { halfX: 19, halfZ: 19 }, // cycle 396: 38m floor (was stale 26m)
+      bounds: { halfX: 31, halfZ: 31 }, // cycle 403: 62m floor
       bgColor: '#10141f',
       rects: model.cells.map((c) => ({
         x: cellCX(c.gx), z: cellCX(c.gy), w: TILE, d: TILE,
@@ -2144,7 +2166,7 @@
     roomGroup.add(holder);
     const labelEl = makeLabel(
       'world-marker interactive-marker shop-door-badge',
-      `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">言霊の祠</span><span class="nb-title">${claimed ? '오늘의 축복 완료' : '퀴즈 축복 · HP 회복'}</span>`
+      `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">언령 제단 言霊の祠</span><span class="nb-title">${claimed ? '오늘의 축복 완료' : '퀴즈 1문제 · HP 30% 회복 + 보상'}</span>`
     );
     labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
@@ -2514,8 +2536,8 @@
     const rotBy = currentFloor % baseSet.length;
     const set = baseSet.slice(rotBy).concat(baseSet.slice(0, rotBy));
     const placements = [];
-    const perRole = { entrance: 3, elevator: 2, combat: 7, event: 5, trap: 4, reward: 4,
-      treasure: 5, goal: 5, boss: 6, spring: 4 };
+    const perRole = { entrance: 6, elevator: 4, combat: 14, event: 10, trap: 8, reward: 8,
+      treasure: 10, goal: 10, boss: 12, spring: 8 }; // cycle 403: rooms doubled
     for (const r of layout.rooms) {
       const want = perRole[r.role] || 3;
       let done = 0;
@@ -3051,7 +3073,7 @@
     }
 
     // 4. Spawn Breakable Glitch Ores & Shrine Pots (Stardew Mines loop!)
-    const breakCount = isBossFloor ? 6 : floorType === 'treasure' ? 18 : floorType === 'rest' ? 8 : 12 + (currentFloor % 3);
+    const breakCount = isBossFloor ? 10 : floorType === 'treasure' ? 28 : floorType === 'rest' ? 14 : 20 + (currentFloor % 3); // cycle 403
     // Cycle 296: ores cluster by room role; the ladder ore hides in the
     // goal room so exploration, not random breaking, finds the way down.
     const oreRooms = layout ? layout.rooms.filter((r) => r.role !== 'entrance' && r.role !== 'elevator')
@@ -3223,7 +3245,7 @@
         spawnDungeonMob(guardianPool[gi % guardianPool.length], spot.x, spot.z, { roomId: gr.id });
       });
     } else if (floorType !== 'rest') {
-      const mobCount = floorType === 'treasure' ? 3 : Math.min(10, 6 + Math.floor((currentFloor - 1) / 3));
+      const mobCount = floorType === 'treasure' ? 5 : Math.min(14, 9 + Math.floor((currentFloor - 1) / 3)); // cycle 403: bigger rooms
       // Floor-filter the biome pool (each def carries its floor range), then
       // shuffle so the widened pool actually rotates through spawns.
       const eligible = biome.mobs.filter((id) => {
@@ -3331,8 +3353,8 @@
   }
 
   function resolveCollision(nx, nz, radius) {
-    let x = Math.max(-17.8, Math.min(17.8, nx));
-    let z = Math.max(-17.8, Math.min(17.8, nz));
+    let x = Math.max(-29.8, Math.min(29.8, nx));
+    let z = Math.max(-29.8, Math.min(29.8, nz));
     const pr = radius == null ? 0.55 : radius;
     for (const c of colliders) {
       if (c.ref && !c.ref.alive) continue;
@@ -3377,8 +3399,8 @@
       }
     }
     return {
-      x: Math.max(-17.8, Math.min(17.8, x)),
-      z: Math.max(-17.8, Math.min(17.8, z))
+      x: Math.max(-29.8, Math.min(29.8, x)),
+      z: Math.max(-29.8, Math.min(29.8, z))
     };
   }
 
@@ -3793,7 +3815,7 @@
     if (chest && !chest.opened) {
       const d = Math.hypot(player.x - chest.x, player.z - chest.z);
       const sp = projectToScreen(new THREE.Vector3(chest.x, 1.4, chest.z));
-      chest.labelEl.style.display = sp.visible && d < 18 ? 'flex' : 'none';
+      chest.labelEl.style.display = sp.visible && d < 30 ? 'flex' : 'none';
       if (sp.visible) { chest.labelEl.style.left = sp.x + 'px'; chest.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         bestD = d;
@@ -3804,18 +3826,18 @@
     if (eventShrine && !eventShrine.used) {
       const d = Math.hypot(player.x - eventShrine.x, player.z - eventShrine.z);
       const sp = projectToScreen(new THREE.Vector3(eventShrine.x, 1.6, eventShrine.z));
-      eventShrine.labelEl.style.display = sp.visible && d < 18 ? 'flex' : 'none';
+      eventShrine.labelEl.style.display = sp.visible && d < 30 ? 'flex' : 'none';
       if (sp.visible) { eventShrine.labelEl.style.left = sp.x + 'px'; eventShrine.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         bestD = d;
-        nearest = { kind: 'dungeon_event_shrine', dungeonId: currentDungeonId, x: eventShrine.x, z: eventShrine.z, jpLabel: '祈願', subLabel: '언령 제단 퀴즈 축복' };
+        nearest = { kind: 'dungeon_event_shrine', dungeonId: currentDungeonId, x: eventShrine.x, z: eventShrine.z, jpLabel: '祈願', subLabel: '언령 제단 · 퀴즈 1문제 HP 회복' };
       }
     }
 
     if (ladder) {
       const d = Math.hypot(player.x - ladder.x, player.z - ladder.z);
       const sp = projectToScreen(new THREE.Vector3(ladder.x, 1.5, ladder.z));
-      ladder.labelEl.style.display = sp.visible && d < 18 ? 'flex' : 'none';
+      ladder.labelEl.style.display = sp.visible && d < 30 ? 'flex' : 'none';
       if (sp.visible) { ladder.labelEl.style.left = sp.x + 'px'; ladder.labelEl.style.top = sp.y + 'px'; }
       if (d < 3.4 && d < bestD) {
         const dDef = getDungeonDef(currentDungeonId);
@@ -4590,8 +4612,8 @@
         o.vy -= 14.5 * dt;
         // Cycle 396: loot physics follows the enlarged 38m floor;
         // the old +/-11.4m clamp teleported edge-room drops inward.
-        o.x = Math.max(-17.8, Math.min(17.8, o.x + o.vx * dt));
-        o.z = Math.max(-17.8, Math.min(17.8, o.z + o.vz * dt));
+        o.x = Math.max(-29.8, Math.min(29.8, o.x + o.vx * dt));
+        o.z = Math.max(-29.8, Math.min(29.8, o.z + o.vz * dt));
         o.y += o.vy * dt;
         const orbFriction = Toon.decayFactor(0.92, dt);
         o.vx *= orbFriction;

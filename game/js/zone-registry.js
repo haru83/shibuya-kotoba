@@ -246,22 +246,21 @@
         rpgRequired: true
       },
       camera: {
-        // Cycle 395 (user feedback): 13.6m at pitch 0.92 in 4-8m rooms
-        // felt cramped; floors are now 38m with 6-10m rooms, so pull
-        // back and lower the angle for a wider, less blocked view.
+        // Cycle 403 (user feedback): rooms doubled to 12-20m on 62m
+        // floors, so pull back further for a wider, less blocked view.
         mode: 'orbit',
         yaw: 0,
         pitch: 0.78,
         bossPitch: 0.7,
-        dist: 25,
-        bossDist: 28,
-        distRange: [18, 42],
+        dist: 32,
+        bossDist: 36,
+        distRange: [22, 56],
         snap: true
       },
       lighting: {
         mode: 'override',
         skyVisible: false,
-        fog: { near: 18, far: 55, color: null },
+        fog: { near: 24, far: 78, color: null },
         lights: {
           hemiIntensity: 0.5,
           dirIntensity: 0.42,

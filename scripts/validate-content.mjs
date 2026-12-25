@@ -7574,7 +7574,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 20; f++) {
       const L = D.generateLayout(f);
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: cycle 296 floor ${f} rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['9,16']); const q = [[9, 16]];
+      const seen = new Set(['15,26']); const q = [[15, 26]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
@@ -7611,7 +7611,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     || !zoneRegSrc.includes('pitch: 0.78') || !zoneRegSrc.includes('bossPitch: 0.7')) {
     fatal.push('game.js/zone-registry.js: cycle 395 dungeon camera pitch regressed');
   }
-  if (!zoneRegSrc.includes('fog: { near: 18, far: 55')
+  if (!zoneRegSrc.includes('fog: { near: 24, far: 78')
     || !gameSrc.includes('scene.fog.near = lgtPlan.fog.near')
     || !gameSrc.includes('scene.fog.far = lgtPlan.fog.far')) {
     fatal.push('game.js/zone-registry.js: cycle 395 dungeon fog regressed');
@@ -7677,14 +7677,14 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 20; f++) {
       const normal = D.spawnPosForFloor(f);
       const via = D.spawnPosForFloor(f, { viaElevator: true });
-      if (normal.room !== 'entrance' || normal.x !== 0 || normal.z !== 15) {
+      if (normal.room !== 'entrance' || normal.x !== 0 || normal.z !== 22) {
         fatal.push(`dungeon: cycle 298 floor ${f} normal spawn regressed`);
       }
       if (f % 5 === 0) {
-        if (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6) {
+        if (via.room !== 'elevator' || via.x !== -22 || via.z !== 20.6) {
           fatal.push(`dungeon: cycle 298 floor ${f} elevator spawn regressed`);
         }
-      } else if (via.room !== 'entrance' || via.x !== 0 || via.z !== 15) {
+      } else if (via.room !== 'entrance' || via.x !== 0 || via.z !== 22) {
         fatal.push(`dungeon: cycle 298 non-elevator floor ${f} should fall back to entrance spawn`);
       }
     }
@@ -7796,8 +7796,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     // Check dungeon cycle 297 invariants through the live table.
     const dng = Z.get('dungeon');
     if (dng.camera.pitch !== 0.78 || dng.camera.bossPitch !== 0.7
-      || dng.camera.dist !== 25 || dng.camera.bossDist !== 28
-      || dng.lighting.fog.near !== 18 || dng.lighting.fog.far !== 55) {
+      || dng.camera.dist !== 32 || dng.camera.bossDist !== 36
+      || dng.lighting.fog.near !== 24 || dng.lighting.fog.far !== 78) {
       fatal.push('zone-registry.js: dungeon camera/fog defaults drifted from cycle 395');
     }
     // Verify 1-call future zone registration (Harajuku contract).
@@ -8953,8 +8953,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 15; f++) {
       const L = D.generateLayout(f, 'fushimi');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: cycle 311 fushimi ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['9,16']);
-      const q = [[9, 16]];
+      const seen = new Set(['15,26']);
+      const q = [[15, 26]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -8969,7 +8969,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'fushimi');
       fuThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'fushimi', viaElevator: true });
-      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
+      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -22 || via.z !== 20.6)) {
         fatal.push(`dungeon: cycle 311 fushimi ${f}F elevator spawn invalid`);
       }
     }
@@ -9222,8 +9222,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 15; f++) {
       const L = D.generateLayout(f, 'dotonbori');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 4 dotonbori ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['9,16']);
-      const q = [[9, 16]];
+      const seen = new Set(['15,26']);
+      const q = [[15, 26]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -9238,7 +9238,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'dotonbori');
       doThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'dotonbori', viaElevator: true });
-      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
+      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -22 || via.z !== 20.6)) {
         fatal.push(`dungeon: Phase 4 dotonbori ${f}F elevator spawn invalid`);
       }
     }
@@ -9567,8 +9567,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 12; f++) {
       const L = D.generateLayout(f, 'okinawa');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 5 okinawa ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['9,16']);
-      const q = [[9, 16]];
+      const seen = new Set(['15,26']);
+      const q = [[15, 26]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -9583,7 +9583,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'okinawa');
       okThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'okinawa', viaElevator: true });
-      if ((f === 4 || f === 8 || f === 12) && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
+      if ((f === 4 || f === 8 || f === 12) && (via.room !== 'elevator' || via.x !== -22 || via.z !== 20.6)) {
         fatal.push(`dungeon: Phase 5 okinawa ${f}F elevator spawn invalid`);
       }
     }
@@ -9940,8 +9940,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 15; f++) {
       const L = D.generateLayout(f, 'sapporo');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 6 sapporo ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['9,16']);
-      const q = [[9, 16]];
+      const seen = new Set(['15,26']);
+      const q = [[15, 26]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -9956,7 +9956,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'sapporo');
       spThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'sapporo', viaElevator: true });
-      if ((f === 5 || f === 10 || f === 15) && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
+      if ((f === 5 || f === 10 || f === 15) && (via.room !== 'elevator' || via.x !== -22 || via.z !== 20.6)) {
         fatal.push(`dungeon: Phase 6 sapporo ${f}F elevator spawn invalid`);
       }
     }
@@ -10423,7 +10423,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       if (!uiSrc395.includes(token)) fatal.push(`study-ui.js: cycle 395 chest tap guard missing: ${token}`);
     }
     const dngSrc395 = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
-    for (const token of ['const GRID = 19;', 'gridSize: GRID']) {
+    for (const token of ['const GRID = 31;', 'gridSize: GRID']) {
       if (!dngSrc395.includes(token)) fatal.push(`dungeon-system.js: cycle 395 expansion missing: ${token}`);
     }
     console.log('cycle 395 dungeon expansion + chest tap guard checked');
@@ -10437,8 +10437,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'function dungeonPolyforkPlan', 'function buildDungeonPolyforkProps',
     'const polyforkPlan = dungeonPolyforkPlan(layout, currentDungeonId, currentFloor, placed);',
     'propCount += buildDungeonPolyforkProps(group, polyforkPlan); // cycle 396',
-    'bounds: { halfX: 19, halfZ: 19 }',
-    'o.x = Math.max(-17.8, Math.min(17.8, o.x + o.vx * dt));']) {
+    'bounds: { halfX: 31, halfZ: 31 }',
+    'o.x = Math.max(-29.8, Math.min(29.8, o.x + o.vx * dt));']) {
     if (!dng.includes(token)) fatal.push(`dungeon-system.js: cycle 396 dungeon Polyfork missing: ${token}`);
   }
   if (dng.includes('Math.max(-11.4')) {
@@ -10548,6 +10548,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('study-engine.js: cycle 402 menu-complete dispatch missing');
   }
   console.log('cycle 402 menu-complete VFX checked');
+}
+
+// Cycle 403: dungeon feedback — quiz ghost click, shrine gate,
+// doubled rooms, clean door wall segments.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  const dq = ui.slice(ui.indexOf('function openDungeonQuizModal'));
+  if (!dq.includes('if (e.detail !== 0 && !armed) return;')) {
+    fatal.push('study-ui.js: cycle 403 dungeon quiz ghost-click arm missing');
+  }
+  if (!game.includes("|| it.kind === 'dungeon_event_shrine') {")) {
+    fatal.push('game.js: cycle 403 shrine interact gate missing');
+  }
+  for (const token of ['const GRID = 31;', 'roomDirs.length !== 1',
+    '언령 제단 言霊の祠']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 403 missing: ${token}`);
+  }
+  console.log('cycle 403 dungeon feedback checked');
 }
 
 if (warn.length) {

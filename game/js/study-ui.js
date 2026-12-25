@@ -2128,6 +2128,7 @@
 
       const q = questions[idx];
       locked = false;
+      const stepOpenedAt = performance.now();
       // Cycle 9 codex: a vocab quiz prompt counts as meeting the word.
       if (q.word && Study.markSeenWords) Study.markSeenWords(q.srsWord || q.word);
       levelTestBody.innerHTML = `
@@ -6998,7 +6999,21 @@
       `;
       let locked = false;
       encounterBody.querySelectorAll('.dq-opt').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        // Cycle 403 (user feedback): the 450ms guard existed but was
+        // wired into the level test, not this modal, so the chest
+        // label's pointerdown opened the quiz and the same tap's
+        // click auto-selected the option under the finger. An option
+        // now only counts when its own fresh pointerdown armed it
+        // after the opening window — a held opening tap can never
+        // select, however long it is held. Keyboard clicks
+        // (detail 0) still pass the time guard alone.
+        let armed = false;
+        btn.addEventListener('pointerdown', () => {
+          armed = quizOptionClickAllowed(stepOpenedAt, performance.now());
+        });
+        btn.addEventListener('click', (e) => {
+          if (!quizOptionClickAllowed(stepOpenedAt, performance.now())) return;
+          if (e.detail !== 0 && !armed) return;
           if (locked) return;
           locked = true;
           const ok = Number(btn.dataset.idx) === q.answerIndex;

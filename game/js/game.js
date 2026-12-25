@@ -8101,9 +8101,9 @@
   // the player while the other hand pinches.
   const pinch = { active: false, idA: null, idB: null, ax: 0, ay: 0, bx: 0, by: 0, startPinch: 0, startDist: 0, suppressId: null };
   function camDistRange() {
-    // Cycle 395: dungeon floors grew to 38m with 6-10m rooms; keep the
+    // Cycle 403: rooms doubled again (12-20m, 62m floors); keep the
     // camera far/high enough that walls stop filling the view.
-    if (state.mode === 'dungeon') return [18, 42];
+    if (state.mode === 'dungeon') return [22, 56];
     const def = getZoneDef(state.mode);
     if (def && def.camera && Array.isArray(def.camera.distRange)) {
       return def.camera.distRange;
@@ -9041,11 +9041,16 @@
     } else if (it.kind === 'dungeon_exit') {
       x = it.x; z = it.z; radius = 4.4; modes = ['dungeon']; name = '지상 귀환 출구';
     } else if (it.kind === 'dungeon_ladder' || it.kind === 'dungeon_chest'
-      || it.kind === 'dungeon_elevator' || it.kind === 'dungeon_heal') {
+      || it.kind === 'dungeon_elevator' || it.kind === 'dungeon_heal'
+      || it.kind === 'dungeon_event_shrine') {
+      // Cycle 403 (user feedback): the shrine kind was missing here,
+      // so it fell into the generic world-only branch below and every
+      // shrine tap in a dungeon was silently rejected.
       x = it.x; z = it.z; radius = 4.6; modes = ['dungeon'];
       name = it.kind === 'dungeon_ladder' ? '다음 층 사다리'
         : it.kind === 'dungeon_chest' ? '보물상자'
-        : it.kind === 'dungeon_elevator' ? '엘리베이터' : '휴식의 샘';
+        : it.kind === 'dungeon_elevator' ? '엘리베이터'
+        : it.kind === 'dungeon_event_shrine' ? '언령 제단' : '휴식의 샘';
     } else if (it.refId && (it.type === 'keigo' || it.type === 'anime')) {
       x = it.x; z = it.z;
       const indoor = !!it.shopId;

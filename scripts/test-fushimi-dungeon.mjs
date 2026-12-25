@@ -287,8 +287,8 @@ const fuThemes = new Set();
 for (let f = 1; f <= 15; f++) {
   const L = Dng.generateLayout(f, 'fushimi');
   assert.ok(L && L.rooms.length >= 5, `Fushimi ${f}F must have >= 5 rooms`);
-  const seen = new Set(['9,16']);
-  const q = [[9, 16]];
+  const seen = new Set(['15,26']);
+  const q = [[15, 26]];
   while (q.length) {
     const [x, y] = q.pop();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -335,11 +335,11 @@ for (let f = 1; f <= 15; f++) {
   const via = Dng.spawnPosForFloor(f, { dungeonId: 'fushimi', viaElevator: true });
   assert.equal(normal.room, 'entrance');
   assert.equal(normal.x, 0);
-  assert.equal(normal.z, 15);
+  assert.equal(normal.z, 22);
   if (f % 5 === 0) {
     assert.equal(via.room, 'elevator', `Fushimi ${f}F viaElevator spawns in elevator room`);
-    assert.equal(via.x, -13);
-    assert.equal(via.z, 13.6);
+    assert.equal(via.x, -22);
+    assert.equal(via.z, 20.6);
   } else {
     assert.equal(via.room, 'entrance', `Fushimi non-elevator ${f}F falls back to entrance`);
   }
@@ -395,10 +395,10 @@ assert.ok(instCount + meshCount <= 120, `Fushimi 1F stays well inside draw-call 
 const infoFu15 = Dng.enterFloor(dngGroup, fxLayer, 15, { dungeonId: 'fushimi', viaElevator: true });
 assert.equal(infoFu15.isBossFloor, true);
 assert.equal(infoFu15.spawnRoom, 'elevator');
-assert.equal(infoFu15.spawnPos.x, -13);
-assert.equal(infoFu15.spawnPos.z, 13.6);
+assert.equal(infoFu15.spawnPos.x, -22);
+assert.equal(infoFu15.spawnPos.z, 20.6);
 assert.equal(infoFu15.biome.id, 'fushimi_sanctum');
-const upd15 = Dng.update(0.016, 1.0, { x: -13, z: 13.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
+const upd15 = Dng.update(0.016, 1.0, { x: -22, z: 20.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
 assert.ok(upd15.boss && upd15.boss.mobId === 'inari_kitsune', 'Fushimi 15F spawns Fox Deity boss');
 
 // Switch back to Shibuya 10F via elevator
@@ -407,7 +407,7 @@ assert.equal(Dng.getActiveDungeonId(), 'shibuya');
 assert.equal(infoSh10.floor, 10);
 assert.equal(infoSh10.isBossFloor, true);
 assert.equal(infoSh10.spawnRoom, 'elevator');
-const upd10 = Dng.update(0.016, 1.0, { x: -13, z: 13.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
+const upd10 = Dng.update(0.016, 1.0, { x: -22, z: 20.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
 assert.ok(upd10.boss && upd10.boss.mobId === 'tengu', 'Shibuya 10F still spawns Tengu boss');
 
 Dng.clear(dngGroup);

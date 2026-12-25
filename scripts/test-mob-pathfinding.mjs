@@ -29,7 +29,8 @@ ok(D.findPathCells(grid, G, 2, 0, 4, 0) === null, 'solid start null');
 const solidTarget = D.findPathCells(grid, G, 0, 0, 2, 0);
 ok(Array.isArray(solidTarget) && solidTarget.length > 0, 'solid target -> nearest walkable');
 // Leash: regular mobs give up far away, boss/golden never.
-ok(D.leashDecision(false, false, 18) === true, 'regular leashes');
+ok(D.leashDecision(false, false, 27) === true, 'regular leashes (cycle 403: 26m)');
+ok(D.leashDecision(false, false, 18) === false, 'inside doubled room keeps aggro');
 ok(D.leashDecision(false, false, 10) === false, 'near keeps aggro');
 ok(D.leashDecision(true, false, 99) === false, 'boss never leashes');
 ok(D.leashDecision(false, true, 99) === false, 'golden never leashes');

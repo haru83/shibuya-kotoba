@@ -45,7 +45,7 @@ for (const d of D.listDungeons()) {
     model = D.dungeonMinimapModel(layout, explored, { x: goal.wx, z: goal.wz });
     assert.ok(model.markers.some((m) => m.x === goal.wx && m.z === goal.wz),
       `${d.id} ${floor}F goal marker appears after entry`);
-    assert.equal(model.playerCell.gx, Math.round(goal.wx / 2) + 9, 'player cell x');
+    assert.equal(model.playerCell.gx, Math.round(goal.wx / 2) + 15, 'player cell x');
     // Walking every room centre eventually reveals the whole carved floor.
     for (const room of layout.rooms) {
       D.revealExploredCells(layout, explored, room.wx, room.wz);
@@ -53,7 +53,7 @@ for (const d of D.listDungeons()) {
     // Corridor middles: reveal from every carved cell centre too.
     for (let y = 0; y < layout.gridSize; y++) for (let x = 0; x < layout.gridSize; x++) {
       if (layout.grid[y * layout.gridSize + x]) {
-        D.revealExploredCells(layout, explored, (x - 9) * 2, (y - 9) * 2);
+        D.revealExploredCells(layout, explored, (x - 15) * 2, (y - 15) * 2);
       }
     }
     model = D.dungeonMinimapModel(layout, explored, spawn);
