@@ -4213,6 +4213,49 @@
     spawnStreakVfx(plan);
   });
 
+  // Cycle 402: shop menu completion VFX. Collecting all 12 menu
+  // words at a shop (one-time ¥500 + XP) was toast/sound only inside
+  // the board dialog, unlike stamp/dex/affinity celebrations. Warm
+  // amber deepening per completed shop; every 5th shop (5/10/15 of
+  // 15) is grand (gold + arrow rain). Queues while a dialog or the
+  // phone modal is open and plays at the player on close.
+  function menuCompleteVfxPlan(detail) {
+    const completed = Math.floor(Number(detail && detail.completed) || 0);
+    if (completed < 1) return { show: false, completed, arrowRain: false };
+    const grand = completed % 5 === 0;
+    return {
+      show: true, completed, grand,
+      color: grand ? '#e9b44c' : ['#ffd166', '#f4a261', '#e76f51'][Math.min(2, Math.floor((completed - 1) / 5))],
+      circleSize: Math.min(4.4, 3.4 + completed * 0.07),
+      roseSize: Math.min(1.35, 1.05 + completed * 0.02),
+      arrowRain: grand
+    };
+  }
+  let pendingMenuCompleteVfx = null;
+  function spawnMenuCompleteVfx(plan) { spawnMomentVfx(plan, 'menu-complete'); }
+  function flushMenuCompleteVfx() {
+    if (!pendingMenuCompleteVfx) return;
+    const queued = pendingMenuCompleteVfx;
+    pendingMenuCompleteVfx = null;
+    spawnMenuCompleteVfx(queued);
+  }
+  window.addEventListener('kotoba:menu-complete', (e) => {
+    const plan = menuCompleteVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingMenuCompleteVfx = plan;
+      if (dlg && !dlg.__menuCompleteVfxHook) {
+        dlg.__menuCompleteVfxHook = true;
+        dlg.addEventListener('close', flushMenuCompleteVfx);
+      }
+      return;
+    }
+    spawnMenuCompleteVfx(plan);
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7898,6 +7941,7 @@
     flushSocialVfx();
     flushNgPlusVfx();
     flushStreakVfx();
+    flushMenuCompleteVfx();
   }
 
   function openPhone(tab) {
@@ -12545,6 +12589,7 @@
     _socialVfxPlan: socialVfxPlan,
     _ngPlusVfxPlan: ngPlusVfxPlan,
     _streakVfxPlan: streakVfxPlan,
+    _menuCompleteVfxPlan: menuCompleteVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

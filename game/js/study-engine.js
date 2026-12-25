@@ -4434,6 +4434,16 @@
     saveProfile();
     awardReward({ yen: 500, xp: 10 });
     addNpcAffinity(shopId, 5); // cycle 20: menu mastery impresses the rep
+    // Cycle 402: one event from the single claim path so the menu
+    // completion celebration cannot drift per caller. Count is the
+    // number of shops whose menu reward has been claimed (max 15).
+    try {
+      const completed = Object.values(profile.shopRegular)
+        .filter((entry) => isPlainObject(entry) && entry.menuRewarded).length;
+      window.dispatchEvent(new CustomEvent('kotoba:menu-complete', {
+        detail: { shopId, completed }
+      }));
+    } catch (err) { /* celebration is cosmetic */ }
     return true;
   }
 

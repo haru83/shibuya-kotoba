@@ -10533,6 +10533,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 401 streak VFX checked');
 }
 
+// Cycle 402: shop menu completion VFX.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const token of [
+    'function menuCompleteVfxPlan(detail)',
+    "window.addEventListener('kotoba:menu-complete'",
+    'pendingMenuCompleteVfx = plan',
+    'flushMenuCompleteVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 402 menu-complete VFX missing: ${token}`);
+  }
+  if (!engine.includes("new CustomEvent('kotoba:menu-complete'")) {
+    fatal.push('study-engine.js: cycle 402 menu-complete dispatch missing');
+  }
+  console.log('cycle 402 menu-complete VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
