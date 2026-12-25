@@ -4311,7 +4311,21 @@
       { ax: 55.2, az: -40, bx: 55.2, bz: -33, outfit: 0x84cc16, hair: 0x1f1924, speed: 1.2 },
       { ax: -55.2, az: -33, bx: -55.2, bz: -40, outfit: 0x9333ea, hair: 0x292524, speed: 1.22 },
       { ax: 18, az: 31, bx: 34, bz: 31, outfit: 0x14b8a6, hair: 0x1c1917, speed: 1.26 },
-      { ax: -34, az: 31, bx: -18, bz: 31, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.24 }
+      { ax: -34, az: 31, bx: -18, bz: 31, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.24 },
+      // Cycle 545 (G2/G3): Osaka again had the fewest village
+      // pedestrians (36 vs 37-41 elsewhere). Painted-ground audit:
+      // north canal-bank promenade corners were 11.0m (west) and
+      // 7.0m (east/centre) from the nearest route, tower/Sankaku
+      // plaza inner edges 5.8m, north-plaza canal edges 5.9m. Six
+      // lanes reuse the instanced pools, so draw calls are unchanged.
+      // Lanes clear the backdrop towers/signs, tower box, Sankaku
+      // stage, Hozenji statue, stalls, benches and Polyfork props.
+      { ax: -19, az: -43, bx: -7, bz: -43, outfit: 0xff4d8d, hair: 0x1c1917, speed: 1.22 },
+      { ax: 7, az: -43, bx: 19, bz: -43, outfit: 0x00d2c8, hair: 0x292524, speed: 1.24 },
+      { ax: 43, az: 30.4, bx: 50, bz: 30.4, outfit: 0xf59e0b, hair: 0x3b271c, speed: 1.2 },
+      { ax: -50, az: 30.4, bx: -43, bz: 30.4, outfit: 0xec4899, hair: 0x7e22ce, speed: 1.22 },
+      { ax: 43, az: -32.4, bx: 52, bz: -32.4, outfit: 0x14b8a6, hair: 0x1f1924, speed: 1.2 },
+      { ax: -52, az: -32.4, bx: -43, bz: -32.4, outfit: 0xff7a2f, hair: 0x292524, speed: 1.22 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

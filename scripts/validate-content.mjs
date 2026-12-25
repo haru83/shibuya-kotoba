@@ -11546,6 +11546,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 544 kyoto edge peds checked');
 }
 
+// Cycle 545: Osaka canal-bank/plaza-inner/north-canal edge peds (36 -> 42).
+{
+  const osaka = readFileSync(join(root, 'game/js/osaka-system.js'), 'utf8');
+  for (const token of ['ax: -19, az: -43', 'ax: 7, az: -43',
+    'ax: 43, az: 30.4', 'ax: -50, az: 30.4', 'ax: 43, az: -32.4',
+    'ax: -52, az: -32.4']) {
+    if (!osaka.includes(token)) fatal.push(`osaka-system.js: cycle 545 edge lane missing: ${token}`);
+  }
+  console.log('cycle 545 osaka edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
