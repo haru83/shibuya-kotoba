@@ -5059,6 +5059,66 @@
     }
     spawnOmikujiDrawVfx(plan);
   });
+  /*EMA-HUNG-VFX-CORE-START*/
+  function emaHungVfxPlan(detail) {
+    const d = detail || {};
+    if (!d.hung) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const total = Math.max(0, Math.floor(Number(d.totalHung) || 0));
+    const first = total === 1;
+    const milestone = total > 0 && total % 10 === 0;
+    const grand = milestone;
+    return {
+      show: true, total, first, milestone, grand,
+      color: grand ? '#e9b44c' : (first ? '#ff8fab' : '#f0a868'),
+      circleSize: grand ? 6.0 : (first ? 5.0 : 4.2),
+      roseSize: grand ? 1.9 : (first ? 1.5 : 1.25),
+      arrowRain: grand,
+      bursts: grand ? 4 : (first ? 3 : 2)
+    };
+  }
+  /*EMA-HUNG-VFX-CORE-END*/
+  // Cycle 471: hanging an ema wish at Meiji Jingu was a reward blip
+  // inside the shrine dialog, unlike the omikuji draw (470). Warm
+  // amber circle + rose, first ema sakura stronger, every-10 rack
+  // milestone grand gold + arrow rain, plaque-knock applause,
+  // haptic, floating label; queued until the shrine dialog closes.
+  // Validation/rate-limit failures never dispatch, so they stay quiet.
+  let pendingEmaHungVfx = null;
+  function spawnEmaHungVfx(plan) {
+    spawnMomentVfx(plan, 'ema-hung');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'ema-hung-' + i), i * 380);
+    }
+    if (Sound.emaHung) Sound.emaHung(plan.grand);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '\uc18c\uc6d0 \uc131\ucde8!', 'crit');
+  }
+  function flushEmaHungVfx() {
+    if (!pendingEmaHungVfx) return;
+    const queued = pendingEmaHungVfx;
+    pendingEmaHungVfx = null;
+    spawnEmaHungVfx(queued);
+  }
+  window.addEventListener('kotoba:ema-hung', (e) => {
+    const plan = emaHungVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingEmaHungVfx = plan;
+      if (dlg && !dlg.__emaHungVfxHook) {
+        dlg.__emaHungVfxHook = true;
+        dlg.addEventListener('close', flushEmaHungVfx);
+      }
+      return;
+    }
+    spawnEmaHungVfx(plan);
+  });
   /*ARENA-CLEAR-VFX-CORE-START*/
   function arenaClearVfxPlan(detail) {
     const d = detail || {};

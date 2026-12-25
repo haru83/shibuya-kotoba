@@ -1192,6 +1192,37 @@
     [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*EMA-HUNG-CORE-START*/
+  function emaHungPlan(grand) {
+    return grand
+      ? { knocks: 5, bells: 6, notes: 9, claps: 20, durationMs: 1600, grand: true }
+      : { knocks: 4, bells: 4, notes: 7, claps: 12, durationMs: 1200, grand: false };
+  }
+  /*EMA-HUNG-CORE-END*/
+  // Cycle 471: ema wish-hanging celebration. Wooden plaque knocks +
+  // suzu bells + bright arpeggio + crowd applause, grand for rack
+  // milestones. No asset.
+  function emaHungSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = emaHungPlan(grand);
+    for (let i = 0; i < plan.knocks; i++) {
+      noiseBurst(i * 120, 700 + i * 140, 0.12, 45);
+      setTimeout(() => tone(392 + i * 49, 330 + i * 49, 0.14, 'triangle', 0.1), i * 120);
+    }
+    for (let i = 0; i < plan.bells; i++) {
+      setTimeout(() => tone(2093 + (i % 3) * 523, 2093 + (i % 3) * 523, 0.34, 'sine', 0.08), 300 + i * 130);
+    }
+    const scale = [587, 740, 880, 1175, 1480, 1760, 2349, 2960, 3520];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 380 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 460 + (plan.durationMs - 580) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*ARENA-CLEAR-CORE-START*/
   function arenaClearPlan(grand) {
     return grand
@@ -1524,6 +1555,8 @@
     petFeed: petFeedSound,
     _omikujiDrawPlan: omikujiDrawPlan,
     omikujiDraw: omikujiDrawSound,
+    _emaHungPlan: emaHungPlan,
+    emaHung: emaHungSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,

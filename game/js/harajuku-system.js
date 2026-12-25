@@ -2572,7 +2572,11 @@
         return;
       }
 
-      if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
+      // Cycle 471: celebrate the hung ema (queued VFX + applause on
+      // dialog close); validation/rate-limit failures returned above.
+      window.dispatchEvent(new CustomEvent('kotoba:ema-hung', {
+        detail: { hung: true, totalHung: res.totalHung }
+      }));
       if (/[\u3040-\u30ff\u3400-\u9fff]/.test(res.entry.text)) {
         speakJapanese(res.entry.text, null);
       }
