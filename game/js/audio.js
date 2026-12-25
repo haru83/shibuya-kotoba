@@ -967,6 +967,35 @@
     [880, 1175, 1480, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*GEAR-ACQUIRED-CORE-START*/
+  function gearAcquiredPlan(tier) {
+    const t = Math.max(1, Math.min(4, Math.floor(Number(tier) || 1)));
+    const grand = t >= 3;
+    return grand
+      ? { tier: t, notes: 9, claps: t >= 4 ? 24 : 18, durationMs: t >= 4 ? 1600 : 1400, grand: true }
+      : { tier: t, notes: t >= 2 ? 8 : 7, claps: t >= 2 ? 14 : 10, durationMs: t >= 2 ? 1200 : 1050, grand: false };
+  }
+  /*GEAR-ACQUIRED-CORE-END*/
+  // Cycle 426: first-time gear/costume acquisition. Shop-register
+  // chime + sparkle arpeggio + crowd applause, scaled by rarity.
+  // No asset; respects enabled/hidden/sfx like other celebrations.
+  function gearAcquiredSound(tier) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = gearAcquiredPlan(tier);
+    noiseBurst(0, 2900, 0.16, 45);
+    tone(1568, 2093, 0.18, 'triangle', 0.12);
+    setTimeout(() => tone(2093, 2637, 0.22, 'triangle', 0.11), 90);
+    const scale = [784, 988, 1175, 1568, 1976, 2349, 3136, 3951, 4699];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 170 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 240 + (plan.durationMs - 360) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -1018,6 +1047,8 @@
     reviewSessionComplete: reviewSessionCompleteSound,
     _weaponForgedPlan: weaponForgedPlan,
     weaponForged: weaponForgedSound,
+    _gearAcquiredPlan: gearAcquiredPlan,
+    gearAcquired: gearAcquiredSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

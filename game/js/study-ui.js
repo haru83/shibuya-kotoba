@@ -6798,7 +6798,7 @@
               Sound.ui();
             } else {
               const res = Study.buyAvatarGear(id);
-              if (res.ok) Sound.levelUp(); else Sound.hit();
+              if (!res.ok) Sound.hit(); // cycle 426: success celebration queues for dialog close
               toast(res.msg);
             }
             if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
@@ -6814,7 +6814,7 @@
               Sound.ui();
             } else {
               const res = Study.buyWardrobeItem(id, act === 'buy-yen' ? 'yen' : 'stamp');
-              if (res.ok) Sound.levelUp(); else Sound.hit();
+              if (!res.ok) Sound.hit(); // cycle 426: success celebration queues for dialog close
               toast(res.msg);
             }
             if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();

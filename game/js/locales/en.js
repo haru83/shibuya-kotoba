@@ -4085,6 +4085,8 @@ window.KotobaLocales.en = {
 "온보딩 완료! 단어 수집·대화·전투를 익혔어요. 이제 첫 퀘스트로!": "Onboarding complete! You've learned word collecting, conversation, and battle. Now for your first Quest!",
 "복습 세션 완료!": "Review session complete!",
 "제련 성공!": "Forge success!",
+"새 장비 획득!": "New gear acquired!",
+"새 코스튬 획득!": "New costume acquired!",
 "던전 전용": "Dungeon only",
 "위 계단": "Stairs up",
 "아래 계단": "Stairs down",

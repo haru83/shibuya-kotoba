@@ -4583,6 +4583,74 @@
     }
     spawnWeaponForgedVfx(plan);
   });
+  /*GEAR-ACQUIRED-VFX-CORE-START*/
+  function gearAcquiredVfxPlan(detail) {
+    const d = detail || {};
+    if (d.kind !== 'avatar' && d.kind !== 'costume') {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const tiers = { common: 1, rare: 2, epic: 3, legendary: 4 };
+    const tier = tiers[d.rarity] || 0;
+    if (!tier) return { show: false, arrowRain: false, bursts: 0 };
+    const grand = tier >= 3;
+    return {
+      show: true, kind: d.kind, rarity: d.rarity, tier, grand,
+      count: Math.max(1, Math.floor(Number(d.count) || 1)),
+      color: ['#4cc9f0', '#4dabf7', '#b197fc', '#e9b44c'][tier - 1],
+      circleSize: 4.2 + tier * 0.35,
+      roseSize: 1.2 + tier * 0.13,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*GEAR-ACQUIRED-VFX-CORE-END*/
+  // Cycle 426: first-time avatar gear / pet costume purchases were
+  // toast + levelUp blip inside the shop dialog, despite costing up
+  // to ¥15,000 or 26 stamps and permanently expanding the collection.
+  // Rarity-coloured circle + rose (epic/legendary grand + arrow
+  // rain), register applause, haptic and floating label. Several
+  // purchases before closing aggregate into the highest rarity.
+  let pendingGearAcquiredVfx = null;
+  function spawnGearAcquiredVfx(plan) {
+    spawnMomentVfx(plan, 'gear-acquired');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'gear-acquired-' + i), i * 380);
+    }
+    if (Sound.gearAcquired) Sound.gearAcquired(plan.tier);
+    else Sound.levelUp();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      plan.kind === 'costume' ? '새 코스튬 획득!' : '새 장비 획득!', 'crit');
+  }
+  function flushGearAcquiredVfx() {
+    if (!pendingGearAcquiredVfx) return;
+    const queued = pendingGearAcquiredVfx;
+    pendingGearAcquiredVfx = null;
+    spawnGearAcquiredVfx(queued);
+  }
+  window.addEventListener('kotoba:gear-acquired', (e) => {
+    const plan = gearAcquiredVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      if (pendingGearAcquiredVfx) {
+        plan.count += pendingGearAcquiredVfx.count;
+        if (pendingGearAcquiredVfx.tier > plan.tier) {
+          const count = plan.count;
+          Object.assign(plan, pendingGearAcquiredVfx, { count });
+        }
+      }
+      pendingGearAcquiredVfx = plan;
+      if (dlg && !dlg.__gearAcquiredVfxHook) {
+        dlg.__gearAcquiredVfxHook = true;
+        dlg.addEventListener('close', flushGearAcquiredVfx);
+      }
+      return;
+    }
+    spawnGearAcquiredVfx(plan);
+  });
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -8296,6 +8364,7 @@
     flushDungeonRewardVfx();
     flushReviewSessionVfx();
     flushWeaponForgedVfx();
+    flushGearAcquiredVfx();
   }
 
   function openPhone(tab) {

@@ -8963,6 +8963,16 @@
     return slot === 'weapon' ? 'weapon' : 'clothing';
   }
 
+  // Cycle 426: a first-time avatar-gear / pet-costume purchase is a
+  // collection milestone, not a routine consumable buy. Dispatch
+  // only after ownership is saved; equip toggles stay quiet and
+  // premium gear remains unbuyable (no sale path is added here).
+  function dispatchGearAcquired(detail) {
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:gear-acquired', { detail }));
+    } catch (e) { /* non-browser */ }
+  }
+
   function buyWardrobeItem(itemId, currency) {
     const gate = requireShopCategory('clothing');
     if (!gate.ok) return gate;
@@ -8984,6 +8994,12 @@
     profile.wardrobe.equipped[item.slot] = itemId;
     profile.wardrobe.activeItemId = itemId;
     saveProfile();
+    dispatchGearAcquired({
+      kind: 'costume', itemId, name: item.name,
+      rarity: item.isRare ? 'epic' : 'common',
+      currency: currency === 'yen' ? 'yen' : 'stamp',
+      cost: currency === 'yen' ? item.yenCost : item.stampCost
+    });
     return { ok: true, msg: `${item.name} 구매 및 착용 완료!`, item };
   }
 
@@ -9027,7 +9043,18 @@
     const gate = requireShopCategory(getGearShopCategory(it || itemId));
     if (!gate.ok) return gate;
     const res = window.KotobaAvatarGear.buyGear(profile, itemId);
-    if (res.ok) { saveProfile(); notifyAvatarGear(); }
+    if (res.ok) {
+      saveProfile();
+      notifyAvatarGear();
+      const bought = res.item || it || {};
+      const acquire = bought.acquire || {};
+      dispatchGearAcquired({
+        kind: 'avatar', itemId, name: bought.name || '',
+        rarity: bought.rarity || 'common',
+        currency: acquire.type === 'stamp' ? 'stamp' : 'yen',
+        cost: acquire.type === 'stamp' ? acquire.stamps : acquire.yen
+      });
+    }
     return res;
   }
   function toggleAvatarGear(itemId) {
