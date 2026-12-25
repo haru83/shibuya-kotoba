@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generate Okinawa Kokusai-dori & Emerald Beach village voice MP3s
- * (18 pedestrian lines + 4 bump lines + 8 custom lessons x 3 turns +
- * 1 Airport Counter flight ticket unlock quest lesson x 4 turns = 50 lines)
+ * (18 pedestrian lines + 4 bump lines + 11 custom lessons x 3 turns +
+ * 1 Airport Counter flight ticket unlock quest lesson x 4 turns = 59 lines)
  * via Gemini TTS.
  *
  * Lines are parsed dynamically from game/js/okinawa-system.js (no hardcoded

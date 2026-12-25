@@ -1678,6 +1678,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 374 polyfork/vfx wider application checked');
 }
 
+// Cycle 375 (user feedback): Okinawa Tsuboya pottery street east expansion.
+{
+  const ok = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
+  for (const token of ['PLAY_MAX_X = 56', 'buildTsuboyaDistrict(group, grad)',
+    'ok_lesson_yachimun_kiln', 'ok_lesson_sakaemachi_alley', 'ok_lesson_shisa_monster',
+    '壺屋']) {
+    if (!ok.includes(token)) fatal.push(`okinawa-system.js: cycle 375 expansion missing: ${token}`);
+  }
+  console.log('cycle 375 okinawa expansion checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {
@@ -9335,12 +9346,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const kyMeta = Ky.getMetadata();
     const osMeta = Os.getMetadata();
 
-    if (meta.npcs.length !== 12) {
-      fatal.push(`okinawa-system.js: Phase 5 expected 12 NPCs, got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 15) {
+      fatal.push(`okinawa-system.js: expected 15 NPCs (cycle 375 Tsuboya), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
-    if (cCount !== 8) {
-      fatal.push(`okinawa-system.js: Phase 5 expected 8 dedicated Okinawa NPC lessons, got ${cCount}`);
+    if (cCount !== 11) {
+      fatal.push(`okinawa-system.js: expected 11 dedicated Okinawa NPC lessons, got ${cCount}`);
     }
     for (const npc of meta.npcs) {
       if (npc.grade === 'B') {
@@ -9513,7 +9524,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
 
-    // Okinawa voice audio wiring guard (50 lines: 18 ped + 4 bump + 24 custom lesson turns +
+    // Okinawa voice audio wiring guard (59 lines: 18 ped + 4 bump + 33 custom lesson turns +
     // 4 Airport Counter flight unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
     let okAudioTotal = 0;
     let okAudioLinked = 0;
@@ -9569,8 +9580,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (fq) {
       checkOkLessonAudio(fq, 'Airport flight quest lesson');
     }
-    if (okAudioTotal !== 50) {
-      fatal.push(`okinawa-system.js: expected 50 Okinawa voice lines (18 ped + 4 bump + 24 lesson turns + 4 Airport flight turns), got ${okAudioTotal}`);
+    if (okAudioTotal !== 59) {
+      fatal.push(`okinawa-system.js: expected 59 Okinawa voice lines (18 ped + 4 bump + 33 lesson turns + 4 Airport flight turns), got ${okAudioTotal}`);
     }
     console.log(`okinawa voices: ${okAudioLinked}/${okAudioTotal} audio links checked (${okAudioLinked - okMissingFiles.length}/${okAudioTotal} MP3s on disk)`);
   } catch (e) {

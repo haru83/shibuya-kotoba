@@ -11,7 +11,9 @@
 //   - Coral pink / sea turquoise / warm sand palette (distinct from all earlier zones)
 //   - Shop category compliance (cycle 305): food shops (ok_soba_shop / ok_taco_rice_shop)
 //     for food buffs, ok_market_shop for items/craft/sell, ok_kariyushi_shop for clothing
-//   - 12 Okinawa NPCs (8 dedicated lessons: travel expressions, food ordering, market
+//   - Cycle 375: east Tsuboya yachimun pottery street (noborigama kiln
+//     plaza, Sakaemachi-motif market stalls, giant shisa) — playable x to 56
+//   - 15 Okinawa NPCs (11 dedicated lessons: travel expressions, food ordering, market
 //     bargaining, diving safety, Okinawa dialect greetings taste はいさい/めんそーれ/
 //     にふぇーでーびる + standard Japanese contrast quizzes; 4 role-matched keigo lessons)
 //   - 18 Okinawa-only pedestrian lines + 4 bump lines (zero overlap with all earlier zones)
@@ -24,10 +26,10 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  const WORLD_HALF_X = 54;
+  const WORLD_HALF_X = 70; // cycle 375: Tsuboya east expansion
   const WORLD_HALF_Z = 76;
   const PLAY_MIN_X = -26;
-  const PLAY_MAX_X = 26;
+  const PLAY_MAX_X = 56; // cycle 375
   const PLAY_MIN_Z = -46;
   const PLAY_MAX_Z = 50;
 
@@ -62,6 +64,8 @@
   const MAKISHI_MARKET_POS = { x: -22.5, z: 2 };
   const BEACH_PIER_POS = { x: 0, z: -40 };
   const GLASS_BOAT_POS = { x: -13.5, z: -44 };
+  const TSUBOYA_POS = { x: 41, z: 4 };
+  const NOBORIGAMA_POS = { x: 50, z: 35 };
 
   // Shop counter positions (cycle 305 physical shop commerce)
   const SOBA_COUNTER_POS = { x: -5.8, z: 17.0 };
@@ -761,10 +765,175 @@
           explanation: '오키나와 말 「なんくるないさ」는 표준어 「なんとかなるさ(어떻게든 잘 될 거야)」에 해당합니다.\n주요 단어\n・なんくるないさ: 다 잘 될 거야 (표준어: なんとかなるさ)\n・透明度(とうめいど): 투명도\n・記念写真(きねんしゃしん): 기념사진'
         }
       ]
+    },
+    ok_lesson_yachimun_kiln: {
+      id: 'ok_lesson_yachimun_kiln',
+      completionKind: 'zoneLessons',
+      title: '츠보야 도자기 거리: 오키나와 말 「あちさん」과 야치문',
+      category: 'hospitality',
+      level: 2,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_yachimun_kiln_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_yachimun_kiln_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_yachimun_kiln_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '도자기 장인',
+          text: 'はいさい！壺屋の登り窯だよ。窯の中はあちさん、あちさん！',
+          pronunciation: 'はいさい！つぼやののぼりがまだよ。かまのなかはあちさん、あちさん！',
+          translation: '하이사이! 츠보야의 오름가마예요. 가마 안은 뜨거워요, 뜨거워!'
+        },
+        {
+          speaker: '여행객',
+          text: 'やちむんはどうやって作りますか？',
+          pronunciation: 'やちむんはどうやってつくりますか？',
+          translation: '야치문(도자기)은 어떻게 만드나요?'
+        },
+        {
+          speaker: '도자기 장인',
+          text: '土をこねて、形を作って、窯で焼くんだ。焼き上がりが楽しみだね！',
+          pronunciation: 'つちをこねて、かたちをつくって、かまでやくんだ。やきあがりがたのしみだね！',
+          translation: '흙을 반죽해서 모양을 만들고 가마에서 구워요. 구워져 나오는 게 기대돼요!'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '오키나와 말 vs 표준어: あちさん = 熱い',
+          explanation: '「あちさん」은 오키나와 말로 표준어 「熱い(뜨겁다)」에 해당합니다. 가마 앞처럼 뜨거운 곳에서 자주 씁니다.'
+        },
+        {
+          rule: 'やちむん (오키나와 말)',
+          explanation: '「やちむん」은 오키나와 말로 「焼き物(도자기)」를 뜻하며, 츠보야는 도자기 거리로 유명합니다.'
+        }
+      ],
+      vocab: [
+        { word: '登り窯', reading: 'のぼりがま', meaning: '오름가마 (비탈에 만든 도자기 가마)' },
+        { word: '窯', reading: 'かま', meaning: '가마' },
+        { word: '焼く', reading: 'やく', meaning: '굽다' }
+      ],
+      quiz: [
+        {
+          question: '[표준어 대조] 장인이 말한 오키나와 말 「あちさん」과 같은 뜻의 표준어는?',
+          options: ['熱い', '寒い', '甘い', '重い'],
+          answer: '熱い',
+          explanation: '오키나와 말 「あちさん」은 표준어 「熱い(뜨겁다)」에 해당합니다.\n주요 단어\n・あちさん: 뜨겁다 (표준어: 熱い)\n・登り窯(のぼりがま): 오름가마\n・焼く(やく): 굽다'
+        }
+      ]
+    },
+    ok_lesson_sakaemachi_alley: {
+      id: 'ok_lesson_sakaemachi_alley',
+      completionKind: 'zoneLessons',
+      title: '사카에마치 시장 골목: 오키나와 말 「まーさん」',
+      category: 'hospitality',
+      level: 2,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_sakaemachi_alley_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_sakaemachi_alley_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_sakaemachi_alley_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '골목 상인',
+          text: 'いらっしゃい！栄町の横丁は、島の台所みたいな場所だよ。',
+          pronunciation: 'いらっしゃい！さかえまちのよこちょうは、しまのだいどころみたいなばしょだよ。',
+          translation: '어서 오세요! 사카에마치 골목은 섬의 부엌 같은 곳이에요.'
+        },
+        {
+          speaker: '손님',
+          text: 'このゴーヤーは苦くないですか？',
+          pronunciation: 'このゴーヤーはにがくないですか？',
+          translation: '이 고야(여주)는 쓰지 않나요?'
+        },
+        {
+          speaker: '골목 상인',
+          text: '炒めるとまーさんよ。島豆腐と一緒にどうぞ！',
+          pronunciation: 'いためるとまーさんよ。しまどうふといっしょにどうぞ！',
+          translation: '볶으면 맛있어요. 섬 두부와 함께 드셔 보세요!'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '오키나와 말 vs 표준어: まーさん = おいしい',
+          explanation: '「まーさん」은 오키나와 말로 표준어 「おいしい(맛있다)」에 해당합니다. 음식을 칭찬할 때 씁니다.'
+        },
+        {
+          rule: '横丁 (よこちょう)',
+          explanation: '「横丁」는 큰길에서 갈라진 좁은 골목을 뜻하며, 시장 골목 이름에 자주 쓰입니다.'
+        }
+      ],
+      vocab: [
+        { word: '横丁', reading: 'よこちょう', meaning: '골목' },
+        { word: '台所', reading: 'だいどころ', meaning: '부엌' },
+        { word: '炒める', reading: 'いためる', meaning: '볶다' }
+      ],
+      quiz: [
+        {
+          question: '[표준어 대조] 상인이 말한 오키나와 말 「まーさん」의 표준어 뜻은?',
+          options: ['おいしい', 'にがい', 'からい', 'すっぱい'],
+          answer: 'おいしい',
+          explanation: '오키나와 말 「まーさん」은 표준어 「おいしい(맛있다)」에 해당합니다.\n주요 단어\n・まーさん: 맛있다 (표준어: おいしい)\n・横丁(よこちょう): 골목\n・炒める(いためる): 볶다'
+        }
+      ]
+    },
+    ok_lesson_shisa_monster: {
+      id: 'ok_lesson_shisa_monster',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 츠보야 거리의 시사',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/okinawa/ok_lesson_shisa_monster_t1.mp3',
+        'assets/audio/okinawa/ok_lesson_shisa_monster_t2.mp3',
+        'assets/audio/okinawa/ok_lesson_shisa_monster_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '시사',
+          text: 'がおー。俺は壺屋通りのシーサー。家を守るのが仕事だ。',
+          pronunciation: 'がおー。おれはつぼやどおりのシーサー。いえをまもるのがしごとだ。',
+          translation: '크앙. 나는 츠보야 거리의 시사. 집을 지키는 게 내 일이야.'
+        },
+        {
+          speaker: '여행객',
+          text: '写真を撮ってもいい？',
+          pronunciation: 'しゃしんをとってもいい？',
+          translation: '사진 찍어도 돼?'
+        },
+        {
+          speaker: '시사',
+          text: 'いいよ。口を開けた俺は福を招き、閉じた相方は災いを防ぐんだ。',
+          pronunciation: 'いいよ。くちをあけたおれはふくをまねき、とじたあいかたはわざわいをふせぐんだ。',
+          translation: '좋아. 입을 벌린 나는 복을 부르고, 입을 다문 짝은 재앙을 막아 줘.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '守る (まもる)',
+          explanation: '「守る」는 지키다, 보호하다는 뜻으로, 시사는 집과 사람을 지키는 수호신입니다.'
+        },
+        {
+          rule: '招く와 防ぐ의 짝',
+          explanation: '입을 벌린 시사는 「福を招く(복을 부르다)」, 입을 다문 시사는 「災いを防ぐ(재앙을 막다)」 역할을 합니다.'
+        }
+      ],
+      vocab: [
+        { word: '守る', reading: 'まもる', meaning: '지키다' },
+        { word: '福', reading: 'ふく', meaning: '복' },
+        { word: '災い', reading: 'わざわい', meaning: '재앙' }
+      ],
+      quiz: [
+        {
+          question: '[표준어 대조] 시사가 말한 「守る」의 뜻으로 맞는 것은?',
+          options: ['守る', '焼く', '炒める', '渡る'],
+          answer: '守る',
+          explanation: '「守る(まもる)」는 지키다, 보호하다는 뜻입니다.\n주요 단어\n・守る(まもる): 지키다\n・福(ふく): 복\n・災い(わざわい): 재앙'
+        }
+      ]
     }
   };
 
-  // 12 Okinawa NPCs: 8 C-grade (dedicated Okinawa travel/food/market/diving/dialect lessons)
+  // 15 Okinawa NPCs: 11 C-grade (dedicated Okinawa travel/food/market/diving/dialect lessons)
   // + 4 B-grade (role-matched keigo.json lessons with coherent speakerMap).
   const OKINAWA_NPCS = [
     {
@@ -922,6 +1091,45 @@
       type: 'keigo',
       refId: 'car-rental',
       speakerMap: { '직원 곰': '여행 렌터카 직원', '토끼': '여행객' }
+    },
+    {
+      id: 'ok_pottery_artisan',
+      grade: 'C',
+      name: '사치코',
+      role: '도자기 장인',
+      titleKo: '츠보야 오름가마 광장 · あちさん·야치문',
+      x: 44.6, z: 34.0, yaw: Math.PI / 2,
+      outfit: 0xc96f4a, apronColor: 0x334155, pantsColor: 0x1e293b, hair: 0x292524,
+      apron: true, hat: 'bun',
+      type: 'zone_custom',
+      refId: 'ok_lesson_yachimun_kiln',
+      customLesson: CUSTOM_LESSONS.ok_lesson_yachimun_kiln
+    },
+    {
+      id: 'ok_alley_merchant',
+      grade: 'C',
+      name: '겐타',
+      role: '골목 상인',
+      titleKo: '사카에마치 시장 골목 · まーさん',
+      x: 44.7, z: 5.0, yaw: Math.PI / 2,
+      outfit: 0x14b8a6, apronColor: 0xfde047, pantsColor: 0x1e293b, hair: 0x18181b,
+      apron: true, hat: 'hachimaki',
+      type: 'zone_custom',
+      refId: 'ok_lesson_sakaemachi_alley',
+      customLesson: CUSTOM_LESSONS.ok_lesson_sakaemachi_alley
+    },
+    {
+      id: 'ok_shisa_guardian',
+      grade: 'C',
+      name: '시사',
+      role: '시사',
+      titleKo: '츠보야 거리 해변 끝 몬스터 · 단어 대결',
+      x: 41.0, z: -28.5, yaw: 0,
+      outfit: 0xc96f4a, apronColor: 0xdc2626, pantsColor: 0xf59e0b, hair: 0x8a4b2a,
+      apron: false, hat: null,
+      type: 'zone_custom',
+      refId: 'ok_lesson_shisa_monster',
+      customLesson: CUSTOM_LESSONS.ok_lesson_shisa_monster
     }
   ];
 
@@ -2052,6 +2260,28 @@
     ctx.fillStyle = '#c89666';
     ctx.fillRect(toPx(-4.8), toPz(-46), toPx(4.8) - toPx(-4.8), toPz(-34) - toPz(-46));
 
+    // Cycle 375: Tsuboya pottery street — lane, connectors, plazas, promenade.
+    ctx.fillStyle = '#e8d7bd';
+    ctx.fillRect(toPx(37), toPz(-32), toPx(45) - toPx(37), toPz(40) - toPz(-32)); // pottery lane
+    ctx.fillStyle = '#eee0c8';
+    ctx.fillRect(toPx(13), toPz(22), toPx(45) - toPx(13), toPz(29) - toPz(22)); // south connector
+    ctx.fillRect(toPx(13), toPz(-20), toPx(45) - toPx(13), toPz(-13) - toPz(-20)); // north connector
+    ctx.fillStyle = '#f0e2cc';
+    ctx.fillRect(toPx(37), toPz(29), toPx(56) - toPx(37), toPz(40) - toPz(29)); // kiln plaza
+    ctx.fillRect(toPx(37), toPz(-35), toPx(53) - toPx(37), toPz(-29) - toPz(-35)); // beach-end promenade
+    ctx.fillStyle = '#dcc7a8';
+    ctx.fillRect(toPx(45), toPz(-29), toPx(52.6) - toPx(45), toPz(29) - toPz(-29)); // east shop apron
+    ctx.fillRect(toPx(30.4), toPz(-12), toPx(37) - toPx(30.4), toPz(21) - toPz(-12)); // west shop apron
+    ctx.strokeStyle = 'rgba(178, 58, 46, 0.30)';
+    ctx.lineWidth = 1.2;
+    for (let z = -30; z <= 38; z += 4) {
+      const py = toPz(z);
+      ctx.beginPath();
+      ctx.moveTo(toPx(37), py);
+      ctx.lineTo(toPx(45), py);
+      ctx.stroke();
+    }
+
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -2801,7 +3031,7 @@
 
     // Preserve exact ocean water colliders (beach & wooden pier walkable, deep sea blocked)
     boxColliders.push({ minX: -54, maxX: -4.9, minZ: -54, maxZ: -36.2 });
-    boxColliders.push({ minX: 4.9, maxX: 54, minZ: -54, maxZ: -36.2 });
+    boxColliders.push({ minX: 4.9, maxX: 70, minZ: -54, maxZ: -36.2 }); // cycle 375: east sea wall follows expansion
 
     // --- Emerald Sea Shimmering Wave & White Shoreline Surf Foam Bands (36 instanced bands!) ---
     const waveCount = 36;
@@ -3062,7 +3292,249 @@
     setInstPart(npcInst.gem, i, n.x, 0, n.z, yaw, 0, gemY, 0, 0, gemRy, 0);
   }
 
-  // Cycle 334: Batch all 12 Okinawa NPCs (legs, torso, aprons, arms, head, hair, 5 hat types, rings, gems) into 14 InstancedMeshes!
+  // Cycle 375 (user feedback): Okinawa playable width was only x -26..26,
+  // far smaller than Shibuya. East expands to x 56: Tsuboya yachimun
+  // pottery street (lane x 37..45, z -32..40) with Ryukyu shop rows, a
+  // noborigama climbing-kiln plaza, Sakaemachi-motif market stalls and a
+  // giant shisa statue at the beach end. Virtual shop names only; merged
+  // builders + instancing keep draw calls inside the <=150 zone budget.
+  // Bosses stay dungeon-only (shisa is a field word-battle NPC).
+  function buildTsuboyaDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallCream = createGeoBuilder();
+    const wallSand = createGeoBuilder();
+    const wallCoral = createGeoBuilder();
+    const tileRed = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const coralB = createGeoBuilder();
+    const tealB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const terraB = createGeoBuilder();
+    const maneB = createGeoBuilder();
+    const creamB = createGeoBuilder();
+    const walls = [wallCream, wallSand, wallCoral];
+    const signCols = [coralB, tealB, goldB, tileRed];
+
+    // Shop rows: east row faces west (-x), west row faces east (+x).
+    // West row leaves the south (z22..29) and north (z-20..-13)
+    // connectors open; east row leaves the kiln plaza (z29..40) open.
+    const rows = [];
+    for (const z of [25, 15, 5, -5, -15, -25]) rows.push({ x: 49.2, z, face: -1, h: 5.6 + (Math.abs(z) % 3) * 0.5 });
+    for (const z of [12, 2, -8]) rows.push({ x: 33.8, z, face: 1, h: 5.4 + (Math.abs(z) % 2) * 0.5 });
+    rows.forEach((r, idx) => {
+      const wb = walls[idx % walls.length];
+      const frontX = r.x + r.face * 3.2;
+      wb.box(r.x, r.h * 0.5, r.z, 6.4, r.h, 8.6);
+      // Akagawara red-tile hip roof: sloped slab + ridge roll
+      tileRed.slopedBox(r.x, r.h, r.h + 1.1, r.z, 7.2, 9.4, 4.6, 6.8);
+      tileRed.cyl(r.x, r.h + 1.18, r.z, 0.22, 0.22, 6.8, 7, Math.PI / 2, 0, 0);
+      // Roof shisa silhouette on two shops
+      if (idx === 1 || idx === 7) {
+        terraB.ellipsoid(r.x, r.h + 1.45, r.z + 2.4, 0.34, 0.3, 0.4, 8, 6);
+        terraB.ellipsoid(r.x, r.h + 1.85, r.z + 2.55, 0.3, 0.28, 0.3, 8, 6);
+      }
+      const sb = signCols[idx % signCols.length];
+      sb.box(frontX + r.face * 0.12, r.h - 0.7, r.z, 0.24, 1.0, 7.6); // sign band
+      glassB.box(frontX + r.face * 0.06, 1.5, r.z - 1.7, 0.12, 2.7, 4.4);
+      darkB.box(frontX + r.face * 0.06, 1.35, r.z + 2.3, 0.12, 2.7, 1.5);
+      for (let i = 0; i < 3; i++) sb.box(frontX + r.face * 0.22, 2.45, r.z + 1.75 + i * 0.55, 0.1, 1.15, 0.48); // noren
+      sb.box(frontX + r.face * 0.7, 3.05, r.z - 1.2, 1.5, 0.12, 6.0, 0, 0, r.face * -0.2); // awning
+      // Yachimun pottery jars displayed in front of every shop
+      for (const jz of [-3.4, 3.6]) {
+        terraB.ellipsoid(frontX + r.face * 0.85, 0.62, r.z + jz, 0.5, 0.62, 0.5, 9, 7);
+        terraB.cyl(frontX + r.face * 0.85, 1.32, r.z + jz, 0.3, 0.38, 0.28, 8);
+        colliders.push({ x: frontX + r.face * 0.85, z: r.z + jz, r: 0.62 });
+      }
+      for (const wz of [-2.6, 0, 2.6]) {
+        glassB.box(frontX + r.face * 0.06, 4.3, r.z + wz, 0.12, 1.05, 1.45);
+        whiteB.box(frontX + r.face * 0.03, 3.72, r.z + wz, 0.1, 0.12, 1.65);
+      }
+      boxColliders.push({ minX: r.x - 3.2, maxX: r.x + 3.2, minZ: r.z - 4.3, maxZ: r.z + 4.3 });
+    });
+
+    // Noborigama climbing kiln (south plaza x50 z35): stepped chambers
+    // climbing north, arched fire mouths, tall chimney. Virtual motif.
+    const kilnSteps = [
+      { z: 31.6, h: 1.3 }, { z: 33.4, h: 2.1 }, { z: 35.2, h: 2.9 }, { z: 37.0, h: 3.7 }
+    ];
+    for (const ks of kilnSteps) {
+      terraB.slopedBox(50, 0, ks.h, ks.z, 5.6, 2.0, 4.8, 1.7);
+      tileRed.box(50, ks.h + 0.14, ks.z, 5.0, 0.28, 1.9); // tile cap
+      darkB.box(47.15, ks.h * 0.42, ks.z, 0.18, ks.h * 0.72, 0.95); // fire mouth (west face)
+      goldB.box(47.02, ks.h * 0.36, ks.z, 0.1, ks.h * 0.44, 0.6); // fire glow
+    }
+    terraB.cyl(50, 6.4, 38.2, 0.55, 0.85, 5.6, 9); // chimney
+    darkB.cyl(50, 9.3, 38.2, 0.62, 0.62, 0.35, 9); // chimney rim
+    // Stacked firewood + finished pots beside the kiln
+    for (let i = 0; i < 4; i++) darkB.cyl(46.6, 0.22 + (i > 1 ? 0.42 : 0), 31.2 + (i % 2) * 0.5, 0.2, 0.2, 1.7, 7, 0, 0, Math.PI / 2);
+    for (const [px, pz] of [[46.4, 37.8], [47.3, 38.6], [46.5, 39.2]]) {
+      terraB.ellipsoid(px, 0.5, pz, 0.42, 0.5, 0.42, 9, 7);
+      terraB.cyl(px, 1.08, pz, 0.26, 0.32, 0.24, 8);
+      colliders.push({ x: px, z: pz, r: 0.55 });
+    }
+    boxColliders.push({ minX: 46.9, maxX: 53.1, minZ: 30.4, maxZ: 39.4 });
+
+    // Giant shisa statue at the beach end of the lane (fictional guardian).
+    whiteB.box(44.2, 0.45, -30.8, 2.6, 0.9, 2.6); // limestone pedestal
+    tileRed.box(44.2, 0.98, -30.8, 2.9, 0.18, 2.9);
+    addDetailedShisa(terraB, maneB, creamB, 44.2, 1.07, -30.8, true, 2.1);
+    colliders.push({ x: 44.2, z: -30.8, r: 1.7 });
+
+    // Sakaemachi-motif market stalls along lane edges and plazas.
+    const stallSpots = [
+      [45.8, 19, -1], [45.8, -2, -1], [36.2, 16, 1],
+      [36.2, -6, 1], [45.8, -27, -1], [36.2, 33, 1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      darkB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      coralB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      goldB.box(sx + face * 0.78, 1.25, sz, 0.1, 0.5, 2.4);
+      // Island fruit piles on the counter
+      for (let i = 0; i < 3; i++) {
+        greenB.ellipsoid(sx + face * 0.55, 1.62, sz - 0.8 + i * 0.8, 0.3, 0.24, 0.3, 7, 5);
+        goldB.ellipsoid(sx + face * 0.55, 1.86, sz - 0.8 + i * 0.8, 0.2, 0.18, 0.2, 7, 5);
+      }
+      for (let i = 0; i < 3; i++) coralB.ellipsoid(sx + face * 0.95, 1.95, sz - 0.9 + i * 0.9, 0.2, 0.26, 0.2, 7, 5);
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Benches + bougainvillea planters filling lane edges and connectors.
+    const benchSpots = [
+      [44.4, 28], [37.6, 10], [44.4, 0], [37.6, -16], [44.4, -19],
+      [41, 38.8], [38.6, -33.4], [27, 27.8], [27, -18.8]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.8 || bz === -33.4;
+      tileRed.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 6; i++) { planterSpots.push([44.6, 31 - i * 11]); planterSpots.push([37.4, 27 - i * 11]); }
+    for (let i = 0; i < 4; i++) planterSpots.push([24.5, 24 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      whiteB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      coralB.ellipsoid(px, 1.28, pz, 0.4, 0.3, 0.4, 8, 6); // bougainvillea bloom
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallCream, new THREE.MeshToonMaterial({ color: 0xf5eedd, gradientMap: grad }));
+    addB(wallSand, new THREE.MeshToonMaterial({ color: 0xeed9b8, gradientMap: grad }));
+    addB(wallCoral, new THREE.MeshToonMaterial({ color: 0xf6d9cf, gradientMap: grad }));
+    addB(tileRed, new THREE.MeshToonMaterial({ color: 0xb23a2e, gradientMap: grad }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x3a2c28, gradientMap: grad }));
+    addB(whiteB, new THREE.MeshToonMaterial({ color: 0xfffaf0, gradientMap: grad }));
+    addB(glassB, new THREE.MeshBasicMaterial({ color: 0xbfe6f2 }));
+    addB(coralB, new THREE.MeshBasicMaterial({ color: 0xff6b81 }));
+    addB(tealB, new THREE.MeshBasicMaterial({ color: 0x00b8c8 }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xe6b95c, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x2e7d4f, gradientMap: grad }));
+    addB(terraB, new THREE.MeshToonMaterial({ color: 0xc96f4a, gradientMap: grad }));
+    addB(maneB, new THREE.MeshToonMaterial({ color: 0x8a4b2a, gradientMap: grad }));
+    addB(creamB, new THREE.MeshToonMaterial({ color: 0xfff3d6, gradientMap: grad }));
+
+    // Fukugi street trees (instanced, two canopy tones via color).
+    const treeSpots = [];
+    for (let i = 0; i < 5; i++) { treeSpots.push([44.8, 26 - i * 13]); treeSpots.push([37.2, 19 - i * 13]); }
+    treeSpots.push([39, 37], [52, -33], [38, -33], [20, 27]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.5, 0, 0.17, 0.26, 3.0, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 4.1, 0, 1.8, 1.3, 1.8, 9, 6);
+    canopyB.ellipsoid(0.95, 3.5, 0.4, 1.05, 0.82, 1.05, 7, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x5c4632, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), treeSpots.length);
+    const colTmp = new THREE.Color();
+    const canopyCols = [0x1e6b3c, 0x2e7d4f, 0x3f9e57, 0x256b45];
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(canopyCols[i % canopyCols.length]);
+      canopies.setColorAt(i, colTmp);
+      colliders.push({ x: tx, z: tz, r: 0.58 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    // Street lamps (instanced poles + warm bulbs).
+    const lampSpots = [];
+    for (let i = 0; i < 6; i++) { lampSpots.push([43.8, 34 - i * 12]); lampSpots.push([38.2, 28 - i * 12]); }
+    lampSpots.push([24, 27.6], [24, -18.6], [54, 37.8], [54, 32.2]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.6, 0, 0.09, 0.14, 3.2, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x4b3a30, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 3.35, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.4 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Lantern rows strung across the pottery street (instanced spheres).
+    const lanternSpots = [];
+    for (const lz of [30, 18, 6, -6, -18, -29]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([37.8 + i * 1.65, 4.5 - Math.abs(i - 2) * 0.2, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1.25, 1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual district signs (no real shop names).
+    const signs = [
+      { x: 45.9, z: 5, ry: -Math.PI / 2, title: '壺屋やちむん通り', sub: 'TSUBOYA YACHIMUN · 陶器の街', bg: '#2e1408', fg: '#ffd166', bd: '#ff6b81' },
+      { x: 36.9, z: 2, ry: Math.PI / 2, title: '栄町ことば横丁', sub: 'SAKAEMACHI ALLEY · 島の台所', bg: '#0c2b26', fg: '#5eead4', bd: '#00b8c8' },
+      { x: 41, z: 39.6, ry: 0, title: '壺屋 · 登り窯広場', sub: 'TSUBOYA · NOBORIGAMA KILN', bg: '#26140c', fg: '#fde047', bd: '#ff7a2f' }
+    ];
+    for (const sg of signs) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      drawSignCell(ctx, 0, 0, 512, 128, sg.title, sg.sub, sg.bg, sg.fg, sg.bd, 44, 24);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.0, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
+  // Cycle 334/375: Batch all 15 Okinawa NPCs (legs, torso, aprons, arms, head, hair, 5 hat types, rings, gems) into 14 InstancedMeshes!
   function buildOkinawaNpcs(group, grad) {
     const G = getCharGeo();
     const nN = OKINAWA_NPCS.length;
@@ -3206,7 +3678,7 @@
     }
   }
 
-  // Cycle 334: Batch all 9 strolling Okinawa pedestrians into 5 InstancedMeshes!
+  // Cycle 334/375: Batch all 15 strolling Okinawa pedestrians into instanced pools!
 
   // Cycle 374: Polyfork free GLB props in the village (user feedback:
   // apply Polyfork more widely). GLB only, CC BY 4.0 / Polyfork license;
@@ -3215,9 +3687,10 @@
   // glbDraws (prims x mounts) counted in stats for the <=150 budget.
   const POLYFORK_VILLAGE_PROPS = Object.freeze([
       { file: 'pf_palm-tree', src: 'palm-tree-a307da', bytes: 75992, tris: 645, prims: 2, r: 0.7,
-        mounts: [{ x: 20, z: -34, scale: 1.2, rotY: 0.4 }, { x: -20, z: -34, scale: 1.2, rotY: 2.2 }, { x: 22, z: 14, scale: 1.1, rotY: 1.1 }] },
+        mounts: [{ x: 20, z: -34, scale: 1.2, rotY: 0.4 }, { x: -20, z: -34, scale: 1.2, rotY: 2.2 }, { x: 22, z: 14, scale: 1.1, rotY: 1.1 },
+          { x: 54, z: -31, scale: 1.2, rotY: 1.7 }, { x: 38.5, z: 36, scale: 1.1, rotY: 2.9 }] },
       { file: 'pf_spirit-lantern', src: 'spirit-lantern-8d1bfc', bytes: 96612, tris: 732, prims: 7, r: 0.5,
-        mounts: [{ x: 9.2, z: -29.5, scale: 1, rotY: 0 }] }
+        mounts: [{ x: 9.2, z: -29.5, scale: 1, rotY: 0 }, { x: 46.3, z: 30.6, scale: 1, rotY: 0.6 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
@@ -3248,7 +3721,14 @@
       { ax: -10.5, az: -29, bx: 8.5, bz: -29, outfit: 0xfacc15, hair: 0x1e293b, speed: 1.2 },
       { ax: -6.5, az: 26, bx: 6.5, bz: 26, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.22 },
       // Cycle 348 (G3 edge life): Shuri Una courtyard stroller (east ceremonial court)
-      { ax: 9.0, az: -15.8, bx: 22.0, bz: -15.8, outfit: 0xe879f9, hair: 0x1c1917, speed: 1.14 }
+      { ax: 9.0, az: -15.8, bx: 22.0, bz: -15.8, outfit: 0xe879f9, hair: 0x1c1917, speed: 1.14 },
+      // Cycle 375: Tsuboya lane / connector / promenade strollers
+      { ax: 43.6, az: 36, bx: 43.6, bz: -26, outfit: 0xff6b81, hair: 0x1c1917, speed: 1.24 },
+      { ax: 38.6, az: -27, bx: 38.6, bz: 35, outfit: 0x00b8c8, hair: 0x3b271c, speed: 1.28 },
+      { ax: 41.2, az: 22, bx: 41.2, bz: -18, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.22 },
+      { ax: 18, az: 25.8, bx: 42, bz: 25.8, outfit: 0xec4899, hair: 0x1e293b, speed: 1.2 },
+      { ax: 42, az: -15.4, bx: 18, bz: -15.4, outfit: 0x38bdf8, hair: 0x292524, speed: 1.18 },
+      { ax: 39.5, az: -32.5, bx: 50, bz: -32.5, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3396,13 +3876,14 @@
     buildSouthPlazaAndShisa(group, grad);
     buildShopsMarketAndFlora(group, grad);
     buildShuriGateAndBeach(group, grad);
+    buildTsuboyaDistrict(group, grad); // cycle 375 east expansion
 
     // 3. Drifting coral & sea-breeze light sparkles (80 particles <= 110 budget)
     const pCount = 80;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 52;
+      pPos[i * 3] = 13 + (Math.random() - 0.5) * 78; // cycle 375: spread over Tsuboya too
       pPos[i * 3 + 1] = 0.8 + Math.random() * 8.6;
       pPos[i * 3 + 2] = -46 + Math.random() * 92;
     }
@@ -3667,10 +4148,10 @@
     });
     shopInteractables.push(sapporoCounterTarget);
 
-    // 6. 12 Okinawa NPCs (instanced pool)
+    // 6. 15 Okinawa NPCs (instanced pool)
     buildOkinawaNpcs(group, grad);
 
-    // 7. 9 Strolling Okinawa Pedestrians (instanced pool)
+    // 7. 15 Strolling Okinawa Pedestrians (instanced pool)
     buildPedestrians(group, grad);
     buildPolyforkVillageProps(group); // cycle 374
 
@@ -3812,6 +4293,14 @@
       ctx.fillRect(rx, rz, rw, rd);
     }
 
+    // Cycle 375: Tsuboya shop rows + kiln
+    ctx.fillStyle = 'rgba(201, 111, 74, 0.78)';
+    for (const [rx, rz] of [[49.2, 25], [49.2, 15], [49.2, 5], [49.2, -5], [49.2, -15], [49.2, -25], [33.8, 12], [33.8, 2], [33.8, -8]]) {
+      ctx.fillRect(toMx(rx - 3.2), toMz(rz - 4.3), (6.4 / (WORLD_HALF_X * 2)) * w, (8.6 / (WORLD_HALF_Z * 2)) * h);
+    }
+    ctx.fillStyle = '#b23a2e';
+    ctx.fillRect(toMx(46.9), toMz(30.4), (6.2 / (WORLD_HALF_X * 2)) * w, (9.0 / (WORLD_HALF_Z * 2)) * h);
+
     // Portals (dungeon turquoise, Osaka coral, Shibuya blue)
     for (const p of portals) {
       ctx.fillStyle = p.id === 'enter_coral_dungeon' ? '#00b8c8'
@@ -3824,7 +4313,7 @@
       ctx.stroke();
     }
 
-    // 12 NPC dots
+    // 15 NPC dots
     for (const n of npcs) {
       ctx.fillStyle = n.done ? '#00b8c8' : (n.grade === 'C' ? '#ff6b81' : '#f97316');
       ctx.strokeStyle = '#ffffff';
@@ -4018,19 +4507,26 @@
     if (!active) return null;
     return {
       titleKo: '오키나와 국제거리 · 산호해변 지도',
-      subtitleKo: '국제거리 · 슈리성 붉은 문 · 산호 잔교 · 산호 동굴 던전',
+      subtitleKo: '국제거리 · 슈리성 붉은 문 · 산호 잔교 · 츠보야 도자기 거리 · 오름가마',
       bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
       baseCanvas: minimapCanvas,
       bgColor: '#d8c9ae',
-      rects: OKINAWA_SHOPS.map((sh) => ({
-        x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(255, 107, 129, 0.75)'
-      })),
+      rects: [
+        ...OKINAWA_SHOPS.map((sh) => ({
+          x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(255, 107, 129, 0.75)'
+        })),
+        ...[25, 15, 5, -5, -15, -25].map((z) => ({ x: 49.2, z, w: 6.4, d: 8.6, color: 'rgba(201, 111, 74, 0.78)' })),
+        ...[12, 2, -8].map((z) => ({ x: 33.8, z, w: 6.4, d: 8.6, color: 'rgba(201, 111, 74, 0.78)' })),
+        { x: 50, z: 35, w: 6.2, d: 9.0, color: '#b23a2e' }
+      ],
       landmarks: [
         { x: BEACH_PIER_POS.x, z: BEACH_PIER_POS.z, label: '에메랄드 해변 · 산호 잔교', kind: 'landmark', color: '#06b6d4' },
         { x: CORAL_DUNGEON_ENTRANCE.x, z: CORAL_DUNGEON_ENTRANCE.z, label: '산호 동굴 던전', kind: 'dungeon', color: '#00b8c8' },
         { x: SHURI_GATE_POS.x, z: SHURI_GATE_POS.z, label: '슈리성 붉은 문', kind: 'landmark', color: '#dc2626' },
         { x: MAKISHI_MARKET_POS.x, z: MAKISHI_MARKET_POS.z, label: '마키시 시장', kind: 'landmark', color: '#f97316' },
         { x: KOKUSAI_ARCH_POS.x, z: KOKUSAI_ARCH_POS.z, label: '국제거리 입구', kind: 'landmark', color: '#ec4899' },
+        { x: TSUBOYA_POS.x, z: TSUBOYA_POS.z, label: '츠보야 야치문 거리', kind: 'landmark', color: '#c96f4a' },
+        { x: NOBORIGAMA_POS.x, z: NOBORIGAMA_POS.z, label: '츠보야 오름가마', kind: 'landmark', color: '#b23a2e' },
         ...portals.filter((p) => p.id !== 'enter_coral_dungeon').map((p) => ({
           x: p.x, z: p.z,
           label: p.id === 'return_osaka_flight' ? '오사카행 항공편'
@@ -4093,7 +4589,9 @@
         shuriGate: { ...SHURI_GATE_POS },
         makishiMarket: { ...MAKISHI_MARKET_POS },
         beachPier: { ...BEACH_PIER_POS },
-        glassBoat: { ...GLASS_BOAT_POS }
+        glassBoat: { ...GLASS_BOAT_POS },
+        tsuboya: { ...TSUBOYA_POS },
+        noborigama: { ...NOBORIGAMA_POS }
       },
       shops: OKINAWA_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
       foodShopIds: ['ok_soba_shop', 'ok_taco_rice_shop'],
