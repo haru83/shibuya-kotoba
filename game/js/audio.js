@@ -1487,6 +1487,38 @@
       () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*STAMP-RALLY-CORE-START*/
+  function stampRallyPlan(complete, milestone, first) {
+    if (complete) return { known: true, shutters: 3, notes: 8, claps: 26, durationMs: 1700 };
+    if (milestone) return { known: true, shutters: 2, notes: 7, claps: 18, durationMs: 1450 };
+    if (first) return { known: true, shutters: 2, notes: 6, claps: 12, durationMs: 1250 };
+    return { known: true, shutters: 1, notes: 3, claps: 0, durationMs: 700 };
+  }
+  /*STAMP-RALLY-CORE-END*/
+  // Cycle 483: landmark stamp rally. Camera-shutter clicks, rising
+  // arpeggio, crowd applause; completing the rally is grand, daily
+  // revisits stay a single shutter + short chime (no applause).
+  function stampRallySound(complete, milestone, first) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = stampRallyPlan(complete, milestone, first);
+    for (let i = 0; i < plan.shutters; i++) {
+      noiseBurst(i * 160, 2600, 0.12, 30);
+      noiseBurst(i * 160 + 70, 1800, 0.09, 40);
+    }
+    const scale = [587, 740, 880, 1175, 1479, 1760, 2349, 2637];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.11),
+        260 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 460 + (plan.durationMs - 580) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550,
+        0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    if (plan.claps) [587, 880, 1175, 1760].forEach((f) => setTimeout(
+      () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1895,6 +1927,8 @@
     socialMoment: socialMomentSound,
     _questAcceptPlan: questAcceptPlan,
     questAccept: questAcceptSound,
+    _stampRallyPlan: stampRallyPlan,
+    stampRally: stampRallySound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

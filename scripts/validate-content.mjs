@@ -10314,7 +10314,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
   for (const token of ['stampVfxPlan', 'spawnStampVfx',
-    "old.__meta !== 'landmark-stamp'",
+    "spawnMomentVfx(atSpot, 'landmark-stamp')",
+    'Sound.stampRally(plan.complete, plan.milestone, plan.first)',  // cycle 483
     'spawnStampVfx(stampVfxPlan(res), spot)']) {
     if (!game.includes(token)) fatal.push(`game.js: cycle 386 landmark stamp VFX missing: ${token}`);
   }

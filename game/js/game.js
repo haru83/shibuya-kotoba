@@ -3734,41 +3734,48 @@
   // photos only had legacy ring/particles, while other celebration
   // moments use vendored low-load 00GameDevs modules. Milestones and
   // completing the rally get arrow rain; already-today stays quiet.
+  // Cycle 483: stamp-rally celebration upgrade. The rally (19 spots,
+  // milestones at 5/10/15/19) still used a single VFX burst plus a
+  // levelUp/reward blip, unlike quest/chest/boss moments (multi-burst
+  // + applause + haptic + floating label). First stamp bursts twice,
+  // a milestone three times, completing the rally is grand (4 bursts);
+  // daily revisits stay a single small burst.
+  /*STAMP-RALLY-VFX-CORE-START*/
   function stampVfxPlan(res) {
     const r = res || {};
     const count = Math.max(0, Math.floor(Number(r.count) || 0));
     const total = Math.max(0, Math.floor(Number(r.total) || 0));
     const complete = !!r.first && total > 0 && count >= total;
     const milestone = !!r.first && !!r.milestone;
+    const show = !!r.ok && (!!r.first || (!!r.repeat && !r.alreadyToday));
     return {
-      show: !!r.ok && (!!r.first || (!!r.repeat && !r.alreadyToday)),
+      show,
       first: !!r.first,
       complete,
       milestone,
+      grand: complete,
+      label: complete ? '명소 도장 랠리 완성!'
+        : (milestone ? '명소 도장 마일스톤!' : '명소 도장 수집!'),
+      bursts: !show ? 0 : (complete ? 4 : (milestone ? 3 : (r.first ? 2 : 1))),
       color: complete || milestone ? '#e9b44c' : (r.first ? '#ff8fab' : '#7fd08c'),
-      circleSize: complete ? 4.2 : (milestone ? 3.8 : (r.first ? 3.3 : 2.7)),
-      roseSize: complete ? 1.3 : (r.first ? 1.05 : 0.8),
+      circleSize: complete ? 4.6 : (milestone ? 4.0 : (r.first ? 3.5 : 2.7)),
+      roseSize: complete ? 1.45 : (milestone ? 1.2 : (r.first ? 1.05 : 0.8)),
       arrowRain: complete || milestone
     };
   }
+  /*STAMP-RALLY-VFX-CORE-END*/
   function spawnStampVfx(plan, spot) {
     if (!plan || !plan.show || !spot) return;
-    for (let i = vfxActive.length - 1; i >= 0; i--) {
-      const old = vfxActive[i];
-      if (old.__meta !== 'landmark-stamp') continue;
-      if (old.group && old.group.parent) old.group.parent.remove(old.group);
-      try { old.dispose(); } catch (e) { /* already gone */ }
-      vfxActive.splice(i, 1);
+    const atSpot = Object.assign({}, plan, { x: spot.x, z: spot.z });
+    spawnMomentVfx(atSpot, 'landmark-stamp');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(atSpot, 'landmark-stamp-' + i), i * 380);
     }
-    spawnVfx('spell-indicator-circle',
-      { color: plan.color, size: plan.circleSize, warningDuration: 1.0 },
-      (g) => g.position.set(spot.x, 0.07, spot.z), 'landmark-stamp');
-    spawnVfx('watercolor-rose',
-      { color: plan.color, size: plan.roseSize, speed: 1 },
-      (g) => g.position.set(spot.x, 0.4, spot.z), 'landmark-stamp');
-    if (plan.arrowRain) {
-      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
-        (g) => g.position.set(spot.x, 0.1, spot.z), 'landmark-stamp');
+    if (Sound.stampRally) Sound.stampRally(plan.complete, plan.milestone, plan.first);
+    else Sound.reward();
+    if (plan.first) {
+      haptic(plan.grand ? [40, 40, 40, 40, 80] : [35, 30, 60]);
+      spawnFloatingText(new THREE.Vector3(spot.x, 3.4, spot.z), plan.label, 'crit');
     }
   }
 
@@ -11090,7 +11097,6 @@
       const res = Rpg && Rpg.collectStamp ? Rpg.collectStamp(spot) : null;
       spawnStampVfx(stampVfxPlan(res), spot);
       if (res && res.first) {
-        Sound.levelUp();
         spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0xe9b44c, 6.0);
         spawnHitParticles(spot.x, 1.6, spot.z, 0xd96c75, 22, 3.6);
         spawnFloatingText(new THREE.Vector3(spot.x, 3.0, spot.z), `写真 ${res.count}/${res.total}`, 'break');
@@ -11101,7 +11107,6 @@
         else if (spot.effect === 'omamori' && Rpg.addItem) Rpg.addItem('omamori', 1);
         else if (spot.effect === 'stone' && Rpg.recordGather) Rpg.recordGather('kotodama_stone', 1);
       } else if (res && res.repeat && !res.alreadyToday) {
-        Sound.reward();
         spawnFloatingText(new THREE.Vector3(spot.x, 3.0, spot.z), '写真 +¥30', 'break');
       } else {
         Sound.ui();

@@ -22011,5 +22011,8 @@ window.KotobaLocales.en = {
 "일기 공유 완료!": "Diary shared!",
 "댓글을 남겼어요!": "Comment posted!",
 "메인 퀘스트 수주!": "Main quest accepted!",
-"퀘스트 수주!": "Quest accepted!"
+"퀘스트 수주!": "Quest accepted!",
+"명소 도장 수집!": "Landmark stamp collected!",
+"명소 도장 마일스톤!": "Landmark stamp milestone!",
+"명소 도장 랠리 완성!": "Landmark stamp rally complete!"
 };
