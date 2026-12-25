@@ -1455,6 +1455,38 @@
       () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*QUEST-ACCEPT-CORE-START*/
+  function questAcceptPlan(chain, grand) {
+    const known = chain === 'main' || chain === 'side';
+    return grand
+      ? { known, stamps: 3, notes: 8, claps: 20, durationMs: 1500 }
+      : { known, stamps: 2, notes: 6, claps: 12, durationMs: 1200 };
+  }
+  /*QUEST-ACCEPT-CORE-END*/
+  // Cycle 482: quest accept. Scroll-stamp thumps, rising arpeggio,
+  // crowd applause; main (grand) is larger.
+  function questAcceptSound(chain, grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = questAcceptPlan(chain, grand);
+    if (!plan.known) return;
+    for (let i = 0; i < plan.stamps; i++) {
+      setTimeout(() => tone(180 + i * 40, 90, 0.18, 'sine', 0.16), i * 140);
+      noiseBurst(i * 140, 700, 0.1, 70);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.11),
+        300 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 500 + (plan.durationMs - 620) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550,
+        0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [523, 784, 1047, 1568].forEach((f) => setTimeout(
+      () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1861,6 +1893,8 @@
     timeWordDiscovery: timeWordDiscoverySound,
     _socialMomentPlan: socialMomentPlan,
     socialMoment: socialMomentSound,
+    _questAcceptPlan: questAcceptPlan,
+    questAccept: questAcceptSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

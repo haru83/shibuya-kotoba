@@ -4428,6 +4428,67 @@
     spawnQuestCompleteVfx(plan);
   });
 
+  /*QUEST-ACCEPT-VFX-CORE-START*/
+  function questAcceptVfxPlan(detail) {
+    const d = detail || {};
+    if (d.chain !== 'main' && d.chain !== 'side') {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const main = d.chain === 'main';
+    const repeat = !!d.repeat;
+    const grand = main && !repeat;
+    return {
+      show: true, chain: d.chain, main, repeat, grand,
+      label: main ? '메인 퀘스트 수주!' : '퀘스트 수주!',
+      color: repeat ? '#adb5bd' : (grand ? '#e9b44c' : '#ffd166'),
+      circleSize: repeat ? 3.0 : (main ? 4.6 : 3.9),
+      roseSize: repeat ? 0.9 : (main ? 1.45 : 1.2),
+      arrowRain: grand,
+      bursts: repeat ? 1 : (main ? 3 : 2)
+    };
+  }
+  /*QUEST-ACCEPT-VFX-CORE-END*/
+  // Cycle 482: quest-accept celebration. Accepting a quest (often
+  // right after the giver's story intro) was a UI blip + toast only,
+  // unlike quest completion. Main quests are grand (gold + arrow
+  // rain, 3 bursts); side quests warm amber (2 bursts); repeatable
+  // re-accepts stay small and muted. Queues while a dialog or the
+  // phone modal is open and plays at the player on close.
+  let pendingQuestAcceptVfx = null;
+  function spawnQuestAcceptVfx(plan) {
+    spawnMomentVfx(plan, 'quest-accept');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'quest-accept-' + i), i * 380);
+    }
+    if (Sound.questAccept) Sound.questAccept(plan.chain, plan.grand);
+    else Sound.reward();
+    haptic([35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      plan.label, 'crit');
+  }
+  function flushQuestAcceptVfx() {
+    if (!pendingQuestAcceptVfx) return;
+    const queued = pendingQuestAcceptVfx;
+    pendingQuestAcceptVfx = null;
+    spawnQuestAcceptVfx(queued);
+  }
+  window.addEventListener('kotoba:quest-accept', (e) => {
+    const plan = questAcceptVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingQuestAcceptVfx = plan;
+      if (dlg && !dlg.__questAcceptVfxHook) {
+        dlg.__questAcceptVfxHook = true;
+        dlg.addEventListener('close', flushQuestAcceptVfx);
+      }
+      return;
+    }
+    spawnQuestAcceptVfx(plan);
+  });
+
   // Cycle 417: dungeon chest + shrine blessing VFX. Opening a
   // treasure chest (the dungeon's main reward) and receiving the
   // kotodama shrine blessing were toast/sound only, unlike boss
@@ -9764,6 +9825,7 @@
     flushStreakVfx();
     flushMenuCompleteVfx();
     flushQuestCompleteVfx();
+    flushQuestAcceptVfx();
     flushDungeonRewardVfx();
     flushReviewSessionVfx();
     flushWeaponForgedVfx();
@@ -14473,6 +14535,7 @@
     _streakVfxPlan: streakVfxPlan,
     _menuCompleteVfxPlan: menuCompleteVfxPlan,
     _questCompleteVfxPlan: questCompleteVfxPlan,
+    _questAcceptVfxPlan: questAcceptVfxPlan,
     _dungeonRewardVfxPlan: dungeonRewardVfxPlan,
     _roomClearVfxPlan: roomClearVfxPlan,
     openDungeonElevatorModal,

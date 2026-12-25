@@ -22009,5 +22009,7 @@ window.KotobaLocales.en = {
 "답변을 남겼어요!": "Answer posted!",
 "답변 채택!": "Answer accepted!",
 "일기 공유 완료!": "Diary shared!",
-"댓글을 남겼어요!": "Comment posted!"
+"댓글을 남겼어요!": "Comment posted!",
+"메인 퀘스트 수주!": "Main quest accepted!",
+"퀘스트 수주!": "Quest accepted!"
 };

@@ -1880,6 +1880,18 @@
       }
     }
     save();
+    // Cycle 482: quest-accept celebration (game.js listens; main
+    // grand, side amber, repeatable re-accept muted). Manual accept
+    // only -- the auto-accepted next main in completeQuest does not
+    // dispatch, so completion does not double-celebrate.
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      window.dispatchEvent(new CustomEvent('kotoba:quest-accept', {
+        detail: {
+          chain: def.chain,
+          repeat: !!(def.repeatable && state.completedQuests.includes(qid))
+        }
+      }));
+    }
     return { ok: true, quest: def, msg: `퀘스트 수주: ${def.title}` };
   }
 
