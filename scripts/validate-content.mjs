@@ -10347,6 +10347,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 388 mob-dex VFX checked');
 }
 
+// Cycle 389: fast-travel route-opening VFX queued until arrival.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['routeUnlockVfxPlan', 'queueRouteUnlockVfx',
+    'takePendingRouteUnlockVfx', "old.__meta !== 'route-unlock'",
+    '_routeUnlockVfxPlan: routeUnlockVfxPlan']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 389 route-unlock VFX missing: ${token}`);
+  }
+  for (const zone of ['asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+    if (!game.includes(`queueRouteUnlockVfx('${zone}')`)) {
+      fatal.push(`game.js: cycle 389 route-unlock queue missing: ${zone}`);
+    }
+  }
+  console.log('cycle 389 route-unlock VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

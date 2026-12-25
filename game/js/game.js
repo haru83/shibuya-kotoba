@@ -3859,6 +3859,62 @@
     spawnMobDexVfx(mobDexVfxPlan(e && e.detail, state.mode));
   });
 
+  // Cycle 389: fast-travel route-opening VFX. Passing a ticket quiz
+  // permanently opens one of the five village routes, but the moment
+  // was only a sound + toast inside the lesson modal. Queue a
+  // destination-coloured celebration and play it after the travel
+  // overlay clears, so it is visible on arrival instead of hidden
+  // behind the modal/transition. Sapporo is the final route, so it
+  // also gets arrow rain. Walking access is unchanged: this only
+  // celebrates the fast-travel unlock.
+  function routeUnlockVfxPlan(zone) {
+    const routes = {
+      asakusa: { color: '#ff6b4a', transport: 'train', circleSize: 3.6, roseSize: 1.05, arrowRain: false },
+      kyoto: { color: '#9b7ede', transport: 'shinkansen', circleSize: 3.9, roseSize: 1.15, arrowRain: false },
+      osaka: { color: '#ffb020', transport: 'train', circleSize: 3.8, roseSize: 1.1, arrowRain: false },
+      okinawa: { color: '#2ec4b6', transport: 'flight', circleSize: 4.0, roseSize: 1.2, arrowRain: false },
+      sapporo: { color: '#7dd3fc', transport: 'flight', circleSize: 4.3, roseSize: 1.3, arrowRain: true }
+    };
+    const route = routes[zone];
+    if (!route) return { show: false, zone: zone || null, arrowRain: false };
+    return { show: true, zone, ...route };
+  }
+  let pendingRouteUnlockVfx = null;
+  function queueRouteUnlockVfx(zone) {
+    const plan = routeUnlockVfxPlan(zone);
+    pendingRouteUnlockVfx = plan.show ? plan : null;
+    return pendingRouteUnlockVfx;
+  }
+  function spawnRouteUnlockVfx(plan) {
+    if (!plan || !plan.show) return;
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== 'route-unlock') continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    const px = state.player.x, pz = state.player.z, yaw = state.player.yaw;
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: 1.15 },
+      (g) => g.position.set(px, 0.07, pz), 'route-unlock');
+    spawnVfx('spell-indicator-sector',
+      { color: plan.color, size: 2.8, length: 6.2, width: 3.0, warningDuration: 1.15 },
+      (g) => { g.position.set(px, 0.08, pz); g.rotation.y = yaw; }, 'route-unlock');
+    spawnVfx('watercolor-rose',
+      { color: plan.color, size: plan.roseSize, speed: 1 },
+      (g) => g.position.set(px, 0.4, pz), 'route-unlock');
+    if (plan.arrowRain) {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.1, pz), 'route-unlock');
+    }
+  }
+  function takePendingRouteUnlockVfx() {
+    const plan = pendingRouteUnlockVfx;
+    pendingRouteUnlockVfx = null;
+    spawnRouteUnlockVfx(plan);
+  }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -6137,7 +6193,7 @@
     }
   }
 
-  function runTrainTransition(direction, midFn) {
+  function runTrainTransition(direction, midFn, onArrive) {
     if (doorTransitioning) return;
     doorTransitioning = true;
     const reduced = isMotionReduced();
@@ -6221,11 +6277,13 @@
           trainTransitionEl.classList.remove('active');
           trainTransitionEl.setAttribute('aria-hidden', 'true');
           doorTransitioning = false;
+          if (onArrive) onArrive();
         }, reduced ? 120 : 480);
       }, reduced ? 160 : 540);
     } else {
       midFn();
       doorTransitioning = false;
+      if (onArrive) onArrive();
     }
   }
 
@@ -6272,7 +6330,7 @@
       hudLayer.classList.remove('hidden');
       refreshAsakusaStationMarker();
       updateHudBars();
-      runTrainTransition('to_asakusa', () => enterZone('asakusa', { from: 'world', useDoorFade: false }));
+      runTrainTransition('to_asakusa', () => enterZone('asakusa', { from: 'world', useDoorFade: false }), takePendingRouteUnlockVfx);
     };
 
     window.KotobaUI.openKeigoModal(As.TRAIN_TICKET_LESSON, () => {
@@ -6291,6 +6349,7 @@
         unlockedNow = true;
         refreshAsakusaStationMarker();
         Sound.levelUp();
+        queueRouteUnlockVfx('asakusa');
         showToast('긴자선 아사쿠사행 개통! 이제 시부야↔아사쿠사 빠른 이동이 가능해요!', 4200);
       },
       onContinue: boardTrain
@@ -6366,7 +6425,7 @@
       hudLayer.classList.remove('hidden');
       refreshKyotoStationMarker();
       updateHudBars();
-      runTrainTransition('to_kyoto', () => enterZone('kyoto', { from: 'world', useDoorFade: false }));
+      runTrainTransition('to_kyoto', () => enterZone('kyoto', { from: 'world', useDoorFade: false }), takePendingRouteUnlockVfx);
     };
 
     window.KotobaUI.openKeigoModal(Ky.SHINKANSEN_TICKET_LESSON, () => {
@@ -6385,6 +6444,7 @@
         unlockedNow = true;
         refreshKyotoStationMarker();
         Sound.levelUp();
+        queueRouteUnlockVfx('kyoto');
         showToast('도카이도 신칸센 교토행 개통! 이제 시부야↔교토 빠른 이동이 가능해요!', 4200);
       },
       onContinue: boardShinkansen
@@ -6452,7 +6512,7 @@
         window.ShibuyaKyoto.refreshCompletionStates(Study);
       }
       updateHudBars();
-      runTrainTransition('to_osaka_from_kyoto', () => enterZone('osaka', { from: 'kyoto', useDoorFade: false }));
+      runTrainTransition('to_osaka_from_kyoto', () => enterZone('osaka', { from: 'kyoto', useDoorFade: false }), takePendingRouteUnlockVfx);
     };
 
     window.KotobaUI.openKeigoModal(Os.HANKYU_TICKET_LESSON, () => {
@@ -6476,6 +6536,7 @@
           window.ShibuyaKyoto.refreshCompletionStates(Study);
         }
         Sound.levelUp();
+        queueRouteUnlockVfx('osaka');
         showToast('한큐·게이한 오사카행 개통! 이제 오사카↔교토·시부야 빠른 이동이 가능해요!', 4200);
       },
       onContinue: boardHankyu
@@ -6541,7 +6602,7 @@
         window.ShibuyaOsaka.refreshCompletionStates(Study);
       }
       updateHudBars();
-      runTrainTransition('to_okinawa_from_osaka', () => enterZone('okinawa', { from: 'osaka', useDoorFade: false }));
+      runTrainTransition('to_okinawa_from_osaka', () => enterZone('okinawa', { from: 'osaka', useDoorFade: false }), takePendingRouteUnlockVfx);
     };
 
     window.KotobaUI.openKeigoModal(Ok.FLIGHT_TICKET_LESSON, () => {
@@ -6565,6 +6626,7 @@
           window.ShibuyaOsaka.refreshCompletionStates(Study);
         }
         Sound.levelUp();
+        queueRouteUnlockVfx('okinawa');
         showToast('오키나와 항공편 개통! 이제 오키나와↔오사카·시부야 빠른 이동이 가능해요!', 4200);
       },
       onContinue: boardFlight
@@ -6630,7 +6692,7 @@
         window.ShibuyaOkinawa.refreshCompletionStates(Study);
       }
       updateHudBars();
-      runTrainTransition('to_sapporo_from_okinawa', () => enterZone('sapporo', { from: 'okinawa', useDoorFade: false }));
+      runTrainTransition('to_sapporo_from_okinawa', () => enterZone('sapporo', { from: 'okinawa', useDoorFade: false }), takePendingRouteUnlockVfx);
     };
 
     window.KotobaUI.openKeigoModal(Sp.FLIGHT_TICKET_LESSON, () => {
@@ -6654,6 +6716,7 @@
           window.ShibuyaOkinawa.refreshCompletionStates(Study);
         }
         Sound.levelUp();
+        queueRouteUnlockVfx('sapporo');
         showToast('삿포로 항공편 개통! 이제 삿포로↔오키나와·시부야 빠른 이동이 가능해요!', 4200);
       },
       onContinue: boardFlight
@@ -12161,6 +12224,7 @@
     _stampVfxPlan: stampVfxPlan,
     _dailyWordsVfxPlan: dailyWordsVfxPlan,
     _mobDexVfxPlan: mobDexVfxPlan,
+    _routeUnlockVfxPlan: routeUnlockVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
