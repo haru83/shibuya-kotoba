@@ -599,8 +599,8 @@ for (const roadId of Roads.ROAD_IDS) {
   const routes = Roads.ROAD_LIFE.road_asakusa.pedRoutes;
   assert.equal(routes.length, 6, 'asakusa road defines 6 ped routes');
   assert.equal(roadStats.road_asakusa.pedRouteCount, 6);
-  assert.ok(roadStats.road_asakusa.approxDrawCalls <= 52,
-    `asakusa road draw calls (${roadStats.road_asakusa.approxDrawCalls}) unchanged by edge fill`);
+  assert.ok(roadStats.road_asakusa.approxDrawCalls <= 58,
+    `asakusa road draw calls (${roadStats.road_asakusa.approxDrawCalls}) after cycle 451 Polyfork mounts`);
   const pts = routes.flatMap(sampleRoute);
   for (const pt of pts) {
     assert.ok(pt.x >= -16 && pt.x <= 13.5 && pt.z >= -56 && pt.z <= 56,

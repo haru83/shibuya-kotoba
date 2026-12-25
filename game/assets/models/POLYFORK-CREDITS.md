@@ -105,3 +105,9 @@ Cycle 450 old kaido placement (existing credited GLBs reused):
 torii gate x1 (north-east verge), signpost x1 (west Osaka branch),
 pine tree x4 (south-east / north-west / snow-branch / west-branch verges).
 10 mounts total on the kaido; 26 expected primitive draws.
+
+Cycle 451 Sumida riverbank placement (existing credited GLBs reused):
+cherry tree x2 (north/south gate plaza west corners), stone lantern x2
+(west verge / east embankment edge), park bench x2 (mid-east facing
+the river / west verge).
+11 mounts total on the riverbank; 11 expected primitive draws.

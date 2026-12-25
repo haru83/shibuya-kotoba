@@ -2188,13 +2188,25 @@
   // line lives in the in-game credits (index.html) and
   // game/assets/models/POLYFORK-CREDITS.md. GLB only (no .mjs/HD).
   const POLYFORK_PROPS = Object.freeze({
+    // Cycle 451: after the kaido, the Sumida riverbank was the
+    // sparsest Polyfork road (5 mounts over a 112m promenade, both
+    // gate plazas and the mid-east waterside bare). Six extra
+    // mounts reuse the same credited GLBs (no new bytes): cherry
+    // trees framing both gate plazas, stone lanterns on the west
+    // verge and east embankment edge, benches mid-east facing the
+    // river and on the west verge. All clear of ped routes
+    // (centre x +-2, west x -6.5, east x 9.6/10.0), portals,
+    // NPC/monster/rest/story anchors, trees, lanterns and benches.
     road_asakusa: Object.freeze([
       { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
-        mounts: [{ x: -10.5, z: -30, scale: 1.1 }, { x: 10.5, z: 34, scale: 1.1, rotY: 1.2 }] },
+        mounts: [{ x: -10.5, z: -30, scale: 1.1 }, { x: 10.5, z: 34, scale: 1.1, rotY: 1.2 },
+          { x: -11, z: -44, scale: 1.1, rotY: 2.4 }, { x: -11, z: 40, scale: 1.1, rotY: 0.6 }] },
       { file: 'pf_stone-lantern', src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, r: 0.45,
-        mounts: [{ x: 9.5, z: -12 }, { x: -10, z: 8, rotY: 0.7 }] },
+        mounts: [{ x: 9.5, z: -12 }, { x: -10, z: 8, rotY: 0.7 },
+          { x: -10, z: -20, rotY: 1.9 }, { x: 11.8, z: -30, rotY: 0.3 }] },
       { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
-        mounts: [{ x: -9.5, z: -2, rotY: Math.PI / 2 }] }
+        mounts: [{ x: -9.5, z: -2, rotY: Math.PI / 2 },
+          { x: 11.4, z: 2, rotY: -Math.PI / 2 }, { x: -9.5, z: 21, rotY: Math.PI / 2 }] }
     ]),
     // Cycle 450: after the port road, the kaido was the sparsest
     // Polyfork road (4 mounts over the largest road bounds,
