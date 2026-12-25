@@ -4750,6 +4750,46 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.8, state.player.z),
       '아레나 제패!', 'crit');
   }
+  /*BOSS-DEFEAT-VFX-CORE-START*/
+  function bossDefeatVfxPlan(detail) {
+    const d = detail || {};
+    const floor = Math.max(0, Math.floor(Number(d.floor) || 0));
+    if (!d.defeated || floor < 1) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const finalFloors = {
+      shibuya: 20, fushimi: 15, dotonbori: 15, okinawa: 12,
+      sapporo: 15, sumida: 10, meiji: 10
+    };
+    const final = finalFloors[d.dungeonId] === floor;
+    const repeat = d.firstToday === false;
+    const grand = final && !repeat;
+    return {
+      show: true, floor, final, repeat, grand,
+      color: grand ? '#e9b44c' : (repeat ? '#9b8ec4' : '#b388ff'),
+      circleSize: grand ? 7.2 : (repeat ? 4.8 : 6.0),
+      roseSize: grand ? 2.1 : (repeat ? 1.3 : 1.8),
+      arrowRain: !repeat,
+      bursts: grand ? 4 : (repeat ? 2 : 3)
+    };
+  }
+  /*BOSS-DEFEAT-VFX-CORE-END*/
+  // Cycle 429: dungeon boss defeat was one generic celebration plus
+  // a levelUp blip, weaker than room clears and arena clears. Final
+  // dungeon bosses now get the grand treatment; same-day repeats stay
+  // smaller so farming does not spam the full fanfare.
+  function spawnBossDefeatVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'boss-defeat');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'boss-defeat-' + i), i * 380);
+    }
+    if (Sound.bossDefeat) Sound.bossDefeat(plan.grand, plan.repeat);
+    else Sound.levelUp();
+    haptic(plan.grand ? [70, 40, 70, 40, 140] : (plan.repeat ? [35, 30, 60] : [55, 40, 100]));
+    spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
+      plan.final ? '던전 완전 제패!' : '보스 격파!', 'crit');
+  }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -5594,7 +5634,7 @@
   // funnel is presentation + the floor weapon/share, paid once.
   function handleDungeonKill(def, yenDrop, farmMult, prefix) {
     if (def.isGolden && Sound.golden) Sound.golden();
-    if (def.isBoss || def.isGolden) spawnCelebrationVfx('boss'); // cycle 374
+    if (def.isGolden) spawnCelebrationVfx('boss'); // cycle 429: boss funnel owns boss VFX
     if (!Study) return;
     const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1)));
     const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
@@ -5623,7 +5663,6 @@
     updateHudBars();
   }
   function handleDungeonBossDefeated(def, floor) {
-    Sound.levelUp();
     bossHud.classList.add('hidden');
     const dId = state.dungeonId || 'shibuya';
     if (window.KotobaRpg && window.KotobaRpg.recordDungeonBossDefeated) {
@@ -5634,6 +5673,9 @@
     const bossClaim = (window.KotobaRpg && window.KotobaRpg.claimBossReward)
       ? window.KotobaRpg.claimBossReward(dId, floor)
       : { firstToday: true, mult: 1, stamps: true, items: true };
+    spawnBossDefeatVfx(bossDefeatVfxPlan({
+      defeated: true, dungeonId: dId, floor, firstToday: bossClaim.firstToday
+    }));
     if (dId === 'fushimi' && floor === 15) {
       const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
         ? window.ShibuyaDungeon.getDungeonDef('fushimi') : null;

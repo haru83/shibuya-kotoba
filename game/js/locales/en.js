@@ -4915,6 +4915,8 @@ window.KotobaLocales.en = {
 "제작 완료! 가방에서 사용할 수 있어요.": "Crafted! You can use it from your Bag.",
 "제작 완료!": "Crafted!",
 "아레나 제패!": "Arena cleared!",
+"보스 격파!": "Boss defeated!",
+"던전 완전 제패!": "Dungeon conquered!",
 "제작 재료": "Crafting materials",
 "제작법을 찾을 수 없습니다.": "Recipe not found.",
 "제작하기": "Craft",

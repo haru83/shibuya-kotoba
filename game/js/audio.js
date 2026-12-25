@@ -1049,6 +1049,34 @@
     [784, 1047, 1319, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.52, 'triangle', 0.09), plan.durationMs - 240));
   }
 
+  /*BOSS-DEFEAT-CORE-START*/
+  function bossDefeatPlan(grand, repeat) {
+    if (repeat) return { notes: 6, claps: 8, durationMs: 950, grand: false, repeat: true };
+    return grand
+      ? { notes: 11, claps: 32, durationMs: 1950, grand: true, repeat: false }
+      : { notes: 9, claps: 20, durationMs: 1500, grand: false, repeat: false };
+  }
+  /*BOSS-DEFEAT-CORE-END*/
+  // Cycle 429: dungeon boss victory fanfare. Low victory call,
+  // rising sparkle arpeggio and crowd applause; final bosses are
+  // biggest and same-day repeats are deliberately restrained.
+  function bossDefeatSound(grand, repeat) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = bossDefeatPlan(grand, repeat);
+    [392, 523, 659, 784].forEach((f, i) => {
+      setTimeout(() => tone(f, f * 1.01, 0.34, 'sawtooth', 0.07), i * 140);
+    });
+    const scale = [659, 784, 988, 1175, 1319, 1568, 1976, 2349, 2637, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 560 + i * 70);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 600 + (plan.durationMs - 720) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1100 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.55, 'triangle', 0.09), plan.durationMs - 240));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -1106,6 +1134,8 @@
     itemCrafted: itemCraftedSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,
+    _bossDefeatPlan: bossDefeatPlan,
+    bossDefeat: bossDefeatSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
