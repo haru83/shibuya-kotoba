@@ -947,6 +947,43 @@
       { x: room.wx + dx, z: room.wz - dz, offset: 2.4 }
     ];
   }
+  // Cycle 363 (G9): mob corridor pathfinding. Aggro mobs chased in a
+  // straight line, so once the player left the room through a corridor
+  // they ground against walls forever (and never gave up). BFS over the
+  // 13x13 carved grid gives corridor waypoints; a leash drops aggro
+  // when the player is far away so mobs return to their room.
+  function findPathCells(grid, gridSize, sx, sy, tx, ty) {
+    if (!Array.isArray(grid) || !(gridSize > 0)) return null;
+    const inside = (x, y) => x >= 0 && y >= 0 && x < gridSize && y < gridSize;
+    const walk = (x, y) => inside(x, y) && !!grid[y * gridSize + x];
+    if (!walk(sx, sy)) return null;
+    if (sx === tx && sy === ty) return [];
+    const prev = new Map([[sy * gridSize + sx, -1]]);
+    const queue = [[sx, sy]];
+    let best = null, bestD = Infinity;
+    while (queue.length) {
+      const [x, y] = queue.shift();
+      const dd = Math.abs(x - tx) + Math.abs(y - ty);
+      if (dd < bestD) { bestD = dd; best = [x, y]; }
+      if (x === tx && y === ty) { best = [x, y]; break; }
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        const k = ny * gridSize + nx;
+        if (walk(nx, ny) && !prev.has(k)) { prev.set(k, y * gridSize + x); queue.push([nx, ny]); }
+      }
+    }
+    if (!best || (best[0] === sx && best[1] === sy)) return null;
+    const path = [];
+    let k = best[1] * gridSize + best[0];
+    while (k !== -1 && k !== sy * gridSize + sx) {
+      path.push([k % gridSize, Math.floor(k / gridSize)]);
+      k = prev.get(k);
+    }
+    return path.reverse();
+  }
+  function leashDecision(isBoss, isGolden, distToPlayer) {
+    if (isBoss || isGolden) return false;
+    return distToPlayer > 17;
+  }
   // Deterministic per-floor RNG so a floor keeps its layout between visits.
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -1133,6 +1170,35 @@
     const gx = Math.round(wx / TILE) + 6, gy = Math.round(wz / TILE) + 6;
     if (gx < 0 || gy < 0 || gx >= GRID || gy >= GRID) return true;
     return !layout.grid[cellKey(gx, gy)];
+  }
+  function hasLineOfSight(x0, z0, x1, z1) {
+    const dist = Math.hypot(x1 - x0, z1 - z0);
+    const steps = Math.max(1, Math.ceil(dist / 0.5));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (isSolidAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)) return false;
+    }
+    return true;
+  }
+  // Next corridor waypoint toward (tx,tz); path cached per mob and
+  // refreshed when the target cell changes or every 0.5s.
+  function nextWaypoint(m, tx, tz, time) {
+    if (!layout) return null;
+    const sx = Math.round(m.x / TILE) + 6, sy = Math.round(m.z / TILE) + 6;
+    const gx = Math.round(tx / TILE) + 6, gy = Math.round(tz / TILE) + 6;
+    const key = gx + ',' + gy;
+    if (!m._path || m._pathKey !== key || time - (m._pathAt || 0) > 0.5) {
+      m._path = findPathCells(layout.grid, GRID, sx, sy, gx, gy);
+      m._pathKey = key; m._pathAt = time; m._pathIdx = 0;
+    }
+    if (!m._path || !m._path.length) return null;
+    while (m._pathIdx < m._path.length - 1) {
+      const [cx, cy] = m._path[m._pathIdx];
+      if (Math.hypot(cellCX(cx) - m.x, cellCX(cy) - m.z) > 0.7) break;
+      m._pathIdx++;
+    }
+    const [cx, cy] = m._path[Math.min(m._pathIdx, m._path.length - 1)];
+    return { x: cellCX(cx), z: cellCX(cy) };
   }
   // Interior points of a room (world coords), shuffled, for spawns/props.
   function roomPoints(r, rng) {
@@ -3174,6 +3240,12 @@
         const beh = m.def.behavior;
         const rangedBeh = ['ranged', 'blink_shot', 'frost_zone', 'chain_lightning', 'web_slow', 'summoner'].includes(beh);
         const moveToward = (tx, tz, spd) => {
+          // Cycle 363: route through corridors when a wall blocks the
+          // straight line instead of grinding against it.
+          if (layout && !hasLineOfSight(m.x, m.z, tx, tz)) {
+            const wp = nextWaypoint(m, tx, tz, time);
+            if (wp) { tx = wp.x; tz = wp.z; }
+          }
           const vx = tx - m.x;
           const vz = tz - m.z;
           const vd = Math.hypot(vx, vz);
@@ -3242,6 +3314,8 @@
         // Cycle 296: room encounter — mobs wake when the player enters
         // their room (or gets very close), not through walls at 10.5m.
         if (!m.aggro && (d < 3.5 || (m.roomId >= 0 && roomAt(player.x, player.z) === m.roomId))) m.aggro = true;
+        // Cycle 363: leash — far-away player drops aggro, mob returns home.
+        if (m.aggro && leashDecision(m.def.isBoss, m.golden, d)) m.aggro = false;
         if (!m.alive) {
           // exploded this frame; skip movement/attacks
         } else if (m.golden) {
@@ -4000,6 +4074,8 @@
     trapCycleDecision,
     trapDamageForFloor,
     trapPlatePositions,
+    findPathCells,
+    leashDecision,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,

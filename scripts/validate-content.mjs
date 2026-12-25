@@ -1527,6 +1527,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 362 boss/ougi quiz timers checked');
 }
 
+// Cycle 363: G9 mob corridor pathfinding (BFS waypoints + leash).
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function findPathCells', 'function leashDecision',
+    'function nextWaypoint', 'nextWaypoint(m, tx, tz, time)',
+    'leashDecision(m.def.isBoss, m.golden, d)']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 363 pathfinding missing: ${token}`);
+  }
+  console.log('cycle 363 mob pathfinding checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
