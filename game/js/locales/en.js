@@ -22017,5 +22017,6 @@ window.KotobaLocales.en = {
 "명소 도장 랠리 완성!": "Landmark stamp rally complete!",
 "스트릭 보호권 구매!": "Streak freeze purchased!",
 "언령 공물 봉헌!": "Kotodama offering dedicated!",
-"정화 단계 달성!": "Purification tier reached!"
+"정화 단계 달성!": "Purification tier reached!",
+"단골 레벨 업!": "Regular customer level up!"
 };

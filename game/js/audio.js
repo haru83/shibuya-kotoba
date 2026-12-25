@@ -1519,6 +1519,48 @@
       () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*LEGACY-MOMENT-CORE-START*/
+  function legacyMomentPlan(kind, grand) {
+    const known = kind === 'regular' || kind === 'purification';
+    return grand
+      ? { known, strikes: 5, notes: 9, claps: 26, durationMs: 1750, grand: true }
+      : { known, strikes: 3, notes: 7, claps: 14, durationMs: 1300, grand: false };
+  }
+  /*LEGACY-MOMENT-CORE-END*/
+  // Cycle 485: regular-customer / purification-tier celebration.
+  // Regular = shop bell + coin sparkle; purification = suzu bell +
+  // cleansing chime. Rising arpeggio + crowd applause. No asset.
+  function legacyMomentSound(kind, grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = legacyMomentPlan(kind, grand);
+    if (!plan.known) return;
+    for (let i = 0; i < plan.strikes; i++) {
+      if (kind === 'regular') {
+        setTimeout(() => tone(1568 + i * 130, 1568 + i * 150,
+          0.3, 'sine', 0.11), i * 125);
+        noiseBurst(i * 125 + 35, 3600, 0.07, 30);
+      } else {
+        setTimeout(() => tone(2093 - i * 90, 2093 - i * 70,
+          0.34, 'sine', 0.1), i * 125);
+        noiseBurst(i * 125 + 45, 2900, 0.08, 38);
+      }
+    }
+    const scale = kind === 'regular'
+      ? [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136]
+      : [587, 740, 880, 1175, 1479, 1760, 2349, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.11),
+        330 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 500 + (plan.durationMs - 620) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550,
+        0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [587, 880, 1175, 1760].forEach((f) => setTimeout(
+      () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*META-PURCHASE-CORE-START*/
   function metaPurchasePlan(kind, grand) {
     const known = kind === 'freeze' || kind === 'offering';
@@ -1969,6 +2011,8 @@
     questAccept: questAcceptSound,
     _stampRallyPlan: stampRallyPlan,
     stampRally: stampRallySound,
+    _legacyMomentPlan: legacyMomentPlan,
+    legacyMoment: legacyMomentSound,
     _metaPurchasePlan: metaPurchasePlan,
     metaPurchase: metaPurchaseSound,
     _consumableUsePlan: consumableUsePlan,

@@ -4035,26 +4035,28 @@
   // effect of the same kind is replaced, never stacked.
   function regularVfxPlan(level) {
     const lv = Math.floor(Number(level) || 0);
-    if (lv < 1 || lv > 3) return { show: false, level: lv, arrowRain: false };
+    if (lv < 1 || lv > 3) return { show: false, level: lv, arrowRain: false, bursts: 0 };
     const maxed = lv === 3;
     return {
-      show: true, level: lv, maxed,
+      show: true, level: lv, maxed, grand: maxed,
       color: maxed ? '#e9b44c' : '#ff8fab',
-      circleSize: 3.2 + lv * 0.35,
-      roseSize: 0.95 + lv * 0.12,
-      arrowRain: maxed
+      circleSize: maxed ? 5.2 : 4.2 + lv * 0.35,
+      roseSize: maxed ? 1.7 : 1.25 + lv * 0.12,
+      arrowRain: maxed,
+      bursts: maxed ? 4 : 2
     };
   }
   function purificationVfxPlan(tier) {
     const t = Math.floor(Number(tier) || 0);
-    if (t < 1) return { show: false, tier: t, arrowRain: false };
+    if (t < 1) return { show: false, tier: t, arrowRain: false, bursts: 0 };
     const grand = t >= 5;
     return {
       show: true, tier: t, grand,
       color: grand ? '#e9b44c' : '#2ec4b6',
-      circleSize: grand ? 4.4 : Math.min(4.2, 3.4 + t * 0.2),
-      roseSize: grand ? 1.35 : Math.min(1.25, 1.0 + t * 0.06),
-      arrowRain: grand
+      circleSize: grand ? 5.8 : Math.min(5.2, 4.4 + t * 0.2),
+      roseSize: grand ? 1.9 : Math.min(1.65, 1.35 + t * 0.06),
+      arrowRain: grand,
+      bursts: grand ? 4 : 3
     };
   }
   function spawnMomentVfx(plan, meta) {
@@ -4079,7 +4081,22 @@
         (g) => g.position.set(px, 0.1, pz), meta);
     }
   }
-  function spawnRegularVfx(plan) { spawnMomentVfx(plan, 'regular-level'); }
+  // Cycle 485: regular-customer and purification-tier moments were
+  // left as one small burst + levelUp blip from cycle 393, weaker
+  // than every later celebration. Scale bursts, applause, haptic,
+  // and floating labels with the milestone.
+  function spawnRegularVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'regular-level');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'regular-level-' + i), i * 380);
+    }
+    if (Sound.legacyMoment) Sound.legacyMoment('regular', plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [35, 45, 35] : [25, 35, 25]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '단골 레벨 업!', 'crit');
+  }
   /*PLAYER-LEVELUP-VFX-CORE-START*/
   function playerLevelUpVfxPlan(level) {
     const lv = Math.floor(Number(level) || 0);
@@ -4139,7 +4156,18 @@
     if (Sound.petBond) Sound.petBond(plan.level); else Sound.levelUp();
   }
 
-  function spawnPurificationVfx(plan) { spawnMomentVfx(plan, 'purification-tier'); }
+  function spawnPurificationVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'purification-tier');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'purification-tier-' + i), i * 380);
+    }
+    if (Sound.legacyMoment) Sound.legacyMoment('purification', plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [40, 50, 40] : [30, 40, 30]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '정화 단계 달성!', 'crit');
+  }
 
   // Cycle 394: shop-representative affinity level-up VFX. Levels
   // 1-4 (thresholds 5/15/30/50) were toast/sound only on every path
@@ -10936,8 +10964,7 @@
     if (seat.indoor && state.activeShop && Study && Study.touchShopProp) {
       const reg = Study.touchShopProp(state.activeShop.id, 'seat');
       if (reg && reg.leveledUp) {
-        Sound.levelUp();
-        spawnRegularVfx(regularVfxPlan(reg.level));
+        spawnRegularVfx(regularVfxPlan(reg.level)); // cycle 485: applause in spawn
         regMsg = ` · ${state.activeShop.nameKo} 단골 Lv.${reg.level} 달성! +¥${reg.rewardYen.toLocaleString()}`;
       }
     }
@@ -11159,8 +11186,7 @@
       if (!shop) return;
       const reg = Study && Study.touchShopProp ? Study.touchShopProp(shop.id, prop.kind) : null;
       if (reg && reg.leveledUp) {
-        Sound.levelUp();
-        spawnRegularVfx(regularVfxPlan(reg.level));
+        spawnRegularVfx(regularVfxPlan(reg.level)); // cycle 485: applause in spawn
         showToast(`${shop.nameKo} 단골 Lv.${reg.level} 달성! +¥${reg.rewardYen.toLocaleString()}`, 4600);
       } else {
         Sound.ui();
