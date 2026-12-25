@@ -111,3 +111,8 @@ cherry tree x2 (north/south gate plaza west corners), stone lantern x2
 (west verge / east embankment edge), park bench x2 (mid-east facing
 the river / west verge).
 11 mounts total on the riverbank; 11 expected primitive draws.
+
+Cycle 452 Sapporo snow road placement (existing credited GLBs reused):
+snowman x2 (north/south gate plaza corners), pine tree x2 (mid verges),
+street lamp x2 (east verge).
+13 mounts total on the snow road; 17 expected primitive draws.

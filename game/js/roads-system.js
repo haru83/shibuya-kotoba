@@ -2246,13 +2246,24 @@
         mounts: [{ x: 13.5, z: -32, scale: 0.45 },
           { x: -16, z: -42, scale: 0.4, rotY: 0.6 }] }
     ]),
+    // Cycle 452: after the riverbank, the snow road was the last
+    // sparse Polyfork road (7 mounts over a 112m trail, both gate
+    // plazas and the mid verges bare). Six extra mounts reuse the
+    // same credited GLBs (no new bytes): snowmen at both gate
+    // plaza corners, pines on the mid verges, street lamps on the
+    // east verge. All clear of ped routes (centre x +-2.2, side
+    // x +-10.5), the frozen creek banks, portals, NPC/monster/
+    // rest/story anchors, instanced pines and snow lanterns.
     road_sapporo_snow: Object.freeze([
       { file: 'pf_snowman', src: 'snowman-18c02d', bytes: 87820, tris: 727, prims: 2, r: 0.6,
-        mounts: [{ x: -9.5, z: -26, y: 0.3, scale: 1.2 }, { x: 9.5, z: 26, y: 0.3, scale: 1.2, rotY: -0.8 }] },
+        mounts: [{ x: -9.5, z: -26, y: 0.3, scale: 1.2 }, { x: 9.5, z: 26, y: 0.3, scale: 1.2, rotY: -0.8 },
+          { x: -13.5, z: -46, y: 0.3, scale: 1.2, rotY: 0.5 }, { x: 13.5, z: 46, y: 0.3, scale: 1.2, rotY: -1.9 }] },
       { file: 'pf_pine-tree', src: 'pine-tree-3ea075', bytes: 9668, tris: 70, prims: 1, r: 0.7,
-        mounts: [{ x: -11.5, z: -8, scale: 2.2 }, { x: 11.5, z: 2, scale: 2.2, rotY: 1.4 }, { x: -10.5, z: 40, scale: 2.2, rotY: 2.6 }] },
+        mounts: [{ x: -11.5, z: -8, scale: 2.2 }, { x: 11.5, z: 2, scale: 2.2, rotY: 1.4 }, { x: -10.5, z: 40, scale: 2.2, rotY: 2.6 },
+          { x: 13.5, z: -18, scale: 2.2, rotY: 0.8 }, { x: -13.5, z: 18, scale: 2.2, rotY: 2.0 }] },
       { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
-        mounts: [{ x: 9.5, z: -38, scale: 1.1 }, { x: -9.5, z: 12, scale: 1.1, rotY: Math.PI }] }
+        mounts: [{ x: 9.5, z: -38, scale: 1.1 }, { x: -9.5, z: 12, scale: 1.1, rotY: Math.PI },
+          { x: 9.2, z: -14, scale: 1.1, rotY: Math.PI }, { x: 9.2, z: 34, scale: 1.1, rotY: Math.PI }] }
     ])
   });
 

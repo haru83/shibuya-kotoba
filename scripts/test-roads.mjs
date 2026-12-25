@@ -535,8 +535,8 @@ for (const roadId of Roads.ROAD_IDS) {
   const snowRoutes = Roads.ROAD_LIFE.road_sapporo_snow.pedRoutes;
   assert.equal(snowRoutes.length, 6, 'snow defines 6 ped routes');
   assert.equal(roadStats.road_sapporo_snow.pedRouteCount, 6);
-  assert.ok(roadStats.road_sapporo_snow.approxDrawCalls <= 52,
-    `snow draw calls (${roadStats.road_sapporo_snow.approxDrawCalls}) unchanged by edge fill`);
+  assert.ok(roadStats.road_sapporo_snow.approxDrawCalls <= 60,
+    `snow draw calls (${roadStats.road_sapporo_snow.approxDrawCalls}) after cycle 452 Polyfork mounts`);
   const snowPts = snowRoutes.flatMap(sampleRoute);
   for (const pt of snowPts) {
     // Frozen-creek banks are blocked for |x|>5.2, z -5.8..3.8; only
