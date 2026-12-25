@@ -1321,24 +1321,21 @@
         const milestoneText = stampRally.nextMilestone
           ? `다음 마일스톤 ${stampRally.nextMilestone.count}곳까지 ${stampRally.nextMilestone.remaining}곳`
           : '모든 마일스톤 달성';
+        // Cycle 515 (UI overhaul stage 25): map lists were multi-line
+        // text rows (name/members/guide always open). One-line pill
+        // rows now; detail and action buttons live in the fold.
         listHtml = `
-          <div class="stamp-rally-summary">
-            <strong>${ico('pin')} 명소 도장 ${stampRally.collected}/${stampRally.total}</strong>
-            <span>시부야 ${stampRally.city.collected}/${stampRally.city.total} · 요요기 숲길 ${stampRally.outskirts.collected}/${stampRally.outskirts.total}</span>
-            <span>미수집 ${stampRally.missing}곳 · 오늘 재방문 가능 ${stampRally.revisitAvailable}곳 · ${milestoneText}</span>
-          </div>
+          <details class="map-head-wrap"><summary class="quest-row map-head-row stamp-rally-summary"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('pin')} 명소 도장 ${stampRally.collected}/${stampRally.total}</strong></span><span class="mini-tag">${stampRally.missing}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="forge-row-detail map-row-detail"><div class="card-ex">시부야 ${stampRally.city.collected}/${stampRally.city.total} · 요요기 숲길 ${stampRally.outskirts.collected}/${stampRally.outskirts.total} · 미수집 ${stampRally.missing}곳 · 오늘 재방문 가능 ${stampRally.revisitAvailable}곳 · ${milestoneText}</div></div></details>
           ${sortedStamps.map((s) => `
-          <div class="map-npc-row stamp-rally-row ${s.status === 'today' ? 'done' : ''}" data-status="${s.status}" data-zone="${s.zone}">
-            <div class="map-npc-info">
-              <strong>${s.status === 'today' ? ico('check', 'ico-ok') : ico('pin')} ${Study.escapeHtml(s.nameJa)} <small>(${Study.escapeHtml(s.nameKo)}${s.dist !== null ? `, ${s.dist}m` : ', 요요기 숲길'})</small></strong>
-              <span>${statusLabel[s.status]} · 단어 ${Study.escapeHtml(s.word)} (${Study.escapeHtml(s.wordMeaning)})</span>
-            </div>
+          <details class="map-row-wrap" data-status="${s.status}" data-zone="${s.zone}">
+            <summary class="quest-row map-row map-npc-row stamp-rally-row ${s.status === 'today' ? 'done' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${s.status === 'today' ? ico('check', 'ico-ok') : ico('pin')} ${Study.escapeHtml(s.nameJa)}</strong><span>${Study.escapeHtml(s.nameKo)}</span></span><span class="mini-tag">${s.dist !== null ? `${s.dist}m` : '요요기 숲길'}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+            <div class="forge-row-detail map-row-detail"><div class="card-ex">${statusLabel[s.status]} · 단어 ${Study.escapeHtml(s.word)} (${Study.escapeHtml(s.wordMeaning)})</div>
             <div class="map-npc-btns">
               ${s.zone === 'city'
                 ? `<button type="button" class="mini-pill-btn btn-stamp-gps" data-sid="${s.id}" title="명소 GPS 길안내" aria-label="${Study.escapeHtml(s.nameKo)} GPS 길안내">${ico('compass')} GPS</button>`
                 : `<button type="button" class="mini-pill-btn btn-stamp-forest" data-sid="${s.id}" title="요요기 숲길 출구 GPS" aria-label="${Study.escapeHtml(s.nameKo)} 요요기 숲길 출구 GPS">${ico('compass')} 숲길 GPS</button>`}
-            </div>
-          </div>`).join('')}`;
+            </div></div>
+          </details>`).join('')}`;
       } else if (filter === 'shops' && allShops.length) {
         // Cycle 125: shop rows hid menu completion, regular stamps and
         // representative affinity — the three reasons to revisit a
@@ -1397,11 +1394,7 @@
           });
 
         const summaryHtml = guide ? `
-          <div class="stamp-rally-summary shop-guide-summary">
-            <strong>${ico('door')} 가게 안내 ${guide.summary.total}곳 · 메뉴 단어 ${guide.summary.menuCollected}/${guide.summary.menuTotal}</strong>
-            <span>메뉴 완성 ${guide.summary.menusComplete}곳${guide.summary.menuRewardsClaimable ? ` · 보상 수령 가능 ${guide.summary.menuRewardsClaimable}곳` : ''} · 단골 최고 ${guide.summary.regularMaxed}곳 · 호감도 최고 ${guide.summary.affinityMaxed}곳</span>
-            <span>오늘 할 일 있는 가게 ${guide.summary.actionableToday}곳 · 보상 수령 가능 → 오늘 할 일 순, 가까운 거리순</span>
-          </div>` : '';
+          <details class="map-head-wrap"><summary class="quest-row map-head-row shop-guide-summary"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('door')} 가게 안내 ${guide.summary.total}곳</strong></span><span class="mini-tag gold">${guide.summary.menuCollected}/${guide.summary.menuTotal}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="forge-row-detail map-row-detail"><div class="card-ex">메뉴 완성 ${guide.summary.menusComplete}곳${guide.summary.menuRewardsClaimable ? ` · 보상 수령 가능 ${guide.summary.menuRewardsClaimable}곳` : ''} · 단골 최고 ${guide.summary.regularMaxed}곳 · 호감도 최고 ${guide.summary.affinityMaxed}곳 · 오늘 할 일 있는 가게 ${guide.summary.actionableToday}곳</div></div></details>` : '';
         // Cycle 149: rows show affinity/regular levels but not how
         // either axis is earned or what levels pay. Relationship
         // guide under the summary: today's remaining talk/heal/prop
@@ -1414,18 +1407,17 @@
           `${rel.earn.map((x) => `<div class="affinity-earn-row"><span class="bond-row-main">${Study.escapeHtml(x.label)} <span>(${Study.escapeHtml(x.note)})</span></span><strong>${Study.escapeHtml(x.amount)}</strong></div>`).join('')}
           ${rel.levels.map((x) => `<div class="affinity-level-row"><span class="bond-row-main">호감도 Lv.${x.level} ${Study.escapeHtml(x.title)} (${x.at}pt · 달성 ${x.shopsReached}곳) <span>(${Study.escapeHtml(x.benefit)})</span></span><strong>¥${x.rewardYen.toLocaleString()}</strong></div>`).join('')}`) : '';
         listHtml = summaryHtml + (mapQ() ? '' : relHtml) + sortedShops.map((s) => `
-          <div class="map-npc-row shop-guide-row ${s.allDone ? 'done' : ''}" data-shop="${s.id}">
-            <div class="map-npc-info">
-              <strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)} ${s.shopRoleLabels && s.shopRoleLabels.length ? `<span class="mini-tag gold">${Study.escapeHtml(s.shopRoleLabels.join(' · '))}</span> ` : ''}<small>(${s.doneCount}/${s.members.length}명, ${s.dist}m)</small></strong>
-              <span>${Study.escapeHtml(s.nameJa)} — ${s.members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</span>
+          <details class="map-row-wrap" data-shop="${s.id}">
+            <summary class="quest-row map-row map-npc-row shop-guide-row ${s.allDone ? 'done' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${s.allDone ? ico('check', 'ico-ok') : ico('door')} ${Study.escapeHtml(s.nameKo)}</strong></span>${s.shopRoleLabels && s.shopRoleLabels.length ? `<span class="mini-tag gold">${Study.escapeHtml(s.shopRoleLabels.join(' · '))}</span>` : ''}<span class="mini-tag">${s.doneCount}/${s.members.length} · ${s.dist}m</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+            <div class="forge-row-detail map-row-detail">
+              <div class="card-ex">${Study.escapeHtml(s.nameJa)} — ${s.members.slice(0, 3).map((m) => Study.escapeHtml(m.name)).join(', ')}</div>
               ${guideLine(s.guide)}
-            </div>
             <div class="map-npc-btns">
               <button type="button" class="mini-pill-btn btn-shop-gps" data-sid="${s.id}" title="가게 문 앞 GPS" aria-label="가게 문 앞 GPS">${ico('compass')}</button>
               <button type="button" class="mini-pill-btn btn-shop-door" data-sid="${s.id}" title="가게 문 앞으로 이동" aria-label="가게 문 앞으로 이동">${ico('walk')}</button>
               <button type="button" class="mini-pill-btn btn-shop-enter" data-sid="${s.id}" title="가게 안으로 바로 입장" aria-label="가게 안으로 바로 입장">${ico('door')}</button>
-            </div>
-          </div>
+            </div></div>
+          </details>
         `).join('');
       } else {
         const filtered = allNpcs
@@ -1440,16 +1432,14 @@
           .sort((a, b) => a.dist - b.dist);
 
         listHtml = filtered.map((n) => `
-          <div class="map-npc-row ${n.completed ? 'done' : ''}">
-            <div class="map-npc-info">
-              <strong>${n.completed ? ico('check', 'ico-ok') : ico(n.type === 'anime' ? 'film' : 'chat')} ${Study.escapeHtml(n.name)} <small>(${n.shopName ? Study.escapeHtml(n.shopName) : Study.escapeHtml(n.zone)}, ${n.dist}m)</small></strong>
-              <span>${Study.escapeHtml(n.title)}</span>
-            </div>
+          <details class="map-row-wrap">
+            <summary class="quest-row map-row map-npc-row ${n.completed ? 'done' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${n.completed ? ico('check', 'ico-ok') : ico(n.type === 'anime' ? 'film' : 'chat')} ${Study.escapeHtml(n.name)}</strong></span><span class="mini-tag">${n.shopName ? Study.escapeHtml(n.shopName) : Study.escapeHtml(n.zone)} · ${n.dist}m</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+            <div class="forge-row-detail map-row-detail"><div class="card-ex">${Study.escapeHtml(n.title)}</div>
             <div class="map-npc-btns">
               <button type="button" class="mini-pill-btn btn-row-gps" data-nid="${n.id}" title="GPS 길안내" aria-label="GPS 길안내">${ico('compass')}</button>
               <button type="button" class="mini-pill-btn btn-row-go" data-nid="${n.id}" title="${n.shopId ? '가게 입장 및 대화' : '즉시 이동 후 대화'}" aria-label="${n.shopId ? '가게 입장 및 대화' : '즉시 이동 후 대화'}">${n.shopId ? ico('door') : ico('bolt')}</button>
-            </div>
-          </div>
+            </div></div>
+          </details>
         `).join('');
       }
 
