@@ -754,7 +754,7 @@
         </button>`).join('')}</div>` : '';
     const tip = w.weakestMode && w.weakestMode.accuracy < 80
       ? `<div class="weak-tip">가장 약한 모드는 ${Study.escapeHtml(w.weakestMode.label)}예요. 다음 세션에 집중 배정해 둘게요.</div>` : '';
-    return `<div class="weakness-box"><strong>답안 기록 ${w.total}개 · 정답률 ${w.accuracy}%</strong><div class="weak-chips">${chips}</div>${weak}${tip}</div>`;
+    return `<details class="deck-head-details review-detail-fold"><summary>답안 기록 ${w.total}개 · 정답률 ${w.accuracy}%</summary><div class="weakness-box"><div class="weak-chips">${chips}</div>${weak}${tip}</div></details>`;
   }
   // Cycle 118: tapping a weak word opens deck management filtered
   // to that card, so the player can check its schedule or park it.
@@ -778,7 +778,7 @@
       `<span class="weekly-dot${i < w.activeCount ? ' on' : ''}"></span>`).join('');
     const pct = Math.min(100, Math.round((w.reviews / w.reviewTarget) * 100));
     const combatPct = Math.min(100, Math.round(((w.combat || 0) / (w.combatTarget || 20)) * 100));
-    return `<div class="weekly-goal-box">
+    const weeklyBox = `<div class="weekly-goal-box">
       <div class="weekly-goal-head"><strong>이번 주 목표</strong><span>${w.weekStart.slice(5)} ~ ${w.weekEnd.slice(5)} · ${w.daysLeft}일 남음</span></div>
       <div class="weekly-goal-row"><span>활동일 ${w.activeCount}/${w.activeTarget}일</span><span class="weekly-dots">${dots}</span></div>
       <div class="weekly-goal-row"><span>복습 ${w.reviews}/${w.reviewTarget}개</span><span class="weekly-bar"><span style="width:${pct}%"></span></span></div>
@@ -787,6 +787,9 @@
         ? `<button type="button" id="btn-weekly-claim" class="btn-primary-sm" style="margin-top:8px">주간 보상 받기 (스탬프 ${w.reward.stamps} · ¥${w.reward.yen.toLocaleString()})</button>`
         : w.claimed ? '<div class="weak-tip">이번 주 보상 수령 완료. 다음 주에 또 만나요!</div>' : ''}
     </div>`;
+    // Cycle 505: claimable stays one-tap visible; otherwise fold.
+    return w.claimable ? weeklyBox
+      : `<details class="deck-head-details review-detail-fold"><summary>이번 주 목표 · 복습 ${w.reviews}/${w.reviewTarget}개</summary>${weeklyBox}</details>`;
   }
   // Cycle 36 today-plan checklist (phone home): the same plan the
   // title shows — review session, daily words, daily quests, weekly
@@ -2919,9 +2922,10 @@
         <div class="phone-card empty-state">
           <div class="empty-ico">${ico('trophy')}</div>
           <strong>오늘의 복습 세션 완료! (${reviewSession.done}/${reviewSession.goal})</strong>
-          <p>${moreDue > 0
+          <div class="review-done-chips"><span class="mini-tag">${moreDue > 0 ? `남은 복습 ${moreDue}개` : '예정 복습 완료'}</span>${waiting > 0 ? `<span class="mini-tag">새 단어 대기 ${waiting}개</span>` : ''}${reviewSession.bondResult ? `<span class="mini-tag gold">♥ 유대 +${reviewSession.bondResult.gained}pt · Lv.${reviewSession.bondResult.level}</span>` : ''}</div>
+          <details class="deck-head-details review-detail-fold"><summary>자세히</summary><p>${moreDue > 0
             ? '아직 복습이 남아 있지만, 오늘 세션은 여기까지 해도 충분해요. 내일 또 만나요!'
-            : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? `<br>새 단어 ${waiting}개가 대기 중이에요. 오늘·다음 주 예정량을 보고 여유가 있을 때 중요한 단어부터 승격돼요.` : ''}${reviewSession.bondResult ? `<br>♥ 왕왕이 유대 +${reviewSession.bondResult.gained}pt (Lv.${reviewSession.bondResult.level})` : ''}</p>
+            : '예정된 복습을 모두 마쳤어요. 시부야를 탐험하며 새 단어를 모아보세요!'}${waiting > 0 ? '대기 단어는 여유가 생기면 중요한 것부터 승격돼요.' : ''}</p></details>
           <button type="button" id="btn-review-done" class="btn-primary-sm" style="margin-top:10px">오늘은 여기까지</button>
           ${moreDue > 0 ? '<button type="button" id="btn-review-more" class="tool-pill-btn" style="margin-top:8px">한 세션 더 하기</button>' : reviewAheadBtnHtml()}
           ${reviewUndoBtnHtml()}
@@ -2964,7 +2968,8 @@
         <div class="phone-card empty-state">
           <div class="empty-ico">${ico('check')}</div>
           <strong>오늘 예정된 FSRS 복습 완료!</strong>
-          <p>현재 내 복습 덱에 ${allCount}개 단어가 관리되고 있습니다.${waiting > 0 ? ` 새 단어 ${waiting}개가 대기 중이며, 오늘·다음 주 예정량에 여유가 생기면 중요한 단어부터 승격됩니다.` : ''} 시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록됩니다.</p>
+          <div class="review-done-chips"><span class="mini-tag">복습 덱 ${allCount}개</span>${waiting > 0 ? `<span class="mini-tag">새 단어 대기 ${waiting}개</span>` : ''}</div>
+          <details class="deck-head-details review-detail-fold"><summary>자세히</summary><p>시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록돼요.${waiting > 0 ? '대기 단어는 여유가 생기면 중요한 것부터 승격돼요.' : ''}</p></details>
           <button type="button" id="btn-seed-more" class="btn-primary-sm" style="margin-top:10px">${seedLabel}</button>
           ${reviewAheadBtnHtml()}
           ${weeklyGoalHtml()}

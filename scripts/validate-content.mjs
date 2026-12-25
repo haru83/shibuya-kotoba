@@ -11314,6 +11314,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 484 meta purchase checked');
 }
 
+// Cycle 505: review complete/empty chips + folded details.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['review-done-chips', 'review-detail-fold',
+    'return w.claimable ? weeklyBox']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 505 review done missing: ${token}`);
+  }
+  console.log('cycle 505 review done rows checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -4,6 +4,16 @@
 window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
 "자세히": "Details",
+"남은 복습": "Reviews left",
+"정답률": "Accuracy",
+"유대": "Bond",
+"예정 복습 완료": "Scheduled reviews done",
+"새 단어 대기": "New words waiting",
+"복습 덱": "Review deck",
+"답안 기록": "Answer record",
+"이번 주 목표 · 복습": "Weekly goal · Reviews",
+"대기 단어는 여유가 생기면 중요한 것부터 승격돼요.": "Waiting words are promoted, most important first, when there is room.",
+"시부야 간판을 해독하거나 경어/애니 레슨을 클리어하면 새 단어가 자동 등록돼요.": "Decipher Shibuya signs or clear Keigo/anime lessons to register new words automatically.",
 "해금 필요": "Unlock needed",
 "시부야 모험 길드": "Shibuya Adventure Guild",
 "요요기 공원 숲길": "Yoyogi Park Forest Path",
