@@ -4120,7 +4120,18 @@
       { ax: -55.2, az: 39, bx: -55.2, bz: 29, outfit: 0xfbbf24, hair: 0x292524, speed: 1.14 },
       { ax: -44.5, az: 39.8, bx: -37.5, bz: 39.8, outfit: 0x38bdf8, hair: 0x1f1924, speed: 1.12 },
       { ax: 54.8, az: -20, bx: 54.8, bz: 20, outfit: 0xa3e635, hair: 0x27272a, speed: 1.18 },
-      { ax: -54.8, az: 20, bx: -54.8, bz: -20, outfit: 0xec4899, hair: 0x1e293b, speed: 1.18 }
+      { ax: -54.8, az: 20, bx: -54.8, bz: -20, outfit: 0xec4899, hair: 0x1e293b, speed: 1.18 },
+      // Cycle 538 (G2/G3): Okinawa/Sapporo tied fewest village peds
+      // (31). The central beach strip was 15.5m from a route, the
+      // south airport plaza wings 12.4m and both central side streets
+      // 10.5-18m; six lanes reuse the instanced pools (draws unchanged)
+      // and clear palms, bougainvillea, market boxes and shop rows.
+      { ax: 8, az: -33.8, bx: 34, bz: -33.8, outfit: 0x0ea5e9, hair: 0x27272a, speed: 1.16 },
+      { ax: -34, az: -33.8, bx: -8, bz: -33.8, outfit: 0xf43f5e, hair: 0x3b271c, speed: 1.18 },
+      { ax: 8, az: 40.5, bx: 24, bz: 40.5, outfit: 0x84cc16, hair: 0x1f1924, speed: 1.2 },
+      { ax: -24, az: 40.5, bx: -8, bz: 40.5, outfit: 0x9333ea, hair: 0x292524, speed: 1.22 },
+      { ax: 20.5, az: -8, bx: 20.5, bz: 10, outfit: 0x14b8a6, hair: 0x1c1917, speed: 1.24 },
+      { ax: -28, az: 10, bx: -28, bz: -8, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.22 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

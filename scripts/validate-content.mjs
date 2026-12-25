@@ -11469,6 +11469,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 537 osaka edge peds checked');
 }
 
+// Cycle 538: Okinawa beach/plaza-wing/side-street edge peds (31 -> 37).
+{
+  const okinawa = readFileSync(join(root, 'game/js/okinawa-system.js'), 'utf8');
+  for (const token of ['ax: 8, az: -33.8', 'ax: -34, az: -33.8',
+    'ax: 8, az: 40.5', 'ax: -24, az: 40.5', 'ax: 20.5, az: -8',
+    'ax: -28, az: 10']) {
+    if (!okinawa.includes(token)) fatal.push(`okinawa-system.js: cycle 538 edge lane missing: ${token}`);
+  }
+  console.log('cycle 538 okinawa edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
