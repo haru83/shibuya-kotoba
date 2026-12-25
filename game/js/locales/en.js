@@ -22002,5 +22002,6 @@ window.KotobaLocales.en = {
 "새 단어 발견!": "New word discovered!",
 "단어 수집 마일스톤!": "Word collection milestone!",
 "일기 완료!": "Diary complete!",
-"입문 기초 완성!": "Beginner basics complete!"
+"입문 기초 완성!": "Beginner basics complete!",
+"자판기 단어 완성!": "Vending-machine words complete!"
 };

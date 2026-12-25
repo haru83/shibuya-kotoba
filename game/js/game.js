@@ -5406,6 +5406,61 @@
     }
     spawnBeginnerTrackCompleteVfx(plan);
   });
+  /*VENDING-WORDS-COMPLETE-VFX-CORE-START*/
+  function vendingWordsCompleteVfxPlan(detail) {
+    const d = detail || {};
+    const collected = Math.floor(Number(d.collected) || 0);
+    const total = Math.floor(Number(d.total) || 0);
+    if (total <= 0 || collected < total) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    return {
+      show: true, grand: true, collected, total,
+      color: '#38bdf8', circleSize: 5.4, roseSize: 1.7,
+      arrowRain: true, bursts: 3
+    };
+  }
+  /*VENDING-WORDS-COMPLETE-VFX-CORE-END*/
+  // Cycle 479: collecting all eight street-vending words paid
+  // nothing and celebrated nothing, unlike shop menu completion.
+  // The engine claim is one-time and also fires when the set was
+  // finished elsewhere and the vending dialog is opened; queued
+  // until the dialog/phone closes. Vending-blue grand circle +
+  // roses + arrow rain, coin/can applause, haptic, floating label.
+  let pendingVendingWordsCompleteVfx = null;
+  function spawnVendingWordsCompleteVfx(plan) {
+    spawnMomentVfx(plan, 'vending-words-complete');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'vending-words-complete-' + i), i * 380);
+    }
+    if (Sound.vendingWordsComplete) Sound.vendingWordsComplete(plan.total);
+    else Sound.reward();
+    haptic([40, 35, 80]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '자판기 단어 완성!', 'crit');
+  }
+  function flushVendingWordsCompleteVfx() {
+    if (!pendingVendingWordsCompleteVfx) return;
+    const queued = pendingVendingWordsCompleteVfx;
+    pendingVendingWordsCompleteVfx = null;
+    spawnVendingWordsCompleteVfx(queued);
+  }
+  window.addEventListener('kotoba:vending-words-complete', (e) => {
+    const plan = vendingWordsCompleteVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingVendingWordsCompleteVfx = plan;
+      if (dlg && !dlg.__vendingWordsCompleteVfxHook) {
+        dlg.__vendingWordsCompleteVfxHook = true;
+        dlg.addEventListener('close', flushVendingWordsCompleteVfx);
+      }
+      return;
+    }
+    spawnVendingWordsCompleteVfx(plan);
+  });
   /*CONSUMABLE-VFX-CORE-START*/
   function consumableVfxPlan(detail) {
     const d = detail || {};
@@ -9642,6 +9697,7 @@
     flushDeckMilestoneVfx();
     flushDiaryCompleteVfx();
     flushBeginnerTrackCompleteVfx();
+    flushVendingWordsCompleteVfx();
   }
 
   function openPhone(tab) {

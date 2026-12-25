@@ -4455,6 +4455,32 @@
     } catch (err) { /* celebration is cosmetic */ }
     return true;
   }
+  // Cycle 479: the eight street-vending words are a collectible set
+  // like a shop menu, but finishing it paid nothing and celebrated
+  // nothing. Claim once (reusing the street_vending regular entry,
+  // which already sanitizes) with the same one-time reward as a
+  // menu completion; the caller passes the collected/total counts
+  // it measured so a partial set can never claim.
+  function claimVendingWordCompletion(collected, total) {
+    const got = Math.floor(Number(collected) || 0);
+    const all = Math.floor(Number(total) || 0);
+    if (all <= 0 || got < all) return false;
+    if (!isPlainObject(profile.shopRegular)) profile.shopRegular = {};
+    if (!isPlainObject(profile.shopRegular.street_vending)) {
+      profile.shopRegular.street_vending = { board: 0, display: 0, seat: 0, lastDay: {}, rewardedLevel: 0, menuRewarded: false };
+    }
+    const r = profile.shopRegular.street_vending;
+    if (r.menuRewarded) return false;
+    r.menuRewarded = true;
+    saveProfile();
+    awardReward({ yen: 500, xp: 10 });
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:vending-words-complete', {
+        detail: { collected: got, total: all }
+      }));
+    } catch (err) { /* celebration is cosmetic */ }
+    return true;
+  }
 
   // --- NPC AFFINITY (cycle 20) ---
   // One representative per shop; talk (once/day/shop), regular-stamp
@@ -9554,6 +9580,7 @@
     getShopRegular,
     touchShopProp,
     claimMenuCompletion,
+    claimVendingWordCompletion,
     getNpcAffinity,
     addNpcAffinity,
     getShopGuide,

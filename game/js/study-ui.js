@@ -6305,6 +6305,19 @@
       return;
     }
     if (Study && Study.openShopSession) Study.openShopSession('street_vending');
+    // Cycle 479: finishing the 8-word vending set pays the one-time
+    // completion reward (claim is idempotent in the engine, so
+    // checking on open also covers words collected elsewhere).
+    function maybeClaimVendingWords() {
+      if (!Study || !Study.claimVendingWordCompletion) return false;
+      const done = VENDING_WORDS.filter(([word, reading, meaning]) => Study.codexState({ word, reading, meaning }) === 'collected').length;
+      if (Study.claimVendingWordCompletion(done, VENDING_WORDS.length)) {
+        Sound.levelUp();
+        toast(`자판기 단어 완성! +¥500 · XP +10 (${done}/${VENDING_WORDS.length})`);
+        return true;
+      }
+      return false;
+    }
     function render() {
       const p = Study ? Study.profile : { yen: 0 };
       const rows = D.VENDING.map((v) => {
@@ -6352,6 +6365,7 @@
           if (added) Sound.reward(); else Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(word, reading), null, 2);
           if (added) toast(`새 단어 등록! ${word}(${reading}) = ${meaning}`);
+          maybeClaimVendingWords();
           render();
         });
       });
@@ -6371,6 +6385,7 @@
     }
     render();
     if (!rpgDialog.open) rpgDialog.showModal();
+    if (maybeClaimVendingWords()) render();
   }
 
   // =========================================================================

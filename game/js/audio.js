@@ -1354,6 +1354,34 @@
     [523, 784, 1047, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*VENDING-WORDS-COMPLETE-CORE-START*/
+  function vendingWordsCompletePlan(total) {
+    const all = Math.max(0, Math.floor(Number(total) || 0));
+    return { coins: Math.min(8, all), notes: 8, claps: 20, durationMs: 1600, grand: all >= 8 };
+  }
+  /*VENDING-WORDS-COMPLETE-CORE-END*/
+  // Cycle 479: completing the street-vending word set. Coin clinks
+  // (one per word), a can-drop thud, rising arpeggio and crowd
+  // applause. No asset.
+  function vendingWordsCompleteSound(total) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = vendingWordsCompletePlan(total);
+    for (let i = 0; i < plan.coins; i++) {
+      setTimeout(() => tone(2093 + i * 180, 2100 + i * 182, 0.12, 'sine', 0.1), i * 70);
+      noiseBurst(i * 70, 2600 + i * 220, 0.05, 55);
+    }
+    setTimeout(() => tone(140, 90, 0.22, 'sine', 0.16), plan.coins * 70 + 60);
+    const scale = [659, 784, 988, 1175, 1319, 1568, 1976, 2637];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.2, 'triangle', 0.11), 700 + i * 75);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 820 + (plan.durationMs - 950) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [659, 988, 1319, 1976].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.46, 'triangle', 0.09), plan.durationMs - 200));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1754,6 +1782,8 @@
     diaryComplete: diaryCompleteSound,
     _beginnerTrackCompletePlan: beginnerTrackCompletePlan,
     beginnerTrackComplete: beginnerTrackCompleteSound,
+    _vendingWordsCompletePlan: vendingWordsCompletePlan,
+    vendingWordsComplete: vendingWordsCompleteSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,
