@@ -2399,33 +2399,33 @@
     if (wotd && Study.markSeenWords) Study.markSeenWords(wotd);
     const quests = plan ? plan.quests : Study.getTodayQuests();
 
+    // Cycle 510 (UI overhaul stage 20): home word-of-the-day,
+    // streak-repair banner and daily quests were the last always-
+    // expanded text cards on home. One-line pill rows now; example,
+    // actions and quest descriptions live in the fold. Claim stays
+    // one tap in the summary row.
     const wotdHtml = wotd ? `
-      <div class="phone-card wotd-card">
-        <div class="phone-card-head">
-          <span class="mini-tag gold">${ico('star')} 오늘의 단어</span>
+      <details class="home-wotd-wrap">
+        <summary class="quest-row home-wotd-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${Study.buildRubyHtml(wotd.word, wotd.reading, p.pitchAccentOn)}</strong><span>${Study.escapeHtml(wotd.meaning)}</span></span><span class="mini-tag gold">${ico('star')} 오늘의 단어</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="forge-row-detail home-row-detail">
+          <div class="card-ex">${quizTextHtml(wotd.exampleJa)}</div>
+          <div class="card-ex">${Study.escapeHtml(wotd.exampleKo)}</div>
           <button type="button" class="mini-pill-btn" id="btn-wotd-speak" aria-label="발음 듣기">${ico('volume')}</button>
+          <button type="button" id="btn-wotd-srs" class="mini-pill-btn">+ FSRS 복습 덱에 추가</button>
         </div>
-        <div class="card-jp" style="margin-top:4px">${Study.buildRubyHtml(wotd.word, wotd.reading, p.pitchAccentOn)}</div>
-        <div class="card-kr">${Study.escapeHtml(wotd.meaning)}</div>
-        <div class="card-ex">${quizTextHtml(wotd.exampleJa)}</div>
-        <div class="card-ex">${Study.escapeHtml(wotd.exampleKo)}</div>
-        <button type="button" id="btn-wotd-srs" class="mini-pill-btn" style="margin-top:6px">+ FSRS 복습 덱에 추가</button>
-      </div>
+      </details>
     ` : '';
 
     const questsHtml = quests.map((q) => `
-      <div class="quest-row ${q.done ? 'done' : ''}">
-        <div class="quest-info">
-          <div class="quest-title">${ico(q.icon || 'target')} ${Study.escapeHtml(q.title)} <span class="quest-diff ${q.difficulty.toLowerCase()}">${q.difficulty}</span></div>
-          <div class="quest-desc">${Study.escapeHtml(q.description)} (${q.current}/${q.requirement})</div>
-        </div>
-        ${q.claimed
+      <details class="home-quest-wrap">
+        <summary class="quest-row home-quest-row ${q.done ? 'done' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico(q.icon || 'target')} ${Study.escapeHtml(q.title)}</strong><span>${q.current}/${q.requirement}</span></span><span class="quest-diff ${q.difficulty.toLowerCase()}">${q.difficulty}</span>${q.claimed
           ? `<span class="quest-claimed">완료 ${ico('check')}</span>`
           : q.done
             ? `<button type="button" class="btn-claim-quest" data-qid="${q.id}">${ico('paw')} +${q.rewardStamps} 수령</button>`
             : `<span class="quest-rew">${ico('paw')} +${q.rewardStamps}</span>`
-        }
-      </div>
+        }<span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="forge-row-detail home-row-detail"><div class="quest-desc">${Study.escapeHtml(q.description)} (${q.current}/${q.requirement})</div></div>
+      </details>
     `).join('');
 
     phoneBody.innerHTML = `
@@ -2447,10 +2447,10 @@
       ${streetGuideHtml()}
 
       ${p.brokenStreak ? `
-        <div class="phone-card repair-banner">
-          <strong>${ico('flame')} ${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트</strong>
-          <p>오늘 단어 복습 ${p.brokenStreak.needed}개 완료 시 복구 (${p.brokenStreak.repairedCount}/${p.brokenStreak.needed})</p>
-        </div>
+        <details class="home-repair-wrap">
+          <summary class="quest-row home-repair-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('flame')} ${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트</strong><span>${p.brokenStreak.repairedCount}/${p.brokenStreak.needed}</span></span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail home-row-detail"><p>오늘 단어 복습 ${p.brokenStreak.needed}개 완료 시 복구 (${p.brokenStreak.repairedCount}/${p.brokenStreak.needed})</p></div>
+        </details>
       ` : ''}
 
       ${wotdHtml}
@@ -2528,7 +2528,11 @@
     }
 
     phoneBody.querySelectorAll('.btn-claim-quest').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        // Cycle 510: claim button sits in the summary row; claiming
+        // must not toggle the fold.
+        e.preventDefault();
+        e.stopPropagation();
         const res = Study.claimQuestReward(btn.dataset.qid);
         if (res) {
           Sound.reward();
