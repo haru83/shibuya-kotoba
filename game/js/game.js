@@ -4306,6 +4306,60 @@
     spawnQuestCompleteVfx(plan);
   });
 
+  // Cycle 417: dungeon chest + shrine blessing VFX. Opening a
+  // treasure chest (the dungeon's main reward) and receiving the
+  // kotodama shrine blessing were toast/sound only, unlike boss
+  // defeat and every other celebration moment. Special chests
+  // (treasure floor / pre-boss floor) are grand (gold + arrow
+  // rain); plain chests get warm amber; the shrine gets teal
+  // (heal). The quiz dialog closes before onSuccess fires, so the
+  // effect normally plays immediately at the player; the queue
+  // guard covers any dialog/phone still open.
+  function dungeonRewardVfxPlan(detail) {
+    const d = detail || {};
+    if (d.kind === 'chest') {
+      const special = !!d.special;
+      return {
+        show: true, kind: d.kind, special, grand: special,
+        color: special ? '#e9b44c' : '#ffd166',
+        circleSize: special ? 4.4 : 3.8,
+        roseSize: special ? 1.35 : 1.15,
+        arrowRain: special
+      };
+    }
+    if (d.kind === 'shrine') {
+      return {
+        show: true, kind: d.kind, grand: false, color: '#2ec4b6',
+        circleSize: 3.8, roseSize: 1.15, arrowRain: false
+      };
+    }
+    return { show: false, arrowRain: false };
+  }
+  let pendingDungeonRewardVfx = null;
+  function spawnDungeonRewardVfx(plan) { spawnMomentVfx(plan, 'dungeon-reward'); }
+  function flushDungeonRewardVfx() {
+    if (!pendingDungeonRewardVfx) return;
+    const queued = pendingDungeonRewardVfx;
+    pendingDungeonRewardVfx = null;
+    spawnDungeonRewardVfx(queued);
+  }
+  window.addEventListener('kotoba:dungeon-reward', (e) => {
+    const plan = dungeonRewardVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingDungeonRewardVfx = plan;
+      if (dlg && !dlg.__dungeonRewardVfxHook) {
+        dlg.__dungeonRewardVfxHook = true;
+        dlg.addEventListener('close', flushDungeonRewardVfx);
+      }
+      return;
+    }
+    spawnDungeonRewardVfx(plan);
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7993,6 +8047,7 @@
     flushStreakVfx();
     flushMenuCompleteVfx();
     flushQuestCompleteVfx();
+    flushDungeonRewardVfx();
   }
 
   function openPhone(tab) {
@@ -9380,6 +9435,9 @@
           const bonusMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[bonusItem];
           Sound.levelUp();
           showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · ${(mainMeta && mainMeta.nameJa) || '言霊石'}${it.special ? ` · ${(bonusMeta && bonusMeta.nameJa) || '回復薬'}` : ''} 획득!`);
+          window.dispatchEvent(new CustomEvent('kotoba:dungeon-reward', {
+            detail: { kind: 'chest', special: !!it.special }
+          }));
           updateHudBars();
         },
         onFail: () => showToast('상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요!')
@@ -9408,6 +9466,9 @@
           if (Study) Study.awardReward({ xp: rew.xp, yen: rew.yen });
           Sound.levelUp();
           showToast(`언령 제단 축복! HP 회복 · +¥${rew.yen.toLocaleString()}`);
+          window.dispatchEvent(new CustomEvent('kotoba:dungeon-reward', {
+            detail: { kind: 'shrine' }
+          }));
           updateHudBars();
         },
         onFail: () => showToast('제단이 조용합니다. 다시 도전해 보세요!')
@@ -12647,6 +12708,7 @@
     _streakVfxPlan: streakVfxPlan,
     _menuCompleteVfxPlan: menuCompleteVfxPlan,
     _questCompleteVfxPlan: questCompleteVfxPlan,
+    _dungeonRewardVfxPlan: dungeonRewardVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

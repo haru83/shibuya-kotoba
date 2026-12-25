@@ -10749,6 +10749,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 416 quest-complete VFX checked');
 }
 
+// Cycle 417: dungeon chest + shrine blessing VFX.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function dungeonRewardVfxPlan(detail)',
+    "window.addEventListener('kotoba:dungeon-reward'",
+    "detail: { kind: 'chest', special: !!it.special }",
+    "detail: { kind: 'shrine' }",
+    'flushDungeonRewardVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 417 dungeon-reward VFX missing: ${token}`);
+  }
+  console.log('cycle 417 dungeon-reward VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
