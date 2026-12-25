@@ -4333,13 +4333,15 @@
         </div>
       </details>
     `).join('') : '';
+    // Cycle 523 (UI overhaul stage 33): the write compose card
+    // and level-test card were the last phone-cards; both are
+    // one-line pill rows now (topic row / setting row), form
+    // and start button kept, detail in the fold.
     const summaryHtml = wg ? `<div class="review-done-chips writing-chips"><span class="mini-tag">누적 작문 ${wg.total}회</span>${wg.avgScore !== null ? `<span class="mini-tag gold">평균 ${wg.avgScore}점 · 최고 ${wg.bestScore}점</span>` : ''}<span class="mini-tag">오늘 전액 보상 ${wg.fullLeft}/${wg.fullCap}회</span></div>` : '';
     phoneBody.innerHTML = `
-      <div class="phone-card">
-        <div class="mini-tag" style="margin-bottom:6px">${ico('pen')} 일본어 한 줄 일기 & 오프라인 문법 첨삭</div>
-        <p class="write-prompt-txt" aria-live="polite">주제: ${Study.escapeHtml(todayPrompt)}</p>
+      <div class="write-compose">
+        <div class="quest-row write-topic-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong class="write-prompt-txt" aria-live="polite">주제: ${Study.escapeHtml(todayPrompt)}</strong><span>${ico('pen')} 일본어 한 줄 일기 & 오프라인 문법 첨삭</span></span><button type="button" id="btn-write-prompt-shuffle" class="tool-pill-btn write-shuffle-btn">${ico('repeat')} 다른 주제</button></div>
         <details class="deck-head-details review-detail-fold"><summary>자세히</summary><div class="card-ex write-prompt-meta">오늘의 주제 ${promptIdx + 1}/${prompts.length} · 한 달 동안 매일 다른 주제가 나와요 · 한글 입력은 자동 차단되며, 로마지/일본어 입력을 지원합니다.</div></details>
-        <button type="button" id="btn-write-prompt-shuffle" class="tool-pill-btn" style="margin:6px 0 8px">${ico('repeat')} 다른 주제로 바꾸기</button>
         <form id="diary-write-form" class="write-form">
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
           <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" lang="ja" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" required></textarea>
@@ -4915,12 +4917,13 @@
     const settingSummary = (icon, title, value) => `<summary class="quest-row setting-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico(icon)} ${title}</strong></span><span class="mini-tag">${value}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>`;
     phoneBody.innerHTML = `
      <div class="test-stack">
-      <div class="phone-card">
-        <strong>${ico('bolt')} 1분 일본어 실전 감각 테스트</strong>
-        ${lt ? `<div class="lt-saved-badge">최근 결과: ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})</div>` : ''}
-        <button type="button" id="btn-phone-leveltest" class="btn-primary-sm" style="margin-top:8px">${ico('bolt')} 지금 테스트 시작${guide && guide.fullLeft <= 0 ? ' (감쇠 보상 +5 XP)' : ''}</button>
-        <details class="deck-head-details"><summary>자세히</summary><div class="card-ex" style="margin:6px 0 10px">경어·헷갈리는 문법·관용구·주제 단어 10문제로 내 실력을 진단하고 시부야 난이도를 맞춤 설정합니다.</div>${guideHtml}<p class="card-ex lt-guide-reward">${rewardNote}</p></details>
-      </div>
+      <details class="setting-row-wrap leveltest-row-wrap">
+        <summary class="quest-row setting-row leveltest-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('bolt')} 1분 일본어 실전 감각 테스트</strong></span><span class="mini-tag gold">${lt ? `최근 ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})` : '10문제'}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="forge-row-detail">
+        <button type="button" id="btn-phone-leveltest" class="btn-primary-sm">${ico('bolt')} 지금 테스트 시작${guide && guide.fullLeft <= 0 ? ' (감쇠 보상 +5 XP)' : ''}</button>
+        <div class="card-ex" style="margin:8px 0 10px">경어·헷갈리는 문법·관용구·주제 단어 10문제로 내 실력을 진단하고 시부야 난이도를 맞춤 설정합니다.</div>${guideHtml}<p class="card-ex lt-guide-reward">${rewardNote}</p>
+        </div>
+      </details>
 
       <details class="setting-row-wrap">
         ${settingSummary('target', '목표 JLPT 난이도', `${p.jlptLevel}`)}

@@ -4650,8 +4650,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 {
   const studyUi = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
   for (const lit of ['WRITE_PROMPTS', 'writePromptOffset',
-    'btn-write-prompt-shuffle', 'write-prompt-meta',
-    '다른 주제로 바꾸기', '한 달 동안 매일 다른 주제가 나와요']) {
+    'btn-write-prompt-shuffle', 'write-prompt-meta', 'write-topic-row',
+    '다른 주제', '한 달 동안 매일 다른 주제가 나와요']) {
     if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 176 writing topic missing: ${lit}`);
   }
   const poolStart = studyUi.indexOf('const WRITE_PROMPTS = [');

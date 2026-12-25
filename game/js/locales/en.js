@@ -22094,4 +22094,7 @@ window.KotobaLocales.en = {
 "<div class=\"quest-empty-row mobdex-filter-empty\">조건에 맞는 몬스터가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</div>": "<div class=\"quest-empty-row mobdex-filter-empty\">No monsters match. Clear your search or tap the All chip.</div>",
 "<div class=\"quest-empty-row\">업적을 불러오는 중이에요. 잠시 후 다시 열어 주세요.</div>": "<div class=\"quest-empty-row\">Loading achievements. Please reopen in a moment.</div>",
 "<div class=\"quest-empty-row shop-empty-row\">표시할 상품이 없어요.</div>": "<div class=\"quest-empty-row shop-empty-row\">Nothing to show here.</div>",
+"다른 주제": "New topic",
+"10문제": "10 questions",
+"최근 ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})": "Last ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})",
 };
