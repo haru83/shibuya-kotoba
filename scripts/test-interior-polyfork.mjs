@@ -15,8 +15,20 @@ assert.equal(typeof I.interiorPolyforkPlan, 'function', 'interiorPolyforkPlan ex
 
 const shops = Object.keys(I.INDOOR_LAYOUTS);
 assert.equal(shops.length, 15, '15 shops');
-assert.equal(I.interiorPolyforkPlan('shop_unknown').length, 0, 'unknown shop -> no props');
-assert.equal(I.interiorPolyforkPlan(null).length, 0, 'null shop -> no props');
+// Cycle 461: village shops fall back to category corner props.
+assert.equal(I.interiorPolyforkPlan('os_market_shop', { id: 'os_market_shop', category: 'items' }).length, 2, 'village items props');
+assert.equal(I.interiorPolyforkPlan('ky_kimono', { id: 'ky_kimono', category: 'clothing' })[0].key, 'pf_armchair', 'village clothing armchair');
+assert.equal(I.interiorPolyforkPlan('ok_soba_shop', { id: 'ok_soba_shop', category: 'ramen' })[1].key, 'pf_cafe_table', 'village ramen cafe table');
+for (const cat of ['clothing', 'items', 'ramen']) {
+  const plan = I.interiorPolyforkPlan('village_' + cat, { id: 'village_' + cat, category: cat });
+  assert.equal(plan.length, 2, `village ${cat} 2 props`);
+  assert.ok(plan.reduce((sum, m) => sum + m.prims, 0) <= 8, `village ${cat} draws <= 8`);
+  for (const m of plan) {
+    for (const [ax, az] of [[-2.6, -1.55], [2.6, -1.55], [-5.8, 2.6], [0, 5.5], [-4.6, 1.8], [4.8, 2.6]]) {
+      assert.ok(Math.hypot(m.x - ax, m.z - az) >= 1.6, `village ${cat} ${m.file} clear of anchor`);
+    }
+  }
+}
 
 const credits = readFileSync(join(root, 'game', 'assets', 'models', 'POLYFORK-CREDITS.md'), 'utf8');
 let totalMounts = 0;
@@ -59,7 +71,7 @@ for (const shop of shops) {
 assert.equal(totalMounts, 30, '30 interior Polyfork mounts');
 
 // Wiring: buildInterior mounts the plan after layout colliders.
-assert.ok(src.includes('buildPolyforkInteriorProps(interiorGroup, shop.id)'),
+assert.ok(src.includes('buildPolyforkInteriorProps(interiorGroup, shop.id, shop)'),
   'buildInterior wiring');
 assert.ok(src.includes('indoorColliders.push(m.collider)'), 'collider append wiring');
 

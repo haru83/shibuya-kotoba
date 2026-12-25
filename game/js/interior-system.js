@@ -517,8 +517,17 @@
     shop_station: [['pf_vending_machine', 'L'], ['pf_potted_shrub', 'R']],
     shop_dojo: [['pf_bookcase', 'L'], ['pf_bookcase', 'R']]
   });
-  function interiorPolyforkPlan(shopId) {
-    const rows = INDOOR_POLYFORK[shopId] || [];
+  // Cycle 461: village shop interiors (cycle 456) had no Polyfork
+  // props; dress their corners by category like Shibuya shops.
+  const VILLAGE_INDOOR_POLYFORK = Object.freeze({
+    clothing: [['pf_armchair', 'L'], ['pf_floor_lamp', 'R']],
+    items: [['pf_bookcase', 'L'], ['pf_potted_shrub', 'R']],
+    ramen: [['pf_vending_machine', 'L'], ['pf_cafe_table', 'R']]
+  });
+  function interiorPolyforkPlan(shopId, shop) {
+    const rows = INDOOR_POLYFORK[shopId]
+      || VILLAGE_INDOOR_POLYFORK[villageShopCategory(shop || { id: shopId })]
+      || [];
     return rows.map(([key, side]) => {
       const def = POLYFORK_INTERIOR_DEFS[key];
       const left = side === 'L';
@@ -535,10 +544,10 @@
       };
     });
   }
-  function buildPolyforkInteriorProps(group, shopId) {
+  function buildPolyforkInteriorProps(group, shopId, shop) {
     const Assets = (typeof window !== 'undefined' && window.ShibuyaAssets) || null;
     let draws = 0;
-    for (const m of interiorPolyforkPlan(shopId)) {
+    for (const m of interiorPolyforkPlan(shopId, shop)) {
       draws += m.prims;
       if (m.collider) indoorColliders.push(m.collider);
       if (Assets && Assets.mount) {
@@ -1868,7 +1877,7 @@
 
     // 3c) Cycle 384: Polyfork GLB props in the front corners
     // (colliders appended after the layout table above).
-    buildPolyforkInteriorProps(interiorGroup, shop.id);
+    buildPolyforkInteriorProps(interiorGroup, shop.id, shop); // cycle 461 village categories
 
     // 4) Glowing Front Exit Mat (🚪 나가기)
     exitMatPos = { x: 0, z: 5.5 };
@@ -2169,6 +2178,7 @@
     guestBubbleDecision,
     POLYFORK_INTERIOR_DEFS,
     INDOOR_POLYFORK,
+    VILLAGE_INDOOR_POLYFORK,
     interiorPolyforkPlan,
     getIndoorProps: () => indoorProps,
     getIndoorSeats: () => indoorSeats,

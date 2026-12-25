@@ -10287,7 +10287,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // Cycle 384: Polyfork GLB props in every shop interior.
 {
   const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
-  for (const token of ['interiorPolyforkPlan', 'buildPolyforkInteriorProps(interiorGroup, shop.id)',
+  for (const token of ['interiorPolyforkPlan', 'buildPolyforkInteriorProps(interiorGroup, shop.id, shop)',
     'armchair-980c7c', 'alcove-bookcase-83894d', 'potted-shrub-43bd21', 'floor-lamp-f0ba3f']) {
     if (!interior.includes(token)) fatal.push(`interior-system.js: cycle 384 interior Polyfork missing: ${token}`);
   }
@@ -10484,6 +10484,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!okinawa.includes(needle)) fatal.push(`okinawa-system.js: cycle 460 missing ${needle}`);
   }
   console.log('cycle 460 okinawa heiwa expansion checked');
+}
+
+// Cycle 461: village shop interior Polyfork props by category.
+{
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  for (const needle of ['VILLAGE_INDOOR_POLYFORK', 'buildPolyforkInteriorProps(interiorGroup, shop.id, shop)']) {
+    if (!interior.includes(needle)) fatal.push(`interior-system.js: cycle 461 missing ${needle}`);
+  }
+  console.log('cycle 461 village interior polyfork checked');
 }
 
 // Cycle 393: regular-customer level-up + purification tier VFX.
