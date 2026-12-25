@@ -10299,6 +10299,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 384 interior Polyfork props checked');
 }
 
+// Cycle 385: achievement-unlock VFX (kotoba:achievement listener).
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['achievementVfxPlan', 'spawnAchievementVfx',
+    "window.addEventListener('kotoba:achievement'",
+    "old.__meta !== 'achievement'"]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 385 achievement VFX missing: ${token}`);
+  }
+  console.log('cycle 385 achievement-unlock VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

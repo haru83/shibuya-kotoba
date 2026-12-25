@@ -3657,6 +3657,57 @@
     }
   }
 
+  // Cycle 385: achievement-unlock VFX. achievements.js has always
+  // dispatched kotoba:achievement, but nothing listened: a milestone
+  // (33 kinds x 3 tiers, tier 3 unlocks a title) got only a toast,
+  // unlike level-up/quest/boss moments (cycle 374). Reuse the vendored
+  // low-load 00GameDevs modules; tier 3 / multi-unlock gets the full
+  // arrow-rain celebration, lower tiers a circle + rose. Title-screen
+  // unlocks stay toast-only (no player in frame yet).
+  function achievementVfxPlan(detail, mode) {
+    const d = detail || {};
+    const items = Array.isArray(d.items) ? d.items : [];
+    const count = Math.max(items.length, Math.floor(Number(d.count) || 0));
+    const maxTier = items.reduce((m, it) => Math.max(m, Math.min(3, Math.floor(Number(it && it.tier) || 0))), 0);
+    const titleUnlock = items.some((it) => !!(it && it.title));
+    return {
+      show: count > 0 && mode !== 'title',
+      count,
+      maxTier,
+      titleUnlock,
+      color: maxTier >= 3 ? '#e9b44c' : (maxTier === 2 ? '#c0c8d8' : '#cd7f32'),
+      circleSize: maxTier >= 3 ? 4.0 : (maxTier === 2 ? 3.4 : 2.9),
+      roseSize: maxTier >= 3 ? 1.25 : 1.0,
+      arrowRain: maxTier >= 3 || count >= 3
+    };
+  }
+  function spawnAchievementVfx(plan) {
+    if (!plan || !plan.show) return;
+    // A burst of unlocks replaces the previous celebration instead of
+    // stacking one-shots on mobile (same rule as cycle 383).
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== 'achievement') continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    const px = state.player.x, pz = state.player.z;
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: 1.1 },
+      (g) => g.position.set(px, 0.07, pz), 'achievement');
+    spawnVfx('watercolor-rose',
+      { color: plan.color, size: plan.roseSize, speed: 1 },
+      (g) => g.position.set(px, 0.4, pz), 'achievement');
+    if (plan.arrowRain) {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.1, pz), 'achievement');
+    }
+  }
+  window.addEventListener('kotoba:achievement', (e) => {
+    spawnAchievementVfx(achievementVfxPlan(e && e.detail, state.mode));
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -11954,6 +12005,7 @@
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     _elevatorChoicePlan: elevatorChoicePlan,
     _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
+    _achievementVfxPlan: achievementVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
