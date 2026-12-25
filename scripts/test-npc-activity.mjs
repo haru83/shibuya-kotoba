@@ -66,4 +66,16 @@ for (const t of [0, 10, 1000, -5, NaN]) {
     ok(Number.isFinite(p[k]), `${k} finite at t=${t}`);
   }
 }
+// Cycle 357: road NPC roles map to scene-fitting activities.
+ok(Toon.villageNpcActivityKind(0, '벚꽃 사진작가') === 'photo', 'road photographer photo');
+ok(Toon.villageNpcActivityKind(1, '강변 낚시꾼') === 'serve', 'road fisher serve');
+ok(Toon.villageNpcActivityKind(0, '가도 찻집 주인') === 'serve', 'road teahouse serve');
+ok(Toon.villageNpcActivityKind(0, '항구 어부') === 'serve', 'road fisher serve');
+ok(Toon.villageNpcActivityKind(0, '눈조각가') === 'serve', 'road sculptor serve');
+ok(['read', 'chat'].includes(Toon.villageNpcActivityKind(1, '등대지기')), 'road keeper read/chat');
+ok(['read', 'chat'].includes(Toon.villageNpcActivityKind(1, '가도 순례자')), 'road pilgrim read/chat');
+// Roads wiring: pose helper drives instanced arm/head parts.
+const roads = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+ok(roads.includes('Toon.villageNpcActivityPose(c.slot, c.role, time, c.phase, d < 6.0)'), 'roads pose wiring');
+ok(roads.includes('pose.armLx') && roads.includes('pose.headX'), 'roads pose applied to parts');
 console.log(`test-npc-activity PASS (${n} assertions)`);

@@ -1442,6 +1442,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 356 touch targets checked');
 }
 
+// Cycle 357: G2 road NPC activity poses (last plain bob+wave idle).
+{
+  const roads = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+  for (const token of ['Toon.villageNpcActivityPose(c.slot, c.role, time, c.phase, d < 6.0)',
+    'pose.armLx', 'pose.headX']) {
+    if (!roads.includes(token)) fatal.push(`roads-system.js: cycle 357 road NPC activity missing: ${token}`);
+  }
+  const toon = readFileSync(join(root, 'game', 'js', 'toon.js'), 'utf8');
+  if (!toon.includes('낚시|어부|조각가')) fatal.push('toon.js: cycle 357 road role mapping missing');
+  console.log('cycle 357 road NPC activity checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

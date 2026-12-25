@@ -135,7 +135,9 @@ globalThis.window = {
     toonMat: () => ({}),
     makeContactShadow: () => new MockMesh(new MockGeo(), {}),
     addOutline: (m) => { const o = new MockMesh(m.geometry, {}); m.add(o); return o; },
-    makeOutlinedMesh: (geo) => { const m = new MockMesh(geo, {}); m.add(new MockMesh(geo, {})); return m; }
+    makeOutlinedMesh: (geo) => { const m = new MockMesh(geo, {}); m.add(new MockMesh(geo, {})); return m; },
+    // Cycle 357: road NPC activity pose (real helper covered by test-npc-activity).
+    villageNpcActivityPose: () => ({ kind: 'chat', armLx: -0.5, armLz: 0.4, armRx: -0.5, armRz: -0.4, headX: 0.1, headY: 0.2, bob: 0.01 })
   },
   KotobaRpgData: { ITEMS: {}, MONSTERS: {}, STAMP_SPOTS: [] }
 };

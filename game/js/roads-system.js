@@ -1854,7 +1854,7 @@
     let nearest = null;
     let nearestDist = Infinity;
     for (const c of lifeChars) {
-      let bob = 0, legSwing = 0, armSwing = 0, wave = 0;
+      let bob = 0, legSwing = 0, armSwing = 0;
       if (c.isPed) {
         c.z += c.dir * c.speed * dt;
         if (c.z > 46) { c.z = 46; c.dir = -1; }
@@ -1865,23 +1865,33 @@
         armSwing = Math.sin(time * 7 + c.phase) * 0.4;
         bob = Math.abs(Math.sin(time * 7 + c.phase)) * 0.06;
       } else {
-        bob = Math.sin(time * 2 + c.phase) * 0.04;
-        wave = player && Math.hypot(player.x - c.x, player.z - c.z) < 9
-          ? Math.sin(time * 6 + c.phase) * 0.5 : 0;
-        if (player) {
-          const d = Math.hypot(player.x - c.x, player.z - c.z);
-          if (d < 9) c.yaw = Math.atan2(player.x - c.x, player.z - c.z);
-        }
+        // Cycle 357 (G2 NPC life): road NPCs were the last stationary
+        // characters with a plain bob+wave idle while village NPCs got
+        // role activities in cycle 349. Reuse the same pose helper on
+        // the existing instanced arm/head parts (zero new draw calls).
+        const d = player ? Math.hypot(player.x - c.x, player.z - c.z) : Infinity;
+        const pose = Toon.villageNpcActivityPose(c.slot, c.role, time, c.phase, d < 6.0);
+        c.activityPose = pose;
+        bob = Math.sin(time * 2 + c.phase) * 0.04 + pose.bob;
+        if (d < 9) c.yaw = Math.atan2(player.x - c.x, player.z - c.z);
       }
       const i = c.slot, y = bob;
+      const pose = c.isPed ? null : c.activityPose;
       setLifePart(lifeInst.shadow, i, c.x, 0.03, c.z, 0, 0, 0, 0, -Math.PI / 2, 0, 0);
       setLifePart(lifeInst.leg, i * 2, c.x, y, c.z, c.yaw, -0.16, 0.31, 0, legSwing, 0, 0);
       setLifePart(lifeInst.leg, i * 2 + 1, c.x, y, c.z, c.yaw, 0.16, 0.31, 0, -legSwing, 0, 0);
       setLifePart(lifeInst.torso, i, c.x, y, c.z, c.yaw, 0, 1.0, 0, 0, 0, 0);
-      setLifePart(lifeInst.arm, i * 2, c.x, y, c.z, c.yaw, -0.42, 1.05, 0, -armSwing, 0, wave ? 2.4 + wave : 0.12);
-      setLifePart(lifeInst.arm, i * 2 + 1, c.x, y, c.z, c.yaw, 0.42, 1.05, 0, armSwing, 0, -0.12);
-      setLifePart(lifeInst.head, i, c.x, y, c.z, c.yaw, 0, 1.72, 0, 0, 0, 0);
-      setLifePart(lifeInst.hair, i, c.x, y, c.z, c.yaw, 0, 1.86, -0.05, 0, 0, 0, 1, 0.72, 1);
+      if (pose) {
+        setLifePart(lifeInst.arm, i * 2, c.x, y, c.z, c.yaw, -0.42, 1.05, 0, pose.armLx, 0, pose.armLz);
+        setLifePart(lifeInst.arm, i * 2 + 1, c.x, y, c.z, c.yaw, 0.42, 1.05, 0, pose.armRx, 0, pose.armRz);
+        setLifePart(lifeInst.head, i, c.x, y, c.z, c.yaw, 0, 1.72, 0, pose.headX, pose.headY, 0);
+        setLifePart(lifeInst.hair, i, c.x, y, c.z, c.yaw, 0, 1.86, -0.05, pose.headX, pose.headY, 0, 1, 0.72, 1);
+      } else {
+        setLifePart(lifeInst.arm, i * 2, c.x, y, c.z, c.yaw, -0.42, 1.05, 0, -armSwing, 0, 0.12);
+        setLifePart(lifeInst.arm, i * 2 + 1, c.x, y, c.z, c.yaw, 0.42, 1.05, 0, armSwing, 0, -0.12);
+        setLifePart(lifeInst.head, i, c.x, y, c.z, c.yaw, 0, 1.72, 0, 0, 0, 0);
+        setLifePart(lifeInst.hair, i, c.x, y, c.z, c.yaw, 0, 1.86, -0.05, 0, 0, 0, 1, 0.72, 1);
+      }
       // Ped speech bubble near player.
       if (c.isPed && c.bubbleEl) {
         const d = player ? Math.hypot(player.x - c.x, player.z - c.z) : Infinity;

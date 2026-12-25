@@ -1103,10 +1103,11 @@
     const r = String(role || '');
     const i = Math.abs(Math.floor(Number(index) || 0));
     if (/관광객|사진|여행자|유학생/.test(r)) return i % 2 ? 'chat' : 'photo';
+    if (/낚시|어부|조각가/.test(r)) return 'serve'; // hands-on road work
     if (/요리|셰프|타코야키|라멘|시장|상인|판매|점원|주인|직원|오카미|안내원/.test(r)) {
       return i % 2 ? 'bow' : 'serve';
     }
-    if (/선생|무녀|어르신|시인|작가|학생/.test(r)) return i % 2 ? 'chat' : 'read';
+    if (/선생|무녀|어르신|시인|작가|학생|등대지기|순례자/.test(r)) return i % 2 ? 'chat' : 'read';
     return ['bow', 'serve', 'read', 'photo', 'chat', 'stretch'][i % 6];
   }
 
