@@ -5713,7 +5713,17 @@
       { ax: 41.6, az: 20, bx: 41.6, bz: -14, outfit: 0xa78bfa, hair: 0x111827, speed: 1.25 },
       { ax: 44.6, az: 30, bx: 44.6, bz: -20, outfit: 0xfacc15, hair: 0x7c4a2d, speed: 1.36 },
       { ax: 26, az: 38.5, bx: 46, bz: 38.5, outfit: 0x34d399, hair: 0x2d2424, speed: 1.3 },
-      { ax: 46, az: -30.5, bx: 26, bz: -30.5, outfit: 0xfb7185, hair: 0x4b3621, speed: 1.28 }
+      { ax: 46, az: -30.5, bx: 26, bz: -30.5, outfit: 0xfb7185, hair: 0x4b3621, speed: 1.28 },
+      // Cycle 412 (G2/G3): Meiji Jingu pilgrims. Measured ped-route
+      // distance to shrine landmarks: haiden 13.0m, omikuji 12.1m,
+      // dungeon entrance 10.0m -- the sando/courtyard was the emptiest
+      // walked path left after cycle 411. Lanes stay clear of the
+      // barrel boxes (east x 0.4..2.8 z -37.5..-32.1, west x -14.1..-11.7
+      // z -35.8..-31.4), haiden box (z <= -52.4) and ema/omikuji colliders.
+      { ax: -7.8, az: -34, bx: -7.8, bz: -50, outfit: 0x7c3aed, hair: 0x1e293b, speed: 1.05 },
+      { ax: -4.2, az: -50, bx: -4.2, bz: -35, outfit: 0x0ea5e9, hair: 0x5c3a21, speed: 1.12 },
+      { ax: 1.5, az: -40, bx: 1.5, bz: -48, outfit: 0xf97316, hair: 0x292524, speed: 1.0 },
+      { ax: -9.5, az: -16, bx: -9.5, bz: -28, outfit: 0x65a30d, hair: 0x2d2424, speed: 1.18 }
     ];
     const nP = routes.length; // 11
     const legMat = Toon.toonMat(0x475569);

@@ -281,7 +281,7 @@ Hj.enter(group, fxLayer);
 const stats = Hj.getStats();
 assert.ok(stats, 'getStats() should populate after enter()');
 assert.equal(stats.cosplayPedCount, 4, 'Expected 4 cosplay pedestrians');
-assert.equal(stats.pedCount, 17, 'Cycle 370: Cat Street strollers (17 peds)');
+assert.equal(stats.pedCount, 21, 'Cycle 412: Cat Street + Meiji pilgrim strollers (21 peds)');
 assert.equal(stats.mangaReaderCount, 3, 'Expected 3 manga readers');
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
 assert.ok(stats.maxTexturePx <= 512, 'Texture budget <= 512px');

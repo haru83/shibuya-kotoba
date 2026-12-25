@@ -10675,6 +10675,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 411 fushimi pilgrims checked');
 }
 
+// Cycle 412: Meiji Jingu pilgrim pedestrians on the sando/courtyard.
+{
+  const harajuku = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  for (const token of ['Cycle 412 (G2/G3): Meiji Jingu pilgrims',
+    '{ ax: -7.8, az: -34, bx: -7.8, bz: -50,',
+    '{ ax: -4.2, az: -50, bx: -4.2, bz: -35,',
+    '{ ax: 1.5, az: -40, bx: 1.5, bz: -48,',
+    '{ ax: -9.5, az: -16, bx: -9.5, bz: -28,']) {
+    if (!harajuku.includes(token)) fatal.push(`harajuku-system.js: cycle 412 missing: ${token}`);
+  }
+  console.log('cycle 412 meiji pilgrims checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
