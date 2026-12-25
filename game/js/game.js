@@ -4828,6 +4828,40 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
       plan.overlord ? '시부야 해방!' : (plan.final ? '던전 완전 제패!' : '보스 격파!'), 'crit');
   }
+  /*SEAL-PURGE-VFX-CORE-START*/
+  function sealPurgeVfxPlan(detail) {
+    const d = detail || {};
+    const pct = Math.max(0, Math.min(100, Number(d.pct) || 0));
+    if (!d.complete || pct < 72) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const repeat = d.firstToday === false;
+    const grand = !repeat && pct >= 90;
+    return {
+      show: true, pct, repeat, grand,
+      color: grand ? '#e9b44c' : (repeat ? '#9fb7c9' : '#4dd0c4'),
+      circleSize: grand ? 7.0 : (repeat ? 4.8 : 6.0),
+      roseSize: grand ? 2.0 : (repeat ? 1.3 : 1.8),
+      arrowRain: !repeat,
+      bursts: grand ? 4 : (repeat ? 2 : 3)
+    };
+  }
+  /*SEAL-PURGE-VFX-CORE-END*/
+  // Cycle 438: seal purge completion was a parry blip + toast only,
+  // weaker than boss/arena clears. Full clears get teal/gold bursts;
+  // same-day repeats stay smaller.
+  function spawnSealPurgeVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'seal-purge');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'seal-purge-' + i), i * 380);
+    }
+    if (Sound.sealPurge) Sound.sealPurge(plan.grand, plan.repeat);
+    else Sound.levelUp();
+    haptic(plan.grand ? [65, 40, 65, 40, 130] : (plan.repeat ? [35, 30, 60] : [55, 40, 100]));
+    spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
+      '봉인 정화 완료!', 'crit');
+  }
   /*QUEST-PROGRESS-VFX-CORE-START*/
   function questProgressVfxPlan(kind) {
     if (kind !== 'clue' && kind !== 'delivery') {
@@ -6840,14 +6874,14 @@
       // reward; the daily slot also decays repeat clears to XP 5.
       if (!state.purge.rewarded && state.purge.destroyed >= state.purge.totalVoxels * 0.72) {
         state.purge.rewarded = true;
-        Sound.parryOk();
         if (state.mode === 'dungeon' && window.ShibuyaDungeon) {
         window.ShibuyaDungeon.applyBossParryResult(true, {
           onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 3.0, hz), label, kind)
         });
       }
+      let purgeFull = true;
       if (Study) {
-          const purgeFull = !Study.claimRewardSlot
+          purgeFull = !Study.claimRewardSlot
             || Study.claimRewardSlot('purge', Study.PURGE_FULL_REWARD_PER_DAY || 1);
           const travelWords = Study.db.vocab.filter((w) => w.category === 'travel');
           const picked = purgeFull && travelWords.length ? travelWords[Math.floor(Math.random() * travelWords.length)] : null;
@@ -6868,6 +6902,11 @@
           state.purifiedPct = Math.min(100, state.purifiedPct + 25);
           showToast('渋谷駅 [閉] 봉인 정화 완료! (+¥2,000)');
         }
+        spawnSealPurgeVfx(sealPurgeVfxPlan({
+          complete: true,
+          pct: (state.purge.destroyed / Math.max(1, state.purge.totalVoxels)) * 100,
+          firstToday: purgeFull
+        }));
         schedulePurgeReturn();
       }
     }

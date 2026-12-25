@@ -4918,6 +4918,7 @@ window.KotobaLocales.en = {
 "보스 격파!": "Boss defeated!",
 "던전 완전 제패!": "Dungeon conquered!",
 "시부야 해방!": "Shibuya liberated!",
+"봉인 정화 완료!": "Seal purified!",
 "단서 발견!": "Clue found!",
 "배달 성공!": "Delivery complete!",
 "레벨 테스트 완료!": "Level test complete!",

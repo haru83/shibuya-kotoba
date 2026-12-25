@@ -1104,6 +1104,33 @@
     [784, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.55, 'triangle', 0.09), plan.durationMs - 240));
   }
 
+  /*SEAL-PURGE-CORE-START*/
+  function sealPurgePlan(grand, repeat) {
+    if (repeat) return { notes: 6, claps: 8, durationMs: 950, grand: false, repeat: true };
+    return grand
+      ? { notes: 11, claps: 30, durationMs: 1900, grand: true, repeat: false }
+      : { notes: 9, claps: 20, durationMs: 1500, grand: false, repeat: false };
+  }
+  /*SEAL-PURGE-CORE-END*/
+  // Cycle 438: seal purge fanfare. Bright purification call, rising
+  // arpeggio and crowd applause; repeats are restrained.
+  function sealPurgeSound(grand, repeat) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = sealPurgePlan(grand, repeat);
+    [659, 784, 988, 1319].forEach((f, i) => {
+      setTimeout(() => tone(f, f * 1.01, 0.32, 'triangle', 0.09), i * 125);
+    });
+    const scale = [784, 988, 1175, 1319, 1568, 1976, 2349, 2637, 3136, 3951, 4699];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 520 + i * 68);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 560 + (plan.durationMs - 680) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [988, 1319, 1568, 1976].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.54, 'triangle', 0.09), plan.durationMs - 240));
+  }
+
   /*QUEST-PROGRESS-CORE-START*/
   function questProgressPlan(delivery) {
     return delivery
@@ -1238,6 +1265,8 @@
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,
     bossDefeat: bossDefeatSound,
+    _sealPurgePlan: sealPurgePlan,
+    sealPurge: sealPurgeSound,
     _questProgressPlan: questProgressPlan,
     questProgress: questProgressSound,
     _levelTestCompletePlan: levelTestCompletePlan,
