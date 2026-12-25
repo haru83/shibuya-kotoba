@@ -867,6 +867,20 @@
     if (f % 5 === 3) return 'treasure';  // 3, 8, 13, (18)
     return 'combat';
   }
+  // Cycle 351: special (rich) chest rule, one source of truth for the
+  // spawner and the hub guide. Was hardcoded `treasure || f===5 ||
+  // f===15`: 15F is the boss floor in 3 of 6 dungeons (dead clause,
+  // chest never spawns there) and 5F is a plain combat floor, so the
+  // rich floors differed arbitrarily per dungeon. Now: treasure
+  // floors plus the floor right before each boss floor (a pre-boss
+  // reward on the rest floor), never the boss floor itself.
+  function isSpecialChestFloor(f, dungeonId) {
+    const def = getDungeonDef(dungeonId);
+    if (!def || f < 1 || f > def.floorCount) return false;
+    if (def.bossFloors && def.bossFloors[f]) return false;
+    if (floorTypeFor(f, dungeonId) === 'treasure') return true;
+    return !!(def.bossFloors && def.bossFloors[f + 1]);
+  }
   // Deterministic per-floor RNG so a floor keeps its layout between visits.
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -1550,7 +1564,7 @@
     roomGroup.add(holder);
     const labelEl = makeLabel(
       'world-marker interactive-marker shop-door-badge',
-      `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">${special ? '보스 보물상자' : '잠긴 보물상자'}</span><span class="nb-title">퀴즈 해금</span>`
+      `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">${special ? '특별 보물상자' : '잠긴 보물상자'}</span><span class="nb-title">퀴즈 해금</span>`
     );
     labelEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); e.preventDefault();
@@ -2230,7 +2244,7 @@
     // 5. Treasure chest on EVERY floor (cycle 297: it only spawned on
     // odd/treasure floors, so half the floors looked chest-less).
     if (!isBossFloor) {
-      spawnChestAt(chestPos[0], chestPos[1], floorType === 'treasure' || currentFloor === 5 || currentFloor === 15);
+      spawnChestAt(chestPos[0], chestPos[1], isSpecialChestFloor(currentFloor, currentDungeonId));
       if (chest) colliders.push({ x: chestPos[0], z: chestPos[1], r: 0.7 });
     }
     // 5a. Stairs visible from entry in the goal room (cycle 297).
@@ -3747,6 +3761,7 @@
     getMonsterDef,
     getAllDungeonMonsters,
     floorTypeFor,
+    isSpecialChestFloor,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,

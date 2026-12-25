@@ -8511,7 +8511,7 @@
       Sound.ui();
       const dId = it.dungeonId || state.dungeonId || 'shibuya';
       withUI((ui) => ui.openDungeonQuizModal({
-        title: it.special ? '보스 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
+        title: it.special ? '특별 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
         icon: 'gift',
         count: 1,
         onSuccess: () => {

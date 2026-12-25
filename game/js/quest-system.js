@@ -1399,7 +1399,11 @@
         boss: boss ? { id: boss.id, nameJa: boss.nameJa, nameKo: boss.nameKo } : null,
         // dungeon-system chest rule (cycle 297): every non-boss floor.
         hasChest: type !== 'boss',
-        richChest: type === 'treasure' || f === 5 || f === 15,
+        // cycle 351: mirror dungeon-system isSpecialChestFloor.
+        richChest: SD && SD.isSpecialChestFloor
+          ? SD.isSpecialChestFloor(f, dId)
+          : type !== 'boss' && (type === 'treasure'
+            || !!(def && def.bossFloors && def.bossFloors[f + 1])),
         elevator: elevatorFloors.includes(f),
         elevatorUnlocked: unlocked.includes(f),
         reached: f <= maxFloor,

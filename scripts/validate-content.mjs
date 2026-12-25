@@ -1370,6 +1370,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 350 G9 boss reward decay checked');
 }
 
+// Cycle 351: special chest rule unified (treasure + pre-boss floor).
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function isSpecialChestFloor', 'isSpecialChestFloor(currentFloor, currentDungeonId)', '특별 보물상자']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 351 special chest missing: ${token}`);
+  }
+  if (dungeon.includes('currentFloor === 15') || dungeon.includes('보스 보물상자')) {
+    fatal.push('dungeon-system.js: cycle 351 dead clause / old label back');
+  }
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  if (!quest.includes('SD.isSpecialChestFloor(f, dId)')) {
+    fatal.push('quest-system.js: cycle 351 guide must share special chest rule');
+  }
+  console.log('cycle 351 special chest rule checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
