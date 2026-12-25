@@ -859,13 +859,30 @@
   // 5,880px tab) and the guild combat tab (4 guides, 23 rows,
   // 3,306px). Summary numbers stay visible while collapsed.
   function collapsibleGuideHtml(icon, label, summaryCls, summaryHtml, bodyHtml) {
+    // Cycle 507 (UI overhaul stage 17): guide summaries stay one
+    // line while closed (Animal Crossing style). A second summary
+    // line after <br> (mascot guides) or a trailing card-ex note
+    // (combat guides) moves into the fold instead of always
+    // showing under the label.
+    let head = String(summaryHtml || '');
+    let note = '';
+    const brAt = head.indexOf('<br>');
+    const noteAt = head.indexOf('<div class="card-ex">');
+    const cutAt = brAt >= 0 && (noteAt < 0 || brAt < noteAt) ? brAt : noteAt;
+    if (cutAt >= 0) {
+      note = head.slice(cutAt + (cutAt === brAt ? 4 : 0)).trim();
+      head = head.slice(0, cutAt).trim();
+    }
+    const body = note
+      ? `<div class="guide-note-row">${note}</div>${bodyHtml}`
+      : bodyHtml;
     return `
       <details class="home-guide">
         <summary class="home-guide-summary">
           <span class="phone-section-label" data-expand-label="펼치기 ▾" data-collapse-label="접기 ▴">${icon ? ico(icon) + ' ' : ''}${label}</span>
-          <span class="daily-reward-summary ${summaryCls}">${summaryHtml}</span>
+          <span class="daily-reward-summary ${summaryCls}">${head}</span>
         </summary>
-        ${bodyHtml}
+        ${body}
       </details>`;
   }
   function homeGuideHtml(icon, label, summaryCls, summaryHtml, cardCls, rows) {
