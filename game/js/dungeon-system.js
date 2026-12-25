@@ -1033,13 +1033,46 @@
   }
   // Cycle 355 (G9): boss floors generated 2 combat rooms but spawned
   // only the boss, so the approach to every boss was two empty rooms.
-  // One guardian per combat room (cap 2) makes the approach an
-  // encounter; the boss stays in its arena (bosses only in dungeons,
-  // guardians never in the boss/entrance/elevator rooms).
+  // One guardian per combat room makes the approach an encounter; the
+  // boss stays in its arena (bosses only in dungeons, guardians never
+  // in the boss/entrance/elevator rooms). Cycle 405: cap 2 -> 4, since
+  // 3 of 8 boss floors have a third combat room (extra reward rooms
+  // convert to combat, cycle 405) that the old cap left empty.
   function bossGuardianRooms(rooms) {
     if (!Array.isArray(rooms)) return [];
     return rooms.filter((r) => r && r.role === 'combat')
-      .slice().sort((a, b) => (a.depth || 0) - (b.depth || 0)).slice(0, 2);
+      .slice().sort((a, b) => (a.depth || 0) - (b.depth || 0)).slice(0, 4);
+  }
+  // Cycle 405 (G9): measured over all 97 floors, 72 rooms had no mob
+  // and no feature (ore/props only): rest event 20 (shrine excluded on
+  // rest), rest combat 21 (rest spawned no mobs), extra reward rooms
+  // 25 (chest only in the first, yet every reward room got a chest
+  // minimap marker), boss combat 3 (guardian cap 2), treasure combat
+  // 3 (5 mobs over 5-8 mob rooms, treasure room often unguarded).
+  // floorMobPlan is the single spawn plan: every mob room gets at
+  // least one mob on combat/treasure floors, treasure scales with its
+  // room count, and rest floors guard only their side combat rooms
+  // (spring/goal/event path stays safe, leash returns mobs home).
+  function floorMobPlan(layoutIn) {
+    if (!layoutIn || !Array.isArray(layoutIn.rooms)) return { count: 0, roomIds: [] };
+    const type = layoutIn.type;
+    if (type === 'boss') return { count: 0, roomIds: [] };
+    const byDepth = (a, b) => (a.depth || 0) - (b.depth || 0) || a.id - b.id;
+    if (type === 'rest') {
+      const side = layoutIn.rooms.filter((r) => r.role === 'combat').sort(byDepth);
+      return { count: side.length, roomIds: side.map((r) => r.id) };
+    }
+    const mobRooms = layoutIn.rooms
+      .filter((r) => ['combat', 'event', 'trap', 'goal', 'treasure'].includes(r.role))
+      .sort(byDepth);
+    if (!mobRooms.length) return { count: 0, roomIds: [] };
+    const floor = layoutIn.floor || 1;
+    const count = type === 'treasure'
+      ? Math.max(7, mobRooms.length + 1)
+      : Math.max(mobRooms.length, Math.min(14, 9 + Math.floor((floor - 1) / 3)));
+    const roomIds = [];
+    for (let i = 0; i < count; i++) roomIds.push(mobRooms[i % mobRooms.length].id);
+    return { count, roomIds };
   }
   // Cycle 360 (G9): mobs spawn per room (roomId) but clearing a room
   // gave no feedback or reward — only whole-floor clear revealed the
@@ -1375,6 +1408,16 @@
       if (mid && type !== 'boss') mid.role = 'event';
       const trapRoom = trapRoomCandidate(rooms, type, f);
       if (trapRoom) trapRoom.role = 'trap';
+      // Cycle 405: only the first reward room holds the chest; extra
+      // dead-end reward rooms (25 across 97 floors) were featureless
+      // detours with a misleading chest minimap marker. They become
+      // combat rooms so the mob plan guards them like any other room.
+      let rewardKept = type === 'boss'; // boss floors: chest drops in the arena
+      for (const r of rooms) {
+        if (r.role !== 'reward') continue;
+        if (!rewardKept) { rewardKept = true; continue; }
+        r.role = 'combat';
+      }
       const ascii = [];
       for (let y = 0; y < GRID; y++) {
         let row = '';
@@ -2890,7 +2933,7 @@
     const dDef = getDungeonDef(currentDungeonId);
     const prefix = currentDungeonId === 'shibuya' ? '미궁' : dDef.name.shortKo;
     const head = `${prefix} ${currentFloor}F [${FLOOR_TYPE_LABEL[floorType]}]${floorEvent === 'storm' ? ' ⚡언령 폭풍 ¥×2' : ''}`;
-    if (floorType === 'rest') return `${head} · 샘에서 회복하고 계단으로`;
+    if (floorType === 'rest') return `${head} · 샘에서 회복하고 계단으로 · 곁방 수호 몹 ${aliveMobs}`;
     if (floorType === 'boss') return (bossRef && bossRef.alive) ? `${head} · 수호자를 격파하라!` : (dungeonIdIsShibuyaFinal() ? `${head} · 최종 보스방으로 들어가라` : `${head} · 계단으로 내려가라`);
     if (ladder) return `${head} · 계단 발견! 내려가라`;
     if (floorType === 'treasure') return `${head} · 보물상자와 광석 ${aliveOre}개 · 수호 몹 ${aliveMobs}`;
@@ -3138,9 +3181,10 @@
       spawnChestAt(chestPos[0], chestPos[1], isSpecialChestFloor(currentFloor, currentDungeonId));
       if (chest) colliders.push({ x: chestPos[0], z: chestPos[1], r: 0.7 });
     }
-    // 5a2. Event-room shrine (cycle 358): non-boss, non-rest floors
-    // have an event room in the layout; put the blessing there.
-    if (!isBossFloor && floorType !== 'rest' && layout) {
+    // 5a2. Event-room shrine (cycle 358; cycle 405: rest floors too —
+    // their event room was the only shrine-less one, 20 rooms, while
+    // the minimap still marked it as the shrine).
+    if (!isBossFloor && layout) {
       const evRoom = layout.rooms.find((r) => r.role === 'event');
       if (evRoom) {
         spawnEventShrineAt(evRoom.wx, evRoom.wz);
@@ -3157,7 +3201,8 @@
       if (ladder) colliders.push({ x: ladderPos[0], z: ladderPos[1], r: 0.55 });
     }
 
-    // 5b. Rest floor: healing spring + ladder already revealed, no mobs.
+    // 5b. Rest floor: healing spring + ladder already revealed; cycle
+    // 405 guards only the side combat rooms, the spring path is safe.
     if (floorType === 'rest') {
       const springRing = new THREE.Mesh(
         track(new THREE.RingGeometry(1.15, 1.55, 24)),
@@ -3255,8 +3300,9 @@
         placed.push({ x: spot.x, z: spot.z, r: 1.0 });
         spawnDungeonMob(guardianPool[gi % guardianPool.length], spot.x, spot.z, { roomId: gr.id });
       });
-    } else if (floorType !== 'rest') {
-      const mobCount = floorType === 'treasure' ? 5 : Math.min(14, 9 + Math.floor((currentFloor - 1) / 3)); // cycle 403: bigger rooms
+    } else {
+      const mobPlan = floorMobPlan(layout); // cycle 405: no empty mob rooms
+      const mobCount = mobPlan.count;
       // Floor-filter the biome pool (each def carries its floor range), then
       // shuffle so the widened pool actually rotates through spawns.
       const eligible = biome.mobs.filter((id) => {
@@ -3269,12 +3315,9 @@
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
       // Cycle 296: mobs belong to rooms and wake when the player enters.
-      const mobRooms = layout ? layout.rooms
-        .filter((r) => ['combat', 'event', 'trap', 'goal', 'treasure'].includes(r.role))
-        .sort((a, b) => a.depth - b.depth) : [];
       for (let i = 0; i < mobCount; i++) {
         const mobId = pool[i % pool.length];
-        const mr = mobRooms.length ? mobRooms[i % mobRooms.length] : null;
+        const mr = layout ? layout.rooms[mobPlan.roomIds[i]] : null;
         let spot = null;
         if (mr) {
           for (const pt of roomPoints(mr, rng)) {
@@ -3301,7 +3344,7 @@
       const rareRoll = mulberry32(daySeed * 2654435761 % 4294967296)();
       const rareAllowed = !window.KotobaRpg || !window.KotobaRpg.claimRareFloor
         || rareRoll >= 0.16 || window.KotobaRpg.claimRareFloor(currentFloor, currentDungeonId);
-      if (rareAllowed && rareRoll < 0.16) {
+      if (floorType !== 'rest' && rareAllowed && rareRoll < 0.16) { // cycle 405: rare stays off rest floors
         const rewardRoom = layout && layout.rooms.find((r) => r.role === 'reward');
         const spot = rewardRoom
           ? roomPoints(rewardRoom, rng).find((pt) =>
@@ -4778,6 +4821,7 @@
     floorTypeFor,
     isSpecialChestFloor,
     bossGuardianRooms,
+    floorMobPlan,
     roomClearDecision,
     trapRoomCandidate,
     trapCycleDecision,

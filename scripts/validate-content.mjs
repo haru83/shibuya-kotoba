@@ -10585,6 +10585,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 404 trap room scale checked');
 }
 
+// Cycle 405: no empty dungeon rooms (floorMobPlan + shrine on rest +
+// extra reward rooms convert to combat + boss guardians every room).
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  for (const token of ['function floorMobPlan', 'const mobPlan = floorMobPlan(layout)',
+    "let rewardKept = type === 'boss'", "floorType !== 'rest' && rareAllowed",
+    '곁방 수호 몹 ${aliveMobs}']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 405 missing: ${token}`);
+  }
+  if (dungeon.includes("floorType === 'treasure' ? 5")) {
+    fatal.push('dungeon-system.js: cycle 405 fixed treasure mob count remains');
+  }
+  console.log('cycle 405 empty rooms checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

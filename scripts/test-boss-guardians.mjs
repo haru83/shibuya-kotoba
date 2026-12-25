@@ -27,9 +27,10 @@ const fake = [
   { id: 4, role: 'combat', depth: 2 }, { id: 5, role: 'elevator', depth: 1 },
   null
 ];
-assert.deepEqual([...D.bossGuardianRooms(fake).map((r) => r.id)], [3, 4]);
+assert.deepEqual([...D.bossGuardianRooms(fake).map((r) => r.id)], [3, 4, 2], 'cycle 405: every combat room, depth order');
 
-// Every real boss floor: 2 guardian rooms + a non-boss guardian pool.
+// Every real boss floor: a guardian in every combat room (cycle 405)
+// + a non-boss guardian pool.
 let bossFloors = 0;
 for (const d of D.listDungeons()) {
   for (const f of Object.keys(d.bossFloors || {})) {
@@ -37,7 +38,7 @@ for (const d of D.listDungeons()) {
     const floor = Number(f);
     const L = D.generateLayout(floor, d.id);
     const rooms = D.bossGuardianRooms(L.rooms);
-    assert.equal(rooms.length, 2, `${d.id} ${floor}F guardian rooms`);
+    assert.equal(rooms.length, L.rooms.filter((r) => r.role === 'combat').length, `${d.id} ${floor}F every combat room guarded`);
     assert.ok(rooms.every((r) => r.role === 'combat'), `${d.id} ${floor}F combat only`);
     const biome = D.getBiomeForFloor(floor, d.id);
     const eligible = biome.mobs.filter((id) => {
@@ -58,4 +59,4 @@ assert.equal(bossFloors, 8, 'shibuya 10/20 + 6 village boss floors (cycle 379 me
 assert.ok(dungeonSrc.includes('bossGuardianRooms(layout ? layout.rooms : [])'));
 assert.ok(dungeonSrc.includes("(bossRef && bossRef.alive) ? `${head} · 수호자를 격파하라!`"));
 
-console.log(`test-boss-guardians: PASS (${bossFloors} boss floors x2 guardian rooms, pools ok)`);
+console.log(`test-boss-guardians: PASS (${bossFloors} boss floors, every combat room guarded, pools ok)`);
