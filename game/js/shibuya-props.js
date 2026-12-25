@@ -19,6 +19,26 @@
   let petalsPoints = null;
   let cullChunks = new Map(); // "cx,cz" -> { x, z, objs: [] } small-prop chunks
   let populateStats = null;
+  let polyforkStats = { glbBytes: 0, glbDraws: 0, glbMounts: 0 };
+
+  // Cycle 392 (Polyfork expansion): Shibuya itself was the only zone
+  // with zero Polyfork props -- every village, road, the Yoyogi field
+  // and the interiors already had them, yet the start zone (first
+  // 30 seconds) had none. Reuse already-credited GLBs only (CC BY,
+  // see assets/models/POLYFORK-CREDITS.md): cafe table by Center-gai,
+  // street lamps + park bench at scramble corners, cherry tree by
+  // Hachiko Square. Anchors go through tryPlace/canPlace so building
+  // clearance, vehicular roads and occupied spacing still rule.
+  const POLYFORK_SHIBUYA_PROPS = Object.freeze([
+    { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
+      mounts: [{ x: -11, z: -30, rotY: 0.6 }] },
+    { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
+      mounts: [{ x: 24, z: -20, rotY: -0.7 }, { x: -24, z: 20, rotY: 2.4 }] },
+    { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
+      mounts: [{ x: 26, z: 50, scale: 1.05 }] },
+    { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+      mounts: [{ x: -20, z: 24, rotY: 0.8 }] }
+  ]);
   let cullTimer = 0;
   let lampGlowMats = [];
   let lampPoolMats = [];
@@ -2052,6 +2072,33 @@
     // Flush all queued static props into InstancedMeshes (massive draw-call reduction!)
     const batchedBandLog = flushStaticBatch(propGroup) || [];
 
+    // Cycle 392: Polyfork hero props (see POLYFORK_SHIBUYA_PROPS).
+    // Placed after the quota furniture so the hero props never displace
+    // band-stratified placements; tryPlace ring-searches each anchor
+    // until canPlace passes, so a blocked anchor shifts instead of
+    // dropping or clipping a wall.
+    polyforkStats = { glbBytes: 0, glbDraws: 0, glbMounts: 0 };
+    for (const def of POLYFORK_SHIBUYA_PROPS) {
+      let placedAny = false;
+      for (const m of def.mounts) {
+        const placed = tryPlace((x, z) => {
+          addPropCollider({ type: 'circle', x, z, r: def.r, label: 'polyfork ' + def.file });
+          if (window.ShibuyaAssets && window.ShibuyaAssets.mount) {
+            window.ShibuyaAssets.mount(def.file, propGroup, {
+              x, y: 0, z, rotY: m.rotY || 0, scale: m.scale || 1
+            });
+          }
+          return null;
+        }, m.x, m.z, 3.2, 0.5, 1.0);
+        if (placed) {
+          placedAny = true;
+          polyforkStats.glbDraws += def.prims;
+          polyforkStats.glbMounts++;
+        }
+      }
+      if (placedAny) polyforkStats.glbBytes += def.bytes;
+    }
+
     // 7) Solo Flying & Plaza-Hopping Sparrows (참새) & Pigeons (비둘기) — batched into 4 InstancedMeshes!
     const skyBirdSpecs = [
       { species: 'sparrow', cx: 0, cz: 0, rx: 32, rz: 24, alt: 6.2, speed: 0.42, phase: 0.0 },
@@ -3039,6 +3086,7 @@
       z: Math.round(v.mesh.position.z)
     })),
     getPopulateStats: () => populateStats,
+    getPolyforkStats: () => ({ ...polyforkStats }),
     getLivingStats: () => ({
       birds: birds.length,
       cats: cats.length,

@@ -50,3 +50,8 @@ Cycle 391 Yoyogi outskirts placement (existing credited GLBs reused):
 park bench x2 (camp trail / stream bank), signpost x1 (south-west
 crossroads), cherry tree x2 (pond bank / pavilion approach).
 Unique bytes 199,204; 5 mounts; 7 expected primitive draws.
+
+Cycle 392 Shibuya placement (existing credited GLBs reused): cafe table x1
+(Center-gai), street lamp x2 (scramble corners), cherry tree x1 (Hachiko
+Square), park bench x1 (scramble corner). Unique bytes 263,840; 5 mounts;
+6 expected primitive draws.

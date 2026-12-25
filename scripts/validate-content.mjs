@@ -10391,6 +10391,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 391 outskirts visitors + Polyfork checked');
 }
 
+// Cycle 392: Polyfork hero props in Shibuya itself (start zone).
+{
+  const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  for (const token of ['POLYFORK_SHIBUYA_PROPS', 'pf_cafe-table', 'pf_street-lamp',
+    'pf_cherry-tree', 'pf_park-bench', 'getPolyforkStats:',
+    "label: 'polyfork ' + def.file"]) {
+    if (!props.includes(token)) fatal.push(`shibuya-props.js: cycle 392 Polyfork missing: ${token}`);
+  }
+  console.log('cycle 392 Shibuya Polyfork checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
