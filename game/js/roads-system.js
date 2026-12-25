@@ -1445,6 +1445,524 @@
   }
 
   // =========================================================================
+  // CYCLE 338: ROAD LIFE — roadside NPCs (custom lessons), walking
+  // pedestrians with speech bubbles, monster word-battle encounters,
+  // rest stalls (heal), and story spots. Roads are streets with content,
+  // not empty corridors. All characters share instanced part pools.
+  // =========================================================================
+  function roadLesson(id, title, category, dialogue, grammar, vocab, quiz) {
+    return {
+      id, completionKind: 'zoneLessons', title, category, level: 1,
+      dialogue, grammarPoints: [grammar], vocab, quiz: [quiz]
+    };
+  }
+  function turn(speaker, text, pronunciation, translation) {
+    return { speaker, text, pronunciation, translation };
+  }
+
+  const ROAD_LIFE = {
+    road_asakusa: {
+      pedLanes: [-4.2, 3.8],
+      pedLines: [
+        { jp: '桜がきれいですね。', ko: '벚꽃이 예쁘네요.' },
+        { jp: '川の風が気持ちいいです。', ko: '강바람이 기분 좋아요.' },
+        { jp: '浅草までもう少しです。', ko: '아사쿠사까지 조금만 더 가면 돼요.' },
+        { jp: '写真を撮りましょう。', ko: '사진을 찍어요.' }
+      ],
+      npcs: [
+        {
+          id: 'rd_as_photographer', name: '유키', role: '벚꽃 사진작가', titleKo: '강변 벚꽃 사진 촬영',
+          x: -6.5, z: -18, yaw: 0.9, outfit: 0xec4899, pants: 0x334155, hair: 0x292524,
+          lesson: roadLesson('rd_lesson_as_photo', '강변 산책로: 벚꽃 사진 부탁하기', 'travel', [
+            turn('여행객', 'すみません、桜と一緒に写真を撮ってもらえますか？', 'すみません、さくらといっしょにしゃしんをとってもらえますか？', '실례합니다, 벚꽃과 함께 사진을 찍어 주실 수 있나요?'),
+            turn('사진작가', 'もちろんです。川を背にして、こちらへどうぞ。', 'もちろんです。かわをせにして、こちらへどうぞ。', '물론이죠. 강을 등지고 이쪽으로 오세요.'),
+            turn('사진작가', 'いい笑顔です。春の隅田川は一番きれいですよ。', 'いいえがおです。はるのすみだがわはいちばんきれいですよ。', '좋은 미소예요. 봄의 스미다강이 제일 예쁘답니다.')
+          ], { rule: '〜てもらえますか', explanation: '「撮ってもらえますか」는 상대에게 부탁할 때 쓰는 정중한 표현입니다.' },
+          [{ word: '桜', reading: 'さくら', meaning: '벚꽃' }, { word: '川', reading: 'かわ', meaning: '강' }],
+          { question: '사진을 찍어 달라고 부탁할 때 알맞은 표현은?', options: ['写真を撮ってもらえますか', '写真を撮りますか', '写真が見えますか', '写真を買いますか'], answer: '写真を撮ってもらえますか', explanation: '「〜てもらえますか」는 부탁의 정중한 표현입니다.' })
+        },
+        {
+          id: 'rd_as_fisher', name: '겐지', role: '강변 낚시꾼', titleKo: '스미다강 낚시 이야기',
+          x: 7.5, z: 14, yaw: -0.9, outfit: 0x0ea5e9, pants: 0x475569, hair: 0x78716c,
+          lesson: roadLesson('rd_lesson_as_fish', '강변 산책로: 낚시꾼에게 묻기', 'travel', [
+            turn('여행객', 'こんにちは。魚は釣れますか？', 'こんにちは。さかなはつれますか？', '안녕하세요. 물고기는 잡히나요?'),
+            turn('낚시꾼', '朝はよく釣れますよ。今はのんびり待っています。', 'あさはよくつれますよ。いまはのんびりまっています。', '아침에는 잘 잡혀요. 지금은 느긋하게 기다리고 있어요.'),
+            turn('낚시꾼', '川の音を聞くと、心が落ち着きますね。', 'かわのおとをきくと、こころがおちつきますね。', '강 소리를 들으면 마음이 차분해지네요.')
+          ], { rule: '〜は釣れますか', explanation: '「釣れる」는 물고기가 잡힌다는 뜻의 가능 표현입니다.' },
+          [{ word: '魚', reading: 'さかな', meaning: '물고기' }, { word: '釣る', reading: 'つる', meaning: '낚다' }],
+          { question: '「魚は釣れますか」의 뜻은?', options: ['물고기는 잡히나요?', '물고기를 먹나요?', '물고기를 사나요?', '물고기가 보이나요?'], answer: '물고기는 잡히나요?', explanation: '「釣れる」는 잡힌다는 뜻입니다.' })
+        }
+      ],
+      monster: {
+        id: 'rd_as_kappa', name: '캇파', nameJp: '河童', x: 5.5, z: -32, color: 0x22c55e,
+        lesson: roadLesson('rd_lesson_as_kappa', '몬스터 단어 대결: 강변의 캇파', 'monster', [
+          turn('캇파', 'きゅうりをくれたら、川の言葉を教えるよ。', 'きゅうりをくれたら、かわのことばをおしえるよ。', '오이를 주면 강의 단어를 가르쳐 줄게.'),
+          turn('여행객', 'いいよ。川の言葉って何？', 'いいよ。かわのことばってなに？', '좋아. 강의 단어가 뭐야?'),
+          turn('캇파', '「流れ」は川の水が動くことだよ。', '「ながれ」はかわのみずがうごくことだよ。', '「流れ」는 강물이 움직이는 것이야.')
+        ], { rule: '流れ (ながれ)', explanation: '「流れ」는 물의 흐름을 뜻합니다.' },
+        [{ word: '流れ', reading: 'ながれ', meaning: '흐름' }, { word: 'きゅうり', reading: 'きゅうり', meaning: '오이' }],
+        { question: '강물의 흐름을 뜻하는 단어는?', options: ['流れ', '山', '雲', '星'], answer: '流れ', explanation: '「流れ(ながれ)」는 흐름입니다.' })
+      },
+      rest: { x: -7.5, z: 26, label: '벚꽃 벤치 쉼터', sign: ['休憩所', '벚꽃 쉼터'], color: 0xec4899 },
+      story: [
+        { x: 8.5, z: -6, titleHtml: '스카이트리 전망', subHtml: '강 건너 탑 바라보기', toastText: '강 건너로 스카이트리가 보여요. 아사쿠사까지 벚꽃길이 이어집니다.' },
+        { x: -8.5, z: 36, titleHtml: '벚꽃 터널', subHtml: '꽃잎 흩날리는 길', toastText: '벚꽃잎이 바람에 흩날려요. 봄의 스미다강 산책로예요.' }
+      ]
+    },
+    road_kaido: {
+      pedLanes: [-4.5, 4.5],
+      pedLines: [
+        { jp: '昔の道を歩くのは楽しいですね。', ko: '옛길을 걷는 건 즐겁네요.' },
+        { jp: 'お茶屋で休みましょう。', ko: '찻집에서 쉬어요.' },
+        { jp: '京都までまだ遠いです。', ko: '교토까지 아직 멀어요.' },
+        { jp: '松の木が大きいですね。', ko: '소나무가 크네요.' }
+      ],
+      npcs: [
+        {
+          id: 'rd_ka_teahouse', name: '하나', role: '가도 찻집 주인', titleKo: '옛 가도 찻집에서 쉬기',
+          x: -8, z: -14, yaw: 1.1, outfit: 0xb45309, pants: 0x44403c, hair: 0x1c1917,
+          lesson: roadLesson('rd_lesson_ka_tea', '옛 가도 찻집: 차와 경단 주문하기', 'food', [
+            turn('여행객', 'こんにちは。お茶と団子をお願いします。', 'こんにちは。おちゃとだんごをおねがいします。', '안녕하세요. 차와 경단을 부탁합니다.'),
+            turn('찻집 주인', 'はい、温かいお茶です。ゆっくり休んでください。', 'はい、あたたかいおちゃです。ゆっくりやすんでください。', '네, 따뜻한 차예요. 천천히 쉬세요.'),
+            turn('찻집 주인', '昔の旅人もこの店で休んだんですよ。', 'むかしのたびびともこのみせでやすんだんですよ。', '옛 여행자들도 이 가게에서 쉬었답니다.')
+          ], { rule: '〜をお願いします', explanation: '주문할 때 쓰는 기본 표현입니다.' },
+          [{ word: 'お茶', reading: 'おちゃ', meaning: '차' }, { word: '団子', reading: 'だんご', meaning: '경단' }],
+          { question: '차와 경단을 주문하는 표현은?', options: ['お茶と団子をお願いします', 'お茶と団子が見えます', 'お茶と団子を歩きます', 'お茶と団子は遠いです'], answer: 'お茶と団子をお願いします', explanation: '「〜をお願いします」는 주문 표현입니다.' })
+        },
+        {
+          id: 'rd_ka_pilgrim', name: '소라', role: '가도 순례자', titleKo: '옛길 걷는 여행자',
+          x: 8, z: 20, yaw: -1.0, outfit: 0x65a30d, pants: 0x365314, hair: 0x292524,
+          lesson: roadLesson('rd_lesson_ka_walk', '옛 가도: 순례자와 길 이야기', 'travel', [
+            turn('여행객', 'どこまで歩くんですか？', 'どこまであるくんですか？', '어디까지 걸어가세요?'),
+            turn('순례자', '京都まで歩きます。毎日少しずつ進みます。', 'きょうとまであるきます。まいにちすこしずつすすみます。', '교토까지 걸어가요. 매일 조금씩 나아가요.'),
+            turn('순례자', '急がなくても、道はつながっていますよ。', 'いそがなくても、みちはつながっていますよ。', '서두르지 않아도 길은 이어져 있어요.')
+          ], { rule: '少しずつ (すこしずつ)', explanation: '「少しずつ」는 조금씩이라는 뜻입니다.' },
+          [{ word: '歩く', reading: 'あるく', meaning: '걷다' }, { word: '道', reading: 'みち', meaning: '길' }],
+          { question: '「少しずつ」의 뜻은?', options: ['조금씩', '갑자기', '전부', '멀리'], answer: '조금씩', explanation: '「少しずつ」는 조금씩입니다.' })
+        }
+      ],
+      monster: {
+        id: 'rd_ka_tanuki', name: '다누키', nameJp: '狸', x: -12, z: 30, color: 0xa16207,
+        lesson: roadLesson('rd_lesson_ka_tanuki', '몬스터 단어 대결: 가도의 다누키', 'monster', [
+          turn('다누키', 'ぼくは葉っぱで姿を変えられるんだ。', 'ぼくははっぱですがたをかえられるんだ。', '나는 나뭇잎으로 모습을 바꿀 수 있어.'),
+          turn('여행객', 'すごい！本当に変身できるの？', 'すごい！ほんとうにへんしんできるの？', '대단해! 정말 변신할 수 있어?'),
+          turn('다누키', '「化ける」は姿を変えるという意味だよ。', '「ばける」はすがたをかえるといういみだよ。', '「化ける」는 모습을 바꾼다는 뜻이야.')
+        ], { rule: '化ける (ばける)', explanation: '「化ける」는 다른 모습으로 변한다는 뜻입니다.' },
+        [{ word: '化ける', reading: 'ばける', meaning: '변신하다' }, { word: '葉っぱ', reading: 'はっぱ', meaning: '나뭇잎' }],
+        { question: '모습을 바꾸는 것을 뜻하는 단어는?', options: ['化ける', '泳ぐ', '寝る', '笑う'], answer: '化ける', explanation: '「化ける(ばける)」는 변신하다입니다.' })
+      },
+      rest: { x: 9, z: -26, label: '가도 찻집 쉼터', sign: ['茶屋', '가도 찻집'], color: 0xb45309 },
+      story: [
+        { x: -9, z: 2, titleHtml: '이정표 돌', subHtml: '옛 여행자의 표지', toastText: '돌 이정표에 옛 지명이 새겨져 있어요. 여행자들은 여기서 방향을 확인했어요.' },
+        { x: 14, z: 12, titleHtml: '소나무 가로수', subHtml: '수백 년 된 소나무', toastText: '길가의 소나무는 수백 년 동안 여행자를 지켜봤다고 해요.' }
+      ]
+    },
+    road_okinawa_port: {
+      pedLanes: [-4.5, 4.5],
+      pedLines: [
+        { jp: '海の色がきれいですね。', ko: '바다 색이 예쁘네요.' },
+        { jp: '船がもうすぐ出ます。', ko: '배가 곧 출발해요.' },
+        { jp: '港の風は強いです。', ko: '항구 바람은 세요.' },
+        { jp: '魚がたくさんいます。', ko: '물고기가 많아요.' }
+      ],
+      npcs: [
+        {
+          id: 'rd_po_fisher', name: '카이', role: '항구 어부', titleKo: '항구에서 배 이야기',
+          x: -8.5, z: -8, yaw: 1.0, outfit: 0x0284c7, pants: 0x0c4a6e, hair: 0x1c1917,
+          lesson: roadLesson('rd_lesson_po_boat', '항구 길: 어부에게 배 묻기', 'travel', [
+            turn('여행객', '船はどこへ行きますか？', 'ふねはどこへいきますか？', '배는 어디로 가나요?'),
+            turn('어부', '沖縄の浜辺へ行きますよ。波が穏やかです。', 'おきなわのはまべへいきますよ。なみがおだやかです。', '오키나와 해변으로 가요. 파도가 잔잔해요.'),
+            turn('어부', '海の上では風が気持ちいいですよ。', 'うみのうえではかぜがきもちいいですよ。', '바다 위에서는 바람이 기분 좋아요.')
+          ], { rule: '船 (ふね)', explanation: '「船」는 배를 뜻합니다.' },
+          [{ word: '船', reading: 'ふね', meaning: '배' }, { word: '港', reading: 'みなと', meaning: '항구' }],
+          { question: '배를 뜻하는 단어는?', options: ['船', '山', '駅', '橋'], answer: '船', explanation: '「船(ふね)」는 배입니다.' })
+        },
+        {
+          id: 'rd_po_keeper', name: '미오', role: '등대지기', titleKo: '등대의 빛 이야기',
+          x: 9, z: 18, yaw: -1.1, outfit: 0xf59e0b, pants: 0x78350f, hair: 0x44403c,
+          lesson: roadLesson('rd_lesson_po_light', '항구 길: 등대지기와 밤바다', 'travel', [
+            turn('여행객', '灯台の光は遠くまで届きますか？', 'とうだいのひかりはとおくまでとどきますか？', '등대의 빛은 멀리까지 닿나요?'),
+            turn('등대지기', 'はい、船の道しるべになります。', 'はい、ふねのみちしるべになります。', '네, 배의 길잡이가 됩니다.'),
+            turn('등대지기', '夜の海でも、光があれば安心です。', 'よるのうみでも、ひかりがあればあんしんです。', '밤바다에서도 빛이 있으면 안심이에요.')
+          ], { rule: '灯台 (とうだい)', explanation: '「灯台」는 등대를 뜻합니다.' },
+          [{ word: '灯台', reading: 'とうだい', meaning: '등대' }, { word: '光', reading: 'ひかり', meaning: '빛' }],
+          { question: '등대를 뜻하는 단어는?', options: ['灯台', '港', '島', '波'], answer: '灯台', explanation: '「灯台(とうだい)」는 등대입니다.' })
+        }
+      ],
+      monster: {
+        id: 'rd_po_crab', name: '야도카리', nameJp: '宿借り', x: 6.5, z: -26, color: 0xf97316,
+        lesson: roadLesson('rd_lesson_po_crab', '몬스터 단어 대결: 소라게 야도카리', 'monster', [
+          turn('야도카리', 'ぼくの家は貝殻だよ。', 'ぼくのいえはかいがらだよ。', '내 집은 조개껍데기야.'),
+          turn('여행객', '重くないの？', 'おもくないの？', '무겁지 않아?'),
+          turn('야도카리', '大丈夫。「貝」は海辺の宝物だよ。', 'だいじょうぶ。「かい」はうみべのたからものだよ。', '괜찮아. 「貝」는 해변의 보물이야.')
+        ], { rule: '貝 (かい)', explanation: '「貝」는 조개를 뜻합니다.' },
+        [{ word: '貝', reading: 'かい', meaning: '조개' }, { word: '海辺', reading: 'うみべ', meaning: '해변' }],
+        { question: '조개를 뜻하는 단어는?', options: ['貝', '砂', '雲', '船'], answer: '貝', explanation: '「貝(かい)」는 조개입니다.' })
+      },
+      rest: { x: -9.5, z: 28, label: '항구 매점 쉼터', sign: ['売店', '항구 매점'], color: 0x0284c7 },
+      story: [
+        { x: 10, z: -18, titleHtml: '등대 전망', subHtml: '바다를 비추는 빛', toastText: '등대가 바다를 비추고 있어요. 밤에는 배들의 길잡이가 됩니다.' },
+        { x: -10, z: 8, titleHtml: '페리 출항', subHtml: '오키나와행 배', toastText: '페리가 오키나와 해변을 향해 출발 준비 중이에요. 걸어서도, 배로도 갈 수 있어요.' }
+      ]
+    },
+    road_sapporo_snow: {
+      pedLanes: [-4.2, 4.2],
+      pedLines: [
+        { jp: '雪がふわふわですね。', ko: '눈이 폭신폭신하네요.' },
+        { jp: '寒いけど、きれいです。', ko: '춥지만 예뻐요.' },
+        { jp: '温泉に入りたいです。', ko: '온천에 들어가고 싶어요.' },
+        { jp: '雪だるまを作りましょう。', ko: '눈사람을 만들어요.' }
+      ],
+      npcs: [
+        {
+          id: 'rd_sn_sculptor', name: '아오이', role: '눈조각가', titleKo: '설원 눈조각 만들기',
+          x: -7, z: -16, yaw: 0.9, outfit: 0x38bdf8, pants: 0x1e3a8a, hair: 0x292524,
+          lesson: roadLesson('rd_lesson_sn_sculpt', '설원 눈길: 눈조각가와 대화', 'travel', [
+            turn('여행객', '雪の像を作っているんですか？', 'ゆきのぞうをつくっているんですか？', '눈 조각상을 만들고 계세요?'),
+            turn('눈조각가', 'はい、大きな雪像です。手が冷たいですよ。', 'はい、おおきなせつぞうです。てがつめたいですよ。', '네, 커다란 눈조각이에요. 손이 차가워요.'),
+            turn('눈조각가', '雪まつりでたくさんの人が見に来ます。', 'ゆきまつりでたくさんのひとがみにきます。', '눈축제에 많은 사람이 보러 와요.')
+          ], { rule: '雪像 (せつぞう)', explanation: '「雪像」는 눈으로 만든 조각상을 뜻합니다.' },
+          [{ word: '雪', reading: 'ゆき', meaning: '눈' }, { word: '雪像', reading: 'せつぞう', meaning: '눈조각' }],
+          { question: '눈조각을 뜻하는 단어는?', options: ['雪像', '雪山', '雪道', '雪空'], answer: '雪像', explanation: '「雪像(せつぞう)」는 눈조각입니다.' })
+        },
+        {
+          id: 'rd_sn_onsen', name: '렌', role: '온천 안내원', titleKo: '설원 온천 안내',
+          x: 7.5, z: 16, yaw: -0.9, outfit: 0xdc2626, pants: 0x450a0a, hair: 0x1c1917,
+          lesson: roadLesson('rd_lesson_sn_onsen', '설원 눈길: 온천 안내받기', 'travel', [
+            turn('여행객', '温泉はどこにありますか？', 'おんせんはどこにありますか？', '온천은 어디에 있나요?'),
+            turn('온천 안내원', '札幌の町の中にあります。温かいですよ。', 'さっぽろのまちのなかにあります。あたたかいですよ。', '삿포로 마을 안에 있어요. 따뜻해요.'),
+            turn('온천 안내원', '雪を見ながら入ると、気持ちいいです。', 'ゆきをみながらはいると、きもちいいです。', '눈을 보면서 들어가면 기분 좋아요.')
+          ], { rule: '温泉 (おんせん)', explanation: '「温泉」는 온천을 뜻합니다.' },
+          [{ word: '温泉', reading: 'おんせん', meaning: '온천' }, { word: '温かい', reading: 'あたたかい', meaning: '따뜻하다' }],
+          { question: '온천을 뜻하는 단어는?', options: ['温泉', '冷蔵庫', '図書館', '空港'], answer: '温泉', explanation: '「温泉(おんせん)」는 온천입니다.' })
+        }
+      ],
+      monster: {
+        id: 'rd_sn_snowman', name: '유키다루마', nameJp: '雪だるま', x: 6, z: -30, color: 0xe0f2fe,
+        lesson: roadLesson('rd_lesson_sn_snowman', '몬스터 단어 대결: 눈사람 유키다루마', 'monster', [
+          turn('유키다루마', 'ぼくは雪でできているんだ。', 'ぼくはゆきでできているんだ。', '나는 눈으로 만들어졌어.'),
+          turn('여행객', '寒くないの？', 'さむくないの？', '춥지 않아?'),
+          turn('유키다루마', '平気だよ。「寒い」は冬の言葉だね。', 'へいきだよ。「さむい」はふゆのことばだね。', '괜찮아. 「寒い」는 겨울의 단어야.')
+        ], { rule: '寒い (さむい)', explanation: '「寒い」는 춥다는 뜻입니다.' },
+        [{ word: '寒い', reading: 'さむい', meaning: '춥다' }, { word: '冬', reading: 'ふゆ', meaning: '겨울' }],
+        { question: '춥다는 뜻의 단어는?', options: ['寒い', '暑い', '高い', '早い'], answer: '寒い', explanation: '「寒い(さむい)」는 춥다입니다.' })
+      },
+      rest: { x: -8, z: 28, label: '눈길 따뜻한 쉼터', sign: ['休憩所', '눈길 쉼터'], color: 0x38bdf8 },
+      story: [
+        { x: 9, z: -4, titleHtml: '눈꽃 전망', subHtml: '반짝이는 설원', toastText: '햇빛에 눈꽃이 반짝여요. 설원이 끝없이 펼쳐집니다.' },
+        { x: -9, z: 38, titleHtml: '눈사람 가족', subHtml: '길가의 작은 눈사람들', toastText: '길가에 작은 눈사람 가족이 서 있어요. 누군가 정성껏 만들었네요.' }
+      ]
+    }
+  };
+
+  let lifeChars = [];      // npc + ped entries with instanced slots
+  let lifeMonsters = [];
+  let lifeInteract = [];    // {kind, x, z, r, jpLabel, subLabel, target/npc, labelEl}
+  let lifeInst = null;
+  let lifeCounts = { npc: 0, ped: 0, monster: 0, rest: 0, story: 0 };
+  const _lifeDummy = () => new THREE.Object3D();
+
+  function setLifePart(inst, slot, x, y, z, yaw, ox, oy, oz, rx, ry, rz, sx, sy, sz) {
+    if (!inst) return;
+    const d = _lifeDummy();
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    d.position.set(x + ox * cosY + oz * sinY, y + oy, z - ox * sinY + oz * cosY);
+    d.rotation.set(rx || 0, yaw + (ry || 0), rz || 0);
+    d.scale.set(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz);
+    d.updateMatrix();
+    inst.setMatrixAt(slot, d.matrix);
+  }
+
+  function buildRoadLife(group, grad, zoneId) {
+    const content = ROAD_LIFE[zoneId];
+    lifeChars = []; lifeMonsters = []; lifeInteract = []; lifeInst = null;
+    lifeCounts = { npc: 0, ped: 0, monster: 0, rest: 0, story: 0 };
+    if (!content) return;
+    const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
+    const skinMat = new THREE.MeshToonMaterial({ color: 0xffe1c6, gradientMap: grad });
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+
+    const pedDefs = [];
+    const pedColors = [0x2563eb, 0xdb2777, 0x059669, 0xd97706, 0x7c3aed, 0x0891b2];
+    for (let i = 0; i < 6; i++) {
+      const lane = content.pedLanes[i % content.pedLanes.length];
+      pedDefs.push({
+        id: `${zoneId}_ped_${i}`, isPed: true,
+        x: lane, z: -40 + i * 15, laneX: lane,
+        dir: i % 2 === 0 ? 1 : -1, speed: 1.5 + (i % 3) * 0.35,
+        phase: i * 1.37, outfit: pedColors[i], pants: 0x334155, hair: 0x292524,
+        lineIdx: i % content.pedLines.length, bubbleCd: 2 + i * 1.3
+      });
+    }
+    const charDefs = [
+      ...content.npcs.map((n, i) => ({ ...n, isNpc: true, phase: i * 1.71 })),
+      ...pedDefs
+    ];
+    const N = charDefs.length;
+    const inst = {
+      shadow: new THREE.InstancedMesh(new THREE.CircleGeometry(0.58, 14), shadowMat, N),
+      leg: new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.62, 0.24), whiteToon, N * 2),
+      torso: new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.78, 0.36), whiteToon, N),
+      arm: new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 0.66, 0.2), whiteToon, N * 2),
+      head: new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 12, 10), skinMat, N),
+      hair: new THREE.InstancedMesh(new THREE.SphereGeometry(0.37, 12, 8), whiteToon, N)
+    };
+    const col = new THREE.Color();
+    charDefs.forEach((c, i) => {
+      col.setHex(c.pants || 0x334155);
+      inst.leg.setColorAt(i * 2, col); inst.leg.setColorAt(i * 2 + 1, col);
+      col.setHex(c.outfit || 0x2563eb);
+      inst.torso.setColorAt(i, col);
+      inst.arm.setColorAt(i * 2, col); inst.arm.setColorAt(i * 2 + 1, col);
+      col.setHex(c.hair || 0x292524);
+      inst.hair.setColorAt(i, col);
+    });
+    for (const key of Object.keys(inst)) {
+      if (inst[key].instanceColor) inst[key].instanceColor.needsUpdate = true;
+      group.add(inst[key]);
+    }
+    lifeInst = inst;
+    lifeChars = charDefs.map((c, i) => ({ ...c, slot: i, yaw: c.yaw || 0 }));
+    lifeCounts.npc = content.npcs.length;
+    lifeCounts.ped = pedDefs.length;
+
+    // NPC labels + talk interactables (full dialogue modal via game.js).
+    for (const c of lifeChars) {
+      if (!c.isNpc) continue;
+      colliders.push({ x: c.x, z: c.z, r: 0.72 });
+      const labelEl = makeLabel('world-marker npc-bubble interactive-marker',
+        `<span class="nb-name">${c.name} (${c.role})</span><span class="nb-title">${c.titleKo}</span>`);
+      const entry = {
+        id: c.id, name: c.name, role: c.role, x: c.x, z: c.z, yaw: c.yaw,
+        type: 'zone_custom', refId: c.lesson.id, customLesson: c.lesson, labelEl
+      };
+      labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'zone_npc', npc: entry });
+        }
+      });
+      lifeInteract.push({ kind: 'zone_npc', npc: entry, x: c.x, z: c.z, r: 4.2, jpLabel: '会話', subLabel: `${c.name} (${c.role})`, labelEl, labelY: 2.6 });
+    }
+    // Ped speech bubbles (shown when near, cycling lines).
+    for (const c of lifeChars) {
+      if (!c.isPed) continue;
+      const el = makeLabel('ped-chat-bubble', '');
+      c.bubbleEl = el;
+    }
+
+    // Monsters: 1 word-battle encounter + 2 ambient minis, instanced.
+    const mDef = content.monster;
+    const monsterDefs = [
+      { ...mDef, isEncounter: true, phase: 0 },
+      { id: `${mDef.id}_mini1`, name: mDef.name, nameJp: mDef.nameJp, x: mDef.x - 7, z: mDef.z + 18, color: mDef.color, phase: 2.1 },
+      { id: `${mDef.id}_mini2`, name: mDef.name, nameJp: mDef.nameJp, x: mDef.x + 4, z: mDef.z + 34, color: mDef.color, phase: 4.2 }
+    ];
+    const M = monsterDefs.length;
+    const mInst = {
+      shadow: new THREE.InstancedMesh(new THREE.CircleGeometry(0.62, 14), shadowMat, M),
+      body: new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 14, 12), whiteToon, M),
+      eye: new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x1c1917 }), M * 2)
+    };
+    monsterDefs.forEach((m, i) => { col.setHex(m.color); mInst.body.setColorAt(i, col); });
+    if (mInst.body.instanceColor) mInst.body.instanceColor.needsUpdate = true;
+    group.add(mInst.shadow, mInst.body, mInst.eye);
+    lifeMonsters = monsterDefs.map((m, i) => ({ ...m, slot: i, homeX: m.x, homeZ: m.z, inst: mInst }));
+    lifeCounts.monster = M;
+    const enc = lifeMonsters[0];
+    colliders.push({ x: enc.x, z: enc.z, r: 0.8 });
+    const mLabel = makeLabel('world-marker npc-bubble interactive-marker',
+      `<span class="nb-name">${mDef.nameJp} ${mDef.name}</span><span class="nb-title">몬스터 단어 대결</span>`);
+    const mEntry = {
+      id: mDef.id, name: mDef.name, role: '몬스터', x: enc.x, z: enc.z, yaw: 0,
+      type: 'zone_custom', refId: mDef.lesson.id, customLesson: mDef.lesson, labelEl: mLabel
+    };
+    mLabel.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_npc', npc: mEntry });
+      }
+    });
+    lifeInteract.push({ kind: 'zone_npc', npc: mEntry, x: enc.x, z: enc.z, r: 4.4, jpLabel: '対決', subLabel: `${mDef.name}와 단어 대결`, labelEl: mLabel, labelY: 2.2 });
+
+    // Rest stall: counter + roof + sign + bench; interact heals.
+    const rest = content.rest;
+    const stall = new THREE.Group();
+    stall.position.set(rest.x, 0, rest.z);
+    const woodMat = new THREE.MeshToonMaterial({ color: 0x92400e, gradientMap: grad });
+    const roofMat = new THREE.MeshToonMaterial({ color: rest.color, gradientMap: grad });
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 1.2), woodMat);
+    counter.position.y = 0.55;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.22, 2.2), roofMat);
+    roof.position.y = 2.7; roof.rotation.z = 0.08;
+    const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.7, 6), woodMat);
+    postL.position.set(-1.7, 1.35, 0.7);
+    const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.7, 6), woodMat);
+    postR.position.set(1.7, 1.35, 0.7);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.7), woodMat);
+    bench.position.set(0, 0.5, 1.9);
+    const signTex = makeSignTexture(rest.sign, '#fff7e6', '#7c5334', '#2d1e12', '#854d0e');
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.0),
+      new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
+    sign.position.set(0, 2.05, 0.85);
+    stall.add(counter, roof, postL, postR, bench, sign);
+    group.add(stall);
+    colliders.push({ x: rest.x, z: rest.z, r: 1.7 });
+    lifeCounts.rest = 1;
+    const restLabel = makeLabel('world-marker interactive-marker shop-door-badge',
+      `<span class="nb-name">${rest.label}</span><span class="nb-title">쉬면서 HP/SP 회복</span>`);
+    const restTarget = {
+      id: `${zoneId}_rest`, x: rest.x, z: rest.z, r: 4.2,
+      jpLabel: '休憩', subLabel: `${rest.label}에서 쉬기`,
+      onInteract: () => {
+        if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(9999, 9999);
+        if (window.KotobaGame && window.KotobaGame.showToast) {
+          window.KotobaGame.showToast(tr(`${rest.label}에서 푹 쉬었어요! HP/SP가 회복됐어요.`), 3600);
+        }
+      }
+    };
+    restLabel.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: restTarget });
+      }
+    });
+    lifeInteract.push({ kind: 'zone_interact', target: restTarget, x: rest.x, z: rest.z, r: 4.2, jpLabel: '休憩', subLabel: restTarget.subLabel, labelEl: restLabel, labelY: 3.4 });
+
+    // Story spots via existing signpost contract (toast story beat).
+    for (const s of content.story) {
+      registerSignpost({
+        id: `${zoneId}_story_${s.titleHtml}`, x: s.x, z: s.z, r: 3.8,
+        jpLabel: '物語', subLabel: s.subHtml, titleHtml: s.titleHtml, subHtml: s.subHtml,
+        toastText: s.toastText
+      });
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 1.1, 7),
+        new THREE.MeshToonMaterial({ color: 0x9ca3af, gradientMap: grad }));
+      stone.position.set(s.x, 0.55, s.z);
+      group.add(stone);
+      colliders.push({ x: s.x, z: s.z, r: 0.7 });
+      lifeCounts.story++;
+    }
+    updateRoadLife(0, 0, null, null);
+  }
+
+  function updateRoadLife(dt, time, player, projectToScreen) {
+    if (!lifeInst) return null;
+    const content = ROAD_LIFE[activeZoneId];
+    let nearest = null;
+    let nearestDist = Infinity;
+    for (const c of lifeChars) {
+      let bob = 0, legSwing = 0, armSwing = 0, wave = 0;
+      if (c.isPed) {
+        c.z += c.dir * c.speed * dt;
+        if (c.z > 46) { c.z = 46; c.dir = -1; }
+        if (c.z < -46) { c.z = -46; c.dir = 1; }
+        c.x = c.laneX + Math.sin(time * 0.7 + c.phase) * 0.4;
+        c.yaw = c.dir > 0 ? 0 : Math.PI;
+        legSwing = Math.sin(time * 7 + c.phase) * 0.55;
+        armSwing = Math.sin(time * 7 + c.phase) * 0.4;
+        bob = Math.abs(Math.sin(time * 7 + c.phase)) * 0.06;
+      } else {
+        bob = Math.sin(time * 2 + c.phase) * 0.04;
+        wave = player && Math.hypot(player.x - c.x, player.z - c.z) < 9
+          ? Math.sin(time * 6 + c.phase) * 0.5 : 0;
+        if (player) {
+          const d = Math.hypot(player.x - c.x, player.z - c.z);
+          if (d < 9) c.yaw = Math.atan2(player.x - c.x, player.z - c.z);
+        }
+      }
+      const i = c.slot, y = bob;
+      setLifePart(lifeInst.shadow, i, c.x, 0.03, c.z, 0, 0, 0, 0, -Math.PI / 2, 0, 0);
+      setLifePart(lifeInst.leg, i * 2, c.x, y, c.z, c.yaw, -0.16, 0.31, 0, legSwing, 0, 0);
+      setLifePart(lifeInst.leg, i * 2 + 1, c.x, y, c.z, c.yaw, 0.16, 0.31, 0, -legSwing, 0, 0);
+      setLifePart(lifeInst.torso, i, c.x, y, c.z, c.yaw, 0, 1.0, 0, 0, 0, 0);
+      setLifePart(lifeInst.arm, i * 2, c.x, y, c.z, c.yaw, -0.42, 1.05, 0, -armSwing, 0, wave ? 2.4 + wave : 0.12);
+      setLifePart(lifeInst.arm, i * 2 + 1, c.x, y, c.z, c.yaw, 0.42, 1.05, 0, armSwing, 0, -0.12);
+      setLifePart(lifeInst.head, i, c.x, y, c.z, c.yaw, 0, 1.72, 0, 0, 0, 0);
+      setLifePart(lifeInst.hair, i, c.x, y, c.z, c.yaw, 0, 1.86, -0.05, 0, 0, 0, 1, 0.72, 1);
+      // Ped speech bubble near player.
+      if (c.isPed && c.bubbleEl) {
+        const d = player ? Math.hypot(player.x - c.x, player.z - c.z) : Infinity;
+        c.bubbleCd -= dt;
+        if (c.bubbleCd <= 0) {
+          c.bubbleCd = 5 + (c.phase % 3);
+          c.lineIdx = (c.lineIdx + 1) % (content ? content.pedLines.length : 1);
+        }
+        if (!labelsHidden && d < 15 && projectToScreen && content) {
+          const line = content.pedLines[c.lineIdx % content.pedLines.length];
+          const html = `<div class="ped-jp">${line.jp}</div><div class="ped-ko">${tr(line.ko)}</div>`;
+          if (c.bubbleEl.innerHTML !== html) c.bubbleEl.innerHTML = html;
+          const sp = projectToScreen(new THREE.Vector3(c.x, 2.5, c.z));
+          if (sp && sp.visible) {
+            c.bubbleEl.style.display = 'block';
+            c.bubbleEl.style.left = sp.x + 'px';
+            c.bubbleEl.style.top = sp.y + 'px';
+          } else c.bubbleEl.style.display = 'none';
+        } else c.bubbleEl.style.display = 'none';
+      }
+    }
+    for (const key of Object.keys(lifeInst)) {
+      if (lifeInst[key].instanceMatrix) lifeInst[key].instanceMatrix.needsUpdate = true;
+    }
+    for (const m of lifeMonsters) {
+      const hop = Math.abs(Math.sin(time * 3.2 + m.phase)) * 0.35;
+      const wx = m.homeX + Math.sin(time * 0.45 + m.phase) * 1.6;
+      const wz = m.homeZ + Math.cos(time * 0.38 + m.phase) * 1.6;
+      m.x = wx; m.z = wz;
+      const yaw = player ? Math.atan2(player.x - wx, player.z - wz) : 0;
+      setLifePart(m.inst.shadow, m.slot, wx, 0.03, wz, 0, 0, 0, 0, -Math.PI / 2, 0, 0);
+      setLifePart(m.inst.body, m.slot, wx, hop, wz, yaw, 0, 0.58, 0, 0, 0, 0, 1, 0.88, 1);
+      setLifePart(m.inst.eye, m.slot * 2, wx, hop, wz, yaw, -0.22, 0.78, 0.52, 0, 0, 0);
+      setLifePart(m.inst.eye, m.slot * 2 + 1, wx, hop, wz, yaw, 0.22, 0.78, 0.52, 0, 0, 0);
+      if (m.isEncounter) {
+        const it = lifeInteract.find((x) => x.npc && x.npc.id === m.id);
+        if (it) { it.x = wx; it.z = wz; it.npc.x = wx; it.npc.z = wz; }
+      }
+    }
+    if (lifeMonsters.length && lifeMonsters[0].inst) {
+      const mi = lifeMonsters[0].inst;
+      for (const key of Object.keys(mi)) {
+        if (mi[key].instanceMatrix) mi[key].instanceMatrix.needsUpdate = true;
+      }
+    }
+    if (player) {
+      for (const it of lifeInteract) {
+        const d = Math.hypot(player.x - it.x, player.z - it.z);
+        if (d < it.r && d < nearestDist) {
+          nearestDist = d;
+          nearest = it.kind === 'zone_npc'
+            ? { kind: 'zone_npc', npc: it.npc, jpLabel: it.jpLabel, subLabel: it.subLabel }
+            : { kind: 'zone_interact', target: it.target, jpLabel: it.jpLabel, subLabel: it.subLabel };
+        }
+        if (it.labelEl && projectToScreen) {
+          if (labelsHidden || d > 36) it.labelEl.style.display = 'none';
+          else {
+            const sp = projectToScreen(new THREE.Vector3(it.x, it.labelY || 2.6, it.z));
+            if (sp && sp.visible) {
+              it.labelEl.style.display = 'block';
+              it.labelEl.style.left = sp.x + 'px';
+              it.labelEl.style.top = sp.y + 'px';
+            } else it.labelEl.style.display = 'none';
+          }
+        }
+      }
+    }
+    return nearest;
+  }
+
+  function clearRoadLife() {
+    for (const it of lifeInteract) {
+      if (it.labelEl && it.labelEl.parentNode) it.labelEl.parentNode.removeChild(it.labelEl);
+    }
+    for (const c of lifeChars) {
+      if (c.bubbleEl && c.bubbleEl.parentNode) c.bubbleEl.parentNode.removeChild(c.bubbleEl);
+    }
+    lifeChars = []; lifeMonsters = []; lifeInteract = []; lifeInst = null;
+    lifeCounts = { npc: 0, ped: 0, monster: 0, rest: 0, story: 0 };
+  }
+
+  // =========================================================================
   // LIFECYCLE: clear, enter, resolveCollision, update, drawMinimap
   // =========================================================================
   function clearLabels() {
@@ -1467,6 +1985,7 @@
       activeZoneId = null;
       activeGroupRef = null;
       clearLabels();
+      clearRoadLife();
       colliders = [];
       boxColliders = [];
       ambientPoints = null;
@@ -1495,6 +2014,7 @@
     else if (zoneId === 'road_kaido') buildKaidoRoad(group, grad);
     else if (zoneId === 'road_okinawa_port') buildOkinawaPortRoad(group, grad);
     else if (zoneId === 'road_sapporo_snow') buildSapporoSnowRoad(group, grad);
+    buildRoadLife(group, grad, zoneId);
 
     let meshCount = 0;
     let instancedCount = 0;
@@ -1514,6 +2034,11 @@
       approxDrawCalls: meshCount + instancedCount + pointsCount,
       portalCount: portals.length,
       signpostCount: signposts.length,
+      npcCount: lifeCounts.npc,
+      pedCount: lifeCounts.ped,
+      monsterCount: lifeCounts.monster,
+      restCount: lifeCounts.rest,
+      storyCount: lifeCounts.story,
       glbBytes: 0,
       maxTexturePx: 512
     };
@@ -1572,6 +2097,8 @@
     labelsHidden = true;
     for (const p of portals) if (p.labelEl) p.labelEl.style.display = 'none';
     for (const s of signposts) if (s.labelEl) s.labelEl.style.display = 'none';
+    for (const it of lifeInteract) if (it.labelEl) it.labelEl.style.display = 'none';
+    for (const c of lifeChars) if (c.bubbleEl) c.bubbleEl.style.display = 'none';
   }
 
   function showLabels() {
@@ -1652,6 +2179,14 @@
       }
     }
 
+    const lifeNearest = updateRoadLife(dt, time, player, projectToScreen);
+    if (lifeNearest) {
+      const lx = lifeNearest.npc ? lifeNearest.npc.x : lifeNearest.target.x;
+      const lz = lifeNearest.npc ? lifeNearest.npc.z : lifeNearest.target.z;
+      const ld = Math.hypot(player.x - lx, player.z - lz);
+      if (ld < nearestDist) nearest = lifeNearest;
+    }
+
     return { nearest };
   }
 
@@ -1726,6 +2261,15 @@
         color: '#16a34a'
       });
     }
+    // Cycle 338: road life on the large map (NPC / monster / rest).
+    const npcDots = [];
+    for (const it of lifeInteract) {
+      if (it.kind === 'zone_npc' && it.npc) {
+        npcDots.push({ x: it.x, z: it.z, label: it.npc.name, color: it.jpLabel === '対決' ? '#e11d48' : '#f59e0b', done: false });
+      } else if (it.kind === 'zone_interact') {
+        spots.push({ x: it.x, z: it.z, label: it.subLabel, kind: 'landmark', color: '#16a34a' });
+      }
+    }
     return {
       titleKo,
       subtitleKo,
@@ -1734,11 +2278,11 @@
       bgColor: activeZoneId === 'road_sapporo_snow' ? '#e5f1fa' : '#d8e8dc',
       rects: [],
       landmarks: spots,
-      npcs: [],
+      npcs: npcDots,
       legend: [
-        { label: '열린 관문·포털', color: '#f59e0b' },
-        { label: '잠긴 관문', color: '#e11d48' },
-        { label: '이정표·쉼터', color: '#16a34a' }
+        { label: '관문·포털·NPC', color: '#f59e0b' },
+        { label: '몬스터 대결', color: '#e11d48' },
+        { label: '이정표·쉼터·이야기', color: '#16a34a' }
       ]
     };
   }
@@ -1762,6 +2306,9 @@
     getActiveZoneId: () => activeZoneId,
     getStats: () => lastBuildStats,
     getPortals: () => portals.slice(),
-    getSignposts: () => signposts.slice()
+    getSignposts: () => signposts.slice(),
+    getLifeCounts: () => ({ ...lifeCounts }),
+    getLifeInteract: () => lifeInteract.slice(),
+    ROAD_LIFE
   };
 })();

@@ -255,6 +255,31 @@ for (const roadId of Roads.ROAD_IDS) {
   assert.ok(stats.approxDrawCalls <= 140,
     `${roadId} draw calls (${stats.approxDrawCalls}) must stay <= 140 (well below town budgets)`);
 
+  // Cycle 338: road life content (NPC/ped/monster/rest/story).
+  assert.equal(stats.npcCount, 2, `${roadId} must have 2 roadside NPCs`);
+  assert.equal(stats.pedCount, 6, `${roadId} must have 6 pedestrians`);
+  assert.equal(stats.monsterCount, 3, `${roadId} must have 3 monsters`);
+  assert.equal(stats.restCount, 1, `${roadId} must have a rest stall`);
+  assert.equal(stats.storyCount, 2, `${roadId} must have 2 story spots`);
+  const life = Roads.ROAD_LIFE[roadId];
+  assert.ok(life && life.pedLines.length >= 4, `${roadId} ped lines`);
+  for (const npc of life.npcs) {
+    assert.ok(npc.lesson && npc.lesson.dialogue.length === 3 && npc.lesson.quiz.length === 1,
+      `${npc.id} custom lesson shape`);
+  }
+  assert.ok(life.monster.lesson.dialogue.length === 3, `${roadId} monster lesson`);
+  const lifeIt = Roads.getLifeInteract();
+  assert.equal(lifeIt.filter((i) => i.kind === 'zone_npc').length, 3,
+    `${roadId} 2 NPC + 1 monster talk targets`);
+  for (const it of lifeIt) {
+    const u = Roads.update(0.016, 2.0, { x: it.x, z: it.z }, { x: it.x + 1, z: it.z },
+      () => ({ visible: true, x: 100, y: 100 }));
+    assert.ok(u.nearest && u.nearest.kind === it.kind,
+      `${roadId} nearest at ${it.subLabel} must surface ${it.kind}`);
+  }
+  const overview = Roads.getMapOverview();
+  assert.ok(overview && overview.npcs.length === 3, `${roadId} map overview NPC/monster dots`);
+
   const portals = Roads.getPortals();
   roadPortalMap[roadId] = portals;
   assert.ok(portals.length >= 2, `${roadId} must have at least 2 portals`);
