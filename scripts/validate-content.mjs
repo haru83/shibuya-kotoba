@@ -10304,7 +10304,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
   for (const token of ['achievementVfxPlan', 'spawnAchievementVfx',
     "window.addEventListener('kotoba:achievement'",
-    "old.__meta !== 'achievement'"]) {
+    "spawnMomentVfx(plan, 'achievement')", "Sound.legacyTrio('achievement', plan.grand)"]) {
     if (!game.includes(token)) fatal.push(`game.js: cycle 385 achievement VFX missing: ${token}`);
   }
   console.log('cycle 385 achievement-unlock VFX checked');
@@ -10328,7 +10328,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
   for (const token of ['dailyWordsVfxPlan', 'spawnDailyWordsVfx',
     "window.addEventListener('kotoba:daily-words-complete'",
-    "old.__meta !== 'daily-words'", 'pendingDailyWordsVfx = plan']) {
+    "spawnMomentVfx(plan, 'daily-words')", "Sound.legacyTrio('daily', plan.grand)", 'pendingDailyWordsVfx = plan']) {
     if (!game.includes(token)) fatal.push(`game.js: cycle 387 daily-words VFX missing: ${token}`);
   }
   if (!daily.includes("'kotoba:daily-words-complete'")) {
@@ -10342,7 +10342,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
   for (const token of ['mobDexVfxPlan', 'spawnMobDexVfx',
-    "old.__meta !== 'mob-dex'", '_mobDexVfxPlan: mobDexVfxPlan']) {
+    "spawnMomentVfx(plan, 'mob-dex')", "Sound.legacyTrio('dex', plan.grand)", '_mobDexVfxPlan: mobDexVfxPlan']) {
     if (!game.includes(token)) fatal.push(`game.js: cycle 388 mob-dex VFX missing: ${token}`);
   }
   console.log('cycle 388 mob-dex VFX checked');

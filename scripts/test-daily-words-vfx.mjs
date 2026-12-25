@@ -19,7 +19,7 @@ assert.equal(perfect.color, '#e9b44c'); assert.ok(perfect.circleSize > normal.ci
 assert.equal(planFn({ score: 5, total: 5 }, 'title').show, false, 'title finish stays panel-only');
 assert.equal(planFn(null, 'world').show, false);
 assert.equal(planFn({ score: 9, total: 5 }, 'world').score, 5, 'score clamped to total');
-for (const token of ["old.__meta !== 'daily-words'",
+for (const token of ["spawnMomentVfx(plan, 'daily-words')", "Sound.legacyTrio('daily', plan.grand)",
   "window.addEventListener('kotoba:daily-words-complete'",
   'pendingDailyWordsVfx = plan', '_dailyWordsVfxPlan: dailyWordsVfxPlan']) {
   assert.ok(game.includes(token), `game wiring token: ${token}`);

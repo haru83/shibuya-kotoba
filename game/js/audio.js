@@ -1561,6 +1561,41 @@
       () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*LEGACY-TRIO-CORE-START*/
+  function legacyTrioPlan(kind, grand) {
+    const known = kind === 'achievement' || kind === 'daily' || kind === 'dex';
+    return grand
+      ? { known, strikes: 5, notes: 9, claps: 26, durationMs: 1750, grand: true }
+      : { known, strikes: 3, notes: 7, claps: 14, durationMs: 1300, grand: false };
+  }
+  /*LEGACY-TRIO-CORE-END*/
+  // Cycle 486: achievement / daily-words / monster-dex celebration.
+  // Achievement = trophy fanfare strikes; daily = page chime;
+  // dex = discovery ping. Rising arpeggio + crowd applause.
+  function legacyTrioSound(kind, grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = legacyTrioPlan(kind, grand);
+    if (!plan.known) return;
+    const base = kind === 'achievement' ? 784 : (kind === 'daily' ? 1047 : 1319);
+    for (let i = 0; i < plan.strikes; i++) {
+      setTimeout(() => tone(base + i * 98, base + i * 110,
+        0.3, 'triangle', 0.11), i * 125);
+      noiseBurst(i * 125 + 35, kind === 'dex' ? 3400 : 2600, 0.07, 32);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.11),
+        330 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 500 + (plan.durationMs - 620) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550,
+        0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [587, 880, 1175, 1760].forEach((f) => setTimeout(
+      () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*META-PURCHASE-CORE-START*/
   function metaPurchasePlan(kind, grand) {
     const known = kind === 'freeze' || kind === 'offering';
@@ -2013,6 +2048,8 @@
     stampRally: stampRallySound,
     _legacyMomentPlan: legacyMomentPlan,
     legacyMoment: legacyMomentSound,
+    _legacyTrioPlan: legacyTrioPlan,
+    legacyTrio: legacyTrioSound,
     _metaPurchasePlan: metaPurchasePlan,
     metaPurchase: metaPurchaseSound,
     _consumableUsePlan: consumableUsePlan,

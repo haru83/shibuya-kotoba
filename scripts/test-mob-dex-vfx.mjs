@@ -23,7 +23,7 @@ assert.equal(planFn({ found: 5, total: 22 }, 'title').show, false, 'title stays 
 assert.equal(planFn(null, 'world').show, false);
 assert.equal(planFn({ found: 0, total: 22 }, 'world').show, false);
 assert.equal(planFn({ found: 99, total: 22 }, 'world').found, 22, 'found clamped to total');
-for (const token of ["old.__meta !== 'mob-dex'",
+for (const token of ["spawnMomentVfx(plan, 'mob-dex')", "Sound.legacyTrio('dex', plan.grand)",
   'spawnMobDexVfx(mobDexVfxPlan(e && e.detail, state.mode))',
   '_mobDexVfxPlan: mobDexVfxPlan']) {
   assert.ok(game.includes(token), `game wiring token: ${token}`);

@@ -22018,5 +22018,10 @@ window.KotobaLocales.en = {
 "스트릭 보호권 구매!": "Streak freeze purchased!",
 "언령 공물 봉헌!": "Kotodama offering dedicated!",
 "정화 단계 달성!": "Purification tier reached!",
-"단골 레벨 업!": "Regular customer level up!"
+"단골 레벨 업!": "Regular customer level up!",
+"업적 달성!": "Achievement unlocked!",
+"칭호 획득!": "Title earned!",
+"오늘의 단어 퍼펙트!": "Daily words perfect!",
+"몬스터 도감 등록!": "Monster registered in the dex!",
+"몬스터 도감 완성!": "Monster dex complete!"
 };

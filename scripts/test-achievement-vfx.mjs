@@ -43,7 +43,8 @@ assert.equal(clamped.maxTier, 3, 'tier clamped to 3');
 
 for (const token of [
   "window.addEventListener('kotoba:achievement'",
-  "old.__meta !== 'achievement'",
+  "spawnMomentVfx(plan, 'achievement')",
+  "Sound.legacyTrio('achievement', plan.grand)",
   "_achievementVfxPlan: achievementVfxPlan",
   "spawnVfx('celestial-arrow-rain'"
 ]) assert.ok(game.includes(token), `wiring token: ${token}`);

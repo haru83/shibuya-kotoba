@@ -3691,11 +3691,15 @@
     const count = Math.max(items.length, Math.floor(Number(d.count) || 0));
     const maxTier = items.reduce((m, it) => Math.max(m, Math.min(3, Math.floor(Number(it && it.tier) || 0))), 0);
     const titleUnlock = items.some((it) => !!(it && it.title));
+    const grand = maxTier >= 3 || count >= 3;
     return {
       show: count > 0 && mode !== 'title',
       count,
       maxTier,
       titleUnlock,
+      grand,
+      bursts: count > 0 ? (grand ? 4 : (maxTier === 2 ? 3 : 2)) : 0,
+      label: titleUnlock ? '칭호 획득!' : '업적 달성!',
       color: maxTier >= 3 ? '#e9b44c' : (maxTier === 2 ? '#c0c8d8' : '#cd7f32'),
       circleSize: maxTier >= 3 ? 4.0 : (maxTier === 2 ? 3.4 : 2.9),
       roseSize: maxTier >= 3 ? 1.25 : 1.0,
@@ -3704,27 +3708,15 @@
   }
   function spawnAchievementVfx(plan) {
     if (!plan || !plan.show) return;
-    // A burst of unlocks replaces the previous celebration instead of
-    // stacking one-shots on mobile (same rule as cycle 383).
-    for (let i = vfxActive.length - 1; i >= 0; i--) {
-      const old = vfxActive[i];
-      if (old.__meta !== 'achievement') continue;
-      if (old.group && old.group.parent) old.group.parent.remove(old.group);
-      try { old.dispose(); } catch (e) { /* already gone */ }
-      vfxActive.splice(i, 1);
+    // Cycle 486: multi-burst + applause + haptic + floating label,
+    // like every later celebration (was a single burst, no sound).
+    spawnMomentVfx(plan, 'achievement');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'achievement-' + i), i * 380);
     }
-    const px = typeof plan.x === 'number' ? plan.x : state.player.x;
-    const pz = typeof plan.z === 'number' ? plan.z : state.player.z;
-    spawnVfx('spell-indicator-circle',
-      { color: plan.color, size: plan.circleSize, warningDuration: 1.1 },
-      (g) => g.position.set(px, 0.07, pz), 'achievement');
-    spawnVfx('watercolor-rose',
-      { color: plan.color, size: plan.roseSize, speed: 1 },
-      (g) => g.position.set(px, 0.4, pz), 'achievement');
-    if (plan.arrowRain) {
-      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
-        (g) => g.position.set(px, 0.1, pz), 'achievement');
-    }
+    if (Sound.legacyTrio) Sound.legacyTrio('achievement', plan.grand);
+    haptic(plan.grand ? [45, 40, 45, 40, 80] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.8, state.player.z), plan.label, 'crit');
   }
   window.addEventListener('kotoba:achievement', (e) => {
     spawnAchievementVfx(achievementVfxPlan(e && e.detail, state.mode));
@@ -3793,6 +3785,9 @@
     return {
       show: total > 0 && mode !== 'title',
       score, total, perfect,
+      grand: perfect,
+      bursts: total > 0 ? (perfect ? 4 : 3) : 0,
+      label: perfect ? '오늘의 단어 퍼펙트!' : '오늘의 단어 완성!',
       color: perfect ? '#e9b44c' : '#2ec4b6',
       circleSize: perfect ? 4.0 : 3.2,
       roseSize: perfect ? 1.25 : 1.0,
@@ -3801,24 +3796,14 @@
   }
   function spawnDailyWordsVfx(plan) {
     if (!plan || !plan.show) return;
-    for (let i = vfxActive.length - 1; i >= 0; i--) {
-      const old = vfxActive[i];
-      if (old.__meta !== 'daily-words') continue;
-      if (old.group && old.group.parent) old.group.parent.remove(old.group);
-      try { old.dispose(); } catch (e) { /* already gone */ }
-      vfxActive.splice(i, 1);
+    // Cycle 486: multi-burst + applause + haptic + floating label.
+    spawnMomentVfx(plan, 'daily-words');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'daily-words-' + i), i * 380);
     }
-    const px = state.player.x, pz = state.player.z;
-    spawnVfx('spell-indicator-circle',
-      { color: plan.color, size: plan.circleSize, warningDuration: 1.1 },
-      (g) => g.position.set(px, 0.07, pz), 'daily-words');
-    spawnVfx('watercolor-rose',
-      { color: plan.color, size: plan.roseSize, speed: 1 },
-      (g) => g.position.set(px, 0.4, pz), 'daily-words');
-    if (plan.arrowRain) {
-      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
-        (g) => g.position.set(px, 0.1, pz), 'daily-words');
-    }
+    if (Sound.legacyTrio) Sound.legacyTrio('daily', plan.grand);
+    haptic(plan.grand ? [45, 40, 45, 40, 80] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.8, state.player.z), plan.label, 'crit');
   }
   let pendingDailyWordsVfx = null;
   let dailyWordsCloseBound = false;
@@ -3857,6 +3842,9 @@
     return {
       show: total > 0 && found > 0 && mode !== 'title',
       found, total, complete, milestone,
+      grand: complete,
+      bursts: found > 0 ? (complete ? 4 : (milestone ? 3 : 2)) : 0,
+      label: complete ? '몬스터 도감 완성!' : '몬스터 도감 등록!',
       color: complete ? '#e9b44c' : (milestone ? '#ff8fab' : '#b388ff'),
       circleSize: complete ? 4.2 : (milestone ? 3.8 : 3.2),
       roseSize: complete ? 1.3 : (milestone ? 1.15 : 1.0),
@@ -3865,24 +3853,14 @@
   }
   function spawnMobDexVfx(plan) {
     if (!plan || !plan.show) return;
-    for (let i = vfxActive.length - 1; i >= 0; i--) {
-      const old = vfxActive[i];
-      if (old.__meta !== 'mob-dex') continue;
-      if (old.group && old.group.parent) old.group.parent.remove(old.group);
-      try { old.dispose(); } catch (e) { /* already gone */ }
-      vfxActive.splice(i, 1);
+    // Cycle 486: multi-burst + applause + haptic + floating label.
+    spawnMomentVfx(plan, 'mob-dex');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'mob-dex-' + i), i * 380);
     }
-    const px = state.player.x, pz = state.player.z;
-    spawnVfx('spell-indicator-circle',
-      { color: plan.color, size: plan.circleSize, warningDuration: 1.1 },
-      (g) => g.position.set(px, 0.07, pz), 'mob-dex');
-    spawnVfx('watercolor-rose',
-      { color: plan.color, size: plan.roseSize, speed: 1 },
-      (g) => g.position.set(px, 0.4, pz), 'mob-dex');
-    if (plan.arrowRain) {
-      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
-        (g) => g.position.set(px, 0.1, pz), 'mob-dex');
-    }
+    if (Sound.legacyTrio) Sound.legacyTrio('dex', plan.grand);
+    haptic(plan.grand ? [45, 40, 45, 40, 80] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.8, state.player.z), plan.label, 'crit');
   }
   window.addEventListener('kotoba:mob-dex', (e) => {
     spawnMobDexVfx(mobDexVfxPlan(e && e.detail, state.mode));
