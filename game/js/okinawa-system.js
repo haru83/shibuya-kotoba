@@ -3187,15 +3187,23 @@
     }
   }
 
-  function syncPedPose(p, i, sw) {
+  function syncPedPose(p, i, sw, time) {
+    // Cycle 366 (G2): arms + head look + bob via shared walk pose.
+    const pose = Toon.pedestrianWalkPose ? Toon.pedestrianWalkPose(i, time || 0, p.phase, sw)
+      : { armLx: -sw * 0.9, armLz: 0.14, armRx: sw * 0.9, armRz: -0.14, headX: 0, headY: 0, bob: 0 };
+    const by = pose.bob;
     if (!pedInst) return;
     const yaw = p.yaw;
     setInstPart(pedInst.shadow, i, p.x, 0, p.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 1.0, 1.0, 1);
     setInstPart(pedInst.leg, i * 2, p.x, 0, p.z, yaw, -0.11, 0.33, 0, sw, 0, 0);
     setInstPart(pedInst.leg, i * 2 + 1, p.x, 0, p.z, yaw, 0.11, 0.33, 0, -sw, 0, 0);
-    setInstPart(pedInst.torso, i, p.x, 0, p.z, yaw, 0, 1.02, 0, 0, 0, 0);
-    setInstPart(pedInst.head, i, p.x, 0, p.z, yaw, 0, 1.66, 0, 0, 0, 0);
-    setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
+    setInstPart(pedInst.torso, i, p.x, by, p.z, yaw, 0, 1.02, 0, 0, 0, 0);
+    setInstPart(pedInst.head, i, p.x, by, p.z, yaw, 0, 1.66, 0, pose.headX, pose.headY, 0);
+    setInstPart(pedInst.hair, i, p.x, by, p.z, yaw, 0, 1.7, 0, pose.headX, pose.headY, 0);
+    if (pedInst.arm) {
+      setInstPart(pedInst.arm, i * 2, p.x, by, p.z, yaw, -0.34, 1.08, 0, pose.armLx, 0, pose.armLz);
+      setInstPart(pedInst.arm, i * 2 + 1, p.x, by, p.z, yaw, 0.34, 1.08, 0, pose.armRx, 0, pose.armRz);
+    }
   }
 
   // Cycle 334: Batch all 9 strolling Okinawa pedestrians into 5 InstancedMeshes!
@@ -3241,9 +3249,10 @@
     const pTorso = new THREE.InstancedMesh(G.torso, whiteToon, nP);
     const pHead = new THREE.InstancedMesh(G.head, skinMat, nP);
     const pHair = new THREE.InstancedMesh(G.hair, whiteToon, nP);
+    const pArm = new THREE.InstancedMesh(G.arm, whiteToon, nP * 2); // cycle 366
 
     pedInst = {
-      shadow: pShadow, leg: pLeg, torso: pTorso, head: pHead, hair: pHair
+      shadow: pShadow, leg: pLeg, torso: pTorso, head: pHead, hair: pHair, arm: pArm
     };
 
     const colTmp = new THREE.Color();
@@ -3252,10 +3261,11 @@
       pTorso.setColorAt(i, colTmp);
       colTmp.setHex(p.hair);
       pHair.setColorAt(i, colTmp);
+      colTmp.setHex(p.outfit); pArm.setColorAt(i * 2, colTmp); pArm.setColorAt(i * 2 + 1, colTmp);
       syncPedPose(p, i, 0);
     });
 
-    const allPedMeshes = [pShadow, pLeg, pTorso, pHead, pHair];
+    const allPedMeshes = [pShadow, pLeg, pTorso, pHead, pHair, pArm];
     for (const m of allPedMeshes) {
       if (!m) continue;
       m.frustumCulled = false;
@@ -3934,7 +3944,7 @@
       p.z = nz;
       if (Math.hypot(vx, vz) > 0.0001) p.yaw = Math.atan2(vx, vz);
       const sw = Math.sin(time * 6.0 + p.phase) * 0.38;
-      syncPedPose(p, i, sw);
+      syncPedPose(p, i, sw, time);
 
       p.bubbleCd -= dt;
       const dp = Math.hypot(player.x - p.x, player.z - p.z);
@@ -3949,6 +3959,7 @@
       pedInst.torso.instanceMatrix.needsUpdate = true;
       pedInst.head.instanceMatrix.needsUpdate = true;
       pedInst.hair.instanceMatrix.needsUpdate = true;
+      if (pedInst.arm) pedInst.arm.instanceMatrix.needsUpdate = true;
     }
 
     // 5. Project active speech bubbles

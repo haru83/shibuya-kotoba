@@ -5252,40 +5252,48 @@
     if (nGlasses) group.add(nGlasses);
   }
 
-  function syncPedPose(p, i, sw) {
+  function syncPedPose(p, i, sw, time) {
+    // Cycle 366 (G2): arms + head look + bob via shared walk pose.
+    const pose = Toon.pedestrianWalkPose ? Toon.pedestrianWalkPose(i, time || 0, p.phase, sw)
+      : { armLx: -sw * 0.9, armLz: 0.14, armRx: sw * 0.9, armRz: -0.14, headX: 0, headY: 0, bob: 0 };
+    const by = pose.bob;
     if (!pedInst) return;
     const yaw = p.yaw;
     setInstPart(pedInst.shadow, i, p.x, 0, p.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 1.0, 1.0, 1);
     setInstPart(pedInst.leg, i * 2, p.x, 0, p.z, yaw, -0.11, 0.33, 0, sw, 0, 0);
     setInstPart(pedInst.leg, i * 2 + 1, p.x, 0, p.z, yaw, 0.11, 0.33, 0, -sw, 0, 0);
     if (p.dressSlot >= 0 && pedInst.dress) {
-      setInstPart(pedInst.dress, p.dressSlot, p.x, 0, p.z, yaw, 0, 0.98, 0, 0, 0, 0);
+      setInstPart(pedInst.dress, p.dressSlot, p.x, by, p.z, yaw, 0, 0.98, 0, 0, 0, 0);
     } else if (p.torsoSlot >= 0 && pedInst.torso) {
-      setInstPart(pedInst.torso, p.torsoSlot, p.x, 0, p.z, yaw, 0, 1.02, 0, 0, 0, 0);
+      setInstPart(pedInst.torso, p.torsoSlot, p.x, by, p.z, yaw, 0, 1.02, 0, 0, 0, 0);
     }
-    setInstPart(pedInst.head, i, p.x, 0, p.z, yaw, 0, 1.66, 0, 0, 0, 0);
-    setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
+    setInstPart(pedInst.head, i, p.x, by, p.z, yaw, 0, 1.66, 0, pose.headX, pose.headY, 0);
+    setInstPart(pedInst.hair, i, p.x, by, p.z, yaw, 0, 1.7, 0, pose.headX, pose.headY, 0);
     if (p.cosplay === 'maid') {
-      if (pedInst.apron) setInstPart(pedInst.apron, p.apronSlot, p.x, 0, p.z, yaw, 0, 0.92, 0.27, 0, 0, 0);
+      if (pedInst.apron) setInstPart(pedInst.apron, p.apronSlot, p.x, by, p.z, yaw, 0, 0.92, 0.27, 0, 0, 0);
       if (pedInst.catEar) {
-        setInstPart(pedInst.catEar, p.catEarSlot, p.x, 0, p.z, yaw, -0.16, 1.98, 0.02, 0, 0, 0.24);
-        setInstPart(pedInst.catEar, p.catEarSlot + 1, p.x, 0, p.z, yaw, 0.16, 1.98, 0.02, 0, 0, -0.24);
+        setInstPart(pedInst.catEar, p.catEarSlot, p.x, by, p.z, yaw, -0.16, 1.98, 0.02, 0, 0, 0.24);
+        setInstPart(pedInst.catEar, p.catEarSlot + 1, p.x, by, p.z, yaw, 0.16, 1.98, 0.02, 0, 0, -0.24);
       }
     } else if (p.cosplay === 'idol') {
-      if (pedInst.headband) setInstPart(pedInst.headband, p.headbandSlot, p.x, 0, p.z, yaw, 0, 1.74, 0.02, 0, 0, 0);
+      if (pedInst.headband) setInstPart(pedInst.headband, p.headbandSlot, p.x, by, p.z, yaw, 0, 1.74, 0.02, 0, 0, 0);
       if (pedInst.twintail) {
-        setInstPart(pedInst.twintail, p.twintailSlot, p.x, 0, p.z, yaw, -0.34, 1.68, -0.06, 0, 0, 0);
-        setInstPart(pedInst.twintail, p.twintailSlot + 1, p.x, 0, p.z, yaw, 0.34, 1.68, -0.06, 0, 0, 0);
+        setInstPart(pedInst.twintail, p.twintailSlot, p.x, by, p.z, yaw, -0.34, 1.68, -0.06, 0, 0, 0);
+        setInstPart(pedInst.twintail, p.twintailSlot + 1, p.x, by, p.z, yaw, 0.34, 1.68, -0.06, 0, 0, 0);
       }
     } else if (p.cosplay === 'lolita') {
       if (pedInst.bowWing) {
-        setInstPart(pedInst.bowWing, p.bowSlot, p.x, 0, p.z, yaw, -0.14, 1.99, 0.04, 0, 0, Math.PI / 2);
-        setInstPart(pedInst.bowWing, p.bowSlot + 1, p.x, 0, p.z, yaw, 0.14, 1.99, 0.04, 0, 0, -Math.PI / 2);
+        setInstPart(pedInst.bowWing, p.bowSlot, p.x, by, p.z, yaw, -0.14, 1.99, 0.04, 0, 0, Math.PI / 2);
+        setInstPart(pedInst.bowWing, p.bowSlot + 1, p.x, by, p.z, yaw, 0.14, 1.99, 0.04, 0, 0, -Math.PI / 2);
       }
-      if (pedInst.apron) setInstPart(pedInst.apron, p.apronSlot, p.x, 0, p.z, yaw, 0, 0.98, 0.26, 0, 0, 0, 0.75, 0.65, 1);
+      if (pedInst.apron) setInstPart(pedInst.apron, p.apronSlot, p.x, by, p.z, yaw, 0, 0.98, 0.26, 0, 0, 0, 0.75, 0.65, 1);
     } else if (p.cosplay === 'hero') {
-      if (pedInst.cape) setInstPart(pedInst.cape, p.capeSlot, p.x, 0, p.z, yaw, 0, 1.04, -0.32, 0.22, 0, 0);
-      if (pedInst.headband) setInstPart(pedInst.headband, p.headbandSlot, p.x, 0, p.z, yaw, 0, 1.76, 0.04, 0, 0, 0);
+      if (pedInst.cape) setInstPart(pedInst.cape, p.capeSlot, p.x, by, p.z, yaw, 0, 1.04, -0.32, 0.22, 0, 0);
+      if (pedInst.headband) setInstPart(pedInst.headband, p.headbandSlot, p.x, by, p.z, yaw, 0, 1.76, 0.04, 0, 0, 0);
+    }
+    if (pedInst.arm) {
+      setInstPart(pedInst.arm, i * 2, p.x, by, p.z, yaw, -0.34, 1.08, 0, pose.armLx, 0, pose.armLz);
+      setInstPart(pedInst.arm, i * 2 + 1, p.x, by, p.z, yaw, 0.34, 1.08, 0, pose.armRx, 0, pose.armRz);
     }
   }
 
@@ -5372,6 +5380,7 @@
     const pDress = dressCount ? new THREE.InstancedMesh(G.dress, whiteToon, dressCount) : null;
     const pHead = new THREE.InstancedMesh(G.head, skinMat, nP);
     const pHair = new THREE.InstancedMesh(G.hair, whiteToon, nP);
+    const pArm = new THREE.InstancedMesh(G.arm, whiteToon, nP * 2); // cycle 366
     const pApron = apronCount ? new THREE.InstancedMesh(G.apron, whiteToon, apronCount) : null;
     const pHeadband = headbandCount ? new THREE.InstancedMesh(G.headband, whiteToon, headbandCount) : null;
     const pCatEar = catEarCount ? new THREE.InstancedMesh(G.catEar, whiteToon, catEarCount) : null;
@@ -5381,7 +5390,7 @@
 
     pedInst = {
       shadow: pShadow, leg: pLeg, torso: pTorso, dress: pDress,
-      head: pHead, hair: pHair, apron: pApron, headband: pHeadband,
+      head: pHead, hair: pHair, arm: pArm, apron: pApron, headband: pHeadband,
       catEar: pCatEar, twintail: pTwintail, bowWing: pBowWing, cape: pCape
     };
 
@@ -5392,6 +5401,7 @@
       if (p.torsoSlot >= 0 && pTorso) pTorso.setColorAt(p.torsoSlot, colTmp);
       colTmp.setHex(p.hair);
       pHair.setColorAt(i, colTmp);
+      colTmp.setHex(p.outfit); pArm.setColorAt(i * 2, colTmp); pArm.setColorAt(i * 2 + 1, colTmp);
 
       if (p.cosplay === 'maid') {
         if (pApron) { colTmp.setHex(p.propColor); pApron.setColorAt(p.apronSlot, colTmp); }
@@ -5421,7 +5431,7 @@
       syncPedPose(p, i, 0);
     });
 
-    const allPedMeshes = [pShadow, pLeg, pTorso, pDress, pHead, pHair, pApron, pHeadband, pCatEar, pTwintail, pBowWing, pCape];
+    const allPedMeshes = [pShadow, pLeg, pTorso, pDress, pHead, pHair, pApron, pHeadband, pCatEar, pTwintail, pBowWing, pCape, pArm];
     for (const m of allPedMeshes) {
       if (!m) continue;
       m.instanceMatrix.needsUpdate = true;
@@ -6223,7 +6233,7 @@
       p.z = nz;
       if (Math.hypot(vx, vz) > 0.0001) p.yaw = Math.atan2(vx, vz);
       const sw = Math.sin(time * 6.5 + p.phase) * 0.42;
-      syncPedPose(p, i, sw);
+      syncPedPose(p, i, sw, time);
 
       p.bubbleCd -= dt;
       const dp = Math.hypot(player.x - p.x, player.z - p.z);
@@ -6237,6 +6247,7 @@
       pedInst.leg.instanceMatrix.needsUpdate = true;
       pedInst.head.instanceMatrix.needsUpdate = true;
       pedInst.hair.instanceMatrix.needsUpdate = true;
+      if (pedInst.arm) pedInst.arm.instanceMatrix.needsUpdate = true;
       if (pedInst.torso) pedInst.torso.instanceMatrix.needsUpdate = true;
       if (pedInst.dress) pedInst.dress.instanceMatrix.needsUpdate = true;
       if (pedInst.apron) pedInst.apron.instanceMatrix.needsUpdate = true;

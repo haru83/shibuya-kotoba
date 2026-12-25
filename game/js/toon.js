@@ -1169,7 +1169,54 @@
     return pose;
   }
 
+
+  // Cycle 366 (G2 NPC life): village pedestrians had no arms at all and
+  // fixed heads (only legs swung), unlike Shibuya pedestrians with habits.
+  // Pure walk pose: deterministic habit per pedestrian (swing / phone /
+  // coffee / bag / call / photo), arm swing opposite the legs, head look
+  // around, and a small bob. Villages add one instanced arm pool each.
+  function pedestrianWalkPose(index, time, phase, swing) {
+    const i = Math.abs(Math.floor(Number(index) || 0));
+    const t = (Number.isFinite(Number(time)) ? Number(time) : 0)
+      + (Number.isFinite(Number(phase)) ? Number(phase) : 0);
+    const sw = Number.isFinite(Number(swing)) ? Number(swing) : 0;
+    const kind = ['swing', 'phone', 'coffee', 'bag', 'call', 'photo'][i % 6];
+    const pose = {
+      kind,
+      armLx: -sw * 0.9, armLz: 0.14,
+      armRx: sw * 0.9, armRz: -0.14,
+      headX: Math.sin(t * 3.1) * 0.04,
+      headY: Math.sin(t * 0.5) * 0.3,
+      bob: Math.abs(Math.sin(t * 6.2)) * 0.035
+    };
+    if (kind === 'phone') {
+      pose.armRx = -1.0; pose.armRz = -0.3;
+      pose.headX = 0.42; pose.headY *= 0.3;
+    } else if (kind === 'call') {
+      pose.armRx = -2.3; pose.armRz = -0.5;
+      pose.headX = 0.08; pose.headY = Math.sin(t * 0.9) * 0.18;
+    } else if (kind === 'coffee') {
+      const sip = Math.pow(Math.max(0, Math.sin(t * 0.55)), 6);
+      pose.armRx = -0.55 - sip * 1.15; pose.armRz = -0.25;
+      pose.headX = 0.08 - sip * 0.3;
+    } else if (kind === 'bag') {
+      pose.armRx = sw * 0.25; pose.armRz = -0.3;
+    } else if (kind === 'photo') {
+      const u = (((t % 8) + 8) % 8) / 8;
+      const shot = (u > 0.35 && u < 0.7)
+        ? Math.sin(((u - 0.35) / 0.35) * Math.PI) : 0;
+      pose.armLx = -sw * 0.9 * (1 - shot) - shot * 1.55;
+      pose.armRx = sw * 0.9 * (1 - shot) - shot * 1.55;
+      pose.armLz = 0.14 + shot * 0.16;
+      pose.armRz = -0.14 - shot * 0.16;
+      pose.headX = pose.headX * (1 - shot) - shot * 0.05;
+      pose.headY *= (1 - shot * 0.8);
+    }
+    return pose;
+  }
+
   window.KotobaToon = {
+    pedestrianWalkPose,
     villageNpcActivityKind,
     villageNpcActivityPose,
     decayFactor,

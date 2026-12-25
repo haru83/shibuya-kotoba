@@ -1570,6 +1570,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 365 dungeon minimap checked');
 }
 
+// Cycle 366: G2 village pedestrian arms + walk habits (one instanced
+// arm pool per village, shared pedestrianWalkPose helper in toon.js).
+{
+  const toon = readFileSync(join(root, 'game', 'js', 'toon.js'), 'utf8');
+  if (!toon.includes('function pedestrianWalkPose')) {
+    fatal.push('toon.js: cycle 366 pedestrianWalkPose missing');
+  }
+  for (const f of ['harajuku', 'asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+    const src = readFileSync(join(root, 'game', 'js', `${f}-system.js`), 'utf8');
+    for (const token of ['const pArm = new THREE.InstancedMesh(G.arm, whiteToon, nP * 2)',
+      'arm: pArm', 'Toon.pedestrianWalkPose(i, time || 0, p.phase, sw)',
+      'syncPedPose(p, i, sw, time)']) {
+      if (!src.includes(token)) fatal.push(`${f}-system.js: cycle 366 ped arms missing: ${token}`);
+    }
+  }
+  console.log('cycle 366 pedestrian arms checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
