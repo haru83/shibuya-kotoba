@@ -10688,6 +10688,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 412 meiji pilgrims checked');
 }
 
+// Cycle 413: Okinawa pier + airport stroller pedestrians.
+{
+  const okinawa = readFileSync(join(root, 'game/js/okinawa-system.js'), 'utf8');
+  for (const token of ['Cycle 413 (G2/G3): pier + airport strollers',
+    '{ ax: -2.2, az: -34, bx: -2.2, bz: -44,',
+    '{ ax: 2.2, az: -44, bx: 2.2, bz: -34,',
+    '{ ax: -3.0, az: 34, bx: -3.0, bz: 44,',
+    '{ ax: 3.0, az: 44, bx: 3.0, bz: 34,']) {
+    if (!okinawa.includes(token)) fatal.push(`okinawa-system.js: cycle 413 missing: ${token}`);
+  }
+  console.log('cycle 413 okinawa pier/airport strollers checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

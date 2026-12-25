@@ -3756,7 +3756,15 @@
       { ax: 41.2, az: 22, bx: 41.2, bz: -18, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.22 },
       { ax: 18, az: 25.8, bx: 42, bz: 25.8, outfit: 0xec4899, hair: 0x1e293b, speed: 1.2 },
       { ax: 42, az: -15.4, bx: 18, bz: -15.4, outfit: 0x38bdf8, hair: 0x292524, speed: 1.18 },
-      { ax: 39.5, az: -32.5, bx: 50, bz: -32.5, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.16 }
+      { ax: 39.5, az: -32.5, bx: 50, bz: -32.5, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.16 },
+      // Cycle 413 (G2/G3): pier + airport strollers. Landmark audit:
+      // glass-boat/pier tip and the Sapporo airport counter were the
+      // emptiest walked paths (nearest ped route 15.3m / 12.8m); the
+      // walkable pier deck (z -34..-46) had no pedestrians at all.
+      { ax: -2.2, az: -34, bx: -2.2, bz: -44, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.12 },
+      { ax: 2.2, az: -44, bx: 2.2, bz: -34, outfit: 0xfbbf24, hair: 0x3b271c, speed: 1.14 },
+      { ax: -3.0, az: 34, bx: -3.0, bz: 44, outfit: 0x2dd4bf, hair: 0x292524, speed: 1.18 },
+      { ax: 3.0, az: 44, bx: 3.0, bz: 34, outfit: 0xfb7185, hair: 0x1f1924, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -4179,7 +4187,7 @@
     // 6. 15 Okinawa NPCs (instanced pool)
     buildOkinawaNpcs(group, grad);
 
-    // 7. 15 Strolling Okinawa Pedestrians (instanced pool)
+    // 7. 19 Strolling Okinawa Pedestrians (instanced pool)
     buildPedestrians(group, grad);
     buildPolyforkVillageProps(group); // cycle 374
 
