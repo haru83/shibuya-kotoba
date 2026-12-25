@@ -3505,6 +3505,54 @@
     ring: (x, y, z, color, scale) => spawnShockRing(new THREE.Vector3(x, y, z), color, scale)
   };
 
+  // Cycle 341: 00GameDevs VFX (MIT, game/js/vfx/, see CREDITS.md
+  // there). Modules target three@0.187.0; compatibility with the
+  // game's three@0.178.0 bundle was verified by symbol audit
+  // (7 exports added to the bundle) + node runtime test. They load
+  // lazily via dynamic import + importmap shim (single THREE copy)
+  // and only on ougi unleash; any load failure leaves the existing
+  // shock-ring/particle FX untouched. Skipped under reduced motion.
+  const vfxActive = [];
+  const vfxFactories = {};
+  function spawnVfx(name, opts, place) {
+    if (isMotionReduced()) return;
+    const start = (factory) => {
+      try {
+        const fx = factory(opts);
+        if (!fx || !fx.group) return;
+        place(fx.group);
+        fxGroup.add(fx.group);
+        vfxActive.push(fx);
+      } catch (e) { /* VFX is decorative; never break combat */ }
+    };
+    if (vfxFactories[name]) { start(vfxFactories[name]); return; }
+    import('./js/vfx/' + name + '.js').then((mod) => {
+      vfxFactories[name] = mod.default;
+      start(mod.default);
+    }).catch(() => { /* offline/old browser: keep legacy FX */ });
+  }
+  function updateVfx(dt) {
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const fx = vfxActive[i];
+      try { fx.update(dt); } catch (e) { fx.finished = true; }
+      if (fx.finished) {
+        if (fx.group.parent) fx.group.parent.remove(fx.group);
+        try { fx.dispose(); } catch (e) { /* already gone */ }
+        vfxActive.splice(i, 1);
+      }
+    }
+  }
+  function spawnOugiVfx() {
+    const px = state.player.x, pz = state.player.z, yaw = state.player.yaw;
+    // Gold spell-indicator circle under the player (low load).
+    spawnVfx('spell-indicator-circle',
+      { color: '#e9b44c', size: 3.2, warningDuration: 1.2 },
+      (g) => g.position.set(px, 0.06, pz));
+    // Flame bolt along facing (module travels local -Z, 3.4s one-shot).
+    spawnVfx('flame-magic-bolt', { size: 1, speed: 1.4 },
+      (g) => { g.position.set(px, 1.2, pz); g.rotation.y = yaw + Math.PI; });
+  }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -4646,6 +4694,7 @@
     Sound.playVoice(audioUrl || null, ttsStr, null, 0);
     state.shake = 0.48;
     spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 14.0);
+    spawnOugiVfx();
     const stats = combatStats();
     const slashBase = stats.slashBase || stats.atk + 6;
     const dmgWorld = Math.round((90 + slashBase * 0.9) * damageScale);
@@ -10579,6 +10628,7 @@
     if (fpsAccum >= 0.5) { state.fps = Math.round(fpsFrames / fpsAccum); fpsAccum = 0; fpsFrames = 0; }
 
     updateHitParticles(rawDt);
+    updateVfx(rawDt);
     if (state.dead) {
       // Cycle 243: frozen scene behind the death modal -- 1s
       // heartbeat render instead of full refresh (see

@@ -1095,6 +1095,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 340 polyfork road props checked');
 }
 
+// Cycle 341: 00GameDevs VFX modules + three shim stay in sync.
+{
+  const entry = readFileSync(join(root, 'scripts', 'three-entry.js'), 'utf8');
+  const shim = readFileSync(join(root, 'game', 'js', 'lib', 'three-shim.js'), 'utf8');
+  const index = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  const bundled = [...entry.matchAll(/^\s+(\w+): T\.\w+,/gm)].map((m) => m[1]);
+  for (const sym of bundled) {
+    if (!shim.includes(`export const ${sym} = T.${sym};`)) {
+      fatal.push(`three-shim.js: missing export ${sym} (sync with three-entry.js)`);
+    }
+  }
+  if (!index.includes('"three":"./js/lib/three-shim.js"')) fatal.push('index.html: cycle 341 importmap missing');
+  for (const id of ['flame-magic-bolt', 'spell-indicator-circle']) {
+    const mod = readFileSync(join(root, 'game', 'js', 'vfx', id + '.js'), 'utf8');
+    if (!mod.includes('The MIT License')) fatal.push(`vfx/${id}.js: MIT notice missing`);
+  }
+  console.log('cycle 341 00gamedevs vfx checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

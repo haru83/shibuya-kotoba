@@ -3,6 +3,8 @@
 // across game/js, excluding lib/) plus GLTFLoader. Internal three
 // dependencies are pulled in by the bundler automatically.
 // Rebuild: see scripts/build-three.mjs (pinned three@0.178.0, r178).
+// Cycle 341: +7 symbols for vendored 00GameDevs VFX modules
+// (game/js/vfx/, MIT) which import 'three' via importmap shim.
 // If game code starts using a new THREE.* symbol, add it here and
 // rebuild — validate-content guards the symbol list against the code.
 import * as T from 'three';
@@ -25,6 +27,7 @@ window.THREE = {
   DirectionalLight: T.DirectionalLight,
   DodecahedronGeometry: T.DodecahedronGeometry,
   DoubleSide: T.DoubleSide,
+  DynamicDrawUsage: T.DynamicDrawUsage,
   EdgesGeometry: T.EdgesGeometry,
   ExtrudeGeometry: T.ExtrudeGeometry,
   Fog: T.Fog,
@@ -32,14 +35,18 @@ window.THREE = {
   GridHelper: T.GridHelper,
   Group: T.Group,
   HemisphereLight: T.HemisphereLight,
+  InstancedBufferAttribute: T.InstancedBufferAttribute,
   InstancedMesh: T.InstancedMesh,
   LineBasicMaterial: T.LineBasicMaterial,
   LineSegments: T.LineSegments,
+  LinearFilter: T.LinearFilter,
+  MathUtils: T.MathUtils,
   Matrix4: T.Matrix4,
   Mesh: T.Mesh,
   MeshBasicMaterial: T.MeshBasicMaterial,
   MeshToonMaterial: T.MeshToonMaterial,
   NearestFilter: T.NearestFilter,
+  NormalBlending: T.NormalBlending,
   Object3D: T.Object3D,
   OctahedronGeometry: T.OctahedronGeometry,
   PerspectiveCamera: T.PerspectiveCamera,
@@ -47,12 +54,14 @@ window.THREE = {
   PointLight: T.PointLight,
   Points: T.Points,
   PointsMaterial: T.PointsMaterial,
+  Quaternion: T.Quaternion,
   RGBAFormat: T.RGBAFormat,
   Raycaster: T.Raycaster,
   RepeatWrapping: T.RepeatWrapping,
   RingGeometry: T.RingGeometry,
   SRGBColorSpace: T.SRGBColorSpace,
   Scene: T.Scene,
+  ShaderMaterial: T.ShaderMaterial,
   Shape: T.Shape,
   SphereGeometry: T.SphereGeometry,
   Sprite: T.Sprite,
