@@ -4980,3 +4980,6 @@ body.theme-night .bag-detail { background: #35304a; border-color: #4a4460; color
 body.theme-night .bag-detail-art { background: #2e2a3d; }
 body.theme-night .bag-detail-name span { color: #c9bda8; }
 @media (max-width: 420px) { .bag-grid { gap: 6px; } .bag-detail { flex-direction: column; align-items: center; text-align: center; } .bag-detail-name, .bag-detail-actions { justify-content: center; } }
+
+/* Cycle 495 (UI overhaul stage 5): shop counter slots reuse bag grammar; gear cards get drawn art. */
+.shop-gear-art { display: inline-flex; width: 40px; height: 40px; flex: none; } .shop-gear-art .item-art { width: 100%; height: 100%; }

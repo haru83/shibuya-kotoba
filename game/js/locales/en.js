@@ -5194,6 +5194,8 @@ window.KotobaLocales.en = {
 "착용 중": "Equipped",
 " 보유 중": " Owned",
 " 미보유 중": " Not owned",
+" 장착 중": " Equipped",
+" 재료 부족": " Not enough materials",
 " · ★ 레어": " · ★ Rare",
 "착용 코스튬 보너스:": "Equipped costume bonus:",
 "착용하기": "Equip",

@@ -1761,6 +1761,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 494 hub header cleanup checked');
 }
 
+// Cycle 495 (user feedback, UI overhaul stage 5): shop counter slots.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function katanaArtHtml', 'data-shop-sel',
+    'aria-label="카타나 슬롯"', 'aria-label="구매 슬롯"',
+    'aria-label="판매 슬롯"', 'aria-label="제작 슬롯"', 'shop-gear-art']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 495 shop slots missing: ${token}`);
+  }
+  if (ui.includes('<span class="gear-item-icon">${it.icon}</span>')) {
+    fatal.push('study-ui.js: cycle 495 shop gear emoji must stay removed');
+  }
+  console.log('cycle 495 shop slot grid checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {
