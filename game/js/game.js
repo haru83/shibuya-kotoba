@@ -4898,6 +4898,45 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
       plan.perfect ? '완벽한 패링!' : '패링 성공!', 'crit');
   }
+  /*COMBO-MILESTONE-VFX-CORE-START*/
+  function comboMilestoneVfxPlan(combo, lastCelebrated) {
+    const c = Math.floor(Number(combo) || 0);
+    const last = Math.floor(Number(lastCelebrated) || 0);
+    const marks = [10, 20, 30, 50, 75, 100];
+    let milestone = 0;
+    for (const m of marks) if (c >= m) milestone = m;
+    if (c > 100) milestone = Math.floor(c / 50) * 50;
+    if (!milestone || milestone <= last) {
+      return { show: false, milestone, arrowRain: false, bursts: 0 };
+    }
+    const grand = milestone >= 30;
+    return {
+      show: true, milestone, grand,
+      color: grand ? '#e9b44c' : (milestone >= 20 ? '#ff8a65' : '#ffb74d'),
+      circleSize: grand ? 6.6 : 5.4,
+      roseSize: grand ? 2.0 : 1.6,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*COMBO-MILESTONE-VFX-CORE-END*/
+  // Cycle 440: combo milestones (10/20/30/50/75/100+) only popped
+  // the HUD counter, so sustained combat had no celebration beat.
+  // updateHudBars is the single funnel every combo increment path
+  // passes through; lastComboCelebrated prevents repeat firing and
+  // resets when the combo drops.
+  let lastComboCelebrated = 0;
+  function spawnComboMilestoneVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'combo-milestone');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'combo-milestone-' + i), i * 380);
+    }
+    if (Sound.comboMilestone) Sound.comboMilestone(plan.milestone);
+    haptic(plan.grand ? [55, 35, 55, 35, 110] : [45, 35, 80]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
+      plan.milestone + ' COMBO!', 'crit');
+  }
   /*QUEST-PROGRESS-VFX-CORE-START*/
   function questProgressVfxPlan(kind) {
     if (kind !== 'clue' && kind !== 'delivery') {
@@ -5375,7 +5414,13 @@
       }
       comboNum.textContent = state.combo;
       comboLbl.textContent = state.combo >= 5 ? 'BREAK!' : 'HIT';
+      const comboPlan = comboMilestoneVfxPlan(state.combo, lastComboCelebrated);
+      if (comboPlan.show) {
+        lastComboCelebrated = comboPlan.milestone;
+        spawnComboMilestoneVfx(comboPlan);
+      }
     } else {
+      lastComboCelebrated = 0;
       comboBox.classList.add('hidden');
     }
     updateBuffHud();

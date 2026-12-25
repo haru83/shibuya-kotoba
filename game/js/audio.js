@@ -1159,6 +1159,34 @@
     [1319, 1568, 1976, 2349].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*COMBO-MILESTONE-CORE-START*/
+  function comboMilestonePlan(milestone) {
+    const m = Math.floor(Number(milestone) || 0);
+    if (m >= 50) return { notes: 10, claps: 26, durationMs: 1700, milestone: m, grand: true };
+    if (m >= 30) return { notes: 9, claps: 20, durationMs: 1500, milestone: m, grand: true };
+    if (m >= 20) return { notes: 8, claps: 14, durationMs: 1300, milestone: m, grand: false };
+    return { notes: 7, claps: 10, durationMs: 1150, milestone: m, grand: false };
+  }
+  /*COMBO-MILESTONE-CORE-END*/
+  // Cycle 440: combo milestone fanfare — rising arpeggio + applause,
+  // bigger at 30/50+ combo.
+  function comboMilestoneSound(milestone) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = comboMilestonePlan(milestone);
+    [659, 880, 1109, 1319].forEach((f, i) => {
+      setTimeout(() => tone(f, f * 1.01, 0.26, 'triangle', 0.1), i * 95);
+    });
+    const scale = [880, 1109, 1319, 1568, 1760, 2093, 2637, 3136, 3520, 4186];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.18, 'triangle', 0.12), 400 + i * 60);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 440 + (plan.durationMs - 580) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [1319, 1568, 2093, 2637].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*QUEST-PROGRESS-CORE-START*/
   function questProgressPlan(delivery) {
     return delivery
@@ -1297,6 +1325,8 @@
     sealPurge: sealPurgeSound,
     _bossParryPlan: bossParryPlan,
     bossParry: bossParrySound,
+    _comboMilestonePlan: comboMilestonePlan,
+    comboMilestone: comboMilestoneSound,
     _questProgressPlan: questProgressPlan,
     questProgress: questProgressSound,
     _levelTestCompletePlan: levelTestCompletePlan,
