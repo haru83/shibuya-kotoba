@@ -1077,6 +1077,30 @@
     [784, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.55, 'triangle', 0.09), plan.durationMs - 240));
   }
 
+  /*QUEST-PROGRESS-CORE-START*/
+  function questProgressPlan(delivery) {
+    return delivery
+      ? { notes: 8, claps: 16, durationMs: 1300, delivery: true }
+      : { notes: 6, claps: 8, durationMs: 950, delivery: false };
+  }
+  /*QUEST-PROGRESS-CORE-END*/
+  // Cycle 430: quest-progress chime. A bright discovery arpeggio with
+  // light applause; delivery adds a parcel thump and more claps.
+  function questProgressSound(delivery) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = questProgressPlan(delivery);
+    if (delivery) tone(196, 147, 0.22, 'sine', 0.16);
+    const scale = [784, 988, 1175, 1319, 1568, 1976, 2349, 2637];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 80 + i * 75);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 260 + (plan.durationMs - 420) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1100 + Math.random() * 1600, 0.07 + 0.1 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [988, 1319, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -1136,6 +1160,8 @@
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,
     bossDefeat: bossDefeatSound,
+    _questProgressPlan: questProgressPlan,
+    questProgress: questProgressSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

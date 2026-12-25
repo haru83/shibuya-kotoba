@@ -4790,6 +4790,37 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
       plan.final ? '던전 완전 제패!' : '보스 격파!', 'crit');
   }
+  /*QUEST-PROGRESS-VFX-CORE-START*/
+  function questProgressVfxPlan(kind) {
+    if (kind !== 'clue' && kind !== 'delivery') {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const delivery = kind === 'delivery';
+    return {
+      show: true, kind, delivery,
+      color: delivery ? '#ffb74d' : '#4fc3f7',
+      circleSize: delivery ? 5.6 : 5.0,
+      roseSize: delivery ? 1.7 : 1.5,
+      arrowRain: delivery,
+      bursts: delivery ? 3 : 2
+    };
+  }
+  /*QUEST-PROGRESS-VFX-CORE-END*/
+  // Cycle 430: quest clue-found and delivery-success were toast +
+  // levelUp blip only, unlike quest completion. Delivery (quiz-gated)
+  // gets the bigger treatment; clue visits stay smaller.
+  function spawnQuestProgressVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'quest-progress');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'quest-progress-' + i), i * 380);
+    }
+    if (Sound.questProgress) Sound.questProgress(plan.delivery);
+    else Sound.levelUp();
+    haptic(plan.delivery ? [45, 35, 80] : [35, 30, 55]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.8, state.player.z),
+      plan.delivery ? '배달 성공!' : '단서 발견!', 'crit');
+  }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -8034,7 +8065,7 @@
         if (window.KotobaRpg) {
           const foundQ = window.KotobaRpg.recordShopVisit(shop.id);
           if (foundQ) {
-            Sound.levelUp();
+            spawnQuestProgressVfx(questProgressVfxPlan('clue'));
             showToast(`단서 발견! [${foundQ.title}] 목표 달성 — 모험 길드에서 보상을 받으세요!`);
           }
           const pendingDel = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
@@ -8064,7 +8095,7 @@
                 } : null,
                 onSuccess: () => {
                   window.KotobaRpg.markDelivered(pendingDel.id);
-                  Sound.levelUp();
+                  spawnQuestProgressVfx(questProgressVfxPlan('delivery'));
                   showToast(`배달 성공! [${pendingDel.title}] 완료 가능 — 상단 퀘스트 바를 탭해 보상 수령!`);
                 },
                 onFail: () => showToast('다시 말을 걸어 정중하게 배달해 보세요!')
