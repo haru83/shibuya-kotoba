@@ -1,4 +1,4 @@
-// Cycle 341: ES-module shim so vendored 00GameDevs VFX modules
+// Cycle 341/374: ES-module shim so vendored 00GameDevs VFX modules
 // (game/js/vfx/*.js, MIT) can `import * as THREE from 'three'`
 // via the importmap in index.html, reusing the game's single
 // tree-shaken three@0.178.0 bundle (window.THREE) instead of
@@ -15,7 +15,9 @@ export const CanvasTexture = T.CanvasTexture;
 export const CapsuleGeometry = T.CapsuleGeometry;
 export const CircleGeometry = T.CircleGeometry;
 export const Color = T.Color;
+export const ColorManagement = T.ColorManagement;
 export const ConeGeometry = T.ConeGeometry;
+export const CubicBezierCurve3 = T.CubicBezierCurve3;
 export const CylinderGeometry = T.CylinderGeometry;
 export const DataTexture = T.DataTexture;
 export const DirectionalLight = T.DirectionalLight;
@@ -23,17 +25,23 @@ export const DodecahedronGeometry = T.DodecahedronGeometry;
 export const DoubleSide = T.DoubleSide;
 export const DynamicDrawUsage = T.DynamicDrawUsage;
 export const EdgesGeometry = T.EdgesGeometry;
+export const Euler = T.Euler;
 export const ExtrudeGeometry = T.ExtrudeGeometry;
+export const Float32BufferAttribute = T.Float32BufferAttribute;
 export const Fog = T.Fog;
 export const FrontSide = T.FrontSide;
 export const GridHelper = T.GridHelper;
 export const Group = T.Group;
 export const HemisphereLight = T.HemisphereLight;
+export const IcosahedronGeometry = T.IcosahedronGeometry;
 export const InstancedBufferAttribute = T.InstancedBufferAttribute;
+export const InstancedBufferGeometry = T.InstancedBufferGeometry;
 export const InstancedMesh = T.InstancedMesh;
 export const LineBasicMaterial = T.LineBasicMaterial;
 export const LineSegments = T.LineSegments;
 export const LinearFilter = T.LinearFilter;
+export const LinearMipMapLinearFilter = T.LinearMipMapLinearFilter;
+export const LinearSRGBColorSpace = T.LinearSRGBColorSpace;
 export const MathUtils = T.MathUtils;
 export const Matrix4 = T.Matrix4;
 export const Mesh = T.Mesh;
@@ -57,9 +65,11 @@ export const SRGBColorSpace = T.SRGBColorSpace;
 export const Scene = T.Scene;
 export const ShaderMaterial = T.ShaderMaterial;
 export const Shape = T.Shape;
+export const Sphere = T.Sphere;
 export const SphereGeometry = T.SphereGeometry;
 export const Sprite = T.Sprite;
 export const SpriteMaterial = T.SpriteMaterial;
+export const Texture = T.Texture;
 export const TorusGeometry = T.TorusGeometry;
 export const Vector2 = T.Vector2;
 export const Vector3 = T.Vector3;
