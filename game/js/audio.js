@@ -890,6 +890,33 @@
     [659, 784, 1046].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.09), plan.durationMs - 200));
   }
 
+  /*LADDER-FOUND-CORE-START*/
+  function ladderFoundPlan(nextFloor) {
+    const next = Math.floor(Number(nextFloor) || 0);
+    const grand = next > 20 || next >= 10;
+    return grand
+      ? { notes: 8, claps: 16, durationMs: 1250, grand: true }
+      : { notes: 6, claps: 10, durationMs: 950, grand: false };
+  }
+  /*LADDER-FOUND-CORE-END*/
+  // Cycle 436: stair-discovery chime. Descending-then-rising
+  // arpeggio (going down a floor) + light applause, bigger on
+  // deep floors and the conquest exit. No asset; respects
+  // enabled/hidden/sfx like other celebrations.
+  function ladderFoundSound(nextFloor) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = ladderFoundPlan(nextFloor);
+    const scale = [1568, 1175, 988, 784, 988, 1175, 1568, 2093];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.2, 'triangle', 0.13), i * 75);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 110 + (plan.durationMs - 220) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 988, 1318].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.09), plan.durationMs - 200));
+  }
+
   /*ONBOARDING-COMPLETE-CORE-START*/
   function onboardingCompletePlan() {
     return { notes: 8, claps: 18, durationMs: 1350, grand: true };
@@ -1195,6 +1222,8 @@
     goldenGather: goldenGatherSound,
     _roomClearPlan: roomClearPlan,
     roomClear: roomClearSound,
+    _ladderFoundPlan: ladderFoundPlan,
+    ladderFound: ladderFoundSound,
     _onboardingCompletePlan: onboardingCompletePlan,
     onboardingComplete: onboardingCompleteSound,
     _reviewSessionCompletePlan: reviewSessionCompletePlan,

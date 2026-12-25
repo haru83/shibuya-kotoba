@@ -4441,6 +4441,43 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
       '방 정리 완료!', 'crit');
   }
+  /*LADDER-FOUND-VFX-CORE-START*/
+  function ladderFoundVfxPlan(nextFloor) {
+    const next = Math.floor(Number(nextFloor) || 0);
+    if (next < 2) return { show: false, arrowRain: false, bursts: 0 };
+    const exit = next > 20;
+    const grand = exit || next >= 10;
+    return {
+      show: true, next, exit, grand,
+      color: grand ? '#e9b44c' : '#2ec4b6',
+      circleSize: grand ? 5.0 : 4.2,
+      roseSize: grand ? 1.55 : 1.25,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*LADDER-FOUND-VFX-CORE-END*/
+  // Cycle 436: dungeon stair discovery was toast + generic blip
+  // (the ougi path had no sound at all), unlike room-clear/chest/
+  // boss moments. One handler for slash/ougi/pet paths: teal
+  // circle + rose, gold + arrow rain on deep floors and the
+  // 20F conquest exit, synthesized chime applause, haptic,
+  // floating label.
+  function handleLadderFound(nextFloor) {
+    const plan = ladderFoundVfxPlan(nextFloor);
+    if (plan.show) {
+      spawnMomentVfx(plan, 'ladder-found');
+      for (let i = 1; i < plan.bursts; i++) {
+        setTimeout(() => spawnMomentVfx(plan, 'ladder-found-' + i), i * 380);
+      }
+      if (Sound.ladderFound) Sound.ladderFound(plan.next); else Sound.reward();
+      haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+      spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+        plan.exit ? '제패 출구 개방!' : '계단 발견!', 'crit');
+    }
+    showToast(plan.exit ? '20층 제패 출구가 열렸습니다!'
+      : `${plan.next}층으로 내려가는 계단을 발견했습니다!`);
+  }
   /*ONBOARDING-COMPLETE-VFX-CORE-START*/
   function onboardingCompleteVfxPlan(quiet) {
     if (quiet) return { show: false, arrowRain: false, bursts: 0 };
@@ -6012,10 +6049,7 @@
         {
           onHit: makeSlashOnHit(el, step, finisher),
           onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult),
-          onLadderFound: (nextF) => {
-            Sound.reward();
-            showToast(nextF > 20 ? '20층 제패 출구가 열렸습니다!' : `${nextF}층으로 내려가는 계단을 발견했습니다!`);
-          },
+          onLadderFound: handleLadderFound,
           onBossDefeated: handleDungeonBossDefeated,
           onRoomClear: handleDungeonRoomClear
         },
@@ -6217,7 +6251,7 @@
       window.ShibuyaDungeon.applyOugiAoe(damageScale, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), label, kind),
         onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult),
-        onLadderFound: (nextF) => showToast(`${nextF}층 계단 출현!`),
+        onLadderFound: handleLadderFound,
         onBossDefeated: handleDungeonBossDefeated,
         onRoomClear: handleDungeonRoomClear
       });
@@ -10445,10 +10479,7 @@
             window.ShibuyaDungeon.applyPetDamage(target.mob, dmg, isSpecial ? skill.stunSec : 0, {
               onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.1, hz), lbl, kind),
               onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult, '파트너가 '),
-              onLadderFound: (nextF) => {
-                Sound.levelUp();
-                showToast(`다음 ${nextF}층으로 내려가는 계단을 발견했습니다!`);
-              },
+              onLadderFound: handleLadderFound,
               onBossDefeated: handleDungeonBossDefeated,
               onRoomClear: handleDungeonRoomClear
             });
