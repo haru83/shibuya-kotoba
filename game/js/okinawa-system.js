@@ -1130,6 +1130,31 @@
       type: 'zone_custom',
       refId: 'ok_lesson_shisa_monster',
       customLesson: CUSTOM_LESSONS.ok_lesson_shisa_monster
+    },
+    // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
+    {
+      id: 'ok_quote_limit_fighter',
+      grade: 'A',
+      name: '타케',
+      role: '한계를 넘는 무술가',
+      titleKo: '츠보야 거리 명대사 · 한계 돌파',
+      x: 40.3, z: 17, yaw: Math.PI / 2,
+      outfit: 0xf97316, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x18181b,
+      apron: false, hat: 'hachimaki',
+      type: 'anime',
+      refId: 'aq-village-ok-01'
+    },
+    {
+      id: 'ok_quote_protect_heart',
+      grade: 'A',
+      name: '린',
+      role: '지키는 마음의 전사',
+      titleKo: '츠보야 거리 명대사 · 지키는 마음',
+      x: 43.7, z: -17, yaw: -Math.PI / 2,
+      outfit: 0x14b8a6, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x3b271c,
+      apron: false, hat: 'bun',
+      type: 'anime',
+      refId: 'aq-village-ok-02'
     }
   ];
 
@@ -1271,6 +1296,9 @@
     const c = S.profile.completed;
     if (npcDef.type === 'zone_custom') {
       return Array.isArray(c.zoneLessons) && c.zoneLessons.includes(npcDef.refId);
+    }
+    if (npcDef.type === 'anime') {
+      return Array.isArray(c.quotes) && c.quotes.includes(npcDef.refId);
     }
     return Array.isArray(c.keigo) && c.keigo.includes(npcDef.refId);
   }

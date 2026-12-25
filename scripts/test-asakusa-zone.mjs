@@ -237,7 +237,7 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 // ---------------------------------------------------------------------------
 // 5. NPC & LESSON DATA VALIDITY (including Train Quest lesson + ruby check)
 // ---------------------------------------------------------------------------
-assert.equal(meta.npcs.length, 11, `Cycle 371: 11 NPCs incl. Denpoin 3, got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 13, `Cycle 377: 13 NPCs incl. quote 2, got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
 assert.ok(dedicatedNpcs.length >= 4, `Expected >= 4 dedicated NPC lessons, got ${dedicatedNpcs.length}`);
 
@@ -275,6 +275,8 @@ for (const npc of meta.npcs) {
     const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
     assert.ok(mapped.includes(npc.role), `B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
     assert.ok(!mapped.some((s) => s === '곰' || s === '토끼'), `B-grade NPC ${npc.id} leaked bare 곰/토끼`);
+  } else if (npc.type === 'anime') {
+    assert.ok(npc.refId.startsWith('aq-village-'), `quote NPC ${npc.id} refId`);
   } else {
     assertValidCustomLesson(npc.customLesson, npc.role);
   }
@@ -299,7 +301,7 @@ assert.equal(As.isActive(), true);
 
 const stats = As.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.npcCount, 11);
+assert.equal(stats.npcCount, 13);
 assert.equal(stats.pedCount, 15, 'Cycle 371: Denpoin strollers (15 peds)');
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');

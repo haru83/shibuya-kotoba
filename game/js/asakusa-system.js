@@ -944,6 +944,31 @@
       type: 'zone_custom',
       refId: 'as_lesson_tanuki',
       customLesson: CUSTOM_LESSONS.as_lesson_tanuki
+    },
+    // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
+    {
+      id: 'as_quote_breath_swordsman',
+      grade: 'A',
+      name: '렌',
+      role: '호흡의 검사',
+      titleKo: '덴포인 거리 명대사 · 마음을 불태우기',
+      x: -40.3, z: 17, yaw: -Math.PI / 2,
+      outfit: 0xdc2626, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x7c2d12,
+      apron: false, hat: 'cap',
+      type: 'anime',
+      refId: 'aq-village-as-01'
+    },
+    {
+      id: 'as_quote_bond_sister',
+      grade: 'A',
+      name: '유키',
+      role: '가족을 지키는 소녀',
+      titleKo: '덴포인 거리 명대사 · 가족의 인연',
+      x: -43.7, z: -17, yaw: Math.PI / 2,
+      outfit: 0xec4899, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x1c1917,
+      apron: false, hat: 'beret',
+      type: 'anime',
+      refId: 'aq-village-as-02'
     }
   ];
 
@@ -1091,6 +1116,9 @@
     const c = S.profile.completed;
     if (npcDef.type === 'zone_custom') {
       return Array.isArray(c.zoneLessons) && c.zoneLessons.includes(npcDef.refId);
+    }
+    if (npcDef.type === 'anime') {
+      return Array.isArray(c.quotes) && c.quotes.includes(npcDef.refId);
     }
     return Array.isArray(c.keigo) && c.keigo.includes(npcDef.refId);
   }

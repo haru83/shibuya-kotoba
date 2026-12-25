@@ -1189,6 +1189,31 @@
       type: 'zone_custom',
       refId: 'hj_lesson_nekomata',
       customLesson: CUSTOM_LESSONS.hj_lesson_nekomata
+    },
+    // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
+    {
+      id: 'hj_quote_future_friend',
+      grade: 'A',
+      name: '미라이',
+      role: '미래에서 온 친구',
+      titleKo: '캣스트리트 명대사 · 미래 도구와 용기',
+      x: 40.3, z: 17, yaw: Math.PI / 2,
+      outfit: 0x38bdf8, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x1c1917,
+      apron: false, hat: 'cap',
+      type: 'anime',
+      refId: 'aq-village-hj-01'
+    },
+    {
+      id: 'hj_quote_think_boy',
+      grade: 'A',
+      name: '소라',
+      role: '생각하는 소년',
+      titleKo: '캣스트리트 명대사 · 스스로 생각하기',
+      x: 43.7, z: -17, yaw: -Math.PI / 2,
+      outfit: 0xf59e0b, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x292524,
+      apron: false, hat: 'glasses',
+      type: 'anime',
+      refId: 'aq-village-hj-02'
     }
   ];
 
@@ -2847,6 +2872,9 @@
     if (npc.customLesson) {
       const bucket = npc.customLesson.completionKind || 'zoneLessons';
       return Array.isArray(S.profile.completed[bucket]) && S.profile.completed[bucket].includes(npc.customLesson.id);
+    }
+    if (npc.type === 'anime') {
+      return Array.isArray(S.profile.completed.quotes) && S.profile.completed.quotes.includes(npc.refId);
     }
     return Array.isArray(S.profile.completed.keigo) && S.profile.completed.keigo.includes(npc.refId);
   }

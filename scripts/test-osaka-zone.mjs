@@ -402,7 +402,7 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 // ---------------------------------------------------------------------------
 // 6. 15 NPCs, KANSAI-BEN COMPARISON QUIZZES & HANKYU UNLOCK QUEST VALIDITY
 // ---------------------------------------------------------------------------
-assert.equal(meta.npcs.length, 15, `Expected 15 Osaka NPCs, got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 17, `Expected 17 Osaka NPCs, got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
 assert.equal(dedicatedNpcs.length, 11, `Expected 11 dedicated Kansai-ben NPC lessons, got ${dedicatedNpcs.length}`);
 
@@ -451,6 +451,8 @@ for (const npc of meta.npcs) {
     const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
     assert.ok(mapped.includes(npc.role), `B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
     assert.ok(!mapped.some((s) => s === '곰' || s === '토끼'), `B-grade NPC ${npc.id} leaked bare 곰/토끼`);
+  } else if (npc.type === 'anime') {
+    assert.ok(npc.refId.startsWith('aq-village-'), `quote NPC ${npc.id} refId`);
   } else {
     assertValidCustomLesson(npc.customLesson, npc.role, true);
     kansaiCorpusParts.push(npc.customLesson.dialogue.map((d) => d.text).join(' '));
@@ -601,7 +603,7 @@ assert.equal(Os.isActive(), true);
 const stats = Os.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
 assert.equal(stats.pedCount, 15, 'Cycle 373: Shinsekai strollers (15 peds)');
-assert.equal(stats.npcCount, 15);
+assert.equal(stats.npcCount, 17);
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');

@@ -1130,6 +1130,31 @@
       type: 'zone_custom',
       refId: 'os_lesson_maneki',
       customLesson: CUSTOM_LESSONS.os_lesson_maneki
+    },
+    // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
+    {
+      id: 'os_quote_rebound_ace',
+      grade: 'A',
+      name: '쇼',
+      role: '리바운드 에이스',
+      titleKo: '신세카이 명대사 · 리바운드와 흐름',
+      x: 40.3, z: 17, yaw: Math.PI / 2,
+      outfit: 0xea580c, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x1c1917,
+      apron: false, hat: 'hachimaki',
+      type: 'anime',
+      refId: 'aq-village-os-01'
+    },
+    {
+      id: 'os_quote_practice_genius',
+      grade: 'A',
+      name: '료',
+      role: '연습을 즐기는 천재',
+      titleKo: '신세카이 명대사 · 연습과 천재',
+      x: 43.7, z: -17, yaw: -Math.PI / 2,
+      outfit: 0xea5e9, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x292524,
+      apron: false, hat: 'cap',
+      type: 'anime',
+      refId: 'aq-village-os-02'
     }
   ];
 
@@ -1272,6 +1297,9 @@
     const c = S.profile.completed;
     if (npcDef.type === 'zone_custom') {
       return Array.isArray(c.zoneLessons) && c.zoneLessons.includes(npcDef.refId);
+    }
+    if (npcDef.type === 'anime') {
+      return Array.isArray(c.quotes) && c.quotes.includes(npcDef.refId);
     }
     return Array.isArray(c.keigo) && c.keigo.includes(npcDef.refId);
   }

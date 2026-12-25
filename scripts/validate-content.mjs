@@ -1700,6 +1700,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 376 sapporo expansion checked');
 }
 
+// Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
+// (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
+{
+  const quotes = load('anime_quotes.json').items;
+  const villageQuotes = quotes.filter((q) => q.id.startsWith('aq-village-'));
+  if (villageQuotes.length !== 12) {
+    fatal.push(`anime_quotes.json: cycle 377 expected 12 village quotes, got ${villageQuotes.length}`);
+  }
+  for (const q of villageQuotes) {
+    if (!q.quoteJa || !q.quoteReading || !q.quoteKo || !q.audio) {
+      fatal.push(`anime_quotes.json: cycle 377 quote ${q.id} missing fields`);
+    }
+    checkReading(q.quoteReading, `cycle 377 ${q.id}`);
+    if (!existsSync(join(root, 'game', q.audio))) {
+      fatal.push(`anime_quotes.json: cycle 377 missing voice MP3 on disk: ${q.audio}`);
+    }
+  }
+  for (const f of ['harajuku', 'asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+    const src = readFileSync(join(root, 'game', 'js', `${f}-system.js`), 'utf8');
+    const count = (src.match(/type: 'anime'/g) || []).length;
+    if (count !== 2) fatal.push(`${f}-system.js: cycle 377 expected 2 quote NPCs, got ${count}`);
+  }
+  console.log('cycle 377 village quote NPCs checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {
@@ -2616,7 +2641,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
   }
-  if (total !== 1251) fatal.push(`cycle 111 expected 1251 nested grammar points, got ${total}`);
+  if (total !== 1275) fatal.push(`cycle 111 expected 1275 nested grammar points, got ${total}`);
   if (patterns.size < 1000) fatal.push(`cycle 111 expected >=1000 unique patterns, got ${patterns.size}`);
   console.log('cycle 111 nested grammar +review checked');
 }
@@ -7846,8 +7871,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!Hj || !Hj.getMetadata) throw new Error('ShibuyaHarajuku.getMetadata missing');
     const meta = Hj.getMetadata();
 
-    if (meta.npcs.length !== 10) {
-      fatal.push(`harajuku-system.js: expected 10 NPCs (cycle 370 Cat Street), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 12) {
+      fatal.push(`harajuku-system.js: expected 12 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
     }
     const bCount = meta.npcs.filter((n) => n.grade === 'B').length;
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
@@ -7868,6 +7893,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
         if (mapped.some((s) => s === '곰' || s === '토끼')) {
           fatal.push(`harajuku-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else if (npc.type === 'anime') {
+        if (!anime.items.some((q) => q.id === npc.refId)) {
+          fatal.push(`cycle 377 quote NPC ${npc.id} references missing anime quote ${npc.refId}`);
         }
       } else {
         const l = npc.customLesson;
@@ -8390,8 +8419,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const meta = As.getMetadata();
     const hjMeta = Hj.getMetadata();
 
-    if (meta.npcs.length !== 11) {
-      fatal.push(`asakusa-system.js: expected 11 NPCs (cycle 371 Denpoin), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 13) {
+      fatal.push(`asakusa-system.js: expected 13 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 4) {
@@ -8410,6 +8439,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
         if (mapped.some((s) => s === '곰' || s === '토끼')) {
           fatal.push(`asakusa-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else if (npc.type === 'anime') {
+        if (!anime.items.some((q) => q.id === npc.refId)) {
+          fatal.push(`cycle 377 quote NPC ${npc.id} references missing anime quote ${npc.refId}`);
         }
       } else {
         const l = npc.customLesson;
@@ -8652,8 +8685,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const hjMeta = Hj.getMetadata();
     const asMeta = As.getMetadata();
 
-    if (meta.npcs.length !== 15) {
-      fatal.push(`kyoto-system.js: expected 15 NPCs (cycle 372 Arashiyama), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 17) {
+      fatal.push(`kyoto-system.js: expected 17 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 6) {
@@ -8672,6 +8705,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
         if (mapped.some((s) => s === '곰' || s === '토끼')) {
           fatal.push(`kyoto-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else if (npc.type === 'anime') {
+        if (!anime.items.some((q) => q.id === npc.refId)) {
+          fatal.push(`cycle 377 quote NPC ${npc.id} references missing anime quote ${npc.refId}`);
         }
       } else {
         const l = npc.customLesson;
@@ -9021,8 +9058,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const asMeta = As.getMetadata();
     const kyMeta = Ky.getMetadata();
 
-    if (meta.npcs.length !== 15) {
-      fatal.push(`osaka-system.js: expected 15 NPCs (cycle 373 Shinsekai), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 17) {
+      fatal.push(`osaka-system.js: expected 17 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 6) {
@@ -9041,6 +9078,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
         if (mapped.some((s) => s === '곰' || s === '토끼')) {
           fatal.push(`osaka-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else if (npc.type === 'anime') {
+        if (!anime.items.some((q) => q.id === npc.refId)) {
+          fatal.push(`cycle 377 quote NPC ${npc.id} references missing anime quote ${npc.refId}`);
         }
       } else {
         const l = npc.customLesson;
@@ -9357,8 +9398,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const kyMeta = Ky.getMetadata();
     const osMeta = Os.getMetadata();
 
-    if (meta.npcs.length !== 15) {
-      fatal.push(`okinawa-system.js: expected 15 NPCs (cycle 375 Tsuboya), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 17) {
+      fatal.push(`okinawa-system.js: expected 17 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount !== 11) {
@@ -9377,6 +9418,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
         if (mapped.some((s) => s === '곰' || s === '토끼')) {
           fatal.push(`okinawa-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else if (npc.type === 'anime') {
+        if (!anime.items.some((q) => q.id === npc.refId)) {
+          fatal.push(`cycle 377 quote NPC ${npc.id} references missing anime quote ${npc.refId}`);
         }
       } else {
         const l = npc.customLesson;
@@ -9717,8 +9762,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const osMeta = Os.getMetadata();
     const okMeta = Ok.getMetadata();
 
-    if (meta.npcs.length !== 15) {
-      fatal.push(`sapporo-system.js: expected 15 NPCs (cycle 376 Nijo), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 17) {
+      fatal.push(`sapporo-system.js: expected 17 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount !== 11) {
@@ -9737,6 +9782,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
         if (mapped.some((s) => s === '곰' || s === '토끼')) {
           fatal.push(`sapporo-system.js: B-grade NPC ${npc.id} leaked bare 곰/토끼 speaker`);
+        }
+      } else if (npc.type === 'anime') {
+        if (!anime.items.some((q) => q.id === npc.refId)) {
+          fatal.push(`cycle 377 quote NPC ${npc.id} references missing anime quote ${npc.refId}`);
         }
       } else {
         const l = npc.customLesson;

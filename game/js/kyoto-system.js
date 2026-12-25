@@ -1141,7 +1141,32 @@
       refId: 'ky_lesson_kitsune',
       customLesson: CUSTOM_LESSONS.ky_lesson_kitsune
     }
-
+,
+    // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
+    {
+      id: 'ky_quote_boy_detective',
+      grade: 'A',
+      name: '토모',
+      role: '소년 탐정',
+      titleKo: '아라시야마 명대사 · 진실과 증거',
+      x: -40.3, z: 17, yaw: -Math.PI / 2,
+      outfit: 0x2563eb, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x292524,
+      apron: false, hat: 'glasses',
+      type: 'anime',
+      refId: 'aq-village-ky-01'
+    },
+    {
+      id: 'ky_quote_clue_girl',
+      grade: 'A',
+      name: '아오이',
+      role: '단서를 찾는 소녀',
+      titleKo: '아라시야마 명대사 · 작은 위화감',
+      x: -43.7, z: -17, yaw: Math.PI / 2,
+      outfit: 0x7c3aed, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x3b271c,
+      apron: false, hat: 'kanzashi',
+      type: 'anime',
+      refId: 'aq-village-ky-02'
+    }
   ];
 
   // 6 Fictional Gion Machiya traditional shops/facilities (strictly virtual names — zero real brands).
@@ -1281,6 +1306,9 @@
     const c = S.profile.completed;
     if (npcDef.type === 'zone_custom') {
       return Array.isArray(c.zoneLessons) && c.zoneLessons.includes(npcDef.refId);
+    }
+    if (npcDef.type === 'anime') {
+      return Array.isArray(c.quotes) && c.quotes.includes(npcDef.refId);
     }
     return Array.isArray(c.keigo) && c.keigo.includes(npcDef.refId);
   }

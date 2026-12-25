@@ -1126,6 +1126,31 @@
       type: 'zone_custom',
       refId: 'sp_lesson_crab_monster',
       customLesson: CUSTOM_LESSONS.sp_lesson_crab_monster
+    },
+    // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
+    {
+      id: 'sp_quote_hunter_boy',
+      grade: 'A',
+      name: '카이',
+      role: '미지의 세계를 꿈꾸는 소년',
+      titleKo: '니조 거리 명대사 · 미지의 세계',
+      x: 40.3, z: 17, yaw: Math.PI / 2,
+      outfit: 0x16a34a, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0x1c1917,
+      apron: false, hat: 'beanie',
+      type: 'anime',
+      refId: 'aq-village-sp-01'
+    },
+    {
+      id: 'sp_quote_promise_keeper',
+      grade: 'A',
+      name: '세이',
+      role: '약속을 지키는 소년',
+      titleKo: '니조 거리 명대사 · 약속의 무게',
+      x: 43.7, z: -17, yaw: -Math.PI / 2,
+      outfit: 0x6366f1, apronColor: 0xf8fafc, pantsColor: 0x1e293b, hair: 0xd6d3d1,
+      apron: false, hat: 'glasses',
+      type: 'anime',
+      refId: 'aq-village-sp-02'
     }
   ];
 
@@ -1265,6 +1290,9 @@
     const c = S.profile.completed;
     if (npcDef.type === 'zone_custom') {
       return Array.isArray(c.zoneLessons) && c.zoneLessons.includes(npcDef.refId);
+    }
+    if (npcDef.type === 'anime') {
+      return Array.isArray(c.quotes) && c.quotes.includes(npcDef.refId);
     }
     return Array.isArray(c.keigo) && c.keigo.includes(npcDef.refId);
   }

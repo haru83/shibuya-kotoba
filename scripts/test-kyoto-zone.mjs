@@ -290,7 +290,7 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 // ---------------------------------------------------------------------------
 // 6. 15 NPCs & LESSON DATA VALIDITY (including Shinkansen quest + ruby + i18n)
 // ---------------------------------------------------------------------------
-assert.equal(meta.npcs.length, 15, `Expected 15 Kyoto NPCs (cycle 372 Arashiyama), got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 17, `Expected 17 Kyoto NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
 assert.ok(dedicatedNpcs.length >= 6, `Expected >= 6 dedicated NPC lessons, got ${dedicatedNpcs.length}`);
 
@@ -336,6 +336,8 @@ for (const npc of meta.npcs) {
     const mapped = (base.dialogue || []).map((ln) => (npc.speakerMap && npc.speakerMap[ln.speaker]) || ln.speaker);
     assert.ok(mapped.includes(npc.role), `B-grade NPC ${npc.id} role '${npc.role}' missing from mapped speakers`);
     assert.ok(!mapped.some((s) => s === '곰' || s === '토끼'), `B-grade NPC ${npc.id} leaked bare 곰/토끼`);
+  } else if (npc.type === 'anime') {
+    assert.ok(npc.refId.startsWith('aq-village-'), `quote NPC ${npc.id} refId`);
   } else {
     assertValidCustomLesson(npc.customLesson, npc.role);
   }
@@ -360,7 +362,7 @@ assert.equal(Ky.isActive(), true);
 
 const stats = Ky.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.npcCount, 15);
+assert.equal(stats.npcCount, 17);
 assert.equal(stats.pedCount, 14, 'Cycle 372: Arashiyama strollers (14 peds)');
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
