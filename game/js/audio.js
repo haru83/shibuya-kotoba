@@ -1101,6 +1101,29 @@
     [988, 1319, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*LEVEL-TEST-COMPLETE-CORE-START*/
+  function levelTestCompletePlan(grand) {
+    return grand
+      ? { notes: 10, claps: 22, durationMs: 1600, grand: true }
+      : { notes: 7, claps: 12, durationMs: 1150, grand: false };
+  }
+  /*LEVEL-TEST-COMPLETE-CORE-END*/
+  // Cycle 431: level-test completion fanfare. A rising diagnostic
+  // arpeggio with applause; the N2 band gets more notes and claps.
+  function levelTestCompleteSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = levelTestCompletePlan(grand);
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136, 4186];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.24, 'triangle', 0.12), 60 + i * 85);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 300 + (plan.durationMs - 480) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1100 + Math.random() * 1600, 0.07 + 0.1 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [1047, 1319, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.55, 'triangle', 0.09), plan.durationMs - 240));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -1162,6 +1185,8 @@
     bossDefeat: bossDefeatSound,
     _questProgressPlan: questProgressPlan,
     questProgress: questProgressSound,
+    _levelTestCompletePlan: levelTestCompletePlan,
+    levelTestComplete: levelTestCompleteSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

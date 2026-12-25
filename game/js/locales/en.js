@@ -4919,6 +4919,7 @@ window.KotobaLocales.en = {
 "던전 완전 제패!": "Dungeon conquered!",
 "단서 발견!": "Clue found!",
 "배달 성공!": "Delivery complete!",
+"레벨 테스트 완료!": "Level test complete!",
 "제작 재료": "Crafting materials",
 "제작법을 찾을 수 없습니다.": "Recipe not found.",
 "제작하기": "Craft",

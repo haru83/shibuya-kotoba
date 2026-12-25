@@ -4821,6 +4821,65 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.8, state.player.z),
       plan.delivery ? '배달 성공!' : '단서 발견!', 'crit');
   }
+  /*LEVEL-TEST-COMPLETE-VFX-CORE-START*/
+  function levelTestCompleteVfxPlan(detail) {
+    const d = detail || {};
+    const pct = Number(d.pct);
+    if (!Number.isFinite(pct)) return { show: false, arrowRain: false, bursts: 0 };
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    const repeat = d.fullReward === false;
+    const grand = !repeat && clamped >= 85;
+    return {
+      show: true, pct: clamped, jlpt: d.jlpt || '', repeat, grand,
+      color: repeat ? '#90a4ae' : (grand ? '#e9b44c'
+        : (clamped >= 65 ? '#b197fc' : (clamped >= 40 ? '#4dabf7' : '#2ec4b6'))),
+      circleSize: grand ? 5.4 : 4.6,
+      roseSize: grand ? 1.7 : 1.4,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*LEVEL-TEST-COMPLETE-VFX-CORE-END*/
+  // Cycle 431: level-test completion was a result card + levelUp
+  // blip only, unlike review-session/quest/chest moments, even
+  // though it sets the recommended JLPT difficulty. Queue while
+  // the result dialog covers the world; play tier-coloured circle
+  // + rose (gold + arrow rain at N2 band, muted on same-day
+  // retakes), applause, haptic and floating label on close.
+  let pendingLevelTestVfx = null;
+  function spawnLevelTestCompleteVfx(plan) {
+    spawnMomentVfx(plan, 'level-test-complete');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'level-test-complete-' + i), i * 380);
+    }
+    if (Sound.levelTestComplete) Sound.levelTestComplete(plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '레벨 테스트 완료!', 'crit');
+  }
+  function flushLevelTestVfx() {
+    if (!pendingLevelTestVfx) return;
+    const queued = pendingLevelTestVfx;
+    pendingLevelTestVfx = null;
+    spawnLevelTestCompleteVfx(queued);
+  }
+  window.addEventListener('kotoba:level-test-complete', (e) => {
+    const plan = levelTestCompleteVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingLevelTestVfx = plan;
+      if (dlg && !dlg.__levelTestVfxHook) {
+        dlg.__levelTestVfxHook = true;
+        dlg.addEventListener('close', flushLevelTestVfx);
+      }
+      return;
+    }
+    spawnLevelTestCompleteVfx(plan);
+  });
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;

@@ -2100,7 +2100,16 @@
     function renderStep() {
       if (idx >= questions.length) {
         const res = Study.gradeLevelTest(score, questions.length, detail);
-        Sound.levelUp();
+        // Cycle 431: level-test completion celebration. The result
+        // dialog covers the world, so game.js queues VFX + applause
+        // and plays it at the player on close.
+        window.dispatchEvent(new CustomEvent('kotoba:level-test-complete', {
+          detail: {
+            pct: res.weightedPct,
+            jlpt: res.jlpt,
+            fullReward: !res.rewardNote
+          }
+        }));
         applyRewardFeedback(res.reward, `레벨 테스트 완료! 추천 난이도: ${res.jlpt}`);
         levelTestBody.innerHTML = `
           <div class="lt-result-card">
