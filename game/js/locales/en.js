@@ -22004,5 +22004,10 @@ window.KotobaLocales.en = {
 "일기 완료!": "Diary complete!",
 "입문 기초 완성!": "Beginner basics complete!",
 "자판기 단어 완성!": "Vending-machine words complete!",
-"계절 단어 발견!": "Seasonal word discovered!"
+"계절 단어 발견!": "Seasonal word discovered!",
+"게시판에 올렸어요!": "Posted to the board!",
+"답변을 남겼어요!": "Answer posted!",
+"답변 채택!": "Answer accepted!",
+"일기 공유 완료!": "Diary shared!",
+"댓글을 남겼어요!": "Comment posted!"
 };

@@ -10614,6 +10614,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 398 social VFX checked');
 }
 
+// Cycle 481: social contribution celebration (board post/answer, diary comment).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
+  const diary = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  for (const token of ['SOCIAL-VFX-CORE-START', 'Sound.socialMoment(plan.kind)']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 481 social VFX missing: ${token}`);
+  }
+  for (const kind of ['board-post', 'board-answer']) {
+    if (!board.includes(`kind: '${kind}'`)) fatal.push(`board.js: cycle 481 ${kind} dispatch missing`);
+  }
+  if (!diary.includes("kind: 'diary-comment'")) {
+    fatal.push('diary-feed.js: cycle 481 diary-comment dispatch missing');
+  }
+  for (const token of ['function socialMomentSound(kind)', 'socialMoment: socialMomentSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 481 social sound missing: ${token}`);
+  }
+  console.log('cycle 481 social contribution VFX checked');
+}
+
 // Cycle 399: NG+ start VFX.
 {
   const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');

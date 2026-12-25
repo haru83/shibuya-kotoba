@@ -957,6 +957,8 @@
         sentence.value = '';
         note.value = '';
         clearBoardDraft();
+        window.dispatchEvent(new CustomEvent('kotoba:social-moment',
+          { detail: { kind: 'board-post' } }));
         toast('게시판에 올렸어요!');
         refreshBoard();
       }).catch(function () {
@@ -1143,6 +1145,8 @@
         state.draft = '';
         state.draftRestored = false;
         clearAnswerDraft(post.id);
+        window.dispatchEvent(new CustomEvent('kotoba:social-moment',
+          { detail: { kind: 'board-answer' } }));
         if (r.answer) {
           state.answers = helpers.mergePageAsc(state.answers, [r.answer]);
           post.answerCount = (post.answerCount || 0) + 1;

@@ -1422,6 +1422,39 @@
       () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*SOCIAL-MOMENT-CORE-START*/
+  function socialMomentPlan(kind) {
+    const known = ['board-post', 'board-answer', 'board-accept',
+      'diary-share', 'diary-comment'].includes(kind);
+    return { known, pops: 3, notes: 7, claps: 12, durationMs: 1200 };
+  }
+  /*SOCIAL-MOMENT-CORE-END*/
+  // Cycle 481: social contribution (board post/answer/accept, diary
+  // share/comment). Message-send pops, rising arpeggio, crowd applause.
+  function socialMomentSound(kind) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = socialMomentPlan(kind);
+    if (!plan.known) return;
+    const base = kind === 'board-accept' ? 1047
+      : kind === 'diary-share' ? 1175 : kind === 'board-answer' ? 988 : 880;
+    for (let i = 0; i < plan.pops; i++) {
+      setTimeout(() => tone(base * (1 + i * 0.22), base * (1.04 + i * 0.22),
+        0.16, 'sine', 0.12), i * 110);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.11),
+        320 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 520 + (plan.durationMs - 640) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550,
+        0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [523, 784, 1047, 1568].forEach((f) => setTimeout(
+      () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1826,6 +1859,8 @@
     _timeWordDiscoveryPlan: timeWordDiscoveryPlan,
     vendingWordsComplete: vendingWordsCompleteSound,
     timeWordDiscovery: timeWordDiscoverySound,
+    _socialMomentPlan: socialMomentPlan,
+    socialMoment: socialMomentSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

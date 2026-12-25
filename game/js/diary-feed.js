@@ -1358,6 +1358,8 @@
         state.draft = '';
         state.draftRestored = false;
         clearCommentDraft(diary.id);
+        window.dispatchEvent(new CustomEvent('kotoba:social-moment',
+          { detail: { kind: 'diary-comment' } }));
         if (r.comment) {
           // Append in place: reloading page 1 would hide the new
           // comment behind unloaded pages on a busy diary.

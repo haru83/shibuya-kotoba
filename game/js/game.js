@@ -4197,26 +4197,39 @@
     spawnRewardClaimVfx(queued);
   }
 
-  // Cycle 398: social-moment VFX. Accepting a board answer and
-  // sharing a diary to the feed were toast only, unlike every other
-  // celebration moment. Both happen inside the phone modal, so the
-  // effect queues and plays at the player on closePhone (same
-  // pattern as reward claims). Accept = green solved, share = warm
-  // pink; no arrow rain (routine social actions, not milestones).
+  /*SOCIAL-VFX-CORE-START*/
   function socialVfxPlan(detail) {
     const d = detail || {};
-    if (d.kind === 'board-accept') {
-      return { show: true, kind: d.kind, color: '#51cf66',
-        circleSize: 3.8, roseSize: 1.15, arrowRain: false };
-    }
-    if (d.kind === 'diary-share') {
-      return { show: true, kind: d.kind, color: '#ff8fab',
-        circleSize: 3.6, roseSize: 1.1, arrowRain: false };
-    }
-    return { show: false, arrowRain: false };
+    const themes = {
+      'board-post': { color: '#4dabf7', label: '게시판에 올렸어요!' },
+      'board-answer': { color: '#9775fa', label: '답변을 남겼어요!' },
+      'board-accept': { color: '#51cf66', label: '답변 채택!' },
+      'diary-share': { color: '#ff8fab', label: '일기 공유 완료!' },
+      'diary-comment': { color: '#ffa94d', label: '댓글을 남겼어요!' }
+    };
+    const theme = themes[d.kind];
+    if (!theme) return { show: false, arrowRain: false, bursts: 0 };
+    return { show: true, kind: d.kind, color: theme.color, label: theme.label,
+      circleSize: 4.4, roseSize: 1.4, arrowRain: false, bursts: 2 };
   }
+  /*SOCIAL-VFX-CORE-END*/
+  // Cycle 398/481: social-moment VFX. Accept/share had a single quiet
+  // burst; posting a board question, answering, and commenting on a
+  // diary had toast/no feedback at all. All five contribution paths
+  // now queue inside the phone modal and celebrate at the player on
+  // closePhone: themed bursts, message-pop applause, haptic, label.
+  // No arrow rain (routine social actions, not milestones).
   let pendingSocialVfx = null;
-  function spawnSocialVfx(plan) { spawnMomentVfx(plan, 'social-moment'); }
+  function spawnSocialVfx(plan) {
+    spawnMomentVfx(plan, 'social-moment');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'social-moment-' + i), i * 380);
+    }
+    if (Sound.socialMoment) Sound.socialMoment(plan.kind); else Sound.reward();
+    haptic([35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      plan.label, 'crit');
+  }
   window.addEventListener('kotoba:social-moment', (e) => {
     const plan = socialVfxPlan(e && e.detail);
     if (!plan.show) return;
