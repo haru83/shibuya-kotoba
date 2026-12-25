@@ -10239,6 +10239,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 379 meiji forest underground hall dungeon checked');
 }
 
+// Cycle 380: G2 indoor ambient guests fill sparse shops.
+{
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  for (const token of ['INDOOR_GUESTS', 'indoorGuests', 'if (!cfg.ambient)',
+    'for (const g of indoorGuests) animateIndoorNpc', 'shop_clinic: [']) {
+    if (!interior.includes(token)) fatal.push(`interior-system.js: cycle 380 indoor guests missing: ${token}`);
+  }
+  console.log('cycle 380 indoor ambient guests checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

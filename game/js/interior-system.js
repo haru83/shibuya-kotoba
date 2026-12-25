@@ -8,6 +8,7 @@
 
   let currentShop = null;
   let indoorNpcs = [];
+  let indoorGuests = [];
   let indoorLabelLayer = null;
   let exitMatPos = { x: 0, z: 5.5 };
   let wallGroups = null;
@@ -286,7 +287,12 @@
     shop_dojo: ['sit_read', 'sit_laptop', 'sit_phone', 'sit_chat'],
     shop_bank: ['sit_read', 'sit_phone'],
     shop_station: ['sit_phone', 'sit_relax'],
-    shop_clinic: ['sit_phone', 'sit_read']
+    shop_clinic: ['sit_phone', 'sit_read'],
+    shop_109: ['sit_phone', 'sit_chat', 'sit_relax'],
+    shop_seibu: ['sit_phone', 'sit_read', 'sit_relax'],
+    shop_bic: ['sit_phone', 'sit_read'],
+    shop_pharmacy: ['sit_phone', 'sit_read'],
+    shop_cinema: ['sit_phone', 'sit_chat', 'sit_relax']
   };
   const STAND_ACTIVITIES = {
     shop_109: ['stand_browse', 'stand_phone', 'stand_pose', 'stand_chat'],
@@ -298,7 +304,58 @@
     shop_hikarie: ['stand_chat', 'stand_call', 'stand_carry'],
     shop_markcity: ['stand_think', 'stand_chat'],
     shop_salon: ['stand_sweep', 'stand_browse'],
-    shop_ramen: ['stand_tray', 'stand_chat']
+    shop_ramen: ['stand_tray', 'stand_chat'],
+    shop_clinic: ['stand_phone', 'stand_lean', 'stand_chat'],
+    shop_bank: ['stand_phone', 'stand_lean', 'stand_think'],
+    shop_station: ['stand_phone', 'stand_lean', 'stand_chat'],
+    shop_hotel: ['stand_phone', 'stand_chat', 'stand_lean'],
+    shop_ryokan: ['stand_chat', 'stand_lean', 'stand_phone']
+  };
+  // Cycle 380 (G2 indoor audit): lesson NPC counts per shop were
+  // clinic 1, bank/pharmacy/station 2, seven shops 3 — those rooms
+  // read empty next to hikarie/dojo (6). Ambient guests (no label,
+  // ring, gem, dialogue or affinity) fill every shop to >=4
+  // occupants with the same activity poses. Positions were checked
+  // against INDOOR_LAYOUTS colliders and lesson NPC spots.
+  const INDOOR_GUESTS = {
+    shop_clinic: [
+      { ix: -6.2, iz: 2.8, iyaw: 0.6, pose: 'sit', outfit: 0x90e0ef, hat: 'none' },
+      { ix: 6.2, iz: 2.8, iyaw: -0.6, pose: 'sit', outfit: 0xffb4a2, hat: 'beret' },
+      { ix: 6.2, iz: -0.6, iyaw: -1.2, pose: 'stand', outfit: 0xb7e4c7, hat: 'cap' }
+    ],
+    shop_bank: [
+      { ix: 6.2, iz: 2.8, iyaw: -0.6, pose: 'stand', outfit: 0x4361ee, hat: 'glasses' },
+      { ix: -6.2, iz: -0.6, iyaw: 1.2, pose: 'sit', outfit: 0xf4a261, hat: 'none' }
+    ],
+    shop_pharmacy: [
+      { ix: -6.2, iz: -0.6, iyaw: 1.2, pose: 'stand', outfit: 0x2a9d8f, hat: 'none' },
+      { ix: 6.2, iz: 2.8, iyaw: -0.6, pose: 'sit', outfit: 0xe76f51, hat: 'beret' }
+    ],
+    shop_station: [
+      { ix: 6.2, iz: -0.6, iyaw: -1.2, pose: 'stand', outfit: 0x7209b7, hat: 'cap' },
+      { ix: -6.2, iz: -0.6, iyaw: 1.2, pose: 'sit', outfit: 0x4cc9f0, hat: 'none' }
+    ],
+    shop_ramen: [
+      { ix: -3.4, iz: 4.6, iyaw: 0.3, pose: 'stand', outfit: 0xe63946, hat: 'cap' }
+    ],
+    shop_seibu: [
+      { ix: 6.2, iz: -0.6, iyaw: -1.2, pose: 'stand', outfit: 0xf72585, hat: 'beret' }
+    ],
+    shop_bic: [
+      { ix: -3.4, iz: 4.6, iyaw: 0.3, pose: 'stand', outfit: 0x3a86ff, hat: 'glasses' }
+    ],
+    shop_cinema: [
+      { ix: -6.2, iz: 2.8, iyaw: 0.6, pose: 'sit', outfit: 0xffbe0b, hat: 'none' }
+    ],
+    shop_salon: [
+      { ix: 6.2, iz: 2.8, iyaw: -0.6, pose: 'stand', outfit: 0xff70a6, hat: 'beret' }
+    ],
+    shop_hotel: [
+      { ix: 6.2, iz: -0.6, iyaw: -1.2, pose: 'sit', outfit: 0x8338ec, hat: 'glasses' }
+    ],
+    shop_ryokan: [
+      { ix: -6.2, iz: 2.8, iyaw: 0.6, pose: 'sit', outfit: 0x06d6a0, hat: 'none' }
+    ]
   };
   function npcHash(str) {
     let h = 0;
@@ -507,17 +564,24 @@
     const prop = buildActivityProp(act.kind);
     if (prop) bodyGroup.add(prop);
 
-    const col = completed ? 0x40c057 : (cfg.type === 'anime' ? 0xd96c75 : 0xffb703);
-    const ringMat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 20), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.05;
-    root.add(ring);
+    // Ambient guests carry no lesson marker (ring/gem) so players
+    // never mistake them for an interactable NPC.
+    let ringMat = null;
+    let gem = null;
+    let gemMat = null;
+    if (!cfg.ambient) {
+      const col = completed ? 0x40c057 : (cfg.type === 'anime' ? 0xd96c75 : 0xffb703);
+      ringMat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 20), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.05;
+      root.add(ring);
 
-    const gemMat = new THREE.MeshBasicMaterial({ color: col });
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), gemMat);
-    gem.position.y = 2.52;
-    root.add(gem);
+      gemMat = new THREE.MeshBasicMaterial({ color: col });
+      gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), gemMat);
+      gem.position.y = 2.52;
+      root.add(gem);
+    }
 
     return {
       root, bodyGroup, headGroup, armL, armR, eyeL, eyeR, prop,
@@ -749,8 +813,10 @@
       m.prop.position.set(P.propPos[0], P.propPos[1] - a * 0.12, P.propPos[2]);
       m.prop.rotation.x = P.propRotX || 0;
     }
-    m.gem.rotation.y += dt * 2.4;
-    m.gem.position.y = 2.52 + Math.sin(time * 3.0 + n.phase) * 0.09;
+    if (m.gem) {
+      m.gem.rotation.y += dt * 2.4;
+      m.gem.position.y = 2.52 + Math.sin(time * 3.0 + n.phase) * 0.09;
+    }
     return dist;
   }
 
@@ -1664,6 +1730,15 @@
       return entry;
     });
 
+    // Cycle 380: ambient guests fill sparse rooms (see INDOOR_GUESTS).
+    indoorGuests = (INDOOR_GUESTS[shop.id] || []).map((g, idx) => {
+      const cfg = { ...g, id: `guest_${shop.id}_${idx}`, ambient: true, type: 'guest' };
+      const model = buildIndoorNpcModel(cfg, false,
+        pickIndoorActivity(cfg, idx + shopNpcs.length, shop.id), shop.id);
+      interiorGroup.add(model.root);
+      return { ...cfg, x: cfg.ix, z: cfg.iz, phase: idx * 1.7 + 0.4, model };
+    });
+
     indoorLabelLayer._exitLabel = exitLabel;
     return { spawnPos: { x: 0, z: 3.9 }, npcs: indoorNpcs };
   }
@@ -1725,6 +1800,8 @@
   function updateInterior(dt, time, player, projectToScreen, hideLabels) {
     let nearestNpc = null;
     let bestD = 3.8;
+
+    for (const g of indoorGuests) animateIndoorNpc(g, dt, time, player);
 
     for (const n of indoorNpcs) {
       const dist = animateIndoorNpc(n, dt, time, player);
@@ -1814,6 +1891,7 @@
       indoorLabelLayer = null;
     }
     indoorNpcs = [];
+    indoorGuests = [];
     indoorProps = [];
     indoorSeats = [];
     indoorColliders = [];
@@ -1834,6 +1912,9 @@
     clearInterior,
     getCurrentShop: () => currentShop,
     getIndoorNpcs: () => indoorNpcs,
+    getIndoorGuests: () => indoorGuests,
+    pickIndoorActivity,
+    INDOOR_GUESTS,
     getIndoorProps: () => indoorProps,
     getIndoorSeats: () => indoorSeats,
     getIndoorColliders: () => indoorColliders,
