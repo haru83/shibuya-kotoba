@@ -1538,9 +1538,9 @@
     ougiMax: 100, ougiBreakGain: 10, ougiHitGain: 5,
     parryPerfectStaggerSec: 6.0, parryGoodStaggerSec: 3.5,
     assistProfiles: [
-      { label: '표준', damageMult: 1.0, invuln: 0.55, parryTime: 5.0, perfectWindow: 2.0, chantTime: 6.0, chantPenalty: 1.0 },
-      { label: '어시스트', damageMult: 0.7, invuln: 0.8, parryTime: 7.0, perfectWindow: 2.8, chantTime: 8.0, chantPenalty: 0.7 },
-      { label: '강한 어시스트', damageMult: 0.45, invuln: 1.1, parryTime: 9.0, perfectWindow: 3.6, chantTime: 10.0, chantPenalty: 0.4 }
+      { label: '표준', damageMult: 1.0, invuln: 0.55, parryTime: 10.0, perfectWindow: 4.0, chantTime: 12.0, chantPenalty: 1.0 },
+      { label: '어시스트', damageMult: 0.7, invuln: 0.8, parryTime: 14.0, perfectWindow: 5.6, chantTime: 16.0, chantPenalty: 0.7 },
+      { label: '강한 어시스트', damageMult: 0.45, invuln: 1.1, parryTime: 18.0, perfectWindow: 7.2, chantTime: 20.0, chantPenalty: 0.4 }
     ]
   };
   function getCombatGuide() {

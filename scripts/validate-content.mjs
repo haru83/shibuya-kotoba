@@ -1511,6 +1511,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 361 trap room checked');
 }
 
+// Cycle 362: user feedback — boss parry and ougi chant quizzes get
+// twice the solving time (parry 10/14/18s, chant 12/16/20s), guide
+// mirror included; ordinary quizzes stay untimed.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ['parryTime: 10.0, perfectWindow: 4.0, chantTime: 12.0',
+    'parryTime: 14.0, perfectWindow: 5.6, chantTime: 16.0',
+    'parryTime: 18.0, perfectWindow: 7.2, chantTime: 20.0']) {
+    if (!game.includes(token) || !quest.includes(token)) {
+      fatal.push(`cycle 362 quiz timer missing or guide drifted: ${token}`);
+    }
+  }
+  console.log('cycle 362 boss/ougi quiz timers checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
@@ -3007,7 +3023,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     || !game.includes('const DASH_SP_COST = 20;')
     || !game.includes('state.player.dashCd = 0.9;')
     || !game.includes('state.player.invuln = Math.max(state.player.invuln, 0.25);')
-    || !game.includes('{ damageMult: 0.7, invuln: 0.8, parryTime: 7.0, perfectWindow: 2.8, chantTime: 8.0, chantPenalty: 0.7 }')) {
+    || !game.includes('{ damageMult: 0.7, invuln: 0.8, parryTime: 14.0, perfectWindow: 5.6, chantTime: 16.0, chantPenalty: 0.7 }')) {
     fatal.push('quest-system.js: cycle 136 combat guide missing or constants drifted from game.js');
   }
   if (!ui.includes('combat-guide-summary') || !ui.includes('combat-guide-row')

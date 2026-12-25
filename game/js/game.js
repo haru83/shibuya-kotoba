@@ -1129,11 +1129,14 @@
   // Combat assist profiles. Accessibility help changes only the
   // player's incoming damage and reading/reaction windows; enemy
   // patterns, rewards, achievements and learning signals stay intact.
+  // Cycle 362 (user feedback): boss parry quizzes and ougi chant
+  // quizzes get twice the solving time (parry 10/14/18s, chant
+  // 12/16/20s); ordinary quizzes have no such countdown to change.
   function combatAssistProfile(level) {
     const profiles = [
-      { damageMult: 1.0, invuln: 0.55, parryTime: 5.0, perfectWindow: 2.0, chantTime: 6.0, chantPenalty: 1.0 },
-      { damageMult: 0.7, invuln: 0.8, parryTime: 7.0, perfectWindow: 2.8, chantTime: 8.0, chantPenalty: 0.7 },
-      { damageMult: 0.45, invuln: 1.1, parryTime: 9.0, perfectWindow: 3.6, chantTime: 10.0, chantPenalty: 0.4 }
+      { damageMult: 1.0, invuln: 0.55, parryTime: 10.0, perfectWindow: 4.0, chantTime: 12.0, chantPenalty: 1.0 },
+      { damageMult: 0.7, invuln: 0.8, parryTime: 14.0, perfectWindow: 5.6, chantTime: 16.0, chantPenalty: 0.7 },
+      { damageMult: 0.45, invuln: 1.1, parryTime: 18.0, perfectWindow: 7.2, chantTime: 20.0, chantPenalty: 0.4 }
     ];
     return profiles[[0, 1, 2].includes(level) ? level : 0];
   }
@@ -4814,7 +4817,7 @@
   const chantChoices = document.getElementById('chant-choices');
   const chantTimerEl = document.getElementById('chant-timer');
   const chantBarFill = document.getElementById('chant-bar-fill');
-  const chant = { active: false, tokens: [], picked: 0, tts: '', timeLeft: 0, maxTime: 6.0, order: [] };
+  const chant = { active: false, tokens: [], picked: 0, tts: '', timeLeft: 0, maxTime: 12.0, order: [] };
   state.chantActive = false;
 
   // Cycle 15 ougi recall: chant tokens are sentence pieces, not vocab
@@ -5718,7 +5721,7 @@
     const pData = state.boss.parryData;
     // Cycle 32: 2.5s explanation dwell after every parry resolution.
     state.boss.explainDwell = 2.5;
-    const perfect = success && (state.boss.parryElapsed || 0) <= (state.boss.parryPerfectWindow || 2.0);
+    const perfect = success && (state.boss.parryElapsed || 0) <= (state.boss.parryPerfectWindow || 4.0);
     state.boss.parryActive = false;
     parryModal.classList.add('hidden');
     if (success) {
