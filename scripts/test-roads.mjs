@@ -514,8 +514,8 @@ for (const roadId of Roads.ROAD_IDS) {
   const portRoutes = Roads.ROAD_LIFE.road_okinawa_port.pedRoutes;
   assert.equal(portRoutes.length, 6, 'port defines 6 ped routes');
   assert.equal(roadStats.road_okinawa_port.pedRouteCount, 6);
-  assert.ok(roadStats.road_okinawa_port.approxDrawCalls <= 69,
-    `port draw calls (${roadStats.road_okinawa_port.approxDrawCalls}) unchanged by edge fill`);
+  assert.ok(roadStats.road_okinawa_port.approxDrawCalls <= 81,
+    `port draw calls (${roadStats.road_okinawa_port.approxDrawCalls}) after cycle 449 Polyfork mounts`);
   const portPts = portRoutes.flatMap(sampleRoute);
   for (const pt of portPts) {
     // South of the seawall the only walkable ground is the pier

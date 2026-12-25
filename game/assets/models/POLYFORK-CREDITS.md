@@ -95,3 +95,8 @@ park bench x2 (lane west/east edges), cafe table x2 (crab plaza /
 Moiwa deck approach), vending machine x1 (south connector), street
 lamp x2 (north connector / lane west edge).
 16 mounts total in Sapporo; 43 expected primitive draws.
+
+Cycle 449 Okinawa port road placement (existing credited GLBs reused):
+rowboat x3 (harbour water west/east, beached west shore),
+lighthouse x1 (harbour entrance pair).
+7 mounts total on the port road; 21 expected primitive draws.

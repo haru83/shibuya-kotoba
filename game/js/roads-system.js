@@ -2204,11 +2204,21 @@
       { file: 'pf_signpost', src: 'signpost-ed3d77', bytes: 48908, tris: 404, prims: 3, r: 0.45,
         mounts: [{ x: 10, z: 30, rotY: -0.6 }] }
     ]),
+    // Cycle 449: the port road was the sparsest Polyfork road
+    // (3 mounts, the test minimum; 241,100 unique bytes already
+    // near the 250KB guardrail, so no new GLB file fits). Four
+    // extra mounts of the same credited rowboat/lighthouse dress
+    // the harbour water, the west beach and the harbour entrance,
+    // clear of ped routes (harbourfront z -15.5/-13.5, pier
+    // x +-1.8), portals, NPC/monster/rest/story anchors and palms.
     road_okinawa_port: Object.freeze([
       { file: 'pf_rowboat', src: 'rowboat-c42d85', bytes: 82540, tris: 694, prims: 3, r: 1.1,
-        mounts: [{ x: -12.5, z: -20, rotY: 0.4 }, { x: 12.5, z: 8, rotY: -0.9 }] },
+        mounts: [{ x: -12.5, z: -20, rotY: 0.4 }, { x: 12.5, z: 8, rotY: -0.9 },
+          { x: -18, z: -28, rotY: 0.9 }, { x: 18, z: -38, rotY: -1.4 },
+          { x: -13.5, z: 18, rotY: 2.2 }] },
       { file: 'pf_lighthouse', src: 'harbour-lighthouse-b80263', bytes: 158560, tris: 1363, prims: 3, r: 1.8,
-        mounts: [{ x: 13.5, z: -32, scale: 0.45 }] }
+        mounts: [{ x: 13.5, z: -32, scale: 0.45 },
+          { x: -16, z: -42, scale: 0.4, rotY: 0.6 }] }
     ]),
     road_sapporo_snow: Object.freeze([
       { file: 'pf_snowman', src: 'snowman-18c02d', bytes: 87820, tris: 727, prims: 2, r: 0.6,
