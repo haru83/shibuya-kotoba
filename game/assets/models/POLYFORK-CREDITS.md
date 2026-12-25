@@ -119,3 +119,14 @@ Cycle 452 Sapporo snow road placement (existing credited GLBs reused):
 snowman x2 (north/south gate plaza corners), pine tree x2 (mid verges),
 street lamp x2 (east verge).
 13 mounts total on the snow road; 17 expected primitive draws.
+
+Cycle 466 new-district placement (existing credited GLBs reused):
+Osaka Kuromon west — ramen yatai stall x1 (lane west edge), vending
+machine x1 (Hozenji plaza east edge), cafe table x1 (Sankaku plaza
+east edge). 15 mounts total in Osaka; 30 expected primitive draws.
+Kyoto Higashiyama east — stone lantern x2 (Yasaka / Kiyomizu plaza
+east edges), park bench x1 (lane east edge), cherry tree x1 (lane
+west edge). 11 mounts total in Kyoto; 24 expected primitive draws.
+Okinawa Heiwa west — palm tree x2 (west edge), park bench x1
+(Tomari plaza east edge), street lamp x1 (Naminoue plaza east edge).
+18 mounts total in Okinawa; 40 expected primitive draws.

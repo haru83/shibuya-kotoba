@@ -4204,13 +4204,16 @@
   const POLYFORK_VILLAGE_PROPS = Object.freeze([
       { file: 'pf_yatai-stall', src: 'ramen-yatai-stall-53974b', bytes: 104104, tris: 886, prims: 4, r: 1.2,
         mounts: [{ x: 44.6, z: -36, scale: 1, rotY: -1.57 },
-          { x: 35.2, z: -34, scale: 1, rotY: 1.57 }] },
+          { x: 35.2, z: -34, scale: 1, rotY: 1.57 },
+          { x: -45.9, z: 23, scale: 1, rotY: 1.57 }] }, // cycle 466 Kuromon lane edge
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
         mounts: [{ x: 37.6, z: 33, scale: 1, rotY: 1.57 },
-          { x: 35.8, z: 23, scale: 1, rotY: 1.57 }] },
+          { x: 35.8, z: 23, scale: 1, rotY: 1.57 },
+          { x: -35.9, z: -33, scale: 1, rotY: -1.57 }] }, // cycle 466 Hozenji plaza edge
       { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
         mounts: [{ x: 52.5, z: 30.2, scale: 1, rotY: 0.5 },
-          { x: 48.5, z: -34.5, scale: 1, rotY: -0.7 }] },
+          { x: 48.5, z: -34.5, scale: 1, rotY: -0.7 },
+          { x: -35.9, z: 36.5, scale: 1, rotY: 0.6 }] }, // cycle 466 Sankaku plaza edge
       { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
         mounts: [{ x: 52.5, z: -30.5, scale: 1, rotY: Math.PI },
           { x: 29, z: 23.5, scale: 1, rotY: 0 },

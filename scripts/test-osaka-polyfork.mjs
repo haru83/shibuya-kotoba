@@ -37,8 +37,8 @@ for (const def of defs) {
     assert.ok(Math.abs(m.z) <= 40, `mount inside district: ${def.file} ${m.x},${m.z}`);
   }
 }
-assert.equal(mounts, 12, '12 mounts (9 + 3 Kuromon cycle 458)');
-assert.equal(draws, 22, '22 expected primitive draws (Osaka budget 150)');
+assert.equal(mounts, 15, '15 mounts (12 + 3 Kuromon cycle 466)');
+assert.equal(draws, 30, '30 expected primitive draws (Osaka budget 150)');
 assert.equal(bytes, 377060, 'unique GLB bytes');
 assert.ok(credits.includes('Cycle 443 Osaka Shinsekai placement'), 'placement recorded in credits');
 assert.ok(src.includes('buildPolyforkVillageProps(group)'), 'mount wiring present');

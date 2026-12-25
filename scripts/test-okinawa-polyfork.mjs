@@ -47,7 +47,7 @@ for (const def of defs) {
   draws += def.prims * def.mounts.length;
   mounts += def.mounts.length;
   for (const m of def.mounts) {
-    assert.ok(m.x >= -26 && m.x <= 56, `mount inside playable x: ${def.file} ${m.x},${m.z}`);
+    assert.ok(m.x >= -56 && m.x <= 56, `mount inside playable x: ${def.file} ${m.x},${m.z}`);
     assert.ok(m.z >= -46 && m.z <= 50, `mount inside playable z: ${def.file} ${m.x},${m.z}`);
     if (m.x > 30) eastMounts++;
     if (NEW.some(([nx, nz]) => nx === m.x && nz === m.z)) {
@@ -83,9 +83,9 @@ for (const def of defs) {
     }
   }
 }
-assert.equal(mounts, 14, '14 mounts (7 original + 7 cycle 447)');
+assert.equal(mounts, 18, '18 mounts (14 + 4 Heiwa cycle 466)');
 assert.equal(eastMounts, 8, '8 mounts in Tsuboya east district');
-assert.equal(draws, 34, '34 expected primitive draws (Okinawa 116 -> 126 of 150)');
+assert.equal(draws, 40, '40 expected primitive draws (Okinawa budget 150)');
 assert.equal(bytes, 75992 + 96612 + 77964 + 63772 + 81448 + 49772, 'unique GLB bytes');
 assert.ok(credits.includes('Cycle 447 Okinawa Tsuboya placement'), 'placement recorded in credits');
 assert.ok(src.includes('buildPolyforkVillageProps(group)'), 'mount wiring present');

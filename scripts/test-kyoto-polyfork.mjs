@@ -30,7 +30,7 @@ for (const def of defs) {
   draws += def.prims * def.mounts.length;
   mounts += def.mounts.length;
   for (const m of def.mounts) {
-    assert.ok(m.x >= -56 && m.x <= 26, `mount inside playable x: ${def.file} ${m.x},${m.z}`);
+    assert.ok(m.x >= -56 && m.x <= 56, `mount inside playable x: ${def.file} ${m.x},${m.z}`);
     assert.ok(m.z >= -56 && m.z <= 50, `mount inside playable z: ${def.file} ${m.x},${m.z}`);
     if (m.x < -26) {
       laneMounts++;
@@ -49,9 +49,9 @@ for (const def of defs) {
     }
   }
 }
-assert.equal(mounts, 7, '7 mounts (8 - 1 bamboo cycle 459)');
+assert.equal(mounts, 11, '11 mounts (7 + 4 Higashiyama cycle 466)');
 assert.equal(laneMounts, 6, '6 mounts in Arashiyama west district');
-assert.equal(draws, 20, '20 expected primitive draws (Kyoto budget 150)');
+assert.equal(draws, 24, '24 expected primitive draws (Kyoto budget 150)');
 assert.equal(bytes, 170116 + 81448 + 61864 + 77964 + 72332, 'unique GLB bytes');
 assert.ok(credits.includes('Cycle 445 Kyoto Arashiyama placement'), 'placement recorded in credits');
 assert.ok(src.includes('buildPolyforkVillageProps(group)'), 'mount wiring present');

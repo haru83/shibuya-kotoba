@@ -4187,12 +4187,16 @@
       // and shop fronts.
       { file: 'pf_stone-lantern', src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, r: 0.45,
         mounts: [{ x: -45.9, z: 30, scale: 1, rotY: 0.4 },
-          { x: -36.4, z: -22, scale: 1, rotY: -0.3 }] },
+          { x: -36.4, z: -22, scale: 1, rotY: -0.3 },
+          { x: 45.9, z: 36.5, scale: 1, rotY: -0.4 },
+          { x: 45.9, z: -33.5, scale: 1, rotY: 0.3 }] }, // cycle 466 Higashiyama plazas
       { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
         mounts: [{ x: -45.9, z: 2, scale: 1, rotY: Math.PI / 2 },
-          { x: -45.9, z: -16, scale: 1, rotY: Math.PI / 2 }] },
+          { x: -45.9, z: -16, scale: 1, rotY: Math.PI / 2 },
+          { x: 45.9, z: -28, scale: 1, rotY: -Math.PI / 2 }] }, // cycle 466 Higashiyama lane edge
       { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
-        mounts: [{ x: -40, z: 40.5, scale: 1, rotY: 0.8 }] }
+        mounts: [{ x: -40, z: 40.5, scale: 1, rotY: 0.8 },
+          { x: 35.8, z: -24, scale: 1, rotY: -0.8 }] } // cycle 466 Higashiyama lane edge
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
