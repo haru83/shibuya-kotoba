@@ -1268,6 +1268,17 @@
     return D ? D.QUESTS.find((q) => q.id === qid) : null;
   }
 
+  // Cycle 525: village dungeon mobs live in dungeon-system, not
+  // D.MONSTERS — resolve names/habitats through both tables so quest
+  // text never shows a raw mob id.
+  function questMobDef(mobId) {
+    if (D && D.MONSTERS && D.MONSTERS[mobId]) return D.MONSTERS[mobId];
+    if (window.ShibuyaDungeon && window.ShibuyaDungeon.getMonsterDef) {
+      return window.ShibuyaDungeon.getMonsterDef(mobId) || null;
+    }
+    return null;
+  }
+
   function getObjectiveProgress(qid, obj) {
     const qState = state.activeQuests[qid];
     if (!qState) return { cur: 0, req: obj.count || obj.floor || 1, done: false };
@@ -1310,6 +1321,13 @@
       if (state.activeQuests[q.id]) return false;
       if (!q.repeatable && state.completedQuests.includes(q.id)) return false;
       if (q.reqQuest && !state.completedQuests.includes(q.reqQuest)) return false;
+      // Cycle 525: village quests appear once that town has been
+      // visited (walking entry counts — no fast-travel lock).
+      if (q.town) {
+        const prog = window.KotobaStudy && window.KotobaStudy.getTownProgress
+          ? window.KotobaStudy.getTownProgress(q.town) : null;
+        if (!prog || !prog.visited) return false;
+      }
       return true;
     });
   }
@@ -1330,7 +1348,7 @@
       const req = obj.count || obj.floor || 1;
       if (obj.kind === 'item') cur = Math.min(getItemCount(obj.itemId), req);
       else if (obj.kind === 'floor') cur = Math.min(state.maxFloorReached || 0, req);
-      const mob = obj.kind === 'kill' ? D.MONSTERS[obj.mobId] : null;
+      const mob = obj.kind === 'kill' ? questMobDef(obj.mobId) : null;
       return { ...obj, cur, req, done: cur >= req,
         habitatFloors: mob && Array.isArray(mob.floors) ? mob.floors.slice() : null };
     });
@@ -1967,6 +1985,13 @@
         def.giverShopId, (def.chain === 'main' ? 10 : 5) + (storyTone === 'best' ? 3 : 0));
     }
     if (def.story && def.story.ending) state.endingSeen = true;
+    // Cycle 525: village quest completions feed town progress.
+    if (def.town && window.KotobaStudy && window.KotobaStudy.getTownProgress
+      && window.KotobaStudy.updateTownProgress) {
+      const prog = window.KotobaStudy.getTownProgress(def.town);
+      window.KotobaStudy.updateTownProgress(def.town,
+        { questsDone: (prog ? prog.questsDone || 0 : 0) + 1 });
+    }
 
     // Auto-accept next Main Story quest in chain if available!
     let nextMain = null;
@@ -2275,7 +2300,7 @@
       return `${it ? `${it.nameJa}(${it.nameKo})` : obj.itemId} ${obj.cur}/${obj.req}`;
     }
     if (obj.kind === 'kill') {
-      const m = D.MONSTERS[obj.mobId];
+      const m = questMobDef(obj.mobId);
       return `${m ? `${m.nameJa}(${m.nameKo})` : obj.mobId} 처치 ${obj.cur}/${obj.req}`;
     }
     if (obj.kind === 'floor') {

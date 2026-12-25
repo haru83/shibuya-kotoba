@@ -9340,7 +9340,7 @@
         (db.wardrobe || []).length || 20),
       cat('weapons', '무기', o.weapons, o.weaponsTotal || 5),
       cat('mainQuests', '메인 퀘스트', o.mainQuests, o.mainQuestsTotal || 8),
-      cat('sideQuests', '서브 퀘스트', o.sideQuests, o.sideQuestsTotal || 6),
+      cat('sideQuests', '서브 퀘스트', o.sideQuests, o.sideQuestsTotal || 12),
       cat('elevators', '미궁 엘리베이터', o.elevators, o.elevatorsTotal || 5),
       cat('achievements', '업적 티어', o.achievementTiers, o.achievementTiersTotal || 99),
     ];

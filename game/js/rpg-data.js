@@ -747,6 +747,77 @@
       objectives: [{ kind: 'kill', mobId: 'golem', count: 2 }, { kind: 'item', itemId: 'kotodama_stone', count: 3 }],
       consumeItems: false,
       rewards: { xp: 110, yen: 3400, stamps: 4 }
+    },
+
+    // --- VILLAGE SIDE QUESTS (cycle 525) ---
+    // One repeatable hunt per village, offered after the player has
+    // visited that town (walking entry counts; fast-travel unlock is
+    // not required). Targets are each village dungeon's signature mob.
+    {
+      id: 'v_harajuku_kodama', chain: 'side', repeatable: true, type: 'hunt', town: 'harajuku',
+      giverName: '하라주쿠 크레페 가게', giverShopId: 'hj_crepe',
+      title: '[하라주쿠] 메이지 숲 고다마 달래기',
+      jpPrompt: '明治神宮(めいじじんぐう)の森の「森木霊(もりこだま)」を3体、静かに鎮めてください！',
+      descKo: '메이지 숲 지하전에서 森木霊(숲 고다마) 3마리를 처치해 숲의 소란을 가라앉히세요.',
+      hintKo: '하라주쿠 메이지신궁 참배길 서쪽 숲 가장자리에 메이지 숲 지하전 입구가 있어요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'kill', mobId: 'mori_kodama', count: 3 }],
+      rewards: { xp: 70, yen: 1800, stamps: 3, items: { ichigo: 2 } }
+    },
+    {
+      id: 'v_asakusa_kappa', chain: 'side', repeatable: true, type: 'hunt', town: 'asakusa',
+      giverName: '아사쿠사 인형야키 가게', giverShopId: 'as_ningyoyaki',
+      title: '[아사쿠사] 스미다강 새끼 갓파 소동',
+      jpPrompt: '隅田川(すみだがわ)の地下水路で「河童の子(かっぱのこ)」を3体、追い払ってください！',
+      descKo: '스미다강 지하 수로에서 河童の子(새끼 갓파) 3마리를 처치해 수로의 장난을 멈추세요.',
+      hintKo: '아사쿠사 스미다강 쪽 지하 수로 입구로 들어가면 새끼 갓파가 헤엄치고 있어요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'kill', mobId: 'kappa_ko', count: 3 }],
+      rewards: { xp: 70, yen: 1800, stamps: 3, items: { dango: 2 } }
+    },
+    {
+      id: 'v_kyoto_kitsune', chain: 'side', repeatable: true, type: 'hunt', town: 'kyoto',
+      giverName: '가모가와 화과자점', giverShopId: 'ky_wagashi',
+      title: '[교토] 후시미 새끼 여우 길들이기',
+      jpPrompt: '伏見(ふしみ)の地下回廊で「子狐(こぎつね)」を3体、鎮めてください！',
+      descKo: '후시미 지하 회랑에서 子狐(새끼 여우 요괴) 3마리를 처치해 도리이 길을 지키세요.',
+      hintKo: '교토 후시미이나리 쪽 지하 회랑 입구로 들어가면 주홍 도리이 사이에서 덮쳐 와요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'kill', mobId: 'kitsune_ko', count: 3 }],
+      rewards: { xp: 75, yen: 1900, stamps: 3, items: { matcha_elixir: 1 } }
+    },
+    {
+      id: 'v_osaka_tako', chain: 'side', repeatable: true, type: 'hunt', town: 'osaka',
+      giverName: '도톤보리 타코야키 가게', giverShopId: 'os_takoyaki_shop',
+      title: '[오사카] 도톤보리 꼬마 문어 대소동',
+      jpPrompt: '道頓堀(どうとんぼり)の地下商店街で「小蛸(こだこ)」を3体、捕まえてください！',
+      descKo: '도톤보리 지하 상가에서 小蛸(꼬마 문어 요괴) 3마리를 처치해 상가의 소란을 잠재우세요.',
+      hintKo: '오사카 도톤보리 운하 쪽 지하 상가 입구로 들어가면 톡톡 튀어 다녀요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'kill', mobId: 'tako_ko', count: 3 }],
+      rewards: { xp: 75, yen: 1900, stamps: 3, items: { ramune: 2 } }
+    },
+    {
+      id: 'v_okinawa_sango', chain: 'side', repeatable: true, type: 'hunt', town: 'okinawa',
+      giverName: '오키나와 소바 가게', giverShopId: 'ok_soba_shop',
+      title: '[오키나와] 산호 동굴 산호 정령 달래기',
+      jpPrompt: '珊瑚(さんご)洞窟で「珊瑚精(さんごせい)」を3体、静かに鎮めてください！',
+      descKo: '산호 동굴에서 珊瑚精(산호 정령) 3마리를 처치해 얕은 바다의 균형을 되찾으세요.',
+      hintKo: '오키나와 해변 쪽 산호 동굴 입구로 들어가면 분홍빛 정령이 통통 튀어 다녀요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'kill', mobId: 'sango_slime', count: 3 }],
+      rewards: { xp: 80, yen: 2000, stamps: 3, items: { genki_drink: 1 } }
+    },
+    {
+      id: 'v_sapporo_yukidaruma', chain: 'side', repeatable: true, type: 'hunt', town: 'sapporo',
+      giverName: '삿포로 미소 라멘 가게', giverShopId: 'sp_miso_ramen_shop',
+      title: '[삿포로] 빙설 회랑 눈사람 요괴 소동',
+      jpPrompt: '氷雪(ひょうせつ)地下回廊で「雪達磨(ゆきだるま)」を3体、追い払ってください！',
+      descKo: '빙설 지하 회랑에서 雪達磨(눈사람 요괴) 3마리를 처치해 회랑의 장난을 멈추세요.',
+      hintKo: '삿포로 오도리공원 쪽 빙설 지하 회랑 입구로 들어가면 데굴데굴 굴러 덮쳐 와요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'kill', mobId: 'yuki_daruma', count: 3 }],
+      rewards: { xp: 80, yen: 2000, stamps: 3, items: { kaifuku_yaku: 2 } }
     }
   ];
 

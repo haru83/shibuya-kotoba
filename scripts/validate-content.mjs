@@ -4079,15 +4079,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
   for (const lit of ['vocab.length || 852', '|| 300', '|| 32', '|| 100',
     'o.mobdexTotal || 22', 'o.stampsTotal || 19', '|| 20',
-    'o.weaponsTotal || 5', 'o.mainQuestsTotal || 8', 'o.sideQuestsTotal || 6',
+    'o.weaponsTotal || 5', 'o.mainQuestsTotal || 8', 'o.sideQuestsTotal || 12',
     'o.elevatorsTotal || 5', 'o.achievementTiersTotal || 99']) {
     if (!engine.includes(lit)) {
       fatal.push(`study-engine.js: cycle 154 denominator drifted (${lit})`);
     }
   }
   const count = (src, needle) => src.split(needle).length - 1;
-  if (count(rpgData, "chain: 'main'") !== 8 || count(rpgData, "chain: 'side'") !== 6) {
-    fatal.push('rpg-data.js: cycle 154 quest chain counts drifted from 8 main / 6 side');
+  if (count(rpgData, "chain: 'main'") !== 8 || count(rpgData, "chain: 'side'") !== 12) {
+    fatal.push('rpg-data.js: cycle 154 quest chain counts drifted from 8 main / 12 side');
   }
   if (!achievements.includes('tierTotal: DEFS.length * 3')) {
     fatal.push('achievements.js: cycle 154 tier total rule drifted');
@@ -4609,7 +4609,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const mainQuests = (rpgData.match(/chain: 'main'/g) || []).length;
   const sideQuests = (rpgData.match(/chain: 'side'/g) || []).length;
   if (mainQuests !== 8) fatal.push(`rpg-data.js: cycle 174 expected 8 main quests, got ${mainQuests}`);
-  if (sideQuests !== 6) fatal.push(`rpg-data.js: cycle 174 expected 6 side quests, got ${sideQuests}`);
+  if (sideQuests !== 12) fatal.push(`rpg-data.js: cycle 174 expected 12 side quests, got ${sideQuests}`);
   console.log('cycle 174 quest filter checked');
 }
 
@@ -11333,6 +11333,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
   if (ui.includes('writing-history-card')) fatal.push('study-ui.js: cycle 506 writing history card remains');
   console.log('cycle 506 writing rows checked');
+}
+
+// Cycle 525: one repeatable side quest per village, visited-gated.
+{
+  const rpg = readFileSync(join(root, 'game/js/rpg-data.js'), 'utf8');
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  for (const id of ['v_harajuku_kodama', 'v_asakusa_kappa', 'v_kyoto_kitsune',
+    'v_osaka_tako', 'v_okinawa_sango', 'v_sapporo_yukidaruma']) {
+    if (!rpg.includes(`id: '${id}'`)) fatal.push(`rpg-data.js: cycle 525 village quest missing: ${id}`);
+  }
+  for (const token of ['getTownProgress(q.town)', '!prog.visited',
+    'function questMobDef', 'questsDone: (prog ? prog.questsDone || 0 : 0) + 1']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 525 village quest wiring missing: ${token}`);
+  }
+  console.log('cycle 525 village quests checked');
 }
 
 if (warn.length) {
