@@ -977,7 +977,7 @@
   let bumpDeckIdx = 0;
   let buildStats = null;
   let labelsHidden = false;
-  // Cycle 334: Instanced character pools (12 NPCs, 8 pedestrians)
+  // Cycle 334: Instanced character pools (12 NPCs, 9 pedestrians)
   let npcInst = null;
   let pedInst = null;
   let _animDummy = null;
@@ -3194,7 +3194,7 @@
     setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
   }
 
-  // Cycle 334: Batch all 8 strolling Okinawa pedestrians into 5 InstancedMeshes!
+  // Cycle 334: Batch all 9 strolling Okinawa pedestrians into 5 InstancedMeshes!
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -3205,7 +3205,9 @@
       { ax: -3.4, az: 33, bx: 3.4, bz: 33, outfit: 0xfb7185, hair: 0x78350f, speed: 1.18 },
       { ax: -17.5, az: 16, bx: -17.5, bz: -12, outfit: 0x0ea5e9, hair: 0x292524, speed: 1.18 },
       { ax: -10.5, az: -29, bx: 8.5, bz: -29, outfit: 0xfacc15, hair: 0x1e293b, speed: 1.2 },
-      { ax: -6.5, az: 26, bx: 6.5, bz: 26, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.22 }
+      { ax: -6.5, az: 26, bx: 6.5, bz: 26, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.22 },
+      // Cycle 348 (G3 edge life): Shuri Una courtyard stroller (east ceremonial court)
+      { ax: 9.0, az: -15.8, bx: 22.0, bz: -15.8, outfit: 0xe879f9, hair: 0x1c1917, speed: 1.14 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3625,7 +3627,7 @@
     // 6. 12 Okinawa NPCs (instanced pool)
     buildOkinawaNpcs(group, grad);
 
-    // 7. 8 Strolling Okinawa Pedestrians (instanced pool)
+    // 7. 9 Strolling Okinawa Pedestrians (instanced pool)
     buildPedestrians(group, grad);
 
     // Compute exact mesh/instancedMesh draw-call metrics

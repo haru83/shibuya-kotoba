@@ -1281,6 +1281,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 347 sumida underground channel dungeon checked');
 }
 
+// Cycle 348: G2/G3 inventory audit — NPCs cluster on central streets;
+// five zones had a walkable edge with no pedestrian route (Kyoto already
+// had both edges). Each gained one edge stroller reusing instanced pools
+// (zero new draw calls): Harajuku Omotesando, Asakusa pagoda path,
+// Osaka east canal, Okinawa Shuri court, Sapporo east snow path.
+{
+  const edgeRoutes = {
+    'harajuku-system.js': 'ax: 16.4, az: 26, bx: 16.4, bz: -18',
+    'asakusa-system.js': 'ax: -12.5, az: -42, bx: -4.0, bz: -42',
+    'osaka-system.js': 'ax: 12.0, az: -36, bx: 22.0, bz: -36',
+    'okinawa-system.js': 'ax: 9.0, az: -15.8, bx: 22.0, bz: -15.8',
+    'sapporo-system.js': 'ax: 8.0, az: 25.4, bx: 19.0, bz: 25.4'
+  };
+  for (const [file, token] of Object.entries(edgeRoutes)) {
+    const src = readFileSync(join(root, 'game', 'js', file), 'utf8');
+    if (!src.includes(token)) fatal.push(`${file}: cycle 348 edge ped route missing: ${token}`);
+    if (!src.includes('Cycle 348 (G3 edge life)')) fatal.push(`${file}: cycle 348 edge ped marker missing`);
+  }
+  console.log('cycle 348 G3 edge pedestrian routes checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

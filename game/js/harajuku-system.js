@@ -1138,7 +1138,7 @@
   let emaHangAnim = null;
   let omikujiTiedMesh = null;
   let omikujiTiedBaseCount = 12;
-  // Cycle 331: Instanced character pools (7 NPCs, 10 pedestrians, 3 manga readers)
+  // Cycle 331: Instanced character pools (7 NPCs, 11 pedestrians, 3 manga readers)
   let npcInst = null;
   let pedInst = null;
   let readerInst = null;
@@ -5285,7 +5285,7 @@
     }
   }
 
-  // Cycle 331: Batch all 10 strolling Harajuku pedestrians (4 cosplay + 6 fashion) into 12 InstancedMeshes!
+  // Cycle 331: Batch all 11 strolling Harajuku pedestrians (4 cosplay + 6 fashion) into 12 InstancedMeshes!
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     // 4 vivid cosplay pedestrians walking Takeshita alley + 6 regular Harajuku fashion pedestrians
@@ -5320,9 +5320,11 @@
       { ax: -1.8, az: -23, bx: -5.8, bz: -36, outfit: 0xa7f3d0, hair: 0x2d2424, speed: 1.2 },
       { ax: -4.2, az: 31, bx: 4.2, bz: 31, outfit: 0xf9a8d4, hair: 0x6b4226, speed: 1.3 },
       { ax: -9.2, az: -39, bx: -1.6, bz: -39, outfit: 0xfde047, hair: 0x4b3621, speed: 1.1 },
-      { ax: 0.4, az: 24, bx: 0.4, bz: -19, outfit: 0x8ee3c8, hair: 0x7c4a2d, speed: 1.45 }
+      { ax: 0.4, az: 24, bx: 0.4, bz: -19, outfit: 0x8ee3c8, hair: 0x7c4a2d, speed: 1.45 },
+      // Cycle 348 (G3 edge life): Omotesando west sidewalk stroller (x=16.4, clear of keyaki row x=15.6)
+      { ax: 16.4, az: 26, bx: 16.4, bz: -18, outfit: 0xf59e0b, hair: 0x292524, speed: 1.28 }
     ];
-    const nP = routes.length; // 10 (!= 12)
+    const nP = routes.length; // 11
     const legMat = Toon.toonMat(0x475569);
     const skinMat = Toon.toonMat(0xffe1c6);
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

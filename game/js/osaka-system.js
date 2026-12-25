@@ -978,7 +978,7 @@
   let bumpDeckIdx = 0;
   let buildStats = null;
   let labelsHidden = false;
-  // Cycle 335: Instanced character pools (12 NPCs, 8 pedestrians)
+  // Cycle 335: Instanced character pools (12 NPCs, 9 pedestrians)
   let npcInst = null;
   let pedInst = null;
   let _animDummy = null;
@@ -3333,7 +3333,7 @@
     setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
   }
 
-  // Cycle 335: Batch all 8 strolling Osaka pedestrians into 5 InstancedMeshes!
+  // Cycle 335: Batch all 9 strolling Osaka pedestrians into 5 InstancedMeshes!
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -3344,7 +3344,9 @@
       { ax: -3.4, az: 33, bx: 3.4, bz: 33, outfit: 0xec4899, hair: 0x7e22ce, speed: 1.22 },
       { ax: -17.5, az: 16, bx: -17.5, bz: -12, outfit: 0x0d9488, hair: 0x292524, speed: 1.2 },
       { ax: -10.5, az: -36, bx: 10.5, bz: -36, outfit: 0xf97316, hair: 0x1e293b, speed: 1.26 },
-      { ax: -6.5, az: 26, bx: 6.5, bz: 26, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.25 }
+      { ax: -6.5, az: 26, bx: 6.5, bz: 26, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.25 },
+      // Cycle 348 (G3 edge life): east canal promenade stroller (z=-36, beyond Ebisubashi)
+      { ax: 12.0, az: -36, bx: 22.0, bz: -36, outfit: 0xa3e635, hair: 0x292524, speed: 1.2 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3802,7 +3804,7 @@
     // 6. 12 Osaka NPCs (instanced pool)
     buildOsakaNpcs(group, grad);
 
-    // 7. 8 Strolling Osaka Pedestrians (instanced pool)
+    // 7. 9 Strolling Osaka Pedestrians (instanced pool)
     buildPedestrians(group, grad);
 
     // Compute exact mesh/instancedMesh draw-call metrics

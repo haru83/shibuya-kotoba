@@ -804,7 +804,7 @@
   let bumpDeckIdx = 0;
   let buildStats = null;
   let labelsHidden = false;
-  // Cycle 333: Instanced character pools (8 NPCs, 8 pedestrians)
+  // Cycle 333: Instanced character pools (8 NPCs, 9 pedestrians)
   let npcInst = null;
   let pedInst = null;
   let _animDummy = null;
@@ -2952,7 +2952,7 @@
     setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
   }
 
-  // Cycle 333: Batch all 8 strolling Asakusa pedestrians into 7 InstancedMeshes!
+  // Cycle 333: Batch all 9 strolling Asakusa pedestrians into 7 InstancedMeshes!
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -2963,7 +2963,9 @@
       { ax: -3.4, az: 36, bx: 3.4, bz: 36, outfit: 0x9333ea, hair: 0x1e293b, kimono: true, obi: 0xf472b6, speed: 1.18 },
       { ax: -7.5, az: -30, bx: 7.5, bz: -30, outfit: 0x0f766e, hair: 0x334155, kimono: false, speed: 1.22 },
       { ax: 20.5, az: 22, bx: 20.5, bz: -20, outfit: 0xb91c1c, hair: 0x1c1917, kimono: true, obi: 0xfacc15, speed: 1.28 },
-      { ax: 10.5, az: 6, bx: 22.0, bz: 6, outfit: 0x334155, hair: 0x57534e, kimono: false, speed: 1.32 }
+      { ax: 10.5, az: 6, bx: 22.0, bz: 6, outfit: 0x334155, hair: 0x57534e, kimono: false, speed: 1.32 },
+      // Cycle 348 (G3 edge life): west pagoda approach path stroller (z=-42, clear of pagoda collider)
+      { ax: -12.5, az: -42, bx: -4.0, bz: -42, outfit: 0x7c3aed, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.12 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3265,7 +3267,7 @@
     // 5. 8 Asakusa NPCs (instanced pool)
     buildAsakusaNpcs(group, grad);
 
-    // 6. 8 Strolling Asakusa Pedestrians (instanced pool)
+    // 6. 9 Strolling Asakusa Pedestrians (instanced pool)
     buildPedestrians(group, grad);
 
     // Compute exact mesh/instancedMesh draw-call metrics

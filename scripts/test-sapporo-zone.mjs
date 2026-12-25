@@ -644,6 +644,7 @@ assert.equal(Sp.isActive(), true);
 
 const stats = Sp.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
+assert.equal(stats.pedCount, 9, 'Cycle 348: east snow path edge stroller (9 peds)');
 assert.equal(stats.npcCount, 12);
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);

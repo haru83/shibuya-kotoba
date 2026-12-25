@@ -3133,7 +3133,7 @@
     setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
   }
 
-  // Cycle 336: Batch all 8 strolling Sapporo pedestrians into 5 InstancedMeshes!
+  // Cycle 336: Batch all 9 strolling Sapporo pedestrians into 5 InstancedMeshes!
   function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
@@ -3144,7 +3144,9 @@
       { ax: -3.6, az: 33, bx: 3.6, bz: 33, outfit: 0x38bdf8, hair: 0x78350f, speed: 1.16 },
       { ax: -10.5, az: 24, bx: 10.5, bz: 24, outfit: 0xf43f5e, hair: 0x292524, speed: 1.18 },
       { ax: -10.5, az: -22, bx: 10.5, bz: -22, outfit: 0x14b8a6, hair: 0x1e293b, speed: 1.2 },
-      { ax: -14.8, az: 12, bx: -14.8, bz: -4, outfit: 0xf97316, hair: 0x1c1917, speed: 1.16 }
+      { ax: -14.8, az: 12, bx: -14.8, bz: -4, outfit: 0xf97316, hair: 0x1c1917, speed: 1.16 },
+      // Cycle 348 (G3 edge life): east Odori snow-path stroller (z=25.4, clear of shiba sculpture)
+      { ax: 8.0, az: 25.4, bx: 19.0, bz: 25.4, outfit: 0x818cf8, hair: 0x292524, speed: 1.12 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3540,7 +3542,7 @@
     // 6. 12 Sapporo NPCs (instanced pool)
     buildSapporoNpcs(group, grad);
 
-    // 7. 8 Strolling Sapporo Pedestrians (instanced pool)
+    // 7. 9 Strolling Sapporo Pedestrians (instanced pool)
     buildPedestrians(group, grad);
 
     // Compute exact mesh/instancedMesh draw-call metrics

@@ -600,6 +600,7 @@ assert.equal(Os.isActive(), true);
 
 const stats = Os.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
+assert.equal(stats.pedCount, 9, 'Cycle 348: east canal edge stroller (9 peds)');
 assert.equal(stats.npcCount, 12);
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
