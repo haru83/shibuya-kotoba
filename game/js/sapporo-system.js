@@ -3721,7 +3721,14 @@
       { ax: 41.2, az: 22, bx: 41.2, bz: -18, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.22 },
       { ax: 18, az: 25.8, bx: 42, bz: 25.8, outfit: 0xec4899, hair: 0x1e293b, speed: 1.2 },
       { ax: 42, az: -15.4, bx: 18, bz: -15.4, outfit: 0x38bdf8, hair: 0x292524, speed: 1.18 },
-      { ax: 39.5, az: -32.5, bx: 45, bz: -32.5, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.16 }
+      { ax: 39.5, az: -32.5, bx: 45, bz: -32.5, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.16 },
+      // Cycle 415 (G2/G3): entry/TV-tower/ice-dungeon approach strollers.
+      // Sapporo had the fewest peds (15); entry spawn was 7m, TV tower
+      // 6.2m and the dungeon entrance 5.1m from the nearest route.
+      { ax: -2.2, az: 45.5, bx: -2.2, bz: 34.5, outfit: 0x0ea5e9, hair: 0x292524, speed: 1.18 },
+      { ax: 2.2, az: 34.5, bx: 2.2, bz: 45.5, outfit: 0xf43f5e, hair: 0x1c1917, speed: 1.2 },
+      { ax: -6.0, az: -30.5, bx: 6.0, bz: -30.5, outfit: 0x14b8a6, hair: 0x3b271c, speed: 1.14 },
+      { ax: 9.2, az: -24.5, bx: 15.2, bz: -24.5, outfit: 0xf59e0b, hair: 0x1f1924, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

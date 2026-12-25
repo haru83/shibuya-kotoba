@@ -10719,6 +10719,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 414 osaka/asakusa approach strollers checked');
 }
 
+// Cycle 415: Sapporo entry/TV-tower/ice-dungeon approach strollers.
+{
+  const sapporo = readFileSync(join(root, 'game/js/sapporo-system.js'), 'utf8');
+  for (const token of ['Cycle 415 (G2/G3): entry/TV-tower/ice-dungeon approach strollers',
+    '{ ax: -2.2, az: 45.5, bx: -2.2, bz: 34.5,',
+    '{ ax: 2.2, az: 34.5, bx: 2.2, bz: 45.5,',
+    '{ ax: -6.0, az: -30.5, bx: 6.0, bz: -30.5,',
+    '{ ax: 9.2, az: -24.5, bx: 15.2, bz: -24.5,']) {
+    if (!sapporo.includes(token)) fatal.push(`sapporo-system.js: cycle 415 missing: ${token}`);
+  }
+  console.log('cycle 415 sapporo approach strollers checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

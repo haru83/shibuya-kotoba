@@ -646,7 +646,7 @@ assert.equal(Sp.isActive(), true);
 
 const stats = Sp.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.pedCount, 15, 'Cycle 376: Nijo strollers (15 peds)');
+assert.equal(stats.pedCount, 19, 'Cycle 415: approach strollers (19 peds)');
 assert.equal(stats.npcCount, 17);
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
