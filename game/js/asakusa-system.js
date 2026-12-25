@@ -1026,6 +1026,7 @@
   let npcs = [];
   let peds = [];
   let portals = [];
+  let shopInteractables = [];
   let activeBubbles = [];
   let ambientPoints = null;
   let pedDeckIdx = 0;
@@ -3465,7 +3466,9 @@
   // glbDraws (prims x mounts) counted in stats for the <=150 budget.
   const POLYFORK_VILLAGE_PROPS = Object.freeze([
       { file: 'pf_spirit-lantern', src: 'spirit-lantern-8d1bfc', bytes: 96612, tris: 732, prims: 7, r: 0.5,
-        mounts: [{ x: 22.5, z: 2.5, scale: 1, rotY: 0 }] }
+        mounts: [{ x: 22.5, z: 2.5, scale: 1, rotY: 0 }] },
+      { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
+        mounts: [{ x: 5.0, z: 19.8, scale: 1, rotY: 1.57 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
@@ -3621,6 +3624,7 @@
     npcs = [];
     peds = [];
     portals = [];
+    shopInteractables = [];
     colliders = [];
     boxColliders = [];
     ambientPoints = null;
@@ -3805,7 +3809,61 @@
     });
     portals.push(pSumidaDungeon);
 
-    // 5. 8 Asakusa NPCs (instanced pool)
+    // 5. Physical shop counters (cycle 378, zero extra 3D meshes).
+    // Asakusa previously had shopfronts but no commerce counters.
+    const openAsakusaShop = (shopCfg) => {
+      const openNow = () => {
+        if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+          window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
+        }
+      };
+      if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+        openNow();
+      } else if (window.KotobaLazy) {
+        window.KotobaLazy.load('study-ui').then(openNow).catch(() => {});
+      }
+    };
+    const asShopDefs = [
+      {
+        id: 'as_ningyoyaki', x: -5.8, z: 15.5, jpLabel: '人形焼',
+        subLabel: '아사쿠사 인형야키 (인형야키 주문)',
+        badge: '🍡 아사쿠사 인형야키 (아사쿠사)', badgeSub: '음식점 · 인형야키 버프',
+        cfg: { id: 'as_ningyoyaki', nameKo: '아사쿠사 인형야키 (아사쿠사)', nameJa: 'あさくさ人形焼', icon: '🍡' }
+      },
+      {
+        id: 'as_souvenir', x: 5.8, z: 15.5, jpLabel: '土産・道具',
+        subLabel: '에도 기념품점 (아이템 상점)',
+        badge: '🎐 에도 기념품점 (아사쿠사)', badgeSub: '아이템 상점 · 구매·판매·제작',
+        cfg: { id: 'as_souvenir', nameKo: '에도 기념품점 (아사쿠사)', nameJa: '江戸みやげ処', icon: '🎐' }
+      },
+      {
+        id: 'as_kimono', x: -5.8, z: -8.5, jpLabel: '着物 · 服屋',
+        subLabel: '아사쿠사 기모노 코마치 (옷가게)',
+        badge: '👘 아사쿠사 기모노 코마치 (아사쿠사)', badgeSub: '옷가게 · 의상 & 코스튬',
+        cfg: { id: 'as_kimono', nameKo: '아사쿠사 기모노 코마치 (아사쿠사)', nameJa: '浅草きもの小町', icon: '👘' }
+      }
+    ];
+    shopInteractables = asShopDefs.map((sd) => {
+      const target = {
+        id: sd.id, x: sd.x, z: sd.z, r: 3.6,
+        jpLabel: sd.jpLabel, subLabel: sd.subLabel,
+        labelEl: makeLabel(
+          'world-marker interactive-marker shop-door-badge',
+          `<span class="nb-name">${sd.badge}</span><span class="nb-title">${sd.badgeSub}</span>`
+        ),
+        onInteract: () => openAsakusaShop(sd.cfg)
+      };
+      target.labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'zone_interact', target });
+        }
+      });
+      return target;
+    });
+
+    // 6. 8 Asakusa NPCs (instanced pool)
     buildAsakusaNpcs(group, grad);
 
     // 6. 9 Strolling Asakusa Pedestrians (instanced pool)
@@ -4053,6 +4111,23 @@
       }
     }
 
+    // 2b. Physical shop counter labels + proximity (cycle 378)
+    for (const s of shopInteractables) {
+      const d = Math.hypot(player.x - s.x, player.z - s.z);
+      const sp = projectToScreen(new THREE.Vector3(s.x, 2.75, s.z));
+      if (!labelsHidden && sp.visible && d < 26) {
+        s.labelEl.style.display = 'flex';
+        s.labelEl.style.left = sp.x + 'px';
+        s.labelEl.style.top = sp.y + 'px';
+      } else {
+        s.labelEl.style.display = 'none';
+      }
+      if (d < s.r && d < bestD) {
+        bestD = d;
+        nearest = { kind: 'zone_interact', target: s, jpLabel: s.jpLabel, subLabel: s.subLabel };
+      }
+    }
+
     // 3. 8 Asakusa NPCs idle animation, greeting wave, and label projection (instanced pool)
     npcs.forEach((n, i) => {
       const dx = player.x - n.x;
@@ -4237,6 +4312,9 @@
         skytree: { ...SKYTREE_POS }
       },
       shops: ASAKUSA_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
+      foodShopIds: ['as_ningyoyaki'],
+      itemShopIds: ['as_souvenir'],
+      clothingShopIds: ['as_kimono'],
       npcs: ASAKUSA_NPCS.map((n) => ({
         id: n.id, grade: n.grade, name: n.name, role: n.role, titleKo: n.titleKo,
         x: n.x, z: n.z,

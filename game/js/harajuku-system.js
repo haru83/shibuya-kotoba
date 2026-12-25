@@ -5634,7 +5634,7 @@
   // glbDraws (prims x mounts) counted in stats for the <=150 budget.
   const POLYFORK_VILLAGE_PROPS = Object.freeze([
       { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
-        mounts: [{ x: 44.5, z: 28, scale: 1, rotY: 0.4 }, { x: 39.5, z: -24, scale: 1, rotY: -0.6 }] },
+        mounts: [{ x: 44.5, z: 28, scale: 1, rotY: 0.4 }, { x: 39.5, z: -24, scale: 1, rotY: -0.6 }, { x: -5.3, z: 18.8, scale: 0.9, rotY: 0.25 }] },
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
         mounts: [{ x: 44.8, z: 2, scale: 1, rotY: -1.57 }] }
   ]);
@@ -6168,8 +6168,10 @@
     });
     shrineInteractables = [emaTarget, omikujiTarget];
 
-    // 8b. Harajuku fashion shop storefront counters (zero extra 3D meshes)
-    const openHarajukuFashionShop = (shopCfg) => {
+    // 8b. Harajuku physical shop counters (zero extra 3D meshes).
+    // Cycle 378: food/item counters join the existing clothing counters
+    // so Harajuku has the same commerce categories as later villages.
+    const openHarajukuShop = (shopCfg) => {
       const openNow = () => {
         if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
           window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
@@ -6181,7 +6183,31 @@
         window.KotobaLazy.load('study-ui').then(openNow).catch(() => {});
       }
     };
-    const hjFashionDefs = [
+    const hjShopDefs = [
+      {
+        id: 'hj_crepe',
+        nameKo: '밀키 크레페 (하라주쿠)',
+        nameJa: 'ミルキークレープ',
+        icon: '🍓',
+        x: -6.2,
+        z: 14.5,
+        r: 4.0,
+        jpLabel: 'クレープ',
+        subLabel: '밀키 크레페 (크레페 주문)',
+        badgeSub: '음식점 · 크레페 버프'
+      },
+      {
+        id: 'hj_photo',
+        nameKo: '캔디 포토 (하라주쿠)',
+        nameJa: 'キャンディフォト',
+        icon: '📸',
+        x: -6.2,
+        z: -13.5,
+        r: 4.0,
+        jpLabel: '写真・道具',
+        subLabel: '캔디 포토 (아이템 상점)',
+        badgeSub: '아이템 상점 · 구매·판매·제작'
+      },
       {
         id: 'hj_closet',
         nameKo: '파스텔 클로젯 (하라주쿠)',
@@ -6189,8 +6215,10 @@
         x: -6.2,
         z: 4.5,
         r: 4.0,
+        icon: '🛍️',
         jpLabel: '買い物 · 服屋',
-        subLabel: '파스텔 클로젯 옷가게'
+        subLabel: '파스텔 클로젯 옷가게',
+        badgeSub: '옷가게 · 의상 & 코스튬'
       },
       {
         id: 'hj_ribbon',
@@ -6199,11 +6227,13 @@
         x: 6.2,
         z: 2.0,
         r: 4.0,
+        icon: '🛍️',
         jpLabel: '買い物 · 服屋',
-        subLabel: '리본 부티크 옷가게'
+        subLabel: '리본 부티크 옷가게',
+        badgeSub: '옷가게 · 의상 & 코스튬'
       }
     ];
-    shopInteractables = hjFashionDefs.map((cfg) => {
+    shopInteractables = hjShopDefs.map((cfg) => {
       const target = {
         id: cfg.id,
         x: cfg.x,
@@ -6213,10 +6243,10 @@
         subLabel: cfg.subLabel,
         labelEl: makeLabel(
           'world-marker interactive-marker shop-door-badge',
-          `<span class="nb-name">🛍️ ${cfg.nameKo}</span><span class="nb-title">옷가게 · 의상 & 코스튬</span>`
+          `<span class="nb-name">${cfg.icon} ${cfg.nameKo}</span><span class="nb-title">${cfg.badgeSub}</span>`
         ),
-        onInteract: () => openHarajukuFashionShop({
-          id: cfg.id, nameKo: cfg.nameKo, nameJa: cfg.nameJa, icon: '🛍️'
+        onInteract: () => openHarajukuShop({
+          id: cfg.id, nameKo: cfg.nameKo, nameJa: cfg.nameJa, icon: cfg.icon
         })
       };
       target.labelEl.addEventListener('pointerdown', (e) => {
@@ -6650,7 +6680,7 @@
     if (!active) return null;
     return {
       titleKo: '하라주쿠 · 메이지신궁 지도',
-      subtitleKo: '다케시타 거리 · 에마·오미쿠지 · 메이지신궁',
+      subtitleKo: '다케시타 거리 · 캣스트리트 · 에마·오미쿠지 · 메이지신궁',
       bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
       baseCanvas: minimapCanvas,
       bgColor: '#f6edf2',
@@ -6658,7 +6688,8 @@
         ...HARAJUKU_SHOPS.map((sh) => ({
           x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(244, 167, 193, 0.78)'
         })),
-        { x: SHRINE_HAIDEN_POS.x, z: SHRINE_HAIDEN_POS.z, w: 16.8, d: 7.6, color: '#3b6054' }
+        { x: SHRINE_HAIDEN_POS.x, z: SHRINE_HAIDEN_POS.z, w: 16.8, d: 7.6, color: '#3b6054' },
+        { x: 42, z: 4, w: 22, d: 76, color: 'rgba(236, 72, 153, 0.28)' }
       ],
       landmarks: [
         { x: SHRINE_HAIDEN_POS.x, z: SHRINE_HAIDEN_POS.z, label: '메이지신궁 배전', kind: 'landmark', color: '#15803d' },
@@ -6668,6 +6699,7 @@
         { x: SHRINE_OMIKUJI_POS.x, z: SHRINE_OMIKUJI_POS.z, label: '와카 오미쿠지', kind: 'landmark', color: '#dc2626' },
         { x: 0, z: 6, label: '다케시타 거리', kind: 'landmark', color: '#ec4899' },
         { x: 20.0, z: 6, label: '오모테산도', kind: 'landmark', color: '#4d7c0f' },
+        { x: 42, z: 4, label: '캣스트리트', kind: 'landmark', color: '#db2777' },
         ...portals.map((p) => ({
           x: p.x, z: p.z, label: '요요기 숲길 복귀', kind: 'portal', color: '#22c55e'
         }))
@@ -6737,6 +6769,9 @@
       exitPortal: { ...OUTSKIRTS_EXIT },
       bounds: { minX: PLAY_MIN_X, maxX: PLAY_MAX_X, minZ: PLAY_MIN_Z, maxZ: PLAY_MAX_Z },
       shops: HARAJUKU_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
+      foodShopIds: ['hj_crepe'],
+      itemShopIds: ['hj_photo'],
+      clothingShopIds: ['hj_closet', 'hj_ribbon'],
       npcs: HARAJUKU_NPCS.map((n) => ({
         id: n.id, grade: n.grade, name: n.name, role: n.role, titleKo: n.titleKo,
         type: n.type, refId: n.refId, speakerMap: n.speakerMap || null,

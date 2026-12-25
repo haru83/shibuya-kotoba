@@ -1725,6 +1725,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 377 village quote NPCs checked');
 }
 
+// Cycle 378: Harajuku/Asakusa/Kyoto physical shop-counter parity.
+// Every village now has food + item + clothing counters; purchases stay
+// category-gated by the matching physical shop session.
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  const rpg = readFileSync(join(root, 'game', 'js', 'rpg-data.js'), 'utf8');
+  for (const token of ["hj_crepe: ['ramen']", "hj_photo: ['items']",
+    "as_ningyoyaki: ['ramen']", "as_souvenir: ['items']", "as_kimono: ['clothing']",
+    "ky_wagashi: ['ramen']", "ky_craft: ['items']"]) {
+    if (!study.includes(token)) fatal.push('study-engine.js: cycle 378 shop category missing: ' + token);
+  }
+  for (const token of ['hj_crepe: {', 'as_ningyoyaki: {', 'ky_wagashi: {',
+    'hj_photo: {', 'as_souvenir: {', 'ky_craft: {']) {
+    if (!rpg.includes(token)) fatal.push('rpg-data.js: cycle 378 shop service missing: ' + token);
+  }
+  const villages = {
+    harajuku: ["foodShopIds: ['hj_crepe']", "itemShopIds: ['hj_photo']", "clothingShopIds: ['hj_closet', 'hj_ribbon']"],
+    asakusa: ["foodShopIds: ['as_ningyoyaki']", "itemShopIds: ['as_souvenir']", "clothingShopIds: ['as_kimono']"],
+    kyoto: ["foodShopIds: ['ky_wagashi']", "itemShopIds: ['ky_craft']", "clothingShopIds: ['ky_kimono_shop']"]
+  };
+  for (const [f, tokens] of Object.entries(villages)) {
+    const src = readFileSync(join(root, 'game', 'js', f + '-system.js'), 'utf8');
+    for (const token of tokens) {
+      if (!src.includes(token)) fatal.push(f + '-system.js: cycle 378 shop parity missing: ' + token);
+    }
+    if (!src.includes('openShopDisplayModal')) {
+      fatal.push(f + '-system.js: cycle 378 shop modal wiring missing');
+    }
+  }
+  console.log('cycle 378 village shop counter parity checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {

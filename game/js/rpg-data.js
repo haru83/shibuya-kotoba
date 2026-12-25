@@ -919,6 +919,39 @@
       dropPct: 15,
       durationSec: 300
     },
+    hj_crepe: {
+      title: '하라주쿠 딸기 밀키 크레페',
+      sub: 'HP 100% 회복 + 5분간 공격력 +15% · 드롭률 +18% (크레페 버프)',
+      price: 1050,
+      buffName: '밀키 크레페 버프',
+      atkPct: 15,
+      dropPct: 18,
+      durationSec: 300,
+      btnLabel: '크레페 먹고 버프 받기',
+      msgPrefix: '달콤한 밀키 크레페 완식!'
+    },
+    as_ningyoyaki: {
+      title: '아사쿠사 갓 구운 인형야키 세트',
+      sub: 'HP 100% 회복 + 5분간 공격력 +16% · 드롭률 +18% (인형야키 버프)',
+      price: 1000,
+      buffName: '아사쿠사 인형야키 버프',
+      atkPct: 16,
+      dropPct: 18,
+      durationSec: 300,
+      btnLabel: '인형야키 먹고 버프 받기',
+      msgPrefix: '따끈한 인형야키 완식!'
+    },
+    ky_wagashi: {
+      title: '교토 말차 화과자 세트',
+      sub: 'HP 100% 회복 + 5분간 공격력 +16% · 드롭률 +20% (화과자 버프)',
+      price: 1100,
+      buffName: '가모가와 화과자 버프',
+      atkPct: 16,
+      dropPct: 20,
+      durationSec: 300,
+      btnLabel: '화과자 먹고 버프 받기',
+      msgPrefix: '말차와 화과자 완식!'
+    },
     os_takoyaki_shop: {
       title: '도톤보리 겉바속촉 타코야키 (8알)',
       sub: 'HP 100% 회복 + 5분간 공격력 +15% · 드롭률 +20% (타코야키 버프)',
@@ -998,6 +1031,18 @@
     },
     shop_pharmacy: {
       title: '시부야 약국 포션 상점',
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+    },
+    hj_photo: {
+      title: '하라주쿠 캔디 포토 상점',
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+    },
+    as_souvenir: {
+      title: '아사쿠사 에도 기념품 상점',
+      items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
+    },
+    ky_craft: {
+      title: '교토 기온 공예 상점',
       items: ['onigiri', 'kaifuku_yaku', 'matcha_elixir', 'taiyaki', 'dango', 'ramune', 'ocha', 'genki_drink', 'omamori']
     },
     os_market_shop: {

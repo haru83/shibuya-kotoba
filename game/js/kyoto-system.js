@@ -3890,7 +3890,9 @@
   // glbDraws (prims x mounts) counted in stats for the <=150 budget.
   const POLYFORK_VILLAGE_PROPS = Object.freeze([
       { file: 'pf_bamboo-clump', src: 'bamboo-grove-clump-7c747d', bytes: 170116, tris: 833, prims: 13, r: 1.0,
-        mounts: [{ x: -35, z: -31, scale: 1.1, rotY: 0.4 }, { x: -47, z: 38, scale: 1.1, rotY: 2.0 }] }
+        mounts: [{ x: -35, z: -31, scale: 1.1, rotY: 0.4 }, { x: -47, z: 38, scale: 1.1, rotY: 2.0 }] },
+      { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
+        mounts: [{ x: 5.3, z: -11, scale: 1, rotY: 1.57 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
@@ -4241,8 +4243,9 @@
     });
     portals.push(pFushimiDungeon);
 
-    // 5. Kyoto Kimono Rental Clothing Shop Counter (cycle 305 clothing shop category; 0 extra 3D meshes)
-    const openKyotoClothingShop = (shopCfg) => {
+    // 5. Kyoto physical shop counters (cycle 305 clothing; cycle 378
+    // food/item parity; 0 extra 3D meshes)
+    const openKyotoShop = (shopCfg) => {
       const openNow = () => {
         if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
           window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
@@ -4265,7 +4268,7 @@
         'world-marker interactive-marker shop-door-badge',
         `<span class="nb-name">👘 코토바 기모노 대여점 (교토)</span><span class="nb-title">옷가게 · 의상 & 코스튬</span>`
       ),
-      onInteract: () => openKyotoClothingShop({
+      onInteract: () => openKyotoShop({
         id: 'ky_kimono_shop',
         nameKo: '코토바 기모노 대여점 (교토)',
         nameJa: 'ことば呉服・着物処',
@@ -4278,6 +4281,40 @@
       if (window.KotobaGame && window.KotobaGame.triggerInteract) {
         window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: kimonoTarget });
       }
+    });
+
+    const kyShopDefs = [
+      {
+        id: 'ky_wagashi', x: -5.8, z: -8.5, jpLabel: '和菓子',
+        subLabel: '가모가와 화과자점 (화과자 주문)',
+        badge: '🍡 가모가와 화과자점 (교토)', badgeSub: '음식점 · 화과자 버프',
+        cfg: { id: 'ky_wagashi', nameKo: '가모가와 화과자점 (교토)', nameJa: '鴨川甘味処', icon: '🍡' }
+      },
+      {
+        id: 'ky_craft', x: 5.8, z: -8.5, jpLabel: '工芸・道具',
+        subLabel: '기온 공예·부채점 (아이템 상점)',
+        badge: '🪭 기온 공예·부채점 (교토)', badgeSub: '아이템 상점 · 구매·판매·제작',
+        cfg: { id: 'ky_craft', nameKo: '기온 공예·부채점 (교토)', nameJa: '祇園古道具・扇堂', icon: '🪭' }
+      }
+    ];
+    const kyShopTargets = kyShopDefs.map((sd) => {
+      const target = {
+        id: sd.id, x: sd.x, z: sd.z, r: 3.6,
+        jpLabel: sd.jpLabel, subLabel: sd.subLabel,
+        labelEl: makeLabel(
+          'world-marker interactive-marker shop-door-badge',
+          `<span class="nb-name">${sd.badge}</span><span class="nb-title">${sd.badgeSub}</span>`
+        ),
+        onInteract: () => openKyotoShop(sd.cfg)
+      };
+      target.labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'zone_interact', target });
+        }
+      });
+      return target;
     });
 
     // 5b. Hankyu/Keihan Osaka Ticket Kiosk interactable (Phase 4 unlock quest / fast travel)
@@ -4309,7 +4346,7 @@
         window.KotobaGame.triggerInteract({ kind: 'zone_interact', target: osakaKioskTarget });
       }
     });
-    shopInteractables = [kimonoTarget, osakaKioskTarget];
+    shopInteractables = [kimonoTarget, ...kyShopTargets, osakaKioskTarget];
 
     // 6. 15 Kyoto NPCs (instanced pool)
     buildKyotoNpcs(group, grad);
@@ -4568,7 +4605,7 @@
       }
     }
 
-    // 2b. Kimono clothing shop storefront counter
+    // 2b. Physical shop storefront counters (clothing/food/item/kiosk)
     for (const s of shopInteractables) {
       const d = Math.hypot(player.x - s.x, player.z - s.z);
       const sp = projectToScreen(new THREE.Vector3(s.x, 2.75, s.z));
@@ -4775,6 +4812,8 @@
         kimonoShop: { ...KIMONO_COUNTER_POS }
       },
       shops: KYOTO_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
+      foodShopIds: ['ky_wagashi'],
+      itemShopIds: ['ky_craft'],
       clothingShopIds: ['ky_kimono_shop'],
       dungeonImplemented: true,
       npcs: KYOTO_NPCS.map((n) => ({
