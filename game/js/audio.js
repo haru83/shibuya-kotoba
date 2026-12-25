@@ -1301,6 +1301,33 @@
     [523, 784, 1047, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*DIARY-COMPLETE-CORE-START*/
+  function diaryCompletePlan(grand, perfect) {
+    if (grand) return { scratches: 6, notes: 9, claps: 24, durationMs: 1800, grand: true };
+    if (perfect) return { scratches: 5, notes: 8, claps: 18, durationMs: 1550, grand: false };
+    return { scratches: 4, notes: 7, claps: 14, durationMs: 1350, grand: false };
+  }
+  /*DIARY-COMPLETE-CORE-END*/
+  // Cycle 477: first diary completion. Pencil scratches + page
+  // rustle + rising arpeggio + crowd applause.
+  function diaryCompleteSound(grand, perfect) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = diaryCompletePlan(grand, perfect);
+    for (let i = 0; i < plan.scratches; i++) {
+      noiseBurst(i * 80, 3200 + Math.random() * 1400, 0.05, 28 + Math.random() * 22);
+    }
+    noiseBurst(420, 1800, 0.12, 45);
+    const scale = [587, 740, 880, 1175, 1479, 1760, 2349, 2960, 3520];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.22, 'triangle', 0.11), 300 + i * 85);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 540 + (plan.durationMs - 660) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1697,6 +1724,8 @@
     silhouetteDiscovery: silhouetteDiscoverySound,
     _deckMilestonePlan: deckMilestonePlan,
     deckMilestone: deckMilestoneSound,
+    _diaryCompletePlan: diaryCompletePlan,
+    diaryComplete: diaryCompleteSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

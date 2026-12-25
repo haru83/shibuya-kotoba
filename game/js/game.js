@@ -5290,6 +5290,65 @@
     }
     spawnDeckMilestoneVfx(plan);
   }
+  /*DIARY-COMPLETE-VFX-CORE-START*/
+  function diaryCompleteVfxPlan(detail) {
+    const d = detail || {};
+    if (!d.firstCompletion) return { show: false, arrowRain: false, bursts: 0 };
+    const count = Math.floor(Number(d.completedCount) || 0);
+    const total = Math.floor(Number(d.totalDiaries) || 0);
+    const perfect = !!d.perfect;
+    const grand = (count > 0 && count % 25 === 0) || (total > 0 && count >= total);
+    return {
+      show: true, grand, perfect, completedCount: count,
+      color: grand ? '#e9b44c' : '#e0657f',
+      circleSize: grand ? 6.0 : 5.0,
+      roseSize: grand ? 1.9 : 1.5,
+      arrowRain: grand || perfect,
+      bursts: grand ? 4 : 3
+    };
+  }
+  /*DIARY-COMPLETE-VFX-CORE-END*/
+  // Cycle 477: first diary completion (300-diary core reading
+  // loop) passed with only reward feedback inside the encounter
+  // dialog, unlike codex-quiz completion (474). Rose circle +
+  // rose bursts, arrow rain on a perfect score, gold grand
+  // every 25th diary / full completion, pencil-and-page
+  // applause; queued until the dialog closes. Repeat reviews
+  // (+5 XP) never dispatch a celebration.
+  let pendingDiaryCompleteVfx = null;
+  function spawnDiaryCompleteVfx(plan) {
+    spawnMomentVfx(plan, 'diary-complete');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'diary-complete-' + i), i * 380);
+    }
+    if (Sound.diaryComplete) Sound.diaryComplete(plan.grand, plan.perfect);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '일기 완료!', 'crit');
+  }
+  function flushDiaryCompleteVfx() {
+    if (!pendingDiaryCompleteVfx) return;
+    const queued = pendingDiaryCompleteVfx;
+    pendingDiaryCompleteVfx = null;
+    spawnDiaryCompleteVfx(queued);
+  }
+  window.addEventListener('kotoba:diary-complete', (e) => {
+    const plan = diaryCompleteVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingDiaryCompleteVfx = plan;
+      if (dlg && !dlg.__diaryCompleteVfxHook) {
+        dlg.__diaryCompleteVfxHook = true;
+        dlg.addEventListener('close', flushDiaryCompleteVfx);
+      }
+      return;
+    }
+    spawnDiaryCompleteVfx(plan);
+  });
   /*CONSUMABLE-VFX-CORE-START*/
   function consumableVfxPlan(detail) {
     const d = detail || {};
@@ -9524,6 +9583,7 @@
     flushCodexQuizVfx();
     flushSilhouetteDiscoveryVfx();
     flushDeckMilestoneVfx();
+    flushDiaryCompleteVfx();
   }
 
   function openPhone(tab) {

@@ -2065,6 +2065,20 @@
               applyRewardFeedback(r, firstCompletion
                 ? `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`
                 : `일기 「${diary.titleKo}」 복습 완료 (+5 XP)`);
+              // Cycle 477: celebrate first completion only.
+              if (firstCompletion) {
+                window.dispatchEvent(new CustomEvent('kotoba:diary-complete', {
+                  detail: {
+                    firstCompletion: true,
+                    perfect: score === diary.quiz.length,
+                    completedCount: (Study.profile && Study.profile.completed
+                      && Study.profile.completed.diaries
+                      ? Study.profile.completed.diaries.length : 0),
+                    totalDiaries: (Study.db && Study.db.diaries
+                      ? Study.db.diaries.length : 0)
+                  }
+                }));
+              }
             }
           }
         });
