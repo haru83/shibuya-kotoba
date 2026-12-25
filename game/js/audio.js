@@ -1162,6 +1162,36 @@
     [784, 1175, 1568, 2349].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*OMIKUJI-DRAW-CORE-START*/
+  function omikujiDrawPlan(grand) {
+    return grand
+      ? { shakes: 5, bells: 6, notes: 9, claps: 20, durationMs: 1600, grand: true }
+      : { shakes: 4, bells: 4, notes: 7, claps: 12, durationMs: 1200, grand: false };
+  }
+  /*OMIKUJI-DRAW-CORE-END*/
+  // Cycle 470: omikuji waka-draw celebration. Paper-box shakes +
+  // suzu bells + bright arpeggio + crowd applause, grand for
+  // collection milestones. No asset.
+  function omikujiDrawSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = omikujiDrawPlan(grand);
+    for (let i = 0; i < plan.shakes; i++) {
+      noiseBurst(i * 110, 1800 + i * 260, 0.1, 55);
+    }
+    for (let i = 0; i < plan.bells; i++) {
+      setTimeout(() => tone(2093 + (i % 3) * 523, 2093 + (i % 3) * 523, 0.34, 'sine', 0.08), 260 + i * 130);
+    }
+    const scale = [659, 784, 988, 1175, 1568, 1976, 2349, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 340 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 420 + (plan.durationMs - 540) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*ARENA-CLEAR-CORE-START*/
   function arenaClearPlan(grand) {
     return grand
@@ -1492,6 +1522,8 @@
     postboxLetter: postboxLetterSound,
     _petFeedPlan: petFeedPlan,
     petFeed: petFeedSound,
+    _omikujiDrawPlan: omikujiDrawPlan,
+    omikujiDraw: omikujiDrawSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,

@@ -4998,6 +4998,67 @@
     spawnFloatingText(new THREE.Vector3(petPos.x, 2.3, petPos.z),
       '\ub9db\uc788\uac8c \uba39\uc5c8\uc5b4\uc694!', 'crit');
   }
+  /*OMIKUJI-DRAW-VFX-CORE-START*/
+  function omikujiDrawVfxPlan(detail) {
+    const d = detail || {};
+    if (!d.drawn || d.alreadyToday) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const collected = Math.max(0, Math.floor(Number(d.collectionCount) || 0));
+    const total = Math.max(0, Math.floor(Number(d.totalCount) || 0));
+    const complete = !!d.isNew && total > 0 && collected >= total;
+    const milestone = !!d.isNew && collected > 0 && collected % 10 === 0;
+    const grand = complete || milestone;
+    return {
+      show: true, isNew: !!d.isNew, collected, total, complete, milestone, grand,
+      color: grand ? '#e9b44c' : (d.isNew ? '#ff8fab' : '#c8b6e2'),
+      circleSize: grand ? 6.0 : (d.isNew ? 5.0 : 4.2),
+      roseSize: grand ? 1.9 : (d.isNew ? 1.5 : 1.25),
+      arrowRain: grand,
+      bursts: grand ? 4 : (d.isNew ? 3 : 2)
+    };
+  }
+  /*OMIKUJI-DRAW-VFX-CORE-END*/
+  // Cycle 470: the once-a-day Meiji Jingu omikuji waka draw was a
+  // reward blip inside the shrine dialog, unlike the daily postbox
+  // letter (468). Sakura circle + rose, new waka stronger, every-10
+  // and 30/30 completion grand gold + arrow rain, suzu-bell applause,
+  // haptic, floating label; queued until the shrine dialog closes.
+  // The already-today path stays quiet.
+  let pendingOmikujiDrawVfx = null;
+  function spawnOmikujiDrawVfx(plan) {
+    spawnMomentVfx(plan, 'omikuji-draw');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'omikuji-draw-' + i), i * 380);
+    }
+    if (Sound.omikujiDraw) Sound.omikujiDraw(plan.grand);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '\uc624\ub298\uc758 \uc640\uce74!', 'crit');
+  }
+  function flushOmikujiDrawVfx() {
+    if (!pendingOmikujiDrawVfx) return;
+    const queued = pendingOmikujiDrawVfx;
+    pendingOmikujiDrawVfx = null;
+    spawnOmikujiDrawVfx(queued);
+  }
+  window.addEventListener('kotoba:omikuji-draw', (e) => {
+    const plan = omikujiDrawVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingOmikujiDrawVfx = plan;
+      if (dlg && !dlg.__omikujiDrawVfxHook) {
+        dlg.__omikujiDrawVfxHook = true;
+        dlg.addEventListener('close', flushOmikujiDrawVfx);
+      }
+      return;
+    }
+    spawnOmikujiDrawVfx(plan);
+  });
   /*ARENA-CLEAR-VFX-CORE-START*/
   function arenaClearVfxPlan(detail) {
     const d = detail || {};

@@ -2834,7 +2834,17 @@
         drawBtn.addEventListener('click', () => {
           const res = drawOmikuji();
           lastDrawRes = res;
-          if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
+          // Cycle 470: celebrate the actual daily draw (queued VFX +
+          // applause on dialog close); already-today stays quiet.
+          window.dispatchEvent(new CustomEvent('kotoba:omikuji-draw', {
+            detail: {
+              drawn: true,
+              alreadyToday: !!res.alreadyToday,
+              isNew: !!res.isNew,
+              collectionCount: res.collectionCount,
+              totalCount: res.totalCount
+            }
+          }));
           if (res.waka) {
             speakJapanese(res.waka.reading.replace(/\n/g, '、'), getWakaAudioPath(res.waka));
           }
