@@ -15,7 +15,7 @@ const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
 for (const token of ['function katanaArtHtml', 'data-shop-sel', 'shopSelId',
   'aria-label="카타나 슬롯"', 'aria-label="구매 슬롯"',
   'aria-label="판매 슬롯"', 'aria-label="제작 슬롯"',
-  'shop-gear-art', 'btn-shop-forge-w', 'btn-shop-buy-pot',
+  'btn-shop-forge-w', 'btn-shop-buy-pot',
   'btn-shop-sell', 'btn-craft-recipe']) {
   assert.ok(ui.includes(token), `shop slot token: ${token}`);
 }
@@ -30,5 +30,6 @@ for (const gone of ['도장 대장간에서 재료와 엔으로 카타나를 제
 // Selection resets when switching sub-tabs, wired on click.
 assert.ok(ui.includes('shopSelId = null;'), 'selection reset on sub-tab');
 assert.ok(ui.includes("querySelectorAll('[data-shop-sel]')"), 'slot click wiring');
-assert.ok(css.includes('.shop-gear-art'), 'shop gear art CSS');
+// Cycle 496: gear cards became slots; dead card CSS removed.
+assert.ok(!css.includes('.shop-gear-art'), 'shop gear card CSS removed');
 console.log('test-shop-slot-grid: PASS');

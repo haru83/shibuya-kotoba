@@ -6733,6 +6733,49 @@
           <div class="rpg-stat-chip"><span>레벨</span><strong>LV.${p.level || 1}</strong></div>
         </div>`;
 
+      // Cycle 496 (UI overhaul stage 6): clothing / costume / weapon-skin
+      // shop surfaces join the bag slot grammar — circular slots with
+      // art only, one detail panel for the selection. Action buttons
+      // keep their existing classes/handlers.
+      function shopGearActionHtml(it, gear) {
+        const owned = gear.owned.includes(it.id);
+        const equipped = gear.equipped[it.slot] === it.id;
+        if (owned) {
+          return `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-gear-act="equip" data-id="${it.id}">${equipped ? '착용 중 · 해제' : '착용하기'}</button>`;
+        }
+        if (it.acquire.type === 'premium') {
+          return `<button type="button" class="shop-btn locked" disabled>💎 유료 · 준비 중${it.price && it.price.krw ? ` (₩${it.price.krw.toLocaleString()})` : ''}</button>`;
+        }
+        if (it.acquire.level && p.level < it.acquire.level) {
+          return `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
+        }
+        if (it.acquire.type === 'yen') {
+          return `<button type="button" class="shop-btn buy-yen" data-shop-gear-act="buy" data-id="${it.id}" ${yenNow < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${yenNow < it.acquire.yen ? ' 부족' : ''}</button>`;
+        }
+        return `<button type="button" class="shop-btn buy" data-shop-gear-act="buy" data-id="${it.id}" ${stampsNow < it.acquire.stamps ? 'disabled' : ''}>${ico('paw')} ${it.acquire.stamps}${stampsNow < it.acquire.stamps ? ' 부족' : ''}</button>`;
+      }
+      function shopGearGridHtml(items, gear, ariaLabel, metaOf) {
+        const Gear = window.KotobaAvatarGear;
+        const sel = items.find((it) => it.id === shopSelId)
+          || items.find((it) => gear.equipped[it.slot] === it.id) || items[0] || null;
+        if (!sel) return '<div class="rpg-card"><span class="card-ex">표시할 상품이 없어요.</span></div>';
+        const slots = items.map((it) => {
+          const owned = gear.owned.includes(it.id);
+          const equipped = gear.equipped[it.slot] === it.id;
+          const rar = Gear.RARITIES[it.rarity];
+          const locked = !owned && it.acquire.level && p.level < it.acquire.level;
+          return `<button type="button" class="bag-slot gear-item-slot shop-slot ${it.id === sel.id ? 'selected' : ''} ${owned ? '' : 'slot-unowned'} ${locked ? 'slot-locked' : ''}" data-shop-sel="${it.id}" style="--rar:${rar.color}" aria-pressed="${it.id === sel.id}" aria-label="${Study.escapeHtml(it.name)} ${rar.label}${equipped ? ' 착용 중' : owned ? ' 보유 중' : ' 미보유 중'}">${gearArtHtml(it)}${equipped ? '<span class="slot-badge slot-badge-on">✓</span>' : it.acquire.type === 'premium' ? '<span class="slot-badge">💎</span>' : locked ? `<span class="slot-badge">Lv.${it.acquire.level}</span>` : ''}</button>`;
+        }).join('');
+        const empty = Math.max(0, Math.ceil(Math.max(items.length, 10) / 5) * 5 - items.length);
+        const rar = Gear.RARITIES[sel.rarity];
+        const meta = metaOf ? metaOf(sel) : '';
+        const detail = `<div class="bag-detail"><div class="bag-detail-art">${gearArtHtml(sel, 'item-art-lg')}</div><div class="bag-detail-main">
+          <div class="bag-detail-name"><strong>${Study.escapeHtml(sel.name)}</strong><span class="gear-rarity" style="color:${rar.color}">${meta ? Study.escapeHtml(meta) + ' · ' : ''}${rar.label}${sel.acquire.type === 'premium' ? ' · 유료' : ''}</span></div>
+          <div class="bag-detail-actions">${shopGearActionHtml(sel, gear)}</div>
+        </div></div>`;
+        return `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="${ariaLabel}">${slots}${'<span class="bag-slot bag-slot-empty" aria-hidden="true"></span>'.repeat(empty)}</div><div class="bag-selected-label">${Study.escapeHtml(sel.name)}</div>${detail}</div>`;
+      }
+
       if (primaryCat === 'clothing') {
         const Gear = window.KotobaAvatarGear || null;
         const activeChar = Study.getActiveCharacter ? Study.getActiveCharacter() : { id: 'shiba', name: '시바견' };
@@ -6751,29 +6794,8 @@
             ${clothSlots.map((s) => `<button type="button" class="cat-chip shop-slot-chip ${clothingAvatarSlot === s.id ? 'active' : ''}" data-slot="${s.id}">${s.icon} ${Study.escapeHtml(s.label)}</button>`).join('')}
           </div>`;
           const visible = Gear.ITEMS.filter((it) => it.slot !== 'weapon' && (clothingAvatarSlot === 'all' || it.slot === clothingAvatarSlot));
-          const cards = visible.map((it) => {
-            const owned = gear.owned.includes(it.id);
-            const equipped = gear.equipped[it.slot] === it.id;
-            const rar = Gear.RARITIES[it.rarity];
-            let action;
-            if (owned) {
-              action = `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-gear-act="equip" data-id="${it.id}">${equipped ? '착용 중 · 해제' : '착용하기'}</button>`;
-            } else if (it.acquire.type === 'premium') {
-              action = `<button type="button" class="shop-btn locked" disabled>💎 유료 · 준비 중${it.price && it.price.krw ? ` (₩${it.price.krw.toLocaleString()})` : ''}</button>`;
-            } else if (it.acquire.level && p.level < it.acquire.level) {
-              action = `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
-            } else if (it.acquire.type === 'yen') {
-              action = `<button type="button" class="shop-btn buy-yen" data-shop-gear-act="buy" data-id="${it.id}" ${yenNow < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${yenNow < it.acquire.yen ? ' 부족' : ''}</button>`;
-            } else {
-              action = `<button type="button" class="shop-btn buy" data-shop-gear-act="buy" data-id="${it.id}" ${stampsNow < it.acquire.stamps ? 'disabled' : ''}>${ico('paw')} ${it.acquire.stamps}${stampsNow < it.acquire.stamps ? ' 부족' : ''}</button>`;
-            }
-            const slotMeta = clothSlots.find((s) => s.id === it.slot);
-            return `<div class="shop-item gear-item ${equipped ? 'equipped' : ''}" style="--rar:${rar.color}"><div class="shop-item-top"><span class="gear-item-icon shop-gear-art">${gearArtHtml(it)}</span><div class="shop-meta"><strong>${Study.escapeHtml(it.name)}</strong><span class="gear-rarity">${slotMeta ? Study.escapeHtml(slotMeta.label) + ' · ' : ''}${rar.label}${it.acquire.type === 'premium' ? ' · 유료' : ''}</span></div></div>${action}</div>`;
-          }).join('');
-          contentHtml = `
-            <div class="rpg-card"><span class="card-ex">옷가게에서 주인공 의상을 구매하고 바로 착용할 수 있어요. 무기 외형 스킨은 무기 가게(코토바 도장)에서 구매할 수 있어요.</span></div>
-            ${slotChips}
-            <div class="shop-grid gear-grid">${cards}</div>`;
+          contentHtml = slotChips + shopGearGridHtml(visible, gear, '주인공 의상 슬롯',
+            (it) => { const m = clothSlots.find((x) => x.id === it.slot); return m ? m.label : ''; });
         } else {
           const equippedIds = Study.getEquippedCostumeIds
             ? Study.getEquippedCostumeIds()
@@ -6789,38 +6811,36 @@
           </div>`;
           const wardrobe = (Study.db && Study.db.wardrobe) || [];
           const visible = wardrobe.filter((it) => clothingCostumeSlot === 'all' || it.slot === clothingCostumeSlot);
-          const cards = visible.map((it) => {
-            const owned = p.wardrobe.owned.includes(it.id);
-            const equipped = equippedIds.includes(it.id);
-            const locked = p.level < it.requiredLevel && !owned;
-            const canStamp = !owned && !locked && stampsNow >= it.stampCost;
-            const canYen = !owned && !locked && yenNow >= it.yenCost;
-            const thumbSrc = Study.getItemMascotSrc ? Study.getItemMascotSrc(it.id, activeChar.id) : it.mascot;
-            return `
-              <div class="shop-item ${equipped ? 'equipped' : ''} ${it.isRare ? 'rare' : ''}">
-                <div class="shop-item-top">
-                  <img src="${thumbSrc}" alt="${Study.escapeHtml(it.name)}" class="shop-thumb" style="width:38px;height:38px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.08);flex-shrink:0;">
-                  <div class="shop-meta">
-                    <strong>${Study.escapeHtml(it.name)} ${it.isRare ? ico('star', 'ico-gold') : ''}</strong>
-                    <span>Lv.${it.requiredLevel} / ${SLOT_LABELS[it.slot] || it.slot} 슬롯</span>
-                    ${bonusById[it.id] ? `<span class="shop-item-bonus">${Study.escapeHtml(bonusById[it.id])}</span>` : ''}
-                  </div>
-                </div>
-                ${owned
-                  ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-costume-act="equip" data-id="${it.id}">${equipped ? `착용 중 ${ico('check')}` : '착용하기'}</button>`
-                  : locked
-                    ? `<button type="button" class="shop-btn locked" disabled>LV.${it.requiredLevel} 해금</button>`
-                    : `<div class="shop-buy-row">
-                        <button type="button" class="shop-btn buy" data-shop-costume-act="buy-stamp" data-id="${it.id}" ${canStamp ? '' : 'disabled'}>${ico('paw')} ${it.stampCost}${canStamp ? '' : ' 부족'}</button>
-                        <button type="button" class="shop-btn buy-yen" data-shop-costume-act="buy-yen" data-id="${it.id}" ${canYen ? '' : 'disabled'}>¥${(it.yenCost / 1000)}k${canYen ? '' : ' 부족'}</button>
-                      </div>`
-                }
-              </div>`;
-          }).join('');
-          contentHtml = `
-            <div class="rpg-card"><span class="card-ex">펫 코스튬을 스탬프나 엔으로 구매하고 바로 착용할 수 있어요.</span></div>
-            ${slotChips}
-            <div class="shop-grid">${cards}</div>`;
+          const sel = visible.find((it) => it.id === shopSelId)
+            || visible.find((it) => equippedIds.includes(it.id)) || visible[0] || null;
+          if (!sel) {
+            contentHtml = slotChips + '<div class="rpg-card"><span class="card-ex">표시할 상품이 없어요.</span></div>';
+          } else {
+            const slots = visible.map((it) => {
+              const owned = p.wardrobe.owned.includes(it.id);
+              const equipped = equippedIds.includes(it.id);
+              const locked = p.level < it.requiredLevel && !owned;
+              const thumbSrc = Study.getItemMascotSrc ? Study.getItemMascotSrc(it.id, activeChar.id) : it.mascot;
+              return `<button type="button" class="bag-slot costume-slot shop-slot ${it.id === sel.id ? 'selected' : ''} ${owned ? '' : 'slot-unowned'} ${locked ? 'slot-locked' : ''}" data-shop-sel="${it.id}" aria-pressed="${it.id === sel.id}" aria-label="${Study.escapeHtml(it.name)}${equipped ? ' 착용 중' : owned ? ' 보유 중' : locked ? ` Lv.${it.requiredLevel} 해금` : ' 미보유 중'}"><img src="${thumbSrc}" alt="" class="slot-img">${equipped ? '<span class="slot-badge slot-badge-on">✓</span>' : locked ? `<span class="slot-badge">Lv.${it.requiredLevel}</span>` : it.isRare ? '<span class="slot-badge slot-badge-rare">★</span>' : ''}</button>`;
+            }).join('');
+            const empty = Math.max(0, Math.ceil(Math.max(visible.length, 10) / 5) * 5 - visible.length);
+            const owned = p.wardrobe.owned.includes(sel.id);
+            const equipped = equippedIds.includes(sel.id);
+            const locked = p.level < sel.requiredLevel && !owned;
+            const canStamp = !owned && !locked && stampsNow >= sel.stampCost;
+            const canYen = !owned && !locked && yenNow >= sel.yenCost;
+            const thumbSrc = Study.getItemMascotSrc ? Study.getItemMascotSrc(sel.id, activeChar.id) : sel.mascot;
+            const detail = `<div class="bag-detail"><div class="bag-detail-art"><img src="${thumbSrc}" alt="" class="slot-img"></div><div class="bag-detail-main">
+              <div class="bag-detail-name"><strong>${Study.escapeHtml(sel.name)}</strong><span>${SLOT_LABELS[sel.slot] || sel.slot} 슬롯 · Lv.${sel.requiredLevel}${sel.isRare ? ' · ★ 레어' : ''}</span></div>
+              ${bonusById[sel.id] ? `<p class="bag-detail-desc shop-item-bonus">${Study.escapeHtml(bonusById[sel.id])}</p>` : ''}
+              <div class="bag-detail-actions">${owned
+                ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-costume-act="equip" data-id="${sel.id}">${equipped ? `착용 중 ${ico('check')}` : '착용하기'}</button>`
+                : locked
+                  ? `<button type="button" class="shop-btn locked" disabled>LV.${sel.requiredLevel} 해금</button>`
+                  : `<button type="button" class="shop-btn buy" data-shop-costume-act="buy-stamp" data-id="${sel.id}" ${canStamp ? '' : 'disabled'}>${ico('paw')} ${sel.stampCost}${canStamp ? '' : ' 부족'}</button><button type="button" class="shop-btn buy-yen" data-shop-costume-act="buy-yen" data-id="${sel.id}" ${canYen ? '' : 'disabled'}>¥${(sel.yenCost / 1000)}k${canYen ? '' : ' 부족'}</button>`}</div>
+            </div></div>`;
+            contentHtml = slotChips + `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="펫 코스튬 슬롯">${slots}${'<span class="bag-slot bag-slot-empty" aria-hidden="true"></span>'.repeat(empty)}</div><div class="bag-selected-label">${Study.escapeHtml(sel.name)}</div>${detail}</div>`;
+          }
         }
         return walletBar + subBar + contentHtml;
       }
@@ -6873,25 +6893,7 @@
         } else if (Gear && Study.getAvatarGear) {
           const gear = Study.getAvatarGear();
           const weaponSkins = Gear.ITEMS.filter((it) => it.slot === 'weapon');
-          const cards = weaponSkins.map((it) => {
-            const owned = gear.owned.includes(it.id);
-            const equipped = gear.equipped[it.slot] === it.id;
-            const rar = Gear.RARITIES[it.rarity];
-            let action;
-            if (owned) {
-              action = `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-gear-act="equip" data-id="${it.id}">${equipped ? '착용 중 · 해제' : '착용하기'}</button>`;
-            } else if (it.acquire.type === 'premium') {
-              action = `<button type="button" class="shop-btn locked" disabled>💎 유료 · 준비 중${it.price && it.price.krw ? ` (₩${it.price.krw.toLocaleString()})` : ''}</button>`;
-            } else if (it.acquire.level && p.level < it.acquire.level) {
-              action = `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
-            } else if (it.acquire.type === 'yen') {
-              action = `<button type="button" class="shop-btn buy-yen" data-shop-gear-act="buy" data-id="${it.id}" ${yenNow < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${yenNow < it.acquire.yen ? ' 부족' : ''}</button>`;
-            } else {
-              action = `<button type="button" class="shop-btn buy" data-shop-gear-act="buy" data-id="${it.id}" ${stampsNow < it.acquire.stamps ? 'disabled' : ''}>${ico('paw')} ${it.acquire.stamps}${stampsNow < it.acquire.stamps ? ' 부족' : ''}</button>`;
-            }
-            return `<div class="shop-item gear-item ${equipped ? 'equipped' : ''}" style="--rar:${rar.color}"><div class="shop-item-top"><span class="gear-item-icon shop-gear-art">${gearArtHtml(it)}</span><div class="shop-meta"><strong>${Study.escapeHtml(it.name)}</strong><span class="gear-rarity">${rar.label}${it.acquire.type === 'premium' ? ' · 유료' : ''}</span></div></div>${action}</div>`;
-          }).join('');
-          contentHtml = `<div class="rpg-card"><span class="card-ex">무기 외형 스킨을 구매하고 장착할 수 있어요. 💎 유료 아이템은 준비 중이에요.</span></div><div class="shop-grid gear-grid">${cards}</div>`;
+          contentHtml = shopGearGridHtml(weaponSkins, gear, '무기 스킨 슬롯', null);
         }
         return walletBar + subBar + contentHtml;
       }
@@ -7022,10 +7024,10 @@
           b.addEventListener('click', () => { shopSelId = b.dataset.shopSel; Sound.ui(); render(); });
         });
         rpgDialogBody.querySelectorAll('.shop-slot-chip').forEach((b) => {
-          b.addEventListener('click', () => { clothingAvatarSlot = b.dataset.slot || 'all'; Sound.ui(); render(); });
+          b.addEventListener('click', () => { clothingAvatarSlot = b.dataset.slot || 'all'; shopSelId = null; Sound.ui(); render(); });
         });
         rpgDialogBody.querySelectorAll('.shop-costume-slot-chip').forEach((b) => {
-          b.addEventListener('click', () => { clothingCostumeSlot = b.dataset.slot || 'all'; Sound.ui(); render(); });
+          b.addEventListener('click', () => { clothingCostumeSlot = b.dataset.slot || 'all'; shopSelId = null; Sound.ui(); render(); });
         });
         rpgDialogBody.querySelectorAll('[data-shop-gear-act]').forEach((b) => {
           b.addEventListener('click', () => {
