@@ -12713,12 +12713,18 @@
         savePanelHome = null;
       }).observe(panel, { attributes: true, attributeFilter: ['class'] });
     }
+    // Cycle 516: save section is a fold now; import flows open it
+    // so the confirm button and status line are visible.
+    const saveSection = document.getElementById('controls-save-section');
+    if (saveSection) saveSection.open = true;
     if (panel.classList.contains('hidden')) {
       panel.classList.remove('hidden');
       if (typeof renderSaveGuide === 'function') renderSaveGuide();
     }
   }
   function revealSaveImportStatus(btn) {
+    const saveSection = document.getElementById('controls-save-section');
+    if (saveSection) saveSection.open = true;
     const statusEl = document.getElementById('save-transfer-status');
     if (btn) btn.focus({ preventScroll: true });
     const panel = document.getElementById('controls-panel');

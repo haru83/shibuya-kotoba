@@ -27,31 +27,31 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
   <script type="importmap">{"imports":{"three":"./js/lib/three-shim.js"}}</script>
-  <link rel="stylesheet" href="css/style.css?v=c530">
-  <script defer src="js/lib/three.min.js?v=c530"></script>
-  <script defer src="js/locales/en.js?v=c530"></script>
-  <script defer src="js/i18n.js?v=c530"></script>
-  <script defer src="js/data.js?v=c530"></script>
-  <script defer src="js/zone-registry.js?v=c530"></script>
-  <script defer src="js/voice-manifest.js?v=c530"></script>
-  <script defer src="js/audio.js?v=c530"></script>
-  <script defer src="js/save-sync.js?v=c530"></script>
-  <script defer src="js/avatar-gear.js?v=c530"></script>
-  <script defer src="js/study-engine.js?v=c530"></script>
+  <link rel="stylesheet" href="css/style.css?v=c531">
+  <script defer src="js/lib/three.min.js?v=c531"></script>
+  <script defer src="js/locales/en.js?v=c531"></script>
+  <script defer src="js/i18n.js?v=c531"></script>
+  <script defer src="js/data.js?v=c531"></script>
+  <script defer src="js/zone-registry.js?v=c531"></script>
+  <script defer src="js/voice-manifest.js?v=c531"></script>
+  <script defer src="js/audio.js?v=c531"></script>
+  <script defer src="js/save-sync.js?v=c531"></script>
+  <script defer src="js/avatar-gear.js?v=c531"></script>
+  <script defer src="js/study-engine.js?v=c531"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c530"></script>
-  <script defer src="js/asset-loader.js?v=c530"></script>
-  <script defer src="js/shibuya-map.js?v=c530"></script>
-  <script defer src="js/shibuya-props.js?v=c530"></script>
-  <script defer src="js/npc-system.js?v=c530"></script>
-  <script defer src="js/game.js?v=c530"></script>
-  <script defer src="js/multiplayer-config.js?v=c530"></script>
-  <script defer src="js/multiplayer.js?v=c530"></script>
-  <script defer src="js/diary-feed.js?v=c530"></script>
-  <script defer src="js/board.js?v=c530"></script>
-  <script defer src="js/boot-loader.js?v=c530"></script>
-  <script defer src="js/pwa-install.js?v=c530"></script>
-  <script defer src="js/daily-share.js?v=c530"></script>
+  <script defer src="js/toon.js?v=c531"></script>
+  <script defer src="js/asset-loader.js?v=c531"></script>
+  <script defer src="js/shibuya-map.js?v=c531"></script>
+  <script defer src="js/shibuya-props.js?v=c531"></script>
+  <script defer src="js/npc-system.js?v=c531"></script>
+  <script defer src="js/game.js?v=c531"></script>
+  <script defer src="js/multiplayer-config.js?v=c531"></script>
+  <script defer src="js/multiplayer.js?v=c531"></script>
+  <script defer src="js/diary-feed.js?v=c531"></script>
+  <script defer src="js/board.js?v=c531"></script>
+  <script defer src="js/boot-loader.js?v=c531"></script>
+  <script defer src="js/pwa-install.js?v=c531"></script>
+  <script defer src="js/daily-share.js?v=c531"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -266,7 +266,7 @@
               <input id="voice-rate" type="range" min="0.6" max="1.25" step="0.05" value="1" aria-label="음성 속도">
             </label>
             <div class="controls-hint">조이스틱 끝까지 밀면 스프린트 · 두 손가락 핀치로 카메라 거리 조절</div>
-            <div class="controls-title">조작 안내</div>
+            <details class="controls-section" id="controls-guide-section"><summary class="controls-section-summary"><span>조작 안내</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
             <div class="controls-guide">
               <div class="controls-subtitle">터치</div>
               <div class="controls-hint controls-guide-row"><strong>왼쪽 조이스틱</strong> 이동 · 끝까지 밀면 스프린트</div>
@@ -286,8 +286,8 @@
               <div class="controls-hint controls-guide-row"><strong>A</strong> 상호작용/점프 · <strong>X · RT</strong> 공격 · <strong>B · RB</strong> 대시 · <strong>Y</strong> 펫 명령</div>
               <div class="controls-hint controls-guide-row"><strong>LB</strong> 오의 영창 · <strong>LT</strong> 회복 포션 · <strong>Start</strong> 코토바 노트 · <strong>방향키</strong> 패링·영창 선택</div>
               <div class="controls-hint controls-guide-row">창이 열리면 <strong>방향키·왼쪽 스틱</strong> 선택 이동 · <strong>A</strong> 결정 · <strong>B</strong> 뒤로</div>
-            </div>
-            <div class="controls-title">저장 데이터</div>
+            </div></details>
+            <details class="controls-section" id="controls-save-section"><summary class="controls-section-summary"><span>저장 데이터</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
             <div class="controls-hint">진행 기록은 이 기기 브라우저에만 저장돼요. 기기를 바꾸거나 캐시를 지우기 전에 내보내 두세요.</div>
             <div id="save-guide" class="controls-guide"></div>
             <button id="btn-save-export" class="controls-toggle" type="button">저장 파일 내보내기</button>
@@ -299,13 +299,14 @@
             <button id="btn-save-restore" class="controls-toggle hidden" type="button">가져오기 전 기록으로 복원</button>
             <div id="save-restore-info" class="controls-hint"></div>
             <div id="save-transfer-status" class="controls-hint" role="status" aria-live="polite"></div>
+            </details>
             <button id="btn-controls-reset" class="controls-reset" type="button">기본값으로</button>
-            <div class="controls-title">정보</div>
+            <details class="controls-section" id="controls-info-section"><summary class="controls-section-summary"><span>정보</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
             <div class="controls-hint" id="app-version-line">시부야 코토바</div>
             <div class="controls-hint controls-credits">© 2026 haru83. All rights reserved.</div>
             <div class="controls-hint controls-credits">지도 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors (ODbL)</div>
             <div class="controls-hint controls-credits">3D 엔진 Three.js (MIT) · 멀티플레이어 Supabase</div>
-            <div class="controls-hint controls-credits">일부 3D 소품 <a href="https://polyfork.dev" target="_blank" rel="noopener noreferrer">Polyfork</a> (CC BY 4.0)</div>
+            <div class="controls-hint controls-credits">일부 3D 소품 <a href="https://polyfork.dev" target="_blank" rel="noopener noreferrer">Polyfork</a> (CC BY 4.0)</div></details>
           </div>
           <button type="button" class="quest-pill quest-pill-btn" id="hud-quest" title="RPG 퀘스트 · 가방 · 대장간 열기">
             <span class="q-dot"></span>
