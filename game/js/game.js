@@ -3708,6 +3708,48 @@
     spawnAchievementVfx(achievementVfxPlan(e && e.detail, state.mode));
   });
 
+  // Cycle 386: landmark stamp VFX. First collection and daily revisit
+  // photos only had legacy ring/particles, while other celebration
+  // moments use vendored low-load 00GameDevs modules. Milestones and
+  // completing the rally get arrow rain; already-today stays quiet.
+  function stampVfxPlan(res) {
+    const r = res || {};
+    const count = Math.max(0, Math.floor(Number(r.count) || 0));
+    const total = Math.max(0, Math.floor(Number(r.total) || 0));
+    const complete = !!r.first && total > 0 && count >= total;
+    const milestone = !!r.first && !!r.milestone;
+    return {
+      show: !!r.ok && (!!r.first || (!!r.repeat && !r.alreadyToday)),
+      first: !!r.first,
+      complete,
+      milestone,
+      color: complete || milestone ? '#e9b44c' : (r.first ? '#ff8fab' : '#7fd08c'),
+      circleSize: complete ? 4.2 : (milestone ? 3.8 : (r.first ? 3.3 : 2.7)),
+      roseSize: complete ? 1.3 : (r.first ? 1.05 : 0.8),
+      arrowRain: complete || milestone
+    };
+  }
+  function spawnStampVfx(plan, spot) {
+    if (!plan || !plan.show || !spot) return;
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== 'landmark-stamp') continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: 1.0 },
+      (g) => g.position.set(spot.x, 0.07, spot.z), 'landmark-stamp');
+    spawnVfx('watercolor-rose',
+      { color: plan.color, size: plan.roseSize, speed: 1 },
+      (g) => g.position.set(spot.x, 0.4, spot.z), 'landmark-stamp');
+    if (plan.arrowRain) {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(spot.x, 0.1, spot.z), 'landmark-stamp');
+    }
+  }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -8615,6 +8657,7 @@
       const spot = it.spot;
       const Rpg = window.KotobaRpg;
       const res = Rpg && Rpg.collectStamp ? Rpg.collectStamp(spot) : null;
+      spawnStampVfx(stampVfxPlan(res), spot);
       if (res && res.first) {
         Sound.levelUp();
         spawnShockRing(new THREE.Vector3(state.player.x, 0.4, state.player.z), 0xe9b44c, 6.0);
@@ -12006,6 +12049,7 @@
     _elevatorChoicePlan: elevatorChoicePlan,
     _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
     _achievementVfxPlan: achievementVfxPlan,
+    _stampVfxPlan: stampVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
