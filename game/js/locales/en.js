@@ -5729,6 +5729,8 @@ window.KotobaLocales.en = {
 "학습 항목 북마크": "Bookmark study items",
 "학습한 날로 기록돼 연속 학습 기록에도 반영돼요.": "Counted as a study day and added to your study streak.",
 "학습한 날만 연속으로 셉니다": "Only days you studied count toward the streak",
+"학습일은 새벽 4시에 바뀝니다": "The study day rolls over at 4 AM",
+"자정 넘어 새벽 4시 전까지의 학습은 전날 기록으로 이어져요": "Studying after midnight until 4 AM still counts as the previous day",
 "학식에서 싸고 맛있는 카레를 먹었습니다.": "I ate cheap, delicious curry at the student cafeteria.",
 "학점 (이수 학점)": "credits (earned credits)",
 "한 문장의 용기": "Courage of One Sentence",

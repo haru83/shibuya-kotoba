@@ -1397,6 +1397,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 352 due-day start checked');
 }
 
+// Cycle 353: streak study day 04:00 KST rollover aligned with due day (G10).
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const token of ['function studyDayStartMs', 'function studyDayStr',
+    'const todayStr = studyDayStr(new Date());', '학습일은 새벽 4시에 바뀝니다']) {
+    if (!study.includes(token)) fatal.push(`study-engine.js: cycle 353 streak-day missing: ${token}`);
+  }
+  const readers = (study.match(/const today = studyDayStr\(now \|\| new Date\(\)\);\n    const last = profile\.lastStudyDate/g) || []).length;
+  if (readers !== 2) fatal.push(`study-engine.js: cycle 353 streak readers ${readers} != 2`);
+  console.log('cycle 353 streak-day rollover checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

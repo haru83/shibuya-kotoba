@@ -1463,12 +1463,29 @@
     const kstDay = Math.floor((t + 9 * 3600000) / 86400000);
     return kstDay * 86400000 + DUE_DAY_START_HOUR_KST * 3600000 - 9 * 3600000;
   }
+  // Cycle 353 (G10): the streak study day uses the same 04:00 KST
+  // rollover as due cards. Studying 23:30 -> 00:30 used to count as
+  // two streak days in one hour (midnight boundary), while the due
+  // queue still treated it as one day. Now 00:00-03:59 belongs to
+  // the previous study day everywhere the streak is read or written.
+  function studyDayStartMs(nowMs) {
+    const t = Number(nowMs);
+    if (!Number.isFinite(t)) return NaN;
+    const start = dueDayStartMs(t);
+    return t < start ? start - 86400000 : start;
+  }
   function cardDueMs(card) {
     const next = cardNextReviewMs(card);
     if (!Number.isFinite(next) || cardStateOf(card) !== 'review') return next;
     return Math.min(next, dueDayStartMs(next));
   }
   /*DUE-DAY-CORE-END*/
+  function studyDayStr(date) {
+    const d = date || new Date();
+    const ms = d && typeof d.getTime === 'function' ? d.getTime() : NaN;
+    if (!Number.isFinite(ms)) return toDateStr(d);
+    return toDateStr(new Date(studyDayStartMs(ms) + 3600000));
+  }
   // Exact-variant deck lookup for an entry object. Exact identity key
   // first; otherwise a unique compatible card (legacy sense-less /
   // reading-less card), preferring an exact meaning match when
@@ -3364,7 +3381,7 @@
   // weakness focus waiting for them. Due is counted directly from the
   // deck — getDueReviews() would promote new cards as a side effect.
   function getReturnSummary(now) {
-    const today = toDateStr(now || new Date());
+    const today = studyDayStr(now || new Date());
     const last = profile.lastStudyDate || null;
     const daysAway = last ? diffDateStr(last, today) : null;
     const stats = deckReviewStats(now || new Date());
@@ -3413,7 +3430,7 @@
   const STREAK_REPAIR_MIN_DAYS = 3;
   const STREAK_REPAIR_NEEDED = 5;
   function getStreakGuide(now) {
-    const today = toDateStr(now || new Date());
+    const today = studyDayStr(now || new Date());
     const last = profile.lastStudyDate || null;
     const daysAway = last ? diffDateStr(last, today) : null;
     const broken = profile.brokenStreak
@@ -3442,6 +3459,7 @@
       broken,
       rules: [
         { kind: 'count', label: '학습한 날만 연속으로 셉니다', note: '퀴즈 · 레슨 · 복습 · 작문 보상 (전투·수령만으로는 유지 안 됨)' },
+        { kind: 'rollover', label: '학습일은 새벽 4시에 바뀝니다', note: '자정 넘어 새벽 4시 전까지의 학습은 전날 기록으로 이어져요' },
         { kind: 'freeze', label: '보호권은 하루 쉰 날을 자동으로 메웁니다', note: `이틀 만에 학습하면 1개 자동 사용 · 스탬프 ${STREAK_FREEZE_COST}개로 구매` },
         { kind: 'repair', label: `${STREAK_REPAIR_MIN_DAYS}일 이상 기록이 끊기면 복구 퀘스트`, note: `복습 보상 ${STREAK_REPAIR_NEEDED}회로 끊기기 전 기록 +1일로 복구` },
         { kind: 'reset', label: `${STREAK_REPAIR_MIN_DAYS}일 미만 기록은 끊기면 1일부터`, note: '보호권이 있으면 하루 쉰 날까지는 지켜져요' },
@@ -3674,7 +3692,7 @@
   }
 
   function evaluateStreakOnActivity() {
-    const todayStr = toDateStr(new Date());
+    const todayStr = studyDayStr(new Date());
     if (!profile.lastStudyDate) {
       profile.lastStudyDate = todayStr;
       profile.streakDays = 1;
@@ -9387,6 +9405,8 @@
     calculateFSRS,
     dueDayStartMs,
     cardDueMs,
+    studyDayStartMs,
+    studyDayStr,
     getFSRSPreviewIntervals,
     normalizeFsrsRetention,
     retentionIntervalFactor,
