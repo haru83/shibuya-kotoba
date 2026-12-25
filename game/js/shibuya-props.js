@@ -1119,17 +1119,25 @@
       dummy.scale.set(sx !== undefined ? sx : 1, sy !== undefined ? sy : 1, sz !== undefined ? sz : 1);
     };
 
+    // Cycle 339: solid-color box parts across prop categories share
+    // one unit-box pool with per-instance color instead of one
+    // InstancedMesh per part size (tree curb/dirt, planter box/soil,
+    // bench seat/back/legs, guard rail, postbox body/cap/slot:
+    // 11 pools -> 1). Dimensions/colors/positions unchanged.
+    const unitBoxes = [];
+    const queueBox = (x, z, yaw, lx, ly, lz, sx, sy, sz, hex) => {
+      unitBoxes.push({ x, z, yaw: yaw || 0, lx, ly, lz, sx, sy, sz, hex });
+    };
+
     // 1) Trees (curb, dirt, trunk, shadow, 3 foliage tiers -> 7 draw calls for ALL ~117 trees!)
     if (b.trees.length) {
       addInst(shadowGeo, shadowMat, b.trees, (t) => {
         placeLocal(t.x, t.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 3.5 * t.s, 3.5 * t.s, 1);
       });
-      addInst(new THREE.BoxGeometry(1.15, 0.16, 1.15), MAT.brick, b.trees, (t) => {
-        placeLocal(t.x, t.z, 0, 0, 0.08 * t.s, 0, 0, 0, 0, t.s, t.s, t.s);
-      });
-      addInst(new THREE.BoxGeometry(0.92, 0.18, 0.92), MAT.soil, b.trees, (t) => {
-        placeLocal(t.x, t.z, 0, 0, 0.09 * t.s, 0, 0, 0, 0, t.s, t.s, t.s);
-      });
+      for (const t of b.trees) {
+        queueBox(t.x, t.z, 0, 0, 0.08 * t.s, 0, 1.15 * t.s, 0.16 * t.s, 1.15 * t.s, 0xc88a65);
+        queueBox(t.x, t.z, 0, 0, 0.09 * t.s, 0, 0.92 * t.s, 0.18 * t.s, 0.92 * t.s, 0x5c4033);
+      }
       addInst(GEO.trunk, MAT.trunk, b.trees, (t) => {
         placeLocal(t.x, t.z, 0, 0, 1.18 * t.s, 0, 0, 0, 0, t.s, t.s, t.s);
       });
@@ -1178,21 +1186,18 @@
       col.setHex(u.hex);
     }, true);
 
-    // 3) Planter boxes (brick box + soil -> 2 draw calls!)
-    if (b.planters.length) {
-      addInst(GEO.planterBox, MAT.brick, b.planters, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.29, 0); });
-      addInst(GEO.planterSoil, MAT.soil, b.planters, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.56, 0); });
+    // 3) Planter boxes (unit-box pool)
+    for (const p of b.planters) {
+      queueBox(p.x, p.z, p.yaw, 0, 0.29, 0, 2.3, 0.58, 0.95, 0xc88a65);
+      queueBox(p.x, p.z, p.yaw, 0, 0.56, 0, 2.1, 0.1, 0.76, 0x5c4033);
     }
 
-    // 4) Park benches (seat, back, legs -> 3 draw calls!)
-    if (b.benches.length) {
-      addInst(GEO.benchSeat, MAT.wood, b.benches, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.48, 0); });
-      addInst(GEO.benchBack, MAT.wood, b.benches, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.78, -0.24); });
-      const bLegs = [];
-      for (const p of b.benches) {
-        bLegs.push({ x: p.x, z: p.z, yaw: p.yaw, lx: -0.75 }, { x: p.x, z: p.z, yaw: p.yaw, lx: 0.75 });
-      }
-      addInst(GEO.benchLeg, MAT.iron, bLegs, (l) => { placeLocal(l.x, l.z, l.yaw, l.lx, 0.24, 0); });
+    // 4) Park benches (unit-box pool)
+    for (const p of b.benches) {
+      queueBox(p.x, p.z, p.yaw, 0, 0.48, 0, 1.9, 0.12, 0.58, 0xb07d52);
+      queueBox(p.x, p.z, p.yaw, 0, 0.78, -0.24, 1.9, 0.45, 0.1, 0xb07d52);
+      queueBox(p.x, p.z, p.yaw, -0.75, 0.24, 0, 0.1, 0.45, 0.48, 0x334155);
+      queueBox(p.x, p.z, p.yaw, 0.75, 0.24, 0, 0.1, 0.45, 0.48, 0x334155);
     }
 
     // 5) Guardrails (rails + posts -> 2 draw calls!)
@@ -1202,15 +1207,15 @@
         rails.push({ x: g.x, z: g.z, yaw: g.yaw, ly: 0.78 }, { x: g.x, z: g.z, yaw: g.yaw, ly: 0.44 });
         for (const px of [-1.45, 0, 1.45]) posts.push({ x: g.x, z: g.z, yaw: g.yaw, lx: px });
       }
-      addInst(GEO.guardRail, MAT.guardWhite, rails, (r) => { placeLocal(r.x, r.z, r.yaw, 0, r.ly, 0); });
+      for (const r of rails) queueBox(r.x, r.z, r.yaw, 0, r.ly, 0, 3.2, 0.08, 0.08, 0xf8fafc);
       addInst(GEO.guardPost, MAT.guardWhite, posts, (p) => { placeLocal(p.x, p.z, p.yaw, p.lx, 0.41, 0); });
     }
 
     // 6) Postboxes (body, cap, slot -> 3 draw calls!)
-    if (b.postboxes.length) {
-      addInst(GEO.postBody, MAT.postRed, b.postboxes, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 0.72, 0); });
-      addInst(GEO.postCap, MAT.postRed, b.postboxes, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 1.42, 0); });
-      addInst(new THREE.BoxGeometry(0.32, 0.06, 0.04), MAT.white, b.postboxes, (p) => { placeLocal(p.x, p.z, p.yaw, 0, 1.15, 0.24); });
+    for (const p of b.postboxes) {
+      queueBox(p.x, p.z, p.yaw, 0, 0.72, 0, 0.55, 1.3, 0.45, 0xc94f42);
+      queueBox(p.x, p.z, p.yaw, 0, 1.42, 0, 0.64, 0.16, 0.54, 0xc94f42);
+      queueBox(p.x, p.z, p.yaw, 0, 1.15, 0.24, 0.32, 0.06, 0.04, 0xfffdf7);
     }
 
     // 7) Vending machines + recycle bins (5 draw calls!)
@@ -1359,6 +1364,12 @@
       addInst(new THREE.CylinderGeometry(0.05, 0.06, 2.35, 7), MAT.white, b.buses, (bs) => { placeLocal(bs.x, bs.z, bs.yaw, 2.15, 1.18, 0.25); });
       addInst(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 12), new THREE.MeshBasicMaterial({ map: getBusSignTexture() }), b.buses, (bs) => { placeLocal(bs.x, bs.z, bs.yaw, 2.15, 2.25, 0.25, Math.PI / 2, 0, 0); });
     }
+
+    // Flush the shared unit-box pool (cycle 339).
+    addInst(new THREE.BoxGeometry(1, 1, 1), whiteToon, unitBoxes, (u) => {
+      placeLocal(u.x, u.z, u.yaw, u.lx, u.ly, u.lz, 0, 0, 0, u.sx, u.sy, u.sz);
+      col.setHex(u.hex);
+    }, true);
 
     return b.bandLog;
   }

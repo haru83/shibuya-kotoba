@@ -18,52 +18,141 @@
   let gpsBeacon = null;
 
   // Shared geometries for silky 60fps across all 55 NPCs + their living dioramas
-  const GEO = {
-    legs: new THREE.CylinderGeometry(0.16, 0.18, 0.68, 8),
-    torso: new THREE.CylinderGeometry(0.26, 0.34, 0.82, 9),
-    arm: new THREE.CapsuleGeometry(0.085, 0.32, 4, 6),
-    head: new THREE.SphereGeometry(0.3, 12, 10),
-    hair: new THREE.SphereGeometry(0.325, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    cap: new THREE.CylinderGeometry(0.25, 0.3, 0.14, 10),
-    chefHat: new THREE.CylinderGeometry(0.26, 0.22, 0.34, 10),
-    glasses: new THREE.BoxGeometry(0.4, 0.11, 0.08),
-    book: new THREE.BoxGeometry(0.38, 0.06, 0.28),
-    ring: new THREE.RingGeometry(0.76, 0.94, 20),
-    gem: new THREE.OctahedronGeometry(0.18, 0),
-    // Vignette props
-    post: new THREE.CylinderGeometry(0.06, 0.07, 2.3, 6),
-    counter: new THREE.BoxGeometry(2.1, 0.95, 0.72),
-    awning: new THREE.BoxGeometry(2.35, 0.14, 1.35),
-    lantern: new THREE.SphereGeometry(0.22, 8, 8),
-    tableTop: new THREE.CylinderGeometry(0.68, 0.68, 0.09, 12),
-    tableLeg: new THREE.CylinderGeometry(0.07, 0.12, 0.78, 8),
-    umbrella: new THREE.ConeGeometry(1.35, 0.55, 10),
-    benchSeat: new THREE.BoxGeometry(1.85, 0.12, 0.56),
-    benchBack: new THREE.BoxGeometry(1.85, 0.44, 0.09),
-    signDisk: new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12),
-    pot: new THREE.CylinderGeometry(0.26, 0.19, 0.34, 8),
-    puff: new THREE.DodecahedronGeometry(0.85, 1),
-    cup: new THREE.CylinderGeometry(0.09, 0.07, 0.16, 8)
+  // Cycle 339: outdoor NPCs were 316 individual meshes (13 NPCs x
+  // 22-27 parts incl. vignette dioramas + outlines) on top of the
+  // 191-draw core scene = 507 actual draws, while the perf test
+  // only measured the core. All NPC parts now batch into 10 shared
+  // InstancedMesh pools keyed by unit geometry + material class,
+  // with per-instance color. Outlines are dropped (same tradeoff
+  // as the cycle 334-336 village NPC batching); part shapes,
+  // colors, activities and animations are preserved. Vignette
+  // furniture is fixed in world space (it no longer rotates with
+  // a standing NPC who turns to greet the player).
+  const COL = {
+    skin: 0xffe1c6, pants: 0x4a5568, white: 0xfffdf7, dark: 0x2d2424,
+    wood: 0xb07d52, woodDark: 0x7f5539, iron: 0x475569, red: 0xe63946,
+    lantern: 0xffd166, sakura: 0xffb7c5, sakuraLight: 0xffd6e0,
+    leaf: 0x74c69d, book: 0xe76f51, signBlue: 0x38bdf8,
+    terracotta: 0xd97757, beret: 0xd98aa0, screen: 0x9be7ff
   };
 
-  const MAT = {
-    skin: Toon.toonMat(0xffe1c6),
-    pants: Toon.toonMat(0x4a5568),
-    white: Toon.toonMat(0xfffdf7),
-    dark: Toon.toonMat(0x2d2424),
-    wood: Toon.toonMat(0xb07d52),
-    woodDark: Toon.toonMat(0x7f5539),
-    iron: Toon.toonMat(0x475569),
-    red: Toon.toonMat(0xe63946),
-    lanternGlow: new THREE.MeshBasicMaterial({ color: 0xffd166 }),
-    sakura: Toon.toonMat(0xffb7c5),
-    sakuraLight: Toon.toonMat(0xffd6e0),
-    leaf: Toon.toonMat(0x74c69d),
-    book: Toon.toonMat(0xe76f51),
-    signBlue: Toon.toonMat(0x38bdf8),
-    terracotta: Toon.toonMat(0xd97757)
-  };
+  let npcInst = null; // poolKey -> InstancedMesh
+  const _dummy = new THREE.Object3D();
+  const _mat4 = new THREE.Matrix4();
+  const _col = new THREE.Color();
 
+  function makePoolDefs() {
+    const whiteToon = Toon.toonMat(0xffffff);
+    const whiteBasic = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const sphereGeo = new THREE.SphereGeometry(0.5, 12, 10);
+    return {
+      box: { geo: new THREE.BoxGeometry(1, 1, 1), mat: whiteToon },
+      cyl: { geo: new THREE.CylinderGeometry(0.5, 0.5, 1, 10), mat: whiteToon },
+      sphere: { geo: sphereGeo, mat: whiteToon },
+      cone: { geo: new THREE.ConeGeometry(0.5, 1, 10), mat: whiteToon },
+      torso: { geo: new THREE.CylinderGeometry(0.26, 0.34, 0.82, 9), mat: whiteToon },
+      hair: { geo: new THREE.SphereGeometry(0.325, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), mat: whiteToon },
+      basicSphere: { geo: sphereGeo, mat: whiteBasic },
+      ring: {
+        geo: new THREE.RingGeometry(0.76, 0.94, 20),
+        mat: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      },
+      gem: { geo: new THREE.OctahedronGeometry(0.18, 0), mat: whiteBasic },
+      shadow: { geo: new THREE.PlaneGeometry(1, 1), mat: Toon.makeContactShadow(1, 0.6).material }
+    };
+  }
+
+  // Part descriptor: pool + color + local transform, attached either
+  // to a rig node (dynamic, follows animation) or fixed in world
+  // space at the NPC's spawn transform (vignette furniture, ring).
+  function addPart(parts, pool, color, pos, rot, scale, attach) {
+    const part = {
+      pool, color,
+      pos: pos || [0, 0, 0], rot: rot || [0, 0, 0], scale: scale || [1, 1, 1],
+      node: attach && attach.node ? attach.node : null,
+      fixed: attach && attach.fixed ? attach.fixed : null,
+      slot: -1
+    };
+    parts.push(part);
+    return part;
+  }
+
+  function writePartMatrix(part) {
+    const inst = npcInst && npcInst[part.pool];
+    if (!inst || part.slot < 0) return;
+    _dummy.rotation.order = 'YXZ';
+    _dummy.scale.set(part.scale[0], part.scale[1], part.scale[2]);
+    if (part.fixed) {
+      const f = part.fixed;
+      const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+      _dummy.position.set(
+        f.x + part.pos[0] * c + part.pos[2] * s,
+        part.pos[1],
+        f.z - part.pos[0] * s + part.pos[2] * c
+      );
+      _dummy.rotation.set(part.rot[0], f.yaw + part.rot[1], part.rot[2]);
+      _dummy.updateMatrix();
+      inst.setMatrixAt(part.slot, _dummy.matrix);
+    } else if (part.node) {
+      _dummy.position.set(part.pos[0], part.pos[1], part.pos[2]);
+      _dummy.rotation.set(part.rot[0], part.rot[1], part.rot[2]);
+      _dummy.updateMatrix();
+      _mat4.multiplyMatrices(part.node.matrixWorld, _dummy.matrix);
+      inst.setMatrixAt(part.slot, _mat4);
+    }
+  }
+
+  function buildNpcPools(group, parts) {
+    const defs = makePoolDefs();
+    const counts = {};
+    for (const p of parts) counts[p.pool] = (counts[p.pool] || 0) + 1;
+    npcInst = {};
+    for (const key of Object.keys(defs)) {
+      if (!counts[key]) continue;
+      const inst = new THREE.InstancedMesh(defs[key].geo, defs[key].mat, counts[key]);
+      inst.frustumCulled = false;
+      npcInst[key] = inst;
+      group.add(inst);
+    }
+    const nextSlot = {};
+    for (const p of parts) {
+      p.slot = nextSlot[p.pool] || 0;
+      nextSlot[p.pool] = p.slot + 1;
+      if (p.color !== null && p.color !== undefined) {
+        _col.setHex(p.color);
+        npcInst[p.pool].setColorAt(p.slot, _col);
+      }
+    }
+    for (const key of Object.keys(npcInst)) {
+      if (npcInst[key].instanceColor) npcInst[key].instanceColor.needsUpdate = true;
+    }
+    for (const p of parts) writePartMatrix(p);
+    for (const key of Object.keys(npcInst)) npcInst[key].instanceMatrix.needsUpdate = true;
+  }
+
+  function syncNpcInstances(model) {
+    if (!npcInst || !model) return;
+    model.root.updateWorldMatrix(true, true);
+    const dirty = {};
+    for (const p of model.dynParts) {
+      writePartMatrix(p);
+      dirty[p.pool] = true;
+    }
+    for (const key of Object.keys(dirty)) {
+      if (npcInst[key]) npcInst[key].instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  function getInstStats() {
+    if (!npcInst) return null;
+    let parts = 0;
+    const pools = {};
+    for (const key of Object.keys(npcInst)) {
+      pools[key] = npcInst[key].count;
+      parts += npcInst[key].count;
+    }
+    return { poolCount: Object.keys(npcInst).length, parts, pools };
+  }
   function isNpcCompleted(npc, study) {
     if (!study || !study.profile || !study.profile.completed) return false;
     if (npc.type === 'keigo') return (study.profile.completed.keigo || []).includes(npc.refId);
@@ -85,167 +174,70 @@
     return animeStyles[idx % animeStyles.length];
   }
 
-  function buildVignetteProps(type, accentColor) {
-    const g = new THREE.Group();
-    const accentMat = Toon.toonMat(accentColor || 0xff8fab);
+  function buildVignetteParts(type, accentColor, parts, fixed) {
+    const accent = accentColor || 0xff8fab;
+    const F = { fixed };
+    const shadow = (r) => addPart(parts, 'shadow', null, [0, 0.04, 0], [-Math.PI / 2, 0, 0], [r * 2, r * 2, 1], F);
 
     if (type === 'stall') {
-      // Cozy Japanese Ramen / Izakaya Wooden Stall with Noren & Glowing Chochin Lantern!
-      g.add(Toon.makeContactShadow(1.8, 0.55));
-      const counter = new THREE.Mesh(GEO.counter, MAT.wood);
-      Toon.addOutline(counter, 1.04, 0x3b2f2f);
-      counter.position.set(0, 0.48, 0.85);
-      g.add(counter);
-
-      const p1 = new THREE.Mesh(GEO.post, MAT.woodDark); p1.position.set(-0.98, 1.15, 0.85);
-      const p2 = p1.clone(); p2.position.x = 0.98;
-      const p3 = p1.clone(); p3.position.set(-0.98, 1.15, -0.45);
-      const p4 = p1.clone(); p4.position.set(0.98, 1.15, -0.45);
-      g.add(p1, p2, p3, p4);
-
-      const roof = new THREE.Mesh(GEO.awning, accentMat);
-      Toon.addOutline(roof, 1.04, 0x3b2f2f);
-      roof.position.set(0, 2.36, 0.22);
-      roof.rotation.x = 0.14;
-      g.add(roof);
-
-      // 3 Hanging Noren cloth flaps
-      for (const nx of [-0.55, 0, 0.55]) {
-        const flap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.05), MAT.white);
-        flap.position.set(nx, 2.04, 0.86);
-        g.add(flap);
+      shadow(1.8);
+      addPart(parts, 'box', COL.wood, [0, 0.48, 0.85], null, [2.1, 0.95, 0.72], F);
+      for (const [px, pz] of [[-0.98, 0.85], [0.98, 0.85], [-0.98, -0.45], [0.98, -0.45]]) {
+        addPart(parts, 'cyl', COL.woodDark, [px, 1.15, pz], null, [0.13, 2.3, 0.13], F);
       }
-
-      // Warm glowing Chochin lantern!
-      const lant = new THREE.Mesh(GEO.lantern, MAT.lanternGlow);
-      lant.position.set(1.12, 1.98, 0.88);
-      lant.scale.set(0.85, 1.25, 0.85);
-      g.add(lant);
-
-      // Steaming ramen bowl on counter
-      const bowl = new THREE.Mesh(GEO.cup, MAT.red);
-      bowl.scale.set(1.8, 0.9, 1.8);
-      bowl.position.set(-0.35, 1.02, 0.85);
-      g.add(bowl);
+      addPart(parts, 'box', accent, [0, 2.36, 0.22], [0.14, 0, 0], [2.35, 0.14, 1.35], F);
+      for (const nx of [-0.55, 0, 0.55]) {
+        addPart(parts, 'box', COL.white, [nx, 2.04, 0.86], null, [0.46, 0.42, 0.05], F);
+      }
+      addPart(parts, 'basicSphere', COL.lantern, [1.12, 1.98, 0.88], null, [0.374, 0.55, 0.374], F);
+      addPart(parts, 'cyl', COL.red, [-0.35, 1.02, 0.85], null, [0.288, 0.144, 0.288], F);
     } else if (type === 'shop') {
-      // Cozy Pastel Shopfront Booth with Striped Awning & Sidewalk Sign!
-      g.add(Toon.makeContactShadow(1.75, 0.55));
-      const counter = new THREE.Mesh(GEO.counter, MAT.white);
-      Toon.addOutline(counter, 1.04, 0x3b2f2f);
-      counter.position.set(0, 0.48, 0.82);
-      g.add(counter);
-
-      const p1 = new THREE.Mesh(GEO.post, MAT.iron); p1.position.set(-0.98, 1.15, 0.82);
-      const p2 = p1.clone(); p2.position.x = 0.98;
-      g.add(p1, p2);
-
-      const awning = new THREE.Mesh(GEO.awning, accentMat);
-      Toon.addOutline(awning, 1.04, 0x3b2f2f);
-      awning.position.set(0, 2.32, 0.48);
-      awning.rotation.x = 0.22;
-      g.add(awning);
-
-      // Display gift boxes
-      const box1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), accentMat);
-      box1.position.set(-0.5, 1.12, 0.82);
-      const box2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), Toon.toonMat(0xffd166));
-      box2.position.set(0.45, 1.09, 0.82);
-      g.add(box1, box2);
-
-      // Cute potted plant beside shop
-      const pot = new THREE.Mesh(GEO.pot, MAT.terracotta);
-      pot.position.set(-1.35, 0.17, 0.8);
-      const bush = new THREE.Mesh(GEO.puff, MAT.leaf);
-      bush.scale.setScalar(0.38);
-      bush.position.set(-1.35, 0.55, 0.8);
-      g.add(pot, bush);
+      shadow(1.75);
+      addPart(parts, 'box', COL.white, [0, 0.48, 0.82], null, [2.1, 0.95, 0.72], F);
+      for (const px of [-0.98, 0.98]) {
+        addPart(parts, 'cyl', COL.iron, [px, 1.15, 0.82], null, [0.13, 2.3, 0.13], F);
+      }
+      addPart(parts, 'box', accent, [0, 2.32, 0.48], [0.22, 0, 0], [2.35, 0.14, 1.35], F);
+      addPart(parts, 'box', accent, [-0.5, 1.12, 0.82], null, [0.34, 0.34, 0.34], F);
+      addPart(parts, 'box', COL.lantern, [0.45, 1.09, 0.82], null, [0.28, 0.28, 0.28], F);
+      addPart(parts, 'cyl', COL.terracotta, [-1.35, 0.17, 0.8], null, [0.45, 0.34, 0.45], F);
+      addPart(parts, 'sphere', COL.leaf, [-1.35, 0.55, 0.8], null, [0.646, 0.646, 0.646], F);
     } else if (type === 'cafe') {
-      // Sunlit Sidewalk Cafe Table + Pastel Umbrella + Coffee Mug!
-      g.add(Toon.makeContactShadow(1.55, 0.52));
+      shadow(1.55);
       const tx = 1.05, tz = 0.35;
-      const leg = new THREE.Mesh(GEO.tableLeg, MAT.iron);
-      leg.position.set(tx, 0.39, tz);
-      const top = new THREE.Mesh(GEO.tableTop, MAT.white);
-      Toon.addOutline(top, 1.04, 0x3b2f2f);
-      top.position.set(tx, 0.8, tz);
-      const pole = new THREE.Mesh(GEO.post, MAT.wood);
-      pole.position.set(tx, 1.25, tz);
-      const umb = new THREE.Mesh(GEO.umbrella, accentMat);
-      Toon.addOutline(umb, 1.03, 0x3b2f2f);
-      umb.position.set(tx, 2.48, tz);
-      const cup = new THREE.Mesh(GEO.cup, MAT.white);
-      cup.position.set(tx - 0.22, 0.92, tz + 0.15);
-      const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.1, 0.72), MAT.wood);
-      chairSeat.position.set(0, 0.46, -0.08);
-      const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.85, 0.1), MAT.wood);
-      chairBack.position.set(0, 0.9, -0.42);
-      g.add(leg, top, pole, umb, cup, chairSeat, chairBack);
+      addPart(parts, 'cyl', COL.iron, [tx, 0.39, tz], null, [0.19, 0.78, 0.19], F);
+      addPart(parts, 'cyl', COL.white, [tx, 0.8, tz], null, [1.36, 0.09, 1.36], F);
+      addPart(parts, 'cyl', COL.wood, [tx, 1.25, tz], null, [0.13, 2.3, 0.13], F);
+      addPart(parts, 'cone', accent, [tx, 2.48, tz], null, [2.7, 0.55, 2.7], F);
+      addPart(parts, 'cyl', COL.white, [tx - 0.22, 0.92, tz + 0.15], null, [0.16, 0.16, 0.16], F);
+      addPart(parts, 'box', COL.wood, [0, 0.46, -0.08], null, [0.78, 0.1, 0.72], F);
+      addPart(parts, 'box', COL.wood, [0, 0.9, -0.42], null, [0.78, 0.85, 0.1], F);
     } else if (type === 'station') {
-      // Japanese Bus/Station Signpost + Wooden Waiting Bench + Potted Shrub
-      g.add(Toon.makeContactShadow(1.4, 0.5));
-      const sp = new THREE.Mesh(GEO.post, MAT.iron);
-      sp.position.set(-1.05, 1.15, -0.1);
-      const disk = new THREE.Mesh(GEO.signDisk, MAT.signBlue);
-      disk.rotation.x = Math.PI / 2;
-      disk.position.set(-1.05, 2.25, -0.1);
-      const inner = new THREE.Mesh(GEO.signDisk, MAT.white);
-      inner.rotation.x = Math.PI / 2;
-      inner.scale.set(0.72, 1.2, 0.72);
-      inner.position.set(-1.05, 2.25, -0.1);
-      g.add(sp, disk, inner);
-
-      const seat = new THREE.Mesh(GEO.benchSeat, MAT.wood);
-      seat.position.set(0.4, 0.45, -0.65);
-      const back = new THREE.Mesh(GEO.benchBack, MAT.wood);
-      back.position.set(0.4, 0.75, -0.9);
-      g.add(seat, back);
+      shadow(1.4);
+      addPart(parts, 'cyl', COL.iron, [-1.05, 1.15, -0.1], null, [0.13, 2.3, 0.13], F);
+      addPart(parts, 'cyl', COL.signBlue, [-1.05, 2.25, -0.1], [Math.PI / 2, 0, 0], [0.64, 0.06, 0.64], F);
+      addPart(parts, 'cyl', COL.white, [-1.05, 2.25, -0.1], [Math.PI / 2, 0, 0], [0.46, 0.072, 0.46], F);
+      addPart(parts, 'box', COL.wood, [0.4, 0.45, -0.65], null, [1.85, 0.12, 0.56], F);
+      addPart(parts, 'box', COL.wood, [0.4, 0.75, -0.9], null, [1.85, 0.44, 0.09], F);
     } else if (type === 'bench_reader') {
-      // Cozy Park Bench (NPC sits on it reading a book — just like A Day Out!)
-      g.add(Toon.makeContactShadow(1.45, 0.55));
-      const seat = new THREE.Mesh(GEO.benchSeat, MAT.wood);
-      Toon.addOutline(seat, 1.04, 0x3b2f2f);
-      seat.position.set(0, 0.46, -0.05);
-      const back = new THREE.Mesh(GEO.benchBack, MAT.wood);
-      back.position.set(0, 0.78, -0.32);
-      const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.46), MAT.iron);
-      l1.position.set(-0.74, 0.23, -0.05);
-      const l2 = l1.clone(); l2.position.x = 0.74;
-      g.add(seat, back, l1, l2);
-
-      // Cute flower pot next to bench
-      const pot = new THREE.Mesh(GEO.pot, MAT.terracotta);
-      pot.position.set(1.22, 0.17, -0.05);
-      const bush = new THREE.Mesh(GEO.puff, MAT.sakura);
-      bush.scale.setScalar(0.36);
-      bush.position.set(1.22, 0.52, -0.05);
-      g.add(pot, bush);
+      shadow(1.45);
+      addPart(parts, 'box', COL.wood, [0, 0.46, -0.05], null, [1.85, 0.12, 0.56], F);
+      addPart(parts, 'box', COL.wood, [0, 0.78, -0.32], null, [1.85, 0.44, 0.09], F);
+      for (const lx of [-0.74, 0.74]) {
+        addPart(parts, 'box', COL.iron, [lx, 0.23, -0.05], null, [0.1, 0.45, 0.46], F);
+      }
+      addPart(parts, 'cyl', COL.terracotta, [1.22, 0.17, -0.05], null, [0.45, 0.34, 0.45], F);
+      addPart(parts, 'sphere', COL.sakura, [1.22, 0.52, -0.05], null, [0.612, 0.612, 0.612], F);
     } else {
-      // Sakura Spot: Mini blooming cherry tree + warm Japanese stone lantern!
-      g.add(Toon.makeContactShadow(1.6, 0.52));
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 1.9, 6), MAT.woodDark);
-      trunk.position.set(-1.15, 0.95, -0.45);
-      const c1 = new THREE.Mesh(GEO.puff, MAT.sakura);
-      c1.position.set(-1.15, 2.25, -0.45);
-      const c2 = new THREE.Mesh(GEO.puff, MAT.sakuraLight);
-      c2.scale.setScalar(0.72);
-      c2.position.set(-0.6, 1.95, -0.2);
-      g.add(trunk, c1, c2);
-
-      // Cozy Japanese lantern pillar
-      const lp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.34), MAT.white);
-      lp.position.set(1.05, 0.48, -0.3);
-      const lg = new THREE.Mesh(GEO.lantern, MAT.lanternGlow);
-      lg.scale.setScalar(0.8);
-      lg.position.set(1.05, 1.12, -0.3);
-      g.add(lp, lg);
+      // Sakura Spot: mini blooming cherry tree + stone lantern.
+      shadow(1.6);
+      addPart(parts, 'cyl', COL.woodDark, [-1.15, 0.95, -0.45], null, [0.28, 1.9, 0.28], F);
+      addPart(parts, 'sphere', COL.sakura, [-1.15, 2.25, -0.45], null, [1.7, 1.7, 1.7], F);
+      addPart(parts, 'sphere', COL.sakuraLight, [-0.6, 1.95, -0.2], null, [1.224, 1.224, 1.224], F);
+      addPart(parts, 'box', COL.white, [1.05, 0.48, -0.3], null, [0.34, 0.95, 0.34], F);
+      addPart(parts, 'basicSphere', COL.lantern, [1.05, 1.12, -0.3], null, [0.352, 0.352, 0.352], F);
     }
-
-    return g;
   }
-
-  // NPC life pass (outdoor): vignette decides the activity — stall/shop
-  // keepers work behind their counter, cafe/station/bench NPCs sit with
-  // coffee/book/phone, sakura-spot NPCs take photos, chat, lean, stretch.
   function pickOutdoorActivity(cfg, vignetteType) {
     let h = 0;
     const id = cfg.id || '';
@@ -263,140 +255,113 @@
     return { kind: ['stand_photo', 'stand_chat', 'stand_lean', 'stand_stretch', 'stand_phone'][h % 5] };
   }
 
-  function buildOutdoorProp(kind) {
-    const g = new THREE.Group();
+  function buildOutdoorPropParts(kind, parts, propNode) {
+    const N = { node: propNode };
     if (kind.endsWith('_phone') || kind.endsWith('_call') || kind === 'stand_photo') {
-      const phone = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.3, 0.035), MAT.dark);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.24),
-        new THREE.MeshBasicMaterial({ color: 0x9be7ff }));
-      scr.position.z = 0.02;
-      g.add(phone, scr);
+      addPart(parts, 'box', COL.dark, [0, 0, 0], null, [0.17, 0.3, 0.035], N);
+      addPart(parts, 'box', COL.screen, [0, 0, 0.02], null, [0.13, 0.24, 0.01], N);
     } else if (kind === 'sit_read') {
-      const cover = new THREE.Mesh(GEO.book, MAT.book);
-      Toon.addOutline(cover, 1.06, 0x2d2424);
-      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.04, 0.24), MAT.white);
-      pages.position.y = 0.025;
-      g.add(cover, pages);
+      addPart(parts, 'box', COL.book, [0, 0, 0], null, [0.38, 0.06, 0.28], N);
+      addPart(parts, 'box', COL.white, [0, 0.025, 0], null, [0.34, 0.04, 0.24], N);
     } else if (kind === 'sit_coffee') {
-      const cup = new THREE.Mesh(GEO.cup, MAT.white);
-      cup.scale.setScalar(1.15);
-      Toon.addOutline(cup, 1.07, 0x2d2424);
-      g.add(cup);
+      addPart(parts, 'cyl', COL.white, [0, 0, 0], null, [0.184, 0.184, 0.184], N);
     }
-    return g.children.length ? g : null;
   }
 
-  function buildNpcMesh(cfg, completed, vignetteType) {
+  // Rig nodes (plain Groups, no meshes) carry the animation
+  // hierarchy; visible parts are instanced descriptors attached
+  // to those nodes or fixed at the spawn transform.
+  function buildNpcModel(cfg, completed, vignetteType, parts) {
     const root = new THREE.Group();
     root.position.set(cfg.x, 0, cfg.z);
+    root.rotation.y = Math.atan2(-cfg.x, -cfg.z);
+    const fixed = { x: cfg.x, z: cfg.z, yaw: root.rotation.y };
 
-    const diorama = buildVignetteProps(vignetteType, cfg.outfit);
-    root.add(diorama);
+    buildVignetteParts(vignetteType, cfg.outfit, parts, fixed);
 
     const activity = pickOutdoorActivity(cfg, vignetteType);
     const isSeated = activity.kind.startsWith('sit_');
+    const dynParts = [];
+    const dyn = (pool, color, pos, rot, scale, node) => {
+      const p = addPart(parts, pool, color, pos, rot, scale, { node });
+      dynParts.push(p);
+      return p;
+    };
 
     const charGroup = new THREE.Group();
     if (vignetteType === 'station' && isSeated) charGroup.position.set(0.4, 0, -0.6);
     root.add(charGroup);
-    charGroup.add(Toon.makeContactShadow(0.55, 0.72));
+    dyn('shadow', null, [0, 0.04, 0], [-Math.PI / 2, 0, 0], [1.1, 1.1, 1], charGroup);
 
-    const legGeo = new THREE.CylinderGeometry(0.095, 0.11, 0.68, 7);
-    const legL = new THREE.Mesh(legGeo, MAT.pants);
-    const legR = new THREE.Mesh(legGeo, MAT.pants);
+    const legScale = [0.205, 0.68, 0.205];
     if (isSeated) {
-      legL.rotation.x = Math.PI / 2.2;
-      legL.position.set(-0.13, 0.48, 0.22);
-      legR.rotation.x = Math.PI / 2.2;
-      legR.position.set(0.13, 0.48, 0.22);
-      if (activity.kind === 'sit_relax' || activity.kind === 'sit_read') {
-        legR.rotation.z = 0.35;
-        legR.position.x = 0.05;
-      }
+      dyn('cyl', COL.pants, [-0.13, 0.48, 0.22], [Math.PI / 2.2, 0, 0], legScale, charGroup);
+      const cross = activity.kind === 'sit_relax' || activity.kind === 'sit_read';
+      dyn('cyl', COL.pants, [cross ? 0.05 : 0.13, 0.48, 0.22],
+        [Math.PI / 2.2, 0, cross ? 0.35 : 0], legScale, charGroup);
     } else {
-      legL.position.set(-0.12, 0.34, 0);
-      legR.position.set(0.12, 0.34, 0);
-      if (activity.kind === 'stand_lean') { legL.rotation.z = 0.14; legR.position.z = 0.1; }
+      dyn('cyl', COL.pants, [-0.12, 0.34, 0], [0, 0, activity.kind === 'stand_lean' ? 0.14 : 0], legScale, charGroup);
+      dyn('cyl', COL.pants, [0.12, 0.34, activity.kind === 'stand_lean' ? 0.1 : 0], null, legScale, charGroup);
     }
-    charGroup.add(legL, legR);
 
     const bodyGroup = new THREE.Group();
     bodyGroup.position.y = isSeated ? 0.88 : 1.04;
     charGroup.add(bodyGroup);
 
-    const outfitMat = Toon.toonMat(cfg.outfit || 0x38bdf8);
-    const torso = new THREE.Mesh(GEO.torso, outfitMat);
-    Toon.addOutline(torso, 1.06, 0x2d2424);
-    bodyGroup.add(torso);
+    const outfit = cfg.outfit || 0x38bdf8;
+    dyn('torso', outfit, [0, 0, 0], null, [1, 1, 1], bodyGroup);
 
-    const armL = new THREE.Mesh(GEO.arm, outfitMat);
+    const armL = new THREE.Group();
     armL.position.set(-0.34, 0.08, 0);
-    const armR = new THREE.Mesh(GEO.arm, outfitMat);
+    const armR = new THREE.Group();
     armR.position.set(0.34, 0.08, 0);
     bodyGroup.add(armL, armR);
+    dyn('cyl', outfit, [0, 0, 0], null, [0.17, 0.49, 0.17], armL);
+    dyn('cyl', outfit, [0, 0, 0], null, [0.17, 0.49, 0.17], armR);
 
     const headGroup = new THREE.Group();
     headGroup.position.y = 0.68;
     bodyGroup.add(headGroup);
-    const head = new THREE.Mesh(GEO.head, MAT.skin);
-    Toon.addOutline(head, 1.07, 0x2d2424);
-    headGroup.add(head);
-    const eyeGeo = new THREE.SphereGeometry(0.036, 6, 6);
-    const eyeL = new THREE.Mesh(eyeGeo, MAT.dark);
-    eyeL.position.set(-0.1, 0.02, 0.27);
-    const eyeR = new THREE.Mesh(eyeGeo, MAT.dark);
-    eyeR.position.set(0.1, 0.02, 0.27);
-    headGroup.add(eyeL, eyeR);
+    dyn('sphere', COL.skin, [0, 0, 0], null, [0.6, 0.6, 0.6], headGroup);
+    const eyeLPart = dyn('sphere', COL.dark, [-0.1, 0.02, 0.27], null, [0.072, 0.072, 0.072], headGroup);
+    const eyeRPart = dyn('sphere', COL.dark, [0.1, 0.02, 0.27], null, [0.072, 0.072, 0.072], headGroup);
 
     const hairColor = cfg.type === 'anime' ? (cfg.outfit || 0x3b2f2f) : 0x3d2c2e;
-    const hair = new THREE.Mesh(GEO.hair, Toon.toonMat(hairColor));
-    hair.position.y = 0.04;
-    headGroup.add(hair);
+    dyn('hair', hairColor, [0, 0.04, 0], null, [1, 1, 1], headGroup);
 
     if (cfg.hat === 'cap') {
-      const cap = new THREE.Mesh(GEO.cap, MAT.dark);
-      cap.position.y = 0.28;
-      headGroup.add(cap);
+      dyn('cyl', COL.dark, [0, 0.28, 0], null, [0.55, 0.14, 0.55], headGroup);
     } else if (cfg.hat === 'chef') {
-      const chef = new THREE.Mesh(GEO.chefHat, MAT.white);
-      chef.position.y = 0.4;
-      headGroup.add(chef);
+      dyn('cyl', COL.white, [0, 0.4, 0], null, [0.48, 0.34, 0.48], headGroup);
     } else if (cfg.hat === 'beret') {
-      const beret = new THREE.Mesh(GEO.cap, Toon.toonMat(0xd98aa0));
-      beret.position.set(0.05, 0.3, 0);
-      beret.rotation.z = -0.2;
-      headGroup.add(beret);
+      dyn('cyl', COL.beret, [0.05, 0.3, 0], [0, 0, -0.2], [0.55, 0.14, 0.55], headGroup);
     } else if (cfg.hat === 'glasses') {
-      const gl = new THREE.Mesh(GEO.glasses, MAT.dark);
-      gl.position.set(0, 0.02, 0.28);
-      headGroup.add(gl);
+      dyn('box', COL.dark, [0, 0.02, 0.28], null, [0.4, 0.11, 0.08], headGroup);
     }
 
-    const prop = buildOutdoorProp(activity.kind);
-    if (prop) bodyGroup.add(prop);
+    let prop = null;
+    const propKinds = ['sit_read', 'sit_coffee'];
+    if (activity.kind.endsWith('_phone') || activity.kind.endsWith('_call') ||
+        activity.kind === 'stand_photo' || propKinds.includes(activity.kind)) {
+      prop = new THREE.Group();
+      bodyGroup.add(prop);
+      const before = parts.length;
+      buildOutdoorPropParts(activity.kind, parts, prop);
+      for (let i = before; i < parts.length; i++) dynParts.push(parts[i]);
+    }
 
     const ringColor = completed ? 0x5f9e6e : (cfg.type === 'anime' ? 0xd98aa0 : 0xe9b44c);
-    const ringMat = new THREE.MeshBasicMaterial({ color: ringColor, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
-    const ring = new THREE.Mesh(GEO.ring, ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.06;
-    root.add(ring);
-
-    const gemMat = new THREE.MeshBasicMaterial({ color: ringColor });
-    const gem = new THREE.Mesh(GEO.gem, gemMat);
-    gem.position.y = 2.68;
-    root.add(gem);
+    const ringPart = addPart(parts, 'ring', ringColor, [0, 0.06, 0], [-Math.PI / 2, 0, 0], [1, 1, 1], { fixed });
+    const gemPart = dyn('gem', ringColor, [0, 2.68, 0], null, [1, 1, 1], root);
 
     return {
-      root, charGroup, bodyGroup, headGroup, armL, armR, eyeL, eyeR, prop,
-      ringMat, gem, gemMat, activity, isSeated,
-      baseY: isSeated ? 0.88 : 1.04, baseCharX: charGroup.position.x
+      root, charGroup, bodyGroup, headGroup, armL, armR, prop,
+      eyeLPart, eyeRPart, ringPart, gemPart, dynParts,
+      activity, isSeated,
+      baseY: isSeated ? 0.88 : 1.04, baseCharX: charGroup.position.x,
+      baseYaw: root.rotation.y
     };
   }
-
-  // Outdoor activity animation + greeting blend (attend) when the
-  // player comes close: keepers bow, seated NPCs nod/wave, standing
-  // NPCs turn and wave; otherwise they keep doing their thing.
   function animateOutdoorNpc(n, dt, time, player) {
     const m = n.model;
     const dx = player.x - n.x;
@@ -525,15 +490,16 @@
     setRot(m.headGroup, 'x', mix('headX'));
 
     const blink = ((time * 0.9 + n.phase * 2.7) % 3.4) > 3.28 ? 0.12 : 1;
-    m.eyeL.scale.y = blink;
-    m.eyeR.scale.y = blink;
+    m.eyeLPart.scale[1] = 0.072 * blink;
+    m.eyeRPart.scale[1] = 0.072 * blink;
 
     if (m.prop && P.propPos) {
       m.prop.position.set(P.propPos[0], P.propPos[1] - a * 0.12, P.propPos[2]);
       m.prop.rotation.x = P.propRotX || 0;
     }
-    m.gem.rotation.y += dt * 2.2;
-    m.gem.position.y = 2.68 + Math.sin(time * 3.0 + n.phase) * 0.1;
+    m.gemPart.rot[1] += dt * 2.2;
+    m.gemPart.pos[1] = 2.68 + Math.sin(time * 3.0 + n.phase) * 0.1;
+    syncNpcInstances(m);
   }
 
   function buildGpsVisuals(parentGroup) {
@@ -579,6 +545,7 @@
     const mapApi = window.ShibuyaMap;
     shopsList = shops || [];
     outdoorNpcs = [];
+    const allParts = [];
 
     npcs = (npcList || []).map((cfg, idx) => {
       const completed = isNpcCompleted(cfg, study);
@@ -598,8 +565,7 @@
         z = safe.z;
       }
       const vignetteType = pickVignetteType(cfg, idx);
-      const model = buildNpcMesh({ ...cfg, x, z }, completed, vignetteType);
-      model.root.rotation.y = Math.atan2(-x, -z);
+      const model = buildNpcModel({ ...cfg, x, z }, completed, vignetteType, allParts);
       npcGroup.add(model.root);
 
       const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
@@ -620,6 +586,10 @@
       outdoorNpcs.push(entry);
       return entry;
     });
+
+    // Cycle 339: batch every outdoor NPC part into shared pools.
+    buildNpcPools(npcGroup, allParts);
+    for (const n of outdoorNpcs) syncNpcInstances(n.model);
 
     shopMembers = {};
     for (const n of npcs) {
@@ -656,8 +626,13 @@
         n.completed = done;
         if (!n.isIndoor && n.model) {
           const col = done ? 0x5f9e6e : (n.type === 'anime' ? 0xd98aa0 : 0xe9b44c);
-          n.model.ringMat.color.setHex(col);
-          n.model.gemMat.color.setHex(col);
+          if (npcInst) {
+            _col.setHex(col);
+            npcInst.ring.setColorAt(n.model.ringPart.slot, _col);
+            npcInst.gem.setColorAt(n.model.gemPart.slot, _col);
+            if (npcInst.ring.instanceColor) npcInst.ring.instanceColor.needsUpdate = true;
+            if (npcInst.gem.instanceColor) npcInst.gem.instanceColor.needsUpdate = true;
+          }
           n.labelEl.classList.toggle('done', done);
           const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
           n.labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (n.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${n.name}</span><span class="nb-title">${n.title}</span>`;
@@ -1025,6 +1000,7 @@
     drawRadar,
     renderFullMapCanvas,
     findNpcAtMapClick,
-    findShopAtMapClick
+    findShopAtMapClick,
+    getInstStats
   };
 })();

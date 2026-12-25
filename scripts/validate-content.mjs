@@ -1072,6 +1072,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('glb colour + gps chevron + scramble paint checked');
 }
 
+// Cycle 339: Shibuya outdoor NPCs batch into shared InstancedMesh
+// pools (was 316 meshes / 507 total draws) and solid-color prop
+// boxes share one unit-box pool. Keep both batching paths.
+{
+  const npc = readFileSync(join(root, 'game', 'js', 'npc-system.js'), 'utf8');
+  const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  for (const token of ['buildNpcPools', 'syncNpcInstances', 'getInstStats']) {
+    if (!npc.includes(token)) fatal.push(`npc-system.js: cycle 339 NPC batching missing: ${token}`);
+  }
+  if (npc.includes('buildNpcMesh')) fatal.push('npc-system.js: cycle 339 unbatched NPC mesh builder returned');
+  if (!props.includes('queueBox')) fatal.push('shibuya-props.js: cycle 339 unit-box pool missing');
+  console.log('cycle 339 shibuya npc/prop batching checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

@@ -2,8 +2,11 @@
 // Cycle 329 real-THREE regression test:
 // 1. Loads real game/js/lib/three.min.js + real toon.js + shibuya-map.js +
 //    shibuya-props.js + npc-system.js against real OSM/shop/NPC data.
-// 2. Asserts mobile-safe Shibuya render budgets (drawCalls <= 500,
-//    uniqueMaterials <= 250, uniqueTextures <= 60, non-ground textures <= 512px),
+// 2. Asserts mobile-safe Shibuya render budgets. Cycle 339: the
+//    measurement includes the spawned outdoor NPCs (previously
+//    outside the measured range: core 191 + NPC 316 = 507 actual).
+//    Full scene incl. NPCs must stay <= 200 draws, uniqueMaterials
+//    <= 150, uniqueTextures <= 60, non-ground textures <= 512px,
 //    zero NaN vertices/matrices, intact colliders (498), vehicle routes,
 //    day/night transitions, camera raycast, and 60 frames of real projectToScreen.
 // 3. Verifies Asakusa -> road_asakusa (and all 4 road zones) enter/update/clear
@@ -212,13 +215,41 @@ const buildMs = Date.now() - t0;
 // Measure core Shibuya scene (World + Shopfronts + Props)
 const shibuyaStats = measureGroup(worldGroup, 0, nAfterProps);
 assert.equal(shibuyaStats.badVals, 0, `Shibuya scene must have zero NaN positions/matrices (got ${shibuyaStats.badVals})`);
-assert.ok(shibuyaStats.draws <= 500, `Shibuya draw calls must be <= 500 (got ${shibuyaStats.draws})`);
-assert.ok(shibuyaStats.mats <= 250, `Shibuya unique materials must be <= 250 (got ${shibuyaStats.mats})`);
+assert.ok(shibuyaStats.draws <= 190, `Shibuya core draw calls must be <= 190 (got ${shibuyaStats.draws})`);
+assert.ok(shibuyaStats.mats <= 150, `Shibuya unique materials must be <= 150 (got ${shibuyaStats.mats})`);
 assert.ok(shibuyaStats.texs <= 60, `Shibuya unique textures must be <= 60 (got ${shibuyaStats.texs})`);
 assert.ok(shibuyaStats.maxNonGroundTexPx <= 512, `Non-ground textures must be <= 512px (got ${shibuyaStats.maxNonGroundTexPx})`);
 
 // Also mount NPCs and run 60 frames with real projectToScreen + camera raycast
 NpcApi.spawnNpcs(worldGroup, fxLayer, npcs, globalThis.window.KotobaStudy, shops);
+
+// Cycle 339: full-scene budget INCLUDING outdoor NPCs + GPS visuals.
+const fullStats = measureGroup(worldGroup);
+assert.equal(fullStats.badVals, 0, `Full Shibuya scene zero NaN (got ${fullStats.badVals})`);
+assert.ok(fullStats.draws <= 200, `Full Shibuya draws incl. NPCs must be <= 200 (got ${fullStats.draws})`);
+assert.ok(fullStats.mats <= 150, `Full Shibuya materials must be <= 150 (got ${fullStats.mats})`);
+const npcStats = NpcApi.getInstStats();
+assert.ok(npcStats && npcStats.poolCount <= 10, `NPC pools must be <= 10 (got ${npcStats && npcStats.poolCount})`);
+assert.ok(npcStats.parts >= 200, `NPC instanced parts preserved (got ${npcStats.parts})`);
+const outdoor = NpcApi.getAll().filter((n) => !n.isIndoor);
+assert.equal(outdoor.length, 13, `Outdoor NPC count preserved (got ${outdoor.length})`);
+assert.equal(NpcApi.getAll().filter((n) => n.isIndoor).length, 48, 'Indoor NPC count preserved');
+// Animation must move instanced matrices (arm/torso/head/gem parts).
+const torsoPool = (() => { let found = null; worldGroup.traverse((o) => { if (o.isInstancedMesh && o.count === 13 && o.geometry.type === 'CylinderGeometry') found = o; }); return found; })();
+assert.ok(torsoPool, 'NPC torso instanced pool present');
+const matBefore = Float32Array.from(torsoPool.instanceMatrix.array);
+const nearNpc = outdoor[0];
+for (let i = 0; i < 30; i++) {
+  NpcApi.update(0.016, i * 0.25, { x: nearNpc.x + 2, z: nearNpc.z + 2, yaw: 0 }, projectToScreen, false);
+}
+let matChanged = 0;
+for (let i = 0; i < matBefore.length; i++) if (Math.abs(matBefore[i] - torsoPool.instanceMatrix.array[i]) > 1e-6) matChanged++;
+assert.ok(matChanged > 0, 'NPC animation updates instanced matrices');
+const nearRes = NpcApi.update(0.016, 8, { x: nearNpc.x, z: nearNpc.z, yaw: 0 }, projectToScreen, false);
+assert.ok(nearRes.nearest && nearRes.nearest.id === nearNpc.id, 'Nearest outdoor NPC surfaces');
+// Completion recolors ring/gem instances.
+NpcApi.refreshCompletionStates({ profile: { completed: { keigo: [nearNpc.refId], quotes: [] } } });
+assert.equal(nearNpc.completed, true, 'NPC completion state refreshes');
 const raycaster = new THREE.Raycaster();
 const bMeshes = MapApi.getBuildingMeshes();
 assert.ok(bMeshes.length >= 6, 'Merged building meshes available for camera raycast');
@@ -383,4 +414,6 @@ for (const [zoneId, from] of roadEntries) {
 console.log('test-shibuya-perf: PASS');
 console.log('road walk stats:', JSON.stringify(roadWalkStats));
 console.log('shibuya real-THREE stats:', JSON.stringify({ ...shibuyaStats, buildMs }));
+console.log('shibuya full incl NPC stats:', JSON.stringify(fullStats));
+console.log('npc inst stats:', JSON.stringify(npcStats));
 console.log('road_asakusa real-THREE stats:', JSON.stringify(roadStats));
