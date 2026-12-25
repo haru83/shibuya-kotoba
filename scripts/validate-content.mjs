@@ -1588,6 +1588,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 366 pedestrian arms checked');
 }
 
+// Cycle 367: G3 kaido branch life (pedestrian polyline routes cover
+// west/harbour/snow branches, branch verge props in existing pools).
+{
+  const roads = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+  for (const token of ['function pedestrianRoutePose', 'pedRoutes: [',
+    'pedestrianRoutePose(c.route, c.routeDist, c.dir)',
+    '[24, -25], [36, -26], [46, -27]',
+    '[18, -9.5], [32, -10.5], [43, -11.5]']) {
+    if (!roads.includes(token)) fatal.push(`roads-system.js: cycle 367 branch life missing: ${token}`);
+  }
+  console.log('cycle 367 kaido branch life checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

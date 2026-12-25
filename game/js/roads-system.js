@@ -693,7 +693,12 @@
       [-10, 42], [10, 42], [-10, 28], [10, 28], [-10, 14], [14, 14],
       [-10, -14], [10, -14], [-10, -28], [10, -28], [-10, -42], [10, -42],
       [-22, -10], [-36, -10], [-48, -10], [-22, 10], [-36, 10], [-48, 10],
-      [-22, 42], [-34, 44], [-48, 22], [-56, 20], [-56, -24], [20, -24], [20, 30]
+      [-22, 42], [-34, 44], [-48, 22], [-56, 20], [-56, -24], [20, -24], [20, 30],
+      // Cycle 367 (G3): branch edges were bare beyond the junction,
+      // especially the north-east snow branch. Same instanced pools,
+      // so filling both verges costs zero extra draw calls.
+      [24, -25], [36, -26], [46, -27], [30, -7], [42, -8],
+      [-28, 22], [-40, 25], [-30, 42], [-44, 43]
     ];
     const cedarTrunkInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.28, 0.44, 5.2, 7),
@@ -731,7 +736,9 @@
     // Instanced Stone Lanterns & Roadside Milestones (2 draw calls)
     const lanternPts = [
       [-6.5, 36], [6.5, 36], [-6.5, -20], [6.5, -20], [-6.5, -38], [6.5, -38],
-      [-18, -6.2], [-34, -6.2], [-18, 6.2], [-34, 6.2], [-24, 24], [-36, 38]
+      [-18, -6.2], [-34, -6.2], [-18, 6.2], [-34, 6.2], [-24, 24], [-36, 38],
+      // Cycle 367: lanterns down both branch roads (same pools).
+      [18, -9.5], [32, -10.5], [43, -11.5], [-18, 36], [-32, 39], [-46, -6.2]
     ];
     const stoneInst = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.68, 2.1, 0.68),
@@ -1512,6 +1519,17 @@
     },
     road_kaido: {
       pedLanes: [-4.5, 4.5],
+      // Cycle 367 (G3/G2): pedestrians used to walk only the main
+      // north-south lane, leaving the Osaka / harbour / snow branches
+      // lifeless. Six routes now cover every branch (ping-pong).
+      pedRoutes: [
+        [[4.5, 44], [4.5, 6]],
+        [[-4.5, -6], [-4.5, -44]],
+        [[-8, 4.2], [-46, 4.2]],
+        [[-2, 25.5], [-18, 31.5], [-42, 37.5]],
+        [[2, -10.5], [22, -12.5], [44, -14.5]],
+        [[44, -21.5], [22, -19.5], [2, -17.5]]
+      ],
       pedLines: [
         { jp: '昔の道を歩くのは楽しいですね。', ko: '옛길을 걷는 건 즐겁네요.' },
         { jp: 'お茶屋で休みましょう。', ko: '찻집에서 쉬어요.' },
@@ -1674,6 +1692,39 @@
     inst.setMatrixAt(slot, d.matrix);
   }
 
+  // Cycle 367: pure polyline pose for road pedestrians. Distance is
+  // clamped to the route; yaw follows travel direction (dir flips it
+  // on the return leg). Garbage input still yields finite values.
+  function pedestrianRoutePose(points, dist, dir) {
+    const pts = (Array.isArray(points) && points.length >= 2)
+      ? points.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+      : [[0, 44], [0, -44]];
+    const safe = pts.length >= 2 ? pts : [[0, 44], [0, -44]];
+    let total = 0;
+    const segs = [];
+    for (let i = 1; i < safe.length; i++) {
+      const len = Math.hypot(safe[i][0] - safe[i - 1][0], safe[i][1] - safe[i - 1][1]);
+      segs.push(len);
+      total += len;
+    }
+    const d = Math.max(0, Math.min(total, Number.isFinite(dist) ? dist : 0));
+    let acc = 0;
+    for (let i = 0; i < segs.length; i++) {
+      if (d <= acc + segs[i] || i === segs.length - 1) {
+        const len = segs[i] || 1;
+        const u = Math.max(0, Math.min(1, (d - acc) / len));
+        const x = safe[i][0] + (safe[i + 1][0] - safe[i][0]) * u;
+        const z = safe[i][1] + (safe[i + 1][1] - safe[i][1]) * u;
+        const sgn = dir < 0 ? -1 : 1;
+        const yaw = Math.atan2((safe[i + 1][0] - safe[i][0]) * sgn,
+          (safe[i + 1][1] - safe[i][1]) * sgn);
+        return { x, z, yaw, total, dist: d };
+      }
+      acc += segs[i];
+    }
+    return { x: safe[0][0], z: safe[0][1], yaw: 0, total, dist: 0 };
+  }
+
   function buildRoadLife(group, grad, zoneId) {
     const content = ROAD_LIFE[zoneId];
     lifeChars = []; lifeMonsters = []; lifeInteract = []; lifeInst = null;
@@ -1687,9 +1738,18 @@
     const pedColors = [0x2563eb, 0xdb2777, 0x059669, 0xd97706, 0x7c3aed, 0x0891b2];
     for (let i = 0; i < 6; i++) {
       const lane = content.pedLanes[i % content.pedLanes.length];
+      // Cycle 367: branch roads define explicit pedRoutes; linear
+      // roads keep the full-length vertical lane as a 2-point route.
+      const route = (content.pedRoutes && content.pedRoutes[i % content.pedRoutes.length])
+        || [[lane, -44], [lane, 44]];
+      const routeTotal = pedestrianRoutePose(route, 0, 1).total;
+      const routeDist = content.pedRoutes
+        ? routeTotal * ((i * 0.37 + 0.18) % 1)
+        : Math.max(0, Math.min(routeTotal, (-40 + i * 15) + 44));
+      const start = pedestrianRoutePose(route, routeDist, i % 2 === 0 ? 1 : -1);
       pedDefs.push({
         id: `${zoneId}_ped_${i}`, isPed: true,
-        x: lane, z: -40 + i * 15, laneX: lane,
+        x: start.x, z: start.z, laneX: lane, route, routeDist, routeTotal,
         dir: i % 2 === 0 ? 1 : -1, speed: 1.5 + (i % 3) * 0.35,
         phase: i * 1.37, outfit: pedColors[i], pants: 0x334155, hair: 0x292524,
         lineIdx: i % content.pedLines.length, bubbleCd: 2 + i * 1.3
@@ -1856,11 +1916,16 @@
     for (const c of lifeChars) {
       let bob = 0, legSwing = 0, armSwing = 0;
       if (c.isPed) {
-        c.z += c.dir * c.speed * dt;
-        if (c.z > 46) { c.z = 46; c.dir = -1; }
-        if (c.z < -46) { c.z = -46; c.dir = 1; }
-        c.x = c.laneX + Math.sin(time * 0.7 + c.phase) * 0.4;
-        c.yaw = c.dir > 0 ? 0 : Math.PI;
+        // Cycle 367: walk the polyline route (branch roads included),
+        // ping-ponging at the ends; gentle lateral sway across travel.
+        c.routeDist += c.dir * c.speed * dt;
+        if (c.routeDist > c.routeTotal) { c.routeDist = c.routeTotal; c.dir = -1; }
+        if (c.routeDist < 0) { c.routeDist = 0; c.dir = 1; }
+        const rp = pedestrianRoutePose(c.route, c.routeDist, c.dir);
+        const sway = Math.sin(time * 0.7 + c.phase) * 0.4;
+        c.x = rp.x + Math.cos(rp.yaw) * sway;
+        c.z = rp.z - Math.sin(rp.yaw) * sway;
+        c.yaw = rp.yaw;
         legSwing = Math.sin(time * 7 + c.phase) * 0.55;
         armSwing = Math.sin(time * 7 + c.phase) * 0.4;
         bob = Math.abs(Math.sin(time * 7 + c.phase)) * 0.06;
@@ -2113,6 +2178,8 @@
       signpostCount: signposts.length,
       npcCount: lifeCounts.npc,
       pedCount: lifeCounts.ped,
+      pedRouteCount: (ROAD_LIFE[zoneId] && ROAD_LIFE[zoneId].pedRoutes)
+        ? ROAD_LIFE[zoneId].pedRoutes.length : 0,
       monsterCount: lifeCounts.monster,
       restCount: lifeCounts.rest,
       storyCount: lifeCounts.story,
@@ -2388,6 +2455,8 @@
     getSignposts: () => signposts.slice(),
     getLifeCounts: () => ({ ...lifeCounts }),
     getLifeInteract: () => lifeInteract.slice(),
+    getLifeChars: () => lifeChars.slice(),
+    pedestrianRoutePose,
     ROAD_LIFE
   };
 })();

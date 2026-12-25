@@ -443,5 +443,57 @@ for (const roadId of Roads.ROAD_IDS) {
     'voice manifest generator must collect road lines');
 }
 
+// Cycle 367: G3 kaido branch life — pedestrians walk every branch
+// (west Osaka / south-west harbour / north-east snow), not only the
+// main north-south lane; branch verges gained cedar/lantern spots in
+// the existing instanced pools (draw calls unchanged).
+{
+  const pose = Roads.pedestrianRoutePose;
+  assert.equal(typeof pose, 'function', 'pedestrianRoutePose exported');
+  const straight = pose([[0, -44], [0, 44]], 44, 1);
+  assert.equal(straight.x, 0); assert.equal(straight.z, 0);
+  assert.equal(straight.total, 88); assert.equal(straight.yaw, 0);
+  assert.equal(Math.abs(pose([[0, -44], [0, 44]], 44, -1).yaw), Math.PI, 'return leg flips yaw');
+  const clamped = pose([[0, 0], [10, 0]], 999, 1);
+  assert.equal(clamped.x, 10); assert.equal(clamped.dist, 10);
+  const garbage = pose(null, NaN, 0);
+  assert.ok(Number.isFinite(garbage.x) && Number.isFinite(garbage.z)
+    && Number.isFinite(garbage.yaw), 'garbage route stays finite');
+  const bent = pose([[0, 0], [10, 0], [10, 10]], 15, 1);
+  assert.equal(bent.x, 10); assert.equal(bent.z, 5); assert.equal(bent.yaw, 0);
+
+  const routes = Roads.ROAD_LIFE.road_kaido.pedRoutes;
+  assert.equal(routes.length, 6, 'kaido defines 6 ped routes');
+  const flat = routes.flat();
+  assert.ok(flat.some(([x]) => x <= -42), 'west Osaka branch route reaches the gate');
+  assert.ok(flat.some(([x, z]) => x >= 42 && z < -10), 'north-east snow branch route reaches the gate');
+  assert.ok(flat.some(([x, z]) => x <= -40 && z >= 34), 'south-west harbour branch route reaches the gate');
+  assert.equal(roadStats.road_kaido.pedRouteCount, 6, 'kaido stats report ped routes');
+  assert.ok(roadStats.road_kaido.approxDrawCalls <= 75,
+    `kaido draw calls (${roadStats.road_kaido.approxDrawCalls}) unchanged by branch fill`);
+
+  // Live movement: branch pedestrians actually travel their routes.
+  const grp = new MockObj();
+  Roads.enter(grp, fxLayer, { zoneId: 'road_kaido', from: 'outskirts' });
+  const peds = Roads.getLifeChars().filter((c) => c.isPed);
+  assert.equal(peds.length, 6, 'kaido ped count');
+  const before = peds.map((p) => ({ x: p.x, z: p.z }));
+  for (let s = 0; s < 120; s++) {
+    Roads.update(0.1, s * 0.1, { x: 0, z: 40 }, { x: 1, z: 40 },
+      () => ({ visible: true, x: 100, y: 100 }));
+  }
+  peds.forEach((p, i) => {
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.yaw),
+      `ped ${i} finite after route walk`);
+    assert.ok(Math.hypot(p.x - before[i].x, p.z - before[i].z) > 3,
+      `ped ${i} travelled along route`);
+    assert.ok(p.x >= -55 && p.x <= 55 && p.z >= -56 && p.z <= 56,
+      `ped ${i} stays in bounds`);
+  });
+  assert.ok(peds.some((p) => p.x < -20), 'a ped is out on the west/harbour branches');
+  assert.ok(peds.some((p) => p.x > 15 && p.z < -8), 'a ped is out on the snow branch');
+  Roads.clear(grp);
+}
+
 console.log('test-roads: PASS');
 console.log('road scene stats:', JSON.stringify(roadStats));
