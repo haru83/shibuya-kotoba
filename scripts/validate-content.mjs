@@ -9163,15 +9163,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (Sp.getFlightQuestStatus(mockStudy).action !== 'flight_quest') {
       fatal.push('sapporo-system.js: locked state must return flight_quest');
     }
-    if (R.evaluateUnlockGate('sapporo', mockStudy).allowed !== false) {
-      fatal.push('roads-system.js: locked sapporo must be blocked by road gate');
+    // Cycle 337: walking road open even while fast travel locked.
+    if (R.evaluateUnlockGate('sapporo', mockStudy).allowed !== true) {
+      fatal.push('roads-system.js: locked sapporo walking road must stay open');
     }
     const uRes = Sp.completeFlightUnlock(mockStudy);
     if (!uRes.ok || !uRes.newlyUnlocked || Sp.getFlightQuestStatus(mockStudy).action !== 'fast_travel') {
       fatal.push('sapporo-system.js: Flight unlock transition failed');
     }
     if (R.evaluateUnlockGate('sapporo', mockStudy).allowed !== true) {
-      fatal.push('roads-system.js: unlocked sapporo must pass road gate');
+      fatal.push('roads-system.js: unlocked sapporo walking road must stay open');
     }
 
     // Pedestrian pool separation vs Shibuya, Harajuku, Asakusa, Kyoto, Osaka, AND Okinawa (18 ped + 4 bump)

@@ -772,6 +772,18 @@
     if (def.id === 'outskirts' || def.id === 'dungeon' || def.id === 'interior') return null;
     return window[def.loader.global] || null;
   }
+  // Cycle 337: camera drag/pinch/auto-align used to allowlist only
+  // world/outskirts/dungeon, so every custom zone (villages + walking
+  // roads) ignored camera input entirely — the camera felt frozen on
+  // the new roads. Any playable orbit-camera zone accepts camera input;
+  // boss keeps its fixed cinematic camera, interior/purge keep theirs.
+  function isOrbitCameraMode(mode) {
+    const m = mode || state.mode;
+    if (m === 'boss') return false;
+    if (m === 'world' || m === 'outskirts' || m === 'dungeon') return true;
+    const def = getZoneDef(m);
+    return !!(def && def.playable && def.camera && def.camera.mode === 'orbit');
+  }
   function getZoneGroup(key, createIfMissing) {
     if (!key) return null;
     if (zoneGroups[key]) return zoneGroups[key];
@@ -6513,9 +6525,14 @@
       else if (o.shop) state.activeShop = o.shop;
       state.nearestInteract = null;
       if (Study && def.playable && def.id !== 'world') {
-        if (Study.unlockZone) Study.unlockZone(def.id);
+        // Cycle 337: walking entry (roads / ferry boat) is always open
+        // and must not grant the ticket-quest unlock — that unlock is
+        // for fast travel (train/flight) only. Visited is still kept.
+        if (!o.walkEntry && Study.unlockZone) Study.unlockZone(def.id);
         if (Study.updateTownProgress && def.townId && def.townId !== 'shibuya') {
-          Study.updateTownProgress(def.townId, { unlocked: true, visited: true });
+          Study.updateTownProgress(def.townId, o.walkEntry
+            ? { visited: true }
+            : { unlocked: true, visited: true });
         }
       }
 
@@ -6552,7 +6569,19 @@
         }
       }
 
-      applyZoneCamera(plan.camera);
+      // Cycle 337: directional spawns (e.g. entering a walking road
+      // from the village side, facing south/east) used the zone's
+      // fixed camera yaw 0, putting the camera in front of the player
+      // looking at the empty boundary end — the road looked empty.
+      // Orbit zones with a build spawnYaw put the camera behind the
+      // player (spawnYaw + PI) unless the caller pinned a camera yaw.
+      let camPlan = plan.camera;
+      const explicitCamYaw = !!(o.camera && o.camera.yaw !== undefined);
+      if (!explicitCamYaw && camPlan && camPlan.mode === 'orbit'
+        && built && built.spawnYaw != null) {
+        camPlan = { ...camPlan, yaw: built.spawnYaw + Math.PI };
+      }
+      applyZoneCamera(camPlan);
       applyZoneLighting(plan.lighting);
       applyZoneHud(plan.hud);
 
@@ -7220,7 +7249,7 @@
     return dist;
   }
   function pinchAllowedMode() {
-    return state.mode === 'world' || state.mode === 'outskirts' || state.mode === 'dungeon' || state.mode === 'interior';
+    return isOrbitCameraMode() || state.mode === 'interior';
   }
 
   renderer.domElement.addEventListener('touchstart', (e) => {
@@ -7480,7 +7509,7 @@
       // Fixed cinematic boss camera: drag is a no-op here. Rotating
       // cam.yaw would rotate the movement axis while the camera stays
       // put (cycle 6 diagnosis B6 camera bug).
-    } else if (state.mode === 'world' || state.mode === 'outskirts' || state.mode === 'dungeon') {
+    } else if (isOrbitCameraMode()) {
       state.cam.yaw -= dx * 0.006 * sens;
       state.cam.pitch = Math.max(0.42, Math.min(1.22, state.cam.pitch + dy * 0.0045 * sens));
     }
@@ -8326,9 +8355,9 @@
       else if (it.portal.id === 'enter_harajuku') {
         enterZone('harajuku', { from: 'outskirts' });
       } else if (it.portal.id === 'enter_road_asakusa') {
-        enterZone('road_asakusa', { from: 'outskirts' });
+        enterZone('road_asakusa', { from: 'outskirts', walkEntry: true });
       } else if (it.portal.id === 'enter_road_kaido') {
-        enterZone('road_kaido', { from: 'outskirts' });
+        enterZone('road_kaido', { from: 'outskirts', walkEntry: true });
       } else if (it.portal.id === 'enter_dungeon') {
         // Cycle 298: if any elevator floor beyond 1F is unlocked, show a
         // focused floor-choice modal so the player can ride directly down.
@@ -8447,20 +8476,12 @@
       Sound.ui();
       const target = it.portal.targetZone;
       const from = it.portal.from || state.mode;
-      // Cycle 318: Road unlock gate enforcement (preserves ticket-quest unlockedZones progression).
-      if (it.portal.requiresUnlock) {
-        const reqZone = it.portal.requiresUnlock;
-        const gateRes = window.ShibuyaRoads && window.ShibuyaRoads.evaluateUnlockGate
-          ? window.ShibuyaRoads.evaluateUnlockGate(reqZone, Study)
-          : {
-              allowed: !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked(reqZone)),
-              message: it.portal.lockedMessage || '아직 해금되지 않은 마을입니다.'
-            };
-        if (!gateRes.allowed) {
-          showToast(gateRes.message || it.portal.lockedMessage || '아직 해금되지 않은 마을입니다.', 5200);
-          return;
-        }
-      }
+      // Cycle 337: walking roads (incl. the Okinawa ferry boat) are
+      // never blocked by ticket-quest unlocks — those gate fast
+      // travel (station/airport triggers) only. Walking entry also
+      // must not grant the fast-travel unlock (see enterZone).
+      const walkEntry = String(from).startsWith('road_')
+        || String(target).startsWith('road_');
       if (target === 'dungeon') {
         const dId = it.portal.dungeonId || 'shibuya';
         if (ensureRpgThen(() => triggerInteract(it), true)) return;
@@ -8494,8 +8515,8 @@
       } else if (target === 'outskirts') enterOutskirts({ from });
       else if (target === 'world') returnToWorld({ from });
       else if (target && it.portal.isBoat) {
-        enterZone(target, { from, toast: '⛵ 페리를 타고 오키나와 해변 부두에 도착했어요!' });
-      } else if (target) enterZone(target, { from });
+        enterZone(target, { from, walkEntry: true, toast: '⛵ 페리를 타고 오키나와 해변 부두에 도착했어요!' });
+      } else if (target) enterZone(target, { from, walkEntry });
       return;
     }
     if (it.kind === 'zone_npc' && it.npc) {
@@ -11527,7 +11548,7 @@
   function updateCameraAutoAlign(dt) {
     const mi = state.moveInput;
     const eligible = controlsSettings.autoAlign
-      && (state.mode === 'world' || state.mode === 'outskirts')
+      && isOrbitCameraMode() && state.mode !== 'dungeon'
       && !state.camDrag.active && !pinch.active
       && performance.now() - lastCamDragAt > 3000
       && mi.mag > 0.35 && mi.iy < -0.5 && Math.abs(mi.ix) < 0.65

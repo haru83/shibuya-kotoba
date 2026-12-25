@@ -316,6 +316,71 @@ for (const roadId of RoadsApi.ROAD_IDS) {
   RoadsApi.clear(g);
 }
 
+// ---------------------------------------------------------------------------
+// 3. CYCLE 337 ROAD REGRESSION: all 4 walking roads, both entry ends,
+//    real THREE. User reported empty roads + frozen camera: assert each
+//    road builds visible meshes, the player can actually walk (collision
+//    resolve + update frames, no throw), portals surface at the far end,
+//    walking gates are open with a fully locked profile, and the
+//    spawn-relative camera yaw (spawnYaw + PI, game.js enterZone) puts
+//    the camera BEHIND the player facing along the road.
+// ---------------------------------------------------------------------------
+const lockedStudy = { isZoneUnlocked: () => false, profile: { unlockedZones: [] } };
+for (const town of ['asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+  assert.equal(RoadsApi.evaluateUnlockGate(town, lockedStudy).allowed, true,
+    `walking into ${town} must be allowed while fast-travel locked`);
+}
+const roadEntries = [
+  ['road_asakusa', 'outskirts'], ['road_asakusa', 'asakusa'],
+  ['road_kaido', 'outskirts'], ['road_kaido', 'kyoto'], ['road_kaido', 'osaka'],
+  ['road_kaido', 'road_okinawa_port'], ['road_kaido', 'road_sapporo_snow'],
+  ['road_okinawa_port', 'road_kaido'], ['road_okinawa_port', 'osaka'], ['road_okinawa_port', 'okinawa'],
+  ['road_sapporo_snow', 'road_kaido'], ['road_sapporo_snow', 'sapporo']
+];
+const roadWalkStats = {};
+for (const [zoneId, from] of roadEntries) {
+  const g = new THREE.Group();
+  g.visible = true;
+  const res = RoadsApi.enter(g, roadFx, { zoneId, from });
+  assert.ok(res && res.spawnPos && Number.isFinite(res.spawnYaw), `${zoneId} from ${from}: spawn+yaw`);
+  const stats = measureGroup(g);
+  assert.ok(stats.draws >= 20, `${zoneId} from ${from}: builds visible scene (draws=${stats.draws})`);
+  assert.equal(stats.badVals, 0, `${zoneId} from ${from}: zero NaN`);
+  for (const p of RoadsApi.getPortals()) {
+    assert.equal(p.requiresUnlock, null, `${zoneId} portal ${p.id} must not be unlock-gated`);
+  }
+  // Camera behind player: camYaw = spawnYaw + PI (game.js cycle 337).
+  const camYaw = res.spawnYaw + Math.PI;
+  const camPos = {
+    x: res.spawnPos.x + Math.sin(camYaw) * 14,
+    z: res.spawnPos.z + Math.cos(camYaw) * 14
+  };
+  const facing = { x: Math.sin(res.spawnYaw), z: Math.cos(res.spawnYaw) };
+  const toCam = { x: camPos.x - res.spawnPos.x, z: camPos.z - res.spawnPos.z };
+  assert.ok(facing.x * toCam.x + facing.z * toCam.z < 0,
+    `${zoneId} from ${from}: camera must sit behind player facing`);
+  cam.position.set(camPos.x, 12, camPos.z);
+  cam.lookAt(res.spawnPos.x, 1.6, res.spawnPos.z);
+  cam.updateMatrixWorld();
+  // Walk forward along facing for 240 frames through real collision+update.
+  const player = { x: res.spawnPos.x, z: res.spawnPos.z, yaw: res.spawnYaw };
+  const start = { ...player };
+  let nearest = null;
+  for (let i = 0; i < 240; i++) {
+    const r = RoadsApi.resolveCollision(
+      player.x + facing.x * 13.8 / 60, player.z + facing.z * 13.8 / 60);
+    player.x = r.x; player.z = r.z;
+    const upd = RoadsApi.update(1 / 60, i / 60, player, { x: player.x + 1, z: player.z }, projectToScreen);
+    if (upd.nearest) nearest = upd.nearest;
+  }
+  const moved = Math.hypot(player.x - start.x, player.z - start.z);
+  assert.ok(moved > 20, `${zoneId} from ${from}: player walks (moved=${moved.toFixed(1)}m)`);
+  roadWalkStats[`${zoneId}<-${from}`] = { draws: stats.draws, moved: +moved.toFixed(1), nearest: nearest ? nearest.kind : null };
+  RoadsApi.clear(g);
+  assert.equal(g.children.length, 0, `${zoneId} clear empties group`);
+}
+
 console.log('test-shibuya-perf: PASS');
+console.log('road walk stats:', JSON.stringify(roadWalkStats));
 console.log('shibuya real-THREE stats:', JSON.stringify({ ...shibuyaStats, buildMs }));
 console.log('road_asakusa real-THREE stats:', JSON.stringify(roadStats));

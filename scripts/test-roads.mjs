@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Cycle 318 standalone Node stub test for Roads to Villages (마을로 가는 길):
 // verifies zone registration (field:<id>), legacy save migration compatibility,
-// unlock gate blocking/allowing with quest location guidance, bidirectional portal
+// walking-open rule (ticket quests gate fast travel only), bidirectional portal
 // graph & spawns across outskirts/roads/villages, Okinawa port ferry boat & pier
 // collision, mock-THREE draw-call budgets (<= 140), and English i18n coverage.
 import assert from 'node:assert/strict';
@@ -213,33 +213,21 @@ for (const lockedTown of ['asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. UNLOCK GATE LOGIC (LOCKED -> BLOCKED WITH QUEST GUIDANCE; UNLOCKED -> ALLOWED)
+// 3. WALKING IS ALWAYS OPEN (cycle 337: ticket quests gate fast travel only)
 // ---------------------------------------------------------------------------
-const expectedLocations = {
-  asakusa: '시부야역 긴자선 키오스크',
-  kyoto: '시부야역 신칸센 매표기',
-  osaka: '교토역 한큐·게이한 매표기',
-  okinawa: '오사카역 공항 카운터',
-  sapporo: '오키나와 나하 공항 카운터'
-};
-
-// Open zones are never blocked
+// Even with every village locked for fast travel, walking roads and the
+// ferry boat must allow passage.
+for (const townId of ['asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+  assert.equal(StudyMigrated.isZoneUnlocked(townId), false, `${townId} starts fast-travel locked`);
+  assert.equal(Roads.evaluateUnlockGate(townId, StudyMigrated).allowed, true,
+    `${townId} walking entry must be allowed while fast-travel locked`);
+}
 assert.equal(Roads.evaluateUnlockGate('outskirts', StudyMigrated).allowed, true);
 assert.equal(Roads.evaluateUnlockGate('road_kaido', StudyMigrated).allowed, true);
 assert.equal(Roads.evaluateUnlockGate('road_okinawa_port', StudyMigrated).allowed, true);
 assert.equal(Roads.evaluateUnlockGate('road_sapporo_snow', StudyMigrated).allowed, true);
-
-for (const [townId, locText] of Object.entries(expectedLocations)) {
-  const blocked = Roads.evaluateUnlockGate(townId, StudyMigrated);
-  assert.equal(blocked.allowed, false, `${townId} must be blocked when locked`);
-  assert.ok(blocked.message && blocked.message.includes(locText),
-    `${townId} locked message must mention '${locText}', got: ${blocked.message}`);
-  assert.equal(blocked.questLocationKo, locText);
-
-  // Unlock via Study and confirm passage opens
-  StudyMigrated.unlockZone(townId);
-  const allowed = Roads.evaluateUnlockGate(townId, StudyMigrated);
-  assert.equal(allowed.allowed, true, `${townId} must allow passage once unlocked in unlockedZones`);
+for (const edge of Roads.ROAD_CONNECTIONS) {
+  assert.equal(edge.requiresUnlock, null, `walking edge ${edge.portalId} must not require unlock`);
 }
 
 // Reset study to fresh locked state for scene verification
@@ -277,14 +265,12 @@ for (const roadId of Roads.ROAD_IDS) {
   assert.ok(upd.nearest && upd.nearest.kind === 'zone_portal' && upd.nearest.portal.id === p0.id,
     `${roadId} update() must surface nearest portal ${p0.id}`);
 
-  // Verify refreshUnlockStates updates locked label -> unlocked label
-  const gated = portals.find((p) => p.requiresUnlock);
-  if (gated) {
-    Roads.refreshUnlockStates(StudyLocked);
-    assert.ok(gated.labelEl.innerHTML.includes('🔒'), `${gated.id} badge should show lock while locked`);
-    StudyLocked.unlockZone(gated.requiresUnlock);
-    Roads.refreshUnlockStates(StudyLocked);
-    assert.ok(!gated.labelEl.innerHTML.includes('🔒'), `${gated.id} badge should clear lock once unlocked`);
+  // Cycle 337: no portal is gated; badges never show a lock, even
+  // with a fully fast-travel-locked profile.
+  Roads.refreshUnlockStates(StudyLocked);
+  for (const p of portals) {
+    assert.equal(p.requiresUnlock, null, `${p.id} must not require unlock for walking`);
+    assert.ok(!p.labelEl.innerHTML.includes('🔒'), `${p.id} badge must not show lock`);
   }
 
   // Verify minimap draw does not throw
@@ -308,7 +294,7 @@ for (const roadId of Roads.ROAD_IDS) {
 const asakusaRoadTargets = roadPortalMap.road_asakusa.map((p) => p.targetZone);
 assert.ok(asakusaRoadTargets.includes('outskirts'), 'road_asakusa must connect back to outskirts');
 assert.ok(asakusaRoadTargets.includes('asakusa'), 'road_asakusa must connect to asakusa');
-assert.equal(roadPortalMap.road_asakusa.find((p) => p.targetZone === 'asakusa').requiresUnlock, 'asakusa');
+assert.equal(roadPortalMap.road_asakusa.find((p) => p.targetZone === 'asakusa').requiresUnlock, null);
 
 const kaidoTargets = roadPortalMap.road_kaido.map((p) => p.targetZone);
 assert.ok(kaidoTargets.includes('outskirts'), 'road_kaido must connect back to outskirts');
@@ -316,13 +302,13 @@ assert.ok(kaidoTargets.includes('kyoto'), 'road_kaido must connect to kyoto');
 assert.ok(kaidoTargets.includes('osaka'), 'road_kaido must connect to osaka');
 assert.ok(kaidoTargets.includes('road_okinawa_port'), 'road_kaido must connect to road_okinawa_port');
 assert.ok(kaidoTargets.includes('road_sapporo_snow'), 'road_kaido must connect to road_sapporo_snow');
-assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'kyoto').requiresUnlock, 'kyoto');
-assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'osaka').requiresUnlock, 'osaka');
+assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'kyoto').requiresUnlock, null);
+assert.equal(roadPortalMap.road_kaido.find((p) => p.targetZone === 'osaka').requiresUnlock, null);
 
 const snowRoadTargets = roadPortalMap.road_sapporo_snow.map((p) => p.targetZone);
 assert.ok(snowRoadTargets.includes('road_kaido'), 'road_sapporo_snow must connect back to road_kaido');
 assert.ok(snowRoadTargets.includes('sapporo'), 'road_sapporo_snow must connect to sapporo');
-assert.equal(roadPortalMap.road_sapporo_snow.find((p) => p.targetZone === 'sapporo').requiresUnlock, 'sapporo');
+assert.equal(roadPortalMap.road_sapporo_snow.find((p) => p.targetZone === 'sapporo').requiresUnlock, null);
 
 const portTargets = roadPortalMap.road_okinawa_port.map((p) => p.targetZone);
 assert.ok(portTargets.includes('okinawa'), 'road_okinawa_port must connect to okinawa');
@@ -330,9 +316,9 @@ assert.ok(portTargets.includes('osaka'), 'road_okinawa_port must connect back to
 assert.ok(portTargets.includes('road_kaido'), 'road_okinawa_port must connect back to road_kaido');
 const boatPortal = roadPortalMap.road_okinawa_port.find((p) => p.targetZone === 'okinawa');
 assert.equal(boatPortal.isBoat, true, 'Okinawa harbor portal must be the ferry boat');
-assert.equal(boatPortal.requiresUnlock, 'okinawa', 'Okinawa ferry boat must enforce okinawa unlock');
-assert.equal(roadPortalMap.road_okinawa_port.find((p) => p.targetZone === 'osaka').requiresUnlock, 'osaka',
-  'Okinawa port -> Osaka gate must enforce osaka unlock (no bypass from kaido)');
+assert.equal(boatPortal.requiresUnlock, null, 'Okinawa ferry boat is walking route: no unlock gate');
+assert.equal(roadPortalMap.road_okinawa_port.find((p) => p.targetZone === 'osaka').requiresUnlock, null,
+  'Okinawa port -> Osaka walking gate must be open');
 
 // Verify bidirectional return spawns & exports on outskirts + all 4 villages
 assert.ok(Out.ASAKUSA_ROAD_GATE && Out.KAIDO_ROAD_GATE, 'outskirts must expose road gates');
@@ -372,8 +358,13 @@ for (const edge of Roads.ROAD_CONNECTIONS) {
 // 5. GAME.JS WIRING & ENGLISH I18N COVERAGE
 // ---------------------------------------------------------------------------
 assert.ok(gameSrc.includes('{ ...o, zoneId: def.id }'), 'game.js enterZone must pass zoneId to zone system');
-assert.ok(gameSrc.includes('it.portal.requiresUnlock'), 'game.js must enforce portal requiresUnlock gate');
-assert.ok(gameSrc.includes('ShibuyaRoads.evaluateUnlockGate'), 'game.js must delegate unlock gate check to ShibuyaRoads');
+// Cycle 337: game.js must not block walking portals, must pass walkEntry
+// so walking does not grant fast-travel unlock, and camera input must
+// cover orbit zones (villages + roads), not only world/outskirts/dungeon.
+assert.ok(!gameSrc.includes('it.portal.requiresUnlock'), 'game.js must not enforce walking portal gate');
+assert.ok(gameSrc.includes('walkEntry'), 'game.js must separate walking entry from fast-travel unlock');
+assert.ok(gameSrc.includes('isOrbitCameraMode'), 'game.js camera input must cover orbit zones incl. roads');
+assert.ok(gameSrc.includes('built.spawnYaw + Math.PI'), 'game.js must put camera behind directional spawns');
 assert.ok(gameSrc.includes("enterZone('road_asakusa'"), 'game.js must dispatch outskirts -> road_asakusa');
 assert.ok(gameSrc.includes("enterZone('road_kaido'"), 'game.js must dispatch outskirts -> road_kaido');
 

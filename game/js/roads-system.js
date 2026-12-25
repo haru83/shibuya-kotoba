@@ -2,15 +2,15 @@
 // Lazy-loaded via KotobaZones + KotobaLazy ('roads' -> window.ShibuyaRoads).
 // Features:
 //   1. road_asakusa      — Sumida Riverbank Promenade (스미다강 강변 산책로):
-//                          connects Yoyogi Outskirts <-> Asakusa (locked until 'asakusa' unlocked).
+//                          connects Yoyogi Outskirts <-> Asakusa.
 //   2. road_kaido        — Old Kaido Post-Road (도카이도·사이고쿠 옛 가도):
-//                          connects Yoyogi Outskirts <-> Kyoto (gate: 'kyoto')
-//                                                    <-> Osaka (gate: 'osaka')
+//                          connects Yoyogi Outskirts <-> Kyoto <-> Osaka
 //                                                    <-> Okinawa Port Road.
 //   3. road_okinawa_port — Okinawa Harbor & Ferry Pier (오키나와 항구 길 · 부두·배·등대):
-//                          connects Old Kaido & Osaka (gate: 'osaka') <-> Okinawa via Ferry Boat (gate: 'okinawa').
+//                          connects Old Kaido & Osaka <-> Okinawa via Ferry Boat.
 //   - Zero new GLB files, canvas textures <= 512px, instanced repeating props (<= 140 draw calls/zone).
-//   - Pure unlock gate helper (evaluateUnlockGate) preserves existing ticket-quest unlock progression.
+//   - Cycle 337: walking is always open; ticket quests gate fast
+//     travel (train/flight) only, never these roads or the ferry.
 (function () {
   'use strict';
 
@@ -67,15 +67,15 @@
   // Declarative bidirectional connection graph for roads & villages.
   const ROAD_CONNECTIONS = Object.freeze([
     { from: 'outskirts', to: 'road_asakusa', requiresUnlock: null, portalId: 'enter_road_asakusa', returnPortalId: 'road_asakusa_to_outskirts' },
-    { from: 'road_asakusa', to: 'asakusa', requiresUnlock: 'asakusa', portalId: 'road_asakusa_to_asakusa', returnPortalId: 'asakusa_to_road_asakusa' },
+    { from: 'road_asakusa', to: 'asakusa', requiresUnlock: null, portalId: 'road_asakusa_to_asakusa', returnPortalId: 'asakusa_to_road_asakusa' },
     { from: 'outskirts', to: 'road_kaido', requiresUnlock: null, portalId: 'enter_road_kaido', returnPortalId: 'road_kaido_to_outskirts' },
-    { from: 'road_kaido', to: 'kyoto', requiresUnlock: 'kyoto', portalId: 'road_kaido_to_kyoto', returnPortalId: 'kyoto_to_road_kaido' },
-    { from: 'road_kaido', to: 'osaka', requiresUnlock: 'osaka', portalId: 'road_kaido_to_osaka', returnPortalId: 'osaka_to_road_kaido' },
+    { from: 'road_kaido', to: 'kyoto', requiresUnlock: null, portalId: 'road_kaido_to_kyoto', returnPortalId: 'kyoto_to_road_kaido' },
+    { from: 'road_kaido', to: 'osaka', requiresUnlock: null, portalId: 'road_kaido_to_osaka', returnPortalId: 'osaka_to_road_kaido' },
     { from: 'road_kaido', to: 'road_okinawa_port', requiresUnlock: null, portalId: 'road_kaido_to_port', returnPortalId: 'road_port_to_kaido' },
-    { from: 'osaka', to: 'road_okinawa_port', requiresUnlock: 'osaka', portalId: 'osaka_to_road_port', returnPortalId: 'road_port_to_osaka', unlockOnReturnOnly: true },
-    { from: 'road_okinawa_port', to: 'okinawa', requiresUnlock: 'okinawa', portalId: 'road_port_boat_to_okinawa', returnPortalId: 'okinawa_pier_to_road_port', viaBoat: true },
+    { from: 'osaka', to: 'road_okinawa_port', requiresUnlock: null, portalId: 'osaka_to_road_port', returnPortalId: 'road_port_to_osaka', unlockOnReturnOnly: true },
+    { from: 'road_okinawa_port', to: 'okinawa', requiresUnlock: null, portalId: 'road_port_boat_to_okinawa', returnPortalId: 'okinawa_pier_to_road_port', viaBoat: true },
     { from: 'road_kaido', to: 'road_sapporo_snow', requiresUnlock: null, portalId: 'road_kaido_to_sapporo_snow', returnPortalId: 'road_sapporo_snow_to_kaido' },
-    { from: 'road_sapporo_snow', to: 'sapporo', requiresUnlock: 'sapporo', portalId: 'road_sapporo_snow_to_sapporo', returnPortalId: 'sapporo_to_road_sapporo_snow' }
+    { from: 'road_sapporo_snow', to: 'sapporo', requiresUnlock: null, portalId: 'road_sapporo_snow_to_sapporo', returnPortalId: 'sapporo_to_road_sapporo_snow' }
   ]);
 
   const ROAD_BOUNDS = Object.freeze({
@@ -92,24 +92,13 @@
     return !!(S.profile && Array.isArray(S.profile.unlockedZones) && S.profile.unlockedZones.includes(zoneId));
   }
 
-  // Pure unlock gate check used by both road portals and game.js triggerInteract.
+  // Cycle 337: walking roads (incl. the ferry boat) are never blocked
+  // by ticket-quest unlocks — those gate fast travel (train/flight
+  // station triggers in game.js) only. Kept as an always-allowed
+  // helper so callers/tests have one walking-gate contract.
   function evaluateUnlockGate(targetZone, study) {
     const gate = UNLOCK_GATES[targetZone] || null;
-    if (!gate) {
-      return { allowed: true, targetZone, gate: null, message: null };
-    }
-    const unlocked = isZoneUnlockedInStudy(targetZone, study);
-    if (unlocked) {
-      return { allowed: true, targetZone, gate, message: null };
-    }
-    return {
-      allowed: false,
-      targetZone,
-      gate,
-      message: gate.lockedToast,
-      questLocationKo: gate.questLocationKo,
-      questDescKo: gate.questDescKo
-    };
+    return { allowed: true, targetZone, gate, message: null };
   }
 
   function spawnFor(zoneId, from) {
@@ -204,16 +193,16 @@
   }
 
   function registerPortal(spec) {
-    const unlocked = !spec.requiresUnlock || isZoneUnlockedInStudy(spec.requiresUnlock);
-    const gate = spec.requiresUnlock ? UNLOCK_GATES[spec.requiresUnlock] : null;
+    // Cycle 337: walking portals are never unlock-gated.
     const labelEl = makeLabel(
       'world-marker interactive-marker shop-door-badge',
-      makePortalBadgeHtml(spec, unlocked)
+      makePortalBadgeHtml(spec, true)
     );
     const p = {
       ...spec,
-      subLabel: (gate && !unlocked) ? gate.lockedSubLabel : spec.unlockedSubLabel,
-      lockedMessage: gate ? gate.lockedToast : null,
+      requiresUnlock: null,
+      subLabel: spec.unlockedSubLabel,
+      lockedMessage: null,
       labelEl
     };
     labelEl.addEventListener('pointerdown', (e) => {
@@ -314,17 +303,7 @@
     signBoard.position.set(0, 4.35, 0.42);
     g.add(pL, pR, beam, cap, signBoard);
 
-    if (opts.requiresUnlock) {
-      const unlocked = isZoneUnlockedInStudy(opts.requiresUnlock);
-      const barrier = new THREE.Mesh(
-        new THREE.BoxGeometry(6.2, 0.22, 0.22),
-        new THREE.MeshBasicMaterial({ color: 0xe11d48 })
-      );
-      barrier.position.set(0, 1.25, 0);
-      barrier.visible = !unlocked;
-      g.add(barrier);
-      barrierMeshes.push({ mesh: barrier, requiresUnlock: opts.requiresUnlock });
-    }
+    // Cycle 337: no barrier mesh — walking gates are always open.
 
     group.add(g);
     const cosY = Math.cos(opts.yaw || 0);
@@ -582,7 +561,7 @@
       pillarColor: 0xc83e2b, beamColor: 0xb91c1c, trimColor: 0xeab308,
       signLines: ['浅草 · 雷門 入口', 'ASAKUSA →'],
       signBg: '#fff3e6', signBorder: '#c83e2b', signTitleCol: '#991b1b', signSubCol: '#b45309',
-      requiresUnlock: 'asakusa'
+      requiresUnlock: null
     }, grad);
 
     addGateArch(group, {
@@ -606,7 +585,7 @@
       id: 'road_asakusa_to_asakusa',
       targetZone: 'asakusa',
       from: 'road_asakusa',
-      requiresUnlock: 'asakusa',
+      requiresUnlock: null,
       x: 0, z: -50.5, r: 4.4,
       icon: 'map',
       jpLabel: '浅草',
@@ -811,7 +790,7 @@
       pillarColor: 0x5c3d28, beamColor: 0x4a7c59, trimColor: 0xe6a95b,
       signLines: ['京都 · 三条口 関所', 'KYOTO ↑'],
       signBg: '#f6f1e6', signBorder: '#6b4c35', signTitleCol: '#3f2a1d', signSubCol: '#2d6a4f',
-      requiresUnlock: 'kyoto'
+      requiresUnlock: null
     }, grad);
 
     // West -> Osaka
@@ -820,7 +799,7 @@
       pillarColor: 0x831843, beamColor: 0xff4d8d, trimColor: 0x00d2c8,
       signLines: ['西国街道 · 大阪口', '← OSAKA'],
       signBg: '#fff1f5', signBorder: '#be185d', signTitleCol: '#831843', signSubCol: '#0f766e',
-      requiresUnlock: 'osaka'
+      requiresUnlock: null
     }, grad);
 
     // South-West -> Okinawa Port Road
@@ -859,7 +838,7 @@
       id: 'road_kaido_to_kyoto',
       targetZone: 'kyoto',
       from: 'road_kaido',
-      requiresUnlock: 'kyoto',
+      requiresUnlock: null,
       x: 0, z: -50.5, r: 4.4,
       icon: 'map',
       jpLabel: '京都',
@@ -871,7 +850,7 @@
       id: 'road_kaido_to_osaka',
       targetZone: 'osaka',
       from: 'road_kaido',
-      requiresUnlock: 'osaka',
+      requiresUnlock: null,
       x: -49.5, z: 0, r: 4.4,
       icon: 'map',
       jpLabel: '大阪',
@@ -1158,7 +1137,7 @@
       pillarColor: 0x831843, beamColor: 0xff4d8d, trimColor: 0x00d2c8,
       signLines: ['大阪 · 南港連絡道', '↑ OSAKA'],
       signBg: '#fff1f5', signBorder: '#be185d', signTitleCol: '#831843', signSubCol: '#0f766e',
-      requiresUnlock: 'osaka'
+      requiresUnlock: null
     }, grad);
 
     addGateArch(group, {
@@ -1183,7 +1162,7 @@
       id: 'road_port_boat_to_okinawa',
       targetZone: 'okinawa',
       from: 'road_okinawa_port',
-      requiresUnlock: 'okinawa',
+      requiresUnlock: null,
       isBoat: true,
       x: 0, z: -43.2, r: 5.8,
       labelX: 0, labelY: 4.5, labelZ: -48.5,
@@ -1197,7 +1176,7 @@
       id: 'road_port_to_osaka',
       targetZone: 'osaka',
       from: 'road_okinawa_port',
-      requiresUnlock: 'osaka',
+      requiresUnlock: null,
       x: -10, z: 47.5, r: 4.4,
       icon: 'door',
       jpLabel: '大阪',
@@ -1392,7 +1371,7 @@
       pillarColor: 0x1e3a5f, beamColor: 0x7cc4e8, trimColor: 0xf6a84c,
       signLines: ['札幌 · 大通雪原関所', 'SAPPORO ↑'],
       signBg: '#f0f9ff', signBorder: '#0284c7', signTitleCol: '#0c4a6e', signSubCol: '#b45309',
-      requiresUnlock: 'sapporo'
+      requiresUnlock: null
     }, grad);
 
     addGateArch(group, {
@@ -1416,7 +1395,7 @@
       id: 'road_sapporo_snow_to_sapporo',
       targetZone: 'sapporo',
       from: 'road_sapporo_snow',
-      requiresUnlock: 'sapporo',
+      requiresUnlock: null,
       x: 0, z: -50.5, r: 4.4,
       icon: 'map',
       jpLabel: '札幌',
@@ -1548,15 +1527,10 @@
   }
 
   function refreshUnlockStates(study) {
+    // Cycle 337: walking labels never lock; keep badges in open state.
     for (const p of portals) {
-      if (!p.requiresUnlock) continue;
-      const unlocked = isZoneUnlockedInStudy(p.requiresUnlock, study);
-      const gate = UNLOCK_GATES[p.requiresUnlock];
-      p.subLabel = (gate && !unlocked) ? gate.lockedSubLabel : p.unlockedSubLabel;
-      if (p.labelEl) p.labelEl.innerHTML = makePortalBadgeHtml(p, unlocked);
-    }
-    for (const bm of barrierMeshes) {
-      if (bm.mesh) bm.mesh.visible = !isZoneUnlockedInStudy(bm.requiresUnlock, study);
+      p.subLabel = p.unlockedSubLabel;
+      if (p.labelEl) p.labelEl.innerHTML = makePortalBadgeHtml(p, true);
     }
   }
 

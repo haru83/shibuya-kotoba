@@ -313,12 +313,12 @@ assert.equal(StudyMigrated.isZoneUnlocked('okinawa'), true, 'previously unlocked
 assert.equal(StudyMigrated.isZoneUnlocked('sapporo'), false, 'sapporo stays locked after legacy migration');
 
 // ---------------------------------------------------------------------------
-// 3. ROAD UNLOCK GATE & WINTER AIRPORT FLIGHT UNLOCK QUEST TRANSITIONS
+// 3. WALKING OPEN + WINTER AIRPORT FLIGHT (FAST TRAVEL) UNLOCK QUEST
 // ---------------------------------------------------------------------------
+// Cycle 337: snow road walking is open even while sapporo fast travel
+// is locked; the flight quest below gates fast travel only.
 const gateLocked = Roads.evaluateUnlockGate('sapporo', StudyMigrated);
-assert.equal(gateLocked.allowed, false, 'road_sapporo_snow gate blocks locked sapporo');
-assert.ok(gateLocked.message && gateLocked.message.includes('오키나와 나하 공항 카운터'),
-  'road gate message guides player to Naha Airport Counter');
+assert.equal(gateLocked.allowed, true, 'road_sapporo_snow walking open while fast-travel locked');
 
 const beforeStatus = Sp.getFlightQuestStatus(StudyMigrated);
 assert.equal(beforeStatus.unlocked, false);
