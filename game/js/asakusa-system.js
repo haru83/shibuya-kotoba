@@ -3533,7 +3533,20 @@
       // Cycle 414 (G2/G3): Sensoji hall approach strollers past the
       // jokoro (hall front z=-45.2 was 10.8m from the nearest route)
       { ax: -3.2, az: -31, bx: -3.2, bz: -43.5, outfit: 0xb45309, hair: 0x1c1917, kimono: true, obi: 0xfde047, speed: 1.16 },
-      { ax: 3.2, az: -43.5, bx: 3.2, bz: -31, outfit: 0x0f766e, hair: 0x334155, kimono: true, obi: 0xfb923c, speed: 1.2 }
+      { ax: 3.2, az: -43.5, bx: 3.2, bz: -31, outfit: 0x0f766e, hair: 0x334155, kimono: true, obi: 0xfb923c, speed: 1.2 },
+      // Cycle 527 (G2/G3): Asakusa had the fewest village pedestrians
+      // (17 vs 21-25 elsewhere). The Sumida promenade is painted
+      // z -46..48 but its only lane covered z -20..22, and the west
+      // pine garden had lamps/benches with nobody walking between the
+      // two connectors. Six lanes reuse the instanced pools, so the
+      // 150 draw-call budget is unchanged. Lanes clear the riverbank
+      // trees/benches/lamps, the omikuji stand and garden pines.
+      { ax: 19.4, az: 43.5, bx: 19.4, bz: 27, outfit: 0x0284c7, hair: 0x1c1917, kimono: false, speed: 1.26 },
+      { ax: 9, az: 31.5, bx: 20, bz: 31.5, outfit: 0xbe185d, hair: 0x3b271c, kimono: true, obi: 0xfde68a, speed: 1.18 },
+      { ax: 21.6, az: -23, bx: 21.6, bz: -44, outfit: 0x65a30d, hair: 0x27272a, kimono: false, speed: 1.3 },
+      { ax: 14, az: -40, bx: 20, bz: -40, outfit: 0x7c2d12, hair: 0x1f1924, kimono: true, obi: 0x67e8f9, speed: 1.14 },
+      { ax: -16, az: 28, bx: -16, bz: -18, outfit: 0x0f766e, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.16 },
+      { ax: -18.5, az: -20, bx: -18.5, bz: 24, outfit: 0x475569, hair: 0x451a03, kimono: false, speed: 1.22 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

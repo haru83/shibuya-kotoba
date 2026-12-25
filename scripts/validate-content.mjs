@@ -11350,6 +11350,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 525 village quests checked');
 }
 
+// Cycle 527: Asakusa promenade/garden edge pedestrians (17 -> 23).
+{
+  const asakusa = readFileSync(join(root, 'game/js/asakusa-system.js'), 'utf8');
+  for (const token of ['ax: 19.4, az: 43.5', 'ax: 21.6, az: -23',
+    'ax: -16, az: 28', 'ax: -18.5, az: -20']) {
+    if (!asakusa.includes(token)) fatal.push(`asakusa-system.js: cycle 527 edge lane missing: ${token}`);
+  }
+  console.log('cycle 527 asakusa edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
