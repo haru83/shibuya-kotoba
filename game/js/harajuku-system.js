@@ -5759,7 +5759,24 @@
       { ax: -7.8, az: -34, bx: -7.8, bz: -50, outfit: 0x7c3aed, hair: 0x1e293b, speed: 1.05 },
       { ax: -4.2, az: -50, bx: -4.2, bz: -35, outfit: 0x0ea5e9, hair: 0x5c3a21, speed: 1.12 },
       { ax: 1.5, az: -40, bx: 1.5, bz: -48, outfit: 0xf97316, hair: 0x292524, speed: 1.0 },
-      { ax: -9.5, az: -16, bx: -9.5, bz: -28, outfit: 0x65a30d, hair: 0x2d2424, speed: 1.18 }
+      { ax: -9.5, az: -16, bx: -9.5, bz: -28, outfit: 0x65a30d, hair: 0x2d2424, speed: 1.18 },
+      // Cycle 528 (G2/G3): Harajuku now had the fewest village
+      // pedestrians (21 vs 23-25 elsewhere). Measured nearest-route
+      // distance: Omotesando east sidewalk 9.1m along its whole
+      // length (only the west sidewalk had a stroller), south station
+      // promenade west 12.8-15.8m and mid-east 10.3m, shrine
+      // courtyard west 8.2m, Omotesando north end 7.0m. Six lanes
+      // reuse the instanced pools, so draw calls are unchanged.
+      // East lanes run between the keyaki row (x 24.4) and the
+      // flagship fronts (x 27.8); south lanes clear the accent
+      // keyaki trees; the courtyard lane clears the temizuya and
+      // west barrel box.
+      { ax: 26.2, az: -24, bx: 26.2, bz: 4, outfit: 0xec4899, hair: 0x1e293b, speed: 1.34 },
+      { ax: 26.2, az: 34, bx: 26.2, bz: 6, outfit: 0x06b6d4, hair: 0x451a03, speed: 1.28 },
+      { ax: -20, az: 36.5, bx: -6, bz: 36.5, outfit: 0xf59e0b, hair: 0x292524, speed: 1.22 },
+      { ax: 6, az: 36.8, bx: 24, bz: 36.8, outfit: 0x8b5cf6, hair: 0x111827, speed: 1.3 },
+      { ax: -10.8, az: -36, bx: -10.8, bz: -51, outfit: 0x0f766e, hair: 0x334155, speed: 1.08 },
+      { ax: 16.6, az: -15, bx: 16.6, bz: -27, outfit: 0xdb2777, hair: 0x5c3a21, speed: 1.26 }
     ];
     const nP = routes.length; // 11
     const legMat = Toon.toonMat(0x475569);

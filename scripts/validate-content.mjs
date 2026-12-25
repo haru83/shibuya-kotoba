@@ -11360,6 +11360,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 527 asakusa edge peds checked');
 }
 
+// Cycle 528: Harajuku Omotesando-east/south-promenade edge peds (21 -> 27).
+{
+  const harajuku = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  for (const token of ['ax: 26.2, az: -24', 'ax: 26.2, az: 34',
+    'ax: -20, az: 36.5', 'ax: 6, az: 36.8', 'ax: -10.8, az: -36']) {
+    if (!harajuku.includes(token)) fatal.push(`harajuku-system.js: cycle 528 edge lane missing: ${token}`);
+  }
+  console.log('cycle 528 harajuku edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

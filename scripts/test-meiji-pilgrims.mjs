@@ -21,7 +21,7 @@ const distSeg = (x, z, r) => {
 };
 const nearest = (x, z) => Math.min(...routes.map((r) => distSeg(x, z, r)));
 
-assert.equal(routes.length, 21, '21 harajuku pedestrians incl. Meiji pilgrims 4');
+assert.equal(routes.length, 27, '27 harajuku pedestrians incl. Meiji pilgrims 4 + edge lanes 6');
 const landmarks = {
   dungeon: [-12, -22], torii: [-6, -30], temizuya: [-14.5, -38.5],
   ema: [3.5, -43.5], omikuji: [4.5, -49.5], haiden: [-6, -52],
@@ -38,7 +38,7 @@ for (let z = -28; z >= -52; z -= 4) {
   assert.ok(d <= 6, `sando z=${z} ped coverage ${d.toFixed(1)}m <= 6m`);
 }
 // Pilgrim lanes clear the barrel boxes, haiden box and ema/omikuji.
-const pilgrims = routes.slice(-4);
+const pilgrims = routes.slice(17, 21); // cycle 412 lanes; 528 edge lanes follow
 for (const r of pilgrims) {
   for (let t = 0; t <= 1.001; t += 0.05) {
     const x = r.ax + (r.bx - r.ax) * t, z = r.az + (r.bz - r.az) * t;
