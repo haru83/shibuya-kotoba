@@ -1469,6 +1469,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 358 event shrine checked');
 }
 
+// Cycle 359: G3 edge prop density (empty edge cells in all 6 villages).
+{
+  for (const f of ['harajuku-system.js', 'asakusa-system.js', 'kyoto-system.js',
+    'osaka-system.js', 'okinawa-system.js', 'sapporo-system.js']) {
+    const src = readFileSync(join(root, 'game', 'js', f), 'utf8');
+    if (!src.includes('Cycle 359 (G3 edge props)')) {
+      fatal.push(`${f}: cycle 359 edge props missing`);
+    }
+  }
+  console.log('cycle 359 edge props checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

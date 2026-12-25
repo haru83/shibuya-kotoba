@@ -2694,7 +2694,9 @@
     const lampSpots = [
       [-6.0, 38], [6.0, 38], [-6.0, 26], [6.0, 26],
       [-10.4, -27], [10.4, -27], [17.5, 16], [17.5, -2],
-      [24.2, 12], [24.2, -10], [24.2, -22], [14.5, -36]
+      [24.2, 12], [24.2, -10], [24.2, -22], [14.5, -36],
+      // Cycle 359 (G3 edge props): west temple-garden walkway had no lamps
+      [-14, 8], [-14, -22]
     ];
     const lampPoleInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.08, 0.11, 3.8, 7),
@@ -2723,7 +2725,9 @@
 
     const benchSpots = [
       [22.5, 24, -Math.PI / 2], [22.5, -12, -Math.PI / 2],
-      [-11.5, -30, 0], [11.5, -30, 0]
+      [-11.5, -30, 0], [11.5, -30, 0],
+      // Cycle 359 (G3 edge props): garden benches + south plaza corners
+      [-14, 18, 0], [-14, -14, 0], [-19, 44, 0], [20, 45, 0]
     ];
     const benchSeatInst = new THREE.InstancedMesh(
       new THREE.BoxGeometry(2.1, 0.16, 0.72),

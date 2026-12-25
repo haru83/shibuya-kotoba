@@ -4420,7 +4420,9 @@
       [-13, -61], [-6, -62], [1, -61], [7, -59], [11, -55], [11, -48],
       [11, -41], [10, -35], [8, -30], [5, -27], [-12, -25], [-16, -24],
       [-21, -25], [-21, -33], [-21, -40], [-21, -49], [14, -32], [14, -40],
-      [14, -48], [14, -54], [-15, -55], [8, -54]
+      [14, -48], [14, -54], [-15, -55], [8, -54],
+      // Cycle 359 (G3 edge props): frame the south entry corners
+      [-23, 37], [22, 37]
     ];
     const shrubB = createGeoBuilder();
     shrubB.ellipsoid(0, 0.85, 0, 1.55, 0.95, 1.35, 7, 5);
@@ -4857,7 +4859,9 @@
     // 4. 8 Wall-tucked Pastel Planters (2 draw calls total, strictly outside walkable lane)
     const planterSpots = [
       [-6.5, 22.8], [6.5, 22.8], [-6.5, 8.2], [6.5, 8.2],
-      [-6.5, -5.8], [6.5, -5.8], [-6.5, -19.5], [6.5, -19.5]
+      [-6.5, -5.8], [6.5, -5.8], [-6.5, -19.5], [6.5, -19.5],
+      // Cycle 359 (G3 edge props): south entry-plaza corners were empty cells
+      [-19, 38], [19, 38]
     ];
     const boxInst = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.7, 0.55, 1.3),

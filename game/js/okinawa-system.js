@@ -2544,7 +2544,9 @@
     const extraPalmSpots = [
       [-6.8, 29.5], [6.8, 29.5], [-6.8, 35.5], [6.8, 35.5],
       [-6.8, 41.5], [6.8, 41.5], [-7.2, 22.0], [7.2, 22.0],
-      [-5.9, -12.8], [5.9, -12.8], [-11.5, -24.5], [22.8, -28.0]
+      [-5.9, -12.8], [5.9, -12.8], [-11.5, -24.5], [22.8, -28.0],
+      // Cycle 359 (G3 edge props): south airport plaza + side-street palms
+      [-21, 38], [21, 38], [-23, 8], [23, -6]
     ];
     const palmSpots = origPalmSpots.concat(extraPalmSpots);
     const pTrunkInst = new THREE.InstancedMesh(
@@ -2586,7 +2588,9 @@
       [-14.5, 19.5], [-21.5, 19.5], [-14.5, -15.5], [-21.5, -15.5],
       [-9.5, -18], [9.5, -18], [-16.0, -23], [12.4, -23.6],
       [-7.8, 28], [7.8, 28], [-18.5, 21.5], [16.5, 19],
-      [-18.5, -16], [16.5, -10], [16.5, 2], [16.5, 14]
+      [-18.5, -16], [16.5, -10], [16.5, 2], [16.5, 14],
+      // Cycle 359 (G3 edge props): bougainvillea at the south plaza corners
+      [-20, 44], [20, 44]
     ];
     const bLeafInst = new THREE.InstancedMesh(
       new THREE.DodecahedronGeometry(0.95, 0),
