@@ -305,7 +305,7 @@ assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
 assert.ok(stats.maxTexturePx <= 512, 'Canvas textures <= 512px');
 assert.ok(stats.particleCount <= 110, 'Particle budget <= 110');
 assert.ok(stats.instancedCount >= 12, `Expected >= 12 instanced meshes, got ${stats.instancedCount}`);
-assert.ok(stats.approxDrawCalls <= 260, `Expected <= 260 approx draw calls, got ${stats.approxDrawCalls}`);
+assert.ok(stats.approxDrawCalls <= 150, `Expected <= 150 approx draw calls, got ${stats.approxDrawCalls}`);
 
 // Verify collision clamping & Kaminarimon pier collider push-out
 const clamped = As.resolveCollision(999, -999);

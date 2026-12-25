@@ -797,6 +797,10 @@
   let bumpDeckIdx = 0;
   let buildStats = null;
   let labelsHidden = false;
+  // Cycle 333: Instanced character pools (8 NPCs, 8 pedestrians)
+  let npcInst = null;
+  let pedInst = null;
+  let _animDummy = null;
 
   function ico(name) {
     return window.KotobaIcon ? window.KotobaIcon(name) : '';
@@ -2745,6 +2749,7 @@
   function getCharGeo() {
     if (CHAR_GEO) return CHAR_GEO;
     CHAR_GEO = {
+      shadowPlane: new THREE.PlaneGeometry(1, 1),
       leg: new THREE.CylinderGeometry(0.09, 0.1, 0.66, 7),
       torso: new THREE.CylinderGeometry(0.25, 0.33, 0.8, 9),
       kimono: new THREE.ConeGeometry(0.42, 1.05, 10),
@@ -2760,79 +2765,188 @@
     return CHAR_GEO;
   }
 
-  function buildAsakusaNpcMesh(def, done) {
-    const G = getCharGeo();
-    const root = new THREE.Group();
-    root.position.set(def.x, 0, def.z);
-    root.rotation.y = def.yaw || 0;
-    root.add(Toon.makeContactShadow(0.65, 0.65));
-
-    const pantsMat = Toon.toonMat(def.pantsColor || 0x334155);
-    const legL = new THREE.Mesh(G.leg, pantsMat);
-    legL.position.set(-0.12, 0.33, 0);
-    const legR = new THREE.Mesh(G.leg, pantsMat);
-    legR.position.set(0.12, 0.33, 0);
-    root.add(legL, legR);
-
-    const bodyGroup = new THREE.Group();
-    bodyGroup.position.y = 1.02;
-    root.add(bodyGroup);
-
-    const outfitMat = Toon.toonMat(def.outfit || 0xc83e2b);
-    const isKimono = def.id === 'as_kimono_tourist' || def.id === 'as_worshipper';
-    const torso = new THREE.Mesh(isKimono ? G.kimono : G.torso, outfitMat);
-    Toon.addOutline(torso, 1.06, 0x2d2424);
-    bodyGroup.add(torso);
-    if (isKimono) {
-      const obi = new THREE.Mesh(G.obi, Toon.toonMat(0xfacc15));
-      obi.position.y = 0.06;
-      bodyGroup.add(obi);
-    }
-
-    const armL = new THREE.Mesh(G.arm, outfitMat);
-    armL.position.set(-0.33, 0.08, 0);
-    const armR = new THREE.Mesh(G.arm, outfitMat);
-    armR.position.set(0.33, 0.08, 0);
-    bodyGroup.add(armL, armR);
-
-    const headGroup = new THREE.Group();
-    headGroup.position.y = 0.66;
-    bodyGroup.add(headGroup);
-    const head = new THREE.Mesh(G.head, Toon.toonMat(0xffe1c6));
-    Toon.addOutline(head, 1.06, 0x2d2424);
-    const hair = new THREE.Mesh(G.hair, Toon.toonMat(def.hair || 0x27272a));
-    hair.position.y = 0.04;
-    headGroup.add(head, hair);
-
-    if (def.hat === 'cap') {
-      const cap = new THREE.Mesh(G.cap, Toon.toonMat(0x1e293b));
-      cap.position.y = 0.27;
-      headGroup.add(cap);
-    } else if (def.hat === 'beret') {
-      const beret = new THREE.Mesh(G.cap, Toon.toonMat(0xb91c1c));
-      beret.position.set(0.05, 0.29, 0);
-      beret.rotation.z = -0.2;
-      headGroup.add(beret);
-    } else if (def.hat === 'glasses') {
-      const gl = new THREE.Mesh(G.glasses, Toon.toonMat(0x2d2424));
-      gl.position.set(0, 0.02, 0.27);
-      headGroup.add(gl);
-    }
-
-    const ringColor = done ? 0x5f9e6e : (def.grade === 'C' ? 0xdc2626 : 0xeab308);
-    const ringMat = new THREE.MeshBasicMaterial({ color: ringColor, side: THREE.DoubleSide, transparent: true, opacity: 0.62 });
-    const ring = new THREE.Mesh(G.ring, ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.06;
-    const gemMat = new THREE.MeshBasicMaterial({ color: ringColor });
-    const gem = new THREE.Mesh(G.gem, gemMat);
-    gem.position.y = 2.65;
-    root.add(ring, gem);
-
-    return { root, bodyGroup, headGroup, armL, armR, ringMat, gem, gemMat };
+  function setInstPart(inst, idx, x, y, z, yaw, lx, ly, lz, rx, lry, rz, sx, sy, sz) {
+    if (!_animDummy) _animDummy = new THREE.Object3D();
+    const dm = _animDummy;
+    const cY = Math.cos(yaw), sY = Math.sin(yaw);
+    dm.position.set(x + lx * cY + lz * sY, y + ly, z - lx * sY + lz * cY);
+    dm.rotation.order = 'YXZ';
+    dm.rotation.set(rx || 0, yaw + (lry || 0), rz || 0);
+    dm.scale.set(sx !== undefined ? sx : 1, sy !== undefined ? sy : 1, sz !== undefined ? sz : 1);
+    dm.updateMatrix();
+    inst.setMatrixAt(idx, dm.matrix);
   }
 
-  function buildPedestrians(group) {
+  function syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy) {
+    if (!npcInst) return;
+    const headYaw = yaw + headRy;
+    setInstPart(npcInst.shadow, i, n.x, 0, n.z, yaw, 0, 0.04, 0, -Math.PI / 2, 0, 0, 1.3, 1.3, 1);
+    setInstPart(npcInst.leg, i * 2, n.x, 0, n.z, yaw, -0.12, 0.33, 0, 0, 0, 0);
+    setInstPart(npcInst.leg, i * 2 + 1, n.x, 0, n.z, yaw, 0.12, 0.33, 0, 0, 0, 0);
+    if (n.kimonoSlot >= 0) {
+      if (npcInst.kimono) setInstPart(npcInst.kimono, n.kimonoSlot, n.x, bodyY, n.z, yaw, 0, 0, 0, 0, 0, 0);
+      if (npcInst.kimonoOut) setInstPart(npcInst.kimonoOut, n.kimonoSlot, n.x, bodyY, n.z, yaw, 0, 0, 0, 0, 0, 0, 1.06, 1.06, 1.06);
+      if (npcInst.obi) setInstPart(npcInst.obi, n.kimonoSlot, n.x, bodyY, n.z, yaw, 0, 0.06, 0, 0, 0, 0);
+    } else if (n.torsoSlot >= 0) {
+      if (npcInst.torso) setInstPart(npcInst.torso, n.torsoSlot, n.x, bodyY, n.z, yaw, 0, 0, 0, 0, 0, 0);
+      if (npcInst.torsoOut) setInstPart(npcInst.torsoOut, n.torsoSlot, n.x, bodyY, n.z, yaw, 0, 0, 0, 0, 0, 0, 1.06, 1.06, 1.06);
+    }
+    setInstPart(npcInst.arm, i * 2, n.x, bodyY, n.z, yaw, -0.33, 0.08, 0, 0, 0, 0);
+    setInstPart(npcInst.arm, i * 2 + 1, n.x, bodyY, n.z, yaw, 0.33, 0.08, 0, 0, 0, armRRz);
+    setInstPart(npcInst.head, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0, 0, 0, 0, 0);
+    setInstPart(npcInst.headOut, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0, 0, 0, 0, 0, 1.06, 1.06, 1.06);
+    setInstPart(npcInst.hair, i, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.04, 0, 0, 0, 0);
+    if (n.capSlot >= 0 && npcInst.cap) {
+      if (n.hat === 'beret') {
+        setInstPart(npcInst.cap, n.capSlot, n.x, bodyY + 0.66, n.z, headYaw, 0.05, 0.29, 0, 0, 0, -0.2);
+      } else {
+        setInstPart(npcInst.cap, n.capSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.27, 0, 0, 0, 0);
+      }
+    }
+    if (n.glassesSlot >= 0 && npcInst.glasses) {
+      setInstPart(npcInst.glasses, n.glassesSlot, n.x, bodyY + 0.66, n.z, headYaw, 0, 0.02, 0.27, 0, 0, 0);
+    }
+    setInstPart(npcInst.ring, i, n.x, 0, n.z, yaw, 0, 0.06, 0, -Math.PI / 2, 0, 0);
+    setInstPart(npcInst.gem, i, n.x, 0, n.z, yaw, 0, gemY, 0, 0, gemRy, 0);
+  }
+
+  // Cycle 333: Batch all 8 Asakusa NPCs (kimono + non-kimono, outlines, hats, rings, gems) into 15 InstancedMeshes!
+  function buildAsakusaNpcs(group, grad) {
+    const G = getCharGeo();
+    const nN = ASAKUSA_NPCS.length;
+    const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
+    const skinMat = Toon.toonMat(0xffe1c6);
+    const obiMat = Toon.toonMat(0xfacc15);
+    const glassesMat = Toon.toonMat(0x2d2424);
+    const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2d2424, side: THREE.BackSide });
+    const shadowMat = Toon.makeContactShadow(0.65, 0.65).material;
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.62 });
+    const gemMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    let kimonoCount = 0;
+    let torsoCount = 0;
+    let capCount = 0;
+    let glassesCount = 0;
+
+    npcs = ASAKUSA_NPCS.map((def, idx) => {
+      const done = isNpcDone(def);
+      const isKimono = def.id === 'as_kimono_tourist' || def.id === 'as_worshipper';
+      const kimonoSlot = isKimono ? kimonoCount++ : -1;
+      const torsoSlot = isKimono ? -1 : torsoCount++;
+      const capSlot = (def.hat === 'cap' || def.hat === 'beret') ? capCount++ : -1;
+      const glassesSlot = def.hat === 'glasses' ? glassesCount++ : -1;
+
+      colliders.push({ x: def.x, z: def.z, r: 0.72 });
+      const labelEl = makeLabel(
+        'world-marker npc-bubble interactive-marker' + (done ? ' done' : ''),
+        `<span class="nb-name">${def.name} (${def.role})${done ? ' ✓' : ''}</span><span class="nb-title">${def.titleKo}</span>`
+      );
+      const entry = {
+        ...def,
+        done,
+        phase: idx * 1.13,
+        kimonoSlot,
+        torsoSlot,
+        capSlot,
+        glassesSlot,
+        labelEl
+      };
+      labelEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+          window.KotobaGame.triggerInteract({ kind: 'zone_npc', npc: entry });
+        }
+      });
+      return entry;
+    });
+
+    const nShadow = new THREE.InstancedMesh(G.shadowPlane, shadowMat, nN);
+    const nLeg = new THREE.InstancedMesh(G.leg, whiteToon, nN * 2);
+    const nTorso = torsoCount ? new THREE.InstancedMesh(G.torso, whiteToon, torsoCount) : null;
+    const nTorsoOut = torsoCount ? new THREE.InstancedMesh(G.torso, outlineMat, torsoCount) : null;
+    const nKimono = kimonoCount ? new THREE.InstancedMesh(G.kimono, whiteToon, kimonoCount) : null;
+    const nKimonoOut = kimonoCount ? new THREE.InstancedMesh(G.kimono, outlineMat, kimonoCount) : null;
+    const nObi = kimonoCount ? new THREE.InstancedMesh(G.obi, obiMat, kimonoCount) : null;
+    const nArm = new THREE.InstancedMesh(G.arm, whiteToon, nN * 2);
+    const nHead = new THREE.InstancedMesh(G.head, skinMat, nN);
+    const nHeadOut = new THREE.InstancedMesh(G.head, outlineMat, nN);
+    const nHair = new THREE.InstancedMesh(G.hair, whiteToon, nN);
+    const nCap = capCount ? new THREE.InstancedMesh(G.cap, whiteToon, capCount) : null;
+    const nGlasses = glassesCount ? new THREE.InstancedMesh(G.glasses, glassesMat, glassesCount) : null;
+    const nRing = new THREE.InstancedMesh(G.ring, ringMat, nN);
+    const nGem = new THREE.InstancedMesh(G.gem, gemMat, nN);
+
+    npcInst = {
+      shadow: nShadow, leg: nLeg, torso: nTorso, torsoOut: nTorsoOut,
+      kimono: nKimono, kimonoOut: nKimonoOut, obi: nObi,
+      arm: nArm, head: nHead, headOut: nHeadOut, hair: nHair,
+      cap: nCap, glasses: nGlasses, ring: nRing, gem: nGem
+    };
+
+    const colTmp = new THREE.Color();
+    npcs.forEach((n, i) => {
+      colTmp.setHex(n.pantsColor || 0x334155);
+      nLeg.setColorAt(i * 2, colTmp);
+      nLeg.setColorAt(i * 2 + 1, colTmp);
+
+      const outfitCol = n.outfit || 0xc83e2b;
+      colTmp.setHex(outfitCol);
+      if (n.kimonoSlot >= 0) {
+        if (nKimono) nKimono.setColorAt(n.kimonoSlot, colTmp);
+      } else if (n.torsoSlot >= 0) {
+        if (nTorso) nTorso.setColorAt(n.torsoSlot, colTmp);
+      }
+      nArm.setColorAt(i * 2, colTmp);
+      nArm.setColorAt(i * 2 + 1, colTmp);
+
+      colTmp.setHex(n.hair || 0x27272a);
+      nHair.setColorAt(i, colTmp);
+
+      if (n.capSlot >= 0 && nCap) {
+        colTmp.setHex(n.hat === 'beret' ? 0xb91c1c : 0x1e293b);
+        nCap.setColorAt(n.capSlot, colTmp);
+      }
+
+      const ringColor = n.done ? 0x5f9e6e : (n.grade === 'C' ? 0xdc2626 : 0xeab308);
+      colTmp.setHex(ringColor);
+      nRing.setColorAt(i, colTmp);
+      nGem.setColorAt(i, colTmp);
+
+      syncNpcPose(n, i, n.yaw || 0, 1.02, 0, -0.14, 2.65, 0);
+    });
+
+    const allNpcMeshes = [
+      nShadow, nLeg, nTorso, nTorsoOut, nKimono, nKimonoOut, nObi,
+      nArm, nHead, nHeadOut, nHair, nCap, nGlasses, nRing, nGem
+    ];
+    for (const m of allNpcMeshes) {
+      if (!m) continue;
+      m.frustumCulled = false;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      group.add(m);
+    }
+  }
+
+  function syncPedPose(p, i, sw) {
+    if (!pedInst) return;
+    const yaw = p.yaw;
+    setInstPart(pedInst.shadow, i, p.x, 0, p.z, 0, 0, 0.04, 0, -Math.PI / 2, 0, 0, 1.0, 1.0, 1);
+    setInstPart(pedInst.leg, i * 2, p.x, 0, p.z, yaw, -0.11, 0.33, 0, sw, 0, 0);
+    setInstPart(pedInst.leg, i * 2 + 1, p.x, 0, p.z, yaw, 0.11, 0.33, 0, -sw, 0, 0);
+    if (p.kimonoSlot >= 0) {
+      if (pedInst.kimono) setInstPart(pedInst.kimono, p.kimonoSlot, p.x, 0, p.z, yaw, 0, 0.96, 0, 0, 0, 0);
+      if (pedInst.obi) setInstPart(pedInst.obi, p.kimonoSlot, p.x, 0, p.z, yaw, 0, 1.02, 0, 0, 0, 0);
+    } else if (p.torsoSlot >= 0) {
+      if (pedInst.torso) setInstPart(pedInst.torso, p.torsoSlot, p.x, 0, p.z, yaw, 0, 1.02, 0, 0, 0, 0);
+    }
+    setInstPart(pedInst.head, i, p.x, 0, p.z, yaw, 0, 1.66, 0, 0, 0, 0);
+    setInstPart(pedInst.hair, i, p.x, 0, p.z, yaw, 0, 1.7, 0, 0, 0, 0);
+  }
+
+  // Cycle 333: Batch all 8 strolling Asakusa pedestrians into 7 InstancedMeshes!
+  function buildPedestrians(group, grad) {
     const G = getCharGeo();
     const routes = [
       { ax: -2.2, az: 24, bx: -2.2, bz: -22, outfit: 0xe11d48, hair: 0x1c1917, kimono: true, obi: 0xfde047, speed: 1.25 },
@@ -2844,48 +2958,69 @@
       { ax: 20.5, az: 22, bx: 20.5, bz: -20, outfit: 0xb91c1c, hair: 0x1c1917, kimono: true, obi: 0xfacc15, speed: 1.28 },
       { ax: 10.5, az: 6, bx: 22.0, bz: 6, outfit: 0x334155, hair: 0x57534e, kimono: false, speed: 1.32 }
     ];
+    const nP = routes.length;
+    const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
     const legMat = Toon.toonMat(0x334155);
     const skinMat = Toon.toonMat(0xffe1c6);
+    const shadowMat = Toon.makeContactShadow(0.5, 0.52).material;
+
+    let kimonoCount = 0;
+    let torsoCount = 0;
 
     peds = routes.map((r, idx) => {
-      const root = new THREE.Group();
       const t0 = (idx * 0.19) % 1;
       const x = r.ax + (r.bx - r.ax) * t0;
       const z = r.az + (r.bz - r.az) * t0;
-      root.position.set(x, 0, z);
-      root.add(Toon.makeContactShadow(0.5, 0.52));
-
-      const legL = new THREE.Mesh(G.leg, legMat);
-      legL.position.set(-0.11, 0.33, 0);
-      const legR = new THREE.Mesh(G.leg, legMat);
-      legR.position.set(0.11, 0.33, 0);
-
-      const torso = new THREE.Mesh(r.kimono ? G.kimono : G.torso, Toon.toonMat(r.outfit));
-      torso.position.y = r.kimono ? 0.96 : 1.02;
-
-      const head = new THREE.Mesh(G.head, skinMat);
-      head.position.y = 1.66;
-      const hair = new THREE.Mesh(G.hair, Toon.toonMat(r.hair));
-      hair.position.y = 1.7;
-      root.add(legL, legR, torso, head, hair);
-
-      if (r.kimono) {
-        const obi = new THREE.Mesh(G.obi, Toon.toonMat(r.obi || 0xfacc15));
-        obi.position.y = 1.02;
-        root.add(obi);
-      }
-
-      group.add(root);
+      const dir = idx % 2 === 0 ? 1 : -1;
+      const yaw = Math.atan2((r.bx - r.ax) * dir, (r.bz - r.az) * dir);
 
       return {
-        root, legL, legR, x, z,
+        x, z, yaw,
         ax: r.ax, az: r.az, bx: r.bx, bz: r.bz,
-        dir: idx % 2 === 0 ? 1 : -1,
-        t: t0, speed: r.speed,
+        outfit: r.outfit, hair: r.hair,
+        kimono: !!r.kimono, obi: r.obi || 0xfacc15,
+        kimonoSlot: r.kimono ? kimonoCount++ : -1,
+        torsoSlot: r.kimono ? -1 : torsoCount++,
+        dir, t: t0, speed: r.speed,
         phase: idx * 1.35,
         bubbleCd: 2.0 + idx * 0.9
       };
     });
+
+    const pShadow = new THREE.InstancedMesh(G.shadowPlane, shadowMat, nP);
+    const pLeg = new THREE.InstancedMesh(G.leg, legMat, nP * 2);
+    const pKimono = kimonoCount ? new THREE.InstancedMesh(G.kimono, whiteToon, kimonoCount) : null;
+    const pObi = kimonoCount ? new THREE.InstancedMesh(G.obi, whiteToon, kimonoCount) : null;
+    const pTorso = torsoCount ? new THREE.InstancedMesh(G.torso, whiteToon, torsoCount) : null;
+    const pHead = new THREE.InstancedMesh(G.head, skinMat, nP);
+    const pHair = new THREE.InstancedMesh(G.hair, whiteToon, nP);
+
+    pedInst = {
+      shadow: pShadow, leg: pLeg, kimono: pKimono, obi: pObi,
+      torso: pTorso, head: pHead, hair: pHair
+    };
+
+    const colTmp = new THREE.Color();
+    peds.forEach((p, i) => {
+      if (p.kimonoSlot >= 0) {
+        if (pKimono) { colTmp.setHex(p.outfit); pKimono.setColorAt(p.kimonoSlot, colTmp); }
+        if (pObi) { colTmp.setHex(p.obi); pObi.setColorAt(p.kimonoSlot, colTmp); }
+      } else if (p.torsoSlot >= 0) {
+        if (pTorso) { colTmp.setHex(p.outfit); pTorso.setColorAt(p.torsoSlot, colTmp); }
+      }
+      colTmp.setHex(p.hair);
+      pHair.setColorAt(i, colTmp);
+      syncPedPose(p, i, 0);
+    });
+
+    const allPedMeshes = [pShadow, pLeg, pKimono, pObi, pTorso, pHead, pHair];
+    for (const m of allPedMeshes) {
+      if (!m) continue;
+      m.frustumCulled = false;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      group.add(m);
+    }
   }
 
   function spawnPedBubble(ped, isBump) {
@@ -2940,6 +3075,8 @@
     colliders = [];
     boxColliders = [];
     ambientPoints = null;
+    npcInst = null;
+    pedInst = null;
     buildStats = null;
     if (group) {
       while (group.children.length) group.remove(group.children[0]);
@@ -3070,35 +3207,11 @@
     });
     portals.push(pRiverRoad);
 
-    // 5. 8 Asakusa NPCs
-    npcs = ASAKUSA_NPCS.map((def, idx) => {
-      const done = isNpcDone(def);
-      const model = buildAsakusaNpcMesh(def, done);
-      group.add(model.root);
-      colliders.push({ x: def.x, z: def.z, r: 0.72 });
-      const labelEl = makeLabel(
-        'world-marker npc-bubble interactive-marker' + (done ? ' done' : ''),
-        `<span class="nb-name">${def.name} (${def.role})${done ? ' ✓' : ''}</span><span class="nb-title">${def.titleKo}</span>`
-      );
-      const entry = {
-        ...def,
-        done,
-        phase: idx * 1.13,
-        model,
-        labelEl
-      };
-      labelEl.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        if (window.KotobaGame && window.KotobaGame.triggerInteract) {
-          window.KotobaGame.triggerInteract({ kind: 'zone_npc', npc: entry });
-        }
-      });
-      return entry;
-    });
+    // 5. 8 Asakusa NPCs (instanced pool)
+    buildAsakusaNpcs(group, grad);
 
-    // 6. 8 Strolling Asakusa Pedestrians
-    buildPedestrians(group);
+    // 6. 8 Strolling Asakusa Pedestrians (instanced pool)
+    buildPedestrians(group, grad);
 
     // Compute exact mesh/instancedMesh draw-call metrics
     let meshCount = 0;
@@ -3165,16 +3278,24 @@
   }
 
   function refreshCompletionStates(study) {
-    for (const n of npcs) {
+    const colTmp = THREE && THREE.Color ? new THREE.Color() : null;
+    npcs.forEach((n, i) => {
       const done = isNpcDone(n, study);
       n.done = done;
       const col = done ? 0x5f9e6e : (n.grade === 'C' ? 0xdc2626 : 0xeab308);
-      if (n.model && n.model.ringMat) n.model.ringMat.color.setHex(col);
-      if (n.model && n.model.gemMat) n.model.gemMat.color.setHex(col);
+      if (npcInst && colTmp) {
+        colTmp.setHex(col);
+        npcInst.ring.setColorAt(i, colTmp);
+        npcInst.gem.setColorAt(i, colTmp);
+      }
       if (n.labelEl) {
         n.labelEl.classList.toggle('done', done);
         n.labelEl.innerHTML = `<span class="nb-name">${n.name} (${n.role})${done ? ' ✓' : ''}</span><span class="nb-title">${n.titleKo}</span>`;
       }
+    });
+    if (npcInst) {
+      if (npcInst.ring.instanceColor) npcInst.ring.instanceColor.needsUpdate = true;
+      if (npcInst.gem.instanceColor) npcInst.gem.instanceColor.needsUpdate = true;
     }
   }
 
@@ -3327,24 +3448,23 @@
       }
     }
 
-    // 3. 8 Asakusa NPCs idle animation, greeting wave, and label projection
-    for (const n of npcs) {
-      const m = n.model;
+    // 3. 8 Asakusa NPCs idle animation, greeting wave, and label projection (instanced pool)
+    npcs.forEach((n, i) => {
       const dx = player.x - n.x;
       const dz = player.z - n.z;
       const d = Math.hypot(dx, dz);
       const t = time + n.phase;
-      m.bodyGroup.position.y = 1.02 + Math.sin(t * 2.3) * 0.024;
-      m.headGroup.rotation.y = Math.sin(t * 0.65) * 0.17;
+      const bodyY = 1.02 + Math.sin(t * 2.3) * 0.024;
+      const headRy = Math.sin(t * 0.65) * 0.17;
+      let armRRz = -0.14;
+      let yaw = n.yaw || 0;
       if (d < 6.0) {
-        m.armR.rotation.z = -2.1 + Math.sin(time * 7 + n.phase) * 0.35;
-        m.root.rotation.y = Math.atan2(dx, dz);
-      } else {
-        m.armR.rotation.z = -0.14;
-        m.root.rotation.y = n.yaw || 0;
+        armRRz = -2.1 + Math.sin(time * 7 + n.phase) * 0.35;
+        yaw = Math.atan2(dx, dz);
       }
-      m.gem.position.y = 2.65 + Math.sin(t * 3.0) * 0.12;
-      m.gem.rotation.y = t * 1.4;
+      const gemY = 2.65 + Math.sin(t * 3.0) * 0.12;
+      const gemRy = t * 1.4;
+      syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy);
 
       const sp = projectToScreen(new THREE.Vector3(n.x, 2.55, n.z));
       if (!labelsHidden && sp.visible && d < 28) {
@@ -3358,10 +3478,27 @@
         bestD = d;
         nearest = { kind: 'zone_npc', npc: n, jpLabel: '会話', subLabel: `${n.name} (${n.role})` };
       }
+    });
+    if (npcInst) {
+      npcInst.shadow.instanceMatrix.needsUpdate = true;
+      npcInst.leg.instanceMatrix.needsUpdate = true;
+      if (npcInst.torso) npcInst.torso.instanceMatrix.needsUpdate = true;
+      if (npcInst.torsoOut) npcInst.torsoOut.instanceMatrix.needsUpdate = true;
+      if (npcInst.kimono) npcInst.kimono.instanceMatrix.needsUpdate = true;
+      if (npcInst.kimonoOut) npcInst.kimonoOut.instanceMatrix.needsUpdate = true;
+      if (npcInst.obi) npcInst.obi.instanceMatrix.needsUpdate = true;
+      npcInst.arm.instanceMatrix.needsUpdate = true;
+      npcInst.head.instanceMatrix.needsUpdate = true;
+      npcInst.headOut.instanceMatrix.needsUpdate = true;
+      npcInst.hair.instanceMatrix.needsUpdate = true;
+      if (npcInst.cap) npcInst.cap.instanceMatrix.needsUpdate = true;
+      if (npcInst.glasses) npcInst.glasses.instanceMatrix.needsUpdate = true;
+      npcInst.ring.instanceMatrix.needsUpdate = true;
+      npcInst.gem.instanceMatrix.needsUpdate = true;
     }
 
-    // 4. Strolling Asakusa pedestrians + dedicated shitamachi speech bubbles
-    for (const p of peds) {
+    // 4. Strolling Asakusa pedestrians + dedicated shitamachi speech bubbles (instanced pool)
+    peds.forEach((p, i) => {
       const segLen = Math.max(1, Math.hypot(p.bx - p.ax, p.bz - p.az));
       p.t += (p.dir * p.speed * dt) / segLen;
       if (p.t >= 1) { p.t = 1; p.dir = -1; }
@@ -3372,11 +3509,9 @@
       const vz = nz - p.z;
       p.x = nx;
       p.z = nz;
-      p.root.position.set(p.x, 0, p.z);
-      if (Math.hypot(vx, vz) > 0.0001) p.root.rotation.y = Math.atan2(vx, vz);
+      if (Math.hypot(vx, vz) > 0.0001) p.yaw = Math.atan2(vx, vz);
       const sw = Math.sin(time * 6.2 + p.phase) * 0.4;
-      p.legL.rotation.x = sw;
-      p.legR.rotation.x = -sw;
+      syncPedPose(p, i, sw);
 
       p.bubbleCd -= dt;
       const dp = Math.hypot(player.x - p.x, player.z - p.z);
@@ -3384,6 +3519,15 @@
         spawnPedBubble(p, dp < 1.7);
         p.bubbleCd = 7.5 + Math.random() * 4.0;
       }
+    });
+    if (pedInst) {
+      pedInst.shadow.instanceMatrix.needsUpdate = true;
+      pedInst.leg.instanceMatrix.needsUpdate = true;
+      if (pedInst.kimono) pedInst.kimono.instanceMatrix.needsUpdate = true;
+      if (pedInst.obi) pedInst.obi.instanceMatrix.needsUpdate = true;
+      if (pedInst.torso) pedInst.torso.instanceMatrix.needsUpdate = true;
+      pedInst.head.instanceMatrix.needsUpdate = true;
+      pedInst.hair.instanceMatrix.needsUpdate = true;
     }
 
     // 5. Project active speech bubbles
