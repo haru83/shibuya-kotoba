@@ -848,16 +848,16 @@
     var body = el('div', 'board-body');
     boardRoot.appendChild(body);
     if (boardState.status === 'loading') {
-      body.appendChild(el('div', 'diary-feed-note', '게시판을 불러오는 중이에요…'));
+      body.appendChild(el('div', 'quest-empty-row social-note', '게시판을 불러오는 중이에요…'));
       return;
     }
     if (boardState.status === 'preparing') {
-      body.appendChild(el('div', 'diary-feed-note',
+      body.appendChild(el('div', 'quest-empty-row social-note',
         '첨삭 게시판을 준비 중이에요. 조금만 기다려 주세요.'));
       return;
     }
     if (boardState.status === 'error') {
-      body.appendChild(el('div', 'diary-feed-note', '게시판을 불러오지 못했어요.'));
+      body.appendChild(el('div', 'quest-empty-row social-note', '게시판을 불러오지 못했어요.'));
       var retry = el('button', 'tool-pill-btn', '다시 시도');
       retry.type = 'button';
       retry.addEventListener('click', function () { refreshBoard(); });
@@ -868,14 +868,14 @@
       return boardState.filter === 'all' || p.kind === boardState.filter;
     });
     if (!posts.length && !boardState.hasMore) {
-      body.appendChild(el('div', 'diary-feed-note',
+      body.appendChild(el('div', 'quest-empty-row social-note',
         boardState.posts.length
           ? '이 종류의 글이 아직 없어요.'
           : '아직 글이 없어요. 첫 첨삭 요청을 올려 보세요!'));
       return;
     }
     if (!posts.length) {
-      body.appendChild(el('div', 'diary-feed-note',
+      body.appendChild(el('div', 'quest-empty-row social-note',
         '불러온 글 중에는 이 종류가 없어요. 이전 글을 더 불러와 보세요.'));
     }
     posts.forEach(function (post) { body.appendChild(postCard(post)); });
@@ -935,7 +935,7 @@
     note.addEventListener('input', autosaveDraft);
     note.addEventListener('compositionend', autosaveDraft);
     if (draftRestored) {
-      card.appendChild(el('div', 'diary-feed-note board-draft-note',
+      card.appendChild(el('div', 'quest-empty-row social-note board-draft-note',
         '작성 중이던 초안을 복원했어요. 제출하면 지워져요.'));
     }
     var submit = el('button', 'btn-primary-sm board-submit', '게시판에 올리기');
@@ -1043,13 +1043,13 @@
   // closed the very list being read.
   function loadAnswers(post, box, answerBtn) {
     box.textContent = '';
-    box.appendChild(el('div', 'diary-feed-note', '답변을 불러오는 중이에요…'));
+    box.appendChild(el('div', 'quest-empty-row social-note', '답변을 불러오는 중이에요…'));
     ensureClient().then(function (client) {
       return client.fetchAnswers(post.id);
     }).then(function (res) {
       if (!res.ok) {
         box.textContent = '';
-        box.appendChild(el('div', 'diary-feed-note',
+        box.appendChild(el('div', 'quest-empty-row social-note',
           res.reason === 'preparing'
             ? '첨삭 게시판을 준비 중이에요. 조금만 기다려 주세요.'
             : '답변을 불러오지 못했어요.'));
@@ -1068,14 +1068,14 @@
       renderAnswers(post, box, answerBtn, state);
     }).catch(function () {
       box.textContent = '';
-      box.appendChild(el('div', 'diary-feed-note', '답변을 불러오지 못했어요.'));
+      box.appendChild(el('div', 'quest-empty-row social-note', '답변을 불러오지 못했어요.'));
     });
   }
   function renderAnswers(post, box, answerBtn, state) {
     box.textContent = '';
     var list = el('div', 'diary-comment-list');
     if (!state.answers.length) {
-      list.appendChild(el('div', 'diary-feed-note',
+      list.appendChild(el('div', 'quest-empty-row social-note',
         '아직 답변이 없어요. 첨삭을 남겨 보세요!'));
     }
     // Accepted answer first, then by helpful count (loaded set).
@@ -1116,7 +1116,7 @@
     }
     var draftNote = null;
     if (state.draftRestored && state.draft) {
-      draftNote = el('div', 'diary-feed-note board-answer-draft-note',
+      draftNote = el('div', 'quest-empty-row social-note board-answer-draft-note',
         '작성 중이던 초안을 복원했어요. 제출하면 지워져요.');
       box.appendChild(draftNote);
     }

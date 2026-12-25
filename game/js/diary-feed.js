@@ -1126,16 +1126,16 @@
     var body = el('div', 'diary-feed-body');
     feedRoot.appendChild(body);
     if (feedState.status === 'loading') {
-      body.appendChild(el('div', 'diary-feed-note', '피드를 불러오는 중이에요…'));
+      body.appendChild(el('div', 'quest-empty-row social-note', '피드를 불러오는 중이에요…'));
       return;
     }
     if (feedState.status === 'preparing') {
-      body.appendChild(el('div', 'diary-feed-note',
+      body.appendChild(el('div', 'quest-empty-row social-note',
         '일기 공유 피드를 준비 중이에요. 조금만 기다려 주세요.'));
       return;
     }
     if (feedState.status === 'error') {
-      body.appendChild(el('div', 'diary-feed-note', '피드를 불러오지 못했어요.'));
+      body.appendChild(el('div', 'quest-empty-row social-note', '피드를 불러오지 못했어요.'));
       var retry = el('button', 'tool-pill-btn', '다시 시도');
       retry.type = 'button';
       retry.addEventListener('click', function () { refreshFeed(); });
@@ -1143,7 +1143,7 @@
       return;
     }
     if (!feedState.diaries.length && !feedState.hasMore) {
-      body.appendChild(el('div', 'diary-feed-note',
+      body.appendChild(el('div', 'quest-empty-row social-note',
         '아직 공유된 일기가 없어요. 첫 일기를 공유해 보세요!'));
       return;
     }
@@ -1253,13 +1253,13 @@
   // old 100 cap and reset the count to the loaded length).
   function loadComments(diary, box, commentBtn) {
     box.textContent = '';
-    box.appendChild(el('div', 'diary-feed-note', '댓글을 불러오는 중이에요…'));
+    box.appendChild(el('div', 'quest-empty-row social-note', '댓글을 불러오는 중이에요…'));
     ensureClient().then(function (client) {
       return client.fetchComments(diary.id);
     }).then(function (res) {
       if (!res.ok) {
         box.textContent = '';
-        box.appendChild(el('div', 'diary-feed-note',
+        box.appendChild(el('div', 'quest-empty-row social-note',
           res.reason === 'preparing'
             ? '일기 공유 피드를 준비 중이에요. 조금만 기다려 주세요.'
             : '댓글을 불러오지 못했어요.'));
@@ -1280,14 +1280,14 @@
       renderComments(diary, box, commentBtn, state);
     }).catch(function () {
       box.textContent = '';
-      box.appendChild(el('div', 'diary-feed-note', '댓글을 불러오지 못했어요.'));
+      box.appendChild(el('div', 'quest-empty-row social-note', '댓글을 불러오지 못했어요.'));
     });
   }
   function renderComments(diary, box, commentBtn, state) {
     box.textContent = '';
     var list = el('div', 'diary-comment-list');
     if (!state.comments.length) {
-      list.appendChild(el('div', 'diary-feed-note',
+      list.appendChild(el('div', 'quest-empty-row social-note',
         '아직 댓글이 없어요. 첫 댓글을 남겨 보세요!'));
     }
     state.comments.forEach(function (c) {
@@ -1324,7 +1324,7 @@
     }
     var draftNote = null;
     if (state.draftRestored && state.draft) {
-      draftNote = el('div', 'diary-feed-note diary-draft-note',
+      draftNote = el('div', 'quest-empty-row social-note diary-draft-note',
         '작성 중이던 초안을 복원했어요. 제출하면 지워져요.');
       box.appendChild(draftNote);
     }
