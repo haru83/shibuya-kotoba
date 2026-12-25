@@ -286,6 +286,7 @@ assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
 assert.ok(stats.maxTexturePx <= 512, 'Texture budget <= 512px');
 assert.ok(stats.particleCount <= 110, 'Particle budget <= 110');
 assert.ok(stats.instancedCount >= 16, `Expected instanced props (>=16), got ${stats.instancedCount}`);
+assert.ok(stats.approxDrawCalls <= 150, `Expected Harajuku approxDrawCalls <= 150, got ${stats.approxDrawCalls}`);
 
 // Verify tied strips scale with collected waka count (base 12 + collected, capped at 24)
 const instancedMeshes = [];
