@@ -11392,6 +11392,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 530 osaka edge peds checked');
 }
 
+// Cycle 531: Okinawa kiln/Tomari plaza-edge + back-alley peds (25 -> 31).
+{
+  const okinawa = readFileSync(join(root, 'game/js/okinawa-system.js'), 'utf8');
+  for (const token of ['ax: 55.2, az: 29', 'ax: 37.5, az: 39.8',
+    'ax: -55.2, az: 39', 'ax: -44.5, az: 39.8', 'ax: 54.8, az: -20',
+    'ax: -54.8, az: 20']) {
+    if (!okinawa.includes(token)) fatal.push(`okinawa-system.js: cycle 531 edge lane missing: ${token}`);
+  }
+  console.log('cycle 531 okinawa edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

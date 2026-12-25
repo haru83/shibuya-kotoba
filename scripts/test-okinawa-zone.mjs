@@ -619,7 +619,7 @@ assert.equal(Ok.isActive(), true);
 
 const stats = Ok.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.pedCount, 25, 'Cycle 460: Heiwa strollers (25 peds)');
+assert.equal(stats.pedCount, 31, 'Cycle 531: Heiwa + edge strollers (31 peds)');
 assert.equal(stats.npcCount, 18);
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
