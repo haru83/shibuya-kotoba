@@ -5790,7 +5790,21 @@
       { ax: -18, az: 30.5, bx: -8, bz: 30.5, outfit: 0x65a30d, hair: 0x27272a, speed: 1.24 },
       { ax: 6, az: 41.5, bx: -18, bz: 41.5, outfit: 0xec4899, hair: 0x1e293b, speed: 1.22 },
       { ax: 28, az: 41.2, bx: 48, bz: 41.2, outfit: 0x0f766e, hair: 0x292524, speed: 1.3 },
-      { ax: 45.5, az: -33.2, bx: 39.5, bz: -33.2, outfit: 0xf59e0b, hair: 0x451a03, speed: 1.26 }
+      { ax: 45.5, az: -33.2, bx: 39.5, bz: -33.2, outfit: 0xf59e0b, hair: 0x451a03, speed: 1.26 },
+      // Cycle 540 (G2/G3): Harajuku again had the fewest village
+      // pedestrians (33 vs 35-37 elsewhere). Measured nearest-route
+      // distance: west Takeshita back alley 10.2-12.8m along its
+      // whole length, NW forest edge 8.5m, Cat Street south-east
+      // edge 6.9m, Omotesando north apron 6.9m, shrine south-west
+      // forest edge 5.4m. Six lanes reuse the instanced pools, so
+      // draw calls are unchanged. Lanes clear the west shop backs,
+      // forest trees/shrubs and Cat Street east shops.
+      { ax: -15.8, az: -18, bx: -15.8, bz: 2, outfit: 0x0284c7, hair: 0x1c1917, speed: 1.24 },
+      { ax: -15.8, az: 26, bx: -15.8, bz: 6, outfit: 0xe11d48, hair: 0x292524, speed: 1.24 },
+      { ax: -19.2, az: -24, bx: -19.2, bz: -32, outfit: 0x65a30d, hair: 0x27272a, speed: 1.08 },
+      { ax: -22.6, az: -38, bx: -22.6, bz: -51.5, outfit: 0x0f766e, hair: 0x334155, speed: 1.06 },
+      { ax: 52.5, az: 32, bx: 52.5, bz: 40, outfit: 0xec4899, hair: 0x1e293b, speed: 1.28 },
+      { ax: 17, az: -35.2, bx: 23, bz: -35.2, outfit: 0xf59e0b, hair: 0x451a03, speed: 1.22 }
     ];
     const nP = routes.length; // 11
     const legMat = Toon.toonMat(0x475569);

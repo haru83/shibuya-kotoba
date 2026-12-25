@@ -7,6 +7,9 @@
 // Cycle 534: fewest again at 27 vs 29-31 elsewhere; courtyard east
 // 5.1m / west 5.4m, promenade north-west 6.0m / south-west 5.0m and
 // Cat Street connector far edges 2.7m, so six lanes bring it to 33.
+// Cycle 540: fewest again at 33 vs 35-37 elsewhere; west back alley
+// 10.2-12.8m, NW forest edge 8.5m, Cat Street SE edge and Omotesando
+// north apron 6.9m, shrine SW forest edge 5.4m, so six lanes to 39.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,7 +19,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
 const routes = [...src.matchAll(/\{\s*ax:\s*(-?[\d.]+),\s*az:\s*(-?[\d.]+),\s*bx:\s*(-?[\d.]+),\s*bz:\s*(-?[\d.]+),/g)]
   .map((m) => ({ ax: +m[1], az: +m[2], bx: +m[3], bz: +m[4] }));
-assert.equal(routes.length, 33, '33 harajuku pedestrians incl. cycle 534 edge lanes 6');
+assert.equal(routes.length, 39, '39 harajuku pedestrians incl. cycle 534+540 edge lanes 12');
 
 const distSeg = (x, z, r) => {
   const dx = r.bx - r.ax, dz = r.bz - r.az, L = dx * dx + dz * dz;
@@ -42,6 +45,12 @@ for (const [name, x, z, max] of [
   ['promenade south-west edge', -6, 41.5, 4],
   ['south connector south edge', 38, 41.2, 4],
   ['north connector east edge', 42, -33.2, 4],
+  ['west back alley north', -15.8, -8, 4],
+  ['west back alley south', -15.8, 16, 4],
+  ['north-west forest edge', -20, -28, 4],
+  ['shrine south-west forest edge', -22.6, -44, 4],
+  ['cat street south-east edge', 52.5, 36, 4],
+  ['omotesando north apron', 20, -34, 4],
 ]) {
   const d = nearest(x, z);
   assert.ok(d <= max, `${name} ped coverage ${d.toFixed(1)}m <= ${max}m`);
@@ -65,6 +74,12 @@ const obstacles = [
   [-20, 32, 1.5, 'promenade forest tree'], [-15, 38, 1.5, 'promenade south tree'],
   [-11.4, 38.5, 1.6, 'south accent keyaki west-mid'],
   [42, 37.5, 1.4, 'cat street bench'],
+  // Cycle 540 lane obstacles.
+  [-20, -21, 1.6, 'west forest tree north'], [-22, -9, 1.6, 'west forest tree mid'],
+  [-22, 5, 1.6, 'west forest tree south'], [-22, 19, 1.6, 'west forest tree far south'],
+  [-21, -28, 1.4, 'nw forest tree'], [-18, -32, 1.0, 'nw shrub'],
+  [-24, -40, 1.2, 'sw forest tree'], [-24, -47, 1.2, 'sw forest tree south'],
+  [18, -33, 1.6, 'omotesando north tree'], [24, -33, 1.6, 'omotesando north tree east'],
 ];
 for (const r of routes.slice(-6)) {
   for (let t = 0; t <= 1.001; t += 0.02) {
@@ -91,4 +106,4 @@ for (const r of routes.slice(-6)) {
     assert.ok(x >= -26 && x <= 54 && z >= -60 && z <= 42, 'lane inside play bounds');
   }
 }
-console.log('test-harajuku-edge-peds: PASS (33 peds, courtyard + promenade + connector edges covered)');
+console.log('test-harajuku-edge-peds: PASS (39 peds, courtyard + promenade + connector + back alley + forest edges covered)');
