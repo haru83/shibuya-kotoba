@@ -10600,6 +10600,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 405 empty rooms checked');
 }
 
+// Cycle 406: dungeon relic props (multi-part assemblies, no bare
+// cone/rock primitives, urn/crystal breakables instanced).
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  for (const token of ['const PROP_PARTS = {', 'const RELIC_BREAKABLE_PARTS = {',
+    'function buildRelicInstances', 'function propRelicPlan',
+    'for (const part of b.instParts)']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 406 missing: ${token}`);
+  }
+  if (dungeon.includes('function propGeometry')) {
+    fatal.push('dungeon-system.js: cycle 406 single-primitive propGeometry remains');
+  }
+  console.log('cycle 406 dungeon relic props checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

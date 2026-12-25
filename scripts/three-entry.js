@@ -43,6 +43,7 @@ window.THREE = {
   InstancedBufferAttribute: T.InstancedBufferAttribute,
   InstancedBufferGeometry: T.InstancedBufferGeometry,
   InstancedMesh: T.InstancedMesh,
+  LatheGeometry: T.LatheGeometry,
   LineBasicMaterial: T.LineBasicMaterial,
   LineSegments: T.LineSegments,
   LinearFilter: T.LinearFilter,

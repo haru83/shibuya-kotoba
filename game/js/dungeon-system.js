@@ -2493,36 +2493,352 @@
       { geo: 'rock', colors: [0x1e293b, 0x3730a3] }
     ]
   };
-  function propGeometry(kind) {
+  // Cycle 406 (user feedback): room props were single primitives —
+  // bare cones and dodecahedron "rocks" scattered along the walls
+  // read as placeholder geometry and dragged the whole dungeon
+  // down. Every prop kind is now a small multi-part relic assembly
+  // in the Diablo vein: lathe-turned urns and goblets, reliquary
+  // chests with gold clasps, stone lanterns with glowing fireboxes,
+  // crystal clusters, stele tablets, banner posts, fox statues.
+  // Parts are instanced per type exactly like before, so a floor
+  // costs ~5 types x 3-5 parts of draw calls however many props it
+  // dresses, and destructible props hide every part at once.
+  // Part tuple: [geo, x,y,z, rx,ry,rz, sx,sy,sz, shade]
+  // shade: 0 base, 1 dark, 2 light, 3 gold, 4 glow, 5 paper,
+  //        6 wood, 7 stone, 8 vermilion.
+  const PROP_PARTS = {
+    // Reliquary chest: body, stepped lid, gold bands + clasp.
+    crate: [
+      ['box', 0, 0.34, 0, 0, 0, 0, 0.92, 0.68, 0.66, 0],
+      ['box', 0, 0.76, 0, 0, 0, 0, 0.98, 0.18, 0.72, 1],
+      ['box', 0, 0.9, 0, 0, 0, 0, 0.8, 0.12, 0.58, 0],
+      ['box', 0, 0.58, 0.35, 0, 0, 0, 0.16, 0.3, 0.05, 3],
+      ['box', -0.32, 0.58, 0, 0, 0, 0, 0.07, 0.86, 0.7, 3],
+      ['box', 0.32, 0.58, 0, 0, 0, 0, 0.07, 0.86, 0.7, 3]
+    ],
+    // Sealed urn: lathe body, rope band, lid + knob, twin handles.
+    barrel: [
+      ['urn', 0, 0, 0, 0, 0, 0, 0.95, 1.05, 0.95, 0],
+      ['torus', 0, 0.62, 0, Math.PI / 2, 0, 0, 0.86, 0.86, 0.86, 6],
+      ['cyl', 0, 1.08, 0, 0, 0, 0, 0.62, 0.09, 0.62, 1],
+      ['sphere', 0, 1.2, 0, 0, 0, 0, 0.2, 0.2, 0.2, 3],
+      ['torus', -0.48, 0.78, 0, 0, 0, 0.5, 0.34, 0.34, 0.34, 1],
+      ['torus', 0.48, 0.78, 0, 0, 0, -0.5, 0.34, 0.34, 0.34, 1]
+    ],
+    // Brazier: stemmed bowl, rim ring, living flame.
+    cone: [
+      ['brazier', 0, 0, 0, 0, 0, 0, 1.05, 1.0, 1.05, 7],
+      ['torus', 0, 0.98, 0, Math.PI / 2, 0, 0, 0.95, 0.95, 0.95, 3],
+      ['octa', 0, 1.28, 0, 0, 0.4, 0, 0.42, 0.85, 0.42, 4],
+      ['octa', 0.12, 1.12, 0.08, 0.3, 0, -0.35, 0.26, 0.5, 0.26, 4]
+    ],
+    // Stele tablet: slab, cap stone, glowing glyph plate, plinth.
+    sign: [
+      ['box', 0, 0.78, 0, 0, 0, 0, 0.78, 1.35, 0.16, 7],
+      ['box', 0, 1.52, 0, 0, 0, 0, 0.95, 0.16, 0.3, 1],
+      ['box', 0, 0.92, 0.1, 0, 0, 0, 0.44, 0.8, 0.04, 4],
+      ['box', 0, 0.09, 0, 0, 0, 0, 0.95, 0.18, 0.5, 1],
+      ['box', 0, 0.3, 0.1, 0, 0, 0, 0.5, 0.07, 0.04, 3]
+    ],
+    // Fallen column: fluted shaft, capital, broken ring drum.
+    pipe: [
+      ['cyl', 0, 0.3, 0, 0, 0, Math.PI / 2, 0.62, 1.7, 0.62, 7],
+      ['box', 0.95, 0.32, 0, 0, 0.3, 0, 0.55, 0.64, 0.7, 1],
+      ['torus', -0.55, 0.3, 0, 0, Math.PI / 2, 0, 0.66, 0.66, 0.66, 2],
+      ['torus', 0.35, 0.3, 0, 0, Math.PI / 2, 0, 0.66, 0.66, 0.66, 2]
+    ],
+    // Mushroom cluster: stems, spotted caps, a small sibling.
+    shroom: [
+      ['cyl', 0, 0.32, 0, 0, 0, 0.08, 0.34, 0.65, 0.34, 5],
+      ['sphere', 0, 0.72, 0, 0, 0, 0, 1.05, 0.55, 1.05, 0],
+      ['cyl', 0.42, 0.2, 0.25, 0, 0, -0.15, 0.22, 0.4, 0.22, 5],
+      ['sphere', 0.48, 0.46, 0.28, 0, 0, 0, 0.62, 0.36, 0.62, 2],
+      ['sphere', -0.2, 0.95, 0.18, 0, 0, 0, 0.18, 0.1, 0.18, 5],
+      ['sphere', 0.25, 0.88, -0.15, 0, 0, 0, 0.14, 0.08, 0.14, 5]
+    ],
+    // Crystal cluster relic: tilted shards on a cut-stone base,
+    // glowing heart shard. (Was a bare dodecahedron "rock".)
+    rock: [
+      ['dodeca', 0, 0.16, 0, 0, 0.6, 0, 1.15, 0.45, 1.15, 7],
+      ['octa', 0, 0.78, 0, 0, 0.3, 0.12, 0.55, 1.35, 0.55, 0],
+      ['octa', -0.38, 0.52, 0.15, 0.2, 0, 0.55, 0.38, 0.95, 0.38, 2],
+      ['octa', 0.4, 0.46, -0.1, -0.15, 0, -0.6, 0.34, 0.8, 0.34, 1],
+      ['octa', 0.05, 0.95, 0.22, 0, 0.8, -0.2, 0.22, 0.55, 0.22, 4]
+    ],
+    // Potted fern in a lathe planter with foliage orbs.
+    fern: [
+      ['urn', 0, 0, 0, 0, 0, 0, 0.8, 0.62, 0.8, 0],
+      ['torus', 0, 0.58, 0, Math.PI / 2, 0, 0, 0.62, 0.62, 0.62, 3],
+      ['sphere', 0, 1.05, 0, 0, 0, 0, 0.95, 0.8, 0.95, 2],
+      ['sphere', -0.38, 0.85, 0.2, 0, 0, 0, 0.6, 0.55, 0.6, 0],
+      ['sphere', 0.4, 0.9, -0.15, 0, 0, 0, 0.65, 0.6, 0.65, 0],
+      ['cone', 0, 1.45, 0, 0, 0, 0.15, 0.4, 0.7, 0.4, 2]
+    ],
+    // Crystal ball on a goblet stand with a gold ring.
+    orb: [
+      ['stand', 0, 0, 0, 0, 0, 0, 0.85, 0.85, 0.85, 3],
+      ['sphere', 0, 1.12, 0, 0, 0, 0, 0.72, 0.72, 0.72, 4],
+      ['torus', 0, 0.86, 0, Math.PI / 2, 0, 0, 0.62, 0.62, 0.62, 3],
+      ['octa', 0, 1.12, 0, 0, 0.5, 0, 0.3, 0.42, 0.3, 2]
+    ],
+    // Fallen log: bark shaft, pale cut face, shelf mushrooms.
+    log: [
+      ['cyl', 0, 0.3, 0, 0, 0, Math.PI / 2, 0.6, 1.8, 0.6, 6],
+      ['cyl', 0.92, 0.3, 0, 0, 0, Math.PI / 2, 0.52, 0.06, 0.52, 5],
+      ['torus', 0.4, 0.3, 0, 0, Math.PI / 2, 0, 0.64, 0.64, 0.64, 1],
+      ['sphere', -0.3, 0.62, 0.22, 0, 0, 0, 0.42, 0.2, 0.42, 0],
+      ['sphere', 0.15, 0.66, -0.2, 0, 0, 0, 0.34, 0.16, 0.34, 2]
+    ],
+    // Stone lantern: plinth, pillar, glowing firebox, roof, jewel.
+    lanternBox: [
+      ['box', 0, 0.1, 0, 0, 0, 0, 0.72, 0.2, 0.72, 7],
+      ['cyl', 0, 0.55, 0, 0, 0, 0, 0.3, 0.72, 0.3, 7],
+      ['box', 0, 1.05, 0, 0, 0, 0, 0.58, 0.5, 0.58, 0],
+      ['box', 0, 1.05, 0, 0, 0, 0, 0.42, 0.36, 0.62, 4],
+      ['cone', 0, 1.48, 0, 0, Math.PI / 4, 0, 1.05, 0.42, 1.05, 1],
+      ['sphere', 0, 1.78, 0, 0, 0, 0, 0.2, 0.24, 0.2, 3]
+    ],
+    // Banner post: pole, crossbar, hanging cloth, gold finial.
+    post: [
+      ['cyl', 0, 0.95, 0, 0, 0, 0, 0.18, 1.9, 0.18, 6],
+      ['cyl', 0, 1.72, 0, 0, 0, Math.PI / 2, 0.1, 1.0, 0.1, 6],
+      ['box', 0, 1.18, 0.02, 0, 0, 0, 0.72, 1.0, 0.05, 0],
+      ['box', 0, 1.18, 0.06, 0, 0, 0, 0.4, 0.55, 0.03, 5],
+      ['sphere', 0, 1.98, 0, 0, 0, 0, 0.18, 0.22, 0.18, 3],
+      ['box', 0, 0.08, 0, 0, 0, 0, 0.6, 0.16, 0.6, 7]
+    ],
+    // Talisman stand: post, paper charm, vermilion seal, tassel.
+    charm: [
+      ['cyl', 0, 0.6, 0, 0, 0, 0, 0.12, 1.2, 0.12, 6],
+      ['box', 0, 1.05, 0.05, 0, 0, 0.04, 0.52, 0.95, 0.04, 5],
+      ['box', 0, 1.22, 0.09, 0, 0, 0.04, 0.3, 0.42, 0.03, 0],
+      ['box', 0, 0.78, 0.09, 0, 0, 0.04, 0.2, 0.2, 0.03, 8],
+      ['cone', 0, 0.42, 0.05, Math.PI, 0, 0, 0.22, 0.4, 0.22, 8],
+      ['box', 0, 0.06, 0, 0, 0, 0, 0.55, 0.12, 0.55, 7]
+    ],
+    // Bookshelf: frame, two shelves, tome rows, leaning scroll jar.
+    shelf: [
+      ['box', 0, 0.9, -0.18, 0, 0, 0, 1.25, 1.8, 0.1, 1],
+      ['box', -0.6, 0.9, 0, 0, 0, 0, 0.1, 1.8, 0.5, 0],
+      ['box', 0.6, 0.9, 0, 0, 0, 0, 0.1, 1.8, 0.5, 0],
+      ['box', 0, 1.82, 0, 0, 0, 0, 1.35, 0.12, 0.56, 1],
+      ['box', 0, 0.95, 0, 0, 0, 0, 1.15, 0.08, 0.48, 0],
+      ['box', -0.28, 1.32, 0.02, 0, 0, 0, 0.55, 0.66, 0.34, 2],
+      ['box', 0.3, 1.3, 0.02, 0, 0, 0.06, 0.42, 0.6, 0.34, 8],
+      ['box', -0.25, 0.48, 0.02, 0, 0, -0.05, 0.6, 0.62, 0.34, 3],
+      ['urn', 0.38, 0.16, 0.05, 0, 0, 0, 0.42, 0.55, 0.42, 5]
+    ],
+    // Stack of tomes with a gold clasp and a candle stub.
+    books: [
+      ['box', 0, 0.14, 0, 0, 0.15, 0, 0.85, 0.28, 0.62, 0],
+      ['box', 0.03, 0.42, 0, 0, -0.2, 0, 0.74, 0.26, 0.55, 8],
+      ['box', -0.02, 0.68, 0, 0, 0.35, 0, 0.62, 0.24, 0.48, 2],
+      ['box', 0.3, 0.42, 0.3, 0, -0.2, 0, 0.1, 0.3, 0.06, 3],
+      ['cyl', -0.42, 0.72, 0.25, 0, 0, 0, 0.16, 0.34, 0.16, 5],
+      ['octa', -0.42, 1.0, 0.25, 0, 0.4, 0, 0.12, 0.26, 0.12, 4]
+    ],
+    // Scroll bundle in a bronze tube with ribbon ties.
+    scroll: [
+      ['cyl', 0, 0.42, 0, 0, 0, 0.1, 0.55, 0.85, 0.55, 3],
+      ['cyl', -0.14, 0.95, 0.08, 0.15, 0, 0.22, 0.2, 0.85, 0.2, 5],
+      ['cyl', 0.16, 1.0, -0.06, -0.12, 0, -0.18, 0.18, 0.95, 0.18, 5],
+      ['cyl', 0.02, 0.9, 0.18, 0.3, 0, 0.05, 0.16, 0.7, 0.16, 2],
+      ['torus', 0, 0.62, 0, Math.PI / 2, 0, 0, 0.58, 0.58, 0.58, 8],
+      ['sphere', -0.28, 1.38, 0.16, 0, 0, 0, 0.14, 0.14, 0.14, 6]
+    ],
+    // Mini torii: twin pillars, double lintel, centre plaque.
+    toriiMini: [
+      ['cyl', -0.52, 0.85, 0, 0, 0, 0.04, 0.24, 1.7, 0.24, 0],
+      ['cyl', 0.52, 0.85, 0, 0, 0, -0.04, 0.24, 1.7, 0.24, 0],
+      ['box', 0, 1.78, 0, 0, 0, 0, 1.7, 0.2, 0.3, 0],
+      ['box', 0, 1.92, 0, 0, 0, 0, 1.85, 0.1, 0.36, 1],
+      ['box', 0, 1.38, 0, 0, 0, 0, 1.3, 0.14, 0.2, 0],
+      ['box', 0, 1.58, 0.02, 0, 0, 0, 0.2, 0.42, 0.1, 3],
+      ['box', -0.52, 0.07, 0, 0, 0, 0, 0.42, 0.14, 0.42, 7],
+      ['box', 0.52, 0.07, 0, 0, 0, 0, 0.42, 0.14, 0.42, 7]
+    ],
+    // Weathered stone lantern (taller, mossier twin of lanternBox).
+    lanternStone: [
+      ['box', 0, 0.12, 0, 0, 0.3, 0, 0.8, 0.24, 0.8, 7],
+      ['cyl', 0, 0.62, 0, 0, 0, 0, 0.34, 0.8, 0.34, 1],
+      ['box', 0, 1.18, 0, 0, 0.2, 0, 0.62, 0.52, 0.62, 0],
+      ['box', 0, 1.18, 0, 0, 0.2, 0, 0.44, 0.38, 0.66, 4],
+      ['cone', 0, 1.66, 0, 0, Math.PI / 4 + 0.2, 0, 1.15, 0.46, 1.15, 7],
+      ['octa', 0, 2.0, 0, 0, 0.4, 0, 0.2, 0.3, 0.2, 2]
+    ],
+    // Fox statue on a pedestal: body, head, ears, sweeping tail.
+    foxStatue: [
+      ['box', 0, 0.22, 0, 0, 0, 0, 0.85, 0.44, 0.85, 7],
+      ['box', 0, 0.5, 0, 0, 0, 0, 0.7, 0.14, 0.7, 1],
+      ['urn', 0, 0.55, -0.05, 0, 0, 0, 0.72, 0.95, 0.72, 0],
+      ['sphere', 0, 1.62, 0.08, 0, 0, 0, 0.48, 0.44, 0.5, 0],
+      ['cone', 0, 1.52, 0.42, Math.PI / 2.4, 0, 0, 0.24, 0.42, 0.24, 2],
+      ['cone', -0.18, 1.92, 0, 0, 0, 0.25, 0.18, 0.42, 0.18, 0],
+      ['cone', 0.18, 1.92, 0, 0, 0, -0.25, 0.18, 0.42, 0.18, 0],
+      ['cone', 0.3, 0.95, -0.42, -0.7, 0, -0.5, 0.42, 1.05, 0.42, 2],
+      ['torus', 0, 1.38, 0.1, Math.PI / 2.6, 0, 0, 0.42, 0.42, 0.42, 8]
+    ],
+    // Sake barrel: bulged lathe, rope rings, lid, paper label.
+    sakeBarrel: [
+      ['urn', 0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.0, 0],
+      ['torus', 0, 0.3, 0, Math.PI / 2, 0, 0, 0.94, 0.94, 0.94, 6],
+      ['torus', 0, 0.72, 0, Math.PI / 2, 0, 0, 0.9, 0.9, 0.9, 6],
+      ['cyl', 0, 1.02, 0, 0, 0, 0, 0.66, 0.08, 0.66, 5],
+      ['box', 0, 0.52, 0.47, -0.12, 0, 0, 0.42, 0.5, 0.04, 5],
+      ['box', 0, 0.52, 0.5, -0.12, 0, 0, 0.2, 0.3, 0.03, 8]
+    ],
+    // Ema rack: posts, roof bar, three hanging plaques.
+    emaRack: [
+      ['cyl', -0.62, 0.75, 0, 0, 0, 0, 0.14, 1.5, 0.14, 6],
+      ['cyl', 0.62, 0.75, 0, 0, 0, 0, 0.14, 1.5, 0.14, 6],
+      ['box', 0, 1.58, 0, 0, 0, 0, 1.6, 0.14, 0.34, 1],
+      ['box', 0, 1.2, 0.03, 0, 0, 0, 1.35, 0.07, 0.07, 6],
+      ['box', -0.42, 0.92, 0.05, 0, 0, 0.08, 0.34, 0.42, 0.05, 5],
+      ['box', 0, 0.9, 0.05, 0, 0, -0.06, 0.34, 0.42, 0.05, 0],
+      ['box', 0.42, 0.92, 0.05, 0, 0, 0.1, 0.34, 0.42, 0.05, 5],
+      ['box', 0, 0.06, 0, 0, 0, 0, 1.45, 0.12, 0.5, 7]
+    ],
+    // Offertory box: body, slatted top, corner posts, coin glint.
+    offerBox: [
+      ['box', 0, 0.42, 0, 0, 0, 0, 1.1, 0.72, 0.72, 0],
+      ['box', -0.36, 0.84, 0, 0, 0, 0, 0.14, 0.12, 0.76, 6],
+      ['box', -0.12, 0.84, 0, 0, 0, 0, 0.14, 0.12, 0.76, 6],
+      ['box', 0.12, 0.84, 0, 0, 0, 0, 0.14, 0.12, 0.76, 6],
+      ['box', 0.36, 0.84, 0, 0, 0, 0, 0.14, 0.12, 0.76, 6],
+      ['box', 0, 0.42, 0.38, 0, 0, 0, 0.5, 0.34, 0.04, 3],
+      ['cyl', 0.2, 0.95, 0.1, 0.4, 0, 0.3, 0.16, 0.04, 0.16, 3]
+    ],
+    // Caged wisp lantern: glow heart, bronze rings, cap, tassel.
+    foxFireOrb: [
+      ['sphere', 0, 1.05, 0, 0, 0, 0, 0.55, 0.62, 0.55, 4],
+      ['torus', 0, 1.05, 0, 0, 0, 0, 0.72, 0.72, 0.72, 3],
+      ['torus', 0, 1.05, 0, 0, Math.PI / 2, 0, 0.72, 0.72, 0.72, 3],
+      ['cone', 0, 1.52, 0, 0, 0, 0, 0.55, 0.34, 0.55, 1],
+      ['cyl', 0, 0.62, 0, 0, 0, 0, 0.1, 0.3, 0.1, 3],
+      ['cone', 0, 0.32, 0, Math.PI, 0, 0, 0.24, 0.42, 0.24, 8],
+      ['cyl', 0, 0.06, 0, 0, 0, 0, 0.5, 0.12, 0.5, 7]
+    ]
+  };
+  // Breakable relics share the same language: sealed urns (pots)
+  // and crystal clusters (ore) instead of the old low-poly GLB
+  // rock/pot, instanced so a floor of breakables stays ~11 draws.
+  const RELIC_BREAKABLE_PARTS = {
+    pot: [
+      ['urn', 0, 0, 0, 0, 0, 0, 1.0, 1.12, 1.0, 0],
+      ['torus', 0, 0.66, 0, Math.PI / 2, 0, 0, 0.9, 0.9, 0.9, 3],
+      ['cyl', 0, 1.15, 0, 0, 0, 0, 0.64, 0.09, 0.64, 1],
+      ['sphere', 0, 1.28, 0, 0, 0, 0, 0.2, 0.2, 0.2, 3],
+      ['torus', -0.5, 0.82, 0, 0, 0, 0.5, 0.36, 0.36, 0.36, 1],
+      ['torus', 0.5, 0.82, 0, 0, 0, -0.5, 0.36, 0.36, 0.36, 1],
+      ['box', 0, 0.5, 0.48, -0.15, 0, 0, 0.34, 0.42, 0.04, 5]
+    ],
+    ore: [
+      ['dodeca', 0, 0.18, 0, 0, 0.5, 0, 1.3, 0.5, 1.3, 7],
+      ['octa', 0, 0.85, 0, 0, 0.3, 0.1, 0.62, 1.5, 0.62, 0],
+      ['octa', -0.44, 0.58, 0.18, 0.2, 0, 0.55, 0.42, 1.05, 0.42, 2],
+      ['octa', 0.46, 0.5, -0.12, -0.15, 0, -0.62, 0.38, 0.9, 0.38, 1],
+      ['octa', 0.08, 1.05, 0.26, 0, 0.8, -0.2, 0.26, 0.62, 0.26, 4],
+      ['torus', 0, 0.3, 0, Math.PI / 2, 0, 0, 1.05, 1.05, 1.05, 3]
+    ]
+  };
+  function propRelicPlan() {
+    const kinds = {};
+    let maxParts = 0;
+    for (const [kind, parts] of Object.entries(PROP_PARTS)) {
+      kinds[kind] = parts.length;
+      maxParts = Math.max(maxParts, parts.length);
+    }
+    const setGeos = new Set();
+    for (const set of Object.values(PROP_SETS)) for (const t of set) setGeos.add(t.geo);
+    return {
+      kinds, maxParts, totalKinds: Object.keys(kinds).length,
+      setGeos: [...setGeos],
+      missing: [...setGeos].filter((g) => !PROP_PARTS[g]),
+      minParts: Math.min(...Object.values(kinds)),
+      potParts: RELIC_BREAKABLE_PARTS.pot.length,
+      oreParts: RELIC_BREAKABLE_PARTS.ore.length,
+      floorDrawEstimate: new Set(
+        [...Object.values(PROP_PARTS), ...Object.values(RELIC_BREAKABLE_PARTS)]
+          .flat().map((part) => part[0] + '|' + (part[10] === 4 ? 'glow' : 'toon'))).size
+    };
+  }
+  function latheGeo(profile) {
+    if (!THREE.LatheGeometry || !THREE.Vector2) {
+      return track(new THREE.CylinderGeometry(0.34, 0.46, 1, 12));
+    }
+    const pts = profile.map(([x, y]) => new THREE.Vector2(x, y));
+    return track(new THREE.LatheGeometry(pts, 14));
+  }
+  function partGeometry(kind) {
     switch (kind) {
-      case 'crate': return track(new THREE.BoxGeometry(0.72, 0.72, 0.72));
-      case 'barrel': return track(new THREE.CylinderGeometry(0.34, 0.38, 0.85, 9));
-      case 'cone': return track(new THREE.ConeGeometry(0.34, 0.8, 9));
-      case 'sign': return track(new THREE.BoxGeometry(0.9, 1.15, 0.14));
-      case 'pipe': return track(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 8));
-      case 'shroom': return track(new THREE.ConeGeometry(0.55, 0.85, 9));
-      case 'rock': return track(new THREE.DodecahedronGeometry(0.48, 0));
-      case 'fern': return track(new THREE.ConeGeometry(0.5, 1.05, 7));
-      case 'orb': return track(new THREE.SphereGeometry(0.3, 9, 7));
-      case 'log': return track(new THREE.CylinderGeometry(0.26, 0.3, 1.6, 8));
-      case 'lanternBox': return track(new THREE.BoxGeometry(0.55, 1.05, 0.55));
-      case 'post': return track(new THREE.CylinderGeometry(0.17, 0.2, 1.7, 8));
-      case 'charm': return track(new THREE.BoxGeometry(0.5, 0.85, 0.1));
-      case 'shelf': return track(new THREE.BoxGeometry(1.15, 1.7, 0.5));
-      case 'books': return track(new THREE.BoxGeometry(0.62, 0.5, 0.45));
-      case 'scroll': return track(new THREE.CylinderGeometry(0.17, 0.17, 1.15, 8));
-      case 'toriiMini': return track(new THREE.CylinderGeometry(0.15, 0.19, 1.85, 8));
-      case 'lanternStone': return track(new THREE.BoxGeometry(0.52, 1.18, 0.52));
-      case 'foxStatue': return track(new THREE.ConeGeometry(0.36, 1.25, 6));
-      case 'sakeBarrel': return track(new THREE.CylinderGeometry(0.38, 0.4, 0.82, 10));
-      case 'emaRack': return track(new THREE.BoxGeometry(1.05, 1.2, 0.22));
-      case 'offerBox': return track(new THREE.BoxGeometry(1.05, 0.78, 0.68));
-      case 'foxFireOrb': return track(new THREE.OctahedronGeometry(0.32, 0));
-      default: return track(new THREE.BoxGeometry(0.6, 0.6, 0.6));
+      case 'box': return track(new THREE.BoxGeometry(1, 1, 1));
+      case 'cyl': return track(new THREE.CylinderGeometry(0.5, 0.5, 1, 12));
+      case 'sphere': return track(new THREE.SphereGeometry(0.5, 12, 9));
+      case 'cone': return track(new THREE.ConeGeometry(0.5, 1, 10));
+      case 'octa': return track(new THREE.OctahedronGeometry(0.5, 0));
+      case 'torus': return track(new THREE.TorusGeometry(0.5, 0.09, 8, 18));
+      case 'dodeca': return track(new THREE.DodecahedronGeometry(0.5, 0));
+      case 'urn': return latheGeo([[0.01, 0], [0.3, 0], [0.44, 0.07], [0.5, 0.34], [0.47, 0.62], [0.31, 0.83], [0.29, 0.93], [0.39, 1]]);
+      case 'brazier': return latheGeo([[0.01, 0], [0.36, 0], [0.38, 0.06], [0.14, 0.18], [0.12, 0.52], [0.24, 0.66], [0.48, 0.82], [0.52, 0.96], [0.46, 1]]);
+      case 'stand': return latheGeo([[0.01, 0], [0.4, 0], [0.42, 0.07], [0.14, 0.2], [0.12, 0.55], [0.3, 0.78], [0.38, 0.92], [0.3, 1]]);
+      default: return track(new THREE.BoxGeometry(1, 1, 1));
     }
   }
-  const PROP_Y = { crate: 0.36, barrel: 0.43, cone: 0.4, sign: 0.58, pipe: 0.22, shroom: 0.43, rock: 0.34, fern: 0.53, orb: 0.34, log: 0.28, lanternBox: 0.53, post: 0.85, charm: 0.45, shelf: 0.85, books: 0.25, scroll: 0.2, toriiMini: 0.92, lanternStone: 0.59, foxStatue: 0.62, sakeBarrel: 0.41, emaRack: 0.6, offerBox: 0.39, foxFireOrb: 0.72 };
-  const PROP_LYING = { pipe: true, log: true, scroll: true };
+  const SHADE_FIXED = { 3: 0xc9a227, 5: 0xf3ead8, 6: 0x6b4a2f, 7: 0x8a8d94, 8: 0xb91c2e };
+  function shadeColor(col, baseHex, shade) {
+    if (SHADE_FIXED[shade] !== undefined) return col.setHex(SHADE_FIXED[shade]);
+    col.setHex(baseHex);
+    if (shade === 1) col.multiplyScalar(0.55);
+    else if (shade === 2) col.multiplyScalar(1.35);
+    else if (shade === 4) col.multiplyScalar(1.5);
+    return col;
+  }
+  // Instance relic assemblies at many placements, grouped by
+  // (geometry, glow-vs-toon) across every kind on the floor —
+  // shade only changes the per-instance colour, so a whole floor
+  // of urns, lanterns and crystal clusters costs ~a dozen draws
+  // instead of one per part per kind. Entries:
+  // {pl: {x,z,rot,scale,colorHex}, parts}. Returns per-entry
+  // instanced-part refs so destructibles hide the whole relic.
+  function buildRelicInstances(group, grad, entries) {
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    const refs = entries.map(() => []);
+    const groups = new Map();
+    entries.forEach((entry, entryIdx) => {
+      for (const part of entry.parts) {
+        const key = part[0] + '|' + (part[10] === 4 ? 'glow' : 'toon');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ entry, entryIdx, part });
+      }
+    });
+    for (const items of groups.values()) {
+      const [geo, , , , , , , , , , shade] = items[0].part;
+      const mat = shade === 4
+        ? track(new THREE.MeshBasicMaterial({ color: 0xffffff }))
+        : track(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }));
+      const inst = new THREE.InstancedMesh(partGeometry(geo), mat, items.length);
+      items.forEach(({ entry, entryIdx, part }, idx) => {
+        const pl = entry.pl;
+        const [, px, py, pz, rx, ry, rz, sx, sy, sz] = part;
+        const cos = Math.cos(pl.rot || 0), sin = Math.sin(pl.rot || 0);
+        dummy.position.set(
+          pl.x + (px * cos + pz * sin) * pl.scale,
+          py * pl.scale,
+          pl.z + (-px * sin + pz * cos) * pl.scale);
+        dummy.rotation.set(rx, (pl.rot || 0) + ry, rz);
+        dummy.scale.set(sx * pl.scale, sy * pl.scale, sz * pl.scale);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+        inst.setColorAt(idx, shadeColor(col, pl.colorHex, shade));
+        refs[entryIdx].push({ mesh: inst, idx });
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      group.add(inst);
+    }
+    return refs;
+  }
 
   function sampleSpot(rng, placed, minGap, avoidPlayer) {
     // Cycle 296: sample only carved floor cells (rooms/corridors).
@@ -2618,32 +2934,21 @@
         done++;
       }
     }
-    const dummy = new THREE.Object3D();
-    const col = new THREE.Color();
-    set.forEach((type, typeIdx) => {
-      const list = placements.filter((pl) => pl.typeIdx === typeIdx);
-      if (!list.length) return;
-      const mat = track(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }));
-      const inst = new THREE.InstancedMesh(propGeometry(type.geo), mat, list.length);
-      list.forEach((pl, idx) => {
-        dummy.position.set(pl.x, (PROP_Y[type.geo] || 0.4) * pl.scale, pl.z);
-        dummy.rotation.set(PROP_LYING[type.geo] ? Math.PI / 2 : 0, pl.rot, 0);
-        dummy.scale.setScalar(pl.scale);
-        dummy.updateMatrix();
-        inst.setMatrixAt(idx, dummy.matrix);
-        col.setHex(type.colors[Math.floor(rng() * type.colors.length)]);
-        inst.setColorAt(idx, col);
-        if (pl.destructible) {
-          const brk = { id: 'prop_' + typeIdx + '_' + idx, isProp: true, isPot: false,
-            x: pl.x, z: pl.z, hp: 18, alive: true, hasLadder: false,
-            holder: null, inst: { mesh: inst, idx } };
-          breakables.push(brk);
-          colliders.push({ x: pl.x, z: pl.z, r: 0.45, ref: brk });
-        }
-      });
-      inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-      group.add(inst);
+    for (const pl of placements) {
+      const type = set[pl.typeIdx];
+      pl.colorHex = type.colors[Math.floor(rng() * type.colors.length)];
+    }
+    const refs = buildRelicInstances(group, grad, placements.map((pl) => ({
+      pl, parts: PROP_PARTS[set[pl.typeIdx].geo] || PROP_PARTS.crate
+    })));
+    placements.forEach((pl, idx) => {
+      if (pl.destructible) {
+        const brk = { id: 'prop_' + pl.typeIdx + '_' + idx, isProp: true, isPot: false,
+          x: pl.x, z: pl.z, hp: 18, alive: true, hasLadder: false,
+          holder: null, instParts: refs[idx] };
+        breakables.push(brk);
+        colliders.push({ x: pl.x, z: pl.z, r: 0.45, ref: brk });
+      }
     });
     return placements.length;
   }
@@ -2700,8 +3005,11 @@
       track(new THREE.BoxGeometry(0.16, 0.62, 0.16)),
       track(new THREE.MeshToonMaterial({ color: 0x3a3230, gradientMap: grad })), spots.length);
     const glows = new THREE.InstancedMesh(
-      track(new THREE.OctahedronGeometry(0.21, 0)),
+      track(new THREE.BoxGeometry(0.34, 0.44, 0.34)),
       track(new THREE.MeshBasicMaterial({ color: 0xffffff })), spots.length);
+    const caps = new THREE.InstancedMesh(
+      track(new THREE.ConeGeometry(0.34, 0.24, 4)),
+      track(new THREE.MeshToonMaterial({ color: 0x3a3230, gradientMap: grad })), spots.length);
     const runes = new THREE.InstancedMesh(
       track(new THREE.RingGeometry(0.34, 0.46, 18)),
       track(new THREE.MeshBasicMaterial({ color: theme.accent, transparent: true,
@@ -2713,6 +3021,9 @@
       dummy.position.set(sp.x + (sp.wallX - sp.x) * 0.9, 1.86,
         sp.z + (sp.wallZ - sp.z) * 0.9); dummy.updateMatrix();
       glows.setMatrixAt(i, dummy.matrix);
+      dummy.rotation.set(0, sp.rot + Math.PI / 4, 0);
+      dummy.position.y = 2.2; dummy.updateMatrix();
+      caps.setMatrixAt(i, dummy.matrix);
       col.setHex(glowColors[i % glowColors.length]);
       glows.setColorAt(i, col);
       dummy.rotation.set(-Math.PI / 2, 0, sp.rot);
@@ -2720,7 +3031,7 @@
         sp.z + (sp.wallZ - sp.z) * 0.55); dummy.updateMatrix();
       runes.setMatrixAt(i, dummy.matrix);
     });
-    for (const inst of [brackets, glows, runes]) {
+    for (const inst of [brackets, glows, caps, runes]) {
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       group.add(inst);
@@ -2879,7 +3190,7 @@
     const iceMat = track(new THREE.MeshToonMaterial({ color: 0x7cc4e8, gradientMap: grad }));
     const auroraGlowMat = track(new THREE.MeshBasicMaterial({ color: 0x34d399 }));
     const snowCapMat = track(new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-    const pillarGeo = track(new THREE.ConeGeometry(0.28, 2.8, 6));
+    const pillarGeo = track(new THREE.CylinderGeometry(0.16, 0.3, 2.8, 8));
     const pL = new THREE.Mesh(pillarGeo, iceMat);
     pL.position.set(gx - 1.35, 1.4, gz - 1.35);
     const pR = new THREE.Mesh(pillarGeo, iceMat);
@@ -3133,6 +3444,7 @@
     const oreRooms = layout ? layout.rooms.filter((r) => r.role !== 'entrance' && r.role !== 'elevator')
       .sort((a, b) => b.depth - a.depth) : [];
     const ladderHolderIdx = 0;
+    const relicSpots = [];
     for (let i = 0; i < breakCount; i++) {
       const oreRoom = i === 0 && goalRoom ? goalRoom
         : oreRooms.length ? oreRooms[i % oreRooms.length] : null;
@@ -3144,36 +3456,35 @@
         }
       }
       if (!spot) spot = sampleSpot(rng, placed, 1.35, true) || { x: SPAWN.x, z: SPAWN.z };
-      const rx = spot.x, rz = spot.z;
-      placed.push({ x: rx, z: rz, r: 0.85 });
-      const isPot = i % 3 === 0;
-      const holder = new THREE.Group();
-      holder.position.set(rx, 0, rz);
-      if (Assets) {
-        Assets.mount(isPot ? 'dng_pot' : 'dng_ore', holder, { y: 0, scale: isPot ? 1.15 : 1.05 });
-      } else {
-        const rock = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.55, 0),
-          new THREE.MeshToonMaterial({ color: isPot ? 0xc2410c : biome.oreColor, gradientMap: grad })
-        );
-        rock.position.y = 0.45;
-        holder.add(rock);
-      }
-      group.add(holder);
+      placed.push({ x: spot.x, z: spot.z, r: 0.85 });
+      relicSpots.push({ x: spot.x, z: spot.z, isPot: i % 3 === 0,
+        rot: rng() * Math.PI * 2, scale: 0.95 + rng() * 0.3 });
+    }
+    // Cycle 406: sealed urns + crystal clusters, instanced parts.
+    for (const pl of relicSpots) {
+      pl.colorHex = pl.isPot
+        ? [0xc2410c, 0xa16207, 0x9a3412][Math.floor(rng() * 3)]
+        : biome.oreColor;
+    }
+    const relicRefs = buildRelicInstances(group, grad, relicSpots.map((pl) => ({
+      pl, parts: RELIC_BREAKABLE_PARTS[pl.isPot ? 'pot' : 'ore']
+    })));
+    relicSpots.forEach((pl, idx) => {
       const brk = {
-        id: 'brk_' + i,
-        isPot,
+        id: 'brk_' + idx,
+        isPot: pl.isPot,
         isProp: false,
-        x: rx,
-        z: rz,
-        hp: isPot ? 22 : 34 + currentFloor * 2,
+        x: pl.x,
+        z: pl.z,
+        hp: pl.isPot ? 22 : 34 + currentFloor * 2,
         alive: true,
         hasLadder: false, // cycle 297: stairs are visible, not ore-hidden
-        holder
+        holder: null,
+        instParts: relicRefs[idx]
       };
       breakables.push(brk);
-      colliders.push({ x: rx, z: rz, r: 0.55, ref: brk });
-    }
+      colliders.push({ x: pl.x, z: pl.z, r: 0.55, ref: brk });
+    });
 
     // 5. Treasure chest on EVERY floor (cycle 297: it only spawned on
     // odd/treasure floors, so half the floors looked chest-less).
@@ -3572,13 +3883,15 @@
       if (callbacks && callbacks.onHit) callbacks.onHit(b.x, b.z, Math.round(baseDmg), 'normal', b.isProp ? '破!' : b.isPot ? '割!' : '鉱!');
       if (b.hp <= 0) {
         b.alive = false;
-        if (b.inst) {
+        if (b.instParts && b.instParts.length) {
           const dummy = new THREE.Object3D();
           dummy.position.set(b.x, -5, b.z);
           dummy.scale.setScalar(0.001);
           dummy.updateMatrix();
-          b.inst.mesh.setMatrixAt(b.inst.idx, dummy.matrix);
-          b.inst.mesh.instanceMatrix.needsUpdate = true;
+          for (const part of b.instParts) {
+            part.mesh.setMatrixAt(part.idx, dummy.matrix);
+            part.mesh.instanceMatrix.needsUpdate = true;
+          }
         } else if (b.holder) b.holder.visible = false;
         fxBurst(b.x, 0.8, b.z, 0xe9b44c, 16, 4.6);
         const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult * (BAL.BREAK_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
@@ -4822,6 +5135,7 @@
     isSpecialChestFloor,
     bossGuardianRooms,
     floorMobPlan,
+    propRelicPlan,
     roomClearDecision,
     trapRoomCandidate,
     trapCycleDecision,

@@ -37,6 +37,7 @@ export const IcosahedronGeometry = T.IcosahedronGeometry;
 export const InstancedBufferAttribute = T.InstancedBufferAttribute;
 export const InstancedBufferGeometry = T.InstancedBufferGeometry;
 export const InstancedMesh = T.InstancedMesh;
+export const LatheGeometry = T.LatheGeometry;
 export const LineBasicMaterial = T.LineBasicMaterial;
 export const LineSegments = T.LineSegments;
 export const LinearFilter = T.LinearFilter;
