@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Generate Asakusa district voice MP3s (18 pedestrian lines + 4 bump lines +
- * 6 custom lessons x 3 turns + 1 train unlock quest lesson x 4 turns = 44 lines)
+ * 9 custom lessons x 3 turns + 1 train unlock quest lesson x 4 turns = 53 lines)
  * via Gemini TTS.
  *
  * Lines are parsed dynamically from game/js/asakusa-system.js (no hardcoded
@@ -69,8 +69,8 @@ const FEMALE_POOL = ["Aoede", "Kore", "Leda", "Sulafat", "Gacrux"];
 const MALE_POOL = ["Orus", "Alnilam", "Fenrir", "Puck"];
 const PED_VOICES = ["Leda", "Aoede"];
 
-const FEMALE_CUE = /신부|여주인|오카미|나카이|어머니|할머니|부인|아내|아가씨|누나|언니|여동생|무녀|관광\s*안내원|참배객|기모노(\s*체험)?\s*관광객|여행객|손님|여(사장|대표|직원|선생|교수|의사|회장|이사|승무원|점원|고객)/;
-const MALE_CUE = /신랑|부친|아버지|할아버지|신사|청년|아저씨|남성|형님|오빠|아들|인력거꾼|닌교야키\s*노점\s*상인|노점\s*상인|스카이트리\s*안내원|역무원|남(직원|선생|교수|의사|점원)/;
+const FEMALE_CUE = /라쿠고\s*극장\s*안내원|놀이기구\s*직원|신부|여주인|오카미|나카이|어머니|할머니|부인|아내|아가씨|누나|언니|여동생|무녀|관광\s*안내원|참배객|기모노(\s*체험)?\s*관광객|여행객|손님|여(사장|대표|직원|선생|교수|의사|회장|이사|승무원|점원|고객)/;
+const MALE_CUE = /너구리|신랑|부친|아버지|할아버지|신사|청년|아저씨|남성|형님|오빠|아들|인력거꾼|닌교야키\s*노점\s*상인|노점\s*상인|스카이트리\s*안내원|역무원|남(직원|선생|교수|의사|점원)/;
 
 const PERSONA = {
   Leda: "a cheerful young Japanese woman in her twenties, bright and friendly, speaking clear standard Tokyo Japanese",
@@ -92,6 +92,9 @@ const LESSON_SCENE = {
   as_lesson_sensoji_worship: "a respectful conversation about temple worship etiquette in front of Senso-ji Temple in Asakusa",
   as_lesson_kimono_photo: "a warm, polite conversation about kimono rental and taking photos near the Five-Story Pagoda in Asakusa",
   as_lesson_skytree_river: "a friendly sightseeing conversation along the Sumida Riverbank looking toward Tokyo Skytree",
+  as_lesson_rakugo: "a cheerful rakugo theatre guide conversation on Denpoin-dori in Asakusa",
+  as_lesson_amusement: "a bright amusement park ride staff conversation by the ferris wheel in the Rokku quarter of Asakusa",
+  as_lesson_tanuki: "a playful tanuki monster word-battle conversation among the food stalls of Denpoin-dori in Asakusa",
   as_quest_train_ticket: "a polite station ticket-gate conversation at Shibuya Station with station staff about taking the Ginza Line to Asakusa",
 };
 

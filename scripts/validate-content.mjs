@@ -1630,6 +1630,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 370 harajuku expansion checked');
 }
 
+// Cycle 371 (user feedback): Asakusa Denpoin-dori / Rokku west expansion.
+{
+  const as = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+  for (const token of ['PLAY_MIN_X = -56', 'buildDenpoinDistrict(group, grad)',
+    'as_lesson_rakugo', 'as_lesson_amusement', 'as_lesson_tanuki',
+    '伝法院通り']) {
+    if (!as.includes(token)) fatal.push(`asakusa-system.js: cycle 371 expansion missing: ${token}`);
+  }
+  console.log('cycle 371 asakusa expansion checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {
@@ -8320,8 +8331,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const meta = As.getMetadata();
     const hjMeta = Hj.getMetadata();
 
-    if (meta.npcs.length < 6 || meta.npcs.length > 8) {
-      fatal.push(`asakusa-system.js: Phase 2 expected 6-8 NPCs, got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 11) {
+      fatal.push(`asakusa-system.js: expected 11 NPCs (cycle 371 Denpoin), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 4) {
@@ -8490,8 +8501,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (tq) {
       checkAsLessonAudio(tq, 'train quest lesson');
     }
-    if (asAudioTotal !== 44) {
-      fatal.push(`asakusa-system.js: expected 44 Asakusa voice lines (18 ped + 4 bump + 18 lesson turns + 4 train turns), got ${asAudioTotal}`);
+    if (asAudioTotal !== 53) {
+      fatal.push(`asakusa-system.js: expected 53 Asakusa voice lines (18 ped + 4 bump + 27 lesson turns + 4 train turns), got ${asAudioTotal}`);
     }
     console.log(`asakusa voices: ${asAudioLinked}/${asAudioTotal} audio links checked (${asAudioLinked - asMissingFiles.length}/${asAudioTotal} MP3s on disk)`);
   } catch (e) {

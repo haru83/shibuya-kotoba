@@ -5,7 +5,9 @@
 //     (8 virtual stalls, zero real brand/shop copies), Senso-ji main hall silhouette,
 //     Five-Story Pagoda (五重塔), Sumida riverbank & vermilion bridge, distant Tokyo Skytree
 //   - Vermilion / gold lantern palette, distinct from Shibuya neon and Harajuku pastel
-//   - 8 Asakusa NPCs (6 dedicated lessons + 2 role-matched existing keigo lessons)
+//   - 11 Asakusa NPCs (9 dedicated lessons + 2 role-matched existing keigo lessons)
+//   - Cycle 371: west Denpoin-dori / Rokku amusement district (rakugo theatre,
+//     mini ferris wheel, carousel, food stalls) — playable x -56..26
 //   - 18 Asakusa-only pedestrian lines + 4 bump lines (zero overlap with Shibuya/Harajuku)
 //   - Ginza Line Train Ticket unlock quest lesson & pure unlock-state helpers
 //   - 0 new GLB files, canvas textures <= 512px, instanced repeating props
@@ -15,9 +17,9 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  const WORLD_HALF_X = 48;
+  const WORLD_HALF_X = 64; // cycle 371: Denpoin/Rokku west expansion
   const WORLD_HALF_Z = 72;
-  const PLAY_MIN_X = -26;
+  const PLAY_MIN_X = -56; // cycle 371
   const PLAY_MAX_X = 26;
   const PLAY_MIN_Z = -58;
   const PLAY_MAX_Z = 50;
@@ -640,10 +642,175 @@
           explanation: '「川沿い(かわぞい)」는 강변, 강가를 따라 이어진 길을 뜻합니다.\n주요 단어\n・川沿い(かわぞい): 강변\n・展望台(てんぼうだい): 전망대\n・橋を渡る(はしをわたる): 다리를 건너다'
         }
       ]
+    },
+    as_lesson_rakugo: {
+      id: 'as_lesson_rakugo',
+      completionKind: 'zoneLessons',
+      title: '덴포인 거리 라쿠고 극장: 개연 시간과 좌석 안내',
+      category: 'hospitality',
+      level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_rakugo_t1.mp3',
+        'assets/audio/asakusa/as_lesson_rakugo_t2.mp3',
+        'assets/audio/asakusa/as_lesson_rakugo_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '라쿠고 극장 안내원',
+          text: 'いらっしゃいませ。落語の寄席へようこそ。',
+          pronunciation: 'いらっしゃいませ。らくごのよせへようこそ。',
+          translation: '어서 오세요. 라쿠고 극장에 잘 오셨습니다.'
+        },
+        {
+          speaker: '손님',
+          text: '開演は何時ですか。席はまだありますか？',
+          pronunciation: 'かいえんはなんじですか。せきはまだありますか？',
+          translation: '개연은 몇 시인가요? 좌석은 아직 있나요?'
+        },
+        {
+          speaker: '라쿠고 극장 안내원',
+          text: '三時からです。前の席が空いていますよ。笑いの準備をどうぞ。',
+          pronunciation: 'さんじからです。まえのせきがあいていますよ。わらいのじゅんびをどうぞ。',
+          translation: '3시부터입니다. 앞자리가 비어 있어요. 웃을 준비를 하세요.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '落語 (らくご) · 寄席 (よせ)',
+          explanation: '「落語」는 한 사람이 앉아서 여러 인물을 연기하는 전통 만담이고, 그 공연장을 「寄席」라고 합니다.'
+        },
+        {
+          rule: '席が空いています',
+          explanation: '좌석이 비어 있을 때는 「席が空いています」라고 합니다. 극장·식당에서 자주 쓰는 표현입니다.'
+        }
+      ],
+      vocab: [
+        { word: '落語', reading: 'らくご', meaning: '라쿠고 (전통 만담)' },
+        { word: '開演', reading: 'かいえん', meaning: '개연, 공연 시작' },
+        { word: '席', reading: 'せき', meaning: '좌석, 자리' }
+      ],
+      quiz: [
+        {
+          question: '극장에서 "앞자리가 비어 있어요"라고 안내할 때 알맞은 말은?',
+          options: ['前の席が空いています', '席をください', '笑ってください', '開演をください'],
+          answer: '前の席が空いています',
+          explanation: '「席が空いています」는 자리가 비어 있다는 뜻입니다.\n주요 단어\n・落語(らくご): 라쿠고\n・席(せき): 좌석'
+        }
+      ]
+    },
+    as_lesson_amusement: {
+      id: 'as_lesson_amusement',
+      completionKind: 'zoneLessons',
+      title: '로쿠 놀이공원: 관람차 탑승과 안전 안내',
+      category: 'hospitality',
+      level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_amusement_t1.mp3',
+        'assets/audio/asakusa/as_lesson_amusement_t2.mp3',
+        'assets/audio/asakusa/as_lesson_amusement_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '놀이기구 직원',
+          text: '観覧車へようこそ。一周で浅草の景色が見えますよ。',
+          pronunciation: 'かんらんしゃへようこそ。いっしゅうであさくさのけしきがみえますよ。',
+          translation: '관람차에 잘 오셨습니다. 한 바퀴 돌면 아사쿠사 경치가 보여요.'
+        },
+        {
+          speaker: '손님',
+          text: 'やった！写真を撮ってもいいですか？',
+          pronunciation: 'やった！しゃしんをとってもいいですか？',
+          translation: '신난다! 사진을 찍어도 되나요?'
+        },
+        {
+          speaker: '놀이기구 직원',
+          text: 'はい。安全ベルトを締めて、ゆっくり楽しんでください。',
+          pronunciation: 'はい。あんぜんベルトをしめて、ゆっくりたのしんでください。',
+          translation: '네. 안전벨트를 매고 천천히 즐겨 주세요.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '一周 (いっしゅう)',
+          explanation: '관람차나 회전목마가 한 바퀴 도는 것을 「一周」라고 합니다.'
+        },
+        {
+          rule: '安全ベルトを締める',
+          explanation: '안전벨트를 매는 동작은 「締める」를 씁니다. 놀이기구와 비행기에서 자주 듣는 안내입니다.'
+        }
+      ],
+      vocab: [
+        { word: '観覧車', reading: 'かんらんしゃ', meaning: '관람차' },
+        { word: '景色', reading: 'けしき', meaning: '경치, 풍경' },
+        { word: '安全', reading: 'あんぜん', meaning: '안전' }
+      ],
+      quiz: [
+        {
+          question: '놀이기구 직원이 "안전벨트를 매 주세요"라고 할 때 쓰는 말은?',
+          options: ['安全ベルトを締めてください', '安全ベルトを食べてください', '景色を締めてください', '一周をください'],
+          answer: '安全ベルトを締めてください',
+          explanation: '벨트를 매는 것은 「締める」입니다.\n주요 단어\n・観覧車(かんらんしゃ): 관람차\n・安全(あんぜん): 안전'
+        }
+      ]
+    },
+    as_lesson_tanuki: {
+      id: 'as_lesson_tanuki',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 덴포인 거리의 너구리',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/asakusa/as_lesson_tanuki_t1.mp3',
+        'assets/audio/asakusa/as_lesson_tanuki_t2.mp3',
+        'assets/audio/asakusa/as_lesson_tanuki_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '너구리',
+          text: 'ぽんぽこ。伝法院通りの屋台は私の縄張りだよ。',
+          pronunciation: 'ぽんぽこ。でんぽういんどおりのやたいはわたしのなわばりだよ。',
+          translation: '퐁포코. 덴포인 거리의 노점은 내 영역이야.'
+        },
+        {
+          speaker: '여행객',
+          text: '通ってもいい？言葉を教えてくれたら嬉しいな。',
+          pronunciation: 'とおってもいい？ことばをおしえてくれたらうれしいな。',
+          translation: '지나가도 돼? 단어를 가르쳐 주면 기쁘겠어.'
+        },
+        {
+          speaker: '너구리',
+          text: 'いいよ。「屋台」は外で食べ物を売る小さな店のことだぽん。',
+          pronunciation: 'いいよ。「やたい」はそとでたべものをうるちいさなみせのことだぽん。',
+          translation: '좋아. 「屋台」는 밖에서 음식을 파는 작은 가게라는 뜻이다퐁.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '屋台 (やたい)',
+          explanation: '「屋台」는 길가에서 음식이나 물건을 파는 작은 노점입니다. 축제와 번화가에서 자주 볼 수 있습니다.'
+        },
+        {
+          rule: '縄張り (なわばり)',
+          explanation: '「縄張り」는 동물이나 사람이 차지한 영역을 뜻합니다. 몬스터가 자기 구역을 주장할 때 자주 쓰는 말입니다.'
+        }
+      ],
+      vocab: [
+        { word: '屋台', reading: 'やたい', meaning: '노점, 포장마차' },
+        { word: '縄張り', reading: 'なわばり', meaning: '영역, 세력권' },
+        { word: '伝法院通り', reading: 'でんぽういんどおり', meaning: '덴포인 거리' }
+      ],
+      quiz: [
+        {
+          question: '길가에서 음식을 파는 작은 노점을 뜻하는 단어는?',
+          options: ['屋台', '本堂', '展望台', '橋'],
+          answer: '屋台',
+          explanation: '「屋台(やたい)」는 노점입니다.\n주요 단어\n・屋台(やたい): 노점\n・縄張り(なわばり): 영역'
+        }
+      ]
     }
   };
 
-  // 8 Asakusa NPCs: 6 dedicated C-grade lessons + 2 B-grade role-matched keigo lessons.
+  // 11 Asakusa NPCs: 9 dedicated C-grade lessons + 2 B-grade role-matched keigo lessons.
   // Every NPC role appears in its lesson's speaker list (cycle 292 coherence).
   const ASAKUSA_NPCS = [
     {
@@ -741,6 +908,42 @@
       type: 'keigo',
       refId: 'senior-favor',
       speakerMap: { '토끼': '여행객', '할아버지 곰': '아사쿠사 어르신' }
+    },
+    {
+      id: 'as_rakugo_guide',
+      grade: 'C',
+      name: '하나',
+      role: '라쿠고 극장 안내원',
+      titleKo: '덴포인 거리 라쿠고 극장 · 개연 안내',
+      x: -37.2, z: 10.0, yaw: -Math.PI / 2,
+      outfit: 0x7c2d12, pantsColor: 0x1e293b, hair: 0x292524, hat: 'beret',
+      type: 'zone_custom',
+      refId: 'as_lesson_rakugo',
+      customLesson: CUSTOM_LESSONS.as_lesson_rakugo
+    },
+    {
+      id: 'as_ride_staff',
+      grade: 'C',
+      name: '소라',
+      role: '놀이기구 직원',
+      titleKo: '로쿠 놀이공원 · 관람차 안전 안내',
+      x: -45.4, z: -6.0, yaw: Math.PI / 2,
+      outfit: 0xdb2777, pantsColor: 0x1e293b, hair: 0x3b271c, hat: 'cap',
+      type: 'zone_custom',
+      refId: 'as_lesson_amusement',
+      customLesson: CUSTOM_LESSONS.as_lesson_amusement
+    },
+    {
+      id: 'as_tanuki',
+      grade: 'C',
+      name: '너구리',
+      role: '너구리',
+      titleKo: '덴포인 거리 몬스터 · 단어 대결',
+      x: -42.0, z: -29.5, yaw: 0,
+      outfit: 0x92400e, pantsColor: 0x451a03, hair: 0x292524, hat: null,
+      type: 'zone_custom',
+      refId: 'as_lesson_tanuki',
+      customLesson: CUSTOM_LESSONS.as_lesson_tanuki
     }
   ];
 
@@ -1195,6 +1398,38 @@
       ctx.fillRect(toPx(31), y, 24, 3);
       ctx.fillRect(toPx(38), y + 14, 28, 3);
     }
+
+
+    // Cycle 371: Denpoin-dori / Rokku west district ground painting —
+    // lane x -46..-38 (z -32..40), south/north connectors into the
+    // existing garden/plaza, shop aprons and amusement plaza.
+    ctx.fillStyle = '#e3d5c3';
+    ctx.fillRect(toPx(-56), toPz(-40), toPx(-26) - toPx(-56), toPz(46) - toPz(-40));
+    ctx.fillStyle = '#f0e2d4';
+    ctx.fillRect(toPx(-46), toPz(-32), toPx(-38) - toPx(-46), toPz(40) - toPz(-32)); // Denpoin lane
+    ctx.fillStyle = '#c0392b';
+    ctx.fillRect(toPx(-46), toPz(-32), toPx(-45.3) - toPx(-46), toPz(40) - toPz(-32));
+    ctx.fillRect(toPx(-38.7), toPz(-32), toPx(-38) - toPx(-38.7), toPz(40) - toPz(-32));
+    let denRow = 0;
+    for (let wz = -31; wz < 39; wz += 1.9) {
+      for (let wx = -44.8; wx < -39; wx += 1.9) {
+        const h = ((denRow * 11 + Math.floor(-wx * 3)) % 4);
+        ctx.fillStyle = h === 0 ? '#f6e8da' : (h === 1 ? '#eeddc9' : (h === 2 ? '#f9efe2' : '#e8d8c4'));
+        ctx.fillRect(toPx(wx + (denRow % 2) * 0.45), toPz(wz) + 0.5,
+          Math.max(1.5, (toPx(wx + 1.75) - toPx(wx)) - 1), Math.max(1.5, (toPz(wz + 1.7) - toPz(wz)) - 1));
+      }
+      denRow++;
+    }
+    ctx.fillStyle = '#e9dcc8';
+    ctx.fillRect(toPx(-46), toPz(37), toPx(-13) - toPx(-46), toPz(43) - toPz(37)); // south connector
+    ctx.fillRect(toPx(-46), toPz(-33), toPx(-11) - toPx(-46), toPz(-27) - toPz(-33)); // north connector
+    ctx.fillStyle = '#d9cbb4';
+    ctx.fillRect(toPx(-38), toPz(-32), toPx(-31) - toPx(-38), toPz(40) - toPz(-32)); // east apron
+    ctx.fillRect(toPx(-53), toPz(-32), toPx(-46) - toPx(-53), toPz(40) - toPz(-32)); // west apron
+    ctx.fillStyle = '#f3dfe4';
+    ctx.fillRect(toPx(-54), toPz(-20), toPx(-46) - toPx(-54), toPz(10) - toPz(-20)); // amusement plaza
+    ctx.fillStyle = '#cfc0a8';
+    ctx.fillRect(toPx(-31), toPz(-26), toPx(-26) - toPx(-31), toPz(36) - toPz(-26)); // back lane
 
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
@@ -2755,6 +2990,235 @@
     group.add(benchSeatInst, benchBaseInst);
   }
 
+  // Cycle 371 (user feedback): Asakusa playable width was only x -26..26
+  // with the Sumida river locking the east side, so the west expands to
+  // x -56: Denpoin-dori lane (x -46..-38, z -32..40) toward the Rokku
+  // amusement quarter — rakugo theatre, mini ferris wheel, carousel,
+  // food stalls and lantern rows, all virtual names, merged builders +
+  // instancing keep added draw calls within the <=150 zone budget.
+  function buildDenpoinDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallCream = createGeoBuilder();
+    const wallSand = createGeoBuilder();
+    const wallRose = createGeoBuilder();
+    const vermB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const pinkB = createGeoBuilder();
+    const walls = [wallCream, wallSand, wallRose];
+
+    // Shopfront rows: east row faces west (-x), west row faces east.
+    // East z=-30 slot stays open as the north connector plaza.
+    const rows = [];
+    for (let i = 0; i < 6; i++) rows.push({ x: -34.5, z: 30 - i * 10, face: -1, h: 6.4 + (i % 3) * 0.8 });
+    for (const z of [25, 15, -25]) rows.push({ x: -49.5, z, face: 1, h: 6.8 });
+    rows.forEach((r, idx) => {
+      const wb = walls[idx % walls.length];
+      const frontX = r.x + r.face * 3.4;
+      wb.box(r.x, r.h * 0.5, r.z, 6.8, r.h, 9.2);
+      vermB.box(r.x, r.h + 0.22, r.z, 7.0, 0.44, 9.4); // vermilion roof band
+      darkB.box(r.x, r.h + 0.62, r.z, 5.6, 0.36, 7.6); // tiled roof cap
+      whiteB.box(frontX + r.face * 0.05, 3.4, r.z, 0.16, 0.2, 9.0);
+      glassB.box(frontX + r.face * 0.06, 1.5, r.z - 1.6, 0.12, 2.7, 4.6);
+      darkB.box(frontX + r.face * 0.06, 1.35, r.z + 2.2, 0.12, 2.7, 1.5);
+      vermB.box(frontX + r.face * 0.75, 3.05, r.z - 1.2, 1.6, 0.12, 6.4, 0, 0, r.face * -0.22); // awning
+      for (const wy of [4.6, 6.0]) {
+        if (wy > r.h - 0.8) continue;
+        for (const wz of [-2.8, 0, 2.8]) {
+          glassB.box(frontX + r.face * 0.06, wy, r.z + wz, 0.12, 1.1, 1.5);
+          whiteB.box(frontX + r.face * 0.03, wy - 0.62, r.z + wz, 0.1, 0.12, 1.7);
+        }
+      }
+      boxColliders.push({ minX: r.x - 3.4, maxX: r.x + 3.4, minZ: r.z - 4.6, maxZ: r.z + 4.6 });
+    });
+
+    // Rakugo theatre dressing on the east row z=10 building: noren
+    // curtain strips, gold trim and a lantern pair flanking the door.
+    for (let i = 0; i < 5; i++) {
+      vermB.box(-38.05, 2.45, 7.6 + i * 1.2, 0.14, 1.5, 1.05);
+    }
+    goldB.box(-38.1, 3.35, 10, 0.18, 0.3, 6.4);
+    for (const lz of [6.2, 13.8]) {
+      darkB.cyl(-37.6, 1.1, lz, 0.09, 0.11, 2.2, 6);
+      pinkB.ellipsoid(-37.6, 2.55, lz, 0.42, 0.55, 0.42, 9, 7);
+      colliders.push({ x: -37.6, z: lz, r: 0.4 });
+    }
+
+    // Mini ferris wheel silhouette (west plaza, z=3): torus rim in the
+    // YZ plane facing the lane, spokes, gondolas and support legs.
+    const fw = { x: -50.6, y: 6.4, z: 3, R: 4.6 };
+    pinkB.torus(fw.x, fw.y, fw.z, fw.R, 0.16, 6, 28, 0, Math.PI / 2, 0);
+    goldB.torus(fw.x, fw.y, fw.z, fw.R * 0.62, 0.09, 5, 22, 0, Math.PI / 2, 0);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const gy = fw.y + Math.sin(a) * fw.R;
+      const gz = fw.z + Math.cos(a) * fw.R;
+      whiteB.box(fw.x, (fw.y + gy) / 2, (fw.z + gz) / 2, 0.12, fw.R, 0.12, a + Math.PI / 2, 0, 0);
+      const gb = [vermB, goldB, greenB, pinkB][i % 4];
+      gb.ellipsoid(fw.x, gy - 0.55, gz, 0.55, 0.62, 0.55, 8, 6);
+      darkB.box(fw.x, gy - 0.05, gz, 0.1, 0.5, 0.1);
+    }
+    whiteB.cyl(fw.x, fw.y, fw.z, 0.5, 0.5, 0.7, 10, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      darkB.box(fw.x, 3.0, fw.z + s * 1.9, 0.34, 6.6, 0.34, s * 0.3, 0, 0);
+    }
+    vermB.box(fw.x + 1.8, 0.9, fw.z, 2.2, 1.8, 3.2); // ticket booth
+    whiteB.box(fw.x + 1.8, 2.0, fw.z, 2.6, 0.22, 3.6);
+    boxColliders.push({ minX: fw.x - 1.2, maxX: fw.x + 3.0, minZ: fw.z - 3.4, maxZ: fw.z + 3.4 });
+
+    // Carousel (west plaza, z=-13): cone roof, platform, poles, horses.
+    const ca = { x: -49.8, z: -13 };
+    pinkB.cyl(ca.x, 4.6, ca.z, 0.25, 3.9, 1.7, 14);
+    goldB.ellipsoid(ca.x, 5.75, ca.z, 0.42, 0.42, 0.42, 8, 6);
+    whiteB.cyl(ca.x, 3.55, ca.z, 3.55, 3.55, 0.35, 14);
+    vermB.cyl(ca.x, 0.28, ca.z, 3.6, 3.8, 0.56, 14);
+    darkB.cyl(ca.x, 1.9, ca.z, 0.55, 0.7, 3.2, 10);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const hx = ca.x + Math.cos(a) * 2.7;
+      const hz = ca.z + Math.sin(a) * 2.7;
+      goldB.cyl(hx, 2.0, hz, 0.05, 0.05, 2.9, 5);
+      const hb = [whiteB, pinkB, greenB, goldB][i % 4];
+      hb.ellipsoid(hx, 1.45 + (i % 2) * 0.35, hz, 0.62, 0.42, 0.34, 8, 6);
+      hb.ellipsoid(hx + Math.cos(a + 1.57) * 0.55, 1.85 + (i % 2) * 0.35, hz + Math.sin(a + 1.57) * 0.55, 0.26, 0.3, 0.24, 7, 5);
+    }
+    colliders.push({ x: ca.x, z: ca.z, r: 3.9 });
+
+    // Food stalls (yatai) along both lane edges and the connectors.
+    const stallSpots = [
+      [-37.3, 24, -1], [-37.3, -4, -1], [-37.3, -18, -1],
+      [-46.7, 33, 1], [-46.7, -21, 1], [-46.7, 8.5, 1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      darkB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      vermB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      goldB.box(sx + face * 0.78, 1.25, sz, 0.1, 0.5, 2.4);
+      for (let i = 0; i < 3; i++) {
+        pinkB.ellipsoid(sx + face * 0.95, 1.95, sz - 0.9 + i * 0.9, 0.2, 0.26, 0.2, 7, 5);
+      }
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Benches + planters filling lane edges, back lane and plazas.
+    const benchSpots = [
+      [-38.6, 33], [-45.4, 19], [-38.6, 2], [-45.4, -9], [-38.6, -24],
+      [-42, 38.6], [-42, -33.4], [-28.6, 14], [-28.6, -12]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.6 || bz === -33.4;
+      vermB.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 7; i++) { planterSpots.push([-38.4, 35 - i * 10.5]); planterSpots.push([-45.6, 29 - i * 10.5]); }
+    for (let i = 0; i < 5; i++) planterSpots.push([-28.6, 28 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      darkB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallCream, new THREE.MeshToonMaterial({ color: 0xf7ead7, gradientMap: grad }));
+    addB(wallSand, new THREE.MeshToonMaterial({ color: 0xecd9bd, gradientMap: grad }));
+    addB(wallRose, new THREE.MeshToonMaterial({ color: 0xf6d9d4, gradientMap: grad }));
+    addB(vermB, new THREE.MeshToonMaterial({ color: 0xc0392b, gradientMap: grad }));
+    addB(whiteB, new THREE.MeshToonMaterial({ color: 0xfffdf7, gradientMap: grad }));
+    addB(glassB, new THREE.MeshBasicMaterial({ color: 0xbfe8f5 }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x44403c, gradientMap: grad }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xf2b544, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x4e9a63, gradientMap: grad }));
+    addB(pinkB, new THREE.MeshToonMaterial({ color: 0xf28bb4, gradientMap: grad }));
+
+    // Street trees + lamps (instanced)
+    const treeSpots = [];
+    for (let i = 0; i < 6; i++) { treeSpots.push([-38.3, 31 - i * 12]); treeSpots.push([-45.7, 24 - i * 12]); }
+    treeSpots.push([-52.5, 36], [-52.5, -30], [-30, 38.4], [-30, -28.4]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.4, 0, 0.16, 0.24, 2.8, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 3.9, 0, 1.7, 1.25, 1.7, 9, 6);
+    canopyB.ellipsoid(0.9, 3.3, 0.4, 1.0, 0.8, 1.0, 7, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x6b5c52, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0x5da271, gradientMap: grad }), treeSpots.length);
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: tx, z: tz, r: 0.55 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    const lampSpots = [];
+    for (let i = 0; i < 7; i++) { lampSpots.push([-39.2, 36 - i * 11]); lampSpots.push([-44.8, 30 - i * 11]); }
+    lampSpots.push([-24, 38.2], [-34, 38.2], [-24, -32.6], [-34, -32.6]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.9, 0, 0.06, 0.08, 3.8, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x57534e, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.26, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 3.95, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.35 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Lantern rows strung across the lane (instanced chochin bodies).
+    const lanternSpots = [];
+    for (const lz of [32, 20, 8, -4, -16, -27]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([-45.2 + i * 1.8, 4.6 - Math.abs(i - 2) * 0.22, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(makeChochinGeo(0.34, 0.16, 0.72, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual shop / district signs (no real shop names).
+    const signs = [
+      { x: -37.95, z: 10, ry: -Math.PI / 2, title: 'ことば寄席', sub: 'RAKUGO THEATRE · 落語', bg: '#fff7ed', fg: '#9a3412' },
+      { x: -45.9, z: -6, ry: Math.PI / 2, title: '六区あそび広場', sub: 'ROKKU AMUSEMENT', bg: '#fdf2f8', fg: '#be185d' },
+      { x: -42, z: 39.5, ry: 0, title: '伝法院通り', sub: 'DENPOIN-DORI · 六区', bg: '#fef2f2', fg: '#991b1b' }
+    ];
+    for (const sg of signs) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(sg.title, sg.sub, sg.bg, sg.fg, '#c0392b'), side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.1, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
+
   // Shared NPC & pedestrian geometry cache
   let CHAR_GEO = null;
   function getCharGeo() {
@@ -2977,7 +3441,14 @@
       { ax: 20.5, az: 22, bx: 20.5, bz: -20, outfit: 0xb91c1c, hair: 0x1c1917, kimono: true, obi: 0xfacc15, speed: 1.28 },
       { ax: 10.5, az: 6, bx: 22.0, bz: 6, outfit: 0x334155, hair: 0x57534e, kimono: false, speed: 1.32 },
       // Cycle 348 (G3 edge life): west pagoda approach path stroller (z=-42, clear of pagoda collider)
-      { ax: -12.5, az: -42, bx: -4.0, bz: -42, outfit: 0x7c3aed, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.12 }
+      { ax: -12.5, az: -42, bx: -4.0, bz: -42, outfit: 0x7c3aed, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.12 },
+      // Cycle 371: Denpoin-dori / Rokku strollers (west expansion)
+      { ax: -40.2, az: 36, bx: -40.2, bz: -26, outfit: 0xdc2626, hair: 0x1c1917, kimono: true, obi: 0xfacc15, speed: 1.24 },
+      { ax: -43.8, az: -25, bx: -43.8, bz: 35, outfit: 0x0ea5e9, hair: 0x3b271c, kimono: false, speed: 1.36 },
+      { ax: -41.6, az: 22, bx: -41.6, bz: -16, outfit: 0xf59e0b, hair: 0x27272a, kimono: false, speed: 1.3 },
+      { ax: -44.2, az: 30, bx: -44.2, bz: -20, outfit: 0xec4899, hair: 0x451a03, kimono: true, obi: 0x67e8f9, speed: 1.2 },
+      { ax: -16, az: 40.5, bx: -42, bz: 40.5, outfit: 0x16a34a, hair: 0x1e293b, kimono: false, speed: 1.32 },
+      { ax: -42, az: -30.5, bx: -16, bz: -30.5, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.22 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3137,13 +3608,14 @@
     buildNakamiseStreet(group, grad);
     buildTemplePrecinct(group, grad);
     buildRiverbankAndSkytree(group, grad);
+    buildDenpoinDistrict(group, grad); // cycle 371 west expansion
 
     // 3. Drifting golden lantern motes & soft incense wisps (84 particles <= 110 budget)
     const pCount = 84;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 48;
+      pPos[i * 3] = -14 + (Math.random() - 0.5) * 76;
       pPos[i * 3 + 1] = 0.8 + Math.random() * 9.0;
       pPos[i * 3 + 2] = -52 + Math.random() * 96;
     }
@@ -3409,6 +3881,12 @@
       ctx.fillRect(rx, rz, rw, rd);
     }
 
+    // Cycle 371: Denpoin district shop rows
+    ctx.fillStyle = 'rgba(192, 57, 43, 0.55)';
+    ctx.fillRect(toMx(-37.9), toMz(-24.6), (6.8 / (WORLD_HALF_X * 2)) * w, (59.2 / (WORLD_HALF_Z * 2)) * h);
+    ctx.fillStyle = 'rgba(219, 39, 119, 0.45)';
+    ctx.fillRect(toMx(-52.9), toMz(-29.6), (6.8 / (WORLD_HALF_X * 2)) * w, (59.2 / (WORLD_HALF_Z * 2)) * h);
+
     // Senso-ji Main Hall & Pagoda
     ctx.fillStyle = '#991b1b';
     ctx.fillRect(
@@ -3492,7 +3970,7 @@
         arr[i + 1] += 0.28 * dt;
         if (arr[i + 1] > 10.5) {
           arr[i + 1] = 0.7 + Math.random() * 1.4;
-          arr[i] = (Math.random() - 0.5) * 46;
+          arr[i] = -14 + (Math.random() - 0.5) * 74;
           arr[i + 2] = -52 + Math.random() * 96;
         }
       }
@@ -3625,7 +4103,7 @@
     if (!active) return null;
     return {
       titleKo: '아사쿠사 · 스카이트리 지도',
-      subtitleKo: '가미나리몬 · 나카미세 · 센소지 · 스미다강',
+      subtitleKo: '가미나리몬 · 나카미세 · 센소지 · 덴포인 거리 · 스미다강',
       bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
       baseCanvas: minimapCanvas,
       bgColor: '#e8dfd1',
@@ -3634,7 +4112,9 @@
           x: sh.x, z: sh.z, w: sh.w, d: sh.d, color: 'rgba(185, 28, 28, 0.72)'
         })),
         { x: SENSOJI_POS.x, z: SENSOJI_POS.z, w: 22, d: 10, color: '#991b1b' },
-        { x: PAGODA_POS.x, z: PAGODA_POS.z, w: 7.2, d: 7.2, color: '#b91c1c' }
+        { x: PAGODA_POS.x, z: PAGODA_POS.z, w: 7.2, d: 7.2, color: '#b91c1c' },
+        { x: -34.5, z: 5, w: 6.8, d: 60, color: 'rgba(192, 57, 43, 0.55)' },
+        { x: -49.5, z: 5, w: 6.8, d: 60, color: 'rgba(219, 39, 119, 0.45)' }
       ],
       landmarks: [
         { x: SENSOJI_POS.x, z: SENSOJI_POS.z, label: '센소지 본당', kind: 'landmark', color: '#b91c1c' },
@@ -3643,6 +4123,8 @@
         { x: HOZOMON_POS.x, z: HOZOMON_POS.z, label: '호조몬 (보장문)', kind: 'landmark', color: '#dc2626' },
         { x: 0, z: 0, label: '나카미세 거리', kind: 'landmark', color: '#ea580c' },
         { x: KAMINARIMON_POS.x, z: KAMINARIMON_POS.z, label: '가미나리몬', kind: 'landmark', color: '#dc2626' },
+        { x: -42, z: 10, label: '덴포인 거리 · 라쿠고 극장', kind: 'landmark', color: '#c0392b' },
+        { x: -49.8, z: -6, label: '로쿠 놀이공원 (관람차·회전목마)', kind: 'landmark', color: '#db2777' },
         { x: Math.min(WORLD_HALF_X - 4, BRIDGE_POS.x), z: BRIDGE_POS.z, label: '스미다강 · 스카이트리', kind: 'landmark', color: '#0284c7' },
         ...portals.map((p) => ({
           x: p.x, z: p.z,

@@ -237,7 +237,7 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 // ---------------------------------------------------------------------------
 // 5. NPC & LESSON DATA VALIDITY (including Train Quest lesson + ruby check)
 // ---------------------------------------------------------------------------
-assert.ok(meta.npcs.length >= 6 && meta.npcs.length <= 8, `Expected 6-8 NPCs, got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 11, `Cycle 371: 11 NPCs incl. Denpoin 3, got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
 assert.ok(dedicatedNpcs.length >= 4, `Expected >= 4 dedicated NPC lessons, got ${dedicatedNpcs.length}`);
 
@@ -299,8 +299,8 @@ assert.equal(As.isActive(), true);
 
 const stats = As.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.npcCount, 8);
-assert.equal(stats.pedCount, 9, 'Cycle 348: pagoda-path edge stroller (9 peds)');
+assert.equal(stats.npcCount, 11);
+assert.equal(stats.pedCount, 15, 'Cycle 371: Denpoin strollers (15 peds)');
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
 assert.ok(stats.maxTexturePx <= 512, 'Canvas textures <= 512px');
