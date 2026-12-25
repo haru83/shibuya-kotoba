@@ -9127,7 +9127,14 @@
     profile.stamps -= STREAK_FREEZE_COST;
     profile.streakFreezes += 1;
     saveProfile();
-    return { ok: true, msg: `스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)` };
+    // Cycle 484: meta-purchase celebration (queued by game.js while
+    // the phone is open). Dispatch only after the purchase is saved.
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:meta-purchase', {
+        detail: { kind: 'freeze', count: profile.streakFreezes }
+      }));
+    } catch (e) { /* non-browser */ }
+    return { ok: true, msg: `스트릭 보호권 구매 완료! (보유: ${profile.streakFreezes}개)`, count: profile.streakFreezes };
   }
 
   // Cycle 38 repeatable endgame sink: costumes (253 stamps total)
@@ -9148,6 +9155,17 @@
     }
     const res = awardReward({ purified: OFFERING.purified });
     const p = getPurification();
+    // Cycle 484: offering celebration. This also fixes the tier-up
+    // VFX being unreachable from the phone (handleStudyReward is not
+    // called on this path); game.js queues it for phone close.
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:meta-purchase', {
+        detail: {
+          kind: 'offering', currency: currency === 'yen' ? 'yen' : 'stamp',
+          tierUp: res.purificationTierUp || 0
+        }
+      }));
+    } catch (e) { /* non-browser */ }
     return {
       ok: true,
       msg: res.purificationTierUp

@@ -1519,6 +1519,46 @@
       () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*META-PURCHASE-CORE-START*/
+  function metaPurchasePlan(kind, grand) {
+    const known = kind === 'freeze' || kind === 'offering';
+    return grand
+      ? { known, strikes: 4, notes: 8, claps: 22, durationMs: 1600 }
+      : { known, strikes: 3, notes: 6, claps: 12, durationMs: 1250 };
+  }
+  /*META-PURCHASE-CORE-END*/
+  // Cycle 484: meta purchase. Offering = coin drops + suzu bell;
+  // freeze = ice chimes. Rising arpeggio + crowd applause; grand
+  // (tier-up / freeze stock milestone) is larger. No asset.
+  function metaPurchaseSound(kind, grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = metaPurchasePlan(kind, grand);
+    if (!plan.known) return;
+    for (let i = 0; i < plan.strikes; i++) {
+      if (kind === 'offering') {
+        noiseBurst(i * 130, 3200, 0.1, 35);
+        setTimeout(() => tone(2093, 2093 * 1.01, 0.32, 'sine', 0.1), i * 130 + 45);
+      } else {
+        setTimeout(() => tone(1568 - i * 180, 1568 - i * 150,
+          0.28, 'sine', 0.11), i * 130);
+      }
+    }
+    const scale = kind === 'offering'
+      ? [587, 740, 880, 1175, 1479, 1760, 2349, 2637]
+      : [523, 659, 784, 1047, 1319, 1568, 2093, 2637];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i], scale[i] * 1.02, 0.22, 'triangle', 0.11),
+        340 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 520 + (plan.durationMs - 640) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550,
+        0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [587, 880, 1175, 1760].forEach((f) => setTimeout(
+      () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1929,6 +1969,8 @@
     questAccept: questAcceptSound,
     _stampRallyPlan: stampRallyPlan,
     stampRally: stampRallySound,
+    _metaPurchasePlan: metaPurchasePlan,
+    metaPurchase: metaPurchaseSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

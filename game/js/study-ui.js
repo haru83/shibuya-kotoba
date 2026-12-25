@@ -4606,7 +4606,7 @@
 
     phoneBody.querySelector('#btn-buy-freeze').addEventListener('click', () => {
       const res = Study.buyStreakFreeze();
-      if (res.ok) Sound.reward(); else Sound.hit();
+      if (!res.ok) Sound.hit(); // cycle 484: success celebrates on phone close
       toast(res.msg);
       renderShibaTab();
     });
@@ -4617,7 +4617,7 @@
       if (!btn || !Study.buyPurificationOffering) return;
       btn.addEventListener('click', () => {
         const res = Study.buyPurificationOffering(cur);
-        if (res.ok) Sound.reward(); else Sound.hit();
+        if (!res.ok) Sound.hit(); // cycle 484: success celebrates on phone close
         toast(res.msg);
         renderShibaTab();
       });

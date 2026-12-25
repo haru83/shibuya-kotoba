@@ -4496,6 +4496,90 @@
     spawnQuestAcceptVfx(plan);
   });
 
+  /*META-PURCHASE-VFX-CORE-START*/
+  function metaPurchaseVfxPlan(detail) {
+    const d = detail || {};
+    if (d.kind === 'freeze') {
+      const count = Math.max(1, Math.floor(Number(d.count) || 1));
+      const grand = count % 3 === 0;
+      return {
+        show: true, kind: d.kind, count, grand, tierUp: 0,
+        priority: grand ? 3 : 1,
+        label: '스트릭 보호권 구매!',
+        color: grand ? '#e9b44c' : '#74c0fc',
+        circleSize: grand ? 4.8 : 3.9,
+        roseSize: grand ? 1.5 : 1.2,
+        arrowRain: grand,
+        bursts: grand ? 3 : 2
+      };
+    }
+    if (d.kind === 'offering') {
+      const tierUp = Math.max(0, Math.floor(Number(d.tierUp) || 0));
+      const grand = tierUp > 0;
+      return {
+        show: true, kind: d.kind, count: 1, grand, tierUp,
+        priority: grand ? 4 : 2,
+        label: grand ? '정화 단계 달성!' : '언령 공물 봉헌!',
+        color: grand ? '#e9b44c' : '#2ec4b6',
+        circleSize: grand ? 5.4 : 4.1,
+        roseSize: grand ? 1.7 : 1.3,
+        arrowRain: grand,
+        bursts: grand ? 4 : 2
+      };
+    }
+    return { show: false, arrowRain: false, bursts: 0, priority: 0 };
+  }
+  /*META-PURCHASE-VFX-CORE-END*/
+  // Cycle 484: streak-freeze purchase + purification offering. Both
+  // expensive meta purchases were a reward blip + toast inside the
+  // phone, and an offering tier-up never reached the purification
+  // VFX at all. Freeze stock milestones (every 3) and offering
+  // tier-ups are grand; repeat buys while the phone stays open merge
+  // into one celebration at the highest priority.
+  let pendingMetaPurchaseVfx = null;
+  function spawnMetaPurchaseVfx(plan) {
+    spawnMomentVfx(plan, 'meta-purchase');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'meta-purchase-' + i), i * 380);
+    }
+    if (Sound.metaPurchase) Sound.metaPurchase(plan.kind, plan.grand);
+    else Sound.reward();
+    haptic([35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      plan.label, 'crit');
+  }
+  function flushMetaPurchaseVfx() {
+    if (!pendingMetaPurchaseVfx) return;
+    const queued = pendingMetaPurchaseVfx;
+    pendingMetaPurchaseVfx = null;
+    spawnMetaPurchaseVfx(queued);
+  }
+  window.addEventListener('kotoba:meta-purchase', (e) => {
+    const plan = metaPurchaseVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      if (pendingMetaPurchaseVfx) {
+        const purchases = (pendingMetaPurchaseVfx.purchases || 1) + 1;
+        if (plan.priority >= pendingMetaPurchaseVfx.priority) {
+          pendingMetaPurchaseVfx = plan;
+        }
+        pendingMetaPurchaseVfx.purchases = purchases;
+      } else {
+        plan.purchases = 1;
+        pendingMetaPurchaseVfx = plan;
+      }
+      if (dlg && !dlg.__metaPurchaseVfxHook) {
+        dlg.__metaPurchaseVfxHook = true;
+        dlg.addEventListener('close', flushMetaPurchaseVfx);
+      }
+      return;
+    }
+    spawnMetaPurchaseVfx(plan);
+  });
+
   // Cycle 417: dungeon chest + shrine blessing VFX. Opening a
   // treasure chest (the dungeon's main reward) and receiving the
   // kotodama shrine blessing were toast/sound only, unlike boss
@@ -9833,6 +9917,7 @@
     flushMenuCompleteVfx();
     flushQuestCompleteVfx();
     flushQuestAcceptVfx();
+    flushMetaPurchaseVfx();
     flushDungeonRewardVfx();
     flushReviewSessionVfx();
     flushWeaponForgedVfx();
@@ -14541,6 +14626,7 @@
     _menuCompleteVfxPlan: menuCompleteVfxPlan,
     _questCompleteVfxPlan: questCompleteVfxPlan,
     _questAcceptVfxPlan: questAcceptVfxPlan,
+    _metaPurchaseVfxPlan: metaPurchaseVfxPlan,
     _dungeonRewardVfxPlan: dungeonRewardVfxPlan,
     _roomClearVfxPlan: roomClearVfxPlan,
     openDungeonElevatorModal,

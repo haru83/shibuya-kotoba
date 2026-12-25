@@ -11065,6 +11065,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 435 ped chattiness checked');
 }
 
+// Cycle 484: meta-purchase celebration (freeze + offering).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  for (const token of ['function metaPurchaseVfxPlan(detail)',
+    "window.addEventListener('kotoba:meta-purchase'",
+    'flushMetaPurchaseVfx();', '_metaPurchaseVfxPlan: metaPurchaseVfxPlan']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 484 meta purchase missing: ${token}`);
+  }
+  if ((engine.split("new CustomEvent('kotoba:meta-purchase'").length - 1) !== 2) {
+    fatal.push('study-engine.js: cycle 484 meta purchase dispatch sites != 2');
+  }
+  for (const token of ['function metaPurchaseSound(kind, grand)',
+    'metaPurchase: metaPurchaseSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 484 meta purchase missing: ${token}`);
+  }
+  console.log('cycle 484 meta purchase checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

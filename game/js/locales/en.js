@@ -22014,5 +22014,8 @@ window.KotobaLocales.en = {
 "퀘스트 수주!": "Quest accepted!",
 "명소 도장 수집!": "Landmark stamp collected!",
 "명소 도장 마일스톤!": "Landmark stamp milestone!",
-"명소 도장 랠리 완성!": "Landmark stamp rally complete!"
+"명소 도장 랠리 완성!": "Landmark stamp rally complete!",
+"스트릭 보호권 구매!": "Streak freeze purchased!",
+"언령 공물 봉헌!": "Kotodama offering dedicated!",
+"정화 단계 달성!": "Purification tier reached!"
 };
