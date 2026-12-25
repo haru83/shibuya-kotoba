@@ -1084,14 +1084,25 @@
   function trapDamageForFloor(floor) {
     return Math.min(24, 8 + Math.max(1, Number(floor) || 1));
   }
+  // Cycle 404 (G9): cycle 403 doubled room dimensions, but the trap
+  // plates kept their cycle 361 caps (dx<=1.6m, dz<=1.2m), so three
+  // plates spanned 3.2x2.4m in the middle of a measured 15.3x13.7m
+  // average trap room (62 rooms / 97 floors) and covered ~3% of its
+  // floor — walk around the centre and the trap room had no trap.
+  // Five plates now sit at the centre and the four quadrants, scaled
+  // to the room, with the 3.6s cycle staggered in fifths so a warned
+  // plate always has safe lanes between its neighbours.
+  const TRAP_PLATE_RADIUS = 1.2;
   function trapPlatePositions(room) {
     if (!room) return [];
-    const dx = Math.min(1.6, Math.max(0.9, (room.w - 1) * 0.55));
-    const dz = Math.min(1.2, Math.max(0.8, (room.h - 1) * 0.45));
+    const dx = Math.max(1.6, (room.w * TILE) * 0.28);
+    const dz = Math.max(1.4, (room.h * TILE) * 0.28);
     return [
       { x: room.wx, z: room.wz, offset: 0 },
-      { x: room.wx - dx, z: room.wz + dz, offset: 1.2 },
-      { x: room.wx + dx, z: room.wz - dz, offset: 2.4 }
+      { x: room.wx - dx, z: room.wz - dz, offset: 0.72 },
+      { x: room.wx + dx, z: room.wz - dz, offset: 1.44 },
+      { x: room.wx - dx, z: room.wz + dz, offset: 2.16 },
+      { x: room.wx + dx, z: room.wz + dz, offset: 2.88 }
     ];
   }
   // Cycle 363 (G9): mob corridor pathfinding. Aggro mobs chased in a
@@ -2183,18 +2194,18 @@
     const plates = trapPlatePositions(room).map((pos) => {
       const holder = new THREE.Group();
       holder.position.set(pos.x, 0, pos.z);
-      const plate = new THREE.Mesh(track(new THREE.CylinderGeometry(0.82, 0.92, 0.12, 8)),
+      const plate = new THREE.Mesh(track(new THREE.CylinderGeometry(1.12, 1.24, 0.12, 8)),
         track(new THREE.MeshBasicMaterial({ color: 0x4a3436 })));
       plate.position.y = 0.06;
       const ringMat = track(new THREE.MeshBasicMaterial({
         color: 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.35
       }));
-      const ring = new THREE.Mesh(track(new THREE.RingGeometry(0.88, 1.02, 24)), ringMat);
+      const ring = new THREE.Mesh(track(new THREE.RingGeometry(1.2, 1.38, 24)), ringMat);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.14;
       const spikes = new THREE.Group();
       const spikeMat = track(new THREE.MeshBasicMaterial({ color: 0xd7dde8 }));
-      [[0, 0], [-0.34, -0.24], [0.34, -0.24], [-0.34, 0.28], [0.34, 0.28]].forEach(([sx, sz]) => {
+      [[0, 0], [-0.52, -0.38], [0.52, -0.38], [-0.52, 0.42], [0.52, 0.42], [0, -0.62], [0, 0.68]].forEach(([sx, sz]) => {
         const spike = new THREE.Mesh(track(new THREE.ConeGeometry(0.16, 0.85, 6)), spikeMat);
         spike.position.set(sx, 0.42, sz);
         spikes.add(spike);
@@ -2951,7 +2962,7 @@
 
     const trapRoom = layout && layout.rooms.find((r) => r.role === 'trap');
     if (trapRoom) {
-      for (const pos of trapPlatePositions(trapRoom)) placed.push({ x: pos.x, z: pos.z, r: 1.05 });
+      for (const pos of trapPlatePositions(trapRoom)) placed.push({ x: pos.x, z: pos.z, r: 1.45 });
     }
 
     // Cycle 396: reserve hero-prop corners before procedural room
@@ -3739,7 +3750,7 @@
           plate.ringMat.color.setHex(0xff3b30);
           plate.ringMat.opacity = 0.95;
           const d = Math.hypot(player.x - plate.x, player.z - plate.z);
-          if (d < 0.85 && plate.lastHitCycle !== decision.cycle) {
+          if (d < TRAP_PLATE_RADIUS && plate.lastHitCycle !== decision.cycle) {
             plate.lastHitCycle = decision.cycle;
             if (callbacks && callbacks.onPlayerDamage) {
               callbacks.onPlayerDamage(trapDamageForFloor(currentFloor), '가시 함정');
@@ -3754,7 +3765,7 @@
       }
       const trapD = Math.hypot(player.x - trapState.x, player.z - trapState.z);
       const trapSp = projectToScreen(new THREE.Vector3(trapState.x, 1.7, trapState.z));
-      trapState.labelEl.style.display = trapSp.visible && trapD < 18 ? 'flex' : 'none';
+      trapState.labelEl.style.display = trapSp.visible && trapD < 30 ? 'flex' : 'none';
       if (trapSp.visible) {
         trapState.labelEl.style.left = trapSp.x + 'px';
         trapState.labelEl.style.top = trapSp.y + 'px';
@@ -4772,6 +4783,7 @@
     trapCycleDecision,
     trapDamageForFloor,
     trapPlatePositions,
+    trapPlateRadius: TRAP_PLATE_RADIUS,
     findPathCells,
     leashDecision,
     doorwayCells,

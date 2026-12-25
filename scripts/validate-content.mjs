@@ -10570,6 +10570,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 403 dungeon feedback checked');
 }
 
+// Cycle 404: trap plates scale with the doubled rooms (centre +
+// quadrants, staggered), label range matches chest/shrine/ladder.
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  for (const token of ['const TRAP_PLATE_RADIUS = 1.2;',
+    'offset: 2.88', 'd < TRAP_PLATE_RADIUS',
+    'trapSp.visible && trapD < 30']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 404 missing: ${token}`);
+  }
+  if (dungeon.includes('Math.min(1.6, Math.max(0.9')) {
+    fatal.push('dungeon-system.js: cycle 404 old trap plate caps remain');
+  }
+  console.log('cycle 404 trap room scale checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
