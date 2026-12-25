@@ -18634,6 +18634,8 @@ window.KotobaLocales.en = {
 "궁금한 점: ${note}": "Unsure about: ${note}",
 "원문 입력": "Sentence input",
 "궁금한 점 입력": "Question detail input",
+"새 글 쓰기": "Write a post",
+"초안 있음": "Draft saved",
 "게시판에 올리기": "Post to board",
 "게시판에 올렸어요!": "Posted to the board!",
 "내용을 입력해 주세요.": "Please write something first.",

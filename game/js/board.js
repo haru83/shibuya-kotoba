@@ -719,7 +719,7 @@
 
   // ---- Board UI (mounted into the writing tab) ----
   var boardRoot = null;
-  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction', hasMore: false, nextCursor: null, loadingMore: false, draftRestored: false };
+  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction', hasMore: false, nextCursor: null, loadingMore: false, draftRestored: false, composeOpen: false };
   var refreshSeq = 0;
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -742,7 +742,7 @@
   function refreshBoard() {
     if (!boardRoot) return Promise.resolve();
     if (!configured || !helpers) {
-      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind, hasMore: false, nextCursor: null, loadingMore: false, draftRestored: boardState.draftRestored };
+      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind, hasMore: false, nextCursor: null, loadingMore: false, draftRestored: boardState.draftRestored, composeOpen: boardState.composeOpen };
       renderBoard();
       return Promise.resolve();
     }
@@ -889,6 +889,24 @@
     }
   }
   function composeCard(draftSentence, draftNote, draftRestored) {
+    // Cycle 521 (UI overhaul stage 31): the compose form was an
+    // always-open text card above the post list. One-line pill row
+    // now; the form lives in the fold and auto-opens for a draft.
+    var wrap = el('details', 'board-compose-wrap');
+    var hasDraft = !!(draftSentence || draftNote);
+    if (boardState.composeOpen || hasDraft) wrap.open = true;
+    var row = el('summary', 'quest-row board-compose-row');
+    row.appendChild(el('span', 'quest-row-dot'));
+    var main = el('span', 'quest-row-main');
+    main.appendChild(el('strong', '', '새 글 쓰기'));
+    main.appendChild(el('span', '', kindLabel(boardState.composeKind)));
+    row.appendChild(main);
+    if (hasDraft) row.appendChild(el('span', 'mini-tag gold', '초안 있음'));
+    row.appendChild(el('span', 'quest-row-chevron', '⌄'));
+    wrap.appendChild(row);
+    wrap.addEventListener('toggle', function () {
+      boardState.composeOpen = wrap.open;
+    });
     var card = el('div', 'phone-card board-compose');
     var kinds = el('div', 'board-filter-chips');
     BOARD_KINDS.forEach(function (kind) {
@@ -897,6 +915,7 @@
       chip.type = 'button';
       chip.addEventListener('click', function () {
         boardState.composeKind = kind;
+        boardState.composeOpen = true;
         saveBoardDraft(draftSentence, draftNote);
         renderBoard();
       });
@@ -960,6 +979,8 @@
         sentence.value = '';
         note.value = '';
         clearBoardDraft();
+        boardState.composeOpen = false;
+        boardState.draftRestored = false;
         window.dispatchEvent(new CustomEvent('kotoba:social-moment',
           { detail: { kind: 'board-post' } }));
         toast('게시판에 올렸어요!');
@@ -970,7 +991,8 @@
       });
     });
     card.appendChild(submit);
-    return card;
+    wrap.appendChild(card);
+    return wrap;
   }
   function postCard(post) {
     // Cycle 509 (UI overhaul stage 19): one-line pill row; full
