@@ -5414,7 +5414,9 @@
         // choice terms, remaining rewards and ending/NG+ were only
         // in quest code, so cards floated without their story arc.
         const msg = Rpg.getMainStoryGuide ? Rpg.getMainStoryGuide() : null;
-        const mrow = (title, desc) => `<div class="rpg-card main-story-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`;
+        // Cycle 517 (UI overhaul stage 27): story guide inner rows
+        // are simple title+note lines, not stacked text cards.
+        const mrow = (title, desc) => `<div class="main-story-guide-row"><strong>${title}</strong><span>${desc}</span></div>`;
         // Cycle 170: collapsed — 4 story rows sat above the active
         // quest list; summary numbers stay visible.
         const mainStoryHtml = msg && msg.total ? collapsibleGuideHtml('star', `메인 스토리 안내 (${msg.runLabel})`, 'main-story-guide-summary',
@@ -5493,18 +5495,20 @@
             ${questStateChip('all', '전체 상태')}${questStateChip('ready', '지금 가능')}${questStateChip('active', '진행 중')}${questStateChip('available', '수주 가능')}${questStateChip('done', '완료 기록')}
           </div>
           ${questFiltering && !shownQuestEntries.length
-            ? '<div class="rpg-card quest-filter-empty"><span class="card-ex">조건에 맞는 퀘스트가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</span></div>' : ''}
+            ? '<div class="quest-empty-row quest-filter-empty">조건에 맞는 퀘스트가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</div>' : ''}
           ${questFiltering ? '' : mainStoryHtml}
-          ${questSectionHtml('active', 'target', '진행 중인 퀘스트', '<div class="rpg-card"><span class="card-ex">진행 중인 퀘스트가 없습니다. 아래 게시판에서 새 퀘스트를 수주하세요!</span></div>')}
-          ${questSectionHtml('available', 'list', '수주 가능한 마을 퀘스트', '<div class="rpg-card"><span class="card-ex">현재 모든 퀘스트를 수주하거나 완료했습니다!</span></div>')}
+          ${questSectionHtml('active', 'target', '진행 중인 퀘스트', '<div class="quest-empty-row">진행 중인 퀘스트가 없습니다. 아래 게시판에서 새 퀘스트를 수주하세요!</div>')}
+          ${questSectionHtml('available', 'list', '수주 가능한 마을 퀘스트', '<div class="quest-empty-row">현재 모든 퀘스트를 수주하거나 완료했습니다!</div>')}
           ${questSectionHtml('done', 'check', '완료한 퀘스트 기록', '')}
           ${!questFiltering && endingDone ? `
-            <div class="rpg-card">
-              <div class="rpg-card-head"><strong>${ico('trophy')} 시부야 해방 엔딩</strong></div>
+            <details class="ending-row-wrap">
+              <summary class="quest-row ending-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('trophy')} 시부야 해방 엔딩</strong></span><span class="mini-tag gold">NG+</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+              <div class="forge-row-detail ending-row-detail">
               <div class="card-ex">언령대마왕을 쓰러뜨린 그날의 장면과 기록을 다시 볼 수 있어요. (보상 재지급 없음)${Rpg.getNgPlus && Rpg.getNgPlus().cycle ? ` · 현재 ${Rpg.getNgPlus().runLabel} (${Rpg.getNgPlus().title})` : ''}</div>
               <div class="rpg-btn-row"><button type="button" class="mini-pill-btn" id="btn-ngplus">${Rpg.getNgPlus ? (Rpg.getNgPlus().cycle + 2) : 2}회차 시작 (NG+)</button><button type="button" class="mini-pill-btn" id="btn-ending-replay">엔딩 다시 보기</button></div>
               <div class="card-ex" id="ngplus-note">NG+는 메인 퀘스트만 처음부터 다시 시작해요. 도감·복습·장비·엘리베이터·호감도·단골 도장은 그대로 유지되고, 메인 보상은 회차마다 +25%, 적은 회차마다 HP +18%·공격 +12% 강해져요.</div>
-            </div>` : ''}
+              </div>
+            </details>` : ''}
         `;
       } else if (tab === 'bag') {
         const cons = inv.filter((x) => x.category === 'consumable');
