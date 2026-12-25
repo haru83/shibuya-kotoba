@@ -30,3 +30,7 @@ test (`scripts/test-vfx.mjs`) driving create/update/dispose
 against the game bundle. Modules are vendored unmodified and
 import `three` through `game/js/lib/three-shim.js` (importmap),
 so only one Three.js copy loads.
+
+Cycle 383: spell-indicator-circle/sector + watercolor-rose also
+mark dungeon entry, stair descent, elevator arrival and boss-floor
+transitions (previous transition effect is replaced, not stacked).

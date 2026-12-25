@@ -3543,12 +3543,13 @@
   // shock-ring/particle FX untouched. Skipped under reduced motion.
   const vfxActive = [];
   const vfxFactories = {};
-  function spawnVfx(name, opts, place) {
+  function spawnVfx(name, opts, place, meta) {
     if (isMotionReduced()) return;
     const start = (factory) => {
       try {
         const fx = factory(opts);
         if (!fx || !fx.group) return;
+        if (meta) fx.__meta = meta;
         place(fx.group);
         fxGroup.add(fx.group);
         vfxActive.push(fx);
@@ -3603,6 +3604,56 @@
     } else if (kind === 'telegraph') {
       spawnVfx('spell-indicator-sector', { color: '#ff4d4d', size: 3, length: 7, width: 3.4, warningDuration: 1.0 },
         (g) => { g.position.set(px, 0.06, pz); g.rotation.y = yaw; });
+    }
+  }
+
+  // Cycle 383: dungeon entry / stairs / elevator transition VFX.
+  // Reuses the vendored low-load 00GameDevs modules; the pure plan
+  // keeps entry, stair descent, elevator arrival and boss floors
+  // visually distinct without adding downloads or GPU-heavy effects.
+  function dungeonTransitionVfxPlan(opts) {
+    const o = opts || {};
+    const floor = Math.max(1, Math.floor(Number(o.floor) || 1));
+    const kind = o.viaElevator ? 'elevator'
+      : (o.fromDungeon ? 'stairs' : 'entry');
+    const accent = Number.isFinite(Number(o.accent))
+      ? '#' + (Number(o.accent) >>> 0).toString(16).padStart(6, '0').slice(-6)
+      : '#7dd3fc';
+    return {
+      kind,
+      floor,
+      color: o.isBossFloor ? '#ff4d4d' : accent,
+      circleSize: o.isBossFloor ? 4.2 : (kind === 'entry' ? 3.6 : 3.1),
+      warningDuration: kind === 'elevator' ? 0.9 : 1.15,
+      rose: kind !== 'elevator' || !!o.isBossFloor,
+      roseColor: o.isBossFloor ? '#ff8fab' : accent,
+      sector: kind === 'elevator' || !!o.isBossFloor
+    };
+  }
+  function spawnDungeonTransitionVfx(plan) {
+    if (!plan) return;
+    // Rapid stair/elevator hops replace the previous transition
+    // effect instead of stacking several one-shots on mobile.
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== 'dungeon-transition') continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    const px = state.player.x, pz = state.player.z, yaw = state.player.yaw;
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: plan.warningDuration },
+      (g) => g.position.set(px, 0.07, pz), 'dungeon-transition');
+    if (plan.sector) {
+      spawnVfx('spell-indicator-sector',
+        { color: plan.color, size: 2.6, length: 5.6, width: 2.8, warningDuration: plan.warningDuration },
+        (g) => { g.position.set(px, 0.08, pz); g.rotation.y = yaw; }, 'dungeon-transition');
+    }
+    if (plan.rose) {
+      spawnVfx('watercolor-rose',
+        { color: plan.roseColor, size: plan.kind === 'entry' ? 0.9 : 0.75, speed: 1.15 },
+        (g) => g.position.set(px, 0.35, pz), 'dungeon-transition');
     }
   }
 
@@ -7165,6 +7216,7 @@
     const maxFl = (dungeonId === 'sumida' || dungeonId === 'meiji') ? 10 : (dungeonId === 'okinawa' ? 12 : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? 15 : 20));
     const f = Math.max(1, Math.min(maxFl, Number(floorNum) || 1));
     const nextOpts = { dungeonId, viaElevator: !!(opts && opts.viaElevator) };
+    const fromDungeon = state.mode === 'dungeon' && state.dungeonId === dungeonId;
     enterZone('dungeon', {
       dungeonId,
       dungeonFloor: f,
@@ -7203,6 +7255,18 @@
       consumeRestore: () => consumeSessionRestore('dungeon'),
       onAfterHud: () => {
         dungeonObjectiveShown = hudQuestText.textContent;
+      },
+      onAfterEnter: (built) => {
+        const info = built && built.info;
+        if (!info) return;
+        const theme = info.theme || info.biome || {};
+        spawnDungeonTransitionVfx(dungeonTransitionVfxPlan({
+          fromDungeon,
+          viaElevator: nextOpts.viaElevator,
+          floor: info.floor || f,
+          isBossFloor: !!info.isBossFloor,
+          accent: theme.accent != null ? theme.accent : theme.accentColor
+        }));
       }
     });
   }
@@ -11889,6 +11953,7 @@
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     _elevatorChoicePlan: elevatorChoicePlan,
+    _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

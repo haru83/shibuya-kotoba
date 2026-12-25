@@ -10274,6 +10274,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 382 indoor guest speech bubbles checked');
 }
 
+// Cycle 383: dungeon entry/stairs/elevator transition VFX.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['dungeonTransitionVfxPlan', 'spawnDungeonTransitionVfx',
+    "old.__meta !== 'dungeon-transition'", 'fromDungeon,']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 383 dungeon transition VFX missing: ${token}`);
+  }
+  console.log('cycle 383 dungeon transition VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
