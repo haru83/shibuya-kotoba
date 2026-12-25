@@ -4922,6 +4922,7 @@ window.KotobaLocales.en = {
 "소원 성취!": "Wish granted!",
 "푹 쉬었다!": "Fully rested!",
 "회복 완료!": "Recovered!",
+"도감 퀴즈 완료!": "Codex quiz complete!",
 "아레나 제패!": "Arena cleared!",
 "보스 격파!": "Boss defeated!",
 "던전 완전 제패!": "Dungeon conquered!",

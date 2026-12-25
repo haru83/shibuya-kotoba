@@ -1223,6 +1223,32 @@
     [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*CODEX-QUIZ-CORE-START*/
+  function codexQuizPlan(grand) {
+    return grand
+      ? { pages: 5, notes: 9, claps: 22, durationMs: 1700, grand: true }
+      : { pages: 3, notes: 7, claps: 13, durationMs: 1250, grand: false };
+  }
+  /*CODEX-QUIZ-CORE-END*/
+  // Cycle 474: codex quiz completion. Page flips + rising
+  // arpeggio + crowd applause. No asset.
+  function codexQuizSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = codexQuizPlan(grand);
+    for (let i = 0; i < plan.pages; i++) {
+      noiseBurst(i * 130, 1800 + i * 260, 0.07, 70);
+    }
+    const scale = [587, 740, 880, 1175, 1480, 1760, 2349, 2960, 3520];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.22, 'triangle', 0.11), 280 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 480 + (plan.durationMs - 600) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1613,6 +1639,8 @@
     _emaHungPlan: emaHungPlan,
     emaHung: emaHungSound,
     _restCelebrationPlan: restCelebrationPlan,
+    _codexQuizPlan: codexQuizPlan,
+    codexQuiz: codexQuizSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

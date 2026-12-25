@@ -4007,7 +4007,13 @@
             }
             slot.querySelectorAll('.codex-quiz-opt').forEach((b) => { b.disabled = true; });
             optBtn.classList.add('codex-quiz-right');
-            Sound.reward();
+            // Cycle 474: first completion celebrates on phone
+            // close; repeats keep the plain reward blip.
+            if (res && res.first) {
+              window.dispatchEvent(new CustomEvent('kotoba:codex-quiz-complete', {
+                detail: { first: true, completedCount: res.completedCount }
+              }));
+            } else Sound.reward();
             const rewardTxt = res && res.first && res.reward
               ? ` 완료! +${res.reward.xp} XP${res.reward.stamps ? ` · 스탬프 +${res.reward.stamps}` : ''}${res.reward.yen ? ` · ¥${res.reward.yen}` : ''} (${res.completedCount}개 완료)`
               : ' 이미 완료한 항목이에요.';

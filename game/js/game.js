@@ -5119,6 +5119,62 @@
     }
     spawnEmaHungVfx(plan);
   });
+  /*CODEX-QUIZ-VFX-CORE-START*/
+  function codexQuizVfxPlan(detail) {
+    const d = detail || {};
+    if (!d.first) return { show: false, arrowRain: false, bursts: 0 };
+    const count = Math.max(1, Number(d.completedCount) || 1);
+    const grand = count % 10 === 0;
+    return {
+      show: true, grand, completedCount: count,
+      color: grand ? '#e9b44c' : '#5b8def',
+      circleSize: grand ? 5.8 : 4.8,
+      roseSize: grand ? 1.8 : 1.45,
+      arrowRain: grand,
+      bursts: grand ? 4 : 3
+    };
+  }
+  /*CODEX-QUIZ-VFX-CORE-END*/
+  // Cycle 474: first codex-quiz completion (grammar / idiom /
+  // anime / keigo cards) was a reward blip inside the phone,
+  // unlike review-session completion (423). Blue circle + rose
+  // bursts, gold grand every 10th card, page-flip applause;
+  // queued until the phone closes. Repeat correct answers and
+  // wrong answers never dispatch, so they stay quiet.
+  let pendingCodexQuizVfx = null;
+  function spawnCodexQuizVfx(plan) {
+    spawnMomentVfx(plan, 'codex-quiz');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'codex-quiz-' + i), i * 380);
+    }
+    if (Sound.codexQuiz) Sound.codexQuiz(plan.grand);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '도감 퀴즈 완료!', 'crit');
+  }
+  function flushCodexQuizVfx() {
+    if (!pendingCodexQuizVfx) return;
+    const queued = pendingCodexQuizVfx;
+    pendingCodexQuizVfx = null;
+    spawnCodexQuizVfx(queued);
+  }
+  window.addEventListener('kotoba:codex-quiz-complete', (e) => {
+    const plan = codexQuizVfxPlan(e && e.detail);
+    if (!plan.show) { Sound.reward(); return; }
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingCodexQuizVfx = plan;
+      if (dlg && !dlg.__codexQuizVfxHook) {
+        dlg.__codexQuizVfxHook = true;
+        dlg.addEventListener('close', flushCodexQuizVfx);
+      }
+      return;
+    }
+    spawnCodexQuizVfx(plan);
+  });
   /*CONSUMABLE-VFX-CORE-START*/
   function consumableVfxPlan(detail) {
     const d = detail || {};
@@ -9350,6 +9406,7 @@
     flushGearAcquiredVfx();
     flushItemCraftedVfx();
     flushStreakProtectionVfx();
+    flushCodexQuizVfx();
   }
 
   function openPhone(tab) {
