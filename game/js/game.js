@@ -5175,6 +5175,61 @@
     }
     spawnCodexQuizVfx(plan);
   });
+  /*SILHOUETTE-DISCOVERY-VFX-CORE-START*/
+  function silhouetteDiscoveryVfxPlan(detail) {
+    const d = detail || {};
+    if (!d.discovered) return { show: false, arrowRain: false, bursts: 0 };
+    const count = Math.max(1, Number(d.seenCount) || 1);
+    const grand = count % 25 === 0;
+    return {
+      show: true, grand, seenCount: count,
+      color: grand ? '#e9b44c' : '#2fb3a6',
+      circleSize: grand ? 5.8 : 4.6,
+      roseSize: grand ? 1.8 : 1.4,
+      arrowRain: grand,
+      bursts: grand ? 4 : 2
+    };
+  }
+  /*SILHOUETTE-DISCOVERY-VFX-CORE-END*/
+  // Cycle 475: discovering a silhouette word on a shop display
+  // was a reward blip inside the dialog, unlike codex-quiz
+  // completion (474). Teal circle + rose bursts, gold grand
+  // every 25th discovery, magnifier-chime applause; queued
+  // until the dialog closes. Already-seen words never dispatch.
+  let pendingSilhouetteDiscoveryVfx = null;
+  function spawnSilhouetteDiscoveryVfx(plan) {
+    spawnMomentVfx(plan, 'silhouette-discovery');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'silhouette-discovery-' + i), i * 380);
+    }
+    if (Sound.silhouetteDiscovery) Sound.silhouetteDiscovery(plan.grand);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '새 단어 발견!', 'crit');
+  }
+  function flushSilhouetteDiscoveryVfx() {
+    if (!pendingSilhouetteDiscoveryVfx) return;
+    const queued = pendingSilhouetteDiscoveryVfx;
+    pendingSilhouetteDiscoveryVfx = null;
+    spawnSilhouetteDiscoveryVfx(queued);
+  }
+  window.addEventListener('kotoba:silhouette-discovered', (e) => {
+    const plan = silhouetteDiscoveryVfxPlan(e && e.detail);
+    if (!plan.show) { Sound.reward(); return; }
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingSilhouetteDiscoveryVfx = plan;
+      if (dlg && !dlg.__silhouetteDiscoveryVfxHook) {
+        dlg.__silhouetteDiscoveryVfxHook = true;
+        dlg.addEventListener('close', flushSilhouetteDiscoveryVfx);
+      }
+      return;
+    }
+    spawnSilhouetteDiscoveryVfx(plan);
+  });
   /*CONSUMABLE-VFX-CORE-START*/
   function consumableVfxPlan(detail) {
     const d = detail || {};
@@ -9407,6 +9462,7 @@
     flushItemCraftedVfx();
     flushStreakProtectionVfx();
     flushCodexQuizVfx();
+    flushSilhouetteDiscoveryVfx();
   }
 
   function openPhone(tab) {

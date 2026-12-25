@@ -21998,5 +21998,6 @@ window.KotobaLocales.en = {
 "차가운": "cold",
 "더치페이": "splitting the bill",
 "기념품을 샀어요.": "I bought a souvenir.",
-"추천 메뉴는 뭐예요?": "What do you recommend?"
+"추천 메뉴는 뭐예요?": "What do you recommend?",
+"새 단어 발견!": "New word discovered!"
 };

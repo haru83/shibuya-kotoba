@@ -6977,8 +6977,14 @@
           Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(sil.word, sil.reading), null, 2);
         } else {
-          if (Study.markSeenWords) Study.markSeenWords(sil);
-          Sound.reward();
+          const discovered = Study.markSeenWords ? Study.markSeenWords(sil) : 0;
+          if (discovered > 0) {
+            // Cycle 475: silhouette discovery celebration queues
+            // until the shop dialog closes.
+            window.dispatchEvent(new CustomEvent('kotoba:silhouette-discovered', {
+              detail: { discovered: true, seenCount: Study.getSeenWordCount ? Study.getSeenWordCount() : 1 }
+            }));
+          } else Sound.reward();
           toast(`발견! ${sil.word}(${sil.reading}) — 뜻은 도감에서 수집하면 열려요`);
         }
         render();

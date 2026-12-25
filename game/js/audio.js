@@ -1249,6 +1249,32 @@
     [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*SILHOUETTE-DISCOVERY-CORE-START*/
+  function silhouetteDiscoveryPlan(grand) {
+    return grand
+      ? { chimes: 6, notes: 9, claps: 22, durationMs: 1700, grand: true }
+      : { chimes: 4, notes: 7, claps: 12, durationMs: 1250, grand: false };
+  }
+  /*SILHOUETTE-DISCOVERY-CORE-END*/
+  // Cycle 475: silhouette word discovery. Magnifier chimes +
+  // rising arpeggio + crowd applause. No asset.
+  function silhouetteDiscoverySound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = silhouetteDiscoveryPlan(grand);
+    for (let i = 0; i < plan.chimes; i++) {
+      setTimeout(() => tone(1568 + i * 262, 2093 + i * 262, 0.24, 'sine', 0.09), i * 110);
+    }
+    const scale = [659, 784, 988, 1175, 1568, 1976, 2349, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.22, 'triangle', 0.11), 300 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 500 + (plan.durationMs - 620) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1641,6 +1667,8 @@
     _restCelebrationPlan: restCelebrationPlan,
     _codexQuizPlan: codexQuizPlan,
     codexQuiz: codexQuizSound,
+    _silhouetteDiscoveryPlan: silhouetteDiscoveryPlan,
+    silhouetteDiscovery: silhouetteDiscoverySound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

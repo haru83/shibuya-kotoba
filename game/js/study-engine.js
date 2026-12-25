@@ -4312,6 +4312,10 @@
     return added;
   }
 
+  function getSeenWordCount() {
+    return Object.keys(profile.seenWords || {}).length;
+  }
+
   function isSeenWord(wordOrEntry) {
     const seen = profile.seenWords || {};
     if (wordOrEntry && typeof wordOrEntry === 'object') {
@@ -9534,6 +9538,7 @@
     AFFINITY_THRESHOLDS,
     AFFINITY_TITLES,
     markSeenWords,
+    getSeenWordCount,
     isSeenWord,
     codexState,
     codexStateWithDeckIndex,
