@@ -18,6 +18,7 @@
   let lastPlayerPos = null;
   let ladder = null;
   let chest = null;
+  let eventShrine = null; // cycle 358: event-room blessing shrine
   let elevatorPad = null;
   let exitPad = null;
   let bossRef = null;
@@ -1514,6 +1515,7 @@
     lastPlayerPos = null;
     ladder = null;
     chest = null;
+    eventShrine = null;
     elevatorPad = null;
     exitPad = null;
     bossRef = null;
@@ -1585,6 +1587,38 @@
     chest = { x, z, holder, labelEl, opened: claimed, special: !!special };
   }
 
+
+  // Cycle 358 (G9): the layout's event room was only a label — mobs and
+  // props, no event. It now holds a kotodama shrine: one quiz for a
+  // heal + yen blessing, once per floor per day (farmLog.events).
+  function spawnEventShrineAt(x, z) {
+    if (eventShrine || !roomGroup) return;
+    const claimed = !!(window.KotobaRpg && window.KotobaRpg.isEventShrineClaimedToday
+      && window.KotobaRpg.isEventShrineClaimedToday(currentFloor, currentDungeonId));
+    const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
+    const holder = new THREE.Group();
+    holder.position.set(x, 0, z);
+    const base = new THREE.Mesh(track(new THREE.CylinderGeometry(0.75, 0.95, 0.5, 8)),
+      track(new THREE.MeshBasicMaterial({ color: 0x5b4a8a })));
+    base.position.y = 0.25;
+    const orb = new THREE.Mesh(track(new THREE.SphereGeometry(0.42, 12, 10)),
+      track(new THREE.MeshBasicMaterial({ color: claimed ? 0x8a8a9a : 0x2dd4bf })));
+    orb.position.y = 1.15;
+    holder.add(base, orb);
+    if (!claimed) addBeacon(holder, 0x2dd4bf);
+    roomGroup.add(holder);
+    const labelEl = makeLabel(
+      'world-marker interactive-marker shop-door-badge',
+      `<span class="nb-ico">${ico('gift')}</span><span class="nb-name">言霊の祠</span><span class="nb-title">${claimed ? '오늘의 축복 완료' : '퀴즈 축복 · HP 회복'}</span>`
+    );
+    labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (eventShrine && !eventShrine.used && window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'dungeon_event_shrine', dungeonId: currentDungeonId, x: eventShrine.x, z: eventShrine.z });
+      }
+    });
+    eventShrine = { x, z, holder, labelEl, used: claimed };
+  }
 
   function refreshMobLabel(m) {
     if (!m.labelEl) return;
@@ -2257,6 +2291,15 @@
       spawnChestAt(chestPos[0], chestPos[1], isSpecialChestFloor(currentFloor, currentDungeonId));
       if (chest) colliders.push({ x: chestPos[0], z: chestPos[1], r: 0.7 });
     }
+    // 5a2. Event-room shrine (cycle 358): non-boss, non-rest floors
+    // have an event room in the layout; put the blessing there.
+    if (!isBossFloor && floorType !== 'rest' && layout) {
+      const evRoom = layout.rooms.find((r) => r.role === 'event');
+      if (evRoom) {
+        spawnEventShrineAt(evRoom.wx, evRoom.wz);
+        if (eventShrine) colliders.push({ x: evRoom.wx, z: evRoom.wz, r: 0.8 });
+      }
+    }
     // 5a. Stairs visible from entry in the goal room (cycle 297).
     // Boss floors still reveal them after the boss falls.
     if (!isBossFloor && floorType !== 'rest') {
@@ -2806,6 +2849,12 @@
     chest.labelEl.style.display = 'none';
   }
 
+  function markEventShrineUsed() {
+    if (!eventShrine) return;
+    eventShrine.used = true;
+    eventShrine.labelEl.style.display = 'none';
+  }
+
   function markElevatorUnlocked() {
     if (!elevatorPad) return;
     elevatorPad.unlocked = true;
@@ -2871,6 +2920,17 @@
       if (d < 3.4 && d < bestD) {
         bestD = d;
         nearest = { kind: 'dungeon_chest', dungeonId: currentDungeonId, special: chest.special, x: chest.x, z: chest.z, jpLabel: '開錠', subLabel: '보물상자 퀴즈' };
+      }
+    }
+
+    if (eventShrine && !eventShrine.used) {
+      const d = Math.hypot(player.x - eventShrine.x, player.z - eventShrine.z);
+      const sp = projectToScreen(new THREE.Vector3(eventShrine.x, 1.6, eventShrine.z));
+      eventShrine.labelEl.style.display = sp.visible && d < 18 ? 'flex' : 'none';
+      if (sp.visible) { eventShrine.labelEl.style.left = sp.x + 'px'; eventShrine.labelEl.style.top = sp.y + 'px'; }
+      if (d < 3.4 && d < bestD) {
+        bestD = d;
+        nearest = { kind: 'dungeon_event_shrine', dungeonId: currentDungeonId, x: eventShrine.x, z: eventShrine.z, jpLabel: '祈願', subLabel: '언령 제단 퀴즈 축복' };
       }
     }
 
@@ -3769,6 +3829,7 @@
     applyOugiAoe,
     applyBossParryResult,
     markChestOpened,
+    markEventShrineUsed,
     markElevatorUnlocked,
     markHealUsed,
     getObjectiveText,

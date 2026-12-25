@@ -2039,7 +2039,7 @@
       // Map word -> first-seen timestamp (ms).
       seenWords: {},
       // Cycle 12 repeat-farm decay log (date-scoped; reset on date change).
-      farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {} },
+      farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {} },
       // Cycle 15 new-card pacing: how many waiting cards were promoted to
       // due today (KST date-scoped, cap NEW_CARD_DAILY_LIMIT).
       newCardPromotion: { dateStr: '', count: 0 },
@@ -2693,7 +2693,7 @@
     return out;
   }
   function sanitizeFarmLog(raw) {
-    const empty = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {} };
+    const empty = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {} };
     if (!isPlainObject(raw)) return empty;
     return {
       dateStr: typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr) ? raw.dateStr : '',
@@ -2705,7 +2705,9 @@
       outskirts: sanitizeCountMap(raw.outskirts, 256),
       rareFloors: sanitizeCountMap(raw.rareFloors, 64),
       // Cycle 350: boss clear-reward decay log.
-      bosses: sanitizeCountMap(raw.bosses, 64)
+      bosses: sanitizeCountMap(raw.bosses, 64),
+      // Cycle 358: event-room shrine once-per-day log.
+      events: sanitizeCountMap(raw.events, 64)
     };
   }
   function sanitizeBrokenStreak(raw) {

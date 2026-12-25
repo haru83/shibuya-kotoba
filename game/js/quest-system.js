@@ -488,7 +488,7 @@
   // out once per floor per day. Repeat side quests decay the same way.
   // The log lives on the study profile so it survives with the save;
   // a missing/corrupt log is rebuilt empty (migration-safe).
-  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {} };
+  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {} };
   function farmTodayStr() {
     // Cycle 127: KST date, same rule as study-engine toDateStr and
     // daily-share todayStr. The device-local date reset farm decay
@@ -503,16 +503,16 @@
     const Study = window.KotobaStudy;
     let log = Study && Study.profile ? Study.profile.farmLog : farmFallback;
     if (!log || typeof log !== 'object' || Array.isArray(log)) {
-      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {} };
+      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {} };
       if (Study && Study.profile) Study.profile.farmLog = log; else farmFallback = log;
     }
-    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors', 'bosses'].forEach((k) => {
+    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors', 'bosses', 'events'].forEach((k) => {
       if (!log[k] || typeof log[k] !== 'object' || Array.isArray(log[k])) log[k] = {};
     });
     const today = farmTodayStr();
     if (log.dateStr !== today) {
       log.dateStr = today;
-      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {}; log.bosses = {};
+      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {}; log.bosses = {}; log.events = {};
       if (Study && Study.saveProfile) Study.saveProfile();
     }
     return log;
@@ -581,6 +581,23 @@
     log.bosses[key] = (Number(log.bosses[key]) || 0) + 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return decision;
+  }
+  // Cycle 358 (G9): dungeon event-room shrine pays once per floor per
+  // day, like the chest, so exit/re-enter cannot farm the blessing.
+  function eventShrineReward(floor) {
+    const f = Math.max(1, Number(floor) || 1);
+    return { yen: 600 + f * 120, xp: 15, healPct: 0.3 };
+  }
+  function isEventShrineClaimedToday(floor, dungeonId) {
+    return !!farmLog().events[farmFloorKey(floor, dungeonId)];
+  }
+  function claimEventShrine(floor, dungeonId) {
+    const log = farmLog();
+    const key = farmFloorKey(floor, dungeonId);
+    if (log.events[key]) return false;
+    log.events[key] = 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return true;
   }
   // Returns the yen multiplier for completing this quest now and records it.
   function sideQuestYenMult(def) {
@@ -2598,6 +2615,9 @@
     recordDungeonBossDefeated,
     bossRewardDecision,
     claimBossReward,
+    eventShrineReward,
+    isEventShrineClaimedToday,
+    claimEventShrine,
     recordLessonCompleted,
     recordShopVisit,
     getPendingDeliveryForShop,

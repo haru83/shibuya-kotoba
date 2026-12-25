@@ -8568,6 +8568,34 @@
       }));
       return;
     }
+    if (it.kind === 'dungeon_event_shrine') {
+      // Cycle 358 (G9): event-room shrine — one quiz for heal + yen,
+      // once per floor per day. Claim before paying so a double-tap
+      // or re-entry cannot double-pay.
+      Sound.ui();
+      const dId = it.dungeonId || state.dungeonId || 'shibuya';
+      withUI((ui) => ui.openDungeonQuizModal({
+        title: '언령 제단 축복 퀴즈',
+        icon: 'gift',
+        count: 1,
+        onSuccess: () => {
+          const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
+          const claimed = !window.KotobaRpg || !window.KotobaRpg.claimEventShrine
+            || window.KotobaRpg.claimEventShrine(floor, dId);
+          if (!claimed) { showToast('오늘 이 층의 축복은 이미 받았습니다.'); return; }
+          if (window.ShibuyaDungeon && window.ShibuyaDungeon.markEventShrineUsed) window.ShibuyaDungeon.markEventShrineUsed();
+          const rew = window.KotobaRpg && window.KotobaRpg.eventShrineReward
+            ? window.KotobaRpg.eventShrineReward(floor) : { yen: 720, xp: 15, healPct: 0.3 };
+          healPlayer(Math.round(state.maxHp * rew.healPct), 0);
+          if (Study) Study.awardReward({ xp: rew.xp, yen: rew.yen });
+          Sound.levelUp();
+          showToast(`언령 제단 축복! HP 회복 · +¥${rew.yen.toLocaleString()}`);
+          updateHudBars();
+        },
+        onFail: () => showToast('제단이 조용합니다. 다시 도전해 보세요!')
+      }));
+      return;
+    }
     if (it.kind === 'dungeon_elevator') {
       Sound.ui();
       const dId = it.dungeonId || state.dungeonId || 'shibuya';

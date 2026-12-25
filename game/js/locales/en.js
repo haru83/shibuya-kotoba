@@ -21290,5 +21290,12 @@ window.KotobaLocales.en = {
 "봉인 정화 · 던전 최종 보스 · 아레나": "Seal purification · Dungeon final boss · Arena",
 "봉인 정화 · 던전 최종 보스 · 보물상자": "Seal purification · Dungeon final boss · Treasure chest",
 "던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상": "Parries on dungeon final boss repeat days pay decayed rewards from the start",
-"시부야 간판 · 라멘집 · 1P 파괴": "Shibuya signs · Ramen shop · 1P destruction"
+"시부야 간판 · 라멘집 · 1P 파괴": "Shibuya signs · Ramen shop · 1P destruction",
+"언령 제단 축복 퀴즈": "Kotodama Shrine blessing quiz",
+"오늘 이 층의 축복은 이미 받았습니다.": "You already received this floor's blessing today.",
+"언령 제단 축복! HP 회복 · +¥": "Kotodama shrine blessing! HP restored · +¥",
+"제단이 조용합니다. 다시 도전해 보세요!": "The shrine is silent. Try again!",
+"오늘의 축복 완료": "Today's blessing received",
+"퀴즈 축복 · HP 회복": "Quiz blessing · HP restore",
+"언령 제단 퀴즈 축복": "Kotodama shrine quiz blessing"
 };
