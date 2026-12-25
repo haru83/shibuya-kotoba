@@ -4880,6 +4880,62 @@
     }
     spawnLevelTestCompleteVfx(plan);
   });
+  /*STREAK-PROTECTION-VFX-CORE-START*/
+  function streakProtectionVfxPlan(detail) {
+    const d = detail || {};
+    if (d.kind !== 'repair' && d.kind !== 'freeze') {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const days = Math.max(0, Math.floor(Number(d.days) || 0));
+    const repair = d.kind === 'repair';
+    return {
+      show: true, kind: d.kind, days, repair, grand: repair,
+      color: repair ? '#e9b44c' : '#74c0fc',
+      circleSize: repair ? 5.2 : 4.4,
+      roseSize: repair ? 1.65 : 1.3,
+      arrowRain: repair,
+      bursts: repair ? 3 : 2
+    };
+  }
+  /*STREAK-PROTECTION-VFX-CORE-END*/
+  // Cycle 432: streak repair/freeze protection was toast-only, and
+  // a simultaneous level-up swallowed it entirely through the old
+  // else-if chain. Repair is a rare recovery (gold + arrow rain),
+  // freeze use is calmer ice blue; both queue behind dialogs/phone
+  // and play at the player on close, with applause and haptics.
+  let pendingStreakProtectionVfx = null;
+  function spawnStreakProtectionVfx(plan) {
+    spawnMomentVfx(plan, 'streak-protection');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'streak-protection-' + i), i * 380);
+    }
+    if (Sound.streakProtection) Sound.streakProtection(plan.repair);
+    else Sound.levelUp();
+    haptic(plan.repair ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      plan.repair ? '스트릭 복구 완료!' : '스트릭 보호권 사용!', 'crit');
+  }
+  function flushStreakProtectionVfx() {
+    if (!pendingStreakProtectionVfx) return;
+    const queued = pendingStreakProtectionVfx;
+    pendingStreakProtectionVfx = null;
+    spawnStreakProtectionVfx(queued);
+  }
+  function queueStreakProtectionVfx(plan) {
+    if (!plan || !plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingStreakProtectionVfx = plan;
+      if (dlg && !dlg.__streakProtectionVfxHook) {
+        dlg.__streakProtectionVfxHook = true;
+        dlg.addEventListener('close', flushStreakProtectionVfx);
+      }
+      return;
+    }
+    spawnStreakProtectionVfx(plan);
+  }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -5005,13 +5061,27 @@
       spawnCelebrationVfx('levelup'); // cycle 374
       setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0x8fb4c2, 7.0), 180);
       setTimeout(() => spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 13.0), 360);
-    } else if (res.streakRepaired) {
-      Sound.levelUp();
-      showToast(`스트릭 복구 완료! 연속 ${Study.profile.streakDays}일 기록을 되찾았습니다.`);
-    } else if (res.streakInfo && res.streakInfo.freezeUsed) {
-      showToast(`스트릭 보호권 사용! 연속 ${Study.profile.streakDays}일 유지`);
-    } else if (customMsg) {
+    } else if (customMsg && !res.streakRepaired
+      && !(res.streakInfo && res.streakInfo.freezeUsed)) {
       showToast(customMsg, undefined, toastOpts);
+    }
+    // Cycle 432: handle streak protection independently so a
+    // simultaneous level-up cannot swallow the recovery/freeze
+    // moment; delay only its toast/VFX until the banner clears.
+    const protectionPlan = streakProtectionVfxPlan({
+      kind: res.streakRepaired ? 'repair'
+        : (res.streakInfo && res.streakInfo.freezeUsed ? 'freeze' : ''),
+      days: Study && Study.profile ? Study.profile.streakDays : 0
+    });
+    if (protectionPlan.show) {
+      const announceProtection = () => {
+        showToast(protectionPlan.repair
+          ? `스트릭 복구 완료! 연속 ${protectionPlan.days}일 기록을 되찾았습니다.`
+          : `스트릭 보호권 사용! 연속 ${protectionPlan.days}일 유지`);
+        queueStreakProtectionVfx(protectionPlan);
+      };
+      if (res.leveledUp) setTimeout(announceProtection, 2300);
+      else announceProtection();
     }
     // Cycle 38: purification tier-up and level-up stamp bonus get
     // their own delayed toast so they are not swallowed by the
@@ -8597,6 +8667,7 @@
     flushWeaponForgedVfx();
     flushGearAcquiredVfx();
     flushItemCraftedVfx();
+    flushStreakProtectionVfx();
   }
 
   function openPhone(tab) {

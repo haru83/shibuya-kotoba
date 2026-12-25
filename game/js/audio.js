@@ -1124,6 +1124,32 @@
     [1047, 1319, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.55, 'triangle', 0.09), plan.durationMs - 240));
   }
 
+  /*STREAK-PROTECTION-CORE-START*/
+  function streakProtectionPlan(repair) {
+    return repair
+      ? { notes: 9, claps: 18, durationMs: 1450, repair: true }
+      : { notes: 6, claps: 8, durationMs: 1000, repair: false };
+  }
+  /*STREAK-PROTECTION-CORE-END*/
+  // Cycle 432: streak-protection sound. Repair reignites with a
+  // warm rising arpeggio and applause; freeze use is a shorter
+  // ice-blue chime with light applause. Synthesized, no asset.
+  function streakProtectionSound(repair) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = streakProtectionPlan(repair);
+    const scale = repair
+      ? [392, 523, 659, 784, 1047, 1319, 1568, 2093, 2637]
+      : [1047, 1319, 1568, 2093, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.24, 'triangle', 0.12), 60 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 280 + (plan.durationMs - 440) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1100 + Math.random() * 1600, 0.07 + 0.1 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 1047, 1319].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 230));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -1187,6 +1213,8 @@
     questProgress: questProgressSound,
     _levelTestCompletePlan: levelTestCompletePlan,
     levelTestComplete: levelTestCompleteSound,
+    _streakProtectionPlan: streakProtectionPlan,
+    streakProtection: streakProtectionSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
