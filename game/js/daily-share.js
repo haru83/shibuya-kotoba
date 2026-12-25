@@ -440,12 +440,21 @@
       } else if (item.kind === 'weekly' && item.state === 'claimable') {
         btn = '<button type="button" class="plan-claim-btn" id="weekly-claim-title">보상 받기</button>';
       }
-      return '<div class="plan-row' + (item.state === 'done' ? ' done' : '')
-        + (item.daily ? '' : ' weekly') + '">'
-        + '<span class="plan-mark">' + mark + '</span>'
-        + '<span class="plan-text"><span class="plan-label">' + esc(item.label) + '</span>'
-        + '<span class="plan-detail">' + esc(item.detail) + '</span></span>'
-        + btn + '</div>';
+      // Cycle 513 (UI overhaul stage 23): one-line plan rows on
+      // the title too; detail in the aria-label, weekly leg
+      // breakdown in a fold (same grammar as the phone home).
+      var cls = 'plan-row' + (item.state === 'done' ? ' done' : '')
+        + (item.daily ? '' : ' weekly');
+      var inner = '<span class="plan-mark">' + mark + '</span>'
+        + '<span class="plan-text"><span class="plan-label">' + esc(item.label) + '</span></span>'
+        + btn;
+      if (item.kind === 'weekly' && !btn) {
+        return '<details class="plan-row-wrap"><summary class="' + cls + '">' + inner
+          + '<span class="plan-chevron" aria-hidden="true">▾</span></summary>'
+          + '<div class="plan-detail">' + esc(item.detail) + '</div></details>';
+      }
+      return '<div class="' + cls + '" aria-label="' + esc(item.label) + ' · '
+        + esc(item.detail) + '">' + inner + '</div>';
     }).join('');
     return '<div class="today-plan"><div class="today-plan-head"><span>' + head
       + '</span></div><div class="today-plan-bar"><span style="width:' + pct

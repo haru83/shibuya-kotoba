@@ -835,13 +835,25 @@
       // used to be display-only and the panel lived on the title.
       const tappable = (['review', 'repair', 'level-test', 'quests', 'beginner', 'lesson'].includes(item.kind)
         && item.state !== 'done') || item.kind === 'daily-words';
+      // Cycle 513 (UI overhaul stage 23): plan rows are one line
+      // (Animal Crossing style). The detail line under every label
+      // mostly repeated the counts in the label; tapping a row
+      // already opens the tab that holds the full info, so the
+      // detail rides in the aria-label. The weekly row is not
+      // tappable, so its leg breakdown stays reachable in a fold.
       const inner = `<span class="plan-mark">${mark}</span>
-        <span class="plan-text"><span class="plan-label">${Study.escapeHtml(item.label)}</span>
-        <span class="plan-detail">${Study.escapeHtml(item.detail)}</span></span>${claimBtn}`;
+        <span class="plan-text"><span class="plan-label">${Study.escapeHtml(item.label)}</span></span>${claimBtn}`
+        + (tappable && !claimBtn ? '<span class="plan-chevron" aria-hidden="true">›</span>' : '');
       const cls = `plan-row${item.state === 'done' ? ' done' : ''}${item.daily ? '' : ' weekly'}`;
-      return tappable && !claimBtn
-        ? `<button type="button" class="${cls} plan-row-btn" data-plan-kind="${item.kind}">${inner}</button>`
-        : `<div class="${cls}">${inner}</div>`;
+      const aria = ` aria-label="${Study.escapeHtml(item.label)} · ${Study.escapeHtml(item.detail)}"`;
+      if (tappable && !claimBtn) {
+        return `<button type="button" class="${cls} plan-row-btn" data-plan-kind="${item.kind}"${aria}>${inner}</button>`;
+      }
+      if (item.kind === 'weekly' && !claimBtn) {
+        return `<details class="plan-row-wrap"><summary class="${cls}">${inner}<span class="plan-chevron" aria-hidden="true">▾</span></summary>`
+          + `<div class="plan-detail">${Study.escapeHtml(item.detail)}</div></details>`;
+      }
+      return `<div class="${cls}"${aria}>${inner}</div>`;
     }).join('');
     return `<div class="today-plan phone-plan">
       <div class="today-plan-head"><span>${head}</span></div>
