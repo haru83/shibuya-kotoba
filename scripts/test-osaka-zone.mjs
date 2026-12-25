@@ -602,7 +602,7 @@ assert.equal(Os.isActive(), true);
 
 const stats = Os.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.pedCount, 24, 'Cycle 458: Kuromon strollers (24 peds)');
+assert.equal(stats.pedCount, 30, 'Cycle 530: edge strollers (30 peds)');
 assert.equal(stats.npcCount, 18); // cycle 462 Kuromon crab
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);

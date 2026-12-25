@@ -11381,6 +11381,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 529 kyoto edge peds checked');
 }
 
+// Cycle 530: Osaka tower/Sankaku/Hozenji/Shinsekai-north edge peds (24 -> 30).
+{
+  const osaka = readFileSync(join(root, 'game/js/osaka-system.js'), 'utf8');
+  for (const token of ['ax: 41, az: 44', 'ax: 55.2, az: 30',
+    'ax: -53, az: 44', 'ax: -52.8, az: 32', 'ax: -52, az: -42',
+    'ax: 41, az: -42']) {
+    if (!osaka.includes(token)) fatal.push(`osaka-system.js: cycle 530 edge lane missing: ${token}`);
+  }
+  console.log('cycle 530 osaka edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
