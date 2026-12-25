@@ -10701,6 +10701,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 413 okinawa pier/airport strollers checked');
 }
 
+// Cycle 414: Osaka airport + Asakusa Sensoji approach strollers.
+{
+  const osaka = readFileSync(join(root, 'game/js/osaka-system.js'), 'utf8');
+  for (const token of ['Cycle 414 (G2/G3): Okinawa airport counter approach strollers',
+    '{ ax: -11.4, az: 34, bx: -11.4, bz: 41.5,',
+    '{ ax: -5.8, az: 41.5, bx: -5.8, bz: 34,',
+    '{ ax: -5.0, az: 44, bx: 5.0, bz: 44,']) {
+    if (!osaka.includes(token)) fatal.push(`osaka-system.js: cycle 414 missing: ${token}`);
+  }
+  const asakusa = readFileSync(join(root, 'game/js/asakusa-system.js'), 'utf8');
+  for (const token of ['Cycle 414 (G2/G3): Sensoji hall approach strollers',
+    '{ ax: -3.2, az: -31, bx: -3.2, bz: -43.5,',
+    '{ ax: 3.2, az: -43.5, bx: 3.2, bz: -31,']) {
+    if (!asakusa.includes(token)) fatal.push(`asakusa-system.js: cycle 414 missing: ${token}`);
+  }
+  console.log('cycle 414 osaka/asakusa approach strollers checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

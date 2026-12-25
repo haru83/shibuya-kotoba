@@ -3506,7 +3506,11 @@
       { ax: -41.6, az: 22, bx: -41.6, bz: -16, outfit: 0xf59e0b, hair: 0x27272a, kimono: false, speed: 1.3 },
       { ax: -44.2, az: 30, bx: -44.2, bz: -20, outfit: 0xec4899, hair: 0x451a03, kimono: true, obi: 0x67e8f9, speed: 1.2 },
       { ax: -16, az: 40.5, bx: -42, bz: 40.5, outfit: 0x16a34a, hair: 0x1e293b, kimono: false, speed: 1.32 },
-      { ax: -42, az: -30.5, bx: -16, bz: -30.5, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.22 }
+      { ax: -42, az: -30.5, bx: -16, bz: -30.5, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.22 },
+      // Cycle 414 (G2/G3): Sensoji hall approach strollers past the
+      // jokoro (hall front z=-45.2 was 10.8m from the nearest route)
+      { ax: -3.2, az: -31, bx: -3.2, bz: -43.5, outfit: 0xb45309, hair: 0x1c1917, kimono: true, obi: 0xfde047, speed: 1.16 },
+      { ax: 3.2, az: -43.5, bx: 3.2, bz: -31, outfit: 0x0f766e, hair: 0x334155, kimono: true, obi: 0xfb923c, speed: 1.2 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
