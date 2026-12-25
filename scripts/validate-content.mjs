@@ -1873,6 +1873,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 501 vocab codex rows checked');
 }
 
+// Cycle 502 (user feedback, UI overhaul stage 12): grammar/idiom/
+// bookmark compact tap rows, codex head notes folded.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['codex-row-wrap', 'quest-row vocab-row codex-row',
+    'bookmark-row-wrap', "btn.closest('.codex-row-wrap, .phone-card')",
+    'btn-grammar-srs', 'btn-idiom-srs', 'btn-codex-quiz', 'btn-bm-open']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 502 codex rows missing: ${token}`);
+  }
+  for (const gone of ['phone-card bookmark-card',
+    '<small class="card-muted-note">카드 아래 퀴즈',
+    '<small class="card-muted-note">미완료 레슨',
+    '<small class="card-muted-note">미완료 일기']) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 502 text card must stay removed: ${gone}`);
+  }
+  console.log('cycle 502 grammar/idiom/bookmark rows checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

@@ -3663,7 +3663,7 @@
         || (g.comparisonPoints || []).some((c) => (c.pattern || '').includes(qLower)
           || (c.meaning || '').toLowerCase().includes(qLower))));
       learnItems = filtered;
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리·JLPT 레벨 칩으로 한 분류만 모아 볼 수 있어요.</small></div>`
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>문법 퀴즈 완료 ${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.grammar || []).length / Math.max(1, Study.db.grammar.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리·JLPT 레벨 칩으로 한 분류만 모아 볼 수 있어요.</div></details></div>`
         + codexCatChipBar(Study.db.grammarCategories, Study.db.grammar, (g) => g.category, doneIds)
         + levelChipBar(Study.db.grammar, (g) => g.level, doneIds, (key) => (key === p.jlptLevel ? `${key} 목표` : key));
       learnItemHtml = (g) => {
@@ -3679,12 +3679,16 @@
             ${c.exampleJa ? `<div class="card-ex card-ex-strong">${Study.parseMonoRubyHtml(c.exampleJa, p.pitchAccentOn)}</div>` : ''}
             ${c.exampleKo ? `<div class="card-ex">${Study.escapeHtml(c.exampleKo)}</div>` : ''}
           </div>`).join('');
+        // Cycle 502 (UI overhaul stage 12): compact tap row;
+        // comparison points, tip, actions and quiz in the fold.
         return `
-        <div class="phone-card">
-          <div class="phone-card-head">
-            <span class="card-jp">${Study.escapeHtml(g.title)} ${done ? `<span class="codex-done-mark">${ico('check', 'ico-ok')}</span>` : ''}</span>
-            <div class="card-actions">
-              <span class="jlpt-tag">${g.level}</span>
+        <details class="vocab-row-wrap codex-row-wrap">
+          <summary class="quest-row vocab-row codex-row${done ? ' done' : ' available'}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${Study.escapeHtml(g.title)} ${done ? `<span class="codex-done-mark">${ico('check', 'ico-ok')}</span>` : ''}</strong><span>${Study.escapeHtml(g.summary)} · ${Study.escapeHtml(g.categoryLabel || '')}</span></span><span class="mini-tag${done ? ' gold' : ''}">${g.level}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail">
+            <div class="card-ex">${Study.escapeHtml(g.coreDifference)}</div>
+            ${compareHtml}
+            ${g.tip ? `<div class="grammar-tip">${Study.escapeHtml(String(g.tip).replace(/^💡\s*/, ''))}</div>` : ''}
+            <div class="rpg-btn-row">
               <button type="button" class="mini-pill-btn btn-grammar-srs" data-gid="${g.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
               <button type="button" class="mini-pill-btn btn-codex-quiz" data-kind="grammar" data-qid="${g.id}">${done ? '퀴즈 다시' : '퀴즈'}</button>
               ${bookmarkBtnHtml({ type: 'grammar', id: g.id, title: g.title,
@@ -3692,13 +3696,9 @@
                 exampleJa: (g.comparisonPoints || [])[0]
                   ? String(g.comparisonPoints[0].exampleJa || '').replace(/\[([^|]+)\|[^\]]+\]/g, '$1') : '' })}
             </div>
+            <div class="codex-quiz-slot" data-kind="grammar" data-qid="${g.id}"></div>
           </div>
-          <div class="card-kr">${Study.escapeHtml(g.summary)} <small class="card-cat-tag">${Study.escapeHtml(g.categoryLabel || '')}</small></div>
-          <div class="card-ex">${Study.escapeHtml(g.coreDifference)}</div>
-          ${compareHtml}
-          ${g.tip ? `<div class="grammar-tip">${Study.escapeHtml(String(g.tip).replace(/^💡\s*/, ''))}</div>` : ''}
-          <div class="codex-quiz-slot" data-kind="grammar" data-qid="${g.id}"></div>
-        </div>`;
+        </details>`;
       };
     } else if (activeLearnSub === 'idioms') {
       // Cycle 81/102: originOrTip (100/100) renders on every card,
@@ -3710,7 +3710,7 @@
         || (i.originOrTip || '').toLowerCase().includes(qLower)
         || (i.categoryLabel || '').includes(qLower)));
       learnItems = filtered;
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>관용구 퀴즈 완료 ${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.idioms || []).length / Math.max(1, Study.db.idioms.length) * 100)}%"></span></div><small class="card-muted-note">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리 칩으로 한 분류만 모아 볼 수 있어요.</small></div>`
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>관용구 퀴즈 완료 ${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div><div class="codex-bar"><span style="width:${Math.round((p.completed.idioms || []).length / Math.max(1, Study.db.idioms.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">카드 아래 퀴즈를 맞히면 완료로 기록돼요. 첫 완료 보상 하루 ${Study.CODEX_QUIZ_FULL_REWARD_PER_DAY || 5}회까지 전액. 카테고리 칩으로 한 분류만 모아 볼 수 있어요.</div></details></div>`
         + codexCatChipBar(Study.db.idiomCategories, Study.db.idioms, (i) => i.category, doneIds);
       learnItemHtml = (i) => {
         const done = (p.completed.idioms || []).includes(i.id);
@@ -3718,22 +3718,22 @@
           word: i.idiom, reading: i.reading, meaning: i.actualMeaning, cardType: 'idiom'
         });
         return `
-        <div class="phone-card">
-          <div class="phone-card-head">
-            <span class="card-jp">${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)} ${done ? `<span class="codex-done-mark">${ico('check', 'ico-ok')}</span>` : ''}</span>
-            <div class="card-actions">
+        <details class="vocab-row-wrap codex-row-wrap">
+          <summary class="quest-row vocab-row codex-row${done ? ' done' : ' available'}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${Study.buildRubyHtml(i.idiom, i.reading, p.pitchAccentOn)} ${done ? `<span class="codex-done-mark">${ico('check', 'ico-ok')}</span>` : ''}</strong><span>${Study.escapeHtml(i.actualMeaning)} · ${Study.escapeHtml(i.categoryLabel || '')}</span></span><span class="mini-tag${done ? ' gold' : ''}">${done ? '완료' : '관용구'}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail">
+            <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small class="card-muted-note">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
+            ${i.originOrTip ? `<div class="idiom-origin">${Study.escapeHtml(i.originOrTip)}</div>` : ''}
+            <div class="card-ex">${Study.escapeHtml(i.exampleJa)} — ${Study.escapeHtml(i.exampleKo)}</div>
+            <div class="rpg-btn-row">
               <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml(wordTtsText(i.idiom, i.reading))}" aria-label="발음 듣기">${ico('volume')}</button>
               <button type="button" class="mini-pill-btn btn-idiom-srs" data-iid="${i.id}" ${owned ? 'disabled' : ''}>${owned ? '복습 중' : '+복습'}</button>
               <button type="button" class="mini-pill-btn btn-codex-quiz" data-kind="idioms" data-qid="${i.id}">${done ? '퀴즈 다시' : '퀴즈'}</button>
               ${bookmarkBtnHtml({ type: 'idiom', id: i.id, title: i.idiom,
                 reading: i.reading || '', sub: i.actualMeaning, exampleJa: i.exampleJa || '' })}
             </div>
+            <div class="codex-quiz-slot" data-kind="idioms" data-qid="${i.id}"></div>
           </div>
-          <div class="card-kr">${Study.escapeHtml(i.actualMeaning)} <small class="card-muted-note">(직역: ${Study.escapeHtml(i.literalMeaning)})</small></div>
-          ${i.originOrTip ? `<div class="idiom-origin">${Study.escapeHtml(i.originOrTip)}</div>` : ''}
-          <div class="card-ex">${Study.escapeHtml(i.exampleJa)} — ${Study.escapeHtml(i.exampleKo)}</div>
-          <div class="codex-quiz-slot" data-kind="idioms" data-qid="${i.id}"></div>
-        </div>`;
+        </details>`;
       };
     } else if (activeLearnSub === 'keigo') {
       // Cycle 162: keigo lessons also carry a category (business 115 /
@@ -3756,7 +3756,7 @@
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.keigo.includes(a.id) ? 1 : 0) - (p.completed.keigo.includes(b.id) ? 1 : 0))
         || ((a.level || 0) - (b.level || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><small class="card-muted-note">미완료 레슨이 레벨 순으로 먼저 보여요. 레벨·카테고리 칩으로 한 단계나 한 장면만 모아 볼 수 있어요.</small></div>`
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>경어 레슨 완료 ${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.keigo.length / Math.max(1, Study.db.keigo.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">미완료 레슨이 레벨 순으로 먼저 보여요. 레벨·카테고리 칩으로 한 단계나 한 장면만 모아 볼 수 있어요.</div></details></div>`
         + levelChipBar(Study.db.keigo, (l) => l.level, doneIds, (key) => `Lv.${key}`)
         + codexCatChipBar(KEIGO_CATEGORIES, Study.db.keigo, (l) => l.category, doneIds);
       learnItemHtml = (l) => {
@@ -3781,7 +3781,7 @@
       const filtered = Study.db.animeQuotes.filter((a) => (!bmOnly || bmIds.has(a.id)) && (!doneOnly || doneIds.has(a.id)) && (learnCodexCatFilter === 'all' || a.animeId === learnCodexCatFilter) && (!qLower || a.quoteJa.includes(qLower) || a.quoteKo.includes(qLower) || a.animeTitleKo.includes(qLower)));
       learnItems = filtered.slice().sort((a, b) =>
         (p.completed.quotes.includes(a.id) ? 1 : 0) - (p.completed.quotes.includes(b.id) ? 1 : 0));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><small class="card-muted-note">미완료 명대사가 먼저 보여요. 캐릭터 유형 칩으로 한 유형만 모아 볼 수 있어요.</small></div>`
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>애니 명대사 완료 ${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.quotes.length / Math.max(1, Study.db.animeQuotes.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">미완료 명대사가 먼저 보여요. 캐릭터 유형 칩으로 한 유형만 모아 볼 수 있어요.</div></details></div>`
         + codexCatChipBar(Study.db.animeCategories, Study.db.animeQuotes, (a) => a.animeId, doneIds);
       learnItemHtml = (a) => {
         const done = p.completed.quotes.includes(a.id);
@@ -3805,7 +3805,7 @@
       learnItems = filtered.slice().sort((a, b) =>
         ((p.completed.diaries.includes(a.id) ? 1 : 0) - (p.completed.diaries.includes(b.id) ? 1 : 0))
         || ((a.numLevel || 0) - (b.numLevel || 0)));
-      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><small class="card-muted-note">미완료 일기가 먼저 보여요. 난이도·카테고리 칩으로 한 단계나 한 주제만 모아 볼 수 있어요.</small></div>`
+      listHeadHtml = `<div class="phone-card codex-head"><div class="phone-card-head"><strong>일기 완료 ${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div><div class="codex-bar"><span style="width:${Math.round(p.completed.diaries.length / Math.max(1, Study.db.diaries.length) * 100)}%"></span></div><details class="deck-head-details"><summary>자세히</summary><div class="card-ex">미완료 일기가 먼저 보여요. 난이도·카테고리 칩으로 한 단계나 한 주제만 모아 볼 수 있어요.</div></details></div>`
         + levelChipBar(Study.db.diaries, (d) => d.level, doneIds, (key) => key)
         + codexCatChipBar(diaryCategories, Study.db.diaries, (d) => d.category, doneIds);
       learnItemHtml = (d) => {
@@ -3838,18 +3838,17 @@
       learnItemHtml = (b) => {
         const canOpen = b.type === 'keigo' || b.type === 'diary' || b.type === 'quote';
         return `
-        <div class="phone-card bookmark-card">
-          <div class="phone-card-head">
-            <span class="card-jp">${Study.escapeHtml(b.title)} <small class="card-cat-tag">${Study.escapeHtml(BOOKMARK_TYPE_LABELS[b.type] || b.type)}</small></span>
-            <div class="card-actions">
+        <details class="vocab-row-wrap codex-row-wrap bookmark-row-wrap">
+          <summary class="quest-row vocab-row codex-row bookmark-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${Study.escapeHtml(b.title)}</strong><span>${Study.escapeHtml(b.sub)}</span></span><span class="mini-tag">${Study.escapeHtml(BOOKMARK_TYPE_LABELS[b.type] || b.type)}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail">
+            ${b.exampleJa ? `<div class="card-ex">${Study.escapeHtml(b.exampleJa)}</div>` : ''}
+            <div class="rpg-btn-row">
               <button type="button" class="mini-pill-btn btn-say" data-text="${Study.escapeHtml((b.type === 'vocab' || b.type === 'idiom') ? wordTtsText(b.title, b.reading) : (b.exampleJa || b.title))}" data-audio="${Study.escapeHtml(b.type === 'quote' ? (b.audio || '') : '')}" aria-label="발음 듣기">${ico('volume')}</button>
               ${canOpen ? `<button type="button" class="mini-pill-btn btn-bm-open" data-type="${Study.escapeHtml(b.type)}" data-id="${Study.escapeHtml(b.id)}">열기</button>` : ''}
               <button type="button" class="mini-pill-btn btn-bm-remove" data-type="${Study.escapeHtml(b.type)}" data-id="${Study.escapeHtml(b.id)}" aria-label="북마크 삭제">${ico('x')}</button>
             </div>
           </div>
-          <div class="card-kr">${Study.escapeHtml(b.sub)}</div>
-          ${b.exampleJa ? `<div class="card-ex">${Study.escapeHtml(b.exampleJa)}</div>` : ''}
-        </div>
+        </details>
       `;
       };
     }
@@ -4077,7 +4076,7 @@
     // records completion + assisted FSRS signal via the engine.
     learnQueryAll(scope, '.btn-codex-quiz').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const card = btn.closest('.phone-card');
+        const card = btn.closest('.codex-row-wrap, .phone-card');
         const slot = card && card.querySelector('.codex-quiz-slot');
         if (!slot || !Study.getCodexQuiz) return;
         if (slot.dataset.open === '1') { slot.innerHTML = ''; slot.dataset.open = ''; return; }
@@ -4120,7 +4119,7 @@
               : ' 이미 완료한 항목이에요.';
             if (fb) fb.innerHTML = `정답! ${explanationHtml(quiz.explanation)}${Study.escapeHtml(rewardTxt)}`;
             btn.textContent = '퀴즈 다시';
-            const head = card.querySelector('.card-jp');
+            const head = card.querySelector('.quest-row-main strong, .card-jp');
             if (head && !head.querySelector('.codex-done-mark')) {
               head.insertAdjacentHTML('beforeend', ` <span class="codex-done-mark">${ico('check', 'ico-ok')}</span>`);
             }
