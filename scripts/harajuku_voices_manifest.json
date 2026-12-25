@@ -490,10 +490,10 @@
       "turn": 3,
       "speaker": "빈티지숍 직원",
       "voice": "Aoede",
-      "text": "どうぞ。試着室は奥にございます。",
+      "text": "どうぞ。試着ルームは奥にございます。",
       "status": "ok",
-      "bytes": 33165,
-      "updatedAt": "2026-12-25T08:26:14.880Z"
+      "bytes": 36045,
+      "updatedAt": "2026-12-25T08:30:17.907Z"
     },
     "hj_lesson_vintage_t1.mp3": {
       "id": "hj_lesson_vintage_t1",
@@ -502,10 +502,10 @@
       "turn": 1,
       "speaker": "빈티지숍 직원",
       "voice": "Aoede",
-      "text": "いらっしゃいませ。キャットストリートの古着屋です。",
+      "text": "いらっしゃいませ。キャットストリートの古着のお店です。",
       "status": "ok",
-      "bytes": 38349,
-      "updatedAt": "2026-12-25T08:26:22.706Z"
+      "bytes": 44109,
+      "updatedAt": "2026-12-25T08:29:53.681Z"
     },
     "hj_lesson_catcafe_t3.mp3": {
       "id": "hj_lesson_catcafe_t3",
@@ -568,5 +568,5 @@
       "updatedAt": "2026-12-25T08:27:38.858Z"
     }
   },
-  "updatedAt": "2026-12-25T08:27:38.858Z"
+  "updatedAt": "2026-12-25T08:30:17.907Z"
 }
