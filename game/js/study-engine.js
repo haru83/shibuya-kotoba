@@ -3695,6 +3695,17 @@
     };
   }
 
+  // Cycle 401: streak milestone celebration. Incrementing the
+  // streak was silent (only freeze/repair toasted), so 7/30/100-day
+  // milestones passed unnoticed. Dispatch once per increment; the
+  // game-side plan decides which day counts are milestones.
+  function dispatchStreakMilestone(freezeUsed) {
+    if (typeof window === 'undefined' || !window.dispatchEvent) return;
+    window.dispatchEvent(new CustomEvent('kotoba:streak-milestone', {
+      detail: { days: profile.streakDays, freezeUsed: !!freezeUsed }
+    }));
+  }
+
   function evaluateStreakOnActivity() {
     const todayStr = studyDayStr(new Date());
     if (!profile.lastStudyDate) {
@@ -3712,11 +3723,13 @@
 
     if (diffDays <= 1) {
       profile.streakDays += 1;
+      dispatchStreakMilestone(false);
       return { changed: true, freezeUsed: false, broken: false };
     }
     if (diffDays === 2 && profile.streakFreezes > 0) {
       profile.streakFreezes -= 1;
       profile.streakDays += 1;
+      dispatchStreakMilestone(true);
       return { changed: true, freezeUsed: true, broken: false };
     }
     const prev = profile.streakDays;

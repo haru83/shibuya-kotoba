@@ -4164,6 +4164,55 @@
     spawnNgPlusVfx(plan);
   });
 
+  // Cycle 401: streak milestone VFX. The daily streak increment
+  // was silent, so 7/30/100-day milestones passed unnoticed unlike
+  // every other celebration moment. Flame orange deepening per
+  // milestone; 30+ days is grand (gold + arrow rain). Study often
+  // happens inside the phone modal or a dialog, so queue and play
+  // at the player on close (same pattern as reward claims).
+  function streakVfxPlan(detail) {
+    const days = Math.floor(Number(detail && detail.days) || 0);
+    const milestones = [3, 7, 14, 30, 50, 100, 200, 365];
+    const idx = milestones.indexOf(days);
+    if (idx < 0 && !(days > 365 && days % 100 === 0)) {
+      return { show: false, days, arrowRain: false };
+    }
+    const grand = days >= 30;
+    const step = idx >= 0 ? idx : milestones.length;
+    return {
+      show: true, days, grand,
+      color: grand ? '#e9b44c' : ['#ffb703', '#fb8500', '#f3722c'][Math.min(2, step)],
+      circleSize: Math.min(4.4, 3.3 + step * 0.18),
+      roseSize: Math.min(1.35, 1.0 + step * 0.06),
+      arrowRain: grand
+    };
+  }
+  let pendingStreakVfx = null;
+  function spawnStreakVfx(plan) { spawnMomentVfx(plan, 'streak-milestone'); }
+  function flushStreakVfx() {
+    if (!pendingStreakVfx) return;
+    const queued = pendingStreakVfx;
+    pendingStreakVfx = null;
+    spawnStreakVfx(queued);
+  }
+  window.addEventListener('kotoba:streak-milestone', (e) => {
+    const plan = streakVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    showToast(`연속 학습 ${plan.days}일 달성!`);
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingStreakVfx = plan;
+      if (dlg && !dlg.__streakVfxHook) {
+        dlg.__streakVfxHook = true;
+        dlg.addEventListener('close', flushStreakVfx);
+      }
+      return;
+    }
+    spawnStreakVfx(plan);
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7848,6 +7897,7 @@
     flushRewardClaimVfx();
     flushSocialVfx();
     flushNgPlusVfx();
+    flushStreakVfx();
   }
 
   function openPhone(tab) {
@@ -12494,6 +12544,7 @@
     _rewardClaimVfxPlan: rewardClaimVfxPlan,
     _socialVfxPlan: socialVfxPlan,
     _ngPlusVfxPlan: ngPlusVfxPlan,
+    _streakVfxPlan: streakVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

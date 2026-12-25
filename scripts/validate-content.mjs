@@ -10516,6 +10516,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 400 night label contrast checked');
 }
 
+// Cycle 401: streak milestone VFX.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const token of [
+    'function streakVfxPlan(detail)',
+    "window.addEventListener('kotoba:streak-milestone'",
+    'pendingStreakVfx = plan',
+    'flushStreakVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 401 streak VFX missing: ${token}`);
+  }
+  if (!engine.includes("new CustomEvent('kotoba:streak-milestone'")) {
+    fatal.push('study-engine.js: cycle 401 streak dispatch missing');
+  }
+  console.log('cycle 401 streak VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

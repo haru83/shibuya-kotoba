@@ -3256,6 +3256,7 @@ window.KotobaLocales.en = {
 "스트릭 복구 긴급 퀘스트": "Streak recovery emergency Quest",
 "스트릭 복구 완료! 연속": "Streak restored! Streak of",
 "스트릭 복구 완료! 연속 ${Study.profile.streakDays}일 기록을 되찾았습니다.": "Streak restored! You've recovered your ${Study.profile.streakDays}-day streak.",
+"연속 학습 ${plan.days}일 달성!": "${plan.days}-day study streak!",
 "스팸 계정을 차단했습니다.": "I blocked a spam account.",
 "스페인자카 헤어 디자이너": "Spain-zaka Hair Designer",
 "스페인자카 헤어살롱": "Spain-zaka Hair Salon",
