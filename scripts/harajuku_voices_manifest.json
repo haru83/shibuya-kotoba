@@ -458,7 +458,115 @@
       "status": "ok",
       "bytes": 47853,
       "updatedAt": "2026-12-23T11:49:59.367Z"
+    },
+    "hj_lesson_vintage_t2.mp3": {
+      "id": "hj_lesson_vintage_t2",
+      "kind": "lesson",
+      "lesson": "hj_lesson_vintage",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Orus",
+      "text": "このジャケット、試着してもよろしいですか？",
+      "status": "ok",
+      "bytes": 41229,
+      "updatedAt": "2026-12-25T08:25:59.628Z"
+    },
+    "hj_lesson_catcafe_t1.mp3": {
+      "id": "hj_lesson_catcafe_t1",
+      "kind": "lesson",
+      "lesson": "hj_lesson_catcafe",
+      "turn": 1,
+      "speaker": "고양이 카페 직원",
+      "voice": "Aoede",
+      "text": "ようこそ。猫を抱っこする前に、手を洗ってください。",
+      "status": "ok",
+      "bytes": 48429,
+      "updatedAt": "2026-12-25T08:26:10.017Z"
+    },
+    "hj_lesson_vintage_t3.mp3": {
+      "id": "hj_lesson_vintage_t3",
+      "kind": "lesson",
+      "lesson": "hj_lesson_vintage",
+      "turn": 3,
+      "speaker": "빈티지숍 직원",
+      "voice": "Aoede",
+      "text": "どうぞ。試着室は奥にございます。",
+      "status": "ok",
+      "bytes": 33165,
+      "updatedAt": "2026-12-25T08:26:14.880Z"
+    },
+    "hj_lesson_vintage_t1.mp3": {
+      "id": "hj_lesson_vintage_t1",
+      "kind": "lesson",
+      "lesson": "hj_lesson_vintage",
+      "turn": 1,
+      "speaker": "빈티지숍 직원",
+      "voice": "Aoede",
+      "text": "いらっしゃいませ。キャットストリートの古着屋です。",
+      "status": "ok",
+      "bytes": 38349,
+      "updatedAt": "2026-12-25T08:26:22.706Z"
+    },
+    "hj_lesson_catcafe_t3.mp3": {
+      "id": "hj_lesson_catcafe_t3",
+      "kind": "lesson",
+      "lesson": "hj_lesson_catcafe",
+      "turn": 3,
+      "speaker": "고양이 카페 직원",
+      "voice": "Aoede",
+      "text": "はい、フラッシュなしでお願いします。",
+      "status": "ok",
+      "bytes": 31149,
+      "updatedAt": "2026-12-25T08:26:35.743Z"
+    },
+    "hj_lesson_nekomata_t1.mp3": {
+      "id": "hj_lesson_nekomata_t1",
+      "kind": "lesson",
+      "lesson": "hj_lesson_nekomata",
+      "turn": 1,
+      "speaker": "네코마타",
+      "voice": "Aoede",
+      "text": "にゃあ。キャットストリートは私の縄張りだよ。",
+      "status": "ok",
+      "bytes": 40653,
+      "updatedAt": "2026-12-25T08:26:39.258Z"
+    },
+    "hj_lesson_catcafe_t2.mp3": {
+      "id": "hj_lesson_catcafe_t2",
+      "kind": "lesson",
+      "lesson": "hj_lesson_catcafe",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Orus",
+      "text": "分かりました。写真を撮ってもいいですか？",
+      "status": "ok",
+      "bytes": 39789,
+      "updatedAt": "2026-12-25T08:27:33.750Z"
+    },
+    "hj_lesson_nekomata_t3.mp3": {
+      "id": "hj_lesson_nekomata_t3",
+      "kind": "lesson",
+      "lesson": "hj_lesson_nekomata",
+      "turn": 3,
+      "speaker": "네코마타",
+      "voice": "Aoede",
+      "text": "いいよ。「路地」は細い道のことだにゃ。",
+      "status": "ok",
+      "bytes": 44109,
+      "updatedAt": "2026-12-25T08:27:35.822Z"
+    },
+    "hj_lesson_nekomata_t2.mp3": {
+      "id": "hj_lesson_nekomata_t2",
+      "kind": "lesson",
+      "lesson": "hj_lesson_nekomata",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Orus",
+      "text": "通ってもいい？言葉を教えてくれたら嬉しいな。",
+      "status": "ok",
+      "bytes": 46989,
+      "updatedAt": "2026-12-25T08:27:38.858Z"
     }
   },
-  "updatedAt": "2026-12-23T11:49:59.367Z"
+  "updatedAt": "2026-12-25T08:27:38.858Z"
 }
