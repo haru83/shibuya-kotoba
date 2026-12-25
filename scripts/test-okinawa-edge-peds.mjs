@@ -5,6 +5,9 @@
 // Cycle 538: tied fewest again at 31; central beach strip 15.5m,
 // south plaza wings 12.4m and central side streets 10.5-18m from a
 // route, so six lanes bring it to 37.
+// Cycle 546: tied fewest again at 37; shop aprons 7.5m, inner beach
+// band 8.8m and far south-plaza wings 11.0m from a route, so six
+// more lanes bring it to 43.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -14,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
 const routes = [...src.matchAll(/\{\s*ax:\s*(-?[\d.]+),\s*az:\s*(-?[\d.]+),\s*bx:\s*(-?[\d.]+),\s*bz:\s*(-?[\d.]+),/g)]
   .map((m) => ({ ax: +m[1], az: +m[2], bx: +m[3], bz: +m[4] }));
-assert.equal(routes.length, 37, '37 okinawa pedestrians incl. cycle 531+538 edge lanes 12');
+assert.equal(routes.length, 43, '43 okinawa pedestrians incl. cycle 546 edge lanes 6');
 
 const distSeg = (x, z, r) => {
   const dx = r.bx - r.ax, dz = r.bz - r.az, L = dx * dx + dz * dz;
@@ -38,6 +41,13 @@ for (const [name, x, z, max] of [
   ['west south plaza wing', -16, 40.5, 4],
   ['east side street', 20.5, 1, 4],
   ['west side street', -28, 1, 4],
+  // Cycle 546 lanes.
+  ['east shop apron', 33.8, 4, 4],
+  ['west shop apron', -33.8, 4, 4],
+  ['east inner beach band', 22, -25.5, 4],
+  ['west inner beach band', -22, -24.2, 4],
+  ['east far south wing', 31, 44.5, 4],
+  ['west far south wing', -31, 44.5, 4],
 ]) {
   const d = nearest(x, z);
   assert.ok(d <= max, `${name} ped coverage ${d.toFixed(1)}m <= ${max}m`);
@@ -61,8 +71,14 @@ const obstacles = [
   [13.5, 34, 1.4, 'east plaza palm inner'], [-13.5, 34, 1.4, 'west plaza palm inner'],
   [21, 12, 1.4, 'east side palm'], [23, -6, 1.4, 'east side palm south'],
   [16.5, 2, 1.4, 'east side bougainvillea'], [-23, 8, 1.4, 'west side palm'],
+  // Cycle 546 lane obstacles.
+  [37.2, 19, 1.4, 'east apron tree'], [37.2, 6, 1.4, 'east apron tree 2'],
+  [37.2, -7, 1.4, 'east apron tree 3'], [-37.2, 19, 1.4, 'west apron tree'],
+  [-37.2, 6, 1.4, 'west apron tree 2'], [-37.2, -7, 1.4, 'west apron tree 3'],
+  [37.4, 16, 1.2, 'east apron planter'], [-37.4, 16, 1.2, 'west apron planter'],
+  [20, 44, 1.4, 'east south bougainvillea 546'], [-20, 44, 1.4, 'west south bougainvillea 546'],
 ];
-for (const r of routes.slice(-6)) {
+for (const r of routes.slice(-12)) {
   for (let t = 0; t <= 1.001; t += 0.02) {
     const x = r.ax + (r.bx - r.ax) * t, z = r.az + (r.bz - r.az) * t;
     for (const [ox, oz, clear, label] of obstacles) {
@@ -78,7 +94,11 @@ for (const r of routes.slice(-6)) {
     assert.ok(!(x >= 6.4 && x <= 12.8 && z >= -11.3 && z <= 21.3), 'lane clears central east shops');
     assert.ok(!(x >= -25 && x <= -20.1 && z >= -12.6 && z <= 16.6), 'lane clears market stalls');
     assert.ok(z >= -35.6 || Math.abs(x) <= 4.9, 'lane stays off the sea');
+    // Cycle 546: apron lanes stay west/east of the pottery/Heiwa
+    // lanes; far south wings clear the flank buildings (|x| <= 21.5).
+    if (z < 30 && Math.abs(Math.abs(x) - 33.8) < 0.1) assert.ok(z >= -10.01 && z <= 19.01, 'apron lane in painted apron');
+    if (z > 43) assert.ok(Math.abs(x) >= 25.99 && Math.abs(x) <= 35.01, 'far south wing clear of flank buildings');
     assert.ok(x >= -56 && x <= 56 && z >= -46 && z <= 50, 'lane inside play bounds');
   }
 }
-console.log('test-okinawa-edge-peds: PASS (37 peds, plazas + back alleys + beach/plaza wings/side streets covered)');
+console.log('test-okinawa-edge-peds: PASS (43 peds, plazas + back alleys + aprons/inner beach/far south wings covered)');
