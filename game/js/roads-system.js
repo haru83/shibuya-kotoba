@@ -2196,13 +2196,27 @@
       { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
         mounts: [{ x: -9.5, z: -2, rotY: Math.PI / 2 }] }
     ]),
+    // Cycle 450: after the port road, the kaido was the sparsest
+    // Polyfork road (4 mounts over the largest road bounds,
+    // 110x112m, with four branch verges bare). Six extra mounts
+    // reuse credited GLBs: a second torii on the north-east verge,
+    // a signpost on the west (Osaka) branch, and four pine trees
+    // (the snow road's 9,668-byte GLB, the only new file that
+    // fits the 250KB guardrail) on the south-east, north-west,
+    // snow-branch and west-branch verges. All clear of the main
+    // lane (x +-4.5), branch roads, ped routes, portals, anchors,
+    // cedars and lanterns.
     road_kaido: Object.freeze([
       { file: 'pf_torii-gate', src: 'torii-gate-402f30', bytes: 51796, tris: 440, prims: 1, r: 1.0,
-        mounts: [{ x: -10.5, z: -34, scale: 1.3, rotY: 0.5 }] },
+        mounts: [{ x: -10.5, z: -34, scale: 1.3, rotY: 0.5 },
+          { x: 10.5, z: -44, scale: 1.3, rotY: -0.5 }] },
       { file: 'pf_sculpted-pine', src: 'sculpted-pine-e45d4f', bytes: 97116, tris: 510, prims: 7, r: 0.9,
         mounts: [{ x: 11.5, z: -6, scale: 1.2 }, { x: -12.5, z: 24, scale: 1.2, rotY: 2.1 }] },
       { file: 'pf_signpost', src: 'signpost-ed3d77', bytes: 48908, tris: 404, prims: 3, r: 0.45,
-        mounts: [{ x: 10, z: 30, rotY: -0.6 }] }
+        mounts: [{ x: 10, z: 30, rotY: -0.6 }, { x: -30, z: -8, rotY: 0.4 }] },
+      { file: 'pf_pine-tree', src: 'pine-tree-3ea075', bytes: 9668, tris: 70, prims: 1, r: 0.7,
+        mounts: [{ x: 16, z: 36, scale: 2.2 }, { x: -16, z: -36, scale: 2.2, rotY: 1.1 },
+          { x: 28, z: -28, scale: 2.2, rotY: 2.3 }, { x: -30, z: 16, scale: 2.2, rotY: 0.6 }] }
     ]),
     // Cycle 449: the port road was the sparsest Polyfork road
     // (3 mounts, the test minimum; 241,100 unique bytes already

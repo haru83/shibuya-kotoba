@@ -469,8 +469,8 @@ for (const roadId of Roads.ROAD_IDS) {
   assert.ok(flat.some(([x, z]) => x >= 42 && z < -10), 'north-east snow branch route reaches the gate');
   assert.ok(flat.some(([x, z]) => x <= -40 && z >= 34), 'south-west harbour branch route reaches the gate');
   assert.equal(roadStats.road_kaido.pedRouteCount, 6, 'kaido stats report ped routes');
-  assert.ok(roadStats.road_kaido.approxDrawCalls <= 75,
-    `kaido draw calls (${roadStats.road_kaido.approxDrawCalls}) unchanged by branch fill`);
+  assert.ok(roadStats.road_kaido.approxDrawCalls <= 83,
+    `kaido draw calls (${roadStats.road_kaido.approxDrawCalls}) after cycle 450 Polyfork mounts`);
 
   // Live movement: branch pedestrians actually travel their routes.
   const grp = new MockObj();

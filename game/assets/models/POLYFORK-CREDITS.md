@@ -100,3 +100,8 @@ Cycle 449 Okinawa port road placement (existing credited GLBs reused):
 rowboat x3 (harbour water west/east, beached west shore),
 lighthouse x1 (harbour entrance pair).
 7 mounts total on the port road; 21 expected primitive draws.
+
+Cycle 450 old kaido placement (existing credited GLBs reused):
+torii gate x1 (north-east verge), signpost x1 (west Osaka branch),
+pine tree x4 (south-east / north-west / snow-branch / west-branch verges).
+10 mounts total on the kaido; 26 expected primitive draws.
