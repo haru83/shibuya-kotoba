@@ -79,3 +79,7 @@ Cycle 445 Kyoto Arashiyama placement (existing credited GLBs reused):
 stone lantern x2 (lane west edge / north connector east edge), park
 bench x2 (lane west edge), cherry tree x1 (bridge plaza).
 8 mounts total in Kyoto; 33 expected primitive draws.
+
+Cycle 446 Harajuku Cat Street placement (existing credited GLBs reused):
+park bench x1 (lane west edge), cherry tree x1 (lane east edge).
+8 mounts total in Harajuku; 12 expected primitive draws.

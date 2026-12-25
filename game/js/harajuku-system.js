@@ -5651,7 +5651,16 @@
       // Cycle 379: Polyfork stone lanterns flanking the Meiji dungeon
       // entrance (existing GLB, CC BY credit in credits, prims 1 each).
       { file: 'pf_stone-lantern', src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, r: 0.45,
-        mounts: [{ x: -12, z: -24.2, scale: 1, rotY: 0.3 }, { x: -12, z: -19.8, scale: 1, rotY: -0.3 }] }
+        mounts: [{ x: -12, z: -24.2, scale: 1, rotY: 0.3 }, { x: -12, z: -19.8, scale: 1, rotY: -0.3 }] },
+      // Cycle 446: Harajuku had 6 mounts and only 2 draws of headroom
+      // (148/150). Two 1-prim mounts of already-credited GLBs dress the
+      // Cat Street lane edges (bench west, cherry tree east), clear of
+      // the stroller routes (x 40.2/41.6/43.8/44.6) and connectors
+      // (z 38.5/-30.5).
+      { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+        mounts: [{ x: 38.6, z: 14, scale: 1, rotY: Math.PI / 2 }] },
+      { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
+        mounts: [{ x: 46.3, z: -14, scale: 1, rotY: 0.8 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
