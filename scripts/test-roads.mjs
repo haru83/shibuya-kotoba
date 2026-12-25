@@ -407,5 +407,39 @@ for (const roadId of Roads.ROAD_IDS) {
   assert.ok(enPack[def.hud.defaultToast], `Missing English i18n for ${roadId} defaultToast`);
 }
 
+// Cycle 342: every Korean string literal in roads-system.js (ROAD_LIFE
+// lessons/ped lines/story/rest, gates, signs, map labels) must have an
+// exact English pack entry — en is the default locale for non-Korean
+// browsers, so a miss renders Korean fallback on the whole road.
+{
+  const koStrings = new Set();
+  for (const m of roadsSrc.matchAll(/'([^'\\\n]*(?:\\.[^'\\\n]*)*)'/g)) {
+    if (/[가-힣]/.test(m[1])) koStrings.add(m[1]);
+  }
+  assert.ok(koStrings.size >= 270, `roads Korean strings extracted (${koStrings.size})`);
+  for (const s of koStrings) {
+    assert.ok(enPack[s], `Missing English i18n for road string: ${s}`);
+  }
+  // Template-literal surfaces (monster duel / rest labels + toast).
+  for (const key of ['${mDef.name}와 단어 대결', '${rest.label}에서 쉬기',
+    '${rest.label}에서 푹 쉬었어요! HP/SP가 회복됐어요.', '쉬면서 HP/SP 회복',
+    '몬스터 단어 대결']) {
+    assert.ok(enPack[key], `Missing English i18n template: ${key}`);
+  }
+  // ROAD_LIFE shape: 12 lessons x 3 turns + 16 ped lines are the voice
+  // generation set wired in generate_voice_manifest.mjs (kind 'road').
+  let turns = 0, ped = 0;
+  for (const content of Object.values(Roads.ROAD_LIFE)) {
+    ped += content.pedLines.length;
+    for (const npc of content.npcs) turns += npc.lesson.dialogue.length;
+    turns += content.monster.lesson.dialogue.length;
+  }
+  assert.equal(turns, 36, 'road lesson dialogue turns');
+  assert.equal(ped, 16, 'road ped lines');
+  const genSrc = readFileSync(join(root, 'scripts', 'generate_voice_manifest.mjs'), 'utf8');
+  assert.ok(genSrc.includes('"road"') && genSrc.includes('ROAD_LIFE'),
+    'voice manifest generator must collect road lines');
+}
+
 console.log('test-roads: PASS');
 console.log('road scene stats:', JSON.stringify(roadStats));

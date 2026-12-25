@@ -65,7 +65,10 @@
     // restaurant 점원, Bookmark 토글, 미궁 1F objective, A 결정,
     // (へんぴん) — 반품).
     '번개': 1, '점원': 1, '토글': 1, '미궁': 1, '결정': 1,
-    '반품': 1, '없음': 1, '있음': 1, '뒤로': 1 };
+    '반품': 1, '없음': 1, '있음': 1, '뒤로': 1,
+    // Cycle 342: road monster name glued into the duel template
+    // (Word duel with 캇파) — two chars, needs fragment matching.
+    '캇파': 1 };
   var patterns = [];   // {re, names, template}
   var fragments = [];  // [ko, en] longest-first for concatenated strings
 

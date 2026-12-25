@@ -11,6 +11,9 @@
  *   - vocab/idiom/grammar example sentences (Aoede)
  *   - grammar sign-quiz questions, ougi sentences, boss parry lines,
  *     time-word examples, onboarding word
+ *   - cycle 342: road-zone lesson dialogue + pedestrian lines
+ *     (roads-system.js ROAD_LIFE; runtime hashes line.text, so the
+ *     manifest MP3 wins over browser TTS once generated)
  * Not covered: diary bodies/vocab (volume), dynamic composition text
  * (browser TTS fallback stays for those and for legacy deck cards).
  *
@@ -23,7 +26,7 @@
  * (never logged, header auth), ffmpeg loudnorm to 64k MP3.
  *
  *   node scripts/generate_voice_manifest.mjs [--dry-run] [--limit N]
- *        [--concurrency N] [--only quest|word|example|misc]
+ *        [--concurrency N] [--only quest|word|example|misc|road]
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -156,6 +159,26 @@ function collect() {
   const studyUi = fs.readFileSync(path.join(ROOT, "game", "js", "study-ui.js"), "utf8");
   for (const m of studyUi.matchAll(/word:\s*\{\s*word:\s*'[^']+',\s*reading:\s*'([^']+)'/g)) add(m[1], "Kore", "word");
 
+  // Cycle 342: road-zone content (roads-system.js ROAD_LIFE). Lesson
+  // dialogue plays through playSequence -> recordedVoiceUrl(line.text),
+  // ped bubbles speak line.jp; both hash the exact Japanese text.
+  // Extract turn(speaker, text, ...) + pedLines jp from source, like
+  // the SHOP_MENUS extraction above (the IIFE needs THREE to load).
+  const ROAD_VOICE = {
+    "여행객": "Leda", "사진작가": "Leda", "낚시꾼": "Puck", "캇파": "Puck",
+    "찻집 주인": "Sulafat", "순례자": "Aoede", "다누키": "Puck",
+    "어부": "Fenrir", "등대지기": "Aoede", "야도카리": "Puck",
+    "눈조각가": "Leda", "온천 안내원": "Aoede", "유키다루마": "Puck",
+  };
+  const roads = fs.readFileSync(path.join(ROOT, "game", "js", "roads-system.js"), "utf8");
+  const lifeBlock = roads.slice(roads.indexOf("const ROAD_LIFE"), roads.indexOf("let lifeChars"));
+  for (const m of lifeBlock.matchAll(/turn\('([^']+)',\s*'([^']+)',/g)) {
+    add(m[2], ROAD_VOICE[m[1]] || "Aoede", "road");
+  }
+  for (const m of lifeBlock.matchAll(/\{ jp: '([^']+)', ko:/g)) {
+    add(m[1], "Aoede", "road");
+  }
+
   // Time-word examples + onboarding + display-slot sentence (game.js/study-ui).
   for (const t of [
     "朝になりました。", "夕方の空がきれいです。", "夜の渋谷は明るいです。",
@@ -278,7 +301,7 @@ async function main() {
   if (keys.size !== tasks.length) throw new Error(`voice key collision: ${tasks.length - keys.size}`);
   if (ONLY) tasks = tasks.filter((t) => t.kind === ONLY);
   // Quest lines first (user-visible), then words, examples, misc.
-  const order = { quest: 0, word: 1, example: 2, misc: 3 };
+  const order = { quest: 0, road: 1, word: 2, example: 3, misc: 4 };
   tasks.sort((a, b) => order[a.kind] - order[b.kind]);
   if (LIMIT) tasks = tasks.slice(0, LIMIT);
   if (DRY_RUN) {

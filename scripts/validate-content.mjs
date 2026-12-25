@@ -1114,6 +1114,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 341 00gamedevs vfx checked');
 }
 
+// Cycle 342: road-zone content English i18n + voice generation wiring.
+// Every Korean string literal in roads-system.js needs an exact en
+// pack entry (en is the non-Korean default locale); road dialogue/ped
+// lines must stay in the voice manifest generator's collected set.
+{
+  const roads = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const sandbox = { window: {} };
+  new Function('window', en)(sandbox.window);
+  const pack = sandbox.window.KotobaLocales.en;
+  const koStrings = new Set();
+  for (const m of roads.matchAll(/'([^'\\\n]*(?:\\.[^'\\\n]*)*)'/g)) {
+    if (/[가-힣]/.test(m[1])) koStrings.add(m[1]);
+  }
+  for (const s of koStrings) {
+    if (!pack[s]) fatal.push(`en.js: cycle 342 road string missing English entry: ${s}`);
+  }
+  for (const key of ['${mDef.name}와 단어 대결', '${rest.label}에서 쉬기',
+    '${rest.label}에서 푹 쉬었어요! HP/SP가 회복됐어요.']) {
+    if (!pack[key]) fatal.push(`en.js: cycle 342 road template missing: ${key}`);
+  }
+  const gen = readFileSync(join(root, 'scripts', 'generate_voice_manifest.mjs'), 'utf8');
+  if (!gen.includes('ROAD_LIFE') || !gen.includes('"road"')) {
+    fatal.push('generate_voice_manifest.mjs: cycle 342 road voice collection missing');
+  }
+  console.log(`cycle 342 road i18n/voice checked (${koStrings.size} strings)`);
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
