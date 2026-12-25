@@ -938,6 +938,35 @@
     [784, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*WEAPON-FORGED-CORE-START*/
+  function weaponForgedPlan(tier) {
+    const t = Math.max(0, Math.floor(Number(tier) || 0));
+    const grand = t >= 5;
+    return grand
+      ? { strikes: 5, notes: 9, claps: 22, durationMs: 1550, grand: true }
+      : { strikes: 3, notes: 7, claps: 14, durationMs: 1150, grand: false };
+  }
+  /*WEAPON-FORGED-CORE-END*/
+  // Cycle 425: katana forge celebration. Anvil strikes + bright
+  // arpeggio + crowd claps, bigger for the T5 legend blade. No
+  // asset; respects enabled/hidden/sfx like other celebrations.
+  function weaponForgedSound(tier) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = weaponForgedPlan(tier);
+    for (let i = 0; i < plan.strikes; i++) {
+      setTimeout(() => tone(2093 - i * 120, 1568 - i * 90, 0.16, 'square', 0.07), i * 140);
+    }
+    const scale = [587, 740, 880, 1175, 1480, 1760, 2349, 2960, 3520];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.13), 180 + i * 75);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 220 + (plan.durationMs - 320) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [880, 1175, 1480, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -987,6 +1016,8 @@
     onboardingComplete: onboardingCompleteSound,
     _reviewSessionCompletePlan: reviewSessionCompletePlan,
     reviewSessionComplete: reviewSessionCompleteSound,
+    _weaponForgedPlan: weaponForgedPlan,
+    weaponForged: weaponForgedSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

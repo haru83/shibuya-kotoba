@@ -6141,7 +6141,7 @@
       rpgDialogBody.querySelectorAll('.btn-forge-w').forEach((b) => {
         b.addEventListener('click', () => {
           const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
-          if (res.ok) { Sound.levelUp(); toast(res.msg); render(); }
+          if (res.ok) { if (!res.forged) Sound.levelUp(); toast(res.msg); render(); }
           else { Sound.hit(); toast(res.msg); }
         });
       });
@@ -6825,7 +6825,7 @@
           b.addEventListener('click', () => {
             const Rpg = window.KotobaRpg;
             const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
-            if (res.ok) { Sound.levelUp(); toast(res.msg); }
+            if (res.ok) { if (!res.forged) Sound.levelUp(); toast(res.msg); }
             else { Sound.hit(); toast(res.msg); }
             if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
             render();

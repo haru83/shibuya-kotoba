@@ -880,7 +880,14 @@
     state.ownedWeapons.push(w.id);
     state.equippedWeapon = w.id;
     save();
-    return { ok: true, forged: true, msg: `신규 카타나 제련 성공! ${w.nameJa}(${w.nameKo}) 장착 (ATK ${w.atk})` };
+    // Cycle 425: forging a new katana is a major milestone; notify
+    // the world layer for celebration VFX (equip-only stays quiet).
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:weapon-forged', {
+        detail: { weaponId: w.id, tier: w.tier || 1, atk: w.atk }
+      }));
+    } catch (e) { /* non-browser */ }
+    return { ok: true, forged: true, tier: w.tier || 1, msg: `신규 카타나 제련 성공! ${w.nameJa}(${w.nameKo}) 장착 (ATK ${w.atk})` };
   }
 
 
