@@ -934,9 +934,65 @@
         }
       ]
     }
+    ,
+    os_lesson_kuromon_crab: {
+      id: 'os_lesson_kuromon_crab',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 구로몬 시장의 대게',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/osaka/os_lesson_kuromon_crab_t1.mp3',
+        'assets/audio/osaka/os_lesson_kuromon_crab_t2.mp3',
+        'assets/audio/osaka/os_lesson_kuromon_crab_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '대게',
+          text: 'カニカニ。くろもん市場は新鮮な海の幸の宝庫やで。',
+          pronunciation: 'カニカニ。くろもんいちばはしんせんなうみのさちのほうこやで。',
+          translation: '게게. 구로몬 시장은 신선한 해산물의 보물창고야.'
+        },
+        {
+          speaker: '여행객',
+          text: '大きな爪だね。市場ではどうやって買えばいいの？',
+          pronunciation: 'おおきなつめだね。いちばではどうやってかえばいいの？',
+          translation: '큰 집게네. 시장에서는 어떻게 사면 돼?'
+        },
+        {
+          speaker: '대게',
+          text: '「値段を聞く」から始めるんや。笑顔で聞いたら安うなるかもやで。',
+          pronunciation: '「ねだんをきく」からはじめるんや。えがおできいたらやすうなるかもやで。',
+          translation: '「가격을 묻다」부터 시작하는 거야. 웃으며 물으면 싸질지도 몰라.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '海の幸 (うみのさち)',
+          explanation: '「海の幸」는 생선·조개 등 바다에서 나는 먹거리를 뜻하는 표현입니다.'
+        },
+        {
+          rule: '値段を聞く (ねだんをきく)',
+          explanation: '「値段を聞く」는 가격을 묻는다는 뜻으로, 시장 흥정의 첫 단계입니다.'
+        }
+      ],
+      vocab: [
+        { word: '市場', reading: 'いちば', meaning: '시장' },
+        { word: '新鮮', reading: 'しんせん', meaning: '신선함' },
+        { word: '値段', reading: 'ねだん', meaning: '가격' }
+      ],
+      quiz: [
+        {
+          question: '[표준어 대조] 대게가 말한 「海の幸」의 뜻으로 맞는 것은?',
+          options: ['해산물', '산나물', '과일', '곡식'],
+          answer: '해산물',
+          explanation: '「海の幸(うみのさち)」는 바다에서 나는 먹거리, 즉 해산물입니다.\n주요 단어\n・市場(いちば): 시장\n・新鮮(しんせん): 신선함\n・値段(ねだん): 가격'
+        }
+      ]
+    }
   };
 
-  // 15 Osaka NPCs: 11 C-grade (dedicated Kansai-ben / food / bargaining lessons)
+  // 16 Osaka NPCs (cycle 462: Kuromon crab): 11 C-grade (dedicated Kansai-ben / food / bargaining lessons)
   // + 4 B-grade (role-matched keigo.json lessons with coherent speakerMap).
   const OSAKA_NPCS = [
     {
@@ -1133,6 +1189,19 @@
       type: 'zone_custom',
       refId: 'os_lesson_maneki',
       customLesson: CUSTOM_LESSONS.os_lesson_maneki
+    },
+    {
+      id: 'os_kuromon_crab',
+      grade: 'C',
+      name: '대게',
+      role: '대게',
+      titleKo: '구로몬 시장 몬스터 · 단어 대결',
+      x: -41.0, z: -36.5, yaw: 0,
+      outfit: 0xdc2626, apronColor: 0xf8fafc, pantsColor: 0x991b1b, hair: 0xdc2626,
+      apron: false, hat: null,
+      type: 'zone_custom',
+      refId: 'os_lesson_kuromon_crab',
+      customLesson: CUSTOM_LESSONS.os_lesson_kuromon_crab
     },
     // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
     {

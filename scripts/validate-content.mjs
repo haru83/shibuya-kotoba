@@ -9090,8 +9090,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const asMeta = As.getMetadata();
     const kyMeta = Ky.getMetadata();
 
-    if (meta.npcs.length !== 17) {
-      fatal.push(`osaka-system.js: expected 17 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 18) {
+      fatal.push(`osaka-system.js: expected 18 NPCs (cycle 462 Kuromon crab), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 6) {
@@ -9323,8 +9323,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (hq) {
       checkOsLessonAudio(hq, 'Hankyu/Keihan quest lesson');
     }
-    if (osAudioTotal !== 59) {
-      fatal.push(`osaka-system.js: expected 59 Osaka voice lines (18 ped + 4 bump + 33 lesson turns + 4 Hankyu/Keihan turns), got ${osAudioTotal}`);
+    if (osAudioTotal !== 62) {
+      fatal.push(`osaka-system.js: expected 62 Osaka voice lines (18 ped + 4 bump + 36 lesson turns + 4 Hankyu/Keihan turns), got ${osAudioTotal}`);
     }
     console.log(`osaka voices: ${osAudioLinked}/${osAudioTotal} audio links checked (${osAudioLinked - osMissingFiles.length}/${osAudioTotal} MP3s on disk)`);
   } catch (e) {
@@ -10493,6 +10493,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!interior.includes(needle)) fatal.push(`interior-system.js: cycle 461 missing ${needle}`);
   }
   console.log('cycle 461 village interior polyfork checked');
+}
+
+// Cycle 462: Osaka Kuromon crab monster NPC lesson.
+{
+  const osaka = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
+  for (const needle of ['os_lesson_kuromon_crab', 'os_kuromon_crab']) {
+    if (!osaka.includes(needle)) fatal.push(`osaka-system.js: cycle 462 missing ${needle}`);
+  }
+  console.log('cycle 462 osaka kuromon crab checked');
 }
 
 // Cycle 393: regular-customer level-up + purification tier VFX.
