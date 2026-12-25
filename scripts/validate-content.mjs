@@ -1501,6 +1501,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 360 room clear checked');
 }
 
+// Cycle 361: G9 telegraphed spike-trap room on ordinary dungeon floors.
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function trapRoomCandidate', 'function trapCycleDecision',
+    'function spawnTrapRoom', "trapRoom.role = 'trap'", 'trapDamageForFloor(currentFloor)']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 361 trap room missing: ${token}`);
+  }
+  console.log('cycle 361 trap room checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

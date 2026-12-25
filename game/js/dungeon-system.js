@@ -20,6 +20,7 @@
   let chest = null;
   let eventShrine = null; // cycle 358: event-room blessing shrine
   let clearedRooms = new Set(); // cycle 360: rooms already paid this visit
+  let trapState = null; // cycle 361: telegraphed spike-trap room
   let elevatorPad = null;
   let exitPad = null;
   let bossRef = null;
@@ -914,6 +915,38 @@
       callbacks.onRoomClear(decision.roomId, decision.mobCount, m.x, m.z);
     }
   }
+  // Cycle 361 (G9): one mid/deep combat room on ordinary floors becomes
+  // a spike-trap room. The trap is deliberately fair: plates sit visibly
+  // in the room, glow through a warning phase, then rise briefly. It
+  // never replaces the event/reward/goal/boss/spring rooms, and bosses
+  // remain dungeon-arena only.
+  function trapRoomCandidate(rooms, type, floor) {
+    if (!Array.isArray(rooms) || type === 'boss' || type === 'rest' || !(floor >= 2)) return null;
+    return rooms.filter((r) => r && r.role === 'combat' && (r.depth || 0) >= 2)
+      .slice().sort((a, b) => (b.depth || 0) - (a.depth || 0) || a.id - b.id)[0] || null;
+  }
+  function trapCycleDecision(elapsed, offset) {
+    const period = 3.6;
+    const t = ((Number(elapsed) || 0) + (Number(offset) || 0)) % period;
+    const cycle = Math.floor(((Number(elapsed) || 0) + (Number(offset) || 0)) / period);
+    if (t < 1.6) return { phase: 'safe', t, cycle, spike: 0 };
+    if (t < 2.4) return { phase: 'warn', t, cycle, spike: (t - 1.6) / 0.8 * 0.25 };
+    if (t < 3.0) return { phase: 'active', t, cycle, spike: 1 };
+    return { phase: 'recover', t, cycle, spike: Math.max(0, 1 - (t - 3.0) / 0.6) };
+  }
+  function trapDamageForFloor(floor) {
+    return Math.min(24, 8 + Math.max(1, Number(floor) || 1));
+  }
+  function trapPlatePositions(room) {
+    if (!room) return [];
+    const dx = Math.min(1.6, Math.max(0.9, (room.w - 1) * 0.55));
+    const dz = Math.min(1.2, Math.max(0.8, (room.h - 1) * 0.45));
+    return [
+      { x: room.wx, z: room.wz, offset: 0 },
+      { x: room.wx - dx, z: room.wz + dz, offset: 1.2 },
+      { x: room.wx + dx, z: room.wz - dz, offset: 2.4 }
+    ];
+  }
   // Deterministic per-floor RNG so a floor keeps its layout between visits.
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -1028,6 +1061,8 @@
       const mid = rooms.filter((r) => r.role === 'combat' && r.depth >= 1)
         .sort((a, b) => a.depth - b.depth)[0];
       if (mid && type !== 'boss') mid.role = 'event';
+      const trapRoom = trapRoomCandidate(rooms, type, f);
+      if (trapRoom) trapRoom.role = 'trap';
       const ascii = [];
       for (let y = 0; y < GRID; y++) {
         let row = '';
@@ -1036,7 +1071,7 @@
       }
       for (const r of rooms) {
         const ch = { entrance: 'S', elevator: 'E', goal: 'G', treasure: 'T', boss: 'B',
-          spring: 'H', reward: 'R', event: '!', combat: 'C' }[r.role] || 'C';
+          spring: 'H', reward: 'R', event: '!', trap: 'X', combat: 'C' }[r.role] || 'C';
         const cx = Math.round(r.cx), cy = Math.round(r.cy);
         ascii[cy] = ascii[cy].substring(0, cx) + ch + ascii[cy].substring(cx + 1);
       }
@@ -1539,6 +1574,7 @@
     chest = null;
     eventShrine = null;
     clearedRooms = new Set();
+    trapState = null;
     elevatorPad = null;
     exitPad = null;
     bossRef = null;
@@ -1641,6 +1677,40 @@
       }
     });
     eventShrine = { x, z, holder, labelEl, used: claimed };
+  }
+
+  function spawnTrapRoom(room) {
+    if (!room || trapState || !roomGroup) return;
+    const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
+    const plates = trapPlatePositions(room).map((pos) => {
+      const holder = new THREE.Group();
+      holder.position.set(pos.x, 0, pos.z);
+      const plate = new THREE.Mesh(track(new THREE.CylinderGeometry(0.82, 0.92, 0.12, 8)),
+        track(new THREE.MeshBasicMaterial({ color: 0x4a3436 })));
+      plate.position.y = 0.06;
+      const ringMat = track(new THREE.MeshBasicMaterial({
+        color: 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.35
+      }));
+      const ring = new THREE.Mesh(track(new THREE.RingGeometry(0.88, 1.02, 24)), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.14;
+      const spikes = new THREE.Group();
+      const spikeMat = track(new THREE.MeshBasicMaterial({ color: 0xd7dde8 }));
+      [[0, 0], [-0.34, -0.24], [0.34, -0.24], [-0.34, 0.28], [0.34, 0.28]].forEach(([sx, sz]) => {
+        const spike = new THREE.Mesh(track(new THREE.ConeGeometry(0.16, 0.85, 6)), spikeMat);
+        spike.position.set(sx, 0.42, sz);
+        spikes.add(spike);
+      });
+      spikes.position.y = -0.72;
+      holder.add(plate, ring, spikes);
+      roomGroup.add(holder);
+      return { x: pos.x, z: pos.z, offset: pos.offset, holder, ringMat, spikes, lastHitCycle: -1 };
+    });
+    const labelEl = makeLabel(
+      'world-marker interactive-marker shop-door-badge',
+      `<span class="nb-ico">${ico('bolt')}</span><span class="nb-name">罠の部屋</span><span class="nb-title">가시 함정방 · 붉어지면 발판에서 벗어나라</span>`
+    );
+    trapState = { roomId: room.id, x: room.wx, z: room.wz, plates, labelEl, elapsed: 0 };
   }
 
   function refreshMobLabel(m) {
@@ -1947,7 +2017,7 @@
     const rotBy = currentFloor % baseSet.length;
     const set = baseSet.slice(rotBy).concat(baseSet.slice(0, rotBy));
     const placements = [];
-    const perRole = { entrance: 2, elevator: 1, combat: 5, event: 4, reward: 3,
+    const perRole = { entrance: 2, elevator: 1, combat: 5, event: 4, trap: 3, reward: 3,
       treasure: 4, goal: 4, boss: 4, spring: 3 };
     for (const r of layout.rooms) {
       const want = perRole[r.role] || 3;
@@ -2158,6 +2228,11 @@
       placed.push({ x: springRoom.wx, z: springRoom.wz, r: 2.0 }, { x: goalRoom.wx, z: goalRoom.wz, r: 1.8 });
     }
 
+    const trapRoom = layout && layout.rooms.find((r) => r.role === 'trap');
+    if (trapRoom) {
+      for (const pos of trapPlatePositions(trapRoom)) placed.push({ x: pos.x, z: pos.z, r: 1.05 });
+    }
+
     labelLayer = document.createElement('div');
     labelLayer.id = 'dungeon-label-layer';
     labelLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden;';
@@ -2323,6 +2398,9 @@
         if (eventShrine) colliders.push({ x: evRoom.wx, z: evRoom.wz, r: 0.8 });
       }
     }
+    // 5a1. Spike-trap room (cycle 361): visible plates with a warning
+    // phase; ordinary combat/event/goal flow is unchanged.
+    if (trapRoom) spawnTrapRoom(trapRoom);
     // 5a. Stairs visible from entry in the goal room (cycle 297).
     // Boss floors still reveal them after the boss falls.
     if (!isBossFloor && floorType !== 'rest') {
@@ -2443,7 +2521,7 @@
       }
       // Cycle 296: mobs belong to rooms and wake when the player enters.
       const mobRooms = layout ? layout.rooms
-        .filter((r) => ['combat', 'event', 'goal', 'treasure'].includes(r.role))
+        .filter((r) => ['combat', 'event', 'trap', 'goal', 'treasure'].includes(r.role))
         .sort((a, b) => a.depth - b.depth) : [];
       for (let i = 0; i < mobCount; i++) {
         const mobId = pool[i % pool.length];
@@ -2905,6 +2983,42 @@
       if (pomHealTimer >= 15) {
         pomHealTimer = 0;
         if (callbacks && callbacks.onDogHeal) callbacks.onDogHeal(stats.healPer15s);
+      }
+    }
+
+    // Cycle 361: advance spike plates. Damage lands once per plate per
+    // activation and only after the visible warning phase.
+    if (trapState) {
+      trapState.elapsed += dt;
+      for (const plate of trapState.plates) {
+        const decision = trapCycleDecision(trapState.elapsed, plate.offset);
+        plate.spikes.position.y = -0.72 + decision.spike * 0.72;
+        if (decision.phase === 'warn') {
+          plate.ringMat.color.setHex(0xff8c42);
+          plate.ringMat.opacity = 0.65 + Math.sin(time * 18) * 0.25;
+        } else if (decision.phase === 'active') {
+          plate.ringMat.color.setHex(0xff3b30);
+          plate.ringMat.opacity = 0.95;
+          const d = Math.hypot(player.x - plate.x, player.z - plate.z);
+          if (d < 0.85 && plate.lastHitCycle !== decision.cycle) {
+            plate.lastHitCycle = decision.cycle;
+            if (callbacks && callbacks.onPlayerDamage) {
+              callbacks.onPlayerDamage(trapDamageForFloor(currentFloor), '가시 함정');
+            }
+            if (callbacks && callbacks.onHit) callbacks.onHit(plate.x, plate.z, 0, 'break', '罠!');
+            fxBurst(plate.x, 0.7, plate.z, 0xff6b5e, 10, 2.2);
+          }
+        } else {
+          plate.ringMat.color.setHex(0xffd166);
+          plate.ringMat.opacity = 0.35;
+        }
+      }
+      const trapD = Math.hypot(player.x - trapState.x, player.z - trapState.z);
+      const trapSp = projectToScreen(new THREE.Vector3(trapState.x, 1.7, trapState.z));
+      trapState.labelEl.style.display = trapSp.visible && trapD < 18 ? 'flex' : 'none';
+      if (trapSp.visible) {
+        trapState.labelEl.style.left = trapSp.x + 'px';
+        trapState.labelEl.style.top = trapSp.y + 'px';
       }
     }
 
@@ -3882,6 +3996,10 @@
     isSpecialChestFloor,
     bossGuardianRooms,
     roomClearDecision,
+    trapRoomCandidate,
+    trapCycleDecision,
+    trapDamageForFloor,
+    trapPlatePositions,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,

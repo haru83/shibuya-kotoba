@@ -21298,5 +21298,7 @@ window.KotobaLocales.en = {
 "오늘의 축복 완료": "Today's blessing received",
 "퀴즈 축복 · HP 회복": "Quiz blessing · HP restore",
 "언령 제단 퀴즈 축복": "Kotodama shrine quiz blessing",
-"방 정리 완료! +¥": "Room cleared! +¥"
+"방 정리 완료! +¥": "Room cleared! +¥",
+"가시 함정방 · 붉어지면 발판에서 벗어나라": "Spike trap room · Leave the plate when it turns red",
+"가시 함정": "Spike trap"
 };
