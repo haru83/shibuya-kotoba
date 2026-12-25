@@ -154,6 +154,24 @@
       : text;
   }
 
+  // Cycle 434: road/visitor bubbles get the same ruby yomigana as
+  // village ped bubbles (buildRubyHtml with the line reading, kanji
+  // annotation fallback), instead of plain kanji text.
+  function escHtml434(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+  function buildRubyText(text, reading) {
+    const S = window.KotobaStudy;
+    const showPitch = !!(S && S.profile && S.profile.pitchAccentOn);
+    if (S && S.buildRubyHtml && reading) return S.buildRubyHtml(text, reading, showPitch);
+    if (S && S.annotateKanjiHtml) return S.annotateKanjiHtml(text, showPitch);
+    return reading
+      ? `<ruby>${escHtml434(text)}<rt>${escHtml434(reading)}</rt></ruby>`
+      : escHtml434(text);
+  }
+
   function makeLabel(className, html) {
     const el = document.createElement('div');
     el.className = className;
@@ -1508,10 +1526,10 @@
         [[10.0, 44], [10.0, 24], [10.0, 0], [10.0, -24], [10.0, -44]]
       ],
       pedLines: [
-        { jp: '桜がきれいですね。', ko: '벚꽃이 예쁘네요.' },
-        { jp: '川の風が気持ちいいです。', ko: '강바람이 기분 좋아요.' },
-        { jp: '浅草までもう少しです。', ko: '아사쿠사까지 조금만 더 가면 돼요.' },
-        { jp: '写真を撮りましょう。', ko: '사진을 찍어요.' }
+        { jp: '桜がきれいですね。', pronunciation: 'さくらがきれいですね。', ko: '벚꽃이 예쁘네요.' },
+        { jp: '川の風が気持ちいいです。', pronunciation: 'かわのかぜがきもちいいです。', ko: '강바람이 기분 좋아요.' },
+        { jp: '浅草までもう少しです。', pronunciation: 'あさくさまでもうすこしです。', ko: '아사쿠사까지 조금만 더 가면 돼요.' },
+        { jp: '写真を撮りましょう。', pronunciation: 'しゃしんをとりましょう。', ko: '사진을 찍어요.' }
       ],
       npcs: [
         {
@@ -1568,10 +1586,10 @@
         [[44, -21.5], [22, -19.5], [2, -17.5]]
       ],
       pedLines: [
-        { jp: '昔の道を歩くのは楽しいですね。', ko: '옛길을 걷는 건 즐겁네요.' },
-        { jp: 'お茶屋で休みましょう。', ko: '찻집에서 쉬어요.' },
-        { jp: '京都までまだ遠いです。', ko: '교토까지 아직 멀어요.' },
-        { jp: '松の木が大きいですね。', ko: '소나무가 크네요.' }
+        { jp: '昔の道を歩くのは楽しいですね。', pronunciation: 'むかしのみちをあるくのはたのしいですね。', ko: '옛길을 걷는 건 즐겁네요.' },
+        { jp: 'お茶屋で休みましょう。', pronunciation: 'おちゃやでやすみましょう。', ko: '찻집에서 쉬어요.' },
+        { jp: '京都までまだ遠いです。', pronunciation: 'きょうとまでまだとおいです。', ko: '교토까지 아직 멀어요.' },
+        { jp: '松の木が大きいですね。', pronunciation: 'まつのきがおおきいですね。', ko: '소나무가 크네요.' }
       ],
       npcs: [
         {
@@ -1630,10 +1648,10 @@
         [[0, 40], [0, 12], [0, -16], [0, -40]]
       ],
       pedLines: [
-        { jp: '海の色がきれいですね。', ko: '바다 색이 예쁘네요.' },
-        { jp: '船がもうすぐ出ます。', ko: '배가 곧 출발해요.' },
-        { jp: '港の風は強いです。', ko: '항구 바람은 세요.' },
-        { jp: '魚がたくさんいます。', ko: '물고기가 많아요.' }
+        { jp: '海の色がきれいですね。', pronunciation: 'うみのいろがきれいですね。', ko: '바다 색이 예쁘네요.' },
+        { jp: '船がもうすぐ出ます。', pronunciation: 'ふねがもうすぐでます。', ko: '배가 곧 출발해요.' },
+        { jp: '港の風は強いです。', pronunciation: 'みなとのかぜはつよいです。', ko: '항구 바람은 세요.' },
+        { jp: '魚がたくさんいます。', pronunciation: 'さかながたくさんいます。', ko: '물고기가 많아요.' }
       ],
       npcs: [
         {
@@ -1692,10 +1710,10 @@
         [[10.5, 44], [10.5, 24], [10.5, 8]]
       ],
       pedLines: [
-        { jp: '雪がふわふわですね。', ko: '눈이 폭신폭신하네요.' },
-        { jp: '寒いけど、きれいです。', ko: '춥지만 예뻐요.' },
-        { jp: '温泉に入りたいです。', ko: '온천에 들어가고 싶어요.' },
-        { jp: '雪だるまを作りましょう。', ko: '눈사람을 만들어요.' }
+        { jp: '雪がふわふわですね。', pronunciation: 'ゆきがふわふわですね。', ko: '눈이 폭신폭신하네요.' },
+        { jp: '寒いけど、きれいです。', pronunciation: 'さむいけど、きれいです。', ko: '춥지만 예뻐요.' },
+        { jp: '温泉に入りたいです。', pronunciation: 'おんせんにはいりたいです。', ko: '온천에 들어가고 싶어요.' },
+        { jp: '雪だるまを作りましょう。', pronunciation: 'ゆきだるまをつくりましょう。', ko: '눈사람을 만들어요.' }
       ],
       npcs: [
         {
@@ -2048,7 +2066,7 @@
         }
         if (!labelsHidden && d < 15 && bubbleSlots.has(c.slot) && projectToScreen && content) {
           const line = content.pedLines[c.lineIdx % content.pedLines.length];
-          const html = `<div class="ped-jp">${line.jp}</div><div class="ped-ko">${tr(line.ko)}</div>`;
+          const html = `<div class="ped-jp">${buildRubyText(line.jp, line.pronunciation)}</div><div class="ped-ko">${tr(line.ko)}</div>`;
           if (c.bubbleEl.innerHTML !== html) c.bubbleEl.innerHTML = html;
           const sp = projectToScreen(new THREE.Vector3(c.x, 2.5, c.z));
           if (sp && sp.visible) {

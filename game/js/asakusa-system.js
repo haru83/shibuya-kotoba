@@ -3594,24 +3594,40 @@
     const koText = tKo(line.ko);
 
     el.innerHTML = `<div class="ped-bubble-row"><div class="ped-bubble-texts"><div class="ped-jp">${jpHtml}</div><div class="ped-ko">${escHtml(koText)}</div></div><button type="button" class="ped-listen-btn" aria-label="대사 듣기">${ico('volume')}</button></div>`;
+    // Cycle 434: listening holds the bubble and stops the ped facing
+    // the player until the voice ends (onEnd fires on finish,
+    // preemption, drop and mute alike); a 20s cap in the bubble loop
+    // guarantees release even if a voice channel ever stalls.
+    const entry = { el, ped, lineId: line.id, life: 4.8, hold: false, holdT: 0 };
     const btn = el.querySelector('.ped-listen-btn');
     if (btn) {
       btn.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         e.preventDefault();
+        entry.hold = true;
+        entry.holdT = 0;
+        if (ped) ped.listenHold = true;
+        btn.classList.add('playing');
+        const release = () => {
+          entry.hold = false;
+          entry.life = Math.max(entry.life, 1.2);
+          if (ped) ped.listenHold = false;
+          btn.classList.remove('playing');
+        };
         if (window.KotobaSound && window.KotobaSound.playVoice) {
-          window.KotobaSound.playVoice(line.audio || null, line.jp, null, 2);
+          window.KotobaSound.playVoice(line.audio || null, line.jp, release, 2);
         } else if (window.KotobaSound && window.KotobaSound.speakJP) {
-          window.KotobaSound.speakJP(line.jp, null, 2);
-        }
+          window.KotobaSound.speakJP(line.jp, release, 2);
+        } else release();
       });
     }
     bubbleLayer.appendChild(el);
-    activeBubbles.push({ el, ped, lineId: line.id, life: 4.8 });
+    activeBubbles.push(entry);
   }
 
   function clearBubbles() {
     for (const b of activeBubbles) {
+      if (b.ped) b.ped.listenHold = false; // cycle 434
       if (b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el);
     }
     activeBubbles = [];
@@ -4181,7 +4197,8 @@
     // 4. Strolling Asakusa pedestrians + dedicated shitamachi speech bubbles (instanced pool)
     peds.forEach((p, i) => {
       const segLen = Math.max(1, Math.hypot(p.bx - p.ax, p.bz - p.az));
-      p.t += (p.dir * p.speed * dt) / segLen;
+      // Cycle 434: a ped whose line is being listened to stands still.
+      if (!p.listenHold) p.t += (p.dir * p.speed * dt) / segLen;
       if (p.t >= 1) { p.t = 1; p.dir = -1; }
       else if (p.t <= 0) { p.t = 0; p.dir = 1; }
       const nx = p.ax + (p.bx - p.ax) * p.t;
@@ -4190,8 +4207,9 @@
       const vz = nz - p.z;
       p.x = nx;
       p.z = nz;
-      if (Math.hypot(vx, vz) > 0.0001) p.yaw = Math.atan2(vx, vz);
-      const sw = Math.sin(time * 6.2 + p.phase) * 0.4;
+      if (p.listenHold && player) p.yaw = Math.atan2(player.x - p.x, player.z - p.z);
+      else if (Math.hypot(vx, vz) > 0.0001) p.yaw = Math.atan2(vx, vz);
+      const sw = p.listenHold ? 0 : Math.sin(time * 6.2 + p.phase) * 0.4;
       syncPedPose(p, i, sw, time);
 
       p.bubbleCd -= dt;
@@ -4215,8 +4233,17 @@
     // 5. Project active speech bubbles
     for (let i = activeBubbles.length - 1; i >= 0; i--) {
       const b = activeBubbles[i];
-      b.life -= dt;
-      if (b.life <= 0 || labelsHidden) {
+      // Cycle 434: held bubbles (voice playing) never expire; the
+      // 20s cap is only a stall safety net and frees the ped too.
+      if (b.hold) {
+        b.holdT = (b.holdT || 0) + dt;
+        if (b.holdT > 20) {
+          b.hold = false;
+          b.life = Math.max(b.life, 1.2);
+          if (b.ped) b.ped.listenHold = false;
+        }
+      } else b.life -= dt;
+      if ((b.life <= 0 && !b.hold) || (labelsHidden && !b.hold)) {
         if (b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el);
         activeBubbles.splice(i, 1);
         continue;

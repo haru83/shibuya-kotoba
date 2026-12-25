@@ -1620,10 +1620,13 @@
     return g;
   }
 
-  function showSpeechBubble(targetObj, line, offsetY, isCat) {
+  function showSpeechBubble(targetObj, line, offsetY, isCat, owner) {
     if (!bubbleLayer || !line) return null;
+    // Cycle 434: never evict a bubble whose voice is being listened to.
     while (activeBubbles.length >= 3) {
-      const old = activeBubbles.shift();
+      const idx = activeBubbles.findIndex((b) => !b.hold);
+      if (idx < 0) break;
+      const old = activeBubbles.splice(idx, 1)[0];
       if (old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
     }
     const el = document.createElement('div');
@@ -1651,19 +1654,27 @@
     }
     el.style.display = 'none';
     bubbleLayer.appendChild(el);
-    const entry = { el, target: targetObj, offsetY: offsetY || 2.15, timer: hasAudio ? 4.8 : 3.3, textKey: line.jp, audio: line.audio || null };
+    const entry = { el, target: targetObj, offsetY: offsetY || 2.15, timer: hasAudio ? 4.8 : 3.3, textKey: line.jp, audio: line.audio || null, hold: false, holdT: 0, owner: owner || null };
     if (hasAudio) {
       const playHandler = (e) => {
         e.stopPropagation();
         e.preventDefault();
-        entry.timer = Math.max(entry.timer, 4.8);
+        // Cycle 434: hold the bubble and stop the ped facing the
+        // player until the voice ends (20s cap in the bubble loop).
+        entry.hold = true;
+        entry.holdT = 0;
+        if (owner) owner.listenHold = true;
         const btn = el.querySelector('.ped-listen-btn');
         if (btn) btn.classList.add('playing');
-        if (window.KotobaSound) {
-          window.KotobaSound.playVoice(line.audio || null, line.jp, () => {
-            if (btn) btn.classList.remove('playing');
-          });
-        }
+        const release = () => {
+          entry.hold = false;
+          entry.timer = Math.max(entry.timer, 1.2);
+          if (owner) owner.listenHold = false;
+          if (btn) btn.classList.remove('playing');
+        };
+        if (window.KotobaSound && window.KotobaSound.playVoice) {
+          window.KotobaSound.playVoice(line.audio || null, line.jp, release, 2);
+        } else release();
       };
       el.addEventListener('pointerdown', playHandler);
     }
@@ -1673,6 +1684,7 @@
 
   function hideChatBubbles() {
     for (const b of activeBubbles) {
+      if (b.owner) b.owner.listenHold = false; // cycle 434
       if (b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el);
     }
     activeBubbles = [];
@@ -2838,13 +2850,13 @@
           const isBump = distPlayer < 2.1;
           const line = isBump ? bumpDeck.next(activeKeys) : drawPedChatLine(activeKeys);
           activeKeys.add(line.jp);
-          showSpeechBubble(p.group, line, 2.25, false);
+          showSpeechBubble(p.group, line, 2.25, false, p);
           p.chatCd = 13.0;
           p.reactTimer = isBump ? 1.4 : 0.9;
         }
 
         let px = curX, pz = curZ, pyaw = p.group.rotation.y || 0;
-        if (distPlayer > 2.2 && p.reactTimer <= 0) {
+        if (distPlayer > 2.2 && p.reactTimer <= 0 && !p.listenHold) {
           p.t += p.dir * (p.speed / segLen) * dt;
           if (p.t >= 1) {
             if (p.seg < p.pts.length - 2) { p.seg++; p.t = 0; }
@@ -2936,8 +2948,16 @@
     // Update & project active speech bubbles cleanly
     for (let i = activeBubbles.length - 1; i >= 0; i--) {
       const ab = activeBubbles[i];
-      ab.timer -= dt;
-      if (ab.timer <= 0 || !ab.target || !ab.target.parent) {
+      // Cycle 434: held bubbles never expire while the voice plays.
+      if (ab.hold) {
+        ab.holdT = (ab.holdT || 0) + dt;
+        if (ab.holdT > 20) {
+          ab.hold = false;
+          ab.timer = Math.max(ab.timer, 1.2);
+          if (ab.owner) ab.owner.listenHold = false;
+        }
+      } else ab.timer -= dt;
+      if ((ab.timer <= 0 && !ab.hold) || !ab.target || !ab.target.parent) {
         if (ab.el && ab.el.parentNode) ab.el.parentNode.removeChild(ab.el);
         activeBubbles.splice(i, 1);
         continue;

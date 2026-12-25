@@ -10874,6 +10874,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 433 Shibuya pedestrian density checked');
 }
 
+// Cycle 434: road/visitor bubble ruby + village ped listen hold.
+{
+  for (const f of ['roads-system.js', 'outskirts-system.js']) {
+    const src = readFileSync(join(root, 'game/js', f), 'utf8');
+    if (!src.includes('buildRubyText(line.jp, line.pronunciation)')) {
+      fatal.push(`${f}: cycle 434 bubble ruby missing`);
+    }
+    if (src.includes('<div class="ped-jp">${line.jp}</div>')) {
+      fatal.push(`${f}: cycle 434 plain-kanji bubble remains`);
+    }
+  }
+  for (const v of ['harajuku', 'asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo']) {
+    const src = readFileSync(join(root, 'game/js', `${v}-system.js`), 'utf8');
+    for (const token of ['entry.hold = true;', 'if (!p.listenHold) p.t +=',
+      'playVoice(line.audio || null, line.jp, release, 2)']) {
+      if (!src.includes(token)) fatal.push(`${v}-system.js: cycle 434 listen hold missing: ${token}`);
+    }
+  }
+  const props = readFileSync(join(root, 'game/js/shibuya-props.js'), 'utf8');
+  if (!props.includes('showSpeechBubble(p.group, line, 2.25, false, p);')) {
+    fatal.push('shibuya-props.js: cycle 434 listen hold owner missing');
+  }
+  console.log('cycle 434 ped bubble ruby + listen hold checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

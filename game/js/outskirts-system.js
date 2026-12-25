@@ -68,14 +68,14 @@
   // Routes were sampled against colliders, stream/pond, portals,
   // gathering nodes and monster homes; speech stays near-only.
   const VISITOR_LINES = Object.freeze([
-    { jp: 'ご神木の下は涼しいですね。', ko: '신목 아래는 시원하네요.' },
-    { jp: '池の鯉がゆっくり泳いでいます。', ko: '연못 잉어가 천천히 헤엄치고 있어요.' },
-    { jp: '竹林の音を聞くと落ち着きます。', ko: '대나무 숲 소리를 들으면 마음이 차분해져요.' },
-    { jp: '遺跡の石に苔が生えていますね。', ko: '유적 돌에 이끼가 끼어 있네요.' },
-    { jp: '橋を渡ると東屋が見えますよ。', ko: '다리를 건너면 정자가 보여요.' },
-    { jp: '東屋から森を眺めるのが好きです。', ko: '정자에서 숲을 바라보는 걸 좋아해요.' },
-    { jp: '旧街道へはこの道が近道です。', ko: '옛 가도로는 이 길이 지름길이에요.' },
-    { jp: '桜の木陰で少し休みましょう。', ko: '벚나무 그늘에서 조금 쉬어요.' }
+    { jp: 'ご神木の下は涼しいですね。', pronunciation: 'ごしんぼくのしたはすずしいですね。', ko: '신목 아래는 시원하네요.' },
+    { jp: '池の鯉がゆっくり泳いでいます。', pronunciation: 'いけのこいがゆっくりおよいでいます。', ko: '연못 잉어가 천천히 헤엄치고 있어요.' },
+    { jp: '竹林の音を聞くと落ち着きます。', pronunciation: 'ちくりんのおとをきくとおちつきます。', ko: '대나무 숲 소리를 들으면 마음이 차분해져요.' },
+    { jp: '遺跡の石に苔が生えていますね。', pronunciation: 'いせきのいしにこけがはえていますね。', ko: '유적 돌에 이끼가 끼어 있네요.' },
+    { jp: '橋を渡ると東屋が見えますよ。', pronunciation: 'はしをわたるとあずまやがみえますよ。', ko: '다리를 건너면 정자가 보여요.' },
+    { jp: '東屋から森を眺めるのが好きです。', pronunciation: 'あずまやからもりをながめるのがすきです。', ko: '정자에서 숲을 바라보는 걸 좋아해요.' },
+    { jp: '旧街道へはこの道が近道です。', pronunciation: 'きゅうかいどうへはこのみちがちかみちです。', ko: '옛 가도로는 이 길이 지름길이에요.' },
+    { jp: '桜の木陰で少し休みましょう。', pronunciation: 'さくらのこかげですこしやすみましょう。', ko: '벚나무 그늘에서 조금 쉬어요.' }
   ]);
   const VISITOR_ROUTES = Object.freeze([
     [[2.8, 46], [2.8, 20], [6.5, 14], [6.5, 2], [2.8, -6], [2.8, -42]],
@@ -100,6 +100,24 @@
     return (window.KotobaI18n && window.KotobaI18n.locale !== 'ko' && window.KotobaI18n.t)
       ? window.KotobaI18n.t(text)
       : text;
+  }
+
+  // Cycle 434: road/visitor bubbles get the same ruby yomigana as
+  // village ped bubbles (buildRubyHtml with the line reading, kanji
+  // annotation fallback), instead of plain kanji text.
+  function escHtml434(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+  function buildRubyText(text, reading) {
+    const S = window.KotobaStudy;
+    const showPitch = !!(S && S.profile && S.profile.pitchAccentOn);
+    if (S && S.buildRubyHtml && reading) return S.buildRubyHtml(text, reading, showPitch);
+    if (S && S.annotateKanjiHtml) return S.annotateKanjiHtml(text, showPitch);
+    return reading
+      ? `<ruby>${escHtml434(text)}<rt>${escHtml434(reading)}</rt></ruby>`
+      : escHtml434(text);
   }
 
   // Pure polyline pose (same contract as roads): clamped distance,
@@ -225,7 +243,7 @@
         }
         if (d < 13 && projectToScreen) {
           const line = VISITOR_LINES[v.lineIdx % VISITOR_LINES.length];
-          const html = `<div class="ped-jp">${line.jp}</div><div class="ped-ko">${tr(line.ko)}</div>`;
+          const html = `<div class="ped-jp">${buildRubyText(line.jp, line.pronunciation)}</div><div class="ped-ko">${tr(line.ko)}</div>`;
           if (v.bubbleEl.innerHTML !== html) v.bubbleEl.innerHTML = html;
           const sp = projectToScreen(new THREE.Vector3(v.x, 2.5, v.z));
           if (sp && sp.visible) {
