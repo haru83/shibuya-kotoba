@@ -3718,7 +3718,22 @@
         mounts: [{ x: 20, z: -34, scale: 1.2, rotY: 0.4 }, { x: -20, z: -34, scale: 1.2, rotY: 2.2 }, { x: 22, z: 14, scale: 1.1, rotY: 1.1 },
           { x: 54, z: -31, scale: 1.2, rotY: 1.7 }, { x: 38.5, z: 36, scale: 1.1, rotY: 2.9 }] },
       { file: 'pf_spirit-lantern', src: 'spirit-lantern-8d1bfc', bytes: 96612, tris: 732, prims: 7, r: 0.5,
-        mounts: [{ x: 9.2, z: -29.5, scale: 1, rotY: 0 }, { x: 46.3, z: 30.6, scale: 1, rotY: 0.6 }] }
+        mounts: [{ x: 9.2, z: -29.5, scale: 1, rotY: 0 }, { x: 46.3, z: 30.6, scale: 1, rotY: 0.6 }] },
+      // Cycle 447: Okinawa was the emptier of Okinawa/Sapporo (7 mounts,
+      // 2 unique GLBs vs 9 mounts / 4 GLBs; 116/150 draws). Seven mounts
+      // of already-credited GLBs dress the Tsuboya lane edges, kiln
+      // plaza, beach promenade and both connectors, clear of the
+      // stroller lanes (x 38.6/41.2/43.6), connector routes
+      // (z 25.8/-15.4), promenade route (z -32.5), stalls, planters,
+      // trees, kiln and giant shisa.
+      { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+        mounts: [{ x: 36.4, z: -24, scale: 1, rotY: Math.PI / 2 }, { x: 45.9, z: 16, scale: 1, rotY: -Math.PI / 2 }] },
+      { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
+        mounts: [{ x: 40.5, z: 34.5, scale: 1, rotY: 0.4 }, { x: 48.5, z: -34.6, scale: 1, rotY: 1.9 }] },
+      { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
+        mounts: [{ x: 24, z: 28.6, scale: 1, rotY: Math.PI }] },
+      { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
+        mounts: [{ x: 24, z: -19.2, scale: 1, rotY: 0 }, { x: 36.4, z: 21.5, scale: 1, rotY: 0 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {

@@ -83,3 +83,9 @@ bench x2 (lane west edge), cherry tree x1 (bridge plaza).
 Cycle 446 Harajuku Cat Street placement (existing credited GLBs reused):
 park bench x1 (lane west edge), cherry tree x1 (lane east edge).
 8 mounts total in Harajuku; 12 expected primitive draws.
+
+Cycle 447 Okinawa Tsuboya placement (existing credited GLBs reused):
+park bench x2 (lane west/east edges), cafe table x2 (kiln plaza /
+beach promenade), vending machine x1 (south connector), street
+lamp x2 (north connector / lane west edge).
+14 mounts total in Okinawa; 34 expected primitive draws.
