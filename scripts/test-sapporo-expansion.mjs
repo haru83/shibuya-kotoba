@@ -272,7 +272,7 @@ const near = (pts, x, z, r = 2.5) => pts.some((p) => Math.hypot(p.x - x, p.z - z
 const { pts, stats } = zonePoints(Sp);
 assert.ok(stats.approxDrawCalls <= 150, `draw calls ${stats.approxDrawCalls} <= 150`);
 assert.equal(stats.npcCount, 17, '17 NPCs incl. quote 2');
-assert.equal(stats.pedCount, 31, '31 pedestrians incl. Nijo 6 + approach 4 + Tanukikoji 6 + edge 6');
+assert.equal(stats.pedCount, 37, '37 pedestrians incl. Nijo 6 + approach 4 + Tanukikoji 6 + edge 12');
 // District content exists across the new street, not just at its mouth
 for (const [x, z] of [[44.8, 26], [37.2, 19], [44.6, 9], [37.4, -5], [44.8, -26], [38, -33], [41, 38.8]]) {
   assert.ok(near(pts, x, z, 3), `nijo prop instance near (${x},${z})`);

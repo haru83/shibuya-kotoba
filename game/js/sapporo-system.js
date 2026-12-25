@@ -4061,7 +4061,16 @@
       { ax: -55.2, az: 39, bx: -55.2, bz: 29, outfit: 0xf59e0b, hair: 0x1f1924, speed: 1.14 },
       { ax: -44.5, az: 39.8, bx: -37.5, bz: 39.8, outfit: 0x14b8a6, hair: 0x3b271c, speed: 1.12 },
       { ax: 54.8, az: -20, bx: 54.8, bz: 20, outfit: 0x818cf8, hair: 0x27272a, speed: 1.18 },
-      { ax: -54.8, az: 20, bx: -54.8, bz: -20, outfit: 0xec4899, hair: 0x1e293b, speed: 1.18 }
+      { ax: -54.8, az: 20, bx: -54.8, bz: -20, outfit: 0xec4899, hair: 0x1e293b, speed: 1.18 },
+      // Cycle 539 (G2/G3): Sapporo fewest village peds (31). North/south
+      // aprons and both mid side streets were 9-16m from nearest route;
+      // lanes clear clock tower, ramen row, tram car and central shops.
+      { ax: 16, az: 42, bx: 32, bz: 42, outfit: 0x0284c7, hair: 0x1c1917, speed: 1.14 },
+      { ax: -32, az: 42, bx: -16, bz: 42, outfit: 0xe11d48, hair: 0x292524, speed: 1.14 },
+      { ax: 24, az: -6, bx: 24, bz: 16, outfit: 0xf59e0b, hair: 0x1f1924, speed: 1.16 },
+      { ax: -24.8, az: 16, bx: -24.8, bz: -6, outfit: 0x14b8a6, hair: 0x3b271c, speed: 1.16 },
+      { ax: 32, az: -35, bx: 16, bz: -35, outfit: 0x818cf8, hair: 0x27272a, speed: 1.12 },
+      { ax: -16, az: -35, bx: -32, bz: -35, outfit: 0xec4899, hair: 0x1e293b, speed: 1.12 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

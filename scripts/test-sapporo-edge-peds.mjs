@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Cycle 532 (G2/G3): Sapporo edge pedestrians. Sapporo fewest village
-// pedestrians (25): crab plaza east edge, Tanukikoji plaza west edge
-// and both shop-row back alleys were 4-10m+ from a route.
+// Cycle 532+539 (G2/G3): Sapporo edge pedestrians. Cycle 532: crab/
+// Tanukikoji plaza edges + back alleys. Cycle 539: north/south aprons
+// and both mid side streets were 9-16m from a route (31 peds, fewest).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'game', 'js', 'sapporo-system.js'), 'utf8');
 const routes = [...src.matchAll(/\{\s*ax:\s*(-?[\d.]+),\s*az:\s*(-?[\d.]+),\s*bx:\s*(-?[\d.]+),\s*bz:\s*(-?[\d.]+),/g)]
   .map((m) => ({ ax: +m[1], az: +m[2], bx: +m[3], bz: +m[4] }));
-assert.equal(routes.length, 31, '31 sapporo pedestrians incl. cycle 532 edge lanes 6');
+assert.equal(routes.length, 37, '37 sapporo pedestrians incl. cycle 532+539 edge lanes 12');
 
 const distSeg = (x, z, r) => {
   const dx = r.bx - r.ax, dz = r.bz - r.az, L = dx * dx + dz * dz;
@@ -28,6 +28,12 @@ for (const [name, x, z, max] of [
   ['tanukikoji plaza far edge', -41, 39.5, 4],
   ['nijo back alley', 54, 0, 4],
   ['tanukikoji back alley', -54, 0, 4],
+  ['north-east apron', 24, 42, 4],
+  ['north-west apron', -24, 42, 4],
+  ['east mid street', 24, 5, 4],
+  ['west mid street', -24, 5, 4],
+  ['south-east apron', 24, -35, 4],
+  ['south-west apron', -24, -35, 4],
 ]) {
   const d = nearest(x, z);
   assert.ok(d <= max, `${name} ped coverage ${d.toFixed(1)}m <= ${max}m`);
@@ -35,11 +41,9 @@ for (const [name, x, z, max] of [
 
 // New lanes clear fixed colliders/props (sampled along each segment).
 const obstacles = [
-  [54, 37.8, 1.0, 'crab lamp'], [54, 32.2, 1.0, 'crab lamp south'],
-  [41, 38.8, 0.9, 'crab bench'], [39, 37, 1.4, 'crab pine'],
-  [-54, 37.8, 1.0, 'tanuki lamp'], [-54, 32.2, 1.0, 'tanuki lamp south'],
-  [-41, 38.8, 0.9, 'tanuki bench'], [-39, 37, 1.4, 'tanuki pine'],
-  [54, -33, 1.4, 'viewpoint pine'],
+  [14.5, 28.5, 3.4, 'shiba sculpture'], [-14.5, 28.5, 3.4, 'castle sculpture'],
+  [15.5, -16.5, 3.4, 'swan sculpture'], [-15.5, -16.5, 3.4, 'owl sculpture'],
+  [24, -21, 1.0, 'polyfork lamp'],
 ];
 for (const r of routes.slice(-6)) {
   for (let t = 0; t <= 1.001; t += 0.02) {
@@ -48,12 +52,12 @@ for (const r of routes.slice(-6)) {
       assert.ok(Math.hypot(x - ox, z - oz) >= clear,
         `lane (${r.ax},${r.az})->(${r.bx},${r.bz}) clears ${label}`);
     }
-    // Crab/Tanuki sculpture boxes, east/west shop rows.
-    assert.ok(!(x >= 47.0 && x <= 53.0 && z >= 32.5 && z <= 37.5), 'lane clears crab box');
-    assert.ok(!(x >= -53.0 && x <= -47.0 && z >= 32.5 && z <= 37.5), 'lane clears tanuki box');
-    assert.ok(!(x >= 46 && x <= 52.4 && z >= -29.3 && z <= 29.3), 'lane clears east shops');
-    assert.ok(!(x >= -52.4 && x <= -46 && z >= -29.3 && z <= 29.3), 'lane clears west shops');
+    // Clock tower, ramen row, tram car/shelter, central shop rows.
+    assert.ok(!(x >= -23.4 && x <= -15.6 && z >= -1.0 && z <= 9.0), 'lane clears clock tower');
+    assert.ok(!(x >= -29.4 && x <= -26.2 && z >= 10.9 && z <= 24.7), 'lane clears ramen row');
+    assert.ok(!(x >= 26.1 && x <= 34.5 && z >= -14.35 && z <= -10.0), 'lane clears tram');
+    assert.ok(!(Math.abs(x) >= 6.4 && Math.abs(x) <= 13.5 && z >= -11.8 && z <= 21.8), 'lane clears central shops');
     assert.ok(x >= -56 && x <= 56 && z >= -40 && z <= 50, 'lane inside play bounds');
   }
 }
-console.log('test-sapporo-edge-peds: PASS (31 peds, plaza edges + back alleys covered)');
+console.log('test-sapporo-edge-peds: PASS (37 peds, plaza edges + back alleys + aprons + mid streets covered)');
