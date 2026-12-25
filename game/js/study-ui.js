@@ -6877,7 +6877,8 @@
             const Rpg = window.KotobaRpg;
             const res = Rpg.buyRamenBuff(shop.id);
             if (res.ok) {
-              Sound.levelUp();
+              // Cycle 467: meal-buff celebration queues for dialog close.
+              window.dispatchEvent(new CustomEvent('kotoba:meal-buff', { detail: res.meal || {} }));
               if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(999, 999);
               if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
               toast(res.msg);

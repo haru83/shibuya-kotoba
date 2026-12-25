@@ -4851,6 +4851,72 @@
     }
     spawnItemCraftedVfx(plan);
   });
+  /*MEAL-BUFF-VFX-CORE-START*/
+  function mealBuffVfxPlan(detail) {
+    const d = detail || {};
+    const price = Math.floor(Number(d.price) || 0);
+    const atk = Math.floor(Number(d.atkPct) || 0);
+    if (price < 1 || atk < 1) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const grand = price >= 2000;
+    return {
+      show: true, price, atkPct: atk, grand, count: 1,
+      color: grand ? '#e9b44c' : '#ff9f43',
+      circleSize: grand ? 5.6 : 4.6,
+      roseSize: grand ? 1.7 : 1.4,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*MEAL-BUFF-VFX-CORE-END*/
+  // Cycle 467: shop meal buffs (ramen/crepe/ningyoyaki etc. full
+  // heal + 5-min ATK/drop buff) were toast + levelUp blip inside the
+  // shop dialog, unlike crafting/gear moments. Warm orange circle +
+  // rose, premium meals (\u00a52,000+) grand gold + arrow rain, slurp
+  // applause, haptic, floating label; queued until dialog close and
+  // repeated meals aggregate to the grandest.
+  let pendingMealBuffVfx = null;
+  function spawnMealBuffVfx(plan) {
+    spawnMomentVfx(plan, 'meal-buff');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'meal-buff-' + i), i * 380);
+    }
+    if (Sound.mealBuff) Sound.mealBuff(plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '\uc644\uc2dd! \ubc84\ud504 \ud68d\ub4dd!', 'crit');
+  }
+  function flushMealBuffVfx() {
+    if (!pendingMealBuffVfx) return;
+    const queued = pendingMealBuffVfx;
+    pendingMealBuffVfx = null;
+    spawnMealBuffVfx(queued);
+  }
+  window.addEventListener('kotoba:meal-buff', (e) => {
+    const plan = mealBuffVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      if (pendingMealBuffVfx) {
+        plan.count += pendingMealBuffVfx.count;
+        if (pendingMealBuffVfx.grand && !plan.grand) {
+          const count = plan.count;
+          Object.assign(plan, pendingMealBuffVfx, { count });
+        }
+      }
+      pendingMealBuffVfx = plan;
+      if (dlg && !dlg.__mealBuffVfxHook) {
+        dlg.__mealBuffVfxHook = true;
+        dlg.addEventListener('close', flushMealBuffVfx);
+      }
+      return;
+    }
+    spawnMealBuffVfx(plan);
+  });
   /*ARENA-CLEAR-VFX-CORE-START*/
   function arenaClearVfxPlan(detail) {
     const d = detail || {};

@@ -783,7 +783,7 @@
     window.KotobaStudy.saveProfile();
     const buffNote = applyBuff(svc.buffName, svc.atkPct, svc.dropPct, svc.durationSec).note;
     const prefix = svc.msgPrefix || '一蘭 라멘 완식!';
-    return { ok: true, fullHeal: true, msg: `${prefix} HP 100% 회복 + 5분간 공격 +${svc.atkPct}% · 드롭 +${svc.dropPct}%!${buffNote}` };
+    return { ok: true, fullHeal: true, meal: { shopId: sessShopId, price: svc.price, atkPct: svc.atkPct, dropPct: svc.dropPct, buffName: svc.buffName }, msg: `${prefix} HP 100% 회복 + 5분간 공격 +${svc.atkPct}% · 드롭 +${svc.dropPct}%!${buffNote}` };
   }
 
   function getWeapon(weaponId) {

@@ -1079,6 +1079,33 @@
     [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*MEAL-BUFF-CORE-START*/
+  function mealBuffPlan(grand) {
+    return grand
+      ? { slurps: 4, notes: 9, claps: 20, durationMs: 1500, grand: true }
+      : { slurps: 3, notes: 7, claps: 12, durationMs: 1150, grand: false };
+  }
+  /*MEAL-BUFF-CORE-END*/
+  // Cycle 467: meal-buff celebration. Noodle slurps + warm arpeggio
+  // + crowd applause, grand for premium meals. No asset.
+  function mealBuffSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = mealBuffPlan(grand);
+    for (let i = 0; i < plan.slurps; i++) {
+      noiseBurst(i * 130, 1600 + i * 300, 0.12, 70);
+      setTimeout(() => tone(392 + i * 98, 784 + i * 98, 0.16, 'sine', 0.09), i * 130);
+    }
+    const scale = [587, 740, 880, 1175, 1480, 1760, 2349, 2960, 3520];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 300 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 360 + (plan.durationMs - 480) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [587, 880, 1175, 1760].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*ARENA-CLEAR-CORE-START*/
   function arenaClearPlan(grand) {
     return grand
@@ -1403,6 +1430,8 @@
     gearAcquired: gearAcquiredSound,
     _itemCraftedPlan: itemCraftedPlan,
     itemCrafted: itemCraftedSound,
+    _mealBuffPlan: mealBuffPlan,
+    mealBuff: mealBuffSound,
     _arenaClearPlan: arenaClearPlan,
     arenaClear: arenaClearSound,
     _bossDefeatPlan: bossDefeatPlan,
