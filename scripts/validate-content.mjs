@@ -1891,6 +1891,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 502 grammar/idiom/bookmark rows checked');
 }
 
+// Cycle 503 (user feedback, UI overhaul stage 13): level-test guide
+// folded, settings/stats compact rows with current value on the row.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['setting-row-wrap', 'settingSummary',
+    "settingSummary('target', '목표 JLPT 난이도'",
+    "settingSummary('moon', '복습 일정 미루기'",
+    'quest-row setting-row', 'btn-phone-leveltest',
+    'jlpt-opt', 'retention-opt', 'newlimit-opt', 'sessionsize-opt',
+    'easyday-opt', 'postpone-opt']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 503 setting rows missing: ${token}`);
+  }
+  for (const gone of ["<strong>${ico('target')} 목표 JLPT 난이도</strong>",
+    '<div class="phone-card">\n        <strong>${ico(\'chart\')} 내 시부야 학습 통계</strong>' ]) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 503 text card must stay removed: ${gone}`);
+  }
+  console.log('cycle 503 setting rows checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

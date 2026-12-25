@@ -4847,66 +4847,93 @@
         <p class="card-ex completion-guide-summary">전체 완성도 ${g.overallPct}% (${g.done.toLocaleString()}/${g.total.toLocaleString()}) · 완성한 분류 ${g.completeCount}/${g.categoryCount}${g.nearest ? ` · 가장 가까운 완성은 ${Study.escapeHtml(g.nearest.label)} (${g.nearest.remaining}개 남음)` : ' · 모든 분류 완성!'}</p>
         ${rows}`;
     })();
+    // Cycle 503 (UI overhaul stage 13): settings as compact tap
+    // rows with the current value on the row; controls and the
+    // explanation live in the fold.
+    const retentionVal = Study.normalizeFsrsRetention
+      ? Study.normalizeFsrsRetention(p.fsrsRetention) : 0.9;
+    const newLimitVal = Study.normalizeNewCardDailyLimit
+      ? Study.normalizeNewCardDailyLimit(p.newCardDailyLimit) : 10;
+    const sessionVal = Study.normalizeReviewSessionSize
+      ? Study.normalizeReviewSessionSize(p.reviewSessionSize) : 10;
+    const easyDays = Study.normalizeEasyWeekdays
+      ? Study.normalizeEasyWeekdays(p.easyWeekdays) : [];
+    const easyLabel = !easyDays.length ? '없음'
+      : easyDays.length <= 2
+        ? easyDays.map((d) => ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'][d]).join('·')
+        : `${easyDays.length}개`;
+    const settingSummary = (icon, title, value) => `<summary class="quest-row setting-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico(icon)} ${title}</strong></span><span class="mini-tag">${value}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>`;
     phoneBody.innerHTML = `
      <div class="test-stack">
       <div class="phone-card">
         <strong>${ico('bolt')} 1분 일본어 실전 감각 테스트</strong>
-        <p class="card-ex" style="margin:6px 0 10px">경어·헷갈리는 문법·관용구·주제 단어 10문제로 내 실력을 진단하고 시부야 난이도를 맞춤 설정합니다.</p>
         ${lt ? `<div class="lt-saved-badge">최근 결과: ${Study.escapeHtml(lt.rank)} (${lt.score}/${lt.total})</div>` : ''}
-        ${guideHtml}
-        <p class="card-ex lt-guide-reward">${rewardNote}</p>
         <button type="button" id="btn-phone-leveltest" class="btn-primary-sm" style="margin-top:8px">${ico('bolt')} 지금 테스트 시작${guide && guide.fullLeft <= 0 ? ' (감쇠 보상 +5 XP)' : ''}</button>
+        <details class="deck-head-details"><summary>자세히</summary><div class="card-ex" style="margin:6px 0 10px">경어·헷갈리는 문법·관용구·주제 단어 10문제로 내 실력을 진단하고 시부야 난이도를 맞춤 설정합니다.</div>${guideHtml}<p class="card-ex lt-guide-reward">${rewardNote}</p></details>
       </div>
 
-      <div class="phone-card">
-        <strong>${ico('target')} 목표 JLPT 난이도</strong>
+      <details class="setting-row-wrap">
+        ${settingSummary('target', '목표 JLPT 난이도', `${p.jlptLevel}`)}
+        <div class="forge-row-detail">
         <div class="jlpt-select-row">
           ${['N5', 'N4', 'N3', 'N2'].map((lv) => `<button type="button" class="tool-pill-btn jlpt-opt ${p.jlptLevel === lv ? 'active' : ''}" data-lv="${lv}">${lv}</button>`).join('')}
         </div>
-      </div>
+        </div>
+      </details>
 
-      <div class="phone-card">
-        <strong>${ico('repeat')} 목표 기억률</strong>
+      <details class="setting-row-wrap">
+        ${settingSummary('repeat', '목표 기억률', `${Math.round(retentionVal * 100)}%`)}
+        <div class="forge-row-detail">
         <div class="jlpt-select-row">
           ${[[0.85, '85% 여유'], [0.9, '90% 기본'], [0.95, '95% 꼼꼼']].map(([v, label]) => `<button type="button" class="tool-pill-btn retention-opt ${(Study.normalizeFsrsRetention ? Study.normalizeFsrsRetention(p.fsrsRetention) : 0.9) === v ? 'active' : ''}" data-retention="${v}" aria-pressed="${(Study.normalizeFsrsRetention ? Study.normalizeFsrsRetention(p.fsrsRetention) : 0.9) === v}">${label}</button>`).join('')}
         </div>
         <p class="card-ex" style="margin:6px 0 0">복습할 때 기억나길 바라는 비율이에요. 높일수록 간격이 짧아져 자주 만나고, 낮추면 간격이 길어져 복습량이 줄어요. 이미 잡힌 예정일은 바뀌지 않고 다음 복습부터 반영돼요.</p>
-      </div>
+        </div>
+      </details>
 
-      <div class="phone-card">
-        <strong>${ico('star')} 하루 신규 단어</strong>
+      <details class="setting-row-wrap">
+        ${settingSummary('star', '하루 신규 단어', `${newLimitVal}개`)}
+        <div class="forge-row-detail">
         <div class="jlpt-select-row">
           ${[[5, '5개 여유'], [10, '10개 기본'], [20, '20개 집중']].map(([v, label]) => `<button type="button" class="tool-pill-btn newlimit-opt ${(Study.normalizeNewCardDailyLimit ? Study.normalizeNewCardDailyLimit(p.newCardDailyLimit) : 10) === v ? 'active' : ''}" data-newlimit="${v}" aria-pressed="${(Study.normalizeNewCardDailyLimit ? Study.normalizeNewCardDailyLimit(p.newCardDailyLimit) : 10) === v}">${label}</button>`).join('')}
         </div>
         <p class="card-ex" style="margin:6px 0 0">대기 중인 새 단어가 하루에 복습 덱으로 들어오는 최대 개수예요. 늘리면 오늘 바로 더 들어오고, 줄여도 이미 들어온 단어는 그대로예요. 다음 주 복습이 몰려 있으면 자동으로 천천히 들어와요.</p>
-      </div>
+        </div>
+      </details>
 
-      <div class="phone-card">
-        <strong>${ico('repeat')} 복습 세션 크기</strong>
+      <details class="setting-row-wrap">
+        ${settingSummary('repeat', '복습 세션 크기', `${sessionVal}개`)}
+        <div class="forge-row-detail">
         <div class="jlpt-select-row">
           ${[[5, '5개 가볍게'], [10, '10개 기본'], [20, '20개 집중']].map(([v, label]) => `<button type="button" class="tool-pill-btn sessionsize-opt ${(Study.normalizeReviewSessionSize ? Study.normalizeReviewSessionSize(p.reviewSessionSize) : 10) === v ? 'active' : ''}" data-sessionsize="${v}" aria-pressed="${(Study.normalizeReviewSessionSize ? Study.normalizeReviewSessionSize(p.reviewSessionSize) : 10) === v}">${label}</button>`).join('')}
         </div>
         <p class="card-ex" style="margin:6px 0 0">한 번의 복습 세션에서 만나는 카드 수예요. 짧게 자주 하고 싶으면 5개, 쌓인 복습을 한 번에 줄이고 싶으면 20개가 좋아요. 다음 세션부터 반영돼요.</p>
-      </div>
+        </div>
+      </details>
 
-      <div class="phone-card">
-        <strong>${ico('moon')} 쉬는 요일</strong>
+      <details class="setting-row-wrap">
+        ${settingSummary('moon', '쉬는 요일', `${easyLabel}`)}
+        <div class="forge-row-detail">
         <div class="jlpt-select-row">
           ${['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'].map((label, d) => `<button type="button" class="tool-pill-btn easyday-opt ${(Study.normalizeEasyWeekdays ? Study.normalizeEasyWeekdays(p.easyWeekdays) : []).includes(d) ? 'active' : ''}" data-easyday="${d}" aria-pressed="${(Study.normalizeEasyWeekdays ? Study.normalizeEasyWeekdays(p.easyWeekdays) : []).includes(d)}">${label}</button>`).join('')}
         </div>
         <p class="card-ex" style="margin:6px 0 0">쉬는 요일을 골라두면 새 복습 예정일이 가능한 한 그 요일을 피해 잡혀요. 이미 잡힌 예정일은 바뀌지 않고 다음 복습부터 반영돼요.</p>
-      </div>
+        </div>
+      </details>
 
-      <div class="phone-card">
-        <strong>${ico('moon')} 복습 일정 미루기</strong>
+      <details class="setting-row-wrap"${postponeArmed.days && postponeArmed.until > Date.now() ? ' open' : ''}>
+        ${settingSummary('moon', '복습 일정 미루기', `${(Study.getPostponePreview ? Study.getPostponePreview(1).count : 0)}장`)}
+        <div class="forge-row-detail">
         <div class="jlpt-select-row">
           ${[1, 3, 7].map((d) => `<button type="button" class="tool-pill-btn postpone-opt" data-postpone="${d}">${postponeArmed.days === d && postponeArmed.until > Date.now() ? `정말 +${d}일 미룰까요?` : `+${d}일 미루기`}</button>`).join('')}
         </div>
         <p class="card-ex" style="margin:6px 0 0">여행이나 바쁜 주에 쉬어도 복귀 날 예정 복습이 한꺼번에 쌓이지 않게, 예정 카드 ${(Study.getPostponePreview ? Study.getPostponePreview(1).count : 0)}장의 예정일을 통째로 뒤로 옮겨요. 학습 단계 카드와 대기 중인 새 단어는 그대로고, 간격 자체는 바뀌지 않아요. 두 번 눌러야 실행돼요.</p>
-      </div>
+        </div>
+      </details>
 
-      <div class="phone-card">
-        <strong>${ico('chart')} 내 시부야 학습 통계</strong>
+      <details class="setting-row-wrap">
+        <summary class="quest-row setting-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('chart')} 내 시부야 학습 통계</strong><span>연속 학습 ${p.streakDays}일</span></span><span class="mini-tag">${p.xp} XP</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="forge-row-detail">
         <div class="stats-grid">
           <div><span>누적 XP</span><strong>${p.xp}</strong></div>
           <div><span>연속 학습</span><strong>${ico('flame')} ${p.streakDays}일</strong></div>
@@ -4918,7 +4945,8 @@
           <div><span>완료 관용구</span><strong>${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div>
         </div>
         ${completionHtml}
-      </div>
+        </div>
+      </details>
      </div>
     `;
 
