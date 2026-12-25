@@ -4083,6 +4083,7 @@ window.KotobaLocales.en = {
 "온보딩 3/3 · 모지바케 베기": "Onboarding 3/3 · Slash the Mojibake",
 "온보딩 NPC 대화": "Onboarding NPC Chat",
 "온보딩 완료! 단어 수집·대화·전투를 익혔어요. 이제 첫 퀘스트로!": "Onboarding complete! You've learned word collecting, conversation, and battle. Now for your first Quest!",
+"복습 세션 완료!": "Review session complete!",
 "온보딩 첫 단어": "Onboarding first word",
 "온천": "hot spring",
 "온천 & 료칸": "Onsen & Ryokan",

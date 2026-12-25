@@ -10831,6 +10831,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 422 road ped density checked');
 }
 
+// Cycle 423: review-session completion celebration VFX + sound.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['function reviewSessionCompleteVfxPlan(detail)', 'function spawnReviewSessionCompleteVfx(plan)', 'function flushReviewSessionVfx()']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 423 review session missing: ${token}`);
+  }
+  for (const token of ['function reviewSessionCompleteSound(done, goal, grand)', 'reviewSessionComplete: reviewSessionCompleteSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 423 review session missing: ${token}`);
+  }
+  if (!study.includes("kotoba:review-session-complete")) fatal.push('study-ui.js: cycle 423 dispatch missing');
+  console.log('cycle 423 review session checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

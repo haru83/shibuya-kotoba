@@ -1011,6 +1011,9 @@
     };
     reviewFlipped = false;
     reviewCardState = null;
+    // Cycle 423: starting another session cancels any queued
+    // completion celebration from the previous one.
+    window.dispatchEvent(new CustomEvent('kotoba:review-session-cancel'));
     return reviewSession;
   }
   let onEncounterCloseCb = null;
@@ -2766,6 +2769,9 @@
       delete reviewSession.submitted[lr.word];
       reviewSession.queue.unshift(lr.word);
       reviewSession.complete = false;
+      // Cycle 423: undoing the final rating cancels the queued
+      // completion celebration before the phone closes.
+      window.dispatchEvent(new CustomEvent('kotoba:review-session-cancel'));
       reviewFlipped = false;
       reviewCardState = null;
       Sound.ui();
@@ -3184,6 +3190,17 @@
           if (!reviewSession.queue.length) {
             reviewSession.complete = true;
             Sound.levelUp();
+            // Cycle 423: review-session completion celebration.
+            // The phone modal covers the world, so game.js queues
+            // VFX + applause and plays it at the player on close.
+            window.dispatchEvent(new CustomEvent('kotoba:review-session-complete', {
+              detail: {
+                done: reviewSession.done,
+                goal: reviewSession.goal,
+                ahead: !!reviewSession.ahead,
+                remainingDue: Study.getDueReviewCount ? Study.getDueReviewCount() : 0
+              }
+            }));
             // Cycle 16: finishing a review session grows the pet bond
             // (+5, once per session — the bondAwarded flag is the cap).
             if (!reviewSession.bondAwarded && Study.addPetBond) {

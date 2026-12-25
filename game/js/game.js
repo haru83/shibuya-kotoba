@@ -4468,6 +4468,66 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
       '온보딩 완료!', 'crit');
   }
+  /*REVIEW-SESSION-COMPLETE-VFX-CORE-START*/
+  function reviewSessionCompleteVfxPlan(detail) {
+    const d = detail || {};
+    const done = Math.max(0, Math.floor(Number(d.done) || 0));
+    const goal = Math.max(0, Math.floor(Number(d.goal) || 0));
+    if (!goal || done < goal) return { show: false, arrowRain: false, bursts: 0 };
+    const remainingDue = Math.max(0, Math.floor(Number(d.remainingDue) || 0));
+    const grand = remainingDue === 0 || goal >= 20;
+    return {
+      show: true, done, goal, ahead: !!d.ahead, remainingDue, grand,
+      color: grand ? '#e9b44c' : (d.ahead ? '#2ec4b6' : '#4dabf7'),
+      circleSize: grand ? 5.2 : 4.4,
+      roseSize: grand ? 1.6 : 1.3,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*REVIEW-SESSION-COMPLETE-VFX-CORE-END*/
+  // Cycle 423: FSRS review-session completion was a phone card +
+  // levelUp blip only, unlike daily-words/quest/chest moments.
+  // Queue while the phone/dialog covers the world; play gold (all
+  // due cleared or 20-card session) or blue/teal circle + rose,
+  // applause, haptic and floating label at the player on close.
+  let pendingReviewSessionVfx = null;
+  function spawnReviewSessionCompleteVfx(plan) {
+    spawnMomentVfx(plan, 'review-session-complete');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'review-session-complete-' + i), i * 380);
+    }
+    if (Sound.reviewSessionComplete) Sound.reviewSessionComplete(plan.done, plan.goal, plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '복습 세션 완료!', 'crit');
+  }
+  function flushReviewSessionVfx() {
+    if (!pendingReviewSessionVfx) return;
+    const queued = pendingReviewSessionVfx;
+    pendingReviewSessionVfx = null;
+    spawnReviewSessionCompleteVfx(queued);
+  }
+  window.addEventListener('kotoba:review-session-cancel', () => {
+    pendingReviewSessionVfx = null;
+  });
+  window.addEventListener('kotoba:review-session-complete', (e) => {
+    const plan = reviewSessionCompleteVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingReviewSessionVfx = plan;
+      if (dlg && !dlg.__reviewSessionVfxHook) {
+        dlg.__reviewSessionVfxHook = true;
+        dlg.addEventListener('close', flushReviewSessionVfx);
+      }
+      return;
+    }
+    spawnReviewSessionCompleteVfx(plan);
+  });
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -8179,6 +8239,7 @@
     flushMenuCompleteVfx();
     flushQuestCompleteVfx();
     flushDungeonRewardVfx();
+    flushReviewSessionVfx();
   }
 
   function openPhone(tab) {

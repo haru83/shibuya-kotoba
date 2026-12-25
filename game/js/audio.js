@@ -912,6 +912,32 @@
     [659, 784, 1046, 1318].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*REVIEW-SESSION-COMPLETE-CORE-START*/
+  function reviewSessionCompletePlan(done, goal, grand) {
+    const g = Math.max(0, Math.floor(Number(goal) || 0));
+    const isGrand = !!grand || g >= 20;
+    return isGrand
+      ? { notes: 9, claps: 20, durationMs: 1450, grand: true }
+      : { notes: 7, claps: 12, durationMs: 1050, grand: false };
+  }
+  /*REVIEW-SESSION-COMPLETE-CORE-END*/
+  // Cycle 423: review-session completion applause. Bright study
+  // arpeggio + crowd claps, bigger when all due cards are cleared
+  // or the session was 20 cards. No asset; respects enabled/hidden.
+  function reviewSessionCompleteSound(done, goal, grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = reviewSessionCompletePlan(done, goal, grand);
+    const scale = [659, 784, 988, 1175, 1568, 1976, 2349, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.13), i * 75);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 110 + (plan.durationMs - 220) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -959,6 +985,8 @@
     roomClear: roomClearSound,
     _onboardingCompletePlan: onboardingCompletePlan,
     onboardingComplete: onboardingCompleteSound,
+    _reviewSessionCompletePlan: reviewSessionCompletePlan,
+    reviewSessionComplete: reviewSessionCompleteSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
