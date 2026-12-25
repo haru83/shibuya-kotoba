@@ -275,7 +275,7 @@ const near = (pts, x, z, r = 2.5) => pts.some((p) => Math.hypot(p.x - x, p.z - z
 
 // [zone, module, draw calls (cycle 366: +1 pedestrian arm pool), edge spots]
 const cases = [
-  ['harajuku', Hj, 117, [[-19, 38], [19, 38], [-23, 37], [22, 37]]],
+  ['harajuku', Hj, 133, [[-19, 38], [19, 38], [-23, 37], [22, 37]]],
   ['asakusa', As, 120, [[-14, 8], [-14, -22], [-14, 18], [-14, -14], [-19, 44], [20, 45]]],
   ['kyoto', Ky, 94, [[-19, 44], [18, 44], [21, -28], [21, -40]]],
   ['osaka', Os, 70, [[-22, 38], [22, 38], [-23, 28], [-23, 2]]],

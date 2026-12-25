@@ -12,10 +12,10 @@
   const THREE = window.THREE;
   const Toon = window.KotobaToon;
 
-  const WORLD_HALF_X = 36;
+  const WORLD_HALF_X = 62; // cycle 370: Cat Street east expansion
   const WORLD_HALF_Z = 68;
   const PLAY_MIN_X = -26;
-  const PLAY_MAX_X = 24;
+  const PLAY_MAX_X = 54; // cycle 370
   const PLAY_MIN_Z = -60;
   const PLAY_MAX_Z = 42;
 
@@ -980,6 +980,90 @@
           explanation: '「〜ていただけますか」는 정중한 부탁 표현으로, 카페나 상점에서 추천을 물을 때 가장 자연스럽습니다.'
         }
       ]
+    },
+    hj_lesson_vintage: {
+      id: 'hj_lesson_vintage',
+      completionKind: 'zoneLessons',
+      title: '캣스트리트 빈티지숍: 시착 허락 구하기',
+      category: 'shopping',
+      level: 1,
+      audioFiles: [
+        'assets/audio/harajuku/hj_lesson_vintage_t1.mp3',
+        'assets/audio/harajuku/hj_lesson_vintage_t2.mp3',
+        'assets/audio/harajuku/hj_lesson_vintage_t3.mp3'
+      ],
+      dialogue: [
+        { speaker: '빈티지숍 직원', text: 'いらっしゃいませ。キャットストリートの古着屋です。', pronunciation: 'いらっしゃいませ。キャットストリートのふるぎやです。', translation: '어서 오세요. 캣스트리트의 빈티지 옷 가게입니다.' },
+        { speaker: '손님', text: 'このジャケット、試着してもよろしいですか？', pronunciation: 'このジャケット、しちゃくしてもよろしいですか？', translation: '이 재킷, 입어 봐도 될까요?' },
+        { speaker: '빈티지숍 직원', text: 'どうぞ。試着室は奥にございます。', pronunciation: 'どうぞ。しちゃくしつはおくにございます。', translation: '그러세요. 피팅룸은 안쪽에 있습니다.' }
+      ],
+      grammarPoints: [
+        { rule: '試着してもよろしいですか', explanation: '「試着する」는 옷을 입어 본다는 뜻이고, 「〜てもよろしいですか」는 정중하게 허락을 구하는 표현입니다.' }
+      ],
+      vocab: [
+        { word: '古着', reading: 'ふるぎ', meaning: '빈티지 옷, 헌옷' },
+        { word: '試着', reading: 'しちゃく', meaning: '시착, 입어 보기' },
+        { word: '奥', reading: 'おく', meaning: '안쪽' }
+      ],
+      quiz: [
+        { question: '가게에서 옷을 입어 봐도 되는지 정중하게 묻는 말은?', options: ['試着してもよろしいですか', '着るね', 'マジで着たい', '試着ちょうだい'], answer: '試着してもよろしいですか', explanation: '「試着してもよろしいですか」가 정중한 시착 허락 표현입니다.' }
+      ]
+    },
+    hj_lesson_catcafe: {
+      id: 'hj_lesson_catcafe',
+      completionKind: 'zoneLessons',
+      title: '캣스트리트 고양이 카페: 주의 사항 듣기',
+      category: 'hospitality',
+      level: 1,
+      audioFiles: [
+        'assets/audio/harajuku/hj_lesson_catcafe_t1.mp3',
+        'assets/audio/harajuku/hj_lesson_catcafe_t2.mp3',
+        'assets/audio/harajuku/hj_lesson_catcafe_t3.mp3'
+      ],
+      dialogue: [
+        { speaker: '고양이 카페 직원', text: 'ようこそ。猫を抱っこする前に、手を洗ってください。', pronunciation: 'ようこそ。ねこをだっこするまえに、てをあらってください。', translation: '어서 오세요. 고양이를 안기 전에 손을 씻어 주세요.' },
+        { speaker: '손님', text: '分かりました。写真を撮ってもいいですか？', pronunciation: 'わかりました。しゃしんをとってもいいですか？', translation: '알겠습니다. 사진을 찍어도 되나요?' },
+        { speaker: '고양이 카페 직원', text: 'はい、フラッシュなしでお願いします。', pronunciation: 'はい、フラッシュなしでおねがいします。', translation: '네, 플래시 없이 부탁드립니다.' }
+      ],
+      grammarPoints: [
+        { rule: '〜する前に', explanation: '「抱っこする前に」처럼 어떤 행동을 하기 전을 나타낼 때는 동사 기본형 뒤에 「前に」를 붙입니다.' }
+      ],
+      vocab: [
+        { word: '抱っこ', reading: 'だっこ', meaning: '안기, 안아 주기' },
+        { word: '洗う', reading: 'あらう', meaning: '씻다' },
+        { word: 'なし', reading: 'なし', meaning: '없이, 없음' }
+      ],
+      quiz: [
+        { question: '「猫を抱っこする前に手を洗ってください」의 뜻은?', options: ['고양이를 안기 전에 손을 씻어 주세요', '고양이를 씻겨 주세요', '손을 안아 주세요', '고양이 사진을 찍어 주세요'], answer: '고양이를 안기 전에 손을 씻어 주세요', explanation: '「〜する前に」는 하기 전이라는 뜻입니다.' }
+      ]
+    },
+    hj_lesson_nekomata: {
+      id: 'hj_lesson_nekomata',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 캣스트리트의 네코마타',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/harajuku/hj_lesson_nekomata_t1.mp3',
+        'assets/audio/harajuku/hj_lesson_nekomata_t2.mp3',
+        'assets/audio/harajuku/hj_lesson_nekomata_t3.mp3'
+      ],
+      dialogue: [
+        { speaker: '네코마타', text: 'にゃあ。キャットストリートは私の縄張りだよ。', pronunciation: 'にゃあ。キャットストリートはわたしのなわばりだよ。', translation: '냐아. 캣스트리트는 내 영역이야.' },
+        { speaker: '여행객', text: '通ってもいい？言葉を教えてくれたら嬉しいな。', pronunciation: 'とおってもいい？ことばをおしえてくれたらうれしいな。', translation: '지나가도 돼? 단어를 가르쳐 주면 기쁘겠어.' },
+        { speaker: '네코마타', text: 'いいよ。「路地」は細い道のことだにゃ。', pronunciation: 'いいよ。「ろじ」はほそいみちのことだにゃ。', translation: '좋아. 「路地」는 좁은 골목이라는 뜻이다냥.' }
+      ],
+      grammarPoints: [
+        { rule: '路地 (ろじ)', explanation: '「路地」는 건물 사이의 좁은 골목길을 뜻합니다. 캣스트리트 같은 뒷골목 거리를 말할 때 씁니다.' }
+      ],
+      vocab: [
+        { word: '路地', reading: 'ろじ', meaning: '골목' },
+        { word: '縄張り', reading: 'なわばり', meaning: '영역, 세력권' },
+        { word: '細い', reading: 'ほそい', meaning: '좁다, 가늘다' }
+      ],
+      quiz: [
+        { question: '좁은 골목을 뜻하는 단어는?', options: ['路地', '大通り', '広場', '橋'], answer: '路地', explanation: '「路地(ろじ)」는 좁은 골목입니다.' }
+      ]
     }
   };
 
@@ -1069,6 +1153,42 @@
       type: 'keigo',
       refId: 'shrine-visit',
       speakerMap: { '토끼': '참배객', '신사 직원 곰': '무녀' }
+    },
+    {
+      id: 'hj_vintage_clerk',
+      grade: 'C',
+      name: '모모',
+      role: '빈티지숍 직원',
+      titleKo: '캣스트리트 빈티지숍 · 시착 허락',
+      x: 37.8, z: 8.0, yaw: Math.PI / 2,
+      outfit: 0xb45309, hair: 0x292524, hat: 'beret',
+      type: 'zone_custom',
+      refId: 'hj_lesson_vintage',
+      customLesson: CUSTOM_LESSONS.hj_lesson_vintage
+    },
+    {
+      id: 'hj_catcafe_staff',
+      grade: 'C',
+      name: '유키',
+      role: '고양이 카페 직원',
+      titleKo: '캣스트리트 고양이 카페 · 주의 사항',
+      x: 46.2, z: -6.0, yaw: -Math.PI / 2,
+      outfit: 0xf9a8d4, hair: 0x7c4a2d, hat: 'cap',
+      type: 'zone_custom',
+      refId: 'hj_lesson_catcafe',
+      customLesson: CUSTOM_LESSONS.hj_lesson_catcafe
+    },
+    {
+      id: 'hj_nekomata',
+      grade: 'C',
+      name: '네코마타',
+      role: '네코마타',
+      titleKo: '캣스트리트 몬스터 · 단어 대결',
+      x: 42.0, z: -24.0, yaw: 0,
+      outfit: 0x334155, hair: 0x111827, hat: null,
+      type: 'zone_custom',
+      refId: 'hj_lesson_nekomata',
+      customLesson: CUSTOM_LESSONS.hj_lesson_nekomata
     }
   ];
 
@@ -3717,6 +3837,33 @@
     ctx.fillRect(toX(1.2), toZ(-46.0), 4.8 * scX, 5.0 * scZ);
     ctx.fillRect(toX(2.0), toZ(-52.2), 5.2 * scX, 5.2 * scZ);
 
+
+    // 7. Cycle 370: Cat Street (キャットストリート) east expansion —
+    // back-street lane x 38..46 from the south promenade to the north
+    // gap behind the Omotesando flagships, with two side plazas.
+    ctx.fillStyle = '#e8e2da';
+    ctx.fillRect(toX(24), toZ(34), 30 * scX, 10 * scZ); // south connector
+    ctx.fillStyle = '#f3e9ee';
+    ctx.fillRect(toX(38), toZ(-32), 8 * scX, 72 * scZ); // Cat Street lane
+    ctx.fillStyle = '#e5a4bd';
+    ctx.fillRect(toX(38), toZ(-32), 0.7 * scX, 72 * scZ);
+    ctx.fillRect(toX(45.3), toZ(-32), 0.7 * scX, 72 * scZ);
+    let catRow = 0;
+    for (let wz = -31; wz < 39; wz += 1.8) {
+      const y0 = toZ(wz);
+      for (let wx = 39.2; wx < 45; wx += 1.9) {
+        const h = ((catRow * 13 + Math.floor(wx * 3)) % 4);
+        ctx.fillStyle = h === 0 ? '#f6dfe9' : (h === 1 ? '#e9e4f2' : (h === 2 ? '#dff2ec' : '#f8eef2'));
+        ctx.fillRect(toX(wx + (catRow % 2) * 0.45), y0 + 0.5, 1.75 * scX, Math.max(1.5, 1.6 * scZ) - 1);
+      }
+      catRow++;
+    }
+    ctx.fillStyle = '#efe7dd';
+    ctx.fillRect(toX(24), toZ(-34), 30 * scX, 8 * scZ); // north connector
+    ctx.fillStyle = '#d8d5cf';
+    ctx.fillRect(toX(46), toZ(-32), 8 * scX, 72 * scZ); // east shopfront apron
+    ctx.fillRect(toX(30), toZ(-32), 8 * scX, 72 * scZ); // west shopfront apron
+
     minimapCanvas = c;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -5070,6 +5217,159 @@
     addBuiltMesh(group, steelFlagB, new THREE.MeshToonMaterial({ color: 0x2b3340, gradientMap: grad }));
   }
 
+
+  // Cycle 370 (user feedback): Harajuku was far smaller than Shibuya
+  // (playable x -26..24). Cat Street east expansion: a back-street
+  // district behind the Omotesando flagships (lane x 38..46,
+  // z -32..40), entered from the south promenade and the north gap.
+  // Pastel shopfront rows both sides, cafe terraces, lamps, benches,
+  // planters and street trees — merged builders + instancing keep
+  // the added draw calls in single digits per pool.
+  function buildCatStreet(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallPink = createGeoBuilder();
+    const wallMint = createGeoBuilder();
+    const wallButter = createGeoBuilder();
+    const wallLav = createGeoBuilder();
+    const trimB = createGeoBuilder();
+    const whiteB = createGeoBuilder();
+    const glassB = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const walls = [wallPink, wallMint, wallButter, wallLav];
+
+    // Shopfront rows: west row faces east (+x), east row faces west.
+    const rows = [];
+    for (let i = 0; i < 7; i++) rows.push({ x: 34.5, z: 30 - i * 10, face: 1, h: 6.2 + (i % 3) * 0.9 });
+    for (let i = 0; i < 7; i++) rows.push({ x: 49.5, z: 25 - i * 10, face: -1, h: 6.6 + ((i + 1) % 3) * 0.8 });
+    rows.forEach((r, idx) => {
+      const wb = walls[idx % walls.length];
+      const frontX = r.x + r.face * 3.4;
+      wb.box(r.x, r.h * 0.5, r.z, 6.8, r.h, 9.2);
+      trimB.box(r.x, r.h + 0.22, r.z, 7.0, 0.44, 9.4);
+      whiteB.box(frontX + r.face * 0.05, 3.4, r.z, 0.16, 0.2, 9.0);
+      // Ground-floor display glass + door
+      glassB.box(frontX + r.face * 0.06, 1.5, r.z - 1.6, 0.12, 2.7, 4.6);
+      darkB.box(frontX + r.face * 0.06, 1.35, r.z + 2.2, 0.12, 2.7, 1.5);
+      // Awning
+      trimB.box(frontX + r.face * 0.75, 3.05, r.z - 1.2, 1.6, 0.12, 6.4, 0, 0, r.face * -0.22);
+      // Upper windows
+      for (const wy of [4.6, 6.0]) {
+        if (wy > r.h - 0.8) continue;
+        for (const wz of [-2.8, 0, 2.8]) {
+          glassB.box(frontX + r.face * 0.06, wy, r.z + wz, 0.12, 1.1, 1.5);
+          whiteB.box(frontX + r.face * 0.03, wy - 0.62, r.z + wz, 0.1, 0.12, 1.7);
+        }
+      }
+      boxColliders.push({ minX: r.x - 3.4, maxX: r.x + 3.4, minZ: r.z - 4.6, maxZ: r.z + 4.6 });
+    });
+
+    // Cafe terraces + benches + planters along the lane
+    const terraceSpots = [[37.2, 18], [46.8, 12], [37.2, -2], [46.8, -14], [37.2, -20], [46.8, 28]];
+    for (const [tx, tz] of terraceSpots) {
+      whiteB.cyl(tx, 0.72, tz, 0.85, 0.85, 0.08, 12);
+      darkB.cyl(tx, 0.36, tz, 0.07, 0.07, 0.72, 6);
+      trimB.cyl(tx, 2.15, tz, 0.12, 1.55, 0.5, 10);
+      darkB.cyl(tx, 1.35, tz, 0.05, 0.05, 1.7, 6);
+      for (const a of [0.6, 2.7, 4.8]) {
+        const cx = tx + Math.cos(a) * 1.25, cz = tz + Math.sin(a) * 1.25;
+        whiteB.box(cx, 0.46, cz, 0.46, 0.08, 0.46);
+        darkB.box(cx, 0.23, cz, 0.4, 0.46, 0.4);
+      }
+      colliders.push({ x: tx, z: tz, r: 0.95 });
+    }
+    const benchSpots = [[38.6, 24], [45.4, 2], [38.6, -12], [45.4, -24], [42, 37.5]];
+    for (const [bx, bz] of benchSpots) {
+      const along = bx === 42;
+      whiteB.box(bx, 0.48, bz, along ? 2.2 : 0.55, 0.1, along ? 0.55 : 2.2);
+      whiteB.box(bx + (along ? 0 : (bx < 42 ? -0.28 : 0.28)), 0.85, bz + (along ? 0.28 : 0),
+        along ? 2.2 : 0.1, 0.65, along ? 0.1 : 2.2);
+      darkB.box(bx, 0.24, bz, along ? 1.9 : 0.45, 0.48, along ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 8; i++) { planterSpots.push([38.4, 32 - i * 9]); planterSpots.push([45.6, 27 - i * 9]); }
+    for (const [px, pz] of planterSpots) {
+      trimB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    addBuiltMesh(group, wallPink, new THREE.MeshToonMaterial({ color: 0xffdfe9, gradientMap: grad }));
+    addBuiltMesh(group, wallMint, new THREE.MeshToonMaterial({ color: 0xdff7ee, gradientMap: grad }));
+    addBuiltMesh(group, wallButter, new THREE.MeshToonMaterial({ color: 0xfef3c7, gradientMap: grad }));
+    addBuiltMesh(group, wallLav, new THREE.MeshToonMaterial({ color: 0xede9fe, gradientMap: grad }));
+    addBuiltMesh(group, trimB, new THREE.MeshToonMaterial({ color: 0xff8fab, gradientMap: grad }));
+    addBuiltMesh(group, whiteB, new THREE.MeshToonMaterial({ color: 0xfffdf7, gradientMap: grad }));
+    addBuiltMesh(group, glassB, new THREE.MeshBasicMaterial({ color: 0xbfe8f5 }));
+    addBuiltMesh(group, darkB, new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: grad }));
+    addBuiltMesh(group, greenB, new THREE.MeshToonMaterial({ color: 0x52b788, gradientMap: grad }));
+
+    // Street trees + lamps (instanced)
+    const treeSpots = [];
+    for (let i = 0; i < 6; i++) { treeSpots.push([38.2, 28 - i * 11]); treeSpots.push([45.8, 22 - i * 11]); }
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.4, 0, 0.16, 0.24, 2.8, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 3.9, 0, 1.7, 1.25, 1.7, 9, 6);
+    canopyB.ellipsoid(0.9, 3.3, 0.4, 1.0, 0.8, 1.0, 7, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x6b5c52, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0x6ea55e, gradientMap: grad }), treeSpots.length);
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: tx, z: tz, r: 0.55 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    const lampSpots = [];
+    for (let i = 0; i < 7; i++) { lampSpots.push([38.8, 33 - i * 10]); lampSpots.push([45.2, 28 - i * 10]); }
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.9, 0, 0.06, 0.08, 3.8, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x475569, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfff2c4 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.position.set(lx, 0, lz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 3.95, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.35 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Shop signs for the three lesson spots + street name arch sign
+    const signs = [
+      { x: 38.05, z: 8, ry: Math.PI / 2, title: '古着屋モモ', sub: 'VINTAGE · キャットストリート', bg: '#fff7ed', fg: '#9a3412' },
+      { x: 45.95, z: -6, ry: -Math.PI / 2, title: '猫カフェゆき', sub: 'CAT CAFE', bg: '#fdf2f8', fg: '#be185d' },
+      { x: 42, z: 35.5, ry: 0, title: 'キャットストリート', sub: 'CAT STREET · 裏原宿', bg: '#ecfdf5', fg: '#047857' }
+    ];
+    for (const sg of signs) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(sg.title, sg.sub, sg.bg, sg.fg, '#ff8fab'), side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 3.9, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
   // Shared NPC, cosplay pedestrian & manga reader geometry cache
   let CHAR_GEO = null;
   function getCharGeo() {
@@ -5334,7 +5634,14 @@
       { ax: -9.2, az: -39, bx: -1.6, bz: -39, outfit: 0xfde047, hair: 0x4b3621, speed: 1.1 },
       { ax: 0.4, az: 24, bx: 0.4, bz: -19, outfit: 0x8ee3c8, hair: 0x7c4a2d, speed: 1.45 },
       // Cycle 348 (G3 edge life): Omotesando west sidewalk stroller (x=16.4, clear of keyaki row x=15.6)
-      { ax: 16.4, az: 26, bx: 16.4, bz: -18, outfit: 0xf59e0b, hair: 0x292524, speed: 1.28 }
+      { ax: 16.4, az: 26, bx: 16.4, bz: -18, outfit: 0xf59e0b, hair: 0x292524, speed: 1.28 },
+      // Cycle 370: Cat Street strollers (east expansion)
+      { ax: 40.2, az: 36, bx: 40.2, bz: -28, outfit: 0xf472b6, hair: 0x292524, speed: 1.32 },
+      { ax: 43.8, az: -27, bx: 43.8, bz: 35, outfit: 0x38bdf8, hair: 0x5c3a21, speed: 1.4 },
+      { ax: 41.6, az: 20, bx: 41.6, bz: -14, outfit: 0xa78bfa, hair: 0x111827, speed: 1.25 },
+      { ax: 44.6, az: 30, bx: 44.6, bz: -20, outfit: 0xfacc15, hair: 0x7c4a2d, speed: 1.36 },
+      { ax: 26, az: 38.5, bx: 46, bz: 38.5, outfit: 0x34d399, hair: 0x2d2424, speed: 1.3 },
+      { ax: 46, az: -30.5, bx: 26, bz: -30.5, outfit: 0xfb7185, hair: 0x4b3621, speed: 1.28 }
     ];
     const nP = routes.length; // 11
     const legMat = Toon.toonMat(0x475569);
@@ -5694,6 +6001,7 @@
     buildAlleyShops(group, grad);
     buildAlleyFurniture(group, grad);
     buildOmotesandoBoulevard(group, grad);
+    buildCatStreet(group, grad); // cycle 370 east expansion
 
     // 3. Drifting pastel blossom petals & forest sun-motes (90 particles <= 110 budget)
     const pCount = 90;

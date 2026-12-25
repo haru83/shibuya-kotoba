@@ -1618,6 +1618,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 368 harbour/snow edge life checked');
 }
 
+
+// Cycle 370 (user feedback): Harajuku Cat Street east expansion.
+{
+  const hj = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  for (const token of ['PLAY_MAX_X = 54', 'buildCatStreet(group, grad)',
+    'hj_lesson_vintage', 'hj_lesson_catcafe', 'hj_lesson_nekomata',
+    'キャットストリート']) {
+    if (!hj.includes(token)) fatal.push(`harajuku-system.js: cycle 370 expansion missing: ${token}`);
+  }
+  console.log('cycle 370 harajuku expansion checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {
@@ -7764,8 +7776,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!Hj || !Hj.getMetadata) throw new Error('ShibuyaHarajuku.getMetadata missing');
     const meta = Hj.getMetadata();
 
-    if (meta.npcs.length < 6 || meta.npcs.length > 8) {
-      fatal.push(`harajuku-system.js: Phase 1 expected 6-8 NPCs, got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 10) {
+      fatal.push(`harajuku-system.js: expected 10 NPCs (cycle 370 Cat Street), got ${meta.npcs.length}`);
     }
     const bCount = meta.npcs.filter((n) => n.grade === 'B').length;
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
@@ -7923,8 +7935,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         }
       }
     }
-    if (hjAudioTotal !== 42) {
-      fatal.push(`harajuku-system.js: expected 42 Harajuku voice lines (14 ped + 4 bump + 12 lesson turns + 6 cosplay + 6 manga), got ${hjAudioTotal}`);
+    if (hjAudioTotal !== 51) {
+      fatal.push(`harajuku-system.js: expected 51 Harajuku voice lines (14 ped + 4 bump + 21 lesson turns + 6 cosplay + 6 manga), got ${hjAudioTotal}`);
     }
     console.log(`harajuku voices: ${hjAudioLinked}/${hjAudioTotal} audio links checked (${hjAudioLinked - hjMissingFiles.length}/${hjAudioTotal} MP3s on disk)`);
   } catch (e) {
