@@ -584,5 +584,59 @@ for (const roadId of Roads.ROAD_IDS) {
 }
 
 
+// Cycle 369: G2/G3 Asakusa riverside edge life — the last road without
+// pedRoutes. Peds now reach both gate plazas, the west sakura edge and
+// the east waterside lane; gate lanterns/benches/trees reuse existing
+// instanced pools, so draw calls must not grow.
+{
+  const sampleRoute = (route) => {
+    const total = Roads.pedestrianRoutePose(route, 0, 1).total;
+    const pts = [];
+    for (let d = 0; d <= total; d += 0.5) pts.push(Roads.pedestrianRoutePose(route, d, 1));
+    pts.push(Roads.pedestrianRoutePose(route, total, 1));
+    return pts;
+  };
+  const routes = Roads.ROAD_LIFE.road_asakusa.pedRoutes;
+  assert.equal(routes.length, 6, 'asakusa road defines 6 ped routes');
+  assert.equal(roadStats.road_asakusa.pedRouteCount, 6);
+  assert.ok(roadStats.road_asakusa.approxDrawCalls <= 52,
+    `asakusa road draw calls (${roadStats.road_asakusa.approxDrawCalls}) unchanged by edge fill`);
+  const pts = routes.flatMap(sampleRoute);
+  for (const pt of pts) {
+    assert.ok(pt.x >= -16 && pt.x <= 13.5 && pt.z >= -56 && pt.z <= 56,
+      `asakusa ped in bounds (${pt.x},${pt.z})`);
+    // East of the promenade centre is the waterside lane; never enter
+    // the embankment/railing strip (x>=12.2) even with +-0.4 sway.
+    assert.ok(pt.x <= 10.6, `asakusa ped clear of embankment (${pt.x},${pt.z})`);
+  }
+  assert.ok(pts.some((pt) => pt.z <= -46), 'route reaches north gate plaza');
+  assert.ok(pts.some((pt) => pt.z >= 46), 'route reaches south gate plaza');
+  assert.ok(pts.some((pt) => pt.x <= -6 && pt.z < -30), 'route walks NW sakura edge');
+  assert.ok(pts.some((pt) => pt.x <= -6 && pt.z > 10), 'route walks SW sakura edge');
+  assert.ok(pts.some((pt) => pt.x >= 9.5 && pt.z < -30), 'route walks NE waterside lane');
+  assert.ok(pts.some((pt) => pt.x >= 9.5 && pt.z > 30), 'route walks SE waterside lane');
+
+  const grp = new MockObj();
+  Roads.enter(grp, fxLayer, { zoneId: 'road_asakusa', from: 'outskirts' });
+  const peds = Roads.getLifeChars().filter((c) => c.isPed);
+  assert.equal(peds.length, 6, 'asakusa road ped count');
+  const before = peds.map((p) => ({ x: p.x, z: p.z }));
+  const maxTravel = peds.map(() => 0);
+  for (let step = 0; step < 120; step++) {
+    Roads.update(0.1, step * 0.1, { x: 0, z: 40 }, { x: 1, z: 40 },
+      () => ({ visible: true, x: 100, y: 100 }));
+    peds.forEach((p, i) => {
+      maxTravel[i] = Math.max(maxTravel[i], Math.hypot(p.x - before[i].x, p.z - before[i].z));
+      assert.ok(p.x <= 11.0 && p.x >= -16 && Math.abs(p.z) <= 56,
+        `live asakusa ped on promenade (${p.x},${p.z})`);
+    });
+  }
+  peds.forEach((p, i) => {
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z), `asakusa ped ${i} finite`);
+    assert.ok(maxTravel[i] > 3, `asakusa ped ${i} travelled`);
+  });
+  Roads.clear(grp);
+}
+
 console.log('test-roads: PASS');
 console.log('road scene stats:', JSON.stringify(roadStats));

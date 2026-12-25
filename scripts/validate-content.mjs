@@ -1618,6 +1618,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 368 harbour/snow edge life checked');
 }
 
+// Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
+// waterside-lane ped routes, gate props in existing instanced pools).
+{
+  const roads = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+  for (const token of ['Cycle 369 (G2/G3): the last road without pedRoutes',
+    '[[-2, 47], [-2, 12], [-2, -12], [-2, -47]]',
+    '[[9.6, -44], [9.6, -24], [9.6, 0], [9.6, 24], [9.6, 44]]',
+    'const lanternZs = [-49, -42, -28, -14, 0, 14, 28, 42, 49];',
+    'const benchZs = [-38, -22, 18, 38];']) {
+    if (!roads.includes(token)) fatal.push(`roads-system.js: cycle 369 edge life missing: ${token}`);
+  }
+  console.log('cycle 369 asakusa riverside edge life checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

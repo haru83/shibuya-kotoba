@@ -458,6 +458,9 @@
         treeSpots.push([11.6, z, 0.88, 0x74c69d]); // Riverside willows
       }
     }
+    // Cycle 369: sakura/willow corners frame both gate plazas.
+    treeSpots.push([-13.5, -50, 1.0, 0xffb7c5], [-13.5, 50, 1.0, 0xffd6e0],
+      [11.6, -50, 0.85, 0x74c69d], [11.6, 50, 0.85, 0x95d5b2]);
     const trunkInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.22, 0.34, 3.4, 7),
       new THREE.MeshToonMaterial({ color: 0x6b4a33, gradientMap: grad }),
@@ -491,7 +494,8 @@
     group.add(trunkInst, crownInst);
 
     // Instanced Traditional Vermilion Lanterns along the promenade (2 draw calls)
-    const lanternZs = [-42, -28, -14, 0, 14, 28, 42];
+    // Cycle 369: gate-plaza lanterns too (existing instanced pools).
+    const lanternZs = [-49, -42, -28, -14, 0, 14, 28, 42, 49];
     const lPostInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.08, 0.1, 2.7, 6),
       new THREE.MeshToonMaterial({ color: 0x3f2c22, gradientMap: grad }),
@@ -521,7 +525,7 @@
     group.add(lPostInst, lGlowInst);
 
     // Instanced Waterside Wooden Benches (1 draw call)
-    const benchZs = [-22, 18];
+    const benchZs = [-38, -22, 18, 38];
     const benchInst = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.95, 0.52, 2.8),
       new THREE.MeshToonMaterial({ color: 0xa46c44, gradientMap: grad }),
@@ -1488,6 +1492,20 @@
   const ROAD_LIFE = {
     road_asakusa: {
       pedLanes: [-4.2, 3.8],
+      // Cycle 369 (G2/G3): the last road without pedRoutes — peds only
+      // used centre lanes to z=+-44, leaving both gate plazas, the
+      // west sakura edge and the east red-brick waterside lane empty.
+      // Routes reach the plazas and both edges, weaving clear of the
+      // photographer/fisher NPCs, rest stall, signpost and benches
+      // (lateral sway is +-0.4, east lane stays x<=10.4).
+      pedRoutes: [
+        [[-2, 47], [-2, 12], [-2, -12], [-2, -47]],
+        [[2, -47], [2, -12], [2, 12], [2, 47]],
+        [[-6.5, -44], [-5.2, -26], [-4.9, -18], [-6.5, -4], [-6.5, 16], [-5.8, 34], [-4.5, 46]],
+        [[-4.5, 46], [-6.2, 30], [-6.5, 8], [-5.0, -10], [-4.9, -18], [-6.2, -34], [-6.5, -44]],
+        [[9.6, -44], [9.6, -24], [9.6, 0], [9.6, 24], [9.6, 44]],
+        [[10.0, 44], [10.0, 24], [10.0, 0], [10.0, -24], [10.0, -44]]
+      ],
       pedLines: [
         { jp: '桜がきれいですね。', ko: '벚꽃이 예쁘네요.' },
         { jp: '川の風が気持ちいいです。', ko: '강바람이 기분 좋아요.' },
