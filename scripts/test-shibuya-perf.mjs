@@ -284,6 +284,17 @@ assert.equal(colStats.byGroup.world, 20, `World colliders must remain 20 (got ${
 assert.equal(colStats.byGroup.shop, 49, `Shop colliders must remain 49 (got ${colStats.byGroup.shop})`);
 assert.equal(colStats.byGroup.props, 432, `Prop colliders must remain 432 (427 + 5 cycle-392 Polyfork) (got ${colStats.byGroup.props})`);
 assert.deepEqual(PropsApi.getPopulateStats().vehicles, [168, 97, 163, 120, 166, 94], 'Cycle 295 vehicle routes untouched');
+// Cycle 433 (G2/G3): 350x350m Shibuya had only 28 route pedestrians
+// outside the scramble, eight in each outer band, while ~82m villages
+// carry 17-21. The expanded quotas must actually fill from real OSM
+// routes, especially at the edges, without raising the draw budget.
+const populateStats = PropsApi.getPopulateStats();
+assert.deepEqual(populateStats.pedestriansByBand, [8, 12, 16, 16],
+  `Cycle 433 pedestrian quotas by distance band (got ${JSON.stringify(populateStats.pedestriansByBand)})`);
+assert.equal(PropsApi.getLivingStats().pedestrians, 67,
+  'Cycle 433: 15 scramble + 52 route pedestrians');
+assert.ok(populateStats.pedestrianSources.footway > 0, 'Cycle 433 footway pedestrians present');
+assert.ok(populateStats.pedestrianSources.sidewalk > 0, 'Cycle 433 sidewalk pedestrians present');
 
 // ---------------------------------------------------------------------------
 // 2. ASAKUSA -> ROAD_ASAKUSA (+ ALL 4 ROADS) REAL-THREE TRANSITION TEST

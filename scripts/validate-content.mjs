@@ -10860,6 +10860,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 424 dungeon stairs checked');
 }
 
+// Cycle 433: Shibuya pedestrian density, weighted to the outer bands.
+{
+  const map = readFileSync(join(root, 'game/js/shibuya-map.js'), 'utf8');
+  const perf = readFileSync(join(root, 'scripts/test-shibuya-perf.mjs'), 'utf8');
+  if (!map.includes('const quotas = [8, 12, 16, 16];')) {
+    fatal.push('shibuya-map.js: cycle 433 pedestrian quotas missing');
+  }
+  for (const token of ['populateStats.pedestriansByBand, [8, 12, 16, 16]',
+    'PropsApi.getLivingStats().pedestrians, 67']) {
+    if (!perf.includes(token)) fatal.push(`test-shibuya-perf.mjs: cycle 433 guard missing: ${token}`);
+  }
+  console.log('cycle 433 Shibuya pedestrian density checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

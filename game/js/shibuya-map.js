@@ -542,8 +542,14 @@
   // sidewalk routes offset from vehicular roads, quota'd per distance
   // band so the map edge has people too. Every route is a building-clear
   // run, so pedestrians never walk through walls.
+  // Cycle 433 (G2/G3 audit): Shibuya spans 350x350m, yet the old
+  // quotas put only 28 route pedestrians outside the scramble (43
+  // total), with just eight in each of the two outer bands. Villages
+  // roughly 82m wide carry 17-21 pedestrians, so Shibuya's edges read
+  // empty by comparison. Raise the outer quotas most; pedestrians are
+  // already instanced, so this adds life without another draw call.
   function planPedestrianRoutes(walkRoads, vehRoads) {
-    const quotas = [5, 7, 8, 8];
+    const quotas = [8, 12, 16, 16];
     const candidates = [[], [], [], []];
     const consider = (pts, source) => {
       for (const run of clearRuns(pts, 0.45, 'building')) {
