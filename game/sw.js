@@ -14,7 +14,7 @@
 //    later come from network or the new cache, both current. No forced reload.
 'use strict';
 
-var VERSION = 'c412';
+var VERSION = 'c413';
 var CORE_CACHE = 'kotoba-core-' + VERSION;
 // Cycle 94: runtime cache name is stable across deploys. It holds only
 // unversioned, self-refreshing entries (data JSON via SWR, models, images),

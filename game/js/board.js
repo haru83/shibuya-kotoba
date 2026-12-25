@@ -1213,6 +1213,8 @@
         }).then(function (res) {
           if (!res.ok || res.data !== true) { reasonToast(res.reason || 'error'); return; }
           post.acceptedAnswerId = answer.id;
+          window.dispatchEvent(new CustomEvent('kotoba:social-moment',
+            { detail: { kind: 'board-accept' } }));
           toast('답변을 채택했어요!');
           // Update in place: a full renderBoard() would rebuild
           // the card and close the answer list being read.

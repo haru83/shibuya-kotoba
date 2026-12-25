@@ -10464,6 +10464,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 397 reward-claim VFX checked');
 }
 
+// Cycle 398: social-moment VFX (board accept + diary share).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
+  const diary = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  for (const token of [
+    'function socialVfxPlan(detail)',
+    "window.addEventListener('kotoba:social-moment'",
+    'pendingSocialVfx = plan',
+    'flushSocialVfx();']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 398 social VFX missing: ${token}`);
+  }
+  if (!board.includes("kind: 'board-accept'")) {
+    fatal.push('board.js: cycle 398 board-accept dispatch missing');
+  }
+  if (!diary.includes("kind: 'diary-share'")) {
+    fatal.push('diary-feed.js: cycle 398 diary-share dispatch missing');
+  }
+  console.log('cycle 398 social VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

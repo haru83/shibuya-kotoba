@@ -4088,6 +4088,42 @@
     spawnRewardClaimVfx(queued);
   }
 
+  // Cycle 398: social-moment VFX. Accepting a board answer and
+  // sharing a diary to the feed were toast only, unlike every other
+  // celebration moment. Both happen inside the phone modal, so the
+  // effect queues and plays at the player on closePhone (same
+  // pattern as reward claims). Accept = green solved, share = warm
+  // pink; no arrow rain (routine social actions, not milestones).
+  function socialVfxPlan(detail) {
+    const d = detail || {};
+    if (d.kind === 'board-accept') {
+      return { show: true, kind: d.kind, color: '#51cf66',
+        circleSize: 3.8, roseSize: 1.15, arrowRain: false };
+    }
+    if (d.kind === 'diary-share') {
+      return { show: true, kind: d.kind, color: '#ff8fab',
+        circleSize: 3.6, roseSize: 1.1, arrowRain: false };
+    }
+    return { show: false, arrowRain: false };
+  }
+  let pendingSocialVfx = null;
+  function spawnSocialVfx(plan) { spawnMomentVfx(plan, 'social-moment'); }
+  window.addEventListener('kotoba:social-moment', (e) => {
+    const plan = socialVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    if (phoneModal && !phoneModal.classList.contains('hidden')) {
+      pendingSocialVfx = plan;
+      return;
+    }
+    spawnSocialVfx(plan);
+  });
+  function flushSocialVfx() {
+    if (!pendingSocialVfx) return;
+    const queued = pendingSocialVfx;
+    pendingSocialVfx = null;
+    spawnSocialVfx(queued);
+  }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7770,6 +7806,7 @@
       state.mode = (back && back !== 'phone' && back !== 'title') ? back : 'world';
     }
     flushRewardClaimVfx();
+    flushSocialVfx();
   }
 
   function openPhone(tab) {
@@ -12414,6 +12451,7 @@
     _purificationVfxPlan: purificationVfxPlan,
     _affinityVfxPlan: affinityVfxPlan,
     _rewardClaimVfxPlan: rewardClaimVfxPlan,
+    _socialVfxPlan: socialVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

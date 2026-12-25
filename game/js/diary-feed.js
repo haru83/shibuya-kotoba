@@ -1009,6 +1009,8 @@
         map[entry.id] = { diaryId: res.id, token: res.token };
         saveJson(SHARED_KEY, map);
       }
+      window.dispatchEvent(new CustomEvent('kotoba:social-moment',
+        { detail: { kind: 'diary-share' } }));
       toast('일기를 피드에 공유했어요!');
       refreshFeed();
       return res;
