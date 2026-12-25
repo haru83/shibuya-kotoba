@@ -10243,7 +10243,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 {
   const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
   for (const token of ['INDOOR_GUESTS', 'indoorGuests', 'if (!cfg.ambient)',
-    'for (const g of indoorGuests) animateIndoorNpc', 'shop_clinic: [']) {
+    'const dist = animateIndoorNpc(g, dt, time, player)', 'shop_clinic: [']) {
     if (!interior.includes(token)) fatal.push(`interior-system.js: cycle 380 indoor guests missing: ${token}`);
   }
   console.log('cycle 380 indoor ambient guests checked');
@@ -10258,6 +10258,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 381 corridor dressing missing: ${token}`);
   }
   console.log('cycle 381 dungeon corridor dressing checked');
+}
+
+// Cycle 382: G2 indoor ambient-guest speech bubbles.
+{
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  for (const token of ['INDOOR_GUEST_LINES', 'guestBubbleDecision',
+    'indoor-guest-bubble', 'shop_ryokan: [']) {
+    if (!interior.includes(token)) fatal.push(`interior-system.js: cycle 382 guest bubbles missing: ${token}`);
+  }
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  if (!css.includes('.ped-chat-bubble.indoor-guest-bubble')) {
+    fatal.push('style.css: cycle 382 indoor-guest-bubble rule missing');
+  }
+  console.log('cycle 382 indoor guest speech bubbles checked');
 }
 
 if (warn.length) {

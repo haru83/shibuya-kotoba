@@ -357,6 +357,90 @@
       { ix: -6.2, iz: 2.8, iyaw: 0.6, pose: 'sit', outfit: 0x06d6a0, hat: 'none' }
     ]
   };
+  // Cycle 382 (G2 indoor life): ambient guests added in cycle 380
+  // filled the room visually but stayed silent, unlike pedestrians
+  // outside. Each guest shop gets three short scene-appropriate
+  // lines (Japanese + Korean, English via the locale pack). Bubbles
+  // are non-interactive, have no lesson marker or voice button, and
+  // are scheduled so at most one guest speaks at a time.
+  const INDOOR_GUEST_LINES = {
+    shop_clinic: [
+      { jp: '予約の時間まで、もう少し待ちます。', ko: '예약 시간까지 조금 더 기다릴게요.' },
+      { jp: '保険証を忘れずに持ってきました。', ko: '보험증을 잊지 않고 가져왔어요.' },
+      { jp: '待合室が静かで落ち着きます。', ko: '대기실이 조용해서 마음이 놓여요.' }
+    ],
+    shop_bank: [
+      { jp: '番号が呼ばれるまで座って待ちます。', ko: '번호가 불릴 때까지 앉아서 기다릴게요.' },
+      { jp: '振り込みの手数料を確認しました。', ko: '송금 수수료를 확인했어요.' },
+      { jp: '通帳を新しくしたいです。', ko: '통장을 새로 만들고 싶어요.' }
+    ],
+    shop_pharmacy: [
+      { jp: '風邪薬は食後に飲みます。', ko: '감기약은 식후에 먹어요.' },
+      { jp: '絆創膏を一箱ください。', ko: '반창고 한 상자 주세요.' },
+      { jp: 'お薬手帳を持ってきました。', ko: '약 수첩을 가져왔어요.' }
+    ],
+    shop_station: [
+      { jp: '次の電車まで少し時間があります。', ko: '다음 전철까지 시간이 조금 있어요.' },
+      { jp: '出口はあちらですね。', ko: '출구는 저쪽이네요.' },
+      { jp: '忘れ物をしないように気をつけます。', ko: '분실물이 생기지 않게 조심할게요.' }
+    ],
+    shop_ramen: [
+      { jp: '替え玉をお願いしようかな。', ko: '면 추가를 부탁할까 봐요.' },
+      { jp: 'スープが熱くておいしいです。', ko: '국물이 뜨겁고 맛있어요.' },
+      { jp: '食券を買ってから並びました。', ko: '식권을 사고 나서 줄을 섰어요.' }
+    ],
+    shop_seibu: [
+      { jp: '贈り物に合う包みを探しています。', ko: '선물에 어울리는 포장을 찾고 있어요.' },
+      { jp: '地下の食品売り場も見てみましょう。', ko: '지하 식품 매장도 구경해 봐요.' },
+      { jp: '免税の手続きはどこですか。', ko: '면세 수속은 어디인가요?' }
+    ],
+    shop_bic: [
+      { jp: '充電器の在庫を確認しています。', ko: '충전기 재고를 확인하고 있어요.' },
+      { jp: '保証書は箱の中に入れました。', ko: '보증서는 상자 안에 넣었어요.' },
+      { jp: '新しいイヤホンを試してみたいです。', ko: '새 이어폰을 써 보고 싶어요.' }
+    ],
+    shop_cinema: [
+      { jp: '予告編が始まる前に席に着きます。', ko: '예고편이 시작하기 전에 자리에 앉을게요.' },
+      { jp: '日本語字幕つきで見られます。', ko: '일본어 자막으로 볼 수 있어요.' },
+      { jp: 'ポップコーンは塩味にしました。', ko: '팝콘은 소금 맛으로 했어요.' }
+    ],
+    shop_salon: [
+      { jp: '前髪だけ少し切ってください。', ko: '앞머리만 조금 잘라 주세요.' },
+      { jp: '次回の予約もお願いします。', ko: '다음 예약도 부탁해요.' },
+      { jp: '写真の髪型に近づけたいです。', ko: '사진 속 헤어스타일에 가깝게 하고 싶어요.' }
+    ],
+    shop_hotel: [
+      { jp: '朝食は七時からだそうです。', ko: '조식은 7시부터라고 해요.' },
+      { jp: '荷物をフロントに預けました。', ko: '짐을 프런트에 맡겼어요.' },
+      { jp: '部屋から夜景が見えるといいですね。', ko: '방에서 야경이 보이면 좋겠네요.' }
+    ],
+    shop_ryokan: [
+      { jp: '温泉に入ってから夕食にします。', ko: '온천에 들어갔다가 저녁을 먹을게요.' },
+      { jp: '浴衣のサイズがちょうどいいです。', ko: '유카타 사이즈가 딱 맞아요.' },
+      { jp: '露天風呂は星が見えるそうです。', ko: '노천탕에서는 별이 보인다고 해요.' }
+    ]
+  };
+  // Pure schedule: guests take turns in 6s slots (4.8s visible),
+  // only while the player is in the room's near half. The line
+  // rotates every full cycle so a long stay hears all three.
+  function guestBubbleDecision(opts) {
+    const o = opts || {};
+    const count = Math.max(1, o.guestCount || 1);
+    const idx = Math.max(0, Math.min(count - 1, o.guestIndex || 0));
+    const lineCount = Math.max(1, o.lineCount || 1);
+    const period = 12 + (count - 1) * 6;
+    const start = 1 + idx * 6;
+    const t = Math.max(0, o.time || 0);
+    const local = ((t - start) % period + period) % period;
+    const visible = (o.distance == null || o.distance <= 7.5) && local < 4.8;
+    const round = Math.floor(Math.max(0, t - start) / period);
+    return { visible, lineIndex: (round + idx) % lineCount, period };
+  }
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
   function npcHash(str) {
     let h = 0;
     for (let i = 0; i < (str || '').length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
@@ -1731,12 +1815,22 @@
     });
 
     // Cycle 380: ambient guests fill sparse rooms (see INDOOR_GUESTS).
+    // Cycle 382: each guest also gets a non-interactive speech bubble
+    // (see INDOOR_GUEST_LINES); it lives in the label layer and is
+    // positioned in updateInterior, one guest at a time.
     indoorGuests = (INDOOR_GUESTS[shop.id] || []).map((g, idx) => {
       const cfg = { ...g, id: `guest_${shop.id}_${idx}`, ambient: true, type: 'guest' };
       const model = buildIndoorNpcModel(cfg, false,
         pickIndoorActivity(cfg, idx + shopNpcs.length, shop.id), shop.id);
       interiorGroup.add(model.root);
-      return { ...cfg, x: cfg.ix, z: cfg.iz, phase: idx * 1.7 + 0.4, model };
+      const bubbleEl = document.createElement('div');
+      bubbleEl.className = 'ped-chat-bubble indoor-guest-bubble';
+      bubbleEl.style.display = 'none';
+      indoorLabelLayer.appendChild(bubbleEl);
+      return {
+        ...cfg, x: cfg.ix, z: cfg.iz, phase: idx * 1.7 + 0.4, model,
+        bubbleEl, bubbleLineKey: null
+      };
     });
 
     indoorLabelLayer._exitLabel = exitLabel;
@@ -1801,7 +1895,39 @@
     let nearestNpc = null;
     let bestD = 3.8;
 
-    for (const g of indoorGuests) animateIndoorNpc(g, dt, time, player);
+    // Cycle 382: guest speech bubbles — scheduled one at a time,
+    // hidden with the other labels (dialogue/combat overlays).
+    const guestLines = currentShop ? (INDOOR_GUEST_LINES[currentShop.id] || []) : [];
+    indoorGuests.forEach((g, idx) => {
+      const dist = animateIndoorNpc(g, dt, time, player);
+      if (!g.bubbleEl) return;
+      const decision = guestLines.length
+        ? guestBubbleDecision({
+          time, guestIndex: idx, guestCount: indoorGuests.length,
+          distance: dist, lineCount: guestLines.length
+        })
+        : { visible: false, lineIndex: 0 };
+      if (hideLabels || !decision.visible) {
+        g.bubbleEl.style.display = 'none';
+        return;
+      }
+      const line = guestLines[decision.lineIndex];
+      if (g.bubbleLineKey !== line.jp) {
+        g.bubbleLineKey = line.jp;
+        const Study = window.KotobaStudy;
+        const jpHtml = (Study && Study.annotateKanjiHtml)
+          ? Study.annotateKanjiHtml(line.jp, Study.profile.pitchAccentOn)
+          : escHtml(line.jp);
+        g.bubbleEl.innerHTML = `<div class="ped-bubble-row"><div class="ped-bubble-texts"><div class="ped-jp">${jpHtml}</div><div class="ped-ko">${escHtml(line.ko)}</div></div></div>`;
+      }
+      const p = projectToScreen(new THREE.Vector3(
+        g.model.root.position.x, g.model.isSeated ? 2.35 : 2.55, g.z));
+      if (p.visible) {
+        g.bubbleEl.style.display = 'flex';
+        g.bubbleEl.style.left = p.x + 'px';
+        g.bubbleEl.style.top = p.y + 'px';
+      } else g.bubbleEl.style.display = 'none';
+    });
 
     for (const n of indoorNpcs) {
       const dist = animateIndoorNpc(n, dt, time, player);
@@ -1915,6 +2041,8 @@
     getIndoorGuests: () => indoorGuests,
     pickIndoorActivity,
     INDOOR_GUESTS,
+    INDOOR_GUEST_LINES,
+    guestBubbleDecision,
     getIndoorProps: () => indoorProps,
     getIndoorSeats: () => indoorSeats,
     getIndoorColliders: () => indoorColliders,
