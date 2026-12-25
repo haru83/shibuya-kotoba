@@ -2083,6 +2083,7 @@ window.KotobaLocales.en = {
 "드롭률 +15%, 치명타 +5%": "Drop rate +15%, Critical +5%",
 "듣고 고르기": "Listen and Choose",
 "듣기": "Listening",
+"<button type=\"button\" class=\"tool-pill-btn fallback-speak\">♪ 듣기</button>": "<button type=\"button\" class=\"tool-pill-btn fallback-speak\">♪ Listen</button>",
 "들어가는 것": "entering; going in",
 "등": "back",
 "등기 우편": "registered mail",

@@ -9976,27 +9976,30 @@
         { title: '스크램블 전투 아레나 (모지바케 4체)', sub: '속성 약점을 노려 정화 · 오늘 전액 보상 4체까지', fn: () => { phoneModal.classList.add('hidden'); startCombatArena(); } },
         { title: '시부야 지하 미궁 20층 보스방', sub: '언령대마왕 격파 후 METRO OVERLORD 최종 보스전', fn: () => { phoneModal.classList.add('hidden'); openDungeonElevatorModal({ fromInside: false }); } }
       ];
+      // Cycle 514 (UI overhaul stage 24): the fallback phone
+      // renderer (study-ui not yet loaded) still used two-line
+      // travel cards and always-open word/grammar text cards
+      // with parenthetical readings. One-line pill rows now,
+      // detail in the fold / aria-label, readings as ruby.
       spots.forEach((sp) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'travel-btn';
-        b.innerHTML = `<strong>${sp.title}</strong><span>${sp.sub}</span>`;
+        b.className = 'travel-btn travel-line';
+        b.setAttribute('aria-label', sp.title + ' — ' + sp.sub);
+        b.innerHTML = `<strong>${Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(sp.title) : sp.title}</strong><span aria-hidden="true">›</span>`;
         b.addEventListener('click', () => { Sound.ui(); phoneModal.classList.add('hidden'); sp.fn(); });
         phoneBody.appendChild(b);
       });
-    } else if (tab === 'words') {
-      Data.codexWords.forEach((w) => {
-        const d = document.createElement('div');
-        d.className = 'phone-card';
-        d.innerHTML = `<div class="phone-card-head"><span class="card-jp">${w.jp}</span><span class="jlpt-tag">JLPT ${w.jlpt}</span></div><div class="card-kr">${w.kr}</div><div class="card-ex">${w.ex}</div>`;
-        d.addEventListener('click', () => { const m = /\(([^)]+)\)/.exec(w.jp || ''); Sound.speakJP(m ? m[1] : w.jp); });
-        phoneBody.appendChild(d);
-      });
     } else {
-      Data.codexGrammar.forEach((gr) => {
-        const d = document.createElement('div');
-        d.className = 'phone-card';
-        d.innerHTML = `<div class="phone-card-head"><span class="card-jp">${gr.jp}</span><span class="jlpt-tag">JLPT ${gr.jlpt}</span></div><div class="card-kr">${gr.kr}</div><div class="card-ex">${gr.ex}</div>`;
+      const items = tab === 'words' ? Data.codexWords : Data.codexGrammar;
+      items.forEach((w) => {
+        const d = document.createElement('details');
+        d.className = 'fallback-row-wrap';
+        const jpHtml = Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(w.jp) : w.jp;
+        const exHtml = Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(w.ex) : w.ex;
+        d.innerHTML = `<summary class="quest-row fallback-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${jpHtml}</strong><span>${w.kr}</span></span><span class="mini-tag">JLPT ${w.jlpt}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="forge-row-detail"><div class="card-ex">${exHtml}</div>${tab === 'words' ? '<button type="button" class="tool-pill-btn fallback-speak">♪ 듣기</button>' : ''}</div>`;
+        const speak = d.querySelector('.fallback-speak');
+        if (speak) speak.addEventListener('click', () => { const m = /\(([^)]+)\)/.exec(w.jp || ''); Sound.speakJP(m ? m[1] : w.jp); });
         phoneBody.appendChild(d);
       });
     }
