@@ -10776,6 +10776,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 418 chest applause checked');
 }
 
+// Cycle 419: golden gather celebration VFX + sound.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const audio = readFileSync(join(root, 'game/js/audio.js'), 'utf8');
+  const out = readFileSync(join(root, 'game/js/outskirts-system.js'), 'utf8');
+  for (const token of ['function goldenGatherVfxPlan(golden, qty)', 'function spawnGoldenGatherVfx(golden, qty, nx, nz)']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 419 golden gather missing: ${token}`);
+  }
+  for (const token of ['function goldenGatherSound(qty)', 'goldenGather: goldenGatherSound']) {
+    if (!audio.includes(token)) fatal.push(`audio.js: cycle 419 golden gather missing: ${token}`);
+  }
+  if (!out.includes('gatherQty, wasGolden')) fatal.push('outskirts-system.js: cycle 419 golden flag missing');
+  console.log('cycle 419 golden gather checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

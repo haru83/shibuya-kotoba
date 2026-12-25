@@ -4378,6 +4378,33 @@
       setTimeout(() => spawnMomentVfx(plan, 'dungeon-reward-' + i), i * 380);
     }
   }
+  /*GOLDEN-GATHER-VFX-CORE-START*/
+  function goldenGatherVfxPlan(golden, qty) {
+    if (!golden) return { show: false, arrowRain: false, bursts: 0 };
+    const triple = (Math.floor(Number(qty) || 1)) > 1;
+    return {
+      show: true, triple,
+      color: '#e9b44c',
+      circleSize: triple ? 5.2 : 4.2,
+      roseSize: triple ? 1.6 : 1.25,
+      arrowRain: true,
+      bursts: triple ? 3 : 2
+    };
+  }
+  /*GOLDEN-GATHER-VFX-CORE-END*/
+  // Cycle 419: golden gather node celebration (VFX + sound +
+  // haptic + gold floating text), wired to both gather paths.
+  function spawnGoldenGatherVfx(golden, qty, nx, nz) {
+    const plan = goldenGatherVfxPlan(golden, qty);
+    if (!plan.show) return;
+    spawnMomentVfx(plan, 'golden-gather');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'golden-gather-' + i), i * 380);
+    }
+    if (Sound.goldenGather) Sound.goldenGather(qty); else Sound.levelUp();
+    haptic([50, 40, 90]);
+    spawnFloatingText(new THREE.Vector3(nx, 2.6, nz), '황금 채집!', 'crit');
+  }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -9369,7 +9396,8 @@
     }
     if (it.kind === 'gather_node' && it.node && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.gatherNode(it.node, {
-        onGather: (item, nx, nz, qty) => {
+        onGather: (item, nx, nz, qty, golden) => {
+          spawnGoldenGatherVfx(golden, qty, nx, nz);
           spawnFloatingText(new THREE.Vector3(nx, 1.5, nz), `+${qty || 1} ${item.nameJa}`, 'break');
           showToast(`${qty > 1 ? '황금 채집! ' : '채집 완료! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1} (복습 덱 자동 등록)`);
           updateHudBars();
@@ -11744,7 +11772,8 @@
       updatePlayerMovement(dt);
       const outRes = window.ShibuyaOutskirts.update(dt, state.time, state.player, petPos, projectToScreen, {
         onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
-        onGather: (item, nx, nz, qty) => {
+        onGather: (item, nx, nz, qty, golden) => {
+          spawnGoldenGatherVfx(golden, qty, nx, nz);
           spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `+${qty || 1} ${item.nameJa}`, 'break');
           showToast(`${qty > 1 ? '황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1}`, 1500, {
             priority: 'normal', combat: true, kind: 'loot',

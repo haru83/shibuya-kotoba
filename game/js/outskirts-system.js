@@ -1936,11 +1936,13 @@
     const gatherQty = wasGolden && gatherMult >= 1 ? 3 : 1;
     if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, gatherQty);
     if (window.KotobaSound) {
-      window.KotobaSound.reward();
+      // Cycle 419: golden nodes get the dedicated sparkle/applause
+      // sound from game.js instead of the plain gather blip.
+      if (!wasGolden) window.KotobaSound.reward();
       if (window.KotobaSound.playItemVoice) window.KotobaSound.playItemVoice(node.itemId, 'pickup', node.item.reading || node.item.nameJa);
       else window.KotobaSound.speakJP(node.item.reading || node.item.nameJa, null, 3);
     }
-    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ, gatherQty);
+    if (callbacks && callbacks.onGather) callbacks.onGather(node.item, node.homeX, node.homeZ, gatherQty, wasGolden);
     return true;
   }
 

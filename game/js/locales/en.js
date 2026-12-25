@@ -21229,6 +21229,7 @@ window.KotobaLocales.en = {
 " · 앉아 있으면 시간이 빨리 흘러요": " · Time passes faster while sitting",
 "대상": "Target",
 "황금 채집! ": "Golden gather! ",
+"황금 채집!": "Golden gather!",
 "채집 완료! ": "Gathered! ",
 "카메라 상하 반전 ": "Invert camera Y: ",
 "저장 파일(.json)만 가져올 수 있어요": "Only save files (.json) can be imported",

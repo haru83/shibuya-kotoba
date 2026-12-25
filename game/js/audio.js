@@ -841,6 +841,29 @@
     [523, 659, 784, 1046].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.10), plan.durationMs - 250));
   }
 
+  /*GOLDEN-GATHER-CORE-START*/
+  function goldenGatherPlan(qty) {
+    const q = Math.max(1, Math.floor(Number(qty) || 1));
+    return { notes: q > 1 ? 9 : 6, claps: q > 1 ? 14 : 8, durationMs: q > 1 ? 1200 : 900 };
+  }
+  /*GOLDEN-GATHER-CORE-END*/
+  // Cycle 419: golden gather node (rare daily roll) was toast +
+  // floating text only, same reward() blip as a normal gather.
+  // Sparkle arpeggio + light applause so the rare moment reads.
+  function goldenGatherSound(qty) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = goldenGatherPlan(qty);
+    const scale = [1318, 1568, 2093, 2637, 3136, 2093, 2637, 3136, 4186];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.13), i * 70);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 120 + (plan.durationMs - 240) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1200 + Math.random() * 1500, 0.08 + 0.1 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 1046, 1318].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.09), plan.durationMs - 200));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -882,6 +905,8 @@
     _sfxToneDecision: sfxToneDecision,
     _chestApplausePlan: chestApplausePlan,
     chestOpen: chestOpenSound,
+    _goldenGatherPlan: goldenGatherPlan,
+    goldenGather: goldenGatherSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,
