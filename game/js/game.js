@@ -4799,10 +4799,11 @@
       sapporo: 15, sumida: 10, meiji: 10
     };
     const final = finalFloors[d.dungeonId] === floor;
+    const overlord = d.overlord === true;
     const repeat = d.firstToday === false;
     const grand = final && !repeat;
     return {
-      show: true, floor, final, repeat, grand,
+      show: true, floor, final, overlord, repeat, grand,
       color: grand ? '#e9b44c' : (repeat ? '#9b8ec4' : '#b388ff'),
       circleSize: grand ? 7.2 : (repeat ? 4.8 : 6.0),
       roseSize: grand ? 2.1 : (repeat ? 1.3 : 1.8),
@@ -4825,7 +4826,7 @@
     else Sound.levelUp();
     haptic(plan.grand ? [70, 40, 70, 40, 140] : (plan.repeat ? [35, 30, 60] : [55, 40, 100]));
     spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
-      plan.final ? '던전 완전 제패!' : '보스 격파!', 'crit');
+      plan.overlord ? '시부야 해방!' : (plan.final ? '던전 완전 제패!' : '보스 격파!'), 'crit');
   }
   /*QUEST-PROGRESS-VFX-CORE-START*/
   function questProgressVfxPlan(kind) {
@@ -7038,14 +7039,22 @@
   function handleBossVictory() {
     if (bossVictoryDone) return;
     bossVictoryDone = true;
-    Sound.parryOk();
     state.boss.spiralLeft = 0;
     cancelBossWindup();
+    // Cycle 437: the METRO OVERLORD chamber is the game's final
+    // boss, but victory was only a parry blip + toast, weaker than
+    // ordinary dungeon bosses (cycle 429). Reuse the grand final-
+    // boss celebration (gold circle/rose/arrow rain + fanfare
+    // applause); same-day repeats stay smaller like the reward.
+    const bossFull = !Study || !Study.claimRewardSlot
+      || Study.claimRewardSlot('boss', Study.BOSS_FULL_REWARD_PER_DAY || 1);
+    spawnBossDefeatVfx(bossDefeatVfxPlan({
+      defeated: true, dungeonId: 'shibuya', floor: 20,
+      firstToday: bossFull, overlord: true
+    }));
     if (Study) {
       // Cycle 31: same-day repeat kills decay (yen x0.4, no stamps,
       // XP x0.4, no quest progress). First clear of the day is full.
-      const bossFull = !Study.claimRewardSlot
-        || Study.claimRewardSlot('boss', Study.BOSS_FULL_REWARD_PER_DAY || 1);
       const r = bossFull
         ? Study.awardReward({ xp: 60, stamps: 4, yen: 6000, purified: 20, questType: 'HUNT' })
         : Study.awardReward({ xp: 24, yen: 2400, purified: 8 });

@@ -32,7 +32,7 @@ for (const token of ['function bossDefeatSound(grand, repeat)', 'bossDefeat: bos
 for (const token of ['function spawnBossDefeatVfx(plan)', "spawnMomentVfx(plan, 'boss-defeat')", 'spawnBossDefeatVfx(bossDefeatVfxPlan({']) {
   assert.ok(game.includes(token), `game token: ${token}`);
 }
-assert.equal((game.match(/spawnBossDefeatVfx\(bossDefeatVfxPlan/g) || []).length, 1, 'single boss funnel call');
+assert.equal((game.match(/spawnBossDefeatVfx\(bossDefeatVfxPlan/g) || []).length, 2, 'dungeon boss + overlord funnel calls (cycle 437)');
 assert.ok(!game.includes("if (def.isBoss || def.isGolden) spawnCelebrationVfx('boss')"), 'no duplicate generic boss VFX');
 assert.ok(en.includes('"보스 격파!": "Boss defeated!"'));
 assert.ok(en.includes('"던전 완전 제패!": "Dungeon conquered!"'));
