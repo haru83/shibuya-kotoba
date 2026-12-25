@@ -21861,5 +21861,14 @@ window.KotobaLocales.en = {
 "방에서 야경이 보이면 좋겠네요.": "It would be nice if we could see the night view from the room.",
 "온천에 들어갔다가 저녁을 먹을게요.": "I'll have dinner after soaking in the hot spring.",
 "유카타 사이즈가 딱 맞아요.": "The yukata size fits perfectly.",
-"노천탕에서는 별이 보인다고 해요.": "They say you can see the stars from the open-air bath."
+"노천탕에서는 별이 보인다고 해요.": "They say you can see the stars from the open-air bath.",
+"신목 아래는 시원하네요.": "It is cool beneath the sacred tree.",
+"연못 잉어가 천천히 헤엄치고 있어요.": "The koi in the pond are swimming slowly.",
+"대나무 숲 소리를 들으면 마음이 차분해져요.": "Hearing the bamboo grove calms my mind.",
+"유적 돌에 이끼가 끼어 있네요.": "Moss is growing on the ruin stones.",
+"다리를 건너면 정자가 보여요.": "Cross the bridge and you can see the pavilion.",
+"정자에서 숲을 바라보는 걸 좋아해요.": "I like looking out over the forest from the pavilion.",
+"옛 가도로는 이 길이 지름길이에요.": "This path is a shortcut to the old Kaido road.",
+"벚나무 그늘에서 조금 쉬어요.": "Let us rest a while in the cherry tree shade.",
+"방문객": "Visitors",
 };

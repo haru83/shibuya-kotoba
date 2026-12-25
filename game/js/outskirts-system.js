@@ -57,6 +57,211 @@
   let minimapCanvas = null;
   let questHighlightIds = new Set(); // cycle 8: tracked-quest gather targets
   let questBeacon = null;
+  let visitors = []; // cycle 391: instanced Yoyogi park visitors
+  let visitorInst = null;
+  let polyforkStats = { glbBytes: 0, glbDraws: 0, glbMounts: 0 };
+
+  // Cycle 391 (G2/G3 + Polyfork expansion): the 115x115m Yoyogi field
+  // was the largest playable area yet had no people and no Polyfork
+  // props. Eight visitors walk the shrine approach, camp/bamboo trail,
+  // ruins, bridges, pavilion, Kaido connector and Harajuku/pond edge.
+  // Routes were sampled against colliders, stream/pond, portals,
+  // gathering nodes and monster homes; speech stays near-only.
+  const VISITOR_LINES = Object.freeze([
+    { jp: 'ご神木の下は涼しいですね。', ko: '신목 아래는 시원하네요.' },
+    { jp: '池の鯉がゆっくり泳いでいます。', ko: '연못 잉어가 천천히 헤엄치고 있어요.' },
+    { jp: '竹林の音を聞くと落ち着きます。', ko: '대나무 숲 소리를 들으면 마음이 차분해져요.' },
+    { jp: '遺跡の石に苔が生えていますね。', ko: '유적 돌에 이끼가 끼어 있네요.' },
+    { jp: '橋を渡ると東屋が見えますよ。', ko: '다리를 건너면 정자가 보여요.' },
+    { jp: '東屋から森を眺めるのが好きです。', ko: '정자에서 숲을 바라보는 걸 좋아해요.' },
+    { jp: '旧街道へはこの道が近道です。', ko: '옛 가도로는 이 길이 지름길이에요.' },
+    { jp: '桜の木陰で少し休みましょう。', ko: '벚나무 그늘에서 조금 쉬어요.' }
+  ]);
+  const VISITOR_ROUTES = Object.freeze([
+    [[2.8, 46], [2.8, 20], [6.5, 14], [6.5, 2], [2.8, -6], [2.8, -42]],
+    [[-2.8, -42], [-2.8, -6], [-6.5, 2], [-6.5, 14], [-2.8, 20], [-2.8, 46]],
+    [[-6, 40], [-16, 37], [-21, 42], [-28, 34], [-24, 18], [-24, -6]],
+    [[-26, -6], [-31, -16], [-25, -30], [-14, -31], [-4, -40]],
+    [[8, -14], [16, -14], [23.2, -14], [34, -20], [38, -26]],
+    [[38, -26], [42, -30], [43, -21], [34, -12]],
+    [[-46, 8], [-44, 3], [-39, 3], [-35, 6], [-20, 6], [-8, 6]],
+    [[47, 10], [46.6, 19.5], [40, 25], [36, 27], [26, 26]]
+  ].map((route) => Object.freeze(route.map((pt) => Object.freeze(pt)))));
+  const POLYFORK_OUTSKIRTS_PROPS = Object.freeze([
+    { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+      mounts: [{ x: -25, z: 42, rotY: 0.6 }, { x: 20, z: -8, rotY: -0.5 }] },
+    { file: 'pf_signpost', src: 'signpost-ed3d77', bytes: 48908, tris: 404, prims: 3, r: 0.45,
+      mounts: [{ x: -7, z: 22, rotY: -0.5 }] },
+    { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
+      mounts: [{ x: 20, z: 18, scale: 1.05 }, { x: 30, z: -22, scale: 1.1, rotY: 1.1 }] }
+  ]);
+
+  function tr(text) {
+    return (window.KotobaI18n && window.KotobaI18n.locale !== 'ko' && window.KotobaI18n.t)
+      ? window.KotobaI18n.t(text)
+      : text;
+  }
+
+  // Pure polyline pose (same contract as roads): clamped distance,
+  // yaw follows travel direction and flips on the return leg.
+  function visitorRoutePose(points, dist, dir) {
+    const pts = (Array.isArray(points) && points.length >= 2)
+      ? points.filter((pt) => Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1]))
+      : [[0, 40], [0, -40]];
+    const safe = pts.length >= 2 ? pts : [[0, 40], [0, -40]];
+    let total = 0;
+    const segs = [];
+    for (let i = 1; i < safe.length; i++) {
+      const len = Math.hypot(safe[i][0] - safe[i - 1][0], safe[i][1] - safe[i - 1][1]);
+      segs.push(len);
+      total += len;
+    }
+    const d = Math.max(0, Math.min(total, Number.isFinite(dist) ? dist : 0));
+    let acc = 0;
+    for (let i = 0; i < segs.length; i++) {
+      if (d <= acc + segs[i] || i === segs.length - 1) {
+        const len = segs[i] || 1;
+        const u = Math.max(0, Math.min(1, (d - acc) / len));
+        const x = safe[i][0] + (safe[i + 1][0] - safe[i][0]) * u;
+        const z = safe[i][1] + (safe[i + 1][1] - safe[i][1]) * u;
+        const sgn = dir < 0 ? -1 : 1;
+        const yaw = Math.atan2((safe[i + 1][0] - safe[i][0]) * sgn,
+          (safe[i + 1][1] - safe[i][1]) * sgn);
+        return { x, z, yaw, total, dist: d };
+      }
+      acc += segs[i];
+    }
+    return { x: safe[0][0], z: safe[0][1], yaw: 0, total, dist: 0 };
+  }
+
+  function setVisitorPart(inst, slot, x, y, z, yaw, ox, oy, oz, rx, ry, rz, sx, sy, sz) {
+    if (!inst) return;
+    const d = new THREE.Object3D();
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    d.position.set(x + ox * cosY + oz * sinY, y + oy, z - ox * sinY + oz * cosY);
+    d.rotation.set(rx || 0, yaw + (ry || 0), rz || 0);
+    d.scale.set(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz);
+    d.updateMatrix();
+    inst.setMatrixAt(slot, d.matrix);
+  }
+
+  function buildOutskirtsVisitors(group, grad) {
+    const outfits = [0x2563eb, 0xdb2777, 0x059669, 0xd97706, 0x7c3aed, 0x0891b2, 0x65a30d, 0xdc2626];
+    const pants = [0x334155, 0x475569, 0x365314, 0x44403c, 0x312e81, 0x0c4a6e, 0x3f6212, 0x450a0a];
+    const hairs = [0x292524, 0x44403c, 0x1c1917, 0x78716c, 0x292524, 0x44403c, 0x1c1917, 0x292524];
+    visitors = VISITOR_ROUTES.map((route, i) => {
+      const total = visitorRoutePose(route, 0, 1).total;
+      const routeDist = total * ((i * 0.31 + 0.16) % 1);
+      const dir = i % 2 === 0 ? 1 : -1;
+      const start = visitorRoutePose(route, routeDist, dir);
+      return {
+        id: 'outskirts_visitor_' + i, slot: i, route, routeDist, routeTotal: total,
+        dir, speed: 1.35 + (i % 3) * 0.22, phase: i * 1.37,
+        x: start.x, z: start.z, yaw: start.yaw,
+        outfit: outfits[i], pants: pants[i], hair: hairs[i],
+        lineIdx: i % VISITOR_LINES.length, bubbleCd: 2 + i * 1.15,
+        bubbleEl: makeLabel('ped-chat-bubble outskirts-visitor-bubble', '')
+      };
+    });
+    const N = visitors.length;
+    const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
+    const skinMat = new THREE.MeshToonMaterial({ color: 0xffe1c6, gradientMap: grad });
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+    visitorInst = {
+      shadow: new THREE.InstancedMesh(new THREE.CircleGeometry(0.58, 14), shadowMat, N),
+      leg: new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.62, 0.24), whiteToon, N * 2),
+      torso: new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.78, 0.36), whiteToon, N),
+      arm: new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 0.66, 0.2), whiteToon, N * 2),
+      head: new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 12, 10), skinMat, N),
+      hair: new THREE.InstancedMesh(new THREE.SphereGeometry(0.37, 12, 8), whiteToon, N)
+    };
+    const col = new THREE.Color();
+    visitors.forEach((v, i) => {
+      col.setHex(v.pants);
+      visitorInst.leg.setColorAt(i * 2, col); visitorInst.leg.setColorAt(i * 2 + 1, col);
+      col.setHex(v.outfit);
+      visitorInst.torso.setColorAt(i, col);
+      visitorInst.arm.setColorAt(i * 2, col); visitorInst.arm.setColorAt(i * 2 + 1, col);
+      col.setHex(v.hair);
+      visitorInst.hair.setColorAt(i, col);
+    });
+    for (const key of Object.keys(visitorInst)) {
+      if (visitorInst[key].instanceColor) visitorInst[key].instanceColor.needsUpdate = true;
+      group.add(visitorInst[key]);
+    }
+    updateOutskirtsVisitors(0, 0, null, null);
+  }
+
+  function updateOutskirtsVisitors(dt, time, player, projectToScreen) {
+    if (!visitorInst) return;
+    for (const v of visitors) {
+      v.routeDist += v.dir * v.speed * dt;
+      if (v.routeDist > v.routeTotal) { v.routeDist = v.routeTotal; v.dir = -1; }
+      if (v.routeDist < 0) { v.routeDist = 0; v.dir = 1; }
+      const rp = visitorRoutePose(v.route, v.routeDist, v.dir);
+      v.x = rp.x;
+      v.z = rp.z;
+      v.yaw = rp.yaw;
+      const sw = Math.sin(time * 7 + v.phase) * 0.55;
+      const pose = Toon.pedestrianWalkPose
+        ? Toon.pedestrianWalkPose(v.slot, time, v.phase, sw)
+        : { armLx: -sw * 0.9, armLz: 0.14, armRx: sw * 0.9, armRz: -0.14, headX: 0, headY: 0, bob: 0 };
+      const y = Math.abs(Math.sin(time * 7 + v.phase)) * 0.05 + (pose.bob || 0);
+      const i = v.slot;
+      setVisitorPart(visitorInst.shadow, i, v.x, 0.03, v.z, 0, 0, 0, 0, -Math.PI / 2, 0, 0);
+      setVisitorPart(visitorInst.leg, i * 2, v.x, y, v.z, v.yaw, -0.16, 0.31, 0, sw, 0, 0);
+      setVisitorPart(visitorInst.leg, i * 2 + 1, v.x, y, v.z, v.yaw, 0.16, 0.31, 0, -sw, 0, 0);
+      setVisitorPart(visitorInst.torso, i, v.x, y, v.z, v.yaw, 0, 1.0, 0, 0, 0, 0);
+      setVisitorPart(visitorInst.arm, i * 2, v.x, y, v.z, v.yaw, -0.42, 1.05, 0, pose.armLx, 0, pose.armLz);
+      setVisitorPart(visitorInst.arm, i * 2 + 1, v.x, y, v.z, v.yaw, 0.42, 1.05, 0, pose.armRx, 0, pose.armRz);
+      setVisitorPart(visitorInst.head, i, v.x, y, v.z, v.yaw, 0, 1.72, 0, pose.headX, pose.headY, 0);
+      setVisitorPart(visitorInst.hair, i, v.x, y, v.z, v.yaw, 0, 1.86, -0.05, pose.headX, pose.headY, 0, 1, 0.72, 1);
+      if (v.bubbleEl) {
+        const d = player ? Math.hypot(player.x - v.x, player.z - v.z) : Infinity;
+        v.bubbleCd -= dt;
+        if (v.bubbleCd <= 0) {
+          v.bubbleCd = 5.5 + (v.phase % 3);
+          v.lineIdx = (v.lineIdx + 1) % VISITOR_LINES.length;
+        }
+        if (d < 13 && projectToScreen) {
+          const line = VISITOR_LINES[v.lineIdx % VISITOR_LINES.length];
+          const html = `<div class="ped-jp">${line.jp}</div><div class="ped-ko">${tr(line.ko)}</div>`;
+          if (v.bubbleEl.innerHTML !== html) v.bubbleEl.innerHTML = html;
+          const sp = projectToScreen(new THREE.Vector3(v.x, 2.5, v.z));
+          if (sp && sp.visible) {
+            v.bubbleEl.style.display = 'block';
+            v.bubbleEl.style.left = sp.x + 'px';
+            v.bubbleEl.style.top = sp.y + 'px';
+          } else v.bubbleEl.style.display = 'none';
+        } else v.bubbleEl.style.display = 'none';
+      }
+    }
+    for (const key of Object.keys(visitorInst)) {
+      if (visitorInst[key].instanceMatrix) visitorInst[key].instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  // Reuse already-credited Polyfork GLBs only: 3 unique files,
+  // 199,204 bytes, 5 mounts, 7 expected primitive draws.
+  function buildPolyforkOutskirtsProps(group) {
+    let bytes = 0, draws = 0, mounts = 0;
+    for (const def of POLYFORK_OUTSKIRTS_PROPS) {
+      bytes += def.bytes;
+      for (const m of def.mounts) {
+        draws += def.prims;
+        mounts++;
+        colliders.push({ x: m.x, z: m.z, r: def.r });
+        if (Assets && Assets.mount) {
+          Assets.mount(def.file, group, {
+            x: m.x, y: m.y || 0, z: m.z,
+            rotY: m.rotY || 0, scale: m.scale || 1
+          });
+        }
+      }
+    }
+    polyforkStats = { glbBytes: bytes, glbDraws: draws, glbMounts: mounts };
+    return polyforkStats;
+  }
 
   // Stream curve helper x(z) for cohesive water visuals, bridges, and collision
   function streamCenterX(z) {
@@ -761,6 +966,9 @@
     flameMeshes = [];
     ambientPoints = null;
     questBeacon = null;
+    visitors = [];
+    visitorInst = null;
+    polyforkStats = { glbBytes: 0, glbDraws: 0, glbMounts: 0 };
   }
 
   function enter(group, fxLayer, opts) {
@@ -1371,6 +1579,10 @@
     ];
     mobs = mobSpecs.map((ms, idx) => spawnFieldMob(group, ms.mobId, ms.x, ms.z, idx));
 
+    // Cycle 391: people + Polyfork dressing for the largest field.
+    buildPolyforkOutskirtsProps(group);
+    buildOutskirtsVisitors(group, grad);
+
     const sp = spawnFor(opts && opts.from);
     return { spawnPos: { x: sp.x, z: sp.z }, spawnYaw: sp.yaw };
   }
@@ -1801,6 +2013,14 @@
       ctx.stroke();
     }
 
+    // Cycle 391 visitors (soft blue dots)
+    ctx.fillStyle = '#7dd3fc';
+    for (const v of visitors) {
+      ctx.beginPath();
+      ctx.arc(toM(v.x), toM(v.z), 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Player arrow
     const px = toM(player.x);
     const pz = toM(player.z);
@@ -1845,6 +2065,8 @@
       }
       ambientPoints.geometry.attributes.position.needsUpdate = true;
     }
+
+    updateOutskirtsVisitors(dt, time, player, projectToScreen);
 
     let nearest = null;
     let bestD = 4.5;
@@ -2336,14 +2558,16 @@
         })),
         ...mobs.filter((m) => m.alive).map((m) => ({
           x: m.x, z: m.z, color: '#fb7185', r: 3.4
-        }))
+        })),
+        ...visitors.map((v) => ({ x: v.x, z: v.z, color: '#38bdf8', r: 3 }))
       ],
       legend: [
         { label: '포털·관문', color: '#f59e0b' },
         { label: '던전 입구', color: '#0ea5e9' },
         { label: '명소 도장', color: '#f43f5e' },
         { label: '채집물', color: '#facc15' },
-        { label: '몬스터', color: '#fb7185' }
+        { label: '몬스터', color: '#fb7185' },
+        { label: '방문객', color: '#38bdf8' }
       ]
     };
   }
@@ -2390,6 +2614,14 @@
     HARAJUKU_GATE,
     ASAKUSA_ROAD_GATE,
     KAIDO_ROAD_GATE,
-    getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND })
+    getBounds: () => ({ worldHalf: WORLD_HALF, playBound: PLAY_BOUND }),
+    getVisitors: () => visitors.map((v) => ({
+      id: v.id, x: v.x, z: v.z, yaw: v.yaw,
+      route: v.route.map((pt) => pt.slice()), routeDist: v.routeDist,
+      routeTotal: v.routeTotal, lineIdx: v.lineIdx
+    })),
+    getVisitorLines: () => VISITOR_LINES.map((line) => ({ ...line })),
+    getPolyforkStats: () => ({ ...polyforkStats }),
+    _visitorRoutePose: visitorRoutePose
   };
 })();

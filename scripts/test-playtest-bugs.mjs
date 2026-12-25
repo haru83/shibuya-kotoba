@@ -51,6 +51,15 @@ class MockMesh extends MockObj {
 class MockPoints extends MockObj {
   constructor(geo, mat) { super(); this.geometry = geo; this.material = mat; this.isPoints = true; }
 }
+class MockInstancedMesh extends MockObj {
+  constructor(geo, mat, count) {
+    super(); this.geometry = geo; this.material = mat; this.count = count;
+    this.isInstancedMesh = true; this.instanceMatrix = { needsUpdate: false };
+    this.instanceColor = { needsUpdate: false };
+  }
+  setMatrixAt() {}
+  setColorAt() {}
+}
 class MockGeo {
   setAttribute() {}
 }
@@ -89,6 +98,7 @@ globalThis.window = {
     Object3D: MockObj,
     Mesh: MockMesh,
     Points: MockPoints,
+    InstancedMesh: MockInstancedMesh,
     Color: class { setHex() { return this; } },
     Vector3: MockVec3,
     BufferGeometry: MockGeo,

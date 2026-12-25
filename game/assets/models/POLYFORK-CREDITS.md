@@ -45,3 +45,8 @@ alcove-bookcase-83894d (pf_bookcase.glb, 520 tris, 62,284 B),
 potted-shrub-43bd21 (pf_potted-shrub.glb, 530 tris, 62,148 B),
 floor-lamp-f0ba3f (pf_floor-lamp.glb, 276 tris, 33,168 B);
 cafe table / vending machine / stone lantern reused indoors.
+
+Cycle 391 Yoyogi outskirts placement (existing credited GLBs reused):
+park bench x2 (camp trail / stream bank), signpost x1 (south-west
+crossroads), cherry tree x2 (pond bank / pavilion approach).
+Unique bytes 199,204; 5 mounts; 7 expected primitive draws.

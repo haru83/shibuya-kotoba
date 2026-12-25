@@ -10375,6 +10375,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 390 elevator-unlock VFX checked');
 }
 
+// Cycle 391: Yoyogi visitors + Polyfork props in the largest field.
+{
+  const outskirts = readFileSync(join(root, 'game', 'js', 'outskirts-system.js'), 'utf8');
+  for (const token of ['VISITOR_ROUTES', 'VISITOR_LINES', 'buildOutskirtsVisitors(group, grad)',
+    'updateOutskirtsVisitors(dt, time, player, projectToScreen)',
+    'buildPolyforkOutskirtsProps(group)', 'pf_park-bench', 'pf_signpost', 'pf_cherry-tree',
+    'getVisitors:', 'getPolyforkStats:', '_visitorRoutePose: visitorRoutePose']) {
+    if (!outskirts.includes(token)) fatal.push(`outskirts-system.js: cycle 391 visitors missing: ${token}`);
+  }
+  const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
+  if (!css.includes('.ped-chat-bubble.outskirts-visitor-bubble')) {
+    fatal.push('style.css: cycle 391 outskirts-visitor-bubble rule missing');
+  }
+  console.log('cycle 391 outskirts visitors + Polyfork checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -184,6 +184,8 @@ ruby rt {
 .ped-chat-bubble.has-listen { pointer-events: auto; cursor: pointer; padding: 7px 9px 7px 12px; }
 /* Cycle 382: indoor ambient-guest bubbles — read-only, one at a time. */
 .ped-chat-bubble.indoor-guest-bubble { max-width: min(72vw, 280px); z-index: 8; }
+/* Cycle 391: Yoyogi visitor bubbles stay compact on mobile. */
+.ped-chat-bubble.outskirts-visitor-bubble { max-width: min(72vw, 280px); z-index: 8; }
 .ped-bubble-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
 .ped-bubble-texts { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 auto; text-align: left; }
 .ped-listen-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; cursor: pointer; padding: 0; pointer-events: auto; transition: transform 0.12s ease, box-shadow 0.12s ease; }
