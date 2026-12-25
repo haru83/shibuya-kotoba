@@ -1445,7 +1445,7 @@
 
       const mapRowCount = (listHtml.match(/class="map-npc-row/g) || []).length;
       if (mapQ() && mapRowCount === 0) {
-        listHtml += `<div class="phone-card empty-state map-search-empty">${ico('search')} "${Study.escapeHtml(mapQuery.trim())}" 검색 결과가 없어요. 다른 이름·장소로 찾아보거나 위 탭을 바꿔 보세요.</div>`;
+        listHtml += `<div class="quest-empty-row map-search-empty">${ico('search')} "${Study.escapeHtml(mapQuery.trim())}" 검색 결과가 없어요. 다른 이름·장소로 찾아보거나 위 탭을 바꿔 보세요.</div>`;
       }
 
       mapDialogBody.innerHTML = `
@@ -2374,7 +2374,7 @@
     else if (activePhoneTab === 'learn') {
       // Learn tab lists every dataset; deferred ones may still be loading.
       if (Study.ensureData && !Study.db.allLoaded) {
-        phoneBody.innerHTML = '<div class="phone-card" style="text-align:center;padding:28px 12px">학습 자료를 불러오는 중…</div>';
+        phoneBody.innerHTML = '<div class="quest-empty-row">학습 자료를 불러오는 중…</div>';
         Study.ensureData('grammar', 'idioms', 'anime', 'keigo', 'diaries').then(() => {
           if (activePhoneTab === 'learn') renderPhoneTab('learn');
         });
@@ -3390,7 +3390,7 @@
   // --- TAB 3: LEARN CODEX (852 Vocab, 100 Grammar, 100 Idioms, 300 Keigo, 32 Anime, 300 Diaries, Bookmarks) ---
   function renderLearnTab() {
     if (!Study.db.loaded) {
-      phoneBody.innerHTML = `<div class="phone-card">학습 데이터베이스 로딩 중...</div>`;
+      phoneBody.innerHTML = `<div class="quest-empty-row">학습 데이터베이스 로딩 중...</div>`;
       return;
     }
 
@@ -3644,7 +3644,7 @@
           </div>
         </details>` : '';
       const hasOtherFilter = !!qLower || learnFilterCat !== 'all' || learnTopicFilter !== 'all' || bmOnly;
-      const stateEmpty = !filtered.length ? `<div class="phone-card codex-state-empty">${hasOtherFilter
+      const stateEmpty = !filtered.length ? `<div class="quest-empty-row codex-state-empty">${hasOtherFilter
         ? '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'
         : codexStateFilter === 'collected'
         ? '아직 수집한 단어가 없어요. 발견한 단어의 +복습을 누르면 여기에 모여요.'
@@ -3887,9 +3887,9 @@
         && (!qLower || [b.title, b.sub, b.exampleJa, b.reading, BOOKMARK_TYPE_LABELS[b.type] || b.type]
           .some((v) => String(v || '').toLowerCase().includes(qLower))));
       listHeadHtml = !p.bookmarks.length
-        ? `<div class="phone-card">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어·문법·관용구 카드와 경어·일기·애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`
+        ? `<div class="quest-empty-row">${ico('bookmark')} 북마크한 항목이 아직 없습니다. 단어·문법·관용구 카드와 경어·일기·애니 명대사에서 북마크 버튼을 눌러 저장해 보세요.</div>`
         : (!learnItems.length
-          ? `<div class="phone-card">${ico('bookmark')} 조건에 맞는 북마크가 없어요. 검색어나 종류 필터를 바꿔 보세요.</div>`
+          ? `<div class="quest-empty-row">${ico('bookmark')} 조건에 맞는 북마크가 없어요. 검색어나 종류 필터를 바꿔 보세요.</div>`
           : '');
       learnItemHtml = (b) => {
         const canOpen = b.type === 'keigo' || b.type === 'diary' || b.type === 'quote';
@@ -3910,10 +3910,10 @@
     }
 
     if (doneOnly && !learnItems.length) {
-      listHeadHtml += `<div class="phone-card">${ico('check')} ${learnLevelFilter !== 'all' || learnCodexCatFilter !== 'all' ? '이 범위에서 완료한 항목이 아직 없어요. 전체 범위로 바꾸면 다른 완료 항목을 볼 수 있어요.' : '완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.'}</div>`;
+      listHeadHtml += `<div class="quest-empty-row">${ico('check')} ${learnLevelFilter !== 'all' || learnCodexCatFilter !== 'all' ? '이 범위에서 완료한 항목이 아직 없어요. 전체 범위로 바꾸면 다른 완료 항목을 볼 수 있어요.' : '완료한 항목이 아직 없어요. 완료하면 여기서 다시 볼 수 있어요.'}</div>`;
     }
     if (bmOnly && !learnItems.length) {
-      listHeadHtml += `<div class="phone-card">${ico('bookmark')} ${learnCodexCatFilter !== 'all' || learnLevelFilter !== 'all' ? '이 범위에서 북마크한 항목이 없어요. 전체 범위로 바꾸면 다른 북마크를 볼 수 있어요.' : '북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.'}</div>`;
+      listHeadHtml += `<div class="quest-empty-row">${ico('bookmark')} ${learnCodexCatFilter !== 'all' || learnLevelFilter !== 'all' ? '이 범위에서 북마크한 항목이 없어요. 전체 범위로 바꾸면 다른 북마크를 볼 수 있어요.' : '북마크한 항목이 아직 없어요. 목록의 북마크 버튼으로 저장하면 여기 모아 보여요.'}</div>`;
     }
     const totalMatched = learnItems.length;
     const listHtml = listHeadHtml + learnItems.slice(0, learnLimit).map(learnItemHtml).join('');
