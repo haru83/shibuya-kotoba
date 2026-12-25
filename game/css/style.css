@@ -4950,3 +4950,33 @@ body.theme-night dialog.zone-map-dialog .zone-map-chip-dist { color: #cbd5e1; }
 
 /* Cycle 418 (user feedback): treasure-chest applause badge — gold, bigger, unmistakable. */
 .chest-applause-badge { background: linear-gradient(180deg, #f6c453, #d99a26); color: #3a2703; font-size: clamp(22px, 6vw, 34px); box-shadow: 0 14px 36px rgba(160,110,10,.5), inset 0 -4px 0 rgba(0,0,0,.18); }
+
+/* Cycle 491 (UI overhaul stage 1): Animal Crossing-style bag — cream panel, circular slots, item art, count badge, selected ring + name label, one detail panel. */
+.bag-panel { background: #f7f3df; border: 3px solid #e3d9b8; border-radius: 28px; padding: 16px 14px 12px; box-shadow: inset 0 2px 0 rgba(255,255,255,.7), 0 6px 18px rgba(90,70,40,.12); }
+.bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.bag-slot { position: relative; aspect-ratio: 1; border: none; border-radius: 50%; background: #ece5c8; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 12%; transition: transform .12s ease, background .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+.bag-slot .item-art { width: 100%; height: 100%; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .bag-slot:hover { background: #f3ecd2; } }
+.bag-slot:active { transform: scale(.94); }
+.bag-slot.selected { background: #fffdf4; box-shadow: 0 0 0 3px #57b8a2, 0 4px 10px rgba(60,90,70,.18); transform: scale(1.06); }
+.bag-slot-empty { background: #efe9d0; cursor: default; }
+.bag-slot-count { position: absolute; right: 2px; bottom: 2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #5b4636; color: #fff8e7; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; }
+.bag-selected-label { margin: 12px auto 2px; width: fit-content; max-width: 100%; padding: 4px 18px; border-radius: 999px; background: #57b8a2; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: .02em; }
+.bag-detail { display: flex; gap: 14px; margin-top: 12px; padding: 14px; border-radius: 22px; background: #fffdf4; border: 2px solid #e3d9b8; color: #4a3b32; }
+.bag-detail-art { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 50%; background: #f7f3df; display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; }
+.bag-detail-art .item-art-lg { width: 100%; height: 100%; }
+.bag-detail-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.bag-detail-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.bag-detail-name strong { font-size: 19px; }
+.bag-detail-name span { font-size: 13px; color: #8a7460; font-weight: 700; }
+.bag-detail-desc { margin: 0; font-size: 14px; line-height: 1.5; }
+.bag-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+body.theme-night .bag-panel { background: #2e2a3d; border-color: #4a4460; }
+body.theme-night .bag-slot { background: #3b3650; }
+@media (hover: hover) and (pointer: fine) { body.theme-night .bag-slot:hover { background: #443e5c; } }
+body.theme-night .bag-slot.selected { background: #4a4468; box-shadow: 0 0 0 3px #57b8a2; }
+body.theme-night .bag-slot-empty { background: #35304a; }
+body.theme-night .bag-detail { background: #35304a; border-color: #4a4460; color: #f3ead8; }
+body.theme-night .bag-detail-art { background: #2e2a3d; }
+body.theme-night .bag-detail-name span { color: #c9bda8; }
+@media (max-width: 420px) { .bag-grid { gap: 6px; } .bag-detail { flex-direction: column; align-items: center; text-align: center; } .bag-detail-name, .bag-detail-actions { justify-content: center; } }

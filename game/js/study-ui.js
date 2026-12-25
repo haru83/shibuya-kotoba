@@ -12,6 +12,66 @@
   // — keigo/diary render() already declare a local `const quizHtml`
   // string, which shadowed the helper in TDZ and threw on open,
   // leaving mode='dialogue' with the HUD hidden (frozen screen).
+
+  // Cycle 491 (user feedback, UI overhaul stage 1): hand-drawn item
+  // art. The bag was text-only cards — every item now has its own
+  // flat, thick-outline SVG illustration (Animal Crossing-style
+  // slot icons), drawn here instead of generated raster assets so
+  // it stays crisp at any size and ships with zero extra bytes.
+  const ART_INK = '#5b4636';
+  const artMushroom = (cap, spot) => `<path d="M14 34c0-11 8-19 18-19s18 8 18 19c0 3-2 4-5 4H19c-3 0-5-1-5-4z" fill="${cap}"/><circle cx="25" cy="26" r="3.4" fill="${spot}"/><circle cx="38" cy="23" r="2.6" fill="${spot}"/><path d="M26 38h12l2 13c0 3-3 5-8 5s-8-2-8-5z" fill="#f7ead2"/>`;
+  const artFeather = (body, barb) => `<path d="M46 10c4 14-4 30-20 38l-8 4 2-9C24 28 34 16 46 10z" fill="${body}"/><path d="M44 14C36 26 28 38 20 50" fill="none" stroke="${barb}" stroke-width="3" stroke-linecap="round"/><path d="M36 24l-9 1M31 33l-9 1M26 42l-8 1" stroke="${barb}" stroke-width="2.6" stroke-linecap="round"/>`;
+  const artLeaf = (body, vein) => `<path d="M50 12C34 14 18 26 15 48c20-2 34-16 35-36z" fill="${body}"/><path d="M18 46C27 34 37 24 47 15" fill="none" stroke="${vein}" stroke-width="3" stroke-linecap="round"/>`;
+  const artFlame = (outer, inner) => `<path d="M32 8c3 9 13 14 13 26a13 13 0 1 1-26 0c0-7 4-11 7-16 1 4 3 6 5 7-1-6 0-12 1-17z" fill="${outer}"/><path d="M32 30c2 4 6 6 6 11a6 6 0 1 1-12 0c0-4 3-7 6-11z" fill="${inner}"/>`;
+  const artBottle = (body, liquid, cap) => `<rect x="27" y="8" width="10" height="8" rx="2" fill="${cap}"/><path d="M27 16h10l5 8v26a6 6 0 0 1-6 6H28a6 6 0 0 1-6-6V24z" fill="${body}"/><path d="M22 34h20v16a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6z" fill="${liquid}"/><circle cx="29" cy="42" r="2.4" fill="#fff" opacity=".65"/><circle cx="36" cy="48" r="1.8" fill="#fff" opacity=".65"/>`;
+  const ITEM_ART = {
+    yakusou: `<path d="M32 56V30" stroke="#3e8e5a" stroke-width="4" stroke-linecap="round"/><path d="M32 38C22 38 15 31 14 20c11 0 18 7 18 18z" fill="#57b368"/><path d="M32 30c0-11 7-18 18-18 0 11-7 18-18 18z" fill="#7cc98a"/><path d="M32 48c-8 0-13-5-14-12 8 0 13 5 14 12z" fill="#3e8e5a"/>`,
+    kinoko: artMushroom('#b56545', '#f7ead2'),
+    sakura_ha: `<path d="M32 12c6 8 6 16 0 24-6-8-6-16 0-24z" fill="#f9b8c9"/><path d="M14 24c9 2 14 8 16 16-9-2-14-8-16-16z" fill="#f48fb1"/><path d="M50 24c-9 2-14 8-16 16 9-2 14-8 16-16z" fill="#f48fb1"/><circle cx="32" cy="42" r="5" fill="#f6c453"/><path d="M32 47v9" stroke="#3e8e5a" stroke-width="3.4" stroke-linecap="round"/>`,
+    take: `<rect x="20" y="12" width="9" height="42" rx="4" fill="#57b368"/><rect x="36" y="18" width="9" height="36" rx="4" fill="#7cc98a"/><path d="M20 26h9M20 40h9M36 32h9M36 45h9" stroke="#3e8e5a" stroke-width="3"/><path d="M29 16c6-6 13-7 19-4-4 6-11 8-19 4z" fill="#3e8e5a"/>`,
+    sumi_drop: `<path d="M32 8c6 12 14 20 14 30a14 14 0 1 1-28 0c0-10 8-18 14-30z" fill="#2e3448"/><ellipse cx="26" cy="38" rx="4" ry="7" fill="#7c8db5" opacity=".8"/>`,
+    kami_hane: artFeather('#fdf6e3', '#d9c9a3'),
+    hikaru_kinoko: `<circle cx="32" cy="32" r="24" fill="#bde8ff" opacity=".55"/>${artMushroom('#38b6d3', '#e6f7ff')}`,
+    koshi_scroll: `<rect x="18" y="14" width="28" height="36" rx="3" fill="#f3e2bb"/><rect x="14" y="10" width="36" height="8" rx="4" fill="#b56545"/><rect x="14" y="46" width="36" height="8" rx="4" fill="#b56545"/><path d="M25 26h14M25 33h14M25 40h9" stroke="#8a6a4a" stroke-width="3" stroke-linecap="round"/>`,
+    kotodama_stone: `<path d="M32 8l16 16-16 32L16 24z" fill="#7cc4e8"/><path d="M16 24h32M32 8l-7 16 7 32 7-32z" fill="none" stroke="#e6f7ff" stroke-width="3" stroke-linejoin="round"/>`,
+    kitsunebi_orb: `${artFlame('#5aa9e6', '#cdeffd')}<circle cx="32" cy="42" r="6" fill="#2f7fc4"/>`,
+    oni_horn: `<path d="M22 54c-2-18 4-34 22-44-2 18-8 34-22 44z" fill="#e8dcc3"/><path d="M30 40c4-2 8-6 11-11M26 48c4-1 8-4 11-8" stroke="#c9b48c" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="23" cy="53" rx="7" ry="4" fill="#b56545"/>`,
+    tengu_feather: artFeather('#d9534f', '#a83a36'),
+    onigiri: `<path d="M32 10l20 34a5 5 0 0 1-4 8H16a5 5 0 0 1-4-8z" fill="#fffaf0"/><rect x="24" y="36" width="16" height="16" rx="2" fill="#2e4a3a"/><circle cx="32" cy="30" r="4" fill="#e2607a"/>`,
+    kaifuku_yaku: `${artBottle('#dff3e4', '#57b368', '#b56545')}<path d="M32 36v12M26 42h12" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+    matcha_elixir: `<path d="M14 28h36c0 13-8 22-18 22S14 41 14 28z" fill="#3e6b4f"/><ellipse cx="32" cy="28" rx="18" ry="5" fill="#8fce6e"/><path d="M26 20c0-4 4-4 4-8M38 20c0-4 4-4 4-8" stroke="#b9d9c3" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="24" y="50" width="16" height="5" rx="2" fill="#2e4a3a"/>`,
+    donguri: `<path d="M20 30h24c0 12-5 22-12 26C25 52 20 42 20 30z" fill="#c98a4b"/><path d="M16 30a16 10 0 0 1 32 0z" fill="#7a4a2b"/><path d="M32 20c0-5 3-8 8-9" stroke="#5b4636" stroke-width="3.4" fill="none" stroke-linecap="round"/>`,
+    momiji: `<path d="M32 8l5 12 11-7-4 12 13-2-9 9 11 6-13 3 5 11-12-6-3 12-4-12-12 6 5-11-13-3 11-6-9-9 13 2-4-12 11 7z" fill="#e2603f"/><path d="M32 40v16" stroke="#8a4a2b" stroke-width="3.4" stroke-linecap="round"/>`,
+    ichigo: `<path d="M32 56C20 46 15 36 18 27c2-6 8-8 14-8s12 2 14 8c3 9-2 19-14 29z" fill="#e23e57"/><path d="M20 20c4-6 9-8 12-8s8 2 12 8c-5 2-8 2-12-1-4 3-7 3-12 1z" fill="#3e8e5a"/><circle cx="26" cy="34" r="1.8" fill="#ffd9de"/><circle cx="38" cy="34" r="1.8" fill="#ffd9de"/><circle cx="32" cy="43" r="1.8" fill="#ffd9de"/>`,
+    kuri: `<path d="M32 14c11 0 18 9 18 20 0 12-8 20-18 20S14 46 14 34c0-11 7-20 18-20z" fill="#8a4a2b"/><path d="M20 22c-3 8-2 18 4 26M44 22c3 8 2 18-4 26" stroke="#6e3820" stroke-width="3" fill="none"/><ellipse cx="32" cy="16" rx="8" ry="5" fill="#d9b48c"/>`,
+    hachimitsu: `<rect x="24" y="10" width="16" height="7" rx="3" fill="#b56545"/><path d="M20 24c0-4 5-7 12-7s12 3 12 7v24a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7z" fill="#f6b73c"/><path d="M20 34c5 4 8-2 12 1s7 3 12-1v14a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7z" fill="#e8890c"/><circle cx="32" cy="42" r="5" fill="#fff3d6"/>`,
+    taiyaki: `<path d="M10 32c8-11 20-16 30-12l12-8c1 8 1 12 0 20l-12-8c-10 4-22-1-30 8z" fill="#e0a458" transform="rotate(180 32 32)"/><circle cx="22" cy="29" r="2.6" fill="#5b4636"/><path d="M32 22c4 6 4 14 0 20M42 24c3 5 3 11 0 16" stroke="#b97a35" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    dango: `<path d="M32 8v48" stroke="#c98a4b" stroke-width="3.4" stroke-linecap="round"/><circle cx="32" cy="18" r="9" fill="#f9b8c9"/><circle cx="32" cy="33" r="9" fill="#fffaf0"/><circle cx="32" cy="48" r="9" fill="#8fce6e"/>`,
+    ramune: `<path d="M27 8h10l3 10c4 4 6 8 6 13v19a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V31c0-5 2-9 6-13z" fill="#bde8ff"/><path d="M18 38h28v12a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6z" fill="#38b6d3"/><circle cx="32" cy="24" r="4.5" fill="#e6f7ff"/><circle cx="27" cy="46" r="2" fill="#fff" opacity=".7"/><circle cx="37" cy="50" r="1.6" fill="#fff" opacity=".7"/>`,
+    ocha: `<path d="M16 26h28v14a10 10 0 0 1-10 10h-8A10 10 0 0 1 16 40z" fill="#fdf6e3"/><path d="M44 30h3a7 7 0 0 1 0 14h-4" fill="none" stroke="#d9c9a3" stroke-width="4"/><ellipse cx="30" cy="26" rx="14" ry="4" fill="#8fce6e"/><path d="M25 18c0-4 4-4 4-8M35 18c0-4 4-4 4-8" stroke="#b9d9c3" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    genki_drink: `<rect x="21" y="10" width="22" height="44" rx="5" fill="#38b6d3"/><rect x="21" y="10" width="22" height="8" rx="4" fill="#c7d3dd"/><path d="M35 24l-9 13h6l-3 11 10-14h-6z" fill="#f6c453"/>`,
+    kikan_fuda: `<rect x="21" y="8" width="22" height="48" rx="4" fill="#fdf6e3"/><rect x="21" y="8" width="22" height="10" rx="4" fill="#d9534f"/><path d="M27 30h10M32 24v18M27 48h10" stroke="#5b4636" stroke-width="3.2" stroke-linecap="round"/><circle cx="32" cy="13" r="2.4" fill="#fff"/>`,
+    omamori: `<path d="M24 18h16l4 10v20a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8V28z" fill="#e2607a"/><path d="M24 18c0-6 16-6 16 0" fill="none" stroke="#b56545" stroke-width="3.4"/><path d="M20 30h24" stroke="#f6c453" stroke-width="4"/><circle cx="32" cy="42" r="5" fill="#fdf6e3"/>`,
+    kappa_no_sara: `<ellipse cx="32" cy="38" rx="20" ry="9" fill="#7cc98a"/><ellipse cx="32" cy="34" rx="15" ry="6" fill="#bde8ff"/><path d="M24 32c3-3 13-3 16 0" stroke="#e6f7ff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M32 14v8M24 18l4 6M40 18l-4 6" stroke="#3e8e5a" stroke-width="3.4" stroke-linecap="round"/>`,
+    karasu_hane: artFeather('#333a4d', '#59637d'),
+    kodama_no_eda: `<path d="M18 54C26 40 36 28 48 16" stroke="#7a4a2b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M34 34c-8 1-14-3-16-11 8-1 14 3 16 11z" fill="#57b368"/><path d="M42 24c1-8 6-13 14-14-1 8-6 13-14 14z" fill="#7cc98a"/><circle cx="28" cy="42" r="4" fill="#fdf6e3"/>`,
+    koori_kakera: `<path d="M32 6l12 22-6 28H26L20 28z" fill="#bde8ff"/><path d="M20 28h24M32 6l-4 22 4 28" fill="none" stroke="#e6f7ff" stroke-width="3" stroke-linejoin="round"/>`,
+    kaminari_ishi: `<path d="M18 50l-4-22 12-14h16l10 16-6 20z" fill="#8b93a7"/><path d="M36 20l-10 15h7l-4 13 12-16h-7z" fill="#f6c453"/>`,
+    hi_no_tane: `${artFlame('#f2762e', '#f6c453')}<ellipse cx="32" cy="50" rx="7" ry="5" fill="#7a4a2b"/>`,
+    washi: `<rect x="16" y="10" width="32" height="44" rx="3" fill="#fdf6e3"/><path d="M16 22c10-5 22 5 32 0M16 42c10-5 22 5 32 0" stroke="#e8dcc3" stroke-width="3" fill="none"/><circle cx="40" cy="46" r="4" fill="#d9534f"/>`,
+    suzu: `<circle cx="32" cy="38" r="17" fill="#f6c453"/><path d="M17 42h30" stroke="#d99a26" stroke-width="4"/><circle cx="32" cy="50" r="3.4" fill="#8a5a1e"/><rect x="26" y="12" width="12" height="9" rx="3" fill="#d99a26"/><path d="M32 12V7" stroke="#b56545" stroke-width="3.4" stroke-linecap="round"/><path d="M20 30a14 14 0 0 1 7-7" stroke="#fff3d6" stroke-width="3.4" fill="none" stroke-linecap="round"/>`,
+    kumo_no_ito: `<rect x="24" y="12" width="16" height="40" rx="4" fill="#d9c9a3"/><path d="M24 20h16M24 28h16M24 36h16M24 44h16" stroke="#fdf6e3" stroke-width="4"/><path d="M40 16c8 2 10 8 6 13" stroke="#fdf6e3" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    gin_no_suna: `<path d="M24 22h16l6 26a6 6 0 0 1-6 7H24a6 6 0 0 1-6-7z" fill="#aeb9c9"/><path d="M24 22c0-7 16-7 16 0" fill="none" stroke="#7c8db5" stroke-width="3.4"/><path d="M18 34h28" stroke="#e6edf7" stroke-width="4"/><path d="M32 40l1.6 3.4L37 45l-3.4 1.6L32 50l-1.6-3.4L27 45l3.4-1.6z" fill="#fff"/>`,
+    hoshi_no_kakera: `<path d="M32 8l6 15 16 2-12 11 3 16-13-8-13 8 3-16L10 25l16-2z" fill="#f6c453"/><path d="M32 18l3 8 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z" fill="#f9d976"/>`,
+    delivery_latte: `<path d="M18 20h28l-3 34a5 5 0 0 1-5 4H26a5 5 0 0 1-5-4z" fill="#fdf6e3"/><rect x="16" y="12" width="32" height="9" rx="4" fill="#b56545"/><path d="M20 34h24l-1.4 16H21.4z" fill="#8fce6e"/><path d="M32 38c3 3 3 7 0 10-3-3-3-7 0-10z" fill="#fdf6e3"/>`,
+    delivery_prescription: `<rect x="18" y="10" width="28" height="44" rx="4" fill="#fdf6e3"/><rect x="18" y="10" width="28" height="12" rx="4" fill="#57b368"/><path d="M32 26v14M25 33h14" stroke="#e23e57" stroke-width="4.4" stroke-linecap="round"/><path d="M25 47h14" stroke="#d9c9a3" stroke-width="3.2" stroke-linecap="round"/>`
+  };
+  function itemArtHtml(it, cls) {
+    const inner = ITEM_ART[it && it.id]
+      || `<circle cx="32" cy="32" r="17" fill="#f6c453"/><path d="M32 22l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#fff3d6"/>`;
+    return `<svg class="item-art ${cls || ''}" viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false"><g stroke="${ART_INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${inner}</g></svg>`;
+  }
+
   function quizTextHtml(text) {
     return Study.annotateKanjiHtml
       ? Study.annotateKanjiHtml(text, Study.profile.pitchAccentOn)
@@ -474,6 +534,7 @@
   let costumeStateFilter = 'all'; // cycle 166: all/owned/equipped/buyable/locked
   let bagQuery = ''; // cycle 167: bag search text
   let bagCatFilter = 'all'; // cycle 167: all/consumable/material/quest bag chips
+  let bagSelectedId = null; // cycle 491: slot-grid selection (detail panel)
   let dungeonGuideId = 'shibuya'; // cycle 346: selected dungeon in hub guide
   let dungeonTypeFilter = 'all'; // cycle 171: all/combat/treasure/rest/boss floor chips
   let dungeonStateFilter = 'all'; // cycle 171: all/chest/rare/decayed/unreached floor state
@@ -5298,7 +5359,11 @@
           }
           return `<div class="card-ex item-use-line">${ico('star')} 재료 공방 ${Study.escapeHtml(u.nameJa)} (${Study.escapeHtml(u.nameKo)}) ×${u.outputQty} 제작 재료 ${u.have}/${u.need}${u.canCraft ? ' · 지금 제작 가능' : ''}</div>`;
         };
-        const renderRow = (it) => {
+        // Cycle 491 (UI overhaul stage 1): Animal Crossing-style slot
+        // grid. Slots show only the item illustration + count; tapping
+        // a slot opens its detail (name, reading, description, uses,
+        // actions) in one panel below — no more wall of text cards.
+        const itemState = (it) => {
           const uses = it.category === 'material' && Rpg.getItemUses
             ? Rpg.getItemUses(it.id) : [];
           const forgeUse = uses.find((u) => u.kind === 'weapon' || u.kind === 'recipe');
@@ -5313,30 +5378,8 @@
             ? (useCheck.reason === 'hp_full' ? 'HP 가득'
               : useCheck.reason === 'not_in_dungeon' ? '던전 전용' : '보유 없음')
             : '사용하기';
-          return `
-          <div class="rpg-card">
-            <div class="rpg-card-head">
-              <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
-              <span class="mini-tag gold">×${it.count}</span>
-            </div>
-            <div class="card-ex">${quizTextHtml(it.descKo)}</div>
-            ${uses.length ? uses.map(useLine).join('')
-              : it.category === 'material' ? '<div class="card-ex item-use-line">지금은 퀘스트·제련·제작 사용처가 없어요. 판매해도 괜찮아요.</div>' : ''}
-            <div class="rpg-btn-row">
-              <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(it.reading || it.nameJa)}">${ico('volume')} 발음</button>
-              <div>
-                ${forgeUse ? `<button type="button" class="mini-pill-btn btn-item-forge" data-forge-kind="${forgeUse.kind}" data-forge-id="${forgeUse.id}">${ico('sword')} 대장간에서 보기</button>` : ''}
-                ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}"${useCheck && !useCheck.ok ? ' disabled' : ''}>${useLabel}</button>` : ''}
-                ${it.category === 'material' ? `<span class="shop-visit-inline">판매가 ¥${(Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : it.price).toLocaleString()} · 아이템 상점(시부야 약국)에서 판매할 수 있어요</span> <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_pharmacy">${ico('compass')} 약국 안내</button>` : ''}
-              </div>
-            </div>
-          </div>
-        `;
+          return { uses, forgeUse, useCheck, useLabel };
         };
-        // Cycle 167: bag search + category chips. The bag can hold
-        // 39 item kinds (12 consumable / 25 material / 2 quest) and
-        // was three stacked sections with no way to narrow — the
-        // map directory got search in cycle 165, the bag had none.
         const bagQ = bagQuery.trim().toLowerCase();
         const bagCatLabel = { consumable: '소비 아이템', material: '재료', quest: '퀘스트 배달 물품' };
         const bagMatch = (it) => {
@@ -5348,30 +5391,57 @@
             .join(' ').toLowerCase();
           return hay.includes(bagQ);
         };
-        const fCons = cons.filter(bagMatch);
-        const fMats = mats.filter(bagMatch);
-        const fKeys = keys.filter(bagMatch);
-        const bagShown = fCons.length + fMats.length + fKeys.length;
+        const shownItems = [...cons, ...mats, ...keys].filter(bagMatch);
         const bagFiltering = bagQ || bagCatFilter !== 'all';
         const bagChip = (id, label, n) => `<button type="button" class="cat-chip bag-cat-chip ${bagCatFilter === id ? 'active' : ''}" data-bag-cat="${id}" aria-pressed="${bagCatFilter === id}">${label} (${n})</button>`;
-        const bagSection = (catId, icon, label, all, shown, emptyMsg) => {
-          if (bagCatFilter !== 'all' && bagCatFilter !== catId) return '';
-          if (bagQ && !shown.length) return '';
-          return `<div class="phone-section-label">${ico(icon)} ${label} (${shown.length}${bagQ && shown.length !== all.length ? `/${all.length}` : ''})</div>`
-            + (shown.length ? shown.map(renderRow).join('')
-              : `<div class="rpg-card"><span class="card-ex">${emptyMsg}</span></div>`);
-        };
+        const selected = shownItems.find((it) => it.id === bagSelectedId) || shownItems[0] || null;
+        const slotHtml = (it) => `
+          <button type="button" class="bag-slot ${selected && it.id === selected.id ? 'selected' : ''}"
+            data-bag-item="${it.id}" aria-pressed="${!!(selected && it.id === selected.id)}"
+            aria-label="${Study.escapeHtml(it.nameKo)} ${it.count}개">
+            ${itemArtHtml(it)}
+            ${it.count > 1 ? `<span class="bag-slot-count">${it.count}</span>` : ''}
+          </button>`;
+        const emptySlots = Math.max(0, Math.ceil(Math.max(shownItems.length, 20) / 5) * 5 - shownItems.length);
+        const detailHtml = selected ? (() => {
+          const it = selected;
+          const { uses, forgeUse, useCheck, useLabel } = itemState(it);
+          return `
+          <div class="bag-detail">
+            <div class="bag-detail-art">${itemArtHtml(it, 'item-art-lg')}</div>
+            <div class="bag-detail-main">
+              <div class="bag-detail-name">
+                <strong>${sentenceRubyHtml(it.nameJa, it.reading)}</strong>
+                <span>${Study.escapeHtml(it.nameKo)} · ${bagCatLabel[it.category]} · ×${it.count}</span>
+              </div>
+              <p class="bag-detail-desc">${quizTextHtml(it.descKo)}</p>
+              ${uses.length ? uses.map(useLine).join('')
+                : it.category === 'material' ? '<div class="card-ex item-use-line">지금은 퀘스트·제련·제작 사용처가 없어요. 판매해도 괜찮아요.</div>' : ''}
+              <div class="bag-detail-actions">
+                <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(it.reading || it.nameJa)}">${ico('volume')} 발음</button>
+                ${forgeUse ? `<button type="button" class="mini-pill-btn btn-item-forge" data-forge-kind="${forgeUse.kind}" data-forge-id="${forgeUse.id}">${ico('sword')} 대장간에서 보기</button>` : ''}
+                ${it.category === 'consumable' ? `<button type="button" class="btn-claim-quest btn-item-use" data-iid="${it.id}"${useCheck && !useCheck.ok ? ' disabled' : ''}>${useLabel}</button>` : ''}
+                ${it.category === 'material' ? `<span class="shop-visit-inline">판매가 ¥${(Rpg.getSellPrice ? Rpg.getSellPrice(it.id) : it.price).toLocaleString()} · 시부야 약국에서 판매</span> <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_pharmacy">${ico('compass')} 약국 안내</button>` : ''}
+              </div>
+            </div>
+          </div>`;
+        })() : '';
         bodyHtml = `
           <form class="map-search-form" id="bag-search-form">
             <label for="bag-search-input" class="visually-hidden">가방 아이템 검색</label>
             <input id="bag-search-input" name="q" type="search" class="jp-input sm" placeholder="아이템 이름·설명·사용처 검색..." value="${Study.escapeHtml(bagQuery)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
           </form>
           <div class="cat-chip-bar bag-cat-bar">${bagChip('all', '전체', inv.length)}${bagChip('consumable', '소비 아이템', cons.length)}${bagChip('material', '재료', mats.length)}${bagChip('quest', '퀘스트 물품', keys.length)}</div>
-          ${bagFiltering ? `<p class="card-ex bag-search-result">${bagQ ? `"${Study.escapeHtml(bagQuery.trim())}" ` : ''}검색 결과 ${bagShown}개 · 탭을 바꿔도 검색어는 유지돼요</p>` : ''}
-          ${bagFiltering && !bagShown ? `<div class="rpg-card bag-search-empty"><span class="card-ex">${ico('search')} 조건에 맞는 아이템이 없어요. 검색어를 지우거나 분류를 바꿔 보세요.</span></div>` : ''}
-          ${bagSection('consumable', 'snack', '소비 아이템', cons, fCons, '소비 아이템이 없습니다. 아이템 상점(시부야 약국)에서 구매할 수 있어요!')}
-          ${bagSection('material', 'star', '채집 · 던전 재료', mats, fMats, '요요기 숲길과 20층 미궁에서 재료를 모아보세요!')}
-          ${keys.length || bagCatFilter === 'quest' ? bagSection('quest', 'gift', '퀘스트 배달 물품', keys, fKeys, '배달 중인 퀘스트 물품이 없어요.') : ''}
+          ${bagFiltering && !shownItems.length
+            ? `<div class="rpg-card bag-search-empty"><span class="card-ex">${ico('search')} 조건에 맞는 아이템이 없어요. 검색어를 지우거나 분류를 바꿔 보세요.</span></div>`
+            : `<div class="bag-panel">
+                <div class="bag-grid" role="group" aria-label="가방 슬롯">
+                  ${shownItems.map(slotHtml).join('')}
+                  ${'<span class="bag-slot bag-slot-empty" aria-hidden="true"></span>'.repeat(emptySlots)}
+                </div>
+                ${selected ? `<div class="bag-selected-label">${Study.escapeHtml(selected.nameKo)}</div>` : ''}
+              </div>
+              ${detailHtml}`}
         `;
       } else if (tab === 'forge') {
         const ramen = D.SHOP_SERVICES.shop_ramen;
@@ -5923,6 +5993,9 @@
       // focus/cursor restore (same pattern as the map search).
       rpgDialogBody.querySelectorAll('.bag-cat-chip').forEach((b) => {
         b.addEventListener('click', () => { bagCatFilter = b.dataset.bagCat || 'all'; Sound.ui(); render(); });
+      });
+      rpgDialogBody.querySelectorAll('.bag-slot[data-bag-item]').forEach((b) => {
+        b.addEventListener('click', () => { bagSelectedId = b.dataset.bagItem; Sound.ui(); render(); });
       });
       // Cycle 171: dungeon floor type/state filter chips.
       rpgDialogBody.querySelectorAll('.dungeon-type-chip').forEach((b) => {

@@ -1710,6 +1710,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 490 sapporo tanukikoji expansion checked');
 }
 
+// Cycle 491 (user feedback, UI overhaul stage 1): AC-style bag slot grid.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['const ITEM_ART = {', 'function itemArtHtml', 'class="bag-grid"',
+    'class="bag-detail"', 'bagSelectedId']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 491 bag slot grid missing: ${token}`);
+  }
+  if (ui.includes('const renderRow = (it)')) {
+    fatal.push('study-ui.js: cycle 491 old bag text-card renderer must stay removed');
+  }
+  console.log('cycle 491 bag slot grid checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {
