@@ -3138,6 +3138,153 @@
     return draws;
   }
 
+  // Cycle 407 (G9 boss-arena density): cycle 403 doubled the boss
+  // room to 26x22m, but its dressing stayed perimeter-only (12 wall
+  // relics, one Polyfork corner prop, two breakables), so the actual
+  // fight space read as the middle of an ordinary room. Add a
+  // collider-free ritual inlay: two elliptical floor rings, sixteen
+  // radial rune ticks and eight multi-part braziers on safe perimeter
+  // slots. Doorway mouths are rejected from the carved grid, the
+  // centre stays completely clear for boss telegraphs, and every
+  // repeated part is instanced (eight draw calls total).
+  const BOSS_ARENA_ACCENTS = Object.freeze({
+    shibuya: 0xffd700, fushimi: 0xff8c42, dotonbori: 0xff4d8d,
+    okinawa: 0x00d2d3, sapporo: 0x7cc4e8, sumida: 0x38bdf8,
+    meiji: 0xa7f3c9
+  });
+  function bossArenaDressingPlan(layoutIn, dungeonId, floor) {
+    if (!layoutIn || !Array.isArray(layoutIn.rooms) || !Array.isArray(layoutIn.grid)) return null;
+    const room = layoutIn.rooms.find((r) => r.role === 'boss');
+    if (!room) return null;
+    const dId = normalizeDungeonId(dungeonId);
+    const carved = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID &&
+      !!layoutIn.grid[cellKey(x, y)];
+    const candidates = [];
+    const addCandidate = (gx, gy, edgeGx, edgeGy, dx, dy) => {
+      const outsideX = edgeGx + dx;
+      const outsideY = edgeGy + dy;
+      const outsideInRoom = outsideX >= room.x && outsideX < room.x + room.w &&
+        outsideY >= room.y && outsideY < room.y + room.h;
+      if (!outsideInRoom && carved(outsideX, outsideY)) return; // doorway mouth
+      candidates.push({
+        gx, gy, edgeGx, edgeGy,
+        x: cellCX(gx) + dx * 0.45,
+        z: cellCX(gy) + dy * 0.45,
+        rotY: Math.atan2(room.wx - (cellCX(gx) + dx * 0.45),
+          room.wz - (cellCX(gy) + dy * 0.45))
+      });
+    };
+    for (let gx = room.x + 1; gx <= room.x + room.w - 2; gx++) {
+      addCandidate(gx, room.y + 1, gx, room.y, 0, -1);
+      addCandidate(gx, room.y + room.h - 2, gx, room.y + room.h - 1, 0, 1);
+    }
+    for (let gy = room.y + 2; gy <= room.y + room.h - 3; gy++) {
+      addCandidate(room.x + 1, gy, room.x, gy, -1, 0);
+      addCandidate(room.x + room.w - 2, gy, room.x + room.w - 1, gy, 1, 0);
+    }
+    // Perimeter order, then choose eight near-evenly spaced safe slots.
+    // A doorway can remove a target slot; the nearest remaining safe
+    // candidate takes its place while keeping braziers separated.
+    candidates.sort((a, b) => {
+      const angle = (p) => Math.atan2(p.z - room.wz, p.x - room.wx);
+      return angle(a) - angle(b);
+    });
+    const braziers = [];
+    const startAngle = -Math.PI / 2 + ((Number(floor) || 1) % 4) * (Math.PI / 16);
+    for (let i = 0; i < 8; i++) {
+      const target = startAngle + i * Math.PI / 4;
+      const ranked = candidates
+        .filter((c) => !braziers.some((b) => b.gx === c.gx && b.gy === c.gy))
+        .sort((a, b) => {
+          const dist = (p) => Math.abs(Math.atan2(
+            Math.sin(Math.atan2(p.z - room.wz, p.x - room.wx) - target),
+            Math.cos(Math.atan2(p.z - room.wz, p.x - room.wx) - target)));
+          return dist(a) - dist(b);
+        });
+      const pick = ranked.find((c) => braziers.every((b) =>
+        Math.hypot(b.x - c.x, b.z - c.z) >= 4)) || ranked[0];
+      if (pick) braziers.push(pick);
+    }
+    const ticks = [];
+    for (let i = 0; i < 16; i++) {
+      const angle = i * Math.PI / 8;
+      ticks.push({
+        x: room.wx + Math.cos(angle) * 6.7,
+        z: room.wz + Math.sin(angle) * 6.7 * 0.78,
+        rotY: Math.atan2(Math.cos(angle), Math.sin(angle) * 0.78),
+        major: i % 4 === 0
+      });
+    }
+    return {
+      roomId: room.id,
+      center: { x: room.wx, z: room.wz },
+      accent: BOSS_ARENA_ACCENTS[dId] || BOSS_ARENA_ACCENTS.shibuya,
+      rings: [
+        { radius: 5.2, ellipseZ: 0.78, opacity: 0.5 },
+        { radius: 8.2, ellipseZ: 0.78, opacity: 0.34 }
+      ],
+      ticks,
+      braziers,
+      drawEstimate: 8
+    };
+  }
+  function buildBossArenaDressing(group, grad, theme) {
+    if (floorType !== 'boss' || !layout) return 0;
+    const plan = bossArenaDressingPlan(layout, currentDungeonId, currentFloor);
+    if (!plan) return 0;
+    const dummy = new THREE.Object3D();
+    for (const ring of plan.rings) {
+      const mesh = new THREE.Mesh(
+        track(new THREE.RingGeometry(0.965, 1, 72)),
+        track(new THREE.MeshBasicMaterial({
+          color: plan.accent, transparent: true, opacity: ring.opacity,
+          side: THREE.DoubleSide, depthWrite: false
+        })));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(plan.center.x, 0.09, plan.center.z);
+      mesh.scale.set(ring.radius, ring.radius * ring.ellipseZ, 1);
+      group.add(mesh);
+    }
+    const tickInst = new THREE.InstancedMesh(
+      track(new THREE.BoxGeometry(0.18, 0.05, 0.72)),
+      track(new THREE.MeshBasicMaterial({
+        color: plan.accent, transparent: true, opacity: 0.72, depthWrite: false
+      })), plan.ticks.length);
+    plan.ticks.forEach((tick, i) => {
+      dummy.position.set(tick.x, 0.1, tick.z);
+      dummy.rotation.set(0, tick.rotY, 0);
+      dummy.scale.set(tick.major ? 1.35 : 1, 1, tick.major ? 1.35 : 1);
+      dummy.updateMatrix();
+      tickInst.setMatrixAt(i, dummy.matrix);
+    });
+    tickInst.instanceMatrix.needsUpdate = true;
+    group.add(tickInst);
+
+    const stoneMat = track(new THREE.MeshToonMaterial({ color: 0x3a3436, gradientMap: grad }));
+    const goldMat = track(new THREE.MeshBasicMaterial({ color: 0xd9a441 }));
+    const flameMat = track(new THREE.MeshBasicMaterial({ color: plan.accent }));
+    const parts = [
+      { geo: new THREE.CylinderGeometry(0.36, 0.46, 0.2, 10), mat: stoneMat, y: 0.1 },
+      { geo: new THREE.CylinderGeometry(0.13, 0.2, 0.74, 8), mat: stoneMat, y: 0.56 },
+      { geo: new THREE.CylinderGeometry(0.5, 0.28, 0.3, 12), mat: goldMat, y: 1.06 },
+      { geo: new THREE.ConeGeometry(0.3, 0.78, 9), mat: flameMat, y: 1.56 },
+      { geo: new THREE.SphereGeometry(0.17, 10, 8), mat: flameMat, y: 1.42 }
+    ];
+    for (const part of parts) {
+      const inst = new THREE.InstancedMesh(track(part.geo), part.mat, plan.braziers.length);
+      plan.braziers.forEach((brazier, i) => {
+        dummy.position.set(brazier.x, part.y, brazier.z);
+        dummy.rotation.set(0, brazier.rotY, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      group.add(inst);
+    }
+    return plan.braziers.length;
+  }
+
   function buildFushimiGoalTorii(group, grad, gx, gz) {
     // Code-generated vermilion torii gate framing Fushimi goal/boss rooms (4 meshes, 0 GLBs)
     const vermMat = track(new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad }));
@@ -3346,6 +3493,7 @@
     propCount = buildRoomProps(group, biome, grad, rng, placed);
     propCount += buildCorridorDressing(group, biome, grad, theme); // cycle 381
     propCount += buildDungeonPolyforkProps(group, polyforkPlan); // cycle 396
+    propCount += buildBossArenaDressing(group, grad, theme); // cycle 407
     if (currentDungeonId === 'fushimi' && goalRoom) {
       buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'dotonbori' && goalRoom) {
@@ -5147,6 +5295,7 @@
     doorwayCells,
     corridorDressingPlacements,
     dungeonPolyforkPlan,
+    bossArenaDressingPlan,
     doorOpenAmount,
     revealExploredCells,
     dungeonMinimapModel,

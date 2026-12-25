@@ -10615,6 +10615,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 406 dungeon relic props checked');
 }
 
+// Cycle 407: boss-arena ritual dressing (rings + rune ticks +
+// doorway-safe braziers, collider-free, instanced).
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  for (const token of ['function bossArenaDressingPlan',
+    'function buildBossArenaDressing',
+    'propCount += buildBossArenaDressing(group, grad, theme); // cycle 407',
+    'bossArenaDressingPlan,']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 407 missing: ${token}`);
+  }
+  console.log('cycle 407 boss arena dressing checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
