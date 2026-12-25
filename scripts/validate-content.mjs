@@ -10321,6 +10321,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 386 landmark stamp VFX checked');
 }
 
+// Cycle 387: daily-words completion VFX (perfect/normal/title/dialog queue).
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
+  for (const token of ['dailyWordsVfxPlan', 'spawnDailyWordsVfx',
+    "window.addEventListener('kotoba:daily-words-complete'",
+    "old.__meta !== 'daily-words'", 'pendingDailyWordsVfx = plan']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 387 daily-words VFX missing: ${token}`);
+  }
+  if (!daily.includes("'kotoba:daily-words-complete'")) {
+    fatal.push('daily-share.js: cycle 387 completion event missing');
+  }
+  console.log('cycle 387 daily-words completion VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

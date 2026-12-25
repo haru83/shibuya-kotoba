@@ -3750,6 +3750,69 @@
     }
   }
 
+  // Cycle 387: daily-words completion VFX. Finishing today's 5 words
+  // only changed panel text, unlike quest/achievement/stamp moments.
+  // Perfect (all first-try) gets gold + arrow rain; a normal finish a
+  // teal circle + rose. Title-screen finishes stay panel-only, and a
+  // finish inside the daily dialog waits for the dialog to close so
+  // the celebration is not hidden behind the modal.
+  function dailyWordsVfxPlan(detail, mode) {
+    const d = detail || {};
+    const total = Math.max(0, Math.floor(Number(d.total) || 0));
+    const score = Math.max(0, Math.min(total, Math.floor(Number(d.score) || 0)));
+    const perfect = total > 0 && (!!d.perfect || score >= total);
+    return {
+      show: total > 0 && mode !== 'title',
+      score, total, perfect,
+      color: perfect ? '#e9b44c' : '#2ec4b6',
+      circleSize: perfect ? 4.0 : 3.2,
+      roseSize: perfect ? 1.25 : 1.0,
+      arrowRain: perfect
+    };
+  }
+  function spawnDailyWordsVfx(plan) {
+    if (!plan || !plan.show) return;
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== 'daily-words') continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    const px = state.player.x, pz = state.player.z;
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: 1.1 },
+      (g) => g.position.set(px, 0.07, pz), 'daily-words');
+    spawnVfx('watercolor-rose',
+      { color: plan.color, size: plan.roseSize, speed: 1 },
+      (g) => g.position.set(px, 0.4, pz), 'daily-words');
+    if (plan.arrowRain) {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.1, pz), 'daily-words');
+    }
+  }
+  let pendingDailyWordsVfx = null;
+  let dailyWordsCloseBound = false;
+  window.addEventListener('kotoba:daily-words-complete', (e) => {
+    const plan = dailyWordsVfxPlan(e && e.detail, state.mode);
+    if (!plan.show) return;
+    const dlg = document.getElementById('daily-dialog');
+    if (dlg && dlg.open) {
+      pendingDailyWordsVfx = plan;
+      if (!dailyWordsCloseBound) {
+        dailyWordsCloseBound = true;
+        dlg.addEventListener('close', () => {
+          if (!pendingDailyWordsVfx) return;
+          const queued = pendingDailyWordsVfx;
+          pendingDailyWordsVfx = null;
+          spawnDailyWordsVfx(queued);
+        });
+      }
+      return;
+    }
+    spawnDailyWordsVfx(plan);
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -12050,6 +12113,7 @@
     _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
     _achievementVfxPlan: achievementVfxPlan,
     _stampVfxPlan: stampVfxPlan,
+    _dailyWordsVfxPlan: dailyWordsVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

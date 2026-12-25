@@ -612,6 +612,15 @@
             }
             if (st.results.length >= WORD_COUNT) {
               window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });
+              // Cycle 387: completion moment for world VFX (game.js).
+              // score counts first-try answers (result 2); perfect = all.
+              try {
+                var firstTry = st.results.filter(function (r) { return r === 2; }).length;
+                window.dispatchEvent(new CustomEvent('kotoba:daily-words-complete', {
+                  detail: { score: firstTry, total: WORD_COUNT,
+                    perfect: firstTry >= WORD_COUNT, finishedSec: st.finishedSec || 0 }
+                }));
+              } catch (e) {}
             }
           } catch (e) {}
           suppressProfileRender = false;
