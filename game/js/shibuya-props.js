@@ -33,11 +33,16 @@
     { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
       mounts: [{ x: -11, z: -30, rotY: 0.6 }] },
     { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
-      mounts: [{ x: 24, z: -20, rotY: -0.7 }, { x: -24, z: 20, rotY: 2.4 }] },
+      // Cycle 454: edge anchors join the start-area pair so the outer
+      // bands (100m+) get hero props too, not only procedural furniture.
+      mounts: [{ x: 24, z: -20, rotY: -0.7 }, { x: -24, z: 20, rotY: 2.4 },
+        { x: -123, z: 78, rotY: 0.9, edge: true }, { x: -143, z: -34, rotY: 1.6, edge: true }] },
     { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
-      mounts: [{ x: 26, z: 50, scale: 1.05 }] },
+      mounts: [{ x: 26, z: 50, scale: 1.05 },
+        { x: -70, z: -125, scale: 1.1, edge: true }] },
     { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
-      mounts: [{ x: -20, z: 24, rotY: 0.8 }] }
+      mounts: [{ x: -20, z: 24, rotY: 0.8 },
+        { x: 133, z: -134, rotY: -2.2, edge: true }, { x: 119, z: 116, rotY: 2.6, edge: true }] }
   ]);
   let cullTimer = 0;
   let lampGlowMats = [];

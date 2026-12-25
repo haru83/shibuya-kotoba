@@ -10417,6 +10417,14 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 392 Shibuya Polyfork checked');
 }
 
+// Cycle 454: Shibuya edge-band Polyfork hero props (outer bands).
+{
+  const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  const edgeMounts = (props.match(/edge: true/g) || []).length;
+  if (edgeMounts !== 5) fatal.push(`shibuya-props.js: cycle 454 edge Polyfork mounts must be 5 (got ${edgeMounts})`);
+  console.log('cycle 454 Shibuya edge Polyfork checked');
+}
+
 // Cycle 393: regular-customer level-up + purification tier VFX.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');

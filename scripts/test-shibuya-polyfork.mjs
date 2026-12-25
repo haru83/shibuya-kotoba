@@ -33,11 +33,18 @@ for (const def of defs) {
     // never inside the spawn disc (r~16 around 0,6) or Hachiko pedestal.
     assert.ok(Math.hypot(m.x, m.z - 6) > 17, `anchor outside spawn disc: ${def.file} ${m.x},${m.z}`);
     assert.ok(Math.hypot(m.x - 18, m.z - 46) > 4, `anchor clear of Hachiko: ${def.file}`);
-    assert.ok(Math.abs(m.x) <= 30 && Math.abs(m.z) <= 55, `anchor in start area: ${def.file}`);
+    if (m.edge) {
+      // Cycle 454: edge anchors sit in the outer bands beside the
+      // procedural edge clusters, still inside the 350m play field.
+      assert.ok(Math.hypot(m.x, m.z - 6) >= 100, `edge anchor in outer band: ${def.file} ${m.x},${m.z}`);
+      assert.ok(Math.abs(m.x) <= 160 && Math.abs(m.z) <= 160, `edge anchor in field: ${def.file}`);
+    } else {
+      assert.ok(Math.abs(m.x) <= 30 && Math.abs(m.z) <= 55, `anchor in start area: ${def.file}`);
+    }
   }
 }
-assert.equal(mounts, 5, '5 mounts');
-assert.equal(draws, 6, '6 expected primitive draws (Shibuya draw budget)');
+assert.equal(mounts, 10, '10 mounts (5 start + 5 edge, cycle 454)');
+assert.equal(draws, 11, '11 expected primitive draws (Shibuya draw budget, cycle 454)');
 assert.equal(bytes, 263840, 'unique GLB bytes');
 assert.ok(credits.includes('Cycle 392 Shibuya placement'), 'placement recorded in credits');
 

@@ -55,6 +55,9 @@ Cycle 392 Shibuya placement (existing credited GLBs reused): cafe table x1
 (Center-gai), street lamp x2 (scramble corners), cherry tree x1 (Hachiko
 Square), park bench x1 (scramble corner). Unique bytes 263,840; 5 mounts;
 6 expected primitive draws.
+Cycle 454 adds 5 edge-band mounts of the same credited GLBs (street
+lamp x2, cherry tree x1, park bench x2 in the 100m+ outer bands);
+10 mounts total, 11 expected primitive draws, unique bytes unchanged.
 
 Cycle 396 dungeon-room placement (existing credited GLBs reused):
 three themed hero props in special-room corners on every one of the
