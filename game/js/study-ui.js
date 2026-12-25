@@ -3788,11 +3788,14 @@
         // (sibling button — nested buttons are invalid), so saving
         // no longer requires opening the modal first and saved
         // state is visible while scanning the list.
+        // Cycle 508 (UI overhaul stage 18): lesson lists join the
+        // one-line pill rows; detail opens in the modal on tap.
         return `
-          <div class="travel-row">
-            <button type="button" class="travel-btn btn-open-keigo" data-kid="${l.id}">
-              <strong>${ico('chat')} ${Study.escapeHtml(l.title)} ${l.audioFiles ? ico('mic', 'ico-accent') : ''} ${done ? ico('check', 'ico-ok') : ''}</strong>
-              <span>Lv.${l.level} / ${keigoCatLabel(l.category)} / 대화 ${(l.dialogue || []).length}문장</span>
+          <div class="travel-row lesson-row-wrap">
+            <button type="button" class="quest-row lesson-row btn-open-keigo ${done ? 'done' : 'available'}" data-kid="${l.id}">
+              <span class="quest-row-dot" aria-hidden="true"></span>
+              <span class="quest-row-main"><strong>${ico('chat')} ${Study.escapeHtml(l.title)} ${l.audioFiles ? ico('mic', 'ico-accent') : ''} ${done ? ico('check', 'ico-ok') : ''}</strong><span>${keigoCatLabel(l.category)} · 대화 ${(l.dialogue || []).length}문장</span></span>
+              <span class="mini-tag${done ? ' gold' : ''}">Lv.${l.level}</span><span class="quest-row-chevron" aria-hidden="true">›</span>
             </button>
             ${bookmarkBtnHtml({ type: 'keigo', id: l.id, title: l.title,
               sub: `Lv.${l.level} / ${keigoCatLabel(l.category)} / 대화 ${(l.dialogue || []).length}문장`,
@@ -3809,10 +3812,11 @@
       learnItemHtml = (a) => {
         const done = p.completed.quotes.includes(a.id);
         return `
-          <div class="travel-row">
-            <button type="button" class="travel-btn btn-open-anime" data-aid="${a.id}">
-              <strong>${ico('film')} [${Study.escapeHtml(a.animeTitleKo)}] ${Study.escapeHtml(a.quoteJa)} ${done ? ico('check', 'ico-ok') : ''}</strong>
-              <span>${Study.escapeHtml(a.quoteKo)} (${ico('mic')} 성우 연기)</span>
+          <div class="travel-row lesson-row-wrap">
+            <button type="button" class="quest-row lesson-row btn-open-anime ${done ? 'done' : 'available'}" data-aid="${a.id}">
+              <span class="quest-row-dot" aria-hidden="true"></span>
+              <span class="quest-row-main"><strong>${ico('film')} ${sentenceRubyHtml(a.quoteJa, a.quoteReading)} ${done ? ico('check', 'ico-ok') : ''}</strong><span>[${Study.escapeHtml(a.animeTitleKo)}] ${Study.escapeHtml(a.quoteKo)}</span></span>
+              <span class="mini-tag${done ? ' gold' : ''}">${ico('mic')} ${done ? '완료' : '명대사'}</span><span class="quest-row-chevron" aria-hidden="true">›</span>
             </button>
             ${bookmarkBtnHtml({ type: 'quote', id: a.id, title: a.quoteJa,
               reading: a.quoteReading || '', sub: a.quoteKo, exampleJa: a.quoteJa, audio: a.audio || '' }, 'mini-pill-btn travel-bm')}
@@ -3834,10 +3838,11 @@
       learnItemHtml = (d) => {
         const done = p.completed.diaries.includes(d.id);
         return `
-          <div class="travel-row">
-            <button type="button" class="travel-btn btn-open-diary" data-did="${d.id}">
-              <strong>${ico('book')} ${Study.escapeHtml(d.title)} (${Study.escapeHtml(d.titleKo)}) ${done ? ico('check', 'ico-ok') : ''}</strong>
-              <span>${Study.escapeHtml(d.category)} / ${Study.escapeHtml(d.level)} / 퀴즈 ${(d.quiz || []).length}문제</span>
+          <div class="travel-row lesson-row-wrap">
+            <button type="button" class="quest-row lesson-row btn-open-diary ${done ? 'done' : 'available'}" data-did="${d.id}">
+              <span class="quest-row-dot" aria-hidden="true"></span>
+              <span class="quest-row-main"><strong>${ico('book')} ${quizTextHtml(d.title)} ${done ? ico('check', 'ico-ok') : ''}</strong><span>${Study.escapeHtml(d.titleKo)} · ${Study.escapeHtml(d.category)} · 퀴즈 ${(d.quiz || []).length}문제</span></span>
+              <span class="mini-tag${done ? ' gold' : ''}">${Study.escapeHtml(d.level)}</span><span class="quest-row-chevron" aria-hidden="true">›</span>
             </button>
             ${bookmarkBtnHtml({ type: 'diary', id: d.id, title: d.title,
               sub: `${d.titleKo} / ${d.category} / ${d.level}`,

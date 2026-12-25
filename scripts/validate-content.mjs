@@ -2946,7 +2946,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'data-audio=']) {
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 113 bookmark findability wiring missing: ${token}`);
   }
-  const rows = (ui.match(/class="travel-row"/g) || []).length;
+  const rows = (ui.match(/class="travel-row lesson-row-wrap"/g) || []).length; // cycle 508 row grammar
   if (rows !== 3) fatal.push(`study-ui.js: cycle 113 expected 3 travel-row list surfaces (keigo/anime/diary), got ${rows}`);
   if (ui.includes("activeLearnSub !== 'bookmarks' ? `")) {
     fatal.push('study-ui.js: cycle 113 bookmarks tab lost its search bar again');

@@ -3,6 +3,7 @@
 // one LOCALES entry in js/i18n.js. Template keys keep ${...}.
 window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
+"명대사": "Quote",
 "자세히": "Details",
 "최근 작문 기록": "Recent writing",
 "평균": "Average",
