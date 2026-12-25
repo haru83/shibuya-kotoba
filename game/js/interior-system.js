@@ -436,6 +436,75 @@
     const round = Math.floor(Math.max(0, t - start) / period);
     return { visible, lineIndex: (round + idx) % lineCount, period };
   }
+  // Cycle 384 (G2/G3 audit + Polyfork expansion): interiors were the
+  // only dressed spaces with zero Polyfork props (procedural prop_*
+  // only) and both front corners of every shop stood empty past the
+  // potted plants. Two shop-appropriate GLB props now flank the exit
+  // side corners (x=+-8.15, z=5.9; clear of plants, seats, guests,
+  // board/display anchors, colliders and the exit mat). New free
+  // GLBs: armchair/bookcase/potted-shrub/floor-lamp (prims 1/4/2/1);
+  // cafe-table/vending-machine/stone-lantern reuse existing files.
+  // CC BY 4.0 / Polyfork license, credits in POLYFORK-CREDITS.md.
+  // Async mount via ShibuyaAssets; failure keeps the procedural room.
+  // Big props get AABB colliders; shrub/lamp stay passable like the
+  // procedural potted plants.
+  const POLYFORK_INTERIOR_DEFS = Object.freeze({
+    pf_armchair: { src: 'armchair-980c7c', bytes: 33084, tris: 276, prims: 1, scale: 1.15, collider: [0.95, 0.9] },
+    pf_bookcase: { src: 'alcove-bookcase-83894d', bytes: 62284, tris: 520, prims: 4, scale: 1.1, collider: [0.75, 1.15] },
+    pf_potted_shrub: { src: 'potted-shrub-43bd21', bytes: 62148, tris: 530, prims: 2, scale: 0.9, file: 'pf_potted-shrub' },
+    pf_floor_lamp: { src: 'floor-lamp-f0ba3f', bytes: 33168, tris: 276, prims: 1, scale: 1, file: 'pf_floor-lamp' },
+    pf_cafe_table: { src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, scale: 0.95, file: 'pf_cafe-table', collider: [1.5, 1.5] },
+    pf_vending_machine: { src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, scale: 1, file: 'pf_vending-machine', collider: [0.75, 1.0] },
+    pf_stone_lantern: { src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, scale: 0.9, file: 'pf_stone-lantern', collider: [0.7, 0.7] }
+  });
+  // [defKey, side] per shop: L = (-8.15, 5.9), R = (8.15, 5.9).
+  const INDOOR_POLYFORK = Object.freeze({
+    shop_ramen: [['pf_vending_machine', 'L'], ['pf_potted_shrub', 'R']],
+    shop_109: [['pf_armchair', 'L'], ['pf_floor_lamp', 'R']],
+    shop_seibu: [['pf_potted_shrub', 'L'], ['pf_armchair', 'R']],
+    shop_bic: [['pf_floor_lamp', 'L'], ['pf_vending_machine', 'R']],
+    shop_pharmacy: [['pf_potted_shrub', 'L'], ['pf_armchair', 'R']],
+    shop_bank: [['pf_floor_lamp', 'L'], ['pf_potted_shrub', 'R']],
+    shop_cinema: [['pf_armchair', 'L'], ['pf_vending_machine', 'R']],
+    shop_salon: [['pf_bookcase', 'L'], ['pf_potted_shrub', 'R']],
+    shop_hotel: [['pf_armchair', 'L'], ['pf_floor_lamp', 'R']],
+    shop_ryokan: [['pf_potted_shrub', 'L'], ['pf_stone_lantern', 'R']],
+    shop_clinic: [['pf_armchair', 'L'], ['pf_potted_shrub', 'R']],
+    shop_hikarie: [['pf_potted_shrub', 'L'], ['pf_bookcase', 'R']],
+    shop_markcity: [['pf_cafe_table', 'L'], ['pf_potted_shrub', 'R']],
+    shop_station: [['pf_vending_machine', 'L'], ['pf_potted_shrub', 'R']],
+    shop_dojo: [['pf_bookcase', 'L'], ['pf_bookcase', 'R']]
+  });
+  function interiorPolyforkPlan(shopId) {
+    const rows = INDOOR_POLYFORK[shopId] || [];
+    return rows.map(([key, side]) => {
+      const def = POLYFORK_INTERIOR_DEFS[key];
+      const left = side === 'L';
+      // Wall-hugging props face into the room; armchairs angle toward
+      // the counter; shrub/lamp orientation is cosmetic.
+      const wallFacing = key === 'pf_bookcase' || key === 'pf_vending_machine';
+      const rotY = wallFacing ? (left ? Math.PI / 2 : -Math.PI / 2)
+        : key === 'pf_armchair' ? (left ? 2.19 : -2.19)
+        : (left ? 0.4 : -0.4);
+      return {
+        key, file: def.file || key, src: def.src, prims: def.prims,
+        x: left ? -8.15 : 8.15, z: 5.9, rotY, scale: def.scale,
+        collider: def.collider ? { cx: left ? -8.15 : 8.15, cz: 5.9, w: def.collider[0], d: def.collider[1] } : null
+      };
+    });
+  }
+  function buildPolyforkInteriorProps(group, shopId) {
+    const Assets = (typeof window !== 'undefined' && window.ShibuyaAssets) || null;
+    let draws = 0;
+    for (const m of interiorPolyforkPlan(shopId)) {
+      draws += m.prims;
+      if (m.collider) indoorColliders.push(m.collider);
+      if (Assets && Assets.mount) {
+        Assets.mount(m.file, group, { x: m.x, y: 0, z: m.z, rotY: m.rotY, scale: m.scale });
+      }
+    }
+    return draws;
+  }
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -1755,6 +1824,10 @@
       ring(sx, sz, 0x69db7c);
     }
 
+    // 3c) Cycle 384: Polyfork GLB props in the front corners
+    // (colliders appended after the layout table above).
+    buildPolyforkInteriorProps(interiorGroup, shop.id);
+
     // 4) Glowing Front Exit Mat (🚪 나가기)
     exitMatPos = { x: 0, z: 5.5 };
     const exitMat = new THREE.Mesh(
@@ -2043,6 +2116,9 @@
     INDOOR_GUESTS,
     INDOOR_GUEST_LINES,
     guestBubbleDecision,
+    POLYFORK_INTERIOR_DEFS,
+    INDOOR_POLYFORK,
+    interiorPolyforkPlan,
     getIndoorProps: () => indoorProps,
     getIndoorSeats: () => indoorSeats,
     getIndoorColliders: () => indoorColliders,

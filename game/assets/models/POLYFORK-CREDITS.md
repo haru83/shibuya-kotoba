@@ -38,3 +38,10 @@ Asset pages: `https://polyfork.dev/asset/{id}`.
 In-game credit: settings/about credits line in `game/index.html`.
 
 Cycle 376 Sapporo Nijo district placement: snowman x2 (crab plaza / Moiwa deck), seafood ice platter x2 (market lane), spirit lantern + vending machine extra mounts.
+
+Cycle 384 interior placement (all 15 Shibuya shops, front corners):
+new downloads armchair-980c7c (pf_armchair.glb, 276 tris, 33,084 B),
+alcove-bookcase-83894d (pf_bookcase.glb, 520 tris, 62,284 B),
+potted-shrub-43bd21 (pf_potted-shrub.glb, 530 tris, 62,148 B),
+floor-lamp-f0ba3f (pf_floor-lamp.glb, 276 tris, 33,168 B);
+cafe table / vending machine / stone lantern reused indoors.

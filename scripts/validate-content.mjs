@@ -10284,6 +10284,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 383 dungeon transition VFX checked');
 }
 
+// Cycle 384: Polyfork GLB props in every shop interior.
+{
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  for (const token of ['interiorPolyforkPlan', 'buildPolyforkInteriorProps(interiorGroup, shop.id)',
+    'armchair-980c7c', 'alcove-bookcase-83894d', 'potted-shrub-43bd21', 'floor-lamp-f0ba3f']) {
+    if (!interior.includes(token)) fatal.push(`interior-system.js: cycle 384 interior Polyfork missing: ${token}`);
+  }
+  for (const glb of ['pf_armchair.glb', 'pf_bookcase.glb', 'pf_potted-shrub.glb', 'pf_floor-lamp.glb']) {
+    if (!existsSync(join(root, 'game', 'assets', 'models', glb))) {
+      fatal.push(`assets/models: cycle 384 GLB missing: ${glb}`);
+    }
+  }
+  console.log('cycle 384 interior Polyfork props checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
