@@ -4271,13 +4271,14 @@
     // remainder so the submit button never promises a reward the cap
     // already consumed.
     const wg = Study.getWritingGuide ? Study.getWritingGuide() : null;
+    // Cycle 506 (UI overhaul stage 16): writing history was up to
+    // 20 always-open text cards (prompt/original/improved/buttons)
+    // burying the feed/board below. One-line tap rows now; the
+    // full entry and actions live in the fold. Summary = chips.
     const historyHtml = wg ? wg.entries.map((w) => `
-      <div class="phone-card writing-history-card">
-        <div class="phone-card-head">
-          <span class="mini-tag gold">${w.score}점</span>
-          <small style="color:#94a3b8">${new Date(w.createdAt).toLocaleDateString('ko-KR')}</small>
-        </div>
-        ${w.prompt ? `<div class="writing-history-prompt">주제: ${Study.escapeHtml(w.prompt)}</div>` : ''}
+      <details class="writing-row-wrap">
+        <summary class="quest-row writing-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${Study.escapeHtml(w.prompt || w.improved || w.original)}</strong><span>${new Date(w.createdAt).toLocaleDateString('ko-KR')}</span></span><span class="mini-tag gold">${w.score}점</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        <div class="forge-row-detail">
         ${w.changed ? `<div class="card-jp writing-history-orig" style="font-size:calc(13px * var(--ui-font-scale, 1))">${Study.escapeHtml(w.original)}</div>` : ''}
         <div class="card-jp" style="font-size:calc(13px * var(--ui-font-scale, 1));margin-top:4px">${Study.escapeHtml(w.improved || w.original)}</div>
         <div class="writing-history-actions">
@@ -4285,20 +4286,19 @@
           <button type="button" class="tool-pill-btn" data-writing-share="${Study.escapeHtml(w.id)}">${window.KotobaDiaryFeed && window.KotobaDiaryFeed.isShared(w.id) ? '공유 취소' : '피드에 공유하기'}</button>
           <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">삭제</button>
         </div>
-      </div>
+        </div>
+      </details>
     `).join('') : '';
-    const summaryHtml = wg ? `<div class="writing-guide-summary">누적 작문 ${wg.total}회 · 보관 ${wg.stored}개${wg.avgScore !== null ? ` · 평균 ${wg.avgScore}점 · 최고 ${wg.bestScore}점` : ''} · 오늘 ${wg.todayCount}회<br>오늘 전액 보상 ${wg.fullLeft}/${wg.fullCap}회 남음${wg.fullLeft === 0 ? ' (이후 감쇠 보상 +5 XP)' : ''}</div>` : '';
-
+    const summaryHtml = wg ? `<div class="review-done-chips writing-chips"><span class="mini-tag">누적 작문 ${wg.total}회</span>${wg.avgScore !== null ? `<span class="mini-tag gold">평균 ${wg.avgScore}점 · 최고 ${wg.bestScore}점</span>` : ''}<span class="mini-tag">오늘 전액 보상 ${wg.fullLeft}/${wg.fullCap}회</span></div>` : '';
     phoneBody.innerHTML = `
       <div class="phone-card">
         <div class="mini-tag" style="margin-bottom:6px">${ico('pen')} 일본어 한 줄 일기 & 오프라인 문법 첨삭</div>
         <p class="write-prompt-txt" aria-live="polite">주제: ${Study.escapeHtml(todayPrompt)}</p>
-        <div class="card-ex write-prompt-meta">오늘의 주제 ${promptIdx + 1}/${prompts.length} · 한 달 동안 매일 다른 주제가 나와요</div>
+        <details class="deck-head-details review-detail-fold"><summary>자세히</summary><div class="card-ex write-prompt-meta">오늘의 주제 ${promptIdx + 1}/${prompts.length} · 한 달 동안 매일 다른 주제가 나와요 · 한글 입력은 자동 차단되며, 로마지/일본어 입력을 지원합니다.</div></details>
         <button type="button" id="btn-write-prompt-shuffle" class="tool-pill-btn" style="margin:6px 0 8px">${ico('repeat')} 다른 주제로 바꾸기</button>
         <form id="diary-write-form" class="write-form">
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
           <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" lang="ja" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" required></textarea>
-          <div class="write-hint">한글 입력은 자동 차단되며, 로마지/일본어 입력을 지원합니다.</div>
           <div class="write-hint" id="diary-draft-note" hidden>작성 중이던 초안을 복원했어요. 제출하면 지워져요.</div>
           <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 ${wg && wg.fullLeft === 0 ? '(감쇠 보상 +5 XP)' : '(+15 XP, 스탬프 +2)'}</button>
         </form>

@@ -3370,7 +3370,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('study-engine.js: cycle 130 writing guide read model missing');
   }
   if (ui.includes('profile.writings || []).slice(0, 6)')
-    || !ui.includes('writing-guide-summary')
+    || !ui.includes('writing-chips')
     || !ui.includes('data-writing-delete')
     || !ui.includes('감쇠 보상 +5 XP')) {
     fatal.push('study-ui.js: cycle 130 writing history must use getWritingGuide with decayed-reward label');
@@ -11322,6 +11322,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 505 review done missing: ${token}`);
   }
   console.log('cycle 505 review done rows checked');
+}
+
+// Cycle 506: writing history one-line rows + summary chips.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['writing-row-wrap', 'writing-chips',
+    'data-writing-listen', 'data-writing-share', 'data-writing-delete']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 506 writing rows missing: ${token}`);
+  }
+  if (ui.includes('writing-history-card')) fatal.push('study-ui.js: cycle 506 writing history card remains');
+  console.log('cycle 506 writing rows checked');
 }
 
 if (warn.length) {

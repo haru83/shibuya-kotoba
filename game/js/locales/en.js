@@ -4,6 +4,8 @@
 window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
 "자세히": "Details",
+"최근 작문 기록": "Recent writing",
+"평균": "Average",
 "남은 복습": "Reviews left",
 "정답률": "Accuracy",
 "유대": "Bond",
