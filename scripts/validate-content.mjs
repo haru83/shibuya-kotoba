@@ -1174,6 +1174,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 343 zone i18n checked (${checked} strings)`);
 }
 
+// Cycle 344: study-ui + multiplayer English i18n sweep. Same rule as
+// cycle 343 (every Korean literal needs an en pack entry; empty-string
+// entries like the counters 개/명 count as present). The multiplayer
+// profanity blocklist is never rendered and stays untranslated.
+{
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const sandbox = { window: {} };
+  new Function('window', en)(sandbox.window);
+  const pack = sandbox.window.KotobaLocales.en;
+  const blocklist = new Set(['씨발', '시발', '씨팔', '씨이발', '시이발',
+    '병신', '개새끼', '새끼야', '좆', '지랄', '니미', '엠창', '썅',
+    '보지', '자지', '섹스']);
+  let checked = 0;
+  for (const file of ['study-ui.js', 'multiplayer.js']) {
+    const src = readFileSync(join(root, 'game', 'js', file), 'utf8');
+    const koStrings = new Set();
+    for (const m of src.matchAll(/'([^'\\\n]*(?:\\.[^'\\\n]*)*)'/g)) {
+      if (/[가-힣]/.test(m[1])) koStrings.add(m[1].replace(/\\n/g, '\n'));
+    }
+    for (const s of koStrings) {
+      if (blocklist.has(s)) continue;
+      checked++;
+      if (!(s in pack)) fatal.push(`en.js: cycle 344 ${file} string missing English entry: ${s}`);
+    }
+  }
+  console.log(`cycle 344 study/multiplayer i18n checked (${checked} strings)`);
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
