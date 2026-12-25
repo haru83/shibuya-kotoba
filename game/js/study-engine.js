@@ -1447,6 +1447,28 @@
     }
     return cached.ms;
   }
+  // Cycle 352 (G10): a review-state card is due from the start of
+  // its due day (04:00 KST, Anki-style rollover), not at the exact
+  // time of day it was last graded. Grading at 23:00 with a 1-day
+  // interval used to make the card due tomorrow 23:00, so the next
+  // morning session missed it while the forecast already counted
+  // it as tomorrow's load. Learning/relearning steps are minute
+  // measurements and keep their exact time. Existing saves need no
+  // migration: cardDueMs derives the day start from nextReviewAt.
+  /*DUE-DAY-CORE-START*/
+  const DUE_DAY_START_HOUR_KST = 4;
+  function dueDayStartMs(nextMs) {
+    const t = Number(nextMs);
+    if (!Number.isFinite(t)) return NaN;
+    const kstDay = Math.floor((t + 9 * 3600000) / 86400000);
+    return kstDay * 86400000 + DUE_DAY_START_HOUR_KST * 3600000 - 9 * 3600000;
+  }
+  function cardDueMs(card) {
+    const next = cardNextReviewMs(card);
+    if (!Number.isFinite(next) || cardStateOf(card) !== 'review') return next;
+    return Math.min(next, dueDayStartMs(next));
+  }
+  /*DUE-DAY-CORE-END*/
   // Exact-variant deck lookup for an entry object. Exact identity key
   // first; otherwise a unique compatible card (legacy sense-less /
   // reading-less card), preferring an exact meaning match when
@@ -1518,7 +1540,7 @@
     if (!variants.length) return null;
     const nowMs = Date.now();
     const due = variants.filter((c) => !c.suspended && c.queueState !== 'waiting'
-      && (!c.nextReviewAt || cardNextReviewMs(c) <= nowMs));
+      && (!c.nextReviewAt || cardDueMs(c) <= nowMs));
     const live = variants.filter((c) => !c.suspended);
     const pool = due.length ? due : (live.length ? live : variants);
     return pool.slice().sort((a, b) => (Number(b.reps) || 0) - (Number(a.reps) || 0))[0];
@@ -1643,8 +1665,11 @@
         easyWeekdays: opts && opts.easyWeekdays,
         nowMs: tNow.getTime()
       });
+      // Cycle 352: land on the due day's 04:00 KST start so the
+      // card is available for that day's morning session.
       return finish(stability, difficulty, 'review', 0,
-        intervalDays * 86400000, intervalDays, lapses);
+        dueDayStartMs(tNow.getTime() + intervalDays * 86400000) - tNow.getTime(),
+        intervalDays, lapses);
     };
     const stepDue = (stability, difficulty, nextState, nextStep, minutes, lapses) =>
       finish(stability, difficulty, nextState, nextStep, minutes * 60000, 0, lapses);
@@ -1704,7 +1729,7 @@
   function formatNextReview(item, now) {
     if (!item || !item.nextReviewAt) return '지금';
     const base = now || new Date();
-    const diffMs = new Date(item.nextReviewAt).getTime() - base.getTime();
+    const diffMs = cardDueMs(item) - base.getTime();
     if (diffMs <= 0) return '지금';
     if (diffMs < 86400000) return `${Math.max(1, Math.round(diffMs / 60000))}분 후`;
     return `${Math.max(1, Math.round(diffMs / 86400000))}일 후`;
@@ -3289,7 +3314,7 @@
       if (item.state === 'review' || item.state === 'relearning'
         || Number(item.reps) > 0) activeReviewCards++;
       const nextMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
-      if (!item.nextReviewAt || nextMs <= nowMs) dueCount++;
+      if (!item.nextReviewAt || cardDueMs(item) <= nowMs) dueCount++;
       let offset = Number.isFinite(nextMs)
         ? Math.floor((nextMs - kstMidnightMs) / 86400000) : 0;
       if (offset < 0) offset = 0;
@@ -4637,7 +4662,7 @@
         collected++;
         if (card.suspended) { /* suspended: collected, not workload */ }
         else if (card.queueState === 'waiting') waiting++;
-        else if (!card.nextReviewAt || cardNextReviewMs(card) <= nowMs) due++;
+        else if (!card.nextReviewAt || cardDueMs(card) <= nowMs) due++;
       } else {
         uncollected.push(w);
       }
@@ -5612,7 +5637,7 @@
     const ahead = [];
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (!item) continue;
-      const dueMs = item.nextReviewAt ? cardNextReviewMs(item) : NaN;
+      const dueMs = item.nextReviewAt ? cardDueMs(item) : NaN;
       if (reviewAheadDecision({ ...item, dueMs }, nowMs).ahead) {
         ahead.push({ item, dueMs });
       }
@@ -5680,7 +5705,7 @@
     const nowMs = Date.now();
     const bucketOf = (item) => item.suspended ? 'suspended'
       : item.queueState === 'waiting' ? 'waiting'
-      : (!item.nextReviewAt || cardNextReviewMs(item) <= nowMs) ? 'due' : 'scheduled';
+      : (!item.nextReviewAt || cardDueMs(item) <= nowMs) ? 'due' : 'scheduled';
     const rank = { due: 0, scheduled: 1, waiting: 2, suspended: 3 };
     const matched = [];
     for (const item of Object.values(profile.fsrsDeck || {})) {
@@ -5696,7 +5721,7 @@
         if (!hay.includes(q)) continue;
       }
       matched.push({ item, bucket: b,
-        ms: item.nextReviewAt ? cardNextReviewMs(item) : Number.MAX_SAFE_INTEGER });
+        ms: item.nextReviewAt ? cardDueMs(item) : Number.MAX_SAFE_INTEGER });
     }
     matched.sort((a, b) => (bucket === 'leech'
         ? (leechDecision(b.item).lapses - leechDecision(a.item).lapses) : 0)
@@ -5710,7 +5735,7 @@
   function isDueWord(wordKey) {
     const item = profile.fsrsDeck[resolveCardKey(wordKey)];
     if (!item || item.suspended || item.queueState === 'waiting') return false;
-    return !item.nextReviewAt || cardNextReviewMs(item) <= Date.now();
+    return !item.nextReviewAt || cardDueMs(item) <= Date.now();
   }
 
   function getDueReviews() {
@@ -5722,7 +5747,7 @@
     const due = [];
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (!item || item.suspended || item.queueState === 'waiting') continue;
-      const ms = item.nextReviewAt ? cardNextReviewMs(item) : 0;
+      const ms = item.nextReviewAt ? cardDueMs(item) : 0;
       if (!item.nextReviewAt || ms <= nowMs) due.push({ item, ms });
     }
     due.sort((a, b) => a.ms - b.ms);
@@ -5738,7 +5763,7 @@
     let count = 0;
     for (const item of Object.values(profile.fsrsDeck || {})) {
       if (!item || item.suspended || item.queueState === 'waiting') continue;
-      if (!item.nextReviewAt || cardNextReviewMs(item) <= nowMs) count++;
+      if (!item.nextReviewAt || cardDueMs(item) <= nowMs) count++;
     }
     return count;
   }
@@ -9360,6 +9385,8 @@
     quizExplanationExtras,
     vocabInTexts,
     calculateFSRS,
+    dueDayStartMs,
+    cardDueMs,
     getFSRSPreviewIntervals,
     normalizeFsrsRetention,
     retentionIntervalFactor,

@@ -1386,6 +1386,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 351 special chest rule checked');
 }
 
+// Cycle 352: review cards due from 04:00 KST on their due day (G10).
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  for (const token of ['DUE-DAY-CORE-START', 'function dueDayStartMs', 'function cardDueMs',
+    'dueDayStartMs(tNow.getTime() + intervalDays * 86400000)',
+    'cardDueMs(item) <= nowMs', 'cardDueMs(item) <= Date.now()']) {
+    if (!study.includes(token)) fatal.push(`study-engine.js: cycle 352 due-day missing: ${token}`);
+  }
+  console.log('cycle 352 due-day start checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
