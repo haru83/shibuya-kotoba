@@ -49,9 +49,9 @@ for (const def of defs) {
     }
   }
 }
-assert.equal(mounts, 8, '8 mounts (3 original + 5 cycle 445)');
-assert.equal(laneMounts, 7, '7 mounts in Arashiyama west district');
-assert.equal(draws, 33, '33 expected primitive draws (Kyoto budget 150)');
+assert.equal(mounts, 7, '7 mounts (8 - 1 bamboo cycle 459)');
+assert.equal(laneMounts, 6, '6 mounts in Arashiyama west district');
+assert.equal(draws, 20, '20 expected primitive draws (Kyoto budget 150)');
 assert.equal(bytes, 170116 + 81448 + 61864 + 77964 + 72332, 'unique GLB bytes');
 assert.ok(credits.includes('Cycle 445 Kyoto Arashiyama placement'), 'placement recorded in credits');
 assert.ok(src.includes('buildPolyforkVillageProps(group)'), 'mount wiring present');

@@ -21474,6 +21474,8 @@ window.KotobaLocales.en = {
 "아라시야마 몬스터 · 단어 대결": "Arashiyama Monster · Word Battle",
 "하나미코지 · 대나무 숲 · 아라시야마 · 도게쓰교 · 천본 도리이": "Hanamikoji · Bamboo Grove · Arashiyama · Togetsukyo · Senbon Torii",
 "아라시야마 거리": "Arashiyama street",
+    "히가시야마 산넨자카": "Higashiyama Sannenzaka",
+    "야사카 오층탑": "Yasaka Five-Story Pagoda",
 "도게쓰교 · 가쓰라강": "Togetsukyo Bridge · Katsura River",
 "「縄張り」는 동물이나 사람이 차지한 영역을 뜻합니다.": "「縄張り」 is territory claimed by an animal or person.",
 "신세카이 전망탑: 간사이벤 「めっちゃ見えるで · ほな」": "Shinsekai Tower: Kansai-ben 「めっちゃ見えるで · ほな」",

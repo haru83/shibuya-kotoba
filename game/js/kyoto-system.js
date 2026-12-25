@@ -24,7 +24,7 @@
   const WORLD_HALF_X = 70; // cycle 372: Arashiyama west expansion
   const WORLD_HALF_Z = 76;
   const PLAY_MIN_X = -56; // cycle 372
-  const PLAY_MAX_X = 26;
+  const PLAY_MAX_X = 56; // cycle 459: Higashiyama east expansion
   const PLAY_MIN_Z = -56;
   const PLAY_MAX_Z = 50;
 
@@ -58,10 +58,12 @@
   const MOSS_GARDEN_POS = { x: 18, z: 4 };
   const RICKSHAW_POS = { x: 7.4, z: 34.0 };
   const KIMONO_COUNTER_POS = { x: -5.6, z: 3.6 };
-  const KIYOMIZU_POS = { x: 38.0, z: -8.0 };
-  const KIYOMIZU_PAGODA_POS = { x: 35.0, z: -26.0 };
+  const KIYOMIZU_POS = { x: 50.0, z: -38.0 }; // cycle 459: north-east plaza backdrop
+  const KIYOMIZU_PAGODA_POS = { x: 50.0, z: 35.0 }; // cycle 459: Yasaka pagoda south plaza
   const ARASHIYAMA_POS = { x: -41, z: 4 };
   const TOGETSUKYO_POS = { x: -50, z: 35 };
+  const HIGASHIYAMA_POS = { x: 41, z: 4 }; // cycle 459
+  const SANNENZAKA_POS = { x: 41, z: -18 }; // cycle 459
 
   // 18 Dedicated Kyoto-only pedestrian chat lines (zero overlap with
   // Shibuya, Harajuku, or Asakusa pools).
@@ -2262,6 +2264,27 @@
     ctx.fillRect(toPx(-52.6), toPz(-34), toPx(-45) - toPx(-52.6), toPz(32) - toPz(-34)); // west shop apron
     ctx.fillRect(toPx(-37), toPz(-20), toPx(-30.4) - toPx(-37), toPz(20) - toPz(-20)); // east shop apron
 
+    // Cycle 459: Higashiyama east district — lane, connectors, plazas.
+    ctx.fillStyle = '#b8a88e';
+    ctx.fillRect(toPx(37), toPz(-40), toPx(45) - toPx(37), toPz(40) - toPz(-40)); // Sannenzaka lane
+    ctx.fillStyle = '#c2b299';
+    ctx.fillRect(toPx(13), toPz(38), toPx(45) - toPx(13), toPz(42) - toPz(38)); // south connector
+    ctx.fillRect(toPx(21), toPz(2), toPx(45) - toPx(21), toPz(6) - toPz(2)); // bridge connector
+    ctx.fillStyle = '#a89a7e';
+    ctx.fillRect(toPx(37), toPz(29), toPx(56) - toPx(37), toPz(40) - toPz(29)); // Yasaka pagoda plaza
+    ctx.fillRect(toPx(37), toPz(-40), toPx(53) - toPx(37), toPz(-29) - toPz(-40)); // Kiyomizu view plaza
+    ctx.fillStyle = '#8f8268';
+    ctx.fillRect(toPx(45), toPz(-29), toPx(52.6) - toPx(45), toPz(29) - toPz(-29)); // east shop apron
+    ctx.fillRect(toPx(30.4), toPz(-20), toPx(37) - toPx(30.4), toPz(20) - toPz(-20)); // west shop apron
+    ctx.strokeStyle = 'rgba(120, 90, 50, 0.35)';
+    for (let z = -38; z <= 38; z += 3) {
+      const py = toPz(z);
+      ctx.beginPath();
+      ctx.moveTo(toPx(37), py);
+      ctx.lineTo(toPx(45), py);
+      ctx.stroke();
+    }
+
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -3029,8 +3052,11 @@
     addBuiltMesh(group, gardenWood, darkWoodMat);
     addBuiltMesh(bridge, brGold, goldMat);
     group.add(bridge);
-    // Keep player safely on west bank of brook (x <= 21.5)
-    boxColliders.push({ minX: 21.6, maxX: 28.5, minZ: -32, maxZ: 44 });
+    // Cycle 459: brook blocks except at the moss-garden footbridge
+    // (z2..6) and the south Higashiyama connector (z38..42).
+    boxColliders.push({ minX: 21.6, maxX: 28.5, minZ: -32, maxZ: 2 });
+    boxColliders.push({ minX: 21.6, maxX: 28.5, minZ: 6, maxZ: 38 });
+    boxColliders.push({ minX: 21.6, maxX: 28.5, minZ: 42, maxZ: 44 });
 
     // --- Brook Shimmer Glints (1 instanced draw call) ---
     const glintInst = new THREE.InstancedMesh(
@@ -3055,9 +3081,9 @@
       [17.5, 32, 1.1, 0x4a7c59], [18.5, -16, 1.15, 0xb84232], [16.5, -28, 1.2, 0x3b6647],
       // Iconic autumn momiji maples & pines hugging the Kiyomizu-dera stage hillside!
       [30.2, 2.5, 1.15, 0xc9452e], [30.4, -18.2, 1.25, 0xd45a32], [31.5, -8.5, 1.0, 0xb83828],
-      [32.0, -15.5, 1.05, 0xd96b34], [32.2, -1.5, 1.08, 0xc2402b], [44.5, 4.5, 1.4, 0x386144],
-      [45.5, -21.0, 1.45, 0xb83e2c], [42.0, -33.5, 1.35, 0x3b6647], [29.8, -22.5, 1.1, 0xc84c30],
-      [38.5, 8.5, 1.28, 0x4a7c59],
+      [32.0, -15.5, 1.05, 0xd96b34], [32.2, -1.5, 1.08, 0xc2402b], [45.8, 4.5, 1.4, 0x386144],
+      [45.8, -21.0, 1.45, 0xb83e2c], [36.6, -33.5, 1.35, 0x3b6647], [29.8, -22.5, 1.1, 0xc84c30],
+      [36.6, 8.5, 1.28, 0x4a7c59],
       // Fushimi shrine hillside framing pines & autumn maples
       [-10, -34, 1.3, 0x3b6647], [10, -34, 1.3, 0x3b6647],
       [-12, -44, 1.35, 0xb84232], [12, -44, 1.35, 0x4a7c59],
@@ -3666,6 +3692,195 @@
     }
   }
 
+
+  // Cycle 459 (user feedback): Kyoto still read as one straight street
+  // with a west spur. East expands to x 56 as a loop: Higashiyama
+  // Sannenzaka stone lane with machiya rows, Yasaka five-story pagoda
+  // plaza south (existing pagoda landmark relocated there), Kiyomizu
+  // stage view plaza north (existing stage relocated as backdrop),
+  // accessed over the moss-garden footbridge and a south connector —
+  // benchmarked on the real Higashiyama preserved district, virtual
+  // shop names only. Compact merged builders (6) + instancing keep
+  // the <=150 draw budget (one 13-prim bamboo mount removed).
+  function buildHigashiyamaDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallB = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const vermB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const stoneB = createGeoBuilder();
+    const norenCols = [vermB, greenB, goldB];
+
+    // Machiya rows: east row faces west, west row faces east. East row
+    // leaves both plazas open; west row leaves bridge/south connectors.
+    const rows = [];
+    for (const z of [25, 15, 5, -5, -15]) rows.push({ x: 49.2, z, face: -1, h: 5.8 + (Math.abs(z) % 3) * 0.5 });
+    for (const z of [12, -8]) rows.push({ x: 33.8, z, face: 1, h: 5.6 + (Math.abs(z) % 2) * 0.6 });
+    rows.forEach((r, idx) => {
+      const frontX = r.x + r.face * 3.2;
+      wallB.box(r.x, r.h * 0.5, r.z, 6.4, r.h, 8.6);
+      darkB.box(r.x, r.h + 0.28, r.z, 7.0, 0.56, 9.2);
+      darkB.box(r.x, r.h + 0.72, r.z, 5.4, 0.4, 7.4);
+      glasslessLattice(darkB, frontX, r.face, r.z);
+      const nb = norenCols[idx % norenCols.length];
+      for (let i = 0; i < 3; i++) nb.box(frontX + r.face * 0.22, 2.35, r.z + 1.75 + i * 0.55, 0.1, 1.15, 0.48);
+      nb.box(frontX + r.face * 0.7, 2.95, r.z - 1.2, 1.5, 0.12, 6.0, 0, 0, r.face * -0.2);
+      for (const wz of [-2.6, 0, 2.6]) {
+        goldB.box(frontX + r.face * 0.06, 4.35, r.z + wz, 0.12, 1.05, 1.45);
+      }
+      boxColliders.push({ minX: r.x - 3.2, maxX: r.x + 3.2, minZ: r.z - 4.3, maxZ: r.z + 4.3 });
+    });
+    function glasslessLattice(b, frontX, face, z) {
+      for (let i = 0; i < 5; i++) b.box(frontX + face * 0.1, 1.45, z - 3.5 + i * 0.9, 0.08, 2.6, 0.14);
+      b.box(frontX + face * 0.06, 1.3, z + 2.3, 0.12, 2.6, 1.5);
+    }
+
+    // Sannenzaka stone steps across the lane (visual rhythm, walkable).
+    for (let sz = -24; sz <= 24; sz += 6) {
+      stoneB.box(41, 0.07, sz, 8.0, 0.14, 0.9);
+    }
+    // Brook crossing decks (bridge connector z4, south connector z40).
+    for (const cz of [4, 40]) {
+      darkB.box(24.5, 0.35, cz, 8.4, 0.4, 4.2);
+      for (const rz of [cz - 1.9, cz + 1.9]) {
+        darkB.box(24.5, 1.15, rz, 8.4, 0.14, 0.14);
+        for (let px = 20.8; px <= 28.2; px += 1.85) darkB.box(px, 0.8, rz, 0.16, 0.85, 0.16);
+        boxColliders.push({ minX: 20.3, maxX: 28.7, minZ: rz - 0.3, maxZ: rz + 0.3 });
+      }
+    }
+
+    // Tea / craft stalls along lane edges and plazas.
+    const stallSpots = [
+      [45.8, 20, -1], [45.8, -10, -1], [36.2, 17, 1],
+      [36.2, -3, 1], [45.8, 33, -1], [36.2, -33, 1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      darkB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      vermB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      goldB.box(sx + face * 0.78, 1.25, sz, 0.1, 0.5, 2.4);
+      for (let i = 0; i < 3; i++) greenB.ellipsoid(sx + face * 0.95, 1.95, sz - 0.9 + i * 0.9, 0.2, 0.26, 0.2, 7, 5);
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Benches + planters on lane edges, connectors and plazas.
+    const benchSpots = [
+      [44.4, 28], [37.6, 11], [44.4, 0], [37.6, -16], [44.4, -24],
+      [41, 38.8], [41, -33.2], [27, 41.2], [30, 1.2]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.8 || bz === -33.2;
+      vermB.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 6; i++) { planterSpots.push([44.6, 31 - i * 11]); planterSpots.push([37.4, 27 - i * 11]); }
+    for (let i = 0; i < 4; i++) planterSpots.push([26.5, 24 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      darkB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallB, new THREE.MeshToonMaterial({ color: 0xf3ead8, gradientMap: grad }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x4a3626, gradientMap: grad }));
+    addB(vermB, new THREE.MeshToonMaterial({ color: 0xb23a2a, gradientMap: grad }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xe6b95c, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x4e7d4a, gradientMap: grad }));
+    addB(stoneB, new THREE.MeshToonMaterial({ color: 0x9c9a92, gradientMap: grad }));
+
+    // Maple / pine street trees (instanced).
+    const treeSpots = [];
+    for (let i = 0; i < 5; i++) { treeSpots.push([44.8, 26 - i * 13]); treeSpots.push([37.2, 19 - i * 13]); }
+    treeSpots.push([39, 37], [52, -31], [39, -31], [20, 40]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 1.5, 0, 0.17, 0.26, 3.0, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 4.1, 0, 1.8, 1.3, 1.8, 9, 6);
+    canopyB.ellipsoid(0.95, 3.5, 0.4, 1.05, 0.82, 1.05, 7, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x5c4632, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), treeSpots.length);
+    const colTmp = new THREE.Color();
+    const canopyCols = [0xb84232, 0x4a7c59, 0xc95a32, 0x5d9054];
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(canopyCols[i % canopyCols.length]);
+      canopies.setColorAt(i, colTmp);
+      colliders.push({ x: tx, z: tz, r: 0.58 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    // Stone-lantern lamps (instanced).
+    const lampSpots = [];
+    for (let i = 0; i < 6; i++) { lampSpots.push([43.8, 34 - i * 12]); lampSpots.push([38.2, 28 - i * 12]); }
+    lampSpots.push([24, 41.4], [54, 37.8]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.15, 0, 0.14, 0.2, 2.3, 6);
+    poleB.cyl(0, 2.62, 0, 0.1, 0.52, 0.34, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x8d8a80, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 0.4, 0.36),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 2.18, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.4 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Lantern rows across the lane (instanced chochin).
+    const lanternSpots = [];
+    for (const lz of [30, 18, 6, -6, -18, -28]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([37.8 + i * 1.65, 4.5 - Math.abs(i - 2) * 0.2, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(makeChochinGeo(0.32, 0.15, 0.68, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual district signs (no real shop names).
+    const signs = [
+      { x: 45.9, z: 5, ry: -Math.PI / 2, title: '三年坂 · 東山', sub: 'SANNENZAKA · HIGASHIYAMA', bg: '#fdf6ec', fg: '#7c4a21' },
+      { x: 41, z: 39.6, ry: 0, title: '八坂の塔', sub: 'YASAKA PAGODA', bg: '#f7f3e8', fg: '#5c4632' }
+    ];
+    for (const sg of signs) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(sg.title, sg.sub, sg.bg, sg.fg, '#7c4a21'), side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.0, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
   // Shared NPC & pedestrian geometry cache
   let CHAR_GEO = null;
   function getCharGeo() {
@@ -3890,7 +4105,7 @@
   // glbDraws (prims x mounts) counted in stats for the <=150 budget.
   const POLYFORK_VILLAGE_PROPS = Object.freeze([
       { file: 'pf_bamboo-clump', src: 'bamboo-grove-clump-7c747d', bytes: 170116, tris: 833, prims: 13, r: 1.0,
-        mounts: [{ x: -35, z: -31, scale: 1.1, rotY: 0.4 }, { x: -47, z: 38, scale: 1.1, rotY: 2.0 }] },
+        mounts: [{ x: -35, z: -31, scale: 1.1, rotY: 0.4 }] }, // cycle 459: one mount removed for Higashiyama draw budget
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
         mounts: [{ x: 5.3, z: -11, scale: 1, rotY: 1.57 }] },
       // Cycle 445: Kyoto was the sparsest village left (3 mounts) and
@@ -3954,7 +4169,14 @@
       // draw calls are unchanged; bubbles reuse the Kyoto ped pool.
       { ax: -1.1, az: -36, bx: -1.1, bz: -52, outfit: 0x8f3a4a, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.08 },
       { ax: 1.1, az: -52, bx: 1.1, bz: -36, outfit: 0x3b6647, hair: 0x292524, kimono: true, obi: 0xf3c677, speed: 1.1 },
-      { ax: -1.6, az: -25, bx: -1.6, bz: -35, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.18 }
+      { ax: -1.6, az: -25, bx: -1.6, bz: -35, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.18 },
+      // Cycle 459: Higashiyama lane / bridge / connector strollers
+      { ax: 43.6, az: 36, bx: 43.6, bz: -26, outfit: 0xb84232, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.16 },
+      { ax: 38.6, az: -25, bx: 38.6, bz: 35, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.26 },
+      { ax: 41.2, az: 22, bx: 41.2, bz: -18, outfit: 0xd97706, hair: 0x27272a, kimono: true, obi: 0xe6c17a, speed: 1.2 },
+      { ax: 18, az: 40, bx: 42, bz: 40, outfit: 0x4a7c59, hair: 0x1e293b, kimono: true, obi: 0xf3c677, speed: 1.18 },
+      { ax: 42, az: 4, bx: 24, bz: 4, outfit: 0x8f3a4a, hair: 0x292524, kimono: true, obi: 0xe6a95b, speed: 1.14 },
+      { ax: 41.2, az: -20, bx: 41.2, bz: -34, outfit: 0x5d4c6b, hair: 0x1c1917, kimono: false, speed: 1.12 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -4141,6 +4363,7 @@
     buildBambooAndMossGarden(group, grad);
     buildKiyomizuLandmark(group, grad, shared);
     buildArashiyamaDistrict(group, grad); // cycle 372 west expansion
+    buildHigashiyamaDistrict(group, grad); // cycle 459 east expansion
     shared.kawaraB.clearOrigin();
     shared.goldB.clearOrigin();
     addBuiltMesh(group, shared.kawaraB, shared.kawaraMat);
@@ -4151,7 +4374,7 @@
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = -13 + (Math.random() - 0.5) * 78; // cycle 372: spread over Arashiyama too
+      pPos[i * 3] = (Math.random() - 0.5) * 104; // cycle 459: spread over both districts
       pPos[i * 3 + 1] = 0.7 + Math.random() * 8.5;
       pPos[i * 3 + 2] = -52 + Math.random() * 98;
     }
@@ -4810,6 +5033,8 @@
         { x: GION_GATE_POS.x, z: GION_GATE_POS.z, label: '기온 하나미코지', kind: 'landmark', color: '#b45309' },
         { x: ARASHIYAMA_POS.x, z: ARASHIYAMA_POS.z, label: '아라시야마 거리', kind: 'landmark', color: '#b84232' },
         { x: TOGETSUKYO_POS.x, z: TOGETSUKYO_POS.z, label: '도게쓰교 · 가쓰라강', kind: 'landmark', color: '#2c5f6b' },
+        { x: HIGASHIYAMA_POS.x, z: HIGASHIYAMA_POS.z, label: '히가시야마 산넨자카', kind: 'landmark', color: '#b45309' },
+        { x: KIYOMIZU_PAGODA_POS.x, z: KIYOMIZU_PAGODA_POS.z, label: '야사카 오층탑', kind: 'landmark', color: '#9a3412' },
         ...portals.filter((p) => p.id !== 'enter_fushimi_dungeon').map((p) => ({
           x: p.x, z: p.z,
           label: p.id === 'kyoto_to_road_kaido' ? '옛 가도 입구'
@@ -4870,6 +5095,7 @@
         kiyomizuPagoda: { ...KIYOMIZU_PAGODA_POS },
         rickshaw: { ...RICKSHAW_POS },
         arashiyama: { ...ARASHIYAMA_POS },
+        higashiyama: { ...HIGASHIYAMA_POS },
         togetsukyo: { ...TOGETSUKYO_POS },
         kimonoShop: { ...KIMONO_COUNTER_POS }
       },

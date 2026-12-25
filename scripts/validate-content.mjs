@@ -10459,6 +10459,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 457 voice/yomigana audit checked');
 }
 
+// Cycle 458: Osaka Kuromon west loop district.
+{
+  const osaka = readFileSync(join(root, 'game', 'js', 'osaka-system.js'), 'utf8');
+  for (const needle of ['buildKuromonDistrict', 'const PLAY_MIN_X = -56', 'くろもん市場', '法善寺横丁', '三角公園']) {
+    if (!osaka.includes(needle)) fatal.push(`osaka-system.js: cycle 458 missing ${needle}`);
+  }
+  console.log('cycle 458 osaka kuromon expansion checked');
+}
+
+// Cycle 459: Kyoto Higashiyama east loop district.
+{
+  const kyoto = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  for (const needle of ['buildHigashiyamaDistrict', 'const PLAY_MAX_X = 56', '三年坂 · 東山', '八坂の塔']) {
+    if (!kyoto.includes(needle)) fatal.push(`kyoto-system.js: cycle 459 missing ${needle}`);
+  }
+  console.log('cycle 459 kyoto higashiyama expansion checked');
+}
+
 // Cycle 393: regular-customer level-up + purification tier VFX.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
