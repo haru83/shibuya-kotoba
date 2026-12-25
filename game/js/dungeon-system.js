@@ -520,6 +520,117 @@
     }
   ];
 
+
+  // Cycle 347: Asakusa Sumida Underground Channel 10F — the only village
+  // without a dungeon. River-water teal + vermilion lantern palette,
+  // kappa/lantern/koi monsters, Kappa King boss on 10F. 0 new GLBs.
+  const SUMIDA_FLOOR_THEMES = [
+    { floor: 0x2e4a4a, wall: 0x1f3a42, accent: 0x38bdf8, fog: 0x12262c, wallH: 2.2, pattern: 0 },
+    { floor: 0x33484a, wall: 0x27424a, accent: 0xf59e0b, fog: 0x16282c, wallH: 2.4, pattern: 1 },
+    { floor: 0x2c4442, wall: 0x1e3d3a, accent: 0x5eead4, fog: 0x122622, wallH: 2.1, pattern: 2 },
+    { floor: 0x3a3f4a, wall: 0x5c2a24, accent: 0xffb36b, fog: 0x201a24, wallH: 2.3, pattern: 1 },
+    { floor: 0x2f4652, wall: 0x6b2d22, accent: 0xfde047, fog: 0x18262e, wallH: 2.5, pattern: 0 },
+    { floor: 0x36444a, wall: 0x7a2e20, accent: 0xff8c42, fog: 0x1c2228, wallH: 2.2, pattern: 2 },
+    { floor: 0x2a3f4e, wall: 0x63302a, accent: 0x67e8f9, fog: 0x14222c, wallH: 2.4, pattern: 0 },
+    { floor: 0x40384a, wall: 0x8c2f22, accent: 0xfda4af, fog: 0x221a2a, wallH: 2.0, pattern: 1 },
+    { floor: 0x2e3a52, wall: 0x7a241d, accent: 0xffd166, fog: 0x161e30, wallH: 2.3, pattern: 2 },
+    { floor: 0x26333f, wall: 0x8f1d18, accent: 0xffd700, fog: 0x101a22, wallH: 2.6, pattern: 0 }
+  ];
+
+  const SUMIDA_MONSTERS = {
+    kappa_ko: {
+      id: 'kappa_ko', nameJa: '河童の子', reading: 'かっぱのこ', nameKo: '새끼 갓파',
+      descKo: '스미다강 수로를 헤엄쳐 다니는 작은 갓파. 河童(かっぱ)=갓파.',
+      model: 'mob_tanuki', weak: 'thunder', hp: 62, atk: 10, speed: 3.2,
+      xp: 16, yen: 460, dropId: 'kotodama_stone', dropChance: 0.62,
+      behavior: 'splash_dash', scale: 0.9, radius: 0.66, color: 0x2f9e6e, tint: 0x2f9e6e,
+      floors: [1, 5], dungeonId: 'sumida'
+    },
+    nagashi_chochin: {
+      id: 'nagashi_chochin', nameJa: '流し提灯', reading: 'ながしちょうちん', nameKo: '떠내려온 제등',
+      descKo: '강물에 떠내려온 제등이 요괴가 되어 불꽃을 쏜다. 提灯(ちょうちん)=제등.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 70, atk: 12, speed: 2.4,
+      xp: 18, yen: 540, dropId: 'hi_no_tane', dropChance: 0.64,
+      behavior: 'ranged', scale: 0.98, radius: 0.7, color: 0xd94826, tint: 0xd94826,
+      floors: [1, 7], dungeonId: 'sumida'
+    },
+    koi_hime: {
+      id: 'koi_hime', nameJa: '鯉姫', reading: 'こいひめ', nameKo: '잉어 공주',
+      descKo: '수로의 비단잉어가 사람 모습으로 변한 요괴. 鯉(こい)=잉어.',
+      model: 'mob_slime', weak: 'thunder', hp: 82, atk: 13, speed: 3.0,
+      xp: 20, yen: 620, dropId: 'suzu', dropChance: 0.66,
+      behavior: 'pounce', scale: 1.0, radius: 0.72, color: 0xf472b6, tint: 0xf472b6,
+      floors: [2, 7], dungeonId: 'sumida'
+    },
+    funa_yurei: {
+      id: 'funa_yurei', nameJa: '船幽霊', reading: 'ふなゆうれい', nameKo: '배 유령',
+      descKo: '옛 나룻배의 유령. 순간이동하며 물보라 탄을 흩뿌린다. 船(ふね)=배.',
+      model: 'mob_fude', weak: 'fire', hp: 104, atk: 15, speed: 2.8,
+      xp: 26, yen: 840, dropId: 'washi', dropChance: 0.7,
+      behavior: 'blink_shot', scale: 1.1, radius: 0.78, color: 0x7cc4e8, tint: 0x7cc4e8,
+      floors: [4, 9], dungeonId: 'sumida'
+    },
+    kame_ishizo: {
+      id: 'kame_ishizo', nameJa: '亀石像', reading: 'かめせきぞう', nameKo: '거북 석상',
+      descKo: '강변을 지키던 거북 석상. 단단한 방패 찍기로 수로를 막는다. 亀(かめ)=거북.',
+      model: 'mob_golem', weak: 'thunder', hp: 138, atk: 15, speed: 1.7,
+      xp: 28, yen: 920, dropId: 'kotodama_stone', dropChance: 0.72,
+      behavior: 'shield_slam', scale: 1.14, radius: 0.92, color: 0x4f7a6a, tint: 0x4f7a6a,
+      floors: [4, 9], dungeonId: 'sumida'
+    },
+    sakura_kage: {
+      id: 'sakura_kage', nameJa: '桜影', reading: 'さくらかげ', nameKo: '벚꽃 그림자',
+      descKo: '강변 벚꽃 그림자가 모여 만든 요괴. 연쇄 번개를 부른다. 桜(さくら)=벚꽃.',
+      model: 'mob_bat', weak: 'fire', hp: 118, atk: 17, speed: 3.3,
+      xp: 32, yen: 1040, dropId: 'momiji', dropChance: 0.72,
+      behavior: 'chain_lightning', scale: 1.05, radius: 0.74, color: 0xf9a8d4, tint: 0xf9a8d4,
+      floors: [6, 9], dungeonId: 'sumida'
+    },
+    sumida_oni: {
+      id: 'sumida_oni', nameJa: '隅田鬼', reading: 'すみだおに', nameKo: '스미다 오니',
+      descKo: '다리 밑 수로를 지키는 붉은 오니. 무거운 일격에 주의. 鬼(おに)=오니.',
+      model: 'mob_oni', weak: 'ice', hp: 168, atk: 19, speed: 2.4,
+      xp: 38, yen: 1240, dropId: 'kitsunebi_orb', dropChance: 0.74,
+      behavior: 'heavy_slam', scale: 1.24, radius: 0.98, color: 0xb91c1c, tint: 0xb91c1c,
+      floors: [7, 9], dungeonId: 'sumida'
+    },
+    kappa_ou: {
+      id: 'kappa_ou', nameJa: '河童王', reading: 'かっぱおう', nameKo: '10층 수호신 갓파왕',
+      descKo: '스미다강 지하 수로 최심부를 지키는 갓파의 왕. 王(おう)=왕.',
+      model: 'mob_tanuki', weak: 'thunder', hp: 1950, atk: 22, speed: 2.9,
+      xp: 170, yen: 8500, dropId: 'kitsunebi_orb', dropChance: 1.0,
+      behavior: 'boss_kappa', scale: 1.74, radius: 1.36, color: 0x1f9e6e, tint: 0x1f9e6e,
+      isBoss: true, bossFloor: 10, dungeonId: 'sumida'
+    }
+  };
+
+  const SUMIDA_BIOMES = [
+    {
+      id: 'sumida_channel', minFloor: 1, maxFloor: 3,
+      nameJa: '隅田川の地下水路', reading: 'すみだがわのちかすいろ', nameKo: '스미다강 지하 수로',
+      floorColor: 0x2e4a4a, wallColor: 0x1f3a42, accentColor: 0x38bdf8, fogColor: 0x12262c,
+      oreColor: 0x3d6b6b, oreCrystal: 0x7dd3fc,
+      mobs: ['kappa_ko', 'nagashi_chochin', 'koi_hime', 'slime', 'bat'],
+      jlptHint: 'N5~N4'
+    },
+    {
+      id: 'sumida_lantern', minFloor: 4, maxFloor: 7,
+      nameJa: '流し灯籠の回廊', reading: 'ながしとうろうのかいろう', nameKo: '떠내려온 등롱 회랑',
+      floorColor: 0x36444a, wallColor: 0x7a2e20, accentColor: 0xffb36b, fogColor: 0x1c2228,
+      oreColor: 0x6b4a3d, oreCrystal: 0xffb36b,
+      mobs: ['nagashi_chochin', 'koi_hime', 'funa_yurei', 'kame_ishizo', 'bake_chochin'],
+      jlptHint: 'N4'
+    },
+    {
+      id: 'sumida_shrine', minFloor: 8, maxFloor: 10,
+      nameJa: '雷門地下神域', reading: 'かみなりもんちかしんいき', nameKo: '가미나리몬 지하 신역',
+      floorColor: 0x2e3a52, wallColor: 0x8f1d18, accentColor: 0xffd700, fogColor: 0x101a22,
+      oreColor: 0x7a3b32, oreCrystal: 0xffd700,
+      mobs: ['funa_yurei', 'kame_ishizo', 'sakura_kage', 'sumida_oni', 'shikigami'],
+      jlptHint: 'N4~N3'
+    }
+  ];
+
   const DUNGEONS = {
     shibuya: {
       id: 'shibuya',
@@ -673,6 +784,37 @@
         exitSpawn: { x: 12.2, z: -21.8, yaw: 0 },
         exitTitle: '삿포로 빙설 회랑 입구로 귀환',
         returnToast: '삿포로 동쪽 설원 광장(빙설 지하 회랑 입구)으로 돌아왔습니다.'
+      }
+    },
+    sumida: {
+      id: 'sumida',
+      name: { ja: '隅田川地下水路', reading: 'すみだがわちかすいろ', ko: '스미다강 지하 수로', shortKo: '스미다 수로' },
+      townId: 'asakusa',
+      mpZone: 'dungeon:sumida',
+      floorCount: 10,
+      elevatorFloors: [1, 5, 10],
+      bossFloors: { 10: 'kappa_ou' },
+      boss: { finalFloor: 10, finalBossId: 'kappa_ou' },
+      seedOffset: 424243,
+      lanternColor: 0xa5f3fc,
+      themes: SUMIDA_FLOOR_THEMES,
+      biomes: SUMIDA_BIOMES,
+      mobPool: ['kappa_ko', 'nagashi_chochin', 'koi_hime', 'funa_yurei', 'kame_ishizo',
+        'sakura_kage', 'sumida_oni', 'slime', 'bat', 'bake_chochin', 'shikigami'],
+      monsters: SUMIDA_MONSTERS,
+      rewards: {
+        chestBaseYen: 1900, specialChestBaseYen: 4700, chestFloorYen: 240,
+        chestItem: 'kotodama_stone', specialBonusItem: 'genki_drink',
+        bossRewardXp: 150, bossRewardYen: 4000, bossRewardStamps: 4,
+        bossRewardItems: { kitsunebi_orb: 2, genki_drink: 1, omamori: 1 },
+        clearToast: '축하합니다! 아사쿠사 스미다강 지하 수로 10층을 모두 제패했습니다!'
+      },
+      entrance: {
+        zone: 'asakusa', from: 'dungeon',
+        entrancePos: { x: 24.5, z: 6.0 },
+        exitSpawn: { x: 21.5, z: 6.0, yaw: -Math.PI / 2 },
+        exitTitle: '아사쿠사 강변 입구로 귀환',
+        returnToast: '아사쿠사 스미다강 강변(지하 수로 입구)으로 돌아왔습니다.'
       }
     }
   };
@@ -1521,6 +1663,27 @@
       { geo: 'orb', colors: [0x9be7ff, 0xc4b5fd] },
       { geo: 'crate', colors: [0x4a3b63, 0x3b2f52] }
     ],
+    sumida_channel: [
+      { geo: 'pipe', colors: [0x1f6f8b, 0x27567a, 0x3a7ca5] },
+      { geo: 'orb', colors: [0x38bdf8, 0x5eead4, 0x7dd3fc] },
+      { geo: 'rock', colors: [0x3d5a5a, 0x2f4a4a] },
+      { geo: 'fern', colors: [0x2f9e6e, 0x47b873] },
+      { geo: 'barrel', colors: [0x6b4a2f, 0x7d5a3a] }
+    ],
+    sumida_lantern: [
+      { geo: 'lanternBox', colors: [0xd94826, 0xffb36b, 0xfde047] },
+      { geo: 'foxFireOrb', colors: [0xff9e5e, 0xfde047] },
+      { geo: 'crate', colors: [0x5c4632, 0x6e5540] },
+      { geo: 'pipe', colors: [0x334155, 0x475569] },
+      { geo: 'charm', colors: [0xfef3c7, 0xfca5a5] }
+    ],
+    sumida_shrine: [
+      { geo: 'toriiMini', colors: [0xc83726, 0xb91c1c] },
+      { geo: 'lanternStone', colors: [0x9ca3af, 0xa8a29e] },
+      { geo: 'offerBox', colors: [0x7c4a2d, 0x5c3721] },
+      { geo: 'foxFireOrb', colors: [0xffd700, 0x38bdf8] },
+      { geo: 'charm', colors: [0xf5f0e6, 0xfbcfe8] }
+    ],
     fushimi_torii: [
       { geo: 'toriiMini', colors: [0xc83726, 0xb91c1c, 0xd94826] },
       { geo: 'lanternStone', colors: [0x9ca3af, 0xa8a29e] },
@@ -1825,6 +1988,24 @@
     group.add(pL, pR, topBar, crystal);
   }
 
+  function buildSumidaGoalGate(group, grad, gx, gz) {
+    const vermilionMat = track(new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad }));
+    const goldMat = track(new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+    const waterMat = track(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    const pillarGeo = track(new THREE.CylinderGeometry(0.17, 0.2, 2.8, 8));
+    const pL = new THREE.Mesh(pillarGeo, vermilionMat);
+    pL.position.set(gx - 1.35, 1.4, gz - 1.35);
+    const pR = new THREE.Mesh(pillarGeo, vermilionMat);
+    pR.position.set(gx + 1.35, 1.4, gz - 1.35);
+    const topBar = new THREE.Mesh(track(new THREE.BoxGeometry(3.5, 0.3, 0.36)), vermilionMat);
+    topBar.position.set(gx, 2.85, gz - 1.35);
+    const orb = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.26, 0)), goldMat);
+    orb.position.set(gx, 3.3, gz - 1.35);
+    const drop = new THREE.Mesh(track(new THREE.SphereGeometry(0.15, 8, 6)), waterMat);
+    drop.position.set(gx, 2.45, gz - 1.35);
+    group.add(pL, pR, topBar, orb, drop);
+  }
+
   function getObjectiveText() {
     const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
     const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
@@ -1923,6 +2104,8 @@
       buildOkinawaGoalCoralArch(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'sapporo' && goalRoom) {
       buildSapporoGoalIceArch(group, grad, goalRoom.wx, goalRoom.wz);
+    } else if (currentDungeonId === 'sumida' && goalRoom) {
+      buildSumidaGoalGate(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
@@ -1956,7 +2139,7 @@
         ? '도톤보리 입구 귀환 출구'
         : (currentDungeonId === 'okinawa'
           ? '산호 동굴 입구 귀환 출구'
-          : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구 귀환 출구' : '지상 귀환 출구')));
+          : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구 귀환 출구' : (currentDungeonId === 'sumida' ? '스미다 수로 입구 귀환 출구' : '지상 귀환 출구'))));
     exitPad = {
       x: 0, z: 10.6,
       labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`)
@@ -2613,7 +2796,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구로 귀환' : '지상으로 귀환'))) }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구로 귀환' : (currentDungeonId === 'sumida' ? '스미다 수로 입구로 귀환' : '지상으로 귀환')))) }; }
     }
 
     if (elevatorPad) {
@@ -2870,10 +3053,11 @@
           const isOodakoBoss = m.def.behavior === 'boss_oodako';
           const isCoralBoss = m.def.behavior === 'boss_coral_dragon';
           const isIceBoss = m.def.behavior === 'boss_ice_queen';
+          const isKappaBoss = m.def.behavior === 'boss_kappa';
           const bossColor = isInariBoss ? 0xff7b29
             : (isOodakoBoss ? 0xff4d8d
               : (isCoralBoss ? 0x00d2d3
-                : (isIceBoss ? 0x7cc4e8 : (currentFloor >= 20 ? 0xd96c75 : 0xffca28))));
+                : (isIceBoss ? 0x7cc4e8 : (isKappaBoss ? 0x2dd4bf : (currentFloor >= 20 ? 0xd96c75 : 0xffca28)))));
           if (m.chargeTimer > 0) {
             // Locked charge dash: contact damage once, wall stops it.
             m.chargeTimer -= dt;

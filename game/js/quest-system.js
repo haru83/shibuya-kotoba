@@ -9,7 +9,8 @@
     fushimi: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'kyoto' },
     dotonbori: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'osaka' },
     okinawa: { maxFloor: 12, elevators: [1, 4, 8, 12], townId: 'okinawa' },
-    sapporo: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'sapporo' }
+    sapporo: { maxFloor: 15, elevators: [1, 5, 10, 15], townId: 'sapporo' },
+    sumida: { maxFloor: 10, elevators: [1, 5, 10], townId: 'asakusa' }
   };
   function normalizeDungeonKey(dungeonId) {
     if (typeof dungeonId === 'string') {
@@ -27,7 +28,8 @@
       fushimi: defaultDungeonProgressEntry(),
       dotonbori: defaultDungeonProgressEntry(),
       okinawa: defaultDungeonProgressEntry(),
-      sapporo: defaultDungeonProgressEntry()
+      sapporo: defaultDungeonProgressEntry(),
+      sumida: defaultDungeonProgressEntry()
     };
   }
 
@@ -1316,7 +1318,7 @@
   const DUNGEON_GUIDE_NAMES = {
     shibuya: '시부야 지하 미궁', fushimi: '후시미 지하 회랑',
     dotonbori: '도톤보리 지하 상가', okinawa: '산호 동굴',
-    sapporo: '빙설 지하 회랑'
+    sapporo: '빙설 지하 회랑', sumida: '스미다강 지하 수로'
   };
   function getDungeonFloorGuide(dungeonId) {
     if (!D) return null;
@@ -1995,7 +1997,7 @@
             ? '도톤보리 지하 상가 토벌'
             : (wordMob.dungeonId === 'okinawa'
               ? '산호 동굴 토벌'
-              : (wordMob.dungeonId === 'sapporo' ? '빙설 지하 회랑 토벌' : '시부야 RPG 토벌')))
+              : (wordMob.dungeonId === 'sapporo' ? '빙설 지하 회랑 토벌' : (wordMob.dungeonId === 'sumida' ? '스미다강 지하 수로 토벌' : '시부야 RPG 토벌'))))
       });
     }
     if (isFirstDex && mob) {

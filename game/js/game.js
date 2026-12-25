@@ -2950,7 +2950,9 @@
             ? `산호 동굴 ${state.dungeonFloor || 1}층`
             : (state.dungeonId === 'sapporo'
               ? `빙설 지하 회랑 ${state.dungeonFloor || 1}층`
-              : `지하 미궁 ${state.dungeonFloor || 1}층`)));
+              : (state.dungeonId === 'sumida'
+                ? `스미다강 지하 수로 ${state.dungeonFloor || 1}층`
+                : `지하 미궁 ${state.dungeonFloor || 1}층`))));
     }
     if (state.mode === 'world' && state.arena.active) return '스크램블 전투 아레나';
     const def = getZoneDef(state.mode);
@@ -4456,6 +4458,23 @@
         }
       }
       showToast(`15층 수호신 ${def.nameJa}(설신 여제) 격파! 빙설 지하 회랑 완전 제패!`);
+    } else if (dId === 'sumida' && floor === 10) {
+      const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+        ? window.ShibuyaDungeon.getDungeonDef('sumida') : null;
+      const rew = (dDef && dDef.rewards) || {};
+      if (Study) {
+        Study.awardReward({
+          xp: rew.bossRewardXp || 150,
+          yen: rew.bossRewardYen || 4000,
+          stamps: rew.bossRewardStamps || 4
+        });
+      }
+      if (window.KotobaRpg && rew.bossRewardItems) {
+        for (const [itemId, qty] of Object.entries(rew.bossRewardItems)) {
+          window.KotobaRpg.addItem(itemId, qty);
+        }
+      }
+      showToast(`10층 수호신 ${def.nameJa}(갓파왕) 격파! 스미다강 지하 수로 완전 제패!`);
     } else if (dId === 'shibuya' && floor === 10 && window.KotobaRpg) {
       const gotNew = window.KotobaRpg.grantWeaponDirectly('kagura_silver');
       showToast(`10층 수호자 ${def.nameJa} 격파!${gotNew ? ' [銀の神楽刀(은빛 카구라 도)] 획득!' : ''}`);
@@ -6817,6 +6836,7 @@
   const DOTONBORI_ELEVATOR_FLOORS = [1, 5, 10, 15];
   const OKINAWA_ELEVATOR_FLOORS = [1, 4, 8, 12];
   const SAPPORO_ELEVATOR_FLOORS = [1, 5, 10, 15];
+  const SUMIDA_ELEVATOR_FLOORS = [1, 5, 10];
   function elevatorFloorsForDungeon(dungeonId) {
     if (window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef) {
       const d = window.ShibuyaDungeon.getDungeonDef(dungeonId);
@@ -6826,6 +6846,7 @@
     if (dungeonId === 'dotonbori') return DOTONBORI_ELEVATOR_FLOORS;
     if (dungeonId === 'okinawa') return OKINAWA_ELEVATOR_FLOORS;
     if (dungeonId === 'sapporo') return SAPPORO_ELEVATOR_FLOORS;
+    if (dungeonId === 'sumida') return SUMIDA_ELEVATOR_FLOORS;
     return ELEVATOR_FLOORS;
   }
   // Cycle 298 / 311: pure elevator floor-choice plan shared by dungeon entrances
@@ -6894,6 +6915,14 @@
       enterZone('sapporo', { from: 'dungeon', toast: o.toast || defaultToast });
       return;
     }
+    if (dungeonId === 'sumida') {
+      const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
+        ? window.ShibuyaDungeon.getDungeonDef('sumida') : null;
+      const defaultToast = (dDef && dDef.entrance && dDef.entrance.returnToast)
+        || '아사쿠사 스미다강 강변(지하 수로 입구)으로 돌아왔습니다.';
+      enterZone('asakusa', { from: 'dungeon', toast: o.toast || defaultToast });
+      return;
+    }
     enterOutskirts(o.toast ? { from: 'dungeon', toast: o.toast } : { from: 'dungeon' });
   }
 
@@ -6920,7 +6949,7 @@
           ? '도톤보리 지하 상가 엘리베이터'
           : (dungeonId === 'okinawa'
             ? '산호 동굴 엘리베이터'
-            : (dungeonId === 'sapporo' ? '빙설 지하 회랑 엘리베이터' : '지하 미궁 엘리베이터')));
+            : (dungeonId === 'sapporo' ? '빙설 지하 회랑 엘리베이터' : (dungeonId === 'sumida' ? '스미다강 지하 수로 엘리베이터' : '지하 미궁 엘리베이터'))));
     }
     const unlocked = window.KotobaRpg && window.KotobaRpg.getDungeonProgress
       ? window.KotobaRpg.getDungeonProgress(dungeonId).unlockedElevators
@@ -6943,7 +6972,7 @@
         ? !!dDef.bossFloors[item.floor]
         : (dungeonId === 'okinawa'
           ? item.floor === 12
-          : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? item.floor === 15 : (item.floor === 10 || item.floor === 20)));
+          : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? item.floor === 15 : (dungeonId === 'sumida' ? item.floor === 10 : (item.floor === 10 || item.floor === 20))));
       const tag = item.isCurrent ? '현재 층'
         : !item.unlocked ? '잠김'
         : item.floor === 1 ? '입구'
@@ -6960,7 +6989,7 @@
         ? '도톤보리 입구로 올라가기'
         : (dungeonId === 'okinawa'
           ? '산호 동굴 입구로 올라가기'
-          : (dungeonId === 'sapporo' ? '빙설 회랑 입구로 올라가기' : '지상 입구로 올라가기')));
+          : (dungeonId === 'sapporo' ? '빙설 회랑 입구로 올라가기' : (dungeonId === 'sumida' ? '스미다 수로 입구로 올라가기' : '지상 입구로 올라가기'))));
     const surfaceBtn = plan.canReturnToSurface
       ? `<button type="button" class="btn-primary-sm elevator-surface-btn" data-action="surface">${ico('door')} ${surfaceLabel}</button>`
       : '';
@@ -7020,7 +7049,7 @@
 
   function enterDungeon(floorNum, opts) {
     const dungeonId = (opts && opts.dungeonId) || 'shibuya';
-    const maxFl = dungeonId === 'okinawa' ? 12 : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? 15 : 20);
+    const maxFl = dungeonId === 'sumida' ? 10 : (dungeonId === 'okinawa' ? 12 : ((dungeonId === 'fushimi' || dungeonId === 'dotonbori' || dungeonId === 'sapporo') ? 15 : 20));
     const f = Math.max(1, Math.min(maxFl, Number(floorNum) || 1));
     const nextOpts = { dungeonId, viaElevator: !!(opts && opts.viaElevator) };
     enterZone('dungeon', {

@@ -26,8 +26,15 @@
   const ENTRY_SPAWN = { x: 0, z: 40, yaw: Math.PI };
   const RIVER_ROAD_EXIT = { x: 14.5, z: 43.0 };
   const RIVER_ROAD_SPAWN = { x: 11.5, z: 40.5, yaw: -Math.PI * 0.75 };
+  // Cycle 347: Sumida Underground Channel 10F dungeon entrance on the
+  // riverbank parapet by the vermilion bridge (east edge, z=6).
+  const SUMIDA_DUNGEON_ENTRANCE = { x: 24.5, z: 6.0 };
+  const SUMIDA_DUNGEON_RETURN = { x: 21.5, z: 6.0, yaw: -Math.PI / 2 };
 
   function spawnFor(from) {
+    if (from === 'dungeon' || from === 'sumida') {
+      return { x: SUMIDA_DUNGEON_RETURN.x, z: SUMIDA_DUNGEON_RETURN.z, yaw: SUMIDA_DUNGEON_RETURN.yaw };
+    }
     if (from === 'road_asakusa') {
       return { x: RIVER_ROAD_SPAWN.x, z: RIVER_ROAD_SPAWN.z, yaw: RIVER_ROAD_SPAWN.yaw };
     }
@@ -3206,6 +3213,54 @@
       }
     });
     portals.push(pRiverRoad);
+
+    // 4c. Cycle 347: Sumida Underground Channel 10F dungeon portal
+    // (vermilion gate posts + water pad, 5 meshes, 0 GLBs).
+    const dngPostMat = new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad });
+    const dngPostGeo = new THREE.CylinderGeometry(0.17, 0.2, 2.8, 8);
+    const dngPostL = new THREE.Mesh(dngPostGeo, dngPostMat);
+    dngPostL.position.set(SUMIDA_DUNGEON_ENTRANCE.x, 1.4, SUMIDA_DUNGEON_ENTRANCE.z - 1.5);
+    const dngPostR = new THREE.Mesh(dngPostGeo, dngPostMat);
+    dngPostR.position.set(SUMIDA_DUNGEON_ENTRANCE.x, 1.4, SUMIDA_DUNGEON_ENTRANCE.z + 1.5);
+    const dngTop = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 3.9), dngPostMat);
+    dngTop.position.set(SUMIDA_DUNGEON_ENTRANCE.x, 2.85, SUMIDA_DUNGEON_ENTRANCE.z);
+    const dngPad = new THREE.Mesh(
+      new THREE.CircleGeometry(1.85, 24),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+    );
+    dngPad.rotation.x = -Math.PI / 2;
+    dngPad.position.set(SUMIDA_DUNGEON_ENTRANCE.x - 0.5, 0.07, SUMIDA_DUNGEON_ENTRANCE.z);
+    const dngRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.65, 2.02, 26),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+    );
+    dngRing.rotation.x = -Math.PI / 2;
+    dngRing.position.set(SUMIDA_DUNGEON_ENTRANCE.x - 0.5, 0.09, SUMIDA_DUNGEON_ENTRANCE.z);
+    group.add(dngPostL, dngPostR, dngTop, dngPad, dngRing);
+
+    const pSumidaDungeon = {
+      id: 'enter_sumida_dungeon',
+      targetZone: 'dungeon',
+      dungeonId: 'sumida',
+      from: 'asakusa',
+      x: SUMIDA_DUNGEON_ENTRANCE.x,
+      z: SUMIDA_DUNGEON_ENTRANCE.z,
+      r: 4.0,
+      jpLabel: '地下水路',
+      subLabel: '스미다강 지하 수로 (10층)',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('flame')}</span><span class="nb-name">隅田川地下水路 (스미다강 지하 수로 10F)</span><span class="nb-title">아사쿠사 던전 입장</span>`
+      )
+    };
+    pSumidaDungeon.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pSumidaDungeon });
+      }
+    });
+    portals.push(pSumidaDungeon);
 
     // 5. 8 Asakusa NPCs (instanced pool)
     buildAsakusaNpcs(group, grad);

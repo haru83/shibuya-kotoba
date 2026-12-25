@@ -1252,6 +1252,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 346 all-dungeon hub guide checked');
 }
 
+// Cycle 347: Asakusa Sumida Underground Channel 10F — last village
+// without a dungeon gets one (kappa/lantern/koi, Kappa King boss,
+// riverbank portal, elevator 1/5/10, guide/limits/progress wiring).
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  const asakusa = readFileSync(join(root, 'game', 'js', 'asakusa-system.js'), 'utf8');
+  for (const token of ['SUMIDA_FLOOR_THEMES', 'SUMIDA_MONSTERS', 'SUMIDA_BIOMES',
+    "id: 'sumida'", "mpZone: 'dungeon:sumida'", 'floorCount: 10',
+    'elevatorFloors: [1, 5, 10]', "bossFloors: { 10: 'kappa_ou' }",
+    'buildSumidaGoalGate', "behavior: 'boss_kappa'"]) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 347 sumida missing: ${token}`);
+  }
+  for (const token of ["sumida: { maxFloor: 10, elevators: [1, 5, 10], townId: 'asakusa' }",
+    "sumida: '스미다강 지하 수로'"]) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 347 sumida missing: ${token}`);
+  }
+  for (const token of ['SUMIDA_ELEVATOR_FLOORS', "dungeonId === 'sumida'",
+    "enterZone('asakusa', { from: 'dungeon'"]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 347 sumida missing: ${token}`);
+  }
+  for (const token of ['SUMIDA_DUNGEON_ENTRANCE', "id: 'enter_sumida_dungeon'",
+    "dungeonId: 'sumida'", "from === 'dungeon' || from === 'sumida'"]) {
+    if (!asakusa.includes(token)) fatal.push(`asakusa-system.js: cycle 347 sumida missing: ${token}`);
+  }
+  console.log('cycle 347 sumida underground channel dungeon checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
