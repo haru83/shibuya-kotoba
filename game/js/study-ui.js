@@ -5940,11 +5940,11 @@
             const actions = habitatActions(m).map((a) => `
                 <button type="button" class="mini-pill-btn btn-mob-habitat" data-kind="${a.kind}" data-floor="${a.floor || ''}" ${a.disabled ? 'disabled' : ''}>${ico('compass')} ${Study.escapeHtml(a.label)}</button>`).join('');
             return `
-              <div class="rpg-card mobdex-card missing">
-                <div class="rpg-card-head"><strong>？？？</strong><span class="mini-tag">미등록</span></div>
-                <div class="card-ex">서식 힌트: ${Study.escapeHtml(habitat(m))} — 처치하면 도감에 등록돼요.</div>
-                <div class="rpg-btn-row mobdex-actions">${actions}</div>
-              </div>`;
+              <details class="mobdex-row-wrap missing">
+                <summary class="quest-row mobdex-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>？？？</strong><span>${Study.escapeHtml(habitat(m))}</span></span><span class="mini-tag">미등록</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+                <div class="forge-row-detail"><div class="card-ex">서식 힌트: ${Study.escapeHtml(habitat(m))} — 처치하면 도감에 등록돼요.</div>
+                <div class="rpg-btn-row mobdex-actions">${actions}</div></div>
+              </details>`;
           }
           const drop = D.ITEMS[m.dropId];
           const firstTxt = e.firstAt
@@ -5957,18 +5957,16 @@
             : (!wordCard.nextReviewAt || new Date(wordCard.nextReviewAt).getTime() <= Date.now())
               ? '오늘 예정' : '예정됨';
           return `
-            <div class="rpg-card mobdex-card found">
-              <div class="rpg-card-head">
-                <strong>${Study.escapeHtml(m.nameJa)} <small>(${Study.escapeHtml(m.reading)}) — ${Study.escapeHtml(m.nameKo)}</small></strong>
-                <span class="mini-tag gold">처치 ×${e.kills || 0}</span>
-              </div>
+            <details class="mobdex-row-wrap found">
+              <summary class="quest-row mobdex-row done"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${sentenceRubyHtml(m.nameJa, m.reading)}</strong><span>${Study.escapeHtml(m.nameKo)} · 약점 ${weakLabel[m.weak] || m.weak}</span></span><span class="mini-tag gold">처치 ×${e.kills || 0}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+              <div class="forge-row-detail">
               <div class="card-ex">${quizTextHtml(m.descKo || '')}</div>
-              <div class="card-ex">약점 ${weakLabel[m.weak] || m.weak} · 서식 ${Study.escapeHtml(habitat(m))} · 드롭 ${drop ? `${Study.escapeHtml(drop.nameJa)} (${Study.escapeHtml(drop.nameKo)})` : '-'} ${Math.round((m.dropChance || 0) * 100)}% · ${firstTxt}</div>
+              <div class="card-ex">약점 ${weakLabel[m.weak] || m.weak} · 서식 ${Study.escapeHtml(habitat(m))} · 드롭 ${drop ? `${sentenceRubyHtml(drop.nameJa, drop.reading)} (${Study.escapeHtml(drop.nameKo)})` : '-'} ${Math.round((m.dropChance || 0) * 100)}% · ${firstTxt}</div>
               <div class="rpg-btn-row mobdex-actions">
                 <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(m.reading || m.nameJa)}">${ico('volume')} 발음</button>
                 <button type="button" class="mini-pill-btn btn-mob-word" data-mob-id="${m.id}">${ico('book')} ${wordCard ? `등록 단어 보기 · ${wordState}` : '이름 단어 등록'}</button>
-              </div>
-            </div>`;
+              </div></div>
+            </details>`;
         }).join('');
         bodyHtml = `
           <div class="phone-section-label">${ico('book')} 몬스터 도감 ${dex.found}/${dex.total} (${pct}%)</div>
@@ -5982,9 +5980,9 @@
           <div class="cat-chip-bar mobdex-weak-bar">${weakChip('all', '등록 약점 전체')}${weakChip('fire', weakLabel.fire)}${weakChip('ice', weakLabel.ice)}${weakChip('thunder', weakLabel.thunder)}${weakChip('wind', weakLabel.wind)}</div>
           ${mobFiltering ? `<p class="card-ex mobdex-filter-result">조건에 맞는 몬스터 ${monsters.length}종 · 미등록 종은 서식지로만 검색돼요</p>` : ''}
           ${dex.total && dex.found >= dex.total
-            ? `<div class="rpg-card"><strong>${ico('trophy')} 칭호: 시부야 생태학자</strong><div class="card-ex">몬스터 도감을 완성했어요! (보상은 칭호만 — 경제 보호)</div></div>`
-            : `<div class="card-ex mobdex-guide">미등록 종은 서식지로 바로 이동하고, 등록 종은 이름 단어의 복습 상태를 확인할 수 있어요. 약점 칩은 등록한 종만 보여줘요.</div>`}
-          ${cards || '<div class="rpg-card mobdex-filter-empty"><span class="card-ex">조건에 맞는 몬스터가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</span></div>'}
+            ? `<div class="rpg-chip-strip"><span class="rpg-head-chip">${ico('trophy')} 칭호: 시부야 생태학자</span></div>`
+            : `<details class="rpg-head-details"><summary>자세히</summary><div class="card-ex mobdex-guide">미등록 종은 서식지로 바로 이동하고, 등록 종은 이름 단어의 복습 상태를 확인할 수 있어요. 약점 칩은 등록한 종만 보여줘요.</div></details>`}
+          <div class="quest-row-list mobdex-row-list">${cards || '<div class="card-ex mobdex-filter-empty">조건에 맞는 몬스터가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</div>'}</div>
         `;
       } else if (tab === 'achievements') {
         // Cycle 24 achievements: 30 kinds x 동/은/금, title-only reward.
@@ -6024,38 +6022,36 @@
               : `완료 · ${r.value.toLocaleString()}${r.def.unit}`;
             const frac = typeof r.progressToNext === 'number' ? r.progressToNext : 1;
             return `${head}
-              <div class="rpg-card" id="ach-card-${r.def.id}">
-                <div class="rpg-card-head">
-                  <strong>${ico('trophy')} ${Study.escapeHtml(r.def.name)}</strong>
-                  <span>${tierDot(1, r.tier)} ${tierDot(2, r.tier)} ${tierDot(3, r.tier)}</span>
-                </div>
+              <details class="ach-row-wrap" id="ach-card-${r.def.id}">
+                <summary class="quest-row ach-row ${r.tier >= 3 ? 'done' : r.tier > 0 ? 'active' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${ico('trophy')} ${Study.escapeHtml(r.def.name)}</strong><span>${goal}</span></span><span>${tierDot(1, r.tier)} ${tierDot(2, r.tier)} ${tierDot(3, r.tier)}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+                <div class="forge-row-detail">
                 <div class="card-ex">${Study.escapeHtml(r.def.desc)} — ${goal}</div>
                 <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${frac.toFixed(4)}"></div></div>
                 ${r.tier >= 3 ? `<div class="rpg-btn-row"><span class="card-ex">칭호 「${Study.escapeHtml(r.def.title)}」</span><button type="button" class="mini-pill-btn btn-ach-title" data-aid="${r.def.id}">${sum.equippedId === r.def.id ? '대표 칭호 해제' : '대표 칭호로 장착'}</button></div>` : `<div class="card-ex">금 달성 시 칭호 「${Study.escapeHtml(r.def.title)}」 (보상은 칭호만)</div>`}
-              </div>`;
+                </div>
+              </details>`;
           }).join('');
           // Cycle 119: lead with the next tiers within reach. The
           // 33 cards stay in category order below; these rows rank
           // by current-segment progress and jump to their card.
           const nearHtml = (sum.nearest || []).length ? `
             <div class="phone-section-label">${ico('target')} 다음 티어에 가까운 업적</div>
-            <div class="rpg-card ach-near-card">
+            <div class="ach-near-card">
               ${(sum.nearest || []).map((r) => `
                 <button type="button" class="ach-near-row" data-ach-jump="${r.def.id}">
                   <span class="ach-near-main"><strong>${Study.escapeHtml(r.def.name)}</strong> <span class="mini-tag gold">다음 ${Ach.TIER_LABELS[r.tier + 1]}</span></span>
                   <span class="ach-near-meta">${Math.min(r.value, r.nextAt).toLocaleString()}/${r.nextAt.toLocaleString()}${r.def.unit} · ${(r.remaining || 0).toLocaleString()}${r.def.unit} 남음</span>
                   <span class="lt-bar-track ach-near-bar"><span class="lt-bar-fill" style="--p:${(r.progressToNext || 0).toFixed(4)}"></span></span>
                 </button>`).join('')}
-              <div class="card-ex">행을 누르면 해당 업적 카드로 이동해요.</div>
             </div>` : '';
           bodyHtml = `
             <div class="phone-section-label">${ico('trophy')} 업적 ${sum.tierSum}/${sum.tierTotal} 티어 (${pct}%) · 금 ${sum.goldCount}개</div>
             <div class="lt-bar-track"><div class="lt-bar-fill" style="--p:${(sum.tierSum / sum.tierTotal).toFixed(4)}"></div></div>
-            ${sum.equippedTitle ? `<div class="rpg-card"><strong>${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(sum.equippedTitle)}」</strong><div class="card-ex">길드 헤더에 표시돼요. 금 업적 카드에서 바꿀 수 있어요.</div></div>` : '<div class="rpg-card"><span class="card-ex">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</span></div>'}
+            ${sum.equippedTitle ? `<div class="rpg-chip-strip"><span class="rpg-head-chip">${ico('trophy')} 대표 칭호: 「${Study.escapeHtml(sum.equippedTitle)}」</span></div>` : '<details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</div></details>'}
             ${nearHtml}
             ${achCatBar}
             ${achStateBar}
-            ${cards || '<div class="rpg-card"><span class="card-ex">이 조건의 업적이 없어요. 다른 카테고리나 상태를 골라 보세요.</span></div>'}
+            <div class="quest-row-list ach-row-list">${cards || '<div class="card-ex">이 조건의 업적이 없어요. 다른 카테고리나 상태를 골라 보세요.</div>'}</div>
           `;
         }
       } else if (tab === 'combat') {
@@ -6064,7 +6060,7 @@
         // model mirrors them and reflects the current assist level.
         const cg = Rpg.getCombatGuide ? Rpg.getCombatGuide() : null;
         if (cg) {
-          const row = (title, desc) => `<div class="rpg-card combat-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`;
+          const row = (title, desc) => `<details class="combat-guide-row"><summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${title}</strong><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="guide-row-detail"><span>${desc}</span></div></details>`;
           bodyHtml = `
             ${collapsibleGuideHtml('sword', '전투 안내', 'combat-guide-summary', `<strong>공격력 ${cg.atk} · 베기 기본 ${cg.slashBase} · 치명타 ${cg.critPct}%</strong><div class="card-ex">전투 어시스트: ${Study.escapeHtml(cg.assistLabel)} (받는 피해 ${Math.round(cg.assistDamageMult * 100)}% · 피격 무적 ${cg.assistInvuln}초) — 조작 설정에서 바꿀 수 있고 보상·업적·학습 기록은 줄지 않아요.`, `
             ${row('약점 속성 · 자동 선택', `적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고, 약점 공격은 피해 ×${cg.weakMult}예요.`)}
@@ -6074,15 +6070,15 @@
             ${row('오의 게이지', `공격이 맞을 때마다 게이지가 차요 (약점 +${cg.ougiBreakGain} · 일반 +${cg.ougiHitGain}, ${cg.ougiMax}에서 준비 완료). 오의 버튼을 탭하면 즉시 발동하고 영창으로 추가타를 넣을 수 있어요. 길게 누르면 작문 오의예요.`)}
             ${row('경어 패링', `보스가 경어 문제를 내면 ${cg.parryTime}초 안에 답하세요. 처음 ${cg.parryPerfectWindow}초 안에 맞히면 PERFECT로 ${cg.parryPerfectStaggerSec}초, 그 뒤에 맞히면 GOOD으로 ${cg.parryGoodStaggerSec}초 그로기예요.`)}
             ${row('영창', `오의 영창은 ${cg.chantTime}초 제한이에요. 틀리면 시간이 ${cg.chantPenalty}초 줄어요. 복습 예정 단어가 영창에 나와 전투 회상으로 기록돼요.`)}`)}
-            ${(() => { const eg = Rpg.getElementGuide ? Rpg.getElementGuide() : null; if (!eg) return ''; const erow = (title, desc) => `<div class="rpg-card element-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
+            ${(() => { const eg = Rpg.getElementGuide ? Rpg.getElementGuide() : null; if (!eg) return ''; const erow = (title, desc) => `<details class="element-guide-row"><summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${title}</strong><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="guide-row-detail"><span>${desc}</span></div></details>`; return `
             ${collapsibleGuideHtml('flame', '속성 약점 안내', 'element-guide-summary', `<strong>몬스터 ${eg.totalSpecies}종 중 도감 등록 ${eg.registeredSpecies}종</strong><div class="card-ex">적 이름표의 한자가 약점 속성이에요. 가장 가까운 적의 약점이 자동으로 선택되고 약점 공격은 피해 ×${eg.weakMult}예요. 던전 최종 보스는 雷 번개부터 시작해 그로기가 끝날 때마다 ${eg.bossRotation.join(' → ')} 순으로 약점이 바뀌어요.</div>`, `            ${eg.elements.map((el) => erow(`${el.kanji} ${el.label} (${el.kana}) 약점 ${el.total}종 · 등록 ${el.registered}/${el.total}`, el.species.map((s) => `${Study.escapeHtml(s.nameJa)}(${Study.escapeHtml(s.nameKo)}${s.isBoss ? ` · ${s.bossFloor}F 보스` : ''})${s.registered ? ' ✓' : ''}`).join(' · '))).join('')}
             `)}`; })()}
-            ${(() => { const bg = Rpg.getBuffGuide ? Rpg.getBuffGuide() : null; if (!bg) return ''; const mins = (s) => (s % 60 === 0 ? `${s / 60}분` : `${s}초`); const pct = (a, d) => [a ? `공격 +${a}%` : '', d ? `드롭 +${d}%` : ''].filter(Boolean).join(' · '); const brow = (title, desc) => `<div class="rpg-card buff-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
+            ${(() => { const bg = Rpg.getBuffGuide ? Rpg.getBuffGuide() : null; if (!bg) return ''; const mins = (s) => (s % 60 === 0 ? `${s / 60}분` : `${s}초`); const pct = (a, d) => [a ? `공격 +${a}%` : '', d ? `드롭 +${d}%` : ''].filter(Boolean).join(' · '); const brow = (title, desc) => `<details class="buff-guide-row"><summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${title}</strong><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="guide-row-detail"><span>${desc}</span></div></details>`; return `
             ${collapsibleGuideHtml('flame', '버프 안내', 'buff-guide-summary', `<strong>${bg.active ? `활성 버프: ${Study.escapeHtml(bg.active.name)} (${[bg.active.atkPct ? `공격 +${bg.active.atkPct}% ${bg.active.atkRemainingSec}초` : '', bg.active.dropPct ? `드롭 +${bg.active.dropPct}% ${bg.active.dropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)` : '지금 활성 버프가 없어요'}</strong><div class="card-ex">버프는 능력치별로 따로 계산돼요. 더 강한 쪽이 남고, 같은 수치면 더 늦게 끝나는 쪽으로 연장돼요 (시간이 합쳐지지는 않아요). 약한 버프를 써도 강한 버프가 사라지지 않아요. 메뉴·대화 중에는 버프 시간이 멈춰요.</div>`, `            ${bg.ramen ? brow(`${Study.escapeHtml(bg.ramen.title)} (¥${bg.ramen.price.toLocaleString()})`, `HP 100% 회복 + ${mins(bg.ramen.durationSec)}간 ${pct(bg.ramen.atkPct, bg.ramen.dropPct)}예요. 라멘집에서 먹을 수 있어요.`) : ''}
             ${bg.items.map((it) => brow(`${Study.escapeHtml(it.nameJa)}(${Study.escapeHtml(it.nameKo)}) · 보유 ${it.owned}개`, `${mins(it.durationSec)}간 ${pct(it.atkPct, it.dropPct)}${it.healHp ? ` · HP +${it.healHp}` : ''}${it.healSp ? ` · SP +${it.healSp}` : ''}예요. 약국 ¥${it.price.toLocaleString()}${it.vendingPrice ? ` · 자판기 ¥${it.vendingPrice.toLocaleString()} (그 자리에서 마셔요)` : ''}.`)).join('')}
             ${brow('펫 간식 급여', `간식을 주면 ${mins(bg.petFeed.durationSec)}간 펫 공격력이 +${bg.petFeed.atkPct}%예요. 옷장 탭에서 줄 수 있어요.`)}
             `)}`; })()}
-            ${(() => { const rg = Rpg.getRecoveryGuide ? Rpg.getRecoveryGuide() : null; if (!rg) return ''; const rrow = (title, desc) => `<div class="rpg-card recovery-guide-row"><strong>${title}</strong><div class="card-ex">${desc}</div></div>`; return `
+            ${(() => { const rg = Rpg.getRecoveryGuide ? Rpg.getRecoveryGuide() : null; if (!rg) return ''; const rrow = (title, desc) => `<details class="recovery-guide-row"><summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${title}</strong><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="guide-row-detail"><span>${desc}</span></div></details>`; return `
             ${collapsibleGuideHtml('flame', '회복 안내', 'recovery-guide-summary', `<strong>최대 HP ${rg.maxHp} · 보유 회복 아이템 ${rg.ownedCount}개${rg.ownedCount ? ` (합계 HP +${rg.ownedHealHp} · SP +${rg.ownedHealSp})` : ''}</strong><div class="card-ex">${rg.nextQuickPotion ? `빠른 포션(H 키·회복 버튼)은 버프 없는 가장 싼 아이템부터 써요. 다음은 ${Study.escapeHtml(rg.nextQuickPotion.nameJa)}(${Study.escapeHtml(rg.nextQuickPotion.nameKo)}) HP +${rg.nextQuickPotion.healHp}예요.` : '보유한 회복 아이템이 없어요. 약국 상점이나 길거리 자판기에서 사 두세요.'} SP는 초당 ${rg.spRegenPerSec}씩, 앉으면 초당 ${rg.spRegenSeatedPerSec}씩 회복돼요${rg.spRegenMult > 1 ? ` (코스튬 보너스로 ×${rg.spRegenMult.toFixed(2)})` : ''}.</div>`, `            ${rrow('벤치 앉기 · 화단', `벤치에 앉으면 초당 HP ${rg.bench.hpPerSec}씩 회복돼요. 한 번 앉아 최대 HP의 ${rg.bench.budgetPct}%까지, HP ${rg.bench.capPct}%를 넘기지는 않아요 (시간도 빨리 가요). 화단을 만지면 HP +${rg.planter.hp}예요 (${rg.planter.cooldownSec}초 쿨다운).`)}
             ${rrow('NPC 대화 회복', `가게 NPC와 대화하면 하루 가게당 1회 HP ${rg.talk.basePct}%를 회복해요. 대표 호감도 Lv.${rg.talk.affinityLevel} 이상이면 ${rg.talk.affinityPct}%, Lv.${rg.talk.spLevel}이면 SP도 전량 회복돼요. 길거리 NPC는 사람마다 하루 1회예요.`)}
             ${rrow('요요기 모닥불 · 명소', `요요기 숲길 모닥불에서 쉬면 HP·SP ${rg.campfire.hpPct}% 회복이에요. 명소 ${rg.landmark.spots.join('·')}를 처음 수집하면 HP ${rg.landmark.healPct}% · SP 전량, ${rg.landmark.spSpots.join('·')}는 SP 전량 회복이에요 (첫 방문만).`)}
@@ -6198,6 +6194,7 @@
           Sound.ui();
           rpgDialogBody.querySelectorAll('.ach-card-highlight')
             .forEach((c) => c.classList.remove('ach-card-highlight'));
+          card.open = true; // cycle 499: ach rows are details folds
           card.classList.add('ach-card-highlight');
           card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         });

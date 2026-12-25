@@ -1821,6 +1821,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 498 forge/guide rows checked');
 }
 
+// Cycle 499 (user feedback, UI overhaul stage 9): monster dex,
+// achievement and combat-guide text cards become compact tap rows.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['mobdex-row-wrap', 'ach-row-wrap',
+    'sentenceRubyHtml(m.nameJa, m.reading)',
+    'details class="combat-guide-row"', 'btn-mob-word', 'btn-ach-title',
+    'data-ach-jump=']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 499 dex/ach/combat rows missing: ${token}`);
+  }
+  for (const gone of ['rpg-card mobdex-card', 'rpg-card combat-guide-row',
+    'rpg-card element-guide-row', 'rpg-card buff-guide-row',
+    'rpg-card recovery-guide-row']) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 499 text card must stay removed: ${gone}`);
+  }
+  console.log('cycle 499 dex/ach/combat rows checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

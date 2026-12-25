@@ -22051,4 +22051,7 @@ window.KotobaLocales.en = {
 "라멘 버프": "Ramen buff",
 "카타나 대장간": "Katana forge",
 "<div class=\"card-ex\">채집 · 초급 몹 · 신사 던전 입구</div>": "<div class=\"card-ex\">Gathering · starter mobs · shrine dungeon entrance</div>",
+"<div class=\"card-ex mobdex-filter-empty\">조건에 맞는 몬스터가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</div>": "<div class=\"card-ex mobdex-filter-empty\">No monsters match. Clear your search or tap the All chip.</div>",
+"<details class=\"rpg-head-details\"><summary>자세히</summary><div class=\"card-ex\">금 티어를 달성하면 칭호가 해금돼요. 대표 칭호로 장착하면 길드 헤더에 표시됩니다. (¥/XP 보상은 없어요 — 경제 보호)</div></details>": "<details class=\"rpg-head-details\"><summary>Details</summary><div class=\"card-ex\">Reach the gold tier to unlock a title. Equip it as your featured title to show it in the Guild header. (No ¥/XP reward — economy protection)</div></details>",
+"<div class=\"card-ex\">이 조건의 업적이 없어요. 다른 카테고리나 상태를 골라 보세요.</div>": "<div class=\"card-ex\">No achievements match this filter. Try another category or status.</div>",
 };
