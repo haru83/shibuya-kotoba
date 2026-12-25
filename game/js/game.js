@@ -1668,13 +1668,24 @@
     if (step === 'mob' && event === 'kill') return 'done';
     return step;
   }
+  // Cycle 354 (G1 first 30s): the only idle hint fired at 20s and never
+  // taught movement itself, so a new player who did not know the stick /
+  // WASD got help after most of the first-30-seconds budget was gone.
+  // Teach movement at 6s if the player has never moved; the per-step
+  // hint still fires at 20s of idleness.
+  function onboardingIdleHint(idleMs, hasMoved, moveHinted, stepHinted) {
+    if (!hasMoved && !moveHinted && idleMs > 6000) return 'move';
+    if (!stepHinted && idleMs > 20000) return 'step';
+    return null;
+  }
   /*ONBOARDING-CORE-END*/
 
   const ONBOARDING_KEY = 'kotoba_onboarding_v1';
   const onboarding = {
     active: false, step: null, group: null, orb: null, orbPos: null,
     labelEl: null, npcPos: null, mob: null, gpsMuted: false, repair: false,
-    idleSince: 0, idleWarned: false, lastX: 0, lastZ: 0
+    idleSince: 0, idleWarned: false, lastX: 0, lastZ: 0,
+    hasMoved: false, moveHinted: false
   };
   function onboardingActive() { return onboarding.active; }
 
@@ -2037,14 +2048,25 @@
       onboarding.lastX = state.player.x;
       onboarding.lastZ = state.player.z;
       onboarding.idleSince = now;
-    } else if (!onboarding.idleWarned && now - onboarding.idleSince > 20000) {
-      onboarding.idleWarned = true;
-      const hints = {
-        word: '빛나는 交差点 오브 쪽으로 걸어가면 단어를 수집할 수 있어요.',
-        npc: 'GPS 화살표가 가리키는 통근객에게 다가가 회화 버튼을 눌러보세요.',
-        mob: '모지바케 가까이에서 斬 버튼을 눌러 베어보세요!'
-      };
-      showToast(hints[onboarding.step] || '', 4600);
+      onboarding.hasMoved = true;
+    } else {
+      const hintKind = onboardingIdleHint(now - onboarding.idleSince,
+        onboarding.hasMoved, onboarding.moveHinted, onboarding.idleWarned);
+      if (hintKind === 'move') {
+        onboarding.moveHinted = true;
+        const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        showToast(coarse
+          ? '왼쪽 아래 스틱을 밀어 이동하고, 화면을 드래그하면 카메라가 돌아가요.'
+          : 'WASD나 방향키로 이동하고, 화면을 드래그하면 카메라가 돌아가요.', 5200);
+      } else if (hintKind === 'step') {
+        onboarding.idleWarned = true;
+        const hints = {
+          word: '빛나는 交差点 오브 쪽으로 걸어가면 단어를 수집할 수 있어요.',
+          npc: 'GPS 화살표가 가리키는 통근객에게 다가가 회화 버튼을 눌러보세요.',
+          mob: '모지바케 가까이에서 斬 버튼을 눌러 베어보세요!'
+        };
+        showToast(hints[onboarding.step] || '', 4600);
+      }
     }
     if (onboarding.step === 'word' && onboarding.orb && onboarding.orbPos) {
       onboarding.orb.position.y = Math.sin(state.time * 2.6) * 0.16;

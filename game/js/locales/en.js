@@ -2886,6 +2886,8 @@ window.KotobaLocales.en = {
 "빈칸에 들어갈 단어를 고르세요": "Choose the word that fits the blank",
 "빌딩가, 오피스 거리 (마루노우치 등)": "office district (e.g. Marunouchi)",
 "빛나는 交差点 오브 쪽으로 걸어가면 단어를 수집할 수 있어요.": "Walk toward the glowing 交差点 orb to collect the word.",
+"왼쪽 아래 스틱을 밀어 이동하고, 화면을 드래그하면 카메라가 돌아가요.": "Push the stick at the bottom left to move, and drag the screen to turn the camera.",
+"WASD나 방향키로 이동하고, 화면을 드래그하면 카메라가 돌아가요.": "Move with WASD or the arrow keys, and drag the screen to turn the camera.",
 "빛나는 단어 · 다가가면 수집": "Glowing word · Walk up to collect",
 "빛나는 단어 交差点": "Glowing Word 交差点",
 "빛나는 버섯": "Glowing Mushroom",

@@ -1409,6 +1409,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 353 streak-day rollover checked');
 }
 
+// Cycle 354: onboarding movement hint at 6s idle (G1 first 30s).
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['function onboardingIdleHint', 'onboarding.hasMoved = true;',
+    '왼쪽 아래 스틱을 밀어 이동하고', 'WASD나 방향키로 이동하고']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 354 onboarding hint missing: ${token}`);
+  }
+  console.log('cycle 354 onboarding move hint checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
