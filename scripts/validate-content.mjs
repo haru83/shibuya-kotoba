@@ -10336,6 +10336,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 387 daily-words completion VFX checked');
 }
 
+
+// Cycle 388: monster-dex first registration VFX (milestone/complete/title).
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['mobDexVfxPlan', 'spawnMobDexVfx',
+    "old.__meta !== 'mob-dex'", '_mobDexVfxPlan: mobDexVfxPlan']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 388 mob-dex VFX missing: ${token}`);
+  }
+  console.log('cycle 388 mob-dex VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

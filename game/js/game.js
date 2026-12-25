@@ -3813,6 +3813,52 @@
     spawnDailyWordsVfx(plan);
   });
 
+  // Cycle 388: monster-dex first registration VFX. A first kill of a
+  // species only queued a codex card, unlike stamp/achievement/daily
+  // moments. Normal registration gets a violet circle + rose at the
+  // player, every-5 milestone a bigger one, and completing the dex
+  // gold + arrow rain. Title mode stays card-only; the card listener
+  // above is untouched (its combat suppression must not hide this).
+  function mobDexVfxPlan(detail, mode) {
+    const d = detail || {};
+    const total = Math.max(0, Math.floor(Number(d.total) || 0));
+    const found = Math.max(0, Math.min(total, Math.floor(Number(d.found) || 0)));
+    const complete = total > 0 && found >= total;
+    const milestone = !complete && found > 0 && found % 5 === 0;
+    return {
+      show: total > 0 && found > 0 && mode !== 'title',
+      found, total, complete, milestone,
+      color: complete ? '#e9b44c' : (milestone ? '#ff8fab' : '#b388ff'),
+      circleSize: complete ? 4.2 : (milestone ? 3.8 : 3.2),
+      roseSize: complete ? 1.3 : (milestone ? 1.15 : 1.0),
+      arrowRain: complete
+    };
+  }
+  function spawnMobDexVfx(plan) {
+    if (!plan || !plan.show) return;
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== 'mob-dex') continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    const px = state.player.x, pz = state.player.z;
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: 1.1 },
+      (g) => g.position.set(px, 0.07, pz), 'mob-dex');
+    spawnVfx('watercolor-rose',
+      { color: plan.color, size: plan.roseSize, speed: 1 },
+      (g) => g.position.set(px, 0.4, pz), 'mob-dex');
+    if (plan.arrowRain) {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.1, pz), 'mob-dex');
+    }
+  }
+  window.addEventListener('kotoba:mob-dex', (e) => {
+    spawnMobDexVfx(mobDexVfxPlan(e && e.detail, state.mode));
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -12114,6 +12160,7 @@
     _achievementVfxPlan: achievementVfxPlan,
     _stampVfxPlan: stampVfxPlan,
     _dailyWordsVfxPlan: dailyWordsVfxPlan,
+    _mobDexVfxPlan: mobDexVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
