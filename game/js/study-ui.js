@@ -474,6 +474,7 @@
   let costumeStateFilter = 'all'; // cycle 166: all/owned/equipped/buyable/locked
   let bagQuery = ''; // cycle 167: bag search text
   let bagCatFilter = 'all'; // cycle 167: all/consumable/material/quest bag chips
+  let dungeonGuideId = 'shibuya'; // cycle 346: selected dungeon in hub guide
   let dungeonTypeFilter = 'all'; // cycle 171: all/combat/treasure/rest/boss floor chips
   let dungeonStateFilter = 'all'; // cycle 171: all/chest/rare/decayed/unreached floor state
   let forestKindFilter = 'all'; // cycle 172: all/gather/mob forest guide chips
@@ -5050,7 +5051,7 @@
           <button type="button" class="sub-pill rpg-tab ${tab === 'quests' ? 'active' : ''}" data-t="quests">${ico('list')} 퀘스트 (${activeQ.length})</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'bag' ? 'active' : ''}" data-t="bag">${ico('bag')} 가방 (${inv.reduce((s, x) => s + x.count, 0)})</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'forge' ? 'active' : ''}" data-t="forge">${ico('sword')} 대장간·상점</button>
-          <button type="button" class="sub-pill rpg-tab ${tab === 'dungeon' ? 'active' : ''}" data-t="dungeon">${ico('flame')} 20층 미궁</button>
+          <button type="button" class="sub-pill rpg-tab ${tab === 'dungeon' ? 'active' : ''}" data-t="dungeon">${ico('flame')} 던전 안내</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'mobdex' ? 'active' : ''}" data-t="mobdex">${ico('book')} 몬스터 도감 (${Rpg.getMobDex ? Rpg.getMobDex().found : 0}/${Rpg.getMobDex ? Rpg.getMobDex().total : 22})</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'achievements' ? 'active' : ''}" data-t="achievements">${ico('trophy')} 업적 (${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierSum : 0}/${window.KotobaAchievements ? window.KotobaAchievements.getSummary().tierTotal : 99})</button>
           <button type="button" class="sub-pill rpg-tab ${tab === 'combat' ? 'active' : ''}" data-t="combat">${ico('sword')} 전투 안내</button>
@@ -5485,7 +5486,18 @@
         // Cycle 124: floor guide from the read model — type, actual
         // spawn pool, chest/decay state today and next elevator
         // distance were invisible behind one static biome paragraph.
-        const guide = Rpg.getDungeonFloorGuide ? Rpg.getDungeonFloorGuide() : null;
+        // Cycle 346: all five dungeons in the hub guide. Village
+        // dungeons were invisible here; selector chips switch the
+        // read model, elevator entry carries the dungeonId.
+        if (!window.ShibuyaDungeon && window.KotobaLazy && !render._dungeonGuideLoading) {
+          render._dungeonGuideLoading = true;
+          window.KotobaLazy.load('dungeon')
+            .then(() => { render._dungeonGuideLoading = false; if (tab === 'dungeon') render(); })
+            .catch(() => { render._dungeonGuideLoading = false; });
+        }
+        const allGuides = Rpg.listDungeonGuides ? Rpg.listDungeonGuides() : [];
+        const guide = allGuides.find((g) => g.dungeonId === dungeonGuideId)
+          || (Rpg.getDungeonFloorGuide ? Rpg.getDungeonFloorGuide(dungeonGuideId) : null);
         // Cycle 126: forest guide — actual gather/mob tables and
         // today's full-reward quota left per item/species.
         const forest = Rpg.getOutskirtsGuide ? Rpg.getOutskirtsGuide() : null;
@@ -5497,7 +5509,7 @@
             <span>${Study.escapeHtml(sub)}</span>
             <span class="dungeon-floor-badges">${Study.escapeHtml(quotaText(x))}</span>
           </div>`;
-        const elevFloors = [1, 5, 10, 15, 20];
+        const elevFloors = guide ? guide.elevatorFloors : [1, 5, 10, 15, 20];
         const unlocked = guide ? guide.unlockedElevators : (Rpg.state.unlockedElevators || [1]);
         const typeLabel = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
         const floorRow = (x) => {
@@ -5522,12 +5534,14 @@
         // (17 rows) led the dungeon tab, burying the floor buttons
         // below the fold (user: 입장 눌러도 다른 화면만 뜸).
         bodyHtml = `
-          <div class="phone-section-label">${ico('flame')} 시부야 지하 미궁 엘리베이터 (스타듀밸리식 20층)</div>
+          <div class="cat-chip-bar dungeon-guide-bar">${allGuides.map((g) => `<button type="button" class="cat-chip dungeon-guide-chip ${g.dungeonId === dungeonGuideId ? 'active' : ''}" data-dungeon-guide="${g.dungeonId}" aria-pressed="${g.dungeonId === dungeonGuideId}">${Study.escapeHtml(g.nameKo)} (${g.maxFloor}/${g.floorCount}F)</button>`).join('')}</div>
+          <div class="phone-section-label">${ico('flame')} ${guide ? Study.escapeHtml(guide.nameKo) : '시부야 지하 미궁'} 엘리베이터 (${guide ? guide.floorCount : 20}층)</div>
           <div class="rpg-elev-grid">
             ${elevFloors.map((f) => {
               const ok = unlocked.includes(f);
-              const b = D.getBiomeForFloor(f);
-              return `<button type="button" class="rpg-elev-btn btn-go-floor" data-f="${f}" ${ok ? '' : 'disabled'}>${f}F<span>${ok ? b.nameKo.slice(0, 4) : '잠김'}</span></button>`;
+              const row = guide ? guide.floors[f - 1] : null;
+              const label = row && row.biomeKo ? row.biomeKo.slice(0, 4) : (D.getBiomeForFloor ? D.getBiomeForFloor(f).nameKo.slice(0, 4) : '');
+              return `<button type="button" class="rpg-elev-btn btn-go-floor" data-f="${f}" data-dungeon="${guide ? guide.dungeonId : 'shibuya'}" ${ok ? '' : 'disabled'}>${f}F<span>${ok ? Study.escapeHtml(label) : '잠김'}</span></button>`;
             }).join('')}
           </div>
           <div class="rpg-card">
@@ -5862,6 +5876,10 @@
       rpgDialogBody.querySelectorAll('.dungeon-state-chip').forEach((b) => {
         b.addEventListener('click', () => { dungeonStateFilter = b.dataset.dungeonState || 'all'; Sound.ui(); render(); });
       });
+      // Cycle 346: dungeon guide selector chips.
+      rpgDialogBody.querySelectorAll('.dungeon-guide-chip').forEach((b) => {
+        b.addEventListener('click', () => { dungeonGuideId = b.dataset.dungeonGuide || 'shibuya'; Sound.ui(); render(); });
+      });
       // Cycle 172: forest guide kind/state filter chips.
       rpgDialogBody.querySelectorAll('.forest-kind-chip').forEach((b) => {
         b.addEventListener('click', () => { forestKindFilter = b.dataset.forestKind || 'all'; Sound.ui(); render(); });
@@ -6167,8 +6185,9 @@
       rpgDialogBody.querySelectorAll('.btn-go-floor').forEach((b) => {
         b.addEventListener('click', () => {
           const f = Number(b.dataset.f) || 1;
+          const dId = b.dataset.dungeon || 'shibuya';
           rpgDialog.close();
-          if (window.KotobaGame) window.KotobaGame.enterDungeon(f, f > 1 ? { viaElevator: true } : undefined);
+          if (window.KotobaGame) window.KotobaGame.enterDungeon(f, { dungeonId: dId, viaElevator: f > 1 });
         });
       });
     }

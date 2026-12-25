@@ -1233,6 +1233,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 345 full i18n sweep checked (${checked} strings)`);
 }
 
+// Cycle 346: hub dungeon guide covers all five dungeons with
+// selector chips and per-dungeon elevator entry; chest rule
+// mirrors cycle 297 (every non-boss floor).
+{
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['function listDungeonGuides()', 'listDungeonGuides,',
+    'DUNGEON_GUIDE_NAMES', "hasChest: type !== 'boss'",
+    'farmFloorKey(f, dId)']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 346 guide missing: ${token}`);
+  }
+  for (const token of ['dungeon-guide-chip', 'data-dungeon-guide',
+    'dungeonGuideId', 'data-dungeon=',
+    'enterDungeon(f, { dungeonId: dId']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 346 guide wiring missing: ${token}`);
+  }
+  console.log('cycle 346 all-dungeon hub guide checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
@@ -2447,11 +2466,11 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const ui = readFileSync(new URL('../game/js/study-ui.js', import.meta.url), 'utf8');
   const quest = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../game/css/style.css', import.meta.url), 'utf8');
-  for (const token of ['function getDungeonFloorGuide()', 'getDungeonFloorGuide,',
+  for (const token of ['function getDungeonFloorGuide(dungeonId)', 'getDungeonFloorGuide,',
     'nextElevator', 'chestsLeftToday', 'decayedFloorsToday', 'chestOpenedToday']) {
     if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 124 dungeon floor guide model missing: ${token}`);
   }
-  for (const token of ['Rpg.getDungeonFloorGuide()', 'dungeon-floor-row',
+  for (const token of ['Rpg.listDungeonGuides()', 'dungeon-floor-row',
     'dungeon-guide-line', '층별 안내', '다음 해금']) {
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 124 dungeon floor guide wiring missing: ${token}`);
   }
@@ -3779,7 +3798,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!studyUi.includes(lit)) fatal.push(`study-ui.js: cycle 171 dungeon floor filter missing: ${lit}`);
   }
   const questSystem = readFileSync(new URL('../game/js/quest-system.js', import.meta.url), 'utf8');
-  if (!questSystem.includes("f === 10 || f === 20 ? 'boss'")) {
+  // Cycle 346: floor types now mirror dungeon-system floorTypeFor
+  // (bossFloors table + Okinawa pattern) instead of a Shibuya-only
+  // inline table; the 20F type counts below still hold for Shibuya.
+  if (!questSystem.includes('SD.floorTypeFor')) {
     fatal.push('quest-system.js: cycle 171 floor type table changed');
   }
   const counts = { combat: 0, treasure: 0, rest: 0, boss: 0 };

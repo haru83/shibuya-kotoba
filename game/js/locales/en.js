@@ -21243,5 +21243,6 @@ window.KotobaLocales.en = {
 "시부야 약국 · 오사카 쿠로몬풍 시장 상점 · 오키나와 마키시풍 시장 상점 · 삿포로 니조풍 시장 상점": "Shibuya Pharmacy · Osaka Kuromon-style Market · Okinawa Makishi-style Market · Sapporo Nijo-style Market",
 "아이템 상점(시부야 약국·오사카 시장 상점·오키나와 마키시풍 시장 상점·삿포로 니조풍 시장 상점)에 방문해야 구매·판매·제작할 수 있어요.": "Visit an item shop (Shibuya Pharmacy, Osaka market, Okinawa Makishi-style market, Sapporo Nijo-style market) to buy, sell, or craft.",
 "시부야 라멘집 (一蘭) · 오사카 타코야키·오코노미야키·쿠시카츠 가게 · 오키나와 소바·섬 식당 · 삿포로 미소라멘·징기스칸 가게": "Shibuya Ramen (Ichiran) · Osaka takoyaki/okonomiyaki/kushikatsu · Okinawa soba/island diner · Sapporo miso ramen/jingisukan",
-"음식점(시부야 라멘집·오사카 타코야키/오코노미야키/쿠시카츠 가게·오키나와 소바/섬 식당·삿포로 미소라멘/징기스칸 가게)에 방문해야 주문할 수 있어요.": "Visit a restaurant (Shibuya ramen, Osaka takoyaki/okonomiyaki/kushikatsu, Okinawa soba/island diner, Sapporo miso ramen/jingisukan) to order."
+"음식점(시부야 라멘집·오사카 타코야키/오코노미야키/쿠시카츠 가게·오키나와 소바/섬 식당·삿포로 미소라멘/징기스칸 가게)에 방문해야 주문할 수 있어요.": "Visit a restaurant (Shibuya ramen, Osaka takoyaki/okonomiyaki/kushikatsu, Okinawa soba/island diner, Sapporo miso ramen/jingisukan) to order.",
+"던전 안내": "Dungeon Guide"
 };

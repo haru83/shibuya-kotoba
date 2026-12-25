@@ -1303,40 +1303,85 @@
   // pool filter so the guide never promises a chest or mob the floor
   // cannot produce. farmLog is read without its date reset: a stale
   // log means nothing happened today.
-  function getDungeonFloorGuide() {
+  // Cycle 346: guide covers every dungeon, not just Shibuya. The
+  // village dungeons (Fushimi/Dotonbori/coral/ice, cycles 311-319)
+  // had per-dungeon progress + farmLog keys but no hub guide, so
+  // their floors/elevators/chests were invisible. Read model now
+  // takes a dungeonId and mirrors dungeon-system's def table
+  // (floorCount, elevatorFloors, bossFloors, mobPool, biomes) via
+  // window.ShibuyaDungeon when loaded, with DUNGEON_LIMITS fallback
+  // for progress before the lazy dungeon module arrives. Chest
+  // rule mirrors cycle 297: every non-boss floor, rich on
+  // treasure/5F/15F (the old odd-floor rule under-promised).
+  const DUNGEON_GUIDE_NAMES = {
+    shibuya: '시부야 지하 미궁', fushimi: '후시미 지하 회랑',
+    dotonbori: '도톤보리 지하 상가', okinawa: '산호 동굴',
+    sapporo: '빙설 지하 회랑'
+  };
+  function getDungeonFloorGuide(dungeonId) {
     if (!D) return null;
-    const maxFloor = Math.max(0, Math.min(20, state.maxFloorReached || 0));
-    const unlocked = [...new Set((state.unlockedElevators || [1])
-      .map((f) => Math.floor(Number(f)) || 0).filter((f) => f >= 1 && f <= 20))]
+    const dId = DUNGEON_LIMITS[dungeonId] ? dungeonId : 'shibuya';
+    const limits = DUNGEON_LIMITS[dId];
+    const SD = (typeof window !== 'undefined' && window.ShibuyaDungeon) || null;
+    const def = SD && SD.getDungeonDef ? SD.getDungeonDef(dId) : null;
+    const floorCount = def ? def.floorCount : limits.maxFloor;
+    const elevatorFloors = def ? def.elevatorFloors : limits.elevators;
+    const prog = (state.dungeonProgress && state.dungeonProgress[dId])
+      || defaultDungeonProgressEntry();
+    const maxFloor = Math.max(0, Math.min(floorCount,
+      dId === 'shibuya'
+        ? Math.max(prog.maxFloorReached || 0, state.maxFloorReached || 0)
+        : (prog.maxFloorReached || 0)));
+    const unlockedSrc = dId === 'shibuya'
+      ? [].concat(prog.unlockedElevators || [], state.unlockedElevators || [])
+      : (prog.unlockedElevators || [1]);
+    const unlocked = [...new Set(unlockedSrc
+      .map((f) => Math.floor(Number(f)) || 0)
+      .filter((f) => elevatorFloors.includes(f)))]
       .sort((a, b) => a - b);
+    if (!unlocked.includes(1)) unlocked.unshift(1);
     const profile = window.KotobaStudy && window.KotobaStudy.profile;
     const log = profile && profile.farmLog;
     const fresh = log && log.dateStr === farmTodayStr() ? log : null;
     const todayCount = (table, f) => (fresh && fresh[table]
-      ? (Number(fresh[table][String(f)]) || 0) : 0);
-    const typeFor = (f) => (f === 10 || f === 20 ? 'boss'
-      : f % 5 === 4 ? 'rest' : f % 5 === 3 ? 'treasure' : 'combat');
+      ? (Number(fresh[table][farmFloorKey(f, dId)]) || 0) : 0);
+    const typeFor = (f) => (SD && SD.floorTypeFor
+      ? SD.floorTypeFor(f, dId)
+      : (def && def.bossFloors && def.bossFloors[f]) ? 'boss'
+      : dId === 'okinawa'
+        ? (f === 3 || f === 7 || f === 11) ? 'rest'
+          : (f === 2 || f === 6 || f === 10) ? 'treasure' : 'combat'
+        : f % 5 === 4 ? 'rest' : f % 5 === 3 ? 'treasure' : 'combat');
+    const mobDef = (id) => (SD && SD.getMonsterDef
+      ? SD.getMonsterDef(id, dId) : (D.MONSTERS && D.MONSTERS[id])) || null;
     const floors = [];
-    for (let f = 1; f <= 20; f++) {
+    for (let f = 1; f <= floorCount; f++) {
       const type = typeFor(f);
-      const biome = D.getBiomeForFloor(f);
+      const biome = SD && SD.getBiomeForFloor
+        ? SD.getBiomeForFloor(f, dId)
+        : (dId === 'shibuya' && D.getBiomeForFloor ? D.getBiomeForFloor(f) : null);
+      const bossId = def && def.bossFloors ? def.bossFloors[f] : null;
       const boss = type === 'boss'
-        ? Object.values(D.MONSTERS).find((m) => m.isBoss && m.bossFloor === f) : null;
+        ? (bossId ? mobDef(bossId)
+          : Object.values(D.MONSTERS).find((m) => m.isBoss && m.bossFloor === f))
+        : null;
+      const pool = def && def.mobPool ? def.mobPool
+        : (biome && biome.mobs ? biome.mobs : []);
       const mobs = type === 'rest' ? []
         : boss ? [boss]
-        : biome.mobs.map((id) => D.MONSTERS[id])
+        : pool.map(mobDef)
           .filter((m) => m && (!m.floors || (f >= m.floors[0] && f <= m.floors[1])));
       const visitsToday = todayCount('floors', f);
       floors.push({
         floor: f, type,
-        biomeKo: biome.nameKo, biomeJa: biome.nameJa, jlptHint: biome.jlptHint,
+        biomeKo: biome ? biome.nameKo : '', biomeJa: biome ? biome.nameJa : '',
+        jlptHint: biome ? (biome.jlptHint || '') : '',
         mobs: mobs.map((m) => ({ id: m.id, nameJa: m.nameJa, nameKo: m.nameKo })),
         boss: boss ? { id: boss.id, nameJa: boss.nameJa, nameKo: boss.nameKo } : null,
-        // dungeon-system chest rule: never on boss floors.
-        hasChest: type !== 'boss'
-          && (type === 'treasure' || type === 'rest' || f === 5 || f === 15 || f % 2 === 1),
+        // dungeon-system chest rule (cycle 297): every non-boss floor.
+        hasChest: type !== 'boss',
         richChest: type === 'treasure' || f === 5 || f === 15,
-        elevator: f % 5 === 0 || f === 1,
+        elevator: elevatorFloors.includes(f),
         elevatorUnlocked: unlocked.includes(f),
         reached: f <= maxFloor,
         isMaxFloor: f === maxFloor && maxFloor > 0,
@@ -1346,9 +1391,13 @@
         rareClaimedToday: todayCount('rareFloors', f) > 0
       });
     }
-    const nextElevator = [1, 5, 10, 15, 20].find((f) => !unlocked.includes(f)) || null;
+    const nextElevator = elevatorFloors.find((f) => !unlocked.includes(f)) || null;
     return {
+      dungeonId: dId,
+      nameKo: def && def.name ? def.name.ko : DUNGEON_GUIDE_NAMES[dId],
+      floorCount, elevatorFloors,
       floors, maxFloor, unlockedElevators: unlocked,
+      bossDefeated: !!prog.bossDefeated,
       nextElevator,
       floorsToNextElevator: nextElevator ? Math.max(0, nextElevator - maxFloor) : 0,
       decayedFloorsToday: floors.filter((x) => x.decayedNext).length,
@@ -1356,7 +1405,10 @@
         && !x.chestOpenedToday).length
     };
   }
-
+  function listDungeonGuides() {
+    return Object.keys(DUNGEON_LIMITS).map((id) => getDungeonFloorGuide(id))
+      .filter(Boolean);
+  }
   // Cycle 126: outskirts forest guide. The dungeon tab's forest card
   // was static text claiming 4 gather items and 3 mob species; the
   // field actually has 9 gather items on 28 nodes and 8 mob species,
@@ -2496,6 +2548,7 @@
     getAvailableQuests,
     getQuestPreview,
     getDungeonFloorGuide,
+    listDungeonGuides,
     getOutskirtsGuide,
     getCombatGuide,
     getElementGuide,
