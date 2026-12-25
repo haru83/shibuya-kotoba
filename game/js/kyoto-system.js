@@ -4633,6 +4633,13 @@
         subLabel: '기온 공예·부채점 (아이템 상점)',
         badge: '🪭 기온 공예·부채점 (교토)', badgeSub: '아이템 상점 · 구매·판매·제작',
         cfg: { id: 'ky_craft', nameKo: '기온 공예·부채점 (교토)', nameJa: '祇園古道具・扇堂', icon: '🪭' }
+      },
+      {
+        // Cycle 465: Higashiyama wagashi branch in the east district.
+        id: 'ky_wagashi_higashiyama', x: 44.5, z: 5.0, jpLabel: '和菓子',
+        subLabel: '산넨자카 화과자 분점 (화과자 주문)',
+        badge: '🍡 산넨자카 화과자 분점', badgeSub: '음식점 · 화과자 버프',
+        cfg: { id: 'ky_wagashi', nameKo: '산넨자카 화과자 분점 (교토)', nameJa: '三年坂甘味処・分店', icon: '🍡' }
       }
     ];
     const kyShopTargets = kyShopDefs.map((sd) => {

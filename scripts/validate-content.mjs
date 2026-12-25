@@ -10522,6 +10522,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 464 okinawa heiwa kijimuna checked');
 }
 
+// Cycle 465: branch shop counters in new districts.
+{
+  for (const [file, needle] of [['osaka-system.js', 'os_market_shop_kuromon'], ['kyoto-system.js', 'ky_wagashi_higashiyama'], ['okinawa-system.js', 'ok_market_shop_heiwa']]) {
+    const src = readFileSync(join(root, 'game', 'js', file), 'utf8');
+    if (!src.includes(needle)) fatal.push(`${file}: cycle 465 missing ${needle}`);
+  }
+  console.log('cycle 465 village branch shops checked');
+}
+
 // Cycle 393: regular-customer level-up + purification tier VFX.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');

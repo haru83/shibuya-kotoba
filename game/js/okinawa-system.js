@@ -4477,6 +4477,13 @@
         jpLabel: 'かりゆし', subLabel: '카리유시 의상점 (옷가게)',
         badge: '🌺 카리유시 의상점 (오키나와)', badgeSub: '옷가게 · 의상 & 코스튬',
         cfg: { id: 'ok_kariyushi_shop', nameKo: '카리유시 의상점 (오키나와)', nameJa: 'かりゆし衣裳店', icon: '🌺' }
+      },
+      {
+        // Cycle 465: Heiwa-dori market branch in the west district.
+        id: 'ok_market_shop_heiwa', x: -44.5, z: 5.0,
+        jpLabel: '市場・道具', subLabel: '헤이와도리 시장 분점 (아이템 상점)',
+        badge: '🧺 헤이와도리 시장 분점', badgeSub: '아이템 상점 · 구매·판매·제작',
+        cfg: { id: 'ok_market_shop', nameKo: '헤이와도리 시장 분점 (오키나와)', nameJa: '平和通り市場・分店', icon: '🧺' }
       }
     ];
     shopInteractables = shopCounterDefs.map((sd) => {

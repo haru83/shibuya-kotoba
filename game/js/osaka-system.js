@@ -4690,6 +4690,13 @@
         jpLabel: '衣裳・服屋', subLabel: '나니와 의상당 (옷가게)',
         badge: '🧥 나니와 의상당 (오사카)', badgeSub: '옷가게 · 의상 & 코스튬',
         cfg: { id: 'os_fashion_shop', nameKo: '나니와 의상당 (오사카)', nameJa: 'なにわ衣裳堂', icon: '🧥' }
+      },
+      {
+        // Cycle 465: Kuromon branch counter in the west district.
+        id: 'os_market_shop_kuromon', x: -44.5, z: 5.0,
+        jpLabel: '市場・道具', subLabel: '쿠로몬 시장 분점 (아이템 상점)',
+        badge: '🧺 쿠로몬 시장 분점', badgeSub: '아이템 상점 · 구매·판매·제작',
+        cfg: { id: 'os_market_shop', nameKo: '쿠로몬 시장 분점 (오사카)', nameJa: 'くろもん市場・分店', icon: '🧺' }
       }
     ];
     shopInteractables = shopCounterDefs.map((sd) => {
