@@ -5135,7 +5135,7 @@
               <span class="mini-tag ${q.ready ? 'gold' : ''}">${typeLabel[q.type] || q.type} · ${q.ready ? '완료 가능' : '진행 중'}</span>
             </div>
             <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
-            <div class="card-ex">${Study.escapeHtml(q.descKo)}</div>
+            <div class="card-ex">${quizTextHtml(q.descKo)}</div>
             <div class="rpg-obj-list">
               ${q.progress.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}
             </div>
@@ -5177,7 +5177,7 @@
               <span class="mini-tag ${pv && pv.readyOnAccept ? 'gold' : ''}">${typeLabel[q.type] || q.type}${pv && pv.readyOnAccept ? ' · 즉시 완료 가능' : ''}</span>
             </div>
             <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
-            <div class="card-ex">${Study.escapeHtml(q.giverName)} — ${Study.escapeHtml(q.descKo)}</div>
+            <div class="card-ex">${Study.escapeHtml(q.giverName)} — ${quizTextHtml(q.descKo)}</div>
             ${pv ? `<div class="rpg-obj-list">${pv.objectives.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}</div>` : ''}
             ${q.hintKo ? `<div class="card-ex quest-preview-line">${ico('star')} ${Study.escapeHtml(q.hintKo)}</div>` : ''}
             ${notes.map((n) => `<div class="card-ex quest-preview-line">${n}</div>`).join('')}
@@ -5200,7 +5200,7 @@
               <strong>${Study.escapeHtml(q.title)}</strong>
               <span class="mini-tag">${ico('check')} 완료</span>
             </div>
-            <div class="card-ex">${Study.escapeHtml(q.giverName || '')}${q.giverName ? ' — ' : ''}${Study.escapeHtml(q.descKo || '')}</div>
+            <div class="card-ex">${Study.escapeHtml(q.giverName || '')}${q.giverName ? ' — ' : ''}${quizTextHtml(q.descKo || '')}</div>
             ${q.story ? `<div class="rpg-btn-row"><span class="card-ex">이야기 장면을 다시 볼 수 있어요. (보상 재지급 없음)</span><button type="button" class="mini-pill-btn btn-q-story" data-qid="${q.id}">${ico('chat')} 이야기 다시 보기</button></div>` : ''}
           </div>
         ` }));
@@ -5319,7 +5319,7 @@
               <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
               <span class="mini-tag gold">×${it.count}</span>
             </div>
-            <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+            <div class="card-ex">${quizTextHtml(it.descKo)}</div>
             ${uses.length ? uses.map(useLine).join('')
               : it.category === 'material' ? '<div class="card-ex item-use-line">지금은 퀘스트·제련·제작 사용처가 없어요. 판매해도 괜찮아요.</div>' : ''}
             <div class="rpg-btn-row">
@@ -5441,7 +5441,7 @@
                 <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
                 <span class="mini-tag gold">ATK ${w.atk}${Study.escapeHtml(deltaTxt)}</span>
               </div>
-              <div class="card-ex">${Study.escapeHtml(w.descKo)}</div>
+              <div class="card-ex">${quizTextHtml(w.descKo)}</div>
               ${missingHtml}
               <div class="rpg-btn-row">
                 <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${r.prerequisite.weapon ? r.prerequisite.weapon.nameJa + '(' + r.prerequisite.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
@@ -5461,7 +5461,7 @@
                 <strong>${Study.escapeHtml(it.nameJa)} (${Study.escapeHtml(it.nameKo)})</strong>
                 <span class="mini-tag">보유 ×${Rpg.getItemCount(id)}</span>
               </div>
-              <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+              <div class="card-ex">${quizTextHtml(it.descKo)}</div>
               ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
               <div class="rpg-btn-row">
                 <span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
@@ -5488,7 +5488,7 @@
                 <strong>${Study.escapeHtml(out.nameJa)} (${Study.escapeHtml(out.nameKo)}) ×${r.outputQty || 1}</strong>
                 <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
               </div>
-              <div class="card-ex">${Study.escapeHtml(r.descKo)} ${Study.escapeHtml(out.descKo)}</div>
+              <div class="card-ex">${quizTextHtml(r.descKo)} ${quizTextHtml(out.descKo)}</div>
               ${missingHtml}
               <div class="rpg-btn-row">
                 <span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
@@ -5772,7 +5772,7 @@
                 <strong>${Study.escapeHtml(m.nameJa)} <small>(${Study.escapeHtml(m.reading)}) — ${Study.escapeHtml(m.nameKo)}</small></strong>
                 <span class="mini-tag gold">처치 ×${e.kills || 0}</span>
               </div>
-              <div class="card-ex">${Study.escapeHtml(m.descKo || '')}</div>
+              <div class="card-ex">${quizTextHtml(m.descKo || '')}</div>
               <div class="card-ex">약점 ${weakLabel[m.weak] || m.weak} · 서식 ${Study.escapeHtml(habitat(m))} · 드롭 ${drop ? `${Study.escapeHtml(drop.nameJa)} (${Study.escapeHtml(drop.nameKo)})` : '-'} ${Math.round((m.dropChance || 0) * 100)}% · ${firstTxt}</div>
               <div class="rpg-btn-row mobdex-actions">
                 <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(m.reading || m.nameJa)}">${ico('volume')} 발음</button>
@@ -6330,7 +6330,7 @@
               <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
               <span class="mini-tag gold">¥${v.price.toLocaleString()}</span>
             </div>
-            <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+            <div class="card-ex">${quizTextHtml(it.descKo)}</div>
             <div class="rpg-btn-row">
               <span class="card-ex">그 자리에서 바로 마시기 · 약국 정가 ¥${it.price.toLocaleString()}</span>
               <button type="button" class="btn-claim-quest btn-vending-buy" data-iid="${it.id}" ${afford ? '' : 'disabled'}>사서 마시기 (¥${v.price.toLocaleString()})</button>
@@ -6354,7 +6354,7 @@
       }).join('');
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('snack')} 自動販売機 (자동판매기) · 보유 ¥${(p.yen || 0).toLocaleString()}</div>
-        <div class="rpg-card"><span class="card-ex">시부야 거리 자판기 특가! 음료는 그 자리에서 바로 마셔요. 단어 自動販売機(じどうはんばいき)도 도감에 등록됩니다.</span></div>
+        <div class="rpg-card"><span class="card-ex">시부야 거리 자판기 특가! 음료는 그 자리에서 바로 마셔요. 단어 <ruby>自動販売機<rt>じどうはんばいき</rt></ruby>도 도감에 등록됩니다.</span></div>
         ${rows}
         <div class="phone-section-label board-topic-label">${ico('book')} 자판기에서 쓰는 단어 ${vendingDone}/${VENDING_WORDS.length}</div>
         ${wordRows}`;
@@ -6677,7 +6677,7 @@
                   <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
                   <span class="mini-tag gold">ATK ${w.atk}${Study.escapeHtml(deltaTxt)}</span>
                 </div>
-                <div class="card-ex">${Study.escapeHtml(w.descKo)}</div>
+                <div class="card-ex">${quizTextHtml(w.descKo)}</div>
                 <div class="rpg-btn-row">
                   <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${r.prerequisite.weapon ? r.prerequisite.weapon.nameJa + '(' + r.prerequisite.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
                   <button type="button" class="${eq || forgeDisabled ? 'mini-pill-btn' : 'btn-claim-quest'} btn-shop-forge-w" data-wid="${w.id}" ${forgeDisabled ? 'disabled' : ''}>${forgeLabel}</button>
@@ -6732,7 +6732,7 @@
                   <strong>${Study.escapeHtml(it.nameJa)} (${Study.escapeHtml(it.nameKo)})</strong>
                   <span class="mini-tag">보유 ×${Rpg.getItemCount(id)}</span>
                 </div>
-                <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+                <div class="card-ex">${quizTextHtml(it.descKo)}</div>
                 ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
                 <div class="rpg-btn-row">
                   <span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
@@ -6756,7 +6756,7 @@
                     <strong>${Study.escapeHtml(it.nameJa)} <small>(${Study.escapeHtml(it.reading)}) — ${Study.escapeHtml(it.nameKo)}</small></strong>
                     <span class="mini-tag gold">×${it.count}</span>
                   </div>
-                  <div class="card-ex">${Study.escapeHtml(it.descKo)}</div>
+                  <div class="card-ex">${quizTextHtml(it.descKo)}</div>
                   ${useHint}
                   <div class="rpg-btn-row">
                     <span class="card-ex">1개당 ¥${unitPrice.toLocaleString()}</span>
@@ -6780,7 +6780,7 @@
                   <strong>${Study.escapeHtml(out.nameJa)} (${Study.escapeHtml(out.nameKo)}) ×${r.outputQty || 1}</strong>
                   <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
                 </div>
-                <div class="card-ex">${Study.escapeHtml(r.descKo)} ${Study.escapeHtml(out.descKo)}</div>
+                <div class="card-ex">${quizTextHtml(r.descKo)} ${quizTextHtml(out.descKo)}</div>
                 <div class="rpg-btn-row">
                   <span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
                   <button type="button" class="${r.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${r.id}" ${r.canCraft ? '' : 'disabled'}>제작하기</button>
@@ -6939,7 +6939,7 @@
       const sil = silhouetteWord();
       const slot1 = night
         ? `<div class="rpg-card"><div class="rpg-card-head"><strong>夜のおすすめ <small>(よるのおすすめ) — 밤의 추천</small></strong><span class="mini-tag gold">밤 슬롯</span></div>
-           <div class="card-ex">밤에만 보이는 추천 메뉴예요. 夜(よる) = 밤</div>
+           <div class="card-ex">밤에만 보이는 추천 메뉴예요. <ruby>夜<rt>よる</rt></ruby> = 밤</div>
            <div class="rpg-btn-row"><span class="card-ex">탭하면 발음과 함께 등록돼요</span>
            <button type="button" class="btn-claim-quest" id="btn-slot-night">읽고 등록</button></div></div>`
         : (wotd

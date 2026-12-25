@@ -1149,7 +1149,20 @@
     let out = '';
     let i = 0;
     let prevMatched = false;
+    // Cycle 489 (user feedback): authored parenthetical readings
+    // (自動販売機(じどうはんばいき), 往復(おうふく)) render as yomigana
+    // ruby on the word, never as a bracketed reading after it.
+    const PAREN_READING_RE = /^([おご]?[一-龯㐀-䶿々ヶ][一-龯㐀-䶿々ヶぁ-んァ-ヶー]*?)[(（]([ぁ-んァ-ヶー]+)[)）]/;
     while (i < text.length) {
+      const paren = PAREN_READING_RE.exec(text.slice(i));
+      if (paren && KANJI_RE.test(paren[1])) {
+        const ruby = buildRubyHtml(paren[1], paren[2], showPitch);
+        out += ruby.includes('<ruby') ? ruby
+          : `<ruby>${escapeHtml(paren[1])}<rt>${escapeHtml(paren[2])}</rt></ruby>`;
+        prevMatched = true;
+        i += paren[0].length;
+        continue;
+      }
       let matched = null;
       // Match may start with kana (お疲れ様, ご提案): try every
       // position, but the candidate must contain kanji.
@@ -1172,15 +1185,7 @@
         if (reading) { matched = { cand, reading }; break; }
       }
       if (matched) {
-        // Reading already spelled out right after, e.g. 渋谷(しぶや).
-        const after = text.slice(i + matched.cand.length,
-          i + matched.cand.length + matched.reading.length + 2);
-        if (after === `(${matched.reading})`
-          || after === `（${matched.reading}）`) {
-          out += escapeHtml(matched.cand);
-        } else {
-          out += buildRubyHtml(matched.cand, matched.reading, showPitch);
-        }
+        out += buildRubyHtml(matched.cand, matched.reading, showPitch);
         prevMatched = true;
         i += matched.cand.length;
       } else {
@@ -7268,13 +7273,29 @@
   // the title screen, daily words and world build need. The rest
   // (keigo/diaries/grammar/idioms/anime, ~2.2MB raw) loads on idle after
   // core, or on demand via ensureData() at its entry points.
+  // Cycle 489 (user feedback): kanji-reading quiz questions
+  // ('徹底'의 읽기는?, 「掃除」의 읽는 법은?, 발음은?) are removed
+  // from every quiz surface by filtering them out at data load.
+  // Meaning/expression questions stay.
+  const READING_QUIZ_RE = /읽기|읽는 법|발음|読み方/;
+  function isReadingQuizQuestion(q) {
+    return !!(q && typeof q.question === 'string' && READING_QUIZ_RE.test(q.question));
+  }
+  function dropReadingQuizzes(items) {
+    for (const item of items || []) {
+      if (!item) continue;
+      if (Array.isArray(item.quiz)) item.quiz = item.quiz.filter((q) => !isReadingQuizQuestion(q));
+      else if (isReadingQuizQuestion(item.quiz)) item.quiz = null;
+    }
+    return items;
+  }
   const DATA_SOURCES = {
     vocab: { url: 'data/vocab.json', apply: (d) => { db.vocabCategories = d.categories || []; db.vocab = d.words || []; } },
     grammar: { url: 'data/grammar.json', apply: (d) => { db.grammarCategories = d.categories || []; db.grammar = d.items || []; } },
     idioms: { url: 'data/idioms.json', apply: (d) => { db.idiomCategories = d.categories || []; db.idioms = d.items || []; } },
-    anime: { url: 'data/anime_quotes.json', apply: (d) => { db.animeCategories = d.categories || []; db.animeQuotes = d.items || []; } },
-    keigo: { url: 'data/keigo.json', apply: (d) => { db.keigo = d || []; } },
-    diaries: { url: 'data/diaries.json', apply: (d) => { db.diaries = d || []; } },
+    anime: { url: 'data/anime_quotes.json', apply: (d) => { db.animeCategories = d.categories || []; db.animeQuotes = dropReadingQuizzes(d.items || []); } },
+    keigo: { url: 'data/keigo.json', apply: (d) => { db.keigo = dropReadingQuizzes(d || []); } },
+    diaries: { url: 'data/diaries.json', apply: (d) => { db.diaries = dropReadingQuizzes(d || []); } },
     wardrobe: { url: 'data/wardrobe.json', apply: (d) => { db.wardrobe = d || []; } },
     osm: { url: 'data/shibuya_osm.json', fallback: null, apply: (d) => { db.osm = d; } },
     npcs: { url: 'data/shibuya_npcs.json', fallback: [], apply: (d) => { db.npcs = d || []; } },

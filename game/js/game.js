@@ -2814,9 +2814,16 @@
     visibleDwellTimers.add(dwell);
     return dwell;
   }
+  // Cycle 489 (user feedback): parenthetical readings in toasts
+  // (雪(ゆき)) render as yomigana ruby. Escape first, then convert
+  // only the kanji(kana) pattern, so user text stays inert.
+  const toastHtml = (msg) => String(msg == null ? '' : msg)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/([おご]?[一-龯㐀-䶿々ヶ][一-龯㐀-䶿々ヶぁ-んァ-ヶー]*?)[(（]([ぁ-んァ-ヶー]+)[)）]/g,
+      '<ruby>$1<rt>$2</rt></ruby>');
   const toastQueue = createToastQueue({
     show: (msg) => {
-      toastBanner.textContent = msg;
+      toastBanner.innerHTML = toastHtml(msg);
       toastBanner.classList.remove('hidden');
     },
     hide: () => toastBanner.classList.add('hidden')
