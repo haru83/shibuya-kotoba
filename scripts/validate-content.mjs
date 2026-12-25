@@ -4577,7 +4577,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 {
   const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
   const block = props.match(/const PED_CHAT_LINES = \[([\s\S]*?)\n  \];/);
-  const rows = block ? [...block[1].matchAll(/\{ id: '([^']+)', jp: '([^']+)', ko: '([^']+)'([^}]*)\}/g)]
+  const rows = block ? [...block[1].matchAll(/\{ id: '([^']+)', jp: '([^']+)', (?:pronunciation: '[^']+', )?ko: '([^']+)'([^}]*)\}/g)]
     .map((m) => ({ id: m[1], jp: m[2], ko: m[3], rest: m[4] })) : [];
   if (rows.length !== 52) fatal.push(`shibuya-props.js: cycle 180 ped chat pool ${rows.length} != 52`);
   if (new Set(rows.map((r) => r.id)).size !== rows.length) {
@@ -10448,6 +10448,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!interior.includes(token)) fatal.push(`interior-system.js: cycle 456 village shop interior missing: ${token}`);
   }
   console.log('cycle 456 village shop interior checked');
+}
+
+// Cycle 457: voice/yomigana audit (authored pronunciation everywhere).
+{
+  const props = readFileSync(join(root, 'game', 'js', 'shibuya-props.js'), 'utf8');
+  if (!props.includes('line.pronunciation && Study && Study.buildRubyHtml')) {
+    fatal.push('shibuya-props.js: cycle 457 authored-pronunciation bubble missing');
+  }
+  console.log('cycle 457 voice/yomigana audit checked');
 }
 
 // Cycle 393: regular-customer level-up + purification tier VFX.

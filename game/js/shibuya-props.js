@@ -58,72 +58,72 @@
   let activeBubbles = []; // { el, target, offsetY, timer, textKey }
 
   const PED_BUMP_LINES = [
-    { id: 'bump_01', jp: 'あっ、すみません！', ko: '앗, 죄송해요!', audio: 'assets/audio/ped/bump_01.mp3' },
-    { id: 'bump_02', jp: 'おっと、危ない！', ko: '어이쿠, 조심!', audio: 'assets/audio/ped/bump_02.mp3' },
-    { id: 'bump_03', jp: 'ごめんなさい、急いでて！', ko: '죄송해요, 급하게 가느라!', audio: 'assets/audio/ped/bump_03.mp3' },
-    { id: 'bump_04', jp: 'わっ、びっくりした〜！', ko: '와, 깜짝 놀랐어요~!', audio: 'assets/audio/ped/bump_04.mp3' },
-    { id: 'bump_05', jp: '失礼しました！', ko: '실례했습니다!', audio: 'assets/audio/ped/bump_05.mp3' },
-    { id: 'bump_06', jp: '大丈夫ですか？', ko: '괜찮으세요?', audio: 'assets/audio/ped/bump_06.mp3' },
-    { id: 'bump_07', jp: 'あ、ぶつかっちゃった！', ko: '어, 부딪혀 버렸네요!', audio: 'assets/audio/ped/bump_07.mp3' },
-    { id: 'bump_08', jp: 'すみません、通りますね！', ko: '잠시 지나갈게요!', audio: 'assets/audio/ped/bump_08.mp3' }
+    { id: 'bump_01', jp: 'あっ、すみません！', pronunciation: 'あっ、すみません！', ko: '앗, 죄송해요!', audio: 'assets/audio/ped/bump_01.mp3' },
+    { id: 'bump_02', jp: 'おっと、危ない！', pronunciation: 'おっと、あぶない！', ko: '어이쿠, 조심!', audio: 'assets/audio/ped/bump_02.mp3' },
+    { id: 'bump_03', jp: 'ごめんなさい、急いでて！', pronunciation: 'ごめんなさい、いそいでて！', ko: '죄송해요, 급하게 가느라!', audio: 'assets/audio/ped/bump_03.mp3' },
+    { id: 'bump_04', jp: 'わっ、びっくりした〜！', pronunciation: 'わっ、びっくりした〜！', ko: '와, 깜짝 놀랐어요~!', audio: 'assets/audio/ped/bump_04.mp3' },
+    { id: 'bump_05', jp: '失礼しました！', pronunciation: 'しつれいしました！', ko: '실례했습니다!', audio: 'assets/audio/ped/bump_05.mp3' },
+    { id: 'bump_06', jp: '大丈夫ですか？', pronunciation: 'だいじょうぶですか？', ko: '괜찮으세요?', audio: 'assets/audio/ped/bump_06.mp3' },
+    { id: 'bump_07', jp: 'あ、ぶつかっちゃった！', pronunciation: 'あ、ぶつかっちゃった！', ko: '어, 부딪혀 버렸네요!', audio: 'assets/audio/ped/bump_07.mp3' },
+    { id: 'bump_08', jp: 'すみません、通りますね！', pronunciation: 'すみません、とおりますね！', ko: '잠시 지나갈게요!', audio: 'assets/audio/ped/bump_08.mp3' }
   ];
 
   const PED_CHAT_LINES = [
-    { id: 'chat_01', jp: 'かわいいワンちゃんですね！', ko: '강아지가 정말 귀엽네요!', audio: 'assets/audio/ped/chat_01.mp3' },
-    { id: 'chat_02', jp: '今日の渋谷、いい天気だね！', ko: '오늘 시부야 날씨 진짜 좋다!', audio: 'assets/audio/ped/chat_02.mp3', when: { weathers: ['clear'] } },
-    { id: 'chat_03', jp: '桜がきれいに咲いてるよ〜', ko: '벚꽃이 예쁘게 피었네~', audio: 'assets/audio/ped/chat_03.mp3', when: { seasons: ['spring'] } },
-    { id: 'chat_04', jp: 'ハチ公前で待ち合わせなんだ', ko: '하치코 앞에서 약속이 있어', audio: 'assets/audio/ped/chat_04.mp3' },
-    { id: 'chat_05', jp: '109で春服セールやってるって！', ko: '109에서 봄옷 세일 중이래!', audio: 'assets/audio/ped/chat_05.mp3', when: { seasons: ['spring'] } },
-    { id: 'chat_06', jp: 'お腹すいた…ラーメン食べようかな', ko: '배고파… 라멘 먹을까?', audio: 'assets/audio/ped/chat_06.mp3' },
-    { id: 'chat_07', jp: 'スクランブル交差点、やっぱり広いね', ko: '스크램블 교차로 역시 넓다', audio: 'assets/audio/ped/chat_07.mp3' },
-    { id: 'chat_08', jp: 'センター街のカフェ、新作出たよ！', ko: '센터가이 카페에 신메뉴 나왔대!', audio: 'assets/audio/ped/chat_08.mp3' },
-    { id: 'chat_09', jp: 'ヒカリエの展望台、景色いいよね', ko: '히카리에 전망대 경치 좋지', audio: 'assets/audio/ped/chat_09.mp3' },
-    { id: 'chat_10', jp: 'あ、スズメが飛んでる！', ko: '어, 참새가 날아가고 있어!', audio: 'assets/audio/ped/chat_10.mp3' },
-    { id: 'chat_11', jp: 'さっき路地で猫ちゃん見たよ♪', ko: '아까 골목에서 고양이 봤어♪', audio: 'assets/audio/ped/chat_11.mp3' },
-    { id: 'chat_12', jp: '日本語の勉強、がんばってね！', ko: '일본어 공부 파이팅이에요!', audio: 'assets/audio/ped/chat_12.mp3' },
-    { id: 'chat_13', jp: 'お散歩日和だね〜', ko: '산책하기 딱 좋은 날이네~', audio: 'assets/audio/ped/chat_13.mp3', when: { modes: ['day', 'sunset'], weathers: ['clear'] } },
-    { id: 'chat_14', jp: '道玄坂のほう、美味しそうなお店多いよ', ko: '도겐자카 쪽에 맛집이 많아', audio: 'assets/audio/ped/chat_14.mp3' },
-    { id: 'chat_15', jp: '自販機で冷たいお茶買おうっと', ko: '자판기에서 시원한 차 뽑아 마셔야지', audio: 'assets/audio/ped/chat_15.mp3', when: { seasons: ['spring', 'summer', 'autumn'] } },
-    { id: 'chat_16', jp: '代々木公園のほう、緑がいっぱいだよ', ko: '요요기 공원 쪽은 숲이 우거져 있어', audio: 'assets/audio/ped/chat_16.mp3', when: { seasons: ['spring', 'summer'] } },
-    { id: 'chat_17', jp: 'ベンチでちょっと休憩しようかな', ko: '벤치에서 잠깐 쉴까?', audio: 'assets/audio/ped/chat_17.mp3' },
-    { id: 'chat_18', jp: 'QFRONTの画面、大きいね！', ko: 'QFRONT 전광판 엄청 크다!', audio: 'assets/audio/ped/chat_18.mp3' },
-    { id: 'chat_19', jp: '映画館で新作アニメやってるよ！', ko: '영화관에서 신작 애니 상영 중이래!', audio: 'assets/audio/ped/chat_19.mp3' },
-    { id: 'chat_20', jp: '西武デパートでプレゼント探してるの', ko: '세이부 백화점에서 선물 찾는 중이야', audio: 'assets/audio/ped/chat_20.mp3' },
-    { id: 'chat_21', jp: '山手線、もうすぐ来るかな？', ko: '야마노테선 곧 오려나?', audio: 'assets/audio/ped/chat_21.mp3' },
-    { id: 'chat_22', jp: 'こんにちは！いい一日を！', ko: '안녕하세요! 좋은 하루 보내세요!', audio: 'assets/audio/ped/chat_22.mp3', when: { modes: ['day', 'sunset'] } },
-    { id: 'chat_23', jp: 'ワンちゃん、しっぽ振ってる〜！', ko: '강아지가 꼬리를 흔들고 있네~!', audio: 'assets/audio/ped/chat_23.mp3' },
-    { id: 'chat_24', jp: '抹茶ラテが飲みたくなってきた', ko: '말차 라떼가 마시고 싶어졌어', audio: 'assets/audio/ped/chat_24.mp3' },
-    { id: 'chat_25', jp: 'あのお店、いつも人気だよね', ko: '저 가게는 늘 인기가 많더라', audio: 'assets/audio/ped/chat_25.mp3' },
-    { id: 'chat_26', jp: '渋谷って歩いてるだけで楽しい！', ko: '시부야는 걷기만 해도 즐거워!', audio: 'assets/audio/ped/chat_26.mp3' },
-    { id: 'chat_27', jp: '今日はちょっと風が気持ちいいね', ko: '오늘은 바람이 참 기분 좋네', audio: 'assets/audio/ped/chat_27.mp3', when: { weathers: ['clear'] } },
-    { id: 'chat_28', jp: '漫画道場、すごい品揃えらしいよ', ko: '만화 도장에 책이 엄청 많다더라', audio: 'assets/audio/ped/chat_28.mp3' },
-    { id: 'chat_29', jp: 'ハトがのんびり歩いてるね', ko: '비둘기가 느긋하게 걷고 있네', audio: 'assets/audio/ped/chat_29.mp3' },
-    { id: 'chat_30', jp: '桜の花びら、ひらひら舞ってる〜', ko: '벚꽃잎이 팔랑팔랑 흩날리네~', audio: 'assets/audio/ped/chat_30.mp3', when: { seasons: ['spring'], weathers: ['clear'] } },
-    { id: 'chat_31', jp: '写真撮るなら交差点の角がいいよ！', ko: '사진 찍으려면 교차로 모퉁이가 좋아!', audio: 'assets/audio/ped/chat_31.mp3' },
-    { id: 'chat_32', jp: 'お疲れさまです！', ko: '수고 많으세요!', audio: 'assets/audio/ped/chat_32.mp3' },
-    { id: 'chat_33', jp: 'タピオカとクレープ、どっちにしよう', ko: '버블티랑 크레페 중 뭘 먹을까', audio: 'assets/audio/ped/chat_33.mp3' },
-    { id: 'chat_34', jp: '薬局でリップ買っていかなきゃ', ko: '약국에서 립밤 사 가야지', audio: 'assets/audio/ped/chat_34.mp3' },
-    { id: 'chat_35', jp: 'お買い物、たくさん歩いたな〜', ko: '쇼핑하느라 많이 걸었네~', audio: 'assets/audio/ped/chat_35.mp3' },
-    { id: 'chat_36', jp: '夜の渋谷もネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!', audio: 'assets/audio/ped/chat_36.mp3', when: { modes: ['sunset', 'night'] } },
+    { id: 'chat_01', jp: 'かわいいワンちゃんですね！', pronunciation: 'かわいいワンちゃんですね！', ko: '강아지가 정말 귀엽네요!', audio: 'assets/audio/ped/chat_01.mp3' },
+    { id: 'chat_02', jp: '今日の渋谷、いい天気だね！', pronunciation: 'きょうのしぶや、いいてんきだね！', ko: '오늘 시부야 날씨 진짜 좋다!', audio: 'assets/audio/ped/chat_02.mp3', when: { weathers: ['clear'] } },
+    { id: 'chat_03', jp: '桜がきれいに咲いてるよ〜', pronunciation: 'さくらがきれいにさいてるよ〜', ko: '벚꽃이 예쁘게 피었네~', audio: 'assets/audio/ped/chat_03.mp3', when: { seasons: ['spring'] } },
+    { id: 'chat_04', jp: 'ハチ公前で待ち合わせなんだ', pronunciation: 'ハチこうまえでまちあわせなんだ', ko: '하치코 앞에서 약속이 있어', audio: 'assets/audio/ped/chat_04.mp3' },
+    { id: 'chat_05', jp: '109で春服セールやってるって！', pronunciation: '109ではるふくセールやってるって！', ko: '109에서 봄옷 세일 중이래!', audio: 'assets/audio/ped/chat_05.mp3', when: { seasons: ['spring'] } },
+    { id: 'chat_06', jp: 'お腹すいた…ラーメン食べようかな', pronunciation: 'おなかすいた…ラーメンたべようかな', ko: '배고파… 라멘 먹을까?', audio: 'assets/audio/ped/chat_06.mp3' },
+    { id: 'chat_07', jp: 'スクランブル交差点、やっぱり広いね', pronunciation: 'スクランブルこうさてん、やっぱりひろいね', ko: '스크램블 교차로 역시 넓다', audio: 'assets/audio/ped/chat_07.mp3' },
+    { id: 'chat_08', jp: 'センター街のカフェ、新作出たよ！', pronunciation: 'センターがいのカフェ、しんさくでたよ！', ko: '센터가이 카페에 신메뉴 나왔대!', audio: 'assets/audio/ped/chat_08.mp3' },
+    { id: 'chat_09', jp: 'ヒカリエの展望台、景色いいよね', pronunciation: 'ヒカリエのてんぼうだい、けしきいいよね', ko: '히카리에 전망대 경치 좋지', audio: 'assets/audio/ped/chat_09.mp3' },
+    { id: 'chat_10', jp: 'あ、スズメが飛んでる！', pronunciation: 'あ、スズメがとんでる！', ko: '어, 참새가 날아가고 있어!', audio: 'assets/audio/ped/chat_10.mp3' },
+    { id: 'chat_11', jp: 'さっき路地で猫ちゃん見たよ♪', pronunciation: 'さっきろじでねこちゃんみたよ♪', ko: '아까 골목에서 고양이 봤어♪', audio: 'assets/audio/ped/chat_11.mp3' },
+    { id: 'chat_12', jp: '日本語の勉強、がんばってね！', pronunciation: 'にほんごのべんきょう、がんばってね！', ko: '일본어 공부 파이팅이에요!', audio: 'assets/audio/ped/chat_12.mp3' },
+    { id: 'chat_13', jp: 'お散歩日和だね〜', pronunciation: 'おさんぽびよりだね〜', ko: '산책하기 딱 좋은 날이네~', audio: 'assets/audio/ped/chat_13.mp3', when: { modes: ['day', 'sunset'], weathers: ['clear'] } },
+    { id: 'chat_14', jp: '道玄坂のほう、美味しそうなお店多いよ', pronunciation: 'どうげんざかのほう、おいしそうなおみせおおいよ', ko: '도겐자카 쪽에 맛집이 많아', audio: 'assets/audio/ped/chat_14.mp3' },
+    { id: 'chat_15', jp: '自販機で冷たいお茶買おうっと', pronunciation: 'じはんきでつめたいおちゃかおうっと', ko: '자판기에서 시원한 차 뽑아 마셔야지', audio: 'assets/audio/ped/chat_15.mp3', when: { seasons: ['spring', 'summer', 'autumn'] } },
+    { id: 'chat_16', jp: '代々木公園のほう、緑がいっぱいだよ', pronunciation: 'よよぎこうえんのほう、みどりがいっぱいだよ', ko: '요요기 공원 쪽은 숲이 우거져 있어', audio: 'assets/audio/ped/chat_16.mp3', when: { seasons: ['spring', 'summer'] } },
+    { id: 'chat_17', jp: 'ベンチでちょっと休憩しようかな', pronunciation: 'ベンチでちょっときゅうけいしようかな', ko: '벤치에서 잠깐 쉴까?', audio: 'assets/audio/ped/chat_17.mp3' },
+    { id: 'chat_18', jp: 'QFRONTの画面、大きいね！', pronunciation: 'QFRONTのがめん、おおきいね！', ko: 'QFRONT 전광판 엄청 크다!', audio: 'assets/audio/ped/chat_18.mp3' },
+    { id: 'chat_19', jp: '映画館で新作アニメやってるよ！', pronunciation: 'えいがかんでしんさくアニメやってるよ！', ko: '영화관에서 신작 애니 상영 중이래!', audio: 'assets/audio/ped/chat_19.mp3' },
+    { id: 'chat_20', jp: '西武デパートでプレゼント探してるの', pronunciation: 'せいぶデパートでプレゼントさがしてるの', ko: '세이부 백화점에서 선물 찾는 중이야', audio: 'assets/audio/ped/chat_20.mp3' },
+    { id: 'chat_21', jp: '山手線、もうすぐ来るかな？', pronunciation: 'やまのてせん、もうすぐくるかな？', ko: '야마노테선 곧 오려나?', audio: 'assets/audio/ped/chat_21.mp3' },
+    { id: 'chat_22', jp: 'こんにちは！いい一日を！', pronunciation: 'こんにちは！いいいちにちを！', ko: '안녕하세요! 좋은 하루 보내세요!', audio: 'assets/audio/ped/chat_22.mp3', when: { modes: ['day', 'sunset'] } },
+    { id: 'chat_23', jp: 'ワンちゃん、しっぽ振ってる〜！', pronunciation: 'ワンちゃん、しっぽふってる〜！', ko: '강아지가 꼬리를 흔들고 있네~!', audio: 'assets/audio/ped/chat_23.mp3' },
+    { id: 'chat_24', jp: '抹茶ラテが飲みたくなってきた', pronunciation: 'まっちゃラテがのみたくなってきた', ko: '말차 라떼가 마시고 싶어졌어', audio: 'assets/audio/ped/chat_24.mp3' },
+    { id: 'chat_25', jp: 'あのお店、いつも人気だよね', pronunciation: 'あのおみせ、いつもにんきだよね', ko: '저 가게는 늘 인기가 많더라', audio: 'assets/audio/ped/chat_25.mp3' },
+    { id: 'chat_26', jp: '渋谷って歩いてるだけで楽しい！', pronunciation: 'しぶやってあるいてるだけでたのしい！', ko: '시부야는 걷기만 해도 즐거워!', audio: 'assets/audio/ped/chat_26.mp3' },
+    { id: 'chat_27', jp: '今日はちょっと風が気持ちいいね', pronunciation: 'きょうはちょっとかぜがきもちいいね', ko: '오늘은 바람이 참 기분 좋네', audio: 'assets/audio/ped/chat_27.mp3', when: { weathers: ['clear'] } },
+    { id: 'chat_28', jp: '漫画道場、すごい品揃えらしいよ', pronunciation: 'まんがどうじょう、すごいしなぞろえらしいよ', ko: '만화 도장에 책이 엄청 많다더라', audio: 'assets/audio/ped/chat_28.mp3' },
+    { id: 'chat_29', jp: 'ハトがのんびり歩いてるね', pronunciation: 'ハトがのんびりあるいてるね', ko: '비둘기가 느긋하게 걷고 있네', audio: 'assets/audio/ped/chat_29.mp3' },
+    { id: 'chat_30', jp: '桜の花びら、ひらひら舞ってる〜', pronunciation: 'さくらのはなびら、ひらひらまってる〜', ko: '벚꽃잎이 팔랑팔랑 흩날리네~', audio: 'assets/audio/ped/chat_30.mp3', when: { seasons: ['spring'], weathers: ['clear'] } },
+    { id: 'chat_31', jp: '写真撮るなら交差点の角がいいよ！', pronunciation: 'しゃしんとるならこうさてんのかどがいいよ！', ko: '사진 찍으려면 교차로 모퉁이가 좋아!', audio: 'assets/audio/ped/chat_31.mp3' },
+    { id: 'chat_32', jp: 'お疲れさまです！', pronunciation: 'おつかれさまです！', ko: '수고 많으세요!', audio: 'assets/audio/ped/chat_32.mp3' },
+    { id: 'chat_33', jp: 'タピオカとクレープ、どっちにしよう', pronunciation: 'タピオカとクレープ、どっちにしよう', ko: '버블티랑 크레페 중 뭘 먹을까', audio: 'assets/audio/ped/chat_33.mp3' },
+    { id: 'chat_34', jp: '薬局でリップ買っていかなきゃ', pronunciation: 'やっきょくでリップかっていかなきゃ', ko: '약국에서 립밤 사 가야지', audio: 'assets/audio/ped/chat_34.mp3' },
+    { id: 'chat_35', jp: 'お買い物、たくさん歩いたな〜', pronunciation: 'おかいもの、たくさんあるいたな〜', ko: '쇼핑하느라 많이 걸었네~', audio: 'assets/audio/ped/chat_35.mp3' },
+    { id: 'chat_36', jp: '夜の渋谷もネオンがきれいだよ！', pronunciation: 'よるのしぶやもネオンがきれいだよ！', ko: '밤의 시부야도 네온이 예뻐요!', audio: 'assets/audio/ped/chat_36.mp3', when: { modes: ['sunset', 'night'] } },
     // Cycle 180: context lines (season/weather/time). Recorded MP3s
     // live under assets/audio/ped/chat_37..52.mp3 (generated via
     // scripts/generate_ped_voices.mjs).
-    { id: 'chat_37', jp: '寒いね！コート着てきてよかった', ko: '춥다! 코트 입고 오길 잘했어', audio: 'assets/audio/ped/chat_37.mp3', when: { seasons: ['winter'] } },
-    { id: 'chat_38', jp: '温かい飲み物が恋しい季節だね', ko: '따뜻한 음료가 그리운 계절이네', audio: 'assets/audio/ped/chat_38.mp3', when: { seasons: ['winter'] } },
-    { id: 'chat_39', jp: 'イルミネーションがきれいだね', ko: '일루미네이션이 예쁘네', audio: 'assets/audio/ped/chat_39.mp3', when: { seasons: ['winter'], modes: ['sunset', 'night'] } },
-    { id: 'chat_40', jp: 'メリークリスマス！素敵な一日を！', ko: '메리 크리스마스! 멋진 하루 보내세요!', audio: 'assets/audio/ped/chat_40.mp3', when: { christmasWeek: true } },
-    { id: 'chat_41', jp: '暑いね〜、アイス食べたいな', ko: '덥다~, 아이스크림 먹고 싶네', audio: 'assets/audio/ped/chat_41.mp3', when: { seasons: ['summer'] } },
-    { id: 'chat_42', jp: '夏祭りの季節だね、楽しみ！', ko: '여름 축제 시즌이네, 기대돼!', audio: 'assets/audio/ped/chat_42.mp3', when: { seasons: ['summer'] } },
-    { id: 'chat_43', jp: '紅葉がきれいな季節だね', ko: '단풍이 예쁜 계절이네', audio: 'assets/audio/ped/chat_43.mp3', when: { seasons: ['autumn'] } },
-    { id: 'chat_44', jp: '秋の風が気持ちいいね', ko: '가을바람이 기분 좋네', audio: 'assets/audio/ped/chat_44.mp3', when: { seasons: ['autumn'], weathers: ['clear'] } },
-    { id: 'chat_45', jp: '雨だね、傘持ってきてよかった', ko: '비 오네, 우산 챙겨 오길 잘했어', audio: 'assets/audio/ped/chat_45.mp3', when: { weathers: ['rain'] } },
-    { id: 'chat_46', jp: '雨の渋谷も雰囲気あるよね', ko: '비 오는 시부야도 분위기 있지', audio: 'assets/audio/ped/chat_46.mp3', when: { weathers: ['rain'] } },
-    { id: 'chat_47', jp: '雪だ！真っ白できれいだね', ko: '눈이다! 새하얗고 예쁘네', audio: 'assets/audio/ped/chat_47.mp3', when: { weathers: ['snow'] } },
-    { id: 'chat_48', jp: '雪で滑るから足元に気をつけて', ko: '눈 때문에 미끄러우니 발밑 조심해', audio: 'assets/audio/ped/chat_48.mp3', when: { weathers: ['snow'] } },
-    { id: 'chat_49', jp: 'こんばんは！夜の散歩ですか？', ko: '안녕하세요! 밤 산책 중이세요?', audio: 'assets/audio/ped/chat_49.mp3', when: { modes: ['night'] } },
-    { id: 'chat_50', jp: '夕焼けがきれいだね〜', ko: '노을이 예쁘네~', audio: 'assets/audio/ped/chat_50.mp3', when: { modes: ['sunset'], weathers: ['clear'] } },
-    { id: 'chat_51', jp: '星が見えるかな？', ko: '별이 보일까?', audio: 'assets/audio/ped/chat_51.mp3', when: { modes: ['night'], weathers: ['clear'] } },
-    { id: 'chat_52', jp: '今日もいい一日になりそう！', ko: '오늘도 좋은 하루가 될 것 같아!', audio: 'assets/audio/ped/chat_52.mp3', when: { modes: ['day'], weathers: ['clear'] } }
+    { id: 'chat_37', jp: '寒いね！コート着てきてよかった', pronunciation: 'さむいね！コートきてきてよかった', ko: '춥다! 코트 입고 오길 잘했어', audio: 'assets/audio/ped/chat_37.mp3', when: { seasons: ['winter'] } },
+    { id: 'chat_38', jp: '温かい飲み物が恋しい季節だね', pronunciation: 'あたたかいのみものがこいしいきせつだね', ko: '따뜻한 음료가 그리운 계절이네', audio: 'assets/audio/ped/chat_38.mp3', when: { seasons: ['winter'] } },
+    { id: 'chat_39', jp: 'イルミネーションがきれいだね', pronunciation: 'イルミネーションがきれいだね', ko: '일루미네이션이 예쁘네', audio: 'assets/audio/ped/chat_39.mp3', when: { seasons: ['winter'], modes: ['sunset', 'night'] } },
+    { id: 'chat_40', jp: 'メリークリスマス！素敵な一日を！', pronunciation: 'メリークリスマス！すてきないちにちを！', ko: '메리 크리스마스! 멋진 하루 보내세요!', audio: 'assets/audio/ped/chat_40.mp3', when: { christmasWeek: true } },
+    { id: 'chat_41', jp: '暑いね〜、アイス食べたいな', pronunciation: 'あついね〜、アイスたべたいな', ko: '덥다~, 아이스크림 먹고 싶네', audio: 'assets/audio/ped/chat_41.mp3', when: { seasons: ['summer'] } },
+    { id: 'chat_42', jp: '夏祭りの季節だね、楽しみ！', pronunciation: 'なつまつりのきせつだね、たのしみ！', ko: '여름 축제 시즌이네, 기대돼!', audio: 'assets/audio/ped/chat_42.mp3', when: { seasons: ['summer'] } },
+    { id: 'chat_43', jp: '紅葉がきれいな季節だね', pronunciation: 'こうようがきれいなきせつだね', ko: '단풍이 예쁜 계절이네', audio: 'assets/audio/ped/chat_43.mp3', when: { seasons: ['autumn'] } },
+    { id: 'chat_44', jp: '秋の風が気持ちいいね', pronunciation: 'あきのかぜがきもちいいね', ko: '가을바람이 기분 좋네', audio: 'assets/audio/ped/chat_44.mp3', when: { seasons: ['autumn'], weathers: ['clear'] } },
+    { id: 'chat_45', jp: '雨だね、傘持ってきてよかった', pronunciation: 'あめだね、かさもってきてよかった', ko: '비 오네, 우산 챙겨 오길 잘했어', audio: 'assets/audio/ped/chat_45.mp3', when: { weathers: ['rain'] } },
+    { id: 'chat_46', jp: '雨の渋谷も雰囲気あるよね', pronunciation: 'あめのしぶやもふんいきあるよね', ko: '비 오는 시부야도 분위기 있지', audio: 'assets/audio/ped/chat_46.mp3', when: { weathers: ['rain'] } },
+    { id: 'chat_47', jp: '雪だ！真っ白できれいだね', pronunciation: 'ゆきだ！まっしろできれいだね', ko: '눈이다! 새하얗고 예쁘네', audio: 'assets/audio/ped/chat_47.mp3', when: { weathers: ['snow'] } },
+    { id: 'chat_48', jp: '雪で滑るから足元に気をつけて', pronunciation: 'ゆきですべるからあしもとにきをつけて', ko: '눈 때문에 미끄러우니 발밑 조심해', audio: 'assets/audio/ped/chat_48.mp3', when: { weathers: ['snow'] } },
+    { id: 'chat_49', jp: 'こんばんは！夜の散歩ですか？', pronunciation: 'こんばんは！よるのさんぽですか？', ko: '안녕하세요! 밤 산책 중이세요?', audio: 'assets/audio/ped/chat_49.mp3', when: { modes: ['night'] } },
+    { id: 'chat_50', jp: '夕焼けがきれいだね〜', pronunciation: 'ゆうやけがきれいだね〜', ko: '노을이 예쁘네~', audio: 'assets/audio/ped/chat_50.mp3', when: { modes: ['sunset'], weathers: ['clear'] } },
+    { id: 'chat_51', jp: '星が見えるかな？', pronunciation: 'ほしがみえるかな？', ko: '별이 보일까?', audio: 'assets/audio/ped/chat_51.mp3', when: { modes: ['night'], weathers: ['clear'] } },
+    { id: 'chat_52', jp: '今日もいい一日になりそう！', pronunciation: 'きょうもいいいちにちになりそう！', ko: '오늘도 좋은 하루가 될 것 같아!', audio: 'assets/audio/ped/chat_52.mp3', when: { modes: ['day'], weathers: ['clear'] } }
   ];
 
   const CAT_LINES = [
@@ -133,9 +133,9 @@
     { jp: 'ふぁ〜あ…ねむいニャ', ko: '하암… 졸리다냥' },
     { jp: 'にゃん？（なでて？）', ko: '냥? (쓰다듬어 줄래?)' },
     { jp: 'しっぽゆらゆら〜', ko: '꼬리 살랑살랑~' },
-    { jp: 'ぽかぽか気持ちいいニャ', ko: '따끈따끈 기분 좋다냥' },
-    { jp: 'あ、ワンちゃん発見ニャ！', ko: '앗, 강아지 발견이다냥!' },
-    { jp: 'おやつ持ってるニャ？', ko: '간식 가지고 있냥?' },
+    { jp: 'ぽかぽか気持ちいいニャ', pronunciation: 'ぽかぽかきもちいいニャ', ko: '따끈따끈 기분 좋다냥' },
+    { jp: 'あ、ワンちゃん発見ニャ！', pronunciation: 'あ、ワンちゃんはっけんニャ！', ko: '앗, 강아지 발견이다냥!' },
+    { jp: 'おやつ持ってるニャ？', pronunciation: 'おやつもってるニャ？', ko: '간식 가지고 있냥?' },
     { jp: 'くるん♪', ko: '데구르르♪' }
   ];
 
@@ -1641,9 +1641,13 @@
     // Cycle 293: furigana on the sentence itself (engine index),
     // consistent with quest/pet dialogue surfaces.
     const Study = window.KotobaStudy;
-    const jpHtml = (Study && Study.annotateKanjiHtml)
-      ? Study.annotateKanjiHtml(line.jp, Study.profile.pitchAccentOn)
-      : line.jp;
+    // Cycle 457: authored pronunciation wins over the kanji index
+    // (index readings are context-bound and can disagree with voice).
+    const jpHtml = (line.pronunciation && Study && Study.buildRubyHtml)
+      ? Study.buildRubyHtml(line.jp, line.pronunciation, Study.profile.pitchAccentOn)
+      : (Study && Study.annotateKanjiHtml)
+        ? Study.annotateKanjiHtml(line.jp, Study.profile.pitchAccentOn)
+        : line.jp;
     if (hasAudio) {
       el.innerHTML = `
         <div class="ped-bubble-row">
