@@ -4484,7 +4484,15 @@
     }
     saveProfile();
     if (rewardYen) awardReward({ yen: rewardYen, xp: affinityLevel(e.pts || 0) * 5 });
-    return { ...getNpcAffinity(shopId), counted, healAvailable, leveledUp, rewardYen, gained: counted ? pts : 0 };
+    const result = { ...getNpcAffinity(shopId), counted, healAvailable, leveledUp, rewardYen, gained: counted ? pts : 0 };
+    // Cycle 394: one event covers every affinity path (talk, prop,
+    // menu, quest) so the level-up celebration cannot drift per caller.
+    if (leveledUp) {
+      try {
+        window.dispatchEvent(new CustomEvent('kotoba:affinity', { detail: { shopId, ...result } }));
+      } catch (err) { /* celebration is cosmetic */ }
+    }
+    return result;
   }
 
   // --- SHOP GUIDE READ MODEL (cycle 125) ---

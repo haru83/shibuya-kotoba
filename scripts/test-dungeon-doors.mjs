@@ -39,7 +39,7 @@ for (const d of D.listDungeons()) {
       x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     const seen = new Set();
     for (const door of doors) {
-      assert.ok(layout.grid[door.gy * 13 + door.gx], 'door on carved cell');
+      assert.ok(layout.grid[door.gy * layout.gridSize + door.gx], 'door on carved cell');
       assert.ok(!inRoom(door.gx, door.gy), 'door in corridor, not inside a room');
       assert.ok(door.axis === 'x' || door.axis === 'z', 'door axis set');
       assert.equal(door.open, 0, 'doors start closed');

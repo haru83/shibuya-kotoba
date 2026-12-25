@@ -2144,6 +2144,7 @@
 
       levelTestBody.querySelectorAll('.lt-opt').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (!quizOptionClickAllowed(stepOpenedAt, performance.now())) return;
           if (locked) return;
           locked = true;
           const oi = Number(btn.dataset.oi);
@@ -6926,6 +6927,13 @@
   // =========================================================================
   // 7. DUNGEON CHEST / ELEVATOR SEAL / DELIVERY QUIZ MODAL
   // =========================================================================
+  // Cycle 395 (user feedback): chest labels open this modal on
+  // pointerdown, so the same tap's pointerup/click landed on the
+  // freshly rendered option under the finger and auto-selected it.
+  // Ignore option clicks in the opening gesture window.
+  function quizOptionClickAllowed(openedAtMs, nowMs) {
+    return (Number(nowMs) || 0) - (Number(openedAtMs) || 0) >= 450;
+  }
   function openDungeonQuizModal(opts) {
     if (!encounterDialog || !Study) return;
     // Quiz pool uses deferred datasets; wait for them once instead of
@@ -6974,6 +6982,7 @@
 
     function renderStep() {
       const q = questions[step];
+      const stepOpenedAt = performance.now();
       encounterBody.innerHTML = `
         <div class="lt-progress-row">
           <span class="enc-badge">${Study.escapeHtml(q.category || '일본어 봉인')}</span>
@@ -7102,7 +7111,8 @@
     openVendingModal,
     openShopBoardModal,
     openShopDisplayModal,
-    openDungeonQuizModal
+    openDungeonQuizModal,
+    _quizOptionClickAllowed: quizOptionClickAllowed
   };
 
   // Boot async JSON data loader immediately

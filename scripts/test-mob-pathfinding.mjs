@@ -39,10 +39,10 @@ for (const dId of D.listDungeons().map((d) => d.id)) {
     const L = D.generateLayout(f, dId);
     if (!L) continue;
     const s = L.rooms[0], g = L.rooms[L.goalId];
-    const p = D.findPathCells(L.grid, 13, Math.round(s.cx), Math.round(s.cy),
+    const p = D.findPathCells(L.grid, L.gridSize, Math.round(s.cx), Math.round(s.cy),
       Math.round(g.cx), Math.round(g.cy));
     ok(Array.isArray(p), `${dId} ${f}F entrance->goal path`);
-    for (const [x, y] of p) ok(L.grid[y * 13 + x] === 1, `${dId} ${f}F path walkable`);
+    for (const [x, y] of p) ok(L.grid[y * L.gridSize + x] === 1, `${dId} ${f}F path walkable`);
   }
 }
 const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');

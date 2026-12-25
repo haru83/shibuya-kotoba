@@ -538,13 +538,13 @@ const okThemes = new Set();
 for (let f = 1; f <= 12; f++) {
   const L = Dng.generateLayout(f, 'okinawa');
   assert.ok(L && L.rooms.length >= 5, `Coral Cave ${f}F must have >= 5 rooms`);
-  const seen = new Set(['6,11']);
-  const q = [[6, 11]];
+  const seen = new Set(['9,16']);
+  const q = [[9, 16]];
   while (q.length) {
     const [x, y] = q.pop();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
-      if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+      if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
       seen.add(k); q.push([nx, ny]);
     }
   }
@@ -564,8 +564,8 @@ for (let f = 1; f <= 12; f++) {
   const via = Dng.spawnPosForFloor(f, { dungeonId: 'okinawa', viaElevator: true });
   if (f === 4 || f === 8 || f === 12) {
     assert.equal(via.room, 'elevator');
-    assert.equal(via.x, -8);
-    assert.equal(via.z, 8.6);
+    assert.equal(via.x, -13);
+    assert.equal(via.z, 13.6);
   }
 }
 assert.equal(okThemes.size, 12, `All 12 Coral Cave floors must have unique themes (got ${okThemes.size})`);
@@ -594,7 +594,7 @@ assert.ok(hasLantern, 'Coral Cave 1F spawns player-following lantern light');
 const infoOk12 = Dng.enterFloor(dngGroup, dngFx, 12, { dungeonId: 'okinawa', viaElevator: true });
 assert.equal(infoOk12.isBossFloor, true);
 assert.equal(infoOk12.spawnRoom, 'elevator');
-const updOk12 = Dng.update(0.016, 1.0, { x: -8, z: 8.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
+const updOk12 = Dng.update(0.016, 1.0, { x: -13, z: 13.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
 assert.ok(updOk12.boss && updOk12.boss.mobId === 'ryugu_coral_dragon', 'Coral Cave 12F spawns Ryugu Coral Dragon boss');
 
 // Learning tie-in: Coral Cave mob kill registers Japanese word in FSRS deck

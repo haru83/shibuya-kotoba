@@ -521,13 +521,13 @@ const doThemes = new Set();
 for (let f = 1; f <= 15; f++) {
   const L = Dng.generateLayout(f, 'dotonbori');
   assert.ok(L && L.rooms.length >= 5, `Dotonbori ${f}F must have >= 5 rooms`);
-  const seen = new Set(['6,11']);
-  const q = [[6, 11]];
+  const seen = new Set(['9,16']);
+  const q = [[9, 16]];
   while (q.length) {
     const [x, y] = q.pop();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
-      if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+      if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
       seen.add(k); q.push([nx, ny]);
     }
   }
@@ -547,8 +547,8 @@ for (let f = 1; f <= 15; f++) {
   const via = Dng.spawnPosForFloor(f, { dungeonId: 'dotonbori', viaElevator: true });
   if (f % 5 === 0) {
     assert.equal(via.room, 'elevator');
-    assert.equal(via.x, -8);
-    assert.equal(via.z, 8.6);
+    assert.equal(via.x, -13);
+    assert.equal(via.z, 13.6);
   }
 }
 assert.equal(doThemes.size, 15, `All 15 Dotonbori floors must have unique themes (got ${doThemes.size})`);
@@ -576,7 +576,7 @@ assert.ok(hasLantern, 'Dotonbori 1F spawns player-following lantern light');
 const infoDo15 = Dng.enterFloor(dngGroup, dngFx, 15, { dungeonId: 'dotonbori', viaElevator: true });
 assert.equal(infoDo15.isBossFloor, true);
 assert.equal(infoDo15.spawnRoom, 'elevator');
-const updDo15 = Dng.update(0.016, 1.0, { x: -8, z: 8.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
+const updDo15 = Dng.update(0.016, 1.0, { x: -13, z: 13.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
 assert.ok(updDo15.boss && updDo15.boss.mobId === 'oodako_guardian', 'Dotonbori 15F spawns Giant Octopus Guardian boss');
 
 // Learning tie-in: Dotonbori mob kill registers Japanese word in FSRS deck

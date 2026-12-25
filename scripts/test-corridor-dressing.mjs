@@ -27,11 +27,11 @@ for (const d of D.listDungeons()) {
     const inRoom = (x, y) => layout.rooms.some((r) =>
       x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     for (const sp of spots) {
-      assert.ok(layout.grid[sp.gy * 13 + sp.gx], `${d.id} ${floor}F spot on carved cell`);
+      assert.ok(layout.grid[sp.gy * layout.gridSize + sp.gx], `${d.id} ${floor}F spot on carved cell`);
       assert.ok(!inRoom(sp.gx, sp.gy), `${d.id} ${floor}F spot outside rooms`);
       // Sconce must sit on a wall side, never in a room opening.
       const wdx = Math.sign(sp.wallX - sp.x), wdy = Math.sign(sp.wallZ - sp.z);
-      assert.ok(!layout.grid[(sp.gy + wdy) * 13 + (sp.gx + wdx)],
+      assert.ok(!layout.grid[(sp.gy + wdy) * layout.gridSize + (sp.gx + wdx)],
         `${d.id} ${floor}F sconce on wall side`);
       assert.ok(Math.abs(sp.wallX - sp.x) <= 0.741 && Math.abs(sp.wallZ - sp.z) <= 0.741,
         'sconce hugs its wall inside the corridor tile');

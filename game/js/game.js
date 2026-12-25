@@ -4025,6 +4025,29 @@
   function spawnRegularVfx(plan) { spawnMomentVfx(plan, 'regular-level'); }
   function spawnPurificationVfx(plan) { spawnMomentVfx(plan, 'purification-tier'); }
 
+  // Cycle 394: shop-representative affinity level-up VFX. Levels
+  // 1-4 (thresholds 5/15/30/50) were toast/sound only on every path
+  // (talk, regular prop, menu completion, quest). Heart pink that
+  // deepens per level; max Lv.4 '시부야 가족' gets gold + arrow rain.
+  function affinityVfxPlan(level) {
+    const lv = Math.floor(Number(level) || 0);
+    if (lv < 1 || lv > 4) return { show: false, level: lv, arrowRain: false };
+    const maxed = lv === 4;
+    return {
+      show: true, level: lv, maxed,
+      color: maxed ? '#e9b44c' : ['#ffb3c6', '#ff8fab', '#fb6f92'][lv - 1],
+      circleSize: 3.1 + lv * 0.35,
+      roseSize: 0.9 + lv * 0.13,
+      arrowRain: maxed
+    };
+  }
+  function spawnAffinityVfx(plan) { spawnMomentVfx(plan, 'affinity-level'); }
+  window.addEventListener('kotoba:affinity', (e) => {
+    const d = e && e.detail;
+    if (!d || !d.leveledUp) return;
+    spawnAffinityVfx(affinityVfxPlan(d.level));
+  });
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -7865,6 +7888,9 @@
   // the player while the other hand pinches.
   const pinch = { active: false, idA: null, idB: null, ax: 0, ay: 0, bx: 0, by: 0, startPinch: 0, startDist: 0, suppressId: null };
   function camDistRange() {
+    // Cycle 395: dungeon floors grew to 38m with 6-10m rooms; keep the
+    // camera far/high enough that walls stop filling the view.
+    if (state.mode === 'dungeon') return [18, 42];
     const def = getZoneDef(state.mode);
     if (def && def.camera && Array.isArray(def.camera.distRange)) {
       return def.camera.distRange;
@@ -12345,6 +12371,7 @@
     _elevatorUnlockVfxPlan: elevatorUnlockVfxPlan,
     _regularVfxPlan: regularVfxPlan,
     _purificationVfxPlan: purificationVfxPlan,
+    _affinityVfxPlan: affinityVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).

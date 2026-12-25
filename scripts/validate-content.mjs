@@ -7574,12 +7574,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 20; f++) {
       const L = D.generateLayout(f);
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: cycle 296 floor ${f} rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['6,11']); const q = [[6, 11]];
+      const seen = new Set(['9,16']); const q = [[9, 16]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
           const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
-          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
           seen.add(k); q.push([nx, ny]);
         }
       }
@@ -7608,13 +7608,13 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
   const zoneRegSrc = readFileSync(join(root, 'game', 'js', 'zone-registry.js'), 'utf8');
   if (!gameSrc.includes('bossFloor: !!info.isBossFloor')
-    || !zoneRegSrc.includes('pitch: 0.92') || !zoneRegSrc.includes('bossPitch: 0.8')) {
-    fatal.push('game.js/zone-registry.js: cycle 297 dungeon camera pitch regressed');
+    || !zoneRegSrc.includes('pitch: 0.78') || !zoneRegSrc.includes('bossPitch: 0.7')) {
+    fatal.push('game.js/zone-registry.js: cycle 395 dungeon camera pitch regressed');
   }
-  if (!zoneRegSrc.includes('fog: { near: 9, far: 29')
+  if (!zoneRegSrc.includes('fog: { near: 18, far: 55')
     || !gameSrc.includes('scene.fog.near = lgtPlan.fog.near')
     || !gameSrc.includes('scene.fog.far = lgtPlan.fog.far')) {
-    fatal.push('game.js/zone-registry.js: cycle 297 dungeon fog regressed');
+    fatal.push('game.js/zone-registry.js: cycle 395 dungeon fog regressed');
   }
   const savedWindow = globalThis.window;
   try {
@@ -7677,14 +7677,14 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 20; f++) {
       const normal = D.spawnPosForFloor(f);
       const via = D.spawnPosForFloor(f, { viaElevator: true });
-      if (normal.room !== 'entrance' || normal.x !== 0 || normal.z !== 9.2) {
+      if (normal.room !== 'entrance' || normal.x !== 0 || normal.z !== 15) {
         fatal.push(`dungeon: cycle 298 floor ${f} normal spawn regressed`);
       }
       if (f % 5 === 0) {
-        if (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6) {
+        if (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6) {
           fatal.push(`dungeon: cycle 298 floor ${f} elevator spawn regressed`);
         }
-      } else if (via.room !== 'entrance' || via.x !== 0 || via.z !== 9.2) {
+      } else if (via.room !== 'entrance' || via.x !== 0 || via.z !== 15) {
         fatal.push(`dungeon: cycle 298 non-elevator floor ${f} should fall back to entrance spawn`);
       }
     }
@@ -7795,10 +7795,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     }
     // Check dungeon cycle 297 invariants through the live table.
     const dng = Z.get('dungeon');
-    if (dng.camera.pitch !== 0.92 || dng.camera.bossPitch !== 0.8
-      || dng.camera.dist !== 13.6 || dng.camera.bossDist !== 16.2
-      || dng.lighting.fog.near !== 9 || dng.lighting.fog.far !== 29) {
-      fatal.push('zone-registry.js: dungeon camera/fog defaults drifted from cycle 297');
+    if (dng.camera.pitch !== 0.78 || dng.camera.bossPitch !== 0.7
+      || dng.camera.dist !== 25 || dng.camera.bossDist !== 28
+      || dng.lighting.fog.near !== 18 || dng.lighting.fog.far !== 55) {
+      fatal.push('zone-registry.js: dungeon camera/fog defaults drifted from cycle 395');
     }
     // Verify 1-call future zone registration (Harajuku contract).
     const hDef = Z.register({
@@ -8953,13 +8953,13 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 15; f++) {
       const L = D.generateLayout(f, 'fushimi');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: cycle 311 fushimi ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['6,11']);
-      const q = [[6, 11]];
+      const seen = new Set(['9,16']);
+      const q = [[9, 16]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
-          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
           seen.add(k); q.push([nx, ny]);
         }
       }
@@ -8969,7 +8969,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'fushimi');
       fuThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'fushimi', viaElevator: true });
-      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
         fatal.push(`dungeon: cycle 311 fushimi ${f}F elevator spawn invalid`);
       }
     }
@@ -9222,13 +9222,13 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 15; f++) {
       const L = D.generateLayout(f, 'dotonbori');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 4 dotonbori ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['6,11']);
-      const q = [[6, 11]];
+      const seen = new Set(['9,16']);
+      const q = [[9, 16]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
-          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
           seen.add(k); q.push([nx, ny]);
         }
       }
@@ -9238,7 +9238,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'dotonbori');
       doThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'dotonbori', viaElevator: true });
-      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+      if (f % 5 === 0 && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
         fatal.push(`dungeon: Phase 4 dotonbori ${f}F elevator spawn invalid`);
       }
     }
@@ -9567,13 +9567,13 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 12; f++) {
       const L = D.generateLayout(f, 'okinawa');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 5 okinawa ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['6,11']);
-      const q = [[6, 11]];
+      const seen = new Set(['9,16']);
+      const q = [[9, 16]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
-          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
           seen.add(k); q.push([nx, ny]);
         }
       }
@@ -9583,7 +9583,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'okinawa');
       okThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'okinawa', viaElevator: true });
-      if ((f === 4 || f === 8 || f === 12) && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+      if ((f === 4 || f === 8 || f === 12) && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
         fatal.push(`dungeon: Phase 5 okinawa ${f}F elevator spawn invalid`);
       }
     }
@@ -9940,13 +9940,13 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     for (let f = 1; f <= 15; f++) {
       const L = D.generateLayout(f, 'sapporo');
       if (!L || L.rooms.length < 5) { fatal.push(`dungeon: Phase 6 sapporo ${f}F rooms ${L && L.rooms.length}`); continue; }
-      const seen = new Set(['6,11']);
-      const q = [[6, 11]];
+      const seen = new Set(['9,16']);
+      const q = [[9, 16]];
       while (q.length) {
         const [x, y] = q.pop();
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
-          if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+          if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
           seen.add(k); q.push([nx, ny]);
         }
       }
@@ -9956,7 +9956,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       const th = D.themeForFloor(f, 'sapporo');
       spThemes.add([th.floor, th.wall, th.accent, th.pattern, th.wallH].join('/'));
       const via = D.spawnPosForFloor(f, { dungeonId: 'sapporo', viaElevator: true });
-      if ((f === 5 || f === 10 || f === 15) && (via.room !== 'elevator' || via.x !== -8 || via.z !== 8.6)) {
+      if ((f === 5 || f === 10 || f === 15) && (via.room !== 'elevator' || via.x !== -13 || via.z !== 13.6)) {
         fatal.push(`dungeon: Phase 6 sapporo ${f}F elevator spawn invalid`);
       }
     }
@@ -10413,6 +10413,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!game.includes(token)) fatal.push(`game.js: cycle 393 regular/purification VFX missing: ${token}`);
   }
   console.log('cycle 393 regular/purification VFX checked');
+  for (const token of ['affinityVfxPlan', "window.addEventListener('kotoba:affinity'"]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 394 affinity VFX missing: ${token}`);
+  }
+  console.log('cycle 394 affinity VFX checked');
+  {
+    const uiSrc395 = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+    for (const token of ['function quizOptionClickAllowed', 'quizOptionClickAllowed(stepOpenedAt, performance.now())']) {
+      if (!uiSrc395.includes(token)) fatal.push(`study-ui.js: cycle 395 chest tap guard missing: ${token}`);
+    }
+    const dngSrc395 = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+    for (const token of ['const GRID = 19;', 'gridSize: GRID']) {
+      if (!dngSrc395.includes(token)) fatal.push(`dungeon-system.js: cycle 395 expansion missing: ${token}`);
+    }
+    console.log('cycle 395 dungeon expansion + chest tap guard checked');
+  }
 }
 
 if (warn.length) {

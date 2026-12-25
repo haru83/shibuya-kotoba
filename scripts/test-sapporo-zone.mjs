@@ -566,13 +566,13 @@ const spThemes = new Set();
 for (let f = 1; f <= 15; f++) {
   const L = Dng.generateLayout(f, 'sapporo');
   assert.ok(L && L.rooms.length >= 5, `Ice Cave ${f}F must have >= 5 rooms`);
-  const seen = new Set(['6,11']);
-  const q = [[6, 11]];
+  const seen = new Set(['9,16']);
+  const q = [[9, 16]];
   while (q.length) {
     const [x, y] = q.pop();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx; const ny = y + dy; const k = `${nx},${ny}`;
-      if (nx < 0 || ny < 0 || nx >= 13 || ny >= 13 || seen.has(k) || !L.grid[ny * 13 + nx]) continue;
+      if (nx < 0 || ny < 0 || nx >= L.gridSize || ny >= L.gridSize || seen.has(k) || !L.grid[ny * L.gridSize + nx]) continue;
       seen.add(k); q.push([nx, ny]);
     }
   }
@@ -592,8 +592,8 @@ for (let f = 1; f <= 15; f++) {
   const via = Dng.spawnPosForFloor(f, { dungeonId: 'sapporo', viaElevator: true });
   if (f === 5 || f === 10 || f === 15) {
     assert.equal(via.room, 'elevator');
-    assert.equal(via.x, -8);
-    assert.equal(via.z, 8.6);
+    assert.equal(via.x, -13);
+    assert.equal(via.z, 13.6);
   }
 }
 assert.equal(spThemes.size, 15, `All 15 Ice Cave floors must have unique themes (got ${spThemes.size})`);
@@ -622,7 +622,7 @@ assert.ok(hasLantern, 'Ice Cave 1F spawns player-following lantern light');
 const infoSp15 = Dng.enterFloor(dngGroup, dngFx, 15, { dungeonId: 'sapporo', viaElevator: true });
 assert.equal(infoSp15.isBossFloor, true);
 assert.equal(infoSp15.spawnRoom, 'elevator');
-const updSp15 = Dng.update(0.016, 1.0, { x: -8, z: 8.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
+const updSp15 = Dng.update(0.016, 1.0, { x: -13, z: 13.6 }, null, () => ({ visible: true, x: 100, y: 100 }), {});
 assert.ok(updSp15.boss && updSp15.boss.mobId === 'yuki_kami_queen', 'Ice Cave 15F spawns Snow Goddess Queen boss');
 
 // Learning tie-in: Ice Cave mob kill registers Japanese word in FSRS deck
