@@ -672,7 +672,43 @@
       "status": "ok",
       "bytes": 54765,
       "updatedAt": "2026-12-25T08:46:42.468Z"
+    },
+    "ky_lesson_higashiyama_tanuki_t1.mp3": {
+      "id": "ky_lesson_higashiyama_tanuki_t1",
+      "kind": "lesson",
+      "lesson": "ky_lesson_higashiyama_tanuki",
+      "turn": 1,
+      "speaker": "너구리",
+      "voice": "Aoede",
+      "text": "ぽんぽこ。東山の坂道は石畳が自慢どすえ。",
+      "status": "ok",
+      "bytes": 61389,
+      "updatedAt": "2026-12-25T13:43:09.333676Z"
+    },
+    "ky_lesson_higashiyama_tanuki_t2.mp3": {
+      "id": "ky_lesson_higashiyama_tanuki_t2",
+      "kind": "lesson",
+      "lesson": "ky_lesson_higashiyama_tanuki",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "清水の舞台からの景色、楽しみだなあ。",
+      "status": "ok",
+      "bytes": 40365,
+      "updatedAt": "2026-12-25T13:43:09.333676Z"
+    },
+    "ky_lesson_higashiyama_tanuki_t3.mp3": {
+      "id": "ky_lesson_higashiyama_tanuki_t3",
+      "kind": "lesson",
+      "lesson": "ky_lesson_higashiyama_tanuki",
+      "turn": 3,
+      "speaker": "너구리",
+      "voice": "Aoede",
+      "text": "「坂道」は上り坂の道のことどす。転ばんように気をつけなはれ。",
+      "status": "ok",
+      "bytes": 67149,
+      "updatedAt": "2026-12-25T13:43:09.333676Z"
     }
   },
-  "updatedAt": "2026-12-25T08:46:42.468Z"
+  "updatedAt": "2026-12-25T13:43:09.333676Z"
 }

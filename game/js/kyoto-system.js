@@ -943,9 +943,65 @@
       ]
     }
 
+    ,
+    ky_lesson_higashiyama_tanuki: {
+      id: 'ky_lesson_higashiyama_tanuki',
+      completionKind: 'zoneLessons',
+      title: '몬스터 단어 대결: 히가시야마의 너구리',
+      category: 'monster',
+      level: 1,
+      audioFiles: [
+        'assets/audio/kyoto/ky_lesson_higashiyama_tanuki_t1.mp3',
+        'assets/audio/kyoto/ky_lesson_higashiyama_tanuki_t2.mp3',
+        'assets/audio/kyoto/ky_lesson_higashiyama_tanuki_t3.mp3'
+      ],
+      dialogue: [
+        {
+          speaker: '너구리',
+          text: 'ぽんぽこ。東山の坂道は石畳が自慢どすえ。',
+          pronunciation: 'ぽんぽこ。ひがしやまのさかみちはいしだたみがじまんどすえ。',
+          translation: '폰포코. 히가시야마 비탈길은 돌바닥이 자랑이랍니다.'
+        },
+        {
+          speaker: '여행객',
+          text: '清水の舞台からの景色、楽しみだなあ。',
+          pronunciation: 'きよみずのぶたいからのけしき、たのしみだなあ。',
+          translation: '기요미즈 무대에서 보는 경치, 기대된다.'
+        },
+        {
+          speaker: '너구리',
+          text: '「坂道」は上り坂の道のことどす。転ばんように気をつけなはれ。',
+          pronunciation: '「さかみち」はのぼりざかのみちのことどす。ころばんようにきをつけなはれ。',
+          translation: '「坂道」는 오르막길을 뜻해요. 넘어지지 않게 조심하세요.'
+        }
+      ],
+      grammarPoints: [
+        {
+          rule: '坂道 (さかみち)',
+          explanation: '「坂道」는 비탈진 길을 뜻하며, 산넨자카 같은 돌계단 골목에 어울리는 단어입니다.'
+        },
+        {
+          rule: '石畳 (いしだたみ)',
+          explanation: '「石畳」는 돌을 깔아 만든 길바닥으로, 교토 옛 거리의 상징입니다.'
+        }
+      ],
+      vocab: [
+        { word: '坂道', reading: 'さかみち', meaning: '비탈길, 오르막길' },
+        { word: '石畳', reading: 'いしだたみ', meaning: '돌바닥, 돌을 깐 길' },
+        { word: '景色', reading: 'けしき', meaning: '경치' }
+      ],
+      quiz: [
+        {
+          question: '너구리가 말한 비탈길을 뜻하는 단어는?',
+          options: ['坂道', '渡る', '温める', '乗る'],
+          answer: '坂道',
+          explanation: '「坂道(さかみち)」는 비탈진 길입니다.\n주요 단어\n・坂道(さかみち): 비탈길\n・石畳(いしだたみ): 돌바닥\n・景色(けしき): 경치'
+        }
+      ]
+    }
   };
 
-  // 15 Kyoto NPCs: 11 dedicated C-grade custom Kyoto lessons + 4 B-grade role-matched keigo lessons.
+  // 16 Kyoto NPCs (cycle 463: Higashiyama tanuki): 11 dedicated C-grade custom Kyoto lessons + 4 B-grade role-matched keigo lessons.
   // Every NPC role appears in its lesson's speaker list (cycle 292 coherence).
   const KYOTO_NPCS = [
     {
@@ -1144,6 +1200,19 @@
       customLesson: CUSTOM_LESSONS.ky_lesson_kitsune
     }
 ,
+    {
+      id: 'ky_higashiyama_tanuki',
+      grade: 'C',
+      name: '너구리',
+      role: '너구리',
+      titleKo: '히가시야마 몬스터 · 단어 대결',
+      x: 41.0, z: -34.0, yaw: 0,
+      outfit: 0x92400e, obiColor: 0xf8fafc, pantsColor: 0x451a03, hair: 0x78350f,
+      kimono: false, hat: null,
+      type: 'zone_custom',
+      refId: 'ky_lesson_higashiyama_tanuki',
+      customLesson: CUSTOM_LESSONS.ky_lesson_higashiyama_tanuki
+    },
     // Cycle 377: shonen-manga-motif quote NPCs (transformed lines, fictional characters)
     {
       id: 'ky_quote_boy_detective',

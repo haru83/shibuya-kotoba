@@ -290,7 +290,7 @@ for (const line of [...meta.pedLines, ...meta.bumpLines]) {
 // ---------------------------------------------------------------------------
 // 6. 15 NPCs & LESSON DATA VALIDITY (including Shinkansen quest + ruby + i18n)
 // ---------------------------------------------------------------------------
-assert.equal(meta.npcs.length, 17, `Expected 17 Kyoto NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
+assert.equal(meta.npcs.length, 18, `Expected 18 Kyoto NPCs (cycle 463 tanuki), got ${meta.npcs.length}`);
 const dedicatedNpcs = meta.npcs.filter((n) => n.grade === 'C');
 assert.ok(dedicatedNpcs.length >= 6, `Expected >= 6 dedicated NPC lessons, got ${dedicatedNpcs.length}`);
 
@@ -362,7 +362,7 @@ assert.equal(Ky.isActive(), true);
 
 const stats = Ky.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
-assert.equal(stats.npcCount, 17);
+assert.equal(stats.npcCount, 18);
 assert.equal(stats.pedCount, 23, 'Cycle 459: Higashiyama strollers (23 peds)');
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);

@@ -278,7 +278,7 @@ for (const q of villageQuotes) {
   assert.ok(!/[\u4e00-\u9fff]/.test(q.quoteReading), `quote ${q.id} reading is kana`);
 }
 const villages = [
-  ['harajuku', Hj, 12], ['asakusa', As, 13], ['kyoto', Ky, 17],
+  ['harajuku', Hj, 12], ['asakusa', As, 13], ['kyoto', Ky, 18],
   ['osaka', Os, 18], ['okinawa', Ok, 17], ['sapporo', Sp, 17]
 ];
 for (const [name, Z, npcTotal] of villages) {

@@ -8717,8 +8717,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const hjMeta = Hj.getMetadata();
     const asMeta = As.getMetadata();
 
-    if (meta.npcs.length !== 17) {
-      fatal.push(`kyoto-system.js: expected 17 NPCs (cycle 377 quote NPCs), got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 18) {
+      fatal.push(`kyoto-system.js: expected 18 NPCs (cycle 463 Higashiyama tanuki), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
     if (cCount < 6) {
@@ -8895,8 +8895,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (sq) {
       checkKyLessonAudio(sq, 'Shinkansen quest lesson');
     }
-    if (kyAudioTotal !== 59) {
-      fatal.push(`kyoto-system.js: expected 59 Kyoto voice lines (18 ped + 4 bump + 33 lesson turns + 4 Shinkansen turns), got ${kyAudioTotal}`);
+    if (kyAudioTotal !== 62) {
+      fatal.push(`kyoto-system.js: expected 62 Kyoto voice lines (18 ped + 4 bump + 36 lesson turns + 4 Shinkansen turns), got ${kyAudioTotal}`);
     }
     console.log(`kyoto voices: ${kyAudioLinked}/${kyAudioTotal} audio links checked (${kyAudioLinked - kyMissingFiles.length}/${kyAudioTotal} MP3s on disk)`);
   } catch (e) {
@@ -10502,6 +10502,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!osaka.includes(needle)) fatal.push(`osaka-system.js: cycle 462 missing ${needle}`);
   }
   console.log('cycle 462 osaka kuromon crab checked');
+}
+
+// Cycle 463: Kyoto Higashiyama tanuki monster NPC lesson.
+{
+  const kyoto = readFileSync(join(root, 'game', 'js', 'kyoto-system.js'), 'utf8');
+  for (const needle of ['ky_lesson_higashiyama_tanuki', 'ky_higashiyama_tanuki']) {
+    if (!kyoto.includes(needle)) fatal.push(`kyoto-system.js: cycle 463 missing ${needle}`);
+  }
+  console.log('cycle 463 kyoto higashiyama tanuki checked');
 }
 
 // Cycle 393: regular-customer level-up + purification tier VFX.
