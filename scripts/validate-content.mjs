@@ -10628,6 +10628,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 407 boss arena dressing checked');
 }
 
+// Cycle 408: wide (4m) dungeon corridors + paired wide doors.
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  for (const token of ['const carveWide = (x, y) => {',
+    'carveWide(x, y);',
+    'widthCells: 2',
+    'const w = door.widthCells || 1;']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 408 missing: ${token}`);
+  }
+  console.log('cycle 408 wide corridors checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

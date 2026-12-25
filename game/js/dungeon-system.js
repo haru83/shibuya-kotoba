@@ -1193,10 +1193,16 @@
     // perpendicular at corners, and hung on wall stubs narrower than
     // the frame. A door now needs a clean wall segment: exactly one
     // room neighbour (no corner), carved corridor straight through
-    // the opposite side, and solid wall on both span sides where the
-    // posts land. Contiguous candidates along one opening collapse
-    // to the middle one, and kept doors stay 3+ cells apart.
+    // the opposite side, and solid wall where the posts land.
+    // Cycle 408: corridors are two cells (4m) wide, so the normal
+    // opening is a pair of corridor cells sharing one wide door
+    // centred between them; a lone one-cell opening (junctions where
+    // the brush could not widen) keeps the old single door. Wider
+    // merged openings stay open archways rather than hanging a frame
+    // on a wall stub. Kept doors stay 3+ cells apart.
     const candidates = [];
+    const openingCell = (x, y, dx, dy) => carved(x, y) && !inRoom(x, y) &&
+      inRoom(x + dx, y + dy) && carved(x - dx, y - dy);
     for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
       if (!carved(x, y) || inRoom(x, y)) continue;
       const roomDirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
@@ -1204,10 +1210,20 @@
       if (roomDirs.length !== 1) continue;
       const [dx, dy] = roomDirs[0];
       if (!carved(x - dx, y - dy)) continue; // corridor must pass through
-      const span = dx !== 0 ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
-      if (span.some(([sx, sy]) => carved(x + sx, y + sy))) continue;
-      candidates.push({ gx: x, gy: y, x: cellCX(x), z: cellCX(y),
-        axis: dx !== 0 ? 'z' : 'x', open: 0 });
+      const span = dx !== 0 ? [0, 1] : [1, 0]; // positive span direction
+      const [sx, sy] = span;
+      const pair = openingCell(x + sx, y + sy, dx, dy);
+      const beforeSolid = !carved(x - sx, y - sy);
+      const afterSolid = !carved(x + sx * 2, y + sy * 2);
+      if (pair && beforeSolid && afterSolid) {
+        candidates.push({ gx: x, gy: y, widthCells: 2,
+          x: cellCX(x) + sx * TILE / 2, z: cellCX(y) + sy * TILE / 2,
+          axis: dx !== 0 ? 'z' : 'x', open: 0 });
+      } else if (!pair && beforeSolid && !carved(x + sx, y + sy)) {
+        candidates.push({ gx: x, gy: y, widthCells: 1,
+          x: cellCX(x), z: cellCX(y),
+          axis: dx !== 0 ? 'z' : 'x', open: 0 });
+      }
     }
     const doors = [];
     for (const c of candidates) {
@@ -1239,16 +1255,17 @@
       track(new THREE.BoxGeometry(0.22, 2.15, 0.3)), frameMat, doors.length * 3);
     doors.forEach((door, i) => {
       const rotY = door.axis === 'z' ? Math.PI / 2 : 0;
+      const w = door.widthCells || 1; // cycle 408: 4m openings, posts at the wall
       // Two posts + lintel (lintel reuses the post box, rotated flat).
       [[-1, 1.07, 0], [1, 1.07, 0]].forEach(([side, py], k) => {
         dummy.position.set(
-          door.x + (door.axis === 'x' ? side * 1.0 : 0), py,
-          door.z + (door.axis === 'z' ? side * 1.0 : 0));
+          door.x + (door.axis === 'x' ? side * 1.0 * w : 0), py,
+          door.z + (door.axis === 'z' ? side * 1.0 * w : 0));
         dummy.rotation.set(0, rotY, 0); dummy.scale.set(1, 1, 1);
         dummy.updateMatrix(); frames.setMatrixAt(i * 3 + k, dummy.matrix);
       });
       dummy.position.set(door.x, 2.2, door.z);
-      dummy.rotation.set(0, rotY, Math.PI / 2); dummy.scale.set(1, 1.05, 1);
+      dummy.rotation.set(0, rotY, Math.PI / 2); dummy.scale.set(1, 1.05 * w, 1);
       dummy.updateMatrix(); frames.setMatrixAt(i * 3 + 2, dummy.matrix);
     });
     frames.instanceMatrix.needsUpdate = true;
@@ -1262,15 +1279,16 @@
     const dummy = new THREE.Object3D();
     doorState.doors.forEach((door, i) => {
       const rotY = door.axis === 'z' ? Math.PI / 2 : 0;
+      const w = door.widthCells || 1;
       [-1, 1].forEach((side, k) => {
-        const slide = side * (0.48 + door.open * 0.82);
+        const slide = side * (0.48 + door.open * 0.82) * w;
         const px = door.x + (door.axis === 'x' ? slide : 0);
         const pz = door.z + (door.axis === 'z' ? slide : 0);
         dummy.position.set(px, 0.98, pz);
-        dummy.rotation.set(0, rotY, 0); dummy.scale.set(1, 1, 1);
+        dummy.rotation.set(0, rotY, 0); dummy.scale.set(w, 1, 1);
         dummy.updateMatrix(); doorState.panels.setMatrixAt(i * 2 + k, dummy.matrix);
         // Accent strip on the meeting edge of each panel.
-        const edge = side * (0.06 + door.open * 0.82);
+        const edge = side * (0.06 + door.open * 0.82) * w;
         dummy.position.set(
           door.x + (door.axis === 'x' ? edge : 0), 0.98,
           door.z + (door.axis === 'z' ? edge : 0));
@@ -1371,13 +1389,21 @@
       const grid = new Array(GRID * GRID).fill(0);
       const carve = (x, y) => { if (x >= 0 && y >= 0 && x < GRID && y < GRID) grid[cellKey(x, y)] = 1; };
       for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) carve(x, y);
+      // Cycle 408: rooms doubled twice (cycle 395/403) but corridors
+      // stayed one 2m cell wide, so travel between 12-20m rooms still
+      // squeezed through a slot the camera could not read. Carve each
+      // corridor leg with a 2x2 brush: 4m-wide corridors and 4m door
+      // openings (doorwayCells pairs them into one wide door).
+      const carveWide = (x, y) => {
+        carve(x, y); carve(x + 1, y); carve(x, y + 1); carve(x + 1, y + 1);
+      };
       for (const [a, b] of edges) {
         let x = Math.round(rooms[a].cx), y = Math.round(rooms[a].cy);
         const tx = Math.round(rooms[b].cx), ty = Math.round(rooms[b].cy);
         const horizFirst = rng() < 0.5;
-        const stepX = () => { while (x !== tx) { x += Math.sign(tx - x); carve(x, y); } };
-        const stepY = () => { while (y !== ty) { y += Math.sign(ty - y); carve(x, y); } };
-        carve(x, y);
+        const stepX = () => { while (x !== tx) { x += Math.sign(tx - x); carveWide(x, y); } };
+        const stepY = () => { while (y !== ty) { y += Math.sign(ty - y); carveWide(x, y); } };
+        carveWide(x, y);
         if (horizFirst) { stepX(); stepY(); } else { stepY(); stepX(); }
       }
       // Room graph depth from entrance; farthest room is the goal,
@@ -2993,7 +3019,7 @@
 
   // Instanced sconce bracket + glowing biome orb + floor rune: three
   // draw calls total however long the corridors are, no colliders (the
-  // 2m corridor stays fully walkable for player and mob pathfinding).
+  // 4m corridor stays fully walkable for player and mob pathfinding).
   function buildCorridorDressing(group, biome, grad, theme) {
     const spots = corridorDressingPlacements(layout);
     if (!spots.length) return 0;

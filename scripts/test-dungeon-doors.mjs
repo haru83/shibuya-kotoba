@@ -3,8 +3,11 @@
 // on every corridor cell touching a room overlapped along edges,
 // met perpendicular at corners and hung on narrow wall stubs. A
 // door now needs a clean wall segment (one room neighbour, corridor
-// straight through, solid span sides) and doors stay 3+ cells
-// apart; presentation only, no colliders.
+// straight through, solid wall where the posts land) and doors stay
+// 3+ cells apart; presentation only, no colliders.
+// Cycle 408: corridors widened to two cells (4m), so openings are
+// door pairs centred between two corridor cells with solid wall
+// beyond both posts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -50,18 +53,28 @@ for (const d of D.listDungeons()) {
       assert.ok(!seen.has(key), 'no duplicate door cell');
       seen.add(key);
       // Clean wall segment: exactly one room neighbour (no corner /
-      // perpendicular meeting), corridor through, solid span sides.
+      // perpendicular meeting), corridor through, solid wall beyond
+      // both posts. Wide doors span door.gx..gx+span (cycle 408).
+      assert.ok(door.widthCells === 1 || door.widthCells === 2, 'door width set');
       const roomDirs = [[1,0],[-1,0],[0,1],[0,-1]]
         .filter(([dx, dy]) => inRoom(door.gx + dx, door.gy + dy));
       assert.equal(roomDirs.length, 1, 'door has one room side');
       const [rdx, rdy] = roomDirs[0];
       assert.ok(layout.grid[(door.gy - rdy) * layout.gridSize + (door.gx - rdx)],
         'corridor passes through door');
-      const span = rdx !== 0 ? [[0,1],[0,-1]] : [[1,0],[-1,0]];
-      for (const [sx, sy] of span) {
-        const nx = door.gx + sx, ny = door.gy + sy;
+      const [sx, sy] = rdx !== 0 ? [0, 1] : [1, 0];
+      if (door.widthCells === 2) {
+        const px = door.gx + sx, py = door.gy + sy;
+        assert.ok(layout.grid[py * layout.gridSize + px] && !inRoom(px, py),
+          'wide door pair cell is corridor');
+        assert.ok(inRoom(px + rdx, py + rdy), 'wide door pair touches same room side');
+        assert.ok(layout.grid[(py - rdy) * layout.gridSize + (px - rdx)],
+          'corridor passes through wide door pair');
+      }
+      for (const off of [-1, door.widthCells]) {
+        const nx = door.gx + sx * off, ny = door.gy + sy * off;
         assert.ok(!(nx >= 0 && ny >= 0 && nx < layout.gridSize && ny < layout.gridSize
-          && layout.grid[ny * layout.gridSize + nx]), 'door span side is solid wall');
+          && layout.grid[ny * layout.gridSize + nx]), 'door post lands on solid wall');
       }
     }
     for (let i = 0; i < doors.length; i++) for (let j = i + 1; j < doors.length; j++) {
