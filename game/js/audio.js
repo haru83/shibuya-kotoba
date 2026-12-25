@@ -996,6 +996,33 @@
     [784, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*ITEM-CRAFTED-CORE-START*/
+  function itemCraftedPlan(grand) {
+    return grand
+      ? { stirs: 5, notes: 9, claps: 20, durationMs: 1500, grand: true }
+      : { stirs: 3, notes: 7, claps: 12, durationMs: 1150, grand: false };
+  }
+  /*ITEM-CRAFTED-CORE-END*/
+  // Cycle 427: workshop craft celebration. Mortar taps + bubbling
+  // arpeggio + crowd applause, grand for heavy recipes. No asset.
+  function itemCraftedSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = itemCraftedPlan(grand);
+    for (let i = 0; i < plan.stirs; i++) {
+      noiseBurst(i * 110, 900 + i * 160, 0.14, 55);
+      setTimeout(() => tone(523 + i * 65, 659 + i * 65, 0.14, 'sine', 0.1), i * 110);
+    }
+    const scale = [659, 784, 988, 1175, 1568, 1976, 2349, 3136, 3951];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 240 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 300 + (plan.durationMs - 420) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -1049,6 +1076,8 @@
     weaponForged: weaponForgedSound,
     _gearAcquiredPlan: gearAcquiredPlan,
     gearAcquired: gearAcquiredSound,
+    _itemCraftedPlan: itemCraftedPlan,
+    itemCrafted: itemCraftedSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

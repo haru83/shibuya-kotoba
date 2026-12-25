@@ -6856,7 +6856,7 @@
           b.addEventListener('click', () => {
             const Rpg = window.KotobaRpg;
             const res = Rpg.craftRecipe(b.dataset.rid);
-            if (res.ok) { Sound.levelUp(); toast(res.msg); }
+            if (res.ok) { toast(res.msg); } // cycle 427: success celebration queues for dialog close
             else { Sound.hit(); toast(res.msg); }
             if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
             render();

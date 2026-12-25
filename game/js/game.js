@@ -4651,6 +4651,71 @@
     }
     spawnGearAcquiredVfx(plan);
   });
+  /*ITEM-CRAFTED-VFX-CORE-START*/
+  function itemCraftedVfxPlan(detail) {
+    const d = detail || {};
+    const qty = Math.floor(Number(d.qty) || 0);
+    const mats = Math.floor(Number(d.materialCount) || 0);
+    if (!d.output || qty < 1 || mats < 1) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const grand = mats >= 5 || qty >= 3;
+    return {
+      show: true, output: d.output, qty, materialCount: mats, grand,
+      count: 1,
+      color: grand ? '#e9b44c' : '#ffa94d',
+      circleSize: grand ? 5.6 : 4.6,
+      roseSize: grand ? 1.7 : 1.4,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*ITEM-CRAFTED-VFX-CORE-END*/
+  // Cycle 427: workshop crafting (8 recipes) was toast + levelUp
+  // blip inside the shop dialog. Amber circle + rose, heavy recipes
+  // (5+ materials or 3+ output) grand gold + arrow rain, mortar
+  // applause, haptic, floating label; repeated crafts aggregate.
+  let pendingItemCraftedVfx = null;
+  function spawnItemCraftedVfx(plan) {
+    spawnMomentVfx(plan, 'item-crafted');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'item-crafted-' + i), i * 380);
+    }
+    if (Sound.itemCrafted) Sound.itemCrafted(plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '제작 완료!', 'crit');
+  }
+  function flushItemCraftedVfx() {
+    if (!pendingItemCraftedVfx) return;
+    const queued = pendingItemCraftedVfx;
+    pendingItemCraftedVfx = null;
+    spawnItemCraftedVfx(queued);
+  }
+  window.addEventListener('kotoba:item-crafted', (e) => {
+    const plan = itemCraftedVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      if (pendingItemCraftedVfx) {
+        plan.count += pendingItemCraftedVfx.count;
+        if (pendingItemCraftedVfx.grand && !plan.grand) {
+          const count = plan.count;
+          Object.assign(plan, pendingItemCraftedVfx, { count });
+        }
+      }
+      pendingItemCraftedVfx = plan;
+      if (dlg && !dlg.__itemCraftedVfxHook) {
+        dlg.__itemCraftedVfxHook = true;
+        dlg.addEventListener('close', flushItemCraftedVfx);
+      }
+      return;
+    }
+    spawnItemCraftedVfx(plan);
+  });
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;
@@ -8365,6 +8430,7 @@
     flushReviewSessionVfx();
     flushWeaponForgedVfx();
     flushGearAcquiredVfx();
+    flushItemCraftedVfx();
   }
 
   function openPhone(tab) {

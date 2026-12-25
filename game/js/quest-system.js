@@ -988,6 +988,14 @@
     }
     for (const m of r.mats) removeItem(m.id, m.need);
     addItem(r.output, r.outputQty || 1);
+    // Cycle 427: workshop crafting success was toast + levelUp blip
+    // inside the shop dialog; notify world layer for celebration.
+    try {
+      window.dispatchEvent(new CustomEvent('kotoba:item-crafted', {
+        detail: { recipeId: r.id, output: r.output, qty: r.outputQty || 1,
+          materialCount: r.mats.reduce((s, m) => s + m.need, 0) }
+      }));
+    } catch (e) { /* non-browser */ }
     const out = r.outputItem;
     return { ok: true, recipe: r,
       msg: `${out.nameJa}(${out.nameKo}) ×${r.outputQty || 1} 제작 완료! 가방에서 사용할 수 있어요.` };
