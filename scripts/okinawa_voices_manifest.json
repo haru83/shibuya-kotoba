@@ -564,7 +564,115 @@
       "status": "ok",
       "bytes": 98829,
       "updatedAt": "2026-12-24T00:11:29.298Z"
+    },
+    "ok_lesson_yachimun_kiln_t1.mp3": {
+      "id": "ok_lesson_yachimun_kiln_t1",
+      "kind": "lesson",
+      "lesson": "ok_lesson_yachimun_kiln",
+      "turn": 1,
+      "speaker": "도자기 장인",
+      "voice": "Orus",
+      "text": "はいさい！壺屋の登り窯だよ。窯の中はあちさん、あちさん！",
+      "status": "ok",
+      "bytes": 67149,
+      "updatedAt": "2026-12-25T09:04:25.394Z"
+    },
+    "ok_lesson_yachimun_kiln_t3.mp3": {
+      "id": "ok_lesson_yachimun_kiln_t3",
+      "kind": "lesson",
+      "lesson": "ok_lesson_yachimun_kiln",
+      "turn": 3,
+      "speaker": "도자기 장인",
+      "voice": "Orus",
+      "text": "土をこねて、形を作って、窯で焼くんだ。焼き上がりが楽しみだね！",
+      "status": "ok",
+      "bytes": 79533,
+      "updatedAt": "2026-12-25T09:04:41.533Z"
+    },
+    "ok_lesson_yachimun_kiln_t2.mp3": {
+      "id": "ok_lesson_yachimun_kiln_t2",
+      "kind": "lesson",
+      "lesson": "ok_lesson_yachimun_kiln",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Aoede",
+      "text": "やちむんはどうやって作りますか？",
+      "status": "ok",
+      "bytes": 29709,
+      "updatedAt": "2026-12-25T09:04:16.536Z"
+    },
+    "ok_lesson_sakaemachi_alley_t2.mp3": {
+      "id": "ok_lesson_sakaemachi_alley_t2",
+      "kind": "lesson",
+      "lesson": "ok_lesson_sakaemachi_alley",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Kore",
+      "text": "このゴーヤーは苦くないですか？",
+      "status": "ok",
+      "bytes": 30285,
+      "updatedAt": "2026-12-25T09:04:29.798Z"
+    },
+    "ok_lesson_sakaemachi_alley_t3.mp3": {
+      "id": "ok_lesson_sakaemachi_alley_t3",
+      "kind": "lesson",
+      "lesson": "ok_lesson_sakaemachi_alley",
+      "turn": 3,
+      "speaker": "골목 상인",
+      "voice": "Aoede",
+      "text": "炒めるとまーさんよ。島豆腐と一緒にどうぞ！",
+      "status": "ok",
+      "bytes": 46413,
+      "updatedAt": "2026-12-25T09:04:50.071Z"
+    },
+    "ok_lesson_sakaemachi_alley_t1.mp3": {
+      "id": "ok_lesson_sakaemachi_alley_t1",
+      "kind": "lesson",
+      "lesson": "ok_lesson_sakaemachi_alley",
+      "turn": 1,
+      "speaker": "골목 상인",
+      "voice": "Aoede",
+      "text": "いらっしゃい！栄町の横丁は、島の台所みたいな場所だよ。",
+      "status": "ok",
+      "bytes": 59949,
+      "updatedAt": "2026-12-25T09:04:21.395Z"
+    },
+    "ok_lesson_shisa_monster_t1.mp3": {
+      "id": "ok_lesson_shisa_monster_t1",
+      "kind": "lesson",
+      "lesson": "ok_lesson_shisa_monster",
+      "turn": 1,
+      "speaker": "시사",
+      "voice": "Aoede",
+      "text": "がおー。俺は壺屋通りのシーサー。家を守るのが仕事だ。",
+      "status": "ok",
+      "bytes": 75789,
+      "updatedAt": "2026-12-25T09:04:58.867Z"
+    },
+    "ok_lesson_shisa_monster_t2.mp3": {
+      "id": "ok_lesson_shisa_monster_t2",
+      "kind": "lesson",
+      "lesson": "ok_lesson_shisa_monster",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "写真を撮ってもいい？",
+      "status": "ok",
+      "bytes": 19629,
+      "updatedAt": "2026-12-25T09:04:47.155Z"
+    },
+    "ok_lesson_shisa_monster_t3.mp3": {
+      "id": "ok_lesson_shisa_monster_t3",
+      "kind": "lesson",
+      "lesson": "ok_lesson_shisa_monster",
+      "turn": 3,
+      "speaker": "시사",
+      "voice": "Aoede",
+      "text": "いいよ。口を開けた俺は福を招き、閉じた相方は災いを防ぐんだ。",
+      "status": "ok",
+      "bytes": 85869,
+      "updatedAt": "2026-12-25T09:05:00.316Z"
     }
   },
-  "updatedAt": "2026-12-24T00:11:29.298Z"
+  "updatedAt": "2026-12-25T09:05:00.316Z"
 }
