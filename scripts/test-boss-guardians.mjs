@@ -52,7 +52,7 @@ for (const d of D.listDungeons()) {
     assert.ok(pool.length >= 1, `${d.id} ${floor}F guardian pool ${pool}`);
   }
 }
-assert.equal(bossFloors, 7, 'shibuya 10/20 + 5 village boss floors');
+assert.equal(bossFloors, 8, 'shibuya 10/20 + 6 village boss floors (cycle 379 meiji)');
 
 // Wiring: spawn in boss branch, objective keyed on bossRef.alive.
 assert.ok(dungeonSrc.includes('bossGuardianRooms(layout ? layout.rooms : [])'));

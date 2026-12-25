@@ -637,6 +637,119 @@
     }
   ];
 
+
+  // Cycle 379: Harajuku Meiji Forest Underground Hall 10F — Harajuku was
+  // the only village/adjacent district without its own dungeon after the
+  // expansion + shop-parity cycles. Deep-green shrine forest palette with
+  // pastel Harajuku accents, kodama/tengu/firefly monsters, Great Tengu
+  // King boss on 10F (bosses stay dungeon-only). 0 new GLBs.
+  const MEIJI_FLOOR_THEMES = [
+    { floor: 0x2e4a3a, wall: 0x1f3a2e, accent: 0x8ee3c8, fog: 0x12261c, wallH: 2.2, pattern: 0 },
+    { floor: 0x33483c, wall: 0x274434, accent: 0xf9a8d4, fog: 0x16281e, wallH: 2.4, pattern: 1 },
+    { floor: 0x2c4438, wall: 0x1e3d30, accent: 0xfde68a, fog: 0x12241a, wallH: 2.1, pattern: 2 },
+    { floor: 0x3a4440, wall: 0x4a3a52, accent: 0xfbcfe8, fog: 0x1c1e26, wallH: 2.3, pattern: 1 },
+    { floor: 0x2f4a42, wall: 0x5c2a4a, accent: 0x67e8f9, fog: 0x18262a, wallH: 2.5, pattern: 0 },
+    { floor: 0x36483e, wall: 0x6b2d52, accent: 0xff9ecb, fog: 0x1c2226, wallH: 2.2, pattern: 2 },
+    { floor: 0x2a4038, wall: 0x63304e, accent: 0xa7f3d0, fog: 0x14221e, wallH: 2.4, pattern: 0 },
+    { floor: 0x40384a, wall: 0x7a2e4a, accent: 0xfda4af, fog: 0x221a2a, wallH: 2.0, pattern: 1 },
+    { floor: 0x2e3a42, wall: 0x5c2a3d, accent: 0xffd166, fog: 0x161e26, wallH: 2.3, pattern: 2 },
+    { floor: 0x26332e, wall: 0x3d2a52, accent: 0xffd700, fog: 0x101a16, wallH: 2.6, pattern: 0 }
+  ];
+
+  const MEIJI_MONSTERS = {
+    mori_kodama: {
+      id: 'mori_kodama', nameJa: '森木霊', reading: 'もりこだま', nameKo: '숲 고다마',
+      descKo: '메이지신궁 숲의 나무 정령. 木霊(こだま)=나무 정령.',
+      model: 'mob_slime', weak: 'fire', hp: 64, atk: 10, speed: 3.1,
+      xp: 16, yen: 470, dropId: 'kotodama_stone', dropChance: 0.62,
+      behavior: 'pounce', scale: 0.92, radius: 0.66, color: 0x7de8a8, tint: 0x7de8a8,
+      floors: [1, 5], dungeonId: 'meiji'
+    },
+    ribbon_chochin: {
+      id: 'ribbon_chochin', nameJa: 'リボン提灯', reading: 'りぼんちょうちん', nameKo: '리본 제등',
+      descKo: '하라주쿠 리본을 단 제등 요괴. 提灯(ちょうちん)=제등.',
+      model: 'mob_kitsunebi', weak: 'ice', hp: 72, atk: 12, speed: 2.5,
+      xp: 18, yen: 550, dropId: 'hi_no_tane', dropChance: 0.64,
+      behavior: 'ranged', scale: 0.98, radius: 0.7, color: 0xf472b6, tint: 0xf472b6,
+      floors: [1, 7], dungeonId: 'meiji'
+    },
+    karasu_tengu_ko: {
+      id: 'karasu_tengu_ko', nameJa: '烏天狗の子', reading: 'からすてんぐのこ', nameKo: '까마귀 텐구 새끼',
+      descKo: '숲 위를 맴돌다 급강하하는 어린 까마귀 텐구. 烏(からす)=까마귀.',
+      model: 'mob_bat', weak: 'thunder', hp: 84, atk: 13, speed: 3.4,
+      xp: 20, yen: 630, dropId: 'suzu', dropChance: 0.66,
+      behavior: 'dive_bomb', scale: 1.0, radius: 0.72, color: 0x334155, tint: 0x334155,
+      floors: [2, 7], dungeonId: 'meiji'
+    },
+    mori_shika: {
+      id: 'mori_shika', nameJa: '森鹿', reading: 'もりしか', nameKo: '숲 사슴',
+      descKo: '신궁 숲을 지키는 사슴 정령. 鹿(しか)=사슴.',
+      model: 'mob_tanuki', weak: 'fire', hp: 106, atk: 15, speed: 3.2,
+      xp: 26, yen: 850, dropId: 'momiji', dropChance: 0.7,
+      behavior: 'splash_dash', scale: 1.1, radius: 0.78, color: 0xa7c98a, tint: 0xa7c98a,
+      floors: [4, 9], dungeonId: 'meiji'
+    },
+    hotaru_hime: {
+      id: 'hotaru_hime', nameJa: '蛍姫', reading: 'ほたるひめ', nameKo: '반딧불 공주',
+      descKo: '숲 연못의 반딧불이 모여 만든 공주 요괴. 蛍(ほたる)=반딧불이.',
+      model: 'mob_fude', weak: 'ice', hp: 112, atk: 16, speed: 2.9,
+      xp: 28, yen: 930, dropId: 'kitsunebi_orb', dropChance: 0.72,
+      behavior: 'blink_shot', scale: 1.08, radius: 0.76, color: 0xfde68a, tint: 0xfde68a,
+      floors: [4, 9], dungeonId: 'meiji'
+    },
+    koke_golem: {
+      id: 'koke_golem', nameJa: '苔巨人', reading: 'こけきょじん', nameKo: '이끼 거인',
+      descKo: '오래된 석등에 이끼가 쌓여 움직이기 시작한 거인. 苔(こけ)=이끼.',
+      model: 'mob_golem', weak: 'fire', hp: 150, atk: 16, speed: 1.7,
+      xp: 32, yen: 1050, dropId: 'kotodama_stone', dropChance: 0.72,
+      behavior: 'shield_slam', scale: 1.16, radius: 0.94, color: 0x4f7a5a, tint: 0x4f7a5a,
+      floors: [6, 9], dungeonId: 'meiji'
+    },
+    mori_oni: {
+      id: 'mori_oni', nameJa: '森鬼', reading: 'もりおに', nameKo: '숲 오니',
+      descKo: '지하전 깊은 곳을 지키는 녹색 오니. 鬼(おに)=오니.',
+      model: 'mob_oni', weak: 'thunder', hp: 172, atk: 19, speed: 2.4,
+      xp: 38, yen: 1250, dropId: 'kitsunebi_orb', dropChance: 0.74,
+      behavior: 'heavy_slam', scale: 1.24, radius: 0.98, color: 0x2f7a4a, tint: 0x2f7a4a,
+      floors: [7, 9], dungeonId: 'meiji'
+    },
+    daitengu_ou: {
+      id: 'daitengu_ou', nameJa: '大天狗王', reading: 'だいてんぐおう', nameKo: '10층 수호신 대텐구왕',
+      descKo: '메이지 숲 지하전 최심부를 지키는 대텐구의 왕. 王(おう)=왕.',
+      model: 'mob_bat', weak: 'thunder', hp: 1980, atk: 22, speed: 3.0,
+      xp: 175, yen: 8600, dropId: 'kitsunebi_orb', dropChance: 1.0,
+      behavior: 'boss_daitengu', scale: 1.76, radius: 1.38, color: 0xb91c1c, tint: 0xb91c1c,
+      isBoss: true, bossFloor: 10, dungeonId: 'meiji'
+    }
+  };
+
+  const MEIJI_BIOMES = [
+    {
+      id: 'meiji_forest', minFloor: 1, maxFloor: 3,
+      nameJa: '明治の森参道', reading: 'めいじのもりさんどう', nameKo: '메이지 숲 참배길',
+      floorColor: 0x2e4a3a, wallColor: 0x1f3a2e, accentColor: 0x8ee3c8, fogColor: 0x12261c,
+      oreColor: 0x3d6b52, oreCrystal: 0xa7f3c9,
+      mobs: ['mori_kodama', 'ribbon_chochin', 'karasu_tengu_ko', 'slime', 'bat'],
+      jlptHint: 'N5~N4'
+    },
+    {
+      id: 'meiji_fashion', minFloor: 4, maxFloor: 7,
+      nameJa: '竹下地下回廊', reading: 'たけしたちかかいろう', nameKo: '다케시타 지하 회랑',
+      floorColor: 0x36483e, wallColor: 0x6b2d52, accentColor: 0xff9ecb, fogColor: 0x1c2226,
+      oreColor: 0x6b4a5e, oreCrystal: 0xf9a8d4,
+      mobs: ['ribbon_chochin', 'karasu_tengu_ko', 'mori_shika', 'hotaru_hime', 'bake_chochin'],
+      jlptHint: 'N4'
+    },
+    {
+      id: 'meiji_sanctum', minFloor: 8, maxFloor: 10,
+      nameJa: '明治地下神殿', reading: 'めいじちかしんでん', nameKo: '메이지 지하 신전',
+      floorColor: 0x2e3a42, wallColor: 0x3d2a52, accentColor: 0xffd700, fogColor: 0x101a16,
+      oreColor: 0x4a5a52, oreCrystal: 0xffd700,
+      mobs: ['mori_shika', 'hotaru_hime', 'koke_golem', 'mori_oni', 'shikigami'],
+      jlptHint: 'N4~N3'
+    }
+  ];
+
   const DUNGEONS = {
     shibuya: {
       id: 'shibuya',
@@ -821,6 +934,37 @@
         exitSpawn: { x: 21.5, z: 6.0, yaw: -Math.PI / 2 },
         exitTitle: '아사쿠사 강변 입구로 귀환',
         returnToast: '아사쿠사 스미다강 강변(지하 수로 입구)으로 돌아왔습니다.'
+      }
+    },
+    meiji: {
+      id: 'meiji',
+      name: { ja: '明治の森地下殿', reading: 'めいじのもりちかでん', ko: '메이지 숲 지하전', shortKo: '메이지 지하전' },
+      townId: 'harajuku',
+      mpZone: 'dungeon:meiji',
+      floorCount: 10,
+      elevatorFloors: [1, 5, 10],
+      bossFloors: { 10: 'daitengu_ou' },
+      boss: { finalFloor: 10, finalBossId: 'daitengu_ou' },
+      seedOffset: 515151,
+      lanternColor: 0xa7f3c9,
+      themes: MEIJI_FLOOR_THEMES,
+      biomes: MEIJI_BIOMES,
+      mobPool: ['mori_kodama', 'ribbon_chochin', 'karasu_tengu_ko', 'mori_shika', 'hotaru_hime',
+        'koke_golem', 'mori_oni', 'slime', 'bat', 'bake_chochin', 'shikigami'],
+      monsters: MEIJI_MONSTERS,
+      rewards: {
+        chestBaseYen: 1950, specialChestBaseYen: 4800, chestFloorYen: 245,
+        chestItem: 'kotodama_stone', specialBonusItem: 'genki_drink',
+        bossRewardXp: 155, bossRewardYen: 4100, bossRewardStamps: 4,
+        bossRewardItems: { kitsunebi_orb: 2, genki_drink: 1, omamori: 1 },
+        clearToast: '축하합니다! 하라주쿠 메이지 숲 지하전 10층을 모두 제패했습니다!'
+      },
+      entrance: {
+        zone: 'harajuku', from: 'dungeon',
+        entrancePos: { x: -12, z: -22 },
+        exitSpawn: { x: -9, z: -22, yaw: Math.PI / 2 },
+        exitTitle: '하라주쿠 메이지신궁 숲 입구로 귀환',
+        returnToast: '하라주쿠 메이지신궁 숲(지하전 입구)으로 돌아왔습니다.'
       }
     }
   };
@@ -1779,6 +1923,26 @@
       const earR = new THREE.Mesh(earGeo, earMat);
       earR.position.set(0.26, 1.25, 0.05); earR.rotation.z = -0.25;
       modelHolder.add(haloRing, earL, earR);
+    } else if (def.behavior === 'boss_daitengu') {
+      // Cycle 379: procedural great-tengu wings + gold halo (4 meshes, 0 GLBs)
+      const tenguHalo = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.8, 0.1, 8, 20)),
+        track(new THREE.MeshBasicMaterial({ color: 0xffd700 }))
+      );
+      tenguHalo.rotation.x = Math.PI / 2;
+      tenguHalo.position.set(0, 0.3, 0);
+      const wingGeo = track(new THREE.ConeGeometry(0.34, 1.15, 5));
+      const wingMat = track(new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: grad }));
+      const wingL = new THREE.Mesh(wingGeo, wingMat);
+      wingL.position.set(-0.62, 1.05, -0.18); wingL.rotation.z = 1.05;
+      const wingR = new THREE.Mesh(wingGeo, wingMat);
+      wingR.position.set(0.62, 1.05, -0.18); wingR.rotation.z = -1.05;
+      const tenguOrb = new THREE.Mesh(
+        track(new THREE.OctahedronGeometry(0.2, 0)),
+        track(new THREE.MeshBasicMaterial({ color: 0xa7f3c9 }))
+      );
+      tenguOrb.position.set(0, 1.62, 0);
+      modelHolder.add(tenguHalo, wingL, wingR, tenguOrb);
     } else if (def.behavior === 'boss_oodako') {
       // Phase 4: procedural giant neon octopus crown & tentacle ring for Dotonbori 15F boss (3 meshes, 0 GLBs)
       const takoHalo = new THREE.Mesh(
@@ -2141,6 +2305,27 @@
       { geo: 'foxFireOrb', colors: [0xffd700, 0x38bdf8] },
       { geo: 'charm', colors: [0xf5f0e6, 0xfbcfe8] }
     ],
+    meiji_forest: [
+      { geo: 'fern', colors: [0x2f9e5f, 0x47b873, 0x8ee3c8] },
+      { geo: 'lanternStone', colors: [0x9ca3af, 0xa8a29e] },
+      { geo: 'rock', colors: [0x3d5a4a, 0x2f4a3a] },
+      { geo: 'orb', colors: [0xa7f3c9, 0xfde68a] },
+      { geo: 'log', colors: [0x6b4a2f, 0x7d5a3a] }
+    ],
+    meiji_fashion: [
+      { geo: 'lanternBox', colors: [0xf472b6, 0xf9a8d4, 0x67e8f9] },
+      { geo: 'sign', colors: [0xff4d8d, 0x8ee3c8, 0xfde68a] },
+      { geo: 'crate', colors: [0x5c4632, 0x6e5540] },
+      { geo: 'charm', colors: [0xfef3c7, 0xfbcfe8] },
+      { geo: 'foxFireOrb', colors: [0xff9ecb, 0xfde68a] }
+    ],
+    meiji_sanctum: [
+      { geo: 'toriiMini', colors: [0x62452b, 0x4a3520] },
+      { geo: 'lanternStone', colors: [0x9ca3af, 0xa8a29e] },
+      { geo: 'offerBox', colors: [0x7c4a2d, 0x5c3721] },
+      { geo: 'foxFireOrb', colors: [0xffd700, 0xa7f3c9] },
+      { geo: 'charm', colors: [0xf5f0e6, 0xfbcfe8] }
+    ],
     fushimi_torii: [
       { geo: 'toriiMini', colors: [0xc83726, 0xb91c1c, 0xd94826] },
       { geo: 'lanternStone', colors: [0x9ca3af, 0xa8a29e] },
@@ -2463,6 +2648,24 @@
     group.add(pL, pR, topBar, orb, drop);
   }
 
+  function buildMeijiGoalGate(group, grad, gx, gz) {
+    const woodMat = track(new THREE.MeshToonMaterial({ color: 0x62452b, gradientMap: grad }));
+    const goldMat = track(new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+    const leafMat = track(new THREE.MeshBasicMaterial({ color: 0x8ee3c8 }));
+    const pillarGeo = track(new THREE.CylinderGeometry(0.17, 0.2, 2.8, 8));
+    const pL = new THREE.Mesh(pillarGeo, woodMat);
+    pL.position.set(gx - 1.35, 1.4, gz - 1.35);
+    const pR = new THREE.Mesh(pillarGeo, woodMat);
+    pR.position.set(gx + 1.35, 1.4, gz - 1.35);
+    const topBar = new THREE.Mesh(track(new THREE.BoxGeometry(3.5, 0.3, 0.36)), woodMat);
+    topBar.position.set(gx, 2.85, gz - 1.35);
+    const orb = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.26, 0)), goldMat);
+    orb.position.set(gx, 3.3, gz - 1.35);
+    const drop = new THREE.Mesh(track(new THREE.SphereGeometry(0.15, 8, 6)), leafMat);
+    drop.position.set(gx, 2.45, gz - 1.35);
+    group.add(pL, pR, topBar, orb, drop);
+  }
+
   function getObjectiveText() {
     const aliveMobs = mobs.filter((m) => m.alive && !m.golden).length;
     const aliveOre = breakables.filter((b) => b.alive && !b.isProp).length;
@@ -2574,6 +2777,8 @@
       buildSapporoGoalIceArch(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'sumida' && goalRoom) {
       buildSumidaGoalGate(group, grad, goalRoom.wx, goalRoom.wz);
+    } else if (currentDungeonId === 'meiji' && goalRoom) {
+      buildMeijiGoalGate(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (biome.id === 'shrine' && Assets && goalRoom) {
       Assets.mount('dng_torii', group, { x: goalRoom.wx, y: 0, z: goalRoom.wz - 1.6, scale: 0.8 });
     }
@@ -2607,7 +2812,7 @@
         ? '도톤보리 입구 귀환 출구'
         : (currentDungeonId === 'okinawa'
           ? '산호 동굴 입구 귀환 출구'
-          : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구 귀환 출구' : (currentDungeonId === 'sumida' ? '스미다 수로 입구 귀환 출구' : '지상 귀환 출구'))));
+          : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구 귀환 출구' : (currentDungeonId === 'sumida' ? '스미다 수로 입구 귀환 출구' : (currentDungeonId === 'meiji' ? '메이지 지하전 입구 귀환 출구' : '지상 귀환 출구')))));
     exitPad = {
       x: 0, z: 10.6,
       labelEl: makeLabel('world-marker interactive-marker shop-door-badge', `<span class="nb-ico">${ico('door')}</span><span class="nb-name">${exitPadLabel}</span>`)
@@ -3366,7 +3571,7 @@
       const sp = projectToScreen(new THREE.Vector3(exitPad.x, 1.5, exitPad.z));
       exitPad.labelEl.style.display = sp.visible ? 'flex' : 'none';
       if (sp.visible) { exitPad.labelEl.style.left = sp.x + 'px'; exitPad.labelEl.style.top = sp.y + 'px'; }
-      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구로 귀환' : (currentDungeonId === 'sumida' ? '스미다 수로 입구로 귀환' : '지상으로 귀환')))) }; }
+      if (d < 3.2 && d < bestD) { bestD = d; nearest = { kind: 'dungeon_exit', dungeonId: currentDungeonId, x: exitPad.x, z: exitPad.z, jpLabel: '帰還', subLabel: currentDungeonId === 'fushimi' ? '후시미 입구로 귀환' : (currentDungeonId === 'dotonbori' ? '도톤보리 입구로 귀환' : (currentDungeonId === 'okinawa' ? '산호 동굴 입구로 귀환' : (currentDungeonId === 'sapporo' ? '빙설 회랑 입구로 귀환' : (currentDungeonId === 'sumida' ? '스미다 수로 입구로 귀환' : (currentDungeonId === 'meiji' ? '메이지 지하전 입구로 귀환' : '지상으로 귀환'))))) }; }
     }
 
     if (elevatorPad) {
@@ -3643,10 +3848,11 @@
           const isCoralBoss = m.def.behavior === 'boss_coral_dragon';
           const isIceBoss = m.def.behavior === 'boss_ice_queen';
           const isKappaBoss = m.def.behavior === 'boss_kappa';
+          const isDaitenguBoss = m.def.behavior === 'boss_daitengu';
           const bossColor = isInariBoss ? 0xff7b29
             : (isOodakoBoss ? 0xff4d8d
               : (isCoralBoss ? 0x00d2d3
-                : (isIceBoss ? 0x7cc4e8 : (isKappaBoss ? 0x2dd4bf : (currentFloor >= 20 ? 0xd96c75 : 0xffca28)))));
+                : (isIceBoss ? 0x7cc4e8 : (isKappaBoss ? 0x2dd4bf : (isDaitenguBoss ? 0xa7f3c9 : (currentFloor >= 20 ? 0xd96c75 : 0xffca28))))));
           if (m.chargeTimer > 0) {
             // Locked charge dash: contact damage once, wall stops it.
             m.chargeTimer -= dt;
@@ -3790,7 +3996,7 @@
                 if (adds < 3) {
                   const summonIds = isInariBoss ? ['kitsune_ko', 'byakko_spirit']
                     : (isOodakoBoss ? ['tako_ko', 'neon_chochin']
-                      : (isCoralBoss ? ['sango_slime', 'kurage_hi'] : ['bat', 'slime']));
+                      : (isCoralBoss ? ['sango_slime', 'kurage_hi'] : (isDaitenguBoss ? ['karasu_tengu_ko', 'mori_kodama'] : ['bat', 'slime'])));
                   for (let si = 0; si < 2; si++) {
                     const a = Math.random() * Math.PI * 2;
                     const sp = resolveCollision(m.x + Math.cos(a) * 2.4, m.z + Math.sin(a) * 2.4);

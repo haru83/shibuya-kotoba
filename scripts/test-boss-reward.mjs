@@ -38,11 +38,11 @@ const c5 = Rpg.claimBossReward('shibuya', 20);
 ok(c4.firstToday && c5.firstToday, 'shibuya floors independent');
 ok(globalThis.KotobaStudy.profile.farmLog.bosses['fushimi:15'] === 2, 'log counted');
 
-// game.js wiring: all five village boss branches scale by claim.
+// game.js wiring: all six village boss branches scale by claim (cycle 379 meiji).
 const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
-ok((game.match(/bossClaim\.mult/g) || []).length === 10, 'xp/yen scaled x5');
-ok((game.match(/bossClaim\.items/g) || []).length === 5, 'items gated x5');
-ok((game.match(/bossClaim\.stamps/g) || []).length === 5, 'stamps gated x5');
+ok((game.match(/bossClaim\.mult/g) || []).length === 12, 'xp/yen scaled x6');
+ok((game.match(/bossClaim\.items/g) || []).length === 6, 'items gated x6');
+ok((game.match(/bossClaim\.stamps/g) || []).length === 6, 'stamps gated x6');
 // study-engine sanitize keeps bosses.
 const study = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
 ok(study.includes('bosses: sanitizeCountMap(raw.bosses, 64)'), 'sanitize bosses');

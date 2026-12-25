@@ -28,6 +28,17 @@
   const SHRINE_HAIDEN_POS = { x: -6.0, z: -56.8 };
   const SHRINE_TEMIZUYA_POS = { x: -14.5, z: -38.5 };
   const SHRINE_TORII_POS = { x: -6.0, z: -30.0, yaw: 0.22 };
+  // Cycle 379: Meiji Forest Underground Hall 10F dungeon entrance on the
+  // west forest edge of the sando (clear of torii/noticeboard/shrubs).
+  const MEIJI_DUNGEON_ENTRANCE = { x: -12, z: -22 };
+  const MEIJI_DUNGEON_RETURN = { x: -9, z: -22, yaw: Math.PI / 2 };
+
+  function spawnFor(from) {
+    if (from === 'dungeon' || from === 'meiji') {
+      return { x: MEIJI_DUNGEON_RETURN.x, z: MEIJI_DUNGEON_RETURN.z, yaw: MEIJI_DUNGEON_RETURN.yaw };
+    }
+    return { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z, yaw: ENTRY_SPAWN.yaw };
+  }
 
   // Dedicated Harajuku youth-slang pedestrian lines (zero overlap with Shibuya).
   const HARAJUKU_PED_LINES = [
@@ -5636,7 +5647,11 @@
       { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
         mounts: [{ x: 44.5, z: 28, scale: 1, rotY: 0.4 }, { x: 39.5, z: -24, scale: 1, rotY: -0.6 }, { x: -5.3, z: 18.8, scale: 0.9, rotY: 0.25 }] },
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
-        mounts: [{ x: 44.8, z: 2, scale: 1, rotY: -1.57 }] }
+        mounts: [{ x: 44.8, z: 2, scale: 1, rotY: -1.57 }] },
+      // Cycle 379: Polyfork stone lanterns flanking the Meiji dungeon
+      // entrance (existing GLB, CC BY credit in credits, prims 1 each).
+      { file: 'pf_stone-lantern', src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, r: 0.45,
+        mounts: [{ x: -12, z: -24.2, scale: 1, rotY: 0.3 }, { x: -12, z: -19.8, scale: 1, rotY: -0.3 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {
@@ -6026,7 +6041,7 @@
     }
   }
 
-  function enter(group, fxLayer) {
+  function enter(group, fxLayer, opts) {
     clear(group);
     active = true;
 
@@ -6113,6 +6128,55 @@
       }
     });
     portals.push(pOutskirts);
+
+    // 4b. Cycle 379: Meiji Forest Underground Hall 10F dungeon portal
+    // (hinoki gate posts + leaf-green pad, 5 meshes, 0 new GLBs;
+    // Polyfork stone lanterns flank it via POLYFORK_VILLAGE_PROPS).
+    const dngPostMat = new THREE.MeshToonMaterial({ color: 0x62452b, gradientMap: grad });
+    const dngPostGeo = new THREE.CylinderGeometry(0.17, 0.2, 2.8, 8);
+    const dngPostL = new THREE.Mesh(dngPostGeo, dngPostMat);
+    dngPostL.position.set(MEIJI_DUNGEON_ENTRANCE.x, 1.4, MEIJI_DUNGEON_ENTRANCE.z - 1.5);
+    const dngPostR = new THREE.Mesh(dngPostGeo, dngPostMat);
+    dngPostR.position.set(MEIJI_DUNGEON_ENTRANCE.x, 1.4, MEIJI_DUNGEON_ENTRANCE.z + 1.5);
+    const dngTop = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 3.9), dngPostMat);
+    dngTop.position.set(MEIJI_DUNGEON_ENTRANCE.x, 2.85, MEIJI_DUNGEON_ENTRANCE.z);
+    const dngPad = new THREE.Mesh(
+      new THREE.CircleGeometry(1.85, 24),
+      new THREE.MeshBasicMaterial({ color: 0x8ee3c8, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+    );
+    dngPad.rotation.x = -Math.PI / 2;
+    dngPad.position.set(MEIJI_DUNGEON_ENTRANCE.x + 0.5, 0.07, MEIJI_DUNGEON_ENTRANCE.z);
+    const dngRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.65, 2.02, 26),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+    );
+    dngRing.rotation.x = -Math.PI / 2;
+    dngRing.position.set(MEIJI_DUNGEON_ENTRANCE.x + 0.5, 0.09, MEIJI_DUNGEON_ENTRANCE.z);
+    group.add(dngPostL, dngPostR, dngTop, dngPad, dngRing);
+
+    const pMeijiDungeon = {
+      id: 'enter_meiji_dungeon',
+      targetZone: 'dungeon',
+      dungeonId: 'meiji',
+      from: 'harajuku',
+      x: MEIJI_DUNGEON_ENTRANCE.x,
+      z: MEIJI_DUNGEON_ENTRANCE.z,
+      r: 4.0,
+      jpLabel: '地下殿',
+      subLabel: '메이지 숲 지하전 (10층)',
+      labelEl: makeLabel(
+        'world-marker interactive-marker shop-door-badge',
+        `<span class="nb-ico">${ico('flame')}</span><span class="nb-name">明治の森地下殿 (메이지 숲 지하전 10F)</span><span class="nb-title">하라주쿠 던전 입장</span>`
+      )
+    };
+    pMeijiDungeon.labelEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (window.KotobaGame && window.KotobaGame.triggerInteract) {
+        window.KotobaGame.triggerInteract({ kind: 'zone_portal', portal: pMeijiDungeon });
+      }
+    });
+    portals.push(pMeijiDungeon);
 
     // 5. 7 Harajuku NPCs (B/C grades, instanced pool)
     buildHarajukuNpcs(group, grad);
@@ -6289,9 +6353,10 @@
       maxTexturePx: 512
     };
 
+    const spawn = spawnFor(opts && opts.from);
     return {
-      spawnPos: { x: ENTRY_SPAWN.x, z: ENTRY_SPAWN.z },
-      spawnYaw: ENTRY_SPAWN.yaw
+      spawnPos: { x: spawn.x, z: spawn.z },
+      spawnYaw: spawn.yaw
     };
   }
 
@@ -6680,7 +6745,7 @@
     if (!active) return null;
     return {
       titleKo: '하라주쿠 · 메이지신궁 지도',
-      subtitleKo: '다케시타 거리 · 캣스트리트 · 에마·오미쿠지 · 메이지신궁',
+      subtitleKo: '다케시타 거리 · 캣스트리트 · 에마·오미쿠지 · 메이지신궁 · 메이지 숲 지하전',
       bounds: { halfX: WORLD_HALF_X, halfZ: WORLD_HALF_Z },
       baseCanvas: minimapCanvas,
       bgColor: '#f6edf2',
@@ -6695,6 +6760,7 @@
         { x: SHRINE_HAIDEN_POS.x, z: SHRINE_HAIDEN_POS.z, label: '메이지신궁 배전', kind: 'landmark', color: '#15803d' },
         { x: -6.0, z: -43.2, label: '신몬', kind: 'landmark', color: '#166534' },
         { x: SHRINE_TORII_POS.x, z: SHRINE_TORII_POS.z, label: '신궁 도리이', kind: 'landmark', color: '#16a34a' },
+        { x: MEIJI_DUNGEON_ENTRANCE.x, z: MEIJI_DUNGEON_ENTRANCE.z, label: '메이지 숲 지하전', kind: 'landmark', color: '#15803d' },
         { x: SHRINE_EMA_POS.x, z: SHRINE_EMA_POS.z, label: '에마 소원판', kind: 'landmark', color: '#d97706' },
         { x: SHRINE_OMIKUJI_POS.x, z: SHRINE_OMIKUJI_POS.z, label: '와카 오미쿠지', kind: 'landmark', color: '#dc2626' },
         { x: 0, z: 6, label: '다케시타 거리', kind: 'landmark', color: '#ec4899' },
@@ -6769,6 +6835,7 @@
       exitPortal: { ...OUTSKIRTS_EXIT },
       bounds: { minX: PLAY_MIN_X, maxX: PLAY_MAX_X, minZ: PLAY_MIN_Z, maxZ: PLAY_MAX_Z },
       shops: HARAJUKU_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
+      dungeonEntrance: { ...MEIJI_DUNGEON_ENTRANCE, dungeonId: 'meiji' },
       foodShopIds: ['hj_crepe'],
       itemShopIds: ['hj_photo'],
       clothingShopIds: ['hj_closet', 'hj_ribbon'],

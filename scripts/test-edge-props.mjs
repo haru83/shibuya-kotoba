@@ -273,9 +273,9 @@ function zonePoints(Z) {
 }
 const near = (pts, x, z, r = 2.5) => pts.some((p) => Math.hypot(p.x - x, p.z - z) <= r);
 
-// [zone, module, draw calls (cycle 378: + shop-counter Polyfork props), edge spots]
+// [zone, module, draw calls (cycle 379: harajuku + dungeon portal/lanterns), edge spots]
 const cases = [
-  ['harajuku', Hj, 141, [[-19, 38], [19, 38], [-23, 37], [22, 37]]],
+  ['harajuku', Hj, 148, [[-19, 38], [19, 38], [-23, 37], [22, 37]]],
   ['asakusa', As, 147, [[-14, 8], [-14, -22], [-14, 18], [-14, -14], [-19, 44], [20, 45], [-38.3, 31], [-45.7, 24], [-38.4, 14], [-45.6, -2.5], [-52.5, 36], [-52.5, -30]]],
   ['kyoto', Ky, 141, [[-19, 44], [18, 44], [21, -28], [21, -40]]],
   ['osaka', Os, 96, [[-22, 38], [22, 38], [-23, 28], [-23, 2]]],

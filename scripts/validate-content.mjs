@@ -1357,10 +1357,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 350 boss reward decay missing: ${token}`);
   }
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
-  if ((game.match(/bossClaim\.mult/g) || []).length !== 10) {
+  if ((game.match(/bossClaim\.mult/g) || []).length !== 12) {
     fatal.push('game.js: cycle 350 boss xp/yen scaling missing');
   }
-  if ((game.match(/bossClaim\.items/g) || []).length !== 5) {
+  if ((game.match(/bossClaim\.items/g) || []).length !== 6) {
     fatal.push('game.js: cycle 350 boss item gating missing');
   }
   const study = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
@@ -10215,10 +10215,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 320 large zone map overlay + full yomigana audit guard checked');
 }
 
+// Cycle 379: Harajuku Meiji Forest Underground Hall 10F dungeon parity.
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ["id: 'meiji'", "mpZone: 'dungeon:meiji'", 'floorCount: 10',
+    'MEIJI_MONSTERS', 'MEIJI_BIOMES', 'daitengu_ou', 'buildMeijiGoalGate']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 379 meiji missing: ${token}`);
+  }
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ["meiji: { maxFloor: 10, elevators: [1, 5, 10], townId: 'harajuku' }",
+    "meiji: '메이지 숲 지하전'"]) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 379 meiji missing: ${token}`);
+  }
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['MEIJI_ELEVATOR_FLOORS', "dungeonId === 'meiji'", "dId === 'meiji' && floor === 10"]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 379 meiji missing: ${token}`);
+  }
+  const harajuku = readFileSync(join(root, 'game', 'js', 'harajuku-system.js'), 'utf8');
+  for (const token of ['MEIJI_DUNGEON_ENTRANCE', "id: 'enter_meiji_dungeon'",
+    "dungeonId: 'meiji'", "from === 'dungeon' || from === 'meiji'", 'pf_stone-lantern']) {
+    if (!harajuku.includes(token)) fatal.push(`harajuku-system.js: cycle 379 meiji missing: ${token}`);
+  }
+  console.log('cycle 379 meiji forest underground hall dungeon checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
 }
+
 if (fatal.length) {
   console.error(`\nFATAL (${fatal.length}):`);
   for (const f of fatal) console.error(`  ✗ ${f}`);

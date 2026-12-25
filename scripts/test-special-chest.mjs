@@ -1,4 +1,4 @@
-// Cycle 351: special chest floor rule across all six dungeons.
+// Cycle 351: special chest floor rule across all seven dungeons (cycle 379 meiji).
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../game/js/dungeon-system.js', import.meta.url), 'utf8');
 // Extract def table facts + rule by evaluating the pure helpers in isolation.
@@ -15,7 +15,7 @@ const special = (f, id) => { const d = defs[id];
   return typeFor(f, id) === 'treasure' || !!d.bossFloors[f + 1]; };
 let n = 0; const ok = (c, msg) => { n++; if (!c) { console.error('FAIL', msg); process.exit(1); } };
 const expect = { shibuya: [3,8,9,13,18,19], fushimi: [3,8,13,14], dotonbori: [3,8,13,14],
-  okinawa: [2,6,10,11], sapporo: [3,8,13,14], sumida: [3,8,9] };
+  okinawa: [2,6,10,11], sapporo: [3,8,13,14], sumida: [3,8,9], meiji: [3,8,9] };
 for (const [id, floors] of Object.entries(expect)) {
   const got = []; for (let f = 1; f <= defs[id].floorCount; f++) if (special(f, id)) got.push(f);
   ok(JSON.stringify(got) === JSON.stringify(floors), `${id} ${got} != ${floors}`);

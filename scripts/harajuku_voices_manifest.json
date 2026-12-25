@@ -550,10 +550,10 @@
       "turn": 3,
       "speaker": "네코마타",
       "voice": "Aoede",
-      "text": "いいよ。「路地」は細い道のことだにゃ。",
+      "text": "いいよ。「路地」は狭い道のことだにゃ。",
       "status": "ok",
       "bytes": 44109,
-      "updatedAt": "2026-12-25T08:27:35.822Z"
+      "updatedAt": "2026-12-25T08:31:38.532Z"
     },
     "hj_lesson_nekomata_t2.mp3": {
       "id": "hj_lesson_nekomata_t2",
@@ -568,5 +568,5 @@
       "updatedAt": "2026-12-25T08:27:38.858Z"
     }
   },
-  "updatedAt": "2026-12-25T08:30:17.907Z"
+  "updatedAt": "2026-12-25T08:31:38.532Z"
 }

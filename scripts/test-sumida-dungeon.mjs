@@ -39,9 +39,9 @@ assert.equal(new Set(def.themes.map((t) => t.wall)).size >= 8, true, 'themes dis
 assert.equal(def.entrance.zone, 'asakusa');
 assert.ok(def.entrance.exitSpawn.x < def.entrance.entrancePos.x, 'return spawn west of gate');
 
-// 6 dungeons total now, every village covered
+// 7 dungeons total now (cycle 379 added Harajuku meiji)
 assert.deepEqual([...D.listDungeons().map((d) => d.id)].sort(),
-  ['dotonbori', 'fushimi', 'okinawa', 'sapporo', 'shibuya', 'sumida']);
+  ['dotonbori', 'fushimi', 'meiji', 'okinawa', 'sapporo', 'shibuya', 'sumida']);
 
 // Biomes cover 1..10 with no gaps; floor types: rest 4/9, treasure 3/8, boss 10
 for (let f = 1; f <= 10; f++) {
