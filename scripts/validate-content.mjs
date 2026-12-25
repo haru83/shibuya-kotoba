@@ -1142,6 +1142,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log(`cycle 342 road i18n/voice checked (${koStrings.size} strings)`);
 }
 
+// Cycle 343: zone content English i18n sweep. Every Korean string
+// literal in the six village systems (harajuku waka/shrine content was
+// the worst remaining gap) needs an exact en pack entry; extraction
+// unescapes \n so multi-line lesson explanations match their pack keys
+// (48 false misses in the raw sweep). The ema profanity blocklist is
+// never rendered and stays untranslated by design.
+{
+  const en = readFileSync(join(root, 'game', 'js', 'locales', 'en.js'), 'utf8');
+  const sandbox = { window: {} };
+  new Function('window', en)(sandbox.window);
+  const pack = sandbox.window.KotobaLocales.en;
+  const blocklist = new Set(['씨발', '시발', '씨팔', '씨이발', '시이발',
+    '병신', '개새끼', '새끼야', '좆', '지랄', '니미', '엠창', '썅',
+    '보지', '자지', '섹스']);
+  let checked = 0;
+  for (const file of ['harajuku-system.js', 'asakusa-system.js',
+    'kyoto-system.js', 'osaka-system.js', 'okinawa-system.js',
+    'sapporo-system.js']) {
+    const src = readFileSync(join(root, 'game', 'js', file), 'utf8');
+    const koStrings = new Set();
+    for (const m of src.matchAll(/'([^'\\\n]*(?:\\.[^'\\\n]*)*)'/g)) {
+      if (/[가-힣]/.test(m[1])) koStrings.add(m[1].replace(/\\n/g, '\n'));
+    }
+    for (const s of koStrings) {
+      if (blocklist.has(s)) continue;
+      checked++;
+      if (!pack[s]) fatal.push(`en.js: cycle 343 ${file} string missing English entry: ${s}`);
+    }
+  }
+  console.log(`cycle 343 zone i18n checked (${checked} strings)`);
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
