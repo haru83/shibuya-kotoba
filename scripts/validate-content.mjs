@@ -10402,6 +10402,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 392 Shibuya Polyfork checked');
 }
 
+// Cycle 393: regular-customer level-up + purification tier VFX.
+{
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['regularVfxPlan', 'purificationVfxPlan', 'spawnMomentVfx',
+    'spawnRegularVfx(regularVfxPlan(reg.level))',
+    'spawnPurificationVfx(purificationVfxPlan(purTier))',
+    '_regularVfxPlan: regularVfxPlan',
+    '_purificationVfxPlan: purificationVfxPlan']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 393 regular/purification VFX missing: ${token}`);
+  }
+  console.log('cycle 393 regular/purification VFX checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

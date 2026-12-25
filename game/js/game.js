@@ -3971,6 +3971,60 @@
     }
   }
 
+  // Cycle 393: regular-customer level-up + purification tier VFX.
+  // Both moments were toast-only (regular Lv.1-3 from shop props,
+  // purification tiers after 100%), unlike achievement/stamp/dex
+  // celebrations. Warm rose for regulars (max Lv.3 gets arrow rain),
+  // teal for purification (tier 5+ gold + arrow rain). Previous
+  // effect of the same kind is replaced, never stacked.
+  function regularVfxPlan(level) {
+    const lv = Math.floor(Number(level) || 0);
+    if (lv < 1 || lv > 3) return { show: false, level: lv, arrowRain: false };
+    const maxed = lv === 3;
+    return {
+      show: true, level: lv, maxed,
+      color: maxed ? '#e9b44c' : '#ff8fab',
+      circleSize: 3.2 + lv * 0.35,
+      roseSize: 0.95 + lv * 0.12,
+      arrowRain: maxed
+    };
+  }
+  function purificationVfxPlan(tier) {
+    const t = Math.floor(Number(tier) || 0);
+    if (t < 1) return { show: false, tier: t, arrowRain: false };
+    const grand = t >= 5;
+    return {
+      show: true, tier: t, grand,
+      color: grand ? '#e9b44c' : '#2ec4b6',
+      circleSize: grand ? 4.4 : Math.min(4.2, 3.4 + t * 0.2),
+      roseSize: grand ? 1.35 : Math.min(1.25, 1.0 + t * 0.06),
+      arrowRain: grand
+    };
+  }
+  function spawnMomentVfx(plan, meta) {
+    if (!plan || !plan.show) return;
+    for (let i = vfxActive.length - 1; i >= 0; i--) {
+      const old = vfxActive[i];
+      if (old.__meta !== meta) continue;
+      if (old.group && old.group.parent) old.group.parent.remove(old.group);
+      try { old.dispose(); } catch (e) { /* already gone */ }
+      vfxActive.splice(i, 1);
+    }
+    const px = state.player.x, pz = state.player.z;
+    spawnVfx('spell-indicator-circle',
+      { color: plan.color, size: plan.circleSize, warningDuration: 1.15 },
+      (g) => g.position.set(px, 0.07, pz), meta);
+    spawnVfx('watercolor-rose',
+      { color: plan.color, size: plan.roseSize, speed: 1 },
+      (g) => g.position.set(px, 0.4, pz), meta);
+    if (plan.arrowRain) {
+      spawnVfx('celestial-arrow-rain', { size: 1, speed: 1 },
+        (g) => g.position.set(px, 0.1, pz), meta);
+    }
+  }
+  function spawnRegularVfx(plan) { spawnMomentVfx(plan, 'regular-level'); }
+  function spawnPurificationVfx(plan) { spawnMomentVfx(plan, 'purification-tier'); }
+
   // Element (fire/ice/thunder/wind) is auto-selected from the nearest
   // enemy's weakness at attack time — no manual element buttons in the HUD.
   // Cycle 62: `weak` is the element to attack with in EVERY mode, so
@@ -4085,7 +4139,11 @@
     // their own delayed toast so they are not swallowed by the
     // banner/custom message above.
     if (res.purificationTierUp) {
-      setTimeout(() => showToast(`정화 ${res.purificationTierUp}단계 달성! 스탬프 +5, ¥3,000`), 2100);
+      const purTier = res.purificationTierUp;
+      setTimeout(() => {
+        showToast(`정화 ${purTier}단계 달성! 스탬프 +5, ¥3,000`);
+        spawnPurificationVfx(purificationVfxPlan(purTier));
+      }, 2100);
     } else if (res.leveledUp && res.levelUpStamps) {
       setTimeout(() => showToast(`레벨업 보상 스탬프 +${res.levelUpStamps}`), 2100);
     }
@@ -8652,6 +8710,7 @@
       const reg = Study.touchShopProp(state.activeShop.id, 'seat');
       if (reg && reg.leveledUp) {
         Sound.levelUp();
+        spawnRegularVfx(regularVfxPlan(reg.level));
         regMsg = ` · ${state.activeShop.nameKo} 단골 Lv.${reg.level} 달성! +¥${reg.rewardYen.toLocaleString()}`;
       }
     }
@@ -8866,6 +8925,7 @@
       const reg = Study && Study.touchShopProp ? Study.touchShopProp(shop.id, prop.kind) : null;
       if (reg && reg.leveledUp) {
         Sound.levelUp();
+        spawnRegularVfx(regularVfxPlan(reg.level));
         showToast(`${shop.nameKo} 단골 Lv.${reg.level} 달성! +¥${reg.rewardYen.toLocaleString()}`, 4600);
       } else {
         Sound.ui();
@@ -12283,6 +12343,8 @@
     _mobDexVfxPlan: mobDexVfxPlan,
     _routeUnlockVfxPlan: routeUnlockVfxPlan,
     _elevatorUnlockVfxPlan: elevatorUnlockVfxPlan,
+    _regularVfxPlan: regularVfxPlan,
+    _purificationVfxPlan: purificationVfxPlan,
     openDungeonElevatorModal,
     // Cycle 141: public time/weather reads for the phone-home guide
     // (previously only on the __KOTOBA_3D__ debug object).
