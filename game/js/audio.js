@@ -1382,6 +1382,46 @@
     [659, 988, 1319, 1976].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.46, 'triangle', 0.09), plan.durationMs - 200));
   }
 
+  /*TIME-WORD-DISCOVERY-CORE-START*/
+  function timeWordDiscoveryPlan(key) {
+    const grand = key === 'christmas';
+    const known = ['day', 'sunset', 'night', 'rain', 'snow', 'christmas'].includes(key);
+    return {
+      known, grand,
+      chimes: grand ? 8 : 5,
+      notes: grand ? 9 : 7,
+      claps: grand ? 20 : 12,
+      durationMs: grand ? 1600 : 1200
+    };
+  }
+  /*TIME-WORD-DISCOVERY-CORE-END*/
+  // Cycle 480: first time/weather/season word registration. Sky
+  // wind-chime sparkles (rain drops / snow bells / jingle bells by
+  // pitch), rising arpeggio and crowd applause. No asset.
+  function timeWordDiscoverySound(key) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = timeWordDiscoveryPlan(key);
+    if (!plan.known) return;
+    const base = key === 'night' ? 880 : key === 'rain' ? 1175
+      : key === 'snow' ? 1568 : key === 'christmas' ? 1319 : 1047;
+    for (let i = 0; i < plan.chimes; i++) {
+      setTimeout(() => tone(base * (1 + i * 0.16), base * (1.02 + i * 0.16),
+        0.24, 'sine', 0.1), i * 80);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02,
+        0.22, 'triangle', 0.11), 320 + i * 80);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 520 + (plan.durationMs - 640) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550,
+        0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [523, 784, 1047, 1568].forEach((f) => setTimeout(
+      () => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1783,7 +1823,9 @@
     _beginnerTrackCompletePlan: beginnerTrackCompletePlan,
     beginnerTrackComplete: beginnerTrackCompleteSound,
     _vendingWordsCompletePlan: vendingWordsCompletePlan,
+    _timeWordDiscoveryPlan: timeWordDiscoveryPlan,
     vendingWordsComplete: vendingWordsCompleteSound,
+    timeWordDiscovery: timeWordDiscoverySound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

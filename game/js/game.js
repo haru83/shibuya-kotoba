@@ -533,7 +533,12 @@
     if (!w || !Study || !Study.registerWord) return false;
     const source = (key === 'rain' || key === 'snow') ? '날씨'
       : key === 'christmas' ? '시즌 이벤트' : '시간대';
-    return Study.registerWord({ ...w, source });
+    const registered = Study.registerWord({ ...w, source });
+    if (registered) {
+      window.dispatchEvent(new CustomEvent('kotoba:time-word-discovered',
+        { detail: { key, word: w.word } }));
+    }
+    return registered;
   }
 
   // Cycle 21: title season badge + live NPC count chip. Both are
@@ -5460,6 +5465,66 @@
       return;
     }
     spawnVendingWordsCompleteVfx(plan);
+  });
+  /*TIME-WORD-VFX-CORE-START*/
+  function timeWordVfxPlan(detail) {
+    const d = detail || {};
+    const themes = {
+      day: '#ffd166', sunset: '#ff8c42', night: '#7b7fd4',
+      rain: '#38bdf8', snow: '#bfe9ff', christmas: '#e9b44c'
+    };
+    if (!themes[d.key]) return { show: false, arrowRain: false, bursts: 0 };
+    const grand = d.key === 'christmas';
+    return {
+      show: true, key: d.key, grand,
+      color: themes[d.key],
+      circleSize: grand ? 5.6 : 4.6,
+      roseSize: grand ? 1.8 : 1.4,
+      arrowRain: grand,
+      bursts: grand ? 3 : 2
+    };
+  }
+  /*TIME-WORD-VFX-CORE-END*/
+  // Cycle 480: first registration of the six time/weather/season
+  // words (朝/夕方/夜/雨/雪/クリスマス) was toast-only (plus a JP
+  // voice line), unlike silhouette/deck word moments. The single
+  // registerTimeWord funnel dispatches only on a real first
+  // registration, so repeats stay quiet. Theme colour per word,
+  // christmas grand with arrow rain, sky-chime applause, haptic,
+  // floating label; queued while a dialog/phone is open.
+  let pendingTimeWordVfx = null;
+  function spawnTimeWordVfx(plan) {
+    spawnMomentVfx(plan, 'time-word');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'time-word-' + i), i * 380);
+    }
+    if (Sound.timeWordDiscovery) Sound.timeWordDiscovery(plan.key);
+    else Sound.reward();
+    haptic(plan.grand ? [45, 40, 85] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '계절 단어 발견!', 'crit');
+  }
+  function flushTimeWordVfx() {
+    if (!pendingTimeWordVfx) return;
+    const queued = pendingTimeWordVfx;
+    pendingTimeWordVfx = null;
+    spawnTimeWordVfx(queued);
+  }
+  window.addEventListener('kotoba:time-word-discovered', (e) => {
+    const plan = timeWordVfxPlan(e && e.detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingTimeWordVfx = plan;
+      if (dlg && !dlg.__timeWordVfxHook) {
+        dlg.__timeWordVfxHook = true;
+        dlg.addEventListener('close', flushTimeWordVfx);
+      }
+      return;
+    }
+    spawnTimeWordVfx(plan);
   });
   /*CONSUMABLE-VFX-CORE-START*/
   function consumableVfxPlan(detail) {
