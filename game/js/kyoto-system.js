@@ -4295,7 +4295,22 @@
       { ax: 44, az: 39.4, bx: 54, bz: 39.4, outfit: 0xb84232, hair: 0x1f1924, kimono: true, obi: 0xfde68a, speed: 1.1 },
       { ax: 37.8, az: -38.6, bx: 43.4, bz: -38.6, outfit: 0x4a7c59, hair: 0x292524, kimono: false, speed: 1.14 },
       { ax: -39, az: -32.8, bx: -31, bz: -32.8, outfit: 0x6b4c35, hair: 0x1c1917, kimono: true, obi: 0xe6a95b, speed: 1.08 },
-      { ax: -42, az: 22.2, bx: -20, bz: 22.2, outfit: 0x5d4c6b, hair: 0x1e293b, kimono: false, speed: 1.2 }
+      { ax: -42, az: 22.2, bx: -20, bz: 22.2, outfit: 0x5d4c6b, hair: 0x1e293b, kimono: false, speed: 1.2 },
+      // Cycle 544 (G2/G3): Kyoto fewest village pedestrians again
+      // (35 vs 36-41 elsewhere). Painted-ground audit: shrine
+      // approach wings 11.7m, bamboo path north end 10.6m, north
+      // cross-connector west-centre 8.0m, central street east
+      // sidewalk south 7.5m and Arashiyama south plaza south edge
+      // 6.5m from the nearest route. Six lanes reuse the instanced
+      // pools, so draw calls are unchanged. Lanes clear the shrine
+      // rocks/lanterns/bench, bamboo fences/lantern, machiya
+      // frontage, andon lanterns and the south-plaza bench.
+      { ax: -11.5, az: -31.5, bx: -11.5, bz: -25.5, outfit: 0x8f3a4a, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.1 },
+      { ax: 11.5, az: -31.5, bx: 11.5, bz: -25.5, outfit: 0x3b6647, hair: 0x292524, kimono: true, obi: 0xf3c677, speed: 1.14 },
+      { ax: -19.8, az: -25, bx: -19.8, bz: -15, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.18 },
+      { ax: -10.5, az: -19, bx: -10.5, bz: -13, outfit: 0x6b4c35, hair: 0x1e293b, kimono: true, obi: 0xe6a95b, speed: 1.12 },
+      { ax: 5.3, az: 24, bx: 5.3, bz: 34, outfit: 0xb84232, hair: 0x1f1924, kimono: false, speed: 1.24 },
+      { ax: -44, az: 39.6, bx: -35, bz: 39.6, outfit: 0x4a7c59, hair: 0x27272a, kimono: true, obi: 0xf3c677, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

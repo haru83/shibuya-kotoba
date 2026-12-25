@@ -11535,6 +11535,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 543 home note cleanup checked');
 }
 
+// Cycle 544: Kyoto shrine/bamboo/connector/sidewalk/plaza edge peds (35 -> 41).
+{
+  const kyoto = readFileSync(join(root, 'game/js/kyoto-system.js'), 'utf8');
+  for (const token of ['ax: -11.5, az: -31.5', 'ax: 11.5, az: -31.5',
+    'ax: -19.8, az: -25', 'ax: -10.5, az: -19', 'ax: 5.3, az: 24',
+    'ax: -44, az: 39.6']) {
+    if (!kyoto.includes(token)) fatal.push(`kyoto-system.js: cycle 544 edge lane missing: ${token}`);
+  }
+  console.log('cycle 544 kyoto edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
