@@ -564,7 +564,115 @@
       "status": "ok",
       "bytes": 92205,
       "updatedAt": "2026-12-23T12:38:18.596Z"
+    },
+    "ky_lesson_arashiyama_tofu_t1.mp3": {
+      "id": "ky_lesson_arashiyama_tofu_t1",
+      "kind": "lesson",
+      "lesson": "ky_lesson_arashiyama_tofu",
+      "turn": 1,
+      "speaker": "두부 요리 점원",
+      "voice": "Aoede",
+      "text": "いらっしゃいませ。嵐山の湯豆腐と湯葉の御膳でございます。",
+      "status": "ok",
+      "bytes": 62829,
+      "updatedAt": "2026-12-25T08:44:33.344Z"
+    },
+    "ky_lesson_arashiyama_boat_t2.mp3": {
+      "id": "ky_lesson_arashiyama_boat_t2",
+      "kind": "lesson",
+      "lesson": "ky_lesson_arashiyama_boat",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Aoede",
+      "text": "舟に乗る前に、注意することはありますか？",
+      "status": "ok",
+      "bytes": 43533,
+      "updatedAt": "2026-12-25T08:44:50.937Z"
+    },
+    "ky_lesson_arashiyama_boat_t1.mp3": {
+      "id": "ky_lesson_arashiyama_boat_t1",
+      "kind": "lesson",
+      "lesson": "ky_lesson_arashiyama_boat",
+      "turn": 1,
+      "speaker": "가쓰라강 뱃사공",
+      "voice": "Orus",
+      "text": "渡月橋のたもとへようこそ。川下りの舟にご案内いたします。",
+      "status": "ok",
+      "bytes": 61965,
+      "updatedAt": "2026-12-25T08:44:51.779Z"
+    },
+    "ky_lesson_arashiyama_tofu_t3.mp3": {
+      "id": "ky_lesson_arashiyama_tofu_t3",
+      "kind": "lesson",
+      "lesson": "ky_lesson_arashiyama_tofu",
+      "turn": 3,
+      "speaker": "두부 요리 점원",
+      "voice": "Aoede",
+      "text": "豆乳を温めたときにできる薄い膜で、やさしい甘みがございます。",
+      "status": "ok",
+      "bytes": 65709,
+      "updatedAt": "2026-12-25T08:45:04.672Z"
+    },
+    "ky_lesson_arashiyama_tofu_t2.mp3": {
+      "id": "ky_lesson_arashiyama_tofu_t2",
+      "kind": "lesson",
+      "lesson": "ky_lesson_arashiyama_tofu",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Kore",
+      "text": "湯葉はどのような食べ物ですか？",
+      "status": "ok",
+      "bytes": 36909,
+      "updatedAt": "2026-12-25T08:45:17.708Z"
+    },
+    "ky_lesson_kitsune_t1.mp3": {
+      "id": "ky_lesson_kitsune_t1",
+      "kind": "lesson",
+      "lesson": "ky_lesson_kitsune",
+      "turn": 1,
+      "speaker": "여우",
+      "voice": "Aoede",
+      "text": "こんこん。嵐山の竹林は私の縄張りだよ。",
+      "status": "ok",
+      "bytes": 57069,
+      "updatedAt": "2026-12-25T08:45:20.995Z"
+    },
+    "ky_lesson_kitsune_t2.mp3": {
+      "id": "ky_lesson_kitsune_t2",
+      "kind": "lesson",
+      "lesson": "ky_lesson_kitsune",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "通ってもいい？言葉を教えてくれたら嬉しいな。",
+      "status": "ok",
+      "bytes": 55629,
+      "updatedAt": "2026-12-25T08:45:22.822Z"
+    },
+    "ky_lesson_kitsune_t3.mp3": {
+      "id": "ky_lesson_kitsune_t3",
+      "kind": "lesson",
+      "lesson": "ky_lesson_kitsune",
+      "turn": 3,
+      "speaker": "여우",
+      "voice": "Aoede",
+      "text": "いいよ。「化ける」は姿を変えるという意味だこん。",
+      "status": "ok",
+      "bytes": 52749,
+      "updatedAt": "2026-12-25T08:45:38.272Z"
+    },
+    "ky_lesson_arashiyama_boat_t3.mp3": {
+      "id": "ky_lesson_arashiyama_boat_t3",
+      "kind": "lesson",
+      "lesson": "ky_lesson_arashiyama_boat",
+      "turn": 3,
+      "speaker": "가쓰라강 뱃사공",
+      "voice": "Orus",
+      "text": "救命胴衣をお召しになって、手すりにつかまってくださいませ。",
+      "status": "ok",
+      "bytes": 54765,
+      "updatedAt": "2026-12-25T08:46:42.468Z"
     }
   },
-  "updatedAt": "2026-12-23T12:38:18.596Z"
+  "updatedAt": "2026-12-25T08:46:42.468Z"
 }
