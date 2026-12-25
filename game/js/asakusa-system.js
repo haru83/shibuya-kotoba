@@ -3546,7 +3546,21 @@
       { ax: 21.6, az: -23, bx: 21.6, bz: -44, outfit: 0x65a30d, hair: 0x27272a, kimono: false, speed: 1.3 },
       { ax: 14, az: -40, bx: 20, bz: -40, outfit: 0x7c2d12, hair: 0x1f1924, kimono: true, obi: 0x67e8f9, speed: 1.14 },
       { ax: -16, az: 28, bx: -16, bz: -18, outfit: 0x0f766e, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.16 },
-      { ax: -18.5, az: -20, bx: -18.5, bz: 24, outfit: 0x475569, hair: 0x451a03, kimono: false, speed: 1.22 }
+      { ax: -18.5, az: -20, bx: -18.5, bz: 24, outfit: 0x475569, hair: 0x451a03, kimono: false, speed: 1.22 },
+      // Cycle 533 (G2/G3): Asakusa still had the fewest village
+      // pedestrians (23 vs 27-31 elsewhere). South plaza edges,
+      // temple courtyard side walks, the Rokku back alley and the
+      // Denpoin back lane were 4.6-9.8m from the nearest route.
+      // Six lanes reuse the instanced pools, so the 150 draw-call
+      // budget is unchanged. Lanes clear plaza trees, courtyard
+      // benches/lamps/omikuji stands, shop boxes, the ferris wheel,
+      // carousel and back-lane planters.
+      { ax: -12.5, az: 30, bx: -12.5, bz: 45, outfit: 0xbe185d, hair: 0x1c1917, kimono: true, obi: 0xfde68a, speed: 1.18 },
+      { ax: 12.8, az: 45, bx: 12.8, bz: 30, outfit: 0x0284c7, hair: 0x3b271c, kimono: false, speed: 1.24 },
+      { ax: 7, az: -33, bx: 15, bz: -33, outfit: 0x65a30d, hair: 0x27272a, kimono: true, obi: 0xfda4af, speed: 1.16 },
+      { ax: -15, az: -33, bx: -7, bz: -33, outfit: 0x7c2d12, hair: 0x1f1924, kimono: false, speed: 1.2 },
+      { ax: -54.8, az: 32, bx: -54.8, bz: -32, outfit: 0xec4899, hair: 0x1e293b, kimono: false, speed: 1.18 },
+      { ax: -27.2, az: -22, bx: -27.2, bz: 28, outfit: 0x0f766e, hair: 0x292524, kimono: true, obi: 0x67e8f9, speed: 1.14 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
