@@ -275,7 +275,7 @@ const near = (pts, x, z, r = 2.5) => pts.some((p) => Math.hypot(p.x - x, p.z - z
 const { pts, stats } = zonePoints(Ky);
 assert.ok(stats.approxDrawCalls <= 150, `draw calls ${stats.approxDrawCalls} <= 150`);
 assert.equal(stats.npcCount, 18, '18 NPCs incl. Higashiyama tanuki (cycle 463)');
-assert.equal(stats.pedCount, 23, '23 pedestrians incl. Higashiyama 6 (cycle 459)');
+assert.equal(stats.pedCount, 29, '29 pedestrians incl. Higashiyama 6 + edge lanes 6 (cycle 529)');
 // District content exists across the new street, not just at its mouth
 for (const [x, z] of [[-37.2, 26], [-44.8, 19], [-37.4, 9], [-44.6, -5], [-37.2, -26], [-44.8, -33], [-41, 38.8]]) {
   assert.ok(near(pts, x, z, 3), `arashiyama prop instance near (${x},${z})`);

@@ -11370,6 +11370,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 528 harajuku edge peds checked');
 }
 
+// Cycle 529: Kyoto station/Yasaka-plaza/east-approach edge peds (23 -> 29).
+{
+  const kyoto = readFileSync(join(root, 'game/js/kyoto-system.js'), 'utf8');
+  for (const token of ['ax: -17, az: 43.8', 'ax: 17, az: 43.8',
+    'ax: 44, az: 29.6', 'ax: 55.2, az: 30', 'ax: 20.2, az: -20',
+    'ax: -44, az: -28.6']) {
+    if (!kyoto.includes(token)) fatal.push(`kyoto-system.js: cycle 529 edge lane missing: ${token}`);
+  }
+  console.log('cycle 529 kyoto edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -4263,7 +4263,23 @@
       { ax: 41.2, az: 22, bx: 41.2, bz: -18, outfit: 0xd97706, hair: 0x27272a, kimono: true, obi: 0xe6c17a, speed: 1.2 },
       { ax: 18, az: 40, bx: 42, bz: 40, outfit: 0x4a7c59, hair: 0x1e293b, kimono: true, obi: 0xf3c677, speed: 1.18 },
       { ax: 42, az: 4, bx: 24, bz: 4, outfit: 0x8f3a4a, hair: 0x292524, kimono: true, obi: 0xe6a95b, speed: 1.14 },
-      { ax: 41.2, az: -20, bx: 41.2, bz: -34, outfit: 0x5d4c6b, hair: 0x1c1917, kimono: false, speed: 1.12 }
+      { ax: 41.2, az: -20, bx: 41.2, bz: -34, outfit: 0x5d4c6b, hair: 0x1c1917, kimono: false, speed: 1.12 },
+      // Cycle 529 (G2/G3): Kyoto tied Asakusa for fewest village
+      // pedestrians (23). Measured nearest-route distance: south
+      // station plaza (the spawn) 8.8m at its west/east ends, Yasaka
+      // pagoda plaza north/east edges 6.4-9m, east Fushimi approach
+      // (x 20, z -28..-40 lanterns) 17m, Arashiyama north garden
+      // plaza 5.2m. Six lanes reuse the instanced pools, so draw
+      // calls are unchanged. Lanes clear the Osaka ticket kiosk,
+      // station trees/lanterns, pagoda box, stall/planter/lamp,
+      // brook box (x >= 21.6), approach lanterns/trees and the
+      // north-garden bamboo clump.
+      { ax: -17, az: 43.8, bx: -10, bz: 43.8, outfit: 0x8f3a4a, hair: 0x1c1917, kimono: true, obi: 0xf3c677, speed: 1.14 },
+      { ax: 17, az: 43.8, bx: 10, bz: 43.8, outfit: 0x2c5f6b, hair: 0x292524, kimono: false, speed: 1.24 },
+      { ax: 44, az: 29.6, bx: 54, bz: 29.6, outfit: 0xb84232, hair: 0x1f1924, kimono: true, obi: 0xfde68a, speed: 1.1 },
+      { ax: 55.2, az: 30, bx: 55.2, bz: 39, outfit: 0x4a7c59, hair: 0x3b271c, kimono: false, speed: 1.18 },
+      { ax: 20.2, az: -20, bx: 20.2, bz: -44, outfit: 0x6b4c35, hair: 0x1c1917, kimono: true, obi: 0xe6a95b, speed: 1.08 },
+      { ax: -44, az: -28.6, bx: -32, bz: -28.6, outfit: 0x3b4d61, hair: 0x27272a, kimono: false, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
