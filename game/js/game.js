@@ -2231,7 +2231,7 @@
       if (progress.complete) {
         state.arena.active = false;
         clearWorldProjectiles();
-        Sound.levelUp();
+        spawnArenaClearVfx(arenaClearVfxPlan(progress));
         spawnShockRing(new THREE.Vector3(state.player.x, 0.5, state.player.z), 0xe9b44c, 10.0);
         spawnCelebrationVfx('quest'); // cycle 374
         spawnHitParticles(state.player.x, 1.4, state.player.z, 0xe9b44c, 36, 5.0);
@@ -4716,6 +4716,40 @@
     }
     spawnItemCraftedVfx(plan);
   });
+  /*ARENA-CLEAR-VFX-CORE-START*/
+  function arenaClearVfxPlan(detail) {
+    const d = detail || {};
+    const total = Math.floor(Number(d.total) || 0);
+    if (!d.complete || total < 1) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const grand = total >= 8;
+    return {
+      show: true, total, grand,
+      color: grand ? '#e9b44c' : '#ff8fab',
+      circleSize: grand ? 6.4 : 5.4,
+      roseSize: grand ? 1.9 : 1.6,
+      arrowRain: true,
+      bursts: grand ? 4 : 3
+    };
+  }
+  /*ARENA-CLEAR-VFX-CORE-END*/
+  // Cycle 428: scramble arena clear was toast + levelUp blip + one
+  // ring despite being the headline world-combat clear. Gold/pink
+  // circle + rose + arrow rain bursts, fanfare applause, haptic,
+  // floating label; 8+ mob arenas go grand.
+  function spawnArenaClearVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'arena-clear');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'arena-clear-' + i), i * 380);
+    }
+    if (Sound.arenaClear) Sound.arenaClear(plan.grand);
+    else Sound.levelUp();
+    haptic(plan.grand ? [60, 40, 60, 40, 120] : [50, 40, 90]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.8, state.player.z),
+      '아레나 제패!', 'crit');
+  }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
     const queued = pendingDungeonRewardVfx;

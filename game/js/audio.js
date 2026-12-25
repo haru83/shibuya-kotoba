@@ -1023,6 +1023,32 @@
     [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*ARENA-CLEAR-CORE-START*/
+  function arenaClearPlan(grand) {
+    return grand
+      ? { notes: 10, claps: 28, durationMs: 1800, grand: true }
+      : { notes: 8, claps: 18, durationMs: 1400, grand: false };
+  }
+  /*ARENA-CLEAR-CORE-END*/
+  // Cycle 428: arena clear fanfare. Horn-like rising call +
+  // sparkle arpeggio + crowd applause. No asset.
+  function arenaClearSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = arenaClearPlan(grand);
+    [523, 659, 784, 1047].forEach((f, i) => {
+      setTimeout(() => tone(f, f * 1.01, 0.3, 'sawtooth', 0.07), i * 130);
+    });
+    const scale = [784, 988, 1175, 1568, 1976, 2349, 3136, 3951, 4699, 6272];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.2, 'triangle', 0.12), 520 + i * 72);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 560 + (plan.durationMs - 680) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [784, 1047, 1319, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.52, 'triangle', 0.09), plan.durationMs - 240));
+  }
+
   window.KotobaSound = {
     isEnabled: () => enabled,
     getVolumes: () => ({ bgm: bgmVol, sfx: sfxVol }),
@@ -1078,6 +1104,8 @@
     gearAcquired: gearAcquiredSound,
     _itemCraftedPlan: itemCraftedPlan,
     itemCrafted: itemCraftedSound,
+    _arenaClearPlan: arenaClearPlan,
+    arenaClear: arenaClearSound,
     _audioCtxState: () => (ctx ? ctx.state : 'none'),
     _recoverAudioContext: recoverAudioContext,
     _voiceState: () => ({ pausedByVisibility: voicePausedByVisibility,

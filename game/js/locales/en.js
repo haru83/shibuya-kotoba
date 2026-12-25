@@ -4914,6 +4914,7 @@ window.KotobaLocales.en = {
 "제목·의뢰인·목표·보상 검색": "Search title · client · goal · reward",
 "제작 완료! 가방에서 사용할 수 있어요.": "Crafted! You can use it from your Bag.",
 "제작 완료!": "Crafted!",
+"아레나 제패!": "Arena cleared!",
 "제작 재료": "Crafting materials",
 "제작법을 찾을 수 없습니다.": "Recipe not found.",
 "제작하기": "Craft",
