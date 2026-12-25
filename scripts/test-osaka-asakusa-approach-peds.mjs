@@ -21,7 +21,7 @@ const distSeg = (x, z, r) => {
 const nearest = (routes, x, z) => Math.min(...routes.map((r) => distSeg(x, z, r)));
 
 const osaka = routesOf('osaka-system.js');
-assert.equal(osaka.length, 30, '30 osaka pedestrians incl. cycle 530 edge lanes 6');
+assert.equal(osaka.length, 36, '36 osaka pedestrians incl. cycle 537 edge lanes 6');
 const osakaReport = {};
 for (const [name, [x, z]] of Object.entries({
   airportCounter: [-8.6, 43.2], airportPad: [-8.6, 41.95], stationFront: [0, 47.6],

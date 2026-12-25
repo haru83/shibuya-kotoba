@@ -4298,7 +4298,20 @@
       { ax: -53, az: 44, bx: -41, bz: 44, outfit: 0xf59e0b, hair: 0x3b271c, speed: 1.26 },
       { ax: -52.8, az: 32, bx: -52.8, bz: 40, outfit: 0xec4899, hair: 0x7e22ce, speed: 1.18 },
       { ax: -52, az: -42, bx: -41, bz: -42, outfit: 0x14b8a6, hair: 0x1f1924, speed: 1.16 },
-      { ax: 41, az: -42, bx: 53, bz: -42, outfit: 0xff7a2f, hair: 0x292524, speed: 1.22 }
+      { ax: 41, az: -42, bx: 53, bz: -42, outfit: 0xff7a2f, hair: 0x292524, speed: 1.22 },
+      // Cycle 537 (G2/G3): Osaka again had the fewest village
+      // pedestrians (30 vs 31-35 elsewhere). Both shop back lanes
+      // were 11.4m from the nearest route, the north-plaza outer
+      // edges 6.3-6.7m, and both south-connector aprons 5.2m. Six
+      // lanes reuse the instanced pools, so draw calls are unchanged.
+      // Back lanes clear the shop boxes (x +/-46..52.4) and Polyfork
+      // lamps; aprons clear connector trees/benches/lamps/planters.
+      { ax: 55.2, az: -18, bx: 55.2, bz: 24, outfit: 0x0ea5e9, hair: 0x27272a, speed: 1.24 },
+      { ax: -55.2, az: 24, bx: -55.2, bz: -18, outfit: 0xf43f5e, hair: 0x3b271c, speed: 1.28 },
+      { ax: 55.2, az: -40, bx: 55.2, bz: -33, outfit: 0x84cc16, hair: 0x1f1924, speed: 1.2 },
+      { ax: -55.2, az: -33, bx: -55.2, bz: -40, outfit: 0x9333ea, hair: 0x292524, speed: 1.22 },
+      { ax: 18, az: 31, bx: 34, bz: 31, outfit: 0x14b8a6, hair: 0x1c1917, speed: 1.26 },
+      { ax: -34, az: 31, bx: -18, bz: 31, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.24 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

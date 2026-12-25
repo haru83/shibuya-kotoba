@@ -11458,6 +11458,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 536 asakusa edge peds checked');
 }
 
+// Cycle 537: Osaka back-lane/north-edge/connector-apron edge peds (30 -> 36).
+{
+  const osaka = readFileSync(join(root, 'game/js/osaka-system.js'), 'utf8');
+  for (const token of ['ax: 55.2, az: -18', 'ax: -55.2, az: 24',
+    'ax: 55.2, az: -40', 'ax: -55.2, az: -33', 'ax: 18, az: 31',
+    'ax: -34, az: 31']) {
+    if (!osaka.includes(token)) fatal.push(`osaka-system.js: cycle 537 edge lane missing: ${token}`);
+  }
+  console.log('cycle 537 osaka edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
