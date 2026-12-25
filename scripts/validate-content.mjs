@@ -10477,6 +10477,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 459 kyoto higashiyama expansion checked');
 }
 
+// Cycle 460: Okinawa Heiwa-dori west loop district.
+{
+  const okinawa = readFileSync(join(root, 'game', 'js', 'okinawa-system.js'), 'utf8');
+  for (const needle of ['buildHeiwaDistrict', 'const PLAY_MIN_X = -56', '平和通り', '波の上宮', '泊いゆまち']) {
+    if (!okinawa.includes(needle)) fatal.push(`okinawa-system.js: cycle 460 missing ${needle}`);
+  }
+  console.log('cycle 460 okinawa heiwa expansion checked');
+}
+
 // Cycle 393: regular-customer level-up + purification tier VFX.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');

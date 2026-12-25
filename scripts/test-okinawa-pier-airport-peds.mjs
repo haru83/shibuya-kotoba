@@ -20,7 +20,7 @@ const distSeg = (x, z, r) => {
 };
 const nearest = (x, z) => Math.min(...routes.map((r) => distSeg(x, z, r)));
 
-assert.equal(routes.length, 19, '19 okinawa pedestrians incl. pier/airport 4');
+assert.equal(routes.length, 25, '25 okinawa pedestrians incl. Heiwa 6 (cycle 460)');
 const landmarks = {
   pierTip: [0, -44], pierMid: [0, -40], airportCounter: [0, 45.8],
   airportExitOsaka: [-4.2, 46], airportExitShibuya: [4.2, 46], entrySpawn: [0, 40],
@@ -40,7 +40,7 @@ for (let z = 34; z <= 44; z += 2) {
 }
 // New lanes stay on the pier deck (rails x=+-4.55, sea colliders beyond
 // x=+-4.9) and clear of the airport portals at (+-4.2, 46).
-const added = routes.slice(-4);
+const added = routes.slice(-10, -6); // cycle 460: Heiwa routes appended after pier/airport
 for (const r of added.slice(0, 2)) {
   assert.ok(Math.abs(r.ax) <= 3 && Math.abs(r.bx) <= 3, 'pier lane inside deck');
   assert.ok(Math.min(r.az, r.bz) >= -44 && Math.max(r.az, r.bz) <= -34, 'pier lane on deck span');

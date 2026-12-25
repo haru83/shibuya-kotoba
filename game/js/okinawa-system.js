@@ -28,7 +28,7 @@
 
   const WORLD_HALF_X = 70; // cycle 375: Tsuboya east expansion
   const WORLD_HALF_Z = 76;
-  const PLAY_MIN_X = -26;
+  const PLAY_MIN_X = -56; // cycle 460: Heiwa-dori west expansion
   const PLAY_MAX_X = 56; // cycle 375
   const PLAY_MIN_Z = -46;
   const PLAY_MAX_Z = 50;
@@ -66,6 +66,9 @@
   const GLASS_BOAT_POS = { x: -13.5, z: -44 };
   const TSUBOYA_POS = { x: 41, z: 4 };
   const NOBORIGAMA_POS = { x: 50, z: 35 };
+  const HEIWA_POS = { x: -41, z: 4 }; // cycle 460
+  const NAMINOUE_POS = { x: -47, z: -32 }; // cycle 460
+  const TOMARI_POS = { x: -47, z: 35 }; // cycle 460
 
   // Shop counter positions (cycle 305 physical shop commerce)
   const SOBA_COUNTER_POS = { x: -5.8, z: 17.0 };
@@ -2310,6 +2313,28 @@
       ctx.stroke();
     }
 
+    // Cycle 460: Heiwa-dori west district — lane, connectors, plazas.
+    ctx.fillStyle = '#e8d7bd';
+    ctx.fillRect(toPx(-45), toPz(-36), toPx(-37) - toPx(-45), toPz(40) - toPz(-36)); // Heiwa lane
+    ctx.fillStyle = '#eee0c8';
+    ctx.fillRect(toPx(-45), toPz(22), toPx(-13) - toPx(-45), toPz(29) - toPz(22)); // south connector
+    ctx.fillRect(toPx(-45), toPz(-20), toPx(-13) - toPx(-45), toPz(-13) - toPz(-20)); // north connector
+    ctx.fillStyle = '#f0e2cc';
+    ctx.fillRect(toPx(-56), toPz(29), toPx(-37) - toPx(-56), toPz(40) - toPz(29)); // Tomari fish market plaza
+    ctx.fillRect(toPx(-53), toPz(-36), toPx(-37) - toPx(-53), toPz(-29) - toPz(-36)); // Naminoue shrine plaza
+    ctx.fillStyle = '#dcc7a8';
+    ctx.fillRect(toPx(-52.6), toPz(-29), toPx(-45) - toPx(-52.6), toPz(29) - toPz(-29)); // west shop apron
+    ctx.fillRect(toPx(-37), toPz(-12), toPx(-30.4) - toPx(-37), toPz(21) - toPz(-12)); // east shop apron
+    ctx.strokeStyle = 'rgba(0, 184, 200, 0.30)';
+    ctx.lineWidth = 1.2;
+    for (let z = -34; z <= 38; z += 4) {
+      const py = toPz(z);
+      ctx.beginPath();
+      ctx.moveTo(toPx(-45), py);
+      ctx.lineTo(toPx(-37), py);
+      ctx.stroke();
+    }
+
     minimapCanvas = cv;
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -3058,7 +3083,7 @@
     });
 
     // Preserve exact ocean water colliders (beach & wooden pier walkable, deep sea blocked)
-    boxColliders.push({ minX: -54, maxX: -4.9, minZ: -54, maxZ: -36.2 });
+    boxColliders.push({ minX: -70, maxX: -4.9, minZ: -54, maxZ: -36.2 }); // cycle 460 sea wall follows west expansion
     boxColliders.push({ minX: 4.9, maxX: 70, minZ: -54, maxZ: -36.2 }); // cycle 375: east sea wall follows expansion
 
     // --- Emerald Sea Shimmering Wave & White Shoreline Surf Foam Bands (36 instanced bands!) ---
@@ -3563,6 +3588,219 @@
   }
 
   // Cycle 334/375: Batch all 15 Okinawa NPCs (legs, torso, aprons, arms, head, hair, 5 hat types, rings, gems) into 14 InstancedMeshes!
+
+  // Cycle 460 (user feedback): Okinawa still read as one straight
+  // street with an east spur. West expands to x -56 as a loop:
+  // Heiwa-dori covered market lane, Tomari fish-market plaza south
+  // (fishing boats, crates, ice stalls), Naminoue shrine cliff plaza
+  // north overlooking the sea — benchmarked on the real Naha market
+  // arcades and Naminoue-gu, virtual shop names only.
+  function buildHeiwaDistrict(group, grad) {
+    const dummy = new THREE.Object3D();
+    const wallB = createGeoBuilder();
+    const darkB = createGeoBuilder();
+    const coralB = createGeoBuilder();
+    const tealB = createGeoBuilder();
+    const goldB = createGeoBuilder();
+    const greenB = createGeoBuilder();
+    const redB = createGeoBuilder();
+    const stoneB = createGeoBuilder();
+    const signCols = [coralB, tealB, goldB, redB];
+
+    // Market rows: west row faces east, east row faces west. East row
+    // leaves both connectors open; west row leaves both plazas open.
+    const rows = [];
+    for (const z of [25, 15, 5, -5, -15, -25]) rows.push({ x: -49.2, z, face: 1, h: 5.6 + (Math.abs(z) % 3) * 0.5 });
+    for (const z of [12, 2, -8]) rows.push({ x: -33.8, z, face: -1, h: 5.4 + (Math.abs(z) % 2) * 0.5 });
+    rows.forEach((r, idx) => {
+      const frontX = r.x + r.face * 3.2;
+      wallB.box(r.x, r.h * 0.5, r.z, 6.4, r.h, 8.6);
+      redB.slopedBox(r.x, r.h, r.h + 1.1, r.z, 7.2, 9.4, 4.6, 6.8); // akagawara roof
+      redB.cyl(r.x, r.h + 1.18, r.z, 0.22, 0.22, 6.8, 7, Math.PI / 2, 0, 0);
+      const sb = signCols[idx % signCols.length];
+      sb.box(frontX + r.face * 0.12, r.h - 0.7, r.z, 0.24, 1.0, 7.6);
+      tealB.box(frontX + r.face * 0.06, 1.5, r.z - 1.7, 0.12, 2.7, 4.4);
+      darkB.box(frontX + r.face * 0.06, 1.35, r.z + 2.3, 0.12, 2.7, 1.5);
+      for (let i = 0; i < 3; i++) sb.box(frontX + r.face * 0.22, 2.45, r.z + 1.75 + i * 0.55, 0.1, 1.15, 0.48);
+      sb.box(frontX + r.face * 0.7, 3.05, r.z - 1.2, 1.5, 0.12, 6.0, 0, 0, r.face * -0.2);
+      for (const wz of [-2.6, 0, 2.6]) {
+        goldB.box(frontX + r.face * 0.06, 4.3, r.z + wz, 0.12, 1.05, 1.45);
+      }
+      boxColliders.push({ minX: r.x - 3.2, maxX: r.x + 3.2, minZ: r.z - 4.3, maxZ: r.z + 4.3 });
+    });
+
+    // Tomari fish-market plaza south: fishing boat, fish crates, ice.
+    darkB.ellipsoid(-50, 0.55, 35, 1.3, 0.65, 3.8, 8, 5); // hull
+    tealB.box(-50, 1.15, 35, 1.9, 0.16, 3.8); // deck
+    darkB.cyl(-50, 2.6, 35, 0.09, 0.12, 3.0, 6); // mast
+    coralB.box(-50, 3.6, 35.9, 0.08, 1.5, 1.7, 0.35, 0, 0); // sail
+    boxColliders.push({ minX: -51.6, maxX: -48.4, minZ: 31.2, maxZ: 38.8 });
+    for (const [cx, cz] of [[-45.5, 32], [-45.5, 35], [-45.5, 38], [-54, 32.5], [-54, 37.5]]) {
+      goldB.box(cx, 0.4, cz, 1.1, 0.8, 1.1);
+      tealB.box(cx, 0.88, cz, 0.95, 0.16, 0.95); // ice top
+      colliders.push({ x: cx, z: cz, r: 0.85 });
+    }
+
+    // Naminoue shrine cliff plaza north: vermilion torii, shrine hall,
+    // stone lanterns, cliff rail over the sea.
+    for (const gx of [-49.2, -44.8]) {
+      redB.cyl(gx, 2.3, -30.5, 0.32, 0.38, 4.6, 8);
+      colliders.push({ x: gx, z: -30.5, r: 0.55 });
+    }
+    redB.box(-47, 4.85, -30.5, 6.4, 0.45, 0.5);
+    redB.box(-47, 3.9, -30.5, 5.2, 0.35, 0.4);
+    wallB.box(-52.5, 1.9, -33.5, 4.6, 3.8, 4.2); // shrine hall
+    redB.slopedBox(-52.5, 3.8, 5.0, -33.5, 5.6, 5.2, 3.4, 3.8);
+    goldB.box(-50.15, 1.6, -33.5, 0.14, 2.4, 1.6); // hall doors
+    boxColliders.push({ minX: -54.8, maxX: -50.2, minZ: -35.6, maxZ: -31.4 });
+    for (const [lx, lz] of [[-44, -33.5], [-44, -35.2], [-49.5, -35.2]]) {
+      stoneB.cyl(lx, 0.8, lz, 0.16, 0.22, 1.6, 6);
+      goldB.box(lx, 1.85, lz, 0.55, 0.5, 0.55);
+      stoneB.box(lx, 2.3, lz, 0.85, 0.18, 0.85);
+      colliders.push({ x: lx, z: lz, r: 0.55 });
+    }
+    darkB.box(-47, 1.05, -35.9, 12.0, 0.14, 0.14); // cliff rail
+    for (let px = -52.6; px <= -41.4; px += 1.6) darkB.box(px, 0.55, -35.9, 0.14, 1.1, 0.14);
+
+    // Market stalls along lane edges and plazas.
+    const stallSpots = [
+      [-45.8, 19, 1], [-45.8, -2, 1], [-36.2, 16, -1],
+      [-36.2, -6, -1], [-45.8, -32, 1], [-36.2, 33, -1]
+    ];
+    for (const [sx, sz, face] of stallSpots) {
+      darkB.box(sx, 0.95, sz, 1.5, 1.9, 2.6);
+      coralB.box(sx + face * 0.35, 2.35, sz, 2.3, 0.14, 3.0, 0, 0, face * -0.18);
+      goldB.box(sx + face * 0.78, 1.25, sz, 0.1, 0.5, 2.4);
+      for (let i = 0; i < 3; i++) tealB.ellipsoid(sx + face * 0.95, 1.95, sz - 0.9 + i * 0.9, 0.2, 0.26, 0.2, 7, 5);
+      colliders.push({ x: sx, z: sz, r: 1.15 });
+    }
+
+    // Benches + planters on lane edges, connectors and plazas.
+    const benchSpots = [
+      [-44.4, 28], [-37.6, 10], [-44.4, 0], [-37.6, -16], [-44.4, -19],
+      [-41, 38.8], [-41, -34.5], [-27, 27.8], [-27, -18.8]
+    ];
+    for (const [bx, bz] of benchSpots) {
+      const alongX = bz === 38.8 || bz === -34.5;
+      coralB.box(bx, 0.5, bz, alongX ? 2.2 : 0.6, 0.14, alongX ? 0.6 : 2.2);
+      darkB.box(bx, 0.22, bz, alongX ? 1.9 : 0.45, 0.44, alongX ? 0.45 : 1.9);
+      colliders.push({ x: bx, z: bz, r: 0.8 });
+    }
+    const planterSpots = [];
+    for (let i = 0; i < 6; i++) { planterSpots.push([-44.6, 31 - i * 11]); planterSpots.push([-37.4, 27 - i * 11]); }
+    for (let i = 0; i < 4; i++) planterSpots.push([-24.5, 24 - i * 13]);
+    for (const [px, pz] of planterSpots) {
+      darkB.box(px, 0.32, pz, 0.9, 0.64, 0.9);
+      greenB.ellipsoid(px, 0.95, pz, 0.55, 0.45, 0.55, 8, 6);
+      colliders.push({ x: px, z: pz, r: 0.62 });
+    }
+
+    const addB = (b, mat) => group.add(new THREE.Mesh(b.build(), mat));
+    addB(wallB, new THREE.MeshToonMaterial({ color: 0xf7ecd8, gradientMap: grad }));
+    addB(darkB, new THREE.MeshToonMaterial({ color: 0x4a3626, gradientMap: grad }));
+    addB(coralB, new THREE.MeshBasicMaterial({ color: 0xff6b81 }));
+    addB(tealB, new THREE.MeshBasicMaterial({ color: 0x00b8c8 }));
+    addB(goldB, new THREE.MeshToonMaterial({ color: 0xe6b95c, gradientMap: grad }));
+    addB(greenB, new THREE.MeshToonMaterial({ color: 0x3e8e5a, gradientMap: grad }));
+    addB(redB, new THREE.MeshToonMaterial({ color: 0xb23a2a, gradientMap: grad }));
+    addB(stoneB, new THREE.MeshToonMaterial({ color: 0x9c9a92, gradientMap: grad }));
+
+    // Palm street trees (instanced trunks + frond canopies).
+    const treeSpots = [];
+    for (let i = 0; i < 5; i++) { treeSpots.push([-44.8, 26 - i * 13]); treeSpots.push([-37.2, 19 - i * 13]); }
+    treeSpots.push([-39, 37], [-52, -30], [-39, -34], [-20, 27]);
+    const trunkB = createGeoBuilder();
+    trunkB.cyl(0, 2.2, 0, 0.16, 0.26, 4.4, 7);
+    const canopyB = createGeoBuilder();
+    canopyB.ellipsoid(0, 4.9, 0, 1.9, 0.55, 1.9, 9, 5);
+    canopyB.ellipsoid(0, 4.45, 0, 1.35, 0.45, 1.35, 8, 5);
+    const trunks = new THREE.InstancedMesh(trunkB.build(),
+      new THREE.MeshToonMaterial({ color: 0x8a6a4a, gradientMap: grad }), treeSpots.length);
+    const canopies = new THREE.InstancedMesh(canopyB.build(),
+      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), treeSpots.length);
+    const colTmp = new THREE.Color();
+    const canopyCols = [0x2e9e6b, 0x3e8e5a, 0x57b368, 0x2e9e6b];
+    treeSpots.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, i * 1.3, 0.06);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      canopies.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(canopyCols[i % canopyCols.length]);
+      canopies.setColorAt(i, colTmp);
+      colliders.push({ x: tx, z: tz, r: 0.58 });
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+    if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+    group.add(trunks, canopies);
+
+    // Street lamps (instanced poles + warm bulbs).
+    const lampSpots = [];
+    for (let i = 0; i < 6; i++) { lampSpots.push([-43.8, 34 - i * 12]); lampSpots.push([-38.2, 28 - i * 12]); }
+    lampSpots.push([-24, 27.6], [-54, 37.8]);
+    const poleB = createGeoBuilder();
+    poleB.cyl(0, 1.6, 0, 0.09, 0.14, 3.2, 6);
+    const poles = new THREE.InstancedMesh(poleB.build(),
+      new THREE.MeshToonMaterial({ color: 0x4b4257, gradientMap: grad }), lampSpots.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8 }), lampSpots.length);
+    lampSpots.forEach(([lx, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.position.set(lx, 0, lz);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(lx, 3.35, lz);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(i, dummy.matrix);
+      colliders.push({ x: lx, z: lz, r: 0.4 });
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    group.add(poles, bulbs);
+
+    // Lantern rows across the market lane (instanced spheres).
+    const lanternSpots = [];
+    for (const lz of [30, 18, 6, -6, -18, -28]) {
+      for (let i = 0; i < 5; i++) lanternSpots.push([-44.2 + i * 1.65, 4.5 - Math.abs(i - 2) * 0.2, lz]);
+    }
+    const lanterns = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lanternSpots.length);
+    lanternSpots.forEach(([lx, ly, lz], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1.25, 1);
+      dummy.position.set(lx, ly, lz);
+      dummy.updateMatrix();
+      lanterns.setMatrixAt(i, dummy.matrix);
+    });
+    lanterns.instanceMatrix.needsUpdate = true;
+    group.add(lanterns);
+
+    // Virtual district signs (no real shop names).
+    const signs = [
+      { x: -45.9, z: 5, ry: Math.PI / 2, title: '平和通り', sub: 'HEIWA-DORI MARKET', bg: '#0c2730', fg: '#5eead4', bd: '#00b8c8' },
+      { x: -36.9, z: 2, ry: -Math.PI / 2, title: '波の上宮', sub: 'NAMINOUE SHRINE', bg: '#2b0d0d', fg: '#fca5a5', bd: '#dc2626' },
+      { x: -41, z: 39.6, ry: 0, title: '泊いゆまち', sub: 'TOMARI FISH MARKET', bg: '#0c2730', fg: '#7dd3fc', bd: '#0284c7' }
+    ];
+    for (const sg of signs) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      drawSignCell(ctx, 0, 0, 512, 128, sg.title, sg.sub, sg.bg, sg.fg, sg.bd, 44, 24);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, 1.15),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      mesh.position.set(sg.x, 4.0, sg.z);
+      mesh.rotation.y = sg.ry;
+      group.add(mesh);
+    }
+  }
+
   function buildOkinawaNpcs(group, grad) {
     const G = getCharGeo();
     const nN = OKINAWA_NPCS.length;
@@ -3779,7 +4017,14 @@
       { ax: -2.2, az: -34, bx: -2.2, bz: -44, outfit: 0x38bdf8, hair: 0x1c1917, speed: 1.12 },
       { ax: 2.2, az: -44, bx: 2.2, bz: -34, outfit: 0xfbbf24, hair: 0x3b271c, speed: 1.14 },
       { ax: -3.0, az: 34, bx: -3.0, bz: 44, outfit: 0x2dd4bf, hair: 0x292524, speed: 1.18 },
-      { ax: 3.0, az: 44, bx: 3.0, bz: 34, outfit: 0xfb7185, hair: 0x1f1924, speed: 1.16 }
+      { ax: 3.0, az: 44, bx: 3.0, bz: 34, outfit: 0xfb7185, hair: 0x1f1924, speed: 1.16 },
+      // Cycle 460: Heiwa lane / connector strollers
+      { ax: -43.6, az: 36, bx: -43.6, bz: -26, outfit: 0xff6b81, hair: 0x1c1917, speed: 1.24 },
+      { ax: -38.6, az: -27, bx: -38.6, bz: 35, outfit: 0x00b8c8, hair: 0x3b271c, speed: 1.28 },
+      { ax: -41.2, az: 22, bx: -41.2, bz: -18, outfit: 0xf59e0b, hair: 0x27272a, speed: 1.22 },
+      { ax: -18, az: 25.8, bx: -42, bz: 25.8, outfit: 0xec4899, hair: 0x1e293b, speed: 1.2 },
+      { ax: -42, az: -15.4, bx: -18, bz: -15.4, outfit: 0x38bdf8, hair: 0x292524, speed: 1.18 },
+      { ax: -39.5, az: -32.5, bx: -50, bz: -32.5, outfit: 0xa3e635, hair: 0x1c1917, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
@@ -3944,13 +4189,14 @@
     buildShopsMarketAndFlora(group, grad);
     buildShuriGateAndBeach(group, grad);
     buildTsuboyaDistrict(group, grad); // cycle 375 east expansion
+    buildHeiwaDistrict(group, grad); // cycle 460 west expansion
 
     // 3. Drifting coral & sea-breeze light sparkles (80 particles <= 110 budget)
     const pCount = 80;
     const pGeo = new THREE.BufferGeometry();
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = 13 + (Math.random() - 0.5) * 78; // cycle 375: spread over Tsuboya too
+      pPos[i * 3] = (Math.random() - 0.5) * 104; // cycle 460: spread over both districts
       pPos[i * 3 + 1] = 0.8 + Math.random() * 8.6;
       pPos[i * 3 + 2] = -46 + Math.random() * 92;
     }
@@ -4614,6 +4860,9 @@
         { x: KOKUSAI_ARCH_POS.x, z: KOKUSAI_ARCH_POS.z, label: '국제거리 입구', kind: 'landmark', color: '#ec4899' },
         { x: TSUBOYA_POS.x, z: TSUBOYA_POS.z, label: '츠보야 야치문 거리', kind: 'landmark', color: '#c96f4a' },
         { x: NOBORIGAMA_POS.x, z: NOBORIGAMA_POS.z, label: '츠보야 오름가마', kind: 'landmark', color: '#b23a2e' },
+        { x: HEIWA_POS.x, z: HEIWA_POS.z, label: '헤이와도리 시장 골목', kind: 'landmark', color: '#00b8c8' },
+        { x: NAMINOUE_POS.x, z: NAMINOUE_POS.z, label: '나미노우에 신사', kind: 'landmark', color: '#dc2626' },
+        { x: TOMARI_POS.x, z: TOMARI_POS.z, label: '토마리 어시장', kind: 'landmark', color: '#0284c7' },
         ...portals.filter((p) => p.id !== 'enter_coral_dungeon').map((p) => ({
           x: p.x, z: p.z,
           label: p.id === 'return_osaka_flight' ? '오사카행 항공편'
@@ -4678,6 +4927,7 @@
         beachPier: { ...BEACH_PIER_POS },
         glassBoat: { ...GLASS_BOAT_POS },
         tsuboya: { ...TSUBOYA_POS },
+        heiwa: { ...HEIWA_POS },
         noborigama: { ...NOBORIGAMA_POS }
       },
       shops: OKINAWA_SHOPS.map((s) => ({ id: s.id, signJa: s.signJa, signSub: s.signSub })),
