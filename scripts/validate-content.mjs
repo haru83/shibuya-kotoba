@@ -4203,7 +4203,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     || !engine.includes('addSeenWords,')) {
     fatal.push('study-engine.js: cycle 158 word-collection guide missing or not exported');
   }
-  if (!studyUi.includes('word-collection-guide-summary')
+  if (!studyUi.includes('collection-guide-row')
     || !studyUi.includes('word-collection-guide-row')
     || !studyUi.includes('btn-seen-words-add')
     || !studyUi.includes('Study.getWordCollectionGuide')

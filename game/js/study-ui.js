@@ -3585,25 +3585,30 @@
         return Study.matchesCodexSearch ? Study.matchesCodexSearch(w, qLower, reveal) : true;
       });
       const pct = (n) => Math.round(n / Math.max(1, Study.db.vocab.length) * 100);
-      const codexHead = `<div class="phone-card codex-head">
-          <div class="phone-card-head"><strong>단어 도감 수집 ${ownedTotal} / ${Study.db.vocab.length} · 발견 ${seenTotal}</strong>
-          <button type="button" class="mini-pill-btn" id="btn-codex-reveal">${codexRevealAll ? '도감 보기' : '전체 보기(학습)'}</button></div>
-          <div class="codex-bar"><span class="codex-bar-seen" style="width:${pct(seenTotal)}%"></span><span style="width:${pct(ownedTotal)}%"></span></div>
-          <details class="deck-head-details"><summary>자세히</summary><div class="card-ex">${codexRevealAll ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</div></details>
-        </div>`;
+      // Cycle 511 (UI overhaul stage 21): codex head, beginner
+      // track and collection guide were always-expanded text
+      // cards above the word rows. One-line pill rows now;
+      // bars, explanations and actions in the fold.
+      const codexHead = `<details class="vocab-head-wrap">
+          <summary class="quest-row vocab-head-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>단어 도감 수집 ${ownedTotal} / ${Study.db.vocab.length} · 발견 ${seenTotal}</strong></span><span class="mini-tag gold">${pct(ownedTotal)}%</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail vocab-head-detail">
+            <div class="codex-bar"><span class="codex-bar-seen" style="width:${pct(seenTotal)}%"></span><span style="width:${pct(ownedTotal)}%"></span></div>
+            <div class="card-ex">${codexRevealAll ? '학습 모드: 전체 단어가 보입니다.' : '게임에서 만난 단어는 발견 단계로 열리고, +복습으로 수집하면 뜻·예문이 열립니다.'}</div>
+            <div class="rpg-btn-row"><button type="button" class="mini-pill-btn" id="btn-codex-reveal">${codexRevealAll ? '도감 보기' : '전체 보기(학습)'}</button></div>
+          </div>
+        </details>`;
       const beginner = Study.getBeginnerTrack ? Study.getBeginnerTrack() : null;
       const beginnerCard = beginner && beginner.total > 0 ? `
-        <div class="phone-card beginner-track-card">
-          <div class="phone-card-head">
-            <strong>입문 기초 ${beginner.collected}/${beginner.total}개 · ${beginner.stage}/${beginner.stageTotal}단계</strong>
-            <span class="mini-tag gold">${beginner.percent}%</span>
+        <details class="vocab-head-wrap beginner-track-wrap">
+          <summary class="quest-row vocab-head-row beginner-track-row${beginner.complete ? ' done' : ' available'}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>입문 기초 ${beginner.collected}/${beginner.total}개 · ${beginner.stage}/${beginner.stageTotal}단계</strong><span>${beginner.complete ? '완성' : Study.escapeHtml(beginner.nextTopicLabel)}</span></span><span class="mini-tag gold">${beginner.percent}%</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail vocab-head-detail">
+            <div class="codex-bar"><span style="width:${beginner.percent}%"></span></div>
+            <div class="card-ex">${beginner.complete
+              ? '인사·질문·장소·핵심 동사·필수품을 모두 수집했어요. 이제 여행·음식 카테고리로 넓혀 보세요.'
+              : `다음은 <strong>${Study.escapeHtml(beginner.nextTopicLabel)}</strong> · ${beginner.nextWords.map((w) => sentenceRubyHtml(w.word, w.reading)).join(' · ')}`}</div>
+            ${beginner.complete ? '' : `<button type="button" id="btn-beginner-add" class="btn-primary-sm" style="margin-top:8px">다음 기초 단어 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가</button>`}
           </div>
-          <div class="codex-bar"><span style="width:${beginner.percent}%"></span></div>
-          <div class="card-ex">${beginner.complete
-            ? '인사·질문·장소·핵심 동사·필수품을 모두 수집했어요. 이제 여행·음식 카테고리로 넓혀 보세요.'
-            : `다음은 <strong>${Study.escapeHtml(beginner.nextTopicLabel)}</strong> · ${beginner.nextWords.map((w) => Study.escapeHtml(w.word)).join(' · ')}`}</div>
-          ${beginner.complete ? '' : `<button type="button" id="btn-beginner-add" class="btn-primary-sm" style="margin-top:8px">다음 기초 단어 ${Math.min(5, beginner.remaining)}개 복습 덱에 추가</button>`}
-        </div>` : '';
+        </details>` : '';
       // Cycle 158: state counts alone did not say which seen words to
       // convert next, which category is closest to complete, or where
       // discoveries come from. The guide queues seen words oldest-first
@@ -3611,14 +3616,16 @@
       // the engine still govern how many become due today).
       const collectionGuide = Study.getWordCollectionGuide ? Study.getWordCollectionGuide() : null;
       const collectionGuideHtml = collectionGuide && collectionGuide.total ? `
-        <div class="phone-card word-collection-guide-summary">
-          <div class="phone-card-head"><strong>단어 수집 안내</strong><span class="mini-tag gold">${collectionGuide.collected}/${collectionGuide.total}</span></div>
-          <details class="deck-head-details"><summary>자세히</summary><div class="card-ex">수집 ${collectionGuide.collected}개 · 발견만 ${collectionGuide.seenOnly}개 · 미발견 ${collectionGuide.unseen}개예요.${collectionGuide.nearestCategory ? ` 완성에 가장 가까운 카테고리는 <strong>${Study.escapeHtml(collectionGuide.nearestCategory.label)}</strong> ${collectionGuide.nearestCategory.collected}/${collectionGuide.nearestCategory.total}개로 ${collectionGuide.nearestCategory.remaining}개 남았어요.` : ' 모든 카테고리를 완성했어요.'}</div></details>
-          ${collectionGuide.nextSeen.length ? `<div class="card-ex">다음 수집 대기: ${collectionGuide.nextSeen.map((w) => sentenceRubyHtml(w.word, w.reading)).join(' · ')}</div>
-          <button type="button" id="btn-seen-words-add" class="btn-primary-sm" style="margin-top:8px">발견한 단어 다음 ${collectionGuide.nextSeen.length}개 복습 덱에 추가</button>` : ''}
-        </div>
-        <details class="phone-card word-collection-guide-details"><summary><strong>단어 발견 경로 ${collectionGuide.rows.length}가지</strong></summary>
-        ${collectionGuide.rows.map((r) => `<div class="word-collection-guide-row" style="margin-top:10px"><strong>${Study.escapeHtml(r.head)}</strong><div class="card-ex">${Study.escapeHtml(r.detail)}</div></div>`).join('')}</details>` : '';
+        <details class="vocab-head-wrap collection-guide-wrap">
+          <summary class="quest-row vocab-head-row collection-guide-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>단어 수집 안내</strong><span>수집 ${collectionGuide.collected}개 · 발견만 ${collectionGuide.seenOnly}개 · 미발견 ${collectionGuide.unseen}개</span></span><span class="mini-tag gold">${collectionGuide.collected}/${collectionGuide.total}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+          <div class="forge-row-detail vocab-head-detail">
+            <div class="card-ex">${collectionGuide.nearestCategory ? `완성에 가장 가까운 카테고리는 <strong>${Study.escapeHtml(collectionGuide.nearestCategory.label)}</strong> ${collectionGuide.nearestCategory.collected}/${collectionGuide.nearestCategory.total}개로 ${collectionGuide.nearestCategory.remaining}개 남았어요.` : '모든 카테고리를 완성했어요.'}</div>
+            ${collectionGuide.nextSeen.length ? `<div class="card-ex">다음 수집 대기: ${collectionGuide.nextSeen.map((w) => sentenceRubyHtml(w.word, w.reading)).join(' · ')}</div>
+            <button type="button" id="btn-seen-words-add" class="btn-primary-sm" style="margin-top:8px">발견한 단어 다음 ${collectionGuide.nextSeen.length}개 복습 덱에 추가</button>` : ''}
+            <details class="deck-head-details"><summary>단어 발견 경로 ${collectionGuide.rows.length}가지</summary>
+            ${collectionGuide.rows.map((r) => `<div class="word-collection-guide-row" style="margin-top:10px"><strong>${Study.escapeHtml(r.head)}</strong><div class="card-ex">${Study.escapeHtml(r.detail)}</div></div>`).join('')}</details>
+          </div>
+        </details>` : '';
       const hasOtherFilter = !!qLower || learnFilterCat !== 'all' || learnTopicFilter !== 'all' || bmOnly;
       const stateEmpty = !filtered.length ? `<div class="phone-card codex-state-empty">${hasOtherFilter
         ? '조건에 맞는 단어가 없어요. 검색어나 필터를 바꿔 보세요.'

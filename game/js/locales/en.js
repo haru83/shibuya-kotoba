@@ -5,6 +5,8 @@ window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
 "명대사": "Quote",
 "자세히": "Details",
+"수집 ${collectionGuide.collected}개 · 발견만 ${collectionGuide.seenOnly}개 · 미발견 ${collectionGuide.unseen}개": "Collected ${collectionGuide.collected} · Seen only ${collectionGuide.seenOnly} · Unseen ${collectionGuide.unseen}",
+"모든 카테고리를 완성했어요.": "All categories complete.",
 "${p.brokenStreak.previousDays}일 스트릭 복구 퀘스트": "${p.brokenStreak.previousDays}-day Streak recovery Quest",
 "오늘 단어 복습 ${p.brokenStreak.needed}개 완료 시 복구 (${p.brokenStreak.repairedCount}/${p.brokenStreak.needed})": "Complete ${p.brokenStreak.needed} word Reviews today to recover (${p.brokenStreak.repairedCount}/${p.brokenStreak.needed})",
 "최근 작문 기록": "Recent writing",

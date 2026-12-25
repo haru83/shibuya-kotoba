@@ -14,7 +14,8 @@ const css = readFileSync(join(root, 'game', 'css', 'style.css'), 'utf8');
 for (const token of ['vocab-row-wrap', 'quest-row vocab-row',
   "row('codex-seen'", "row('codex-silhouette'", "row('codex-collected'",
   'sentenceRubyHtml(w.word, w.reading)',
-  'deck-head-details"><summary>자세히</summary><div class="card-ex">수집']) {
+  // Cycle 511: guide note moved into the collection pill row fold.
+  'collection-guide-row']) {
   assert.ok(ui.includes(token), `vocab row token: ${token}`);
 }
 for (const id of ['btn-srs-quick', 'btn-say', 'btn-codex-reveal',
