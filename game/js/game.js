@@ -4862,6 +4862,42 @@
     spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
       '봉인 정화 완료!', 'crit');
   }
+  /*BOSS-PARRY-VFX-CORE-START*/
+  function bossParryVfxPlan(detail) {
+    const d = detail || {};
+    if (!d.success || d.defeated) {
+      return { show: false, arrowRain: false, bursts: 0 };
+    }
+    const perfect = !!d.perfect;
+    const decayed = !!d.decayed;
+    const grand = perfect && !decayed;
+    return {
+      show: true, perfect, decayed, grand,
+      color: grand ? '#e9b44c' : (decayed ? '#9fb7c9' : '#8fb4c2'),
+      circleSize: grand ? 6.4 : (decayed ? 4.4 : 5.4),
+      roseSize: grand ? 1.9 : (decayed ? 1.2 : 1.6),
+      arrowRain: grand,
+      bursts: grand ? 3 : (decayed ? 1 : 2)
+    };
+  }
+  /*BOSS-PARRY-VFX-CORE-END*/
+  // Cycle 439: boss parry success was a blip + toast/ring only,
+  // weaker than room clears and boss defeats. Perfect parries get
+  // gold + arrow rain; decayed repeats stay restrained, and a killing
+  // parry yields to the boss-defeat celebration instead of stacking.
+  function spawnBossParryVfx(plan) {
+    if (!plan || !plan.show) return;
+    spawnMomentVfx(plan, 'boss-parry');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'boss-parry-' + i), i * 380);
+    }
+    if (Sound.bossParry) Sound.bossParry(plan.perfect, plan.decayed);
+    else Sound.parryOk();
+    haptic(plan.grand ? [55, 35, 55, 35, 110]
+      : (plan.decayed ? [30, 25, 50] : [45, 35, 80]));
+    spawnFloatingText(new THREE.Vector3(state.player.x, 3.0, state.player.z),
+      plan.perfect ? '완벽한 패링!' : '패링 성공!', 'crit');
+  }
   /*QUEST-PROGRESS-VFX-CORE-START*/
   function questProgressVfxPlan(kind) {
     if (kind !== 'clue' && kind !== 'delivery') {
@@ -7228,7 +7264,6 @@
     state.boss.parryActive = false;
     parryModal.classList.add('hidden');
     if (success) {
-      Sound.parryOk();
       state.shake = perfect ? 0.42 : 0.3;
       state.ougi = Math.min(100, state.ougi + (perfect ? 35 : 20));
       if (state.mode === 'boss') {
@@ -7286,9 +7321,17 @@
           ? Study.awardReward({ xp: 8, yen: 320, purified: 2 })
           : Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
         const parryMsg = `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryDecayed ? (parryRepeat ? '+8 XP, 반복 감쇠' : '+8 XP, 오늘 전액 보상은 이미 받았어요') : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`;
+        spawnBossParryVfx(bossParryVfxPlan({
+          success: true, perfect, decayed: parryDecayed,
+          defeated: state.mode === 'boss' && state.boss.hp <= 0
+        }));
         handleStudyReward(r, parryMsg);
         if (pData && pData.explanation) showToast(parryMsg, 6500);
       } else {
+        spawnBossParryVfx(bossParryVfxPlan({
+          success: true, perfect, decayed: false,
+          defeated: state.mode === 'boss' && state.boss.hp <= 0
+        }));
         showToast((perfect ? 'PERFECT' : 'GOOD') + ' PARRY! 보스가 그로기 상태에 빠졌습니다!');
       }
     } else {

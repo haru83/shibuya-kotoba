@@ -1131,6 +1131,34 @@
     [988, 1319, 1568, 1976].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.54, 'triangle', 0.09), plan.durationMs - 240));
   }
 
+  /*BOSS-PARRY-CORE-START*/
+  function bossParryPlan(perfect, decayed) {
+    if (decayed) return { notes: 5, claps: 6, durationMs: 850, perfect: !!perfect, decayed: true };
+    return perfect
+      ? { notes: 10, claps: 24, durationMs: 1650, perfect: true, decayed: false }
+      : { notes: 8, claps: 14, durationMs: 1250, perfect: false, decayed: false };
+  }
+  /*BOSS-PARRY-CORE-END*/
+  // Cycle 439: boss parry fanfare. A bright steel-like call, rising
+  // arpeggio and crowd applause; perfect parries are biggest and
+  // decayed repeats are deliberately restrained.
+  function bossParrySound(perfect, decayed) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = bossParryPlan(perfect, decayed);
+    [784, 988, 1319, 1568].forEach((f, i) => {
+      setTimeout(() => tone(f, f * 1.01, 0.28, 'triangle', 0.1), i * 105);
+    });
+    const scale = [988, 1175, 1319, 1568, 1976, 2349, 2637, 3136, 3951, 4699];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.18, 'triangle', 0.12), 430 + i * 62);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 470 + (plan.durationMs - 610) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1600, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [1319, 1568, 1976, 2349].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.5, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*QUEST-PROGRESS-CORE-START*/
   function questProgressPlan(delivery) {
     return delivery
@@ -1267,6 +1295,8 @@
     bossDefeat: bossDefeatSound,
     _sealPurgePlan: sealPurgePlan,
     sealPurge: sealPurgeSound,
+    _bossParryPlan: bossParryPlan,
+    bossParry: bossParrySound,
     _questProgressPlan: questProgressPlan,
     questProgress: questProgressSound,
     _levelTestCompletePlan: levelTestCompletePlan,
