@@ -1275,6 +1275,32 @@
     [659, 988, 1175, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
   }
 
+  /*DECK-MILESTONE-CORE-START*/
+  function deckMilestonePlan(grand) {
+    return grand
+      ? { shuffles: 6, notes: 9, claps: 24, durationMs: 1800, grand: true }
+      : { shuffles: 4, notes: 7, claps: 14, durationMs: 1350, grand: false };
+  }
+  /*DECK-MILESTONE-CORE-END*/
+  // Cycle 476: deck collection milestone (every 25th word).
+  // Card-shuffle rustles + rising arpeggio + crowd applause.
+  function deckMilestoneSound(grand) {
+    if (!enabled || isDocumentHidden()) return;
+    const plan = deckMilestonePlan(grand);
+    for (let i = 0; i < plan.shuffles; i++) {
+      noiseBurst(i * 90, 2400 + Math.random() * 1200, 0.06, 35 + Math.random() * 25);
+    }
+    const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637, 3136];
+    for (let i = 0; i < plan.notes; i++) {
+      setTimeout(() => tone(scale[i % scale.length], scale[i % scale.length] * 1.02, 0.22, 'triangle', 0.11), 280 + i * 85);
+    }
+    for (let i = 0; i < plan.claps; i++) {
+      const t = 520 + (plan.durationMs - 640) * Math.pow(Math.random(), 0.8);
+      noiseBurst(t, 1150 + Math.random() * 1550, 0.08 + 0.11 * Math.sin(Math.PI * t / plan.durationMs), 50 + Math.random() * 40);
+    }
+    [523, 784, 1047, 1568].forEach((f) => setTimeout(() => tone(f, f * 1.01, 0.48, 'triangle', 0.09), plan.durationMs - 220));
+  }
+
   /*CONSUMABLE-USE-CORE-START*/
   function consumableUsePlan(grand) {
     return grand
@@ -1669,6 +1695,8 @@
     codexQuiz: codexQuizSound,
     _silhouetteDiscoveryPlan: silhouetteDiscoveryPlan,
     silhouetteDiscovery: silhouetteDiscoverySound,
+    _deckMilestonePlan: deckMilestonePlan,
+    deckMilestone: deckMilestoneSound,
     _consumableUsePlan: consumableUsePlan,
     consumableUse: consumableUseSound,
     restCelebration: restCelebrationSound,

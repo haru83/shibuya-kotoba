@@ -5550,7 +5550,7 @@
       if (!entry.silent) {
         try {
           window.dispatchEvent(new CustomEvent('kotoba:new-word', {
-            detail: { word, cardKey: key, reading: enriched.reading || '', meaning: enriched.meaning || '', source: enriched.source || '' }
+            detail: { word, cardKey: key, reading: enriched.reading || '', meaning: enriched.meaning || '', source: enriched.source || '', deckCount: Object.keys(profile.fsrsDeck).length }
           }));
         } catch (e) { /* card is cosmetic; never break registration */ }
       }

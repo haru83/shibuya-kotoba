@@ -3337,7 +3337,11 @@
     });
   }
   window.addEventListener('kotoba:new-word', (e) => {
-    if (!e.detail || isWordCardSuppressed()) return;
+    if (!e.detail) return;
+    // Cycle 476: deck milestone celebration (rare; not suppressed
+    // with the word card, queued only behind dialogs/phone).
+    maybeCelebrateDeckMilestone(e.detail);
+    if (isWordCardSuppressed()) return;
     if (wordCardQueue.length < 4) wordCardQueue.push(e.detail);
     pumpWordCard();
   });
@@ -5230,6 +5234,62 @@
     }
     spawnSilhouetteDiscoveryVfx(plan);
   });
+  /*DECK-MILESTONE-VFX-CORE-START*/
+  function deckMilestoneVfxPlan(detail) {
+    const d = detail || {};
+    const count = Math.floor(Number(d.deckCount) || 0);
+    if (count < 25 || count % 25 !== 0) return { show: false, arrowRain: false, bursts: 0, deckCount: count };
+    const grand = count % 100 === 0;
+    return {
+      show: true, grand, deckCount: count,
+      color: grand ? '#e9b44c' : '#8b5cf6',
+      circleSize: grand ? 6.0 : 5.0,
+      roseSize: grand ? 1.9 : 1.5,
+      arrowRain: grand,
+      bursts: grand ? 4 : 3
+    };
+  }
+  /*DECK-MILESTONE-VFX-CORE-END*/
+  // Cycle 476: collecting words is the core loop, yet deck-size
+  // milestones passed with only the collect card + pitch blip,
+  // unlike silhouette discovery (475). Every 25th deck word gets
+  // violet circle + rose bursts, gold grand + arrow rain every
+  // 100th, card-shuffle applause; queued until dialog/phone
+  // closes. Non-milestone registrations stay as before.
+  let pendingDeckMilestoneVfx = null;
+  function spawnDeckMilestoneVfx(plan) {
+    spawnMomentVfx(plan, 'deck-milestone');
+    for (let i = 1; i < plan.bursts; i++) {
+      setTimeout(() => spawnMomentVfx(plan, 'deck-milestone-' + i), i * 380);
+    }
+    if (Sound.deckMilestone) Sound.deckMilestone(plan.grand);
+    else Sound.reward();
+    haptic(plan.grand ? [50, 40, 90] : [35, 30, 60]);
+    spawnFloatingText(new THREE.Vector3(state.player.x, 2.6, state.player.z),
+      '단어 수집 마일스톤!', 'crit');
+  }
+  function flushDeckMilestoneVfx() {
+    if (!pendingDeckMilestoneVfx) return;
+    const queued = pendingDeckMilestoneVfx;
+    pendingDeckMilestoneVfx = null;
+    spawnDeckMilestoneVfx(queued);
+  }
+  function maybeCelebrateDeckMilestone(detail) {
+    const plan = deckMilestoneVfxPlan(detail);
+    if (!plan.show) return;
+    const dlg = document.querySelector('dialog[open]');
+    const modalOpen = !!dlg
+      || (phoneModal && !phoneModal.classList.contains('hidden'));
+    if (modalOpen) {
+      pendingDeckMilestoneVfx = plan;
+      if (dlg && !dlg.__deckMilestoneVfxHook) {
+        dlg.__deckMilestoneVfxHook = true;
+        dlg.addEventListener('close', flushDeckMilestoneVfx);
+      }
+      return;
+    }
+    spawnDeckMilestoneVfx(plan);
+  }
   /*CONSUMABLE-VFX-CORE-START*/
   function consumableVfxPlan(detail) {
     const d = detail || {};
@@ -9463,6 +9523,7 @@
     flushStreakProtectionVfx();
     flushCodexQuizVfx();
     flushSilhouetteDiscoveryVfx();
+    flushDeckMilestoneVfx();
   }
 
   function openPhone(tab) {
