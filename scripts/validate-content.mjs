@@ -10640,6 +10640,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 408 wide corridors checked');
 }
 
+// Cycle 409: combat-room centre relic set pieces.
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  for (const token of ['function combatSetPiecePlan',
+    'function buildCombatSetPieces',
+    'propCount += buildCombatSetPieces(group, grad, theme); // cycle 409',
+    'combatSetPiecePlan,']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 409 missing: ${token}`);
+  }
+  console.log('cycle 409 combat set pieces checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -3311,6 +3311,102 @@
     return plan.braziers.length;
   }
 
+  // Cycle 409 (G9/G3 combat-room centre set pieces): rooms doubled
+  // twice to a measured 196m2 average combat room, but dressing stayed
+  // on the walls (14 edge relics) while 136 of 261 combat rooms hold
+  // at most one mob, so the fight space read as an empty hall with a
+  // decorated perimeter. Every combat room now gets a Diablo-style
+  // relic island: a floor ring, one large central brazier-relic and
+  // two smaller flanking braziers along the room's long axis. Pieces
+  // are reserved in `placed` before props/breakables/mob spawns, carry
+  // player colliders, and leave at least a 4m lane on every side
+  // (rooms are 12m+). All repeated parts are instanced: six draw
+  // calls per floor however many combat rooms it has. Boss, trap,
+  // event, goal, treasure and spring rooms keep their own centre
+  // feature (arena dressing, plates, shrine, ladder, chest, spring).
+  function combatSetPiecePlan(layoutIn, dungeonId, floor) {
+    if (!layoutIn || !Array.isArray(layoutIn.rooms)) return null;
+    const dId = normalizeDungeonId(dungeonId);
+    const rooms = [];
+    const pieces = [];
+    for (const room of layoutIn.rooms) {
+      if (!room || room.role !== 'combat') continue;
+      const longX = room.w >= room.h;
+      const axis = longX ? 'x' : 'z';
+      const off = 2.4;
+      const roomPieces = [
+        { roomId: room.id, kind: 'center', x: room.wx, z: room.wz, scale: 1.5, r: 0.75 },
+        { roomId: room.id, kind: 'flank',
+          x: room.wx + (longX ? -off : 0), z: room.wz + (longX ? 0 : -off),
+          scale: 0.85, r: 0.5 },
+        { roomId: room.id, kind: 'flank',
+          x: room.wx + (longX ? off : 0), z: room.wz + (longX ? 0 : off),
+          scale: 0.85, r: 0.5 }
+      ];
+      pieces.push(...roomPieces);
+      rooms.push({
+        roomId: room.id,
+        center: { x: room.wx, z: room.wz },
+        axis,
+        ringRadius: Math.min(3.4, Math.min(room.w, room.h) * TILE * 0.28),
+        ringEllipse: longX ? 0.78 : 1 / 0.78,
+        pieces: roomPieces
+      });
+    }
+    if (!rooms.length) return null;
+    return {
+      accent: BOSS_ARENA_ACCENTS[dId] || BOSS_ARENA_ACCENTS.shibuya,
+      rooms, pieces, drawEstimate: 6
+    };
+  }
+  function buildCombatSetPieces(group, grad, theme) {
+    if (!layout) return 0;
+    const plan = combatSetPiecePlan(layout, currentDungeonId, currentFloor);
+    if (!plan) return 0;
+    const dummy = new THREE.Object3D();
+    const ringInst = new THREE.InstancedMesh(
+      track(new THREE.RingGeometry(0.94, 1, 48)),
+      track(new THREE.MeshBasicMaterial({
+        color: plan.accent, transparent: true, opacity: 0.42,
+        side: THREE.DoubleSide, depthWrite: false
+      })), plan.rooms.length);
+    plan.rooms.forEach((room, i) => {
+      dummy.position.set(room.center.x, 0.09, room.center.z);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.scale.set(room.ringRadius, room.ringRadius * room.ringEllipse, 1);
+      dummy.updateMatrix();
+      ringInst.setMatrixAt(i, dummy.matrix);
+    });
+    ringInst.instanceMatrix.needsUpdate = true;
+    group.add(ringInst);
+    const stoneMat = track(new THREE.MeshToonMaterial({ color: 0x3a3436, gradientMap: grad }));
+    const goldMat = track(new THREE.MeshBasicMaterial({ color: 0xd9a441 }));
+    const flameMat = track(new THREE.MeshBasicMaterial({ color: plan.accent }));
+    const parts = [
+      { geo: new THREE.CylinderGeometry(0.42, 0.56, 0.22, 10), mat: stoneMat, y: 0.11 },
+      { geo: new THREE.CylinderGeometry(0.15, 0.24, 0.8, 8), mat: stoneMat, y: 0.6 },
+      { geo: new THREE.CylinderGeometry(0.58, 0.32, 0.34, 12), mat: goldMat, y: 1.14 },
+      { geo: new THREE.ConeGeometry(0.34, 0.9, 9), mat: flameMat, y: 1.72 },
+      { geo: new THREE.SphereGeometry(0.2, 10, 8), mat: flameMat, y: 1.56 }
+    ];
+    for (const part of parts) {
+      const inst = new THREE.InstancedMesh(track(part.geo), part.mat, plan.pieces.length);
+      plan.pieces.forEach((piece, i) => {
+        dummy.position.set(piece.x, part.y * piece.scale, piece.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(piece.scale);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      group.add(inst);
+    }
+    for (const piece of plan.pieces) {
+      colliders.push({ x: piece.x, z: piece.z, r: piece.r });
+    }
+    return plan.pieces.length;
+  }
+
   function buildFushimiGoalTorii(group, grad, gx, gz) {
     // Code-generated vermilion torii gate framing Fushimi goal/boss rooms (4 meshes, 0 GLBs)
     const vermMat = track(new THREE.MeshToonMaterial({ color: 0xc83726, gradientMap: grad }));
@@ -3492,6 +3588,15 @@
       for (const pos of trapPlatePositions(trapRoom)) placed.push({ x: pos.x, z: pos.z, r: 1.45 });
     }
 
+    // Cycle 409: reserve combat-room centre set pieces before props,
+    // breakables and mob spawns sample the room.
+    const setPiecePlan = combatSetPiecePlan(layout, currentDungeonId, currentFloor);
+    if (setPiecePlan) {
+      for (const piece of setPiecePlan.pieces) {
+        placed.push({ x: piece.x, z: piece.z, r: piece.r + 0.35 });
+      }
+    }
+
     // Cycle 396: reserve hero-prop corners before procedural room
     // props sample the walls, so the two dressing layers never overlap.
     const polyforkPlan = dungeonPolyforkPlan(layout, currentDungeonId, currentFloor, placed);
@@ -3520,6 +3625,7 @@
     propCount += buildCorridorDressing(group, biome, grad, theme); // cycle 381
     propCount += buildDungeonPolyforkProps(group, polyforkPlan); // cycle 396
     propCount += buildBossArenaDressing(group, grad, theme); // cycle 407
+    propCount += buildCombatSetPieces(group, grad, theme); // cycle 409
     if (currentDungeonId === 'fushimi' && goalRoom) {
       buildFushimiGoalTorii(group, grad, goalRoom.wx, goalRoom.wz);
     } else if (currentDungeonId === 'dotonbori' && goalRoom) {
@@ -5322,6 +5428,7 @@
     corridorDressingPlacements,
     dungeonPolyforkPlan,
     bossArenaDressingPlan,
+    combatSetPiecePlan,
     doorOpenAmount,
     revealExploredCells,
     dungeonMinimapModel,
