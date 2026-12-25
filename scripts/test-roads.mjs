@@ -250,7 +250,10 @@ for (const roadId of Roads.ROAD_IDS) {
 
   const stats = Roads.getStats();
   roadStats[roadId] = stats;
-  assert.equal(stats.glbBytes, 0, `${roadId} must use 0 GLB bytes`);
+  // Cycle 340: Polyfork GLB props, per-zone guardrail <= 250KB.
+  assert.ok(stats.glbBytes > 0 && stats.glbBytes <= 250000,
+    `${roadId} Polyfork GLB bytes (${stats.glbBytes}) must be within 250KB guardrail`);
+  assert.ok(stats.glbMounts >= 3, `${roadId} Polyfork mounts (${stats.glbMounts})`);
   assert.ok(stats.maxTexturePx <= 512, `${roadId} textures must be <= 512px`);
   assert.ok(stats.approxDrawCalls <= 140,
     `${roadId} draw calls (${stats.approxDrawCalls}) must stay <= 140 (well below town budgets)`);

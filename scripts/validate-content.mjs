@@ -1086,6 +1086,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 339 shibuya npc/prop batching checked');
 }
 
+// Cycle 340: Polyfork GLB props on roads keep guardrails + credit.
+{
+  const roads = readFileSync(join(root, 'game', 'js', 'roads-system.js'), 'utf8');
+  const index = readFileSync(join(root, 'game', 'index.html'), 'utf8');
+  if (!roads.includes('POLYFORK_PROPS')) fatal.push('roads-system.js: cycle 340 Polyfork props missing');
+  if (!index.includes('polyfork.dev')) fatal.push('index.html: cycle 340 Polyfork credit missing');
+  console.log('cycle 340 polyfork road props checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot

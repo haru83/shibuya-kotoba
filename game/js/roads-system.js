@@ -8,7 +8,8 @@
 //                                                    <-> Okinawa Port Road.
 //   3. road_okinawa_port — Okinawa Harbor & Ferry Pier (오키나와 항구 길 · 부두·배·등대):
 //                          connects Old Kaido & Osaka <-> Okinawa via Ferry Boat.
-//   - Zero new GLB files, canvas textures <= 512px, instanced repeating props (<= 140 draw calls/zone).
+//   - Canvas textures <= 512px, instanced repeating props (<= 140 draw calls/zone
+//     incl. cycle 340 Polyfork GLB props, per-zone GLB <= 250KB).
 //   - Cycle 337: walking is always open; ticket quests gate fast
 //     travel (train/flight) only, never these roads or the ferry.
 (function () {
@@ -1997,6 +1998,71 @@
     }
   }
 
+  // Cycle 340: Polyfork (polyfork.dev) free low-poly GLB props on
+  // the four walking roads. Guardrails: per-zone unique GLB bytes
+  // <= 250KB, each model <= 1,800 triangles, expected added draws
+  // (primitives x mounts) counted in stats so the <= 140/zone
+  // budget stays honest even though GLBs load async. License:
+  // free low-poly meshes are CC BY 4.0 / Polyfork license; credit
+  // line lives in the in-game credits (index.html) and
+  // game/assets/models/POLYFORK-CREDITS.md. GLB only (no .mjs/HD).
+  const POLYFORK_PROPS = Object.freeze({
+    road_asakusa: Object.freeze([
+      { file: 'pf_cherry-tree', src: 'cherry-blossom-tree-3f7ab7', bytes: 72332, tris: 619, prims: 1, r: 0.8,
+        mounts: [{ x: -10.5, z: -30, scale: 1.1 }, { x: 10.5, z: 34, scale: 1.1, rotY: 1.2 }] },
+      { file: 'pf_stone-lantern', src: 'stone-lantern-d56d0a', bytes: 61864, tris: 528, prims: 1, r: 0.45,
+        mounts: [{ x: 9.5, z: -12 }, { x: -10, z: 8, rotY: 0.7 }] },
+      { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+        mounts: [{ x: -9.5, z: -2, rotY: Math.PI / 2 }] }
+    ]),
+    road_kaido: Object.freeze([
+      { file: 'pf_torii-gate', src: 'torii-gate-402f30', bytes: 51796, tris: 440, prims: 1, r: 1.0,
+        mounts: [{ x: -10.5, z: -34, scale: 1.3, rotY: 0.5 }] },
+      { file: 'pf_sculpted-pine', src: 'sculpted-pine-e45d4f', bytes: 97116, tris: 510, prims: 7, r: 0.9,
+        mounts: [{ x: 11.5, z: -6, scale: 1.2 }, { x: -12.5, z: 24, scale: 1.2, rotY: 2.1 }] },
+      { file: 'pf_signpost', src: 'signpost-ed3d77', bytes: 48908, tris: 404, prims: 3, r: 0.45,
+        mounts: [{ x: 10, z: 30, rotY: -0.6 }] }
+    ]),
+    road_okinawa_port: Object.freeze([
+      { file: 'pf_rowboat', src: 'rowboat-c42d85', bytes: 82540, tris: 694, prims: 3, r: 1.1,
+        mounts: [{ x: -12.5, z: -20, rotY: 0.4 }, { x: 12.5, z: 8, rotY: -0.9 }] },
+      { file: 'pf_lighthouse', src: 'harbour-lighthouse-b80263', bytes: 158560, tris: 1363, prims: 3, r: 1.8,
+        mounts: [{ x: 13.5, z: -32, scale: 0.45 }] }
+    ]),
+    road_sapporo_snow: Object.freeze([
+      { file: 'pf_snowman', src: 'snowman-18c02d', bytes: 87820, tris: 727, prims: 2, r: 0.6,
+        mounts: [{ x: -9.5, z: -26, y: 0.3, scale: 1.2 }, { x: 9.5, z: 26, y: 0.3, scale: 1.2, rotY: -0.8 }] },
+      { file: 'pf_pine-tree', src: 'pine-tree-3ea075', bytes: 9668, tris: 70, prims: 1, r: 0.7,
+        mounts: [{ x: -11.5, z: -8, scale: 2.2 }, { x: 11.5, z: 2, scale: 2.2, rotY: 1.4 }, { x: -10.5, z: 40, scale: 2.2, rotY: 2.6 }] },
+      { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
+        mounts: [{ x: 9.5, z: -38, scale: 1.1 }, { x: -9.5, z: 12, scale: 1.1, rotY: Math.PI }] }
+    ])
+  });
+
+  let polyforkStats = { glbBytes: 0, glbDraws: 0, glbMounts: 0 };
+
+  function buildPolyforkProps(group, zoneId) {
+    const defs = POLYFORK_PROPS[zoneId] || [];
+    let bytes = 0, draws = 0, mounts = 0;
+    const Assets = (typeof window !== 'undefined' && window.ShibuyaAssets) || null;
+    for (const def of defs) {
+      bytes += def.bytes;
+      for (const m of def.mounts) {
+        draws += def.prims;
+        mounts++;
+        colliders.push({ x: m.x, z: m.z, r: def.r });
+        if (Assets && Assets.mount) {
+          Assets.mount(def.file, group, {
+            x: m.x, y: m.y || 0, z: m.z,
+            rotY: m.rotY || 0, scale: m.scale || 1
+          });
+        }
+      }
+    }
+    polyforkStats = { glbBytes: bytes, glbDraws: draws, glbMounts: mounts };
+    return polyforkStats;
+  }
+
   function enter(group, fxLayer, opts) {
     const zoneId = (opts && opts.zoneId && ROAD_BOUNDS[opts.zoneId]) ? opts.zoneId : 'road_asakusa';
     if (activeGroupRef && activeGroupRef !== group) {
@@ -2015,6 +2081,7 @@
     else if (zoneId === 'road_okinawa_port') buildOkinawaPortRoad(group, grad);
     else if (zoneId === 'road_sapporo_snow') buildSapporoSnowRoad(group, grad);
     buildRoadLife(group, grad, zoneId);
+    buildPolyforkProps(group, zoneId);
 
     let meshCount = 0;
     let instancedCount = 0;
@@ -2031,7 +2098,7 @@
       meshCount,
       instancedCount,
       pointsCount,
-      approxDrawCalls: meshCount + instancedCount + pointsCount,
+      approxDrawCalls: meshCount + instancedCount + pointsCount + polyforkStats.glbDraws,
       portalCount: portals.length,
       signpostCount: signposts.length,
       npcCount: lifeCounts.npc,
@@ -2039,7 +2106,9 @@
       monsterCount: lifeCounts.monster,
       restCount: lifeCounts.rest,
       storyCount: lifeCounts.story,
-      glbBytes: 0,
+      glbBytes: polyforkStats.glbBytes,
+      glbDraws: polyforkStats.glbDraws,
+      glbMounts: polyforkStats.glbMounts,
       maxTexturePx: 512
     };
 

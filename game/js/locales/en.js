@@ -18726,6 +18726,7 @@ window.KotobaLocales.en = {
 "정보": "About",
 "지도 데이터": "Map data",
 "3D 엔진 Three.js (MIT) · 멀티플레이어 Supabase": "3D engine Three.js (MIT) · Multiplayer Supabase",
+"일부 3D 소품": "Some 3D props",
 "목표 기억률": "Target retention",
 "85% 여유": "85% Relaxed",
 "90% 기본": "90% Default",
