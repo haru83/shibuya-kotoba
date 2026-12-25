@@ -48,7 +48,36 @@ for (const [town, [qid, mobId, shopId]] of Object.entries(expected)) {
     assert.ok(D.ITEMS[itemId], qid + ' reward item ' + itemId);
   }
 }
-assert.equal(D.QUESTS.length, 20, 'quest count 14 -> 20');
+assert.equal(D.QUESTS.length, 26, 'quest count 20 -> 26 (cycle 526 second village quests)');
+// Cycle 526: second quest per village, varied types.
+const second = {
+  harajuku: ['v_harajuku_ichigo', 'gather'],
+  asakusa: ['v_asakusa_souvenir', 'find_npc'],
+  kyoto: ['v_kyoto_latte', 'deliver'],
+  osaka: ['v_osaka_ginsuna', 'gather'],
+  okinawa: ['v_okinawa_kaiwa', 'decode'],
+  sapporo: ['v_sapporo_koori', 'gather']
+};
+for (const [town, [qid, type]] of Object.entries(second)) {
+  const q = D.QUESTS.find((x) => x.id === qid);
+  assert.ok(q, qid + ' exists');
+  assert.equal(q.town, town, qid + ' town');
+  assert.equal(q.type, type, qid + ' type');
+  assert.equal(q.chain, 'side', qid + ' side');
+  assert.equal(q.repeatable, true, qid + ' repeatable');
+  assert.ok(D.SHOP_SERVICES[q.giverShopId], qid + ' giver shop exists');
+  if (q.targetShopId) assert.ok(D.SHOP_SERVICES[q.targetShopId], qid + ' target shop exists');
+  for (const obj of q.objectives) {
+    if (obj.itemId) assert.ok(D.ITEMS[obj.itemId], qid + ' objective item ' + obj.itemId);
+  }
+  for (const key of [q.title, q.descKo, q.hintKo]) {
+    assert.ok(en.includes(JSON.stringify(key)), 'en entry: ' + key);
+  }
+  for (const itemId of Object.keys(q.rewards.items || {})) {
+    assert.ok(D.ITEMS[itemId], qid + ' reward item ' + itemId);
+  }
+}
+assert.ok(read('game/js/quest-system.js').includes('실전 회화 완료 ${obj.cur}/${obj.req}'), 'generic lesson label');
 
 const questSrc = read('game/js/quest-system.js');
 assert.ok(questSrc.includes('getTownProgress(q.town)'), 'visited gate');

@@ -2307,7 +2307,7 @@
       return `지하 미궁 ${obj.req}층 도달 (최고 ${obj.cur}층)`;
     }
     if (obj.kind === 'lesson') {
-      return `시부야 실전 회화 완료 ${obj.cur}/${obj.req}`;
+      return `실전 회화 완료 ${obj.cur}/${obj.req}`;
     }
     if (obj.kind === 'visit_shop') {
       return obj.done ? '단서 장소 방문 완료' : '단서 장소 찾아 방문하기 (0/1)';

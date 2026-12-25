@@ -818,6 +818,84 @@
       targetZone: 'dungeon',
       objectives: [{ kind: 'kill', mobId: 'yuki_daruma', count: 3 }],
       rewards: { xp: 80, yen: 2000, stamps: 3, items: { kaifuku_yaku: 2 } }
+    },
+
+    // --- VILLAGE SIDE QUESTS 2 (cycle 526) ---
+    // Second quest per village, varied types (gather/find/deliver/
+    // decode) so towns are not hunt-only. Same visited gate.
+    {
+      id: 'v_harajuku_ichigo', chain: 'side', repeatable: true, type: 'gather', town: 'harajuku',
+      giverName: '하라주쿠 크레페 가게', giverShopId: 'hj_crepe',
+      title: '[하라주쿠] 크레페 딸기와 꿀 모으기',
+      jpPrompt: 'クレープ用に「いちご」3個と「蜂蜜(はちみつ)」1個をお願いできますか？',
+      descKo: '크레페 재료로 いちご(딸기) 3개와 蜂蜜(꿀) 1개를 모아오세요.',
+      hintKo: '요요기 숲길 채집 포인트에서 딸기와 꿀을 얻을 수 있어요.',
+      targetZone: 'outskirts',
+      objectives: [{ kind: 'item', itemId: 'ichigo', count: 3 }, { kind: 'item', itemId: 'hachimitsu', count: 1 }],
+      consumeItems: true,
+      rewards: { xp: 65, yen: 1700, stamps: 3, items: { taiyaki: 1 } }
+    },
+    {
+      id: 'v_asakusa_souvenir', chain: 'side', repeatable: true, type: 'find_npc', town: 'asakusa',
+      giverName: '아사쿠사 인형야키 가게', giverShopId: 'as_ningyoyaki',
+      title: '[아사쿠사] 에도 기념품 가게 찾아가기',
+      jpPrompt: '「浅草(あさくさ)の江戸(えど)みやげ屋(や)」にいる店員さんに会ってきて！',
+      descKo: '일본어 단서가 가리키는 아사쿠사 기념품 가게를 찾아 입장하세요.',
+      hintKo: '江戸(에도) + みやげ(기념품) = 아사쿠사 에도 기념품 상점!',
+      targetShopId: 'as_souvenir',
+      objectives: [{ kind: 'visit_shop', targetShopId: 'as_souvenir', count: 1 }],
+      rewards: { xp: 55, yen: 1500, stamps: 2, items: { omamori: 1 } }
+    },
+    {
+      id: 'v_kyoto_latte', chain: 'side', repeatable: true, type: 'deliver', town: 'kyoto',
+      giverName: '가모가와 화과자점', giverShopId: 'ky_wagashi',
+      title: '[교토] 기온 공예 상점에 말차 라떼 배달',
+      jpPrompt: '「温かい抹茶(あたたかいまっちゃ)ラテ」を祇園(ぎおん)の工芸(こうげい)店に届けてください。',
+      descKo: '따뜻한 말차 라떼를 받아 [교토 기온 공예 상점]에 전달하세요.',
+      hintKo: '교토 기온 공예 상점에 입장하면 배달 퀴즈가 나와요.',
+      grantOnAccept: { delivery_latte: 1 },
+      targetShopId: 'ky_craft',
+      deliveryQuiz: {
+        prompt: '공예 상점 직원께 음료를 정중하게 건넬 때 알맞은 표현은?',
+        options: ['こちら、和菓子屋からの抹茶ラテでございます。', 'これ、飲む？', 'じゃあね、また明日！'],
+        answerIndex: 0
+      },
+      objectives: [{ kind: 'deliver', targetShopId: 'ky_craft', itemId: 'delivery_latte', count: 1 }],
+      rewards: { xp: 65, yen: 1750, stamps: 3, items: { ocha: 2 } }
+    },
+    {
+      id: 'v_osaka_ginsuna', chain: 'side', repeatable: true, type: 'gather', town: 'osaka',
+      giverName: '도톤보리 타코야키 가게', giverShopId: 'os_takoyaki_shop',
+      title: '[오사카] 간판 장식용 은모래 모으기',
+      jpPrompt: '看板(かんばん)の飾(かざ)りに「銀の砂(ぎんのすな)」を2個集めてください！',
+      descKo: '도톤보리 간판 장식용 銀の砂(은모래) 2개를 모아오세요.',
+      hintKo: '던전 광석과 항아리를 부수면 은모래가 가끔 나와요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'item', itemId: 'gin_no_suna', count: 2 }],
+      consumeItems: true,
+      rewards: { xp: 75, yen: 1950, stamps: 3, items: { ramune: 2 } }
+    },
+    {
+      id: 'v_okinawa_kaiwa', chain: 'side', repeatable: true, type: 'decode', town: 'okinawa',
+      giverName: '오키나와 소바 가게', giverShopId: 'ok_soba_shop',
+      title: '[오키나와] 섬 마을 실전 회화 2회 완수',
+      jpPrompt: '沖縄(おきなわ)の街で2人のNPCと実戦会話(じっせんかいわ)を完了してください！',
+      descKo: '오키나와 마을의 아무 NPC와 회화 퀴즈를 2회 완료하세요.',
+      hintKo: '오키나와 상점 안팎 NPC들에게 말을 걸고 퀴즈를 맞히면 자동 카운트돼요!',
+      objectives: [{ kind: 'lesson', count: 2 }],
+      rewards: { xp: 70, yen: 1850, stamps: 3, items: { genki_drink: 1 } }
+    },
+    {
+      id: 'v_sapporo_koori', chain: 'side', repeatable: true, type: 'gather', town: 'sapporo',
+      giverName: '삿포로 미소 라멘 가게', giverShopId: 'sp_miso_ramen_shop',
+      title: '[삿포로] 얼음 조각으로 가게 장식하기',
+      jpPrompt: '店の飾(かざ)りに「氷の欠片(こおりのかけら)」を2個集めてください！',
+      descKo: '라멘 가게 장식용 氷の欠片(얼음 조각) 2개를 모아오세요.',
+      hintKo: '빙설 지하 회랑의 얼음 요괴를 처치하면 얼음 조각을 떨어뜨려요.',
+      targetZone: 'dungeon',
+      objectives: [{ kind: 'item', itemId: 'koori_kakera', count: 2 }],
+      consumeItems: true,
+      rewards: { xp: 80, yen: 2050, stamps: 3, items: { kaifuku_yaku: 2 } }
     }
   ];
 

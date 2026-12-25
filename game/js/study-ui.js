@@ -4889,7 +4889,7 @@
         mainQuests: mainDone,
         mainQuestsTotal: quests.filter((q) => q.chain === 'main').length || 8,
         sideQuests: sideDone,
-        sideQuestsTotal: quests.filter((q) => q.chain === 'side').length || 12,
+        sideQuestsTotal: quests.filter((q) => q.chain === 'side').length || 18,
         elevators: Array.isArray(rpg.unlockedElevators) ? rpg.unlockedElevators.length : 0,
         achievementTiers: ach ? ach.tierSum : 0,
         achievementTiersTotal: ach ? ach.tierTotal : 99,

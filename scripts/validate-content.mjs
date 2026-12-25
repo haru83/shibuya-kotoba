@@ -4079,15 +4079,15 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   }
   for (const lit of ['vocab.length || 852', '|| 300', '|| 32', '|| 100',
     'o.mobdexTotal || 22', 'o.stampsTotal || 19', '|| 20',
-    'o.weaponsTotal || 5', 'o.mainQuestsTotal || 8', 'o.sideQuestsTotal || 12',
+    'o.weaponsTotal || 5', 'o.mainQuestsTotal || 8', 'o.sideQuestsTotal || 18',
     'o.elevatorsTotal || 5', 'o.achievementTiersTotal || 99']) {
     if (!engine.includes(lit)) {
       fatal.push(`study-engine.js: cycle 154 denominator drifted (${lit})`);
     }
   }
   const count = (src, needle) => src.split(needle).length - 1;
-  if (count(rpgData, "chain: 'main'") !== 8 || count(rpgData, "chain: 'side'") !== 12) {
-    fatal.push('rpg-data.js: cycle 154 quest chain counts drifted from 8 main / 12 side');
+  if (count(rpgData, "chain: 'main'") !== 8 || count(rpgData, "chain: 'side'") !== 18) {
+    fatal.push('rpg-data.js: cycle 154 quest chain counts drifted from 8 main / 18 side');
   }
   if (!achievements.includes('tierTotal: DEFS.length * 3')) {
     fatal.push('achievements.js: cycle 154 tier total rule drifted');
@@ -4609,7 +4609,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const mainQuests = (rpgData.match(/chain: 'main'/g) || []).length;
   const sideQuests = (rpgData.match(/chain: 'side'/g) || []).length;
   if (mainQuests !== 8) fatal.push(`rpg-data.js: cycle 174 expected 8 main quests, got ${mainQuests}`);
-  if (sideQuests !== 12) fatal.push(`rpg-data.js: cycle 174 expected 12 side quests, got ${sideQuests}`);
+  if (sideQuests !== 18) fatal.push(`rpg-data.js: cycle 174 expected 18 side quests, got ${sideQuests}`);
   console.log('cycle 174 quest filter checked');
 }
 
