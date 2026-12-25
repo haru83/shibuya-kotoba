@@ -564,7 +564,115 @@
       "status": "ok",
       "bytes": 96813,
       "updatedAt": "2026-12-23T23:21:32.906Z"
+    },
+    "os_lesson_retro_game_t1.mp3": {
+      "id": "os_lesson_retro_game_t1",
+      "kind": "lesson",
+      "lesson": "os_lesson_retro_game",
+      "turn": 1,
+      "speaker": "게임센터 직원",
+      "voice": "Aoede",
+      "text": "いらっしゃい！このレトロゲーム、懐かしいやろ？",
+      "status": "ok",
+      "bytes": 40653,
+      "updatedAt": "2026-12-25T08:55:19.054Z"
+    },
+    "os_lesson_shinsekai_tower_t2.mp3": {
+      "id": "os_lesson_shinsekai_tower_t2",
+      "kind": "lesson",
+      "lesson": "os_lesson_shinsekai_tower",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "展望台へはどうやって行きますか？",
+      "status": "ok",
+      "bytes": 31725,
+      "updatedAt": "2026-12-25T08:54:59.173Z"
+    },
+    "os_lesson_shinsekai_tower_t1.mp3": {
+      "id": "os_lesson_shinsekai_tower_t1",
+      "kind": "lesson",
+      "lesson": "os_lesson_shinsekai_tower",
+      "turn": 1,
+      "speaker": "전망탑 안내원",
+      "voice": "Aoede",
+      "text": "まいど！新世界の通天閣やで。展望台からは大阪の街がめっちゃ見えるで！",
+      "status": "ok",
+      "bytes": 85869,
+      "updatedAt": "2026-12-25T08:55:00.834Z"
+    },
+    "os_lesson_retro_game_t2.mp3": {
+      "id": "os_lesson_retro_game_t2",
+      "kind": "lesson",
+      "lesson": "os_lesson_retro_game",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Kore",
+      "text": "画面が小さいですね。操作は難しいですか？",
+      "status": "ok",
+      "bytes": 51885,
+      "updatedAt": "2026-12-25T08:54:42.622Z"
+    },
+    "os_lesson_shinsekai_tower_t3.mp3": {
+      "id": "os_lesson_shinsekai_tower_t3",
+      "kind": "lesson",
+      "lesson": "os_lesson_shinsekai_tower",
+      "turn": 3,
+      "speaker": "전망탑 안내원",
+      "voice": "Aoede",
+      "text": "エレベーターで上がってや。ほな、ええ景色を楽しんでな！",
+      "status": "ok",
+      "bytes": 49293,
+      "updatedAt": "2026-12-25T08:54:16.934Z"
+    },
+    "os_lesson_retro_game_t3.mp3": {
+      "id": "os_lesson_retro_game_t3",
+      "kind": "lesson",
+      "lesson": "os_lesson_retro_game",
+      "turn": 3,
+      "speaker": "게임센터 직원",
+      "voice": "Aoede",
+      "text": "ボタン二つだけやから簡単やで。わしはこのゲームが得意やねん！",
+      "status": "ok",
+      "bytes": 59085,
+      "updatedAt": "2026-12-25T08:55:08.222Z"
+    },
+    "os_lesson_maneki_t2.mp3": {
+      "id": "os_lesson_maneki_t2",
+      "kind": "lesson",
+      "lesson": "os_lesson_maneki",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Kore",
+      "text": "通ってもいい？言葉を教えてくれたら嬉しいな。",
+      "status": "ok",
+      "bytes": 46125,
+      "updatedAt": "2026-12-25T08:55:25.021Z"
+    },
+    "os_lesson_maneki_t1.mp3": {
+      "id": "os_lesson_maneki_t1",
+      "kind": "lesson",
+      "lesson": "os_lesson_maneki",
+      "turn": 1,
+      "speaker": "마네키네코",
+      "voice": "Aoede",
+      "text": "にゃん。ジャンジャン横丁は福を招く猫の縄張りやで。",
+      "status": "ok",
+      "bytes": 59373,
+      "updatedAt": "2026-12-25T08:55:40.721Z"
+    },
+    "os_lesson_maneki_t3.mp3": {
+      "id": "os_lesson_maneki_t3",
+      "kind": "lesson",
+      "lesson": "os_lesson_maneki",
+      "turn": 3,
+      "speaker": "마네키네코",
+      "voice": "Aoede",
+      "text": "ええよ。「招く」は手で呼ぶという意味やにゃん。",
+      "status": "ok",
+      "bytes": 44109,
+      "updatedAt": "2026-12-25T08:56:07.445Z"
     }
   },
-  "updatedAt": "2026-12-23T23:21:32.906Z"
+  "updatedAt": "2026-12-25T08:56:07.445Z"
 }
