@@ -1804,6 +1804,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 497 board/shelf rows checked');
 }
 
+// Cycle 498 (user feedback, UI overhaul stage 8): forge banner/ramen
+// card and guide cards become compact tap rows + details folds.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['const forgeRow =', 'forge-row-wrap', 'ramen-row',
+    'guide-row-summary', 'btn-shop-order-ramen', 'btn-forge-w',
+    'sentenceRubyHtml(w.nameJa, w.reading)',
+    "sentenceRubyHtml('一蘭', 'いちらん')"]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 498 forge/guide rows missing: ${token}`);
+  }
+  for (const gone of ['shop-catalog-banner', 'rpg-card forge-card',
+    '시부야 라멘집에 방문해 주문할 수 있어요']) {
+    if (ui.includes(gone)) fatal.push(`study-ui.js: cycle 498 text card must stay removed: ${gone}`);
+  }
+  console.log('cycle 498 forge/guide rows checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {

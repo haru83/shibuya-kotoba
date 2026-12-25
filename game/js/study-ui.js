@@ -5577,6 +5577,20 @@
           }
           return `<div class="card-ex forge-missing-line">${ico('target')} ${Study.escapeHtml(m.item ? m.item.nameJa : m.id)} ${m.missing}개 부족 — ${Study.escapeHtml(where)} ${travel}</div>`;
         };
+        // Cycle 498 (UI overhaul stage 8): forge entries are compact
+        // tap rows (art thumb, ruby name, one sub line, tag); the
+        // description, shortfall lines and action buttons live in
+        // the expanded detail. Handler classes/data attrs unchanged.
+        const forgeRow = (o) => `
+          <details class="forge-row-wrap${o.eq ? ' equipped' : ''}"${o.keyAttr ? ` ${o.keyAttr}` : ''} data-forge-kind-card="${o.kind}" data-forge-state-card="${o.state}">
+            <summary class="quest-row forge-row ${o.state === 'ready' ? 'ready' : o.state === 'owned' ? 'done' : ''}">
+              <span class="vending-art" aria-hidden="true">${o.art}</span>
+              <span class="quest-row-main"><strong>${o.titleHtml}</strong><span>${o.sub}</span></span>
+              ${o.tag ? `<span class="mini-tag gold">${o.tag}</span>` : ''}
+              <span class="quest-row-chevron" aria-hidden="true">▾</span>
+            </summary>
+            <div class="forge-row-detail">${o.detailHtml}</div>
+          </details>`;
         // Cycle 173: forge kind/state filter chips. 23 cards (ramen
         // 1 + weapons 5 + craft 8 + pharmacy 9) sat in one stream,
         // actionable cards scattered among disabled ones, so "what
@@ -5605,40 +5619,39 @@
             : w.grantOnly
               ? `<span class="shop-visit-inline">10F 수호자 격파 보상</span>`
               : `<button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_dojo">${ico('compass')} 무기 가게(코토바 도장)에서 제련</button>`;
-          return { kind: 'weapon', state: wState, html: `
-            <div class="rpg-card forge-card ${eq ? 'equipped' : ''}" data-forge-key="weapon:${w.id}" data-forge-kind-card="weapon" data-forge-state-card="${wState}">
-              <div class="rpg-card-head">
-                <strong>[T${w.tier}] ${Study.escapeHtml(w.nameJa)} (${Study.escapeHtml(w.nameKo)})</strong>
-                <span class="mini-tag gold">ATK ${w.atk}${Study.escapeHtml(deltaTxt)}</span>
-              </div>
+          return { kind: 'weapon', state: wState, html: forgeRow({
+            keyAttr: `data-forge-key="weapon:${w.id}"`, kind: 'weapon', state: wState, eq,
+            art: katanaArtHtml(w),
+            titleHtml: `T${w.tier} ${sentenceRubyHtml(w.nameJa, w.reading)}`,
+            sub: `${Study.escapeHtml(w.nameKo)}${eq ? ' · 장착 중' : owned ? ' · 보유 중' : ''}`,
+            tag: `ATK ${w.atk}${Study.escapeHtml(deltaTxt)}`,
+            detailHtml: `
               <div class="card-ex">${quizTextHtml(w.descKo)}</div>
               ${missingHtml}
               <div class="rpg-btn-row">
                 <span class="card-ex">${owned ? '보유 중' : w.grantOnly ? '10F 수호자 격파 보상' : preMissing ? `이전 티어 ${r.prerequisite.weapon ? r.prerequisite.weapon.nameJa + '(' + r.prerequisite.weapon.nameKo + ')' : ''} 보유 필요` : `¥${w.yenCost.toLocaleString()}${matsTxt ? ' · ' + matsTxt : ''}`}</span>
                 ${weaponActionHtml}
-              </div>
-            </div>
-          ` };
+              </div>`,
+          }) };
         });
 
         const pharmacyEntries = D.SHOP_SERVICES.shop_pharmacy.items.map((id) => {
           const it = D.ITEMS[id];
           const short = Math.max(0, it.price - yenNow);
           const pState = short ? 'blocked' : 'ready';
-          return { kind: 'pharmacy', state: pState, html: `
-            <div class="rpg-card forge-card" data-forge-kind-card="pharmacy" data-forge-state-card="${pState}">
-              <div class="rpg-card-head">
-                <strong>${Study.escapeHtml(it.nameJa)} (${Study.escapeHtml(it.nameKo)})</strong>
-                <span class="mini-tag">보유 ×${Rpg.getItemCount(id)}</span>
-              </div>
+          return { kind: 'pharmacy', state: pState, html: forgeRow({
+            kind: 'pharmacy', state: pState,
+            art: itemArtHtml(it),
+            titleHtml: sentenceRubyHtml(it.nameJa, it.reading),
+            sub: `${Study.escapeHtml(it.nameKo)} · ¥${it.price.toLocaleString()}`,
+            tag: `보유 ×${Rpg.getItemCount(id)}`,
+            detailHtml: `
               <div class="card-ex">${quizTextHtml(it.descKo)}</div>
               ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
               <div class="rpg-btn-row">
-                <span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
                 <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_pharmacy">${ico('compass')} 아이템 상점(시부야 약국)에서 구매</button>
-              </div>
-            </div>
-          ` };
+              </div>`,
+          }) };
         });
 
         // Cycle 107: material workshop catalog preview — crafting
@@ -5652,34 +5665,37 @@
             sourceLine({ ...m, missing: m.need - m.have,
               sources: Rpg.getMaterialSources ? Rpg.getMaterialSources(m.id) : [] })).join('');
           const cState = r.canCraft ? 'ready' : 'blocked';
-          return { kind: 'craft', state: cState, html: `
-            <div class="rpg-card forge-card" data-forge-key="recipe:${r.id}" data-forge-kind-card="craft" data-forge-state-card="${cState}">
-              <div class="rpg-card-head">
-                <strong>${Study.escapeHtml(out.nameJa)} (${Study.escapeHtml(out.nameKo)}) ×${r.outputQty || 1}</strong>
-                <span class="mini-tag">보유 ×${Rpg.getItemCount(r.output)}</span>
-              </div>
+          return { kind: 'craft', state: cState, html: forgeRow({
+            keyAttr: `data-forge-key="recipe:${r.id}"`, kind: 'craft', state: cState,
+            art: itemArtHtml(out),
+            titleHtml: `${sentenceRubyHtml(out.nameJa, out.reading)} ×${r.outputQty || 1}`,
+            sub: Study.escapeHtml(out.nameKo),
+            tag: `보유 ×${Rpg.getItemCount(r.output)}`,
+            detailHtml: `
               <div class="card-ex">${quizTextHtml(r.descKo)} ${quizTextHtml(out.descKo)}</div>
               ${missingHtml}
               <div class="rpg-btn-row">
                 <span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
                 <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_pharmacy">${ico('compass')} 아이템 상점(시부야 약국)에서 제작</button>
-              </div>
-            </div>
-          ` };
+              </div>`,
+          }) };
         }).filter(Boolean);
 
         const ramenState = yenNow < ramen.price ? 'blocked' : 'ready';
         const forgeEntries = [
-          { kind: 'ramen', state: ramenState, html: `
-          <div class="rpg-card forge-card" data-forge-kind-card="ramen" data-forge-state-card="${ramenState}">
-            <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
+          { kind: 'ramen', state: ramenState, html: forgeRow({
+            kind: 'ramen', state: ramenState,
+            art: ico('flame'),
+            titleHtml: `${sentenceRubyHtml('一蘭', 'いちらん')} 라멘 버프`,
+            sub: 'HP 100% · 공격 +20% · 드롭 +15% (5분)',
+            tag: `¥${ramen.price.toLocaleString()}`,
+            detailHtml: `
             <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
             ${yenNow < ramen.price ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${(ramen.price - yenNow).toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
             <div class="rpg-btn-row">
-              <span class="card-ex">시부야 라멘집에 방문해 주문할 수 있어요</span>
               <button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_ramen">${ico('compass')} 라멘집 위치 안내</button>
-            </div>
-          </div>` },
+            </div>`,
+          }) },
           ...weaponEntries, ...craftEntries, ...pharmacyEntries,
         ];
         const forgeStateMatch = (e, st) => st === 'all' || e.state === st;
@@ -5692,20 +5708,25 @@
         const forgeSection = (kind, icon, label) => {
           const rows = forgeShown.filter((e) => e.kind === kind);
           if (!rows.length) return '';
-          return `<div class="phone-section-label">${ico(icon)} ${label}</div>${rows.map((e) => e.html).join('')}`;
+          return `<div class="phone-section-label">${ico(icon)} ${label}</div><div class="quest-row-list">${rows.map((e) => e.html).join('')}</div>`;
         };
         bodyHtml = `
-          <div class="rpg-card shop-catalog-banner">
-            <span class="card-ex">보유한 무기는 여기서 바로 장착할 수 있어요. 무기 제련은 무기 가게(코토바 도장), 포션 구매·제작은 아이템 상점(시부야 약국), 라멘 버프는 라멘집에 방문해 이용하세요!</span>
+          <div class="rpg-chip-strip">
+            <span class="rpg-head-chip">${ico('sword')} 지금 가능 ${forgeEntries.filter((e) => e.state === 'ready').length}</span>
+            <span class="rpg-head-chip">보유·장착 ${forgeEntries.filter((e) => e.state === 'owned').length}</span>
+            <span class="rpg-head-chip">¥${yenNow.toLocaleString()}</span>
           </div>
+          <details class="rpg-head-details"><summary>자세히</summary>
+            <div class="card-ex">보유한 무기는 여기서 바로 장착할 수 있어요. 무기 제련은 무기 가게(코토바 도장), 포션 구매·제작은 아이템 상점(시부야 약국), 라멘 버프는 라멘집에 방문해 이용하세요!</div>
+          </details>
           <div class="cat-chip-bar forge-kind-bar">${forgeKindChip('all', '전체')}${forgeKindChip('ramen', '라멘')}${forgeKindChip('weapon', '무기')}${forgeKindChip('craft', '재료 공방')}${forgeKindChip('pharmacy', '약국')}</div>
           <div class="cat-chip-bar forge-state-bar">${forgeStateChip('all', '전체 상태')}${forgeStateChip('ready', '지금 가능')}${forgeStateChip('owned', '보유·장착')}${forgeStateChip('blocked', '부족·잠김')}</div>
-          ${forgeFiltering ? `<p class="card-ex forge-filter-result">조건에 맞는 카드 ${forgeShown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
-          ${forgeFiltering && !forgeShown.length ? `<div class="rpg-card forge-filter-empty"><span class="card-ex">${ico('search')} 조건에 맞는 카드가 없어요. 종류나 상태 칩을 바꿔 보세요.</span></div>` : ''}
-          ${forgeSection('ramen', 'flame', '一蘭 라멘 버프 식사')}
-          ${forgeSection('weapon', 'sword', '코토바 도장 카타나 대장간 (5티어)')}
-          ${forgeSection('craft', 'star', '재료 공방 · 素材工房 (재료로 소비 아이템 제작)')}
-          ${forgeSection('pharmacy', 'gift', '시부야 약국 포션 상점')}
+          ${forgeFiltering ? `<p class="card-ex forge-filter-result">${forgeShown.length}개</p>` : ''}
+          ${forgeFiltering && !forgeShown.length ? `<div class="forge-filter-empty"><span class="card-ex">${ico('search')} 없어요</span></div>` : ''}
+          ${forgeSection('ramen', 'flame', '라멘 버프')}
+          ${forgeSection('weapon', 'sword', '카타나 대장간')}
+          ${forgeSection('craft', 'star', '재료 공방')}
+          ${forgeSection('pharmacy', 'gift', '약국')}
         `;
       } else if (tab === 'dungeon') {
         // Cycle 124: floor guide from the read model — type, actual
@@ -5729,11 +5750,10 @@
         const quotaText = (x) => x.decayed
           ? `오늘 ${x.today}회 · 전액 보상 소진, 다음부터 ×0.4`
           : `오늘 ${x.today}/${forest.fullPerDay}회 · 전액 보상 ${x.fullLeft}회 남음`;
-        const forestRow = (title, sub, x) => `<div class="dungeon-floor-row outskirts-guide-row${x.decayed ? ' unreached' : ''}">
-            <strong>${Study.escapeHtml(title)}</strong>
-            <span>${Study.escapeHtml(sub)}</span>
-            <span class="dungeon-floor-badges">${Study.escapeHtml(quotaText(x))}</span>
-          </div>`;
+        const forestRow = (title, sub, x) => `<details class="dungeon-floor-row outskirts-guide-row${x.decayed ? ' unreached' : ''}">
+            <summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${quizTextHtml(title)}</strong><span class="mini-tag${x.decayed ? '' : ' gold'}">${Study.escapeHtml(quotaText(x))}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+            <div class="guide-row-detail"><span>${quizTextHtml(sub)}</span></div>
+          </details>`;
         const elevFloors = guide ? guide.elevatorFloors : [1, 5, 10, 15, 20];
         const unlocked = guide ? guide.unlockedElevators : (Rpg.state.unlockedElevators || [1]);
         const typeLabel = { combat: '전투층', treasure: '보물층', rest: '휴식층', boss: '보스층' };
@@ -5748,12 +5768,12 @@
           ].filter(Boolean).join(' · ');
           const mobText = x.type === 'rest' ? '몬스터 없음 · 휴식의 샘'
             : x.mobs.map((m) => `${m.nameJa}(${m.nameKo})`).join(' · ');
-          return `<div class="dungeon-floor-row${x.reached ? '' : ' unreached'}">
-            <strong>${x.floor}F ${typeLabel[x.type]}</strong>
-            <span>${Study.escapeHtml(x.biomeKo)} · ${Study.escapeHtml(x.jlptHint || '')}</span>
-            <span>${Study.escapeHtml(mobText)}</span>
-            ${badges ? `<span class="dungeon-floor-badges">${Study.escapeHtml(badges)}</span>` : ''}
-          </div>`;
+          // Cycle 498: guide floor rows collapse to one line;
+          // biome/JLPT/mob detail expands on tap.
+          return `<details class="dungeon-floor-row${x.reached ? '' : ' unreached'}">
+            <summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${x.floor}F ${typeLabel[x.type]}</strong><span class="guide-row-sub">${Study.escapeHtml(x.biomeKo)}</span>${badges ? `<span class="mini-tag gold">${Study.escapeHtml(badges)}</span>` : ''}<span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+            <div class="guide-row-detail"><span>${Study.escapeHtml(x.jlptHint || '')}</span><span>${quizTextHtml(mobText)}</span></div>
+          </details>`;
         };
         // Cycle 208: elevator entry first -- the forest guide
         // (17 rows) led the dungeon tab, burying the floor buttons
@@ -5769,10 +5789,10 @@
               return `<button type="button" class="rpg-elev-btn btn-go-floor" data-f="${f}" data-dungeon="${guide ? guide.dungeonId : 'shibuya'}" ${ok ? '' : 'disabled'}>${f}F<span>${ok ? Study.escapeHtml(label) : '잠김'}</span></button>`;
             }).join('')}
           </div>
+          <div class="phone-section-label">${ico('map')} 요요기 숲길 <span class="mini-tag">Lv.1+</span></div>
           <div class="rpg-card">
-            <div class="rpg-card-head"><strong>${ico('map')} 요요기 공원 숲길 (마을 바깥 필드)</strong><span class="mini-tag">권장 Lv.1+</span></div>
-            ${forest ? `<div class="dungeon-guide-line outskirts-guide-summary">채집 ${forest.gather.length}종 노드 ${forest.totalNodes}개 · 몹 ${forest.mobs.length}종 ${forest.totalMobs}마리 · 던전 입구</div>
-            <div class="dungeon-guide-line outskirts-guide-summary">종·아이템마다 하루 처음 ${forest.fullPerDay}회까지 전액 보상, 이후 ×0.4 · 오늘 전액 보상 ${forest.fullLeftTotal}회 남음${forest.decayedCount ? ` · 소진 ${forest.decayedCount}종` : ''}</div>
+            ${forest ? `<div class="rpg-chip-strip outskirts-guide-summary"><span class="rpg-head-chip">채집 ${forest.gather.length}종 · 노드 ${forest.totalNodes}</span><span class="rpg-head-chip">몹 ${forest.mobs.length}종 · ${forest.totalMobs}마리</span><span class="rpg-head-chip">전액 보상 ${forest.fullLeftTotal}회 남음</span></div>
+            <details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">요요기 공원 숲길 (마을 바깥 필드) · 종·아이템마다 하루 처음 ${forest.fullPerDay}회까지 전액 보상, 이후 ×0.4${forest.decayedCount ? ` · 소진 ${forest.decayedCount}종` : ''} · 던전 입구</div></details>
             ${(() => {
               // Cycle 172: forest guide filter chips. The 17 gather/mob
               // rows were one mixed list with decayed rows only dimmed,
@@ -5800,14 +5820,14 @@
               ${shown.length ? shown.map((e) => forestRow(e.title, e.sub, e.x)).join('')
                 : `<div class="forest-filter-empty"><span class="card-ex">${ico('search')} 조건에 맞는 항목이 없어요. 종류나 상태 칩을 바꿔 보세요.</span></div>`}`;
             })()}`
-            : '<div class="card-ex">채집과 초급 몹 파밍 + 신사 던전 입구!</div>'}
+            : '<div class="card-ex">채집 · 초급 몹 · 신사 던전 입구</div>'}
             <button type="button" id="btn-go-outskirts" class="btn-primary-sm">${ico('map')} 요요기 숲길로 출발</button>
           </div>
-          ${guide ? `<div class="rpg-card">
-            <div class="dungeon-guide-line">최고 도달 ${guide.maxFloor}F · 해금 엘리베이터 ${guide.unlockedElevators.map((f) => `${f}F`).join(' · ') || '없음'}${guide.nextElevator
-              ? ` · 다음 해금 ${guide.nextElevator}F까지 ${guide.floorsToNextElevator}층`
-              : ' · 엘리베이터 전부 해금'}</div>
-            <div class="dungeon-guide-line">오늘 도달한 층 중 남은 상자 ${guide.chestsLeftToday}개 · 반복 감쇠 중인 층 ${guide.decayedFloorsToday}개</div>
+          ${guide ? `<div class="rpg-chip-strip dungeon-guide-line">
+            <span class="rpg-head-chip">최고 ${guide.maxFloor}F</span>
+            <span class="rpg-head-chip">엘리베이터 ${guide.unlockedElevators.map((f) => `${f}F`).join(' · ') || '없음'}${guide.nextElevator ? ` · 다음 해금 ${guide.nextElevator}F까지 ${guide.floorsToNextElevator}층` : ''}</span>
+            <span class="rpg-head-chip">남은 상자 ${guide.chestsLeftToday}</span>
+            ${guide.decayedFloorsToday ? `<span class="rpg-head-chip">감쇠 ${guide.decayedFloorsToday}층</span>` : ''}
           </div>
           ${(() => {
             // Cycle 171: floor filter chips. The 20 floor rows sat
@@ -5826,7 +5846,7 @@
             const typeChip = (id, label) => `<button type="button" class="cat-chip dungeon-type-chip ${dungeonTypeFilter === id ? 'active' : ''}" data-dungeon-type="${id}" aria-pressed="${dungeonTypeFilter === id}">${label} (${id === 'all' ? guide.floors.length : guide.floors.filter((x) => x.type === id).length})</button>`;
             const stateChip = (id, label) => `<button type="button" class="cat-chip dungeon-state-chip ${dungeonStateFilter === id ? 'active' : ''}" data-dungeon-state="${id}" aria-pressed="${dungeonStateFilter === id}">${label} (${guide.floors.filter((x) => stateMatch(x, id)).length})</button>`;
             const filtering = dungeonTypeFilter !== 'all' || dungeonStateFilter !== 'all';
-            return `<div class="phone-section-label">${ico('list')} 층별 안내 (타입 · 등장 몬스터 · 오늘 상태)</div>
+            return `<div class="phone-section-label">${ico('list')} 층별 안내</div>
             <div class="cat-chip-bar dungeon-type-bar">${typeChip('all', '전체 층')}${typeChip('combat', '전투층')}${typeChip('treasure', '보물층')}${typeChip('rest', '휴식층')}${typeChip('boss', '보스층')}</div>
             <div class="cat-chip-bar dungeon-state-bar">${stateChip('all', '전체 상태')}${stateChip('chest', '오늘 상자 남음')}${stateChip('rare', '희귀 기회 남음')}${stateChip('decayed', '감쇠 중')}${stateChip('unreached', '미도달')}</div>
             ${filtering ? `<p class="card-ex dungeon-filter-result">조건에 맞는 층 ${shown.length}개 · 칩을 바꿔도 다른 필터는 유지돼요</p>` : ''}
@@ -6354,6 +6374,7 @@
           const card = rpgDialogBody.querySelector(
             `[data-forge-key="${b.dataset.forgeKind}:${b.dataset.forgeId}"]`);
           if (card) {
+            card.open = true; // cycle 498: forge rows are details folds
             card.classList.add('forge-highlight');
             card.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
@@ -6989,15 +7010,17 @@
         const orderLabel = ramen.btnLabel || '라멘 먹고 버프 받기';
         const st = Rpg.getComputedStats ? Rpg.getComputedStats() : null;
         const buffHtml = st && st.buff
-          ? `<div class="rpg-card"><span class="card-ex">${ico('flame')} 현재 활성 버프: ${Study.escapeHtml(st.buff.name)} (${[st.buff.atkPct ? `공격 +${st.buff.atkPct}% ${st.buffAtkRemainingSec}초` : '', st.buff.dropPct ? `드롭 +${st.buff.dropPct}% ${st.buffDropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)</span></div>`
+          ? `<div class="rpg-chip-strip"><span class="rpg-head-chip">${ico('flame')} ${Study.escapeHtml(st.buff.name)} · ${[st.buff.atkPct ? `공격 +${st.buff.atkPct}% ${st.buffAtkRemainingSec}초` : '', st.buff.dropPct ? `드롭 +${st.buff.dropPct}% ${st.buffDropRemainingSec}초` : ''].filter(Boolean).join(' · ')}</span></div>`
           : '';
+        // Cycle 498: ramen order as one compact row; effect text in
+        // the details fold, order button id/handler unchanged.
         return walletBar + buffHtml + `
-          <div class="rpg-card forge-card">
-            <div class="rpg-card-head"><strong>${Study.escapeHtml(ramen.title)}</strong><span class="mini-tag gold">¥${ramen.price.toLocaleString()}</span></div>
-            <div class="card-ex">${Study.escapeHtml(ramen.sub)}</div>
-            ${yenNow < ramen.price ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${(ramen.price - yenNow).toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
-            <button type="button" id="btn-shop-order-ramen" class="btn-primary-sm" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `${Study.escapeHtml(orderLabel)} (¥${ramen.price.toLocaleString()})`}</button>
-          </div>`;
+          <div class="quest-row shelf-row ramen-row ${yenNow < ramen.price ? 'done' : 'ready'}">
+            <span class="vending-art" aria-hidden="true">${ico('flame')}</span>
+            <span class="quest-row-main"><strong>${sentenceRubyHtml('一蘭', 'いちらん')} 라멘 버프</strong><span>HP 100% · 공격 +20% · 드롭 +15% (5분)${yenNow < ramen.price ? ` · ¥${(ramen.price - yenNow).toLocaleString()} 부족` : ''}</span></span>
+            <button type="button" id="btn-shop-order-ramen" class="btn-claim-quest shelf-row-btn" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `${Study.escapeHtml(orderLabel)} ¥${ramen.price.toLocaleString()}`}</button>
+          </div>
+          <details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">${Study.escapeHtml(ramen.sub)}</div></details>`;
       }
       return '';
     }

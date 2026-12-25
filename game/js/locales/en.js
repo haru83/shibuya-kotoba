@@ -22044,5 +22044,11 @@ window.KotobaLocales.en = {
 "복습 기한인 단어가 없어요": "No words due for review",
 "발견한 단어 · 뜻은 도감에서": "Discovered · meaning in the dex",
 "전부 모았어요!": "All collected!",
-"도감을 전부 모았네요": "You've collected the whole dex"
+"도감을 전부 모았네요": "You've collected the whole dex",
+" · 장착 중": " · equipped",
+" · 보유 중": " · owned",
+"HP 100% · 공격 +20% · 드롭 +15% (5분)": "HP 100% · ATK +20% · drops +15% (5 min)",
+"라멘 버프": "Ramen buff",
+"카타나 대장간": "Katana forge",
+"<div class=\"card-ex\">채집 · 초급 몹 · 신사 던전 입구</div>": "<div class=\"card-ex\">Gathering · starter mobs · shrine dungeon entrance</div>",
 };
