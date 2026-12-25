@@ -570,6 +570,7 @@
   let bagSelectedId = null; // cycle 491: slot-grid selection (detail panel)
   let costumeSelectedId = null; // cycle 492: wardrobe slot selection
   let gearSelectedId = null; // cycle 492: gear slot selection
+  let questExpandedId = '__auto__'; // cycle 493: simple quest list expansion
   let dungeonGuideId = 'shibuya'; // cycle 346: selected dungeon in hub guide
   let dungeonTypeFilter = 'all'; // cycle 171: all/combat/treasure/rest/boss floor chips
   let dungeonStateFilter = 'all'; // cycle 171: all/chest/rare/decayed/unreached floor state
@@ -5338,7 +5339,7 @@
         // Cycle 170: collapsed — 4 story rows sat above the active
         // quest list; summary numbers stay visible.
         const mainStoryHtml = msg && msg.total ? collapsibleGuideHtml('star', `메인 스토리 안내 (${msg.runLabel})`, 'main-story-guide-summary',
-          `<strong>메인 퀘스트 ${msg.done}/${msg.total} 완료${msg.current ? ` · 지금은 ${Study.escapeHtml(msg.current.title)}` : ' · 전부 완료했어요'}</strong><span>표현 선택 최고 ${msg.bestCount}회 · 거침 ${msg.rudeCount}회 · 평범 ${msg.plainCount}회예요. 남은 메인 보상은 +${msg.remainingXp.toLocaleString()} XP · ¥${msg.remainingYen.toLocaleString()} · 스탬프 +${msg.remainingStamps}예요 (전체 +${msg.totalXp.toLocaleString()} XP · ¥${msg.totalYen.toLocaleString()} · 스탬프 +${msg.totalStamps}).</span>`,
+          `<strong>메인 퀘스트 ${msg.done}/${msg.total} 완료${msg.current ? ` · 지금은 ${Study.escapeHtml(msg.current.title)}` : ' · 전부 완료했어요'}</strong>`,
           `${mrow('진행 순서 · 자동 수주', `메인은 ${msg.rows.map((r) => `${r.order}. ${Study.escapeHtml(r.title.replace(/^\[(메인 \d+|최종 메인)\]\s*/, ''))}${r.done ? ' ✓' : r.active ? ' (진행 중)' : ''}`).join(' → ')} 순서예요. 하나를 완료하면 다음 메인이 자동으로 수주돼요.`)}
           ${mrow('표현 선택', `메인 수주 때 이야기 장면에서 답을 골라요. 가장 자연스러운 표현(최고)이면 완료 때 ¥ 보상이 +${msg.bestYenBonusPct}% 늘고 의뢰인 호감도가 +${msg.bestAffinityBonus}pt 더 올라요. 거침·평범이어도 진행은 막히지 않고, 첫 선택이 고정돼 다시 봐도 바뀌지 않아요. 고른 표현의 핵심 단어는 복습 덱에 등록돼요.`)}
           ${mrow('완료하면 함께 오르는 것', `메인을 완료하면 의뢰인 가게 호감도 +${msg.mainAffinityPts}pt(최고 표현이면 +${msg.bestAffinityBonus}pt 추가)와 펫 유대 +${msg.mainPetBondPts}pt가 함께 올라요. 완료한 이야기는 아래 기록에서 보상 없이 다시 볼 수 있어요.`)}
@@ -5369,13 +5370,37 @@
         }
         const questChainChip = (key, label) => `<button type="button" class="tool-pill-btn quest-chain-chip ${questChainFilter === key ? 'active' : ''}" data-quest-chain="${key}" aria-pressed="${questChainFilter === key}">${label} ${questChainCounts[key]}</button>`;
         const questStateChip = (key, label) => `<button type="button" class="tool-pill-btn quest-state-chip ${questStateFilter === key ? 'active' : ''}" data-quest-state="${key}" aria-pressed="${questStateFilter === key}">${label} ${questStateCounts[key]}</button>`;
+        // Cycle 493 (UI overhaul stage 3): simple quest list — one
+        // clean row per quest (status dot, title, type/progress),
+        // tap to expand the full detail card. First ready quest
+        // starts expanded so the claim button is one tap away.
+        const autoExpand = (questEntries.find((e) => e.state === 'ready') || {}).q;
+        const expandedQuestId = questExpandedId === '__auto__'
+          ? (autoExpand ? autoExpand.id : null) : questExpandedId;
+        const questRowHtml = (e) => {
+          const q = e.q;
+          const expanded = q.id === expandedQuestId;
+          const objs = q.progress || q.objectives || [];
+          const doneN = objs.filter((o) => o.done).length;
+          const sub = [typeLabel[q.type] || q.type,
+            questStateLabel[e.state],
+            objs.length ? `${doneN}/${objs.length}` : ''].filter(Boolean).join(' · ');
+          return `<div class="quest-row-wrap ${expanded ? 'expanded' : ''}">
+            <button type="button" class="quest-row ${e.state}" data-quest-toggle="${q.id}" aria-expanded="${expanded}">
+              <span class="quest-row-dot" aria-hidden="true"></span>
+              <span class="quest-row-main"><strong>${Study.escapeHtml(q.title)}</strong><span>${Study.escapeHtml(sub)}</span></span>
+              <span class="quest-row-chevron" aria-hidden="true">${expanded ? '▾' : '▸'}</span>
+            </button>
+            ${expanded ? `<div class="quest-row-detail">${e.html}</div>` : ''}
+          </div>`;
+        };
         const questSectionHtml = (section, icon, label, emptyHtml) => {
           const shown = shownQuestEntries.filter((e) => e.section === section);
           const total = questEntries.filter((e) => e.section === section).length;
           if (questFiltering && !shown.length) return '';
           if (!total && !emptyHtml) return '';
           return `<div class="phone-section-label">${ico(icon)} ${label} (${questFiltering ? `${shown.length}/${total}` : total})</div>
-            ${shown.length ? shown.map((e) => e.html).join('') : emptyHtml}`;
+            ${shown.length ? `<div class="quest-row-list">${shown.map(questRowHtml).join('')}</div>` : emptyHtml}`;
         };
         bodyHtml = `
           <div class="map-search-form quest-search-form">
@@ -5388,9 +5413,6 @@
           <div class="phone-filter-row" role="group" aria-label="퀘스트 상태 필터">
             ${questStateChip('all', '전체 상태')}${questStateChip('ready', '지금 가능')}${questStateChip('active', '진행 중')}${questStateChip('available', '수주 가능')}${questStateChip('done', '완료 기록')}
           </div>
-          <div class="card-ex quest-filter-result">${questFiltering
-            ? `조건에 맞는 퀘스트 ${shownQuestEntries.length}개 / 전체 ${questEntries.length}개`
-            : `퀘스트 ${questEntries.length}개 · 지금 가능 ${questStateCounts.ready}개 · 진행 중 ${questStateCounts.active}개 · 수주 가능 ${questStateCounts.available}개 · 완료 기록 ${questStateCounts.done}개`}</div>
           ${questFiltering && !shownQuestEntries.length
             ? '<div class="rpg-card quest-filter-empty"><span class="card-ex">조건에 맞는 퀘스트가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</span></div>' : ''}
           ${questFiltering ? '' : mainStoryHtml}
@@ -6091,6 +6113,15 @@
       });
       rpgDialogBody.querySelectorAll('.quest-state-chip').forEach((b) => {
         b.addEventListener('click', () => { questStateFilter = b.dataset.questState || 'all'; Sound.ui(); render(); });
+      });
+      // Cycle 493: simple quest list expand/collapse.
+      rpgDialogBody.querySelectorAll('[data-quest-toggle]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.questToggle;
+          questExpandedId = (b.getAttribute('aria-expanded') === 'true') ? null : id;
+          Sound.ui();
+          render();
+        });
       });
       // Cycle 199: bag/quest/monster searches share the IME-safe
       // debounce (composition pauses must not re-render the panel).

@@ -1736,6 +1736,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 492 wardrobe/gear slot grid checked');
 }
 
+// Cycle 493 (user feedback, UI overhaul stage 3): simple quest list.
+{
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['questExpandedId', 'data-quest-toggle', 'quest-row-list',
+    'quest-row-detail']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 493 simple quest list missing: ${token}`);
+  }
+  if (ui.includes('quest-filter-result')) {
+    fatal.push('study-ui.js: cycle 493 quest summary line must stay removed');
+  }
+  console.log('cycle 493 simple quest list checked');
+}
+
 // Cycle 377 (user feedback): shonen-manga-motif quote NPCs in every village
 // (transformed lines, fictional characters; wangwang 32 quotes all used in Shibuya).
 {
