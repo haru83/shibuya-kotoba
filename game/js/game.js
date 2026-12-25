@@ -4404,6 +4404,20 @@
       ? `${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
       : `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`, toastOpts);
   }
+  // Cycle 360 (G9): room-clear bonus, once per room per floor per day.
+  function handleDungeonRoomClear(roomId, mobCount) {
+    const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
+    const dId = state.dungeonId || 'shibuya';
+    const claimed = !window.KotobaRpg || !window.KotobaRpg.claimRoomClear
+      || window.KotobaRpg.claimRoomClear(floor, dId, roomId);
+    if (!claimed) return;
+    const rew = window.KotobaRpg && window.KotobaRpg.roomClearReward
+      ? window.KotobaRpg.roomClearReward(floor, mobCount) : { yen: 145 * mobCount, xp: 4 * mobCount };
+    if (Study) Study.awardReward({ xp: rew.xp, yen: rew.yen });
+    Sound.reward();
+    showToast(`방 정리 완료! +¥${rew.yen.toLocaleString()} · +${rew.xp} XP`);
+    updateHudBars();
+  }
   function handleDungeonBossDefeated(def, floor) {
     Sound.levelUp();
     bossHud.classList.add('hidden');
@@ -4579,7 +4593,8 @@
             Sound.reward();
             showToast(nextF > 20 ? '20층 제패 출구가 열렸습니다!' : `${nextF}층으로 내려가는 계단을 발견했습니다!`);
           },
-          onBossDefeated: handleDungeonBossDefeated
+          onBossDefeated: handleDungeonBossDefeated,
+          onRoomClear: handleDungeonRoomClear
         },
         { finisher, knockMult: finisher ? 2.0 : 1.0 }
       );
@@ -4779,7 +4794,8 @@
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), label, kind),
         onKill: (def, yenDrop, farmMult) => handleDungeonKill(def, yenDrop, farmMult),
         onLadderFound: (nextF) => showToast(`${nextF}층 계단 출현!`),
-        onBossDefeated: handleDungeonBossDefeated
+        onBossDefeated: handleDungeonBossDefeated,
+        onRoomClear: handleDungeonRoomClear
       });
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
@@ -8933,7 +8949,8 @@
                 Sound.levelUp();
                 showToast(`다음 ${nextF}층으로 내려가는 계단을 발견했습니다!`);
               },
-              onBossDefeated: handleDungeonBossDefeated
+              onBossDefeated: handleDungeonBossDefeated,
+              onRoomClear: handleDungeonRoomClear
             });
           } else if (target.mode === 'boss') {
             state.boss.hp = Math.max(0, state.boss.hp - dmg);

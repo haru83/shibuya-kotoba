@@ -21297,5 +21297,6 @@ window.KotobaLocales.en = {
 "제단이 조용합니다. 다시 도전해 보세요!": "The shrine is silent. Try again!",
 "오늘의 축복 완료": "Today's blessing received",
 "퀴즈 축복 · HP 회복": "Quiz blessing · HP restore",
-"언령 제단 퀴즈 축복": "Kotodama shrine quiz blessing"
+"언령 제단 퀴즈 축복": "Kotodama shrine quiz blessing",
+"방 정리 완료! +¥": "Room cleared! +¥"
 };

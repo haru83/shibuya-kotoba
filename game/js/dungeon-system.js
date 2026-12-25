@@ -19,6 +19,7 @@
   let ladder = null;
   let chest = null;
   let eventShrine = null; // cycle 358: event-room blessing shrine
+  let clearedRooms = new Set(); // cycle 360: rooms already paid this visit
   let elevatorPad = null;
   let exitPad = null;
   let bossRef = null;
@@ -892,6 +893,27 @@
     return rooms.filter((r) => r && r.role === 'combat')
       .slice().sort((a, b) => (a.depth || 0) - (b.depth || 0)).slice(0, 2);
   }
+  // Cycle 360 (G9): mobs spawn per room (roomId) but clearing a room
+  // gave no feedback or reward — only whole-floor clear revealed the
+  // ladder. A room with >=2 regular mobs, all dead, pays a room-clear
+  // bonus once (golden/boss excluded; boss stays arena-only).
+  function roomClearDecision(mobs, roomId) {
+    if (!Array.isArray(mobs) || roomId == null || roomId < 0) return null;
+    const inRoom = mobs.filter((m) => m && m.roomId === roomId
+      && !m.golden && !(m.def && m.def.isBoss));
+    if (inRoom.length < 2 || inRoom.some((m) => m.alive)) return null;
+    return { roomId, mobCount: inRoom.length };
+  }
+  function checkRoomClear(m, callbacks) {
+    if (!m || m.golden || (m.def && m.def.isBoss)) return;
+    if (clearedRooms.has(m.roomId)) return;
+    const decision = roomClearDecision(mobs, m.roomId);
+    if (!decision) return;
+    clearedRooms.add(m.roomId);
+    if (callbacks && callbacks.onRoomClear) {
+      callbacks.onRoomClear(decision.roomId, decision.mobCount, m.x, m.z);
+    }
+  }
   // Deterministic per-floor RNG so a floor keeps its layout between visits.
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -1516,6 +1538,7 @@
     ladder = null;
     chest = null;
     eventShrine = null;
+    clearedRooms = new Set();
     elevatorPad = null;
     exitPad = null;
     bossRef = null;
@@ -2775,6 +2798,7 @@
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
         if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
+        checkRoomClear(m, callbacks); // cycle 360
         grantWispWord(m); // cycle 9: no-op unless this was the wisp
 
         if (m.def.isBoss) {
@@ -2813,6 +2837,7 @@
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
         if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
+        checkRoomClear(m, callbacks); // cycle 360
         grantWispWord(m);
         if (m.def.isBoss) {
           spawnChestAt(m.homeX, m.homeZ - 3, true);
@@ -3800,6 +3825,7 @@
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
       if (Rpg) Rpg.recordKill(targetMob.mobId, targetMob.def);
       if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop, farmMult);
+      checkRoomClear(targetMob, callbacks); // cycle 360
       grantWispWord(targetMob);
       if (targetMob.def.isBoss) {
         spawnChestAt(targetMob.homeX, targetMob.homeZ - 3, true);
@@ -3855,6 +3881,7 @@
     floorTypeFor,
     isSpecialChestFloor,
     bossGuardianRooms,
+    roomClearDecision,
     generateLayout,
     spawnPosForFloor,
     themeForFloor,

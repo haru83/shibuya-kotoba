@@ -488,7 +488,7 @@
   // out once per floor per day. Repeat side quests decay the same way.
   // The log lives on the study profile so it survives with the save;
   // a missing/corrupt log is rebuilt empty (migration-safe).
-  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {} };
+  let farmFallback = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {} };
   function farmTodayStr() {
     // Cycle 127: KST date, same rule as study-engine toDateStr and
     // daily-share todayStr. The device-local date reset farm decay
@@ -503,16 +503,16 @@
     const Study = window.KotobaStudy;
     let log = Study && Study.profile ? Study.profile.farmLog : farmFallback;
     if (!log || typeof log !== 'object' || Array.isArray(log)) {
-      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {} };
+      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {} };
       if (Study && Study.profile) Study.profile.farmLog = log; else farmFallback = log;
     }
-    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors', 'bosses', 'events'].forEach((k) => {
+    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors', 'bosses', 'events', 'rooms'].forEach((k) => {
       if (!log[k] || typeof log[k] !== 'object' || Array.isArray(log[k])) log[k] = {};
     });
     const today = farmTodayStr();
     if (log.dateStr !== today) {
       log.dateStr = today;
-      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {}; log.bosses = {}; log.events = {};
+      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {}; log.bosses = {}; log.events = {}; log.rooms = {};
       if (Study && Study.saveProfile) Study.saveProfile();
     }
     return log;
@@ -596,6 +596,21 @@
     const key = farmFloorKey(floor, dungeonId);
     if (log.events[key]) return false;
     log.events[key] = 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return true;
+  }
+  // Cycle 360 (G9): room-clear reward pays once per room per floor
+  // per day, like the chest/shrine, so exit/re-enter cannot farm it.
+  function roomClearReward(floor, mobCount) {
+    const f = Math.max(1, Number(floor) || 1);
+    const n = Math.max(1, Number(mobCount) || 1);
+    return { yen: (120 + f * 25) * n, xp: 4 * n };
+  }
+  function claimRoomClear(floor, dungeonId, roomId) {
+    const log = farmLog();
+    const key = farmFloorKey(floor, dungeonId) + ':' + String(roomId);
+    if (log.rooms[key]) return false;
+    log.rooms[key] = 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return true;
   }
@@ -2618,6 +2633,8 @@
     eventShrineReward,
     isEventShrineClaimedToday,
     claimEventShrine,
+    roomClearReward,
+    claimRoomClear,
     recordLessonCompleted,
     recordShopVisit,
     getPendingDeliveryForShop,

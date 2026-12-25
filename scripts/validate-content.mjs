@@ -1481,6 +1481,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 359 edge props checked');
 }
 
+// Cycle 360: G9 dungeon room-clear reward (once per room/floor/day).
+{
+  const dungeon = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function roomClearDecision', 'checkRoomClear(m, callbacks)',
+    'checkRoomClear(targetMob, callbacks)', 'clearedRooms']) {
+    if (!dungeon.includes(token)) fatal.push(`dungeon-system.js: cycle 360 room clear missing: ${token}`);
+  }
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ['claimRoomClear', 'roomClearReward', 'log.rooms']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 360 room clear missing: ${token}`);
+  }
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if ((game.match(/onRoomClear: handleDungeonRoomClear/g) || []).length !== 3) {
+    fatal.push('game.js: cycle 360 room clear wiring != 3 kill paths');
+  }
+  const study = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
+  if (!study.includes('rooms: sanitizeCountMap(raw.rooms, 512)')) fatal.push('study-engine.js: cycle 360 farmLog.rooms sanitize missing');
+  console.log('cycle 360 room clear checked');
+}
+
 // Cycle 75: legacy neon base layer pruned. Declarations fully shadowed
 // by the cycle-70 design layer (body-prefixed, higher specificity) and
 // rules for retired classes were deleted after computed-style snapshot
