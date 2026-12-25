@@ -1215,7 +1215,217 @@
     return pose;
   }
 
+
+  // Cycle 487 (user feedback): village monster NPCs (tanuki, shisa,
+  // kitsune, nekomata, manekineko, crab, kijimuna, snow crab) were
+  // human-shaped with only a monster name. Each now gets a species
+  // form built from extra slots in the EXISTING instanced NPC pools
+  // (leg/torso/arm/hair geometries), so draw calls do not grow.
+  // The bulky body/head parts enclose the human silhouette; ears,
+  // snout, tail, claws, mane etc. read as the creature.
+  // Part: {pool, color, pos:[x,y,z], rot:[rx,ry,rz], scale:[sx,sy,sz]}
+  // pos y is absolute height, forward is +z.
+  function monsterNpcFormPlan(kind) {
+    const P = (pool, color, x, y, z, rx, ry, rz, sx, sy, sz) => ({
+      pool, color, pos: [x, y, z], rot: [rx || 0, ry || 0, rz || 0],
+      scale: [sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz]
+    });
+    const DARK = 0x1c1917, CREAM = 0xfff7e6;
+    const body = (c, sx, sy, sz, y) => P('torso', c, 0, y === undefined ? 0.62 : y, 0, 0, 0, 0, sx, sy, sz);
+    const head = (c, s, y, z) => P('hair', c, 0, y === undefined ? 1.42 : y, z || 0, 0, 0, 0, s, s, s);
+    const belly = (c) => P('hair', c, 0, 0.58, 0.34, 0.5, 0, 0, 1.35, 1.6, 1.1);
+    const eyes = (c, x, y, z, s) => [
+      P('hair', c, -x, y, z, 0, 0, 0, s, s * 1.35, s),
+      P('hair', c, x, y, z, 0, 0, 0, s, s * 1.35, s)
+    ];
+    const ears = (c, x, y, sy, inner) => {
+      const out = [
+        P('torso', c, -x, y, 0, 0, 0, 0.32, 0.5, sy, 0.34),
+        P('torso', c, x, y, 0, 0, 0, -0.32, 0.5, sy, 0.34)
+      ];
+      if (inner) out.push(
+        P('torso', inner, -x, y - 0.04, 0.1, 0, 0, 0.32, 0.28, sy * 0.62, 0.2),
+        P('torso', inner, x, y - 0.04, 0.1, 0, 0, -0.32, 0.28, sy * 0.62, 0.2));
+      return out;
+    };
+    const feet = (c, x, z) => [
+      P('leg', c, -x, 0.13, z, Math.PI / 2, 0, 0, 1.9, 0.75, 1.9),
+      P('leg', c, x, 0.13, z, Math.PI / 2, 0, 0, 1.9, 0.75, 1.9)
+    ];
+    const snout = (c, y, z, sx, sy) => P('torso', c, 0, y, z, Math.PI / 2, 0, 0, sx, sy, sx);
+    const nose = (y, z, s) => P('hair', DARK, 0, y, z, 0, 0, 0, s, s * 0.8, s);
+
+    if (kind === 'tanuki') {
+      const fur = 0x8a5a33, dark = 0x4a3220;
+      return [
+        body(fur, 2.5, 1.55, 2.2), belly(CREAM), head(fur, 2.0),
+        ...ears(dark, 0.36, 1.86, 0.5, 0xd6a97c),
+        P('hair', dark, -0.23, 1.52, 0.46, 0, 0.3, 0, 0.72, 0.55, 0.45),
+        P('hair', dark, 0.23, 1.52, 0.46, 0, -0.3, 0, 0.72, 0.55, 0.45),
+        ...eyes(0xffffff, 0.23, 1.54, 0.6, 0.17),
+        snout(CREAM, 1.3, 0.5, 0.62, 0.55), nose(1.38, 0.78, 0.3),
+        ...feet(dark, 0.32, 0.42),
+        P('arm', dark, 0, 0.42, -0.62, 1.0, 0, 0, 2.7, 2.3, 2.7),
+        P('hair', CREAM, 0, 0.78, -0.95, 0, 0, 0, 1.15, 1.15, 1.15)
+      ];
+    }
+    if (kind === 'kitsune') {
+      const fur = 0xe07b24;
+      return [
+        body(fur, 2.1, 1.55, 1.9), belly(CREAM), head(fur, 1.9),
+        ...ears(fur, 0.34, 1.94, 0.85, DARK),
+        ...eyes(DARK, 0.22, 1.56, 0.56, 0.2),
+        snout(CREAM, 1.32, 0.55, 0.5, 0.95), nose(1.4, 0.98, 0.26),
+        ...feet(DARK, 0.28, 0.4),
+        P('arm', fur, 0, 0.55, -0.7, 0.85, 0, 0, 3.1, 3.0, 3.1),
+        P('hair', CREAM, 0, 1.12, -1.12, 0, 0, 0, 1.35, 1.5, 1.35)
+      ];
+    }
+    if (kind === 'nekomata') {
+      const fur = 0x3f4652;
+      return [
+        body(fur, 2.2, 1.55, 2.0), belly(0xe8e4da), head(fur, 1.95),
+        ...ears(fur, 0.35, 1.92, 0.7, 0xf2a7bb),
+        ...eyes(0xfacc15, 0.22, 1.56, 0.57, 0.21),
+        snout(0xe8e4da, 1.32, 0.5, 0.52, 0.5), nose(1.4, 0.76, 0.24),
+        P('torso', 0xdc2626, 0, 1.14, 0, 0, 0, 0, 1.55, 0.22, 1.55),
+        P('hair', 0xfacc15, 0, 1.06, 0.5, 0, 0, 0, 0.34, 0.34, 0.2),
+        ...feet(DARK, 0.3, 0.42),
+        P('arm', fur, -0.34, 0.85, -0.62, 0.55, 0, 0.35, 1.7, 2.6, 1.7),
+        P('arm', fur, 0.34, 0.85, -0.62, 0.55, 0, -0.35, 1.7, 2.6, 1.7),
+        P('hair', 0xe8e4da, -0.62, 1.62, -0.85, 0, 0, 0, 0.62, 0.62, 0.62),
+        P('hair', 0xe8e4da, 0.62, 1.62, -0.85, 0, 0, 0, 0.62, 0.62, 0.62)
+      ];
+    }
+    if (kind === 'manekineko') {
+      const fur = 0xffffff;
+      return [
+        body(fur, 2.35, 1.55, 2.1), belly(0xfff1f2), head(fur, 2.0),
+        ...ears(fur, 0.36, 1.9, 0.62, 0xf9a8d4),
+        ...eyes(DARK, 0.23, 1.58, 0.58, 0.2),
+        snout(0xfff1f2, 1.34, 0.5, 0.55, 0.5), nose(1.42, 0.76, 0.22),
+        P('torso', 0xdc2626, 0, 1.14, 0, 0, 0, 0, 1.6, 0.24, 1.6),
+        P('hair', 0xfacc15, 0, 1.05, 0.52, 0, 0, 0, 0.36, 0.36, 0.2),
+        P('torso', 0xf59e0b, -0.42, 0.72, 0.52, Math.PI / 2, 0, 0, 0.95, 0.2, 0.95),
+        ...feet(0xf9a8d4, 0.32, 0.44),
+        P('arm', fur, 0.72, 1.62, 0.1, 0, 0, -0.18, 1.9, 2.0, 1.9),
+        P('hair', 0xf9a8d4, 0.82, 2.12, 0.14, 0, 0, 0, 0.72, 0.85, 0.5),
+        P('arm', fur, 0, 0.4, -0.6, 1.05, 0, 0.4, 1.8, 2.0, 1.8)
+      ];
+    }
+    if (kind === 'crab' || kind === 'snowcrab') {
+      const snow = kind === 'snowcrab';
+      const shell = snow ? 0xeaf6ff : 0xd93a26;
+      const deep = snow ? 0xbfe3f7 : 0xa8231a;
+      const parts = [
+        P('torso', deep, 0, 0.48, 0, 0, 0, 0, 3.3, 0.95, 2.3),
+        P('hair', shell, 0, 0.66, 0, 0, 0, 0, 3.7, 2.0, 2.7),
+        P('hair', snow ? 0xffffff : 0xf6c177, 0, 0.78, 0.62, 0.45, 0, 0, 1.7, 1.1, 1.0)
+      ];
+      for (const sgn of [-1, 1]) {
+        parts.push(
+          P('leg', deep, sgn * 0.3, 1.28, 0.42, -0.35, 0, sgn * -0.18, 0.85, 0.85, 0.85),
+          P('hair', DARK, sgn * 0.36, 1.62, 0.55, 0, 0, 0, 0.42, 0.5, 0.42),
+          P('hair', 0xffffff, sgn * 0.36, 1.7, 0.68, 0, 0, 0, 0.18, 0.18, 0.18),
+          P('arm', shell, sgn * 0.92, 0.62, 0.42, 0, 0, sgn * -0.85, 2.0, 1.7, 2.0),
+          P('hair', shell, sgn * 1.22, 1.0, 0.55, 0, 0, 0, 1.55, 1.45, 1.55),
+          P('torso', deep, sgn * 1.3, 1.42, 0.62, 0.35, 0, sgn * -0.45, 0.62, 0.62, 0.5),
+          P('torso', deep, sgn * 1.02, 1.4, 0.62, 0.35, 0, sgn * 0.5, 0.55, 0.55, 0.45)
+        );
+        for (let k = 0; k < 3; k++) {
+          parts.push(P('arm', deep, sgn * (0.95 + k * 0.12), 0.3, 0.25 - k * 0.42,
+            0, sgn * (0.5 - k * 0.45), sgn * -1.15, 1.35, 1.9, 1.35));
+        }
+      }
+      return parts;
+    }
+    if (kind === 'shisa') {
+      const fur = 0xd98a4b, mane = 0xb45309;
+      const parts = [
+        body(fur, 2.45, 1.5, 2.15), belly(CREAM),
+        head(0xf0c08a, 1.85, 1.44, 0.08),
+        ...ears(mane, 0.42, 1.86, 0.45, 0xf0c08a),
+        ...eyes(DARK, 0.24, 1.62, 0.62, 0.24),
+        P('torso', mane, -0.24, 1.78, 0.55, 0, 0, 0.5, 0.34, 0.3, 0.24),
+        P('torso', mane, 0.24, 1.78, 0.55, 0, 0, -0.5, 0.34, 0.3, 0.24),
+        snout(CREAM, 1.34, 0.58, 0.78, 0.6), nose(1.46, 0.92, 0.4),
+        P('torso', 0xffffff, -0.2, 1.14, 0.78, Math.PI, 0, 0, 0.22, 0.34, 0.22),
+        P('torso', 0xffffff, 0.2, 1.14, 0.78, Math.PI, 0, 0, 0.22, 0.34, 0.22),
+        ...feet(mane, 0.34, 0.44),
+        P('arm', fur, 0, 0.5, -0.66, 0.8, 0, 0, 1.9, 2.2, 1.9),
+        P('hair', mane, 0, 1.05, -0.98, 0, 0, 0, 0.85, 0.95, 0.85)
+      ];
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        parts.push(P('hair', k % 2 ? mane : 0x92400e,
+          Math.sin(a) * 0.62, 1.46 + Math.cos(a) * 0.58, -0.12,
+          0, 0, 0, 1.05, 1.05, 1.05));
+      }
+      return parts;
+    }
+    if (kind === 'kijimuna') {
+      const hairC = 0xd92b1f, skin = 0xf2b183;
+      return [
+        body(0x2f7a3d, 1.75, 1.35, 1.55, 0.55),
+        P('hair', hairC, 0, 1.52, -0.08, 0, 0, 0, 2.65, 2.65, 2.65),
+        P('hair', skin, 0, 1.44, 0.3, 0.25, 0, 0, 1.85, 1.85, 1.5),
+        ...eyes(DARK, 0.24, 1.6, 0.78, 0.24),
+        nose(1.48, 0.88, 0.3),
+        P('hair', 0x9a3412, 0, 1.28, 0.8, 0, 0, 0, 0.5, 0.3, 0.3),
+        P('hair', 0xf59e0b, -0.48, 1.32, 0.62, 0, 0, 0, 0.4, 0.4, 0.3),
+        P('hair', 0xf59e0b, 0.48, 1.32, 0.62, 0, 0, 0, 0.4, 0.4, 0.3),
+        P('arm', skin, -0.62, 0.72, 0.1, 0, 0, 0.55, 1.5, 2.4, 1.5),
+        P('arm', skin, 0.62, 0.72, 0.1, 0, 0, -0.55, 1.5, 2.4, 1.5),
+        ...feet(skin, 0.26, 0.4)
+      ];
+    }
+    return [];
+  }
+
+  const MONSTER_NPC_KINDS = ['tanuki', 'kitsune', 'nekomata', 'manekineko', 'crab', 'snowcrab', 'shisa', 'kijimuna'];
+
+  function monsterNpcPoolCounts(defs) {
+    const counts = { leg: 0, torso: 0, arm: 0, hair: 0 };
+    for (const d of defs || []) {
+      if (!d || !d.monsterForm) continue;
+      for (const part of monsterNpcFormPlan(d.monsterForm)) {
+        if (counts[part.pool] !== undefined) counts[part.pool]++;
+      }
+    }
+    return counts;
+  }
+
+  // Assign extra pool slots (appended after the human slots) and paint
+  // them. Pool sizes must already include monsterNpcPoolCounts(defs).
+  function assignMonsterNpcParts(npcs, npcInst, counts, ColorCtor) {
+    if (!npcInst || !counts) return 0;
+    const next = {};
+    for (const pool of Object.keys(counts)) {
+      const inst = npcInst[pool];
+      next[pool] = inst ? inst.count - counts[pool] : 0;
+    }
+    const col = ColorCtor ? new ColorCtor() : null;
+    let assigned = 0;
+    for (const n of npcs || []) {
+      if (!n.monsterForm) continue;
+      n.monsterParts = [];
+      for (const part of monsterNpcFormPlan(n.monsterForm)) {
+        const inst = npcInst[part.pool];
+        if (!inst) continue;
+        const slot = next[part.pool]++;
+        if (col && inst.setColorAt) { col.setHex(part.color); inst.setColorAt(slot, col); }
+        n.monsterParts.push({ pool: part.pool, slot, part });
+        assigned++;
+      }
+    }
+    return assigned;
+  }
+
   window.KotobaToon = {
+    monsterNpcFormPlan,
+    monsterNpcPoolCounts,
+    assignMonsterNpcParts,
+    MONSTER_NPC_KINDS,
     pedestrianWalkPose,
     villageNpcActivityKind,
     villageNpcActivityPose,

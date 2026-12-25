@@ -1179,12 +1179,13 @@
     },
     {
       id: 'os_maneki',
+      monsterForm: 'manekineko',
       grade: 'C',
       name: '마네키네코',
       role: '마네키네코',
       titleKo: '장장요코초 몬스터 · 단어 대결',
       x: 41.0, z: -36.5, yaw: 0,
-      outfit: 0xf8fafc, apronColor: 0xdc2626, pantsColor: 0xf59e0b, hair: 0xf8fafc,
+      outfit: 0xf8fafc, apronColor: 0xdc2626, pantsColor: 0xf8fafc, hair: 0xf8fafc,
       apron: false, hat: null,
       type: 'zone_custom',
       refId: 'os_lesson_maneki',
@@ -1192,6 +1193,7 @@
     },
     {
       id: 'os_kuromon_crab',
+      monsterForm: 'crab',
       grade: 'C',
       name: '대게',
       role: '대게',
@@ -3533,6 +3535,16 @@
 
   function syncNpcPose(n, i, yaw, bodyY, headRy, armRRz, gemY, gemRy, pose) {
     if (!npcInst) return;
+    // Cycle 487: monster-form parts ride the same yaw/bob as the body.
+    if (n.monsterParts && n.monsterParts.length) {
+      const bobY = bodyY - 1.02;
+      for (const mp of n.monsterParts) {
+        const p = mp.part;
+        setInstPart(npcInst[mp.pool], mp.slot, n.x, bobY, n.z, yaw,
+          p.pos[0], p.pos[1], p.pos[2], p.rot[0], p.rot[1], p.rot[2],
+          p.scale[0], p.scale[1], p.scale[2]);
+      }
+    }
     const headYaw = yaw + headRy;
     setInstPart(npcInst.shadow, i, n.x, 0, n.z, yaw, 0, 0.04, 0, -Math.PI / 2, 0, 0, 1.3, 1.3, 1);
     setInstPart(npcInst.leg, i * 2, n.x, 0, n.z, yaw, -0.12, 0.33, 0, 0, 0, 0);
@@ -4053,6 +4065,7 @@
   function buildOsakaNpcs(group, grad) {
     const G = getCharGeo();
     const nN = OSAKA_NPCS.length;
+    const mCounts = Toon.monsterNpcPoolCounts ? Toon.monsterNpcPoolCounts(OSAKA_NPCS) : { leg: 0, torso: 0, arm: 0, hair: 0 }; // cycle 487
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });
     const skinMat = Toon.toonMat(0xffe1c6);
     const capMat = Toon.toonMat(0x0f172a);
@@ -4103,12 +4116,12 @@
     });
 
     const nShadow = new THREE.InstancedMesh(G.shadowPlane, shadowMat, nN);
-    const nLeg = new THREE.InstancedMesh(G.leg, whiteToon, nN * 2);
-    const nTorso = new THREE.InstancedMesh(G.torso, whiteToon, nN);
+    const nLeg = new THREE.InstancedMesh(G.leg, whiteToon, (nN * 2) + mCounts.leg);
+    const nTorso = new THREE.InstancedMesh(G.torso, whiteToon, (nN) + mCounts.torso);
     const nApron = apronCount ? new THREE.InstancedMesh(G.apron, whiteToon, apronCount) : null;
-    const nArm = new THREE.InstancedMesh(G.arm, whiteToon, nN * 2);
+    const nArm = new THREE.InstancedMesh(G.arm, whiteToon, (nN * 2) + mCounts.arm);
     const nHead = new THREE.InstancedMesh(G.head, skinMat, nN);
-    const nHair = new THREE.InstancedMesh(G.hair, whiteToon, nN);
+    const nHair = new THREE.InstancedMesh(G.hair, whiteToon, (nN) + mCounts.hair);
     const nCap = capCount ? new THREE.InstancedMesh(G.cap, capMat, capCount) : null;
     const nHachimaki = hachimakiCount ? new THREE.InstancedMesh(G.hachimaki, hachimakiMat, hachimakiCount) : null;
     const nBun = bunCount ? new THREE.InstancedMesh(G.bun, whiteToon, bunCount) : null;
@@ -4122,6 +4135,7 @@
       cap: nCap, hachimaki: nHachimaki, bun: nBun, glasses: nGlasses,
       ring: nRing, gem: nGem
     };
+    if (Toon.assignMonsterNpcParts) Toon.assignMonsterNpcParts(npcs, npcInst, mCounts, THREE.Color); // cycle 487
 
     const colTmp = new THREE.Color();
     npcs.forEach((n, i) => {
