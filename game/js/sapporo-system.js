@@ -3677,13 +3677,27 @@
         mounts: [{ x: 10.2, z: -24.5, scale: 1, rotY: 0 }, { x: 14.2, z: -29, scale: 1, rotY: 1.4 },
           { x: 46.3, z: 30.6, scale: 1, rotY: 0.6 }] },
       { file: 'pf_vending-machine', src: 'vending-machine-471c29', bytes: 81448, tris: 692, prims: 2, r: 0.7,
-        mounts: [{ x: -22, z: 22, scale: 1, rotY: 1.57 }, { x: 45.9, z: 12, scale: 1, rotY: -1.57 }] },
+        mounts: [{ x: -22, z: 22, scale: 1, rotY: 1.57 }, { x: 45.9, z: 12, scale: 1, rotY: -1.57 },
+          { x: 24, z: 30, scale: 1, rotY: Math.PI }] }, // cycle 448 south connector
       // Cycle 376: Nijo district Polyfork props (snowman reused from roads,
       // seafood ice platter new GLB; CC BY 4.0 credits in POLYFORK-CREDITS.md)
       { file: 'pf_snowman', src: 'snowman-18c02d', bytes: 87820, tris: 727, prims: 2, r: 0.6,
         mounts: [{ x: 38.5, z: 36, scale: 1.2, rotY: 0.8 }, { x: 43.5, z: -32.5, scale: 1.1, rotY: 2.4 }] },
       { file: 'pf_seafood-platter', src: 'seafood-ice-platter-625a4f', bytes: 147156, tris: 1268, prims: 2, r: 0.7,
-        mounts: [{ x: 44.9, z: 8.5, scale: 2.2, rotY: 0.4 }, { x: 37.6, z: -10, scale: 2.2, rotY: 1.9 }] }
+        mounts: [{ x: 44.9, z: 8.5, scale: 2.2, rotY: 0.4 }, { x: 37.6, z: -10, scale: 2.2, rotY: 1.9 }] },
+      // Cycle 448: Sapporo was the last village in the Polyfork
+      // expansion queue (9 mounts, 4 unique GLBs; 113/150 draws).
+      // Seven mounts of already-credited GLBs dress the Nijo lane
+      // edges, crab plaza, Moiwa deck approach and both connectors,
+      // clear of stroller lanes (x 38.6/41.2/43.6), connector routes
+      // (z 25.8/-15.4), deck route (z -32.5), stalls, planters,
+      // trees, crab sculpture, deck and west shop row.
+      { file: 'pf_park-bench', src: 'slatted-park-bench-24b90b', bytes: 77964, tris: 672, prims: 1, r: 0.8,
+        mounts: [{ x: 36.4, z: -24, scale: 1, rotY: Math.PI / 2 }, { x: 45.9, z: 16, scale: 1, rotY: -Math.PI / 2 }] },
+      { file: 'pf_cafe-table', src: 'cafe-table-set-1868d1', bytes: 63772, tris: 540, prims: 2, r: 0.9,
+        mounts: [{ x: 40.5, z: 34.5, scale: 1, rotY: 0.4 }, { x: 48.5, z: -34.6, scale: 1, rotY: 1.9 }] },
+      { file: 'pf_street-lamp', src: 'street-lamp-b4fa26', bytes: 49772, tris: 422, prims: 1, r: 0.45,
+        mounts: [{ x: 24, z: -21, scale: 1, rotY: 0 }, { x: 36.4, z: 21.5, scale: 1, rotY: 0 }] }
   ]);
   let polyforkGlbDraws = 0;
   function buildPolyforkVillageProps(group) {

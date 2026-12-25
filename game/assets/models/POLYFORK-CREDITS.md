@@ -89,3 +89,9 @@ park bench x2 (lane west/east edges), cafe table x2 (kiln plaza /
 beach promenade), vending machine x1 (south connector), street
 lamp x2 (north connector / lane west edge).
 14 mounts total in Okinawa; 34 expected primitive draws.
+
+Cycle 448 Sapporo Nijo placement (existing credited GLBs reused):
+park bench x2 (lane west/east edges), cafe table x2 (crab plaza /
+Moiwa deck approach), vending machine x1 (south connector), street
+lamp x2 (north connector / lane west edge).
+16 mounts total in Sapporo; 43 expected primitive draws.
