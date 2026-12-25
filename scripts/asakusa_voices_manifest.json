@@ -492,7 +492,115 @@
       "status": "ok",
       "bytes": 65133,
       "updatedAt": "2026-12-23T11:49:15.045Z"
+    },
+    "as_lesson_rakugo_t1.mp3": {
+      "id": "as_lesson_rakugo_t1",
+      "kind": "lesson",
+      "lesson": "as_lesson_rakugo",
+      "turn": 1,
+      "speaker": "라쿠고 극장 안내원",
+      "voice": "Aoede",
+      "text": "いらっしゃいませ。落語の寄席へようこそ。",
+      "status": "ok",
+      "bytes": 38349,
+      "updatedAt": "2026-12-25T08:36:13.446Z"
+    },
+    "as_lesson_rakugo_t2.mp3": {
+      "id": "as_lesson_rakugo_t2",
+      "kind": "lesson",
+      "lesson": "as_lesson_rakugo",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Kore",
+      "text": "開演は何時ですか。席はまだありますか？",
+      "status": "ok",
+      "bytes": 42093,
+      "updatedAt": "2026-12-25T08:36:13.566Z"
+    },
+    "as_lesson_rakugo_t3.mp3": {
+      "id": "as_lesson_rakugo_t3",
+      "kind": "lesson",
+      "lesson": "as_lesson_rakugo",
+      "turn": 3,
+      "speaker": "라쿠고 극장 안내원",
+      "voice": "Aoede",
+      "text": "三時からです。前の席が空いていますよ。笑いの準備をどうぞ。",
+      "status": "ok",
+      "bytes": 57933,
+      "updatedAt": "2026-12-25T08:36:32.158Z"
+    },
+    "as_lesson_amusement_t3.mp3": {
+      "id": "as_lesson_amusement_t3",
+      "kind": "lesson",
+      "lesson": "as_lesson_amusement",
+      "turn": 3,
+      "speaker": "놀이기구 직원",
+      "voice": "Aoede",
+      "text": "はい。安全ベルトを締めて、ゆっくり楽しんでください。",
+      "status": "ok",
+      "bytes": 46413,
+      "updatedAt": "2026-12-25T08:37:17.259Z"
+    },
+    "as_lesson_tanuki_t1.mp3": {
+      "id": "as_lesson_tanuki_t1",
+      "kind": "lesson",
+      "lesson": "as_lesson_tanuki",
+      "turn": 1,
+      "speaker": "너구리",
+      "voice": "Orus",
+      "text": "ぽんぽこ。伝法院通りの屋台は私の縄張りだよ。",
+      "status": "ok",
+      "bytes": 52749,
+      "updatedAt": "2026-12-25T08:37:18.890Z"
+    },
+    "as_lesson_amusement_t1.mp3": {
+      "id": "as_lesson_amusement_t1",
+      "kind": "lesson",
+      "lesson": "as_lesson_amusement",
+      "turn": 1,
+      "speaker": "놀이기구 직원",
+      "voice": "Aoede",
+      "text": "観覧車へようこそ。一周で浅草の景色が見えますよ。",
+      "status": "ok",
+      "bytes": 57645,
+      "updatedAt": "2026-12-25T08:37:20.090Z"
+    },
+    "as_lesson_amusement_t2.mp3": {
+      "id": "as_lesson_amusement_t2",
+      "kind": "lesson",
+      "lesson": "as_lesson_amusement",
+      "turn": 2,
+      "speaker": "손님",
+      "voice": "Kore",
+      "text": "やった！写真を撮ってもいいですか？",
+      "status": "ok",
+      "bytes": 38349,
+      "updatedAt": "2026-12-25T08:37:39.456Z"
+    },
+    "as_lesson_tanuki_t3.mp3": {
+      "id": "as_lesson_tanuki_t3",
+      "kind": "lesson",
+      "lesson": "as_lesson_tanuki",
+      "turn": 3,
+      "speaker": "너구리",
+      "voice": "Orus",
+      "text": "いいよ。「屋台」は外で食べ物を売る小さな店のことだぽん。",
+      "status": "ok",
+      "bytes": 56205,
+      "updatedAt": "2026-12-25T08:37:44.430Z"
+    },
+    "as_lesson_tanuki_t2.mp3": {
+      "id": "as_lesson_tanuki_t2",
+      "kind": "lesson",
+      "lesson": "as_lesson_tanuki",
+      "turn": 2,
+      "speaker": "여행객",
+      "voice": "Aoede",
+      "text": "通ってもいい？言葉を教えてくれたら嬉しいな。",
+      "status": "ok",
+      "bytes": 46989,
+      "updatedAt": "2026-12-25T08:38:28.408Z"
     }
   },
-  "updatedAt": "2026-12-24T02:21:49.973Z"
+  "updatedAt": "2026-12-25T08:38:28.408Z"
 }
