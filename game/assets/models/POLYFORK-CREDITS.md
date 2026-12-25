@@ -25,6 +25,7 @@ Downloaded 2026-12-25 from `https://polyfork.dev/cdn/{id}.glb`.
 | pf_palm-tree.glb | palm-tree-a307da | 645 | 75,992 |
 | pf_cafe-table.glb | cafe-table-set-1868d1 | 540 | 63,772 |
 | pf_vending-machine.glb | vending-machine-471c29 | 692 | 81,448 |
+| pf_seafood-platter.glb | seafood-ice-platter-625a4f | 1,268 | 147,156 |
 
 Cycle 374 village placement: spirit lantern (Asakusa Sumida dungeon entrance; ferris-wheel
 candidate rejected: 22 scene meshes would break the draw budget),
@@ -35,3 +36,5 @@ spirit lanterns + vending machine (Sapporo ice dungeon entrance).
 
 Asset pages: `https://polyfork.dev/asset/{id}`.
 In-game credit: settings/about credits line in `game/index.html`.
+
+Cycle 376 Sapporo Nijo district placement: snowman x2 (crab plaza / Moiwa deck), seafood ice platter x2 (market lane), spirit lantern + vending machine extra mounts.

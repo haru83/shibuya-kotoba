@@ -1689,6 +1689,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 375 okinawa expansion checked');
 }
 
+// Cycle 376 (user feedback): Sapporo Nijo seafood street east expansion (last village).
+{
+  const sp = readFileSync(join(root, 'game', 'js', 'sapporo-system.js'), 'utf8');
+  for (const token of ['PLAY_MAX_X = 56', 'buildNijoDistrict(group, grad)',
+    'sp_lesson_nijo_crab', 'sp_lesson_moiwa_view', 'sp_lesson_crab_monster',
+    'pf_seafood-platter', '二条']) {
+    if (!sp.includes(token)) fatal.push(`sapporo-system.js: cycle 376 expansion missing: ${token}`);
+  }
+  console.log('cycle 376 sapporo expansion checked');
+}
+
 // Cycle 369: G2/G3 Asakusa riverside edge life (gate-plaza / sakura-edge /
 // waterside-lane ped routes, gate props in existing instanced pools).
 {
@@ -9706,12 +9717,12 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     const osMeta = Os.getMetadata();
     const okMeta = Ok.getMetadata();
 
-    if (meta.npcs.length !== 12) {
-      fatal.push(`sapporo-system.js: Phase 6 expected 12 NPCs, got ${meta.npcs.length}`);
+    if (meta.npcs.length !== 15) {
+      fatal.push(`sapporo-system.js: expected 15 NPCs (cycle 376 Nijo), got ${meta.npcs.length}`);
     }
     const cCount = meta.npcs.filter((n) => n.grade === 'C').length;
-    if (cCount !== 8) {
-      fatal.push(`sapporo-system.js: Phase 6 expected 8 dedicated Sapporo NPC lessons, got ${cCount}`);
+    if (cCount !== 11) {
+      fatal.push(`sapporo-system.js: expected 11 dedicated Sapporo NPC lessons, got ${cCount}`);
     }
     for (const npc of meta.npcs) {
       if (npc.grade === 'B') {
@@ -9894,7 +9905,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       }
     }
 
-    // Sapporo voice audio wiring guard (50 lines: 18 ped + 4 bump + 24 custom lesson turns +
+    // Sapporo voice audio wiring guard (59 lines: 18 ped + 4 bump + 33 custom lesson turns +
     // 4 Airport Counter winter flight unlock quest turns). Missing audio links or missing/corrupt MP3s are fatal.
     let spAudioTotal = 0;
     let spAudioLinked = 0;
@@ -9950,8 +9961,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (fq) {
       checkSpLessonAudio(fq, 'Airport winter flight quest lesson');
     }
-    if (spAudioTotal !== 50) {
-      fatal.push(`sapporo-system.js: expected 50 Sapporo voice lines (18 ped + 4 bump + 24 lesson turns + 4 Airport flight turns), got ${spAudioTotal}`);
+    if (spAudioTotal !== 59) {
+      fatal.push(`sapporo-system.js: expected 59 Sapporo voice lines (18 ped + 4 bump + 33 lesson turns + 4 Airport flight turns), got ${spAudioTotal}`);
     }
     console.log(`sapporo voices: ${spAudioLinked}/${spAudioTotal} audio links checked (${spAudioLinked - spMissingFiles.length}/${spAudioTotal} MP3s on disk)`);
   } catch (e) {
