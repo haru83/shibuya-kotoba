@@ -1674,14 +1674,48 @@
     if (ae && encounterBody && encounterBody.contains(ae) && ae.blur) ae.blur();
   }
 
+  // Cycle 629: lesson openers deferred only while a dungeon quiz
+  // owned the dialog, with no attempt cap. A second lesson (or a
+  // deferred lesson landing after the quiz closed and another
+  // lesson opened) overwrote the open lesson body and its close
+  // callback, dropping the mode/HUD restore (soft-lock); a quiz
+  // left open queued the lesson forever, so it could pop up stale
+  // after death or a zone change. Gate all three openers on any
+  // occupant, cap the deferral like the dungeon quiz (cycle 604:
+  // 40 x 600ms), revalidate the caller's context on each retry,
+  // and settle exactly once: on cap via onDeferAbort/onClose
+  // (caller still owns the mode), on stale context silently (the
+  // context already transitioned, restoring would yank it back).
+  function lessonOpenGate(reopen, onClose, opts) {
+    const attempt = (opts && Number(opts._deferAttempt)) || 0;
+    if (attempt > 0) {
+      let stale = false;
+      try {
+        const st = window.KotobaGame && window.KotobaGame.getState
+          ? window.KotobaGame.getState() : null;
+        if (st && st.dead) stale = true;
+      } catch (e) { /* state probe is best-effort */ }
+      if (!stale && opts && typeof opts.isStillValid === 'function') {
+        try { stale = !opts.isStillValid(); } catch (e) { stale = true; }
+      }
+      if (stale) return true;
+    }
+    if (!encounterDialog.open) return false;
+    if (attempt < 40) {
+      setTimeout(() => reopen({ ...(opts || {}), _deferAttempt: attempt + 1 }), 600);
+      return true;
+    }
+    toast('다른 창이 열려 있어 열지 못했어요. 다시 눌러 주세요.');
+    const cb = (opts && opts.onDeferAbort) || onClose;
+    if (cb) cb();
+    return true;
+  }
+
   // 1. MULTI-TURN KEIGO CONVERSATION MODAL (Gemini TTS voices)
   // =========================================================================
   function openKeigoModal(lesson, onClose, opts) {
-    if (!lesson || !encounterDialog) return;
-    if (encounterQuizActive && encounterDialog.open) {
-      setTimeout(() => openKeigoModal(lesson, onClose, opts), 600);
-      return;
-    }
+    if (!lesson || !encounterDialog) { if (onClose) onClose(); return; }
+    if (lessonOpenGate((o) => openKeigoModal(lesson, onClose, o), onClose, opts)) return;
     // Cycle 9 codex: lesson vocab is on screen -> "seen" (discovered),
     // even before the quiz collects it into the FSRS deck.
     if (Study.markSeenWords) Study.markSeenWords(lesson.vocab || []);
@@ -1954,11 +1988,8 @@
   // 2. ANIME QUOTE ENCOUNTER MODAL (Gemini 3.1 Flash TTS .m4a!)
   // =========================================================================
   function openAnimeModal(quote, onClose, opts) {
-    if (!quote || !encounterDialog) return;
-    if (encounterQuizActive && encounterDialog.open) {
-      setTimeout(() => openAnimeModal(quote, onClose, opts), 600);
-      return;
-    }
+    if (!quote || !encounterDialog) { if (onClose) onClose(); return; }
+    if (lessonOpenGate((o) => openAnimeModal(quote, onClose, o), onClose, opts)) return;
     if (Study.markSeenWords) Study.markSeenWords(quote.vocabulary || []);
     onEncounterCloseCb = onClose || null;
     encounterTitle.innerHTML = `${ico('film')} ${Study.escapeHtml(quote.animeTitleKo)} <small>(${Study.escapeHtml(quote.characterKo)})</small>`;
@@ -2123,12 +2154,9 @@
   // =========================================================================
   // 3. LEARNING DIARY READING MODAL (300 Diaries!)
   // =========================================================================
-  function openDiaryModal(diary) {
+  function openDiaryModal(diary, opts) {
     if (!diary || !encounterDialog) return;
-    if (encounterQuizActive && encounterDialog.open) {
-      setTimeout(() => openDiaryModal(diary), 600);
-      return;
-    }
+    if (lessonOpenGate((o) => openDiaryModal(diary, o), null, opts)) return;
     if (Study.markSeenWords) Study.markSeenWords(diary.vocabulary || []);
     onEncounterCloseCb = null;
     encounterTitle.innerHTML = `${ico('book')} ${Study.escapeHtml(diary.title)} <small>(${Study.escapeHtml(diary.titleKo)})</small>`;
@@ -7945,7 +7973,8 @@
     openShopDisplayModal,
     openNpcQuestModal,
     openDungeonQuizModal,
-    _quizOptionClickAllowed: quizOptionClickAllowed
+    _quizOptionClickAllowed: quizOptionClickAllowed,
+    _lessonOpenGate: lessonOpenGate // cycle 629 QA surface
   };
 
   // Boot async JSON data loader immediately

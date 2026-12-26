@@ -22,9 +22,11 @@ const ui = read('game/js/study-ui.js');
 
 // --- study-ui: quiz ownership + settle-once ---
 assert.ok(ui.includes('let encounterQuizActive = false;'), 'ownership flag');
+// Cycle 629: the quiz-only defer became lessonOpenGate (any
+// occupant, capped); all three openers route through it.
 assert.equal(
-  ui.split('if (encounterQuizActive && encounterDialog.open)').length - 1, 3,
-  'keigo/anime/diary openers defer while a quiz owns the dialog');
+  ui.split('if (lessonOpenGate(').length - 1, 3,
+  'keigo/anime/diary openers defer while the dialog is occupied');
 assert.ok(ui.includes('encounterQuizActive = true;'), 'quiz claims ownership');
 assert.ok(ui.includes('encounterQuizActive = false;'), 'close releases ownership');
 assert.ok(ui.includes('let quizSettled = false;'), 'settle-once guard');

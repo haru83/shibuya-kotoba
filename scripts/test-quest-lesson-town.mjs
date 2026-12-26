@@ -15,6 +15,7 @@ if (!rpg.includes("{ kind: 'lesson', count: 2, town: 'shibuya' }")) throw new Er
 if (!rpg.includes("{ kind: 'lesson', count: 2, town: 'okinawa' }")) throw new Error('okinawa town missing');
 
 // Counting requires a matching town; no town (note/codex/diary) = no count.
+if ((game.split("questTown: 'shibuya',").length - 1) < 2) throw new Error('venue questTown missing');
 for (const needle of [
   'function recordLessonCompleted(lessonKey, town) {',
   'if (!town) return;',
@@ -38,11 +39,12 @@ if (!ui.includes('function openAnimeModal(quote, onClose, opts)')) throw new Err
 for (const needle of [
   'const questTown = cameFromInterior',
   'state.shopReturn.zone',
-  'openKeigoModal(npc.customLesson, onDone, { questTown })',
-  'openKeigoModal(lesson, onDone, { questTown })',
-  'openAnimeModal(quote, onDone, { questTown })',
-  "openKeigoModal(lesson, () => restore(false), { questTown: 'shibuya' })",
-  "openAnimeModal(q, restore, { questTown: 'shibuya' })",
+  'openKeigoModal(npc.customLesson, onDone, npcLessonOpts)',
+  'openKeigoModal(lesson, onDone, npcLessonOpts)',
+  'openAnimeModal(quote, onDone, npcLessonOpts)',
+  'const npcLessonOpts = {',
+  "openKeigoModal(lesson, () => restore(false), {",
+  "openAnimeModal(q, restore, {",
 ]) {
   if (!game.includes(needle)) throw new Error(`game missing: ${needle}`);
 }

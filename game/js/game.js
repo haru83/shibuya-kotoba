@@ -8076,7 +8076,12 @@
         };
         // Cycle 291: a modal render throw must not strand the player
         // in dialogue mode with the HUD hidden.
-        try { window.KotobaUI.openKeigoModal(lesson, () => restore(false), { questTown: 'shibuya' }); }
+        try { window.KotobaUI.openKeigoModal(lesson, () => restore(false), {
+          questTown: 'shibuya',
+          // Cycle 629: deferred lesson revalidates + aborts heal-free.
+          onDeferAbort: () => restore(true),
+          isStillValid: () => state.mode === 'dialogue' && state.activeDlg === item
+        }); }
         catch (err) { console.error('Keigo modal failed', err); restore(true); }
         return;
       }
@@ -8096,7 +8101,10 @@
           hudLayer.classList.remove('hidden');
           updateHudBars();
         };
-        try { window.KotobaUI.openAnimeModal(q, restore, { questTown: 'shibuya' }); }
+        try { window.KotobaUI.openAnimeModal(q, restore, {
+          questTown: 'shibuya',
+          isStillValid: () => state.mode === 'dialogue' && state.activeDlg === item
+        }); }
         catch (err) { console.error('Anime modal failed', err); restore(); }
         return;
       }
@@ -9018,6 +9026,7 @@
       showToast('전철표 퀴즈를 맞히면 아사쿠사행 긴자선이 열려요!', 3800);
     }, {
       continueLabel: '🚃 아사쿠사행 전철 탑승하기',
+      isStillValid: () => state.mode === 'dialogue', // cycle 629
       onQuizPass: () => {
         As.completeTrainUnlock(Study);
         unlockedNow = true;
@@ -9113,6 +9122,7 @@
       showToast('신칸센 매표 퀴즈를 맞히면 교토행 노조미호가 열려요!', 3800);
     }, {
       continueLabel: '🚅 교토행 신칸센 탑승하기',
+      isStillValid: () => state.mode === 'dialogue', // cycle 629
       onQuizPass: () => {
         Ky.completeShinkansenUnlock(Study);
         unlockedNow = true;
@@ -9203,6 +9213,7 @@
       showToast('한큐·게이한 매표 퀴즈를 맞히면 오사카행 전철이 열려요!', 3800);
     }, {
       continueLabel: '🚃 오사카행 특급 전철 탑승하기',
+      isStillValid: () => state.mode === 'dialogue', // cycle 629
       onQuizPass: () => {
         Os.completeHankyuUnlock(Study);
         unlockedNow = true;
@@ -9293,6 +9304,7 @@
       showToast('공항 카운터 탑승 수속 퀴즈를 맞히면 오키나와행 항공편이 열려요!', 3800);
     }, {
       continueLabel: '✈️ 오키나와 나하행 항공편 탑승하기',
+      isStillValid: () => state.mode === 'dialogue', // cycle 629
       onQuizPass: () => {
         Ok.completeFlightUnlock(Study);
         unlockedNow = true;
@@ -9383,6 +9395,7 @@
       showToast('공항 카운터 겨울 항공 수속 퀴즈를 맞히면 삿포로행 항공편이 열려요!', 3800);
     }, {
       continueLabel: '✈️ 삿포로 신치토세행 항공편 탑승하기',
+      isStillValid: () => state.mode === 'dialogue', // cycle 629
       onQuizPass: () => {
         Sp.completeFlightUnlock(Study);
         unlockedNow = true;
@@ -11313,13 +11326,15 @@
     // Face player toward NPC
     state.player.yaw = Math.atan2(npc.x - state.player.x, npc.z - state.player.z);
 
-    const onDone = () => {
+    const onDone = (aborted) => {
       // Cycle 20: talk heal is once per day per shop (street NPCs per
       // person), closing the free full-heal loop; affinity Lv.3+
       // raises it to 50% and Lv.4 also refills SP. Talking to a shop
       // NPC also feeds the representative's affinity (+2, daily cap).
       let healMsg = '';
-      if (Study && Study.addNpcAffinity) {
+      // Cycle 629: a deferral-aborted lesson never happened, so it
+      // must not grant the daily talk heal/affinity; restore only.
+      if (!aborted && Study && Study.addNpcAffinity) {
         const key = npc.shopId || ('street:' + npc.id);
         // Cycle 597: do not burn today's talk heal at full gauges.
         // The heal refills HP (SP too at Lv.4), so it is only wanted
@@ -11341,7 +11356,7 @@
           healMsg += ` · ${rep ? rep.name : '대표'} 호감도 +2 (Lv.${aff.level} ${aff.title}${aff.leveledUp ? ' 달성!' : ''})`;
           if (aff.leveledUp) Sound.levelUp();
         }
-      } else {
+      } else if (!aborted) {
         state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
       }
       if (healMsg) setTimeout(() => showToast(healMsg.replace(/^ · /, ''), 4200), 350);
@@ -11374,13 +11389,21 @@
       updateHudBars();
     };
 
+    // Cycle 629: deferred NPC lesson revalidates this conversation
+    // and aborts without the talk heal.
+    const npcLessonOpts = {
+      questTown,
+      onDeferAbort: () => onDone(true),
+      isStillValid: () => state.mode === 'dialogue' && !!state.activeDlg
+        && state.activeDlg.id === npc.id
+    };
     const openLesson = () => {
       // Cycle 291: mode/HUD are already flipped to dialogue above, so
       // a throw inside the modal render froze the screen with no way
       // back. Any modal failure must restore the world via onDone.
       try {
         if (npc.customLesson) {
-          window.KotobaUI.openKeigoModal(npc.customLesson, onDone, { questTown });
+          window.KotobaUI.openKeigoModal(npc.customLesson, onDone, npcLessonOpts);
           return;
         }
         if (npc.type === 'keigo') {
@@ -11395,13 +11418,13 @@
                   }))
                 }
               : baseLesson;
-            window.KotobaUI.openKeigoModal(lesson, onDone, { questTown });
+            window.KotobaUI.openKeigoModal(lesson, onDone, npcLessonOpts);
             return;
           }
         } else if (npc.type === 'anime') {
           const quote = Study.db.animeQuotes.find((q) => q.id === npc.refId);
           if (quote) {
-            window.KotobaUI.openAnimeModal(quote, onDone, { questTown });
+            window.KotobaUI.openAnimeModal(quote, onDone, npcLessonOpts);
             return;
           }
         }

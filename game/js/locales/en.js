@@ -4,6 +4,7 @@
 window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
 "이동해서 취소됐어요. 다시 눌러 주세요.": "Cancelled because you moved away. Tap again.",
+"다른 창이 열려 있어 열지 못했어요. 다시 눌러 주세요.": "Another window is open, so it could not open. Tap again.",
 "闘技場 스크램블 전투 아레나": "Arena · Scramble Battle Arena",
 "코토바 노트 불러오는 중…": "Loading Kotoba Note…",
 "명대사": "Quote",

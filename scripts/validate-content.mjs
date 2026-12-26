@@ -11907,7 +11907,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
   if (!ui.includes('let encounterQuizActive = false;')) fatal.push('study-ui.js: cycle 595 quiz ownership flag missing');
   if (!ui.includes('quizPendingSuccess !== null')) fatal.push('study-ui.js: cycle 595 settle-on-close missing');
-  if (!ui.includes('if (encounterQuizActive && encounterDialog.open)')) fatal.push('study-ui.js: cycle 595 lesson deferral missing');
+  if (!ui.includes('if (lessonOpenGate(')) fatal.push('study-ui.js: cycle 595 lesson deferral missing'); // cycle 629 gate
   if (!game.includes('deferAutoTalk = true;')) fatal.push('game.js: cycle 595 auto-talk deferral missing');
   if (!game.includes('const still = window.KotobaRpg.getPendingDeliveryForShop(shop.id);')) fatal.push('game.js: cycle 595 delivery timer revalidation missing');
   if (!game.includes('onClose: () => {\n                  showToast(\'배달 퀴즈를 닫았어요.')) fatal.push('game.js: cycle 595 delivery abort guidance missing');
@@ -12369,6 +12369,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       fatal.push('cycle 627 storage key neither exported nor device-local: ' + key);
   }
   console.log('cycle 627 ema nickname save transfer + key audit checked');
+}
+
+// Cycle 629: lesson modal deferral is capped and occupant-agnostic.
+// The keigo/anime/diary openers must route through lessonOpenGate
+// (40 x 600ms cap, stale-context drop, settle-once abort) instead
+// of the old quiz-only unbounded defer that let a lesson overwrite
+// another lesson's close callback or queue forever.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['function lessonOpenGate(reopen, onClose, opts)',
+    'attempt < 40', 'opts.onDeferAbort']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 629 guard missing: ${token}`);
+  }
+  if (ui.includes('encounterQuizActive && encounterDialog.open'))
+    fatal.push('study-ui.js: cycle 629 quiz-only unbounded lesson defer remains');
+  const ticketGuards = game.split(
+    "isStillValid: () => state.mode === 'dialogue', // cycle 629").length - 1;
+  if (ticketGuards !== 5)
+    fatal.push(`game.js: cycle 629 ticket lesson guards ${ticketGuards}/5`);
+  console.log('cycle 629 lesson defer cap guard checked');
 }
 
 if (warn.length) {
