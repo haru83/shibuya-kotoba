@@ -1961,9 +1961,12 @@
     // only while in the full-reward allowance); quest count stays.
     const gatherMult = window.KotobaRpg && window.KotobaRpg.noteOutskirtsFarm
       ? window.KotobaRpg.noteOutskirtsFarm('node', node.itemId) : 1;
-    const gatherQty = wasGolden && gatherMult >= 1 ? 3 : 1;
-    if (window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, gatherQty);
-    if (window.KotobaSound) {
+    // Cycle 620: exhausted quota pays no item at all (recordGather
+    // treats qty 0 as 1, so skip it entirely).
+    const gatherQty = gatherMult === 0 ? 0
+      : wasGolden && gatherMult >= 1 ? 3 : 1;
+    if (gatherQty > 0 && window.KotobaRpg) window.KotobaRpg.recordGather(node.itemId, gatherQty);
+    if (gatherQty > 0 && window.KotobaSound) {
       // Cycle 419: golden nodes get the dedicated sparkle/applause
       // sound from game.js instead of the plain gather blip.
       if (!wasGolden) window.KotobaSound.reward();

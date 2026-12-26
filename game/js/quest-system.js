@@ -539,21 +539,34 @@
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return log.floors[key];
   }
+  // Cycle 620: the decayed tier itself was uncapped -- re-entering
+  // the same floor paid x0.4 yen/XP forever, and outskirts species
+  // paid x0.4 (gather nodes even kept paying 1 item) on every
+  // respawn loop. Like cycles 612-619: full, then a capped number
+  // of decayed repeats, then nothing (kills/gathers still count
+  // for quest progress and the codex).
+  const DUNGEON_FLOOR_DECAY_VISITS = 4;
   function farmMultForVisits(visits) {
     const mult = (D && D.BALANCE && D.BALANCE.REPEAT_FARM_MULT) || 0.4;
-    return visits >= 2 ? mult : 1;
+    const v = Math.max(0, Number(visits) || 0);
+    if (v <= 1) return 1;
+    return v <= 1 + DUNGEON_FLOOR_DECAY_VISITS ? mult : 0;
   }
   // Cycle 42: outskirts mobs/nodes respawn in 22/28s at fixed spots
   // with no decay, so one loop farmed full yen/XP/drops forever.
   // Per species/item: first 5 kills/gathers today pay full, repeats
   // decay like dungeon revisits. Quest progress still counts.
   const OUTSKIRTS_FULL_PER_DAY = 5;
+  const OUTSKIRTS_DECAY_PER_DAY = 5;
   function noteOutskirtsFarm(kind, id) {
     const log = farmLog();
     const key = kind + ':' + String(id || 'unknown');
     log.outskirts[key] = (Number(log.outskirts[key]) || 0) + 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
-    return log.outskirts[key] <= OUTSKIRTS_FULL_PER_DAY ? 1 : farmMultForVisits(2);
+    const count = log.outskirts[key];
+    if (count <= OUTSKIRTS_FULL_PER_DAY) return 1;
+    return count <= OUTSKIRTS_FULL_PER_DAY + OUTSKIRTS_DECAY_PER_DAY
+      ? farmMultForVisits(2) : 0;
   }
   // Cycle 42: rare mob (golden/wisp) was a per-visit roll, so
   // exit/re-enter rerolled until it spawned. One spawn chance per
@@ -1710,7 +1723,9 @@
         reached: f <= maxFloor,
         isMaxFloor: f === maxFloor && maxFloor > 0,
         visitsToday,
-        decayedNext: farmMultForVisits(visitsToday + 1) < 1,
+        decayedNext: farmMultForVisits(visitsToday + 1) > 0
+          && farmMultForVisits(visitsToday + 1) < 1,
+        exhaustedNext: farmMultForVisits(visitsToday + 1) === 0,
         chestOpenedToday: todayCount('chests', f) > 0,
         rareClaimedToday: todayCount('rareFloors', f) > 0
       });
@@ -1725,6 +1740,7 @@
       nextElevator,
       floorsToNextElevator: nextElevator ? Math.max(0, nextElevator - maxFloor) : 0,
       decayedFloorsToday: floors.filter((x) => x.decayedNext).length,
+      exhaustedFloorsToday: floors.filter((x) => x.exhaustedNext).length,
       chestsLeftToday: floors.filter((x) => x.hasChest && x.reached
         && !x.chestOpenedToday).length
     };
@@ -1756,7 +1772,11 @@
     const quota = (today) => ({
       today,
       fullLeft: Math.max(0, OUTSKIRTS_FULL_PER_DAY - today),
+      decayLeft: Math.max(0,
+        OUTSKIRTS_FULL_PER_DAY + OUTSKIRTS_DECAY_PER_DAY - today),
       decayed: today >= OUTSKIRTS_FULL_PER_DAY
+        && today < OUTSKIRTS_FULL_PER_DAY + OUTSKIRTS_DECAY_PER_DAY,
+      exhausted: today >= OUTSKIRTS_FULL_PER_DAY + OUTSKIRTS_DECAY_PER_DAY
     });
     const gather = GATHER_MATERIALS.map((itemId) => {
       const it = D.ITEMS[itemId] || {};
@@ -1782,11 +1802,13 @@
     return {
       gather, mobs,
       fullPerDay: OUTSKIRTS_FULL_PER_DAY,
+      decayPerDay: OUTSKIRTS_DECAY_PER_DAY,
       totalNodes: gather.reduce((s, x) => s + x.nodes, 0),
       totalMobs: mobs.reduce((s, x) => s + x.count, 0),
       fullLeftTotal: all.reduce((s, x) => s + x.fullLeft, 0),
       decayedCount: all.filter((x) => x.decayed).length,
-      actionableToday: all.some((x) => !x.decayed)
+      exhaustedCount: all.filter((x) => x.exhausted).length,
+      actionableToday: all.some((x) => !x.exhausted)
     };
   }
 
@@ -2959,6 +2981,8 @@
     noteOutskirtsFarm,
     claimRareFloor,
     OUTSKIRTS_FULL_PER_DAY,
+    OUTSKIRTS_DECAY_PER_DAY,
+    DUNGEON_FLOOR_DECAY_VISITS,
     isChestClaimedToday,
     noteChestOpened,
     claimChest,

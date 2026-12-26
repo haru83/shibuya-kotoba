@@ -3664,7 +3664,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     }
   }
   for (const lit of ['if (Math.random() < 0.3 && nodes.length)',
-    'const gatherQty = wasGolden && gatherMult >= 1 ? 3 : 1']) {
+    'wasGolden && gatherMult >= 1 ? 3 : 1']) {
     if (!outskirts.includes(lit)) {
       fatal.push(`outskirts-system.js: cycle 142 golden-node constant drifted (${lit})`);
     }
@@ -12222,6 +12222,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!ui.includes('pv.exhaustedNext'))
     fatal.push('study-ui.js: cycle 619 preview exhausted note missing');
   console.log('cycle 619 side quest decay cap guard checked');
+}
+
+// Cycle 620: floor-revisit/outskirts decayed tiers capped per day.
+{
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ['const DUNGEON_FLOOR_DECAY_VISITS = 4;',
+    'const OUTSKIRTS_DECAY_PER_DAY = 5;',
+    'exhaustedNext: farmMultForVisits(visitsToday + 1) === 0']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 620 decay cap missing: ${token}`);
+  }
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  if (/\(farmMult \|\| 1\)/.test(game.replace('// (farmMult || 1) turned 0 back into full XP.', '')))
+    fatal.push('game.js: cycle 620 (farmMult || 1) resurrects exhausted XP');
+  const out = readFileSync(join(root, 'game', 'js', 'outskirts-system.js'), 'utf8');
+  if (!out.includes('const gatherQty = gatherMult === 0 ? 0'))
+    fatal.push('outskirts-system.js: cycle 620 exhausted gather must pay no item');
+  console.log('cycle 620 floor/outskirts decay cap guard checked');
 }
 
 if (warn.length) {

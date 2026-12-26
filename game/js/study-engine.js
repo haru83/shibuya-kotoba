@@ -3685,8 +3685,8 @@
     const nextTier = YEN_WEAPON_TIERS.find((w) => yen < w.yenCost) || null;
     const deathFee = Math.min(yen, Math.min(3000, 300 + Math.round(yen * 0.05)));
     const earn = [
-      { kind: 'drop', label: '몬스터 처치 드롭', note: '표시 ¥의 40% 지급 · 코스튬 ¥ 보너스 적용 · 황금 몬스터 ×6 · 언령 폭풍 층 ×2 · 같은 날 반복 ×0.4', amount: '기본×0.4' },
-      { kind: 'chest', label: '미궁 보물상자 · 파괴 오브젝트', note: '상자 (¥1,800, 보스 상자 ¥4,500 + 층×¥250)의 40% · 같은 층 재방문 ×0.4', amount: '¥720~' },
+      { kind: 'drop', label: '몬스터 처치 드롭', note: '표시 ¥의 40% 지급 · 코스튬 ¥ 보너스 적용 · 황금 몬스터 ×6 · 언령 폭풍 층 ×2 · 같은 날 반복 ×0.4, 상한 뒤 없음', amount: '기본×0.4' },
+      { kind: 'chest', label: '미궁 보물상자 · 파괴 오브젝트', note: '상자 (¥1,800, 보스 상자 ¥4,500 + 층×¥250)의 40% · 같은 층 재방문 ×0.4, 상한 뒤 없음', amount: '¥720~' },
       { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '전액 보상 하루 상한 안에서 간판 ¥1,000 · 패링 ¥800 · 영창 ¥320', amount: '¥320~1,000' },
       { kind: 'boss', label: '봉인 정화 · 던전 최종 보스 · 아레나', note: '봉인 ¥2,000 · 보스 첫 격파 ¥6,000 (재격파 ¥2,400) · 아레나 1체 ¥192 하루 4체', amount: '¥192~6,000' },
       { kind: 'daily', label: '일일 퀘스트 · 주간 목표', note: `쉬움 ¥800~1,000 · 보통 ¥1,600~1,800 · 어려움 ¥2,800~3,200 · 주간 ¥${WEEKLY_REWARD.yen.toLocaleString()}`, amount: '¥800~3,200' },

@@ -7325,8 +7325,12 @@
     if (def.isGolden && Sound.golden) Sound.golden();
     if (def.isGolden) spawnCelebrationVfx('boss'); // cycle 429: boss funnel owns boss VFX
     if (!Study) return;
-    const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1)));
-    const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+    // Cycle 620: farmMult 0 (exhausted floor) must pay nothing --
+    // (farmMult || 1) turned 0 back into full XP.
+    const xpGain = farmMult === 0 ? 0
+      : Math.max(1, Math.round(def.xp * (farmMult == null ? 1 : farmMult)));
+    const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0,
+      purified: farmMult === 0 ? 0 : 1 });
     // Cycle 330: regular dungeon mob kills use the coalesced ordinary
     // combat toast channel instead of high-priority FIFO queuing;
     // rare golden kills keep high-priority celebration treatment.
@@ -7335,7 +7339,9 @@
       : { priority: 'normal', combat: true, kind: 'kill', label: `${def.nameJa}(${def.nameKo})`, xp: xpGain, yen: 0 };
     handleStudyReward(r, def.isGolden
       ? `${def.nameKo} 격파! (+${xpGain} XP, ¥${yenDrop} 대량 드롭!)`
-      : `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`, toastOpts);
+      : farmMult === 0
+        ? `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (오늘 이 층 보상은 다 받았어요)`
+        : `${prefix || ''}${def.nameJa}(${def.nameKo}) 격파! (+${xpGain} XP)`, toastOpts);
   }
   // Cycle 360 (G9): room-clear bonus, once per room per floor per day.
   function handleDungeonRoomClear(roomId, mobCount) {
@@ -7522,7 +7528,7 @@
           onHit: makeSlashOnHit(el, step, finisher),
           onKill: (def, yenDrop, farmMult) => {
             if (Study) {
-              const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+              const xpGain = farmMult === 0 ? 0 : Math.max(1, Math.round(def.xp * (farmMult == null ? 1 : farmMult))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: farmMult === 0 ? 0 : 1 });
               handleStudyReward(r, `${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`, {
                 priority: 'normal', combat: true, kind: 'kill',
                 label: `${def.nameJa}(${def.nameKo})`, xp: xpGain, yen: yenDrop
@@ -7766,7 +7772,7 @@
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), `奥義 ${dmg}`, 'break'),
-        onKill: (def, yenDrop, farmMult) => { if (Study) Study.awardReward({ xp: Math.max(1, Math.round(def.xp * (farmMult || 1))), yen: 0 }); }
+        onKill: (def, yenDrop, farmMult) => { if (Study) Study.awardReward({ xp: farmMult === 0 ? 0 : Math.max(1, Math.round(def.xp * (farmMult == null ? 1 : farmMult))), yen: 0 }); }
       }, { aoe: true });
     }
     updateHudBars();
@@ -11711,8 +11717,9 @@
       window.ShibuyaOutskirts.gatherNode(it.node, {
         onGather: (item, nx, nz, qty, golden) => {
           spawnGoldenGatherVfx(golden, qty, nx, nz);
-          spawnFloatingText(new THREE.Vector3(nx, 1.5, nz), `+${qty || 1} ${item.nameJa}`, 'break');
-          showToast(`${qty > 1 ? '황금 채집! ' : '채집 완료! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1} (복습 덱 자동 등록)`);
+          spawnFloatingText(new THREE.Vector3(nx, 1.5, nz), qty > 0 ? `+${qty} ${item.nameJa}` : item.nameJa, 'break');
+          showToast(qty === 0 ? `오늘 ${item.nameKo} 채집 보상은 다 받았어요. 내일 다시 와요.`
+            : `${qty > 1 ? '황금 채집! ' : '채집 완료! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty} (복습 덱 자동 등록)`);
           updateHudBars();
         }
       });
@@ -12282,7 +12289,7 @@
               onHit: (hx, hz, d, kind, lbl) => spawnFloatingText(new THREE.Vector3(hx, 2.0, hz), lbl, kind),
               onKill: (def, yenDrop, farmMult) => {
                 if (Study) {
-                  const xpGain = Math.max(1, Math.round(def.xp * (farmMult || 1))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: 1 });
+                  const xpGain = farmMult === 0 ? 0 : Math.max(1, Math.round(def.xp * (farmMult == null ? 1 : farmMult))); const r = Study.awardReward({ xp: xpGain, stamps: 0, yen: 0, purified: farmMult === 0 ? 0 : 1 });
                   handleStudyReward(r, `파트너가 ${def.nameJa}(${def.nameKo}) 처치! (+${xpGain} XP, ¥${yenDrop} 드롭)`, {
                     priority: 'normal', combat: true, kind: 'kill',
                     label: `${def.nameJa}(${def.nameKo})`, xp: xpGain, yen: yenDrop
@@ -14229,10 +14236,11 @@
         onPlayerDamage: (dmg, src) => applyRpgDamage(dmg, src),
         onGather: (item, nx, nz, qty, golden) => {
           spawnGoldenGatherVfx(golden, qty, nx, nz);
-          spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), `+${qty || 1} ${item.nameJa}`, 'break');
-          showToast(`${qty > 1 ? '황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty || 1}`, 1500, {
+          spawnFloatingText(new THREE.Vector3(state.player.x, 2.2, state.player.z), qty > 0 ? `+${qty} ${item.nameJa}` : item.nameJa, 'break');
+          showToast(qty === 0 ? `오늘 ${item.nameKo} 채집 보상은 다 받았어요. 내일 다시 와요.`
+            : `${qty > 1 ? '황금 채집! ' : '자동 채집! '}${item.nameJa}(${item.reading}) = ${item.nameKo} ×${qty}`, 1500, {
             priority: 'normal', combat: true, kind: 'loot',
-            prefix: '채집 획득!', label: `${item.nameJa}(${item.nameKo})`, qty: qty || 1
+            prefix: qty === 0 ? '채집 보상 완료' : '채집 획득!', label: `${item.nameJa}(${item.nameKo})`, qty: qty || 0
           });
           updateHudBars();
         },

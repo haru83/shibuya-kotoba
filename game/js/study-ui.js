@@ -6092,11 +6092,13 @@
         // Cycle 126: forest guide — actual gather/mob tables and
         // today's full-reward quota left per item/species.
         const forest = Rpg.getOutskirtsGuide ? Rpg.getOutskirtsGuide() : null;
-        const quotaText = (x) => x.decayed
-          ? `오늘 ${x.today}회 · 전액 보상 소진, 다음부터 ×0.4`
-          : `오늘 ${x.today}/${forest.fullPerDay}회 · 전액 보상 ${x.fullLeft}회 남음`;
-        const forestRow = (title, sub, x) => `<details class="dungeon-floor-row outskirts-guide-row${x.decayed ? ' unreached' : ''}">
-            <summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${quizTextHtml(title)}</strong><span class="mini-tag${x.decayed ? '' : ' gold'}">${Study.escapeHtml(quotaText(x))}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
+        const quotaText = (x) => x.exhausted
+          ? `오늘 ${x.today}회 · 보상 완료, 내일 다시`
+          : x.decayed
+            ? `오늘 ${x.today}회 · 전액 보상 소진, 감쇠 ×0.4 ${x.decayLeft}회 남음`
+            : `오늘 ${x.today}/${forest.fullPerDay}회 · 전액 보상 ${x.fullLeft}회 남음`;
+        const forestRow = (title, sub, x) => `<details class="dungeon-floor-row outskirts-guide-row${x.decayed || x.exhausted ? ' unreached' : ''}">
+            <summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${quizTextHtml(title)}</strong><span class="mini-tag${x.decayed || x.exhausted ? '' : ' gold'}">${Study.escapeHtml(quotaText(x))}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
             <div class="guide-row-detail"><span>${quizTextHtml(sub)}</span></div>
           </details>`;
         const elevFloors = guide ? guide.elevatorFloors : [1, 5, 10, 15, 20];
@@ -6108,7 +6110,8 @@
             x.elevator ? (x.elevatorUnlocked ? '엘리베이터 해금' : '엘리베이터 잠김') : '',
             x.hasChest ? (x.chestOpenedToday ? '오늘 상자 완료'
               : x.richChest ? '풍성한 상자' : '상자') : '',
-            x.decayedNext ? `오늘 ${x.visitsToday}회 방문 · 다음 보상 ×0.4` : '',
+            x.exhaustedNext ? `오늘 ${x.visitsToday}회 방문 · 다음 보상 없음`
+              : x.decayedNext ? `오늘 ${x.visitsToday}회 방문 · 다음 보상 ×0.4` : '',
             x.rareClaimedToday ? '오늘 희귀 등장 소진' : ''
           ].filter(Boolean).join(' · ');
           const mobText = x.type === 'rest' ? '몬스터 없음 · 휴식의 샘'
@@ -6137,7 +6140,7 @@
           <div class="phone-section-label">${ico('map')} 요요기 숲길 <span class="mini-tag">Lv.1+</span></div>
           <div class="rpg-card">
             ${forest ? `<div class="rpg-chip-strip outskirts-guide-summary"><span class="rpg-head-chip">채집 ${forest.gather.length}종 · 노드 ${forest.totalNodes}</span><span class="rpg-head-chip">몹 ${forest.mobs.length}종 · ${forest.totalMobs}마리</span><span class="rpg-head-chip">전액 보상 ${forest.fullLeftTotal}회 남음</span></div>
-            <details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">요요기 공원 숲길 (마을 바깥 필드) · 종·아이템마다 하루 처음 ${forest.fullPerDay}회까지 전액 보상, 이후 ×0.4${forest.decayedCount ? ` · 소진 ${forest.decayedCount}종` : ''} · 던전 입구</div></details>
+            <details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">요요기 공원 숲길 (마을 바깥 필드) · 종·아이템마다 하루 처음 ${forest.fullPerDay}회 전액 보상, 다음 ${forest.decayPerDay}회 ×0.4, 이후 보상 없음${forest.exhaustedCount ? ` · 완료 ${forest.exhaustedCount}종` : ''} · 던전 입구</div></details>
             ${(() => {
               // Cycle 172: forest guide filter chips. The 17 gather/mob
               // rows were one mixed list with decayed rows only dimmed,
@@ -6152,7 +6155,8 @@
                   sub: `${x.count}마리${x.dropNameJa ? ` · 드롭 ${x.dropNameJa}(${x.dropNameKo}) ${Math.round(x.dropChance * 100)}%` : ''}` }))
               ];
               const stateMatch = (e, s) => s === 'all'
-                || (s === 'full' ? !e.x.decayed : e.x.decayed);
+                || (s === 'full' ? !e.x.decayed && !e.x.exhausted
+                  : e.x.decayed || e.x.exhausted);
               const shown = entries.filter((e) =>
                 (forestKindFilter === 'all' || e.kind === forestKindFilter)
                 && stateMatch(e, forestStateFilter));
@@ -6173,6 +6177,7 @@
             <span class="rpg-head-chip">엘리베이터 ${guide.unlockedElevators.map((f) => `${f}F`).join(' · ') || '없음'}${guide.nextElevator ? ` · 다음 해금 ${guide.nextElevator}F까지 ${guide.floorsToNextElevator}층` : ''}</span>
             <span class="rpg-head-chip">남은 상자 ${guide.chestsLeftToday}</span>
             ${guide.decayedFloorsToday ? `<span class="rpg-head-chip">감쇠 ${guide.decayedFloorsToday}층</span>` : ''}
+            ${guide.exhaustedFloorsToday ? `<span class="rpg-head-chip">보상 완료 ${guide.exhaustedFloorsToday}층</span>` : ''}
           </div>
           ${(() => {
             // Cycle 171: floor filter chips. The 20 floor rows sat
@@ -6183,7 +6188,7 @@
             const stateMatch = (x, s) => s === 'all'
               || (s === 'chest' ? x.hasChest && x.reached && !x.chestOpenedToday
                 : s === 'rare' ? (x.type === 'combat' || x.type === 'treasure') && !x.rareClaimedToday
-                : s === 'decayed' ? x.decayedNext
+                : s === 'decayed' ? x.decayedNext || x.exhaustedNext
                 : !x.reached);
             const shown = guide.floors.filter((x) =>
               (dungeonTypeFilter === 'all' || x.type === dungeonTypeFilter)
