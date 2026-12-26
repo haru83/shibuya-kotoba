@@ -30,7 +30,7 @@ assert.ok(soundPlan(true, true).claps < soundPlan(false, false).claps);
 assert.ok(audio.includes('bossParry: bossParrySound'));
 
 const resolve = game.slice(game.indexOf('function resolveParry(success)'),
-  game.indexOf('let doorTransitioning = false;'));
+  game.indexOf('/*ZONE-TRANSITION-CORE-START*/'));
 assert.ok(!resolve.includes('Sound.parryOk()'), 'parry blip replaced');
 assert.equal((resolve.match(/spawnBossParryVfx\(bossParryVfxPlan\(/g) || []).length, 2,
   'study and no-study success paths both celebrate');

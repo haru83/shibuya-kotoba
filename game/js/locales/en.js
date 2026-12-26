@@ -22358,4 +22358,5 @@ window.KotobaLocales.en = {
 "잡을 뿐": "Just holding on",
 "흔들 뿐": "Just shaking",
 "そえる는 '곁들이다, 거들다', だけ는 '~뿐'이라 왼손은 거들 뿐이라는 뜻입니다.": "そえる means 'to accompany, to assist' and だけ means 'only', so the left hand is only there to assist.",
+"이동 중 문제가 생겼어요. 다시 시도해 주세요.": "Something went wrong while moving. Please try again.",
 };

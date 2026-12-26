@@ -8864,28 +8864,95 @@
     updateHudBars();
   }
 
-  let doorTransitioning = false;
-  function runDoorFade(midFn) {
-    if (doorTransitioning) return;
-    doorTransitioning = true;
-    if (doorFade) {
-      doorFade.classList.add('active');
-      setTimeout(() => {
-        midFn();
-        setTimeout(() => {
-          doorFade.classList.remove('active');
-          doorTransitioning = false;
-        }, 120);
-      }, 150);
-    } else {
-      midFn();
-      doorTransitioning = false;
+  // Cycle 644: a throw inside a zone transition (builder, loader
+  // enter, HUD apply) used to leave the transition lock stuck with
+  // the fade/train overlay active forever -- every later door and
+  // train transition silently no-opped until reload. The runner
+  // owns the lock: the mid step and arrival callback run guarded,
+  // the overlay always clears, the lock always releases, and
+  // arrival rewards only fire when the transition succeeded.
+  /*ZONE-TRANSITION-CORE-START*/
+  function createZoneTransitionRunner(deps) {
+    let transitioning = false;
+    function runStep(fn) {
+      try { fn(); return true; } catch (err) {
+        try { deps.onError(err); } catch (_) { /* reporter must not wedge the lock */ }
+        return false;
+      }
     }
+    function runDoorFade(midFn, overlay) {
+      if (transitioning) return false;
+      transitioning = true;
+      if (!overlay) {
+        try { return runStep(midFn); } finally { transitioning = false; }
+      }
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        try { overlay.clear(); } finally { transitioning = false; }
+      };
+      try { overlay.show(); } catch (err) {
+        try { deps.onError(err); } catch (_) { /* keep cleanup */ }
+        finish();
+        return false;
+      }
+      deps.schedule(() => {
+        runStep(midFn);
+        deps.schedule(finish, 120);
+      }, 150);
+      return true;
+    }
+    function runTrain(midFn, onArrive, delays, overlay) {
+      if (transitioning) return false;
+      transitioning = true;
+      if (!overlay) {
+        const ok = runStep(midFn);
+        transitioning = false;
+        if (ok && onArrive) runStep(onArrive);
+        return ok;
+      }
+      let finished = false;
+      const finish = (ok) => {
+        if (finished) return;
+        finished = true;
+        try { overlay.clear(); } finally { transitioning = false; }
+        if (ok && onArrive) runStep(onArrive);
+      };
+      try { overlay.show(); } catch (err) {
+        try { deps.onError(err); } catch (_) { /* keep cleanup */ }
+        finish(false);
+        return false;
+      }
+      deps.schedule(() => {
+        const ok = runStep(midFn);
+        deps.schedule(() => finish(ok), delays.arrive);
+      }, delays.travel);
+      return true;
+    }
+    return {
+      runDoorFade,
+      runTrain,
+      isTransitioning: () => transitioning
+    };
+  }
+  /*ZONE-TRANSITION-CORE-END*/
+  const zoneTransitionRunner = createZoneTransitionRunner({
+    schedule: (fn, ms) => setTimeout(fn, ms),
+    onError: (err) => {
+      console.error('[zone-transition]', err);
+      showToast('이동 중 문제가 생겼어요. 다시 시도해 주세요.', 4600);
+    }
+  });
+  function runDoorFade(midFn) {
+    return zoneTransitionRunner.runDoorFade(midFn, doorFade ? {
+      show: () => doorFade.classList.add('active'),
+      clear: () => doorFade.classList.remove('active')
+    } : null);
   }
 
   function runTrainTransition(direction, midFn, onArrive) {
-    if (doorTransitioning) return;
-    doorTransitioning = true;
+    if (zoneTransitionRunner.isTransitioning()) return;
     const reduced = isMotionReduced();
     const T = (s) => (window.KotobaI18n && window.KotobaI18n.locale !== 'ko' && window.KotobaI18n.t)
       ? window.KotobaI18n.t(s) : s;
@@ -8958,23 +9025,23 @@
           ? T('긴자선 전철로 아사쿠사로 이동 중…')
           : T('긴자선 전철로 시부야역으로 이동 중…');
       }
-      trainTransitionEl.innerHTML = `<div class="train-transition-track"><span class="train-transition-car" aria-hidden="true">${car}</span></div><div class="train-transition-route">${route}</div><div class="train-transition-sub">${sub}</div>`;
-      trainTransitionEl.setAttribute('aria-hidden', 'false');
-      trainTransitionEl.classList.add('active');
-      setTimeout(() => {
-        midFn();
-        setTimeout(() => {
+      return zoneTransitionRunner.runTrain(midFn, onArrive, {
+        travel: reduced ? 160 : 540,
+        arrive: reduced ? 120 : 480
+      }, {
+        show: () => {
+          trainTransitionEl.innerHTML = `<div class="train-transition-track"><span class="train-transition-car" aria-hidden="true">${car}</span></div><div class="train-transition-route">${route}</div><div class="train-transition-sub">${sub}</div>`;
+          trainTransitionEl.setAttribute('aria-hidden', 'false');
+          trainTransitionEl.classList.add('active');
+        },
+        clear: () => {
           trainTransitionEl.classList.remove('active');
           trainTransitionEl.setAttribute('aria-hidden', 'true');
-          doorTransitioning = false;
-          if (onArrive) onArrive();
-        }, reduced ? 120 : 480);
-      }, reduced ? 160 : 540);
-    } else {
-      midFn();
-      doorTransitioning = false;
-      if (onArrive) onArrive();
+        }
+      });
     }
+    return zoneTransitionRunner.runTrain(midFn, onArrive,
+      { travel: 0, arrive: 0 }, null);
   }
 
   function refreshAsakusaStationMarker() {

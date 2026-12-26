@@ -39,7 +39,7 @@ assert.equal((game.match(/takePendingRouteUnlockVfx\)/g) || []).length, 5,
   'all five first-unlock boardings play the queued effect on arrival');
 for (const token of [
   'function runTrainTransition(direction, midFn, onArrive)',
-  'if (onArrive) onArrive();',
+  'if (ok && onArrive) runStep(onArrive);',
   "old.__meta !== meta",
   "spawnVfx('spell-indicator-sector'",
   '_routeUnlockVfxPlan: routeUnlockVfxPlan'

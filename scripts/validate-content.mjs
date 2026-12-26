@@ -12709,6 +12709,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 643 save import rollback guard checked');
 }
 
+// Cycle 644: zone-transition exception cleanup -- a throw inside a
+// door/train transition must clear the overlay, release the lock,
+// and skip arrival callbacks instead of wedging every later
+// transition until reload.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function createZoneTransitionRunner(deps)',
+    'const zoneTransitionRunner = createZoneTransitionRunner({',
+    'return zoneTransitionRunner.runDoorFade(midFn, doorFade ? {',
+    'if (zoneTransitionRunner.isTransitioning()) return;',
+    'return zoneTransitionRunner.runTrain(midFn, onArrive, {',
+    "showToast('이동 중 문제가 생겼어요. 다시 시도해 주세요.', 4600);"
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 644 guard missing: ${token}`);
+  }
+  if (game.includes('doorTransitioning')) {
+    fatal.push('game.js: cycle 644 old unguarded transition lock returned');
+  }
+  console.log('cycle 644 zone transition exception cleanup guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
