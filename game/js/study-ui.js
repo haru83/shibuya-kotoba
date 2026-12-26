@@ -1703,6 +1703,11 @@
     // until correct taught nothing; a retry draws a fresh question
     // and completes for reduced reward.
     let quizWrongCount = 0;
+    // Cycle 607: quiz outcome lived only in the DOM, so the Korean
+    // toggle re-render wiped explanation/retry/continue while the
+    // options stayed disabled (diary cycle 600 fixed its surface;
+    // keigo was the residual). Preserve result + chosen index.
+    let quizResult = null;
     // Full-listen is the default (user feedback 2026-12-21): opening the
     // conversation plays every turn in order, not just the first line.
     // seqItems/playAll live outside render() so the play-all button and
@@ -1728,6 +1733,7 @@
     }
     function redrawQuiz() {
       quizAnswered = false;
+      quizResult = null;
       lessonQuiz = lesson.quiz[Math.floor(Math.random() * lesson.quiz.length)];
       lessonQuizOpts = Study.shuffledOptions
         ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options
@@ -1786,10 +1792,10 @@
           <p class="enc-q-prompt">${quizTextHtml(q.question)}</p>
           <div class="enc-q-opts">
             ${lessonQuizOpts.map((opt, idx) => `
-              <button type="button" class="enc-opt-btn" data-opt-idx="${idx}" ${quizAnswered ? 'disabled' : ''}>${quizTextHtml(opt)}</button>
+              <button type="button" class="enc-opt-btn${quizResult && opt === q.answer ? ' correct' : ''}${quizResult && quizResult.chosenIdx === idx && !quizResult.ok ? ' wrong' : ''}" data-opt-idx="${idx}" ${quizAnswered ? 'disabled' : ''}>${quizTextHtml(opt)}</button>
             `).join('')}
           </div>
-          <div id="keigo-quiz-result" class="enc-q-result" aria-live="polite"></div>
+          <div id="keigo-quiz-result" class="enc-q-result" aria-live="polite">${quizResult ? quizResult.html : ''}</div>
         </section>
       ` : '';
 
@@ -1843,6 +1849,18 @@
       });
       bindNestedGrammar(nestedGrammar.entries);
 
+      if (quizResult) {
+        const retryBtn = encounterBody.querySelector('#btn-keigo-retry');
+        if (retryBtn) retryBtn.addEventListener('click', redrawQuiz);
+        const contBtn = encounterBody.querySelector('#btn-keigo-continue');
+        if (contBtn && opts && typeof opts.onContinue === 'function') {
+          contBtn.addEventListener('click', () => {
+            onEncounterCloseCb = null;
+            if (encounterDialog && encounterDialog.open) encounterDialog.close();
+            opts.onContinue();
+          });
+        }
+      }
       if (q) {
         encounterBody.querySelectorAll('.enc-opt-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1885,7 +1903,9 @@
                 const continueBtnHtml = (opts && opts.continueLabel && typeof opts.onContinue === 'function')
                   ? `<div style="margin-top:10px;"><button type="button" class="tool-pill-btn primary-cta-btn" id="btn-keigo-continue">${Study.escapeHtml(opts.continueLabel)}</button></div>`
                   : '';
-                resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>${continueBtnHtml}`;
+                quizResult = { ok: true, chosenIdx: Number(btn.dataset.optIdx),
+                  html: `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>${continueBtnHtml}` };
+                resEl.innerHTML = quizResult.html;
                 const contBtn = resEl.querySelector('#btn-keigo-continue');
                 if (contBtn) {
                   contBtn.addEventListener('click', () => {
@@ -1907,7 +1927,9 @@
               btn.classList.add('wrong');
               Sound.hit();
               if (resEl) {
-                resEl.innerHTML = `<div class="res-bad">${ico('x')} 아쉬워요! ${explanationHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>`;
+                quizResult = { ok: false, chosenIdx: Number(btn.dataset.optIdx),
+                  html: `<div class="res-bad">${ico('x')} 아쉬워요! ${explanationHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>` };
+                resEl.innerHTML = quizResult.html;
                 const retryBtn = resEl.querySelector('#btn-keigo-retry');
                 if (retryBtn) retryBtn.addEventListener('click', redrawQuiz);
               }

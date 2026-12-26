@@ -12028,6 +12028,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 606 writing ougi diary slot guard checked');
 }
 
+// Cycle 607: keigo quiz outcome must survive the Korean-toggle
+// re-render (explanation/retry/continue), not live only in DOM.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const seg = ui.slice(ui.indexOf('function openKeigoModal('), ui.indexOf('function openAnimeModal('));
+  if (!seg.includes('let quizResult = null;')) fatal.push('study-ui.js: cycle 607 quizResult state missing');
+  if (!seg.includes("${quizResult ? quizResult.html : ''}")) fatal.push('study-ui.js: cycle 607 result restore missing');
+  if (!seg.includes("encounterBody.querySelector('#btn-keigo-retry')")) fatal.push('study-ui.js: cycle 607 retry rebind missing');
+  console.log('cycle 607 keigo quiz result preserve guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
