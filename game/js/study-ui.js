@@ -114,6 +114,13 @@
     return `<svg class="item-art ${cls || ''}" viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false"><g stroke="${ART_INK}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${inner}</g></svg>`;
   }
 
+  // Cycle 568: quest objective pills show item/mob names with
+  // authored-reading ruby instead of plain kanji.
+  function objectiveHtml(Rpg, o) {
+    return Rpg.formatObjectiveHtml
+      ? Rpg.formatObjectiveHtml(o, sentenceRubyHtml)
+      : Study.escapeHtml(Rpg.formatObjectiveText(o));
+  }
   function quizTextHtml(text) {
     return Study.annotateKanjiHtml
       ? Study.annotateKanjiHtml(text, Study.profile.pitchAccentOn)
@@ -5383,6 +5390,14 @@
           const items = pv.rewards.items.map((i) => `${i.nameJa}(${i.nameKo}) ×${i.qty}`).join(', ');
           return `보상: +${pv.rewards.xp} XP · +¥${pv.rewards.yen.toLocaleString()} · 스탬프 +${pv.rewards.stamps}${items ? ` · ${items}` : ''}`;
         };
+        // Cycle 568: reward line as HTML so reward item names
+        // carry ruby; rewardText stays plain for board search.
+        const rewardHtml = (q) => {
+          const pv = Rpg.getQuestPreview ? Rpg.getQuestPreview(q.id) : null;
+          if (!pv) return Study.escapeHtml(rewardText(q));
+          const items = pv.rewards.items.map((i) => `${sentenceRubyHtml(i.nameJa, i.reading)} · ${Study.escapeHtml(i.nameKo)} ×${i.qty}`).join(', ');
+          return `보상: +${pv.rewards.xp} XP · +¥${pv.rewards.yen.toLocaleString()} · 스탬프 +${pv.rewards.stamps}${items ? ` · ${items}` : ''}`;
+        };
         // Cycle 174: quest board search + chain/state chips. Active,
         // available and completed quests were three stacked sections
         // with no way to narrow to actionable quests, main/side, or a
@@ -5401,10 +5416,10 @@
             <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
             <div class="card-ex">${quizTextHtml(q.descKo)}</div>
             <div class="rpg-obj-list">
-              ${q.progress.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}
+              ${q.progress.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${objectiveHtml(Rpg, o)}</span>`).join('')}
             </div>
             <div class="rpg-btn-row">
-              <span class="card-ex">${Study.escapeHtml(rewardText(q))}</span>
+              <span class="card-ex">${rewardHtml(q)}</span>
               <div>
                 ${q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))
                   ? `<button type="button" class="mini-pill-btn btn-q-story" data-qid="${q.id}">${ico('chat')} 이야기 보기</button>`
@@ -5426,7 +5441,7 @@
           const pv = Rpg.getQuestPreview ? Rpg.getQuestPreview(q.id) : null;
           const notes = [];
           if (pv && pv.readyOnAccept) notes.push(`${ico('check')} 이미 목표를 갖춰 수주 즉시 완료할 수 있어요.`);
-          if (pv && pv.grantItems.length) notes.push(`수주 시 지급: ${pv.grantItems.map((i) => `${i.nameJa}(${i.nameKo}) ×${i.qty}`).join(', ')}`);
+          if (pv && pv.grantItems.length) notes.push(`수주 시 지급: ${pv.grantItems.map((i) => `${sentenceRubyHtml(i.nameJa, i.reading)} · ${Study.escapeHtml(i.nameKo)} ×${i.qty}`).join(', ')}`);
           if (pv && pv.consumeItems) notes.push('완료 시 모은 재료가 소모돼요.');
           if (pv && pv.minHabitatFloor && pv.minHabitatFloor > pv.maxFloorReached) {
             notes.push(`서식 층 ${pv.minHabitatFloor}F부터 (최고 도달 ${pv.maxFloorReached}F) — 더 깊이 내려가야 해요.`);
@@ -5442,11 +5457,11 @@
             </div>
             <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
             <div class="card-ex">${Study.escapeHtml(q.giverName)} — ${quizTextHtml(q.descKo)}</div>
-            ${pv ? `<div class="rpg-obj-list">${pv.objectives.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}</div>` : ''}
+            ${pv ? `<div class="rpg-obj-list">${pv.objectives.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${objectiveHtml(Rpg, o)}</span>`).join('')}</div>` : ''}
             ${q.hintKo ? `<div class="card-ex quest-preview-line">${ico('star')} ${Study.escapeHtml(q.hintKo)}</div>` : ''}
             ${notes.map((n) => `<div class="card-ex quest-preview-line">${n}</div>`).join('')}
             <div class="rpg-btn-row">
-              <span class="card-ex">${Study.escapeHtml(rewardText(q))}</span>
+              <span class="card-ex">${rewardHtml(q)}</span>
               <span class="card-ex">${ico('chat')} ${Study.escapeHtml(q.giverName || '의뢰인')}에게 말을 걸면 부탁을 받을 수 있어요</span><button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 의뢰인에게 안내</button>
             </div>
           </div>` };
@@ -6717,7 +6732,7 @@
         <div class="npc-quest-bubble"><span class="npc-quest-speaker">${Study.escapeHtml(q.giverName || '')}</span>
         <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt || '')}</div>
         <div class="card-ex">${quizTextHtml(q.descKo || '')}</div></div>
-        <div class="rpg-obj-list">${objs.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}</div>
+        <div class="rpg-obj-list">${objs.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${objectiveHtml(Rpg, o)}</span>`).join('')}</div>
         ${btn ? `<div class="rpg-btn-row">${btn}</div>` : ''}
       </div>`;
     };

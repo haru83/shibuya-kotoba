@@ -11693,6 +11693,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 567 quest door marker checked');
 }
 
+// Cycle 568: quest objective names carry authored-reading ruby
+// (pills, NPC dialogue, reward/grant lines, HUD sub-line).
+{
+  const qs = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  if (!qs.includes('function formatObjectiveHtml(obj, rubyHtml)')) fatal.push('quest-system.js: cycle 568 formatObjectiveHtml missing');
+  if (!qs.includes('rubyHtml(def.nameJa, def.reading)')) fatal.push('quest-system.js: cycle 568 authored reading missing');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if ((ui.match(/objectiveHtml\(Rpg, o\)/g) || []).length !== 4) fatal.push('study-ui.js: cycle 568 objective pill sites != 4');
+  if (ui.includes('escapeHtml(Rpg.formatObjectiveText(o))</span>')) fatal.push('study-ui.js: cycle 568 plain objective pill remains');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes('Rpg.formatObjectiveHtml(p, ruby)')) fatal.push('game.js: cycle 568 HUD objective ruby missing');
+  if (!game.includes('hudQuestSub.innerHTML = parts.join')) fatal.push('game.js: cycle 568 HUD sub-line html missing');
+  console.log('cycle 568 quest objective ruby checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

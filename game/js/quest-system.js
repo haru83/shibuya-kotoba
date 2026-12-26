@@ -2376,6 +2376,38 @@
     return '';
   }
 
+  // Cycle 568: objective names carried Japanese with no reading
+  // (item/kill pills and the HUD sub-line), so kanji names were
+  // unreadable at the exact moment the player hunts for them.
+  // Render the authored reading as ruby on the name; the caller
+  // supplies its ruby builder (sentenceRubyHtml / buildRubyHtml)
+  // and every other part is escaped here.
+  function objectiveEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function formatObjectiveHtml(obj, rubyHtml) {
+    if (!D || !obj) return '';
+    const name = (def, fallback) => {
+      if (!def) return objectiveEsc(fallback);
+      const ja = rubyHtml ? rubyHtml(def.nameJa, def.reading) : objectiveEsc(def.nameJa);
+      return `${ja} · ${objectiveEsc(def.nameKo)}`;
+    };
+    if (obj.kind === 'item') {
+      return `${name(D.ITEMS[obj.itemId], obj.itemId)} ${obj.cur}/${obj.req}`;
+    }
+    if (obj.kind === 'kill') {
+      return `${name(questMobDef(obj.mobId), obj.mobId)} 처치 ${obj.cur}/${obj.req}`;
+    }
+    if (obj.kind === 'deliver') {
+      const it = D.ITEMS[obj.itemId];
+      const label = it ? name(it, obj.itemId) : '물건';
+      return obj.done ? `${label} 배달 완료` : `${label} 배달하기 (0/1)`;
+    }
+    return objectiveEsc(formatObjectiveText(obj));
+  }
+
   // --- CYCLE 13: LANDMARK STAMP RALLY + STREET FURNITURE ---
   function stampSpots() {
     return (D && D.STAMP_SPOTS) || [];
@@ -2784,6 +2816,7 @@
     getPendingDeliveryForShop,
     markDelivered,
     formatObjectiveText,
+    formatObjectiveHtml,
     getNgPlus,
     startNgPlus
   };

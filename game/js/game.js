@@ -2451,24 +2451,37 @@
     // Cycle 553: ready tag first -- at the end it was the first thing
     // ellipsised away on narrow screens.
     hudQuestText.textContent = tracked.ready ? `[보고 가능!] ${tracked.title}` : tracked.title;
+    // Cycle 568: sub-line is HTML so objective item/mob names
+    // carry authored-reading ruby; plain parts are escaped.
+    const esc = (t) => (Study && Study.escapeHtml ? Study.escapeHtml(t) : String(t));
     const parts = [];
     if (tracked.ready) {
-      parts.push(`${tracked.giverName || '의뢰인'}에게 보고`);
+      parts.push(`${esc(tracked.giverName || '의뢰인')}에게 보고`);
     } else if (Array.isArray(tracked.progress) && tracked.progress.length) {
       // Name the objective, not bare numbers: "3/3" alone never said
       // what to hunt or gather once the player left Shibuya.
-      const fmt = window.KotobaRpg && window.KotobaRpg.formatObjectiveText;
+      const Rpg = window.KotobaRpg;
+      const ruby = (ja, reading) => {
+        if (Study && Study.buildRubyHtml && reading) {
+          const html = Study.buildRubyHtml(ja, reading, Study.profile && Study.profile.pitchAccentOn);
+          if (html.includes('<ruby') || !/[一-龯々ヶ]/.test(ja)) return html;
+        }
+        return Study && Study.annotateKanjiHtml
+          ? Study.annotateKanjiHtml(ja, Study.profile && Study.profile.pitchAccentOn)
+          : esc(ja);
+      };
       const open = tracked.progress.filter((p) => !p.done);
       const shown = (open.length ? open : tracked.progress).slice(0, 2);
-      parts.push(shown.map((p) => (fmt ? fmt(p) : `${p.cur}/${p.req}`)).join(' · '));
+      parts.push(shown.map((p) => (Rpg && Rpg.formatObjectiveHtml
+        ? Rpg.formatObjectiveHtml(p, ruby) : `${p.cur}/${p.req}`)).join(' · '));
     }
     const dest = state.mode === 'world' ? resolveQuestWaypoint(tracked) : null;
     if (dest) {
       const dist = Math.round(Math.hypot(dest.x - state.player.x, dest.z - state.player.z));
-      parts.push(`${dest.name} ${dist}m`);
+      parts.push(`${esc(dest.name)} ${dist}m`);
     }
     if (parts.length) {
-      hudQuestSub.textContent = parts.join(' · ');
+      hudQuestSub.innerHTML = parts.join(' · ');
       hudQuestSub.classList.remove('hidden');
     } else {
       hudQuestSub.classList.add('hidden');

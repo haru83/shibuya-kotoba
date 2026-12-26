@@ -24,8 +24,8 @@ assert.ok(game.includes('a tracked\n    // quest still outranks the static zone 
 assert.ok(game.includes('keep the quest pill fresh in villages/roads'),
   'pill refreshed in village/road tick');
 // Objective sub-line names what to do, not bare cur/req numbers.
-assert.ok(game.includes('formatObjectiveText'), 'objective text used');
-assert.ok(game.includes("tracked.giverName || '의뢰인'}에게 보고"),
+assert.ok(game.includes('formatObjectiveHtml'), 'objective html used');
+assert.ok(game.includes("esc(tracked.giverName || '의뢰인')}에게 보고"),
   'ready line names the giver');
 // Dungeon objective label path untouched.
 assert.ok(game.includes('dungeonObjectiveShown'), 'dungeon objective kept');
