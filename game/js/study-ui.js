@@ -4532,7 +4532,7 @@
           <label for="diary-write-area" class="visually-hidden">일본어 일기 입력</label>
           <textarea id="diary-write-area" name="jp_diary" class="jp-input jp-textarea" rows="3" lang="ja" placeholder="예: 今日渋谷でラーメンを食べました。とても美味しかったです！" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" required></textarea>
           <div class="write-hint" id="diary-draft-note" hidden>작성 중이던 초안을 복원했어요. 제출하면 지워져요.</div>
-          <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 ${wg && wg.fullLeft === 0 ? '(감쇠 보상 +5 XP)' : '(+15 XP, 스탬프 +2)'}</button>
+          <button type="submit" class="btn-primary-sm">${ico('search')} 문법 첨삭 및 보상 받기 ${wg && wg.fullLeft === 0 ? (wg.decayLeft === 0 ? '(오늘 보상 완료 · 첨삭만)' : '(감쇠 보상 +5 XP)') : '(+15 XP, 스탬프 +2)'}</button>
         </form>
         ${summaryHtml}
         <div id="diary-review-out" aria-live="polite" style="margin-top:10px"></div>
@@ -4635,10 +4635,17 @@
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const { review, reward, rewardNote } = Study.saveWritingEntry(todayPrompt, area.value);
+      const { review, reward, rewardNote, duplicate } = Study.saveWritingEntry(todayPrompt, area.value);
       if (!review.valid) {
         Sound.hit();
         out.innerHTML = `<div class="res-bad">${Study.escapeHtml(review.overallComment)}</div>`;
+        return;
+      }
+      // Cycle 612: exact resubmit pays nothing; say so instead of
+      // replaying the celebration for a zero reward.
+      if (duplicate) {
+        Sound.hit();
+        out.innerHTML = `<div class="res-bad">${Study.escapeHtml(rewardNote)}</div>`;
         return;
       }
       // Cycle 233: submitted — the autosaved draft has done its job.
@@ -4651,9 +4658,13 @@
       const wgAfter = Study.getWritingGuide ? Study.getWritingGuide() : null;
       const submitBtn = form.querySelector('button[type="submit"]');
       if (wgAfter && submitBtn && wgAfter.fullLeft === 0) {
-        submitBtn.innerHTML = `${ico('search')} 문법 첨삭 및 보상 받기 (감쇠 보상 +5 XP)`;
+        submitBtn.innerHTML = wgAfter.decayLeft === 0
+          ? `${ico('search')} 문법 첨삭 및 보상 받기 (오늘 보상 완료 · 첨삭만)`
+          : `${ico('search')} 문법 첨삭 및 보상 받기 (감쇠 보상 +5 XP)`;
       }
-      applyRewardFeedback(reward, `일본어 작문 ${review.overallScore}점! (+${reward.xp} XP, 스탬프 +${reward.stamps})`);
+      if (reward && (reward.xp || reward.stamps)) {
+        applyRewardFeedback(reward, `일본어 작문 ${review.overallScore}점! (+${reward.xp} XP, 스탬프 +${reward.stamps})`);
+      }
       const issuesHtml = review.reviews.map((r) => `
         <div class="tutor-diff">
           <div class="diff-orig">원문: ${Study.escapeHtml(r.original)}</div>

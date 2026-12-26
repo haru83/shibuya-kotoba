@@ -783,7 +783,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
   const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
   for (const token of ['const PARRY_FULL_REWARD_PER_DAY = 5;',
-    "'levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry'",
+    "'levelTest', 'diary', 'diaryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry'",
     'PARRY_FULL_REWARD_PER_DAY,']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: parry cap wiring missing: ${token}`);
   }
@@ -12105,6 +12105,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!seg.includes("if (state.dead || state.mode === 'title') return;"))
     fatal.push('game.js: cycle 611 dead/title feed guard missing');
   console.log('cycle 611 pet feed entry guard checked');
+}
+
+// Cycle 612: decayed writing reward must stay XP-only and capped,
+// and an exact consecutive resubmit must not pay again.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  if (!engine.includes("claimRewardSlot('diaryDecay', DIARY_DECAY_REWARD_PER_DAY)"))
+    fatal.push('study-engine.js: cycle 612 diary decay cap missing');
+  if (engine.includes('awardReward({ xp: 5, yen: 180, purified: 1 })'))
+    fatal.push('study-engine.js: cycle 612 uncapped decayed yen/purification returned');
+  if (!engine.includes('duplicate: true'))
+    fatal.push('study-engine.js: cycle 612 duplicate resubmit guard missing');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!ui.includes('(오늘 보상 완료 · 첨삭만)'))
+    fatal.push('study-ui.js: cycle 612 exhausted writing label missing');
+  console.log('cycle 612 writing decay cap guard checked');
 }
 
 if (warn.length) {

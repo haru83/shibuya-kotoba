@@ -51,6 +51,12 @@
   const LEVEL_TEST_BAND_WEIGHTS = { easy: 1, mid: 2, hard: 3 };
   const LEVEL_TEST_FULL_REWARD_PER_DAY = 1;
   const DIARY_FULL_REWARD_PER_DAY = 3;
+  // Cycle 612: decayed diary reward is XP-only and capped too.
+  // It used to pay yen + purification on every resubmit with no
+  // daily cap, so tapping submit farmed the economy (the button
+  // even promised only +5 XP). Full 3 + decayed 5, then feedback
+  // only.
+  const DIARY_DECAY_REWARD_PER_DAY = 5;
   // Cycle 31: sign quiz / purge / dungeon final boss full-reward caps per KST
   // day. Beyond the cap the activity still plays (and still teaches)
   // but pays decayed XP only, so the yen/stamp economy cannot be
@@ -2288,7 +2294,7 @@
         { kind: 'parry', label: '패링 성공', amount: '+5', note: `하루 전액 ${PARRY_FULL_REWARD_PER_DAY}회 · 감쇠 +2` },
         { kind: 'chant', label: '오의 영창 완성', amount: '+4', note: `하루 전액 ${CHANT_FULL_REWARD_PER_DAY}회 · 영창 스트립 +2` },
         { kind: 'quest', label: '퀘스트 완료 · 일일 수령', amount: '+5 · +3', note: '같은 날 반복 감쇠 시 퀘스트 +2' },
-        { kind: 'writing', label: '작문 제출', amount: '+4', note: `하루 전액 ${DIARY_FULL_REWARD_PER_DAY}회 · 감쇠 +1` },
+        { kind: 'writing', label: '작문 제출', amount: '+4', note: `하루 전액 ${DIARY_FULL_REWARD_PER_DAY}회 · 이후 없음` },
         { kind: 'mob', label: '몹 처치 · 전투 아레나', amount: '+1~2', note: `아레나 전액 하루 ${ARENA_FULL_REWARD_PER_DAY}체 +2` },
         { kind: 'offering', label: '언령 공물 봉헌', amount: `+${OFFERING.purified}`, note: `스탬프 ${OFFERING.stamps}개 또는 ¥${OFFERING.yen.toLocaleString()}` },
       ],
@@ -2456,10 +2462,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
+    for (const k of ['levelTest', 'diary', 'diaryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -8423,7 +8429,8 @@
       { kind: 'levelTest', group: '학습', label: '레벨 테스트', cap: LEVEL_TEST_FULL_REWARD_PER_DAY,
         fullReward: 'XP 25+점수×3 · 스탬프 3 · ¥1,200', decayedReward: '+5 XP' },
       { kind: 'diary', group: '학습', label: '작문 제출', cap: DIARY_FULL_REWARD_PER_DAY,
-        fullReward: 'XP 15~25 · 스탬프 2 · ¥720 · 정화 +4', decayedReward: '+5 XP · ¥180 · 정화 +1' },
+        fullReward: 'XP 15~25 · 스탬프 2 · ¥720 · 정화 +4', decayedReward: '+5 XP',
+        note: `감쇠 보상 하루 ${DIARY_DECAY_REWARD_PER_DAY}회 · 같은 문장 연속 제출은 보상 없음` },
       { kind: 'codexQuiz', group: '학습', label: '문법·관용구 도감 퀴즈', cap: CODEX_QUIZ_FULL_REWARD_PER_DAY,
         fullReward: '+10 XP · 스탬프 1 · ¥300 · 정화 +1', decayedReward: '+5 XP',
         note: '첫 완료만 보상 · 반복 완료는 보상 없음' },
@@ -9283,11 +9290,31 @@
   function saveWritingEntry(promptTitle, rawText, opts) {
     const review = reviewJapaneseText(promptTitle, rawText);
     if (!review.valid) return { review, reward: null };
+    const cleanedText = filterJapaneseOnly(rawText).trim();
+    // Cycle 612: resubmitting the exact same sentence back-to-back
+    // paid again every tap (the textarea keeps its text). The
+    // review is still returned, but nothing is stored or paid.
+    // Writing-ougi entries (skipReward) neither trigger nor count
+    // as the duplicate source, so casting with a diary sentence
+    // still works.
+    if (!(opts && opts.skipReward)) {
+      const latest = Array.isArray(profile.writings) ? profile.writings[0] : null;
+      if (latest && latest.prompt !== '文章奥義 작문'
+        && latest.original === cleanedText
+        && toDateStr(new Date(latest.createdAt)) === toDateStr(new Date())) {
+        return {
+          review,
+          reward: { xp: 0, stamps: 0, yen: 0 },
+          rewardNote: '같은 문장을 연속으로 제출했어요. 문장을 바꿔서 제출하면 보상을 받을 수 있어요.',
+          duplicate: true
+        };
+      }
+    }
     profile.completed.writings = (profile.completed.writings || 0) + 1;
     profile.writings.unshift({
       id: 'w-' + Date.now(),
       prompt: promptTitle,
-      original: filterJapaneseOnly(rawText).trim(),
+      original: cleanedText,
       improved: review.improvedText,
       score: review.overallScore,
       createdAt: new Date().toISOString()
@@ -9299,14 +9326,27 @@
     if (opts && opts.skipReward) { saveProfile(); return { review, reward: null, rewardNote: '' }; }
     const bonus = review.overallScore >= 85 ? 10 : 0;
     // Cycle 28: full diary reward DIARY_FULL_REWARD_PER_DAY times a
-    // day; beyond that writing still counts but pays decayed yen, no
-    // stamps, and no daily-quest progress (copy-paste farming guard).
+    // day. Cycle 612: the decayed reward is XP-only (like sign and
+    // chant decay) and capped at DIARY_DECAY_REWARD_PER_DAY; it
+    // used to pay yen + purification on every resubmit forever.
     const fullReward = claimRewardSlot('diary', DIARY_FULL_REWARD_PER_DAY);
-    const reward = fullReward
-      ? awardReward({ xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' })
-      : awardReward({ xp: 5, yen: 180, purified: 1 });
-    const rewardNote = fullReward ? '' : `오늘 작문 전액 보상(${DIARY_FULL_REWARD_PER_DAY}회)은 다 받았어요. 이후에는 감쇠 보상이 적용돼요.`;
-    return { review, reward, rewardNote };
+    if (fullReward) {
+      const reward = awardReward({ xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' });
+      return { review, reward, rewardNote: '' };
+    }
+    if (claimRewardSlot('diaryDecay', DIARY_DECAY_REWARD_PER_DAY)) {
+      const reward = awardReward({ xp: 5 });
+      return {
+        review, reward,
+        rewardNote: `오늘 작문 전액 보상(${DIARY_FULL_REWARD_PER_DAY}회)은 다 받았어요. 이후에는 감쇠 보상이 적용돼요.`
+      };
+    }
+    saveProfile();
+    return {
+      review,
+      reward: { xp: 0, stamps: 0, yen: 0 },
+      rewardNote: '오늘 작문 보상은 모두 받았어요. 첨삭은 계속 받을 수 있어요.'
+    };
   }
 
   // Cycle 130: writing history guide. Stored entries cap at 20 but the
@@ -9330,6 +9370,8 @@
       fullCap: DIARY_FULL_REWARD_PER_DAY,
       fullUsed: used,
       fullLeft: Math.max(0, DIARY_FULL_REWARD_PER_DAY - used),
+      decayCap: DIARY_DECAY_REWARD_PER_DAY,
+      decayLeft: Math.max(0, DIARY_DECAY_REWARD_PER_DAY - rewardSlotCount('diaryDecay')),
       entries: entries.map((w) => ({
         id: w.id, prompt: w.prompt || '', original: w.original || '',
         improved: w.improved || '', score: Number(w.score) || 0,
