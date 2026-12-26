@@ -7235,7 +7235,8 @@
             <p class="bag-detail-desc">${quizTextHtml(it.descKo)}</p>
             ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
             <div class="bag-detail-actions"><span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
-            <button type="button" class="tool-pill-btn ${short ? '' : 'active'} btn-shop-buy-pot" data-iid="${selId}" ${short ? 'disabled' : ''}>${short ? '¥ 부족' : `구매 (¥${it.price.toLocaleString()})`}</button></div>
+            <button type="button" class="tool-pill-btn ${short ? '' : 'active'} btn-shop-buy-pot" data-iid="${selId}" data-qty="1" ${short ? 'disabled' : ''}>${short ? '¥ 부족' : `1개 구매 (¥${it.price.toLocaleString()})`}</button>
+            ${!short && yenNow >= it.price * 5 ? `<button type="button" class="btn-claim-quest btn-shop-buy-pot" data-iid="${selId}" data-qty="5">5개 구매 (¥${(it.price * 5).toLocaleString()})</button>` : ''}</div>
           </div></div>`;
           contentHtml = `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="구매 슬롯">${slots}</div><div class="bag-selected-label">${Study.escapeHtml(it.nameKo)}</div></div>${detail}`;
         } else if (itemsSub === 'sell') {
@@ -7388,7 +7389,7 @@
         rpgDialogBody.querySelectorAll('.btn-shop-buy-pot').forEach((b) => {
           b.addEventListener('click', () => {
             const Rpg = window.KotobaRpg;
-            const res = Rpg.buyShopItem(b.dataset.iid, 1);
+            const res = Rpg.buyShopItem(b.dataset.iid, Math.max(1, Number(b.dataset.qty) || 1));
             if (res.ok) { Sound.reward(); toast(res.msg); }
             else { Sound.hit(); toast(res.msg); }
             if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
@@ -7420,7 +7421,8 @@
         if (ramenBtn) {
           ramenBtn.addEventListener('click', () => {
             const Rpg = window.KotobaRpg;
-            const res = Rpg.buyRamenBuff(shop.id);
+            const liveGs = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
+            const res = Rpg.buyRamenBuff(shop.id, liveGs ? { hp: liveGs.hp, maxHp: liveGs.maxHp } : undefined);
             if (res.ok) {
               // Cycle 467: meal-buff celebration queues for dialog close.
               window.dispatchEvent(new CustomEvent('kotoba:meal-buff', { detail: res.meal || {} }));

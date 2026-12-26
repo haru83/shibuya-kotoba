@@ -802,7 +802,9 @@
     if (!gate.ok) return gate;
     if (!D || !D.ITEMS[itemId] || !window.KotobaStudy) return { ok: false, msg: '구매 불가' };
     const it = D.ITEMS[itemId];
-    const n = Math.max(1, qty || 1);
+    // Cycle 585: quantity purchase (x5 in shop UI); clamp to a
+    // sane integer so fractional/huge qty can't mint items.
+    const n = Math.min(99, Math.max(1, Math.floor(Number(qty) || 1)));
     const cost = it.price * n;
     if (window.KotobaStudy.profile.yen < cost) {
       return { ok: false, msg: `¥${cost.toLocaleString()}이 필요합니다.` };
@@ -813,12 +815,28 @@
     return { ok: true, msg: `${it.nameJa}(${it.nameKo}) ×${n} 구매 완료!` };
   }
 
-  function buyRamenBuff(shopId) {
+  function buyRamenBuff(shopId, opts) {
     const gate = requireShopCategory('ramen');
     if (!gate.ok) return gate;
     if (!D || !window.KotobaStudy) return { ok: false, msg: '이용 불가' };
     const sessShopId = shopId || (gate.session && gate.session.shopId) || 'shop_ramen';
     const svc = (D.SHOP_SERVICES && D.SHOP_SERVICES[sessShopId]) || D.SHOP_SERVICES.shop_ramen;
+    // Cycle 585: at full HP, a meal whose buff is already covered
+    // (both stats >=, remaining >= duration) buys nothing -- refuse
+    // before charging, like the cycle-584 vending guard. Without
+    // HP info (legacy callers/tests) behavior is unchanged.
+    const o = opts || {};
+    if (typeof o.hp === 'number' && typeof o.maxHp === 'number' && o.maxHp > 0 && o.hp >= o.maxHp) {
+      const cur = getActiveBuff();
+      const needMs = (svc.durationSec || 300) * 1000;
+      const now = Date.now();
+      const covered = cur
+        && (cur.atkPct || 0) >= (svc.atkPct || 0) && (cur.atkExpiresAt || 0) - now >= needMs
+        && (cur.dropPct || 0) >= (svc.dropPct || 0) && (cur.dropExpiresAt || 0) - now >= needMs;
+      if (covered) {
+        return { ok: false, reason: 'meal_no_benefit', msg: 'HP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.' };
+      }
+    }
     if (window.KotobaStudy.profile.yen < svc.price) {
       return { ok: false, msg: `${svc.title || '식사'}에 ¥${svc.price.toLocaleString()}이 필요합니다.` };
     }
