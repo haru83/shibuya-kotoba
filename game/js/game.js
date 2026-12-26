@@ -7350,11 +7350,18 @@
     const claimed = !window.KotobaRpg || !window.KotobaRpg.claimRoomClear
       || window.KotobaRpg.claimRoomClear(floor, dId, roomId);
     if (!claimed) return;
+    // Cycle 622: room-clear yen/XP ignored the floor farmMult, so
+    // an exhausted floor still paid in full (chest yen decayed).
+    const farmMult = window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult
+      ? window.ShibuyaDungeon.getFarmMult() : 1;
     const rew = window.KotobaRpg && window.KotobaRpg.roomClearReward
-      ? window.KotobaRpg.roomClearReward(floor, mobCount) : { yen: 145 * mobCount, xp: 4 * mobCount };
+      ? window.KotobaRpg.roomClearReward(floor, mobCount, farmMult)
+      : { yen: Math.round(145 * mobCount * farmMult), xp: Math.round(4 * mobCount * farmMult) };
     if (Study) Study.awardReward({ xp: rew.xp, yen: rew.yen });
     spawnRoomClearVfx(mobCount, floor);
-    showToast(`방 정리 완료! +¥${rew.yen.toLocaleString()} · +${rew.xp} XP`);
+    showToast(farmMult === 0
+      ? '방 정리 완료! (오늘 이 층 보상은 다 받았어요)'
+      : `방 정리 완료! +¥${rew.yen.toLocaleString()} · +${rew.xp} XP`);
     updateHudBars();
   }
   function handleDungeonBossDefeated(def, floor) {
@@ -11850,26 +11857,37 @@
           const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
             ? window.ShibuyaDungeon.getDungeonDef(dId) : null;
           const rew = (dDef && dDef.rewards) || {};
+          const farmMult = window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult
+            ? window.ShibuyaDungeon.getFarmMult() : 1;
           const chestMult = ((window.KotobaRpgData && window.KotobaRpgData.BALANCE
-            && window.KotobaRpgData.BALANCE.CHEST_YEN_MULT) || 0.4)
-            * (window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult ? window.ShibuyaDungeon.getFarmMult() : 1);
+            && window.KotobaRpgData.BALANCE.CHEST_YEN_MULT) || 0.4) * farmMult;
           const rawChestYen = dId === 'shibuya'
             ? ((it.special ? 4500 : 1800) + floor * 250)
             : ((it.special ? (rew.specialChestBaseYen || 5000) : (rew.chestBaseYen || 2000)) + floor * (rew.chestFloorYen || 260));
           const yenBonus = Math.round(rawChestYen * chestMult);
           const mainItem = rew.chestItem || 'kotodama_stone';
           const bonusItem = rew.specialBonusItem || 'kaifuku_yaku';
-          if (Study) Study.awardReward({ xp: 25, stamps: 1, yen: yenBonus });
+          // Cycle 622: only chest yen decayed with farmMult; XP,
+          // stamp and items paid in full on an exhausted floor.
+          const scaled = window.KotobaRpg && window.KotobaRpg.scaleFloorReward
+            ? window.KotobaRpg.scaleFloorReward({ xp: 25, stamps: 1 }, farmMult)
+            : { xp: Math.round(25 * farmMult), stamps: farmMult >= 1 ? 1 : 0 };
+          const itemPlan = window.KotobaRpg && window.KotobaRpg.chestItemPlan
+            ? window.KotobaRpg.chestItemPlan(!!it.special, farmMult)
+            : { mainQty: farmMult === 0 ? 0 : it.special ? 3 : 1, bonusQty: it.special && farmMult >= 1 ? 1 : 0 };
+          if (Study) Study.awardReward({ xp: scaled.xp, stamps: scaled.stamps, yen: yenBonus });
           if (window.KotobaRpg) {
-            window.KotobaRpg.recordGather(mainItem, it.special ? 3 : 1);
+            if (itemPlan.mainQty > 0) window.KotobaRpg.recordGather(mainItem, itemPlan.mainQty);
             // Cycle 12: recovery potion only from special (boss/treasure) chests.
-            if (it.special) window.KotobaRpg.addItem(bonusItem, 1);
+            if (itemPlan.bonusQty > 0) window.KotobaRpg.addItem(bonusItem, itemPlan.bonusQty);
             if (!window.KotobaRpg.claimChest && window.KotobaRpg.noteChestOpened) window.KotobaRpg.noteChestOpened(floor, dId);
           }
           const mainMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[mainItem];
           const bonusMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[bonusItem];
           if (Sound.chestOpen) Sound.chestOpen(!!it.special); else Sound.levelUp();
-          showToast(`보물상자 개봉! +¥${yenBonus.toLocaleString()} · ${(mainMeta && mainMeta.nameJa) || '言霊石'}${it.special ? ` · ${(bonusMeta && bonusMeta.nameJa) || '回復薬'}` : ''} 획득!`);
+          showToast(farmMult === 0
+            ? '보물상자 개봉! (오늘 이 층 보상은 다 받았어요)'
+            : `보물상자 개봉! +¥${yenBonus.toLocaleString()}${itemPlan.mainQty > 0 ? ` · ${(mainMeta && mainMeta.nameJa) || '言霊石'}${itemPlan.bonusQty > 0 ? ` · ${(bonusMeta && bonusMeta.nameJa) || '回復薬'}` : ''} 획득!` : ''}`);
           window.dispatchEvent(new CustomEvent('kotoba:dungeon-reward', {
             detail: { kind: 'chest', special: !!it.special }
           }));
@@ -11908,12 +11926,17 @@
             || window.KotobaRpg.claimEventShrine(floor, dId);
           if (!claimed) { showToast('오늘 이 층의 축복은 이미 받았습니다.'); return; }
           if (window.ShibuyaDungeon && window.ShibuyaDungeon.markEventShrineUsed) window.ShibuyaDungeon.markEventShrineUsed();
+          const farmMult = window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult
+            ? window.ShibuyaDungeon.getFarmMult() : 1;
           const rew = window.KotobaRpg && window.KotobaRpg.eventShrineReward
-            ? window.KotobaRpg.eventShrineReward(floor) : { yen: 720, xp: 15, healPct: 0.3 };
+            ? window.KotobaRpg.eventShrineReward(floor, farmMult)
+            : { yen: Math.round(720 * farmMult), xp: Math.round(15 * farmMult), healPct: 0.3 };
           healPlayer(Math.round(state.maxHp * rew.healPct), 0);
           if (Study) Study.awardReward({ xp: rew.xp, yen: rew.yen });
           Sound.levelUp();
-          showToast(`언령 제단 축복! HP 회복 · +¥${rew.yen.toLocaleString()}`);
+          showToast(farmMult === 0
+            ? '언령 제단 축복! HP 회복 (오늘 이 층 보상은 다 받았어요)'
+            : `언령 제단 축복! HP 회복 · +¥${rew.yen.toLocaleString()}`);
           window.dispatchEvent(new CustomEvent('kotoba:dungeon-reward', {
             detail: { kind: 'shrine' }
           }));

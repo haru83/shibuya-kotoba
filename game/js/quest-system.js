@@ -552,6 +552,29 @@
     if (v <= 1) return 1;
     return v <= 1 + DUNGEON_FLOOR_DECAY_VISITS ? mult : 0;
   }
+  // Cycle 622: chest/shrine/room-clear are once-per-floor-per-day
+  // claims, but only chest yen obeyed the floor-revisit farmMult --
+  // chest XP/stamps/items and shrine/room yen/XP paid in full on an
+  // exhausted floor, contradicting the guide ("nothing past the
+  // cap"). Scale every currency surface by the same mult; stamps
+  // and bonus items are full-tier only, like boss repeats.
+  function scaleFloorReward(reward, mult) {
+    const m = mult == null ? 1 : Math.min(1, Math.max(0, Number(mult) || 0));
+    const r = reward || {};
+    return {
+      yen: Math.round((Number(r.yen) || 0) * m),
+      xp: Math.round((Number(r.xp) || 0) * m),
+      stamps: m >= 1 ? (Number(r.stamps) || 0) : 0,
+      mult: m,
+      tier: m >= 1 ? 'full' : m > 0 ? 'decay' : 'none'
+    };
+  }
+  function chestItemPlan(special, mult) {
+    const m = mult == null ? 1 : Math.min(1, Math.max(0, Number(mult) || 0));
+    if (m <= 0) return { mainQty: 0, bonusQty: 0 };
+    if (m < 1) return { mainQty: 1, bonusQty: 0 };
+    return { mainQty: special ? 3 : 1, bonusQty: special ? 1 : 0 };
+  }
   // Cycle 42: outskirts mobs/nodes respawn in 22/28s at fixed spots
   // with no decay, so one loop farmed full yen/XP/drops forever.
   // Per species/item: first 5 kills/gathers today pay full, repeats
@@ -628,9 +651,10 @@
   }
   // Cycle 358 (G9): dungeon event-room shrine pays once per floor per
   // day, like the chest, so exit/re-enter cannot farm the blessing.
-  function eventShrineReward(floor) {
+  function eventShrineReward(floor, mult) {
     const f = Math.max(1, Number(floor) || 1);
-    return { yen: 600 + f * 120, xp: 15, healPct: 0.3 };
+    // Heal is the blessing itself (once/day claim); yen/XP decay.
+    return { ...scaleFloorReward({ yen: 600 + f * 120, xp: 15 }, mult), healPct: 0.3 };
   }
   function isEventShrineClaimedToday(floor, dungeonId) {
     return !!farmLog().events[farmFloorKey(floor, dungeonId)];
@@ -645,10 +669,10 @@
   }
   // Cycle 360 (G9): room-clear reward pays once per room per floor
   // per day, like the chest/shrine, so exit/re-enter cannot farm it.
-  function roomClearReward(floor, mobCount) {
+  function roomClearReward(floor, mobCount, mult) {
     const f = Math.max(1, Number(floor) || 1);
     const n = Math.max(1, Number(mobCount) || 1);
-    return { yen: (120 + f * 25) * n, xp: 4 * n };
+    return scaleFloorReward({ yen: (120 + f * 25) * n, xp: 4 * n }, mult);
   }
   function claimRoomClear(floor, dungeonId, roomId) {
     const log = farmLog();
@@ -2978,6 +3002,8 @@
     getSellPrice,
     noteFloorVisit,
     farmMultForVisits,
+    scaleFloorReward,
+    chestItemPlan,
     noteOutskirtsFarm,
     claimRareFloor,
     OUTSKIRTS_FULL_PER_DAY,

@@ -22335,4 +22335,8 @@ window.KotobaLocales.en = {
 " 격파! (오늘 이 층 보상은 다 받았어요)": " defeated! (today's rewards for this floor are all claimed)",
 "요요기 공원 숲길 (마을 바깥 필드) · 종·아이템마다 하루 처음 ${forest.fullPerDay}회 전액 보상, 다음 ${forest.decayPerDay}회 ×0.4, 이후 보상 없음": "Yoyogi Park Forest Path (field outside town) · Per species/item: first ${forest.fullPerDay} a day pay full, next ${forest.decayPerDay} pay ×0.4, then nothing",
 " · 완료 ${forest.exhaustedCount}종": " · done ${forest.exhaustedCount} kinds",
+"보물상자 개봉! (오늘 이 층 보상은 다 받았어요)": "Treasure chest opened! (today's rewards for this floor are all claimed)",
+"방 정리 완료! (오늘 이 층 보상은 다 받았어요)": "Room cleared! (today's rewards for this floor are all claimed)",
+"언령 제단 축복! HP 회복 (오늘 이 층 보상은 다 받았어요)": "Kotodama shrine blessing! HP restored (today's rewards for this floor are all claimed)",
+"봉인 +35 · 보스 첫 격파 +60 (재격파 +24) · 미궁 상자 퀴즈 +25 (같은 층 재방문 감쇠)": "Seal +35 · First boss defeat +60 (repeat +24) · Dungeon chest quiz +25 (decays on same-floor revisits)",
 };

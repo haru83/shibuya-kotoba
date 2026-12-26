@@ -3956,7 +3956,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'xp: 10, stamps: 1, yen: 320, purified: 2',
     'xp: 35, stamps: 2, yen: 2000, purified: 18',
     'xp: 60, stamps: 4, yen: 6000, purified: 20',
-    'xp: 25, stamps: 1, yen: yenBonus']) {
+    'scaleFloorReward({ xp: 25, stamps: 1 }, farmMult)']) {
     if (!game.includes(lit)) {
       fatal.push(`game.js: cycle 150 XP amount drifted (${lit})`);
     }
@@ -12254,6 +12254,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if ((dun.match(/rollMobDrop\((?:m|targetMob), stats\)/g) || []).length !== 3)
     fatal.push('dungeon-system.js: cycle 621 rollMobDrop must cover 3 kill surfaces');
   console.log('cycle 621 dungeon drop decay guard checked');
+}
+
+// Cycle 622: chest/shrine/room-clear rewards scale with farmMult.
+{
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
+  for (const token of ['function scaleFloorReward(reward, mult)',
+    'function chestItemPlan(special, mult)',
+    'function eventShrineReward(floor, mult)',
+    'function roomClearReward(floor, mobCount, mult)']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 622 decay missing: ${token}`);
+  }
+  for (const token of ['roomClearReward(floor, mobCount, farmMult)',
+    'eventShrineReward(floor, farmMult)',
+    'chestItemPlan(!!it.special, farmMult)']) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 622 decay missing: ${token}`);
+  }
+  if (game.includes('awardReward({ xp: 25, stamps: 1, yen: yenBonus })'))
+    fatal.push('game.js: cycle 622 unscaled chest award remains');
+  console.log('cycle 622 chest/shrine/room decay guard checked');
 }
 
 if (warn.length) {
