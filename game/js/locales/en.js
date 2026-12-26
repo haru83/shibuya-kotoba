@@ -5170,6 +5170,7 @@ window.KotobaLocales.en = {
 "지하 미궁 ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})": "Underground Dungeon ${info.floor}F · ${info.biome.nameJa} (${info.biome.nameKo})",
 "지하 미궁 ${info.floor}층 [${info.floorTypeLabel || '전투층'}] ${info.biome.nameJa} — ${info.objective || ''}": "Underground Dungeon floor ${info.floor} [${info.floorTypeLabel || 'Combat Floor'}] ${info.biome.nameJa} — ${info.objective || ''}",
 "지하 미궁 ${obj.req}층 도달 (최고 ${obj.cur}층)": "Reach Dungeon Floor ${obj.req} (best: Floor ${obj.cur})",
+"지하 미궁 ${obj.req}층 엘리베이터 봉인 해제하기": "Break the seal on the Dungeon Floor ${obj.req} elevator",
 "지하 미궁 ${state.dungeonFloor || 1}층": "Underground Dungeon Floor ${state.dungeonFloor || 1}",
 "지하 미궁 20층": "Underground Dungeon Floor 20",
 "지하 미궁 최고 도달 층": "Highest floor reached in the Underground Dungeon",

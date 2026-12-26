@@ -625,7 +625,7 @@
       descKo: '시부야 지하 미궁에 들어가 광석에서 계단을 찾아 5층까지 돌파하고 엘리베이터를 해금하세요.',
       hintKo: '요요기 숲길 북쪽 신사 뒤편 입구로 지하 미궁에 들어갈 수 있습니다.',
       targetZone: 'dungeon',
-      objectives: [{ kind: 'floor', floor: 5 }],
+      objectives: [{ kind: 'floor', floor: 5, elevator: true }],
       rewards: { xp: 80, yen: 2000, stamps: 3, items: { kotodama_stone: 2 } }
     },
     {

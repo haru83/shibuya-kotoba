@@ -4748,6 +4748,9 @@
               }
               if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, 0, 'break', '爆発!');
               startDeath(m, 0xff6b00);
+              // Cycle 587: self-destruct as the room's last mob still
+              // clears the room (no loot/kill credit, reward pays).
+              checkRoomClear(m, callbacks);
               if (!ladder && !bossRef && mobs.every((x) => !x.alive || x.golden)) {
                 spawnLadderAt(m.x, m.z);
                 if (callbacks && callbacks.onLadderFound) callbacks.onLadderFound(currentFloor + 1);

@@ -1353,7 +1353,12 @@
     }
     if (obj.kind === 'floor') {
       const cur = state.maxFloorReached || 0;
-      return { cur: Math.min(cur, obj.floor), req: obj.floor, done: cur >= obj.floor };
+      // Cycle 587: m4 promises freeing the 5F elevator, but reaching
+      // the floor alone completed it with the seal still on. An
+      // elevator objective also requires the unlock itself.
+      const unlocked = !obj.elevator
+        || (Array.isArray(state.unlockedElevators) && state.unlockedElevators.includes(obj.floor));
+      return { cur: Math.min(cur, obj.floor), req: obj.floor, done: cur >= obj.floor && unlocked };
     }
     if (obj.kind === 'lesson') {
       const cur = Number(qState.lessons) || 0;
@@ -1436,8 +1441,10 @@
       const req = obj.count || obj.floor || 1;
       if (obj.kind === 'item') cur = Math.min(getItemCount(obj.itemId), req);
       else if (obj.kind === 'floor') cur = Math.min(state.maxFloorReached || 0, req);
+      const floorDone = obj.kind !== 'floor' || !obj.elevator
+        || (Array.isArray(state.unlockedElevators) && state.unlockedElevators.includes(obj.floor));
       const mob = obj.kind === 'kill' ? questMobDef(obj.mobId) : null;
-      return { ...obj, cur, req, done: cur >= req,
+      return { ...obj, cur, req, done: cur >= req && floorDone,
         habitatFloors: mob && Array.isArray(mob.floors) ? mob.floors.slice() : null };
     });
     const rew = def.rewards || {};
@@ -2401,6 +2408,9 @@
       return `${m ? `${m.nameJa}(${m.nameKo})` : obj.mobId} 처치 ${obj.cur}/${obj.req}`;
     }
     if (obj.kind === 'floor') {
+      if (obj.elevator && !obj.done && obj.cur >= obj.req) {
+        return `지하 미궁 ${obj.req}층 엘리베이터 봉인 해제하기`;
+      }
       return `지하 미궁 ${obj.req}층 도달 (최고 ${obj.cur}층)`;
     }
     if (obj.kind === 'lesson') {
