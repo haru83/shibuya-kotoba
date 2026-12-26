@@ -9753,7 +9753,15 @@
     }
     return null;
   }
-  function answerCodexQuiz(kind, id, correct) {
+  // Cycle 657: a wrong codex pick only disabled that option, so
+  // clicking through the remaining options (elimination) still
+  // paid the full first-completion reward (stamp + yen 300) and
+  // burned a daily full-reward slot -- the residual surface after
+  // cycle 656 decayed anime/diary retries. Full reward now needs
+  // a first-try pass via the shared lessonFullRewardDecision; an
+  // elimination pass still records completion with the small
+  // capped-out XP and does not claim a full-reward slot.
+  function answerCodexQuiz(kind, id, correct, wrongCount) {
     const quiz = getCodexQuiz(kind, id);
     if (!quiz) return null;
     recordQuizOutcome([quiz.srsWord], !!correct, 'codex', { exposure: 'assisted' });
@@ -9762,7 +9770,8 @@
     const first = markCompleted(kind, id);
     let reward = null;
     if (first) {
-      reward = claimRewardSlot('codexQuiz', CODEX_QUIZ_FULL_REWARD_PER_DAY)
+      reward = lessonFullRewardDecision(first, wrongCount)
+        && claimRewardSlot('codexQuiz', CODEX_QUIZ_FULL_REWARD_PER_DAY)
         ? awardReward({ xp: 10, stamps: 1, yen: 300, purified: 1, questType: 'QUIZ' })
         : awardReward({ xp: 5, questType: 'QUIZ' });
     }

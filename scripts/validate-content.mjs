@@ -2693,7 +2693,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const token of ['grammar: [], idioms: []',
     'grammar: sanitizeIdList(parsed.completed && parsed.completed.grammar, 1000)',
     'idioms: sanitizeIdList(parsed.completed && parsed.completed.idioms, 1000)',
-    'function getCodexQuiz(kind, id)', 'function answerCodexQuiz(kind, id, correct)',
+    'function getCodexQuiz(kind, id)', 'function answerCodexQuiz(kind, id, correct, wrongCount)',
     "recordQuizOutcome([quiz.srsWord], !!correct, 'codex', { exposure: 'assisted' })",
     'CODEX_QUIZ_FULL_REWARD_PER_DAY']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 106 codex quiz wiring missing: ${token}`);
@@ -12989,6 +12989,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('study-ui.js: cycle 656 unconditional full reward returned');
   }
   console.log('cycle 656 retry full-reward guard checked');
+}
+
+// Cycle 657: grammar/idiom codex elimination clicking must not
+// pay the full first-completion reward or burn a daily slot; the
+// wrong count survives close/reopen via a module-level map.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function answerCodexQuiz(kind, id, correct, wrongCount) {',
+    'lessonFullRewardDecision(first, wrongCount)',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 657 guard missing: ${token}`);
+  }
+  for (const token of [
+    'const codexWrongCounts = new Map();',
+    'Study.answerCodexQuiz(quiz.kind, quiz.id, correct, wrongCount)',
+    'codexWrongCounts.set(wrongKey, wrongCount + 1);',
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 657 guard missing: ${token}`);
+  }
+  console.log('cycle 657 codex elimination-reward guard checked');
 }
 
 if (warn.length) {

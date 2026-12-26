@@ -642,6 +642,10 @@
   let codexStateFilter = 'all'; // cycle 117: all/collected/seen/unseen
   let learnLevelFilter = 'all'; // cycle 159: keigo Lv / diary difficulty cohort
   let learnCodexCatFilter = 'all'; // cycle 160/162: grammar/idiom/anime + keigo/diary category
+  // Cycle 657: wrong picks per codex quiz item, kept across
+  // close/reopen and list re-renders so elimination cannot reset
+  // the count and reclaim the full first-completion reward.
+  const codexWrongCounts = new Map();
   let learnTopicFilter = 'all'; // cycle 161: vocab topic drill-down within a category
   let bookmarkTypeFilter = 'all'; // cycle 113: bookmarks tab type chips
   let codexRevealAll = false; // cycle 8: silhouette codex vs study list
@@ -4542,14 +4546,18 @@
             const idx = Number(optBtn.dataset.idx);
             const correct = idx === quiz.answerIndex;
             const fb = slot.querySelector('.codex-quiz-feedback');
-            const res = Study.answerCodexQuiz(quiz.kind, quiz.id, correct);
+            const wrongKey = `${quiz.kind}:${quiz.id}`;
+            const wrongCount = codexWrongCounts.get(wrongKey) || 0;
+            const res = Study.answerCodexQuiz(quiz.kind, quiz.id, correct, wrongCount);
             if (!correct) {
+              codexWrongCounts.set(wrongKey, wrongCount + 1);
               optBtn.disabled = true;
               optBtn.classList.add('codex-quiz-wrong');
               Sound.ui();
               if (fb) fb.innerHTML = `오답이에요. 힌트: ${quizTextHtml(quiz.hint)}`;
               return;
             }
+            codexWrongCounts.delete(wrongKey);
             slot.querySelectorAll('.codex-quiz-opt').forEach((b) => { b.disabled = true; });
             optBtn.classList.add('codex-quiz-right');
             // Cycle 474: first completion celebrates on phone
