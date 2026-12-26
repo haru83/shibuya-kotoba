@@ -673,8 +673,18 @@
     }
     const hasBuff = !!(it.buffAtkPct || it.buffDropPct);
     const hasHpBounds = typeof hp === 'number' && typeof maxHp === 'number' && maxHp > 0;
-    if (hasHpBounds && hp >= maxHp && (it.healHp || 0) > 0 && !hasBuff) {
-      return { ok: false, reason: 'hp_full', msg: 'HP가 이미 가득해요.' };
+    // Cycle 584: every heal consumable also restores SP (dash/ougi
+    // fuel), but the guard only looked at HP -- at full HP with SP
+    // drained the bag said "HP 가득" and quick potion refused, while
+    // the HUD onigiri (which checks both gauges) worked. Block only
+    // when neither gauge can benefit. SP bounds unknown (legacy
+    // callers) keeps the old HP-only behaviour.
+    const sp = opts && typeof opts.sp === 'number' ? opts.sp : null;
+    const maxSp = opts && typeof opts.maxSp === 'number' && opts.maxSp > 0 ? opts.maxSp : null;
+    const spBenefit = (it.healSp || 0) > 0 && sp !== null && maxSp !== null && sp < maxSp;
+    if (hasHpBounds && hp >= maxHp && (it.healHp || 0) > 0 && !hasBuff && !spBenefit) {
+      return { ok: false, reason: 'hp_full',
+        msg: sp !== null ? 'HP와 SP가 이미 가득해요.' : 'HP가 이미 가득해요.' };
     }
     return { ok: true, reason: 'ok', count, hasBuff };
   }
@@ -699,10 +709,12 @@
     const o = opts || {};
     const hp = typeof o.hp === 'number' ? o.hp : null;
     const maxHp = typeof o.maxHp === 'number' ? o.maxHp : null;
+    const sp = typeof o.sp === 'number' ? o.sp : null;
+    const maxSp = typeof o.maxSp === 'number' ? o.maxSp : null;
     return getInventoryList('consumable')
       .filter((it) => (it.healHp || 0) > 0 && it.count > 0)
       .map((it) => {
-        const check = canUseConsumable(it.id, hp, maxHp);
+        const check = canUseConsumable(it.id, hp, maxHp, { sp, maxSp });
         return {
           ...it,
           hasBuff: !!(it.buffAtkPct || it.buffDropPct),
@@ -712,7 +724,8 @@
       })
       .sort((a, b) => {
         const prot = questProtectedItemIds();
-        return ((prot.has(a.id) ? 1 : 0) - (prot.has(b.id) ? 1 : 0))
+        return ((a.usable ? 0 : 1) - (b.usable ? 0 : 1))
+          || ((prot.has(a.id) ? 1 : 0) - (prot.has(b.id) ? 1 : 0))
           || (a.hasBuff ? 1 : 0) - (b.hasBuff ? 1 : 0)
           || (a.price || 0) - (b.price || 0);
       });
@@ -733,6 +746,9 @@
     const healedHp = (typeof o.hp === 'number' && typeof o.maxHp === 'number' && o.maxHp > 0)
       ? Math.max(0, Math.min(o.maxHp, o.hp + healHp) - o.hp)
       : healHp;
+    const healedSp = (typeof o.sp === 'number' && typeof o.maxSp === 'number' && o.maxSp > 0)
+      ? Math.max(0, Math.min(o.maxSp, o.sp + healSp) - o.sp)
+      : healSp;
     return {
       ok: true,
       item: it,
@@ -740,8 +756,11 @@
       healHp,
       healSp,
       healedHp,
+      healedSp,
       remaining: getItemCount(itemId),
-      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.effect === 'dungeon_return' ? '지상 입구로 귀환합니다!' : ''}${it.healHp ? `HP +${it.healHp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}${buffNote}`
+      // Cycle 584: report the clamped amounts actually restored
+      // (HP +0 at full HP used to read "HP +45"), SP included.
+      msg: `${it.nameJa}(${it.nameKo}) 사용! ${it.effect === 'dungeon_return' ? '지상 입구로 귀환합니다!' : ''}${healedHp ? `HP +${healedHp}` : ''}${healedSp ? `${healedHp ? ' · ' : ''}SP +${healedSp}` : ''}${it.buffAtkPct ? ` · 공격력 +${it.buffAtkPct}%` : ''}${it.buffDropPct ? ` · 드롭률 +${it.buffDropPct}%` : ''}${buffNote}`
     };
   }
 
@@ -2542,7 +2561,7 @@
 
   // Vending drink: paid from yen, consumed on the spot (buff applied
   // here, heal amounts returned for the caller to apply to HP/SP).
-  function buyVendingDrink(itemId) {
+  function buyVendingDrink(itemId, opts) {
     const gate = requireShopCategory('vending');
     if (!gate.ok) return gate;
     const menu = (D && D.VENDING) || [];
@@ -2550,6 +2569,19 @@
     const it = D && D.ITEMS[itemId];
     const Study = window.KotobaStudy;
     if (!entry || !it || !Study) return { ok: false, msg: '구매 불가' };
+    // Cycle 584: drinks are consumed on the spot, so at full HP+SP a
+    // pure-heal drink (ocha/ramune) burned yen for zero benefit --
+    // the bag/quick-potion guards never covered the vending path.
+    // Buff drinks stay buyable for the buff.
+    const o = opts || {};
+    const hasBuff = !!(it.buffAtkPct || it.buffDropPct);
+    const hpFull = typeof o.hp === 'number' && typeof o.maxHp === 'number'
+      && o.maxHp > 0 && o.hp >= o.maxHp;
+    const spFull = typeof o.sp === 'number' && typeof o.maxSp === 'number'
+      && o.maxSp > 0 && o.sp >= o.maxSp;
+    if (!hasBuff && hpFull && spFull) {
+      return { ok: false, reason: 'hp_full', msg: 'HP와 SP가 이미 가득해요.' };
+    }
     if (Study.profile.yen < entry.price) {
       return { ok: false, msg: `¥${entry.price.toLocaleString()}이 필요합니다. (보유 ¥${Study.profile.yen.toLocaleString()})` };
     }

@@ -220,7 +220,7 @@ assert.ok(Outskirts, 'ShibuyaOutskirts should mount on window');
     'style.css must not hide entire .cozy-item-bar in outskirts/dungeon combat modes');
   assert.ok(indexHtml.includes('id="btn-item-potion"') && indexHtml.includes('id="btn-item-bag"'),
     'index.html must include quick potion and bag buttons in #cozy-item-bar');
-  assert.ok(studyUiSrc.includes('Rpg.canUseConsumable') && studyUiSrc.includes('HP 가득'),
+  assert.ok(studyUiSrc.includes('Rpg.canUseConsumable') && studyUiSrc.includes('HP·SP 가득'),
     'study-ui.js bag tab must disable healing buttons when HP is full');
 }
 

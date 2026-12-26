@@ -19203,6 +19203,8 @@ window.KotobaLocales.en = {
 "무리는 금물. 오미쿠지를 묶어두고 마음을 새롭게 다잡아 보세요.": "Avoid overdoing it. Tie the slip at the shrine and start fresh.",
 "禁物(きんもつ) = 금물 · 結ぶ(むすぶ) = 묶다": "禁物 (きんもつ) = taboo/to avoid · 結ぶ (むすぶ) = tie",
 "HP 가득": "HP Full",
+"HP·SP 가득": "HP/SP Full",
+"HP와 SP가 이미 가득해요.": "HP and SP are already full.",
 "보유 없음": "None Owned",
 "가방 열기 (회복 아이템 선택)": "Open Bag (choose recovery item)",
 "옷가게": "Clothing Shop",

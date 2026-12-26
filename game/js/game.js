@@ -11925,6 +11925,7 @@
       return;
     }
     const snackHealHp = Math.min(45, Math.max(0, state.maxHp - state.hp));
+    const snackHealSp = Math.min(60, Math.max(0, state.maxSp - state.sp));
     const snackHealedPct = state.maxHp > 0 ? snackHealHp / state.maxHp : 0;
     healPlayer(45, 60);
     petJoyTimer = 1.1;
@@ -11933,7 +11934,7 @@
     }));
     Sound.playItemVoice('onigiri', 'use', 'おにぎり、おいしい！');
     const left = Rpg.getItemCount ? Rpg.getItemCount('onigiri') : 0;
-    showToast(`주먹밥을 먹었습니다. HP +${snackHealHp} · SP +60 (남은 주먹밥 ${left}개)`);
+    showToast(`주먹밥을 먹었습니다.${snackHealHp ? ` HP +${snackHealHp}` : ''}${snackHealSp ? ` · SP +${snackHealSp}` : ''} (남은 주먹밥 ${left}개)`);
     updateHudBars();
   }
   if (btnItemSnack) {
@@ -11948,7 +11949,7 @@
     const Rpg = window.KotobaRpg;
     if (!Rpg) return [];
     if (Rpg.getFieldHealingItems) {
-      return Rpg.getFieldHealingItems({ hp: state.hp, maxHp: state.maxHp });
+      return Rpg.getFieldHealingItems({ hp: state.hp, maxHp: state.maxHp, sp: state.sp, maxSp: state.maxSp });
     }
     if (!Rpg.getInventoryList) return [];
     return Rpg.getInventoryList('consumable')
@@ -11961,7 +11962,8 @@
   }
   function useQuickPotion() {
     if (state.dead || state.mode === 'title') return;
-    if (state.hp >= state.maxHp) { showToast('HP가 이미 가득해요.'); return; }
+    // Cycle 584: SP-only top-up is a real use (see canUseConsumable).
+    if (state.hp >= state.maxHp && state.sp >= state.maxSp) { showToast('HP와 SP가 이미 가득해요.'); return; }
     if (ensureRpgThen(useQuickPotion)) return;
     const pick = pickQuickPotion();
     if (!pick) {
@@ -11969,7 +11971,7 @@
       showToast('회복 아이템이 없습니다! 약국 상점이나 자판기에서 사 두세요.');
       return;
     }
-    const res = window.KotobaRpg.useConsumable(pick.id, { hp: state.hp, maxHp: state.maxHp });
+    const res = window.KotobaRpg.useConsumable(pick.id, { hp: state.hp, maxHp: state.maxHp, sp: state.sp, maxSp: state.maxSp });
     if (!res || !res.ok) { showToast((res && res.msg) || '사용할 수 없습니다.'); return; }
     healPlayer(res.healHp || 0, res.healSp || 0);
     window.dispatchEvent(new CustomEvent('kotoba:consumable-used', {
