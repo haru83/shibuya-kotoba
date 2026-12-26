@@ -3042,6 +3042,7 @@ window.KotobaLocales.en = {
 "상자": "Chest",
 "상자 (¥1,800, 보스 상자 ¥4,500 + 층×¥250)의 40% · 같은 층 재방문 ×0.4": "40% of chest (¥1,800, boss chest ¥4,500 + floor×¥250) · revisiting same floor ×0.4",
 "상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요!": "The chest lock didn't open. Try again!",
+"오늘 이 층의 보물상자는 이미 열었습니다.": "You already opened this floor's treasure chest today.",
 "상점 대표 최고 호감도": "Highest Shop Affinity",
 "상점 메뉴 완성도 달성": "Shop Menu Completion Reached",
 "상점가": "Shopping Street",

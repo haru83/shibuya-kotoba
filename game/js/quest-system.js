@@ -574,6 +574,19 @@
     log.chests[farmFloorKey(floor, dungeonId)] = 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
   }
+  // Cycle 608: chest quiz can be queued twice (double-tap while the
+  // lazy UI loads, or a second tap while the first quiz defers
+  // behind an open dialog, cycle 604). noteChestOpened alone just
+  // re-set the flag, so the second queued success paid again.
+  // Claim atomically before paying, like claimEventShrine.
+  function claimChest(floor, dungeonId) {
+    const log = farmLog();
+    const key = farmFloorKey(floor, dungeonId);
+    if (log.chests[key]) return false;
+    log.chests[key] = 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return true;
+  }
   // Cycle 350 (G9): dungeon boss clear rewards paid in full on every
   // kill, so elevator-to-boss-floor repeat kills farmed yen/items
   // forever. First clear of the day pays full; repeats decay like
@@ -2913,6 +2926,7 @@
     OUTSKIRTS_FULL_PER_DAY,
     isChestClaimedToday,
     noteChestOpened,
+    claimChest,
     buyShopItem,
     buyRamenBuff,
     getWeapon,

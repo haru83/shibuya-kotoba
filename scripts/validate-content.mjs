@@ -12039,6 +12039,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 607 keigo quiz result preserve guard checked');
 }
 
+// Cycle 608: chest reward must go through atomic claimChest before
+// paying — a second queued chest quiz must not pay twice.
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  if (!quest.includes('function claimChest(floor, dungeonId)')) fatal.push('quest-system.js: cycle 608 claimChest missing');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const seg = game.slice(game.indexOf("if (it.kind === 'dungeon_chest')"), game.indexOf("if (it.kind === 'dungeon_event_shrine')"));
+  if (!seg.includes('claimChest(floor, dId)')) fatal.push('game.js: cycle 608 chest claim missing');
+  if (seg.indexOf('claimChest(floor, dId)') > seg.indexOf('Study.awardReward'))
+    fatal.push('game.js: cycle 608 chest pays before claiming');
+  if (!seg.includes('isChestClaimedToday(quizFloor, dId)')) fatal.push('game.js: cycle 608 stale chest guard missing');
+  console.log('cycle 608 chest claim-once guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

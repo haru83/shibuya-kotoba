@@ -11776,6 +11776,13 @@
       Sound.ui();
       const dId = it.dungeonId || state.dungeonId || 'shibuya';
       const quizFloor = state.dungeonFloor || 1;
+      // Cycle 608: a stale interact target (or a second queued quiz)
+      // must not reopen a chest already claimed today.
+      if (window.KotobaRpg && window.KotobaRpg.isChestClaimedToday
+        && window.KotobaRpg.isChestClaimedToday(quizFloor, dId)) {
+        showToast('오늘 이 층의 보물상자는 이미 열었습니다.');
+        return;
+      }
       withUI((ui) => ui.openDungeonQuizModal({
         title: it.special ? '특별 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
         icon: 'gift',
@@ -11783,8 +11790,13 @@
         isStillValid: () => state.mode === 'dungeon'
           && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === quizFloor,
         onSuccess: () => {
-          if (window.ShibuyaDungeon) window.ShibuyaDungeon.markChestOpened();
           const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
+          // Cycle 608: claim before paying — a second queued chest
+          // quiz (double-tap / deferred open) must not pay twice.
+          const claimed = !window.KotobaRpg || !window.KotobaRpg.claimChest
+            || window.KotobaRpg.claimChest(floor, dId);
+          if (!claimed) { showToast('오늘 이 층의 보물상자는 이미 열었습니다.'); return; }
+          if (window.ShibuyaDungeon) window.ShibuyaDungeon.markChestOpened();
           const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
             ? window.ShibuyaDungeon.getDungeonDef(dId) : null;
           const rew = (dDef && dDef.rewards) || {};
@@ -11802,7 +11814,7 @@
             window.KotobaRpg.recordGather(mainItem, it.special ? 3 : 1);
             // Cycle 12: recovery potion only from special (boss/treasure) chests.
             if (it.special) window.KotobaRpg.addItem(bonusItem, 1);
-            if (window.KotobaRpg.noteChestOpened) window.KotobaRpg.noteChestOpened(floor, dId);
+            if (!window.KotobaRpg.claimChest && window.KotobaRpg.noteChestOpened) window.KotobaRpg.noteChestOpened(floor, dId);
           }
           const mainMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[mainItem];
           const bonusMeta = window.KotobaRpgData && window.KotobaRpgData.ITEMS[bonusItem];
