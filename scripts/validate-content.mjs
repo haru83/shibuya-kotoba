@@ -704,7 +704,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     }
   }
   const diaryVocab = diaries.flatMap((d) => d.vocabulary || []);
-  if (senseOf(diaryVocab, '詰める', '채우다, 詰め込む') !== 'fill') {
+  if (senseOf(diaryVocab, '詰める', '채우다') !== 'fill') {
     fatal.push('diaries.json: 詰める fill senseKey missing');
   }
   // Homographs exist in data with distinct readings (identity splits
