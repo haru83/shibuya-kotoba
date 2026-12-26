@@ -607,6 +607,35 @@
     if (!o.panelOpen) return 'hold';
     return o.pinned ? 'bottom' : 'hold';
   }
+  // Cycle 636: reporting the same chat line twice (double-tap, or
+  // tapping report on every duplicate line) pushed duplicate
+  // entries into the 50-entry local report list, evicting real
+  // reports. Dedupe by message id (mid), falling back to
+  // sender+text+timestamp for legacy lines without one.
+  function mpReportKey(msg) {
+    if (!msg || typeof msg !== 'object') return '';
+    if (typeof msg.mid === 'string' && msg.mid) return 'mid:' + msg.mid;
+    return 'legacy:' + (msg.id || '') + '|' + (msg.text || '') +
+      '|' + (msg.ts || 0);
+  }
+  function mpAddReport(reports, msg, atIso) {
+    var list = Array.isArray(reports) ? reports.slice() : [];
+    var key = mpReportKey(msg);
+    if (!key) return { reports: list, added: false };
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && mpReportKey(list[i]) === key) {
+        return { reports: list, added: false };
+      }
+    }
+    list.push({
+      id: msg.id, nick: msg.nick, text: msg.text, scope: msg.scope,
+      mid: typeof msg.mid === 'string' ? msg.mid : '',
+      ts: typeof msg.ts === 'number' ? msg.ts : 0,
+      at: atIso
+    });
+    if (list.length > 50) list = list.slice(-50);
+    return { reports: list, added: true };
+  }
   var MpCore = {
     PALETTE: MP_PALETTE, hash: mpHash, colorForId: mpColorForId,
     randomNickname: mpRandomNickname, sanitizeNickname: mpSanitizeNickname,
@@ -625,7 +654,8 @@
     RESYNC_RECONNECT_MS: MP_RESYNC_RECONNECT_MS,
     now: mpNow, resyncAction: mpResyncAction,
     CHAT_PIN_PX: MP_CHAT_PIN_PX, chatIsPinned: mpChatIsPinned,
-    chatScrollAction: mpChatScrollAction
+    chatScrollAction: mpChatScrollAction,
+    reportKey: mpReportKey, addReport: mpAddReport
   };
   /*MP-CORE-END*/
 
@@ -982,7 +1012,7 @@
       blockBtn.addEventListener('click', function () { blockPeer(msg.id, msg.nick); });
       var reportBtn = el('button', 'mp-chat-act', '신고');
       reportBtn.type = 'button';
-      reportBtn.addEventListener('click', function () { reportPeer(msg); });
+      reportBtn.addEventListener('click', function () { reportPeer(msg, reportBtn); });
       line.appendChild(blockBtn);
       line.appendChild(reportBtn);
     }
@@ -1057,14 +1087,16 @@
     refreshOnlineCount();
     renderSettings();
   }
-  function reportPeer(msg) {
-    var reports = loadJsonList(REPORTS_KEY);
-    reports.push({
-      id: msg.id, nick: msg.nick, text: msg.text, scope: msg.scope,
-      at: new Date().toISOString()
-    });
-    if (reports.length > 50) reports = reports.slice(-50);
-    try { localStorage.setItem(REPORTS_KEY, JSON.stringify(reports)); } catch (e) { /* private mode */ }
+  function reportPeer(msg, btn) {
+    if (btn && btn.disabled) return;
+    var res = mpAddReport(loadJsonList(REPORTS_KEY), msg,
+      new Date().toISOString());
+    if (btn) btn.disabled = true;
+    if (!res.added) {
+      toast('이미 신고한 메시지예요.');
+      return;
+    }
+    try { localStorage.setItem(REPORTS_KEY, JSON.stringify(res.reports)); } catch (e) { /* private mode */ }
     toast('신고가 이 기기에 기록됐어요. 차단하면 이 플레이어의 아바타와 채팅이 보이지 않아요.');
   }
   function sendChatUi(rawText) {

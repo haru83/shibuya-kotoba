@@ -18652,6 +18652,7 @@ window.KotobaLocales.en = {
 "차단한 플레이어 ${count}명": "${count} blocked players",
 "${nick} 님을 차단했어요. 이 플레이어의 아바타와 채팅이 더 이상 보이지 않아요.": "Blocked ${nick}. You will no longer see this player's avatar or chat.",
 "신고가 이 기기에 기록됐어요. 차단하면 이 플레이어의 아바타와 채팅이 보이지 않아요.": "Report saved on this device. Block the player to stop seeing their avatar and chat.",
+"이미 신고한 메시지예요.": "You already reported this message.",
 "아직 접속 중이 아니에요. 연결되면 채팅할 수 있어요.": "Not connected yet. You can chat once connected.",
 "너무 빨리 보내고 있어요. 잠시만 기다려 주세요.": "You are sending messages too fast. Please wait a moment.",
 "📖 일기 공유 피드": "📖 Diary sharing feed",

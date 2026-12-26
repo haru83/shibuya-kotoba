@@ -12513,6 +12513,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 635 social action in-flight guard checked');
 }
 
+// Cycle 636: chat report dedupe -- same message reported twice
+// must not push duplicates into the 50-entry local report list.
+{
+  const mp = readFileSync(join(root, 'game/js/multiplayer.js'), 'utf8');
+  for (const token of ['function mpAddReport(', 'reportKey: mpReportKey',
+    'reportPeer(msg, reportBtn)', '이미 신고한 메시지예요.']) {
+    if (!mp.includes(token)) fatal.push(`multiplayer.js: cycle 636 guard missing: ${token}`);
+  }
+  console.log('cycle 636 report dedupe checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
