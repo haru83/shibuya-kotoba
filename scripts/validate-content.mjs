@@ -12524,6 +12524,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 636 report dedupe checked');
 }
 
+// Cycle 637: Enter-key submit in-flight guard -- board answer and
+// diary comment submit() must early-return while send is disabled,
+// since Enter bypasses the disabled button.
+{
+  const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
+  const feed = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  for (const [name, src] of [['board.js', board], ['diary-feed.js', feed]]) {
+    if (!src.includes('if (send.disabled) return;')) {
+      fatal.push(`${name}: cycle 637 guard missing: send.disabled early return`);
+    }
+  }
+  if (!board.includes('if (submit.disabled) return;')) {
+    fatal.push('board.js: cycle 637 guard missing: submit.disabled early return');
+  }
+  console.log('cycle 637 enter submit in-flight guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

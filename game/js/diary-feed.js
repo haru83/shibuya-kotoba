@@ -1378,6 +1378,10 @@
     var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
     send.type = 'button';
     function submit() {
+      // Cycle 637: Enter calls submit() directly, bypassing the
+      // disabled send button -- a double Enter (or Enter after a
+      // tap) posted the same comment twice while in flight.
+      if (send.disabled) return;
       var text = input.value;
       if (!text.trim()) return;
       send.disabled = true;

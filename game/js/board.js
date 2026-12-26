@@ -960,6 +960,7 @@
     var submit = el('button', 'btn-primary-sm board-submit', '게시판에 올리기');
     submit.type = 'button';
     submit.addEventListener('click', function () {
+      if (submit.disabled) return; // cycle 637 in-flight parity
       if (!sentence.value.trim()) { reasonToast('empty'); return; }
       submit.disabled = true;
       ensureClient().then(function (client) {
@@ -1175,6 +1176,10 @@
     var send = el('button', 'tool-pill-btn diary-comment-send', '등록');
     send.type = 'button';
     function submit() {
+      // Cycle 637: Enter calls submit() directly, bypassing the
+      // disabled send button -- a double Enter (or Enter after a
+      // tap) posted the same answer twice while in flight.
+      if (send.disabled) return;
       if (!input.value.trim()) return;
       send.disabled = true;
       ensureClient().then(function (client) {
