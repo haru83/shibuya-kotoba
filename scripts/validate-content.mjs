@@ -11985,6 +11985,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 601 anime quiz retry guard checked');
 }
 
+// Cycle 603: venue keigo close heal must go through the dailyTalk
+// gate (once per day per venue), never unconditional 30%.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const seg = game.slice(game.indexOf('getVenueKeigoLesson'), game.indexOf('openAnimeModal(q'));
+  if (!seg.includes("addNpcAffinity('venue:' + item.venue")) fatal.push('game.js: cycle 603 venue daily heal gate missing');
+  if (seg.includes('state.maxHp * 0.3')) fatal.push('game.js: cycle 603 unconditional venue heal returned');
+  console.log('cycle 603 venue talk-heal daily guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

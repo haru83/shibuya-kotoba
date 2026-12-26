@@ -8019,16 +8019,29 @@
         state.activeDlg = item;
         hudLayer.classList.add('hidden');
         Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
-        const restore = () => {
-          state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
+        // Cycle 603: venue talk heal is once per day per venue (same
+        // dailyTalk gate as NPC dialogue, cycle 20/597), not 30% on
+        // every modal close. Full HP defers instead of burning it.
+        const restore = (modalFailed) => {
+          if (!modalFailed && Study.addNpcAffinity) {
+            const aff = Study.addNpcAffinity('venue:' + item.venue, 0, {
+              dailyTalk: true, healWanted: state.hp < state.maxHp
+            });
+            if (aff && aff.healAvailable) {
+              state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * aff.healPct));
+              setTimeout(() => showToast(` · 대화 회복 HP ${Math.round(aff.healPct * 100)}%`.replace(/^ · /, ''), 4200), 350);
+            } else if (aff && aff.healDeferred) {
+              setTimeout(() => showToast(' · 대화 회복은 필요할 때 받을 수 있어요 (오늘 기회 보존)'.replace(/^ · /, ''), 4200), 350);
+            }
+          }
           state.mode = 'world';
           hudLayer.classList.remove('hidden');
           updateHudBars();
         };
         // Cycle 291: a modal render throw must not strand the player
         // in dialogue mode with the HUD hidden.
-        try { window.KotobaUI.openKeigoModal(lesson, restore, { questTown: 'shibuya' }); }
-        catch (err) { console.error('Keigo modal failed', err); restore(); }
+        try { window.KotobaUI.openKeigoModal(lesson, () => restore(false), { questTown: 'shibuya' }); }
+        catch (err) { console.error('Keigo modal failed', err); restore(true); }
         return;
       }
     }

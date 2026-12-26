@@ -41,7 +41,7 @@ for (const needle of [
   'openKeigoModal(npc.customLesson, onDone, { questTown })',
   'openKeigoModal(lesson, onDone, { questTown })',
   'openAnimeModal(quote, onDone, { questTown })',
-  "openKeigoModal(lesson, restore, { questTown: 'shibuya' })",
+  "openKeigoModal(lesson, () => restore(false), { questTown: 'shibuya' })",
   "openAnimeModal(q, restore, { questTown: 'shibuya' })",
 ]) {
   if (!game.includes(needle)) throw new Error(`game missing: ${needle}`);
