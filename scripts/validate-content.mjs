@@ -11579,6 +11579,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 548 sapporo edge peds checked');
 }
 
+// Cycle 549: Harajuku forest/takeshita/courtyard/promenade/cat-alley edge peds (39 -> 45).
+{
+  const harajuku = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  for (const token of ['ax: -23.2, az: -24', 'ax: -23.8, az: 12',
+    'ax: 5.1, az: -24', 'ax: 3.6, az: -55.2', 'ax: 8, az: 41.8',
+    'ax: 53.5, az: -16']) {
+    if (!harajuku.includes(token)) fatal.push(`harajuku-system.js: cycle 549 edge lane missing: ${token}`);
+  }
+  console.log('cycle 549 harajuku edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

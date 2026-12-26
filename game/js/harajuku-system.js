@@ -5804,7 +5804,21 @@
       { ax: -19.2, az: -24, bx: -19.2, bz: -32, outfit: 0x65a30d, hair: 0x27272a, speed: 1.08 },
       { ax: -22.6, az: -38, bx: -22.6, bz: -51.5, outfit: 0x0f766e, hair: 0x334155, speed: 1.06 },
       { ax: 52.5, az: 32, bx: 52.5, bz: 40, outfit: 0xec4899, hair: 0x1e293b, speed: 1.28 },
-      { ax: 17, az: -35.2, bx: 23, bz: -35.2, outfit: 0xf59e0b, hair: 0x451a03, speed: 1.22 }
+      { ax: 17, az: -35.2, bx: 23, bz: -35.2, outfit: 0xf59e0b, hair: 0x451a03, speed: 1.22 },
+      // Cycle 549 (G2/G3): Harajuku fewest village peds again (39 vs
+      // 41-43 elsewhere). Painted-ground audit: west forest far edge
+      // 8-9m, Takeshita north-east corner 8.1m, courtyard north-east
+      // corner 5m, south promenade south-edge gap 5-6m and Cat Street
+      // east back alley 8.7m from nearest route. Six lanes reuse the
+      // instanced pools (draw calls unchanged) and clear forest trees,
+      // Takeshita planters, the haiden box, promenade keyaki/shrubs
+      // and the Cat Street east shop row.
+      { ax: -23.2, az: -24, bx: -23.2, bz: -12, outfit: 0x0284c7, hair: 0x292524, speed: 1.1 },
+      { ax: -23.8, az: 12, bx: -23.8, bz: -4, outfit: 0xe11d48, hair: 0x1c1917, speed: 1.1 },
+      { ax: 5.1, az: -24, bx: 5.1, bz: -15, outfit: 0xf59e0b, hair: 0x3b271c, speed: 1.3 },
+      { ax: 3.6, az: -55.2, bx: 6.9, bz: -55.2, outfit: 0x14b8a6, hair: 0x1f1924, speed: 1.0 },
+      { ax: 8, az: 41.8, bx: 26, bz: 41.8, outfit: 0x818cf8, hair: 0x27272a, speed: 1.24 },
+      { ax: 53.5, az: -16, bx: 53.5, bz: 4, outfit: 0xec4899, hair: 0x1e293b, speed: 1.18 }
     ];
     const nP = routes.length; // 11
     const legMat = Toon.toonMat(0x475569);
