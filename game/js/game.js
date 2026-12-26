@@ -6887,6 +6887,21 @@
     return detail === 0 || !!armed;
   }
   /*CHOICE-CLICK-CORE-END*/
+  // Cycle 726: sequential chip picks (chant strip / ougi modal)
+  // had no repeat guard on a wrong chip: a double-tap (or second
+  // finger) on the same wrong token at the same slot counted the
+  // wrong pick twice -- chant time penalty twice, ougi pending
+  // fail + decayed reward twice -- for one unchosen mistake.
+  // Same slot+token inside the 450ms ghost window is one pick;
+  // a different token, a later slot, or a deliberate re-tap after
+  // the window still counts.
+  /*CHIP-PICK-CORE-START*/
+  function chipPickRepeatDecision(lastKey, lastAtMs, key, nowMs) {
+    if (!lastKey || lastKey !== key) return 'count';
+    return (Number(nowMs) || 0) - (Number(lastAtMs) || 0) < 450
+      ? 'ignore-repeat' : 'count';
+  }
+  /*CHIP-PICK-CORE-END*/
   // Cycle 686: two-tap confirms (save import overwrite / restore)
   // armed and confirmed on the same button with no dwell, so one
   // double-tap (or a focused-button Enter bounce after paste/drop
@@ -7857,6 +7872,8 @@
   let ougiPicked = [];
   let ougiWrongCount = 0; // cycle 661: elimination completions decay
   let ougiOpenedAt = 0; // cycle 679: chip ghost-click guard
+  let ougiChipOrder = []; // cycle 726: shuffled once per open, stable across picks
+  let ougiLastWrongKey = ''; let ougiLastWrongAt = 0; // cycle 726
   let ougiTabMode = 'chips';
 
   function unleashOugiAttack(damageScale, bannerText, ttsStr, audioUrl, opts) {
@@ -7943,7 +7960,7 @@
   const chantChoices = document.getElementById('chant-choices');
   const chantTimerEl = document.getElementById('chant-timer');
   const chantBarFill = document.getElementById('chant-bar-fill');
-  const chant = { active: false, tokens: [], picked: 0, wrongCount: 0, tts: '', timeLeft: 0, maxTime: 12.0, order: [] };
+  const chant = { active: false, tokens: [], picked: 0, wrongCount: 0, tts: '', timeLeft: 0, maxTime: 12.0, order: [], lastWrongKey: '', lastWrongAt: 0 }; // cycle 726: wrong-chip repeat guard
   state.chantActive = false;
 
   // Cycle 15 ougi recall: chant tokens are sentence pieces, not vocab
@@ -8020,8 +8037,15 @@
       if (chant.picked >= chant.tokens.length) { endChant(true); return; }
       renderChant();
     } else {
-      chant.wrongCount++; // cycle 661
-      Sound.hit(); chant.timeLeft = Math.max(0.1, chant.timeLeft - combatAssistProfile(controlsSettings.combatAssist).chantPenalty);
+      // Cycle 726: one double-tap on a wrong chip is one mistake.
+      const wrongKey = chant.picked + ':' + tk;
+      const nowMs = performance.now();
+      if (chipPickRepeatDecision(chant.lastWrongKey, chant.lastWrongAt, wrongKey, nowMs) === 'count') {
+        chant.lastWrongKey = wrongKey; chant.lastWrongAt = nowMs;
+        chant.wrongCount++; // cycle 661
+        chant.timeLeft = Math.max(0.1, chant.timeLeft - combatAssistProfile(controlsSettings.combatAssist).chantPenalty);
+      }
+      Sound.hit();
       if (btn) { btn.classList.add('wrong'); setTimeout(() => btn.classList.remove('wrong'), 300); }
     }
   }
@@ -8070,7 +8094,7 @@
     // chant reward here paid full yen 600 before the quiz (even on
     // timeout) and endChant claimed a second slot on completion.
     unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null, { reward: false });
-    chant.tokens = s.tokens.slice(); chant.picked = 0; chant.wrongCount = 0; chant.tts = s.tts;
+    chant.tokens = s.tokens.slice(); chant.picked = 0; chant.wrongCount = 0; chant.lastWrongKey = ''; chant.lastWrongAt = 0; chant.tts = s.tts; // cycle 726
     chant.order = fairShuffle(s.tokens);
     chant.maxTime = combatAssistProfile(controlsSettings.combatAssist).chantTime;
     chant.timeLeft = chant.maxTime; chant.active = true; state.chantActive = true;
@@ -8099,6 +8123,14 @@
     ougiTargetTokens = s.tokens.slice();
     ougiPicked = [];
     ougiWrongCount = 0;
+    ougiLastWrongKey = ''; ougiLastWrongAt = 0; // cycle 726
+    // Cycle 726: shuffle once per open. Re-shuffling on every pick
+    // moved every chip after each correct tap, so the second tap
+    // of a double-tap landed on a random chip and could count a
+    // wrong pick (pending fail + decayed reward) never chosen;
+    // it also made position memory useless. Stable order matches
+    // the chant strip: the picked chip disables in place.
+    ougiChipOrder = fairShuffle(ougiTargetTokens);
     ougiOpenedAt = performance.now();
     ougiMeaning.textContent = '뜻: ' + s.meaning;
     renderOugiUi(s.tts);
@@ -8141,7 +8173,8 @@
     }
 
     ougiChoicesEl.innerHTML = '';
-    const shuffled = fairShuffle(ougiTargetTokens);
+    const shuffled = ougiChipOrder.length === ougiTargetTokens.length
+      ? ougiChipOrder : fairShuffle(ougiTargetTokens); // cycle 726
     shuffled.forEach((tk) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -8167,8 +8200,14 @@
           Sound.ui();
           renderOugiUi(ttsStr);
         } else {
-          ougiWrongCount++; // cycle 661
-          if (Study && Study.notePendingQuizFail) Study.notePendingQuizFail('chant'); // cycle 666
+          // Cycle 726: one double-tap on a wrong chip is one mistake.
+          const wrongKey = ougiPicked.length + ':' + tk;
+          const nowMs = performance.now();
+          if (chipPickRepeatDecision(ougiLastWrongKey, ougiLastWrongAt, wrongKey, nowMs) === 'count') {
+            ougiLastWrongKey = wrongKey; ougiLastWrongAt = nowMs;
+            ougiWrongCount++; // cycle 661
+            if (Study && Study.notePendingQuizFail) Study.notePendingQuizFail('chant'); // cycle 666
+          }
           Sound.hit();
           showToast('어순이 다릅니다! 주어 → 목적어 → 동사 순으로 탭하세요.');
         }
@@ -16020,6 +16059,7 @@
     _choiceClickAllowed: choiceClickAllowed,
     _confirmTapAllowed: confirmTapAllowed, // cycle 686
     _hudConsumableRepeatAllowed: hudConsumableRepeatAllowed, // cycle 724
+    _chipPickRepeatDecision: chipPickRepeatDecision, // cycle 726
     registerVisibleDwellTimer,
     _jumpBufferDecision: jumpBufferDecision,
     _elevatorChoicePlan: elevatorChoicePlan,

@@ -14216,6 +14216,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 725 focus return residual guard checked');
 }
 
+// Cycle 726: sequential chip picks must not double-penalise one
+// mistake -- ougi chips keep a stable order per open (no reshuffle
+// moving chips under a double-tap) and the same slot+token wrong
+// pick inside 450ms counts once on chant strip and ougi modal.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const wiring of [
+    'function chipPickRepeatDecision(lastKey, lastAtMs, key, nowMs)',
+    'ougiChipOrder = fairShuffle(ougiTargetTokens);',
+    '? ougiChipOrder : fairShuffle(ougiTargetTokens); // cycle 726',
+    "chipPickRepeatDecision(chant.lastWrongKey, chant.lastWrongAt, wrongKey, nowMs) === 'count'",
+    "chipPickRepeatDecision(ougiLastWrongKey, ougiLastWrongAt, wrongKey, nowMs) === 'count'",
+    '_chipPickRepeatDecision: chipPickRepeatDecision, // cycle 726'])
+    if (!game.includes(wiring))
+      fatal.push(`game.js: cycle 726 wiring missing: ${wiring}`);
+  if (game.split('fairShuffle(ougiTargetTokens)').length - 1 !== 2)
+    fatal.push('game.js: cycle 726 ougi chips reshuffled outside open/fallback');
+  console.log('cycle 726 chip pick repeat guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
