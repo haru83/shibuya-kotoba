@@ -11663,6 +11663,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 565 quest lesson town checked');
 }
 
+// Cycle 566: zone entry must not keep stale quest pill / GPS banner
+// values in interiors, dungeons, villages or roads.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const start = game.indexOf('function applyZoneHud(hudPlan)');
+  const hud = start >= 0 ? game.slice(start, game.indexOf('function enterZone(id, opts)', start)) : '';
+  if (!hud.includes("state.mode !== 'world'")) fatal.push('game.js: cycle 566 gps banner world gate missing');
+  if (!hud.includes("gpsBannerCache = ''")) fatal.push('game.js: cycle 566 gps banner cache clear missing');
+  if (!hud.includes('updateQuestPill(tracked);')) fatal.push('game.js: cycle 566 pill refresh on zone entry missing');
+  if (hud.includes('if (tracked && QUEST_PILL_MODES.has(state.mode)) updateQuestPill')) {
+    fatal.push('game.js: cycle 566 stale pill gate must stay removed');
+  }
+  console.log('cycle 566 quest pill/gps stale checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

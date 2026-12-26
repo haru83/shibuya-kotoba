@@ -9231,7 +9231,15 @@
     purgeHud.classList.toggle('hidden', !hudPlan.showPurgeHud);
     purgeCrosshair.classList.toggle('hidden', !hudPlan.showPurgeCrosshair);
     if (hudPlan.hideContextBtn) btnContext.classList.add('hidden');
-    if (hudPlan.hideGpsBanner && gpsBanner) gpsBanner.classList.add('hidden');
+    // Cycle 566: the GPS banner distance is only refreshed in the
+    // Shibuya world update, but only interiors hid it on entry -- a
+    // dungeon/village/road kept showing the stale world distance and
+    // destination for the whole stay. Hide it outside the world; the
+    // waypoint itself is kept and reappears fresh on return.
+    if (gpsBanner && (hudPlan.hideGpsBanner || state.mode !== 'world')) {
+      gpsBanner.classList.add('hidden');
+      gpsBannerCache = '';
+    }
     if (hudPlan.exitIcon) btnExitMode.innerHTML = ico(hudPlan.exitIcon);
     if (hudPlan.exitTitle) {
       btnExitMode.title = hudPlan.exitTitle;
@@ -9243,11 +9251,18 @@
     if (hudPlan.questLabel != null) {
       zoneQuestLabel = hudPlan.questLabel;
       hudQuestText.textContent = hudPlan.questLabel;
-      // A tracked quest outranks the static zone label (cycle 558).
-      const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
-        ? window.KotobaRpg.getTrackedQuest() : null;
-      if (tracked && QUEST_PILL_MODES.has(state.mode)) updateQuestPill(tracked);
     }
+    // Cycle 566: refresh the pill on every zone entry, not only when
+    // a label arrives with a tracked quest. Before, entering an
+    // interior/dungeon (or a village with no tracked quest) left the
+    // previous quest progress/distance sub-line under the new zone
+    // label, and returning to the world kept it until the next tick.
+    // updateQuestPill hides the sub-line outside pill modes and
+    // restores the zone label / tracked quest inside them; a tracked
+    // quest still outranks the static zone label (cycle 558).
+    const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
+      ? window.KotobaRpg.getTrackedQuest() : null;
+    updateQuestPill(tracked);
   }
 
   function enterZone(id, opts) {

@@ -19,7 +19,7 @@ assert.ok(!game.includes("state.mode !== 'world' && state.mode !== 'outskirts') 
 assert.ok(game.includes('zoneQuestLabel = hudPlan.questLabel'), 'zone label remembered');
 assert.ok(game.includes('hudQuestText.textContent = zoneQuestLabel'),
   'zone label restored when no tracked quest');
-assert.ok(game.includes('A tracked quest outranks the static zone label'),
+assert.ok(game.includes('a tracked\n    // quest still outranks the static zone label (cycle 558)'),
   'tracked quest wins on zone entry');
 assert.ok(game.includes('keep the quest pill fresh in villages/roads'),
   'pill refreshed in village/road tick');
