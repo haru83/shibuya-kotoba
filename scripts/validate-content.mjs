@@ -12922,6 +12922,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 653 anime retry answer-moves guard checked');
 }
 
+// Cycle 654: diary and single-quiz keigo retries must move the
+// revealed answer slot, not just change the layout (651/652 left
+// the answer in place one time in four -- position recall).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'previous.indexOf(q.answer)).options;',
+    'lessonQuizIndex === previousQuizIndex',
+    'previousAnswerIndex).options.slice()',
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 654 guard missing: ${token}`);
+  }
+  console.log('cycle 654 retry answer-slot guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

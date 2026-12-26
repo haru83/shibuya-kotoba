@@ -1838,15 +1838,27 @@
       // has one; the failed attempt already revealed this answer,
       // so a repeat turned the retry into position recall. A
       // single-quiz lesson keeps its question but must not keep
-      // the exact option layout either.
+      // the exact option layout either. Cycle 654: layout-only
+      // still left the revealed answer in its slot one time in
+      // four on those 100 single-quiz lessons, so a same-question
+      // redraw goes through reshuffledOptions (cycle 653), which
+      // guarantees the answer slot moves.
       const previousOpts = lessonQuizOpts;
+      const previousQuizIndex = lessonQuizIndex;
+      const previousAnswerIndex = lessonQuiz
+        ? previousOpts.indexOf(lessonQuiz.answer) : -1;
       lessonQuizIndex = Study.pickDifferentQuizIndex
         ? Study.pickDifferentQuizIndex(lesson.quiz.length, lessonQuizIndex, Math.random())
         : (lessonQuizIndex + 1) % lesson.quiz.length;
       lessonQuiz = lesson.quiz[lessonQuizIndex];
-      lessonQuizOpts = Study.shuffledOptions
-        ? Study.shuffledOptions(lessonQuiz.options, lessonQuiz.options.indexOf(lessonQuiz.answer)).options.slice()
-        : lessonQuiz.options.slice();
+      const answerIndex = lessonQuiz.options.indexOf(lessonQuiz.answer);
+      lessonQuizOpts = (lessonQuizIndex === previousQuizIndex
+        && Study.reshuffledOptions)
+        ? Study.reshuffledOptions(lessonQuiz.options, answerIndex,
+            previousAnswerIndex).options.slice()
+        : Study.shuffledOptions
+          ? Study.shuffledOptions(lessonQuiz.options, answerIndex).options.slice()
+          : lessonQuiz.options.slice();
       if (lessonQuizOpts.length > 1
         && lessonQuizOpts.every((opt, i) => opt === previousOpts[i])) {
         const last = lessonQuizOpts.length - 1;
@@ -2289,11 +2301,21 @@
             if (!seen.has(opt)) { seen.add(opt); opts.push(opt); }
           }
         }
+        const previous = previousOpts && previousOpts[qi];
+        // Cycle 654: the cycle-651 layout guarantee still left each
+        // revealed answer in its slot one time in four (900 diary
+        // questions), so a retry reshuffles through
+        // reshuffledOptions (cycle 653), which guarantees every
+        // answer slot moves. The manual shuffle below stays as the
+        // no-helper fallback (first open has no previous layout).
+        if (previous && Study.reshuffledOptions) {
+          return Study.reshuffledOptions(opts, opts.indexOf(q.answer),
+            previous.indexOf(q.answer)).options;
+        }
         for (let i = opts.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [opts[i], opts[j]] = [opts[j], opts[i]];
         }
-        const previous = previousOpts && previousOpts[qi];
         if (previous && opts.length > 1
           && opts.every((opt, idx) => opt === previous[idx])) {
           [opts[0], opts[opts.length - 1]] = [opts[opts.length - 1], opts[0]];
