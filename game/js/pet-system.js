@@ -29,6 +29,20 @@
   let autoAtkCd = 2.8;
   let commandCd = 0;
   let feedBuffTimer = 0;
+  const FEED_BUFF_SEC = 90;
+  // Cycle 613: re-feeding only resets the timer to 90s (no stacking),
+  // so with most of the buff left and bond already maxed a snack buys
+  // almost nothing. Below this remaining time the extension is real.
+  const FEED_NO_BENEFIT_REMAINING_SEC = 60;
+  function petFeedNoBenefitDecision(remainingSec, bondLevel) {
+    const remaining = Number.isFinite(Number(remainingSec)) ? Math.max(0, Number(remainingSec)) : 0;
+    const level = Number.isFinite(Number(bondLevel)) ? Number(bondLevel) : 1;
+    return {
+      blocked: remaining >= FEED_NO_BENEFIT_REMAINING_SEC && level >= 6,
+      remainingSec: Math.ceil(remaining),
+      extensionSec: Math.max(0, Math.ceil(FEED_BUFF_SEC - remaining))
+    };
+  }
   let lunge = null; // { startX, startZ, targetX, targetZ, t, dur, hitApplied, isSpecial, onImpact }
 
   function createShuffledDeck(items) {
@@ -266,10 +280,10 @@
   }
 
   function feedPet(hooks) {
-    feedBuffTimer = 90.0;
+    feedBuffTimer = FEED_BUFF_SEC;
     const line = speakLine('feed', { duration: 4.5 });
     if (hooks && hooks.onFeed) hooks.onFeed(line);
-    return { ok: true, line, buffSec: 90 };
+    return { ok: true, line, buffSec: FEED_BUFF_SEC };
   }
 
   function talkStudy() {
@@ -376,6 +390,7 @@
     update,
     commandAttack,
     feedPet,
+    petFeedNoBenefitDecision,
     talkStudy,
     speakLine,
     hideBubble,

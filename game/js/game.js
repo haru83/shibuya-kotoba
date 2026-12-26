@@ -12346,6 +12346,18 @@
     // the RPG module (inventory) must be loaded too.
     if (ensureRpgThen(triggerPetFeed, true)) return;
     if (!window.ShibuyaPet) return;
+    // Cycle 613: don't burn a snack when the feed buff still has most
+    // of its 90s left and bond is already maxed (extension-only waste).
+    const bondInfo = Study && Study.getPetBond ? Study.getPetBond() : null;
+    const feedDecision = window.ShibuyaPet.petFeedNoBenefitDecision
+      ? window.ShibuyaPet.petFeedNoBenefitDecision(
+        window.ShibuyaPet.getState().feedBuffTimer, bondInfo ? bondInfo.level : 1)
+      : null;
+    if (feedDecision && feedDecision.blocked) {
+      Sound.hit();
+      showToast(`간식 버프가 아직 ${feedDecision.remainingSec}초 남았고 유대도 최대예요. 간식은 아껴 두세요!`);
+      return;
+    }
     const Rpg = window.KotobaRpg;
     const snack = Rpg && Rpg.consumePetSnack ? Rpg.consumePetSnack() : { ok: false };
     if (!snack.ok) {

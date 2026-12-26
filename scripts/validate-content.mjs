@@ -3548,7 +3548,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     || !studyUi.includes('Rpg.getBuffGuide')) {
     fatal.push('study-ui.js: cycle 138 buff guide rows missing from combat tab');
   }
-  if (!pet.includes('buffSec: 90') || !pet.includes('feedBuffTimer = 90.0')
+  if (!pet.includes('const FEED_BUFF_SEC = 90;') || !pet.includes('feedBuffTimer = FEED_BUFF_SEC')
     || !quest.includes('petFeed: { atkPct: 30, durationSec: 90 }')) {
     fatal.push('cycle 138 pet feed buff constants drifted (guide mirrors +30%/90s)');
   }
@@ -12121,6 +12121,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!ui.includes('(오늘 보상 완료 · 첨삭만)'))
     fatal.push('study-ui.js: cycle 612 exhausted writing label missing');
   console.log('cycle 612 writing decay cap guard checked');
+}
+
+// Cycle 613: pet re-feed with most of the buff left at max bond must
+// not consume a snack (timer reset only, no stacking/bond gain).
+{
+  const pet = readFileSync(join(root, 'game/js/pet-system.js'), 'utf8');
+  if (!pet.includes('function petFeedNoBenefitDecision(remainingSec, bondLevel)'))
+    fatal.push('pet-system.js: cycle 613 feed no-benefit decision missing');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const seg = game.slice(game.indexOf('function triggerPetFeed()'), game.indexOf('function triggerPetStudyTalk()'));
+  if (!(seg.indexOf('petFeedNoBenefitDecision') >= 0 &&
+        seg.indexOf('petFeedNoBenefitDecision') < seg.indexOf('consumePetSnack()')))
+    fatal.push('game.js: cycle 613 feed guard must precede snack consume');
+  console.log('cycle 613 pet feed no-benefit guard checked');
 }
 
 if (warn.length) {

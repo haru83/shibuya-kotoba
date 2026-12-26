@@ -1179,6 +1179,7 @@ window.KotobaLocales.en = {
 "간식 급여": "Feed a Snack",
 "간식 담당": "Snack Keeper",
 "간식 버프 중 피해 +": "Snack buff: damage taken +",
+"간식 버프가 아직 ${feedDecision.remainingSec}초 남았고 유대도 최대예요. 간식은 아껴 두세요!": "The snack buff still has ${feedDecision.remainingSec}s left and bond is maxed. Save the snack!",
 "간식 시간": "Snack Time",
 "간식 아이템 1개 소모 · 펫 공격력 +30% 90초": "Uses 1 snack item · Pet ATK +30% for 90s",
 "간식을 주면": "If you give a snack",
