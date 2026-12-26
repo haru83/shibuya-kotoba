@@ -22307,6 +22307,7 @@ window.KotobaLocales.en = {
 "영창 완성! (오늘 영창 보상은 다 받았어요)": "Chant complete! (today's chant rewards are all claimed)",
 "${ch.reply} (오늘 간판 보상은 다 받았어요.)": "${ch.reply} (today's sign rewards are all claimed.)",
 "${ch.reply} (오늘 간판 전액 보상은 다 받았어요. 감쇠 보상은 하루 5회까지 XP 5예요.)": "${ch.reply} (You've received today's full sign rewards. Decayed rewards give 5 XP up to 5 times a day.)",
+"${ch.reply} (오답 뒤 정답이라 감쇠 보상 XP 5예요. 전액 보상은 첫 시도 정답에만 지급돼요.)": "${ch.reply} (Correct after a wrong pick, so this is the decayed 5 XP reward. Full rewards are for first-try answers.)",
 "渋谷駅 [閉] 봉인 정화! (오늘 봉인 보상은 다 받았어요)": "渋谷駅 [閉] seal purified! (today's seal rewards are all claimed)",
 "시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 봉인 보상은 다 받았어요)": "Time's up! Seal ${Math.round(ratio * 100)}% destroyed (today's seal rewards are all claimed)",
 "감쇠 보상 하루 ${SIGN_DECAY_REWARD_PER_DAY}회": "Decayed reward ${SIGN_DECAY_REWARD_PER_DAY} times a day",

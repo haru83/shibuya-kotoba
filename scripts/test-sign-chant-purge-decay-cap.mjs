@@ -37,7 +37,8 @@ for (const token of ['signDecay: 0', 'chantDecay: 0', 'purgeDecay: 0',
   assert.ok(engine.includes(token), `sanitize has ${token}`);
 const game = read(join('game', 'js', 'game.js'));
 assert.equal((game.match(/claimDecayedReward\('chant'\)/g) || []).length, 2, 'ougi + chant strip claim decay');
-assert.equal((game.match(/claimDecayedReward\('sign'\)/g) || []).length, 1, 'sign claims decay');
+assert.ok(game.includes('Study.claimDialogueQuizReward(payload.kind, dlgWrongCount)'), 'sign claims decay via dialogue helper (cycle 658)');
+assert.ok(engine.includes("const decay = claimDecayedReward('sign');"), 'dialogue helper claims sign decay');
 assert.equal((game.match(/claimDecayedReward\('purge'\)/g) || []).length, 2, 'purge complete + partial claim decay');
 assert.ok(!game.includes(": Study.awardReward({ xp: 5 })"), 'uncapped decay +5 gone');
 assert.ok(game.includes('오늘 간판 보상은 다 받았어요'), 'sign exhausted copy');

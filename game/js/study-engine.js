@@ -8537,6 +8537,23 @@
     }
     return { tier: 'none', reward: { xp: 0 } };
   }
+  // Cycle 658: dialogue (sign/NPC) quiz payoff. Wrong picks did not
+  // disable choices, so elimination clicking paid the full sign
+  // reward (yen 1000 + stamp) and burned a daily full slot. A pass
+  // after any wrong pick now claims only the decayed tier and keeps
+  // the full slot for an honest first-try answer. Non-billboard
+  // dialogue (onboarding NPC) keeps its slot-free full reward only
+  // on a first-try pass.
+  function claimDialogueQuizReward(kind, wrongCount) {
+    const fullReward = { xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' };
+    if (!(Number(wrongCount) > 0)) {
+      if (kind !== 'billboard' || claimRewardSlot('sign', SIGN_FULL_REWARD_PER_DAY)) {
+        return { tier: 'full', reward: fullReward };
+      }
+    }
+    const decay = claimDecayedReward('sign');
+    return { tier: decay.tier, reward: decay.reward, eliminated: Number(wrongCount) > 0 };
+  }
   // Cycle 623: poodle lucky-yen payoff decision. Pays the skill
   // bonus while today's hit slots remain, then nothing.
   function claimPetLuckyYen(bonusYen) {
@@ -9979,6 +9996,7 @@
     claimParryReward,
     claimLessonRepeatReward,
     claimDecayedReward,
+    claimDialogueQuizReward,
     claimPetLuckyYen,
     PET_LUCKY_YEN_HITS_PER_DAY,
     LESSON_DECAY_REWARD_PER_DAY,

@@ -8206,6 +8206,7 @@
     }
     const sharedChoiceSub = dlgChoiceList.length > 1
       && dlgChoiceList.every((ch) => ch.kr === dlgChoiceList[0].kr);
+    let dlgWrongCount = 0;
     dlgChoiceList.forEach((ch) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -8229,20 +8230,21 @@
             Study.profile.completed.signs = (Study.profile.completed.signs || 0) + 1;
             // Cycle 31: sign-quiz full reward capped per day; beyond
             // it only token XP, no yen/stamps, no QUIZ quest progress.
-            const signFull = payload.kind !== 'billboard' || !Study.claimRewardSlot
-              || Study.claimRewardSlot('sign', Study.SIGN_FULL_REWARD_PER_DAY || 5);
-            const signDecay = signFull || !Study.claimDecayedReward
-              ? null : Study.claimDecayedReward('sign');
-            const r = signFull
-              ? Study.awardReward({ xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' })
-              : Study.awardReward({ xp: signDecay ? signDecay.reward.xp : 5 });
+            // Cycle 658: a pass after wrong picks (elimination) only
+            // claims the decayed tier and keeps the full slot.
+            const signPlan = Study.claimDialogueQuizReward
+              ? Study.claimDialogueQuizReward(payload.kind, dlgWrongCount)
+              : { tier: 'full', reward: { xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' } };
+            const r = Study.awardReward(signPlan.reward);
             dlgModal.classList.add('hidden');
             hudLayer.classList.remove('hidden');
             state.mode = 'world';
-            handleStudyReward(r, signFull ? ch.reply
-              : signDecay && signDecay.tier === 'none'
+            handleStudyReward(r, signPlan.tier === 'full' ? ch.reply
+              : signPlan.tier === 'none'
                 ? `${ch.reply} (오늘 간판 보상은 다 받았어요.)`
-                : `${ch.reply} (오늘 간판 전액 보상은 다 받았어요. 감쇠 보상은 하루 5회까지 XP 5예요.)`);
+                : signPlan.eliminated
+                  ? `${ch.reply} (오답 뒤 정답이라 감쇠 보상 XP 5예요. 전액 보상은 첫 시도 정답에만 지급돼요.)`
+                  : `${ch.reply} (오늘 간판 전액 보상은 다 받았어요. 감쇠 보상은 하루 5회까지 XP 5예요.)`);
             if (payload.onboardingNpc) advanceOnboarding('talk');
           } else {
             state.yen += 1000;
@@ -8255,6 +8257,9 @@
           }
         } else {
           Sound.hit();
+          dlgWrongCount += 1;
+          b.disabled = true;
+          b.classList.add('wrong');
           // Cycle 32: first wrong pick is the signal (lapse / register
           // + activate / weakness log); repeat wrong clicks in the
           // same dialogue do not re-record.

@@ -12171,7 +12171,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
   if ((game.match(/claimDecayedReward\('chant'\)/g) || []).length !== 2)
     fatal.push('game.js: cycle 616 chant surfaces must claim decay x2');
-  if ((game.match(/claimDecayedReward\('sign'\)/g) || []).length !== 1)
+  // Cycle 658: sign decay is claimed inside claimDialogueQuizReward.
+  if (!game.includes('Study.claimDialogueQuizReward(payload.kind, dlgWrongCount)')
+    || !engine.includes("const decay = claimDecayedReward('sign');"))
     fatal.push('game.js: cycle 616 sign surface must claim decay');
   if ((game.match(/claimDecayedReward\('purge'\)/g) || []).length !== 2)
     fatal.push('game.js: cycle 616 purge surfaces must claim decay x2');
@@ -13011,6 +13013,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 657 guard missing: ${token}`);
   }
   console.log('cycle 657 codex elimination-reward guard checked');
+}
+
+// Cycle 658: dialogue (sign/NPC) elimination clicking must not pay
+// the full sign reward or burn a daily full slot; wrong choices
+// disable and count toward the decayed tier.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function claimDialogueQuizReward(kind, wrongCount) {',
+    "if (!(Number(wrongCount) > 0)) {",
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 658 guard missing: ${token}`);
+  }
+  for (const token of [
+    'let dlgWrongCount = 0;',
+    'dlgWrongCount += 1;',
+    'Study.claimDialogueQuizReward(payload.kind, dlgWrongCount)',
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 658 guard missing: ${token}`);
+  }
+  console.log('cycle 658 dialogue elimination-reward guard checked');
 }
 
 if (warn.length) {
