@@ -6722,6 +6722,11 @@
   function bindNpcQuestActions(rerender) {
     const Rpg = window.KotobaRpg;
     if (!Rpg || !rpgDialogBody) return;
+    const refreshMarkers = () => {
+      if (window.ShibuyaInteriors && window.ShibuyaInteriors.refreshIndoorCompletion) {
+        window.ShibuyaInteriors.refreshIndoorCompletion(Study);
+      }
+    };
     const playIntro = (q, after) => playStoryScene({
       title: q.title, lines: q.story.intro, choice: q.story.choice,
       onChoice: (tone, opt) => recordStoryChoice(q.id, tone, opt),
@@ -6734,6 +6739,7 @@
           const res = Rpg.acceptQuest(b.dataset.qid);
           if (res.ok) Sound.reward(); else Sound.hit();
           toast(res.msg);
+          refreshMarkers();
           rerender();
         };
         if (q && q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))) playIntro(q, doAccept);
@@ -6756,6 +6762,7 @@
           applyRewardFeedback(res.studyReward,
             res.msg + (res.nextMain
               ? ` · 다음 메인: ${res.nextMain.title} — ${res.nextMain.giverName}에게 가서 이야기해 보세요` : ''));
+          refreshMarkers();
           rerender();
         };
         if (q && q.story && q.story.ending) playEndingScene(q, res.storyTone || 'plain', after);
@@ -6766,6 +6773,32 @@
         } else after();
       });
     });
+  }
+
+  // Cycle 561 (play audit P0-3): tapping the !/? giver NPC opens the
+  // quest talk directly instead of the lesson. Board/display keep the
+  // same panel at their top; this is the focused Animal Crossing talk.
+  function openNpcQuestModal(shop) {
+    if (!rpgDialog || !shop || !Study) return;
+    if (!window.KotobaRpg || !window.KotobaRpgData) {
+      if (window.KotobaLazy) {
+        toast('불러오는 중…');
+        window.KotobaLazy.load('rpg')
+          .then(() => openNpcQuestModal(shop))
+          .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
+      }
+      return;
+    }
+    setRpgDialogTitle(shop.nameKo || '상점');
+    if (Study.closeShopSession) Study.closeShopSession();
+    function render() {
+      const html = npcQuestHtml(shop);
+      rpgDialogBody.innerHTML = html
+        || `<div class="quest-empty-row">이야기는 여기까지예요.</div>`;
+      bindNpcQuestActions(render);
+    }
+    render();
+    if (!rpgDialog.open) rpgDialog.showModal();
   }
 
   function openShopBoardModal(shop) {
@@ -7589,6 +7622,7 @@
     openVendingModal,
     openShopBoardModal,
     openShopDisplayModal,
+    openNpcQuestModal,
     openDungeonQuizModal,
     _quizOptionClickAllowed: quizOptionClickAllowed
   };

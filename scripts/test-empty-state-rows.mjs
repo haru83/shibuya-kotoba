@@ -17,7 +17,8 @@ assert.ok(!ui.includes('<div class="phone-card">${ico('), 'no icon empty cards')
 // Cycle 522 added 13 more pill empties (deck/costume/bag/forge/
 // forest/dungeon/mobdex/achievements/shop).
 // Cycle 557 added the hero-wardrobe loading placeholder row.
-assert.equal((ui.match(/quest-empty-row/g) || []).length, 25, 'empty/loading rows');
+// Cycle 561 added the quest-talk finished row.
+assert.equal((ui.match(/quest-empty-row/g) || []).length, 26, 'empty/loading rows');
 assert.ok(ui.includes('학습 자료를 불러오는 중…'), 'loading text kept');
 assert.ok(ui.includes('북마크한 항목이 아직 없습니다'), 'bookmark text kept');
 console.log('test-empty-state-rows: PASS');

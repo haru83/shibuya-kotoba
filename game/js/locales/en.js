@@ -22164,4 +22164,8 @@ window.KotobaLocales.en = {
 "목표 달성! [${q.title}] — ${q.giverName || '의뢰인'}에게 가서 보고하세요": "Goal complete! [${q.title}] — go report to ${q.giverName || 'the quest giver'}",
 "[보고 가능!] ${tracked.title}": "[Ready to report!] ${tracked.title}",
 "${Study.escapeHtml(q.giverName || '의뢰인')}에게 보고 · 눌러서 안내": "Report to ${Study.escapeHtml(q.giverName || 'the quest giver')} · tap for guidance",
+"이야기는 여기까지예요.": "That's all for now.",
+"${nearest.name} · ${qt.ready ? '보고하기' : '의뢰 대화'}": "${nearest.name} · ${qt.ready ? 'Report' : 'Quest talk'}",
+"보고하기": "Report",
+"의뢰 대화": "Quest talk",
 };

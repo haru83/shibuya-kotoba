@@ -11104,6 +11104,23 @@
     return { ok: false, dist, radius, name, x, z, waypoint };
   }
 
+  // Cycle 561: a !/? marker promises quest talk. If this shop's giver
+  // has a ready/new request, talking to the indoor NPC opens that talk
+  // first; with no pending request the NPC keeps its lesson.
+  function questTalkFor(it) {
+    if (!it || state.mode !== 'interior' || !state.activeShop) return null;
+    if (!it.shopId || it.shopId !== state.activeShop.id) return null;
+    const Rpg = window.KotobaRpg;
+    if (!Rpg || !Rpg.getNpcQuests) return null;
+    try {
+      const nq = Rpg.getNpcQuests(it.shopId);
+      if (nq && (nq.ready.length || nq.available.length)) {
+        return { shop: state.activeShop, ready: nq.ready.length > 0 };
+      }
+    } catch (e) { /* quest talk is an entry point, never a blocker */ }
+    return null;
+  }
+
   function triggerInteract(it) {
     if (!it) return;
     const gate = interactGate(it, state.mode, state.player.x, state.player.z);
@@ -11247,6 +11264,12 @@
     }
     if (it.kind === 'shop_door' && it.shop) {
       enterShop(it.shop);
+      return;
+    }
+    if (it.shopId && it.kind !== 'village_shop_owner' && questTalkFor(it)) {
+      Sound.ui();
+      const shop = state.activeShop;
+      withUI((ui) => { if (ui.openNpcQuestModal) ui.openNpcQuestModal(shop); });
       return;
     }
     if (it.kind === 'village_shop_owner') {
@@ -14320,10 +14343,14 @@
       setCtxLabel(`${ico('door')} 나가기`, state.shopReturn ? '마을 거리로' : '시부야 거리로', true);
     } else if (nearest.kind === 'village_shop_owner') {
       btnContext.classList.remove('hidden');
-      setCtxLabel('買い物', `${nearest.name} · 상점 카운터 열기`);
+      const qt = questTalkFor(nearest);
+      setCtxLabel(qt ? (qt.ready ? '報告' : '依頼') : '買い物',
+        qt ? `${nearest.name} · ${qt.ready ? '보고하기' : '의뢰 대화'}` : `${nearest.name} · 상점 카운터 열기`);
     } else if (nearest.refId) {
       btnContext.classList.remove('hidden');
-      setCtxLabel(nearest.completed ? '再会話' : '会話', `${nearest.name} (${nearest.title.slice(0, 10)})`);
+      const qt = questTalkFor(nearest);
+      if (qt) setCtxLabel(qt.ready ? '報告' : '依頼', `${nearest.name} · ${qt.ready ? '보고하기' : '의뢰 대화'}`);
+      else setCtxLabel(nearest.completed ? '再会話' : '会話', `${nearest.name} (${nearest.title.slice(0, 10)})`);
     } else {
       btnContext.classList.remove('hidden');
       setCtxLabel(nearest.jpLabel, nearest.subLabel);

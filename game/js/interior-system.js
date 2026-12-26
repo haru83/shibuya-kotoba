@@ -1943,17 +1943,11 @@
       // Cycle 555 (play audit): quest marker on the giver NPC label so
       // the accept/report entry point is visible in Shibuya shops too
       // (? = report ready, ! = new request; talk via board/display).
-      let questMark = '';
-      try {
-        const nq = window.KotobaRpg && window.KotobaRpg.getNpcQuests
-          ? window.KotobaRpg.getNpcQuests(shop.id) : null;
-        if (nq && nq.ready.length) questMark = '<span class="nb-quest ready">?</span>';
-        else if (nq && nq.available.length) questMark = '<span class="nb-quest">!</span>';
-      } catch (e) { /* quest marker is decorative */ }
+      const questMark = questMarkHtml(shop.id);
       labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>${questMark}`;
       indoorLabelLayer.appendChild(labelEl);
 
-      const entry = { ...cfg, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, phase: idx * 0.8, model, labelEl };
+      const entry = { ...cfg, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, questMark, phase: idx * 0.8, model, labelEl };
       labelEl.addEventListener('pointerdown', (e) => {
         e.stopPropagation(); e.preventDefault();
         if (window.KotobaGame && window.KotobaGame.triggerInteract) {
@@ -2021,6 +2015,18 @@
     return { x, z };
   }
 
+  // Cycle 561: live !/? marker so accepting/reporting in the talk
+  // window updates the NPC label without re-entering the shop.
+  function questMarkHtml(shopId) {
+    try {
+      const nq = window.KotobaRpg && window.KotobaRpg.getNpcQuests
+        ? window.KotobaRpg.getNpcQuests(shopId) : null;
+      if (nq && nq.ready.length) return '<span class="nb-quest ready">?</span>';
+      if (nq && nq.available.length) return '<span class="nb-quest">!</span>';
+    } catch (e) { /* quest marker is decorative */ }
+    return '';
+  }
+
   function refreshIndoorCompletion(study) {
     for (const n of indoorNpcs) {
       const done = study && study.profile && study.profile.completed && (
@@ -2028,14 +2034,16 @@
           ? (study.profile.completed.keigo || []).includes(n.refId)
           : (study.profile.completed.quotes || []).includes(n.refId)
       );
-      if (done !== n.completed) {
+      const mark = questMarkHtml(n.shopId);
+      if (done !== n.completed || mark !== (n.questMark || '')) {
         n.completed = done;
+        n.questMark = mark;
         const col = done ? 0x40c057 : (n.type === 'anime' ? 0xd96c75 : 0xffb703);
         n.model.ringMat.color.setHex(col);
         n.model.gemMat.color.setHex(col);
         n.labelEl.classList.toggle('done', done);
         const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
-        n.labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (n.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${n.name}</span><span class="nb-title">${n.title}</span>`;
+        n.labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (n.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${n.name}</span><span class="nb-title">${n.title}</span>${mark}`;
       }
     }
   }
