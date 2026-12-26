@@ -108,8 +108,8 @@
     },
     shop_dojo: {
       board: [-2.6, -4.6, '道場案内', '도장 안내판'], display: [2.6, -4.6],
-      seat: [-5.2, 0.2, Math.PI, '독서 의자에 앉기', 1],
-      colliders: [[0, -6.2, 14.6, 0.65], [-5.2, -1.2, 2.2, 1.3], [5.2, -1.2, 2.2, 1.3], [0, 1.8, 2.2, 1.3]],
+      seat: [-6.8, 0.4, Math.PI, '독서 의자에 앉기', 1],
+      colliders: [[0, -6.2, 14.6, 0.65], [-5.2, -1.2, 2.2, 1.3], [5.2, -1.2, 2.2, 1.3], [2.8, 1.6, 2.2, 1.3]],
       word: { word: '漫画', reading: 'まんが', meaning: '만화', exampleJa: '好きな漫画を読みました。', exampleKo: '좋아하는 만화를 읽었습니다.' }
     }
   };
@@ -172,7 +172,7 @@
   }
   function villageGuestsFor(shop) {
     return [
-      { ix: -4.6, iz: 1.8, iyaw: 0.5, pose: 'stand', outfit: 0x4dabf7, hat: 'none' },
+      { ix: -3.6, iz: 2.8, iyaw: 0.5, pose: 'stand', outfit: 0x4dabf7, hat: 'none' }, // cycle 709: clear of village seat
       { ix: 4.8, iz: 2.6, iyaw: -0.6, pose: 'stand', outfit: 0xff8fab, hat: 'beret' }
     ];
   }
@@ -362,14 +362,14 @@
     shop_clinic: [
       { ix: -6.2, iz: 2.8, iyaw: 0.6, pose: 'sit', outfit: 0x90e0ef, hat: 'none' },
       { ix: 6.2, iz: 2.8, iyaw: -0.6, pose: 'sit', outfit: 0xffb4a2, hat: 'beret' },
-      { ix: 6.2, iz: -0.6, iyaw: -1.2, pose: 'stand', outfit: 0xb7e4c7, hat: 'cap' }
+      { ix: 6.8, iz: -1.8, iyaw: -1.2, pose: 'stand', outfit: 0xb7e4c7, hat: 'cap' } // cycle 709: clear of clinic guest column
     ],
     shop_bank: [
       { ix: 6.2, iz: 2.8, iyaw: -0.6, pose: 'stand', outfit: 0x4361ee, hat: 'glasses' },
       { ix: -6.2, iz: -0.6, iyaw: 1.2, pose: 'sit', outfit: 0xf4a261, hat: 'none' }
     ],
     shop_pharmacy: [
-      { ix: -6.2, iz: -0.6, iyaw: 1.2, pose: 'stand', outfit: 0x2a9d8f, hat: 'none' },
+      { ix: -6.4, iz: 2.6, iyaw: 1.2, pose: 'stand', outfit: 0x2a9d8f, hat: 'none' }, // cycle 709: clear of pharmacy lesson NPC
       { ix: 6.2, iz: 2.8, iyaw: -0.6, pose: 'sit', outfit: 0xe76f51, hat: 'beret' }
     ],
     shop_station: [
@@ -377,10 +377,10 @@
       { ix: -6.2, iz: -0.6, iyaw: 1.2, pose: 'sit', outfit: 0x4cc9f0, hat: 'none' }
     ],
     shop_ramen: [
-      { ix: -3.4, iz: 4.6, iyaw: 0.3, pose: 'stand', outfit: 0xe63946, hat: 'cap' }
+      { ix: -5.6, iz: 4.4, iyaw: 0.3, pose: 'stand', outfit: 0xe63946, hat: 'cap' } // cycle 709: clear of ramen seated column
     ],
     shop_seibu: [
-      { ix: 6.2, iz: -0.6, iyaw: -1.2, pose: 'stand', outfit: 0xf72585, hat: 'beret' }
+      { ix: 6.8, iz: 0.8, iyaw: -1.2, pose: 'stand', outfit: 0xf72585, hat: 'beret' } // cycle 709: clear of seibu lesson NPC
     ],
     shop_bic: [
       { ix: -3.4, iz: 4.6, iyaw: 0.3, pose: 'stand', outfit: 0x3a86ff, hat: 'glasses' }
@@ -1336,8 +1336,8 @@
         group.add(bot);
       }
       if (Assets) {
-        Assets.mount('prop_salon_chair', group, { x: -5.8, y: 0, z: -0.4, rotY: Math.PI / 2, scale: 1.05 });
-        Assets.mount('prop_salon_chair', group, { x: 5.8, y: 0, z: -0.4, rotY: -Math.PI / 2, scale: 1.05 });
+        Assets.mount('prop_salon_chair', group, { x: -6.6, y: 0, z: -0.4, rotY: Math.PI / 2, scale: 1.05 }); // cycle 709
+        Assets.mount('prop_salon_chair', group, { x: 6.6, y: 0, z: -0.4, rotY: -Math.PI / 2, scale: 1.05 }); // cycle 709
         Assets.mount('prop_salon_chair', group, { x: -5.8, y: 0, z: 2.6, rotY: Math.PI / 2, scale: 1.05 });
         Assets.mount('prop_salon_barberpole', group, { x: 7.2, y: 0, z: -5.4, scale: 1.05, spinY: 2.2 });
       }
@@ -1519,10 +1519,10 @@
         });
       }
       if (Assets) {
-        Assets.mount('prop_fashion_mannequin', group, { x: -5.2, y: 0, z: -1.4, rotY: 0.5, scale: 1.12 });
-        Assets.mount('prop_fashion_mannequin', group, { x: 5.2, y: 0, z: -1.4, rotY: -0.5, scale: 1.12 });
-        Assets.mount('prop_fashion_mannequin', group, { x: -5.0, y: 0, z: 2.4, rotY: 0.35, scale: 1.12 });
-        Assets.mount('prop_fashion_mannequin', group, { x: 5.0, y: 0, z: 2.4, rotY: -0.35, scale: 1.12 });
+        Assets.mount('prop_fashion_mannequin', group, { x: -6.6, y: 0, z: -1.6, rotY: 0.5, scale: 1.12 }); // cycle 709
+        Assets.mount('prop_fashion_mannequin', group, { x: 6.6, y: 0, z: -1.6, rotY: -0.5, scale: 1.12 }); // cycle 709
+        Assets.mount('prop_fashion_mannequin', group, { x: -6.4, y: 0, z: 2.6, rotY: 0.35, scale: 1.12 }); // cycle 709
+        Assets.mount('prop_fashion_mannequin', group, { x: 6.4, y: 0, z: 2.6, rotY: -0.35, scale: 1.12 }); // cycle 709
       }
       group.add(buildPottedPlant(-7.4, -5.4, 1.15), buildPottedPlant(7.4, -5.4, 1.15));
     } else if (sid === 'shop_seibu') {
@@ -1747,13 +1747,13 @@
       const dojoTex = makeBoardTexture('📚 言霊道場・漫画喫茶', ['名作マンガ 50,000冊', '名台詞マスター道場', 'フリードリンク付'], '#2e1065', '#fbbf24', '#fde047', '#f5f3ff');
       leftW.add(makeWallArtPanel(dojoTex, 3.0, 1.85, -8.72, 2.9, 0.2, Math.PI / 2));
       rightW.add(makeWallArtPanel(dojoTex, 3.0, 1.85, 8.72, 2.9, 0.2, -Math.PI / 2));
-      for (const [tx, tz] of [[-5.2, -1.2], [5.2, -1.2], [0, 1.8]]) {
+      for (const [tx, tz] of [[-5.2, -1.2], [5.2, -1.2], [2.8, 1.6]]) { // cycle 709: center table follows pilot NPC
         const tbl = Toon.makeOutlinedMesh(new THREE.BoxGeometry(2.2, 0.55, 1.3), 0xb07d52, {}, 1.04);
         tbl.position.set(tx, 0.28, tz);
         group.add(tbl);
       }
       if (Assets) {
-        Assets.mount('prop_dojo_books', group, { x: 0, y: 0.56, z: 1.8, scale: 0.85 });
+        Assets.mount('prop_dojo_books', group, { x: 2.8, y: 0.56, z: 1.6, scale: 0.85 }); // cycle 709
       }
       group.add(buildPottedPlant(-7.4, 4.4, 1.15), buildPottedPlant(7.4, 4.4, 1.15));
     }

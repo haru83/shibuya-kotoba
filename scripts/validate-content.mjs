@@ -13853,6 +13853,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 708 keigo/diary reading corrections checked');
 }
 
+// Cycle 709 (user feedback): dojo NPCs read as overlapped in three
+// aligned columns; full interior audit respread dojo + bic/station/
+// hikarie NPCs, guests, 109 mannequins and salon chairs. The
+// pairwise/anchor/collider audit lives in test-indoor-npc-overlap.
+{
+  const interior = readFileSync(join(root, 'game', 'js', 'interior-system.js'), 'utf8');
+  for (const token of ['[2.8, 1.6, 2.2, 1.3]',
+    "prop_fashion_mannequin', group, { x: -6.6, y: 0, z: -1.6",
+    "prop_salon_chair', group, { x: -6.6, y: 0, z: -0.4",
+    'ix: -3.6, iz: 2.8'])
+    if (!interior.includes(token))
+      fatal.push(`interior-system.js: cycle 709 guard missing: ${token}`);
+  const dojo = npcs.filter((n) => n.shopId === 'shop_dojo');
+  for (let i = 0; i < dojo.length; i++) {
+    for (let j = i + 1; j < dojo.length; j++) {
+      const d = Math.hypot(dojo[i].ix - dojo[j].ix, dojo[i].iz - dojo[j].iz);
+      if (d < 3.4) fatal.push(`shop_dojo: cycle 709 NPC spacing ${dojo[i].id} vs ${dojo[j].id} ${d.toFixed(2)}m`);
+    }
+  }
+  console.log('cycle 709 indoor NPC overlap checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
