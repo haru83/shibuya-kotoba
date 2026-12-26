@@ -22230,4 +22230,5 @@ window.KotobaLocales.en = {
 "진행 중 · 추적 중": "In progress · Tracking",
 "추적 중으로 표시했어요. 거리로 나가면 GPS 안내가 시작돼요: ${q.hintKo || q.descKo}": "Now tracking. GPS guidance starts once you head back outside: ${q.hintKo || q.descKo}",
 "즉시 완료 가능": "Instant complete",
+"목표 가게": "Target shop",
 };

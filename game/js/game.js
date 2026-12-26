@@ -2508,10 +2508,36 @@
       parts.push(shown.map((p) => (Rpg && Rpg.formatObjectiveHtml
         ? Rpg.formatObjectiveHtml(p, ruby) : `${p.cur}/${p.req}`)).join(' · '));
     }
-    const dest = state.mode === 'world' ? resolveQuestWaypoint(tracked) : null;
+    // Cycle 581: village quests resolve in their own town -- the
+    // giver/target shop door there -- so the pill shows distance +
+    // a camera-relative direction arrow where the quest is played,
+    // not only in Shibuya. Wrong town: name the town instead.
+    let dest = state.mode === 'world' ? resolveQuestWaypoint(tracked) : null;
+    if (!dest && tracked.town) {
+      if (state.mode === tracked.town) {
+        const shopId = tracked.ready ? tracked.giverShopId : tracked.targetShopId;
+        const sys = shopId ? getCustomZoneSystem(state.mode) : null;
+        const door = sys && sys.getShopDoor ? sys.getShopDoor(shopId) : null;
+        if (door) {
+          dest = { x: door.x, z: door.z,
+            name: tracked.ready ? `${tracked.giverName || '의뢰인'}에게 보고` : '목표 가게' };
+        }
+      } else if (tracked.ready) {
+        parts.push(`${esc(tracked.giverName || '의뢰인')}에게 보고`);
+      }
+    }
+    if (dest && tracked.ready && parts.length && /에게 보고$/.test(parts[0])) parts.shift();
     if (dest) {
-      const dist = Math.round(Math.hypot(dest.x - state.player.x, dest.z - state.player.z));
-      parts.push(`${esc(dest.name)} ${dist}m`);
+      const dx = dest.x - state.player.x;
+      const dz = dest.z - state.player.z;
+      const dist = Math.round(Math.hypot(dx, dz));
+      // Camera-relative bearing: forward (-sin,-cos), right (cos,-sin).
+      const yaw = state.cam ? state.cam.yaw : 0;
+      const fwd = dx * -Math.sin(yaw) + dz * -Math.cos(yaw);
+      const right = dx * Math.cos(yaw) + dz * -Math.sin(yaw);
+      const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+      const idx = ((Math.round(Math.atan2(right, fwd) / (Math.PI / 4)) % 8) + 8) % 8;
+      parts.push(`${arrows[idx]} ${esc(dest.name)} ${dist}m`);
     }
     if (parts.length) {
       hudQuestSub.innerHTML = parts.join(' · ');

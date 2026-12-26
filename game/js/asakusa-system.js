@@ -4052,6 +4052,13 @@
     return { x, z };
   }
 
+  // Cycle 581: quest pill distance/direction needs the giver/target
+  // shop door in this village (branch counters map to the main id).
+  function getShopDoor(shopId) {
+    const t = shopInteractables.find((s) => (s.questShopId || s.id) === shopId);
+    return t ? { x: t.x, z: t.z } : null;
+  }
+
   function refreshCompletionStates(study) {
     // Cycle 567 (play audit): outdoor shop badges carry the giver's
     // !/? quest marker (branch counters map to the main shop id).
@@ -4428,6 +4435,7 @@
     getMapOverview,
     resolveCollision,
     refreshCompletionStates,
+    getShopDoor,
     getCompletedNpcCount,
     hideLabels,
     showLabels,
