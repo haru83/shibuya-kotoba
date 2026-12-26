@@ -11808,6 +11808,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 586 dungeon projectile bound checked');
 }
 
+// Cycle 588: conversation-quest dedupe keys survive save sanitize.
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  if (!quest.includes('const lessonKeys = cleanStateIdList(q.lessonKeys, 128);')) {
+    fatal.push('quest-system.js: cycle 588 lessonKeys sanitize missing');
+  }
+  if (!quest.includes('lessons: 0, lessonKeys: [], visitedShops: {}')) {
+    fatal.push('quest-system.js: cycle 588 lessonKeys accept init missing');
+  }
+  console.log('cycle 588 quest lessonKeys sanitize checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

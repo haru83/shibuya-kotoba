@@ -166,9 +166,13 @@
             if (Object.keys(visitedShops).length >= 64) break;
           }
         }
+        // Cycle 588: lessonKeys is the conversation-quest dedupe set.
+        // Dropping it here let the same NPC count again after reload.
+        const lessonKeys = cleanStateIdList(q.lessonKeys, 128);
         activeQuests[id] = {
           kills: cleanStateCountMap(q.kills, 128),
-          lessons: cleanStateCount(q.lessons, 100000),
+          lessons: Math.max(cleanStateCount(q.lessons, 100000), lessonKeys.length),
+          lessonKeys,
           visitedShops,
           delivered: q.delivered === true,
           startedAt: cleanStateCount(q.startedAt, Date.now() + 86400000)
@@ -830,9 +834,11 @@
       const cur = getActiveBuff();
       const needMs = (svc.durationSec || 300) * 1000;
       const now = Date.now();
+      // 1s tolerance: an identical meal just eaten has needMs minus
+      // a few elapsed ms remaining, which is still no real benefit.
       const covered = cur
-        && (cur.atkPct || 0) >= (svc.atkPct || 0) && (cur.atkExpiresAt || 0) - now >= needMs
-        && (cur.dropPct || 0) >= (svc.dropPct || 0) && (cur.dropExpiresAt || 0) - now >= needMs;
+        && (cur.atkPct || 0) >= (svc.atkPct || 0) && (cur.atkExpiresAt || 0) - now >= needMs - 1000
+        && (cur.dropPct || 0) >= (svc.dropPct || 0) && (cur.dropExpiresAt || 0) - now >= needMs - 1000;
       if (covered) {
         return { ok: false, reason: 'meal_no_benefit', msg: 'HP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.' };
       }
@@ -1987,7 +1993,7 @@
     if (!def.repeatable && state.completedQuests.includes(qid)) return { ok: false, msg: '이미 완료한 퀘스트입니다.' };
     if (def.reqQuest && !state.completedQuests.includes(def.reqQuest)) return { ok: false, msg: '선행 퀘스트를 먼저 완료하세요.' };
 
-    state.activeQuests[qid] = { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() };
+    state.activeQuests[qid] = { kills: {}, lessons: 0, lessonKeys: [], visitedShops: {}, delivered: false, startedAt: Date.now() };
     state.trackedQuestId = qid;
     if (def.grantOnAccept) {
       for (const [itemId, qty] of Object.entries(def.grantOnAccept)) {
