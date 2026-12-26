@@ -8646,6 +8646,24 @@
     const decay = claimDecayedReward('chant');
     return { tier: decay.tier, reward: decay.reward, eliminated: effectiveWrong > 0 };
   }
+  // Cycle 671: a timed-out purge below the 72% clear line is a
+  // failed attempt, not a clear. It used to claim the once-a-day
+  // full slot for a proportional yen/purification payoff, so one
+  // stray voxel + waiting out the timer burned the day's full
+  // reward. Partial runs now claim only the bounded decay tier
+  // (XP scaled by destruction) and preserve the full slot for an
+  // actual clear later today.
+  function claimPurgePartialReward(ratio) {
+    const r = Math.max(0, Math.min(1, Number(ratio) || 0));
+    const fullPreserved = rewardSlotCount('purge') < PURGE_FULL_REWARD_PER_DAY;
+    if (!(r > 0)) return { tier: 'none', reward: { xp: 0 }, fullPreserved };
+    const decay = claimDecayedReward('purge');
+    return {
+      tier: decay.tier,
+      reward: { xp: decay.tier === 'none' ? 0 : Math.max(1, Math.round(5 * r)) },
+      fullPreserved,
+    };
+  }
   // Cycle 623: poodle lucky-yen payoff decision. Pays the skill
   // bonus while today's hit slots remain, then nothing.
   function claimPetLuckyYen(bonusYen) {
@@ -8700,7 +8718,7 @@
         note: `감쇠 보상 하루 ${ARENA_DECAY_REWARD_PER_DAY}체` },
       { kind: 'purge', group: '전투', label: '지하철 봉인 정화', cap: PURGE_FULL_REWARD_PER_DAY,
         fullReward: '+35 XP · 스탬프 2 · ¥2,000 · 정화 +18', decayedReward: '+5 XP',
-        note: `시간 종료 부분 보상도 같은 횟수를 써요 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회` },
+        note: `시간 종료 부분 파괴는 감쇠 XP만·전액 슬롯 보존 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회` },
       { kind: 'boss', group: '전투', label: '던전 최종 보스 격파', cap: BOSS_FULL_REWARD_PER_DAY,
         fullReward: '+60 XP · 스탬프 4 · ¥6,000 · 정화 +20', decayedReward: '+24 XP · ¥2,400 · 정화 +8',
         note: `감쇠 보상 하루 ${BOSS_DECAY_REWARD_PER_DAY}회` },
@@ -10150,6 +10168,7 @@
     claimDecayedReward,
     claimDialogueQuizReward,
     claimChantReward,
+    claimPurgePartialReward,
     claimPetLuckyYen,
     PET_LUCKY_YEN_HITS_PER_DAY,
     LESSON_DECAY_REWARD_PER_DAY,

@@ -22321,7 +22321,7 @@ window.KotobaLocales.en = {
 "시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 봉인 보상은 다 받았어요)": "Time's up! Seal ${Math.round(ratio * 100)}% destroyed (today's seal rewards are all claimed)",
 "첫 시도 정답만 전액 · 오답 뒤 정답은 감쇠 +5 XP만·전액 슬롯 보존 · 감쇠 보상 하루 ${SIGN_DECAY_REWARD_PER_DAY}회": "Full reward only on a first-try correct · after a wrong pick only decayed +5 XP, full slot kept · decayed reward ${SIGN_DECAY_REWARD_PER_DAY} times a day",
 "무오답 완성만 전액 · 오답 뒤 완성은 감쇠 +5 XP만·전액 슬롯 보존 · 작문 오의와 영창 스트립이 같은 횟수를 써요 · 감쇠 보상 하루 ${CHANT_DECAY_REWARD_PER_DAY}회": "Full reward only for a no-wrong completion · after a wrong pick only decayed +5 XP, full slot kept · writing ougi and the chant strip share the count · decayed reward ${CHANT_DECAY_REWARD_PER_DAY} times a day",
-"시간 종료 부분 보상도 같은 횟수를 써요 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회": "Timed-out partial rewards share the count · Decayed reward ${PURGE_DECAY_REWARD_PER_DAY} times a day",
+"시간 종료 부분 파괴는 감쇠 XP만·전액 슬롯 보존 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회": "Timed-out partial destruction pays decayed XP only and preserves the full slot · Decayed reward ${PURGE_DECAY_REWARD_PER_DAY} times a day",
 "오늘 레벨 테스트 보상은 다 받았어요. 진단은 계속할 수 있고 보상은 내일 다시 돌아와요.": "Today's level-test rewards are all claimed. You can keep taking the test; rewards return tomorrow.",
 "40% 미만이라 감쇠 보상만 받았어요. 전액 보상은 남아 있으니 공부하고 다시 도전해 보세요.": "Below 40%, so only the decayed reward was paid. The full reward is still available — study and try again.",
 "짧은 작문이라 감쇠 보상만 받았어요. 일본어 8글자 이상으로 한 문장을 써보면 전액 보상을 받을 수 있어요.": "That entry was too short, so only the decayed reward was paid. Write a sentence of 8+ Japanese characters for the full reward.",
@@ -22373,4 +22373,7 @@ window.KotobaLocales.en = {
 "흔들 뿐": "Just shaking",
 "そえる는 '곁들이다, 거들다', だけ는 '~뿐'이라 왼손은 거들 뿐이라는 뜻입니다.": "そえる means 'to accompany, to assist' and だけ means 'only', so the left hand is only there to assist.",
 "이동 중 문제가 생겼어요. 다시 시도해 주세요.": "Something went wrong while moving. Please try again.",
+"시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 봉인 감쇠 보상은 다 받았어요${purgePlan.fullPreserved ? ' · 전액 보상은 정화 성공 시 받을 수 있어요' : ''})": "Time's up! Seal ${Math.round(ratio * 100)}% destroyed (today's decayed seal rewards are all claimed${purgePlan.fullPreserved ? ' · the full reward is still available on a clear' : ''})",
+"시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 — 감쇠 보상 +${r.xp} XP${purgePlan.fullPreserved ? ' · 전액 보상은 정화 성공 시 받을 수 있어요' : ''}": "Time's up! Seal ${Math.round(ratio * 100)}% destroyed — decayed reward +${r.xp} XP${purgePlan.fullPreserved ? ' · the full reward is still available on a clear' : ''}",
+" · 전액 보상은 정화 성공 시 받을 수 있어요": " · the full reward is still available on a clear",
 };

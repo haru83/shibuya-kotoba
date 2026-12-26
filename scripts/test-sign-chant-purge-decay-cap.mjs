@@ -40,7 +40,8 @@ assert.equal((game.match(/Study\.claimChantReward\(/g) || []).length, 2, 'ougi +
 assert.ok(engine.includes("const decay = claimDecayedReward('chant');"), 'chant helper claims chant decay');
 assert.ok(game.includes('Study.claimDialogueQuizReward(payload.kind, dlgWrongCount)'), 'sign claims decay via dialogue helper (cycle 658)');
 assert.ok(engine.includes("const decay = claimDecayedReward('sign');"), 'dialogue helper claims sign decay');
-assert.equal((game.match(/claimDecayedReward\('purge'\)/g) || []).length, 2, 'purge complete + partial claim decay');
+assert.equal((game.match(/claimDecayedReward\('purge'\)/g) || []).length, 1, 'purge complete claims decay; partial uses helper (cycle 671)');
+assert.ok(game.includes('Study.claimPurgePartialReward(ratio)'), 'purge partial claims via slot-preserving helper (cycle 671)');
 assert.ok(!game.includes(": Study.awardReward({ xp: 5 })"), 'uncapped decay +5 gone');
 assert.ok(game.includes('오늘 간판 보상은 다 받았어요'), 'sign exhausted copy');
 assert.ok(game.includes('오늘 영창 보상은 다 받았어요'), 'chant exhausted copy');

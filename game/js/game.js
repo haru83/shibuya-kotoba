@@ -15372,29 +15372,21 @@
     Object.values(markerEls).forEach((el) => { el.style.display = 'none'; });
     state.purge.timer = Math.max(0, state.purge.timer - rawDt);
     updatePurgeHud();
-    // Cycle 31: timer expiry ends the run with a partial reward
-    // proportional to destruction, sharing the one-reward guard and
-    // the daily slot (so waiting out the timer cannot farm either).
+    // Cycle 31/671: timer expiry ends the run below the clear line.
+    // A partial run claims only the bounded decay tier and preserves
+    // today's full slot for an actual clear (waiting out the timer
+    // after one voxel used to burn the full reward).
     if (state.purge.timer <= 0 && !state.purge.rewarded) {
       state.purge.rewarded = true;
       const ratio = state.purge.destroyed / Math.max(1, state.purge.totalVoxels);
       if (ratio > 0 && Study) {
-        const purgeFull = !Study.claimRewardSlot
-          || Study.claimRewardSlot('purge', Study.PURGE_FULL_REWARD_PER_DAY || 1);
-        const purgeDecay = purgeFull || !Study.claimDecayedReward
-          ? null : Study.claimDecayedReward('purge');
-        const r = purgeFull
-          ? Study.awardReward({
-              xp: Math.max(1, Math.round(35 * ratio)),
-              yen: Math.round(2000 * ratio),
-              purified: Math.round(18 * ratio)
-            })
-          : Study.awardReward({ xp: purgeDecay && purgeDecay.tier === 'none' ? 0 : Math.max(1, Math.round(5 * ratio)) });
-        handleStudyReward(r, purgeFull
-          ? `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 — 부분 보상 (+${r.xp} XP, +¥${r.yen.toLocaleString()})`
-          : purgeDecay && purgeDecay.tier === 'none'
-            ? `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 봉인 보상은 다 받았어요)`
-            : `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 전액 보상은 이미 받았어요. +${r.xp} XP)`);
+        const purgePlan = Study.claimPurgePartialReward
+          ? Study.claimPurgePartialReward(ratio)
+          : { tier: 'decay', reward: { xp: Math.max(1, Math.round(5 * ratio)) }, fullPreserved: true };
+        const r = Study.awardReward(purgePlan.reward);
+        handleStudyReward(r, purgePlan.tier === 'none'
+          ? `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 봉인 감쇠 보상은 다 받았어요${purgePlan.fullPreserved ? ' · 전액 보상은 정화 성공 시 받을 수 있어요' : ''})`
+          : `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 — 감쇠 보상 +${r.xp} XP${purgePlan.fullPreserved ? ' · 전액 보상은 정화 성공 시 받을 수 있어요' : ''}`);
       } else {
         showToast('시간 종료! 봉인을 파괴하지 못했어요.');
       }

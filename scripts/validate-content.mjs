@@ -12179,8 +12179,10 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!game.includes('Study.claimDialogueQuizReward(payload.kind, dlgWrongCount)')
     || !engine.includes("const decay = claimDecayedReward('sign');"))
     fatal.push('game.js: cycle 616 sign surface must claim decay');
-  if ((game.match(/claimDecayedReward\('purge'\)/g) || []).length !== 2)
-    fatal.push('game.js: cycle 616 purge surfaces must claim decay x2');
+  // Cycle 671: partial purge claims decay inside the helper.
+  if ((game.match(/claimDecayedReward\('purge'\)/g) || []).length !== 1
+    || !game.includes('Study.claimPurgePartialReward(ratio)'))
+    fatal.push('game.js: cycle 616 purge surfaces must claim decay');
   if (game.includes(': Study.awardReward({ xp: 5 })'))
     fatal.push('game.js: cycle 616 uncapped decay +5 remains');
   console.log('cycle 616 sign/chant/purge decay cap guard checked');
@@ -13308,6 +13310,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (engine.includes("fullReward: 'XP 25+점수×3 · 스탬프 3 · ¥1,200'"))
     fatal.push('study-engine.js: cycle 670 stale level-test guide back');
   console.log('cycle 670 reward-guide sync guard checked');
+}
+
+
+// Cycle 671: timed-out partial purge must not burn the daily
+// full slot; only an actual clear claims it.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function claimPurgePartialReward(ratio) {',
+    'const fullPreserved = rewardSlotCount(\'purge\') < PURGE_FULL_REWARD_PER_DAY;',
+    '    claimPurgePartialReward,',
+    '시간 종료 부분 파괴는 감쇠 XP만·전액 슬롯 보존',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 671 guard missing: ${token}`);
+  }
+  if (!game.includes('Study.claimPurgePartialReward(ratio)'))
+    fatal.push('game.js: cycle 671 purge partial helper not wired');
+  if (game.includes('yen: Math.round(2000 * ratio)'))
+    fatal.push('game.js: cycle 671 proportional partial yen back');
+  console.log('cycle 671 purge partial slot-preserve guard checked');
 }
 
 if (warn.length) {
