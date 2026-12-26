@@ -2021,7 +2021,9 @@
               // (reopening a finished lesson farmed ¥1,000 + stamps).
               const completionKind = lesson.completionKind || 'keigo';
               const firstCompletion = Study.markCompleted(completionKind, lesson.id);
-              const fullReward = firstCompletion && quizWrongCount === 0;
+              const fullReward = Study.lessonFullRewardDecision
+                ? Study.lessonFullRewardDecision(firstCompletion, quizWrongCount)
+                : (firstCompletion && quizWrongCount === 0);
               if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`${completionKind}:${lesson.id}`, opts && opts.questTown);
               const repeatPlan = fullReward ? null : Study.claimLessonRepeatReward();
               const r = fullReward
@@ -2094,6 +2096,9 @@
     // only path). Retry reshuffles in place; the FSRS outcome signal
     // fires only on the first attempt so retrying cannot farm it.
     let animeOutcomeRecorded = false;
+    // Cycle 656: a failed attempt reveals the answer, so a retry
+    // pass must not pay the full first-completion reward.
+    let animeWrongCount = 0;
     // Cycle 23: stored correctIndex is 0 in 30/32 quotes — shuffle.
     const quoteQuiz = quote.quiz && Array.isArray(quote.quiz.options)
       ? quote.quiz : { options: [], correctIndex: 0, explanation: '' };
@@ -2201,12 +2206,15 @@
           // farmed ¥800 + a stamp by reopening a finished quote.
           const firstCompletion = Study.markCompleted('quotes', quote.id);
           if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`quotes:${quote.id}`, opts && opts.questTown);
-          const repeatPlan = firstCompletion ? null : Study.claimLessonRepeatReward();
-          const r = firstCompletion
+          const fullReward = Study.lessonFullRewardDecision
+            ? Study.lessonFullRewardDecision(firstCompletion, animeWrongCount)
+            : (firstCompletion && animeWrongCount === 0);
+          const repeatPlan = fullReward ? null : Study.claimLessonRepeatReward();
+          const r = fullReward
             ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
             : Study.awardReward(repeatPlan.reward);
-          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${quoteQuiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : repeatPlan.tier === 'decay' ? ' (+5 XP)' : ' (오늘 반복 보상은 다 받았어요)'}</div>`;
-          applyRewardFeedback(r, firstCompletion
+          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${quoteQuiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${fullReward ? ' (+18 XP, 스탬프 +1)' : repeatPlan.tier === 'decay' ? ' (+5 XP)' : ' (오늘 반복 보상은 다 받았어요)'}</div>`;
+          applyRewardFeedback(r, fullReward
             ? `${quote.animeTitleKo} 명대사 정복! (+18 XP)`
             : repeatPlan.tier === 'decay'
               ? `${quote.animeTitleKo} 명대사 복습 완료 (+5 XP)`
@@ -2217,6 +2225,7 @@
           // (it existed but was correct-only), highlight the answer,
           // and end the question instead of unlimited guessing.
           answered = true;
+          animeWrongCount += 1;
           btn.classList.add('wrong');
           Sound.hit();
           encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => {
@@ -2271,6 +2280,9 @@
     const chosenMap = new Map();
     const resultMap = new Map();
     let diaryOutcomeRecorded = false;
+    // Cycle 656: a failed attempt reveals every answer, so a
+    // retry pass must not pay the full first-completion reward.
+    let diaryFailedAttempts = 0;
     let diaryFinalHtml = '';
     const plainJp = (diary.contentJp || []).map((s) => s.text).join('');
     const plainReading = (diary.contentJp || []).map((s) => s.ruby || s.text).join('');
@@ -2444,6 +2456,7 @@
                   .forEach((w) => Study.registerWord(w));
               }
             }
+            if (!passed) diaryFailedAttempts += 1;
             diaryFinalHtml = passed
               ? `<div class="res-ok">${ico('check')} 합격! ${score}/${diary.quiz.length}</div>`
               : `<div class="res-bad">${ico('x')} 불합격 (${score}/${diary.quiz.length}) — 본문을 다시 읽고 도전해 보세요.</div><button type="button" id="btn-diary-retry" class="tool-pill-btn">다시 도전</button>`;
@@ -2461,11 +2474,14 @@
               const firstCompletion = Study.markCompleted('diaries', diary.id);
               // Cycle 565: diary reading is not an NPC conversation,
               // so it never counts toward a conversation quest.
-              const repeatPlan = firstCompletion ? null : Study.claimLessonRepeatReward();
-              const r = firstCompletion
+              const fullReward = Study.lessonFullRewardDecision
+                ? Study.lessonFullRewardDecision(firstCompletion, diaryFailedAttempts)
+                : (firstCompletion && diaryFailedAttempts === 0);
+              const repeatPlan = fullReward ? null : Study.claimLessonRepeatReward();
+              const r = fullReward
                 ? Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 600, purified: 4, questType: 'LESSON' })
                 : Study.awardReward(repeatPlan.reward);
-              applyRewardFeedback(r, firstCompletion
+              applyRewardFeedback(r, fullReward
                 ? `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`
                 : repeatPlan.tier === 'decay'
                   ? `일기 「${diary.titleKo}」 복습 완료 (+5 XP)`

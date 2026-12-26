@@ -7819,6 +7819,21 @@
     return result;
   }
 
+  // Cycle 656: keigo paid its full first-completion reward only on
+  // a first-try pass (cycle 30), but the anime (yen 800) and diary
+  // (yen 600) modals paid full after a failed attempt had already
+  // revealed every answer and the retry merely recalled it. One
+  // shared decision: full reward needs a first completion with no
+  // prior failed attempt in this modal session; anything else
+  // takes the bounded lesson-repeat decay plan. Completion itself
+  // still records either way (keigo precedent).
+  /*LESSON-FULL-REWARD-CORE-START*/
+  function lessonFullRewardDecision(firstCompletion, failedAttempts) {
+    return firstCompletion === true
+      && !(Number(failedAttempts) > 0);
+  }
+  /*LESSON-FULL-REWARD-CORE-END*/
+
   // Cycle 30: keigo quizzes (700) carry no explanation field, so the
   // modal could only say right/wrong and let players guess again.
   // Build the explanation from the lesson's own data: the grammar
@@ -9987,6 +10002,7 @@
     shuffledOptions,
     pickDifferentQuizIndex,
     reshuffledOptions,
+    lessonFullRewardDecision,
     keigoQuizExplanation,
     getVenueKeigoLesson,
     getBossParryChallenge,

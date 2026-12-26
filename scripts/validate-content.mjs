@@ -12964,6 +12964,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 655 mobdex village-count guard checked');
 }
 
+// Cycle 656: anime/diary retries after a revealed-answer failure
+// must not pay the full first-completion reward (keigo precedent);
+// all three lesson surfaces share lessonFullRewardDecision.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function lessonFullRewardDecision(firstCompletion, failedAttempts) {',
+    '    lessonFullRewardDecision,\n',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 656 guard missing: ${token}`);
+  }
+  for (const token of [
+    'Study.lessonFullRewardDecision(firstCompletion, quizWrongCount)',
+    'Study.lessonFullRewardDecision(firstCompletion, animeWrongCount)',
+    'Study.lessonFullRewardDecision(firstCompletion, diaryFailedAttempts)',
+    'animeWrongCount += 1;',
+    'if (!passed) diaryFailedAttempts += 1;',
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 656 guard missing: ${token}`);
+  }
+  if (ui.includes('const repeatPlan = firstCompletion ? null')) {
+    fatal.push('study-ui.js: cycle 656 unconditional full reward returned');
+  }
+  console.log('cycle 656 retry full-reward guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
