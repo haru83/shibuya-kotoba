@@ -3103,6 +3103,12 @@
     if (defeatShareChip) defeatShareChip.classList.add('hidden');
   });
   let photoCaptureBusy = false;
+  // Cycle 647: capture sequence. A defeat card encodes async; without
+  // ordering it could land after a newer card (or while a preview is
+  // open) and silently replace currentPhotoCard, so Share/Download/
+  // Copy acted on a different image than the one previewed/chipped.
+  let photoCardSeq = 0;
+  const nextPhotoCardSeq = () => ++photoCardSeq;
 
   /*PHOTO-CARD-START*/
   function photoCoverCrop(srcW, srcH, dstW, dstH, focalY) {
@@ -3160,6 +3166,10 @@
     const d = date && typeof date.getFullYear === 'function' ? date : new Date();
     const pad = (n) => String(n).padStart(2, '0');
     return `shibuya-kotoba-${m.kind}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+  }
+  function photoCardApplyDecision(seq, currentSeq, previewOpen) {
+    if (!(Number(seq) > 0) || Number(seq) !== Number(currentSeq)) return 'stale';
+    return previewOpen ? 'preview-open' : 'apply';
   }
   /*PHOTO-CARD-END*/
 
@@ -3417,6 +3427,7 @@
   }
   function openPhotoPreview(card) {
     if (!card || !photoDialog || !photoPreview) return false;
+    nextPhotoCardSeq(); // preview owns the slot; pending captures go stale
     currentPhotoCard = card;
     if (currentPhotoObjectUrl) URL.revokeObjectURL(currentPhotoObjectUrl);
     currentPhotoObjectUrl = URL.createObjectURL(card.blob);
@@ -3436,15 +3447,19 @@
   }
   async function openCurrentPhotoCard() {
     if (photoCaptureBusy || state.mode === 'title') return;
+    const seq = nextPhotoCardSeq();
     photoCaptureBusy = true;
     if (btnPhoto) btnPhoto.disabled = true;
     try {
       const card = await capturePhotoCard(currentPhotoMeta());
+      if (photoCardApplyDecision(seq, photoCardSeq, false) !== 'apply') return;
       openPhotoPreview(card);
       if (Sound.ui) Sound.ui();
     } catch (err) {
       console.warn('KotobaGame photo capture failed:', err);
-      showToast('사진 카드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.', 3600);
+      if (photoCardApplyDecision(seq, photoCardSeq, false) === 'apply') {
+        showToast('사진 카드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.', 3600);
+      }
     } finally {
       photoCaptureBusy = false;
       if (btnPhoto) btnPhoto.disabled = false;
@@ -3453,7 +3468,9 @@
   function queueDefeatShare(meta) {
     // Capture on the next rendered frame, but never interrupt the
     // reward flow with a modal: a short-lived chip offers the card.
+    const seq = nextPhotoCardSeq();
     capturePhotoCard(meta).then((card) => {
+      if (photoCardApplyDecision(seq, photoCardSeq, !!(photoDialog && photoDialog.open)) !== 'apply') return;
       currentPhotoCard = card;
       if (!defeatShareChip || !defeatShareLabel) return;
       defeatShareLabel.textContent = `${card.meta.headline} 카드 공유하기`;
@@ -3471,13 +3488,14 @@
   }
   if (btnPhotoShare) {
     btnPhotoShare.addEventListener('click', async () => {
-      if (!currentPhotoCard) return;
+      const card = currentPhotoCard;
+      if (!card) return;
       btnPhotoShare.disabled = true;
       try {
         if (window.KotobaDaily && window.KotobaDaily.shareFile) {
           const result = await window.KotobaDaily.shareFile(
-            currentPhotoCard.file, currentPhotoCard.text, btnPhotoShare, currentPhotoCard.meta.kind);
-          setPhotoStatus(result === 'shared' ? '공유했어요.'
+            card.file, card.text, btnPhotoShare, card.meta.kind);
+          if (currentPhotoCard === card) setPhotoStatus(result === 'shared' ? '공유했어요.'
             : result === 'cancelled' ? '공유를 취소했어요. 카드는 그대로 남아 있어요.'
               : '이 브라우저에서는 파일 공유가 안 돼 PNG로 저장했어요.');
         } else {
@@ -3490,21 +3508,23 @@
   }
   if (btnPhotoDownload) {
     btnPhotoDownload.addEventListener('click', () => {
-      if (!currentPhotoCard) return;
+      const card = currentPhotoCard;
+      if (!card) return;
       if (window.KotobaDaily && window.KotobaDaily.downloadFile) {
-        window.KotobaDaily.downloadFile(currentPhotoCard.file, btnPhotoDownload);
+        window.KotobaDaily.downloadFile(card.file, btnPhotoDownload);
       }
       setPhotoStatus('PNG 저장을 시작했어요.');
     });
   }
   if (btnPhotoCopy) {
     btnPhotoCopy.addEventListener('click', async () => {
-      if (!currentPhotoCard) return;
+      const card = currentPhotoCard;
+      if (!card) return;
       try {
-        await navigator.clipboard.writeText(currentPhotoCard.text);
-        setPhotoStatus('공유 문구를 복사했어요.');
+        await navigator.clipboard.writeText(card.text);
+        if (currentPhotoCard === card) setPhotoStatus('공유 문구를 복사했어요.');
       } catch (e) {
-        setPhotoStatus('문구 복사에 실패했어요. 이미지 공유나 PNG 저장을 이용해 주세요.');
+        if (currentPhotoCard === card) setPhotoStatus('문구 복사에 실패했어요. 이미지 공유나 PNG 저장을 이용해 주세요.');
       }
     });
   }
@@ -15857,6 +15877,7 @@
     _photoCardText: photoCardText,
     _photoFileName: photoFileName,
     _normalizePhotoMeta: normalizePhotoMeta,
+    _photoCardApplyDecision: photoCardApplyDecision,
     _arenaRewardFor: arenaRewardFor,
     _arenaProgressOf: arenaProgressOf,
     _arenaStartDecision: arenaStartDecision,

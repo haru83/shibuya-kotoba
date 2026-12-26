@@ -12779,6 +12779,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 646 save import read seq guard checked');
 }
 
+// Cycle 647: photo-card capture ordering -- only the latest async
+// capture (manual/defeat) may claim currentPhotoCard, never over an
+// open preview, so Share/Download/Copy export the previewed image
+// and the defeat chip label describes the card it opens.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function photoCardApplyDecision(seq, currentSeq, previewOpen)',
+    'nextPhotoCardSeq(); // preview owns the slot',
+    "photoCardApplyDecision(seq, photoCardSeq, !!(photoDialog && photoDialog.open))",
+    '_photoCardApplyDecision: photoCardApplyDecision,'
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 647 guard missing: ${token}`);
+  }
+  const seqCaptures = (game.match(/const seq = nextPhotoCardSeq\(\);/g) || []).length;
+  if (seqCaptures !== 2) fatal.push(`game.js: cycle 647 sequenced captures ${seqCaptures} !== 2`);
+  console.log('cycle 647 photo card seq guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
