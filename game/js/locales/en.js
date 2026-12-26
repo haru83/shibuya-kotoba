@@ -1497,6 +1497,7 @@ window.KotobaLocales.en = {
 "정말 공물 (¥20,000)": "Really Offer (¥20,000)",
 "공물": "Offering",
 "정말 공물": "Really Offer",
+"정말 채택": "Really Accept",
 "공물에는 ¥": "Offerings need ¥",
 "공물에는 ¥${OFFERING.yen.toLocaleString()}이 필요합니다.": "The offering requires ¥${OFFERING.yen.toLocaleString()}.",
 "공물에는 스탬프": "Offerings take Stamps",

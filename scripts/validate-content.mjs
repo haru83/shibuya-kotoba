@@ -13672,6 +13672,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 696 meal SP benefit checked');
 }
 
+// Cycle 697: board answer accept must keep the two-tap arm
+// (one mis-tap beside 도움됨 marked the post solved, no un-accept).
+{
+  const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
+  for (const token of ["deleteConfirmArmed(acceptBtn, '정말 채택')",
+    "acceptBtn.textContent = '채택하기';"])
+    if (!board.includes(token)) fatal.push(`board.js: cycle 697 guard missing: ${token}`);
+  console.log('cycle 697 board accept confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

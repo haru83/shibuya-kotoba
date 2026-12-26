@@ -1368,12 +1368,17 @@
       acceptBtn.type = 'button';
       acceptBtn.addEventListener('click', function () {
         if (acceptBtn.disabled) return;
+        // Cycle 697: accepting sat beside 도움됨 and fired on one
+        // tap; a mis-tap marked the post solved with no un-accept.
+        // Arm first (정말 채택, 600ms dwell, 6s expiry, 687 parity).
+        if (!deleteConfirmArmed(acceptBtn, '정말 채택')) return;
         acceptBtn.disabled = true;
         ensureClient().then(function (client) {
           return client.acceptAnswer(post.id, postTokens[post.id], answer.id);
         }).then(function (res) {
           if (!res.ok || res.data !== true) {
             acceptBtn.disabled = false;
+            acceptBtn.textContent = '채택하기';
             reasonToast(res.reason || 'error'); return;
           }
           post.acceptedAnswerId = answer.id;
@@ -1390,6 +1395,7 @@
           renderAnswers(post, box, answerBtn, state);
         }).catch(function () {
           acceptBtn.disabled = false;
+          acceptBtn.textContent = '채택하기';
           reasonToast('error');
         });
       });
