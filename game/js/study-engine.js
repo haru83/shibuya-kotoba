@@ -2098,6 +2098,10 @@
       newCardPromotion: { dateStr: '', count: 0 },
       bookmarks: [],
       completed: { keigo: [], diaries: [], quotes: [], grammar: [], idioms: [], zoneLessons: [], signs: 0, parries: 0, writings: 0 },
+      // Cycle 664: failed lesson/codex quiz attempts before first
+      // completion, keyed kind:id. Persisted so closing the modal
+      // or reloading cannot reset the retry-reward decay (656/657).
+      lessonQuizFails: {},
       daily: { dateStr: '', progress: { QUIZ: 0, LESSON: 0, REVIEW: 0, DIARY: 0, HUNT: 0, DUNGEON: 0, GATHER: 0 }, floors: [], claimed: {} },
       wardrobe: { owned: [], equipped: {}, activeItemId: null },
       // Cycle 190: protagonist avatar gear (per-slot equip).
@@ -2890,6 +2894,7 @@
         parries: cleanSaveCount(parsed.completed && parsed.completed.parries, 1000000),
         writings: cleanSaveCount(parsed.completed && parsed.completed.writings, 1000000)
       },
+      lessonQuizFails: sanitizeCountMap(parsed.lessonQuizFails, 4096),
       daily: {
         dateStr: typeof (parsed.daily && parsed.daily.dateStr) === 'string'
           && parseDateStr(parsed.daily.dateStr) ? parsed.daily.dateStr : '',
@@ -7834,7 +7839,46 @@
     return firstCompletion === true
       && !(Number(failedAttempts) > 0);
   }
+  // Cycle 664: the failed-attempt counts above lived in modal
+  // locals (keigo/anime/diary) or a module Map (codex), so closing
+  // the modal -- or reloading, for codex -- reset them while the
+  // lesson was still uncompleted, and the retry that merely
+  // recalled the revealed answer paid the full first-completion
+  // reward again. Persist fails per kind:id until first
+  // completion clears them; the effective count is the max of the
+  // persisted and in-modal counts so neither path can undercount.
+  function lessonQuizFailKey(kind, id) {
+    const k = typeof kind === 'string' ? kind.trim().slice(0, 40) : '';
+    const i = (typeof id === 'string' || typeof id === 'number')
+      ? String(id).trim().slice(0, 80) : '';
+    return k && i ? k + ':' + i : '';
+  }
+  function effectiveLessonWrongCount(persisted, local) {
+    const p = Number(persisted) > 0 ? Math.floor(Number(persisted)) : 0;
+    const l = Number(local) > 0 ? Math.floor(Number(local)) : 0;
+    return Math.max(p, l);
+  }
   /*LESSON-FULL-REWARD-CORE-END*/
+  function lessonQuizFailCount(kind, id) {
+    const key = lessonQuizFailKey(kind, id);
+    if (!key || !isPlainObject(profile.lessonQuizFails)) return 0;
+    return Number(profile.lessonQuizFails[key]) || 0;
+  }
+  function noteLessonQuizFail(kind, id) {
+    const key = lessonQuizFailKey(kind, id);
+    if (!key) return 0;
+    if (!isPlainObject(profile.lessonQuizFails)) profile.lessonQuizFails = {};
+    profile.lessonQuizFails[key] = (Number(profile.lessonQuizFails[key]) || 0) + 1;
+    saveProfile();
+    return profile.lessonQuizFails[key];
+  }
+  function clearLessonQuizFails(kind, id) {
+    const key = lessonQuizFailKey(kind, id);
+    if (key && isPlainObject(profile.lessonQuizFails)
+      && profile.lessonQuizFails[key]) {
+      delete profile.lessonQuizFails[key];
+    }
+  }
 
   // Cycle 30: keigo quizzes (700) carry no explanation field, so the
   // modal could only say right/wrong and let players guess again.
@@ -9798,12 +9842,17 @@
     const quiz = getCodexQuiz(kind, id);
     if (!quiz) return null;
     recordQuizOutcome([quiz.srsWord], !!correct, 'codex', { exposure: 'assisted' });
-    if (!correct) return { correct: false, first: false, reward: null,
-      completedCount: (profile.completed[kind] || []).length };
+    if (!correct) {
+      noteLessonQuizFail(kind, id); // cycle 664: survives reload
+      return { correct: false, first: false, reward: null,
+        completedCount: (profile.completed[kind] || []).length };
+    }
+    const persistedFails = lessonQuizFailCount(kind, id); // cycle 664
     const first = markCompleted(kind, id);
     let reward = null;
     if (first) {
-      reward = lessonFullRewardDecision(first, wrongCount)
+      reward = lessonFullRewardDecision(first,
+        effectiveLessonWrongCount(persistedFails, wrongCount))
         && claimRewardSlot('codexQuiz', CODEX_QUIZ_FULL_REWARD_PER_DAY)
         ? awardReward({ xp: 10, stamps: 1, yen: 300, purified: 1, questType: 'QUIZ' })
         : awardReward({ xp: 5, questType: 'QUIZ' });
@@ -9816,6 +9865,7 @@
     if (!profile.completed[kind]) profile.completed[kind] = [];
     if (!profile.completed[kind].includes(id)) {
       profile.completed[kind].push(id);
+      clearLessonQuizFails(kind, id); // cycle 664
       saveProfile();
       return true;
     }
@@ -10047,6 +10097,8 @@
     pickDifferentQuizIndex,
     reshuffledOptions,
     lessonFullRewardDecision,
+    lessonQuizFailCount,
+    noteLessonQuizFail,
     keigoQuizExplanation,
     getVenueKeigoLesson,
     getBossParryChallenge,

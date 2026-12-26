@@ -29,7 +29,8 @@ assert.equal(decide(false, 0), false, 'repeat completion: no full');
 // honest first-try item; completion + small XP still record.
 for (const token of [
   'function answerCodexQuiz(kind, id, correct, wrongCount) {',
-  'reward = lessonFullRewardDecision(first, wrongCount)\n        && claimRewardSlot(\'codexQuiz\', CODEX_QUIZ_FULL_REWARD_PER_DAY)',
+  // Cycle 664: decision also counts persisted fails (reload-proof).
+  'effectiveLessonWrongCount(persistedFails, wrongCount))\n        && claimRewardSlot(\'codexQuiz\', CODEX_QUIZ_FULL_REWARD_PER_DAY)',
   'awardReward({ xp: 10, stamps: 1, yen: 300, purified: 1, questType: \'QUIZ\' })',
   'awardReward({ xp: 5, questType: \'QUIZ\' })',
 ]) {

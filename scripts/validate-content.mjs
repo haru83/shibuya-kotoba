@@ -12987,7 +12987,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'Study.lessonFullRewardDecision(firstCompletion, animeWrongCount)',
     'Study.lessonFullRewardDecision(firstCompletion, diaryFailedAttempts)',
     'animeWrongCount += 1;',
-    'if (!passed) diaryFailedAttempts += 1;',
+    'diaryFailedAttempts += 1;', // cycle 664 persisted note follows
   ]) {
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 656 guard missing: ${token}`);
   }
@@ -13005,7 +13005,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
   for (const token of [
     'function answerCodexQuiz(kind, id, correct, wrongCount) {',
-    'lessonFullRewardDecision(first, wrongCount)',
+    'effectiveLessonWrongCount(persistedFails, wrongCount)', // cycle 664
   ]) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 657 guard missing: ${token}`);
   }
@@ -13149,6 +13149,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game.js: cycle 663 delivery fail wiring missing');
   }
   console.log('cycle 663 delivery quiz retry decay guard checked');
+}
+
+// Cycle 664: lesson/codex failed-attempt counts must persist
+// across modal close/reload, or the retry-reward decay (656/657)
+// is bypassed by reopening.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'lessonQuizFails: sanitizeCountMap(parsed.lessonQuizFails, 4096),',
+    'function noteLessonQuizFail(kind, id) {',
+    'function lessonQuizFailCount(kind, id) {',
+    'clearLessonQuizFails(kind, id); // cycle 664',
+    'effectiveLessonWrongCount(persistedFails, wrongCount)',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 664 guard missing: ${token}`);
+  }
+  for (const token of [
+    "Study.noteLessonQuizFail(lesson.completionKind || 'keigo', lesson.id); // cycle 664",
+    "Study.noteLessonQuizFail('quotes', quote.id); // cycle 664",
+    "Study.noteLessonQuizFail('diaries', diary.id); // cycle 664",
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 664 guard missing: ${token}`);
+  }
+  for (const stale of ['let quizWrongCount = 0;', 'let animeWrongCount = 0;', 'let diaryFailedAttempts = 0;']) {
+    if (ui.includes(stale)) fatal.push(`study-ui.js: cycle 664 modal-local reset returned: ${stale}`);
+  }
+  console.log('cycle 664 lesson quiz fail persistence guard checked');
 }
 
 if (warn.length) {

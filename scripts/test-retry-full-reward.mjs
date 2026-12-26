@@ -38,10 +38,10 @@ for (const token of [
   'Study.lessonFullRewardDecision(firstCompletion, quizWrongCount)',
   'Study.lessonFullRewardDecision(firstCompletion, animeWrongCount)',
   'Study.lessonFullRewardDecision(firstCompletion, diaryFailedAttempts)',
-  'let animeWrongCount = 0;',
+  "Study.lessonQuizFailCount('quotes', quote.id)", // cycle 664 persisted seed
   'animeWrongCount += 1;',
-  'let diaryFailedAttempts = 0;',
-  'if (!passed) diaryFailedAttempts += 1;',
+  "Study.lessonQuizFailCount('diaries', diary.id)", // cycle 664 persisted seed
+  'diaryFailedAttempts += 1;',
 ]) {
   assert.ok(ui.includes(token), `study-ui wiring: ${token}`);
 }

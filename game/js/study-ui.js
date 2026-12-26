@@ -1806,7 +1806,10 @@
     // Cycle 30: one attempt per question, then explanation. Guessing
     // until correct taught nothing; a retry draws a fresh question
     // and completes for reduced reward.
-    let quizWrongCount = 0;
+    // Cycle 664: seed from persisted fails so close/reopen (or
+    // reload) after a revealed answer cannot reset the decay.
+    let quizWrongCount = Study.lessonQuizFailCount
+      ? Study.lessonQuizFailCount(lesson.completionKind || 'keigo', lesson.id) : 0;
     // Cycle 607: quiz outcome lived only in the DOM, so the Korean
     // toggle re-render wiped explanation/retry/continue while the
     // options stayed disabled (diary cycle 600 fixed its surface;
@@ -2060,6 +2063,9 @@
                   : `${lessonKindLabel} 「${lesson.title}」 복습 완료 (오늘 반복 보상은 다 받았어요)`);
             } else {
               quizWrongCount += 1;
+              if (Study.noteLessonQuizFail) {
+                Study.noteLessonQuizFail(lesson.completionKind || 'keigo', lesson.id); // cycle 664
+              }
               btn.classList.add('wrong');
               Sound.hit();
               if (resEl) {
@@ -2102,7 +2108,8 @@
     let animeOutcomeRecorded = false;
     // Cycle 656: a failed attempt reveals the answer, so a retry
     // pass must not pay the full first-completion reward.
-    let animeWrongCount = 0;
+    let animeWrongCount = Study.lessonQuizFailCount
+      ? Study.lessonQuizFailCount('quotes', quote.id) : 0; // cycle 664
     // Cycle 23: stored correctIndex is 0 in 30/32 quotes — shuffle.
     const quoteQuiz = quote.quiz && Array.isArray(quote.quiz.options)
       ? quote.quiz : { options: [], correctIndex: 0, explanation: '' };
@@ -2230,6 +2237,7 @@
           // and end the question instead of unlimited guessing.
           answered = true;
           animeWrongCount += 1;
+          if (Study.noteLessonQuizFail) Study.noteLessonQuizFail('quotes', quote.id); // cycle 664
           btn.classList.add('wrong');
           Sound.hit();
           encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => {
@@ -2286,7 +2294,8 @@
     let diaryOutcomeRecorded = false;
     // Cycle 656: a failed attempt reveals every answer, so a
     // retry pass must not pay the full first-completion reward.
-    let diaryFailedAttempts = 0;
+    let diaryFailedAttempts = Study.lessonQuizFailCount
+      ? Study.lessonQuizFailCount('diaries', diary.id) : 0; // cycle 664
     let diaryFinalHtml = '';
     const plainJp = (diary.contentJp || []).map((s) => s.text).join('');
     const plainReading = (diary.contentJp || []).map((s) => s.ruby || s.text).join('');
@@ -2460,7 +2469,10 @@
                   .forEach((w) => Study.registerWord(w));
               }
             }
-            if (!passed) diaryFailedAttempts += 1;
+            if (!passed) {
+              diaryFailedAttempts += 1;
+              if (Study.noteLessonQuizFail) Study.noteLessonQuizFail('diaries', diary.id); // cycle 664
+            }
             diaryFinalHtml = passed
               ? `<div class="res-ok">${ico('check')} 합격! ${score}/${diary.quiz.length}</div>`
               : `<div class="res-bad">${ico('x')} 불합격 (${score}/${diary.quiz.length}) — 본문을 다시 읽고 도전해 보세요.</div><button type="button" id="btn-diary-retry" class="tool-pill-btn">다시 도전</button>`;
