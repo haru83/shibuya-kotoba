@@ -13037,6 +13037,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 658 dialogue elimination-reward guard checked');
 }
 
+// Cycle 659: long action labels must clip inside the context
+// button / action buttons / world markers instead of spilling
+// past the boundary (user feedback, shop board labels).
+{
+  const css = readFileSync(join(root, 'game/css/style.css'), 'utf8');
+  for (const token of [
+    'body .ctx-btn { box-sizing: border-box; min-width: 0; overflow: hidden; }',
+    'body .ctx-btn .act-sub { flex: 1 1 auto; }',
+    'body .act-btn { box-sizing: border-box; overflow: hidden; }',
+    'body .npc-bubble, body .shop-door-badge { min-width: 0; overflow: hidden; }',
+  ]) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 659 guard missing: ${token}`);
+  }
+  console.log('cycle 659 action-label overflow guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

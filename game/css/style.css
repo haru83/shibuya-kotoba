@@ -3354,7 +3354,7 @@ body .ctx-key {
   background: var(--paper-2);
   border-radius: 7px;
   font-weight: 800;
-}
+} /* Cycle 659 (user feedback): long action labels (shop board, village shops, NPC name+role) spilled past the context button max-width because flex children never shrink. All action/marker surfaces clip with ellipsis inside their boundary. */ body .ctx-btn { box-sizing: border-box; min-width: 0; overflow: hidden; } body .ctx-btn .ctx-key { flex: none; } body .ctx-btn .act-jp, body .ctx-btn .act-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } body .ctx-btn .act-jp { flex: 0 1 auto; } body .ctx-btn .act-sub { flex: 1 1 auto; } body .act-btn { box-sizing: border-box; overflow: hidden; } body .world-marker { box-sizing: border-box; } body .act-btn .act-jp, body .act-btn .act-sub { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } body .npc-bubble, body .shop-door-badge { min-width: 0; overflow: hidden; } body .npc-bubble .nb-name, body .shop-door-badge .nb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } body .npc-bubble .nb-title, body .shop-door-badge .nb-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } body .npc-bubble .nb-ico, body .shop-door-badge .nb-ico { flex: none; }
 body .pet-bond-label {
   padding: 4px 11px;
   color: #8c4b59;
