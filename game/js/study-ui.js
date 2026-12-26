@@ -696,6 +696,7 @@
   let shopSellAllArm = { id: '', qty: 0, at: 0 }; // cycle 689: two-tap bulk sell
   let offeringArm = { currency: '', at: 0 }; // cycle 690: two-tap offering
   let shopBuyBulkArm = { id: '', qty: 0, at: 0 }; // cycle 691: two-tap bulk buy
+  let weaponForgeArm = { id: '', at: 0 }; // cycle 692: two-tap weapon forge
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -7716,7 +7717,7 @@
             const forgeDisabled = eq || (!owned && !(r && r.canCraft));
             const forgeLabel = eq ? '장착 중' : owned ? '장착하기'
               : w.grantOnly ? '격파 보상' : preMissing ? '이전 티어 필요'
-              : r && r.canCraft ? '제련 & 장착'
+              : r && r.canCraft ? (weaponForgeArm.id === w.id && performance.now() - weaponForgeArm.at <= 6000 ? '정말 제련 & 장착' : '제련 & 장착')
               : r && r.yenShort > 0 && r.mats.every((m) => !m.missing) ? '¥ 부족'
               : '재료 부족';
             detail = `<div class="bag-detail"><div class="bag-detail-art">${katanaArtHtml(w, 'item-art-lg')}</div><div class="bag-detail-main">
@@ -7918,6 +7919,22 @@
           b.addEventListener('click', (e) => {
             if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
+            // Cycle 692: forging spends up to ¥60,000 plus rare
+            // materials in one tap next to equip-only weapons.
+            // Arm first, confirm after the dwell (689-691 parity);
+            // equipping an owned weapon stays one tap.
+            const readiness = Rpg.getWeaponReadiness ? Rpg.getWeaponReadiness(b.dataset.wid) : null;
+            if (readiness && readiness.canCraft) {
+              if (weaponForgeArm.id !== b.dataset.wid
+                || performance.now() - weaponForgeArm.at > 6000) {
+                weaponForgeArm = { id: b.dataset.wid, at: performance.now() };
+                Sound.ui();
+                render();
+                return;
+              }
+              if (!confirmTapAllowed(weaponForgeArm.at, performance.now())) return; // cycle 692
+            }
+            weaponForgeArm = { id: '', at: 0 };
             const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
             if (res.ok) { if (!res.forged) Sound.levelUp(); toast(res.msg); }
             else { Sound.hit(); toast(res.msg); }

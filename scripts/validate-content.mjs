@@ -13609,6 +13609,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 691 shop bulk-buy confirm checked');
 }
 
+// Cycle 692: weapon forge must keep the two-tap arm
+// (one mistap spends up to ¥60,000 plus rare materials).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let weaponForgeArm',
+    'confirmTapAllowed(weaponForgeArm.at, performance.now())',
+    'performance.now() - weaponForgeArm.at > 6000',
+    'readiness.canCraft'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 692 guard missing: ${token}`);
+  console.log('cycle 692 weapon forge confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
