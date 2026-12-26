@@ -11868,6 +11868,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 592 village shop session restore checked');
 }
 
+// Cycle 593: ema delete tokens (cycle 306) travel with the save
+// export like the diary/board delete credentials; the ema
+// rate-limit state stays device-local.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const saveBlock = game.slice(game.indexOf('const SAVE_KEYS = ['),
+    game.indexOf('function collectSaveData'));
+  if (!saveBlock.includes("'kotoba_ema_tokens_v1'")) fatal.push('game.js: cycle 593 ema tokens missing from save allowlist');
+  if (saveBlock.includes("'kotoba_ema_rate_v1'")) fatal.push('game.js: cycle 593 ema rate state must stay device-local');
+  if (!game.includes("'kotoba_ema_tokens_v1']) {")) fatal.push('game.js: cycle 593 ema token shape validation missing');
+  console.log('cycle 593 ema token save transfer checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

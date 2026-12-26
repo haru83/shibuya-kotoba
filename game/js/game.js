@@ -12616,20 +12616,25 @@
     'kotoba_diary_shared_v1', 'kotoba_diary_comment_tokens_v1',
     'kotoba_diary_author_secret_v1', 'kotoba_diary_liked_v1',
     'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1',
-    'kotoba_board_helped_v1'
+    'kotoba_board_helped_v1', 'kotoba_ema_tokens_v1'
   ];
   // Community identity keys: replaced as one set when a payload
   // carries any substantive part of them, preserved when a legacy
   // (pre-201) payload carries none, so rolling back to an old
   // export on the same device does not wipe the blocked list or
-  // delete tokens created since. kotoba_mp_id alone does not count
+  // delete tokens created since. Cycle 593: ema (shared wish plaque)
+  // delete tokens joined the identity set -- they were added in cycle
+  // 306, after the cycle 201 allowlist, so a device transfer silently
+  // lost the ability to delete your own ema. The ema rate-limit state
+  // stays device-local on purpose (importing must not reset it).
+  // kotoba_mp_id alone does not count
   // as substantive -- every fresh install auto-creates one.
   const SAVE_IDENTITY_KEYS = [
     'kotoba_mp_v1', 'kotoba_mp_id', 'kotoba_mp_blocked_v1',
     'kotoba_diary_shared_v1', 'kotoba_diary_comment_tokens_v1',
     'kotoba_diary_author_secret_v1', 'kotoba_diary_liked_v1',
     'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1',
-    'kotoba_board_helped_v1'
+    'kotoba_board_helped_v1', 'kotoba_ema_tokens_v1'
   ];
   const SAVE_ARRAY_KEYS = new Set([
     'kotoba_mp_blocked_v1', 'kotoba_diary_liked_v1', 'kotoba_board_helped_v1'
@@ -12707,7 +12712,8 @@
         && isSaveToken(shared[k].token))) return false;
     }
     for (const k of ['kotoba_diary_comment_tokens_v1',
-      'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1']) {
+      'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1',
+      'kotoba_ema_tokens_v1']) {
       if (parsed[k] !== undefined && !isSaveTokenMap(parsed[k])) return false;
     }
     for (const k of ['kotoba_diary_liked_v1', 'kotoba_board_helped_v1']) {
