@@ -14118,6 +14118,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 721 chat draft preserve checked');
 }
 
+
+// Cycle 722: elevator floor/surface, omikuji draw, and ema hang
+// buttons must keep the ghost-click guard (the pointerdown opening
+// tap must not travel / spend the daily draw / post a restored
+// draft unchosen).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const harajuku = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  const checks = game.split('if (!ghostGuard(e)) return; // cycle 722').length - 1;
+  if (checks !== 2) fatal.push(`game.js: cycle 722 elevator guard checks ${checks} !== 2`);
+  for (const wiring of ['const elevatorRenderedAt = performance.now();',
+    'bindElevatorGhostGuard(btn)', 'bindElevatorGhostGuard(surf)'])
+    if (!game.includes(wiring))
+      fatal.push(`game.js: cycle 722 elevator wiring missing: ${wiring}`);
+  for (const wiring of ['function bindShrineGhostGuard(btn, openedAtMs)',
+    'bindShrineGhostGuard(hangBtn, emaOpenedAt)',
+    'if (!hangGhostGuard(e)) return; // cycle 722',
+    'bindShrineGhostGuard(drawBtn, omikujiRenderedAt)',
+    'if (!drawGhostGuard(e)) return; // cycle 722'])
+    if (!harajuku.includes(wiring))
+      fatal.push(`harajuku-system.js: cycle 722 shrine wiring missing: ${wiring}`);
+  console.log('cycle 722 elevator/shrine ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

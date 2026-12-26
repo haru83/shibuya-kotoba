@@ -10594,8 +10594,26 @@
       ? `<button type="button" class="btn-primary-sm elevator-surface-btn" data-action="surface">${ico('door')} ${surfaceLabel}</button>`
       : '';
     body.innerHTML = `<p class="elevator-dialog-note">${esc(note)}</p><div class="elevator-floor-list">${rows}</div>${surfaceBtn}`;
+    // Cycle 722: the context button opens this modal on
+    // pointerdown, so the opening tap's click could land on a
+    // floor/surface button rendered under the finger and travel
+    // to an unchosen floor (boss floor included) — the residual
+    // pointerdown-opened surface after shop 685 / quest 705 /
+    // vending 711 / story 713. Same 450ms + own-pointerdown arm
+    // as choiceClickAllowed (677); keyboard clicks pass on time.
+    const elevatorRenderedAt = performance.now();
+    const bindElevatorGhostGuard = (btn) => {
+      let armed = false;
+      btn.addEventListener('pointerdown', () => {
+        armed = choiceClickAllowed(elevatorRenderedAt, performance.now(), 1, true);
+      });
+      return (e) => choiceClickAllowed(elevatorRenderedAt, performance.now(),
+        e ? e.detail : 0, armed);
+    };
     body.querySelectorAll('.elevator-floor-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const ghostGuard = bindElevatorGhostGuard(btn);
+      btn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 722
         const f = Number(btn.dataset.floor) || 1;
         const entry = plan.floors.find((x) => x.floor === f);
         if (!entry || !entry.unlocked || entry.isCurrent) return;
@@ -10606,7 +10624,9 @@
     });
     const surf = body.querySelector('.elevator-surface-btn');
     if (surf) {
-      surf.addEventListener('click', () => {
+      const ghostGuard = bindElevatorGhostGuard(surf);
+      surf.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 722
         Sound.ui();
         if (dialog.open) dialog.close();
         if (dungeonId === 'shibuya') enterOutskirts({ from: 'dungeon' });

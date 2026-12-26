@@ -2348,6 +2348,22 @@
     });
   }
 
+  // Cycle 722: the context button opens the shrine dialogs on
+  // pointerdown, so the opening tap's click could land on a
+  // consequential button rendered under the finger — hang a
+  // restored ema draft (717) to the shared board, or spend the
+  // once-a-day omikuji draw — before the player chose anything.
+  // Same 450ms + own-pointerdown arm as the quiz guards (683);
+  // keyboard clicks (detail 0) pass on the time guard alone.
+  function bindShrineGhostGuard(btn, openedAtMs) {
+    let armed = false;
+    btn.addEventListener('pointerdown', () => {
+      armed = performance.now() - openedAtMs >= 450;
+    });
+    return (e) => performance.now() - openedAtMs >= 450
+      && (!e || e.detail === 0 || armed);
+  }
+
   function openEmaModal() {
     const dialog = document.getElementById('shrine-dialog');
     bindShrineCloseVoiceStop(dialog);
@@ -2693,7 +2709,10 @@
 
     refreshBtn.addEventListener('click', () => refreshBoard());
 
-    hangBtn.addEventListener('click', () => {
+    const emaOpenedAt = performance.now(); // cycle 722
+    const hangGhostGuard = bindShrineGhostGuard(hangBtn, emaOpenedAt);
+    hangBtn.addEventListener('click', (e) => {
+      if (!hangGhostGuard(e)) return; // cycle 722
       const nickVal = nickInput.value;
       if (!nickInput.readOnly) {
         const cleanN = emaSanitizeNickname(nickVal);
@@ -2927,6 +2946,7 @@
     };
 
     const render = () => {
+      const omikujiRenderedAt = performance.now(); // cycle 722
       const st = getShrineState();
       const daily = getDailyState();
       let html = renderTopBar(daily.collectionCount);
@@ -2989,7 +3009,9 @@
       }
       const drawBtn = body.querySelector('[data-action="draw"]');
       if (drawBtn) {
-        drawBtn.addEventListener('click', () => {
+        const drawGhostGuard = bindShrineGhostGuard(drawBtn, omikujiRenderedAt);
+        drawBtn.addEventListener('click', (e) => {
+          if (!drawGhostGuard(e)) return; // cycle 722
           const res = drawOmikuji();
           lastDrawRes = res;
           // Cycle 470: celebrate the actual daily draw (queued VFX +
