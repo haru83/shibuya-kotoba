@@ -3,6 +3,7 @@
 // one LOCALES entry in js/i18n.js. Template keys keep ${...}.
 window.KotobaLocales = window.KotobaLocales || {};
 window.KotobaLocales.en = {
+"이동해서 취소됐어요. 다시 눌러 주세요.": "Cancelled because you moved away. Tap again.",
 "闘技場 스크램블 전투 아레나": "Arena · Scramble Battle Arena",
 "코토바 노트 불러오는 중…": "Loading Kotoba Note…",
 "명대사": "Quote",

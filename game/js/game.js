@@ -8975,17 +8975,18 @@
   }
 
   function triggerAsakusaStation() {
+    if (state.dead || state.mode === 'title') return;
     const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('asakusa'));
     if (unlocked) {
       const goFast = () => runTrainTransition('to_asakusa', () => enterZone('asakusa', { from: 'world', useDoorFade: false }));
       const asDef = getZoneDef('asakusa');
-      if (asDef && lazyGateZone(asDef, goFast)) return;
+      if (asDef && lazyGateZone(asDef, lazyRetryStillHere(goFast))) return;
       goFast();
       return;
     }
     const asDef = getZoneDef('asakusa');
-    if (asDef && lazyGateZone(asDef, () => triggerAsakusaStation())) return;
-    if (!window.KotobaUI) { withUI(() => triggerAsakusaStation()); return; }
+    if (asDef && lazyGateZone(asDef, lazyRetryStillHere(() => triggerAsakusaStation()))) return;
+    if (!window.KotobaUI) { withUI(lazyRetryStillHere(() => triggerAsakusaStation())); return; }
     const As = window.ShibuyaAsakusa;
     if (!As || !As.TRAIN_TICKET_LESSON) return;
 
@@ -9069,17 +9070,18 @@
   }
 
   function triggerKyotoStation() {
+    if (state.dead || state.mode === 'title') return;
     const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('kyoto'));
     if (unlocked) {
       const goFast = () => runTrainTransition('to_kyoto', () => enterZone('kyoto', { from: 'world', useDoorFade: false }));
       const kyDef = getZoneDef('kyoto');
-      if (kyDef && lazyGateZone(kyDef, goFast)) return;
+      if (kyDef && lazyGateZone(kyDef, lazyRetryStillHere(goFast))) return;
       goFast();
       return;
     }
     const kyDef = getZoneDef('kyoto');
-    if (kyDef && lazyGateZone(kyDef, () => triggerKyotoStation())) return;
-    if (!window.KotobaUI) { withUI(() => triggerKyotoStation()); return; }
+    if (kyDef && lazyGateZone(kyDef, lazyRetryStillHere(() => triggerKyotoStation()))) return;
+    if (!window.KotobaUI) { withUI(lazyRetryStillHere(() => triggerKyotoStation())); return; }
     const Ky = window.ShibuyaKyoto;
     if (!Ky || !Ky.SHINKANSEN_TICKET_LESSON) return;
 
@@ -9149,6 +9151,7 @@
   }
 
   function triggerOsakaStation() {
+    if (state.dead || state.mode === 'title') return;
     const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('osaka'));
     if (unlocked) {
       const fromKyoto = state.mode === 'kyoto';
@@ -9156,13 +9159,13 @@
       const fromKey = fromKyoto ? 'kyoto' : 'world';
       const goFast = () => runTrainTransition(dir, () => enterZone('osaka', { from: fromKey, useDoorFade: false }));
       const osDef = getZoneDef('osaka');
-      if (osDef && lazyGateZone(osDef, goFast)) return;
+      if (osDef && lazyGateZone(osDef, lazyRetryStillHere(goFast))) return;
       goFast();
       return;
     }
     const osDef = getZoneDef('osaka');
-    if (osDef && lazyGateZone(osDef, () => triggerOsakaStation())) return;
-    if (!window.KotobaUI) { withUI(() => triggerOsakaStation()); return; }
+    if (osDef && lazyGateZone(osDef, lazyRetryStillHere(() => triggerOsakaStation()))) return;
+    if (!window.KotobaUI) { withUI(lazyRetryStillHere(() => triggerOsakaStation())); return; }
     const Os = window.ShibuyaOsaka;
     if (!Os || !Os.HANKYU_TICKET_LESSON) return;
 
@@ -9238,6 +9241,7 @@
   }
 
   function triggerOkinawaAirport() {
+    if (state.dead || state.mode === 'title') return;
     const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('okinawa'));
     if (unlocked) {
       const fromOsaka = state.mode === 'osaka';
@@ -9245,13 +9249,13 @@
       const fromKey = fromOsaka ? 'osaka' : 'world';
       const goFast = () => runTrainTransition(dir, () => enterZone('okinawa', { from: fromKey, useDoorFade: false }));
       const okDef = getZoneDef('okinawa');
-      if (okDef && lazyGateZone(okDef, goFast)) return;
+      if (okDef && lazyGateZone(okDef, lazyRetryStillHere(goFast))) return;
       goFast();
       return;
     }
     const okDef = getZoneDef('okinawa');
-    if (okDef && lazyGateZone(okDef, () => triggerOkinawaAirport())) return;
-    if (!window.KotobaUI) { withUI(() => triggerOkinawaAirport()); return; }
+    if (okDef && lazyGateZone(okDef, lazyRetryStillHere(() => triggerOkinawaAirport()))) return;
+    if (!window.KotobaUI) { withUI(lazyRetryStillHere(() => triggerOkinawaAirport())); return; }
     const Ok = window.ShibuyaOkinawa;
     if (!Ok || !Ok.FLIGHT_TICKET_LESSON) return;
 
@@ -9327,6 +9331,7 @@
   }
 
   function triggerSapporoAirport() {
+    if (state.dead || state.mode === 'title') return;
     const unlocked = !!(Study && Study.isZoneUnlocked && Study.isZoneUnlocked('sapporo'));
     if (unlocked) {
       const fromOkinawa = state.mode === 'okinawa';
@@ -9334,13 +9339,13 @@
       const fromKey = fromOkinawa ? 'okinawa' : 'world';
       const goFast = () => runTrainTransition(dir, () => enterZone('sapporo', { from: fromKey, useDoorFade: false }));
       const spDef = getZoneDef('sapporo');
-      if (spDef && lazyGateZone(spDef, goFast)) return;
+      if (spDef && lazyGateZone(spDef, lazyRetryStillHere(goFast))) return;
       goFast();
       return;
     }
     const spDef = getZoneDef('sapporo');
-    if (spDef && lazyGateZone(spDef, () => triggerSapporoAirport())) return;
-    if (!window.KotobaUI) { withUI(() => triggerSapporoAirport()); return; }
+    if (spDef && lazyGateZone(spDef, lazyRetryStillHere(() => triggerSapporoAirport()))) return;
+    if (!window.KotobaUI) { withUI(lazyRetryStillHere(() => triggerSapporoAirport())); return; }
     const Sp = window.ShibuyaSapporo;
     if (!Sp || !Sp.FLIGHT_TICKET_LESSON) return;
 
@@ -9423,6 +9428,24 @@
       window.KotobaLazy.load(name).then(retry).catch(() => showToast('로딩에 실패했어요. 다시 시도해 주세요.'));
     }
     return true;
+  }
+  // Cycle 628: a lazy-load retry must revalidate the intent. The
+  // module can take seconds on a slow connection; in that window the
+  // player may walk away, change zone, open a dialogue, or die, and
+  // the queued retry would still fire (remote train teleport, ticket
+  // dialogue over the death modal). Capture mode+position at intent
+  // time and only run the retry if the player is still there.
+  function lazyRetryStillHere(retry) {
+    const mode0 = state.mode, x0 = state.player.x, z0 = state.player.z;
+    return () => {
+      if (state.dead || state.mode === 'title') return;
+      if (state.mode !== mode0) return;
+      if (Math.hypot(state.player.x - x0, state.player.z - z0) > 14) {
+        showToast('이동해서 취소됐어요. 다시 눌러 주세요.');
+        return;
+      }
+      retry();
+    };
   }
   function withUI(fn) {
     if (window.KotobaUI) { fn(window.KotobaUI); return; }
@@ -11558,6 +11581,10 @@
 
   function triggerInteract(it) {
     if (!it) return;
+    // Cycle 628: label taps and lazy retries must not execute while
+    // dead or on the title screen (campfire heal / shop entry /
+    // dungeon descend firing under the death modal).
+    if (state.dead || state.mode === 'title') return;
     const gate = interactGate(it, state.mode, state.player.x, state.player.z);
     if (!gate.ok) {
       if (gate.silent) return;
@@ -12162,6 +12189,10 @@
   const btnItemPet = document.getElementById('btn-item-pet');
 
   function eatSnack() {
+    // Cycle 628: same dead/title guard as useQuickPotion and
+    // triggerPetFeed -- eating while dead consumed the onigiri and
+    // healed a corpse under the death modal (also on lazy retry).
+    if (state.dead || state.mode === 'title') return;
     // Cycle 12: the HUD onigiri consumes a real inventory onigiri
     // (HP +45 / SP +60) instead of a free full heal.
     // Cycle 15: inventory lives in lazy rpg; not-loaded retries after
