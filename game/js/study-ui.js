@@ -1692,6 +1692,23 @@
   // unmistakably: confetti burst + big badge pop (clap), removed
   // after the animation; reduced motion gets a quiet badge fade
   // (CSS) and no confetti pieces at all.
+  // Cycle 682: celebration/highlight removal used bare setTimeout,
+  // so hiding the page right after a correct answer (or tapping
+  // the claim CTA) erased them unseen. Reuse game.js visible
+  // dwell (freezes while hidden); fall back if not loaded yet.
+  let quizCelebrationEl = null;
+  let quizCelebrationDwell = null;
+  function visibleDwellRemove(el, ms) {
+    const reg = window.KotobaGame && window.KotobaGame.registerVisibleDwellTimer;
+    if (reg) {
+      if (!quizCelebrationDwell) quizCelebrationDwell = reg(() => {
+        if (quizCelebrationEl) { quizCelebrationEl.remove(); quizCelebrationEl = null; }
+      });
+      quizCelebrationEl = el;
+      quizCelebrationDwell.start(ms);
+    } else setTimeout(() => el.remove(), ms);
+  }
+  let questClaimHighlightDwell = null;
   function celebrateQuizCorrect() {
     document.querySelectorAll('.quiz-celebration').forEach((el) => el.remove());
     const reduced = document.body.classList.contains('reduce-motion')
@@ -1722,7 +1739,7 @@
     // A modal <dialog> lives in the top layer: a body-level overlay
     // renders UNDER it, so host the celebration inside the dialog.
     (encounterDialog && encounterDialog.open ? encounterDialog : document.body).appendChild(wrap);
-    setTimeout(() => wrap.remove(), 1750);
+    visibleDwellRemove(wrap, 1750);
   }
 
   // Cycle 181 (user feedback): a quiz option looked pre-selected.
@@ -2931,7 +2948,13 @@
           anchor.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         claimBtns.forEach((b) => b.classList.add('quest-claim-highlight'));
-        setTimeout(() => claimBtns.forEach((b) => b.classList.remove('quest-claim-highlight')), 2600);
+        const clearHighlight = () => claimBtns.forEach((b) => b.classList.remove('quest-claim-highlight'));
+        const reg = window.KotobaGame && window.KotobaGame.registerVisibleDwellTimer;
+        if (reg) {
+          if (!questClaimHighlightDwell) questClaimHighlightDwell = reg(() => { if (questClaimHighlightDwell._clear) questClaimHighlightDwell._clear(); });
+          questClaimHighlightDwell._clear = clearHighlight;
+          questClaimHighlightDwell.start(2600);
+        } else setTimeout(clearHighlight, 2600);
         if (target && target.focus) target.focus({ preventScroll: true });
       } else {
         // Unknown/future action: never leave the CTA dead.

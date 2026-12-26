@@ -13470,6 +13470,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 681 word-card visible dwell guard checked');
 }
 
+// Cycle 682: applause/celebration/highlight dwell must stay visible
+// dwell timers (bare setTimeout erased them unseen while hidden).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['const chestApplauseDwell = registerVisibleDwellTimer(() => {',
+    'chestApplauseDwell.start(2100);', '    registerVisibleDwellTimer,\n'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 682 guard missing: ${token}`);
+  for (const token of ['visibleDwellRemove(wrap, 1750);',
+    'questClaimHighlightDwell.start(2600);'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 682 guard missing: ${token}`);
+  console.log('cycle 682 applause visible dwell guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

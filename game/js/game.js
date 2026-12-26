@@ -4954,6 +4954,14 @@
     return { show: false, arrowRain: false };
   }
   let pendingDungeonRewardVfx = null;
+  // Cycle 682: applause overlay removal was a bare setTimeout, so
+  // an app switch right after opening a chest erased the badge
+  // unseen (word card 681 / toast 238 pattern). Freeze its dwell
+  // while hidden; a fresh applause restarts the same timer.
+  let chestApplauseEl = null;
+  const chestApplauseDwell = registerVisibleDwellTimer(() => {
+    if (chestApplauseEl) { chestApplauseEl.remove(); chestApplauseEl = null; }
+  });
   function spawnChestApplauseOverlay(plan) {
     // Cycle 418 (user feedback): unmistakable applause moment --
     // big clapping badge + gold confetti rain (reuses cycle 181
@@ -4980,7 +4988,8 @@
         wrap.appendChild(piece);
       }
       document.body.appendChild(wrap);
-      setTimeout(() => wrap.remove(), 2100);
+      chestApplauseEl = wrap;
+      chestApplauseDwell.start(2100);
     } catch (e) { /* overlay is decoration only */ }
   }
   function spawnDungeonRewardVfx(plan) {
@@ -15884,6 +15893,7 @@
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     _actualHealAmounts: actualHealAmounts,
     _choiceClickAllowed: choiceClickAllowed,
+    registerVisibleDwellTimer,
     _jumpBufferDecision: jumpBufferDecision,
     _elevatorChoicePlan: elevatorChoicePlan,
     _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
