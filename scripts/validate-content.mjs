@@ -11568,6 +11568,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 546 okinawa edge peds checked');
 }
 
+// Cycle 548: Sapporo plaza-wing/deck-end edge peds (37 -> 43).
+{
+  const sapporo = readFileSync(join(root, 'game/js/sapporo-system.js'), 'utf8');
+  for (const token of ['ax: 20.5, az: 23.5', 'ax: -20.5, az: 33',
+    'ax: 20.5, az: -31', 'ax: -20.5, az: -21', 'ax: 45.5, az: -32.5',
+    'ax: -51.5, az: -32.5']) {
+    if (!sapporo.includes(token)) fatal.push(`sapporo-system.js: cycle 548 edge lane missing: ${token}`);
+  }
+  console.log('cycle 548 sapporo edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -4070,7 +4070,17 @@
       { ax: 24, az: -6, bx: 24, bz: 16, outfit: 0xf59e0b, hair: 0x1f1924, speed: 1.16 },
       { ax: -24.8, az: 16, bx: -24.8, bz: -6, outfit: 0x14b8a6, hair: 0x3b271c, speed: 1.16 },
       { ax: 32, az: -35, bx: 16, bz: -35, outfit: 0x818cf8, hair: 0x27272a, speed: 1.12 },
-      { ax: -16, az: -35, bx: -32, bz: -35, outfit: 0xec4899, hair: 0x1e293b, speed: 1.12 }
+      { ax: -16, az: -35, bx: -32, bz: -35, outfit: 0xec4899, hair: 0x1e293b, speed: 1.12 },
+      // Cycle 548 (G2/G3): Sapporo fewest village peds (37). Odori/TV
+      // plaza far wings were 7-14m and both deck promenade ends 6m
+      // from nearest route; lanes clear sculpture plinths, citizen
+      // statues, spirit lanterns, snowman and cafe table.
+      { ax: 20.5, az: 23.5, bx: 20.5, bz: 33, outfit: 0x0284c7, hair: 0x292524, speed: 1.14 },
+      { ax: -20.5, az: 33, bx: -20.5, bz: 23.5, outfit: 0xe11d48, hair: 0x1c1917, speed: 1.14 },
+      { ax: 20.5, az: -31, bx: 20.5, bz: -21, outfit: 0xf59e0b, hair: 0x3b271c, speed: 1.16 },
+      { ax: -20.5, az: -21, bx: -20.5, bz: -31, outfit: 0x14b8a6, hair: 0x1f1924, speed: 1.16 },
+      { ax: 45.5, az: -32.5, bx: 51.5, bz: -32.5, outfit: 0x818cf8, hair: 0x27272a, speed: 1.12 },
+      { ax: -51.5, az: -32.5, bx: -45.5, bz: -32.5, outfit: 0xec4899, hair: 0x1e293b, speed: 1.12 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Cycle 532+539 (G2/G3): Sapporo edge pedestrians. Cycle 532: crab/
+// Cycle 532+539+548 (G2/G3): Sapporo edge pedestrians. Cycle 532: crab/
 // Tanukikoji plaza edges + back alleys. Cycle 539: north/south aprons
 // and both mid side streets were 9-16m from a route (31 peds, fewest).
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'game', 'js', 'sapporo-system.js'), 'utf8');
 const routes = [...src.matchAll(/\{\s*ax:\s*(-?[\d.]+),\s*az:\s*(-?[\d.]+),\s*bx:\s*(-?[\d.]+),\s*bz:\s*(-?[\d.]+),/g)]
   .map((m) => ({ ax: +m[1], az: +m[2], bx: +m[3], bz: +m[4] }));
-assert.equal(routes.length, 37, '37 sapporo pedestrians incl. cycle 532+539 edge lanes 12');
+assert.equal(routes.length, 43, '43 sapporo pedestrians incl. cycle 532+539+548 edge lanes 18');
 
 const distSeg = (x, z, r) => {
   const dx = r.bx - r.ax, dz = r.bz - r.az, L = dx * dx + dz * dz;
@@ -34,6 +34,12 @@ for (const [name, x, z, max] of [
   ['west mid street', -24, 5, 4],
   ['south-east apron', 24, -35, 4],
   ['south-west apron', -24, -35, 4],
+  ['odori east wing', 20, 33, 4],
+  ['odori west wing', -20, 33, 4],
+  ['tv plaza east wing', 20, -31, 4],
+  ['tv plaza west wing', -20, -31, 4],
+  ['moiwa deck far end', 51, -32.5, 4],
+  ['nakajima promenade far end', -51, -32.5, 4],
 ]) {
   const d = nearest(x, z);
   assert.ok(d <= max, `${name} ped coverage ${d.toFixed(1)}m <= ${max}m`);
@@ -44,6 +50,12 @@ const obstacles = [
   [14.5, 28.5, 3.4, 'shiba sculpture'], [-14.5, 28.5, 3.4, 'castle sculpture'],
   [15.5, -16.5, 3.4, 'swan sculpture'], [-15.5, -16.5, 3.4, 'owl sculpture'],
   [24, -21, 1.0, 'polyfork lamp'],
+  [23.2, 28.5, 1.6, 'citizen statue'], [-23.2, 28.5, 1.6, 'citizen statue'],
+  [23.2, -20, 1.6, 'citizen statue'], [-23.2, -20, 1.6, 'citizen statue'],
+  [19, -30, 1.2, 'citizen statue'], [-19, -30, 1.2, 'citizen statue'],
+  [14.2, -29, 1.2, 'spirit lantern'], [43.5, -32.5, 1.4, 'snowman'],
+  [48.5, -34.6, 1.4, 'cafe table'], [12.2, -26.8, 2.2, 'ice dungeon entrance'],
+  [-12.2, -26.8, 2.2, 'snow road exit'],
 ];
 for (const r of routes.slice(-6)) {
   for (let t = 0; t <= 1.001; t += 0.02) {
@@ -60,4 +72,4 @@ for (const r of routes.slice(-6)) {
     assert.ok(x >= -56 && x <= 56 && z >= -40 && z <= 50, 'lane inside play bounds');
   }
 }
-console.log('test-sapporo-edge-peds: PASS (37 peds, plaza edges + back alleys + aprons + mid streets covered)');
+console.log('test-sapporo-edge-peds: PASS (43 peds, plaza edges + back alleys + aprons + mid streets + plaza wings + deck ends covered)');
