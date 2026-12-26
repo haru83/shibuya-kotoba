@@ -14343,6 +14343,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 731 zone entry no-unlock-grant guard checked');
 }
 
+// Cycle 732: HUD exit must not teleport deep dungeon floors to
+// the surface (cycle 424: elevator surface button or return
+// charm; stairs go to the floor above). Button shows on floor 1
+// only and the click handler refuses deep floors.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const registry = readFileSync(join(root, 'game/js/zone-registry.js'), 'utf8');
+  for (const token of [
+    'showExitBtn: (info.floor || f) <= 1',
+    "else if (state.mode === 'dungeon' && (state.dungeonFloor || 1) > 1) {"
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 732 guard missing: ${token}`);
+  }
+  if (!registry.includes('showExitBtn: o.showExitBtn !== undefined'))
+    fatal.push('zone-registry.js: cycle 732 showExitBtn override missing');
+  console.log('cycle 732 dungeon HUD exit deep-floor guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -2049,7 +2049,7 @@
       showBossHud: o.showBossHud !== undefined ? !!o.showBossHud : hDef.showBossHud,
       showPurgeHud: hDef.showPurgeHud,
       showPurgeCrosshair: hDef.showPurgeCrosshair,
-      showExitBtn: hDef.showExitBtn,
+      showExitBtn: o.showExitBtn !== undefined ? !!o.showExitBtn : hDef.showExitBtn, // cycle 732: per-floor override
       exitIcon: hDef.exitIcon,
       exitTitle: o.exitTitle !== undefined ? o.exitTitle : hDef.exitTitle,
       attackJp: hDef.attackJp,

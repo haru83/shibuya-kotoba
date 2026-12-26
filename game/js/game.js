@@ -10781,6 +10781,9 @@
             dungeonFloor: state.dungeonFloor,
             bossFloor: !!info.isBossFloor,
             showBossHud: !!info.isBossFloor,
+            // Cycle 732: HUD exit only on floor 1; deep-floor return
+            // is the elevator surface button or a return charm (424).
+            showExitBtn: (info.floor || f) <= 1,
             exitTitle,
             lighting: {
               fogColor: dTheme.fog != null ? dTheme.fog : info.biome.fogColor,
@@ -12610,6 +12613,13 @@
   });
   btnExitMode.addEventListener('click', () => {
     if (state.mode === 'interior') exitShop();
+    else if (state.mode === 'dungeon' && (state.dungeonFloor || 1) > 1) {
+      // Cycle 732: the HUD exit teleported deep floors straight to
+      // the surface, bypassing the elevator /
+      // return-charm rule from cycle 424. Button is hidden there;
+      // this guard covers a stale visible button too.
+      showToast('지상 귀환은 엘리베이터나 귀환의 부적을 사용하세요. 계단은 위층으로 이어져요.');
+    }
     else if (state.mode === 'dungeon' && state.dungeonId && state.dungeonId !== 'shibuya') returnFromDungeon();
     else if (state.mode === 'dungeon') enterOutskirts({ from: 'dungeon' });
     else {
