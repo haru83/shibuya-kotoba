@@ -1351,6 +1351,18 @@
     };
   }
 
+  // Cycle 567 (play audit): one !/? marker for every surface that
+  // promises quest talk — giver NPC label indoors, shop door badge
+  // outdoors (Shibuya + villages). ? = report ready, ! = new request.
+  function questMarkHtml(shopId) {
+    try {
+      const nq = getNpcQuests(shopId);
+      if (nq.ready.length) return '<span class="nb-quest ready">?</span>';
+      if (nq.available.length) return '<span class="nb-quest">!</span>';
+    } catch (e) { /* quest marker is decorative */ }
+    return '';
+  }
+
   function getAvailableQuests() {
     if (!D) return [];
     return D.QUESTS.filter((q) => {
@@ -2732,6 +2744,7 @@
     getQuestDef,
     getAvailableQuests,
     getNpcQuests,
+    questMarkHtml,
     getQuestPreview,
     getDungeonFloorGuide,
     listDungeonGuides,

@@ -11,8 +11,11 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const interior = read('game/js/interior-system.js');
 const ui = read('game/js/study-ui.js');
 const css = read('game/css/style.css');
-assert.ok(interior.includes('nb-quest ready'), 'report marker');
-assert.ok(interior.includes('nb-quest">!'), 'new quest marker');
+// Cycle 567: marker html moved to shared quest-system helper.
+const qs = read('game/js/quest-system.js');
+assert.ok(qs.includes('nb-quest ready'), 'report marker');
+assert.ok(qs.includes('nb-quest">!'), 'new quest marker');
+assert.ok(interior.includes('KotobaRpg.questMarkHtml'), 'indoor label uses shared marker');
 assert.ok(interior.includes('의뢰 대화'), 'board/display quest hint');
 assert.ok(css.includes('.npc-bubble .nb-quest'), 'marker css');
 assert.ok(ui.includes('function setRpgDialogTitle'), 'title helper');

@@ -11678,6 +11678,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 566 quest pill/gps stale checked');
 }
 
+// Cycle 567: outdoor shop door badges carry the giver !/? marker
+// (Shibuya + villages, branch counters map to the main shop id).
+{
+  const qs = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  if (!qs.includes('function questMarkHtml(shopId)')) fatal.push('quest-system.js: cycle 567 questMarkHtml missing');
+  const npc = readFileSync(join(root, 'game/js/npc-system.js'), 'utf8');
+  if (!npc.includes('questMarkHtml(sm.shop.id)')) fatal.push('npc-system.js: cycle 567 door badge marker missing');
+  for (const v of ['harajuku','asakusa','kyoto','osaka','okinawa','sapporo']) {
+    const src = readFileSync(join(root, `game/js/${v}-system.js`), 'utf8');
+    if (!src.includes('questMarkHtml(t.questShopId)')) fatal.push(`${v}-system.js: cycle 567 badge marker refresh missing`);
+    if (!src.includes('labelBaseHtml')) fatal.push(`${v}-system.js: cycle 567 badge base html missing`);
+  }
+  console.log('cycle 567 quest door marker checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -2025,11 +2025,11 @@
   // Cycle 561: live !/? marker so accepting/reporting in the talk
   // window updates the NPC label without re-entering the shop.
   function questMarkHtml(shopId) {
+    // Cycle 567: shared marker from quest-system (door badges use it too).
     try {
-      const nq = window.KotobaRpg && window.KotobaRpg.getNpcQuests
-        ? window.KotobaRpg.getNpcQuests(shopId) : null;
-      if (nq && nq.ready.length) return '<span class="nb-quest ready">?</span>';
-      if (nq && nq.available.length) return '<span class="nb-quest">!</span>';
+      if (window.KotobaRpg && window.KotobaRpg.questMarkHtml) {
+        return window.KotobaRpg.questMarkHtml(shopId);
+      }
     } catch (e) { /* quest marker is decorative */ }
     return '';
   }

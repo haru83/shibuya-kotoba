@@ -4538,7 +4538,8 @@
     ];
     shopInteractables = shopCounterDefs.map((sd) => {
       const target = {
-        id: sd.id,
+        id: sd.id, questShopId: sd.cfg.id,
+        labelBaseHtml: `<span class=\"nb-name\">${sd.badge}</span><span class=\"nb-title\">${sd.badgeSub}</span>`,
         x: sd.x,
         z: sd.z,
         r: 3.4,
@@ -4665,6 +4666,15 @@
   }
 
   function refreshCompletionStates(study) {
+    // Cycle 567 (play audit): outdoor shop badges carry the giver's
+    // !/? quest marker (branch counters map to the main shop id).
+    for (const t of shopInteractables) {
+      if (!t.questShopId || !t.labelEl || !t.labelBaseHtml) continue;
+      const mark = window.KotobaRpg && window.KotobaRpg.questMarkHtml
+        ? window.KotobaRpg.questMarkHtml(t.questShopId) : '';
+      const html = t.labelBaseHtml + mark;
+      if (t.labelEl.innerHTML !== html) t.labelEl.innerHTML = html;
+    }
     const colTmp = THREE && THREE.Color ? new THREE.Color() : null;
     npcs.forEach((n, i) => {
       const done = isNpcDone(n, study);

@@ -647,7 +647,12 @@
       const allDone = members.length > 0 && doneInShop === members.length;
       sm.el.classList.toggle('done', allDone);
       const ico = (name) => (window.KotobaIcon ? window.KotobaIcon(name) : '');
-      sm.el.innerHTML = `<span class="nb-ico">${ico(allDone ? 'check' : 'door')}</span><span class="nb-name">${sm.shop.nameKo}</span><span class="nb-title">${doneInShop}/${members.length}명</span>`;
+      // Cycle 567 (play audit): outdoor door badge carries the same
+      // !/? quest marker as the giver NPC inside, so the player can
+      // see which shop holds a request/report without entering each.
+      const questMark = window.KotobaRpg && window.KotobaRpg.questMarkHtml
+        ? window.KotobaRpg.questMarkHtml(sm.shop.id) : '';
+      sm.el.innerHTML = `<span class="nb-ico">${ico(allDone ? 'check' : 'door')}</span><span class="nb-name">${sm.shop.nameKo}</span><span class="nb-title">${doneInShop}/${members.length}명</span>${questMark}`;
     }
 
     return { done: doneCount, total: npcs.length };

@@ -2509,6 +2509,13 @@
 
   function updateNpcProgressHud() {
     if (!Study) return;
+    // Cycle 567: village door badges show !/? quest markers; refresh
+    // the current village so a goal completed outdoors flips its
+    // shop badge to ? without re-entering the zone.
+    const zoneSys567 = getCustomZoneSystem(state.mode);
+    if (zoneSys567 && zoneSys567.refreshCompletionStates) {
+      zoneSys567.refreshCompletionStates(Study);
+    }
     if (window.ShibuyaNpcs) {
       const stats0 = window.ShibuyaNpcs.refreshCompletionStates(Study);
       // Cycle 19: minimap label shows the real NPC total, not a stale 55.
