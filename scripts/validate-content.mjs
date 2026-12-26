@@ -13576,6 +13576,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 688 writing share confirm checked');
 }
 
+// Cycle 689: bulk material sell must keep the two-tap arm
+// (mistap next to sell-1 dumps all materials at 35%, dwell+expiry).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let shopSellAllArm',
+    'confirmTapAllowed(shopSellAllArm.at, performance.now())',
+    'performance.now() - shopSellAllArm.at > 6000'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 689 guard missing: ${token}`);
+  console.log('cycle 689 shop sell-all confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

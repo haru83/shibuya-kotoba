@@ -19305,6 +19305,8 @@ window.KotobaLocales.en = {
 "현재 퀘스트·제련·제작 사용처가 없어요": "No current quest, forge, or crafting use",
 "1개당": "Each",
 "전부 판매": "Sell All",
+"정말 전부 판매": "Really Sell All",
+"정말 여분 판매": "Really Sell Surplus",
 "재료 공방에서 모은 재료를 소비 아이템으로 제작할 수 있어요.": "Craft gathered materials into consumable items at the Material Workshop.",
 "현재 활성 버프:": "Active Buff:",
 "옷가게 상점 열기 · 진열대": "Open Clothing Shop · Display",

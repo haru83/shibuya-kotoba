@@ -693,6 +693,7 @@
   let writePromptOffset = 0; // cycle 176: writing-topic shuffle offset
   let writingDeleteArm = { id: '', at: 0 }; // cycle 687: two-tap writing delete
   let writingShareArm = { id: '', at: 0 }; // cycle 688: two-tap share/unshare
+  let shopSellAllArm = { id: '', qty: 0, at: 0 }; // cycle 689: two-tap bulk sell
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -7768,7 +7769,7 @@
               ${useHint}
               <div class="bag-detail-actions"><span class="card-ex">1개당 ¥${unitPrice.toLocaleString()}</span>
                 <button type="button" class="mini-pill-btn btn-shop-sell" data-iid="${sel.id}" data-qty="1" ${sellable ? '' : 'disabled'}>${sellable ? `1개 판매 (+¥${unitPrice.toLocaleString()})` : `퀘스트용 🔒${questReserved}`}</button>
-                ${sellable > 1 ? `<button type="button" class="btn-claim-quest btn-shop-sell" data-iid="${sel.id}" data-qty="${sellable}">${questReserved ? '여분' : '전부'} 판매 (+¥${(unitPrice * sellable).toLocaleString()})</button>` : ''}
+                ${sellable > 1 ? `<button type="button" class="btn-claim-quest btn-shop-sell" data-iid="${sel.id}" data-qty="${sellable}">${shopSellAllArm.id === sel.id && shopSellAllArm.qty === sellable && performance.now() - shopSellAllArm.at <= 6000 ? (questReserved ? '정말 여분 판매' : '정말 전부 판매') : `${questReserved ? '여분' : '전부'} 판매`} (+¥${(unitPrice * sellable).toLocaleString()})</button>` : ''}
               </div>
             </div></div>`;
             contentHtml = `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="판매 슬롯">${slots}</div><div class="bag-selected-label">${Study.escapeHtml(sel.nameKo)}</div></div>${detail}`;
@@ -7927,6 +7928,21 @@
             if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
             const qty = Math.max(1, Number(b.dataset.qty) || 1);
+            // Cycle 689: bulk sell sits next to sell-1 and one
+            // mistap dumped every crafting material at 35% of
+            // list, irreversibly. Arm first, confirm after the
+            // dwell (687/688 parity); sell-1 stays one tap.
+            if (qty > 1) {
+              if (shopSellAllArm.id !== b.dataset.iid || shopSellAllArm.qty !== qty
+                || performance.now() - shopSellAllArm.at > 6000) {
+                shopSellAllArm = { id: b.dataset.iid, qty, at: performance.now() };
+                Sound.ui();
+                render();
+                return;
+              }
+              if (!confirmTapAllowed(shopSellAllArm.at, performance.now())) return; // cycle 689
+            }
+            shopSellAllArm = { id: '', qty: 0, at: 0 };
             const res = Rpg.sellMaterial(b.dataset.iid, qty);
             if (res.ok) { Sound.ui(); toast(res.msg); }
             else { Sound.hit(); toast(res.msg); }
