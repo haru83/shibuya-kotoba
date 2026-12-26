@@ -8554,6 +8554,20 @@
     const decay = claimDecayedReward('sign');
     return { tier: decay.tier, reward: decay.reward, eliminated: Number(wrongCount) > 0 };
   }
+  // Cycle 661: ougi chip modal / chant strip payoff. Wrong chips
+  // were never disabled (modal: no timer at all; strip: only a
+  // small time penalty), so elimination tapping always completed
+  // and paid the full chant reward + burned a daily full slot.
+  // A completion after any wrong pick now claims only the decayed
+  // tier and keeps the full slot; attack damage never changes.
+  function claimChantReward(fullReward, wrongCount) {
+    if (!(Number(wrongCount) > 0)
+      && claimRewardSlot('chant', CHANT_FULL_REWARD_PER_DAY)) {
+      return { tier: 'full', reward: { ...(fullReward || {}) } };
+    }
+    const decay = claimDecayedReward('chant');
+    return { tier: decay.tier, reward: decay.reward, eliminated: Number(wrongCount) > 0 };
+  }
   // Cycle 623: poodle lucky-yen payoff decision. Pays the skill
   // bonus while today's hit slots remain, then nothing.
   function claimPetLuckyYen(bonusYen) {
@@ -9997,6 +10011,7 @@
     claimLessonRepeatReward,
     claimDecayedReward,
     claimDialogueQuizReward,
+    claimChantReward,
     claimPetLuckyYen,
     PET_LUCKY_YEN_HITS_PER_DAY,
     LESSON_DECAY_REWARD_PER_DAY,

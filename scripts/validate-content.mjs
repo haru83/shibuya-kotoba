@@ -12171,7 +12171,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 616 decay wiring missing: ${token}`);
   }
   const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
-  if ((game.match(/claimDecayedReward\('chant'\)/g) || []).length !== 2)
+  // Cycle 661: chant decay is claimed inside claimChantReward.
+  if ((game.match(/Study\.claimChantReward\(/g) || []).length !== 2
+    || !engine.includes("const decay = claimDecayedReward('chant');"))
     fatal.push('game.js: cycle 616 chant surfaces must claim decay x2');
   // Cycle 658: sign decay is claimed inside claimDialogueQuizReward.
   if (!game.includes('Study.claimDialogueQuizReward(payload.kind, dlgWrongCount)')
@@ -13072,6 +13074,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('daily-share.js: cycle 660 unconditional daily full reward back');
   }
   console.log('cycle 660 daily-words elimination reward guard checked');
+}
+
+// Cycle 661: ougi chip modal / chant strip elimination must not
+// pay the full chant reward or burn a daily full slot.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function claimChantReward(fullReward, wrongCount) {',
+    'claimChantReward,',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 661 guard missing: ${token}`);
+  }
+  for (const token of [
+    'Study.claimChantReward(',
+    '{ wrongCount: ougiWrongCount }',
+    'chant.wrongCount',
+    'ougiWrongCount++; // cycle 661',
+    'chant.wrongCount++; // cycle 661',
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 661 guard missing: ${token}`);
+  }
+  if (game.includes("claimRewardSlot('chant'")) {
+    fatal.push('game.js: cycle 661 direct chant full-slot claim back');
+  }
+  console.log('cycle 661 chant elimination reward guard checked');
 }
 
 if (warn.length) {

@@ -65,7 +65,7 @@ function segment(from, to) {
   assert.ok(guard >= 0, 'unleashOugiAttack mode guard present');
   assert.ok(guard < seg.indexOf('state.ougi = 0'),
     'unleash guard precedes gauge consumption');
-  assert.ok(guard < seg.indexOf('claimRewardSlot'),
+  assert.ok(guard < seg.indexOf('claimChantReward'),
     'unleash guard precedes chant-reward claim');
 }
 // Chant completion bonus: no second hit / bonus outside combat.

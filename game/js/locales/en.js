@@ -3972,6 +3972,8 @@ window.KotobaLocales.en = {
 "영창 시간 초과 — 추가타는 다음 기회에": "Chant timed out — bonus hit next time",
 "영창 완성 보너스! (+10 XP)": "Chant complete bonus! (+10 XP)",
 "영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)": "Chant complete! (Today's full reward already claimed. +5 XP)",
+"영창 완성! (오답 뒤 완성이라 감쇠 보상 XP 5예요. 전액 보상은 무오답 완성만 받아요.)": "Chant complete! (Completed after a wrong pick, so this is the decayed 5 XP reward. Full rewards need a flawless chant.)",
+"${bannerText} (오답 뒤 완성이라 감쇠 보상 XP 5예요. 전액 보상은 무오답 완성만 받아요.)": "${bannerText} (Completed after a wrong pick, so this is the decayed 5 XP reward. Full rewards need a flawless chant.)",
 "영화 & 드라마": "Movies & Drama",
 "영화 관람 기념으로 프로그램북을 샀습니다.": "I bought a program booklet as a movie souvenir.",
 "영화 예고편을 보고 기대감이 높아졌습니다.": "Watching the movie trailer raised my expectations.",

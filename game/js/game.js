@@ -7756,6 +7756,7 @@
 
   let ougiTargetTokens = [];
   let ougiPicked = [];
+  let ougiWrongCount = 0; // cycle 661: elimination completions decay
   let ougiTabMode = 'chips';
 
   function unleashOugiAttack(damageScale, bannerText, ttsStr, audioUrl, opts) {
@@ -7780,13 +7781,17 @@
     const dmgWorld = Math.round((90 + slashBase * 0.9) * damageScale);
     const dmgBoss = Math.round((105 + slashBase * 0.75) * damageScale);
     if (Study && withReward) {
-      const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5);
-      const chantDecay = chantFull || !Study.claimDecayedReward
-        ? null : Study.claimDecayedReward('chant');
-      const r = chantFull
-        ? Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 600, purified: 4 })
-        : Study.awardReward({ xp: chantDecay ? chantDecay.reward.xp : 5 });
-      handleStudyReward(r, bannerText);
+      // Cycle 661: chip-modal elimination (wrong picks never
+      // disabled) pays only the decayed tier, full slot preserved.
+      const chantPlan = Study.claimChantReward
+        ? Study.claimChantReward(
+          { xp: Math.round(15 * damageScale), stamps: 1, yen: 600, purified: 4 },
+          opts && opts.wrongCount)
+        : { tier: 'full', reward: { xp: Math.round(15 * damageScale), stamps: 1, yen: 600, purified: 4 } };
+      const r = Study.awardReward(chantPlan.reward);
+      handleStudyReward(r, chantPlan.eliminated && chantPlan.tier !== 'full'
+        ? `${bannerText} (오답 뒤 완성이라 감쇠 보상 XP 5예요. 전액 보상은 무오답 완성만 받아요.)`
+        : bannerText);
     } else {
       showToast(bannerText);
     }
@@ -7838,7 +7843,7 @@
   const chantChoices = document.getElementById('chant-choices');
   const chantTimerEl = document.getElementById('chant-timer');
   const chantBarFill = document.getElementById('chant-bar-fill');
-  const chant = { active: false, tokens: [], picked: 0, tts: '', timeLeft: 0, maxTime: 12.0, order: [] };
+  const chant = { active: false, tokens: [], picked: 0, wrongCount: 0, tts: '', timeLeft: 0, maxTime: 12.0, order: [] };
   state.chantActive = false;
 
   // Cycle 15 ougi recall: chant tokens are sentence pieces, not vocab
@@ -7867,7 +7872,7 @@
     if (completed && !state.dead && isOugiCombatMode(state.mode)) {
       applyOugiRecall(chant.tokens);
       unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
-      if (Study) { const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5); const chantDecay = chantFull || !Study.claimDecayedReward ? null : Study.claimDecayedReward('chant'); const r = chantFull ? Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2 }) : Study.awardReward({ xp: chantDecay ? chantDecay.reward.xp : 5 }); handleStudyReward(r, chantFull ? '영창 완성 보너스! (+10 XP)' : chantDecay && chantDecay.tier === 'none' ? '영창 완성! (오늘 영창 보상은 다 받았어요)' : '영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)'); }
+      if (Study) { const chantPlan = Study.claimChantReward ? Study.claimChantReward({ xp: 10, stamps: 1, yen: 320, purified: 2 }, chant.wrongCount) : { tier: 'full', reward: { xp: 10, stamps: 1, yen: 320, purified: 2 } }; const r = Study.awardReward(chantPlan.reward); handleStudyReward(r, chantPlan.tier === 'full' ? '영창 완성 보너스! (+10 XP)' : chantPlan.tier === 'none' ? '영창 완성! (오늘 영창 보상은 다 받았어요)' : chantPlan.eliminated ? '영창 완성! (오답 뒤 완성이라 감쇠 보상 XP 5예요. 전액 보상은 무오답 완성만 받아요.)' : '영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)'); }
     }
   }
   // Cycle 67: combat-quiz state must not survive a mode boundary.
@@ -7915,6 +7920,7 @@
       if (chant.picked >= chant.tokens.length) { endChant(true); return; }
       renderChant();
     } else {
+      chant.wrongCount++; // cycle 661
       Sound.hit(); chant.timeLeft = Math.max(0.1, chant.timeLeft - combatAssistProfile(controlsSettings.combatAssist).chantPenalty);
       if (btn) { btn.classList.add('wrong'); setTimeout(() => btn.classList.remove('wrong'), 300); }
     }
@@ -7961,7 +7967,7 @@
     const s = nextOugiSentence();
     // Fire first (0.65x): the quiz is a bonus, never a gate on the action.
     unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null);
-    chant.tokens = s.tokens.slice(); chant.picked = 0; chant.tts = s.tts;
+    chant.tokens = s.tokens.slice(); chant.picked = 0; chant.wrongCount = 0; chant.tts = s.tts;
     chant.order = fairShuffle(s.tokens);
     chant.maxTime = combatAssistProfile(controlsSettings.combatAssist).chantTime;
     chant.timeLeft = chant.maxTime; chant.active = true; state.chantActive = true;
@@ -7989,6 +7995,7 @@
     const s = nextOugiSentence();
     ougiTargetTokens = s.tokens.slice();
     ougiPicked = [];
+    ougiWrongCount = 0;
     ougiMeaning.textContent = '뜻: ' + s.meaning;
     renderOugiUi(s.tts);
 
@@ -8025,7 +8032,7 @@
 
     if (ougiPicked.length === ougiTargetTokens.length) {
       applyOugiRecall(ougiTargetTokens);
-      unleashOugiAttack(1.0, `文章奥義 발동! 「${ougiTargetTokens.join(' ')}」`, ttsStr);
+      unleashOugiAttack(1.0, `文章奥義 발동! 「${ougiTargetTokens.join(' ')}」`, ttsStr, null, { wrongCount: ougiWrongCount });
       return;
     }
 
@@ -8043,6 +8050,7 @@
           Sound.ui();
           renderOugiUi(ttsStr);
         } else {
+          ougiWrongCount++; // cycle 661
           Sound.hit();
           showToast('어순이 다릅니다! 주어 → 목적어 → 동사 순으로 탭하세요.');
         }
