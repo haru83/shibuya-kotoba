@@ -492,6 +492,47 @@
       try { input.setSelectionRange(start, end); } catch (e2) {}
     }
   }
+  // Cycle 716: same-surface re-renders recreated every <details>
+  // row closed. Arming a deck custom-word delete hid the 정말 삭제
+  // button inside the now-closed row, toggling one easy weekday
+  // closed the settings row (multi-toggle meant reopening and
+  // re-scrolling per day), and hub equip/title taps closed the
+  // forge/achievement row being acted on; the height shrink also
+  // clamped scroll. Capture open rows (id, else class + summary
+  // title + occurrence among duplicates) and scroll before the
+  // innerHTML swap, restore after. Tab switches clear the body
+  // first (cycle 557), so their capture is empty by construction.
+  function detailsOpenKey(el) {
+    if (el.id) return '#' + el.id;
+    const summary = el.querySelector(':scope > summary');
+    const strong = summary && summary.querySelector('strong');
+    const label = ((strong || summary || {}).textContent || '')
+      .trim().replace(/\s+/g, ' ');
+    return (el.className || '') + '|' + label;
+  }
+  function captureOpenDetails(root) {
+    if (!root || !root.querySelectorAll) return null;
+    const seen = new Map();
+    const open = new Set();
+    root.querySelectorAll('details').forEach((el) => {
+      const base = detailsOpenKey(el);
+      const idx = seen.get(base) || 0;
+      seen.set(base, idx + 1);
+      if (el.open) open.add(base + '#' + idx);
+    });
+    return { open, scrollTop: root.scrollTop || 0 };
+  }
+  function restoreOpenDetails(root, snap) {
+    if (!root || !snap) return;
+    const seen = new Map();
+    root.querySelectorAll('details').forEach((el) => {
+      const base = detailsOpenKey(el);
+      const idx = seen.get(base) || 0;
+      seen.set(base, idx + 1);
+      if (snap.open.has(base + '#' + idx)) el.open = true;
+    });
+    if (snap.scrollTop) root.scrollTop = snap.scrollTop;
+  }
   function bindImeSafeSearch(input, commit, delay) {
     if (!input || typeof commit !== 'function') return null;
     const wait = typeof delay === 'number' ? delay : 220;
@@ -3191,7 +3232,16 @@
     if (!deckManageOpen) return;
     let refreshList = () => {
       const list = phoneBody.querySelector('#deck-list');
-      if (list) list.innerHTML = deckListHtml();
+      if (list) {
+        // Cycle 716: keep the expanded row (and its 정말 삭제 arm
+        // button) open across the list swap; scroll lives on
+        // phoneBody, not the list, so preserve it separately.
+        const snap = captureOpenDetails(list);
+        const scrollTop = phoneBody.scrollTop;
+        list.innerHTML = deckListHtml();
+        restoreOpenDetails(list, snap);
+        phoneBody.scrollTop = scrollTop;
+      }
       bindDeckRows();
     };
     const bindDeckRows = () => {
@@ -5502,6 +5552,9 @@
 
   // --- TAB 6: LEVEL TEST & SETTINGS ---
   function renderTestSettingsTab() {
+    // Cycle 716: option taps re-render the whole tab; keep the
+    // expanded setting row and scroll (easy-weekday multi-toggle).
+    const detailsSnap = captureOpenDetails(phoneBody);
     const p = Study.profile;
     const lt = p.levelTestResult;
     // Cycle 131: history guide — trend, per-domain totals, weakest
@@ -5688,6 +5741,7 @@
      </div>
     `;
 
+    restoreOpenDetails(phoneBody, detailsSnap); // cycle 716
     phoneBody.querySelector('#btn-phone-leveltest').addEventListener('click', () => {
       window.KotobaGame.closePhone();
       openLevelTest();
@@ -6023,6 +6077,7 @@
     setRpgDialogTitle('시부야 모험 길드 · 퀘스트 & 장비');
     const hubSurfaceGeneration = rpgSurfaceGeneration;
     let tab = initialTab || 'quests';
+    let lastHubTab = null; // cycle 716: same-tab rerender detection
     if (opts && opts.resetBagFilter) {
       bagCatFilter = 'all';
       bagQuery = '';
@@ -6033,6 +6088,12 @@
       // depletes, the next item's use button lands under the finger
       // and a double-tap consumed it too. Timestamp for ghost guard.
       const hubRenderedAt = performance.now();
+      // Cycle 716: same-tab rerenders (equip, title, filters) keep
+      // expanded forge/achievement rows and scroll; a tab switch
+      // is a new surface and starts closed at the top.
+      const detailsSnap = lastHubTab === tab
+        ? captureOpenDetails(rpgDialogBody) : null;
+      lastHubTab = tab;
       const st = Rpg.getComputedStats();
       const gs = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
       const curHp = gs && typeof gs.hp === 'number' ? Math.ceil(gs.hp) : st.maxHp;
@@ -6970,6 +7031,8 @@
       }
 
       rpgDialogBody.innerHTML = headerStats + bodyHtml;
+      if (detailsSnap) restoreOpenDetails(rpgDialogBody, detailsSnap);
+      else rpgDialogBody.scrollTop = 0; // cycle 716: new tab, top
 
       rpgDialogBody.querySelectorAll('.rpg-tab').forEach((b) => {
         b.addEventListener('click', () => { tab = b.dataset.t; Sound.ui(); render(); });

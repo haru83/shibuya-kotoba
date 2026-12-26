@@ -13974,6 +13974,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 715 search caret preserve checked');
 }
 
+// Cycle 716: same-surface re-renders must preserve expanded
+// <details> rows and scroll (deck delete arm, settings toggles,
+// hub equip/title); tab switches start closed at the top.
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const wiring of ['function captureOpenDetails(root)',
+    'function restoreOpenDetails(root, snap)',
+    'const snap = captureOpenDetails(list);',
+    'restoreOpenDetails(list, snap);',
+    'const detailsSnap = captureOpenDetails(phoneBody);',
+    'restoreOpenDetails(phoneBody, detailsSnap); // cycle 716',
+    'const detailsSnap = lastHubTab === tab',
+    'if (detailsSnap) restoreOpenDetails(rpgDialogBody, detailsSnap);',
+    'else rpgDialogBody.scrollTop = 0; // cycle 716: new tab, top'])
+    if (!study.includes(wiring))
+      fatal.push(`study-ui.js: cycle 716 details wiring missing: ${wiring}`);
+  console.log('cycle 716 details open preserve checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
