@@ -13744,7 +13744,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     'btn.innerHTML, 8100)'])
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 702 guard missing: ${token}`);
   const calls = ui.split('scheduleConfirmArmLabelRestore(() =>').length - 1;
-  if (calls !== 12) fatal.push(`study-ui.js: cycle 702 guard expected 12 label restore call sites, got ${calls}`);
+  if (calls !== 13) fatal.push(`study-ui.js: cycle 702 guard expected 13 label restore call sites, got ${calls}`);
   console.log('cycle 702 confirm arm label restore checked');
 }
 
@@ -13805,6 +13805,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!study.includes('const questRenderedAt = performance.now();'))
     fatal.push('study-ui.js: cycle 705 questRenderedAt missing');
   console.log('cycle 705 npc quest ghost guard checked');
+}
+
+// Cycle 706: bag consumable use must keep the quest-reserve
+// warning + two-tap arm and the ghost-click guard (double-tap
+// after depleting an item must not consume the next one).
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const token of ['const dipsIntoReserve = questReserved > 0 && it.count <= questReserved;',
+    'bindQuizOptionGhostGuard(b, hubRenderedAt)',
+    'if (!ghostGuard(e)) return; // cycle 706',
+    "let bagUseArm = { id: '', at: 0 }; // cycle 706"])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 706 guard missing: ${token}`);
+  console.log('cycle 706 bag quest-reserve use checked');
 }
 
 if (warn.length) {

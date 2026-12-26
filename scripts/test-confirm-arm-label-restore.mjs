@@ -26,10 +26,11 @@ assert.ok(ui.includes('expiryMs || 6100'), 'default expiry just past 6s arm');
 
 // Every arm site schedules a restore: custom delete, writing
 // delete/share, freeze, offering, postpone (8s), shop gear /
-// costume / forge / bulk buy / sell all / craft = 12 call sites
+// costume / forge / bulk buy / sell all / craft / bag quest-
+// reserve use (706) = 13 call sites
 // (offering covers both currencies through one handler).
 const calls = ui.split('scheduleConfirmArmLabelRestore(() =>').length - 1;
-assert.equal(calls, 12, `12 arm label restore call sites, got ${calls}`);
+assert.equal(calls, 13, `13 arm label restore call sites, got ${calls}`);
 assert.ok(ui.includes('btn.innerHTML, 8100)'),
   'postpone label restores at its 8s expiry');
 for (const sel of ['.btn-deck-delete', '[data-writing-delete]',

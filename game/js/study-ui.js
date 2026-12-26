@@ -710,6 +710,7 @@
   let fashionBuyArm = { key: '', at: 0 }; // cycle 693: two-tap pricey fashion/costume buy
   let craftRecipeArm = { id: '', at: 0 }; // cycle 694: two-tap pricey material craft
   let streakFreezeArmAt = 0; // cycle 695: two-tap streak-freeze buy
+  let bagUseArm = { id: '', at: 0 }; // cycle 706: two-tap quest-reserved bag use
   // Cycle 702: study-ui arms expire in the handler at 6s and the
   // render label checks the expiry, but nothing re-renders at
   // expiry, so a 정말 label stayed on screen indefinitely (701
@@ -728,6 +729,7 @@
       .replace('정말 공유 취소', '공유 취소')
       .replace('정말 공유', '피드에 공유하기')
       .replace('정말 구매 ', '')
+      .replace('정말 퀘스트용 사용', '사용하기') // cycle 706
       .replace('정말 ', '');
     if (restore === armedHtml) return;
     setTimeout(() => {
@@ -5958,6 +5960,10 @@
     }
 
     function render() {
+      // Cycle 706: bag use re-renders in place; when the used item
+      // depletes, the next item's use button lands under the finger
+      // and a double-tap consumed it too. Timestamp for ghost guard.
+      const hubRenderedAt = performance.now();
       const st = Rpg.getComputedStats();
       const gs = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
       const curHp = gs && typeof gs.hp === 'number' ? Math.ceil(gs.hp) : st.maxHp;
@@ -6241,8 +6247,16 @@
         // a slot opens its detail (name, reading, description, uses,
         // actions) in one panel below — no more wall of text cards.
         const itemState = (it) => {
-          const uses = it.category === 'material' && Rpg.getItemUses
-            ? Rpg.getItemUses(it.id) : [];
+          // Cycle 706: consumables can be quest objectives too
+          // (strawberries), but uses were material-only, so the bag
+          // showed no quest line and no reserve warning before a
+          // manual use silently regressed the quest (591 left manual
+          // use as the player's choice -- now an informed one).
+          const uses = (it.category === 'material' || it.category === 'consumable')
+            && Rpg.getItemUses ? Rpg.getItemUses(it.id) : [];
+          const questReserved = it.category === 'consumable'
+            && Rpg.getQuestReservedCount ? Rpg.getQuestReservedCount(it.id) : 0;
+          const dipsIntoReserve = questReserved > 0 && it.count <= questReserved;
           const forgeUse = uses.find((u) => u.kind === 'weapon' || u.kind === 'recipe');
           const liveState = window.KotobaGame && window.KotobaGame.getState
             ? window.KotobaGame.getState() : null;
@@ -6254,8 +6268,10 @@
             ? (useCheck.reason === 'hp_full' ? 'HP·SP 가득'
               : useCheck.reason === 'buff_no_benefit' ? '효과 없음'
               : useCheck.reason === 'not_in_dungeon' ? '던전 전용' : '보유 없음')
-            : '사용하기';
-          return { uses, forgeUse, useCheck, useLabel };
+            : dipsIntoReserve && bagUseArm.id === it.id
+              && performance.now() - bagUseArm.at <= 6000
+              ? '정말 퀘스트용 사용' : '사용하기';
+          return { uses, forgeUse, useCheck, useLabel, questReserved, dipsIntoReserve };
         };
         const bagQ = bagQuery.trim().toLowerCase();
         const bagCatLabel = { consumable: '소비 아이템', material: '재료', quest: '퀘스트 배달 물품' };
@@ -6282,7 +6298,7 @@
         const emptySlots = Math.max(0, Math.ceil(Math.max(shownItems.length, 20) / 5) * 5 - shownItems.length);
         const detailHtml = selected ? (() => {
           const it = selected;
-          const { uses, forgeUse, useCheck, useLabel } = itemState(it);
+          const { uses, forgeUse, useCheck, useLabel, questReserved, dipsIntoReserve } = itemState(it);
           return `
           <div class="bag-detail">
             <div class="bag-detail-art">${itemArtHtml(it, 'item-art-lg')}</div>
@@ -6294,6 +6310,7 @@
               <p class="bag-detail-desc">${quizTextHtml(it.descKo)}</p>
               ${uses.length ? uses.map(useLine).join('')
                 : it.category === 'material' ? '<div class="card-ex item-use-line">지금은 퀘스트·제련·제작 사용처가 없어요. 판매해도 괜찮아요.</div>' : ''}
+              ${questReserved ? `<div class="card-ex item-use-line">🔒 퀘스트용 ${questReserved}개 예약 중${dipsIntoReserve ? ' — 지금 사용하면 퀘스트 진행이 줄어요' : ' (여분부터 사용해요)'}</div>` : ''}
               <div class="bag-detail-actions">
                 <button type="button" class="mini-pill-btn btn-item-tts" data-tts="${Study.escapeHtml(it.reading || it.nameJa)}">${ico('volume')} 발음</button>
                 ${forgeUse ? `<button type="button" class="mini-pill-btn btn-item-forge" data-forge-kind="${forgeUse.kind}" data-forge-id="${forgeUse.id}">${ico('sword')} 대장간에서 보기</button>` : ''}
@@ -7070,7 +7087,27 @@
         });
       });
       rpgDialogBody.querySelectorAll('.btn-item-use').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(b, hubRenderedAt);
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 706
+          // Cycle 706: using into the quest reserve needs a second
+          // tap (600ms dwell, 6s expiry), like other irreversible
+          // spends; surplus use stays one tap.
+          const reservedNow = Rpg.getQuestReservedCount
+            ? Rpg.getQuestReservedCount(b.dataset.iid) : 0;
+          if (reservedNow > 0 && Rpg.getItemCount(b.dataset.iid) <= reservedNow
+            && !(bagUseArm.id === b.dataset.iid
+              && performance.now() - bagUseArm.at <= 6000)) {
+            bagUseArm = { id: b.dataset.iid, at: performance.now() };
+            Sound.ui();
+            render();
+            scheduleConfirmArmLabelRestore(() =>
+              rpgDialogBody.querySelector(`.btn-item-use[data-iid="${b.dataset.iid}"]`));
+            return;
+          }
+          if (bagUseArm.id === b.dataset.iid
+            && !confirmTapAllowed(bagUseArm.at, performance.now())) return; // cycle 706
+          bagUseArm = { id: '', at: 0 };
           const live = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
           const inDungeon = liveInDungeon(live);
           const res = Rpg.useConsumable(b.dataset.iid, live
