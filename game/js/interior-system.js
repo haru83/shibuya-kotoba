@@ -1929,7 +1929,14 @@
         outfit: 0x2a9d8f, hat: 'none'
       }];
     }
+    // Cycle 564 (play audit): one quest giver per shop. The !/? marker
+    // used to sit on every NPC in the shop and quest talk blocked every
+    // lesson there. The giver is the first keigo (staff-role) NPC, or
+    // the first NPC when a shop has none (dojo); village shops have a
+    // single owner. Other NPCs keep their lessons untouched.
+    const questGiverCfg = shopNpcs.find((n) => n.type === 'keigo') || shopNpcs[0];
     indoorNpcs = shopNpcs.map((cfg, idx) => {
+      const isQuestGiver = cfg === questGiverCfg;
       const done = study && study.profile && study.profile.completed && (
         cfg.type === 'keigo'
           ? (study.profile.completed.keigo || []).includes(cfg.refId)
@@ -1943,11 +1950,11 @@
       // Cycle 555 (play audit): quest marker on the giver NPC label so
       // the accept/report entry point is visible in Shibuya shops too
       // (? = report ready, ! = new request; talk via board/display).
-      const questMark = questMarkHtml(shop.id);
+      const questMark = isQuestGiver ? questMarkHtml(shop.id) : '';
       labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>${questMark}`;
       indoorLabelLayer.appendChild(labelEl);
 
-      const entry = { ...cfg, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, questMark, phase: idx * 0.8, model, labelEl };
+      const entry = { ...cfg, isQuestGiver, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, questMark, phase: idx * 0.8, model, labelEl };
       labelEl.addEventListener('pointerdown', (e) => {
         e.stopPropagation(); e.preventDefault();
         if (window.KotobaGame && window.KotobaGame.triggerInteract) {
@@ -2034,7 +2041,7 @@
           ? (study.profile.completed.keigo || []).includes(n.refId)
           : (study.profile.completed.quotes || []).includes(n.refId)
       );
-      const mark = questMarkHtml(n.shopId);
+      const mark = n.isQuestGiver ? questMarkHtml(n.shopId) : '';
       if (done !== n.completed || mark !== (n.questMark || '')) {
         n.completed = done;
         n.questMark = mark;

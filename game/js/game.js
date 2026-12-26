@@ -11105,10 +11105,14 @@
   }
 
   // Cycle 561: a !/? marker promises quest talk. If this shop's giver
-  // has a ready/new request, talking to the indoor NPC opens that talk
-  // first; with no pending request the NPC keeps its lesson.
+  // has a ready/new request, talking to the giver opens that talk
+  // first; with no pending request the giver keeps its lesson.
+  // Cycle 564: only the designated giver NPC (isQuestGiver) is gated —
+  // every other NPC in the shop keeps its lesson even while a quest
+  // is pending at the giver.
   function questTalkFor(it) {
     if (!it || state.mode !== 'interior' || !state.activeShop) return null;
+    if (!it.isQuestGiver) return null;
     if (!it.shopId || it.shopId !== state.activeShop.id) return null;
     const Rpg = window.KotobaRpg;
     if (!Rpg || !Rpg.getNpcQuests) return null;
