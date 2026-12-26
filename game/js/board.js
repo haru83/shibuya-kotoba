@@ -719,8 +719,20 @@
 
   // ---- Board UI (mounted into the writing tab) ----
   var boardRoot = null;
-  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction', hasMore: false, nextCursor: null, loadingMore: false, draftRestored: false, composeOpen: false };
+  var boardState = { status: 'idle', posts: [], filter: 'all', composeKind: 'correction', hasMore: false, nextCursor: null, loadingMore: false, refreshing: false, draftRestored: false, composeOpen: false };
   var refreshSeq = 0;
+  // Cycle 642: a load-more started while a refresh is in flight
+  // captures the new refresh generation but the old cursor, so it
+  // could merge a stale page into the refreshed list. A submit
+  // completion likewise must only clear the exact draft snapshot it
+  // posted; text typed while the request was in flight is a new
+  // draft, not part of the submitted one.
+  function boardLoadMoreDecision(loadingMore, refreshing) {
+    return !loadingMore && !refreshing ? 'start' : 'blocked';
+  }
+  function boardDraftClearDecision(submitted, current) {
+    return submitted === current ? 'clear' : 'preserve';
+  }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -742,24 +754,29 @@
   function refreshBoard() {
     if (!boardRoot) return Promise.resolve();
     if (!configured || !helpers) {
-      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind, hasMore: false, nextCursor: null, loadingMore: false, draftRestored: boardState.draftRestored, composeOpen: boardState.composeOpen };
+      boardState = { status: 'preparing', posts: [], filter: boardState.filter, composeKind: boardState.composeKind, hasMore: false, nextCursor: null, loadingMore: false, refreshing: false, draftRestored: boardState.draftRestored, composeOpen: boardState.composeOpen };
       renderBoard();
       return Promise.resolve();
     }
+    var seq = ++refreshSeq;
+    boardState.refreshing = true;
     if (boardState.status !== 'ready') {
       boardState.status = 'loading';
       renderBoard();
+    } else {
+      var moreBtn = boardRoot.querySelector('.board-more');
+      if (moreBtn) moreBtn.disabled = true;
     }
-    var seq = ++refreshSeq;
     return ensureClient().then(function (client) {
       return client.fetchPosts();
     }).then(function (res) {
       if (seq !== refreshSeq) return; // a newer refresh superseded us
+      boardState.refreshing = false;
+      boardState.loadingMore = false;
       if (res.ok) {
         boardState.status = 'ready'; boardState.posts = res.posts;
         boardState.hasMore = !!res.hasMore;
         boardState.nextCursor = res.nextCursor || null;
-        boardState.loadingMore = false;
       } else {
         boardState.status = res.reason === 'preparing' ? 'preparing' : 'error';
         boardState.posts = []; boardState.hasMore = false; boardState.nextCursor = null;
@@ -767,14 +784,17 @@
       renderBoard();
     }).catch(function () {
       if (seq !== refreshSeq) return;
+      boardState.refreshing = false;
+      boardState.loadingMore = false;
       boardState.status = 'error';
       boardState.posts = []; boardState.hasMore = false; boardState.nextCursor = null;
       renderBoard();
     });
   }
   function loadMoreBoard() {
-    if (!boardRoot || boardState.loadingMore || !boardState.hasMore ||
-        !boardState.nextCursor) return Promise.resolve();
+    if (!boardRoot ||
+        boardLoadMoreDecision(boardState.loadingMore, boardState.refreshing) !== 'start' ||
+        !boardState.hasMore || !boardState.nextCursor) return Promise.resolve();
     boardState.loadingMore = true;
     renderBoard();
     var cursor = boardState.nextCursor;
@@ -782,16 +802,16 @@
     return ensureClient().then(function (client) {
       return client.fetchPosts(cursor);
     }).then(function (res) {
-      boardState.loadingMore = false;
       if (seq !== refreshSeq) return; // refreshed meanwhile; page is stale
+      boardState.loadingMore = false;
       if (!res.ok) { reasonToast(res.reason); renderBoard(); return; }
       boardState.posts = helpers.mergePage(boardState.posts, res.posts);
       boardState.hasMore = !!res.hasMore;
       boardState.nextCursor = res.nextCursor || null;
       renderBoard();
     }).catch(function () {
-      boardState.loadingMore = false;
       if (seq !== refreshSeq) return;
+      boardState.loadingMore = false;
       reasonToast('error');
       renderBoard();
     });
@@ -881,9 +901,10 @@
     posts.forEach(function (post) { body.appendChild(postCard(post)); });
     if (boardState.hasMore) {
       var moreBtn = el('button', 'tool-pill-btn board-more',
-        boardState.loadingMore ? '불러오는 중이에요…' : '이전 글 더 보기');
+        boardState.loadingMore || boardState.refreshing
+          ? '불러오는 중이에요…' : '이전 글 더 보기');
       moreBtn.type = 'button';
-      moreBtn.disabled = !!boardState.loadingMore;
+      moreBtn.disabled = !!(boardState.loadingMore || boardState.refreshing);
       moreBtn.addEventListener('click', function () { loadMoreBoard(); });
       body.appendChild(moreBtn);
     }
@@ -962,12 +983,17 @@
     submit.addEventListener('click', function () {
       if (submit.disabled) return; // cycle 637 in-flight parity
       if (!sentence.value.trim()) { reasonToast('empty'); return; }
+      var submittedKind = boardState.composeKind;
+      var submittedSentence = sentence.value;
+      var submittedNote = note.value;
+      var submittedDraft = submittedKind + '\0' + submittedSentence +
+        '\0' + submittedNote;
       submit.disabled = true;
       ensureClient().then(function (client) {
         return client.createPost({
-          kind: boardState.composeKind,
-          sentence: sentence.value,
-          note: note.value
+          kind: submittedKind,
+          sentence: submittedSentence,
+          note: submittedNote
         });
       }).then(function (res) {
         submit.disabled = false;
@@ -977,10 +1003,38 @@
           tokens[res.id] = res.token;
           saveJson(POST_TOKENS_KEY, tokens);
         }
-        sentence.value = '';
-        note.value = '';
-        clearBoardDraft();
-        boardState.composeOpen = false;
+        var currentSentence = boardRoot
+          ? boardRoot.querySelector('.board-sentence-input') : null;
+        var currentNote = boardRoot
+          ? boardRoot.querySelector('.board-note-input') : null;
+        var currentDraft = boardState.composeKind + '\0' +
+          (currentSentence ? currentSentence.value : sentence.value) + '\0' +
+          (currentNote ? currentNote.value : note.value);
+        var storedDraft = loadBoardDraft();
+        var storedDraftKey = storedDraft
+          ? storedDraft.kind + '\0' + storedDraft.sentence + '\0' + storedDraft.note
+          : submittedDraft;
+        if (boardDraftClearDecision(submittedDraft, currentDraft) === 'clear' &&
+            boardDraftClearDecision(submittedDraft, storedDraftKey) === 'clear') {
+          if (currentSentence) currentSentence.value = '';
+          if (currentNote) currentNote.value = '';
+          sentence.value = '';
+          note.value = '';
+          clearBoardDraft();
+          boardState.composeOpen = false;
+        } else {
+          // Text/kind changed while posting: that is the next draft.
+          if (currentDraft === submittedDraft && storedDraft) {
+            boardState.composeKind = storedDraft.kind;
+            if (currentSentence) currentSentence.value = storedDraft.sentence;
+            if (currentNote) currentNote.value = storedDraft.note;
+            sentence.value = storedDraft.sentence;
+            note.value = storedDraft.note;
+          }
+          saveBoardDraft(currentSentence ? currentSentence.value : sentence.value,
+            currentNote ? currentNote.value : note.value);
+          boardState.composeOpen = true;
+        }
         boardState.draftRestored = false;
         window.dispatchEvent(new CustomEvent('kotoba:social-moment',
           { detail: { kind: 'board-post' } }));
@@ -1196,10 +1250,11 @@
       // disabled send button -- a double Enter (or Enter after a
       // tap) posted the same answer twice while in flight.
       if (send.disabled) return;
-      if (!input.value.trim()) return;
+      var submittedText = input.value;
+      if (!submittedText.trim()) return;
       send.disabled = true;
       ensureClient().then(function (client) {
-        return client.answer(post.id, input.value);
+        return client.answer(post.id, submittedText);
       }).then(function (r) {
         send.disabled = false;
         if (!r.ok) { reasonToast(r.reason); return; }
@@ -1208,9 +1263,16 @@
           tokens[r.answer.id] = r.token;
           saveJson(ANSWER_TOKENS_KEY, tokens);
         }
-        state.draft = '';
+        var storedDraft = loadAnswerDraft(post.id);
+        if (boardDraftClearDecision(submittedText, input.value) === 'clear' &&
+            boardDraftClearDecision(submittedText, storedDraft) === 'clear') {
+          state.draft = '';
+          clearAnswerDraft(post.id);
+        } else {
+          state.draft = input.value !== submittedText ? input.value : storedDraft;
+          saveAnswerDraft(post.id, state.draft);
+        }
         state.draftRestored = false;
-        clearAnswerDraft(post.id);
         window.dispatchEvent(new CustomEvent('kotoba:social-moment',
           { detail: { kind: 'board-answer' } }));
         if (r.answer) {

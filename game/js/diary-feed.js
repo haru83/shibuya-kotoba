@@ -1067,7 +1067,7 @@
 
   // ---- Feed UI (mounted into the writing tab) ----
   var feedRoot = null;
-  var feedState = { status: 'idle', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+  var feedState = { status: 'idle', diaries: [], hasMore: false, nextCursor: null, loadingMore: false, refreshing: false };
   // Cycle 634: board.js already sequence-guards its refresh, but the
   // diary feed did not. mountFeed refreshes on every writing-tab
   // render, so overlapping refreshes could land out of order and an
@@ -1078,6 +1078,15 @@
   var feedRefreshSeq = 0;
   function feedRequestDecision(requestSeq, currentSeq) {
     return requestSeq === currentSeq ? 'apply' : 'drop-stale';
+  }
+  // Cycle 642: load-more must not start during a refresh (it would
+  // capture the new generation with the old cursor), and a comment
+  // submit completion must only clear the exact submitted draft.
+  function feedLoadMoreDecision(loadingMore, refreshing) {
+    return !loadingMore && !refreshing ? 'start' : 'blocked';
+  }
+  function feedDraftClearDecision(submitted, current) {
+    return submitted === current ? 'clear' : 'preserve';
   }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -1100,36 +1109,41 @@
   function refreshFeed() {
     if (!feedRoot) return Promise.resolve();
     if (!configured) {
-      feedState = { status: 'preparing', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+      feedState = { status: 'preparing', diaries: [], hasMore: false, nextCursor: null, loadingMore: false, refreshing: false };
       renderFeed();
       return Promise.resolve();
     }
-    if (feedState.status !== 'ready') {
-      feedState = { status: 'loading', diaries: feedState.diaries, hasMore: false, nextCursor: null, loadingMore: false };
-      renderFeed();
-    }
     var seq = ++feedRefreshSeq;
+    if (feedState.status !== 'ready') {
+      feedState = { status: 'loading', diaries: feedState.diaries, hasMore: false, nextCursor: null, loadingMore: false, refreshing: true };
+      renderFeed();
+    } else {
+      feedState.refreshing = true;
+      var moreBtn = feedRoot.querySelector('.diary-feed-more');
+      if (moreBtn) moreBtn.disabled = true;
+    }
     return ensureClient().then(function (client) {
       return client.fetchFeed();
     }).then(function (res) {
       if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
       if (res.ok) {
         feedState = { status: 'ready', diaries: res.diaries,
-          hasMore: !!res.hasMore, nextCursor: res.nextCursor || null, loadingMore: false };
+          hasMore: !!res.hasMore, nextCursor: res.nextCursor || null, loadingMore: false, refreshing: false };
       } else {
         feedState = { status: res.reason === 'preparing' ? 'preparing' : 'error',
-          diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+          diaries: [], hasMore: false, nextCursor: null, loadingMore: false, refreshing: false };
       }
       renderFeed();
     }).catch(function () {
       if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
-      feedState = { status: 'error', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+      feedState = { status: 'error', diaries: [], hasMore: false, nextCursor: null, loadingMore: false, refreshing: false };
       renderFeed();
     });
   }
   function loadMoreFeed() {
-    if (!feedRoot || feedState.loadingMore || !feedState.hasMore ||
-        !feedState.nextCursor) return Promise.resolve();
+    if (!feedRoot ||
+        feedLoadMoreDecision(feedState.loadingMore, feedState.refreshing) !== 'start' ||
+        !feedState.hasMore || !feedState.nextCursor) return Promise.resolve();
     feedState.loadingMore = true;
     renderFeed();
     var cursor = feedState.nextCursor;
@@ -1137,16 +1151,16 @@
     return ensureClient().then(function (client) {
       return client.fetchFeed(cursor);
     }).then(function (res) {
-      feedState.loadingMore = false;
       if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
+      feedState.loadingMore = false;
       if (!res.ok) { reasonToast(res.reason); renderFeed(); return; }
       feedState.diaries = dfMergePage(feedState.diaries, res.diaries);
       feedState.hasMore = !!res.hasMore;
       feedState.nextCursor = res.nextCursor || null;
       renderFeed();
     }).catch(function () {
-      feedState.loadingMore = false;
       if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
+      feedState.loadingMore = false;
       reasonToast('error');
       renderFeed();
     });
@@ -1195,9 +1209,10 @@
     });
     if (feedState.hasMore) {
       var moreBtn = el('button', 'tool-pill-btn diary-feed-more',
-        feedState.loadingMore ? '불러오는 중이에요…' : '이전 일기 더 보기');
+        feedState.loadingMore || feedState.refreshing
+          ? '불러오는 중이에요…' : '이전 일기 더 보기');
       moreBtn.type = 'button';
-      moreBtn.disabled = !!feedState.loadingMore;
+      moreBtn.disabled = !!(feedState.loadingMore || feedState.refreshing);
       moreBtn.addEventListener('click', function () { loadMoreFeed(); });
       body.appendChild(moreBtn);
     }
@@ -1437,9 +1452,16 @@
           tokens[r.comment.id] = r.token;
           saveJson(COMMENT_TOKENS_KEY, tokens);
         }
-        state.draft = '';
+        var storedDraft = loadCommentDraft(diary.id);
+        if (feedDraftClearDecision(text, input.value) === 'clear' &&
+            feedDraftClearDecision(text, storedDraft) === 'clear') {
+          state.draft = '';
+          clearCommentDraft(diary.id);
+        } else {
+          state.draft = input.value !== text ? input.value : storedDraft;
+          saveCommentDraft(diary.id, state.draft);
+        }
         state.draftRestored = false;
-        clearCommentDraft(diary.id);
         window.dispatchEvent(new CustomEvent('kotoba:social-moment',
           { detail: { kind: 'diary-comment' } }));
         if (r.comment) {
@@ -1511,7 +1533,7 @@
     // force the preparing state (tables not applied yet).
     _debugFeed: function (rows) {
       feedState = {
-        status: 'ready', hasMore: false, nextCursor: null, loadingMore: false,
+        status: 'ready', hasMore: false, nextCursor: null, loadingMore: false, refreshing: false,
         diaries: (rows || []).map(function (r) {
           var d = dfDecodeDiary(r, null);
           if (d) {
@@ -1526,7 +1548,7 @@
       return feedState.diaries.length;
     },
     _debugPreparing: function () {
-      feedState = { status: 'preparing', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+      feedState = { status: 'preparing', diaries: [], hasMore: false, nextCursor: null, loadingMore: false, refreshing: false };
       renderFeed();
     },
     // QA/capture only: swap in a fake supabase-like client.

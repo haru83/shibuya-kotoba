@@ -11408,6 +11408,15 @@
       isStillValid: () => state.mode === 'dialogue' && !!state.activeDlg
         && state.activeDlg.id === npc.id
     };
+    const failLesson = () => {
+      // Cycle 642: the lesson never opened, so restore without the
+      // daily talk heal/affinity and kick a failed dataset retry.
+      if (Study && Study.retryFailedData) {
+        Study.retryFailedData().catch(() => {});
+      }
+      showToast('대화를 불러오지 못했어요. 다시 말을 걸어 주세요.', 3600);
+      onDone(true);
+    };
     const openLesson = () => {
       // Cycle 291: mode/HUD are already flipped to dialogue above, so
       // a throw inside the modal render froze the screen with no way
@@ -11441,9 +11450,8 @@
         }
       } catch (err) {
         console.error('NPC lesson modal failed', err);
-        showToast('대화를 불러오지 못했어요. 다시 말을 걸어 주세요.', 3600);
       }
-      onDone();
+      failLesson();
     };
     // Lesson datasets are deferred (cycle 7); wait for the needed one
     // instead of silently ending the conversation.
@@ -11457,6 +11465,7 @@
       // so drop silently without onDone (no heal, no mode yank).
       Study.ensureData(need).then(() => {
         if (state.dead || !npcLessonOpts.isStillValid()) return;
+        if (!Study.isDataLoaded(need)) { failLesson(); return; }
         openLesson();
       });
     } else {

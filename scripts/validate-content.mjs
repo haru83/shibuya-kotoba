@@ -12628,6 +12628,65 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 641 ema post refresh race guard checked');
 }
 
+// Cycle 642: social async ownership -- board/feed load-more must
+// not start during a refresh with the old cursor, stale load-more
+// landings must not clear the new generation's flag, submit
+// completions must only clear the exact draft snapshot posted,
+// and a failed NPC lesson must abort without the daily talk heal.
+{
+  const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
+  const feed = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const [src, file, tokens] of [
+    [board, 'board.js', [
+      'function boardLoadMoreDecision(loadingMore, refreshing)',
+      'function boardDraftClearDecision(submitted, current)',
+      'boardState.refreshing = true;',
+      "boardLoadMoreDecision(boardState.loadingMore, boardState.refreshing) !== 'start'",
+      'var submittedSentence = sentence.value;',
+      "boardDraftClearDecision(submittedDraft, currentDraft) === 'clear'",
+      'var submittedText = input.value;',
+      "boardDraftClearDecision(submittedText, storedDraft) === 'clear'"
+    ]],
+    [feed, 'diary-feed.js', [
+      'function feedLoadMoreDecision(loadingMore, refreshing)',
+      'function feedDraftClearDecision(submitted, current)',
+      'feedState.refreshing = true;',
+      "feedLoadMoreDecision(feedState.loadingMore, feedState.refreshing) !== 'start'",
+      "feedDraftClearDecision(text, input.value) === 'clear'",
+      "feedDraftClearDecision(text, storedDraft) === 'clear'"
+    ]]
+  ]) {
+    for (const token of tokens) {
+      if (!src.includes(token)) fatal.push(`${file}: cycle 642 guard missing: ${token}`);
+    }
+  }
+  const boardLm = board.slice(board.indexOf('function loadMoreBoard()'),
+    board.indexOf('function kindLabel'));
+  if (/boardState\.loadingMore = false;\n\s+if \(seq !== refreshSeq\)/.test(boardLm)) {
+    fatal.push('board.js: cycle 642 stale load-more clears flag before seq check');
+  }
+  const feedLm = feed.slice(feed.indexOf('function loadMoreFeed()'),
+    feed.indexOf('function renderFeed()'));
+  if (/feedState\.loadingMore = false;\n\s+if \(feedRequestDecision/.test(feedLm)) {
+    fatal.push('diary-feed.js: cycle 642 stale load-more clears flag before seq check');
+  }
+  const npcStart = game.indexOf('function interactWithNpc(npc)');
+  const npcBody = game.slice(npcStart, game.indexOf('function sitOnSeat(seat)', npcStart));
+  for (const token of [
+    'const failLesson = () => {',
+    'Study.retryFailedData().catch(() => {});',
+    'onDone(true);',
+    'if (!Study.isDataLoaded(need)) { failLesson(); return; }'
+  ]) {
+    if (!npcBody.includes(token)) fatal.push(`game.js: cycle 642 guard missing: ${token}`);
+  }
+  if (npcBody.includes('\n      onDone();')) {
+    fatal.push('game.js: cycle 642 failed NPC lesson settles as completed talk');
+  }
+  console.log('cycle 642 social async ownership guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

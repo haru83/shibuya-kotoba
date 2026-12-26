@@ -15,7 +15,7 @@ const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
 const feed = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
 
 for (const [name, src, call] of [
-  ['board answer', board, 'client.answer(post.id, input.value)'],
+  ['board answer', board, 'client.answer(post.id, submittedText)'],
   ['diary comment', feed, 'client.comment(diary.id, text)']
 ]) {
   const at = src.indexOf(call);
