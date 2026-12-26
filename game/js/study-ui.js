@@ -7093,7 +7093,7 @@
               <div class="bag-detail-name"><strong>${Study.escapeHtml(sel.name)}</strong><span>${SLOT_LABELS[sel.slot] || sel.slot} 슬롯 · Lv.${sel.requiredLevel}${sel.isRare ? ' · ★ 레어' : ''}</span></div>
               ${bonusById[sel.id] ? `<p class="bag-detail-desc shop-item-bonus">${Study.escapeHtml(bonusById[sel.id])}</p>` : ''}
               <div class="bag-detail-actions">${owned
-                ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-costume-act="equip" data-id="${sel.id}">${equipped ? `착용 중 ${ico('check')}` : '착용하기'}</button>`
+                ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-costume-act="equip" data-id="${sel.id}">${equipped ? `착용 중 ${ico('check')} · 해제` : '착용하기'}</button>`
                 : locked
                   ? `<button type="button" class="shop-btn locked" disabled>LV.${sel.requiredLevel} 해금</button>`
                   : `<button type="button" class="shop-btn buy" data-shop-costume-act="buy-stamp" data-id="${sel.id}" ${canStamp ? '' : 'disabled'}>${ico('paw')} ${sel.stampCost}${canStamp ? '' : ' 부족'}</button><button type="button" class="shop-btn buy-yen" data-shop-costume-act="buy-yen" data-id="${sel.id}" ${canYen ? '' : 'disabled'}>¥${(sel.yenCost / 1000)}k${canYen ? '' : ' 부족'}</button>`}</div>

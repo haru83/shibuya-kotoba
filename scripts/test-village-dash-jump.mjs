@@ -16,8 +16,8 @@ for (const m of ['world', 'boss', 'interior', 'outskirts', 'dungeon']) {
   assert.ok(game.includes(`m === '${m}'`), `legacy mode kept: ${m}`);
 }
 // Both perform functions use the helper; no hard-coded gate remains.
-assert.equal((game.match(/if \(!isMoveActionMode\(\)\) return;/g) || []).length, 2,
-  'performJump + performDash gates');
+assert.equal((game.match(/if \(!isMoveActionMode\(\)\) return;/g) || []).length, 3,
+  'performJump + performDash + performSlash gates (578)');
 assert.ok(!game.includes("state.mode !== 'interior' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;"),
   'old dash/jump allowlist gate removed');
 // Every village/road zone is registered playable, so the helper

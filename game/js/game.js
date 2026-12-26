@@ -1938,14 +1938,31 @@
       ? window.KotobaRpg.getTrackedQuest() : null;
     if (tracked) updateQuestPill(tracked);
   }
+  // Cycle 578 (UI audit P1-1): since cycle 576 the first/next main
+  // quest is accepted by talking to its giver, so a player with no
+  // tracked quest still needs a pointer to that NPC. The pill and
+  // GPS below reuse this; accepting stays dialogue-only.
+  function nextMainQuest() {
+    const Rpg = window.KotobaRpg;
+    if (!Rpg || !Rpg.getAvailableQuests) return null;
+    if (Rpg.getTrackedQuest && Rpg.getTrackedQuest()) return null;
+    const mains = Rpg.getAvailableQuests()
+      .filter((q) => q.chain === 'main' && q.giverShopId)
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+    return mains[0] || null;
+  }
   function showFirstGuideToast() {
     try {
       if (localStorage.getItem('kotoba_first_guide_shown')) return;
-      localStorage.setItem('kotoba_first_guide_shown', '1');
       const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
         ? window.KotobaRpg.getTrackedQuest() : null;
+      const next = tracked ? null : nextMainQuest();
+      if (!tracked && !next) return; // do not spend the one-shot flag
+      localStorage.setItem('kotoba_first_guide_shown', '1');
       if (tracked) {
         showToast(`첫 목표: ${tracked.title} — 머리 위 GPS 화살표와 빛기둥을 따라가세요!`, 5200);
+      } else {
+        showToast(`첫 부탁: ${next.giverName || '의뢰인'}에게 말을 걸어보세요 — 머리 위 GPS 화살표와 빛기둥을 따라가세요!`, 5200);
       }
     } catch (e) { /* storage unavailable */ }
   }
@@ -2002,7 +2019,7 @@
         ? window.KotobaRpg.getTrackedQuest() : null;
       questWpKey = null;
       syncQuestWaypoint(tracked);
-      if (tracked) updateQuestPill(tracked);
+      updateQuestPill(tracked);
       // The old first-goal toast was deferred until onboarding finished.
       setTimeout(showFirstGuideToast, 4800);
     }
@@ -2368,7 +2385,13 @@
   let questWpKey = null;
   let questWpSuppressedKey = null;
   function resolveQuestWaypoint(tracked) {
-    if (!tracked) return null;
+    if (!tracked) {
+      const next = nextMainQuest();
+      if (!next) return null;
+      const shop = Study && Study.db && Study.db.shops
+        ? Study.db.shops.find((sh) => sh.id === next.giverShopId) : null;
+      return shop ? { x: shop.doorX, z: shop.doorZ, name: `${next.giverName || '의뢰인'}에게 말 걸기`, zone: '퀘스트' } : null;
+    }
     const shopDoor = (shopId, label) => {
       const shop = Study && Study.db && Study.db.shops
         ? Study.db.shops.find((sh) => sh.id === shopId) : null;
@@ -2394,7 +2417,8 @@
     if (onboardingActive()) return; // onboarding owns the GPS until done
     if (!window.ShibuyaNpcs || state.mode !== 'world') return;
     const dest = resolveQuestWaypoint(tracked);
-    const key = tracked && dest ? `${tracked.id}:${tracked.ready ? 'turnin' : 'go'}:${Math.round(dest.x)},${Math.round(dest.z)}` : null;
+    const guide = tracked || nextMainQuest();
+    const key = guide && dest ? `${guide.id}:${tracked && tracked.ready ? 'turnin' : 'go'}:${Math.round(dest.x)},${Math.round(dest.z)}` : null;
     const current = window.ShibuyaNpcs.getWaypoint();
     if (current && !String(current.id || '').startsWith('quest:')) return; // manual GPS wins
     if (!key) {
@@ -2408,7 +2432,7 @@
       if (Math.hypot(dest.x - state.player.x, dest.z - state.player.z) < 9) return;
     }
     if (!current || questWpKey !== key) {
-      window.ShibuyaNpcs.setWaypoint({ id: `quest:${tracked.id}`, x: dest.x, z: dest.z, name: dest.name, zone: dest.zone });
+      window.ShibuyaNpcs.setWaypoint({ id: `quest:${guide.id}`, x: dest.x, z: dest.z, name: dest.name, zone: dest.zone });
       questWpKey = key;
     }
   }
@@ -2442,6 +2466,15 @@
       return;
     }
     if (!QUEST_PILL_MODES.has(state.mode) || !tracked) {
+      const next = state.mode === 'world' && !tracked ? nextMainQuest() : null;
+      if (next) {
+        hudQuestText.textContent = `[새 부탁] ${next.giverName || '의뢰인'}에게 말을 걸어보세요`;
+        const dest = resolveQuestWaypoint(null);
+        const dist = dest ? Math.round(Math.hypot(dest.x - state.player.x, dest.z - state.player.z)) : null;
+        hudQuestSub.textContent = dist != null ? `${next.title} · ${dest.name} ${dist}m` : next.title;
+        hudQuestSub.classList.remove('hidden');
+        return;
+      }
       hudQuestSub.classList.add('hidden');
       if (QUEST_PILL_MODES.has(state.mode) && state.mode !== 'world' && zoneQuestLabel) {
         hudQuestText.textContent = zoneQuestLabel;
@@ -2538,7 +2571,7 @@
     if (state.mode === 'world') {
       const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
       syncQuestWaypoint(tracked);
-      if (tracked || state.arena.active) {
+      if (tracked || state.arena.active || nextMainQuest()) {
         updateQuestPill(tracked);
       } else if (window.ShibuyaNpcs) {
         if (hudQuestSub) hudQuestSub.classList.add('hidden');
@@ -7298,7 +7331,11 @@
 
   function performSlash(fromBuffer) {
     if (state.mode === 'purge') { firePurgeBolt(); return; }
-    if (state.mode !== 'world' && state.mode !== 'boss' && state.mode !== 'outskirts' && state.mode !== 'dungeon') return;
+    // Cycle 578 (UI audit P1-2): villages/roads/interiors expose the
+    // same 斬 button but silently swallowed it. Swing motion+sound
+    // play everywhere the player can move; hit resolution below
+    // still only runs in combat modes.
+    if (!isMoveActionMode()) return;
     if (state.player.slashTimer > 0) {
       // 100ms input buffer: a press just before recovery still counts.
       if (!fromBuffer) state.inputBuffer.attack = 0.1;
@@ -11787,6 +11824,10 @@
     // (HP +45 / SP +60) instead of a free full heal.
     // Cycle 15: inventory lives in lazy rpg; not-loaded retries after
     // load instead of falsely reporting "no onigiri".
+    if (state.hp >= state.maxHp && state.sp >= state.maxSp) {
+      showToast('HP와 SP가 이미 가득해요.');
+      return;
+    }
     if (ensureRpgThen(eatSnack)) return;
     const Rpg = window.KotobaRpg;
     if (!Rpg || !Rpg.removeItem || !Rpg.removeItem('onigiri', 1)) {
@@ -11794,8 +11835,8 @@
       showToast('주먹밥이 없습니다! 약국 상점에서 구매하거나 항아리에서 얻으세요.');
       return;
     }
-    const snackHealedPct = state.maxHp > 0
-      ? Math.min(45, Math.max(0, state.maxHp - state.hp)) / state.maxHp : 0;
+    const snackHealHp = Math.min(45, Math.max(0, state.maxHp - state.hp));
+    const snackHealedPct = state.maxHp > 0 ? snackHealHp / state.maxHp : 0;
     healPlayer(45, 60);
     petJoyTimer = 1.1;
     window.dispatchEvent(new CustomEvent('kotoba:consumable-used', {
@@ -11803,7 +11844,7 @@
     }));
     Sound.playItemVoice('onigiri', 'use', 'おにぎり、おいしい！');
     const left = Rpg.getItemCount ? Rpg.getItemCount('onigiri') : 0;
-    showToast(`주먹밥을 먹었습니다. HP +45 · SP +60 (남은 주먹밥 ${left}개)`);
+    showToast(`주먹밥을 먹었습니다. HP +${snackHealHp} · SP +60 (남은 주먹밥 ${left}개)`);
     updateHudBars();
   }
   if (btnItemSnack) {
@@ -13824,7 +13865,7 @@
       if (state.mode === 'world' && state.time - questPillAt > 0.5) {
         questPillAt = state.time;
         const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest ? window.KotobaRpg.getTrackedQuest() : null;
-        if (tracked || state.arena.active) updateQuestPill(tracked);
+        if (tracked || state.arena.active || nextMainQuest()) updateQuestPill(tracked);
       }
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       if (state.time - questHlAt > 1.0) {

@@ -10660,7 +10660,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!game.includes(token)) fatal.push(`game.js: cycle 455 village dash/jump missing: ${token}`);
   }
   const gates = (game.match(/if \(!isMoveActionMode\(\)\) return;/g) || []).length;
-  if (gates !== 2) fatal.push(`game.js: cycle 455 move-action gates must be 2 (got ${gates})`);
+  if (gates !== 3) fatal.push(`game.js: cycle 455/578 move-action gates must be 3 (got ${gates})`); // jump, dash, slash swing (578)
   console.log('cycle 455 village dash/jump checked');
 }
 

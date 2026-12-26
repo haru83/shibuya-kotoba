@@ -884,7 +884,7 @@
       title: '[오키나와] 섬 마을 실전 회화 2회 완수',
       jpPrompt: '沖縄(おきなわ)の街で2人のNPCと実戦会話(じっせんかいわ)を完了してください！',
       descKo: '오키나와 마을의 아무 NPC와 회화 퀴즈를 2회 완료하세요.',
-      hintKo: '오키나와 상점 안팎 NPC들에게 말을 걸고 퀴즈를 맞히면 자동 카운트돼요!',
+      hintKo: '오키나와 거리 NPC들에게 말을 걸고 퀴즈를 맞히면 자동 카운트돼요!',
       objectives: [{ kind: 'lesson', count: 2, town: 'okinawa' }],
       rewards: { xp: 70, yen: 1850, stamps: 3, items: { genki_drink: 1 } }
     },
