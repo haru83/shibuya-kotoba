@@ -302,7 +302,7 @@ assert.equal(As.isActive(), true);
 const stats = As.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
 assert.equal(stats.npcCount, 13);
-assert.equal(stats.pedCount, 41, 'Cycle 542: corner strollers (41 peds)');
+assert.equal(stats.pedCount, 47, 'Cycle 550: north-strip strollers (47 peds)');
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');
 assert.ok(stats.maxTexturePx <= 512, 'Canvas textures <= 512px');

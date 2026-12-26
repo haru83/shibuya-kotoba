@@ -3588,7 +3588,22 @@
       { ax: -54, az: 47.5, bx: -44, bz: 47.5, outfit: 0xbe185d, hair: 0x3b271c, kimono: true, obi: 0x67e8f9, speed: 1.2 },
       { ax: -42, az: 47.5, bx: -30, bz: 47.5, outfit: 0x0284c7, hair: 0x1f1924, kimono: false, speed: 1.24 },
       { ax: 24.5, az: 38, bx: 24.5, bz: 47, outfit: 0x65a30d, hair: 0x27272a, kimono: false, speed: 1.26 },
-      { ax: 17.5, az: -45, bx: 17.5, bz: -39, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.14 }
+      { ax: 17.5, az: -45, bx: 17.5, bz: -39, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.14 },
+      // Cycle 550 (G2/G3): Asakusa tied Kyoto for fewest village
+      // pedestrians (41 vs 42-45 elsewhere). Painted-ground audit
+      // (shop/hall/pagoda boxes excluded): NW temple-garden north
+      // strip 8.7m, SW south edge 8.5m, Denpoin north apron 7.3m,
+      // Hozomon west walk 7.2m, NE promenade north end 6.9m and
+      // east courtyard north strip 6.7m from the nearest route.
+      // Six lanes reuse the instanced pools, so the 150 draw-call
+      // budget is unchanged. Lanes clear the hall/pagoda/shop
+      // boxes, garden bench, plaza bench and courtyard pine/lamp.
+      { ax: -20, az: -49.5, bx: -13.5, bz: -49.5, outfit: 0xb91c1c, hair: 0x1c1917, kimono: true, obi: 0xfacc15, speed: 1.12 },
+      { ax: -26, az: 48.5, bx: -16, bz: 48.5, outfit: 0x0284c7, hair: 0x3b271c, kimono: false, speed: 1.22 },
+      { ax: -38, az: -39, bx: -28, bz: -39, outfit: 0x9333ea, hair: 0x292524, kimono: true, obi: 0xfda4af, speed: 1.18 },
+      { ax: -14, az: -26, bx: -14, bz: -16, outfit: 0x65a30d, hair: 0x27272a, kimono: false, speed: 1.2 },
+      { ax: 24.8, az: -40, bx: 24.8, bz: -49, outfit: 0xbe185d, hair: 0x1f1924, kimono: true, obi: 0x67e8f9, speed: 1.24 },
+      { ax: 13.5, az: -49.5, bx: 20, bz: -49.5, outfit: 0x0f766e, hair: 0x334155, kimono: false, speed: 1.16 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

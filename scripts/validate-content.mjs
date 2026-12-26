@@ -11590,6 +11590,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 549 harajuku edge peds checked');
 }
 
+// Cycle 550: Asakusa north-strip/south-edge/denpoin-north/hozomon-west edge peds (41 -> 47).
+{
+  const asakusa = readFileSync(join(root, 'game/js/asakusa-system.js'), 'utf8');
+  for (const token of ['ax: -20, az: -49.5', 'ax: -26, az: 48.5',
+    'ax: -38, az: -39', 'ax: -14, az: -26', 'ax: 24.8, az: -40',
+    'ax: 13.5, az: -49.5']) {
+    if (!asakusa.includes(token)) fatal.push(`asakusa-system.js: cycle 550 edge lane missing: ${token}`);
+  }
+  console.log('cycle 550 asakusa edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
