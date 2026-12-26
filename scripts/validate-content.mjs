@@ -13484,6 +13484,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 682 applause visible dwell guard checked');
 }
 
+// Cycle 683: keigo/anime/diary lesson quiz options must keep the
+// ghost-click guard (context button opens the lesson on
+// pointerdown; the same tap's click auto-answered the option
+// under the finger and counted a wrong pick).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['function bindQuizOptionGhostGuard(btn, openedAtMs) {',
+    'const ghostGuard = bindQuizOptionGhostGuard(btn, () => quizOpenedAt);',
+    'if (!ghostGuard(e)) return; // cycle 683'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 683 guard missing: ${token}`);
+  const wirings = study.split('bindQuizOptionGhostGuard(btn, () => quizOpenedAt)').length - 1;
+  if (wirings !== 3) fatal.push(`study-ui.js: cycle 683 guard wirings ${wirings} !== 3`);
+  console.log('cycle 683 lesson quiz ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

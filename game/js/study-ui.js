@@ -1832,6 +1832,7 @@
     // options stayed disabled (diary cycle 600 fixed its surface;
     // keigo was the residual). Preserve result + chosen index.
     let quizResult = null;
+    let quizOpenedAt = performance.now(); // cycle 683 ghost guard
     // Full-listen is the default (user feedback 2026-12-21): opening the
     // conversation plays every turn in order, not just the first line.
     // seqItems/playAll live outside render() so the play-all button and
@@ -1856,6 +1857,7 @@
       });
     }
     function redrawQuiz() {
+      quizOpenedAt = performance.now(); // cycle 683: retry restarts window
       quizAnswered = false;
       quizResult = null;
       // Cycle 652: guarantee a different question when the lesson
@@ -2014,7 +2016,9 @@
       }
       if (q) {
         encounterBody.querySelectorAll('.enc-opt-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(btn, () => quizOpenedAt);
+          btn.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 683
             if (quizAnswered) return;
             // Answering means skipping the rest of the full-listen
             // autoplay; don't let dialogue run over the result.
@@ -2118,6 +2122,7 @@
 
     const showPitch = Study.profile.pitchAccentOn;
     let answered = false;
+    let quizOpenedAt = performance.now(); // cycle 683 ghost guard
     // Cycle 601: a wrong answer used to dead-end the modal (all
     // options disabled, no retry — close and reopen the NPC was the
     // only path). Retry reshuffles in place; the FSRS outcome signal
@@ -2195,7 +2200,9 @@
       optsEl.innerHTML = animeQuiz.options.map((opt, idx) =>
         `<button type="button" class="enc-opt-btn" data-idx="${idx}">${quizTextHtml(opt)}</button>`).join('');
       optsEl.querySelectorAll('.enc-opt-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(btn, () => quizOpenedAt);
+      btn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 683
         if (answered) return;
         const idx = Number(btn.dataset.idx);
         const resEl = encounterBody.querySelector('#anime-quiz-res');
@@ -2264,6 +2271,7 @@
           resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${explanationHtml(`${quoteQuiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div><button type="button" id="btn-anime-retry" class="tool-pill-btn">다시 도전</button>`;
           const retryBtn = resEl.querySelector('#btn-anime-retry');
           if (retryBtn) retryBtn.addEventListener('click', () => {
+            quizOpenedAt = performance.now(); // cycle 683
             answered = false;
             // Cycle 653: the failed attempt revealed the answer
             // slot; guarantee it moves on retry.
@@ -2314,6 +2322,7 @@
     let diaryFailedAttempts = Study.lessonQuizFailCount
       ? Study.lessonQuizFailCount('diaries', diary.id) : 0; // cycle 664
     let diaryFinalHtml = '';
+    let quizOpenedAt = performance.now(); // cycle 683 ghost guard
     const plainJp = (diary.contentJp || []).map((s) => s.text).join('');
     const plainReading = (diary.contentJp || []).map((s) => s.ruby || s.text).join('');
     // Cycle 23: 32/900 stored diary questions have duplicate options
@@ -2367,6 +2376,7 @@
     }
     let diaryQuizOpts = buildDiaryQuizOpts(null);
     function resetDiaryQuizForRetry() {
+      quizOpenedAt = performance.now(); // cycle 683
       score = 0;
       answeredSet.clear();
       correctSet.clear();
@@ -2434,7 +2444,9 @@
       bindNestedGrammar(nestedGrammar.entries);
 
       encounterBody.querySelectorAll('.diary-opt').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(btn, () => quizOpenedAt);
+        btn.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 683
           const qi = Number(btn.dataset.qi);
           if (answeredSet.has(qi)) return;
           const q = diary.quiz[qi];
@@ -7990,6 +8002,27 @@
   function quizOptionClickAllowed(openedAtMs, nowMs) {
     return (Number(nowMs) || 0) - (Number(openedAtMs) || 0) >= 450;
   }
+  // Cycle 683: keigo/anime/diary lesson quizzes were the residual
+  // pointerdown-opened choice surfaces (403 dungeon, 677 dialogue/
+  // parry, 679 ougi, 680 death). The context button opens the
+  // lesson on pointerdown, so the same tap's click could land on
+  // the option rendered under the finger and auto-answer it —
+  // counting a wrong pick (persisted fail + decayed reward) the
+  // player never chose. Returns a predicate for the click handler:
+  // the option only counts when its own fresh pointerdown armed it
+  // after the opening window; keyboard clicks (detail 0) pass the
+  // time guard alone. openedAtMs may be a getter so a retry redraw
+  // can restart the window.
+  function bindQuizOptionGhostGuard(btn, openedAtMs) {
+    const openedAt = () => (typeof openedAtMs === 'function'
+      ? openedAtMs() : openedAtMs);
+    let armed = false;
+    btn.addEventListener('pointerdown', () => {
+      armed = quizOptionClickAllowed(openedAt(), performance.now());
+    });
+    return (e) => quizOptionClickAllowed(openedAt(), performance.now())
+      && (!e || e.detail === 0 || armed);
+  }
   function openDungeonQuizModal(opts) {
     if (!encounterDialog || !Study) return;
     // Cycle 604: this opener is async twice over (lazy UI load at the
@@ -8225,6 +8258,7 @@
     openNpcQuestModal,
     openDungeonQuizModal,
     _quizOptionClickAllowed: quizOptionClickAllowed,
+    _bindQuizOptionGhostGuard: bindQuizOptionGhostGuard, // cycle 683 QA surface
     _lessonOpenGate: lessonOpenGate, // cycle 629 QA surface
     _lazyDialogIntent: lazyDialogIntent, // cycle 630 QA surface
     _lazyDialogStillValid: lazyDialogStillValid
