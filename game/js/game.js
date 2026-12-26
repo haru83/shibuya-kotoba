@@ -9826,6 +9826,10 @@
                 title: `배달 완료: ${pendingDel.title}`,
                 icon: 'gift',
                 count: 1,
+                // Cycle 604: lazy UI load may finish after leaving.
+                isStillValid: () => state.mode === 'interior' && state.activeShop
+                  && state.activeShop.id === shop.id
+                  && (window.KotobaRpg.getPendingDeliveryForShop(shop.id) || {}).id === pendingDel.id,
                 customQuestion: pendingDel.deliveryQuiz ? {
                   category: '실전 배달 경어',
                   prompt: pendingDel.deliveryQuiz.prompt,
@@ -11771,10 +11775,13 @@
     if (it.kind === 'dungeon_chest') {
       Sound.ui();
       const dId = it.dungeonId || state.dungeonId || 'shibuya';
+      const quizFloor = state.dungeonFloor || 1;
       withUI((ui) => ui.openDungeonQuizModal({
         title: it.special ? '특별 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
         icon: 'gift',
         count: 1,
+        isStillValid: () => state.mode === 'dungeon'
+          && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === quizFloor,
         onSuccess: () => {
           if (window.ShibuyaDungeon) window.ShibuyaDungeon.markChestOpened();
           const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
@@ -11816,10 +11823,13 @@
       // or re-entry cannot double-pay.
       Sound.ui();
       const dId = it.dungeonId || state.dungeonId || 'shibuya';
+      const quizFloor = state.dungeonFloor || 1;
       withUI((ui) => ui.openDungeonQuizModal({
         title: '언령 제단 축복 퀴즈',
         icon: 'gift',
         count: 1,
+        isStillValid: () => state.mode === 'dungeon'
+          && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === quizFloor,
         onSuccess: () => {
           const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
           const claimed = !window.KotobaRpg || !window.KotobaRpg.claimEventShrine
@@ -11851,6 +11861,8 @@
           title: `${it.floor}층 엘리베이터 봉인 해제 (3문제)`,
           icon: 'bolt',
           count: 3,
+          isStillValid: () => state.mode === 'dungeon'
+            && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === (it.floor || 1),
           onSuccess: () => {
             if (window.KotobaRpg) window.KotobaRpg.unlockElevator(it.floor, dId);
             if (window.ShibuyaDungeon) window.ShibuyaDungeon.markElevatorUnlocked();

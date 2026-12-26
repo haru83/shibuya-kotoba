@@ -7634,12 +7634,35 @@
   }
   function openDungeonQuizModal(opts) {
     if (!encounterDialog || !Study) return;
+    // Cycle 604: this opener is async twice over (lazy UI load at the
+    // call site, deferred quiz datasets here), so by the time it is
+    // ready the player may have opened a lesson in the encounter
+    // dialog, left the dungeon/shop, or changed floors. Rendering
+    // anyway overwrote the open dialogue and its close callback
+    // (soft-lock) or paid chest/shrine rewards in the wrong place.
+    // Revalidate the caller's context and defer while the dialog is
+    // occupied, mirroring the lesson openers' quiz guard.
+    const stillValid = () => {
+      if (!opts || typeof opts.isStillValid !== 'function') return true;
+      try { return !!opts.isStillValid(); } catch (e) { return false; }
+    };
+    if (!stillValid()) return;
     // Quiz pool uses deferred datasets; wait for them once instead of
     // silently falling back to the single built-in question.
     if (!(opts && opts.customQuestion) && Study.ensureData && !Study.db.allLoaded && !(opts && opts._dataReady)) {
       Study.ensureData('grammar', 'idioms', 'keigo').then(() => {
         openDungeonQuizModal({ ...(opts || {}), _dataReady: true });
       });
+      return;
+    }
+    if (!stillValid()) return;
+    if (encounterDialog.open) {
+      const attempt = (opts && Number(opts._deferAttempt)) || 0;
+      if (attempt < 40) {
+        setTimeout(() => openDungeonQuizModal({ ...(opts || {}), _deferAttempt: attempt + 1 }), 600);
+      } else if (opts && opts.onClose) {
+        opts.onClose();
+      }
       return;
     }
     // Cycle 595: settle exactly once. Closing the dialog after the

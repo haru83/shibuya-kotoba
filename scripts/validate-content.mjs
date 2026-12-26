@@ -11995,6 +11995,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 603 venue talk-heal daily guard checked');
 }
 
+// Cycle 604: late dungeon/delivery quiz must revalidate context and
+// defer while the encounter dialog is occupied.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const seg = ui.slice(ui.indexOf('function openDungeonQuizModal('), ui.indexOf('// --- GLOBAL BINDINGS ---'));
+  if (!seg.includes('opts.isStillValid')) fatal.push('study-ui.js: cycle 604 quiz validity check missing');
+  if (!seg.includes('if (encounterDialog.open)')) fatal.push('study-ui.js: cycle 604 quiz dialog deferral missing');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if ((game.match(/isStillValid:/g) || []).length < 4) fatal.push('game.js: cycle 604 quiz caller validity missing');
+  console.log('cycle 604 late quiz guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
