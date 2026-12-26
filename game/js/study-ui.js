@@ -2386,6 +2386,46 @@
     else if (activePhoneTab === 'test') renderTestSettingsTab();
   }
 
+  // Cycle 556 (UI audit P1-2): one guidance path for a quest, shared
+  // by the quest board and the note home ready rows. Guidance leads
+  // to the giver NPC (accept/report happen in dialogue, cycle 552);
+  // village givers are named by town instead of a Shibuya GPS pin
+  // (cycle 553).
+  function guideToQuest(qid) {
+    const Rpg = window.KotobaRpg;
+    if (!Rpg || !window.KotobaGame) return;
+    const q = Rpg.getQuestDef(qid);
+    Rpg.setTrackedQuest(qid);
+    if (!q) return;
+    if (q.town) {
+      const townKo = { harajuku: '하라주쿠', asakusa: '아사쿠사', kyoto: '교토', osaka: '오사카', okinawa: '오키나와', sapporo: '삿포로' }[q.town] || q.town;
+      const activeQ = Rpg.getActiveQuests().find((x) => x.id === q.id);
+      toast(activeQ && activeQ.ready
+        ? `${townKo} ${q.giverName || '의뢰인'}에게 가서 보고하세요`
+        : activeQ ? `추적 시작: ${q.hintKo || q.descKo}`
+        : `${townKo} ${q.giverName || '의뢰인'}에게 말을 걸면 부탁을 받을 수 있어요`);
+      return;
+    }
+    const isActive = Rpg.getActiveQuests().some((x) => x.id === q.id && !x.ready);
+    if (!isActive && q.giverShopId && Study && Study.db && Study.db.shops) {
+      const giver = Study.db.shops.find((x) => x.id === q.giverShopId);
+      if (giver) { window.KotobaGame.setGpsShop(giver); return; }
+      toast(`${q.giverName || '의뢰인'}에게 가서 이야기해 보세요`);
+      return;
+    }
+    if (q.targetZone === 'outskirts' || q.targetZone === 'dungeon') {
+      if (window.KotobaGame.setGpsGate) window.KotobaGame.setGpsGate(q.targetZone);
+      else toast(`추적 시작: ${q.hintKo || q.descKo}`);
+    }
+    else if (q.targetShopId && Study && Study.db && Study.db.shops) {
+      const shop = Study.db.shops.find((x) => x.id === q.targetShopId);
+      if (shop) window.KotobaGame.setGpsShop(shop);
+      else toast(`추적 시작: ${q.hintKo || q.descKo}`);
+    } else {
+      toast(`추적 시작: ${q.hintKo || q.descKo}`);
+    }
+  }
+
   // --- TAB 1: HOME (Guided CTA + Today Plan + WOTD + Daily Quests;
   // Cycle 543 user feedback: fast-travel section removed from the
   // note, guide info grouped under one 안내 fold) ---
@@ -2431,7 +2471,20 @@
       </details>
     `).join('');
 
+    // Cycle 556 (UI audit P1-2): the note badge counts quests ready
+    // to report (cycle 553), but home never showed them and no phone
+    // tab leads to the quest board -- the badge was a dead end.
+    // Ready quests sit at the top of home as one-line rows; tapping
+    // closes the note and guides to the giver (report stays in NPC
+    // dialogue, the note only tracks).
+    const readyQuests = (window.KotobaRpg && window.KotobaRpg.getActiveQuests)
+      ? window.KotobaRpg.getActiveQuests().filter((q) => q.ready) : [];
+    const readyHtml = readyQuests.map((q) => `
+      <button type="button" class="quest-row ready home-ready-row" data-ready-qid="${q.id}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>? ${Study.escapeHtml(q.title)}</strong><span>${Study.escapeHtml(q.giverName || '의뢰인')}에게 보고 · 눌러서 안내</span></span><span class="mini-tag gold">보고 가능</span><span class="quest-row-chevron" aria-hidden="true">›</span></button>
+    `).join('');
+
     phoneBody.innerHTML = `
+      ${readyHtml}
       <button type="button" id="btn-guided-cta" class="guided-hero-btn guided-next-row">
         <span class="guided-next-label">다음 추천</span>
         <strong class="guided-cta-row"><span>${Study.escapeHtml(rec.title)}</span>${ico('chevron')}</strong>
@@ -2466,6 +2519,12 @@
     `;
 
     bindTodayPlan(renderHomeTab);
+    phoneBody.querySelectorAll('[data-ready-qid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
+        guideToQuest(btn.dataset.readyQid);
+      });
+    });
     phoneBody.querySelector('#btn-guided-cta').addEventListener('click', () => {
       if (rec.action === 'review') renderPhoneTab('review');
       else if (rec.action === 'learn-basics') {
@@ -6289,43 +6348,8 @@
       }
       rpgDialogBody.querySelectorAll('.btn-q-go').forEach((b) => {
         b.addEventListener('click', () => {
-          const q = Rpg.getQuestDef(b.dataset.qid);
-          Rpg.setTrackedQuest(b.dataset.qid);
           rpgDialog.close();
-          if (!q || !window.KotobaGame) return;
-          // Cycle 552: guidance leads to the giver NPC for accept/report.
-          // Cycle 553: village givers/targets live in another zone's
-          // coordinate space -- GPS/gate guidance planted a Shibuya pin
-          // and force-returned the player. Name the town instead.
-          if (q.town) {
-            const townKo = { harajuku: '하라주쿠', asakusa: '아사쿠사', kyoto: '교토', osaka: '오사카', okinawa: '오키나와', sapporo: '삿포로' }[q.town] || q.town;
-            const activeQ = Rpg.getActiveQuests().find((x) => x.id === q.id);
-            toast(activeQ && activeQ.ready
-              ? `${townKo} ${q.giverName || '의뢰인'}에게 가서 보고하세요`
-              : activeQ ? `추적 시작: ${q.hintKo || q.descKo}`
-              : `${townKo} ${q.giverName || '의뢰인'}에게 말을 걸면 부탁을 받을 수 있어요`);
-            return;
-          }
-          const isActive = Rpg.getActiveQuests().some((x) => x.id === q.id && !x.ready);
-          if (!isActive && q.giverShopId && Study && Study.db && Study.db.shops) {
-            const giver = Study.db.shops.find((x) => x.id === q.giverShopId);
-            if (giver) { window.KotobaGame.setGpsShop(giver); return; }
-            toast(`${q.giverName || '의뢰인'}에게 가서 이야기해 보세요`);
-            return;
-          }
-          // Cycle 8: no more teleport — set GPS to the north gate and let
-          // the walk be the content. Fast travel stays in the phone map.
-          if (q.targetZone === 'outskirts' || q.targetZone === 'dungeon') {
-            if (window.KotobaGame.setGpsGate) window.KotobaGame.setGpsGate(q.targetZone);
-            else toast(`추적 시작: ${q.hintKo || q.descKo}`);
-          }
-          else if (q.targetShopId && Study && Study.db && Study.db.shops) {
-            const shop = Study.db.shops.find((s) => s.id === q.targetShopId);
-            if (shop) window.KotobaGame.setGpsShop(shop);
-            else toast(`추적 시작: ${q.hintKo || q.descKo}`);
-          } else {
-            toast(`추적 시작: ${q.hintKo || q.descKo}`);
-          }
+          guideToQuest(b.dataset.qid);
         });
       });
       rpgDialogBody.querySelectorAll('.btn-item-use').forEach((b) => {

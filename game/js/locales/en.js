@@ -22159,4 +22159,5 @@ window.KotobaLocales.en = {
 "요요기 숲길 북쪽 신사 뒤편 입구로 지하 미궁에 들어갈 수 있습니다.": "You can enter the underground labyrinth through the entrance behind the shrine north of the Yoyogi forest path.",
 "목표 달성! [${q.title}] — ${q.giverName || '의뢰인'}에게 가서 보고하세요": "Goal complete! [${q.title}] — go report to ${q.giverName || 'the quest giver'}",
 "[보고 가능!] ${tracked.title}": "[Ready to report!] ${tracked.title}",
+"${Study.escapeHtml(q.giverName || '의뢰인')}에게 보고 · 눌러서 안내": "Report to ${Study.escapeHtml(q.giverName || 'the quest giver')} · tap for guidance",
 };
