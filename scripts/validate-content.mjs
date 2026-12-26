@@ -13793,6 +13793,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 704 learning data corrections checked');
 }
 
+// Cycle 705: NPC quest accept/complete/guide/story buttons must
+// keep the ghost-click guard (opening tap / double-tap must not
+// accept or complete a quest unchosen).
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const wirings = study.split('bindQuizOptionGhostGuard(b, questRenderedAt)').length - 1;
+  if (wirings !== 4) fatal.push(`study-ui.js: cycle 705 quest wirings ${wirings} !== 4`);
+  const checks = study.split('if (!ghostGuard(e)) return; // cycle 705').length - 1;
+  if (checks !== 4) fatal.push(`study-ui.js: cycle 705 guard checks ${checks} !== 4`);
+  if (!study.includes('const questRenderedAt = performance.now();'))
+    fatal.push('study-ui.js: cycle 705 questRenderedAt missing');
+  console.log('cycle 705 npc quest ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

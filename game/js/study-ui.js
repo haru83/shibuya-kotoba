@@ -7444,6 +7444,18 @@
   function bindNpcQuestActions(rerender) {
     const Rpg = window.KotobaRpg;
     if (!Rpg || !rpgDialogBody) return;
+    // Cycle 705: the quest panel renders at the top of every shop
+    // surface, but its accept/complete/guide/story buttons had no
+    // ghost-click guard (cycle 685 covered the shop spend buttons
+    // below them). The context button opens the shop on
+    // pointerdown, so the opening tap's click could land on
+    // "부탁 들어주기"/"보고하고 보상 받기" under the finger --
+    // accepting a quest with no abandon path, or completing one
+    // and consuming its materials unchosen. A double-tap after
+    // completing could likewise accept the next quest rendered in
+    // the same spot. Bind runs right after each render, so its
+    // timestamp is the render time for the 450ms window.
+    const questRenderedAt = performance.now();
     const refreshMarkers = () => {
       if (window.ShibuyaInteriors && window.ShibuyaInteriors.refreshIndoorCompletion) {
         window.ShibuyaInteriors.refreshIndoorCompletion(Study);
@@ -7458,7 +7470,9 @@
       b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
     });
     rpgDialogBody.querySelectorAll('.btn-npc-q-accept').forEach((b) => {
-      b.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(b, questRenderedAt);
+      b.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 705
         const q = Rpg.getQuestDef(b.dataset.qid);
         const doAccept = () => {
           const res = Rpg.acceptQuest(b.dataset.qid);
@@ -7472,19 +7486,25 @@
       });
     });
     rpgDialogBody.querySelectorAll('.btn-npc-q-guide').forEach((b) => {
-      b.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(b, questRenderedAt);
+      b.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 705
         if (rpgDialog && rpgDialog.open) rpgDialog.close();
         guideToQuest(b.dataset.qid);
       });
     });
     rpgDialogBody.querySelectorAll('.btn-npc-q-story').forEach((b) => {
-      b.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(b, questRenderedAt);
+      b.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 705
         const q = Rpg.getQuestDef(b.dataset.qid);
         if (q && q.story) playIntro(q, rerender);
       });
     });
     rpgDialogBody.querySelectorAll('.btn-npc-q-complete').forEach((b) => {
-      b.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(b, questRenderedAt);
+      b.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 705
         const q = Rpg.getQuestDef(b.dataset.qid);
         const res = Rpg.completeQuest(b.dataset.qid);
         if (!res.ok) { Sound.hit(); toast(res.msg); return; }
