@@ -1007,8 +1007,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (html.includes(token)) fatal.push(`index.html: cycle 72 removed element returned: ${token}`);
   }
   const utilityRow = (html.match(/<div class="utility-row">([\s\S]*?)<\/div>\s*<div id="controls-panel"/) || [])[1] || '';
-  if ((utilityRow.match(/<button/g) || []).length !== 3) {
-    fatal.push('index.html: cycle 72 utility row must keep controls+phone+exit only');
+  if ((utilityRow.match(/<button/g) || []).length !== 4) {
+    fatal.push('index.html: cycle 72/573 utility row must keep controls+wardrobe+phone+exit only');
   }
   for (const token of ['sharedChoiceSub', "classList.toggle('marker-far', d >= 13)"]) {
     if (!game.includes(token)) fatal.push(`game.js: cycle 72 wiring missing: ${token}`);
@@ -11761,6 +11761,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (keigo.includes(bad)) fatal.push(`keigo.json: cycle 572 pronunciation error remains ${bad}`);
   }
   console.log('cycle 572 diary partial ruby checked');
+}
+
+// Cycle 573: labelled outfit entry points (HUD button + note home row).
+{
+  const html = readFileSync(join(root, 'game/index.html'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!html.includes('id="btn-wardrobe"')) fatal.push('index.html: cycle 573 HUD wardrobe button missing');
+  if (!game.includes("getElementById('btn-wardrobe')")) fatal.push('game.js: cycle 573 wardrobe handler missing');
+  if (!ui.includes('id="btn-home-wardrobe"')) fatal.push('study-ui.js: cycle 573 home wardrobe row missing');
+  console.log('cycle 573 wardrobe entry checked');
 }
 
 if (warn.length) {

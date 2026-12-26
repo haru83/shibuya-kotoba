@@ -3065,7 +3065,7 @@ body .util-btn.phone-btn {
   color: #fffdf7;
   background: var(--matcha-strong);
   border: 0;
-}
+} body .util-btn.wardrobe-btn { color: #fffdf7; background: #b45f70; border: 0; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { body .util-btn.phone-btn:hover { color: #fffdf7; background: #2f5f3e; } }
 body .phone-badge {
   top: -4px;

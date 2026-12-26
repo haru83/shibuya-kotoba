@@ -10135,12 +10135,12 @@
   function renderPhoneTab(tab) {
     document.querySelectorAll('.p-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
     phoneBody.innerHTML = '';
-    if (tab === 'travel' || tab === 'home') {
+    if (tab === 'travel' || tab === 'home' || tab === 'shiba') {
       // Cycle 543: no fast-travel list in the Kotoba note; the
       // fallback only bridges until study-ui renders the home tab.
       const d = document.createElement('div');
       d.className = 'quest-empty-row';
-      d.textContent = '코토바 노트 불러오는 중…';
+      d.textContent = tab === 'shiba' ? '옷장 불러오는 중…' : '코토바 노트 불러오는 중…';
       phoneBody.appendChild(d);
     } else {
       const items = tab === 'words' ? Data.codexWords : Data.codexGrammar;
@@ -13059,6 +13059,10 @@
   };
 
   document.getElementById('btn-phone').addEventListener('click', () => openPhone('home'));
+  // Cycle 573 (user feedback): the outfit menu was only reachable via
+  // the dog avatar / note tab, so the player could not find it. The
+  // HUD now carries a labelled 착장 button straight to the wardrobe.
+  document.getElementById('btn-wardrobe').addEventListener('click', () => openPhone('shiba'));
   document.getElementById('btn-phone-close').addEventListener('click', closePhone);
   document.querySelectorAll('.p-tab').forEach((t) => t.addEventListener('click', () => {
     if (window.KotobaUI && window.KotobaUI.renderPhoneTab) window.KotobaUI.renderPhoneTab(t.dataset.tab);

@@ -27,31 +27,31 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
   <script type="importmap">{"imports":{"three":"./js/lib/three-shim.js"}}</script>
-  <link rel="stylesheet" href="css/style.css?v=c587">
-  <script defer src="js/lib/three.min.js?v=c587"></script>
-  <script defer src="js/locales/en.js?v=c587"></script>
-  <script defer src="js/i18n.js?v=c587"></script>
-  <script defer src="js/data.js?v=c587"></script>
-  <script defer src="js/zone-registry.js?v=c587"></script>
-  <script defer src="js/voice-manifest.js?v=c587"></script>
-  <script defer src="js/audio.js?v=c587"></script>
-  <script defer src="js/save-sync.js?v=c587"></script>
-  <script defer src="js/avatar-gear.js?v=c587"></script>
-  <script defer src="js/study-engine.js?v=c587"></script>
+  <link rel="stylesheet" href="css/style.css?v=c588">
+  <script defer src="js/lib/three.min.js?v=c588"></script>
+  <script defer src="js/locales/en.js?v=c588"></script>
+  <script defer src="js/i18n.js?v=c588"></script>
+  <script defer src="js/data.js?v=c588"></script>
+  <script defer src="js/zone-registry.js?v=c588"></script>
+  <script defer src="js/voice-manifest.js?v=c588"></script>
+  <script defer src="js/audio.js?v=c588"></script>
+  <script defer src="js/save-sync.js?v=c588"></script>
+  <script defer src="js/avatar-gear.js?v=c588"></script>
+  <script defer src="js/study-engine.js?v=c588"></script>
   <!-- cycle 15: rpg-data/quest-system/pet-system are lazy (boot-loader KotobaLazy, idle real-load) -->
-  <script defer src="js/toon.js?v=c587"></script>
-  <script defer src="js/asset-loader.js?v=c587"></script>
-  <script defer src="js/shibuya-map.js?v=c587"></script>
-  <script defer src="js/shibuya-props.js?v=c587"></script>
-  <script defer src="js/npc-system.js?v=c587"></script>
-  <script defer src="js/game.js?v=c587"></script>
-  <script defer src="js/multiplayer-config.js?v=c587"></script>
-  <script defer src="js/multiplayer.js?v=c587"></script>
-  <script defer src="js/diary-feed.js?v=c587"></script>
-  <script defer src="js/board.js?v=c587"></script>
-  <script defer src="js/boot-loader.js?v=c587"></script>
-  <script defer src="js/pwa-install.js?v=c587"></script>
-  <script defer src="js/daily-share.js?v=c587"></script>
+  <script defer src="js/toon.js?v=c588"></script>
+  <script defer src="js/asset-loader.js?v=c588"></script>
+  <script defer src="js/shibuya-map.js?v=c588"></script>
+  <script defer src="js/shibuya-props.js?v=c588"></script>
+  <script defer src="js/npc-system.js?v=c588"></script>
+  <script defer src="js/game.js?v=c588"></script>
+  <script defer src="js/multiplayer-config.js?v=c588"></script>
+  <script defer src="js/multiplayer.js?v=c588"></script>
+  <script defer src="js/diary-feed.js?v=c588"></script>
+  <script defer src="js/board.js?v=c588"></script>
+  <script defer src="js/boot-loader.js?v=c588"></script>
+  <script defer src="js/pwa-install.js?v=c588"></script>
+  <script defer src="js/daily-share.js?v=c588"></script>
 </head>
 <body class="furigana-on pitch-on">
   <!-- Unified Inline SVG Icon Sprite (24x24 stroke icons, works offline & file://) -->
@@ -225,6 +225,7 @@
         <div class="hud-right-top">
           <div class="utility-row">
             <button id="btn-controls" class="util-btn" type="button" title="조작 설정 (카메라 감도·자동 정렬)" aria-label="조작 설정"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-compass"></use></svg></button>
+            <button id="btn-wardrobe" class="util-btn wardrobe-btn" type="button" title="주인공 착장 바꾸기 (옷장)" aria-label="주인공 착장 바꾸기">👕 착장</button>
             <button id="btn-phone" class="util-btn phone-btn" type="button" title="코토바 노트 열기" aria-label="학습 스마트폰 열기">
               <svg class="ui-ico" aria-hidden="true"><use href="#k-ico-phone"></use></svg><span id="phone-badge" class="phone-badge hidden">0</span>
             </button>
@@ -392,7 +393,7 @@
             </button>
             <button id="btn-pet-cmd-wardrobe" class="pet-q-btn pet-q-wardrobe" type="button">
               <span class="pq-ico"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-dog"></use></svg></span>
-              <span class="pq-lbl">옷장</span>
+              <span class="pq-lbl">착장</span>
             </button>
           </div>
 
@@ -557,7 +558,7 @@
           <button class="p-tab" data-tab="review" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-repeat"></use></svg><span>복습</span></button>
           <button class="p-tab" data-tab="learn" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-book"></use></svg><span>학습</span></button>
           <button class="p-tab" data-tab="write" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-pen"></use></svg><span>작문</span></button>
-          <button class="p-tab" data-tab="shiba" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-paw"></use></svg><span>옷장</span></button>
+          <button class="p-tab" data-tab="shiba" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-paw"></use></svg><span>착장</span></button>
           <button class="p-tab" data-tab="test" type="button"><svg class="ui-ico" aria-hidden="true"><use href="#k-ico-bolt"></use></svg><span>진단</span></button>
         </div>
         <div id="phone-body" class="phone-body"></div>

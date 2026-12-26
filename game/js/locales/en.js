@@ -22173,4 +22173,10 @@ window.KotobaLocales.en = {
 "${nearest.name} · ${qt.ready ? '보고하기' : '의뢰 대화'}": "${nearest.name} · ${qt.ready ? 'Report' : 'Quest talk'}",
 "보고하기": "Report",
 "의뢰 대화": "Quest talk",
+"착장": "Outfit",
+"주인공 착장 바꾸기": "Change Hero Outfit",
+"주인공 착장 바꾸기 (옷장)": "Change hero outfit (wardrobe)",
+"🧍 주인공 착장 바꾸기": "🧍 Change Hero Outfit",
+"옷·장비 착용/해제 · 펫 코스튬도 여기": "Equip/unequip clothes & gear · pet costumes too",
+"옷장 불러오는 중…": "Loading wardrobe…",
 };

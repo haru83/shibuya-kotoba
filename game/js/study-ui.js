@@ -2509,6 +2509,7 @@
 
     phoneBody.innerHTML = `
       ${readyHtml}
+      <button type="button" id="btn-home-wardrobe" class="quest-row home-wardrobe-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>🧍 주인공 착장 바꾸기</strong><span>옷·장비 착용/해제 · 펫 코스튬도 여기</span></span><span class="mini-tag gold">착장</span><span class="quest-row-chevron" aria-hidden="true">›</span></button>
       <button type="button" id="btn-guided-cta" class="guided-hero-btn guided-next-row">
         <span class="guided-next-label">다음 추천</span>
         <strong class="guided-cta-row"><span>${Study.escapeHtml(rec.title)}</span>${ico('chevron')}</strong>
@@ -2543,6 +2544,12 @@
     `;
 
     bindTodayPlan(renderHomeTab);
+    // Cycle 573: outfit entry on note home (user could not find the
+    // wardrobe behind the tab alone).
+    phoneBody.querySelector('#btn-home-wardrobe').addEventListener('click', () => {
+      Sound.ui();
+      renderPhoneTab('shiba');
+    });
     phoneBody.querySelectorAll('[data-ready-qid]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
