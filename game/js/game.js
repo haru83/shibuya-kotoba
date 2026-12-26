@@ -9755,6 +9755,7 @@
       consumeRestore: () => consumeSessionRestore('interior'),
       onAfterEnter: (res) => {
         const built = res && res.built;
+        let deferAutoTalk = false;
         // RPG Quest Hooks: Find-NPC clue visits, Deliveries, and Shop RPG Services!
         if (window.KotobaRpg) {
           const foundQ = window.KotobaRpg.recordShopVisit(shop.id);
@@ -9764,7 +9765,29 @@
           }
           const pendingDel = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
           if (pendingDel) {
-            setTimeout(() => {
+            // Cycle 595: the delivery quiz and the map "go to NPC"
+            // auto-talk both owned the encounter dialog -- auto-talk
+            // opened at +200ms, the quiz overwrote it at +420ms and
+            // dropped the dialogue close callback, leaving mode=
+            // 'dialogue' with HUD hidden (soft-lock until reload).
+            // Run the quiz first, defer auto-talk until it settles
+            // or is aborted, revalidate place/quest when the timer
+            // fires, and wait out any dialog the player opened in
+            // the meantime instead of overwriting it.
+            const startAutoTalk = () => {
+              if (state.mode === 'interior' && state.activeShop && state.activeShop.id === shop.id) {
+                setTimeout(maybeAutoTalk, 250);
+              }
+            };
+            const openDeliveryQuiz = (attempt) => {
+              if (state.mode !== 'interior' || !state.activeShop || state.activeShop.id !== shop.id) return;
+              const still = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
+              if (!still || still.id !== pendingDel.id) { startAutoTalk(); return; }
+              const dlg = document.getElementById('encounter-dialog');
+              if (dlg && dlg.open && attempt < 40) {
+                setTimeout(() => openDeliveryQuiz(attempt + 1), 600);
+                return;
+              }
               withUI((ui) => ui.openDungeonQuizModal({
                 title: `배달 완료: ${pendingDel.title}`,
                 icon: 'gift',
@@ -9788,13 +9811,24 @@
                   signalExposure: 'assisted'
                 } : null,
                 onSuccess: () => {
-                  window.KotobaRpg.markDelivered(pendingDel.id);
-                  spawnQuestProgressVfx(questProgressVfxPlan('delivery'));
-                  showToast(`배달 성공! [${pendingDel.title}] — ${pendingDel.giverName || '의뢰인'}에게 돌아가 보고하세요!`);
+                  if (window.KotobaRpg.markDelivered(pendingDel.id)) {
+                    spawnQuestProgressVfx(questProgressVfxPlan('delivery'));
+                    showToast(`배달 성공! [${pendingDel.title}] — ${pendingDel.giverName || '의뢰인'}에게 돌아가 보고하세요!`);
+                  }
+                  startAutoTalk();
                 },
-                onFail: () => showToast('아쉬워요. 가게를 나갔다 다시 들어오면 배달 퀴즈를 다시 풀 수 있어요!')
+                onFail: () => {
+                  showToast('아쉬워요. 가게를 나갔다 다시 들어오면 배달 퀴즈를 다시 풀 수 있어요!');
+                  startAutoTalk();
+                },
+                onClose: () => {
+                  showToast('배달 퀴즈를 닫았어요. 가게를 나갔다 다시 들어오면 다시 풀 수 있어요!');
+                  startAutoTalk();
+                }
               }));
-            }, 420);
+            };
+            setTimeout(() => openDeliveryQuiz(0), 420);
+            deferAutoTalk = true;
           } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo'
             || shop.id === 'shop_109' || shop.id === 'shop_seibu') {
             const svcHint = shop.id === 'shop_ramen'
@@ -9808,6 +9842,7 @@
           }
         }
 
+        const maybeAutoTalk = () => {
         if (autoTalkNpc && built && Array.isArray(built.npcs)) {
           const target = built.npcs.find((n) => n.id === autoTalkNpc.id);
           if (target) {
@@ -9829,6 +9864,8 @@
             setTimeout(() => interactWithNpc(target), 200);
           }
         }
+        };
+        if (!deferAutoTalk) maybeAutoTalk();
       }
     });
   }

@@ -11892,6 +11892,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 594 buff pause purchase checked');
 }
 
+// Cycle 595: delivery quiz vs auto-talk dialog ownership -- the quiz
+// settles exactly once on close (known result) or reports abort via
+// onClose, lesson openers defer while a quiz owns the dialog, and
+// enterShop defers auto-talk until the delivery quiz settles with
+// timer revalidation (soft-lock fix).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!ui.includes('let encounterQuizActive = false;')) fatal.push('study-ui.js: cycle 595 quiz ownership flag missing');
+  if (!ui.includes('quizPendingSuccess !== null')) fatal.push('study-ui.js: cycle 595 settle-on-close missing');
+  if (!ui.includes('if (encounterQuizActive && encounterDialog.open)')) fatal.push('study-ui.js: cycle 595 lesson deferral missing');
+  if (!game.includes('deferAutoTalk = true;')) fatal.push('game.js: cycle 595 auto-talk deferral missing');
+  if (!game.includes('const still = window.KotobaRpg.getPendingDeliveryForShop(shop.id);')) fatal.push('game.js: cycle 595 delivery timer revalidation missing');
+  if (!game.includes('onClose: () => {\n                  showToast(\'배달 퀴즈를 닫았어요.')) fatal.push('game.js: cycle 595 delivery abort guidance missing');
+  console.log('cycle 595 delivery quiz dialog ownership checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

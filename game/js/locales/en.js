@@ -22176,6 +22176,7 @@ window.KotobaLocales.en = {
 "보고 가능": "Ready to report",
 "하치코 수호단장 (코토바 도장)": "Hachiko Guardian Captain (Kotoba Dojo)",
 "아쉬워요. 가게를 나갔다 다시 들어오면 배달 퀴즈를 다시 풀 수 있어요!": "Too bad. Leave and re-enter the shop to retry the delivery quiz!",
+"배달 퀴즈를 닫았어요. 가게를 나갔다 다시 들어오면 다시 풀 수 있어요!": "Delivery quiz closed. Leave and re-enter the shop to try again!",
 "의뢰인에게 받은 따뜻한 말차 라떼. 목적지에 전달하세요.": "A warm matcha latte from the quest giver. Deliver it to its destination.",
 "요요기 숲길 북쪽 신사 뒤편 입구로 지하 미궁에 들어갈 수 있습니다.": "You can enter the underground labyrinth through the entrance behind the shrine north of the Yoyogi forest path.",
 "목표 달성! [${q.title}] — ${q.giverName || '의뢰인'}에게 가서 보고하세요": "Goal complete! [${q.title}] — go report to ${q.giverName || 'the quest giver'}",

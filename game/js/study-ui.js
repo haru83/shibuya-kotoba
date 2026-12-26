@@ -1166,6 +1166,12 @@
     return reviewSession;
   }
   let onEncounterCloseCb = null;
+  // Cycle 595: a dungeon/delivery quiz owns the encounter dialog
+  // until it settles. Lesson openers arriving late (async data load)
+  // used to overwrite the quiz body and its close callback, losing
+  // the quiz result -- and, for NPC dialogue, the mode/HUD restore
+  // callback, soft-locking movement until reload.
+  let encounterQuizActive = false;
 
   // --- Safari fallback for <dialog closedby="any"> (Modern Web Guidance) ---
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -1211,6 +1217,7 @@
     encounterDialog.addEventListener('close', () => {
       Sound.stopVoice();
       encounterDialog.returnValue = '';
+      encounterQuizActive = false;
       if (onEncounterCloseCb) {
         const cb = onEncounterCloseCb;
         onEncounterCloseCb = null;
@@ -1660,6 +1667,10 @@
   // =========================================================================
   function openKeigoModal(lesson, onClose, opts) {
     if (!lesson || !encounterDialog) return;
+    if (encounterQuizActive && encounterDialog.open) {
+      setTimeout(() => openKeigoModal(lesson, onClose, opts), 600);
+      return;
+    }
     // Cycle 9 codex: lesson vocab is on screen -> "seen" (discovered),
     // even before the quiz collects it into the FSRS deck.
     if (Study.markSeenWords) Study.markSeenWords(lesson.vocab || []);
@@ -1908,6 +1919,10 @@
   // =========================================================================
   function openAnimeModal(quote, onClose, opts) {
     if (!quote || !encounterDialog) return;
+    if (encounterQuizActive && encounterDialog.open) {
+      setTimeout(() => openAnimeModal(quote, onClose, opts), 600);
+      return;
+    }
     if (Study.markSeenWords) Study.markSeenWords(quote.vocabulary || []);
     onEncounterCloseCb = onClose || null;
     encounterTitle.innerHTML = `${ico('film')} ${Study.escapeHtml(quote.animeTitleKo)} <small>(${Study.escapeHtml(quote.characterKo)})</small>`;
@@ -2049,6 +2064,10 @@
   // =========================================================================
   function openDiaryModal(diary) {
     if (!diary || !encounterDialog) return;
+    if (encounterQuizActive && encounterDialog.open) {
+      setTimeout(() => openDiaryModal(diary), 600);
+      return;
+    }
     if (Study.markSeenWords) Study.markSeenWords(diary.vocabulary || []);
     onEncounterCloseCb = null;
     encounterTitle.innerHTML = `${ico('book')} ${Study.escapeHtml(diary.title)} <small>(${Study.escapeHtml(diary.titleKo)})</small>`;
@@ -7552,7 +7571,25 @@
       });
       return;
     }
-    onEncounterCloseCb = opts && opts.onClose ? opts.onClose : null;
+    // Cycle 595: settle exactly once. Closing the dialog after the
+    // final answer but before the confirm tap used to drop the
+    // result (delivery stayed unmarked, SRS already recorded, so a
+    // re-entry double-recorded); closing before answering dropped
+    // it silently with no resume guidance. The close handler now
+    // settles a known result, or reports the abort via onClose.
+    let quizSettled = false;
+    let quizPendingSuccess = null;
+    encounterQuizActive = true;
+    onEncounterCloseCb = () => {
+      if (quizSettled) return;
+      quizSettled = true;
+      if (quizPendingSuccess !== null) {
+        if (quizPendingSuccess && opts && opts.onSuccess) opts.onSuccess(passedCount, questions.length);
+        else if (!quizPendingSuccess && opts && opts.onFail) opts.onFail(passedCount, questions.length);
+      } else if (opts && opts.onClose) {
+        opts.onClose();
+      }
+    };
     const count = Math.max(1, (opts && opts.count) || 1);
     const customQ = opts && opts.customQuestion ? opts.customQuestion : null;
     const questions = [];
@@ -7622,6 +7659,9 @@
           if (locked) return;
           locked = true;
           const ok = Number(btn.dataset.idx) === q.answerIndex;
+          if (step + 1 >= questions.length) {
+            quizPendingSuccess = (passedCount + (ok ? 1 : 0)) >= Math.ceil(questions.length * 0.66);
+          }
           // Cycle 58: dungeon/delivery answers were judged but never
           // recorded — the level-test pool already carries srsWord.
           // No sub hint is shown here, so pool questions are clean;
@@ -7656,11 +7696,8 @@
             if (step < questions.length) {
               renderStep();
             } else {
-              const required = Math.ceil(questions.length * 0.66);
-              const success = passedCount >= required;
+              // Close settles via onEncounterCloseCb (cycle 595).
               encounterDialog.close();
-              if (success && opts && opts.onSuccess) opts.onSuccess(passedCount, questions.length);
-              else if (!success && opts && opts.onFail) opts.onFail(passedCount, questions.length);
             }
           });
         });
