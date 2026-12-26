@@ -519,7 +519,12 @@
   const rpgDialogBody = document.getElementById('rpg-dialog-body');
   // Cycle 555 (play audit): the shared RPG dialog title follows the
   // surface (shop name / vending / guild hub), not always Shibuya guild.
+  // Cycle 633: every RPG-dialog surface bumps this generation, so an
+  // async rerender queued by an older surface (hub dungeon guide)
+  // cannot overwrite the shop/story/ending that replaced it.
+  let rpgSurfaceGeneration = 0;
   function setRpgDialogTitle(text) {
+    rpgSurfaceGeneration++;
     const el = document.getElementById('rpg-dialog-title');
     if (el) el.innerHTML = `${ico('sword')} ${Study ? Study.escapeHtml(text) : text}`;
   }
@@ -616,6 +621,16 @@
   }
 
   let activePhoneTab = 'home';
+  // Cycle 633: async phone rerenders (learn data, wardrobe bonuses)
+  // must land only while that tab is still the visible surface;
+  // otherwise they replaced the review/write tab the player had
+  // already moved to (tab highlight and body disagreed).
+  function phoneSurfaceOpen(tab) {
+    const modal = document.getElementById('phone-modal');
+    return !!(modal && !modal.classList.contains('hidden')
+      && activePhoneTab === tab);
+  }
+  let learnDataLoadPending = false;
   // Cycle 283: armed postpone confirmation (survives tab re-renders).
   let postponeArmed = { days: 0, until: 0 };
   let activeLearnSub = 'vocab';
@@ -2632,9 +2647,13 @@
       // Learn tab lists every dataset; deferred ones may still be loading.
       if (Study.ensureData && !Study.db.allLoaded) {
         phoneBody.innerHTML = '<div class="quest-empty-row">학습 자료를 불러오는 중…</div>';
-        Study.ensureData('grammar', 'idioms', 'anime', 'keigo', 'diaries').then(() => {
-          if (activePhoneTab === 'learn') renderPhoneTab('learn');
-        });
+        if (!learnDataLoadPending) {
+          learnDataLoadPending = true;
+          Study.ensureData('grammar', 'idioms', 'anime', 'keigo', 'diaries').then(() => {
+            learnDataLoadPending = false;
+            if (phoneSurfaceOpen('learn')) renderPhoneTab('learn');
+          });
+        }
       } else {
         renderLearnTab();
       }
@@ -4849,7 +4868,10 @@
     if (!costumeBonuses && window.KotobaLazy && !renderShibaTab._costumeBonusLoading) {
       renderShibaTab._costumeBonusLoading = true;
       window.KotobaLazy.load('rpg')
-        .then(() => { renderShibaTab._costumeBonusLoading = false; renderShibaTab(); })
+        .then(() => {
+          renderShibaTab._costumeBonusLoading = false;
+          if (phoneSurfaceOpen('shiba')) renderShibaTab();
+        })
         .catch(() => { renderShibaTab._costumeBonusLoading = false; });
     }
     const costumeGuide = Study.getCostumeGuide
@@ -5460,6 +5482,7 @@
     if (settle) settle();
   }
   function playStoryScene(opts) {
+    rpgSurfaceGeneration++;
     const lines = (opts && opts.lines) || [];
     const choice = (opts && opts.choice) || null;
     let idx = 0;
@@ -5561,6 +5584,7 @@
     };
   }
   function renderEndingStats(onDone) {
+    rpgSurfaceGeneration++;
     let settled = false;
     const settle = () => {
       if (settled) return;
@@ -5643,6 +5667,7 @@
     }
     if (Study && Study.closeShopSession) Study.closeShopSession();
     setRpgDialogTitle('시부야 모험 길드 · 퀘스트 & 장비');
+    const hubSurfaceGeneration = rpgSurfaceGeneration;
     let tab = initialTab || 'quests';
     if (opts && opts.resetBagFilter) {
       bagCatFilter = 'all';
@@ -6204,7 +6229,11 @@
         if (!window.ShibuyaDungeon && window.KotobaLazy && !render._dungeonGuideLoading) {
           render._dungeonGuideLoading = true;
           window.KotobaLazy.load('dungeon')
-            .then(() => { render._dungeonGuideLoading = false; if (tab === 'dungeon') render(); })
+            .then(() => {
+              render._dungeonGuideLoading = false;
+              if (rpgDialog.open && hubSurfaceGeneration === rpgSurfaceGeneration
+                && tab === 'dungeon') render();
+            })
             .catch(() => { render._dungeonGuideLoading = false; });
         }
         const allGuides = Rpg.listDungeonGuides ? Rpg.listDungeonGuides() : [];

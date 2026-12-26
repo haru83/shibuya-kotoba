@@ -12455,6 +12455,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 632 deferred reopen guard checked');
 }
 
+// Cycle 633: async rerender stale guard -- phone learn/wardrobe
+// loads rerender only on their visible tab, and the hub dungeon
+// guide load only on its own RPG-dialog surface generation.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function phoneSurfaceOpen(tab)',
+    "if (phoneSurfaceOpen('learn')) renderPhoneTab('learn');",
+    "if (phoneSurfaceOpen('shiba')) renderShibaTab();",
+    'let rpgSurfaceGeneration = 0;',
+    'hubSurfaceGeneration === rpgSurfaceGeneration'
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 633 guard missing: ${token}`);
+  }
+  if (ui.includes('renderShibaTab._costumeBonusLoading = false; renderShibaTab();'))
+    fatal.push('study-ui.js: cycle 633 unconditional wardrobe rerender back');
+  if (ui.includes("if (tab === 'dungeon') render();"))
+    fatal.push('study-ui.js: cycle 633 tab-only dungeon guide rerender back');
+  console.log('cycle 633 async rerender guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
