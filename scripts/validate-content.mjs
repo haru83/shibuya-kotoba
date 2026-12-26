@@ -783,11 +783,14 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const engine = readFileSync(join(root, 'game', 'js', 'study-engine.js'), 'utf8');
   const daily = readFileSync(join(root, 'game', 'js', 'daily-share.js'), 'utf8');
   for (const token of ['const PARRY_FULL_REWARD_PER_DAY = 5;',
-    "'levelTest', 'diary', 'diaryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry'",
-    'PARRY_FULL_REWARD_PER_DAY,']) {
+    // Cycle 614: decayed parry capped too (parryDecay counter).
+    'const PARRY_DECAY_REWARD_PER_DAY = 5;',
+    "'levelTest', 'diary', 'diaryDecay', 'parryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry'",
+    "claimRewardSlot('parryDecay', PARRY_DECAY_REWARD_PER_DAY)",
+    'PARRY_FULL_REWARD_PER_DAY,', 'PARRY_DECAY_REWARD_PER_DAY,']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: parry cap wiring missing: ${token}`);
   }
-  for (const token of ["Study.claimRewardSlot('parry', Study.PARRY_FULL_REWARD_PER_DAY || 5)",
+  for (const token of ["Study.claimParryReward(parryRepeat)",
     'function handleDungeonKill(def, yenDrop, farmMult, prefix)',
     'function handleDungeonBossDefeated(def, floor)',
     "grantWeaponDirectly('kagura_silver')",

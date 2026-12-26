@@ -2082,7 +2082,7 @@
         return { ok: true, item: it, remaining: getItemCount(it.id) };
       }
     }
-    return { ok: false, msg: '간식이 없어요. 약국이나 자판기에서 간식을 사 보세요!' };
+    return { ok: false, msg: '간식이 없어요. 약국에서 간식을 사 보세요!' };
   }
 
   function acceptQuest(qid) {

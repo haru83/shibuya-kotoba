@@ -80,6 +80,12 @@
   // parry reward 5/day (same cap as sign/chant), then the existing
   // x0.4 decay. World and dungeon share the counter.
   const PARRY_FULL_REWARD_PER_DAY = 5;
+  // Cycle 614: the decayed parry reward itself was uncapped
+  // (yen 320 + purification 2 every ~15s re-trigger), so the
+  // dungeon boss still farmed the economy after the full cap.
+  // Decayed parry is now XP-only, capped per day like diary decay;
+  // the stagger/damage effect of the parry itself never changes.
+  const PARRY_DECAY_REWARD_PER_DAY = 5;
   // Cycle 106: first-completion grammar/idiom codex quizzes pay full
   // rewards five times per KST day; repeats pay nothing.
   const CODEX_QUIZ_FULL_REWARD_PER_DAY = 5;
@@ -2291,7 +2297,7 @@
         { kind: 'purge', label: '지하철 봉인 정화', amount: '+18', note: `하루 전액 ${PURGE_FULL_REWARD_PER_DAY}회` },
         { kind: 'sign', label: '간판 퀴즈 정답', amount: '+6', note: `하루 전액 ${SIGN_FULL_REWARD_PER_DAY}회 · 이후 없음` },
         { kind: 'lesson', label: '레슨 첫 완료', amount: '+4~6', note: '경어 +6 · 애니 +5 · 일기 +4 · 재완료 없음' },
-        { kind: 'parry', label: '패링 성공', amount: '+5', note: `하루 전액 ${PARRY_FULL_REWARD_PER_DAY}회 · 감쇠 +2` },
+        { kind: 'parry', label: '패링 성공', amount: '+5', note: `하루 전액 ${PARRY_FULL_REWARD_PER_DAY}회 · 감쇠 XP만 하루 ${PARRY_DECAY_REWARD_PER_DAY}회` },
         { kind: 'chant', label: '오의 영창 완성', amount: '+4', note: `하루 전액 ${CHANT_FULL_REWARD_PER_DAY}회 · 영창 스트립 +2` },
         { kind: 'quest', label: '퀘스트 완료 · 일일 수령', amount: '+5 · +3', note: '같은 날 반복 감쇠 시 퀘스트 +2' },
         { kind: 'writing', label: '작문 제출', amount: '+4', note: `하루 전액 ${DIARY_FULL_REWARD_PER_DAY}회 · 이후 없음` },
@@ -2462,10 +2468,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, parryDecay: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'diaryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
+    for (const k of ['levelTest', 'diary', 'diaryDecay', 'parryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -8407,6 +8413,19 @@
     profile.rewardCooldowns = rc;
     return full;
   }
+  // Cycle 614: one parry payoff decision. Full tier claims a
+  // parry slot (repeat-day world parries skip it, cycle 67);
+  // decayed tier claims a parryDecay slot and pays XP only;
+  // beyond both caps the parry still staggers but pays nothing.
+  function claimParryReward(repeatDay) {
+    if (!repeatDay && claimRewardSlot('parry', PARRY_FULL_REWARD_PER_DAY)) {
+      return { tier: 'full', reward: { xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' } };
+    }
+    if (claimRewardSlot('parryDecay', PARRY_DECAY_REWARD_PER_DAY)) {
+      return { tier: 'decay', reward: { xp: 8 } };
+    }
+    return { tier: 'none', reward: { xp: 0 } };
+  }
   // Cycle 31: today's claimed count for a kind, without claiming.
   // Lets the dungeon final boss snapshot "repeat day" at entry so parry
   // rewards decay together with the victory reward.
@@ -8440,8 +8459,8 @@
         fullReward: '스탬프 1 · ¥320~600 · 정화 +2~4', decayedReward: '+5 XP',
         note: '작문 오의와 영창 스트립이 같은 횟수를 써요' },
       { kind: 'parry', group: '전투', label: '경어 패링', cap: PARRY_FULL_REWARD_PER_DAY,
-        fullReward: '+20 XP · 스탬프 1 · ¥800 · 정화 +5', decayedReward: '+8 XP · ¥320 · 정화 +2',
-        note: '던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상' },
+        fullReward: '+20 XP · 스탬프 1 · ¥800 · 정화 +5', decayedReward: '+8 XP',
+        note: `감쇠 보상 하루 ${PARRY_DECAY_REWARD_PER_DAY}회 · 던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상` },
       { kind: 'arena', group: '전투', label: '전투 아레나', cap: ARENA_FULL_REWARD_PER_DAY,
         fullReward: '1체당 +12 XP · ¥192 · 정화 +2', decayedReward: '1체당 +3 XP' },
       { kind: 'purge', group: '전투', label: '지하철 봉인 정화', cap: PURGE_FULL_REWARD_PER_DAY,
@@ -9819,6 +9838,7 @@
     awardReward,
     claimQuestReward,
     claimRewardSlot,
+    claimParryReward,
     rewardSlotCount,
     getDailyRewardGuide,
     getWeatherGuide,
@@ -9833,6 +9853,7 @@
     CHANT_FULL_REWARD_PER_DAY,
     ARENA_FULL_REWARD_PER_DAY,
     PARRY_FULL_REWARD_PER_DAY,
+    PARRY_DECAY_REWARD_PER_DAY,
     getWordOfTheDay,
     getGuidedRecommendation,
     getNextLesson,

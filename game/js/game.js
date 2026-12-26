@@ -8755,13 +8755,15 @@
         // decay applies. A repeat-day world parry is already decayed
         // and does not consume a full-reward slot.
         const parryRepeat = state.mode === 'boss' && state.boss.repeatDay;
-        const parryFull = !parryRepeat && (!Study.claimRewardSlot
-          || Study.claimRewardSlot('parry', Study.PARRY_FULL_REWARD_PER_DAY || 5));
-        const parryDecayed = !parryFull;
-        const r = parryDecayed
-          ? Study.awardReward({ xp: 8, yen: 320, purified: 2 })
-          : Study.awardReward({ xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' });
-        const parryMsg = `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryDecayed ? (parryRepeat ? '+8 XP, 반복 감쇠' : '+8 XP, 오늘 전액 보상은 이미 받았어요') : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`;
+        // Cycle 614: decayed parry paid yen/purification uncapped
+        // every re-trigger; claimParryReward caps decay at XP-only
+        // 5/day and pays nothing beyond it (stagger unchanged).
+        const parryPlan = Study.claimParryReward
+          ? Study.claimParryReward(parryRepeat)
+          : { tier: 'full', reward: { xp: 20, stamps: 1, yen: 800, purified: 5, questType: 'QUIZ' } };
+        const parryDecayed = parryPlan.tier !== 'full';
+        const r = Study.awardReward(parryPlan.reward);
+        const parryMsg = `${perfect ? 'PERFECT' : 'GOOD'} PARRY! (${parryPlan.tier === 'none' ? '오늘 패링 보상은 다 받았어요' : parryDecayed ? (parryRepeat ? '+8 XP, 반복 감쇠' : '+8 XP, 오늘 전액 보상은 이미 받았어요') : '+20 XP, 스탬프 +1'})${pData && pData.explanation ? ' — ' + pData.explanation : ''}`;
         spawnBossParryVfx(bossParryVfxPlan({
           success: true, perfect, decayed: parryDecayed,
           defeated: state.mode === 'boss' && state.boss.hp <= 0
@@ -12362,7 +12364,7 @@
     const snack = Rpg && Rpg.consumePetSnack ? Rpg.consumePetSnack() : { ok: false };
     if (!snack.ok) {
       Sound.hit();
-      showToast(snack.msg || '간식이 없어요. 약국이나 자판기에서 간식을 사 보세요!');
+      showToast(snack.msg || '간식이 없어요. 약국에서 간식을 사 보세요!');
       return;
     }
     const bond = Study && Study.addPetBond ? Study.addPetBond(3, { kind: 'feed' }) : null;
