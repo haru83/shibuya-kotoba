@@ -9580,11 +9580,35 @@
   // blocks entry on load failure (dungeon/outskirts capture KotobaRpgData
   // at module top level, so entering without it would crash); otherwise
   // the action proceeds degraded, as it did before the split.
-  function ensureRpgThen(retry, required) {
+  // Cycle 649: lazy retries for consumable HUD actions are
+  // single-flight. The loader shares its pending promise, but each
+  // tap queued its own .then(retry), so a double-tap during load
+  // consumed two items (onigiri then, gauges full, a pet snack).
+  // One shared key covers snack/potion/pet-feed: while the first
+  // press is still loading its result is unseen, so a second
+  // consumable press is the same intent, not a second serving.
+  /*LAZY-ACTION-CORE-START*/
+  function lazyActionDecision(pending, key) {
+    if (!key) return 'queue';
+    return pending.has(key) ? 'busy' : 'queue';
+  }
+  /*LAZY-ACTION-CORE-END*/
+  const lazyActionPending = new Set();
+  function claimLazyAction(key) {
+    if (lazyActionDecision(lazyActionPending, key) === 'busy') return false;
+    if (key) lazyActionPending.add(key);
+    return true;
+  }
+  function ensureRpgThen(retry, required, key) {
     if (window.KotobaRpg && window.KotobaRpgData) return false;
     if (window.KotobaLazy) {
       showToast('불러오는 중…');
-      window.KotobaLazy.load('rpg').then(retry).catch(() => {
+      if (!claimLazyAction(key)) return true;
+      window.KotobaLazy.load('rpg').then(() => {
+        if (key) lazyActionPending.delete(key);
+        retry();
+      }).catch(() => {
+        if (key) lazyActionPending.delete(key);
         if (required) showToast('로딩에 실패했어요. 다시 시도해 주세요.');
         else retry();
       });
@@ -9593,12 +9617,18 @@
     if (required) { showToast('로딩에 실패했어요. 다시 시도해 주세요.'); return true; }
     return false;
   }
-  function ensurePetThen(retry) {
+  function ensurePetThen(retry, key) {
     if (window.ShibuyaPet) { ensurePetInit(); return false; }
     if (window.KotobaLazy) {
       showToast('왕왕이를 불러오는 중…');
-      window.KotobaLazy.load('pet').then(() => { ensurePetInit(); retry(); })
-        .catch(() => showToast('로딩에 실패했어요. 다시 시도해 주세요.'));
+      if (!claimLazyAction(key)) return true;
+      window.KotobaLazy.load('pet').then(() => {
+        if (key) lazyActionPending.delete(key);
+        ensurePetInit(); retry();
+      }).catch(() => {
+        if (key) lazyActionPending.delete(key);
+        showToast('로딩에 실패했어요. 다시 시도해 주세요.');
+      });
       return true;
     }
     return false;
@@ -12378,7 +12408,7 @@
       triggerPetFeed();
       return;
     }
-    if (ensureRpgThen(eatSnack)) return;
+    if (ensureRpgThen(eatSnack, false, 'hud-consumable')) return;
     const Rpg = window.KotobaRpg;
     if (!Rpg || !Rpg.removeItem || !Rpg.removeItem('onigiri', 1)) {
       Sound.hit();
@@ -12428,7 +12458,7 @@
     if (state.dead || state.mode === 'title') return;
     // Cycle 584: SP-only top-up is a real use (see canUseConsumable).
     if (state.hp >= state.maxHp && state.sp >= state.maxSp) { showToast('HP와 SP가 이미 가득해요.'); return; }
-    if (ensureRpgThen(useQuickPotion)) return;
+    if (ensureRpgThen(useQuickPotion, false, 'hud-consumable')) return;
     const pick = pickQuickPotion();
     if (!pick) {
       Sound.hit();
@@ -12587,7 +12617,7 @@
     // modal or on the title screen.
     if (state.dead || state.mode === 'title') return;
     closePetQuickMenu();
-    if (ensurePetThen(triggerPetCommandAttack)) return;
+    if (ensurePetThen(triggerPetCommandAttack, 'pet-attack')) return;
     if (!window.ShibuyaPet) return;
     const res = window.ShibuyaPet.commandAttack(petPos, state.player, getPetCombatHooks());
     if (!res.ok) {
@@ -12614,10 +12644,10 @@
     // never consume a snack while dead or on the title screen.
     if (state.dead || state.mode === 'title') return;
     closePetQuickMenu();
-    if (ensurePetThen(triggerPetFeed)) return;
+    if (ensurePetThen(triggerPetFeed, 'hud-consumable')) return;
     // Cycle 16: feeding now consumes one snack item from the bag, so
     // the RPG module (inventory) must be loaded too.
-    if (ensureRpgThen(triggerPetFeed, true)) return;
+    if (ensureRpgThen(triggerPetFeed, true, 'hud-consumable')) return;
     if (!window.ShibuyaPet) return;
     // Cycle 613: don't burn a snack when the feed buff still has most
     // of its 90s left and bond is already maxed (extension-only waste).
@@ -12657,7 +12687,7 @@
   function triggerPetStudyTalk() {
     if (state.dead || state.mode === 'title') return; // cycle 631
     closePetQuickMenu();
-    if (ensurePetThen(triggerPetStudyTalk)) return;
+    if (ensurePetThen(triggerPetStudyTalk, 'pet-talk')) return;
     if (!window.ShibuyaPet) return;
     petJoyTimer = 1.1;
     const res = window.ShibuyaPet.talkStudy();
@@ -15879,6 +15909,7 @@
     _photoFileName: photoFileName,
     _normalizePhotoMeta: normalizePhotoMeta,
     _photoCardApplyDecision: photoCardApplyDecision,
+    _lazyActionDecision: lazyActionDecision,
     _arenaRewardFor: arenaRewardFor,
     _arenaProgressOf: arenaProgressOf,
     _arenaStartDecision: arenaStartDecision,

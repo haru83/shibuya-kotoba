@@ -12822,6 +12822,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 648 share in-flight guard checked');
 }
 
+// Cycle 649: lazy consumable single-flight -- a double-tap while
+// the rpg/pet module loads must queue one retry, not consume two
+// items (onigiri, then pet snack once gauges are full).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function lazyActionDecision(pending, key)',
+    "ensureRpgThen(eatSnack, false, 'hud-consumable')",
+    "ensureRpgThen(useQuickPotion, false, 'hud-consumable')",
+    "ensurePetThen(triggerPetFeed, 'hud-consumable')",
+    "ensureRpgThen(triggerPetFeed, true, 'hud-consumable')",
+    '_lazyActionDecision: lazyActionDecision,',
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 649 guard missing: ${token}`);
+  }
+  console.log('cycle 649 lazy consumable single-flight guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
