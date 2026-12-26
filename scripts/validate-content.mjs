@@ -11858,6 +11858,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 591 quest item reserve checked');
 }
 
+// Cycle 592: reload inside a village shop interior restores the
+// shop + village return point (village shops are not in db.shops).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes('shopReturn: zone === \'interior\' && s.shopReturn ? s.shopReturn : null')) fatal.push('game.js: cycle 592 session shopReturn save missing');
+  if (!game.includes('enterVillageShop(sessionSnap.shopCfg, sessionSnap.shopReturn.zone)')) fatal.push('game.js: cycle 592 village shop restore missing');
+  if (!game.includes('state.shopReturn = { ...sessionSnap.shopReturn }')) fatal.push('game.js: cycle 592 shopReturn overwrite missing');
+  console.log('cycle 592 village shop session restore checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

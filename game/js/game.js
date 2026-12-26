@@ -6845,6 +6845,11 @@
       }
       return {
         mode: v.mode,
+        // Cycle 592: keep the village dungeon id across reload, or
+        // retry after death in Fushimi/Dotonbori/etc. reopened the
+        // Shibuya dungeon at the same floor.
+        dungeonId: (typeof v.dungeonId === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(v.dungeonId.trim()))
+          ? v.dungeonId.trim() : 'shibuya',
         floor: Math.max(1, Math.min(20, Math.floor(v.floor) || 1)),
         source: v.source.slice(0, 60),
         fee: Math.floor(v.fee),
@@ -6960,6 +6965,28 @@
         ? v.dungeonId.trim() : 'shibuya',
       shopId: (v.zone === 'interior' && typeof v.shopId === 'string' && v.shopId)
         ? v.shopId.slice(0, 60) : null,
+      // Cycle 592: village shop interiors are not in Study.db.shops
+      // (Shibuya only), so a reload inside one dropped the player at
+      // world spawn and lost the village return point. Persist the
+      // minimal shop cfg + return zone/position, sanitized.
+      shopCfg: (v.zone === 'interior' && v.shopCfg && typeof v.shopCfg === 'object'
+        && typeof v.shopCfg.id === 'string' && /^[a-z][a-z0-9_-]{0,59}$/.test(v.shopCfg.id))
+        ? {
+            id: v.shopCfg.id,
+            nameKo: typeof v.shopCfg.nameKo === 'string' ? v.shopCfg.nameKo.slice(0, 80) : '',
+            nameJa: typeof v.shopCfg.nameJa === 'string' ? v.shopCfg.nameJa.slice(0, 80) : '',
+            icon: typeof v.shopCfg.icon === 'string' ? v.shopCfg.icon.slice(0, 8) : ''
+          } : null,
+      shopReturn: (v.zone === 'interior' && v.shopReturn && typeof v.shopReturn === 'object'
+        && isSessionZoneId(v.shopReturn.zone) && v.shopReturn.zone !== 'interior'
+        && v.shopReturn.zone !== 'dungeon' && v.shopReturn.zone !== 'world'
+        && Number.isFinite(v.shopReturn.x) && Number.isFinite(v.shopReturn.z)
+        && Math.abs(v.shopReturn.x) <= sessionZoneBound(v.shopReturn.zone)
+        && Math.abs(v.shopReturn.z) <= sessionZoneBound(v.shopReturn.zone))
+        ? {
+            zone: v.shopReturn.zone, x: v.shopReturn.x, z: v.shopReturn.z,
+            yaw: clamp(v.shopReturn.yaw, -Math.PI * 2, Math.PI * 2, 0)
+          } : null,
       unlockedZones: sanitizeSessionUnlockedZones(v.unlockedZones),
       townProgress: sanitizeSessionTownProgress(v.townProgress),
       savedAt: v.savedAt
@@ -6982,6 +7009,11 @@
       floor: s.dungeonFloor || 1,
       dungeonId: zone === 'dungeon' ? (s.dungeonId || 'shibuya') : 'shibuya',
       shopId: zone === 'interior' && s.activeShop ? s.activeShop.id : null,
+      shopCfg: zone === 'interior' && s.activeShop ? {
+        id: s.activeShop.id, nameKo: s.activeShop.nameKo || '',
+        nameJa: s.activeShop.nameJa || '', icon: s.activeShop.icon || ''
+      } : null,
+      shopReturn: zone === 'interior' && s.shopReturn ? s.shopReturn : null,
       unlockedZones: s.unlockedZones || (prof && prof.unlockedZones),
       townProgress: s.townProgress || (prof && prof.townProgress),
       savedAt: now
@@ -11058,7 +11090,13 @@
           ? Study.db.shops.find((sh) => sh.id === sessionSnap.shopId) : null;
         returnToWorld();
         if (shop) enterShop(shop);
-        else pendingSessionRestore = null;
+        else if (sessionSnap.shopCfg && sessionSnap.shopReturn) {
+          // Cycle 592: village shop — re-enter its interior and put
+          // back the village return point enterVillageShop captured
+          // from the (world-spawn) restore position.
+          enterVillageShop(sessionSnap.shopCfg, sessionSnap.shopReturn.zone);
+          state.shopReturn = { ...sessionSnap.shopReturn };
+        } else pendingSessionRestore = null;
       } else if (sessionSnap.zone && sessionSnap.zone !== 'world' && getZoneDef(sessionSnap.zone)) {
         returnToWorld();
         enterZone(sessionSnap.zone);
