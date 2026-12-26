@@ -7,7 +7,7 @@ const need = [
   [game, 'function questTalkFor(it)', 'quest talk gate'],
   [game, 'ui.openNpcQuestModal(shop)', 'NPC tap opens quest talk'],
   [game, "qt.ready ? '報告' : '依頼'", 'context label promises quest talk'],
-  [ui, 'function openNpcQuestModal(shop)', 'focused quest talk modal'],
+  [ui, 'function openNpcQuestModal(shop, lazyIntent)', 'focused quest talk modal'],
   [ui, 'openNpcQuestModal,', 'modal exported'],
   [ui, 'refreshMarkers();', 'marker refresh after accept/report'],
   [interior, 'function questMarkHtml(shopId)', 'live marker helper'],

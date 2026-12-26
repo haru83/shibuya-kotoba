@@ -12392,6 +12392,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 629 lesson defer cap guard checked');
 }
 
+// Cycle 630: shared RPG/map dialog lazy reopen guard -- hub,
+// vending, NPC quest, shop counter and full map capture tap-time
+// intent and revalidate before reopening after async module load,
+// so a newer surface is not overwritten and shops do not open
+// remotely after walking away / zone change / death.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function lazyDialogIntent(dialog)',
+    'function lazyDialogStillValid(dialog, intent)',
+    'openFullMapModal(false, intent)',
+    'openVendingModal(intent)',
+    'openNpcQuestModal(shop, intent)',
+    '_lazyDialogStillValid: lazyDialogStillValid'
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 630 guard missing: ${token}`);
+  }
+  const captures = ui.split('const intent = lazyDialogIntent(').length - 1;
+  if (captures !== 5)
+    fatal.push(`study-ui.js: cycle 630 intent captures ${captures}/5`);
+  console.log('cycle 630 lazy dialog reopen guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

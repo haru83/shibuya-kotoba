@@ -523,6 +523,54 @@
     const el = document.getElementById('rpg-dialog-title');
     if (el) el.innerHTML = `${ico('sword')} ${Study ? Study.escapeHtml(text) : text}`;
   }
+  // Cycle 630: the RPG/map dialogs are shared surfaces whose lazy
+  // openers (hub, vending, NPC quest, shop counter, full map) load
+  // modules async and then reopen unconditionally. By the time the
+  // load resolved the player could have opened another surface in
+  // the same dialog (overwritten, shop session swapped), walked
+  // away or changed zone (shop/vending opened remotely), or died.
+  // Capture intent at tap time and revalidate on reopen, mirroring
+  // cycle 628's lazyRetryStillHere: a dialog that was closed at tap
+  // time and is open now belongs to a newer surface; mode/position
+  // drift (>14m) or death/title drops the stale reopen. A dialog
+  // already open at tap time (board -> counter jump) may replace.
+  function lazyDialogIntent(dialog) {
+    let st = null;
+    try {
+      st = window.KotobaGame && window.KotobaGame.getState
+        ? window.KotobaGame.getState() : null;
+    } catch (e) { /* state probe is best-effort */ }
+    return {
+      wasOpen: !!(dialog && dialog.open),
+      mode: st ? st.mode : null,
+      x: st && st.player ? st.player.x : null,
+      z: st && st.player ? st.player.z : null
+    };
+  }
+  function lazyDialogStillValid(dialog, intent) {
+    if (!intent) return true;
+    if (dialog && dialog.open && !intent.wasOpen) {
+      toast('다른 창이 열려 있어 열지 못했어요. 다시 눌러 주세요.');
+      return false;
+    }
+    let st = null;
+    try {
+      st = window.KotobaGame && window.KotobaGame.getState
+        ? window.KotobaGame.getState() : null;
+    } catch (e) { /* state probe is best-effort */ }
+    if (!st) return true;
+    if (st.dead || st.mode === 'title') return false;
+    if (intent.mode && st.mode !== intent.mode) {
+      toast('이동해서 취소됐어요. 다시 눌러 주세요.');
+      return false;
+    }
+    if (intent.x !== null && st.player
+      && Math.hypot(st.player.x - intent.x, st.player.z - intent.z) > 14) {
+      toast('이동해서 취소됐어요. 다시 눌러 주세요.');
+      return false;
+    }
+    return true;
+  }
   if (rpgDialog) {
     rpgDialog.addEventListener('close', () => {
       // Cycle 570: closing the RPG/shop/story dialog stops its TTS
@@ -1253,7 +1301,8 @@
   // =========================================================================
   // INTERACTIVE FULL SHIBUYA OSM MAP & 15-SHOP / 55-NPC GPS DIRECTORY (<dialog>)
   // =========================================================================
-  function openFullMapModal(allowMissingRpg) {
+  function openFullMapModal(allowMissingRpg, lazyIntent) {
+    if (lazyIntent && !lazyDialogStillValid(mapDialog, lazyIntent)) return;
     if (!mapDialog || !window.ShibuyaNpcs) return;
     // Cycle 116: the stamp-rally tab needs rpg data/state. Load it
     // on demand like the RPG hub; if loading fails, still open the
@@ -1262,9 +1311,10 @@
     if (!allowMissingRpg && (!window.KotobaRpg || !window.KotobaRpgData || !window.ShibuyaInteriors)
       && window.KotobaLazy) {
       toast('불러오는 중…');
+      const intent = lazyDialogIntent(mapDialog);
       Promise.all([window.KotobaLazy.load('rpg'), window.KotobaLazy.load('interior')])
-        .then(() => openFullMapModal())
-        .catch(() => openFullMapModal(true));
+        .then(() => openFullMapModal(false, intent))
+        .catch(() => openFullMapModal(true, intent));
       return;
     }
     const npcsApi = window.ShibuyaNpcs;
@@ -5537,6 +5587,8 @@
   // 6. ACTION RPG HUB MODAL (QUEST BOARD · BAG · FORGE & SHOPS · 20F ELEVATOR)
   // =========================================================================
   function openRpgHubModal(initialTab, opts) {
+    if (opts && opts._lazyIntent
+      && !lazyDialogStillValid(rpgDialog, opts._lazyIntent)) return;
     const Rpg = window.KotobaRpg;
     const D = window.KotobaRpgData;
     if (!rpgDialog) return;
@@ -5544,8 +5596,9 @@
       // Cycle 15: rpg is lazy; load then reopen instead of dead-ending.
       if (window.KotobaLazy) {
         toast('불러오는 중…');
+        const intent = lazyDialogIntent(rpgDialog);
         window.KotobaLazy.load('rpg')
-          .then(() => openRpgHubModal(initialTab, opts))
+          .then(() => openRpgHubModal(initialTab, { ...(opts || {}), _lazyIntent: intent }))
           .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
       }
       return;
@@ -6818,15 +6871,17 @@
     ['売り切れ', 'うりきれ', '품절', '人気の飲み物は売り切れです。', '인기 음료는 품절이에요.'],
     ['返却口', 'へんきゃくぐち', '반환구', '返却口にお金が戻ります。', '반환구로 돈이 돌아와요.']
   ];
-  function openVendingModal() {
+  function openVendingModal(lazyIntent) {
+    if (lazyIntent && !lazyDialogStillValid(rpgDialog, lazyIntent)) return;
     const Rpg = window.KotobaRpg;
     const D = window.KotobaRpgData;
     if (!rpgDialog) return;
     if (!Rpg || !D || !D.VENDING) {
       if (window.KotobaLazy) {
         toast('불러오는 중…');
+        const intent = lazyDialogIntent(rpgDialog);
         window.KotobaLazy.load('rpg')
-          .then(() => openVendingModal())
+          .then(() => openVendingModal(intent))
           .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
       }
       return;
@@ -7090,13 +7145,15 @@
   // Cycle 561 (play audit P0-3): tapping the !/? giver NPC opens the
   // quest talk directly instead of the lesson. Board/display keep the
   // same panel at their top; this is the focused Animal Crossing talk.
-  function openNpcQuestModal(shop) {
+  function openNpcQuestModal(shop, lazyIntent) {
+    if (lazyIntent && !lazyDialogStillValid(rpgDialog, lazyIntent)) return;
     if (!rpgDialog || !shop || !Study) return;
     if (!window.KotobaRpg || !window.KotobaRpgData) {
       if (window.KotobaLazy) {
         toast('불러오는 중…');
+        const intent = lazyDialogIntent(rpgDialog);
         window.KotobaLazy.load('rpg')
-          .then(() => openNpcQuestModal(shop))
+          .then(() => openNpcQuestModal(shop, intent))
           .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
       }
       return;
@@ -7195,6 +7252,8 @@
 
   function openShopDisplayModal(shop, opts) {
     if (!rpgDialog || !shop || !Study) return;
+    if (opts && opts._lazyIntent
+      && !lazyDialogStillValid(rpgDialog, opts._lazyIntent)) return;
     setRpgDialogTitle(shop.nameKo || '상점');
     const night = !!(opts && opts.night);
     const shopOnly = !!(opts && opts.shopOnly);
@@ -7205,8 +7264,9 @@
     if (needsRpg && (!window.KotobaRpg || !window.KotobaRpgData)) {
       if (window.KotobaLazy) {
         toast('불러오는 중…');
+        const intent = lazyDialogIntent(rpgDialog);
         window.KotobaLazy.load('rpg')
-          .then(() => openShopDisplayModal(shop, opts))
+          .then(() => openShopDisplayModal(shop, { ...(opts || {}), _lazyIntent: intent }))
           .catch(() => toast('로딩에 실패했어요. 다시 시도해 주세요.'));
       }
       return;
@@ -7974,7 +8034,9 @@
     openNpcQuestModal,
     openDungeonQuizModal,
     _quizOptionClickAllowed: quizOptionClickAllowed,
-    _lessonOpenGate: lessonOpenGate // cycle 629 QA surface
+    _lessonOpenGate: lessonOpenGate, // cycle 629 QA surface
+    _lazyDialogIntent: lazyDialogIntent, // cycle 630 QA surface
+    _lazyDialogStillValid: lazyDialogStillValid
   };
 
   // Boot async JSON data loader immediately
