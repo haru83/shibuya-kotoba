@@ -11952,6 +11952,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 598 ougi combat-mode guard checked');
 }
 
+// Cycle 599: pet practice dash (no target) must not burn the
+// command cooldown; only a real target sets commandCd = 4.2.
+{
+  const pet = readFileSync(join(root, 'game/js/pet-system.js'), 'utf8');
+  const seg = pet.slice(pet.indexOf('function commandAttack('), pet.indexOf('function feedPet'));
+  if (!seg.includes('if (target) commandCd = 4.2;')) fatal.push('pet-system.js: cycle 599 target-only cooldown missing');
+  if (seg.includes('\n    commandCd = 4.2;')) fatal.push('pet-system.js: cycle 599 unconditional cooldown returned');
+  if (!seg.includes('busy: true')) fatal.push('pet-system.js: cycle 599 lunge busy gate missing');
+  console.log('cycle 599 pet practice-dash cooldown guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

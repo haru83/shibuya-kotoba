@@ -12243,7 +12243,10 @@
     if (!window.ShibuyaPet) return;
     const res = window.ShibuyaPet.commandAttack(petPos, state.player, getPetCombatHooks());
     if (!res.ok) {
-      showToast(`펫 스킬 쿨타임 중 (${Math.ceil(res.cooldown)}초)`);
+      // Cycle 599: practice dash in flight is not a cooldown.
+      showToast(res.busy
+        ? '왕왕이가 대시 중이에요.'
+        : `펫 스킬 쿨타임 중 (${Math.ceil(res.cooldown)}초)`);
       return;
     }
     petJoyTimer = 1.0;

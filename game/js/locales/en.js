@@ -5703,6 +5703,7 @@ window.KotobaLocales.en = {
 "펫 +30%": "Pet +30%",
 "펫 간식 급여": "Feed pet snack",
 "펫 공격 명령": "Pet attack command",
+"왕왕이가 대시 중이에요.": "Wangwang is mid-dash.",
 "펫 공격 명령 (R)": "Pet Attack Command (R)",
 "펫 공격력 +": "Pet attack +",
 "펫 공격력 +${dmgPct(2)}%": "Pet ATK +${dmgPct(2)}%",

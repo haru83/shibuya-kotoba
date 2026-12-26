@@ -233,9 +233,16 @@
     if (commandCd > 0) {
       return { ok: false, cooldown: commandCd };
     }
+    // Cycle 599: a practice dash (no target -- peaceful villages,
+    // roads, interiors, or combat with nothing in range) must not
+    // burn the 4.2s command cooldown; only a real hit does. The
+    // lunge itself gates repeat practice dashes.
+    if (lunge) {
+      return { ok: false, cooldown: 0, busy: true };
+    }
     const skill = getSkill();
     const target = hooks && hooks.findTarget ? hooks.findTarget(19.0) : null;
-    commandCd = 4.2;
+    if (target) commandCd = 4.2;
 
     const line = speakLine('attack', { duration: 2.8 });
 
