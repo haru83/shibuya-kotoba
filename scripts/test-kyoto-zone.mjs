@@ -363,7 +363,7 @@ assert.equal(Ky.isActive(), true);
 const stats = Ky.getStats();
 assert.ok(stats, 'getStats() populated after enter()');
 assert.equal(stats.npcCount, 18);
-assert.equal(stats.pedCount, 41, 'Cycle 544: Higashiyama + edge strollers (41 peds)');
+assert.equal(stats.pedCount, 47, 'Cycle 551: Higashiyama + edge strollers (47 peds)');
 assert.equal(stats.pedLineCount, 18);
 assert.equal(stats.bumpLineCount, 4);
 assert.equal(stats.glbBytes, 0, 'Zero new GLB files');

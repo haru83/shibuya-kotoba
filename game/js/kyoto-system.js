@@ -4310,7 +4310,24 @@
       { ax: -19.8, az: -25, bx: -19.8, bz: -15, outfit: 0x2c5f6b, hair: 0x3b271c, kimono: false, speed: 1.18 },
       { ax: -10.5, az: -19, bx: -10.5, bz: -13, outfit: 0x6b4c35, hair: 0x1e293b, kimono: true, obi: 0xe6a95b, speed: 1.12 },
       { ax: 5.3, az: 24, bx: 5.3, bz: 34, outfit: 0xb84232, hair: 0x1f1924, kimono: false, speed: 1.24 },
-      { ax: -44, az: 39.6, bx: -35, bz: 39.6, outfit: 0x4a7c59, hair: 0x27272a, kimono: true, obi: 0xf3c677, speed: 1.16 }
+      { ax: -44, az: 39.6, bx: -35, bz: 39.6, outfit: 0x4a7c59, hair: 0x27272a, kimono: true, obi: 0xf3c677, speed: 1.16 },
+      // Cycle 551 (G2/G3): Kyoto fewest village pedestrians again
+      // (41 vs 42-47 elsewhere). Painted-ground audit (shop aprons
+      // excluded): south cross-connector east/brook bank 11.5m,
+      // Kiyomizu north-east apron 9.9m, south cross-connector west
+      // 9.1m, north cross-connector east 7.9m, Arashiyama north
+      // garden east edge 6.8m and shrine approach east-inner 6.5m
+      // from the nearest route. Six lanes reuse the instanced
+      // pools, so draw calls are unchanged. Lanes clear the brook
+      // box (x >= 21.6), connector trees, Gion gate pillar,
+      // Kiyomizu backdrop box, polyfork bench, garden rock/bench
+      // and the shrine fox statue/lanterns.
+      { ax: 13, az: 28.2, bx: 20.5, bz: 28.2, outfit: 0x8f3a4a, hair: 0x1c1917, kimono: true, obi: 0xf3c677, speed: 1.14 },
+      { ax: 47.5, az: -28.4, bx: 53.5, bz: -28.4, outfit: 0x2c5f6b, hair: 0x292524, kimono: false, speed: 1.18 },
+      { ax: -13, az: 27.8, bx: -6.5, bz: 27.8, outfit: 0xb84232, hair: 0x1f1924, kimono: true, obi: 0xfde68a, speed: 1.12 },
+      { ax: 8, az: -18.6, bx: 16, bz: -18.6, outfit: 0x4a7c59, hair: 0x3b271c, kimono: false, speed: 1.2 },
+      { ax: -29.4, az: -23, bx: -29.4, bz: -18.5, outfit: 0x6b4c35, hair: 0x1c1917, kimono: true, obi: 0xe6a95b, speed: 1.1 },
+      { ax: 4, az: -31, bx: 9.5, bz: -31, outfit: 0x5d4c6b, hair: 0x1e293b, kimono: true, obi: 0xe6c17a, speed: 1.08 }
     ];
     const nP = routes.length;
     const whiteToon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad });

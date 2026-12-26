@@ -11601,6 +11601,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 550 asakusa edge peds checked');
 }
 
+// Cycle 551: Kyoto cross-connector/kiyomizu-apron/garden/shrine edge peds (41 -> 47).
+{
+  const kyoto = readFileSync(join(root, 'game/js/kyoto-system.js'), 'utf8');
+  for (const token of ['ax: 13, az: 28.2', 'ax: 47.5, az: -28.4',
+    'ax: -13, az: 27.8', 'ax: 8, az: -18.6', 'ax: -29.4, az: -23',
+    'ax: 4, az: -31']) {
+    if (!kyoto.includes(token)) fatal.push(`kyoto-system.js: cycle 551 edge lane missing: ${token}`);
+  }
+  console.log('cycle 551 kyoto edge peds checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
