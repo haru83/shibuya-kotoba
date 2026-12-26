@@ -22,24 +22,24 @@ const reward = new Function(
   `${daily.slice(start, end)}\nreturn dailyCompletionReward;`)();
 
 assert.deepEqual(reward([2, 2, 2, 2, 2], 5),
-  { xp: 50, stamps: 1, clean: 5, assisted: 0 }, 'all clean: full, unchanged');
+  { xp: 50, stamps: 1, clean: 5, assisted: 0, questType: 'LESSON' }, 'all clean: full, unchanged');
 assert.deepEqual(reward([1, 1, 1, 1, 1], 5),
-  { xp: 10, stamps: 0, clean: 0, assisted: 5 }, 'all elimination: decayed, no stamp');
+  { xp: 10, stamps: 0, clean: 0, assisted: 5, questType: null }, 'all elimination: decayed, no stamp');
 assert.deepEqual(reward([2, 2, 2, 2, 1], 5),
-  { xp: 42, stamps: 0, clean: 4, assisted: 1 }, 'one assisted: per-word decay, no stamp');
+  { xp: 42, stamps: 0, clean: 4, assisted: 1, questType: 'LESSON' }, 'one assisted: per-word decay, no stamp');
 assert.deepEqual(reward([2, 1, 2, 1, 2], 5),
-  { xp: 34, stamps: 0, clean: 3, assisted: 2 }, 'mixed run');
+  { xp: 34, stamps: 0, clean: 3, assisted: 2, questType: 'LESSON' }, 'mixed run');
 assert.deepEqual(reward([], 5),
-  { xp: 0, stamps: 0, clean: 0, assisted: 0 }, 'empty: nothing');
+  { xp: 0, stamps: 0, clean: 0, assisted: 0, questType: null }, 'empty: nothing');
 assert.deepEqual(reward(null, 5),
-  { xp: 0, stamps: 0, clean: 0, assisted: 0 }, 'null results tolerated');
+  { xp: 0, stamps: 0, clean: 0, assisted: 0, questType: null }, 'null results tolerated');
 assert.equal(reward([2, 2, 2, 2, 2], 0).stamps, 0, 'no total: no stamp');
 
 // Wiring: the completion payoff routes through the helper and the
 // old unconditional full reward is gone.
 for (const token of [
   'var dailyReward = dailyCompletionReward(st.results, WORD_COUNT);',
-  "window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: 'LESSON' });",
+  "window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: dailyReward.questType });",
   '스탬프 +1은 전부 ✓일 때만 받아요.',
 ]) {
   assert.ok(daily.includes(token), `daily wiring: ${token}`);

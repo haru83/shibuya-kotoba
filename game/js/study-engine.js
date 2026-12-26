@@ -9883,7 +9883,10 @@
         effectiveLessonWrongCount(persistedFails, wrongCount))
         && claimRewardSlot('codexQuiz', CODEX_QUIZ_FULL_REWARD_PER_DAY)
         ? awardReward({ xp: 10, stamps: 1, yen: 300, purified: 1, questType: 'QUIZ' })
-        : awardReward({ xp: 5, questType: 'QUIZ' });
+        // Cycle 667: decayed tier is XP-only with no questType, like
+        // sign/level-test/lesson decay -- elimination passes across
+        // 200 codex entries must not farm daily QUIZ progress/streak.
+        : awardReward({ xp: 5 });
     }
     return { correct: true, first, reward,
       completedCount: (profile.completed[kind] || []).length };

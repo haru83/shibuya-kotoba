@@ -3996,7 +3996,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const lit of ['var WORD_COUNT = 5;',
     "var s = 'kotoba-daily-' + dateStr;",
     'st.results.push(wasAttempted ? 1 : 2);',
-    "window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: 'LESSON' });",
+    "window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: dailyReward.questType });", // cycle 667
     "return r === 2 ? '🟩' : r === 1 ? '🟨' : '⬜';"]) {
     if (!dailyShare.includes(lit)) {
       fatal.push(`daily-share.js: cycle 151 daily-words rule drifted (${lit})`);
@@ -13228,6 +13228,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (game.includes("unleashOugiAttack(0.65, '文章奥義 발동! 영창을 완성하면 추가타!', null, null);"))
     fatal.push('game.js: cycle 666 fire-first chant reward claim back');
   console.log('cycle 666 quiz reroll pending-fail guard checked');
+}
+
+// Cycle 667: decayed payoffs carry no questType (no daily-quest
+// progress / streak farming). Codex elimination passes and an
+// all-assisted daily-words completion were the residuals.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game/js/daily-share.js'), 'utf8');
+  for (const token of [
+    'awardReward({ xp: 5 });',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 667 guard missing: ${token}`);
+  }
+  if (engine.includes("awardReward({ xp: 5, questType: 'QUIZ' })"))
+    fatal.push('study-engine.js: cycle 667 codex decayed QUIZ progress back');
+  for (const token of [
+    "questType: clean > 0 ? 'LESSON' : null,",
+    'questType: dailyReward.questType',
+  ]) {
+    if (!daily.includes(token)) fatal.push(`daily-share.js: cycle 667 guard missing: ${token}`);
+  }
+  if (daily.includes("stamps: dailyReward.stamps, questType: 'LESSON'"))
+    fatal.push('daily-share.js: cycle 667 unconditional LESSON progress back');
+  console.log('cycle 667 decayed quest-progress guard checked');
 }
 
 if (warn.length) {

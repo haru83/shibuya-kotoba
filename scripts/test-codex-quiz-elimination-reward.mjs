@@ -32,7 +32,7 @@ for (const token of [
   // Cycle 664: decision also counts persisted fails (reload-proof).
   'effectiveLessonWrongCount(persistedFails, wrongCount))\n        && claimRewardSlot(\'codexQuiz\', CODEX_QUIZ_FULL_REWARD_PER_DAY)',
   'awardReward({ xp: 10, stamps: 1, yen: 300, purified: 1, questType: \'QUIZ\' })',
-  'awardReward({ xp: 5, questType: \'QUIZ\' })',
+  'awardReward({ xp: 5 });', // cycle 667: decayed = no QUIZ progress
 ]) {
   assert.ok(engine.includes(token), `engine wiring: ${token}`);
 }

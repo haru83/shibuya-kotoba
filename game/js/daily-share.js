@@ -412,6 +412,10 @@
       stamps: total > 0 && clean >= total ? 1 : 0,
       clean: clean,
       assisted: assisted,
+      // Cycle 667: an all-assisted (elimination + hint) completion
+      // is a decayed payoff, so it earns no LESSON daily-quest
+      // progress or streak, matching every other decayed tier.
+      questType: clean > 0 ? 'LESSON' : null,
     };
   }
   function markQuizWrong(state, choiceId, feedback) {
@@ -688,7 +692,7 @@
             }
             if (st.results.length >= WORD_COUNT) {
               var dailyReward = dailyCompletionReward(st.results, WORD_COUNT);
-              window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: 'LESSON' });
+              window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: dailyReward.questType });
               // Cycle 387: completion moment for world VFX (game.js).
               // score counts first-try answers (result 2); perfect = all.
               try {
