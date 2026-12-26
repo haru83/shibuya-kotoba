@@ -23,7 +23,7 @@ assert.ok(game.includes('if (tracked.town) return null;'), 'village waypoint nul
 assert.ok(!game.includes('퀘스트 게시판에 보고'), 'board turn-in gone');
 // Ready alert + tag first + badge.
 assert.ok(game.includes('function checkQuestReadyAlerts()'), 'ready alert');
-assert.ok(game.includes('checkQuestReadyAlerts(); }'), 'ready alert ticked');
+assert.ok(game.includes('updateBuffHud(); checkQuestReadyAlerts();'), 'ready alert ticked');
 assert.ok(game.includes('[보고 가능!] ${tracked.title}'), 'ready tag first');
 assert.ok(engine.includes('readyQuests'), 'badge counts ready quests');
 // Conversation quest counting.

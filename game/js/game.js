@@ -2415,6 +2415,15 @@
 
   // Two-line quest pill (cycle 7): title on line 1, objective progress +
   // destination distance on line 2, refreshed on a 0.5s throttle in tick.
+  // Cycle 558 (UI audit P1-3): villages and roads used to replace the
+  // pill with a static zone label and never refresh it, so a tracked
+  // quest vanished exactly where village quests are played. The pill
+  // now follows the player through every walkable town/road zone;
+  // dungeon/boss/purge keep their own objective labels.
+  const QUEST_PILL_MODES = new Set(['world', 'outskirts', 'harajuku',
+    'asakusa', 'kyoto', 'osaka', 'okinawa', 'sapporo',
+    'road_asakusa', 'road_kaido', 'road_okinawa_port', 'road_sapporo_snow']);
+  let zoneQuestLabel = null;
   let questPillAt = 0;
   function updateQuestPill(tracked) {
     if (!hudQuestSub) return;
@@ -2432,8 +2441,11 @@
       hudQuestSub.classList.remove('hidden');
       return;
     }
-    if ((state.mode !== 'world' && state.mode !== 'outskirts') || !tracked) {
+    if (!QUEST_PILL_MODES.has(state.mode) || !tracked) {
       hudQuestSub.classList.add('hidden');
+      if (QUEST_PILL_MODES.has(state.mode) && state.mode !== 'world' && zoneQuestLabel) {
+        hudQuestText.textContent = zoneQuestLabel;
+      }
       return;
     }
     // Cycle 553: ready tag first -- at the end it was the first thing
@@ -2441,9 +2453,14 @@
     hudQuestText.textContent = tracked.ready ? `[보고 가능!] ${tracked.title}` : tracked.title;
     const parts = [];
     if (tracked.ready) {
-      parts.push('의뢰인에게 보고');
+      parts.push(`${tracked.giverName || '의뢰인'}에게 보고`);
     } else if (Array.isArray(tracked.progress) && tracked.progress.length) {
-      parts.push(tracked.progress.map((p) => `${p.cur}/${p.req}`).join(' · '));
+      // Name the objective, not bare numbers: "3/3" alone never said
+      // what to hunt or gather once the player left Shibuya.
+      const fmt = window.KotobaRpg && window.KotobaRpg.formatObjectiveText;
+      const open = tracked.progress.filter((p) => !p.done);
+      const shown = (open.length ? open : tracked.progress).slice(0, 2);
+      parts.push(shown.map((p) => (fmt ? fmt(p) : `${p.cur}/${p.req}`)).join(' · '));
     }
     const dest = state.mode === 'world' ? resolveQuestWaypoint(tracked) : null;
     if (dest) {
@@ -9223,7 +9240,14 @@
     btnExitMode.classList.toggle('hidden', !hudPlan.showExitBtn);
     if (hudPlan.attackJp != null) attackJp.textContent = hudPlan.attackJp;
     if (hudPlan.attackSub != null) attackSub.textContent = hudPlan.attackSub;
-    if (hudPlan.questLabel != null) hudQuestText.textContent = hudPlan.questLabel;
+    if (hudPlan.questLabel != null) {
+      zoneQuestLabel = hudPlan.questLabel;
+      hudQuestText.textContent = hudPlan.questLabel;
+      // A tracked quest outranks the static zone label (cycle 558).
+      const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
+        ? window.KotobaRpg.getTrackedQuest() : null;
+      if (tracked && QUEST_PILL_MODES.has(state.mode)) updateQuestPill(tracked);
+    }
   }
 
   function enterZone(id, opts) {
@@ -13536,7 +13560,15 @@
     // Adaptive BGM mood follows mode (cycle 11), checked ~2x/sec.
     // Paused frames skip this: the buff clock is frozen (236) and
     // the mood cannot change while a reading layer is open.
-    if (state.frames % 30 === 0 && state.mode !== 'title') { updateBuffHud(); checkQuestReadyAlerts(); }
+    if (state.frames % 30 === 0 && state.mode !== 'title') {
+      updateBuffHud(); checkQuestReadyAlerts();
+      // Cycle 558: keep the quest pill fresh in villages/roads too.
+      if (QUEST_PILL_MODES.has(state.mode) && state.mode !== 'world' && state.mode !== 'outskirts') {
+        const tracked = window.KotobaRpg && window.KotobaRpg.getTrackedQuest
+          ? window.KotobaRpg.getTrackedQuest() : null;
+        updateQuestPill(tracked);
+      }
+    }
     if (state.frames % 30 === 0 && Sound.setMood) {
       const zDef = getZoneDef(state.mode);
       Sound.setMood((zDef && zDef.bgm) || 'explore');
