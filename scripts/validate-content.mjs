@@ -13944,6 +13944,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 713 story choice ghost guard checked');
 }
 
+// Cycle 714: typing-review draft must survive the hint re-render.
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const wiring of ["value=\"${Study.escapeHtml(st.typedDraft || '')}\"",
+    'st.typedDraft = input.value; // cycle 714', 'syncPreview();'])
+    if (!study.includes(wiring))
+      fatal.push(`study-ui.js: cycle 714 draft wiring missing: ${wiring}`);
+  console.log('cycle 714 review typing draft checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

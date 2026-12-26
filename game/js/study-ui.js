@@ -3598,7 +3598,7 @@
         promptHtml = `<div class="fsrs-meaning big">${Study.escapeHtml(card.meaning)}</div>
           <div class="fsrs-prompt">읽기를 가나 또는 로마자로 입력하세요${st.hintUsed && card.reading ? ` · 힌트: ${Study.escapeHtml(card.reading[0])}…` : ''}</div>
           <div class="review-type-row">
-            <input id="review-type-input" class="jp-input" type="text" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="예: tennyuutodoke 또는 てんにゅうとどけ">
+            <input id="review-type-input" class="jp-input" type="text" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="예: tennyuutodoke 또는 てんにゅうとどけ" value="${Study.escapeHtml(st.typedDraft || '')}">
             <button type="button" id="btn-review-type-check" class="btn-primary-sm">확인</button>
           </div>
           <div id="review-type-preview" class="fsrs-prompt" aria-live="polite"></div>
@@ -3764,15 +3764,23 @@
         input.addEventListener('keydown', (e) => { if (window.KotobaImeEnterDecision && window.KotobaImeEnterDecision(e) === 'submit') submit(); });
         // Cycle 53: live romaji->kana preview so the player sees
         // what will be graded before submitting.
+        // Cycle 714: the hint button re-renders the whole tab, so
+        // a half-typed reading used to vanish. Keep the draft on
+        // the card state and restore value + preview on re-render.
         const preview = phoneBody.querySelector('#review-type-preview');
-        if (preview && Study.romajiToKana) {
-          input.addEventListener('input', () => {
-            const converted = Study.romajiToKana(input.value.trim());
-            preview.textContent = converted && converted !== input.value.trim()
-              ? `→ ${converted}` : '';
-          });
-        }
+        const syncPreview = () => {
+          if (!preview || !Study.romajiToKana) return;
+          const converted = Study.romajiToKana(input.value.trim());
+          preview.textContent = converted && converted !== input.value.trim()
+            ? `→ ${converted}` : '';
+        };
+        input.addEventListener('input', () => {
+          st.typedDraft = input.value; // cycle 714
+          syncPreview();
+        });
+        syncPreview();
         input.focus();
+        if (input.value) { try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {} } // cycle 714
       }
     }
     const hintBtn = phoneBody.querySelector('#btn-review-hint');
