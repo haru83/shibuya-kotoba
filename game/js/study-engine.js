@@ -4533,14 +4533,43 @@
     }
     return { ...getShopRegular(shopId), counted, leveledUp, rewardYen };
   }
-  // Menu completion reward: once per shop, when all 12 slots collected (cycle 182).
-  function claimMenuCompletion(shopId) {
-    if (!shopId) return false;
-    if (!isPlainObject(profile.shopRegular)) profile.shopRegular = {};
-    if (!isPlainObject(profile.shopRegular[shopId])) {
-      profile.shopRegular[shopId] = { board: 0, display: 0, seat: 0, lastDay: {}, rewardedLevel: 0, menuRewarded: false };
+  // Cycle 703: village shops share one category menu board
+  // (clothing/items/ramen, interior-system VILLAGE_SHOP_MENUS), so
+  // the per-shop claim paid the same menu up to 10 times (once per
+  // ramen shop) with no new learning, and filled the menu
+  // achievement from duplicates alone. Shared menus now claim
+  // once per category under a synthetic entry; legacy per-shop
+  // village claims count as that category's claim. Own-menu
+  // Shibuya shops (interior SHOP_MENUS keys) keep per-shop claims.
+  const OWN_MENU_SHOP_IDS = ['shop_ramen', 'shop_109', 'shop_seibu',
+    'shop_bic', 'shop_pharmacy', 'shop_bank', 'shop_cinema',
+    'shop_salon', 'shop_hotel', 'shop_ryokan', 'shop_clinic',
+    'shop_hikarie', 'shop_markcity', 'shop_station', 'shop_dojo'];
+  function menuRewardClaimed(shopId, sharedCategory) {
+    if (!isPlainObject(profile.shopRegular)) return false;
+    if (!sharedCategory) {
+      const own = profile.shopRegular[shopId];
+      return !!(isPlainObject(own) && own.menuRewarded);
     }
-    const r = profile.shopRegular[shopId];
+    const shared = profile.shopRegular['shared-menu:' + sharedCategory];
+    if (isPlainObject(shared) && shared.menuRewarded) return true;
+    return Object.entries(profile.shopRegular).some(([id, entry]) =>
+      isPlainObject(entry) && entry.menuRewarded
+      && !OWN_MENU_SHOP_IDS.includes(id) && id !== 'street_vending'
+      && !id.startsWith('shared-menu:')
+      && (SHOP_CATEGORY_MAP[id] || []).includes(sharedCategory));
+  }
+  // Menu completion reward: once per shop (once per category for
+  // shared village menus), when all slots collected (cycle 182).
+  function claimMenuCompletion(shopId, sharedCategory) {
+    if (!shopId) return false;
+    if (menuRewardClaimed(shopId, sharedCategory)) return false;
+    if (!isPlainObject(profile.shopRegular)) profile.shopRegular = {};
+    const claimId = sharedCategory ? 'shared-menu:' + sharedCategory : shopId;
+    if (!isPlainObject(profile.shopRegular[claimId])) {
+      profile.shopRegular[claimId] = { board: 0, display: 0, seat: 0, lastDay: {}, rewardedLevel: 0, menuRewarded: false };
+    }
+    const r = profile.shopRegular[claimId];
     if (r.menuRewarded) return false;
     r.menuRewarded = true;
     saveProfile();
@@ -4691,15 +4720,19 @@
       const missingWords = menuWords.filter((w) => codexState(w) !== 'collected');
       const menuCollected = menuWords.length - missingWords.length;
       const menuComplete = menuWords.length > 0 && missingWords.length === 0;
+      const sharedMenuCategory = entry && typeof entry.sharedMenuCategory === 'string'
+        ? entry.sharedMenuCategory : null;
+      const rewardClaimed = menuRewardClaimed(id, sharedMenuCategory);
       return {
         id,
+        sharedMenuCategory,
         menu: {
           collected: menuCollected,
           total: menuWords.length,
           missing: missingWords.map((w) => ({ word: w.word, reading: w.reading || '', meaning: w.meaning || '' })),
           complete: menuComplete,
-          rewardClaimable: menuComplete && !reg.menuRewarded,
-          rewardClaimed: !!reg.menuRewarded
+          rewardClaimable: menuComplete && !rewardClaimed,
+          rewardClaimed
         },
         regular: {
           level: regLevel,
@@ -4721,7 +4754,7 @@
         },
         // Anything that still pays progress on a visit today.
         actionableToday: kindsAvailableToday.length > 0 || aff.lastTalkDay !== today
-          || missingWords.length > 0 || (menuComplete && !reg.menuRewarded)
+          || missingWords.length > 0 || (menuComplete && !rewardClaimed)
       };
     });
     return {
@@ -4731,7 +4764,10 @@
         menuCollected: shops.reduce((sum, s) => sum + s.menu.collected, 0),
         menuTotal: shops.reduce((sum, s) => sum + s.menu.total, 0),
         menusComplete: shops.filter((s) => s.menu.complete).length,
-        menuRewardsClaimable: shops.filter((s) => s.menu.rewardClaimable).length,
+        // Shared village menus pay once per category, so count
+        // claimable rewards, not claimable shop rows (cycle 703).
+        menuRewardsClaimable: new Set(shops.filter((s) => s.menu.rewardClaimable)
+          .map((s) => s.sharedMenuCategory ? 'shared-menu:' + s.sharedMenuCategory : s.id)).size,
         regularMaxed: shops.filter((s) => s.regular.nextAt === null).length,
         affinityMaxed: shops.filter((s) => s.affinity.nextAt === null).length,
         actionableToday: shops.filter((s) => s.actionableToday).length

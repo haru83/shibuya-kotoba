@@ -13748,6 +13748,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 702 confirm arm label restore checked');
 }
 
+// Cycle 703: shared village category menus must claim their
+// completion reward once per category, not once per shop.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const interior = readFileSync(join(root, 'game/js/interior-system.js'), 'utf8');
+  for (const token of ['function menuRewardClaimed(shopId, sharedCategory)',
+    'function claimMenuCompletion(shopId, sharedCategory)',
+    "const claimId = sharedCategory ? 'shared-menu:' + sharedCategory : shopId;",
+    'menuRewardsClaimable: new Set('])
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 703 guard missing: ${token}`);
+  for (const token of ['function sharedMenuCategoryFor(shopId)',
+    'Study.claimMenuCompletion(shop.id, sharedMenuCategoryFor(shop.id))',
+    'sharedMenuCategory: sharedMenuCategoryFor(s.id)'])
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 703 guard missing: ${token}`);
+  const ownBlock = engine.slice(engine.indexOf('const OWN_MENU_SHOP_IDS'),
+    engine.indexOf('function menuRewardClaimed'));
+  const ownIds = [...ownBlock.matchAll(/'(shop_[a-z0-9_]+)'/g)].map((m) => m[1]).sort();
+  const menuBlock = interior.slice(interior.indexOf('const SHOP_MENUS'),
+    interior.indexOf('const VILLAGE_SHOP_MENUS'));
+  const menuIds = [...menuBlock.matchAll(/^ {4}(shop_[a-z0-9_]+):/gm)].map((m) => m[1]).sort();
+  if (JSON.stringify(ownIds) !== JSON.stringify(menuIds))
+    fatal.push('cycle 703 guard: OWN_MENU_SHOP_IDS drifted from SHOP_MENUS keys');
+  console.log('cycle 703 shared menu completion checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

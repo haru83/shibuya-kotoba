@@ -587,6 +587,16 @@
     });
   }
 
+  // Cycle 703: shops without their own interior menu share the
+  // village category menu, so their completion reward claims once
+  // per category (engine menuRewardClaimed), not once per shop.
+  function sharedMenuCategoryFor(shopId) {
+    const interiors = window.ShibuyaInteriors;
+    if (!interiors || !interiors.SHOP_MENUS || interiors.SHOP_MENUS[shopId]) return null;
+    const cats = Study && Study.getShopCategories ? Study.getShopCategories(shopId) : [];
+    return cats[0] || 'items';
+  }
+
   function shopCategoryLabelsFor(shopId) {
     if (!Study || !Study.getShopCategories || !Study.getShopCategoryInfo) return [];
     return Study.getShopCategories(shopId)
@@ -1479,10 +1489,20 @@
         const guide = Study.getShopGuide && interiors ? Study.getShopGuide(allShops.map((s) => {
           const layout = interiors.getIndoorLayout(s.id);
           const menu = interiors.getShopMenu(s.id) || [];
+          const seenWords = new Set();
           return {
             id: s.id,
+            sharedMenuCategory: sharedMenuCategoryFor(s.id),
+            // Board word duplicates the first village menu row for
+            // items/ramen; count unique words only (cycle 703).
             menuWords: (layout && layout.word ? [layout.word] : [])
               .concat(menu.map(([word, reading, meaning]) => ({ word, reading, meaning })))
+              .filter((w) => {
+                const key = w.word + '|' + (w.reading || '');
+                if (seenWords.has(key)) return false;
+                seenWords.add(key);
+                return true;
+              })
           };
         })) : null;
         const guideById = {};
@@ -7525,8 +7545,15 @@
     const shopRoleLabels = shopCategoryLabelsFor(shop.id);
     // Cycle 182 (user feedback): 12 words per shop in topic groups
     // (board word + 11 menu items / 3 topics) instead of a flat 5.
+    const seenItemWords = new Set();
     const items = [{ ...layout.word, price: 0, boardWord: true, topic: '안내판 단어' }]
-      .concat(menu.map(([word, reading, meaning, price, topic]) => ({ word, reading, meaning, price, topic: topic || '메뉴' })));
+      .concat(menu.map(([word, reading, meaning, price, topic]) => ({ word, reading, meaning, price, topic: topic || '메뉴' })))
+      .filter((it) => {
+        const key = it.word + '|' + (it.reading || '');
+        if (seenItemWords.has(key)) return false;
+        seenItemWords.add(key);
+        return true;
+      });
     function render() {
       const done = items.filter((it) => Study.codexState(it) === 'collected').length;
       const topics = [];
@@ -7579,7 +7606,7 @@
           if (added) Sound.reward(); else Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(it.word, it.reading), null, 2);
           const doneNow = items.filter((x) => Study.codexState(x) === 'collected').length;
-          if (doneNow === items.length && Study.claimMenuCompletion && Study.claimMenuCompletion(shop.id)) {
+          if (doneNow === items.length && Study.claimMenuCompletion && Study.claimMenuCompletion(shop.id, sharedMenuCategoryFor(shop.id))) {
             Sound.levelUp();
             toast(`${shop.nameKo} 메뉴 완성! +¥500 · XP +10`);
           } else if (added) {
