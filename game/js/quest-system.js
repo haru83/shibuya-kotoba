@@ -176,6 +176,7 @@
           visitedShops,
           delivered: q.delivered === true,
           deliveryQuizFails: cleanStateCount(q.deliveryQuizFails, 100000),
+          lessonQuizFails: cleanStateCount(q.lessonQuizFails, 100000),
           startedAt: cleanStateCount(q.startedAt, Date.now() + 86400000)
         };
         kept++;
@@ -759,6 +760,29 @@
     return { ...baseDecision, firstToday: false, tier: 'decay',
       mult: farmMultForVisits(2), stamps: false, items: false,
       deliveryRetry: true };
+  }
+  // Cycle 665: conversation (decode) quests count lesson
+  // completions, and a lesson completed after a revealed-answer
+  // retry paid its own reward decayed (cycles 656/664) -- but the
+  // quest itself still paid full (s4 ¥1,520 + 3 stamps + item,
+  // repeatable Okinawa ¥1,800 + 3 stamps). Record the wrong count
+  // of each counted lesson on the active quest (survives reload
+  // and day change; a fresh accept starts clean) and downgrade a
+  // full-tier completion the same way as delivery. Repeat
+  // completions of already-finished lessons still count with no
+  // penalty (cycle 553 keeps the repeatable quest possible);
+  // progress/completion are unchanged.
+  function lessonQuestQuizFailCount(qid) {
+    const qState = state.activeQuests[qid];
+    return qState ? (Number(qState.lessonQuizFails) || 0) : 0;
+  }
+  function lessonQuizRewardDecision(baseDecision, fails) {
+    if (!baseDecision || baseDecision.tier !== 'full' || !(Number(fails) > 0)) {
+      return baseDecision;
+    }
+    return { ...baseDecision, firstToday: false, tier: 'decay',
+      mult: farmMultForVisits(2), stamps: false, items: false,
+      lessonRetry: true };
   }
 
   // --- INVENTORY ---
@@ -2219,7 +2243,7 @@
     if (!def.repeatable && state.completedQuests.includes(qid)) return { ok: false, msg: '이미 완료한 퀘스트입니다.' };
     if (def.reqQuest && !state.completedQuests.includes(def.reqQuest)) return { ok: false, msg: '선행 퀘스트를 먼저 완료하세요.' };
 
-    state.activeQuests[qid] = { kills: {}, lessons: 0, lessonKeys: [], visitedShops: {}, delivered: false, deliveryQuizFails: 0, startedAt: Date.now() };
+    state.activeQuests[qid] = { kills: {}, lessons: 0, lessonKeys: [], visitedShops: {}, lessonQuizFails: 0, delivered: false, deliveryQuizFails: 0, startedAt: Date.now() };
     state.trackedQuestId = qid;
     if (def.grantOnAccept) {
       for (const [itemId, qty] of Object.entries(def.grantOnAccept)) {
@@ -2255,11 +2279,12 @@
     }
 
     const deliveryFails = deliveryQuizFailCount(qid); // cycle 663
+    const lessonFails = lessonQuestQuizFailCount(qid); // cycle 665
     delete state.activeQuests[qid];
     if (!state.completedQuests.includes(qid)) state.completedQuests.push(qid);
 
     const rew = def.rewards || {};
-    const questReward = deliveryQuizRewardDecision(claimSideQuestReward(def), deliveryFails);
+    const questReward = lessonQuizRewardDecision(deliveryQuizRewardDecision(claimSideQuestReward(def), deliveryFails), lessonFails); // cycle 665
     const questYenMult = questReward.mult;
     // Cycle 31: repeat decay covers the whole reward, not just yen.
     // A decayed same-day repeat pays no stamps, no items, and XP at
@@ -2369,7 +2394,7 @@
       paidXp,
       paidYen: questYen,
       paidStamps,
-      msg: `퀘스트 완료! 「${def.title}」 (+${paidXp} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questRewardExhausted ? ' · 오늘 퀘스트 보상은 다 받았어요' : questDecayed ? (questReward.deliveryRetry ? ' · 배달 퀴즈 재도전 감쇠(스탬프·아이템 없음)' : ' · 반복 감쇠(스탬프·아이템 없음)') : ''}, 스탬프 +${paidStamps})`
+      msg: `퀘스트 완료! 「${def.title}」 (+${paidXp} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questRewardExhausted ? ' · 오늘 퀘스트 보상은 다 받았어요' : questDecayed ? (questReward.deliveryRetry ? ' · 배달 퀴즈 재도전 감쇠(스탬프·아이템 없음)' : questReward.lessonRetry ? ' · 회화 퀴즈 재도전 감쇠(스탬프·아이템 없음)' : ' · 반복 감쇠(스탬프·아이템 없음)') : ''}, 스탬프 +${paidStamps})`
     };
   }
 
@@ -2594,7 +2619,7 @@
   // "Okinawa NPCs"), so only an NPC conversation in that town counts.
   // Lessons reopened from the note/codex and diary reading pass no
   // town and never fill the objective.
-  function recordLessonCompleted(lessonKey, town) {
+  function recordLessonCompleted(lessonKey, town, opts) {
     if (!town) return;
     let changed = false;
     for (const [qid, qState] of Object.entries(state.activeQuests)) {
@@ -2606,6 +2631,12 @@
           qState.lessonKeys.push(lessonKey);
         }
         qState.lessons = (Number(qState.lessons) || 0) + 1;
+        // Cycle 665: a counted lesson finished after wrong answers
+        // (answer revealed, then retried) taints the quest reward.
+        const wrong = Math.max(0, Number(opts && opts.wrongCount) || 0);
+        if (wrong > 0) {
+          qState.lessonQuizFails = (Number(qState.lessonQuizFails) || 0) + wrong;
+        }
         changed = true;
       }
     }
@@ -3153,6 +3184,8 @@
     noteDeliveryQuizFail,
     deliveryQuizFailCount,
     deliveryQuizRewardDecision,
+    lessonQuestQuizFailCount,
+    lessonQuizRewardDecision,
     formatObjectiveText,
     formatObjectiveHtml,
     getNgPlus,

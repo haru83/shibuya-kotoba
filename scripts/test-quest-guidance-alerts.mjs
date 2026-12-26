@@ -27,7 +27,7 @@ assert.ok(game.includes('updateBuffHud(); checkQuestReadyAlerts();'), 'ready ale
 assert.ok(game.includes('[보고 가능!] ${tracked.title}'), 'ready tag first');
 assert.ok(engine.includes('readyQuests'), 'badge counts ready quests');
 // Conversation quest counting.
-assert.ok(qs.includes('function recordLessonCompleted(lessonKey, town)'), 'lesson key');
+assert.ok(qs.includes('function recordLessonCompleted(lessonKey, town, opts)'), 'lesson key');
 assert.ok(qs.includes('lessonKeys'), 'lesson dedupe');
 assert.ok(!ui.includes('firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted'),
   'repeat completions count');

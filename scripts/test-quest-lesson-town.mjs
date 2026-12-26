@@ -17,7 +17,7 @@ if (!rpg.includes("{ kind: 'lesson', count: 2, town: 'okinawa' }")) throw new Er
 // Counting requires a matching town; no town (note/codex/diary) = no count.
 if ((game.split("questTown: 'shibuya',").length - 1) < 2) throw new Error('venue questTown missing');
 for (const needle of [
-  'function recordLessonCompleted(lessonKey, town) {',
+  'function recordLessonCompleted(lessonKey, town, opts) {',
   'if (!town) return;',
   "o.kind === 'lesson' && o.town === town",
 ]) {
@@ -25,10 +25,10 @@ for (const needle of [
 }
 
 // Only NPC-conversation modals pass a town; diary never records.
-if (!ui.includes('recordLessonCompleted(`${completionKind}:${lesson.id}`, opts && opts.questTown)')) {
+if (!ui.includes('recordLessonCompleted(`${completionKind}:${lesson.id}`, opts && opts.questTown, { wrongCount: quizWrongCount })')) {
   throw new Error('keigo modal does not pass questTown');
 }
-if (!ui.includes('recordLessonCompleted(`quotes:${quote.id}`, opts && opts.questTown)')) {
+if (!ui.includes('recordLessonCompleted(`quotes:${quote.id}`, opts && opts.questTown, { wrongCount: animeWrongCount })')) {
   throw new Error('anime modal does not pass questTown');
 }
 if (ui.includes('diaries:${diary.id}`)')) throw new Error('diary still records a lesson completion');

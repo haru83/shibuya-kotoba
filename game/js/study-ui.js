@@ -2031,7 +2031,7 @@
               const fullReward = Study.lessonFullRewardDecision
                 ? Study.lessonFullRewardDecision(firstCompletion, quizWrongCount)
                 : (firstCompletion && quizWrongCount === 0);
-              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`${completionKind}:${lesson.id}`, opts && opts.questTown);
+              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`${completionKind}:${lesson.id}`, opts && opts.questTown, { wrongCount: quizWrongCount }); // cycle 665
               const repeatPlan = fullReward ? null : Study.claimLessonRepeatReward();
               const r = fullReward
                 ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
@@ -2216,7 +2216,7 @@
           // Cycle 30: full reward only on first completion; repeats
           // farmed ¥800 + a stamp by reopening a finished quote.
           const firstCompletion = Study.markCompleted('quotes', quote.id);
-          if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`quotes:${quote.id}`, opts && opts.questTown);
+          if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`quotes:${quote.id}`, opts && opts.questTown, { wrongCount: animeWrongCount }); // cycle 665
           const fullReward = Study.lessonFullRewardDecision
             ? Study.lessonFullRewardDecision(firstCompletion, animeWrongCount)
             : (firstCompletion && animeWrongCount === 0);
