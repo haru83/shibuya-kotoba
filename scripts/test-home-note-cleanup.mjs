@@ -33,9 +33,9 @@ for (const token of ['btn-guided-cta', 'todayPlanHtml(plan)',
   'home-wotd-row', '오늘의 일일 퀘스트', 'btn-claim-quest']) {
   assert.ok(ui.includes(token), `home keeps: ${token}`);
 }
-// Arena reachable from the world, not the note.
-assert.ok(game.includes("id: 'scramble_arena'"), 'arena world marker');
-assert.ok(game.includes("it.action === 'combat_arena'"), 'arena action handler');
+// Cycle 547: no scramble arena marker/handler (user feedback).
+assert.ok(!game.includes("id: 'scramble_arena'"), 'no arena world marker');
+assert.ok(!game.includes("it.action === 'combat_arena'"), 'no arena action handler');
 assert.ok(css.includes('.home-info-row'), 'info row css');
 
 // Badge: important alerts only, never the review session/backlog.

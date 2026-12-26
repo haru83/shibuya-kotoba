@@ -453,14 +453,14 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
 // previously dead code: handler and dispatch existed, button did not.
 {
   const game = readFileSync(join(root, 'game', 'js', 'game.js'), 'utf8');
-  // Cycle 543: note fast-travel removed; arena entry is the world
-  // marker at the scramble's west edge (both world builders).
+  // Cycle 547: scramble arena marker removed (user feedback: tapping
+  // it spawned monsters at the crossing). No entry may come back.
   const data = readFileSync(join(root, 'game', 'js', 'data.js'), 'utf8');
-  if (!game.includes("id: 'scramble_arena'") || !data.includes("id: 'scramble_arena'")) {
-    fatal.push('combat arena world marker missing (scramble_arena)');
+  if (game.includes("id: 'scramble_arena'") || data.includes("id: 'scramble_arena'")) {
+    fatal.push('combat arena world marker back (scramble_arena)');
   }
-  if (!game.includes("it.action === 'combat_arena') startCombatArena();")) {
-    fatal.push('game.js: combat arena dispatch missing');
+  if (game.includes("it.action === 'combat_arena'")) {
+    fatal.push('game.js: combat arena dispatch back');
   }
   if (!studyEngine.includes('ARENA_FULL_REWARD_PER_DAY = 4')
     || !studyEngine.includes("'arena'")) {
@@ -11531,7 +11531,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
   if (ui.includes('data-travel=')) fatal.push('study-ui.js: cycle 543 travel button back in note');
   if (!ui.includes('home-info-wrap')) fatal.push('study-ui.js: cycle 543 info fold missing');
-  if (!game.includes("id: 'scramble_arena'")) fatal.push('game.js: cycle 543 arena world marker missing');
+  if (game.includes("id: 'scramble_arena'")) fatal.push('game.js: cycle 547 arena world marker back');
   console.log('cycle 543 home note cleanup checked');
 }
 

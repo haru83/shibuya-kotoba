@@ -2308,10 +2308,8 @@
       { id: 'gate_kyoto_shinkansen', kind: 'kyoto_station', action: 'kyoto_station', x: kyotoStationPos.x, z: kyotoStationPos.z, jpLabel: '新幹線', subLabel: kyotoUnlocked ? '교토 빠른 이동' : '교토행 신칸센 표 사기', marker: kyotoUnlocked ? '新幹線 京都行き (교토 빠른 이동)' : '新幹線 券売機 (교토행 표 사기)', color: '#3b82f6' },
       { id: 'bb_shibuya', kind: 'billboard', dynamicSign: true, x: signPos.x, z: signPos.z, jpLabel: '解読', subLabel: '간판 퀴즈', marker: '글리치 간판 (무한 퀴즈)', color: '#5b9db8' },
       { id: 'seal_subway', kind: 'seal', action: 'purge', x: spots.purgePos.x, z: spots.purgePos.z, jpLabel: '浄化', subLabel: '1P 복셀 파괴', marker: '渋谷駅 [閉] 1P 파괴', color: '#d96c75' },
-      // Cycle 543: combat arena entry moved out of the Kotoba note
-      // (user feedback: no fast-travel list in the note) to a world
-      // marker on the scramble west edge.
-      { id: 'scramble_arena', kind: 'arena', action: 'combat_arena', x: -13, z: -6, jpLabel: '闘技', subLabel: '스크램블 전투 아레나', marker: '闘技場 스크램블 전투 아레나', color: '#d95d4e' },
+      // Cycle 547: scramble arena marker removed (user feedback:
+      // tapping it spawned monsters at the crossing unexpectedly).
     ];
     if (window.ShibuyaAssets) {
       window.ShibuyaAssets.mount('dng_torii', worldGroup, { x: northGatePos.x, y: 0, z: northGatePos.z - 1.5, scale: 1.15 });
@@ -11469,7 +11467,6 @@
     else if (it.action === 'asakusa_station') triggerAsakusaStation();
     else if (it.action === 'kyoto_station') triggerKyotoStation();
     else if (it.action === 'purge') enterPurgeMode();
-    else if (it.action === 'combat_arena') startCombatArena();
     else if (it.action === 'boss') { showToast('보스는 던전 안에 있어요. 시부야 지하 미궁 20층 보스방에서 도전하세요.', 4200); openDungeonElevatorModal({ fromInside: false }); }
     else openDialogue(it);
   }
