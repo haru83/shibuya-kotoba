@@ -10150,11 +10150,19 @@
         // Cycle 337: walking entry (roads / ferry boat) is always open
         // and must not grant the ticket-quest unlock — that unlock is
         // for fast travel (train/flight) only. Visited is still kept.
-        if (!o.walkEntry && Study.unlockZone) Study.unlockZone(def.id);
+        // Cycle 731: enterZone used to grant the unlock for every
+        // non-walk entry, so return portals, the HUD exit button,
+        // dungeon returns and session restore all unlocked fast
+        // travel without the ticket quiz (walk to Kyoto, refresh,
+        // done). The ticket quest itself grants the unlock in
+        // complete*Unlock on quiz pass, so entry never grants it;
+        // town progress only mirrors an existing unlock.
         if (Study.updateTownProgress && def.townId && def.townId !== 'shibuya') {
-          Study.updateTownProgress(def.townId, o.walkEntry
-            ? { visited: true }
-            : { unlocked: true, visited: true });
+          const zoneUnlocked = !!(Study.isZoneUnlocked
+            && Study.isZoneUnlocked(def.id));
+          Study.updateTownProgress(def.townId, zoneUnlocked
+            ? { unlocked: true, visited: true }
+            : { visited: true });
         }
       }
 

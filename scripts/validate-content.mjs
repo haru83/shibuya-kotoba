@@ -14322,6 +14322,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 730 save import session invalidate guard checked');
 }
 
+// Cycle 731: entering a town must never grant the fast-travel
+// ticket unlock (return portals / HUD exit / dungeon return /
+// session restore bypassed the ticket-quiz chain). Only the five
+// complete*Unlock ticket completions grant it.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if ((game.match(/\.unlockZone\(/g) || []).length)
+    fatal.push('game.js: cycle 731 unlock grant outside ticket quest');
+  if (!game.includes('Study.isZoneUnlocked(def.id)'))
+    fatal.push('game.js: cycle 731 town progress mirror missing');
+  for (const [file, town] of [['asakusa-system.js', 'asakusa'],
+    ['kyoto-system.js', 'kyoto'], ['osaka-system.js', 'osaka'],
+    ['okinawa-system.js', 'okinawa'], ['sapporo-system.js', 'sapporo']]) {
+    const src = readFileSync(join(root, 'game/js', file), 'utf8');
+    const grants = src.match(/\.unlockZone\('([a-z]+)'\)/g) || [];
+    if (grants.length !== 1 || grants[0] !== `.unlockZone('${town}')`)
+      fatal.push(`${file}: cycle 731 ticket unlock grant drifted`);
+  }
+  console.log('cycle 731 zone entry no-unlock-grant guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
