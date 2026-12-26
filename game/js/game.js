@@ -6885,6 +6885,15 @@
     return detail === 0 || !!armed;
   }
   /*CHOICE-CLICK-CORE-END*/
+  // Cycle 686: two-tap confirms (save import overwrite / restore)
+  // armed and confirmed on the same button with no dwell, so one
+  // double-tap (or a focused-button Enter bounce after paste/drop
+  // arming) overwrote the save before the "정말" label was read.
+  /*CONFIRM-TAP-CORE-START*/
+  function confirmTapAllowed(armedAtMs, nowMs) {
+    return (Number(nowMs) || 0) - (Number(armedAtMs) || 0) >= 600;
+  }
+  /*CONFIRM-TAP-CORE-END*/
   function healPlayer(hpAmt, spAmt) {
     const actual = actualHealAmounts(state.hp, state.maxHp,
       state.sp, state.maxSp, hpAmt, spAmt);
@@ -13783,6 +13792,7 @@
   let pendingImport = null;
   let pendingImportBtn = null;
   let pendingImportTimer = 0;
+  let pendingImportArmedAt = 0; // cycle 686
   let importReadSeq = 0;
   const nextImportRead = () => ++importReadSeq;
   const importReadCurrent = (seq) =>
@@ -13821,6 +13831,7 @@
     }
     pendingImport = valid;
     pendingImportBtn = btn || null;
+    pendingImportArmedAt = performance.now(); // cycle 686
     setSaveStatus(summarizeSavePayload(valid) + '을 찾았어요. 같은 버튼을 한 번 더 누르면 현재 기록을 덮어써요. 덮어쓰기 전 기록은 스냅샷으로 남아 복원할 수 있어요.');
     if (btn) {
       if (btn.dataset.orig == null) btn.dataset.orig = btn.textContent;
@@ -13834,6 +13845,9 @@
   }
   function confirmImport(btn) {
     if (!pendingImport || btn !== pendingImportBtn) return false;
+    // Cycle 686: swallow a too-fast second tap instead of falling
+    // through to the picker/clipboard read (which would re-arm).
+    if (!confirmTapAllowed(pendingImportArmedAt, performance.now())) return true;
     nextImportRead(); // a read still in flight must not re-arm mid-reload
     const payload = pendingImport;
     clearPendingImport();
@@ -14036,6 +14050,7 @@
   const btnSaveRestore = document.getElementById('btn-save-restore');
   const saveRestoreInfo = document.getElementById('save-restore-info');
   let pendingRestore = false;
+  let pendingRestoreArmedAt = 0; // cycle 686
   let pendingRestoreTimer = 0;
   function renderSaveRestore() {
     if (!btnSaveRestore) return;
@@ -14056,6 +14071,7 @@
     if (!snap) { renderSaveRestore(); return; }
     if (!pendingRestore) {
       pendingRestore = true;
+      pendingRestoreArmedAt = performance.now(); // cycle 686
       btnSaveRestore.textContent = '정말 복원하기';
       setSaveStatus(summarizeSavePayload(snap) + '으로 되돌려요. 한 번 더 누르면 현재 기록을 덮어써요. 지금 기록도 스냅샷으로 남아 다시 되돌릴 수 있어요.');
       clearTimeout(pendingRestoreTimer);
@@ -14066,6 +14082,8 @@
       }, 8000);
       return;
     }
+    // Cycle 686: a double-tap must not confirm the restore.
+    if (!confirmTapAllowed(pendingRestoreArmedAt, performance.now())) return;
     clearTimeout(pendingRestoreTimer);
     pendingRestore = false;
     const applied = applySavePayload(snap);
@@ -15893,6 +15911,7 @@
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     _actualHealAmounts: actualHealAmounts,
     _choiceClickAllowed: choiceClickAllowed,
+    _confirmTapAllowed: confirmTapAllowed, // cycle 686
     registerVisibleDwellTimer,
     _jumpBufferDecision: jumpBufferDecision,
     _elevatorChoicePlan: elevatorChoicePlan,

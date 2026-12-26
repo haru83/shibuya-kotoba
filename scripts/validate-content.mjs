@@ -13531,6 +13531,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 685 review/shop ghost guard checked');
 }
 
+// Cycle 686: two-tap confirms must keep the 600ms dwell guard
+// (double-tap must not confirm import/restore/delete/postpone/NG+).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['function confirmTapAllowed(armedAtMs, nowMs) {',
+    'confirmTapAllowed(pendingImportArmedAt, performance.now())',
+    'confirmTapAllowed(pendingRestoreArmedAt, performance.now())'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 686 guard missing: ${token}`);
+  for (const token of ['function confirmTapAllowed(armedAtMs, nowMs) {',
+    'confirmTapAllowed(customDeleteArmedAt, performance.now())',
+    'confirmTapAllowed(postponeArmed.at, performance.now())',
+    'confirmTapAllowed(armedAt, performance.now())'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 686 guard missing: ${token}`);
+  console.log('cycle 686 confirm-tap dwell guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

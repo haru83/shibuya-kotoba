@@ -632,7 +632,7 @@
   }
   let learnDataLoadPending = false;
   // Cycle 283: armed postpone confirmation (survives tab re-renders).
-  let postponeArmed = { days: 0, until: 0 };
+  let postponeArmed = { days: 0, until: 0, at: 0 }; // cycle 686: at
   let activeLearnSub = 'vocab';
   let learnFilterCat = 'all';
   let learnQuery = '';
@@ -661,6 +661,7 @@
   let customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' }; // cycle 280
   let customEditKey = ''; // cycle 281: deck key being edited, '' = adding
   let customDeleteKey = ''; // cycle 281: two-step delete arm
+  let customDeleteArmedAt = 0; // cycle 686
   let customListDraft = ''; // cycle 282: pasted word list, survives re-renders
   let sharedWordNotice = false; // cycle 288: share-target prefill awaiting a meaning
   let activeSpeechRecognition = null; // cycle 289: one live recognizer at a time
@@ -3157,10 +3158,12 @@
           const key = btn.dataset.key;
           if (customDeleteKey !== key) {
             customDeleteKey = key;
+            customDeleteArmedAt = performance.now(); // cycle 686
             Sound.ui();
             refreshList();
             return;
           }
+          if (!confirmTapAllowed(customDeleteArmedAt, performance.now())) return; // cycle 686
           customDeleteKey = '';
           const res = Study.deleteCustomWord ? Study.deleteCustomWord(key) : null;
           if (!res || !res.ok) { toast('삭제하지 못했어요.'); return; }
@@ -5585,12 +5588,13 @@
       btn.addEventListener('click', () => {
         const d = Number(btn.dataset.postpone);
         if (postponeArmed.days !== d || postponeArmed.until <= Date.now()) {
-          postponeArmed = { days: d, until: Date.now() + 8000 };
+          postponeArmed = { days: d, until: Date.now() + 8000, at: performance.now() }; // cycle 686
           Sound.ui();
           renderTestSettingsTab();
           return;
         }
-        postponeArmed = { days: 0, until: 0 };
+        if (!confirmTapAllowed(postponeArmed.at, performance.now())) return; // cycle 686
+        postponeArmed = { days: 0, until: 0, at: 0 };
         const r = Study.postponeReviews ? Study.postponeReviews(d)
           : { shifted: 0 };
         Sound.ui();
@@ -6901,13 +6905,16 @@
       const ngBtn = rpgDialogBody.querySelector('#btn-ngplus');
       if (ngBtn) {
         let armed = false;
+        let armedAt = 0; // cycle 686
         ngBtn.addEventListener('click', () => {
           if (!armed) {
             armed = true;
+            armedAt = performance.now(); // cycle 686
             ngBtn.textContent = '정말 시작할까요? 메인 퀘스트가 초기화돼요';
             Sound.ui();
             return;
           }
+          if (!confirmTapAllowed(armedAt, performance.now())) return; // cycle 686
           const res = Rpg.startNgPlus ? Rpg.startNgPlus() : null;
           if (res && res.ok) { Sound.levelUp(); toast(res.msg); }
           else { Sound.hit(); toast(res ? res.msg : 'NG+를 시작할 수 없어요.'); }
@@ -8039,6 +8046,15 @@
   // Ignore option clicks in the opening gesture window.
   function quizOptionClickAllowed(openedAtMs, nowMs) {
     return (Number(nowMs) || 0) - (Number(openedAtMs) || 0) >= 450;
+  }
+  // Cycle 686: two-tap confirms (custom-word delete, review
+  // postpone, NG+ start) armed and confirmed on the same button
+  // with no dwell, so one double-tap deleted the word / shifted
+  // every review / reset main quests before the "정말" label was
+  // read. The confirm tap must land at least 600ms after arming;
+  // a too-fast tap is swallowed and the arm stays up.
+  function confirmTapAllowed(armedAtMs, nowMs) {
+    return (Number(nowMs) || 0) - (Number(armedAtMs) || 0) >= 600;
   }
   // Cycle 683: keigo/anime/diary lesson quizzes were the residual
   // pointerdown-opened choice surfaces (403 dungeon, 677 dialogue/
