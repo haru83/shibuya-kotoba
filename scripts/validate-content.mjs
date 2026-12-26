@@ -12093,6 +12093,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 610 dungeon quiz stale target guard checked');
 }
 
+// Cycle 611: pet feeding must be reachable from the outfit tab the
+// buff guide points at, and must not consume snacks while dead.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!ui.includes('id="btn-feed-pet"')) fatal.push('study-ui.js: cycle 611 outfit feed button missing');
+  if (!ui.includes('window.KotobaGame.triggerPetFeed()')) fatal.push('study-ui.js: cycle 611 feed button unwired');
+  if (ui.includes('옷장 탭에서 줄 수 있어요')) fatal.push('study-ui.js: cycle 611 stale wardrobe feed guide returned');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const seg = game.slice(game.indexOf('function triggerPetFeed()'), game.indexOf('function triggerPetStudyTalk()'));
+  if (!seg.includes("if (state.dead || state.mode === 'title') return;"))
+    fatal.push('game.js: cycle 611 dead/title feed guard missing');
+  console.log('cycle 611 pet feed entry guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

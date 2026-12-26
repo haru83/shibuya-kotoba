@@ -12337,6 +12337,9 @@
   }
 
   function triggerPetFeed() {
+    // Cycle 611: feeding is now reachable from the phone outfit tab;
+    // never consume a snack while dead or on the title screen.
+    if (state.dead || state.mode === 'title') return;
     closePetQuickMenu();
     if (ensurePetThen(triggerPetFeed)) return;
     // Cycle 16: feeding now consumes one snack item from the bag, so

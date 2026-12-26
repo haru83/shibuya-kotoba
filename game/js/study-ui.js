@@ -4882,6 +4882,7 @@
             ${(() => { const pur = Study.getPurification ? Study.getPurification() : null; return pur ? `<span>${ico('star')} 정화 ${pur.tier > 0 ? pur.tier + '단계' : pur.pct + '%'}</span>` : ''; })()}
           </div>
           <div class="shiba-stage-actions">
+            <button type="button" id="btn-feed-pet" class="mini-pill-btn">${ico('paw')} 간식 급여</button>
             <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개" ${p.stamps < 3 ? 'disabled' : ''}>${ico('snowflake')} 스트릭 보호권 (${ico('paw')} 3)</button>
             <button type="button" id="btn-offering-stamp" class="mini-pill-btn" ${p.stamps < (Study.OFFERING?.stamps ?? 20) ? 'disabled' : ''}>공물 (${ico('paw')} 20)</button>
             <button type="button" id="btn-offering-yen" class="mini-pill-btn" ${p.yen < (Study.OFFERING?.yen ?? 20000) ? 'disabled' : ''}>공물 (¥20,000)</button>
@@ -4943,6 +4944,16 @@
           renderShibaTab();
         }
       });
+    });
+
+    // Cycle 611: the buff guide sent players to the wardrobe tab to
+    // feed the pet, but that tab had no feed control at all. Put the
+    // action where the guide points (the outfit tab), closing the
+    // phone first so the feeding toast/VFX are visible in-world.
+    const feedPetBtn = phoneBody.querySelector('#btn-feed-pet');
+    if (feedPetBtn) feedPetBtn.addEventListener('click', () => {
+      if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
+      if (window.KotobaGame && window.KotobaGame.triggerPetFeed) window.KotobaGame.triggerPetFeed();
     });
 
     phoneBody.querySelector('#btn-buy-freeze').addEventListener('click', () => {
@@ -6398,7 +6409,7 @@
             ${(() => { const bg = Rpg.getBuffGuide ? Rpg.getBuffGuide() : null; if (!bg) return ''; const mins = (s) => (s % 60 === 0 ? `${s / 60}분` : `${s}초`); const pct = (a, d) => [a ? `공격 +${a}%` : '', d ? `드롭 +${d}%` : ''].filter(Boolean).join(' · '); const brow = (title, desc) => `<details class="buff-guide-row"><summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${title}</strong><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="guide-row-detail"><span>${desc}</span></div></details>`; return `
             ${collapsibleGuideHtml('flame', '버프 안내', 'buff-guide-summary', `<strong>${bg.active ? `활성 버프: ${Study.escapeHtml(bg.active.name)} (${[bg.active.atkPct ? `공격 +${bg.active.atkPct}% ${bg.active.atkRemainingSec}초` : '', bg.active.dropPct ? `드롭 +${bg.active.dropPct}% ${bg.active.dropRemainingSec}초` : ''].filter(Boolean).join(' · ')} 남음)` : '지금 활성 버프가 없어요'}</strong><div class="card-ex">버프는 능력치별로 따로 계산돼요. 더 강한 쪽이 남고, 같은 수치면 더 늦게 끝나는 쪽으로 연장돼요 (시간이 합쳐지지는 않아요). 약한 버프를 써도 강한 버프가 사라지지 않아요. 메뉴·대화 중에는 버프 시간이 멈춰요.</div>`, `            ${bg.ramen ? brow(`${Study.escapeHtml(bg.ramen.title)} (¥${bg.ramen.price.toLocaleString()})`, `HP 100% 회복 + ${mins(bg.ramen.durationSec)}간 ${pct(bg.ramen.atkPct, bg.ramen.dropPct)}예요. 라멘집에서 먹을 수 있어요.`) : ''}
             ${bg.items.map((it) => brow(`${Study.escapeHtml(it.nameJa)}(${Study.escapeHtml(it.nameKo)}) · 보유 ${it.owned}개`, `${mins(it.durationSec)}간 ${pct(it.atkPct, it.dropPct)}${it.healHp ? ` · HP +${it.healHp}` : ''}${it.healSp ? ` · SP +${it.healSp}` : ''}예요. 약국 ¥${it.price.toLocaleString()}${it.vendingPrice ? ` · 자판기 ¥${it.vendingPrice.toLocaleString()} (그 자리에서 마셔요)` : ''}.`)).join('')}
-            ${brow('펫 간식 급여', `간식을 주면 ${mins(bg.petFeed.durationSec)}간 펫 공격력이 +${bg.petFeed.atkPct}%예요. 옷장 탭에서 줄 수 있어요.`)}
+            ${brow('펫 간식 급여', `간식을 주면 ${mins(bg.petFeed.durationSec)}간 펫 공격력이 +${bg.petFeed.atkPct}%예요. 착장 탭의 간식 급여 버튼이나 펫 메뉴에서 줄 수 있어요.`)}
             `)}`; })()}
             ${(() => { const rg = Rpg.getRecoveryGuide ? Rpg.getRecoveryGuide() : null; if (!rg) return ''; const rrow = (title, desc) => `<details class="recovery-guide-row"><summary class="guide-row-summary"><span class="quest-row-dot" aria-hidden="true"></span><strong>${title}</strong><span class="quest-row-chevron" aria-hidden="true">▾</span></summary><div class="guide-row-detail"><span>${desc}</span></div></details>`; return `
             ${collapsibleGuideHtml('flame', '회복 안내', 'recovery-guide-summary', `<strong>최대 HP ${rg.maxHp} · 보유 회복 아이템 ${rg.ownedCount}개${rg.ownedCount ? ` (합계 HP +${rg.ownedHealHp} · SP +${rg.ownedHealSp})` : ''}</strong><div class="card-ex">${rg.nextQuickPotion ? `빠른 포션(H 키·회복 버튼)은 버프 없는 가장 싼 아이템부터 써요. 다음은 ${Study.escapeHtml(rg.nextQuickPotion.nameJa)}(${Study.escapeHtml(rg.nextQuickPotion.nameKo)}) HP +${rg.nextQuickPotion.healHp}예요.` : '보유한 회복 아이템이 없어요. 약국 상점이나 길거리 자판기에서 사 두세요.'} SP는 초당 ${rg.spRegenPerSec}씩, 앉으면 초당 ${rg.spRegenSeatedPerSec}씩 회복돼요${rg.spRegenMult > 1 ? ` (코스튬 보너스로 ×${rg.spRegenMult.toFixed(2)})` : ''}.</div>`, `            ${rrow('벤치 앉기 · 화단', `벤치에 앉으면 초당 HP ${rg.bench.hpPerSec}씩 회복돼요. 한 번 앉아 최대 HP의 ${rg.bench.budgetPct}%까지, HP ${rg.bench.capPct}%를 넘기지는 않아요 (시간도 빨리 가요). 화단을 만지면 HP +${rg.planter.hp}예요 (${rg.planter.cooldownSec}초 쿨다운).`)}
