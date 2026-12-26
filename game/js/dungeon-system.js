@@ -438,6 +438,7 @@
       descKo: '빙설 지하 회랑을 데굴데굴 굴러 덮치는 장난꾸러기 눈사람. 雪達磨(ゆきだるま)=눈사람.',
       model: 'mob_slime', weak: 'fire', hp: 82, atk: 13, speed: 3.1,
       xp: 22, yen: 650, dropId: 'kappa_no_sara', dropChance: 0.65,
+      extraDropId: 'koori_kakera', extraDropChance: 0.55,
       behavior: 'pounce', scale: 0.96, radius: 0.72, color: 0xe0f2fe, tint: 0xe0f2fe,
       floors: [1, 6], dungeonId: 'sapporo'
     },
@@ -454,6 +455,7 @@
       descKo: '만년설과 빙하로 뭉쳐진 단단한 얼음 골렘. 氷河(ひょうが)=빙하.',
       model: 'mob_golem', weak: 'fire', hp: 142, atk: 17, speed: 1.85,
       xp: 32, yen: 920, dropId: 'kotodama_stone', dropChance: 0.72,
+      extraDropId: 'koori_kakera', extraDropChance: 0.65,
       behavior: 'shield_slam', scale: 1.18, radius: 0.94, color: 0x38bdf8, tint: 0x38bdf8,
       floors: [2, 10], dungeonId: 'sapporo'
     },
@@ -4162,6 +4164,15 @@
     return { group: g, core, halo };
   }
 
+  // Cycle 582: optional second drop roll. Sapporo's ice-shard quest
+  // item only dropped from yuki_onna (floors 11-20), which never
+  // spawns in Sapporo's 1-10F biomes, so its own mobs carry it extra.
+  function rollExtraDrop(def, stats) {
+    if (!def || !def.extraDropId) return null;
+    const chance = Math.min(1.0, (def.extraDropChance || 0) * ((stats && stats.dropMult) || 1));
+    return Math.random() < chance ? def.extraDropId : null;
+  }
+
   function spawnLootOrb(x, z, yen, itemId) {
     if (!roomGroup) return;
     const orbsToMake = [];
@@ -4342,6 +4353,8 @@
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
+        const extra = rollExtraDrop(m.def, stats);
+        if (extra) spawnLootOrb(m.x, m.z, 0, extra);
         if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
         checkRoomClear(m, callbacks); // cycle 360
@@ -4381,6 +4394,8 @@
         startDeath(m, m.golden ? rareColor(m) : 0xe9b44c);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
+        const extraOugi = rollExtraDrop(m.def, stats);
+        if (extraOugi) spawnLootOrb(m.x, m.z, 0, extraOugi);
         if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
         checkRoomClear(m, callbacks); // cycle 360
@@ -5446,6 +5461,8 @@
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
       const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
+      const extraPet = rollExtraDrop(targetMob.def, stats);
+      if (extraPet) spawnLootOrb(targetMob.x, targetMob.z, 0, extraPet);
       if (Rpg) Rpg.recordKill(targetMob.mobId, targetMob.def);
       if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop, farmMult);
       checkRoomClear(targetMob, callbacks); // cycle 360

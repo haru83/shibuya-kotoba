@@ -6540,6 +6540,19 @@
     return t ? { x: t.x, z: t.z } : null;
   }
 
+  // Cycle 582: unified dungeon-entrance accessor so the quest pill
+  // can guide village hunt/gather quests (targetZone 'dungeon') to
+  // the entrance, not only shop-door quests.
+  function getDungeonEntrance() {
+    return { x: MEIJI_DUNGEON_ENTRANCE.x, z: MEIJI_DUNGEON_ENTRANCE.z };
+  }
+
+  // Cycle 582: forest-path exit for the ichigo/honey gather quest,
+  // whose materials are gathered in the Yoyogi outskirts.
+  function getOutskirtsExit() {
+    return { x: OUTSKIRTS_EXIT.x, z: OUTSKIRTS_EXIT.z };
+  }
+
   function refreshCompletionStates(study) {
     // Cycle 567 (play audit): outdoor shop badges carry the giver's
     // !/? quest marker (branch counters map to the main shop id).
@@ -6964,6 +6977,8 @@
     resolveCollision,
     refreshCompletionStates,
     getShopDoor,
+    getDungeonEntrance,
+    getOutskirtsExit,
     getCompletedNpcCount,
     hideLabels,
     showLabels,

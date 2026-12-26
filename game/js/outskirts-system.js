@@ -2641,6 +2641,7 @@
     isActive: () => active,
     spawnFor,
     DUNGEON_ENTRANCE,
+    SHIBUYA_GATE,
     HARAJUKU_GATE,
     ASAKUSA_ROAD_GATE,
     KAIDO_ROAD_GATE,

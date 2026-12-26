@@ -4890,6 +4890,13 @@
     return t ? { x: t.x, z: t.z } : null;
   }
 
+  // Cycle 582: unified dungeon-entrance accessor so the quest pill
+  // can guide village hunt/gather quests (targetZone 'dungeon') to
+  // the entrance, not only shop-door quests.
+  function getDungeonEntrance() {
+    return { x: DOTONBORI_DUNGEON_ENTRANCE.x, z: DOTONBORI_DUNGEON_ENTRANCE.z };
+  }
+
   function refreshCompletionStates(study) {
     // Cycle 567 (play audit): outdoor shop badges carry the giver's
     // !/? quest marker (branch counters map to the main shop id).
@@ -5262,6 +5269,7 @@
     resolveCollision,
     refreshCompletionStates,
     getShopDoor,
+    getDungeonEntrance,
     getCompletedNpcCount,
     hideLabels,
     showLabels,

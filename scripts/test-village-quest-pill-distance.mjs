@@ -19,8 +19,9 @@ for (const f of ['harajuku','asakusa','kyoto','osaka','okinawa','sapporo']) {
   assert.ok(src.includes('(s.questShopId || s.id) === shopId'), `${f} branch mapping`);
 }
 assert.ok(game.includes('state.mode === tracked.town'), 'same-town resolve');
-assert.ok(game.includes('sys.getShopDoor(shopId)'), 'door lookup');
-assert.ok(game.includes("tracked.ready ? tracked.giverShopId : tracked.targetShopId"), 'ready=giver, else target');
+assert.ok(game.includes('sys.getShopDoor(tracked.giverShopId)'), 'giver door lookup');
+assert.ok(game.includes('sys.getShopDoor(tracked.targetShopId)'), 'target door lookup');
+assert.ok(game.includes('if (tracked.ready) {'), 'ready branch'); // cycle 582 split ready/target/dungeon
 assert.ok(game.includes('Math.atan2(right, fwd)'), 'camera-relative bearing');
 assert.ok(game.includes("'↑', '↗', '→', '↘', '↓', '↙', '←', '↖'"), '8-dir arrows');
 assert.ok(en.includes('"목표 가게":'), 'en key');

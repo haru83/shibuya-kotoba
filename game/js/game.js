@@ -2508,25 +2508,75 @@
       parts.push(shown.map((p) => (Rpg && Rpg.formatObjectiveHtml
         ? Rpg.formatObjectiveHtml(p, ruby) : `${p.cur}/${p.req}`)).join(' · '));
     }
-    // Cycle 581: village quests resolve in their own town -- the
-    // giver/target shop door there -- so the pill shows distance +
-    // a camera-relative direction arrow where the quest is played,
-    // not only in Shibuya. Wrong town: name the town instead.
+    // Cycle 581/582: village quests resolve in their own town --
+    // giver/target shop door, dungeon entrance, or forest exit --
+    // so the pill shows distance + a camera-relative direction
+    // arrow where the quest is played, not only in Shibuya.
+    // Wrong town: name the destination town (once, no duplicate
+    // report line). Decode quests have no single door, so they get
+    // a text guide instead of coordinates.
+    const TOWN_KO = { harajuku: '하라주쿠', asakusa: '아사쿠사', kyoto: '교토',
+      osaka: '오사카', okinawa: '오키나와', sapporo: '삿포로' };
     let dest = state.mode === 'world' ? resolveQuestWaypoint(tracked) : null;
-    if (!dest && tracked.town) {
-      if (state.mode === tracked.town) {
-        const shopId = tracked.ready ? tracked.giverShopId : tracked.targetShopId;
-        const sys = shopId ? getCustomZoneSystem(state.mode) : null;
-        const door = sys && sys.getShopDoor ? sys.getShopDoor(shopId) : null;
-        if (door) {
-          dest = { x: door.x, z: door.z,
-            name: tracked.ready ? `${tracked.giverName || '의뢰인'}에게 보고` : '목표 가게' };
-        }
-      } else if (tracked.ready) {
-        parts.push(`${esc(tracked.giverName || '의뢰인')}에게 보고`);
+    let guideText = null;
+    if (!dest && state.mode === 'outskirts') {
+      // Cycle 582: Shibuya dungeon quests used to lose guidance the
+      // moment the player entered the forest path. Point at the
+      // dungeon entrance ahead, or the south return gate when the
+      // quest is ready / played back in Shibuya.
+      const out = window.ShibuyaOutskirts || {};
+      if (tracked.town === 'harajuku' && tracked.targetZone === 'outskirts' && !tracked.ready) {
+        guideText = '요요기 숲길에서 채집';
+      } else if (tracked.town === 'harajuku' && tracked.ready && out.HARAJUKU_GATE) {
+        dest = { x: out.HARAJUKU_GATE.x, z: out.HARAJUKU_GATE.z,
+          name: `하라주쿠 게이트 · ${tracked.giverName || '의뢰인'}에게 보고` };
+      } else if (!tracked.town && !tracked.ready && tracked.targetZone === 'dungeon' && out.DUNGEON_ENTRANCE) {
+        dest = { x: out.DUNGEON_ENTRANCE.x, z: out.DUNGEON_ENTRANCE.z, name: '지하 미궁 입구' };
+      } else if (!tracked.town && !tracked.ready && tracked.targetZone === 'outskirts') {
+        guideText = '요요기 숲길에서 진행';
+      } else if (!tracked.town && out.SHIBUYA_GATE) {
+        dest = { x: out.SHIBUYA_GATE.x, z: out.SHIBUYA_GATE.z,
+          name: tracked.ready ? `시부야 복귀 게이트 · ${tracked.giverName || '의뢰인'}에게 보고` : '시부야 복귀 게이트' };
       }
     }
-    if (dest && tracked.ready && parts.length && /에게 보고$/.test(parts[0])) parts.shift();
+    if (!dest && !guideText && tracked.town) {
+      const townKo = TOWN_KO[tracked.town] || tracked.town;
+      if (state.mode === tracked.town) {
+        const sys = getCustomZoneSystem(state.mode);
+        if (tracked.ready) {
+          const door = sys && sys.getShopDoor ? sys.getShopDoor(tracked.giverShopId) : null;
+          if (door) dest = { x: door.x, z: door.z, name: `${tracked.giverName || '의뢰인'}에게 보고` };
+        } else if (tracked.targetShopId) {
+          const door = sys && sys.getShopDoor ? sys.getShopDoor(tracked.targetShopId) : null;
+          if (door) dest = { x: door.x, z: door.z, name: '목표 가게' };
+        } else if (tracked.targetZone === 'dungeon') {
+          const ent = sys && sys.getDungeonEntrance ? sys.getDungeonEntrance() : null;
+          if (ent) dest = { x: ent.x, z: ent.z, name: '던전 입구' };
+        } else if (tracked.targetZone === 'outskirts') {
+          const exit = sys && sys.getOutskirtsExit ? sys.getOutskirtsExit() : null;
+          if (exit) dest = { x: exit.x, z: exit.z, name: '요요기 숲길 출구' };
+        } else if (tracked.type === 'decode') {
+          guideText = '마을 NPC와 대화';
+        }
+      } else {
+        guideText = tracked.ready
+          ? `${townKo} ${tracked.giverName || '의뢰인'}에게 보고`
+          : `${townKo}에서 진행`;
+      }
+    }
+    if (!dest && !guideText && !tracked.town) {
+      if (state.mode !== 'world' && state.mode !== 'outskirts') {
+        guideText = tracked.ready
+          ? `시부야 ${tracked.giverName || '의뢰인'}에게 보고`
+          : '시부야에서 진행';
+      } else if (!tracked.ready && tracked.type === 'decode') {
+        // Cycle 582: s4 decode has no target shop/zone, so the pill
+        // showed progress only; name where to do the conversations.
+        guideText = '시부야 상점 NPC와 대화';
+      }
+    }
+    if ((dest || guideText) && tracked.ready && parts.length && /에게 보고$/.test(parts[0])) parts.shift();
+    if (!dest && guideText) parts.push(esc(guideText));
     if (dest) {
       const dx = dest.x - state.player.x;
       const dz = dest.z - state.player.z;
