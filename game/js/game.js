@@ -12456,7 +12456,11 @@
     // gets the snack first -- cycle 596's full-gauge pet feeding
     // hijacked the cat interaction. The pet is fed only when no cat
     // is near; a recently fed cat just says it is full.
-    const nearCat = window.ShibuyaProps && window.ShibuyaProps.findNearestCat
+    // Cycle 675: cats live in Shibuya (mode 'world') only. Without
+    // the mode guard, village/dungeon/interior coordinates that
+    // happen to overlap a Shibuya cat spot fed an invisible cat
+    // and hijacked the snack/heal button there.
+    const nearCat = state.mode === 'world' && window.ShibuyaProps && window.ShibuyaProps.findNearestCat
       ? window.ShibuyaProps.findNearestCat(state.player.x, state.player.z, 4.5) : null;
     if (nearCat) {
       if (nearCat.cat.fedCd > 0) {

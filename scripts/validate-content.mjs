@@ -13389,6 +13389,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 674 cat snack priority guard checked');
 }
 
+// Cycle 675: cat snack priority must stay Shibuya-only (mode 'world');
+// village/dungeon coordinates must not feed an invisible Shibuya cat.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const eat = game.slice(game.indexOf('function eatSnack()'));
+  if (!eat.includes("state.mode === 'world' && window.ShibuyaProps && window.ShibuyaProps.findNearestCat"))
+    fatal.push('game.js: cycle 675 cat zone guard missing');
+  console.log('cycle 675 cat zone guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
