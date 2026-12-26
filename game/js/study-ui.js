@@ -2431,6 +2431,15 @@
       return;
     }
     const isActive = Rpg.getActiveQuests().some((x) => x.id === q.id && !x.ready);
+    // Cycle 580: guidance tapped inside a shop (NPC card / guild)
+    // set tracking but then hit the GPS-blocked toast, which read
+    // as failure. Tracking is the real effect indoors; the quest
+    // waypoint syncs once the player is back on Shibuya streets.
+    const mode580 = window.KotobaGame.getState ? window.KotobaGame.getState().mode : null;
+    if (isActive && mode580 && mode580 !== 'world') {
+      toast(`추적 중으로 표시했어요. 거리로 나가면 GPS 안내가 시작돼요: ${q.hintKo || q.descKo}`);
+      return;
+    }
     if (!isActive && q.giverShopId && Study && Study.db && Study.db.shops) {
       const giver = Study.db.shops.find((x) => x.id === q.giverShopId);
       if (giver) { window.KotobaGame.setGpsShop(giver); return; }
@@ -5444,12 +5453,17 @@
         // ready = active ready or available ready-on-accept.
         const questChainLabel = { main: '메인', side: '서브' };
         const questStateLabel = { ready: '지금 가능', active: '진행 중', available: '수주 가능', done: '완료 기록' };
+        // Cycle 580: the HUD pill follows one tracked quest, but the
+        // board never said which -- tapping 추적/이동 on another card
+        // silently swapped the pill. Mark it on the card.
+        const trackedQuestId = Rpg.getTrackedQuest && Rpg.getTrackedQuest()
+          ? Rpg.getTrackedQuest().id : null;
         const activeEntries = activeQ.map((q) => ({ q, section: 'active',
           state: q.ready ? 'ready' : 'active', html: `
           <div class="rpg-card quest-filter-card ${q.ready ? 'ready' : ''}" data-quest-chain-card="${q.chain}" data-quest-state-card="${q.ready ? 'ready' : 'active'}">
             <div class="rpg-card-head">
               <strong>${Study.escapeHtml(q.title)}</strong>
-              <span class="mini-tag ${q.ready ? 'gold' : ''}">${typeLabel[q.type] || q.type} · ${q.ready ? '완료 가능' : '진행 중'}</span>
+              <span class="mini-tag ${q.ready ? 'gold' : ''}">${typeLabel[q.type] || q.type} · ${q.ready ? '완료 가능' : '진행 중'}${q.id === trackedQuestId ? ' · 추적 중' : ''}</span>
             </div>
             <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt)} <button type="button" class="mini-pill-btn btn-q-tts" data-tts="${Study.escapeHtml(q.jpPrompt.replace(/\([^)]*\)/g, ''))}" aria-label="퀘스트 대사 듣기">${ico('volume')}</button></div>
             <div class="card-ex">${quizTextHtml(q.descKo)}</div>
@@ -5464,7 +5478,7 @@
                   : ''}
                 ${q.ready
                   ? `<span class="card-ex">${ico('chat')} ${Study.escapeHtml(q.giverName || '의뢰인')}에게 가서 보고하세요</span><button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 의뢰인에게 안내</button>`
-                  : `<button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 추적/이동</button>`
+                  : `<button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} ${q.id === trackedQuestId ? '목표 안내' : '추적/이동'}</button>`
                 }
               </div>
             </div>
@@ -6768,9 +6782,16 @@
         ? `<button type="button" class="btn-claim-quest btn-npc-q-accept" data-qid="${q.id}">${ico('chat')} 부탁 들어주기</button>`
         : kind === 'ready'
           ? `<button type="button" class="btn-claim-quest btn-npc-q-complete" data-qid="${q.id}">${ico('gift')} 보고하고 보상 받기</button>`
-          : (q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))
-            ? `<button type="button" class="mini-pill-btn btn-npc-q-story" data-qid="${q.id}">${ico('chat')} 이야기 듣기</button>` : '');
-      const stateLabel = kind === 'available' ? '새 부탁' : kind === 'ready' ? '보고 가능' : '진행 중';
+          : ((q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))
+            ? `<button type="button" class="mini-pill-btn btn-npc-q-story" data-qid="${q.id}">${ico('chat')} 이야기 듣기</button>` : '')
+            // Cycle 580: an active quest talked about at its giver had
+            // no next step -- the player had to reopen the board just
+            // to track/guide toward the objective.
+            + `<button type="button" class="mini-pill-btn btn-npc-q-guide" data-qid="${q.id}">${ico('compass')} 목표 안내</button>`);
+      const isTracked = kind === 'active' && Rpg.getTrackedQuest
+        && Rpg.getTrackedQuest() && Rpg.getTrackedQuest().id === q.id;
+      const stateLabel = kind === 'available' ? '새 부탁' : kind === 'ready' ? '보고 가능'
+        : isTracked ? '진행 중 · 추적 중' : '진행 중';
       return `<div class="npc-quest-card ${kind}">
         <div class="rpg-card-head"><strong>${Study.escapeHtml(q.title)}</strong>
         <span class="mini-tag ${kind === 'active' ? '' : 'gold'}">${stateLabel}</span></div>
@@ -6822,6 +6843,12 @@
         };
         if (q && q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))) playIntro(q, doAccept);
         else doAccept();
+      });
+    });
+    rpgDialogBody.querySelectorAll('.btn-npc-q-guide').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (rpgDialog && rpgDialog.open) rpgDialog.close();
+        guideToQuest(b.dataset.qid);
       });
     });
     rpgDialogBody.querySelectorAll('.btn-npc-q-story').forEach((b) => {

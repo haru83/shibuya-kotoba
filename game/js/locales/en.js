@@ -22224,5 +22224,10 @@ window.KotobaLocales.en = {
 "${Study.escapeHtml(q.giverName || '의뢰인')}에게 가서 보고하세요": "Go report to ${Study.escapeHtml(q.giverName || 'the quest giver')}",
 "${Study.escapeHtml(q.giverName || '의뢰인')}에게 말을 걸면 부탁을 받을 수 있어요": "Talk to ${Study.escapeHtml(q.giverName || 'the quest giver')} to take on the request",
 "이미 목표를 갖춰 수주 즉시 완료할 수 있어요.": "You already meet the goal — accept and complete right away.",
+"추적 중": "Tracking",
+" · 추적 중": " · Tracking",
+"목표 안내": "Guide me to the goal",
+"진행 중 · 추적 중": "In progress · Tracking",
+"추적 중으로 표시했어요. 거리로 나가면 GPS 안내가 시작돼요: ${q.hintKo || q.descKo}": "Now tracking. GPS guidance starts once you head back outside: ${q.hintKo || q.descKo}",
 "즉시 완료 가능": "Instant complete",
 };
