@@ -1214,10 +1214,14 @@
       var delBtn = el('button', 'tool-pill-btn diary-delete-btn', '내 일기 삭제');
       delBtn.type = 'button';
       delBtn.addEventListener('click', function () {
+        // Cycle 635: in-flight guard (like/submit parity) -- a
+        // double-tap fired two deletes and double toasts.
+        if (delBtn.disabled) return;
+        delBtn.disabled = true;
         ensureClient().then(function (client) {
           return client.deleteDiary(diary.id, myTokens[diary.id]);
         }).then(function (res) {
-          if (!res.ok) { reasonToast(res.reason); return; }
+          if (!res.ok) { delBtn.disabled = false; reasonToast(res.reason); return; }
           var map = sharedMap();
           Object.keys(map).forEach(function (entryId) {
             if (map[entryId] && map[entryId].diaryId === diary.id) delete map[entryId];
@@ -1225,6 +1229,9 @@
           saveJson(SHARED_KEY, map);
           toast('공유를 취소했어요.');
           refreshFeed();
+        }).catch(function () {
+          delBtn.disabled = false;
+          reasonToast('error');
         });
       });
       actions.appendChild(delBtn);
@@ -1422,10 +1429,12 @@
       var del = el('button', 'mp-chat-act diary-comment-delete', '삭제');
       del.type = 'button';
       del.addEventListener('click', function () {
+        if (del.disabled) return;
+        del.disabled = true;
         ensureClient().then(function (client) {
           return client.deleteComment(comment.id, tokens[comment.id]);
         }).then(function (res) {
-          if (!res.ok) { reasonToast(res.reason); return; }
+          if (!res.ok) { del.disabled = false; reasonToast(res.reason); return; }
           var t2 = commentTokens();
           delete t2[comment.id];
           saveJson(COMMENT_TOKENS_KEY, t2);
@@ -1433,6 +1442,9 @@
           diary.commentCount = Math.max(0, (diary.commentCount || 0) - 1);
           commentBtn.textContent = '💬 댓글 ' + diary.commentCount;
           renderComments(diary, box, commentBtn, state);
+        }).catch(function () {
+          del.disabled = false;
+          reasonToast('error');
         });
       });
       row.appendChild(del);

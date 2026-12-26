@@ -1031,15 +1031,22 @@
       var delBtn = el('button', 'tool-pill-btn board-delete-btn', '내 글 삭제');
       delBtn.type = 'button';
       delBtn.addEventListener('click', function () {
+        // Cycle 635: in-flight guard (like/help/submit parity) --
+        // a double-tap fired two deletes and double toasts.
+        if (delBtn.disabled) return;
+        delBtn.disabled = true;
         ensureClient().then(function (client) {
           return client.deletePost(post.id, postTokens[post.id]);
         }).then(function (res) {
-          if (!res.ok) { reasonToast(res.reason); return; }
+          if (!res.ok) { delBtn.disabled = false; reasonToast(res.reason); return; }
           var tokens = loadJson(POST_TOKENS_KEY);
           delete tokens[post.id];
           saveJson(POST_TOKENS_KEY, tokens);
           toast('글을 삭제했어요.');
           refreshBoard();
+        }).catch(function () {
+          delBtn.disabled = false;
+          reasonToast('error');
         });
       });
       actions.appendChild(delBtn);
@@ -1250,10 +1257,15 @@
       var acceptBtn = el('button', 'tool-pill-btn board-accept-btn', '채택하기');
       acceptBtn.type = 'button';
       acceptBtn.addEventListener('click', function () {
+        if (acceptBtn.disabled) return;
+        acceptBtn.disabled = true;
         ensureClient().then(function (client) {
           return client.acceptAnswer(post.id, postTokens[post.id], answer.id);
         }).then(function (res) {
-          if (!res.ok || res.data !== true) { reasonToast(res.reason || 'error'); return; }
+          if (!res.ok || res.data !== true) {
+            acceptBtn.disabled = false;
+            reasonToast(res.reason || 'error'); return;
+          }
           post.acceptedAnswerId = answer.id;
           window.dispatchEvent(new CustomEvent('kotoba:social-moment',
             { detail: { kind: 'board-accept' } }));
@@ -1266,6 +1278,9 @@
             cardHead.appendChild(el('span', 'mini-tag board-solved-tag', '✅ 해결됨'));
           }
           renderAnswers(post, box, answerBtn, state);
+        }).catch(function () {
+          acceptBtn.disabled = false;
+          reasonToast('error');
         });
       });
       actions.appendChild(acceptBtn);
@@ -1275,10 +1290,12 @@
       var del = el('button', 'mp-chat-act board-answer-delete', '삭제');
       del.type = 'button';
       del.addEventListener('click', function () {
+        if (del.disabled) return;
+        del.disabled = true;
         ensureClient().then(function (client) {
           return client.deleteAnswer(answer.id, answerTokens[answer.id]);
         }).then(function (res) {
-          if (!res.ok) { reasonToast(res.reason); return; }
+          if (!res.ok) { del.disabled = false; reasonToast(res.reason); return; }
           var tokens = loadJson(ANSWER_TOKENS_KEY);
           delete tokens[answer.id];
           saveJson(ANSWER_TOKENS_KEY, tokens);
@@ -1286,6 +1303,9 @@
           post.answerCount = Math.max(0, (post.answerCount || 0) - 1);
           answerBtn.textContent = '💬 답변 ' + post.answerCount;
           renderAnswers(post, box, answerBtn, state);
+        }).catch(function () {
+          del.disabled = false;
+          reasonToast('error');
         });
       });
       actions.appendChild(del);

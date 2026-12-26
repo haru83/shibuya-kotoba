@@ -12495,6 +12495,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 634 diary feed refresh seq guard checked');
 }
 
+// Cycle 635: social action in-flight guard -- board post delete /
+// answer accept / answer delete and diary delete / comment delete
+// disable while in flight and handle rejection (like/help parity).
+{
+  const board = readFileSync(join(root, 'game/js/board.js'), 'utf8');
+  const feed = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  for (const [src, file, token] of [
+    [board, 'board.js', 'if (delBtn.disabled) return;'],
+    [board, 'board.js', 'if (acceptBtn.disabled) return;'],
+    [board, 'board.js', 'if (del.disabled) return;'],
+    [feed, 'diary-feed.js', 'if (delBtn.disabled) return;'],
+    [feed, 'diary-feed.js', 'if (del.disabled) return;']
+  ]) {
+    if (!src.includes(token)) fatal.push(`${file}: cycle 635 guard missing: ${token}`);
+  }
+  console.log('cycle 635 social action in-flight guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
