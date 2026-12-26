@@ -5516,6 +5516,15 @@
         : '<div class="quest-empty-row costume-filter-empty">이 슬롯·상태에 맞는 코스튬이 없어요. 다른 칩을 골라보세요.</div>'}
     `;
 
+    // Cycle 723: the pet quick-menu wardrobe button opens this tab
+    // on pointerdown, so the opening tap's click could land on a
+    // consequential button rendered under the finger -- feeding
+    // (snack consumed, phone closed), arming the streak-freeze /
+    // offering two-tap spends (the player's first real tap then
+    // confirms), switching mascot, or toggling equipped gear.
+    // Guard those actions like shop 685; filter chips and slot
+    // selects stay instant.
+    const shibaRenderedAt = performance.now(); // cycle 723
     phoneBody.querySelectorAll('[data-wardrobe-jump]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = phoneBody.querySelector('#' + btn.dataset.wardrobeJump);
@@ -5525,7 +5534,9 @@
     });
 
     phoneBody.querySelectorAll('.char-pick-card').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(btn, shibaRenderedAt);
+      btn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 723
         const cid = btn.dataset.cid;
         if (cid === activeChar.id) return;
         if (Study.setActiveCharacter && Study.setActiveCharacter(cid)) {
@@ -5542,13 +5553,19 @@
     // action where the guide points (the outfit tab), closing the
     // phone first so the feeding toast/VFX are visible in-world.
     const feedPetBtn = phoneBody.querySelector('#btn-feed-pet');
-    if (feedPetBtn) feedPetBtn.addEventListener('click', () => {
+    if (feedPetBtn) {
+      const ghostGuard = bindQuizOptionGhostGuard(feedPetBtn, shibaRenderedAt);
+      feedPetBtn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 723
       if (window.KotobaGame && window.KotobaGame.closePhone) window.KotobaGame.closePhone();
       if (window.KotobaGame && window.KotobaGame.triggerPetFeed) window.KotobaGame.triggerPetFeed();
-    });
+      });
+    }
 
     const btnBuyFreeze = phoneBody.querySelector('#btn-buy-freeze');
-    btnBuyFreeze.addEventListener('click', () => {
+    const freezeGhostGuard = bindQuizOptionGhostGuard(btnBuyFreeze, shibaRenderedAt);
+    btnBuyFreeze.addEventListener('click', (e) => {
+      if (!freezeGhostGuard(e)) return; // cycle 723
       // Cycle 695: the freeze button sits between pet feeding and
       // the offering buttons, and repeated taps drained 3 stamps
       // each with no inventory cap. Arm first, confirm after the
@@ -5578,7 +5595,9 @@
     [['#btn-offering-stamp', 'stamp'], ['#btn-offering-yen', 'yen']].forEach(([sel, cur]) => {
       const btn = phoneBody.querySelector(sel);
       if (!btn || !Study.buyPurificationOffering) return;
-      btn.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(btn, shibaRenderedAt);
+      btn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 723
         if (offeringArm.currency !== cur
           || performance.now() - offeringArm.at > 6000) {
           offeringArm = { currency: cur, at: performance.now() };
@@ -5635,7 +5654,9 @@
       });
     });
     phoneBody.querySelectorAll('[data-gear-action="equip"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(btn, shibaRenderedAt);
+      btn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 723
         Study.toggleAvatarGear(btn.dataset.id);
         Sound.ui();
         renderShibaTab();
@@ -5643,7 +5664,9 @@
     });
 
     phoneBody.querySelectorAll('.shop-btn[data-action="equip"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(btn, shibaRenderedAt);
+      btn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 723
         Study.toggleEquipItem(btn.dataset.id);
         Sound.ui();
         renderShibaTab();
@@ -7881,6 +7904,11 @@
       return true;
     }
     function render() {
+      // Cycle 723: the indoor board prop opens this modal on
+      // pointerdown (context button), so the opening tap's click
+      // could register an unchosen menu word (with TTS) or jump
+      // straight to the shop counter. Guard both like shop 685.
+      const boardRenderedAt = performance.now(); // cycle 723
       const done = items.filter((it) => Study.codexState(it) === 'collected').length;
       const topics = [];
       items.forEach((it) => { if (!topics.includes(it.topic)) topics.push(it.topic); });
@@ -7914,13 +7942,17 @@
       bindNpcQuestActions(render);
       const jumpBtn = rpgDialogBody.querySelector('#btn-board-open-shop');
       if (jumpBtn) {
-        jumpBtn.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(jumpBtn, boardRenderedAt);
+        jumpBtn.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 723
           Sound.ui();
           openShopDisplayModal(shop);
         });
       }
       rpgDialogBody.querySelectorAll('.btn-menu-item').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(b, boardRenderedAt);
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 723
           const it = items[Number(b.dataset.i)];
           if (!it) return;
           const added = Study.registerWord({
@@ -8577,8 +8609,15 @@
       rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
         b.addEventListener('click', () => { viewTab = b.dataset.view || 'display'; Sound.ui(); render(); rpgDialogBody.scrollTop = 0; }); // cycle 718
       });
+      // Cycle 723: shelf actions (register word / jump to review /
+      // reveal silhouette) had no ghost guard -- the display prop
+      // opens on pointerdown, so the opening tap could fire the
+      // slot under the finger. Reuse shopRenderedAt (685).
       const btnNight = document.getElementById('btn-slot-night');
-      if (btnNight) btnNight.addEventListener('click', () => {
+      if (btnNight) {
+        const ghostGuard = bindQuizOptionGhostGuard(btnNight, shopRenderedAt);
+        btnNight.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 723
         const added = Study.registerWord({
           word: '夜', reading: 'よる', meaning: '밤',
           exampleJa: '夜のおすすめです。', exampleKo: '밤의 추천 메뉴예요.', source: '밤 진열대'
@@ -8587,9 +8626,13 @@
         if (Sound.speakJP) Sound.speakJP('よる', null, 2);
         toast(added ? '새 단어 등록! 夜(よる) = 밤' : '夜(よる) = 밤');
         render();
-      });
+        });
+      }
       const btnWotd = document.getElementById('btn-slot-wotd');
-      if (btnWotd && wotd) btnWotd.addEventListener('click', () => {
+      if (btnWotd && wotd) {
+        const ghostGuard = bindQuizOptionGhostGuard(btnWotd, shopRenderedAt);
+        btnWotd.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 723
         if (Study.markSeenWords) Study.markSeenWords(wotd);
         const added = Study.registerWord({
           word: wotd.word, reading: wotd.reading, meaning: wotd.meaning, senseKey: wotd.senseKey,
@@ -8600,14 +8643,22 @@
         toast(added ? `새 단어 등록! ${wotd.word}(${wotd.reading}) = ${wotd.meaning}` : `${wotd.word}(${wotd.reading}) = ${wotd.meaning}`);
         if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();
         render();
-      });
+        });
+      }
       const btnDue = document.getElementById('btn-slot-due');
-      if (btnDue) btnDue.addEventListener('click', () => {
+      if (btnDue) {
+        const ghostGuard = bindQuizOptionGhostGuard(btnDue, shopRenderedAt);
+        btnDue.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 723
         rpgDialog.close();
         if (window.KotobaGame && window.KotobaGame.openPhone) window.KotobaGame.openPhone('review');
-      });
+        });
+      }
       const btnSil = document.getElementById('btn-slot-sil');
-      if (btnSil && sil) btnSil.addEventListener('click', () => {
+      if (btnSil && sil) {
+        const ghostGuard = bindQuizOptionGhostGuard(btnSil, shopRenderedAt);
+        btnSil.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 723
         if (Study.codexState(sil) === 'seen') {
           Sound.ui();
           if (Sound.speakJP) Sound.speakJP(wordTtsText(sil.word, sil.reading), null, 2);
@@ -8623,7 +8674,8 @@
           toast(`발견! ${sil.word}(${sil.reading}) — 뜻은 도감에서 수집하면 열려요`);
         }
         render();
-      });
+        });
+      }
     }
     render();
     showDialogAtTop(rpgDialog, rpgDialogBody); // cycle 718

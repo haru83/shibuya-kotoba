@@ -14142,6 +14142,38 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 722 elevator/shrine ghost guard checked');
 }
 
+
+// Cycle 723: residual pointerdown/long-press-opened surfaces
+// (shiba wardrobe tab, indoor menu board, display shelf, ougi
+// cancel/mode) must keep the ghost-click guard -- the opening
+// tap must not feed/arm spends/switch/register/jump/close
+// unchosen.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const uiChecks = ui.split('if (!ghostGuard(e)) return; // cycle 723').length - 1;
+  if (uiChecks !== 11) fatal.push(`study-ui.js: cycle 723 guard checks ${uiChecks} !== 11`);
+  for (const wiring of ['const shibaRenderedAt = performance.now(); // cycle 723',
+    'bindQuizOptionGhostGuard(feedPetBtn, shibaRenderedAt)',
+    'if (!freezeGhostGuard(e)) return; // cycle 723',
+    'const boardRenderedAt = performance.now(); // cycle 723',
+    'bindQuizOptionGhostGuard(jumpBtn, boardRenderedAt)',
+    'bindQuizOptionGhostGuard(b, boardRenderedAt)',
+    'bindQuizOptionGhostGuard(btnNight, shopRenderedAt)',
+    'bindQuizOptionGhostGuard(btnWotd, shopRenderedAt)',
+    'bindQuizOptionGhostGuard(btnDue, shopRenderedAt)',
+    'bindQuizOptionGhostGuard(btnSil, shopRenderedAt)'])
+    if (!ui.includes(wiring))
+      fatal.push(`study-ui.js: cycle 723 wiring missing: ${wiring}`);
+  const gameChecks = game.split('if (!ghostGuard(e)) return; // cycle 723').length - 1;
+  if (gameChecks !== 2) fatal.push(`game.js: cycle 723 guard checks ${gameChecks} !== 2`);
+  for (const wiring of ['const bindOugiGhostGuard = (btn) => {',
+    'bindOugiGhostGuard(ougiCancelBtn)', 'bindOugiGhostGuard(btn)'])
+    if (!game.includes(wiring))
+      fatal.push(`game.js: cycle 723 ougi wiring missing: ${wiring}`);
+  console.log('cycle 723 residual pointerdown ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

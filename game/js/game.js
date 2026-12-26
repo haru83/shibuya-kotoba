@@ -12541,9 +12541,32 @@
       }
     }
   });
-  document.getElementById('btn-ougi-cancel').addEventListener('click', () => ougiModal.classList.add('hidden'));
+  // Cycle 723: the ougi modal opens mid long-press (679 guarded
+  // the chips), but cancel / mode tabs had no guard -- releasing
+  // the long-press finger could click cancel under it and close
+  // the modal the player just opened, or flip the mode unchosen.
+  const bindOugiGhostGuard = (btn) => {
+    let armed = false;
+    btn.addEventListener('pointerdown', () => {
+      armed = choiceClickAllowed(ougiOpenedAt, performance.now(), 1, true);
+    });
+    return (e) => choiceClickAllowed(
+      ougiOpenedAt, performance.now(), e ? e.detail : 0, armed);
+  };
+  const ougiCancelBtn = document.getElementById('btn-ougi-cancel');
+  if (ougiCancelBtn) {
+    const ghostGuard = bindOugiGhostGuard(ougiCancelBtn);
+    ougiCancelBtn.addEventListener('click', (e) => {
+      if (!ghostGuard(e)) return; // cycle 723
+      ougiModal.classList.add('hidden');
+    });
+  }
   document.querySelectorAll('.ougi-mode-btn').forEach((btn) => {
-    btn.addEventListener('click', () => switchOugiTab(btn.dataset.ougiMode));
+    const ghostGuard = bindOugiGhostGuard(btn);
+    btn.addEventListener('click', (e) => {
+      if (!ghostGuard(e)) return; // cycle 723
+      switchOugiTab(btn.dataset.ougiMode);
+    });
   });
   const ougiWriteForm = document.getElementById('ougi-write-form');
   const ougiWriteInput = document.getElementById('ougi-write-input');
