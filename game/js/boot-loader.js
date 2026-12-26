@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c639';
+  var VERSION = 'c640';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -117,6 +117,31 @@
     return true;
   }
 
+  // Cycle 625: the idle prefetch list named only the four mode
+  // systems, so every village/roads module (56-97KB gzip each) was
+  // downloaded on first entry -- and because each deploy bumps ?v=,
+  // that wait repeated on the first village entry after every
+  // deploy, and offline entry failed outright. Derive the warm list
+  // from the zone registry loaders so new villages are included
+  // automatically; scheduleIdle already drops the whole task under
+  // saveData/2g, and prefetch links are low-priority, so this only
+  // fills HTTP/SW cache without parsing.
+  function idlePrefetchNames(baseNames, zoneDefs, modules) {
+    var names = [];
+    var seen = {};
+    function push(name) {
+      if (name && modules && modules[name] && !seen[name]) {
+        seen[name] = true;
+        names.push(name);
+      }
+    }
+    (Array.isArray(baseNames) ? baseNames : []).forEach(push);
+    (Array.isArray(zoneDefs) ? zoneDefs : []).forEach(function (def) {
+      if (def && def.loader) push(def.loader.module);
+    });
+    return names;
+  }
+
   // Idle work after the title is up: real-load rpg -> pet first (they
   // back the quest pill, stamp markers and pet commands, so parsing them
   // beats merely warming cache), then prefetch the mode systems.
@@ -127,13 +152,20 @@
     // the low-priority prefetch links and kick the rpg -> pet chain
     // in a single start. Deferred study data is the next task.
     scheduleIdle(function () {
-      ['interior', 'study-ui', 'outskirts', 'dungeon'].forEach(function (name) {
-        if (window[MODULES[name].global]) return;
-        var link = document.createElement('link');
-        link.rel = 'prefetch';
-        link.as = 'script';
-        link.href = MODULES[name].src + '?v=' + VERSION;
-        document.head.appendChild(link);
+      var zoneDefs = (window.KotobaZones && window.KotobaZones.list)
+        ? window.KotobaZones.list() : [];
+      idlePrefetchNames(
+        ['interior', 'study-ui', 'outskirts', 'dungeon'], zoneDefs, MODULES
+      ).forEach(function (name) {
+        var mod = MODULES[name];
+        if (window[mod.global]) return;
+        (mod.srcs || [mod.src]).forEach(function (src) {
+          var link = document.createElement('link');
+          link.rel = 'prefetch';
+          link.as = 'script';
+          link.href = src + '?v=' + VERSION;
+          document.head.appendChild(link);
+        });
       });
       load('rpg').catch(function () {}).then(function () {
         return load('pet').catch(function () {});
@@ -169,6 +201,7 @@
     hasModule: function (name) { return !!MODULES[name]; },
     scheduleIdle: scheduleIdle,
     _idleConnectionBlocked: idleConnectionBlocked,
+    _idlePrefetchNames: idlePrefetchNames,
     isLoaded: function (name) { return !!loaded[name] || !!(MODULES[name] && window[MODULES[name].global]); },
     loadedNames: function () { return Object.keys(MODULES).filter(function (n) { return window.KotobaLazy.isLoaded(n); }); }
   };

@@ -12291,6 +12291,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 624 space paren reading ruby guard checked');
 }
 
+// Cycle 625: idle prefetch warms village/roads modules derived from
+// the zone registry, not just the four mode systems.
+{
+  const boot = readFileSync(join(root, 'game', 'js', 'boot-loader.js'), 'utf8');
+  for (const token of ['function idlePrefetchNames(baseNames, zoneDefs, modules)',
+    "['interior', 'study-ui', 'outskirts', 'dungeon'], zoneDefs, MODULES",
+    '_idlePrefetchNames: idlePrefetchNames']) {
+    if (!boot.includes(token)) fatal.push(`boot-loader.js: cycle 625 prefetch missing: ${token}`);
+  }
+  if (boot.includes("['interior', 'study-ui', 'outskirts', 'dungeon'].forEach"))
+    fatal.push('boot-loader.js: cycle 625 fixed four-module prefetch list remains');
+  console.log('cycle 625 village idle prefetch guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
