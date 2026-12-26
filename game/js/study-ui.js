@@ -5678,6 +5678,7 @@
             : null;
           const useLabel = useCheck && !useCheck.ok
             ? (useCheck.reason === 'hp_full' ? 'HP·SP 가득'
+              : useCheck.reason === 'buff_no_benefit' ? '효과 없음'
               : useCheck.reason === 'not_in_dungeon' ? '던전 전용' : '보유 없음')
             : '사용하기';
           return { uses, forgeUse, useCheck, useLabel };
@@ -6663,12 +6664,16 @@
         if (!it) return '';
         const afford = (p.yen || 0) >= v.price;
         // Cycle 584: pure-heal drink at full HP+SP = yen for nothing.
-        const noBenefit = gaugesFull && !(it.buffAtkPct || it.buffDropPct);
+        // Cycle 590: buff drink too, when the active buff covers it.
+        const buffCovered = gaugesFull && (it.buffAtkPct || it.buffDropPct)
+          && Rpg.isBuffCovered
+          && Rpg.isBuffCovered(it.buffAtkPct, it.buffDropPct, it.buffDurationSec);
+        const noBenefit = gaugesFull && (!(it.buffAtkPct || it.buffDropPct) || buffCovered);
         return `
           <div class="quest-row shelf-row ${afford ? 'available' : 'done'}">
             <span class="vending-art" aria-hidden="true">${itemArtHtml(it)}</span>
             <span class="quest-row-main"><strong>${sentenceRubyHtml(it.nameJa, it.reading)}</strong><span>${Study.escapeHtml(it.nameKo)} · 약국 정가 ¥${it.price.toLocaleString()}</span></span>
-            <button type="button" class="btn-claim-quest shelf-row-btn btn-vending-buy" data-iid="${it.id}" ${afford && !noBenefit ? '' : 'disabled'}>${noBenefit ? 'HP·SP 가득' : `사서 마시기 ¥${v.price.toLocaleString()}`}</button>
+            <button type="button" class="btn-claim-quest shelf-row-btn btn-vending-buy" data-iid="${it.id}" ${afford && !noBenefit ? '' : 'disabled'}>${noBenefit ? (buffCovered ? '효과 없음' : 'HP·SP 가득') : `사서 마시기 ¥${v.price.toLocaleString()}`}</button>
           </div>`;
       }).join('');
       const vendingDone = VENDING_WORDS.filter(([word, reading, meaning]) => Study.codexState({ word, reading, meaning }) === 'collected').length;

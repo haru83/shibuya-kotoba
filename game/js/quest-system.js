@@ -664,6 +664,26 @@
       .filter((it) => !categoryFilter || it.category === categoryFilter);
   }
 
+  // Cycle 590: is a candidate buff already covered by the active
+  // buff, per mergeBuff semantics? A stronger active stat discards
+  // the candidate outright (its duration never extends the stronger
+  // stat), an equal stat only helps when it outlasts the active one
+  // (1s tolerance, as in the cycle-585 meal guard), and a stronger
+  // candidate always helps. No candidate buff = nothing to gain.
+  function isBuffCovered(atkPct, dropPct, durationSec) {
+    const candAtk = Math.max(0, Number(atkPct) || 0);
+    const candDrop = Math.max(0, Number(dropPct) || 0);
+    if (!candAtk && !candDrop) return true;
+    const cur = getActiveBuff();
+    if (!cur) return false;
+    const needMs = Math.max(0, Number(durationSec) || 0) * 1000;
+    const covered = (cand, curPct, expiresAt) => !cand
+      || curPct > cand
+      || (curPct === cand && expiresAt - buffStatNow(expiresAt) >= needMs - 1000);
+    return covered(candAtk, cur.atkPct || 0, cur.atkExpiresAt || 0)
+      && covered(candDrop, cur.dropPct || 0, cur.dropExpiresAt || 0);
+  }
+
   function canUseConsumable(itemId, hp, maxHp, opts) {
     if (!D || !D.ITEMS[itemId]) return { ok: false, reason: 'missing', msg: '아이템을 찾을 수 없습니다.' };
     const it = D.ITEMS[itemId];
@@ -689,6 +709,19 @@
     if (hasHpBounds && hp >= maxHp && (it.healHp || 0) > 0 && !hasBuff && !spBenefit) {
       return { ok: false, reason: 'hp_full',
         msg: sp !== null ? 'HP와 SP가 이미 가득해요.' : 'HP가 이미 가득해요.' };
+    }
+    // Cycle 590: buff items bypassed the full-gauge guard entirely,
+    // so at full HP+SP with an equal/stronger buff already running
+    // (mergeBuff keeps the stronger stat and discards the item's)
+    // using one consumed it for zero benefit. Block only when both
+    // gauges are known to gain nothing (unknown SP keeps legacy
+    // behaviour) and the buff is covered; any heal/buff gain allows.
+    const hpNoBenefit = !(it.healHp > 0) || (hasHpBounds && hp >= maxHp);
+    const spNoBenefit = !(it.healSp > 0) || (sp !== null && maxSp !== null && sp >= maxSp);
+    if (hasBuff && hpNoBenefit && spNoBenefit
+      && isBuffCovered(it.buffAtkPct, it.buffDropPct, it.buffDurationSec)) {
+      return { ok: false, reason: 'buff_no_benefit',
+        msg: 'HP·SP 가득 · 더 강한 버프가 이미 있어요. 지금 써도 효과가 없어요.' };
     }
     return { ok: true, reason: 'ok', count, hasBuff };
   }
@@ -831,15 +864,11 @@
     // HP info (legacy callers/tests) behavior is unchanged.
     const o = opts || {};
     if (typeof o.hp === 'number' && typeof o.maxHp === 'number' && o.maxHp > 0 && o.hp >= o.maxHp) {
-      const cur = getActiveBuff();
-      const needMs = (svc.durationSec || 300) * 1000;
-      const now = Date.now();
-      // 1s tolerance: an identical meal just eaten has needMs minus
-      // a few elapsed ms remaining, which is still no real benefit.
-      const covered = cur
-        && (cur.atkPct || 0) >= (svc.atkPct || 0) && (cur.atkExpiresAt || 0) - now >= needMs - 1000
-        && (cur.dropPct || 0) >= (svc.dropPct || 0) && (cur.dropExpiresAt || 0) - now >= needMs - 1000;
-      if (covered) {
+      // Cycle 590: shared isBuffCovered -- a stronger active stat
+      // discards the meal buff even when it expires soon, so the
+      // old remaining>=duration test let that meal charge for
+      // nothing at full HP.
+      if (isBuffCovered(svc.atkPct, svc.dropPct, svc.durationSec || 300)) {
         return { ok: false, reason: 'meal_no_benefit', msg: 'HP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.' };
       }
     }
@@ -2616,6 +2645,14 @@
     if (!hasBuff && hpFull && spFull) {
       return { ok: false, reason: 'hp_full', msg: 'HP와 SP가 이미 가득해요.' };
     }
+    // Cycle 590: same zero-benefit trap for buff drinks -- at full
+    // gauges with the buff already covered, buying burns yen for
+    // nothing (the drink is consumed on the spot).
+    if (hasBuff && hpFull && spFull
+      && isBuffCovered(it.buffAtkPct, it.buffDropPct, it.buffDurationSec)) {
+      return { ok: false, reason: 'buff_no_benefit',
+        msg: 'HP·SP 가득 · 더 강한 버프가 이미 있어요. 지금 써도 효과가 없어요.' };
+    }
     if (Study.profile.yen < entry.price) {
       return { ok: false, msg: `¥${entry.price.toLocaleString()}이 필요합니다. (보유 ¥${Study.profile.yen.toLocaleString()})` };
     }
@@ -2806,6 +2843,7 @@
     removeItem,
     getInventoryList,
     canUseConsumable,
+    isBuffCovered,
     getFieldHealingItems,
     useConsumable,
     sellMaterial,

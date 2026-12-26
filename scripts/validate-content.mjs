@@ -11832,6 +11832,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 589 ougi radius/drop checked');
 }
 
+// Cycle 590: buff consumables/drinks/meals at full gauges with the
+// buff already covered must not be consumed/charged for nothing.
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!quest.includes('function isBuffCovered(atkPct, dropPct, durationSec)')) fatal.push('quest-system.js: cycle 590 isBuffCovered missing');
+  if (!quest.includes("reason: 'buff_no_benefit'")) fatal.push('quest-system.js: cycle 590 buff_no_benefit guard missing');
+  if (!quest.includes('isBuffCovered(svc.atkPct, svc.dropPct, svc.durationSec || 300)')) fatal.push('quest-system.js: cycle 590 meal guard not on shared helper');
+  if (!ui.includes("useCheck.reason === 'buff_no_benefit'")) fatal.push('study-ui.js: cycle 590 bag no-benefit label missing');
+  console.log('cycle 590 buff no-benefit guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

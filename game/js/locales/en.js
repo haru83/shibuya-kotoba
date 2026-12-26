@@ -19208,6 +19208,8 @@ window.KotobaLocales.en = {
 "1개 구매": "Buy 1",
 "5개 구매": "Buy 5",
 "HP·SP 가득": "HP/SP Full",
+"효과 없음": "No Effect",
+"HP·SP 가득 · 더 강한 버프가 이미 있어요. 지금 써도 효과가 없어요.": "HP/SP are full and a stronger buff is already active. Using it now would have no effect.",
 "HP와 SP가 이미 가득해요.": "HP and SP are already full.",
 "보유 없음": "None Owned",
 "가방 열기 (회복 아이템 선택)": "Open Bag (choose recovery item)",
