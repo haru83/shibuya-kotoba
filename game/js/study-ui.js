@@ -700,6 +700,32 @@
   let fashionBuyArm = { key: '', at: 0 }; // cycle 693: two-tap pricey fashion/costume buy
   let craftRecipeArm = { id: '', at: 0 }; // cycle 694: two-tap pricey material craft
   let streakFreezeArmAt = 0; // cycle 695: two-tap streak-freeze buy
+  // Cycle 702: study-ui arms expire in the handler at 6s and the
+  // render label checks the expiry, but nothing re-renders at
+  // expiry, so a 정말 label stayed on screen indefinitely (701
+  // fixed the render condition, not the on-screen label; board /
+  // diary / chat arms already restore via timer). Restore the
+  // unarmed label in place at expiry -- no rerender, so scroll and
+  // typing are untouched. A captured stale armed label is mapped
+  // back to its unarmed form.
+  function scheduleConfirmArmLabelRestore(findBtn, restoreHtml, expiryMs) {
+    const btn = findBtn ? findBtn() : null;
+    if (!btn) return;
+    const armedHtml = btn.innerHTML;
+    const restore = String(restoreHtml == null ? armedHtml : restoreHtml)
+      .replace('정말 보호권 구매', '스트릭 보호권')
+      .replace(/정말 \+(\d+)일 미룰까요\?/, '+$1일 미루기')
+      .replace('정말 공유 취소', '공유 취소')
+      .replace('정말 공유', '피드에 공유하기')
+      .replace('정말 구매 ', '')
+      .replace('정말 ', '');
+    if (restore === armedHtml) return;
+    setTimeout(() => {
+      if (btn.isConnected && btn.innerHTML === armedHtml) {
+        btn.innerHTML = restore; // cycle 702
+      }
+    }, expiryMs || 6100);
+  }
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -3173,6 +3199,9 @@
             customDeleteArmedAt = performance.now(); // cycle 686
             Sound.ui();
             refreshList();
+            scheduleConfirmArmLabelRestore(() =>
+              [...phoneBody.querySelectorAll(".btn-deck-delete")]
+                .find((x) => x.dataset.key === key), btn.innerHTML);
             return;
           }
           if (!confirmTapAllowed(customDeleteArmedAt, performance.now())) return; // cycle 686
@@ -4886,6 +4915,9 @@
           writingDeleteArm = { id, at: performance.now() };
           Sound.ui();
           renderWriteTab();
+          scheduleConfirmArmLabelRestore(() =>
+            [...phoneBody.querySelectorAll("[data-writing-delete]")]
+              .find((x) => x.dataset.writingDelete === id), btn.innerHTML);
           return;
         }
         if (!confirmTapAllowed(writingDeleteArm.at, performance.now())) return; // cycle 687
@@ -4906,6 +4938,9 @@
           writingShareArm = { id: entry.id, at: performance.now() };
           Sound.ui();
           renderWriteTab();
+          scheduleConfirmArmLabelRestore(() =>
+            [...phoneBody.querySelectorAll("button")]
+              .find((x) => x.dataset.writingShare === entry.id), btn.innerHTML);
           return;
         }
         if (!confirmTapAllowed(writingShareArm.at, performance.now())) return; // cycle 688
@@ -5290,7 +5325,8 @@
       if (window.KotobaGame && window.KotobaGame.triggerPetFeed) window.KotobaGame.triggerPetFeed();
     });
 
-    phoneBody.querySelector('#btn-buy-freeze').addEventListener('click', () => {
+    const btnBuyFreeze = phoneBody.querySelector('#btn-buy-freeze');
+    btnBuyFreeze.addEventListener('click', () => {
       // Cycle 695: the freeze button sits between pet feeding and
       // the offering buttons, and repeated taps drained 3 stamps
       // each with no inventory cap. Arm first, confirm after the
@@ -5300,6 +5336,8 @@
         streakFreezeArmAt = performance.now();
         Sound.ui();
         renderShibaTab();
+        scheduleConfirmArmLabelRestore(() =>
+          phoneBody.querySelector("#btn-buy-freeze"), btnBuyFreeze.innerHTML);
         return;
       }
       if (!confirmTapAllowed(streakFreezeArmAt, performance.now())) return; // cycle 695
@@ -5324,6 +5362,8 @@
           offeringArm = { currency: cur, at: performance.now() };
           Sound.ui();
           renderShibaTab();
+          scheduleConfirmArmLabelRestore(() =>
+            phoneBody.querySelector(sel), btn.innerHTML);
           return;
         }
         if (!confirmTapAllowed(offeringArm.at, performance.now())) return; // cycle 690
@@ -5651,6 +5691,10 @@
           postponeArmed = { days: d, until: Date.now() + 8000, at: performance.now() }; // cycle 686
           Sound.ui();
           renderTestSettingsTab();
+          scheduleConfirmArmLabelRestore(() =>
+            [...phoneBody.querySelectorAll(".postpone-opt")]
+              .find((x) => Number(x.dataset.postpone) === d),
+            btn.innerHTML, 8100);
           return;
         }
         if (!confirmTapAllowed(postponeArmed.at, performance.now())) return; // cycle 686
@@ -7934,6 +7978,9 @@
                   fashionBuyArm = { key, at: performance.now() };
                   Sound.ui();
                   render();
+                  scheduleConfirmArmLabelRestore(() =>
+                    [...rpgDialogBody.querySelectorAll(`[data-shop-gear-act="buy"]`)]
+                      .find((x) => x.dataset.id === id), b.innerHTML);
                   return;
                 }
                 if (!confirmTapAllowed(fashionBuyArm.at, performance.now())) return; // cycle 693
@@ -7973,6 +8020,10 @@
                   fashionBuyArm = { key, at: performance.now() };
                   Sound.ui();
                   render();
+                  scheduleConfirmArmLabelRestore(() =>
+                    [...rpgDialogBody.querySelectorAll("[data-shop-costume-act]")]
+                      .find((x) => x.dataset.shopCostumeAct === act
+                        && x.dataset.id === id), b.innerHTML);
                   return;
                 }
                 if (!confirmTapAllowed(fashionBuyArm.at, performance.now())) return; // cycle 693
@@ -8002,6 +8053,9 @@
                 weaponForgeArm = { id: b.dataset.wid, at: performance.now() };
                 Sound.ui();
                 render();
+                scheduleConfirmArmLabelRestore(() =>
+                  [...rpgDialogBody.querySelectorAll(".btn-shop-forge-w")]
+                    .find((x) => x.dataset.wid === b.dataset.wid), b.innerHTML);
                 return;
               }
               if (!confirmTapAllowed(weaponForgeArm.at, performance.now())) return; // cycle 692
@@ -8030,6 +8084,10 @@
                 shopBuyBulkArm = { id: b.dataset.iid, qty, at: performance.now() };
                 Sound.ui();
                 render();
+                scheduleConfirmArmLabelRestore(() =>
+                  [...rpgDialogBody.querySelectorAll(".btn-shop-buy-pot")]
+                    .find((x) => x.dataset.iid === b.dataset.iid
+                      && Number(x.dataset.qty) === qty), b.innerHTML);
                 return;
               }
               if (!confirmTapAllowed(shopBuyBulkArm.at, performance.now())) return; // cycle 691
@@ -8058,6 +8116,10 @@
                 shopSellAllArm = { id: b.dataset.iid, qty, at: performance.now() };
                 Sound.ui();
                 render();
+                scheduleConfirmArmLabelRestore(() =>
+                  [...rpgDialogBody.querySelectorAll(".btn-shop-sell")]
+                    .find((x) => x.dataset.iid === b.dataset.iid
+                      && Number(x.dataset.qty) === qty), b.innerHTML);
                 return;
               }
               if (!confirmTapAllowed(shopSellAllArm.at, performance.now())) return; // cycle 689
@@ -8085,6 +8147,9 @@
                 craftRecipeArm = { id: b.dataset.rid, at: performance.now() };
                 Sound.ui();
                 render();
+                scheduleConfirmArmLabelRestore(() =>
+                  [...rpgDialogBody.querySelectorAll(".btn-craft-recipe")]
+                    .find((x) => x.dataset.rid === b.dataset.rid), b.innerHTML);
                 return;
               }
               if (!confirmTapAllowed(craftRecipeArm.at, performance.now())) return; // cycle 694

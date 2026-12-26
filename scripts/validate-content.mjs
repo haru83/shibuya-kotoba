@@ -13734,6 +13734,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 701 stale confirm arm expiry checked');
 }
 
+// Cycle 702: study-ui confirm-arm labels must restore on screen
+// at expiry (render-condition expiry alone left 정말 labels up).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['function scheduleConfirmArmLabelRestore(',
+    'btn.isConnected && btn.innerHTML === armedHtml',
+    'expiryMs || 6100',
+    'btn.innerHTML, 8100)'])
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 702 guard missing: ${token}`);
+  const calls = ui.split('scheduleConfirmArmLabelRestore(() =>').length - 1;
+  if (calls !== 12) fatal.push(`study-ui.js: cycle 702 guard expected 12 label restore call sites, got ${calls}`);
+  console.log('cycle 702 confirm arm label restore checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
