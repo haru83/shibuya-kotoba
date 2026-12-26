@@ -7157,7 +7157,7 @@
         return walletBar + buffHtml + `
           <div class="quest-row shelf-row ramen-row ${yenNow < ramen.price ? 'done' : 'ready'}">
             <span class="vending-art" aria-hidden="true">${ico('flame')}</span>
-            <span class="quest-row-main"><strong>${sentenceRubyHtml('一蘭', 'いちらん')} 라멘 버프</strong><span>HP 100% · 공격 +20% · 드롭 +15% (5분)${yenNow < ramen.price ? ` · ¥${(ramen.price - yenNow).toLocaleString()} 부족` : ''}</span></span>
+            <span class="quest-row-main"><strong>${Study.escapeHtml(ramen.title)}</strong><span>HP 100% · 공격 +${ramen.atkPct}% · 드롭 +${ramen.dropPct}% (${Math.round((ramen.durationSec||300)/60)}분)${yenNow < ramen.price ? ` · ¥${(ramen.price - yenNow).toLocaleString()} 부족` : ''}</span></span>
             <button type="button" id="btn-shop-order-ramen" class="btn-claim-quest shelf-row-btn" ${yenNow < ramen.price ? 'disabled' : ''}>${yenNow < ramen.price ? '¥ 부족' : `${Study.escapeHtml(orderLabel)} ¥${ramen.price.toLocaleString()}`}</button>
           </div>
           <details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">${Study.escapeHtml(ramen.sub)}</div></details>`;
