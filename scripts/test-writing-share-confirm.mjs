@@ -14,11 +14,11 @@ const en = readFileSync(join(root, 'game/js/locales/en.js'), 'utf8');
 
 for (const token of [
   'let writingShareArm',
-  "writingShareArm.id === w.id ? '정말 공유 취소' : '공유 취소'",
-  "writingShareArm.id === w.id ? '정말 공유' : '피드에 공유하기'",
+  "writingShareArm.id === w.id && performance.now() - writingShareArm.at <= 6000 ? '정말 공유 취소' : '공유 취소'",
+  "writingShareArm.id === w.id && performance.now() - writingShareArm.at <= 6000 ? '정말 공유' : '피드에 공유하기'",
   'performance.now() - writingShareArm.at > 6000',
   'confirmTapAllowed(writingShareArm.at, performance.now())',
-  "writingDeleteArm.id === w.id || writingShareArm.id === w.id ? ' open' : ''",
+  "(writingDeleteArm.id === w.id && performance.now() - writingDeleteArm.at <= 6000) || (writingShareArm.id === w.id && performance.now() - writingShareArm.at <= 6000) ? ' open' : ''",
 ]) assert.ok(study.includes(token), 'study wiring: ' + token);
 
 // The arm gate must run before the share/unshare dispatch.

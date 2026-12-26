@@ -13720,6 +13720,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 700 chat report confirm checked');
 }
 
+// Cycle 701: custom-word delete / NG+ confirms must expire their
+// arm at 6s like 687-700 (stale arm confirmed in one later tap).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['performance.now() - customDeleteArmedAt > 6000',
+    'customDeleteKey === key && performance.now() - customDeleteArmedAt <= 6000',
+    'performance.now() - armedAt > 6000',
+    'ngBtn.textContent = ngOrigLabel;',
+    'writingDeleteArm.at <= 6000',
+    'writingShareArm.at <= 6000'])
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 701 guard missing: ${token}`);
+  console.log('cycle 701 stale confirm arm expiry checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

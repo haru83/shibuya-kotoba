@@ -3055,7 +3055,7 @@
       return `<details class="deck-row-wrap${card.suspended ? ' suspended' : ''}">
         <summary class="quest-row deck-row${state === '오늘 예정' ? ' ready' : ''}"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${sentenceRubyHtml(card.word, card.reading)}</strong><span>${Study.escapeHtml(card.meaning || '')}</span></span>${leech ? '<span class="mini-tag">자주 잊음</span>' : ''}<span class="mini-tag${state === '오늘 예정' ? ' gold' : ''}">${Study.escapeHtml(state)}</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
         <div class="forge-row-detail"><div class="card-ex">복습 ${card.reps || 0}회${leech ? ` · 망각 ${Study.leechDecision(card).lapses}회` : ''}${card.exampleJa ? ` · ${quizTextHtml(card.exampleJa)}` : ''}</div>
-        <div class="rpg-btn-row">${Study.customCardDecision && Study.customCardDecision(card) ? `<button type="button" class="mini-pill-btn btn-deck-edit" data-key="${Study.escapeHtml(key)}">수정</button><button type="button" class="mini-pill-btn btn-deck-delete" data-key="${Study.escapeHtml(key)}">${customDeleteKey === key ? '정말 삭제' : '삭제'}</button>` : ''}<button type="button" class="mini-pill-btn btn-deck-suspend" data-key="${Study.escapeHtml(key)}" aria-pressed="${!!card.suspended}">${card.suspended ? '재개' : '보류'}</button></div></div>
+        <div class="rpg-btn-row">${Study.customCardDecision && Study.customCardDecision(card) ? `<button type="button" class="mini-pill-btn btn-deck-edit" data-key="${Study.escapeHtml(key)}">수정</button><button type="button" class="mini-pill-btn btn-deck-delete" data-key="${Study.escapeHtml(key)}">${customDeleteKey === key && performance.now() - customDeleteArmedAt <= 6000 ? '정말 삭제' : '삭제'}</button>` : ''}<button type="button" class="mini-pill-btn btn-deck-suspend" data-key="${Study.escapeHtml(key)}" aria-pressed="${!!card.suspended}">${card.suspended ? '재개' : '보류'}</button></div></div>
       </details>`;
     }).join('');
     return rows + (total > cards.length
@@ -3165,7 +3165,10 @@
       phoneBody.querySelectorAll('.btn-deck-delete').forEach((btn) => {
         btn.addEventListener('click', () => {
           const key = btn.dataset.key;
-          if (customDeleteKey !== key) {
+          // Cycle 701: this arm had no expiry, so arming, wandering
+          // off, and tapping 삭제 much later deleted in one tap.
+          if (customDeleteKey !== key
+            || performance.now() - customDeleteArmedAt > 6000) {
             customDeleteKey = key;
             customDeleteArmedAt = performance.now(); // cycle 686
             Sound.ui();
@@ -4801,15 +4804,15 @@
     // burying the feed/board below. One-line tap rows now; the
     // full entry and actions live in the fold. Summary = chips.
     const historyHtml = wg ? wg.entries.map((w) => `
-      <details class="writing-row-wrap"${writingDeleteArm.id === w.id || writingShareArm.id === w.id ? ' open' : ''}>
+      <details class="writing-row-wrap"${(writingDeleteArm.id === w.id && performance.now() - writingDeleteArm.at <= 6000) || (writingShareArm.id === w.id && performance.now() - writingShareArm.at <= 6000) ? ' open' : ''}>
         <summary class="quest-row writing-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${Study.escapeHtml(w.prompt || w.improved || w.original)}</strong><span>${new Date(w.createdAt).toLocaleDateString('ko-KR')}</span></span><span class="mini-tag gold">${w.score}점</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
         <div class="forge-row-detail">
         ${w.changed ? `<div class="card-jp writing-history-orig" style="font-size:calc(13px * var(--ui-font-scale, 1))">${Study.escapeHtml(w.original)}</div>` : ''}
         <div class="card-jp" style="font-size:calc(13px * var(--ui-font-scale, 1));margin-top:4px">${Study.escapeHtml(w.improved || w.original)}</div>
         <div class="writing-history-actions">
           <button type="button" class="tool-pill-btn" data-writing-listen="${Study.escapeHtml(w.id)}">${ico('volume')} 듣기</button>
-          <button type="button" class="tool-pill-btn" data-writing-share="${Study.escapeHtml(w.id)}">${window.KotobaDiaryFeed && window.KotobaDiaryFeed.isShared(w.id) ? (writingShareArm.id === w.id ? '정말 공유 취소' : '공유 취소') : (writingShareArm.id === w.id ? '정말 공유' : '피드에 공유하기')}</button>
-          <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">${writingDeleteArm.id === w.id ? '정말 삭제' : '삭제'}</button>
+          <button type="button" class="tool-pill-btn" data-writing-share="${Study.escapeHtml(w.id)}">${window.KotobaDiaryFeed && window.KotobaDiaryFeed.isShared(w.id) ? (writingShareArm.id === w.id && performance.now() - writingShareArm.at <= 6000 ? '정말 공유 취소' : '공유 취소') : (writingShareArm.id === w.id && performance.now() - writingShareArm.at <= 6000 ? '정말 공유' : '피드에 공유하기')}</button>
+          <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">${writingDeleteArm.id === w.id && performance.now() - writingDeleteArm.at <= 6000 ? '정말 삭제' : '삭제'}</button>
         </div>
         </div>
       </details>
@@ -6963,11 +6966,22 @@
       if (ngBtn) {
         let armed = false;
         let armedAt = 0; // cycle 686
+        const ngOrigLabel = ngBtn.textContent;
         ngBtn.addEventListener('click', () => {
-          if (!armed) {
+          // Cycle 701: no expiry meant a stale 정말 시작 label
+          // confirmed NG+ (main-quest reset) in one later tap.
+          if (!armed || performance.now() - armedAt > 6000) {
             armed = true;
             armedAt = performance.now(); // cycle 686
+            const armAt = armedAt;
             ngBtn.textContent = '정말 시작할까요? 메인 퀘스트가 초기화돼요';
+            setTimeout(() => {
+              if (armed && armedAt === armAt
+                && performance.now() - armedAt > 6000) {
+                armed = false;
+                ngBtn.textContent = ngOrigLabel;
+              }
+            }, 6100);
             Sound.ui();
             return;
           }
