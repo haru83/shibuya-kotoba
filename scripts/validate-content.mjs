@@ -11820,6 +11820,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 588 quest lessonKeys sanitize checked');
 }
 
+// Cycle 589: ougi is a 12m shockwave, not floor/zone-wide, and
+// its item drop rolls dropChance like other kill paths.
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!dungeon.includes('const OUGI_RADIUS = 12;')) fatal.push('dungeon-system.js: cycle 589 ougi radius missing');
+  if (!dungeon.includes('if (!ougiHitsMob(m, at)) continue;')) fatal.push('dungeon-system.js: cycle 589 ougi radius not wired');
+  if (dungeon.includes('spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId)')) fatal.push('dungeon-system.js: cycle 589 guaranteed ougi drop remains');
+  if (!game.includes('> 12) continue;')) fatal.push('game.js: cycle 589 world ougi radius missing');
+  console.log('cycle 589 ougi radius/drop checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

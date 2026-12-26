@@ -7665,6 +7665,8 @@
     if (state.mode === 'world') {
       for (let i = state.enemies.length - 1; i >= 0; i--) {
         const e = state.enemies[i];
+        // Cycle 589: ougi is a 12m shockwave, not zone-wide.
+        if (Math.hypot(e.x - state.player.x, e.z - state.player.z) > 12) continue;
         e.hp -= dmgWorld;
         spawnFloatingText(new THREE.Vector3(e.x, 2.5, e.z), `奥義 -${dmgWorld}`, 'break');
         if (e.hp <= 0) {
@@ -7690,7 +7692,7 @@
         onLadderFound: handleLadderFound,
         onBossDefeated: handleDungeonBossDefeated,
         onRoomClear: handleDungeonRoomClear
-      });
+      }, { x: state.player.x, z: state.player.z });
     } else if (state.mode === 'outskirts' && window.ShibuyaOutskirts) {
       window.ShibuyaOutskirts.playerAttack(outskirtsGroup, { x: state.player.x, z: state.player.z }, { x: 0, z: 1 }, 12.0, dmgWorld, autoSelectElement().id, 1.0, {
         onHit: (hx, hz, dmg, kind, label) => spawnFloatingText(new THREE.Vector3(hx, 2.2, hz), `奥義 ${dmg}`, 'break'),

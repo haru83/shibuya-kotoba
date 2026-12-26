@@ -1716,6 +1716,15 @@
     if (Math.abs(p.x) > PROJECTILE_BOUND || Math.abs(p.z) > PROJECTILE_BOUND) return true;
     return typeof solid === 'boolean' ? solid : isSolidAt(p.x, p.z);
   }
+  // Cycle 589: ougi hit every mob on the 62m floor and always
+  // dropped its item. It is a shockwave around the player
+  // (ring visual 14m, outskirts ougi range 12m): radius-limited,
+  // wall-blocked, and drops roll like slash/pet kills.
+  const OUGI_RADIUS = 12;
+  function ougiHitsMob(m, origin) {
+    if (!m || !m.alive || !origin) return false;
+    return Math.hypot(m.x - origin.x, m.z - origin.z) <= OUGI_RADIUS + (m.def && m.def.radius || 0);
+  }
   function hasLineOfSight(x0, z0, x1, z1) {
     const dist = Math.hypot(x1 - x0, z1 - z0);
     const steps = Math.max(1, Math.ceil(dist / 0.5));
@@ -4393,20 +4402,23 @@
     return { hitCount };
   }
 
-  function applyOugiAoe(mult, callbacks) {
+  function applyOugiAoe(mult, callbacks, origin) {
     if (!active) return;
     const Rpg = window.KotobaRpg;
     const stats = Rpg ? Rpg.getComputedStats() : { atk: 24, slashBase: 30, dropMult: 1, yenMult: 1 };
     const dmg = Math.round((stats.slashBase || stats.atk + 6) * 3.8 * (mult || 1.2));
+    const at = origin || lastPlayerPos;
     for (const m of mobs) {
-      if (!m.alive) continue;
+      if (!ougiHitsMob(m, at)) continue;
+      if (at && !hasLineOfSight(at.x, at.z, m.x, m.z)) continue;
       m.hp = Math.max(0, m.hp - dmg);
       m.stunTimer = 1.6;
       if (callbacks && callbacks.onHit) callbacks.onHit(m.x, m.z, dmg, 'break', `奥義 ${dmg}!`);
       if (m.hp <= 0) {
         startDeath(m, m.golden ? rareColor(m) : 0xe9b44c);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
-        spawnLootOrb(m.x, m.z, yenDrop, m.def.dropId);
+        const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
+        spawnLootOrb(m.x, m.z, yenDrop, dropped);
         const extraOugi = rollExtraDrop(m.def, stats);
         if (extraOugi) spawnLootOrb(m.x, m.z, 0, extraOugi);
         if (Rpg) Rpg.recordKill(m.mobId, m.def);
@@ -4418,6 +4430,8 @@
           spawnLadderAt(m.homeX, m.homeZ + 3);
           if (callbacks && callbacks.onBossDefeated) callbacks.onBossDefeated(m.def, currentFloor);
         }
+      } else if (m.labelEl) {
+        m.labelEl.innerHTML = `<span class="nb-name">${m.def.nameJa}</span><span class="nb-title">弱:${m.weakEl.kanji} · HP ${m.hp}</span>`;
       }
     }
     if (!ladder && !bossRef && mobs.every((x) => !x.alive || x.golden)) {
@@ -5542,6 +5556,8 @@
     roomClearDecision,
     projectileExpired,
     projectileBound: PROJECTILE_BOUND,
+    ougiHitsMob,
+    ougiRadius: OUGI_RADIUS,
     trapRoomCandidate,
     trapCycleDecision,
     trapDamageForFloor,
