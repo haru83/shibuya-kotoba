@@ -18,8 +18,11 @@ for (const token of ['questExpandedId', 'data-quest-toggle', 'quest-row-list',
   "e.state === 'ready'"]) {
   assert.ok(ui.includes(token), `simple quest list token: ${token}`);
 }
+// Cycle 552: note is read-only; accept/complete moved to NPC dialogue.
+assert.ok(!ui.includes('btn-q-accept'), 'note accept removed');
+assert.ok(!ui.includes('btn-q-complete'), 'note complete removed');
 // Detail actions survive inside the expanded card.
-for (const token of ['btn-q-complete', 'btn-q-accept', 'btn-q-go',
+for (const token of ['btn-q-go', '의뢰인에게 안내',
   'btn-q-story', 'btn-q-tts', 'quest-chain-chip', 'quest-state-chip',
   'quest-search-input', 'main-story-guide-summary']) {
   assert.ok(ui.includes(token), `quest detail/filter preserved: ${token}`);

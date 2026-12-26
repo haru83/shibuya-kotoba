@@ -664,7 +664,7 @@
     },
     {
       id: 'm8_final_overlord', chain: 'main', order: 8, type: 'hunt', reqQuest: 'm7_defeat_tengu',
-      giverName: '하치코 수호단장', giverShopId: null,
+      giverName: '하치코 수호단장 (코토바 도장)', giverShopId: 'shop_dojo',
       title: '[최종 메인] 20층 심연의 언령대마왕 토벌',
       jpPrompt: '最深部20階の「言霊大魔王(ことだまだいまおう)」を倒し、渋谷に平和を取り戻せ！',
       descKo: '지하 미궁 최심부 20층에 도달해 언령대마왕을 격파하고 시부야를 완전히 해방하세요!',

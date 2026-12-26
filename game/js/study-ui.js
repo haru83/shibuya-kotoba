@@ -5314,7 +5314,7 @@
                   ? `<button type="button" class="mini-pill-btn btn-q-story" data-qid="${q.id}">${ico('chat')} 이야기 보기</button>`
                   : ''}
                 ${q.ready
-                  ? `<button type="button" class="btn-claim-quest btn-q-complete" data-qid="${q.id}">${ico('gift')} 완료 & 보상 수령</button>`
+                  ? `<span class="card-ex">${ico('chat')} ${Study.escapeHtml(q.giverName || '의뢰인')}에게 가서 보고하세요</span><button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 의뢰인에게 안내</button>`
                   : `<button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 추적/이동</button>`
                 }
               </div>
@@ -5351,7 +5351,7 @@
             ${notes.map((n) => `<div class="card-ex quest-preview-line">${n}</div>`).join('')}
             <div class="rpg-btn-row">
               <span class="card-ex">${Study.escapeHtml(rewardText(q))}</span>
-              <button type="button" class="tool-pill-btn active btn-q-accept" data-qid="${q.id}">수주하기</button>
+              <span class="card-ex">${ico('chat')} ${Study.escapeHtml(q.giverName || '의뢰인')}에게 말을 걸면 부탁을 받을 수 있어요</span><button type="button" class="mini-pill-btn btn-q-go" data-qid="${q.id}">${ico('compass')} 의뢰인에게 안내</button>
             </div>
           </div>` };
         });
@@ -5385,8 +5385,8 @@
         // quest list; summary numbers stay visible.
         const mainStoryHtml = msg && msg.total ? collapsibleGuideHtml('star', `메인 스토리 안내 (${msg.runLabel})`, 'main-story-guide-summary',
           `<strong>메인 퀘스트 ${msg.done}/${msg.total} 완료${msg.current ? ` · 지금은 ${Study.escapeHtml(msg.current.title)}` : ' · 전부 완료했어요'}</strong>`,
-          `${mrow('진행 순서 · 자동 수주', `메인은 ${msg.rows.map((r) => `${r.order}. ${Study.escapeHtml(r.title.replace(/^\[(메인 \d+|최종 메인)\]\s*/, ''))}${r.done ? ' ✓' : r.active ? ' (진행 중)' : ''}`).join(' → ')} 순서예요. 하나를 완료하면 다음 메인이 자동으로 수주돼요.`)}
-          ${mrow('표현 선택', `메인 수주 때 이야기 장면에서 답을 골라요. 가장 자연스러운 표현(최고)이면 완료 때 ¥ 보상이 +${msg.bestYenBonusPct}% 늘고 의뢰인 호감도가 +${msg.bestAffinityBonus}pt 더 올라요. 거침·평범이어도 진행은 막히지 않고, 첫 선택이 고정돼 다시 봐도 바뀌지 않아요. 고른 표현의 핵심 단어는 복습 덱에 등록돼요.`)}
+          `${mrow('진행 순서 · 자동 수주', `메인은 ${msg.rows.map((r) => `${r.order}. ${Study.escapeHtml(r.title.replace(/^\[(메인 \d+|최종 메인)\]\s*/, ''))}${r.done ? ' ✓' : r.active ? ' (진행 중)' : ''}`).join(' → ')} 순서예요. 하나를 의뢰인에게 보고하면 다음 메인이 이어지고, 다음 의뢰인에게 가서 이야기하면 진행돼요.`)}
+          ${mrow('표현 선택', `의뢰인과 이야기할 때 이야기 장면에서 답을 골라요. 가장 자연스러운 표현(최고)이면 완료 때 ¥ 보상이 +${msg.bestYenBonusPct}% 늘고 의뢰인 호감도가 +${msg.bestAffinityBonus}pt 더 올라요. 거침·평범이어도 진행은 막히지 않고, 첫 선택이 고정돼 다시 봐도 바뀌지 않아요. 고른 표현의 핵심 단어는 복습 덱에 등록돼요.`)}
           ${mrow('완료하면 함께 오르는 것', `메인을 완료하면 의뢰인 가게 호감도 +${msg.mainAffinityPts}pt(최고 표현이면 +${msg.bestAffinityBonus}pt 추가)와 펫 유대 +${msg.mainPetBondPts}pt가 함께 올라요. 완료한 이야기는 아래 기록에서 보상 없이 다시 볼 수 있어요.`)}
           ${mrow('엔딩 · 다음 회차 (NG+)', msg.endingDone
             ? `엔딩을 봤어요. 아래 카드에서 엔딩을 다시 보거나 다음 회차를 시작할 수 있어요. NG+는 메인 퀘스트만 초기화하고 도감·복습·장비·엘리베이터·호감도·단골 도장은 유지돼요. 메인 보상은 회차마다 +${msg.ngMainRewardPctPerCycle}%, 적은 회차마다 HP +${msg.ngEnemyHpPctPerCycle}% · 공격 +${msg.ngEnemyAtkPctPerCycle}% 강해져요.`
@@ -5461,8 +5461,8 @@
           ${questFiltering && !shownQuestEntries.length
             ? '<div class="quest-empty-row quest-filter-empty">조건에 맞는 퀘스트가 없어요. 검색어를 지우거나 전체 칩을 눌러 보세요.</div>' : ''}
           ${questFiltering ? '' : mainStoryHtml}
-          ${questSectionHtml('active', 'target', '진행 중인 퀘스트', '<div class="quest-empty-row">진행 중인 퀘스트가 없습니다. 아래 게시판에서 새 퀘스트를 수주하세요!</div>')}
-          ${questSectionHtml('available', 'list', '수주 가능한 마을 퀘스트', '<div class="quest-empty-row">현재 모든 퀘스트를 수주하거나 완료했습니다!</div>')}
+          ${questSectionHtml('active', 'target', '진행 중인 퀘스트', '<div class="quest-empty-row">진행 중인 퀘스트가 없습니다. 마을 NPC에게 말을 걸면 부탁을 받을 수 있어요!</div>')}
+          ${questSectionHtml('available', 'list', 'NPC에게 받을 수 있는 부탁', '<div class="quest-empty-row">현재 모든 퀘스트를 수주하거나 완료했습니다!</div>')}
           ${questSectionHtml('done', 'check', '완료한 퀘스트 기록', '')}
           ${!questFiltering && endingDone ? `
             <details class="ending-row-wrap">
@@ -6250,19 +6250,7 @@
           onDone: after
         });
       }
-      rpgDialogBody.querySelectorAll('.btn-q-accept').forEach((b) => {
-        b.addEventListener('click', () => {
-          const q = Rpg.getQuestDef(b.dataset.qid);
-          const doAccept = () => {
-            const res = Rpg.acceptQuest(b.dataset.qid);
-            Sound.ui();
-            toast(res.msg);
-            render();
-          };
-          if (q && q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))) playIntroThen(q, doAccept);
-          else doAccept();
-        });
-      });
+      // Cycle 552: no accept/complete in the note — talk to the giver NPC.
       rpgDialogBody.querySelectorAll('.btn-q-story').forEach((b) => {
         b.addEventListener('click', () => {
           const q = Rpg.getQuestDef(b.dataset.qid);
@@ -6292,55 +6280,20 @@
           if (q) playEndingScene(q, (Rpg.getStoryFlag && Rpg.getStoryFlag(q.id)) || 'plain', render);
         });
       }
-      rpgDialogBody.querySelectorAll('.btn-q-complete').forEach((b) => {
-        b.addEventListener('click', () => {
-          const q = Rpg.getQuestDef(b.dataset.qid);
-          const res = Rpg.completeQuest(b.dataset.qid);
-          if (!res.ok) {
-            Sound.hit();
-            toast(res.msg);
-            return;
-          }
-          Sound.levelUp();
-          const afterScene = () => {
-            applyRewardFeedback(res.studyReward, res.msg + (res.nextMain ? ` · 다음 메인: ${res.nextMain.title}` : ''));
-            // Offer (never force) the next main's intro right away;
-            // declining leaves the 이야기 보기 button on its hub card.
-            const next = res.nextMain;
-            if (next && next.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(next.id))) {
-              rpgDialogBody.innerHTML = `
-                <div class="story-scene" role="group" aria-label="다음 이야기">
-                  <div class="story-title">다음 메인 퀘스트</div>
-                  <p class="story-ko">${Study.escapeHtml(next.title)}<br>${Study.escapeHtml(next.giverName)}의 이야기를 지금 볼까요?</p>
-                  <div class="story-btn-row">
-                    <button type="button" class="mini-pill-btn" id="story-next-later">나중에</button>
-                    <button type="button" class="btn-claim-quest" id="story-next-now">이야기 보기</button>
-                  </div>
-                </div>`;
-              const laterBtn = rpgDialogBody.querySelector('#story-next-later');
-              if (laterBtn) laterBtn.addEventListener('click', () => { Sound.ui(); render(); });
-              const nowBtn = rpgDialogBody.querySelector('#story-next-now');
-              if (nowBtn) nowBtn.addEventListener('click', () => playIntroThen(next, render));
-            } else {
-              render();
-            }
-          };
-          if (q && q.story && q.story.ending) {
-            playEndingScene(q, res.storyTone || 'plain', afterScene);
-          } else if (q && q.story && q.story.outro) {
-            const lines = q.story.outro[res.storyTone] || q.story.outro.plain || [];
-            playStoryScene({ title: q.title, lines, doneLabel: '보상 확인', onDone: afterScene });
-          } else {
-            afterScene();
-          }
-        });
-      });
       rpgDialogBody.querySelectorAll('.btn-q-go').forEach((b) => {
         b.addEventListener('click', () => {
           const q = Rpg.getQuestDef(b.dataset.qid);
           Rpg.setTrackedQuest(b.dataset.qid);
           rpgDialog.close();
           if (!q || !window.KotobaGame) return;
+          // Cycle 552: guidance leads to the giver NPC for accept/report.
+          const isActive = Rpg.getActiveQuests().some((x) => x.id === q.id && !x.ready);
+          if (!isActive && q.giverShopId && Study && Study.db && Study.db.shops) {
+            const giver = Study.db.shops.find((x) => x.id === q.giverShopId);
+            if (giver) { window.KotobaGame.setGpsShop(giver); return; }
+            toast(`${q.giverName || '의뢰인'}에게 가서 이야기해 보세요`);
+            return;
+          }
           // Cycle 8: no more teleport — set GPS to the north gate and let
           // the walk be the content. Fast travel stays in the phone map.
           if (q.targetZone === 'outskirts' || q.targetZone === 'dungeon') {
@@ -6662,6 +6615,93 @@
     return `<div class="rpg-chip-strip">${chips}</div>`
       + (details ? `<details class="rpg-head-details"><summary>자세히</summary><div class="card-ex">${details}</div></details>` : '');
   }
+
+  // Cycle 552 (user feedback): quest accept/report happens by
+  // talking to the giver NPC in their shop (Animal Crossing style).
+  // The Kotoba note quest tab is read-only tracking now. This panel
+  // renders at the top of every shop surface (counter, display,
+  // menu board) when that shop's NPC has something to say.
+  function npcQuestHtml(shop) {
+    const Rpg = window.KotobaRpg;
+    if (!Rpg || !Rpg.getNpcQuests || !shop) return '';
+    const nq = Rpg.getNpcQuests(shop.id);
+    const total = nq.available.length + nq.ready.length + nq.active.length;
+    if (!total) return '';
+    const card = (q, kind) => {
+      const objs = q.progress || (Rpg.getQuestPreview
+        ? Rpg.getQuestPreview(q.id).objectives : q.objectives || []);
+      const btn = kind === 'available'
+        ? `<button type="button" class="btn-claim-quest btn-npc-q-accept" data-qid="${q.id}">${ico('chat')} 부탁 들어주기</button>`
+        : kind === 'ready'
+          ? `<button type="button" class="btn-claim-quest btn-npc-q-complete" data-qid="${q.id}">${ico('gift')} 보고하고 보상 받기</button>`
+          : (q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))
+            ? `<button type="button" class="mini-pill-btn btn-npc-q-story" data-qid="${q.id}">${ico('chat')} 이야기 듣기</button>` : '');
+      const stateLabel = kind === 'available' ? '새 부탁' : kind === 'ready' ? '보고 가능' : '진행 중';
+      return `<div class="npc-quest-card ${kind}">
+        <div class="rpg-card-head"><strong>${Study.escapeHtml(q.title)}</strong>
+        <span class="mini-tag ${kind === 'active' ? '' : 'gold'}">${stateLabel}</span></div>
+        <div class="npc-quest-bubble"><span class="npc-quest-speaker">${Study.escapeHtml(q.giverName || '')}</span>
+        <div class="rpg-jp-quote">${promptRubyHtml(q.jpPrompt || '')}</div>
+        <div class="card-ex">${quizTextHtml(q.descKo || '')}</div></div>
+        <div class="rpg-obj-list">${objs.map((o) => `<span class="rpg-obj-pill ${o.done ? 'done' : ''}">${o.done ? ico('check') + ' ' : ''}${Study.escapeHtml(Rpg.formatObjectiveText(o))}</span>`).join('')}</div>
+        ${btn ? `<div class="rpg-btn-row">${btn}</div>` : ''}
+      </div>`;
+    };
+    return `<div class="phone-section-label">${ico('chat')} 의뢰인과의 대화</div>`
+      + nq.ready.map((q) => card(q, 'ready')).join('')
+      + nq.available.map((q) => card(q, 'available')).join('')
+      + nq.active.map((q) => card(q, 'active')).join('');
+  }
+
+  function bindNpcQuestActions(rerender) {
+    const Rpg = window.KotobaRpg;
+    if (!Rpg || !rpgDialogBody) return;
+    const playIntro = (q, after) => playStoryScene({
+      title: q.title, lines: q.story.intro, choice: q.story.choice,
+      onChoice: (tone, opt) => recordStoryChoice(q.id, tone, opt),
+      onDone: after
+    });
+    rpgDialogBody.querySelectorAll('.btn-npc-q-accept').forEach((b) => {
+      b.addEventListener('click', () => {
+        const q = Rpg.getQuestDef(b.dataset.qid);
+        const doAccept = () => {
+          const res = Rpg.acceptQuest(b.dataset.qid);
+          if (res.ok) Sound.reward(); else Sound.hit();
+          toast(res.msg);
+          rerender();
+        };
+        if (q && q.story && !(Rpg.getStoryFlag && Rpg.getStoryFlag(q.id))) playIntro(q, doAccept);
+        else doAccept();
+      });
+    });
+    rpgDialogBody.querySelectorAll('.btn-npc-q-story').forEach((b) => {
+      b.addEventListener('click', () => {
+        const q = Rpg.getQuestDef(b.dataset.qid);
+        if (q && q.story) playIntro(q, rerender);
+      });
+    });
+    rpgDialogBody.querySelectorAll('.btn-npc-q-complete').forEach((b) => {
+      b.addEventListener('click', () => {
+        const q = Rpg.getQuestDef(b.dataset.qid);
+        const res = Rpg.completeQuest(b.dataset.qid);
+        if (!res.ok) { Sound.hit(); toast(res.msg); return; }
+        Sound.levelUp();
+        const after = () => {
+          applyRewardFeedback(res.studyReward,
+            res.msg + (res.nextMain
+              ? ` · 다음 메인: ${res.nextMain.title} — ${res.nextMain.giverName}에게 가서 이야기해 보세요` : ''));
+          rerender();
+        };
+        if (q && q.story && q.story.ending) playEndingScene(q, res.storyTone || 'plain', after);
+        else if (q && q.story && q.story.outro) {
+          playStoryScene({ title: q.title,
+            lines: q.story.outro[res.storyTone] || q.story.outro.plain || [],
+            doneLabel: '보상 확인', onDone: after });
+        } else after();
+      });
+    });
+  }
+
   function openShopBoardModal(shop) {
     if (!rpgDialog || !shop || !Study) return;
     if (Study.closeShopSession) Study.closeShopSession();
@@ -6701,9 +6741,11 @@
         : '';
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('book')} ${Study.escapeHtml(layout.board[2])} (${Study.escapeHtml(layout.board[3])}) · ${Study.escapeHtml(shop.nameKo)} 메뉴 완성도 ${done}/${items.length}</div>
+        ${npcQuestHtml(shop)}
         ${shopJumpHtml}
         ${shopStatusHtml(shop.id)}
         ${rows}`;
+      bindNpcQuestActions(render);
       const jumpBtn = rpgDialogBody.querySelector('#btn-board-open-shop');
       if (jumpBtn) {
         jumpBtn.addEventListener('click', () => {
@@ -6745,7 +6787,8 @@
     const shopOnly = !!(opts && opts.shopOnly);
     const shopCats = Study.getShopCategories ? Study.getShopCategories(shop.id) : [];
     const primaryCat = shopCats[0] || null;
-    const needsRpg = primaryCat === 'weapon' || primaryCat === 'items' || primaryCat === 'ramen';
+    // Cycle 552: every shop may host a quest-giver NPC dialogue.
+    const needsRpg = true;
     if (needsRpg && (!window.KotobaRpg || !window.KotobaRpgData)) {
       if (window.KotobaLazy) {
         toast('불러오는 중…');
@@ -7066,8 +7109,10 @@
         rpgDialogBody.innerHTML = `
           <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(shop.nameKo)} · ${Study.escapeHtml(catInfo ? catInfo.label : '상점')}</div>
           ${topTabsHtml}
+          ${npcQuestHtml(shop)}
           ${!shopOnly ? shopStatusHtml(shop.id, { regular: false }) : ''}
           ${renderStoreBody()}`;
+        bindNpcQuestActions(render);
 
         rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
           b.addEventListener('click', () => { viewTab = b.dataset.view || 'store'; Sound.ui(); render(); });
@@ -7216,8 +7261,10 @@
       rpgDialogBody.innerHTML = `
         <div class="phone-section-label">${ico('star')} 本日のおすすめ 진열대 · ${Study.escapeHtml(shop.nameKo)}</div>
         ${topTabsHtml}
+        ${npcQuestHtml(shop)}
         ${shopStatusHtml(shop.id)}
         <div class="quest-row-list">${slot1}${slot2}${slot3}</div>`;
+      bindNpcQuestActions(render);
       rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
         b.addEventListener('click', () => { viewTab = b.dataset.view || 'display'; Sound.ui(); render(); });
       });

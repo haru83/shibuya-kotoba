@@ -22147,4 +22147,9 @@ window.KotobaLocales.en = {
 "라멘 가게 장식용 氷の欠片(얼음 조각) 2개를 모아오세요.": "Gather 2 ice shards to decorate the ramen shop.",
 "빙설 지하 회랑의 얼음 요괴를 처치하면 얼음 조각을 떨어뜨려요.": "Ice yokai in the snowy underground corridor drop ice shards.",
 "실전 회화 완료 ${obj.cur}/${obj.req}": "Real-life conversation complete ${obj.cur}/${obj.req}",
+"<div class=\"quest-empty-row\">진행 중인 퀘스트가 없습니다. 마을 NPC에게 말을 걸면 부탁을 받을 수 있어요!</div>": "<div class=\"quest-empty-row\">No quests in progress. Talk to a town NPC to take on a request!</div>",
+"NPC에게 받을 수 있는 부탁": "Requests from NPCs",
+"새 부탁": "New request",
+"보고 가능": "Ready to report",
+"하치코 수호단장 (코토바 도장)": "Hachiko Guardian Captain (Kotoba Dojo)",
 };

@@ -11612,6 +11612,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 551 kyoto edge peds checked');
 }
 
+// Cycle 552: NPC quest dialogue (accept/report at giver NPC, note read-only).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const qs = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const data = readFileSync(join(root, 'game/js/rpg-data.js'), 'utf8');
+  for (const token of ['npcQuestHtml', 'btn-npc-q-accept', 'btn-npc-q-complete']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 552 npc quest missing: ${token}`);
+  }
+  if (ui.includes('btn-q-accept') || ui.includes('btn-q-complete')) {
+    fatal.push('study-ui.js: cycle 552 note accept/complete must stay removed');
+  }
+  if (!qs.includes('function getNpcQuests(shopId)')) fatal.push('quest-system.js: cycle 552 getNpcQuests missing');
+  if (data.includes('giverShopId: null')) fatal.push('rpg-data.js: cycle 552 giver-less quest');
+  console.log('cycle 552 npc quest dialogue checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

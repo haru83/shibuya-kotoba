@@ -1315,6 +1315,21 @@
     return def.objectives.every((obj) => getObjectiveProgress(qid, obj).done);
   }
 
+  // Cycle 552 (user feedback): quests are accepted/reported by
+  // talking to the giver NPC (Animal Crossing style), not from the
+  // Kotoba note. This read model lists what one shop's NPC offers:
+  // available to accept, active ready to report, active in progress.
+  function getNpcQuests(shopId) {
+    if (!D || !shopId) return { available: [], ready: [], active: [] };
+    const available = getAvailableQuests().filter((q) => q.giverShopId === shopId);
+    const mine = getActiveQuests().filter((q) => q.giverShopId === shopId);
+    return {
+      available,
+      ready: mine.filter((q) => q.ready),
+      active: mine.filter((q) => !q.ready)
+    };
+  }
+
   function getAvailableQuests() {
     if (!D) return [];
     return D.QUESTS.filter((q) => {
@@ -2686,6 +2701,7 @@
     getComputedStats,
     getQuestDef,
     getAvailableQuests,
+    getNpcQuests,
     getQuestPreview,
     getDungeonFloorGuide,
     listDungeonGuides,
