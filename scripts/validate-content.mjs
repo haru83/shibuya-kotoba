@@ -12558,6 +12558,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 638 import confirm button guard checked');
 }
 
+// Cycle 639: diary share/unshare must reload the shared-token
+// map at write time (a pre-request snapshot clobbers a
+// concurrent share's delete token) and keep one in-flight
+// operation per entry.
+{
+  const feed = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  for (const token of ['var shareInFlight = {};',
+    'if (entry && entry.id && shareInFlight[entry.id])',
+    'if (shareInFlight[entryId]) return shareInFlight[entryId];',
+    'map[entryId].diaryId === rec.diaryId']) {
+    if (!feed.includes(token)) {
+      fatal.push(`diary-feed.js: cycle 639 guard missing: ${token}`);
+    }
+  }
+  const shareAt = feed.indexOf('function shareEntry(entry)');
+  const unshareAt = feed.indexOf('function unshareEntry(entryId)');
+  const shareBlock = feed.slice(shareAt, unshareAt);
+  if (shareBlock.indexOf('var map = sharedMap();')
+      < shareBlock.indexOf('client.share(')) {
+    fatal.push('diary-feed.js: cycle 639 share map reload must follow client.share');
+  }
+  console.log('cycle 639 diary share token map guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

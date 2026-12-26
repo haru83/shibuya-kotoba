@@ -990,14 +990,26 @@
     else toast('연결에 실패했어요. 잠시 후 다시 시도해 주세요.');
   }
 
+  // Cycle 639: share/unshare wrote back the shared-token map
+  // snapshot taken before the async request, so sharing two
+  // entries concurrently (or share + unshare) let the later
+  // write clobber the earlier token -- the diary stayed public
+  // but its delete token was lost, so it could never be
+  // unshared and re-sharing duplicated it. Reload the map at
+  // write time (board.js token writes already do), and keep
+  // one in-flight operation per entry so a re-rendered button
+  // cannot double-share the same entry.
+  var shareInFlight = {};
   // Share one writing-history entry. Resolves {ok, reason?}.
   function shareEntry(entry) {
     if (!configured) { reasonToast('preparing'); return Promise.resolve({ ok: false, reason: 'preparing' }); }
-    var map = sharedMap();
-    if (entry && entry.id && map[entry.id]) {
+    if (entry && entry.id && sharedMap()[entry.id]) {
       return Promise.resolve({ ok: true, already: true });
     }
-    return ensureClient().then(function (client) {
+    if (entry && entry.id && shareInFlight[entry.id]) {
+      return shareInFlight[entry.id];
+    }
+    var pending = ensureClient().then(function (client) {
       return client.share({
         prompt: entry && entry.prompt,
         body: entry && (entry.improved || entry.original),
@@ -1006,6 +1018,7 @@
     }).then(function (res) {
       if (!res.ok) { reasonToast(res.reason); return res; }
       if (entry && entry.id && res.id) {
+        var map = sharedMap();
         map[entry.id] = { diaryId: res.id, token: res.token };
         saveJson(SHARED_KEY, map);
       }
@@ -1018,17 +1031,27 @@
       reasonToast('error');
       return { ok: false, reason: 'error' };
     });
+    if (entry && entry.id) {
+      shareInFlight[entry.id] = pending;
+      pending.then(function () { delete shareInFlight[entry.id]; });
+    }
+    return pending;
   }
   function unshareEntry(entryId) {
-    var map = sharedMap();
-    var rec = map[entryId];
+    var rec = sharedMap()[entryId];
     if (!rec) return Promise.resolve({ ok: true, already: true });
-    return ensureClient().then(function (client) {
+    if (shareInFlight[entryId]) return shareInFlight[entryId];
+    var pending = ensureClient().then(function (client) {
       return client.deleteDiary(rec.diaryId, rec.token);
     }).then(function (res) {
       if (!res.ok) { reasonToast(res.reason); return res; }
-      delete map[entryId];
-      saveJson(SHARED_KEY, map);
+      var map = sharedMap();
+      // Only drop the record we actually deleted; a re-share
+      // that landed meanwhile owns a newer diary/token.
+      if (map[entryId] && map[entryId].diaryId === rec.diaryId) {
+        delete map[entryId];
+        saveJson(SHARED_KEY, map);
+      }
       toast('공유를 취소했어요.');
       refreshFeed();
       return res;
@@ -1036,6 +1059,9 @@
       reasonToast('error');
       return { ok: false, reason: 'error' };
     });
+    shareInFlight[entryId] = pending;
+    pending.then(function () { delete shareInFlight[entryId]; });
+    return pending;
   }
   function isShared(entryId) { return !!sharedMap()[entryId]; }
 
