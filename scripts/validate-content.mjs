@@ -12937,6 +12937,33 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 654 retry answer-slot guard checked');
 }
 
+// Cycle 655: village-dungeon species share state.mobDex with the
+// base 22-monster dex; the achievement metric and completion guide
+// must count dex species only, not every key.
+{
+  const ach = readFileSync(join(root, 'game/js/achievements.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function mobDexFoundCount(entries, monsters) {',
+    'mobdex: mobDexFoundCount(s.mobDex, rpgData && rpgData.MONSTERS),',
+  ]) {
+    if (!ach.includes(token)) fatal.push(`achievements.js: cycle 655 guard missing: ${token}`);
+  }
+  if (ach.includes('mobdex: countKeys(s.mobDex),')) {
+    fatal.push('achievements.js: cycle 655 raw mobDex count returned');
+  }
+  for (const token of [
+    'window.KotobaRpg.getMobDex().found',
+    'mobdex: mobdexFound,',
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 655 guard missing: ${token}`);
+  }
+  if (ui.includes('mobdex: rpg.mobDex ? Object.keys(rpg.mobDex).length : 0,')) {
+    fatal.push('study-ui.js: cycle 655 raw mobDex count returned');
+  }
+  console.log('cycle 655 mobdex village-count guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

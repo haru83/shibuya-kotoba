@@ -62,6 +62,23 @@
   function num(v) { return (typeof v === 'number' && Number.isFinite(v) && v > 0) ? v : 0; }
   function countKeys(o) { return isPlainObject(o) ? Object.keys(o).length : 0; }
 
+  // Cycle 655: village-dungeon monsters (48 species outside the
+  // base 22-monster dex) also land in state.mobDex via recordKill,
+  // so counting every key let village kills alone unlock the
+  // 생태 조사 gold tier/title while the dex tab showed 0/22. Count
+  // only dex species when the roster is known; fall back to the
+  // raw key count before rpg-data loads.
+  /*MOBDEX-COUNT-CORE-START*/
+  function mobDexFoundCount(entries, monsters) {
+    var dex = (monsters && typeof monsters === 'object'
+      && !Array.isArray(monsters)) ? Object.keys(monsters) : [];
+    var have = (entries && typeof entries === 'object'
+      && !Array.isArray(entries)) ? entries : {};
+    if (!dex.length) return Object.keys(have).length;
+    return dex.filter(function (id) { return !!have[id]; }).length;
+  }
+  /*MOBDEX-COUNT-CORE-END*/
+
   // --- Metrics: derived only from existing records (retroactive). ---
   function collectMetrics(profile, rpgState, rpgData) {
     var p = isPlainObject(profile) ? profile : {};
@@ -118,7 +135,7 @@
       idioms: Array.isArray(completed.idioms) ? completed.idioms.length : 0,
       writings: num(completed.writings),
       kills: num(stats.totalKills),
-      mobdex: countKeys(s.mobDex),
+      mobdex: mobDexFoundCount(s.mobDex, rpgData && rpgData.MONSTERS),
       floor: Math.max(num(s.maxFloorReached), num(stats.floorsCleared)),
       gather: num(stats.totalGathered),
       signs: num(completed.signs),

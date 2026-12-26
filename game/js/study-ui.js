@@ -5290,8 +5290,26 @@
         mainDone = Math.max(mainDone, 8);
       }
       const ach = window.KotobaAchievements ? window.KotobaAchievements.getSummary() : null;
+      // Cycle 655: village-dungeon species share state.mobDex with
+      // the base 22-monster dex, so the raw key count showed 22/22
+      // complete from village kills alone. Count dex species only
+      // (live getMobDex, else filter the stored copy by roster).
+      const mobdexFound = (() => {
+        try {
+          if (window.KotobaRpg && window.KotobaRpg.getMobDex) {
+            return window.KotobaRpg.getMobDex().found;
+          }
+          const monsters = window.KotobaRpgData && window.KotobaRpgData.MONSTERS;
+          const entries = (rpg.mobDex && typeof rpg.mobDex === 'object')
+            ? rpg.mobDex : {};
+          if (monsters) {
+            return Object.keys(monsters).filter((id) => !!entries[id]).length;
+          }
+          return Object.keys(entries).length;
+        } catch (e) { return 0; }
+      })();
       const g = Study.getCompletionGuide({
-        mobdex: rpg.mobDex ? Object.keys(rpg.mobDex).length : 0,
+        mobdex: mobdexFound,
         stamps: rpg.stamps ? Object.keys(rpg.stamps).length : 0,
         weapons: Array.isArray(rpg.ownedWeapons) ? rpg.ownedWeapons.length : 0,
         mainQuests: mainDone,
