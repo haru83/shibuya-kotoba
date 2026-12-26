@@ -504,7 +504,7 @@ body:not(.theme-night) .title-season-badge {
   white-space: normal;
   word-break: keep-all;
   pointer-events: none;
-  z-index: 22;
+  z-index: 90; /* cycle560: above windows */
 }
 
 /* NEW WORD COLLECT CARD */
@@ -515,7 +515,7 @@ body:not(.theme-night) .title-season-badge {
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
-  z-index: 23;
+  z-index: 89;
 }
 
 .word-card-main { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 2px; }
@@ -2091,7 +2091,7 @@ body:not(.theme-night) .rpg-passive-banner {
   left: 50%;
   top: 30%;
   transform: translate(-50%, -50%);
-  z-index: 26;
+  z-index: 88;
   text-align: center;
   pointer-events: none;
   animation: levelUpIn 1.9s cubic-bezier(0.2, 1.2, 0.3, 1) forwards;
