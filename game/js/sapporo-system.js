@@ -4432,19 +4432,12 @@
 
     // 5. Physical Shop Counters (cycle 305 category rules — 0 extra 3D meshes!)
     const openSapporoShop = (shopCfg) => {
-      const openNow = () => {
-        // Cycle 456: enter the shop interior (owner + guests inside);
-        // modal-only fallback if the game bridge is unavailable.
-        if (window.KotobaGame && window.KotobaGame.enterVillageShop) {
-          window.KotobaGame.enterVillageShop(shopCfg, 'sapporo');
-        } else if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
-          window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
-        }
-      };
-      if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
-        openNow();
-      } else if (window.KotobaLazy) {
-        window.KotobaLazy.load('study-ui').then(openNow).catch(() => {});
+      // Cycle 645: central lazy-entry guard (intent revalidation +
+      // failure toast); modal-only fallback if the bridge is absent.
+      if (window.KotobaGame && window.KotobaGame.enterVillageShopWhenReady) {
+        window.KotobaGame.enterVillageShopWhenReady(shopCfg, 'sapporo');
+      } else if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+        window.KotobaUI.openShopDisplayModal(shopCfg, { shopOnly: true });
       }
     };
     const shopCounterDefs = [

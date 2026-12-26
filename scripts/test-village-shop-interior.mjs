@@ -25,6 +25,6 @@ assert.ok(interior.includes('VILLAGE_SHOP_MENUS'), 'category menus');
 for (const [file, zone] of [['harajuku', 'harajuku'], ['asakusa', 'asakusa'],
   ['kyoto', 'kyoto'], ['osaka', 'osaka'], ['okinawa', 'okinawa'], ['sapporo', 'sapporo']]) {
   const src = readFileSync(join(root, `game/js/${file}-system.js`), 'utf8');
-  assert.ok(src.includes(`enterVillageShop(shopCfg, '${zone}')`), `${zone} shop enters interior`);
+  assert.ok(src.includes(`enterVillageShopWhenReady(shopCfg, '${zone}')`), `${zone} shop enters interior`);
 }
 console.log('test-village-shop-interior: PASS');

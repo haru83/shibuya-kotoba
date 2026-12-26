@@ -10096,6 +10096,25 @@
     return true;
   }
 
+  // Cycle 645: village shop counters live in lazy zone modules. They
+  // used to load study-ui themselves and then enter unconditionally,
+  // so walking away, changing zone, or dying during the load still
+  // teleported the player into the shop (and a load failure was
+  // silent). Route every village counter through the same intent
+  // revalidation + failure toast as the other lazy UI openers.
+  function enterVillageShopWhenReady(shopCfg, returnZone) {
+    if (!shopCfg || !shopCfg.id || state.dead || state.mode === 'title') return false;
+    if (window.KotobaUI && window.KotobaUI.openShopDisplayModal) {
+      return enterVillageShop(shopCfg, returnZone);
+    }
+    if (!window.KotobaLazy) {
+      showToast('로딩에 실패했어요. 다시 시도해 주세요.');
+      return false;
+    }
+    withUI(lazyRetryStillHere(() => enterVillageShop(shopCfg, returnZone)));
+    return true;
+  }
+
   function exitShop() {
     if (state.mode !== 'interior') { returnToWorld(); return; }
     // Cycle 17 (P0): never carry the seated state out to the street
@@ -15576,6 +15595,7 @@
     returnToWorld,
     enterShop,
     enterVillageShop,
+    enterVillageShopWhenReady,
     exitShop,
     enterPurgeMode,
     enterBossMode,

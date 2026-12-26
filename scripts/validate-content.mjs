@@ -12731,6 +12731,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 644 zone transition exception cleanup guard checked');
 }
 
+// Cycle 645: village shop lazy-entry guard -- zone modules must not
+// self-load study-ui and enter unconditionally (remote shop teleport
+// after walking away / zone change / death, silent load failure).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function enterVillageShopWhenReady(shopCfg, returnZone) {',
+    'withUI(lazyRetryStillHere(() => enterVillageShop(shopCfg, returnZone)));',
+    '    enterVillageShopWhenReady,'
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 645 guard missing: ${token}`);
+  }
+  for (const [file, zone] of [
+    ['asakusa-system.js', 'asakusa'], ['harajuku-system.js', 'harajuku'],
+    ['kyoto-system.js', 'kyoto'], ['okinawa-system.js', 'okinawa'],
+    ['osaka-system.js', 'osaka'], ['sapporo-system.js', 'sapporo']
+  ]) {
+    const src = readFileSync(join(root, 'game/js', file), 'utf8');
+    if (!src.includes(`enterVillageShopWhenReady(shopCfg, '${zone}')`)) {
+      fatal.push(`${file}: cycle 645 central shop guard missing`);
+    }
+    if (src.includes("KotobaLazy.load('study-ui').then(openNow)")) {
+      fatal.push(`${file}: cycle 645 unguarded shop self-load returned`);
+    }
+  }
+  console.log('cycle 645 village shop lazy-entry guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
