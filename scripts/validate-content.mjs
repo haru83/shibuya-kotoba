@@ -13548,6 +13548,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 686 confirm-tap dwell guard checked');
 }
 
+// Cycle 687: single-tap irreversible deletes must keep the
+// two-tap arm (writing/board/diary/ema, 600ms dwell, 6s expiry).
+{
+  const surfaces = [
+    ['game/js/board.js', ["deleteConfirmArmed(delBtn, '정말 삭제')", "deleteConfirmArmed(del, '정말 삭제')"]],
+    ['game/js/diary-feed.js', ["deleteConfirmArmed(delBtn, '정말 삭제')", "deleteConfirmArmed(del, '정말 삭제')"]],
+    ['game/js/harajuku-system.js', ["deleteConfirmArmed(delBtn, tKo('정말 삭제'))"]],
+    ['game/js/study-ui.js', ['writingDeleteArm', 'confirmTapAllowed(writingDeleteArm.at, performance.now())']],
+  ];
+  for (const [file, tokens] of surfaces) {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const token of tokens)
+      if (!src.includes(token)) fatal.push(`${file}: cycle 687 guard missing: ${token}`);
+  }
+  console.log('cycle 687 single-tap delete confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

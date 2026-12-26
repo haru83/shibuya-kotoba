@@ -909,6 +909,31 @@
       window.KotobaGame.showToast(msg);
     }
   }
+  // Cycle 687: single-tap irreversible deletes (diary/comment here,
+  // board post/answer, writing history, ema) fired on one tap -- a
+  // mis-tap next to 답변/좋아요 permanently deleted own content
+  // with no undo. First tap arms (label 정말 삭제), a second tap
+  // after the 600ms dwell (cycle 686) confirms; the arm expires
+  // after 6s so a stale armed button cannot confirm later.
+  function deleteConfirmArmed(btn, armedLabel) {
+    var now = performance.now();
+    var armedAt = Number(btn.dataset.deleteArmedAt) || 0;
+    if (!armedAt || now - armedAt > 6000) {
+      btn.dataset.deleteArmedAt = String(now);
+      if (!btn.dataset.deleteOrigLabel) btn.dataset.deleteOrigLabel = btn.textContent;
+      btn.textContent = armedLabel;
+      setTimeout(function () {
+        if (Number(btn.dataset.deleteArmedAt) === now) {
+          delete btn.dataset.deleteArmedAt;
+          btn.textContent = btn.dataset.deleteOrigLabel || btn.textContent;
+        }
+      }, 6000);
+      return false;
+    }
+    if (now - armedAt < 600) return false;
+    delete btn.dataset.deleteArmedAt;
+    return true;
+  }
   function t(text) {
     return window.KotobaI18n && window.KotobaI18n.t
       ? window.KotobaI18n.t(text) : text;
@@ -1258,11 +1283,12 @@
         // Cycle 635: in-flight guard (like/submit parity) -- a
         // double-tap fired two deletes and double toasts.
         if (delBtn.disabled) return;
+        if (!deleteConfirmArmed(delBtn, '정말 삭제')) return; // cycle 687
         delBtn.disabled = true;
         ensureClient().then(function (client) {
           return client.deleteDiary(diary.id, myTokens[diary.id]);
         }).then(function (res) {
-          if (!res.ok) { delBtn.disabled = false; reasonToast(res.reason); return; }
+          if (!res.ok) { delBtn.disabled = false; delBtn.textContent = delBtn.dataset.deleteOrigLabel || '내 일기 삭제'; reasonToast(res.reason); return; }
           var map = sharedMap();
           Object.keys(map).forEach(function (entryId) {
             if (map[entryId] && map[entryId].diaryId === diary.id) delete map[entryId];
@@ -1272,6 +1298,7 @@
           refreshFeed();
         }).catch(function () {
           delBtn.disabled = false;
+          delBtn.textContent = delBtn.dataset.deleteOrigLabel || '내 일기 삭제';
           reasonToast('error');
         });
       });
@@ -1498,11 +1525,12 @@
       del.type = 'button';
       del.addEventListener('click', function () {
         if (del.disabled) return;
+        if (!deleteConfirmArmed(del, '정말 삭제')) return; // cycle 687
         del.disabled = true;
         ensureClient().then(function (client) {
           return client.deleteComment(comment.id, tokens[comment.id]);
         }).then(function (res) {
-          if (!res.ok) { del.disabled = false; reasonToast(res.reason); return; }
+          if (!res.ok) { del.disabled = false; del.textContent = del.dataset.deleteOrigLabel || '삭제'; reasonToast(res.reason); return; }
           var t2 = commentTokens();
           delete t2[comment.id];
           saveJson(COMMENT_TOKENS_KEY, t2);
@@ -1512,6 +1540,7 @@
           renderComments(diary, box, commentBtn, state);
         }).catch(function () {
           del.disabled = false;
+          del.textContent = del.dataset.deleteOrigLabel || '삭제';
           reasonToast('error');
         });
       });

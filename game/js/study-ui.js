@@ -691,6 +691,7 @@
   let mobDexHabitatFilter = 'all'; // cycle 175: all/outskirts/dungeon/boss habitat chips
   let mobDexWeakFilter = 'all'; // cycle 175: registered-only weakness chips (spoiler-safe)
   let writePromptOffset = 0; // cycle 176: writing-topic shuffle offset
+  let writingDeleteArm = { id: '', at: 0 }; // cycle 687: two-tap writing delete
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4800,7 +4801,7 @@
         <div class="writing-history-actions">
           <button type="button" class="tool-pill-btn" data-writing-listen="${Study.escapeHtml(w.id)}">${ico('volume')} 듣기</button>
           <button type="button" class="tool-pill-btn" data-writing-share="${Study.escapeHtml(w.id)}">${window.KotobaDiaryFeed && window.KotobaDiaryFeed.isShared(w.id) ? '공유 취소' : '피드에 공유하기'}</button>
-          <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">삭제</button>
+          <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">${writingDeleteArm.id === w.id ? '정말 삭제' : '삭제'}</button>
         </div>
         </div>
       </details>
@@ -4867,7 +4868,18 @@
     });
     phoneBody.querySelectorAll('[data-writing-delete]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (Study.deleteWritingEntry && Study.deleteWritingEntry(btn.dataset.writingDelete)) renderWriteTab();
+        // Cycle 687: one tap permanently deleted the writing entry
+        // (next to 듣기/공유); arm first, confirm after the dwell.
+        const id = btn.dataset.writingDelete;
+        if (writingDeleteArm.id !== id || performance.now() - writingDeleteArm.at > 6000) {
+          writingDeleteArm = { id, at: performance.now() };
+          Sound.ui();
+          renderWriteTab();
+          return;
+        }
+        if (!confirmTapAllowed(writingDeleteArm.at, performance.now())) return; // cycle 687
+        writingDeleteArm = { id: '', at: 0 };
+        if (Study.deleteWritingEntry && Study.deleteWritingEntry(id)) renderWriteTab();
       });
     });
     // Cycle 187: share / unshare a stored diary to the public feed.

@@ -637,6 +637,31 @@
       window.KotobaGame.showToast(msg);
     }
   }
+  // Cycle 687: single-tap irreversible deletes (post/answer here,
+  // diary/comment, writing history, ema) fired on one tap -- a
+  // mis-tap next to 답변/좋아요 permanently deleted own content
+  // with no undo. First tap arms (label 정말 삭제), a second tap
+  // after the 600ms dwell (cycle 686) confirms; the arm expires
+  // after 6s so a stale armed button cannot confirm later.
+  function deleteConfirmArmed(btn, armedLabel) {
+    var now = performance.now();
+    var armedAt = Number(btn.dataset.deleteArmedAt) || 0;
+    if (!armedAt || now - armedAt > 6000) {
+      btn.dataset.deleteArmedAt = String(now);
+      if (!btn.dataset.deleteOrigLabel) btn.dataset.deleteOrigLabel = btn.textContent;
+      btn.textContent = armedLabel;
+      setTimeout(function () {
+        if (Number(btn.dataset.deleteArmedAt) === now) {
+          delete btn.dataset.deleteArmedAt;
+          btn.textContent = btn.dataset.deleteOrigLabel || btn.textContent;
+        }
+      }, 6000);
+      return false;
+    }
+    if (now - armedAt < 600) return false;
+    delete btn.dataset.deleteArmedAt;
+    return true;
+  }
 
   var supabaseClient = null;
   var boardClient = null;
@@ -1089,11 +1114,12 @@
         // Cycle 635: in-flight guard (like/help/submit parity) --
         // a double-tap fired two deletes and double toasts.
         if (delBtn.disabled) return;
+        if (!deleteConfirmArmed(delBtn, '정말 삭제')) return; // cycle 687
         delBtn.disabled = true;
         ensureClient().then(function (client) {
           return client.deletePost(post.id, postTokens[post.id]);
         }).then(function (res) {
-          if (!res.ok) { delBtn.disabled = false; reasonToast(res.reason); return; }
+          if (!res.ok) { delBtn.disabled = false; delBtn.textContent = delBtn.dataset.deleteOrigLabel || '내 글 삭제'; reasonToast(res.reason); return; }
           var tokens = loadJson(POST_TOKENS_KEY);
           delete tokens[post.id];
           saveJson(POST_TOKENS_KEY, tokens);
@@ -1101,6 +1127,7 @@
           refreshBoard();
         }).catch(function () {
           delBtn.disabled = false;
+          delBtn.textContent = delBtn.dataset.deleteOrigLabel || '내 글 삭제';
           reasonToast('error');
         });
       });
@@ -1374,11 +1401,12 @@
       del.type = 'button';
       del.addEventListener('click', function () {
         if (del.disabled) return;
+        if (!deleteConfirmArmed(del, '정말 삭제')) return; // cycle 687
         del.disabled = true;
         ensureClient().then(function (client) {
           return client.deleteAnswer(answer.id, answerTokens[answer.id]);
         }).then(function (res) {
-          if (!res.ok) { del.disabled = false; reasonToast(res.reason); return; }
+          if (!res.ok) { del.disabled = false; del.textContent = del.dataset.deleteOrigLabel || '삭제'; reasonToast(res.reason); return; }
           var tokens = loadJson(ANSWER_TOKENS_KEY);
           delete tokens[answer.id];
           saveJson(ANSWER_TOKENS_KEY, tokens);
@@ -1388,6 +1416,7 @@
           renderAnswers(post, box, answerBtn, state);
         }).catch(function () {
           del.disabled = false;
+          del.textContent = del.dataset.deleteOrigLabel || '삭제';
           reasonToast('error');
         });
       });

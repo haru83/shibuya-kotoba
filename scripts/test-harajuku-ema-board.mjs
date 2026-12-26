@@ -267,6 +267,10 @@ assert.ok(Hj && Hj.hangCustomEma && Hj.validateEmaInput && Hj.EmaBoardClient,
   // Delete button appears ONLY for own ema
   const delBtns = allNodes.filter((n) => n.className === 'shrine-ema-del-btn');
   assert.equal(delBtns.length, 1, 'Only own ema should render a delete button');
+  // Cycle 687: first tap only arms (정말 삭제), second confirms.
+  delBtns[0].click();
+  assert.equal(deletedId, null, 'first tap must not delete');
+  delBtns[0].dataset.deleteArmedAt = String(performance.now() - 1000);
   delBtns[0].click();
   assert.equal(deletedId, '11111111-1111-4111-8111-111111111111');
   assert.equal(deletedTok, 'my-secret-token-1234567890');

@@ -1322,6 +1322,30 @@
       ? window.KotobaI18n.t(str) : str;
   }
 
+  // Cycle 687: single-tap irreversible deletes (ema here, board/
+  // diary/writing elsewhere) fired on one tap with no undo. First
+  // tap arms (label 정말 삭제), a second tap after the 600ms dwell
+  // confirms; the arm expires after 6s.
+  function deleteConfirmArmed(btn, armedLabel) {
+    const now = performance.now();
+    const armedAt = Number(btn.dataset.deleteArmedAt) || 0;
+    if (!armedAt || now - armedAt > 6000) {
+      btn.dataset.deleteArmedAt = String(now);
+      if (!btn.dataset.deleteOrigLabel) btn.dataset.deleteOrigLabel = btn.textContent;
+      btn.textContent = armedLabel;
+      setTimeout(() => {
+        if (Number(btn.dataset.deleteArmedAt) === now) {
+          delete btn.dataset.deleteArmedAt;
+          btn.textContent = btn.dataset.deleteOrigLabel || btn.textContent;
+        }
+      }, 6000);
+      return false;
+    }
+    if (now - armedAt < 600) return false;
+    delete btn.dataset.deleteArmedAt;
+    return true;
+  }
+
   function buildRubyText(text, reading) {
     const S = window.KotobaStudy;
     const showPitch = !!(S && S.profile && S.profile.pitchAccentOn);
@@ -2228,7 +2252,10 @@
         delBtn.type = 'button';
         delBtn.className = 'shrine-ema-del-btn';
         delBtn.textContent = tKo('삭제');
-        delBtn.addEventListener('click', () => o.onDelete(item.id, ownTokens[item.id], delBtn));
+        delBtn.addEventListener('click', () => {
+          if (!deleteConfirmArmed(delBtn, tKo('정말 삭제'))) return; // cycle 687
+          o.onDelete(item.id, ownTokens[item.id], delBtn);
+        });
         meta.appendChild(delBtn);
       }
 
@@ -2529,14 +2556,14 @@
             }
             renderBoard();
           } else {
-            if (btnEl) btnEl.disabled = false;
+            if (btnEl) { btnEl.disabled = false; btnEl.textContent = btnEl.dataset.deleteOrigLabel || tKo('삭제'); }
             if (window.KotobaGame && window.KotobaGame.showToast) {
               window.KotobaGame.showToast(tKo('에마를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'), 3200);
             }
           }
         })
         .catch(() => {
-          if (btnEl) btnEl.disabled = false;
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = btnEl.dataset.deleteOrigLabel || tKo('삭제'); }
         });
     };
 
