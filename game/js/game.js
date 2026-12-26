@@ -1617,7 +1617,7 @@
       timer: 120, yaw: 0, pitch: 0.08, recoil: 0,
       rewarded: false, runId: 0
     },
-    inputBuffer: { attack: 0, dash: 0 },
+    inputBuffer: { attack: 0, dash: 0, jump: 0 },
     boss: {
       model: null, hp: 600, maxHp: 600, stagger: 0, staggeredTimer: 0,
       weakIdx: 2, x: 0, z: -4.5, attackTimer: 2.2, parryTimer: 7.5,
@@ -7733,10 +7733,29 @@
     updateHudBars();
   }
 
-  function performJump() {
+  // Cycle 678: attack/dash have a 100ms input buffer but jump had
+  // none, so pressing jump a beat before landing was swallowed and
+  // the hop (with its 0.24s i-frames) never happened. Buffer an
+  // airborne press briefly and fire it on landing; a press that
+  // outlives the window, or lands after death / a mode change,
+  // drops instead of firing stale.
+  /*JUMP-BUFFER-CORE-START*/
+  const JUMP_BUFFER_SEC = 0.12;
+  function jumpBufferDecision(bufferLeft, grounded, y, dead, moveMode) {
+    if (!(Number(bufferLeft) > 0)) return 'none';
+    if (dead || !moveMode) return 'drop';
+    return (grounded || !(Number(y) > 0.14)) ? 'fire' : 'wait';
+  }
+  /*JUMP-BUFFER-CORE-END*/
+  function performJump(fromBuffer) {
     if (!isMoveActionMode()) return;
+    if (state.dead) return;
     if (state.player.seated) standUpFromSeat();
-    if (!state.player.grounded && state.player.y > 0.14) return;
+    if (!state.player.grounded && state.player.y > 0.14) {
+      if (!fromBuffer) state.inputBuffer.jump = JUMP_BUFFER_SEC;
+      return;
+    }
+    state.inputBuffer.jump = 0;
     state.player.vy = 9.4;
     state.player.grounded = false;
     state.player.invuln = Math.max(state.player.invuln, 0.24);
@@ -10967,6 +10986,7 @@
     Object.keys(state.keys).forEach((code) => { state.keys[code] = false; });
     state.inputBuffer.attack = 0;
     state.inputBuffer.dash = 0;
+    state.inputBuffer.jump = 0;
     state.camDrag.active = false;
     state.camDrag.touchId = null;
     if (pinch.active) saveControlsSettings();
@@ -14705,6 +14725,11 @@
     updateHitParticles(rawDt);
     updateVfx(rawDt);
     if (state.dead) {
+      // Cycle 678: buffered presses must not survive death and
+      // fire stale on respawn (consumption below never runs here).
+      state.inputBuffer.attack = 0;
+      state.inputBuffer.dash = 0;
+      state.inputBuffer.jump = 0;
       // Cycle 243: frozen scene behind the death modal -- 1s
       // heartbeat render instead of full refresh (see
       // ambientRenderDecision).
@@ -14731,6 +14756,13 @@
     if (state.inputBuffer.dash > 0) {
       state.inputBuffer.dash -= rawDt;
       if (state.player.dashCd <= 0 && state.sp >= DASH_SP_COST) { state.inputBuffer.dash = 0; performDash(true); }
+    }
+    if (state.inputBuffer.jump > 0) {
+      const jumpDecision = jumpBufferDecision(state.inputBuffer.jump,
+        state.player.grounded, state.player.y, state.dead, isMoveActionMode());
+      state.inputBuffer.jump -= rawDt;
+      if (jumpDecision === 'fire') { state.inputBuffer.jump = 0; performJump(true); }
+      else if (jumpDecision === 'drop') state.inputBuffer.jump = 0;
     }
     if (btnDash) btnDash.classList.toggle('cooling', state.player.dashCd > 0 || state.sp < DASH_SP_COST);
 
@@ -15793,6 +15825,7 @@
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     _actualHealAmounts: actualHealAmounts,
     _choiceClickAllowed: choiceClickAllowed,
+    _jumpBufferDecision: jumpBufferDecision,
     _elevatorChoicePlan: elevatorChoicePlan,
     _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
     _achievementVfxPlan: achievementVfxPlan,

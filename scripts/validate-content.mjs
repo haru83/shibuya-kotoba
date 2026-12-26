@@ -13426,6 +13426,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 677 choice ghost-click guard checked');
 }
 
+// Cycle 678: jump must keep its input buffer (airborne press
+// fires on landing, like attack/dash) and stale-buffer clearing.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['function jumpBufferDecision(',
+    'if (!fromBuffer) state.inputBuffer.jump = JUMP_BUFFER_SEC;',
+    'jumpBufferDecision(state.inputBuffer.jump,'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 678 guard missing: ${token}`);
+  console.log('cycle 678 jump input buffer guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
