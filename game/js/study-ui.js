@@ -1896,15 +1896,16 @@
               const firstCompletion = Study.markCompleted(completionKind, lesson.id);
               const fullReward = firstCompletion && quizWrongCount === 0;
               if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`${completionKind}:${lesson.id}`, opts && opts.questTown);
+              const repeatPlan = fullReward ? null : Study.claimLessonRepeatReward();
               const r = fullReward
                 ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
-                : Study.awardReward({ xp: 5 });
+                : Study.awardReward(repeatPlan.reward);
               if (resEl) {
                 const continueBtnHtml = (opts && opts.continueLabel && typeof opts.onContinue === 'function')
                   ? `<div style="margin-top:10px;"><button type="button" class="tool-pill-btn primary-cta-btn" id="btn-keigo-continue">${Study.escapeHtml(opts.continueLabel)}</button></div>`
                   : '';
                 quizResult = { ok: true, chosenIdx: Number(btn.dataset.optIdx),
-                  html: `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : ' (+5 XP)'}</div>${continueBtnHtml}` };
+                  html: `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : repeatPlan.tier === 'decay' ? ' (+5 XP)' : ' (오늘 반복 보상은 다 받았어요)'}</div>${continueBtnHtml}` };
                 resEl.innerHTML = quizResult.html;
                 const contBtn = resEl.querySelector('#btn-keigo-continue');
                 if (contBtn) {
@@ -1921,7 +1922,9 @@
               const lessonKindLabel = completionKind === 'zoneLessons' ? '회화' : '경어';
               applyRewardFeedback(r, fullReward
                 ? `${lessonKindLabel} 「${lesson.title}」 완료! (+20 XP, 스탬프 +2)`
-                : `${lessonKindLabel} 「${lesson.title}」 복습 완료 (+5 XP)`);
+                : repeatPlan.tier === 'decay'
+                  ? `${lessonKindLabel} 「${lesson.title}」 복습 완료 (+5 XP)`
+                  : `${lessonKindLabel} 「${lesson.title}」 복습 완료 (오늘 반복 보상은 다 받았어요)`);
             } else {
               quizWrongCount += 1;
               btn.classList.add('wrong');
@@ -2072,13 +2075,16 @@
           // farmed ¥800 + a stamp by reopening a finished quote.
           const firstCompletion = Study.markCompleted('quotes', quote.id);
           if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`quotes:${quote.id}`, opts && opts.questTown);
+          const repeatPlan = firstCompletion ? null : Study.claimLessonRepeatReward();
           const r = firstCompletion
             ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
-            : Study.awardReward({ xp: 5 });
-          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${quote.quiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : ' (+5 XP)'}</div>`;
+            : Study.awardReward(repeatPlan.reward);
+          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${quote.quiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : repeatPlan.tier === 'decay' ? ' (+5 XP)' : ' (오늘 반복 보상은 다 받았어요)'}</div>`;
           applyRewardFeedback(r, firstCompletion
             ? `${quote.animeTitleKo} 명대사 정복! (+18 XP)`
-            : `${quote.animeTitleKo} 명대사 복습 완료 (+5 XP)`);
+            : repeatPlan.tier === 'decay'
+              ? `${quote.animeTitleKo} 명대사 복습 완료 (+5 XP)`
+              : `${quote.animeTitleKo} 명대사 복습 완료 (오늘 반복 보상은 다 받았어요)`);
           encounterBody.querySelectorAll('.enc-opt-btn').forEach((b) => { b.disabled = true; });
         } else {
           // Cycle 30: show the explanation on a wrong answer too
@@ -2313,12 +2319,15 @@
               const firstCompletion = Study.markCompleted('diaries', diary.id);
               // Cycle 565: diary reading is not an NPC conversation,
               // so it never counts toward a conversation quest.
+              const repeatPlan = firstCompletion ? null : Study.claimLessonRepeatReward();
               const r = firstCompletion
                 ? Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 600, purified: 4, questType: 'LESSON' })
-                : Study.awardReward({ xp: 5 });
+                : Study.awardReward(repeatPlan.reward);
               applyRewardFeedback(r, firstCompletion
                 ? `일기 「${diary.titleKo}」 완료! (${score}/${diary.quiz.length})`
-                : `일기 「${diary.titleKo}」 복습 완료 (+5 XP)`);
+                : repeatPlan.tier === 'decay'
+                  ? `일기 「${diary.titleKo}」 복습 완료 (+5 XP)`
+                  : `일기 「${diary.titleKo}」 복습 완료 (오늘 반복 보상은 다 받았어요)`);
               // Cycle 477: celebrate first completion only.
               if (firstCompletion) {
                 window.dispatchEvent(new CustomEvent('kotoba:diary-complete', {

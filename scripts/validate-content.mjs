@@ -785,7 +785,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const token of ['const PARRY_FULL_REWARD_PER_DAY = 5;',
     // Cycle 614: decayed parry capped too (parryDecay counter).
     'const PARRY_DECAY_REWARD_PER_DAY = 5;',
-    "'levelTest', 'diary', 'diaryDecay', 'parryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry'",
+    "'levelTest', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry'",
     "claimRewardSlot('parryDecay', PARRY_DECAY_REWARD_PER_DAY)",
     'PARRY_FULL_REWARD_PER_DAY,', 'PARRY_DECAY_REWARD_PER_DAY,']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: parry cap wiring missing: ${token}`);
@@ -12138,6 +12138,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
         seg.indexOf('petFeedNoBenefitDecision') < seg.indexOf('consumePetSnack()')))
     fatal.push('game.js: cycle 613 feed guard must precede snack consume');
   console.log('cycle 613 pet feed no-benefit guard checked');
+}
+
+// Cycle 615: repeat lesson completions capped (lessonDecay counter).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const token of ['const LESSON_DECAY_REWARD_PER_DAY = 5;',
+    "claimRewardSlot('lessonDecay', LESSON_DECAY_REWARD_PER_DAY)",
+    'function claimLessonRepeatReward()']) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 615 lesson decay wiring missing: ${token}`);
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if ((ui.match(/claimLessonRepeatReward\(\)/g) || []).length !== 3)
+    fatal.push('study-ui.js: cycle 615 repeat surfaces must claim lesson plan x3');
+  if (ui.includes(': Study.awardReward({ xp: 5 });'))
+    fatal.push('study-ui.js: cycle 615 uncapped repeat +5 remains');
+  console.log('cycle 615 lesson repeat decay cap guard checked');
 }
 
 if (warn.length) {

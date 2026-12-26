@@ -89,6 +89,12 @@
   // Cycle 106: first-completion grammar/idiom codex quizzes pay full
   // rewards five times per KST day; repeats pay nothing.
   const CODEX_QUIZ_FULL_REWARD_PER_DAY = 5;
+  // Cycle 615: repeat lesson completions (keigo/anime/diary reopen)
+  // paid +5 XP with no daily cap, so reopening one finished lesson
+  // and tapping the known answer farmed XP forever. Repeat tier is
+  // capped per day like diary/parry decay; first completions and
+  // FSRS signals are unchanged.
+  const LESSON_DECAY_REWARD_PER_DAY = 5;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -2468,10 +2474,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, parryDecay: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, parryDecay: 0, lessonDecay: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'diaryDecay', 'parryDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
+    for (const k of ['levelTest', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -8426,6 +8432,13 @@
     }
     return { tier: 'none', reward: { xp: 0 } };
   }
+  // Cycle 615: repeat-lesson payoff decision (see constant above).
+  function claimLessonRepeatReward() {
+    if (claimRewardSlot('lessonDecay', LESSON_DECAY_REWARD_PER_DAY)) {
+      return { tier: 'decay', reward: { xp: 5 } };
+    }
+    return { tier: 'none', reward: { xp: 0 } };
+  }
   // Cycle 31: today's claimed count for a kind, without claiming.
   // Lets the dungeon final boss snapshot "repeat day" at entry so parry
   // rewards decay together with the victory reward.
@@ -9839,6 +9852,8 @@
     claimQuestReward,
     claimRewardSlot,
     claimParryReward,
+    claimLessonRepeatReward,
+    LESSON_DECAY_REWARD_PER_DAY,
     rewardSlotCount,
     getDailyRewardGuide,
     getWeatherGuide,

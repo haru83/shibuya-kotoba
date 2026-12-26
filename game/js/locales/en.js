@@ -2842,6 +2842,8 @@ window.KotobaLocales.en = {
 "복습 연결": "Review Link",
 "복습 예정 단어 정답마다": "For each due review word answered correctly",
 "복습 완료": "Reviews Completed",
+"오늘 반복 보상은 다 받았어요": "Today's repeat rewards are done",
+" (오늘 반복 보상은 다 받았어요)": " (Today's repeat rewards are done)",
 "복습 완료! 다음 복습:": "Review complete! Next Review:",
 "복습 완료! 다음 복습: ${Study.formatNextReview ? Study.formatNextReview(res.item) : res.item.intervalDays + '일 후'} (+${res.reward.xp} XP)": "Review complete! Next Review: ${Study.formatNextReview ? Study.formatNextReview(res.item) : res.item.intervalDays + ' days later'} (+${res.reward.xp} XP)",
 "복습 일정과 약점 분석에 반영돼요.": "This feeds into your review schedule and weakness analysis.",
