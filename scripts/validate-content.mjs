@@ -13272,6 +13272,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 668 level-test score reward guard checked');
 }
 
+// Cycle 669: writing full reward must need a substantive
+// sentence (3 chars / repeated kana must not farm stamps/yen).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const token of [
+    'function writingRewardPlan(review) {',
+    'const substantive = chars >= 8 && distinct >= 5 && distinct / chars >= 0.35;',
+    "const fullReward = plan.tier === 'full'",
+    '    writingRewardPlan,',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 669 guard missing: ${token}`);
+  }
+  if (engine.includes("awardReward({ xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' })"))
+    fatal.push('study-engine.js: cycle 669 unconditional writing full reward back');
+  console.log('cycle 669 writing short-reward guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

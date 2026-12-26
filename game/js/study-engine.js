@@ -2010,7 +2010,9 @@
         overallScore: 0,
         overallComment: '일본어(히라가나·가타카나·한자)로 3글자 이상 작성해 주세요!',
         reviews: [],
-        improvedText: cleaned
+        improvedText: cleaned,
+        jpCharCount,
+        distinctJpCharCount: new Set(cleaned.match(/[ぁ-んァ-ヶ一-龥]/g) || []).size
       };
     }
 
@@ -2052,7 +2054,9 @@
       overallScore: score,
       overallComment: comment,
       reviews,
-      improvedText: improvedSentences.join(' ')
+      improvedText: improvedSentences.join(' '),
+      jpCharCount,
+      distinctJpCharCount: new Set(cleaned.match(/[ぁ-んァ-ヶ一-龥]/g) || []).size
     };
   }
 
@@ -8676,7 +8680,7 @@
         note: `감쇠 보상 하루 ${LEVEL_TEST_DECAY_REWARD_PER_DAY}회` },
       { kind: 'diary', group: '학습', label: '작문 제출', cap: DIARY_FULL_REWARD_PER_DAY,
         fullReward: 'XP 15~25 · 스탬프 2 · ¥720 · 정화 +4', decayedReward: '+5 XP',
-        note: `감쇠 보상 하루 ${DIARY_DECAY_REWARD_PER_DAY}회 · 같은 문장 연속 제출은 보상 없음` },
+        note: `일본어 8글자 이상 문장만 전액 · 감쇠 보상 하루 ${DIARY_DECAY_REWARD_PER_DAY}회 · 같은 문장 연속 제출은 보상 없음` },
       { kind: 'codexQuiz', group: '학습', label: '문법·관용구 도감 퀴즈', cap: CODEX_QUIZ_FULL_REWARD_PER_DAY,
         fullReward: '+10 XP · 스탬프 1 · ¥300 · 정화 +1', decayedReward: '+5 XP',
         note: '첫 완료만 보상 · 반복 완료는 보상 없음' },
@@ -9563,6 +9567,26 @@
   }
 
   // --- WRITING / DIARY SUBMISSION ---
+  // Cycle 669: a valid review only needed 3 Japanese characters,
+  // so あああ (or the same kana repeated to any length) paid the
+  // full diary reward (stamps/yen/DIARY progress) three times a
+  // day. Full tier now needs a substantive sentence: 8+ Japanese
+  // characters, 5+ distinct, and enough variety that repetition
+  // padding cannot pass. Short/repetitive entries still get
+  // feedback and the capped decayed XP, and the full slot is
+  // preserved for a real sentence.
+  function writingRewardPlan(review) {
+    const chars = Math.max(0, Number(review && review.jpCharCount) || 0);
+    const distinct = Math.max(0, Number(review && review.distinctJpCharCount) || 0);
+    const substantive = chars >= 8 && distinct >= 5 && distinct / chars >= 0.35;
+    if (!substantive) return { tier: 'short', reward: { xp: 5 } };
+    const bonus = (Number(review.overallScore) || 0) >= 85 ? 10 : 0;
+    return {
+      tier: 'full',
+      reward: { xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' }
+    };
+  }
+
   function saveWritingEntry(promptTitle, rawText, opts) {
     const review = reviewJapaneseText(promptTitle, rawText);
     if (!review.valid) return { review, reward: null };
@@ -9600,28 +9624,34 @@
     // a diary reward slot — unleashOugiAttack already pays the
     // chant-slot reward (guide: 작문 오의와 영창이 같은 횟수).
     if (opts && opts.skipReward) { saveProfile(); return { review, reward: null, rewardNote: '' }; }
-    const bonus = review.overallScore >= 85 ? 10 : 0;
     // Cycle 28: full diary reward DIARY_FULL_REWARD_PER_DAY times a
     // day. Cycle 612: the decayed reward is XP-only (like sign and
     // chant decay) and capped at DIARY_DECAY_REWARD_PER_DAY; it
     // used to pay yen + purification on every resubmit forever.
-    const fullReward = claimRewardSlot('diary', DIARY_FULL_REWARD_PER_DAY);
+    // Cycle 669: short/repetitive entries never claim a full slot.
+    const plan = writingRewardPlan(review);
+    const fullReward = plan.tier === 'full'
+      && claimRewardSlot('diary', DIARY_FULL_REWARD_PER_DAY);
     if (fullReward) {
-      const reward = awardReward({ xp: 15 + bonus, stamps: 2, yen: 720, purified: 4, questType: 'DIARY' });
+      const reward = awardReward(plan.reward);
       return { review, reward, rewardNote: '' };
     }
     if (claimRewardSlot('diaryDecay', DIARY_DECAY_REWARD_PER_DAY)) {
       const reward = awardReward({ xp: 5 });
       return {
         review, reward,
-        rewardNote: `오늘 작문 전액 보상(${DIARY_FULL_REWARD_PER_DAY}회)은 다 받았어요. 이후에는 감쇠 보상이 적용돼요.`
+        rewardNote: plan.tier === 'short'
+          ? '짧은 작문이라 감쇠 보상만 받았어요. 일본어 8글자 이상으로 한 문장을 써보면 전액 보상을 받을 수 있어요.'
+          : `오늘 작문 전액 보상(${DIARY_FULL_REWARD_PER_DAY}회)은 다 받았어요. 이후에는 감쇠 보상이 적용돼요.`
       };
     }
     saveProfile();
     return {
       review,
       reward: { xp: 0, stamps: 0, yen: 0 },
-      rewardNote: '오늘 작문 보상은 모두 받았어요. 첨삭은 계속 받을 수 있어요.'
+      rewardNote: plan.tier === 'short'
+        ? '짧은 작문 감쇠 보상은 오늘 다 받았어요. 일본어 8글자 이상 문장으로 제출하면 전액 보상을 받을 수 있어요.'
+        : '오늘 작문 보상은 모두 받았어요. 첨삭은 계속 받을 수 있어요.'
     };
   }
 
@@ -10165,6 +10195,7 @@
     filterRomajiInput,
     filterJapaneseOnly,
     reviewJapaneseText,
+    writingRewardPlan,
     saveWritingEntry,
     getWritingGuide,
     getCompletionGuide,
