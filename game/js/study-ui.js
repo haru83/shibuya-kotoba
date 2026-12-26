@@ -3381,6 +3381,9 @@
 
   // --- TAB 2: FSRS-4.5 REVIEW SESSION (cycle 15: bounded session) ---
   function renderReviewTab() {
+    // Cycle 685: choices/rating buttons render under the finger
+    // that just rated/flipped/answered; guard them like quizzes.
+    const reviewRenderedAt = performance.now();
     if (activeSpeechRecognition) { try { activeSpeechRecognition.abort(); } catch (e) {} activeSpeechRecognition = null; }
     if (!reviewSession) startReviewSession();
     const allCount = Study.getAllDeckWords().length;
@@ -3676,7 +3679,9 @@
       renderReviewTab();
     };
     phoneBody.querySelectorAll('.review-choice').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const ghostGuard = bindQuizOptionGhostGuard(btn, reviewRenderedAt);
+      btn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 685
         answerWith(btn.dataset.choice === st.answer, btn.dataset.choice);
       });
     });
@@ -3731,7 +3736,9 @@
       });
     } else if (revealed) {
       phoneBody.querySelectorAll('.fsrs-rate').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(btn, reviewRenderedAt);
+        btn.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 685
           const rating = Number(btn.dataset.r);
           const word = Study.cardKeyOf ? Study.cardKeyOf(card) : card.word;
           const answerElapsed = st.answeredAt
@@ -7781,6 +7788,11 @@
     }
 
     function render() {
+      // Cycle 685: the context button opens the shop on
+      // pointerdown, so the opening tap's click (or a slot-select
+      // double-tap) could land on a buy/sell/craft button rendered
+      // under the finger and spend yen/materials unchosen.
+      const shopRenderedAt = performance.now();
       const catInfo = primaryCat && Study.getShopCategoryInfo ? Study.getShopCategoryInfo(primaryCat) : null;
       const topTabsHtml = primaryCat && !shopOnly ? `
         <div class="sub-pill-bar">
@@ -7820,7 +7832,9 @@
           b.addEventListener('click', () => { clothingCostumeSlot = b.dataset.slot || 'all'; shopSelId = null; Sound.ui(); render(); });
         });
         rpgDialogBody.querySelectorAll('[data-shop-gear-act]').forEach((b) => {
-          b.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(b, shopRenderedAt);
+          b.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 685
             const id = b.dataset.id;
             if (b.dataset.shopGearAct === 'equip') {
               Study.toggleAvatarGear(id);
@@ -7835,7 +7849,9 @@
           });
         });
         rpgDialogBody.querySelectorAll('[data-shop-costume-act]').forEach((b) => {
-          b.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(b, shopRenderedAt);
+          b.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 685
             const act = b.dataset.shopCostumeAct;
             const id = b.dataset.id;
             if (act === 'equip') {
@@ -7851,7 +7867,9 @@
           });
         });
         rpgDialogBody.querySelectorAll('.btn-shop-forge-w').forEach((b) => {
-          b.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(b, shopRenderedAt);
+          b.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
             const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
             if (res.ok) { if (!res.forged) Sound.levelUp(); toast(res.msg); }
@@ -7861,7 +7879,9 @@
           });
         });
         rpgDialogBody.querySelectorAll('.btn-shop-buy-pot').forEach((b) => {
-          b.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(b, shopRenderedAt);
+          b.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
             const res = Rpg.buyShopItem(b.dataset.iid, Math.max(1, Number(b.dataset.qty) || 1));
             if (res.ok) { Sound.reward(); toast(res.msg); }
@@ -7871,7 +7891,9 @@
           });
         });
         rpgDialogBody.querySelectorAll('.btn-shop-sell').forEach((b) => {
-          b.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(b, shopRenderedAt);
+          b.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
             const qty = Math.max(1, Number(b.dataset.qty) || 1);
             const res = Rpg.sellMaterial(b.dataset.iid, qty);
@@ -7882,7 +7904,9 @@
           });
         });
         rpgDialogBody.querySelectorAll('.btn-craft-recipe').forEach((b) => {
-          b.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(b, shopRenderedAt);
+          b.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
             const res = Rpg.craftRecipe(b.dataset.rid);
             if (res.ok) { toast(res.msg); } // cycle 427: success celebration queues for dialog close
@@ -7893,7 +7917,9 @@
         });
         const ramenBtn = rpgDialogBody.querySelector('#btn-shop-order-ramen');
         if (ramenBtn) {
-          ramenBtn.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(ramenBtn, shopRenderedAt);
+          ramenBtn.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
             const liveGs = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
             const res = Rpg.buyRamenBuff(shop.id, liveGs ? { hp: liveGs.hp, maxHp: liveGs.maxHp } : undefined);

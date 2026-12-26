@@ -13515,6 +13515,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 684 remaining quiz ghost guard checked');
 }
 
+// Cycle 685: review choices/rating and shop spend buttons must
+// keep the ghost-click guard (double-tap / pointerdown-open).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['const reviewRenderedAt = performance.now();',
+    'const shopRenderedAt = performance.now();',
+    'bindQuizOptionGhostGuard(ramenBtn, shopRenderedAt)',
+    'if (!ghostGuard(e)) return; // cycle 685'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 685 guard missing: ${token}`);
+  const reviewWirings = study.split('bindQuizOptionGhostGuard(btn, reviewRenderedAt)').length - 1;
+  if (reviewWirings !== 2) fatal.push(`study-ui.js: cycle 685 review wirings ${reviewWirings} !== 2`);
+  const shopWirings = study.split('bindQuizOptionGhostGuard(b, shopRenderedAt)').length - 1;
+  if (shopWirings !== 6) fatal.push(`study-ui.js: cycle 685 shop wirings ${shopWirings} !== 6`);
+  console.log('cycle 685 review/shop ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
