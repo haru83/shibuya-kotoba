@@ -4189,9 +4189,29 @@
   // Cycle 582: optional second drop roll. Sapporo's ice-shard quest
   // item only dropped from yuki_onna (floors 11-20), which never
   // spawns in Sapporo's 1-10F biomes, so its own mobs carry it extra.
-  function rollExtraDrop(def, stats) {
+  // Cycle 621: item drops ignored the floor-revisit farmMult that
+  // yen/XP already obeyed (cycle 620), so an exhausted floor still
+  // paid full-rate mob/extra/breakable items forever. Scale every
+  // dungeon item chance by farmMult (decayed x0.4, exhausted 0),
+  // matching outskirts. Golden/wisp rares are exempt: they spawn
+  // once per floor per day (claimRareFloor), so their guaranteed
+  // drop is not a repeat-farm surface.
+  function dungeonDropChance(baseChance, dropMult, mult) {
+    const base = Math.max(0, Number(baseChance) || 0);
+    const dm = Number(dropMult) > 0 ? Number(dropMult) : 1;
+    const fm = mult == null ? 1 : Math.max(0, Number(mult) || 0);
+    return Math.min(1.0, base * dm * fm);
+  }
+  function rollMobDrop(mob, stats) {
+    if (!mob || !mob.def || !mob.def.dropId) return null;
+    const mult = mob.golden ? 1 : farmMult;
+    const chance = dungeonDropChance(mob.def.dropChance, stats && stats.dropMult, mult);
+    return Math.random() < chance ? mob.def.dropId : null;
+  }
+  function rollExtraDrop(def, stats, mob) {
     if (!def || !def.extraDropId) return null;
-    const chance = Math.min(1.0, (def.extraDropChance || 0) * ((stats && stats.dropMult) || 1));
+    const mult = mob && mob.golden ? 1 : farmMult;
+    const chance = dungeonDropChance(def.extraDropChance, stats && stats.dropMult, mult);
     return Math.random() < chance ? def.extraDropId : null;
   }
 
@@ -4293,15 +4313,15 @@
         const yenDrop = Math.round((b.isProp ? 50 + currentFloor * 8 : 180 + currentFloor * 45) * stats.yenMult * (BAL.BREAK_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
         let itemDrop = null;
         if (b.isProp) {
-          if (Math.random() < 0.12) itemDrop = 'gin_no_suna';
+          if (Math.random() < dungeonDropChance(0.12, 1, farmMult)) itemDrop = 'gin_no_suna';
         } else if (b.isPot) {
           const roll = Math.random();
-          if (roll < 0.20) itemDrop = 'onigiri';
-          else if (roll < 0.44) itemDrop = 'gin_no_suna';
+          if (roll < dungeonDropChance(0.20, 1, farmMult)) itemDrop = 'onigiri';
+          else if (roll < dungeonDropChance(0.44, 1, farmMult)) itemDrop = 'gin_no_suna';
         } else {
           const roll = Math.random();
-          if (roll < Math.min(0.7, 0.42 * stats.dropMult)) itemDrop = 'kotodama_stone';
-          else if (roll < 0.72) itemDrop = 'gin_no_suna';
+          if (roll < Math.min(0.7, dungeonDropChance(0.42, stats.dropMult, farmMult))) itemDrop = 'kotodama_stone';
+          else if (roll < dungeonDropChance(0.72, 1, farmMult)) itemDrop = 'gin_no_suna';
         }
         spawnLootOrb(b.x, b.z, yenDrop, itemDrop);
 
@@ -4373,9 +4393,9 @@
       if (m.hp <= 0) {
         startDeath(m, m.golden ? rareColor(m) : 0xff8fab);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
-        const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
+        const dropped = rollMobDrop(m, stats);
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
-        const extra = rollExtraDrop(m.def, stats);
+        const extra = rollExtraDrop(m.def, stats, m);
         if (extra) spawnLootOrb(m.x, m.z, 0, extra);
         if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
@@ -4417,9 +4437,9 @@
       if (m.hp <= 0) {
         startDeath(m, m.golden ? rareColor(m) : 0xe9b44c);
         const yenDrop = Math.round(m.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
-        const dropped = Math.random() < Math.min(1.0, m.def.dropChance * stats.dropMult) ? m.def.dropId : null;
+        const dropped = rollMobDrop(m, stats);
         spawnLootOrb(m.x, m.z, yenDrop, dropped);
-        const extraOugi = rollExtraDrop(m.def, stats);
+        const extraOugi = rollExtraDrop(m.def, stats, m);
         if (extraOugi) spawnLootOrb(m.x, m.z, 0, extraOugi);
         if (Rpg) Rpg.recordKill(m.mobId, m.def);
         if (callbacks && callbacks.onKill) callbacks.onKill(m.def, yenDrop, farmMult);
@@ -5489,9 +5509,9 @@
     if (targetMob.hp <= 0) {
       startDeath(targetMob, targetMob.golden ? rareColor(targetMob) : 0xe9b44c);
       const yenDrop = Math.round(targetMob.def.yen * stats.yenMult * (BAL.MOB_YEN_MULT || 0.4) * farmMult * (floorEvent === 'storm' ? 2 : 1));
-      const dropped = Math.random() < Math.min(1.0, targetMob.def.dropChance * stats.dropMult) ? targetMob.def.dropId : null;
+      const dropped = rollMobDrop(targetMob, stats);
       spawnLootOrb(targetMob.x, targetMob.z, yenDrop, dropped);
-      const extraPet = rollExtraDrop(targetMob.def, stats);
+      const extraPet = rollExtraDrop(targetMob.def, stats, targetMob);
       if (extraPet) spawnLootOrb(targetMob.x, targetMob.z, 0, extraPet);
       if (Rpg) Rpg.recordKill(targetMob.mobId, targetMob.def);
       if (callbacks && callbacks.onKill) callbacks.onKill(targetMob.def, yenDrop, farmMult);
@@ -5581,6 +5601,7 @@
     themeForFloor,
     getLayout: () => layout,
     getFarmMult: () => farmMult,
+    dungeonDropChance,
     // Cycle 9: kind + coarse direction only (no exact coords / minimap ping).
     getRareHint: () => (goldenRef && goldenRef.alive
       ? { kind: goldenRef.wisp ? 'wisp' : 'golden', direction: rareDirectionLabel(goldenRef.x, goldenRef.z), fleeTimer: Math.max(0, goldenRef.fleeTimer) }

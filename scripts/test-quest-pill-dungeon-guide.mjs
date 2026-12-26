@@ -84,7 +84,7 @@ for (const mob of ['yuki_daruma', 'hyoga_golem']) {
   assert.ok(block, `${mob} def`);
   assert.ok(block[0].includes("extraDropId: 'koori_kakera'"), `${mob} drops ice shards`);
 }
-assert.ok(dungeon.includes('function rollExtraDrop(def, stats)'), 'extra drop roller');
+assert.ok(dungeon.includes('function rollExtraDrop(def, stats, mob)'), 'extra drop roller');
 assert.equal((dungeon.match(/rollExtraDrop\(/g) || []).length, 4, 'roller + 3 kill paths');
 assert.ok(rpg.includes("id: 'v_sapporo_koori'"), 'koori quest exists');
 

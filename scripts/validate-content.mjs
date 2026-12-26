@@ -12241,6 +12241,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 620 floor/outskirts decay cap guard checked');
 }
 
+// Cycle 621: dungeon item drops scale with floor-revisit farmMult.
+{
+  const dun = readFileSync(join(root, 'game', 'js', 'dungeon-system.js'), 'utf8');
+  for (const token of ['function dungeonDropChance(baseChance, dropMult, mult)',
+    'const mult = mob.golden ? 1 : farmMult;',
+    'dungeonDropChance(0.42, stats.dropMult, farmMult)']) {
+    if (!dun.includes(token)) fatal.push(`dungeon-system.js: cycle 621 drop decay missing: ${token}`);
+  }
+  if (dun.includes('dropChance * stats.dropMult'))
+    fatal.push('dungeon-system.js: cycle 621 unscaled mob drop roll remains');
+  if ((dun.match(/rollMobDrop\((?:m|targetMob), stats\)/g) || []).length !== 3)
+    fatal.push('dungeon-system.js: cycle 621 rollMobDrop must cover 3 kill surfaces');
+  console.log('cycle 621 dungeon drop decay guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
