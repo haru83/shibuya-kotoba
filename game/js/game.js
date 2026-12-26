@@ -7174,8 +7174,23 @@
   /*SESSION-CORE-END*/
   let pendingSessionRestore = null;
   let lastSessionJson = '';
+  // Cycle 730: a save import/restore replaces the profile, but the
+  // device-local session snapshot (zone/floor/shop/vitals) is not
+  // part of the export and survived the reload -- the imported
+  // profile woke up in the old session's dungeon floor or village
+  // shop, bypassing elevator/town gates the guide promises do not
+  // carry over. Invalidate on applied/partial imports and latch
+  // the writer off, or the reload's pagehide/interval would
+  // resurrect the old snapshot from in-memory state.
+  let sessionSnapshotInvalidated = false;
+  function invalidateSessionSnapshot() {
+    sessionSnapshotInvalidated = true;
+    pendingSessionRestore = null;
+    lastSessionJson = '';
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+  }
   function saveSessionSnapshot() {
-    if (deathCtx) return;
+    if (sessionSnapshotInvalidated || deathCtx) return;
     const snap = buildSessionSnapshot(state, Date.now());
     if (!snap) return;
     const json = JSON.stringify(snap);
@@ -13920,10 +13935,18 @@
         // debounced writes stay valid and no reload is needed.
         return { ok: false, failed, reason: 'rolled-back' };
       }
+      // Cycle 730: the mixed profile must not inherit the old
+      // session's floor/shop/vitals after the reload either.
+      invalidateSessionSnapshot();
       if (Study && Study.cancelPendingSave) Study.cancelPendingSave();
       if (window.KotobaRpg && window.KotobaRpg.cancelPendingSave) window.KotobaRpg.cancelPendingSave();
       return { ok: false, failed, rollbackFailed, reason: 'partial' };
     }
+    // Cycle 730: drop the old profile's session snapshot and latch
+    // its writer off before the reload (see invalidate above).
+    // Rolled-back/snapshot-abort paths return earlier and keep the
+    // still-valid current session untouched.
+    invalidateSessionSnapshot();
     // Cycle 43: cancel any pending debounced write so neither the
     // timer nor the reload's beforeunload flush overwrites the
     // just-imported save with the old in-memory state.

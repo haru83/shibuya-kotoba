@@ -25,13 +25,15 @@ const SAVE_IDENTITY_KEYS = ['kotoba_mp_v1', 'kotoba_mp_id'];
 function makeApply(storage, cancels) {
   const factory = new Function('localStorage', 'collectSaveData',
     'SAVE_KEYS', 'SAVE_IDENTITY_KEYS', 'Study', 'window',
+    'invalidateSessionSnapshot',
     block + '\nreturn { applySavePayload, saveImportOutcomeDecision };');
   return factory(storage,
     () => ({ app: 'shibuya-kotoba', kind: 'save', version: 1,
       data: { profile: storage.map.get('profile') } }),
     SAVE_KEYS, SAVE_IDENTITY_KEYS,
     { cancelPendingSave: () => cancels.push('study') },
-    { KotobaRpg: { cancelPendingSave: () => cancels.push('rpg') } });
+    { KotobaRpg: { cancelPendingSave: () => cancels.push('rpg') } },
+    () => cancels.push('session'));
 }
 
 function fakeStorage(initial, hook) {
@@ -78,7 +80,7 @@ const original = {
   assert.equal(st.map.has('extra'), false);
   assert.equal(st.map.get('kotoba-locale'), 'ko', 'locale preserved');
   assert.equal(st.map.get('kotoba_mp_v1'), '{"nick":"a"}', 'identity preserved');
-  assert.deepEqual(cancels, ['study', 'rpg']);
+  assert.deepEqual(cancels, ['session', 'study', 'rpg']);
   assert.ok(JSON.parse(st.map.get('kotoba_pre_import_v1')).data.profile === '{"xp":1}',
     'snapshot holds pre-import profile');
 }
@@ -132,7 +134,7 @@ const original = {
   } });
   assert.equal(r.reason, 'partial');
   assert.ok(r.rollbackFailed >= 1);
-  assert.deepEqual(cancels, ['study', 'rpg']);
+  assert.deepEqual(cancels, ['session', 'study', 'rpg']);
 }
 
 // Snapshot write failure aborts before touching any save key.

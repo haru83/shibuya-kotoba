@@ -14302,6 +14302,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 729 quiz result action ghost guard checked');
 }
 
+// Cycle 730: save import/restore must invalidate the previous
+// profile's device-local session snapshot (zone/floor/shop/vitals)
+// and latch its writer off, or the imported profile wakes up in
+// the old dungeon floor/shop after the reload and pagehide
+// resurrects the snapshot.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'let sessionSnapshotInvalidated = false;',
+    'function invalidateSessionSnapshot() {',
+    'if (sessionSnapshotInvalidated || deathCtx) return;',
+    "window.addEventListener('pagehide', saveSessionSnapshot)"
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 730 guard missing: ${token}`);
+  }
+  const calls = (game.match(/invalidateSessionSnapshot\(\);/g) || []).length;
+  if (calls !== 2) fatal.push(`game.js: cycle 730 invalidate calls ${calls} !== 2`);
+  console.log('cycle 730 save import session invalidate guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
