@@ -12338,6 +12338,39 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 626 reading-filter completable guard checked');
 }
 
+// Cycle 627: ema nickname travels with the save export (last
+// identity key missing from the allowlist), and every kotoba_*
+// storage key in game/js must be allowlisted or a documented
+// device-local exclusion so a future key cannot silently fall
+// out of the device transfer again.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const saveBlock = game.slice(game.indexOf('const SAVE_KEYS = ['),
+    game.indexOf('function collectSaveData'));
+  if (!saveBlock.includes("'kotoba_ema_nick_v1'"))
+    fatal.push('game.js: cycle 627 ema nickname missing from save allowlist');
+  if (!game.includes('kotoba_ema_nick_v1: /^'))
+    fatal.push('game.js: cycle 627 ema nickname shape validation missing');
+  const deviceLocal = new Set([
+    'kotoba_board_answer_drafts_v1', 'kotoba_board_draft_v1',
+    'kotoba_diary_comment_drafts_v1', 'kotoba_diary_draft_v1',
+    'kotoba_ema_rate_v1', 'kotoba_last_export_v1',
+    'kotoba_mp_reports_v1', 'kotoba_pre_import_v1',
+    'kotoba_session_v1', 'kotoba_write_intents_v1',
+  ]);
+  const seen = new Set();
+  for (const file of readdirSync(join(root, 'game/js'))) {
+    if (!file.endsWith('.js')) continue;
+    const src = readFileSync(join(root, 'game/js', file), 'utf8');
+    for (const m of src.matchAll(/'(kotoba_[a-z0-9_]+)'/g)) seen.add(m[1]);
+  }
+  for (const key of seen) {
+    if (!saveBlock.includes("'" + key + "'") && !deviceLocal.has(key))
+      fatal.push('cycle 627 storage key neither exported nor device-local: ' + key);
+  }
+  console.log('cycle 627 ema nickname save transfer + key audit checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -12860,13 +12860,18 @@
     'kotoba_diary_shared_v1', 'kotoba_diary_comment_tokens_v1',
     'kotoba_diary_author_secret_v1', 'kotoba_diary_liked_v1',
     'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1',
-    'kotoba_board_helped_v1', 'kotoba_ema_tokens_v1'
+    'kotoba_board_helped_v1', 'kotoba_ema_tokens_v1',
+    'kotoba_ema_nick_v1'
   ];
   // Community identity keys: replaced as one set when a payload
   // carries any substantive part of them, preserved when a legacy
   // (pre-201) payload carries none, so rolling back to an old
   // export on the same device does not wipe the blocked list or
-  // delete tokens created since. Cycle 593: ema (shared wish plaque)
+  // delete tokens created since. Cycle 627: the ema nickname
+  // (kotoba_ema_nick_v1, the fallback shown when no multiplayer
+  // nickname is set) joins too -- it was the last identity key
+  // missing from the allowlist, so a transfer reset it to the
+  // default. Cycle 593: ema (shared wish plaque)
   // delete tokens joined the identity set -- they were added in cycle
   // 306, after the cycle 201 allowlist, so a device transfer silently
   // lost the ability to delete your own ema. The ema rate-limit state
@@ -12878,14 +12883,20 @@
     'kotoba_diary_shared_v1', 'kotoba_diary_comment_tokens_v1',
     'kotoba_diary_author_secret_v1', 'kotoba_diary_liked_v1',
     'kotoba_board_post_tokens_v1', 'kotoba_board_answer_tokens_v1',
-    'kotoba_board_helped_v1', 'kotoba_ema_tokens_v1'
+    'kotoba_board_helped_v1', 'kotoba_ema_tokens_v1',
+    'kotoba_ema_nick_v1'
   ];
   const SAVE_ARRAY_KEYS = new Set([
     'kotoba_mp_blocked_v1', 'kotoba_diary_liked_v1', 'kotoba_board_helped_v1'
   ]);
   const SAVE_PLAIN_PATTERNS = {
     kotoba_mp_id: /^g-[a-z0-9-]{4,64}$/,
-    kotoba_diary_author_secret_v1: /^[0-9a-f]{32,128}$/i
+    kotoba_diary_author_secret_v1: /^[0-9a-f]{32,128}$/i,
+    // Cycle 627: plain-string ema nickname. The writer sanitizes
+    // markup/control/bidi and clamps to 12 graphemes; 96 code units
+    // leaves room for multi-unit emoji graphemes. Read-back
+    // sanitizes again, so this only rejects tampered payloads.
+    kotoba_ema_nick_v1: /^[^\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff<>&"'`\\]{1,96}$/
   };
   const SAVE_JSON_KEYS = new Set(SAVE_KEYS.filter((k) =>
     k !== 'kotoba_sound_on' && k !== 'kotoba_first_guide_shown'
