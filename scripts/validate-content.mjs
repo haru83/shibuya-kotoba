@@ -11774,6 +11774,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 573 wardrobe entry checked');
 }
 
+// Cycle 574: semantic multi-answer quizzes stay single-answer.
+{
+  const grammar = readFileSync(join(root, 'game/data/grammar.json'), 'utf8');
+  const keigo = readFileSync(join(root, 'game/data/keigo.json'), 'utf8');
+  for (const bad of ['"としても"', '"謝らないのみならず"', '"信頼に値する"', '"走れるわけがないよ"', '"見て以来"']) {
+    if (grammar.includes(bad)) fatal.push(`grammar.json: cycle 574 synonym distractor remains ${bad}`);
+  }
+  if (!keigo.includes('"answer":"さほうにのっとり"')) fatal.push('keigo.json: cycle 574 keigo-251 correct reading missing');
+  console.log('cycle 574 quiz single-answer checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
