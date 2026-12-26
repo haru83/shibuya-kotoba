@@ -2215,9 +2215,14 @@
           const retryBtn = resEl.querySelector('#btn-anime-retry');
           if (retryBtn) retryBtn.addEventListener('click', () => {
             answered = false;
-            animeQuiz = Study.shuffledOptions
-              ? Study.shuffledOptions(quoteQuiz.options, quoteQuiz.correctIndex)
-              : { options: quoteQuiz.options, answerIndex: quoteQuiz.correctIndex };
+            // Cycle 653: the failed attempt revealed the answer
+            // slot; guarantee it moves on retry.
+            animeQuiz = Study.reshuffledOptions
+              ? Study.reshuffledOptions(quoteQuiz.options,
+                  quoteQuiz.correctIndex, animeQuiz.answerIndex)
+              : Study.shuffledOptions
+                ? Study.shuffledOptions(quoteQuiz.options, quoteQuiz.correctIndex)
+                : { options: quoteQuiz.options, answerIndex: quoteQuiz.correctIndex };
             resEl.innerHTML = '';
             renderAnimeQuiz();
             Sound.ui();

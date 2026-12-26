@@ -7799,6 +7799,26 @@
     };
   }
 
+  // Cycle 653: an anime-quote retry reshuffled with no guarantee,
+  // so the revealed answer stayed in the same slot one time in
+  // four (identical layout one in twenty-four) and the retry could
+  // be passed by position recall -- the diary (651) and keigo
+  // (652) surfaces already guard their layouts; anime was the
+  // residual. Reshuffle, and if the answer lands back in its
+  // previous slot, swap it to a randomly picked different slot.
+  function reshuffledOptions(options, answerIndex, previousAnswerIndex) {
+    const result = shuffledOptions(options, answerIndex);
+    const n = result.options.length;
+    const prev = Math.floor(Number(previousAnswerIndex));
+    if (n > 1 && prev >= 0 && prev < n && result.answerIndex === prev) {
+      const target = pickDifferentQuizIndex(n, prev, Math.random());
+      const opts = result.options.slice();
+      [opts[prev], opts[target]] = [opts[target], opts[prev]];
+      return { options: opts, answerIndex: target };
+    }
+    return result;
+  }
+
   // Cycle 30: keigo quizzes (700) carry no explanation field, so the
   // modal could only say right/wrong and let players guess again.
   // Build the explanation from the lesson's own data: the grammar
@@ -9966,6 +9986,7 @@
     getSignQuiz,
     shuffledOptions,
     pickDifferentQuizIndex,
+    reshuffledOptions,
     keigoQuizExplanation,
     getVenueKeigoLesson,
     getBossParryChallenge,

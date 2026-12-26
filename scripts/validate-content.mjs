@@ -12902,6 +12902,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 652 keigo retry different-question guard checked');
 }
 
+// Cycle 653: anime-quote retry must move the revealed answer slot
+// (plain reshuffle kept it one time in four -- position recall).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function reshuffledOptions(options, answerIndex, previousAnswerIndex) {',
+    '    reshuffledOptions,\n',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 653 guard missing: ${token}`);
+  }
+  for (const token of [
+    'Study.reshuffledOptions(quoteQuiz.options,',
+    'quoteQuiz.correctIndex, animeQuiz.answerIndex)',
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 653 guard missing: ${token}`);
+  }
+  console.log('cycle 653 anime retry answer-moves guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
