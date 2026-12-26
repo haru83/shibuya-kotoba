@@ -12798,6 +12798,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 647 photo card seq guard checked');
 }
 
+// Cycle 648: share in-flight guard -- one share sheet at a time;
+// a double-tap's InvalidStateError must not fall back to clipboard
+// copy / PNG download, and label flashes restore only while shown.
+{
+  const daily = readFileSync(join(root, 'game/js/daily-share.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function shareStartDecision(inFlight)',
+    'function shareLabelRestoreDecision(currentText, shownText)',
+    'return runShareOnce(function () { return shareFileOnce(file, text, btn, kind); });',
+    'return runShareOnce(function () { return shareTextOnce(text, btn, kind); });',
+    "_shareStartDecision: shareStartDecision,",
+  ]) {
+    if (!daily.includes(token)) fatal.push(`daily-share.js: cycle 648 guard missing: ${token}`);
+  }
+  if (daily.includes('btn.textContent = old')) {
+    fatal.push('daily-share.js: cycle 648 stale label restore returned');
+  }
+  if (!game.includes("result === 'busy'")) {
+    fatal.push('game.js: cycle 648 photo share busy status missing');
+  }
+  console.log('cycle 648 share in-flight guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

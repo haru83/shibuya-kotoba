@@ -238,6 +238,47 @@
     // 분석 도구(F1) 도입 시 연결할 훅 자리: 이벤트만 발행하고 도구는 아직 없음
     try { window.dispatchEvent(new CustomEvent('kotoba:share-click', { detail: { kind: kind } })); } catch (e) {}
   }
+  // Cycle 648: one share at a time. The Web Share API allows a
+  // single sheet; a double-tap (daily result/invite/ending buttons
+  // never disable) made the second navigator.share() reject with
+  // InvalidStateError, which the fallback chain treated as a real
+  // failure -- copying to the clipboard or downloading the PNG
+  // while the first sheet was still open. Guard centrally so every
+  // caller inherits it, and never fall back on InvalidStateError.
+  var shareInFlight = false;
+  function runShareOnce(start) {
+    if (shareStartDecision(shareInFlight) === 'busy') return Promise.resolve('busy');
+    shareInFlight = true;
+    var result;
+    try { result = start(); } catch (e) { shareInFlight = false; throw e; }
+    return Promise.resolve(result).then(function (value) {
+      shareInFlight = false;
+      return value;
+    }, function (err) {
+      shareInFlight = false;
+      throw err;
+    });
+  }
+  // Cycle 648: button-label flash. The old code captured
+  // textContent when the async share finished and restored it
+  // unconditionally 1.8s later, so a re-rendered/relabeled button
+  // (or a second flash) got the stale label written back over the
+  // current one. Keep the first original across overlapping
+  // flashes and restore only while our message is still showing.
+  function flashShareLabel(btn, msg) {
+    if (!btn) return;
+    var prev = btn._kotobaShareLabel;
+    var original = (prev && btn.textContent === prev.shown)
+      ? prev.original : btn.textContent;
+    if (prev && prev.timer) clearTimeout(prev.timer);
+    btn.textContent = msg;
+    var state = { original: original, shown: msg, timer: null };
+    state.timer = setTimeout(function () {
+      if (btn._kotobaShareLabel === state) btn._kotobaShareLabel = null;
+      if (shareLabelRestoreDecision(btn.textContent, msg) === 'restore') btn.textContent = original;
+    }, 1800);
+    btn._kotobaShareLabel = state;
+  }
   function downloadFile(file, btn) {
     var url = URL.createObjectURL(file);
     var a = document.createElement('a');
@@ -247,17 +288,16 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    if (btn) {
-      var old = btn.textContent;
-      btn.textContent = 'PNG를 저장했어요';
-      setTimeout(function () { btn.textContent = old; }, 1800);
-    }
+    flashShareLabel(btn, 'PNG를 저장했어요');
     return Promise.resolve('downloaded');
   }
   // Cycle 56: file sharing is narrower than text sharing. Validate
   // the exact payload with canShare({files}); unsupported browsers
   // get the PNG download instead of a failed share sheet.
   function shareFile(file, text, btn, kind) {
+    return runShareOnce(function () { return shareFileOnce(file, text, btn, kind); });
+  }
+  function shareFileOnce(file, text, btn, kind) {
     trackShare(kind || 'photo');
     var payload = { title: '시부야 코토바', text: text, files: [file] };
     var canShareFiles = false;
@@ -266,14 +306,14 @@
     } catch (e) { canShareFiles = false; }
     if (!canShareFiles) return downloadFile(file, btn);
     return navigator.share(payload).then(function () {
-      if (btn) {
-        var old = btn.textContent;
-        btn.textContent = '공유 완료!';
-        setTimeout(function () { btn.textContent = old; }, 1800);
-      }
+      flashShareLabel(btn, '공유 완료!');
       return 'shared';
     }).catch(function (err) {
-      if (err && err.name === 'AbortError') return 'cancelled';
+      // InvalidStateError: another sheet is already open; a PNG
+      // download on top of it would duplicate the share.
+      if (err && (err.name === 'AbortError' || err.name === 'InvalidStateError')) {
+        return 'cancelled';
+      }
       return downloadFile(file, btn);
     });
   }
@@ -291,21 +331,29 @@
       return hasClipboard ? 'clipboard' : 'unsupported';
     }
     if (stage === 'share-error') {
-      if (errorName === 'AbortError') return 'cancelled';
+      // AbortError = user closed the sheet; InvalidStateError =
+      // a sheet is already open. Neither may fall back to a
+      // clipboard copy the player never asked for.
+      if (errorName === 'AbortError' || errorName === 'InvalidStateError') return 'cancelled';
       return hasClipboard ? 'clipboard' : 'unsupported';
     }
     if (stage === 'clipboard-error') return 'failed';
     return 'unsupported';
   }
+  // Cycle 648: share start gate + label restore decision (pure).
+  function shareStartDecision(inFlight) {
+    return inFlight ? 'busy' : 'start';
+  }
+  function shareLabelRestoreDecision(currentText, shownText) {
+    return currentText === shownText ? 'restore' : 'keep';
+  }
   /*SHARE-CORE-END*/
   function shareText(text, btn, kind) {
+    return runShareOnce(function () { return shareTextOnce(text, btn, kind); });
+  }
+  function shareTextOnce(text, btn, kind) {
     trackShare(kind || 'result');
-    function toast(msg) {
-      if (!btn) return;
-      var old = btn.textContent;
-      btn.textContent = msg;
-      setTimeout(function () { btn.textContent = old; }, 1800);
-    }
+    function toast(msg) { flashShareLabel(btn, msg); }
     var hasClipboard = !!(navigator.clipboard && navigator.clipboard.writeText);
     function copyFallback() {
       return navigator.clipboard.writeText(text)
@@ -800,6 +848,8 @@
   window.KotobaDaily = {
     shareText: shareText, shareFile: shareFile, downloadFile: downloadFile,
     shareFallbackStep: shareFallbackStep,
+    _shareStartDecision: shareStartDecision,
+    _shareLabelRestoreDecision: shareLabelRestoreDecision,
     pickDailyWords: pickDailyWords, pickChoices: pickChoices,
     buildShareText: buildShareText, buildInviteText: buildInviteText, buildDailyGuide: buildDailyGuide,
     codexStats: codexStats,

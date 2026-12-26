@@ -3496,6 +3496,7 @@
           const result = await window.KotobaDaily.shareFile(
             card.file, card.text, btnPhotoShare, card.meta.kind);
           if (currentPhotoCard === card) setPhotoStatus(result === 'shared' ? '공유했어요.'
+            : result === 'busy' ? '이미 공유 중이에요. 공유 창을 닫은 뒤 다시 눌러 주세요.'
             : result === 'cancelled' ? '공유를 취소했어요. 카드는 그대로 남아 있어요.'
               : '이 브라우저에서는 파일 공유가 안 돼 PNG로 저장했어요.');
         } else {

@@ -1510,6 +1510,7 @@ window.KotobaLocales.en = {
 "공유를 지원하지 않는 브라우저예요": "This browser doesn't support sharing",
 "공유를 취소했어요. 카드는 그대로 남아 있어요.": "Share cancelled. Your card is still here.",
 "공유했어요.": "Shared.",
+"이미 공유 중이에요. 공유 창을 닫은 뒤 다시 눌러 주세요.": "A share is already in progress. Close the share sheet, then tap again.",
 "공통": "Common",
 "공항 & 탑승수속": "Airport & Check-In",
 "공항 카운터에서 여권을 제시합니다.": "I present my passport at the airport counter.",
