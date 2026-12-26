@@ -1929,8 +1929,13 @@
 
     const showPitch = Study.profile.pitchAccentOn;
     let answered = false;
+    // Cycle 601: a wrong answer used to dead-end the modal (all
+    // options disabled, no retry — close and reopen the NPC was the
+    // only path). Retry reshuffles in place; the FSRS outcome signal
+    // fires only on the first attempt so retrying cannot farm it.
+    let animeOutcomeRecorded = false;
     // Cycle 23: stored correctIndex is 0 in 30/32 quotes — shuffle.
-    const animeQuiz = Study.shuffledOptions
+    let animeQuiz = Study.shuffledOptions
       ? Study.shuffledOptions(quote.quiz.options, quote.quiz.correctIndex)
       : { options: quote.quiz.options, answerIndex: quote.quiz.correctIndex };
 
@@ -1966,9 +1971,7 @@
       <section class="enc-section">
         <h2 class="enc-sec-title">${ico('bolt')} 명대사 확인 퀴즈</h2>
         <p class="enc-q-prompt">${quizTextHtml(quote.quiz.question)}</p>
-        <div class="enc-q-opts">
-          ${animeQuiz.options.map((opt, idx) => `<button type="button" class="enc-opt-btn" data-idx="${idx}">${quizTextHtml(opt)}</button>`).join('')}
-        </div>
+        <div class="enc-q-opts" id="anime-quiz-opts"></div>
         <div id="anime-quiz-res" class="enc-q-result" aria-live="polite"></div>
       </section>
     `;
@@ -1992,7 +1995,11 @@
       Sound.ui();
     });
 
-    encounterBody.querySelectorAll('.enc-opt-btn').forEach((btn) => {
+    function renderAnimeQuiz() {
+      const optsEl = encounterBody.querySelector('#anime-quiz-opts');
+      optsEl.innerHTML = animeQuiz.options.map((opt, idx) =>
+        `<button type="button" class="enc-opt-btn" data-idx="${idx}">${quizTextHtml(opt)}</button>`).join('');
+      optsEl.querySelectorAll('.enc-opt-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (answered) return;
         const idx = Number(btn.dataset.idx);
@@ -2003,7 +2010,8 @@
         // lapsed/activated a word the quiz never tested, while a
         // correct answer only logged. Signal only a vocab entry the
         // question/answer actually names; otherwise no signal.
-        if (Study.recordQuizOutcome && Study.pickQuizSignalWord) {
+        if (!animeOutcomeRecorded && Study.recordQuizOutcome && Study.pickQuizSignalWord) {
+          animeOutcomeRecorded = true;
           const entries = (quote.vocabulary || []).map((v) => ({
             word: v.word, reading: v.reading, meaning: v.meaning, senseKey: v.senseKey,
             exampleJa: quote.quoteJa, exampleKo: quote.quoteKo,
@@ -2050,10 +2058,22 @@
             b.disabled = true;
             if (Number(b.dataset.idx) === animeQuiz.answerIndex) b.classList.add('correct');
           });
-          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${explanationHtml(`${quote.quiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div>`;
+          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${explanationHtml(`${quote.quiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div><button type="button" id="btn-anime-retry" class="tool-pill-btn">다시 도전</button>`;
+          const retryBtn = resEl.querySelector('#btn-anime-retry');
+          if (retryBtn) retryBtn.addEventListener('click', () => {
+            answered = false;
+            animeQuiz = Study.shuffledOptions
+              ? Study.shuffledOptions(quote.quiz.options, quote.quiz.correctIndex)
+              : { options: quote.quiz.options, answerIndex: quote.quiz.correctIndex };
+            resEl.innerHTML = '';
+            renderAnimeQuiz();
+            Sound.ui();
+          });
         }
       });
-    });
+      });
+    }
+    renderAnimeQuiz();
 
     focusEncounterDialog();
     Sound.playVoice(quote.audio, quote.quoteJa, null, 0);

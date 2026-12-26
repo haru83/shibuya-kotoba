@@ -11974,6 +11974,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 600 diary quiz retry guard checked');
 }
 
+// Cycle 601: anime quiz wrong answer must offer in-modal retry,
+// FSRS outcome only on the first attempt.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const seg = ui.slice(ui.indexOf('function openAnimeModal('), ui.indexOf('function openDiaryModal('));
+  if (!seg.includes('id="btn-anime-retry"')) fatal.push('study-ui.js: cycle 601 anime retry missing');
+  if (!seg.includes('function renderAnimeQuiz()')) fatal.push('study-ui.js: cycle 601 anime re-render missing');
+  if (!seg.includes('!animeOutcomeRecorded')) fatal.push('study-ui.js: cycle 601 anime outcome-once missing');
+  console.log('cycle 601 anime quiz retry guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
