@@ -2238,8 +2238,21 @@
     }
   }
 
+  // Cycle 570: closing the shrine dialog stops its TTS (ema wish
+  // examples / waka readings kept playing over the world).
+  function bindShrineCloseVoiceStop(dialog) {
+    if (!dialog || dialog.dataset.voiceStopBound) return;
+    dialog.dataset.voiceStopBound = '1';
+    dialog.addEventListener('close', () => {
+      if (window.KotobaSound && window.KotobaSound.stopVoice) {
+        window.KotobaSound.stopVoice();
+      }
+    });
+  }
+
   function openEmaModal() {
     const dialog = document.getElementById('shrine-dialog');
+    bindShrineCloseVoiceStop(dialog);
     const titleEl = document.getElementById('shrine-dialog-title');
     const body = document.getElementById('shrine-dialog-body');
     if (!dialog || !body) return;
@@ -2639,6 +2652,7 @@
 
   function openOmikujiModal() {
     const dialog = document.getElementById('shrine-dialog');
+    bindShrineCloseVoiceStop(dialog);
     const titleEl = document.getElementById('shrine-dialog-title');
     const body = document.getElementById('shrine-dialog-body');
     if (!dialog || !body) return;

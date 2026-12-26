@@ -11720,6 +11720,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 569 modal-close vfx flush checked');
 }
 
+// Cycle 570: story dialog close settles outro/ending after() and
+// stops TTS; intro still abandons; shrine close stops TTS.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const harajuku = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  if (!ui.includes('function storyCloseDecision(flags)')) fatal.push('study-ui.js: cycle 570 story close decision missing');
+  if (!ui.includes("doneLabel: '보상 확인', finishOnClose: true, onDone: after")) fatal.push('study-ui.js: cycle 570 outro finish-on-close missing');
+  if (!ui.includes('settleActiveStoryOnClose();')) fatal.push('study-ui.js: cycle 570 rpg close settle missing');
+  if (!harajuku.includes('function bindShrineCloseVoiceStop(dialog)')) fatal.push('harajuku-system.js: cycle 570 shrine close voice stop missing');
+  console.log('cycle 570 story close settle checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

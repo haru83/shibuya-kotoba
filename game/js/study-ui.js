@@ -514,6 +514,11 @@
   }
   if (rpgDialog) {
     rpgDialog.addEventListener('close', () => {
+      // Cycle 570: closing the RPG/shop/story dialog stops its TTS
+      // (encounter/level-test/phone/dialogue already did), and a
+      // story scene abandoned mid-way settles per storyCloseDecision.
+      if (Sound && Sound.stopVoice) Sound.stopVoice();
+      settleActiveStoryOnClose();
       if (Study && Study.closeShopSession) Study.closeShopSession();
     });
   }
@@ -5171,6 +5176,23 @@
     }
   }
 
+  /*STORY-CLOSE-CORE-START*/
+  // Cycle 570: closing the dialog mid-scene. Intro scenes abandon
+  // safely (accept has not happened yet), but outro/ending scenes
+  // run AFTER completeQuest already paid the reward, so closing
+  // must still run the after() feedback/marker refresh exactly once.
+  function storyCloseDecision(flags) {
+    const f = flags || {};
+    if (f.finished) return 'none';
+    return f.finishOnClose ? 'finish' : 'abandon';
+  }
+  /*STORY-CLOSE-CORE-END*/
+  let activeStorySettle = null;
+  function settleActiveStoryOnClose() {
+    const settle = activeStorySettle;
+    activeStorySettle = null;
+    if (settle) settle();
+  }
   function playStoryScene(opts) {
     const lines = (opts && opts.lines) || [];
     const choice = (opts && opts.choice) || null;
@@ -5179,8 +5201,17 @@
     function finish() {
       if (finished) return;
       finished = true;
+      if (activeStorySettle === settleOnClose) activeStorySettle = null;
       if (opts.onDone) opts.onDone();
     }
+    function settleOnClose() {
+      const decision = storyCloseDecision({
+        finished, finishOnClose: !!(opts && opts.finishOnClose)
+      });
+      if (decision === 'finish') finish();
+      else finished = true;
+    }
+    activeStorySettle = settleOnClose;
     function choose(tone, opt) {
       if (finished) return;
       if (opts.onChoice) opts.onChoice(tone, opt);
@@ -5264,6 +5295,15 @@
     };
   }
   function renderEndingStats(onDone) {
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      if (activeStorySettle === settle) activeStorySettle = null;
+      if (onDone) onDone();
+    };
+    // Cycle 570: closing on the stats card still runs after().
+    activeStorySettle = settle;
     const s = endingStats();
     rpgDialogBody.innerHTML = `
       <div class="story-scene ending-scene" role="group" aria-label="엔딩 기록">
@@ -5298,7 +5338,10 @@
       }
     });
     const contBtn = rpgDialogBody.querySelector('#ending-continue');
-    if (contBtn) contBtn.addEventListener('click', () => { Sound.ui(); if (onDone) onDone(); });
+    if (contBtn) contBtn.addEventListener('click', () => { Sound.ui(); settle(); });
+    // Reached via closing the ending lines: the close event already
+    // fired, so settle now instead of waiting for a second close.
+    if (rpgDialog && !rpgDialog.open) settle();
   }
   function playEndingScene(quest, tone, onDone) {
     const ending = quest && quest.story && quest.story.ending;
@@ -5307,6 +5350,7 @@
       title: quest ? quest.title : '엔딩',
       lines,
       doneLabel: '기록 보기',
+      finishOnClose: true,
       onDone: () => renderEndingStats(onDone)
     });
   }
@@ -6792,7 +6836,7 @@
         else if (q && q.story && q.story.outro) {
           playStoryScene({ title: q.title,
             lines: q.story.outro[res.storyTone] || q.story.outro.plain || [],
-            doneLabel: '보상 확인', onDone: after });
+            doneLabel: '보상 확인', finishOnClose: true, onDone: after });
         } else after();
       });
     });
