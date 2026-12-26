@@ -111,6 +111,12 @@
   const LEVEL_TEST_DECAY_REWARD_PER_DAY = 5;
   const ARENA_DECAY_REWARD_PER_DAY = 8;
   const BOSS_DECAY_REWARD_PER_DAY = 2;
+  // Cycle 623: the poodle lucky-star special paid bonus yen
+  // (48, or 72 at bond Lv.4+) on every special hit with no daily
+  // cap and no floor farmMult -- a tanky target on an exhausted
+  // floor minted yen forever. Bounded hits per day like the
+  // other reward tiers; damage/stun never change.
+  const PET_LUCKY_YEN_HITS_PER_DAY = 20;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -2490,10 +2496,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, levelTestDecay: 0, diary: 0, diaryDecay: 0, parryDecay: 0, lessonDecay: 0, sign: 0, signDecay: 0, purge: 0, purgeDecay: 0, boss: 0, bossDecay: 0, chant: 0, chantDecay: 0, arena: 0, arenaDecay: 0, parry: 0, codexQuiz: 0 };
+    const out = { dateStr: '', levelTest: 0, levelTestDecay: 0, diary: 0, diaryDecay: 0, parryDecay: 0, lessonDecay: 0, sign: 0, signDecay: 0, purge: 0, purgeDecay: 0, boss: 0, bossDecay: 0, chant: 0, chantDecay: 0, arena: 0, arenaDecay: 0, parry: 0, codexQuiz: 0, petLucky: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'levelTestDecay', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'signDecay', 'purge', 'purgeDecay', 'boss', 'bossDecay', 'chant', 'chantDecay', 'arena', 'arenaDecay', 'parry', 'codexQuiz']) {
+    for (const k of ['levelTest', 'levelTestDecay', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'signDecay', 'purge', 'purgeDecay', 'boss', 'bossDecay', 'chant', 'chantDecay', 'arena', 'arenaDecay', 'parry', 'codexQuiz', 'petLucky']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -8475,6 +8481,16 @@
     }
     return { tier: 'none', reward: { xp: 0 } };
   }
+  // Cycle 623: poodle lucky-yen payoff decision. Pays the skill
+  // bonus while today's hit slots remain, then nothing.
+  function claimPetLuckyYen(bonusYen) {
+    const bonus = Math.max(0, Math.floor(Number(bonusYen) || 0));
+    if (!bonus) return { tier: 'none', yen: 0, left: Math.max(0, PET_LUCKY_YEN_HITS_PER_DAY - rewardSlotCount('petLucky')) };
+    if (claimRewardSlot('petLucky', PET_LUCKY_YEN_HITS_PER_DAY)) {
+      return { tier: 'full', yen: bonus, left: Math.max(0, PET_LUCKY_YEN_HITS_PER_DAY - rewardSlotCount('petLucky')) };
+    }
+    return { tier: 'none', yen: 0, left: 0 };
+  }
   // Cycle 31: today's claimed count for a kind, without claiming.
   // Lets the dungeon final boss snapshot "repeat day" at entry so parry
   // rewards decay together with the victory reward.
@@ -9898,6 +9914,8 @@
     claimParryReward,
     claimLessonRepeatReward,
     claimDecayedReward,
+    claimPetLuckyYen,
+    PET_LUCKY_YEN_HITS_PER_DAY,
     LESSON_DECAY_REWARD_PER_DAY,
     SIGN_DECAY_REWARD_PER_DAY,
     CHANT_DECAY_REWARD_PER_DAY,

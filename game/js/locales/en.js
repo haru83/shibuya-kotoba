@@ -22339,4 +22339,5 @@ window.KotobaLocales.en = {
 "방 정리 완료! (오늘 이 층 보상은 다 받았어요)": "Room cleared! (today's rewards for this floor are all claimed)",
 "언령 제단 축복! HP 회복 (오늘 이 층 보상은 다 받았어요)": "Kotodama shrine blessing! HP restored (today's rewards for this floor are all claimed)",
 "봉인 +35 · 보스 첫 격파 +60 (재격파 +24) · 미궁 상자 퀴즈 +25 (같은 층 재방문 감쇠)": "Seal +35 · First boss defeat +60 (repeat +24) · Dungeon chest quiz +25 (decays on same-floor revisits)",
+" · 럭키 ¥ 하루 20회": " · Lucky ¥ 20 times a day",
 };

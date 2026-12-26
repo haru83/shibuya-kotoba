@@ -12297,9 +12297,16 @@
           healPlayer(skill.healHp, 10);
         }
         if (skill.bonusYen > 0 && isSpecial && Study) {
-          Study.profile.yen += skill.bonusYen;
-          Study.saveProfile();
-          spawnFloatingText(new THREE.Vector3(petPos.x, 1.8, petPos.z), `+¥${skill.bonusYen}`, 'crit');
+          // Cycle 623: lucky yen is capped per day (claimPetLuckyYen);
+          // past the cap the hit still lands, it just mints nothing.
+          const lucky = Study.claimPetLuckyYen
+            ? Study.claimPetLuckyYen(skill.bonusYen)
+            : { yen: skill.bonusYen };
+          if (lucky.yen > 0) {
+            Study.profile.yen += lucky.yen;
+            Study.saveProfile();
+            spawnFloatingText(new THREE.Vector3(petPos.x, 1.8, petPos.z), `+¥${lucky.yen}`, 'crit');
+          }
         }
 
         // Cycle 330: pet hit/kill still registers mob/wisp words silently
