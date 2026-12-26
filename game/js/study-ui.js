@@ -3,6 +3,17 @@
   const Sound = window.KotobaSound;
   const ico = (name, cls) => (window.KotobaIcon ? window.KotobaIcon(name, cls) : '');
 
+  // Cycle 602: prevMode is only the live zone while a phone/dialogue
+  // overlay is open. After closing it stays stale, so a bag opened
+  // directly on the surface must not inherit "dungeon" from it —
+  // the return charm was consumable (and teleported) outside.
+  function liveInDungeon(live) {
+    if (!live || !live.dungeonId) return false;
+    if (live.mode === 'dungeon') return true;
+    return (live.mode === 'phone' || live.mode === 'dialogue')
+      && live.prevMode === 'dungeon';
+  }
+
   // Word-pronunciation buttons must speak the word only (its kana
   // reading when present), never the example sentence. Example
   // listening is a separate, explicitly labelled action.
@@ -5752,8 +5763,7 @@
           const forgeUse = uses.find((u) => u.kind === 'weapon' || u.kind === 'recipe');
           const liveState = window.KotobaGame && window.KotobaGame.getState
             ? window.KotobaGame.getState() : null;
-          const inDungeonNow = !!(liveState && liveState.dungeonId
-            && (liveState.mode === 'dungeon' || liveState.prevMode === 'dungeon'));
+          const inDungeonNow = liveInDungeon(liveState);
           const useCheck = it.category === 'consumable'
             ? (Rpg.canUseConsumable ? Rpg.canUseConsumable(it.id, curHp, maxHp, { inDungeon: inDungeonNow, sp: liveState ? liveState.sp : null, maxSp: liveState ? liveState.maxSp : null }) : { ok: it.count > 0 })
             : null;
@@ -6538,8 +6548,7 @@
       rpgDialogBody.querySelectorAll('.btn-item-use').forEach((b) => {
         b.addEventListener('click', () => {
           const live = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
-          const inDungeon = !!(live && live.dungeonId
-            && (live.mode === 'dungeon' || live.prevMode === 'dungeon'));
+          const inDungeon = liveInDungeon(live);
           const res = Rpg.useConsumable(b.dataset.iid, live
             ? { hp: live.hp, maxHp: live.maxHp, sp: live.sp, maxSp: live.maxSp, inDungeon } : undefined);
           if (res.ok) {
