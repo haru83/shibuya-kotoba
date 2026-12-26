@@ -822,7 +822,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   // Every mode-boundary function clears combat-quiz state (either directly
   // or via the Phase 0 centralized enterZone transitioner).
   const enterZoneStart = game.indexOf('function enterZone(');
-  const enterZoneBody = enterZoneStart >= 0 ? game.slice(enterZoneStart, enterZoneStart + 900) : '';
+  const enterZoneBody = enterZoneStart >= 0 ? game.slice(enterZoneStart, enterZoneStart + 1400) : ''; // cycle 733 intent capture widened the head
   if (!enterZoneBody.includes('clearCombatQuizState()')) {
     fatal.push('game.js: enterZone must clear combat-quiz state at the mode boundary');
   }
@@ -14359,6 +14359,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!registry.includes('showExitBtn: o.showExitBtn !== undefined'))
     fatal.push('zone-registry.js: cycle 732 showExitBtn override missing');
   console.log('cycle 732 dungeon HUD exit deep-floor guard checked');
+}
+
+// Cycle 733: enterZone's lazy retry must carry and revalidate an
+// intent token (mode/position/generation) across both loader
+// stages; the old bare retry teleported stale intents.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function zoneIntentDecision(intent, now)',
+    'seq: ++zoneIntentSeq, mode: state.mode',
+    'if (o._zoneIntent && zoneIntentStale(zoneIntent, id)) return false;',
+    '_zoneIntent: { ...zoneIntent, delayed: true }',
+    'if (zoneIntent.delayed && zoneIntentStale(zoneIntent, id)) return;'
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 733 guard missing: ${token}`);
+  }
+  if (game.includes('lazyGateZone(def, () => enterZone(id, o))'))
+    fatal.push('game.js: cycle 733 unguarded enterZone lazy retry remains');
+  console.log('cycle 733 zone entry lazy intent guard checked');
 }
 
 if (warn.length) {

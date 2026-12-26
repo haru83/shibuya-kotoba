@@ -9792,6 +9792,41 @@
       retry(...args);
     };
   }
+  // Cycle 733: enterZone's own lazy retry was the one retry not
+  // revalidated (628/631/645 guarded the callers that queue it, but
+  // the zone module / rpg stage inside enterZone could still take
+  // seconds). Walking away, entering another zone, or dying in
+  // that window still teleported the player into the queued zone
+  // (death modal left over the new zone, death context pointing
+  // at the old one). Capture an intent token at the first call --
+  // mode, position, and a generation that every newer enterZone
+  // supersedes -- thread it through both loader stages without
+  // recapturing, and revalidate on each retry re-entry.
+  /*ZONE-INTENT-CORE-START*/
+  function zoneIntentDecision(intent, now) {
+    if (!intent) return 'proceed';
+    if (now.dead || now.mode === 'title') return 'cancel';
+    if (intent.seq !== now.seq) return 'cancel';
+    if (now.mode !== intent.mode) return 'cancel';
+    if (Math.hypot(now.x - intent.x, now.z - intent.z) > 14) return 'moved';
+    return 'proceed';
+  }
+  /*ZONE-INTENT-CORE-END*/
+  let zoneIntentSeq = 0;
+  function zoneIntentStale(intent, id) {
+    const decision = zoneIntentDecision(intent, {
+      dead: state.dead, mode: state.mode,
+      x: state.player.x, z: state.player.z, seq: zoneIntentSeq
+    });
+    if (decision === 'moved') showToast('이동해서 취소됐어요. 다시 눌러 주세요.');
+    if (decision !== 'proceed' && pendingSessionRestore
+        && pendingSessionRestore.zone === id) {
+      // A cancelled session-restore entry must not leave the old
+      // position queued for the next manual entry to that zone.
+      pendingSessionRestore = null;
+    }
+    return decision !== 'proceed';
+  }
   function withUI(fn) {
     if (window.KotobaUI) { fn(window.KotobaUI); return; }
     if (window.KotobaLazy) window.KotobaLazy.load('study-ui').then(fn).catch(() => showToast('로딩에 실패했어요. 다시 시도해 주세요.'));
@@ -10066,10 +10101,23 @@
     const def = getZoneDef(id);
     if (!def || !def.playable || !Zones) return false;
     const o = opts || {};
-    if (!o.skipLoader && lazyGateZone(def, () => enterZone(id, o))) return false;
+    // Cycle 733: first call captures the intent; a loader retry
+    // carries it in opts and must still match before proceeding
+    // (and before queueing the second loader stage).
+    const zoneIntent = o._zoneIntent || {
+      seq: ++zoneIntentSeq, mode: state.mode,
+      x: state.player.x, z: state.player.z
+    };
+    if (o._zoneIntent && zoneIntentStale(zoneIntent, id)) return false;
+    if (!o.skipLoader && lazyGateZone(def, () => enterZone(id, {
+      ...o, _zoneIntent: { ...zoneIntent, delayed: true }
+    }))) return false;
     if (o.onBeforeFade) o.onBeforeFade(def);
 
     const runTransition = () => {
+      // Cycle 733: a delayed intent also revalidates after the
+      // door-fade window, not only at loader-retry re-entry.
+      if (zoneIntent.delayed && zoneIntentStale(zoneIntent, id)) return;
       const basePlan = Zones.resolveZoneTransition(id, {
         ...o,
         controlsCamDist: controlsSettings.camDist
