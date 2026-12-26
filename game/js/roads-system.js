@@ -86,6 +86,40 @@
     road_sapporo_snow: Object.freeze({ halfX: 48, halfZ: 68, minX: -16, maxX: 16, minZ: -56, maxZ: 56 })
   });
 
+  // Cycle 583: quest-pill next-hop gates. On a road the pill only
+  // named the destination town ("교토에서 진행") with no direction,
+  // even though each road is up to 112m with 2-5 exits. Coordinates
+  // mirror the registerPortal pads below (test-asserted).
+  const QUEST_GATES = Object.freeze({
+    road_asakusa: Object.freeze({
+      asakusa: Object.freeze({ x: 0, z: -50.5, label: '아사쿠사 관문', next: 'asakusa' }),
+      fallback: Object.freeze({ x: 0, z: 50.5, label: '요요기 숲길 관문', next: 'outskirts' })
+    }),
+    road_kaido: Object.freeze({
+      kyoto: Object.freeze({ x: 0, z: -50.5, label: '교토 관문', next: 'kyoto' }),
+      osaka: Object.freeze({ x: -49.5, z: 0, label: '오사카 관문', next: 'osaka' }),
+      okinawa: Object.freeze({ x: -43.5, z: 34, label: '오키나와 항구 관문', next: 'road_okinawa_port' }),
+      sapporo: Object.freeze({ x: 43.5, z: -18, label: '삿포로 설원길 관문', next: 'road_sapporo_snow' }),
+      fallback: Object.freeze({ x: 0, z: 50.5, label: '요요기 숲길 관문', next: 'outskirts' })
+    }),
+    road_okinawa_port: Object.freeze({
+      okinawa: Object.freeze({ x: 0, z: -43.2, label: '오키나와행 배', next: 'okinawa' }),
+      osaka: Object.freeze({ x: -10, z: 47.5, label: '오사카 관문', next: 'osaka' }),
+      fallback: Object.freeze({ x: 10, z: 47.5, label: '옛 가도 관문', next: 'road_kaido' })
+    }),
+    road_sapporo_snow: Object.freeze({
+      sapporo: Object.freeze({ x: 0, z: -50.5, label: '삿포로 관문', next: 'sapporo' }),
+      fallback: Object.freeze({ x: 0, z: 50.5, label: '옛 가도 관문', next: 'road_kaido' })
+    })
+  });
+  // destTown: village id, 'harajuku', or 'world' (Shibuya quest).
+  function getQuestGate(roadId, destTown) {
+    const gates = QUEST_GATES[roadId];
+    if (!gates) return null;
+    const gate = gates[destTown] || gates.fallback;
+    return gate ? { x: gate.x, z: gate.z, label: gate.label, next: gate.next } : null;
+  }
+
   function isZoneUnlockedInStudy(zoneId, study) {
     const S = study || (typeof window !== 'undefined' && window.KotobaStudy) || null;
     if (!S) return false;
@@ -2592,6 +2626,7 @@
     ROAD_CONNECTIONS,
     ROAD_BOUNDS,
     evaluateUnlockGate,
+    getQuestGate,
     spawnFor,
     enter,
     clear,

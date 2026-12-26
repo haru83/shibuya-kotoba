@@ -2539,6 +2539,19 @@
           name: tracked.ready ? `시부야 복귀 게이트 · ${tracked.giverName || '의뢰인'}에게 보고` : '시부야 복귀 게이트' };
       }
     }
+    if (!dest && !guideText && state.mode.startsWith('road_')) {
+      // Cycle 583: on a road, point at the next-hop gate toward the
+      // quest town (or Shibuya) instead of only naming the town.
+      const roads = window.ShibuyaRoads;
+      const gate = roads && roads.getQuestGate
+        ? roads.getQuestGate(state.mode, tracked.town || 'world') : null;
+      if (gate) {
+        const townKo = tracked.town ? (TOWN_KO[tracked.town] || tracked.town) : '시부야';
+        dest = { x: gate.x, z: gate.z, name: tracked.ready
+          ? `${gate.label} · ${tracked.giverName || '의뢰인'}에게 보고`
+          : (gate.next === tracked.town ? gate.label : `${gate.label} · ${townKo} 방면`) };
+      }
+    }
     if (!dest && !guideText && tracked.town) {
       const townKo = TOWN_KO[tracked.town] || tracked.town;
       if (state.mode === tracked.town) {
