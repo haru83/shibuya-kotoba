@@ -22,7 +22,7 @@ assert.ok(ui.includes('guideToQuest(btn.dataset.readyQid)'), 'tap guides');
 assert.ok(ui.includes('function guideToQuest'), 'shared guidance helper');
 // Quest board reuses the same guidance (no drift).
 assert.ok(ui.includes('guideToQuest(b.dataset.qid)'), 'board reuses helper');
-assert.equal((ui.match(/townKo.*에게 가서 보고하세요/g) || []).length, 1, 'single town-report toast');
+assert.ok(ui.includes('이 마을의 ${q.giverName'), 'town-report toast here wording'); // cycle 562
 assert.ok(css.includes('.home-ready-row'), 'row css');
 assert.ok(en.includes('tap for guidance'), 'en translation');
 console.log('test-note-badge-ready-row: PASS');

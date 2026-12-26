@@ -2404,10 +2404,17 @@
     if (q.town) {
       const townKo = { harajuku: '하라주쿠', asakusa: '아사쿠사', kyoto: '교토', osaka: '오사카', okinawa: '오키나와', sapporo: '삿포로' }[q.town] || q.town;
       const activeQ = Rpg.getActiveQuests().find((x) => x.id === q.id);
+      // Cycle 562: say whether the giver is in the town the player
+      // is standing in or across the map; guidance itself never
+      // moves the player (see gpsGuidanceBlocked in game.js).
+      const mode = window.KotobaGame.getState ? window.KotobaGame.getState().mode : null;
+      const here = mode === q.town;
       toast(activeQ && activeQ.ready
-        ? `${townKo} ${q.giverName || '의뢰인'}에게 가서 보고하세요`
+        ? here ? `이 마을의 ${q.giverName || '의뢰인'}에게 가서 보고하세요`
+          : `${townKo}로 가서 ${q.giverName || '의뢰인'}에게 보고하세요`
         : activeQ ? `추적 시작: ${q.hintKo || q.descKo}`
-        : `${townKo} ${q.giverName || '의뢰인'}에게 말을 걸면 부탁을 받을 수 있어요`);
+        : here ? `이 마을의 ${q.giverName || '의뢰인'}에게 말을 걸면 부탁을 받을 수 있어요`
+          : `${townKo}로 가서 ${q.giverName || '의뢰인'}에게 말을 걸면 부탁을 받을 수 있어요`);
       return;
     }
     const isActive = Rpg.getActiveQuests().some((x) => x.id === q.id && !x.ready);

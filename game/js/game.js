@@ -14775,9 +14775,20 @@
       if (startTalk) interactWithNpc(npc);
       else showToast(`${npc.zone} — ${npc.name} 앞으로 이동!`);
     },
+    // Cycle 562: guidance never moves the player. GPS pins live in
+    // Shibuya coordinates, so from a village/dungeon/interior the
+    // old code called returnToWorld() and teleported the player
+    // out (even from a deep dungeon floor) just for tapping
+    // "guide me". Now it only names the destination; the pin can
+    // be set once the player is back on Shibuya streets.
+    gpsGuidanceBlocked: (name) => {
+      if (state.mode === 'world') return false;
+      showToast(`시부야 거리로 돌아가면 GPS 안내를 시작할 수 있어요: ${name}`, 4600);
+      return true;
+    },
     setGpsTarget: (npc) => {
       if (!npc || !window.ShibuyaNpcs) return;
-      if (state.mode !== 'world') returnToWorld();
+      if (window.KotobaGame.gpsGuidanceBlocked(npc.name)) return;
       if (npc.shopId && Study && Study.db && Study.db.shops) {
         const shop = Study.db.shops.find((s) => s.id === npc.shopId);
         if (shop) {
@@ -14794,7 +14805,7 @@
     },
     setGpsShop: (shop) => {
       if (!shop || !window.ShibuyaNpcs) return;
-      if (state.mode !== 'world') returnToWorld();
+      if (window.KotobaGame.gpsGuidanceBlocked(`${shop.nameKo} 입구`)) return;
       window.ShibuyaNpcs.setWaypoint({
         id: shop.id, x: shop.doorX, z: shop.doorZ,
         name: `${shop.nameKo} 입구`, zone: shop.zone, icon: shop.icon
@@ -14803,7 +14814,7 @@
     },
     setGpsGate: (zone) => {
       if (!window.ShibuyaNpcs) return;
-      if (state.mode !== 'world') returnToWorld();
+      if (window.KotobaGame.gpsGuidanceBlocked(zone === 'dungeon' ? '요요기 숲길 → 지하 미궁' : '요요기 숲길 출구')) return;
       const g = specialWorldSpots.find((sp) => sp.id === 'gate_outskirts');
       if (!g) return;
       window.ShibuyaNpcs.setWaypoint({
@@ -14829,7 +14840,7 @@
           ? '오늘 방문 완료 · 내일 재방문 보상'
           : '미수집 · 첫 방문 단어 등록';
       if (spot.zone === 'outskirts') {
-        if (state.mode !== 'world') returnToWorld();
+        if (window.KotobaGame.gpsGuidanceBlocked(`${spot.nameJa} 명소 도장`)) return false;
         const g = specialWorldSpots.find((sp) => sp.id === 'gate_outskirts');
         if (!g) return false;
         window.ShibuyaNpcs.setWaypoint({
@@ -14839,7 +14850,7 @@
         showToast(`GPS 설정: 요요기 숲길 출구 → ${spot.nameJa} (${spot.nameKo}) · ${statusText}`, 4600);
         return true;
       }
-      if (state.mode !== 'world') returnToWorld();
+      if (window.KotobaGame.gpsGuidanceBlocked(`${spot.nameJa} 명소 도장`)) return false;
       window.ShibuyaNpcs.setWaypoint({
         id: 'stamp_' + spot.id, x: spot.x, z: spot.z,
         name: `${spot.nameJa} 명소 도장`, zone: '명소 도장'
