@@ -8031,6 +8031,15 @@
     Sound.ui();
   }
   function openDialogue(item, dataReady) {
+    // Cycle 631: both async re-entries below (deferred dataset, lazy
+    // study-ui) revalidate via lazyRetryStillHere -- walking away,
+    // changing zone, opening another surface, or dying while loading
+    // used to pop the dialogue remotely / over the death modal. The
+    // same guard now wraps the game.js withUI/ensureRpgThen openers
+    // (NPC, vending, shop board/display/counter, quest, hub, map,
+    // elevator, street/stamp/portal interact) that cycle 630's
+    // study-ui intent capture could not cover, because when study-ui
+    // itself is the lazy module the intent was captured after load.
     // Keigo/anime/grammar/idioms are deferred datasets (cycle 7): make
     // sure the one this dialogue needs is in before looking anything up.
     if (!dataReady && Study && Study.ensureData && item) {
@@ -8039,12 +8048,12 @@
         : item.dynamicSign ? ['grammar', 'idioms'] : null;
       if (need && !(Array.isArray(need) ? need : [need]).every((n) => Study.isDataLoaded(n))) {
         showToast('회화 자료를 불러오는 중…');
-        Study.ensureData(need).then(() => openDialogue(item, true));
+        Study.ensureData(need).then(lazyRetryStillHere(() => openDialogue(item, true)));
         return;
       }
     }
     if (item && (item.venue || item.kind === 'anime_npc') && Study && Study.db.loaded && !window.KotobaUI) {
-      withUI(() => openDialogue(item, true));
+      withUI(lazyRetryStillHere(() => openDialogue(item, true)));
       return;
     }
     if (item && item.venue && Study && Study.db.loaded && window.KotobaUI && window.KotobaUI.openKeigoModal) {
@@ -9450,14 +9459,16 @@
   // time and only run the retry if the player is still there.
   function lazyRetryStillHere(retry) {
     const mode0 = state.mode, x0 = state.player.x, z0 = state.player.z;
-    return () => {
+    // Cycle 631: forward args -- withUI passes the loaded UI module
+    // to its callback, and dropping it crashed the wrapped openers.
+    return (...args) => {
       if (state.dead || state.mode === 'title') return;
       if (state.mode !== mode0) return;
       if (Math.hypot(state.player.x - x0, state.player.z - z0) > 14) {
         showToast('이동해서 취소됐어요. 다시 눌러 주세요.');
         return;
       }
-      retry();
+      retry(...args);
     };
   }
   function withUI(fn) {
@@ -10198,10 +10209,10 @@
     const fromInside = Boolean(opts && opts.fromInside);
     const dungeonId = (opts && opts.dungeonId) || (fromInside ? state.dungeonId : 'shibuya') || 'shibuya';
     const currentFloor = fromInside ? (Number(opts && opts.currentFloor) || state.dungeonFloor || 1) : null;
-    if (ensureRpgThen(() => openDungeonElevatorModal(opts), true)) return;
+    if (ensureRpgThen(lazyRetryStillHere(() => openDungeonElevatorModal(opts)), true)) return;
     if (dungeonId !== 'shibuya' && !window.ShibuyaDungeon) {
       const dZone = getZoneDef('dungeon');
-      if (dZone && lazyGateZone(dZone, () => openDungeonElevatorModal(opts))) return;
+      if (dZone && lazyGateZone(dZone, lazyRetryStillHere(() => openDungeonElevatorModal(opts)))) return;
     }
     const dialog = document.getElementById('elevator-dialog');
     const body = document.getElementById('elevator-dialog-body');
@@ -11296,7 +11307,7 @@
 
   function interactWithNpc(npc) {
     if (!npc || !Study || !Study.db.loaded) return;
-    if (!window.KotobaUI) { withUI(() => interactWithNpc(npc)); return; }
+    if (!window.KotobaUI) { withUI(lazyRetryStillHere(() => interactWithNpc(npc))); return; }
     Sound.ui();
     const cameFromInterior = state.mode === 'interior';
     const returnMode = state.mode;
@@ -11638,12 +11649,12 @@
       return;
     }
     if (it.kind === 'street_prop' && it.prop) {
-      if (ensureRpgThen(() => triggerInteract(it))) return;
+      if (ensureRpgThen(lazyRetryStillHere(() => triggerInteract(it)))) return;
       const prop = it.prop;
       const Rpg = window.KotobaRpg;
       if (prop.kind === 'vending') {
         Sound.ui();
-        withUI((ui) => ui.openVendingModal());
+        withUI(lazyRetryStillHere((ui) => ui.openVendingModal()));
       } else if (prop.kind === 'postbox') {
         const res = Rpg && Rpg.openPostboxLetter ? Rpg.openPostboxLetter() : null;
         if (res && !res.alreadyToday) spawnPostboxLetterVfx(res.letter, prop);
@@ -11713,16 +11724,16 @@
       }
       spawnFloatingText(new THREE.Vector3(prop.x, 2.0, prop.z), prop.kind === 'board' ? '読む' : '見る', 'break');
       if (prop.kind === 'board') {
-        withUI((ui) => { if (ui.openShopBoardModal) ui.openShopBoardModal(shop); });
+        withUI(lazyRetryStillHere((ui) => { if (ui.openShopBoardModal) ui.openShopBoardModal(shop); }));
       } else if (prop.kind === 'display') {
         const night = currentTimeMode === 'night';
-        withUI((ui) => { if (ui.openShopDisplayModal) ui.openShopDisplayModal(shop, { night }); });
+        withUI(lazyRetryStillHere((ui) => { if (ui.openShopDisplayModal) ui.openShopDisplayModal(shop, { night }); }));
       }
       updateHudBars();
       return;
     }
     if (it.kind === 'stamp_spot' && it.spot) {
-      if (ensureRpgThen(() => triggerInteract(it))) return;
+      if (ensureRpgThen(lazyRetryStillHere(() => triggerInteract(it)))) return;
       const spot = it.spot;
       const Rpg = window.KotobaRpg;
       const res = Rpg && Rpg.collectStamp ? Rpg.collectStamp(spot) : null;
@@ -11754,7 +11765,7 @@
     if (it.shopId && it.kind !== 'village_shop_owner' && questTalkFor(it)) {
       Sound.ui();
       const shop = state.activeShop;
-      withUI((ui) => { if (ui.openNpcQuestModal) ui.openNpcQuestModal(shop); });
+      withUI(lazyRetryStillHere((ui) => { if (ui.openNpcQuestModal) ui.openNpcQuestModal(shop); }));
       return;
     }
     if (it.kind === 'village_shop_owner') {
@@ -11763,7 +11774,7 @@
       Sound.ui();
       if (Sound.speakJP) Sound.speakJP('いらっしゃいませ。ゆっくり見てください。', null, 2);
       const shop = state.activeShop;
-      if (shop) withUI((ui) => { if (ui.openShopDisplayModal) ui.openShopDisplayModal(shop, { shopOnly: true }); });
+      if (shop) withUI(lazyRetryStillHere((ui) => { if (ui.openShopDisplayModal) ui.openShopDisplayModal(shop, { shopOnly: true }); }));
       return;
     }
     if (it.kind === 'shop_exit') {
@@ -12042,7 +12053,7 @@
         || String(target).startsWith('road_');
       if (target === 'dungeon') {
         const dId = it.portal.dungeonId || 'shibuya';
-        if (ensureRpgThen(() => triggerInteract(it), true)) return;
+        if (ensureRpgThen(lazyRetryStillHere(() => triggerInteract(it)), true)) return;
         const unlocked = window.KotobaRpg && window.KotobaRpg.getDungeonProgress
           ? window.KotobaRpg.getDungeonProgress(dId).unlockedElevators
           : (window.KotobaRpg && window.KotobaRpg.state ? window.KotobaRpg.state.unlockedElevators : [1]);
@@ -12093,7 +12104,7 @@
       return;
     }
     Sound.ui();
-    if (it.action === 'rpg_hub') withUI((ui) => ui.openRpgHubModal('quests'));
+    if (it.action === 'rpg_hub') withUI(lazyRetryStillHere((ui) => ui.openRpgHubModal('quests')));
     else if (it.action === 'outskirts') enterOutskirts();
     else if (it.action === 'asakusa_station') triggerAsakusaStation();
     else if (it.action === 'kyoto_station') triggerKyotoStation();
@@ -12434,6 +12445,10 @@
   }
 
   function triggerPetCommandAttack() {
+    // Cycle 631: same dead/title guard as triggerPetFeed -- a queued
+    // lazy retry (or HUD tap) must not fire the pet under the death
+    // modal or on the title screen.
+    if (state.dead || state.mode === 'title') return;
     closePetQuickMenu();
     if (ensurePetThen(triggerPetCommandAttack)) return;
     if (!window.ShibuyaPet) return;
@@ -12503,6 +12518,7 @@
   }
 
   function triggerPetStudyTalk() {
+    if (state.dead || state.mode === 'title') return; // cycle 631
     closePetQuickMenu();
     if (ensurePetThen(triggerPetStudyTalk)) return;
     if (!window.ShibuyaPet) return;
@@ -13886,7 +13902,7 @@
       e.stopPropagation();
       if (state.mode === 'world') {
         Sound.ui();
-        withUI((ui) => ui.openFullMapModal());
+        withUI(lazyRetryStillHere((ui) => ui.openFullMapModal()));
         return;
       }
       if (getActiveZoneMapOverview()) {

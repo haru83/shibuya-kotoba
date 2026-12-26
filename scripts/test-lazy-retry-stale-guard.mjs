@@ -92,9 +92,10 @@ for (const name of ['triggerAsakusaStation', 'triggerKyotoStation',
   const head = game.slice(i, i + 700);
   assert.ok(head.includes(guard), name + ' has dead/title guard near top');
 }
-// 5 goFast wraps + 5 re-trigger wraps + 5 withUI wraps + 1 definition.
+// 5 goFast wraps + 5 re-trigger wraps + 5 withUI wraps + 1 definition
+// (cycle 628) + 16 game.js UI-opener wraps/comments (cycle 631).
 const wraps = game.split('lazyRetryStillHere').length - 1;
-assert.equal(wraps, 16, 'all station/airport lazy retries wrapped, got ' + wraps);
+assert.equal(wraps, 32, 'all lazy retries wrapped, got ' + wraps);
 assert.ok(!/lazyGateZone\(\w+Def, goFast\)/.test(game),
   'no unwrapped goFast lazy retry remains');
 assert.ok(en.includes('"이동해서 취소됐어요. 다시 눌러 주세요."'),

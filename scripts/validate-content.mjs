@@ -12415,6 +12415,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 630 lazy dialog reopen guard checked');
 }
 
+// Cycle 631: game.js lazy UI openers (dialogue, NPC, vending, shop
+// board/display/counter, quest, hub, map, elevator, interact) wrap
+// their retries in lazyRetryStillHere, which forwards withUI's UI
+// arg; pet attack/study talk carry the dead/title guard.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'Study.ensureData(need).then(lazyRetryStillHere(() => openDialogue(item, true)))',
+    'withUI(lazyRetryStillHere(() => interactWithNpc(npc)))',
+    'withUI(lazyRetryStillHere((ui) => ui.openVendingModal()))',
+    'withUI(lazyRetryStillHere((ui) => ui.openFullMapModal()))',
+    'retry(...args)'
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 631 guard missing: ${token}`);
+  }
+  console.log('cycle 631 lazy UI opener guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
