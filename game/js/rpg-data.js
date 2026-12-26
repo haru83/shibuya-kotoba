@@ -725,7 +725,7 @@
       jpPrompt: '渋谷の街で2人のNPCと実戦会話(じっせんかいわ)を完了してください！',
       descKo: '시부야 마을의 아무 NPC와 경어/애니 회화 퀴즈를 2회 완료하세요.',
       hintKo: '시부야 상점 안의 NPC들에게 말을 걸고 퀴즈를 맞히면 자동 카운트됩니다!',
-      objectives: [{ kind: 'lesson', count: 2 }],
+      objectives: [{ kind: 'lesson', count: 2, town: 'shibuya' }],
       rewards: { xp: 55, yen: 1520, stamps: 3, items: { kotodama_stone: 1 } }
     },
     {
@@ -885,7 +885,7 @@
       jpPrompt: '沖縄(おきなわ)の街で2人のNPCと実戦会話(じっせんかいわ)を完了してください！',
       descKo: '오키나와 마을의 아무 NPC와 회화 퀴즈를 2회 완료하세요.',
       hintKo: '오키나와 상점 안팎 NPC들에게 말을 걸고 퀴즈를 맞히면 자동 카운트돼요!',
-      objectives: [{ kind: 'lesson', count: 2 }],
+      objectives: [{ kind: 'lesson', count: 2, town: 'okinawa' }],
       rewards: { xp: 70, yen: 1850, stamps: 3, items: { genki_drink: 1 } }
     },
     {

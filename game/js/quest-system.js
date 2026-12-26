@@ -2280,11 +2280,16 @@
   // completions -- the repeatable Okinawa quest became impossible
   // once first-completion lessons ran out. Dedupe by lesson key so
   // replaying the same NPC twice does not fill a 2-NPC quest.
-  function recordLessonCompleted(lessonKey) {
+  // Cycle 565: a conversation quest names its town ("Shibuya NPCs",
+  // "Okinawa NPCs"), so only an NPC conversation in that town counts.
+  // Lessons reopened from the note/codex and diary reading pass no
+  // town and never fill the objective.
+  function recordLessonCompleted(lessonKey, town) {
+    if (!town) return;
     let changed = false;
     for (const [qid, qState] of Object.entries(state.activeQuests)) {
       const def = getQuestDef(qid);
-      if (def && def.objectives.some((o) => o.kind === 'lesson')) {
+      if (def && def.objectives.some((o) => o.kind === 'lesson' && o.town === town)) {
         if (lessonKey) {
           if (!Array.isArray(qState.lessonKeys)) qState.lessonKeys = [];
           if (qState.lessonKeys.includes(lessonKey)) continue;

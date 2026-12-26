@@ -11640,12 +11640,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (game.includes('퀘스트 게시판에 보고')) fatal.push('game.js: cycle 553 board turn-in must stay removed');
   if (!game.includes('function checkQuestReadyAlerts()')) fatal.push('game.js: cycle 553 ready alert missing');
   if (!engine.includes('readyQuests')) fatal.push('study-engine.js: cycle 553 badge ready quests missing');
-  if (!qs.includes('function recordLessonCompleted(lessonKey)')) fatal.push('quest-system.js: cycle 553 lesson key missing');
+  if (!qs.includes('function recordLessonCompleted(lessonKey, town)')) fatal.push('quest-system.js: cycle 553 lesson key missing');
   if (!qs.includes('function questProtectedItemIds()')) fatal.push('quest-system.js: cycle 553 item protection missing');
   for (const stale of ['스마트폰 빠른 이동으로 던전', '모험 길드에서 보상을 받으세요', '상단 퀘스트 바를 탭해 보상 수령']) {
     if (game.includes(stale) || data.includes(stale)) fatal.push(`cycle 553 stale guidance remains: ${stale}`);
   }
   console.log('cycle 553 quest guidance/alerts checked');
+}
+
+// Cycle 565: conversation quests count only NPC conversations in
+// their named town (note/codex/diary/ticket lessons never count).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const qs = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const data = readFileSync(join(root, 'game/js/rpg-data.js'), 'utf8');
+  if (!data.includes("{ kind: 'lesson', count: 2, town: 'shibuya' }")) fatal.push('rpg-data.js: cycle 565 shibuya lesson town missing');
+  if (!data.includes("{ kind: 'lesson', count: 2, town: 'okinawa' }")) fatal.push('rpg-data.js: cycle 565 okinawa lesson town missing');
+  if (!qs.includes("o.kind === 'lesson' && o.town === town")) fatal.push('quest-system.js: cycle 565 town gate missing');
+  if (ui.includes('diaries:${diary.id}`)')) fatal.push('study-ui.js: cycle 565 diary must not record lesson completion');
+  if (!game.includes('const questTown = cameFromInterior')) fatal.push('game.js: cycle 565 questTown derivation missing');
+  console.log('cycle 565 quest lesson town checked');
 }
 
 if (warn.length) {

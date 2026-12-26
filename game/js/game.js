@@ -7744,7 +7744,7 @@
         };
         // Cycle 291: a modal render throw must not strand the player
         // in dialogue mode with the HUD hidden.
-        try { window.KotobaUI.openKeigoModal(lesson, restore); }
+        try { window.KotobaUI.openKeigoModal(lesson, restore, { questTown: 'shibuya' }); }
         catch (err) { console.error('Keigo modal failed', err); restore(); }
         return;
       }
@@ -7764,7 +7764,7 @@
           hudLayer.classList.remove('hidden');
           updateHudBars();
         };
-        try { window.KotobaUI.openAnimeModal(q, restore); }
+        try { window.KotobaUI.openAnimeModal(q, restore, { questTown: 'shibuya' }); }
         catch (err) { console.error('Anime modal failed', err); restore(); }
         return;
       }
@@ -10850,6 +10850,15 @@
     Sound.ui();
     const cameFromInterior = state.mode === 'interior';
     const returnMode = state.mode;
+    // Cycle 565: which town this NPC conversation belongs to, for
+    // conversation quests. Village shop interiors remember their
+    // return zone; Shibuya street/interior is 'shibuya'; roads and
+    // dungeons belong to no town quest.
+    const questTown = cameFromInterior
+      ? ((state.shopReturn && state.shopReturn.zone && state.shopReturn.zone !== 'world')
+        ? state.shopReturn.zone : 'shibuya')
+      : (returnMode === 'world' ? 'shibuya'
+        : (getZoneDef(returnMode) && getZoneDef(returnMode).townId === returnMode ? returnMode : null));
     const returnZoneSys = getCustomZoneSystem(returnMode);
     state.prevMode = state.mode;
     state.mode = 'dialogue';
@@ -10926,7 +10935,7 @@
       // back. Any modal failure must restore the world via onDone.
       try {
         if (npc.customLesson) {
-          window.KotobaUI.openKeigoModal(npc.customLesson, onDone);
+          window.KotobaUI.openKeigoModal(npc.customLesson, onDone, { questTown });
           return;
         }
         if (npc.type === 'keigo') {
@@ -10941,13 +10950,13 @@
                   }))
                 }
               : baseLesson;
-            window.KotobaUI.openKeigoModal(lesson, onDone);
+            window.KotobaUI.openKeigoModal(lesson, onDone, { questTown });
             return;
           }
         } else if (npc.type === 'anime') {
           const quote = Study.db.animeQuotes.find((q) => q.id === npc.refId);
           if (quote) {
-            window.KotobaUI.openAnimeModal(quote, onDone);
+            window.KotobaUI.openAnimeModal(quote, onDone, { questTown });
             return;
           }
         }

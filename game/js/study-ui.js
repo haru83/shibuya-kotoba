@@ -1843,7 +1843,7 @@
               const completionKind = lesson.completionKind || 'keigo';
               const firstCompletion = Study.markCompleted(completionKind, lesson.id);
               const fullReward = firstCompletion && quizWrongCount === 0;
-              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`${completionKind}:${lesson.id}`);
+              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`${completionKind}:${lesson.id}`, opts && opts.questTown);
               const r = fullReward
                 ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
                 : Study.awardReward({ xp: 5 });
@@ -1894,7 +1894,7 @@
   // =========================================================================
   // 2. ANIME QUOTE ENCOUNTER MODAL (Gemini 3.1 Flash TTS .m4a!)
   // =========================================================================
-  function openAnimeModal(quote, onClose) {
+  function openAnimeModal(quote, onClose, opts) {
     if (!quote || !encounterDialog) return;
     if (Study.markSeenWords) Study.markSeenWords(quote.vocabulary || []);
     onEncounterCloseCb = onClose || null;
@@ -2003,7 +2003,7 @@
           // Cycle 30: full reward only on first completion; repeats
           // farmed ¥800 + a stamp by reopening a finished quote.
           const firstCompletion = Study.markCompleted('quotes', quote.id);
-          if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`quotes:${quote.id}`);
+          if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`quotes:${quote.id}`, opts && opts.questTown);
           const r = firstCompletion
             ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
             : Study.awardReward({ xp: 5 });
@@ -2185,7 +2185,8 @@
               // Cycle 30: full reward only on first completion;
               // repeats farmed ¥600 + a stamp per reopen.
               const firstCompletion = Study.markCompleted('diaries', diary.id);
-              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`diaries:${diary.id}`);
+              // Cycle 565: diary reading is not an NPC conversation,
+              // so it never counts toward a conversation quest.
               const r = firstCompletion
                 ? Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 600, purified: 4, questType: 'LESSON' })
                 : Study.awardReward({ xp: 5 });
