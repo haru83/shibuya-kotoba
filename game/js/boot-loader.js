@@ -8,7 +8,7 @@
 // that needs them gates through KotobaLazy.load() first.
 (function () {
   'use strict';
-  var VERSION = 'c739';
+  var VERSION = 'c740';
   var MODULES = {
     'study-ui': { src: 'js/study-ui.js', global: 'KotobaUI' },
     interior: { src: 'js/interior-system.js', global: 'ShibuyaInteriors' },
@@ -614,6 +614,84 @@
     else if (decision === 'next-layer') nextFocusable.focus({ preventScroll: true });
     else if (decision === 'blur' && active && active.blur) active.blur();
   }
+  // --- Focus return residual surfaces (cycle 725) ---
+  // Cycle 218 covered the layer stack, but three surfaces still
+  // left focus on a hidden control, where Enter (205: a keyboard-
+  // focused button claims it) could fire it unseen:
+  //  * forced overlays (death / parry / chant) are not layers, so
+  //    clicking or Tab+Enter on retry / a parry choice / a chant
+  //    chip kept focus inside the hidden overlay after resolving;
+  //  * native dialogs were skipped trusting the browser restore,
+  //    but that restore silently fails when the opener was removed
+  //    by a re-render or sits in a layer that closed meanwhile,
+  //    dropping focus to <body> (or a hidden element) even with
+  //    the phone still open underneath.
+  // Forced overlays are never user-opened, so there is no opener
+  // to return to (and refocusing a HUD button would re-arm it):
+  // focus goes into the next layer still open, else blurs to the
+  // world. Focus deliberately moved outside is left alone, and
+  // nothing is focused on open -- autofocusing retry/a choice
+  // would let Space/Enter mash resolve death/parry unseen.
+  /*FOCUS-RETURN-CORE-START*/
+  function forcedOverlayFocusDecision(input) {
+    if (!input || (!input.focusInside && !input.focusLost)) return 'none';
+    if (input.nextLayerFocusable) return 'next-layer';
+    return input.focusInside ? 'blur' : 'none';
+  }
+  function dialogCloseFocusDecision(input) {
+    if (!input || input.stackChanged) return 'none';
+    if (!input.focusLost && !input.focusHidden) return 'none';
+    if (input.nextLayerFocusable) return 'next-layer';
+    return input.focusHidden ? 'blur' : 'none';
+  }
+  /*FOCUS-RETURN-CORE-END*/
+  function topLayerFocusable() {
+    var top = backState.stack[backState.stack.length - 1] || null;
+    return top ? focusableIn(backElements[top]) : null;
+  }
+  ['death-modal', 'parry-modal', 'chant-strip'].forEach(function (id) {
+    var element = document.getElementById(id);
+    if (!element) return;
+    var wasOpen = !element.classList.contains('hidden');
+    new MutationObserver(function () {
+      var open = !element.classList.contains('hidden');
+      if (open === wasOpen) return;
+      wasOpen = open;
+      if (open) return;
+      syncLayerInert(); // cycle 725: death inert must lift before focus lands
+      var active = document.activeElement;
+      var nextFocusable = topLayerFocusable();
+      var decision = forcedOverlayFocusDecision({
+        focusInside: !!(active && element.contains(active)),
+        focusLost: !active || active === document.body,
+        nextLayerFocusable: !!nextFocusable
+      });
+      if (decision === 'next-layer') nextFocusable.focus({ preventScroll: true });
+      else if (decision === 'blur' && active && active.blur) active.blur();
+    }).observe(element, { attributes: true, attributeFilter: ['class'] });
+  });
+  document.querySelectorAll('dialog[closedby="any"]').forEach(function (dialog) {
+    dialog.addEventListener('close', function () {
+      var stackAtClose = backState.stack.join('|');
+      // Native restore runs with close(); check a tick later so a
+      // surface opened by the close handler itself (next lesson,
+      // shop dialogue) owns focus instead of this fallback.
+      setTimeout(function () {
+        var active = document.activeElement;
+        var nextFocusable = topLayerFocusable();
+        var decision = dialogCloseFocusDecision({
+          stackChanged: backState.stack.join('|') !== stackAtClose,
+          focusLost: !active || active === document.body,
+          focusHidden: !!(active && active !== document.body
+            && (active.getClientRects().length === 0
+              || getComputedStyle(active).visibility === 'hidden')),
+          nextLayerFocusable: !!nextFocusable
+        });
+        if (decision === 'next-layer') nextFocusable.focus({ preventScroll: true });
+        else if (decision === 'blur' && active && active.blur) active.blur();
+      }, 0);
+    });
+  });
   // --- Background is inert behind the top layer (cycle 259) ---
   // Tab (217) traps keyboard focus and Escape/back (204/216) close
   // the top layer, but the overlays are plain divs: a screen
@@ -702,6 +780,8 @@
     _escapeDecision: escapeLayerDecision,
     _tabDecision: tabTrapDecision,
     _focusDecision: focusRestoreDecision,
+    _forcedFocusDecision: forcedOverlayFocusDecision, // cycle 725
+    _dialogFocusDecision: dialogCloseFocusDecision, // cycle 725
     state: function () {
       return { stack: backState.stack.slice(), armed: backState.armed,
         suppress: backState.suppress,

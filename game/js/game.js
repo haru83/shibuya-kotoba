@@ -11613,6 +11613,13 @@
     wakeLockStarted = true; // cycle 206: keep the screen on while playing/reading
     syncWakeLock();
     titleScreen.classList.add('hidden');
+    // Cycle 725: keyboard/gamepad start leaves focus on the now-
+    // hidden start button, and Enter in the world (205: a
+    // keyboard-focused button claims it) re-clicked it, re-running
+    // startGame (teleport home, onboarding/music restart). Pointer
+    // start was already blurred by 205; blur any title focus here.
+    if (document.activeElement && titleScreen.contains(document.activeElement)
+        && document.activeElement.blur) document.activeElement.blur();
     // Cycle 60: restore the last session (zone/position/vitals) when
     // one exists; a pending death settlement takes precedence and
     // keeps the old spawn + modal path.

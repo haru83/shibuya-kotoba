@@ -14195,6 +14195,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 724 hud consumable repeat guard checked');
 }
 
+// Cycle 725: focus-return residual surfaces -- forced overlays
+// (death/parry/chant) and native dialogs with a dead opener must
+// not leave focus on a hidden control, and keyboard start must
+// blur the hidden title start button (Enter re-ran startGame).
+{
+  const boot = readFileSync(join(root, 'game/js/boot-loader.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const wiring of [
+    'function forcedOverlayFocusDecision(input)',
+    'function dialogCloseFocusDecision(input)',
+    "['death-modal', 'parry-modal', 'chant-strip'].forEach(function (id) {",
+    'syncLayerInert(); // cycle 725: death inert must lift before focus lands',
+    '_forcedFocusDecision: forcedOverlayFocusDecision, // cycle 725',
+    '_dialogFocusDecision: dialogCloseFocusDecision, // cycle 725'])
+    if (!boot.includes(wiring))
+      fatal.push(`boot-loader.js: cycle 725 wiring missing: ${wiring}`);
+  if (!game.includes('titleScreen.contains(document.activeElement)'))
+    fatal.push('game.js: cycle 725 title focus blur missing');
+  console.log('cycle 725 focus return residual guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
