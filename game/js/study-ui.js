@@ -5807,8 +5807,19 @@
             <button type="button" class="mini-pill-btn" id="story-skip-choice">그냥 진행하기</button>
           </div>
         </div>`;
+      // Cycle 713: the choice renders right after the last
+      // 다음/답하기 (or 스킵) tap, in the same dialog spot the
+      // finger is already tapping. A rapid double-tap through the
+      // lines landed its second click on a choice (or 그냥
+      // 진행하기) under the finger, recording a tone flag (and
+      // registering its word) the player never picked -- with no
+      // way back. Same ghost-click guard as quiz options (683):
+      // only a fresh pointerdown after the 450ms window counts.
+      const storyChoiceRenderedAt = performance.now();
       rpgDialogBody.querySelectorAll('.story-choice').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(b, storyChoiceRenderedAt);
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 713
           const opt = choice.options[Number(b.dataset.i)];
           Sound.ui();
           if (Sound.speakJP && opt) Sound.speakJP(opt.jp);
@@ -5816,7 +5827,13 @@
         });
       });
       const skipBtn = rpgDialogBody.querySelector('#story-skip-choice');
-      if (skipBtn) skipBtn.addEventListener('click', () => { Sound.ui(); choose('plain', null); });
+      if (skipBtn) {
+        const ghostGuard = bindQuizOptionGhostGuard(skipBtn, storyChoiceRenderedAt);
+        skipBtn.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 713
+          Sound.ui(); choose('plain', null);
+        });
+      }
     }
     function renderLine() {
       if (idx >= lines.length) {
@@ -5913,7 +5930,16 @@
       }
     });
     const contBtn = rpgDialogBody.querySelector('#ending-continue');
-    if (contBtn) contBtn.addEventListener('click', () => { Sound.ui(); settle(); });
+    if (contBtn) {
+      // Cycle 713: same rapid-tap path as the story choice -- the
+      // last 기록 보기 tap's double-tap twin landed here and
+      // settled the ending before the stats card was read.
+      const ghostGuard = bindQuizOptionGhostGuard(contBtn, performance.now());
+      contBtn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 713
+        Sound.ui(); settle();
+      });
+    }
     // Reached via closing the ending lines: the close event already
     // fired, so settle now instead of waiting for a second close.
     if (rpgDialog && !rpgDialog.open) settle();

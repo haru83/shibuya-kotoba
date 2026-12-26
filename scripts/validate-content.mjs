@@ -13928,6 +13928,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 712 keigo/diary reading audit checked');
 }
 
+// Cycle 713: story choice / skip-choice / ending-continue must
+// keep the ghost-click guard (rapid double-tap through lines must
+// not confirm a tone choice or settle the ending unchosen).
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  for (const wiring of ['bindQuizOptionGhostGuard(b, storyChoiceRenderedAt)',
+    'bindQuizOptionGhostGuard(skipBtn, storyChoiceRenderedAt)',
+    'bindQuizOptionGhostGuard(contBtn, performance.now())',
+    'const storyChoiceRenderedAt = performance.now();'])
+    if (!study.includes(wiring))
+      fatal.push(`study-ui.js: cycle 713 guard wiring missing: ${wiring}`);
+  const checks = study.split('if (!ghostGuard(e)) return; // cycle 713').length - 1;
+  if (checks !== 3) fatal.push(`study-ui.js: cycle 713 guard checks ${checks} !== 3`);
+  console.log('cycle 713 story choice ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
