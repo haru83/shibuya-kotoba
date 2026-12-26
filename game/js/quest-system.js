@@ -1706,7 +1706,7 @@
   }
 
   // Cycle 157: main-story guide. The 8-quest main chain's rules —
-  // sequential unlock with auto-accept of the next main, the intro
+  // sequential unlock (next main is accepted by talking to its giver, cycle 563), the intro
   // expression choice (best pays +10% yen and +3 giver affinity at
   // completion, rude/plain never block progress, first choice
   // sticks), remaining reward totals, and ending/NG+ terms — lived
@@ -1937,9 +1937,7 @@
     }
     save();
     // Cycle 482: quest-accept celebration (game.js listens; main
-    // grand, side amber, repeatable re-accept muted). Manual accept
-    // only -- the auto-accepted next main in completeQuest does not
-    // dispatch, so completion does not double-celebrate.
+    // grand, side amber, repeatable re-accept muted).
     if (typeof window !== 'undefined' && window.dispatchEvent) {
       window.dispatchEvent(new CustomEvent('kotoba:quest-accept', {
         detail: {
@@ -2031,19 +2029,14 @@
         { questsDone: (prog ? prog.questsDone || 0 : 0) + 1 });
     }
 
-    // Auto-accept next Main Story quest in chain if available!
+    // Cycle 563: do NOT auto-accept the next main. Quests are
+    // accepted by talking to the giver NPC (cycle 552); auto-accept
+    // let objectives count (and grant items) before the intro scene
+    // and expression choice were ever seen. nextMain is a hint only:
+    // it shows as available (!) at its giver via getNpcQuests.
     let nextMain = null;
     if (def.chain === 'main') {
-      nextMain = D.QUESTS.find((q) => q.reqQuest === def.id && !state.activeQuests[q.id] && !state.completedQuests.includes(q.id));
-      if (nextMain) {
-        state.activeQuests[nextMain.id] = { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() };
-        state.trackedQuestId = nextMain.id;
-        if (nextMain.grantOnAccept) {
-          for (const [itemId, qty] of Object.entries(nextMain.grantOnAccept)) {
-            state.inventory[itemId] = getItemCount(itemId) + qty;
-          }
-        }
-      }
+      nextMain = D.QUESTS.find((q) => q.reqQuest === def.id && !state.activeQuests[q.id] && !state.completedQuests.includes(q.id)) || null;
     }
     if (!state.activeQuests[state.trackedQuestId]) {
       const rem = Object.keys(state.activeQuests);
