@@ -21024,6 +21024,7 @@ window.KotobaLocales.en = {
 "${mDef.name}와 단어 대결": "Word duel with ${mDef.name}",
 "${rest.label}에서 쉬기": "Rest at ${rest.label}",
 "${rest.label}에서 푹 쉬었어요! HP/SP가 회복됐어요.": "You rested well at ${rest.label}! HP/SP recovered.",
+"${rest.label}에서 쉬었지만 HP와 SP가 이미 가득해요.": "You rested at ${rest.label}, but HP and SP are already full.",
 "몬스터 단어 대결": "Monster Word Duel",
 // Cycle 343: zone content English i18n (harajuku waka/shrine + asakusa/kyoto/osaka/okinawa/sapporo labels; profanity blocklist intentionally untranslated)
 "지토 천황": "Emperor Jitō",

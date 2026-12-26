@@ -6845,12 +6845,36 @@
     return { x, z };
   }
 
+  // Cycle 676: floating text/VFX must report the clamped amount
+  // actually restored, not the requested amount (ramen/rest pass
+  // 999/9999 for a full heal and used to display HP +9999; an
+  // SP-only heal displayed HP +0). Pure for stub tests.
+  /*ACTUAL-HEAL-CORE-START*/
+  function actualHealAmounts(hp, maxHp, sp, maxSp, hpAmt, spAmt) {
+    const clampAmt = (cur, max, amt) => Math.max(0,
+      Math.min(Math.max(0, (Number(max) || 0) - (Number(cur) || 0)),
+        Math.max(0, Number(amt) || 0)));
+    return {
+      hp: clampAmt(hp, maxHp, hpAmt),
+      sp: clampAmt(sp, maxSp, spAmt)
+    };
+  }
+  /*ACTUAL-HEAL-CORE-END*/
   function healPlayer(hpAmt, spAmt) {
-    if ((hpAmt || 0) >= 20) spawnCelebrationVfx('heal'); // cycle 374
-    state.hp = Math.min(state.maxHp, state.hp + (hpAmt || 0));
-    state.sp = Math.min(state.maxSp, state.sp + (spAmt || 0));
-    spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z), `HP +${hpAmt || 0}`, 'break');
+    const actual = actualHealAmounts(state.hp, state.maxHp,
+      state.sp, state.maxSp, hpAmt, spAmt);
+    if (actual.hp >= 20) spawnCelebrationVfx('heal'); // cycle 374
+    state.hp += actual.hp;
+    state.sp += actual.sp;
+    const parts = [];
+    if (actual.hp > 0) parts.push(`HP +${Math.round(actual.hp)}`);
+    if (actual.sp > 0) parts.push(`SP +${Math.round(actual.sp)}`);
+    if (parts.length) {
+      spawnFloatingText(new THREE.Vector3(state.player.x, 2.3, state.player.z),
+        parts.join(' · '), 'break');
+    }
     updateHudBars();
+    return actual;
   }
 
   // --- GROWTH / COMBAT CONTRACT (cycle 44) ---
@@ -15736,6 +15760,7 @@
     _padIdentityKey: padIdentityKey,
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
+    _actualHealAmounts: actualHealAmounts,
     _elevatorChoicePlan: elevatorChoicePlan,
     _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
     _achievementVfxPlan: achievementVfxPlan,

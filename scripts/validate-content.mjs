@@ -13399,6 +13399,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 675 cat zone guard checked');
 }
 
+
+// Cycle 676: heal display must use clamped actual amounts, and a
+// full-gauge road rest must not claim recovery.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const roads = readFileSync(join(root, 'game/js/roads-system.js'), 'utf8');
+  for (const token of ['function actualHealAmounts(', 'if (actual.hp >= 20) spawnCelebrationVfx', 'return actual;'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 676 guard missing: ${token}`);
+  const heal = game.slice(game.indexOf('function healPlayer(hpAmt, spAmt)'));
+  if (heal.slice(0, heal.indexOf('\n  }\n')).includes('HP +${hpAmt'))
+    fatal.push('game.js: cycle 676 requested heal amount still displayed');
+  if (!roads.includes('healed.hp > 0 || healed.sp > 0'))
+    fatal.push('roads-system.js: cycle 676 full-gauge rest guard missing');
+  console.log('cycle 676 actual heal amount guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

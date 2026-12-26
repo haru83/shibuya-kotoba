@@ -2003,9 +2003,14 @@
       id: `${zoneId}_rest`, x: rest.x, z: rest.z, r: 4.2,
       jpLabel: '休憩', subLabel: `${rest.label}에서 쉬기`,
       onInteract: () => {
-        if (window.KotobaGame && window.KotobaGame.healPlayer) window.KotobaGame.healPlayer(9999, 9999);
+        // Cycle 676: a full-gauge rest must not claim recovery.
+        const healed = window.KotobaGame && window.KotobaGame.healPlayer
+          ? window.KotobaGame.healPlayer(9999, 9999) : null;
         if (window.KotobaGame && window.KotobaGame.showToast) {
-          window.KotobaGame.showToast(tr(`${rest.label}에서 푹 쉬었어요! HP/SP가 회복됐어요.`), 3600);
+          const msg = healed && (healed.hp > 0 || healed.sp > 0)
+            ? `${rest.label}에서 푹 쉬었어요! HP/SP가 회복됐어요.`
+            : `${rest.label}에서 쉬었지만 HP와 SP가 이미 가득해요.`;
+          window.KotobaGame.showToast(tr(msg), 3600);
         }
       }
     };
