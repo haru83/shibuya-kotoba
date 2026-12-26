@@ -1373,6 +1373,19 @@
     return 'text';
   }
   /*PASTE-IMPORT-CORE-END*/
+  // Cycle 646: save-import reads (file picker, clipboard button,
+  // drop/paste file) resolve asynchronously with no ordering. A slow
+  // earlier read finishing after a newer import armed overwrote
+  // pendingImport (same button: the confirm tap then applied the
+  // stale save the status line no longer described; invalid stale
+  // reads also disarmed the newer offer). Only the latest read may
+  // arm, report errors, or toast.
+  /*IMPORT-READ-CORE-START*/
+  function importReadDecision(seq, currentSeq) {
+    return Number(seq) > 0 && Number(seq) === Number(currentSeq)
+      ? 'apply' : 'stale';
+  }
+  /*IMPORT-READ-CORE-END*/
   // Cycle 206: reading a long dialogue, lesson or diary entry means
   // no touches for a while, so the phone auto-locked mid-read (and
   // on iOS the return trip can reload the page). Hold a screen wake
@@ -13482,6 +13495,10 @@
   let pendingImport = null;
   let pendingImportBtn = null;
   let pendingImportTimer = 0;
+  let importReadSeq = 0;
+  const nextImportRead = () => ++importReadSeq;
+  const importReadCurrent = (seq) =>
+    importReadDecision(seq, importReadSeq) === 'apply';
   // Cycle 638: the armed confirm belongs to the button offerImport
   // relabeled. Both import buttons used to check only the global
   // pendingImport, so arming via paste and then tapping "파일
@@ -13529,6 +13546,7 @@
   }
   function confirmImport(btn) {
     if (!pendingImport || btn !== pendingImportBtn) return false;
+    nextImportRead(); // a read still in flight must not re-arm mid-reload
     const payload = pendingImport;
     clearPendingImport();
     const applied = applySavePayload(payload);
@@ -13584,17 +13602,25 @@
       const f = saveFileInput.files && saveFileInput.files[0];
       saveFileInput.value = '';
       if (!f) return;
-      if (f.size > SAVE_MAX_BYTES) { setSaveStatus('파일이 너무 커요.'); return; }
-      f.text().then((t) => { try { offerImport(JSON.parse(t), btnSaveImport); } catch (e) { setSaveStatus('파일을 읽을 수 없어요.'); } });
+      if (f.size > SAVE_MAX_BYTES) { nextImportRead(); setSaveStatus('파일이 너무 커요.'); return; }
+      const seq = nextImportRead();
+      f.text().then((t) => {
+        if (!importReadCurrent(seq)) return;
+        try { offerImport(JSON.parse(t), btnSaveImport); } catch (e) { setSaveStatus('파일을 읽을 수 없어요.'); }
+      }).catch(() => { if (importReadCurrent(seq)) setSaveStatus('파일을 읽을 수 없어요.'); });
     });
   }
   const btnSavePaste = document.getElementById('btn-save-paste');
   if (btnSavePaste) btnSavePaste.addEventListener('click', async () => {
     if (pendingImport && confirmImport(btnSavePaste)) return;
+    const seq = nextImportRead();
     try {
       const t = await navigator.clipboard.readText();
+      if (!importReadCurrent(seq)) return;
       offerImport(JSON.parse(t), btnSavePaste);
-    } catch (e) { setSaveStatus('클립보드에서 저장 코드를 읽을 수 없어요. 파일 가져오기를 이용해 주세요.'); }
+    } catch (e) {
+      if (importReadCurrent(seq)) setSaveStatus('클립보드에서 저장 코드를 읽을 수 없어요. 파일 가져오기를 이용해 주세요.');
+    }
   });
   // Cycle 268: a save file dropped anywhere on the window
   // (boot-loader guard) enters the same import flow as the
@@ -13644,17 +13670,21 @@
     if (!detail) return;
     openSaveImportPanel();
     if (detail.rejected || !detail.file) {
+      nextImportRead();
       setSaveStatus('저장 파일(.json)만 가져올 수 있어요.');
       showToast('저장 파일(.json)만 가져올 수 있어요');
       return;
     }
     const f = detail.file;
     if (f.size > SAVE_MAX_BYTES) {
+      nextImportRead();
       setSaveStatus('파일이 너무 커요.');
       showToast('파일이 너무 커요.');
       return;
     }
+    const seq = nextImportRead();
     f.text().then((t) => {
+      if (!importReadCurrent(seq)) return;
       try {
         offerImport(JSON.parse(t), btnSaveImport);
         revealSaveImportStatus(btnSaveImport);
@@ -13664,6 +13694,10 @@
         setSaveStatus('파일을 읽을 수 없어요.');
         showToast('파일을 읽을 수 없어요.');
       }
+    }).catch(() => {
+      if (!importReadCurrent(seq)) return;
+      setSaveStatus('파일을 읽을 수 없어요.');
+      showToast('파일을 읽을 수 없어요.');
     });
   }
   window.addEventListener('kotoba:save-file-drop',
@@ -13703,6 +13737,7 @@
     catch (err) { return; }
     if (!validateSavePayload(parsed)) return;
     e.preventDefault();
+    nextImportRead(); // synchronous paste supersedes any in-flight read
     openSaveImportPanel();
     offerImport(parsed, btnSavePaste || btnSaveImport);
     revealSaveImportStatus(btnSavePaste || btnSaveImport);
@@ -13777,7 +13812,7 @@
   // Exposed for stub tests.
   window.KotobaSaveTransfer = {
     collectSaveData, validateSavePayload, applySavePayload,
-    saveImportOutcomeDecision,
+    saveImportOutcomeDecision, importReadDecision,
     summarizeSavePayload, getPreImportSnapshot, buildSaveGuide, SAVE_KEYS,
     SAVE_EXPORT_KEYS, SAVE_IDENTITY_KEYS, validateSaveIdentityShapes,
     backupReminderDecision, readBackupMeta, recordSaveExport, maybeRemindBackup,

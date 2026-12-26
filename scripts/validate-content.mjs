@@ -12759,6 +12759,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 645 village shop lazy-entry guard checked');
 }
 
+// Cycle 646: save-import read ordering -- only the latest async
+// import read (picker/clipboard/drop) may arm pendingImport or
+// report; a stale read must not overwrite a newer offer or let the
+// confirm tap apply a save the status line no longer describes.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function importReadDecision(seq, currentSeq)',
+    'const importReadCurrent = (seq) =>',
+    'nextImportRead(); // synchronous paste supersedes',
+    'nextImportRead(); // a read still in flight must not re-arm',
+    'saveImportOutcomeDecision, importReadDecision,'
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 646 guard missing: ${token}`);
+  }
+  const seqReads = (game.match(/const seq = nextImportRead\(\);/g) || []).length;
+  if (seqReads !== 3) fatal.push(`game.js: cycle 646 sequenced reads ${seqReads} !== 3`);
+  console.log('cycle 646 save import read seq guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
