@@ -13289,6 +13289,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 669 writing short-reward guard checked');
 }
 
+// Cycle 670: economy guides must mirror the 656-669 decay rules
+// (no unconditional daily-words/level-test full-reward promises).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const token of [
+    '전부 첫 시도 정답(✓)일 때만 스탬프',
+    '오답 뒤 완성/정답은 감쇠 +5 XP만',
+    '40% 미만/재응시는 +5',
+    '40% 이상 XP 25+점수×3 · 스탬프 1~3 · ¥480~1,200',
+    '첫 시도 정답만 전액 · 오답 뒤 정답은 감쇠 +5 XP만',
+    '무오답 완성만 전액 · 오답 뒤 완성은 감쇠 +5 XP만',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 670 guard missing: ${token}`);
+  }
+  if (engine.includes("note: '하루 1회 · XP +50도 함께'"))
+    fatal.push('study-engine.js: cycle 670 stale daily-words guide back');
+  if (engine.includes("fullReward: 'XP 25+점수×3 · 스탬프 3 · ¥1,200'"))
+    fatal.push('study-engine.js: cycle 670 stale level-test guide back');
+  console.log('cycle 670 reward-guide sync guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

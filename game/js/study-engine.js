@@ -3640,7 +3640,7 @@
       : null;
     const earn = [
       { kind: 'review', label: '복습 카드 정답 (알맞음 이상)', note: '카드마다 · 어려움 이하는 스탬프 없음', amount: '+1' },
-      { kind: 'daily-words', label: '오늘의 단어 5개 완성', note: '하루 1회 · XP +50도 함께', amount: '+1' },
+      { kind: 'daily-words', label: '오늘의 단어 5개 완성', note: '하루 1회 · 전부 첫 시도 정답(✓)일 때만 스탬프 · XP는 ✓ +10, 도움(△) +2', amount: '+1' },
       { kind: 'daily-quest', label: '일일 퀘스트 보상 수령', note: '쉬움 +2 · 보통 +3 · 어려움 +5 (하루 3개)', amount: '+2~5' },
       { kind: 'weekly', label: '주간 목표 달성 보상', note: '활동 4일·복습 30개·전투 20회, 주 1회 수령', amount: `+${WEEKLY_REWARD.stamps}` },
       { kind: 'lesson', label: '레슨·일기·작문 완료', note: '경어 +2 · 애니/일기 +1 · 작문 +2 (전액 보상 상한 안에서)', amount: '+1~2' },
@@ -3707,7 +3707,7 @@
     const earn = [
       { kind: 'drop', label: '몬스터 처치 드롭', note: '표시 ¥의 40% 지급 · 코스튬 ¥ 보너스 적용 · 황금 몬스터 ×6 · 언령 폭풍 층 ×2 · 같은 날 반복 ×0.4, 상한 뒤 없음', amount: '기본×0.4' },
       { kind: 'chest', label: '미궁 보물상자 · 파괴 오브젝트', note: '상자 (¥1,800, 보스 상자 ¥4,500 + 층×¥250)의 40% · 같은 층 재방문 ×0.4, 상한 뒤 없음', amount: '¥720~' },
-      { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '전액 보상 하루 상한 안에서 간판 ¥1,000 · 패링 ¥800 · 영창 ¥320', amount: '¥320~1,000' },
+      { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '전액 보상 하루 상한 안에서 간판 ¥1,000 · 패링 ¥800 · 영창 ¥320~600 · 오답 뒤 완성/정답은 감쇠 +5 XP만', amount: '¥320~1,000' },
       { kind: 'boss', label: '봉인 정화 · 던전 최종 보스 · 아레나', note: '봉인 ¥2,000 · 보스 첫 격파 ¥6,000 (재격파 ¥2,400) · 아레나 1체 ¥192 하루 4체', amount: '¥192~6,000' },
       { kind: 'daily', label: '일일 퀘스트 · 주간 목표', note: `쉬움 ¥800~1,000 · 보통 ¥1,600~1,800 · 어려움 ¥2,800~3,200 · 주간 ¥${WEEKLY_REWARD.yen.toLocaleString()}`, amount: '¥800~3,200' },
       { kind: 'quest', label: '의뢰(퀘스트) 완료 · 정화 단계', note: `의뢰 기본 ¥800 · 정화 단계 달성 ¥${PURIFICATION_TIER_REWARD.yen.toLocaleString()}`, amount: '¥800~' },
@@ -3770,11 +3770,11 @@
     const routineXp = 50 + dailyQuestXp;
     const earn = [
       { kind: 'review', label: '복습 카드', note: '알맞음 이상 +8 · 어려움 이하 +3, 카드마다', amount: '+3~8' },
-      { kind: 'daily-words', label: '오늘의 단어 5개 완성', note: '하루 1회 · 스탬프 +1도 함께', amount: '+50' },
+      { kind: 'daily-words', label: '오늘의 단어 5개 완성', note: '하루 1회 · ✓ 개당 +10, 도움(△) 개당 +2 · 스탬프는 전부 ✓일 때만', amount: '+10~50' },
       { kind: 'daily-quest', label: '일일 퀘스트 보상 수령', note: `쉬움 +15~20 · 보통 +30~35 · 어려움 +50~55 (오늘 3개 합계 +${dailyQuestXp})`, amount: '+15~55' },
-      { kind: 'lesson', label: '레슨·일기·작문·도감 퀴즈', note: '경어 +20 · 애니 +18 · 일기 +15~20 · 작문 +15~25 (85점 이상 보너스) · 문법/관용구 도감 퀴즈 +10, 전액 상한 뒤에는 +5', amount: '+10~25' },
-      { kind: 'level-test', label: '레벨 테스트(진단)', note: '25 + 점수×3 (최대 +55) · 하루 전액 1회, 이후 +5', amount: '+25~55' },
-      { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '간판 +15 · 패링 +20 · 영창 +10 (전액 하루 상한 뒤 간판/영창 +5 · 패링 +8)', amount: '+10~20' },
+      { kind: 'lesson', label: '레슨·일기·작문·도감 퀴즈', note: '경어 +20 · 애니 +18 · 일기 +15~20 · 작문 +15~25 (85점 이상 보너스) · 문법/관용구 도감 퀴즈 +10, 오답 뒤 재도전·짧은 작문·전액 상한 뒤에는 +5', amount: '+10~25' },
+      { kind: 'level-test', label: '레벨 테스트(진단)', note: '40% 이상 25 + 점수×3 (최대 +55) · 40% 미만/재응시는 +5 · 전액 하루 1회', amount: '+5~55' },
+      { kind: 'field', label: '간판 퀴즈 · 패링 · 영창', note: '간판 +15 · 패링 +20 · 영창 +10~15 (오답 뒤 정답/완성·전액 상한 뒤 간판/영창 +5 · 패링 +8)', amount: '+10~20' },
       { kind: 'hunt', label: '몬스터 처치 · 아레나', note: '일반 몬스터 +12~48 (같은 날 반복 감쇠) · 아레나 1체 +12, 연습 보상 +3', amount: '+12~48' },
       { kind: 'boss', label: '봉인 정화 · 던전 최종 보스 · 보물상자', note: '봉인 +35 · 보스 첫 격파 +60 (재격파 +24) · 미궁 상자 퀴즈 +25 (같은 층 재방문 감쇠)', amount: '+25~60' },
       { kind: 'quest', label: '의뢰(퀘스트) · 명소 도장', note: '의뢰 기본 +30 (메인 의뢰는 +40~350) · 명소 첫 수집 +15, 마일스톤 +40~180, 재방문 사진 +3', amount: '+30~' },
@@ -8664,6 +8664,8 @@
     if (rc.dateStr !== toDateStr(new Date())) return 0;
     return rc[kind] || 0;
   }
+  // Cycle 670: guide notes synced with the 656-669 elimination/
+  // retry/short-entry decay rules (stale full-reward promises).
   // Cycle 139: daily full-reward guide. Nine repeatable activities
   // share the rewardCooldowns counters, but their remaining full
   // rewards were visible only after the payoff toast said the cap
@@ -8676,20 +8678,20 @@
     const rc = sanitizeRewardCooldowns(profile.rewardCooldowns);
     const defs = [
       { kind: 'levelTest', group: '학습', label: '레벨 테스트', cap: LEVEL_TEST_FULL_REWARD_PER_DAY,
-        fullReward: 'XP 25+점수×3 · 스탬프 3 · ¥1,200', decayedReward: '+5 XP',
-        note: `감쇠 보상 하루 ${LEVEL_TEST_DECAY_REWARD_PER_DAY}회` },
+        fullReward: '40% 이상 XP 25+점수×3 · 스탬프 1~3 · ¥480~1,200', decayedReward: '+5 XP',
+        note: `40% 미만은 감쇠 +5 XP만·전액 슬롯 보존 · 감쇠 보상 하루 ${LEVEL_TEST_DECAY_REWARD_PER_DAY}회` },
       { kind: 'diary', group: '학습', label: '작문 제출', cap: DIARY_FULL_REWARD_PER_DAY,
         fullReward: 'XP 15~25 · 스탬프 2 · ¥720 · 정화 +4', decayedReward: '+5 XP',
         note: `일본어 8글자 이상 문장만 전액 · 감쇠 보상 하루 ${DIARY_DECAY_REWARD_PER_DAY}회 · 같은 문장 연속 제출은 보상 없음` },
       { kind: 'codexQuiz', group: '학습', label: '문법·관용구 도감 퀴즈', cap: CODEX_QUIZ_FULL_REWARD_PER_DAY,
         fullReward: '+10 XP · 스탬프 1 · ¥300 · 정화 +1', decayedReward: '+5 XP',
-        note: '첫 완료만 보상 · 반복 완료는 보상 없음' },
+        note: '첫 완료만 보상 · 오답 뒤 완료는 감쇠 +5 XP만·전액 슬롯 보존 · 반복 완료는 보상 없음' },
       { kind: 'sign', group: '학습', label: '간판 퀴즈', cap: SIGN_FULL_REWARD_PER_DAY,
         fullReward: '+15 XP · 스탬프 1 · ¥1,000 · 정화 +6', decayedReward: '+5 XP',
-        note: `감쇠 보상 하루 ${SIGN_DECAY_REWARD_PER_DAY}회` },
+        note: `첫 시도 정답만 전액 · 오답 뒤 정답은 감쇠 +5 XP만·전액 슬롯 보존 · 감쇠 보상 하루 ${SIGN_DECAY_REWARD_PER_DAY}회` },
       { kind: 'chant', group: '전투', label: '오의·영창', cap: CHANT_FULL_REWARD_PER_DAY,
         fullReward: '스탬프 1 · ¥320~600 · 정화 +2~4', decayedReward: '+5 XP',
-        note: `작문 오의와 영창 스트립이 같은 횟수를 써요 · 감쇠 보상 하루 ${CHANT_DECAY_REWARD_PER_DAY}회` },
+        note: `무오답 완성만 전액 · 오답 뒤 완성은 감쇠 +5 XP만·전액 슬롯 보존 · 작문 오의와 영창 스트립이 같은 횟수를 써요 · 감쇠 보상 하루 ${CHANT_DECAY_REWARD_PER_DAY}회` },
       { kind: 'parry', group: '전투', label: '경어 패링', cap: PARRY_FULL_REWARD_PER_DAY,
         fullReward: '+20 XP · 스탬프 1 · ¥800 · 정화 +5', decayedReward: '+8 XP',
         note: `감쇠 보상 하루 ${PARRY_DECAY_REWARD_PER_DAY}회 · 던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상` },
