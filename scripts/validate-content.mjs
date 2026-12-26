@@ -11963,6 +11963,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 599 pet practice-dash cooldown guard checked');
 }
 
+// Cycle 600: diary quiz failure must show a result + retry, KR
+// toggle must keep verdicts, FSRS outcome only on first attempt.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const seg = ui.slice(ui.indexOf('function openDiaryModal('), ui.indexOf('function openLevelTest('));
+  if (!seg.includes('id="btn-diary-retry"')) fatal.push('study-ui.js: cycle 600 diary retry missing');
+  if (!seg.includes('resultMap.get(qi)')) fatal.push('study-ui.js: cycle 600 diary result restore missing');
+  if (!seg.includes('!diaryOutcomeRecorded')) fatal.push('study-ui.js: cycle 600 diary outcome-once missing');
+  console.log('cycle 600 diary quiz retry guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

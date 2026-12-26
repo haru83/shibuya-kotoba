@@ -2077,6 +2077,14 @@
     let score = 0;
     const answeredSet = new Set();
     const correctSet = new Set();
+    // Cycle 600: KR-toggle re-render used to erase per-question
+    // verdicts/explanations, and a failed diary quiz dead-ended with
+    // every option disabled and no result or retry. Keep the chosen
+    // option + result HTML per question and offer an in-modal retry.
+    const chosenMap = new Map();
+    const resultMap = new Map();
+    let diaryOutcomeRecorded = false;
+    let diaryFinalHtml = '';
     const plainJp = (diary.contentJp || []).map((s) => s.text).join('');
     const plainReading = (diary.contentJp || []).map((s) => s.ruby || s.text).join('');
     // Cycle 23: 32/900 stored diary questions have duplicate options
@@ -2118,9 +2126,9 @@
         <div class="diary-q-block">
           <p class="enc-q-prompt">Q${qi + 1}. ${quizTextHtml(q.question)}</p>
           <div class="enc-q-opts">
-            ${diaryQuizOpts[qi].map((opt) => `<button type="button" class="enc-opt-btn diary-opt" data-qi="${qi}" data-opt="${Study.escapeHtml(opt)}" ${answeredSet.has(qi) ? 'disabled' : ''}>${quizTextHtml(opt)}</button>`).join('')}
+            ${diaryQuizOpts[qi].map((opt) => `<button type="button" class="enc-opt-btn diary-opt${answeredSet.has(qi) && opt === q.answer ? ' correct' : ''}${answeredSet.has(qi) && chosenMap.get(qi) === opt && opt !== q.answer ? ' wrong' : ''}" data-qi="${qi}" data-opt="${Study.escapeHtml(opt)}" ${answeredSet.has(qi) ? 'disabled' : ''}>${quizTextHtml(opt)}</button>`).join('')}
           </div>
-          <div id="dq-res-${qi}" class="enc-q-result" aria-live="polite"></div>
+          <div id="dq-res-${qi}" class="enc-q-result" aria-live="polite">${resultMap.get(qi) || ''}</div>
         </div>
       `).join('');
 
@@ -2152,6 +2160,7 @@
         <section class="enc-section">
           <h2 class="enc-sec-title">${ico('target')} 독해 확인 퀴즈</h2>
           ${quizHtml}
+          <div id="diary-final-result" aria-live="polite">${diaryFinalHtml}</div>
         </section>
       `;
 
@@ -2160,6 +2169,16 @@
         btn.addEventListener('click', () => Sound.speakJP(btn.dataset.text, null, 0));
       });
       encounterBody.querySelector('#btn-diary-kr').addEventListener('click', () => { showKr = !showKr; render(); });
+      const diaryRetryBtn = encounterBody.querySelector('#btn-diary-retry');
+      if (diaryRetryBtn) diaryRetryBtn.addEventListener('click', () => {
+        score = 0;
+        answeredSet.clear();
+        correctSet.clear();
+        chosenMap.clear();
+        resultMap.clear();
+        diaryFinalHtml = '';
+        render();
+      });
       bindBookmarkButtons(encounterBody);
       bindNestedGrammar(nestedGrammar.entries);
 
@@ -2171,6 +2190,7 @@
           const ok = btn.dataset.opt === q.answer;
           const resEl = encounterBody.querySelector(`#dq-res-${qi}`);
           answeredSet.add(qi);
+          chosenMap.set(qi, btn.dataset.opt);
           if (ok) {
             correctSet.add(qi);
             score++;
@@ -2182,7 +2202,11 @@
             Sound.hit();
             resEl.innerHTML = `<div class="res-bad">${ico('x')} 정답: ${quizTextHtml(q.answer)} — ${explanationHtml(`${q.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(diary.vocabulary, diary.grammarPoints) : ''}`)}</div>`;
           }
-          encounterBody.querySelectorAll(`.diary-opt[data-qi="${qi}"]`).forEach((b) => { b.disabled = true; });
+          resultMap.set(qi, resEl.innerHTML);
+          encounterBody.querySelectorAll(`.diary-opt[data-qi="${qi}"]`).forEach((b) => {
+            b.disabled = true;
+            if (b.dataset.opt === q.answer) b.classList.add('correct');
+          });
 
           if (answeredSet.size === diary.quiz.length) {
             const passed = score >= Math.ceil(diary.quiz.length * 0.6);
@@ -2191,7 +2215,8 @@
             // question's answer), not the first 3 vocab entries. The
             // rest still registers into the deck without a schedule
             // signal, so a failed diary's vocab is not lost.
-            if (Study.recordQuizOutcome) {
+            if (Study.recordQuizOutcome && !diaryOutcomeRecorded) {
+              diaryOutcomeRecorded = true;
               const sigWords = (diary.vocabulary || []).map((v) =>
                 Study.diaryVocabEntry ? Study.diaryVocabEntry(diary, v) : v);
               const targets = (diary.quiz || [])
@@ -2209,6 +2234,23 @@
                   : w.word !== sig.word))
                   .forEach((w) => Study.registerWord(w));
               }
+            }
+            diaryFinalHtml = passed
+              ? `<div class="res-ok">${ico('check')} 합격! ${score}/${diary.quiz.length}</div>`
+              : `<div class="res-bad">${ico('x')} 불합격 (${score}/${diary.quiz.length}) — 본문을 다시 읽고 도전해 보세요.</div><button type="button" id="btn-diary-retry" class="tool-pill-btn">다시 도전</button>`;
+            const diaryFinalEl = encounterBody.querySelector('#diary-final-result');
+            if (diaryFinalEl) {
+              diaryFinalEl.innerHTML = diaryFinalHtml;
+              const retryBtn = diaryFinalEl.querySelector('#btn-diary-retry');
+              if (retryBtn) retryBtn.addEventListener('click', () => {
+                score = 0;
+                answeredSet.clear();
+                correctSet.clear();
+                chosenMap.clear();
+                resultMap.clear();
+                diaryFinalHtml = '';
+                render();
+              });
             }
             if (passed) {
               (diary.vocabulary || []).forEach((v) => Study.registerWord(

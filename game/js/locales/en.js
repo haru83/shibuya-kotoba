@@ -22276,4 +22276,6 @@ window.KotobaLocales.en = {
 "퀘스트용 🔒${questReserved}": "For quest 🔒${questReserved}",
 "여분": "Surplus",
 
+"합격! ${score}/${diary.quiz.length}": "Passed! ${score}/${diary.quiz.length}",
+"불합격 (${score}/${diary.quiz.length}) — 본문을 다시 읽고 도전해 보세요.": "Not passed (${score}/${diary.quiz.length}) — reread the diary and try again.",
 };
