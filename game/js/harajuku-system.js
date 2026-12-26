@@ -2775,6 +2775,7 @@
     updateFooter();
     refreshBoard();
     if (!dialog.open) dialog.showModal();
+    body.scrollTop = 0; // cycle 719: new surface, top
   }
 
   function renderWakaPoemLines(waka) {
@@ -2967,6 +2968,7 @@
         toggleBtn.addEventListener('click', () => {
           mode = mode === 'daily' ? 'collection' : 'daily';
           render();
+          body.scrollTop = 0; // cycle 719: mode switch, top
         });
       }
       const openBookBtn = body.querySelector('[data-action="open-book"]');
@@ -2974,6 +2976,7 @@
         openBookBtn.addEventListener('click', () => {
           mode = 'collection';
           render();
+          body.scrollTop = 0; // cycle 719: mode switch, top
         });
       }
       const backBookBtn = body.querySelector('[data-action="back-book"]');
@@ -2981,6 +2984,7 @@
         backBookBtn.addEventListener('click', () => {
           mode = 'collection';
           render();
+          body.scrollTop = 0; // cycle 719: mode switch, top
         });
       }
       const drawBtn = body.querySelector('[data-action="draw"]');
@@ -3004,6 +3008,7 @@
           }
           mode = 'daily';
           render();
+          body.scrollTop = 0; // cycle 719: mode switch, top
         });
       }
       const listenBtn = body.querySelector('[data-action="listen"]');
@@ -3023,6 +3028,7 @@
             rereadWaka = found;
             mode = 'reread';
             render();
+            body.scrollTop = 0; // cycle 719: mode switch, top
           }
         });
       });
@@ -3030,6 +3036,7 @@
 
     render();
     if (!dialog.open) dialog.showModal();
+    body.scrollTop = 0; // cycle 719: new surface, top
   }
 
   function makeLabel(className, html) {

@@ -14041,6 +14041,30 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 718 shared dialog scroll top checked');
 }
 
+// Cycle 719: the remaining dialogs (daily, shrine ema/omikuji,
+// photo, elevator, zone map) must also open at the top, and
+// omikuji mode switches reset after render.
+{
+  const daily = readFileSync(join(root, 'game/js/daily-share.js'), 'utf8');
+  const harajuku = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!daily.includes('body.scrollTop = 0; // cycle 719: new surface, top'))
+    fatal.push('daily-share.js: cycle 719 daily dialog scroll wiring missing');
+  const shrineOpens = harajuku.split('body.scrollTop = 0; // cycle 719: new surface, top').length - 1;
+  if (shrineOpens !== 2)
+    fatal.push(`harajuku-system.js: cycle 719 shrine opens ${shrineOpens} !== 2`);
+  const modeSwitches = harajuku.split('body.scrollTop = 0; // cycle 719: mode switch, top').length - 1;
+  if (modeSwitches !== 5)
+    fatal.push(`harajuku-system.js: cycle 719 omikuji mode switches ${modeSwitches} !== 5`);
+  for (const wiring of ['if (photoBody) photoBody.scrollTop = 0; // cycle 719: new surface, top',
+    'if (zoneMapBody) zoneMapBody.scrollTop = 0; // cycle 719: new surface, top'])
+    if (!game.includes(wiring))
+      fatal.push(`game.js: cycle 719 dialog scroll wiring missing: ${wiring}`);
+  if (!game.includes('if (!dialog.open) dialog.showModal();\n    body.scrollTop = 0; // cycle 719: new surface, top'))
+    fatal.push('game.js: cycle 719 elevator dialog scroll wiring missing');
+  console.log('cycle 719 remaining dialog scroll top checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

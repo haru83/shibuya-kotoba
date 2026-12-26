@@ -3454,6 +3454,8 @@
     } catch (e) {
       photoDialog.setAttribute('open', '');
     }
+    const photoBody = photoDialog.querySelector('.photo-dialog-body');
+    if (photoBody) photoBody.scrollTop = 0; // cycle 719: new surface, top
     return true;
   }
   async function openCurrentPhotoCard() {
@@ -10612,6 +10614,7 @@
       });
     }
     if (!dialog.open) dialog.showModal();
+    body.scrollTop = 0; // cycle 719: new surface, top
   }
 
   function enterOutskirts(opts) {
@@ -14475,6 +14478,8 @@
       }).join('');
     }
     if (!zoneMapDialog.open) zoneMapDialog.showModal();
+    const zoneMapBody = document.getElementById('zone-map-body');
+    if (zoneMapBody) zoneMapBody.scrollTop = 0; // cycle 719: new surface, top
     return true;
   }
 

@@ -781,6 +781,7 @@
     panelExpanded = true;
     renderPanel();
     if (!dialog.open) dialog.showModal();
+    body.scrollTop = 0; // cycle 719: new surface, top
     return true;
   }
   function restoreDailyPanel() {
