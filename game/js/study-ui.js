@@ -499,6 +499,12 @@
   const mapDialogBody = document.getElementById('map-dialog-body');
   const rpgDialog = document.getElementById('rpg-dialog');
   const rpgDialogBody = document.getElementById('rpg-dialog-body');
+  // Cycle 555 (play audit): the shared RPG dialog title follows the
+  // surface (shop name / vending / guild hub), not always Shibuya guild.
+  function setRpgDialogTitle(text) {
+    const el = document.getElementById('rpg-dialog-title');
+    if (el) el.innerHTML = `${ico('sword')} ${Study ? Study.escapeHtml(text) : text}`;
+  }
   if (rpgDialog) {
     rpgDialog.addEventListener('close', () => {
       if (Study && Study.closeShopSession) Study.closeShopSession();
@@ -5227,6 +5233,7 @@
       return;
     }
     if (Study && Study.closeShopSession) Study.closeShopSession();
+    setRpgDialogTitle('시부야 모험 길드 · 퀘스트 & 장비');
     let tab = initialTab || 'quests';
     if (opts && opts.resetBagFilter) {
       bagCatFilter = 'all';
@@ -6501,6 +6508,7 @@
       }
       return;
     }
+    setRpgDialogTitle('자동판매기');
     if (Study && Study.openShopSession) Study.openShopSession('street_vending');
     // Cycle 479: finishing the 8-word vending set pays the one-time
     // completion reward (claim is idempotent in the engine, so
@@ -6716,6 +6724,7 @@
 
   function openShopBoardModal(shop) {
     if (!rpgDialog || !shop || !Study) return;
+    setRpgDialogTitle(shop.nameKo || '상점');
     if (Study.closeShopSession) Study.closeShopSession();
     const layout = window.ShibuyaInteriors ? window.ShibuyaInteriors.getIndoorLayout(shop.id) : null;
     const menu = window.ShibuyaInteriors ? window.ShibuyaInteriors.getShopMenu(shop.id) : [];
@@ -6795,6 +6804,7 @@
 
   function openShopDisplayModal(shop, opts) {
     if (!rpgDialog || !shop || !Study) return;
+    setRpgDialogTitle(shop.nameKo || '상점');
     const night = !!(opts && opts.night);
     const shopOnly = !!(opts && opts.shopOnly);
     const shopCats = Study.getShopCategories ? Study.getShopCategories(shop.id) : [];

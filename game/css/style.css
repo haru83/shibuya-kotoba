@@ -1621,6 +1621,7 @@ button.minimap-wrap:active {
   white-space: nowrap;
   max-width: 110px;
 }
+.npc-bubble .nb-quest { flex:none; width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; line-height:1; background:#e9b44c; color:#3a2a00; } .npc-bubble .nb-quest.ready { background:#40c057; color:#fff; }
 
 /* Interactive Full Shibuya OSM Map Dialog */
 dialog.map-dialog {

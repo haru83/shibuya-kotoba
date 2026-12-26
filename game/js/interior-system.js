@@ -1846,9 +1846,15 @@
         return m;
       };
       const [bx, bz, boardJa, boardKo] = layout.board;
+      let questHint = '';
+      try {
+        const nq0 = window.KotobaRpg && window.KotobaRpg.getNpcQuests
+          ? window.KotobaRpg.getNpcQuests(shop.id) : null;
+        if (nq0 && (nq0.ready.length || nq0.available.length)) questHint = ' · 의뢰 대화';
+      } catch (e) { /* decorative */ }
       indoorProps.push({
         id: shop.id + '_board', kind: 'board', shopId: shop.id, x: bx, z: bz,
-        jpLabel: `読む · ${boardJa}`, subLabel: `${boardKo} 읽기 · 단어 등록`,
+        jpLabel: `読む · ${boardJa}`, subLabel: `${boardKo} 읽기 · 단어 등록${questHint}`,
         boardJa, boardKo, word: layout.word
       });
       ring(bx, bz, 0xe9b44c);
@@ -1863,7 +1869,7 @@
       const dispLbl = DISPLAY_SHOP_LABELS[shop.id] || ['見る · 本日のおすすめ', '진열대 보기 · 오늘의 단어'];
       indoorProps.push({
         id: shop.id + '_display', kind: 'display', shopId: shop.id, x: dx, z: dz,
-        jpLabel: dispLbl[0], subLabel: dispLbl[1]
+        jpLabel: dispLbl[0], subLabel: dispLbl[1] + questHint
       });
       ring(dx, dz, 0x4dabf7);
       const [sx, sz, syaw, seatLabel, addChair] = layout.seat;
@@ -1934,7 +1940,17 @@
 
       const labelEl = document.createElement('div');
       labelEl.className = `world-marker interactive-marker npc-bubble ${cfg.type === 'anime' ? 'anime' : 'keigo'}${done ? ' done' : ''}`;
-      labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>`;
+      // Cycle 555 (play audit): quest marker on the giver NPC label so
+      // the accept/report entry point is visible in Shibuya shops too
+      // (? = report ready, ! = new request; talk via board/display).
+      let questMark = '';
+      try {
+        const nq = window.KotobaRpg && window.KotobaRpg.getNpcQuests
+          ? window.KotobaRpg.getNpcQuests(shop.id) : null;
+        if (nq && nq.ready.length) questMark = '<span class="nb-quest ready">?</span>';
+        else if (nq && nq.available.length) questMark = '<span class="nb-quest">!</span>';
+      } catch (e) { /* quest marker is decorative */ }
+      labelEl.innerHTML = `<span class="nb-ico">${ico(done ? 'check' : (cfg.type === 'anime' ? 'film' : 'mic'))}</span><span class="nb-name">${cfg.name}</span><span class="nb-title">${cfg.title}</span>${questMark}`;
       indoorLabelLayer.appendChild(labelEl);
 
       const entry = { ...cfg, x: cfg.ix || 0, z: cfg.iz || -2, completed: done, phase: idx * 0.8, model, labelEl };

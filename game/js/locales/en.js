@@ -22150,6 +22150,8 @@ window.KotobaLocales.en = {
 "<div class=\"quest-empty-row\">진행 중인 퀘스트가 없습니다. 마을 NPC에게 말을 걸면 부탁을 받을 수 있어요!</div>": "<div class=\"quest-empty-row\">No quests in progress. Talk to a town NPC to take on a request!</div>",
 "NPC에게 받을 수 있는 부탁": "Requests from NPCs",
 "새 부탁": "New request",
+" · 의뢰 대화": " · Quest talk",
+"자동판매기": "Vending machine",
 "보고 가능": "Ready to report",
 "하치코 수호단장 (코토바 도장)": "Hachiko Guardian Captain (Kotoba Dojo)",
 "아쉬워요. 가게를 나갔다 다시 들어오면 배달 퀴즈를 다시 풀 수 있어요!": "Too bad. Leave and re-enter the shop to retry the delivery quiz!",
