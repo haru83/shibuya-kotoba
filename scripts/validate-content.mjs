@@ -13349,6 +13349,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 672 nowrap overflow guard checked');
 }
 
+// Cycle 673: social/guide touch targets must stay >=44px.
+{
+  const css = readFileSync(join(root, 'game/css/style.css'), 'utf8');
+  for (const token of [
+    'body .mp-chat-scope,body .mp-chat-jump{min-height:44px}',
+    'body .mp-chat-close{width:44px;height:44px;flex:none}',
+    'body .mp-chat-act{min-height:44px;padding:2px 8px;display:inline-flex;align-items:center}',
+    'body .guide-row-summary{min-height:44px}',
+  ]) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 673 guard missing: ${token}`);
+  }
+  console.log('cycle 673 social touch-target guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
