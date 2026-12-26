@@ -13333,6 +13333,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 671 purge partial slot-preserve guard checked');
 }
 
+// Cycle 672: remaining nowrap surfaces (word card, daily summary,
+// quest reward/claim, phone tabs, buff/pet chips) must clip or
+// wrap inside their boundary like cycle 659 action labels.
+{
+  const css = readFileSync(join(root, 'game/css/style.css'), 'utf8');
+  for (const token of [
+    'body .word-card{box-sizing:border-box;overflow:hidden}',
+    'body .word-card-main{flex-wrap:wrap;white-space:normal;min-width:0}',
+    'body .daily-summary>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    'body .phone-tabs-6 .p-tab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  ]) {
+    if (!css.includes(token)) fatal.push(`style.css: cycle 672 guard missing: ${token}`);
+  }
+  console.log('cycle 672 nowrap overflow guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
