@@ -3838,7 +3838,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       fatal.push(`study-engine.js: cycle 147 stamp constant drifted (${lit})`);
     }
   }
-  if (!dailyShare.includes("awardReward({ xp: 50, stamps: 1, questType: 'LESSON' })")) {
+  // Cycle 660: stamp is all-clean only (dailyCompletionReward).
+  if (!dailyShare.includes('stamps: total > 0 && clean >= total ? 1 : 0,')) {
     fatal.push('daily-share.js: cycle 147 daily-words stamp reward drifted');
   }
   for (const lit of ['stamps: 1, yen: 1000, purified: 6',
@@ -3948,7 +3949,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       fatal.push(`study-engine.js: cycle 150 XP amount drifted (${lit})`);
     }
   }
-  if (!dailyShare.includes('xp: 50, stamps: 1')) {
+  // Cycle 660: per-word XP (clean +10, assisted +2).
+  if (!dailyShare.includes('xp: clean * 10 + assisted * 2,')) {
     fatal.push('daily-share.js: cycle 150 daily-words XP drifted');
   }
   for (const lit of ['xp: 15, stamps: 1, yen: 1000, purified: 6',
@@ -3994,7 +3996,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const lit of ['var WORD_COUNT = 5;',
     "var s = 'kotoba-daily-' + dateStr;",
     'st.results.push(wasAttempted ? 1 : 2);',
-    "window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });",
+    "window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: 'LESSON' });",
     "return r === 2 ? '🟩' : r === 1 ? '🟨' : '⬜';"]) {
     if (!dailyShare.includes(lit)) {
       fatal.push(`daily-share.js: cycle 151 daily-words rule drifted (${lit})`);
@@ -13051,6 +13053,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!css.includes(token)) fatal.push(`style.css: cycle 659 guard missing: ${token}`);
   }
   console.log('cycle 659 action-label overflow guard checked');
+}
+
+// Cycle 660: daily-words completion must pay per-word (clean full,
+// assisted decayed, stamp all-clean only), never the old
+// unconditional XP +50 / stamp +1 after elimination + hints.
+{
+  const daily = readFileSync(join(root, 'game/js/daily-share.js'), 'utf8');
+  for (const token of [
+    'function dailyCompletionReward(results, total) {',
+    'xp: clean * 10 + assisted * 2,',
+    'stamps: total > 0 && clean >= total ? 1 : 0,',
+    'var dailyReward = dailyCompletionReward(st.results, WORD_COUNT);',
+  ]) {
+    if (!daily.includes(token)) fatal.push(`daily-share.js: cycle 660 guard missing: ${token}`);
+  }
+  if (daily.includes('awardReward({ xp: 50, stamps: 1')) {
+    fatal.push('daily-share.js: cycle 660 unconditional daily full reward back');
+  }
+  console.log('cycle 660 daily-words elimination reward guard checked');
 }
 
 if (warn.length) {

@@ -204,8 +204,9 @@
   // date seed makes the same 5 words (and choice order) for
   // everyone, a wrong pick shows a topic/example hint and the
   // eventual correct pick is marked assisted, answers feed the
-  // FSRS queue and weakness log, completion pays XP +50 and a
-  // stamp once a day, and the share card carries only the grid.
+  // FSRS queue and weakness log, completion pays per-word XP
+  // (clean +10, assisted +2; stamp only when all clean, cycle
+  // 660) once a day, and the share card carries only the grid.
   // Pure read model over the saved state; nothing is written.
   function buildDailyGuide(state) {
     var results = (state && Array.isArray(state.results) ? state.results : [])
@@ -227,8 +228,9 @@
           + '힌트 뒤에 맞히면 △로 기록되고, 틀린 보기는 비활성화돼요.' },
         { label: '복습 연결', note: '맞힌 단어는 복습 큐에 등록돼요. 처음 틀리면 오답으로 기록돼 '
           + '복습 일정과 약점 분석에 반영돼요.' },
-        { label: '완성 보상', note: WORD_COUNT + '개를 모두 맞히면 XP +50 · 스탬프 +1을 하루 1회 받아요. '
-          + '학습한 날로 기록돼 연속 학습 기록에도 반영돼요.' },
+        { label: '완성 보상', note: WORD_COUNT + '개를 모두 맞히면 하루 1회 보상을 받아요. '
+          + '한 번에 맞힌 단어(✓)는 개당 XP +10, 힌트 뒤에 맞힌 단어(△)는 개당 XP +2예요. '
+          + '스탬프 +1은 전부 ✓일 때만 받아요. 학습한 날로 기록돼 연속 학습 기록에도 반영돼요.' },
         { label: '공유 카드', note: '🟩 ✓ · 🟨 △ · ⬜ 남은 단어로 표시돼요. 걸린 시간은 첫 선택부터 '
           + '완성까지 재고, 정답 단어는 공유 문구에 들어가지 않아요.' },
       ],
@@ -394,6 +396,23 @@
   function quizAttemptFor(state, date, pos) {
     return (state && state.date === date && state.pos === pos)
       ? state : createQuizAttempt(date, pos);
+  }
+  // Cycle 660: completion reward follows the same rule as the
+  // lesson/codex/dialogue surfaces (656-658): elimination after a
+  // wrong pick + hint must not pay the full reward. Clean (first
+  // try, result 2) words pay XP +10 each, assisted (result 1)
+  // words XP +2 each, and the stamp needs an all-clean run.
+  // All-clean stays XP +50 / stamp +1, unchanged.
+  function dailyCompletionReward(results, total) {
+    var list = Array.isArray(results) ? results : [];
+    var clean = list.filter(function (r) { return r === 2; }).length;
+    var assisted = list.filter(function (r) { return r === 1; }).length;
+    return {
+      xp: clean * 10 + assisted * 2,
+      stamps: total > 0 && clean >= total ? 1 : 0,
+      clean: clean,
+      assisted: assisted,
+    };
   }
   function markQuizWrong(state, choiceId, feedback) {
     state.attempted = true;
@@ -668,7 +687,8 @@
                 categoryLabel: cur.categoryLabel, topicLabel: cur.topicLabel });
             }
             if (st.results.length >= WORD_COUNT) {
-              window.KotobaStudy.awardReward({ xp: 50, stamps: 1, questType: 'LESSON' });
+              var dailyReward = dailyCompletionReward(st.results, WORD_COUNT);
+              window.KotobaStudy.awardReward({ xp: dailyReward.xp, stamps: dailyReward.stamps, questType: 'LESSON' });
               // Cycle 387: completion moment for world VFX (game.js).
               // score counts first-try answers (result 2); perfect = all.
               try {
