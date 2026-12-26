@@ -60,6 +60,7 @@ const DEVICE_LOCAL = new Set([
   'kotoba_board_draft_v1',
   'kotoba_diary_comment_drafts_v1',
   'kotoba_diary_draft_v1',
+  'kotoba_ema_draft_v1', // cycle 717 wish compose draft stays on device
   'kotoba_ema_rate_v1', // import must not reset the rate limit
   'kotoba_last_export_v1', // imported save must not claim a backup
   'kotoba_mp_reports_v1', // holds other players' chat text

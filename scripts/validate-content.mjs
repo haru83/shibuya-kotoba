@@ -12363,7 +12363,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   const deviceLocal = new Set([
     'kotoba_board_answer_drafts_v1', 'kotoba_board_draft_v1',
     'kotoba_diary_comment_drafts_v1', 'kotoba_diary_draft_v1',
-    'kotoba_ema_rate_v1', 'kotoba_last_export_v1',
+    'kotoba_ema_draft_v1', 'kotoba_ema_rate_v1', 'kotoba_last_export_v1',
     'kotoba_mp_reports_v1', 'kotoba_pre_import_v1',
     'kotoba_session_v1', 'kotoba_write_intents_v1',
   ]);
@@ -13991,6 +13991,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     if (!study.includes(wiring))
       fatal.push(`study-ui.js: cycle 716 details wiring missing: ${wiring}`);
   console.log('cycle 716 details open preserve checked');
+}
+
+// Cycle 717: the ema compose box must autosave its wish draft
+// (diary 233 / board 234 parity) -- closing the shrine dialog,
+// reloading, or crashing must not eat a half-written wish or the
+// edited nickname; a successful hang clears the draft.
+{
+  const harajuku = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  for (const wiring of ["const EMA_DRAFT_KEY = 'kotoba_ema_draft_v1';",
+    'function emaDraftRecord(text, presetId, nowMs)',
+    'function emaDraftDecision(raw, nowMs)',
+    'const emaDraft = loadEmaDraft();',
+    'if (emaDraft) textarea.value = emaDraft.text; // cycle 717',
+    'saveEmaDraft(textarea.value, selectedPresetId); // cycle 717',
+    'clearEmaDraft(); // cycle 717: submitted draft is spent',
+    "nickInput.addEventListener('input', () => {"])
+    if (!harajuku.includes(wiring))
+      fatal.push(`harajuku-system.js: cycle 717 ema draft wiring missing: ${wiring}`);
+  const saves = harajuku.split('saveEmaDraft(textarea.value, selectedPresetId); // cycle 717').length - 1;
+  if (saves !== 2)
+    fatal.push(`harajuku-system.js: cycle 717 draft saves ${saves} !== 2`);
+  console.log('cycle 717 ema draft preserve checked');
 }
 
 if (warn.length) {

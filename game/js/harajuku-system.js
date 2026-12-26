@@ -1448,6 +1448,10 @@
   const EMA_AUTHOR_SECRET_KEY = 'kotoba_diary_author_secret_v1';
   const EMA_RATE_KEY = 'kotoba_ema_rate_v1';
   const EMA_NICK_KEY = 'kotoba_ema_nick_v1';
+  // Cycle 717: ema compose draft autosave (device-local, like the
+  // diary/board drafts; excluded from the save export).
+  const EMA_DRAFT_KEY = 'kotoba_ema_draft_v1';
+  const EMA_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const EMA_PROFANITY_WORDS = [
     '씨발', '시발', '씨팔', '씨이발', '시이발', 'ㅅㅂ', '병신', '개새끼', '새끼야',
     '좆', '지랄', '니미', '엠창', '썅', '보지', '자지', '섹스',
@@ -1575,6 +1579,63 @@
       .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  /*EMA-DRAFT-CORE-START*/
+  // Cycle 717: the ema compose box was the last writing surface
+  // without a draft -- openEmaModal rebuilds the dialog body on
+  // every open, so closing the shrine dialog (X / backdrop / Esc),
+  // walking away, reloading, or a crash ate a half-written wish
+  // and the edited nickname (only saved on a hang attempt). The
+  // diary (233) and board (234) drafts already autosave; mirror
+  // them: save on every edit, restore on open, clear on a
+  // successful hang, discard after 7 days.
+  function emaDraftRecord(text, presetId, nowMs) {
+    const body = typeof text === 'string' ? text.slice(0, EMA_TEXT_MAX * 2) : '';
+    if (!body.trim() || !isFinite(nowMs)) return null;
+    return {
+      text: body,
+      presetId: typeof presetId === 'string' ? presetId.slice(0, 64) : '',
+      at: nowMs
+    };
+  }
+
+  function emaDraftDecision(raw, nowMs) {
+    if (!raw) return { action: 'none' };
+    let rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { return { action: 'discard' }; }
+    if (!rec || typeof rec.text !== 'string' || !rec.text.trim()
+        || !isFinite(rec.at) || !isFinite(nowMs)
+        || nowMs - rec.at > EMA_DRAFT_TTL_MS
+        || rec.at - nowMs > EMA_DRAFT_TTL_MS) {
+      return { action: 'discard' };
+    }
+    return {
+      action: 'restore',
+      text: rec.text.slice(0, EMA_TEXT_MAX * 2),
+      presetId: typeof rec.presetId === 'string' ? rec.presetId : ''
+    };
+  }
+  /*EMA-DRAFT-CORE-END*/
+
+  function saveEmaDraft(text, presetId) {
+    try {
+      const rec = emaDraftRecord(text, presetId, Date.now());
+      if (rec) localStorage.setItem(EMA_DRAFT_KEY, JSON.stringify(rec));
+      else localStorage.removeItem(EMA_DRAFT_KEY);
+    } catch (e) { /* private mode / quota: draft is best-effort */ }
+  }
+
+  function clearEmaDraft() {
+    try { localStorage.removeItem(EMA_DRAFT_KEY); } catch (e) { /* ignore */ }
+  }
+
+  function loadEmaDraft() {
+    let raw = null;
+    try { raw = localStorage.getItem(EMA_DRAFT_KEY); } catch (e) { /* ignore */ }
+    const decision = emaDraftDecision(raw, Date.now());
+    if (decision.action === 'discard') clearEmaDraft();
+    return decision.action === 'restore' ? decision : null;
   }
 
   function validateEmaInput(input, opts) {
@@ -2295,7 +2356,13 @@
     if (!dialog || !body) return;
     if (titleEl) titleEl.textContent = tKo('메이지신궁 · 에마 소원 걸기 (絵馬)');
 
-    let selectedPresetId = null;
+    // Cycle 717: restore an autosaved wish draft (dialog close /
+    // reload / crash no longer eats a half-written ema). A preset
+    // selection only survives while the text still matches it.
+    const emaDraft = loadEmaDraft();
+    const emaDraftWish = emaDraft ? getWishById(emaDraft.presetId) : null;
+    let selectedPresetId = emaDraftWish && emaDraft.text.trim() === emaDraftWish.jp
+      ? emaDraftWish.id : null;
     let boardSeq = 0;
     const boardState = {
       status: 'loading', // 'loading' | 'ready' | 'offline' | 'preparing'
@@ -2324,7 +2391,7 @@
     for (const w of EMA_WISHES) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'shrine-ema-btn';
+      btn.className = 'shrine-ema-btn' + (w.id === selectedPresetId ? ' selected' : '');
       btn.dataset.wish = w.id;
       const jpRuby = buildRubyText(w.jp, w.reading);
       btn.innerHTML = `<span class="shrine-ema-main">`
@@ -2349,6 +2416,7 @@
     textarea.setAttribute('aria-label', tKo('에마 소원 입력'));
     textarea.setAttribute('autocomplete', 'off');
     textarea.setAttribute('spellcheck', 'false');
+    if (emaDraft) textarea.value = emaDraft.text; // cycle 717
     compose.appendChild(textarea);
 
     const metaRow = document.createElement('div');
@@ -2451,6 +2519,10 @@
       counterEl.textContent = `${len} / ${EMA_TEXT_MAX}`;
       counterEl.classList.toggle('over', len > EMA_TEXT_MAX);
     };
+    if (emaDraft) { // cycle 717
+      updateCounter();
+      showFeedback(tKo('작성 중이던 초안을 복원했어요. 제출하면 지워져요.'), false);
+    }
 
     const getLocalFallbackItems = () => {
       const st = getShrineState();
@@ -2574,6 +2646,7 @@
         if (!wish) return;
         selectedPresetId = wish.id;
         textarea.value = wish.jp;
+        saveEmaDraft(textarea.value, selectedPresetId); // cycle 717
         updateCounter();
         showFeedback('', false);
         presetList.querySelectorAll('.shrine-ema-btn').forEach((b) => {
@@ -2594,6 +2667,21 @@
           presetList.querySelectorAll('.shrine-ema-btn').forEach((b) => b.classList.remove('selected'));
         }
       }
+      saveEmaDraft(textarea.value, selectedPresetId); // cycle 717
+    });
+
+    // Cycle 717: persist an edited nickname as it is typed, not
+    // only on a hang attempt, so closing the dialog keeps it.
+    nickInput.addEventListener('input', () => {
+      if (nickInput.readOnly) return;
+      try {
+        const cleanN = emaSanitizeNickname(nickInput.value);
+        if (cleanN) {
+          localStorage.setItem(EMA_NICK_KEY, emaClampGraphemes(cleanN, EMA_NICK_MAX).trim());
+        } else {
+          localStorage.removeItem(EMA_NICK_KEY);
+        }
+      } catch (e) { /* private mode / quota */ }
     });
 
     nickInput.addEventListener('keydown', (e) => {
@@ -2636,6 +2724,7 @@
       }
 
       showFeedback(tKo('에마를 소원판에 걸었어요!'), false);
+      clearEmaDraft(); // cycle 717: submitted draft is spent
       textarea.value = '';
       selectedPresetId = null;
       presetList.querySelectorAll('.shrine-ema-btn').forEach((b) => b.classList.remove('selected'));
@@ -7054,6 +7143,9 @@
       cursorFilter: emaCursorFilter,
       mergePage: emaMergePage,
       postBoardDecision: emaPostBoardDecision,
+      draftRecord: emaDraftRecord, // cycle 717
+      draftDecision: emaDraftDecision,
+      DRAFT_TTL_MS: EMA_DRAFT_TTL_MS,
       isMissingSchema: emaIsMissingSchema
     },
     isActive: () => active,
