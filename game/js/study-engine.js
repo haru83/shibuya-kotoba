@@ -4536,17 +4536,25 @@
   }
   // opts: { dailyTalk: true } counts talk pts once per KST day per shop
   // and reports whether today's talk heal is still available.
+  // opts.healWanted === false (cycle 597): the player's gauges the
+  // heal would refill are already full, so today's heal is deferred
+  // instead of consumed -- talking at full HP must not burn the
+  // once-a-day heal. Talk pts still count as usual.
   function addNpcAffinity(shopId, pts, opts) {
     if (!shopId || !(pts >= 0)) return null;
     const e = affinityEntry(shopId);
     const today = toDateStr(new Date());
     let counted = true;
     let healAvailable = null;
+    let healDeferred = false;
     if (opts && opts.dailyTalk) {
       counted = e.lastTalkDay !== today;
       healAvailable = e.healDay !== today;
       if (counted) { e.lastTalkDay = today; e.talks = (e.talks || 0) + 1; }
-      if (healAvailable) e.healDay = today;
+      if (healAvailable && opts.healWanted === false) {
+        healAvailable = false;
+        healDeferred = true;
+      } else if (healAvailable) e.healDay = today;
     }
     let leveledUp = false;
     let rewardYen = 0;
@@ -4561,7 +4569,7 @@
     }
     saveProfile();
     if (rewardYen) awardReward({ yen: rewardYen, xp: affinityLevel(e.pts || 0) * 5 });
-    const result = { ...getNpcAffinity(shopId), counted, healAvailable, leveledUp, rewardYen, gained: counted ? pts : 0 };
+    const result = { ...getNpcAffinity(shopId), counted, healAvailable, healDeferred, leveledUp, rewardYen, gained: counted ? pts : 0 };
     // Cycle 394: one event covers every affinity path (talk, prop,
     // menu, quest) so the level-up celebration cannot drift per caller.
     if (leveledUp) {

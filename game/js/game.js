@@ -11209,11 +11209,19 @@
       let healMsg = '';
       if (Study && Study.addNpcAffinity) {
         const key = npc.shopId || ('street:' + npc.id);
-        const aff = Study.addNpcAffinity(key, npc.shopId ? 2 : 0, { dailyTalk: true });
+        // Cycle 597: do not burn today's talk heal at full gauges.
+        // The heal refills HP (SP too at Lv.4), so it is only wanted
+        // when a gauge it would refill actually has room.
+        const preAff = Study.getNpcAffinity ? Study.getNpcAffinity(key) : null;
+        const healWanted = state.hp < state.maxHp
+          || (!!preAff && preAff.level >= 4 && state.sp < state.maxSp);
+        const aff = Study.addNpcAffinity(key, npc.shopId ? 2 : 0, { dailyTalk: true, healWanted });
         if (aff && aff.healAvailable) {
           state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * aff.healPct));
           if (aff.level >= 4) state.sp = state.maxSp;
           healMsg = ` · 대화 회복 HP ${Math.round(aff.healPct * 100)}%`;
+        } else if (aff && aff.healDeferred) {
+          healMsg = ' · 대화 회복은 필요할 때 받을 수 있어요 (오늘 기회 보존)';
         }
         if (aff && npc.shopId && aff.counted) {
           const rep = window.KotobaRpgData && window.KotobaRpgData.SHOP_REPS
@@ -11656,13 +11664,25 @@
           enterDungeon(1);
         }
       } else if (it.portal.id === 'outskirts_camp') {
-        spawnRestVfx('campfire', state.maxHp - state.hp, state.maxSp - state.sp);
-        healPlayer(state.maxHp, state.maxSp);
-        showToast('요요기 모닥불에서 휴식해 HP/SP가 100% 회복되었습니다!');
+        // Cycle 597: at full gauges say so instead of claiming a
+        // 100% heal that restored nothing.
+        if (state.hp >= state.maxHp && state.sp >= state.maxSp) {
+          showToast('HP와 SP가 이미 가득해요. 모닥불 휴식은 필요할 때 하세요.');
+        } else {
+          spawnRestVfx('campfire', state.maxHp - state.hp, state.maxSp - state.sp);
+          healPlayer(state.maxHp, state.maxSp);
+          showToast('요요기 모닥불에서 휴식해 HP/SP가 100% 회복되었습니다!');
+        }
       }
       return;
     }
     if (it.kind === 'dungeon_heal') {
+      // Cycle 597: the rest-floor spring is once per floor visit;
+      // touching it at full HP/SP must not consume it.
+      if (state.hp >= state.maxHp && state.sp >= state.maxSp) {
+        showToast('HP와 SP가 이미 가득해요. 휴식의 샘은 필요할 때 쓰세요.');
+        return;
+      }
       spawnRestVfx('spring', state.maxHp - state.hp, state.maxSp - state.sp);
       healPlayer(Math.round(state.maxHp * 0.5), state.maxSp);
       if (window.ShibuyaDungeon && window.ShibuyaDungeon.markHealUsed) window.ShibuyaDungeon.markHealUsed();

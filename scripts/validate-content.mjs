@@ -3913,7 +3913,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       fatal.push(`study-engine.js: cycle 149 affinity constant drifted (${lit})`);
     }
   }
-  if (!game.includes('Study.addNpcAffinity(key, npc.shopId ? 2 : 0, { dailyTalk: true })')) {
+  if (!game.includes('Study.addNpcAffinity(key, npc.shopId ? 2 : 0, { dailyTalk: true, healWanted })')) {
     fatal.push('game.js: cycle 149 talk affinity +2 drifted');
   }
   if (!quest.includes("(def.chain === 'main' ? 10 : 5) + (storyTone === 'best' ? 3 : 0)")) {
@@ -11918,6 +11918,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!seg.includes('triggerPetFeed();')) fatal.push('game.js: cycle 596 full-gauge snack pet feed missing');
   if (seg.includes("showToast('HP와 SP가 이미 가득해요.');")) fatal.push('game.js: cycle 596 snack full-gauge toast must not block pet feed');
   console.log('cycle 596 snack pet feed checked');
+}
+
+// Cycle 597: full-gauge heal opportunities are deferred, not
+// consumed -- dialogue heal (healWanted/healDeferred) and the
+// rest-floor spring guard before markHealUsed.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!engine.includes('opts.healWanted === false')) fatal.push('study-engine.js: cycle 597 heal deferral missing');
+  if (!game.includes('{ dailyTalk: true, healWanted }')) fatal.push('game.js: cycle 597 healWanted wiring missing');
+  const spring = game.slice(game.indexOf("if (it.kind === 'dungeon_heal')"), game.indexOf("if (it.kind === 'dungeon_stairs_up')"));
+  if (!(spring.indexOf('이미 가득해요') >= 0 && spring.indexOf('이미 가득해요') < spring.indexOf('markHealUsed'))) {
+    fatal.push('game.js: cycle 597 spring full-gauge guard must precede markHealUsed');
+  }
+  console.log('cycle 597 full-gauge heal deferral checked');
 }
 
 if (warn.length) {
