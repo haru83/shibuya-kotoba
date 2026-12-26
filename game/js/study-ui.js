@@ -2244,33 +2244,53 @@
     // Cycle 23: 32/900 stored diary questions have duplicate options
     // and the answer sits first in 604/900. Dedupe, top up from other
     // diary questions' options, and shuffle — once per open so the
-    // KR-toggle re-render keeps the same order.
-    const diaryQuizOpts = (diary.quiz || []).map((q) => {
-      const opts = [];
-      const seen = new Set();
-      for (const opt of [q.answer, ...(q.options || [])]) {
-        if (opt != null && !seen.has(opt)) { seen.add(opt); opts.push(opt); }
-      }
-      if (opts.length < 4) {
-        const pool = [];
-        (Study.db.diaries || []).forEach((d) => (d.quiz || []).forEach((oq) => {
-          (oq.options || []).forEach((opt) => { if (!seen.has(opt)) pool.push(opt); });
-        }));
-        for (let i = pool.length - 1; i > 0; i--) {
+    // KR-toggle re-render keeps the same order. Cycle 651: a retry
+    // rebuilds options; the failed attempt revealed every answer
+    // position, so an identical layout became position recall.
+    function buildDiaryQuizOpts(previousOpts) {
+      return (diary.quiz || []).map((q, qi) => {
+        const opts = [];
+        const seen = new Set();
+        for (const opt of [q.answer, ...(q.options || [])]) {
+          if (opt != null && !seen.has(opt)) { seen.add(opt); opts.push(opt); }
+        }
+        if (opts.length < 4) {
+          const pool = [];
+          (Study.db.diaries || []).forEach((d) => (d.quiz || []).forEach((oq) => {
+            (oq.options || []).forEach((opt) => { if (!seen.has(opt)) pool.push(opt); });
+          }));
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          for (const opt of pool) {
+            if (opts.length >= 4) break;
+            if (!seen.has(opt)) { seen.add(opt); opts.push(opt); }
+          }
+        }
+        for (let i = opts.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
+          [opts[i], opts[j]] = [opts[j], opts[i]];
         }
-        for (const opt of pool) {
-          if (opts.length >= 4) break;
-          if (!seen.has(opt)) { seen.add(opt); opts.push(opt); }
+        const previous = previousOpts && previousOpts[qi];
+        if (previous && opts.length > 1
+          && opts.every((opt, idx) => opt === previous[idx])) {
+          [opts[0], opts[opts.length - 1]] = [opts[opts.length - 1], opts[0]];
         }
-      }
-      for (let i = opts.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [opts[i], opts[j]] = [opts[j], opts[i]];
-      }
-      return opts;
-    });
+        return opts;
+      });
+    }
+    let diaryQuizOpts = buildDiaryQuizOpts(null);
+    function resetDiaryQuizForRetry() {
+      score = 0;
+      answeredSet.clear();
+      correctSet.clear();
+      chosenMap.clear();
+      resultMap.clear();
+      diaryFinalHtml = '';
+      diaryQuizOpts = buildDiaryQuizOpts(diaryQuizOpts);
+      render();
+    }
 
     function render() {
       const bodyHtml = Study.renderRubySegmentsHtml(diary.contentJp, showPitch);
@@ -2324,15 +2344,7 @@
       });
       encounterBody.querySelector('#btn-diary-kr').addEventListener('click', () => { showKr = !showKr; render(); });
       const diaryRetryBtn = encounterBody.querySelector('#btn-diary-retry');
-      if (diaryRetryBtn) diaryRetryBtn.addEventListener('click', () => {
-        score = 0;
-        answeredSet.clear();
-        correctSet.clear();
-        chosenMap.clear();
-        resultMap.clear();
-        diaryFinalHtml = '';
-        render();
-      });
+      if (diaryRetryBtn) diaryRetryBtn.addEventListener('click', resetDiaryQuizForRetry);
       bindBookmarkButtons(encounterBody);
       bindNestedGrammar(nestedGrammar.entries);
 
@@ -2396,15 +2408,7 @@
             if (diaryFinalEl) {
               diaryFinalEl.innerHTML = diaryFinalHtml;
               const retryBtn = diaryFinalEl.querySelector('#btn-diary-retry');
-              if (retryBtn) retryBtn.addEventListener('click', () => {
-                score = 0;
-                answeredSet.clear();
-                correctSet.clear();
-                chosenMap.clear();
-                resultMap.clear();
-                diaryFinalHtml = '';
-                render();
-              });
+              if (retryBtn) retryBtn.addEventListener('click', resetDiaryQuizForRetry);
             }
             if (passed) {
               (diary.vocabulary || []).forEach((v) => Study.registerWord(

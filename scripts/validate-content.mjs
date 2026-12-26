@@ -12858,6 +12858,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 650 arena kill stats guard checked');
 }
 
+// Cycle 651: diary quiz retry reshuffle -- a failed attempt reveals
+// answer positions, so retry must rebuild options and guarantee the
+// layout differs when more than one option exists.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of [
+    'function buildDiaryQuizOpts(previousOpts) {',
+    'diaryQuizOpts = buildDiaryQuizOpts(diaryQuizOpts);',
+    "addEventListener('click', resetDiaryQuizForRetry)",
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 651 guard missing: ${token}`);
+  }
+  if (ui.includes('const diaryQuizOpts = (diary.quiz || []).map')) {
+    fatal.push('study-ui.js: cycle 651 immutable retry options returned');
+  }
+  console.log('cycle 651 diary quiz retry reshuffle guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
