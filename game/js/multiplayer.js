@@ -734,6 +734,7 @@
   function isBlocked(id) {
     return blockedList.some(function (b) { return b.id === id; });
   }
+  var blockArm = { id: '', at: 0, btn: null }; // cycle 699: two-tap block
   // Cycle 196: HUD count = visible players only (session peers
   // minus blocked, plus unblocked QA debug peers).
   function refreshOnlineCount() {
@@ -1009,7 +1010,31 @@
     if (!mine) {
       var blockBtn = el('button', 'mp-chat-act', '차단');
       blockBtn.type = 'button';
-      blockBtn.addEventListener('click', function () { blockPeer(msg.id, msg.nick); });
+      // Cycle 699: the block button sits on every chat line and one
+      // tap hid the avatar and purged that peer's lines for good
+      // (unblock restores the player, not the purged history), so a
+      // scroll mis-tap cost the conversation. Arm first (정말 차단,
+      // 600ms dwell, 6s expiry), like cycles 686-698. The arm is
+      // keyed by peer so any of their lines can confirm.
+      blockBtn.addEventListener('click', function () {
+        var now = performance.now();
+        if (blockArm.id !== msg.id || now - blockArm.at > 6000) {
+          if (blockArm.btn) blockArm.btn.textContent = '차단';
+          blockArm = { id: msg.id, at: now, btn: blockBtn };
+          blockBtn.textContent = '정말 차단';
+          setTimeout(function () {
+            if (blockArm.btn === blockBtn
+              && performance.now() - blockArm.at > 6000) {
+              blockArm = { id: '', at: 0, btn: null };
+              blockBtn.textContent = '차단';
+            }
+          }, 6100);
+          return;
+        }
+        if (now - blockArm.at < 600) return; // cycle 699 dwell
+        blockArm = { id: '', at: 0, btn: null };
+        blockPeer(msg.id, msg.nick);
+      });
       var reportBtn = el('button', 'mp-chat-act', '신고');
       reportBtn.type = 'button';
       reportBtn.addEventListener('click', function () { reportPeer(msg, reportBtn); });

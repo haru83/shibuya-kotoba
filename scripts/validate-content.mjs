@@ -13694,6 +13694,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 698 controls reset confirm checked');
 }
 
+// Cycle 699: chat block must keep the two-tap arm (one tap hid the
+// avatar and purged that peer's chat lines for good).
+{
+  const mp = readFileSync(join(root, 'game/js/multiplayer.js'), 'utf8');
+  for (const token of ["var blockArm = { id: '', at: 0, btn: null };",
+    'blockArm.id !== msg.id',
+    'now - blockArm.at > 6000',
+    'now - blockArm.at < 600',
+    "'정말 차단'"])
+    if (!mp.includes(token)) fatal.push(`multiplayer.js: cycle 699 guard missing: ${token}`);
+  console.log('cycle 699 chat block confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
