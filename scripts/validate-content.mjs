@@ -4019,7 +4019,8 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const lit of ['const SAVE_EXPORT_KEYS = SAVE_KEYS.filter((k) => !k.endsWith(\'_bak\'));',
     "const SESSION_KEY = 'kotoba_session_v1';",
     'const SAVE_MAX_BYTES = 2 * 1024 * 1024;',
-    "localStorage.setItem('kotoba_pre_import_v1', JSON.stringify(collectSaveData()));"]) {
+    "snapshotText = JSON.stringify(collectSaveData());",
+    "localStorage.setItem('kotoba_pre_import_v1', snapshotText);"]) {
     if (!game.includes(lit)) {
       fatal.push(`game.js: cycle 152 save rule drifted (${lit})`);
     }
@@ -12685,6 +12686,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game.js: cycle 642 failed NPC lesson settles as completed talk');
   }
   console.log('cycle 642 social async ownership guard checked');
+}
+
+// Cycle 643: save import partial-failure rollback -- a quota error
+// mid-apply must restore every allowlisted key byte-exact instead
+// of reloading into a mixed save, and the pre-import snapshot must
+// read back byte-exact before any key is touched.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function saveImportOutcomeDecision(failed, rollbackFailed)',
+    "if (localStorage.getItem('kotoba_pre_import_v1') !== snapshotText)",
+    'const before = {};',
+    "return { ok: false, failed, reason: 'rolled-back' };",
+    "return { ok: false, failed, rollbackFailed, reason: 'partial' };",
+    'saveImportOutcomeDecision,'
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 643 guard missing: ${token}`);
+  }
+  const handled = (game.match(/applied\.reason === 'rolled-back'/g) || []).length;
+  if (handled !== 2) fatal.push(`game.js: cycle 643 rolled-back handlers ${handled} !== 2`);
+  console.log('cycle 643 save import rollback guard checked');
 }
 
 if (warn.length) {

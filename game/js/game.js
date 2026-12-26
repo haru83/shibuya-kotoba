@@ -13282,6 +13282,16 @@
     el.innerHTML = `<div class="controls-hint save-guide-summary">${guide.summary}</div>`
       + guide.rows.map((r) => `<div class="controls-hint controls-guide-row save-guide-row"><strong>${r.label}</strong> ${r.note}</div>`).join('');
   }
+  // Cycle 643: import outcome. A partial write (quota mid-apply)
+  // used to reload into a mixed save -- some keys imported, some
+  // original, some deleted -- leaving only the manual snapshot
+  // restore. Now any failed/ unverified write rolls every key back
+  // to its exact pre-import value; only if the rollback itself
+  // fails does the caller reload into the mixed state.
+  function saveImportOutcomeDecision(failed, rollbackFailed) {
+    if (!failed) return 'applied';
+    return rollbackFailed ? 'partial' : 'rolled-back';
+  }
   function applySavePayload(payload) {
     // Snapshot current save first so a bad import is recoverable.
     // Cycle 37: if the snapshot cannot be written (quota), abort
@@ -13290,10 +13300,24 @@
     // latest pre-import backup is ever kept. Restoring that snapshot
     // goes through this same path, so the pre-restore state becomes
     // the new snapshot and the restore itself can be undone.
+    let snapshotText;
     try {
-      localStorage.setItem('kotoba_pre_import_v1', JSON.stringify(collectSaveData()));
+      snapshotText = JSON.stringify(collectSaveData());
+      localStorage.setItem('kotoba_pre_import_v1', snapshotText);
+      // Cycle 643: a snapshot that does not read back byte-exact
+      // is no safety net; abort before touching any save key.
+      if (localStorage.getItem('kotoba_pre_import_v1') !== snapshotText) {
+        return { ok: false, failed: Object.keys(payload.data).length, reason: 'snapshot' };
+      }
     } catch (e) {
       return { ok: false, failed: Object.keys(payload.data).length, reason: 'snapshot' };
+    }
+    // Cycle 643: exact pre-import values for every allowlisted key
+    // (including _bak mirrors the export omits), captured after the
+    // collect flush so rollback restores the flushed state.
+    const before = {};
+    for (const k of SAVE_KEYS) {
+      try { before[k] = localStorage.getItem(k); } catch (e) { before[k] = null; }
     }
     let failed = 0;
     // Clean replace (cycle 52): drop allowlisted keys the payload does
@@ -13305,22 +13329,67 @@
     // is a device preference: preserved when the payload has none.
     const hasIdentity = SAVE_IDENTITY_KEYS.some((k) =>
       k !== 'kotoba_mp_id' && k in payload.data);
+    const removed = [];
     for (const k of SAVE_KEYS) {
       if (!(k in payload.data)) {
         if (k === 'kotoba-locale') continue;
         if (!hasIdentity && SAVE_IDENTITY_KEYS.indexOf(k) !== -1) continue;
+        removed.push(k);
         try { localStorage.removeItem(k); } catch (e) { failed++; }
       }
     }
     Object.keys(payload.data).forEach((k) => {
       try { localStorage.setItem(k, payload.data[k]); } catch (e) { failed++; }
     });
+    // Cycle 643: verify the landed state synchronously (no other
+    // tab can interleave); a mismatch counts as a failed write.
+    if (!failed) {
+      for (const k of Object.keys(payload.data)) {
+        try {
+          if (localStorage.getItem(k) !== payload.data[k]) failed++;
+        } catch (e) { failed++; }
+      }
+      for (const k of removed) {
+        try {
+          if (localStorage.getItem(k) !== null) failed++;
+        } catch (e) { failed++; }
+      }
+    }
+    if (failed) {
+      // Roll back: drop keys that did not exist before first (frees
+      // quota), then restore every original value byte-exact.
+      let rollbackFailed = 0;
+      for (const k of SAVE_KEYS) {
+        if (before[k] !== null) continue;
+        try { localStorage.removeItem(k); } catch (e) { rollbackFailed++; }
+      }
+      for (const k of SAVE_KEYS) {
+        if (before[k] === null) continue;
+        try { localStorage.setItem(k, before[k]); } catch (e) { rollbackFailed++; }
+      }
+      if (!rollbackFailed) {
+        for (const k of SAVE_KEYS) {
+          try {
+            if (localStorage.getItem(k) !== before[k]) rollbackFailed++;
+          } catch (e) { rollbackFailed++; }
+        }
+      }
+      const outcome = saveImportOutcomeDecision(failed, rollbackFailed);
+      if (outcome === 'rolled-back') {
+        // In-memory state still matches storage, so pending
+        // debounced writes stay valid and no reload is needed.
+        return { ok: false, failed, reason: 'rolled-back' };
+      }
+      if (Study && Study.cancelPendingSave) Study.cancelPendingSave();
+      if (window.KotobaRpg && window.KotobaRpg.cancelPendingSave) window.KotobaRpg.cancelPendingSave();
+      return { ok: false, failed, rollbackFailed, reason: 'partial' };
+    }
     // Cycle 43: cancel any pending debounced write so neither the
     // timer nor the reload's beforeunload flush overwrites the
     // just-imported save with the old in-memory state.
     if (Study && Study.cancelPendingSave) Study.cancelPendingSave();
     if (window.KotobaRpg && window.KotobaRpg.cancelPendingSave) window.KotobaRpg.cancelPendingSave();
-    return { ok: failed === 0, failed };
+    return { ok: true, failed: 0 };
   }
   const saveStatus = document.getElementById('save-transfer-status');
   function setSaveStatus(msg) { if (saveStatus) saveStatus.textContent = msg; }
@@ -13380,6 +13449,11 @@
     if (applied && !applied.ok && applied.reason === 'snapshot') {
       setSaveStatus('저장 공간이 부족해 가져오기를 중단했어요. 현재 기록은 그대로예요.');
       showToast('저장 공간 부족으로 가져오기를 중단했어요');
+      return true;
+    }
+    if (applied && !applied.ok && applied.reason === 'rolled-back') {
+      setSaveStatus('일부 항목을 저장하지 못해 원래 기록으로 되돌렸어요. 현재 기록은 그대로예요.');
+      showToast('가져오기를 되돌렸어요. 현재 기록은 그대로예요');
       return true;
     }
     if (applied && !applied.ok) {
@@ -13592,6 +13666,12 @@
       renderSaveRestore();
       return;
     }
+    if (applied && !applied.ok && applied.reason === 'rolled-back') {
+      setSaveStatus('일부 항목을 저장하지 못해 원래 기록으로 되돌렸어요. 현재 기록은 그대로예요.');
+      showToast('복원을 되돌렸어요. 현재 기록은 그대로예요');
+      renderSaveRestore();
+      return;
+    }
     if (applied && !applied.ok) {
       setSaveStatus(`일부 항목(${applied.failed}개)을 저장하지 못했어요. 새로고침해요…`);
       showToast('일부 저장 항목을 복원하지 못했어요');
@@ -13611,6 +13691,7 @@
   // Exposed for stub tests.
   window.KotobaSaveTransfer = {
     collectSaveData, validateSavePayload, applySavePayload,
+    saveImportOutcomeDecision,
     summarizeSavePayload, getPreImportSnapshot, buildSaveGuide, SAVE_KEYS,
     SAVE_EXPORT_KEYS, SAVE_IDENTITY_KEYS, validateSaveIdentityShapes,
     backupReminderDecision, readBackupMeta, recordSaveExport, maybeRemindBackup,
