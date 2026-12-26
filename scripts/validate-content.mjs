@@ -11747,6 +11747,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 571 zone modal close checked');
 }
 
+// Cycle 572: diary partial-ruby re-split + keigo mixed-kana fixes stay fixed.
+{
+  const diaries = readFileSync(join(root, 'game/data/diaries.json'), 'utf8');
+  const keigo = readFileSync(join(root, 'game/data/keigo.json'), 'utf8');
+  for (const pair of ['"text":"サッカー部","ruby":"ぶ"', '"text":"お得","ruby":"とく"',
+    '"text":"昼休み","ruby":"ひるやす"', '"text":"落ち着","ruby":"おちつく"',
+    '"text":"ピント調節筋","ruby":"きん"']) {
+    if (diaries.includes(pair)) fatal.push(`diaries.json: cycle 572 partial ruby remains ${pair}`);
+  }
+  if (!diaries.includes('"text":"サッカー"},{"text":"部","ruby":"ぶ"}')) fatal.push('diaries.json: cycle 572 re-split missing');
+  for (const bad of ['おあつまリ', 'エだぶり', 'ヴぃら', 'だいはおき']) {
+    if (keigo.includes(bad)) fatal.push(`keigo.json: cycle 572 pronunciation error remains ${bad}`);
+  }
+  console.log('cycle 572 diary partial ruby checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
