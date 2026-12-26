@@ -1703,6 +1703,19 @@
     if (gx < 0 || gy < 0 || gx >= GRID || gy >= GRID) return true;
     return !layout.grid[cellKey(gx, gy)];
   }
+  // Cycle 586: projectile cleanup still used the pre-maze 26m
+  // hall bound (+-12.5m), so ranged mobs and boss fans/rings fired
+  // outside the central 25x25m vanished after one frame on the
+  // current 62m floors (boss room centre z~-18, entrance z=22).
+  // Bound matches resolveCollision/loot clamp (+-29.8m); walls
+  // also stop projectiles so they cannot hit through maze walls.
+  const PROJECTILE_BOUND = 29.8;
+  function projectileExpired(p, hitPlayer, solid) {
+    if (!p) return true;
+    if (hitPlayer || !(p.life > 0)) return true;
+    if (Math.abs(p.x) > PROJECTILE_BOUND || Math.abs(p.z) > PROJECTILE_BOUND) return true;
+    return typeof solid === 'boolean' ? solid : isSolidAt(p.x, p.z);
+  }
   function hasLineOfSight(x0, z0, x1, z1) {
     const dist = Math.hypot(x1 - x0, z1 - z0);
     const steps = Math.max(1, Math.ceil(dist / 0.5));
@@ -5322,7 +5335,7 @@
         if (callbacks && callbacks.onPlayerSlow) callbacks.onPlayerSlow(p.slowPct, p.slowSec);
         window.dispatchEvent(new CustomEvent('kotoba:player-slow', { detail: { slowPct: p.slowPct, slowSec: p.slowSec, source: p.srcName } }));
       }
-      if (hitPlayer || p.life <= 0 || Math.abs(p.x) > 12.5 || Math.abs(p.z) > 12.5) {
+      if (projectileExpired(p, hitPlayer)) {
         if (p.mesh.parent) p.mesh.parent.remove(p.mesh);
         projectiles.splice(i, 1);
       }
@@ -5524,6 +5537,8 @@
     floorMobPlan,
     propRelicPlan,
     roomClearDecision,
+    projectileExpired,
+    projectileBound: PROJECTILE_BOUND,
     trapRoomCandidate,
     trapCycleDecision,
     trapDamageForFloor,

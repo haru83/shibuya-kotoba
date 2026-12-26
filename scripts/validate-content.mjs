@@ -11798,6 +11798,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 575 hero fashion yen-only checked');
 }
 
+// Cycle 586: dungeon projectiles use the 62m floor bound, not the
+// old 26m hall bound, and stop on maze walls.
+{
+  const dungeon = readFileSync(join(root, 'game/js/dungeon-system.js'), 'utf8');
+  if (dungeon.includes('Math.abs(p.x) > 12.5')) fatal.push('dungeon-system.js: cycle 586 stale projectile bound remains');
+  if (!dungeon.includes('const PROJECTILE_BOUND = 29.8;')) fatal.push('dungeon-system.js: cycle 586 projectile bound missing');
+  if (!dungeon.includes('if (projectileExpired(p, hitPlayer))')) fatal.push('dungeon-system.js: cycle 586 projectile expiry not wired');
+  console.log('cycle 586 dungeon projectile bound checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
