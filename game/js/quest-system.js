@@ -45,11 +45,14 @@
       },
       ownedWeapons: ['bokuto'],
       equippedWeapon: 'bokuto',
-      activeQuests: {
-        m1_yoyogi_herbs: { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() }
-      },
+      // Cycle 576: m1 is NOT auto-accepted for a new player either.
+      // Like every other quest (cycles 552/563) it is accepted by
+      // talking to the giver NPC (라멘집 대장, ! marker); auto-accept
+      // skipped the intro scene/expression choice and counted
+      // objectives before the request was ever heard.
+      activeQuests: {},
       completedQuests: [],
-      trackedQuestId: 'm1_yoyogi_herbs',
+      trackedQuestId: null,
       maxFloorReached: 0,
       unlockedElevators: [1],
       dungeonProgress: defaultDungeonProgress(),
@@ -2701,11 +2704,9 @@
     if (!isPlainObject(state.ngPlus)) state.ngPlus = { cycle: 0, startedAt: 0 };
     state.ngPlus.cycle = (state.ngPlus.cycle || 0) + 1;
     state.ngPlus.startedAt = Date.now();
-    const first = D.QUESTS.find((q) => q.chain === 'main' && !q.reqQuest);
-    if (first) {
-      state.activeQuests[first.id] = { kills: {}, lessons: 0, visitedShops: {}, delivered: false, startedAt: Date.now() };
-      state.trackedQuestId = first.id;
-    }
+    // Cycle 576: NG+ also starts with no active main — m1 shows as
+    // available (!) at 라멘집 대장 and is re-accepted by dialogue.
+    state.trackedQuestId = Object.keys(state.activeQuests)[0] || null;
     save();
     // Cycle 399: NG+ start is the rarest milestone in the game;
     // announce it so game.js can celebrate (queued until the RPG
@@ -2716,7 +2717,7 @@
       }));
     } catch (e) { /* non-browser harness */ }
     const scale = getEnemyScale();
-    return { ok: true, cycle: state.ngPlus.cycle, msg: `${state.ngPlus.cycle + 1}회차 시작! 메인 퀘스트 보상 +${state.ngPlus.cycle * 25}% · 적 HP +${Math.round((scale.hpMult - 1) * 100)}% / 공격 +${Math.round((scale.atkMult - 1) * 100)}% · 도감·장비·호감도는 그대로예요.` };
+    return { ok: true, cycle: state.ngPlus.cycle, msg: `${state.ngPlus.cycle + 1}회차 시작! 메인 퀘스트 보상 +${state.ngPlus.cycle * 25}% · 적 HP +${Math.round((scale.hpMult - 1) * 100)}% / 공격 +${Math.round((scale.atkMult - 1) * 100)}% · 도감·장비·호감도는 그대로예요. 라멘집 대장에게 말을 걸어 첫 부탁을 받아보세요.` };
   }
 
   window.KotobaRpg = {
