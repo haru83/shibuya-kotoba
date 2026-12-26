@@ -1757,6 +1757,16 @@
     return 'created_at.lt.' + ts + ',and(created_at.eq.' + ts + ',id.lt.' + cursor.id + ')';
   }
 
+  // Cycle 641: a hang-post that lands after the user refreshed
+  // the board must not overwrite the newer fetch. Success asks
+  // for a fresh fetch (which now includes the new ema); failure
+  // keeps whatever the newer refresh decided instead of forcing
+  // the board offline/preparing.
+  function emaPostBoardDecision(startSeq, currentSeq, ok) {
+    if (startSeq === currentSeq) return 'apply';
+    return ok ? 'refresh' : 'keep';
+  }
+
   function emaMergePage(existing, page) {
     const seen = {};
     const out = [];
@@ -2481,8 +2491,8 @@
       ensureEmaBoardClient()
         .then((client) => client.fetchPage(cursor))
         .then((res) => {
-          boardState.loadingMore = false;
           if (seq !== boardSeq) return;
+          boardState.loadingMore = false;
           if (res.ok) {
             boardState.items = emaMergePage(boardState.items, res.items);
             boardState.hasMore = !!res.hasMore;
@@ -2493,8 +2503,8 @@
           renderBoard();
         })
         .catch(() => {
-          boardState.loadingMore = false;
           if (seq !== boardSeq) return;
+          boardState.loadingMore = false;
           renderBoard();
         });
     };
@@ -2611,6 +2621,7 @@
       // Fire-and-forget post to shared Supabase ema_board (local hang already succeeded)
       const authorToken = emaGetAuthorSecret();
       const localEntryRef = res.entry;
+      const postSeq = boardSeq;
       ensureEmaBoardClient()
         .then((client) => client.postEma({ text: localEntryRef.text, nickname: localEntryRef.nickname }, authorToken))
         .then((postRes) => {
@@ -2618,13 +2629,19 @@
             emaSaveOwnToken(postRes.item.id, authorToken);
             localEntryRef.remoteId = postRes.item.id;
             persistShrineState();
-            boardState.status = 'ready';
-            boardState.items = emaMergePage([postRes.item], boardState.items);
-            renderBoard();
+            if (emaPostBoardDecision(postSeq, boardSeq, true) === 'refresh') {
+              refreshBoard();
+            } else {
+              boardState.status = 'ready';
+              boardState.items = emaMergePage([postRes.item], boardState.items);
+              renderBoard();
+            }
           } else if (postRes.reason === 'preparing' || postRes.reason === 'offline'
             || postRes.reason === 'timeout' || postRes.reason === 'error') {
-            boardState.status = postRes.reason === 'preparing' ? 'preparing' : 'offline';
-            renderBoard();
+            if (emaPostBoardDecision(postSeq, boardSeq, false) === 'apply') {
+              boardState.status = postRes.reason === 'preparing' ? 'preparing' : 'offline';
+              renderBoard();
+            }
           } else if (postRes.reason === 'blocked' || postRes.reason === 'rate') {
             if (window.KotobaGame && window.KotobaGame.showToast) {
               window.KotobaGame.showToast(emaReasonMessage(postRes), 3500);
@@ -2632,8 +2649,10 @@
           }
         })
         .catch(() => {
-          boardState.status = 'offline';
-          renderBoard();
+          if (emaPostBoardDecision(postSeq, boardSeq, false) === 'apply') {
+            boardState.status = 'offline';
+            renderBoard();
+          }
         });
     });
 
@@ -7014,6 +7033,7 @@
       decodeRow: emaDecodeRow,
       cursorFilter: emaCursorFilter,
       mergePage: emaMergePage,
+      postBoardDecision: emaPostBoardDecision,
       isMissingSchema: emaIsMissingSchema
     },
     isActive: () => active,

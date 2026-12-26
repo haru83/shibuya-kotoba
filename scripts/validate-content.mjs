@@ -12605,6 +12605,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 640 comment/answer load seq guard checked');
 }
 
+// Cycle 641: ema hang-post vs board refresh race -- the post
+// completion must not overwrite a newer refresh, and a stale
+// load-more must not clear the newer generation's flag.
+{
+  const hj = readFileSync(join(root, 'game/js/harajuku-system.js'), 'utf8');
+  for (const token of [
+    'function emaPostBoardDecision(startSeq, currentSeq, ok)',
+    'const postSeq = boardSeq;',
+    "emaPostBoardDecision(postSeq, boardSeq, true) === 'refresh'",
+    'postBoardDecision: emaPostBoardDecision,'
+  ]) {
+    if (!hj.includes(token)) fatal.push(`harajuku-system.js: cycle 641 guard missing: ${token}`);
+  }
+  const gated = (hj.match(/emaPostBoardDecision\(postSeq, boardSeq, false\) === 'apply'/g) || []).length;
+  if (gated !== 2) fatal.push(`harajuku-system.js: cycle 641 gated failures ${gated} !== 2`);
+  const lm = hj.slice(hj.indexOf('const loadMoreBoard = () => {'));
+  const lmBody = lm.slice(0, lm.indexOf('const handleDeleteOwn'));
+  if (/boardState\.loadingMore = false;\n\s+if \(seq !== boardSeq\)/.test(lmBody)) {
+    fatal.push('harajuku-system.js: cycle 641 stale load-more clears flag before seq check');
+  }
+  console.log('cycle 641 ema post refresh race guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
