@@ -13647,6 +13647,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 694 craft recipe confirm checked');
 }
 
+// Cycle 695: streak-freeze buying must keep the two-tap arm
+// (repeated mistaps drained 3 stamps each, with no cap).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let streakFreezeArmAt = 0',
+    'confirmTapAllowed(streakFreezeArmAt, performance.now())',
+    'performance.now() - streakFreezeArmAt > 6000',
+    "'정말 보호권 구매'"])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 695 guard missing: ${token}`);
+  console.log('cycle 695 streak-freeze confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

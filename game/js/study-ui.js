@@ -699,6 +699,7 @@
   let weaponForgeArm = { id: '', at: 0 }; // cycle 692: two-tap weapon forge
   let fashionBuyArm = { key: '', at: 0 }; // cycle 693: two-tap pricey fashion/costume buy
   let craftRecipeArm = { id: '', at: 0 }; // cycle 694: two-tap pricey material craft
+  let streakFreezeArmAt = 0; // cycle 695: two-tap streak-freeze buy
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -5213,7 +5214,7 @@
           </div>
           <div class="shiba-stage-actions">
             <button type="button" id="btn-feed-pet" class="mini-pill-btn">${ico('paw')} 간식 급여</button>
-            <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개" ${p.stamps < 3 ? 'disabled' : ''}>${ico('snowflake')} 스트릭 보호권 (${ico('paw')} 3)</button>
+            <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개" ${p.stamps < 3 ? 'disabled' : ''}>${ico('snowflake')} ${streakFreezeArmAt && performance.now() - streakFreezeArmAt <= 6000 ? '정말 보호권 구매' : '스트릭 보호권'} (${ico('paw')} 3)</button>
             <button type="button" id="btn-offering-stamp" class="mini-pill-btn" ${p.stamps < (Study.OFFERING?.stamps ?? 20) ? 'disabled' : ''}>${offeringArm.currency === 'stamp' && performance.now() - offeringArm.at <= 6000 ? '정말 공물' : '공물'} (${ico('paw')} 20)</button>
             <button type="button" id="btn-offering-yen" class="mini-pill-btn" ${p.yen < (Study.OFFERING?.yen ?? 20000) ? 'disabled' : ''}>${offeringArm.currency === 'yen' && performance.now() - offeringArm.at <= 6000 ? '정말 공물 (¥20,000)' : '공물 (¥20,000)'}</button>
           </div>
@@ -5287,6 +5288,19 @@
     });
 
     phoneBody.querySelector('#btn-buy-freeze').addEventListener('click', () => {
+      // Cycle 695: the freeze button sits between pet feeding and
+      // the offering buttons, and repeated taps drained 3 stamps
+      // each with no inventory cap. Arm first, confirm after the
+      // dwell (687-694 parity); the arm expires in 6s.
+      if (!streakFreezeArmAt
+        || performance.now() - streakFreezeArmAt > 6000) {
+        streakFreezeArmAt = performance.now();
+        Sound.ui();
+        renderShibaTab();
+        return;
+      }
+      if (!confirmTapAllowed(streakFreezeArmAt, performance.now())) return; // cycle 695
+      streakFreezeArmAt = 0;
       const res = Study.buyStreakFreeze();
       if (!res.ok) Sound.hit(); // cycle 484: success celebrates on phone close
       toast(res.msg);
@@ -5297,7 +5311,7 @@
     // Cycle 690: the offering buttons sit next to the 3-stamp
     // streak-freeze button, so one mistap irreversibly spent
     // 20 stamps or ¥20,000. Arm first, confirm after the dwell
-    // (687-689 parity); the freeze purchase stays one tap.
+    // (687-689 parity).
     [['#btn-offering-stamp', 'stamp'], ['#btn-offering-yen', 'yen']].forEach(([sel, cur]) => {
       const btn = phoneBody.querySelector(sel);
       if (!btn || !Study.buyPurificationOffering) return;

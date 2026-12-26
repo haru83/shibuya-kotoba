@@ -19252,6 +19252,7 @@ window.KotobaLocales.en = {
 "정말 제련 & 장착": "Really Forge & Equip",
 "정말 구매": "Really Buy",
 "정말 제작하기": "Really Craft",
+"정말 보호권 구매": "Really Buy Shield",
 "HP·SP 가득": "HP/SP Full",
 "효과 없음": "No Effect",
 "HP·SP 가득 · 더 강한 버프가 이미 있어요. 지금 써도 효과가 없어요.": "HP/SP are full and a stronger buff is already active. Using it now would have no effect.",
