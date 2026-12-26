@@ -6220,7 +6220,18 @@
       // Cycle 706: bag use re-renders in place; when the used item
       // depletes, the next item's use button lands under the finger
       // and a double-tap consumed it too. Timestamp for ghost guard.
+      // Cycle 727: the hub itself opens on pointerdown (HUD bag/RPG
+      // pills, quest-board marker), and every render replaces the
+      // whole body, yet only bag use was guarded. The opening tap
+      // (or a tab/filter/expand double-tap echo) could land on an
+      // unguarded action under the finger: dungeon-floor/outskirts
+      // teleport, arena start, quest guide/story, weapon equip,
+      // shop jump, title equip, mob-word register, NG+ arm. Guard
+      // every consequential hub action with this render timestamp
+      // (450ms + own pointerdown, 683 parity); tabs, filter chips,
+      // slots and row toggles stay instant (723 precedent).
       const hubRenderedAt = performance.now();
+      const hubGuard = (b) => bindQuizOptionGhostGuard(b, hubRenderedAt); // cycle 727
       // Cycle 716: same-tab rerenders (equip, title, filters) keep
       // expanded forge/achievement rows and scroll; a tab switch
       // is a new surface and starts closed at the top.
@@ -7171,14 +7182,18 @@
         b.addEventListener('click', () => { tab = b.dataset.t; Sound.ui(); render(); });
       });
       const arenaBtn = rpgDialogBody.querySelector('#btn-start-arena');
-      if (arenaBtn) arenaBtn.addEventListener('click', () => {
+      if (arenaBtn) {
+        const ghostGuard = hubGuard(arenaBtn); // cycle 727
+        arenaBtn.addEventListener('click', (e) => {
+        if (!ghostGuard(e)) return; // cycle 727
         Sound.ui();
         if (!window.KotobaGame || !window.KotobaGame.startCombatArena) {
           toast('전투 아레나를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.');
           return;
         }
         if (window.KotobaGame.startCombatArena()) rpgDialog.close();
-      });
+        });
+      }
       rpgDialogBody.querySelectorAll('.btn-q-tts, .btn-item-tts').forEach((b) => {
         b.addEventListener('click', () => Sound.speakJP(b.dataset.tts));
       });
@@ -7282,7 +7297,9 @@
         });
       });
       rpgDialogBody.querySelectorAll('.btn-ach-title').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           if (window.KotobaAchievements && window.KotobaAchievements.equipTitle(b.dataset.aid)) {
             Sound.ui();
             render();
@@ -7302,7 +7319,9 @@
       }
       // Cycle 552: no accept/complete in the note — talk to the giver NPC.
       rpgDialogBody.querySelectorAll('.btn-q-story').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           const q = Rpg.getQuestDef(b.dataset.qid);
           if (q && q.story) playIntroThen(q, render);
         });
@@ -7312,7 +7331,9 @@
         let armed = false;
         let armedAt = 0; // cycle 686
         const ngOrigLabel = ngBtn.textContent;
-        ngBtn.addEventListener('click', () => {
+        const ngGhostGuard = hubGuard(ngBtn); // cycle 727
+        ngBtn.addEventListener('click', (e) => {
+          if (!ngGhostGuard(e)) return; // cycle 727
           // Cycle 701: no expiry meant a stale 정말 시작 label
           // confirmed NG+ (main-quest reset) in one later tap.
           if (!armed || performance.now() - armedAt > 6000) {
@@ -7339,13 +7360,17 @@
       }
       const endingReplayBtn = rpgDialogBody.querySelector('#btn-ending-replay');
       if (endingReplayBtn) {
-        endingReplayBtn.addEventListener('click', () => {
+        const endingGhostGuard = hubGuard(endingReplayBtn); // cycle 727
+        endingReplayBtn.addEventListener('click', (e) => {
+          if (!endingGhostGuard(e)) return; // cycle 727
           const q = D.QUESTS.find((x) => x.story && x.story.ending);
           if (q) playEndingScene(q, (Rpg.getStoryFlag && Rpg.getStoryFlag(q.id)) || 'plain', render);
         });
       }
       rpgDialogBody.querySelectorAll('.btn-q-go').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           rpgDialog.close();
           guideToQuest(b.dataset.qid);
         });
@@ -7408,7 +7433,9 @@
       // Cycle 121: bag material -> forge card jump with highlight.
       // Cycle 173: reset forge filters so the target card shows.
       rpgDialogBody.querySelectorAll('.btn-item-forge').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           tab = 'forge';
           forgeKindFilter = 'all'; forgeStateFilter = 'all';
           Sound.ui();
@@ -7423,14 +7450,18 @@
         });
       });
       rpgDialogBody.querySelectorAll('.btn-forge-w').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           const res = Rpg.craftOrEquipWeapon(b.dataset.wid);
           if (res.ok) { if (!res.forged) Sound.levelUp(); toast(res.msg); render(); }
           else { Sound.hit(); toast(res.msg); }
         });
       });
       rpgDialogBody.querySelectorAll('.btn-goto-shop').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           navigateToShop(b.dataset.shopId, 'rpg');
         });
       });
@@ -7461,7 +7492,9 @@
         });
       });
       rpgDialogBody.querySelectorAll('.btn-mob-habitat:not([disabled]), .btn-forge-travel:not([disabled])').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           Sound.ui();
           rpgDialog.close();
           if (!window.KotobaGame) return;
@@ -7473,7 +7506,9 @@
         });
       });
       rpgDialogBody.querySelectorAll('.btn-mob-word').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           const m = D.MONSTERS[b.dataset.mobId];
           if (!m) return;
           if (Study.anyCardForWord && !Study.anyCardForWord(m.nameJa) && Study.registerWord) {
@@ -7500,13 +7535,17 @@
       });
       const goOut = rpgDialogBody.querySelector('#btn-go-outskirts');
       if (goOut) {
-        goOut.addEventListener('click', () => {
+        const ghostGuard = hubGuard(goOut); // cycle 727
+        goOut.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           rpgDialog.close();
           if (window.KotobaGame) window.KotobaGame.enterOutskirts();
         });
       }
       rpgDialogBody.querySelectorAll('.btn-go-floor').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = hubGuard(b); // cycle 727
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 727
           const f = Number(b.dataset.f) || 1;
           const dId = b.dataset.dungeon || 'shibuya';
           rpgDialog.close();

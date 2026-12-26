@@ -14236,6 +14236,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 726 chip pick repeat guard checked');
 }
 
+// Cycle 727: the pointerdown-opened RPG hub must ghost-guard every
+// consequential action (teleport, arena, quest guide/story, equip,
+// shop jump, title, mob word, NG+), not only bag-item use (706).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const hub = ui.slice(ui.indexOf('function openRpgHubModal'),
+    ui.indexOf('// 6b. CYCLE 13'));
+  if (!hub.includes('const hubGuard = (b) => bindQuizOptionGhostGuard(b, hubRenderedAt); // cycle 727'))
+    fatal.push('study-ui.js: cycle 727 hub guard helper missing');
+  for (const sel of ['#btn-start-arena', '.btn-ach-title', '.btn-q-story',
+    '#btn-ngplus', '#btn-ending-replay', '.btn-q-go', '.btn-item-forge',
+    '.btn-forge-w', '.btn-goto-shop', '.btn-mob-word',
+    '#btn-go-outskirts', '.btn-go-floor',
+    '.btn-mob-habitat:not([disabled]), .btn-forge-travel:not([disabled])']) {
+    const at = hub.lastIndexOf(sel);
+    if (at < 0 || !hub.slice(at, at + 1600).includes('cycle 727'))
+      fatal.push(`study-ui.js: cycle 727 hub action unguarded: ${sel}`);
+  }
+  console.log('cycle 727 hub action ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
