@@ -13892,6 +13892,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 710 city reachability checked');
 }
 
+// Cycle 711: vending buy/word buttons must keep the ghost-click
+// guard (opening tap / double-tap must not buy a drink unchosen).
+{
+  const study = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  const wirings = study.split('bindQuizOptionGhostGuard(b, vendingRenderedAt)').length - 1;
+  if (wirings !== 2) fatal.push(`study-ui.js: cycle 711 vending wirings ${wirings} !== 2`);
+  const checks = study.split('if (!ghostGuard(e)) return; // cycle 711').length - 1;
+  if (checks !== 2) fatal.push(`study-ui.js: cycle 711 guard checks ${checks} !== 2`);
+  if (!study.includes('const vendingRenderedAt = performance.now();'))
+    fatal.push('study-ui.js: cycle 711 vendingRenderedAt missing');
+  console.log('cycle 711 vending ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

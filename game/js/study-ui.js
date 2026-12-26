@@ -7303,6 +7303,12 @@
       return false;
     }
     function render() {
+      // Cycle 711: the context button opens the vending modal on
+      // pointerdown, so the opening tap's click (or a double-tap
+      // after buying, when the list re-renders in the same spot)
+      // could land on a drink buy button and spend yen on an
+      // unchosen drink, or register an unchosen word row.
+      const vendingRenderedAt = performance.now();
       const p = Study ? Study.profile : { yen: 0 };
       // Cycle 497: vending drinks/words as compact rows, no explainer
       // cards. Buy/word handler classes + data attrs unchanged.
@@ -7342,7 +7348,9 @@
         <div class="phone-section-label board-topic-label">${ico('book')} 자판기에서 쓰는 단어 ${vendingDone}/${VENDING_WORDS.length}</div>
         <div class="quest-row-list">${wordRows}</div>`;
       rpgDialogBody.querySelectorAll('.btn-vending-word').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(b, vendingRenderedAt);
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 711
           const [word, reading, meaning, exampleJa, exampleKo] = VENDING_WORDS[Number(b.dataset.i)];
           const added = Study.registerWord({ word, reading, meaning, exampleJa, exampleKo, source: '시부야 거리 자판기 · 음료·계산' });
           if (added) Sound.reward(); else Sound.ui();
@@ -7353,7 +7361,9 @@
         });
       });
       rpgDialogBody.querySelectorAll('.btn-vending-buy').forEach((b) => {
-        b.addEventListener('click', () => {
+        const ghostGuard = bindQuizOptionGhostGuard(b, vendingRenderedAt);
+        b.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 711
           const live = window.KotobaGame && window.KotobaGame.getState
             ? window.KotobaGame.getState() : null;
           const res = Rpg.buyVendingDrink(b.dataset.iid, live
