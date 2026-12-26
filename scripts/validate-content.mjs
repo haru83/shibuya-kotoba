@@ -11881,6 +11881,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 593 ema token save transfer checked');
 }
 
+// Cycle 594: buffs bought/used while the buff clock is paused
+// (menu/dialog open) freeze like pre-existing buffs -- applyBuff
+// anchors at the pause start and adopts the resulting expiries
+// into the pause snapshot.
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  if (!quest.includes('paused ? buffPauseStartedAt : Date.now()')) fatal.push('quest-system.js: cycle 594 paused applyBuff anchor missing');
+  if (!quest.includes('buffPauseSnapshot = {\n        atkExpiresAt: res.buff.atkExpiresAt,')) fatal.push('quest-system.js: cycle 594 pause snapshot adoption missing');
+  console.log('cycle 594 buff pause purchase checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

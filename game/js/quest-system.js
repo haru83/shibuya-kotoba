@@ -1252,8 +1252,23 @@
     return { buff: normalizeBuff(out), kept };
   }
   function applyBuff(name, atkPct, dropPct, durationSec) {
-    const res = mergeBuff(getActiveBuff(), { name, atkPct, dropPct, durationSec }, Date.now());
+    // Cycle 594: a buff bought/used while a menu/dialog has the
+    // buff clock paused used to tick (and expire) behind the UI --
+    // only expiries that existed at pause start were frozen. Anchor
+    // the merge at the pause start (frozen time, so comparisons
+    // against the frozen active buff stay consistent) and adopt the
+    // resulting expiries into the pause snapshot, so the full
+    // duration starts counting when the UI closes.
+    const paused = !!buffPauseStartedAt;
+    const res = mergeBuff(getActiveBuff(), { name, atkPct, dropPct, durationSec },
+      paused ? buffPauseStartedAt : Date.now());
     state.activeBuff = res.buff;
+    if (paused && res.buff) {
+      buffPauseSnapshot = {
+        atkExpiresAt: res.buff.atkExpiresAt,
+        dropExpiresAt: res.buff.dropExpiresAt
+      };
+    }
     save();
     return {
       buff: res.buff,
@@ -1263,9 +1278,10 @@
 
   // --- COMPUTED RPG STATS (Weapon + Level + Dog Passive + Costume Bonus + Buff) ---
   // Cycle 49: menu/dialog pause freezes the game tick, so the
-  // wall-clock buff must freeze too. Only stat expiries that existed
-  // at pause start are shifted on resume; a buff created inside the
-  // menu keeps its normal expiry.
+  // wall-clock buff must freeze too. Stat expiries in the pause
+  // snapshot are shifted on resume; cycle 594 anchors buffs
+  // created inside the menu at the pause start and adopts their
+  // expiries into the snapshot, so they freeze too.
   let buffPauseStartedAt = 0;
   let buffPauseSnapshot = null;
   function setBuffClockPaused(paused, nowMs) {
