@@ -698,6 +698,7 @@
   let shopBuyBulkArm = { id: '', qty: 0, at: 0 }; // cycle 691: two-tap bulk buy
   let weaponForgeArm = { id: '', at: 0 }; // cycle 692: two-tap weapon forge
   let fashionBuyArm = { key: '', at: 0 }; // cycle 693: two-tap pricey fashion/costume buy
+  let craftRecipeArm = { id: '', at: 0 }; // cycle 694: two-tap pricey material craft
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -7801,11 +7802,15 @@
           if (sel) {
             const out = sel.outputItem;
             const matsTxt = sel.mats.map((m) => `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}${m.reserved ? ` 🔒${m.reserved}` : ''}`).join(', ');
+            const materialValue = sel.mats.reduce((sum, m) =>
+              sum + ((m.item && m.item.price) || 0) * (m.need || 0), 0);
+            const craftArmed = craftRecipeArm.id === sel.id
+              && performance.now() - craftRecipeArm.at <= 6000;
             detail = `<div class="bag-detail"><div class="bag-detail-art">${itemArtHtml(out, 'item-art-lg')}</div><div class="bag-detail-main">
               <div class="bag-detail-name"><strong>${sentenceRubyHtml(out.nameJa, out.reading)}</strong><span>${Study.escapeHtml(out.nameKo)} ×${sel.outputQty || 1} · 보유 ×${Rpg.getItemCount(sel.output)}</span></div>
               <p class="bag-detail-desc">${quizTextHtml(sel.descKo)} ${quizTextHtml(out.descKo)}</p>
               <div class="bag-detail-actions"><span class="card-ex">재료: ${Study.escapeHtml(matsTxt)}</span>
-              <button type="button" class="${sel.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${sel.id}" ${sel.canCraft ? '' : 'disabled'}>제작하기</button></div>
+              <button type="button" class="${sel.canCraft ? 'btn-claim-quest' : 'mini-pill-btn'} btn-craft-recipe" data-rid="${sel.id}" data-material-value="${materialValue}" ${sel.canCraft ? '' : 'disabled'}>${craftArmed ? '정말 제작하기' : '제작하기'}</button></div>
             </div></div>`;
           }
           contentHtml = valid.length
@@ -8042,6 +8047,21 @@
           b.addEventListener('click', (e) => {
             if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
+            // Cycle 694: pricey recipes irreversibly convert up
+            // to ¥7,400 of rare materials in one tap. Arm at
+            // ¥3,000+ of list-value materials, confirm after the
+            // dwell; cheaper recipes stay one tap.
+            if (Number(b.dataset.materialValue) >= 3000) {
+              if (craftRecipeArm.id !== b.dataset.rid
+                || performance.now() - craftRecipeArm.at > 6000) {
+                craftRecipeArm = { id: b.dataset.rid, at: performance.now() };
+                Sound.ui();
+                render();
+                return;
+              }
+              if (!confirmTapAllowed(craftRecipeArm.at, performance.now())) return; // cycle 694
+            }
+            craftRecipeArm = { id: '', at: 0 };
             const res = Rpg.craftRecipe(b.dataset.rid);
             if (res.ok) { toast(res.msg); } // cycle 427: success celebration queues for dialog close
             else { Sound.hit(); toast(res.msg); }

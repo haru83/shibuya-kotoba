@@ -13634,6 +13634,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 693 fashion buy confirm checked');
 }
 
+// Cycle 694: pricey material crafting must keep the two-tap arm
+// (one mistap irreversibly converts up to ¥7,400 of materials).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let craftRecipeArm',
+    'confirmTapAllowed(craftRecipeArm.at, performance.now())',
+    'performance.now() - craftRecipeArm.at > 6000',
+    'Number(b.dataset.materialValue) >= 3000',
+    'data-material-value="${materialValue}"'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 694 guard missing: ${token}`);
+  console.log('cycle 694 craft recipe confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
