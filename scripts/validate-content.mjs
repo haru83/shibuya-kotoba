@@ -13621,6 +13621,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 692 weapon forge confirm checked');
 }
 
+// Cycle 693: pricey fashion/costume buys must keep the two-tap
+// arm (one mistap spends up to ¥95,000 / 25 stamps).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let fashionBuyArm',
+    'confirmTapAllowed(fashionBuyArm.at, performance.now())',
+    'performance.now() - fashionBuyArm.at > 6000',
+    'Number(b.dataset.price) >= 10000',
+    'Number(b.dataset.price) >= 10'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 693 guard missing: ${token}`);
+  console.log('cycle 693 fashion buy confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

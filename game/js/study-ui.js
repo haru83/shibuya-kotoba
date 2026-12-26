@@ -697,6 +697,7 @@
   let offeringArm = { currency: '', at: 0 }; // cycle 690: two-tap offering
   let shopBuyBulkArm = { id: '', qty: 0, at: 0 }; // cycle 691: two-tap bulk buy
   let weaponForgeArm = { id: '', at: 0 }; // cycle 692: two-tap weapon forge
+  let fashionBuyArm = { key: '', at: 0 }; // cycle 693: two-tap pricey fashion/costume buy
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -7592,7 +7593,8 @@
         if (it.acquire.level && p.level < it.acquire.level) {
           return `<button type="button" class="shop-btn locked" disabled>LV.${it.acquire.level} 해금</button>`;
         }
-        return `<button type="button" class="shop-btn buy-yen" data-shop-gear-act="buy" data-id="${it.id}" ${yenNow < it.acquire.yen ? 'disabled' : ''}>¥${it.acquire.yen.toLocaleString()}${yenNow < it.acquire.yen ? ' 부족' : ''}</button>`;
+        const gearArmed = fashionBuyArm.key === `gear:${it.id}` && performance.now() - fashionBuyArm.at <= 6000;
+        return `<button type="button" class="shop-btn buy-yen" data-shop-gear-act="buy" data-id="${it.id}" data-price="${it.acquire.yen}" ${yenNow < it.acquire.yen ? 'disabled' : ''}>${gearArmed ? '정말 구매' : ''} ¥${it.acquire.yen.toLocaleString()}${yenNow < it.acquire.yen ? ' 부족' : ''}</button>`;
       }
       function shopGearGridHtml(items, gear, ariaLabel, metaOf) {
         const Gear = window.KotobaAvatarGear;
@@ -7677,7 +7679,7 @@
                 ? `<button type="button" class="shop-btn ${equipped ? 'unequip' : 'equip'}" data-shop-costume-act="equip" data-id="${sel.id}">${equipped ? `착용 중 ${ico('check')} · 해제` : '착용하기'}</button>`
                 : locked
                   ? `<button type="button" class="shop-btn locked" disabled>LV.${sel.requiredLevel} 해금</button>`
-                  : `<button type="button" class="shop-btn buy" data-shop-costume-act="buy-stamp" data-id="${sel.id}" ${canStamp ? '' : 'disabled'}>${ico('paw')} ${sel.stampCost}${canStamp ? '' : ' 부족'}</button><button type="button" class="shop-btn buy-yen" data-shop-costume-act="buy-yen" data-id="${sel.id}" ${canYen ? '' : 'disabled'}>¥${(sel.yenCost / 1000)}k${canYen ? '' : ' 부족'}</button>`}</div>
+                  : `<button type="button" class="shop-btn buy" data-shop-costume-act="buy-stamp" data-id="${sel.id}" data-price="${sel.stampCost}" ${canStamp ? '' : 'disabled'}>${fashionBuyArm.key === `costume:${sel.id}:stamp` && performance.now() - fashionBuyArm.at <= 6000 ? '정말 구매' : ''} ${ico('paw')} ${sel.stampCost}${canStamp ? '' : ' 부족'}</button><button type="button" class="shop-btn buy-yen" data-shop-costume-act="buy-yen" data-id="${sel.id}" data-price="${sel.yenCost}" ${canYen ? '' : 'disabled'}>${fashionBuyArm.key === `costume:${sel.id}:yen` && performance.now() - fashionBuyArm.at <= 6000 ? '정말 구매' : ''} ¥${(sel.yenCost / 1000)}k${canYen ? '' : ' 부족'}</button>`}</div>
             </div></div>`;
             contentHtml = slotChips + `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="펫 코스튬 슬롯">${slots}${'<span class="bag-slot bag-slot-empty" aria-hidden="true"></span>'.repeat(empty)}</div><div class="bag-selected-label">${Study.escapeHtml(sel.name)}</div>${detail}</div>`;
           }
@@ -7885,9 +7887,25 @@
             if (!ghostGuard(e)) return; // cycle 685
             const id = b.dataset.id;
             if (b.dataset.shopGearAct === 'equip') {
+              fashionBuyArm = { key: '', at: 0 };
               Study.toggleAvatarGear(id);
               Sound.ui();
             } else {
+              // Cycle 693: pricey fashion (up to ¥95,000) sat one
+              // mistap from equip. Arm at ¥10,000+, confirm after
+              // the dwell; cheaper buys stay one tap.
+              if (Number(b.dataset.price) >= 10000) {
+                const key = `gear:${id}`;
+                if (fashionBuyArm.key !== key
+                  || performance.now() - fashionBuyArm.at > 6000) {
+                  fashionBuyArm = { key, at: performance.now() };
+                  Sound.ui();
+                  render();
+                  return;
+                }
+                if (!confirmTapAllowed(fashionBuyArm.at, performance.now())) return; // cycle 693
+              }
+              fashionBuyArm = { key: '', at: 0 };
               const res = Study.buyAvatarGear(id);
               if (!res.ok) Sound.hit(); // cycle 426: success celebration queues for dialog close
               toast(res.msg);
@@ -7903,10 +7921,31 @@
             const act = b.dataset.shopCostumeAct;
             const id = b.dataset.id;
             if (act === 'equip') {
+              fashionBuyArm = { key: '', at: 0 };
               Study.toggleEquipItem(id);
               Sound.ui();
             } else {
-              const res = Study.buyWardrobeItem(id, act === 'buy-yen' ? 'yen' : 'stamp');
+              // Cycle 693: pet costumes cost up to 25 stamps /
+              // ¥25,000 in one tap. Arm at 10 stamps / ¥10,000+,
+              // keyed by item and currency so arming one payment
+              // button never confirms the other.
+              const currency = act === 'buy-yen' ? 'yen' : 'stamp';
+              const pricey = currency === 'yen'
+                ? Number(b.dataset.price) >= 10000
+                : Number(b.dataset.price) >= 10;
+              if (pricey) {
+                const key = `costume:${id}:${currency}`;
+                if (fashionBuyArm.key !== key
+                  || performance.now() - fashionBuyArm.at > 6000) {
+                  fashionBuyArm = { key, at: performance.now() };
+                  Sound.ui();
+                  render();
+                  return;
+                }
+                if (!confirmTapAllowed(fashionBuyArm.at, performance.now())) return; // cycle 693
+              }
+              fashionBuyArm = { key: '', at: 0 };
+              const res = Study.buyWardrobeItem(id, currency);
               if (!res.ok) Sound.hit(); // cycle 426: success celebration queues for dialog close
               toast(res.msg);
             }
