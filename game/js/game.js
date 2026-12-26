@@ -9760,6 +9760,29 @@
   }
   /*LAZY-ACTION-CORE-END*/
   const lazyActionPending = new Set();
+  // Cycle 724: 649 single-flighted the lazy-load window, but once
+  // loaded the HUD consumables (snack / potion / pet feed, all on
+  // pointerdown) had no repeat guard: a double-tap, a second
+  // finger landing on the same or a neighbouring button, or the
+  // pet-menu feed tap's echo on the HUD behind it consumed a
+  // second item before the first serving's toast/heal was read.
+  // One shared 450ms window (the ghost-click window) across all
+  // three, stamped only on an actual consumption so a failed
+  // press (no item, full gauges) never blocks the next intent.
+  /*HUD-CONSUMABLE-CORE-START*/
+  function hudConsumableRepeatAllowed(lastAtMs, nowMs) {
+    if (lastAtMs === null || lastAtMs === undefined) return true;
+    return (Number(nowMs) || 0) - (Number(lastAtMs) || 0) >= 450;
+  }
+  /*HUD-CONSUMABLE-CORE-END*/
+  let hudConsumableLastAt = null;
+  function hudConsumableRepeatBlocked() {
+    return !hudConsumableRepeatAllowed(
+      hudConsumableLastAt, performance.now());
+  }
+  function stampHudConsumable() { // cycle 724
+    hudConsumableLastAt = performance.now();
+  }
   function claimLazyAction(key) {
     if (lazyActionDecision(lazyActionPending, key) === 'busy') return false;
     if (key) lazyActionPending.add(key);
@@ -12634,6 +12657,7 @@
     // triggerPetFeed -- eating while dead consumed the onigiri and
     // healed a corpse under the death modal (also on lazy retry).
     if (state.dead || state.mode === 'title') return;
+    if (hudConsumableRepeatBlocked()) return; // cycle 724
     // Cycle 674 (user feedback): a street cat in front of the player
     // gets the snack first -- cycle 596's full-gauge pet feeding
     // hijacked the cat interaction. The pet is fed only when no cat
@@ -12657,6 +12681,7 @@
         showToast(catSnack.msg || '간식이 없어요. 약국에서 간식을 사 보세요!');
         return;
       }
+      stampHudConsumable(); // cycle 724: snack spent
       const fed = window.ShibuyaProps.feedNearestCat(state.player.x, state.player.z, 4.5);
       if (!fed || !fed.ok) {
         // Cat wandered off / just fed between check and consume:
@@ -12691,6 +12716,7 @@
       showToast('주먹밥이 없습니다! 약국 상점에서 구매하거나 항아리에서 얻으세요.');
       return;
     }
+    stampHudConsumable(); // cycle 724: onigiri spent
     const snackHealHp = Math.min(45, Math.max(0, state.maxHp - state.hp));
     const snackHealSp = Math.min(60, Math.max(0, state.maxSp - state.sp));
     const snackHealedPct = state.maxHp > 0 ? snackHealHp / state.maxHp : 0;
@@ -12732,6 +12758,7 @@
   }
   function useQuickPotion() {
     if (state.dead || state.mode === 'title') return;
+    if (hudConsumableRepeatBlocked()) return; // cycle 724
     // Cycle 584: SP-only top-up is a real use (see canUseConsumable).
     if (state.hp >= state.maxHp && state.sp >= state.maxSp) { showToast('HP와 SP가 이미 가득해요.'); return; }
     if (ensureRpgThen(useQuickPotion, false, 'hud-consumable')) return;
@@ -12746,6 +12773,7 @@
     }
     const res = window.KotobaRpg.useConsumable(pick.id, { hp: state.hp, maxHp: state.maxHp, sp: state.sp, maxSp: state.maxSp });
     if (!res || !res.ok) { showToast((res && res.msg) || '사용할 수 없습니다.'); return; }
+    stampHudConsumable(); // cycle 724: potion spent
     healPlayer(res.healHp || 0, res.healSp || 0);
     window.dispatchEvent(new CustomEvent('kotoba:consumable-used', {
       detail: {
@@ -12936,6 +12964,7 @@
     // never consume a snack while dead or on the title screen.
     if (state.dead || state.mode === 'title') return;
     closePetQuickMenu();
+    if (hudConsumableRepeatBlocked()) return; // cycle 724
     if (ensurePetThen(triggerPetFeed, 'hud-consumable')) return;
     // Cycle 16: feeding now consumes one snack item from the bag, so
     // the RPG module (inventory) must be loaded too.
@@ -12960,6 +12989,7 @@
       showToast(snack.msg || '간식이 없어요. 약국에서 간식을 사 보세요!');
       return;
     }
+    stampHudConsumable(); // cycle 724: pet snack spent
     const bond = Study && Study.addPetBond ? Study.addPetBond(3, { kind: 'feed' }) : null;
     petJoyTimer = 1.6;
     if (petPos.y <= 0.05) petPos.vy = 6.5;
@@ -15982,6 +16012,7 @@
     _actualHealAmounts: actualHealAmounts,
     _choiceClickAllowed: choiceClickAllowed,
     _confirmTapAllowed: confirmTapAllowed, // cycle 686
+    _hudConsumableRepeatAllowed: hudConsumableRepeatAllowed, // cycle 724
     registerVisibleDwellTimer,
     _jumpBufferDecision: jumpBufferDecision,
     _elevatorChoicePlan: elevatorChoicePlan,

@@ -14174,6 +14174,27 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 723 residual pointerdown ghost guard checked');
 }
 
+// Cycle 724: HUD consumables (snack/potion/pet feed, all
+// pointerdown) must keep the shared 450ms repeat-consumption
+// guard -- a double-tap/second finger must not spend a second
+// item, and stamps land only on actual consumption.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const entryChecks = game.split(
+    'if (hudConsumableRepeatBlocked()) return; // cycle 724').length - 1;
+  if (entryChecks !== 3)
+    fatal.push(`game.js: cycle 724 entry checks ${entryChecks} !== 3`);
+  const stamps = game.split('stampHudConsumable(); // cycle 724').length - 1;
+  if (stamps !== 4)
+    fatal.push(`game.js: cycle 724 consumption stamps ${stamps} !== 4`);
+  for (const wiring of ['function hudConsumableRepeatAllowed(lastAtMs, nowMs)',
+    'let hudConsumableLastAt = null;',
+    '_hudConsumableRepeatAllowed: hudConsumableRepeatAllowed, // cycle 724'])
+    if (!game.includes(wiring))
+      fatal.push(`game.js: cycle 724 wiring missing: ${wiring}`);
+  console.log('cycle 724 hud consumable repeat guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
