@@ -2367,6 +2367,10 @@
     setGaugeRatio(phoneProgFill, pur ? pur.progress : Study.profile.purifiedPct);
     if (phoneProgPct) phoneProgPct.textContent = pur ? pur.label : Study.profile.purifiedPct + '%';
     phoneBody.innerHTML = '';
+    // Cycle 557: tab switches kept the old scroll offset, so opening
+    // the wardrobe tab could land mid-page on the pet costumes with
+    // the hero wardrobe scrolled off the top (user: "펫 옷장만 보여").
+    phoneBody.scrollTop = 0;
 
     if (activePhoneTab === 'home') renderHomeTab();
     else if (activePhoneTab === 'review') { startReviewSession(); renderReviewTab(); }
@@ -4710,14 +4714,24 @@
         </div>`;
       }
       gearHtml = `
-      <div class="phone-section-label">🧍 주인공 장비 (${gear.owned.length}/${Gear.ITEMS.length} 보유 · ${Object.keys(gear.equipped).length}/7 착용)</div>
+      <div class="phone-section-label" id="hero-wardrobe">🧍 주인공 옷장 · 장비 (${gear.owned.length}/${Gear.ITEMS.length} 보유 · ${Object.keys(gear.equipped).length}/7 착용)</div>
       <div class="gear-slot-row">${Gear.SLOTS.map(slotBtn).join('')}</div>
       <div class="bag-panel">
         <div class="bag-grid">${gearSlotsHtml}${'<span class="bag-slot bag-slot-empty" aria-hidden="true"></span>'.repeat(gearEmpty)}</div>
         ${gearDetailHtml}
       </div>`;
+    } else {
+      // Cycle 557: never render the hero wardrobe silently missing —
+      // a labelled placeholder beats "펫 옷장만 보여".
+      gearHtml = `
+      <div class="phone-section-label" id="hero-wardrobe">🧍 주인공 옷장 · 장비</div>
+      <div class="quest-empty-row">주인공 옷장을 불러오는 중…</div>`;
     }
     phoneBody.innerHTML = `
+      <div class="cat-chip-bar wardrobe-jump-bar">
+        <button type="button" class="cat-chip" data-wardrobe-jump="hero-wardrobe">🧍 주인공 옷장</button>
+        <button type="button" class="cat-chip" data-wardrobe-jump="pet-wardrobe">${ico('paw')} 펫 옷장</button>
+      </div>
       ${gearHtml}
       <div class="shiba-stage">
         <div id="shiba-preview-box">${Study.renderShibaAvatarHtml(112, 'bounce-in')}</div>
@@ -4766,12 +4780,20 @@
       ${g.rows.map((x) => `<div class="pet-skill-row${x.active ? ' active' : ''}"><span class="bond-row-main">${Study.escapeHtml(x.name)} ${Study.escapeHtml(x.skillKo)}(${Study.escapeHtml(x.skillJa)}) · 유대 Lv.${x.bondLevel} <span>(피해 ×${x.dmgMult} · 자동 약 ${x.autoDmg} · 명령 약 ${x.commandDmg} · 기절 ${x.stunSec}초${x.healHp ? ` · 회복 ${x.healHp}` : ''}${x.bonusYen ? ` · ¥+${x.bonusYen}` : ''} · 자동 주기 ${x.autoIntervalSec}초)</span></span><strong>${x.active ? '선택 중' : ''}</strong></div>`).join('')}`)}`; })()}
       <div class="phone-section-label">${ico('paw')} 마스코트 강아지 선택 (4종)</div>
       <div class="char-pick-grid">${charCardsHtml}</div>
-      <div class="phone-section-label">${ico('bag')} ${Study.escapeHtml(activeChar.name)} 코스튬 옷장 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
+      <div class="phone-section-label" id="pet-wardrobe">${ico('bag')} 펫 옷장 · ${Study.escapeHtml(activeChar.name)} 코스튬 (${p.wardrobe.owned.length}/${Study.db.wardrobe.length})</div>
       <div class="slot-section-head"><span>착용 중 ${equippedIds.length}/5</span><button type="button" class="mini-pill-btn btn-goto-shop" data-shop-id="shop_109">${ico('compass')} 옷가게</button></div>
       ${costumeChipsHtml}
       ${costumeVisible.length ? itemsHtml
         : '<div class="quest-empty-row costume-filter-empty">이 슬롯·상태에 맞는 코스튬이 없어요. 다른 칩을 골라보세요.</div>'}
     `;
+
+    phoneBody.querySelectorAll('[data-wardrobe-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = phoneBody.querySelector('#' + btn.dataset.wardrobeJump);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        Sound.ui();
+      });
+    });
 
     phoneBody.querySelectorAll('.char-pick-card').forEach((btn) => {
       btn.addEventListener('click', () => {
