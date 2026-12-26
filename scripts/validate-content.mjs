@@ -11781,7 +11781,9 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const bad of ['"としても"', '"謝らないのみならず"', '"信頼に値する"', '"走れるわけがないよ"', '"見て以来"']) {
     if (grammar.includes(bad)) fatal.push(`grammar.json: cycle 574 synonym distractor remains ${bad}`);
   }
-  if (!keigo.includes('"answer":"さほうにのっとり"')) fatal.push('keigo.json: cycle 574 keigo-251 correct reading missing');
+  // Cycle 626: keigo-251's reading quizzes were replaced with
+  // meaning questions (the reading filter emptied the lesson).
+  if (!keigo.includes('"answer":"作法に則り"')) fatal.push('keigo.json: cycle 626 keigo-251 meaning quiz missing');
   console.log('cycle 574 quiz single-answer checked');
 }
 
@@ -12303,6 +12305,37 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (boot.includes("['interior', 'study-ui', 'outskirts', 'dungeon'].forEach"))
     fatal.push('boot-loader.js: cycle 625 fixed four-module prefetch list remains');
   console.log('cycle 625 village idle prefetch guard checked');
+}
+
+// Cycle 626: dropReadingQuizzes (cycle 489) emptied keigo-251/255
+// (all-reading quizzes -> never completable) and nulled
+// aq-sports-01's only quiz (openAnimeModal threw). Apply the same
+// filter here so no lesson/quote can lose every quiz again, and
+// keep the stats denominators dynamic (anime was hardcoded 32/44).
+{
+  const READING_QUIZ_RE = /읽기|읽는 법|발음|読み方/;
+  const isReading = (q) => !!(q && typeof q.question === 'string' && READING_QUIZ_RE.test(q.question));
+  for (const [file, pick] of [
+    ['game/data/keigo.json', (d) => d],
+    ['game/data/diaries.json', (d) => d],
+    ['game/data/anime_quotes.json', (d) => d.items],
+  ]) {
+    const items = pick(JSON.parse(readFileSync(join(root, file), 'utf8')));
+    for (const item of items) {
+      const quizzes = (Array.isArray(item.quiz) ? item.quiz : (item.quiz ? [item.quiz] : []))
+        .filter((q) => !isReading(q));
+      if (!quizzes.length)
+        fatal.push(`${file}: cycle 626 ${item.id} has no quiz after reading filter (uncompletable)`);
+    }
+  }
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['const quoteQuiz = quote.quiz && Array.isArray(quote.quiz.options)',
+    '${p.completed.quotes.length} / ${Study.db.animeQuotes.length}']) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 626 guard missing: ${token}`);
+  }
+  if (ui.includes('/ 32</strong>'))
+    fatal.push('study-ui.js: cycle 626 hardcoded anime denominator remains');
+  console.log('cycle 626 reading-filter completable guard checked');
 }
 
 if (warn.length) {

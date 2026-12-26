@@ -52,5 +52,10 @@ for (const name of ['keigo', 'diaries']) {
 assert.ok(dropped > 400, `reading quizzes exist in data and are dropped (${dropped})`);
 const anime = JSON.parse(fs.readFileSync(new URL('../game/data/anime_quotes.json', import.meta.url), 'utf8'));
 const animeReading = anime.items.filter((it) => it.quiz && READING_QUIZ_RE.test(it.quiz.question || ''));
-assert.ok(animeReading.length >= 1, 'anime reading quiz present in data (nulled at load)');
+// Cycle 626: aq-sports-01's sole quiz was a reading question, so it
+// nulled at load and openAnimeModal threw. It is a meaning question
+// now -- no anime quote may lose its only quiz to the filter.
+assert.equal(animeReading.length, 0, 'no anime quote loses its only quiz to the reading filter');
+assert.ok(anime.items.every((it) => it.quiz && Array.isArray(it.quiz.options)),
+  'every anime quote keeps a quiz after the filter');
 console.log(`test-yomigana-ruby-reading-quiz: PASS (${dropped} keigo/diary reading quizzes dropped)`);

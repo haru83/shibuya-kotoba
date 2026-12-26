@@ -1971,9 +1971,11 @@
     // fires only on the first attempt so retrying cannot farm it.
     let animeOutcomeRecorded = false;
     // Cycle 23: stored correctIndex is 0 in 30/32 quotes — shuffle.
+    const quoteQuiz = quote.quiz && Array.isArray(quote.quiz.options)
+      ? quote.quiz : { options: [], correctIndex: 0, explanation: '' };
     let animeQuiz = Study.shuffledOptions
-      ? Study.shuffledOptions(quote.quiz.options, quote.quiz.correctIndex)
-      : { options: quote.quiz.options, answerIndex: quote.quiz.correctIndex };
+      ? Study.shuffledOptions(quoteQuiz.options, quoteQuiz.correctIndex)
+      : { options: quoteQuiz.options, answerIndex: quoteQuiz.correctIndex };
 
     const vocabHtml = (quote.vocabulary || []).map((v) => `
       <div class="enc-vocab-chip">
@@ -2006,7 +2008,7 @@
 
       <section class="enc-section">
         <h2 class="enc-sec-title">${ico('bolt')} 명대사 확인 퀴즈</h2>
-        <p class="enc-q-prompt">${quizTextHtml(quote.quiz.question)}</p>
+        <p class="enc-q-prompt">${quizTextHtml(quoteQuiz.question)}</p>
         <div class="enc-q-opts" id="anime-quiz-opts"></div>
         <div id="anime-quiz-res" class="enc-q-result" aria-live="polite"></div>
       </section>
@@ -2054,7 +2056,7 @@
             source: `애니 명대사 (${quote.animeTitleKo})`, audio: quote.audio
           }));
           const sig = Study.pickQuizSignalWord(entries,
-            [quote.quiz.question, animeQuiz.options[animeQuiz.answerIndex]],
+            [quoteQuiz.question, animeQuiz.options[animeQuiz.answerIndex]],
             { strict: true });
           if (sig) {
             Study.recordQuizOutcome([sig],
@@ -2079,7 +2081,7 @@
           const r = firstCompletion
             ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
             : Study.awardReward(repeatPlan.reward);
-          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${quote.quiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : repeatPlan.tier === 'decay' ? ' (+5 XP)' : ' (오늘 반복 보상은 다 받았어요)'}</div>`;
+          resEl.innerHTML = `<div class="res-ok">${ico('check')} 정답! ${explanationHtml(`${quoteQuiz.explanation} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}${firstCompletion ? ' (+18 XP, 스탬프 +1)' : repeatPlan.tier === 'decay' ? ' (+5 XP)' : ' (오늘 반복 보상은 다 받았어요)'}</div>`;
           applyRewardFeedback(r, firstCompletion
             ? `${quote.animeTitleKo} 명대사 정복! (+18 XP)`
             : repeatPlan.tier === 'decay'
@@ -2097,13 +2099,13 @@
             b.disabled = true;
             if (Number(b.dataset.idx) === animeQuiz.answerIndex) b.classList.add('correct');
           });
-          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${explanationHtml(`${quote.quiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div><button type="button" id="btn-anime-retry" class="tool-pill-btn">다시 도전</button>`;
+          resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${explanationHtml(`${quoteQuiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div><button type="button" id="btn-anime-retry" class="tool-pill-btn">다시 도전</button>`;
           const retryBtn = resEl.querySelector('#btn-anime-retry');
           if (retryBtn) retryBtn.addEventListener('click', () => {
             answered = false;
             animeQuiz = Study.shuffledOptions
-              ? Study.shuffledOptions(quote.quiz.options, quote.quiz.correctIndex)
-              : { options: quote.quiz.options, answerIndex: quote.quiz.correctIndex };
+              ? Study.shuffledOptions(quoteQuiz.options, quoteQuiz.correctIndex)
+              : { options: quoteQuiz.options, answerIndex: quoteQuiz.correctIndex };
             resEl.innerHTML = '';
             renderAnimeQuiz();
             Sound.ui();
@@ -5213,9 +5215,9 @@
           <div><span>누적 XP</span><strong>${p.xp}</strong></div>
           <div><span>연속 학습</span><strong>${ico('flame')} ${p.streakDays}일</strong></div>
           <div><span>복습 덱</span><strong>${Study.getAllDeckWords().length}단어</strong></div>
-          <div><span>완료 경어</span><strong>${p.completed.keigo.length} / 300</strong></div>
-          <div><span>완료 일기</span><strong>${p.completed.diaries.length} / 300</strong></div>
-          <div><span>완료 애니</span><strong>${p.completed.quotes.length} / 32</strong></div>
+          <div><span>완료 경어</span><strong>${p.completed.keigo.length} / ${Study.db.keigo.length}</strong></div>
+          <div><span>완료 일기</span><strong>${p.completed.diaries.length} / ${Study.db.diaries.length}</strong></div>
+          <div><span>완료 애니</span><strong>${p.completed.quotes.length} / ${Study.db.animeQuotes.length}</strong></div>
           <div><span>완료 문법</span><strong>${(p.completed.grammar || []).length} / ${Study.db.grammar.length}</strong></div>
           <div><span>완료 관용구</span><strong>${(p.completed.idioms || []).length} / ${Study.db.idioms.length}</strong></div>
         </div>

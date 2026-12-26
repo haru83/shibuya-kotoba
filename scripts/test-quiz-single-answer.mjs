@@ -49,8 +49,12 @@ absent(keigo['keigo-107'], ['本日のうちに']);
 absent(keigo['keigo-116'], ['返答', '答弁']);
 absent(keigo['keigo-128'], ['織物 (おりもの)', '布地 (ぬのじ)']);
 absent(keigo['keigo-254'], ['愚作']);
-assert.equal(keigo['keigo-251'].quiz[0].answer, 'さほうにのっとり');
-assert.ok(keigo['keigo-251'].quiz[0].options.includes('さほうにのっとり'));
+// Cycle 626: keigo-251's reading quizzes (incl. the cycle-574
+// no-correct-answer fix) were unreachable -- dropReadingQuizzes
+// removed all three and the lesson could never complete. They are
+// meaning questions now; keep them single-answer.
+assert.equal(keigo['keigo-251'].quiz[1].answer, '作法に則り');
+assert.ok(keigo['keigo-251'].quiz[1].options.includes('作法に則り'));
 // Diary alternate readings.
 absent(diaries['ld-135'], ['ばいう']);
 absent(diaries['ld-236'], ['ばいう']);
