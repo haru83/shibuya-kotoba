@@ -247,6 +247,75 @@
     try { localStorage.removeItem(DIARY_DRAFT_KEY); } catch (e) {}
   }
 
+  /*CUSTOM-DRAFT-CORE-START*/
+  // Cycle 720: the custom-word form and the pasted word list
+  // (cycles 280/282) only survived re-renders in memory -- a
+  // reload, crash, or accidental tab close ate a half-typed word
+  // or a whole pasted list (up to 100+ words). Diary (233), board
+  // (234), and ema (717) drafts already autosave; this surface
+  // does too. One device-local record holds both drafts plus the
+  // edit target, so a restored edit stays an edit instead of
+  // turning into a duplicate add. The key stays out of the save
+  // export, like the other compose drafts (cycle 627 audit).
+  const CUSTOM_DRAFT_KEY = 'kotoba_custom_word_draft_v1';
+  const CUSTOM_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const CUSTOM_DRAFT_CAPS = { word: 100, reading: 100, meaning: 200,
+    exampleJa: 500, list: 20000, editKey: 200 };
+  function customDraftField(value, cap) {
+    return typeof value === 'string' ? value.slice(0, cap) : '';
+  }
+  function customDraftRecord(word, list, editKey, nowMs) {
+    if (!isFinite(nowMs)) return null;
+    const w = word && typeof word === 'object' ? word : {};
+    const rec = {
+      word: customDraftField(w.word, CUSTOM_DRAFT_CAPS.word),
+      reading: customDraftField(w.reading, CUSTOM_DRAFT_CAPS.reading),
+      meaning: customDraftField(w.meaning, CUSTOM_DRAFT_CAPS.meaning),
+      exampleJa: customDraftField(w.exampleJa, CUSTOM_DRAFT_CAPS.exampleJa),
+      list: customDraftField(list, CUSTOM_DRAFT_CAPS.list),
+      editKey: customDraftField(editKey, CUSTOM_DRAFT_CAPS.editKey),
+      at: nowMs,
+    };
+    if (!rec.word.trim() && !rec.reading.trim() && !rec.meaning.trim()
+        && !rec.exampleJa.trim() && !rec.list.trim()) return null;
+    return rec;
+  }
+  function customDraftDecision(raw, nowMs) {
+    if (!raw) return { action: 'none' };
+    let rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { return { action: 'discard' }; }
+    if (!rec || typeof rec !== 'object' || !isFinite(rec.at)
+        || !isFinite(nowMs)
+        || nowMs - rec.at > CUSTOM_DRAFT_TTL_MS
+        || rec.at - nowMs > CUSTOM_DRAFT_TTL_MS) {
+      return { action: 'discard' };
+    }
+    const clean = customDraftRecord(rec, rec.list, rec.editKey, rec.at);
+    if (!clean) return { action: 'discard' };
+    return { action: 'restore', word: { word: clean.word,
+      reading: clean.reading, meaning: clean.meaning,
+      exampleJa: clean.exampleJa }, list: clean.list,
+      editKey: clean.editKey };
+  }
+  /*CUSTOM-DRAFT-CORE-END*/
+  function saveCustomWordDraft() {
+    try {
+      const rec = customDraftRecord(customWordDraft, customListDraft,
+        customEditKey, Date.now());
+      if (rec) localStorage.setItem(CUSTOM_DRAFT_KEY, JSON.stringify(rec));
+      else localStorage.removeItem(CUSTOM_DRAFT_KEY);
+    } catch (e) { /* private mode / quota: draft is best-effort */ }
+  }
+  function loadCustomWordDraft() {
+    let raw = null;
+    try { raw = localStorage.getItem(CUSTOM_DRAFT_KEY); } catch (e) {}
+    const decision = customDraftDecision(raw, Date.now());
+    if (decision.action === 'discard') {
+      try { localStorage.removeItem(CUSTOM_DRAFT_KEY); } catch (e) {}
+    }
+    return decision.action === 'restore' ? decision : null;
+  }
+
   // Cycle 111: nested grammar points (keigo/diary/anime modals) get
   // the same +review path vocab chips already had. The engine
   // builder owns the card shape; owned patterns (same pattern met
@@ -754,11 +823,15 @@
   let deckManageOpen = false; // cycle 114: deck search/suspend panel
   let deckQuery = '';
   let deckFilter = 'all';
-  let customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' }; // cycle 280
-  let customEditKey = ''; // cycle 281: deck key being edited, '' = adding
+  // Cycle 720: restore the autosaved custom-word/list draft.
+  const restoredCustomDraft = loadCustomWordDraft();
+  let customWordDraft = restoredCustomDraft ? restoredCustomDraft.word
+    : { word: '', reading: '', meaning: '', exampleJa: '' }; // cycle 280
+  let customEditKey = restoredCustomDraft ? restoredCustomDraft.editKey : ''; // cycle 281: deck key being edited, '' = adding
   let customDeleteKey = ''; // cycle 281: two-step delete arm
   let customDeleteArmedAt = 0; // cycle 686
-  let customListDraft = ''; // cycle 282: pasted word list, survives re-renders
+  let customListDraft = restoredCustomDraft ? restoredCustomDraft.list : ''; // cycle 282: pasted word list, survives re-renders
+  if (restoredCustomDraft) deckManageOpen = true; // cycle 720: draft waits inside
   let sharedWordNotice = false; // cycle 288: share-target prefill awaiting a meaning
   let activeSpeechRecognition = null; // cycle 289: one live recognizer at a time
   let mobDexFilter = 'all'; // cycle 120: all/missing/found monster codex
@@ -3302,6 +3375,7 @@
           customDeleteKey = '';
           customWordDraft = { word: card.word, reading: card.reading || '',
             meaning: card.meaning || '', exampleJa: card.exampleJa || '' };
+          saveCustomWordDraft(); // cycle 720: edit draft survives reload
           Sound.ui();
           renderReviewTab();
           const el = phoneBody.querySelector('#custom-meaning-input');
@@ -3331,6 +3405,7 @@
           if (customEditKey === key) {
             customEditKey = '';
             customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
+            saveCustomWordDraft(); // cycle 720: deleted card's draft is spent
             sharedWordNotice = false;
           }
           if (reviewSession && reviewSession.queue.includes(key)) {
@@ -3375,12 +3450,19 @@
       ['#custom-example-input', 'exampleJa']];
     for (const [sel, field] of customFields) {
       const el = phoneBody.querySelector(sel);
-      if (el) el.addEventListener('input', () => { customWordDraft[field] = el.value; });
+      if (!el) continue;
+      const saveField = () => { // cycle 720: autosave on every edit
+        customWordDraft[field] = el.value;
+        saveCustomWordDraft();
+      };
+      el.addEventListener('input', saveField);
+      el.addEventListener('compositionend', saveField);
     }
     const cancelBtn = phoneBody.querySelector('#btn-custom-word-cancel');
     if (cancelBtn) cancelBtn.addEventListener('click', () => {
       customEditKey = '';
       customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
+      saveCustomWordDraft(); // cycle 720: cancelled draft is spent
       Sound.ui();
       renderReviewTab();
     });
@@ -3409,6 +3491,7 @@
       const wasEdit = !!customEditKey;
       customEditKey = '';
       customWordDraft = { word: '', reading: '', meaning: '', exampleJa: '' };
+      saveCustomWordDraft(); // cycle 720: submitted draft is spent
       Sound.ui();
       toast(wasEdit ? `「${res.word}」 수정했어요.` : res.added
         ? `「${res.word}」 덱에 넣었어요. 승격 순서대로 복습에 나와요.`
@@ -3420,7 +3503,14 @@
     // Cycle 282: bulk list import; draft survives re-renders and
     // is kept when some lines were invalid so they can be fixed.
     const listEl = phoneBody.querySelector('#custom-list-input');
-    if (listEl) listEl.addEventListener('input', () => { customListDraft = listEl.value; });
+    if (listEl) {
+      const saveList = () => { // cycle 720: autosave on every edit
+        customListDraft = listEl.value;
+        saveCustomWordDraft();
+      };
+      listEl.addEventListener('input', saveList);
+      listEl.addEventListener('compositionend', saveList);
+    }
     const listBtn = phoneBody.querySelector('#btn-custom-list-add');
     if (listBtn) listBtn.addEventListener('click', () => {
       if (!Study.addCustomWords) return;
@@ -3435,6 +3525,7 @@
       if (res.overflow) parts.push(`100개를 넘어 ${res.overflow}개는 다음에 넣어주세요`);
       toast(parts.join(' · ') + '예요.');
       if (!res.invalid.length && !res.overflow) customListDraft = '';
+      saveCustomWordDraft(); // cycle 720: spent or trimmed list draft
       deckFilter = 'all';
       renderReviewTab();
     });
@@ -8788,6 +8879,7 @@
     if (!d || (!d.word && !d.exampleJa)) return;
     customWordDraft = { word: d.word || '', reading: '', meaning: '', exampleJa: d.exampleJa || '' };
     customEditKey = '';
+    saveCustomWordDraft(); // cycle 720: shared prefill survives reload
     customDeleteKey = '';
     deckManageOpen = true;
     sharedWordNotice = true;

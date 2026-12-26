@@ -58,6 +58,7 @@ for (const bad of ['', '<script>', 'a"b', "a'b", 'a`b', 'a\\b',
 const DEVICE_LOCAL = new Set([
   'kotoba_board_answer_drafts_v1', // compose drafts stay on device
   'kotoba_board_draft_v1',
+  'kotoba_custom_word_draft_v1', // cycle 720 custom-word compose draft stays on device
   'kotoba_diary_comment_drafts_v1',
   'kotoba_diary_draft_v1',
   'kotoba_ema_draft_v1', // cycle 717 wish compose draft stays on device

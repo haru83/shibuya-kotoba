@@ -12362,6 +12362,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
     fatal.push('game.js: cycle 627 ema nickname shape validation missing');
   const deviceLocal = new Set([
     'kotoba_board_answer_drafts_v1', 'kotoba_board_draft_v1',
+    'kotoba_custom_word_draft_v1',
     'kotoba_diary_comment_drafts_v1', 'kotoba_diary_draft_v1',
     'kotoba_ema_draft_v1', 'kotoba_ema_rate_v1', 'kotoba_last_export_v1',
     'kotoba_mp_reports_v1', 'kotoba_pre_import_v1',
@@ -14063,6 +14064,34 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (!game.includes('if (!dialog.open) dialog.showModal();\n    body.scrollTop = 0; // cycle 719: new surface, top'))
     fatal.push('game.js: cycle 719 elevator dialog scroll wiring missing');
   console.log('cycle 719 remaining dialog scroll top checked');
+}
+
+
+// Cycle 720: the custom-word form and pasted word list must
+// autosave their draft (diary 233 / board 234 / ema 717 parity) --
+// a reload or crash must not eat a half-typed word or a pasted
+// list; submit/cancel/delete clears the spent part.
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const wiring of ["const CUSTOM_DRAFT_KEY = 'kotoba_custom_word_draft_v1';",
+    'function customDraftRecord(word, list, editKey, nowMs)',
+    'function customDraftDecision(raw, nowMs)',
+    'const restoredCustomDraft = loadCustomWordDraft();',
+    'if (restoredCustomDraft) deckManageOpen = true; // cycle 720: draft waits inside',
+    'saveCustomWordDraft(); // cycle 720: cancelled draft is spent',
+    'saveCustomWordDraft(); // cycle 720: submitted draft is spent',
+    'saveCustomWordDraft(); // cycle 720: spent or trimmed list draft',
+    'saveCustomWordDraft(); // cycle 720: edit draft survives reload',
+    'saveCustomWordDraft(); // cycle 720: shared prefill survives reload'])
+    if (!study.includes(wiring))
+      fatal.push(`study-ui.js: cycle 720 custom draft wiring missing: ${wiring}`);
+  const saves = study.split('saveCustomWordDraft(); // cycle 720: autosave on every edit').length - 1;
+  if (saves !== 0)
+    fatal.push(`study-ui.js: cycle 720 autosave comment shape changed: ${saves}`);
+  const autosaves = study.split('// cycle 720: autosave on every edit').length - 1;
+  if (autosaves !== 2)
+    fatal.push(`study-ui.js: cycle 720 autosave sites ${autosaves} !== 2`);
+  console.log('cycle 720 custom word draft preserve checked');
 }
 
 if (warn.length) {
