@@ -75,7 +75,8 @@ Study.openShopSession('shop_ramen');
 {
   const ui = read(join('game', 'js', 'study-ui.js'));
   assert.ok(ui.includes('data-qty="5"') && ui.includes('5개 구매'), 'x5 button');
-  assert.ok(ui.includes('Rpg.buyShopItem(b.dataset.iid, Math.max(1, Number(b.dataset.qty)'), 'qty handler');
+  assert.ok(ui.includes('const qty = Math.max(1, Number(b.dataset.qty) || 1);')
+    && ui.includes('Rpg.buyShopItem(b.dataset.iid, qty)'), 'qty handler');
   assert.ok(ui.includes('Rpg.buyRamenBuff(shop.id, liveGs ? { hp: liveGs.hp, maxHp: liveGs.maxHp }'), 'meal HP passed');
 }
 console.log('test-shop-qty-meal-guard: PASS');

@@ -695,6 +695,7 @@
   let writingShareArm = { id: '', at: 0 }; // cycle 688: two-tap share/unshare
   let shopSellAllArm = { id: '', qty: 0, at: 0 }; // cycle 689: two-tap bulk sell
   let offeringArm = { currency: '', at: 0 }; // cycle 690: two-tap offering
+  let shopBuyBulkArm = { id: '', qty: 0, at: 0 }; // cycle 691: two-tap bulk buy
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -7761,7 +7762,7 @@
             ${short ? `<div class="card-ex forge-missing-line">${ico('gift')} ¥${short.toLocaleString()} 부족 (보유 ¥${yenNow.toLocaleString()})</div>` : ''}
             <div class="bag-detail-actions"><span class="card-ex">가격: ¥${it.price.toLocaleString()}</span>
             <button type="button" class="tool-pill-btn ${short ? '' : 'active'} btn-shop-buy-pot" data-iid="${selId}" data-qty="1" ${short ? 'disabled' : ''}>${short ? '¥ 부족' : `1개 구매 (¥${it.price.toLocaleString()})`}</button>
-            ${!short && yenNow >= it.price * 5 ? `<button type="button" class="btn-claim-quest btn-shop-buy-pot" data-iid="${selId}" data-qty="5">5개 구매 (¥${(it.price * 5).toLocaleString()})</button>` : ''}</div>
+            ${!short && yenNow >= it.price * 5 ? `<button type="button" class="btn-claim-quest btn-shop-buy-pot" data-iid="${selId}" data-qty="5">${shopBuyBulkArm.id === selId && shopBuyBulkArm.qty === 5 && performance.now() - shopBuyBulkArm.at <= 6000 ? '정말 5개 구매' : '5개 구매'} (¥${(it.price * 5).toLocaleString()})</button>` : ''}</div>
           </div></div>`;
           contentHtml = `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="구매 슬롯">${slots}</div><div class="bag-selected-label">${Study.escapeHtml(it.nameKo)}</div></div>${detail}`;
         } else if (itemsSub === 'sell') {
@@ -7929,7 +7930,23 @@
           b.addEventListener('click', (e) => {
             if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
-            const res = Rpg.buyShopItem(b.dataset.iid, Math.max(1, Number(b.dataset.qty) || 1));
+            const qty = Math.max(1, Number(b.dataset.qty) || 1);
+            // Cycle 691: buy-5 sits next to buy-1 and one mistap
+            // spent up to ¥13,000 on five consumables. Arm first,
+            // confirm after the dwell (689/690 parity); buy-1
+            // stays one tap and clears any stale bulk arm.
+            if (qty > 1) {
+              if (shopBuyBulkArm.id !== b.dataset.iid || shopBuyBulkArm.qty !== qty
+                || performance.now() - shopBuyBulkArm.at > 6000) {
+                shopBuyBulkArm = { id: b.dataset.iid, qty, at: performance.now() };
+                Sound.ui();
+                render();
+                return;
+              }
+              if (!confirmTapAllowed(shopBuyBulkArm.at, performance.now())) return; // cycle 691
+            }
+            shopBuyBulkArm = { id: '', qty: 0, at: 0 };
+            const res = Rpg.buyShopItem(b.dataset.iid, qty);
             if (res.ok) { Sound.reward(); toast(res.msg); }
             else { Sound.hit(); toast(res.msg); }
             if (window.KotobaGame && window.KotobaGame.updateHudBars) window.KotobaGame.updateHudBars();

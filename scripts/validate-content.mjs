@@ -13598,6 +13598,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 690 offering confirm checked');
 }
 
+// Cycle 691: bulk consumable buy must keep the two-tap arm
+// (buy-5 mistap next to buy-1 spends up to ¥13,000).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let shopBuyBulkArm',
+    'confirmTapAllowed(shopBuyBulkArm.at, performance.now())',
+    'performance.now() - shopBuyBulkArm.at > 6000'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 691 guard missing: ${token}`);
+  console.log('cycle 691 shop bulk-buy confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
