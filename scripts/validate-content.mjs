@@ -12476,6 +12476,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 633 async rerender guard checked');
 }
 
+// Cycle 634: diary feed refresh sequence guard -- only the latest
+// refresh generation applies, and load-more applies only within
+// its own generation (board.js parity).
+{
+  const feed = readFileSync(join(root, 'game/js/diary-feed.js'), 'utf8');
+  for (const token of [
+    'var feedRefreshSeq = 0;',
+    'function feedRequestDecision(requestSeq, currentSeq)',
+    'var seq = ++feedRefreshSeq;',
+    'var seq = feedRefreshSeq;'
+  ]) {
+    if (!feed.includes(token)) fatal.push(`diary-feed.js: cycle 634 guard missing: ${token}`);
+  }
+  const gated = (feed.match(/feedRequestDecision\(seq, feedRefreshSeq\) !== 'apply'/g) || []).length;
+  if (gated !== 4)
+    fatal.push(`diary-feed.js: cycle 634 gated landings ${gated} !== 4`);
+  console.log('cycle 634 diary feed refresh seq guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

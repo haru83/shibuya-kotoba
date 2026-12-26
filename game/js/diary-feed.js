@@ -1042,6 +1042,17 @@
   // ---- Feed UI (mounted into the writing tab) ----
   var feedRoot = null;
   var feedState = { status: 'idle', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
+  // Cycle 634: board.js already sequence-guards its refresh, but the
+  // diary feed did not. mountFeed refreshes on every writing-tab
+  // render, so overlapping refreshes could land out of order and an
+  // older page could overwrite a newer one; a load-more in flight
+  // during a refresh merged its stale page into the fresh list and
+  // clobbered the fresh cursor/hasMore. Only the latest refresh
+  // generation may apply; load-more applies only within its own.
+  var feedRefreshSeq = 0;
+  function feedRequestDecision(requestSeq, currentSeq) {
+    return requestSeq === currentSeq ? 'apply' : 'drop-stale';
+  }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -1071,9 +1082,11 @@
       feedState = { status: 'loading', diaries: feedState.diaries, hasMore: false, nextCursor: null, loadingMore: false };
       renderFeed();
     }
+    var seq = ++feedRefreshSeq;
     return ensureClient().then(function (client) {
       return client.fetchFeed();
     }).then(function (res) {
+      if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
       if (res.ok) {
         feedState = { status: 'ready', diaries: res.diaries,
           hasMore: !!res.hasMore, nextCursor: res.nextCursor || null, loadingMore: false };
@@ -1083,6 +1096,7 @@
       }
       renderFeed();
     }).catch(function () {
+      if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
       feedState = { status: 'error', diaries: [], hasMore: false, nextCursor: null, loadingMore: false };
       renderFeed();
     });
@@ -1093,10 +1107,12 @@
     feedState.loadingMore = true;
     renderFeed();
     var cursor = feedState.nextCursor;
+    var seq = feedRefreshSeq;
     return ensureClient().then(function (client) {
       return client.fetchFeed(cursor);
     }).then(function (res) {
       feedState.loadingMore = false;
+      if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
       if (!res.ok) { reasonToast(res.reason); renderFeed(); return; }
       feedState.diaries = dfMergePage(feedState.diaries, res.diaries);
       feedState.hasMore = !!res.hasMore;
@@ -1104,6 +1120,7 @@
       renderFeed();
     }).catch(function () {
       feedState.loadingMore = false;
+      if (feedRequestDecision(seq, feedRefreshSeq) !== 'apply') return;
       reasonToast('error');
       renderFeed();
     });
