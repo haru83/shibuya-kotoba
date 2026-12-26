@@ -13499,6 +13499,22 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 683 lesson quiz ghost guard checked');
 }
 
+// Cycle 684: level-test/codex/daily-word choices must keep the
+// ghost-click guard (residual surfaces after 683).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game/js/daily-share.js'), 'utf8');
+  for (const token of ['bindQuizOptionGhostGuard(btn, stepOpenedAt)',
+    'bindQuizOptionGhostGuard(optBtn, codexOpenedAt)',
+    'if (!ghostGuard(e)) return; // cycle 684'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 684 guard missing: ${token}`);
+  for (const token of ['function bindDailyChoiceGhostGuard(btn, openedAtMs) {',
+    'bindDailyChoiceGhostGuard(btn, dailyOpenedAt)',
+    'if (!ghostGuard(e)) return; // cycle 684'])
+    if (!daily.includes(token)) fatal.push(`daily-share.js: cycle 684 guard missing: ${token}`);
+  console.log('cycle 684 remaining quiz ghost guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

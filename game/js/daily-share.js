@@ -5,6 +5,22 @@
   var GAME_URL = 'https://haru83.github.io/shibuya-kotoba/';
   var DAILY_KEY = 'kotoba_daily_words_v1';
   var WORD_COUNT = 5;
+  // Cycle 684: daily-word choices had no ghost guard; expanding
+  // the summary or tapping 다음 단어 renders choices where the
+  // finger already is, so a held/double tap could auto-answer
+  // (wrong pick = assisted △ + FSRS miss). Mirror study-ui's
+  // bindQuizOptionGhostGuard: own fresh pointerdown after the
+  // 450ms opening window; keyboard (detail 0) passes time alone.
+  function bindDailyChoiceGhostGuard(btn, openedAtMs) {
+    var armed = false;
+    btn.addEventListener('pointerdown', function () {
+      armed = performance.now() - openedAtMs >= 450;
+    });
+    return function (e) {
+      return performance.now() - openedAtMs >= 450
+        && (!e || e.detail === 0 || armed);
+    };
+  }
 
   function todayStr(d) {
     // Cycle 92: Asia/Seoul is UTC+9 with no DST in the modern
@@ -647,8 +663,11 @@
     if (inviteBtn) inviteBtn.addEventListener('click', function () {
       shareText(buildInviteText(loadDaily(), vocabCache), inviteBtn, 'invite');
     });
+    var dailyOpenedAt = performance.now();
     host.querySelectorAll('.daily-choice').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+      var ghostGuard = bindDailyChoiceGhostGuard(btn, dailyOpenedAt);
+      btn.addEventListener('click', function (e) {
+        if (!ghostGuard(e)) return; // cycle 684
         var st = loadDaily();
         // Cycle 232: the panel was rendered yesterday; never score
         // its choices against today's words. Re-render fresh.

@@ -2676,8 +2676,13 @@
       `;
 
       levelTestBody.querySelectorAll('.lt-opt').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (!quizOptionClickAllowed(stepOpenedAt, performance.now())) return;
+        // Cycle 684: level-test options only had the 450ms time
+        // guard, so a held opening/next tap released over an option
+        // after the window still auto-answered it. Require the
+        // option's own fresh pointerdown, like the lesson quizzes.
+        const ghostGuard = bindQuizOptionGhostGuard(btn, stepOpenedAt);
+        btn.addEventListener('click', (e) => {
+          if (!ghostGuard(e)) return; // cycle 684
           if (locked) return;
           locked = true;
           const oi = Number(btn.dataset.oi);
@@ -4588,8 +4593,15 @@
         Sound.ui();
         // Grammar cards are tall: bring the opened quiz into view.
         slot.scrollIntoView({ block: 'nearest' });
+        // Cycle 684: codex options had no ghost guard at all; the
+        // opening tap plus scrollIntoView could shift an option
+        // under the finger and a release/retap counted a wrong
+        // pick (persisted fail + decayed reward, cycle 664).
+        const codexOpenedAt = performance.now();
         slot.querySelectorAll('.codex-quiz-opt').forEach((optBtn) => {
-          optBtn.addEventListener('click', () => {
+          const ghostGuard = bindQuizOptionGhostGuard(optBtn, codexOpenedAt);
+          optBtn.addEventListener('click', (e) => {
+            if (!ghostGuard(e)) return; // cycle 684
             const idx = Number(optBtn.dataset.idx);
             const correct = idx === quiz.answerIndex;
             const fb = slot.querySelector('.codex-quiz-feedback');
