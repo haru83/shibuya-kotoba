@@ -9308,14 +9308,43 @@
     }
   }
 
+  // Cycle 571 (zone-transition audit): enterZone/applyZoneHud hid
+  // the phone sheet on a zone change but left body.phone-open in
+  // place, so #hud-layer stayed visibility:hidden in the new zone
+  // with no sheet left to close -- HUD gone until the phone was
+  // reopened and closed again. Voice from the sheet/dialogue also
+  // kept playing, and celebrations queued behind the phone never
+  // flushed. One shared close path now clears the class (always,
+  // so a stale class self-heals), stops voice when a voiced layer
+  // was open, and flushes queued celebrations after the door fade
+  // (each flush re-checks for a newly opened modal and re-defers).
+  /*ZONE-MODAL-CLOSE-CORE-START*/
+  function zoneModalClosePlan(flags) {
+    const f = flags || {};
+    return {
+      clearPhoneOpen: true,
+      stopVoice: !!(f.phoneOpen || f.dialogueOpen),
+      flushCelebrations: !!f.phoneOpen
+    };
+  }
+  /*ZONE-MODAL-CLOSE-CORE-END*/
+  function closeZoneModals() {
+    const plan = zoneModalClosePlan({
+      phoneOpen: !!(phoneModal && !phoneModal.classList.contains('hidden')),
+      dialogueOpen: !!(dlgModal && !dlgModal.classList.contains('hidden'))
+    });
+    parryModal.classList.add('hidden');
+    dlgModal.classList.add('hidden');
+    ougiModal.classList.add('hidden');
+    phoneModal.classList.add('hidden');
+    if (plan.clearPhoneOpen) document.body.classList.remove('phone-open');
+    if (plan.stopVoice && Sound.stopVoice) Sound.stopVoice();
+    if (plan.flushCelebrations) setTimeout(flushAllQueuedVfx, 200);
+  }
+
   function applyZoneHud(hudPlan) {
     if (!hudPlan) return;
-    if (hudPlan.closeModals) {
-      parryModal.classList.add('hidden');
-      dlgModal.classList.add('hidden');
-      ougiModal.classList.add('hidden');
-      phoneModal.classList.add('hidden');
-    }
+    if (hudPlan.closeModals) closeZoneModals();
     if (hudPlan.showHud) hudLayer.classList.remove('hidden');
     minimapWrap.classList.toggle('hidden', !hudPlan.showMinimap);
     if (hudPlan.minimapLabel != null) {
@@ -9418,12 +9447,7 @@
       hero.root.visible = !!basePlan.hud.showHero;
       shibaPet.root.visible = !!basePlan.hud.showPet;
 
-      if (basePlan.hud.closeModals) {
-        parryModal.classList.add('hidden');
-        dlgModal.classList.add('hidden');
-        ougiModal.classList.add('hidden');
-        phoneModal.classList.add('hidden');
-      }
+      if (basePlan.hud.closeModals) closeZoneModals();
 
       let built = null;
       if (o.build) {

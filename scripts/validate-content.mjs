@@ -11732,6 +11732,21 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 570 story close settle checked');
 }
 
+// Cycle 571: zone-transition modal close clears body.phone-open,
+// stops voice, and flushes phone-queued celebrations.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes('function zoneModalClosePlan(flags)')) fatal.push('game.js: cycle 571 zone modal close plan missing');
+  if (!game.includes('function closeZoneModals()')) fatal.push('game.js: cycle 571 closeZoneModals missing');
+  if (!game.includes('if (hudPlan.closeModals) closeZoneModals();')) fatal.push('game.js: cycle 571 applyZoneHud close missing');
+  if (!game.includes('if (basePlan.hud.closeModals) closeZoneModals();')) fatal.push('game.js: cycle 571 enterZone close missing');
+  const hides = (game.match(/phoneModal\.classList\.add\('hidden'\)/g) || []).length;
+  if (hides !== 2) fatal.push(`game.js: cycle 571 phone sheet hides ${hides} != 2`);
+  const clears = (game.match(/classList\.remove\('phone-open'\)/g) || []).length;
+  if (clears !== 2) fatal.push(`game.js: cycle 571 phone-open clears ${clears} != 2`);
+  console.log('cycle 571 zone modal close checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
