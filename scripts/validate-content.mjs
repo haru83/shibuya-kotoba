@@ -12875,7 +12875,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const token of [
     'function buildDiaryQuizOpts(previousOpts) {',
     'diaryQuizOpts = buildDiaryQuizOpts(diaryQuizOpts);',
-    "addEventListener('click', resetDiaryQuizForRetry)",
+    'resetDiaryQuizForRetry();', // cycle 729: guarded wrapper
   ]) {
     if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 651 guard missing: ${token}`);
   }
@@ -14277,6 +14277,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
       fatal.push(`study-ui.js: cycle 728 map action unguarded: ${sel}`);
   }
   console.log('cycle 728 map action ghost guard checked');
+}
+
+// Cycle 729: quiz result actions (keigo/anime/diary retry and
+// continue, level-test next/play/retry, dungeon-quiz next/confirm,
+// daily-words next) render right after the answer tap and must
+// ghost-guard like the options (683/684), or a double-tap echo
+// skips the explanation / reshuffles / closes / settles unchosen.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const daily = readFileSync(join(root, 'game/js/daily-share.js'), 'utf8');
+  for (const [sel, sites] of [['#btn-keigo-retry', 2],
+    ['#btn-keigo-continue', 2], ['#btn-anime-retry', 1],
+    ['#btn-diary-retry', 2], ['#btn-lt-play', 1],
+    ['#btn-lt-retry', 1], ['#btn-lt-next', 1], ['#btn-dq-next', 1]]) {
+    const guardSites = ui.split(sel).slice(1).filter((seg) =>
+      seg.slice(0, 700).includes('return; // cycle 729')).length;
+    if (guardSites !== sites)
+      fatal.push(`study-ui.js: cycle 729 result action unguarded: ${sel}`);
+  }
+  if (!daily.includes('bindDailyChoiceGhostGuard(nextBtn, pendingFeedbackAt || 0)')
+      || !daily.includes('pendingFeedbackAt = performance.now(); // cycle 729'))
+    fatal.push('daily-share.js: cycle 729 daily next guard missing');
+  console.log('cycle 729 quiz result action ghost guard checked');
 }
 
 if (warn.length) {

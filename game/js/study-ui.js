@@ -2257,11 +2257,23 @@
       bindNestedGrammar(nestedGrammar.entries);
 
       if (quizResult) {
+        // Cycle 729: result actions render right after the answer
+        // tap (or a KR-toggle re-render), so a double-tap echo could
+        // retry/continue before the explanation is read. Same
+        // 450ms + own-pointerdown guard as the options (683).
         const retryBtn = encounterBody.querySelector('#btn-keigo-retry');
-        if (retryBtn) retryBtn.addEventListener('click', redrawQuiz);
-        const contBtn = encounterBody.querySelector('#btn-keigo-continue');
-        if (contBtn && opts && typeof opts.onContinue === 'function') {
-          contBtn.addEventListener('click', () => {
+        if (retryBtn) {
+          const retryGuard = bindQuizOptionGhostGuard(retryBtn, performance.now());
+          retryBtn.addEventListener('click', (e) => {
+            if (!retryGuard(e)) return; // cycle 729
+            redrawQuiz();
+          });
+        }
+        const keigoContBtn = encounterBody.querySelector('#btn-keigo-continue');
+        if (keigoContBtn && opts && typeof opts.onContinue === 'function') {
+          const contGuard = bindQuizOptionGhostGuard(keigoContBtn, performance.now());
+          keigoContBtn.addEventListener('click', (e) => {
+            if (!contGuard(e)) return; // cycle 729
             onEncounterCloseCb = null;
             if (encounterDialog && encounterDialog.open) encounterDialog.close();
             opts.onContinue();
@@ -2318,9 +2330,11 @@
                 quizResult = { ok: true, chosenIdx: Number(btn.dataset.optIdx),
                   html: `<div class="res-ok">${ico('check')} 정답입니다! ${explanationHtml(explain)}${fullReward ? ` (+20 XP, 스탬프 +2, 단어 ${lesson.vocab ? lesson.vocab.length : 0}개 복습 덱 등록)` : repeatPlan.tier === 'decay' ? ' (+5 XP)' : ' (오늘 반복 보상은 다 받았어요)'}</div>${continueBtnHtml}` };
                 resEl.innerHTML = quizResult.html;
-                const contBtn = resEl.querySelector('#btn-keigo-continue');
-                if (contBtn) {
-                  contBtn.addEventListener('click', () => {
+                const keigoContBtn = resEl.querySelector('#btn-keigo-continue');
+                if (keigoContBtn) {
+                  const contGuard = bindQuizOptionGhostGuard(keigoContBtn, performance.now()); // cycle 729
+                  keigoContBtn.addEventListener('click', (e) => {
+                    if (!contGuard(e)) return; // cycle 729
                     onEncounterCloseCb = null;
                     if (encounterDialog && encounterDialog.open) encounterDialog.close();
                     opts.onContinue();
@@ -2348,7 +2362,13 @@
                   html: `<div class="res-bad">${ico('x')} 아쉬워요! ${explanationHtml(explain)}</div><button type="button" class="tool-pill-btn" id="btn-keigo-retry">다른 문제로 다시 도전</button>` };
                 resEl.innerHTML = quizResult.html;
                 const retryBtn = resEl.querySelector('#btn-keigo-retry');
-                if (retryBtn) retryBtn.addEventListener('click', redrawQuiz);
+                if (retryBtn) {
+                  const retryGuard = bindQuizOptionGhostGuard(retryBtn, performance.now()); // cycle 729
+                  retryBtn.addEventListener('click', (e) => {
+                    if (!retryGuard(e)) return; // cycle 729
+                    redrawQuiz();
+                  });
+                }
               }
             }
           });
@@ -2524,7 +2544,10 @@
           });
           resEl.innerHTML = `<div class="res-bad">${ico('x')} 오답! 정답은 「${quizTextHtml(animeQuiz.options[animeQuiz.answerIndex])}」입니다. ${explanationHtml(`${quoteQuiz.explanation || ''} ${Study.quizExplanationExtras ? Study.quizExplanationExtras(quote.vocabulary, quote.grammarPoints) : ''}`)}</div><button type="button" id="btn-anime-retry" class="tool-pill-btn">다시 도전</button>`;
           const retryBtn = resEl.querySelector('#btn-anime-retry');
-          if (retryBtn) retryBtn.addEventListener('click', () => {
+          const retryGuard = retryBtn
+            ? bindQuizOptionGhostGuard(retryBtn, performance.now()) : null; // cycle 729
+          if (retryBtn) retryBtn.addEventListener('click', (e) => {
+            if (!retryGuard(e)) return; // cycle 729
             quizOpenedAt = performance.now(); // cycle 683
             answered = false;
             // Cycle 653: the failed attempt revealed the answer
@@ -2693,7 +2716,13 @@
       });
       encounterBody.querySelector('#btn-diary-kr').addEventListener('click', () => { showKr = !showKr; render(); });
       const diaryRetryBtn = encounterBody.querySelector('#btn-diary-retry');
-      if (diaryRetryBtn) diaryRetryBtn.addEventListener('click', resetDiaryQuizForRetry);
+      if (diaryRetryBtn) {
+        const diaryRetryGuard = bindQuizOptionGhostGuard(diaryRetryBtn, performance.now()); // cycle 729
+        diaryRetryBtn.addEventListener('click', (e) => {
+          if (!diaryRetryGuard(e)) return; // cycle 729
+          resetDiaryQuizForRetry();
+        });
+      }
       bindBookmarkButtons(encounterBody);
       bindNestedGrammar(nestedGrammar.entries);
 
@@ -2763,7 +2792,13 @@
             if (diaryFinalEl) {
               diaryFinalEl.innerHTML = diaryFinalHtml;
               const retryBtn = diaryFinalEl.querySelector('#btn-diary-retry');
-              if (retryBtn) retryBtn.addEventListener('click', resetDiaryQuizForRetry);
+              if (retryBtn) {
+                const retryGuard = bindQuizOptionGhostGuard(retryBtn, performance.now()); // cycle 729
+                retryBtn.addEventListener('click', (e) => {
+                  if (!retryGuard(e)) return; // cycle 729
+                  resetDiaryQuizForRetry();
+                });
+              }
             }
             if (passed) {
               (diary.vocabulary || []).forEach((v) => Study.registerWord(
@@ -2900,13 +2935,21 @@
             </div>
           </div>
         `;
-        levelTestBody.querySelector('#btn-lt-play').addEventListener('click', () => {
+        const ltPlayBtn = levelTestBody.querySelector('#btn-lt-play');
+        const ltPlayGuard = bindQuizOptionGhostGuard(ltPlayBtn, performance.now()); // cycle 729
+        ltPlayBtn.addEventListener('click', (e) => {
+          if (!ltPlayGuard(e)) return; // cycle 729
           levelTestDialog.close();
           if (window.KotobaGame && window.KotobaGame.getState().mode === 'title') {
             window.KotobaGame.startGame();
           }
         });
-        levelTestBody.querySelector('#btn-lt-retry').addEventListener('click', () => openLevelTest());
+        const ltRetryBtn = levelTestBody.querySelector('#btn-lt-retry');
+        const ltRetryGuard = bindQuizOptionGhostGuard(ltRetryBtn, performance.now()); // cycle 729
+        ltRetryBtn.addEventListener('click', (e) => {
+          if (!ltRetryGuard(e)) return; // cycle 729
+          openLevelTest();
+        });
         return;
       }
 
@@ -2971,7 +3014,10 @@
             <div class="${ok ? 'res-ok' : 'res-bad'}">${ok ? `${ico('check')} 정답!` : `${ico('x')} 오답!`} ${explanationHtml(q.explanation)}</div>
             <button type="button" id="btn-lt-next" class="btn-primary-sm" style="margin-top:8px">${idx + 1 < questions.length ? `다음 문제 ${ico('chevron')}` : `${ico('trophy')} 결과 보기`}</button>
           `;
-          expEl.querySelector('#btn-lt-next').addEventListener('click', () => {
+          const ltNextBtn = expEl.querySelector('#btn-lt-next');
+          const ltNextGuard = bindQuizOptionGhostGuard(ltNextBtn, performance.now()); // cycle 729
+          ltNextBtn.addEventListener('click', (e) => {
+            if (!ltNextGuard(e)) return; // cycle 729
             idx++;
             renderStep();
           });
@@ -8947,7 +8993,10 @@
           // Wait for an explicit tap, like the level test does.
           fb.insertAdjacentHTML('beforeend',
             `<button type="button" id="btn-dq-next" class="btn-primary-sm" style="margin-top:8px">${step + 1 < questions.length ? `다음 문제 ${ico('chevron')}` : `${ico('check')} 확인`}</button>`);
-          fb.querySelector('#btn-dq-next').addEventListener('click', () => {
+          const dqNextBtn = fb.querySelector('#btn-dq-next');
+          const dqNextGuard = bindQuizOptionGhostGuard(dqNextBtn, performance.now()); // cycle 729
+          dqNextBtn.addEventListener('click', (e) => {
+            if (!dqNextGuard(e)) return; // cycle 729
             step++;
             if (step < questions.length) {
               renderStep();

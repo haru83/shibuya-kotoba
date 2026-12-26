@@ -400,6 +400,7 @@
   // example) until the player taps next. Results/streak/share state
   // are already saved before this shows, so the flow is unchanged.
   var pendingFeedback = null;
+  var pendingFeedbackAt = 0; // cycle 729
   // Cycle 34: in-progress quiz state lives at module level, not in a
   // renderPanel closure. A wrong pick records the outcome, which
   // fires kotoba:profile-updated and re-rendered the whole panel —
@@ -632,7 +633,14 @@
     if (detailsEl) detailsEl.addEventListener('toggle', function () { panelExpanded = detailsEl.open; });
 
     var nextBtn = document.getElementById('daily-next');
-    if (nextBtn) nextBtn.addEventListener('click', function () {
+    // Cycle 729: the feedback card (with this button) replaces the
+    // choices right after the answer tap, so a double-tap echo
+    // skipped the example before it was read. Guard against the
+    // moment the feedback first appeared, not every re-render.
+    var nextGuard = nextBtn
+      ? bindDailyChoiceGhostGuard(nextBtn, pendingFeedbackAt || 0) : null;
+    if (nextBtn) nextBtn.addEventListener('click', function (e) {
+      if (!nextGuard(e)) return; // cycle 729
       pendingFeedback = null;
       renderPanel();
     });
@@ -725,6 +733,7 @@
           } catch (e) {}
           suppressProfileRender = false;
           pendingFeedback = cur;
+          pendingFeedbackAt = performance.now(); // cycle 729
           renderPanel();
         } else {
           var hint = '아쉬워요. 힌트: ' + (cur.topicLabel || cur.categoryLabel || '') +
