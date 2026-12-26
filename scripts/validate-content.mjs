@@ -12541,6 +12541,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 637 enter submit in-flight guard checked');
 }
 
+// Cycle 638: save-import confirm belongs to the armed button --
+// the other import button must not apply the overwrite, and
+// re-arming must not capture '정말 덮어쓰기' as the original label.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['let pendingImportBtn = null;',
+    'pendingImportBtn = btn || null;',
+    'if (!pendingImport || btn !== pendingImportBtn) return false;',
+    'if (btn.dataset.orig == null) btn.dataset.orig = btn.textContent;',
+    'function clearPendingImport()']) {
+    if (!game.includes(token)) {
+      fatal.push(`game.js: cycle 638 guard missing: ${token}`);
+    }
+  }
+  console.log('cycle 638 import confirm button guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

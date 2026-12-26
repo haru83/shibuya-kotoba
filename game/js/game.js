@@ -13316,24 +13316,58 @@
   const saveStatus = document.getElementById('save-transfer-status');
   function setSaveStatus(msg) { if (saveStatus) saveStatus.textContent = msg; }
   let pendingImport = null;
+  let pendingImportBtn = null;
   let pendingImportTimer = 0;
+  // Cycle 638: the armed confirm belongs to the button offerImport
+  // relabeled. Both import buttons used to check only the global
+  // pendingImport, so arming via paste and then tapping "파일
+  // 가져오기" (label unchanged, intending the file picker) applied
+  // the overwrite immediately -- the status line even promised
+  // "같은 버튼을 한 번 더". Re-arming on the same button also
+  // overwrote dataset.orig with '정말 덮어쓰기', leaving that label
+  // stuck after the timeout. Track the armed button, restore any
+  // previous button's label, and never recapture the armed label.
+  function clearPendingImport() {
+    pendingImport = null;
+    clearTimeout(pendingImportTimer);
+    if (pendingImportBtn && pendingImportBtn.dataset.orig != null) {
+      pendingImportBtn.textContent = pendingImportBtn.dataset.orig;
+      delete pendingImportBtn.dataset.orig;
+    }
+    pendingImportBtn = null;
+  }
   function offerImport(payload, btn) {
     const valid = validateSavePayload(payload);
-    if (!valid) { setSaveStatus('올바른 시부야 코토바 저장 파일이 아니에요.'); pendingImport = null; return; }
+    if (!valid) {
+      clearPendingImport();
+      setSaveStatus('올바른 시부야 코토바 저장 파일이 아니에요.');
+      return;
+    }
+    if (pendingImportBtn && pendingImportBtn !== btn) {
+      const prev = pendingImportBtn;
+      if (prev.dataset.orig != null) {
+        prev.textContent = prev.dataset.orig;
+        delete prev.dataset.orig;
+      }
+    }
     pendingImport = valid;
+    pendingImportBtn = btn || null;
     setSaveStatus(summarizeSavePayload(valid) + '을 찾았어요. 같은 버튼을 한 번 더 누르면 현재 기록을 덮어써요. 덮어쓰기 전 기록은 스냅샷으로 남아 복원할 수 있어요.');
-    if (btn) { const orig = btn.textContent; btn.textContent = '정말 덮어쓰기'; btn.dataset.orig = orig; }
+    if (btn) {
+      if (btn.dataset.orig == null) btn.dataset.orig = btn.textContent;
+      btn.textContent = '정말 덮어쓰기';
+    }
     clearTimeout(pendingImportTimer);
     pendingImportTimer = setTimeout(() => {
-      pendingImport = null;
-      document.querySelectorAll('[data-orig]').forEach((b) => { b.textContent = b.dataset.orig; delete b.dataset.orig; });
+      clearPendingImport();
       setSaveStatus('');
     }, 8000);
   }
   function confirmImport(btn) {
-    if (!pendingImport) return false;
-    const applied = applySavePayload(pendingImport);
-    pendingImport = null;
+    if (!pendingImport || btn !== pendingImportBtn) return false;
+    const payload = pendingImport;
+    clearPendingImport();
+    const applied = applySavePayload(payload);
     if (applied && !applied.ok && applied.reason === 'snapshot') {
       setSaveStatus('저장 공간이 부족해 가져오기를 중단했어요. 현재 기록은 그대로예요.');
       showToast('저장 공간 부족으로 가져오기를 중단했어요');
