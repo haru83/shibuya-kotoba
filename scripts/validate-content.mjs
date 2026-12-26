@@ -14015,6 +14015,32 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 717 ema draft preserve checked');
 }
 
+// Cycle 718: shared dialog bodies (rpg hub/shop/vending/story,
+// encounter lessons, map, level test) must start at the top on a
+// surface open/switch instead of keeping the previous surface's
+// scroll offset; same-surface re-renders keep scroll.
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const wiring of ['function showDialogAtTop(dialog, body)',
+    'showDialogAtTop(mapDialog, mapDialogBody); // cycle 718',
+    'showDialogAtTop(encounterDialog, encounterBody); // cycle 718',
+    'showDialogAtTop(levelTestDialog, levelTestBody); // cycle 718',
+    'rpgDialogBody.scrollTop = 0; // cycle 718: ending replaces surface',
+    'rpgDialogBody.scrollTop = 0; // cycle 718: sub-tab is a new list'])
+    if (!study.includes(wiring))
+      fatal.push(`study-ui.js: cycle 718 dialog scroll wiring missing: ${wiring}`);
+  const rpgOpens = study.split('showDialogAtTop(rpgDialog, rpgDialogBody); // cycle 718').length - 1;
+  if (rpgOpens !== 5)
+    fatal.push(`study-ui.js: cycle 718 rpg dialog opens ${rpgOpens} !== 5`);
+  for (const raw of ['if (!rpgDialog.open) rpgDialog.showModal();',
+    'if (!encounterDialog.open) encounterDialog.showModal();',
+    'if (!mapDialog.open) mapDialog.showModal();',
+    'if (!levelTestDialog.open) levelTestDialog.showModal();'])
+    if (study.includes(raw))
+      fatal.push(`study-ui.js: cycle 718 raw showModal bypasses scroll reset: ${raw}`);
+  console.log('cycle 718 shared dialog scroll top checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

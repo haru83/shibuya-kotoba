@@ -587,6 +587,22 @@
   const mapDialogBody = document.getElementById('map-dialog-body');
   const rpgDialog = document.getElementById('rpg-dialog');
   const rpgDialogBody = document.getElementById('rpg-dialog-body');
+  // Cycle 718: the shared dialog bodies (rpg hub/shop/vending/
+  // story, encounter lessons, map, level test) kept the previous
+  // surface's scroll offset -- scrolling a long shop list, closing,
+  // then opening the vending machine (or a lesson, or the map)
+  // landed mid-list with the header and first rows off-screen.
+  // Only the hub tab switch (716) and phone tab switch (557) reset.
+  // A surface open is a new surface: show, then scroll to top
+  // (after showModal, since a closed dialog has no layout and a
+  // scrollTop write there can be dropped). Same-surface re-renders
+  // (buy, equip, answer) never call this, so their scroll stays.
+  /*DIALOG-TOP-CORE-START*/
+  function showDialogAtTop(dialog, body) {
+    if (dialog && !dialog.open) dialog.showModal();
+    if (body) body.scrollTop = 0; // cycle 718: new surface, top
+  }
+  /*DIALOG-TOP-CORE-END*/
   // Cycle 555 (play audit): the shared RPG dialog title follows the
   // surface (shop name / vending / guild hub), not always Shibuya guild.
   // Cycle 633: every RPG-dialog surface bumps this generation, so an
@@ -1813,7 +1829,7 @@
     }
 
     render();
-    if (!mapDialog.open) mapDialog.showModal();
+    showDialogAtTop(mapDialog, mapDialogBody); // cycle 718
   }
 
   // =========================================================================
@@ -1882,7 +1898,7 @@
   // blur any in-dialog focus before re-rendering quiz options.
   function focusEncounterDialog() {
     if (!encounterDialog) return;
-    if (!encounterDialog.open) encounterDialog.showModal();
+    showDialogAtTop(encounterDialog, encounterBody); // cycle 718
     encounterDialog.setAttribute('tabindex', '-1');
     encounterDialog.focus({ preventScroll: true });
   }
@@ -2857,7 +2873,7 @@
     }
 
     renderStep();
-    if (!levelTestDialog.open) levelTestDialog.showModal();
+    showDialogAtTop(levelTestDialog, levelTestBody); // cycle 718
   }
 
   // =========================================================================
@@ -5889,6 +5905,7 @@
       finish();
     }
     function renderChoice() {
+      rpgDialogBody.scrollTop = 0; // cycle 718: story replaces surface
       rpgDialogBody.innerHTML = `
         <div class="story-scene" role="group" aria-label="퀘스트 이야기">
           <div class="story-title">${Study.escapeHtml(opts.title || '')}</div>
@@ -5939,6 +5956,7 @@
         return;
       }
       const line = lines[idx];
+      rpgDialogBody.scrollTop = 0; // cycle 718: story replaces surface
       rpgDialogBody.innerHTML = `
         <div class="story-scene" role="group" aria-label="퀘스트 이야기">
           <div class="story-title">${Study.escapeHtml(opts.title || '')}</div>
@@ -5994,6 +6012,7 @@
     // Cycle 570: closing on the stats card still runs after().
     activeStorySettle = settle;
     const s = endingStats();
+    rpgDialogBody.scrollTop = 0; // cycle 718: ending replaces surface
     rpgDialogBody.innerHTML = `
       <div class="story-scene ending-scene" role="group" aria-label="엔딩 기록">
         <div class="story-title">渋谷解放 · 시부야 해방!</div>
@@ -7383,7 +7402,7 @@
     }
 
     render();
-    if (!rpgDialog.open) rpgDialog.showModal();
+    showDialogAtTop(rpgDialog, rpgDialogBody); // cycle 718
   }
 
   // =========================================================================
@@ -7511,7 +7530,7 @@
       });
     }
     render();
-    if (!rpgDialog.open) rpgDialog.showModal();
+    showDialogAtTop(rpgDialog, rpgDialogBody); // cycle 718
     if (maybeClaimVendingWords()) render();
   }
 
@@ -7729,7 +7748,7 @@
       bindNpcQuestActions(render);
     }
     render();
-    if (!rpgDialog.open) rpgDialog.showModal();
+    showDialogAtTop(rpgDialog, rpgDialogBody); // cycle 718
   }
 
   function openShopBoardModal(shop) {
@@ -7831,7 +7850,7 @@
       });
     }
     render();
-    if (!rpgDialog.open) rpgDialog.showModal();
+    showDialogAtTop(rpgDialog, rpgDialogBody); // cycle 718
     if (maybeClaimMenuCompletion()) render(); // cycle 707
   }
 
@@ -8178,7 +8197,7 @@
         bindNpcQuestActions(render);
 
         rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
-          b.addEventListener('click', () => { viewTab = b.dataset.view || 'store'; Sound.ui(); render(); });
+          b.addEventListener('click', () => { viewTab = b.dataset.view || 'store'; Sound.ui(); render(); rpgDialogBody.scrollTop = 0; }); // cycle 718
         });
         rpgDialogBody.querySelectorAll('.shop-sub-tab').forEach((b) => {
           b.addEventListener('click', () => {
@@ -8188,6 +8207,7 @@
             shopSelId = null;
             Sound.ui();
             render();
+            rpgDialogBody.scrollTop = 0; // cycle 718: sub-tab is a new list
           });
         });
         rpgDialogBody.querySelectorAll('[data-shop-sel]').forEach((b) => {
@@ -8464,7 +8484,7 @@
         <div class="quest-row-list">${slot1}${slot2}${slot3}</div>`;
       bindNpcQuestActions(render);
       rpgDialogBody.querySelectorAll('.shop-view-tab').forEach((b) => {
-        b.addEventListener('click', () => { viewTab = b.dataset.view || 'display'; Sound.ui(); render(); });
+        b.addEventListener('click', () => { viewTab = b.dataset.view || 'display'; Sound.ui(); render(); rpgDialogBody.scrollTop = 0; }); // cycle 718
       });
       const btnNight = document.getElementById('btn-slot-night');
       if (btnNight) btnNight.addEventListener('click', () => {
@@ -8515,7 +8535,7 @@
       });
     }
     render();
-    if (!rpgDialog.open) rpgDialog.showModal();
+    showDialogAtTop(rpgDialog, rpgDialogBody); // cycle 718
   }
 
   // =========================================================================
