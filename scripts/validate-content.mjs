@@ -13905,6 +13905,29 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 711 vending ghost guard checked');
 }
 
+// Cycle 712: keigo/diary full reading audit. Systematic generation
+// errors (御礼 おんれい x13, ご用意 missing い, phantom お/ご prefixes,
+// かふかく, diary rendaku/verb confusions, okurigana duplication,
+// 5 body typos) must not return. Full audit in
+// test-keigo-diary-reading-audit.
+{
+  const keigo = JSON.parse(readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8'));
+  const pron = keigo.flatMap((e) => e.dialogue.map((d) => d.pronunciation)).join(' ');
+  for (const bad of ['おんれい', 'かふかく', 'らいつき', 'ごじっこう', 'おていしゅつ',
+    'ごきぼうとおり', 'れきじてき', 'とりしまりの', 'ふためい'])
+    if (pron.includes(bad)) fatal.push(`keigo.json: cycle 712 bad reading back: ${bad}`);
+  if (pron.split('おれいもうしあげます').length - 1 !== 13)
+    fatal.push('keigo.json: cycle 712 御礼 おれい count !== 13');
+  const diaries = JSON.parse(readFileSync(join(root, 'game', 'data', 'diaries.json'), 'utf8'));
+  const allReading = diaries.map((e) => e.contentJp.map((s) => s.ruby ?? s.text).join('')).join(' ');
+  for (const bad of ['おくふかさ', 'ひたいそうめん', 'くもりそら', 'をとおじて',
+    'さんつのみせ', 'やくたって', 'しごとかえり', 'なきこえ', 'ふじょうがあり',
+    'おちきかせ', 'わるいしつもん', 'うままれ', 'うええて', 'つかかり',
+    'ひらさい', 'しくてん', 'ひろ々', 'めばええ', 'じんせいねんじだい'])
+    if (allReading.includes(bad)) fatal.push(`diaries.json: cycle 712 bad reading back: ${bad}`);
+  console.log('cycle 712 keigo/diary reading audit checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
