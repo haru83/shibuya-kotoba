@@ -22323,6 +22323,7 @@ window.KotobaLocales.en = {
 "작문 오의와 영창 스트립이 같은 횟수를 써요 · 감쇠 보상 하루 ${CHANT_DECAY_REWARD_PER_DAY}회": "Writing ougi and the chant strip share the count · Decayed reward ${CHANT_DECAY_REWARD_PER_DAY} times a day",
 "시간 종료 부분 보상도 같은 횟수를 써요 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회": "Timed-out partial rewards share the count · Decayed reward ${PURGE_DECAY_REWARD_PER_DAY} times a day",
 "오늘 레벨 테스트 보상은 다 받았어요. 진단은 계속할 수 있고 보상은 내일 다시 돌아와요.": "Today's level-test rewards are all claimed. You can keep taking the test; rewards return tomorrow.",
+"40% 미만이라 감쇠 보상만 받았어요. 전액 보상은 남아 있으니 공부하고 다시 도전해 보세요.": "Below 40%, so only the decayed reward was paid. The full reward is still available — study and try again.",
 "오늘 아레나 보상은 다 받았어요": "today's arena rewards are all claimed",
 "METRO OVERLORD 재격파! (오늘 보스 보상은 다 받았어요)": "METRO OVERLORD defeated again! (today's boss rewards are all claimed)",
 " (오늘 던전 보스 보상은 다 받았어요)": " (today's dungeon boss rewards are all claimed)",

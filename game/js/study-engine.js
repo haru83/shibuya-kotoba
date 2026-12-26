@@ -9086,6 +9086,21 @@
     idiom: '관용구 카드를 읽고 예문으로 외워보세요.',
     vocab: '간판 퀴즈와 FSRS 복습으로 단어를 늘려보세요.'
   };
+  // Cycle 668: score-scaled level-test reward plan (see grade).
+  function levelTestRewardPlan(score, total) {
+    const pct = total > 0 ? (score / total) * 100 : 0;
+    if (pct < 40) return { tier: 'low', reward: { xp: 5 } };
+    return {
+      tier: 'full',
+      reward: {
+        xp: 25 + score * 3,
+        stamps: pct >= 85 ? 3 : pct >= 65 ? 2 : 1,
+        yen: Math.round(1200 * pct / 100),
+        questType: 'QUIZ'
+      }
+    };
+  }
+
   // detail: [{domain, band, correct}] per question (optional; without
   // it grading falls back to the plain correct rate).
   function gradeLevelTest(score, total, detail) {
@@ -9138,17 +9153,25 @@
     if (profile.levelTestHistory.length > 30) {
       profile.levelTestHistory = profile.levelTestHistory.slice(-30);
     }
-    // Full reward once per day; repeats still update the diagnosis
-    // but pay only a token XP and do not farm daily-quest progress.
-    const fullReward = claimRewardSlot('levelTest', LEVEL_TEST_FULL_REWARD_PER_DAY);
+    // Cycle 668: the full reward used to pay stamps/yen/QUIZ
+    // progress even at 0/10, so clicking through any answers farmed
+    // it once a day. Below 40% only the capped decayed XP pays and
+    // the full slot is preserved for a later retake; at/above 40%
+    // stamps and yen scale with the score (10/10 keeps the old
+    // 3 stamps / ¥1,200).
+    const plan = levelTestRewardPlan(score, total);
+    const fullReward = plan.tier === 'full'
+      && claimRewardSlot('levelTest', LEVEL_TEST_FULL_REWARD_PER_DAY);
     const decay = fullReward ? null : claimDecayedReward('levelTest');
     const reward = fullReward
-      ? awardReward({ xp: 25 + score * 3, stamps: 3, yen: 1200, questType: 'QUIZ' })
+      ? awardReward(plan.reward)
       : awardReward({ xp: decay.reward.xp });
     const rewardNote = fullReward ? ''
       : decay.tier === 'none'
         ? '오늘 레벨 테스트 보상은 다 받았어요. 진단은 계속할 수 있고 보상은 내일 다시 돌아와요.'
-        : '오늘 전액 보상은 이미 받았어요. 재응시 보상은 내일 다시 전액으로 돌아와요.';
+        : plan.tier === 'low'
+          ? '40% 미만이라 감쇠 보상만 받았어요. 전액 보상은 남아 있으니 공부하고 다시 도전해 보세요.'
+          : '오늘 전액 보상은 이미 받았어요. 재응시 보상은 내일 다시 전액으로 돌아와요.';
     return { score, total, pct, weightedPct, jlpt, rank, comment, tip, breakdown, reward, rewardNote };
   }
 
@@ -10137,6 +10160,7 @@
     getBossParryChallenge,
     generateLevelTest,
     gradeLevelTest,
+    levelTestRewardPlan,
     getLevelTestGuide,
     filterRomajiInput,
     filterJapaneseOnly,

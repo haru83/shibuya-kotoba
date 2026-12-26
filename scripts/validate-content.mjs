@@ -13254,6 +13254,24 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 667 decayed quest-progress guard checked');
 }
 
+
+// Cycle 668: level-test full reward must be score-gated (0/10
+// click-through must not farm stamps/yen/QUIZ progress).
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const token of [
+    'function levelTestRewardPlan(score, total) {',
+    "if (pct < 40) return { tier: 'low', reward: { xp: 5 } };",
+    "const fullReward = plan.tier === 'full'",
+    '    levelTestRewardPlan,',
+  ]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 668 guard missing: ${token}`);
+  }
+  if (engine.includes("awardReward({ xp: 25 + score * 3, stamps: 3, yen: 1200, questType: 'QUIZ' })"))
+    fatal.push('study-engine.js: cycle 668 unconditional level-test full reward back');
+  console.log('cycle 668 level-test score reward guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
