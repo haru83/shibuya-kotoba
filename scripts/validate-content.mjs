@@ -11628,6 +11628,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 552 npc quest dialogue checked');
 }
 
+// Cycle 553: quest guidance/alerts follow-through (play audit).
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const qs = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const data = readFileSync(join(root, 'game/js/rpg-data.js'), 'utf8');
+  if (!ui.includes('if (q.town) {')) fatal.push('study-ui.js: cycle 553 village guidance missing');
+  if (!game.includes('if (tracked.town) return null;')) fatal.push('game.js: cycle 553 village waypoint guard missing');
+  if (game.includes('퀘스트 게시판에 보고')) fatal.push('game.js: cycle 553 board turn-in must stay removed');
+  if (!game.includes('function checkQuestReadyAlerts()')) fatal.push('game.js: cycle 553 ready alert missing');
+  if (!engine.includes('readyQuests')) fatal.push('study-engine.js: cycle 553 badge ready quests missing');
+  if (!qs.includes('function recordLessonCompleted(lessonKey)')) fatal.push('quest-system.js: cycle 553 lesson key missing');
+  if (!qs.includes('function questProtectedItemIds()')) fatal.push('quest-system.js: cycle 553 item protection missing');
+  for (const stale of ['스마트폰 빠른 이동으로 던전', '모험 길드에서 보상을 받으세요', '상단 퀘스트 바를 탭해 보상 수령']) {
+    if (game.includes(stale) || data.includes(stale)) fatal.push(`cycle 553 stale guidance remains: ${stale}`);
+  }
+  console.log('cycle 553 quest guidance/alerts checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

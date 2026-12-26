@@ -2375,18 +2375,20 @@
       return shop ? { x: shop.doorX, z: shop.doorZ, name: label || `${shop.nameKo} 입구`, zone: '퀘스트' } : null;
     };
     const spot = (id) => specialWorldSpots.find((sp) => sp.id === id) || null;
+    // Cycle 553: village quests resolve in their own town, not on the
+    // Shibuya map; and the board is read-only since cycle 552, so it
+    // is never a turn-in destination.
+    if (tracked.town) return null;
     if (tracked.ready) {
-      // Turn-in: back to the giver, else the quest board.
-      return (tracked.giverShopId && shopDoor(tracked.giverShopId, `${tracked.giverName || '의뢰인'}에게 보고`))
-        || (() => { const b = spot('quest_board'); return b ? { x: b.x, z: b.z, name: '퀘스트 게시판에 보고', zone: '퀘스트' } : null; })();
+      return tracked.giverShopId
+        ? shopDoor(tracked.giverShopId, `${tracked.giverName || '의뢰인'}에게 보고`) : null;
     }
     if (tracked.targetShopId) return shopDoor(tracked.targetShopId);
     if (tracked.targetZone === 'outskirts' || tracked.targetZone === 'dungeon') {
       const g = spot('gate_outskirts');
       return g ? { x: g.x, z: g.z, name: tracked.targetZone === 'dungeon' ? '요요기 숲길 → 지하 미궁' : '요요기 숲길 출구', zone: '퀘스트' } : null;
     }
-    const b = spot('quest_board');
-    return b ? { x: b.x, z: b.z, name: '퀘스트 게시판', zone: '퀘스트' } : null;
+    return null;
   }
   function syncQuestWaypoint(tracked) {
     if (onboardingActive()) return; // onboarding owns the GPS until done
@@ -2434,8 +2436,9 @@
       hudQuestSub.classList.add('hidden');
       return;
     }
-    const readyTag = tracked.ready ? ' [완료 가능!]' : '';
-    hudQuestText.textContent = `${tracked.title}${readyTag}`;
+    // Cycle 553: ready tag first -- at the end it was the first thing
+    // ellipsised away on narrow screens.
+    hudQuestText.textContent = tracked.ready ? `[보고 가능!] ${tracked.title}` : tracked.title;
     const parts = [];
     if (tracked.ready) {
       parts.push('의뢰인에게 보고');
@@ -2453,6 +2456,27 @@
     } else {
       hudQuestSub.classList.add('hidden');
     }
+  }
+
+  // Cycle 553: announce the moment a quest becomes ready to report.
+  // Before, finishing a hunt in a village dungeon gave no signal at
+  // all -- the pill only refreshed in world/outskirts and the badge
+  // never counted it. Seed silently so loading with a ready quest
+  // does not toast; only transitions announce.
+  let questReadySeen = null;
+  function checkQuestReadyAlerts() {
+    if (!window.KotobaRpg || !window.KotobaRpg.getActiveQuests) return;
+    const ready = window.KotobaRpg.getActiveQuests().filter((q) => q.ready);
+    const ids = new Set(ready.map((q) => q.id));
+    if (questReadySeen) {
+      for (const q of ready) {
+        if (!questReadySeen.has(q.id)) {
+          showToast(`목표 달성! [${q.title}] — ${q.giverName || '의뢰인'}에게 가서 보고하세요`, 4600);
+          if (window.KotobaSound && window.KotobaSound.reward) window.KotobaSound.reward();
+        }
+      }
+    }
+    questReadySeen = ids;
   }
 
   // Cycle 8: tracked-quest gather items glow in the outskirts.
@@ -9411,7 +9435,7 @@
           const foundQ = window.KotobaRpg.recordShopVisit(shop.id);
           if (foundQ) {
             spawnQuestProgressVfx(questProgressVfxPlan('clue'));
-            showToast(`단서 발견! [${foundQ.title}] 목표 달성 — 모험 길드에서 보상을 받으세요!`);
+            showToast(`단서 발견! [${foundQ.title}] 목표 달성 — ${foundQ.giverName || '의뢰인'}에게 가서 보고하세요!`);
           }
           const pendingDel = window.KotobaRpg.getPendingDeliveryForShop(shop.id);
           if (pendingDel) {
@@ -9441,9 +9465,9 @@
                 onSuccess: () => {
                   window.KotobaRpg.markDelivered(pendingDel.id);
                   spawnQuestProgressVfx(questProgressVfxPlan('delivery'));
-                  showToast(`배달 성공! [${pendingDel.title}] 완료 가능 — 상단 퀘스트 바를 탭해 보상 수령!`);
+                  showToast(`배달 성공! [${pendingDel.title}] — ${pendingDel.giverName || '의뢰인'}에게 돌아가 보고하세요!`);
                 },
-                onFail: () => showToast('다시 말을 걸어 정중하게 배달해 보세요!')
+                onFail: () => showToast('아쉬워요. 가게를 나갔다 다시 들어오면 배달 퀴즈를 다시 풀 수 있어요!')
               }));
             }, 420);
           } else if (shop.id === 'shop_ramen' || shop.id === 'shop_pharmacy' || shop.id === 'shop_dojo'
@@ -13512,7 +13536,7 @@
     // Adaptive BGM mood follows mode (cycle 11), checked ~2x/sec.
     // Paused frames skip this: the buff clock is frozen (236) and
     // the mood cannot change while a reading layer is open.
-    if (state.frames % 30 === 0 && state.mode !== 'title') updateBuffHud();
+    if (state.frames % 30 === 0 && state.mode !== 'title') { updateBuffHud(); checkQuestReadyAlerts(); }
     if (state.frames % 30 === 0 && Sound.setMood) {
       const zDef = getZoneDef(state.mode);
       Sound.setMood((zDef && zDef.bgm) || 'explore');

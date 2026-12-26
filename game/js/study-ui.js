@@ -1837,7 +1837,7 @@
               const completionKind = lesson.completionKind || 'keigo';
               const firstCompletion = Study.markCompleted(completionKind, lesson.id);
               const fullReward = firstCompletion && quizWrongCount === 0;
-              if (firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
+              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`${completionKind}:${lesson.id}`);
               const r = fullReward
                 ? Study.awardReward({ xp: 20, stamps: 2, yen: 1000, purified: 6, questType: 'LESSON' })
                 : Study.awardReward({ xp: 5 });
@@ -1997,7 +1997,7 @@
           // Cycle 30: full reward only on first completion; repeats
           // farmed ¥800 + a stamp by reopening a finished quote.
           const firstCompletion = Study.markCompleted('quotes', quote.id);
-          if (firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
+          if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`quotes:${quote.id}`);
           const r = firstCompletion
             ? Study.awardReward({ xp: 18, stamps: 1, yen: 800, purified: 5, questType: 'LESSON' })
             : Study.awardReward({ xp: 5 });
@@ -2179,7 +2179,7 @@
               // Cycle 30: full reward only on first completion;
               // repeats farmed ¥600 + a stamp per reopen.
               const firstCompletion = Study.markCompleted('diaries', diary.id);
-              if (firstCompletion && window.KotobaRpg) window.KotobaRpg.recordLessonCompleted();
+              if (window.KotobaRpg) window.KotobaRpg.recordLessonCompleted(`diaries:${diary.id}`);
               const r = firstCompletion
                 ? Study.awardReward({ xp: 15 + (score === diary.quiz.length ? 5 : 0), stamps: 1, yen: 600, purified: 4, questType: 'LESSON' })
                 : Study.awardReward({ xp: 5 });
@@ -6287,6 +6287,18 @@
           rpgDialog.close();
           if (!q || !window.KotobaGame) return;
           // Cycle 552: guidance leads to the giver NPC for accept/report.
+          // Cycle 553: village givers/targets live in another zone's
+          // coordinate space -- GPS/gate guidance planted a Shibuya pin
+          // and force-returned the player. Name the town instead.
+          if (q.town) {
+            const townKo = { harajuku: '하라주쿠', asakusa: '아사쿠사', kyoto: '교토', osaka: '오사카', okinawa: '오키나와', sapporo: '삿포로' }[q.town] || q.town;
+            const activeQ = Rpg.getActiveQuests().find((x) => x.id === q.id);
+            toast(activeQ && activeQ.ready
+              ? `${townKo} ${q.giverName || '의뢰인'}에게 가서 보고하세요`
+              : activeQ ? `추적 시작: ${q.hintKo || q.descKo}`
+              : `${townKo} ${q.giverName || '의뢰인'}에게 말을 걸면 부탁을 받을 수 있어요`);
+            return;
+          }
           const isActive = Rpg.getActiveQuests().some((x) => x.id === q.id && !x.ready);
           if (!isActive && q.giverShopId && Study && Study.db && Study.db.shops) {
             const giver = Study.db.shops.find((x) => x.id === q.giverShopId);

@@ -4147,7 +4147,12 @@
   // review backlog never raise the badge.
   function getImportantAlertCount() {
     const plan = getTodayPlan();
-    return plan.claimableCount + (profile.brokenStreak ? 1 : 0);
+    // Cycle 553: a quest ready to report is exactly the kind of
+    // one-tap, time-sensitive item the badge is for.
+    const readyQuests = (typeof window !== 'undefined' && window.KotobaRpg
+      && window.KotobaRpg.getActiveQuests)
+      ? window.KotobaRpg.getActiveQuests().filter((q) => q.ready).length : 0;
+    return plan.claimableCount + (profile.brokenStreak ? 1 : 0) + readyQuests;
   }
 
   // --- PET BOND (cycle 16) ---

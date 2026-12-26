@@ -676,6 +676,22 @@
     return { ok: true, reason: 'ok', count, hasBuff };
   }
 
+  // Cycle 553: items an active quest still needs (have <= need) are
+  // protected from automatic consumption -- quick potion / pet snack
+  // silently ate the strawberries a gather quest was counting.
+  function questProtectedItemIds() {
+    const ids = new Set();
+    if (!D) return ids;
+    for (const qid of Object.keys(state.activeQuests)) {
+      const def = getQuestDef(qid);
+      if (!def) continue;
+      for (const o of def.objectives) {
+        if (o.kind === 'item' && getItemCount(o.itemId) <= (o.count || 1)) ids.add(o.itemId);
+      }
+    }
+    return ids;
+  }
+
   function getFieldHealingItems(opts) {
     const o = opts || {};
     const hp = typeof o.hp === 'number' ? o.hp : null;
@@ -691,7 +707,12 @@
           disabledReason: check.ok ? null : check.reason
         };
       })
-      .sort((a, b) => (a.hasBuff ? 1 : 0) - (b.hasBuff ? 1 : 0) || (a.price || 0) - (b.price || 0));
+      .sort((a, b) => {
+        const prot = questProtectedItemIds();
+        return ((prot.has(a.id) ? 1 : 0) - (prot.has(b.id) ? 1 : 0))
+          || (a.hasBuff ? 1 : 0) - (b.hasBuff ? 1 : 0)
+          || (a.price || 0) - (b.price || 0);
+      });
   }
 
   function useConsumable(itemId, opts) {
@@ -1889,7 +1910,9 @@
     const snacks = Object.values(D.ITEMS)
       .filter((it) => it.category === 'consumable' && it.icon === 'snack')
       .sort((a, b) => (a.price || 0) - (b.price || 0));
+    const prot = questProtectedItemIds();
     for (const it of snacks) {
+      if (prot.has(it.id)) continue;
       if (getItemCount(it.id) > 0) {
         removeItem(it.id, 1);
         return { ok: true, item: it, remaining: getItemCount(it.id) };
@@ -2260,11 +2283,20 @@
     return isFirst;
   }
 
-  function recordLessonCompleted() {
+  // Cycle 553: count every completed conversation, not only first
+  // completions -- the repeatable Okinawa quest became impossible
+  // once first-completion lessons ran out. Dedupe by lesson key so
+  // replaying the same NPC twice does not fill a 2-NPC quest.
+  function recordLessonCompleted(lessonKey) {
     let changed = false;
     for (const [qid, qState] of Object.entries(state.activeQuests)) {
       const def = getQuestDef(qid);
       if (def && def.objectives.some((o) => o.kind === 'lesson')) {
+        if (lessonKey) {
+          if (!Array.isArray(qState.lessonKeys)) qState.lessonKeys = [];
+          if (qState.lessonKeys.includes(lessonKey)) continue;
+          qState.lessonKeys.push(lessonKey);
+        }
         qState.lessons = (Number(qState.lessons) || 0) + 1;
         changed = true;
       }

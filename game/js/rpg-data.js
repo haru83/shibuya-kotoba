@@ -220,7 +220,7 @@
     delivery_latte: {
       id: 'delivery_latte', nameJa: '温かい抹茶ラテ', reading: 'あたたかいまっちゃラテ', nameKo: '따뜻한 말차 라떼',
       category: 'quest', price: 0, icon: 'gift',
-      descKo: '마크시티 카페에서 시부야역 역무원에게 배달해야 하는 음료.'
+      descKo: '의뢰인에게 받은 따뜻한 말차 라떼. 목적지에 전달하세요.'
     },
     delivery_prescription: {
       id: 'delivery_prescription', nameJa: 'お薬手帳', reading: 'おくすりてちょう', nameKo: '약국 처방 수첩',
@@ -623,7 +623,7 @@
       title: '[메인 4] 지하 미궁 5층 엘리베이터 해방',
       jpPrompt: '言霊ダンジョン(ことだまダンジョン)の5階に到達し、エレベーターの封印を解いてください！',
       descKo: '시부야 지하 미궁에 들어가 광석에서 계단을 찾아 5층까지 돌파하고 엘리베이터를 해금하세요.',
-      hintKo: '요요기 숲 북쪽 신사 뒤편 또는 스마트폰 빠른 이동으로 던전에 들어갈 수 있습니다.',
+      hintKo: '요요기 숲길 북쪽 신사 뒤편 입구로 지하 미궁에 들어갈 수 있습니다.',
       targetZone: 'dungeon',
       objectives: [{ kind: 'floor', floor: 5 }],
       rewards: { xp: 80, yen: 2000, stamps: 3, items: { kotodama_stone: 2 } }
