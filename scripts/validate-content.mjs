@@ -13834,6 +13834,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 707 menu completion claim on open checked');
 }
 
+// Cycle 708: keigo pronunciation pattern errors (無事=むじ,
+// 用意いたし=よういいいたし) and diary ruby okurigana duplication /
+// text errors (もりりあがり, 美しかった for 美味しかった) stay fixed.
+{
+  const keigoText = readFileSync(join(root, 'game', 'data', 'keigo.json'), 'utf8');
+  const diaryText = readFileSync(join(root, 'game', 'data', 'diaries.json'), 'utf8');
+  for (const broken of ['むじに', 'むじとり', 'むじかいさい', 'よういいいた',
+    'けいしょくがあと'])
+    if (keigoText.includes(broken))
+      fatal.push(`keigo.json: cycle 708 broken reading returned: ${broken}`);
+  for (const broken of ['{"text":"盛","ruby":"もり"},{"text":"り"}',
+    '{"text":"繋","ruby":"つなが"}', '{"text":"合","ruby":"あわ"}',
+    '{"text":"美","ruby":"おい"}', '{"text":"過","ruby":"すご"}',
+    '{"text":"切","ruby":"き"},{"text":"きました'])
+    if (diaryText.includes(broken))
+      fatal.push(`diaries.json: cycle 708 broken ruby returned: ${broken}`);
+  console.log('cycle 708 keigo/diary reading corrections checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
