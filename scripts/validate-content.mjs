@@ -13954,6 +13954,26 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 714 review typing draft checked');
 }
 
+// Cycle 715: debounced panel searches must preserve the exact
+// caret/selection across the re-render that recreates the input
+// (mid-query edits must not jump the caret to the end).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const wiring of ['function searchSelection(input)',
+    'function restoreSearchSelection(input, selection)',
+    'commit(input.value, searchSelection(input))',
+    'restoreSearchSelection('])
+    if (!study.includes(wiring))
+      fatal.push(`study-ui.js: cycle 715 caret wiring missing: ${wiring}`);
+  if (study.includes('nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length)')
+    || study.includes('nextEl.setSelectionRange(end, end)'))
+    fatal.push('study-ui.js: cycle 715 forced end caret is back');
+  const captures = study.split('commit(input.value, searchSelection(input))').length - 1;
+  if (captures !== 2)
+    fatal.push(`study-ui.js: cycle 715 selection captures ${captures} !== 2`);
+  console.log('cycle 715 search caret preserve checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

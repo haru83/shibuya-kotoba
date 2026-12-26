@@ -463,6 +463,35 @@
   // candidate window. Commit is now deferred until compositionend,
   // and form submits during composition are ignored by callers via
   // isComposing(). Non-IME typing keeps the exact old debounce.
+  // Cycle 715: debounced searches re-render and recreate the
+  // input. Restoring focus with the caret forced to the end made
+  // mid-query edits jump: the next keystrokes landed at the end
+  // instead of where the player was editing. Capture and restore
+  // the exact selection (clamped to the recreated value).
+  function searchSelection(input) {
+    try {
+      return {
+        start: input.selectionStart,
+        end: input.selectionEnd,
+        direction: input.selectionDirection || 'none'
+      };
+    } catch (e) { return null; }
+  }
+  function restoreSearchSelection(input, selection) {
+    if (!input) return;
+    input.focus();
+    const len = input.value.length;
+    const clamp = (n) => Math.max(0, Math.min(len,
+      Number.isFinite(n) ? n : len));
+    const start = clamp(selection && selection.start);
+    const end = Math.max(start, clamp(selection && selection.end));
+    try {
+      input.setSelectionRange(start, end,
+        (selection && selection.direction) || 'none');
+    } catch (e) {
+      try { input.setSelectionRange(start, end); } catch (e2) {}
+    }
+  }
   function bindImeSafeSearch(input, commit, delay) {
     if (!input || typeof commit !== 'function') return null;
     const wait = typeof delay === 'number' ? delay : 220;
@@ -474,7 +503,7 @@
       timer = setTimeout(() => {
         timer = null;
         pending = false;
-        commit(input.value);
+        commit(input.value, searchSelection(input)); // cycle 715
       }, wait);
     };
     input.addEventListener('compositionstart', () => {
@@ -500,7 +529,7 @@
       flush: () => {
         clearTimeout(timer);
         timer = null;
-        if (!composing) { pending = false; commit(input.value); }
+        if (!composing) { pending = false; commit(input.value, searchSelection(input)); } // cycle 715
       }
     };
   }
@@ -1675,17 +1704,20 @@
 
       const mapSearchInput = mapDialogBody.querySelector('#map-search-input');
       const mapSearchForm = mapDialogBody.querySelector('#map-search-form');
-      const mapSearchCtl = bindImeSafeSearch(mapSearchInput, (value) => {
+      const mapSearchCtl = bindImeSafeSearch(mapSearchInput, (value, selection) => {
         mapQuery = value;
         render();
-        const nextEl = mapDialogBody.querySelector('#map-search-input');
-        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+        restoreSearchSelection(
+          mapDialogBody.querySelector('#map-search-input'), selection); // cycle 715
       });
       if (mapSearchForm) mapSearchForm.addEventListener('submit', (e) => {
         e.preventDefault();
         if (mapSearchCtl && mapSearchCtl.isComposing()) return;
+        const selection = searchSelection(mapSearchInput); // cycle 715
         mapQuery = mapSearchInput.value;
         render();
+        restoreSearchSelection(
+          mapDialogBody.querySelector('#map-search-input'), selection); // cycle 715
       });
 
       mapDialogBody.querySelectorAll('.btn-stamp-gps, .btn-stamp-forest').forEach((b) => {
@@ -4567,17 +4599,20 @@
 
     const sInput = phoneBody.querySelector('#learn-search-input');
     const sForm = phoneBody.querySelector('#learn-search-form');
-    const learnSearchCtl = bindImeSafeSearch(sInput, (value) => {
+    const learnSearchCtl = bindImeSafeSearch(sInput, (value, selection) => {
       learnQuery = value;
       learnLimit = 25;
       renderLearnTab();
-      const nextEl = phoneBody.querySelector('#learn-search-input');
-      if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length); }
+      restoreSearchSelection(
+        phoneBody.querySelector('#learn-search-input'), selection); // cycle 715
     });
     if (sForm) sForm.addEventListener('submit', (e) => {
       e.preventDefault();
       if (learnSearchCtl && learnSearchCtl.isComposing()) return;
+      const selection = searchSelection(sInput); // cycle 715
       learnQuery = sInput.value; learnLimit = 25; renderLearnTab();
+      restoreSearchSelection(
+        phoneBody.querySelector('#learn-search-input'), selection); // cycle 715
     });
 
     // Item buttons bind per scope: the full render binds phoneBody,
@@ -7008,15 +7043,11 @@
       });
       // Cycle 199: bag/quest/monster searches share the IME-safe
       // debounce (composition pauses must not re-render the panel).
-      const rpgSearchCommit = (setQuery, selector) => (value) => {
+      const rpgSearchCommit = (setQuery, selector) => (value, selection) => {
         setQuery(value);
         render();
-        const nextEl = rpgDialogBody.querySelector(selector);
-        if (nextEl) {
-          nextEl.focus();
-          const end = nextEl.value.length;
-          try { nextEl.setSelectionRange(end, end); } catch { /* search inputs may reject */ }
-        }
+        restoreSearchSelection(
+          rpgDialogBody.querySelector(selector), selection); // cycle 715
       };
       const bagSearchInput = rpgDialogBody.querySelector('#bag-search-input');
       const bagSearchForm = rpgDialogBody.querySelector('#bag-search-form');
@@ -7025,8 +7056,11 @@
       if (bagSearchForm) bagSearchForm.addEventListener('submit', (e) => {
         e.preventDefault();
         if (bagSearchCtl && bagSearchCtl.isComposing()) return;
+        const selection = searchSelection(bagSearchInput); // cycle 715
         bagQuery = bagSearchInput.value;
         render();
+        restoreSearchSelection(
+          rpgDialogBody.querySelector('#bag-search-input'), selection); // cycle 715
       });
       // Cycle 174: quest search, debounced with focus restore.
       bindImeSafeSearch(rpgDialogBody.querySelector('#quest-search-input'),
@@ -8681,6 +8715,7 @@
 
   window.KotobaUI = {
     bindImeSafeSearch, // cycle 199 QA/capture surface
+    _restoreSearchSelection: restoreSearchSelection, // cycle 715 QA surface
     _reviewKeyDecision: reviewKeyDecision, // cycle 267 QA surface
     renderPhoneTab,
     openKeigoModal,
