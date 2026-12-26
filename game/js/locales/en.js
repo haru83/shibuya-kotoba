@@ -22305,4 +22305,11 @@ window.KotobaLocales.en = {
 "감쇠 보상 하루 ${SIGN_DECAY_REWARD_PER_DAY}회": "Decayed reward ${SIGN_DECAY_REWARD_PER_DAY} times a day",
 "작문 오의와 영창 스트립이 같은 횟수를 써요 · 감쇠 보상 하루 ${CHANT_DECAY_REWARD_PER_DAY}회": "Writing ougi and the chant strip share the count · Decayed reward ${CHANT_DECAY_REWARD_PER_DAY} times a day",
 "시간 종료 부분 보상도 같은 횟수를 써요 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회": "Timed-out partial rewards share the count · Decayed reward ${PURGE_DECAY_REWARD_PER_DAY} times a day",
+"오늘 레벨 테스트 보상은 다 받았어요. 진단은 계속할 수 있고 보상은 내일 다시 돌아와요.": "Today's level-test rewards are all claimed. You can keep taking the test; rewards return tomorrow.",
+"오늘 아레나 보상은 다 받았어요": "today's arena rewards are all claimed",
+"METRO OVERLORD 재격파! (오늘 보스 보상은 다 받았어요)": "METRO OVERLORD defeated again! (today's boss rewards are all claimed)",
+"감쇠 보상 하루 ${LEVEL_TEST_DECAY_REWARD_PER_DAY}회": "Decayed reward ${LEVEL_TEST_DECAY_REWARD_PER_DAY} times a day",
+"감쇠 보상 하루 ${ARENA_DECAY_REWARD_PER_DAY}체": "Decayed reward for ${ARENA_DECAY_REWARD_PER_DAY} enemies a day",
+"감쇠 보상 하루 ${BOSS_DECAY_REWARD_PER_DAY}회": "Decayed reward ${BOSS_DECAY_REWARD_PER_DAY} times a day",
+"오늘 전액 보상은 이미 받았어요. 재응시는 감쇠 보상 +5 XP(하루 5회까지)예요.": "You already received today's full reward. Retakes give a decayed reward of +5 XP (up to 5 times a day).",
 };

@@ -101,6 +101,16 @@
   const SIGN_DECAY_REWARD_PER_DAY = 5;
   const CHANT_DECAY_REWARD_PER_DAY = 5;
   const PURGE_DECAY_REWARD_PER_DAY = 5;
+  // Cycle 617: the remaining decayed tiers were uncapped too —
+  // level-test retakes (+5 XP), arena repeat kills (+3 XP) and
+  // boss re-kills (+24 XP, yen 2400, purification 8) paid on every
+  // repeat. Bounded decay tiers like the rest; arena decay covers
+  // two repeat bouts (4 enemies each), boss decay two re-kills.
+  // Codex-quiz decay stays uncapped: it pays only on first
+  // completion of finite content, so it cannot be farmed.
+  const LEVEL_TEST_DECAY_REWARD_PER_DAY = 5;
+  const ARENA_DECAY_REWARD_PER_DAY = 8;
+  const BOSS_DECAY_REWARD_PER_DAY = 2;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -2480,10 +2490,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, parryDecay: 0, lessonDecay: 0, sign: 0, signDecay: 0, purge: 0, purgeDecay: 0, boss: 0, chant: 0, chantDecay: 0, arena: 0, parry: 0, codexQuiz: 0 };
+    const out = { dateStr: '', levelTest: 0, levelTestDecay: 0, diary: 0, diaryDecay: 0, parryDecay: 0, lessonDecay: 0, sign: 0, signDecay: 0, purge: 0, purgeDecay: 0, boss: 0, bossDecay: 0, chant: 0, chantDecay: 0, arena: 0, arenaDecay: 0, parry: 0, codexQuiz: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'signDecay', 'purge', 'purgeDecay', 'boss', 'chant', 'chantDecay', 'arena', 'parry', 'codexQuiz']) {
+    for (const k of ['levelTest', 'levelTestDecay', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'signDecay', 'purge', 'purgeDecay', 'boss', 'bossDecay', 'chant', 'chantDecay', 'arena', 'arenaDecay', 'parry', 'codexQuiz']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -8449,16 +8459,19 @@
   // Callers claim the full slot first; this only decides whether
   // the +5 XP decayed payoff still has a daily slot left.
   function claimDecayedReward(kind) {
-    const caps = {
-      sign: SIGN_DECAY_REWARD_PER_DAY,
-      chant: CHANT_DECAY_REWARD_PER_DAY,
-      purge: PURGE_DECAY_REWARD_PER_DAY,
+    const tiers = {
+      sign: { cap: SIGN_DECAY_REWARD_PER_DAY, reward: { xp: 5 } },
+      chant: { cap: CHANT_DECAY_REWARD_PER_DAY, reward: { xp: 5 } },
+      purge: { cap: PURGE_DECAY_REWARD_PER_DAY, reward: { xp: 5 } },
+      levelTest: { cap: LEVEL_TEST_DECAY_REWARD_PER_DAY, reward: { xp: 5 } },
+      arena: { cap: ARENA_DECAY_REWARD_PER_DAY, reward: { xp: 3 } },
+      boss: { cap: BOSS_DECAY_REWARD_PER_DAY, reward: { xp: 24, yen: 2400, purified: 8 } },
     };
-    if (!Object.prototype.hasOwnProperty.call(caps, kind)) {
+    if (!Object.prototype.hasOwnProperty.call(tiers, kind)) {
       return { tier: 'none', reward: { xp: 0 } };
     }
-    if (claimRewardSlot(kind + 'Decay', caps[kind])) {
-      return { tier: 'decay', reward: { xp: 5 } };
+    if (claimRewardSlot(kind + 'Decay', tiers[kind].cap)) {
+      return { tier: 'decay', reward: { ...tiers[kind].reward } };
     }
     return { tier: 'none', reward: { xp: 0 } };
   }
@@ -8482,7 +8495,8 @@
     const rc = sanitizeRewardCooldowns(profile.rewardCooldowns);
     const defs = [
       { kind: 'levelTest', group: '학습', label: '레벨 테스트', cap: LEVEL_TEST_FULL_REWARD_PER_DAY,
-        fullReward: 'XP 25+점수×3 · 스탬프 3 · ¥1,200', decayedReward: '+5 XP' },
+        fullReward: 'XP 25+점수×3 · 스탬프 3 · ¥1,200', decayedReward: '+5 XP',
+        note: `감쇠 보상 하루 ${LEVEL_TEST_DECAY_REWARD_PER_DAY}회` },
       { kind: 'diary', group: '학습', label: '작문 제출', cap: DIARY_FULL_REWARD_PER_DAY,
         fullReward: 'XP 15~25 · 스탬프 2 · ¥720 · 정화 +4', decayedReward: '+5 XP',
         note: `감쇠 보상 하루 ${DIARY_DECAY_REWARD_PER_DAY}회 · 같은 문장 연속 제출은 보상 없음` },
@@ -8499,12 +8513,14 @@
         fullReward: '+20 XP · 스탬프 1 · ¥800 · 정화 +5', decayedReward: '+8 XP',
         note: `감쇠 보상 하루 ${PARRY_DECAY_REWARD_PER_DAY}회 · 던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상` },
       { kind: 'arena', group: '전투', label: '전투 아레나', cap: ARENA_FULL_REWARD_PER_DAY,
-        fullReward: '1체당 +12 XP · ¥192 · 정화 +2', decayedReward: '1체당 +3 XP' },
+        fullReward: '1체당 +12 XP · ¥192 · 정화 +2', decayedReward: '1체당 +3 XP',
+        note: `감쇠 보상 하루 ${ARENA_DECAY_REWARD_PER_DAY}체` },
       { kind: 'purge', group: '전투', label: '지하철 봉인 정화', cap: PURGE_FULL_REWARD_PER_DAY,
         fullReward: '+35 XP · 스탬프 2 · ¥2,000 · 정화 +18', decayedReward: '+5 XP',
         note: `시간 종료 부분 보상도 같은 횟수를 써요 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회` },
       { kind: 'boss', group: '전투', label: '던전 최종 보스 격파', cap: BOSS_FULL_REWARD_PER_DAY,
-        fullReward: '+60 XP · 스탬프 4 · ¥6,000 · 정화 +20', decayedReward: '+24 XP · ¥2,400 · 정화 +8' },
+        fullReward: '+60 XP · 스탬프 4 · ¥6,000 · 정화 +20', decayedReward: '+24 XP · ¥2,400 · 정화 +8',
+        note: `감쇠 보상 하루 ${BOSS_DECAY_REWARD_PER_DAY}회` },
     ];
     const rows = defs.map((def) => {
       const usedRaw = rc.dateStr === today ? (rc[def.kind] || 0) : 0;
@@ -8948,10 +8964,14 @@
     // Full reward once per day; repeats still update the diagnosis
     // but pay only a token XP and do not farm daily-quest progress.
     const fullReward = claimRewardSlot('levelTest', LEVEL_TEST_FULL_REWARD_PER_DAY);
+    const decay = fullReward ? null : claimDecayedReward('levelTest');
     const reward = fullReward
       ? awardReward({ xp: 25 + score * 3, stamps: 3, yen: 1200, questType: 'QUIZ' })
-      : awardReward({ xp: 5 });
-    const rewardNote = fullReward ? '' : '오늘 전액 보상은 이미 받았어요. 재응시 보상은 내일 다시 전액으로 돌아와요.';
+      : awardReward({ xp: decay.reward.xp });
+    const rewardNote = fullReward ? ''
+      : decay.tier === 'none'
+        ? '오늘 레벨 테스트 보상은 다 받았어요. 진단은 계속할 수 있고 보상은 내일 다시 돌아와요.'
+        : '오늘 전액 보상은 이미 받았어요. 재응시 보상은 내일 다시 전액으로 돌아와요.';
     return { score, total, pct, weightedPct, jlpt, rank, comment, tip, breakdown, reward, rewardNote };
   }
 
@@ -9882,6 +9902,9 @@
     SIGN_DECAY_REWARD_PER_DAY,
     CHANT_DECAY_REWARD_PER_DAY,
     PURGE_DECAY_REWARD_PER_DAY,
+    LEVEL_TEST_DECAY_REWARD_PER_DAY,
+    ARENA_DECAY_REWARD_PER_DAY,
+    BOSS_DECAY_REWARD_PER_DAY,
     rewardSlotCount,
     getDailyRewardGuide,
     getWeatherGuide,

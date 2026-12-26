@@ -28,8 +28,8 @@ for (const [kind, capName] of [['sign', 'SIGN'], ['chant', 'CHANT'], ['purge', '
   assert.equal(none.reward.xp, 0, `${kind} exhausted xp`);
   assert.equal(Study.rewardSlotCount(`${kind}Decay`), 6, `${kind} counter`);
 }
-assert.equal(Study.claimDecayedReward('boss').tier, 'none', 'unknown kind pays nothing');
-assert.equal(Study.rewardSlotCount('bossDecay'), 0, 'unknown kind claims no counter');
+assert.equal(Study.claimDecayedReward('nope').tier, 'none', 'unknown kind pays nothing');
+assert.equal(Study.rewardSlotCount('nopeDecay'), 0, 'unknown kind claims no counter');
 
 const engine = read(join('game', 'js', 'study-engine.js'));
 for (const token of ['signDecay: 0', 'chantDecay: 0', 'purgeDecay: 0',

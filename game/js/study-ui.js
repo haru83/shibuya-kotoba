@@ -5076,7 +5076,7 @@
         ${guide.history.map((h) => `<div class="lt-history-row"><span>${fmtDay(h.takenAt)}</span><span class="lt-history-rank">${Study.escapeHtml(h.rank)}</span><span>${h.score}/${h.total} · ${h.weightedPct}%</span></div>`).join('')}
     ` : '';
     const rewardNote = guide && guide.fullLeft <= 0
-      ? '오늘 전액 보상은 이미 받았어요. 재응시는 감쇠 보상 +5 XP예요.'
+      ? '오늘 전액 보상은 이미 받았어요. 재응시는 감쇠 보상 +5 XP(하루 5회까지)예요.'
       : '오늘 첫 진단은 전액 보상(XP·스탬프·¥)을 받아요.';
     // Cycle 154: overall completion — every denominator in one
     // place with the closest-to-done category. RPG-side counts are

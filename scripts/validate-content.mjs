@@ -785,7 +785,7 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   for (const token of ['const PARRY_FULL_REWARD_PER_DAY = 5;',
     // Cycle 614: decayed parry capped too (parryDecay counter).
     'const PARRY_DECAY_REWARD_PER_DAY = 5;',
-    "'levelTest', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'signDecay', 'purge', 'purgeDecay', 'boss', 'chant', 'chantDecay', 'arena', 'parry'",
+    "'levelTest', 'levelTestDecay', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'signDecay', 'purge', 'purgeDecay', 'boss', 'bossDecay', 'chant', 'chantDecay', 'arena', 'arenaDecay', 'parry'",
     "claimRewardSlot('parryDecay', PARRY_DECAY_REWARD_PER_DAY)",
     'PARRY_FULL_REWARD_PER_DAY,', 'PARRY_DECAY_REWARD_PER_DAY,']) {
     if (!engine.includes(token)) fatal.push(`study-engine.js: parry cap wiring missing: ${token}`);
@@ -12175,6 +12175,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   if (game.includes(': Study.awardReward({ xp: 5 })'))
     fatal.push('game.js: cycle 616 uncapped decay +5 remains');
   console.log('cycle 616 sign/chant/purge decay cap guard checked');
+}
+
+// Cycle 617: level-test/arena/boss decayed rewards capped.
+{
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  for (const token of ['const LEVEL_TEST_DECAY_REWARD_PER_DAY = 5;',
+    'const ARENA_DECAY_REWARD_PER_DAY = 8;',
+    'const BOSS_DECAY_REWARD_PER_DAY = 2;',
+    "claimDecayedReward('levelTest')"]) {
+    if (!engine.includes(token)) fatal.push(`study-engine.js: cycle 617 decay wiring missing: ${token}`);
+  }
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if ((game.match(/claimDecayedReward\('arena'\)/g) || []).length !== 1)
+    fatal.push('game.js: cycle 617 arena surface must claim decay');
+  if ((game.match(/claimDecayedReward\('boss'\)/g) || []).length !== 1)
+    fatal.push('game.js: cycle 617 boss surface must claim decay');
+  console.log('cycle 617 level/arena/boss decay cap guard checked');
 }
 
 if (warn.length) {

@@ -2275,7 +2275,14 @@
     }
     const full = !Study || !Study.claimRewardSlot
       || Study.claimRewardSlot('arena', Study.ARENA_FULL_REWARD_PER_DAY || 4);
-    const reward = arenaRewardFor(full);
+    // Cycle 617: arena decay (+3 XP/kill) was uncapped; bounded
+    // decay tier, then practice kills pay nothing.
+    const arenaDecay = full || !Study.claimDecayedReward
+      ? null : Study.claimDecayedReward('arena');
+    const reward = full ? arenaRewardFor(true)
+      : arenaDecay && arenaDecay.tier === 'none'
+        ? { xp: 0, stamps: 0, yen: 0, purified: 0 }
+        : arenaRewardFor(false);
     let progress = null;
     if (enemy.arena && state.arena.active) {
       state.arena.defeated = Math.min(state.arena.total, state.arena.defeated + 1);
@@ -2291,7 +2298,9 @@
     }
     const rewardText = full
       ? `+${reward.xp} XP, +¥${reward.yen}`
-      : `+${reward.xp} XP (오늘 전액 보상 완료)`;
+      : arenaDecay && arenaDecay.tier === 'none'
+        ? '오늘 아레나 보상은 다 받았어요'
+        : `+${reward.xp} XP (오늘 전액 보상 완료)`;
     const prefix = sourceLabel ? `${sourceLabel} ` : '';
     const msg = progress && !progress.complete
       ? `${prefix}${enemy.name} 정화! 아레나 ${progress.defeated}/${progress.total} · ${rewardText}`
@@ -8574,6 +8583,9 @@
     // applause); same-day repeats stay smaller like the reward.
     const bossFull = !Study || !Study.claimRewardSlot
       || Study.claimRewardSlot('boss', Study.BOSS_FULL_REWARD_PER_DAY || 1);
+    // Cycle 617: boss re-kill decay (yen 2400) was uncapped.
+    const bossDecay = bossFull || !Study || !Study.claimDecayedReward
+      ? null : Study.claimDecayedReward('boss');
     spawnBossDefeatVfx(bossDefeatVfxPlan({
       defeated: true, dungeonId: 'shibuya', floor: 20,
       firstToday: bossFull, overlord: true
@@ -8583,10 +8595,12 @@
       // XP x0.4, no quest progress). First clear of the day is full.
       const r = bossFull
         ? Study.awardReward({ xp: 60, stamps: 4, yen: 6000, purified: 20, questType: 'HUNT' })
-        : Study.awardReward({ xp: 24, yen: 2400, purified: 8 });
+        : Study.awardReward(bossDecay ? bossDecay.reward : { xp: 24, yen: 2400, purified: 8 });
       handleStudyReward(r, bossFull
         ? 'METRO OVERLORD 격파! (+60 XP, 스탬프 +4, +¥6,000)'
-        : 'METRO OVERLORD 재격파! (오늘 전액 보상은 이미 받았어요. +24 XP, +¥2,400)');
+        : bossDecay && bossDecay.tier === 'none'
+          ? 'METRO OVERLORD 재격파! (오늘 보스 보상은 다 받았어요)'
+          : 'METRO OVERLORD 재격파! (오늘 전액 보상은 이미 받았어요. +24 XP, +¥2,400)');
     } else {
       state.yen += 6000;
       state.purifiedPct = 100;
