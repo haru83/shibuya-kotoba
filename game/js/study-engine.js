@@ -2092,7 +2092,7 @@
       // Map word -> first-seen timestamp (ms).
       seenWords: {},
       // Cycle 12 repeat-farm decay log (date-scoped; reset on date change).
-      farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {} },
+      farmLog: { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {}, quizFails: {} },
       // Cycle 15 new-card pacing: how many waiting cards were promoted to
       // due today (KST date-scoped, cap NEW_CARD_DAILY_LIMIT).
       newCardPromotion: { dateStr: '', count: 0 },
@@ -2746,7 +2746,7 @@
     return out;
   }
   function sanitizeFarmLog(raw) {
-    const empty = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {} };
+    const empty = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {}, quizFails: {} };
     if (!isPlainObject(raw)) return empty;
     return {
       dateStr: typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr) ? raw.dateStr : '',
@@ -2762,7 +2762,9 @@
       // Cycle 358: event-room shrine once-per-day log.
       events: sanitizeCountMap(raw.events, 64),
       // Cycle 360: room-clear once-per-day log.
-      rooms: sanitizeCountMap(raw.rooms, 512)
+      rooms: sanitizeCountMap(raw.rooms, 512),
+      // Cycle 662: chest/shrine quiz failed-attempt log.
+      quizFails: sanitizeCountMap(raw.quizFails, 256)
     };
   }
   function sanitizeBrokenStreak(raw) {

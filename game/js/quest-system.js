@@ -512,16 +512,16 @@
     const Study = window.KotobaStudy;
     let log = Study && Study.profile ? Study.profile.farmLog : farmFallback;
     if (!log || typeof log !== 'object' || Array.isArray(log)) {
-      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {} };
+      log = { dateStr: '', floors: {}, chests: {}, sideQuests: {}, outskirts: {}, rareFloors: {}, bosses: {}, events: {}, rooms: {}, quizFails: {} };
       if (Study && Study.profile) Study.profile.farmLog = log; else farmFallback = log;
     }
-    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors', 'bosses', 'events', 'rooms'].forEach((k) => {
+    ['floors', 'chests', 'sideQuests', 'outskirts', 'rareFloors', 'bosses', 'events', 'rooms', 'quizFails'].forEach((k) => {
       if (!log[k] || typeof log[k] !== 'object' || Array.isArray(log[k])) log[k] = {};
     });
     const today = farmTodayStr();
     if (log.dateStr !== today) {
       log.dateStr = today;
-      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {}; log.bosses = {}; log.events = {}; log.rooms = {};
+      log.floors = {}; log.chests = {}; log.sideQuests = {}; log.outskirts = {}; log.rareFloors = {}; log.bosses = {}; log.events = {}; log.rooms = {}; log.quizFails = {};
       if (Study && Study.saveProfile) Study.saveProfile();
     }
     return log;
@@ -666,6 +666,30 @@
     log.events[key] = 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return true;
+  }
+  // Cycle 662: chest/shrine quizzes are one question with the
+  // answer revealed on a miss, and a failed attempt could be
+  // retried immediately with a rerolled question until a guess
+  // landed -- then paid the full once-per-day reward. Record
+  // today's failed attempts per target; a success after any
+  // failure pays at the decayed repeat rate (like cycles
+  // 656-661), while a first-try success stays full. The claim
+  // itself (once per floor per day) is unchanged.
+  function dungeonQuizFailKey(kind, floor, dungeonId) {
+    return String(kind || 'chest') + ':' + farmFloorKey(floor, dungeonId);
+  }
+  function noteDungeonQuizFail(kind, floor, dungeonId) {
+    const log = farmLog();
+    const key = dungeonQuizFailKey(kind, floor, dungeonId);
+    log.quizFails[key] = (Number(log.quizFails[key]) || 0) + 1;
+    if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
+    return log.quizFails[key];
+  }
+  function dungeonQuizFailCount(kind, floor, dungeonId) {
+    return Number(farmLog().quizFails[dungeonQuizFailKey(kind, floor, dungeonId)]) || 0;
+  }
+  function dungeonQuizRetryMult(fails) {
+    return (Number(fails) || 0) > 0 ? farmMultForVisits(2) : 1;
   }
   // Cycle 360 (G9): room-clear reward pays once per room per floor
   // per day, like the chest/shrine, so exit/re-enter cannot farm it.
@@ -3087,6 +3111,9 @@
     eventShrineReward,
     isEventShrineClaimedToday,
     claimEventShrine,
+    noteDungeonQuizFail,
+    dungeonQuizFailCount,
+    dungeonQuizRetryMult,
     roomClearReward,
     claimRoomClear,
     recordLessonCompleted,

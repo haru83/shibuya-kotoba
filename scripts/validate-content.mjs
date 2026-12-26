@@ -13102,6 +13102,35 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 661 chant elimination reward guard checked');
 }
 
+// Cycle 662: chest/shrine quiz retry-after-fail must not pay the
+// full once-per-day reward (answer revealed + question reroll).
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const engine = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function noteDungeonQuizFail(kind, floor, dungeonId) {',
+    'function dungeonQuizRetryMult(fails) {',
+    'noteDungeonQuizFail,',
+    'quizFails: {}',
+  ]) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 662 guard missing: ${token}`);
+  }
+  if (!engine.includes('quizFails: sanitizeCountMap(raw.quizFails, 256)')) {
+    fatal.push('study-engine.js: cycle 662 sanitize quizFails missing');
+  }
+  for (const token of [
+    "noteDungeonQuizFail('chest', quizFloor, dId); // cycle 662",
+    "noteDungeonQuizFail('shrine', quizFloor, dId); // cycle 662",
+  ]) {
+    if (!game.includes(token)) fatal.push(`game.js: cycle 662 guard missing: ${token}`);
+  }
+  if ((game.match(/Math\.min\(floorMult, retryMult\)/g) || []).length !== 2) {
+    fatal.push('game.js: cycle 662 chest+shrine retry mult cap x2 missing');
+  }
+  console.log('cycle 662 dungeon quiz retry decay guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

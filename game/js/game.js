@@ -12109,8 +12109,15 @@
           const dDef = window.ShibuyaDungeon && window.ShibuyaDungeon.getDungeonDef
             ? window.ShibuyaDungeon.getDungeonDef(dId) : null;
           const rew = (dDef && dDef.rewards) || {};
-          const farmMult = window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult
+          const floorMult = window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult
             ? window.ShibuyaDungeon.getFarmMult() : 1;
+          // Cycle 662: a success after a failed attempt today
+          // (answer revealed, question rerolled) pays decayed.
+          const chestFails = window.KotobaRpg && window.KotobaRpg.dungeonQuizFailCount
+            ? window.KotobaRpg.dungeonQuizFailCount('chest', floor, dId) : 0;
+          const retryMult = window.KotobaRpg && window.KotobaRpg.dungeonQuizRetryMult
+            ? window.KotobaRpg.dungeonQuizRetryMult(chestFails) : 1;
+          const farmMult = Math.min(floorMult, retryMult);
           const chestMult = ((window.KotobaRpgData && window.KotobaRpgData.BALANCE
             && window.KotobaRpgData.BALANCE.CHEST_YEN_MULT) || 0.4) * farmMult;
           const rawChestYen = dId === 'shibuya'
@@ -12139,13 +12146,18 @@
           if (Sound.chestOpen) Sound.chestOpen(!!it.special); else Sound.levelUp();
           showToast(farmMult === 0
             ? '보물상자 개봉! (오늘 이 층 보상은 다 받았어요)'
-            : `보물상자 개봉! +¥${yenBonus.toLocaleString()}${itemPlan.mainQty > 0 ? ` · ${(mainMeta && mainMeta.nameJa) || '言霊石'}${itemPlan.bonusQty > 0 ? ` · ${(bonusMeta && bonusMeta.nameJa) || '回復薬'}` : ''} 획득!` : ''}`);
+            : `보물상자 개봉! +¥${yenBonus.toLocaleString()}${itemPlan.mainQty > 0 ? ` · ${(mainMeta && mainMeta.nameJa) || '言霊石'}${itemPlan.bonusQty > 0 ? ` · ${(bonusMeta && bonusMeta.nameJa) || '回復薬'}` : ''} 획득!` : ''}${chestFails > 0 && floorMult >= 1 ? ' (재도전 성공이라 감쇠 보상예요. 전액 보상은 첫 시도 정답만 받아요.)' : ''}`);
           window.dispatchEvent(new CustomEvent('kotoba:dungeon-reward', {
             detail: { kind: 'chest', special: !!it.special }
           }));
           updateHudBars();
         },
-        onFail: () => showToast('상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요!')
+        onFail: () => {
+          if (window.KotobaRpg && window.KotobaRpg.noteDungeonQuizFail) {
+            window.KotobaRpg.noteDungeonQuizFail('chest', quizFloor, dId); // cycle 662
+          }
+          showToast('상자 잠금이 풀리지 않았습니다. 다시 도전해 보세요! (재도전 성공 보상은 감쇠돼요)');
+        }
       }));
       return;
     }
@@ -12178,8 +12190,15 @@
             || window.KotobaRpg.claimEventShrine(floor, dId);
           if (!claimed) { showToast('오늘 이 층의 축복은 이미 받았습니다.'); return; }
           if (window.ShibuyaDungeon && window.ShibuyaDungeon.markEventShrineUsed) window.ShibuyaDungeon.markEventShrineUsed();
-          const farmMult = window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult
+          const floorMult = window.ShibuyaDungeon && window.ShibuyaDungeon.getFarmMult
             ? window.ShibuyaDungeon.getFarmMult() : 1;
+          // Cycle 662: retry-after-fail success pays decayed
+          // yen/XP; the heal itself stays (blessing, once/day).
+          const shrineFails = window.KotobaRpg && window.KotobaRpg.dungeonQuizFailCount
+            ? window.KotobaRpg.dungeonQuizFailCount('shrine', floor, dId) : 0;
+          const retryMult = window.KotobaRpg && window.KotobaRpg.dungeonQuizRetryMult
+            ? window.KotobaRpg.dungeonQuizRetryMult(shrineFails) : 1;
+          const farmMult = Math.min(floorMult, retryMult);
           const rew = window.KotobaRpg && window.KotobaRpg.eventShrineReward
             ? window.KotobaRpg.eventShrineReward(floor, farmMult)
             : { yen: Math.round(720 * farmMult), xp: Math.round(15 * farmMult), healPct: 0.3 };
@@ -12188,13 +12207,18 @@
           Sound.levelUp();
           showToast(farmMult === 0
             ? '언령 제단 축복! HP 회복 (오늘 이 층 보상은 다 받았어요)'
-            : `언령 제단 축복! HP 회복 · +¥${rew.yen.toLocaleString()}`);
+            : `언령 제단 축복! HP 회복 · +¥${rew.yen.toLocaleString()}${shrineFails > 0 && floorMult >= 1 ? ' (재도전 성공이라 감쇠 보상예요. 전액 보상은 첫 시도 정답만 받아요.)' : ''}`);
           window.dispatchEvent(new CustomEvent('kotoba:dungeon-reward', {
             detail: { kind: 'shrine' }
           }));
           updateHudBars();
         },
-        onFail: () => showToast('제단이 조용합니다. 다시 도전해 보세요!')
+        onFail: () => {
+          if (window.KotobaRpg && window.KotobaRpg.noteDungeonQuizFail) {
+            window.KotobaRpg.noteDungeonQuizFail('shrine', quizFloor, dId); // cycle 662
+          }
+          showToast('제단이 조용합니다. 다시 도전해 보세요! (재도전 성공 보상은 감쇠돼요)');
+        }
       }));
       return;
     }
