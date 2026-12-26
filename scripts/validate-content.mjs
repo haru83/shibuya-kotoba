@@ -13587,6 +13587,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 689 shop sell-all confirm checked');
 }
 
+// Cycle 690: purification offering must keep the two-tap arm
+// (20 stamps / ¥20,000 mistap next to the 3-stamp freeze button).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let offeringArm',
+    'confirmTapAllowed(offeringArm.at, performance.now())',
+    'performance.now() - offeringArm.at > 6000'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 690 guard missing: ${token}`);
+  console.log('cycle 690 offering confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

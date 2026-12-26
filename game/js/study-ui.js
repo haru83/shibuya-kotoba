@@ -694,6 +694,7 @@
   let writingDeleteArm = { id: '', at: 0 }; // cycle 687: two-tap writing delete
   let writingShareArm = { id: '', at: 0 }; // cycle 688: two-tap share/unshare
   let shopSellAllArm = { id: '', qty: 0, at: 0 }; // cycle 689: two-tap bulk sell
+  let offeringArm = { currency: '', at: 0 }; // cycle 690: two-tap offering
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -5209,8 +5210,8 @@
           <div class="shiba-stage-actions">
             <button type="button" id="btn-feed-pet" class="mini-pill-btn">${ico('paw')} 간식 급여</button>
             <button type="button" id="btn-buy-freeze" class="mini-pill-btn" aria-label="스트릭 보호권 구매, 스탬프 3개" ${p.stamps < 3 ? 'disabled' : ''}>${ico('snowflake')} 스트릭 보호권 (${ico('paw')} 3)</button>
-            <button type="button" id="btn-offering-stamp" class="mini-pill-btn" ${p.stamps < (Study.OFFERING?.stamps ?? 20) ? 'disabled' : ''}>공물 (${ico('paw')} 20)</button>
-            <button type="button" id="btn-offering-yen" class="mini-pill-btn" ${p.yen < (Study.OFFERING?.yen ?? 20000) ? 'disabled' : ''}>공물 (¥20,000)</button>
+            <button type="button" id="btn-offering-stamp" class="mini-pill-btn" ${p.stamps < (Study.OFFERING?.stamps ?? 20) ? 'disabled' : ''}>${offeringArm.currency === 'stamp' && performance.now() - offeringArm.at <= 6000 ? '정말 공물' : '공물'} (${ico('paw')} 20)</button>
+            <button type="button" id="btn-offering-yen" class="mini-pill-btn" ${p.yen < (Study.OFFERING?.yen ?? 20000) ? 'disabled' : ''}>${offeringArm.currency === 'yen' && performance.now() - offeringArm.at <= 6000 ? '정말 공물 (¥20,000)' : '공물 (¥20,000)'}</button>
           </div>
         </div>
       </div>
@@ -5289,10 +5290,23 @@
     });
 
     // Cycle 38: repeatable endgame sink (stamps/yen -> purification).
+    // Cycle 690: the offering buttons sit next to the 3-stamp
+    // streak-freeze button, so one mistap irreversibly spent
+    // 20 stamps or ¥20,000. Arm first, confirm after the dwell
+    // (687-689 parity); the freeze purchase stays one tap.
     [['#btn-offering-stamp', 'stamp'], ['#btn-offering-yen', 'yen']].forEach(([sel, cur]) => {
       const btn = phoneBody.querySelector(sel);
       if (!btn || !Study.buyPurificationOffering) return;
       btn.addEventListener('click', () => {
+        if (offeringArm.currency !== cur
+          || performance.now() - offeringArm.at > 6000) {
+          offeringArm = { currency: cur, at: performance.now() };
+          Sound.ui();
+          renderShibaTab();
+          return;
+        }
+        if (!confirmTapAllowed(offeringArm.at, performance.now())) return; // cycle 690
+        offeringArm = { currency: '', at: 0 };
         const res = Study.buyPurificationOffering(cur);
         if (!res.ok) Sound.hit(); // cycle 484: success celebrates on phone close
         toast(res.msg);
