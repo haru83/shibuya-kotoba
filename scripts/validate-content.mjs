@@ -11708,6 +11708,18 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 568 quest objective ruby checked');
 }
 
+// Cycle 569: queued celebrations flush on the last modal close
+// (lesson dialog over the phone sheet must not celebrate behind it).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes('function queuedVfxFlushDecision(flags)')) fatal.push('game.js: cycle 569 flush decision missing');
+  if (!game.includes('function flushAllQueuedVfx()')) fatal.push('game.js: cycle 569 flushAll missing');
+  const guards = (game.match(/if \(celebrationModalOpen\(\)\) return;/g) || []).length;
+  if (guards !== 26) fatal.push(`game.js: cycle 569 flush guards ${guards} != 26`);
+  if (!game.includes('setTimeout(flushAllQueuedVfx, 0);')) fatal.push('game.js: cycle 569 dialog-close flush missing');
+  console.log('cycle 569 modal-close vfx flush checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

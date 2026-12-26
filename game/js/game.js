@@ -4240,6 +4240,62 @@
     spawnAffinityVfx(affinityVfxPlan(d.level));
   });
 
+  // Cycle 569 (modal-close audit): queued celebrations flushed on
+  // the FIRST closing layer, not the last. A lesson opened from the
+  // phone learn tab stacks the encounter dialog over the phone
+  // sheet, so closing the lesson played the diary/codex/deck/quest
+  // celebration (VFX + applause + floating label) behind the still
+  // open phone -- heard, never seen, and gone by phone close. Every
+  // flush now defers while any native dialog or the phone remains
+  // open; flushAllQueuedVfx runs on phone close and (deferred a
+  // tick, so close handlers that restore mode/HUD or open the next
+  // layer run first) on any native dialog close.
+  /*MODAL-FLUSH-CORE-START*/
+  function queuedVfxFlushDecision(flags) {
+    const f = flags || {};
+    return (f.dialogOpen || f.phoneOpen) ? 'defer' : 'flush';
+  }
+  /*MODAL-FLUSH-CORE-END*/
+  function celebrationModalOpen() {
+    return queuedVfxFlushDecision({
+      dialogOpen: !!document.querySelector('dialog[open]'),
+      phoneOpen: !!(phoneModal && !phoneModal.classList.contains('hidden'))
+    }) === 'defer';
+  }
+  function flushAllQueuedVfx() {
+    flushRewardClaimVfx();
+    flushSocialVfx();
+    flushNgPlusVfx();
+    flushStreakVfx();
+    flushMenuCompleteVfx();
+    flushQuestCompleteVfx();
+    flushQuestAcceptVfx();
+    flushMetaPurchaseVfx();
+    flushReviewSessionVfx();
+    flushWeaponForgedVfx();
+    flushGearAcquiredVfx();
+    flushItemCraftedVfx();
+    flushMealBuffVfx();
+    flushOmikujiDrawVfx();
+    flushEmaHungVfx();
+    flushCodexQuizVfx();
+    flushSilhouetteDiscoveryVfx();
+    flushDeckMilestoneVfx();
+    flushDiaryCompleteVfx();
+    flushBeginnerTrackCompleteVfx();
+    flushVendingWordsCompleteVfx();
+    flushTimeWordVfx();
+    flushConsumableVfx();
+    flushLevelTestVfx();
+    flushStreakProtectionVfx();
+    flushDungeonRewardVfx();
+  }
+  document.addEventListener('close', (e) => {
+    if (e.target && e.target.tagName === 'DIALOG') {
+      setTimeout(flushAllQueuedVfx, 0);
+    }
+  }, true);
+
   // Cycle 397: daily-quest reward claim + weekly-goal VFX. Both
   // claims live in the phone plan tab and were toast/sound only,
   // unlike quest/achievement/stamp moments. The effect queues while
@@ -4275,6 +4331,7 @@
   });
   function flushRewardClaimVfx() {
     if (!pendingRewardClaimVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingRewardClaimVfx;
     pendingRewardClaimVfx = null;
     spawnRewardClaimVfx(queued);
@@ -4324,6 +4381,7 @@
   });
   function flushSocialVfx() {
     if (!pendingSocialVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingSocialVfx;
     pendingSocialVfx = null;
     spawnSocialVfx(queued);
@@ -4348,6 +4406,7 @@
   function spawnNgPlusVfx(plan) { spawnMomentVfx(plan, 'ngplus-start'); }
   function flushNgPlusVfx() {
     if (!pendingNgPlusVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingNgPlusVfx;
     pendingNgPlusVfx = null;
     spawnNgPlusVfx(queued);
@@ -4396,6 +4455,7 @@
   function spawnStreakVfx(plan) { spawnMomentVfx(plan, 'streak-milestone'); }
   function flushStreakVfx() {
     if (!pendingStreakVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingStreakVfx;
     pendingStreakVfx = null;
     spawnStreakVfx(queued);
@@ -4440,6 +4500,7 @@
   function spawnMenuCompleteVfx(plan) { spawnMomentVfx(plan, 'menu-complete'); }
   function flushMenuCompleteVfx() {
     if (!pendingMenuCompleteVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingMenuCompleteVfx;
     pendingMenuCompleteVfx = null;
     spawnMenuCompleteVfx(queued);
@@ -4490,6 +4551,7 @@
   function spawnQuestCompleteVfx(plan) { spawnMomentVfx(plan, 'quest-complete'); }
   function flushQuestCompleteVfx() {
     if (!pendingQuestCompleteVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingQuestCompleteVfx;
     pendingQuestCompleteVfx = null;
     spawnQuestCompleteVfx(queued);
@@ -4551,6 +4613,7 @@
   }
   function flushQuestAcceptVfx() {
     if (!pendingQuestAcceptVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingQuestAcceptVfx;
     pendingQuestAcceptVfx = null;
     spawnQuestAcceptVfx(queued);
@@ -4626,6 +4689,7 @@
   }
   function flushMetaPurchaseVfx() {
     if (!pendingMetaPurchaseVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingMetaPurchaseVfx;
     pendingMetaPurchaseVfx = null;
     spawnMetaPurchaseVfx(queued);
@@ -4891,6 +4955,7 @@
   }
   function flushReviewSessionVfx() {
     if (!pendingReviewSessionVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingReviewSessionVfx;
     pendingReviewSessionVfx = null;
     spawnReviewSessionCompleteVfx(queued);
@@ -4949,6 +5014,7 @@
   }
   function flushWeaponForgedVfx() {
     if (!pendingWeaponForgedVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingWeaponForgedVfx;
     pendingWeaponForgedVfx = null;
     spawnWeaponForgedVfx(queued);
@@ -5010,6 +5076,7 @@
   }
   function flushGearAcquiredVfx() {
     if (!pendingGearAcquiredVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingGearAcquiredVfx;
     pendingGearAcquiredVfx = null;
     spawnGearAcquiredVfx(queued);
@@ -5075,6 +5142,7 @@
   }
   function flushItemCraftedVfx() {
     if (!pendingItemCraftedVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingItemCraftedVfx;
     pendingItemCraftedVfx = null;
     spawnItemCraftedVfx(queued);
@@ -5141,6 +5209,7 @@
   }
   function flushMealBuffVfx() {
     if (!pendingMealBuffVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingMealBuffVfx;
     pendingMealBuffVfx = null;
     spawnMealBuffVfx(queued);
@@ -5289,6 +5358,7 @@
   }
   function flushOmikujiDrawVfx() {
     if (!pendingOmikujiDrawVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingOmikujiDrawVfx;
     pendingOmikujiDrawVfx = null;
     spawnOmikujiDrawVfx(queued);
@@ -5349,6 +5419,7 @@
   }
   function flushEmaHungVfx() {
     if (!pendingEmaHungVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingEmaHungVfx;
     pendingEmaHungVfx = null;
     spawnEmaHungVfx(queued);
@@ -5405,6 +5476,7 @@
   }
   function flushCodexQuizVfx() {
     if (!pendingCodexQuizVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingCodexQuizVfx;
     pendingCodexQuizVfx = null;
     spawnCodexQuizVfx(queued);
@@ -5460,6 +5532,7 @@
   }
   function flushSilhouetteDiscoveryVfx() {
     if (!pendingSilhouetteDiscoveryVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingSilhouetteDiscoveryVfx;
     pendingSilhouetteDiscoveryVfx = null;
     spawnSilhouetteDiscoveryVfx(queued);
@@ -5516,6 +5589,7 @@
   }
   function flushDeckMilestoneVfx() {
     if (!pendingDeckMilestoneVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingDeckMilestoneVfx;
     pendingDeckMilestoneVfx = null;
     spawnDeckMilestoneVfx(queued);
@@ -5575,6 +5649,7 @@
   }
   function flushDiaryCompleteVfx() {
     if (!pendingDiaryCompleteVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingDiaryCompleteVfx;
     pendingDiaryCompleteVfx = null;
     spawnDiaryCompleteVfx(queued);
@@ -5632,6 +5707,7 @@
   }
   function flushBeginnerTrackCompleteVfx() {
     if (!pendingBeginnerTrackCompleteVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingBeginnerTrackCompleteVfx;
     pendingBeginnerTrackCompleteVfx = null;
     spawnBeginnerTrackCompleteVfx(queued);
@@ -5687,6 +5763,7 @@
   }
   function flushVendingWordsCompleteVfx() {
     if (!pendingVendingWordsCompleteVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingVendingWordsCompleteVfx;
     pendingVendingWordsCompleteVfx = null;
     spawnVendingWordsCompleteVfx(queued);
@@ -5747,6 +5824,7 @@
   }
   function flushTimeWordVfx() {
     if (!pendingTimeWordVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingTimeWordVfx;
     pendingTimeWordVfx = null;
     spawnTimeWordVfx(queued);
@@ -5807,6 +5885,7 @@
   }
   function flushConsumableVfx() {
     if (!pendingConsumableVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingConsumableVfx;
     pendingConsumableVfx = null;
     spawnConsumableVfx(queued);
@@ -6123,6 +6202,7 @@
   }
   function flushLevelTestVfx() {
     if (!pendingLevelTestVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingLevelTestVfx;
     pendingLevelTestVfx = null;
     spawnLevelTestCompleteVfx(queued);
@@ -6180,6 +6260,7 @@
   }
   function flushStreakProtectionVfx() {
     if (!pendingStreakProtectionVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingStreakProtectionVfx;
     pendingStreakProtectionVfx = null;
     spawnStreakProtectionVfx(queued);
@@ -6201,6 +6282,7 @@
   }
   function flushDungeonRewardVfx() {
     if (!pendingDungeonRewardVfx) return;
+    if (celebrationModalOpen()) return;
     const queued = pendingDungeonRewardVfx;
     pendingDungeonRewardVfx = null;
     spawnDungeonRewardVfx(queued);
@@ -10003,26 +10085,7 @@
       const back = state.prevMode;
       state.mode = (back && back !== 'phone' && back !== 'title') ? back : 'world';
     }
-    flushRewardClaimVfx();
-    flushSocialVfx();
-    flushNgPlusVfx();
-    flushStreakVfx();
-    flushMenuCompleteVfx();
-    flushQuestCompleteVfx();
-    flushQuestAcceptVfx();
-    flushMetaPurchaseVfx();
-    flushDungeonRewardVfx();
-    flushReviewSessionVfx();
-    flushWeaponForgedVfx();
-    flushGearAcquiredVfx();
-    flushItemCraftedVfx();
-    flushStreakProtectionVfx();
-    flushCodexQuizVfx();
-    flushSilhouetteDiscoveryVfx();
-    flushDeckMilestoneVfx();
-    flushDiaryCompleteVfx();
-    flushBeginnerTrackCompleteVfx();
-    flushVendingWordsCompleteVfx();
+    flushAllQueuedVfx();
   }
 
   function openPhone(tab) {
