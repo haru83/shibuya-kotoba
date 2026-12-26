@@ -7710,9 +7710,11 @@
     const dmgBoss = Math.round((105 + slashBase * 0.75) * damageScale);
     if (Study && withReward) {
       const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5);
+      const chantDecay = chantFull || !Study.claimDecayedReward
+        ? null : Study.claimDecayedReward('chant');
       const r = chantFull
         ? Study.awardReward({ xp: Math.round(15 * damageScale), stamps: 1, yen: 600, purified: 4 })
-        : Study.awardReward({ xp: 5 });
+        : Study.awardReward({ xp: chantDecay ? chantDecay.reward.xp : 5 });
       handleStudyReward(r, bannerText);
     } else {
       showToast(bannerText);
@@ -7794,7 +7796,7 @@
     if (completed && !state.dead && isOugiCombatMode(state.mode)) {
       applyOugiRecall(chant.tokens);
       unleashOugiAttack(0.8, `詠唱完成! 「${chant.tokens.join(' ')}」 추가타!`, chant.tts, null, { reward: false });
-      if (Study) { const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5); const r = chantFull ? Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2 }) : Study.awardReward({ xp: 5 }); handleStudyReward(r, chantFull ? '영창 완성 보너스! (+10 XP)' : '영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)'); }
+      if (Study) { const chantFull = !Study.claimRewardSlot || Study.claimRewardSlot('chant', Study.CHANT_FULL_REWARD_PER_DAY || 5); const chantDecay = chantFull || !Study.claimDecayedReward ? null : Study.claimDecayedReward('chant'); const r = chantFull ? Study.awardReward({ xp: 10, stamps: 1, yen: 320, purified: 2 }) : Study.awardReward({ xp: chantDecay ? chantDecay.reward.xp : 5 }); handleStudyReward(r, chantFull ? '영창 완성 보너스! (+10 XP)' : chantDecay && chantDecay.tier === 'none' ? '영창 완성! (오늘 영창 보상은 다 받았어요)' : '영창 완성! (오늘 전액 보상은 이미 받았어요. +5 XP)'); }
     }
   }
   // Cycle 67: combat-quiz state must not survive a mode boundary.
@@ -8141,14 +8143,18 @@
             // it only token XP, no yen/stamps, no QUIZ quest progress.
             const signFull = payload.kind !== 'billboard' || !Study.claimRewardSlot
               || Study.claimRewardSlot('sign', Study.SIGN_FULL_REWARD_PER_DAY || 5);
+            const signDecay = signFull || !Study.claimDecayedReward
+              ? null : Study.claimDecayedReward('sign');
             const r = signFull
               ? Study.awardReward({ xp: 15, stamps: 1, yen: 1000, purified: 6, questType: 'QUIZ' })
-              : Study.awardReward({ xp: 5 });
+              : Study.awardReward({ xp: signDecay ? signDecay.reward.xp : 5 });
             dlgModal.classList.add('hidden');
             hudLayer.classList.remove('hidden');
             state.mode = 'world';
             handleStudyReward(r, signFull ? ch.reply
-              : `${ch.reply} (오늘 간판 전액 보상은 다 받았어요. 이후에는 XP 5만 지급돼요.)`);
+              : signDecay && signDecay.tier === 'none'
+                ? `${ch.reply} (오늘 간판 보상은 다 받았어요.)`
+                : `${ch.reply} (오늘 간판 전액 보상은 다 받았어요. 감쇠 보상은 하루 5회까지 XP 5예요.)`);
             if (payload.onboardingNpc) advanceOnboarding('talk');
           } else {
             state.yen += 1000;
@@ -8368,12 +8374,16 @@
               exampleJa: picked.exampleJa, exampleKo: picked.exampleKo, source: '지하철 봉인 정화'
             });
           }
+          const purgeDecay = purgeFull || !Study.claimDecayedReward
+            ? null : Study.claimDecayedReward('purge');
           const r = purgeFull
             ? Study.awardReward({ xp: 35, stamps: 2, yen: 2000, purified: 18, questType: 'HUNT' })
-            : Study.awardReward({ xp: 5 });
+            : Study.awardReward({ xp: purgeDecay ? purgeDecay.reward.xp : 5 });
           handleStudyReward(r, purgeFull
             ? `渋谷駅 [閉] 봉인 정화! (+35 XP, 스탬프 +2${picked ? `, 「${picked.word}」 도감 등록` : ''})`
-            : '渋谷駅 [閉] 봉인 정화! (오늘 전액 보상은 이미 받았어요. XP +5)');
+            : purgeDecay && purgeDecay.tier === 'none'
+              ? '渋谷駅 [閉] 봉인 정화! (오늘 봉인 보상은 다 받았어요)'
+              : '渋谷駅 [閉] 봉인 정화! (오늘 전액 보상은 이미 받았어요. XP +5)');
         } else {
           state.yen += 2000;
           state.purifiedPct = Math.min(100, state.purifiedPct + 25);
@@ -14872,16 +14882,20 @@
       if (ratio > 0 && Study) {
         const purgeFull = !Study.claimRewardSlot
           || Study.claimRewardSlot('purge', Study.PURGE_FULL_REWARD_PER_DAY || 1);
+        const purgeDecay = purgeFull || !Study.claimDecayedReward
+          ? null : Study.claimDecayedReward('purge');
         const r = purgeFull
           ? Study.awardReward({
               xp: Math.max(1, Math.round(35 * ratio)),
               yen: Math.round(2000 * ratio),
               purified: Math.round(18 * ratio)
             })
-          : Study.awardReward({ xp: Math.max(1, Math.round(5 * ratio)) });
+          : Study.awardReward({ xp: purgeDecay && purgeDecay.tier === 'none' ? 0 : Math.max(1, Math.round(5 * ratio)) });
         handleStudyReward(r, purgeFull
           ? `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 — 부분 보상 (+${r.xp} XP, +¥${r.yen.toLocaleString()})`
-          : `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 전액 보상은 이미 받았어요. +${r.xp} XP)`);
+          : purgeDecay && purgeDecay.tier === 'none'
+            ? `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 봉인 보상은 다 받았어요)`
+            : `시간 종료! 봉인 ${Math.round(ratio * 100)}% 파괴 (오늘 전액 보상은 이미 받았어요. +${r.xp} XP)`);
       } else {
         showToast('시간 종료! 봉인을 파괴하지 못했어요.');
       }

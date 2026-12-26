@@ -95,6 +95,12 @@
   // capped per day like diary/parry decay; first completions and
   // FSRS signals are unchanged.
   const LESSON_DECAY_REWARD_PER_DAY = 5;
+  // Cycle 616: sign/chant/purge decayed rewards were uncapped +5 XP
+  // on every repeat after the full cap. Each activity now gets the
+  // same bounded decay tier (5/day), then practice pays nothing.
+  const SIGN_DECAY_REWARD_PER_DAY = 5;
+  const CHANT_DECAY_REWARD_PER_DAY = 5;
+  const PURGE_DECAY_REWARD_PER_DAY = 5;
   // Cycle 39 beginner track: the 812-word codex had no greetings,
   // question words, directions or core verbs, and a new deck was
   // seeded with the first four vocab rows (ward-office paperwork).
@@ -2474,10 +2480,10 @@
   }
   // Cycle 28: rewardCooldowns is additive; corrupt fields reset.
   function sanitizeRewardCooldowns(raw) {
-    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, parryDecay: 0, lessonDecay: 0, sign: 0, purge: 0, boss: 0, chant: 0, arena: 0, parry: 0, codexQuiz: 0 };
+    const out = { dateStr: '', levelTest: 0, diary: 0, diaryDecay: 0, parryDecay: 0, lessonDecay: 0, sign: 0, signDecay: 0, purge: 0, purgeDecay: 0, boss: 0, chant: 0, chantDecay: 0, arena: 0, parry: 0, codexQuiz: 0 };
     if (!isPlainObject(raw)) return out;
     if (typeof raw.dateStr === 'string' && parseDateStr(raw.dateStr)) out.dateStr = raw.dateStr;
-    for (const k of ['levelTest', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'purge', 'boss', 'chant', 'arena', 'parry', 'codexQuiz']) {
+    for (const k of ['levelTest', 'diary', 'diaryDecay', 'parryDecay', 'lessonDecay', 'sign', 'signDecay', 'purge', 'purgeDecay', 'boss', 'chant', 'chantDecay', 'arena', 'parry', 'codexQuiz']) {
       if (typeof raw[k] === 'number' && Number.isFinite(raw[k]) && raw[k] > 0) {
         out[k] = Math.floor(raw[k]);
       }
@@ -8439,6 +8445,23 @@
     }
     return { tier: 'none', reward: { xp: 0 } };
   }
+  // Cycle 616: bounded decay tier for sign/chant/purge repeats.
+  // Callers claim the full slot first; this only decides whether
+  // the +5 XP decayed payoff still has a daily slot left.
+  function claimDecayedReward(kind) {
+    const caps = {
+      sign: SIGN_DECAY_REWARD_PER_DAY,
+      chant: CHANT_DECAY_REWARD_PER_DAY,
+      purge: PURGE_DECAY_REWARD_PER_DAY,
+    };
+    if (!Object.prototype.hasOwnProperty.call(caps, kind)) {
+      return { tier: 'none', reward: { xp: 0 } };
+    }
+    if (claimRewardSlot(kind + 'Decay', caps[kind])) {
+      return { tier: 'decay', reward: { xp: 5 } };
+    }
+    return { tier: 'none', reward: { xp: 0 } };
+  }
   // Cycle 31: today's claimed count for a kind, without claiming.
   // Lets the dungeon final boss snapshot "repeat day" at entry so parry
   // rewards decay together with the victory reward.
@@ -8467,10 +8490,11 @@
         fullReward: '+10 XP · 스탬프 1 · ¥300 · 정화 +1', decayedReward: '+5 XP',
         note: '첫 완료만 보상 · 반복 완료는 보상 없음' },
       { kind: 'sign', group: '학습', label: '간판 퀴즈', cap: SIGN_FULL_REWARD_PER_DAY,
-        fullReward: '+15 XP · 스탬프 1 · ¥1,000 · 정화 +6', decayedReward: '+5 XP' },
+        fullReward: '+15 XP · 스탬프 1 · ¥1,000 · 정화 +6', decayedReward: '+5 XP',
+        note: `감쇠 보상 하루 ${SIGN_DECAY_REWARD_PER_DAY}회` },
       { kind: 'chant', group: '전투', label: '오의·영창', cap: CHANT_FULL_REWARD_PER_DAY,
         fullReward: '스탬프 1 · ¥320~600 · 정화 +2~4', decayedReward: '+5 XP',
-        note: '작문 오의와 영창 스트립이 같은 횟수를 써요' },
+        note: `작문 오의와 영창 스트립이 같은 횟수를 써요 · 감쇠 보상 하루 ${CHANT_DECAY_REWARD_PER_DAY}회` },
       { kind: 'parry', group: '전투', label: '경어 패링', cap: PARRY_FULL_REWARD_PER_DAY,
         fullReward: '+20 XP · 스탬프 1 · ¥800 · 정화 +5', decayedReward: '+8 XP',
         note: `감쇠 보상 하루 ${PARRY_DECAY_REWARD_PER_DAY}회 · 던전 최종 보스 재격파일의 패링은 처음부터 감쇠 보상` },
@@ -8478,7 +8502,7 @@
         fullReward: '1체당 +12 XP · ¥192 · 정화 +2', decayedReward: '1체당 +3 XP' },
       { kind: 'purge', group: '전투', label: '지하철 봉인 정화', cap: PURGE_FULL_REWARD_PER_DAY,
         fullReward: '+35 XP · 스탬프 2 · ¥2,000 · 정화 +18', decayedReward: '+5 XP',
-        note: '시간 종료 부분 보상도 같은 횟수를 써요' },
+        note: `시간 종료 부분 보상도 같은 횟수를 써요 · 감쇠 보상 하루 ${PURGE_DECAY_REWARD_PER_DAY}회` },
       { kind: 'boss', group: '전투', label: '던전 최종 보스 격파', cap: BOSS_FULL_REWARD_PER_DAY,
         fullReward: '+60 XP · 스탬프 4 · ¥6,000 · 정화 +20', decayedReward: '+24 XP · ¥2,400 · 정화 +8' },
     ];
@@ -9853,7 +9877,11 @@
     claimRewardSlot,
     claimParryReward,
     claimLessonRepeatReward,
+    claimDecayedReward,
     LESSON_DECAY_REWARD_PER_DAY,
+    SIGN_DECAY_REWARD_PER_DAY,
+    CHANT_DECAY_REWARD_PER_DAY,
+    PURGE_DECAY_REWARD_PER_DAY,
     rewardSlotCount,
     getDailyRewardGuide,
     getWeatherGuide,
