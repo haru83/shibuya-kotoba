@@ -12068,6 +12068,31 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 609 arena entry guard checked');
 }
 
+// Cycle 610: deferred dungeon quizzes (chest/shrine/elevator) must
+// re-check claimed/unlocked live state when they would open, so a
+// double-queued quiz cannot run on an already-claimed target.
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const chestSeg = game.slice(game.indexOf("if (it.kind === 'dungeon_chest')"),
+    game.indexOf("if (it.kind === 'dungeon_event_shrine')"));
+  if (!chestSeg.includes('isChestClaimedToday(quizFloor, dId)),'))
+    fatal.push('game.js: cycle 610 chest quiz-open claimed re-check missing');
+  const shrineSeg = game.slice(game.indexOf("if (it.kind === 'dungeon_event_shrine')"),
+    game.indexOf("if (it.kind === 'dungeon_elevator')"));
+  if (!shrineSeg.includes('isEventShrineClaimedToday(quizFloor, dId)),'))
+    fatal.push('game.js: cycle 610 shrine quiz-open claimed re-check missing');
+    const elevStart = game.indexOf("if (it.kind === 'dungeon_elevator')");
+  const elevSeg = game.slice(elevStart,
+    game.indexOf("if (it.kind === 'zone_portal'", elevStart));
+  if (!elevSeg.includes('if (it.unlocked || elevatorLiveUnlocked())'))
+    fatal.push('game.js: cycle 610 elevator live-unlocked check missing');
+  if (!elevSeg.includes('&& !elevatorLiveUnlocked()'))
+    fatal.push('game.js: cycle 610 elevator quiz-open unlocked re-check missing');
+  if (!elevSeg.includes('if (!changed)'))
+    fatal.push('game.js: cycle 610 elevator no-change success guard missing');
+  console.log('cycle 610 dungeon quiz stale target guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

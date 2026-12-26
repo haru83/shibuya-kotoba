@@ -21441,6 +21441,7 @@ window.KotobaLocales.en = {
 "시부야 간판 · 라멘집 · 1P 파괴": "Shibuya signs · Ramen shop · 1P destruction",
 "언령 제단 축복 퀴즈": "Kotodama Shrine blessing quiz",
 "오늘 이 층의 축복은 이미 받았습니다.": "You already received this floor's blessing today.",
+"이미 해금된 엘리베이터예요.": "This elevator is already unlocked.",
 "언령 제단 축복! HP 회복 · +¥": "Kotodama shrine blessing! HP restored · +¥",
 "제단이 조용합니다. 다시 도전해 보세요!": "The shrine is silent. Try again!",
 "오늘의 축복 완료": "Today's blessing received",

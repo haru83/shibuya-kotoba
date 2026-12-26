@@ -11795,8 +11795,13 @@
         title: it.special ? '특별 보물상자 봉인 해제' : '잠긴 보물상자 퀴즈',
         icon: 'gift',
         count: 1,
+        // Cycle 610: a second queued quiz (cycle 604 deferral) must
+        // not even open once the first success claimed the chest --
+        // solving it only earned the already-opened toast.
         isStillValid: () => state.mode === 'dungeon'
-          && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === quizFloor,
+          && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === quizFloor
+          && !(window.KotobaRpg && window.KotobaRpg.isChestClaimedToday
+            && window.KotobaRpg.isChestClaimedToday(quizFloor, dId)),
         onSuccess: () => {
           const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
           // Cycle 608: claim before paying — a second queued chest
@@ -11844,12 +11849,22 @@
       Sound.ui();
       const dId = it.dungeonId || state.dungeonId || 'shibuya';
       const quizFloor = state.dungeonFloor || 1;
+      // Cycle 610: parity with the chest (cycle 608) -- a stale
+      // target must not reopen today's claimed shrine, and a second
+      // queued quiz must not open after the first success claims it.
+      if (window.KotobaRpg && window.KotobaRpg.isEventShrineClaimedToday
+        && window.KotobaRpg.isEventShrineClaimedToday(quizFloor, dId)) {
+        showToast('오늘 이 층의 축복은 이미 받았습니다.');
+        return;
+      }
       withUI((ui) => ui.openDungeonQuizModal({
         title: '언령 제단 축복 퀴즈',
         icon: 'gift',
         count: 1,
         isStillValid: () => state.mode === 'dungeon'
-          && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === quizFloor,
+          && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === quizFloor
+          && !(window.KotobaRpg && window.KotobaRpg.isEventShrineClaimedToday
+            && window.KotobaRpg.isEventShrineClaimedToday(quizFloor, dId)),
         onSuccess: () => {
           const floor = window.ShibuyaDungeon ? window.ShibuyaDungeon.getFloor() : 1;
           const claimed = !window.KotobaRpg || !window.KotobaRpg.claimEventShrine
@@ -11874,7 +11889,15 @@
     if (it.kind === 'dungeon_elevator') {
       Sound.ui();
       const dId = it.dungeonId || state.dungeonId || 'shibuya';
-      if (it.unlocked) {
+      // Cycle 610: it.unlocked is a spawn-time snapshot. A queued
+      // unlock quiz (cycle 604 deferral) or a stale target could
+      // re-run the 3-question seal on an already-unlocked elevator
+      // and re-toast the permanent unlock. Check live progress at
+      // tap time and again when the deferred quiz would open.
+      const elevatorLiveUnlocked = () => !!(window.KotobaRpg
+        && window.KotobaRpg.getDungeonProgress
+        && window.KotobaRpg.getDungeonProgress(dId).unlockedElevators.includes(it.floor));
+      if (it.unlocked || elevatorLiveUnlocked()) {
         openDungeonElevatorModal({ fromInside: true, currentFloor: it.floor || state.dungeonFloor, dungeonId: dId });
       } else {
         withUI((ui) => ui.openDungeonQuizModal({
@@ -11882,10 +11905,13 @@
           icon: 'bolt',
           count: 3,
           isStillValid: () => state.mode === 'dungeon'
-            && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === (it.floor || 1),
+            && (state.dungeonId || 'shibuya') === dId && (state.dungeonFloor || 1) === (it.floor || 1)
+            && !elevatorLiveUnlocked(),
           onSuccess: () => {
-            if (window.KotobaRpg) window.KotobaRpg.unlockElevator(it.floor, dId);
+            const changed = window.KotobaRpg
+              ? window.KotobaRpg.unlockElevator(it.floor, dId) : true;
             if (window.ShibuyaDungeon) window.ShibuyaDungeon.markElevatorUnlocked();
+            if (!changed) { showToast('이미 해금된 엘리베이터예요.'); return; }
             spawnElevatorUnlockVfx(elevatorUnlockVfxPlan(dId, it.floor));
             showToast(`${it.floor}층 엘리베이터 영구 해금 완료! 이제 언제든 ${it.floor}층으로 직통 이동할 수 있습니다!`);
           },
