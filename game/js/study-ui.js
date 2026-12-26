@@ -692,6 +692,7 @@
   let mobDexWeakFilter = 'all'; // cycle 175: registered-only weakness chips (spoiler-safe)
   let writePromptOffset = 0; // cycle 176: writing-topic shuffle offset
   let writingDeleteArm = { id: '', at: 0 }; // cycle 687: two-tap writing delete
+  let writingShareArm = { id: '', at: 0 }; // cycle 688: two-tap share/unshare
   // Cycle 26 per-card mode state. Reset whenever the head card changes
   // or a rating is submitted, so a requeued card gets a fresh mode.
   let reviewCardState = null;
@@ -4793,14 +4794,14 @@
     // burying the feed/board below. One-line tap rows now; the
     // full entry and actions live in the fold. Summary = chips.
     const historyHtml = wg ? wg.entries.map((w) => `
-      <details class="writing-row-wrap">
+      <details class="writing-row-wrap"${writingDeleteArm.id === w.id || writingShareArm.id === w.id ? ' open' : ''}>
         <summary class="quest-row writing-row"><span class="quest-row-dot" aria-hidden="true"></span><span class="quest-row-main"><strong>${Study.escapeHtml(w.prompt || w.improved || w.original)}</strong><span>${new Date(w.createdAt).toLocaleDateString('ko-KR')}</span></span><span class="mini-tag gold">${w.score}점</span><span class="quest-row-chevron" aria-hidden="true">▾</span></summary>
         <div class="forge-row-detail">
         ${w.changed ? `<div class="card-jp writing-history-orig" style="font-size:calc(13px * var(--ui-font-scale, 1))">${Study.escapeHtml(w.original)}</div>` : ''}
         <div class="card-jp" style="font-size:calc(13px * var(--ui-font-scale, 1));margin-top:4px">${Study.escapeHtml(w.improved || w.original)}</div>
         <div class="writing-history-actions">
           <button type="button" class="tool-pill-btn" data-writing-listen="${Study.escapeHtml(w.id)}">${ico('volume')} 듣기</button>
-          <button type="button" class="tool-pill-btn" data-writing-share="${Study.escapeHtml(w.id)}">${window.KotobaDiaryFeed && window.KotobaDiaryFeed.isShared(w.id) ? '공유 취소' : '피드에 공유하기'}</button>
+          <button type="button" class="tool-pill-btn" data-writing-share="${Study.escapeHtml(w.id)}">${window.KotobaDiaryFeed && window.KotobaDiaryFeed.isShared(w.id) ? (writingShareArm.id === w.id ? '정말 공유 취소' : '공유 취소') : (writingShareArm.id === w.id ? '정말 공유' : '피드에 공유하기')}</button>
           <button type="button" class="tool-pill-btn" data-writing-delete="${Study.escapeHtml(w.id)}">${writingDeleteArm.id === w.id ? '정말 삭제' : '삭제'}</button>
         </div>
         </div>
@@ -4888,6 +4889,17 @@
         const feed = window.KotobaDiaryFeed;
         const entry = wg && wg.entries.find((w) => w.id === btn.dataset.writingShare);
         if (!feed || !entry) return;
+        // Cycle 688: one tap published the diary publicly, and one
+        // tap unshared it (deleting likes/comments with it), next to
+        // 듣기/삭제. Arm first, confirm after the dwell (687 parity).
+        if (writingShareArm.id !== entry.id || performance.now() - writingShareArm.at > 6000) {
+          writingShareArm = { id: entry.id, at: performance.now() };
+          Sound.ui();
+          renderWriteTab();
+          return;
+        }
+        if (!confirmTapAllowed(writingShareArm.at, performance.now())) return; // cycle 688
+        writingShareArm = { id: '', at: 0 };
         btn.disabled = true;
         const done = (res) => {
           btn.disabled = false;

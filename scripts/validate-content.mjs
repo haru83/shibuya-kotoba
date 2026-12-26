@@ -13565,6 +13565,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 687 single-tap delete confirm checked');
 }
 
+// Cycle 688: writing share/unshare must keep the two-tap arm
+// (public publish / likes+comments delete, dwell + expiry).
+{
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['let writingShareArm',
+    'confirmTapAllowed(writingShareArm.at, performance.now())',
+    'performance.now() - writingShareArm.at > 6000'])
+    if (!study.includes(token)) fatal.push(`study-ui.js: cycle 688 guard missing: ${token}`);
+  console.log('cycle 688 writing share confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

@@ -18681,6 +18681,8 @@ window.KotobaLocales.en = {
 "댓글 입력": "Comment input",
 "피드에 공유하기": "Share to feed",
 "공유 취소": "Unshare",
+"정말 공유": "Share for real",
+"정말 공유 취소": "Unshare for real",
 "일기를 피드에 공유했어요!": "Diary shared to the feed!",
 "공유를 취소했어요.": "Unshared.",
 "너무 빨리 올리고 있어요. 잠시만 기다려 주세요.": "You're posting too fast. Please wait a moment.",
