@@ -13707,6 +13707,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 699 chat block confirm checked');
 }
 
+// Cycle 700: chat report must keep the two-tap arm (one tap
+// permanently recorded a report with no undo).
+{
+  const mp = readFileSync(join(root, 'game/js/multiplayer.js'), 'utf8');
+  for (const token of ["var reportArm = { key: '', at: 0, btn: null };",
+    'reportArm.key !== key',
+    'now - reportArm.at > 6000',
+    'now - reportArm.at < 600',
+    "'정말 신고'"])
+    if (!mp.includes(token)) fatal.push(`multiplayer.js: cycle 700 guard missing: ${token}`);
+  console.log('cycle 700 chat report confirm checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

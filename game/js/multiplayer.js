@@ -735,6 +735,7 @@
     return blockedList.some(function (b) { return b.id === id; });
   }
   var blockArm = { id: '', at: 0, btn: null }; // cycle 699: two-tap block
+  var reportArm = { key: '', at: 0, btn: null }; // cycle 700: two-tap report
   // Cycle 196: HUD count = visible players only (session peers
   // minus blocked, plus unblocked QA debug peers).
   function refreshOnlineCount() {
@@ -1037,7 +1038,36 @@
       });
       var reportBtn = el('button', 'mp-chat-act', '신고');
       reportBtn.type = 'button';
-      reportBtn.addEventListener('click', function () { reportPeer(msg, reportBtn); });
+      // Cycle 700: the report button sits beside block on every
+      // chat line and one tap permanently recorded a report on
+      // this device (no undo, and the entry evicts older reports
+      // from the 50-entry list), so a scroll mis-tap filed a
+      // report the player never meant. Arm first (정말 신고,
+      // 600ms dwell, 6s expiry), like cycles 686-699. The arm is
+      // keyed by the report key so the same line confirms.
+      reportBtn.addEventListener('click', function () {
+        if (reportBtn.disabled) return;
+        var now = performance.now();
+        var key = mpReportKey(msg);
+        if (reportArm.key !== key || now - reportArm.at > 6000) {
+          if (reportArm.btn && !reportArm.btn.disabled) {
+            reportArm.btn.textContent = '신고';
+          }
+          reportArm = { key: key, at: now, btn: reportBtn };
+          reportBtn.textContent = '정말 신고';
+          setTimeout(function () {
+            if (reportArm.btn === reportBtn
+              && performance.now() - reportArm.at > 6000) {
+              reportArm = { key: '', at: 0, btn: null };
+              if (!reportBtn.disabled) reportBtn.textContent = '신고';
+            }
+          }, 6100);
+          return;
+        }
+        if (now - reportArm.at < 600) return; // cycle 700 dwell
+        reportArm = { key: '', at: 0, btn: null };
+        reportPeer(msg, reportBtn);
+      });
       line.appendChild(blockBtn);
       line.appendChild(reportBtn);
     }
