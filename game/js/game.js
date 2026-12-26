@@ -3558,6 +3558,18 @@
   let wordCardShowing = false;
   let collectStreak = 0;
   let collectStreakAt = 0;
+  // Cycle 681: the card dwell was a bare setTimeout, so a phone
+  // call / app switch right after collecting words drained the
+  // whole queue (1.4s each) unseen -- the toast (238), level-up
+  // banner and defeat chip (239) already freeze their dwell while
+  // hidden; the word card was the remaining queued surface. Same
+  // visible dwell: remaining time pauses on hide and resumes on
+  // return, so each queued card still gets its readable beat.
+  const wordCardDwell = registerVisibleDwellTimer(() => {
+    if (wordCardEl) wordCardEl.classList.add('hidden');
+    wordCardShowing = false;
+    pumpWordCard();
+  });
   function pumpWordCard() {
     if (wordCardShowing || !wordCardEl) return;
     const item = wordCardQueue.shift();
@@ -3575,11 +3587,7 @@
     collectStreakAt = nowMs;
     if (Sound.collect) Sound.collect(collectStreak);
     haptic(15);
-    setTimeout(() => {
-      wordCardEl.classList.add('hidden');
-      wordCardShowing = false;
-      pumpWordCard();
-    }, 1400);
+    wordCardDwell.start(1400);
   }
   // Cycle 330: suppress the bottom #word-card popup during pet attack
   // impacts and while the pet's attack speech bubble is active in combat
@@ -16112,6 +16120,7 @@
     _shouldSuppressWordCard: shouldSuppressWordCard,
     _createVisibleDwellTimer: createVisibleDwellTimer,
     _levelUpBannerDwell: () => levelUpBannerDwell.snapshot(),
+    _wordCardDwell: () => wordCardDwell.snapshot(),
     _showLevelUpBanner: showLevelUpBanner,
     _toastSnapshot: () => toastQueue.snapshot(),
     _showToast: showToast,

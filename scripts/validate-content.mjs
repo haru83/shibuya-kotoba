@@ -13460,6 +13460,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 680 death modal ghost-click guard checked');
 }
 
+// Cycle 681: word-card dwell must stay a visible dwell timer (bare
+// setTimeout drained the collect queue unseen while hidden).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['const wordCardDwell = registerVisibleDwellTimer(() => {',
+    'wordCardDwell.start(1400);'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 681 guard missing: ${token}`);
+  console.log('cycle 681 word-card visible dwell guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
