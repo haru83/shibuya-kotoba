@@ -22261,4 +22261,12 @@ window.KotobaLocales.en = {
 "삿포로 관문": "Sapporo Gate",
 "${gate.label} · ${tracked.giverName || '의뢰인'}에게 보고": "${gate.label} · Report to ${tracked.giverName || 'the client'}",
 "${gate.label} · ${townKo} 방면": "${gate.label} · Toward ${townKo}",
+"퀘스트에 필요한 아이템만 남아 있어요. 다른 회복 아이템을 사 두세요.": "Only quest items remain. Buy another recovery item.",
+"퀘스트에 필요한 ${it.nameKo} ${reserved}개는 팔 수 없어요.": "The ${reserved} × ${it.nameKo} needed for a quest cannot be sold.",
+" · 퀘스트용 ${reserved}개는 남겨뒀어요": " · kept ${reserved} for the quest",
+"퀘스트에 필요한 ${it ? it.nameKo : matId} ${reserved}개는 제련에 쓸 수 없어요. 여분 ${req}개가 더 필요해요.": "The ${reserved} × ${it ? it.nameKo : matId} needed for a quest cannot be used for forging. You need ${req} spare.",
+"퀘스트에 필요한 ${it ? it.nameKo : missing.id} ${missing.reserved}개는 제작에 쓸 수 없어요. 여분 ${missing.need}개가 더 필요해요.": "The ${missing.reserved} × ${it ? it.nameKo : missing.id} needed for a quest cannot be used for crafting. You need ${missing.need} spare.",
+"퀘스트용 🔒${questReserved}": "For quest 🔒${questReserved}",
+"여분": "Surplus",
+
 };

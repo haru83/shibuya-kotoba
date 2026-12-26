@@ -726,9 +726,27 @@
     return { ok: true, reason: 'ok', count, hasBuff };
   }
 
-  // Cycle 553: items an active quest still needs (have <= need) are
-  // protected from automatic consumption -- quick potion / pet snack
-  // silently ate the strawberries a gather quest was counting.
+  // Cycle 553: items an active quest still needs are protected from
+  // automatic consumption -- quick potion / pet snack silently ate
+  // the strawberries a gather quest was counting. Cycle 591: the
+  // reserve is the summed objective count across active quests
+  // (item + deliver), and every sink that could regress a quest --
+  // quick potion, selling, crafting, forging -- may only spend the
+  // surplus above it. Manual bag use stays the player's choice.
+  function getQuestReservedCount(itemId) {
+    if (!D || !itemId) return 0;
+    let reserved = 0;
+    for (const qid of Object.keys(state.activeQuests)) {
+      const def = getQuestDef(qid);
+      if (!def) continue;
+      for (const o of def.objectives) {
+        if ((o.kind === 'item' || o.kind === 'deliver') && o.itemId === itemId) {
+          reserved += Math.max(1, Number(o.count) || 1);
+        }
+      }
+    }
+    return reserved;
+  }
   function questProtectedItemIds() {
     const ids = new Set();
     if (!D) return ids;
@@ -736,7 +754,8 @@
       const def = getQuestDef(qid);
       if (!def) continue;
       for (const o of def.objectives) {
-        if (o.kind === 'item' && getItemCount(o.itemId) <= (o.count || 1)) ids.add(o.itemId);
+        if ((o.kind === 'item' || o.kind === 'deliver') && o.itemId
+          && getItemCount(o.itemId) <= getQuestReservedCount(o.itemId)) ids.add(o.itemId);
       }
     }
     return ids;
@@ -748,6 +767,7 @@
     const maxHp = typeof o.maxHp === 'number' ? o.maxHp : null;
     const sp = typeof o.sp === 'number' ? o.sp : null;
     const maxSp = typeof o.maxSp === 'number' ? o.maxSp : null;
+    const prot = questProtectedItemIds();
     return getInventoryList('consumable')
       .filter((it) => (it.healHp || 0) > 0 && it.count > 0)
       .map((it) => {
@@ -756,13 +776,14 @@
           ...it,
           hasBuff: !!(it.buffAtkPct || it.buffDropPct),
           usable: check.ok,
+          questProtected: prot.has(it.id),
+          questReserved: getQuestReservedCount(it.id),
           disabledReason: check.ok ? null : check.reason
         };
       })
       .sort((a, b) => {
-        const prot = questProtectedItemIds();
         return ((a.usable ? 0 : 1) - (b.usable ? 0 : 1))
-          || ((prot.has(a.id) ? 1 : 0) - (prot.has(b.id) ? 1 : 0))
+          || ((a.questProtected ? 1 : 0) - (b.questProtected ? 1 : 0))
           || (a.hasBuff ? 1 : 0) - (b.hasBuff ? 1 : 0)
           || (a.price || 0) - (b.price || 0);
       });
@@ -814,8 +835,16 @@
     if (!D || !D.ITEMS[itemId]) return { ok: false, msg: '판매할 수 없는 아이템입니다.' };
     const it = D.ITEMS[itemId];
     if (it.category !== 'material' || !it.price) return { ok: false, msg: '재료 아이템만 판매할 수 있습니다.' };
-    const n = Math.min(getItemCount(itemId), Math.max(1, qty || 1));
-    if (n <= 0) return { ok: false, msg: '보유 수량이 부족합니다.' };
+    const have = getItemCount(itemId);
+    const reserved = getQuestReservedCount(itemId);
+    const sellable = Math.max(0, have - reserved);
+    if (sellable <= 0) {
+      return { ok: false, reason: reserved > 0 ? 'quest_reserved' : 'empty',
+        msg: reserved > 0
+          ? `퀘스트에 필요한 ${it.nameKo} ${reserved}개는 팔 수 없어요.`
+          : '보유 수량이 부족합니다.' };
+    }
+    const n = Math.min(sellable, Math.max(1, Math.floor(Number(qty) || 1)));
     removeItem(itemId, n);
     const sellRatio = (D.BALANCE && D.BALANCE.SELL_RATIO) || 0.35;
     const totalYen = Math.round(it.price * sellRatio) * n;
@@ -823,7 +852,7 @@
       window.KotobaStudy.profile.yen += totalYen;
       window.KotobaStudy.saveProfile();
     }
-    return { ok: true, yen: totalYen, msg: `${it.nameJa} ×${n} 판매 완료! (+¥${totalYen.toLocaleString()})` };
+    return { ok: true, yen: totalYen, sold: n, questReserved: reserved, msg: `${it.nameJa} ×${n} 판매 완료! (+¥${totalYen.toLocaleString()})${reserved > 0 ? ` · 퀘스트용 ${reserved}개는 남겨뒀어요` : ''}` };
   }
 
   function getSellPrice(itemId) {
@@ -936,7 +965,7 @@
     if (pre && !pre.owned) return false;
     if (window.KotobaStudy.profile.yen < w.yenCost) return false;
     for (const [matId, req] of Object.entries(w.materials || {})) {
-      if (getItemCount(matId) < req) return false;
+      if (getItemCount(matId) - getQuestReservedCount(matId) < req) return false;
     }
     return true;
   }
@@ -963,9 +992,13 @@
       return { ok: false, msg: `¥${w.yenCost.toLocaleString()}이 필요합니다.` };
     }
     for (const [matId, req] of Object.entries(w.materials || {})) {
-      if (getItemCount(matId) < req) {
+      const reserved = getQuestReservedCount(matId);
+      if (getItemCount(matId) - reserved < req) {
         const it = D.ITEMS[matId];
-        return { ok: false, msg: `${it ? it.nameJa + '(' + it.nameKo + ')' : matId} ${req}개가 필요합니다.` };
+        return { ok: false, reason: reserved > 0 ? 'quest_reserved' : 'materials',
+          msg: reserved > 0
+            ? `퀘스트에 필요한 ${it ? it.nameKo : matId} ${reserved}개는 제련에 쓸 수 없어요. 여분 ${req}개가 더 필요해요.`
+            : `${it ? it.nameJa + '(' + it.nameKo + ')' : matId} ${req}개가 필요합니다.` };
       }
     }
     window.KotobaStudy.profile.yen -= w.yenCost;
@@ -1033,16 +1066,18 @@
     const pre = weaponPrerequisite(w.id);
     const mats = Object.entries(w.materials || {}).map(([id, need]) => {
       const have = getItemCount(id);
-      return { id, item: D.ITEMS[id] || null, have, need,
-        missing: Math.max(0, need - have),
-        sources: have >= need ? [] : getMaterialSources(id) };
+      const reserved = getQuestReservedCount(id);
+      const available = Math.max(0, have - reserved);
+      return { id, item: D.ITEMS[id] || null, have, need, reserved, available,
+        missing: Math.max(0, need - available),
+        sources: available >= need ? [] : getMaterialSources(id) };
     });
     const yenShort = owned || w.grantOnly ? 0 : Math.max(0, w.yenCost - yen);
     const blockers = [];
     if (!owned && w.grantOnly) blockers.push('grant');
     if (!owned && pre && !pre.owned) blockers.push('prerequisite');
     if (yenShort > 0) blockers.push('yen');
-    if (!owned && mats.some((m) => m.missing > 0)) blockers.push('materials');
+    if (!owned && mats.some((m) => m.missing > 0)) blockers.push(mats.some((m) => m.reserved > 0 && m.have >= m.need) ? 'quest_reserved' : 'materials');
     return { weapon: w, owned, equipped: state.equippedWeapon === w.id,
       atkDelta: equipped ? w.atk - equipped.atk : 0,
       critDelta: equipped ? (w.critBonus || 0) - (equipped.critBonus || 0) : 0,
@@ -1059,11 +1094,14 @@
     if (!D || !Array.isArray(D.CRAFT_RECIPES)) return [];
     return D.CRAFT_RECIPES.map((r) => {
       const out = D.ITEMS[r.output];
-      const mats = Object.entries(r.materials || {}).map(([id, need]) => ({
-        id, need, have: getItemCount(id), item: D.ITEMS[id] || null
-      }));
+      const mats = Object.entries(r.materials || {}).map(([id, need]) => {
+        const have = getItemCount(id);
+        const reserved = getQuestReservedCount(id);
+        return { id, need, have, reserved, available: Math.max(0, have - reserved),
+          item: D.ITEMS[id] || null };
+      });
       return { ...r, outputItem: out || null, mats,
-        canCraft: !!out && mats.every((m) => m.have >= m.need) };
+        canCraft: !!out && mats.every((m) => m.available >= m.need) };
     });
   }
 
@@ -1077,10 +1115,13 @@
     if (!gate.ok) return gate;
     const r = getCraftRecipes().find((x) => x.id === recipeId);
     if (!r || !r.outputItem) return { ok: false, msg: '제작법을 찾을 수 없습니다.' };
-    const missing = r.mats.find((m) => m.have < m.need);
+    const missing = r.mats.find((m) => m.available < m.need);
     if (missing) {
       const it = missing.item;
-      return { ok: false, msg: `${it ? it.nameJa + '(' + it.nameKo + ')' : missing.id} ${missing.need}개가 필요합니다. (보유 ${missing.have})` };
+      return { ok: false, reason: missing.reserved > 0 ? 'quest_reserved' : 'materials',
+        msg: missing.reserved > 0
+          ? `퀘스트에 필요한 ${it ? it.nameKo : missing.id} ${missing.reserved}개는 제작에 쓸 수 없어요. 여분 ${missing.need}개가 더 필요해요.`
+          : `${it ? it.nameJa + '(' + it.nameKo + ')' : missing.id} ${missing.need}개가 필요합니다. (보유 ${missing.have})` };
     }
     for (const m of r.mats) removeItem(m.id, m.need);
     addItem(r.output, r.outputQty || 1);
@@ -2845,6 +2886,7 @@
     canUseConsumable,
     isBuffCovered,
     getFieldHealingItems,
+    getQuestReservedCount,
     useConsumable,
     sellMaterial,
     getSellPrice,

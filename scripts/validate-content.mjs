@@ -11844,6 +11844,20 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 590 buff no-benefit guard checked');
 }
 
+// Cycle 591: quest-needed items are reserved across sinks (quick
+// potion, sell, craft, forge) -- only the surplus may be spent.
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  if (!quest.includes('function getQuestReservedCount(itemId)')) fatal.push('quest-system.js: cycle 591 reserve helper missing');
+  if (!quest.includes("reason: reserved > 0 ? 'quest_reserved'")) fatal.push('quest-system.js: cycle 591 sell/forge reserve guard missing');
+  if (!quest.includes('m.available >= m.need')) fatal.push('quest-system.js: cycle 591 craft reserve guard missing');
+  if (!game.includes('!it.questProtected')) fatal.push('game.js: cycle 591 quick potion protected skip missing');
+  if (!ui.includes('const sellable = Math.max(0, sel.count - questReserved);')) fatal.push('study-ui.js: cycle 591 sell surplus UI missing');
+  console.log('cycle 591 quest item reserve checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

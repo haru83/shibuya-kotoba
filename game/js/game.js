@@ -11960,7 +11960,10 @@
         || (a.price || 0) - (b.price || 0));
   }
   function pickQuickPotion() {
-    return getOwnedHealingList()[0] || null;
+    // Cycle 591: quest-protected items are never auto-consumed --
+    // sorting them last still ate the quest strawberries when they
+    // were the only healing item owned.
+    return getOwnedHealingList().find((it) => it.usable !== false && !it.questProtected) || null;
   }
   function useQuickPotion() {
     if (state.dead || state.mode === 'title') return;
@@ -11970,7 +11973,10 @@
     const pick = pickQuickPotion();
     if (!pick) {
       Sound.hit();
-      showToast('회복 아이템이 없습니다! 약국 상점이나 자판기에서 사 두세요.');
+      const onlyProtected = getOwnedHealingList().some((it) => it.questProtected);
+      showToast(onlyProtected
+        ? '퀘스트에 필요한 아이템만 남아 있어요. 다른 회복 아이템을 사 두세요.'
+        : '회복 아이템이 없습니다! 약국 상점이나 자판기에서 사 두세요.');
       return;
     }
     const res = window.KotobaRpg.useConsumable(pick.id, { hp: state.hp, maxHp: state.maxHp, sp: state.sp, maxSp: state.maxSp });

@@ -5805,11 +5805,8 @@
           const owned = r ? r.owned : Rpg.state.ownedWeapons.includes(w.id);
           const eq = Rpg.state.equippedWeapon === w.id;
           const preMissing = !owned && r && r.blockers.includes('prerequisite');
-          const matsTxt = Object.entries(w.materials || {}).map(([id, n]) => {
-            const it = D.ITEMS[id];
-            const have = Rpg.getItemCount(id);
-            return `${it ? it.nameJa : id} ${have}/${n}`;
-          }).join(', ');
+          const matsTxt = (r ? r.mats : []).map((m) =>
+            `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}${m.reserved ? ` 🔒${m.reserved}` : ''}`).join(', ');
           const deltaTxt = !eq && r && r.atkDelta
             ? ` · 장착 대비 ATK ${r.atkDelta > 0 ? '+' : ''}${r.atkDelta}${r.critDelta ? ` · 치명타 ${r.critDelta > 0 ? '+' : ''}${Math.round(r.critDelta * 100)}%` : ''}` : '';
           const missingHtml = !owned && r ? [
@@ -5863,9 +5860,9 @@
           const out = r.outputItem;
           if (!out) return null;
           const matsTxt = r.mats.map((m) =>
-            `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}`).join(', ');
-          const missingHtml = r.mats.filter((m) => m.have < m.need).map((m) =>
-            sourceLine({ ...m, missing: m.need - m.have,
+            `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}${m.reserved ? ` 🔒${m.reserved}` : ''}`).join(', ');
+          const missingHtml = r.mats.filter((m) => m.available < m.need).map((m) =>
+            sourceLine({ ...m, missing: m.need - m.available,
               sources: Rpg.getMaterialSources ? Rpg.getMaterialSources(m.id) : [] })).join('');
           const cState = r.canCraft ? 'ready' : 'blocked';
           return { kind: 'craft', state: cState, html: forgeRow({
@@ -7186,10 +7183,8 @@
             const owned = r ? r.owned : Rpg.state.ownedWeapons.includes(w.id);
             const eq = Rpg.state.equippedWeapon === w.id;
             const preMissing = !owned && r && r.blockers.includes('prerequisite');
-            const matsTxt = Object.entries(w.materials || {}).map(([id, n]) => {
-              const it = D.ITEMS[id];
-              return `${it ? it.nameJa : id} ${Rpg.getItemCount(id)}/${n}`;
-            }).join(', ');
+            const matsTxt = (r ? r.mats : []).map((m) =>
+              `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}${m.reserved ? ` 🔒${m.reserved}` : ''}`).join(', ');
             const deltaTxt = !eq && r && r.atkDelta
               ? ` · 장착 대비 ATK ${r.atkDelta > 0 ? '+' : ''}${r.atkDelta}${r.critDelta ? ` · 치명타 ${r.critDelta > 0 ? '+' : ''}${Math.round(r.critDelta * 100)}%` : ''}` : '';
             const forgeDisabled = eq || (!owned && !(r && r.canCraft));
@@ -7251,6 +7246,8 @@
             const sel = mats.find((m) => m.id === shopSelId) || mats[0];
             const slots = mats.map((it) => `<button type="button" class="bag-slot shop-slot ${it.id === sel.id ? 'selected' : ''}" data-shop-sel="${it.id}" aria-pressed="${it.id === sel.id}" aria-label="${Study.escapeHtml(it.nameKo)} ${it.count}개">${itemArtHtml(it)}<span class="bag-slot-count">${it.count}</span></button>`).join('');
             const unitPrice = Rpg.getSellPrice ? Rpg.getSellPrice(sel.id) : Math.round((sel.price || 0) * 0.35);
+            const questReserved = Rpg.getQuestReservedCount ? Rpg.getQuestReservedCount(sel.id) : 0;
+            const sellable = Math.max(0, sel.count - questReserved);
             const uses = Rpg.getItemUses ? Rpg.getItemUses(sel.id) : [];
             const useHint = uses.length
               ? `<div class="card-ex item-use-line">${ico('target')} 사용처 ${uses.length}곳 있음 — 판매 전 확인하세요</div>`
@@ -7260,8 +7257,8 @@
               <p class="bag-detail-desc">${quizTextHtml(sel.descKo)}</p>
               ${useHint}
               <div class="bag-detail-actions"><span class="card-ex">1개당 ¥${unitPrice.toLocaleString()}</span>
-                <button type="button" class="mini-pill-btn btn-shop-sell" data-iid="${sel.id}" data-qty="1">1개 판매 (+¥${unitPrice.toLocaleString()})</button>
-                ${sel.count > 1 ? `<button type="button" class="btn-claim-quest btn-shop-sell" data-iid="${sel.id}" data-qty="${sel.count}">전부 판매 (+¥${(unitPrice * sel.count).toLocaleString()})</button>` : ''}
+                <button type="button" class="mini-pill-btn btn-shop-sell" data-iid="${sel.id}" data-qty="1" ${sellable ? '' : 'disabled'}>${sellable ? `1개 판매 (+¥${unitPrice.toLocaleString()})` : `퀘스트용 🔒${questReserved}`}</button>
+                ${sellable > 1 ? `<button type="button" class="btn-claim-quest btn-shop-sell" data-iid="${sel.id}" data-qty="${sellable}">${questReserved ? '여분' : '전부'} 판매 (+¥${(unitPrice * sellable).toLocaleString()})</button>` : ''}
               </div>
             </div></div>`;
             contentHtml = `<div class="bag-panel"><div class="bag-grid" role="group" aria-label="판매 슬롯">${slots}</div><div class="bag-selected-label">${Study.escapeHtml(sel.nameKo)}</div></div>${detail}`;
@@ -7274,7 +7271,7 @@
           let detail = '';
           if (sel) {
             const out = sel.outputItem;
-            const matsTxt = sel.mats.map((m) => `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}`).join(', ');
+            const matsTxt = sel.mats.map((m) => `${m.item ? m.item.nameJa : m.id} ${m.have}/${m.need}${m.reserved ? ` 🔒${m.reserved}` : ''}`).join(', ');
             detail = `<div class="bag-detail"><div class="bag-detail-art">${itemArtHtml(out, 'item-art-lg')}</div><div class="bag-detail-main">
               <div class="bag-detail-name"><strong>${sentenceRubyHtml(out.nameJa, out.reading)}</strong><span>${Study.escapeHtml(out.nameKo)} ×${sel.outputQty || 1} · 보유 ×${Rpg.getItemCount(sel.output)}</span></div>
               <p class="bag-detail-desc">${quizTextHtml(sel.descKo)} ${quizTextHtml(out.descKo)}</p>
