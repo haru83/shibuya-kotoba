@@ -12017,6 +12017,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 605 daily dungeon floor key guard checked');
 }
 
+// Cycle 606: writing ougi pays the chant slot only — it must not
+// also claim a diary reward slot via saveWritingEntry.
+{
+  const eng = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  if (!eng.includes('opts.skipReward')) fatal.push('study-engine.js: cycle 606 skipReward missing');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  if (!game.includes("saveWritingEntry('文章奥義 작문', text, { skipReward: true })"))
+    fatal.push('game.js: cycle 606 writing ougi diary slot returned');
+  console.log('cycle 606 writing ougi diary slot guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

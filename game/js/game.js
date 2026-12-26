@@ -12028,8 +12028,12 @@
         Sound.hit();
         return;
       }
+      // Cycle 606: refuse before recording — a dead/non-combat
+      // submit must not save the entry or claim any reward slot,
+      // and the ougi pays the chant slot only (no diary slot).
+      if (state.dead || !isOugiCombatMode(state.mode)) { ougiModal.classList.add('hidden'); return; }
       const mult = res.overallScore >= 85 ? 1.45 : res.overallScore >= 70 ? 1.15 : 0.85;
-      Study.saveWritingEntry('文章奥義 작문', text);
+      Study.saveWritingEntry('文章奥義 작문', text, { skipReward: true });
       unleashOugiAttack(
         mult,
         `작문 오의 발동! (${res.overallScore}점, 배율 x${mult.toFixed(2)}) ${res.overallComment}`,

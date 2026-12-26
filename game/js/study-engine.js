@@ -9280,7 +9280,7 @@
   }
 
   // --- WRITING / DIARY SUBMISSION ---
-  function saveWritingEntry(promptTitle, rawText) {
+  function saveWritingEntry(promptTitle, rawText, opts) {
     const review = reviewJapaneseText(promptTitle, rawText);
     if (!review.valid) return { review, reward: null };
     profile.completed.writings = (profile.completed.writings || 0) + 1;
@@ -9293,6 +9293,10 @@
       createdAt: new Date().toISOString()
     });
     if (profile.writings.length > 20) profile.writings.length = 20;
+    // Cycle 606: writing ougi records the entry but must not claim
+    // a diary reward slot — unleashOugiAttack already pays the
+    // chant-slot reward (guide: 작문 오의와 영창이 같은 횟수).
+    if (opts && opts.skipReward) { saveProfile(); return { review, reward: null, rewardNote: '' }; }
     const bonus = review.overallScore >= 85 ? 10 : 0;
     // Cycle 28: full diary reward DIARY_FULL_REWARD_PER_DAY times a
     // day; beyond that writing still counts but pays decayed yen, no
