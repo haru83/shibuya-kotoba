@@ -11450,7 +11450,15 @@
     const need = npc.customLesson ? null : (npc.type === 'keigo' ? 'keigo' : npc.type === 'anime' ? 'anime' : null);
     if (need && Study.ensureData && !Study.isDataLoaded(need)) {
       showToast('회화 자료를 불러오는 중…');
-      Study.ensureData(need).then(openLesson);
+      // Cycle 632: lessonOpenGate only revalidates on deferral
+      // retries, so a lesson whose dataset finished loading after
+      // the player left this conversation (or died) still popped
+      // open. Revalidate here; stale context already transitioned,
+      // so drop silently without onDone (no heal, no mode yank).
+      Study.ensureData(need).then(() => {
+        if (state.dead || !npcLessonOpts.isStillValid()) return;
+        openLesson();
+      });
     } else {
       openLesson();
     }

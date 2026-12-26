@@ -2435,17 +2435,55 @@
   // =========================================================================
   // 4. 1-MINUTE DIAGNOSTIC LEVEL TEST (<dialog>)
   // =========================================================================
-  function openLevelTest() {
+  // Cycle 632: the deferred-dataset reopen was unconditional, so
+  // the level test could pop over an NPC dialogue / shop / map the
+  // player opened while questions loaded, or over the death modal;
+  // double taps also queued two reopens. Revalidate on the deferred
+  // landing and keep a single pending load. The in-dialog retry
+  // button calls openLevelTest() while already open and must keep
+  // re-rendering, so only deferred landings are gated.
+  let levelTestLoadPending = false;
+  function levelTestReopenDecision(s) {
+    if (!s) return 'open';
+    if (s.dead) return 'drop-silent';
+    if (s.encounterOpen || s.rpgOpen || s.mapOpen) return 'drop-toast';
+    return 'open';
+  }
+  function openLevelTest(deferred) {
     if (!levelTestDialog || !Study) return;
+    if (deferred && levelTestDialog.open) return;
     if (!Study.db.loaded) {
       toast('학습 데이터를 불러오는 중입니다. 잠시 후 다시 시도하세요!');
       return;
     }
     // Level test draws from grammar/idioms/keigo too (deferred datasets).
     if (Study.ensureData && !Study.db.allLoaded) {
+      if (levelTestLoadPending) return;
+      levelTestLoadPending = true;
       toast('테스트 문제를 불러오는 중…');
-      Study.ensureData('grammar', 'idioms', 'keigo').then(() => openLevelTest());
+      Study.ensureData('grammar', 'idioms', 'keigo').then(() => {
+        levelTestLoadPending = false;
+        openLevelTest(true);
+      });
       return;
+    }
+    if (deferred) {
+      let st = null;
+      try {
+        st = window.KotobaGame && window.KotobaGame.getState
+          ? window.KotobaGame.getState() : null;
+      } catch (e) { /* state probe is best-effort */ }
+      const decision = levelTestReopenDecision({
+        dead: !!(st && st.dead),
+        encounterOpen: !!(encounterDialog && encounterDialog.open),
+        rpgOpen: !!(rpgDialog && rpgDialog.open),
+        mapOpen: !!(mapDialog && mapDialog.open)
+      });
+      if (decision === 'drop-silent') return;
+      if (decision === 'drop-toast') {
+        toast('다른 창이 열려 있어 열지 못했어요. 다시 눌러 주세요.');
+        return;
+      }
     }
     const questions = Study.generateLevelTest();
     let idx = 0;

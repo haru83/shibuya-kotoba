@@ -12433,6 +12433,28 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 631 lazy UI opener guard checked');
 }
 
+// Cycle 632: deferred reopen revalidation -- level test dataset
+// wait revalidates occupant/death with a single pending load, and
+// the NPC lesson dataset wait drops stale conversations silently.
+{
+  const ui = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of [
+    'function levelTestReopenDecision(s)',
+    'if (levelTestLoadPending) return;',
+    'openLevelTest(true);'
+  ]) {
+    if (!ui.includes(token)) fatal.push(`study-ui.js: cycle 632 guard missing: ${token}`);
+  }
+  if (ui.includes("Study.ensureData('grammar', 'idioms', 'keigo').then(() => openLevelTest());"))
+    fatal.push('study-ui.js: cycle 632 unconditional level-test reopen back');
+  if (!game.includes('if (state.dead || !npcLessonOpts.isStillValid()) return;'))
+    fatal.push('game.js: cycle 632 NPC lesson stale guard missing');
+  if (game.includes('Study.ensureData(need).then(openLesson);'))
+    fatal.push('game.js: cycle 632 unconditional NPC lesson open back');
+  console.log('cycle 632 deferred reopen guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
