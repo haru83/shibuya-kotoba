@@ -7808,6 +7808,7 @@
   let ougiTargetTokens = [];
   let ougiPicked = [];
   let ougiWrongCount = 0; // cycle 661: elimination completions decay
+  let ougiOpenedAt = 0; // cycle 679: chip ghost-click guard
   let ougiTabMode = 'chips';
 
   function unleashOugiAttack(damageScale, bannerText, ttsStr, audioUrl, opts) {
@@ -8050,6 +8051,7 @@
     ougiTargetTokens = s.tokens.slice();
     ougiPicked = [];
     ougiWrongCount = 0;
+    ougiOpenedAt = performance.now();
     ougiMeaning.textContent = '뜻: ' + s.meaning;
     renderOugiUi(s.tts);
 
@@ -8098,7 +8100,20 @@
       btn.className = 'o-chip';
       btn.textContent = tk;
       btn.disabled = ougiPicked.includes(tk);
-      btn.addEventListener('click', () => {
+      // Cycle 679: the modal opens while the long-press finger is
+      // still down, so releasing it could click the chip that
+      // rendered under the finger and count a wrong pick (pending
+      // fail + decayed reward) the player never chose. A chip only
+      // counts when its own fresh pointerdown armed it after the
+      // opening window (cycle 677 guard); keyboard clicks pass the
+      // time guard alone. Timestamp is per-open, so later tokens
+      // are not delayed.
+      let ougiArmed = false;
+      btn.addEventListener('pointerdown', () => {
+        ougiArmed = choiceClickAllowed(ougiOpenedAt, performance.now(), 1, true);
+      });
+      btn.addEventListener('click', (e) => {
+        if (!choiceClickAllowed(ougiOpenedAt, performance.now(), e.detail, ougiArmed)) return;
         if (tk === ougiTargetTokens[ougiPicked.length]) {
           ougiPicked.push(tk);
           Sound.ui();

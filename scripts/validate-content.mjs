@@ -13437,6 +13437,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 678 jump input buffer guard checked');
 }
 
+// Cycle 679: ougi modal chips must keep the ghost-click guard
+// (long-press release auto-picking a chip under the finger).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['ougiOpenedAt = performance.now();',
+    'choiceClickAllowed(ougiOpenedAt, performance.now(), e.detail, ougiArmed)'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 679 guard missing: ${token}`);
+  console.log('cycle 679 ougi chip ghost-click guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
