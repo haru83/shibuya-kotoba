@@ -2849,11 +2849,7 @@
         dateStr: typeof (parsed.daily && parsed.daily.dateStr) === 'string'
           && parseDateStr(parsed.daily.dateStr) ? parsed.daily.dateStr : '',
         progress: dailyProgress,
-        floors: Array.isArray(parsed.daily && parsed.daily.floors)
-          ? [...new Set(parsed.daily.floors
-              .map((f) => Math.floor(Number(f)))
-              .filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))]
-          : [],
+        floors: sanitizeDailyFloors(parsed.daily && parsed.daily.floors),
         claimed: dailyClaimed
       },
       wardrobe: {
@@ -3130,6 +3126,40 @@
     }
   } catch (e) { /* flush hooks are best-effort; debounce still lands */ }
 
+  // Cycle 605: daily DUNGEON quest counts distinct floor *places*
+  // ("서로 다른 층 N곳"), but floors were stored as bare numbers,
+  // so floor 1 of Shibuya and floor 1 of Fushimi collapsed into one
+  // credit even though quest-system already passed dungeonId.
+  // Entries are now "dungeonId:floor" keys. Legacy numeric entries
+  // (recorded today, dungeon unknown) migrate to "*:floor", which
+  // blocks that floor number for the rest of today only — exactly
+  // the old semantics — instead of guessing a dungeon and either
+  // double-counting or wrongly blocking a fresh floor.
+  function dungeonFloorKey(dungeonId, floor) {
+    const id = (typeof dungeonId === 'string' && /^[a-z][a-z0-9_]{0,31}$/.test(dungeonId))
+      ? dungeonId : 'shibuya';
+    return `${id}:${floor}`;
+  }
+  function sanitizeDailyFloors(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    for (const entry of list) {
+      let key = null;
+      if (typeof entry === 'number' || (typeof entry === 'string' && /^\d+$/.test(entry))) {
+        const f = Math.floor(Number(entry));
+        if (f >= 1 && f <= 20) key = `*:${f}`;
+      } else if (typeof entry === 'string') {
+        const m = entry.match(/^(\*|[a-z][a-z0-9_]{0,31}):(\d{1,2})$/);
+        if (m) {
+          const f = Number(m[2]);
+          if (f >= 1 && f <= 20) key = `${m[1]}:${f}`;
+        }
+      }
+      if (key && !out.includes(key)) out.push(key);
+    }
+    return out.slice(0, 160);
+  }
+
   // Ensure daily quest container matches today (KST)
   function ensureDailyReset() {
     const today = toDateStr(new Date());
@@ -3151,10 +3181,7 @@
       profile.daily.progress[t] = (typeof v === 'number' && Number.isFinite(v) && v > 0)
         ? Math.floor(v) : 0;
     }
-    if (!Array.isArray(profile.daily.floors)) profile.daily.floors = [];
-    profile.daily.floors = [...new Set(profile.daily.floors
-      .map((f) => Math.floor(Number(f)))
-      .filter((f) => Number.isFinite(f) && f >= 1 && f <= 20))];
+    profile.daily.floors = sanitizeDailyFloors(profile.daily.floors);
     if (!isPlainObject(profile.daily.claimed)) profile.daily.claimed = {};
   }
 
@@ -3251,8 +3278,11 @@
     let credit = Math.max(0, Math.floor(Number(amount) || 0));
     if (type === 'DUNGEON') {
       const floor = Math.floor(Number(opts && opts.floor) || 0);
-      if (floor < 1 || floor > 20 || profile.daily.floors.includes(floor)) return 0;
-      profile.daily.floors.push(floor);
+      const key = dungeonFloorKey(opts && opts.dungeonId, floor);
+      if (floor < 1 || floor > 20
+        || profile.daily.floors.includes(key)
+        || profile.daily.floors.includes(`*:${floor}`)) return 0;
+      profile.daily.floors.push(key);
       credit = 1;
     }
     if (credit <= 0) return 0;

@@ -12007,6 +12007,16 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 604 late quiz guard checked');
 }
 
+// Cycle 605: daily DUNGEON floors must be dungeon-scoped keys, not
+// bare numbers (same floor in two dungeons = two places).
+{
+  const eng = readFileSync(join(root, 'game/js/study-engine.js'), 'utf8');
+  if (!eng.includes('function dungeonFloorKey(dungeonId, floor)')) fatal.push('study-engine.js: cycle 605 dungeon floor key missing');
+  if (!eng.includes('function sanitizeDailyFloors(list)')) fatal.push('study-engine.js: cycle 605 daily floors sanitize missing');
+  if (eng.includes('profile.daily.floors.includes(floor)')) fatal.push('study-engine.js: cycle 605 bare-floor dedupe returned');
+  console.log('cycle 605 daily dungeon floor key guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
