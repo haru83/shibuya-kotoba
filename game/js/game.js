@@ -6860,6 +6860,14 @@
     };
   }
   /*ACTUAL-HEAL-CORE-END*/
+  // Cycle 677: ghost-click guard for freshly rendered choice
+  // buttons (dialogue/parry), mirroring study-ui quizOptionClickAllowed.
+  /*CHOICE-CLICK-CORE-START*/
+  function choiceClickAllowed(openedAtMs, nowMs, detail, armed) {
+    if ((Number(nowMs) || 0) - (Number(openedAtMs) || 0) < 450) return false;
+    return detail === 0 || !!armed;
+  }
+  /*CHOICE-CLICK-CORE-END*/
   function healPlayer(hpAmt, spAmt) {
     const actual = actualHealAmounts(state.hp, state.maxHp,
       state.sp, state.maxSp, hpAmt, spAmt);
@@ -8243,13 +8251,26 @@
     const sharedChoiceSub = dlgChoiceList.length > 1
       && dlgChoiceList.every((ch) => ch.kr === dlgChoiceList[0].kr);
     let dlgWrongCount = 0;
+    const dlgOpenedAt = performance.now();
     dlgChoiceList.forEach((ch) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'dlg-choice-btn';
       b.innerHTML = `<span class="c-jp">${Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(ch.jp, Study.profile.pitchAccentOn) : (Study ? Study.escapeHtml(ch.jp) : ch.jp)}</span>`
         + (sharedChoiceSub || !ch.kr ? '' : `<span class="c-kr">${Study ? Study.escapeHtml(ch.kr) : ch.kr}</span>`);
-      b.addEventListener('click', () => {
+      // Cycle 677: the context button opens this dialogue on
+      // pointerdown, so the same tap's click could land on the
+      // choice under the finger and auto-answer (same ghost click
+      // fixed for dungeon quizzes in cycle 403). A choice only
+      // counts when its own fresh pointerdown armed it after the
+      // opening window; keyboard clicks (detail 0) pass the time
+      // guard alone.
+      let dlgArmed = false;
+      b.addEventListener('pointerdown', () => {
+        dlgArmed = choiceClickAllowed(dlgOpenedAt, performance.now(), 1, true);
+      });
+      b.addEventListener('click', (e) => {
+        if (!choiceClickAllowed(dlgOpenedAt, performance.now(), e.detail, dlgArmed)) return;
         if (ch.correct) {
           Sound.parryOk();
           if (payload.kind === 'npc') state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.3));
@@ -8827,12 +8848,22 @@
       const j = Math.floor(Math.random() * (i + 1));
       [parryChoiceList[i], parryChoiceList[j]] = [parryChoiceList[j], parryChoiceList[i]];
     }
+    const parryOpenedAt = performance.now();
     parryChoiceList.forEach((ch) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'parry-btn';
       b.innerHTML = `<span class="p-tag">${Study ? Study.escapeHtml(ch.tag) : ch.tag}</span><span class="p-jp">${Study && Study.annotateKanjiHtml ? Study.annotateKanjiHtml(ch.jp, Study.profile.pitchAccentOn) : (Study ? Study.escapeHtml(ch.jp) : ch.jp)}</span>`;
-      b.addEventListener('click', () => resolveParry(ch.correct));
+      // Cycle 677: parry modal appears on a timer mid-combat; a
+      // tap already in flight (attack button) must not auto-answer.
+      let parryArmed = false;
+      b.addEventListener('pointerdown', () => {
+        parryArmed = choiceClickAllowed(parryOpenedAt, performance.now(), 1, true);
+      });
+      b.addEventListener('click', (e) => {
+        if (!choiceClickAllowed(parryOpenedAt, performance.now(), e.detail, parryArmed)) return;
+        resolveParry(ch.correct);
+      });
       parryChoices.appendChild(b);
     });
     parryModal.classList.remove('hidden');
@@ -15761,6 +15792,7 @@
     _padBaselineDecision: padBaselineDecision,
     _mouseReleaseEndsDrag: mouseReleaseEndsDrag,
     _actualHealAmounts: actualHealAmounts,
+    _choiceClickAllowed: choiceClickAllowed,
     _elevatorChoicePlan: elevatorChoicePlan,
     _dungeonTransitionVfxPlan: dungeonTransitionVfxPlan,
     _achievementVfxPlan: achievementVfxPlan,

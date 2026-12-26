@@ -13415,6 +13415,17 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 676 actual heal amount guard checked');
 }
 
+// Cycle 677: dialogue/parry choices must keep the ghost-click
+// guard (opening tap / in-flight combat tap auto-answer).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['function choiceClickAllowed(',
+    'choiceClickAllowed(dlgOpenedAt, performance.now(), e.detail, dlgArmed)',
+    'choiceClickAllowed(parryOpenedAt, performance.now(), e.detail, parryArmed)'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 677 guard missing: ${token}`);
+  console.log('cycle 677 choice ghost-click guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
