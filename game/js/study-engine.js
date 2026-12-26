@@ -2321,7 +2321,7 @@
         { kind: 'lesson', label: '레슨 첫 완료', amount: '+4~6', note: '경어 +6 · 애니 +5 · 일기 +4 · 재완료 없음' },
         { kind: 'parry', label: '패링 성공', amount: '+5', note: `하루 전액 ${PARRY_FULL_REWARD_PER_DAY}회 · 감쇠 XP만 하루 ${PARRY_DECAY_REWARD_PER_DAY}회` },
         { kind: 'chant', label: '오의 영창 완성', amount: '+4', note: `하루 전액 ${CHANT_FULL_REWARD_PER_DAY}회 · 영창 스트립 +2` },
-        { kind: 'quest', label: '퀘스트 완료 · 일일 수령', amount: '+5 · +3', note: '같은 날 반복 감쇠 시 퀘스트 +2' },
+        { kind: 'quest', label: '퀘스트 완료 · 일일 수령', amount: '+5 · +3', note: '같은 날 반복 감쇠 시 퀘스트 +2 · 감쇠 2회 뒤 없음' },
         { kind: 'writing', label: '작문 제출', amount: '+4', note: `하루 전액 ${DIARY_FULL_REWARD_PER_DAY}회 · 이후 없음` },
         { kind: 'mob', label: '몹 처치 · 전투 아레나', amount: '+1~2', note: `아레나 전액 하루 ${ARENA_FULL_REWARD_PER_DAY}체 +2` },
         { kind: 'offering', label: '언령 공물 봉헌', amount: `+${OFFERING.purified}`, note: `스탬프 ${OFFERING.stamps}개 또는 ¥${OFFERING.yen.toLocaleString()}` },

@@ -645,14 +645,30 @@
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
     return true;
   }
-  // Returns the yen multiplier for completing this quest now and records it.
-  function sideQuestYenMult(def) {
-    if (!def || def.chain !== 'side') return 1;
+  // Cycle 619: same-day side-quest repeats decayed x0.4 forever, so
+  // the easiest repeatable quest (visit a shop / two conversations)
+  // farmed ~¥600-820 + XP + purification +2 on every loop. Like the
+  // dungeon-boss cap (cycle 618): first completion of the day pays
+  // full, SIDE_QUEST_DECAY_PER_DAY repeats pay decayed, then nothing
+  // (completion/progress still count), per quest.
+  const SIDE_QUEST_DECAY_PER_DAY = 2;
+  function sideQuestRewardDecision(doneToday) {
+    const done = Math.max(0, Number(doneToday) || 0);
+    const first = done === 0;
+    const decayed = !first && done <= SIDE_QUEST_DECAY_PER_DAY;
+    return { firstToday: first, tier: first ? 'full' : decayed ? 'decay' : 'none',
+      mult: first ? 1 : decayed ? farmMultForVisits(2) : 0,
+      stamps: first, items: first };
+  }
+  // Claims the reward tier for completing this quest now and records it.
+  function claimSideQuestReward(def) {
+    if (!def || def.chain !== 'side') return sideQuestRewardDecision(0);
     const log = farmLog();
     const done = Number(log.sideQuests[def.id]) || 0;
+    const decision = sideQuestRewardDecision(done);
     log.sideQuests[def.id] = done + 1;
     if (window.KotobaStudy && window.KotobaStudy.saveProfile) window.KotobaStudy.saveProfile();
-    return farmMultForVisits(done + 1);
+    return decision;
   }
 
   // --- INVENTORY ---
@@ -1572,7 +1588,8 @@
     const log = profile && profile.farmLog;
     const doneToday = def.chain === 'side' && log && log.dateStr === farmTodayStr()
       && log.sideQuests ? (Number(log.sideQuests[def.id]) || 0) : 0;
-    const nextMult = farmMultForVisits(doneToday + 1);
+    const nextDecision = def.chain === 'side' ? sideQuestRewardDecision(doneToday) : sideQuestRewardDecision(0);
+    const nextMult = nextDecision.mult;
     const minHabitatFloor = objectives.reduce((min, o) => (o.habitatFloors
       ? Math.min(min, o.habitatFloors[0]) : min), Infinity);
     return {
@@ -1587,7 +1604,9 @@
       consumeItems: !!def.consumeItems,
       repeatable: !!def.repeatable,
       doneToday,
-      decayedNext: nextMult < 1,
+      decayedNext: nextDecision.tier === 'decay',
+      exhaustedNext: nextDecision.tier === 'none',
+      nextTier: nextDecision.tier,
       nextMult,
       minHabitatFloor: Number.isFinite(minHabitatFloor) ? minHabitatFloor : null,
       maxFloorReached: state.maxFloorReached || 0
@@ -2140,12 +2159,16 @@
     if (!state.completedQuests.includes(qid)) state.completedQuests.push(qid);
 
     const rew = def.rewards || {};
-    const questYenMult = sideQuestYenMult(def);
+    const questReward = claimSideQuestReward(def);
+    const questYenMult = questReward.mult;
     // Cycle 31: repeat decay covers the whole reward, not just yen.
     // A decayed same-day repeat pays no stamps, no items, and XP at
     // the same x0.4 rate (floor 5), and does not advance the daily
     // LESSON counter. First completion of the day is unchanged.
-    const questDecayed = questYenMult < 1;
+    // Cycle 619: after the decay cap the tier is 'none' (x0, no XP
+    // floor, no purification) instead of decaying forever.
+    const questDecayed = questReward.tier !== 'full';
+    const questRewardExhausted = questReward.tier === 'none';
     if (rew.items && !questDecayed) {
       for (const [itemId, qty] of Object.entries(rew.items)) {
         state.inventory[itemId] = getItemCount(itemId) + qty;
@@ -2165,9 +2188,10 @@
     const ngCycle = (state.ngPlus && state.ngPlus.cycle) || 0;
     const ngMult = def.chain === 'main' ? 1 + 0.25 * ngCycle : 1;
     const questYen = Math.round(((rew.yen || 800) * questYenMult + storyBonusYen + affinityBonusYen) * ngMult);
-    const paidXp = questDecayed
-      ? Math.max(5, Math.round((rew.xp || 30) * questYenMult))
-      : Math.round((rew.xp || 30) * ngMult);
+    const paidXp = questRewardExhausted ? 0
+      : questDecayed
+        ? Math.max(5, Math.round((rew.xp || 30) * questYenMult))
+        : Math.round((rew.xp || 30) * ngMult);
     const paidStamps = questDecayed ? 0 : (rew.stamps || 2);
     let studyReward = null;
     if (window.KotobaStudy) {
@@ -2175,7 +2199,7 @@
         xp: paidXp,
         stamps: paidStamps,
         yen: questYen,
-        purified: questDecayed ? 2 : 5,
+        purified: questRewardExhausted ? 0 : questDecayed ? 2 : 5,
         questType: questDecayed ? null : 'LESSON'
       });
     }
@@ -2241,9 +2265,11 @@
       ngCycle,
       petBond,
       decayed: questDecayed,
+      rewardTier: questReward.tier,
       paidXp,
+      paidYen: questYen,
       paidStamps,
-      msg: `퀘스트 완료! 「${def.title}」 (+${paidXp} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questDecayed ? ' · 반복 감쇠(스탬프·아이템 없음)' : ''}, 스탬프 +${paidStamps})`
+      msg: `퀘스트 완료! 「${def.title}」 (+${paidXp} XP, +¥${questYen.toLocaleString()}${storyBonusYen ? ` · 표현 보너스 +¥${storyBonusYen.toLocaleString()}` : ''}${affinityBonusYen ? ` · 호감도 보너스 +¥${affinityBonusYen.toLocaleString()}` : ''}${ngCycle && def.chain === 'main' ? ` · ${ngCycle + 1}회차 배율` : ''}${affinity && affinity.leveledUp ? ` · 호감도 Lv.${affinity.level} 달성!` : ''}${questRewardExhausted ? ' · 오늘 퀘스트 보상은 다 받았어요' : questDecayed ? ' · 반복 감쇠(스탬프·아이템 없음)' : ''}, 스탬프 +${paidStamps})`
     };
   }
 
@@ -2993,6 +3019,9 @@
     bossRewardDecision,
     claimBossReward,
     DUNGEON_BOSS_DECAY_PER_DAY,
+    sideQuestRewardDecision,
+    claimSideQuestReward,
+    SIDE_QUEST_DECAY_PER_DAY,
     eventShrineReward,
     isEventShrineClaimedToday,
     claimEventShrine,

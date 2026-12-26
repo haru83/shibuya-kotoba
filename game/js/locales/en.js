@@ -22320,4 +22320,8 @@ window.KotobaLocales.en = {
 "감쇠 보상 하루 ${ARENA_DECAY_REWARD_PER_DAY}체": "Decayed reward for ${ARENA_DECAY_REWARD_PER_DAY} enemies a day",
 "감쇠 보상 하루 ${BOSS_DECAY_REWARD_PER_DAY}회": "Decayed reward ${BOSS_DECAY_REWARD_PER_DAY} times a day",
 "오늘 전액 보상은 이미 받았어요. 재응시는 감쇠 보상 +5 XP(하루 5회까지)예요.": "You already received today's full reward. Retakes give a decayed reward of +5 XP (up to 5 times a day).",
+"오늘 이 반복 퀘스트 보상은 다 받았어요. 다시 완료해도 보상은 없어요.": "You've claimed all of today's rewards for this repeatable Quest. Completing it again pays nothing.",
+"같은 날 반복 감쇠 시 퀘스트 +2 · 감쇠 2회 뒤 없음": "Quest +2 on same-day repeat decay · nothing after 2 decayed repeats",
+" : ''}${questRewardExhausted ? ' · 오늘 퀘스트 보상은 다 받았어요' : questDecayed ? ' · 반복 감쇠(스탬프·아이템 없음)' : ''}, 스탬프 +${paidStamps})": " : ''}${questRewardExhausted ? ' · today's Quest rewards are all claimed' : questDecayed ? ' · Repeat decay (no Stamps or items)' : ''}, Stamps +${paidStamps})",
+" · 오늘 퀘스트 보상은 다 받았어요": " · today's Quest rewards are all claimed",
 };

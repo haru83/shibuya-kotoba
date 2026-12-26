@@ -5643,7 +5643,8 @@
           if (pv && pv.minHabitatFloor && pv.minHabitatFloor > pv.maxFloorReached) {
             notes.push(`서식 층 ${pv.minHabitatFloor}F부터 (최고 도달 ${pv.maxFloorReached}F) — 더 깊이 내려가야 해요.`);
           }
-          if (pv && pv.decayedNext) notes.push(`오늘 이미 완료한 반복 퀘스트예요. 다음 완료 보상은 ×${pv.nextMult} 감쇠되고 스탬프·아이템은 없어요.`);
+          if (pv && pv.exhaustedNext) notes.push('오늘 이 반복 퀘스트 보상은 다 받았어요. 다시 완료해도 보상은 없어요.');
+          else if (pv && pv.decayedNext) notes.push(`오늘 이미 완료한 반복 퀘스트예요. 다음 완료 보상은 ×${pv.nextMult} 감쇠되고 스탬프·아이템은 없어요.`);
           else if (pv && pv.repeatable) notes.push('반복 수주 가능 (같은 날 반복 완료 시 보상 감쇠).');
           const state = pv && pv.readyOnAccept ? 'ready' : 'available';
           return { q, section: 'available', state, html: `

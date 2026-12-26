@@ -12207,6 +12207,23 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 618 dungeon boss decay cap guard checked');
 }
 
+// Cycle 619: side-quest decayed repeats capped per day.
+{
+  const quest = readFileSync(join(root, 'game', 'js', 'quest-system.js'), 'utf8');
+  for (const token of ['const SIDE_QUEST_DECAY_PER_DAY = 2;',
+    'function claimSideQuestReward(def)',
+    'const paidXp = questRewardExhausted ? 0',
+    'purified: questRewardExhausted ? 0']) {
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 619 side quest decay cap missing: ${token}`);
+  }
+  if (quest.includes('function sideQuestYenMult'))
+    fatal.push('quest-system.js: cycle 619 uncapped sideQuestYenMult remains');
+  const ui = readFileSync(join(root, 'game', 'js', 'study-ui.js'), 'utf8');
+  if (!ui.includes('pv.exhaustedNext'))
+    fatal.push('study-ui.js: cycle 619 preview exhausted note missing');
+  console.log('cycle 619 side quest decay cap guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
