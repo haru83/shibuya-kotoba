@@ -13774,6 +13774,25 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 703 shared menu completion checked');
 }
 
+// Cycle 704: chant tokens must match TTS/meaning and grammar
+// examples must not teach broken Japanese (dropped particles,
+// wrong word order/kanji found by full audit).
+{
+  const dataJs = readFileSync(join(root, 'game', 'js', 'data.js'), 'utf8');
+  for (const token of ["'暖かく寝る'", "'渋谷駅', 'に行く'"])
+    if (!dataJs.includes(token)) fatal.push(`data.js: cycle 704 guard missing: ${token}`);
+  if (dataJs.includes("'渋谷駅', 'へ行く'"))
+    fatal.push('data.js: cycle 704 chant particle drifted from tts again');
+  const grammarText = readFileSync(join(root, 'game', 'data', 'grammar.json'), 'utf8');
+  for (const token of ['なのに[対|たい]して', '[彼|かれ]の[肌|はだ]は',
+    '[試験|しけん]を[来週|らいしゅう]に[控|ひか]えて', '[校長|こうちょう]をはじめ'])
+    if (!grammarText.includes(token)) fatal.push(`grammar.json: cycle 704 guard missing: ${token}`);
+  for (const broken of ['なの[対|たい]して', '[彼|かれ][肌|はだ]は',
+    '[来週|らいしゅう]に[試験|しけん]を[控|ひか]えて', '[校長|こうちょう]を[始|はじ]め'])
+    if (grammarText.includes(broken)) fatal.push(`grammar.json: cycle 704 broken example returned: ${broken}`);
+  console.log('cycle 704 learning data corrections checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
