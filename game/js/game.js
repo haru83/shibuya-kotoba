@@ -6926,6 +6926,10 @@
   // about the killer (correct = fee halved + word registered), then
   // retry in place or return to town. Fee is charged on choice.
   let deathCtx = null;
+  // Cycle 680: death modal ghost-click guard state (see openDeathModal).
+  let deathOpenedAt = 0;
+  let deathRetryArmed = false;
+  let deathTownArmed = false;
   // Cycle 44: pending death settlement persists across refresh —
   // reloading the modal used to erase the fee and restore full HP.
   // Corrupt values fail open (discard + normal start), never lock play.
@@ -7250,6 +7254,17 @@
     };
     savePendingDeath();
     state.dead = true;
+    // Cycle 680: the modal appears mid-combat while the player is
+    // still tapping attack/dash, so an in-flight tap could land on
+    // a quiz choice (answering it, usually wrong, and losing the
+    // fee-halving chance) or on retry/town (settling the fee and
+    // leaving before the quiz is even read). Same guard as cycles
+    // 677/679: a button only counts when its own fresh pointerdown
+    // armed it after the opening window; keyboard clicks (detail 0)
+    // pass the time guard alone.
+    deathOpenedAt = performance.now();
+    deathRetryArmed = false;
+    deathTownArmed = false;
     clearCombatQuizState();
     const srcEl = document.getElementById('death-source');
     const feeEl = document.getElementById('death-fee');
@@ -7279,7 +7294,12 @@
         b.type = 'button';
         b.className = 'death-choice';
         b.textContent = ch.label;
-        b.addEventListener('click', () => {
+        let deathChoiceArmed = false;
+        b.addEventListener('pointerdown', () => {
+          deathChoiceArmed = choiceClickAllowed(deathOpenedAt, performance.now(), 1, true);
+        });
+        b.addEventListener('click', (e) => {
+          if (!choiceClickAllowed(deathOpenedAt, performance.now(), e.detail, deathChoiceArmed)) return;
           if (!deathCtx || deathCtx.quizDone) return;
           deathCtx.quizDone = true;
           deathCtx.quizCorrect = !!ch.correct;
@@ -12675,8 +12695,24 @@
   }
   const btnDeathRetry = document.getElementById('btn-death-retry');
   const btnDeathTown = document.getElementById('btn-death-town');
-  if (btnDeathRetry) btnDeathRetry.addEventListener('click', () => resolveDeath(true));
-  if (btnDeathTown) btnDeathTown.addEventListener('click', () => resolveDeath(false));
+  if (btnDeathRetry) {
+    btnDeathRetry.addEventListener('pointerdown', () => {
+      deathRetryArmed = choiceClickAllowed(deathOpenedAt, performance.now(), 1, true);
+    });
+    btnDeathRetry.addEventListener('click', (e) => {
+      if (!choiceClickAllowed(deathOpenedAt, performance.now(), e.detail, deathRetryArmed)) return;
+      resolveDeath(true);
+    });
+  }
+  if (btnDeathTown) {
+    btnDeathTown.addEventListener('pointerdown', () => {
+      deathTownArmed = choiceClickAllowed(deathOpenedAt, performance.now(), 1, true);
+    });
+    btnDeathTown.addEventListener('click', (e) => {
+      if (!choiceClickAllowed(deathOpenedAt, performance.now(), e.detail, deathTownArmed)) return;
+      resolveDeath(false);
+    });
+  }
   // --- COMPANION PET COMBAT, FEED & RECORDED STUDY VOICE SYSTEM ---
   function getPetCombatHooks() {
     return {

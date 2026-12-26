@@ -13447,6 +13447,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 679 ougi chip ghost-click guard checked');
 }
 
+// Cycle 680: death modal quiz/settlement buttons must keep the
+// ghost-click guard (in-flight combat tap auto-answering the quiz
+// or settling the fee via retry/town).
+{
+  const game = readFileSync(join(root, 'game/js/game.js'), 'utf8');
+  for (const token of ['deathOpenedAt = performance.now();',
+    'choiceClickAllowed(deathOpenedAt, performance.now(), e.detail, deathChoiceArmed)',
+    'choiceClickAllowed(deathOpenedAt, performance.now(), e.detail, deathRetryArmed)',
+    'choiceClickAllowed(deathOpenedAt, performance.now(), e.detail, deathTownArmed)'])
+    if (!game.includes(token)) fatal.push(`game.js: cycle 680 guard missing: ${token}`);
+  console.log('cycle 680 death modal ghost-click guard checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);
