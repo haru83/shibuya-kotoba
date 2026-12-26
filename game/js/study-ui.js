@@ -8090,7 +8090,7 @@
             if (!ghostGuard(e)) return; // cycle 685
             const Rpg = window.KotobaRpg;
             const liveGs = window.KotobaGame && window.KotobaGame.getState ? window.KotobaGame.getState() : null;
-            const res = Rpg.buyRamenBuff(shop.id, liveGs ? { hp: liveGs.hp, maxHp: liveGs.maxHp } : undefined);
+            const res = Rpg.buyRamenBuff(shop.id, liveGs ? { hp: liveGs.hp, maxHp: liveGs.maxHp, sp: liveGs.sp, maxSp: liveGs.maxSp } : undefined);
             if (res.ok) {
               // Cycle 467: meal-buff celebration queues for dialog close.
               window.dispatchEvent(new CustomEvent('kotoba:meal-buff', { detail: res.meal || {} }));

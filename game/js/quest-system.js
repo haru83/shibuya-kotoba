@@ -1044,13 +1044,22 @@
     // before charging, like the cycle-584 vending guard. Without
     // HP info (legacy callers/tests) behavior is unchanged.
     const o = opts || {};
-    if (typeof o.hp === 'number' && typeof o.maxHp === 'number' && o.maxHp > 0 && o.hp >= o.maxHp) {
+    // Cycle 696: the meal also refills SP (healPlayer(999, 999) in
+    // the shop UI), but the no-benefit guard only looked at HP --
+    // at full HP with SP drained and a covered buff it refused a
+    // meal that would have restored SP, claiming no effect.
+    // Unknown SP (legacy callers/tests) keeps the HP-only guard.
+    const spKnown = typeof o.sp === 'number' && typeof o.maxSp === 'number' && o.maxSp > 0;
+    const spNoBenefit = !spKnown || o.sp >= o.maxSp;
+    if (typeof o.hp === 'number' && typeof o.maxHp === 'number' && o.maxHp > 0 && o.hp >= o.maxHp && spNoBenefit) {
       // Cycle 590: shared isBuffCovered -- a stronger active stat
       // discards the meal buff even when it expires soon, so the
       // old remaining>=duration test let that meal charge for
       // nothing at full HP.
       if (isBuffCovered(svc.atkPct, svc.dropPct, svc.durationSec || 300)) {
-        return { ok: false, reason: 'meal_no_benefit', msg: 'HP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.' };
+        return { ok: false, reason: 'meal_no_benefit', msg: spKnown
+          ? 'HP·SP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.'
+          : 'HP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.' };
       }
     }
     if (window.KotobaStudy.profile.yen < svc.price) {

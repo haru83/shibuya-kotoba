@@ -13659,6 +13659,19 @@ if (diaryMisaligned > 0) warn.push(`diary: ${diaryMisaligned} bodies lost JP/KO 
   console.log('cycle 695 streak-freeze confirm checked');
 }
 
+// Cycle 696: meal no-benefit guard must consider SP refill
+// (full HP + drained SP was refused claiming no effect).
+{
+  const quest = readFileSync(join(root, 'game/js/quest-system.js'), 'utf8');
+  const study = readFileSync(join(root, 'game/js/study-ui.js'), 'utf8');
+  for (const token of ['const spNoBenefit = !spKnown || o.sp >= o.maxSp',
+    'o.hp >= o.maxHp && spNoBenefit'])
+    if (!quest.includes(token)) fatal.push(`quest-system.js: cycle 696 guard missing: ${token}`);
+  if (!study.includes('sp: liveGs.sp, maxSp: liveGs.maxSp'))
+    fatal.push('study-ui.js: cycle 696 meal SP wiring missing');
+  console.log('cycle 696 meal SP benefit checked');
+}
+
 if (warn.length) {
   console.log(`\nWarnings (${warn.length}):`);
   for (const w of warn) console.log(`  ⚠ ${w}`);

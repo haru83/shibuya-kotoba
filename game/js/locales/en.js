@@ -19246,6 +19246,7 @@ window.KotobaLocales.en = {
 "禁物(きんもつ) = 금물 · 結ぶ(むすぶ) = 묶다": "禁物 (きんもつ) = taboo/to avoid · 結ぶ (むすぶ) = tie",
 "HP 가득": "HP Full",
 "HP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.": "HP is full and a stronger buff is already active. Eating now would have no effect.",
+"HP·SP 가득 · 더 강한 버프가 이미 있어요. 지금 먹어도 효과가 없어요.": "HP/SP are full and a stronger buff is already active. Eating now would have no effect.",
 "1개 구매": "Buy 1",
 "5개 구매": "Buy 5",
 "정말 5개 구매": "Really Buy 5",
